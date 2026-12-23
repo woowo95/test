@@ -14,6 +14,8 @@
 import { hash3 } from './slump';
 import { DAY } from './typer';
 import { N1, N2, NK, NM } from './folk';
+import type { Klan, KlanPerson } from './klaner';
+import type { FastPerson } from './radtal';
 
 export type Roll = 'handlare' | 'rovare' | 'gast' | 'bybo'; // bybo: en invånare i en väckt by (steg 11.13.16, vacktliv.ts), vars släkt och byns händelser finns på riktigt
 export interface Slakting { roll: 'mor' | 'far' | 'syskon' | 'partner' | 'barn'; namn: string; sex: 'm' | 'k'; ar: number; dog?: number } // ar = gästens ålder när hen föddes eller kom in i livet (föräldrarna: 0), dog = gästens ålder när hen dog
@@ -94,6 +96,11 @@ const tal = (seed: number, nyckel: number, n: number) => hash3(seed, nyckel, n, 
 export const forstaAlder = (seed: number, nyckel: number, roll: Roll) => { const [a, b] = ALDRAR[roll]; return Math.floor(a + tal(seed, nyckel, 0) * (b - a + 1)); };
 // när gästen föddes: sparas hos den som kan komma igen (KlanPerson.fodd), annars räknat från när hen kom
 export const foddNar = (seed: number, nyckel: number, roll: Roll, nu: number) => nu - forstaAlder(seed, nyckel, roll) * DAY;
+// en känd i en grannby (förbindelsen k) som saknar födelsetid får den och den sparas (steg 16.3.430): är hen en av radens fasta
+// personer är det samma födelse, annars foddNar vid tiden t efter hens roll, som en gäst
+export function kandFodd(seed: number, k: Klan, fasta: FastPerson[], q: KlanPerson, t: number): number {
+  return q.fodd ??= fasta.find(f => f.namn === q.namn && f.kon === q.sex)?.fodd ?? foddNar(seed, gastNyckel(k.id, q.namn), q.roll in ALDRAR ? q.roll as Roll : 'gast', t);
+}
 
 // livet är bara ur fröet, nyckeln och åldern (ingen spelstatus), så det sparas här; högst CACHE_MAX liv
 const cache = new Map<string, GastLiv>(), CACHE_MAX = 200;

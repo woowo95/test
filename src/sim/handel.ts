@@ -21,7 +21,7 @@
 // (`twineRope` med `vill`) eller göra ett redskap av slaget (`handelTask` i redskap.ts; `Task.handel`, så att
 // `borjaTool` gör just det slaget). Scenariot `handelsvaror`
 import { bestamd, han, heltOrd, honom, stor, tal } from './ord';
-import { gastensPlatser, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
+import { gastKommer, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
 import { SKRIFT } from './skriftTal';
 import { NORMAL } from './kvalitet';
 import { byPlats } from './landmarken';
@@ -30,7 +30,7 @@ import { bynsMitt, utanforByn } from './omrade';
 import { ByteForsok, ByteMinne, DAY, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, makeName, stat, paKartan } from './folk';
-import { SAMTAL, TalkEvent, isSocial } from './samtal';
+import { SAMTAL, SAMTALSSLAG, TalkEvent, isSocial } from './samtal';
 import { kronikaBer } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
 import { bitAt, blocked, freeNear } from './byggnad';
@@ -38,6 +38,7 @@ import { ledig } from './stationer';
 import { clamp, pick, rnd } from './slump';
 import { type Fonster, iIstiden, ageIndex, hourOf, lightLevel } from './tid';
 import { morkFartVid } from './ljus';
+import { rivalFlit } from './ekonomi';
 import { grundvarde, VARDE } from './varde';
 import { SAKER, arPengar, pengarSlag, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
@@ -57,7 +58,7 @@ import { sumOf } from './egendom';
 import { kanterna } from './varg';
 import { kantMot } from './grannbyar';
 import { larPris, MINNE, trorPris } from './minne';
-import { KLAN, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
+import { KLAN, dodHemma, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
 const gruppAvKrok = (k: string) => prisKrok.grupp(k);
 import { BYREL, klanHandelse } from './byrel';
 import { pabud } from './styre';
@@ -65,11 +66,11 @@ import { handelse } from './rykten';
 import { radNr } from './radtal';
 import { gastPredika } from './religion';
 import { foddNar, gastNyckel } from './gastliv';
-import { affarMed, gastRel, gillar, glomIrritation, kravMax, kravRel, luradMed, nejTill } from './gastrel';
+import { affarMed, affarRel, gastRel, gillar, glomIrritation, kravMax, kravRel, luradMed, nejTill } from './gastrel';
 import { handelsArg } from './handelsber';
 import { notis } from './notiser';
 import { barSmitta } from './sjukdom';
-import { gastAv, gastGar, gastIgen, gastTillbaka, hp, nyGast, nyttGastId } from './gast';
+import { gastAv, gastGar, hp, nyGast, nyttGastId } from './gast';
 import { valkomnaHandlare, valkomnas } from './kyrka';
 import { FORDON, lassAv } from './fordon';
 import { tamArt, type TamArtId } from './tamdjur';
@@ -400,11 +401,9 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   const nyckel = gastNyckel(kh.klan.id, kh.person.namn), fodd = kh.person.fodd ??= foddNar(s.seed, nyckel, 'handlare', s.now); // samma person varje gång, drar ingen slump
   // handlaren är en person bland folket (steg 9.2.111, gast.ts), med samma id som i bytena
   const hpers = nyGast(s, { id: h.id, namn: kh.person.namn, sex, fodd, rad: { sort: 'handlare', klan: kh.klan.id, hem: kh.klan.hem }, x: ut.x, y: ut.y, nyckel, skill: { handel: heltMellan(s, HANDEL.handel) } });
-  s.people.push(hpers);
-  gastTillbaka(s, hpers); // samma person som förra gången, om hen varit här (steg 9.2.114)
-  if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
   if (s.varld?.huvud !== undefined) { const hb = byPlats(s.varld, s.varld.huvud); if (hb) radBesoker(s.varld, kh.klan.rad, hb.nr); { const hr = radNr(s.varld, kh.klan.rad), hv = radNr(s.varld, s.varld.huvud); if (hr && hv) radHor(s.varld, hr, hv); } trampaFard(s, kh.klan.rad, s.varld.huvud, sallskapTyngd(last?.folk ?? 1)); } // handlarens by har besökt huvudbyn (steg 11.4.10), och hen trampade vägen (steg 11.5.1)
-  gastensPlatser(s, hpers); // det hens by känner (steg 11.4.11); handlaren själv, inte den sista i följet (steg 12.1.64)
+  gastKommer(s, hpers); // samma person som förra gången, om hen varit här (steg 9.2.114), med det hens by känner, också från färden hit
+  if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
   sattAntal(h.varor, 'silver', last ? last.silver : heltMellan(s, HANDLARSORTER[sort].silver)); // silvret ligger bland varorna i packningen (steg 16.3.121)
   h.varor.push(...last ? last.varor : packa(s, ledigt(h)));
   handlarKarta(s, h); // ibland en karta över det hens by känner (steg 11.7.5)
@@ -424,7 +423,7 @@ export function turnePrat(s: State, rad: number | undefined, h: Person) {
   handelse(s, p, 'turne', undefined, r.namn, h);
 }
 // handlarens karta (steg 11.7.5): med chansen HANDEL.karta per besök bär hen en karta, ritad i hens by, över platserna hen känner
-// (gastensPlatser), högst SKRIFT.kartMax, de säkraste först, i vanlig kvalitet
+// (gastKommer), högst SKRIFT.kartMax, de säkraste först, i vanlig kvalitet
 function handlarKarta(s: State, h: Handlare) {
   if (!s.varld || rnd(s, 'handel') >= HANDEL.karta) return;
   const p = hp(s, h), egen = s.varld.huvud !== undefined ? byPlats(s.varld, s.varld.huvud)?.nr : undefined;
@@ -439,7 +438,7 @@ function handlarKarta(s: State, h: Handlare) {
 // handlaren från byn rad har kommit fram till kartans kant (byhandling.ts, steg 11.6.8) och går in när det är fritt
 export function handlarFram(s: State, rad: number) { (s.handlarVantar ??= []).push(rad); }
 // handlaren har gått från byn: färden hem på världskartan börjar (krok, så att handel.ts inte laddar byhandling.ts)
-export const handlarKrok = { person: (_s: State, _f: import('./byhandling').RadFard, _i: number): { namn: string; sex: 'm' | 'k' } | undefined => undefined, hem: (_s: State, _rad: number, _last?: HandlarLast) => {}, borta: (_s: State, _rad: number) => {}, sorter: (_s: State): string[] => [] }; // borta: hen dog i byn; last: det hen bär hem; sorter: de sorter grannbyarna skulle skicka (steg 11.6.10)
+export const handlarKrok = { person: (_s: State, _f: import('./byhandling').RadFard, _i: number): { namn: string; sex: 'm' | 'k'; fodd?: number } | undefined => undefined, hem: (_s: State, _rad: number, _last?: HandlarLast) => {}, borta: (_s: State, _rad: number) => {}, sorter: (_s: State): string[] => [] }; // borta: hen dog i byn; last: det hen bär hem; sorter: de sorter grannbyarna skulle skicka (steg 11.6.10)
 const handlarHem = (s: State, rad: number, h?: Handlare) => handlarKrok.hem(s, rad, h ? handlarHemLast(h) : undefined);
 const handlarBorta = (s: State, h: Handlare) => { const kl = hp(s, h).gast?.klan, rad = kl !== undefined ? klanById(s, kl)?.rad : undefined; if (rad !== undefined) handlarKrok.borta(s, rad); foljetGar(s, h); };
 
@@ -514,6 +513,7 @@ export function handlarTornado(s: State, h: Handlare, dod: boolean, del: number,
     handlarBorta(s, h);
     packaIhop(s, h);
     const P = hp(s, h);
+    dodHemma(s, P); // död också för sin hemby (steg 16.3.426)
     gastGar(s, h.id); // hen och packningen är borta (steg 9.2.111)
     s.handlare = undefined;
     count(s, 'handlareDogTornado'); log(s, `Handlaren ${P.name} från ${P.gast!.hem!} dog i tornadon.`, 'world');
@@ -554,12 +554,12 @@ export function karavanLager(s: State, mal: { x: number; y: number }, ut: { x: n
   return { x: ut.x, y: ut.y };
 }
 // följet är gäster av sorten folje ur samma by som ledaren, och lägret läggs ut
-function karavanFolje(s: State, h: Handlare, klan: number, hem: string, n: number, mal: { x: number; y: number }, ut: { x: number; y: number }, vem: (i: number) => { namn: string; sex: 'm' | 'k' } | undefined) {
+function karavanFolje(s: State, h: Handlare, klan: number, hem: string, n: number, mal: { x: number; y: number }, ut: { x: number; y: number }, vem: (i: number) => { namn: string; sex: 'm' | 'k'; fodd?: number } | undefined) {
   h.lager = karavanLager(s, mal, ut); h.folj = [];
   for (let i = 0; i < n; i++) {
     const v = vem(i), sex0 = rnd(s, 'handel') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'handel'), sex = v?.sex ?? sex0, namn = v?.namn ?? namn0, age = 18 + rnd(s, 'handel') * 30;
-    const id = nyttGastId(s), p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'folje', klan, hem }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + i });
-    s.people.push(p); h.folj.push(id);
+    const id = nyttGastId(s), p = nyGast(s, { id, namn, sex, fodd: v?.fodd ?? s.now - age * DAY, rad: { sort: 'folje', klan, hem }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + i });
+    gastKommer(s, p); h.folj.push(id);
   }
   count(s, 'karavan_kom'); count(s, 'karavan_folje', n);
 }
@@ -627,7 +627,7 @@ export function handlarVantarTimme(s: State) {
   if (s.handlare || !s.handlarVantar?.length || iIstiden(ageIndex(s)) && !s.infart?.klar) return;
   const rad = s.handlarVantar.shift()!;
   if (!s.handlarVantar.length) delete s.handlarVantar;
-  if (!kommer(s, false, rad)) handlarHem(s, rad); // byn finns inte längre bland grannarna: hen går hem
+  if (!kommer(s, false, rad)) handlarHem(s, rad); // byn finns inte längre bland grannarna, eller alla därifrån är redan här (steg 16.3.246): hen går hem
 }
 export function handelSteg(s: State, _dtSec: number) {
   const h = s.handlare;
@@ -664,22 +664,24 @@ export function visaFiltar(s: State, h: Handlare) {
 }
 
 // småprat med handlaren (steg 4.5.4.15): medan hen är i byn kan byborna som är nära småprata med hen, som med en bybo
-// (samtalen i steg.ts, bubblan i ui/manniskor.ts), också de som inte handlar. Ingen kunskap eller information byts och
-// relationerna ändras inte: samtalet påverkar bara humöret (en tanke). Kunskap om världen kommer i steg 11.1.4
+// (samtalen i steg.ts, bubblan i ui/manniskor.ts), också de som inte handlar. Samtalet påverkar
+// humöret (en tanke) och relationen, som ett småprat mellan två bybor (steg 16.3.339): kemin är med i hur det går, och relationen
+// är den som affärerna ändrar (gastRel). Kunskap om världen kommer i steg 11.1.4
 export function pratMedHandlare(s: State, dtSec: number, events?: TalkEvent[]) {
   const h = s.handlare;
   if (!h || (h.fas !== 'vantar' && h.fas !== 'handlar')) return;
   const H = hp(s, h); // handlaren slås upp en gång
-  const hem = s.varld && radNr(s.varld, klanById(s, H.gast?.klan)?.rad), hemTro = hem?.tro && { ...hem.tro, fran: hem.namn };
   for (const p of s.people) {
     if (!paKartan(p) || ageOf(p, s.now) < ALDER.smabarn || Math.hypot(p.x - H.x, p.y - H.y) >= SAMTAL.radie) continue;
     if (!isSocial(p) || h.affar) continue; // den som handlar och handlaren pratar bara om affären (steg 4.5.7.5)
     if (rnd(s, 'handel', p) >= dtSec / HANDEL.pratSek) continue;
-    const out = (stat(p, 'empati', s.now) + H.skill.handel) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (rnd(s, 'handel', p) - 0.5) * SAMTAL.utBrus + (stat(p, 'karisma', s.now) - 8) / SAMTAL.charmDiv;
+    const r = gastRel(s, h, p);
+    const out = r.chem * SAMTAL.utKemi + (stat(p, 'empati', s.now) + H.skill.handel) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (rnd(s, 'handel', p) - 0.5) * SAMTAL.utBrus + (stat(p, 'karisma', s.now) - 8) / SAMTAL.charmDiv;
     tanke(p, out > 0 ? 'smaprat' : 'smapratTrogt', s.now, { namn: H.name, v: out > 0 ? HANDEL.pratTanke : -HANDEL.pratTanke, tid: HANDEL.pratTim * HOUR });
+    r.op = clamp(r.op + SAMTALSSLAG['småprat'].v * out, -100, 100); r.talks++; // charmen är redan med i out
     events?.push({ a: p.id, b: h.id, kind: 'småprat', good: out > 0, t: s.now });
     if (out > 0) { prisIPrat(s, p, H, h.varor.map(w => w.k)); horOmGast(s, p, H, ORT.prat); } // när det går bra berättar handlaren vad något kostar hemma (steg 10.5.15) och var hen bor (steg 11.4.2)
-    if (out > 0 && hemTro && gastIgen(s, H)) gastPredika(s, H, p, hemTro, hemTro.fran, 'småprat'); // den som kommer igen kan sprida sin hembys tro (steg 15.1.160)
+    if (out > 0) gastPredika(s, H, p, 'småprat'); // den som kommer igen kan sprida sin hembys tro (steg 15.1.160)
     count(s, 'handlarPrat');
   }
 }
@@ -944,10 +946,10 @@ function handlarFackla(s: State, h: Handlare) {
 }
 // vart kunden ska nu (handlaVal), och vad hen gör under Gör just nu. I mörkret tar det längre tid, som allt annat arbete, och i det
 // svaga skenet mindre (morkFartVid i ljus.ts, steg 12.1.152 och 12.1.236)
-function affarSteg(s: State, h: Handlare, a: Affar) {
+function affarSteg(s: State, h: Handlare, a: Affar, p: Person) {
   const st = affarStegLjust(s, h, a);
-  const f = morkFartVid(s, st.spot.x, st.spot.y); // mörkret och det svaga skenet som för arbetet (steg 12.1.236)
-  return f < 1 ? { ...st, dur: st.dur / f } : st;
+  const f = morkFartVid(s, st.spot.x, st.spot.y) * rivalFlit(p, st.act); // fliten hos den som har en rival i yrket (steg 16.3.320), och mörkret och det svaga skenet som för arbetet (steg 12.1.236)
+  return f !== 1 ? { ...st, dur: st.dur / f } : st;
 }
 function affarStegLjust(s: State, h: Handlare, a: Affar) {
   a.t = s.now;
@@ -965,7 +967,7 @@ function affarStegLjust(s: State, h: Handlare, a: Affar) {
 function svar(s: State, h: Handlare, a: Affar, p: Person, M: Part) {
   const H_ = handlarPart(s, h), ger = gerFor(a.kop, H_), krav = ger * Math.max(HANDEL.kravMin, kravAv(s, h, M) * kravRel(s, h, p)), bud = vardFor(a.bud, H_, true);
   a.rel0 ??= relTal(s, h, p);
-  a.arg ??= handelsArg({ s, p, byn: !!a.byn, salj: !!a.salj, kop: a.kop, varde: M.varde, handel: M.handel ?? 0, hHandel: hp(s, h).skill.handel, rel: gastRel(s, h, p), gill: gillar(s, h, p) });
+  a.arg ??= handelsArg({ s, p, byn: !!a.byn, salj: !!a.salj, kop: a.kop, varde: M.varde, handel: M.handel ?? 0, hHandel: hp(s, h).skill.handel, rel: { chem: gastRel(s, h, p).chem, n: affarRel(s, h, p)?.n ?? 0 }, gill: gillar(s, h, p) });
   const hela = (v: Vara[]) => v.map(w => ({ k: w.k, n: Math.max(1, Math.round(w.n)) }));
   const f: ByteForsok = { vill: hela(a.kop), bud: hela(a.bud), krav: Math.max(1, Math.round(krav)), bjod: Math.max(1, Math.round(bud)), tro: Math.max(1, Math.round(vardFor(a.bud, trodd(s, h, p), true))) }; // tro = vad kunden trodde att budet var värt för handlaren (steg 10.5.16)
   (a.forsok ??= []).push(f);
@@ -982,9 +984,9 @@ function svar(s: State, h: Handlare, a: Affar, p: Person, M: Part) {
     if (m) { m.forsok = a.forsok; m.rel = [a.rel0, relTal(s, h, p)]; m.arg = a.arg; }
     return;
   }
-  const irr0 = gastRel(s, h, p)?.irr ?? 0;
+  const irr0 = affarRel(s, h, p)?.irr ?? 0;
   nejTill(s, h, p, krav > 0 ? bud / krav : 1);
-  if ((gastRel(s, h, p)?.irr ?? 0) > irr0 && !a.arg.includes('irriterad')) a.arg.push('irriterad');
+  if ((affarRel(s, h, p)?.irr ?? 0) > irr0 && !a.arg.includes('irriterad')) a.arg.push('irriterad');
   if (++a.nej >= HANDEL.nejMax || (a.f = Math.min(kravMax(), a.f + (kravMax() - HANDEL.forstaBud) / (HANDEL.nejMax - 1)), !budNu(s, h, a, M))) { slut(s, h, a, p); return; }
   nastaBud(s, h, a, p);
 }
@@ -1049,10 +1051,10 @@ export function handlaVal(s: State, p: Person): { act: typeof HANDLA | typeof KO
   const h = s.handlare;
   if (!h || h.fas !== 'handlar' || ageOf(p, s.now) < ALDER.vuxen) return undefined;
   const a = h.affar;
-  if (a?.vem === p.id) return affarSteg(s, h, a);
+  if (a?.vem === p.id) return affarSteg(s, h, a, p);
   if (!h.bynKlar) {
     if (a || (p !== forByn(s) && s.now < h.kom + HANDEL.ensamTim * HOUR)) return undefined;
-    return affarSteg(s, h, h.affar = nyAffar(p, true, s.now));
+    return affarSteg(s, h, h.affar = nyAffar(p, true, s.now), p);
   }
   if (h.handlat?.includes(p.id)) return undefined;
   const ko = h.ko = (h.ko ?? []).filter(id => { const q = byId(s, id); return !!q && alive(q) && (q === p || ((q.task?.act === HANDLA || q.task?.act === KOA) && q.task.ref === h.id)); });
@@ -1064,7 +1066,7 @@ export function handlaVal(s: State, p: Person): { act: typeof HANDLA | typeof KO
     if (!(v.length && kan >= Math.min(...v.map(w => grundvarde(w.k) * handlarGer(s, h, w.k, p)))) && !salja(s, h, p).length) return undefined;
     ko.push(p.id);
   }
-  if (!a && ko[0] === p.id) { ko.shift(); return affarSteg(s, h, h.affar = nyAffar(p, false, s.now)); }
+  if (!a && ko[0] === p.id) { ko.shift(); return affarSteg(s, h, h.affar = nyAffar(p, false, s.now), p); }
   return { act: KOA, why: `Står i kö till ${hp(s, h).name}`, spot: kundPlats(s, h, ko.indexOf(p.id) + (a ? 1 : 0)), dur: HANDEL.koMin * MIN, ref: h.id };
 }
 // ett steg i affären är klart (KLAR i steg.ts). Den som bara väntade i kön gör inget

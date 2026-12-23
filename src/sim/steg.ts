@@ -64,8 +64,8 @@ import { FOOD, SAKER, bransleSlag, isFood, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
 import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
-import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
-import { FYND, fyndAt, helaSaker, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
+import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi';
+import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom, helaSaker } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { ELD, VED, brinnerNara, type Tand, turMal, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, fireWant, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
@@ -141,7 +141,8 @@ import { kvarTimme } from './kvarlevor';
 import { lasKlar, runstenBorja, runstenKlar, runstenTimme, skrivKlar } from './skrift';
 import { fangeOde } from './fangeval';
 import { avrustaKlar, gravDygn, gravKlar, gravaMedan, gravbesokKlar, gravvardBorja, gravvardKlar, kroppUpp } from './grav';
-import { bonKlar, farorNu, kultTimme, tvivelTimme } from './kult';
+import { bonKlar, farorNu, kultTimme, profetSteg, tvivelTimme } from './kult';
+import { troberattelseDygn } from './trotext';
 import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudHandelse, satOffrad } from './kyrka';
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
@@ -277,13 +278,13 @@ const MEDAN: Partial<Record<Act, Krok>> = {
   bygga: (s, p, t, dtSec) => buildStep(s, p, t, dtSec),
   runsten: (s, p, t) => runstenBorja(s, p, t), // stenarna tas när ristningen börjar (steg 10.6.1)
   gravvard: (s, p, t) => gravvardBorja(s, p, t), // materialet tas när arbetet börjar (steg 10.4.2)
-  tvinna: (s, p, _t, dtSec) => twineRope(s, p, dtSec / HOUR_S, villHaAv(s, 'rep') + handelsTill(s, 'rep')), // till bufferten plus handelsmålet (steg 10.5.13)
+  tvinna: (s, p, _t, dtSec) => twineRope(s, p, dtSec / HOUR_S * rivalFlit(p, 'tvinna'), villHaAv(s, 'rep') + handelsTill(s, 'rep')), // till bufferten plus handelsmålet (steg 10.5.13)
   trana: (s, p, t, dtSec) => tranaSteg(s, p, t, dtSec), // träningen (trana.ts, steg 15.5.1)
   tanda: (s, p, t, dtSec) => {
     const f = eldById(s, t.ref); // lägerelden eller en lägereld till (task.ref, brasor.ts)
     if (!f) { p.task = undefined; return; }
     if (t.brand || !canLight(s, p, f)) return; // med en brand tänds elden när hen kommer fram (steg 10.6.12)
-    f.tryProg += dtSec;
+    f.tryProg += dtSec * rivalFlit(p, t.act);
     const per = igniterOf(s, p)!.minutes * 60;
     while (f.tryProg >= per && canLight(s, p, f) && !f.lit) { f.tryProg -= per; if (tryLight(s, p, f)) { t.until = s.now; break; } } // det som blev över bärs tillbaka
   },
@@ -397,10 +398,10 @@ MEDAN.vittja = (s, p, t) => { const m = mjardarOf(s).find(q => q.id === t.ref); 
 for (const art of DJURARTER) MEDAN[art.act] ??= (s, p, _t, dtSec) => {
   const svalt = farorNu(s).svalt, a = forstRuttnar(s, DJURARTER.filter(q => q.act === art.act && harTillHands(s, p, q.sak) > 1e-9 && !heligtAvstar(s, p, q.art, svalt))); // det hen har till hands (steg 11.1.74)
   if (!a) { if (p.task) p.task.until = s.now; return; }
-  bearbeta(s, p, a, dtSec / HOUR_S);
+  bearbeta(s, p, a, dtSec / HOUR_S * rivalFlit(p, art.act));
 };
 MEDAN.rusa = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; if (t.tool && taRusmedel(s, p, t.tool as RusmedelId)) pabudBrott(s, p, 'rusmedel'); } }; // och den som tar det bryter mot påbudet Rusmedel (steg 15.6.5) // rusmedlet på kvällen (steg 15.6.3, syner.ts), som drycken
-MEDAN.grilla = (s, p, _t, dtSec) => grilla(s, p, dtSec / HOUR_S); // grillen över elden (matlagning.ts)
+MEDAN.grilla = (s, p, _t, dtSec) => grilla(s, p, dtSec / HOUR_S * rivalFlit(p, 'grilla')); // grillen över elden (matlagning.ts)
 KLAR.koka_mat = (s, p) => kokaKlar(s, p); KLAR.gropa = (s, p, t) => gropKlar(s, p, t.ref); // kokgropen (steg 10.7.28)
 KLAR.sopor = (s, p) => soporKlar(s, p);
 KLAR.mata = (s, p, t) => mataKlar(s, p, t.ref); // de tama djuren (tamdjur.ts, steg 9.8.1)
@@ -441,20 +442,20 @@ KLAR.baka = (s, p) => bakaKlar(s, p); // bakugnen (matlagning.ts, steg 9.6.23) /
 KLAR.malta = (s, p, t) => maltaKlar(s, p, t.ref); KLAR.brygga = (s, p, t) => bryggKlar(s, p, t.ref); KLAR.tappa = (s, p, t) => bryggKlar(s, p, t.ref); KLAR.branna = (s, p, t) => brannKlar(s, p, t.ref); // bryggkaret (brygg.ts, steg 9.6.12) // rätten ställs på elden i lerkrukan (matlagning.ts, steg 9.6.3)
 // matlagningen är en följd av delar (steg 16.3.103, matDelar i ratter.ts): när en del är klar börjar nästa, med sin text och sin
 // tid, och den sista delen lagar maten (KLAR för handlingen). Gäller varje sätt att laga mat som har delar i TILLAGNING
-export function nastaMatDel(s: State, t: Task, delar: readonly MatDel[]) {
+export function nastaMatDel(s: State, p: Person, t: Task, delar: readonly MatDel[]) {
   const i = t.del ?? 0, f = delar[i], n = delar[i + 1];
   if (!n) return false;
-  t.del = i + 1; t.until = s.now + n.min * MIN;
+  t.del = i + 1; t.until = s.now + n.min * MIN / rivalFlit(p, t.act);
   t.why = t.why?.includes(f.text) ? t.why.replace(f.text, n.text) : n.text;
   return true;
 }
 for (const { act } of Object.values(TILLAGNING)) {
   const delar = matDelar(act), lagar = KLAR[act];
   if (!delar || delar.length < 2) continue;
-  KLAR[act] = (s, p, t, x) => { if (!nastaMatDel(s, t, delar)) lagar?.(s, p, t, x); };
+  KLAR[act] = (s, p, t, x) => { if (!nastaMatDel(s, p, t, delar)) lagar?.(s, p, t, x); };
 }
-MEDAN.torka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S); // torkställningen (matlagning.ts)
-MEDAN.roka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S, 'rokeri'); // rökeriet (matlagning.ts, steg 9.6.8)
+MEDAN.torka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'torka')); // torkställningen (matlagning.ts)
+MEDAN.roka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'roka'), 'rokeri'); // rökeriet (matlagning.ts, steg 9.6.8)
 // redskap som görs och träd som fälls: arbetet sparas om det avbryts (paborjat.ts)
 for (const a of GOR_ACTS) { MEDAN[a] = workHalf; KLAR[a] = (s, p, t) => { if (finishHalf(s, p, t)) nastaRedskap(s, p, t); }; } // och ett till i samma pass (val.ts)
 MEDAN.falla = workHalf;
@@ -664,10 +665,10 @@ export const TAKTER: Takt[] = [
   { namn: 'rädslan', sek: 86400, fas: STR.timme / 24, fn: (s, dt) => { raddDygn(s, dt); } }, // rädslan för handlingar bleknar och berättas vidare, också i en by utan ledare (radsla.ts, steg 12.1.60 och 12.1.84)
   { namn: 'gravDygn', sek: 86400, fas: 0.37, fn: s => { gravDygn(s); } }, // gravarna som vuxit igen helt (steg 10.4.8)
   { namn: 'gudlös', sek: 86400, fas: 0.81, fn: s => { gudlosDygn(s); } }, // den som håller sig borta från tron (rykten.ts, steg 12.1.173)
-  { namn: 'kultTimme', sek: 3600, fn: (s, dt) => { kultTimme(s, dt / HOUR_S); } },
+  { namn: 'kultTimme', sek: 3600, fn: s => { kultTimme(s); } },
   { namn: 'tvivlet', sek: 14400, fn: (s, dt) => { tvivelTimme(s, dt / HOUR_S); } }, // tvivlet bleknar, och den svaga tron lämnas (kult.ts, steg 15.1.125)
   { namn: 'kyrkaTimme', sek: 3600, fn: (s, dt) => { kyrkaTimme(s, dt / HOUR_S); } },
-  { namn: 'kyrkans dygn', sek: 86400, fas: KYRKA_TIMME / 24, fn: s => { kyrkaDygn(s); } }, // skatten, helgonen, kvädena, välsignelsen och buden (kyrka.ts)
+  { namn: 'kyrkans dygn', sek: 86400, fas: KYRKA_TIMME / 24, fn: s => { kyrkaDygn(s); troberattelseDygn(s); } }, // skatten, helgonen, kvädena, välsignelsen och buden (kyrka.ts), och sedan trons berättelse om det tron fått (trotext.ts, steg 16.3.325)
   { namn: 'seden andlig', sek: 3600, fn: s => { andligTimme(s); } }, // seden Världslig – Andlig låses upp (kyrka.ts)
   { namn: 'wearBuild', sek: 21600, fn: (s, dt, c) => { wearBuild(s, dt / HOUR_S, c.ai); } },
   { namn: 'stepByggnader', sek: 3600, fn: s => { stepByggnader(s); } },
@@ -719,6 +720,7 @@ export const TAKTER: Takt[] = [
       const a = ageOf(p, c.now);
       needsStep(s, p, a, dt, coldRate, inRum, temp);
       dromTecken(s, p, dt); // den som sover kan drömma något hen inte kan förklara, ett tecken (religion.ts, steg 16.3.172)
+      profetSteg(s, p, dt); // och den mycket andliga och karismatiska kan få en syn i dröm, feber eller svält (kult.ts, steg 16.3.217)
       if (p.task?.act !== 'strid') needLadder(s, p, dt); // äta: sitt eget, byns, och i yttersta nöd andras (behov.ts). Inte mitt i en strid (strid.ts)
       if (healthStep(s, p, a, c.ai, dt)) continue; // dog
       pregnancy(s, p, a, c.ppl.length, dt);
@@ -1324,7 +1326,7 @@ function arrive(s: State, p: Person, tk: Task) {
     if (hamtaForst(s, p, tk)) return; // materialet hämtas först (steg 11.1.74, hamtning.ts)
     tk.phase = 'do'; tk.hopp = undefined; tk.plock = undefined; if (tk.act === 'bara') { const fo = fordonI(s, tk); pickUp(s, p, tk, fo ? rymsI(fo) : ryms(s, p)); tk.until = now; }
     if (tk.act === 'besok' && !tk.skiljs) besokFramme(s, p, tk); // hos vännen: vännen samtalar med gästen (steg 16.1.141). Den som gått isär efter samtalet är inte framme igen
-    if (tk.act === 'flyttaeld') tk.until = now + ELDFLYTT.min * MIN; // vid elden: släcka den och bära stenarna (eldflytt.ts); den som avbryts börjar om
+    if (tk.act === 'flyttaeld') tk.until = now + ELDFLYTT.min * MIN / rivalFlit(p, tk.act); // vid elden: släcka den och bära stenarna (eldflytt.ts); den som avbryts börjar om
     iRackhall(p.x, p.y, () => startWork(s, p, tk)); // ett redskap eller ett träd: arbetet räknas härifrån, och det påbörjade fortsätter (med det som ligger inom räckhåll, steg 11.1.74)
   }
 }
@@ -1356,7 +1358,7 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
       if (forstaGang(s, 'pimplade')) log(s, `${p.name} högg upp ett hål i isen med ${h.namn} och pimplade, byns första fiske genom isen.`, 'world', [p.id]);
     }
     if (tk.hal) { const d = Math.min(tk.hal, tk.prog); tk.hal -= d; tk.prog -= d; if (tk.hal > 0) return; }
-    const ageF = arbetsformaga(p, a, s.now);
+    const ageF = arbetsformaga(p, a, s.now) * rivalFlit(p, tk.act);
     while (tk.prog >= TRY_SEC) {
       tk.prog -= TRY_SEC;
       if (rd?.bete && (tk.mask ?? 0) < 1) { tk.mask = (tk.mask ?? 0) + REDSKAP.maskPerGrav; continue; } // gräver fram mask först

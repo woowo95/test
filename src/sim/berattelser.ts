@@ -38,7 +38,7 @@ import { Hus, housesOf, husById, roomAt } from './byggnad';
 import { bedTile, fnId } from './byggnader';
 import { bynsMitt } from './omrade';
 import { DAY, HOUR, LogEntry, MIN, Person, W, Rel, SKILLS, SKILL_NAMES, STATS, Skill, Stat, State, Upplevelse } from './typer';
-import { type UpplevelseTyp, upplev, upplevelseText } from './uppvaxt';
+import { type UpplevelseTyp, gattIgenom, upplev, upplevelseText } from './uppvaxt';
 import { isLight, kalender } from './tid';
 import { temperature, vaderNu } from './vader';
 import { hash3 } from './slump';
@@ -205,6 +205,7 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   barsark: { namn: [['Bärsärken', 'Bärsärken'], ['den galne', 'den galna'], ['Blodyxan', 'Blodyxan'], ['Ulvhednen', 'Ulvhednen']] }, // steg 15.3.16
   duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga'], ['Styråran', 'Styråran']] }, // steg 15.4.9
   oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga'], ['Halmkungen', 'Halmdrottningen']] },
+  budbrytare: { namn: [['Budbrytaren', 'Budbryterskan'], ['Syndaren', 'Synderskan'], ['den syndige', 'den syndiga'], ['den tygellöse', 'den tygellösa']] }, // steg 16.3.223
   olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren'], ['den egenrådige', 'den egenrådiga'], ['Vildhästen', 'Vildhästen']] }, // steg 15.4.17
   medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande'], ['Tingets röst', 'Tingets röst'], ['Ledstjärnan', 'Ledstjärnan']] }, // steg 15.4.15
   utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan'], ['den ohörde', 'den ohörda'], ['Vindtalaren', 'Vindtalerskan']] },
@@ -1924,6 +1925,7 @@ const MDEF = {
     { t: 'Att {om} leder byn kan {namn} inte stå ut med.', om: f => !!f.omLedare },
     { t: 'De är släkt, men {namn} vill ändå inte kännas vid {om}.', om: f => !!f.kin },
     { t: 'Det har gått så långt att den ena har gjort den andra illa i vredesmod.', om: f => !!f.illa },
+    { t: 'Den ena har fått höra vad den andra sagt bakom ryggen, och det sitter i.', om: f => !!f.fortal },
     { t: '{namn} och {om} gör samma arbete, och ingen av dem vill stå bredvid den andra.', om: f => !!f.sammaYrke },
   ],
   r_kemiBra: [
@@ -3005,11 +3007,11 @@ const MDEF = {
     'De troende i {tro} hade ingen som ledde dem. Nu blev {namn} deras {sort}.',
   ],
   k_profet: [
-    { t: '{namn} fick en syn, och {tro} blev inte sig lik.', om: f => !f.ny },
-    { t: 'Det {namn} såg i sin syn förde {tro} närmare {mot} än förut.', om: f => !f.ny && !!f.mot },
-    { t: 'Det var {arstid} när {namn} fick en syn som ändrade {tro}.', om: f => !f.ny },
-    { t: '{namn} fick en syn och lämnade {tro} för något nytt.', om: f => f.ny === true },
-    { t: 'Byn fick en tro till när {namn} gick sin egen väg efter en syn. Förut hade {hen} trott på {tro}.', om: f => f.ny === true },
+    { t: '{namn} fick en syn {lage}, och {tro} blev inte sig lik.', om: f => !f.ny },
+    { t: 'Det {namn} såg i sin syn {lage} förde {tro} närmare {mot} än förut.', om: f => !f.ny && !!f.mot },
+    { t: 'Det var {arstid} när {namn} fick en syn {lage} som ändrade {tro}.', om: f => !f.ny },
+    { t: '{namn} fick en syn {lage} och lämnade {tro} för något nytt.', om: f => f.ny === true },
+    { t: 'Byn fick en tro till när {namn} gick sin egen väg efter en syn {lage}. Förut hade {hen} trott på {tro}.', om: f => f.ny === true },
   ],
   k_helgon: [
     '{namn} blev ett helgon i {tro}.',
@@ -3741,14 +3743,24 @@ function bastPa(s: State, p: Person): Skill | undefined {
   for (const k of SKILLS) if (k !== 'narstrid' && k !== 'traff' && p.skill[k] >= BERATT.bastSk && vuxna.every(q => q.skill[k] < p.skill[k]) && (!bast || p.skill[k] > p.skill[bast])) bast = k;
   return bast;
 }
-// bedrifterna i tal (räknade i p.liv när de hände): [mallen, vikten, texten]
-const ggrOrd = ganger;
+// bedrifterna i tal (räknade i p.liv när de hände), den viktigaste först. min: så många gånger innan det berättas, mall och vikt:
+// meningen i beskrivningen, vad: antalet i den, rad: raden i krönikan och myten om ett helgon (steg 16.3.225)
+interface TalBedrift { k: string; min: number; mall?: MallId; vikt?: (n: number) => number; vad: (n: number) => string; rad: (n: number) => string }
+const TAL_BEDRIFTER: TalBedrift[] = [
+  { k: 'vargar', min: 1, mall: 'besk_vargar', vikt: n => 0.65 + Math.min(0.2, 0.05 * n), vad: n => n === 1 ? 'en varg' : `${talOrd(n)} vargar`, rad: n => `Dödade ${n === 1 ? 'en varg' : `${heltOrd(n)} vargar`}` },
+  { k: 'bjornar', min: 1, vad: n => n === 1 ? 'en björn' : `${talOrd(n)} björnar`, rad: n => `Dödade ${n === 1 ? 'en björn' : `${heltOrd(n)} björnar`}` },
+  { k: 'hus', min: 1, mall: 'besk_hus', vikt: n => 0.55 + Math.min(0.15, 0.05 * n), vad: n => n === 1 ? 'ett hus' : `${talOrd(n)} hus`, rad: n => `Byggde ${heltOrd(n, true)} hus` },
+  { k: 'vardat', min: BERATT.vardMin, mall: 'besk_vardat', vikt: () => 0.55, vad: ganger, rad: n => `Vårdade sjuka och skadade ${n === 1 ? 'en gång' : `${heltOrd(n)} gånger`}` },
+];
+const talBedrift = (p: Person, medMall = false) => TAL_BEDRIFTER.find(d => (p.liv?.[d.k] ?? 0) >= d.min && (!medMall || d.mall));
 function talDel(p: Person): [MallId, number, string] | undefined {
-  const l = p.liv ?? {};
-  if (l.vargar) return ['besk_vargar', 0.65 + Math.min(0.2, 0.05 * l.vargar), l.vargar === 1 ? 'en varg' : `${talOrd(l.vargar)} vargar`];
-  if (l.hus) return ['besk_hus', 0.55 + Math.min(0.15, 0.05 * l.hus), l.hus === 1 ? 'ett hus' : `${talOrd(l.hus)} hus`];
-  if ((l.vardat ?? 0) >= BERATT.vardMin) return ['besk_vardat', 0.55, ggrOrd(l.vardat)];
-  return undefined;
+  const d = talBedrift(p, true), n = d && p.liv![d.k];
+  return d && [d.mall!, d.vikt!(n!), d.vad(n!)];
+}
+// den viktigaste bedriften i tal som en rad ("Dödade tre vargar"), med talet gånger faktor: så som det var (1) eller som myten säger
+export function bedriftRad(p: Person, faktor = 1) {
+  const d = talBedrift(p);
+  return d && d.rad(Math.round(p.liv![d.k] * faktor));
 }
 // läraren (mentorn, steg 3.1.1) eller lärlingen: den unga som har hen som mentor
 function laraVem(s: State, p: Person): [MallId, Person] | undefined {
@@ -3935,13 +3947,14 @@ export { talOrd, och }; // talen och listorna bor i ordlagret (steg 6.7.1)
 // början på en rad utan namnen (ord med stor bokstav): 'Sige prövade och misslyckades' och 'Gunve prövade och …' är samma början
 // årstiden, vädret och natten nu, för krönikans och loggens mallar (kodgenomgången, fynd 210)
 const vaderFalt = (s: State): Fyllning => { const v = vaderNu(s); return { arstid: ARSTIDER[kalender(s).ai], kallt: temperature(s) < 0, sno: v.sno, regn: v.lage === 'regn', blast: v.lage === 'blast', natt: !isLight(s.now), eld: s.fire.lit, aska: !!v.aska }; }; // eld och åska (steg 15.1.115)
-export function skrivKronika(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) {
+// slag: ett eget slag i stället för mallens, när händelsen ska gå att skilja från de andra ur samma mall (döden av svält)
+export function skrivKronika(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number, slag: string = mall) {
   const g: Fyllning = { ...vaderFalt(s), ...f };
   // varianten väljs ur nyckeln och timmen; en som börjar som någon av de sex senaste raderna i krönikan hoppas över, vilken
   // mall de än kom ur (textminnet, steg 6.7.3 och 15.1.120). Minnet ligger utanför historiken (kronikaVid i historik.ts)
   const forra = s.textminne?.['*'] ?? [];
   const text = fyll(valjVariant(s, mall, nyckel, g, undefined, x => forra.includes(tre(x))), g);
-  kronika(s, text, mall, vikt);
+  kronika(s, text, slag, vikt);
   return text;
 }
 // en rad i händelseloggen ur en mall (steg 6.7.7): som kronikaBer, med årstiden, vädret och natten, och raden minns mallen
@@ -4193,10 +4206,11 @@ export function pratText(s: State, p: Person) {
 export function relationText(s: State, p: Person, q: Person, r: Rel): string[] {
   // fälten som varianterna väljer på (steg 6.7.7): åldrarna, humöret, samtalen och det de varit med om tillsammans
   const barnIhop = s.people.some(c => (c.mother === p.id && c.father === q.id) || (c.mother === q.id && c.father === p.id));
+  const fortal = r.minns?.fortal?.flat().length ?? 0;
   const f: Fyllning = { namn: p.name, om: q.name, hen: han(p), omHen: han(q), ung: ageOf(p, s.now) < ALDER.vuxen, gammal: ageOf(p, s.now) >= ALDER.gammal, omUng: ageOf(q, s.now) < ALDER.vuxen,
     glad: moodOf(p, s.now) >= BERATT.glad, talks: r.talks ?? 0, mycketPrat: (r.talks ?? 0) >= BERATT.mycketPrat, sida: !!r.minns?.sida, gral: !!r.minns?.gral, slag: !!r.minns?.slag, barn: barnIhop, kin: isKin(p, q),
     // steg 15.1.116: de små barnen, den bästa vännen, förälskelsen, ledaren, våldet, arbetet och äktenskapet
-    liten: ageOf(p, s.now) < ALDER.barnsjuk, bast: p.bast === q.id, rom: r.rom >= BERATT.langtan, omLedare: s.styre?.ledare === q.id, illa: !!r.minns?.illa,
+    liten: ageOf(p, s.now) < ALDER.barnsjuk, bast: p.bast === q.id, rom: r.rom >= BERATT.langtan, omLedare: s.styre?.ledare === q.id, illa: (r.minns?.illa ?? 0) > fortal, fortal: fortal > 0, // utbrotten, och det elaka pratet den ena fått höra om (steg 16.3.351)
     sammaYrke: !!p.tag && p.tag === q.tag && p.tag !== 'Dagdrivare', gift: r.gift !== undefined, gifttid: r.gift !== undefined ? spelTid(s.now - r.gift) : undefined };
   const mall: MallId = p.partner === q.id ? 'r_partner' : r.op > REL.naraVan ? 'r_nara' : r.op > REL.vanOrd ? 'r_van' : r.op > REL.osams ? 'r_bekant' : r.op > REL.ovan ? 'r_ogillar' : 'r_ovan';
   const nyckel = p.id * 7919 + q.id, ut: string[] = [fyll(valjVariant(s, mall, nyckel, f, 0), f)];
@@ -4209,10 +4223,13 @@ export function relationText(s: State, p: Person, q: Person, r: Rel): string[] {
   if (m.sida) gjort.push(`slagits sida vid sida ${ggr(m.sida)}`);
   if (m.tranat) gjort.push(`tränat ihop ${ggr(m.tranat)}`); // steg 16.1.132
   if (m.ed) gjort.push('svurit samma ed');
+  if (m.brollop) gjort.push(`firat bröllop mellan sina familjer ${ganger(m.brollop)}`);
   if (m.lek) gjort.push(`brottats på lek ${ggr(m.lek)}`);
   if (m.gral) gjort.push(`grälat ${ggr(m.gral)}`);
   if (m.slag) gjort.push(`slagits mot varandra ${ggr(m.slag)}`);
   if (gjort.length) ut.push(`De har ${och(gjort)}.`);
+  const mot = gattIgenom(r); // steg 16.3.343
+  if (mot.length) ut.push(`De har gått igenom ${och(mot)} ihop.`);
   const barn = s.people.filter(c => (c.mother === p.id && c.father === q.id) || (c.mother === q.id && c.father === p.id)).length;
   if (barn) ut.push(`De har ${barn === 1 ? 'ett' : talOrd(barn)} barn tillsammans.`);
   if (r.lart) ut.push(`De har lärt varandra något ${ggr(r.lart)}.`); // lart räknas åt båda hållen (steg 15.1.117)

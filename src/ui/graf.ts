@@ -16,14 +16,16 @@ import { ritaOm, s, vidNyBy } from './lage';
 
 // en serie är ett tal i historiken (tal) eller punkter som räknas fram (punkter, t.ex. byns rikedom per dygn, steg 6.9.13)
 // farg är en färg i paletten; linjen ritas i ton 2 i ljust läge och ton 3 i mörkt (--g-färg i template.html, steg 6.9.17)
-interface Serie { tal?: string; namn?: string; farg: 'skiffer' | 'senap' | 'rost' | 'oliv' | 'jord'; punkter?: () => [number, number][] }
-interface Graf { namn: string; serier: Serie[] | (() => Serie[]); max?: number; procent?: boolean; enhet?: 'st' | 'rik'; forkl?: string; topp?: () => string } // topp: val överst i grafen; enhet och forkl (steg 11.1.37): talets enhet i förklaringen, och texten som ett tryck på rubriken visar
+// enhet (steg 16.3.331): det serien räknas i, annars grafens; 'rik' är värde (vågens symbol före talet), de andra står efter talet
+type Enhet = 'st' | 'ved' | 'rik';
+interface Serie { enhet?: Enhet; tal?: string; namn?: string; farg: 'skiffer' | 'senap' | 'rost' | 'oliv' | 'jord'; punkter?: () => [number, number][] }
+interface Graf { namn: string; serier: Serie[] | (() => Serie[]); max?: number; procent?: boolean; enhet?: Enhet; forkl?: string; topp?: () => string } // topp: val överst i grafen; enhet och forkl (steg 11.1.37): enheten för de serier som inte har en egen, och texten som ett tryck på rubriken visar
 // byns rikedom (steg 6.9.13): summan och delarna som i sidhuvudet, en punkt per dygn ur historikens rader
-const rik = (namn: string, ton: Serie['farg'], v: (r: RikRad) => number): Serie => ({ namn, farg: ton, punkter: () => rikSerie(s, v) });
+const rik = (namn: string, ton: Serie['farg'], v: (r: RikRad) => number, enhet?: Enhet): Serie => ({ namn, farg: ton, enhet, punkter: () => rikSerie(s, v) });
 export const GRAFER: Record<string, Graf> = { // i den ordning de står i Byns tal
   folk: { namn: 'Invånare', serier: [{ tal: 'folk', farg: 'skiffer' }], enhet: 'st' },
   humor: { namn: 'Humör', serier: [{ tal: 'humor', farg: 'senap' }], max: 1, procent: true },
-  eld: { namn: 'Trä på elden', serier: [{ tal: 'eld', farg: 'rost' }] },
+  eld: { namn: 'Trä på elden', serier: [{ tal: 'eld', farg: 'rost' }], enhet: 'ved' },
   forrad: { namn: 'Förrådet', serier: [{ tal: 'mat', farg: 'oliv' }, { tal: 'tra', farg: 'jord' }], enhet: 'st' },
   rik: { namn: 'Byns rikedom', serier: () => rikSerier(), enhet: 'rik', topp: () => rikTopp() },
   // fler grafer (steg 12.1.138)
@@ -73,7 +75,7 @@ function rikSerier(): Serie[] {
   }
   if (rikVal.vy === 'sak') {
     const k = forvaldSak();
-    return k ? [rik(sakNamn(k), 'oliv', r => r[5][k] ?? 0)] : [];
+    return k ? [rik(sakNamn(k), 'oliv', r => r[5][k] ?? 0, 'st')] : [];
   }
   return [rik('Hela byn', 'senap', r => r[1] + r[2] + r[3]), rik('Förrådet', 'oliv', r => r[1]), rik('Redskapen', 'skiffer', r => r[2]), rik('Husen', 'jord', r => r[3])];
 }
@@ -110,8 +112,9 @@ export function axelTopp(v: number, hela = false) {
   return hela ? Math.max(1, t) : t;
 }
 const talTxt = (g: Graf, v: number) => g.procent ? `${Math.round(v * 100)} %` : v >= 10 || Number.isInteger(v) ? String(Math.round(v)) : v.toFixed(1).replace('.', ',');
-// talet med sin enhet i förklaringen (steg 11.1.37): "64 %", "34 st", rikedomen med vågens symbol före
-const talEnhet = (g: Graf, v: number) => g.enhet === 'st' ? `${talTxt(g, v)} st` : g.enhet === 'rik' ? `${tecknet('sym_vag', '⚖', 12)} ${talTxt(g, v)}` : talTxt(g, v);
+const enhetAv = (g: Graf, se: Serie) => se.enhet ?? g.enhet;
+// talet med sin enhet i förklaringen (steg 11.1.37): "64 %", "34 st", "4 ved", rikedomen med vågens symbol före
+const talEnhet = (g: Graf, se: Serie, v: number) => { const e = enhetAv(g, se), t = talTxt(g, v); return e === 'rik' ? `${tecknet('sym_vag', '⚖', 12)} ${t}` : e ? `${t} ${e}` : t; };
 // seriens värde vid tiden t: den senaste punkten före eller vid t
 const vardeVid = (p: [number, number][], t: number) => { let v: number | undefined; for (const q of p) { if (q[0] > t) break; v = q[1]; } return v; };
 
@@ -127,14 +130,14 @@ export function grafHtml(id: string, forsta = false) {
     return { ...se, namn: se.namn ?? HISTORIK_TAL.find(t => t.id === se.tal)?.namn ?? se.tal ?? '', p: alla.slice(a, b < 0 ? alla.length : b + 1) };
   });
   const hogst = Math.max(0, ...serier.flatMap(se => se.p.filter(p => p[0] >= fran && p[0] <= till).map(p => p[1])));
-  const max = g.max ?? axelTopp(hogst, g.enhet === 'st'); // ett jämnt tal överst, minst det högsta i fönstret (steg 16.1.103)
+  const max = g.max ?? axelTopp(hogst, serier.every(se => enhetAv(g, se) === 'st')); // ett jämnt tal överst, minst det högsta i fönstret (steg 16.1.103)
   const x = (t: number) => ((t - fran) / (till - fran) * B).toFixed(1), y = (v: number) => (H - Math.min(v, max) / max * (H - 2) - 1).toFixed(1);
   const linjer = serier.map(se => se.p.length ? `<polyline fill="none" style="stroke:var(--g-${se.farg})" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${se.p.map(p => `${x(p[0])},${y(p[1])}`).join(' ')}"/>` : '').join('');
-  const sist = (se: typeof serier[0]) => { const v = vardeVid(se.p, till); return v === undefined ? '–' : talEnhet(g, v); };
+  const sist = (se: typeof serier[0]) => { const v = vardeVid(se.p, till); return v === undefined ? '–' : talEnhet(g, se, v); };
   const visa = f.visa !== undefined && f.visa >= fran && f.visa <= till ? f.visa : undefined;
   const strek = visa !== undefined ? `<line x1="${x(visa)}" y1="0" x2="${x(visa)}" y2="${H}" class="grafvisa" vector-effect="non-scaling-stroke"/>` : '';
   // under grafen: varje series färg och namn, och värdet där man tryckt (annars nu)
-  const forklaring = serier.map(se => { const v = vardeVid(se.p, visa ?? till); return `<span class="grafserie"><i style="background:var(--g-${se.farg})"></i>${esc(se.namn)} <b>${v === undefined ? '–' : talEnhet(g, v)}</b></span>`; }).join('');
+  const forklaring = serier.map(se => { const v = vardeVid(se.p, visa ?? till); return `<span class="grafserie"><i style="background:var(--g-${se.farg})"></i>${esc(se.namn)} <b>${v === undefined ? '–' : talEnhet(g, se, v)}</b></span>`; }).join('');
   return `<div class="graf" data-graf="${id}"${id === 'rik' ? ` data-rikvy="${rikVal.vy}"` : ''}>
     <div class="grafhuvud">${g.forkl ? `<span class="grafnamn klick falla" ${fallUt(`graf-${id}`)}>${g.namn}</span>` : `<span class="grafnamn">${g.namn}</span>`}${serier.length === 1 ? `<span class="grafserie">${sist(serier[0])}</span>` : ''}</div>
     ${g.forkl ? hjalpText(`graf-${id}`, `<p class="muted small">${esc(g.forkl)}</p>`) : ''}${g.topp?.() ?? ''}

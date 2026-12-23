@@ -22,7 +22,7 @@ function laga(g: PIXI.Graphics, x: number, y: number, l: number, f: number) {
 }
 import { farg, fargTal } from '../palett';
 import { sinHash as hash } from './pixel';
-import { ejLig } from './hjalp';
+import { amneIkon, ejLig } from './hjalp';
 import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
 import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltIkon, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
@@ -284,12 +284,6 @@ function pratRuta(x: number, top: number, bob: number, kind: string | undefined,
   bubbleG.lineStyle(0).beginFill(PRAT_FARG).drawPolygon([x - 2.6, y0 + 4.4, x + 1.4, y0 + 4.4, x - 1.8, y0 + 8.2]).endFill();
   bubbleG.lineStyle(b, linje).moveTo(x - 2.6, y0 + 5).lineTo(x - 1.8, y0 + 8.2).lineTo(x + 1.4, y0 + 5).lineStyle(0);
   markIcons.add(k, x - 4, top - 4.5 + bob, 1, ljusSymbol(k) ? PRAT_KANT : 0xffffff);
-}
-// ämnets symbol i 8 punkter (steg 9.2.10): en per ämne i AMNEN, vädret efter sin sort
-function amneIkon(x: { k: string; i?: string } | undefined) {
-  if (!x) return undefined;
-  const k = x.k === 'vader' ? 'amne_vader_' + (x.i?.replace('vader_', '') ?? 'klart') : 'amne_' + x.k;
-  return hasIcon(k) ? k : undefined;
 }
 const markIcons = new Ikoner(symbolLayer);
 // en sak med mitten i (cx, cy): kartbilden i sin naturliga storlek, annars den gamla bilden storlek punkter stor

@@ -324,13 +324,55 @@ SCENARIER.trotext = {
     for (let j = 0; j < 6; j++) nyInvanare(s, 'm', 30).tro = tr.id;
     SIM.stepReligion(s);
     const meningar = (x: string) => x.split(/(?<=[.!?])\s+/).filter(Boolean).length;
-    const fore = SIM.trosBerattelse(s, tr);
+    const fore = SIM.trosBerattelse(tr);
     (s.heliga ??= []).push({ x: Math.floor(a.x), y: Math.floor(a.y), k: 'lund', tro: tr.id, t: s.now, om: 'test' });
     tr.prast = a.id;
-    const efter = SIM.trosBerattelse(s, tr);
+    SIM.taktRader(s, ['kyrkans dygn'], 24 * 3600); // styckena skrivs i trons dygnsrad (steg 16.3.325)
+    const efter = SIM.trosBerattelse(tr);
     return [
       [`den unga tron har ett par meningar (${meningar(fore)}): "${fore}"`, meningar(fore) >= 1 && meningar(fore) <= 4],
-      [`med en helig plats och en präst blir berättelsen längre (${meningar(efter)} meningar) och nämner dem`, meningar(efter) > meningar(fore) && efter.includes('Den heliga lunden') && efter.includes(`${a.name} är dess präst`)],
+      [`med en helig plats och en präst blir berättelsen längre (${meningar(efter)} meningar) och nämner dem`, meningar(efter) > meningar(fore) && efter.includes('Den heliga lunden') && efter.includes(`${a.name} blev dess första`)],
+    ];
+  },
+};
+
+SCENARIER.troberattelse = {
+  text: 'Trons berättelse står kvar (steg 16.3.325): ett stycke skrivs när tron får saken och ändras inte sedan. En tro får en präst, en gud, ett bud och ett hus; sedan dör prästen, guden glöms, budet tas bort och huset rivs, och styckena står kvar med samma text och de första troendes namn. En gammal sparfil får styckena skrivna en gång',
+  kor: () => {
+    const s = createState(9, START), dygn = (n = 1) => { for (let i = 0; i < 24 * n; i++) SIM.taktRader(s, ['stepReligion', 'kultTimme', 'kyrkans dygn'], 3600); };
+    const a = nyInvanare(s, 'k', 40); a.andlig = 100;
+    faTro(s, a, 'blixt');
+    const tr = SIM.troOf(s, a.tro)!;
+    if (!tr) return [['en tro uppstod', false]];
+    const st = (id: string) => tr.stycken?.find(x => x.id === id)?.text ?? '', bara = SIM.trosBerattelse(tr);
+    const forst = ['Första', 'Andra', 'Tredje'].map(namn => { const p = nyInvanare(s, 'm', 30); p.andlig = 90; p.name = namn; p.tro = tr.id; p.troStyrka = 100; return p; });
+    dygn();
+    const gud = tr.gudar![0]!, gudNamn = gud.namn;
+    SIM.FRAGOR.nyttBud!.gor(s, { tro: tr.id, id: 'prast' }, a);
+    dygn();
+    const prast = SIM.prastOf(s, tr), hus = medTroshus(s, tr);
+    dygn();
+    const husNamn = hus?.namn ?? '?', fyra = ['namnet', 'gudarna', 'prasten', 'buden', 'huset'], fore = fyra.map(st), hela = SIM.trosBerattelse(tr);
+    // allt försvinner: prästen dör, en annan gud tar över, budet tas bort och huset rivs
+    if (prast) SIM.die(s, prast, 'magsjuka');
+    tr.gudar!.push({ ...gud, namn: 'Nyguden', omr: ['skord'], t: s.now, bekr: s.now + 100 * SIM.DAY }); gud.bekr = s.now - 1000 * SIM.DAY;
+    SIM.taBortBud(s, tr, { id: 'prast' });
+    if (hus) SIM.rivHus(s, hus);
+    const ny = nyInvanare(s, 'k', 30); ny.name = 'Senare'; ny.tro = tr.id; ny.troStyrka = 100;
+    dygn(3);
+    const borta = !SIM.prastOf(s, tr) && gud.slut !== undefined && !tr.bud?.some(b => b.id === 'prast') && !SIM.troshusAv(s, tr).length;
+    // en gammal sparfil utan stycken: de skrivs en gång ur läget och ändras inte sedan
+    const g = structuredClone(s), gt = SIM.troOf(g, tr.id)!; delete gt.stycken; g.v = 82; SIM.migrate(g);
+    const gammal = SIM.trosBerattelse(gt); g.v = 82; SIM.migrate(g);
+    const tider = tr.stycken!.map(x => x.t);
+    return [
+      [`den nya tron har bara stycket om tecknet: "${bara}"`, bara.includes('blixt') && tr.stycken![0]!.text === bara],
+      [`tron fick en präst (${prast?.name}), en gud (${gudNamn}), ett bud och ett hus (${husNamn}), och varje sak fick ett stycke: "${hela}"`, !!prast && !!hus && fore.every(Boolean) && st('prasten').includes(prast.name) && st('gudarna').includes(gudNamn) && st('huset').includes(husNamn)],
+      ['stycket om namnet nämner de första troende', [a, ...forst].every(p => st('namnet').includes(p.name))],
+      ['prästen är död, guden glömd, budet borta och huset rivet', borta],
+      ['styckena står kvar med samma text, och den som kom senare nämns inte bland de första', fyra.every((id, i) => st(id) === fore[i]) && SIM.trosBerattelse(tr).startsWith(hela) && !st('namnet').includes('Senare')],
+      ['styckena står i tidsordning', tider.every((t, i) => !i || t >= tider[i - 1]!)],
+      [`en gammal sparfil får styckena skrivna en gång: "${gammal}"`, gammal.includes(tr.namn!) && SIM.trosBerattelse(gt) === gammal],
     ];
   },
 };
@@ -408,7 +450,7 @@ SCENARIER.trostyngd = {
     // etiketterna, den första som stämmer
     const et = () => SIM.troEtikett(s, tr).namn;
     const kyrka = SIM.troEtikett(hs, htr).namn; const prast = et(); tr.prast = undefined;
-    (s.heliga ??= []).push({ x: 1, y: 1, k: 'fodd' as SIM.HeligPlats['k'], tro: tr.id, t: s.now, om: 'där tron föddes' }); const seder = et();
+    (s.heliga ??= []).push({ x: 1, y: 1, k: 'sten', tro: tr.id, t: s.now, om: 'där tron föddes' }); const seder = et();
     s.heliga[s.heliga.length - 1].skandad = s.now; const vanhelgad = et(); s.heliga.pop();
     const namn = tr.namn; tr.namn = 'Åskans tro'; const delad = et(); tr.namn = undefined; const personlig = et(); tr.namn = namn;
     // ett antaget bud står kvar när de troende dör
@@ -447,6 +489,7 @@ SCENARIER.gudar = {
   text: 'Gudarna (steg 4.1.5): en tro som får sitt namn får en gud ur tecknet, en ande på Natur-sidan och en gud i människoform i mitten, med ett namn av ordled och aldrig en verklig gud; stora händelser föder nya gudar (Många) eller ger den enda guden ett nytt område (En); en gud som inget bekräftar glöms men aldrig den sista; på Människa-sidan blir en död bybo som byn berättar om förfader, tidigast en generation efter döden; fliken visar gudarna',
   kor: () => {
     const s = createState(9, START);
+    s.kal = { t0: s.now, a0: SIM.VAR, b0: SIM.dagNr(s.now) + 1000 }; // ingen vinter i provet: vintern där ingen dog är ett tecken för vinterns gud (steg 16.3.214)
     // en tro ur tecknet k med skalorna natur och manga, och tre som tror
     const nyTro = (k: SIM.TeckenTyp, natur: number, manga: number) => {
       const a = nyInvanare(s, 'k', 30); a.andlig = 100;

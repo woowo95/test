@@ -1136,28 +1136,28 @@ SCENARIER.betalframme = {
 };
 
 SCENARIER.kandakrymper = {
-  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner. Den som varit gäst i huvudbyn och gått hem är hemma, och försvinner med samma chans som de andra (steg 16.3.433)',
+  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner. Steg 16.3.425: den som varit gäst och gått hem är hemma och kan försvinna som de andra, med samma chans (steg 16.3.433)',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     const r = vl.rader!.find(x => x.syn && SIM.lever(vl, x) && x.nr !== vl.huvud && x.syn.personer.length);
     if (!r) return [['en grannby med kända personer', false]];
     const k = r.syn!, mall = k.personer[0]!;
-    k.personer = Array.from({ length: 20 }, (_, i) => ({ ...mall, namn: `Känd${i}`, roll: i === 0 ? 'hovding' : 'jagare', fodd: s.now - (15 + i * 3) * SIM.DAY, borta: undefined, kropp: undefined }));
-    k.personer.forEach((q, i) => { if (i % 2) q.borta = s.now - SIM.DAY; }); // varannan har varit gäst i huvudbyn och gått hem
-    const gast = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: 'Känd1', sex: mall.sex, fodd: k.personer[1]!.fodd!, rad: { sort: 'kund', klan: k.id } as SIM.Person['gast'] & object, x: 5, y: 5, nyckel: 1 });
-    delete k.personer[1]!.borta; s.people.push(gast); // i huvudbyn nu
+    k.personer = Array.from({ length: 20 }, (_, i) => ({ ...mall, namn: `Känd${i}`, roll: i === 0 ? 'hovding' : 'jagare', fodd: s.now - (15 + i * 3) * SIM.DAY, borta: i > 2 && i % 2 ? s.now - SIM.DAY : undefined, kropp: undefined })); // var annan har varit gäst och gått hem (gastHem)
+    const hemkomna = k.personer.filter(q => q.borta !== undefined).map(q => q.namn), z = SIM.zoneOf(s)!;
+    const gast = SIM.gastAv(s, rovarGang(s, 1, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: k.id }).folk[0]!)!; // Känd1 är gäst i huvudbyn
+    gast.name = k.personer[1]!.namn; gast.sex = k.personer[1]!.sex;
     (vl.farder ??= []).push({ id: (vl.nastaFard = (vl.nastaFard ?? 0) + 1), fran: r.nr, till: r.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, folk: ['Känd2'] } as SIM.RadFard); // på färd
     delete k.doda; k.folk = 20; r.tal.folk = 5;
     for (const f of SIM.EFTERSTEG) f(s, vl);
     const dd = (k as SIM.Klan).doda ?? [], doda = new Set(dd.map(d => d.namn)), kvar = SIM.fastaI(r, s.now).filter(p => p.kp), igen = SIM.kandIgen(s, k, () => true, 0.3)?.namn ?? '';
-    const hemgangna = dd.filter(d => Number(d.namn.slice(4)) % 2).length;
+    const hemkomnaBorta = hemkomna.filter(n => doda.has(n)).length;
     // samma chans: tio lika gamla, varannan har varit gäst och gått hem, och byn krymper från 40 till 30 många gånger
     const N = 400, tal = [0, 0];
     k.personer = Array.from({ length: 10 }, (_, i) => ({ ...mall, namn: `Lika${i}`, roll: 'jagare', fodd: s.now - 30 * SIM.DAY, borta: i % 2 ? s.now - SIM.DAY : undefined, kropp: undefined }));
     for (let n = 0; n < N; n++) { delete k.doda; k.folk = 40; r.tal.folk = 30; for (const f of SIM.EFTERSTEG) f(s, vl); for (const d of (k as SIM.Klan).doda ?? []) tal[Number(d.namn.slice(4)) % 2]!++; }
     const andel = tal.map(x => x / (N * 5));
     return [
-      [`den som varit gäst och gått hem kan försvinna (${hemgangna} av 9)`, hemgangna > 0],
+      [`Känd1 är gäst i huvudbyn, och av de ${hemkomna.length} som gått hem därifrån försvann ${hemkomnaBorta}`, gast.gast?.klan === k.id && hemkomna.length === 9 && hemkomnaBorta > 0],
       [`när en fjärdedel av folket försvinner är chansen lika för den som alltid varit hemma (${andel[0]!.toFixed(3)}) och den som varit gäst (${andel[1]!.toFixed(3)})`, andel.every(x => Math.abs(x - 0.25) < 0.04)],
       [`av 20 kända visas ${kvar.length} när byn har ${r.tal.folk} invånare`, kvar.length <= 5],
       [`den i huvudbyn och den på färd finns kvar (${['Känd1', 'Känd2'].filter(n => doda.has(n)).length} försvann)`, !doda.has('Känd1') && !doda.has('Känd2')],
@@ -2014,7 +2014,7 @@ SCENARIER.marknadvantan = {
 
 SCENARIER.marknadsliv = {
   lang: true,
-  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover, och medan marknaden är öppen är gästerna inom radien de flesta timmarna',
+  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover eller sitter och vilar, och medan marknaden är öppen är gästerna inom radien de flesta timmarna',
   kor: () => {
     const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
     s.marknad = undefined; klockan(s, 7);
@@ -2035,7 +2035,7 @@ SCENARIER.marknadsliv = {
         const med = g.fri?.med !== undefined ? s.people.find(x => x.id === g.fri!.med) : undefined;
         if (med && !med.gast && Math.hypot(med.x - q.x, med.y - q.y) <= SIM.GASTVARD.friNara + 0.5) medBybo++;
         const ruta = Math.floor(q.y) * SIM.W + Math.floor(q.x), l = still.get(q.id);
-        if (g.sover || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
+        if (g.sover || q.task?.act === 'gastVila' || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
         else langst = Math.max(langst, (s.now - l.t) / SIM.MIN);
         if (oppen && timme) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
       }
@@ -2045,7 +2045,7 @@ SCENARIER.marknadsliv = {
       [`fyra gäster kom fram (${gjort.size})`, gjort.size >= 4],
       [`varje gäst gör minst tre olika saker (${[...gjort.values()].map(v => [...v].join('/')).join(', ')})`, olika.length > 0 && olika.every(n => n >= 3)],
       [`minst en samtalar med en bybo (${medBybo} slag)`, medBybo > 0],
-      [`ingen står på samma ruta mer än 20 minuter utom när hen sover (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
+      [`ingen står på samma ruta mer än 20 minuter utom när hen sover eller sitter och vilar (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
       [`medan marknaden är öppen är gästerna inom radien de flesta timmarna (${inom} av ${prov})`, prov > 0 && inom > prov / 2],
     ];
   },

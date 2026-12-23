@@ -1,37 +1,21 @@
 // Sammanfattningen efter ikappräkningen (steg 5.4.3.4 och 5.4.4): först en berättelse om tiden borta, sedan tiden, talen och
 // hur många notiser som är nya, med en knapp till genomgången av notiserna (ui/notiser.ts).
 // Berättelsen (steg 5.4.4) räknas ur krönikan (sim/historik.ts), inte ur loggen på 400 rader: kronikans rader är redan
-// skrivna av spelets mallar (Berättelser, 3.9). Här väljs de viktigaste ut (registret BORTA_VIKT) och binds ihop med
+// skrivna av spelets mallar (Berättelser, 3.9). Här väljs de viktigaste ut (vikten i KRONIKA_KAT, sim/historik.ts) och binds ihop med
 // mallarna b_* i BERATTELSER. Hur lång texten blir beror på hur länge man varit borta (BORTA_LANGD).
 // ui/spara.ts räknar ikapp och visar rutan; den här filen bygger bara innehållet, så att ett scenario kan läsa det.
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Sedan tiden, födda, döda och invånare, och hur många notiser som är olästa, med knappen "Läs notiserna"
 // (`data-notis="visa"`, ui/notiser.ts). En ny sorts händelse i berättelsen: skriv krönikeraden med en mall (`kronikaBer`, mallens id blir
-// slaget) och ge den en rad i `BORTA_VIKT`.
+// slaget) och ge den en vikt i `KRONIKA_KAT`.
 import { ARSTIDER, Borta, DAY, HOUR, MallId, State, WEEK, berattelse, kalender, ledareOf, living, olasta, talOrd } from '../sim';
 import { esc, kronikaLank } from './hjalp';
 import { heltOrd, spelTid, tal as talMangd } from '../sim/ord';
-import { KRONIKA_KAT, kronikaKat } from '../sim/historik';
+import { KRONIKA_KAT, kronikaKat, kronikaVikt } from '../sim/historik';
 const OBEST_AR = ['istid', 'vår', 'sommar', 'höst'];
 import { s } from './lage';
 
-// registret: kronikans slag (raden får mallens id eller ett eget slag) och hur viktiga de är i berättelsen, högst först.
-// Ordningen följer designdokumentet: döda, födda, par, ledare, motgångar, strider och vargar, rättegångar, flyttar, nya
-// tekniker och byggnader och det som hände för första gången. Ett slag som inte står här är en småsak (vikt 1)
-export const BORTA_VIKT: Record<string, number> = {
-  k_dog: 10, k_dogSpad: 10, k_atergrundad: 10,
-  k_fodd: 9,
-  k_gift: 8,
-  k_forstaLedare: 7, k_ledare: 7, ledare: 7, k_tronkris: 7, k_titel: 7, k_ledareDog: 7, k_ledareFlyttade: 7, k_ledareAvsatt: 7, k_ledareStortad: 7, k_ledareUtdriven: 7,
-  k_dodsdom: 7, k_pabudAndrat: 7, k_pabudHavt: 7, k_ambete: 7, k_fulspel: 7, k_nyLag: 7, k_lagtal: 7, k_lagstraff: 7, k_fred: 7, k_amnesti: 7, k_gastabud: 7, k_budget: 7, k_edsbrott: 7,
-  motgang: 6, k_motgangBorjar: 6, k_motgangSlut: 6,
-  rovare: 5, k_vargAnfall: 5, k_bjornAnfall: 5, k_bjornjakt: 5, k_bjornjaktMiss: 5, k_bjornSprang: 5, k_forstaBjorn: 5, k_vargjakt: 5, k_vargSprang: 5, k_forstaVarg: 5,
-  k_rovarstrid: 5, k_rovargang: 5, k_heligtRov: 5, k_heligtKross: 5, k_husTant: 5, k_banerTaget: 5, k_trofeForlorad: 5, k_fangeSlappt: 5, k_fangeLosen: 5, k_fangeDodad: 5,
-  k_utvisad: 4,
-  flytt: 3, k_flytt: 3, k_rovlager: 3, k_framling: 3, k_fangeBybo: 3,
-  k_uppfann: 2, episk: 2, k_husKlar: 2, forlust: 2, k_forstaEld: 2, handel: 2, k_forstaHandlare: 2, k_konstDog: 2, k_ortGlomd: 2,
-};
 // hur länge man varit borta (år i spelet = dygn i verkligheten) och hur texten blir: upp till "till" år borta delas
 // berättelsen så här (en = ett stycke, ar = ett stycke per år, alder = ett stycke per tidsålder) med högst "max" meningar
 // i varje stycke. Det som inte får plats räknas ihop till en mening om småsakerna
@@ -43,9 +27,8 @@ export const BORTA_LANGD: { till: number; dela: 'en' | 'ar' | 'alder'; max: numb
 ];
 
 type Rad = { t: number; text: string; v: number; i: number; slag?: string };
-const vikt = (slag?: string) => (slag && BORTA_VIKT[slag]) || 1;
 // döda och födda efter krönikans slag (inte vikten: en återgrundad by väger lika mycket som en död)
-const isDod = (r: Rad) => r.slag === 'k_dog' || r.slag === 'k_dogSpad', isFodd = (r: Rad) => r.slag === 'k_fodd';
+const isDod = (r: Rad) => r.slag === 'k_dog' || r.slag === 'k_dogSpad' || r.slag === 'k_svalt', isFodd = (r: Rad) => r.slag === 'k_fodd';
 // "År 5: Torkan kom." blir "Torkan kom." när stycket redan säger året
 const utanAr = (text: string) => { const t = text.replace(/^År \d+: /, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 
@@ -69,7 +52,7 @@ const tal = (rader: Rad[]) => ({ dodaTal: rader.filter(isDod).length, foddaTal: 
 // berättelsen om tiden från "fran" till nu: ett eller flera stycken (steg 5.4.4)
 export function bortaBerattelse(st: State, b: Borta): string[] {
   const ar = (st.now - b.fran) / DAY, L = BORTA_LANGD.find(l => ar < l.till)!;
-  const rader: Rad[] = (st.hist?.kronika ?? []).map((k, i) => ({ t: k[0], text: k[1], v: k[3] ?? vikt(k[2]), i, slag: k[2] })).filter(r => r.t >= b.fran);
+  const rader: Rad[] = (st.hist?.kronika ?? []).map((k, i) => ({ t: k[0], text: k[1], v: k[3] ?? kronikaVikt(k[2]), i, slag: k[2] })).filter(r => r.t >= b.fran);
   const kallt = kalender(st).ai === 0;
   const obest = (t?: number) => OBEST_AR[kalender(st, t).ai]; // årstiden utan artikel, när man gick och nu (steg 15.1.116)
   if (!rader.length && L.dela === 'en') return [berattelse(st, 'b_lugnt', b.fran, { kallt, forra: obest(b.fran), nuarstid: obest() })];

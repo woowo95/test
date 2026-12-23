@@ -9,7 +9,6 @@
 // `handelBerattelse` skriver texten med mallarna `h_start`, `h_arg`, `h_stamning` och `h_slut` i BERATTELSER, varianten
 // ur bytets nummer (samma text varje gång). Scenariot `forhandling`.
 import type { ByteMinne, Person, State } from './typer';
-import type { GastRel } from './gastrel';
 import { stat } from './folk';
 import { foreIstiden, iIstiden, kalender } from './tid';
 import { balans } from './balans';
@@ -20,8 +19,8 @@ import { antal, heltOrd } from './ord';
 import { bynsNamn } from './bynamn';
 
 // det argumenten frågar efter: kunden, handlarens skicklighet, det kunden vill ha (q = kvaliteten), hur mycket kunden
-// behöver ett slag (som Part.varde), relationen och hur mycket handlaren gillar kunden (−1 till 1)
-export interface ArgLage { s: State; p: Person; byn: boolean; salj: boolean; kop: { k: string; q?: number }[]; varde: (k: string) => number; handel: number; hHandel: number; rel?: GastRel; gill: number }
+// behöver ett slag (som Part.varde), relationens kemi och antalet affärer och hur mycket handlaren gillar kunden (−1 till 1)
+export interface ArgLage { s: State; p: Person; byn: boolean; salj: boolean; kop: { k: string; q?: number }[]; varde: (k: string) => number; handel: number; hHandel: number; rel?: { chem: number; n: number }; gill: number }
 // registret: id (mallen h_arg har varianter för det) och när det finns i affären. Ordningen är
 // ordningen i berättelsen
 export const HANDELSARG: { id: string; om: (l: ArgLage) => boolean }[] = [

@@ -1,7 +1,7 @@
 import type { GruppVikter } from './grupper';
 import { FANG, fangelseDygn, fangelseLedigt, satHardStraff, satt } from './fangelse';
 import { heltOrd, honom, slaktOrd, spelTid } from './ord';
-import { ALDER, REL, ageOf, alive, byId, count, franMitt, isKin, isParent, living, log, relKey, stat, vuxnaOf } from './folk';
+import { ALDER, REL, ageOf, alive, byId, count, franMitt, isKin, isParent, living, log, nodDod, relKey, stat, vuxnaOf } from './folk';
 import { LAGAR, efterlevs, lagForBrott, straffNu, straffSteg, tasUppKvall } from './lagar';
 import type { Lag } from './lagar';
 import { ROST, FRAGOR, ickeKrigare, rostaOm, missnojd, missnojeLatt, missnojeNoll, missnojeStrafft, missnojeTimme, oppnaSed, rostKvall, seOverMinistrar, vikter } from './rost';
@@ -38,7 +38,7 @@ import { notis } from './notiser';
 import { homeless } from './byggnader';
 import { bitsOf, housesOf } from './byggnad';
 import { harStation } from './stationer';
-import { tecken, troOf } from './religion';
+import { troOf } from './religion';
 import { lagGaller } from './lagar';
 import { planKlar } from './troshus';
 import { dagNr } from './tid';
@@ -758,7 +758,7 @@ function valj(s: State) {
   if (!best) return;
   dugligFoljd(s, vuxna, best);
   const st = stn, forsta = forstaVal;
-  st.hanForbud = undefined; st.ledare = best.id; best.ledde = true; st.sedan = s.now; st.vintrar = 0; st.vunna = 0; st.forlorade = 0; st.satt = satt; st.arvinge = undefined; st.pabud = undefined; st.oratt = 0; st.krig0 = krig(s); st.folk0 = living(s).length; st.dog0 = nodDod(s); st.dogVinter = nodDod(s); // vintern där ingen dog räknas från nu
+  st.hanForbud = undefined; st.ledare = best.id; best.ledde = true; st.sedan = s.now; st.vintrar = 0; st.vunna = 0; st.forlorade = 0; st.satt = satt; st.arvinge = undefined; st.pabud = undefined; st.oratt = 0; st.krig0 = krig(s); st.folk0 = living(s).length; st.dog0 = nodDod(s); st.dogVinter = nodDod(s); // istiden förvaltaren svarar för räknas från nu
   const titel = st.titel = titelFor(s, best, vuxna);
   st.historia.push({ id: best.id, namn: best.name, titel, fran: s.now });
   count(s, 'ledare_vald');
@@ -768,8 +768,6 @@ function valj(s: State) {
   const forre = st.historia[st.historia.length - 2], lt = berattelse(s, 'n_ledare', best.id, { namn: best.name, titel: titel.toLowerCase(), forsta, forre: forre && forre.id !== best.id ? forre.namn : undefined }); // notisens mall (steg 15.2.13)
   log(s, lt, 'world', [best.id]); notis(s, 'ledare', lt, [best.id], undefined, { ton: 'gott' });
 }
-// de som svalt eller frusit ihjäl i byn
-const nodDod = (s: State) => (s.stat?.['dog av svält'] ?? 0) + (s.stat?.['dog av kyla'] ?? 0);
 // efter varje vinter (steg 4.1.1.2): ledde ledaren byn till framgång (byn växte och ingen svalt eller frös ihjäl) eller i fördärvet
 function ledarensVinter(s: State, l: Person, st: Styre) {
   const folk = living(s).length, folk0 = st.folk0 ?? folk, dog = nodDod(s) - (st.dog0 ?? nodDod(s));
@@ -908,7 +906,7 @@ function doma(s: State, l: Person) {
       log(s, `${q.name} och ${drabbad.name} gör upp i en holmgång.`, 'rel', [q.id, drabbad.id]);
       continue;
     } else if (lag && rang <= STR.tingRost && !Object.values(st.ministrar ?? {}).length && FRAGOR.skuld) {
-      if (!rostaOm(s, { f: 'skuld', d: { om: id, namn: q.name }, fram: l.id })) { count(s, 'friad'); log(s, `Byn friade ${q.name} på tinget.`, 'rel', [q.id]); tanke(q, 'frikandes', s.now); kronikaBer(s, 'k_ratt', q.id, { ...personFalt(q), fri: true }); continue; }
+      if (!rostaOm(s, { f: 'skuld', d: { om: id, namn: q.name }, fram: l.id })) { count(s, 'friad'); log(s, `Byn friade ${q.name} på tinget.`, 'rel', [q.id]); tanke(q, 'frikandes', s.now); kronikaBer(s, 'k_ratt', q.id, { ...personFalt(q), fri: true }, undefined, 'k_friad'); continue; }
     }
     // ett straff som kräver något (Fängelse, steg 11.12.3) döms bara när det finns; annars det närmaste mildare, och lagen behåller sitt
     const fang = !!fangelseLedigt(s), vikt = HANDELSER[b.h].vikt, steg = lag ? straffSteg(s, straffNu(s, lag.straff), LAGAR[lag.id].hardare?.[b.h] ?? 0) : stegOf(vikt * hard0 * (nara ? STR.nara : 1), b.h, rang, fang);
@@ -1023,7 +1021,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   if (st?.ledare !== undefined) {
     const l = byId(s, st.ledare);
     if (!l || !alive(l)) slutarStyre(s, l?.left !== undefined ? 'lämnade byn' : 'dog');
-    else if (st.ai === ISTID && ai !== ISTID) { st.vintrar = (st.vintrar ?? 0) + 1; ledarensVinter(s, l, st); missnojeLatt(s); if (nodDod(s) === (st.dogVinter ?? 0)) { for (const q of vuxnaOf(s)) tecken(s, q, 'ingenDog'); ambete(s, 'forvaltare', 'utanSvalt', vuxnaOf(s)); } st.dogVinter = nodDod(s); } // vintern där ingen dog (steg 8.5.18)
+    else if (st.ai === ISTID && ai !== ISTID) { st.vintrar = (st.vintrar ?? 0) + 1; ledarensVinter(s, l, st); missnojeLatt(s); if (nodDod(s) === (st.dogVinter ?? 0)) ambete(s, 'forvaltare', 'utanSvalt', vuxnaOf(s)); st.dogVinter = nodDod(s); } // förvaltaren tog byn genom istiden (steg 15.4.9); tecknet hör till religionen (vinterSlut)
   }
   if (st) st.ai = ai;
   if (s.styre?.ledare === undefined) valj(s);

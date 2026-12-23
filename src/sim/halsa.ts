@@ -1,3 +1,4 @@
+import { rivalFlit } from './ekonomi'; // bara inne i funktioner: ekonomi.ts läser den här filen
 import { PROTESER, protesFor, protesPa, stodFel } from './protes'; // bara inne i funktioner: protes.ts läser den här filen
 import { gasterNu, gastLever, loggNamn } from './gast';
 import { han, honom, spelTid } from './ord';
@@ -752,6 +753,8 @@ const alderMen = (now: number, p: Person) => ageOf(p, now) > ALDER.lakGammal ? H
 // infektionens tre stadier (steg 9.5.24): rodnad, feber och kallbrand, med en notis när det blir värre (en gång per stadium och sår)
 export const INFSTADIER = ['', 'Rodnad', 'Feber', 'Kallbrand'] as const;
 export const infStadium = (w: Skada) => w.inf === undefined ? 0 : w.inf < HALSA.feber ? 1 : w.inf < HALSA.kallbrand ? 2 : 3;
+// har p feber nu: av ett sår vars infektion gett feber, eller av en sjukdom med feber bland följderna (profetens syn, kult.ts)
+export const harFeber = (p: Person) => sjukFeber(p) > 0 || !!p.skador?.some(w => infStadium(w) >= 2);
 function infStadieNotis(s: State, p: Person, w: Skada) {
   const st = infStadium(w);
   if (st >= 2 && (w.infNotis ?? 0) < st) { w.infNotis = st; notis(s, 'infektion', `${gen(p.name)} sår i ${DEL[w.d].i} har ${st === 2 ? 'gett feber' : 'fått kallbrand'}${st === 2 ? ': det behöver sköljas och vila i värme' : ': delen behöver tas av'}.`, [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) }); }
@@ -1093,7 +1096,7 @@ export function vardKlar(s: State, p: Person, t: Task) {
     if (x.k === 'forlossa') { v.gor(s, p, q, undefined as unknown as Skada); Object.assign(t, { act: 'forlossa', phase: 'do', until: q.foder!.till, why: `Hjälper ${q.name} att föda` }); return; } // hjälparen stannar hos modern tills barnet kommit (steg 12.1.82), och övningen kommer då (birth i liv.ts)
     if (x.w) vardGor(s, p, q, x.w, x.k); else v.gor(s, p, q, undefined as unknown as Skada); // behandlingen kan gå fel (steg 15.1.110)
     const n = vardTur(s, q, p, t);
-    if (n || (q.skador ?? []).some(w => w.inf !== undefined && w.inf < HALSA.kallbrand)) { t.until = s.now + (n ? VARD[n.k].tid : HALSA.vardSist) * MIN; return; }
+    if (n || (q.skador ?? []).some(w => w.inf !== undefined && w.inf < HALSA.kallbrand)) { t.until = s.now + (n ? VARD[n.k].tid : HALSA.vardSist) * MIN / rivalFlit(p, t.act); return; }
   }
   // listan är tom: sköljningen av alla infekterade sår, också det som redan är rent (det hålls rent längre), övningen och tankarna
   for (const w of q.skador ?? []) if (w.inf !== undefined && w.inf < HALSA.kallbrand) VARD.skolja.gor(s, p, q, w);

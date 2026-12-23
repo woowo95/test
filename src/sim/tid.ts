@@ -101,6 +101,12 @@ export function hourOf(t: number) {
 // dagen är ljus från DAG_BORJAR till DAG_SLUTAR (klockslag); sporten slutar när det blir mörkt (sport.ts)
 export const DAG_BORJAR = 7, DAG_SLUTAR = 19;
 export function isLight(t: number) { const h = hourOf(t); return h >= DAG_BORJAR && h < DAG_SLUTAR; }
+// när den senaste natten började (DAG_SLUTAR): under natten den som pågår, på dagen den som just varit (steg 16.3.329)
+export function nattBorjade(t: number) {
+  const d = new Date(t);
+  if (hourOf(t) < DAG_SLUTAR) d.setDate(d.getDate() - 1);
+  return d.setHours(DAG_SLUTAR, 0, 0, 0);
+}
 // kroppens klocka (steg 16.1.140): hur starkt kroppen vill sova av klockslaget, 0 till 1. Den följer ljuset med några timmars
 // fördröjning: noll hela dagen och kvällen till klockan 21, starkast klockan 3 (SOMN_TOPP), och den ebbar ut till klockan 9
 const SOMN_TOPP = 3;

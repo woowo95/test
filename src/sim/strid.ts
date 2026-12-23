@@ -71,6 +71,7 @@ import { clamp, rnd } from './slump';
 import { REL, byId, count, getRel, living, log, ova, relKey, stat } from './folk';
 import { minnsRel } from './relationer';
 import { ledareOf } from './styre';
+import { drarSed } from './seder';
 import { blodtorst } from './humor';
 import { vapenKrok } from './vapenkrok';
 import { handelse, smaka, smakAv, vittnen } from './rykten';
@@ -237,7 +238,7 @@ export const STRID = balans('strid', {
   backaMod: 0.15, // den som har så lite stridsmod med hotet drar sig bakom vännerna om en vän står kvar i striden ...
   backaModTill: 0.3, // ... tills hen har så här mycket igen
   // ledaren i strid (steg 3.7.12)
-  ledVal: 0.5, // ledaren går först när (mod − 10) / 10 + aggression × ledAggr + seden Samtal – Strid (9.2.3) × ledSed är över noll − ledVal × försiktigheten ...
+  ledVal: 0.5, // ledaren går först när (mod − 10) / 10 + aggression × ledAggr + seden Förlikning – Fejd × ledSed är över ledVal × ledarens egen dragning mot Förutseende ...
   ledAggr: 0.5, ledSed: 1,
   ledFram: 0.15, // ... och då har hela sidan så här mycket mer stridsmod, och ledaren står längst fram ...
   ledBak: 0.05, // ... annars står ledaren bakom vännerna och leder, och sidan har så här mycket mer
@@ -511,7 +512,7 @@ export interface Kampe {
   haller?: true; vantar?: true; ifatt?: true; vada?: number; // håller avståndet, väntar på fritt läge, blev ifattsprungen utan reserv, vådaträffar
   tung?: number; // steg 3.7.8: bördan (det hen bär genom vad hen orkar, 0–1) ...
   ligger?: number; bocker?: number; later?: number; // ... sekunder kvar på marken och kvar av att böja sig ner, den hen låter resa sig
-  fallT?: number; /* stridens tid när hen föll eller började fly */ gast?: 1; /* en gäst (rövare, handlare, främling), inte en bybo */ ledare?: 'fram' | 'bak'; hersir?: true; /* byns hersir (steg 15.5.10, MODGIVARE) */ baner?: 0 | 1; /* bär banret för sidan 0 eller 1 (merkesmannen, steg 15.5.13) */ skyddar?: number; // steg 3.7.12: byns ledare (går först eller står bakom), och ledaren (kämpens id) som vännen skyddar
+  vek?: true; /* hen gav upp eller flydde (stodKvar, steg 16.3.225) */ fallT?: number; /* stridens tid när hen föll eller började fly */ gast?: 1; /* en gäst (rövare, handlare, främling), inte en bybo */ ledare?: 'fram' | 'bak'; hersir?: true; /* byns hersir (steg 15.5.10, MODGIVARE) */ baner?: 0 | 1; /* bär banret för sidan 0 eller 1 (merkesmannen, steg 15.5.13) */ skyddar?: number; // steg 3.7.12: byns ledare (går först eller står bakom), och ledaren (kämpens id) som vännen skyddar
   kryper?: number; // steg 3.7.19: hen kan inte gå och kryper undan; rutorna hen krupit
   fly?: { x: number; y: number }; // steg 9.2.76: dit hen flyr (rutor på platsen), i stället för mot närmaste kanten
   flyAndra?: { x: number; y: number }[]; flyVag?: { t: number; x: number; y: number; v?: number /* hållet när ingen tillflykt går att nå (steg B.61) */; m?: { x: number; y: number } }; // andra tillflykter när vägen dit är stängd, och vägen hen valt just nu: dit hen går och tillflykten (steg B.31)
@@ -950,6 +951,7 @@ function barSteg(st: Strid, k: Kampe, dt: number) {
 function falla(st: Strid, k: Kampe, h: 'nere' | 'dod' | 'ger' | 'flykt', rad: Handelse = h) {
   k.bar = undefined; // den som bar någon släpper hen (steg 12.1.87)
   if (h === 'nere' || h === 'flykt') k.fallT ??= st.t; // när hen föll eller vände
+  if (h === 'flykt' || h === 'ger') k.vek = true;
   if (h === 'flykt') k.flyFran ??= { x: k.x, y: k.y }; // där hen vände: ett djur följer efter så många rutor därifrån (KAMPAR.fly, steg B.25)
   k.lage = h; k.mal = undefined; k.ligger = undefined; k.bocker = undefined;
   if (h === 'ger') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= STRID.smitta * modFall(v); // varje bybo som gett upp sänker de andras mod (steg 8.8.8)
@@ -964,6 +966,8 @@ function falla(st: Strid, k: Kampe, h: 'nere' | 'dod' | 'ger' | 'flykt', rad: Ha
 // någon går emellan (steg 10.1.4): de som står slutar slåss, och striden tar slut utan vinnare
 export function skilj(st: Strid) { for (const k of st.kampar) if (iStrid(k)) { k.lage = 'ger'; k.mal = undefined; st.logg.push({ t: st.t, h: 'skild', a: k.id }); } }
 export const starKvar = (k: Kampe) => iStrid(k);
+// den som stod kvar och slogs: hen står än, eller föll eller dog där hen stod, utan att ha gett upp eller flytt före det (steg 16.3.225)
+export const stodKvar = (k: Kampe) => !k.vek && (iStrid(k) || k.lage === 'nere' || k.lage === 'dod');
 
 // stridens takt (steg B.7): så mycket av det som går per sekund (blödningen) som hinner gå per sekund på klockan
 // slagets tyngd mot den som står och slåss (steg B.10): i snitt, och för ett slag
@@ -1373,10 +1377,11 @@ function modFran(k: Kampe, ger: Ger[]) {
 }
 // underläget nära en själv (steg B.23): den egna sidans andel av styrkan bland dem som står inom STRID.hotNara rutor; utan fiender där ½.
 // Fiendernas styrka som hen ser den: gånger kämpens fara (den berusade ser den mindre, steg 16.3.185)
+const andelAv = (k: Pick<Kampe, 'fara'>, eg: number, fi: number) => fi > 0 ? eg / (eg + fi * (k.fara ?? 1)) : 0.5;
 function andelNara(k: Kampe, h: ReturnType<typeof hotet>) {
   let eg = 0, fi = 0;
-  for (const [o, v] of h.kraft) if (Math.hypot(o.x - k.x, o.y - k.y) <= STRID.hotNara) { if (o.sida === k.sida) eg += v; else fi += v * (k.fara ?? 1); }
-  return fi > 0 ? eg / (eg + fi) : 0.5;
+  for (const [o, v] of h.kraft) if (Math.hypot(o.x - k.x, o.y - k.y) <= STRID.hotNara) { if (o.sida === k.sida) eg += v; else fi += v; }
+  return andelAv(k, eg, fi);
 }
 // Att väga striden (steg 16.3.184, Mod, hot och att ge upp i fliken Människan): före första slaget väger den som avgör om hen ska
 // slåss, som valet mellan kamp, hjälp och att gömma sig vid ett larm: sin egen styrka mot motståndarnas och hur många som är med på
@@ -1388,7 +1393,12 @@ export const VAGNING = balans('vagning', {
   mod: 0.15, // (modet − 10) / 10 gånger detta
   undan: -0.28, // den som väger under detta drar sig undan före första slaget: ensam mot två lika starka (−⅓) eller ett barn mot en vuxen, inte den som bara är lite svagare
 });
-export const vagning = (k: Kampe, h: ReturnType<typeof hotet>) => VAGNING.styrka * (andelNara(k, h) - 0.5) * 2 + VAGNING.mod * (k.st.mod - 10) / 10 + (k.spel ? STRIDSPEL[k.spel].vag() : 0);
+const vagAndel = (k: Pick<Kampe, 'st' | 'spel'>, andel: number) => VAGNING.styrka * (andel - 0.5) * 2 + VAGNING.mod * (k.st.mod - 10) / 10 + (k.spel ? STRIDSPEL[k.spel].vag() : 0);
+export const vagning = (k: Kampe, h: ReturnType<typeof hotet>) => vagAndel(k, andelNara(k, h));
+// Samma vägning innan striden finns (steg 16.3.429): larmets rollval mot rövarna (rovare.ts) väger med dem som står med eller når fram.
+// vagningMot = kämpen k med den egna sidans och fiendernas styrka, och kraftI = styrkan u har i en strid, med vapnet i stället för sitt eget om det är bättre
+export const vagningMot = (k: Pick<Kampe, 'st' | 'spel' | 'fara'>, egna: number, fiender: number) => vagAndel(k, andelAv(k, egna, fiender));
+export const kraftI = (u: Uppstallning['kampar'][number], vapen?: Vapen) => { const k = kampeAv(u); return Math.max(kraft(k), vapen ? kraft({ ...k, vapen }) : 0); };
 const modMed = (k: Kampe, h: ReturnType<typeof hotet>) => k.modNu + STRID.hot * (andelNara(k, h) - 0.5) * 2 + STRID.framst * (h.framst[k.sida] - 0.5) + modFran(k, h.ger);
 
 // ---------- de som ger mod (steg 15.5.10, Striden i detalj: Hären) ----------
@@ -1842,11 +1852,11 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
     st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now) + rusMod(p), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p), vana: p.vana ?? 0 },
   };
 }
-// ledaren i strid (steg 3.7.12): en modig och aggressiv ledare går först, en försiktig står bakom och leder. Seden
-// Samtal – Strid (9.2.3) drar åt samma håll när den finns, och byns försiktighet drar bakåt
+// ledaren i strid (steg 3.7.12): en modig och aggressiv ledare går först, en försiktig står bakom och leder. Byns sed
+// Förlikning – Fejd (8.3.5) drar åt samma håll, och ledarens egen dragning mot Förutseende drar bakåt (steg 16.3.321)
 export function ledarPlats(s: State, p: Person): 'fram' | 'bak' {
   const v = (stat(p, 'mod', s.now) - 10) / 10 + STRID.ledAggr * (stat(p, 'aggression', s.now) - 10) / 10
-    + STRID.ledSed * ((s.seder.v as Record<string, number>).strid ?? 0) - STRID.ledVal * (s.seder.v.forsiktighet ?? 0);
+    + STRID.ledSed * (s.seder.v.fejd ?? 0) - STRID.ledVal * clamp(drarSed(s, p, 'forsiktighet'), -1, 1);
   return v > 0 ? 'fram' : 'bak';
 }
 // ledarens följe: de på samma sida som står ledaren närmast skyddar hen (partner, bästa vän, eller tycker om hen minst skyddVan)

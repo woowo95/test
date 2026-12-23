@@ -2,17 +2,16 @@
 // Byn byggs med de fasta personerna först: de huvudbyn känner (personerna i förbindelsen, r.syn: hövdingen, handlarna och de
 // som kommit därifrån) och radens fasta personer (r.fasta: ledaren och de sällskapet mött). Den som har hela sin person sparad
 // (kropp, gast.ts) kommer som den är; de andra byggs med sitt namn, kön och födelsedag, och ledaren med egenskaperna ur sin
-// nyckel (fastEgenskaper). Den som är borta (i huvudbyn som gäst) eller död är inte där. När bybor från huvudbyn kommer på
-// besök har de sina relationer med de fasta (KlanPerson.rel, gastrel.ts), och när de går hem följer det som hänt med tillbaka
-import type { GastRel } from './gastrel';
+// nyckel (fastEgenskaper). Den som är död, gäst i huvudbyn eller på färd är inte där. När bybor från huvudbyn kommer på
+// besök har de sina relationer med de fasta (KlanPerson.rels, gast.ts), och när de går hem följer det som hänt med tillbaka
 import { hemmaLiv } from './gast';
-import { dodI, hemmaI, iHuvudbyn, type KlanPerson } from './klaner';
+import { dodI, gastHos, hemmaI, skrivDod, type KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
-import { alive, newPerson, nyPerson, relKey } from './folk';
+import { newPerson, nyPerson, relKey, relKopia, alive } from './folk';
 import { freeNear } from './byggnad';
 import { eldPlats } from './karta';
-import { DAY, Person, State } from './typer';
+import { DAY, Person, Rel, State } from './typer';
 import { balans } from './balans';
 
 const VACKTFASTA = balans('vacktfasta', {
@@ -24,7 +23,8 @@ export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r
   const l = r && namn !== undefined ? fastaI(r, t).find(p => p.namn === namn) : undefined;
   return l?.fp ? fastEgenskaper(l.fp) : undefined;
 }
-// de fasta i raden som lever (dodI i klaner.ts), hemma eller inte: personerna i förbindelsen, sedan radens fasta som inte redan finns där
+// de fasta i raden: personerna i förbindelsen, sedan radens fasta som inte redan finns där. Den som varit gäst i huvudbyn och
+// gått hem (KlanPerson.borta, tiden då hen gick) är en av dem (steg 16.3.425)
 export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; fodd?: number; roll: string; kp?: KlanPerson; fp?: FastPerson }[] {
   const ut: ReturnType<typeof fastaI> = [];
   const dod = dodI(r.syn, r.fasta, t);
@@ -38,9 +38,9 @@ export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; 
   return ut;
 }
 // byggaren: de fasta först, så att folket fylls på runt dem (byggFolk i vackt.ts), och radens ledare allra först bland dem:
-// är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362). Den som är gäst i huvudbyn (s) eller på färd är inte
-// hemma och byggs inte in (hemmaI i klaner.ts, steg 16.3.433)
-export function byggFasta(b: State, s: State, r: VarldRad) {
+// är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362)
+// Den som är gäst i huvudbyn eller på färd är inte hemma och byggs inte in (hemmaI i klaner.ts), men är kvar bland de fasta (steg 16.3.433)
+export function byggFasta(s: State, b: State, r: VarldRad) {
   const hemma = hemmaI(s, r.nr, r.syn);
   const f0 = eldPlats(b), led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
   for (const q of fastaI(r, b.now).filter(q => hemma({ namn: q.namn, sex: q.kon })).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
@@ -68,10 +68,10 @@ const fastAv = (b: State, kp: KlanPerson) => b.people.find(p => p.fastRoll !== u
 export function fastaRelIn(b: State, r: VarldRad | undefined, par: [number, number][]) {
   for (const kp of r?.syn?.personer ?? []) {
     const f = fastAv(b, kp);
-    if (!f || !kp.rel) continue;
+    if (!f || !kp.rels) continue;
     for (const [mid, gid] of par) {
-      const g: GastRel | undefined = kp.rel[mid];
-      if (g) b.rels[relKey(f.id, gid)] = { chem: g.chem, op: g.op, rom: 0, talks: g.n, flags: 0 };
+      const r = kp.rels[mid];
+      if (r) b.rels[relKey(f.id, gid)] = relKopia(r, true); // här är besökaren gästen, med lägst id
     }
   }
 }
@@ -82,9 +82,7 @@ export function fastaRelUt(b: State, r: VarldRad | undefined, par: [number, numb
     if (!f) continue;
     for (const [mid, gid] of par) {
       const rel = b.rels[relKey(f.id, gid)];
-      if (!rel) continue;
-      const g = (kp.rel ??= {})[mid];
-      kp.rel[mid] = { ...(g ?? { irr: 0 }), chem: rel.chem, op: rel.op, n: rel.talks } as GastRel;
+      if (rel) (kp.rels ??= {})[mid] = relKopia(rel, true);
     }
   }
 }
@@ -96,8 +94,8 @@ export function fastaRelUt(b: State, r: VarldRad | undefined, par: [number, numb
 function fastaBorta(s: State, b: State, r: VarldRad) {
   const k = r.syn, led = radLedare(r);
   for (const p of b.people) {
-    if (p.fastRoll === undefined || alive(p) || k && iHuvudbyn(s, k, p.name, p.sex)) continue;
-    if (k?.personer.some(q => q.namn === p.name && q.sex === p.sex) && !k.doda?.some(d => d.namn === p.name)) (k.doda ??= []).push({ namn: p.name, av: -1, t: p.died ?? p.left! });
+    if (p.fastRoll === undefined || alive(p) || k && gastHos(s, k, { namn: p.name, sex: p.sex })) continue;
+    if (k?.personer.some(q => q.namn === p.name && q.sex === p.sex) ) skrivDod(k!, p.name, p.died ?? p.left!);
     r.fasta = r.fasta.filter(f => f.namn !== p.name || f.kon !== p.sex);
   }
   const i = led ? r.fasta.indexOf(led) : -1; // listan kan ha blivit kortare
@@ -114,12 +112,12 @@ export function nyaFasta(s: State, b: State, r: VarldRad) {
   if (!gids.length && !r.syn) return;
   for (const p of b.people) {
     if (!alive(p)) continue; // de döda, de som flyttat och besökarna själva
-    const rel: Record<number, GastRel> = {};
-    for (const gid of gids) { const q = b.rels[relKey(p.id, gid)]; if (q && q.talks > 0) rel[bes[gid]] = { chem: q.chem, op: q.op, irr: 0, n: q.talks }; }
+    const rels: Record<number, Rel> = {};
+    for (const gid of gids) { const q = b.rels[relKey(p.id, gid)]; if (q && q.talks > 0) rels[bes[gid]] = relKopia(q, true); }
     const kp = r.syn?.personer.find(q => q.namn === p.name && p.fastRoll !== undefined);
-    if (kp) { kp.kropp = kroppAv(p); kp.fodd = p.born; for (const [m, g] of Object.entries(rel)) (kp.rel ??= {})[+m] = { ...(kp.rel?.[+m] ?? {}), ...g }; continue; }
-    if (!Object.keys(rel).length || p.fastRoll !== undefined) continue;
-    if (r.syn) r.syn.personer.push({ namn: p.name, sex: p.sex, roll: 'mott', fodd: p.born, rel, kropp: kroppAv(p) });
+    if (kp) { kp.kropp = kroppAv(p); kp.fodd = p.born; if (Object.keys(rels).length) kp.rels = { ...kp.rels, ...rels }; continue; }
+    if (!Object.keys(rels).length || p.fastRoll !== undefined) continue;
+    if (r.syn) r.syn.personer.push({ namn: p.name, sex: p.sex, roll: 'mott', fodd: p.born, rels, kropp: kroppAv(p) });
     else if (!r.fasta.some(q => q.namn === p.name)) r.fasta.push({ namn: p.name, kon: p.sex, fodd: p.born, roll: 'mott' });
     p.fastRoll = 'mott';
   }

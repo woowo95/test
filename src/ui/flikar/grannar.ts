@@ -1,4 +1,4 @@
-import { bynsUppdrag, fastaI, hp, radNr, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, sakNamn, timeLabel } from '../../sim';
+import { alive, bynsUppdrag, fastaI, hp, radNr, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, nattBorjade, sakNamn, timeLabel } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { delRad, esc, hjalpKnapp, hjalpText, kronikaLank, omUngefar, pLink, mittStapel } from '../hjalp';
 import { s, ui } from '../lage';
@@ -58,11 +58,12 @@ function raderHtml() {
   const rad = (namn: string, v: unknown) => `<dt>${namn}</dt><dd>${Number(v ?? 0)}</dd>`;
   return `${nu}<h4>Sedan byn grundades</h4><dl class="kv smal">${rad('Flockar som kommit', n)}${rad('Rövare som kommit', st.rovare)}${rad('Strider', st.rovarStrid)}${rad('Rövare som dött', st.rovarDoda)}${rad('Väckt av vakten', st.rovarVackt)}</dl><p>${kronikaLank('strid', 'Striderna i krönikan')}</p>`;
 }
-// byns försvar: de som håller vakt nu och vapnen i förrådet (strid.ts VAPEN)
+// byns försvar: de som stod på post under den senaste natten (Person.vaktT, steg 16.3.329), också den som sedan gett sig ut på resa, de som håller vakt nu och vapnen i förrådet (strid.ts VAPEN)
 function forsvarHtml() {
-  const nu = living(s).filter(p => p.task?.act === 'vakt');
+  const natt = nattBorjade(s.now), vaktade = s.people.filter(p => alive(p) && (p.vaktT ?? -Infinity) >= natt), nu = living(s).filter(p => p.task?.act === 'vakt');
   const vapen = Object.keys(VAPEN).filter(k => k !== 'hand').map(k => [k, isTool(k) ? nTools(s, k) : Math.floor(amountOf(s, k) + 1e-9)] as const).filter(([, n]) => n > 0);
-  return `<dl class="kv smal"><dt>Vaktar nu</dt><dd class="rader">${namnRad(nu)}</dd></dl>
+  return `<dl class="kv smal"><dt>Vaktade i natt</dt><dd class="rader">${namnRad(vaktade)}</dd>
+    <dt>Vaktar nu</dt><dd class="rader">${namnRad(nu)}</dd></dl>
     <h4>Vapnen</h4>${vapen.length ? `<ul class="bytt">${vapen.map(([k, n]) => `<li title="${esc(sakNamn(k))}">${iconImg(k, 12)} ${esc(sakNamn(k))} ${n}</li>`).join('')}</ul>` : '<p class="muted">Byn har inga vapen.</p>'}`;
 }
 

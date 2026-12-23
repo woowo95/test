@@ -76,8 +76,8 @@ export const STAT_GOR: Record<Stat, string[]> = {
   uthallighet: ['Att fisken sitter kvar när den nappat'],
   intelligens: ['Hur fort man lär sig färdigheter, lärdomar och tekniker', 'Att tända elden', 'Att känna igen svamp', 'Att väljas till byggare'],
   nyfikenhet: ['Att komma på nya tekniker', 'Hur långt bort man går på promenad', 'Att lita på platser man inte känner', 'Att tända byns allra första eld'],
-  karisma: ['Att dela med sig av lärdomar i samtal', 'Hur charmig man är i samtal', 'Hur mycket rösten väger när byns seder ändras'],
-  skonhet: ['Hur charmig och attraktiv man är i samtal'],
+  karisma: ['Att dela med sig av lärdomar i samtal', 'Hur lätt man får vänner i samtal, och lite hur lätt andra blir förälskade', 'Hur mycket rösten väger när byns seder ändras'],
+  skonhet: ['Hur lätt andra blir förälskade i samtal, och lite hur lätt man får vänner'],
   flit: ['Pliktkänslan', 'Lusten att göra hantverk, också på kvällen', 'Att fylla på elden i rätt tid'],
   empati: ['Att trösta och ge gåvor', 'Att aldrig ta något utan lov, när den är hög', 'Att vilja ha eld när andra fryser', 'Hur ofta man pratar med andra', 'Pliktkänslan'],
   mod: ['Att väljas till nattvakt', 'Hur långt bort man vågar gå', 'Att inte låta rädslor styra'],
@@ -254,9 +254,10 @@ export interface Jaktkast {
 export interface Person {
   smutsH?: number; // smutsiga händer sedan den tiden (steg 16.3.104): efter en handling som smutsar (smutsar i ACTS), tills hen badat eller sköljt dem (halsa.ts)
   hird?: { ed?: number; t: number }; // med i hirden (hird.ts, steg 15.5.5): hersiren hen svurit trohet och när
+  vaktT?: number; // när hen senast stod på post (vaktSteg i vakt.ts, steg 16.3.329): läses bara av fliken Omvärlden
   vapenHamta?: number; // vapnet p ska hämta innan hen går till platsen (vakt.ts, steg 15.5.2)
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
-  tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): timmar tränade, timmar räknade, färdigheten och hersirens fart
+  tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): arbetade timmar (tiden gånger fliten, rivalFlit), timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
   larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); vard = den fallne hen tog mod till sig för (steg 16.3.371)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
@@ -377,6 +378,7 @@ export interface Person {
   sedTal?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // det avvikarna fått personen att dra sederna åt, och när det sist ändrades (steg 13.9.4, seder.ts)
   foljd?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // följderna personen varit med om, som drar sederna tillbaka och bleknar, och när de sist ändrades (steg 15.1.123, seder.ts)
   sedAgg?: number; // missnöjet över sederna (0–1), som bleknar långsamt och inte nollas när ledaren byts (steg 15.1.128, rost.ts)
+  motT?: Record<string, number>; // när varje slags motgång senast började för hen (band i UPPLEVELSER, steg 16.3.343)
   uppNu?: string[]; // de tillstånd i UPPLEVELSER som pågår just nu (nära döden, överflöd): troUpplev och följden räknas bara när de börjar (steg 15.1.123–15.1.124, uppvaxt.ts)
   sedArv?: Partial<Record<keyof Seder['v'], number>>; // byns sed som personen tagit till sig, mest under uppväxten (steg 13.9.2, seder.ts)
   intryck?: import('./rykten').Intryck[]; // det personen tycker att andra är, och varför (steg 3.3, rykten.ts)
@@ -400,10 +402,13 @@ export interface Lardom { k: import('./minne').LKind; a: number; sl?: string; v:
 
 // flags: 1 = nära vänner loggat, 2 = ovänner loggat, 4 = rivaler loggat, 8 = bästa vänner loggat (relationer.ts).
 // par: när de blev ett par, gift: när de gifte sig, lart: hur många gånger den äldre lärt den yngre något (steg 3.1.1)
-export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number } // gralT: när de senast grälade (steg 16.1.178)
+export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number; delatT?: Record<string, number>; logg?: SamtalPost[] } // logg: samtalen som formade relationen (steg 16.3.344, minnsSamtal i relationer.ts); gralT: när de senast grälade (steg 16.1.178); delatT: när de senast gick igenom varje slags motgång ihop (steg 16.3.343, uppvaxt.ts)
+// ett samtal relationen minns (steg 16.3.344): när, slaget, ämnet (k), vad det gällde (o), symbolen (i, när den inte är ämnets
+// vanliga) och hur mycket samtalet ändrade tycket (d). Bara för den som läser personrutan; inget i spelet läser den
+export interface SamtalPost { t: number; slag: import('./samtal').Samtalsslag; k: import('./berattelser').AmneId; o?: string; i?: string; d: number }
 // det två har varit med om tillsammans (steg 3.9.6): gräl, slagsmål, lekslagsmål, strider sida vid sida och gåvor åt båda
 // hållen (gav[0] är gåvorna från den med lägst id)
-export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; tranat?: number; ed?: number; forson?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132) // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1)
+export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; fortal?: [number[], number[]]; tranat?: number; ed?: number; forson?: number; delat?: number; brollop?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132); brollop: bröllop mellan deras familjer // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1), eller talat illa om eller ljugit om den andra så att hen fått veta det (steg 16.3.351). fortal = tiderna för det prat som räknats (fortal[0] är det som den med lägst id sagt)
 // skulden (steg 10.8.1): vem det gällde, allvaret, när, relationen innan, texten ("slog") och styrkan nu (räknas om varje timme)
 export interface Anger { om: number; namn: string; allv: number; t: number; op0: number; text: string; v: number; bad?: number } // bad = när hen senast bad om förlåtelse (steg 10.8.2)
 
@@ -488,7 +493,7 @@ export interface State {
   staPlats?: Record<number, number>; // ruta -> hur många timmar någon med en sittande handling stått där vid en brinnande lägereld utan sittplats, som avtar (kubbarna, ljus.ts, steg 16.1.139)
   kolnad?: number[]; // de kolnade stammarna efter en brand (steg 9.2.26, brand.ts): rutorna, torrakor tills de faller eller huggs
   stubbar?: { x: number; y: number; t: number; v?: number; kol?: 1 }[]; // stubbar efter fällda träd, t = när trädet fälldes, v = träet den ger när den grävs bort (steg 6.5.7)
-  nextStock?: number; fallda?: number; skogLangt?: 0 | 1; // skogen att fälla står långt från byn (steg 15.1.159, skogsvard.ts)
+  nextStock?: number; fallda?: number; satta?: number; /* plantorna byn satt som inte räknat av ett fällt träd än (steg 16.3.322, tradFallt i seder.ts) */ skogLangt?: 0 | 1; // skogen att fälla står långt från byn (steg 15.1.159, skogsvard.ts)
   matSnitt?: number; // maten i förrådet i dygn för alla, glidande snitt över ungefär ett år (liv.ts)
   halvfallt?: Record<number, number>; // träd som någon har börjat fälla: ruta -> hur länge (ms) man har arbetat med det (paborjat.ts)
   fynd?: string; // hur mycket som tagits ur varje plats (bär, vilt, fisk), packat
@@ -527,6 +532,7 @@ export interface State {
   hygien?: number; // hur mycket byn vet om att toa-smutsen gör vattnet sjukt (0–1, smuts.ts, steg 2.7.2)
   sankta?: { vem: number; namn: string; x: number; y: number; t: number; sjo: number; med?: string[]; gavor?: number; saker?: import('./kvarlevor').GravSak[] }[]; // de döda som sänkts i sjön (steg 10.4.5), och gåvorna vid stranden (steg 10.4.8)
   fangTagen?: number[]; // när byn tog fångar i strider de senaste FANG.domDygn dygnen (fangelsePlatser, steg 16.1.154)
+  senasteBrott?: Partial<Record<import('./rykten').HandelseTyp, import('./lagar').LagHandelse>>; // det senaste av varje slag av dålig gärning, som lagen som kommer ur det minns (steg 16.3.326, rykten.ts)
   styre?: import('./styre').Styre; // ledaren, påbuden, straffen och vågskålarna (steg 3.5, styre.ts)
   djurHalsa?: import('./djur').DjurHalsa[]; djurDoda?: { id: number; t: number }[]; // skadade och dödade djur (steg 3.7.13, djur.ts)
   vilt?: Record<string, { b: number; n?: Record<number, number> }>; // flockarternas bestånd kring byn (1 = som när byn grundades) och storleken på de flockar som syns nu, efter flockens id (steg 15.1.169, djur.ts)
@@ -572,6 +578,7 @@ export interface State {
   aska?: [number, number][]; // rutorna som brann nyss och när (steg 3.8.5, brand.ts): marken är svart en tid
   sjoTorr?: { niva: number; tomma: number[]; v: number; t: number; pa?: true; regn?: number }; // torkan (steg 3.8.2, torka.ts): så många rutor vid kanten som är torr sjöbotten, sjöarna som torkat ut, ändringsräknaren, när det senast ändrades, om torkan pågår och regnet sedan vattnet steg senast
   motgang?: { varslad?: number; klok?: number; pagar?: { k: import('./motgang').MotgangId; t: number; dog: number } }; // motgången som byn varslats om (när den börjar), den som den klokaste anat (steg 3.8.6) och den som pågår (steg 3.8.1, motgang.ts)
+  vinterDog?: number; // under istiden: hur många som svultit och frusit ihjäl i byn när den började (vinterSlut i religion.ts, steg 16.3.214)
   vargar?: Vargflock[]; vargNr?: number; // vargflockarna på kartan och hur många som kommit (steg 3.7.1, varg.ts)
   djurSkramd?: { g: number; t: number }[]; // kaningrupper som skrämts av en jägare, och när (steg 3.7.3, jakt.ts)
   djurKast?: import('./djur').DjurKast[]; // vilda djur som tornadon kastat, tills de gått tillbaka till sin flock (steg 16.3.194, djur.ts)

@@ -43,6 +43,7 @@ import { DAY, Fire, FireLog, HEARTHS, HOUR, HOUR_S, IGNITERS, Person, SEC, State
 import { balans } from './balans';
 import { vedPerEld, BRASA, brasaStenMal, stenOver } from './brasor';
 import { iVattnetNu } from './sjo';
+import { byggVantar } from './bygg';
 
 // ---------- balanstal (regel 8) ----------
 // Elden: hur stark den är, vad var och en vill ha på den, hur den tänds och fylls på, och hur tändmaterial, stenar och flinta
@@ -269,7 +270,7 @@ function fireWish(s: State, p: Person, vc: number, f: Fire, vid: boolean, l = el
 // Höet som går åt till korgar och rep räknas inte här (steg 12.1.39): det är ett vanligt material under sin buffert
 export const tinderShort = (s: State, tk?: Task) => tandSlag().some(k => amountOf(s, k) + (tk?.items?.[k] ?? 0) < tandBuffert(s, k));
 // den första elden läggs i en ring av stenar; ringen ligger kvar när elden slocknat. Stenar behövs också till en lägereld till (brasor.ts).
-// Båda är förrådsmålet för stenen (steg 10.11.4). Stenarna som någon bär hem räknas, så att ingen samlar fler än ringen behöver
+// De och stenfötterna under väggarna (steg 16.3.404) är förrådsmålet för stenen (steg 10.11.4). Stenarna som någon bär hem räknas, så att ingen samlar fler än ringen behöver
 // och de som ligger på marken utanför lagret (burna till eldplatsen i flera vändor, eller från en lägereld som tagits isär)
 // Det som hämtats ur förrådet till ett arbete är inte på väg hem (steg 13.10.10), utom till tändningen, där stenarna blir ringen
 const pavag = (s: State, k: LetaSak) => living(s).reduce((n, q) => { const t = q.task, v = t?.items?.[k]; return v && (!(t.hamta || t.hamtad || t.site) || t.act === 'tanda') ? n + v : n; }, 0);
@@ -291,7 +292,7 @@ export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
 // det den som letar letar efter nu: det hen gick ut efter så länge det fattas, annars det andra om det fattas
 export const letarNu = (s: State, t: Task): LetaSak | undefined => t.sok && t.sok !== true && letaFattas(s, t.sok) > 0 ? t.sok : letaMest(s)?.k;
 // vad stenarna ska till
-export const stenTill = (s: State) => ringenSaknas(s) ? ' till en eldring' : brasaStenMal(s) > 0 ? ' till en lägereld' : '';
+export const stenTill = (s: State) => ringenSaknas(s) ? ' till en eldring' : brasaStenMal(s) > 0 ? ' till en lägereld' : byggVantar(s, 'sten') > 0 ? ' till en stenfot' : '';
 // skälet för den som letar efter k (steg 16.1.95): målets rad i ACTS.samla.mal och vad det ska till (till, annars stenarnas).
 // Valet skriver det, och turen skriver om det när den som letar byter mål (taskStep i steg.ts)
 export const letaSkal = (s: State, k: LetaSak, till?: string) => ACTS.samla.mal![k]!.skal! + (till ?? (k === 'sten' ? stenTill(s) : ''));

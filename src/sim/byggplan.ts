@@ -259,8 +259,9 @@ export const rikOf = (s: State, ag: number) => { if (!byId(s, ag)) return false;
 // väljs. Poängen är en grund för värmen och hållbarheten, plus seden Förutseende (som väger hållbarheten), plus väggarna som
 // brunnit per dygn sedan byn grundades (för en vägg som inte brinner), minus frakten av byggstenarna i väggen. Allt mäts mot den
 // kallaste, mest slitna och mest brännbara väggen byn kan bygga, så den får 0 och en annan vägg väljs när dess poäng är över noll.
-// Utan berg inom räckhåll eller något att köra stenen på kan byn inte bygga en vägg med byggsten
-const vaggStenar = (M: Material) => [{ item: M.item, n: M.n }, M.fot].reduce((a, d) => a + (d?.item === 'byggsten' ? d.n : 0), 0); // väggen och foten
+// Utan berg inom räckhåll eller något att köra stenen på kan byn inte bygga en vägg med byggsten. Stenfotens stenar plockas från
+// marken nära byn (steg 16.3.404) och har ingen frakt
+const vaggStenar = (M: Material) => [{ item: M.item, n: M.n }, M.fot].reduce((a, d) => a + (d?.item === 'byggsten' ? d.n : 0), 0); // byggstenarna i väggen och foten
 const vaggarByn = (s: State) => {
   const alla = Object.keys(MATERIAL).filter(m => MATERIAL[m].k === 'vagg' && !MATERIAL[m].gammal);
   const kan = alla.filter(m => { const M = MATERIAL[m]; return (!M.tek || kanTek(s, M.tek)) && (!vaggStenar(M) || stenFrakt(s) < Infinity); });

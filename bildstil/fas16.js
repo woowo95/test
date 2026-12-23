@@ -611,3 +611,23 @@
     } },
   ] });
 })();
+
+// fas 16: symbolen för det som nyss hänt i byn, raden under vågen i Seder och Styre (steg 16.3.324)
+(() => {
+  const L = { o: 'kol0', k: 'kol2', j: 'jord1', J: 'jord2', b: 'jord3', w: 'ben3', W: 'ben2', y: 'senap2', Y: 'senap3', R: 'rost3', s: 'skiffer2', S: 'skiffer3', q: 'skiffer1' };
+  const ruta = (text, rader) => ({ text, w: 20, h: 20, rita: B => { // symbolen på panelens botten
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) B.satt(x, y, B.P.i('ben', 2));
+    ritaSprite(B, rader, L, 2, 2);
+  } });
+  VAL.push({ id: 'f16_sym_nyss', sym: 'sym_nyss', namn: 'Det som nyss hänt i byn', typ: 'tre', slag: [], vad: 'Steg 16.3.324: symbolen för raden "Det som nyss hänt i byn" under vågen i Seder och i Styres vågskålar: följderna av det byn nyss varit med om, som bleknar med tiden, till exempel att tre stupat i strid och byn dras mot fred. 16 punkter på panelens botten. I dag ett enkelt timglas (platshållare).', versioner: [
+    ruta('Timglaset: sanden har börjat rinna, det mesta är kvar upptill.', [
+      '................', '..oooooooooooo..', '..obbbbbbbbbJo..', '...oooooooooo...', '...owYYYYYyWo...', '...owYYYYYyWo...', '....owYYYyWo....', '.....owYyWo.....',
+      '......oYyo......', '.....owYWWo.....', '....owwYWWWo....', '...owwwYWWWWo...', '...owYYYYyyWo...', '...oooooooooo...', '..obbbbbbbbbJo..', '..oooooooooooo..']),
+    ruta('Ringarna på vattnet: en droppe har fallit och ringarna går utåt och ebbar ut.', [
+      '.......oo.......', '......oSSo......', '......oSso......', '.......oo.......', '................', '.....oooooo.....', '...oossssssoo...', '..osSSSSSSSSso..',
+      '.osSssssssssSso.', 'osSsssSSSSsssSso', 'osSssSqqqqSssSso', 'osSsssSSSSsssSso', '.osSssssssssSso.', '..osSSSSSSSSso..', '...oossssssoo...', '.....oooooo.....']),
+    ruta('Det nysläckta ljuset: veken glöder ännu och röken stiger.', [
+      '.........q......', '........qq......', '.......qq.......', '.......qq.......', '........qq......', '.........q......', '........R.......', '.......ok.......',
+      '.....oooooo.....', '.....owwWWo.....', '.....owwwWo.....', '.....owWwWo.....', '.....owwwWwo....', '..oooowwwWoooo..', '..obbbbJJJJjjo..', '...oooooooooo...']),
+  ] });
+})();

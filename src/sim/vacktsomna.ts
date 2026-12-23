@@ -13,7 +13,7 @@ import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from
 import { alive, count } from './folk';
 import { lasVackt, type RadLast, radNr, RADTAL_IDS, type RadTro, type VarldRad } from './radtal';
 import { nyDodsdag, nyLedareUrBy } from './radperson';
-import { iHuvudbyn } from './klaner';
+import { gastHos } from './klaner';
 import { clamp } from './slump';
 import { State, useMap } from './typer';
 import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
@@ -71,7 +71,7 @@ function skrivLedare(s: State, b: State, vl: NonNullable<State['varld']>, r: Var
   if (!p) return;
   const lever = (namn: string, kon: 'm' | 'k') => b.people.some(q => alive(q) && q.fastRoll !== undefined && q.name === namn && q.sex === kon)
     || fastaI(r, b.now).some(q => q.namn === namn && q.kon === kon) // (den som inte byggdes in i byn; de döda är redan borta, nyaFasta)
-    || !!r.syn && iHuvudbyn(s, r.syn, namn, kon); // (gäst i huvudbyn)
+    || !!r.syn && gastHos(s, r.syn, { namn, sex: kon }); // (eller är gäst i huvudbyn)
   nyLedareUrBy(vl, r, p, b.now, clamp(b.styre?.sedan ?? b.now, b.vackFran ?? b.now, b.now), l => lever(l.namn, l.kon));
 }
 // byn somnar: det byn ändrat läggs till raden, och minnesbilden sparas

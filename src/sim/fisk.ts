@@ -15,6 +15,7 @@ import { getMap } from './karta';
 import { iByn } from './omrade';
 import { kvHaller } from './kvalitet';
 import { iVattnetNu, strandNu } from './sjo';
+import { djurDodat } from './seder';
 import { fangaRadjur, radjurNara, radjurVagNu } from './djur';
 
 // ---------- fiskarterna (steg 7.4.3) ----------
@@ -99,6 +100,7 @@ export function stepMjardar(s: State, dt = 3600) {
     const k = d.ger(s, p, m.x, m.y);
     m.fisk[k] = (m.fisk[k] ?? 0) + 1; m.n++;
     if (d.fangad) d.fangad(s, m.x, m.y); else takeFrom(s, d.lager as Lager, m.x + 0.5, m.y + 0.5, 1); // det fångade är borta ur lagret (steg 15.1.129)
+    djurDodat(s, [p], k); // den som drar åt Värna (steg 16.3.322)
     if (forstaGang(s, 'fallaFangst_' + (m.k ?? 'mjarde'))) log(s, `Byns första ${d.namn.toLowerCase()} fångade något.`, 'world');
     if (d.slits) m.c = (m.c ?? 1) - slitPer(m);
   }

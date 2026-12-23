@@ -24,7 +24,7 @@ import { han, heltOrd, honom, svaraText, tal } from './ord';
 import { blodas } from './blod';
 import { freeNear, roomAt } from './byggnad';
 import { djurStrid } from './kampar';
-import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
+import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
 import { bjornarOf, dodaDjur, halsaOf, satDjurHalsa } from './djur';
 import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk';
 import { type Fonster, isLight, yearNo } from './tid';
@@ -38,6 +38,8 @@ import { tamArt, tamDor, tamUte, vaktat } from './tamdjur';
 import { SLAGSMAL, VAPEN, Avsikt, personKampe, efterKampen, harSlagits } from './strid';
 import { DjurMed, KartStrid, djurIKartStrid, djurSpel, kartStridBorja, kartStridMed } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
+import { DJUR } from './redskap';
+import { djurDodat } from './seder';
 import { lamnaFallt, styckaFallt } from './styckning';
 import { upplev } from './uppvaxt';
 import { tecken } from './religion';
@@ -284,7 +286,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   count(s, 'bjornstrid');
   const bk = st.kampar.find(k => k.djur === 'bjorn')!, falld = bk.lage === 'dod';
   if (falld) {
-    dodaDjur(s, id); s.bjornFalld = yearNo(s, s.now); count(s, 'bjornDodadIStrid');
+    dodaDjur(s, id); djurDodat(s, alla, DJUR.bjorn.sak); s.bjornFalld = yearNo(s, s.now); count(s, 'bjornDodadIStrid');
     const r = [...st.logg].reverse().find(x => x.h === 'traff' && x.b === bk.id), fk = r && st.kampar.find(k => k.id === r.a), fallde = fk?.pid !== undefined ? byId(s, fk.pid) : undefined;
     const forsta = !fallde?.gast && forstaGang(s, 'bjornDodad'); // räknar också; rövarens byte är inte byns (steg B.18)
     if (fallde) {
@@ -295,6 +297,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   const svara: string[] = [];
   let bar = false;
   if (!folk.length) { if (!falld && alla[0]) bjornGarUndan(s, alla[0].x, alla[0].y); return; } // alla som slogs är döda
+  rovdjurOverlevt(s, st.kampar); // tecknen för den som överlevde björnen och de som såg det (steg 16.3.213)
   if (vinnare !== -1) { ambeteStrid(s, vinnare === 0, folk); if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; } // hersirens ämbete, och en vunnen strid i ledarens framgång (steg 15.4.9)
   folk.forEach(p => {
     const k = kampeAv(p);

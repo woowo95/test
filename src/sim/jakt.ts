@@ -2,6 +2,7 @@ import { honom } from './ord';
 import { doljISno } from './utrustning';
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
+import { djurDodat } from './seder';
 import { grundvarde } from './varde';
 import { utanforByn } from './omrade';
 import { balans } from './balans';
@@ -393,6 +394,7 @@ function jaktRad(s: State, g: KartStrid, r: StridRad) {
     count(s, f.rakna); gjort(s, p, f.gjort);
     if (hand) tecken(s, p, 'jakt'); // en hare med bara händerna: det oförklarliga (steg 4.1.2.1)
     dodaDjur(s, id); // djuret är borta ur gruppen, och beståndet minskar (steg 15.1.200)
+    djurDodat(s, [p], rad.sak, { now: t }); // den som drar åt Värna (steg 16.3.322)
     if (forstaGang(s, f.forsta)) log(s, f.text(p, VAPEN[String(e.v) as Vapen].namn.toLowerCase()), 'world', [p.id]);
     blodas(s, b.x, b.y, 'jakt', f.blod);
     ova(s, p, kast ? 'traff' : 'narstrid', SLAGSMAL.jakt); // träffsäkerheten eller närstriden (strid.ts)
@@ -491,9 +493,9 @@ function blirStrid(s: State, g: KartStrid, p: Person, t: number) {
 STRIDSLAG.vildsvin = { orsak: 'jakt', text: 'i en strid med ett vildsvin', blodigt: true, dod: s => count(s, 'dodVildsvin'), kampe: djurSpel }; // det som står på spel (steg 16.3.184)
 function vildsvinSlut(s: State, efter: Efter, g: KartStrid) {
   const id = Number(efter.djur), st = g.st, vk = st.kampar.find(k => k.djur === 'vildsvin'), falld = vk?.lage === 'dod';
-  const folk = st.kampar.filter(k => k.pid !== undefined).map(k => byId(s, k.pid!)).filter((q): q is Person => !!q && alive(q));
+  const alla = st.kampar.filter(k => k.pid !== undefined).map(k => byId(s, k.pid!)).filter((q): q is Person => !!q), folk = alla.filter(alive);
   count(s, 'vildsvinStrid');
-  if (falld) { dodaDjur(s, id); count(s, 'vildsvinFangst'); count(s, 'vildsvinIStrid'); }
+  if (falld) { dodaDjur(s, id); djurDodat(s, alla, DJUR.vildsvin.sak); count(s, 'vildsvinFangst'); count(s, 'vildsvinIStrid'); }
   else if (vk) satDjurHalsa(s, id, vk.blod, Number(efter.sar ?? 0) + vk.skador.reduce((a, w) => a + w.g, 0));
   let bar = false;
   for (const q of folk) {

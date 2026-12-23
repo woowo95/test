@@ -9,7 +9,7 @@
 // Byggaren körs före förråden, så att djuren och fröna räknas in i rikedomen (rikedomDelar) och förråden får resten
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf } from './folk';
-import { faltBehov, faltFardigt, faltOf, faltRiktning, faltSite, GRODOR, grodorNu, ODLING, sammanfatta, type Ruta } from './odling';
+import { faltBehov, faltFardigt, faltOf, faltRiktning, faltSite, GRODOR, grodorNu, ODLING, sammanfatta, type Falt, type Ruta } from './odling';
 import { HAGE, hagarOf, hageSida, nyHage } from './hage';
 import { laggIn } from './lager';
 import { bynsMitt } from './omrade';
@@ -53,10 +53,12 @@ function byggFalten(b: State) {
     const v = rnd(b, 'vackt') * VACKTDJUR.vuxit, ruta = (): Ruta => (g ? { st: 'vaxer', g, v } : { st: 'sa' });
     const f = minnesFalt(b, odlare, ruta) ?? faltFardigt(b, odlare, n, ruta);
     if (!f) continue;
-    const fro = GRODOR[g ?? grodorNu(b)[0] ?? 'rovor'].fro;
-    laggIn(b, fro, f.n * ODLING.froPerRuta, odlare.id); // frön till nästa sådd
+    const fro = faltFron(b, f);
+    laggIn(b, fro.k, fro.n, odlare.id);
   }
 }
+// fröna till nästa sådd på ett fält: grödan som växer där, eller den som kan sås först när jorden är uppgrävd
+export const faltFron = (b: State, f: Falt) => ({ k: GRODOR[f.r?.find(q => q.g)?.g ?? grodorNu(b)[0] ?? 'rovor'].fro, n: f.n * ODLING.froPerRuta });
 
 // ett fält ur minnesbilden som ingen äger (steg 11.13.22, byggMinne i vacktsomna.ts), det närmaste lägret först
 function minnesFalt(b: State, p: Person, ruta: () => Ruta) {

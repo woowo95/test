@@ -25,6 +25,7 @@ import { findPath } from './vag';
 import { addTo, amountOf, avbryt, foodOf, zoneOf } from './lager';
 import { anseende, handelse, horLarm, larma, larmNu } from './rykten';
 import { KOTTSLAG, SAKER, sakNamn, viktOf } from './saker';
+import { djurDodat } from './seder';
 import { DJUR, type Djurart } from './redskap';
 import { vattenNu } from './sjo';
 import { avst, clamp, rnd, chansPer } from './slump';
@@ -32,7 +33,7 @@ import { SLAGSMAL, VAPEN, Avsikt, djurKampe, personKampe, efterKampen, harSlagit
 import { DjurMed, KartStrid, djurSpel, djurUrStrid, kartStridBorja, kartStrider } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { kvarById } from './kvarlevor';
-import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
+import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
 import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { coldOf, hardVinter, temperature } from './vader';
 import { MOTGANG } from './motgang';
@@ -41,7 +42,6 @@ import { taVapen } from './vakt';
 import { vaderNu } from './vader';
 import { notis } from './notiser';
 import { lamnaFallt, styckaFallt } from './styckning';
-import { tecken } from './religion';
 import { hotKrok, larmBleknar, larmGaller, LARMHOT, LARMROLL, ROLLACT, rollVid, vagMedHot, viljaKrok } from './roller';
 import { glesPlats } from './trangsel';
 
@@ -693,7 +693,7 @@ STRIDSLAG.varg = {
   orsak: 'varg', text: 'i en strid med vargar', blodigt: true, dod: s => count(s, 'dodVarg'), kampe: djurSpel, // det som står på spel (steg 16.3.184)
   sar: (s, p, w) => {
     if (w.k !== 'bett') return;
-    livet(s, p, 'bett', true); upplev(s, p, 'vargbett'); if (w.g >= 0.5) tecken(s, p, 'overlevde', p.name); // rädd för vargar efteråt (steg 3.9.8, 4.1.1.2)
+    livet(s, p, 'bett', true); upplev(s, p, 'vargbett'); // rädd för vargar efteråt (steg 3.9.8, 4.1.1.2)
     // bettet blir infekterat som alla sår, efter sårslagets risk per tid (SKADA.bett.inf, halsa.ts; steg 15.1.135)
   },
 };
@@ -714,7 +714,7 @@ function vargSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
     const spar = avsikt === 'doda' && k.lage !== 'dod' && k.lage !== 'strid' && k.blod < 1 && rnd(s, 'varg') < VARG.spara * (1 - k.blod);
     if (spar) { count(s, 'vargSpar'); log(s, `Jägarna följde blodspåret och fällde den skadade vargen.`, 'world', folk.map(p => p.id)); }
     if (k.lage === 'dod' || spar) {
-      dodaDjur(s, id);
+      dodaDjur(s, id); djurDodat(s, alla, DJUR.varg.sak); // den som drar åt Värna (steg 16.3.322)
       const r = [...st.logg].reverse().find(x => x.h === 'traff' && x.b === k.id), fk = r && st.kampar.find(q => q.id === r.a), fallde = fk?.pid !== undefined ? byId(s, fk.pid) : undefined;
       const forsta = !fallde?.gast && forstaGang(s, 'vargDodad'); // räknar också; rövarens byte är inte byns (steg B.18)
       if (fallde) { handelse(s, fallde, 'vargdodare'); livet(s, fallde, 'vargar'); upplev(s, fallde, 'fallde'); if (r?.v) sakVarg(s, redskapIHanden(s, fallde, r.v), fallde); // vapnet minns vargen (steg 3.9.4)
@@ -724,6 +724,7 @@ function vargSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   });
   f.vargar = kvar;
   if (!folk.length) { efterSegern(s, f, alla, vinnare); return; } // alla som slogs är döda
+  rovdjurOverlevt(s, st.kampar); // tecknen för den som överlevde vargen och de som såg det (steg 16.3.213)
   // folket: såren sitter redan på dem (STRIDSLAG.varg); här det som hör till slutet
   const bar = new Set<Person>(), svara: string[] = [];
   if (vinnare !== -1) { ambeteStrid(s, vinnare === 0, folk); if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; } // hersirens ämbete, och en vunnen strid i ledarens framgång (steg 15.4.9)

@@ -1,12 +1,13 @@
 import { gen } from '../../sim/ord';
 import { runstenRubrik, tornadoAndel, tornadoPos, hageById, hageBete, djurIHagen, hageKant, harStaket, hageDygn, TAMDJUR, tamAlder, vaderstreck, kvOf, NORMAL, SKYDD, KROPPSDELAR, GravStil, GRAVAR, gravSkick, HELIGA_PLATSER, gravAt, heligAt, troNamn, troOf, kvarById, KVARLEVOR, DAY, amountOf, busksort, fallTid, living, tileOf, isTool, FOREST, stamAv, MARK, STADIER, VAG, groundOf, stadium, tradAlder, tradArt, STUBBE_LIV, grundvarde, tingVarde, klenod, sakBerattelse, kladSkydd, varmeText, BYN, HOUR, W, kortTal, Pile, SAKER, Slitage, Ting, byId, condOf, halvKlar, sakNamn, slitageNu, stationById, stationDef, temperature, tingOf, toaAt, toaInfo, viktOf, egetNamn, specialText, rattAvText } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
-import { condBar, durTxt, esc, fallUt, hjalpText, kvOrd, kvText, pLink } from '../hjalp';
+import { condBar, durTxt, esc, fallUt, hjalpKnapp, hjalpText, kvOrd, kvText, pLink } from '../hjalp';
 import { piles, s, ui } from '../lage';
 import type { Flik } from '../panel';
 import { tradBild, tradBildUrl } from '../trad';
 import { buskBild } from '../buske';
 import { skaffasRader } from '../skaffas';
+import { tamMattnad } from '../djurskala';
 import { dodUrl } from '../folkbild';
 import { dodSkapad, kvarIkon } from '../utseende';
 
@@ -40,92 +41,91 @@ function var_(t: Ting, p?: Pile) {
   if (t.vid !== undefined) { const st = stationById(s, t.vid); return st?.ag !== undefined ? 'I kistan i sovrummet' : st ? `Vid ${esc(stationDef(st.k)?.namn.toLowerCase() ?? 'stationen')}` : 'Vid en station'; }
   return p ? (p.stored ? 'I förrådet' : 'På marken') : 'I förrådet';
 }
+// rutan för det på kartan (steg 16.3.335): bilden och namnet i huvudet, en rad under namnet och det som står under huvudet.
+// Är saken borta svarar funktionen med en text i stället
+interface Ruta { bild: string; namn: string; under?: string; kropp: string }
 // toa-högen (steg 2.10.5): hur färsk den är, vem som lämnade den och när, hur länge den ligger kvar och vad den gör
-function toaHog(i: number) {
+function toaHog(i: number): Ruta | string {
   const f = toaAt(s, i % W, Math.floor(i / W));
-  if (!f) return '<p class="muted">Den har bleknat bort.</p>';
+  if (!f) return 'Den har bleknat bort.';
   const inf = toaInfo(s, f), vem = f.av !== undefined ? byId(s, f.av) : undefined;
   const gor = [inf.akel && 'Äcklar dem som går förbi', inf.plock && 'Sämre att plocka här och bredvid: den som äter det kan bli magsjuk', inf.vatten && 'Smutsar vattnet i närheten'].filter(Boolean);
-  return `
-    <div class="phead">${iconImg('toa', 32)}<div><h2 class="rutrub" data-passa="12">${esc(sakNamn('toa'))}</h2></div></div>
+  return { bild: iconImg('toa', 32), namn: esc(sakNamn('toa')), kropp: `
     <dl class="kv">
       <dt>Färsk</dt><dd>${condBar(inf.n)}<span>${Math.round(inf.n * 100)} %</span></dd>
       <dt>Lämnad</dt><dd>${vem ? `av ${pLink(vem)}, ` : ''}för ${durTxt(s.now - f.t)} sedan</dd>
       <dt>Ligger kvar</dt><dd>${durTxt(inf.kvar * HOUR)} till</dd>
       <dt>Gör</dt><dd>${gor.length ? gor.join('<br>') : 'Inget längre, den har nästan bleknat bort'}</dd>
-    </dl>`;
+    </dl>` };
 }
 // gravens skick i ord (steg 10.4.8)
 const skickOrd = (k: number) => k >= 0.75 ? 'Välskött' : k >= 0.5 ? 'Lite sliten' : k >= 0.25 ? 'Igenvuxen' : 'Nästan borta';
 const GRAVSTIL: Record<GravStil, string> = { jord: 'Begravd i jorden', bal: 'En minnessten efter bålet', vatten: 'Lämnad åt vattnet' };
-function grav(i: number) {
+function grav(i: number): Ruta | string {
   const g = gravAt(s, i % W, Math.floor(i / W));
-  if (!g) return '<p class="muted">Graven finns inte längre.</p>';
-  return `<div class="phead">${iconImg('grav', 32)}<div><h2 class="rutrub" data-passa="12">${gen(esc(g.namn))} grav</h2></div></div><p>${esc(GRAVSTIL[g.stil])}${g.ovardig ? ', utan heder' : ''}${g.stil === 'bal' ? '' : g.vard ? `, med ${GRAVAR[g.vard].namn.toLowerCase()}` : ', en jordhög'}. Begravd för ${durTxt(s.now - g.t)} sedan.</p><p class="small">${skickOrd(gravSkick(s, g))}${g.gavor ? `, ${g.gavor === 1 ? 'en gåva' : `${g.gavor} gåvor`} har lagts här` : ''}.</p>${g.text ? `<p><i>”${esc(g.text)}”</i></p><p class="small muted">Ristat av ${esc(g.textAv?.namn ?? 'någon')}.</p>` : ''}${g.saker?.length ? `<p class="small">I och på graven: ${g.saker.map(a => `${iconImg(a.k, 16)} ${esc(sakNamn(a.k))}${a.n > 1 ? ` × ${a.n}` : ''}`).join(', ')}</p>` : g.med?.length ? `<p class="small">${g.stil === 'bal' ? 'Brändes med' : 'I graven'}: ${esc(g.med.map(k => sakNamn(k)).join(', '))}</p>` : ''}`; // sakerna som ligger där (steg 13.1.3)
+  if (!g) return 'Graven finns inte längre.';
+  return { bild: iconImg('grav', 32), namn: `${gen(esc(g.namn))} grav`, kropp: `<p>${esc(GRAVSTIL[g.stil])}${g.ovardig ? ', utan heder' : ''}${g.stil === 'bal' ? '' : g.vard ? `, med ${GRAVAR[g.vard].namn.toLowerCase()}` : ', en jordhög'}. Begravd för ${durTxt(s.now - g.t)} sedan.</p><p class="small">${skickOrd(gravSkick(s, g))}${g.gavor ? `, ${g.gavor === 1 ? 'en gåva' : `${g.gavor} gåvor`} har lagts här` : ''}.</p>${g.text ? `<p><i>”${esc(g.text)}”</i></p><p class="small muted">Ristat av ${esc(g.textAv?.namn ?? 'någon')}.</p>` : ''}${g.saker?.length ? `<p class="small">I och på graven: ${g.saker.map(a => `${iconImg(a.k, 16)} ${esc(sakNamn(a.k))}${a.n > 1 ? ` × ${a.n}` : ''}`).join(', ')}</p>` : g.med?.length ? `<p class="small">${g.stil === 'bal' ? 'Brändes med' : 'I graven'}: ${esc(g.med.map(k => sakNamn(k)).join(', '))}</p>` : ''}` }; // sakerna som ligger där (steg 13.1.3)
 }
 // runstenen (steg 10.6.1): runorna överst och texten på svenska under
-function runsten(id: number) {
+function runsten(id: number): Ruta | string {
   const r = s.runstenar?.find(q => q.id === id);
-  if (!r) return '<p class="muted">Stenen finns inte längre.</p>';
-  return `<div class="phead">${iconImg(r.bild ? 'bildsten' : 'huggen_sten', 32)}<div><h2 class="rutrub" data-passa="12">${esc(runstenRubrik(r))}</h2></div></div>${r.bild ? '<p class="small muted">Stenen berättar i bilder i stället för runor.</p>' : `<p class="runor">${esc(r.runor)}</p>`}<p><i>”${esc(r.text)}”</i></p><p class="small muted">Rest för ${durTxt(s.now - r.t)} sedan.</p>`;
+  if (!r) return 'Stenen finns inte längre.';
+  return { bild: iconImg(r.bild ? 'bildsten' : 'huggen_sten', 32), namn: esc(runstenRubrik(r)), kropp: `${r.bild ? '<p class="small muted">Stenen berättar i bilder i stället för runor.</p>' : `<p class="runor">${esc(r.runor)}</p>`}<p><i>”${esc(r.text)}”</i></p><p class="small muted">Rest för ${durTxt(s.now - r.t)} sedan.</p>` };
 }
-function heligPlats(i: number) {
+function heligPlats(i: number): Ruta | string {
   const h = heligAt(s, i % W, Math.floor(i / W));
-  if (!h) return '<p class="muted">Platsen är inte helig längre.</p>';
+  if (!h) return 'Platsen är inte helig längre.';
   const d = HELIGA_PLATSER[h.k], tr = troOf(s, h.tro);
-  return `<div class="phead">${iconImg(d.ikon, 32)}<div><h2 class="rutrub" data-passa="12">${esc(d.namn)}</h2></div></div><p>Platsen ${esc(h.om)}${tr ? `, helig för ${esc(troNamn(tr, s).toLowerCase())}` : ''}.${h.skandad ? ' Den har vanhelgats.' : ''}</p>`;
+  return { bild: iconImg(d.ikon, 32), namn: esc(d.namn), kropp: `<p>Platsen ${esc(h.om)}${tr ? `, helig för ${esc(troNamn(tr, s).toLowerCase())}` : ''}.${h.skandad ? ' Den har vanhelgats.' : ''}</p>` };
 }
 // det som blivit kvar av en människa (steg 8.2.3, kvarlevor.ts)
-function kvarleva(id: number) {
+function kvarleva(id: number): Ruta | string {
   const q = kvarById(s, id);
-  if (!q) return '<p class="muted">Det finns inte kvar längre.</p>';
+  if (!q) return 'Det finns inte kvar längre.';
   const d = KVARLEVOR[q.k];
   const dod = 'figur' in d ? dodSkapad(s, q) : undefined, bild = dod ? `<img class="ikon" src="${dodUrl(dod)}" width="44" style="height:auto;image-rendering:pixelated" alt="">` : iconImg(kvarIkon(q), 32);
-  return `<div class="phead">${bild}<div><h2 class="rutrub" data-passa="12">${esc(q.text)}</h2></div></div>
-    <p>${esc(d.namn)}. Ruttnar bort om ${durTxt(q.t + d.haller * DAY - s.now)}.</p>`;
+  return { bild, namn: esc(q.text), kropp: `
+    <p>${esc(d.namn)}. Ruttnar bort om ${durTxt(q.t + d.haller * DAY - s.now)}.</p>` };
 }
 // stubben efter ett fällt träd (steg 3.10.6): när trädet fälldes och hur länge det dröjer innan den ruttnat bort (STUBBE_LIV, skog.ts)
-function stubbe(i: number) {
+function stubbe(i: number): Ruta | string {
   const u = s.stubbar?.find(q => q.x === i % W && q.y === Math.floor(i / W));
-  if (!u) return '<p class="muted">Stubben har ruttnat bort.</p>';
-  return `
-    <div class="phead">${iconImg('sittplats', 32)}<div><h2 class="rutrub" data-passa="12">Stubbe</h2></div></div>
+  if (!u) return 'Stubben har ruttnat bort.';
+  return { bild: iconImg('sittplats', 32), namn: 'Stubbe', kropp: `
     <dl class="kv">
       <dt>Fälldes</dt><dd>för ${durTxt(s.now - u.t)} sedan</dd>
       <dt>Ruttnar bort</dt><dd>om ${durTxt(Math.max(0, STUBBE_LIV - (s.now - u.t)))}</dd>
-    </dl>`;
+    </dl>` };
 }
-// hagen (steg 9.8.4): storleken, betet som är kvar, hur länge det räcker, djuren och staketets skick
-function hage(id: number) {
+// hagen (steg 9.8.4): storleken, betet som är kvar, hur länge det räcker, djuren (ålder, mättnad och ägare) och staketets skick
+function hage(id: number): Ruta | string {
   const h = hageById(s, id);
-  if (!h) return '<p class="muted">Hagen finns inte längre.</p>';
+  if (!h) return 'Hagen finns inte längre.';
   const b = hageBete(s, h), dj = djurIHagen(s, h), kant = hageKant(s, h), hela = kant.filter(i => harStaket(s, i)).length, dygn = hageDygn(s, h);
-  const djur = dj.map(d => { const q = d.agare !== undefined ? byId(s, d.agare) : undefined; return `${iconImg(TAMDJUR[d.art].ikon, 12)} ${esc(TAMDJUR[d.art].namn)}, ${Math.floor(tamAlder(s, d))} år, hunger ${Math.round(d.hunger * 100)} %${q ? `, ${pLink(q)}` : ', byns'}`; }).join('<br>');
-  return `
-    <div class="phead">${iconImg('hage', 32)}<div><h2 class="rutrub" data-passa="12">Hage</h2></div></div>
+  const djur = dj.map(d => { const q = d.agare !== undefined ? byId(s, d.agare) : undefined, m = tamMattnad(d); return `${iconImg(TAMDJUR[d.art].ikon, 12)} ${esc(TAMDJUR[d.art].namn)}, ${Math.floor(tamAlder(s, d))} år${m ? `, mättnad ${m.tal}` : ''}${q ? `, ${pLink(q)}` : ', byns'}`; }).join('<br>');
+  return { bild: iconImg('hage', 32), namn: 'Hage', kropp: `
     <dl class="kv">
       <dt>Storlek</dt><dd>${h.w} × ${h.h} rutor</dd>
       <dt title="Gräset (rutor fulla med gräs), buskarna och ungträden som djuren kan äta">Bete</dt><dd>🍃 ${kortTal(b.gras)} · 🌳 ${b.buskar} · 🌲 ${b.unga}</dd>
       <dt title="Hur länge betet räcker för djuren som går där, utan att det växer igen">Räcker</dt><dd>${dygn === Infinity ? 'inga djur går här' : `${Math.floor(dygn)} år`}</dd>
       <dt>Staket</dt><dd>${hela === kant.length ? 'helt' : `${kant.length - hela} av ${kant.length} rutor saknas`}</dd>
       <dt>Djuren</dt><dd class="rader">${djur || 'inga'}</dd>
-    </dl>`;
+    </dl>` };
 }
 // trädet på kartan (steg 5.1.4.3): bilden, arten, stadiet och åldern (sim/trad.ts)
-function trad(i: number) {
+function trad(i: number): Ruta | string {
   const g = groundOf(s), st = stadium(g, i);
-  if (!st) return '<p class="muted">Här står inget träd längre.</p>';
+  if (!st) return 'Här står inget träd längre.';
   const x = i % W, y = Math.floor(i / W), b = tradBild(st, g.trees[i], x, y, VAG.ungskog, tradArt(g, i).id === 'bjork');
   const namn = STADIER.find(d => d.id === st)!.namn, art = tradArt(g, i).namn;
   const ar = Math.floor(tradAlder(g, i, MARK.tradDygn));
   const alder = ar < 1 ? 'Under ett år' : `${ar} år`, stam = stamAv(g, i); // trä och grenar när det fälls (steg 5.1.4.4)
-  return `
-    <div class="phead"><img class="ikon" src="${tradBildUrl(b)}" width="${b.typ === 'torr' ? 32 : 28}" style="height:auto;image-rendering:pixelated" alt=""><div><h2 class="rutrub" data-passa="12">${esc(art)}</h2><span class="muted">${esc(namn)}</span></div></div>
+  return { bild: `<img class="ikon" src="${tradBildUrl(b)}" width="${b.typ === 'torr' ? 32 : 28}" style="height:auto;image-rendering:pixelated" alt="">`, namn: esc(art), under: esc(namn), kropp: `
     <dl class="kv">
       <dt>Ålder</dt><dd>${alder}</dd>
       ${g.trees[i] >= FOREST ? `<dt>Fälls</dt><dd>${iconImg('ved', 14)} ${stam.ved} ${iconImg('grenar', 14)} ${stam.grenar}</dd>` : ''}
       ${fallning(i)}
-    </dl>`;
+    </dl>` };
 }
 // om någon börjat fälla trädet (steg 6.5.6): vem som fäller det nu och hur mycket arbete som är kvar
 function fallning(i: number) {
@@ -135,29 +135,26 @@ function fallning(i: number) {
   return `<dt title="Fällningen">${iconImg('yxa', 14)}</dt><dd>${vem ? `${pLink(vem)} fäller det` : 'Påbörjat'} · ${Math.round(del * 100)} % · ${durTxt(kvar)} kvar</dd>`;
 }
 // en buske (steg 6.5.3): bilden, namnet och vad den gör
-function buske(i: number) {
+function buske(i: number): Ruta | string {
   const g = groundOf(s), bu = busksort(g, i);
-  if (!bu) return '<p class="muted">Busken finns inte kvar.</p>';
-  return `
-    <div class="phead"><img class="ikon" src="${tradBildUrl(buskBild(i % W, Math.floor(i / W)))}" width="32" style="height:auto;image-rendering:pixelated" alt=""><div><h2 class="rutrub" data-passa="12">${esc(bu.namn)}</h2></div></div>
-    <p>${esc(bu.text)}</p>`;
+  if (!bu) return 'Busken finns inte kvar.';
+  return { bild: `<img class="ikon" src="${tradBildUrl(buskBild(i % W, Math.floor(i / W)))}" width="32" style="height:auto;image-rendering:pixelated" alt="">`, namn: esc(bu.namn), kropp: `
+    <p>${esc(bu.text)}</p>` };
 }
 // den uppsatta facklan (ljus.ts, steg 6.3.7): om den brinner och hur mycket som är kvar
-function fackla(i: number) {
+function fackla(i: number): Ruta | string {
   const f = s.uppsatta?.find(q => q.x === i % W && q.y === Math.floor(i / W));
-  if (!f) return '<p class="muted">Facklan är borta.</p>';
-  return `
-    <div class="phead">${iconImg('fackla', 32)}<div><h2 class="rutrub" data-passa="12">Uppsatt fackla</h2></div></div>
-    <dl class="kv"><dt>${f.tand ? 'Brinner' : 'Släckt'}</dt><dd>${condBar(f.c)}<span>${Math.round(f.c * 100)} % kvar</span></dd></dl>`;
+  if (!f) return 'Facklan är borta.';
+  return { bild: iconImg('fackla', 32), namn: 'Uppsatt fackla', kropp: `
+    <dl class="kv"><dt>${f.tand ? 'Brinner' : 'Släckt'}</dt><dd>${condBar(f.c)}<span>${Math.round(f.c * 100)} % kvar</span></dd></dl>` };
 }
 // stocken (skog.ts, skogsvard.ts): ett fällt träd eller ett vindfall som väntar på att huggas, och vad det ger
-function stock(id: number) {
+function stock(id: number): Ruta | string {
   const k = s.stockar?.find(q => q.id === id);
-  if (!k) return '<p class="muted">Stocken är huggen.</p>';
-  return `
-    <div class="phead">${iconImg('ved', 32)}<div><h2 class="rutrub" data-passa="12">Stock</h2></div></div>
+  if (!k) return 'Stocken är huggen.';
+  return { bild: iconImg('ved', 32), namn: 'Stock', kropp: `
     <p>Ett fällt träd som väntar på att huggas.</p>
-    <dl class="kv"><dt>${iconImg('ved')}</dt><dd>${Math.floor(k.ved)} ved</dd><dt>${iconImg('grenar')}</dt><dd>${Math.floor(k.grenar)} grenar</dd></dl>`;
+    <dl class="kv"><dt>${iconImg('ved')}</dt><dd>${Math.floor(k.ved)} ved</dd><dt>${iconImg('grenar')}</dt><dd>${Math.floor(k.grenar)} grenar</dd></dl>` };
 }
 // vem som äger en stack eller ett slag i förrådet (steg 5.3.5.3): byns del och varje ägares, flest först
 function agarRader(ag: Record<string, number> | undefined, n: number) {
@@ -210,7 +207,8 @@ export const sak: Flik = {
   html() {
     if (ui.sak === 'tornado') return tornadoRuta(); // (steg 9.2.22)
     const [slag, rest] = ui.sak.split(/:(.*)/s), egen = rest !== undefined ? SAK_SLAG[slag] : undefined;
-    if (egen) return egen(rest);
+    if (egen) return kartRuta(slag, egen, rest);
+    if (slag === 'k') return slagIForradet(rest); // ett slag i förrådet (listan till vänster, steg 5.3.5.2)
     const { t, p } = hitta(), a = t ?? p;
     if (!a) return '<p class="muted">Den finns inte längre.</p>';
     const k = t?.halv?.gor ?? p?.gor ?? a.k, c = t ? t.c : condOf(p!), sl = slitageNu(s, { k: a.k, x: t ? t.x ?? p?.x : p!.x, y: t ? t.y ?? p?.y : p!.y }, t);
@@ -268,18 +266,37 @@ function tornadoRuta() {
     <dl class="kv"><dt>Kom från</dt><dd>Kartans kant ${esc(vaderstreck(s, fx, fy))} om elden</dd><dt>Kvar</dt><dd>${kvar} rutor, ${durTxt(tid)}</dd></dl>
     <h3>Hittills</h3>${gjort ? `<dl class="kv">${gjort}</dl>` : '<p class="muted">Inget än.</p>'}`;
 }
-// det på kartan som har en egen ruta: bokstaven före kolonet och rutan, med texten efter kolonet (oftast ett tal)
-const SAK_SLAG: Record<string, (rest: string) => string> = {
-  f: r => toaHog(Number(r)), // en toa-hög på kartan (steg 2.10.5): rutan
-  u: r => stubbe(Number(r)), // en stubbe (steg 3.10.6): rutan
-  H: r => hage(Number(r)), // hagen: id:t
-  q: r => kvarleva(Number(r)), // kvarlevorna efter en människa (steg 8.2.3): id:t
-  R: r => runsten(Number(r)), // runstenen (steg 10.6.1): id:t
-  g: r => grav(Number(r)), // graven (steg 8.5.1): rutan
-  h: r => heligPlats(Number(r)), // den heliga platsen (steg 8.5.5): rutan
-  r: r => trad(Number(r)), // ett träd (steg 5.1.4.3): rutan
-  b: r => buske(Number(r)), // en buske (steg 6.5.3): rutan
-  a: r => fackla(Number(r)), // den uppsatta facklan (steg 6.3.7): rutan
-  v: r => stock(Number(r)), // stocken: id:t
-  k: r => slagIForradet(r), // ett slag i förrådet (listan till vänster, steg 5.3.5.2): slaget
+// det på kartan som har en egen ruta: bokstaven före kolonet och rutan, med texten efter kolonet (oftast ett tal), och en eller två
+// meningar om vad saken gör för byn, bakom ?-knappen i huvudet (steg 16.3.335)
+interface SakSlag { fraga: string; ruta: (rest: string) => Ruta | string }
+export const SAK_SLAG: Record<string, SakSlag> = {
+  // en toa-hög på kartan (steg 2.10.5): rutan
+  f: { ruta: r => toaHog(Number(r)), fraga: 'Högen lämnas av den som går på toa utanför en latrin. Den äcklar dem som går förbi, gör det sämre att plocka mat intill och smutsar vattnet om det ligger nära.' },
+  // en stubbe (steg 3.10.6): rutan
+  u: { ruta: r => stubbe(Number(r)), fraga: 'Stubben blir kvar när ett träd fälls. Den står i vägen där byn vill bygga, odla eller lägga saker, och den som gräver bort den får lite ved.' },
+  // hagen: id:t
+  H: { ruta: r => hage(Number(r)), fraga: 'Hagen håller byns djur på ett ställe, och där betar de gräset, buskarna och ungträden. När betet tar slut leds djuren till en ny hage, och den gamla får vila.' },
+  // kvarlevorna efter en människa (steg 8.2.3): id:t
+  q: { ruta: r => kvarleva(Number(r)), fraga: 'Det här är vad som blivit kvar av en människa. Den som ser det blir illa till mods, och den som stod den döda nära tar det hårdast.' },
+  // runstenen (steg 10.6.1): id:t
+  R: { ruta: r => runsten(Number(r)), fraga: 'Stenen håller kvar minnet av det den berättar. De som går förbi läser den, och det kan ändra vad de tycker om den stenen handlar om.' },
+  // graven (steg 8.5.1): rutan
+  g: { ruta: r => grav(Number(r)), fraga: 'Hit går de som stod den döda nära: de får tröst, sköter graven och lägger ibland en gåva. En grav som ingen sköter växer igen och försvinner till slut.' },
+  // den heliga platsen (steg 8.5.5): rutan
+  h: { ruta: r => heligPlats(Number(r)), fraga: 'Här ber de som har tron, och här hålls trons ritualer. Byn bygger inget på platsen.' },
+  // ett träd (steg 5.1.4.3): rutan
+  r: { ruta: r => trad(Number(r)), fraga: 'Ett stort träd fälls för veden och grenarna, som blir till eld, hus och redskap. Fäller byn många träd blir skogen glesare, och nya träd tar lång tid på sig att växa upp.' },
+  // en buske (steg 6.5.3): rutan
+  b: { ruta: r => buske(Number(r)), fraga: 'Kaninerna trivs bland buskarna, så där är det bra att jaga. Busken försvinner när skogen växer upp, eller när byn bygger eller trampar en stig där.' },
+  // den uppsatta facklan (steg 6.3.7): rutan
+  a: { ruta: r => fackla(Number(r)), fraga: 'Facklan lyser upp där folk rör sig på natten, eftersom man går och arbetar långsammare i mörkret. Den tänds när någon behöver ljuset, släcks sedan, och är borta när den brunnit ut.' },
+  // stocken: id:t
+  v: { ruta: r => stock(Number(r)), fraga: 'Stocken huggs där den ligger och ger ved och grenar. En grov stock kan i stället klyvas till virke.' },
 };
+// huvudet, med ?-knappen, sätts här för alla slag i SAK_SLAG
+function kartRuta(slag: string, d: SakSlag, rest: string) {
+  const r = d.ruta(rest);
+  if (typeof r === 'string') return `<p class="muted">${r}</p>`;
+  const id = `sak-om-${slag}`;
+  return `<div class="phead">${r.bild}<div><h2 class="rutrub" data-passa="12">${r.namn}</h2>${r.under ? `<span class="muted">${r.under}</span>` : ''}</div>${hjalpKnapp(id, 'Vad gör det här för byn?')}</div>${hjalpText(id, `<p class="muted small">${esc(d.fraga)}</p>`)}${r.kropp}`;
+}

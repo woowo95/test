@@ -1,8 +1,8 @@
 import { styck } from '../../sim/ord';
 import { gen } from '../../sim/ord';
-import { areaCenter, larmRollNu, LARMHOT, ROLLNAMN, blodSteg, BLODSTEG, tidKvar, VARD, vardNasta, hp, sjukText, personRader, PERSONLOGG, gastLever, varmeText, hallerOrd } from '../../sim';
+import { areaCenter, larmRollNu, LARMHOT, ROLLNAMN, blodSteg, BLODSTEG, tidKvar, VARD, vardNasta, sjukText, personRader, PERSONLOGG, gastLever, varmeText, hallerOrd } from '../../sim';
 import { kvOf, paSigVikt, klanById, FORMAGOR, gangDelar, HALSA, Kroppsdel, KROPPSDELAR, NARING, NARINGAR, NARINGBAL, NARINGFAKTORER, naringVillkor, bristGrad, bristerNu, frysFaktor, naringNu, sjunker, skorbjugg, vilaTim, TORST, blodning, delSkada, halsa, skadeLista, skadeText, smarta, torstDelar } from '../../sim';
-import { vana, pratText, relationText, beskrivning, binamnInfo, INTRYCK, Intryck, IntryckTyp, anseendeText, arvAnseende, intryckOm, LARDOMAR, LKind, anseendeSym, dodSymbol, intryckText, samlatIntryck, SKILL_STAT, gjortDygn, ACTS, ALDER, Act, DAY, Lardom, HUMOR, SKILL_GOR, STAT_GOR, Skill, Stat, coldOf, halsaLage, hearthOf, living, roomAt, temperature, varmeDelar, varmeRaknas, viloSlag, viloTak, takEffekt, SLAG, SLAG_TECKEN, Person, KUNSKAPER, SKILLS, SKILL_NAMES, STATS, STAT_NAMES, SEDER, SED_LIST, sedOppen, TEKNIK, BYN, formogenhetDelar, Ting, halvKlar, ageOf, alive, byId, childrenOf, drar, heldBy, ownedBy, PLATSER, PLATS_LIST, Plats, handOrkar, handPlatser, capacity, kvNamn, handerFor, load, utrustning, bordaIHander, type IHanden, viktOf, SAKER, ownedStock, sakNamn, slagIkon, tingNamn, STACK, describe, duty, habitShare, habitTotal, KROPP, kortTal, moodOf, REL, relKey, relTyper, stat, timeLabel, vidBordet, upplevelseText, uppEffekt, vuxenUpp, Upplevelse, yrkeNamn, andlighet, troOf, tolkning, teckenText, troNamn, pratarMed, gastRelationer, actIkon, utbIkon, AMNEN, type ByteMinne, type GastRel, type Slakting, stacksOf, grundvarde, tingVarde, housesOf, husVarde } from '../../sim';
+import { vana, pratText, relationText, beskrivning, binamnInfo, INTRYCK, Intryck, IntryckTyp, anseendeText, arvAnseende, intryckOm, LARDOMAR, LKind, anseendeSym, dodSymbol, intryckText, samlatIntryck, SKILL_STAT, gjortDygn, ACTS, ALDER, Act, DAY, Lardom, HUMOR, SKILL_GOR, STAT_GOR, Skill, Stat, coldOf, halsaLage, hearthOf, living, roomAt, temperature, varmeDelar, varmeRaknas, viloSlag, viloTak, takEffekt, SLAG, SLAG_TECKEN, Person, KUNSKAPER, SKILLS, SKILL_NAMES, STATS, STAT_NAMES, SEDER, SED_LIST, sedOppen, TEKNIK, BYN, formogenhetDelar, Ting, halvKlar, ageOf, alive, byId, childrenOf, drar, heldBy, ownedBy, PLATSER, PLATS_LIST, Plats, handOrkar, handPlatser, capacity, kvNamn, handerFor, load, utrustning, bordaIHander, type IHanden, viktOf, SAKER, ownedStock, sakNamn, slagIkon, tingNamn, STACK, describe, duty, habitShare, habitTotal, KROPP, kortTal, moodOf, REL, relKey, relTyper, stat, timeLabel, vidBordet, upplevelseText, uppEffekt, vuxenUpp, Upplevelse, yrkeNamn, andlighet, troOf, tolkning, teckenText, troNamn, pratarMed, gastRelationer, actIkon, utbIkon, AMNEN, type ByteMinne, type GastRel, type Rel, type Slakting, stacksOf, grundvarde, tingVarde, housesOf, husVarde, ActDef, SKIVOR } from '../../sim';
 import { gorText } from '../jakt';
 import { figurSvg, portrattImg } from '../folkbild';
 import { FARGER, farg } from '../../palett';
@@ -10,7 +10,7 @@ import { skapad } from '../utseende';
 import { hasIcon, iconImg, kvSvg, tecknet } from '../../ikoner';
 import { framstegSvg, ringSvg, tartFarg, tartSvg, vagSvg } from '../framsteg';
 import { gravidDel, gravidKvar } from '../../sim/steg';
-import { LAG, byteKnapp, hallCirkel, kvOrd, clockTxt, ansStapel, ansTecken, fmtN, bar, cap, carryTxt, durTxt, esc, fallUt, hjalpKnapp, kvKnapp, hjalpOppen, hjalpText, moodWord, pLink, prickar, relWord, sickNow, tempBar, tempOrd, trend, trendD, opOrd, tioSkala, varorSym } from '../hjalp';
+import { LAG, amneIkon, byteKnapp, hallCirkel, kvOrd, clockTxt, ansStapel, ansTecken, fmtN, bar, cap, carryTxt, durTxt, esc, fallUt, hjalpKnapp, kvKnapp, hjalpOppen, hjalpText, moodWord, pLink, prickar, relWord, sickNow, tempBar, tempOrd, trend, trendD, opOrd, tioSkala, varorSym } from '../hjalp';
 import { s, ui, uppgiftVid } from '../lage';
 import { tekInfo } from './teknik';
 import { HANT_SKILLS, KUNNA, fartAv, hantSkill, pliktDelar, VANA_AR, ylleYtter } from '../../sim';
@@ -156,15 +156,16 @@ function bytenHtml(b: ByteMinne[] | undefined) {
 function gastRel(g: Gast) {
   const ORD: Record<Slakting['roll'], [string, string]> = { mor: ['Mor', 'Mor'], far: ['Far', 'Far'], syskon: ['Syster', 'Bror'], partner: ['Hustru', 'Man'], barn: ['Dotter', 'Son'] };
   const f = g.liv.familj.slice().sort((a, b) => +(a.dog !== undefined) - +(b.dog !== undefined));
-  const byn = (g.rel ?? []).filter(x => alive(x.p)).sort((a, b) => b.r.n - a.r.n || Math.abs(b.r.op) - Math.abs(a.r.op)).slice(0, 10);
-  return `${byn.length ? `<h3>Affärerna i byn</h3><ul class="rels">${byn.map(x => gastRelRad(pLink(x.p), x.r, x.g)).join('')}</ul>` : ''}<h3>I ${esc(g.fran ?? 'hemklanen')}</h3><ul class="rels">${f.map(q => `<li><span>${esc(q.namn)}</span><span class="muted">${ORD[q.roll][q.sex === 'k' ? 0 : 1]}${q.dog !== undefined ? ', död' : ''}</span></li>`).join('')}</ul>`;
+  const byn = (g.rel ?? []).filter(x => alive(x.p)).sort((a, b) => (b.a?.n ?? 0) - (a.a?.n ?? 0) || Math.abs(b.r.op) - Math.abs(a.r.op)).slice(0, 10);
+  return `${byn.length ? `<h3>Affärerna i byn</h3><ul class="rels">${byn.map(x => gastRelRad(pLink(x.p), x.r, x.a, x.g)).join('')}</ul>` : ''}<h3>I ${esc(g.fran ?? 'hemklanen')}</h3><ul class="rels">${f.map(q => `<li><span>${esc(q.namn)}</span><span class="muted">${ORD[q.roll][q.sex === 'k' ? 0 : 1]}${q.dog !== undefined ? ', död' : ''}</span></li>`).join('')}</ul>`;
 }
-// en relation mellan en gäst och en bybo (steg 4.5.7.11, gastrel.ts): ordet för vad de tycker, irritationen och lurendrejeriet,
-// och vid musen hur mycket handlaren gillar bybon
-function gastRelRad(namn: string, r: GastRel, g?: number, gast?: boolean, klan?: string) {
-  const mer = [r.irr > 0.05 ? 'irriterad' : '', r.lurad ? `lurade bybon ${r.lurad} ${r.lurad === 1 ? 'gång' : 'gånger'}` : '', r.lurat ? `blev lurad ${r.lurat} ${r.lurat === 1 ? 'gång' : 'gånger'}` : ''].filter(Boolean).join(', ');
+// en relation mellan en gäst och en bybo (steg 4.5.7.11, gastrel.ts): ordet för vad de tycker, samtalen, affärerna, irritationen
+// och lurendrejeriet, och vid musen hur mycket handlaren gillar bybon
+function gastRelRad(namn: string, r: Rel, a?: GastRel, g?: number, gast?: boolean, klan?: string) {
+  const irr = (a?.irr ?? 0) > 0.05, mer = [irr ? 'irriterad' : '', a?.lurad ? `lurade bybon ${a.lurad} ${a.lurad === 1 ? 'gång' : 'gånger'}` : '', a?.lurat ? `blev lurad ${a.lurat} ${a.lurat === 1 ? 'gång' : 'gånger'}` : ''].filter(Boolean).join(', ');
+  const antal = [a ? `${a.n} ${a.n === 1 ? 'affär' : 'affärer'}` : '', r.talks || !a ? `${r.talks} samtal` : '', mer ? esc(mer) : ''].filter(Boolean).join(' · ');
   const title = `${opOrd(r.op)}${g === undefined ? '' : `. Handlaren ${g > 0.25 ? 'gillar' : g < -0.25 ? 'ogillar' : 'har inget särskilt emot'} bybon${g > 0.25 ? ' och kräver lite mindre' : g < -0.25 ? ' och kräver mer' : ''}`}`;
-  return `<li>${namn}${gast ? ' <span class="muted small">gäst</span>' : ''}<span class="rw ${r.op < REL.osams || r.irr > 0.05 ? 'neg' : r.op > REL.vanOrd ? 'pos' : ''}" title="${esc(title)}">${opOrd(r.op)}</span><span class="muted">${r.n} ${r.n === 1 ? 'affär' : 'affärer'}${mer ? ` · ${esc(mer)}` : ''}</span>${klan ? `<span class="muted small">${esc(klan)}</span>` : ''}</li>`;
+  return `<li>${namn}${gast ? ' <span class="muted small">gäst</span>' : ''}<span class="rw ${r.op < REL.osams || irr ? 'neg' : r.op > REL.vanOrd ? 'pos' : ''}" title="${esc(title)}">${opOrd(r.op)}</span><span class="muted">${antal}</span>${klan ? `<span class="muted small">${esc(klan)}</span>` : ''}</li>`;
 }
 // bredvid porträttet (steg 9.2.95): kön, ålder och yrke, och partnern om det finns en ("med …")
 // raden bredvid porträttet: yrket och partnern. Kön och ålder står under Presentation (steg 10.2.53)
@@ -424,21 +425,33 @@ function egenHtml(p: Person) {
 function relHtml(p: Person) {
   return relInne(p) + utanforHtml(p);
 }
-// gästerna bybon har en relation till (steg 4.5.7.11): handlaren som är i byn står också i listan ovanför, märkt gäst, och alla
-// under "Utanför byn" längst ner, hopfällt
+// gästerna och de utflyttade bybon har en relation till (steg 4.5.7.11, 16.3.268 och 16.3.339): de som är i byn nu står också i listan ovanför, märkta gäst,
+// och alla under "Utanför byn" längst ner. Hopfälld visar den antalet och de starkaste (de hen tycker mest och minst om), och ett
+// tryck på rubriken fäller ut resten (steg 16.3.340). gastRelationer ger dem med den starkaste relationen först
+const UTANFOR_VISAS = 3;
+const gastNamn = (x: { namn: string; gast?: Person }) => x.gast ? `<button class="plink" data-id="${x.gast.id}" type="button">${esc(x.namn)}</button>` : `<span>${esc(x.namn)}</span>`;
 function utanforHtml(p: Person) {
   const g = gastRelationer(s, p);
   if (!g.length) return '';
-  const id = `utanfor-${p.id}`, h = s.handlare;
-  const rad = (x: (typeof g)[number]) => { const har = h && hp(s, h).name === x.q.namn && klanById(s, hp(s, h).gast!.klan)?.namn === x.klan; return gastRelRad(har ? `<button class="plink" data-id="${h!.id}" type="button">${esc(x.q.namn)}</button>` : `<span>${esc(x.q.namn)}</span>`, x.r, undefined, false, x.klan); };
-  return `<h3 class="klick falla" ${fallUt(id)} title="Gästerna hen känner">Utanför byn ${hjalpOppen(id) ? '▾' : '▸'}</h3>${hjalpOppen(id) ? `<ul class="rels">${g.map(rad).join('')}</ul>` : ''}`;
+  const id = `utanfor-${p.id}`;
+  const fler = g.length > UTANFOR_VISAS, visas = fler && !hjalpOppen(id) ? g.slice(0, UTANFOR_VISAS) : g;
+  return `<h3${fler ? ` class="klick falla" ${fallUt(id)}` : ''} title="De hen känner i andra byar, de hen tycker mest och minst om först">Utanför byn (${g.length})</h3><ul class="rels">${visas.map(x => gastRelRad(gastNamn(x), x.r, x.a, undefined, false, x.klan)).join('')}</ul>`;
+}
+// samtalen som formade relationen (steg 16.3.344, minnsSamtal i relationer.ts), i tidsordning: ämnets symbol, en pil för om de
+// tyckte bättre eller sämre om varandra efteråt, slaget och ämnet, och när
+function samtalslogg(r: Rel) {
+  if (!r.logg?.length) return '';
+  return `<div class="relfork muted small samlogg">${r.logg.map(x => {
+    const amne = AMNEN[x.k], egen = amne.namn.toLowerCase() === x.slag, ik = [x.i, amneIkon(x), amne.ikon].find(k => k && hasIcon(k)) ?? 'a_prata';
+    const pil = x.d ? `<span class="trend ${x.d > 0 ? 'up' : 'down'}" title="De tyckte ${x.d > 0 ? 'bättre' : 'sämre'} om varandra efteråt (${x.d > 0 ? '+' : '−'}${Math.abs(x.d).toFixed(1).replace('.', ',')})">${x.d > 0 ? '▲' : '▼'}</span>` : '<span></span>';
+    return `<span title="${esc(amne.namn)}">${iconImg(ik, 16)}</span>${pil}<span>${esc(cap(x.slag))}${egen ? '' : `, ${esc(amne.namn.toLowerCase())}`}${x.o ? `: ${esc(x.o)}` : ''}</span><span>${timeLabel(s, x.t)}</span>`;
+  }).join('')}</div>`;
 }
 function relInne(p: Person) {
   const sarskild = (q: Person) => p.partner === q.id || p.bast === q.id || p.arke === q.id || p.mentor === q.id || q.mentor === p.id || !!p.rivaler?.includes(q.id);
   const rels = s.people.filter(q => q.id !== p.id && s.rels[relKey(p.id, q.id)] && alive(q)).map(q => ({ q, r: s.rels[relKey(p.id, q.id)], sv: sarskild(q) }))
     .sort((x, y) => +y.sv - +x.sv || Math.abs(y.r.op) - Math.abs(x.r.op)).slice(0, 10);
-  const h = s.handlare, hr = h ? gastRelationer(s, p).find(x => x.q.namn === hp(s, h).name && klanById(s, hp(s, h).gast!.klan)?.namn === x.klan) : undefined;
-  const gast = h && hr ? gastRelRad(`<button class="plink" data-id="${h.id}" type="button">${esc(hp(s, h).name)}</button>`, hr.r, undefined, true) : '';
+  const gast = gastRelationer(s, p).filter(x => x.gast).map(x => gastRelRad(gastNamn(x), x.r, x.a, undefined, true)).join('');
   return rels.length || gast ? `<ul class="rels">${gast}${rels.map(({ q, r }) => {
     const typer = relTyper(s, p, q), id = (k: string) => `rt-${p.id}-${q.id}-${k}`;
     const sym = typer.map(t => `<button type="button" class="relsym" data-hjalp="${id(t.id)}" data-hjalp-grupp="rt-${p.id}-${q.id}-" title="${esc(t.namn)}" aria-label="${esc(t.namn)}">${iconImg(t.ikon)}</button>`).join('');
@@ -446,7 +459,7 @@ function relInne(p: Person) {
     // ordet för relationen: ett tryck visar utförligt vad hen tycker om den andra och varför (steg 3.9.6)
     const ord = `<button type="button" class="rw klick ${r.op < REL.osams ? 'neg' : r.op > REL.vanOrd ? 'pos' : ''}" data-hjalp="${id('mer')}" data-hjalp-grupp="rt-${p.id}-${q.id}-" title="Vad ${esc(p.name)} tycker om ${esc(q.name)}">${relWord(p, q, r.op)}</button>`;
     // ett tryck var som helst på raden fäller ut allt (steg 11.1.51): vad hen tycker och varför varje typ gäller
-    const mer = utf ? `<p class="muted small relfork">${relationText(s, p, q, r).map(esc).join(' ')}${typer.map(t => `<br><b>${esc(t.namn)}</b>: ${esc(t.varfor(s, p, q, r))}`).join('')}</p>` : oppen ? `<p class="muted small relfork"><b>${esc(oppen.namn)}</b>: ${esc(oppen.varfor(s, p, q, r))}</p>` : '';
+    const mer = utf ? `<p class="muted small relfork">${relationText(s, p, q, r).map(esc).join(' ')}${typer.map(t => `<br><b>${esc(t.namn)}</b>: ${esc(t.varfor(s, p, q, r))}`).join('')}</p>${samtalslogg(r)}` : oppen ? `<p class="muted small relfork"><b>${esc(oppen.namn)}</b>: ${esc(oppen.varfor(s, p, q, r))}</p>` : '';
     return `<li class="klick falla" ${fallUt(id('mer'), `rt-${p.id}-${q.id}-`)} title="Tryck för allt om relationen">${pLink(q)}<span class="relsyms">${sym}</span>${ord}<span class="muted">${r.talks} samtal</span>${mer}</li>`;
   }).join('')}</ul>` : '<p class="muted">Inga relationer ännu.</p>';
 }
@@ -610,7 +623,7 @@ function lardomHtml(p: Person, ls: Lardom[]) {
   const lista = k ? `${felNot}<ul class="lard">${groups(ls.filter(l => l.k === k)).map(g => `<li class="${g[0].k === 'fara' ? 'fara' : ''}"><b>${esc(cap(describe(s, g[0]).place))}</b>${g[0].k === 'flod' || g[0].k === 'pris' || g[0].k === 'ort' ? '' : `<button type="button" class="lnal${ui.nal?.a === g[0].a ? ' sel' : ''}" data-lnal="${g[0].a}" title="Visa platsen på kartan" aria-label="Visa platsen på kartan">{sym_oga}</button>`}${g.map(l => { const d = describe(s, l); return `<span>${esc(d.what)} <small class="muted">${d.sure}, ${esc(d.src)}</small>${d.wrong ? `<small class="fel">${esc(d.wrong)}</small>` : ''}</span>`; }).join('')}</li>`).join('')}</ul>` : '';
   return `<div class="tekrad">${sym}</div>${lista}`;
 }
-// vad personen brukar ägna sin vakna tid åt, i grupper efter slaget av arbete (SLAG); en handling utan slag står för sig.
+// vad personen brukar ägna sin vakna tid åt, i grupper efter handlingens skiva (SKIVOR), annars slaget av arbete (SLAG); en handling utan båda står för sig.
 // Symbolen är slagets pixelbild, annars handlingens egen (ikon, t.ex. utbrottens grader) eller slagets eller handlingens tecken.
 // Räknas första gången den behövs, när symbolerna kan ritas
 let habitGroups: { name: string; ikon: string; acts: Act[] }[] | undefined;
@@ -618,8 +631,8 @@ const HABIT_GROUPS = () => habitGroups ??= (() => {
   const m = new Map<string, { name: string; ikon: string; acts: Act[] }>();
   for (const a of Object.keys(ACTS) as Act[]) {
     if (a === 'sova') continue;
-    const sl = ACTS[a].slag, handel = a === 'handla' || a === 'koa', name = handel ? 'Handel' : sl === 'prata' ? 'Umgås' : sl ? SLAG[sl] : ACTS[a].namn, px = sl && slagIkon(sl); // Umgås är tid utan annat arbete, handeln en egen skiva (steg 8.1.12)
-    const egen = !sl && (ACTS[a].ikon ?? 'a_' + a), ikon = handel ? iconImg('silver', 16) : px && hasIcon(px) ? iconImg(px, 16) : egen && hasIcon(egen) ? iconImg(egen, 16) : `<span class="tecken">${(sl ? SLAG_TECKEN[sl] : ACTS[a].tecken) ?? '•'}</span>`;
+    const sl = ACTS[a].slag, skiva = (ACTS[a] as ActDef).skiva, sk = skiva && SKIVOR[skiva], name = sk ? sk.namn : sl === 'prata' ? 'Umgås' : sl ? SLAG[sl] : ACTS[a].namn, px = sl && slagIkon(sl); // Umgås är tid utan annat arbete (steg 8.1.12), och en handling kan ha en egen skiva (SKIVOR, steg 16.3.334)
+    const egen = !sl && (ACTS[a].ikon ?? 'a_' + a), ikon = sk ? iconImg(sk.ikon, 16) : px && hasIcon(px) ? iconImg(px, 16) : egen && hasIcon(egen) ? iconImg(egen, 16) : `<span class="tecken">${(sl ? SLAG_TECKEN[sl] : ACTS[a].tecken) ?? '•'}</span>`;
     (m.get(name) ?? m.set(name, { name, ikon, acts: [] }).get(name)!).acts.push(a);
   }
   return [...m.values()];

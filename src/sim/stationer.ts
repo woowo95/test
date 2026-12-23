@@ -24,6 +24,7 @@ import { Hus, Rum, bitAt, blocked, freeNear, gridOf, housesOf, husById, roofed, 
 import { HUS, bedTile, fahusUtanKrubba, husFolk, krubbaKrok, fnOf, langhusRum, rumFnOf, samlingRum, sovHus, sovKvar, sovPlats } from './byggnader';
 import { coldOf, nederbord, temperature } from './vader';
 import { ACTS, GARVA_ACTS, redskapTal } from './handlingar';
+import { rivalFlit } from './ekonomi';
 import { SAKER, isTool, viktOf } from './saker';
 import { kvHaller, nyKvalitet } from './kvalitet';
 import { kunnaFart, kunnaVikt } from './kunna';
@@ -1609,13 +1610,13 @@ export function startStation(s: State, p: Person, tk: Task) {
   if (!t) { tk.ref = undefined; tk.until = s.now; return; }
   if (!t.vem?.includes(p.id)) (t.vem ??= []).push(p.id);
   const i = delSomByggs(t);
-  tk.ref = t.id; tk.until = s.now + (i >= 0 ? t.delar![i].kvar! : t.kvar) / kunnaFart(s, p, 'station', t.k); // skickligheten (steg 13.9.8)
+  tk.ref = t.id; tk.until = s.now + (i >= 0 ? t.delar![i].kvar! : t.kvar) / (kunnaFart(s, p, 'station', t.k) * rivalFlit(p, 'station')); // skickligheten (steg 13.9.8)
 }
 // medan man bygger
 export function workStation(s: State, p: Person, tk: Task, dtSec: number) {
   const t = stationById(s, tk.ref);
   if (!t) return;
-  const i = delSomByggs(t), q = i >= 0 ? t.delar![i] : undefined, f = kunnaFart(s, p, 'station', t.k); // skickligheten (steg 13.9.8)
+  const i = delSomByggs(t), q = i >= 0 ? t.delar![i] : undefined, f = kunnaFart(s, p, 'station', t.k) * rivalFlit(p, 'station'); // skickligheten (steg 13.9.8)
   if (!q && t.utanMat) { tk.until = s.now; return; } // materialet är inte framme (steg 15.1.43)
   if (q) { // delen som byggs nu (steg 12.1.17); utan material blir det inget arbete
     if (!q.mat) { tk.until = s.now; return; }

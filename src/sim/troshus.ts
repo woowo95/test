@@ -7,7 +7,7 @@ import { kronikaBer } from './historik';
 import { type SkalaId, Tro, andlighet, skalaV, troNamn, troOf, rymsBud } from './religion';
 import { FRAGOR, type FragaData } from './rost';
 import { MATERIAL, bitsOf, gridOf, housesOf, husInne, type Hus } from './byggnad';
-import { needOf } from './bygg';
+import { bitSaknar } from './bygg';
 import { STATIONER, type StationDef } from './stationer';
 import { kyrkaId } from './egendom';
 import { ownsId } from './lager';
@@ -57,8 +57,8 @@ export const STORLEKAR: Record<string, { namn: string; per: number }> = {
   rymligt: { namn: 'rymligt', per: 2 },
 };
 export const TROSHUS_DELAR: Record<TrosDel, TrosDelDef> = {
-  // Fest vill ha rymligt, Försakelse trångt
-  storlek: { namn: 'Storleken', val: () => Object.keys(STORLEKAR), text: v => STORLEKAR[v]?.namn ?? v, passar: (_s, tr, v) => { const mal = 1 + sida0(tr, 'fest'), i = Object.keys(STORLEKAR).indexOf(v); return 1 - Math.abs(i - mal); } },
+  // Fest vill ha rymligt och Försakelse trångt. Sprider sig vill ha plats för nya följare; en tro som ärvs drar inte åt något håll (steg 16.3.219)
+  storlek: { namn: 'Storleken', val: () => Object.keys(STORLEKAR), text: v => STORLEKAR[v]?.namn ?? v, passar: (_s, tr, v) => { const mal = clamp(1 + sida0(tr, 'fest') + Math.max(0, sida0(tr, 'sprid')), 0, 2), i = Object.keys(STORLEKAR).indexOf(v); return 1 - Math.abs(i - mal); } },
   // prästerna vill ha ett avlångt hus med altaret längst in, var och en ett kvadratiskt där alla står runt
   form: { namn: 'Formen', val: () => ['kvadrat', 'avlang'], text: v => v === 'avlang' ? 'avlångt' : 'kvadratiskt', passar: (_s, tr, v) => (v === 'kvadrat' ? 1 : -1) * sida0(tr, 'prast') },
   // väggarna: Människa vill ha det som håller längst, Natur det som slits fortast tillbaka
@@ -170,7 +170,7 @@ export const troshusPlats = (s: State, tr: Tro) => { const t = troshusKlart(s, t
 // planen vill ha. Gåvorna till tron går helst dit (offerTimme i kyrka.ts)
 export function troshusSaknar(s: State, tr: Tro): Record<string, number> {
   const vill: Record<string, number> = {}, hus = new Set(troshusAv(s, tr).map(h => h.id));
-  for (const b of bitsOf(s)) { const it = MATERIAL[b.m]?.item; if (it && b.hus !== undefined && hus.has(b.hus) && b.b < 1) vill[it] = (vill[it] ?? 0) + needOf(b); }
+  for (const b of bitsOf(s)) if (b.hus !== undefined && hus.has(b.hus) && b.b < 1) for (const [it, n] of bitSaknar(b)) vill[it] = (vill[it] ?? 0) + n; // också stenfoten (steg 16.3.404)
   for (const k of ['altare', 'gudabild', 'trosbank']) {
     const d: StationDef = (STATIONER as Record<string, StationDef>)[k], n = Math.max(0, trosVill(s, tr, k) - trosMobler(s, tr, k).length);
     if (n > 0 && troshusAv(s, tr).length) for (const [m, v] of Object.entries(d.av)) vill[m] = (vill[m] ?? 0) + v * n;

@@ -892,7 +892,7 @@ SCENARIER.radrikedom = {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!, v = SIM.varldMark(s)!;
     const [fattig, rustad, nod] = vl.rader!.filter(r => SIM.lever(vl, r));
     for (const r of [fattig, rustad]) { r.tal.folk = Math.round(SIM.barkraft(v, r) * 0.8); r.tal.mat = SIM.forradTak(r); r.tal.rikedom = 0; r.tal.styrka = 0; }
-    rustad.tek = ['timmervagg', 'skold', 'flintspjut'];
+    fattig.tek = []; rustad.tek = ['timmervagg', 'skold', 'flintspjut']; // en by kan nivå 1 från början (steg 16.3.269): den fattiga saknar allt
     nod.tal.folk = Math.round(SIM.barkraft(v, nod) * 3); nod.tal.mat = 0; nod.tal.rikedom = Math.round(SIM.rikMal(nod)); const fore = nod.tal.rikedom;
     const tid = (dygn: number, fn?: () => void) => { for (let h = 0; h < dygn * 24; h++) { s.now += 3600e3; SIM.varldSteg(s); fn?.(); } };
     let aldrigFler = true;
@@ -1053,7 +1053,7 @@ SCENARIER.nyby = {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!, v = SIM.varldMark(s)!;
     const r = vl.rader!.find(x => SIM.lever(vl, x))!;
     r.tal.folk = 40; r.tal.mat = 400;
-    r.tek = ['flinta', 'flintyxa', 'fiskespjut', 'eldborr', 'korg', 'rep'].filter(id => SIM.TEK[id]);
+    const grund = SIM.startTek(); r.tek = SIM.TEKNIK.filter(t => t.niva <= 4).map(t => t.id); // nivå 1 kan varje ny by (steg 16.3.269)
     const liten = SIM.nyChans({ ...r, tal: { ...r.tal, folk: 8 } }, 1), stor = SIM.nyChans(r, 4);
     const n0 = vl.rader!.length, k0 = (vl.kronika ?? []).length, mat0 = r.tal.mat;
     r.tal.folk -= 4;
@@ -1072,7 +1072,7 @@ SCENARIER.nyby = {
       [`en stor grupp ur en stor by grundar oftare en egen by (${stor.toFixed(2)} mot ${liten.toFixed(2)})`, stor > liten * 4],
       [`gruppen fick en plats och en rad (${n0} → ${vl.rader!.length} rader), med 4 personer`, !!ny && !!plats && vl.rader!.length === n0 + 1 && ny.tal.folk === 4],
       [`den nya byn minns sin moderby och de två är släkt (${SIM.slaktband(vl, ny.nr, r.nr)} band)`, ny.fran === r.nr && SIM.slaktband(vl, ny.nr, r.nr) > 0],
-      [`den kan en del av moderbyns tekniker (${ny.tek.length} av ${r.tek.length}), och bara det vars krav den kan`, tekOk && ny.tek.length < r.tek.length],
+      [`den kan nivå 1 (${grund.length}) och en del av moderbyns övriga tekniker (${ny.tek.length} av ${r.tek.length}), och bara det vars krav den kan`, tekOk && grund.every(id => ny.tek.includes(id)) && ny.tek.length > grund.length && ny.tek.length < r.tek.length],
       [`den tog sin del av maten (${mat0} → ${r.tal.mat} + ${ny.tal.mat})`, r.tal.mat + ny.tal.mat === mat0 && ny.tal.mat > 0],
       ['den ligger inom räckhåll och moderbyn kan flytta dit', !!dagar],
       ['världens krönika: Delad', krona],
@@ -1640,7 +1640,7 @@ SCENARIER.radort = {
 };
 
 SCENARIER.gastort = {
-  text: 'Gästernas platser (steg 11.4.11, gastensPlatser i ort.ts): handlare och andra besökare har sin hemby som besökt och känner det deras by känner, så att byn i samtalen hör om platser den inte sett',
+  text: 'Gästernas platser (steg 11.4.11 och 16.3.245, gastKommer i ort.ts): varje gäst från en by i världen (handlaren och följet, främlingen, sändebudet, marknadsgästen, företagets gäst, rövaren och huvudbyns bybo på besök i en väckt by) har sin hemby som besökt och känner det hens by känner, också när hen kommer igen, så att byn i samtalen hör om platser den inte sett',
   kor: () => {
     const s = SIM.cloneState(testBy(3, x => !x.handlare)), vl = s.varld!; // ingen handlare är där redan
     SIM.skickaHandlare(s);
@@ -1651,12 +1651,79 @@ SCENARIER.gastort = {
     const b = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= 18)!, ny = ortL.find(l => l.a !== hem?.nr && SIM.kannerOrt(s, b, l.a) === undefined);
     if (ny && h) SIM.berattaOrt(s, h, b, ny, SIM.getRel(s, h, b));
     const f = SIM.framling(s), fOrt = (f?.lardomar ?? []).filter(l => l.k === 'ort');
+    // varje sort i en egen kopia av byn (steg 16.3.245): vad hen känner när hen kommer, och om en bybo får höra om hembyn av hen
+    const bas = testBy(3, x => friskaVuxna(x) && !x.handlare && !x.people.some(p => p.gast && p.died === undefined));
+    const sort = (namn: string, ny: (b: SIM.State, k: SIM.Klan) => SIM.Person | undefined) => {
+      const b = SIM.cloneState(bas), k = SIM.klanerOf(b).find(q => q.rad !== undefined && SIM.byPlats(b.varld!, q.rad))!;
+      const g = ny(b, k), nr = SIM.byPlats(b.varld!, k.rad!)!.nr, rad = SIM.radNr(b.varld!, k.rad)!;
+      const vet = (g?.lardomar ?? []).filter(l => l.k === 'ort'), hemma = !!g && SIM.ortNiva(g, nr) === SIM.O_BESOKT;
+      const ratt = vet.length > 1 && vet.length <= SIM.ORT.max && vet.every(l => SIM.radKanner(b.varld!, rad, l.a) === l.v && l.t === b.now);
+      const q = SIM.living(b).find(x => SIM.ageOf(x, b.now) >= 18);
+      if (q) q.lardomar = q.lardomar?.filter(l => l.k !== 'ort'); // en bybo som inte hört talas om någon by i världen
+      let n = 0;
+      if (g && q) for (; n < 600 && SIM.ortNiva(q, nr) === undefined; n++) SIM.converse(b, g, [q]);
+      const l = q?.lardomar?.find(x => x.k === 'ort' && x.a === nr), hort = !!l && l.src === g?.id && l.v === SIM.O_KANT;
+      return [`${namn}: ${g?.gast?.sort ?? 'kom inte'}, ${vet.length} platser, hembyn ${hemma ? 'besökt' : 'okänd'}, en bybo ${hort ? `hör om hembyn efter ${n} samtal` : 'hör inget om hembyn'}`, hemma && ratt && hort] as [string, boolean];
+    };
+    const marknad = (b: SIM.State) => { const c = SIM.bynsMitt(b); return { x: c.x, y: c.y, t: b.now, slut: b.now + SIM.DAY, lust: {}, byten: 0 }; };
+    const foretag = (b: SIM.State) => ({ id: 1, namn: 'Krogen', ag: SIM.living(b)[0]!.id }) as unknown as SIM.Foretag;
+    const sorter = [
+      sort('sändebudet', (b, k) => SIM.sandebud(b, k.rad!, 'besked')),
+      sort('marknadsgästen', (b, k) => SIM.nyMarknadsgast(b, k, marknad(b))),
+      sort('företagets gäst', (b, k) => SIM.nyForetagsgast(b, foretag(b), k, 'vanlig')),
+      sort('karavanens följe', (b, k) => {
+        handlarenKommer(b, k.rad!, { varor: [], silver: 0, sort: 'vagn', djur: 'oxe', vagnar: 1, folk: 3 });
+        return b.people.find(p => p.gast?.sort === 'folje');
+      }),
+      sort('rövaren', (b, k) => { SIM.rovarnaKommer(b, 1, undefined, k.id); return b.people.find(p => p.gast?.sort === 'rovare'); }),
+      sort('främlingen', (b, k) => SIM.framling(b, undefined, k.rad)),
+      // sändebudet som varit här förut är samma person, och byn hemma har hunnit besöka en plats till sedan dess
+      sort('sändebudet som kommer igen', (b, k) => {
+        const vem = { namn: 'Ragnvald', sex: 'm' as const }, g = SIM.sandebud(b, k.rad!, 'besked', undefined, vem)!;
+        const rad = SIM.radNr(b.varld!, k.rad)!, nytt = b.varld!.platser!.find(q => SIM.radKanner(b.varld!, rad, q.nr) === undefined)!.nr;
+        SIM.gastGar(b, g.id, true); SIM.radBesoker(b.varld!, k.rad, nytt);
+        const igen = SIM.sandebud(b, k.rad!, 'besked', undefined, vem)!;
+        return SIM.gastIgen(igen) && SIM.ortNiva(igen, nytt) === SIM.O_BESOKT ? igen : undefined;
+      }),
+    ];
+    // huvudbyns bybor på besök i en väckt by: en som inget platsminne har, och en med ett gammalt rykte om sin egen by och en
+    // plats hen känner. Det byn känner är deras egna minnen, så inget annat än hembyn läggs till
+    const besok = (() => {
+      const h = SIM.cloneState(bas), vl = h.varld!, hb = SIM.byPlats(vl, vl.huvud!)!, mal = grannby(vl, hb, 1);
+      const bv = SIM.vackTest(h, mal.by!)!, par = SIM.living(h).filter(q => SIM.ageOf(q, h.now) >= 18).slice(0, 2);
+      for (const p of par) p.lardomar = p.lardomar?.filter(l => l.k !== 'ort');
+      const langt = vl.platser!.find(q => q.nr !== hb.nr && q.nr !== mal.nr && !hb.grannar!.some(g => g.nr === q.nr))!.nr;
+      SIM.larOrt(h, par[1]!, hb.nr, SIM.O_RYKTE, 0.5, { t: h.now - 5 * SIM.DAY, src: par[0]!.id });
+      SIM.larOrt(h, par[1]!, langt, SIM.O_KANT, 0.8);
+      const sl = SIM.nyttSallskap(h, par[0]!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, par[1]!);
+      sl.pack = {}; sl.skede = 'framme'; sl.framme = h.now;
+      for (const p of par) SIM.gaBort(h, p);
+      SIM.besokIn(h, sl);
+      const orter = (p?: SIM.Person) => (p?.lardomar ?? []).filter(l => l.k === 'ort'), nrs = (p?: SIM.Person) => orter(p).map(l => l.a).sort((a, c) => a! - c!).join();
+      const g = par.map(p => bv.people.find(q => q.id === sl.gaster!.find(([m]) => m === p.id)![1])!);
+      const hemma = g.map(q => orter(q).find(l => l.a === hb.nr)), inget = nrs(g[0]) === `${hb.nr}` && nrs(g[1]) === [hb.nr, langt].sort((a, c) => a - c).join();
+      const q = SIM.living(bv).find(x => SIM.ageOf(x, bv.now) >= 18)!;
+      q.lardomar = q.lardomar?.filter(l => l.k !== 'ort');
+      let n = 0;
+      SIM.useMap(bv);
+      for (; n < 600 && SIM.ortNiva(q, hb.nr) === undefined; n++) SIM.converse(bv, g[0]!, [q]);
+      SIM.useMap(h);
+      const l = orter(q).find(x => x.a === hb.nr), bas0 = g.map(x => orter(x).map(y => y.a).filter(a => a !== hb.nr).join());
+      SIM.besokUt(h, sl, h.now);
+      return [
+        [`besökarna från huvudbyn har hembyn som besökt med uppgifter från i dag, också den som bara hade ett rykte (${hemma.map(x => x?.v ?? 'okänd').join(', ')})`, hemma.every(x => x?.v === SIM.O_BESOKT && x.t === bv.now && x.src === undefined)],
+        [`och får inga av byns grannar de inte kände till (${g.map(x => orter(x).length).join(' och ')} platser)`, inget && hb.grannar!.length > 0],
+        [`en bybo i den väckta byn får veta var huvudbyn ligger efter ${n} samtal`, l?.v === SIM.O_KANT && l.src === g[0]!.id],
+        ['hemma igen minns de platserna från resan, och den egna byn sparas inte', par.every((p, i) => orter(p).map(y => y.a).join() === bas0[i])],
+      ] as [string, boolean][];
+    })();
     return [
       [`handlaren har sin hemby som besökt (${r?.namn})`, !!hem && SIM.ortNiva(h!, hem.nr) === SIM.O_BESOKT],
       [`och känner det hens by känner (${ortL.length} platser, högst ${SIM.ORT.max})`, ortL.length > 1 && ortL.length <= SIM.ORT.max && somByn],
       ['uppgifterna är från i dag', ortL.every(l => l.t === s.now)],
       [`en bybo hör om en plats hen inte sett (${ny ? SIM.ortNiva(b, ny.a) : 'ingen'})`, !!ny && SIM.ortNiva(b, ny.a) !== undefined],
       [`en främling känner också sin bys platser (${fOrt.length})`, !!f && fOrt.length > 0],
+      ...sorter, ...besok,
     ];
   },
 };
@@ -2799,10 +2866,10 @@ SCENARIER.fardruta = {
     s.now = f.t0 + (f.t1 - f.t0) / 2;
     const q = SIM.fardRuta(s, f, SIM.BYHANDLING.barare)!, i = SIM.fastaI(r, f.t0).map(p => p.namn);
     const f2: SIM.RadFard = { id: 990077, fran: r.nr, till: dyr.nr, g: 'mat', n: 0, anfall: 4, t0: f.t0, t1: f.t1 };
-    vl.farder!.push(f2); SIM.namnFolk(vl, f2, 4); const fore = [...f2.folk ?? []];
+    vl.farder!.push(f2); SIM.namnFolk(s, vl, f2, 4); const fore = [...f2.folk ?? []];
     SIM.fardDoda(vl, f2, 2, f.t1);
     const hb = vl.rader!.find(x => x.syn && x.nr !== r.nr && SIM.lever(vl, x)), f3 = hb && { id: 990078, fran: hb.nr, till: vl.huvud!, g: 'mat', n: 0, handlare: true, t0: f.t0, t1: f.t1 } as SIM.RadFard;
-    if (f3) SIM.namnFolk(vl, f3, 1);
+    if (f3) SIM.namnFolk(s, vl, f3, 1);
     const gammal = SIM.fardRuta(s, { ...f, folk: undefined }, SIM.BYHANDLING.barare)!;
     const kod = readFileSync(new URL('../../ui/varldskarta.ts', import.meta.url), 'utf8');
     // rutan följer färden (steg 15.1.188): texten ändras medan den går, och klockan skriver om rutan för en vald färd när texten ändrats
@@ -2985,7 +3052,7 @@ const mulberry = (frö: number) => () => { frö = (frö + 0x6D2B79F5) | 0; let t
 
 SCENARIER.handelsresa = {
   text: 'Huvudbyns handelsresa (steg 11.6.11, resaVaror och resaPlan i resa.ts): byn reser för att sälja det den har över till den by där den tror att varorna är värda mest, efter prisminnena, och inte till en by den inget vet om. Det byn har brist på köps där det tros vara billigare än hemma, för byns silver, och tas hem',
-  env: { BALANS: 'resa.turneGava=0' }, // turnén (steg 11.8.18) prövas i scenariot turne
+  env: { BALANS: 'resa.turneGava=0,resa.slaktVarde=0' }, // turnén (steg 11.8.18) prövas i scenariot turne och besöket hos släkten (steg 16.3.268) i slaktbesok
   kor: () => {
     const s = SIM.cloneState(testBy(30, naraGranne)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!;
     vl.bud = undefined; // inget bud väntar på att skickas (sändebudet vinner annars)
@@ -3509,7 +3576,7 @@ SCENARIER.bykrig = {
 
 SCENARIER.sandebud = {
   lang: true,
-  text: 'Sändebudet (steg 11.6.23): staten eller kyrkan i huvudbyn sänder en bybo med ett vänligt (+3) eller ovänligt (−6) besked till en granne, med eller utan gåva; beskedet verkar först när budet kommit fram. Grannbyarnas bud kommer ur världens kö som gäster och verkar efter samtalet med ledaren. Raden besked i BYHANDLINGAR, RESMAL.sandebud, GASTSORTER.sandebud',
+  text: 'Sändebudet (steg 11.6.23): staten eller kyrkan i huvudbyn sänder en bybo med ett vänligt (+3) eller ovänligt (−6) besked till en granne, med eller utan gåva; beskedet verkar först när budet kommit fram. Grannbyarnas bud kommer ur världens kö som gäster och verkar efter samtalet med ledaren, som då får en tanke efter tonen (steg 16.3.247). Raden besked i BYHANDLINGAR, RESMAL.sandebud, GASTSORTER.sandebud',
   kor: () => {
     const s0 = utanFarder(SIM.cloneState(testBy(3))), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!;
     const mal = grannby(vl0, hb, 0, r => !!r.syn);
@@ -3548,6 +3615,21 @@ SCENARIER.sandebud = {
     const prat = g.gast?.fas === 'pratar', rgPrat = (SIM.relation(vg, vg.huvud!, rnr) ?? 0) - rg0;
     sg.now = (g.gast!.till ?? sg.now) + 1; SIM.framlingSteg(sg, 1);
     const rgEfter = (SIM.relation(vg, vg.huvud!, rnr) ?? 0) - rg0, skinnIn = SIM.amountOf(sg, 'skinn') - skinn0;
+    // tanken efter tonen (steg 16.3.247): den som tog emot budet får den när samtalet är slut, inte förut
+    const tankeEfter = (ton: SIM.BeskedTon, dor = false) => {
+      const st = SIM.cloneState(s0), vt = st.varld!; SIM.mots(vt, rnr, vt.huvud!);
+      const led = SIM.ledarenNu(st) ?? SIM.living(st).find(q => SIM.ageOf(q, st.now) >= SIM.ALDER.vuxen)!; (st.styre ??= {} as NonNullable<typeof st.styre>).ledare = led.id;
+      const bt = SIM.sandebud(st, rnr, ton)!; bt.x = led.x; bt.y = led.y + 0.8;
+      const har = () => ({ god: SIM.harTanke(led, ['vanligtBesked'], st.now), dalig: SIM.harTanke(led, ['ovanligtBesked'], st.now), v: led.thoughts.filter(x => x.until > st.now && (x.k === 'vanligtBesked' || x.k === 'ovanligtBesked')).reduce((a, x) => a + x.v, 0) });
+      SIM.framlingSteg(st, 1);
+      const borjan = har(), pratar = bt.gast?.fas === 'pratar' && bt.gast.prat === led.id, till = bt.gast!.till!;
+      if (dor) SIM.die(st, bt, 'varg'); else { st.now = till - 1; SIM.framlingSteg(st, 1); }
+      const fore = har();
+      st.now = till + 1; SIM.framlingSteg(st, 1);
+      const andra = SIM.living(st).filter(q => q.id !== led.id && SIM.harTanke(q, ['vanligtBesked', 'ovanligtBesked'], st.now)).length;
+      return { pratar, tidigt: borjan.god || borjan.dalig || fore.god || fore.dalig, efter: har(), andra };
+    };
+    const tv = tankeEfter('besked'), to = tankeEfter('ovanligt'), td = tankeEfter('besked', true);
     // ett bud som dör innan samtalet ändrar inget
     const sd = SIM.cloneState(s0), vd = sd.varld!; SIM.mots(vd, rnr, vd.huvud!);
     const gd = SIM.sandebud(sd, rnr, 'besked')!, rd0 = SIM.relation(vd, vd.huvud!, rnr);
@@ -3575,6 +3657,8 @@ SCENARIER.sandebud = {
       [`budet väljs som en resa (${plan ? `värde ${plan.varde}` : 'ingen'}), budet är sänt och relationen är densamma medan det är på väg`, vagen],
       [`grannens bud i huvudbyn: ingen ändring när det kommit fram (${rgPrat}), ${rgEfter} efter samtalet`, prat && rgPrat === 0 && rgEfter < 0],
       [`gåvan från grannen kommer i hela saker i förrådet (${skinnIn} skinn)`, skinnIn === 3],
+      [`efter ett vänligt besked har ledaren den goda tanken (${tv.efter.v}) och efter ett ovänligt den dåliga (${to.efter.v}), och ingen annan har den`, tv.pratar && to.pratar && tv.efter.god && !tv.efter.dalig && tv.efter.v > 0 && to.efter.dalig && !to.efter.god && to.efter.v < 0 && tv.andra + to.andra === 0],
+      ['ingen av tankarna finns innan samtalet är slut, och dör budet under samtalet kommer ingen', !tv.tidigt && !to.tidigt && td.pratar && !td.tidigt && !td.efter.god && !td.efter.dalig],
       ['ett bud som dör innan samtalet ändrar inget', dod],
       [`i världen: tonen är ovänlig mot den byn ser ner på (${tonLag}) och vänlig annars (${tonHog}), ingen ändring på vägen (${wVag}), +${wFram} framme${f.gava ? ` med en gåva (${f.n} ${f.g})` : ''}`, tonLag === 'ovanligt' && tonHog === 'besked' && wVag === 0 && (f.gava ? wFram > SIM.BYREL.besked : wFram === SIM.BYREL.besked)],
       [`i en värld i 40 dygn: ${st.radbesked_ut ?? 0} bud ut, ${st.radbesked_fram ?? 0} framme, ${st.sandebudKommer ?? 0} till huvudbyn, huvudbyn ville sända ${(st.huvudbud_staten ?? 0) + (st.huvudbud_kyrkan ?? 0)}`, (st.radbesked_ut ?? 0) > 0 && (st.radbesked_fram ?? 0) > 0],
@@ -4924,9 +5008,9 @@ SCENARIER.fangar = {
       s.seder.v.fejd = -1;
       if (fangelse) { const h = SIM.housesOf(s)[0]; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'tradorr'; SIM.touch(s); }
       const z = SIM.zoneOf(s)!, f = rovarGang(s, 1, { x: z.x + z.w / 2 + 10, y: z.y + z.h / 2 }, { anfaller: true });
-      for (const id of f.folk) { const r = s.people.find(q => q.id === id)!; r.pot.mod = 3; } // en rädd rövare: modet tar slut fort
+      for (const id of f.folk) { const r = s.people.find(q => q.id === id)!; r.pot.mod = 20; } // en modig rövare: en rädd drar sig undan före första slaget (steg 16.3.184), och här ska striden ha börjat
       let avsikt: string | undefined;
-      korTills(s, () => (s.stat?.fange_tagen ?? 0) > 0 || (s.stat?.kartStridSlut ?? 0) > 0 && !SIM.kartStrider(s).length && !(s.rovare?.folk.length), 6 * 3600, () => { for (const g of SIM.kartStrider(s)) if (g.efter?.typ === 'rovare') avsikt ??= g.st.avsikt; });
+      korTills(s, () => (s.stat?.fange_tagen ?? 0) > 0 || (s.stat?.kartStridSlut ?? 0) > 0 && !SIM.kartStrider(s).length && !(s.rovare?.folk.length), 6 * 3600, () => { for (const g of SIM.kartStrider(s)) if (g.efter?.typ === 'rovare') { avsikt ??= g.st.avsikt; if (g.st.logg.some(l => l.h === 'traff' || l.h === 'miss')) for (const k of g.st.kampar) if (f.folk.includes(k.pid!) && k.lage === 'strid') k.modNu = 0.001; } }); // och sedan tar modet slut
       return { s, avsikt };
     };
     const m = by(true), ms = m.s;
@@ -4984,7 +5068,7 @@ SCENARIER.fangeval = {
     const l = forbered(), silver0 = SIM.amountOf(l.s, 'silver');
     const valdLosen = (l.s.stat?.fange_val_losen ?? 0) > 0;
     let bud: SIM.Person | undefined, bar: { k: string; n: number }[] = [];
-    korTills(l.s, () => !l.r.fange, 8 * 3600, () => { if (!bud) { bud = l.s.people.find(q => q.gast?.losenFor === l.r.id); bar = (bud?.gast?.gava ?? []).map(w => ({ ...w })); } });
+    korTills(l.s, () => !l.r.fange, 8 * 3600, () => { if (!bud) { bud = l.s.people.find(q => q.gast?.losenFor === l.r.id); bar = bud ? SIM.gastBorda(l.s, bud) : []; } });
     // lösen är det hembyn har (steg 15.1.26): silvret i den och varor, värt minst lösen, och silvret i förrådet är det som bars
     const barSilver = bar.find(w => w.k === 'silver')?.n ?? 0, barVarde = bar.reduce((a, w) => a + w.n * SIM.grundvarde(w.k), 0);
     const losen = !!bud && !l.r.fange && (l.s.stat?.fange_losen ?? 0) > 0 && barVarde >= SIM.FANGEVAL.losen - 1e-9 && Math.round(SIM.amountOf(l.s, 'silver') - silver0) === barSilver;
@@ -5417,7 +5501,7 @@ SCENARIER.fastaforst = {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!, [a] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
     const mal = grannby(vl, hb, 2, r => !!r.syn);
     const r = SIM.radNr(vl, mal.by!)!, kp = r.syn!.personer[0]!;
-    kp.rel = { [a!.id]: { chem: 0.8, op: 0.9, irr: 0, n: 5 } };
+    kp.rels = { [a!.id]: { chem: 0.8, op: 0.9, rom: 0, talks: 5, flags: 0 } };
     const lever = SIM.fastaI(r, s.now), ute = new Set([...(vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []), ...s.people.filter(p => p.gast?.klan === r.syn!.id).map(p => p.name)]);
     const fasta = lever.filter(q => !ute.has(q.namn)), borta = lever.filter(q => ute.has(q.namn)); // på färd eller gäst i huvudbyn: inte hemma (steg 16.3.433)
     const b = SIM.vackTest(s, r.nr)!;
@@ -5439,12 +5523,13 @@ SCENARIER.fastaforst = {
       [`folket är radens antal (${SIM.living(b).filter(p => !p.gast).length} av ${r.tal.folk})`, SIM.living(b).filter(p => !p.gast).length === r.tal.folk],
       [`ledaren har egenskaperna ur sin nyckel (${led?.namn ?? 'ingen ledare'})`, !led || !eg || (!!lp && SIM.STATS.every(k => lp.pot[k] === eg[k]))],
       ['besökaren har sin relation med den fasta', relIn],
-      [`det som hänt följer med hem (${kp.rel?.[a!.id]?.chem})`, kp.rel?.[a!.id]?.chem === 0.2],
+      [`det som hänt följer med hem (${kp.rels?.[a!.id]?.chem})`, kp.rels?.[a!.id]?.chem === 0.2],
     ];
   },
 };
 
 SCENARIER.nyafasta = {
+  lang: true,
   text: 'Nya fasta personer (steg 11.13.14, nyaFasta i vacktfasta.ts): de som besökarna pratat med blir fasta när byn somnar, med hela sin person och relationen till besökaren, och finns i byn som samma personer nästa gång',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!, [a] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
@@ -5466,7 +5551,7 @@ SCENARIER.nyafasta = {
     const c2 = b2.people.find(p => p.name === c.name && p.fastRoll === 'mott');
     return [
       [`den besökaren mött blir fast (${c.name})`, kp?.roll === 'mott' && !!kp.kropp],
-      ['med relationen till besökaren', kp?.rel?.[a!.id]?.n === 3 && kp.rel[a!.id]!.chem === 0.5],
+      ['med relationen till besökaren', kp?.rels?.[a!.id]?.talks === 3 && kp.rels[a!.id]!.chem === 0.5],
       [`den som inte mött någon blir inte fast (${ej.name})`, !r.syn!.personer.some(q => q.namn === ej.name)],
       ['nästa gång finns hen i byn som samma person', !!c2 && JSON.stringify(c2.pot) === pot],
     ];

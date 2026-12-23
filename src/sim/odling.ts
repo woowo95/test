@@ -5,8 +5,8 @@ import { stubbeOn } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
 import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent } from './folk';
-import { FYND, richness, rikNu, takeFrom } from './fynd';
-import { kunnighet } from './ekonomi';
+import { FYND, richness, takeFrom, rikNu } from './fynd';
+import { kunnighet, rivalFlit } from './ekonomi';
 import { DAY, H, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
 import { chansTid, clamp, rnd } from './slump';
@@ -568,8 +568,8 @@ export const rojRedskap = (s: State, p: Person): BeredRedskap | undefined => ROJ
 const stegRedskap = (s: State, p: Person, st: FaltSteg) => st === 'bereda' ? beredRedskap(s, p) : st === 'roja' ? rojRedskap(s, p) : undefined;
 // fart på fältet: att röja och gräva upp jorden går fortare med det snabbaste lediga redskapet, och allt fortare med färdigheten
 const fart = (s: State, p: Person, st: FaltSteg) => (stegRedskap(s, p, st)?.fart ?? 1) * handFart(p);
-// farten utan redskap, efter färdigheten Odling (steg 9.7.7): så läggs komposten på och så vattnas rutorna (steg 16.3.199)
-const handFart = (p: Person) => 1 + (p.skill.odling ?? 0) / ODLING.skillFart;
+// farten utan redskap, efter färdigheten Odling (steg 9.7.7): och rivalens flit (steg 16.3.320): så läggs komposten på och så vattnas rutorna (steg 16.3.199)
+const handFart = (p: Person) => (1 + (p.skill.odling ?? 0) / ODLING.skillFart) * rivalFlit(p, 'odla');
 // jorden på ruta k är så mager att en kompost gör nytta, och p når en (steg 9.7.6)
 const mager = (s: State, f: Falt, k: number) => bordighet(s, faltRuta(f, k)) < 1 - REST.godsla / 2;
 const kanGodsla = (s: State, p: Person, f: Falt, k: number) => mager(s, f, k) && getable(s, p, 'kompost') >= 1;

@@ -19,6 +19,7 @@ import { GRODOR } from './odling';
 import { ACTS, forsokVad, type ActDef } from './handlingar';
 import type { SamtalDef } from './samtal';
 import { lartUt } from './relationer';
+import { rivalFlit } from './ekonomi';
 import { gudHandelse } from './religion';
 import { notis } from './notiser';
 import { TEKNAMN, gora, goraUtan, lista, och } from './ord';
@@ -336,12 +337,13 @@ export const recept = (id: string): { av: Record<string, number>; verktyg: strin
 // skaffas med tekniken själv (skaffa.tek) finns inte i byn innan någon kommit på den, så i stället räknas det den görs av
 // (skaffa.av), och för det som skördas det grödan sås med (fro i GRODOR), tills det är något som går att skaffa utan tekniken.
 // Linet görs av rått lin, som skördas av linet, som sås med linfrön: tekniken lin kräver linfröna
+// Det som tas direkt ur naturen med tekniken (byggstenen, som bryts ur berget) kräver inget material i förväg
 export function igang(k: string, id: string, sett = new Set<string>()): string[] {
   const sk = SAKER[k]?.skaffa;
   if (sk?.tek !== id || sett.has(k)) return [k];
   sett.add(k);
   const fran = sk.av ? Object.keys(sk.av) : Object.values(GRODOR as Record<string, { sak: string; fro: string }>).filter(g => g.sak === k).map(g => g.fro);
-  return fran.length ? [...new Set(fran.flatMap(m => igang(m, id, sett)))] : [k];
+  return [...new Set(fran.flatMap(m => igang(m, id, sett)))];
 }
 const MAT: Record<string, string[][]> = {};
 export const materialOf = (t: Tek) => MAT[t.id] ??= (r => {
@@ -507,7 +509,7 @@ export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
   if (!canThink(p, t)) { tk.until = Math.min(tk.until, s.now); return; } // hen kan det redan (någon lärde hen under tiden): försöket slutar
   count(s, 'forsokTim', dtSec / HOUR_S); // försökstimmarna räknas här och inte i tekTim_, som bara har de passiva timmarna (steg 16.2.14)
   if (!hasMaterial(s, t) || !oppen(s, t)) return;
-  framsteg(s, p, t, dtSec / HOUR_S / t.tid * TEKTAL.forsokFart);
+  framsteg(s, p, t, dtSec / HOUR_S / t.tid * TEKTAL.forsokFart * rivalFlit(p, tk.act));
 }
 export function forsokKlar(s: State, p: Person, tk: Task) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
@@ -568,7 +570,7 @@ export function arbetaBredvid(s: State, p: Person, tk: Task, dtSec: number) {
       : s.people.find(q => q !== p && paKartan(q) && knows(q, t.id) && arbetarMed(q, t) && nara(p, q));
     if (!vid) continue;
     p.tek ??= {};
-    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * (TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20));
+    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S * rivalFlit(p, tk.act) / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * (TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20));
     p.tek[t.id] = (p.tek[t.id] ?? 0) + d; count(s, mastare ? 'tekLarling' : 'tekBredvid', d);
     if (p.tek[t.id] >= 1) { learn(s, p, t, vid, mastare ? 'larling' : 'bredvid'); if (mastare) count(s, 'larlingKlar'); }
   }

@@ -2,8 +2,8 @@ import { tecknet } from '../ikoner';
 import { styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
-import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
-import type { ByteMinne, GastLiv, GastRel, Person, Roll, State } from '../sim';
+import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastBorda, gastTingOf, TEK, HANDEL, HANDLAR_UTR, gillar, handlarPerson, relKey, alive, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
+import type { ByteMinne, GastLiv, GastRel, Person, Rel, Roll, State } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
 import { s, ui } from './lage';
@@ -35,7 +35,7 @@ export interface Gast {
   byten?: ByteMinne[]; // bytena hen gjort med byn (steg 4.5.4.17)
   liv: GastLiv; // livet i hemklanen (steg 4.5.7.7, gastliv.ts): familjen, händelserna och det hen kan
   rovare?: Person; // rövaren själv: ritas som en figur ur skaparen (steg 6.6.12, ui/manniskor.ts)
-  rel?: { p: Person; r: GastRel; g: number }[]; // relationerna till byborna (handlaren, steg 4.5.7.11): g = hur mycket hen gillar bybon, −1 till 1
+  rel?: { p: Person; r: Rel; a?: GastRel; g: number }[]; // relationerna till byborna (handlaren, steg 4.5.7.11): a = irritationen och affärerna, g = hur mycket hen gillar bybon, −1 till 1
 }
 // gästens liv, räknat ur byns frö och hens namn och klan (drar ingen slump)
 const livFor = (s: State, klan: number | undefined, namn: string, sex: 'm' | 'k', roll: Roll, fodd: number | undefined) => {
@@ -62,7 +62,7 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
       p: hp(s, h),
       byten: (h.bytt ?? []).flatMap(b => b.m ? [b.m] : []),
       liv: livFor(s, hp(s, h).gast!.klan, hp(s, h).name, hp(s, h).sex, 'handlare', hp(s, h).born),
-      rel: Object.entries(handlarPerson(s, h)?.rel ?? {}).flatMap(([id, r]) => { const q = byId(s, Number(id)); return q ? [{ p: q, r, g: gillar(s, h, q) }] : []; }),
+      rel: s.people.filter(alive).flatMap(q => { const r = s.rels[relKey(h.id, q.id)]; return r ? [{ p: q, r, a: handlarPerson(s, h)?.rel?.[q.id], g: gillar(s, h, q) }] : []; }),
     }];
   },
   // rövarflocken (steg 4.4.5): rövarna i en klunga där flocken står
@@ -126,13 +126,13 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
   }),
   // sändebudet från en grannby (steg 11.6.23, sandebud i liv.ts)
   s => s.people.filter(p => p.gast?.sort === 'sandebud' && gastLever(p)).map(p => {
-    const g = p.gast!, k = klanById(s, g.klan);
+    const g = p.gast!, k = klanById(s, g.klan), borda = gastBorda(s, p);
     return {
       id: p.id, namn: p.name, sex: p.sex, sort: 'Sändebud', ...rovarPlats(p, ui.nu), p,
       gor: g.fas === 'pratar' ? 'Framför beskedet' : g.fas === 'gar' ? 'Går hem' : 'På väg mot byn',
       fran: k ? `${k.namn} vid ${k.hem}` : undefined,
       rader: [{ namn: 'Besked', varde: `${tecknet('sym_sandebud', '📜')} ${g.besked === 'ovanligt' ? 'Ovänligt' : 'Vänligt'}`, title: 'Beskedet budet bär; det verkar efter samtalet med ledaren' },
-        ...g.gava?.length ? [{ namn: 'Gåva', varde: esc(g.gava.map(w => styck(w.n, w.k)).join(', ')), title: 'Det budet bär som gåva' }] : []],
+        ...borda.length ? [{ namn: 'Gåva', varde: esc(borda.map(w => styck(w.n, w.k)).join(', ')), title: 'Det budet bär som gåva' }] : []],
       liv: livFor(s, g.klan, p.name, p.sex, 'gast', p.born),
     };
   }),

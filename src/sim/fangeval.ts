@@ -7,7 +7,7 @@
 // sjunker, och den minns det. Bara fångar som byn tagit i strid (gästerna av sorten fange) ingår
 import { balans } from './balans';
 import { ALDER, ageOf, count, log } from './folk';
-import { klanById, type Klan } from './klaner';
+import { dodHemma, klanById, type Klan } from './klaner';
 import { BYLAGEN, byLage, klanHandelse } from './byrel';
 import { gruppAv, radVaror, radRikedomUr, radTar, VARUGRUPP_IDS } from './priser';
 import { SAKER } from './saker';
@@ -20,8 +20,7 @@ import { slapps } from './fangelse';
 import { gastDor } from './gastvardag';
 import { budKrok, ledarenNu, sandebud, taEmotVilja } from './liv';
 import { ledarHard } from './styre';
-import { gasterNu } from './gast';
-import { laggIn } from './lager';
+import { gasterNu, gastLamnar } from './gast';
 import { notis } from './notiser';
 import { kronikaBer } from './historik';
 import { hash3 } from './slump';
@@ -94,7 +93,7 @@ export const FANGERADER = {
   } },
   dodas: { namn: 'Dödas', tecken: '⚔️', lage: 1, bas: -0.3, kan: () => true, gor: (s, p) => {
     const h = hemby(s, p), l = ledarenNu(s);
-    if (h) { klanHandelse(s.varld, h.k, 'avrattad'); if (l) (h.k.doda ??= []).push({ namn: p.name, av: l.id, t: s.now }); }
+    if (h) { klanHandelse(s.varld, h.k, 'avrattad'); dodHemma(s, p, l?.id); }
     p.fange = undefined; count(s, 'fange_dodad');
     skriv(s, p, `${ledarText(s)} lät döda fången ${p.name}.`, 'k_fangeDodad');
     gastDor(s, p, 'som fånge');
@@ -144,9 +143,7 @@ function losenSteg(s: State, p: Person) {
 }
 // budet har pratat med ledaren: lösen läggs i förrådet och fången följer med hem
 budKrok.losen = (s, bud) => {
-  const g = bud.gast!, p = s.people.find(q => q.id === g.losenFor && q.gast && q.died === undefined), betalt = och((g.gava ?? []).map(w => antal(w.n, w.k)));
-  for (const w of g.gava ?? []) laggIn(s, w.k, w.n);
-  g.gava = undefined;
+  const g = bud.gast!, p = s.people.find(q => q.id === g.losenFor && q.gast && q.died === undefined), betalt = och(gastLamnar(s, bud).map(w => antal(w.n, w.k)));
   if (!p?.fange) return;
   const h = hemby(s, p); if (h) klanHandelse(s.varld, h.k, 'slappt');
   p.gast!.losen = undefined; slapps(s, p); count(s, 'fange_losen');

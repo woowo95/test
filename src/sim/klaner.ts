@@ -1,7 +1,8 @@
-import { Person, State } from './typer';
+import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { clamp, pick, pickViktat, rnd } from './slump';
-import { makeName } from './folk';
+import { ALDER, makeName } from './folk';
+import { laggIKo } from './varldslag';
 
 // ---------- grannbyarnas förbindelse med byn (steg 4.4.3; från steg 11.2.15 världens byar) ----------
 // Byn är inte ensam i världen. Grannarna är världens byar i huvudbyns grannät (grannbyar.ts): varje sådan rad i världen bär
@@ -61,7 +62,7 @@ export const KLAN_ROLLER: Record<string, { namn: string; ikon: string }> = { // 
   barn: { namn: 'Barn', ikon: 's_barn' },
 };
 
-export interface KlanPerson { namn: string; sex: 'm' | 'k'; roll: string; id?: number; fodd?: number; rel?: Record<number, import('./gastrel').GastRel>; kropp?: Omit<Person, 'id' | 'x' | 'y' | 'task' | 'gast'>; borta?: number } // id = personens id i byn, för den som kom därifrån; fodd = när hen föddes (gästens liv, steg 4.5.7.7, gastliv.ts); rel = handlarens relationer till byborna (steg 4.5.7.11, gastrel.ts); kropp = hela personen medan hen är hemma, borta = när hen gick hem från huvudbyn (steg 9.2.114, gast.ts); vem som är hemma säger hemmaI
+export interface KlanPerson { namn: string; sex: 'm' | 'k'; roll: string; id?: number; fodd?: number; rel?: Record<number, import('./gastrel').GastRel>; rels?: Record<number, import('./typer').Rel>; kropp?: Omit<Person, 'id' | 'x' | 'y' | 'task' | 'gast'>; borta?: number } // id = personens id i byn, för den som kom därifrån; fodd = när hen föddes (gästens liv, steg 4.5.7.7, gastliv.ts); rel = handlarens irritation och affärer med byborna (steg 4.5.7.11, gastrel.ts); rels = relationerna till byborna, efter bybons id, medan hen är hemma (steg 16.3.339, gast.ts); kropp = hela personen medan hen är hemma, borta = sedan när (steg 9.2.114, gast.ts)
 export interface Klan {
   doda?: { namn: string; av: number; t: number }[]; krigisk?: number; radT?: number; // klanens döda, trons Fridsam – Krigisk och senaste räden (system 8.8)
   id: number; namn: string; hem: string;
@@ -74,30 +75,70 @@ export interface Klan {
   pris?: Record<string, number>; // de slumpade priserna före v532 (steg 10.5.14); tas bort när byn laddas, priset finns i raden (priser.ts)
   rad?: number; dygn?: number; sallsynt?: string[]; // raden i världen, restiden dit till fots och det som är sällsynt på marken där (steg 11.2.15)
 }
-// den kända personen är på besök i huvudbyn just nu, som gäst på kartan
-export const iHuvudbyn = (s: State, k: Klan, namn: string, sex: 'm' | 'k') => s.people.some(p => p.gast?.klan === k.id && p.name === namn && p.sex === sex);
 // En grannby har inte fler personer än sitt folk: när huvudbyn känner lika många därifrån som byn har är nästa gäst därifrån en
 // av dem som kommer igen, inte en ny (steg 14.2.6, Flera samhällen: Grannbyns folk). Den som redan är i byn kommer inte en gång
-// till; den som har sin kropp sparad och har samma roll väljs först. u är en slump 0–1 som den som frågar drar
-export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u: number): KlanPerson | undefined {
-  const dod = dodI(k, s.varld?.rader?.find(r => r.nr === k.rad)?.fasta, s.now); // de som inte längre finns i byn (steg 16.1.122)
-  if (k.personer.filter(q => !dod(q)).length < Math.max(1, Math.round(k.folk))) return undefined;
-  const borta = k.personer.filter(q => !dod(q) && !iHuvudbyn(s, k, q.namn, q.sex));
-  const v = [borta.filter(q => roll(q) && q.kropp), borta.filter(roll), borta.filter(q => q.kropp), borta].find(x => x.length);
-  return v?.[Math.min(v.length - 1, Math.floor(u * v.length))];
+// till; den som har sin kropp sparad och har samma roll väljs först. u är en slump 0–1 som den som frågar drar.
+// Svaret är en som kommer igen, undefined (byn har fler än dem huvudbyn känner: gästen är en ny) eller null (alla är redan i
+// huvudbyn eller på färd: ingen kan komma, steg 16.3.246)
+export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u: number): KlanPerson | null | undefined {
+  if (kandaFran(s, k) < Math.max(1, Math.round(k.folk))) return undefined;
+  const hemma = kandaHemma(s, k).filter(q => q.fodd === undefined || s.now - q.fodd >= ALDER.vuxen * DAY); // barnen är kvar hemma (steg 16.3.430)
+  const v = [hemma.filter(q => roll(q) && q.kropp), hemma.filter(roll), hemma.filter(q => q.kropp), hemma].find(x => x.length);
+  return v ? v[Math.min(v.length - 1, Math.floor(u * v.length))] : null;
 }
-// vem som är död i byn vid tiden t, på ett ställe för de kända (Klan.personer) och radens fasta personer (steg 16.3.433): den som
-// står bland byns döda (Klan.doda) eller är en fast person vars dödsdag passerat (FastPerson.dor)
+// vem som är död i byn vid tiden t, på ett ställe för de kända och radens fasta personer (steg 16.3.427): den som står bland byns
+// döda (Klan.doda: död i huvudbyn, eller borta när byn krympte) eller är en fast person vars dödsdag passerat (FastPerson.dor:
+// ålder, eller en färd). Frågas av hemmaI, kandaKvar, fastaI (vacktfasta.ts) och kandaKrymper (rad.ts)
 type Namnd = Pick<KlanPerson, 'namn' | 'sex'>;
 export function dodI(k: Klan | undefined, fasta: import('./radtal').FastPerson[] | undefined, t: number): (q: Namnd) => boolean {
   const doda = new Set((k?.doda ?? []).map(d => d.namn)), fd = new Set((fasta ?? []).flatMap(f => f.dor !== undefined && f.dor <= t ? [f.kon + f.namn] : []));
   return q => doda.has(q.namn) || fd.has(q.sex + q.namn);
 }
+const radFasta = (s: State, nr: number | undefined) => s.varld?.rader?.find(x => x.nr === nr)?.fasta;
+// de kända som lever: utom dem som inte längre finns i byn (steg 16.1.122)
+export const kandaKvar = (s: State, k: Klan) => { const dod = dodI(k, radFasta(s, k.rad), s.now); return k.personer.filter(q => !dod(q)); };
+const sammaGast = (k: Klan, q: Namnd) => (p: Person) => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex;
+// så många från byn huvudbyn känner: de sparade, och gästerna som är här för första gången (de sparas när de går hem, gastHem)
+const kandaFran = (s: State, k: Klan) => kandaKvar(s, k).length + s.people.filter(p => p.gast?.klan === k.id && p.died === undefined && !k.personer.some(q => sammaGast(k, q)(p))).length;
+// namnen på dem från byn som är gäster i huvudbyn just nu (steg 16.3.425)
+export const iHuvudbyn = (s: State, k: Klan): string[] => s.people.flatMap(p => p.gast?.klan === k.id ? [p.name] : []);
+// den kända personen är på besök i huvudbyn just nu, som gäst på kartan
+export const gastHos = (s: State, k: Klan, q: Namnd) => s.people.some(sammaGast(k, q));
+// en från byn är död: hen skrivs in bland byns döda, en gång per person, med den som dödade hen (av = en bybos id, -1 = ingen).
+// Det enda stället som skriver dem: gästen som dör i huvudbyn (dodHemma), den fasta som dör i den väckta byn (fastaBorta) och
+// den som är borta när byn krymper (kandaKrymper)
+export function skrivDod(k: Klan, namn: string, t: number, av?: number) {
+  const d = k.doda?.find(q => q.namn === namn);
+  if (!d) (k.doda ??= []).push({ namn, av: av ?? -1, t });
+  else if (av !== undefined) { d.av = av; d.t = t; }
+}
 // vem som är hemma i byn med radnumret nr (förbindelsen k, om huvudbyn känner den): den som lever och varken är gäst i huvudbyn
-// eller på färd, lika för de kända och radens fasta personer (steg 16.3.433)
-export function hemmaI(s: State, nr: number, k?: Klan): (q: Namnd) => boolean {
-  const vl = s.varld, ute = new Set((vl?.farder ?? []).flatMap(f => f.fran === nr ? f.folk ?? [] : [])), dod = dodI(k, vl?.rader?.find(x => x.nr === nr)?.fasta, s.now);
-  return q => !dod(q) && !ute.has(q.namn) && !(k && iHuvudbyn(s, k, q.namn, q.sex));
+// eller på färd (t = tiden, världens eller byns). Gäller de kända (kandaHemma, kandaKrymper) och radens fasta personer (byFlikar i ort.ts,
+// byggFasta i vacktfasta.ts, steg 16.3.427 och 16.3.433)
+export function hemmaI(s: State, nr: number | undefined, k?: Klan, t = s.now): (q: Namnd) => boolean {
+  const ute = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === nr ? f.folk ?? [] : [])), dod = dodI(k, radFasta(s, nr), t);
+  return q => !dod(q) && !ute.has(q.namn) && !(k && gastHos(s, k, q));
+}
+// de kända som är hemma i sin by
+export const kandaHemma = (s: State, k: Klan): KlanPerson[] => k.personer.filter(hemmaI(s, k.rad, k));
+// gästen p dog i huvudbyn och är död också i sin hemby (steg 16.3.426): hen skrivs in bland byns döda, en gång per person, med
+// den som dödade hen (av = en bybos id), så att fastaI och kandIgen hoppar över hen. Är hen en av radens fasta personer är det
+// dödsdagen där också, och ledde hen byn kommer bytet nu (KOHANDELSER.ledare i radperson.ts)
+export function dodHemma(s: State, p: Person, av?: number) {
+  const k = klanById(s, p.gast?.klan), vl = s.varld;
+  if (!k) return;
+  skrivDod(k, p.name, s.now, av);
+  const r = vl?.rader?.find(x => x.nr === k.rad), f = r?.fasta.find(q => q.namn === p.name && q.kon === p.sex);
+  if (!vl || !r || !f || f.dor !== undefined && f.dor <= s.now) return;
+  f.dor = s.now;
+  if (r.ledare !== undefined && r.fasta[r.ledare] === f && f.nyckel !== undefined) laggIKo(vl, s.now, 'ledare', { sak: r.nr, data: { nyckel: f.nyckel } });
+}
+// hämnden mot av är tagen: byn glömmer dem hen dödade, och de finns inte heller kvar bland de kända
+export function glomDoda(k: Klan, av: number | undefined) {
+  const bort = new Set((k.doda ?? []).filter(d => d.av === av).map(d => d.namn));
+  if (!bort.size) return;
+  k.doda = k.doda!.filter(d => d.av !== av);
+  k.personer = k.personer.filter(q => !bort.has(q.namn));
 }
 // förbindelserna med världens byar, i radernas ordning (räknas om när en rad läggs till eller går under); en ruin har ingen
 const lista = new WeakMap<object, { n: number; k: Klan[] }>();
@@ -143,10 +184,12 @@ export function handlarKlan(s: State, alla?: boolean): { klan: Klan; person: Kla
   return klanHandlare(s, pickViktat(s, kan, kan.map(narhet), 'klan'));
 }
 // handlaren i byn bakom förbindelsen: en av de kända, eller en ny (steg 11.6.8: byn som skickar hen är given)
-export function klanHandlare(s: State, klan: Klan): { klan: Klan; person: KlanPerson } {
-  const har = klan.personer.filter(p => p.roll === 'handlare');
+// ingen när alla i byn redan är här eller på färd (kandIgen)
+export function klanHandlare(s: State, klan: Klan): { klan: Klan; person: KlanPerson } | undefined {
+  const har = kandaHemma(s, klan).filter(p => p.roll === 'handlare');
   if (har.length >= KLAN.handlarePer || (har.length && rnd(s, 'klan') < 0.5)) return { klan, person: pick(s, har, 'klan') };
   const kand = kandIgen(s, klan, q => q.roll === 'handlare', rnd(s, 'klan'));
+  if (kand === null) return undefined;
   if (kand) return { klan, person: kand };
   const sex = rnd(s, 'klan') < 0.5 ? 'm' : 'k', person = { namn: makeName(s, sex, 'klan'), sex, roll: 'handlare' } as KlanPerson;
   klan.personer.push(person);
