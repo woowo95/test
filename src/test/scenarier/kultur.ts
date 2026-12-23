@@ -1243,7 +1243,7 @@ SCENARIER.rostlista = {
   },
 };
 SCENARIER.sedlista = {
-  text: 'Steg 9.2.66: sederna går att trycka på. Ett tryck på en sed i Seder och i Styres vågskålar öppnar en lista under vågen med vad seden gör och en rad per upplevelse som drar den: namnet, åt vilket håll och hur mycket, och hur många och vilka som minns den. Ett tryck till stänger',
+  text: 'Steg 9.2.66: sederna går att trycka på. Ett tryck på en sed i Seder och i Styres vågskålar öppnar en lista under vågen med vad seden gör och en rad per upplevelse som drar den: namnet, åt vilket håll och hur mycket, och hur många och vilka som minns den. Ett tryck till stänger. Steg 16.3.324: det som nyss hänt i byn är en egen rad, så att raderna tillsammans är det vågen går mot: i en by där tre har stupat drar den mot Fred',
   kor: () => {
     utanWebblasare();
     const s = createState(6, START), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0];
@@ -1271,7 +1271,33 @@ SCENARIER.sedlista = {
     s.seder.v[k] = -Math.sign(mal[k] || 1) * 0.6; const motH = sederFlik.html(), ingenPil = !motH.includes('sedmot');
     const radAntal = (Math.abs(lagg[k]) >= 0.005 ? 1 : 0) + drag.filter(r => Math.abs(r.d[k]) >= 0.005).length, under = (motH.split(`data-hjalp="sed-${k}"`)[1] ?? '').split('</li>')[0]!.split('class="sedupp"').length - 1;
     s.seder.v[k] = v0;
+    // steg 16.3.324: tre stupar i en by där Krig är upplåst, och följderna som fastnade hos de levande är en egen rad
+    const f = createState(23, START);
+    while (SIM.living(f).length < 14) nyInvanare(f, SIM.living(f).length % 2 ? 'm' : 'k', 30);
+    satLedare(f, SIM.living(f)[0]!, { pabud: { matlager: 0, vedlager: 0, torkat: 0 } as never }); f.styre!.oppna.push('krig');
+    const utanRad = !SIM.sedDrag(f).some(r => r.nyss);
+    for (let i = 0; i < 3; i++) SIM.die(f, SIM.living(f).at(-1)!, 'rovare');
+    setByn(f); tryck('sed-krig');
+    const nyss = SIM.sedDrag(f).find(r => r.nyss), hosVem = SIM.roster(f).map(x => x.p).filter(p => p.foljd?.v.krig), ovriga = SIM.living(f).filter(p => !p.foljd?.v.krig);
+    const flikar = [sederFlik.html(), styreFlik.html()].filter(h => h.includes('data-hjalp="sed-krig"'));
+    const nyssRad = flikar[0]?.match(/<li>(?:(?!<\/li>)[\s\S])*Det som nyss hänt i byn[\s\S]*?<\/li>/)?.[0] ?? '';
+    const nyssUnder = (flikar[0]?.split('data-hjalp="sed-krig"')[1] ?? '').split('</li>')[0]!.includes('Det som nyss hänt i byn: drar mot fred');
+    tryck('sed-krig');
+    const iMakten = SIM.MAKT_SEDER.find(x => SIM.sedOppen(f, x)); // vågskålarna i Styre visar samma rader
+    let makt = !iMakten;
+    if (iMakten) { SIM.living(f)[0]!.foljd = { v: { [iMakten]: -0.8 }, t: f.now }; makt = styreFlik.html().includes('Det som nyss hänt i byn: drar mot ' + SIM.SEDER[iMakten].neg.toLowerCase()); }
+    const summor = [f, (() => { const g = SIM.cloneState(f); g.now += 5 * SIM.DAY; return g; })()].map(b => { // också när följderna bleknat i fem dygn
+      const la = SIM.sedLaggning(b), dr = SIM.sedDrag(b), ma = SIM.sederTarget(b);
+      return Math.max(...SIM.SED_LIST.map(x => Math.abs(Math.max(-1, Math.min(1, la[x] + dr.reduce((a, r) => a + r.d[x], 0))) - ma[x])));
+    });
+    const nyssBleknat = (() => { const g = SIM.cloneState(f); g.now += 5 * SIM.DAY; return SIM.sedDrag(g).find(r => r.nyss)?.d.krig ?? 0; })();
+    setByn(s);
     return [
+      [`efter tre stupade drar raden för det som nyss hänt mot Fred (${nyss?.d.krig.toFixed(3)}), och före fanns ingen sådan rad`, utanRad && !!nyss && nyss.d.krig < -0.05 && nyssUnder],
+      [`listan säger vilka den drar i (${hosVem.length}) och inte de andra (${ovriga.length})`, hosVem.length > 0 && nyssRad.includes(`Drar i ${hosVem.length}`) && hosVem.every(p => nyssRad.includes(`data-id="${p.id}"`)) && !ovriga.some(p => nyssRad.includes(`data-id="${p.id}"`))],
+      ['raden står också under vågskålarna i Styre', makt && !!iMakten],
+      [`följden bleknar i raden som i byn (${nyss?.d.krig.toFixed(3)} → ${nyssBleknat.toFixed(3)} efter fem dygn)`, nyssBleknat < 0 && nyssBleknat > (nyss?.d.krig ?? 0)],
+      [`raderna under varje sed summerar till byns mål innan det hålls inom −1 till 1, också med följderna (störst skillnad ${Math.max(...summor).toExponential(1)})`, summor.every(x => x < 1e-9)],
       [`sederna går att trycka på och listan är stängd från början (${SIM.SEDER[k].neg} – ${SIM.SEDER[k].pos})`, stangd.includes(`data-hjalp="sed-${k}"`) && !stangd.includes('class="sedlista"')],
       ['listan säger vad seden gör', lista.includes(esc(SIM.SEDER[k].effect))],
       [`en rad för upplevelsen: "${namn}: drar mot ${mot.toLowerCase()}, N av 100"`, lista.includes(esc(namn)) && new RegExp(`drar mot ${mot.toLowerCase()}, \\d+ av 100`).test(lista)],

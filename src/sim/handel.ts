@@ -38,6 +38,7 @@ import { ledig } from './stationer';
 import { clamp, pick, rnd } from './slump';
 import { type Fonster, iIstiden, ageIndex, hourOf, lightLevel } from './tid';
 import { morkFartVid } from './ljus';
+import { rivalFlit } from './ekonomi';
 import { grundvarde, VARDE } from './varde';
 import { SAKER, arPengar, pengarSlag, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
@@ -947,10 +948,10 @@ function handlarFackla(s: State, h: Handlare) {
 }
 // vart kunden ska nu (handlaVal), och vad hen gör under Gör just nu. I mörkret tar det längre tid, som allt annat arbete, och i det
 // svaga skenet mindre (morkFartVid i ljus.ts, steg 12.1.152 och 12.1.236)
-function affarSteg(s: State, h: Handlare, a: Affar) {
+function affarSteg(s: State, h: Handlare, a: Affar, p: Person) {
   const st = affarStegLjust(s, h, a);
-  const f = morkFartVid(s, st.spot.x, st.spot.y); // mörkret och det svaga skenet som för arbetet (steg 12.1.236)
-  return f < 1 ? { ...st, dur: st.dur / f } : st;
+  const f = morkFartVid(s, st.spot.x, st.spot.y) * rivalFlit(p, st.act); // fliten hos den som har en rival i yrket (steg 16.3.320), och mörkret och det svaga skenet som för arbetet (steg 12.1.236)
+  return f !== 1 ? { ...st, dur: st.dur / f } : st;
 }
 function affarStegLjust(s: State, h: Handlare, a: Affar) {
   a.t = s.now;
@@ -1052,10 +1053,10 @@ export function handlaVal(s: State, p: Person): { act: typeof HANDLA | typeof KO
   const h = s.handlare;
   if (!h || h.fas !== 'handlar' || ageOf(p, s.now) < ALDER.vuxen) return undefined;
   const a = h.affar;
-  if (a?.vem === p.id) return affarSteg(s, h, a);
+  if (a?.vem === p.id) return affarSteg(s, h, a, p);
   if (!h.bynKlar) {
     if (a || (p !== forByn(s) && s.now < h.kom + HANDEL.ensamTim * HOUR)) return undefined;
-    return affarSteg(s, h, h.affar = nyAffar(p, true, s.now));
+    return affarSteg(s, h, h.affar = nyAffar(p, true, s.now), p);
   }
   if (h.handlat?.includes(p.id)) return undefined;
   const ko = h.ko = (h.ko ?? []).filter(id => { const q = byId(s, id); return !!q && alive(q) && (q === p || ((q.task?.act === HANDLA || q.task?.act === KOA) && q.task.ref === h.id)); });
@@ -1067,7 +1068,7 @@ export function handlaVal(s: State, p: Person): { act: typeof HANDLA | typeof KO
     if (!(v.length && kan >= Math.min(...v.map(w => grundvarde(w.k) * handlarGer(s, h, w.k, p)))) && !salja(s, h, p).length) return undefined;
     ko.push(p.id);
   }
-  if (!a && ko[0] === p.id) { ko.shift(); return affarSteg(s, h, h.affar = nyAffar(p, false, s.now)); }
+  if (!a && ko[0] === p.id) { ko.shift(); return affarSteg(s, h, h.affar = nyAffar(p, false, s.now), p); }
   return { act: KOA, why: `Står i kö till ${hp(s, h).name}`, spot: kundPlats(s, h, ko.indexOf(p.id) + (a ? 1 : 0)), dur: HANDEL.koMin * MIN, ref: h.id };
 }
 // ett steg i affären är klart (KLAR i steg.ts). Den som bara väntade i kön gör inget

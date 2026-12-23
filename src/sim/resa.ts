@@ -84,6 +84,7 @@ import { PAB, pabud } from './styre';
 import { avslutaUppdrag, kravPassar, ruinRad, saFynd, taRuin, uppdragDef, uppdragNr, uppdragVid, UPPDRAGTAL } from './uppdrag';
 import { handelse, ryktbarhet, RYKTE } from './rykten';
 import { DJUR } from './redskap';
+import { djurDodat } from './seder';
 import { handelsPris } from './handel';
 import { notis } from './notiser';
 import { ARMAR, BEN, FOTTER, HANDER, HALSA, VARD, halsaSteg, skada, vardGor, vardKalla, vardKan, type Kroppsdel, type SkadaTyp } from './halsa';
@@ -2044,6 +2045,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
       const chans = RESA.viltMin + (1 - RESA.viltMin) * basta(s, sl, 'jakt') / 20;
       if (resRnd(s, sl) < chans) {
         sl.pack.kott = (sl.pack.kott ?? 0) + RESA.viltKott; count(s, 'resa fällde vilt');
+        const med = resenarer(s, sl); djurDodat(s, med, DJUR.kanin.sak, { folk: med, now: t }); // viltet är en hare (viltKott), och de som är med vet om det (steg 16.3.322)
         dagbok(s, sl, 'vilt', `Fick syn på vilt och fällde det; ${antal(RESA.viltKott, 'kott')} i packningen.`, t);
       } else dagbok(s, sl, 'vilt', 'Fick syn på vilt, men det kom undan.', t);
     },
@@ -2263,6 +2265,7 @@ export const MATSLUT: Record<string, MatslutDef> = {
     gor: (s, sl, l, t) => {
       const d = (s.tamdjur ?? []).find(x => x.id === l.djur!.id);
       if (!d) return;
+      const med = resenarer(s, sl); djurDodat(s, med, tamArt(d.art).slaktas, { ord: tamArt(d.art).ord, folk: med, now: t }); // (steg 16.3.322)
       d.dog = t; sl.djur = sl.djur.filter(id => id !== d.id);
       sl.pack[l.djur!.kott] = (sl.pack[l.djur!.kott] ?? 0) + l.djur!.m;
       count(s, 'resa slaktade'); dagbok(s, sl, 'mat', `Maten tog slut; slaktade ${tamArt(d.art).ord[3]} och fick ${antal(l.djur!.m, l.djur!.kott)}.`, t);

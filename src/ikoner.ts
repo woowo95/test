@@ -4389,6 +4389,7 @@ PIX.gris = PIX.vildsvin; PAL.gris = PAL.vildsvin; PIX.kulting = PIX.vildsvin; PA
 for (const [k, v] of Object.entries({ yrkeSamla: 'a_samla', yrkeJakt: 'a_jaga', yrkeFiske: 'a_fiska', yrkeVed: 'a_tra', yrkeHantverk: 'a_hantverk', yrkeBerattande: 'i_skrivkunnig', yrkeMatlagning: 'a_gott', yrkeNarstrid: 'i_forsvarare', yrkeTraff: 'a_sikta', yrkeSkaldskap: 'i_scenBra', yrkeHandel: 'i_hederlig', yrkeLakekonst: 'a_varda', yrkeOdling: 'a_odla', yrkeSkotsel: 'i_djurvan', seglivad: 'i_botare', smed: 'a_smalta' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
 // förtroendet i ämbetet och följden för den som lägger fram (steg 15.4.9, 15.4.15, 15.4.17): platshållare ur intrycken som finns, tills bildstilen ritat egna
 for (const [k, v] of Object.entries({ duglig: 'i_flitig', oduglig: 'i_klapare', olydig: 'i_orattvis', budbrytare: 'i_hycklare', medByn: 'i_scenBra', utanByn: 'i_scenDalig' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
+PIX.barnSvalt = PIX.s_mat; PAL.barnSvalt = PAL.s_mat; // föräldern som ser sitt barn nära att svälta (steg 16.3.318): platshållare, svältens symbol, tills Björn valt i bildstilen
 // djurets bild: ritningen och pälsen ur id:t (som djurets andra egenskaper, steg 3.7.13) och hållet det rör sig åt
 const idTal = (id: number, salt: number) => { let h = Math.imul(id ^ salt, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 // fågeln (steg 6.6.3): utseendet (orre, ripa, skogsduva) kommer från platsen, inte från id:t
@@ -4551,3 +4552,7 @@ PIX.bolmort = [
   '.....zzoozz.....',
   '................',
 ];
+
+// det som nyss hänt i byn, raden i Seder (steg 16.3.324, platshållare tills Björn valt i bildstilen): ett timglas där sanden nyss börjat rinna
+PIX.sym_nyss = ['................', '...kkkkkkkkkk...', '...kjjjjjjjjk...', '....kwyyyywk....', '....kyyyyyyk....', '....kyyyyyyk....', '.....kyyyyk.....', '......kyyk......', '......kwyk......', '.....kwywwk.....', '....kwwywwwk....', '....kwwywwwk....', '....kwyyywwk....', '...kjjjjjjjjk...', '...kkkkkkkkkk...', '................'];
+PAL.sym_nyss = { k: '#24201d', j: '#7d5b40', w: '#dad0bb', y: '#d8b25f' };

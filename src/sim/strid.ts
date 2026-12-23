@@ -71,6 +71,7 @@ import { clamp, rnd } from './slump';
 import { REL, byId, count, getRel, living, log, ova, relKey, stat } from './folk';
 import { minnsRel } from './relationer';
 import { ledareOf } from './styre';
+import { drarSed } from './seder';
 import { blodtorst } from './humor';
 import { vapenKrok } from './vapenkrok';
 import { handelse, smaka, smakAv, vittnen } from './rykten';
@@ -231,7 +232,7 @@ export const STRID = balans('strid', {
   backaMod: 0.15, // den som har så lite stridsmod med hotet drar sig bakom vännerna om en vän står kvar i striden ...
   backaModTill: 0.3, // ... tills hen har så här mycket igen
   // ledaren i strid (steg 3.7.12)
-  ledVal: 0.5, // ledaren går först när (mod − 10) / 10 + aggression × ledAggr + seden Samtal – Strid (9.2.3) × ledSed är över noll − ledVal × försiktigheten ...
+  ledVal: 0.5, // ledaren går först när (mod − 10) / 10 + aggression × ledAggr + seden Förlikning – Fejd × ledSed är över ledVal × ledarens egen dragning mot Förutseende ...
   ledAggr: 0.5, ledSed: 1,
   ledFram: 0.15, // ... och då har hela sidan så här mycket mer stridsmod, och ledaren står längst fram ...
   ledBak: 0.05, // ... annars står ledaren bakom vännerna och leder, och sidan har så här mycket mer
@@ -1722,11 +1723,11 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
     st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now) + rusMod(p), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p), vana: p.vana ?? 0 },
   };
 }
-// ledaren i strid (steg 3.7.12): en modig och aggressiv ledare går först, en försiktig står bakom och leder. Seden
-// Samtal – Strid (9.2.3) drar åt samma håll när den finns, och byns försiktighet drar bakåt
+// ledaren i strid (steg 3.7.12): en modig och aggressiv ledare går först, en försiktig står bakom och leder. Byns sed
+// Förlikning – Fejd (8.3.5) drar åt samma håll, och ledarens egen dragning mot Förutseende drar bakåt (steg 16.3.321)
 export function ledarPlats(s: State, p: Person): 'fram' | 'bak' {
   const v = (stat(p, 'mod', s.now) - 10) / 10 + STRID.ledAggr * (stat(p, 'aggression', s.now) - 10) / 10
-    + STRID.ledSed * ((s.seder.v as Record<string, number>).strid ?? 0) - STRID.ledVal * (s.seder.v.forsiktighet ?? 0);
+    + STRID.ledSed * (s.seder.v.fejd ?? 0) - STRID.ledVal * clamp(drarSed(s, p, 'forsiktighet'), -1, 1);
   return v > 0 ? 'fram' : 'bak';
 }
 // ledarens följe: de på samma sida som står ledaren närmast skyddar hen (partner, bästa vän, eller tycker om hen minst skyddVan)

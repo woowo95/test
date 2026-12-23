@@ -22,7 +22,7 @@ import { stubbeOn, stubbRutor } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
 import { heligRuta } from './kultlatt';
 import { LAG_SKOG, lagGaller } from './lagar';
-import { naturTanke } from './seder';
+import { tradFallt, varnaVikt } from './seder';
 import { storlekAv } from './stationer';
 export { stubbeOn, stubbRutor };
 
@@ -227,14 +227,14 @@ const nearestStock = (s: State, p?: Person, act: StamAct = 'hugga') => {
   return best;
 };
 // stammen att ta hand om eller trädet att fälla (steg 16.3.293): det som ger mest ved eller virke per timme vinner, och ingen av dem
-// går först. Stammen över ett färdigt hus och den p själv fällt tas om hand före nästa fällning (steg 9.2.86, 9.2.87)
+// går först. Trädets poäng gångras med hur gärna p fäller (varnaVikt, steg 16.3.323). Stammen över ett färdigt hus och den p själv fällt tas om hand före nästa fällning (steg 9.2.86, 9.2.87)
 export function stamEllerTrad(s: State, p: Person, act: StamAct): { stam: Stock } | { trad: { x: number; y: number } } | undefined {
   const k = nearestStock(s, p, act);
   if (k && (k === stockOverHus(s) || k === egenStock(s, p))) return { stam: k };
-  const t = treeSpot(s, fellingTiles(s, p), p);
+  const w = varnaVikt(s, p, 'falla'), t = w > 0 ? treeSpot(s, fellingTiles(s, p), p) : undefined;
   if (!t) return k && { stam: k };
   if (!k) return { trad: t };
-  const i = tileOf(t.x, t.y), st = stamAv(groundOf(s), i), tradT = stamTakt(s, p, act, st.ved, st.grenar, t.x, t.y, fallTid(s, i));
+  const i = tileOf(t.x, t.y), st = stamAv(groundOf(s), i), tradT = w * stamTakt(s, p, act, st.ved, st.grenar, t.x, t.y, fallTid(s, i));
   return stamTakt(s, p, act, k.ved, k.grenar, k.x, k.y) >= tradT ? { stam: k } : { trad: t };
 }
 
@@ -249,7 +249,7 @@ export function fellTree(s: State, p: Person, x: number, y: number) {
   const k: Stock = { id: (s.nextStock = (s.nextStock ?? 0) + 1), x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5, ...stam, av: p.id }; // den som fällde hugger helst själv (steg 9.2.87)
   stocks(s).push(k);
   nyStubbe(s, Math.floor(x), Math.floor(y), stam.ved); // stubben blir alltid kvar, också där ett hus ska stå (steg 6.5.7)
-  s.fallda = (s.fallda ?? 0) + 1; gjort(s, p, 'trad'); naturTanke(s, 'tradFalldes');
+  s.fallda = (s.fallda ?? 0) + 1; gjort(s, p, 'trad'); tradFallt(s);
   if (s.fallda === 1) {
     log(s, `${p.name} fällde byns första träd med flintyxan.`, 'world', [p.id]);
     p.fame.push('Fällde byns första träd');

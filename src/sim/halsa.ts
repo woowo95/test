@@ -1,3 +1,4 @@
+import { rivalFlit } from './ekonomi'; // bara inne i funktioner: ekonomi.ts läser den här filen
 import { PROTESER, protesFor, protesPa, stodFel } from './protes'; // bara inne i funktioner: protes.ts läser den här filen
 import { gasterNu, gastLever, loggNamn } from './gast';
 import { han, honom, spelTid } from './ord';
@@ -1087,7 +1088,7 @@ export function vardKlar(s: State, p: Person, t: Task) {
     if (x.k === 'forlossa') { v.gor(s, p, q, undefined as unknown as Skada); Object.assign(t, { act: 'forlossa', phase: 'do', until: q.foder!.till, why: `Hjälper ${q.name} att föda` }); return; } // hjälparen stannar hos modern tills barnet kommit (steg 12.1.82)
     if (x.w) vardGor(s, p, q, x.w, x.k); else v.gor(s, p, q, undefined as unknown as Skada); // behandlingen kan gå fel (steg 15.1.110)
     const n = vardTur(s, q, p, t);
-    if (n || (q.skador ?? []).some(w => w.inf !== undefined && w.inf < HALSA.kallbrand)) { t.until = s.now + (n ? VARD[n.k].tid : HALSA.vardSist) * MIN; return; }
+    if (n || (q.skador ?? []).some(w => w.inf !== undefined && w.inf < HALSA.kallbrand)) { t.until = s.now + (n ? VARD[n.k].tid : HALSA.vardSist) * MIN / rivalFlit(p, t.act); return; }
   }
   // listan är tom: sköljningen av alla infekterade sår, också det som redan är rent (det hålls rent längre), övningen och tankarna
   for (const w of q.skador ?? []) if (w.inf !== undefined && w.inf < HALSA.kallbrand) VARD.skolja.gor(s, p, q, w);

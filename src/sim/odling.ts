@@ -6,7 +6,7 @@ import { tabortBuske } from './buskar';
 import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent } from './folk';
 import { FYND, richness, takeFrom } from './fynd';
-import { kunnighet } from './ekonomi';
+import { kunnighet, rivalFlit } from './ekonomi';
 import { SNABBARE } from './handlingar';
 import { DAY, H, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
@@ -562,7 +562,7 @@ export const ROJA_REDSKAP = () => [
 export const rojRedskap = (s: State, p: Person): BeredRedskap | undefined => ROJA_REDSKAP().filter(r => ledigaRedskap(s, p, r.k)).sort((a, b) => b.fart - a.fart)[0];
 const stegRedskap = (s: State, p: Person, st: FaltSteg) => st === 'bereda' ? beredRedskap(s, p) : st === 'roja' ? rojRedskap(s, p) : undefined;
 // fart på fältet: att röja och gräva upp jorden går fortare med det snabbaste lediga redskapet, och allt fortare med färdigheten
-const fart = (s: State, p: Person, st: FaltSteg) => (stegRedskap(s, p, st)?.fart ?? 1) * (1 + (p.skill.odling ?? 0) / ODLING.skillFart); // färdigheten Odling (steg 9.7.7)
+const fart = (s: State, p: Person, st: FaltSteg) => (stegRedskap(s, p, st)?.fart ?? 1) * (1 + (p.skill.odling ?? 0) / ODLING.skillFart) * rivalFlit(p, 'odla'); // färdigheten Odling (steg 9.7.7)
 // vad en timme på fältet ger (steg 15.1.213, Försörjning): portionerna grödan g ger per ruta (andel av den fulla skörden),
 // delade med arbetstimmarna per ruta för alla steg fram till och med skörden, med p:s redskap och skicklighet. En gröda som
 // inte är mat räknas i bär efter värdet. Samma enhet som samlandets timme (mattimme.ts), så att raderna kan jämföras

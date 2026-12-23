@@ -90,7 +90,8 @@ export const TANKAR = {
   // ---- arbetet och sakerna
   kvalitet: rad({ text: (a: { text: string }) => a.text, nar: 'gjorde något; texten i KVALITET (kvalitet.ts)' }),
   falldeTrad: rad({ text: 'Fällde ett träd', nar: 'första trädet (skog.ts)' }),
-  tradFalldes: rad({ text: 'Ett träd fälldes', tid: 2 * HOUR, nar: 'den som drar åt Värna när ett träd fälls (seder.ts)' }),
+  tradFalldes: rad({ text: 'Ett träd fälldes', tid: 2 * HOUR, nar: 'den som drar åt Värna när byn fällt fler träd än den planterat (seder.ts)' }),
+  djurDodades: rad({ text: (a: { djur: string }) => `${a.djur} dödades`, tid: 2 * HOUR, nar: 'den som drar åt Värna när en människa dödar ett djur; styrkan efter djurets vikt (djurDodat i seder.ts, steg 16.3.322)' }),
   sattePlanta: rad({ text: 'Satte en planta', nar: 'satte en planta (skogsvard.ts)' }),
   tandeElden: rad({ text: 'Tände elden', nar: 'tände elden (eld.ts)' }),
   flyttadeElden: rad({ text: 'Flyttade elden', nar: 'flyttade elden (eldflytt.ts)' }),

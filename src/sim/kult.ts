@@ -30,8 +30,9 @@ import { FOOD, SAKER } from './saker';
 import { takeMaterial } from './behov';
 import { PLAGG, kladAv, type PlaggRoll } from './klader';
 import { BYTA, FEST, festKvall, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
-import { tamdjurOf } from './tamdjur';
+import { tamdjurOf, tamArt } from './tamdjur';
 import { ute } from './ute';
+import { djurDodat } from './seder';
 import { grundvarde, tingVarde, varuVarde } from './varde';
 import { och, sakOrd, stor, tal } from './ord';
 import { type Ting, tingOf } from './agande';
@@ -492,7 +493,7 @@ export function hogtidSlut(s: State, tr: Tro, r: Ritual, med: Person[]) {
   if (r.form !== 'fasta' && budIn(tr, 'djuroffer')) for (const b of tr.bud ?? []) {
     if (b.id !== 'heligtDjur') continue;
     const d = tamdjurOf(s).find(q => q.art === heligtDjurAv(b.v).art);
-    if (d) { d.dog = s.now; s.tamdjur = (s.tamdjur ?? []).filter(q => q !== d); count(s, 'heligtOffer'); for (const p of med) if (p.tro === tr.id) p.troStyrka = Math.min(100, (p.troStyrka ?? 0) + KULT.offerTro); }
+    if (d) { d.dog = s.now; s.tamdjur = (s.tamdjur ?? []).filter(q => q !== d); djurDodat(s, med, tamArt(d.art).slaktas, { ord: tamArt(d.art).ord }); count(s, 'heligtOffer'); for (const p of med) if (p.tro === tr.id) p.troStyrka = Math.min(100, (p.troStyrka ?? 0) + KULT.offerTro); }
   }
   const grop = r.form === 'fasta' ? new Set<number>() : festKrok.servera(s, med.filter(p => !(p.tro === tr.id && budIn(tr, 'matKrav') && foljer(p, 'matKrav')))); // festmåltiden ur kokgropen (steg 10.7.28); den som följer budet om högtidens mat äter den
   // var och en äter och offrar det hen har med sig eller når där hen står (steg 11.1.77; ritualMat ger det hen tar med)

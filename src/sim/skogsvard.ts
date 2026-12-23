@@ -126,12 +126,13 @@ export function slappPlanta(s: State, t: Task, x: number, y: number) {
 }
 // framme med plantan (LAMNA i steg.ts): den sätts i jorden, eller bredvid om platsen blivit upptagen
 export function plantaSatt(s: State, p: Person, t: Task) {
-  const i = Math.floor(t.ty) * W + Math.floor(t.tx);
+  const i = Math.floor(t.ty) * W + Math.floor(t.tx), bar = !!t.prog;
   if (satt(s, i, t)) {
     count(s, 'plantorFlyttade');
     tanke(p, 'sattePlanta', s.now, { v: SKOGSVARD.glad, tid: SKOGSVARD.glatTim * HOUR });
     if (forstaGang(s, 'plantaForsta')) log(s, `${p.name} grävde upp en planta och satte den närmare byn, där skogen ska växa tillbaka.`, 'world', [p.id]);
   } else slappPlanta(s, t, t.tx, t.ty);
+  if (bar && !t.prog) s.satta = (s.satta ?? 0) + 1; // plantan står i jorden: den räknar av ett fällt träd (tradFallt i seder.ts, steg 16.3.322)
   p.task = undefined;
 }
 // ---------- vindfällen (steg 6.5.5, "Skogen som byn sköter" i designdokumentet, stycket Vindfällen) ----------
