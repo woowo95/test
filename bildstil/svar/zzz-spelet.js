@@ -176,7 +176,7 @@
     f9_vaxtrest: { spel: { vaxtrest: 'f9_vaxtrest' } },
     f9_vin: { spel: { vatska_vin: 'vin' } },
     // ---------- djuren ----------
-    f10_oxe: { spel: { kb_tam_oxe_1_sida: 'oxe_brun', kb_tam_oxe_2_sida: 'oxe_rödbrun', kb_tam_oxe_3_sida: 'oxe_ljus med bläs', kb_tam_oxe_4_sida: 'oxe_mörkbrun med bälte' } },
+    f10_oxe: { spel: { kb_tam_oxe_1_vast: 'oxe_brun', kb_tam_oxe_2_vast: 'oxe_rödbrun', kb_tam_oxe_3_vast: 'oxe_ljus med bläs', kb_tam_oxe_4_vast: 'oxe_mörkbrun med bälte' } },
     f10_hast: { vantar: 'f10_hast_storlek' },
     f10_gris: { spel: { tam_gris_1: 'gris_sida_brun_borst', tam_gris_2: 'gris_sida_ljus_gles', tam_gris_3: 'gris_sida_flackig' } },
     f10_ko: { spel: { tam_ko_1: 'f10_ko_v3a_brun', tam_ko_2: 'f10_ko_v3b_rodbrun', tam_ko_3: 'f10_ko_v3c_ljus_med_flack', tam_ko_4: 'f10_ko_v3d_morkbrun_balte' } },

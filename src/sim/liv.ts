@@ -20,6 +20,7 @@ import { foodOf } from './lager';
 import { ageIndex, foreIstiden, kallTid, kalender } from './tid';
 import { amountOf, avbryt, put, releaseOwner } from './lager';
 import { inherit, laggTillbaka, packatSumma, packUp, type Packat } from './arv';
+import { paKroppen } from './agande';
 import { balans } from './balans';
 import { RELT } from './relationer';
 import { rykteDod, startSmak, handelse } from './rykten';
@@ -190,7 +191,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const dt = berattelse(s, 'n_dod', p.id, { namn: p.name, orsak: cause, alder: aText, efter: lamnar.length ? och(lamnar) : undefined, grundare: !!p.grundare });
   log(s, dt, 'death', [p.id]); notis(s, 'dod', dt, [p.id], p.ute === undefined ? { x: Math.floor(p.x), y: Math.floor(p.y) } : undefined);
   count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: narTxt ? `${cause} ${narTxt}` : cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: narTxt, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) });
-  if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
+  if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name).klader = paKroppen(s, p); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
   gravgava(s, p); // gravgåvan läggs undan innan arvet (steg 8.5.6)
   skuldKrok.f?.(s, p);
   const dodFarg = fargKrok.dodFarg(s, p); // färgen hen bar, innan kläderna ärvs (steg 13.3.5)

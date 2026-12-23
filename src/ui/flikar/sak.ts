@@ -7,6 +7,8 @@ import type { Flik } from '../panel';
 import { tradBild, tradBildUrl } from '../trad';
 import { buskBild } from '../buske';
 import { skaffasRader } from '../skaffas';
+import { dodUrl } from '../folkbild';
+import { dodSkapad, kvarIkon } from '../utseende';
 
 // en sak eller en hög (steg 2.3.5): öppnas genom att trycka på den i lagret, en hög, personens utrustning eller en
 // stations redskapsplats. Symbolen och namnet, skicket, vad som sliter på den just nu och hur länge den håller i den
@@ -78,7 +80,8 @@ function kvarleva(id: number) {
   const q = kvarById(s, id);
   if (!q) return '<p class="muted">Det finns inte kvar längre.</p>';
   const d = KVARLEVOR[q.k];
-  return `<div class="phead">${iconImg(d.ikon, 32)}<div><h2 class="rutrub" data-passa="12">${esc(q.text)}</h2></div></div>
+  const dod = 'figur' in d ? dodSkapad(s, q) : undefined, bild = dod ? `<img class="ikon" src="${dodUrl(dod)}" width="44" style="height:auto;image-rendering:pixelated" alt="">` : iconImg(kvarIkon(q), 32);
+  return `<div class="phead">${bild}<div><h2 class="rutrub" data-passa="12">${esc(q.text)}</h2></div></div>
     <p>${esc(d.namn)}. Ruttnar bort om ${durTxt(q.t + d.haller * DAY - s.now)}.</p>`;
 }
 // stubben efter ett fällt träd (steg 3.10.6): när trädet fälldes och hur länge det dröjer innan den ruttnat bort (STUBBE_LIV, skog.ts)

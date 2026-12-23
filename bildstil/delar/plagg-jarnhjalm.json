@@ -1,0 +1,67 @@
+{
+ "id": "plagg-jarnhjalm",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_jarnhjalm_jarn, version 3), inlagd i steg 16.3.413",
+ "om": "Järnhjälmen med nässkydd, åt varje håll och i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 2, "y": -2, "rader": [
+    "...QQQQ...",
+    "..QTSSRQ..",
+    ".QTSSSSRQ.",
+    "QTTTSSSSRQ",
+    "QR..SR..RQ",
+    "....SR...."
+  ] },
+  "sida framfor": { "x": 3, "y": -2, "rader": [
+    "...QQQQ....",
+    ".QTTSSRQ...",
+    "QTSSSSSRQ..",
+    "QTTTSSSSRQ.",
+    "QRRRRRRSTSQ",
+    ".........SQ"
+  ] },
+  "bak framfor": { "x": 2, "y": -2, "rader": [
+    "...QQQQ...",
+    "..QTSSRQ..",
+    ".QTSSSSRQ.",
+    "QSTSSSSRRQ",
+    "QRRRRRRRRQ"
+  ] },
+  "portratt framfor": { "x": 11, "y": 5, "rader": [
+    "...............QQQQQQQQQQQQ...............",
+    "...........QQQTTTTSSSSSSSSRRQQQ...........",
+    "........QQTTSTTSSSSTSSSSSSSRSRRRQQ........",
+    "......QQTTTSTSSSSSSSSSSSSSSSSRSRRRQQ......",
+    ".....QTTSTTSSSSSSSSSSSSSSSSSSSRSRRRRQ.....",
+    "....QTSTSSSSSSSSSSSSSSSSSSSSSRSRRRRRQ.....",
+    "...QTSTSSSSSSSSSSSSSSSSSSSSSSSSRSRRRRQ....",
+    "...QSTSSSSSSSSSSSSSSSSSSSSSSSRSRRRRRRQ....",
+    "..QTSSSSSSSSSSSSSSSSSSSSSSSSSSRSRRRRRRQ...",
+    "..QSSSSSSSSSSSSSSSSSSSSSSSSSSRRSRRRRRRQ...",
+    ".QSSSSSSSSSSSSSSSSSSSSSSSSSSSSRRRSRRRRRRQ.",
+    ".QRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRQ.",
+    "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+    "QTTSTTTTTTSTTTTSSSSTSSSSSSSSSSSRSRRRRRRRRQ",
+    "QTSTTTTTTTSTTTSSSSSSSSSSSSSSSSSRRRRRSRRRRQ",
+    "QSTTTTSTTTTTTSSSSSSSSSSTSSSSSSSRRRRRRRRSRQ",
+    "QSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSRRRRRRRRRRQ",
+    "QRRRRRRRRRRQQQQQQQRRRRRRQQQQQQQRRRRRRRRRRQ",
+    "QTSSSSSRQQQ.......QSSRRQ.......QQQRRRRRRRQ",
+    "QSSSSRQQ...........QSRQ...........QQRRRRRQ",
+    "QSSSRQ.............QSRQ.............QRRRRQ",
+    "QSSRQ..............QSRQ..............QRRRQ",
+    "QSRQ...............QSRQ...............QRRQ",
+    ".QQ................QSRQ................QQ.",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "...................QSRQ...................",
+    "....................QQ...................."
+  ] }
+ }
+}

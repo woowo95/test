@@ -5,6 +5,8 @@ import { KARTBILDER } from '../kartbilder';
 import { type HogRam, hogBild, hogRam } from './hogram';
 import { STUBBILDER } from '../stubbilder';
 import { ritaHus } from './husbild';
+import { dodTex } from './folkbild';
+import { dodSkapad, kvarIkon } from './utseende';
 import { morkIkon, smutsGrad, smutsIkon } from './slitbild';
 import { outPilesAt, piles, s, sakVar, ui, uppgiftVid } from './lage';
 import { Ikoner, TS, figurLayer, mattLayer, overG, pileLayer, rokLayer, structG } from './scen';
@@ -24,6 +26,17 @@ import * as PIXI from 'pixi.js';
 // likaså.
 const pileIcons = new Ikoner(pileLayer, true); // med skuggor på marken (steg 5.1.8)
 const stubbIkoner = new Ikoner(figurLayer, true);
+// de döda på marken (steg 16.3.413): personens egen figur, mitt på rutan och under dem som går förbi
+const kroppar = {
+  n: 0, bilder: [] as PIXI.Sprite[],
+  start() { this.n = 0; },
+  add(t: PIXI.Texture, cx: number, cy: number) {
+    let sp = this.bilder[this.n++];
+    if (!sp) { sp = new PIXI.Sprite(); this.bilder.push(sp); figurLayer.addChild(sp); }
+    sp.texture = t; sp.visible = true; sp.position.set(Math.round(cx - t.width / 2), Math.round(cy - t.height / 2)); sp.zIndex = cy;
+  },
+  end() { for (let i = this.n; i < this.bilder.length; i++) this.bilder[i]!.visible = false; },
+};
 const mattIkoner = new Ikoner(mattLayer); // mattorna (steg 10.7.6)
 const rokIkoner = new Ikoner(rokLayer); // gnistorna och röken över elden (steg 5.1.9.1)
 // skicket som färg: grönt, gult, rött
@@ -355,7 +368,13 @@ export function drawStructures(t: number) {
     const id = `fa_${sortAt(k.x, k.y)}_${stockLangd(k.ved)}_${tid}`, b = STUBBILDER[id];
     stubbIkoner.add('sb_' + id, Math.round(k.x * TS) - 4 - b.fx, Math.round(k.y * TS) + 4 - b.fy, 1);
   }
-  for (const q of s.kvarlevor ?? []) if (q.bars === undefined) stubbIkoner.add(KVARLEVOR[q.k].ikon, q.x * TS, q.y * TS, 1); // det som blivit kvar av en människa (steg 8.2.3)
+  // det som blivit kvar av en människa (steg 8.2.3): den döda som den såg ut, annars bilden mitt på rutan (kvarIkon)
+  kroppar.start();
+  for (const q of s.kvarlevor ?? []) if (q.bars === undefined) {
+    const d = 'figur' in KVARLEVOR[q.k] ? dodSkapad(s, q) : undefined, k = kvarIkon(q), kb = kartbild(k) ?? k, c = d ? undefined : iconCanvas(kb), cx = q.x * TS + TS / 2, cy = q.y * TS + TS / 2;
+    if (d) kroppar.add(dodTex(d), cx, cy); else stubbIkoner.add(kb, Math.round(cx - c!.width / 2), Math.round(cy - c!.height / 2), 1);
+  }
+  kroppar.end();
   // graven (steg 10.4.2, platshållare tills Björn valt i bildstilen): en jordhög, och vården som står på den
   for (const g of s.gravar ?? []) { gravPlats(g); if (gravSkick(s, g) < BESOK.laga) igenvuxen(g); } // den slitna graven växer igen (steg 10.4.8)
   for (const r of s.runstenar ?? []) runstenBild(r.x, r.y, r.bild === 1);

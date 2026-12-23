@@ -20,6 +20,7 @@ import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
 import { FARGER } from '../../palett';
+import { KARNA } from '../../portrattkarna';
 import { iRutan, kartbild, PAL, PIX } from '../../ikoner';
 import { KARTBILDER } from '../../kartbilder';
 import { GUI } from '../../guibilder';
@@ -6539,7 +6540,7 @@ type Ritning = { namn: string; w: number; h: number; px: string[]; scen?: true }
 type Vald = { id: string; val: number; spel?: Record<string, string | number | true | [number, string]>; ej?: string[]; del?: true; bars?: string; utan?: string; vantar?: string; versioner: Record<string, Ritning[]>; buret: Ritning[] };
 type Valda = { rader: Vald[]; svar: string[]; delar: Record<string, Ritning[]>; okanda: string[] };
 // De valda bilderna som ännu saknas i spelet, kort:bild. Listan får bara bli kortare (högst VALDA_MEST): testet är rött när en bild på listan har kommit
-// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.413 och 16.3.414 bygger in resten
+// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.414 bygger in resten
 const VALDA_SAKNAS = [
   // steg 16.3.411: större än rutan (39 × 15, 25 × 11 och 18 × 17 punkter), så en hög av dem ryms inte. Listorna visar dem i rutans storlek (lin_hel,
   // salva_hel och horn_hel) tills de ritats om, som bilderna i bildstil/hogbilder.json
@@ -6547,10 +6548,6 @@ const VALDA_SAKNAS = [
   // steg 16.3.412: på samma sätt större än rutan (kornets tre och sex kärvar 20 × 19 och 30 × 24, surfisken 21 × 14, svampen 20 × 12, äpplet 18 × 18
   // och röllekan 15 × 21 punkter). Listorna och högen visar surfisken och det torkade i rutans storlek (surfisk_hel, torrsvamp_hel …)
   'f9_korn_stack:korn_nagra f9_korn_stack:korn_manga f13_surfisk:surfisk f13_torrsvamp:torrsvamp f13_torrappel:torrappel f13_torrrolleka:torrrolleka',
-  // steg 16.3.413
-  'f7_axelrem:plagg-axelrem f8_kropp:dodkropp f8_kroppsdel:kroppsdel_hand f8_kroppsdel:kroppsdel_ben f8_kroppsdel:kroppsdel f8_slunga:plagg-slunga',
-  'f8_trumma:plagg-trumma f7_skjorta:skjorta_lintyg f7_skjorta:plagg-skjorta f8_horn:plagg-horn f10_oxe:kb_tam_oxe_1_sida f10_oxe:kb_tam_oxe_2_sida',
-  'f10_oxe:kb_tam_oxe_3_sida f10_oxe:kb_tam_oxe_4_sida bild_barsele_lader:barsele_lader bild_barsele_lader:plagg-barsele bild_jarnhjalm_jarn:plagg-jarnhjalm bild_stovlar_lader:stovlar_lader bild_stovlar_lader:plagg-stovlar bild_barnklader_kaninskinn:plagg-barnklader bild_ringbrynja_jarn:plagg-ringbrynja',
   // steg 16.3.414
   'f10_tamhet:tamhet f11_pil_sidor:sym_hoger_pil f12_sym_hjul:sym_hjul f12_sym_kompass:sym_kompass f11_sym_troshus:sym_troshus f11_sym_bud:sym_bud',
   'f12_fliknamn:fliknamn_kronika f12_fliknamn:fliknamn_seder f12_fliknamn:fliknamn_forradet f12_roll_prast:roll_prast f12_sym_kedja:sym_kedja',
@@ -6561,7 +6558,7 @@ const VALDA_SAKNAS = [
   'f10_gudabild_fler:gudabild_oden f10_gudabild_fler:gudabild_freja f10_gudabild_fler:gudabild_njord f10_gudabild_fler:gudabild_hast',
   'f7_snoskor:snoskor_vargskinn bild_jarngryta:jarngryta bild_jarnspjut:jarnspjut bild_svard:svard',
 ].join(' ').split(' ').filter(Boolean);
-const VALDA_MEST = 70; // så lång är listan efter steg 16.3.412 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
+const VALDA_MEST = 49; // så lång är listan efter steg 16.3.413 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
 
 // bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
 function trimmad(w: number, px: string[]) {
@@ -6627,7 +6624,8 @@ SCENARIER.valdabilder = {
         n++; const id = `${r.id}:${r.bars}`, D = delar[r.bars];
         if (!r.buret.length) radFel.push(`${r.id}: ingen ritning av hur det bärs`);
         else if (!D?.length) saknas.set(id, 'finns inte');
-        else if (!D.every(d => r.buret.some(x => arRitningen(trimmad(d.w, d.px), x))) || !r.buret.every(x => x.scen || D.some(d => arRitningen(trimmad(d.w, d.px), x)))) saknas.set(id, 'spelet visar en annan bild');
+        // på ett kort med hela människan är lagret en del av ritningen (del); figuren med det på sig prövas hel nedan
+        else if (!D.every(d => r.buret.some(x => arRitningen(trimmad(d.w, d.px), x, x.scen))) || !r.buret.every(x => x.scen || D.some(d => arRitningen(trimmad(d.w, d.px), x)))) saknas.set(id, 'spelet visar en annan bild');
       }
     }
     const utanRad = svar.filter(id => !med.has(id)), nya = [...saknas].filter(([id]) => !VALDA_SAKNAS.includes(id)), inne = VALDA_SAKNAS.filter(id => !saknas.has(id));
@@ -6650,6 +6648,27 @@ SCENARIER.valdabilder = {
       }
       if (lika < 0.9 * alla) murFel.push(`${x},${y} (${lika} av ${alla})`);
     }
+    // figurerna på korten som visar hela människan (steg 16.3.413): spelets figur av samma person med saken på sig är kortets, punkt
+    // för punkt, och den döda är kortets första döda. Hornets kort är Björns egen ritning av en annan man, och där prövas bara lagren
+    const figFel: string[] = [], kortet = (id: string) => { const q = rader.find(x => x.id === id)!; return q.versioner[q.val]![0]!; };
+    const figur = (B: { w: number; px: Int16Array }) => trimmad(B.w, [...B.px].map(i => i < 0 ? '' : FARGER[i]!));
+    const fro = (n: number, klader: object) => { const q = KARNA.slumpPerson(KARNA.slumpFran(n), { alder: 'vuxen' }); q.del.redskap = null; Object.assign(q.klader, klader); return q; };
+    const rem = fro(1, { axelrem: true, axel: 'redskap-flintspjut' }), slunga = fro(22, { lager: [['plagg-slunga', null]] }), trumma = fro(22, { lager: [['plagg-trumma', null]] });
+    for (const [id, q, hall, ben, arm] of [
+      ['f7_axelrem', rem, 'fram', 'sta', 'hanga'], ['f7_axelrem', rem, 'sida', 'sta', 'hanga'], ['f7_axelrem', rem, 'bak', 'sta', 'hanga'], ['f7_axelrem', rem, 'sida', 'gang1', 'gang1'],
+      ['f8_slunga', slunga, 'fram', 'sta', 'hanga'], ['f8_slunga', slunga, 'sida', 'sta', 'lyfta'], ['f8_slunga', slunga, 'bak', 'sta', 'hanga'], ['f8_trumma', trumma, 'fram', 'sta', 'framfor'], ['f8_trumma', trumma, 'sida', 'sta', 'framfor'],
+    ] as const) if (!arRitningen(figur(KARNA.kartFigur(q, hall, ben, arm)), kortet(id))) figFel.push(`${id} ${hall} ${ben}`);
+    const dod = KARNA.neutral('man'); Object.assign(dod, { alder: 'vuxen', hud: 2, har: 3 }); Object.assign(dod.del, { frisyr: 'har-2', skagg: 'skagg-2' }); dod.klader = { rock: 'harskinn', skor: true, balte: true };
+    if (!arRitningen(figur(KARNA.dodKropp(dod)), kortet('f8_kropp'))) figFel.push('f8_kropp');
+    // det som bärs åt alla håll och i alla lägen går aldrig genom huvudet: ansiktet ovanför hakan är detsamma med och utan (hjälmen sitter på
+    // huvudet, och remmen går från sidan nära halsen, i höjd med hakan, som på kortet)
+    const huvudFel: string[] = [];
+    for (const d of KARNA.PR.delar as { id: string; fast?: string }[]) if (d.fast && d.fast !== 'huvud') for (const mall of ['man', 'kvinna', 'barn']) for (const hall of ['fram', 'sida', 'vast']) for (const [ben, arm] of [['sta', 'hanga'], ['gang1', 'gang1'], ['gang2', 'gang2'], ['sitta', 'framfor'], ['sta', 'bara'], ['sta', 'lyfta'], ['sta', 'sla']] as const) {
+      const utan = KARNA.neutral(mall), med = KARNA.neutral(mall); med.klader = { ...med.klader, ...d.id === 'plagg-axelrem' ? { axelrem: true } : d.id === 'plagg-skjorta' ? { skjorta: 'lin' } : { lager: [[d.id, null]] } };
+      const A = KARNA.kartFigur(utan, hall, ben, arm), B = KARNA.kartFigur(med, hall, ben, arm);
+      const haka = Math.max(...[...A.huvud].map((h: number, i: number) => h ? Math.floor(i / A.w) : -1));
+      if ([...A.huvud].some((h: number, i: number) => h && Math.floor(i / A.w) < haka && A.px[i] !== B.px[(Math.floor(i / A.w) + B.oy) * B.w + i % A.w + B.ox])) huvudFel.push(`${d.id} ${mall} ${hall} ${ben} ${arm}`);
+    }
     // testet självt: en annan ritning, en bit av den valda och en bild med hål räknas inte som den valda
     const sax = rader.find(r => r.id === 'f9_brod')!.versioner[1]![0]!, brod = trimmad(sax.w, sax.px), halv = trimmad(sax.w, sax.px.slice(0, sax.w * (sax.h >> 1))), bytt = { ...brod, px: brod.px.map((f, i) => i === brod.px.findIndex(Boolean) ? '#000000' : f) }, halad = { ...brod, px: brod.px.map((f, i) => i === brod.px.findIndex(Boolean) ? '' : f) };
     return [
@@ -6660,6 +6679,8 @@ SCENARIER.valdabilder = {
       [`bildstilens godkända bilder är de spelet har${visa(gamla)}`, !gamla.length],
       [`ingen bild i spelet har ett tecken utan färg${visa([...hal, ...okanda])}`, !hal.length && !okanda.length],
       [`stenväggen på kartan är den valda kallmuren i alla fyra hörnen, väggarna åt alla håll och utan golvet i mallen${visa(murFel)}`, !murFel.length],
+      [`figuren med axelremmen, slungan och trumman, och den döda, är den på kortet${visa(figFel)}`, !figFel.length],
+      [`det som bärs går aldrig genom huvudet, i alla mallar, håll och lägen${visa(huvudFel)}`, !huvudFel.length],
       ['jämförelsen skiljer den valda bilden från en bit av den, en med fel färg och en med hål', arRitningen(brod, sax) && !arRitningen(halv, sax) && !arRitningen(bytt, sax) && !arRitningen(halad, sax)],
     ];
   },

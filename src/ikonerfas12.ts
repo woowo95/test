@@ -11,7 +11,7 @@ type Bild = { w: number; h: number; rader: readonly string[]; pal: Record<string
 const LISTA: [string, string][] = [
   ['notter', 'notter'], ['lovkarve', 'lovkarve'], ['salt', 'salt'], ['lok', 'lok'], ['hage', 'hage'], ['bikupa', 'bikupa'], ['gudabild', 'gudabild'],
   ['bryggkar', 'bryggkar'], ['orte', 'vatska_te'], ['ol', 'vatska_ol'], ['vin', 'vatska_vin'], ['mjolk', 'vatska_mjolk'],
-  ['gris', 'tam_gris_1'], ['kulting', 'tam_gris_1'], ['slaktgris', 'tam_gris_1'], ['ko', 'tam_ko_1'], ['levko', 'tam_ko_1'], ['slaktko', 'tam_ko_1'],
+  ['gris', 'tam_gris_1'], ['kulting', 'tam_gris_1'], ['slaktgris', 'tam_gris_1'], ['ko', 'tam_ko_1'], ['levko', 'tam_ko_1'], ['slaktko', 'tam_ko_1'], ['oxe', 'tam_oxe_1'], ['levoxe', 'tam_oxe_1'],
   ['vildsvin', 'vildsvin_1'], ['i_aventyrare', 'sym_aventyrare'], ['karta', 'sym_kartblad'],
 ];
 // symbolerna som ritas i sin egen storlek (tecknet i panelerna, krönikans kategori och samtalets ämne)
@@ -37,13 +37,17 @@ export function laggTillFas12(PIX: Pix, PAL: Pal, iRutan: (b: Bild) => string[])
     const b = KARTBILDER[`tam_${a}_${v}`]; if (!b) continue;
     lagg(`kb_tam_${a}_${v}_sida`, b); lagg(`kb_tam_${a}_${v}_fram`, b); lagg(`kb_tam_${a}_${v}_vast`, b, spegla(b.rader)); lagg(`kb_tam_${a}_${v}_bak`, b, spegla(b.rader));
   }
-  // oxen och hästen (steg 15.1.150): platshållare i paletten tills Björn valt, kons form från sidan i oxens mörkbruna och hästens
-  // grå färger, hästen utan horn. Samma bild i de tre utseendena (tamBild i ui/vaxter.ts)
+  // oxen i fyra färger (Björns val, steg 16.3.413): ritad västerut, och framåt och bakåt syns den från sidan som kon
+  for (let v = 1; v <= 4; v++) {
+    const b = KARTBILDER[`tam_oxe_${v}`]; if (!b) continue;
+    lagg(`kb_tam_oxe_${v}_vast`, b); lagg(`kb_tam_oxe_${v}_bak`, b); lagg(`kb_tam_oxe_${v}_sida`, b, spegla(b.rader)); lagg(`kb_tam_oxe_${v}_fram`, b, spegla(b.rader));
+  }
+  // hästen (steg 15.1.150): platshållare i paletten tills Björn valt, kons form från sidan i grå färger och utan horn. Samma bild i
+  // de tre utseendena (tamBild i ui/vaxter.ts)
   const ko = KARTBILDER.tam_ko_1;
   if (ko) {
-    const oxe: Bild = { ...ko, pal: { ...ko.pal, d: '#521100', f: '#742a01', e: '#7d5b40', h: '#5e3c24' } };
     const hast: Bild = { ...ko, rader: ko.rader.map((r, i) => i < 2 ? r.replace(/[ab]/g, '.') : r), pal: { ...ko.pal, d: '#7e7362', f: '#a0947d', e: '#bdb39b', h: '#987e62' } };
-    for (const [a, b] of [['oxe', oxe], ['hast', hast]] as const) {
+    for (const [a, b] of [['hast', hast]] as const) {
       for (let v = 1; v <= 3; v++) { lagg(`kb_tam_${a}_${v}_sida`, b); lagg(`kb_tam_${a}_${v}_fram`, b); lagg(`kb_tam_${a}_${v}_vast`, b, spegla(b.rader)); lagg(`kb_tam_${a}_${v}_bak`, b, spegla(b.rader)); }
       for (const k of [a, `lev${a}`]) lagg(k, b, iRutan(b));
     }

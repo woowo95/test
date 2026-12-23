@@ -1,0 +1,24 @@
+{
+ "id": "plagg-trumma",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f8_trumma, version 1), inlagd i steg 16.3.413",
+ "om": "Trumman framför magen; bakifrån döljs den av kroppen. Den syns inte i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 3, "y": 11, "rader": [
+    ".kkkkkk.",
+    "kwwqqqqk",
+    "kEEEEEEk",
+    "kqGqGqGk",
+    "kGqGqGqk",
+    "kqGqGqGk",
+    ".kkkkkk."
+  ] },
+  "sida framfor": { "x": 9, "y": 11, "rader": [
+    "wwq",
+    "EEE",
+    "GqG",
+    "qGq",
+    "GqG"
+  ] }
+ }
+}

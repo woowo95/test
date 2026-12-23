@@ -37,6 +37,8 @@ export const tingOf = (s: State) => (s.ting ??= []);
 export const spand = (s: State, djur: number) => tingOf(s).some(g => g.djur === djur && g.lass !== undefined);
 // byns ting och det gästerna bär (steg 10.1.8): för frågor om vad en viss person har på sig, i handen eller äger
 export const allaTing = (s: State) => s.gastTing?.length ? tingOf(s).concat(s.gastTing) : tingOf(s);
+// det p har på kroppen, som saken och färgen: den döda ritas i sina kläder också när de ärvts (Kvarleva.klader, steg 16.3.413)
+export const paKroppen = (s: State, p: { id: number }) => allaTing(s).filter(t => t.bar === p.id).map(t => (t.farg ? [t.k, t.farg] : [t.k]) as [string, string?]);
 // hur stor del av arbetet med ett påbörjat redskap som är gjort (0 till 1), för framstegscirkeln på kartan och i panelerna
 export const halvKlar = (h: Halv) => Math.min(1, Math.max(0, 1 - h.kvar / ((SAKER[h.gor]?.skaffa?.min ?? 1) * MIN)));
 export const toolsOf = (s: State, k: string) => tingOf(s).filter(t => iSlag(t.k, k)); // en grupp (yxa, kniv, skara): alla i gruppen (steg 12.2.5)

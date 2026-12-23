@@ -1,0 +1,18 @@
+{
+ "id": "plagg-skjorta",
+ "ritad": 1,
+ "av": "Björns egen ritning (f7_skjorta), inlagd i steg 16.3.413",
+ "om": "Skjortan framifrån, med öppningen i halsen, rak nertill. Från sidan och bakifrån har skjortan samma toner på bålen och armarna (kartFigur).",
+ "bilder": {
+  "fram framfor": { "x": 2, "y": 7, "rader": [
+    "qqq...ppop",
+    "qqqq.pppoo",
+    "q.qq.ppo.o",
+    "q.qqpppo.o",
+    "q.qqpppo.o",
+    "q.qqpppo.o",
+    "..qqpppo..",
+    "..qqppoo.."
+  ] }
+ }
+}

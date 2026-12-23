@@ -1,0 +1,68 @@
+{
+ "id": "plagg-ringbrynja",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_ringbrynja_jarn, version 1), inlagd i steg 16.3.413",
+ "om": "Ringbrynjan med V-ringning, åt varje håll och i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 1, "y": 6, "rader": [
+    "QTSQ....QSRQ",
+    "QTSTQ..QSRSQ",
+    "QSTSTQQSTSRQ",
+    "QTQSTSTSTQRQ",
+    "QSQTSTSTRQRQ",
+    "QTQJKJKJKQRQ",
+    "QRQSTSTSRQRQ",
+    "..QTSTSTRQ..",
+    ".QSTSTSTSRQ.",
+    ".QTSTQQTSRQ.",
+    ".QSTQ..QSRQ.",
+    ".QQQQ..QQQQ."
+  ] },
+  "sida framfor": { "x": 4, "y": 6, "rader": [
+    "QT.....",
+    "QTSTSQ.",
+    "QSRTSQ.",
+    "QTRSTQ.",
+    "QSRRSQ.",
+    "QKJTJQ.",
+    "QSRSTQ.",
+    "QSR.TRQ",
+    "QTSTSRQ",
+    "QSTSRQ.",
+    "QTSTRQ.",
+    "QQQQQQ."
+  ] },
+  "bak framfor": { "x": 1, "y": 6, "rader": [
+    "QTSQ....QSRQ",
+    "QSTSTSTSTRSQ",
+    "QTSTSTSTSRSQ",
+    "QTQSTSTSTQRQ",
+    "QSQTSTSTRQRQ",
+    "QTQJKJKJKQRQ",
+    "QRQSTSTSRQRQ",
+    "..QSTSTSRQ..",
+    ".QTSTSTSRSQ.",
+    ".QSTSQQSTRQ.",
+    ".QTSQ..QSRQ.",
+    ".QQQQ..QQQQ."
+  ] },
+  "portratt framfor": { "x": 2, "y": 46, "rader": [
+    "..................R......................Q................",
+    "..................Q......................R................",
+    "..................R......................Q................",
+    "..................Q......................R................",
+    ".......QQQQQQQQQQQRQ....................RQQQQQQQQQQQQ.....",
+    "....QQQSSQQSSQQSSQQSQR................QRRQQRRQQRRQQRRQ....",
+    ".QQQQTTQQTTQQTTQQTTQQQR..............QRQQSSQQSSQQSSQQSQQQ.",
+    "QRQTTRQTTRQTTRQTTRQTTRQRQ..........RQQQSSQQSSQQSSQQSSQQSSQ",
+    "QSSQQSSQQSSQQSSQQSSQQSSQRQ........RQQRRQQRRQQRRQQRRQQRRQQQ",
+    "QQQTTQQTTQQTTQQTTQQTTQQTTRQ......RQSSQQSSQQSSQQSSQQSSQQSSQ",
+    "QTTRQTTRQTTRQTTRQTTRQTTRQTTQR..QRTTQQSSQQSSQQSSQQSSQQSSQQQ",
+    "QQQSSQQSSQQSSQQSSQQSSQQSSQQSSQQSSQQRRQQRRQQRRQQRRQQRRQQRRQ",
+    "QTTQQTTQQTTQQTTQQTTQQTTQQTTQQTTQQTTQQSSQQSSQQSSQQSSQQSSQQQ",
+    "QRQTTRQTTRQTTRQTTRQTTRQTTRQTTRQTTRQSSQQSSQQSSQQSSQQSSQQSSQ",
+    "QSSQQSSQQSSQQSSQQSSQQSSQQSSQQSSQQSSQQRRQQRRQQRRQQRRQQRRQQQ",
+    "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
+  ] }
+ }
+}

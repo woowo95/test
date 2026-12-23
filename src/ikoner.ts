@@ -126,8 +126,6 @@ export const PAL: Record<string, Record<string, string>> = {
   helig_vatten: { o: '#372f25', b: '#61767a', B: '#8a9c9e', y: '#d8b25f' },
   helig_lund: { o: '#372f25', g: '#647025', G: '#898b4c', y: '#d8b25f' },
   helig_trad: { o: '#372f25', g: '#647025', j: '#5e3c24', y: '#d8b25f' },
-  kroppsdel: { o: '#372f25', H: '#bd753e', r: '#a14808', R: '#742a01' },
-  dodkropp: { o: '#372f25', H: '#a0947d', w: '#7e7362' },
   skandad: { o: '#372f25', H: '#a0947d', w: '#7e7362', r: '#742a01' },
   zzz: { w: '#dad0bb' },
   a_odla: AKT,
@@ -281,23 +279,11 @@ export const PIX: Record<string, string[]> = {
   helig_vatten: ['................', '................', '.......y........', '.....oooooo.....', '....oBBBbbbo....', '...oBBbBbbbbo...', '...oBBBbbBbbo...', '....oBbbbbbo....', '.....oooooo.....', '................', '................', '................', '................', '................', '................', '................'],
   helig_lund: ['................', '.......y........', '....gg....gg....', '...gGGg..gGGg...', '...gGGg..gGGg...', '....gg....gg....', '.....o....o.....', '.....o....o.....', '................', '................', '................', '................', '................', '................', '................', '................'],
   helig_trad: ['................', '.......y........', '.....gggggg.....', '....gggggggg....', '....gggggggg....', '.....gggggg.....', '.......jj.......', '.......jj.......', '.......jj.......', '......ojjo......', '................', '................', '................', '................', '................', '................'],
-  kroppsdel: [ // platshållare (steg 8.2.3): en avhuggen kroppsdel, gemensam bild för alla delar
-    '................','................','................','................',
-    '................','......HHH.......','....oHHHHHo.....','...oHHHHHHHrr...',
-    '...oHHHHHHHrR...','....ooooooorr...','................','................',
-    '................','................','................','................',
-  ],
   skandad: [ // platshållare (steg 10.4.13): en skändad kropp, slängd snett med fläckar
     '................','................','................','.....r..........',
     '...oo.....r.....','..oHHo.....oo...','..oHHoooooowwo..','...owwwwwwwwwo.r',
     '..r.owwwwwwwwwo.','.....oHHoooowwo.','.....oHHo...oo..','......oo....r...',
     '................','...r............','................','................',
-  ],
-  dodkropp: [ // platshållare (steg 8.5.1): en död kropp på marken
-    '................','................','................','................',
-    '.....oo.........','....oHHo...oo...','....oHHoooowwo..','..oowwwwwwwwwo..',
-    '..oowwwwwwwwwo..','....oHHoooowwo..','....oHHo...oo...','.....oo.........',
-    '................','................','................','................',
   ],
   zzz: [ // den som sover (steg 8.1.1), i 8 punkter som de andra små symbolerna
     '...wwwww',
@@ -4081,18 +4067,18 @@ PIX.lon = PIX.silver; PAL.lon = PAL.silver; PIX.i_tigger = PIX.i_fattig; PAL.i_t
 for (const pl of ['rustning', 'hjalm', 'prastdrakt', 'tecken', 'mask', 'mantel', 'byxor', 'mossa', 'tunika', 'skjorta', 'kappa', 'sjal', 'halsband']) for (const m of ['kaninskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'radjursskinn', 'kohud', 'svinskinn', 'lader', 'lintyg', 'ylle', 'benband', 'tandband', 'fjaderband']) if (!KARTBILDER[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
 for (const pl of ['prastdrakt', 'mask', 'mantel', 'byxor', 'mossa']) { PIX[`${pl}_vitskinn`] = PIX.rock_vitskinn; PAL[`${pl}_vitskinn`] = PAL.rock_vitskinn; } // de andra skinnplaggen av vitt harskinn i vitt (steg 10.7.22), platshållare
 for (const m of ['lader', 'lintyg', 'ylle']) for (const pl of ['rock', 'skor']) if (!PIX[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
-// stövlarna och bältet av läder (steg 13.2.2): platshållare i lädrets bruna tills Björn valt, stövlarna som skorna utan pälskant
+// axelremmen, ryggsäcken och skorna av läder (steg 13.2.2): skinnets bilder i lädrets bruna
 const LADER_FARG = (pal: Record<string, string>) => Object.fromEntries(Object.entries(pal).map(([c, v], i) => [c, v === '#24201d' ? v : ['#3f2415', '#5e3c24', '#7d5b40', '#987e62'][i % 4]!]));
 PIX.axelrem_lader = PIX.axelrem_kaninskinn; PAL.axelrem_lader = LADER_FARG(PAL.axelrem_kaninskinn!);
 PIX.ryggsack_lader = PIX.ryggsack_kaninskinn; PAL.ryggsack_lader = LADER_FARG(PAL.ryggsack_kaninskinn!);
-// bärselen (steg 13.2.3): platshållare med axelremmens form i materialets färger tills Björn valt en bild i bildstilen
-for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) { PIX[`barsele_${m}`] = PIX.axelrem_kaninskinn; PAL[`barsele_${m}`] = PAL[`axelrem_${m}`] ?? PAL[`rock_${m}`] ?? PAL.axelrem_kaninskinn!; }
-// barnkläderna (steg 13.2.4): platshållare med rockens bild i materialets färger tills Björn valt en bild i bildstilen
-for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) if (!KARTBILDER[`barnklader_${m}`]) { PIX[`barnklader_${m}`] = PIX[`rock_${m}`] ?? PIX.rock_kaninskinn; PAL[`barnklader_${m}`] = PAL[`rock_${m}`] ?? PAL.rock_kaninskinn!; } // med en kartbild (Björns val, steg 15.7.1): den
+// bärselen och barnkläderna av de andra skinnen (steg 16.3.413): de valda bilderna av läder och harskinn i materialets färger
+for (const [pl, ritad] of [['barsele', 'lader'], ['barnklader', 'kaninskinn']] as const) for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) {
+  const k = `${pl}_${m}`, b = KARTBILDER[`${pl}_${ritad}`]!, a = PAL[`axelrem_${m}`]!;
+  if (!KARTBILDER[k]) { PIX[k] = iRutan(b); PAL[k] = { ...b.pal, H: a.H!, G: a.G! }; }
+}
 PIX.barnklader = PIX.barnklader_kaninskinn; PAL.barnklader = PAL.barnklader_kaninskinn;
 PIX.barsele = PIX.barsele_kaninskinn; PAL.barsele = PAL.barsele_kaninskinn;
 PIX.skor_lader = PIX.skor_kaninskinn; PAL.skor_lader = { ...PAL.skor_kaninskinn, G: '#5e3c24', H: '#7d5b40', W: '#987e62' };
-PIX.stovlar_lader = PIX.skor_kaninskinn; PAL.stovlar_lader = { ...PAL.skor_kaninskinn, G: '#5e3c24', H: '#7d5b40', W: '#987e62' };
 PIX.balte_lader = PIX.balte_rep; PAL.balte_lader = Object.fromEntries(Object.entries(PAL.balte_rep).map(([c, v], i) => [c, v === '#24201d' ? v : ['#3f2415', '#5e3c24', '#7d5b40', '#987e62'][i % 4]!]));
 for (const k of ['grillgadda', 'grillmort']) { PIX[k] = PIX.grillfisk; PAL[k] = PAL.grillfisk; }
 for (const k of ['torrgadda', 'torrmort']) { PIX[k] = PIX.torrfisk; PAL[k] = PAL.torrfisk; }

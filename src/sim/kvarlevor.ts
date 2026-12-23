@@ -14,12 +14,13 @@ export const KVAR = balans('kvar', {
   seTim: 6, // så länge sitter tanken i (timmar i spelet)
   nara: 2.5, // ... och så mycket mer för den som stod den döda nära
 });
-export interface KvarDef { namn: string; ikon: string; haller: number; se: number; tanke: string }
+// figur: ritas som personen själv, död på marken (dodTex i ui/folkbild.ts), och ikonen är bilden när personen inte finns kvar
+export interface KvarDef { namn: string; ikon: string; figur?: true; haller: number; se: number; tanke: string }
 export const KVARLEVOR = {
   del: { namn: 'Kroppsdel', ikon: 'kroppsdel', haller: 4, se: -0.04, tanke: 'Såg en avhuggen kroppsdel' },
-  fiende: { namn: 'Fallen fiende', ikon: 'dodkropp', haller: 6, se: -0.03, tanke: 'Såg en fallen fiende' }, // steg 8.7.5
-  kropp: { namn: 'Död kropp', ikon: 'dodkropp', haller: 8, se: -0.1, tanke: 'Såg en död kropp' },
-  framling: { namn: 'Död främling', ikon: 'dodkropp', haller: 8, se: -0.05, tanke: 'Såg en död främling' }, // en gäst som dött (steg 10.4.13)
+  fiende: { namn: 'Fallen fiende', ikon: 'dodkropp', figur: true, haller: 6, se: -0.03, tanke: 'Såg en fallen fiende' }, // steg 8.7.5
+  kropp: { namn: 'Död kropp', ikon: 'dodkropp', figur: true, haller: 8, se: -0.1, tanke: 'Såg en död kropp' },
+  framling: { namn: 'Död främling', ikon: 'dodkropp', figur: true, haller: 8, se: -0.05, tanke: 'Såg en död främling' }, // en gäst som dött (steg 10.4.13)
   skandad: { namn: 'Skändad kropp', ikon: 'skandad', haller: 8, se: -0.2, tanke: 'Såg en skändad kropp' }, // lagd åt djuren eller vid stigen (steg 10.4.13)
 } satisfies Record<string, KvarDef>;
 export type KvarSlag = keyof typeof KVARLEVOR;
@@ -30,7 +31,7 @@ export type GravVard = 'gravstolpe' | 'gravbrada' | 'stockram' | 'gravhus' | 'gr
 // t = när den lades där (maten ruttnar efter det)
 export interface GravSak { k: string; n: number; c: number; q?: number; ber?: import('./berattelser').SakMinne; farg?: string; /* plaggets färg (steg 15.3.12) */ t: number }
 export interface Grav { saker?: GravSak[]; stulet?: { av: number; k: string; n: number }[]; /* det som stulits ur graven och ännu inte märkts (steg 13.1.4) */ x: number; y: number; t: number; vem: number; namn: string; stil: GravStil; tro?: number; ovardig?: true; med?: string[]; vard?: GravVard; stor?: true; fiende?: true; text?: string; textAv?: { id: number; namn: string }; textBev?: import('./rykten').Bevis[]; gavor?: number; lagad?: number; borjad?: GravVard /* vården vars material redan ligger vid graven: den som tar upp arbetet igen behöver inget mer */ } // gavor = gåvorna som lagts på graven, lagad = när den senast lagades (steg 10.4.8); med = sakerna som följde den döde (steg 10.3.5); vard = det som står på graven, stor = ledare, helgon eller legend (steg 10.4.2); text = gravtexten, vem som ristade och händelserna (steg 10.4.4)
-export interface Kvarleva { gods?: GravSak[]; /* det som följer den döda i graven (steg 13.1.3) */ id: number; k: KvarSlag; x: number; y: number; t: number; vem: number; namn: string; text: string; bars?: number; saker?: Record<string, number>; med?: string[]; ting?: { k: string; c: number; q?: number; ber?: import('./berattelser').SakMinne }[]; bud?: string[]; naraT?: number; annanT?: number; vag?: 'bal' | 'vatten' | 'jord'; ode?: import('./grav').OdeId; utburen?: true; vaka?: number; klaner?: number[]; grav?: { x: number; y: number; del: number; hel: number } } // klaner = de klaner vars gäster sett den skändade kroppen (steg 10.4.13); grav = den halvgrävda graven: rutan, hur stor del som är grävd och hela tiden för den som gräver nu // ode = vad som görs med kroppen och utburen = lagd i skogen (steg 10.4.7); ting = fiendens egna vapen och plagg (steg 10.3.6)
+export interface Kvarleva { gods?: GravSak[]; /* det som följer den döda i graven (steg 13.1.3) */ id: number; k: KvarSlag; x: number; y: number; t: number; vem: number; namn: string; text: string; del?: import('./halsa').Kroppsdel; /* delen som gått förlorad (steg 16.3.413), som ger bilden */ klader?: [string, string?][]; /* det den döda hade på sig, för bilden */ bars?: number; saker?: Record<string, number>; med?: string[]; ting?: { k: string; c: number; q?: number; ber?: import('./berattelser').SakMinne }[]; bud?: string[]; naraT?: number; annanT?: number; vag?: 'bal' | 'vatten' | 'jord'; ode?: import('./grav').OdeId; utburen?: true; vaka?: number; klaner?: number[]; grav?: { x: number; y: number; del: number; hel: number } } // klaner = de klaner vars gäster sett den skändade kroppen (steg 10.4.13); grav = den halvgrävda graven: rutan, hur stor del som är grävd och hela tiden för den som gräver nu // ode = vad som görs med kroppen och utburen = lagd i skogen (steg 10.4.7); ting = fiendens egna vapen och plagg (steg 10.3.6)
 export const kvarlevor = (s: State) => (s.kvarlevor ??= []);
 export function nyKvarleva(s: State, k: KvarSlag, p: Person, text: string) {
   const q: Kvarleva = { id: (s.nextKvar = (s.nextKvar ?? 0) + 1), k, x: Math.floor(p.x), y: Math.floor(p.y), t: s.now, vem: p.id, namn: p.name, text };
