@@ -10,7 +10,7 @@
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
 import { BYGGNADER, type Byggnad, Fn, HUS, arHem, verkstadPlats, FN } from './byggnader';
-import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite, delarAv, stationerOf, stationRutor, storlek } from './stationer';
+import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite, delarAv, stationerOf, stationRutor, storlek, allmanInne, isKlar, type Station, stationRyms } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar } from './varde';
@@ -21,7 +21,7 @@ import { ar_vatska } from './vatskor';
 import { amountOf, isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf, wearRate } from './lager';
 import { newTing } from './agande';
 import { planeraHus, platsRunt } from './byggplan';
-import { bitsOf, housesOf, Hus, husRutor, iHusRek, touch } from './byggnad';
+import { bitsOf, housesOf, Hus, husRutor, iHusRek, roofed, touch } from './byggnad';
 import { bedFor, bitFardig, workOn } from './bygg';
 import { groundOf, utanBuskar } from './mark';
 import { kronaOver } from './skog';
@@ -51,7 +51,7 @@ import { sallskapNu, vackKrok } from './resa';
 import { pair } from './varld';
 import { tomKarta } from './vacktplats';
 import { KARTA } from './kartflytt';
-import { byggMinne, somna } from './vacktsomna';
+import { byggMinne, type MinnesStation, somna, stationsKrok } from './vacktsomna';
 import { byggFasta } from './vacktfasta';
 import { gastSakerhet, larOrt, O_BESOKT, O_KANT, radensPlatser, radKanner } from './ort';
 import { varldPlatsNr } from './landmarken';
@@ -69,6 +69,7 @@ export const VACKT = balans('vackt', {
   skickAr: 0.25, skickBas: 0.4, // färdigheten i teknikens arbete: år över ALDER.skickFran gånger skickAr, gånger skickBas + slumpen
   stationer: 0.4, // stationerna och möblerna kostar högst så stor del av radens rikedom, i grundvärdet av materialet (steg 11.13.6)
   matBillig: 20, // räcker inte rikedomen till maten väger en sort högst exp(-20 gånger det den kostar över den billigaste) (steg 16.3.273)
+  verkstad: 6, // så många gånger prövar byn en verkstad eller en utbyggnad åt en station som inte får plats (steg 16.3.453)
   ort: 0.6, // chansen att en vuxen minns en plats byn känner (steg 11.13.15) ...
   ortBesokt: 0.3, // ... och att den som minns en plats byn besökt själv varit där; annars känner hen den
   vakenMax: 3, // så många dygn (år i spelet) får en by vara väckt; sedan somnar den, med besökarna kvar som när de gick in (steg 11.13.24)
@@ -82,9 +83,9 @@ export const BYGGARE: Byggare[] = [
   { namn: 'kunskapen', bygg: (b, _s, r) => byggKunskap(b, r) }, // radens tekniker spridda på folket (steg 11.13.4)
   { namn: 'platserna', bygg: (b, _s, r) => byggPlatser(b, r) }, // det byn vet om platserna i världen, spritt på de vuxna (steg 11.13.15)
   { namn: 'relationerna', bygg: (b, _s, r) => byggRelationer(b, r) }, // vänner, ovänner och par som i en by i samma ålder (steg 11.13.18), före husen så att hemmen byggs för paren
-  { namn: 'minnet', bygg: (b, _s, r) => byggMinne(b, r.minne, byggFardigt) }, // husen, gravarna och de heliga platserna från förra besöket (steg 11.13.12)
+  { namn: 'minnet', bygg: (b, _s, r) => byggMinne(b, r.minne, byggFardigt, stallMinnets) }, // husen, stationerna, gravarna och de heliga platserna från förra besöket (steg 11.13.12)
   { namn: 'husen', bygg: (b, _s, r) => byggHus(b, r) }, // de gemensamma husen, stationerna och möblerna (steg 11.13.6)
-  { namn: 'hemmen', bygg: b => byggHem(b) }, // ett hem per hushåll runt det som redan står (steg 11.13.5)
+  { namn: 'hemmen', bygg: (b, _s, r) => { byggHem(b); stallUt(b, r); fyllPlatser(b); sovsalar(b); } }, // ett hem per hushåll runt det som redan står (steg 11.13.5), stationerna som hör hemma i dem och sovplatserna de tog (steg 16.3.453)
   { namn: 'fälten', bygg: (b, _s, r) => { byggFalt(b, r); byggGemensamma(b, 'fälten'); } }, // fälten och djuren efter teknikerna, före förråden så att de räknas i rikedomen (steg 11.13.20)
   { namn: 'förråden', bygg: (b, _s, r) => byggForrad(b, r) }, // radens mat och rikedom i hela saker, hos ägare (steg 11.13.7)
   { namn: 'skogen', bygg: (b, _s, r) => byggSkog(b, r) }, // den röjda skogen, stubbarna och stigarna efter byns ålder och folk (steg 11.13.21)
@@ -232,7 +233,11 @@ export function byggFolk(b: State, r: VarldRad) {
     const barn = Math.min(n - b.people.length, Math.floor(rnd(b, 'vackt') * (VACKT.barnMax + 1)), Math.max(0, Math.floor(ka - VACKT.modersAlder)));
     for (let i = 0; i < barn; i++) ny(rnd(b, 'vackt') < 0.5 ? 'm' : 'k', mellan(b, 0, ka - VACKT.modersAlder), k, m);
   }
-  for (const p of b.people) if (!p.fastRoll || !Object.values(p.skill).some(v => v > 0)) { startSkills(b, p, ageOf(p, b.now)); startSmak(b, p); } // (den som kom med hela sin person kan redan det hen kan)
+  for (const p of b.people) {
+    const kom = !!p.fastRoll && Object.values(p.skill).some(v => v > 0); // den som kom med hela sin person kan redan det hen kan: slumptalen dras ändå, så att de andra får samma (steg 16.3.453)
+    startSkills(b, kom ? { ...p, skill: { ...p.skill } } : p, ageOf(p, b.now));
+    if (!kom) startSmak(b, p);
+  }
 }
 
 // kunskapen: varje teknik i raden kan en del av folket, fler ju lägre nivån och ju äldre man är, som i en by där man lärt av
@@ -243,6 +248,10 @@ export function byggKunskap(b: State, r: VarldRad) {
   const vuxen = (p: Person) => clamp((alder.get(p.id)! - VACKT.lar) / (VACKT.larVuxen - VACKT.lar), 0, 1);
   const tekn = r.tek.filter(id => TEK[id]).sort((a, c) => TEK[a].niva - TEK[c].niva || (a < c ? -1 : 1));
   const iByn = new Set(tekn);
+  // det en fast person redan kunde läggs till efteråt: kunskapen sprids som om ingen kunde något, så att samma rad ger samma spridning
+  // vid varje väckning (steg 16.3.453)
+  const kunde = folk.map(p => p.tek);
+  for (const p of folk) p.tek = undefined;
   for (const id of tekn) {
     const krav = TEK[id].krav.filter(k => iByn.has(k)); // det byn glömt som tekniken bygger på kan ingen (steg 16.1.109)
     const chans = VACKT.kunskap ** (TEK[id].niva - 1);
@@ -259,6 +268,7 @@ export function byggKunskap(b: State, r: VarldRad) {
       if (k) p.skill[k] = Math.max(p.skill[k] ?? 0, clamp((a - ALDER.skickFran) * VACKT.skickAr * (VACKT.skickBas + rnd(b, 'vackt')) * (p.pot.intelligens / 12), 0, 12));
     }
   }
+  folk.forEach((p, i) => { for (const id in kunde[i]) (p.tek ??= {})[id] = Math.max(p.tek[id] ?? 0, kunde[i]![id]); });
 }
 
 // platserna: varje vuxen minns en plats byn känner (radKanner i ort.ts) med chansen VACKT.ort, på radens nivå, utom att bara en
@@ -295,12 +305,28 @@ export function byggFardigt(b: State, h: Hus) {
     touch(b);
     workOn(b, p, bs[bs.length - 1], 3600);
   };
+  const fore = (b.stackar ?? []).map(a => ({ ...a, ...(a.ag ? { ag: { ...a.ag } } : {}) }));
   bygg();
   if (h.ut) bygg();
+  b.stackar = fore; // virket ur den gamla väggen blir inte liggande: byn har stått länge, och förråden är radens (steg 16.3.453)
   const inne = (b.stackar ?? []).filter(a => iHusRek(h, a.x, a.y));
   b.stackar = (b.stackar ?? []).filter(a => !inne.includes(a));
   for (const a of inne) put(b, a.k, a.n, a.ag, a.c);
   changed(b); h.barUt = undefined; touch(b);
+  urVagen(b);
+}
+// det som stod ute där huset byggdes har fått sitt mål (flyttUrVagen i stationer.ts): i en by som levt är det redan buret eller
+// uppbyggt på en ny plats när huset står. Finns ingen plats är stationen borta, och stallUt prövar den igen (steg 16.3.453)
+function urVagen(b: State) {
+  const undan = stationerOf(b).filter(t => (t.flytt?.skal ?? t.isar) === 'vagen');
+  if (!undan.length) return;
+  b.stationer = stationerOf(b).filter(t => !undan.includes(t));
+  b.byggV = (b.byggV ?? 0) + 1; touch(b);
+  for (const t of undan) {
+    const d: StationDef = STATIONER[t.k as StationSlag], at = stationSite(b, t.k, byggarenAv(b, d));
+    delete t.flytt; delete t.isar; delete t.isarVinst;
+    if (at) stallPa(b, t, at);
+  }
 }
 // hemmen: som i en riktig by har en familj (ett par med minst HUS.familjMin) ett eget familjehus, och alla andra sover i byns
 // sovsalar. Husen är av det material teknikerna ger, som när byn bygger själv (planeraHus i byggplan.ts). Utan väggar att bygga
@@ -332,30 +358,59 @@ function sovsalar(b: State) {
 }
 
 // de gemensamma husen och stationerna: varje station och möbel som någon i byn kan bygga står där en gång, den billigaste först,
-// tills materialet i dem är VACKT.stationer av radens rikedom. En station som står inne och inte får plats i något hus får en
-// verkstad, som när byn bygger själv (BYGGNADER.verkstad). Sedan byggs de gemensamma hus som byn vill ha efter det som står
+// tills materialet i dem är VACKT.stationer av radens rikedom (stallUt). Sedan byggs de gemensamma hus som byn vill ha efter det som står
 // (samlingshuset när scenen finns, hirdhuset runt dockan), med samma behov som i en by som bygger själv (byggGemensamma). Hemmen byggs efter, runt det som redan står. Det någon äger (kistor, pynt, bäddar),
 // djurens stationer och trons möbler hör till senare byggare
 const kostnad = (d: StationDef) => Object.entries(d.av).reduce((a, [m, n]) => a + n * grundvarde(m), 0);
 const gemensam = (d: StationDef) => !d.tro && !d.brasa && !d.vrak && !d.hage && !d.fahus && !d.sover && !d.golv && !d.pynt && !d.enda && !d.forvar?.privat;
+const GEMENSAMMA = () => (Object.keys(STATIONER) as StationSlag[]).filter(k => gemensam(STATIONER[k]));
 export function byggHus(b: State, r: VarldRad) {
-  let kvar = r.tal.rikedom * VACKT.stationer;
-  const slag = (Object.keys(STATIONER) as StationSlag[]).filter(k => gemensam(STATIONER[k])).sort((a, c) => kostnad(STATIONER[a]) - kostnad(STATIONER[c]) || (a < c ? -1 : 1));
+  stallUt(b, r);
+  byggGemensamma(b, 'husen');
+  fyllPlatser(b);
+}
+// de gemensamma stationerna som står färdiga i byn, också de som blivit en eld (härden, fältet hard)
+export function staende(b: State): MinnesStation[] {
+  const harda = GEMENSAMMA().filter(k => (STATIONER[k] as StationDef).hard);
+  return [
+    ...stationerOf(b).filter(t => isKlar(t) && !!STATIONER[t.k as StationSlag] && gemensam(STATIONER[t.k as StationSlag])).map(t => ({
+      k: t.k, x: t.x, y: t.y, ...(t.rot ? { rot: 1 as const } : {}), ...(t.inne ? { inne: 1 as const } : {}),
+      ...(t.delar?.length ? { delar: t.delar.map(q => ({ x: q.x, y: q.y, ...(q.rot ? { rot: 1 as const } : {}) })) } : {}), ...(t.q !== undefined ? { q: t.q } : {}),
+    })),
+    ...harda.flatMap(k => (b.eldar ?? []).filter(f => f.hearth === 'hard' && f.at).map(f => ({ k, x: f.at!.x, y: f.at!.y, ...(roofed(b, f.at!.x, f.at!.y) ? { inne: 1 as const } : {}) }))),
+  ];
+}
+stationsKrok.staende = staende;
+// slagen som inte står i byn och som någon kan bygga ställs ut, den billigaste först, så länge materialet i alla stationer ryms i
+// VACKT.stationer av radens rikedom. En station som står inne på den allmänna platsen (allmanInne) och inte får plats i något hus får en
+// verkstad, som när byn bygger själv (BYGGNADER.verkstad), och räcker den inte byggs den ut tills stationen får plats. En station med en egen
+// regel för platsen (vaggan i ett sovrum, hyllan på en full
+// hög) väntar på sitt rum: därför ställs det som saknas ut igen när hemmen står och när maten ligger i förrådet (steg 16.3.453)
+function stallUt(b: State, r: VarldRad) {
+  const star = staende(b), finns = new Set(star.map(t => t.k));
+  let kvar = r.tal.rikedom * VACKT.stationer - star.reduce((a, t) => a + kostnad(STATIONER[t.k as StationSlag]), 0);
+  const slag = GEMENSAMMA().filter(k => !finns.has(k)).sort((a, c) => kostnad(STATIONER[a]) - kostnad(STATIONER[c]) || (a < c ? -1 : 1));
   for (const k of slag) {
-    const d: StationDef = STATIONER[k], kr = kostnad(d);
-    const p = b.people.filter(q => kanTek(q, d)).sort((a, c) => a.id - c.id)[0];
+    const d: StationDef = STATIONER[k], kr = kostnad(d), p = byggarenAv(b, d);
     if (!p || kr > kvar) continue;
     let at = stationSite(b, k, p);
-    if (!at && d.inne && kanTimra(b)) { // en verkstad åt den
+    for (let n = 0; n < VACKT.verkstad && !at && allmanInne(k) && kanTimra(b); n++) { // en verkstad åt den
       const hus = planeraHus(b, 'verkstad', { v: HUS.verkstadAkut, plats: verkstadPlats(k) });
-      if (hus) { byggFardigt(b, hus); at = stationSite(b, k, p); }
+      if (!hus) break;
+      byggFardigt(b, hus); at = stationSite(b, k, p);
     }
     if (!at) continue;
     stallStation(b, p, k, at);
     kvar -= kr;
   }
-  byggGemensamma(b, 'husen');
-  fyllPlatser(b);
+}
+// den som ställer ut en station: den första som kan tekniken
+const byggarenAv = (b: State, d: StationDef) => b.people.filter(q => kanTek(q, d)).sort((a, c) => a.id - c.id)[0];
+// stationerna ur minnesbilden på sina platser, också när ingen längre kan bygga dem. Är platsen inte ledig ställs stationen ut som en ny (steg 16.3.453)
+function stallMinnets(b: State, l: MinnesStation[]) {
+  const plats = l.filter(m => STATIONER[m.k as StationSlag]).map(m => ({ m, k: m.k as StationSlag, p: byggarenAv(b, STATIONER[m.k as StationSlag]) ?? living(b)[0] })).filter(q => q.p);
+  const utan = plats.filter(({ m, k, p }) => { const { q: _q, ...t } = m; if (!stationRyms(b, { ...t, id: 0, kvar: 0 })) return true; stallStation(b, p, k, m, m); return false; });
+  for (const { m, k, p } of utan) { const at = stationSite(b, k, p); if (at) stallStation(b, p, k, at, { q: m.q }); }
 }
 // de gemensamma husen som prövas efter byggaren (fältet vack på raden i BYGGNADER, steg 16.3.360): vart och ett byggs när dess eget
 // behov (akut) finns och någon kan bygga väggen, som när byn bygger själv
@@ -393,17 +448,24 @@ function runtNyPlats(b: State, d: Byggnad, plan: () => Hus | undefined) {
   if (!h) { r.t.x = x; r.t.y = y; touch(b); }
   return h;
 }
-// stationen står färdig på platsen at, byggd av p: som när den byggs i byn (startStation och finishStation i stationer.ts)
-function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: number; rot?: 1 }) {
+// stationen står färdig på platsen at, byggd av p: som när den byggs i byn (startStation och finishStation i stationer.ts). En station ur
+// minnesbilden (minns) har sina delar och sin kvalitet kvar
+function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: number; rot?: 1 }, minns?: { delar?: Station['delar']; q?: number }) {
   const d: StationDef = STATIONER[k];
-  const t: State['stationer'] extends (infer U)[] | undefined ? U : never = { id: b.nextStation = (b.nextStation ?? 0) + 1, k, x: at.x, y: at.y, kvar: 0, klar: b.now };
-  if (at.rot) t.rot = 1;
-  if ('inne' in at) t.inne = 1;
-  const delar = delarIRum(b, k, at); if (delar) { t.delar = delar; horn(t); }
+  const t: Station = { id: b.nextStation = (b.nextStation ?? 0) + 1, k, x: at.x, y: at.y, kvar: 0, klar: b.now };
+  stallPa(b, t, at, minns?.delar?.map(q => ({ ...q })));
   if (d.agd) t.ag = p.id;
+  if (minns?.q !== undefined) t.q = minns.q;
+  else if (d.mobel) nyKvalitet(b, p, t, 0, d.namn.toLowerCase());
+}
+// stationen t ställs på platsen at, med delarna där de stod (delar) eller i rummet
+function stallPa(b: State, t: Station, at: { x: number; y: number; rot?: 1; inne?: 1 }, delar = delarIRum(b, t.k, at)) {
+  t.x = at.x; t.y = at.y; delete t.rot; delete t.inne; delete t.delar;
+  if (at.rot) t.rot = 1;
+  if (at.inne) t.inne = 1;
+  if (delar) { t.delar = delar; horn(t); }
   (b.stationer ??= []).push(t);
-  if (d.hard) nyEld(b, t, true);
-  if (d.mobel) nyKvalitet(b, p, t, 0, d.namn.toLowerCase());
+  if ((STATIONER[t.k as StationSlag] as StationDef).hard) nyEld(b, t, true);
   b.byggV = (b.byggV ?? 0) + 1;
   touch(b);
 }
@@ -460,6 +522,7 @@ export function byggForrad(b: State, r: VarldRad) {
   let matVarde = r.tal.rikedom - fore.hus - fore.forrad - fore.redskap; // det maten kan vara värd
   dra('mat', Math.floor(r.tal.mat - redan), () => 1, (l, kvar) => matVikt(l, k => (SAKER[k]!.haller ?? 10) / (sorter.get(matSort(k)) ?? 1), matVarde / kvar), (k, n) => { matVarde -= n * grundvarde(k); });
   iLagret(b); // det som ligger utanför lagret räknas inte i rikedomen, men förrådshuset som maten behöver gör det
+  stallUt(b, r); // hyllan, som står på en full hög i förrådshuset (steg 16.3.453)
   const d = rikedomDelar(b), kvar = Math.max(0, r.tal.rikedom - d.hus - d.forrad - d.redskap); // det som inte redan står i husen och maten
   for (const g of ovriga) dra(g, radSum > 0 ? kvar * (varor[g] ?? 0) / radSum : 0, grundvarde, () => () => 1);
   iLagret(b);
@@ -479,7 +542,13 @@ function iLagret(b: State) {
   }
   const a = BYGGNADER.forrad.akut(b);
   // byggaren lägger förrådshuset en gång; att det byggs ut eller får sällskap sker när byn lever, så att återbygget (steg 11.13.22) inte lägger ett nytt vid varje besök
-  if (a.v > 0 && !housesOf(b).some(h => h.fn === 'forrad') && kanTimra(b)) { const h = planeraHus(b, 'forrad', a); if (h) byggFardigt(b, h); }
+  if (a.v > 0 && !housesOf(b).some(h => h.fn === 'forrad') && kanTimra(b)) { 
+    const h = planeraHus(b, 'forrad', a);
+    if (!h) return;
+    byggFardigt(b, h);
+    const l = b.stackar ?? []; b.stackar = []; // förrådet bärs in i huset, som det ligger när byn väcks igen och huset redan står (steg 16.3.453)
+    for (const q of l) put(b, q.k, q.n, q.ag, q.c);
+  }
 }
 // testknappen Väck: den närmaste levande grannbyn till huvudbyn väcks, eller somnar om den redan är väckt
 export function vackTestNarmast(s: State): { ok: boolean; text: string } {
