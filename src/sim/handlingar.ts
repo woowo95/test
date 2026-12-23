@@ -503,10 +503,12 @@ const strandVy = (why = '') => /^Ser ut över /.test(why) ? `Sitter vid stranden
 type MalNyckel = keyof NonNullable<ActDef['mal']>;
 const malAv = (t: Task) => { const m = ACTS[t.act].mal; return !m ? undefined : t.tandmat ? m.tand : t.hamtar && t.hamtar in m ? m[t.hamtar as MalNyckel] : t.fron ? m.fron : t.sok ? m[t.sok === 'sten' ? 'sten' : 'flinta'] : undefined; };
 export const taskName = (t: Task) => malAv(t)?.namn || (hotNamnAv(t) ?? (t.act === 'strand' ? strandVy(t.why) : t.act === 'begrava' && t.phase === 'go' ? tillKroppen(t.why) : undefined)) || (t.act === 'forsok' && t.tool && forsokVad[t.tool] ? `Försöker komma på ${forsokVad[t.tool]}` : undefined) || (t.tool && (ACTS[t.act].redskap?.[t.tool]?.namn ?? ACTS[t.act].verktyg?.[t.tool])) || ACTS[t.act].namn;
+// bär uppgiften något den gett? Fylls i strid.ts (harUtbyte), som vet vilka skott redskapen skjuter
+export const utbyteKrok = { har: (t: Task) => t.carry > 0 || !!t.items };
 // undertexten (steg 3.10.3): det uppgiften är i just nu, kort, som i "Jagar: letar efter byte". Handlingens rad (under) först,
 // annars på väg dit, med material till bygget och hem med det som bärs. Jakten efter försöket (jakt.ts)
 export function underText(t: Task): string | undefined {
-  if (t.act === 'jakt') return t.phase === 'back' ? 'bär hem bytet' : t.phase === 'go' && t.leta === 'grupp' ? 'går mot hararna' : t.phase === 'do' && (t.smyg || t.kast) ? 'smyger på byte' : 'letar efter byte';
+  if (t.act === 'jakt') return t.phase === 'back' ? utbyteKrok.har(t) ? 'bär hem bytet' : 'går hem' : t.phase === 'go' && t.leta === 'grupp' ? 'går mot hararna' : t.phase === 'do' && (t.smyg || t.kast) ? 'smyger på byte' : 'letar efter byte';
   const rd = ACTS[t.act].runda;
   // rundan (steg 4.5.6.1), också när man letar stenar och flinta (steg 4.5.6.3)
   if (rd && t.phase === 'do') { const m = malAv(t); return m ? t.hopp ? m.leta : m.plock : t.sok ? t.hopp ? 'letar efter stenar och flinta' : 'letar bland stenarna' : t.hopp ? rd.leta : rd.plock; }

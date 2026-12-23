@@ -1,5 +1,5 @@
 import { tranaKlar, tranaSteg, tranaTakt } from './trana';
-import { vanaBleknar } from './strid';
+import { harUtbyte, vanaBleknar } from './strid';
 import { bokadeVapen } from './vakt';
 import { hirdDygn } from './hird';
 import { SKATT, skattDygn, skattRegister } from './skatt';
@@ -59,7 +59,7 @@ import { harReceptVatten, redskapIHanden, taReceptVatten, tidyTools } from './ag
 import { kvEffekt } from './kvalitet';
 import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
 import { needLadder, noticeTheft, stole, takeMaterial, getable, ataPortion, brukTimme } from './behov';
-import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, bordSlag, carryKind, fetchSpot, helaIBordan, isCarrying, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, harTillHands, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
+import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, bordSlag, carryKind, fetchSpot, helaIBordan, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, harTillHands, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
 import { FOOD, SAKER, bransleSlag, isFood, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
@@ -1684,7 +1684,7 @@ const dragHem = (s: State, tk: Task, ut: number) => ut < -RUNDA.hem || tk.until 
 // jägaren med ett byte i bördan väljer som samlaren (rundaRutaIn, steg 16.3.432): hem när bördan är full (workStep) eller när det drar
 // hem, och annars jagar hen vidare. Svarar true när hen går hem
 jaktKrok.hem = (s, p, tk) => {
-  if (!isCarrying(tk)) return false;
+  if (!harUtbyte(tk)) return false; // skotten hen tog med sig är inget byte
   if (tk.styckTill && tk.styckTill > s.now || fullBorda(s, p, tk)) return true; // den som styckar gör det klart först
   if (!dragHem(s, tk, drag(s, p, tk).ut)) return false;
   tk.until = s.now;
@@ -1975,7 +1975,7 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
   ova(s, p, sk, dtSec / HOUR_S * STEG.ovningArbete * learn * vidMentor * (STEG.ovningBas + stat(p, 'intelligens', now) / 20));
   // arbetet sker i turer: när de fria händerna är fulla (också fiskarens, v548a) bärs det hem, sedan fortsätter man. Någon fast
   // tid för en tur finns inte (steg 6.1.10): arbetet slutar annars när det är slut (tk.until) eller när något går före (val.ts)
-  const full = fullBorda(s, p, tk), has = isCarrying(tk);
+  const full = fullBorda(s, p, tk), has = harUtbyte(tk); // det som bara togs med till arbetet (skotten) bärs inte hem i en tur
   // platsen är tom: arbetet (jakten) slutar. Samlandet går på rundan, som själv går vidare. Jägaren som redan gått vidare för att leta (jakt.ts) fortsätter
   if (tomt && tk.phase === 'do' && !runda && !(tk.smyg || tk.kast)) tk.until = now;
   if (full && has && !(tk.styckTill && tk.styckTill > now)) { // den som styckar ett djur gör det klart först (styckning.ts)

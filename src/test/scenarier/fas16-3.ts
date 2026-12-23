@@ -9630,11 +9630,11 @@ SCENARIER.jaktmal = {
 };
 
 SCENARIER.jakthem = {
-  text: 'Steg 16.3.432: jägaren går hem med bytet som andra som samlat. Med ett byte i bördan jagar hen vidare om det finns plats och tid, och går annars hem: hen står aldrig stilla utan uppgift, och bytet ligger i förrådet när passet är slut',
+  text: 'Steg 16.3.432: jägaren går hem med bytet som andra som samlat. Med ett byte i bördan jagar hen vidare om det finns plats och tid, och går annars hem: hen står aldrig stilla utan uppgift, och bytet ligger i förrådet när passet är slut. Pilarna och slungans stenar är inget byte: den som bara bär dem jagar',
   kor: () => {
     const iForradet = (s: SIM.State, k: string) => SIM.stacksOf(s).reduce((a, q) => a + (q.k === k && SIM.isStored(s, q.x, q.y) ? q.n : 0), 0), dt = 2;
     // en jägare ensam i byn seed på en plats med harar, från morgonen: ett pass i timmar timmar med redskapet
-    const pass = (seed: number, timmar: number, redskap: string | undefined) => {
+    const SKOTT = 6, pass = (seed: number, timmar: number, redskap: string | undefined) => {
       const s = SIM.createState(seed, START); klockan(s, 9);
       const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q))!;
       s.people = [p]; p.skill.jakt = 12; s.stackar = []; SIM.touch(s); tandEld(s); // tomma lager, så att bytet får plats
@@ -9642,6 +9642,9 @@ SCENARIER.jakthem = {
       const hare = SIM.djurOf(s, s.now, []).sort((a, b) => avst(a, m) - avst(b, m)).find(d => smygPlats(s, d, 7)); if (!hare) return undefined;
       const fore = iForradet(s, 'vilt'), fore2 = iForradet(s, 'fagel'), tk: SIM.Task = { ...jaktFran(s, p, redskap, hare), until: s.now + timmar * SIM.HOUR, why: 'test', dark: !SIM.isLight(s.now) };
       Object.assign(p, smygPlats(s, hare, 7)); p.task = tk;
+      const skott = redskap && SIM.vapnetsAmmo(redskap); // skotten hen tog med sig ur förrådet (HAMTAS.jakt)
+      if (skott) { SIM.put(s, skott, SKOTT); tk.ag = { [skott]: SIM.use(s, p, skott, SKOTT, true) }; tk.items = { [skott]: SKOTT }; }
+      let smog = false, tomhant = 0;
       let still = 0, stillMest = 0, vilt = 0, fagel = 0, hem = 0, mest = 0, full = 0, fullMest = 0;
       for (let i = 0; i < (timmar + 1) * 3600 / dt && p.task === tk; i++) {
         Object.assign(p, { hunger: 0.9, rest: 0.9, torst: 0.9, social: 0.9, toa: 0.9, warm: 0.9, health: 1 });
@@ -9649,19 +9652,20 @@ SCENARIER.jakthem = {
         if (p.task !== tk) break;
         if (tk.carry > bar0) { vilt += tk.carry - bar0; mest = Math.max(mest, tk.carry); }
         if ((tk.items?.fagel ?? 0) > fag0) fagel += (tk.items!.fagel ?? 0) - fag0;
-        const bar = SIM.isCarrying(tk);
-        if ((tk.phase as string) === 'back' && fas !== 'back') hem++;
+        const bar = SIM.harUtbyte(tk);
+        if (!bar && (tk.smyg || tk.kast)) smog = true; // jagar utan byte
+        if ((tk.phase as string) === 'back' && fas !== 'back') { if (bar) hem++; else if (tk.until - s.now > SIM.MIN || !smog) tomhant++; }
         // stilla utan uppgift: på platsen med ett byte, utan att smyga, kasta, hämta, vänta efter ett kast eller stycka
         still = bar && tk.phase === 'do' && !tk.smyg && !tk.kast && !(tk.styckTill && tk.styckTill > s.now) && avst(p, { x, y }) < 1e-6 ? still + (s.now - t0) / SIM.SEC : 0;
         stillMest = Math.max(stillMest, still);
         full = bar && tk.phase === 'do' && SIM.fullBorda(s, p, tk) && !tk.kast && !tk.styckTill ? full + (s.now - t0) / SIM.SEC : 0; fullMest = Math.max(fullMest, full); // kvar på platsen utan plats för mer
       }
-      return { stillMest, vilt, fagel, hem, mest, fullMest, klar: p.task !== tk, fore, fore2, vilt1: iForradet(s, 'vilt'), fagel1: iForradet(s, 'fagel') };
+      return { smog, tomhant, stillMest, vilt, fagel, hem, mest, fullMest, klar: p.task !== tk, fore, fore2, vilt1: iForradet(s, 'vilt'), fagel1: iForradet(s, 'fagel') };
     };
     type Pass = NonNullable<ReturnType<typeof pass>>;
     SIM.SLAGHINDER.push(() => SIM.KLOCKA.slag); // jägaren är ensam: korta slag, som när andra är nära, så att varje ögonblick syns
     const byar = [1, 2, 3, 4, 5, 6, 7, 8], alla = (timmar: number, redskap: string | undefined) => byar.map(b => pass(b, timmar, redskap)).filter((r): r is Pass => !!r && r.vilt + r.fagel > 0);
-    const sten = alla(3, undefined), spjut = alla(3, 'flintspjut'), samtliga = [...sten, ...spjut]; SIM.SLAGHINDER.pop();
+    const sten = alla(3, undefined), spjut = alla(3, 'flintspjut'), bage = alla(3, 'bage'), slunga = alla(3, 'slunga'), skyttar = [...bage, ...slunga], samtliga = [...sten, ...spjut, ...skyttar]; SIM.SLAGHINDER.pop();
     const visa = (l: Pass[]) => l.map(r => `${r.vilt / SIM.KANIN} harar${r.fagel ? ` och ${r.fagel} fåglar` : ''} på ${r.hem} turer`).join(', ');
     const fler = sten.filter(r => r.mest > SIM.KANIN);
     // samma fråga som i spelet, i samma läge: jägaren med en hare i bördan och plats för en till, mitt på dagen
@@ -9672,7 +9676,19 @@ SCENARIER.jakthem = {
       const tk: SIM.Task = { act: 'jakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + kvar * SIM.MIN, carry: SIM.KANIN }; p.task = tk;
       return SIM.fullBorda(s, p, tk) ? 'full' : SIM.jaktKrok.hem(s, p, tk) ? 'hem' : 'jagar';
     }), utvilad = gar(0.9, 60), trott = gar(0.1, 60), sent = gar(0.9, 1);
+    // skytten i samma läge: med skotten i händerna och utan byte är inget att gå hem med, och det första djuret får alltid plats
+    const skytt = (v: string, byte: boolean) => { // byte = en hare i bördan
+      const s = SIM.createState(6, START); klockan(s, 11); s.vargar = [];
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q))!, hare = SIM.djurOf(s, s.now, []).find(d => smygPlats(s, d, 7))!;
+      const tk: SIM.Task = { ...jaktFran(s, p, v, hare), items: { [SIM.vapnetsAmmo(v)!]: SKOTT }, carry: byte ? SIM.KANIN : 0 };
+      Object.assign(p, smygPlats(s, hare, 7), { hunger: 0.9, rest: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = tk;
+      const ryms = Object.values(SIM.DJUR).filter(a => ['vilt', 'fagel', 'radjur', 'vildsvin'].includes(a.sak)).every(a => SIM.rymsDjuret(s, p, tk, a.sak, a.mat)), hem = SIM.jaktKrok.hem(s, p, tk), full = SIM.fullBorda(s, p, tk);
+      const borjar = !hem && SIM.jaktForsok(s, p, tk) >= 0 && !!(tk.smyg || tk.kast);
+      return { ryms, hem, full, borjar };
+    }, utanByte = ['bage', 'slunga'].map(v => skytt(v, false)), medByte = skytt('bage', true);
     return [
+      [`jägaren med skotten i händerna och inget byte jagar (pilbågen och slungan: ${utanByte.map(q => `${q.hem ? 'går hem' : 'stannar'}, ${q.borjar ? 'smyger' : 'smyger inte'}, ${q.ryms ? 'allt byte får plats' : 'allt byte får inte plats'}`).join('; ')}), och bågskytten med en hare och fulla händer går hem (${medByte.hem})`, utanByte.every(q => !q.hem && q.ryms && q.borjar) && medByte.full && medByte.hem],
+      [`skyttar med byten: ${bage.length} med båge (${visa(bage)}) och ${slunga.length} med slunga (${visa(slunga)}); de smyger på djur utan byte och går inte hem tomhänta (${skyttar.map(r => r.tomhant).join(', ')})`, bage.length >= 3 && slunga.length >= 3 && skyttar.every(r => r.smog && !r.tomhant && r.hem >= 1)],
       [`jägare med byten: ${sten.length} med stenar (${visa(sten)}) och ${spjut.length} med spjut (${visa(spjut)})`, sten.length >= 4 && spjut.length >= 4],
       [`med ett byte står hen aldrig stilla utan uppgift (som längst ${Math.round(Math.max(...samtliga.map(r => r.stillMest)))} sekunder)`, samtliga.every(r => r.stillMest <= SIM.KLOCKA.slag)],
       [`bytet ligger i förrådet när passet är slut (${samtliga.map(r => `${r.vilt1 - r.fore}/${r.vilt}`).join(', ')} fällt vilt)`, samtliga.every(r => r.klar && r.vilt1 - r.fore === r.vilt && r.fagel1 - r.fore2 === r.fagel)],

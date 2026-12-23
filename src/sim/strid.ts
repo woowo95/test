@@ -76,6 +76,7 @@ import { vapenKrok } from './vapenkrok';
 import { handelse, smaka, smakAv, vittnen } from './rykten';
 import { upplev } from './uppvaxt';
 import { GRANNAR4, HOUR, T } from './typer';
+import { ACTS, utbyteKrok } from './handlingar';
 import { UTRUSTNING, handerMed, harBalte, paSig, paSigVikt } from './utrustning';
 import { PLAGG, kladAv } from './klader';
 import { amountOf, laggPaRutan } from './lager';
@@ -86,7 +87,7 @@ import { viktOf } from './saker';
 import { allaTing, ownedBy, toolsOf, wearTool } from './agande';
 import { getMap } from './karta';
 import { groundOf, markslag, tileOf } from './mark';
-import type { Person, State } from './typer';
+import type { Act, Person, State, Task } from './typer';
 import { notis } from './notiser';
 
 // ---------- balanstal (regel 8) ----------
@@ -1768,6 +1769,16 @@ const ammoSlag = (am: string) => am === 'pilar' ? Object.keys(PILSLAG) : [am];
 const bastaSlag = (har: (k: string) => number, am: string) => ammoSlag(am).filter(k => har(k) >= 1).sort((a, b) => (PILSLAG[b]?.() ?? 0) - (PILSLAG[a]?.() ?? 0))[0];
 export const bastaBurna = (p: Person, am: string) => bastaSlag(k => burna(p, k), am);
 export const bastaIForradet = (s: State, am: string) => bastaSlag(k => amountOf(s, k), am);
+// skotten som handlingens redskap skjuter (redskap i ACTS): pilarna och slungans stenar på jakten. De är med för att användas
+const SKOTT = new Map<Act, Set<string>>();
+export function handlingensSkott(act: Act): Set<string> {
+  let r = SKOTT.get(act);
+  if (!r) SKOTT.set(act, r = new Set(Object.keys(ACTS[act].redskap ?? {}).flatMap(v => { const am = vapnetsAmmo(v); return am ? ammoSlag(am) : []; })));
+  return r;
+}
+// bär uppgiften något som arbetet gett (bytet, det samlade)? Skotten hen tog med sig räknas inte (steg 16.3.432)
+export const harUtbyte = (t: Task) => t.carry > 0 || Object.keys(t.items ?? {}).some(k => t.items![k] > 0 && !handlingensSkott(t.act).has(k));
+utbyteKrok.har = harUtbyte;
 export const vapnetsAmmo = (v: string) => (VAP as Record<string, { kast?: { ammo?: string } }>)[v]?.kast?.ammo;
 // bågen utan pilar och slungan utan stenar skjuter inte (steg 8.7.6): har p med sig det vapnet skjuter med? En gäst har sina egna
 export const ammoHar = (p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am); };
