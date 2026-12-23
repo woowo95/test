@@ -35,7 +35,6 @@ v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarie
 
 Kvar röda, och varför:
 - tekniktimmar: Björn svarade på kortet b16-3-190 att steget 16.3.190 bockas av och att de röda teknikerna får egna steg. Provchatten mäter om vilka de är.
-- hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 
 - Björn sa ja i orkesterns chatt den 23 december kl. 16.13 till sex prov, och bara dem: marknadsliv, projekt (kylan), troutifran, klinplan och profetsyn får ändras, och hyllautanplanka får vara rött också när v548 publiceras, eftersom det hör till fasens Balans.
