@@ -151,7 +151,7 @@ import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudH
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
 import { LARM, handelse, larma } from './rykten';
-import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, vardFramme, vardKlar, vardMal, vardMedan } from './halsa';
+import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, farorPaVagen, vardFramme, vardKlar, vardMal, vardMedan } from './halsa';
 import { bordPlats, iBorda, fullBorda, rymsPaTuren, rymsTurMer, kladVarme, klaAvKlar, klaPaKlar, rustaKlar, ersattRedskap, ryms, slitRygg, stepKlader } from './utrustning';
 import { dragdjurBredvid, fartI, fordonI, rymsI } from './fordon';
 import { KLADER, NAKEN_PLATS, PLAGG, kladAv } from './klader';
@@ -1153,9 +1153,10 @@ const sida = (p: Person, f: number) => (((p.id * 37) % 7) - 3) * f / 3;
 const vagar = fragMinne<{ key: string; m: Map<number, number[] | null> }>();
 // vägarna som räknats under de fyra timmarna följer med till arbetaren, så att den går samma väg som sidan hade gått (steg 12.1.248)
 TIMMINNEN.vagar = { ut: s => { const c = vagar.get(s); return c && { key: c.key, m: [...c.m] }; }, in: (s, v) => { const o = v as { key: string; m: [number, number[] | null][] }; vagar.set(s, { key: o.key, m: new Map(o.m) }); } };
-function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: number, x1: number, y1: number) {
+function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: number, x1: number, y1: number, runt?: Uint8Array) {
   // under en brand ändras vägarna med elden (steg 9.2.136): de räknas om varje gång, och den som är instängd går ut genom elden
   const is = isKost(s); // över sjöns is när den ligger (steg 12.1.209)
+  if (runt) { stationRutor(s); const v = findPath(g, x0, y0, x1, y1, false, is, runt); if (v) return v; } // runt faran hen vet om (steg 16.3.485): farorna flyttar sig, så vägen sparas inte
   if (g.brand) { stationRutor(s); return findPath(g, x0, y0, x1, y1, false, is) ?? findPath(g, x0, y0, x1, y1, true, is); } // stänger elden in en, går man ut genom den
   const key = `${Math.floor(s.now / (4 * HOUR))},${s.byggV ?? 0},${isNiva(s)}`;
   let c = vagar.get(s);
@@ -1212,11 +1213,11 @@ export function walk(s: State, p: Person, tk: Task, left: number) { // exportera
   let nk = vagNycklar.get(tk);
   const x1 = tk.fackla?.x ?? tk.tx, y1 = tk.fackla?.y ?? tk.ty;
   if (!nk || nk.x !== x1 || nk.y !== y1 || nk.v !== bv) vagNycklar.set(tk, nk = { x: x1, y: y1, v: bv, key: `${x1.toFixed(2)},${y1.toFixed(2)},${bv}` }); // en ny vägg kan stänga vägen
-  const key = nk.key;
+  const fara = farorPaVagen(s, p), key = fara ? `${nk.key}|${fara.nyckel}` : nk.key; // vägen går runt faran hen väntat på avstånd från, och söks om när den flyttar sig (steg 16.3.485)
   if (tk.pk !== key) {
     tk.pk = key;
     const m = malFor(s, p, tk); tk.mx = m.x; tk.my = m.y;
-    const v = pathFor(s, g, p.x, p.y, m.x, m.y);
+    const v = pathFor(s, g, p.x, p.y, m.x, m.y, fara?.rutor());
     if (!v && tk.fackla) { facklaSlut(s, p, tk); return { used: Math.min(left, BIT), framme: false }; } // facklan eller elden går inte att nå: hen går utan (steg 16.3.206)
     // målet går inte att nå (en ö, ett förråd bakom en översvämning): man lägger ner det man bär och väljer något annat. Bara
     // den som själv är avskuren från lägret går rakt över. Den som bär en skadad eller vatten till någon går inte ifrån det

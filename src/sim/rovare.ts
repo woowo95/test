@@ -549,7 +549,7 @@ hotKrok.plats = (s, p, x, y) => {
   return h;
 };
 // rövarna p vet om som står och inte är på flykt (steg 16.3.485): den som ligger eller kryper hotar ingen
-FARLIGA.rovare = (s, p) => !p.larm?.rovare ? [] : rovarFlockar(s).filter(f => f.gor !== 'flyr' && harLarm(s, p, f)).flatMap(f => rovarna(s, f)).filter(r => !gr(r).flytt && r.died === undefined && kanGa(r)).map(r => ({ x: r.x, y: r.y, namn: 'rövarna' }));
+FARLIGA.rovare = (s, p) => !p.larm?.rovare ? [] : rovarFlockar(s).filter(f => f.gor !== 'flyr' && harLarm(s, p, f)).flatMap(f => rovarna(s, f)).filter(r => !gr(r).flytt && r.died === undefined && kanGa(r)).map(r => ({ x: r.x, y: r.y, namn: 'rövarna', anfall: ROVARE.moter }));
 // den som gömt sig, och den som vårdar sig själv (steg 15.1.60), väljer om när faran på platsen har vuxit mycket sedan hen valde den
 // (steg 15.1.58): gänget har kommit dit
 function farligPlats(s: State, folk: Person[]) {
@@ -1573,8 +1573,9 @@ gastKrok.spara = (s, r, t) => spara(s, r, t ?? s.now);
 gastKrok.upptagen = r => !!ROVARHANDLINGAR[r.gast?.gor as RovarGor]?.upptagen; // mitt i något annat när hen blir anfallen (steg B.30)
 gastKrok.ger = (s, r, avsikt) => { if (avsikt === 'kuva' && rovarFlockar(s).some(f => f.folk.includes(r.id))) geUpp(s, r); }; // (inte besökaren som slåss för byn, steg 16.3.359)
 // rövarens avsikt i striden och det som står på spel kommer ur gängets skäl (SKAL i rader.ts, steg B.23 och B.24)
-// och hämnden riktar sig mot den de söker (steg 8.8.5), också för den som kommer till striden senare (steg 16.3.376)
-gastKrok.kampe = (s, r, e) => { const fl = rovarFlockar(s); if (!fl.some(q => q.folk.includes(r.id))) return undefined; const f = fl.find(q => q.id === e.flock); return { ...skalIStriden(f?.skal), ...(f?.mal !== undefined ? { jagar: f.mal } : {}) }; };
+// och hämnden riktar sig mot den de söker (steg 8.8.5), också för den som kommer till striden senare (steg 16.3.376).
+// anfall: så nära anfaller de den som inte slåss (steg 16.3.485)
+gastKrok.kampe = (s, r, e) => { const fl = rovarFlockar(s); if (!fl.some(q => q.folk.includes(r.id))) return undefined; const f = fl.find(q => q.id === e.flock); return { ...skalIStriden(f?.skal), anfall: ROVARE.moter, ...(f?.mal !== undefined ? { jagar: f.mal } : {}) }; };
 // rövare och bybor som kan nå varandra under ett slag, plus synhållet: då går byn i korta steg (FAROR i efterstrid.ts, kanNa i klocka.ts)
 // (ett gäng längre bort, också ett som byn vet om eller som anfaller, ger vanliga slag: larmet och budbäraren går på dem, steg 16.3.383)
 FAROR.push(s => rovarFlockar(s).some(f => rovarna(s, f).some(r => living(s).some(q => kanNa(avst(q, r), GANG.fart, GANG.fart)))));
