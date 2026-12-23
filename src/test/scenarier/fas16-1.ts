@@ -948,6 +948,7 @@ SCENARIER.nattsomn = {
     // vad de vuxna i byarna väljer på natten: var och en 100 gånger, medan de andra gör det de gjorde (också byns vakter).
     // Arbetet i byn går före fritiden också på natten (steg 16.1.4), så andelen räknas av valen på fritiden, där sömnen vägs
     // (FRITID), utan handlingarna som också är arbete (hantverk i ACTS): på en byggare syns inte om bygget är fritid eller arbete
+    // Gränsen nedan gäller alltså en del av valen: av alla val, med arbetet, var det 35 % som lade sig klockan 01 mot 0 % i skymningen
     const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt).filter(x => !SIM.ACTS[x].hantverk));
     const PROV = 100, pct = (x: number) => `${Math.round(x * 100)} %`;
     const andelSover = (h: number, rest: number, somn: number) => {
