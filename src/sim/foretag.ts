@@ -254,24 +254,34 @@ export function bastaUtok(s: State): Utok | undefined {
   }
   return bast;
 }
+// det företaget heter efter ägarens namn: varan den väntas sälja mest av i en affär (steg 15.1.96: Hildulfs krukor), annars sortNamn
+const sortEfter = (verk: readonly string[], vantat: Record<string, number> | undefined) => {
+  const mest = verk.length === 1 && VERKSAMHETER[verk[0]!]?.hylla ? Object.entries(vantat ?? {}).filter(([q]) => q.startsWith(verk[0] + ':')).sort((a, b) => b[1] - a[1])[0] : undefined;
+  return mest && mest[1] > 0 ? varuOrd(mest[0].slice(verk[0]!.length + 1)) : sortNamn(verk).toLowerCase();
+};
+// Företaget heter efter sina verksamheter (steg 16.3.236). Har de ändrats från fore så att en kombination blivit hel eller brutits,
+// eller den första är en annan, får företaget och dess hus det nya namnet: Hildulfs servering blir Hildulfs taverna och tvärtom.
+// Ger slutet på loggraden: ", och heter nu Hildulfs taverna", eller en tom sträng
+export function namnEfterVerk(s: State, f: Foretag, fore: readonly string[]): string {
+  const kom = kombinationAv(f.verk), gammal = f.namn;
+  if (kom === kombinationAv(fore) && (kom || f.verk[0] === fore[0])) return '';
+  f.namn = `${agNamn(s, f.ag)} ${sortEfter(f.verk, f.vantat)}`;
+  const h = f.hus !== undefined ? husById(s, f.hus) : undefined;
+  if (h) h.namn = f.namn;
+  return f.namn === gammal ? '' : `, och heter nu ${f.ag > BYN ? f.namn : f.namn[0]!.toLowerCase() + f.namn.slice(1)}`;
+}
 export function utoka(s: State, f: Foretag, verk: string[]) {
   f.vantat = { ...f.vantat, ...vantas(s, f.ag, verk) };
-  const fore = kombinationAv(f.verk), gammal = f.namn;
+  const fore = f.verk, gammal = f.namn;
   f.verk = [...f.verk, ...verk];
   for (const v of verk) (f.verkT ??= {})[v] = s.now; // verksamhetens provtid börjar nu (steg 16.3.303)
   count(s, 'foretagUtok'); for (const v of verk) count(s, 'foretagUtok_' + v);
   const p = foretagare(s, f.ag);
-  // en kombination som blivit hel ger företaget sitt namn (steg 16.3.236): Hildulfs servering blir Hildulfs taverna
-  const hel = kombinationAv(f.verk);
-  if (hel && hel !== fore) f.namn = `${agNamn(s, f.ag)} ${hel.namn.toLowerCase()}`;
-  log(s, `${gammal} tog upp något nytt: ${verk.map(v => VERKSAMHETER[v].namn.toLowerCase()).join(' och ')}${f.namn !== gammal ? `, och heter nu ${f.ag > BYN ? f.namn : f.namn[0]!.toLowerCase() + f.namn.slice(1)}` : ''}.`, 'world', p ? [p.id] : []);
+  log(s, `${gammal} tog upp något nytt: ${verk.map(v => VERKSAMHETER[v].namn.toLowerCase()).join(' och ')}${namnEfterVerk(s, f, fore)}.`, 'world', p ? [p.id] : []);
 }
 export function starta(s: State, ag: number, verk: string[]): Foretag {
   const vantat = vantas(s, ag, verk); // innan företaget finns: det drar inte av från sig självt
-  // en affär heter efter varan den väntas sälja mest av (steg 15.1.96): Hildulfs krukor
-  const mest = verk.length === 1 && VERKSAMHETER[verk[0]!]?.hylla ? Object.entries(vantat).filter(([q]) => q.startsWith(verk[0] + ':')).sort((a, b) => b[1] - a[1])[0] : undefined;
-  const sort = mest && mest[1] > 0 ? varuOrd(mest[0].slice(verk[0]!.length + 1)) : sortNamn(verk).toLowerCase();
-  const f: Foretag = { id: (s.nextForetag = (s.nextForetag ?? 0) + 1), ag, verk, namn: `${agNamn(s, ag)} ${sort}`, t: s.now, vantat };
+  const f: Foretag = { id: (s.nextForetag = (s.nextForetag ?? 0) + 1), ag, verk, namn: `${agNamn(s, ag)} ${sortEfter(verk, vantat)}`, t: s.now, vantat };
   (s.foretag ??= []).push(f);
   count(s, 'foretagStart'); for (const v of verk) count(s, 'foretagStart_' + v);
   const p = foretagare(s, ag);

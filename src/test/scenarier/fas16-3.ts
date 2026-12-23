@@ -6717,7 +6717,7 @@ SCENARIER.serveringstyrka = {
 
 // steg 16.3.236: kombinationerna av verksamheter står i ett register, och par som delar en rumstyp startas tillsammans
 SCENARIER.kombination = {
-  text: 'Steg 16.3.236: kombinationerna av verksamheter är rader i KOMBINATIONER. sortNamn ger Taverna ur registret, en by där både stall och djurhandel efterfrågas startar dem tillsammans när det ger mer än vart för sig, och en servering som tar upp dryck byter namn till taverna',
+  text: 'Steg 16.3.236: kombinationerna av verksamheter är rader i KOMBINATIONER. sortNamn ger Taverna ur registret, en by där både stall och djurhandel efterfrågas startar dem tillsammans när det ger mer än vart för sig, en servering som tar upp dryck byter namn till taverna, och en taverna som slutar med dryck heter servering igen. Huset får företagets namn',
   kor: () => {
     const PAR = ['stall', 'djurhandel'], K = SIM.KOMBINATIONER;
     // en by med ett nattlogi som drar gäster från vänliga grannbyar (en del av dem rider), och där byn själv har foder och fler får än den
@@ -6747,6 +6747,15 @@ SCENARIER.kombination = {
       return { ut, X, logg: s.log.some(l => l.text.includes(`och heter nu ${f.namn}.`)), agare: X.startsWith(p.name) };
     };
     const n1 = namn('servering', 'dryck', 'stall'), n2 = namn('dryck', 'servering'), n3 = namn('servering', 'stall');
+    // huset heter som företaget när kombinationen blir hel, och båda får namnet efter det som är kvar när den bryts
+    const kvar = (forst: string, till: string, bort: string) => {
+      const { s, f, h } = foretagBy([forst]), X = f.namn.slice(0, -SIM.sortNamn([forst]).length); h.namn = f.namn;
+      SIM.utoka(s, f, [till]); const hel = [f.namn, h.namn], visas = SIM.husVisas(s, h);
+      SIM.taBortVerk(s, f, bort);
+      return { X, hel, visas, bruten: [f.namn, h.namn], logg: s.log.some(l => l.text.includes(`${hel[0]} slutade med`) && l.text.includes(`och heter nu ${f.namn}.`)) };
+    };
+    const k1 = kvar('servering', 'dryck', 'dryck'), k2 = kvar('servering', 'dryck', 'servering'), k3 = kvar('servering', 'stall', 'stall'), k4 = kvar('servering', 'stall', 'servering');
+    const heter = (n: string[], vill: string) => n.every(q => q === vill);
     // en rad till i registret räcker för ett nytt namn
     const utanRad = SIM.sortNamn(PAR); K.prov = { namn: 'Prov', delar: PAR }; let medRad = ''; try { medRad = SIM.sortNamn([...PAR].reverse()); } finally { delete K.prov; }
     const rum = SIM.delarRum().map(q => q.join('+'));
@@ -6759,6 +6768,9 @@ SCENARIER.kombination = {
       [`utan gäster som rider startas djurhandeln för sig (${text(baraDjur)})`, baraDjur.kunder[0] === 0 && baraDjur.ny?.verk.join() === 'djurhandel'],
       [`${n1.X}${n1.ut.join(' → ')}: namnet byts när drycken läggs till, står i loggen (${n1.logg}) och behålls sedan`, n1.agare && n1.ut.join() === 'servering,taverna,taverna' && n1.logg],
       [`den andra vägen också (${n2.ut.join(' → ')}), men inte utan en kombination (${n3.ut.join(' → ')})`, n2.ut.join() === 'dryck,taverna' && n3.ut.join() === 'servering,servering' && !n3.logg],
+      [`huset heter som företaget när drycken läggs till (${k1.hel.join(' och ')}, husfliken ${k1.visas})`, heter(k1.hel, `${k1.X}taverna`) && k1.visas === `${k1.X}taverna`],
+      [`tavernan som slutar med dryck: företaget och huset heter ${k1.bruten.join(' och ')}, och med servering ${k2.bruten.join(' och ')}`, heter(k1.bruten, `${k1.X}servering`) && k1.logg && heter(k2.bruten, `${k2.X}dryck`) && k2.logg],
+      [`utan en kombination följer namnet den första verksamheten (utan stallet ${k3.bruten.join(' och ')}, utan serveringen ${k4.bruten.join(' och ')})`, heter(k3.bruten, `${k3.X}servering`) && !k3.logg && heter(k4.bruten, `${k4.X}stall`) && k4.logg],
     ] as [string, boolean][];
   },
 };
