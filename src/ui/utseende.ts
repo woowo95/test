@@ -7,7 +7,7 @@ import { FARGER, type FargId, gastTingOf, gastVapen, infStadium, blodSteg, ALDER
 import type { Person, State } from '../sim';
 import { KARNA } from '../portrattkarna';
 import { stridAnsikte } from './stridansikte';
-import { s as visad, uppgiftVid } from './lage';
+import { hem, hemifran, s as visad, uppgiftVid } from './lage';
 
 // en person i karaktärsskaparens form (skapare.js): kön, ålder, en del per sort, färgerna, humöret och det man bär
 export interface Skapad {
@@ -37,6 +37,7 @@ export const glomArv = () => ARV.clear();
 // arvet: personens delar och färger (det som inte ändras under livet). Ett barn får dem från föräldrarna; den som saknar
 // föräldrar i byn får dem slumpade
 export function drag(s: State, p: Person, djup = 0): Skapad {
+  const hemma = hemifran(s, p); if (hemma) return drag(hem!, hemma, djup); // besökaren ser ut som hemma (steg 16.3.390)
   const k = s.seed + ':' + p.id;
   let d = ARV.get(k);
   if (!d) {

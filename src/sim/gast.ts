@@ -18,7 +18,7 @@ import { KLOCKA, SLAGHINDER } from './klocka';
 // `personKampe`) läser båda listorna (`allaTing`). `gastVapen` och `gastTingOf` ger det en gäst bär, och `gastTingBort`
 // låter den döde tappa det hen höll i.
 import type { Person, State, Stat, Skill } from './typer';
-import { HANT_SKILLS, STATS, SKILLS } from './typer';
+import { HANT_SKILLS, STATS, SKILLS, inMap } from './typer';
 import { hash3 } from './slump';
 import { klanTatKrok } from './tatkrok';
 import { EGENSKAP, count, nyPerson } from './folk';
@@ -157,6 +157,8 @@ export function gastAvvapna(s: State, p: Person) {
 }
 // lever gästen och är kvar på kartan
 export const gastLever = (p: Person) => !!p.gast && p.died === undefined && p.left === undefined;
+// syns gästen på kartan: hen lever, är inte ute ur kartan och står på en ruta (steg 16.3.390, ui/gaster.ts)
+export const gastPaKartan = (p: Person) => gastLever(p) && p.ute === undefined && inMap(p.x, p.y);
 export const gasterNu = (s: State, sort?: GastSort) => s.people.filter(p => gastLever(p) && (!sort || p.gast!.sort === sort));
 export const gastAv = (s: State, id: number) => s.people.find(p => p.id === id && p.gast);
 // handlaren som person: namnet, hemmet, klanen, platsen och färdigheten Handel står där

@@ -351,18 +351,18 @@ vidNyBy.push(() => { forra.clear(); simForra.clear(); });
 // gar = om hen går (garNu i ui/stalle.ts), ur simuleringen och aldrig ur platserna i bilden; gästerna utan den frågan går när
 // platsen de fått från simuleringen (gaster.ts) flyttat sig. Steget per bildruta är bildSteg i ui/stalle.ts (steg 12.1.257)
 const riktning = (id: number, x: number, y: number, gar?: boolean): Rikt => bildSteg(forra, id, x, y, gar).rikt;
-// gästerna: handlaren som en person (steg 8.1.8) och rövarna (steg 6.6.12), figurer ur skaparen som byborna (ui/utseende.ts), som går, slåss med sitt vapen mot
-// den de slår och ligger när de fallit. Arga i striden och rädda på flykten
+// gästerna (gaster.ts), en figur för var och en som är på kartan (steg 16.3.390): figurer ur skaparen som byborna (ui/utseende.ts), som går, slåss med sitt vapen mot
+// den de slår och ligger när de fallit, sover eller inte kan gå, som byborna. Arga i striden och rädda på flykten
 // markeringen runt den valda försvinner när man markerar något annat (steg 6.8.12): då är en ruta för det andra öppen
 const markeradNu = () => ui.tab === undefined || ui.tab === 'person' ? ui.selected : undefined;
 // bytet rövaren bär syns på figuren (steg 10.2.28): det hen har mest av, vid handen
 const bytesIkoner = new Ikoner(figurLayer, true, true);
-function ritaRovarna(skugga: PIXI.Graphics) {
+function ritaGasterna(skugga: PIXI.Graphics) {
   bytesIkoner.start();
   for (const g of gaster()) {
     // i striden på kartan (steg 10.1.14): kämpen är personen, och armen gör slagets rörelse just när ett slag sker (ui/stridbild.ts)
     const gp = s.people.find(q => q.id === g.id && q.gast), kk = gp && kartKampe(s, gp), sl = kk ? slagAv(g.id, ui.nu) : undefined;
-    const r = g.rovare, sk = kk ? { k: kk.k, mot: sl?.mot ?? kk.mot } : undefined, ligger = !!kk?.ligger, x = g.x * TS, y = g.y * TS;
+    const r = g.rovare, sk = kk ? { k: kk.k, mot: sl?.mot ?? kk.mot } : undefined, ligger = !!kk?.ligger || !kanGa(g.p) || !!g.p.gast?.sover, x = g.x * TS, y = g.y * TS;
     let rikt = riktning(g.id, g.x, g.y);
     const strid = sk && !ligger ? STRIDBILD[sk.k.vapen as string] ?? STRIDBILD.hand : undefined, ab = strid ? arbetsBild(strid, kk ? (sl ? Math.min(3, Math.floor(sl.andel * 4)) : 0) : slag() - g.id) : undefined;
     if (sk?.mot) rikt = sk.mot.x < g.x ? 'vast' : 'sida';
@@ -370,7 +370,7 @@ function ritaRovarna(skugga: PIXI.Graphics) {
     const ben: Ben = ab ? ab.ben : steg ? steg[0] : 'sta', arm: Arm = ab ? ab.arm : steg ? steg[1] : 'hanga';
     const humor = (gp && stridAnsikte(s, gp, gp.gast?.gor)) ?? (sk ? 'arg' : 'lugn'); // var och ens egen handling (steg 10.2.95)
     const sp = figurAv(g.id);
-    sp.texture = figurTex(r ? rovarSkapad(s, r, humor) : g.sort === 'Främling' ? skapad(s, g.p) : handlarSkapad(s, g.namn, g.sex, s.people.find(q => q.id === g.id && q.gast)), { rikt, ben, arm, ligga: ligger }, g.id === markeradNu());
+    sp.texture = figurTex(r ? rovarSkapad(s, r, humor) : g.dragen ? handlarSkapad(s, g.namn, g.sex, g.p) : utseendeAv(g.p).q, { rikt, ben, arm, ligga: ligger }, g.id === markeradNu());
     const w = sp.texture.width, h = sp.texture.height;
     if (ligger) sp.position.set(x - w / 2, y - h / 2);
     else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), y + 5 * 0.9 - h + 1);
@@ -517,7 +517,7 @@ export function drawPeople(t: number) {
     }
   }
   symbolRutor.length = 0; // bildens symboler och bubblor räknas från början
-  ritaRovarna(skugga);
+  ritaGasterna(skugga);
   for (const [id, sp] of figurer) if (!sedd.has(id)) { sp.destroy(); figurer.delete(id); }
   // pågående samtal och symboler
   const flash = new Map<number, string>();

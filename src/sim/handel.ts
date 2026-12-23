@@ -573,18 +573,21 @@ export function karavanLagret(h: Handlare) {
     platser: (h.folj ?? []).map((_, i) => { const v = i / Math.max(1, folk - 1) * Math.PI * 2; return { x: x + Math.cos(v) * 0.9, y: y + Math.sin(v) * 0.6 }; }),
   };
 }
-// följet går in bakom ledaren till lägret, sitter där medan hen väntar och handlar, och går ut när hen gått förbi lägret
-function foljeSteg(s: State, h: Handlare) {
-  const l = karavanLagret(h); if (!l) return;
-  const vag = (fran: { x: number; y: number }, till: { x: number; y: number }, t0: number) => { const d = Math.hypot(till.x - fran.x, till.y - fran.y) || 1, f = clamp((s.now - t0) / (d / handlarFart(h) * SEC), 0, 1); return { x: fran.x + (till.x - fran.x) * f, y: fran.y + (till.y - fran.y) * f }; };
-  h.folj!.forEach((id, i) => {
-    const p = s.people.find(q => q.id === id && q.gast && q.died === undefined); if (!p) return;
-    const plats = l.platser[i], bakom = (i + 1) * 0.6 * SEC / handlarFart(h) * 1.6;
-    const q = h.fas === 'kommer' ? vag(h.ut, plats, h.fran.t + bakom)
+// var den i följet med id är vid tiden t: hen går in bakom ledaren till lägret, sitter där medan ledaren väntar och handlar, och går
+// ut när ledaren gått förbi lägret. Bilden frågar samma sak med sin tid (ui/gaster.ts), som handlarPlats
+export function foljePlats(h: Handlare, id: number, t: number) {
+  const i = h.folj?.indexOf(id) ?? -1, l = i < 0 ? undefined : karavanLagret(h); if (!l) return undefined;
+  const vag = (fran: { x: number; y: number }, till: { x: number; y: number }, t0: number) => { const d = Math.hypot(till.x - fran.x, till.y - fran.y) || 1, f = clamp((t - t0) / (d / handlarFart(h) * SEC), 0, 1); return { x: fran.x + (till.x - fran.x) * f, y: fran.y + (till.y - fran.y) * f }; };
+  const plats = l.platser[i], bakom = (i + 1) * 0.6 * SEC / handlarFart(h) * 1.6;
+  return h.fas === 'kommer' ? vag(h.ut, plats, h.fran.t + bakom)
       : h.fas === 'gar' ? vag(plats, h.ut, h.fran.t + Math.hypot(h.lager!.x - h.fran.x, h.lager!.y - h.fran.y) / handlarFart(h) * SEC + bakom)
       : plats;
-    p.x = q.x; p.y = q.y;
-  });
+}
+function foljeSteg(s: State, h: Handlare) {
+  for (const id of h.folj!) {
+    const p = s.people.find(q => q.id === id && q.gast && q.died === undefined), q = p && foljePlats(h, id, s.now);
+    if (p && q) { p.x = q.x; p.y = q.y; }
+  }
 }
 // följet lämnar kartan: när ledaren gått ut, dött eller gått hem
 function foljetGar(s: State, h: Handlare) {

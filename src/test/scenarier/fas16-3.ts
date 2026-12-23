@@ -24,13 +24,17 @@ import { stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { FARGER, MORKARE, PALETT } from '../../palett';
-import { nyBild, setByn, ui } from '../../ui/lage';
+import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
 import { NATT_FRAG, nattPalett } from '../../ui/natt';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, STOCKHOLM } from './hjalp';
 import { utanHandelser } from './fas15-11';
+import { grannby, handlarenKommer } from './fas11';
+import { gaster } from '../../ui/gaster';
+import { person } from '../../ui/flikar/person';
+import { skyltFolk } from '../../ui/namnskyltar';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -7248,6 +7252,71 @@ SCENARIER.markeradkrona = {
     } finally { ui.tab = undefined; ui.sak = ''; ui.stationId = -1; ui.faltId = -1; ui.faltRuta = -1; }
     const kod = readFileSync(new URL('../../ui/tona.ts', import.meta.url), 'utf8');
     ut.push(['bilden ger samma lista till tonaTrad', /tonaTrad\(pt, naraPlatser\(nara, djurSynliga\(\)\), W, H, valtTrad\(\)\)/.test(kod)]);
+    return ut;
+  },
+};
+
+// Steg 16.3.390: varje gäst på kartan har en figur, ett namn och en sida (GASTER i ui/gaster.ts)
+SCENARIER.gastfigur = {
+  text: 'Följet, fången och besökaren syns på kartan (16.3.390): en by med en karavan, en fånge och en besökare ger en gäst i gaster() för var och en, med namn, plats och det hen gör, och varje levande gäst på kartan har en rad. Den som dött, är ute ur kartan eller står utanför den har ingen. Personsidan öppnas för var och en, följet syns där det går och sitter, fången har sina egna rader, och besökaren i en väckt by har samma ansikte och familj som hemma',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length && !x.handlare && !x.people.some(p => p.gast && p.died === undefined))), vl = s.varld!;
+    // karavanen genom spelets egen väg in
+    const rad = SIM.klanerOf(s).map(k => k.rad).find(nr => nr !== undefined && vl.rader!.some(r => r.nr === nr))!, r = vl.rader!.find(x => x.nr === rad)!;
+    r.tal.folk = 80; r.tal.rikedom = 100000; r.tek = [...new Set([...r.tek, 'ryggsack', 'vagn'])];
+    handlarenKommer(s, rad, SIM.packaRad(r, () => 0.5, () => 100000, 'vagn', 'oxe'));
+    const h = s.handlare!, folje = SIM.gasterNu(s, 'folje');
+    // fången: en rövare som ger upp
+    const [v] = vuxna(s), rov = SIM.rovarna(s, rovarGang(s, 2, { x: v.x + 3, y: v.y }));
+    SIM.geUpp(s, rov[0]);
+    const fange = SIM.gasterNu(s, 'fange')[0];
+    const ny = (sort: SIM.GastSort, namn: string) => { const p = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn, sex: 'k', fodd: s.now - 30 * SIM.DAY, rad: { sort, fas: 'kommer', hemRad: rad }, x: v.x, y: v.y, nyckel: 7000 + namn.length }); s.people.push(p); return p; };
+    const besok = ny('besok', 'Besa');
+    setByn(s);
+    const lista = () => gaster(s.now), i = (p: SIM.Person) => lista().find(g => g.id === p.id);
+    const vid = (p: SIM.Person) => { const g = i(p); return !!g && g.namn === p.name && Math.hypot(g.x - p.x, g.y - p.y) < 0.01 && !!g.gor && SIM.inMap(g.x, g.y); };
+    const ut: [string, boolean][] = [];
+    ut.push([`karavanens följe är gäster på kartan (${folje.length} i följet, ${folje.filter(vid).length} i listan)`, folje.length > 0 && folje.every(vid)]);
+    ut.push([`fången (${i(fange)?.gor}) och besökaren (${i(besok)?.gor}) är gäster på kartan med namn och plats`, vid(fange) && vid(besok) && i(fange)!.sort === 'Fånge' && i(besok)!.sort === 'Besökare' && i(besok)!.fran === SIM.byPlats(vl, rad)?.namn]);
+    // följet syns där det går, också mellan slagen, och sitter sedan i lägret
+    const pa = (t: number) => folje.map(p => gaster(t).find(g => g.id === p.id)!).map(g => Math.hypot(g.x - h.lager!.x, g.y - h.lager!.y));
+    const t1 = h.fran.t + 60 * SIM.SEC, n1 = pa(t1), n2 = pa(t1 + 1000);
+    h.fas = 'handlar'; h.gar = s.now + 10 * SIM.HOUR; h.affar = undefined; h.ko = []; SIM.handelSteg(s, 2); nyBild();
+    ut.push([`följet närmar sig lägret i bilden mellan två slag, och sitter där när ledaren handlar (${i(folje[0])?.gor})`, n1.every((d, j) => n2[j] < d) && pa(s.now).every(d => d < 2) && folje.every(vid)]);
+    // varje sort har en rad, och varje levande gäst på kartan finns i listan
+    for (const sort of Object.keys(SIM.GASTSORTER) as SIM.GastSort[]) if (!SIM.gasterNu(s, sort).length) ny(sort, `Ny${sort}`);
+    const levande = s.people.filter(p => p.gast && p.died === undefined && p.left === undefined), l = lista();
+    ut.push([`varje levande gäst på kartan har en rad, alla ${new Set(levande.map(p => p.gast!.sort)).size} sorterna (${l.length} av ${levande.length})`, new Set(levande.map(p => p.gast!.sort)).size === Object.keys(SIM.GASTSORTER).length && l.length === levande.length && levande.every(p => i(p)?.p === p && !!i(p)!.gor && !!i(p)!.liv)]);
+    const namn = new Set(skyltFolk(s).map(p => p.id));
+    ut.push(['och var och en kan ha sin namnskylt', l.every(g => namn.has(g.id))]);
+    // sidan öppnas för var och en
+    const sida = (p: SIM.Person) => { ui.selected = p.id; ui.personDel = 'om'; const x = person.html(); ui.selected = undefined; return x; };
+    ut.push(['personsidan öppnas för varje gäst, med namnet och sorten', levande.every(p => { const x = sida(p); return x.includes(p.name) && x.includes(i(p)!.sort) && !x.includes('lämnat byn'); })]);
+    fange.fange = { hus: 1, t: s.now - 2 * SIM.DAY, varfor: 'Tagen till fånga i en strid med rövare' };
+    ut.push(['fångens sida säger hur länge hen suttit inne, och följets vem det följer', /Fånge<\/dt><dd[^>]*>2 dygn/.test(sida(fange)) && new RegExp(`Följer</dt><dd[^>]*>${SIM.hp(s, h).name}`).test(sida(folje[0]))]);
+    // den som inte är på kartan ritas inte
+    besok.ute = s.now; const ute = !i(besok); besok.ute = undefined;
+    const x0 = besok.x; besok.x = -1; const utanfor = !i(besok); besok.x = x0;
+    const ater = !!i(besok); besok.died = s.now;
+    ut.push(['den som är ute ur kartan, står utanför den eller har dött har ingen figur', ute && utanfor && ater && !i(besok)]);
+    // den som burits syns där hen lagts ner och inte där vägen slutade
+    fange.gast!.spar = [s.now - 5000, 3, 3]; ut.push(['fången som burits syns där hen är', vid(fange)]);
+
+    // besökarna i en väckt by är huvudbyns egna: samma ansikte och familj som hemma
+    const b = SIM.cloneState(testBy(3)), mal = grannby(b.varld!, SIM.byPlats(b.varld!, b.varld!.huvud!)!, 0), bv = SIM.vackTest(b, mal.by!)!;
+    const res = vuxna(b).find(p => SIM.childrenOf(b, p).length || p.partner !== undefined)!, sl = SIM.nyttSallskap(b, res, mal.nr, 'handel')!;
+    sl.skede = 'framme'; sl.framme = b.now; setByn(b);
+    const hemma0 = JSON.stringify(skapad(b, res).del.nasa) + skapad(b, res).har, slakt = [b.people.find(p => p.id === res.partner)?.name, ...SIM.childrenOf(b, res).map(p => p.name)].filter(n => n !== undefined);
+    SIM.gaBort(b, res); SIM.besokIn(b, sl);
+    try {
+      gaIn(bv);
+      const g = gaster(bv.now).find(q => q.namn === res.name);
+      ut.push([`besökaren i den väckta byn syns där hen är och är från huvudbyn (${g?.fran})`, !!g && g.sort === 'Besökare' && g.x === g.p.x && g.y === g.p.y && g.fran === SIM.bynsNamn(b)]);
+      ut.push([`hen har samma ansikte som hemma och sin egen familj (${slakt.join(', ')})`, !!g && JSON.stringify(skapad(bv, g.p).del.nasa) + skapad(bv, g.p).har === hemma0 && slakt.length > 0 && slakt.every(n => g.liv.familj.some(f => f.namn === n))]);
+      ui.selected = g?.id; ui.personDel = 'om'; const x = person.html();
+      ut.push(['och sidan visar familjen hemma, ingen ur byn hen besöker', slakt.every(n => x.includes(n!)) && !/class="famp/.test(x)]);
+    } finally { ui.selected = undefined; gaHem(); }
     return ut;
   },
 };
