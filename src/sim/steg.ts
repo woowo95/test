@@ -68,7 +68,7 @@ import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi'
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom, helaSaker } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, fireWant, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, fireWant, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -147,7 +147,7 @@ import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudH
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
 import { LARM, handelse, larma } from './rykten';
-import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, vardKlar, vardMal, vardTid } from './halsa';
+import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, vardFramme, vardKlar, vardMal, vardMedan } from './halsa';
 import { bordPlats, iBorda, fullBorda, rymsPaTuren, rymsTurMer, kladVarme, klaAvKlar, klaPaKlar, rustaKlar, ersattRedskap, ryms, slitRygg, stepKlader } from './utrustning';
 import { dragdjurBredvid, fartI, fordonI, rymsI } from './fordon';
 import { KLADER, NAKEN_PLATS, PLAGG, kladAv } from './klader';
@@ -157,7 +157,7 @@ import { stepPynt } from './pynt';
 import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
 import { startStation, tillbehorDef, baraFramme, baraKlar, isarKlar, slappStation, stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
-import { forbrukTimme, forradAv, materialBuffert, materialTak, tandSlag, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
+import { forbrukTimme, forradAv, materialBuffert, materialTak, overTaket, tandBuffert, tandSlag, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
 import { notis } from './notiser';
 import { kokadI, stepKrukor } from './kruka';
 import { ar_vatska, karRymmer, fyllLampa, fyllVatska, karSomBlirLedig, krukSaknas, krukSlag, ledigFor, taVatskaFran, teFaktor, vatskaAv, type VatskaId } from './vatskor';
@@ -323,7 +323,7 @@ Object.assign(START, {
   uppsatt: () => UPPSATT.min * MIN, // en uppsatt fackla (ljus.ts)
   dorr: (_s, _p, t) => (dorrDef(t.tool)?.min ?? 0) * MIN, // en dörr i en öppning (bygg.ts)
   tillbehor: (_s, _p, t) => (tillbehorDef(t.tool ?? '')?.min ?? 0) * MIN, // ett tillbehör till en möbel (stationer.ts)
-  varda: (s, p, t) => vardTid(s, p, t) * MIN, // vården (halsa.ts)
+  varda: vardFramme, // vården, eller väntan på avstånd tills faran är borta (halsa.ts)
   vatten: (s, p, t) => { const hm = halMin(s, p, t.tx, t.ty), tid = TORST.fyllSek * SEC + hm * MIN; halVakt.lyss?.(t, hm); halGjort(s, p, t.tx, t.ty); return tid; }, // kärlet fylls (torst.ts), med hålet i isen (is.ts)
   falla: (s, _p, t) => { const i = tileOf(t.tx, t.ty); return Math.max(0, fallTid(s, i) / redskapTal('falla', t.tool).fart - (s.halvfallt?.[i] ?? 0)); }, // järnyxan fäller fortare (steg 12.2.6)
 } satisfies Partial<Record<Act, (s: State, p: Person, t: Task) => number | undefined>>);
@@ -349,6 +349,7 @@ fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // t
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
 for (const a of UTBROTT_ACTS) if (ACTS[a].foljer) START[a] = utbrottFramme; // framme hos den hen slår: slaget landar (humor.ts, steg 16.3.186)
 MEDAN.iselen = iselenSteg; // barnet i bärselen (steg 13.2.3)
+MEDAN.varda = vardMedan; // kommer en fara nära den skadade väntar hen på avstånd (halsa.ts)
 MEDAN.buren = burenSteg; // den som bärs hem väntar så länge någon bär hen
 // att dricka (torst.ts): en gång när man kommit fram, och törsten hålls släckt så länge man dricker
 for (const act of DRICKA_ACTS) MEDAN[act] = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; drick(s, p, t); } else p.torst = 1; };
@@ -1281,7 +1282,9 @@ function hemMedLast(s: State, p: Person, tk: Task) {
 // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt
 function passetKlart(s: State, p: Person, tk: Task) {
   const r = tk.res;
-  if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now)) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
+  // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, eller när det turen hämtar nått sitt tak, också om passet har tid kvar
+  const racker = tk.tandmat ? !tinderShort(s) : !!tk.hamtar && overTaket(s, tk.hamtar);
+  if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now) && !racker) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
   else p.task = undefined;
 }
 // framme vid målet: vid förrådet, vid bygget, hemma med bördan eller på platsen där arbetet görs
@@ -1858,7 +1861,8 @@ function strackaFran(s: State, p: Person, tk: Task, x0: number, y0: number, r: n
   return ut;
 }
 // det av turens mål som ryms och fattas i förrådet, annars allt av det som ryms (tandPaRutan i eld.ts)
-const tandFattas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => { const r = mal.filter(k => rymsTill(s, p, tk, k, 1)), f = r.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : r; };
+// Den som hämtar tändmaterial till elden tar bara det som fattas (tandBuffert): räcker grenarna men inte höet tar hen hö
+const tandFattas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => { const r = mal.filter(k => rymsTill(s, p, tk, k, 1) && (!tk.tandmat || amountOf(s, k) < tandBuffert(s, k))), f = r.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : r; };
 // den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det. Inte de rutor hen nyss
 // gått (tk.sett), och varje ruta längre utanför byns område kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
 // hö och kvistar finns överallt, så rundan går runt på platsen och drar hemåt i stället för rakt bort (steg 12.1.38)
