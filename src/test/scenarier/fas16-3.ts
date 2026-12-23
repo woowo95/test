@@ -6709,7 +6709,7 @@ SCENARIER.strakstubbe = {
     const medBygg = spot();
 
     g.trees[dorr] = 1; g.trees[trad] = 1; satt(s, stubbe);
-    const fallt: number[] = []; let gravd = -1, tim = 0;
+    const fallt: number[] = [], gravda = s.stat?.stubbarGravda ?? 0; let gravd = -1, tim = 0;
     for (; tim < 5 * 24 && (gravd < 0 || fallt.length < 2); tim++) kor(s, 1, () => {
       for (const i of [trad, dorr]) if (g.trees[i] < SIM.FOREST && !fallt.includes(i)) fallt.push(i);
       if (gravd < 0 && !SIM.stubbeOn(s, stubbe % W, Math.floor(stubbe / W))) gravd = tim + 1;
@@ -6719,7 +6719,7 @@ SCENARIER.strakstubbe = {
       ['av två stubbar i stråken grävs den framför dörren först', medDorr === dorr],
       ['en stubbe som stoppar ett bygge går före dem', bygg !== undefined && medBygg === bygg],
       [`trädet framför dörren fälls först (${fallt.map(i => i === dorr ? 'dörren' : 'stråket').join(', ') || 'inget'})`, fallt[0] === dorr],
-      [`stubben är bortgrävd inom 5 dygn (${gravd < 0 ? 'nej' : `efter ${gravd} timmar`}; ${s.stat?.stubbarGravda ?? 0} grävda sedan byn grundades)`, gravd > 0],
+      [`stubben är bortgrävd inom 5 dygn (${gravd < 0 ? 'nej' : `efter ${gravd} timmar`}; ${(s.stat?.stubbarGravda ?? 0) - gravda} grävda)`, gravd > 0 && (s.stat?.stubbarGravda ?? 0) > gravda],
     ];
   },
 };
