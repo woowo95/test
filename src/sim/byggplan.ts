@@ -1251,8 +1251,9 @@ function stationerUt(s: State, h: Hus, fn?: Fn): Station[] {
 const flyttKostnad = (s: State, h: Hus, fn?: Fn) => stationerUt(s, h, fn).reduce((k, t) => k + receptKostnad(stationDef(t.k)!) * PLAN.bytFlytt, 0);
 // golvrutorna behovet huset fyller skulle sakna utan huset (steg 16.3.469): husets rad i BYGGNADER (akut) tillfrågas om byn som den
 // blir när huset har funktionen fn, eller är rivet (utan fn), med stationerna som inte får stå kvar borta. Platsen som då saknas
-// räknas gånger hur akut det är. Ett behov som gäller en annan ägare eller ett annat hus fyller inte huset. Frågan ställs om en
-// kopia av byn med samma mark och egna cacher, så att byn själv inte ändras
+// räknas gånger hur akut det är. Frågan gäller husets ägare (hus i akut), så att en annans större behov inte skymmer, och ett behov
+// som gäller en annan ägare eller ett annat hus fyller inte huset. Frågan ställs om en kopia av byn med samma mark och egna
+// cacher, så att byn själv inte ändras
 export function behovUtanHus(s: State, h: Hus, fn?: Fn): number {
   const akut = fnOf(h).akut;
   if (!akut) return 0;
@@ -1262,7 +1263,7 @@ export function behovUtanHus(s: State, h: Hus, fn?: Fn): number {
     : { ...s, stationer, hus: housesOf(s).filter(q => q !== h), byggen: bitsOf(s).filter(q => q.hus !== h.id), lagren: zonesOf(s).filter(z => z.hus !== h.id) };
   if (fn) delaRutnat(s, utan); else gridOf(s); // samma väggar när huset står kvar
   delaMark(s, utan); delaUttag(s, utan);
-  const a = akut(utan);
+  const a = akut(utan, h);
   if (a.v <= 0 || a.hus !== undefined || (a.ag === undefined ? h.ag !== undefined : !familjOf(s, h.ag).some(q => q.id === a.ag))) return 0;
   return rutorFor({ fn: fnId(h), a, sc: 0 }, a.plats) * a.v;
 }
