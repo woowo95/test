@@ -5,7 +5,7 @@ import { husIMening } from './ord';
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Flocken själv står i rovare.ts.
-import { MIN, Person, State, W } from './typer';
+import { MIN, Person, SEC, State, W } from './typer';
 import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
@@ -27,8 +27,7 @@ import { tingOf } from './agande';
 import { heligtTingNamn } from './kyrka';
 import { grundvarde } from './varde';
 import { vaderNu } from './vader';
-import { Bit, bitsOf, housesOf, roomAt } from './byggnad';
-import { DORRAR, dorrDef } from './byggnad';
+import { Bit, bitsOf, dorrDef, gridOf, housesOf, roomAt, touch } from './byggnad';
 import { tand } from './brand';
 import { bynsNamn } from './bynamn';
 
@@ -45,6 +44,7 @@ export const RADER = balans('rader', {
   storStrid: 4, // en räd med minst så här många anfallare är en stor strid, som stannar ikappräkningen (steg 8.8.9)
   krigiskFran: 70, // heligt krig: klanens tro står över så här åt Krigisk
   dorrMin: 20, dorrYxa: 8, dorrBom: 2, // så många minuter det tar att hugga sönder en stängd trädörr, med yxa, och gånger detta om den är bommad (steg 8.9.1)
+  dorrNara: 1.8, // den som hugger står intill dörren, på rutan framför den eller snett framför: högst så här många rutor från den (steg 16.3.377)
   tandaChans: 0.2, tandaInst: -60, // att tända ett hus (steg 8.9.3): chans och hur illa klanen ska tycka om byn
 });
 export type RadSkal = 'plundra' | 'hamnd' | 'heligt';
@@ -173,36 +173,100 @@ export const overtygelse = (s: State, f: Rovarflock, p: Person) => f.skal !== 'h
 // saker i farten (steg 8.8.3): den som flyr griper en sak hen passerar om ingen försvarare är nära
 export function iFarten(s: State, r: Person, dtSec: number) {
   if (r.gast!.bar || !chance(s, RADER.ifarten, dtSec, 'rovare')) return;
-  const a = (s.stackar ?? []).find(q => Math.hypot(q.x - r.x, q.y - r.y) <= 1 && q.n >= 1 && !living(s).some(p => ageOf(p, s.now) >= ALDER.vuxen && Math.hypot(p.x - q.x, p.y - q.y) <= 2));
+  const a = (s.stackar ?? []).find(q => Math.hypot(q.x - r.x, q.y - r.y) <= 1 && q.n >= 1 && !dorrMellan(s, r, { x: q.x + 0.5, y: q.y + 0.5 }) && !living(s).some(p => ageOf(p, s.now) >= ALDER.vuxen && Math.hypot(p.x - q.x, p.y - q.y) <= 2));
   if (a) { addTo(s, a.k, -1); r.gast!.bar = { [a.k]: 1 }; count(s, 'ifarten'); }
 }
 // ---------- dörrarna mot anfallare (system 8.9) ----------
-// plundrare går hellre till ett öppet hus eller förrådet (steg 8.9.2): en stängd trädörr huggs bara sönder om inget annat finns att ta, eller för att
-// komma åt den hämnden gäller. Det tar tid, fortare med yxa och långsammare om den är bommad, och det larmar byn
-const stangdDorrBit = (s: State) => bitsOf(s).find(b => b.dorr && (DORRAR as Record<string, { stanger?: boolean }>)[b.dorr]?.stanger);
+// En stängd dörr (stanger i DORRAR) är ett hinder för den som anfaller (steg 16.3.377): det som ligger bakom den nås först när dörren är
+// sönderhuggen. Det tar tid, fortare med yxa och långsammare om den är bommad, och det larmar byn. Tiden räknas in när rövaren väljer vad hen
+// vill ta (taPlats och nastaHog i rovare.ts), så att det som ligger ute och i öppna hus oftast går före
 // en dörr är bommad när någon är inne i huset (steg 8.9.1): de som är inne bommar den. Att hålla emot dörren kommer i 11.4.18
 export const bommad = (s: State, b: Bit) => b.hus !== undefined && (!!dorrDef(b.dorr)?.last /* den låsta dörren också när huset är tomt (steg 12.5.6) */ || living(s).some(q => roomAt(s, q.x, q.y)?.hus === b.hus));
-// mal = dörren till huset där den de söker är (hämnden, letaSteg i rovare.ts); annars en stängd dörr när det inte finns något ute
-export function huggDorr(s: State, f: Rovarflock, folk: Person[], mal?: Bit) {
-  const d = f.hugger;
-  if (d) {
-    if (s.now < d.till) return true;
-    const b = bitsOf(s).find(q => q.id === d.bit);
-    if (b) { b.dorr = undefined; count(s, 'dorr_sonder'); log(s, 'Anfallarna högg sönder en dörr.', 'world'); }
-    f.hugger = undefined;
-    return false;
+// Delarna av kartan som hänger ihop utan att gå genom en stängd dörr: utomhus (UTE) och rummen, där rum med en öppning mellan sig är en del.
+// dorrar = de stängda dörrarna med delarna på var sida. undefined när ingen dörr är stängd
+const UTE = -1;
+interface Dorrkarta { dorrar: { b: Bit; i: number; a: number; c: number }[]; del: Map<number, number> /* golvrutan -> delen */; bort: Map<number, Map<number, number>> /* delen -> hur många dörrar det är dit från de andra */ }
+const dorrkartor = new WeakMap<State, { t: number; v: number; k?: Dorrkarta }>();
+function dorrkarta(s: State): Dorrkarta | undefined {
+  const m = dorrkartor.get(s), v = s.byggV ?? 0;
+  if (m && m.t === s.now && m.v === v) return m.k;
+  const opp = bitsOf(s).filter(b => b.k === 'oppning'), stangd = (b: Bit) => !!dorrDef(b.dorr)?.stanger;
+  let k: Dorrkarta | undefined;
+  if (opp.some(stangd)) {
+    const rum = gridOf(s).rooms, vid = new Map<number, number[]>(opp.map(b => [b.y * W + b.x, []])), far = new Map<number, number>([[UTE, UTE], ...rum.map((r): [number, number] => [r.id, r.id])]);
+    for (const r of rum) for (const i of r.walls) vid.get(i)?.push(r.id);
+    const rot = (x: number): number => { while (far.get(x)! !== x) x = far.get(x)!; return x; };
+    const sidor = (b: Bit) => { const l = vid.get(b.y * W + b.x)!; return l.length > 1 ? l : [...l, UTE]; }; // en öppning till ett enda rum leder ut
+    for (const b of opp) if (!stangd(b)) { const l = sidor(b); for (const x of l) { const p = rot(l[0]!), q = rot(x); if (p !== q) far.set(Math.max(p, q), Math.min(p, q)); } } // UTE är minst och blir alltid roten
+    k = { dorrar: opp.filter(stangd).map(b => { const l = sidor(b); return { b, i: b.y * W + b.x, a: rot(l[0]!), c: rot(l[1] ?? l[0]!) }; }).filter(d => d.a !== d.c), del: new Map(rum.flatMap(r => (r.golv ?? r.tiles).map((i): [number, number] => [i, rot(r.id)]))), bort: new Map() };
   }
-  const vill = !!mal || !SAK_LIST.some(k => SAKER[k]!.redskap ? tingOf(s).some(q => q.k === k && q.bar === undefined && q.hos === undefined && q.lass === undefined) : amountOf(s, k) >= 1); // inget ute att ta
-  if (!vill) return false;
-  const b = mal ?? stangdDorrBit(s);
-  if (!b) return false;
-  const yxa = f.folk.some(id => (s.gastTing ?? []).some(t => t.agare === id && iSlag(t.k, 'yxa'))) /* en yxa bland det de bär (steg 10.1.8) */, bom = bommad(s, b) ? RADER.dorrBom : 1;
-  f.hugger = { bit: b.id, till: s.now + (yxa ? RADER.dorrYxa : RADER.dorrMin) * bom * MIN };
-  count(s, bom > 1 ? 'dorr_bommad' : 'dorr_hugg');
-  // den som är närmast dörren och hör hugget ropar, och larmet gäller gänget som hugger (steg 15.1.63)
-  const dx = b.x + 0.5, dy = b.y + 0.5, ropar = folk.filter(q => alive(q) && !q.gast && horsel(q) >= LARM.dov && Math.hypot(q.x - dx, q.y - dy) <= LARM.hor).sort((a, c) => Math.hypot(a.x - dx, a.y - dy) - Math.hypot(c.x - dx, c.y - dy))[0];
-  if (ropar) larma(s, 'rovare', f.folk.length, [ropar], false, [f.id]);
-  return true;
+  dorrkartor.set(s, { t: s.now, v, k });
+  return k;
+}
+const delAv = (k: Dorrkarta, p: { x: number; y: number }) => k.del.get(Math.floor(p.y) * W + Math.floor(p.x)) ?? UTE;
+// hur många stängda dörrar det är från varje del till delen till
+function dorrarDit(k: Dorrkarta, till: number) {
+  let m = k.bort.get(till);
+  if (!m) { k.bort.set(till, m = new Map([[till, 0]])); const ko = [till]; for (let x = ko.shift(); x !== undefined; x = ko.shift()) for (const d of k.dorrar) { const y = d.a === x ? d.c : d.c === x ? d.a : undefined; if (y !== undefined && !m.has(y)) { m.set(y, m.get(x)! + 1); ko.push(y); } } }
+  return m;
+}
+// den som är inne öppnar dörren inifrån: rummets egna dörrar stoppar inte hen på väg ut
+const oppnar = (d: { a: number; c: number }, fran: number) => fran !== UTE && (d.a === fran || d.c === fran);
+// rutorna med en stängd dörr som stoppar den som står i p (vägsökningen i gaMot), eller undefined
+export function stangdaDorrar(s: State, p: { x: number; y: number }): Set<number> | undefined {
+  const k = dorrkarta(s); if (!k?.dorrar.length) return undefined;
+  const fran = delAv(k, p);
+  return new Set(k.dorrar.filter(d => !oppnar(d, fran)).map(d => d.i));
+}
+// den stängda dörren den som står i p måste hugga sönder för att komma till at: den närmaste av dem som leder dit, eller den hen redan valt
+// (vald). n = hur många dörrar det är. undefined när ingen stängd dörr är i vägen
+export function dorrMellan(s: State, p: { x: number; y: number }, at: { x: number; y: number }, vald?: number): { b: Bit; n: number } | undefined {
+  const k = dorrkarta(s); if (!k?.dorrar.length) return undefined;
+  const fran = delAv(k, p), till = delAv(k, at);
+  if (fran === till) return undefined;
+  const kan = [fran, ...k.dorrar.filter(d => oppnar(d, fran)).map(d => d.a === fran ? d.c : d.a)], dit = dorrarDit(k, till);
+  const n = Math.min(...kan.map(x => dit.get(x) ?? Infinity));
+  if (!n || n === Infinity) return undefined;
+  const l = k.dorrar.filter(d => !oppnar(d, fran) && kan.some(x => dit.get(x) === n && (d.a === x && dit.get(d.c) === n - 1 || d.c === x && dit.get(d.a) === n - 1)));
+  const langt = (d: { b: Bit }) => Math.hypot(d.b.x + 0.5 - p.x, d.b.y + 0.5 - p.y);
+  const d = l.find(q => q.b.id === vald) ?? l.sort((x, y) => langt(x) - langt(y))[0];
+  return d && { b: d.b, n };
+}
+// tiden det tar att hugga sönder det som är kvar av dörren b, för dem som hugger (steg 8.9.1): med yxa när någon av dem bär en (steg 10.1.8)
+function huggTid(s: State, f: Rovarflock | undefined, b: Bit, som: number[]) {
+  const yxa = som.some(id => (s.gastTing ?? []).some(t => t.agare === id && iSlag(t.k, 'yxa')));
+  return (yxa ? RADER.dorrYxa : RADER.dorrMin) * (bommad(s, b) ? RADER.dorrBom : 1) * MIN * (1 - (f?.dorrar?.find(d => d.bit === b.id)?.del ?? 0));
+}
+export const intillDorren = (r: { x: number; y: number }, b: Bit) => Math.hypot(b.x + 0.5 - r.x, b.y + 0.5 - r.y) <= RADER.dorrNara;
+const vidDorren = (s: State, f: Rovarflock, b: Bit) => f.folk.filter(id => { const r = gastAv(s, id); return !!r && !r.gast!.flytt && intillDorren(r, b); });
+// tiden (ms) rövaren r räknar med för dörrarna på vägen till en plats, 0 när ingen är i vägen. Varje dörr räknas en gång per svar
+export function dorrTider(s: State, r: Person) {
+  const tider = new Map<number, number>(), f = rovarFlockar(s).find(q => q.folk.includes(r.id));
+  return (at: { x: number; y: number }) => {
+    const d = dorrMellan(s, r, at); if (!d) return 0;
+    let t = tider.get(d.b.id);
+    if (t === undefined) tider.set(d.b.id, t = huggTid(s, f, d.b, [r.id, ...(f ? vidDorren(s, f, d.b) : [])]));
+    return t * d.n;
+  };
+}
+// flocken hugger på dörren b i dtSec sekunder. Svarar sant så länge dörren håller. Det som är avhugget är kvar när de går därifrån och kommer
+// tillbaka; är de flera vid samma dörr hugger de i tur och ordning, med yxan om någon har en
+export function huggDorr(s: State, f: Rovarflock, folk: Person[], b: Bit, dtSec = 0) {
+  let d = f.dorrar?.find(q => q.bit === b.id);
+  if (!d) {
+    (f.dorrar ??= []).push(d = { bit: b.id, del: 0, t: s.now });
+    count(s, bommad(s, b) ? 'dorr_bommad' : 'dorr_hugg');
+    // den som är närmast dörren och hör hugget ropar, och larmet gäller gänget som hugger (steg 15.1.63)
+    const dx = b.x + 0.5, dy = b.y + 0.5, ropar = folk.filter(q => alive(q) && !q.gast && horsel(q) >= LARM.dov && Math.hypot(q.x - dx, q.y - dy) <= LARM.hor).sort((a, c) => Math.hypot(a.x - dx, a.y - dy) - Math.hypot(c.x - dx, c.y - dy))[0];
+    if (ropar) larma(s, 'rovare', f.folk.length, [ropar], false, [f.id]);
+    return true;
+  }
+  const kvar = huggTid(s, f, b, vidDorren(s, f, b)), sedan = Math.min(s.now - d.t, dtSec * SEC);
+  d.t = s.now;
+  if (sedan < kvar) { d.del += (1 - d.del) * sedan / kvar; return true; }
+  f.dorrar = f.dorrar!.filter(q => q !== d);
+  b.dorr = undefined; touch(s); count(s, 'dorr_sonder'); log(s, 'Anfallarna högg sönder en dörr.', 'world');
+  return false;
 }
 // att tända ett hus (steg 8.9.3): det tar tid, går inte i regn och görs bara för att utrota byn eller av de blodtörstiga
 export function tandaHus(s: State, f: Rovarflock) {

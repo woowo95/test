@@ -862,8 +862,9 @@ function stored(s: State, k: string) {
 // ---------- räckhållet (steg 11.1.74, Hämtningen i designdokumentet) ----------
 // Inget svävar: den som tar något ur förrådet tar det ur en stack hen står vid. Under iRackhall är förrådet bara stackarna inom
 // LAGER.rackvidd rutor från platsen: det som räknas, tas och byter ägare där. Den som hämtar material går därför till stacken
-let nara: { x: number; y: number; slag?: Set<string>; v?: number; st?: Stack[] } | undefined;
-export function iRackhall<T>(x: number, y: number, f: () => T): T { const f0 = nara; nara = { x, y }; try { return f(); } finally { nara = f0; } }
+// ok: stacken går att nå därifrån (rövaren når inget bakom en stängd dörr, steg 16.3.377)
+let nara: { x: number; y: number; ok?: (a: { x: number; y: number }) => boolean; slag?: Set<string>; v?: number; st?: Stack[] } | undefined;
+export function iRackhall<T>(x: number, y: number, f: () => T, ok?: (a: { x: number; y: number }) => boolean): T { const f0 = nara; nara = { x, y, ok }; try { return f(); } finally { nara = f0; } }
 // kan det finnas något av slaget k (steg 12.1.184)? false bara när ingen stack av slaget ligger där frågan gäller: i räckhåll
 // slagen i stackarna inom räckhåll, annars i alla stackar. Redskapen räknas på tingen och ger alltid true. Det någon bär räknas
 // inte här (iBordan). Ett snabbt sätt att hoppa över slag som ger 0 i summorna över mat och ved
@@ -873,7 +874,7 @@ export function slagFinns(s: State, k: string) {
   const st = stacksOf(s);
   if (!nara.slag || nara.v !== lagerV || nara.st !== st) {
     const m = new Set<string>();
-    for (const a of st) if (iRackvidd(nara, a)) { m.add(a.k); if (a.dold) m.add(DOLD_I[a.k]); }
+    for (const a of st) if (nas(a)) { m.add(a.k); if (a.dold) m.add(DOLD_I[a.k]); }
     nara.slag = m; nara.v = lagerV; nara.st = st;
   }
   return nara.slag.has(k);
@@ -883,7 +884,7 @@ export function slagFinns(s: State, k: string) {
 let vidPlats: { x: number; y: number } | undefined;
 export function iHelaForradet<T>(f: () => T, vid?: { x: number; y: number }): T { const f0 = nara, v0 = vidPlats; nara = undefined; vidPlats = vid; try { return f(); } finally { nara = f0; vidPlats = v0; } }
 const vidArbetet = (s: State, k: string) => { let n = 0; const g = lagerRutor(s); for (const a of stackarAv(s, k)) if (!lagradI(s, g, a.x, a.y) && iRackvidd(vidPlats!, a)) n += a.n; return n; };
-const nas = (a: Stack) => !nara || iRackvidd(nara, a);
+const nas = (a: Stack) => !nara || iRackvidd(nara, a) && (!nara.ok || nara.ok(a));
 export const iRackvidd = (p: { x: number; y: number }, a: { x: number; y: number }) => Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) <= LAGER.rackvidd;
 // det blöta av det amountOf räknar av slaget k där frågan ställs: inom räckhåll stackarna där, annars de i förrådet (och vid
 // arbetet). Bara veden har blöta högar (blotved.ts, torrVed)
