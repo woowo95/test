@@ -666,7 +666,8 @@ export function odlaHamtas(s: State, p: Person, tk: Task) {
   return g && n > 0 ? { [GRODOR[g].fro]: n } : undefined;
 }
 // ruta k är klar i sitt steg och går till nästa (steg 9.7.1)
-export function rutaKlar(s: State, p: Person, f: Falt, k: number) {
+// at = den som skörden är åt: den som arbetar, eller fältets ägare när en besökare hjälper till (skordaAt, steg 16.3.359)
+export function rutaKlar(s: State, p: Person, f: Falt, k: number, at = p) {
   gjort(s, p, 'odlat', 1);
   const r = rutorAv(f)[k], nu = Math.round(s.now); (f.skott ??= [])[k] = nu; if (r.st === 'bereda') (f.bered ??= [])[k] = nu;
   if (r.st === 'roja') {
@@ -695,14 +696,46 @@ export function rutaKlar(s: State, p: Person, f: Falt, k: number) {
     const po = (d as GrodaDef).drag && pollinerad(s, faltRuta(f, k)) ? 1 + BIN.pollen : 1; // bina ger mer av det som blommar för dem (steg 10.10.25)
     // den första skörden och fältet som gav dubbelt mot de andra fälten, per ruta (steg 8.5.18, fynd 343)
     const y = d.perRuta * a * b * sk * po;
-    if (forstaGang(s, 'skord_tecken')) tecken(s, p, 'skord'); else if (gavDubbelt(s, f, y)) tecken(s, p, 'dubbelt');
+    if (forstaGang(s, 'skord_tecken')) tecken(s, at, 'skord'); else if (gavDubbelt(s, f, y)) tecken(s, at, 'dubbelt');
     f.gav = [(f.gav?.[0] ?? 0) + y, (f.gav?.[1] ?? 0) + 1];
     { const g = a * b * sk * po; if (g >= TANKELAGE.godSkord) skordTanke(s, f, p, 'godSkord'); else if (g <= TANKELAGE.daligSkord) skordTanke(s, f, p, 'missvaxt'); } // (steg 12.1.131)
-    if (a > 0) { gain(s, p, d.sak, d.perRuta * a * b * sk * po); gain(s, p, d.fro, froTillbaka(s, f, k, d, r.m) * a); count(s, 'skord', d.perRuta * a * b * sk * po); if (po > 1) count(s, 'pollinerat'); forstaSkorden(s, p, f, d.sak, r.m); } // den första skörden offras (steg 10.3.23)
-    if (forstaGang(s, 'skordForst')) { log(s, `${p.name} skördade byns första ${d.namn.toLowerCase()}.`, 'world', [p.id]); notis(s, 'skord', `${p.name} skördade byns första ${d.namn.toLowerCase()} på fältet.`, [p.id], rutaXY(f, k)); /* (steg 12.1.137) */ p.fame.push(`Skördade byns första ${d.namn.toLowerCase()}`); }
-    gain(s, p, 'vaxtrest', 1); // växtresterna (steg 9.7.5)
+    if (a > 0) { gain(s, at, d.sak, d.perRuta * a * b * sk * po); gain(s, at, d.fro, froTillbaka(s, f, k, d, r.m) * a); count(s, 'skord', d.perRuta * a * b * sk * po); if (po > 1) count(s, 'pollinerat'); forstaSkorden(s, at, f, d.sak, r.m); } // den första skörden offras (steg 10.3.23)
+    if (forstaGang(s, 'skordForst')) { log(s, `${p.name} skördade byns första ${d.namn.toLowerCase()}.`, 'world', [p.id]); notis(s, 'skord', `${p.name} skördade byns första ${d.namn.toLowerCase()} på fältet.`, [p.id], rutaXY(f, k)); /* (steg 12.1.137) */ if (at === p) p.fame.push(`Skördade byns första ${d.namn.toLowerCase()}`); }
+    gain(s, at, 'vaxtrest', 1); // växtresterna (steg 9.7.5)
     f.r![k] = (d as GrodaDef).flerarig ? { st: 'vaxer', g: r.g, v: (d as GrodaDef).ater ?? ODLING.flerAter, fu: r.fu } : { st: 'bereda' }; // en flerårig gröda växer igen (steg 9.7.9), annars grävs jorden upp
   }
+}
+// skörden som en besökare hjälper till med (steg 16.3.359, vackthjalp.ts): de mogna rutorna på fälten som har en levande ägare
+const mogna = (s: State) => faltOf(s).filter(f => agareLever(s, f)).flatMap(f => rutorAv(f).flatMap((r, k) => r.st === 'mogen' ? [{ f, k, ...rutaMitt(f, k) }] : []));
+// så stor del av grödan på byns fält som är mogen och väntar på att skördas (0–1)
+export function mogenAndel(s: State) {
+  let vaxer = 0;
+  for (const f of faltOf(s)) for (const r of rutorAv(f)) if (r.st === 'vaxer') vaxer++;
+  const n = mogna(s).length;
+  return n ? n / (n + vaxer) : 0;
+}
+// den närmaste mogna rutan för p, om hen kan skörda just nu: som en bybo (ljust, vuxen och kan odla)
+export function mogenNara(s: State, p: Person) {
+  if (!isLight(s.now) || !kanOdla(s, p)) return undefined;
+  let bast: { f: Falt; k: number; x: number; y: number; d: number } | undefined;
+  for (const m of mogna(s)) { const d = Math.hypot(m.x - p.x, m.y - p.y); if (!bast || d < bast.d) bast = { ...m, d }; }
+  return bast;
+}
+// p skördar de mogna rutorna inom nara rutor, den närmaste först, som en bybo (ODLING.skordaMin och farten), och skörden är ägarens
+export function skordaAt(s: State, p: Person, dtSec: number, nara: number) {
+  let t = dtSec * SEC * fart(s, p, 'mogen');
+  while (t > 0) {
+    const m = mogenNara(s, p);
+    if (!m || m.d > nara) break;
+    const r = rutorAv(m.f)[m.k];
+    r.kvar ??= minPer('mogen');
+    m.f.rord = s.now;
+    if (t < r.kvar - 1) { r.kvar -= t; break; }
+    t -= r.kvar; r.kvar = undefined;
+    rutaKlar(s, p, m.f, m.k, byId(s, m.f.agare));
+    sammanfatta(m.f);
+  }
+  ova(s, p, 'odling', dtSec / HOUR_S * ODLING.skillOvning * (0.4 + stat(p, 'intelligens', s.now) / 20));
 }
 // skörden på en ruta mot de andra fältens skörd per ruta hittills (f.gav): minst dubbelt så mycket som deras medel (fynd 343)
 export function gavDubbelt(s: State, f: Falt, y: number) {

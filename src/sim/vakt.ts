@@ -38,7 +38,7 @@ export const vaktKrok = { orkar: (_s: State, _p: Person) => true };
 const mellan = (s: State, p: Person, [a, b]: readonly number[]) => (a + rnd(s, 'vakt', p) * (b - a)) * MIN;
 // stoppet nummer i längs rundan: en punkt på land strax utanför byns område, i riktningen från områdets mitt (närmare
 // om det är vatten där)
-function punkt(s: State, i: number) {
+export function punkt(s: State, i: number) {
   const m = bynsMitt(s), tl = getMap(s.seed).tiles, v = i / VAKT.punkter * Math.PI * 2;
   let land: { x: number; y: number } | undefined;
   for (let r = 1; r < W; r++) {

@@ -6765,3 +6765,105 @@ SCENARIER.vacktmott = {
     return ut;
   },
 };
+
+SCENARIER.hjalpslag = {
+  lang: true,
+  text: 'Steg 16.3.359: hjälpen i en by är bygge, skörd eller försvar, efter vad byn behöver mest (HJALPARBETEN i vackthjalp.ts). I en by med ett halvfärdigt hus och material bygger besökarna, i en by med mogna fält skördar de och skörden ligger hos ägaren, och i en by utan bygge och skörd vaktar de, så att byns egna behöver vakta mindre. I alla tre är uppdraget klart när de arbetat UPPDRAGTAL.hjalpTim timmar var. Anfalls byn går den som vaktar in i striden på byns sida',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const byn = () => { // två besökare framme i en väckt by för att hjälpa, klockan 8, i en by där inget är halvfärdigt och inget moget
+      const s = utanFarder(SIM.cloneState(testBy(3))), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!;
+      const nara = hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)).filter(p => p?.k === 'by' && p.by !== undefined), mal = nara.find(p => SIM.radNr(vl, p!.by!)!.tek.includes('timmervagg')) ?? nara[0]!;
+      klockan(s, 8);
+      const b = SIM.vackTest(s, mal!.by!)!, [p, q] = vuxna(s).filter(x => x.health > 0.8 && ageOf(x, s.now) < 50);
+      for (const x of [p!, q!]) { (x.tek ??= {}).odling = 1; x.rest = 1; }
+      const u = SIM.utlys(vl, 'hjalp', mal!.nr, { k: 'styre', rad: mal!.by! }, { silver: 4 }, s.now)!;
+      const sl = SIM.nyttSallskap(s, p!, mal!.nr, 'uppdrag')!; SIM.foljMed(vl, sl, q!);
+      sl.uppdrag = u.id; sl.hjalp = 1;
+      sl.pack = { [SIM.FOOD.filter(k => SIM.SAKER[k]?.haller).sort((x, y) => (SIM.SAKER[y]!.haller ?? 0) - (SIM.SAKER[x]!.haller ?? 0))[0]!]: 20 }; sl.skede = 'framme'; sl.framme = s.now;
+      SIM.gaBort(s, p!); SIM.gaBort(s, q!);
+      SIM.uppdragFram(s, sl, s.now); SIM.besokIn(s, sl);
+      SIM.useMap(b);
+      for (const h of SIM.housesOf(b)) if (h.klar === undefined) h.klar = b.now;
+      for (const x of SIM.bitsOf(b)) { x.b = 1; x.mat = Math.max(x.mat, SIM.MATERIAL[x.m].n); }
+      for (const f of SIM.faltOf(b)) for (const r of SIM.rutorAv(f)) if (r.st === 'mogen') { r.st = 'vaxer'; r.v = 0.2; }
+      SIM.useMap(s);
+      return { s, b, sl, gaster: b.people.filter(x => x.gast?.hjalp) };
+    };
+    type By = ReturnType<typeof byn>;
+    // byn går tills besökarna arbetat timmarna, högst så länge sällskapet stannar. Ger timmarna per arbete
+    const arbeta = ({ s, gaster }: By) => {
+      const tim: Record<string, number> = {}, forra = gaster.map(() => 0);
+      const summa = () => gaster.reduce((a, g) => a + (g.gast?.hjalpTim ?? 0), 0);
+      for (let i = 0; i < SIM.UPPDRAGTAL.hjalpDygn * 24 * 4 && summa() < SIM.UPPDRAGTAL.hjalpTim * gaster.length; i++) {
+        kor(s, 0.25);
+        gaster.forEach((g, j) => { const n = g.gast?.hjalpTim ?? 0, a = g.gast?.arbete ?? 'inget'; tim[a] = (tim[a] ?? 0) + n - forra[j]!; forra[j] = n; });
+      }
+      return tim;
+    };
+    const slut = (namn: string, { s, sl }: By) => {
+      SIM.besokUt(s, sl, s.now); const tim = sl.hjalpTim ?? 0; SIM.hjalpSlut(s, sl, s.now);
+      ut.push([`${namn}: uppdraget är klart efter ${tim.toFixed(1)} timmar (${sl.utfall?.hur})`, tim >= SIM.UPPDRAGTAL.hjalpTim * 2 && sl.utfall?.hur === 'klart' && (sl.pack.silver ?? 0) === 4]);
+    };
+    const visa = (t: Record<string, number>) => Object.entries(t).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n.toFixed(1)}`).join(', ');
+
+    { // ett halvfärdigt hus och material
+      const v = byn(), b = v.b; SIM.useMap(b);
+      const h = SIM.housesOf(b).find(x => (x.fn ?? 'sovsal') === 'sovsal') ?? SIM.housesOf(b)[0]!, bitar = SIM.bitsOf(b).filter(x => x.hus === h.id);
+      h.klar = undefined; for (const x of bitar) { x.b = 0; x.mat = 0; }
+      b.byggV = (b.byggV ?? 0) + 1;
+      for (const m of new Set(bitar.map(x => SIM.bitItem(x)).filter(Boolean))) SIM.laggIn(b, m!, 200);
+      const byggt = () => bitar.reduce((a, x) => a + x.b, 0), f0 = byggt();
+      const forst = v.gaster.map(g => { g.gast!.fas = 'pratar'; return SIM.hjalpVal(b, g); });
+      SIM.useMap(v.s);
+      const t = arbeta(v);
+      ut.push([`halvfärdigt hus: båda väljer bygget först (${forst.join(', ')}; timmar: ${visa(t)})`, forst.every(x => x === 'bygge') && (t.bygge ?? 0) > 0]);
+      ut.push([`halvfärdigt hus: huset blir byggt (${f0} → ${byggt().toFixed(1)} av ${bitar.length} delar, ${b.stat?.['hjälpen byggde'] ?? 0} av besökarna)`, byggt() > f0 && (b.stat?.['hjälpen byggde'] ?? 0) > 0]);
+      slut('halvfärdigt hus', v);
+    }
+    { // mogna fält
+      const v = byn(), b = v.b; SIM.useMap(b);
+      const f = SIM.faltOf(b).filter(x => living(b).some(q => q.id === x.agare))[0]!, ag = living(b).find(q => q.id === f.agare)!, g = SIM.GRODOR.rovor;
+      for (const x of SIM.faltOf(b)) for (const r of SIM.rutorAv(x)) if (r.st !== 'roja') Object.assign(r, x === f ? { st: 'mogen', g: 'rovor', m: b.now, v: 1 } : { st: 'bereda', g: undefined, v: undefined });
+      SIM.sammanfatta(f);
+      const mogna = SIM.rutorAv(f).filter(r => r.st === 'mogen').length, forst = v.gaster.map(x => { x.gast!.fas = 'pratar'; return SIM.hjalpVal(b, x); });
+      // en besökare skördar en ruta: tiden är bybons, och skörden är ägarens
+      const c = SIM.cloneState(b); c.delning = undefined;
+      const cg = c.people.find(x => x.id === v.gaster[0]!.id)!, cf = SIM.faltOf(c).find(x => x.id === f.id)!, m = SIM.mogenNara(c, cg)!, har = () => [SIM.ownsAmount(c, c.people.find(x => x.id === ag.id)!, g.sak), SIM.ownsAmount(c, cg, g.sak), SIM.amountOf(c, g.sak)] as const, h0 = har();
+      cg.x = m.x; cg.y = m.y; cg.skill.odling = 0;
+      let min = 0; while (SIM.rutorAv(cf).filter(r => r.st === 'mogen').length === mogna && min < 20) { SIM.skordaAt(c, cg, 6, 1.5); min += 0.1; }
+      const h1 = har();
+      ut.push([`mogna fält: en ruta tar ${min.toFixed(1)} minuter, som för en bybo (${SIM.ODLING.skordaMin})`, Math.abs(min - SIM.ODLING.skordaMin) < 0.3]);
+      ut.push([`mogna fält: skörden ligger hos ägaren (${h1[0] - h0[0]} av ${h1[2] - h0[2]} ${g.sak}), inte hos besökaren (${h1[1] - h0[1]})`, h1[2] > h0[2] && h1[0] - h0[0] === h1[2] - h0[2] && h1[1] === h0[1]]);
+      SIM.useMap(v.s);
+      const t = arbeta(v);
+      ut.push([`mogna fält: båda väljer skörden först (${forst.join(', ')}; timmar: ${visa(t)})`, forst.every(x => x === 'skord') && (t.skord ?? 0) > 0]);
+      ut.push([`mogna fält: fältet är skördat (${mogna} mogna rutor → ${SIM.rutorAv(f).filter(r => r.st === 'mogen').length})`, mogna > 0 && SIM.rutorAv(f).every(r => r.st !== 'mogen')]);
+      slut('mogna fält', v);
+    }
+    { // varken bygge eller skörd: försvaret, och ett anfall
+      const v = byn(), b = v.b; SIM.useMap(b);
+      const forst = v.gaster.map(g => { g.gast!.fas = 'pratar'; return SIM.hjalpVal(b, g); });
+      SIM.useMap(v.s);
+      const t = arbeta(v), vakt = v.gaster.filter(g => g.task?.act === 'vakt').length;
+      SIM.useMap(b);
+      const en = v.gaster[0]!, alla = SIM.vaktBrist(b, living(b)[0]!);
+      ut.push([`utan bygge och skörd: båda vaktar (${forst.join(', ')}; timmar: ${visa(t)}), och byn behöver färre egna vakter (det fattas ${alla} av ${SIM.vaktBehov(b)})`, forst.every(x => x === 'forsvar') && (t.forsvar ?? 0) >= SIM.UPPDRAGTAL.hjalpTim && vakt > 0 && alla < SIM.vaktBehov(b)]);
+      // rövare slåss med en bybo nära den som vaktar
+      en.gast!.sover = undefined; en.gast!.arbete = 'forsvar'; en.rest = 1;
+      const e = SIM.eldPlats(b), by = vuxna(b).filter(q => SIM.vuxenKan(b, q)).slice(0, 1);
+      by[0]!.x = e.x + 2; by[0]!.y = e.y + 2; en.x = e.x + 8; en.y = e.y + 2; en.gast!.path = undefined; en.gast!.pk = undefined;
+      SIM.rovarnaKommer(b, 2);
+      const fl = b.rovare!, rov = SIM.rovarna(b, fl); rov.forEach((r, i) => { r.x = e.x + 3; r.y = e.y + 2 + i; });
+      const g = SIM.kartStridBorja(b, 'skada', [by, rov], 'rövare i byn', { typ: 'rovare', egen: true, flock: fl.id });
+      const h0 = en.gast!.hjalpTim ?? 0;
+      let sida: number | undefined, spel: string | undefined = 'inget', slass = 0;
+      for (let i = 0; i < 400 && !g.st.slut; i++) { SIM.step(b, SIM.nastaSteg(b)); const k = g.st.kampar.find(x => x.pid === en.id); if (k) { sida ??= k.sida; spel = k.spel; if (en.task?.act === 'strid') slass++; } }
+      SIM.useMap(v.s);
+      ut.push([`anfallet: den som vaktar går in i striden på byns sida (sida ${sida}, slogs i ${slass} slag, på spel: ${spel ?? 'inget'})`, sida === 0 && slass > 0 && spel !== 'byte' && rov.every(r => g.st.kampar.find(k => k.pid === r.id)?.spel !== undefined || !r.gast)]);
+      ut.push([`anfallet: striden räknas som hjälp (${((en.gast?.hjalpTim ?? 0) - h0).toFixed(2)} timmar)`, (en.gast?.hjalpTim ?? 0) > h0]);
+      slut('utan bygge och skörd', v);
+    }
+    return ut;
+  },
+};

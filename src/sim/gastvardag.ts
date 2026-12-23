@@ -28,6 +28,8 @@ import { festNu } from './kultlatt';
 import { byId } from './folk';
 import { ACTS } from './handlingar';
 import { KROPP, ageOf, count, log } from './folk';
+import { kartStridAv } from './kartstrid';
+import { gastKrok } from './efterstrid';
 import { ata, naringSjunker } from './naring';
 import { TORST, gastSackKrok, torstSteg } from './torst';
 import { halsaLage, naringVillkor } from './steg';
@@ -96,7 +98,7 @@ function gastAkt(s: State, p: Person): Act {
     if (!h?.folj?.includes(p.id)) return 'gaHem';
     return h.fas === 'kommer' ? 'gastKommer' : h.fas === 'gar' ? 'gaHem' : 'gastLager';
   }
-  if (g.sort === 'besok' && g.fas === 'pratar' && g.gor === 'hjalper') return 'bygga'; // besökaren hjälper byn att bygga (steg 11.13.23)
+  if (g.fas === 'pratar' && g.akt) return g.akt; // besökaren som hjälper byn gör det hen valt (HJALPARBETEN i vackthjalp.ts, steg 16.3.359)
   if (g.sort === 'kund' && g.fas === 'pratar') return g.gor === 'ko' ? 'koaDisk' : g.gor === 'ater' ? 'maltid' : 'gastVantar'; // vid disken och bordet (steg 14.1.11)
   if (g.sort === 'torg') return g.fas === 'gar' ? 'gaHem' : g.fas === 'kommer' ? 'gastKommer' : g.fri ? GASTFRITID.find(r => r.id === g.fri!.k)?.akt ?? 'gastMarknad' : 'gastMarknad'; // framme: det hen valt på fritiden (steg 16.1.165) // marknaden (steg 15.2.15)
   if (g.sort === 'framling' || g.sort === 'besok' || g.sort === 'kund') return g.fas === 'pratar' ? 'gastVantar' : g.fas === 'gar' ? 'gaHem' : 'gastKommer';
@@ -158,7 +160,7 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     const sjukDod = sjukSteg(s, p, dtSec, !!g.sover, false);
     if (!p.sjuk && chance(s, forkylning(ageIndex(s)), dtSec, 'halsa', p)) insjukna(s, p, 'forkylning');
     if (sjukDod || p.health <= 0) { gastDor(s, p, sjukDod ? 'av sjukdom' : p.hunger <= 0 ? 'av svält' : p.torst <= 0 && p.warm >= KROPP.frysdod ? 'av törst' : 'av kyla'); continue; }
-    if (g.sort !== 'fange') satt(s, p, gastAkt(s, p)); // fången styrs av fangeSteg i rovare.ts (steg 11.12.6)
+    if (g.sort !== 'fange' && !(g.akt && kartStridAv(s, p))) satt(s, p, gastAkt(s, p)); // fången styrs av fangeSteg i rovare.ts (steg 11.12.6), och den som slåss för byn av striden
   }
 }
 
@@ -174,6 +176,8 @@ export function gastDor(s: State, p: Person, orsak: string) {
   const t = `${p.name}${p.gast!.hem ? ' från ' + p.gast!.hem : ''} dog ${orsak}.`;
   log(s, t, 'death', [p.id]); notis(s, 'gast', t, [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) });
 }
+
+gastKrok.dog = gastDor; // en gäst utan eget slut dör i en strid (steg 16.3.359)
 
 // ---------- marknadsgästens fritid (steg 16.1.165): registret GASTFRITID ----------
 // Medan gästen väntar på att marknaden öppnar och när ingen byter med hen lever hen som folk gör: samtalar, går omkring, vilar,
