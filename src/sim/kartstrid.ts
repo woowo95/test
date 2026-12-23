@@ -48,7 +48,7 @@ import { groundOf, tileOf } from './mark';
 import { FOREST } from './vag';
 import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iStrid, iVarlden, nas, nyStrid, personKampe, skilj, slagen, harSlagits, kampeUtanfor, kastLandar, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
 import { ledareOf, pabudBrott, pabudPoang } from './styre';
-import { LARMHOT, ROLLACT, larmRollNu, nyttILarmet, taRoll, vardModKrok } from './roller';
+import { LARMHOT, ROLLACT, larmRollNu, nyttILarmet, rollVid, taRoll, vardModKrok } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
 import { upplev } from './uppvaxt';
 import { husPlats, kanterna } from './varg';
@@ -227,8 +227,20 @@ export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hja
   avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k));
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');
 }
+// Hjälparen k i striden mot ett hot, när ingen längre slåss på hens sida: hen väljer sin roll vid larmet på nytt, med dem som står upp nu (rollVid).
+// Den som vågar slåss i samma strid, i stället för att börja en egen när den är slut; de andra gömmer sig eller hjälper (steg 16.3.481)
+function hjalparenSlass(s: State, g: KartStrid, k: Kampe) {
+  const p = personAv(s, k), hot = g.efter?.typ;
+  if (!p || p.gast || k.sida !== 0 || !hot || !LARMHOT[hot] || !iStridsUppgift(p, g, k)) return false;
+  p.larmRoll = undefined;
+  if (rollVid(s, p, hot) !== 'kampe') return false;
+  stridsUppgift(s, p, g, stridSkal(g, p)); count(s, 'kartStridHjalpSlass');
+  return true;
+}
+// p är så nära dem som slåss för byn att hen ser striden och kan gå in i den
+export const naraKampen = (g: KartStrid, p: { x: number; y: number }) => g.st.kampar.some(k => k.sida === 0 && iStrid(k) && !k.hjalp && Math.hypot(k.x - p.x, k.y - p.y) <= KARTSTRID.hjalpMed);
 // byns hjälpare vid ett larm (rollen hjälpare mot samma hot, Tre roller vid larm) går in i striden mot hotet när en bybo slåss nära,
-// som hjälpare (steg 12.1.87)
+// som hjälpare (steg 12.1.87). Striden är något nytt hen ser: rollen väljs om med dem som står i den, och den som vågar går dit som kämpe.
 function hjalparnaMed(s: State, g: KartStrid) {
   if (!g.efter?.egen || g.st.slut) return; // striderna mot hotet (rövarna, vargarna, björnen, vildsvinet)
   const kamp = g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && !k.hjalp && personAv(s, k) && !personAv(s, k)!.gast);
@@ -236,7 +248,9 @@ function hjalparnaMed(s: State, g: KartStrid) {
   for (const p of living(s)) {
     const r = larmRollNu(s, p);
     if (p.gast || r?.roll !== 'hjalpare' || r.hot !== g.efter.typ || p.svimmat || !kanGa(p) || g.fri?.includes(p.id) || ['strid', 'sova', 'medvetslos'].includes(p.task?.act ?? '')) continue;
-    if (kamp.some(k => Math.hypot(k.x - p.x, k.y - p.y) <= KARTSTRID.hjalpMed)) kartStridMed(s, g, p, 0, true);
+    if (!naraKampen(g, p)) continue;
+    p.larmRoll = undefined;
+    if (rollVid(s, p, r.hot) === 'hjalpare') kartStridMed(s, g, p, 0, true);
   }
 }
 
@@ -328,6 +342,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
     },
     landar: (a, v, x, y, d) => { const p = personAv(s, a); return p && kastLandar(s, p, v, x, y, d); },
     ropar: k => ropaPaVanner(s, g, k),
+    hjalparen: k => hjalparenSlass(s, g, k),
     vagg: (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return true; const i = Math.floor(y) * W + Math.floor(x); let v = minne.get(i); if (v === undefined) minne.set(i, v = stangdRuta(s, x, y)); return v; },
     // såret sitter på personen när slaget träffar
     skada: (k, w, av) => {

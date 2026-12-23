@@ -8821,11 +8821,14 @@ SCENARIER.stridenstrid = {
       svar.strider = u.strider; svar.omstarter = u.omstarter;
       return svar;
     };
+    // lägen där den som stod bakom förr började en egen strid när vännerna fallit, eller gick fram som kämpe och drog sig undan (steg 16.3.481)
+    const bakom = [[35, 3], [36, 3], [38, 2], [59, 3], [64, 3]].map(([seed, n]) => prov(seed, n));
     const en = ensam(24), ensamma = [en, ...[1, 2, 3, 4, 5, 6, 7, 8].map(ensam)].filter(x => x.finns), drog = ensamma.filter(x => x.drog);
     return [
       [`i läget där det blev 140 strider blir det en (${ett.strider} strider, ${ett.omstarter} omstarter)`, ett.strider === 1 && ett.omstarter === 0],
       [`i ${alla.length} prov blir det ${sum('strider')} strider, högst ${flest} i ett prov, och ingen är en omstart av ett möte som pågår (${sum('omstarter')})`, sum('strider') >= 24 && sum('omstarter') === 0],
       [`ingen växlar tillbaka från att hjälpa till att slåss i samma strid (${sum('byten')}), och ingen som larmet gjort till kämpe drar sig undan före första slaget (${sum('kampeDrog')})`, sum('byten') === 0 && sum('kampeDrog') === 0],
+      [`den som stod bakom börjar ingen egen strid när vännerna fallit, och ingen kämpe drar sig undan före första slaget (${bakom.map(u => `${u.strider} strider, ${u.omstarter} omstarter, ${u.kampeDrog} drog sig undan`).join('; ')})`, bakom.every(u => u.strider > 0 && u.omstarter === 0 && u.kampeDrog === 0)],
       [`den svagare drar sig fortfarande undan före första slaget, den ensamma i samma läge (${en.drog ? 'ja' : 'nej'}), ${drog.length} av ${ensamma.length} ensamma och ${sum('drog')} i proven, och slår inte`, en.drog && drog.length >= 5 && drog.length === ensamma.length && drog.every(x => !x.slog) && sum('drogSlog') === 0],
       [`det blir ingen ny strid i samma möte för den som drog sig undan (${drog.map(x => `${x.strider}/${x.omstarter}`).join(', ')})`, drog.every(x => x.omstarter === 0)],
       [`rollen följer läget: ingen som drog sig undan blir kämpe i samma läge (${drog.map(x => x.samma).join(', ')}), inte heller med vännerna långt bort (${drog.map(x => x.borta).join(', ')})`, drog.length > 0 && drog.every(x => x.samma !== 'kampe' && x.borta !== 'kampe')],
