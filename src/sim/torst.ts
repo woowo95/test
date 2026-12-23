@@ -12,7 +12,7 @@ import { eldForst, eldXY, narmasteEld } from './eld';
 // Ur den långa kodkartan (steg 16.1.47):
 // `torstDelar` (takten: sömnen långsammare, för varm och tungt arbete fortare; personrutan visar delarna) och
 // `torstSteg` (i behovsstegen, små barn törstar inte). Registret `DRICKA`: att dricka vid vattnet (`dricka`) och att
-// smälta snö vid elden i istiden (`smalta`); utan eld i istiden hugger man upp isen. `drickVal`/`drickPlats` (val.ts:
+// smälta snö vid elden i istiden (`smalta`); de vägs efter arbetet (`hellreSno`), så att man utan eld hugger upp isen. `drickVal`/`drickPlats` (val.ts:
 // törstig under `TORST.torstig`, genast under `TORST.farligt`): den strandruta inom `TORST.sok` som är bäst när vägen
 // och smutsen man tror finns vägs ihop (lärdomar av slaget `vatten` i minne.ts; okänt vatten gissas till `TORST.okant`).
 // Törsten slut tär på hälsan (`halsaLage` 'torst', döden 'av törst' i liv.ts), och hälsan läker inte när man är mycket
