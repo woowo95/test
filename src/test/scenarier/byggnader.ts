@@ -1474,8 +1474,7 @@ SCENARIER.byggplan = {
     while (h.ut && varv++ < 2000) {
       const b = bitsOf(s).find(q => q.hus === h.id && q.b < 1);
       if (!b) break;
-      const M = MATERIAL[b.m];
-      if (M.item) b.mat = M.n;
+      if (SIM.bitItem(b)) SIM.deliver(b, SIM.needOf(b), false); // det biten väntar på nu, som byborna bär dit: stenarna till foten först, sedan väggens material
       SIM.workOn(s, p, b, 3600);
     }
     const rum = gridOf(s).rooms.filter(r => r.hus === h.id && r.tiles.length);
