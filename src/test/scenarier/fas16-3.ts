@@ -8262,6 +8262,54 @@ function rutansdoda(s: SIM.State, r: SIM.VarldRad, folket: () => string[]): [str
   ];
 }
 
+SCENARIER.rovarigen = {
+  text: 'Steg 16.3.428: bara en rövare som lever och är hemma kan komma igen (Grannbyns folk). En rövare som varit i huvudbyn och flytt hem kommer igen med nästa flock från sin by, en enda gång och med det hen lärt sig, också när byn har många fler än dem huvudbyn känner. Hen kommer inte om hen dött hemma, dött på en färd, är ute på en färd eller redan är i huvudbyn; då kommer en annan därifrån. När hen är hemma igen kommer hen med nästa flock',
+  kor: () => {
+    // en grannby med plats för fler än dem huvudbyn känner. Igen kommer med en flock och flyr hem med en skicklighet i att odla
+    const ny = () => {
+      const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
+      const r = vl.rader!.find(x => x.syn && x.nr !== vl.huvud && SIM.lever(vl, x) && SIM.BYSORTER[x.sort].ledare && SIM.radLedare(x))!, k = r.syn!;
+      r.tal.folk = k.folk = k.personer.length + 60;
+      const f = rovarGang(s, 1, undefined, { klan: k.id }), p = SIM.gastAv(s, f.folk[0]!)!;
+      p.name = 'Igen'; p.sex = 'm'; p.skill.odling = 7;
+      SIM.gastGar(s, p.id, true); s.rovare = undefined; s.rovareFler = undefined;
+      s.now += SIM.HOUR;
+      return { s, vl, r, k, kp: k.personer.find(q => q.namn === 'Igen')! };
+    };
+    type By = ReturnType<typeof ny>;
+    const flock = (b: By) => rovarGang(b.s, 3, undefined, { klan: b.k.id }).folk.map(id => SIM.gastAv(b.s, id)!);
+    const igen = (l: SIM.Person[]) => l.filter(p => p.name === 'Igen'), vis = (l: SIM.Person[]) => l.map(p => p.name).join(', ');
+    const iByn = (b: By) => b.s.people.filter(p => p.gast?.klan === b.k.id && p.name === 'Igen').length;
+    const fard = (b: By) => { const f = { id: 990428, fran: b.r.nr, till: b.vl.huvud!, g: 'mat', n: 0, t0: b.s.now, t1: b.s.now + SIM.DAY, folk: ['Igen'] } as SIM.RadFard; (b.vl.farder ??= []).push(f); return f; };
+    const slut = (b: By, f: SIM.RadFard) => { b.vl.farder = b.vl.farder!.filter(x => x !== f); };
+    // hemma, sedan redan i huvudbyn när en flock till kommer, och hemma igen
+    const a = ny(), sparad = a.kp.roll === 'rovare' && !!a.kp.kropp, a1 = flock(a), ig = igen(a1)[0], odling = ig?.skill.odling, a2 = flock(a), iA = iByn(a);
+    for (const p of [...a1, ...a2]) SIM.gastGar(a.s, p.id, true);
+    a.s.rovare = undefined; a.s.rovareFler = undefined;
+    const a3 = flock(a);
+    // dör hemma: byn krymper tills hen är en av dem som försvinner (kandaKrymper i rad.ts)
+    const h = ny(), dod = () => !!h.k.doda?.some(d => d.namn === 'Igen');
+    for (let i = 0; i < 40 && !dod(); i++) { h.k.folk = 60; h.r.tal.folk = 20; h.s.now += SIM.HOUR; SIM.varldSteg(h.s); }
+    utanFarder(h.s); h.s.people = h.s.people.filter(p => !p.gast);
+    const dodHemma = dod() && !!h.kp.kropp && h.k.personer.includes(h.kp); h.r.tal.folk = h.k.folk = h.k.personer.length + 60;
+    const hl = flock(h);
+    // ute på en färd, och hemma igen efteråt
+    const u = ny(), uf = fard(u), ul = flock(u); slut(u, uf); const ul2 = flock(u);
+    // dör på en färd, som en av byns färdfolk (hen får en dödsdag och står kvar bland de kända)
+    const d = ny(); d.r.fasta.push({ namn: 'Igen', kon: 'm', fodd: d.kp.fodd!, roll: 'fard' });
+    const df = fard(d); d.s.now += SIM.HOUR; SIM.fardDoda(d.vl, df, 1, d.s.now); slut(d, df);
+    const kvar = !!d.kp.kropp && d.k.personer.includes(d.kp), dl = flock(d);
+    return [
+      [`rövaren som flydde hem är sparad och kommer igen med nästa flock (${vis(a1)}), en gång och med det hen lärt sig (odling ${odling})`, sparad && a1.length === 3 && igen(a1).length === 1 && odling === 7],
+      [`medan hen är i huvudbyn kommer andra med nästa flock (${vis(a2)}), och hen finns där en gång (${iA})`, a2.length === 3 && !igen(a2).length && iA === 1],
+      [`när alla flytt hem kommer de igen, var och en en gång (${vis(a3)})`, a3.length === 3 && igen(a3).length === 1 && a3.every(p => [...a1, ...a2].some(q => q.name === p.name)) && new Set(a3.map(p => p.name)).size === 3],
+      [`har hen dött hemma kommer hen inte (${vis(hl)})`, dodHemma && hl.length === 3 && !igen(hl).length],
+      [`medan hen är på en färd kommer hen inte (${vis(ul)}), men när hen är hemma igen (${vis(ul2)})`, ul.length === 3 && !igen(ul).length && igen(ul2).length === 1],
+      [`har hen dött på en färd kommer hen inte (${vis(dl)})`, kvar && dl.length === 3 && !igen(dl).length],
+    ];
+  },
+};
+
 SCENARIER.sandebudgava = {
   text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',
   kor: () => {

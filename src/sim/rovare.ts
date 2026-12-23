@@ -10,7 +10,7 @@ import { isParent, ALDER, ageOf, alive, byId, count, isSick, living, log, makeNa
 import { halsa, horsel, kanGa, vuxenKan } from './halsa';
 import { kronika } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
-import { Klan, dodHemma, kandIgen, klanById, klanerOf } from './klaner';
+import { Klan, dodHemma, kandIgen, kandaHemma, klanById, klanerOf } from './klaner';
 import { klanHandelse } from './byrel';
 import { kantMot } from './grannbyar';
 import { LAGER, addTo, amountOf, iRackhall, iRackvidd, avbryt, carryKind, dropLoad, isCarrying, lagerVersion, zoneAt, zoneOf, zonesOf, type Zone } from './lager';
@@ -195,7 +195,7 @@ export function rovarnaKommer(s: State, tvinga: number, direkt?: boolean, klan?:
   const n = tvinga;
   const folk: number[] = Array.from({ length: n }, (_, i) => i).flatMap(i => { // gänget har ingen ledare (steg 10.2.25)
     const slump = rnd(s, 'rovare') < 0.5 ? 'm' as const : 'k' as const; // man eller kvinna som alla andra (steg 10.2.100)
-    const hem = vilka?.[i] ?? k?.personer.find(q => q.roll === 'rovare' && q.kropp) // en som flydde hem förra gången kommer igen (steg 9.2.114); slumpen dras ändå
+    const hem = vilka?.[i] ?? (k && kandaHemma(s, k).find(q => q.roll === 'rovare' && q.kropp)) // en som flydde hem förra gången och är hemma nu kommer igen (steg 9.2.114 och 16.3.428); slumpen dras ändå
       ?? (k ? kandIgen(s, k, q => q.roll === 'rovare', ((s.rovarNr ?? 0) * 0.618 + i * 0.382) % 1) : undefined); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
     if (hem === null) return []; // alla därifrån är redan här (steg 16.3.246)
     const sex = hem?.sex ?? slump;
