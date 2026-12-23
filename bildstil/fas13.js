@@ -297,27 +297,5 @@
   // figuren på kartan: stänket ur version 2 (Björn: "Blodet ser bra ut på minigubben i version 2")
   const K2 = (dx, y, r) => slump(Math.round(dx) + (r === 'bak' ? 40 : 7), y) < (r === 'bak' ? 0.05 : 0.17) ? (slump(y, dx) < 0.4 ? 0 : 1) : undefined;
   const rinner = (x, y) => slump(x, y) < 0.3 ? 0 : 1;
-  // Björn valde alla versioner av Blodig och Genomblodig, som är inbyggda i spelet (steg 15.7.1, BLOD i skapare.js), och bad om
-  // fler versioner av Genomblodig: tre nya här, lika måttliga som de inbyggda (huden och kläderna syns mest)
-  const linjen = (x, y, x0, y0, x1, y1, b) => { const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - x0 - t * dx, y - y0 - t * dy) <= b; };
-  VAL.push({ id: 'f13_blod3_fler', namn: 'Genomblodig: fler versioner', typ: 'tre', slag: ['manniska'], vad: 'Steg B.67: fler sätt att vara genomblodig, så att inte alla som blött mycket ser likadana ut. De tre versionerna du redan valt är inbyggda i spelet; de här kommer till om du väljer dem (gärna flera). Porträttet till vänster, figuren på kartan till höger: framifrån, från sidan och bakifrån. Din kommentar förra gången: ”ja till alla. Men gör fler versioner”', versioner: [
-    BILD('Ett hugg över bröstet: en lång sned skåra från axeln mot midjan som blött igenom kläderna i ett brett band med rinnande trådar, och en tunn strimma ur mungipan.',
-      (x, y) => { if (y >= 47 && linjen(x, y, 44, 48, 18, 63, 2.6 - slump(x >> 1, y >> 1))) return slump(x >> 1, y) < 0.3 ? 0 : 1;
-        if (y >= 50 && strimma(x, y, [[40, 50, 58, 0.6], [33, 54, 62, 0.7], [26, 58, 63, 0.6]])) return 1;
-        if (linjen(x, y, 36, 41, 37, 45, 0.6)) return 1; },
-      (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return y === 8 && d > 1 && d < 4 ? 1 : K2(dx, y, r);
-        if (y >= 8 && y <= 13 && Math.abs(d - (r === 'sida' ? 0 : 3 - (y - 8) * 1.2)) <= (r === 'sida' ? 0.5 : 1)) return slump(d + 9, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }),
-    BILD('Ett sår i nacken: blodet har runnit fram runt halsen på båda sidor och gjort en röd krage på kläderna, med trådar nedför bröstet.',
-      (x, y) => { if (y >= 42 && y <= 47 && (Math.abs(x - 24) < 3 || Math.abs(x - 40) < 3) && slump(x, y) > 0.2) return slump(x >> 1, y) < 0.35 ? 0 : 1;
-        if (y >= 47 && y <= 51 + slump(x >> 1, 4) * 2 && x >= 17 && x <= 47) return slump(x >> 1, y >> 1) < 0.3 ? 0 : 1;
-        if (strimma(x, y, [[22, 51, 60, 0.7], [31, 52, 63, 0.8], [43, 51, 58, 0.6]])) return 1; },
-      (dx, y, r) => { const d = Math.round(dx); if (y === 7 || (y === 8 && Math.abs(d) <= 2)) return slump(d + 4, y) < 0.3 ? 0 : 1;
-        if (r === 'bak' && y >= 4 && y <= 6 && Math.abs(d) <= 1) return 1; return K2(dx, y, r); }),
-    BILD('Blodiga händer: hen har hållit om ett sår och torkat händerna på kläderna, så att två röda handavtryck syns på bröstet och blodet sitter på hakan.',
-      (x, y) => { for (const [hx, hy] of [[24, 54], [41, 52]]) { if (Math.hypot((x - hx) * 0.9, y - hy) < 3.6) return slump(x, y) < 0.25 ? 0 : 1;
-          for (const f of [-3, -1, 1, 3]) if (linjen(x, y, hx + f, hy - 3, hx + f * 1.3, hy - 7 + Math.abs(f) * 0.6, 0.7)) return 1; }
-        if (y >= 44 && y <= 46 && x >= 28 && x <= 36 && slump(x, 2) > 0.3) return 1; },
-      (dx, y, r) => { const d = Math.round(dx); if (r !== 'bak' && y >= 12 && y <= 14 && (r === 'sida' ? Math.abs(d) <= 1 : Math.abs(Math.abs(d) - 5) <= 1)) return slump(d + 2, y) < 0.3 ? 0 : 1;
-        if (r === 'fram' && y >= 9 && y <= 11 && (d === -2 || d === 2)) return 1; return K2(dx, y, r); }),
-  ] });
+  // Björn valde alla versioner av Blodig och Genomblodig, också de tre extra (f13_blod3_fler); de är inbyggda i spelet (BLOD i skapare.js)
 })();

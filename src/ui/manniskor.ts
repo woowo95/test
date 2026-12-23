@@ -35,7 +35,7 @@ import { jaktPlats } from './jakt';
 import { kartKampe, slagAv } from './stridbild';
 import { stridAnsikte } from './stridansikte';
 import { slag } from './animation';
-import { type BildSteg, bildSteg, garNu, iSangen, stalle, vidArbetet, vidStationen } from './stalle';
+import { type BildSteg, bildSteg, garNu, iSangen, iVaggan, stalle, vidArbetet, vidStationen } from './stalle';
 import { hasIcon, iconCanvas, kartbild, ljusSymbol } from '../ikoner';
 
 // människorna på kartan: kroppen, det de bär, pratbubblor, symbolen för vad de gör och namnet
@@ -268,6 +268,8 @@ function markOf(p: Person): string | undefined {
   const t = uppgiftVid(p);
   return t?.phase === 'do' ? utbIkon(t) ?? actIkon(t.act) : undefined;
 }
+// den mörka rutan runt symbolen, en punkt åt varje håll. Symbolen ritas i sin egen storlek: de flesta är 8 punkter, vakten är 12
+function markRuta(m: string): { w: number; h: number } { const c = iconCanvas(m); return { w: c.width + 2, h: c.height + 2 }; }
 // pratbubblan (steg 3.10.3): samma ruta som arbetssymbolerna, med pratbubblan i pixlar eller ämnets symbol (ikon, steg 3.9.5).
 // Kanten följer samtalet och relationen: rött gräl, rosa flirt eller kärlek, guld berättelse, grönt vänner, mörkrött ovänner
 const PRAT_FARG = fargTal(farg('ben', 3)), PRAT_KANT = fargTal(farg('kol', 2)); // pratbubblans ljusa botten och mörka kant
@@ -480,7 +482,7 @@ export function drawPeople(t: number) {
     huvud.set(p.id, ram.topp);
     figurFot.set(p.id, { x: ram.x, y: sang ? ram.botten : Math.round(sp.zIndex) });
     if (!liggBild) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
-    sp.visible = true; sedd.add(p.id);
+    sp.visible = !(liten && iVaggan(s, q.x, q.y, sleeping)); sedd.add(p.id); // barnet i vaggan är med i vaggans bild
     // den som brinner (steg 6.4.16): Björns val i bildstilen (f6_brinner, den vänstra figuren, steg 8.10.1): sex lågor på
     // axlarna, armarna och i håret som fladdrar var och en i sin takt (fyra bilder): varje låga växer och krymper, toppen
     // slår åt sidan och ibland slits en lös flamma av
@@ -554,9 +556,10 @@ export function drawPeople(t: number) {
     const m = markOf(p);
     if (m) {
       const bob = Math.sin(t / 500 + p.id) * 0.6;
-      bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(x - 5, top - 5 + bob, 10, 10, 3).endFill();
-      markIcons.add(m, x - 4, top - 4 + bob, 8 / iconCanvas(m).width);
-      symbolRutor.push({ x: x - 5, y: top - 6, w: 10, h: 11 }); // så att guppet ryms
+      const r = markRuta(m), rx = x - r.w / 2, ry = top + 5 - r.h; // rutans nederkant är densamma för alla symboler
+      bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(rx, ry + bob, r.w, r.h, 3).endFill();
+      markIcons.add(m, rx + 1, ry + 1 + bob, 1);
+      symbolRutor.push({ x: rx, y: ry - 1, w: r.w, h: r.h + 1 }); // så att guppet ryms
     }
   }
   markIcons.end();
@@ -569,8 +572,8 @@ export function drawPeople(t: number) {
     { const n = ejLig(p.name); if (tx.text !== n) tx.text = n; }
     // namnet ovanför figuren, det hen bär på huvudet och symbolen över huvudet (steg 9.2.27), så att det inte täcker figuren
     // eller den som står bredvid
-    const q = posOf(p), topp = huvud.get(p.id) ?? q.y * TS - 13; // symbolen över huvudet är 10 punkter hög kring topp - SYMBOL_LUFT
-    tx.position.set(q.x * TS, skyltOver(markOf(p) ? topp - SYMBOL_LUFT - 5 : topp)); tx.visible = true; // lika långt från figuren som namnet under (steg 13.10.5)
+    const q = posOf(p), topp = huvud.get(p.id) ?? q.y * TS - 13, mark = markOf(p); // symbolens ruta (markRuta) har sin nederkant 5 punkter under topp - SYMBOL_LUFT
+    tx.position.set(q.x * TS, skyltOver(mark ? topp - SYMBOL_LUFT + 5 - markRuta(mark).h : topp)); tx.visible = true; // lika långt från figuren som namnet under (steg 13.10.5)
     stora.add(p.id); upptaget.push({ x: q.x * TS - tx.width / 2, y: tx.position.y - tx.height, w: tx.width, h: tx.height });
     const roll = rollAv(s, p); // rollens symbol till vänster om namnet (steg 12.1.157)
     { const st = skyltStil(sidaAv(s, p), nameStyle); if (tx.style !== st) tx.style = st; }

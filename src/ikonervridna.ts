@@ -65,7 +65,7 @@ export function laggTillVridna(PIX: Record<string, Rader>, PAL: Record<string, R
   if (hu) lagg('stenhuggarplats_v', lagda(40, 52, [[bit(hu.rader, 11, 0, 40, 25), 0, 0], [bit(hu.rader, 0, 10, 11, 26), 0, 26], [bit(hu.rader, 11, 28, 40, 8), 11, 44], [bit(hu.rader, 51, 8, 12, 26), 27, 26]]), hu.pal);
   // bryggkaret med drycken i, stående: karets stående bild och ytan ur den liggande bilden med drycken
   const kar = KARTBILDER.bryggkar_v;
-  for (const d of ['vin', 'ol', 'svagdricka', 'mjod']) {
+  for (const d of ['vin', 'ol', 'svagdricka', 'mjod', 'cider']) {
     const b = KARTBILDER['bryggkar_' + d];
     if (!kar || !b) continue;
     const X = (c: string) => c.toUpperCase(), yta = vand(bit(b.rader, 8, 6, 32, 6)).map(r => [...r].map(X).join('')); // dryckens tecken i versaler, så att de inte krockar med karets

@@ -191,6 +191,8 @@
     const rinner = (x, y) => slump(x, y) < 0.3 ? 0 : 1;
     const P1 = (x, y) => strimma(x, y, [[22, 15, 44, 1], [25, 13, 33, 1.4], [28, 14, 25, 0.7], [27, 33, 46, 0.6]]) ? rinner(x, y) : y >= 46 && Math.hypot((x - 26) * 1.1, (y - 49) * 0.8) < 8 - slump(x, 0) * 2 || strimma(x, y, [[21, 52, 60, 1], [27, 52, 61, 1.2], [31, 52, 57, 0.6]]) ? 1 : undefined;
     const P2 = (x, y) => i(x, y, [[18, 20, 1.6], [23, 24, 2.2], [27, 35, 1.6], [33, 33, 1.3], [36, 38, 2.4], [41, 35, 1.1], [42, 42, 1.4], [21, 30, 0.8], [30, 22, 0.9], [38, 22, 0.8], [46, 51, 3], [40, 55, 1.8], [51, 56, 2.2], [35, 52, 1.2], [44, 60, 1.5], [28, 57, 1.4], [54, 50, 1], [20, 54, 0.9]]) ? (slump(x, y) < 0.35 ? 0 : 1) : undefined;
+    // ett tjockt streck mellan två punkter
+    const linjen = (x, y, x0, y0, x1, y1, b) => { const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - x0 - t * dx, y - y0 - t * dy) <= b; };
     const ruta = (d, y, l) => l.some(([a, b, c, e]) => d >= a && d <= b && y >= c && y <= e);
     const portratt = {
     2: [
@@ -219,13 +221,31 @@
       (x, y) => { if (y >= 49 && Math.hypot((x - 46) * 0.85, y - 55) < 8 - slump(x >> 1, y >> 1) * 3) return slump(x >> 1, y >> 1) < 0.35 ? 0 : 1;
         if (strimma(x, y, [[41, 56, 63, 0.9], [50, 58, 63, 1]])) return 1;
         const t = (x - 39) / 7; if (t >= 0 && t <= 1 && Math.abs(y - (37 + t * 3)) < 1.2 * (1 - t * 0.6) && slump(x, y) > t * 0.5) return 1; },
+      // Ett hugg över bröstet: en lång sned skåra från axeln mot midjan som blött igenom kläderna i ett brett band med rinnande trådar, och en tunn strimma ur mungipan.
+      (x, y) => { if (y >= 47 && linjen(x, y, 44, 48, 18, 63, 2.6 - slump(x >> 1, y >> 1))) return slump(x >> 1, y) < 0.3 ? 0 : 1;
+        if (y >= 50 && strimma(x, y, [[40, 50, 58, 0.6], [33, 54, 62, 0.7], [26, 58, 63, 0.6]])) return 1;
+        if (linjen(x, y, 36, 41, 37, 45, 0.6)) return 1; },
+      // Ett sår i nacken: blodet har runnit fram runt halsen på båda sidor och gjort en röd krage på kläderna, med trådar nedför bröstet.
+      (x, y) => { if (y >= 42 && y <= 47 && (Math.abs(x - 24) < 3 || Math.abs(x - 40) < 3) && slump(x, y) > 0.2) return slump(x >> 1, y) < 0.35 ? 0 : 1;
+        if (y >= 47 && y <= 51 + slump(x >> 1, 4) * 2 && x >= 17 && x <= 47) return slump(x >> 1, y >> 1) < 0.3 ? 0 : 1;
+        if (strimma(x, y, [[22, 51, 60, 0.7], [31, 52, 63, 0.8], [43, 51, 58, 0.6]])) return 1; },
+      // Blodiga händer: hen har hållit om ett sår och torkat händerna på kläderna, så att två röda handavtryck syns på bröstet och blodet sitter på hakan.
+      (x, y) => { for (const [hx, hy] of [[24, 54], [41, 52]]) { if (Math.hypot((x - hx) * 0.9, y - hy) < 3.6) return slump(x, y) < 0.25 ? 0 : 1;
+          for (const f of [-3, -1, 1, 3]) if (linjen(x, y, hx + f, hy - 3, hx + f * 1.3, hy - 7 + Math.abs(f) * 0.6, 0.7)) return 1; }
+        if (y >= 44 && y <= 46 && x >= 28 && x <= 36 && slump(x, 2) > 0.3) return 1; },
 ],
     };
     const karta = {
       2: [K2, K2, K2, K2, K2],
       3: [(dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return ruta(d, y, [[-3, -1, 1, 3]]) ? 1 : K2(dx, y, r);
         if (ruta(d, y, r === 'sida' ? [[-2, -1, 1, 3], [-1, 0, 7, 10]] : [[-3, -2, 1, 4], [-4, -1, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return K2(dx, y, r);
-        if (ruta(d, y, r === 'sida' ? [[0, 1, 4, 4], [0, 1, 7, 11]] : [[-1, 0, 4, 5], [-2, 1, 7, 10], [-1, 0, 11, 12]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (ruta(d, y, r === 'bak' ? [[-5, -2, 7, 10]] : r === 'sida' ? [[0, 1, 7, 10]] : [[2, 5, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }],
+        if (ruta(d, y, r === 'sida' ? [[0, 1, 4, 4], [0, 1, 7, 11]] : [[-1, 0, 4, 5], [-2, 1, 7, 10], [-1, 0, 11, 12]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (ruta(d, y, r === 'bak' ? [[-5, -2, 7, 10]] : r === 'sida' ? [[0, 1, 7, 10]] : [[2, 5, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); },
+        (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return y === 8 && d > 1 && d < 4 ? 1 : K2(dx, y, r);
+        if (y >= 8 && y <= 13 && Math.abs(d - (r === 'sida' ? 0 : 3 - (y - 8) * 1.2)) <= (r === 'sida' ? 0.5 : 1)) return slump(d + 9, y) < 0.3 ? 0 : 1; return K2(dx, y, r); },
+        (dx, y, r) => { const d = Math.round(dx); if (y === 7 || (y === 8 && Math.abs(d) <= 2)) return slump(d + 4, y) < 0.3 ? 0 : 1;
+        if (r === 'bak' && y >= 4 && y <= 6 && Math.abs(d) <= 1) return 1; return K2(dx, y, r); },
+        (dx, y, r) => { const d = Math.round(dx); if (r !== 'bak' && y >= 12 && y <= 14 && (r === 'sida' ? Math.abs(d) <= 1 : Math.abs(Math.abs(d) - 5) <= 1)) return slump(d + 2, y) < 0.3 ? 0 : 1;
+        if (r === 'fram' && y >= 9 && y <= 11 && (d === -2 || d === 2)) return 1; return K2(dx, y, r); }],
     };
     return { portratt, karta, slump, i, strimma, rinner, ruta, K2 };
   })();

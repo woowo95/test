@@ -1,5 +1,6 @@
 import { stationBrinner, FARGER, type FargId, HO, fallorAv, krukaBild, ljusSort, pollinerad, retadeOf, rutorAv, type Ting } from '../sim';
-import { BESOK, TORKAS, gravSkick, VATSKOR, delarAv, HELIGA_PLATSER, KVARLEVOR, clamp, living, handlarPlats, MASTERVERK, PERFEKT, GRODOR, faltById, faltKlar, faltOf, faltRuta, faltRutor, grodaPa, W, bordPlatser, sjoarna, stationById, MATERIAL, Pile, STUBBE_LIV, Station, bitAt, bitsOf, dorrDef, condOf, emberOn, eldById, eldXY, eldarOf, fireHeat, forvarAt, Fire, heatRadius, TORK, torrDel, isKlar, stationDef, stationKlar, stationerOf, storlekAv, tillbehorDef, tingOf, zonesOf, groundOf, snoPaMarken, ageIndex, tradArt, stockLangd, lagerSkylt } from '../sim';
+import { ALDER, ageOf, soverNu, BESOK, TORKAS, gravSkick, VATSKOR, delarAv, HELIGA_PLATSER, KVARLEVOR, clamp, living, handlarPlats, MASTERVERK, PERFEKT, GRODOR, faltById, faltKlar, faltOf, faltRuta, faltRutor, grodaPa, W, bordPlatser, sjoarna, stationById, MATERIAL, Pile, STUBBE_LIV, Station, bitAt, bitsOf, dorrDef, condOf, emberOn, eldById, eldXY, eldarOf, fireHeat, forvarAt, Fire, heatRadius, TORK, torrDel, isKlar, stationDef, stationKlar, stationerOf, storlekAv, tillbehorDef, tingOf, zonesOf, groundOf, snoPaMarken, ageIndex, tradArt, stockLangd, lagerSkylt } from '../sim';
+import { iVaggan } from './stalle';
 import { hangBild, hasIcon, iconCanvas, kartbild, kartbildEnsam } from '../ikoner';
 import type { HangSlag } from '../ikonervridna';
 import { KARTBILDER } from '../kartbilder';
@@ -99,7 +100,7 @@ function drawPile(pl: Pile, t: number) {
   for (const [dx, dy] of PILE_LAYOUT[n - 1]) pileIcons.add(pl.k, x0 + dx, y0 + dy, 1);
 }
 // Björns val (steg 12.6.1): vätskan i sin kruka (krukan, bilden) och röllekan i den lilla och den mellanstora krukan när den vuxit så här långt
-const VATSKA_BILD: Partial<Record<string, [string, string]>> = { te: ['lerkruka_liten', 'vatska_te'], ol: ['lerkruka_stor', 'vatska_ol'], vin: ['lerkruka_stor', 'vatska_vin'], cider: ['lerkruka_stor', 'vatska_cider'], mjolk: ['lerkruka_mellan', 'vatska_mjolk'], sno: ['lerkruka_mellan', 'snokruka'] };
+const VATSKA_BILD: Partial<Record<string, [string, string]>> = { te: ['lerkruka_liten', 'vatska_te'], ol: ['lerkruka_stor', 'vatska_ol'], vin: ['lerkruka_stor', 'vatska_vin'], cider: ['lerkruka_stor', 'vatska_cider'], mjolk: ['lerkruka_mellan', 'vatska_mjolk'], sno: ['lerkruka_mellan', 'snokruka'], bolmortsdryck: ['lerkruka_liten', 'bolmortsdryck'] };
 const ORTKRUKA_BILD: Partial<Record<string, string>> = { lerkruka_liten: 'ortkruka_liten', lerkruka_mellan: 'ortkruka_mellan' };
 const KRUKA_VUXEN = 0.5;
 // växten i krukan (steg 10.7.2, platshållare): stjälkar upp från kanten och, när den vuxit, röllekans vita blomkorgar.
@@ -257,6 +258,8 @@ const SKYLT_FARG: Record<string, number> = { mat: 0xb0603a, bransle: 0x8a5a2b, m
 let tingIdn = new Map<number, Ting>(), tingVid = new Map<number, Ting>();
 export function drawStructures(t: number) {
   const tab = ui.tab, folk = arbetandeNu(); // den som arbetar vid stationerna, en gång per bildruta (kodgenomgången 414)
+  // vaggorna som ett barn sover i just nu
+  const vaggade = new Set(!stationerOf(s).some(b => stationDef(b.k)?.vagga) ? [] : living(s).filter(p => ageOf(p, s.now) < ALDER.smabarn).map(p => { const tk = uppgiftVid(p); return iVaggan(s, p.x, p.y, !!tk && soverNu(p, tk))?.id; }));
   tingIdn = new Map(); tingVid = new Map();
   for (const k of tingOf(s)) { tingIdn.set(k.id, k); if (k.vid !== undefined && k.hos === undefined && k.lass === undefined && !tingVid.has(k.vid)) tingVid.set(k.vid, k); }
   structG.clear(); overG.clear();
@@ -303,8 +306,8 @@ export function drawStructures(t: number) {
       continue;
     }
     const kb = stationBild(d?.ikon ?? 'slaktbank', v, st.id), { w: bw, h: bh } = storlekAv(st), w = bw * TS;
-    // stationens läge (steg 10.10.30, 12.6.1): vattenhon utan vatten, bikupan med ett samhälle, bryggkaret med sin dryck och fyrfatet som brinner
-    const lage = st.k === 'vattenho' && !((st.vatten ?? 0) > 0) ? '_tom' : st.k === 'bikupa' && st.bi !== undefined ? '_bin' : st.k === 'bryggkar' && st.sats ? (kb && hasIcon(`kb_${kb}_${st.sats.v}`) ? '_' + st.sats.v : '_jas') : st.k === 'fyrfat' && stationBrinner(st) ? '_eld' + ['', '_1', '_2', '_3'][animBild('eld')] : ''; // dryckens färg fyller karet, och fyrfatets lågor fladdrar som lägereldens (Björns val, steg 16.3.410)
+    // stationens läge (steg 10.10.30, 12.6.1): vattenhon utan vatten, bikupan med ett samhälle, bryggkaret med sin dryck, vaggan utan barn och fyrfatet som brinner
+    const lage = st.k === 'vattenho' && !((st.vatten ?? 0) > 0) ? '_tom' : st.k === 'bikupa' && st.bi !== undefined ? '_bin' : st.k === 'bryggkar' && st.sats ? (kb && hasIcon(`kb_${kb}_${st.sats.v}`) ? '_' + st.sats.v : '_jas') : d?.vagga && !vaggade.has(st.id) ? '_tom' : st.k === 'fyrfat' && stationBrinner(st) ? '_eld' + ['', '_1', '_2', '_3'][animBild('eld')] : ''; // dryckens färg fyller karet, och fyrfatets lågor fladdrar som lägereldens (Björns val, steg 16.3.410)
     const tom = lage && kb && hasIcon('kb_' + kb + lage) ? lage : '';
     const ik = kb ? 'kb_' + kb + tom : (d?.ikon ?? 'slaktbank') + '_karta' + v, sk = kb ? 1 : iconCanvas(ik).width > 8 * bw ? 1 : 2, upp = iconCanvas(ik).height * sk - bh * TS; // sk: 16 punkter per ruta (steg 4.3.2.2) eller 8 som förut
     const x0 = st.x * TS + (kb ? Math.round((w - iconCanvas(ik).width) / 2) : 0);

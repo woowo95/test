@@ -411,7 +411,7 @@ SCENARIER.namntacker = {
     const src = readFileSync(new URL('../../ui/manniskor.ts', import.meta.url), 'utf8');
     return [
       [`namnet syns när platsen är fri (${fri.size}) och göms under en symbol (${gomd.size})`, fri.has(1) && !gomd.has(1)],
-      ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: x - 6, y: y0 - 6, w: 12, h: 15 \}\)/.test(src) && /symbolRutor\.push\(\{ x: x - 5, y: top - 6, w: 10, h: 11 \}\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
+      ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: x - 6, y: y0 - 6, w: 12, h: 15 \}\)/.test(src) && /symbolRutor\.push\(\{ x: rx, y: ry - 1, w: r\.w, h: r\.h \+ 1 \}\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
     ];
   },
 };

@@ -1,0 +1,64 @@
+{
+ "id": "plagg-hatt",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_hatt_halm, version 1)",
+ "om": "Halmhatten med flätat brätte, åt varje håll och i porträttet.",
+ "bilder": {
+  "fram framfor": {
+   "x": -1,
+   "y": -2,
+   "rader": [
+    ".....IIIIII.....",
+    "....ILLKKJI.....",
+    "...ILLKKKJJI....",
+    "IKLLKLKKJKKJJJJI",
+    ".IJJJJJJJJJJJJI."
+   ]
+  },
+  "sida framfor": {
+   "x": 0,
+   "y": -2,
+   "rader": [
+    ".....IIIIII.....",
+    "....ILLKKJI.....",
+    "...ILLKKKJJI....",
+    "IKLLKLKKJKKJJJJI",
+    ".IJJJJJJJJJJJJI."
+   ]
+  },
+  "bak framfor": {
+   "x": -1,
+   "y": -2,
+   "rader": [
+    ".....IIIIII.....",
+    "....ILLKKJI.....",
+    "...ILLKKKJJI....",
+    "IKLLKLKKJKKJJJJI",
+    ".IJJJJJJJJJJJJI."
+   ]
+  },
+  "portratt framfor": {
+   "x": 2,
+   "y": 5,
+   "rader": [
+    ".........................kkkkkkkkkk.........................",
+    ".....................kkkkqKqqqqKqqqkkkk.....................",
+    "...................kkLLLqqqqqKqqqqJKKKKkk...................",
+    ".................kkLLLKqqqqKqqqqJqKKKJJJJkk.................",
+    "................kLLLqLqqqKqqqqJqqKKJKJJJJJJk................",
+    "...............kLLqLLLLKqqqqKqqKKJKKKKJJJJJJk...............",
+    "..............kLqLLLLqqqqqKqqqqJKKKKJKJJJJJJJk..............",
+    "..............kLLLLKqqqqKqqqqJqKKKJKKKKJJJJJJk..............",
+    "..............kLLKqqqqKqqqqJqqKKJKKKKJKJJJJJJk..............",
+    ".............kLqLLLqKqqqqKqqKKJKKKJJJJJJJJJJJJk.............",
+    "......kkkkkkkkkLLLKqqqqKqqqqJKKKKJJJJJJJJJJJJkkkkkkkkk......",
+    ".kkkkkLwwwwqLLLqKLqLqKqqqKJKKKKJJJJJJJJJJJJJJqKqqqqKqqkkkkk.",
+    "kwwwLwwwLqLLLLqqLqqKqqqqJKKKKJKJJJJJJJJJJJJJJqKKKKqqKKJKKKqk",
+    "kLqLLLLqLLLLqLLLLqLLLLKqqqqKqqqqKqqqqKqqqqKKKKKJKKJJJJJKJJJk",
+    "kIJJIqLLLLKqqLLqqqqqKqqqqKqqqqKqKKqKqqqKJKKKKJJJJJJJJJJJJIJk",
+    ".kkkkJJIJJJJJJJJJJJJJIJIJIIJJIJJJJJIJJJIJJJJJJJJJJIJJIIkkkk.",
+    ".....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....."
+   ]
+  }
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "id": "vagga_tom",
+ "ritad": 1,
+ "av": "för hand (programmeringschatten), ur den valda bildens delar",
+ "w": 15,
+ "h": 16,
+ "rader": [
+  ".EEEEEEEEEEEEE.",
+  "EHHGHHHHGHHHHGE",
+  "EHEEEEEEEEEEEGE",
+  "EHEFFFFFFFFFEGE",
+  "EHEpqwwwqppqEGE",
+  "EHEqwqqqwqppEGE",
+  "EHEqqppppqqoEGE",
+  "EHEppqqqqqpoEGE",
+  "EHEppoppppooEGE",
+  "EHEEEEEEEEEEEGE",
+  "EHHHGHHHHHGHHGE",
+  "EFGFFFFGFFFFFFE",
+  "EFFFFFFFFFFFFFE",
+  "EEEEEEEEEEEEEEE",
+  "EGFFE.....EFFFE",
+  ".EEE.......EEE."
+ ],
+ "pal": {
+  "E": "#3f2415",
+  "H": "#987e62",
+  "G": "#7d5b40",
+  "F": "#5e3c24",
+  "p": "#a0947d",
+  "q": "#bdb39b",
+  "w": "#dad0bb",
+  "o": "#7e7362"
+ },
+ "vald": 1
+}

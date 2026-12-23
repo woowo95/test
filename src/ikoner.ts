@@ -128,7 +128,7 @@ export const PAL: Record<string, Record<string, string>> = {
   a_odla: AKT,
   a_jaga: AKT,
   a_smyga: AKT,
-  a_vakt: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415' }, // platshållare (steg 16.1.31)
+  a_vakt: { w: '#dad0bb', Y: '#d8b25f', o: '#24201d', k: '#2f261d' },
   a_prata: AKT, a_toa: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415', B: '#5e3c24', c: '#7d5b40' },
   a_sikta: AKT,
   kanin_larm: { k: '#24201d', y: '#d8b25f' },
@@ -2099,16 +2099,21 @@ export const PIX: Record<string, string[]> = {
     '........',
   ],
   // pratbubblan (steg 3.10.3, platshållare): bubblan med tre prickar och spetsen nere till vänster
-  // vakten (steg 16.1.31, platshållare): ett öga, så att man ser vem som vaktar också i mörkret; tre versioner i bildstilens VAL
+  // vakten (Björns val f16_vakt version 3): månskäran över ett öppet öga, den som är vaken medan byn sover
   a_vakt: [
-    '........',
-    '..wwww..',
-    '.w....w.',
-    'w..bb..w',
-    'w..bb..w',
-    '.w....w.',
-    '..wwww..',
-    '........',
+    '.......YYY..',
+    '........YYY.',
+    '.........YY.',
+    '.........YY.',
+    '........YYY.',
+    '.......YYY..',
+    '............',
+    '...oooooo...',
+    '.oowwwwwwoo.',
+    'owwwwkkwwwwo',
+    'owwwwkkwwwwo',
+    '.oowwwwwwoo.',
+    '...oooooo...',
   ],
   a_prata: [ // (Björn valde version 1 efter v245, steg 4.5.2)
     '.wwwww..',
@@ -3705,11 +3710,18 @@ PIX.rokfisk = PIX.torrfisk; PAL.rokfisk = PAL.torrfisk; PIX.rokkott = PIX.torrko
 // innehållet i säcken, krukan eller grytan i huvudingrediensens färg (steg 16.1.41, platshållare tills Björn valt i bildstilen):
 // symbolens färgtecken för innehållet, ljust (0) och mörkt (1), och huvudingrediensens två färger ur paletten
 const RATT_INNEHALL: Record<string, Record<string, 0 | 1>> = { soppa: { L: 0, K: 1 }, grot: { X: 0, W: 1 }, gryta: { G: 0, F: 1 } };
-const HUVUD_FARG: Record<string, [string, string]> = { kott: ['#a14808', '#742a01'], fisk: ['#8a9c9e', '#61767a'], rot: ['#d8b25f', '#b2921b'], svamp: ['#987e62', '#7d5b40'], bar: ['#742a01', '#3f2415'], sad: ['#dad0bb', '#bdb39b'] };
+// gröten är en skål (Björns val f16_ratt version 3): ytan i huvudingrediensens färg med en ljusare rand mot kanten, och ångan ovanför
+const GROTSKAL = { rader: [
+  '................', '................', '................', '................', '................',
+  '......w..w......', '.....w..w.......', '..oJJJJJJJJJJo..', '.oRrrrrrrrrrrRo.', '.ojjjjjjjjjjjjo.', '..ojjjjjjjjjjo..', '...ojjjjjjjjo...', '....oojjjjoo....', '......oooo......',
+  '................', '................',
+], pal: { o: '#24201d', J: '#7d5b40', j: '#5e3c24', w: '#dad0bb' } };
+const HUVUD_FARG: Record<string, [string, string]> = { kott: ['#a14808', '#742a01'], fisk: ['#8a9c9e', '#61767a'], rot: ['#d8b25f', '#b2921b'], svamp: ['#987e62', '#7d5b40'], bar: ['#bd753e', '#a14808'], sad: ['#dad0bb', '#bdb39b'] };
 for (const k of RATT_SAKER) {
   const { huvud: h, kat } = rattInfo(k)!, f = ({ kott: 'grillkott', fisk: 'grillfisk', rot: 'rotter', svamp: 'svamp', bar: 'bar', sad: 'artfron' } as Record<string, string>)[h]; const sym = KARTBILDER['sym_' + kat];
   PIX[k] = sym ? sym.rader : PIX[f]; PAL[k] = sym ? sym.pal : PAL[f];
   const inn = sym && RATT_INNEHALL[kat], fg = HUVUD_FARG[h];
+  if (kat === 'grot' && fg) { PIX[k] = GROTSKAL.rader; PAL[k] = { ...GROTSKAL.pal, R: fg[0], r: fg[1] }; continue; }
   if (inn && fg) PAL[k] = { ...PAL[k], ...Object.fromEntries(Object.entries(inn).map(([c, i]) => [c, fg[i]])) };
 } // rätterna (steg 9.6.3): gruppens symbol ur Björns val (soppa, gröt och gryta, steg 10.11.1), annars en platshållare efter huvudingrediensen
 // kunskaperna i pratbubblan (steg 9.9.3): platshållare ur befintliga symboler tills de ritats
@@ -4092,8 +4104,8 @@ DJURBILDER.ritningar.kanin.forEach((r, v) => {
 });
 // vildsvinet (steg 10.10.4, platshållare tills Björn valt i bildstilen): björnungens låga, tunga kropp i grå och mörkbrun borst
 const VS_PALS: Record<string, [string, 0 | 1 | 2 | 3]>[] = [
-  { k: ['kol', 0], s: ['kol', 1], l: ['kol', 0], m: ['kol', 2], r: ['jord', 0], t: ['jord', 1], V: ['ben', 1] },
-  { k: ['kol', 0], s: ['jord', 0], l: ['kol', 0], m: ['jord', 1], r: ['kol', 1], t: ['jord', 1], V: ['ben', 1] },
+  { E: ['kol', 0], K: ['kol', 0], F: ['kol', 1], G: ['kol', 1], H: ['kol', 2], M: ['jord', 1], p: ['ben', 1] },
+  { E: ['kol', 0], K: ['kol', 0], F: ['kol', 1], G: ['jord', 0], H: ['jord', 1], M: ['jord', 1], p: ['ben', 1] },
 ];
 VS_PALS.forEach((pals, pi) => {
   const r = DJURBILDER.ritningar.bjornunge[0], pal: Record<string, string> = {};
@@ -4253,25 +4265,5 @@ PIX.torrflugsvamp = [
   '...zoooooz......',
   '................',
   '................',
-  '................',
-];
-// bolmörten (steg 15.6.2, platshållare i bildstilens palett, 16 punkter): en grågrön planta med bleka blommor med mörka ådror
-PAL.bolmort = { o: '#24201d', g: '#647025', G: '#898b4c', y: '#d8b25f', p: '#742a01', z: 'rgba(36,32,29,.30)' };
-PIX.bolmort = [
-  '................',
-  '......oyyo......',
-  '.....oypyyo.....',
-  '..oyyooyyo......',
-  '.oyppyoGgo.oyyo.',
-  '.oyyyo.oGooypyo.',
-  '..ooo.oGGgooyyo.',
-  '.....oGgGGo.oo..',
-  '..oGGoogGo......',
-  '.oGgGGoGgooGGo..',
-  '..ooGGoGgoGgGGo.',
-  '....oooGgoGGoo..',
-  '.......Ggoo.....',
-  '.......GgO......'.replace('O', 'o'),
-  '.....zzoozz.....',
   '................',
 ];
