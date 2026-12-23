@@ -5222,6 +5222,7 @@ SCENARIER.vacktstenfot = {
     SIM.useMap(b);
     // husen byggs en gång till, nu med väggar av timmer på stenfot, så att provet inte hänger på vad radens seder väljer
     const klara = SIM.housesOf(b).filter(h => h.klar).length, alla = SIM.housesOf(b).length, fore = SIM.bitsOf(b).filter(q => q.m === 'stenfot').length;
+    const halva = SIM.housesOf(b).filter(h => h.ut || SIM.bitsOf(b).some(q => q.hus === h.id && q.b < 1)).length;
     const sov = b.people.every(p => SIM.bedFor(b, p));
     for (const h of SIM.housesOf(b)) { for (const q of SIM.bitsOf(b)) if (q.hus === h.id && q.k === 'vagg') SIM.bytMaterial(q, 'stenfot'); h.klar = undefined; SIM.touch(b); SIM.byggFardigt(b, h); }
     const vaggar = SIM.bitsOf(b).filter(q => q.m === 'stenfot'), nu = SIM.housesOf(b).filter(h => h.klar).length;
@@ -5229,6 +5230,7 @@ SCENARIER.vacktstenfot = {
     SIM.useMap(s);
     return [
       [`alla hus i den väckta byn är färdiga (${klara} av ${alla}, ${fore} väggar på stenfot)`, alla > 0 && klara === alla],
+      [`ingen utbyggnad står halvfärdig (${halva})`, halva === 0],
       ['alla har en sovplats under tak', sov],
       [`med alla väggar på stenfot är lika många hus färdiga (${nu} av ${alla}, ${vaggar.length} väggar)`, vaggar.length > 0 && nu === alla],
       [`foten är lagd i varje vägg (${utanFot} utan), och ingen del är obyggd (${oklara})`, utanFot === 0 && oklara === 0],
