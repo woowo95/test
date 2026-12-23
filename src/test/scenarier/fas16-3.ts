@@ -12946,6 +12946,8 @@ SCENARIER.delaprojekt = {
 
 // Steg 16.3.449: djuret står still medan någon klipper, mjölkar eller slaktar det. Valet kommer ur raderna i ARBETEN, och byn går i
 // slag på två sekunder, så att varje slag är ett prov på var djuret och den som arbetar står
+// Mätt före steget med djur som betar som vanligt (ett prov i minuten, tre timmar i tre byar): djuret stod på en annan ruta i 33 av 498
+// prov vid mjölkningen (som längst 4,2 rutor bort) och i 32 av 449 vid slakten (3,6)
 SCENARIER.djurethalls = {
   text: 'Djuret hålls på plats av den som arbetar med det (16.3.449): i byar med en hage där får klipps, getter mjölkas och gamla får slaktas är djuret på väg till en ny tuva när arbetet börjar. Den som ska arbeta går till rutan där djuret är nu, djuret står på samma ställe i varje prov tills arbetet är klart och personen är vänd mot det, det betar och dricker inte under tiden, och efteråt går det vidare. En varg, en eld eller en tornado skrämmer djuret: det sliter sig, arbetet avbryts och ingen tar i djuret förrän faran är borta. Djuren som ingen arbetar med rör sig som förut.',
   kor: () => {
