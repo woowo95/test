@@ -101,7 +101,7 @@ export const STRID = balans('strid', {
   hjalpBakom: 3, hjalpNara: 2, // hjälparen står så här långt bakom vännen som slåss, och den som slåss går bara på en hjälpare som är så här nära (steg B.14): annars jagas ingen som inte slåss
   backaAvst: 6, // den som backar undan stannar så här långt från fienden (steg B.14)
   backaFramme: 0.5, // den som backar är framme vid sin plats så här nära, och väljer då en ny (steg 16.3.187)
-  hjalpAvst: 4, draUndan: 1.5, // hjälparna (steg 9.5.20) håller sig så här långt från fienderna, och drar den fallne så här långt bort
+  hjalpAvst: 6, draUndan: 1.5, // hjälparna (steg 9.5.20) och den som väntar på att få vårda (steg 16.3.485) håller sig så här långt från fienderna, längre än björnen med ungar anfaller på (BJORNMOTE.naraUngar), och drar den fallne så här långt bort
   barFart: 0.5, // den som bär en fallen går så här mycket långsammare, som med en tung börda (steg 12.1.87)
   // olyckshugget (steg 9.5.22): vid varje träff är risken skärpan × graden² × hugg, mindre med skydd på delen (skyddHugg); en arm,
   // ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt
