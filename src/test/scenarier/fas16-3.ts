@@ -11460,7 +11460,7 @@ SCENARIER.ifarten = {
       const finns = () => slag === 'yxa' ? SIM.tingOf(s).filter(t => t.k === 'yxa' && t.bar === undefined && t.hos === undefined).length : (s.stackar ?? []).filter(a => a.k === slag).reduce((a, q) => a + q.n, 0);
       const fore = finns(), act = { ingen: 'sova', sover: 'sova', gomd: 'gomma', kampe: SIM.ROLLACT.kampe, strid: 'strid', 'langt bort': SIM.ROLLACT.kampe }[vem];
       const st = vem === 'strid' ? SIM.kartStridBorja(s, 'skada', [folk.slice(0, stallen.length), []], 'prov', { typ: 'rovare', egen: true, flock: -1 }) : undefined;
-      let mest = 0, flydde = false; const spar: { x: number; y: number }[] = [];
+      let mest = 0, flydde = false, tb = s.now; /* vägen läses fyra gånger i sekunden, också mellan slagen */ const spar: { x: number; y: number }[] = [];
       for (let i = 0; i < 600 && f.folk.length; i++) {
         folk.forEach((p, j) => {
           const q = vem === 'ingen' ? undefined : stallen[j], d = vem === 'langt bort' ? 4 : 0;
@@ -11470,7 +11470,7 @@ SCENARIER.ifarten = {
         });
         if (vem === 'strid') { const t = s.now; SIM.ROVARHANDLINGAR.fly.gor({ s, f, r, folk, dt: 1, mal: r, hot: 0, last: 0, kvar: 1, brus: () => 0 }); s.now = t + SIM.SEC; } // bara rövaren rör sig: striden hålls stilla
         else SIM.step(s, Math.min(1, SIM.nastaSteg(s)));
-        spar.push({ x: r.x, y: r.y }); flydde ||= !!r.gast!.flytt;
+        for (; tb <= s.now; tb += SIM.SEC / 4) { const v = SIM.rovarPlats(r, tb); spar.push({ x: v.x, y: v.y }); } flydde ||= !!r.gast!.flytt;
         mest = Math.max(mest, Object.values(r.gast!.bar ?? {}).reduce((a, n) => a + n, 0));
       }
       return { spar, mest, tog: fore - finns(), gick: !f.folk.length, n: s.stat?.ifarten ?? 0, flydde, forbi: lagda.filter(q => spar.some(v => Math.hypot(v.x - q.x - 0.5, v.y - q.y - 0.5) <= SIM.RADER.ifartenNara)).length };
