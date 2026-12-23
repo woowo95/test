@@ -370,9 +370,9 @@ SCENARIER.klining = {
   },
 };
 
-// husen byn i klinval och klinplan ska ha innan den klinar
+// husen byn i klinplan ska ha innan den klinar
 const HUS_FORE = ['forrad', 'familjehus', 'sovsal', 'verkstad'];
-// en by utan husbehov som kan klina: byggplanen väljer rummet, och byn klinar i högst timmar timmar. Raderna om valet delas av de två scenarierna
+// en by utan husbehov som kan klina: byggplanen väljer rummet, och byn klinar i högst timmar timmar
 function klinBy(timmar: number): { valet: Koll[]; planerade: SIM.Bit[]; klinade: number; h2: number } {
   // rummen i färdiga hus med oklinade timmerväggar, och hur många som sover i dem
   const rummen = (b: SIM.State) => { const g = SIM.gridOf(b); return g.rooms.filter(r => r.tiles.length && SIM.husById(b, r.hus)?.klar && !SIM.husById(b, r.hus)?.ut && r.walls.some(i => { const q = g.at.get(i); return q?.k === 'vagg' && SIM.MATERIAL[q.m].klina && q.b >= 1 && q.kl === undefined; })).map(r => ({ r, folk: SIM.rumInfo(b, r).folk })); };
@@ -413,24 +413,12 @@ function klinBy(timmar: number): { valet: Koll[]; planerade: SIM.Bit[]; klinade:
     [`byggplanen väljer klining (${vald ?? 'inget'}, ${(s.stat?.klinaPlan ?? 0) - fore} planerad) av ${planerade.length} väggar i det bästa rummet${planRum ? `, där ${planRum.folk} sover` : ''}`, vald === 'klinaA' && planerade.length > 0 && ratt],
   ] };
 }
-SCENARIER.klinval = {
+SCENARIER.klinplan = {
   lang: true,
-  text: 'Steg 16.3.12: utan husbehov väljer byggplanen klining i rummet där flest sover per vägg, ett rum där ingen sover får ingen, och byborna klinar de planerade väggarna. Tiden det tar prövas i klinplan',
+  text: 'Steg 16.3.12: byggplanen klinar väggarna där folk sover. En by som kan lerklining och har lera planerar klining i rummet där flest sover först (mest värde per kostnad), ett rum där ingen sover får ingen, och de planerade väggarna blir klinade. Hur fort byn hinner mäts i fasens Balans',
   kor: () => {
     const { valet, planerade, klinade, h2 } = klinBy(240); // inget tidskrav: 240 timmar är bara när provet slutar vänta
     return [...valet, [`byborna klinar de planerade väggarna (${klinade} av ${planerade.length}, efter ${h2} timmar)`, planerade.length > 0 && klinade === planerade.length]];
-  },
-};
-
-SCENARIER.klinplan = {
-  lang: true,
-  text: 'Steg 16.3.12: byggplanen klinar väggarna där folk sover. En by som kan lerklining och har lera planerar klining i rummet där flest sover först (mest värde per kostnad), ett rum där ingen sover får ingen, och de planerade väggarna blir klinade',
-  kor: () => {
-    const { valet, planerade, klinade, h2 } = klinBy(48);
-    return [
-      ...valet,
-      [`de planerade väggarna blir klinade (${klinade} av ${planerade.length} efter ${h2} timmar till)`, planerade.length > 0 && klinade === planerade.length],
-    ];
   },
 };
 
