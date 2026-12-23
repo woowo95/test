@@ -40,7 +40,8 @@ import { kn, learnK, useK } from './kunskap';
 // världen (flocken som flyr, slitaget, det fällda och det skadade djuret) händer i samma ögonblick som raden i stridens logg
 // (jaktRad), och det kastade landar där det tog (landar i kartstrid.ts). Striden är ett arbete (STRIDSLAG.jakt): jägaren har kvar
 // sin jakt, och byn går inte i korta steg. När den är slut går jägaren till det kastade och det fällda djuret och tar upp dem
-// (tk.kast, kastSteg), och väntar tills djuren har lugnat sig. Kaninen slår aldrig tillbaka, men den som griper en levande kanin
+// (tk.kast, kastSteg), och väntar tills djuren har lugnat sig. En träff är oftast full men kan bara snudda (JAKT.latt), och då
+// springer djuret skadat. Kaninen slår aldrig tillbaka, men den som griper en levande kanin
 // kan bli biten. Gruppen skräms av varje avgjort försök och är svårare att smyga på en stund. Stenen plockas från marken; den
 // träffar sämre och tappas oftast bort (KAST.stenBorta)
 //
