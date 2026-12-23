@@ -601,6 +601,7 @@ SCENARIER.stenfot = {
     const [v, vt] = vaggar as [SIM.Bit, SIM.Bit];
     const mal = () => SIM.materialBuffert(s, 'sten'), malFore = mal();
     SIM.bytMaterial(v, 'stenfot', false);
+    const saknar = SIM.bitSaknar(v).map(([k, n]) => `${n} ${k}`).join(' och '); // det kyrkan och budgeten samlar till väggen
     const malMed = mal() - malFore, bryts = SIM.stenTillPlan(s);
     const forst = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, vantar = !SIM.workOn(s, p, v, 60, 2) && !v.fot; // två stenar räcker inte
     let min = 0;
@@ -637,6 +638,7 @@ SCENARIER.stenfot = {
     return [
       [`väggen väntar först på 3 stenar (${forst}, ${vantar ? 'väntar' : 'väntar inte'} med två) och sedan på 2 virke (${sedan})`, forst === 'sten 3' && vantar && fotLagd && sedan === 'virke 2'],
       [`förrådsmålet för sten växer med de planerade fötterna (+${malMed}, sedan foten lagts +${malEfter}), och ingen byggsten bryts för dem (${bryts})`, malMed === 3 && malEfter === 0 && bryts === 0],
+      [`det väggen saknar innan den är klar är både foten och virket (${saknar})`, saknar === '3 sten och 2 virke'],
       [`den blir klar på ungefär 25 minuter för den vanlige, delat med kunnigheten (${min} minuter, väntat ${vantat.toFixed(0)})`, klar && Math.abs(min - vantat) <= 2],
       [`foten skyddar träet: väggen slits tre tiondelar så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.3) < 0.01],
       [`med Förutseende väljer byn stenfot utan tekniken Byggsten och utan något att köra sten på (${valUtan}, frakt ${SIM.stenFrakt(utan)})`, valUtan === 'stenfot' && SIM.stenFrakt(utan) === Infinity],

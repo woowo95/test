@@ -431,10 +431,10 @@ export function satKyrka(s: SIM.State, tr: SIM.Tro, m: Record<string, number>) {
 // altare ställs ett färdigt altare i huset, så att huset är klart. Ger huset
 export function medTroshus(s: State, tr: SIM.Tro, altare = true) {
   tr.plan = { storlek: 'lagom', form: 'kvadrat', altare: 'ja', gudabild: 'ja', bank: 'nej', ...tr.plan };
-  if (SIM.TROSHUS_DELAR.vagg.fragas?.(s, tr)) tr.plan.vagg ??= SIM.vaggSorter(s)[0];
   tr.planRutor ??= SIM.TROSHUS.minRutor;
   const tek = s.people.map(p => p.tek && { ...p.tek });
   byggare(s); s.byggSok = undefined; SIM.stepBehov(s);
+  if (SIM.TROSHUS_DELAR.vagg.fragas?.(s, tr)) tr.plan.vagg ??= SIM.vaggSorter(s)[0]; // den som kan timmerväggen kan välja stenfot (steg 16.3.404)
   for (const k in s.byggBehov ?? {}) s.byggBehov![k] -= 24 * SIM.HOUR;
   SIM.planBuild(s);
   s.people.forEach((p, i) => { p.tek = tek[i]; });
