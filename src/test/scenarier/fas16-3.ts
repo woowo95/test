@@ -12823,10 +12823,12 @@ SCENARIER.djurvaror = {
       s.anst = []; s.angar = []; s.stackar = s.stackar!.filter(x => SIM.isStored(s, x.x, x.y)); s.arbBehov = undefined; s.delning = { andel: 1 };
       for (const x of s.people) { x.anst = undefined; x.verk = undefined; x.task = undefined; }
       s.stationer = s.stationer!.filter(t => t.k !== 'bikupa'); s.tamdjur = [];
-      const ute = { x: s.fire.x + 3, y: s.fire.y + 3 }, far: SIM.Tamdjur[] = [];
+      // den närmaste fria rutan ute vid ägaren, några rutor från husen så att ingen dörr eller vägg är i vägen för kupan
+      const fri = Array.from({ length: SIM.W * SIM.H }, (_, i) => ({ x: i % SIM.W + 0.5, y: Math.floor(i / SIM.W) + 0.5 })).filter(q => [-3, 0, 3].every(dx => [-3, 0, 3].every(dy => SIM.inMap(Math.floor(q.x + dx), Math.floor(q.y + dy)) && !SIM.roomAt(s, q.x + dx, q.y + dy) && !SIM.blocked(s, q.x + dx, q.y + dy)))).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      const ute = fri[0]!, far: SIM.Tamdjur[] = [];
       let kupa: SIM.Station | undefined;
       if (slag === 'klippa') for (let i = 0; i < 4; i++) { const d = SIM.nyttTamdjur(s, 'far', ute.x, ute.y, ag, s.now - 3 * SIM.DAY); d.ull = moget ? 1 : 0; far.push(d); }
-      else { kupa = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bikupa', x: Math.floor(ute.x), y: Math.floor(ute.y), kvar: 0, inne: 1, bi: moget ? SIM.BIN.rymmer : SIM.BIN.gissa, ag } as SIM.Station; s.stationer.push(kupa); SIM.touch(s); }
+      else { kupa = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bikupa', x: Math.floor(ute.x), y: Math.floor(ute.y), kvar: 0, bi: moget ? SIM.BIN.rymmer : SIM.BIN.gissa, ag } as SIM.Station; s.stationer.push(kupa); SIM.touch(s); }
       SIM.newTing(s, 'kniv', 1, p.id); SIM.changed(s);
       f.saltVara = Object.fromEntries(salt.map(k => [k, 8])); f.lamnat = undefined; f.ko = [];
       return { s, p, f, granne, far, kupa, ks: VAROR[slag] };
@@ -12839,7 +12841,7 @@ SCENARIER.djurvaror = {
     const pigg = (x: SIM.Person) => { x.hunger = x.rest = x.social = x.torst = x.toa = x.warm = 1; };
     // w väljer om och om igen; varje gång valet blir slag görs det klart. Svarar med vad hen valde och vems arbetet var
     const valjer = (b: By, w: SIM.Person, slag: Slag, klart: () => boolean, gor = true) => {
-      const { s } = b, at: (number | undefined)[] = []; let refs: number[] = [];
+      const { s } = b, at: (number | undefined)[] = [], refs: number[] = [];
       w.omt = 0; harSitt(s, w);
       utanHandelser(() => { for (let i = 0; i < 200 && !klart(); i++) {
         klockan(s, 10); w.task = undefined; pigg(w); SIM.chooseTask(s, w);
@@ -12859,24 +12861,25 @@ SCENARIER.djurvaror = {
     };
     const ull = prov('klippa'), bi = prov('skatta');
     // utan djuren, och när det inte vuxit ut: varken bud eller anställning, och varorna hen kan ge är ägarens egna
+    // (vaxet kommer bara ur kuporna; honungen går också att hämta ur vildbona)
     const utan = (['klippa', 'skatta'] as Slag[]).map(slag => {
-      const b = by(slag, 'grannen'), saljer = (q: SIM.Person) => SIM.kanSkaffaVaror(b.s, q, ['ull', 'bivax']), l = anstall(b), h0 = kvar(b);
+      const b = by(slag, 'grannen', true, [VAROR[slag].at(-1)!]), saljer = (q: SIM.Person) => SIM.kanSkaffaVaror(b.s, q, ['ull', 'bivax']), l = anstall(b), h0 = kvar(b);
       // någon annan än grannen, anställd i affären: grannens djur och kupor rörs inte
       const w = SIM.living(b.s).filter(x => !x.gast && SIM.ageOf(x, b.s.now) >= SIM.ALDER.vuxen && SIM.kanGa(x) && x !== b.p && x !== b.granne && !SIM.familjOf(b.s, b.p.id).includes(x))[0]!;
       b.s.anst = [{ av: b.p.id, arb: 'foretag', p: w.id, lon: 6, verk: 0, mal: b.f.id, t: b.s.now }]; w.anst = { av: b.p.id, arb: 'foretag', mal: b.f.id, w: 2 };
       const v = valjer(b, w, slag, () => false, false);
-      return { slag, bud: b.s && l.length, fler: bud(b, w).filter(x => (x.timMax ?? 0) > 0).length, agare: saljer(b.p), granne: saljer(b.granne), rort: v.at.length, orord: kvar(b) === h0 };
+      return { slag, bud: l.length, fler: bud(b, w).filter(x => (x.timMax ?? 0) > 0).length, agare: saljer(b.p), granne: saljer(b.granne), rort: v.at.length, orord: kvar(b) === h0 };
     });
     // affärens varor: någon i byn saknar ull, och den som har får kan sälja den
     const affar = (() => { const b = by('klippa', 'ägaren'), r0 = SIM.brukKrok.recept; SIM.brukKrok.recept = (s2, q) => [{ ull: 2 }, ...r0(s2, q)]; try { for (const q of b.s.people) q.bruk = undefined; const V = SIM.VERKSAMHETER.affar!; return [b.p, b.granne].map(q => V.varor(b.s, q.id).includes('ull')); } finally { SIM.brukKrok.recept = r0; } })();
     // nyss klippt: ingen anställs, och sedan ullen vuxit ut (stepBoskap) anställs någon
     const nyss = (() => { const b = by('klippa', 'ägaren', false), fore = anstall(b).length; for (const d of b.far) d.ull = 0; let tim = 0; while (kvar(b) < 4 && tim < 100) { SIM.stepBoskap(b.s, 3600); tim++; } return { fore, tim, efter: anstall(b).length }; })();
-    const tomKupa = anstall(by('skatta', 'ägaren', false)).length;
+    const tomKupa = anstall(by('skatta', 'ägaren', false, ['bivax'])).length, vild = SIM.kanSkaffaVaror(by('skatta', 'grannen').s, by('skatta', 'grannen').p, ['honung']).length;
     // så många hela som går att ta sätter gränsen för timmarna: ett får mot fyra
     const timmar = (n: number) => { const b = by('klippa', 'ägaren'); b.far.forEach((d, i) => { d.ull = i < n ? 1 : 0; }); return Math.max(0, ...bud(b).map(x => x.timMax ?? 0)); }, tEtt = timmar(1), tFyra = timmar(4);
     const saljFar = (() => { const b = by('klippa', 'ägaren'), t = bud(b)[0]?.timMax ?? 0; b.far[0]!.agare = b.granne.id; return [t, bud(b)[0]?.timMax ?? 0]; })();
     // materialet: ulltråden och vaxljuset har sålt slut, och ägaren har inget av materialet
-    const material = (slag: Slag, vara: string) => { const b = by(slag, 'ägaren', true, [vara]), w = b.granne; b.s.anst = [{ av: b.p.id, arb: 'foretag', p: w.id, lon: 6, verk: 0, mal: b.f.id, t: b.s.now }]; w.anst = { av: b.p.id, arb: 'foretag', mal: b.f.id, w: 2 }; const v = valjer(b, w, slag, () => false, false); return v.at[0] === b.p.id; };
+    const material = (slag: Slag, vara: string) => { const b = by(slag, 'ägaren', true, [vara]), w = b.granne; b.s.anst = [{ av: b.p.id, arb: 'foretag', p: w.id, lon: 6, verk: 0, mal: b.f.id, t: b.s.now }]; w.anst = { av: b.p.id, arb: 'foretag', mal: b.f.id, w: 2 }; return valjer(b, w, slag, () => false, false).at[0] === b.p.id; };
     const mat = [material('klippa', 'ulltrad'), material('skatta', 'vaxljus')];
     // utan anställningen: ingen annan vuxen tar av ägarens, men ägaren gör det själv för sin affär, också när byns får står närmare
     const fria = (['klippa', 'skatta'] as Slag[]).map(slag => {
@@ -12894,7 +12897,7 @@ SCENARIER.djurvaror = {
       [`en full bikupa och slutsåld honung och bivax: en anställs (${bi.n}) och skattar ägarens kupa (${bi.h0} → ${bi.h1} kakor), och honungen och vaxet är ägarens (${bi.agare.join(' och ')}, hen själv ${bi.hen.join(' och ')})`, bi.n === 1 && bi.at && bi.h1 < bi.h0 && bi.agare.every(n => n >= 1) && bi.hen.every(n => n === 0)],
       ...utan.map(u => [`${u.slag}: har bara grannen djuren anställs ingen (${u.bud}, ${u.fler} arbeten), den utan har inte varan att sälja (${u.agare.join(', ') || 'inget'}) fast grannen har den (${u.granne.join(', ')}), och en anställd rör inte grannens (${u.rort})`, u.bud === 0 && u.fler === 0 && u.agare.length === 0 && u.granne.length === 1 && u.rort === 0 && u.orord] as [string, boolean]),
       [`ullen är en vara i affären för den som har får (${affar[0]}) och inte för den utan (${affar[1]})`, affar[0]! && !affar[1]],
-      [`nyss klippt anställs ingen (${nyss.fore}), men när ullen vuxit ut efter ${nyss.tim} timmar anställs någon (${nyss.efter}); en nyss skattad kupa ger ingen anställning (${tomKupa})`, nyss.fore === 0 && nyss.tim > 24 && nyss.efter === 1 && tomKupa === 0],
+      [`nyss klippt anställs ingen (${nyss.fore}), men när ullen vuxit ut efter ${nyss.tim} timmar anställs någon (${nyss.efter}); en nyss skattad kupa ger ingen anställning för vaxet (${tomKupa}), och den utan kupa kan fortfarande samla honung ur vildbona (${vild ? 'ja' : 'nej'})`, nyss.fore === 0 && nyss.tim > 24 && nyss.efter === 1 && tomKupa === 0 && vild === 1],
       [`budet räknar bara ullen som går att ta nu: ett får ${n2(tEtt)} timmar, fyra får ${n2(tFyra)}, och säljs ett av de fyra ${n2(saljFar[1]!)}`, tEtt > 0 && Math.abs(tFyra - 4 * tEtt) < 1e-6 && Math.abs(saljFar[0]! - tFyra) < 1e-6 && Math.abs(saljFar[1]! - 3 * tEtt) < 1e-6],
       [`har ulltråden sålt slut klipps ägarens får för ullen (${mat[0]}), och har vaxljuset sålt slut skattas kupan för vaxet (${mat[1]})`, mat.every(x => x)],
       ...fria.map(u => [`${u.slag}: utan anställning rör ingen av de ${u.n} andra ägarens (${u.rort}), och ägaren tar själv av sina egna för sin affär (${u.egen ? 'ja' : 'nej'})`, u.rort === 0 && u.egen] as [string, boolean]),
