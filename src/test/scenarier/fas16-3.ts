@@ -26,7 +26,7 @@ import { medTro } from './kultur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
 import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
-import { NATT_FRAG, morkerPa, morkerSteg, nattPalett, sattMorker } from '../../ui/natt';
+import { NATT_FRAG, morkerKvar, morkerPa, morkerSteg, nattPalett, sattMorker, skenLjus } from '../../ui/natt';
 import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
@@ -7644,6 +7644,43 @@ SCENARIER.gastprat = {
     // bilden (PIXI, så källan läses) frågar samma svar för byborna och gästerna, utan fall för handlaren eller rövarna
     const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8'), man = kod('manniskor');
     ut.push(['kartan ritar bubblan ur pratNu för byborna och gästerna, och rutan i hörnet visar folkPa', /const x = pratNu\(p\);/.test(man) && /if \(skakarEllerPratar\(p\)\) continue;/.test(man) && /!skakarEllerPratar\(g\.p\)/.test(man) && !/medGast|bubbles/.test(man) && /folkPa\(x, y, posOf\)/.test(kod('interaktion'))]);
+    return ut;
+  },
+};
+
+// Steg 16.3.397: skenet tar bort en andel av mörkret (skenLjus och morkerKvar i ui/natt.ts, och samma räkning i NATT_FRAG)
+// mörkret kvar på ett avstånd från en ljuskälla (del av räckvidden), räknat med filtrets egna rader för ljuset (li) och mörkret (m)
+function filtretsMorker(d: number, sb: number, folk = 0, skuggad = false) {
+  const natt = readFileSync(new URL('../../ui/natt.ts', import.meta.url), 'utf8');
+  const rad = (borjan: string, fran = 0) => { const a = NATT_FRAG.indexOf(borjan, fran); if (a < 0) throw new Error(`filtret saknar ${borjan}`); return NATT_FRAG.slice(a, NATT_FRAG.indexOf(';', a) + 1).replace(/^float /, 'let '); };
+  const minus = NATT_FRAG.match(/li = max\(0\.0, li - ([\d.]+) \* smoothstep/)![1]; // skuggan, långt bakom väggen
+  if (!/u\.uBorjar = SKEN_BORJAR \/ \(1 \+ MORKER\.skenUt\);/.test(natt)) throw new Error('uBorjar räknas på ett annat sätt');
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v)), smoothstep = (a: number, b: number, v: number) => { const x = clamp((v - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  const borjar = Number(natt.match(/const SKEN_BORJAR = 1 \/ (\d+);/)![1]);
+  return new Function('d', 'e', 'uBorjar', 'sb', 'folk', 'clamp', 'smoothstep', 'max', `${rad('float li = ')} ${skuggad ? `li = max(0, li - ${minus});` : ''} const ljus = max(0, li); ${rad('float m = ')} return m;`)(
+    d / (1 + SIM.MORKER.skenUt), { w: -1 }, 1 / borjar / (1 + SIM.MORKER.skenUt), sb, folk, clamp, smoothstep, Math.max) as number;
+}
+SCENARIER.skenkurva = {
+  text: 'Skenet tonar ut från en tredjedel av räckvidden (16.3.397): vid ett, två och tre steg mörker är mörkret noll ut till en tredjedel av räckvidden, större än noll vid hälften och växer hela vägen till skenets kant, där det är fullt. Andelen som är borta på ett avstånd är densamma i skymningen som mitt i natten, filtret räknar som funktionen, eldens skugga är ungefär ett och ett halvt steg mörkare mitt i natten, och cirkeln kring en människa tar högst ett steg',
+  kor: () => {
+    const ut: [string, boolean][] = [], kant = 1 + SIM.MORKER.skenUt, N = 200, kvar = (d: number, m: number) => morkerKvar(m, skenLjus(d));
+    for (const [m, namn] of [[1, 'ett'], [2, 'två'], [3, 'tre']] as const) {
+      const inre = Array.from({ length: N + 1 }, (_, i) => kvar(i / N / 3, m)), yttre = Array.from({ length: N + 1 }, (_, i) => kvar(1 / 3 + i / N * (kant - 1 / 3), m));
+      ut.push([`${namn} steg mörker: noll ut till en tredjedel av räckvidden (${Math.max(...inre).toFixed(3)}), ${kvar(0.5, m).toFixed(2)} vid hälften, ${kvar(1, m).toFixed(2)} vid räckvidden och ${kvar(kant, m).toFixed(2)} vid skenets kant`,
+        Math.max(...inre) < 1e-9 && kvar(0.5, m) > 0.01 && kvar(1, m) < m && Math.abs(kvar(kant, m) - m) < 1e-9]);
+      ut.push([`och det växer hela vägen till kanten`, yttre.every((v, i) => !i || v > yttre[i - 1]!)]);
+    }
+    const olika = Array.from({ length: N + 1 }, (_, i) => i / N * 1.4).filter(d => Math.abs(kvar(d, 1) - kvar(d, 2) / 2) > 1e-9 || Math.abs(kvar(d, 1) - kvar(d, 3) / 3) > 1e-9);
+    ut.push([`samma andel av mörkret är borta i skymningen som mitt i natten, på alla avstånd (${olika.length} skiljer)`, !olika.length]);
+    let prov = 0; const fel: string[] = [];
+    for (const m of [1, 2, 3]) for (const folk of [0, 0.4, 1]) for (let i = 0; i <= N; i++) {
+      const d = i / N * 1.4, a = filtretsMorker(d, m, folk), b = morkerKvar(m, skenLjus(d), folk); prov++;
+      if (Math.abs(a - b) > 1e-9) fel.push(`${a} mot ${b} vid ${d}`);
+    }
+    ut.push([`filtret räknar som funktionen (${prov} prov, ${fel.length} skiljer${fel[0] ? `: ${fel[0]}` : ''})`, !fel.length]);
+    const skugga = [1, 2, 3].map(m => filtretsMorker(0.2, m, 0, true) - filtretsMorker(0.2, m));
+    ut.push([`eldens skugga nära elden är ${skugga.map(v => v.toFixed(1)).join(', ')} steg mörkare vid ett, två och tre steg mörker`, Math.abs(skugga[2]! - 1.5) < 0.25 && skugga[0]! > 0 && skugga[1]! > skugga[0]!]);
+    ut.push(['cirkeln kring en människa tar ett steg långt från elden, och inget där elden redan tagit mer', filtretsMorker(2, 3, 1) === 2 && filtretsMorker(0.5, 3, 1) === filtretsMorker(0.5, 3) && /if \(sb \* ljus < 1\.0\) for \(int i = 0; i < \d+; i\+\+\) \{\s*if \(float\(i\) >= uAntalFolk\)/.test(NATT_FRAG)]);
     return ut;
   },
 };

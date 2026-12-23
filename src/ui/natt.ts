@@ -25,12 +25,12 @@ const RAND = 0.03, SVEP_MS = 60000, SVEP_X = 0.85, SVEP_Y = 0.15; // randens bre
 const kartBredd = () => W * 16; // kartans bredd i världens punkter; W följer byn som visas, så den frågas varje gång
 const MAX_FOLK = 64; // MAX_ELDAR (16) och urvalet av ljuskällorna står i ui/ljusvy.ts (steg 16.1.13)
 const SKEN_BORJAR = 1 / 3; // skenet börjar tona ut så här långt ut, som del av räckvidden (steg 12.1.172)
-const SKUGGA_LJUS = '0.45'; // så mycket ljus skuggan tar (ljuset gånger 3,3 är stegen mörker: ungefär ett och ett halvt steg)
+const SKUGGA_LJUS = '0.5'; // så stor del av mörkret eldens ljus inte tar bort i skuggan: ett och ett halvt steg av tre mitt i natten (steg 16.3.397)
 // strålarna från eldarna (ui/eldskugga.ts): en rad per eld, längden åt varje håll i åttondels rutor, i röd kanal
 const skuggData = new Uint8Array(SKUGGA.hall * MAX_ELDAR * 4).fill(255);
 let skuggTex: PIXI.Texture | undefined, filter: PIXI.Filter | undefined; // görs först i webbläsaren (testerna läser filtrets text utan att rita)
 // Räkningen per punkt (steg 12.1.183): ljusslingorna slutar vid antalet eldar och människor (uAntalEldar, uAntalFolk), ljuset
-// kring människorna räknas inte där elden redan tar bort hela mörkret, en punkt utan mörker får bara den närmaste palettfärgen,
+// kring människorna räknas inte där elden redan tar bort ett steg eller mer, en punkt utan mörker får bara den närmaste palettfärgen,
 // sökningen i paletten slutar vid en exakt träff (palettens färger ligger långt isär) och de mörkare stegen hämtas först när
 // punkten har mörker, och Bayer-talet räknas i stället för att slås upp. Bilden blir punkt för punkt densamma som förut (färgerna
 // kommer ur samma tal; en palettbild med 8 bitar per färg gav enstaka punkter ett steg av 255 fel i övergången)
@@ -91,16 +91,17 @@ void main() {
     if (e.z > 0.0) ljus = max(ljus, li);
   }
   // ljuset kring människorna (steg 9.2.69): ett steg ljusare än mörkret i en liten cirkel, som tonar ut i kanten. Där elden
-  // redan tar bort hela mörkret spelar det ingen roll (folk är högst 1)
+  // redan tar bort ett steg eller mer spelar det ingen roll (folk är högst 1)
   float folk = 0.0;
-  if (3.3 * ljus < sb) for (int i = 0; i < ${MAX_FOLK}; i++) {
+  if (sb * ljus < 1.0) for (int i = 0; i < ${MAX_FOLK}; i++) {
     if (float(i) >= uAntalFolk) break;
     vec3 f = uFolk[i];
     if (f.z > 0.0) folk = max(folk, clamp(1.6 * (1.0 - length(w - f.xy) / f.z), 0.0, 1.0));
   }
-  // ljuset tar bort mörker, och i övergången blandas färgen steglöst mellan palettens steg av mörker, utan raster och utan
+  // ljuset tar bort en andel av mörkret (steg 16.3.397, samma räkning som morkerKvar), så att skenet når lika långt i skymningen
+  // som mitt i natten, och i övergången blandas färgen steglöst mellan palettens steg av mörker, utan raster och utan
   // ringar (steg 12.1.170): det enda stället där kartan ritar färger mellan palettens
-  float m = clamp(sb - max(3.3 * ljus, folk), 0.0, 3.0);
+  float m = clamp(sb - max(sb * ljus, folk), 0.0, 3.0);
   float bd = 1e9;
   vec3 b0 = col, b1 = col, b2 = col, b3 = col;
   if (m <= 0.0) {
@@ -157,6 +158,14 @@ export function morkerPa(x: number, y: number) {
   const u = 1 - (x * SVEP_X + y * SVEP_Y) / kartBredd();
   return heltSteg(svep.fran + (svep.till - svep.fran) * Math.max(0, Math.min(1, (svep.del * (1 + RAND) - u) / RAND)), Math.floor(x), Math.floor(y));
 }
+// skenets räkning som funktioner (steg 16.3.397), samma som filtrets li och m (NATT_FRAG). Ljusets styrka på avståndet d, som del av
+// ljuskällans räckvidd: 1 ut till SKEN_BORJAR, sedan en mjuk kurva till noll vid skenets kant (MORKER.skenUt utanför räckvidden)
+export function skenLjus(d: number) {
+  const x = Math.max(0, Math.min(1, (d - SKEN_BORJAR) / (1 + MORKER.skenUt - SKEN_BORJAR)));
+  return 1 - x * x * (3 - 2 * x);
+}
+// mörkret som är kvar i steg: ljuset tar bort en andel av mörkret, och cirkeln kring en människa (folk, 0–1) högst ett steg
+export const morkerKvar = (steg: number, ljus: number, folk = 0) => Math.max(0, steg - Math.max(steg * ljus, folk));
 export function stallNatt(lager: PIXI.Container, varld: PIXI.Container, m: number, eldar: { x: number; y: number; r: number; k: number }[], folk: { x: number; y: number; r: number }[] = [], skuggor?: { rader: Uint8Array[]; ny: boolean }) {
   if (!sattMorker(m, performance.now())) { if (lager.filters) lager.filters = null; return; }
   if (!lager.filters) lager.filters = [nattFilter()];
