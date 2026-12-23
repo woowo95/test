@@ -106,7 +106,7 @@ export const ROVARE = balans('rovare', {
   slaIvagen: 0.5, hotaPoang: 0.6, taBordaPoang: 0.8, // ... och den som inte står emot men är så nära: den aggressiva slår (gånger aggressionen / 10), den modiga hotar (gånger modet / 10), och den som har plats tar det hen bär (steg 10.2.26)
   slaOvetande: 0.5, // ... och så mycket mer mot den som inte vet om gänget: hen kan överraskas (steg B.57)
   sokt: 1, // ... och så mycket mer mot den hämnden gäller (steg 16.3.376)
-  letaPoang: 1, letaPer: 0.1, letaFri: 0.5, // att leta hus för hus i en hämnd, för dem som är över: grunden, per anfallare fler än de som står emot, och för den som inte har någon motståndare nära (steg 16.3.376)
+  letaPoang: 1.6, letaPer: 0.1, letaFri: 0.5, // att leta hus för hus i en hämnd, för dem som är över: grunden, per anfallare fler än de som står emot, och för den som inte har någon motståndare nära (steg 16.3.376)
   slaMod: 0.5, slaHot: 0.6, // viljan att slå: per tio steg mod över 10, och minus detta per gång fler som står emot än de själva
   flyBlod: 2.5, flyHot: 0.2, flyDoda: 0.4, // viljan att fly: blodet hen förlorat, övermakten hen ser (mindre för den modiga) och delen av flocken som är borta
   platsAvst: 10, // platserna att plundra väljs efter värdet delat med avståndet plus så här många rutor (steg 13.1.5) ...
@@ -792,7 +792,7 @@ function funnen(s: State, f: Rovarflock, r: Person) {
 const motstandet = (s: State, fria: Person[], folk: Person[]) => folk.filter(q => alive(q) && kanStaEmot(s, q) && fria.some(r => avst(r, q) < KLOCKA.faraSyn));
 // överskottet: så många som anfallarna är fler än de som står emot, och först de som har längst till en motståndare. Den som slåss är inte med
 function overskott(s: State, f: Rovarflock, folk: Person[]): Person[] {
-  if (!hamnas(f) || !f.anfaller) return [];
+  if (!hamnas(f) || !f.anfaller || f.letar?.length === 0) return []; // (finns inget mer att leta igenom slåss alla)
   const fria = rovarna(s, f).filter(r => !gr(r).flytt && kanGa(r)), mot = motstandet(s, fria, folk), n = fria.length - mot.length;
   if (n <= 0) return [];
   const narm = new Map(fria.map(r => [r, Math.min(Infinity, ...mot.map(q => avst(q, r)))]));

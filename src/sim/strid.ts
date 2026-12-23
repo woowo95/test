@@ -1152,6 +1152,10 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   skada0 *= a.kv?.[a.vapen] ?? 1; // vapnets kvalitet (steg 12.2.6)
   const kastad = kast ? VAP[a.vapen].kast : undefined;
   if (kastad?.pil && a.pil) skada0 *= PILSLAG[a.pil]?.() ?? 1; // järnpilen skadar mer (steg 13.4.2)
+  // den som vill döda och står över den som ligger slår mot huvudet, och slagen läggs ihop till ett sår: räcker det till en dödlig skada dör hen,
+  // också av en sten eller en klubba som inte ger blod (AVSIKTER.nere, steg 16.3.376). Djuren biter som de gör (KAMPAR.fly)
+  const drap = !kast && b.lage === 'nere' && !sortAv(a).fly && avsiktAv(st, a).nere;
+  if (drap) delar = ['huvud'];
   const ur = delar ?? DELAR;
   let x = slump(st) * (delar ? delar.reduce((s, q) => s + TRAFFDEL[q]!, 0) : 1);
   let d: Kroppsdel = delar ? delar[delar.length - 1] : 'bal';
@@ -1184,7 +1188,7 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   if (sortAv(b).vander && a.sida !== b.sida) b.vand = a.id; // vildsvinet vänder sig mot den som skadade det (steg B.25)
   st.logg.push({ t: st.t, h: 'traff', a: a.id, b: b.id, d, k, g, v: a.vapen, kl, kast: kf });
   if (fast) st.logg.push({ t: st.t, h: 'fastnar', a: b.id, d, v: a.vapen });
-  if (dogAvSaret) return falla(st, b, 'dod');
+  if (dogAvSaret || drap && b.skador.reduce((n, w) => n + (w.d === d ? w.g : 0), 0) >= HALSA.dodGrad) return falla(st, b, 'dod');
   if (iStrid(b) && d !== 'huvud' && d !== 'bal' && !d.startsWith('ben') && !d.startsWith('fot') && g >= STRID.tappaGrad && slump(st) < STRID.tappa) tappa(st, b); // en träff i armen eller handen
   if (av && (KROPPSDELAR[d] as { livsviktig?: true }).livsviktig) { st.logg.push({ t: st.t, h: 'hugg', a: a.id, b: b.id, d, v: a.vapen }); return falla(st, b, 'dod'); } // ett hugg mot huvudet eller bålen dödar (steg 9.5.22)
   if (av) { st.logg.push({ t: st.t, h: 'hugg', a: a.id, b: b.id, d, v: a.vapen }); b.blod -= SKADOR[k].blod * STRID.blodSlag; if (iStrid(b)) return falla(st, b, 'nere'); } // en arm, ett ben, en hand eller en fot huggs av

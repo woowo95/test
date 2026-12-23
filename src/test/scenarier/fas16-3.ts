@@ -6930,11 +6930,10 @@ SCENARIER.flyttroll = {
 
 SCENARIER.hamndstrid = {
   text: 'Steg 16.3.376: hämnden avgörs i strid. Den som en hämndräd söker och hittar i ett hus får sår av slag innan hen dör, hen kan också slåss eller springa, och en snabb kommer ibland undan (då räknas det som att de inte hittade hen). Den som ligger avsvimmad huggs ihjäl. Med sex anfallare mot två försvarare letar fyra hus för hus medan två slåss. På slagfältet väljer de helst den de söker',
-  lang: true,
   kor: () => {
     // byn med hus, den sökte (inne i ett av dem) och en hämndräd med n anfallare på väg in
     const lage = (fro: number, n: number, smid: number, mod: number, andra = 0) => {
-      const s = SIM.createState(fro, START); klockan(s, 12); medHus(s);
+      const s = SIM.createState(fro, START); klockan(s, 12); medHus(s); klockan(s, andra ? 12 : 1);
       const ny = (x: number, y: number) => { const p = nyInvanare(s, 'm', 28); Object.assign(p, { x, y, traits: [], uppv: undefined, tatuering: undefined }); p.pot = { ...p.pot, mod: 14, styrka: 12, uthallighet: 12 }; return p; };
       const h = housesOf(s).find(q => q.klar && SIM.gridOf(s).rooms.some(r => r.hus === q.id))!, i = SIM.gridOf(s).rooms.find(r => r.hus === h.id)!.tiles[0]!;
       const m = ny(i % SIM.W + 0.5, Math.floor(i / SIM.W) + 0.5); m.pot.smidighet = smid; m.pot.mod = mod;
@@ -6945,13 +6944,13 @@ SCENARIER.hamndstrid = {
       SIM.stallUpp(s, f, vid.x, vid.y); f.rast = vid; f.vantat = f.anfaller = true;
       return { s, m, h, k, f, forsv };
     };
-    // hen sitter i huset när de kommer
+    // hen sover i huset när de kommer
     const prov = (fro: number, smid: number, mod: number, svimmad = false) => {
       const { s, m, k, f } = lage(fro, 3, smid, mod);
       let stridInne = false, slog = 0, sarFore = 0, traffar = 0, flydde = false, orsak: string | undefined;
       for (let j = 0; j < 40000 && !f.klar && s.rovare; j++) {
         const g = SIM.kartStrider(s).find(q => q.st.kampar.some(o => o.pid === m.id));
-        if (!g && alive(m)) { if (svimmad) { m.svimmat = true; m.blod = 0.5; } m.task = { act: 'gomma', phase: 'do', tx: m.x, ty: m.y, until: s.now + HOUR, carry: 0, why: 'prov' } as SIM.Task; m.hunger = m.rest = m.toa = m.torst = m.warm = 0.9; }
+        if (!g && !m.gavSig && alive(m)) { if (svimmad) { m.svimmat = true; m.blod = 0.5; } else if (m.task?.act !== 'sova') m.task = { act: 'sova', phase: 'do', tx: m.x, ty: m.y, until: s.now + 5 * HOUR, carry: 0, why: 'Sover' } as SIM.Task; Object.assign(m, { hunger: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, rest: 0.2 }); }
         SIM.step(s, Math.min(1, SIM.nastaSteg(s)));
         const g1 = SIM.kartStrider(s).find(q => q.st.kampar.some(o => o.pid === m.id)) ?? g, k1 = g1?.st.kampar.find(o => o.pid === m.id);
         if (g1 && k1) { if (SIM.roomAt(s, m.x, m.y)) stridInne = true; flydde ||= k1.lage === 'flykt' || k1.lage === 'borta'; slog = Math.max(slog, k1.slag); traffar = Math.max(traffar, g1.st.logg.filter(r => (r.h === 'traff' || r.h === 'hugg') && r.b === k1.id).length); }
@@ -6972,6 +6971,7 @@ SCENARIER.hamndstrid = {
         for (const q of forsv) { q.gavSig = undefined; q.larmRoll = undefined; if (q.task?.act !== 'strid') q.task = { act: 'forsvar', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: 'prov', hot: 'rovare' } as SIM.Task; }
         SIM.step(s, Math.min(1, SIM.nastaSteg(s)));
         const g = SIM.flockStrid(s, f), slass = g ? g.st.kampar.filter(o => o.sida === 1 && o.lage === 'strid').length : 0, letar = SIM.rovarna(s, f).filter(r => r.gast!.gor === 'leta').length;
+        if (f.letar?.length === 0) break; // allt är genomsökt: då slåss alla
         if (!g || g.st.kampar.filter(o => o.sida === 0 && o.lage === 'strid').length < 2) { if (samtidigt) break; continue; }
         samtidigt++; const n = `${letar} letar, ${slass} slåss`; antal.set(n, (antal.get(n) ?? 0) + 1);
       }
@@ -6987,7 +6987,7 @@ SCENARIER.hamndstrid = {
     return [
       [`den sökte som hittas i ett hus får slåss för sitt liv: striden är inne i huset, och hen får sår av slag innan hen dör (${doda.length} av ${langsam.length} dog, ${doda.map(r => `${r.traffar} träffar`).join(', ')})`, doda.length > 0 && doda.every(r => r.stridInne && r.sarFore > 0 && r.traffar > 0) && langsam.some(r => r.slog > 0)],
       [`hämnden är klar när hen är död, och klanen glömmer skälet (${doda.map(r => r.orsak)[0]})`, doda.every(r => r.klar && r.glomt && r.doda === 1)],
-      [`en snabb springer och kommer ibland undan (${undan.length} av ${snabb.length}), och det räknas som att de inte hittade hen`, undan.length > 0 && undan.every(r => r.flydde && r.klar && r.miste === 1 && r.doda === 0)],
+      [`en snabb springer och kommer ibland undan (${undan.length} av ${snabb.length}), och det räknas som att de inte hittade hen`, undan.length > 0 && undan.length < snabb.length && undan.every(r => r.flydde && r.klar && r.miste === 1 && r.doda === 0)],
       [`den som ligger avsvimmad huggs ihjäl i en strid (${svimmad.traffar} träffar)`, svimmad.dod && svimmad.traffar > 0 && svimmad.doda === 1],
       [`sex mot två: fyra letar medan två slåss (${sex.antal.map(([n, k]) => `${n}: ${k} s`).join('; ')})`, sex.antal[0]?.[0] === '4 letar, 2 slåss'],
       [`på slagfältet går de helst mot den de söker (utan hämnd nr ${utan}, med hämnd nr ${med})`, utan === 1 && med === 2],
