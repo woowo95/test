@@ -1,0 +1,56 @@
+{
+ "id": "plagg-skjorta_ylle",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f9_skjorta_ylle, version 3), inlagd i steg 16.3.414",
+ "om": "Skjortan av ylle, åt varje håll och i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 1, "y": 6, "rader": [
+    ".MPPN..NOOM.",
+    "MPPOPNPOPOOM",
+    "MPXPOPXPOXOM",
+    "MPMPPXPOOMOM",
+    "MPNOPOPOONOM",
+    ".p.EEGFEE.p.",
+    ".pMOPOOXOMp.",
+    "..MPOXOONM..",
+    "..MNONNNNM.."
+  ] },
+  "sida framfor": { "x": 3, "y": 6, "rader": [
+    "..MP...NM",
+    ".MPPXOOM.",
+    ".MPXPOOM.",
+    "MOPXPOOM.",
+    "MNOPXOONM",
+    ".EEEpEE..",
+    ".MOOpOM..",
+    ".MPO.ONM.",
+    ".MNNNNNM."
+  ] },
+  "bak framfor": { "x": 1, "y": 6, "rader": [
+    ".MPP....OOM.",
+    "MPPOPPOPOOOM",
+    "MPXPOPXPOXOM",
+    "MPMPXPPOOMOM",
+    "MPNOPOPOONOM",
+    ".p.EEEEEE.p.",
+    ".pMOPOXOOMp.",
+    "..MPOOXONM..",
+    "..MNNONNNM.."
+  ] },
+  "portratt framfor": { "x": 2, "y": 49, "rader": [
+    "...................MPPOPPOPOPMNOPOPOONOOM...................",
+    "............MMMMMMPPOPPXPOPPOMNOPOOXOPOONOMMMMMM............",
+    ".......MMMMMPPPOPPXPPOPPOPXPOMNOPOOXOOPOONOOXONOMMMMM.......",
+    "....MMMPPOPPPOPXPPOPPOPPXPOPOMNOOPOXOOPOONOOXOONOXONOMMM....",
+    ".MMMPPPOPPOPXPPOPPPOPXPPOPOPPOOOPOOXOOPOONOOXOONOOXONOONMMM.",
+    "MPPOPPPOPXPPOPPPOPXPPOPOPPOPPOOOPOOXOOPOONOOXOONOOXONOONONNM",
+    "PPOPPXPPOPPPOPXPPOPPOPPXPOPPOPOOPOXOOPOONOOXOONOOXONOONONNON",
+    "POPPXPPOPPOPPXPOPPOPPPOXPPOPOPOPOOXOONOOXOOPOONOXOONONONNONN",
+    "PPXPOPPOPXPPOPPOPPXPOPPOPPXPOPOOXOOPOONOOXONOOXOONOONONNXONN",
+    "OPPOPPXPPOPPOPXPPOPPOXPPOPPOPOOOPOXOONOOXOONOOPONOXONONNONNN",
+    "PPOPXPPOPPOPPXPOPPOPPXPOPPOPXPOOXOOPOONOOXOONOOXONOONONNONNN",
+    "POPPOPXPPOPPOPPXPOPPOPXPPOPOPOOOPOOXOONOOXOONOXOONONNONNONNN",
+    "OXOOOOXOOOOXOOOOXOOOOXOOOOXOOONONNNNONNNNONNNNONNNNONNNNONNN"
+  ] }
+ }
+}

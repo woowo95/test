@@ -1,0 +1,29 @@
+{
+ "id": "dodkropp",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f8_kropp, steg 16.3.413)",
+ "w": 21,
+ "h": 9,
+ "rader": [
+  "....k................",
+  ".kkkSkk..............",
+  "koSSpkmk.....kk......",
+  "kopSpSmkkkkkkFFk...k.",
+  "koppppmHHHHHHHokkkkFk",
+  "kopppppHHHHHHToSSSSok",
+  "koFFFpTFFFFHFFoTTTTHk",
+  "koFFFTkHHHHqHHHkkkkk.",
+  ".kkkkk.kkkkkkkk......"
+ ],
+ "pal": {
+  "k": "#24201d",
+  "S": "#61767a",
+  "o": "#7e7362",
+  "p": "#a0947d",
+  "m": "#372f25",
+  "F": "#5e3c24",
+  "H": "#987e62",
+  "T": "#8a9c9e",
+  "q": "#bdb39b"
+ }
+}

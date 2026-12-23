@@ -15,27 +15,13 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "r": "#521100",
-  "s": "#742a01",
+  "S": "#61767a",
+  "R": "#3e5156",
   "t": "#a14808",
-  "w": "#dad0bb"
+  "s": "#742a01",
+  "r": "#521100"
  },
  "om": "En enda lång, böjd och avbruten knivklinga som ligger diagonalt från nedre vänstra till övre högra hörnet och är knäckt på mitten, så att den bildar ett trubbigt V eller en krok, omkring 10 punkter bred och 6 hög. Vänstra änden är tångens stump, en smal pinne i skiffer1 helt rostig i rost1 och rost0, och högra änden är en bredare bit av bladet med en sned och hackig brottkant i stället för spets. Eggsidan är ljusare (skiffer2 och en punkt skiffer3 där ljuset från övre vänstra hörnet tar), ryggen är skiffer1, konturen skiffer0, och rosten samlas som korn i böjen där metallen spruckit. En avbruten knivklinga som ligger snett och är knäckt till en krok, 10 punkter bred och 7 hög. Till vänster ligger tångens stump som en smal pinne, rostig i rost1, rost0 och lite skiffer1. Den går vågrätt in mot böjen, där rosten samlas i korn av rost2, rost1 och rost0 där metallen spruckit. Därifrån stiger bladet brantare och bredare upp mot övre högra hörnet. Eggsidan uppe till vänster är skiffer2 med en enda punkt skiffer3 som glans, och ryggen nere till höger är skiffer1. Brottkanten upptill till höger är hackig och trappstegsformad i stället för en spets. Konturen är skiffer0 runt om. Granskningen: Ritningen följer i stort reglerna. Den är 10 × 7 punkter, rimligt liten bredvid kolonisten (14 × 20). Den har en skiffer0-kontur och ljust skiffer mot det gröna gräset, så den syns. Ljuset faller uppe till vänster (skiffer3 och skiffer2 på eggsidan, skiffer1 på ryggen), och rosten samlas som korn i böjen. Klingan behöver ingen symmetri. Rättat: brottkanten i högra änden var en jämn diagonal och inte hackig som idén säger. Jag har gjort den till två tänder med ett hack mellan dem. Hacket är en skiffer0-punkt som sitter ihop med konturen, så det blir ingen ensam prick. Resten (tången, böjen och rosten) är oförändrat.",
- "vald": 2,
- "forra": {
-  "ritad": 2,
-  "rader": [
-   "........QQ",
-   "......QQTQ",
-   ".....QTSRQ",
-   "...QQTStrQ",
-   "..QwSStsQ.",
-   ".QTSRtsrQ.",
-   "QRSRtsrQ..",
-   ".QQQQQ...."
-  ]
- }
+ "vald": 2
 }

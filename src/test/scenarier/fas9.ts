@@ -1,9 +1,10 @@
 // Scenarier. Fas 9: kartan växer (9.1) och fördjupningarna.
+import { tamMattnadRad } from '../../ui/djurskala';
 import { readFileSync } from 'node:fs';
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { rovarGang, medVatska, SCENARIER, kor, klockan, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten } from './hjalp';
+import { froPlock, rovarGang, medVatska, SCENARIER, kor, klockan, korTills, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten, medTal, nyInvanare } from './hjalp';
 import { falt as faltFlik } from '../../ui/flikar/falt';
 import { setByn, ui } from '../../ui/lage';
 
@@ -545,7 +546,7 @@ SCENARIER.pilisaret = {
 };
 
 SCENARIER.olyckshugg = {
-  text: 'Steg 9.5.22: olyckshugget. Vid varje hård träff finns en risk av vapnets skärpa, slagets kraft och skyddet på delen: en arm, ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt',
+  text: 'Steg 9.5.22: olyckshugget. Vid varje hård träff finns en risk av vapnets skärpa, slagets kraft och skyddet på delen: en arm, ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt. Steg 16.3.367: bättre skydd ger mindre risk, ur plaggens tal i SKYDD: samma slag mot samma del hugger av den oftast utan skydd, mer sällan med skinnrock och minst med brynja',
   kor: () => {
     const { VAPEN, nyStrid, traffa } = SIM;
     const skarpa = VAPEN.yxa.skarpa > VAPEN.kniv.skarpa && VAPEN.kniv.skarpa > VAPEN.hand.skarpa && VAPEN.hand.skarpa === 0;
@@ -560,8 +561,28 @@ SCENARIER.olyckshugg = {
       const st2 = nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [m(1, 0, 'hand'), m(2, 1, 'hand')] }, f);
       traffa(st2, st2.kampar[0], st2.kampar[1], 1, 'slag'); if (st2.kampar[1].skador.some(w => w.av)) hand++;
     }
+    // samma slag mot armen många gånger, utan skydd, med skinnrock och med brynja (steg 16.3.367). Ett så hårt slag att såret blir lika
+    // djupt genom alla tre visar plaggens egen del av risken: den ska följa 1 minus skyddet mot slaget
+    const N = 4000, plagg = [[], ['rock_vargskinn'], ['ringbrynja_jarn']];
+    const huggna = (skada: number, sl: 'hugg' | 'stick', vapen: SIM.Vapen) => plagg.map(klader => {
+      let av = 0; const grader = new Set<number>();
+      for (let f = 0; f < N; f++) {
+        const st = nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [m(1, 0, vapen), { ...m(2, 1, 'hand'), klader }] }, f), [a, b] = st.kampar;
+        SIM.TRAFFDEL_PROV.del = 'armV';
+        traffa(st, a, b, skada, sl);
+        for (const w of b.skador) { grader.add(w.g); if (w.av && w.d === 'armV') av++; }
+      }
+      return { av, lika: grader.size === 1 && grader.has(1) };
+    });
+    const vanligt = huggna(1, 'hugg', 'yxa');
+    const prov = ([['hugg', 'yxa'], ['stick', 'jarnspjut']] as const).map(([sl, vapen]) => ({ sl, r: huggna(20, sl, vapen), slapper: plagg.map(kl => kl.reduce((x, k) => x * (1 - (SIM.SKYDD[k]?.tar[sl] ?? 0)), 1)) }));
     SIM.TRAFFDEL_PROV.del = undefined;
+    const faller = (r: { av: number }[]) => r[0].av > r[1].av && r[1].av > r[2].av;
+    const tal = (r: { av: number }[]) => `${r[0].av} utan skydd, ${r[1].av} med skinnrock och ${r[2].av} med brynja av ${N}`;
     return [
+      [`samma hugg med yxan mot armen hugger av den oftast utan skydd och minst med brynja (${tal(vanligt)})`, faller(vanligt)],
+      ...prov.map(({ sl, r, slapper }): [string, boolean] => [`också när såret blir lika djupt följer risken plaggets skydd mot slaget ${sl} (${tal(r)}; plaggen släpper igenom ${slapper.map(x => x.toFixed(2)).join(', ')})`,
+        r.every(x => x.lika) && faller(r) && r.every((x, i) => Math.abs(x.av / r[0].av - slapper[i]) < 0.12)]),
       [`vapnen har en skärpa (yxa ${VAPEN.yxa.skarpa}, kniv ${VAPEN.kniv.skarpa}, händerna ${VAPEN.hand.skarpa})`, skarpa],
       [`en hård träff med yxan hugger ibland av armen (${avArm} av 200) och dödar ibland i bålen (${dodBal} av 200)`, avArm > 0 && dodBal > 0 && avArm < 200],
       [`händerna hugger aldrig av något (${hand} av 400)`, hand === 0],
@@ -688,7 +709,7 @@ SCENARIER.benbrott = {
 };
 
 SCENARIER.forlossning = {
-  text: 'Steg 9.5.29: förlossningen. Födseln tar tid: modern lägger sig, förloppet dras ur registret FORLOPP, den som väljer att hjälpa kommer (en rad i vårdregistret, steg 12.1.82), och hjälparens vård (Läkekonst, egna barn, rena händer, värme, kokt vatten och remsor) sänker riskerna; texten om förloppet står i notisen',
+  text: 'Steg 9.5.29: förlossningen. Födseln tar tid: modern lägger sig, förloppet dras ur registret FORLOPP, den som väljer att hjälpa kommer (en rad i vårdregistret, steg 12.1.82), och hjälparens vård (Läkekonst, egna barn, rena händer, värme, kokt vatten och remsor) sänker riskerna; hjälparen övar Läkekonst av det (steg 16.3.252); modern, familjen och hjälparen minns den som en lycklig, en svår eller sorgen efter barnet (steg 16.3.253); texten om förloppet står i notisen',
   kor: () => {
     const { borjaForlossning, birth, forlossRisk, vardKvalitet, FORLOPP, FORLOPP_LIST } = SIM;
     const s = createState(1, START), m = SIM.living(s).find(r => r.sex === 'k' && SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
@@ -707,15 +728,73 @@ SCENARIER.forlossning = {
     // vården sänker riskerna
     const utan = (() => { const c = SIM.cloneState(s), mm = c.people.find(r => r.id === m.id)!; mm.foder = { f: 'fel', till: c.now }; return forlossRisk(c, mm).mor; })();
     const med = (() => { const c = SIM.cloneState(s), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!; gg.skill.lakekonst = 8; mm.foder = { f: 'fel', till: c.now, hjalp: gg.id }; return forlossRisk(c, mm).mor; })();
+    // hjälparens Läkekonst (steg 16.3.252): samma läge i spelets egna slag tills barnet kommit, med hjälparen kvar och med en som gått därifrån
+    const ovning = (kvar: boolean) => {
+      const c = SIM.cloneState(s), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!, lak = gg.skill.lakekonst, liv = gg.liv?.vardat ?? 0, ant = gg.gjort?.n.vardat ?? 0;
+      if (!kvar) gg.task = undefined;
+      mm.foder!.till = c.now + SIM.MIN / 10; if (kvar) gg.task!.until = mm.foder!.till;
+      const till = mm.foder!.till, vantat = { skill: { ...gg.skill }, upp: gg.upp } as SIM.Person; SIM.ovning(vantat, 'lakekonst', SIM.HALSA.lakeOvning);
+      if (!kvar) for (const r of SIM.living(c)) if (r !== mm) r.task = { act: 'sova', phase: 'do', tx: r.x, ty: r.y, until: till + SIM.HOUR, carry: 0, why: '' };
+      korTills(c, () => !mm.foder, 600);
+      return { fodd: !mm.foder, vaxt: gg.skill.lakekonst - lak, vantat: vantat.skill.lakekonst - lak, liv: (gg.liv?.vardat ?? 0) - liv, ant: (gg.gjort?.n.vardat ?? 0) - ant };
+    };
+    const ovKvar = ovning(true), ovGatt = ovning(false);
     const fore = s.people.length;
     s.now = m.foder!.till; birth(s, m);
     const fodd = s.people.length > fore || (s.stat?.dodfodda ?? 0) > 0;
+    // hur länge var och ett av förloppen tar i spelets egna slag (steg 16.3.250): samma mor i samma by, tills förloppet dras
+    const tider = Object.fromEntries(FORLOPP_LIST.map(k => {
+      const c = createState(1, START), mm = c.people.find(r => r.id === m.id)!;
+      for (let i = 0; i < 5000 && mm.foder?.f !== k; i++) { mm.pregnantSince = c.now - 400 * SIM.DAY; mm.pregnantBy = mm.partner; borjaForlossning(c, mm); }
+      return [k, mm.foder?.f === k ? korTills(c, () => !mm.foder, 3600) / 60 : Infinity];
+    }));
+    const slag = SIM.KLOCKA.slag / 60 + 1e-9;
+    // samma mor föder i samma by med full vård, med var sin dragning (steg 16.3.251): hur många barn lever, och får något av dem texten om ett dött barn
+    const DRAG = 60, by0 = createState(1, START), medFullVard = (f: string) => {
+      let levande = 0, felText = 0, vard = 1;
+      for (let i = 0; i < DRAG; i++) {
+        const c = SIM.cloneState(by0), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!;
+        for (let j = 0; j < i; j++) SIM.rnd(c, 'halsa', mm);
+        mm.pregnantSince = c.now - 400 * SIM.DAY; mm.pregnantBy = mm.partner; gg.skill.lakekonst = 20;
+        mm.foder = { f, till: c.now, hjalp: gg.id }; vard = Math.min(vard, vardKvalitet(c, gg, mm));
+        const innan = new Set(c.people.map(r => r.id)); birth(c, mm);
+        const barn = c.people.filter(r => !innan.has(r.id));
+        if (barn.length) { levande++; if (c.log.some(l => l.ids.includes(barn[0].id) && l.text.includes(FORLOPP.dodfott.text))) felText++; }
+      }
+      return { levande, felText, vard };
+    };
+    const dod = medFullVard('dodfott'), lagFel = medFullVard('fel');
+    // upplevelsen efteråt (steg 16.3.253): samma mor och hjälpare, med fadern och ett äldre syskon i familjen och en granne som inte var med, i var
+    // sitt förlopp. Allt fastnar, och bara barnets egen risk står kvar (ett dödfött barn dör, de andra lever), så att det är förloppet som prövas
+    const minnen = (f: string, morRisk = 0) => medTal(SIM.UPPLEVELSER, 'chans', 3, () => medTal(FORLOPP, 'mor', morRisk, () => medTal(FORLOPP, 'barn', v => v < 1 ? 0 : v, () => {
+      const c = createState(1, START), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!;
+      const far = nyInvanare(c, 'm', 30), sys = nyInvanare(c, 'k', 8), granne = nyInvanare(c, 'k', 30); sys.mother = mm.id; sys.father = far.id;
+      mm.pregnantSince = c.now - 400 * SIM.DAY; mm.pregnantBy = far.id; mm.foder = { f, till: c.now, hjalp: gg.id };
+      gg.x = mm.x + 1; gg.y = mm.y; gg.task = { act: 'forlossa', phase: 'do', tx: gg.x, ty: gg.y, until: c.now, carry: 0, ref: mm.id, why: '' };
+      for (const r of c.people) r.upp = [];
+      birth(c, mm);
+      const av = (r: SIM.Person) => (r.upp ?? []).filter(u => ['barnFott', 'svarForlossning', 'dodfott'].includes(u.k));
+      return { alla: [mm, far, sys, gg, granne].map(r => av(r).map(u => u.k).join('+') || '-'), text: [mm, far, sys, gg].map(r => av(r).map(SIM.upplevelseText).join('; ')).join(' / '), smasyskon: !!sys.upp?.some(u => u.k === 'syskonFodd'), lever: SIM.alive(mm) };
+    })));
+    const mGott = minnen('vanlig'), mDod = minnen('dodfott'), mSvar = ['lang', 'fel', 'blodning', 'tvillingar'].map(k => minnen(k)), mMor = minnen('vanlig', 100);
+    const alla = (r: { alla: string[] }, k: string) => r.alla.join() === [k, k, k, k, '-'].join(); // modern, fadern, syskonet, hjälparen och grannen
     return [
+      [`efter ett dödfött barn har modern, familjen och hjälparen sorgens upplevelse, inte grannen (${mDod.alla.join(', ')}: ${mDod.text})`, alla(mDod, 'dodfott')],
+      [`föräldrarna sörjde sitt barn, och de andra moderns (${mDod.text})`, mDod.text.split(' / ').map(t => t.startsWith('Sörjde sitt barn,')).join() === 'true,true,false,false'],
+      [`efter en lång förlossning, ett barn som låg fel, en blödning och tvillingar har de den svåra (${mSvar.map(r => r.alla.join(', ')).join('; ')}: ${mSvar.map(r => r.text).join('; ')})`, mSvar.every(r => alla(r, 'svarForlossning'))],
+      [`efter en vanlig har modern, familjen, också syskonet på 8 år, och hjälparen den lyckliga (${mGott.alla.join(', ')}: ${mGott.text}), och syskonet minns att det fick ett småsyskon`, alla(mGott, 'barnFott') && mGott.smasyskon],
+      [`dör modern av en förlossning som såg vanlig ut minns de andra den som svår (${mMor.alla.slice(1).join(', ')})`, !mMor.lever && mMor.alla.slice(1).join() === 'svarForlossning,svarForlossning,svarForlossning,-'],
+      [`med full vård (${dod.vard.toFixed(2)}) föds barnet i förloppet dödfött aldrig levande (${dod.levande} av ${DRAG}), och inget levande barn får texten om ett dött barn (${dod.felText + lagFel.felText})`, dod.vard === 1 && dod.levande === 0 && dod.felText + lagFel.felText === 0],
+      [`samma vård räddar fortfarande de flesta barn som ligger fel (${lagFel.levande} av ${DRAG})`, lagFel.levande > DRAG * (1 - FORLOPP.fel.barn)],
       [`förloppen är rader med sannolikheter som blir 1 (${FORLOPP_LIST.join(', ')})`, Math.abs(summa - 1) < 1e-9],
       [`modern lägger sig och föder (${foder ? 'ja' : 'nej'}), och ingen tvingas dit (${tvingad ? 'nej' : 'ja'})`, foder && !tvingad],
       [`den som är nära väljer att hjälpa (${val?.why ?? 'inget val'}) och stannar tills barnet kommit (${hjalper ? 'ja' : 'nej'})`, val?.ref === m.id && hjalper],
       [`en skicklig hjälpare sänker risken för modern när barnet ligger fel (${(utan * 100).toFixed(1)} % → ${(med * 100).toFixed(1)} %, vården ${vardKvalitet(s, g, m).toFixed(2)})`, med < utan],
       [`när tiden gått föds barnet (${fodd ? 'ja' : 'nej'})`, fodd && !m.foder],
+      [`hjälparens Läkekonst har vuxit när barnet kommit, lika mycket som vid annan vård (+${ovKvar.vaxt.toFixed(3)} av ${ovKvar.vantat.toFixed(3)}), och det räknas som ett vårdtillfälle (${ovKvar.ant}, i livet ${ovKvar.liv})`, ovKvar.fodd && ovKvar.vaxt > 0 && Math.abs(ovKvar.vaxt - ovKvar.vantat) < 1e-9 && ovKvar.ant === 1 && ovKvar.liv === 1],
+      [`den som gått därifrån före födseln övar inget (+${ovGatt.vaxt.toFixed(3)}, ${ovGatt.ant})`, ovGatt.fodd && ovGatt.vaxt === 0 && ovGatt.ant === 0],
+      [`en vanlig förlossning är klar efter 2 minuter (${tider.vanlig.toFixed(2)})`, Math.abs(tider.vanlig - 2) <= slag],
+      [`ingen förlossning tar mer än 5 minuter, och en lång tar längre än en vanlig (${FORLOPP_LIST.map(k => `${k} ${tider[k].toFixed(2)}`).join(', ')})`, Math.max(...Object.values(tider)) <= 5 + slag && tider.lang > tider.vanlig],
     ];
   },
 };
@@ -1207,12 +1286,12 @@ SCENARIER.salt = {
 SCENARIER.lok = {
   text: 'Steg 9.6.20: löken. Vildlök växer vid stranden och på ängarna som de andra vilda växterna, plockas när man samlar och hör till gruppen Smak, och lökar som sparas kan sättas på fältet som en ny gröda',
   kor: () => {
-    const { FYND, richness, froFynd, GRODOR, VILDA, grupperAv } = SIM;
+    const { FYND, richness, GRODOR, VILDA, grupperAv } = SIM;
     const s = createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
     let tid = 0; let plats: { x: number; y: number } | undefined;
     while (!plats && tid++ < 30) { for (let i = 0; i < SIM.W * SIM.H && !plats; i += 3) if (richness(s, 'vildlok', i % SIM.W, Math.floor(i / SIM.W)) > 0.2) plats = { x: i % SIM.W, y: Math.floor(i / SIM.W) }; if (!plats) s.now += SIM.DAY; }
     const tk = { act: 'samla', phase: 'do', tx: plats?.x ?? 0, ty: plats?.y ?? 0, until: s.now, carry: 0, why: '' } as SIM.Task;
-    const fick = plats ? froFynd(s, p, tk, 3600) : {};
+    const fick = plats ? froPlock(s, p, tk, 60) : {};
     return [
       [`vildlöken är ett lager på kartan (${FYND.vildlok.namn}) och växer någonstans (${plats ? `${plats.x},${plats.y}` : 'ingenstans'})`, !!plats],
       [`den som samlar där får lök (${(fick.lok ?? 0).toFixed(2)})`, (fick.lok ?? 0) > 0],
@@ -1399,7 +1478,7 @@ SCENARIER.vattning = {
     const kr = addTool(s, 'lerkruka_mellan', p); kr.hos = undefined;
     const v = vattenVal(s, p, 'odla');
     const tk = { act: 'vatten', phase: 'back', falt: true, ref: f.id, tool: 'lerkruka_mellan', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' } as unknown as SIM.Task;
-    p.task = tk; vattenFram(s, p, tk);
+    p.task = tk; vattenFram(s, p, tk); SIM.vattnaSteg(s, p, tk, SIM.ODLING.vattnaMin * 60 * JORD.karlRutor); // en ruta i taget (steg 16.3.199)
     const vattnade = f.r!.filter(r => r.fu === vattnaTill(p, 'rovor')).length;
     return [
       [`den som sköter fältet hämtar vatten i krukan till de torra rutorna (${v?.why ?? 'inget'})`, !!v?.falt && v.karl === 'lerkruka_mellan'],
@@ -1458,7 +1537,7 @@ SCENARIER.kompost = {
     const klar = amountOf(s, 'kompost');
     const f = nyttFalt(s, p, 3, 0, 1, 1, 'bereda', [{ st: 'bereda' }]);
     s.falt = [f]; sammanfatta(f); const i = faltRuta(f, 0); s.bord = { [i]: 0.4 };
-    workOdla(s, p, odlaUppg(s, p, 'bereda', f.id), SIM.ODLING.beredaMin * 60);
+    workOdla(s, p, odlaUppg(s, p, 'bereda', f.id), (SIM.ODLING.beredaMin + SIM.ODLING.godslaMin) * 60); // komposten är ett eget arbete på rutan (steg 16.3.199)
     return [
       [`den som odlar märker att det växer bättre vid sophögen och kommer på gödseln (${kom ? 'ja' : 'nej'})`, kom],
       [`sophögen blir komposten; den fulla latrinen fylls inte igen utan väntar, och handlingen Tömmer latrinen tömmer den där (${tomd ? 'ja' : 'nej'}, ${ko.kompost?.rest} rester)`, tomd],
@@ -1595,7 +1674,7 @@ SCENARIER.vaxtsjuk = {
 SCENARIER.trad = {
   text: 'Steg 9.7.13–9.7.14: fruktträd och nötträd. Äppelträdet och hasseln är fleråriga och långsamma: de bär först efter många år men sedan varje år; hasseln växer också vilt, och nötterna plockas på hösten och håller länge',
   kor: () => {
-    const { GRODOR, workOdla, sammanfatta, amountOf, FYND, SAKER, froFynd, richness, VILDA } = SIM;
+    const { GRODOR, workOdla, sammanfatta, amountOf, FYND, SAKER, richness, VILDA } = SIM;
     const s = createState(1, START); klockan(s, 10);
     const p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!; p.tek = { ...(p.tek ?? {}), odling: 1 };
     const f = nyttFalt(s, p, 3, 0, 2, 2, 'mogen', [{ st: 'mogen', g: 'appeltrad', m: s.now }, { st: 'mogen', g: 'hassel', m: s.now }]);
@@ -1607,7 +1686,7 @@ SCENARIER.trad = {
     for (let i = 0; i < SIM.W * SIM.H && !plats; i += 2) if (richness(s, 'hassel', i % SIM.W, Math.floor(i / SIM.W)) > 0.2) plats = { x: i % SIM.W, y: Math.floor(i / SIM.W) };
     const appel = amountOf(s, 'appel'), notter0 = amountOf(s, 'notter');
     setMat(s, {}); // nötterna är mat och plockas när maten i förrådet inte räcker (steg 13.8.6)
-    const notter = plats ? froFynd(s, p, { act: 'samla', tx: plats.x, ty: plats.y } as unknown as SIM.Task, 3600).notter ?? 0 : 0;
+    const notter = plats ? froPlock(s, p, { act: 'samla', tx: plats.x, ty: plats.y } as unknown as SIM.Task, 60).notter ?? 0 : 0;
     return [
       [`träden bär först efter många år (äppelträdet ${GRODOR.appeltrad.dygn} dygn, hasseln ${GRODOR.hassel.dygn}, rovorna ${GRODOR.rovor.dygn})`, GRODOR.appeltrad.dygn >= 15 && GRODOR.hassel.dygn >= 10],
       [`efter skörden (${appel} äpplen, ${notter0} nötter) bär de snart igen (${igen ? 'ja' : 'nej'})`, appel > 0 && notter0 > 0 && igen],
@@ -1745,7 +1824,7 @@ SCENARIER.tamdjur = {
     // djurets ruta (steg 11.1.59): etiketterna i ord som för de vilda djuren, och hungern som Mättnad där full stapel är bra
     // (djur.ts ritar djuren med kartbilden och går inte att köra utan webbläsare, så källan läses)
     const dr = readFileSync(new URL('../../ui/flikar/djur.ts', import.meta.url), 'utf8');
-    const djurRuta = ["rd('Ålder'", "rad('Mättnad', 1 - d.hunger", "rd('Ägare'", "r('Mod'", "rad('Mättnad', 1 - f.hunger", "av artens bästa", "'varg' : 'vargar'"].every(x => dr.includes(x)) && !/rd\('(🍖|🧑|🕓|🐔)'|rad\('(🍖|❤|💧)'/.test(dr);
+    const djurRuta = ["rd('Ålder'", "${tamMattnadRad(d)}", "rd('Ägare'", "r('Mod'", "rad('Mättnad', 1 - f.hunger", "av artens bästa", "'varg' : 'vargar'"].every(x => dr.includes(x)) && !/rd\('(🍖|🧑|🕓|🐔)'|rad\('(🍖|❤|💧)'/.test(dr) && tamMattnadRad({ art: 'far', hunger: 0.3 }).includes('<span>70 %</span>');
     // ägaren dör: fåret ärvs (hunden går till den som matat den mest, steg 9.8.3)
     const fa = nyttTamdjur(s, 'far', p.x, p.y + 1, p.id); fa.hunger = 0;
     p.partner = undefined; const barn0 = vuxna[1]!; barn0.mother = p.id; /* en arvinge som säkert finns: ett vuxet barn */

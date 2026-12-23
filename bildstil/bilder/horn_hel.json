@@ -1,0 +1,36 @@
+{
+ "id": "horn_hel",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f8_horn, steg 16.3.411)",
+ "w": 18,
+ "h": 17,
+ "rader": [
+  "................k.",
+  "...............klk",
+  "..............kllk",
+  "..............kFEk",
+  ".............kFEEk",
+  "............kqqok.",
+  "...........kqqpok.",
+  ".........kkwwpok..",
+  "..kkkkkkkwwwqpok..",
+  ".kwwwwwwwwqqppk...",
+  "kkkwwwwqqqqppkEk..",
+  "kkkwqqqqqpppkEk...",
+  "kkkqqqppppkEEk....",
+  ".kppppppkkEEk.....",
+  "..kkEEkkkEkk......",
+  "....kkEEEk........",
+  "......kkk........."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "l": "#2f261d",
+  "F": "#5e3c24",
+  "E": "#3f2415",
+  "q": "#bdb39b",
+  "o": "#7e7362",
+  "p": "#a0947d",
+  "w": "#dad0bb"
+ }
+}

@@ -9,7 +9,7 @@ import { antal, gen } from './ord';
 import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { ageOf, count, isParent, living, log } from './folk';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { heirsOf } from './arv';
 import { LAGAR, LagTalDef, efterlevs, lagGaller, lagTal, talPlats } from './lagar';
 import { lutning } from './seder';
@@ -194,7 +194,7 @@ export function arvsskattVidDoden(s: State, p: Person) {
   if (v <= 0) return;
   count(s, 'arvsskattVarde', v);
   const text = `Byn tog saker värda ${antal(v / grundvarde('silver'), 'silver')} i arvsskatt efter ${p.name}.`;
-  log(s, text, 'death', [p.id]); kronika(s, text, 'arv');
+  log(s, text, 'death', [p.id]); kronikaBer(s, 'k_arvsskatt', p.id, { namn: p.name, varde: antal(v / grundvarde('silver'), 'silver') });
 }
 
 // lagens tal och skulden vid döden läggs till när allt är laddat (steg.ts)

@@ -1,35 +1,39 @@
 // Turens mål (steg 13.10.7; granskaren efter 16.3): det den som samlar gick ut efter och det enda hen tar med sig. Hö och grenar
 // (turMal i eld.ts), en vild ört som ett projekt eller förrådet hämtar (task.hamtar, VILDA_ORTER) eller de vilda grödornas frön
-// (task.fron). Här står också de vilda örterna som plockas på samlarrundan. Rundan och plocket per tid står i steg.ts
-import { balans } from './balans';
+// (task.fron). Här står också de vilda örterna som plockas på samlarrundan. Rundan och plocket står i steg.ts
 import { blocked } from './byggnad';
 import { tandStalle, turMal } from './eld';
+import { ACTS } from './handlingar';
 import { amountOf } from './lager';
 import { blommaVill } from './kruka';
 import { underBuffert } from './forradsmal';
-import { FYND, richness } from './fynd';
-import { vildaFro, vildFronRik } from './odling';
+import { FYND, helaSaker, richness } from './fynd';
+import { vildaFro, vildaFronVaxer } from './odling';
 import { HOST, SOMMAR, ageIndex } from './tid';
-import { type Person, type State, type Task, inMap } from './typer';
+import { DAY, type Person, type State, type Task, W, inMap } from './typer';
 
-export const RUNDMAL = balans('rundmal', {
-  rik: 0.3, // den som gått ut efter en vild ört eller vilda frön plockar på en ruta där målet växer minst så här rikt, räknat mot toppen (som ODLING.froLeta)
-});
-// den rikaste röllekan (eller ängsblomman, steg 10.7.3) på rutan eller bredvid den som samlar (steg 9.7.15): den plockas på
-// vägen. Bara på våren och sommaren, när de växer, så att de andra tidsåldrarna inte frågar kartan i onödan
-const ROLLEKA_GRANNAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const VAXTAR = [1, 2]; // vår och sommar
-// de vilda växterna som plockas på samlarrundan när man går förbi dem (vildNara): röllekan alltid (steg 7.6.3 och 9.7.15),
-// ängsblommorna när byn vill ha blommor till krukorna (steg 10.7.3) och måran när byn vill ha den till färgbadet (steg 13.3.2)
-export const VILDA_ORTER: { k: VildOrt; vill?: (s: State) => boolean; stat?: string; ar?: number[] }[] = [
-  { k: 'rolleka', stat: 'samlat_rolleka' },
-  { k: 'blomma', vill: s => blommaVill(s) > amountOf(s, 'blomma') },
-  { k: 'mara', vill: s => underBuffert(s, 'mara') },
-  { k: 'bolmort', ar: [SOMMAR, HOST], vill: s => underBuffert(s, 'bolmort'), stat: 'samlat_bolmort' }, // bolmörten nära husen (steg 15.6.2)
-  { k: 'flugsvamp', ar: [HOST], vill: s => underBuffert(s, 'flugsvamp', amountOf(s, 'torrflugsvamp')), stat: 'samlat_flugsvamp' }, // flugsvampen på hösten när byn vill ha den (steg 15.6.1), den torkade inräknad
+// de vilda växterna som plockas i förbifarten på samlarrundan, som saker på rutan där hen plockar (bredvidPa i steg.ts, steg
+// 16.3.262), i tidsåldrarna ar: röllekan alltid (steg 7.6.3 och 9.7.15), ängsblommorna när byn vill ha blommor till krukorna (steg 10.7.3) och måran när byn vill ha den till färgbadet (steg 13.3.2)
+export const VILDA_ORTER: { k: VildOrt; vill?: (s: State, bar: number) => boolean; ar?: number[] }[] = [
+  { k: 'rolleka' },
+  { k: 'blomma', vill: (s, bar) => blommaVill(s) > amountOf(s, 'blomma') + bar },
+  { k: 'mara', vill: (s, bar) => underBuffert(s, 'mara', bar) },
+  { k: 'bolmort', ar: [SOMMAR, HOST], vill: (s, bar) => underBuffert(s, 'bolmort', bar) }, // bolmörten nära husen (steg 15.6.2)
+  { k: 'flugsvamp', ar: [HOST], vill: (s, bar) => underBuffert(s, 'flugsvamp', amountOf(s, 'torrflugsvamp') + bar) }, // flugsvampen på hösten när byn vill ha den (steg 15.6.1), den torkade inräknad
 ];
 export type VildOrt = 'rolleka' | 'blomma' | 'mara' | 'flugsvamp' | 'bolmort';
 export type VildOrtRad = typeof VILDA_ORTER[number];
+// örten på rutan i hela saker (steg 16.3.262): rikedomen räknad i saker (fältet saker på radens lager i FYND), som bären och svampen,
+// när den växer. Under en vägg ligger inget
+export function ortPaRutan(s: State, v: VildOrtRad, x: number, y: number) {
+  if (!(v.ar ?? VAXTAR).includes(ageIndex(s)) || !inMap(x, y)) return 0;
+  const f = FYND[v.k], n = richness(s, v.k, x + 0.5, y + 0.5) / f.topp * (f.saker ?? 1);
+  return n > 0 && !blocked(s, x + 0.5, y + 0.5) ? helaSaker(s, ORT_FOLJD + VILDA_ORTER.indexOf(v), y * W + x, Math.floor(s.now / DAY), n) : 0;
+}
+const ORT_FOLJD = 100; // örternas plats i blandningen (helaSaker), skild från lagrens
+// den vilda örten turen gäller (målen den som samlar kan gå ut efter står i fältet mal i ACTS)
+export const malOrt = (tk: Pick<Task, 'act' | 'hamtar' | 'tandmat'>) => !tk.tandmat && tk.hamtar && tk.hamtar in (ACTS[tk.act].mal ?? {}) ? VILDA_ORTER.find(v => v.k === tk.hamtar) : undefined;
 // turens mål (steg 13.10.7; granskaren efter 16.3): det den som samlar gick ut efter, och det enda hen tar med sig. Hö och grenar
 // (turMal i eld.ts), en vild ört som ett projekt eller förrådet hämtar (hamtar, VILDA_ORTER) eller de vilda grödornas frön
 // (task.fron, raden fron i val.ts). Bär och rötter plockas inte, och rundan går dit målet växer (narmastMal, malStalle)
@@ -37,16 +41,15 @@ export function rundMal(tk: Pick<Task, 'act' | 'hamtar' | 'fron' | 'tandmat'>): 
   const t = turMal(tk as Task);
   if (t) return t;
   if (tk.act !== 'samla') return undefined;
-  if (tk.hamtar && VILDA_ORTER.some(v => v.k === tk.hamtar)) return [tk.hamtar];
+  const v = malOrt(tk);
+  if (v) return [v.k];
   return tk.fron ? vildaFro() : undefined;
 }
-// växer målet för den som gått ut efter en vild ört eller vilda frön rikt nog på rutan (RUNDMAL.rik)? Örten bara när den växer
+// finns målet på rutan för den som gått ut efter en vild ört (en sak att plocka) eller vilda frön (växer de rikt nog, vildaFronVaxer)?
 export function malHar(s: State, tk: Pick<Task, 'hamtar' | 'fron' | 'items'>): ((x: number, y: number) => boolean) | undefined {
-  if (tk.fron) return (x, y) => vildFronRik(s, x, y, tk.items) >= RUNDMAL.rik;
+  if (tk.fron) return (x, y) => vildaFronVaxer(s, x, y, tk.items);
   const v = VILDA_ORTER.find(o => o.k === tk.hamtar);
-  if (!v) return undefined;
-  if (!(v.ar ?? VAXTAR).includes(ageIndex(s))) return () => false;
-  return (x, y) => richness(s, v.k, x + 0.5, y + 0.5) / FYND[v.k].topp >= RUNDMAL.rik;
+  return v && ((x, y) => ortPaRutan(s, v, x, y) > 0);
 }
 // platsen där turen börjar (val.ts): närmast där målet finns, inom r rutor (för hö och grenar tandStalle i eld.ts)
 export function malStalle(s: State, p: Person, tk: Pick<Task, 'act' | 'hamtar' | 'fron' | 'tandmat'>, r = 12): { x: number; y: number } | undefined {
@@ -62,10 +65,4 @@ export function malStalle(s: State, p: Person, tk: Pick<Task, 'act' | 'hamtar' |
     bast = { x: x + 0.5, y: y + 0.5 }; bd = d;
   }
   return bast;
-}
-export function vildNara(s: State, k: VildOrt, x: number, y: number, ar = VAXTAR) {
-  if (!ar.includes(ageIndex(s))) return undefined;
-  let best: { x: number; y: number; v: number } | undefined;
-  for (const [dx, dy] of ROLLEKA_GRANNAR) { const v = richness(s, k, x + dx, y + dy); if (v > (best?.v ?? 0)) best = { x: x + dx, y: y + dy, v }; }
-  return best;
 }

@@ -1,5 +1,7 @@
 {
  "id": "svard",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_svard, steg 16.3.414)",
  "w": 15,
  "h": 15,
  "rader": [
@@ -19,44 +21,14 @@
   "QTE...QQ.......",
   ".Q............."
  ],
- "ritad": 2,
- "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
-  "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "I": "#694902",
-  "J": "#906f0f",
-  "K": "#b2921b",
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
+  "w": "#dad0bb",
   "T": "#8a9c9e",
-  "o": "#7e7362",
-  "p": "#a0947d",
-  "q": "#bdb39b",
-  "w": "#dad0bb"
- },
- "om": "Björns egen ritning (2026-11-22).",
- "forra": {
-  "ritad": 2,
-  "rader": [
-   "............QQQ",
-   "...........QwTQ",
-   "..........QSTRQ",
-   ".........QSTRQ.",
-   "....Q...QSTRQ..",
-   "...QTQ.QSTRQ...",
-   "...QSQQSTRQ....",
-   "....QSQTRQ.....",
-   ".....QSQQ......",
-   "....EGQSQQ.....",
-   "...EpE.QSRQ....",
-   "..EFE...QQ.....",
-   "QEpE...........",
-   "QSRQ...........",
-   ".QQ............"
-  ]
- },
- "vald": "Björns ritning"
+  "S": "#61767a",
+  "R": "#3e5156",
+  "E": "#3f2415",
+  "G": "#7d5b40",
+  "F": "#5e3c24"
+ }
 }

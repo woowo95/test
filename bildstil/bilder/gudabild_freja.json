@@ -1,0 +1,28 @@
+{
+ "id": "gudabild_freja",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f10_gudabild_fler, steg 16.3.414)",
+ "w": 14,
+ "h": 11,
+ "rader": [
+  "...QQQQQQQQ...",
+  ".QQTTTSTSSRQQ.",
+  "QTTTSTSSSSSRRQ",
+  "QTSTSSSSSSSSRQ",
+  "QTSSQQSSQQSSRQ",
+  "QSTSSSTRSSSSRQ",
+  "QRSSSRQQRSSSRQ",
+  "QTRRLSSSSKRRRQ",
+  "QRTTTLKKKSSSRQ",
+  "QRRSSSSSSSSRRQ",
+  ".QQQQQQQQQQQQ."
+ ],
+ "pal": {
+  "Q": "#233035",
+  "T": "#8a9c9e",
+  "S": "#61767a",
+  "R": "#3e5156",
+  "L": "#d8b25f",
+  "K": "#b2921b"
+ }
+}

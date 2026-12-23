@@ -1,0 +1,28 @@
+{
+ "id": "halmdocka",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f7_halmdocka, steg 16.3.411)",
+ "w": 8,
+ "h": 10,
+ "rader": [
+  "...kk...",
+  "..kLKk..",
+  "..kKJk..",
+  ".kGFFGk.",
+  "kKGFFGJk",
+  ".kGFFGk.",
+  ".kppppk.",
+  ".kLKKJk.",
+  "kLKKJJJk",
+  ".kkkkkk."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "L": "#d8b25f",
+  "K": "#b2921b",
+  "J": "#906f0f",
+  "G": "#7d5b40",
+  "F": "#5e3c24",
+  "p": "#a0947d"
+ }
+}

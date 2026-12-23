@@ -1,6 +1,6 @@
 import { DAY, H, HOUR, Lardom, MIN, Person, Skill, State, Task, W } from './typer';
 import { SKRIFT } from './skriftTal';
-import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, relKey, stat } from './folk';
+import { ALDER, ageOf, alive, byId, count, familjOf, forstaGang, living, log, relKey, stat } from './folk';
 import { TEK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { getable, takeMaterial } from './behov';
 import { usable } from './lager';
@@ -17,7 +17,7 @@ import { clamp, rnd } from './slump';
 import { ljusAt } from './ljus';
 import { gen, goraUtan, han, slaktOrd } from './ord';
 import { notis } from './notiser';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { ARBETE, varuVarde } from './varde';
 import { ProjektDef, laggTillProjekt } from './projekt';
 import { LIV } from './liv';
@@ -31,6 +31,7 @@ import { satKo } from './stationfalt';
 import { O_BESOKT, O_KANT, O_RYKTE, kannerOrt, larOrt, ortensRad, platsText, radVid } from './ort';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { tanke } from './tankar';
+import { omtanke } from './omtanke';
 import { upplev } from './uppvaxt';
 import { BILDMOTIV, bildHandelser, bildText, bildstenarOm, stenMotiv, type BildMotivId } from './bildsten';
 
@@ -223,7 +224,8 @@ export function runstenKlar(s: State, p: Person, t: Task) {
   count(s, 'runsten'); count(s, 'runsten_' + l.slag); if (bild) { count(s, 'bildsten'); if (l.motiv) count(s, 'bildsten_' + l.motiv); }
   handelse(s, p, 'skrev', undefined, 'en runsten'); if (l.slag === 'minne') tanke(p, 'resteMinnessten', s.now, { namn: l.om.namn }); else tanke(p, l.slag === 'helig' ? 'ristadeHeliga' : l.lag ? 'ristadeLag' : 'resteBedrift', s.now);
   const rad = l.slag === 'minne' ? `${p.name} reste en runsten efter ${l.om.namn}.` : l.lag ? `${p.name} ristade lagen ${l.om.namn.toLowerCase()} på en sten.` : l.slag === 'helig' ? `${p.name} ristade de heliga kvädena (${l.om.namn.toLowerCase()}) på en sten.` : `${p.name} reste en bildsten om ${bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift')}.`;
-  log(s, rad, 'rel', [p.id]); notis(s, 'runsten', rad, [p.id], { x, y }); kronika(s, rad, 'runsten');
+  const kvaden = l.slag === 'helig';
+  log(s, rad, 'rel', [p.id]); notis(s, 'runsten', rad, [p.id], { x, y }); kronikaBer(s, 'k_runsten', id, { namn: p.name, om: bild ? bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift') : l.lag || kvaden ? l.om.namn.toLowerCase() : l.om.namn, lagen: !!l.lag, kvaden, bild });
 }
 
 // ---------- att läsa stenen ----------
@@ -239,7 +241,7 @@ export function runstenTimme(s: State) {
     if (k.ensam) continue;
     k.ensam = true;
     const rad = `Ingen i byn kan längre ${goraUtan(TEK[k.tek]!)}, men konsten står kvar i ${gen(k.av.namn)} bok.`;
-    log(s, rad, 'skill', [k.av.id]); kronika(s, rad, 'runsten');
+    log(s, rad, 'skill', [k.av.id]); kronikaBer(s, 'k_konstIBok', b.id, { konst: goraUtan(TEK[k.tek]!), av: k.av.namn });
   }
   if (!s.runstenar?.length) return;
   const folk = living(s).filter(q => q.task?.act !== 'sova' && ageOf(q, s.now) >= ALDER.lar); // de vakna som är gamla nog att lära sig (steg 16.3.231)
@@ -272,7 +274,7 @@ export function skriftLista(s: State): SkriftRad[] {
 function skriftBorta(s: State) {
   const nu: [string, string][] = [...(s.runstenar ?? []).map(x => [`sten-${x.id}`, runstenRubrik(x)] as [string, string]), ...bockerna(s).map(t => [`ting-${t.id}`, bokTitel(t)] as [string, string])];
   const forr = s.skriftSedda ?? [], har = new Set(nu.map(x => x[0]));
-  for (const [id, titel] of forr) if (!har.has(id)) { kronika(s, `${titel} finns inte längre${id.startsWith('sten') ? '' : ': boken är förlorad'}.`, 'skrift'); count(s, 'skriftBorta'); }
+  for (const [id, titel] of forr) if (!har.has(id)) { kronikaBer(s, 'k_skriftBorta', Number(id.split('-')[1]), { titel, bok: id.startsWith('sten') ? '' : ': boken var förlorad' }); count(s, 'skriftBorta'); }
   if (nu.length || forr.length) s.skriftSedda = nu;
 }
 // i rutan som visas vid ett tryck: runorna överst och texten på svenska under
@@ -496,6 +498,15 @@ function basta(s: State, q: Person, t: Ting) {
   for (const k of t.skrift ? [t.skrift] : t.delar ?? []) { const n = lasNytta(s, q, k); if (n > 0 && (!b || n > b.n)) b = { k, n }; }
   return b;
 }
+// hur mycket p vill behålla skriften t, 0–1 (steg 16.3.441, BRUK_SKRIFT i behov.ts): nyttan för hen själv eller den vuxna i
+// familjen som har mest nytta av den, eller omtanken om byn gånger andelen av byns vuxna som har nytta av den, det största
+export function lasVarde(s: State, p: Person, t: Ting) {
+  if (!t.skrift && !t.delar?.length) return 0;
+  const vuxen = (q: Person) => ageOf(q, s.now) >= ALDER.vuxen, nytta = (q: Person) => basta(s, q, t)?.n ?? 0;
+  const by = living(s).filter(q => !q.gast && vuxen(q)), nara = [p, ...familjOf(s, p.id).filter(q => q !== p && vuxen(q))];
+  const andel = by.length ? by.filter(q => nytta(q) > 0).length / by.length : 0;
+  return clamp(Math.max(...nara.map(nytta), omtanke(s, p) * andel), 0, 1);
+}
 // rubriken och texten på bladet
 function skriv(s: State, p: Person, l: SkrivLust): { titel: string; text: string } {
   const om = l.om?.namn ?? '', vad = l.bev?.[0] ? bevisText(l.bev[0], '').trim() : '';
@@ -524,7 +535,7 @@ export function skrivKlar(s: State, p: Person) {
   const l = skrivLust(s, p);
   if (!l || !harAtt(s) || skrivLjus(s, p.x, p.y) < SKRIFT.ljusMin) return;
   taVatska(s, 'black', 1);
-  const tx = skriv(s, p, l), kv = { id: l.bok?.id ?? 0, k: l.bok ? 'bok' : 'blad', q: undefined as number | undefined };
+  const tx = skriv(s, p, l), kv = { id: l.bok?.id ?? 0, k: l.bok ? 'bok' : 'blad', q: undefined as number | undefined, text: true as const };
   const penna = nTools(s, 'penna') > 0; // med en fjäderpenna, vid pulpeten eller vid elden (steg 12.4.14)
   if (penna) { wearTool(s, p, 'penna', 1 / SKRIFT.pennaBlad); count(s, 'skrivetMedPenna'); }
   nyKvalitet(s, p, kv, kvVid(s, p, 'skriva') + (penna ? SKRIFT.pennaKv : 0), tx.titel, SKRIFTER[l.slag].skill); // vid skrivpulpeten med stationens tillägg (steg 10.6.11) // kvaliteten ligger på skriften och rör inte bladets eller bokens hållbarhet (steg 10.6.7)
@@ -537,7 +548,7 @@ export function skrivKlar(s: State, p: Person) {
   if (l.bok) {
     (l.bok.delar ??= []).push(k); count(s, 'bokdel');
     if (l.bok.delar.length === 1) count(s, 'bocker'); // böckerna sedan byns början (steg 12.1.138, grafen i Byns tal)
-    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${tx.titel.toLowerCase()}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronika(s, rad, 'skrift'); } // steg 10.6.8
+    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${tx.titel.toLowerCase()}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronikaBer(s, 'k_bokBorjad', l.bok.id, { namn: p.name, titel: tx.titel.toLowerCase(), forsta: s.stat!.bocker === 1, penna }); } // steg 10.6.8
   }
   else {
     takeMaterial(s, p, 'pergament', 1, true, {}); const t = newTing(s, 'blad', 1, p.id); t.skrift = k; t.av = p.id; t.gjord = s.now;

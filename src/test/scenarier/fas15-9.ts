@@ -58,6 +58,7 @@ SCENARIER.affarmal = {
     // familjen har redan det den själv behöver av det som görs (en i familjen äger det, inte ägaren): den sparade byn kan ha lämnat
     // familjen utan nål eller skor, och då går det egna behovet före affären. Det scenariot prövar är det affären sålt
     for (const x of SIM.PROJEKT_LIST) if (SIM.GORS[x] && SIM.personVarde(s, x, fam, 0, p) > 0) for (const q of fam) SIM.newTing(s, SIM.GORS[x]![0]!, 1, q === p ? fam.find(y => y !== p)?.id ?? p.id : q.id);
+    s.arbTim = Object.fromEntries(SIM.actsOf(k).map(a => [a, 2])); // byn har arbetat med det: ett redskap är värt den tid det sparar (steg 16.3.314), och den nya byn har inga timmar ännu
     f.saltVara = {};
     const utanMal = SIM.foretagMal(s, p.id, k), utanV = SIM.personVarde(s, g, fam, 0, p), utanVill = SIM.wantsTool(s, p, g);
     f.saltVara = { [k]: 4 };

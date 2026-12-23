@@ -32,7 +32,7 @@ export function vackPlats(s: State, nr: number): State | undefined {
   const r = KARTRECEPT.plats;
   const b = tomKarta(s, p, platsFro(s, nr), s.now, s.now, { W: r.bredd, H: r.hojd }, { vacktPlats: nr, recept: 'plats' });
   b.vackFran = b.now;
-  byggRester(b, p); // ruinens hus och det som är kvar i dem, karavanens vagnar (steg 11.13.26)
+  byggRester(b, p); // det platsens rad i LANDMARKEN säger finns på kartan, och platsens innehåll (steg 11.13.26, 16.3.365)
   (s.vackta ??= []).push(b);
   useMap(s);
   count(s, 'plats_karta');

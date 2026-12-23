@@ -1,0 +1,37 @@
+{
+ "id": "fyrfat_eld_2",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f13_fyrfat_eld, steg 16.3.410)",
+ "w": 16,
+ "h": 15,
+ "rader": [
+  ".......a........",
+  ".......a........",
+  ".......b........",
+  "...ccccbacccc...",
+  ".caddaabbaaeeec.",
+  "cadfghaibbafgeec",
+  "cahgfgbiibbgfgec",
+  "caghgfijjjibhfec",
+  "caffhbijjjiifgec",
+  "cagfgkfghfkgfgec",
+  "caafgfkfgfgfgeec",
+  ".caaaaaaaaaeeec.",
+  ".ceeeeeeeeeeeec.",
+  "..ceeeeeeeeeec..",
+  "...cccccccccc..."
+ ],
+ "pal": {
+  "a": "#a14808",
+  "b": "#b2921b",
+  "c": "#521100",
+  "d": "#bd753e",
+  "e": "#742a01",
+  "f": "#2f261d",
+  "g": "#372f25",
+  "h": "#474138",
+  "i": "#d8b25f",
+  "j": "#dad0bb",
+  "k": "#24201d"
+ }
+}

@@ -525,7 +525,7 @@ SCENARIER.bygg = {
     const uh = housesOf(u).find(x => !x.klar), ub = uh && bitsOf(u).find(x => x.hus === uh.id && x.k === 'vagg' && MATERIAL[x.m].item === 'virke');
     let iVaggen = 0, iHanden = 0, behov = 0;
     if (uh && ub) {
-      behov = MATERIAL[ub.m].n; ub.mat = 0; ub.b = 0.999; touch(u);
+      behov = MATERIAL[ub.m].n; ub.mat = 0; ub.b = 0.999; if (MATERIAL[ub.m].fot) ub.fot = 1; /* foten är lagd: provet gäller virket */ touch(u);
       const bp = living(u).find(x => ageOf(x, u.now) >= 18)!;
       bp.x = ub.x + 0.5; bp.y = ub.y + 1.5; bp.hunger = 0;
       bp.task = { act: 'bygga', phase: 'do', tx: bp.x, ty: bp.y, until: u.now + HOUR, carry: 0, ref: ub.id, items: { virke: behov } };
@@ -1077,7 +1077,7 @@ SCENARIER.strak = {
     byggare(s); setAmount(s, 'yxa', 2);
     setFood(s, 600); setAmount(s, 'ved', 200); setAmount(s, 'grenar', 200); setAmount(s, 'flinta', 2); s.fire.ring = true;
     // varje steg: det som står på rutor som var stråk steget innan och som inte stod där då (på en hel timme hinner stråket flyttas innan något ställs där)
-    let paStrak = 0, husPa = 0, maxRutor = 0;
+    let stPa = s.stat?.stationPaStrak ?? 0, stationer = 0, paStrak = 0, husPa = 0, maxRutor = 0;
     const timmar = 120;
     const nyttPa: string[] = [];
     let dygnSedan = new Set<number>(), tradFore = 0; // stråken tre dygn före slutet och träden i dem: de har haft tre dygn på sig att fällas (vakthållningen kan ta ett helt dygn, och i kylan och när rövarna skadat folk görs få projekt)
@@ -1086,8 +1086,9 @@ SCENARIER.strak = {
       const fore = SIM.straken(s).ruta.slice();
       const st0 = new Set(SIM.stationerOf(s)), f0 = new Set(s.falt ?? []), h0 = new Set(housesOf(s));
       kor(s, 1 / STEG_TIM);
-      const pa = (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (fore[j * W + i]) return true; return false; };
-      for (const st of SIM.stationerOf(s)) if (!st0.has(st) && !SIM.stationDef(st.k)?.inne && !SIM.stationDef(st.k)?.forvar) { const m = SIM.storlekAv(st); if (pa(st.x, st.y, m.w, m.h)) { paStrak++; nyttPa.push(st.k); } }
+      // stationerna räknas i spelet när de ställs ut (stationPaStrak): stråket kan flytta sig mellan två lika korta vägar i samma steg
+      stationer += SIM.stationerOf(s).filter(st => !st0.has(st)).length;
+      const paNu = s.stat?.stationPaStrak ?? 0; if (paNu > stPa) { paStrak += paNu - stPa; nyttPa.push(...SIM.stationerOf(s).filter(st => !st0.has(st)).map(st => st.k)); stPa = paNu; }
       // lagerplatserna prövas i en kopia varje timme: en ny plats och en större, mot stråken just då (i spelet hinner stråken flyttas i samma steg)
       if (t % STEG_TIM === 0) {
         const c = cloneState(s), ruta = SIM.straken(c).ruta.slice(), vagarNu = SIM.straken(c).vagar;
@@ -1131,7 +1132,7 @@ SCENARIER.strak = {
       ['röjningen tar ett träd i ett stråk före ett på en lagerplats', forst],
       [`efter 5 dygn (5 år i spelet) har husen dörrar med stråk (${hus.length} färdiga hus, ${dorrar.size} dörrar, som mest ${maxRutor} rutor stråk; ett hus som byggs har sin dörr och sitt stråk)`, dorrar.size > 0],
       [`från varje dörr går ett stråk till elden (${tillEld} av ${dorrar.size}) och till en lagerplats (${tillLager})`, tillEld === dorrar.size && tillLager === dorrar.size],
-      [`inget nytt ställs på ett stråk: ingen station, lagerplats eller fält (${paStrak} på ${timmar} timmar${nyttPa.length ? `: ${[...new Set(nyttPa)].join(', ')}` : ''})`, paStrak === 0],
+      [`inget nytt ställs på ett stråk: ingen station (av ${stationer}), lagerplats eller fält (${paStrak} på ${timmar} timmar${nyttPa.length ? `: ${[...new Set(nyttPa)].join(', ')}` : ''})`, paStrak === 0 && stationer > 0],
       [`inget nytt hus står på rutan framför en dörr (${husPa})`, husPa === 0],
       [`rutan framför en dörr står fast`, framfor === true],
       // steg 9.2.99: inget stråk slutar vid en latrin (rutan intill den)
@@ -1473,8 +1474,7 @@ SCENARIER.byggplan = {
     while (h.ut && varv++ < 2000) {
       const b = bitsOf(s).find(q => q.hus === h.id && q.b < 1);
       if (!b) break;
-      const M = MATERIAL[b.m];
-      if (M.item) b.mat = M.n;
+      if (SIM.bitItem(b)) SIM.deliver(b, SIM.needOf(b), false); // det biten väntar på nu, som byborna bär dit: stenarna till foten först, sedan väggens material
       SIM.workOn(s, p, b, 3600);
     }
     const rum = gridOf(s).rooms.filter(r => r.hus === h.id && r.tiles.length);
@@ -1566,7 +1566,7 @@ SCENARIER.stockihus = {
     }
     if (!pl) return [['en plats för huset', false]];
     const h = husPa(s, pl.x, pl.y, 4, 4, false, { golv: 'jord', dorr: 1 });
-    for (const b of SIM.bitsOf(s)) if (b.hus === h.id) { b.b = 1; b.mat = SIM.MATERIAL[b.m].n; } // färdiga väggar, men huset är inte klart
+    for (const b of SIM.bitsOf(s)) if (b.hus === h.id) SIM.bitFardig(b); // färdiga väggar, men huset är inte klart
     const k: SIM.Stock = { id: 99, x: pl.x + 1.5, y: pl.y + 1.5, ved: 4, grenar: 0 };
     (s.stockar ??= []).push(k);
     const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, annan = living(s).filter(q => q !== p);
@@ -1873,7 +1873,7 @@ SCENARIER.skatteskuld = {
     put(s, 'silver', Math.ceil(pris) + 10, { [b.id]: Math.ceil(pris) + 10 });
     planBuild(s);
     for (let i = 0; i < 48 && h.ag !== a.id; i++) kor(s, 1);
-    const kopt = h.ag === a.id, salde = (s.hist?.kronika ?? []).some(k => k[1] === `${d.name} sålde sitt hus för att betala skatten.`);
+    const kopt = h.ag === a.id, salde = (s.hist?.kronika ?? []).some(k => k[2] === 'k_husSkuld' && k[1].includes(d.name));
     const skuldKopt = d.skatteskuld ?? 0, formD = SIM.formogenheter(s).egen.get(d.id) ?? 0;
     SIM.skattDygn(s, DAY);
     const betald = (d.skatteskuld ?? 0) < Math.max(skuldKopt, 1e-9) && (SIM.formogenheter(s).egen.get(d.id) ?? 0) < formD; // (med det som kommer närmast beloppet, silver eller en sak)
@@ -1926,7 +1926,7 @@ SCENARIER.arvsskatt = {
     die(s, a, 'drap');
     const tog = s.stat?.arvsskattVarde ?? 0, arv = ownsAmount(s, c, 'silver') - c0, femtedel = (tog + arv) / 5;
     const iTax = s.log.findIndex(e => e.text.startsWith('Byn tog saker värda') && e.text.includes(a.name)), iArv = s.log.findIndex(e => e.text.includes('ärvde') && e.text.includes(a.name));
-    const kron = (s.hist?.kronika ?? []).some(k => k[1] === `Byn tog saker värda ${antal(tog / SIM.grundvarde('silver'), 'silver')} i arvsskatt efter ${a.name}.` && k[2] === 'arv');
+    const kron = (s.hist?.kronika ?? []).some(k => k[2] === 'k_arvsskatt' && k[1].includes(`saker värda ${antal(tog / SIM.grundvarde('silver'), 'silver')}`) && k[1].includes(a.name));
     // ett dödsbo som bara är ett hus ger inget
     byggare(s); planBuild(s); byggKlart(s);
     const h = housesOf(s)[0]; h.ag = b.id; touch(s);

@@ -456,7 +456,7 @@ SCENARIER.foretagsrykte = {
 };
 
 SCENARIER.foretagsgast = {
-  text: 'Steg 14.1.11: grannbyarnas folk kommer till företagen efter relationen och ryktet (finare med gott rykte, aldrig från en ovän), köper vid disken som kunder, och hur de blev bemötta ändrar relationen',
+  text: 'Steg 14.1.11: grannbyarnas folk kommer till företagen efter relationen och ryktet (finare med gott rykte, aldrig från en ovän), köper vid disken som kunder, och hur de blev bemötta ändrar relationen. Steg 16.3.249: med ett gott rykte kommer också hövdingen från en grannby, med hövdingens rang och silver',
   kor: () => {
     const { s, p, f, r, disk, fin } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!, rad = s.varld!.rader!.find(q => q.nr === k.rad)!;
     for (const q of SIM.living(s)) q.task = undefined;
@@ -478,10 +478,24 @@ SCENARIER.foretagsgast = {
     const betalt = medSig - (g.gast!.varor?.silver ?? 0), fick = SIM.ownsAmount(s, p, 'silver') - agSilver0, ater = g.gast!.gor, bem = g.gast!.bemott?.v ?? 0;
     const inst0 = k.inst; SIM.gastHemIgen(s, g); const instG = k.inst, kvarS = rad.tal.silver, borta = !s.people.includes(g), ryktG = SIM.ryktetI(f, k.rad!);
     // den som får vänta förgäves går missnöjd; hövdingens dåliga bemötande väger mest
-    const missnojd = (rang: 'vanlig' | 'hovding') => { if (!k.personer.some(q => /hövding/i.test(q.roll))) k.personer.push({ namn: 'Alvhild', sex: 'k', roll: 'hövding' }); k.inst = 0; const h = SIM.nyForetagsgast(s, f, k, rang)!; h.gast!.bemott = { v: -1, n: 1 }; SIM.gastHemIgen(s, h); return k.inst; };
+    const missnojd = (rang: 'vanlig' | 'hovding') => { if (!k.personer.some(q => q.roll === 'hovding')) k.personer.push({ namn: 'Alvhild', sex: 'k', roll: 'hovding' }); k.inst = 0; const h = SIM.nyForetagsgast(s, f, k, rang)!; h.gast!.bemott = { v: -1, n: 1 }; SIM.gastHemIgen(s, h); return k.inst; };
     const v1 = missnojd('vanlig'), v2 = missnojd('hovding');
     k.inst = 0; const h = SIM.nyForetagsgast(s, f, k, 'vanlig')!; h.x = o.x; h.y = o.y; for (let i = 0; i < 5 && h.gast!.gor !== 'ko'; i++) SIM.foretagsgastSteg(s, 1);
     s.now += SIM.KASSA.tal * 60000 + 1000; SIM.foretagsgastSteg(s, 1); const gick = h.gast!.fas === 'gar', miss = h.gast!.bemott?.v ?? 0;
+    // hövdingen (steg 16.3.249): med ett gott rykte kommer hen själv, i timmens takt, utan att scenariot ber om rangen
+    for (const x of s.people.filter(q => q.gast?.sort === 'kund')) SIM.gastHemIgen(s, x);
+    k.inst = 60; f.byar = { [k.rad!]: { v: 1 } }; rad.tal.silver = 200;
+    const hv = k.personer.find(q => q.roll === 'hovding')!, per = rad.tal.silver / rad.tal.folk;
+    let hog: ReturnType<typeof SIM.nyForetagsgast>, hogUr = 0, timmar = 0;
+    for (; timmar < 1000 && !hog; timmar++) {
+      s.now += SIM.HOUR; const fore = rad.tal.silver; SIM.foretagsgasterKommer(s, 3600);
+      const nya = s.people.filter(q => q.gast?.sort === 'kund'); hog = nya.find(q => q.gast!.klan === k.id && q.gast!.rang === 'hovding');
+      if (hog) hogUr = fore - rad.tal.silver;
+      for (const x of nya) if (x !== hog) SIM.gastHemIgen(s, x); // en som redan är här kommer inte en gång till
+    }
+    const hogSilver = hog?.gast!.varor?.silver ?? 0, vantat = Math.min(200, Math.max(SIM.RANG.hovding.minst, Math.floor(per * SIM.RANG.hovding.silver)));
+    const medan = SIM.nyForetagsgast(s, f, k, 'hovding'), medanRang = medan?.gast!.rang, medanNamn = medan?.name; if (medan) SIM.gastHemIgen(s, medan);
+    if (hog) SIM.gastHemIgen(s, hog); const hemma = k.personer.filter(q => q.namn === hv.namn && q.roll === 'hovding').length;
     // utan företag kommer ingen
     const n0 = s.people.length; s.foretag = []; for (let i = 0; i < 100; i++) SIM.foretagsgasterKommer(s, 3600); const inga = s.people.length === n0;
     return [
@@ -494,6 +508,9 @@ SCENARIER.foretagsgast = {
       [`hemma igen: silvret som blev över i raden (${kvarS}), relationen upp (${inst0} → ${instG}) efter bemötandet (${bem.toFixed(2)}), och byn hör (${ryktG.toFixed(2)})`, borta && kvarS === s0 - betalt && instG > inst0 && bem > 0 && ryktG > 0],
       [`hövdingens dåliga bemötande sänker mer (${v2}) än den vanliga gästens (${v1})`, v1 < 0 && v2 < v1],
       [`den som fått vänta för länge går missnöjd (${miss})`, gick && miss < 0],
+      [`med gott rykte kommer hövdingen ${hv.namn} från ${k.namn} som gäst efter ${timmar} timmar (${hog?.name}), med hövdingens rang`, !!hog && hog.name === hv.namn && hog.sex === hv.sex],
+      [`hövdingen har hövdingens silver (${hogSilver}, väntat ${vantat}), mer än den rika gästens minsta (${SIM.RANG.rik.minst}), och det kommer ur hembyn (${hogUr})`, hogSilver === vantat && hogSilver > SIM.RANG.rik.minst && hogUr >= hogSilver],
+      [`medan hövdingen är här kommer en rik gäst i stället (${medanNamn}, ${medanRang}), och hemma igen är hen fortfarande byns hövding (${hemma})`, medanRang === 'rik' && medanNamn !== hv.namn && hemma === 1],
       ['utan företag kommer ingen', inga],
     ];
   },
@@ -700,7 +717,7 @@ SCENARIER.kopabuffert = {
 };
 
 SCENARIER.grannfolk = {
-  text: 'Steg 14.2.6: en grannby har inte fler personer än sitt folk. När huvudbyn känner lika många därifrån som byn har, är nästa kund, handlare och rövare därifrån en som kommer igen, och världens del av sparfilen växer inte med tiden',
+  text: 'Steg 14.2.6: en grannby har inte fler personer än sitt folk. När huvudbyn känner lika många därifrån som byn har, är nästa kund, handlare och rövare därifrån en som kommer igen, och världens del av sparfilen växer inte med tiden. Steg 16.3.246: är alla därifrån redan i byn kommer ingen fler. En marknad som lockar tolv gäster från en by med sex invånare får högst sex därifrån, ingen två gånger, och sina andra gäster från en annan by; ett företag får då ingen gäst därifrån. Marknad efter marknad känner huvudbyn aldrig fler än byns folk',
   kor: () => {
     const { s, f } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!;
     for (const q of SIM.living(s)) q.task = undefined;
@@ -715,11 +732,39 @@ SCENARIER.grannfolk = {
     const kanda = new Set(k.personer.map(q => q.namn)), n0 = k.personer.length;
     const kunder: string[] = [];
     for (let i = 0; i < 20; i++) { const g = SIM.nyForetagsgast(s, f, k, 'vanlig'); if (g) { kunder.push(g.name); SIM.gastHemIgen(s, g); } }
-    const handlare = Array.from({ length: 10 }, () => SIM.klanHandlare(s, k).person.namn);
+    const handlare = Array.from({ length: 10 }, () => SIM.klanHandlare(s, k)?.person.namn ?? 'ingen');
     const rovNr = SIM.living(s).length;
     SIM.rovarnaKommer(s, 4, true, k.id);
     const rovare = s.people.filter(q => q.gast?.sort === 'rovare').map(q => q.name);
+    // en marknad lockar fler från den lilla byn än den har folk, och två från en annan by; samma sak fem marknader i rad
+    const b = foretagBy(), t = b.s, [lit, stor] = SIM.klanerOf(t).filter(q => q.rad !== undefined && SIM.marknadAvfard(t, { x: 0, y: 0, t: 0, slut: 0, lust: {}, byten: 0 }, q) !== undefined), c = SIM.bynsMitt(t);
+    const FOLK = 6;
+    lit.personer = lit.personer.slice(0, 2); delete lit.doda; lit.folk = FOLK; stor.folk = Math.max(stor.folk, stor.personer.length + 20);
+    t.varld!.farder = (t.varld!.farder ?? []).filter(q => q.fran !== lit.rad); // alla i den lilla byn är hemma
+    const fran = (kl: SIM.Klan) => t.people.filter(q => q.gast?.klan === kl.id && q.died === undefined);
+    const marknader = Array.from({ length: 5 }, () => {
+      t.marknad = { x: c.x, y: c.y, t: t.now, slut: t.now + SIM.HOUR, lust: {}, byten: 0, gaster: { [lit.id]: 12, [stor.id]: 2 } };
+      SIM.marknadsgasterKommer(t);
+      const l = fran(lit), st = fran(stor), foretag = SIM.nyForetagsgast(t, b.f, lit, 'vanlig'), rik = SIM.nyForetagsgast(t, b.f, lit, 'hovding'), handl = SIM.klanHandlare(t, lit), annan = SIM.nyForetagsgast(t, b.f, stor, 'vanlig');
+      const ut = { lit: l.length, olika: new Set(l.map(q => q.name)).size, stor: st.length, ingen: !foretag && !rik && !handl, annan: annan?.gast?.klan === stor.id, kanda: new Set([...lit.personer, ...l.map(q => ({ namn: q.name }))].map(q => q.namn)).size, fria: 0 };
+      // en går hem: då kan en komma igen, och det är hen
+      SIM.gastHemIgen(t, l[0]!); const igen = SIM.nyForetagsgast(t, b.f, lit, 'vanlig'); ut.fria = igen?.name === l[0]!.name && !SIM.nyForetagsgast(t, b.f, lit, 'vanlig') ? 1 : 0;
+      for (const g of [...fran(lit), ...fran(stor)]) SIM.gastHemIgen(t, g);
+      ut.kanda = Math.max(ut.kanda, lit.personer.length); t.marknad = undefined;
+      return ut;
+    });
+    // två av dem är på färd: de är inte hemma och kan inte komma
+    t.varld!.farder.push({ id: -1, fran: lit.rad!, till: lit.rad!, g: 'mat', n: 0, t0: t.now, t1: t.now + SIM.DAY, folk: lit.personer.slice(0, 2).map(q => q.namn) } as SIM.RadFard);
+    let paFard = 0; while (SIM.nyForetagsgast(t, b.f, lit, 'vanlig')) paFard++;
+    const alla = (v: (m: typeof marknader[number]) => boolean) => marknader.every(v), rad = (v: (m: typeof marknader[number]) => number) => marknader.map(v).join(', ');
     return [
+      [`fem marknader som lockar 12 från en by med ${FOLK} invånare: ${rad(m => m.lit)} kommer`, alla(m => m.lit === FOLK)],
+      [`ingen därifrån är där två gånger (${rad(m => m.olika)} olika)`, alla(m => m.olika === m.lit)],
+      [`huvudbyn känner aldrig fler därifrån än byns folk (${rad(m => m.kanda)})`, alla(m => m.kanda <= FOLK)],
+      [`marknaden har också gäster från en annan by (${rad(m => m.stor)})`, alla(m => m.stor === 2)],
+      ['medan alla därifrån är i byn kommer ingen till företaget och ingen handlare, men företaget får en gäst från den andra byn', alla(m => m.ingen && m.annan)],
+      [`med två av byns ${FOLK} på färd kommer högst ${FOLK - 2} (${paFard})`, paFard === FOLK - 2 && !fran(lit).some(g => lit.personer.slice(0, 2).some(q => q.namn === g.name))],
+      ['när en gått hem är det hen som kan komma igen', alla(m => m.fria === 1)],
       [`innan grannbyn är full kommer nya personer därifrån (${fore} → ${n0})`, vaxte],
       [`när alla är kända är kunderna sådana man känner (${kunder.filter(n => kanda.has(n)).length} av ${kunder.length})`, kunder.length > 0 && kunder.every(n => kanda.has(n))],
       [`och handlarna (${handlare.filter(n => kanda.has(n)).length} av ${handlare.length})`, handlare.every(n => kanda.has(n))],

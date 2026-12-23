@@ -31,34 +31,47 @@
 
 ## Före v548 (system 16.1 och 16.3): röda scenarier
 
-Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.9, 16.3.16 och 16.3.25. 16.3.10 och 16.3.26 väntar på att 16.3.9 är grön.
-
-Körda lokalt på 2be0bd2e (koll) och rättade efter det. Allt som inte väntar på Björn är grönt, utom det under Väntar på annat.
+v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarierna, likheten, facit med typkontrollen och undantagen, hus, radmatt och varldgranska) gått igenom på den senaste committen. Den här omgången körs i molnet, delad på flera chattar. Alla frågekort v548a–v548y är besvarade.
 
 Kvar röda, och varför:
-- **Väntar på Björns svar (frågekorten v548k–v548y på sidan Frågor och val):**
-  - fiskespjut, redskap, sjo, fiskbyte och abborre (v548k): samlandet ger alltid mer mat i timmen än fisket.
-  - stenfot (v548l): timmer blir alltid billigast per år.
-  - nattsomn (v548m): den som är utvilad när mörkret kommer lägger sig aldrig.
-  - barnnatt (v548o): tre byten på en natt i 3–5 av 40 körningar.
-  - overtal och hjalpavstand (v548p): få strider, precis vid gränserna.
-  - hovarde (v548q): skäran görs fort men står på plats 14.
-  - aterbygge (v548r): ett hus byggs ut just när byn väcks.
-  - blaster (v548s): en liten by som delar allt gräver ingen malm.
-  - troutifran (v548t): testbyn dör ut.
-  - stenring (v548u): två stenar över när ringen läggs.
-  - rovarflyr (v548v): gänget räknas som hot igen när en björn anfaller det.
-  - radmat (v548w): testbyn plundras ner till tre.
-  - hararna (v548x): på kartor i scenariernas och spelets storlek når alla kartor taket åtta grupper.
-  - anfallet (v548y): gänget rör sig i 22 av 79 prov; striden är längre i den nya testbyn.
-- Körda: `npm run likhet` (4 av 4 byar exakt lika i 30 dygn), radregler och radhandel (inga fel; raden ligger långt från facit i folk, mat och rikedom, vilket hör till fasens Balans) och `npm run hus` (två textvakter rättade i 971ddb17).
-- Kvar att köra: `npm run varldgranska`, radmatt och fas 15:s resescenarier. Kedjan med koll körs när frågekorten är besvarade, på MacBooken: i molnet (fyra kärnor) blev `npm run koll` inte klart på två timmar på 8a2ba454 (16.3.119). Stegen 16.3.100–119 är byggda sedan den senaste kedjan; 16.3.105, 110 och 118 väntar på frågekorten sp8–sp10.
-- **Väntar på annat:**
-  - hogruta: högbilderna ritas om i bildstilen.
-  - tidsord: facit sparas om när allt är grönt.
-- **Kvar från 16.1:**
-  - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
-  - Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
+- tekniktimmar: Björn svarade på kortet b16-3-190 att steget 16.3.190 bockas av och att de röda teknikerna får egna steg. Provchatten mäter om vilka de är.
+- hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
+- tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
+
+- Björn sa ja i orkesterns chatt den 23 december kl. 16.13 till sex prov, och bara dem: marknadsliv, projekt (kylan), troutifran, klinplan och profetsyn får ändras, och hyllautanplanka får vara rött också när v548 publiceras, eftersom det hör till fasens Balans.
+- hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött med dagens slump. Sedan steg 16.3.452 väger den som tar byns material in vad byns andra projekt behöver det till. Provet kan ändå förbli rött, eftersom hyllan väger mindre än ett bälte (se Balansen nedan).
+
+Till fasens Balans, ur steg 16.3.417: svält, köld och svår sjukdom har nu chansen 0,5 per händelse (`foljdChans` i UPPLEVELSER) i stället för 0,3, som överflödet. Sederna rör sig därför lite oftare efter dem än förut, och trons skalor rör sig med samma chans. Se efter att byarnas seder inte dras för hårt åt ett håll av många svåra vintrar.
+
+Till fasens Balans, ur ihopslagningen på r163-relation:
+- `npm run strid` (24 byar, 35 dygn, 35 år i spelet): målet är att en del huggs av i ungefär var tjugonde strid med stenvapen (steg 16.3.367 och 16.3.369). Inte mätt: i molnet tog den första byn 22 minuter, och körningen avbröts.
+- knapphet: grönt i 4 av 6 slumpföljder, lika före och efter ihopslagningen. I en svalt någon ihjäl, och i de andra röda fångades inga harar.
+
+Till fasens Balans, ur mätningen av hyllautanplanka:
+- De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
+
+Till testrundan för v548:
+- `npm run hus` har inte blivit klart efter stenfoten (16.3.404). Kör 6 byar i 25 dygn, sedan hela.
+- kladerforst gick i 41 och 94 minuter utan att bli klart före rättningen av lagerplatserna (515d6c17c). Kör det på senaste commiten.
+- vacktliv är inte kört efter rättningen av de väckta husen (8b6e2994b).
+
+Till fasens Balans, ur mätningen av klinplan (farten; scenariot prövar att rätt rum väljs och klinas):
+- Mät hur ofta en by hinner klina de 15 väggarna i det bästa rummet på 48 timmar (två dygn, två år i spelet). Med husen byggda och ett förrådshus med plats över hann den i 12 av 13 körningar, men inte med dagens slump (7 av 15 väggar). I testbyn som den var hann den i 1 av 7. Medan klinan väntar föds barn, folk flyttar in och förrådet fylls, och husen för dem går före. De vuxna vilar, badar och spelar också mycket på dagen.
+
+Till fasens Balans, ur mätningen av hyllautanplanka före och efter steg 16.3.452:
+- Hyllan är värd 0,114 för byn och ett bälte 0,170 för den som saknar ett (vikterna 0,4 och 0,6 i `PROJEKT_TAL`, nästan samma kostnad). Med avdraget är bältet fortfarande värt 0,056, och det görs om inget annat eget projekt är värt mer.
+- Hyllan stod inom 240 timmar (tio dygn, tio år i spelet) i 2 av 7 körningar före steget och i 3 av 7 efter (dagens slump och sex slumpföljder; dagens slump röd båda gångerna). Det sista repet var borta efter 37 timmar i sex av sju, både före och efter. Slumpföljderna ändrar bara byns slump och inte bybornas, så de första två dygnen är nästan lika i alla sju.
+- Frågan till Balansen: ska en hylla i ett fullt förråd väga mer för byn än ett bälte för en person?
+
+Till fasens Balans, ur mätningen av troutifran (tron som kommer med en inflyttare, `TRO.sprid` i religion.ts):
+- Mätt i testbyn med frö 1511 och olika slump, sex gånger åtta dygn (åtta år i spelet, drygt en vecka i verkligheten). I fem av dem hade den troende 103–202 samtal med 11–16 personer, ungefär ett till två per par och dygn; i den sjätte 664, de flesta under ett enda dygn. Kommentaren vid talet räknar med hundratals på några dygn.
+- Chansen att en som inte tror börjar tro är i snitt ungefär 5 på 10 000 per samtal och som mest 27. Summan av chanserna blev 0,04–0,17 på åtta dygn, i snitt 0,08. I samma takt tar det ungefär 100 dygn innan någon tar tron, och på 20 dygn (20 år i spelet, knappt tre veckor) händer det i ungefär var sjätte by (uträknat ur åtta dygn, inte kört).
+- I två av de sex fanns ingen troende kvar efter fyra till fem dygn. I fem av sex växte en annan tro fram under tiden.
+- Mät i många byar hur många dygn det tar innan en bybo börjar tro på en tro som kommit med en inflyttare. Scenariot troutifran prövar att varje länk i spridningen fungerar, inte farten.
+
+Kvar från 16.1:
+- Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
+- Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
 
 ## Steg 16.3.72 Värdet i .thoughts behåller sin bredd (bara gränssnittet)
 

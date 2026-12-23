@@ -6,13 +6,15 @@ import { heligtAvstar } from './kultlatt';
 // Var och en möter björnen högst en gång per år (s.bjornMott), så att samma möte inte slås om varje slag.
 // Björnjakten (steg 6.6.6): när någon sett björnen kan byn gå på björnjakt, men bara en stor grupp med spjut vågar och
 // klarar det. En fälld björn styckas där den föll och bärs hem, och den som fällde den blir björndödare
+// Björnen som hot (steg 16.3.191, Tre roller vid larm): ropet om björnen ger oro och kanske en björnjakt. Först när den är inom
+// BJORNMOTE.hotNara rutor från byns område eller ett tamdjur tar den som hört ropet en roll (raden bjorn i LARMHOT)
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Björnen och ungarna går sin väg ur kartan och klockan (`bjornarOf` i djur.ts, ungarna `art: 'bjornunge'` tätt kring
 // björnen); `bjornSteg` (steg.ts, efter vargarna) låter den som är vaken, ute och kommer inom `BJORNMOTE.nara` rutor
 // (`naraUngar` med ungar) möta den en gång per år (`s.bjornMott`). Oftast blir hen rädd och drar sig undan; med chansen
 // `anfall` (`anfallUngar` med ungar) anfaller björnen, och då blir det en strid (`bjornStrid`, som vargStrid med björnen
-// som kämpe ur `BJORN_STRID` och vapnet `bjornram`), med skador, dödsorsaken `bjorn`, notisen och krönikan
+// som kämpe ur KAMPAR med ramarna och käftarna), med skador, dödsorsaken `bjorn`, notisen och krönikan
 // `k_bjornAnfall`. Scenariot `bjornmote`
 import { balans } from './balans';
 import { SLAGHINDER, kanNa, nasTid } from './klocka';
@@ -22,7 +24,7 @@ import { han, heltOrd, honom, svaraText, tal } from './ord';
 import { blodas } from './blod';
 import { freeNear, roomAt } from './byggnad';
 import { djurStrid } from './kampar';
-import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
+import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
 import { bjornarOf, dodaDjur, halsaOf, satDjurHalsa } from './djur';
 import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk';
 import { type Fonster, isLight, yearNo } from './tid';
@@ -30,17 +32,21 @@ import { kanSlass } from './halsa';
 import { avbryt, foodOf } from './lager';
 import { notis } from './notiser';
 import { motFara, vaken } from './handlingar';
-import { handelse, larma, larmNu } from './rykten';
+import { LARM, handelse, larma, larmNu } from './rykten';
 import { chansPer, clamp, rnd } from './slump';
 import { tamArt, tamDor, tamUte, vaktat } from './tamdjur';
 import { SLAGSMAL, VAPEN, Avsikt, personKampe, efterKampen, harSlagits } from './strid';
 import { DjurMed, KartStrid, djurIKartStrid, djurSpel, kartStridBorja, kartStridMed } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
+import { DJUR } from './redskap';
+import { djurDodat } from './seder';
 import { lamnaFallt, styckaFallt } from './styckning';
 import { upplev } from './uppvaxt';
 import { tecken } from './religion';
 import { H, HOUR, MIN, Person, SEC, State, Task, W } from './typer';
-import { hundSkaller } from './tamdjur';
+import { hundSkaller, tamdjurOf } from './tamdjur';
+import { LARMHOT, larmBleknar, larmGaller, viljaKrok } from './roller';
+import { soker } from './varg';
 import { bynsMitt, utanforByn } from './omrade';
 import { tanke } from './tankar';
 import { ambeteStrid, ledareOf } from './styre';
@@ -55,6 +61,9 @@ export const BJORNMOTE = balans('bjornmote', {
   med: 2.5, // de som är så här nära (rutor) den som anfalls slåss med
   grupp: 0.5, // en grupp skrämmer björnen: chansen att den anfaller delas med 1 + så här mycket för varje person utöver den första (steg 15.1.136)
   larmNara: 25, // den som möter björnen ropar när björnen är högst så här många rutor utanför byn (steg 12.1.142): björnen håller sig oftast längre bort
+  hotNara: 8, // så nära (rutor) byns område eller ett av byns tamdjur är björnen ett hot som man gömmer sig för eller väntar på med vapen (steg 16.3.191)
+  hotFler: 0.3, // viljan att möta den växer med så här mycket gånger de vuxna som kan slåss mot björnens styrka (BJORNJAKT.kraftBjorn) ...
+  hotKampe: 0.8, hotHjalp: 0.5, // ... och från hotKampe väntar man med vapen, från hotHjalp håller man sig bakom, annars gömmer man sig
   undanTim: 4, // efter en strid som björnen vunnit eller gett upp går den bort från byn och kommer inte tillbaka på så här många timmar (steg 9.2.30) ...
   undanR: 30, // ... så här många rutor bort från platsen
   grisR: 3, // björnen tar en gris som är ute inom så här många rutor ... (steg 15.1.166)
@@ -83,10 +92,29 @@ export const BJORNJAKT = balans('bjornjakt', {
 
 const harSpjut = (s: State, p: Person) => VAPEN[personKampe(s, p, 0, 0, 0, 0).vapen].slag === 'stick';
 
+// björnens rad bland hoten (steg 16.3.191, roller.ts): den är ett hot där den är nu, inte där den var vid ropet
+const arHot = (s: State, b: { x: number; y: number }) => utanforByn(s, b.x, b.y) <= BJORNMOTE.hotNara || tamdjurOf(s).some(d => Math.hypot(d.x - b.x, d.y - b.y) <= BJORNMOTE.hotNara);
+LARMHOT.bjorn = {
+  namn: 'Björnen', ord: 'Björnen', nara: s => { const b = denVuxna(s); return !!b && arHot(s, b); }, senast: s => s.bjornNara?.t, minns: () => LARM.tim, jagar: (s, p) => !!bjornjaktVal(s, p),
+  plus: s => BJORNMOTE.hotFler * living(s).filter(q => viljaKrok.kan(s, q)).length / BJORNJAKT.kraftBjorn, kampe: () => BJORNMOTE.hotKampe, hjalp: () => BJORNMOTE.hotHjalp,
+};
+// när björnen kommer så nära avbryter de som hört ropet det de gör och tar sin roll; ropet bleknar när den hållit sig borta
+function bjornHot(s: State, b: { x: number; y: number } | undefined) {
+  const folk = living(s), forr = s.bjornNara;
+  if (b && arHot(s, b)) {
+    s.bjornNara = { t: s.now, nu: 1 };
+    if (!forr?.nu) soker(s, folk.filter(q => larmGaller(s, q, 'bjorn')));
+  } else if (forr?.nu) s.bjornNara = { t: forr.t };
+  larmBleknar(s, folk, 'bjorn');
+}
+// ropet om björnen: är den redan så nära söker de som hör det skydd genast
+const ropaBjorn = (s: State, storlek: number, ropare: Person[]) => soker(s, [...ropare, ...larma(s, 'bjorn', storlek, ropare)]);
+
 // varje slag (steg.ts): den som är vaken, ute och kommer nära björnen möter den
 export function bjornSteg(s: State, dt = 0) {
   const alla = bjornarOf(s);
   const b = alla.find(d => d.art === 'bjorn');
+  bjornHot(s, b);
   if (!b) return;
   if (djurIKartStrid(s, 'bjorn')) { jagareVidStriden(s); return; } // striden pågår på kartan (steg 9.2.29)
   if (dt > 0) bjornGris(s, b, dt);
@@ -99,7 +127,7 @@ export function bjornSteg(s: State, dt = 0) {
     const h = hundSkaller(s, d => Math.hypot(d.x - b.x, d.y - b.y));
     if (h && utanforByn(s, b.x, b.y) <= BJORNMOTE.larmNara) {
       if (!vaken(h.p)) { avbryt(s, h.p); h.p.task = undefined; }
-      if (!larmNu(s, h.p, 'bjorn')) { larma(s, 'bjorn', 1 + ungar.length, [h.p]); count(s, 'bjornHundLarm'); }
+      if (!larmNu(s, h.p, 'bjorn')) { ropaBjorn(s, 1 + ungar.length, [h.p]); count(s, 'bjornHundLarm'); }
     }
   }
   // alla som är nya i mötet samlas först (de vakna inom R, eller nära en unge), och sedan slås en tärning för mötet (steg 15.1.136):
@@ -111,7 +139,7 @@ export function bjornSteg(s: State, dt = 0) {
     for (const p of nya) { mott.ids.push(p.id); count(s, 'bjornmote'); }
     count(s, 'bjornmoten'); count(s, 'bjornmoteFolk', nya.length);
     const ropar = nya.filter(p => !larmNu(s, p, 'bjorn'));
-    if (utanforByn(s, b.x, b.y) <= BJORNMOTE.larmNara && ropar.length) { larma(s, 'bjorn', 1 + ungar.length, ropar); count(s, 'bjorn larm'); } // den som ser björnen nära byn ropar (steg 12.1.142)
+    if (utanforByn(s, b.x, b.y) <= BJORNMOTE.larmNara && ropar.length) { ropaBjorn(s, 1 + ungar.length, ropar); count(s, 'bjorn larm'); } // den som ser björnen nära byn ropar (steg 12.1.142)
     if (!s.bjornJakt?.jagare) s.bjornJakt = { ar, sedd: s.now, sag: nya[0].id, x: b.x, y: b.y, timme: s.bjornJakt?.timme }; // timmen behålls: chansen till jakt slås en gång i timmen, inte vid varje nytt möte (steg 12.1.59) // byn vet var björnen går (björnjakten, steg 6.6.6), och märket står där (steg 9.2.122)
     const chans = (ungar.length ? BJORNMOTE.anfallUngar : BJORNMOTE.anfall) / (1 + BJORNMOTE.grupp * (nya.length - 1));
     if (rnd(s, 'bjorn') < chans) {
@@ -258,7 +286,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   count(s, 'bjornstrid');
   const bk = st.kampar.find(k => k.djur === 'bjorn')!, falld = bk.lage === 'dod';
   if (falld) {
-    dodaDjur(s, id); s.bjornFalld = yearNo(s, s.now); count(s, 'bjornDodadIStrid');
+    dodaDjur(s, id); djurDodat(s, alla, DJUR.bjorn.sak); s.bjornFalld = yearNo(s, s.now); count(s, 'bjornDodadIStrid');
     const r = [...st.logg].reverse().find(x => x.h === 'traff' && x.b === bk.id), fk = r && st.kampar.find(k => k.id === r.a), fallde = fk?.pid !== undefined ? byId(s, fk.pid) : undefined;
     const forsta = !fallde?.gast && forstaGang(s, 'bjornDodad'); // räknar också; rövarens byte är inte byns (steg B.18)
     if (fallde) {
@@ -269,6 +297,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   const svara: string[] = [];
   let bar = false;
   if (!folk.length) { if (!falld && alla[0]) bjornGarUndan(s, alla[0].x, alla[0].y); return; } // alla som slogs är döda
+  rovdjurOverlevt(s, st.kampar); // tecknen för den som överlevde björnen och de som såg det (steg 16.3.213)
   if (vinnare !== -1) { ambeteStrid(s, vinnare === 0, folk); if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; } // hersirens ämbete, och en vunnen strid i ledarens framgång (steg 15.4.9)
   folk.forEach(p => {
     const k = kampeAv(p);

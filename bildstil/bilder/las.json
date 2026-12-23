@@ -17,25 +17,11 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
+  "S": "#61767a",
+  "R": "#3e5156",
   "k": "#24201d"
  },
  "om": "En stor nyckel som ligger snett från nedre vänstra till övre högra hörnet, med den runda ringen nere till vänster och skägget uppe till höger, och ett litet fyrkantigt hänglås med låg bygel som ligger bredvid i nedre högra hörnet. Nyckeln är ett tunt skaft på 1–2 punkter med en ring på omkring 4 punkter och ett tandat skägg, låset är omkring 4 punkter brett med en kort bågbygel och ett nyckelhål i kol0, båda sedda snett ovanifrån. Allt är mattgrått järn i skiffer1–skiffer3 med skiffer0-kontur, ljust uppe till vänster på varje del, så att de två formerna syns som tydligt skilda silhuetter. En stor nyckel ligger snett från nedre vänstra till övre högra hörnet. Ringen sitter nere till vänster och har ett mörkt hål i skiffer0. Skaftet är en punkt brett i skiffer3 med skiffer0-kontur. Uppe till höger sitter ett skägg med två tänder åt nedre högra hållet. Nere till höger ligger ett litet fyrkantigt hänglås, 4 punkter brett, med en låg bygel och ett nyckelhål i kol0. Båda delarna är mattgrått järn i skiffer1–skiffer3 och är ljusast uppe till vänster. Granskningen: Ritade om saken. Den gamla bilden visade två saker, en nyckel och ett hänglås, och det bryter mot regeln att en sak i förrådet är en enda sak. Formerna flöt dessutom ihop: ringen nere till vänster och låset nere till höger delade kontur, och det fanns lösa prickar i skiffer1, så silhuetten gick inte att läsa i liten storlek. Nu är det ett enda hänglås av mattgrått järn som fyller rutan på 8 × 9 punkter och är spegelsymmetriskt. Överst sitter en bågbygel med genomskinligt hål, och benen går ner i kroppen. Kroppen ses snett ovanifrån: en ljus överyta i skiffer3–skiffer2 och en mörkare framsida i skiffer2–skiffer1. Nyckelhålet är i kol0 och smalnar av i skiffer0 under, och hela låset har skiffer0-kontur. Ljuset kommer uppifrån vänster, och den ljusa grå tonen syns mot det olivgröna gräset.",
- "vald": 3,
- "forra": {
-  "ritad": 2,
-  "rader": [
-   "..QQQQ..",
-   ".QTSSRQ.",
-   "QSSQQSRQ",
-   "QSQ..QRQ",
-   "QTTSTSSQ",
-   "QSRkkSRQ",
-   "QSRkkRRQ",
-   "QSRSRRRQ",
-   ".QQQQQQ."
-  ]
- }
+ "vald": 3
 }

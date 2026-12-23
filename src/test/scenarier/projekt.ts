@@ -2,7 +2,7 @@
 import { createState, living, ageOf, ALDER, chooseTask, dangers, GORS, STATION_LIST, PROJEKT, PROJEKT_LIST, projekt, bastaProjekt, projektVarde, addTool, setAmount, State } from '../../sim';
 import * as SIM from '../../sim';
 import { START, STEG_TIM } from '../kor';
-import { setItems, setFood, SCENARIER, medBank, kor, byggKlart } from './hjalp';
+import { setItems, samlarTur, klockan, setFood, SCENARIER, medBank, kor, byggKlart } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { pabudKort } from '../../ui/flikar/styre';
 
@@ -29,11 +29,14 @@ function valjer(s: State, n: number, warm = 1) {
   return proj;
 }
 
+// byn har arbetat två timmar om dygnet i varje arbete som har redskap: ett redskap är värt den tid det sparar (steg 16.3.314), och en ny by
+// har inga timmar ännu
+const arbetat = (s: State) => { s.arbTim = Object.fromEntries(Object.entries(SIM.ACTS).filter(([, d]) => (d as { redskap?: unknown }).redskap).map(([a]) => [a, 2])); };
 SCENARIER.projekt = {
   text: 'Allt byn kan bygga eller göra av handarbete står i ett register med vad det väger och vad det kostar. Det byn saknar mest per arbete och material görs först, och tävlar med arbetet när ingen fara går före',
   kor: () => {
     const allt = Object.keys(GORS).every(g => PROJEKT[g]) && STATION_LIST.every(k => PROJEKT[k]) && !!PROJEKT.rep;
-    const s = by(4), lista = projekt(s);
+    const s = by(4); arbetat(s); const lista = projekt(s);
     const sorterad = lista.every((r, i) => i === 0 || lista[i - 1].varde >= r.varde);
     const p = vuxna(s)[0], b = bastaProjekt(s, p, dangers(s));
     const forsta = lista.find(r => PROJEKT[r.k].kan(s, p, dangers(s)));
@@ -71,6 +74,7 @@ SCENARIER.jaget = {
   kor: () => {
     const { personVarde, omtankeMed, familjOf, OMTANKE } = SIM;
     const s = by(4), p = vuxna(s)[0], fam = familjOf(s, p.id);
+    s.arbTim = Object.fromEntries(SIM.actsOf('kniv').map(a => [a, 2])); // byn har arbetat med det: ett redskap är värt den tid det sparar (steg 16.3.314), och den nya byn har inga timmar ännu
     // ingen i familjen har en kniv: det egna läggs till byns värde
     const by0 = projektVarde(s, 'kniv'), mitt = personVarde(s, 'kniv', fam, 1);
     // en annan familj äger knivar nog för byn: byn saknar ingen, men p:s familj saknar en
@@ -96,11 +100,11 @@ SCENARIER.jaget = {
 SCENARIER.material = {
   text: 'Material som saknas (steg 6.1.17, "Arbetsordningen" i designdokumentet): projekten ligger på nivån Förbättra, och fattas ett material som går att hämta (skaffa.act i SAKER, hamtas i projekt.ts) blir hämtningen arbetet i stället för att projektet hoppas över, och det som saknas ärver nivån (steg 6.2.19)',
   kor: () => {
-    const s = by(4), p = vuxna(s)[0], f = dangers(s);
+    const s = by(4); arbetat(s); const p = vuxna(s)[0], f = dangers(s);
     const med = bastaProjekt(s, p, f);
     setItems(s, { flinta: 0, torrgras: 0, grenar: 0 }); setAmount(s, 'ved', 0); setAmount(s, 'lera', 50); // (leran till krukorna finns: den grävs utan material, steg 10.2.12)
     const utan = bastaProjekt(s, p, f), yxa = SIM.fattas(s, p, 'yxa', f);
-    const ho = (hamtar?: string) => { const t = by(4), q = vuxna(t)[0]; setItems(t, { torrgras: Math.ceil(SIM.materialBuffert(t, 'torrgras')) + 1, grenar: 50 }); q.task = { act: 'samla', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: "test", dark: false, hamtar }; return SIM.forageItems(t, q, 3600)?.torrgras ?? 0; };
+    const ho = (hamtar?: string) => { const t = by(4), q = vuxna(t)[0]; setItems(t, { torrgras: Math.ceil(SIM.materialBuffert(t, 'torrgras')) + 1, grenar: 50 }); klockan(t, 10); return samlarTur(t, q.id, { hamtar }).med.torrgras ?? 0; };
     // höet ligger över bufferten men under taket (steg 6.2.14): över taket plockar ingen
     const hoFatt = ho('torrgras'), hoUtan = ho();
     return [
@@ -157,8 +161,8 @@ SCENARIER.fullaforrad = {
     for (const k of PROJEKT_LIST) { PROJEKT[k].brist = () => 0; PROJEKT[k].egen = undefined; }
     ved.matt = 1; ved.dygn = vedDygn / 2;
     try {
-      const fyll = (full: boolean) => {
-        const s = by(4);
+      const fyll = (full: boolean, fro = 4) => {
+        const s = by(fro);
         for (const q of s.people) for (const t of SIM.TEKNIK) q.tek = { ...q.tek, [t.id]: 1 };
         s.delning = { andel: 1 }; // byn delar all mat, så att ingen familj fyller sin egen buffert (bufferten per jag, steg 6.2.20)
         // alla har en sovplats under tak från början och inget nytt hus planeras, så att bygget (nivå 7) inte tar tiden som provet gäller
@@ -193,9 +197,13 @@ SCENARIER.fullaforrad = {
         if (k && fore[m] > SIM.materialTak(v, m) + 1e-9) r.overTak++; // över taket redan när slaget började
       } fore.grenar = SIM.amountOf(v, 'grenar'); fore.torrgras = SIM.amountOf(v, 'torrgras'); }); return r; };
       // en by med fulla förråd arbetar vidare mot nästa teknik (steg 10.2.4): en teknik som kommer i arbetet glöms, och de vuxna arbetar där den kan komma
-      const tek = fyll(true), en = living(tek).find(q => vuxen(q, tek))!;
-      const oppen = SIM.TEKNIK.find(x => { const sp = { ...en.tek }; for (const q of tek.people) if (q.tek) delete q.tek[x.id]; const ok = !!SIM.tekArbete(tek, en, a => SIM.WORK.includes(a)); if (!ok) for (const q of tek.people) q.tek = { ...(q.tek ?? {}), [x.id]: sp[x.id] ?? 1 }; return ok; });
-      let tekUpp = 0; { const sett = new WeakSet<object>(); kor(tek, 8, v => { for (const q of living(v)) if (vuxen(q, v) && q.task && !sett.has(q.task)) { sett.add(q.task); if (/Kanske kommer/.test(q.task.why ?? '') || q.task.act === 'forsok') tekUpp++; } }); }
+      // summan över fyra byar, alltid samma fyra: i en enda by hänger det på några få val om åtta timmar
+      let tekUpp = 0, oppen: (typeof SIM.TEKNIK)[number] | undefined;
+      for (const fro of [4, 5, 6, 7]) {
+      const tek = fyll(true, fro), en = living(tek).find(q => vuxen(q, tek))!;
+      const nasta = SIM.TEKNIK.find(x => { const sp = { ...en.tek }; for (const q of tek.people) if (q.tek) delete q.tek[x.id]; const ok = !!SIM.tekArbete(tek, en, a => SIM.WORK.includes(a)); if (!ok) for (const q of tek.people) q.tek = { ...(q.tek ?? {}), [x.id]: sp[x.id] ?? 1 }; return ok; });
+      oppen ??= nasta; if (nasta) { const sett = new WeakSet<object>(); kor(tek, 8, v => { for (const q of living(v)) if (vuxen(q, v) && q.task && !sett.has(q.task)) { sett.add(q.task); if (/Kanske kommer/.test(q.task.why ?? '') || q.task.act === 'forsok') tekUpp++; } }); }
+      }
       // grenarna och höet mot taket (steg 13.8.4): samma mjuka kurva som maten och veden, så över taket väljs turen allt mer
       // sällan men slutar inte tvärt. Poängen för raden fylla_grenar vid bufferten, taket och dubbla taket, medel av 200 dragningar av bruset
       const tak = fyll(true), tq = living(tak).find(q => vuxen(q, tak))!;
@@ -207,7 +215,7 @@ SCENARIER.fullaforrad = {
         // det mjuka taket (steg 10.2.4): över taket fyller man sällan på, men det tar inte slut tvärt
         [`i den fulla byn fyller man sällan på maten eller veden (${pf.matVed} uppgifter av ${pf.alla}), i byn vid bufferten fylls förråden (${ph.mer})`, pf.matVed <= pf.alla * 0.15 && ph.mer > 0],
         [`i byn vars förråd ligger mellan bufferten och taket fylls maten eller veden på (steg 15.2.10: ${ph.matVed} uppgifter av ${ph.alla})`, ph.matVed > 0],
-        [`en by med fulla förråd arbetar vidare mot nästa teknik (${oppen?.namn ?? 'ingen öppen teknik'}: ${tekUpp} uppgifter i arbetet där den kan komma)`, !!oppen && tekUpp > 0],
+        [`en by med fulla förråd arbetar vidare mot nästa teknik (${oppen?.namn ?? 'ingen öppen teknik'}: ${tekUpp} uppgifter i arbetet där den kan komma, i fyra byar)`, !!oppen && tekUpp > 0],
         [`grenarna fylls allt mer sällan över taket men inte aldrig (poängen ${kurva.map(x => x.toFixed(3)).join(' → ')} vid bufferten, taket och dubbla taket; ${pf.overTak + ph.overTak} turer över taket)`, kurva[0] > kurva[1] && kurva[1] > kurva[2] && kurva[2] > 0],
         // också byn vid bufferten når taken under dagen när den fyllt på, så antalen jämförs inte (steg 6.2.21)
         [`de vuxna i den fulla byn får fritid när inget finns kvar att göra (${fri(full)} gånger; ${fri(halv)} i byn vid bufferten när den fyllt på)`, fri(full) > 0],
@@ -232,6 +240,7 @@ SCENARIER.omtanke = {
     // osams med byn: det egna går före byns. Byn saknar inga knivar men p:s familj saknar en
     const annan = vuxna(s).find(q => !fam.includes(q))!;
     for (let i = 0; i < 6; i++) addTool(s, 'kniv', annan);
+    s.arbTim = Object.fromEntries(SIM.actsOf('kniv').map(a => [a, 2])); // byn har arbetat med det: ett redskap är värt den tid det sparar (steg 16.3.314), och den nya byn har inga timmar ännu
     const f = dangers(s), vanligVal = bastaProjekt(s, p, f);
     for (const q of andra) if (!fam.includes(q)) SIM.getRel(s, p, q).op = -100;
     SIM.omtankeTimme(s); const osams = SIM.omtanke(s, p);

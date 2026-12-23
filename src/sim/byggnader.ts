@@ -10,7 +10,7 @@ import { BLOTVED } from './blotved';
 import { eldPlats } from './karta';
 import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { W } from './typer';
 import { tingOf } from './agande';
 import { ARBETE, agtVarde, grundvarde, varuVarde } from './varde';
@@ -106,6 +106,9 @@ export interface Byggnad {
   rum?: (s: State, a: Akut, want: number) => { fn: string; rutor: number }[]; // fn = en rad här
   dorr?: number; // dörrens vikt (steg 16.3.156): öppningarna i ett hus med högre vikt får dörr före de andra (utanDorr i bygg.ts). Saknas: 0
   rumstyp?: string; // rummet med den här funktionen är den här raden i RUMSTYPER (rum.ts), och dess storlek gäller (steg 16.3.81). Man sover här: en sovplats
+  // byggaren i den väckta byn (namnet på raden i BYGGARE i vackt.ts) som huset prövas efter, med sitt eget behov (akut), steg 16.3.360.
+  // Saknas: huset har en egen byggare (hemmen, verkstaden och förrådshuset) eller byggs inte av sig själv
+  vack?: 'husen' | 'fälten' | 'tron';
 }
 // företagens hus (foretag.ts sätter kroken, eftersom den läses efter den här filen)
 export const foretagKrok: { akut: (s: State) => Akut; namn: (s: State, a: Akut) => string } = { akut: () => ({ v: 0, plats: 0 }), namn: () => 'Företaget' };
@@ -146,6 +149,7 @@ export const BYGGNADER = {
   },
   samling: {
     namn: 'Samlingshus', ikon: '🪑', behov: 'En plats att umgås under tak när det är kallt', fara: false, vikt: 1, rumstyp: 'matsal',
+    vack: 'husen',
     // en sovsal som ingen sover i blir ett samlingshus (steg 1.6.4). När scenen finns vill byn ha en sal under tak (steg 7.2.7):
     // den blir byns mötesplats i stället för elden, och scenen kan stå där (en samlingssal med en scen är en gillesal)
     akut: s => stationerOf(s).some(t => t.k === 'scen' && isKlar(t)) && !housesOf(s).some(h => h.fn === 'samling') ? { v: HUS.salAkut, plats: Math.max(HUS.salMin, living(s).length) } : { v: 0, plats: 0 },
@@ -155,11 +159,13 @@ export const BYGGNADER = {
   // står ute, torkställningarna eller vedhögarna. Byggs av Byggplanens åtgärd omkring (byggplan.ts)
   torkhus: {
     namn: 'Torkhus', ikon: 'tork', behov: 'Under tak torkar maten i alla väder', fara: false, vikt: 0.8, omkring: s => torkUte(s).map(rutorAv), rumstyp: 'torkhus',
+    vack: 'husen',
     akut: s => torkUte(s).length ? { v: omkringAkut(torkForlust(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Torkhus ${same + 1}` : 'Torkhuset',
   },
   vedbod: {
     namn: 'Vedbod', ikon: 'ved', behov: 'Under tak blir veden aldrig blöt och torkar fortare', fara: false, vikt: 0.8, rumstyp: 'vedbod',
+    vack: 'husen',
     omkring: s => zonesOf(s).filter(z => z.hus === undefined && vedUte(s).some(a => a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h })),
     akut: s => vedUte(s).length ? { v: omkringAkut(vedForlust(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Vedbod ${same + 1}` : 'Vedboden',
@@ -168,12 +174,14 @@ export const BYGGNADER = {
   // sover. Det byggs runt en docka som står ute, som torkhuset runt torkställningarna, och hersirens påbud Bygg hirdhus gör det mer akut
   hirdhus: {
     namn: 'Hirdhus', ikon: 'docka', behov: 'Under tak tränar man i alla väder, och där förvaras byns vapen och rustningar', fara: false, vikt: 0.8, omkring: s => dockaUte(s).map(t => ({ x: t.x - 1, y: t.y - 1, w: 3, h: 3 })), rumstyp: 'ovningssal', // dockan med golv runt om, där vapenstället och rustningsstället får stå
+    vack: 'husen',
     akut: s => dockaUte(s).length && !housesOf(s).some(h => h.fn === 'hirdhus' && h.klar) ? { v: Math.min(1, HUS.hirdAkut * hirdKrok.ganger(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Hirdhus ${same + 1}` : 'Hirdhuset',
   },
   // fähuset (steg 9.8.9, slatter.ts): djuren står där i istiden och fryser inte. Byggs när byn har betesdjur som inte får plats
   fahus: {
     namn: 'Fähus', ikon: 'fahus', behov: 'Djuren står under tak i istiden och fryser inte', fara: false, vikt: 1.2, rumstyp: 'fahus',
+    vack: 'fälten',
     akut: s => fahusAkut(s),
     namnFor: (_s, _w, _h, same) => same ? `Fähus ${same + 1}` : 'Fähuset',
   },
@@ -192,6 +200,7 @@ export const BYGGNADER = {
   // ett företags hus (steg 14.1.5, foretag.ts): den som startat ett företag bygger det hus företaget saknar
   naringshus: {
     namn: 'Företagets hus', ikon: 'bord', behov: 'Den som startat ett företag behöver ett hus för det', fara: false, vikt: 1,
+    vack: 'tron',
     akut: s => foretagKrok.akut(s),
     namnFor: (s, _w, _h, _same, a) => foretagKrok.namn(s, a),
   },
@@ -200,12 +209,14 @@ export const BYGGNADER = {
   // fängelset (steg 11.12.1, 12.1.27 och 16.3.50, fangelse.ts): när byn vill ha ett och behöver fler platser än fängelserna har
   fangelse: {
     namn: 'Fängelse', ikon: 'fangelse', behov: 'Byn vill kunna hålla den som dömts inlåst', fara: false, vikt: 1,
+    vack: 'tron',
     dorr: 1, // ett fängelse håller ingen inlåst förrän dörren stänger (fangelseKlart i fangelse.ts): dess öppningar får dörr först
     akut: s => fangelseAkut(s),
     namnFor: (_s, _w, _h, same) => same ? `Fängelse ${same + 1}` : 'Fängelset',
   },
   troshus: {
     namn: 'Trons hus', ikon: 'hov', behov: 'Tron har bestämt hur dess hus ska se ut', fara: false, vikt: 1,
+    vack: 'tron',
     akut: s => {
       let bast: Akut = { v: 0, plats: 0 };
       const n = living(s).length;
@@ -570,10 +581,11 @@ export function stepByggnader(s: State) {
 // den som arbetar har det nära till hands. En station som står ute får på samma sätt en lagerruta bredvid sig, utanför
 // gångstråken. Bärarna fyller på dem från förrådet som alla andra lagerplatser, och listan räknas om varje timme
 export function stationensHyllor(s: State) {
+  for (const h of housesOf(s)) if (h.klar) husetsLager(s, h);
   const zs = zonesOf(s), upp = stationRutor(s), klara = stationerOf(s).filter(isKlar);
   const anv = new Map<string, string[]>(), anvAv = (k: string) => { let l = anv.get(k); if (!l) anv.set(k, l = stationAnv(s, k)); return l; };
   for (const h of housesOf(s)) {
-    if (!h.klar) continue;
+    if (!h.klar || fnOf(h).lager) continue; // i ett förrådshus är hela golvet en lagerplats (husetsLager)
     const st = klara.filter(t => stationRum(s, t)?.hus === h.id && anvAv(t.k).length);
     const hyllor = zs.filter(z => z.hus === h.id && z.w * z.h <= 1);
     if (!st.length) { for (const z of hyllor) if (z.bara?.length) { z.bara = []; changed(s); } continue; }
@@ -645,20 +657,20 @@ function nyttNamn(s: State, h: Hus, fn: Fn, a: Akut) {
   const r: Byggnad = BYGGNADER[fn], w = h.w - 2, hh = h.h - 2, same = antalLika(s, fn, w, hh, h);
   return r.namnFor ? r.namnFor(s, w, hh, same, a) : r.namn;
 }
-// ett förrådshus byter aldrig funktion, så lagerplatsen behöver inte tas bort här
 export function bytFn(s: State, h: Hus, fn: Fn) {
   const fore = h.namn;
   husNytt(s, h, 'fn', `Var nyss ${fore.toLowerCase()}.`);
   h.fn = fn; h.tom = undefined; h.om = s.now; h.rumFn = rumFnKvar(h);
   h.namn = nyttNamn(s, h, fn, { v: 0, plats: 0, ag: h.ag });
+  husetsLager(s, h);
   touch(s); count(s, 'bytt_' + fn);
-  log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronika(s, `${fore} blev ${husIMening(h.namn)}.`, 'bygge');
+  log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronikaBer(s, 'k_nyFunktion', h.id, { fore: husIMening(fore), hus: husIMening(h.namn) });
   husKlar(s, h);
 }
 // byns hus h rivs, och HUS.rivTillbaka av träet kommer tillbaka till byn
 export function rivTomt(s: State, h: Hus) {
   const ved = rivHus(s, h, true);
-  log(s, `${stor(iMening(h.namn))} behövdes inte längre och revs. ${stor(antal(Math.round(ved), 'ved'))} kom tillbaka till byn.`, 'world'); kronika(s, `${h.namn} revs.`, 'bygge');
+  log(s, `${stor(iMening(h.namn))} behövdes inte längre och revs. ${stor(antal(Math.round(ved), 'ved'))} kom tillbaka till byn.`, 'world'); kronikaBer(s, 'k_rivet', h.id, { hus: husIMening(h.namn) });
 }
 // det huset används till just nu, i golvrutor (steg 16.3.82): HUS.sovPer rutor för varje sovplats där någon sover, lagerrutorna där
 // något ligger och rutorna under stationerna man arbetar vid. Byggplanen räknar ur det vad som går förlorat när huset byter funktion
@@ -710,6 +722,14 @@ export const samlingRum = (s: State): Rum | undefined => {
 export const harArbete = (s: State, h: Hus) => stationerOf(s).some(t => isKlar(t) && !!stationDef(t.k)?.gor.length && stationRum(s, t)?.hus === h.id);
 
 // ---------- ett hus blir färdigt ----------
+// husets golv är en lagerplats bara så länge huset är ett förrådshus: ett förrådshus som blir något annat har ingen kvar, och i ett
+// förrådshus är hela golvet en lagerplats, utan hyllor och förrådsrum som egna lagerplatser. En ruta hör till högst en lagerplats:
+// annars säger den ena att saken ligger fel och den andra att den ligger rätt, och samma hög tas upp och läggs tillbaka om och om igen
+export function husetsLager(s: State, h: Hus) {
+  const lager = !!fnOf(h).lager, zs = zonesOf(s), fel = (z: Zone) => z.hus === h.id && (z.rum || z.w * z.h <= 1 ? lager : !lager);
+  if (!zs.some(fel)) return;
+  s.lagren = zs.filter(z => !fel(z)); changed(s);
+}
 // ett förrådshus: golvet blir en lagerplats under tak, viktigast av alla, så att det som ligger ute bärs in dit
 export function husKlar(s: State, h: Hus) {
   if (!fnOf(h).lager || zonesOf(s).some(z => z.hus === h.id)) return;

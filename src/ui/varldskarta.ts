@@ -34,7 +34,7 @@ stil.textContent = `
 .vkInfo table { border-collapse: collapse; margin-top: 2px; }
 .vkInfo th, .vkInfo td { padding: 1px 8px 1px 0; text-align: left; font-weight: normal; }
 .vkInfo th { color: ${farg('ben', 1)}; }
-.vkInfo .vkGaIn { font: inherit; margin-left: 6px; padding: 1px 6px; border-radius: 3px; border: 1px solid ${farg('kol', 3)}; background: ${farg('kol', 2)}; color: ${farg('ben', 3)}; cursor: pointer; }
+.vkRuta .vkGaIn { font: inherit; margin-left: 6px; padding: 1px 6px; border-radius: 3px; border: 1px solid ${farg('kol', 3)}; background: ${farg('kol', 2)}; color: ${farg('ben', 3)}; cursor: pointer; }
 .vkInfo .vkVarna { color: ${farg('rost', 3)}; }
 .vkSida { position: absolute; top: 56px; right: 8px; width: min(340px, 40%); max-height: calc(100% - 64px); overflow: auto; padding: 8px 10px; box-sizing: border-box;
   color: ${farg('ben', 3)}; background: ${farg('kol', 1)}; border: 1px solid ${farg('kol', 3)}; border-radius: 3px; }
@@ -191,10 +191,11 @@ window.addEventListener('varldskarta', oppna);
 ruta.querySelector('.vkStang')!.addEventListener('click', stang);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && visas()) { e.stopImmediatePropagation(); stang(); } }, true);
 // rutan för en vald färd eller ett sällskap följer färden (steg 15.1.188): klockan skriver om den när texten ändrats ("Framme om …",
-// lasten, och när färden kommit fram). Byns ruta skrivs inte om varje sekund
+// lasten, och när färden kommit fram). Byns ruta skrivs bara om när knappen Gå in kommer eller försvinner (steg 16.3.364)
 setInterval(() => {
   if (!visas()) return;
   if (valt?.fard !== undefined || valt?.sl !== undefined) { const h = sidaHtml(); if (h !== sidaSist) { sidaSist = h; sida.innerHTML = h; } }
+  else if (valt?.by !== undefined && !!gaInKnapp(valt.by) !== sidaSist.includes('data-gain')) skrivSida();
   if (sallskapNu(s?.varld).length || s?.varld?.farder?.length) senare(); // sällskapen rör sig
 }, 1000);
 window.addEventListener('resize', () => { if (visas()) senare(); });
@@ -313,6 +314,12 @@ function viss(r: PlatsRuta, sant?: string, varde?: string) {
   return `<span class="vkViss" title="${esc(titel)}">${r.visshet === 'vet' ? '👁' : '👂'}</span>`;
 }
 const uppg = (r: PlatsRuta, varde: string | undefined, sant?: string) => varde === undefined || !r.visshet ? OKAND : `${esc(varde)}${viss(r, sant, varde)}`;
+// knappen Gå in till platsen nr (steg 11.13.11 och 16.3.364), i sällskapets och byns ruta: medan egna bybor är på besök där, och inte i
+// den by man redan ser
+function gaInKnapp(nr: number): string {
+  const b = vacktMedBesok(huvud(), nr);
+  return b && b !== s ? `<button type="button" class="vkGaIn" data-gain="${nr}" title="Gå in: visa byn medan de egna är där">🚪 Gå in</button>` : '';
+}
 function sidaHtml(): string {
   if (!s?.varld) return '';
   const sl = valt?.sl !== undefined ? sallskapNu(s.varld).find(x => x.id === valt!.sl) : undefined;
@@ -335,18 +342,17 @@ function sidaHtml(): string {
   const namn = BYFLIKAR.find(x => x.id === byFlik)!.namn;
   const fl = r.egen || r.visshet ? platsFlagga(s, valt!.by!) : undefined; // byns flagga i rutan (steg 15.5.11)
   const flagga = fl ? `<img class="vkFlagga" src="${flaggBild(fl).toDataURL()}" alt="${esc(flaggText(fl))}" title="${esc(flaggText(fl))}"> ` : '';
-  return `<div>${flagga}<b>${esc(r.sort)} ${esc(r.namn)}</b>${viss(r)}</div>${flikar}<div class="vkFlikNamn vkOkand">${namn}</div>${inne}`;
+  return `<div>${flagga}<b>${esc(r.sort)} ${esc(r.namn)}</b>${viss(r)} ${gaInKnapp(valt!.by!)}</div>${flikar}<div class="vkFlikNamn vkOkand">${namn}</div>${inne}`;
 }
 // sällskapets ruta (steg 11.5.12 och 12.1.31): vilka som går, vart, varför, packningen och dagboken från vägen, det senaste
 // först; dagbokens tecken är bildstilens symboler (symboler.ts byter emojin) och säger sitt namn vid tryck
 function sallskapHtml(sl: Sallskap): string {
   const r = sallskapRuta(s!, sl), dygn = (d: number) => omUngefar(d * DAY);
   const kvar = r.kvar !== undefined ? `, ${dygn(r.kvar)} kvar` : r.stannar !== undefined ? `, stannar ${dygn(r.stannar)} till` : '';
-  const inKnapp = vacktMedBesok(huvud(), sl.mal) && vacktMedBesok(huvud(), sl.mal) !== s ? `<button type="button" class="vkGaIn" data-gain="${sl.mal}" title="Gå in: visa byn medan de egna är där">🚪 Gå in</button>` : ''; // steg 11.13.11
   const vem = r.vem.map((p, i) => `<button class="plink" data-id="${p.id}" type="button">${esc(p.namn)}</button>${i === 0 ? ' <span class="vkOkand">leder</span>' : ''}`).join(', ');
   const bok = sl.dagbok.length ? `<ul class="vkBok">${sl.dagbok.slice(-12).reverse().map(([t, text, slag]) => `<li>År ${kalender(s!, t).ar}: ${slag ? `<span class="vkDag" title="${esc(DAGBOK[slag].namn)}">${DAGBOK[slag].sym}</span> ` : ''}${esc(text)}</li>`).join('')}</ul>` : '<div class="vkOkand">Inget i dagboken än</div>';
   return `<div><b>🎒 ${esc(r.titel)}</b></div>`
-    + `<table><tr><th>Vart</th><td>${esc(r.mal)}</td></tr><tr><th>Varför</th><td>${esc(r.varfor)}</td></tr><tr><th>Skede</th><td>${esc(r.skede)}${kvar} ${inKnapp}</td></tr>`
+    + `<table><tr><th>Vart</th><td>${esc(r.mal)}</td></tr><tr><th>Varför</th><td>${esc(r.varfor)}</td></tr><tr><th>Skede</th><td>${esc(r.skede)}${kvar} ${gaInKnapp(sl.mal)}</td></tr>`
     + `<tr><th>Vilka</th><td>${vem || '–'}${r.djur.length ? ` med ${r.djur.map(d => esc(d.toLowerCase())).join(', ')}` : ''}</td></tr>`
     + `${r.pack.length ? `<tr><th>Packning</th><td>${r.pack.map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(', ')}</td></tr>` : ''}</table>${bok}`;
 }

@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 13 (steg 15.1.121–15.1.128).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, nyInvanare } from './hjalp';
+import { SCENARIER, klockan, nyInvanare, setMat } from './hjalp';
 
 // en by med tio vuxna vars läggning i seden k står långt ut åt hållet rikt, och byns sed i taget
 function taketsBy(seed: number, k: SIM.Sed, rikt: number, pot: Partial<SIM.Person['pot']>) {
@@ -103,6 +103,44 @@ SCENARIER.troskala = {
   },
 };
 
+SCENARIER.overflodtro = {
+  text: 'Steg 16.3.417: trons skalor rör sig när ett överflöd börjar, med samma chans per händelse som sederna (foljdChans i UPPLEVELSER). I tjugo likadana byar rör sig skalan Fest – Försakelse mot Fest så stor del av en säker händelses steg som chansen säger, ungefär så ofta som följden fastnar i sederna, och ett långt överflöd ger inte mer än ett kort. Detsamma gäller tillstånden nära döden: svälten och kylan',
+  kor: () => {
+    const U = SIM.UPPLEVELSER as Record<string, { chans: number; foljdChans?: number }>, fest = (tr: SIM.Tro) => SIM.skalaV(tr, 'fest')!;
+    const matt = (p: SIM.Person) => { p.hunger = 0.9; p.warm = 0.9; }, mat = (s: SIM.State, dygn: number) => setMat(s, { torrkott: Math.ceil(SIM.matPerDygn(s) * dygn) });
+    // byarna: tio vuxna var (den som är barn görs vuxen, eftersom barn tar intryck oftare), och varje prov får sin egen kopia.
+    // Det är istid: i kylan håller maten, så att vädret inte avbryter överflödet mitt i (i värme och regn kan det ta slut och börja om)
+    const byar = Array.from({ length: 20 }, (_, i) => { const { s, tr } = troBy(100 + i); while (SIM.ageIndex(s) !== SIM.ISTID) s.now += SIM.DAY; for (const p of SIM.living(s)) if (SIM.ageOf(p, s.now) < 25) p.born = s.now - 25 * SIM.DAY; return { s, tro: tr.id }; });
+    const kopia = (i: number) => { const s = SIM.cloneState(byar[i]!.s); return { s, tr: SIM.troOf(s, byar[i]!.tro)! }; };
+    // slaget k börjar i by nr i och varar h timmar, och börjar sedan en gång till. steg = skalans rörelse, saker = rörelsen om alla säkert tagit intryck
+    const prov = (i: number, k: 'overflod' | 'svalt' | 'frys', h: number) => {
+      const { s, tr } = kopia(i), alla = kopia(i), n = SIM.living(s).length, till = k === 'overflod' ? matt : (p: SIM.Person) => { matt(p); if (k === 'svalt') p.hunger = 0; else p.warm = SIM.KROPP.frysdod - 0.05; };
+      for (const p of SIM.living(alla.s)) SIM.troUpplev(alla.s, p, k, 1);
+      let fel = 0;
+      const nu = (pa: boolean, tim: number) => { mat(s, pa && k === 'overflod' ? SIM.UPPV.overflodDygn * 2 : 3); const fore = fest(tr); for (let j = 0; j < tim; j++) { timmar(s, 1, pa ? till : matt); if ((SIM.foodDays(s) > SIM.UPPV.overflodDygn) !== (pa && k === 'overflod')) fel++; } return fest(tr) - fore; };
+      const lugn = nu(false, 3), steg = nu(true, h), foljd = (s.stat?.['foljd_' + k] ?? 0) / n, slut = nu(false, 2), igen = nu(true, 1);
+      return { lugn: Math.abs(lugn) + Math.abs(slut), steg, foljd, igen, saker: fest(alla.tr) - 50, vuxna: !fel && SIM.living(s).every(p => !SIM.formas(s, p)) };
+    };
+    const sum = (l: number[]) => l.reduce((a, v) => a + v, 0);
+    const alla = (k: 'overflod' | 'svalt' | 'frys', h: number) => { const l = byar.map((_, i) => prov(i, k, h)); return { l, andel: sum(l.map(b => b.steg)) / sum(l.map(b => b.saker)), steg: sum(l.map(b => b.steg)) / l.length, foljd: sum(l.map(b => b.foljd)) / l.length }; };
+    const kort = alla('overflod', 1), lang = alla('overflod', 48), svalt = alla('svalt', 1), svaltLang = alla('svalt', 48), frys = alla('frys', 1), frysLang = alla('frys', 48);
+    const lika = (a: typeof kort, b: typeof kort) => a.l.every((x, i) => Math.abs(x.steg - b.l[i]!.steg) < 1e-9), nara = (a: number, b: number) => Math.abs(a - b) <= 0.1, vux = SIM.UPPV.vuxenChans;
+    // alla tillstånd som prövas varje timme men räknas när de börjar (uppNu): var och en har sin chans per händelse
+    const x = troBy(130).s; mat(x, SIM.UPPV.overflodDygn * 2); for (const p of SIM.living(x)) { SIM.insjukna(x, p, 'magsjuka'); if (p.sjuk) p.sjuk.tecken = x.now; }
+    timmar(x, 1, p => { p.hunger = 0; p.warm = SIM.KROPP.frysdod - 0.05; });
+    const slag = [...new Set(SIM.living(x).flatMap(p => p.uppNu ?? []))], utan = slag.filter(k => !((U[k]?.foljdChans ?? 0) > U[k]!.chans));
+    return [
+      [`byarna har bara vuxna, maten är i överflöd bara när den ska, och tron står stilla utan överflöd, svält och kyla`, [kort, lang, svalt, svaltLang, frys, frysLang].every(a => a.l.every(b => b.vuxna && b.lugn < 1e-9))],
+      [`överflödet flyttar tron mot Fest i alla ${byar.length} byar (${kort.steg.toFixed(2)} steg av 100 i snitt)`, kort.l.every(b => b.steg < 0)],
+      [`så mycket av en säker händelse som chansen per händelse säger (${kort.andel.toFixed(2)} av ${U.overflod!.foljdChans}), och ungefär så ofta som följden fastnar i sederna (${kort.foljd.toFixed(2)})`, Math.abs(kort.andel - U.overflod!.foljdChans!) < 1e-6 && nara(kort.andel, kort.foljd)],
+      [`två dygns överflöd ger inte mer än en timmes (${lang.steg.toFixed(2)} mot ${kort.steg.toFixed(2)}), och ett nytt överflöd flyttar tron igen`, lika(kort, lang) && kort.l.every(b => b.igen < 0)],
+      [`svälten och kylan flyttar tron mot Försakelse med sin chans per händelse (${svalt.andel.toFixed(2)} och ${frys.andel.toFixed(2)}, för en vuxen ${(U.svalt!.foljdChans! * vux).toFixed(2)}), och svälten fastnar ungefär så ofta i sederna (${svalt.foljd.toFixed(2)})`, [svalt, frys].every(a => a.steg > 0) && Math.abs(svalt.andel - U.svalt!.foljdChans! * vux) < 1e-6 && Math.abs(frys.andel - U.frys!.foljdChans! * vux) < 1e-6 && nara(svalt.andel, svalt.foljd)],
+      [`och inte mer när de varar i två dygn (${svaltLang.steg.toFixed(2)} mot ${svalt.steg.toFixed(2)}, ${frysLang.steg.toFixed(2)} mot ${frys.steg.toFixed(2)})`, lika(svalt, svaltLang) && lika(frys, frysLang)],
+      [`varje tillstånd som räknas när det börjar har en egen chans per händelse (${slag.join(', ')}${utan.length ? `; saknas: ${utan.join(', ')}` : ''})`, slag.length >= 4 && !utan.length],
+    ];
+  },
+};
+
 SCENARIER.tvivel = {
   text: 'Steg 15.1.125: tron kan svikta och lämnas. Den som offrat och strax efter får en motgång tvivlar, tvivlet bleknar efter några dygn, en bön som inte hjälper sänker tron mer ju mer man tvivlar, och den vars tro blir svagare än 10 lämnar den. Hen kan sedan nås av en tro som vem som helst',
   kor: () => {
@@ -120,7 +158,7 @@ SCENARIER.tvivel = {
     c.bonVan = { t: s.now, o: 'nara', vem: sjuk.id };
     SIM.die(s, sjuk, 'sjukdom');
     const tc = c.tvivel ?? 0;
-    SIM.kultTimme(s, 1);
+    SIM.kultTimme(s);
     const styrka = c.troStyrka ?? 0, tc2 = c.tvivel ?? 0;
     SIM.tvivelTimme(s, 4);
     const lamnat = c.tro === undefined, stat = s.stat?.lamnade_tron ?? 0;
@@ -182,6 +220,40 @@ SCENARIER.prastbrot = {
       [`${sag} av ${nara.length} som såg prästen bryta budet tvivlar, och ${minns} minns det`, sag === nara.length],
       [`skalan Präst flyttas mot Var och en (${prast0.toFixed(2)} → ${prast1.toFixed(2)})`, prast1 < prast0],
       [`den som var långt borta såg inget (${bortaFore}), men tvivlar när hen hör om det (${hort})`, bortaFore === 0 && hort >= 1],
+    ];
+  },
+};
+
+SCENARIER.budrelation = {
+  text: 'Steg 16.3.223: ett brutet bud försämrar relationen till trosfränderna. En troende som bryter ett bud blir sämre sedd av trosfränden som stod bredvid, men inte av den som saknar tro eller har en annan. Trosfränden som var långt borta påverkas först när hen hör om det, och ryktet säger inget den utan tro. Prästens brott ger samma följd genom sin egen händelse, och ett bud som tron inte har kan inte brytas',
+  kor: () => {
+    const { s, tr } = troBy(61), folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const [bryter, van, utan, annan, borta, utanBorta, prast] = folk as [SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person];
+    SIM.grunda(s, annan, 'blixt'); const andraTron = annan.tro;
+    for (const p of folk) { p.task = undefined; if (p !== annan) { p.tro = tr.id; p.troStyrka = 80; } }
+    for (const p of [utan, utanBorta]) { p.tro = undefined; p.troStyrka = undefined; }
+    tr.prast = prast.id; tr.bud = [{ id: 'ingetRus', t: s.now }];
+    for (const p of [van, utan, annan]) { p.x = bryter.x + 1; p.y = bryter.y; }
+    for (const p of [borta, utanBorta, prast]) { p.x = bryter.x + 40; p.y = bryter.y + 40; }
+    const alla = [van, utan, annan, borta, utanBorta], op = () => alla.map(q => SIM.getRel(s, q, bryter).op);
+    for (const q of alla) SIM.getRel(s, q, bryter).op = 20;
+    SIM.budBrutet(s, bryter, 'ingetKott');
+    const inget = op();
+    SIM.budBrutet(s, bryter, 'ingetRus');
+    const sett = op(), e = SIM.intryckOm(van, bryter.id, 'budbrytare');
+    if (e) for (const q of [borta, utanBorta]) SIM.beratta(s, van, q, e, SIM.getRel(s, van, q));
+    const hort = op(), rykteUtan = alla.filter(q => q.tro !== tr.id && SIM.intryckOm(q, bryter.id, 'budbrytare')).length;
+    // prästen bryter samma bud framför trosfränden
+    van.x = prast.x + 1; van.y = prast.y; const rp = SIM.getRel(s, van, prast); rp.op = 20;
+    SIM.budBrutet(s, prast, 'ingetRus');
+    return [
+      [`ett bud som tron inte har ändrar inget (${inget.join(', ')})`, inget.every(x => x === 20)],
+      [`trosfränden som stod bredvid tycker sämre om den som bröt budet (20 → ${sett[0]!.toFixed(1)})`, sett[0]! < 20],
+      [`den utan tro som stod bredvid tycker som förut (${sett[1]})`, sett[1] === 20],
+      [`den med en annan tro tycker som förut (${sett[2]})`, andraTron !== undefined && andraTron !== tr.id && sett[2] === 20],
+      [`trosfränden långt borta såg inget (${sett[3]}), men tycker sämre om hen när ryktet når fram (${hort[3]!.toFixed(1)})`, sett[3] === 20 && hort[3]! < 20],
+      [`ryktet säger inget den utan tro (${hort[4]}, ${rykteUtan} intryck)`, hort[4] === 20 && rykteUtan === 0],
+      [`trosfränden tycker sämre också om prästen som bryter budet (20 → ${rp.op.toFixed(1)})`, rp.op < 20],
     ];
   },
 };

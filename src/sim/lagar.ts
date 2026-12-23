@@ -6,12 +6,13 @@
 // Skatten till ledaren under Envälde (`s.delning.ledare`, delningen i lager.ts) och gästabudet. Straffen (`STRAFF_REG`)
 // står i styre.ts.
 import { HOUR, Person, State } from './typer';
+import { tal } from './ord';
 import { byId } from './folk';
 import { notis } from './notiser';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, count, isKin, living, log, relKey } from './folk';
-import { kronika } from './historik';
+import { senasteRad, kronikaBer } from './historik';
 import { FRAGOR, MINISTRAR, ROST, Fraga, rostAv, rostaOm, vikter } from './rost';
 import { gruppIntresse } from './grupper';
 import { PAB, PABUD, PABUD_FRAGOR, fortroende, hardhetSteg, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
@@ -72,7 +73,9 @@ export function straffSteg(s: State, k: number, d: number) {
 
 // lagarna: en rad per lag. prio = hur väl det som hänt väcker den (0–1). rost = åsikten och intresset, −1 till 1. brott = händelserna som bryter
 // mot den. kan = systemet den kräver finns
-export interface LagDef { fram?: Framlaggare; /* vem som får lägga fram lagen (steg 15.4.1): alla i styret om raden inte säger något */ namn: string; sym: string; text: string; straff: number; brott?: HandelseTyp[]; hardare?: Partial<Record<HandelseTyp, number>>; prio(s: State): number; rost(s: State, p: Person): { v: number; why: string }; kan?(s: State): boolean; tek?: string; om?: string; tal?: Record<string, LagTalDef>; erfar?: LagErfar; kostnad?: number /* hur mycket lagen kostar var och en, som budens storlek (steg 15.4.14) */ }
+// handelser (steg 16.3.326) = händelserna i byn som lagen kan ha kommit ur: 'brott' är brotten i raden, annars slag av rader i krönikan.
+// Saknas det kommer lagen ur något annat än en händelse (ledarens vilja, kyrkans önskan, ett tomt förråd)
+export interface LagDef { handelser?: 'brott' | readonly string[]; fram?: Framlaggare; /* vem som får lägga fram lagen (steg 15.4.1): alla i styret om raden inte säger något */ namn: string; sym: string; text: string; straff: number; brott?: HandelseTyp[]; hardare?: Partial<Record<HandelseTyp, number>>; prio(s: State): number; rost(s: State, p: Person): { v: number; why: string }; kan?(s: State): boolean; tek?: string; om?: string; tal?: Record<string, LagTalDef>; erfar?: LagErfar; kostnad?: number /* hur mycket lagen kostar var och en, som budens storlek (steg 15.4.14) */ }
 // egen erfarenhet (steg 15.4.12): händelserna där man själv var den drabbade (brotten om h saknas), dödsorsakerna hos någon nära, och skälet
 export interface LagErfar { h?: HandelseTyp[]; dod?: string[]; why: string }
 // ett tal i en lag (steg 10.5.4): stegen av tillåtna värden, värdet från början och det var och en vill ha. 0 i stegen kan betyda
@@ -103,28 +106,28 @@ function rikPaMatHela(s: State, p: Person) {
 }
 export const LAGAR: Record<string, LagDef> = {
   // rånen med våld och gravrånen hör till lagen mot stöld och väcker den som stölderna (steg 15.3.8); båda döms ett steg hårdare
-  stoldforbud: { namn: 'Förbud mot stöld', sym: '🖐️', text: 'Den som stjäl eller rånar straffas', straff: 4, brott: ['stold', 'stoldLindrig', 'gravstold', 'ran', 'gravran'], hardare: { gravstold: 1, ran: 1, gravran: 1 }, om: 'stölderna', erfar: { why: 'Har själv blivit bestulen' }, prio: s => clamp((antal(s, 'rykte_stold') + antal(s, 'rykte_ran') + antal(s, 'rykte_gravran')) / 4, 0, 1), rost: (_s, p) => ({ v: 0.3 + dev(p.pot.empati) * 0.5, why: 'Vill inte bli bestulen' }) },
-  boskapsforbud: { namn: 'Förbud mot boskapsstöld', sym: '🐾', text: 'Den som tar någon annans djur straffas', straff: 4, brott: ['boskapsstold'], om: 'boskapsstölderna', kan: s => (s.tamdjur ?? []).some(d => d.art !== 'hund'), erfar: { why: 'Har själv fått djur stulna' }, prio: s => clamp((antal(s, 'rykte_boskapsstold') + antal(s, 'boskapStulen')) / 3, 0, 1), rost: (s, p) => ({ v: (s.tamdjur ?? []).some(d => d.agare === p.id) ? 0.8 : 0.2 + dev(p.pot.empati) * 0.4, why: (s.tamdjur ?? []).some(d => d.agare === p.id) ? 'Äger djur själv' : 'Vill inte bli bestulen' }) }, // steg 9.8.12
-  slagsmalforbud: { namn: 'Förbud mot slagsmål', sym: '🥊', text: 'Den som slår någon straffas', straff: 1, brott: ['sla', 'misshandel'], om: 'slagsmålen', erfar: { why: 'Har själv blivit slagen' }, prio: s => clamp(antal(s, 'rykte_sla') / 8, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.empati) - dev(p.pot.aggression), why: dev(p.pot.aggression) > 0 ? 'Vill kunna göra upp själv' : 'Vill ha lugn i byn' }) },
-  drapforbud: { namn: 'Förbud mot dråp', sym: '⚔️', text: 'Den som dödar någon straffas hårt', straff: 3, brott: ['drap'], om: 'ett dråp', erfar: { dod: ['drap'], why: 'Har förlorat någon nära genom våld' }, prio: s => clamp(antal(s, 'rykte_drap') / 1, 0, 1), rost: (_s, p) => ({ v: 0.4 + dev(p.pot.empati) * 0.5 - dev(p.pot.aggression) * 0.3, why: 'Vill inte bli dräpt' }) },
+  stoldforbud: { namn: 'Förbud mot stöld', sym: '🖐️', text: 'Den som stjäl eller rånar straffas', straff: 4, brott: ['stold', 'stoldLindrig', 'gravstold', 'ran', 'gravran'], hardare: { gravstold: 1, ran: 1, gravran: 1 }, om: 'stölderna', handelser: 'brott', erfar: { why: 'Har själv blivit bestulen' }, prio: s => clamp((antal(s, 'rykte_stold') + antal(s, 'rykte_ran') + antal(s, 'rykte_gravran')) / 4, 0, 1), rost: (_s, p) => ({ v: 0.3 + dev(p.pot.empati) * 0.5, why: 'Vill inte bli bestulen' }) },
+  boskapsforbud: { namn: 'Förbud mot boskapsstöld', sym: '🐾', text: 'Den som tar någon annans djur straffas', straff: 4, brott: ['boskapsstold'], om: 'boskapsstölderna', handelser: 'brott', kan: s => (s.tamdjur ?? []).some(d => d.art !== 'hund'), erfar: { why: 'Har själv fått djur stulna' }, prio: s => clamp((antal(s, 'rykte_boskapsstold') + antal(s, 'boskapStulen')) / 3, 0, 1), rost: (s, p) => ({ v: (s.tamdjur ?? []).some(d => d.agare === p.id) ? 0.8 : 0.2 + dev(p.pot.empati) * 0.4, why: (s.tamdjur ?? []).some(d => d.agare === p.id) ? 'Äger djur själv' : 'Vill inte bli bestulen' }) }, // steg 9.8.12
+  slagsmalforbud: { namn: 'Förbud mot slagsmål', sym: '🥊', text: 'Den som slår någon straffas', straff: 1, brott: ['sla', 'misshandel'], om: 'slagsmålen', handelser: 'brott', erfar: { why: 'Har själv blivit slagen' }, prio: s => clamp(antal(s, 'rykte_sla') / 8, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.empati) - dev(p.pot.aggression), why: dev(p.pot.aggression) > 0 ? 'Vill kunna göra upp själv' : 'Vill ha lugn i byn' }) },
+  drapforbud: { namn: 'Förbud mot dråp', sym: '⚔️', text: 'Den som dödar någon straffas hårt', straff: 3, brott: ['drap'], om: 'ett dråp', handelser: 'brott', erfar: { dod: ['drap'], why: 'Har förlorat någon nära genom våld' }, prio: s => clamp(antal(s, 'rykte_drap') / 1, 0, 1), rost: (_s, p) => ({ v: 0.4 + dev(p.pot.empati) * 0.5 - dev(p.pot.aggression) * 0.3, why: 'Vill inte bli dräpt' }) },
   // lagen mot att lura i byten (steg 15.3.9): väcks när någon lurat andra flera gånger, som stölderna väcker lagen mot stöld
-  lurforbud: { namn: 'Förbud mot att lura i byten', sym: '🦊', text: 'Den som lurar någon i ett byte straffas', straff: 4, brott: ['lurade'], om: 'luranden i bytena', erfar: { why: 'Har själv blivit lurad' }, prio: s => clamp(antal(s, 'rykte_lurade') / 4, 0, 1), rost: (_s, p) => { const fiffig = (p.skill.handel ?? 0) > LAG.lurHandel && dev(p.pot.empati) < 0; return { v: fiffig ? -0.4 : 0.2 + dev(p.pot.empati) * 0.4, why: fiffig ? 'Vill göra goda byten' : 'Vill inte bli lurad' }; } },
-  arbetsplikt: { kostnad: 2, namn: 'Arbetsplikt', sym: '📜', text: 'Den som kan arbeta ska arbeta', straff: 0, om: 'en vinter med svält', erfar: { h: [], dod: ['svalt'], why: 'Har förlorat någon nära i svälten' }, prio: s => clamp(antal(s, 'dog av svält') / 2, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.flit), why: dev(p.pot.flit) > 0 ? 'Arbetar ändå' : 'Vill bestämma sin tid själv' }) },
-  matdelning: { namn: 'Förrådet delas lika', sym: '📜', text: 'Det man skaffar går till byn', straff: 1, om: 'en vinter med svält', erfar: { h: [], dod: ['svalt'], why: 'Har förlorat någon nära i svälten' }, prio: s => clamp(antal(s, 'dog av svält') / 3, 0, 1) * (1 + (s.seder.v.gemenskap ?? 0)) / 2, rost: (s, p) => { const rik = rikPaMat(s, p); return { v: dev(p.pot.empati) * 0.5 + (s.seder.v.gemenskap ?? 0) * 0.5 - (rik ? LAG.rikEmot : 0), why: rik ? 'Vill behålla det hen skaffat' : 'Vill att alla får äta' }; } },
+  lurforbud: { namn: 'Förbud mot att lura i byten', sym: '🦊', text: 'Den som lurar någon i ett byte straffas', straff: 4, brott: ['lurade'], om: 'luranden i bytena', handelser: 'brott', erfar: { why: 'Har själv blivit lurad' }, prio: s => clamp(antal(s, 'rykte_lurade') / 4, 0, 1), rost: (_s, p) => { const fiffig = (p.skill.handel ?? 0) > LAG.lurHandel && dev(p.pot.empati) < 0; return { v: fiffig ? -0.4 : 0.2 + dev(p.pot.empati) * 0.4, why: fiffig ? 'Vill göra goda byten' : 'Vill inte bli lurad' }; } },
+  arbetsplikt: { kostnad: 2, namn: 'Arbetsplikt', sym: '📜', text: 'Den som kan arbeta ska arbeta', straff: 0, om: 'en vinter med svält', handelser: ['k_svalt'], erfar: { h: [], dod: ['svalt'], why: 'Har förlorat någon nära i svälten' }, prio: s => clamp(antal(s, 'dog av svält') / 2, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.flit), why: dev(p.pot.flit) > 0 ? 'Arbetar ändå' : 'Vill bestämma sin tid själv' }) },
+  matdelning: { namn: 'Förrådet delas lika', sym: '📜', text: 'Det man skaffar går till byn', straff: 1, om: 'en vinter med svält', handelser: ['k_svalt'], erfar: { h: [], dod: ['svalt'], why: 'Har förlorat någon nära i svälten' }, prio: s => clamp(antal(s, 'dog av svält') / 3, 0, 1) * (1 + (s.seder.v.gemenskap ?? 0)) / 2, rost: (s, p) => { const rik = rikPaMat(s, p); return { v: dev(p.pot.empati) * 0.5 + (s.seder.v.gemenskap ?? 0) * 0.5 - (rik ? LAG.rikEmot : 0), why: rik ? 'Vill behålla det hen skaffat' : 'Vill att alla får äta' }; } },
   skogsfred: { namn: 'Inte fälla träd nära byn', sym: '🌲', text: `Ingen fäller träd inom ${LAG_SKOG} rutor från byn`, straff: 0, om: 'att skogen tog slut nära byn', prio: s => clamp((s.fallda ?? 0) / 120, 0, 1) * clamp(1 - (s.seder.v.natur ?? 0), 0, 1), rost: (s, p) => ({ v: -(s.seder.v.natur ?? 0) * 0.5 + (p.tag === 'Trähuggare' ? -0.5 : 0.05), why: p.tag === 'Trähuggare' ? 'Hugger trä och vill ha det nära' : 'Vill ha skogen kvar' }) },
   // rusförbudet (steg 15.6.5, syner.ts): en sträng by förbjuder flugsvampen och bolmörten när ruset syns i byn; synriten är fri
-  rusforbud: { namn: 'Förbud mot rus', sym: '🌿', text: 'Den som tar flugsvamp eller bolmört straffas', straff: 1, brott: ['rus'], om: 'ruset i byn', kan: s => sedOppen(s, 'rus'),
+  rusforbud: { namn: 'Förbud mot rus', sym: '{sym_yrsel}', text: 'Den som tar flugsvamp eller bolmört straffas', straff: 1, brott: ['rus'], om: 'ruset i byn', handelser: 'brott', kan: s => sedOppen(s, 'rus'),
     prio: s => clamp(s.seder.v.rus ?? 0, 0, 1) * clamp(antal(s, 'rykte_rus') / 4, 0, 1), rost: (s, p) => ({ v: clamp(drarSed(s, p, 'rus'), -1, 1), why: drarSed(s, p, 'rus') > 0 ? 'Vill inte ha ruset i byn' : 'Vill få ta det själv' }) },
   // skatt före silvret (steg 8.4.17); en skatt på rikedomen (steg 10.5.3, skatt.ts)
   skatt: { kostnad: 2, namn: 'Skatt', sym: '📜', text: 'Varje vuxen betalar varje år en del av det hen äger till byns förråd', straff: 4, om: 'att förrådet var tomt', prio: s => clamp(living(s).length / 30, 0, 1) * clamp(1 - (s.delning?.andel ?? 1) * 2, 0, 1), rost: (s, p) => ({ v: (s.seder.v.gemenskap ?? 0) * 0.5 + dev(p.pot.empati) * 0.5 - 0.1, why: 'Tycker att alla ska bidra' }) },
   dagsverke: { kostnad: 2, namn: 'Dagsverken på byns byggen', sym: '📜', text: 'De vuxna hjälper till på byns byggen', straff: 0, om: 'att byggena stod stilla', prio: s => clamp((s.byggen?.filter(b => b.b < 1).length ?? 0) / 60, 0, 1), rost: (s, p) => ({ v: dev(p.pot.flit) * 0.5 + (s.seder.v.arbete ?? 0) * 0.5, why: 'Vill ha husen klara' }) },
-  stridsplikt: { kostnad: 2, namn: 'Stridsplikt', sym: '⚔️', text: 'De vuxna ska gå när byn anfalls', straff: 1, om: 'att byn anfölls', prio: s => clamp((s.stat?.rovarflockar ?? 0) / 3, 0, 1) * clamp((s.seder.v.fejd ?? 0) + (s.seder.v.krig ?? 0) + 0.3, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.mod), why: dev(p.pot.mod) > 0 ? 'Vill försvara byn' : 'Vill inte tvingas i strid' }) }, // steg 8.7.9
+  stridsplikt: { kostnad: 2, namn: 'Stridsplikt', sym: '⚔️', text: 'De vuxna ska gå när byn anfalls', straff: 1, om: 'att byn anfölls', handelser: ['anfall', 'k_rovare'], prio: s => clamp((s.stat?.rovarflockar ?? 0) / 3, 0, 1) * clamp((s.seder.v.fejd ?? 0) + (s.seder.v.krig ?? 0) + 0.3, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.mod), why: dev(p.pot.mod) > 0 ? 'Vill försvara byn' : 'Vill inte tvingas i strid' }) }, // steg 8.7.9
   // lagen om påbuden (steg 15.4.17): det ett påbud säger inte om blir ett lagbrott med böter, och byn lyder efter hur väl lagarna efterlevs
-  pabudlag: { namn: 'Påbuden ska lydas', sym: '📜', text: 'Den som bryter mot ett påbud döms till böter', straff: 4, brott: ['pabudbrott'], om: 'att många bröt mot påbuden', prio: s => clamp(antal(s, 'rykte_pabudbrott') / LAG.pabudBrott, 0, 1), rost: (s, p) => ({ v: dev(p.pot.flit) * 0.3 + (s.seder.v.rang ?? 0) * 0.4 - 0.05, why: dev(p.pot.flit) > 0 ? 'Vill att påbuden följs' : 'Vill bestämma själv' }) },
+  pabudlag: { namn: 'Påbuden ska lydas', sym: '📜', text: 'Den som bryter mot ett påbud döms till böter', straff: 4, brott: ['pabudbrott'], om: 'att många bröt mot påbuden', handelser: 'brott', prio: s => clamp(antal(s, 'rykte_pabudbrott') / LAG.pabudBrott, 0, 1), rost: (s, p) => ({ v: dev(p.pot.flit) * 0.3 + (s.seder.v.rang ?? 0) * 0.4 - 0.05, why: dev(p.pot.flit) > 0 ? 'Vill att påbuden följs' : 'Vill bestämma själv' }) },
   // lagar om rösten (steg 8.4.6)
   rostKvinnor: { namn: 'Kvinnorna röstar inte', sym: '📜', text: 'Bara männen får rösta', straff: 0, om: 'ledarens vilja', prio: s => clamp((s.seder.v.rang ?? 0) - 0.6, 0, 1) * 0.6, rost: (_s, p) => ({ v: p.sex === 'k' ? -1 : dev(p.pot.mod) * 0.5 - dev(p.pot.empati) * 0.5, why: p.sex === 'k' ? 'Vill ha kvar sin röst' : 'Tycker att männen ska bestämma' }) },
   rostEgendom: { namn: 'Bara de med egendom röstar', sym: '💰', text: 'Den som inget äger får inte rösta', straff: 0, om: 'ledarens vilja', prio: s => clamp((s.seder.v.rang ?? 0) - 0.4, 0, 1) * 0.5 * clamp(-(s.seder.v.gemenskap ?? 0), 0, 1), rost: (s, p) => ({ v: agerNagot(s, p) ? 0.2 : -1, why: agerNagot(s, p) ? 'Äger något' : 'Äger inget' }) },
-  rostStraffade: { namn: 'De straffade röstar inte', sym: '📜', text: 'Den som straffats hårt förlorar rösten', straff: 0, om: 'brotten i byn', prio: s => clamp(antal(s, 'straff') / 12, 0, 1) * 0.6, rost: (_s, p) => ({ v: 0.2 - (p.straffad ? 1 : 0), why: p.straffad ? 'Har själv straffats' : 'Vill inte att brottslingar bestämmer' }) },
+  rostStraffade: { namn: 'De straffade röstar inte', sym: '📜', text: 'Den som straffats hårt förlorar rösten', straff: 0, om: 'brotten i byn', handelser: ['k_ratt', 'k_utvisad'], prio: s => clamp(antal(s, 'straff') / 12, 0, 1) * 0.6, rost: (_s, p) => ({ v: 0.2 - (p.straffad ? 1 : 0), why: p.straffad ? 'Har själv straffats' : 'Vill inte att brottslingar bestämmer' }) },
   ledarBunden: { namn: 'Ledaren väger inte mer än hälften', sym: '⚖️', text: 'Ledarens vikt är begränsad', straff: 0, om: 'missnöjet med ledaren', prio: s => clamp(living(s).reduce((a, p) => a + (p.missnoje ?? 0), 0) / Math.max(1, living(s).length) * 2, 0, 1) * clamp(s.seder.v.rang ?? 0, 0, 1), rost: (s, p) => ({ v: p.id === s.styre?.ledare ? -1 : 0.3, why: p.id === s.styre?.ledare ? 'Vill behålla sin makt' : 'Vill ha en röst som räknas' }) },
 };
 const agerNagot = (s: State, p: Person) => (s.ting ?? []).some(t => t.agare === p.id);
@@ -139,7 +142,19 @@ export function lagErfarenhet(s: State, p: Person, id: string) {
   return e && drabbadAv(s, p, e.h ?? LAGAR[id].brott ?? [], e.dod) ? { v: ROST.erfarenhet, why: e.why } : undefined;
 }
 
-export interface Lag { id: string; t: number; straff: number; av: number; om: string; tal?: Record<string, number> } // tal = lagens tal som ändrats (steg 10.5.4)
+// händelsen en lag kom ur (steg 16.3.326): när den hände, dess text, och den det gällde (gärningsmannen och offret, när den är ett brott)
+// eller radens slag i krönikan
+export interface LagHandelse { t: number; text: string; ids?: number[]; slag?: string }
+// den senaste händelsen av dem som raden för lagen räknar, eller ingen
+export function lagHandelse(s: State, id: string): LagHandelse | undefined {
+  const d = LAGAR[id], h = d.handelser;
+  if (!h) return undefined;
+  if (h === 'brott') return (d.brott ?? []).flatMap(b => s.senasteBrott?.[b] ?? []).sort((a, b) => b.t - a.t)[0];
+  const r = senasteRad(s, h);
+  return r && { t: r[0], text: r[1], slag: r[2] };
+}
+// avNamn = namnet på den som lade fram lagen, när hen inte finns kvar i byns minne; ur = händelsen den kom ur
+export interface Lag { id: string; t: number; straff: number; av: number; avNamn?: string; om: string; ur?: LagHandelse; tal?: Record<string, number> } // tal = lagens tal som ändrats (steg 10.5.4)
 export const lagarNu = (s: State): Lag[] => s.styre?.lagar ?? [];
 export const lagGaller = (s: State, id: string) => !!s.styre?.lagar?.some(l => l.id === id);
 // står lagen skriven (steg 10.6.10): på en sten, ett blad eller i en bok, med samma straff och tal som nu
@@ -306,11 +321,11 @@ FRAGOR.nylag = {
   kostnad: (_s, d) => LAGAR[d.id as string].kostnad ?? 0, // (steg 15.4.14)
   erfarenhet: (s, p, d) => lagErfarenhet(s, p, d.id as string), // den drabbade vill ha lagen (steg 15.4.12)
   gor: (s, d, fram) => {
-    const id = d.id as string, def = LAGAR[id], st = styreAv(s);
-    (st.lagar ??= []).push({ id, t: s.now, straff: startStraff(s, id), av: fram?.id ?? -1, om: def.om ?? '' });
+    const id = d.id as string, def = LAGAR[id], st = styreAv(s), ur = lagHandelse(s, id);
+    (st.lagar ??= []).push({ id, t: s.now, straff: startStraff(s, id), av: fram?.id ?? -1, ...(fram ? { avNamn: fram.name } : {}), om: def.om ?? '', ...(ur ? { ur } : {}) });
     count(s, 'lag_ny');
     const t = `Byn stiftade en lag: ${def.namn.toLowerCase()}.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare'); notis(s, 'lag', t, fram ? [fram.id] : []); // (steg 12.1.137)
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_nyLag', fram?.id ?? 0, { lag: def.namn.toLowerCase(), fram: fram?.name, antal: st.lagar!.length > 1 ? tal(st.lagar!.length) : undefined }); notis(s, 'lag', t, fram ? [fram.id] : []); // (steg 12.1.137)
   },
 };
 FRAGOR.bortlag = {
@@ -339,7 +354,7 @@ FRAGOR.lagtal = {
     count(s, 'lag_tal');
     const led = ledareOf(s), ensam = !!led && (vikter(s).find(x => x.p === led)?.andel ?? 0) > 0.5;
     const t = `${ensam ? `${led!.name} påbjöd en ändring av` : 'Byn ändrade'} lagen ${LAGAR[l.id].namn.toLowerCase()}: ${td.namn} är nu ${td.visa(d.v as number)} (förut ${td.visa(fore)}).`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_lagtal', fram?.id ?? 0, { lag: LAGAR[l.id].namn.toLowerCase(), tal: td.namn, nu: td.visa(d.v as number), fore: td.visa(fore), ledare: ensam ? led!.name : undefined, fram: fram?.name });
   },
 };
 // ett annat straff i en lag (steg 11.12.3): ett hårdare straff vill den aggressiva ha och ett mildare den med empati
@@ -353,9 +368,10 @@ FRAGOR.lagstraff = {
   gor: (s, d, fram) => {
     const l = s.styre?.lagar?.find(x => x.id === d.id);
     if (!l) return;
+    const forut = STEGEN.indexOf(l.straff);
     l.straff = straffSteg(s, d.ny as number, hardhetSteg(s)); count(s, 'lag_straff'); // Straffens hårdhet (steg 15.4.5)
-    const t = `Byn ändrade straffet i lagen ${LAGAR[l.id].namn.toLowerCase()} till ${STRAFF_NAMN[l.straff].toLowerCase()}.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    const t = `Byn ändrade straffet i lagen ${LAGAR[l.id].namn.toLowerCase()} till ${STRAFF_NAMN[l.straff].toLowerCase()}.`, nu = STEGEN.indexOf(l.straff);
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_lagstraff', fram?.id ?? 0, { lag: LAGAR[l.id].namn.toLowerCase(), straff: STRAFF_NAMN[l.straff].toLowerCase(), hardare: nu === forut ? undefined : nu > forut });
   },
 };
 // Fred med en granne (steg 15.4.8): en fråga per klan, som talsmannen lägger fram när klanen ser illa på byn. Ett ja höjer klanens
@@ -370,7 +386,7 @@ FRAGOR.fred = {
     if (!k) return;
     k.fred = s.now; klanHandelse(s.varld, k, 'fredslut'); count(s, 'fredslut');
     const t = `Byn slöt fred med ${k.namn}.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_fred', k.id, { by: k.namn });
   },
 };
 // Amnesti (steg 15.4.5): ett ja tar bort straffet för alla i byn som är straffade, utan röst, utan vård eller i samhällstjänst
@@ -383,7 +399,7 @@ FRAGOR.amnesti = {
     for (const p of living(s)) if (straffadNu(s, p)) { p.straffad = undefined; p.utanRost = undefined; p.utanVard = undefined; p.tjanst = undefined; n++; }
     count(s, 'amnesti');
     const t = `Byn gav amnesti, och ${n === 1 ? 'en straffad' : `${n} straffade`} fick tillbaka det de förlorat.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_amnesti', fram?.id ?? 0, { vilka: n === 1 ? 'en straffad' : `${tal(n)} straffade`, fram: fram?.name });
   },
 };
 // skulden på tinget vid Allmoge (steg 8.4.7): var och en röstar efter vad hen vet och vad hen tycker om den anklagade

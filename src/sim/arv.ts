@@ -1,4 +1,4 @@
-import { antal, iMening } from './ord';
+import { antal, iMening, slaktOrd } from './ord';
 // ---------- arv och flytt ----------
 // När någon dör går allt hen ägde till partnern. Finns ingen partner delas det på barnen, annars på föräldrarna, annars
 // på syskonen, och finns ingen av dem blir det byns. Delningen är så jämn som möjligt efter värdet (`grundvarde` i varde.ts),
@@ -17,7 +17,7 @@ import { husNytt } from './byggnad';
 import { annansI, iAndras, innehallKrok, tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
 import { count, isKin, isParent, living, log } from './folk';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
 import { SAKER, sakNamn, tingNamn, viktOf } from './saker';
 import { agtVarde, grundvarde, husVarde, tingVarde, varuVarde } from './varde';
@@ -42,10 +42,10 @@ const lista = (d: string[]) => d.length > 1 ? `${d.slice(0, -1).join(', ')} och 
 
 // krönikan och sammanfattningen (steg 9.2.127): det värdefullaste arvingen fick och resten som ett värde, t.ex. "Randhild ärvde
 // byxor av harskinn och saker värda fyrtio silver efter Kamar"; händelseloggen behåller hela listan
-export function arvKort(arvinge: string, dod: string, fick: string[], varde: number[]) {
-  if (fick.length <= 1) return `${arvinge} ärvde ${lista(fick)} efter ${dod}.`;
+export function arvKort(fick: string[], varde: number[]) {
+  if (fick.length <= 1) return lista(fick);
   const b = varde.indexOf(Math.max(...varde)), rest = Math.round(varde.reduce((a, v, i) => a + (i === b ? 0 : v), 0));
-  return rest >= 1 ? `${arvinge} ärvde ${fick[b]} och saker värda ${antal(rest, 'silver')} efter ${dod}.` : `${arvinge} ärvde ${fick[b]} och några småsaker efter ${dod}.`;
+  return rest >= 1 ? `${fick[b]} och saker värda ${antal(rest, 'silver')}` : `${fick[b]} och några småsaker`;
 }
 // p har dött: arvingarna får det hen ägde. Anropas innan delarna blir byns (releaseOwner)
 export function inherit(s: State, p: Person) {
@@ -95,7 +95,7 @@ export function inherit(s: State, p: Person) {
   heirs.forEach((h, i) => {
     if (!fick[i].length) return;
     const text = `${h.name} ärvde ${lista(fick[i])} efter ${p.name}.`;
-    log(s, text, 'death', [h.id, p.id]); kronika(s, arvKort(h.name, p.name, fick[i], varde[i]), 'arv');
+    log(s, text, 'death', [h.id, p.id]); kronikaBer(s, 'k_arv', h.id, { arvinge: h.name, arv: arvKort(fick[i], varde[i]), dod: p.name, rel: h.partner === p.id || p.partner === h.id ? (p.sex === 'k' ? 'hustru' : 'man') : slaktOrd(h, p) });
   });
   if (tools.length || drycker.length || hus.length || Object.keys(eget).length) count(s, 'arv'); // bara när något gick till en arvinge
 }

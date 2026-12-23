@@ -1,0 +1,40 @@
+{
+ "id": "sym_troshus",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f11_sym_troshus, steg 16.3.414)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  ".......qp.......",
+  "......qqpp......",
+  ".......qp.......",
+  "......rutr......",
+  ".....ruTSsr.....",
+  "....rutTSRsr....",
+  "...rutSTSRRsr...",
+  "..rutTSQQSRRsr..",
+  ".rutSTSQQSRSRsr.",
+  "rsQTSTSTSSRSRQsr",
+  "..QTSTSEESRSRQ..",
+  "..QSTSEGFESRRQ..",
+  "..QTSTEGFESRSQ..",
+  "..QSRSEFFESRRQ..",
+  "..QRSREFFERSRQ..",
+  "..QQQQEEEEQQQQ.."
+ ],
+ "pal": {
+  "q": "#bdb39b",
+  "p": "#a0947d",
+  "r": "#521100",
+  "u": "#bd753e",
+  "t": "#a14808",
+  "T": "#8a9c9e",
+  "S": "#61767a",
+  "s": "#742a01",
+  "R": "#3e5156",
+  "Q": "#233035",
+  "E": "#3f2415",
+  "G": "#7d5b40",
+  "F": "#5e3c24"
+ }
+}

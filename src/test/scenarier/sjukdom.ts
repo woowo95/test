@@ -175,7 +175,7 @@ SCENARIER.epidemi = {
       // dör fler, så att färre finns kvar att smitta. Kunskapen syns i hur fort det sprids
       let tva = 0;
       for (let h = 0; h < (vet ? 2 : 6) * 24; h++) { for (let k = 0; k < 12; k++) SIM.step(s, 300); if (h === 2 * 24 - 1) tva = Number(s.stat?.smittad_koppor ?? 0); }
-      return { s, smittade: tva, larde: Number(s.stat?.larSmittan ?? 0), epidemi: (s.hist?.kronika ?? []).some(([, t]) => t.startsWith('Kopporna gick genom byn')) };
+      return { s, smittade: tva, larde: Number(s.stat?.larSmittan ?? 0), epidemi: (s.hist?.kronika ?? []).some(([, t, slag]) => slag === 'k_epidemiBorjar' && /kopporna/i.test(t)) };
     };
     const kor = (vet: boolean) => { const r = [21, 22, 23, 24, 25, 26, 27].map(seed => kor1(vet, seed)); return { smittade: r.reduce((a, x) => a + x.smittade, 0), larde: r.reduce((a, x) => a + x.larde, 0), epidemi: r.some(x => x.epidemi) }; };
     const utan = kor(false), med = kor(true);
@@ -224,7 +224,7 @@ SCENARIER.vardratt = {
     const syster: Person = { ...frammande, id: 99991, mother: p.mother ?? -5 };
     if (p.mother === undefined) p.mother = -5;
     const barn: Person = { ...frammande, id: 99992, born: s.now - 5 * DAY };
-    const sed = (k: string, v: number) => { for (const x of Object.keys(s.seder.v)) (s.seder.v as Record<string, number>)[x] = 0; (s.seder.v as Record<string, number>)[k] = v; };
+    const sed = (k: SIM.Sed, v: number) => { for (const x of SIM.SED_LIST) s.seder.v[x] = 0; s.seder.v[k] = v; };
     sed('gemenskap', 1); const lika = vardRatt(s, p, frammande) === 1 && vardRatt(s, p, syster) === 1;
     sed('gemenskap', -1); const egen = vardRatt(s, p, syster) > vardRatt(s, p, frammande);
     sed('barn', 1); const barnFore = vardRatt(s, p, barn) > vardRatt(s, p, frammande);
@@ -247,7 +247,7 @@ SCENARIER.vardratt = {
     slakting.x = g.x + 4; slakting.y = g.y; slakting.skador = [{ d: 'armV', k: 'skarsar', g: 0.2, b: 1 }];
     annan.x = g.x - 4; annan.y = g.y; annan.skador = [{ d: 'bal', k: 'sticksar', g: 0.6, b: 1 }];
     annan.blod = SIM.HALSA.blodDod + 0.5 * SIM.HALSA.kortTim * SIM.blodning(annan);
-    const sed2 = (v: number) => { for (const x of Object.keys(b.seder.v)) (b.seder.v as Record<string, number>)[x] = 0; b.seder.v.gemenskap = v; };
+    const sed2 = (v: number) => { for (const x of SIM.SED_LIST) b.seder.v[x] = 0; b.seder.v.gemenskap = v; };
     sed2(-1); const sjalvVal = SIM.vardVal(b, g, false);
     sed2(1); const samVal = SIM.vardVal(b, g, false);
     const namn = (v?: { ref: number }) => v ? SIM.byId(b, v.ref)?.name ?? '?' : 'ingen';

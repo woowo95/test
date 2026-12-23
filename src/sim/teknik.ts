@@ -19,6 +19,7 @@ import { GRODOR } from './odling';
 import { ACTS, forsokVad, type ActDef } from './handlingar';
 import type { SamtalDef } from './samtal';
 import { lartUt } from './relationer';
+import { rivalFlit } from './ekonomi';
 import { gudHandelse } from './religion';
 import { notis } from './notiser';
 import { TEKNAMN, gora, goraUtan, lista, och } from './ord';
@@ -183,7 +184,7 @@ export const TEKNIK: Tek[] = [
   // bältet (steg 2.3.3): kommer man på när man bär hem både redskap och börda, ganska tidigt
   { id: 'balte', namn: 'Bälte', text: 'Ett rep som flätas till ett bälte runt midjan.', effekt: 'Redskapet hänger i bältet när man bär hem, så båda händerna är fria och man bär mer.',
     omr: ['ved', 'samla', 'fiske', 'hantverk'], krav: ['rep'], niva: 2, tid: 4, upptack: [{ slag: 'tid' }] },
-  { id: 'axelrem', namn: 'Axelrem', text: 'En rem av skinn och rep som hängs över axeln.', effekt: 'Spjutet, metspöt och vattensäcken hänger på axeln när man bär hem, så båda händerna är fria.', // steg 7.1.2
+  { id: 'axelrem', namn: 'Axelrem', text: 'En rem av skinn och rep som hängs över axeln.', effekt: 'Spjutet, metspöt, pilbågen och vattensäcken hänger på axeln när man bär hem, så båda händerna är fria.', // steg 7.1.2
     omr: ['jakt', 'fiske', 'hantverk'], krav: ['skinnklader', 'balte'], niva: 3, skill: 'somnad', tid: 5.4, upptack: [{ slag: 'tid' }],
     episk: 'Remmen gled av axeln varje gång {namn} böjde sig. Men till sist satt den, och {hen} bar hem med båda händerna fria.' },
   // ryggsäcken (steg 7.1.3): kommer man på när man ofta går hem med en full korg
@@ -335,13 +336,14 @@ export const recept = (id: string): { av: Record<string, number>; verktyg: strin
 // det som behövs för att komma igång med saken k i receptet till tekniken id (steg 16.3.169, Kunskapsträdet): en sak som
 // skaffas med tekniken själv (skaffa.tek) finns inte i byn innan någon kommit på den, så i stället räknas det den görs av
 // (skaffa.av), och för det som skördas det grödan sås med (fro i GRODOR), tills det är något som går att skaffa utan tekniken.
+// Det som bara är ett arbete i naturen (skaffa.act: byggstenen bryts ur berget, steg 16.3.404) kräver inget material i byn.
 // Linet görs av rått lin, som skördas av linet, som sås med linfrön: tekniken lin kräver linfröna
 export function igang(k: string, id: string, sett = new Set<string>()): string[] {
   const sk = SAKER[k]?.skaffa;
   if (sk?.tek !== id || sett.has(k)) return [k];
   sett.add(k);
   const fran = sk.av ? Object.keys(sk.av) : Object.values(GRODOR as Record<string, { sak: string; fro: string }>).filter(g => g.sak === k).map(g => g.fro);
-  return fran.length ? [...new Set(fran.flatMap(m => igang(m, id, sett)))] : [k];
+  return fran.length ? [...new Set(fran.flatMap(m => igang(m, id, sett)))] : sk.act ? [] : [k];
 }
 const MAT: Record<string, string[][]> = {};
 export const materialOf = (t: Tek) => MAT[t.id] ??= (r => {
@@ -507,7 +509,7 @@ export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
   if (!canThink(p, t)) { tk.until = Math.min(tk.until, s.now); return; } // hen kan det redan (någon lärde hen under tiden): försöket slutar
   count(s, 'forsokTim', dtSec / HOUR_S); // försökstimmarna räknas här och inte i tekTim_, som bara har de passiva timmarna (steg 16.2.14)
   if (!hasMaterial(s, t) || !oppen(s, t)) return;
-  framsteg(s, p, t, dtSec / HOUR_S / t.tid * TEKTAL.forsokFart);
+  framsteg(s, p, t, dtSec / HOUR_S / t.tid * TEKTAL.forsokFart * rivalFlit(p, tk.act));
 }
 export function forsokKlar(s: State, p: Person, tk: Task) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
@@ -572,7 +574,7 @@ export function arbetaBredvid(s: State, p: Person, tk: Task, dtSec: number) {
       : s.people.find(q => q !== p && paKartan(q) && knows(q, t.id) && arbetarMed(q, t) && nara(p, q));
     if (!vid) continue;
     p.tek ??= {};
-    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * larTakt(s, p));
+    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S * rivalFlit(p, tk.act) / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * larTakt(s, p));
     p.tek[t.id] = (p.tek[t.id] ?? 0) + d; count(s, mastare ? 'tekLarling' : 'tekBredvid', d);
     if (p.tek[t.id] >= 1) { learn(s, p, t, vid, mastare ? 'larling' : 'bredvid'); if (mastare) count(s, 'larlingKlar'); }
   }
@@ -635,5 +637,5 @@ export function kunskapDod(s: State, p: Person) {
   if (!ppl.length || !borta.length) return; // byn dör ut, eller någon annan eller en handbok kan det
   count(s, 'tekForlorad', borta.length);
   const konst = och(borta.map(t => gora(t))); // "att odla och att leda byn"
-  kronika(s, `Med ${p.name} dog ${borta.length > 1 ? 'konsterna' : 'konsten'} ${konst}.${halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och minns det bara till hälften.` : ''}`, 'forlust');
+  kronikaBer(s, 'k_konstDog', p.id, { ...personFalt(p), ord: borta.length > 1 ? 'konsterna' : 'konsten', konst, halv: halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och mindes det bara till hälften.` : '' });
 }

@@ -1,10 +1,10 @@
 // Det lilla av tron som resten av spelet frågar om: om en ruta är helig, om någon är präst, kön till ritualerna och gravgåvan. Egen fil utan
 // tunga beroenden, eftersom lager, skogen, kläderna, döden och relationerna läses tidigt (kult.ts läser dem).
-import { Person, State } from './typer';
+import { DAY, HOUR, Person, State } from './typer';
 import type { Ting } from './agande';
 import type { Ritual, RitualId } from './kult';
 import { balans } from './balans';
-import { dagNr } from './tid';
+import { dagNr, dygnStart } from './tid';
 // den heliga platsens värde i budet En helig plats (steg 10.3.10): rutan
 export const heligVarde = (x: number, y: number) => `${x},${y}`;
 // platsen vanhelgas: den förlorar sitt bud men visas kvar (steg 10.3.10)
@@ -19,7 +19,13 @@ export const arPrast = (s: State, p: Person) => !!s.tron?.some(t => t.prast === 
 // morgonen till midnatt; x, y är festplatsen. at = så många som åt vid gillet, fram = de som uppträdde och vann = hur många matcher var och en vann
 // gillet börjar klockan tim, och hela festdagen är lusten att samla till en match och att uppträda lust gånger större. Den som
 // hör musik eller sång den dagen dansar, och glädjen blir dans gånger större
-export const FEST = balans('fest', { tim: 16, lust: 3, dans: 1.3, brollopFore: 2 }); // brollopFore: bröllopet utlyses så många timmar innan det börjar (en månad i spelet), så att festmåltiden hinner lagas (steg 10.7.28)
+export const FEST = balans('fest', { tim: 16, lust: 3, dans: 1.3, brollopFore: 2 }); // brollopFore: bröllopet utlyses minst så många timmar innan det börjar (en månad i spelet), så att festmåltiden hinner lagas (steg 10.7.28)
+// den första festkvällen minst fore timmar efter now: klockan FEST.tim i dag, eller i morgon om den tiden är för nära eller har gått.
+// Högtidens gille och bröllopet börjar då. Midnatt är lokal tid (steg 12.1.64), och de två timmarna extra klarar dygnet på 25 timmar
+export function festKvall(now: number, fore = 0) {
+  const idag = dygnStart(now), kvall = idag + FEST.tim * HOUR;
+  return kvall >= now + fore * HOUR ? kvall : dygnStart(idag + DAY + 2 * HOUR) + FEST.tim * HOUR;
+}
 export interface Fest { tro: number; namn: string; dag: number; x: number; y: number; at: number; fram: string[]; vann: Record<string, number> }
 export const festNu = (s: State) => !!s.fest && dagNr(s.now) === s.fest.dag;
 export function festFram(s: State, namn: string) { if (festNu(s) && !s.fest!.fram.includes(namn)) s.fest!.fram.push(namn); }

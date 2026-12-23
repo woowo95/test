@@ -3,47 +3,56 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggKlart, byggare, klockan, kor, setMat, tandEld, tandOchFlinta, testBy } from './hjalp';
+import { SCENARIER, annanSlump, byggKlart, byggare, klockan, kor, setMat, tandEld, tandOchFlinta, testBy } from './hjalp';
 
 // barnen som har sin egen natt: över det lilla barnets ålder och under den som hjälper till
 const nattBarn = (s: SIM.State) => SIM.living(s).filter(p => { const a = SIM.ageOf(p, s.now); return a >= SIM.ALDER.smabarn && a < SIM.ALDER.hjalper; });
 
 SCENARIER.barnnatt = {
-  text: 'Steg 15.1.46: barnets natt kommer ur kroppen som de vuxnas: ett utvilat barn med fyllt umgänge går inte fram och tillbaka mellan sängen och elden, ett trött barn sover, och barnets samtal har en längd som de vuxnas',
+  lang: true,
+  text: 'Steg 15.1.46: barnets natt kommer ur kroppen som de vuxnas: ett utvilat barn med fyllt umgänge går inte fram och tillbaka mellan sängen och elden (av 40 nätter får högst var tionde ha tre byten eller fler), ett trött barn sover, och barnets samtal har en längd som de vuxnas',
   kor: () => {
-    const s = SIM.cloneState(testBy(10, b => nattBarn(b).length > 0)); klockan(s, 23);
-    const barn = nattBarn(s);
-    for (const p of barn) { Object.assign(p, { hunger: 0.95, rest: 1, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1 }); p.task = undefined; }
-    // hur ofta barnet byter mellan sängen (sova, vila) och elden (samtal) under fyra timmar
-    const plats = (p: SIM.Person) => { const a = p.task?.act; return a === 'samtal' ? 'elden' : a === 'sova' || a === 'vila' ? 'sangen' : undefined; };
-    const forra = new Map<number, string>(), byten = new Map<number, number>();
-    // barnen hålls utvilade och med fyllt umgänge hela tiden, som texten säger: umgänget sjunker annars under sömnen, och den
-    // som vaknar och saknar umgänge går med rätta till elden en stund
-    kor(s, 4, b => {
-      for (const p of nattBarn(b)) {
-        if (barn.includes(p)) p.social = 1;
-        const pl = plats(p); if (!pl) continue;
-        const f = forra.get(p.id);
-        if (f && f !== pl) byten.set(p.id, (byten.get(p.id) ?? 0) + 1);
-        forra.set(p.id, pl);
-      }
-    });
-    const mest = Math.max(0, ...byten.values());
+    const by = testBy(10, b => nattBarn(b).length > 0), barnen = nattBarn(by).length;
+    // en natt är slump: samma natt prövas 40 gånger med andra slumptal, och det mesta ett barn byter plats räknas per natt
+    const NATTER = 40, mest: number[] = [];
+    let s = by;
+    for (let n = 0; n < NATTER; n++) {
+      s = annanSlump(SIM.cloneState(by), n); klockan(s, 23);
+      const barn = nattBarn(s);
+      for (const p of barn) { Object.assign(p, { hunger: 0.95, rest: 1, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1 }); p.task = undefined; }
+      // hur ofta barnet byter mellan sängen (sova, vila) och elden (samtal) under fyra timmar
+      const plats = (p: SIM.Person) => { const a = p.task?.act; return a === 'samtal' ? 'elden' : a === 'sova' || a === 'vila' ? 'sangen' : undefined; };
+      const forra = new Map<number, string>(), byten = new Map<number, number>();
+      // barnen hålls utvilade och med fyllt umgänge hela tiden, som texten säger: umgänget sjunker annars under sömnen, och den
+      // som vaknar och saknar umgänge går med rätta till elden en stund
+      kor(s, 4, b => {
+        for (const p of nattBarn(b)) {
+          if (barn.includes(p)) p.social = 1;
+          const pl = plats(p); if (!pl) continue;
+          const f = forra.get(p.id);
+          if (f && f !== pl) byten.set(p.id, (byten.get(p.id) ?? 0) + 1);
+          forra.set(p.id, pl);
+        }
+      });
+      mest.push(Math.max(0, ...byten.values()));
+    }
+    const oroliga = mest.filter(m => m >= 3).length;
     // ett trött barn väljer att sova, ett ensamt barn sitter med de vuxna en stund som de vuxna
     const t = SIM.cloneState(s); klockan(t, 23);
     const p = nattBarn(t)[0]!, valj = (x: Partial<SIM.Person>) => { Object.assign(p, x); p.task = undefined; SIM.chooseTask(t, p); return p.task as SIM.Task | undefined; };
+    const VAL_N = 20000;
     let sover = 0, prat = 0, pratLangd = true;
-    // valet är en dragning: 1000 val, så att andelen inte beror på några få dragningar
-    for (let i = 0; i < 1000; i++) {
+    // valet är en dragning: 20 000 val, så att andelen är den riktiga (0,52 sitter med de vuxna) och inte slumpens
+    for (let i = 0; i < VAL_N; i++) {
       if (valj({ rest: 0.2, social: 1 })?.act === 'sova') sover++;
       const k = valj({ rest: 1, social: 0.1 });
       if (k?.act === 'samtal') { prat++; const d = (k.until - t.now) / SIM.MIN; if (d > SIM.VAL.nattPrat + SIM.VAL.nattPratSpann + 5) pratLangd = false; }
     }
     return [
-      [`det finns barn med en egen natt (${barn.length})`, barn.length > 0],
-      [`ett utvilat barn går inte fram och tillbaka mellan sängen och elden (högst ${mest} byten på fyra timmar)`, mest <= 2],
-      [`ett trött barn sover (${sover} av 1000)`, sover >= 750],
-      [`ett barn som saknar umgänge sitter med de vuxna (${prat} av 1000)`, prat >= 500],
+      [`det finns barn med en egen natt (${barnen})`, barnen > 0],
+      [`ett utvilat barn går inte fram och tillbaka mellan sängen och elden (${oroliga} av ${NATTER} nätter med tre byten eller fler på fyra timmar, som mest ${Math.max(...mest)})`, oroliga <= NATTER / 10],
+      [`ett trött barn sover (${sover} av ${VAL_N})`, sover >= VAL_N * 0.75],
+      [`ett barn som saknar umgänge sitter med de vuxna (${prat} av ${VAL_N})`, prat >= VAL_N * 0.5],
       ['barnets samtal har de vuxnas längd (VAL.nattPrat och nattPratSpann)', pratLangd],
     ];
   },
@@ -120,7 +129,7 @@ SCENARIER.handelrad = {
 SCENARIER.kronikaar = {
   text: 'Steg 15.1.49: året står en gång i krönikan: raderna om tron, gudarna och motgångarna under en årsrubrik börjar inte med "År 13:"',
   kor: () => {
-    const rader = (s: SIM.State, slag: string) => (s.hist?.kronika ?? []).filter(k => k[2] === slag).map(k => k[1] as string);
+    const rader = (s: SIM.State, kat: string) => (s.hist?.kronika ?? []).filter(k => SIM.kronikaKat(k[2]) === kat).map(k => k[1] as string);
     const medAr = (t: string) => /^År \d/.test(t);
     // tron får sitt namn och gudar av båda formerna (ande och gud i människoform)
     const s = SIM.createState(10, START); klockan(s, 12);

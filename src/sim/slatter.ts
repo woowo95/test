@@ -94,7 +94,7 @@ export function angUppgift(s: State, p: Person) {
   const h = hageSomAng(s);
   if (h) return { act: 'ang' as const, text: 'Låter den nedbetade hagen vila som slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin / kunnaFart(s, p, 'ang'), spot: { x: h.x + h.w / 2, y: h.y + h.h / 2 } };
   if (hageBlirLedig(s)) return undefined;
-  const n = angSida(s), at = faltSite(s, n, n * n, true);
+  const n = angSida(s), at = faltSite(s, n, n * n, true, 0, 0);
   return at && { act: 'ang' as const, text: 'Märker ut en slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin / kunnaFart(s, p, 'ang'), spot: { x: at.x + 0.5, y: at.y + 0.5 } };
 }
 export function angKlar(s: State, p: Person) {
@@ -111,7 +111,7 @@ export function angKlar(s: State, p: Person) {
     return;
   }
   if (hageBlirLedig(s)) return;
-  const n = angSida(s), at = faltSite(s, n, n * n, true);
+  const n = angSida(s), at = faltSite(s, n, n * n, true, 0, 0);
   if (!at) return;
   const y = faltRiktning(s, at.y) > 0 ? at.y : at.y - (n - 1);
   (s.angar ??= []).push({ id: nyttId(angarOf(s)), x: at.x, y, w: n, h: n });

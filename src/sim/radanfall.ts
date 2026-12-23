@@ -11,11 +11,11 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // `BYANFALL` (balanstal), `anfallUtr` (teknikernas styrka och rikedomen), `forsvarare`, `flockStorlek`, `vinstChans`
 // (kraften i kvadrat; försvararna slåss hemma) och `anfallUtfall` (hela döda på båda sidor och hela saker som byte, med
-// världens slump). Vem som anfaller står i BYHANDLINGAR (raden `plundra` i byhandling.ts: fejden eller svälten, ledarens
+// världens slump). Vem som anfaller står i BYHANDLINGAR (raderna `plundra`, `hamnas` och `heligt` i byhandling.ts: viljan, ledarens
 // aggression och trons krigiskhet), och flocken är en färd med `anfall` som avgörs i `anfallFram`.
 import { balans } from './balans';
 import { lever } from './rad';
-import { MANNISKOVAPEN, MITTKROPP, SKYDD, stridsvardeAv, TVA_HAND, type SvKampe, type Vapen } from './strid';
+import { MANNISKOVAPEN, MITTKROPP, skoldMed, SKYDD, stridsvardeAv, type SvKampe, type Vapen } from './strid';
 import { SAKER } from './saker';
 import { grundvarde } from './varde';
 import { kladAv, PLAGG } from './klader';
@@ -48,11 +48,21 @@ export const BYANFALL = balans('byanfall', {
 // tekniker kan göra och byns rikedom per person räcker till (STRIDSVARDE i strid.ts). En flocks styrka är värdet per person gånger
 // antalet upphöjt till BYANFALL.antalVikt, och chansen att vinna är den egna styrkan i kvadrat delad med båda sidornas
 // kan byn göra saken k: tekniken finns, och det den görs av kan byn också göra (eller samla utan teknik)
-export function byKanGora(tek: readonly string[], k: string, djup = 0): boolean {
+// svaret minns per array av tekniker, som utrustningen (utrMinne, steg 16.3.415)
+const kanMinne = new WeakMap<readonly string[], Map<string, boolean>>();
+export function byKanGora(tek: readonly string[], k: string): boolean {
+  let m = kanMinne.get(tek);
+  if (!m) kanMinne.set(tek, m = new Map());
+  let v = m.get(k);
+  if (v === undefined) m.set(k, v = kanGoraAv(tek, k));
+  return v;
+}
+// utan minnet: samma svar (scenariot varldtid)
+export function kanGoraAv(tek: readonly string[], k: string, djup = 0): boolean {
   const sk = SAKER[k]?.skaffa;
   if (!sk) return false;
   if (sk.tek && !tek.includes(sk.tek)) return false;
-  const kan = (m: string) => !SAKER[m]?.skaffa || byKanGora(tek, m, djup + 1);
+  const kan = (m: string) => !SAKER[m]?.skaffa || kanGoraAv(tek, m, djup + 1);
   return djup > 4 || (Object.keys(sk.av ?? {}).every(kan) && (!sk.eller || sk.eller.av.some(kan))); // eller: ett av dem räcker (steg 16.3.163)
 }
 export interface RadUtr { vapen: Vapen; klader: string[]; skold?: true; skoldJarn?: true }
@@ -73,11 +83,13 @@ export function utrustningFor(tek: readonly string[], budget: number): RadUtr {
   for (const v of MANNISKOVAPEN) if (v !== 'hand' && byKanGora(tek, v) && grundvarde(v) <= b && sv({ ...u, vapen: v }) > sv(u)) u = { ...u, vapen: v };
   kvar -= u.vapen === 'hand' ? 0 : grundvarde(u.vapen);
   const plats = (k: string) => { const r = kladAv(k); return r ? (PLAGG as Record<string, { plats: string }>)[r.plagg]?.plats : k; };
+  const skydd = Object.keys(SKYDD).filter(k => byKanGora(tek, k)); // det byn kan göra, frågat en gång (steg 16.3.415)
   for (;;) {
     let bast: RadUtr | undefined, bv = 0, kost = 0;
-    const prova = (n: RadUtr, k: string) => { const g = grundvarde(k), d = (sv(n) - sv(u)) / Math.max(1, g); if (g <= kvar && d > bv) { bv = d; bast = n; kost = g; } };
-    for (const k of Object.keys(SKYDD)) if (!u.klader.includes(k) && byKanGora(tek, k)) prova({ ...u, klader: [...u.klader.filter(q => plats(q) !== plats(k)), k] }, k);
-    if (!u.skold && !TVA_HAND.has(u.vapen)) for (const k of SKOLDAR) if (byKanGora(tek, k) && (k !== 'jarnskold' || byKanGora(tek, 'jarn'))) prova({ ...u, skold: true, ...(k === 'jarnskold' ? { skoldJarn: true } : {}) }, k);
+    const nu = sv(u);
+    const prova = (n: RadUtr, k: string) => { const g = grundvarde(k); if (g > kvar) return; const d = (sv(n) - nu) / Math.max(1, g); if (d > bv) { bv = d; bast = n; kost = g; } };
+    for (const k of skydd) if (!u.klader.includes(k)) prova({ ...u, klader: [...u.klader.filter(q => plats(q) !== plats(k)), k] }, k);
+    if (!u.skold && skoldMed({ st: MITTKROPP }, u.vapen)) for (const k of SKOLDAR) if (byKanGora(tek, k) && (k !== 'jarnskold' || byKanGora(tek, 'jarn'))) prova({ ...u, skold: true, ...(k === 'jarnskold' ? { skoldJarn: true } : {}) }, k);
     if (!bast) break;
     u = bast; kvar -= kost;
   }

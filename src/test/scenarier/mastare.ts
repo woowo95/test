@@ -144,7 +144,8 @@ SCENARIER.mastartitel = {
   kor: () => {
     const { s, p } = experten();
     for (const q of SIM.living(s)) { q.habit = { samla: 30, hantverk: 10 }; q.tag = undefined; }
-    p.habit = { hantverk: 30, forsok: 6 };
+    // en fjärdedel av tiden till försöken är 6 gånger Mästarens gräns, och resten 5 gånger Hantverkarens (steg 16.3.399)
+    p.habit = { hantverk: 30, forsok: 10 };
     SIM.updateTags(s);
     const ingen = SIM.living(s).filter(q => q !== p).every(q => q.tag !== 'Mästare');
     // byns första mästare utropas en gång per färdighet, också när den förra mästaren rensats bort ur byn (fynd 313)
@@ -255,13 +256,13 @@ SCENARIER.forlust = {
     SIM.stepLarlingar(s);
     const l = SIM.living(s).find(q => q.lar?.av === m.id)!; l.tek!.skinnfall = 0.4;
     SIM.die(s, m, 'alderdom');
-    const rad = (s.hist?.kronika ?? []).filter(r => r[2] === 'forlust').map(r => r[1])[0] ?? '';
+    const rad = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_konstDog').map(r => r[1])[0] ?? '';
     const halv = !l.lar && l.halvminne?.includes('skinnfall') && l.tek!.skinnfall === 0.4;
     const info = tekInfo(SIM.living(s), 'skinnfall');
     return [
       ['teknikträdet varnar när bara mästaren kan det', varning],
       [`lärlingen ${l.name} har det hen lärt sig kvar som ett halvminne`, !!halv && info.includes('halvminne')],
-      [`krönikan: "${rad}"`, rad.includes(m.name) && /dog konsten/.test(rad) && rad.includes(l.name)],
+      [`krönikan: "${rad}"`, rad.includes(m.name) && /skinnfäll/.test(rad) && rad.includes(l.name)],
     ];
   },
 };

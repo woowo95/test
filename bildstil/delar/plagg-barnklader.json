@@ -1,0 +1,46 @@
+{
+ "id": "plagg-barnklader",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_barnklader_kaninskinn, version 1), inlagd i steg 16.3.413",
+ "om": "Kolten på barnet, åt varje håll och i porträttet; ritad på barnets mall.",
+ "bilder": {
+  "fram framfor": { "x": 3, "y": 12, "rader": [
+    "kHwwwwFk",
+    "kHHGGFFk",
+    "k.HGGF.k",
+    "k.JIJI.k",
+    "k.HGGF.k",
+    "kwwqwwqk"
+  ] },
+  "sida framfor": { "x": 4, "y": 12, "rader": [
+    "kHwwFk.",
+    ".kHGFk.",
+    ".kHGFk.",
+    ".kIJIk.",
+    ".kHGk..",
+    "kwqwwqk"
+  ] },
+  "bak framfor": { "x": 3, "y": 13, "rader": [
+    "kHHGGFFk",
+    "kHHGGFFk",
+    "k.HGGF.k",
+    "k.JIJI.k",
+    ".k.GG.k.",
+    "kwwqwwqk"
+  ] },
+  "portratt framfor": { "x": 11, "y": 50, "rader": [
+    ".........HHHHG..............FFFFF.........",
+    ".....HHHHHHHHGwwww......wwwwFFFFFFFFF.....",
+    "...HHHHHHGHHHGqqqqwwwwwwqqqqFFFFFFFFFFF...",
+    ".HGHHHHHHGHHHGGGFGqqFqqqGGGGFFFFFFFFFFFFF.",
+    ".HHHHHHHHHHHHGGGGGGGFGGGGGGGFFFFFFFFFFFFF.",
+    "HHHHHHHHHHHHHGGGGGGGFGGGGGGGFFFFFFFFFFFFFF",
+    "HHHGHHHHHHGHHGGGGFGGFGGGFGGGFFFFFFFFFFFFFF",
+    "HHHGHHHHHHGHHGGGGFGGFGGGFGGGFFFFFFFFFFFFFF",
+    "HHHHHHHHHHHHHGGGGGGGFGGGGGGGFFFFFFFFFFFFFF",
+    "HHHHHHHHHHHHHGGGGGGGFGGGGGGGFFFFFFFFFFFFFF",
+    "HHHHGHHHHHHGHGGGGGFGFGGGGFGGFFFFFFFFFFFFFF",
+    "HHHHGHHHHHHGHGGGGGFGFGGGGFGGFFFFFFFFFFFFFF"
+  ] }
+ }
+}

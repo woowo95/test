@@ -1,6 +1,6 @@
 import { omrade } from './omrade';
 import { TIMMINNEN, binIn, binUt } from './timminne';
-import { eldPlats, getMap, hash, perKarta, vnoise } from './karta';
+import { eldPlats, eldensRutor, getMap, hash, perKarta, vnoise } from './karta';
 import { clampI, rnd } from './slump';
 import { H, HOUR, OX, OY, Person, State, W, inMap } from './typer';
 import { BAR, BUSKE, FOREST, Ground, HIGH, VAG, decodeCover, isSoil } from './vag';
@@ -8,6 +8,8 @@ import { balans } from './balans';
 import { myrOf, myrUnderVatten } from './myr';
 import { vattenNu } from './sjo';
 import { barKrok, nyaBuskar, tabortBuske, vaxBuske } from './buskar';
+import { gridOf } from './byggnad';
+import { Station, delarAv, stationerOf } from './stationer';
 import { aldras, gammaltTrad, lasAlder, lasArt, packaAlder, packaArt, startAlder, startArt, valjArt } from './trad';
 
 // Balanstal (regel 8): ängarna, gläntan byn börjar i, hur gräset och skogen växer tillbaka och hur mycket stegen nöter. Hur
@@ -162,18 +164,31 @@ export function skogAndel(s: State, villkor?: (i: number) => boolean) {
   return n ? sk / n : 0;
 }
 
-// rutor där inget får växa: runt elden och på lagerplatserna (husen står i g.built). Räknas om när lägret ändras
+// rutor där inget får växa: runt elden och på lagerplatserna (husen står i g.built). Under en station ute och en lägereld till
+// växer gräset och träden som förut, men ingen buske (steg 16.3.202). Räknas om när lägret ändras
+const UNDER = 3;
 const builtCache = new WeakMap<State, { key: number; b: Uint8Array }>();
 function built(s: State) {
   const key = omrade(s).key;
   let c = builtCache.get(s);
   if (c?.key === key) return c.b;
-  const f = eldPlats(s), b = new Uint8Array(W * H); // 1 = vid elden och i lagret, 2 = på en lagerplats i skogen (steg 3.6.9)
+  const f = eldPlats(s), b = new Uint8Array(W * H); // 1 = vid elden och i lagret, 2 = på en lagerplats i skogen (steg 3.6.9), UNDER = under en station ute eller en lägereld till
+  for (const t of stationerOf(s)) if (!t.inne) for (const i of stationensRutor(t)) b[i] = UNDER;
+  for (const e of s.eldar ?? []) for (const q of eldensRutor(e)) if (inMap(q.x, q.y)) b[q.y * W + q.x] = UNDER;
   for (const z of s.lagren ?? []) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (inMap(x, y)) b[y * W + x] = z.rojs ? 2 : 1; // träden fälls bara där byn valt att lägga lagret i skogen
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(f.x + dx, f.y + dy)) b[(f.y + dy) * W + f.x + dx] = 1;
   builtCache.set(s, c = { key, b });
   return b;
 }
+
+// rutorna en station står på
+const stationensRutor = (t: Station) => { const ut: number[] = []; for (const q of delarAv(t)) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (inMap(x, y)) ut.push(y * W + x); return ut; };
+// något ställs på marken (steg 16.3.202): buskarna under en station ute tas bort av den som ställer den där, som en del av bygget
+// eller flytten, och under elden och runt den när den får en ny plats. I ett hus och i ett lager röjs de av projektet Röjning (skog.ts)
+export function stationPaMarken(s: State, t: Station) { if (!t.inne) { const g = groundOf(s); for (const i of stationensRutor(t)) tabortBuske(g, i); } }
+export function eldPaMarken(s: State) { const g = groundOf(s), f = eldPlats(s); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(f.x + dx, f.y + dy)) tabortBuske(g, (f.y + dy) * W + f.x + dx); }
+// en by som redan står när spelet börjar räkna den (grundandet, en väckt by, en äldre sparfil): inga buskar där något står
+export function utanBuskar(s: State) { gridOf(s); const g = groundOf(s), b = built(s); for (let i = 0; i < W * H; i++) if (b[i] || g.built?.[i]) tabortBuske(g, i); }
 
 const TREE_GROW = 1 / (MARK.tradDygn * 24); // plantans tillväxt per timme
 // gräsets värden när timmen började, en rad i taget (steg 9.1.1): raden ovanför och raden som räknas, i stället för en kopia av
@@ -192,7 +207,7 @@ export function growGround(s: State, hours: number, season: number) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
       if (!isSoil(tiles[i])) continue;
-      if (b[i] || g.built?.[i]) { cover[i] = Math.min(cover[i], MARK.lagerTak); if (b[i] === 1 || trees[i] < FOREST) trees[i] = 0; tabortBuske(g, i); continue; } // inget växer vid elden, i lagret eller i husen: gräset kapas och plantor och ungskog tas bort. Ett vuxet träd står kvar på en husplats och en lagerplats i skogen tills det fälls (steg 3.6.9), men vid elden och i det första lagret tas det bort
+      if (b[i] && b[i] !== UNDER || g.built?.[i]) { cover[i] = Math.min(cover[i], MARK.lagerTak); if (b[i] === 1 || trees[i] < FOREST) trees[i] = 0; continue; } // inget växer vid elden, i lagret eller i husen: gräset kapas och plantor och ungskog tas bort. En buske som stod där står kvar tills den röjs (steg 16.3.202, buskHinder i skog.ts). Ett vuxet träd står kvar på en husplats och en lagerplats i skogen tills det fälls (steg 3.6.9), men vid elden och i det första lagret tas det bort
       const old = har[x];
       if (old < 1) {
         let n = 0, c = 0;
@@ -203,7 +218,7 @@ export function growGround(s: State, hours: number, season: number) {
         const nb = c ? n / c : MARK.grasIngen;
         cover[i] = Math.min(1, old + hours * MARK.grasAter * MARK.grasVaxt[season] * (MARK.grasBas + MARK.grasGrann * nb) * (old < BAR ? MARK.stigAter : 1));
       }
-      vaxBuske(s, g, i, hours, ts, trangsel); // buskarna (steg 6.5.3, buskar.ts)
+      if (b[i] !== UNDER) vaxBuske(s, g, i, hours, ts, trangsel); // buskarna (steg 6.5.3, buskar.ts)
       if (trees[i] >= 1) aldras(g, i, hours); // ett vuxet träd åldras året runt, och torrakan faller till sist (trad.ts)
       if (g.myr?.[i]) continue; // inga träd på myren (steg 12.1.1, myr.ts)
       if (!ts || old < HIGH) continue; // stigar och kort gräs stoppar ny skog

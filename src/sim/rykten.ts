@@ -61,7 +61,7 @@ export const RYKTE = balans('rykte', {
   yrkeForsprang: 2, // ... och så här mycket mer än den näst bästa är tydligt bäst
   bevMax: 3, // så många händelser sparas som bevis för ett intryck ...
   detalj: 0.4, // minnet av en död (steg 10.6.15): en händelse per så här mycket av intryckets styrka (styrka × säkerhet), minst 1 och högst bevMax; när minnet bleknar faller den minst viktiga först
-  paminnStark: 0.15, // en påminnelse om en död gör minnet så här mycket säkrare, gånger tiden sedan förra påminnelsen delat med paminnDygn (högst 1)
+  paminn: 0.2, // en påminnelse om en död höjer minnets säkerhet med så här stor del av det som fattas upp till full säkerhet, gånger tiden sedan förra påminnelsen delat med paminnDygn (högst 1)
   vMax: 1.5, // ett intryck är som starkast så här
   arv: 0.25, // så stor del av förälderns anseende räknas i barnets, gånger 1 + seden Härkomst och Förtjänst (steg 10.8.5)
   dampMin: 0.1, // så mycket blir som minst kvar av ett val som ett intryck dämpar (steg 10.8.4)
@@ -69,6 +69,7 @@ export const RYKTE = balans('rykte', {
   pratOppna: 20, // seden Pratsamhet och Förtegenhet låses upp när så här många dåliga rykten berättats i byn
   syn: 10, // de som var närmare än så här många rutor (och vakna) såg det som hände ...
   synDimma: 0.6, // ... och så här mycket kortare i den tätaste dimman (steg 3.7.11)
+  sedVikt: 0.5, sedMin: 0.5, sedMax: 1.5, // gärningen väger gånger 1 + sedVikt × hur väl den stämmer med byns seder (−1 till 1), inom sedMin och sedMax (sedFaktor)
   sjalvSaker: 1, // den som såg det själv är så här säker ...
   offerSaker: 1, // ... och den som det hände
   delaBas: 0.06, // chansen att man berättar om ett intryck i ett samtal: delaBas + karisma / delaDiv, och mer i en berättelse
@@ -94,6 +95,7 @@ export const RYKTE = balans('rykte', {
   dodGlom: 2, // minnet av en död bleknar så här många gånger långsammare, och mer ju ryktbarare hen var: + ryktbarhet / dodRykte
   dodRykte: 3,
   dodSlakt: 2, // släkten minns sina egna så här många gånger längre
+  barnGlom: 2, // det man hört som barn (Intryck.barn) bleknar så här många gånger långsammare, hela livet
   konstGlom: 3, // en död som en sak i byn visar (ristningar eller en målning, steg 4.3.3) minns så här många gånger längre
   avundEmp: 6, // den som har högst så här mycket empati, eller är rival, blir avundsjuk på en prestation i stället för imponerad
   avundTanke: 0.05, avundTim: 8,
@@ -144,9 +146,12 @@ export const RYKTE = balans('rykte', {
 // Det som visas (steg 3.10.5): som = ordet i en mening när det är ett substantiv ("en tjuv"), och betyder = vad intrycket betyder
 // vikt = hur mycket intrycket väger i anseendet och ryktbarheten (steg 4.5.3.7), 1 om inget står
 // sed = vilken sed minnet av en död drar mot (steg 10.4.9), med upplevelsernas skala: 1 lite, 2 tydligt, minus är sedens andra sida
+// bryter = den sida av en sed gärningen går emot (steg 16.3.422), för det dåliga som bryter mot en annan sida än den minnet drar
+// mot: där byn håller på den sidan väger gärningen tyngst (sedFaktor). Står inget är det samma sida som sed (våldet mot Fred)
 // dampar = de val intrycket dämpar och hur mycket (steg 10.8.4): talet gånger intryckets styrka, och beteende = vad det betyder
-interface IntryckDef { yrke?: Skill; namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string; fortroende?: 1 | -1 }
+interface IntryckDef { yrke?: Skill; namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; bryter?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string; fortroende?: 1 | -1; trosfrander?: true }
 // yrke = yrkesnamnet (steg 15.3.16): den som länge är tydligt bäst i byn på färdigheten och som de andra ser öva den (stepRykten); fortroende: intrycket räknas i förtroendet för en minister, åt det hållet (steg 15.4.9)
+// trosfrander = bara den som har samma tro bryr sig (steg 16.3.223): för andra blir det inget intryck, varken sett eller hört (angar)
 // vardag = ett vardagsintryck som man ser hos den man är nära (vardagIntryck), i gruppen arbetet, ägandet eller tiggeriet: det
 // närmar sig det man ser och glöms när personen dör (steg 12.1.65)
 type Vardag = 'arbete' | 'agande' | 'tigger';
@@ -188,8 +193,9 @@ const IDEF = {
   scenDalig: { namn: 'dålig på scenen', tecken: -1, op: -3, sym: '🥱', betyder: 'Publiken tog illa emot framträdandet.' },
   skrivkunnig: { namn: 'skrivkunnig', tecken: 1, op: 5, sym: '🪶', sed: { nyfikenhet: 1 }, betyder: 'Har skrivit ett blad, en bok eller ristat en sten.' },
   from: { namn: 'from', tecken: 1, op: 4, sym: '🕯️', sed: { andlig: 1 }, betyder: 'Ber och offrar mycket.' },
-  hycklare: { namn: 'hycklare', tecken: -1, op: -15, sym: '{sym_daligt_rykte}', som: 'en hycklare', sed: { andlig: -1 }, betyder: 'Har som präst brutit mot ett av trons bud.' }, // steg 15.1.127 (kyrka.ts; symbolen är en platshållare tills bildstilens hycklare är vald)
-  gudlos: { namn: 'gudlös', tecken: -1, op: -6, sym: '⛓️', sed: { andlig: -1 }, betyder: 'Har vanhelgat det heliga, stötts ut ur tron eller håller sig borta från tron när de andra tror.' },
+  hycklare: { namn: 'hycklare', tecken: -1, op: -15, sym: '{sym_daligt_rykte}', som: 'en hycklare', sed: { andlig: -1 }, bryter: { andlig: 1 }, betyder: 'Har som präst brutit mot ett av trons bud.' }, // steg 15.1.127 (kyrka.ts; symbolen är en platshållare tills bildstilens hycklare är vald)
+  budbrytare: { namn: 'budbrytare', tecken: -1, op: -12, trosfrander: true, sym: '{sym_daligt_rykte}', som: 'en budbrytare', betyder: 'Har brutit mot ett av trons bud. Bara de som har samma tro bryr sig om det.' }, // steg 16.3.223 (symbolen är en platshållare)
+  gudlos: { namn: 'gudlös', tecken: -1, op: -6, sym: '⛓️', sed: { andlig: -1 }, bryter: { andlig: 1 }, betyder: 'Har vanhelgat det heliga, stötts ut ur tron eller håller sig borta från tron när de andra tror.' },
   suput: { namn: 'suput', tecken: -1, op: -6, sym: '🍺', som: 'en suput', betyder: 'Är ofta full.' },
   lurendrejare: { namn: 'lurendrejare', tecken: -1, op: -20, sym: '🦊', som: 'en lurendrejare', betyder: 'Har lurat någon i ett byte.', dampar: { ge: 0.3 }, beteende: 'Man ger ogärna till en lurendrejare.' },
   hederlig: { namn: 'hederlig handlare', tecken: 1, op: 8, sym: '⚖️', som: 'en hederlig handlare', betyder: 'Ger bra pris i bytena.' },
@@ -217,7 +223,7 @@ const IDEF = {
   yrkeLakekonst: { yrke: 'lakekonst', namn: 'byns bästa läkare', tecken: 1, op: 4, sym: '🌿', sed: { arbete: 1 }, som: 'byns bästa läkare', betyder: 'Är länge tydligt bäst i byn på läkekonsten, och de andra ser hen göra det.' },
   yrkeOdling: { yrke: 'odling', namn: 'byns bästa odlare', tecken: 1, op: 4, sym: '🌳', sed: { arbete: 1 }, som: 'byns bästa odlare', betyder: 'Är länge tydligt bäst i byn på att odla, och de andra ser hen göra det.' },
   yrkeSkotsel: { yrke: 'skotsel', namn: 'byns bästa herde', tecken: 1, op: 4, sym: '🐾', sed: { arbete: 1 }, som: 'byns bästa herde', betyder: 'Är länge tydligt bäst i byn på att sköta djur, och de andra ser hen göra det.' },
-  barsark: { namn: 'bärsärk', tecken: -1, op: -10, sym: '🪓', sed: { krig: 1 }, som: 'en bärsärk', betyder: 'Slogs vidare på den som redan låg eller flydde, eller gick bärsärkagång med ett rusmedel i sig.' },
+  barsark: { namn: 'bärsärk', tecken: -1, op: -10, sym: '🪓', sed: { krig: 1 }, bryter: { krig: -1 }, som: 'en bärsärk', betyder: 'Slogs vidare på den som redan låg eller flydde, eller gick bärsärkagång med ett rusmedel i sig.' },
   // förtroendet i ämbetet (steg 15.4.9, styre.ts): det som går bra och dåligt i en ministers fält (symbolerna är platshållare bland bildstilens tecken)
   duglig: { namn: 'duglig', tecken: 1, op: 5, sym: '🏅', fortroende: 1, betyder: 'Har skött sitt ämbete väl.' },
   oduglig: { namn: 'oduglig', tecken: -1, op: -8, sym: '🤡', fortroende: -1, betyder: 'Har skött sitt ämbete illa.' },
@@ -255,7 +261,8 @@ export function dampning(s: State, p: Person, om: number, val: Dampval) {
 // händelserna: intrycket de ger och hur mycket (vikt), och texten i beviset ({om} = den det gällde, {sak} = saken).
 // `prestation` = man blir imponerad, eller avundsjuk (3.3.2). `bedrift` = en egen bedrift (p.bedrift) och något bildstenen kan
 // berätta om (bildsten.ts, steg 16.3.44): bärsärkagången är en bedrift men ingen prestation man avundas
-interface HandelseDef { i: IntryckTyp; vikt: number; text: string; prestation?: true; bedrift?: true }
+// `sarar` = den det gällde får veta det när ryktet når hen, och relationen till den som gjorde det minns det som något ont (steg 16.3.351)
+interface HandelseDef { i: IntryckTyp; vikt: number; text: string; prestation?: true; bedrift?: true; sarar?: true }
 const HDEF = {
   budbrott: { i: 'valdsam', vikt: 0.2, text: 'bröt mot ett bud som är lag' }, // steg 8.6.12
   rymning: { i: 'valdsam', vikt: 0.3, text: 'slog sönder dörren och rymde ur fängelset' }, // steg 11.12.1
@@ -274,7 +281,7 @@ const HDEF = {
   misshandel: { i: 'valdsam', vikt: 0.5, text: 'misshandlade {om}' },
   drap: { i: 'valdsam', vikt: 1, text: 'slog ihjäl {om}' },
   gava: { i: 'generos', vikt: 0.04, text: 'gav {sak} till {om}' },
-  pratadeIlla: { i: 'skvaller', vikt: 0.08, text: 'pratade illa om {om}' }, // steg 10.8.6
+  pratadeIlla: { i: 'skvaller', vikt: 0.08, text: 'pratade illa om {om}', sarar: true }, // steg 10.8.6
   hjalp: { i: 'hjalpsam', vikt: 0.5, text: 'gav {sak} till {om}, som höll på att dö' },
   tavling: { i: 'skicklig', vikt: 0.3, text: 'vann tävlingen i {sak}', prestation: true, bedrift: true }, // steg 10.7.20
   masterverk: { i: 'skicklig', vikt: 0.4, text: 'gjorde ett mästerverk: {sak}', prestation: true, bedrift: true },
@@ -306,6 +313,7 @@ const HDEF = {
   bad: { i: 'from', vikt: 0.05, text: 'bad och offrade till gudarna' },
   skandade: { i: 'gudlos', vikt: 0.5, text: 'skändade {sak}' },
   prastBrot: { i: 'hycklare', vikt: 0.4, text: 'bröt som präst mot budet {sak}' }, // steg 15.1.127
+  brotBud: { i: 'budbrytare', vikt: 0.25, text: 'bröt mot budet {sak}' }, // steg 16.3.223 (budBrutet i kyrka.ts)
   utstott: { i: 'gudlos', vikt: 0.4, text: 'stöttes ut ur tron' },
   utanTro: { i: 'gudlos', vikt: 0.1, text: 'höll sig borta från tron' }, // steg 12.1.173
   full: { i: 'suput', vikt: 0.15, text: 'var full igen' },
@@ -346,8 +354,9 @@ export const HANDELSER: Record<HandelseTyp, HandelseDef> = HDEF;
 // ett bevis: händelsen, när, vem den gällde (mot, och namnet ifall hen glömts), saken, om man såg det själv (sett) och om det är påhittat
 export interface Bevis { h: HandelseTyp; t: number; mot?: number; motNamn?: string; sak?: string; sett?: true; falsk?: true; falt?: string } // falt: ministerns post (steg 15.4.9)
 // ett intryck om en annan: om = vem (och namnet, som finns kvar när hen glömts), k = intrycket, v = styrka, c = säkerhet,
-// t = senast stärkt, src = av vem man hörde det (saknas = såg det själv), led = led från den som såg det, bev = bevisen
-export interface Intryck { om: number; namn: string; k: IntryckTyp; v: number; c: number; t: number; src?: number; led?: number; bev?: Bevis[] }
+// t = senast stärkt, src = av vem man hörde det (saknas = såg det själv), led = led från den som såg det, bev = bevisen,
+// barn = man hörde det som barn (intryck), och då bleknar det långsammare (glomRykten)
+export interface Intryck { om: number; namn: string; k: IntryckTyp; v: number; c: number; t: number; src?: number; led?: number; bev?: Bevis[]; barn?: true }
 
 export const styrka = (e: Intryck) => e.v * e.c;
 const bevVikt = (b: Bevis) => HANDELSER[b.h].vikt * (b.falsk ? RYKTE.falskVikt : 1);
@@ -383,9 +392,12 @@ function addBevis(e: Intryck, b: Bevis, max = RYKTE.bevMax) {
   if (L.length > max) L.length = max;
 }
 
+// angår intrycket k om personen om den som är p? Det som bara trosfränder bryr sig om kräver samma tro (steg 16.3.223)
+const angar = (s: State, p: Person, om: number, k: IntryckTyp) => !INTRYCK[k].trosfrander || (p.tro !== undefined && byId(s, om)?.tro === p.tro);
+
 // p får (eller stärker) intrycket k om personen om, med styrkan v och säkerheten c
 function intryck(s: State, p: Person, om: Person | { id: number; name: string }, k: IntryckTyp, v: number, c: number, b?: Bevis, src?: number, led = 0, utanOp = false, prestation = false) {
-  if (p.id === om.id) return;
+  if (p.id === om.id || !angar(s, p, om.id, k)) return;
   let e = intryckOm(p, om.id, k);
   const fore = e ? styrka(e) : 0;
   if (e) {
@@ -400,6 +412,7 @@ function intryck(s: State, p: Person, om: Person | { id: number; name: string },
     count(s, 'rykte_intryck');
     intryckKrok[k]?.(s, p, om.id); // det man fått veta om någon, sett eller hört, kan göra mer än relationen (steg 15.1.127)
   }
+  if (led && ageOf(p, s.now) < ALDER.vuxen) e.barn = true; // det man hört som barn sitter kvar längre, också när man hör det igen som vuxen (steg 16.3.349)
   if (b) addBevis(e, b);
   if (!utanOp) relEffekt(s, p, om.id, k, styrka(e) - fore, prestation);
   trim(s, p);
@@ -411,6 +424,15 @@ export function vittnen(s: State, p: Person, offer?: Person) {
   const syn = RYKTE.syn * (1 - RYKTE.synDimma * vaderNu(s).dimma);
   return living(s).filter(q => q !== p && (q === offer || (vaken(q) && Math.hypot(q.x - p.x, q.y - p.y) < syn)));
 }
+// hur stor en gärning är efter byns seder (steg 16.3.350): riktningen i varje sed i intryckets rad (tecknet) gånger byns
+// värde i seden, som ett snitt över sederna i raden. Riktningen är kolumnen sed, och för det dåliga som har den kolumnen bryter:
+// det väger tyngst i en by som håller på det gärningen bryter mot (steg 16.3.422). Ett intryck utan sed väger alltid lika mycket
+export function sedFaktor(s: State, k: IntryckTyp) {
+  const d = INTRYCK[k].bryter ?? INTRYCK[k].sed, L = d ? Object.keys(d) as Sed[] : [];
+  if (!L.length) return 1;
+  const stammer = L.reduce((a, x) => a + Math.sign(d![x]!) * (s.seder.v[x] ?? 0), 0) / L.length;
+  return clamp(1 + RYKTE.sedVikt * stammer, RYKTE.sedMin, RYKTE.sedMax);
+}
 // p gjorde händelsen h mot offer (eller med saken sak): de som såg det får intrycket. Den det gällde har redan fått sin ändring
 // i relationen (utanOp), och en rival eller den med låg empati blir avundsjuk på en prestation. ganger = vikten gånger så mycket
 // kroken för ämbetena (steg 15.4.9, styre.ts): det som händer kan också gälla en ministers fält
@@ -421,9 +443,12 @@ export function handelse(s: State, p: Person, h: HandelseTyp, offer?: Person, sa
   if (offer && !bara) fargKrok.handelse(s, p, h, offer); // offret minns färgen den våldsamme bar (steg 13.3.5)
   const b: Bevis = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}), sett: true };
   count(s, 'rykte_' + h);
+  // den senaste dåliga gärningen av varje slag: lagen som kommer ur den minns den, också när intrycken har bleknat (steg 16.3.326, lagar.ts)
+  if (INTRYCK[d.i].tecken < 0 && (s.senasteBrott?.[h]?.t ?? -Infinity) <= s.now) (s.senasteBrott ??= {})[h] = { t: s.now, text: bevisText(b, p.name), ids: [p.id, ...(offer ? [offer.id] : [])] };
   // en egen bedrift (steg 10.6.1): den största av de senaste blir kvar, och stoltheten över den ger lust att resa en runsten (skrift.ts)
   if (d.bedrift && (!p.bedrift || d.vikt >= HANDELSER[p.bedrift.h].vikt || s.now - p.bedrift.t > RYKTE.bedriftDygn * DAY)) p.bedrift = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}) };
-  for (const q of bara ? [bara] : vittnen(s, p, offer)) intryck(s, q, p, d.i, d.vikt * ganger, q === offer ? RYKTE.offerSaker : RYKTE.sjalvSaker, { ...b }, undefined, 0, q === offer, !!d.prestation);
+  const v = d.vikt * ganger * sedFaktor(s, d.i);
+  for (const q of bara ? [bara] : vittnen(s, p, offer)) intryck(s, q, p, d.i, v, q === offer ? RYKTE.offerSaker : RYKTE.sjalvSaker, { ...b }, undefined, 0, q === offer, !!d.prestation);
   if (offer && d.i === 'valdsam') budTillfalle(s, 'skadad', offer, p); // hämnd är en plikt (budet, steg 8.6.6)
 }
 
@@ -470,10 +495,17 @@ export function skvaller(s: State, a: Person, b: Person, r: Rel, berattelse: boo
   if (!a.intryck?.length) return;
   const chans = (RYKTE.delaBas + stat(a, 'karisma', s.now) / RYKTE.delaDiv + (berattelse ? RYKTE.delaBerattelse : 0)) * (1 + RYKTE.pratOfta * (s.seder.v.prat ?? 0)); // Pratsamhet och Förtegenhet (steg 10.8.6)
   if (rnd(s, 'rykte', a) >= chans) return;
-  const val = a.intryck.filter(e => e.om !== b.id && !(INTRYCK[e.k].tecken < 0 && (skyddar(s, a, e.om) || dodTiger(s, a, e.om))));
+  const val = a.intryck.filter(e => e.om !== b.id && angar(s, b, e.om, e.k) && !(INTRYCK[e.k].tecken < 0 && (skyddar(s, a, e.om) || dodTiger(s, a, e.om))));
   if (!val.length) return;
   const e = pickViktat(s, val, val.map(x => styrka(x) * (INTRYCK[x.k].tecken < 0 ? RYKTE.delaNeg : 1) * tystFaktor(s, a, x.om) * kandVikt(s, x.om)), 'rykte', a); // påbudet om tystnad (steg 10.4.10)
+  berattaMinne(s, a, b, e, r);
+}
+// a berättar om e för b, i ett samtal eller som präst (prastMinns): handlar det om en död påminns den som redan minns hen,
+// med de händelser a själv bär (steg 16.3.347 och 16.3.423). Den som inte mindes får bara berättelsen
+function berattaMinne(s: State, a: Person, b: Person, e: Intryck, r: Rel) {
+  const mindes = !!intryckOm(b, e.om);
   beratta(s, a, b, e, r);
+  if (mindes) paminn(s, b, e.om, e.bev);
 }
 // a berättar om intrycket e för b: b blir mindre säker, och a överdriver efter vad hen tycker om personen
 // gärningen som a berättar den: överdriften efter vad a tycker om personen, plus slumpen, båda gånger g (formens tal på en scen,
@@ -487,11 +519,15 @@ export function scenVersion(s: State, a: Person, e: Intryck, g = 1, b?: Person) 
 // vFast = versionen från en scen (steg 10.4.11), samma för alla som lyssnar: en mindre version drar den som bara hört minnet
 // förut scenNed av vägen ner
 export function beratta(s: State, a: Person, b: Person, e: Intryck, r: Rel, vFast?: number) {
+  if (!angar(s, b, e.om, e.k)) return; // det säger b inget
   const d = INTRYCK[e.k], ex = e.bev?.[0];
   const v = vFast ?? scenVersion(s, a, e), c = e.c * troPa(s, b, a, r) * RYKTE.led;
   count(s, 'rykte_berattat');
   delade('rykte', 'i_' + e.k, e.namn); // samtalets ämne (steg 3.9.5)
   if (d.tecken < 0 && vFast === undefined) pratadeIlla(s, a, b, e); // skvallerbyttan (steg 10.8.6); inte det som framförs på en scen
+  // b får höra vad någon sagt om hen själv (steg 16.3.351), också när hen redan har sett hurdan den personen är
+  const den = byId(s, e.om);
+  if (den && alive(den)) for (const x of e.bev ?? []) if (HANDELSER[x.h].sarar && x.mot === b.id && !x.falsk) minnsFortal(s, den, b, x.t);
   // påhittat om b själv, eller om något b var med om: b vet bättre (steg 3.3.3)
   if (ex?.falsk && ex.mot === b.id) { ertappad(s, b, a, e, 'logn'); lognOmLedaren(s, b, a, e.om); if (e.om === b.id) upplev(s, b, 'lognOmMig', a.name); return; } // fulspelet (steg 10.8.7); en lögn om en själv drar mot Förtegenhet (steg 15.1.159)
   const egen = intryckOm(b, e.om, e.k);
@@ -517,13 +553,24 @@ function pratadeIlla(s: State, a: Person, b: Person, e: Intryck) {
   const v = HANDELSER.pratadeIlla.vikt * (1 - (s.seder.v.prat ?? 0));
   if (v > 0) intryck(s, b, a, 'skvaller', v, 1, { h: 'pratadeIlla', t: s.now, mot: e.om, motNamn: e.namn, sett: true });
 }
+// Elakt prat och lögner gör försoningen svårare när den drabbade får veta det (steg 16.3.351): relationen räknar det som något ont
+// (minns.illa, som samtal.ts drar av för). Samma prat, av samma person vid samma tid, räknas en gång, vem som än berättar det
+function minnsFortal(s: State, av: Person, drabbad: Person, t: number) {
+  const m = (getRel(s, av, drabbad).minns ??= {}), hort = (m.fortal ??= [[], []])[av.id < drabbad.id ? 0 : 1];
+  if (hort.includes(t)) return;
+  hort.push(t);
+  m.illa = (m.illa ?? 0) + 1;
+}
 // b märker att a ljög eller överdrev om personen i e
 function ertappad(s: State, b: Person, a: Person, e: Intryck, h: 'logn' | 'overdrev') {
   const r = getRel(s, a, b);
   r.op = clamp(r.op - RYKTE.ertappaOp, -100, 100);
   intryck(s, b, a, 'logn', HANDELSER[h].vikt, 1, { h, t: s.now, mot: e.om, motNamn: e.namn, sett: true }, undefined, 0, true);
   count(s, 'rykte_' + h);
-  if (h === 'logn') tanke(b, 'ljugerOm', s.now, { namn: a.name, v: RYKTE.lognTanke, tid: RYKTE.lognTankeTim * HOUR });
+  if (h === 'logn') {
+    tanke(b, 'ljugerOm', s.now, { namn: a.name, v: RYKTE.lognTanke, tid: RYKTE.lognTankeTim * HOUR });
+    minnsFortal(s, a, b, e.bev![0].t); // steg 16.3.351
+  }
 }
 
 // skitsnack (utbrott av grad 2, humor.ts): den som mår dåligt hittar på något om den hen ogillar mest och berättar det för
@@ -625,6 +672,13 @@ export function ryktbarhet(s: State, om: number) {
   a += prydnadAnseende(s, om);
   return { r, a };
 }
+// de levande som bär minnet av personen: de som har ett intryck av hen, den med starkast minne först. Samma intryck som
+// ryktbarheten räknar, här per person (helgonet i fliken Tro, steg 16.3.327)
+export function minnsAv(s: State, om: number) {
+  const ut: { p: Person; v: number }[] = [];
+  for (const p of living(s)) { const e = (p.intryck ?? []).filter(x => x.om === om); if (e.length) ut.push({ p, v: e.reduce((n, x) => n + vikt(x), 0) }); }
+  return ut.sort((x, y) => y.v - x.v || x.p.id - y.p.id);
+}
 // arvet (steg 10.8.5): en del av det byn tycker om mor och far, de intryck av föräldern som har en händelse bakom sig (bevis),
 // också när föräldern är död. Delen är RYKTE.arv × (1 + seden Härkomst och Förtjänst): hälften vid full Härkomst, inget vid
 // full Förtjänst. Ett led; inget sparas, så arvet bleknar med förälderns rykte
@@ -672,7 +726,7 @@ export function rykteDod(s: State, p: Person) {
     if (r >= RYKTE.legend) { p.fame.push(a >= 0 ? 'Blev en legend i byn' : 'Blev ökänd'); personHand(s, p, 'titel', a >= 0 ? 'Blev en legend i byn.' : 'Blev ökänd.', a >= 0 ? 'gott' : 'ont'); }
   }
 }
-// en gång i timmen: intrycken bleknar, de allvarliga långsammare, och minnet av en död långsammare ju ryktbarare hen var.
+// en gång i timmen: intrycken bleknar, de allvarliga och det man hört som barn långsammare, och minnet av en död långsammare ju ryktbarare hen var.
 // De dödas egna intryck försvinner med dem
 export function glomRykten(s: State, hours: number) {
   const rykt = new Map<number, number>();
@@ -691,6 +745,7 @@ export function glomRykten(s: State, hours: number) {
       const q = byId(s, e.om), dod = !q || !alive(q);
       if (INTRYCK[e.k].vardag) { if (dod) return false; return e.t >= s.now - hours * HOUR || styrka(e) >= RYKTE.glomGrans; } // det som ses nu glöms inte
       let t = tau * ((e.bev?.[0] && HANDELSER[e.bev[0].h].vikt >= RYKTE.tungVikt) ? RYKTE.glomTung : 1);
+      if (e.barn) t *= RYKTE.barnGlom; // hört som barn (steg 16.3.349)
       if (dod) t *= RYKTE.dodGlom + rOf(e.om) / RYKTE.dodRykte;
       if (dod && q && isKin(p, q)) t *= RYKTE.dodSlakt;
       if (dod && avbildad.has(e.om)) t *= RYKTE.konstGlom;
@@ -719,7 +774,7 @@ export function prastMinns(s: State, pr: Person, med: Person[]) {
   const val = (pr.intryck ?? []).filter(e => { const q = byId(s, e.om); return e.om !== pr.id && (!q || !alive(q)) && !(tiger && INTRYCK[e.k].tecken < 0); });
   if (!val.length) return;
   const e = pickViktat(s, val, val.map(x => styrka(x) * (INTRYCK[x.k].tecken < 0 ? RYKTE.delaNeg : 1) * tystFaktor(s, pr, x.om) * kandVikt(s, x.om)), 'rykte', pr); // samma vikter som skvallret
-  for (const q of med) if (q !== pr && q.id !== e.om) beratta(s, pr, q, e, getRel(s, pr, q));
+  for (const q of med) if (q !== pr && q.id !== e.om) berattaMinne(s, pr, q, e, getRel(s, pr, q));
   count(s, INTRYCK[e.k].tecken < 0 ? 'prastVarnar' : 'prastMinns');
 }
 // en påminnelse om en död (steg 10.4.8): minnet bleknar långsammare en tid (RYKTE.paminnGlom). Gravtexten, runstenen och boken använder den med 10.6.15
@@ -728,19 +783,20 @@ export function lasIntryck(s: State, q: Person, om: { id: number; namn: string }
   const d = HANDELSER[b.h];
   intryck(s, q, { id: om.id, name: om.namn }, d.i, d.vikt * del, RYKTE.sjalvSaker, { ...b, sett: undefined } as Bevis, src, 1, false, !!d.prestation);
 }
-// Minnets detaljer (steg 10.6.15): påminnelsen gör också minnet säkrare, mer ju längre sedan förra påminnelsen, och lägger tillbaka
-// en händelse som påminnelsen själv bär (bev: runstenens, bokens, gravtextens, kvädets) när minnet är starkt nog att rymma den
+// Minnets detaljer (steg 10.6.15): påminnelsen höjer också säkerheten med en del av det som fattas (RYKTE.paminn), mer ju längre sedan förra påminnelsen,
+// och lägger tillbaka en händelse som påminnelsen själv bär (bev: runstenens, bokens, gravtextens, kvädets, samtalets, prästens) när minnet är starkt
+// nog att rymma den. En händelse som p själv ska ha varit med om men vet är påhittad kommer inte tillbaka
 export function paminn(s: State, p: Person, vem: number, bev?: Bevis[]) {
   const q = byId(s, vem);
   if (q && alive(q)) return;
   const forra = p.paminnd?.[vem];
   (p.paminnd ??= {})[vem] = s.now;
-  const stark = RYKTE.paminnStark * Math.min(1, forra === undefined ? 1 : (s.now - forra) / (RYKTE.paminnDygn * DAY));
+  const del = RYKTE.paminn * Math.min(1, forra === undefined ? 1 : (s.now - forra) / (RYKTE.paminnDygn * DAY));
   for (const e of p.intryck ?? []) {
     if (e.om !== vem) continue;
-    e.c = Math.min(1, e.c + stark);
+    e.c += (1 - e.c) * del;
     for (const b of bev ?? []) {
-      if (HANDELSER[b.h].i !== e.k || e.bev?.some(x => x.h === b.h && x.t === b.t) || (e.bev?.length ?? 0) >= detaljer(e)) continue;
+      if (HANDELSER[b.h].i !== e.k || (b.falsk && b.mot === p.id) || e.bev?.some(x => x.h === b.h && x.t === b.t) || (e.bev?.length ?? 0) >= detaljer(e)) continue;
       (e.bev ??= []).push({ ...b, sett: undefined } as Bevis);
       count(s, 'detaljTillbaka');
     }

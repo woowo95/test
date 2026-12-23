@@ -147,9 +147,11 @@ function saknas(s: State, p: Person, av: Record<string, number>) {
 // när uppgiften väljs: det som hämtas direkt (Hamtas.direkt) hämtas genast, så att platsen (tk.site) kan flytta medan hen går (steg 15.1.189)
 export const hamtaDirekt = (s: State, p: Person, tk: Task) => { if (hamtasFor(tk.act)?.direkt) hamtaForst(s, p, tk); };
 // framme vid arbetet: ligger materialet inte inom räckhåll går hen först till förrådet. Svarar true när hen gick dit
-export const hamtaForst = (s: State, p: Person, tk: Task) => iHelaForradet(() => hamtaForstNu(s, p, tk), tk.site ? undefined : p); // det som redan bars hit räknas
-function hamtaForstNu(s: State, p: Person, tk: Task) {
-  if (tk.site || tk.hamtad && !tk.vanda) return false;
+export const hamtaForst = (s: State, p: Person, tk: Task, mer = false) => iHelaForradet(() => hamtaForstNu(s, p, tk, mer), tk.site ? undefined : p); // det som redan bars hit räknas
+// mer = arbetet har fått sitt och behöver mer av det som tagit slut (tändmaterialet): det hen bär behålls och räknas
+// också på vägen (tk.hamtad står kvar, som när hen går till nästa stack i hamtat)
+function hamtaForstNu(s: State, p: Person, tk: Task, mer: boolean) {
+  if (tk.site || tk.hamtad && !tk.vanda && !mer) return false;
   // och veden till stationens eld, när arbetet görs vid en station med eld (stationseld.ts, steg 11.1.75)
   const av0 = hamtasFor(tk.act)?.av(s, p, tk), ved = eldaVed(s, p, tk), br = ved > 0 ? eldBransle(s, p, tk) : 'ved', av = ved > 0 ? { ...av0, [br]: (av0?.[br] ?? 0) + ved } : av0; // ässjans kol (steg 12.2.4)
   if (!av) { if (tk.vanda) laggVid(s, p, tk); return false; }

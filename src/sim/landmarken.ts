@@ -16,9 +16,12 @@
 import { hash3 } from './slump';
 import { FLOD_NEDRE, FLOD_OVRE, Fardsatt, MARK_IDS, MarkDef, MarkId, VARLD, VARLDMARK, VarldMark } from './varldmark';
 import { Varlden } from './varlden';
+import type { PlatsRestId } from './vacktrester';
 import { NAMNSLAG, varldNamn } from './varldnamn';
 import { laggIKo, varldRakna } from './varldslag';
 
+// det som läggs ut på platsens lilla karta (steg 16.3.365): en rad per slag i PLATSKARTOR (vacktrester.ts)
+export type PlatsKarta = 'ruin' | 'vagnar' | 'hog' | 'lager' | 'sten' | 'eldstad' | 'innehall';
 export interface LandmarkDef {
   namn: string;
   tecken: string; // tecknet på världskartan (ritas i steg 11.2.16)
@@ -30,7 +33,8 @@ export interface LandmarkDef {
   kostnad?: Partial<Record<MarkId, number>>; // kostnaden att gå på marken, utan att fler färdsätt kommer fram (spången)
   hemlig?: true; // syns inte på världskartan förrän byn har ett rykte om den (ort.ts, steg 11.4.7)
   folk?: true; // en plats med folk (en by, ett läger): inte känd i närområdet, byn får veta om den genom någon (ort.ts, steg 11.4.2)
-  karta?: true; // sällskapet som kommer fram går in på en liten karta för platsen (kartreceptet plats, vacktplats.ts, steg 11.13.25)
+  karta?: PlatsKarta; // sällskapet som kommer fram går in på en liten karta för platsen (kartreceptet plats, vacktplats.ts, steg 11.13.25), och det här läggs ut på den (PLATSKARTOR i vacktrester.ts)
+  sten?: PlatsRestId; // stenen vid mitten av den lilla kartan (karta: 'sten')
   strand?: true; // platsen ligger på ena stranden: den som har den som mål vadar inte (rutKostnad, steg 16.1.118)
   tathet?: number; // chansen per landruta att platsen finns när världen skapas (placering.ts, steg 11.2.14); utan: den uppstår i spelet
 }
@@ -38,19 +42,19 @@ const LAND: readonly MarkId[] = ['slatt', 'skog', 'tat', 'myr', 'berg'];
 export const LANDMARKEN = {
   by: { namn: 'By', tecken: 'hus', mark: ['slatt', 'skog'], avst: 1, folk: true, strand: true }, // inte på en annan bys karta; hur nära grannen ligger säger ingen regel
   handelslager: { namn: 'Handelsläger', tecken: 'talt', mark: ['slatt', 'skog'], avst: 4, tillfallig: true, folk: true, strand: true },
-  rovarlager: { namn: 'Rövarläger', tecken: 'eldstad', mark: ['skog', 'tat', 'berg'], avst: 4, tillfallig: true, folk: true, karta: true },
+  rovarlager: { namn: 'Rövarläger', tecken: 'eldstad', mark: ['skog', 'tat', 'berg'], avst: 4, tillfallig: true, folk: true, karta: 'lager' },
   utpost: { namn: 'Utpost', tecken: 'torn', mark: ['slatt', 'skog', 'berg'], avst: 3, folk: true, strand: true },
-  ruin: { namn: 'Ruin', tecken: 'ruin', mark: LAND, avst: 3, karta: true },
-  helig: { namn: 'Helig plats', tecken: 'sten', mark: LAND, avst: 3, tathet: 0.004, karta: true },
-  gravhog: { namn: 'Gravhög', tecken: 'hog', mark: ['slatt', 'skog'], avst: 2, tathet: 0.005, karta: true },
-  runsten: { namn: 'Runsten', tecken: 'runsten', mark: ['slatt', 'skog'], avst: 2, tathet: 0.003, karta: true },
-  fyndplats: { namn: 'Fyndplats', tecken: 'kors', mark: LAND, avst: 2, tillfallig: true, tathet: 0.004, karta: true },
-  karavanrest: { namn: 'Karavanrest', tecken: 'vagn', mark: LAND, avst: 1, tillfallig: true, karta: true },
-  gomma: { namn: 'Gömma', tecken: 'packning', mark: LAND, avst: 1, tillfallig: true, hemlig: true, karta: true },
+  ruin: { namn: 'Ruin', tecken: 'ruin', mark: LAND, avst: 3, karta: 'ruin' },
+  helig: { namn: 'Helig plats', tecken: 'sten', mark: LAND, avst: 3, tathet: 0.004, karta: 'sten', sten: 'helig' },
+  gravhog: { namn: 'Gravhög', tecken: 'hog', mark: ['slatt', 'skog'], avst: 2, tathet: 0.005, karta: 'hog' },
+  runsten: { namn: 'Runsten', tecken: 'runsten', mark: ['slatt', 'skog'], avst: 2, tathet: 0.003, karta: 'sten', sten: 'runsten' },
+  fyndplats: { namn: 'Fyndplats', tecken: 'kors', mark: LAND, avst: 2, tillfallig: true, tathet: 0.004, karta: 'innehall' },
+  karavanrest: { namn: 'Karavanrest', tecken: 'vagn', mark: LAND, avst: 1, tillfallig: true, karta: 'vagnar' },
+  gomma: { namn: 'Gömma', tecken: 'packning', mark: LAND, avst: 1, tillfallig: true, hemlig: true, karta: 'innehall' },
   bro: { namn: 'Bro', tecken: 'bro', mark: ['slatt', 'skog', 'tat', 'myr'], avst: 1, flodFri: true },
   spang: { namn: 'Spång', tecken: 'spang', mark: ['myr'], avst: 1, kostnad: { myr: 1 } },
   passage: { namn: 'Röjd passage', tecken: 'stubbe', mark: ['tat'], avst: 1, blir: { tat: 'skog' } },
-  rastplats: { namn: 'Rastplats', tecken: 'eld', mark: ['slatt', 'skog'], avst: 2, tathet: 0.003, karta: true },
+  rastplats: { namn: 'Rastplats', tecken: 'eld', mark: ['slatt', 'skog'], avst: 2, tathet: 0.003, karta: 'eldstad' },
   silvergruva: { namn: 'Silvergruva', tecken: 'gruva', mark: ['berg'], avst: 3 }, // läggs ut av laggGruvor (gruva.ts, steg 11.10.1)
   jarngruva: { namn: 'Järngruva', tecken: 'jarngruva', mark: ['berg'], avst: 3 }, // läggs ut av laggJarngruvor (gruva.ts, steg 12.2.13)
 } as const satisfies Record<string, LandmarkDef>;

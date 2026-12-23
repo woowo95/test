@@ -17,6 +17,8 @@ export const teknik: Flik = {
     if (tn) { tekSel = tekSel === tn.dataset.tek ? undefined : tn.dataset.tek; rulla = !!tekSel; return true; }
     return false;
   },
+  valNu: () => tekSel,
+  valSatt(v) { tekSel = v as string | undefined; },
 };
 
 function tekHtml() {
@@ -87,7 +89,7 @@ export function tekInfo(ppl: Person[], id: string | undefined, rullaHit = false)
   return `<div class="tinfo"${rullaHit ? ' data-rulla' : ''}><div class="tektop">${iconImg(t.id, 24)}<b>${esc(t.namn)}</b>${r.length ? `<span class="tmat" title="${esc(rtext)}">${mat}</span>` : ''}</div>
     <p class="small"><b>${esc(larsText(t))}</b></p>
     <p class="small">${esc(t.text)} ${esc(t.effekt)}</p>
-    <p class="small muted">${t.forsok ? `Den som är skicklig i ${esc(SKILL_ORD[t.forsok.skill])} kan pröva sig fram till det vid ${esc(t.forsok.vid.length ? lista([...new Set(t.forsok.vid.map(k => stationDef(k)?.namn.toLowerCase() ?? k))], 'eller') : 'elden')}${esc(krav)}${finns ? `, när det finns ${esc(finns)} i byn` : ''}. Varje försök tar en sak av materialet.` : t.upptack.map((u, i) => u.slag === 'antal' ? `När byn har ${esc(u.text.replace('{n}', fmtN(u.antal)))} kan den som ${t.krav.length ? `kan ${esc(lista(t.krav.map(k => TEK[k].namn.toLowerCase())))}` : 'är gammal nog'} komma på det${finns ? `, när det finns ${esc(finns)} i byn` : ''}.` : `Den som ${esc(satt[i])} kan komma på det${esc(krav)}${finns ? `, när det finns ${esc(finns)} i byn` : ''}.`).join(' ')}</p>
+    <p class="small muted">${t.forsok ? `Den som är skicklig i ${esc(SKILL_ORD[t.forsok.skill])} kan pröva sig fram till det vid ${esc(t.forsok.vid.length ? lista([...new Set(t.forsok.vid.map(k => stationDef(k)?.namn.toLowerCase() ?? k))], 'eller') : 'elden')}${esc(krav)}${finns ? `, när det finns ${esc(finns)} i byn. Varje försök tar en sak av materialet` : ''}.` : t.upptack.map((u, i) => u.slag === 'antal' ? `När byn har ${esc(u.text.replace('{n}', fmtN(u.antal)))} kan den som ${t.krav.length ? `kan ${esc(lista(t.krav.map(k => TEK[k].namn.toLowerCase())))}` : 'är gammal nog'} komma på det${finns ? `, när det finns ${esc(finns)} i byn` : ''}.` : `Den som ${esc(satt[i])} kan komma på det${esc(krav)}${finns ? `, när det finns ${esc(finns)} i byn` : ''}.`).join(' ')}</p>
     ${kan.length ? `<p class="kan">${kan.map(pLink).join(', ')}</p>` : '<p class="muted small">Ingen kan det.</p>'}${kan.length === 1 ? `<p class="small varn">⚠ Bara ${esc(kan[0].name)} kan det.</p>` : ''}
     ${pa.length ? `<div class="tank">${pa.map(p => `${pLink(p)}${bar(p.tek![t.id], 'skill')}<small>${Math.round(p.tek![t.id] * 100)} %</small>${p.lar?.tek === t.id ? `<small class="muted">lärling hos ${esc(namnAv(ppl, p.lar.av))}</small>` : p.halvminne?.includes(t.id) ? '<small class="muted" title="Halvminne: hen var lärling men miste sin mästare innan hen lärt sig klart. Det hen hann lära sig gör det lättare att komma på det igen eller att lära sig klart hos en annan mästare">halvminne</small>' : ''}`).join('')}</div>` : ''}</div>`;
 }

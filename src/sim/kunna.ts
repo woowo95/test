@@ -39,8 +39,8 @@ export function utanFardighet(acts: Record<string, ActDef> = ACTS, gors: Record<
   const ut: string[] = [];
   for (const a in acts) {
     const d = acts[a], ks = gors[a] ?? [];
-    // en handling med yrke övar sin färdighet (steg 15.1.145), utom rollerna som räknas i timmar (dygn: vila, berätta, vakta) och eldens arbeten
-    if (d.yrke && !d.fardighet && !d.arbete && !d.hantverk && !d.dygn && d.slag !== 'elda' && !d.barBara) { ut.push(`${a}: yrket ${d.yrke} utan färdighet`); continue; }
+    // en handling med yrke övar sin färdighet (steg 15.1.145), i sin tid eller vid sidan av (ovar), utom rollerna som räknas i timmar (dygn: vila, berätta, vakta), eldens arbeten, det som bara bärs (barBara) och arbetena som räknar sin egen tid (egenTid)
+    if (d.yrke && !d.fardighet && !d.arbete && !d.hantverk && !d.dygn && !d.ovar && d.slag !== 'elda' && !d.barBara && !d.egenTid) { ut.push(`${a}: yrket ${d.yrke} utan färdighet`); continue; }
     if (!gorNagot(d, ks)) continue; // gör inget
     const sk = d.fardighet ?? d.arbete ?? 'hantverk';
     if (!(SKILLS as readonly string[]).includes(sk)) ut.push(`${a}: färdigheten ${sk} finns inte`);

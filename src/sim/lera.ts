@@ -37,8 +37,9 @@ function sokLera(s: State) {
   }
   return bast;
 }
-// så mycket lera turen t ger: platsens rikedom, benspaden och arbetstiden (också för en tur som pågår, paVagDel i projekt.ts)
-export const leraTur = (s: State, t: Task) => Math.max(1, Math.floor(LERA.perTur * Math.min(1, richness(s, 'lera', t.tx, t.ty) / LERA.rikFull) * (t.tool === 'benspade' ? LERA.spade : 1) * ((t.arbTid ?? LERA.min * 60000) / (LERA.max * 60000)) + 1e-9));
+// så mycket lera turen t ger: platsens rikedom, benspaden och arbetstiden (också för en tur som pågår, paVagDel i projekt.ts).
+// flit: den som har en rival i yrket gräver lika mycket på kortare tid (rivalFlit)
+export const leraTur = (s: State, t: Task, flit = 1) => Math.max(1, Math.floor(LERA.perTur * Math.min(1, richness(s, 'lera', t.tx, t.ty) / LERA.rikFull) * (t.tool === 'benspade' ? LERA.spade : 1) * ((t.arbTid ? t.arbTid * flit : LERA.min * 60000) / (LERA.max * 60000)) + 1e-9));
 // turen är klar: leran tas ur platsen och läggs i en hög där den grävdes
 export function leraGravd(s: State, p: Person, t: Task) {
   const n = leraTur(s, t);

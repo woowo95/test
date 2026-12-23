@@ -4,65 +4,21 @@
  "h": 7,
  "rader": [
   ".QQQQQQQQ.",
-  "QTTTSTTSSQ",
-  "QTSRTSSRSQ",
-  "QTSRSTSRSQ",
-  "QSSTSSSStQ",
-  "QRRRRRRRsQ",
+  "QTSSSSSSRQ",
+  "QSTTSTTTRQ",
+  "QSTTTSTTRQ",
+  "QSRRRRRRRQ",
+  "QRRRRRRRRQ",
   ".QQQQQQQQ."
  ],
  "ritad": 3,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "n": "#474138",
-  "s": "#742a01",
-  "t": "#a14808",
-  "r": "#521100"
+  "S": "#61767a",
+  "R": "#3e5156"
  },
- "versioner": [
-  {
-   "ide": "Liggande längs, klassisk trapetstacka: ett avlångt block 10 punkter brett och 6 högt. Den platta ovansidan ses ovanifrån som en rektangel på cirka 8×3 punkter i skiffer2 med korn av skiffer3 och ger en enda glanspunkt i skiffer3 uppe till vänster. Under den syns den sneda framsidan som ett band på 2 punkter i skiffer1, som blir bredare nedåt så att silhuetten blir en spegelsymmetrisk trapets; de korta sneda gavlarna är 1 punkt breda, den vänstra i skiffer2 och den högra i skiffer1, och hela konturen är skiffer0 utan någon rost eller röd ton.",
-   "rader": [
-    "..QQQQQQ..",
-    ".QTSSSSSQ.",
-    ".QSSSTSSQ.",
-    "QSSTSSSSRQ",
-    "QSRRSRRRRQ",
-    "QSRRRRRSRQ",
-    "QQQQQQQQQQ"
-   ],
-   "om": "Järntacka liggande längs, 10×7 punkter. Den platta ovansidan (tre rader) är skiffer2 med glest korn av skiffer3 och en glanspunkt uppe till vänster. Den vänstra gaveln är skiffer2 och den högra skiffer1. Den sneda framsidan är ett band på två rader i skiffer1 med några punkter skiffer2 till vänster och mörknar mot skiffer0 nere till höger. Hela konturen är skiffer0 och har avfasade hörn, så att silhuetten blir spegelsymmetrisk. Bilden har ingen rost och ingen röd ton. Granskningen: Ritningen var en rak rektangel och ingen trapets, och den var inte spegelsymmetrisk: rad 5 slutade med QQ på höger sida men inte på vänster. Silhuetten är nu en symmetrisk trapetstacka som blir bredare nedåt (6, 8, 8, 10, 10, 10 och 10 punkter). Ovansidan är en platt yta ovanifrån i skiffer2 med korn av skiffer3 och en tydlig glanspunkt uppe till vänster. Jag tog bort den skiffer1-kolumn som skar genom ovansidan till höger. Framsidan är ett band på 2 rader i skiffer1 med lite korn av skiffer2. Den vänstra gaveln är skiffer2 och den högra skiffer1. Konturen är skiffer0 runt om, utan rost. Tackan är 10 × 7 punkter och fyller rutan, och den grå tonen syns tydligt mot det olivgröna gräset."
-  },
-  {
-   "ide": "Liggande tvärs med gaveln mot betraktaren: en kortare och högre tacka, cirka 7 punkter bred och 7 hög. Ovansidan är en smal, lodrätt utdragen rektangel på cirka 5×4 punkter i skiffer2 och skiffer3, som ses ovanifrån och visar tackans längd bakåt. Framför den sitter gaveln som en spegelsymmetrisk trapets på 2–3 punkter i skiffer1, smalast upptill och bredast nedtill; de sneda långsidorna syns som 1 punkt breda ränder, ljusare till vänster och mörkare till höger, med kontur i skiffer0 runt allt.",
-   "rader": [
-    ".QQQQQQQ.",
-    "QSTTTSTRQ",
-    "QSTTSTSRQ",
-    "QSTSTSSRQ",
-    "QSRRRRRRQ",
-    "QRRRRRRRQ",
-    ".QQQQQQQ."
-   ],
-   "om": "Järntackan ligger tvärs med gaveln mot betraktaren, 9×7 punkter. Ovansidan är en platt rektangel på 5×3 punkter i skiffer3 och skiffer2, ljusast uppe till vänster, och den visar tackans längd bakåt. De sneda långsidorna syns som 1 punkt breda ränder: skiffer2 till vänster och skiffer1 till höger. Framför ovansidan sitter gaveln i skiffer1, två rader som blir bredare nedåt (5 punkter upptill, 7 nedtill), med skiffer0 i nedre högra hörnet. Hela tackan har kontur i skiffer0. Formen är spegelsymmetrisk och bara ljuset skiljer sidorna åt. Det finns ingen rost och inget rött någonstans. Granskningen: Storleken (9 × 7 punkter) håller sig inom 10 × 7 och står rimligt mot kolonisten på 14 × 20. Vinkeln snett uppifrån stämmer: ovansidan i skiffer2–3 ses ovanifrån och gaveln i skiffer1 sitter framför. Skifferkonturen och den grå tonen skiljer den tydligt från gräset. Jag rättade en sak: näst nedersta raden hade konturen indragen en punkt i högerkanten (QRRRRRRQQ), så att gavelns nederkant blev sned och silhuetten osymmetrisk. Den är nu QRRRRRRRQ. Då är formen spegelsymmetrisk, och gaveln bildar en trapets som är smalast upptill, där den vänstra ljusa sidoranden i skiffer2 tar en punkt, och bredast nedtill. Bara ljuset skiljer sidorna åt: ljusare rand till vänster, mörkare till höger. Inget annat behövde ändras."
-  },
-  {
-   "ide": "Låg och bred tacka sedd nästan rakt uppifrån, så att alla fyra sneda sidor syns som en ram: ytterformen är en rektangel på 10×6 punkter med avfasade hörn. Mitt i ligger den platta ovansidan som en inre rektangel på cirka 6×2 punkter i skiffer3 och skiffer2. Runt den går de sneda sidorna som ett 1–2 punkter brett band: den övre och den vänstra sidan i skiffer2, den högra och den nedre (framkanten, 2 punkter) i skiffer1, så att formen är spegelsymmetrisk och bara ljuset skiljer sidorna åt; konturen är skiffer0 och ingenting är rött.",
-   "rader": [
-    ".QQQQQQQQ.",
-    "QTSSSSSSRQ",
-    "QSTTSTTTRQ",
-    "QSTTTSTTRQ",
-    "QSRRRRRRRQ",
-    "QRRRRRRRRQ",
-    ".QQQQQQQQ."
-   ],
-   "om": "Järntacka i Björns idé: låg och bred, sedd nästan rakt uppifrån, 10×7 punkter. Ytterformen har avfasade hörn och kontur i skiffer0. Den platta ovansidan är 6×2 punkter i skiffer3 med korn av skiffer2. Runt den går de sneda sidorna: den övre och den vänstra i skiffer2, med ljusare skiffer3 uppe till vänster, och den högra i skiffer1. Framkanten är ett band på 2 punkter i skiffer1. Formen är spegelsymmetrisk och ingenting är rött eller rostigt. Granskningen: Storleken (10×7), den avfasade ytterformen, skifferkonturen och vinkeln nästan rakt uppifrån stämmer mot idén och mot kolonisten. Den grå tackan med mörk kontur syns bra mot det olivgröna gräset, och ingenting är rött. Tre rättelser: 1) Den övre sneda sidan (rad 1) var spräcklig av skiffer3, så den flöt ihop med ovansidan. Nu är den skiffer2 med en enda ljus punkt i det övre vänstra hörnet, och ramen runt ovansidan går att läsa. 2) I framkanten (rad 4) satt en ensam ljus prick av skiffer2 mitt i skiffer1. Den är borta, så framkanten är ett rent mörkt band på två punkter, bara med skiffer2 kvar längst till vänster där den vänstra sneda sidan möter den. 3) Kornet på ovansidan (6×2 punkter, skiffer3 och skiffer2) är jämnare fördelat, utan skiffer2-punkter staplade i samma kolumn. Formen är spegelsymmetrisk; bara ljuset skiljer sidorna åt."
-  }
- ],
- "kommentar": "nya versioner: varför är allt järn rött i kanten? ta bort det. Gör en tacka som ser ut som en vanlig tacka, så som de brukar vara formade i modern tid"
+ "om": "Järntacka i Björns idé: låg och bred, sedd nästan rakt uppifrån, 10×7 punkter. Ytterformen har avfasade hörn och kontur i skiffer0. Den platta ovansidan är 6×2 punkter i skiffer3 med korn av skiffer2. Runt den går de sneda sidorna: den övre och den vänstra i skiffer2, med ljusare skiffer3 uppe till vänster, och den högra i skiffer1. Framkanten är ett band på 2 punkter i skiffer1. Formen är spegelsymmetrisk och ingenting är rött eller rostigt. Granskningen: Storleken (10×7), den avfasade ytterformen, skifferkonturen och vinkeln nästan rakt uppifrån stämmer mot idén och mot kolonisten. Den grå tackan med mörk kontur syns bra mot det olivgröna gräset, och ingenting är rött. Tre rättelser: 1) Den övre sneda sidan (rad 1) var spräcklig av skiffer3, så den flöt ihop med ovansidan. Nu är den skiffer2 med en enda ljus punkt i det övre vänstra hörnet, och ramen runt ovansidan går att läsa. 2) I framkanten (rad 4) satt en ensam ljus prick av skiffer2 mitt i skiffer1. Den är borta, så framkanten är ett rent mörkt band på två punkter, bara med skiffer2 kvar längst till vänster där den vänstra sneda sidan möter den. 3) Kornet på ovansidan (6×2 punkter, skiffer3 och skiffer2) är jämnare fördelat, utan skiffer2-punkter staplade i samma kolumn. Formen är spegelsymmetrisk; bara ljuset skiljer sidorna åt.",
+ "vald": 3
 }

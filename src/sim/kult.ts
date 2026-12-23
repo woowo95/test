@@ -1,14 +1,14 @@
-import { gen } from './ord';
-// Bönen, de heliga platserna, ritualerna, prästen och profeten (system 8.5). Tre register: BONER (en rad per sorts bön), HELIGA_PLATSER (en rad
-// per sort) och RITUALER (en rad per ritual). Graven och kroppen står i kvarlevor.ts, tron i religion.ts. Bön och offer påverkar nästan bara
+import { gen, liten, personFalt } from './ord';
+// Bönen, de heliga platserna, ritualerna, prästen och profeten (system 8.5). Fyra register: BONER (en rad per sorts bön), HELIGA_PLATSER (en rad
+// per sort) RITUALER (en rad per ritual) och PROFETSYN (lägena där profetens syn kommer). Graven och kroppen står i kvarlevor.ts, tron i religion.ts. Bön och offer påverkar nästan bara
 // humöret och tron, och går aldrig före maten eller veden.
 import { troshusPlats, troshusRum } from './troshus';
 import { personHand } from './personlogg';
-import { DAY, HOUR, MIN, Person, State, T, W, inMap } from './typer';
+import { DAY, HOUR, HOUR_S, MIN, Person, State, T, W, inMap } from './typer';
 import { balans } from './balans';
 import { chansTid, clamp, rnd } from './slump';
 import { ALDER, KROPP, ageOf, alive, byId, count, gjort, isParent, livet, living, log, stat } from './folk';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { tatKrok, upplev } from './uppvaxt';
 import { SKRIFT } from './skriftTal';
 import { TRO, Tro, andlighet, grunda, tecken, skalaV, troNamn, troOf, troende } from './religion';
@@ -29,8 +29,10 @@ import { kvarById, nara } from './kvarlevor';
 import { FOOD, SAKER } from './saker';
 import { takeMaterial } from './behov';
 import { PLAGG, kladAv, type PlaggRoll } from './klader';
-import { BYTA, FEST, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
-import { tamdjurOf } from './tamdjur';
+import { BYTA, FEST, festKvall, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
+import { tamdjurOf, tamArt } from './tamdjur';
+import { ute } from './ute';
+import { djurDodat } from './seder';
 import { grundvarde, tingVarde, varuVarde } from './varde';
 import { och, sakOrd, stor, tal } from './ord';
 import { type Ting, tingOf } from './agande';
@@ -39,6 +41,8 @@ satGravVarde(t => (SAKER[t.k]?.gravgava ? GRAVGAVA_FORST : 0) + tingVarde(t)); /
 const GRAVGAVA_FORST = 1e6;
 satEgendomVarde(o => varuVarde(o) / grundvarde('ved')); // kyrkans egendom i trons tyngd (steg 10.3.8)
 import { isSick } from './sjukdom';
+import { harFeber } from './halsa';
+import { vaken } from './handlingar';
 import { prastMinns, handelse } from './rykten';
 
 export { farorNu, satFaror } from './kultlatt'; // farorna över byn (steg 10.11.18: i kultlatt.ts, så att förrådet också kan läsa dem)
@@ -58,7 +62,7 @@ export const KULT = balans('kult', {
   offerSvekDygn: 2, // ... och den som offrat och får en motgång inom så här många dygn tvivlar (steg 15.1.125)
   hjalpDygn: 2, // går faran över inom så här många dygn (år i spelet) hjälpte bönen
   prastAnde: 55, // så andlig ska den som blir präst vara
-  profetAnde: 88, profetKarisma: 13, profetChans: 0.0008, // profeten: andlighet, karisma och chansen per timme att få en syn
+  profetAnde: 88, profetKarisma: 13, profetChans: 0.0045, // profeten: andlighet, karisma och chansen per timme i dröm, feber eller svält att få en syn (steg 16.3.217: en vuxen är i ett sådant läge 4 till 5 timmar på klockan per dygn, mest i sömnen, sedan sömnbehovet kom, steg 16.1.140, så chansen är knappt 6 gånger den som räknades varje timme, 0,0008: ungefär en syn på 50 dygn)
   nyTro: 0.3, // chansen att profeten grundar en ny tro i stället för att ändra den
   profetSkala: 18, // så mycket en syn flyttar trons skalor
   vanhelgaChans: 0.01, // chansen per dygn att en sluten tro vanhelgar en annan tros plats
@@ -218,7 +222,7 @@ export function helga(s: State, tr: Tro, x: number, y: number, om: string) {
   const k = (Object.keys(HELIGA_PLATSER) as HeligSlag[]).find(q => (HELIGA_PLATSER[q] as HeligDef).passar(s, x, y))!;
   heligaOf(s).push({ x, y, k, tro: tr.id, t: s.now, om }); count(s, 'helig');
   const t = `${HELIGA_PLATSER[k].namn}: platsen ${om} är nu helig för ${troNamn(tr, s).toLowerCase()}.`;
-  log(s, t, 'rel', []); kronika(s, t, 'tro');
+  log(s, t, 'rel', []); kronikaBer(s, 'k_heligPlats', tr.id, { plats: liten(HELIGA_PLATSER[k].namn), om, tro: liten(troNamn(tr, s)) });
 }
 
 // ---------- prästen (steg 8.5.9) ----------
@@ -237,27 +241,42 @@ function prastSteg(s: State, tr: Tro, folk: Person[]) {
   const p = kand.sort((a, b) => prastRang(s, b) - prastRang(s, a))[0];
   tr.prast = p.id; count(s, 'prast');
   const t = `${p.name} blev ${prastSort(tr, p.sex).toLowerCase()} i ${troNamn(tr, s).toLowerCase()}.`;
-  log(s, t, 'rel', [p.id]); kronika(s, t, 'tro'); p.fame.push(`Blev ${prastSort(tr, p.sex).toLowerCase()}`); personHand(s, p, 'titel', `Blev ${prastSort(tr, p.sex).toLowerCase()}.`);
+  log(s, t, 'rel', [p.id]); kronikaBer(s, 'k_prast', p.id, { namn: p.name, sort: prastSort(tr, p.sex).toLowerCase(), tro: liten(troNamn(tr, s)) }); p.fame.push(`Blev ${prastSort(tr, p.sex).toLowerCase()}`); personHand(s, p, 'titel', `Blev ${prastSort(tr, p.sex).toLowerCase()}.`);
 }
 
 // ---------- profeten (steg 8.5.10) ----------
 // chansen att profetens syn grundar en ny tro och hur mycket den annars flyttar en skala
 export const profetTal = (tr: Tro) => ({ nyTro: KULT.nyTro * (tr.skrift ? SKRIFT.heligNyTro : 1), skala: KULT.profetSkala * (tr.skrift ? SKRIFT.heligTrog : 1) });
-function profetSteg(s: State, p: Person, h = 1) {
-  if (p.profet || p.tro === undefined || andlighet(s, p) < KULT.profetAnde || stat(p, 'karisma', s.now) < KULT.profetKarisma || rnd(s, 'tro', p) >= chansTid(KULT.profetChans, 1, h)) return;
+// vart synen förde tron, för skalans låga och höga sida (krönikans rad)
+const PROFET_MOT = { natur: ['naturen', 'människan'], manga: ['tron på många gudar', 'tron på en enda gud'] } as const;
+// synen kommer i ett läge där kroppen eller sömnen släpper taget (steg 16.3.217): en rad per läge, med när det gäller och hur
+// krönikan säger det. Gäller flera står den första, så att den som ligger med feber och sover fick synen i febern
+export const PROFETSYN = {
+  feber: { nar: p => harFeber(p), i: 'i febern' },
+  svalt: { nar: p => p.hunger <= 0, i: 'i svälten' }, // hungern är slut och tär på hälsan (halsaLage i steg.ts)
+  drom: { nar: p => !vaken(p), i: 'i en dröm' },
+} satisfies Record<string, { nar: (p: Person) => boolean; i: string }>;
+export const profetLage = (p: Person): { i: string } | undefined => Object.values(PROFETSYN).find(l => l.nar(p));
+// chansen KULT.profetChans räknas bara för tiden i ett sådant läge, med dtSec sekunder sedan sist (behoven i steg.ts), som drömmen i dromTecken
+export function profetSteg(s: State, p: Person, dtSec: number) {
+  if (p.profet || p.tro === undefined || andlighet(s, p) < KULT.profetAnde || stat(p, 'karisma', s.now) < KULT.profetKarisma) return;
+  const lage = profetLage(p);
+  if (!lage || rnd(s, 'tro', p) >= chansTid(KULT.profetChans, HOUR_S, dtSec)) return;
   const tr = troOf(s, p.tro);
   if (!tr) return;
   p.profet = true; count(s, 'profet'); p.fame.push('Fick en syn');
   // en tro med en helig skrift (steg 10.6.3): profeten grundar oftare en ny tro, på en ny tolkning av kvädena, och synen flyttar skalorna mindre
   if (rnd(s, 'tro', p) < profetTal(tr).nyTro) { // inget tak för antalet troslärer (steg 16.1.10)
-    const t = `${p.name} fick en syn och lämnade ${troNamn(tr, s).toLowerCase()} för något nytt.`;
-    log(s, t, 'rel', [p.id]); kronika(s, t, 'tro');
-    p.tro = undefined; grunda(s, p, tr.skrift ? 'tolkning' : 'drom'); return;
+    const t = `${p.name} fick en syn ${lage.i} och lämnade ${troNamn(tr, s).toLowerCase()} för något nytt.`;
+    log(s, t, 'rel', [p.id]); kronikaBer(s, 'k_profet', p.id, { ...personFalt(p), lage: lage.i, tro: liten(troNamn(tr, s)), ny: true });
+    p.tro = undefined; if (tr.skrift) grunda(s, p, 'tolkning'); else grunda(s, p, 'drom', lage.i);
+    return;
   }
   const skala = (['natur', 'manga'] as const)[Math.floor(rnd(s, 'tro', p) * 2)], d = (rnd(s, 'tro', p) < 0.5 ? -1 : 1) * profetTal(tr).skala;
-  tr[skala] = clamp(tr[skala] + d, 0, 100);
-  const t = `${p.name} fick en syn, och ${troNamn(tr, s).toLowerCase()} blev inte sig lik.`;
-  log(s, t, 'rel', [p.id]); kronika(s, t, 'tro');
+  const fore = tr[skala];
+  tr[skala] = clamp(fore + d, 0, 100);
+  const t = `${p.name} fick en syn ${lage.i}, och ${troNamn(tr, s).toLowerCase()} blev inte sig lik.`;
+  log(s, t, 'rel', [p.id]); kronikaBer(s, 'k_profet', p.id, { ...personFalt(p), lage: lage.i, tro: liten(troNamn(tr, s)), mot: tr[skala] === fore ? undefined : PROFET_MOT[skala][d < 0 ? 0 : 1] });
   (tr.profeter ??= []).push(p.id);
 }
 const levande = (s: State) => (s.tron ?? []).filter(t => t.slut === undefined);
@@ -270,13 +289,13 @@ function vanhelga(s: State) {
     if (!annan || rnd(s, 'tro') >= KULT.vanhelgaChans) continue;
     vanhelgaPlats(s, annan); count(s, 'vanhelgad');
     const t = `Några från ${troNamn(tr, s).toLowerCase()} vanhelgade ${HELIGA_PLATSER[annan.k].namn.toLowerCase()}.`;
-    log(s, t, 'rel', []); kronika(s, t, 'tro');
+    log(s, t, 'rel', []); kronikaBer(s, 'k_vanhelgad', tr.id, { tro: liten(troNamn(tr, s)), plats: liten(HELIGA_PLATSER[annan.k].namn) });
     for (const q of living(s)) if (q.tro === annan.tro) { q.troStyrka = Math.max(0, (q.troStyrka ?? 0) - 3); tanke(q, 'vanhelgad', s.now); }
   }
 }
 
 // ---------- ritualerna (steg 8.5.6, 8.5.13, 8.5.14) ----------
-export interface RitualDef { namn: string; tim: number; humor: number; tro: number; huvud?: number; mat?(r: Ritual): boolean; /* ritualen har en måltid: festmåltiden ur kokgropen lagas inför den (steg 10.7.28) */ vem(s: State, r: Ritual): Person[]; plats(s: State, r: Ritual): { x: number; y: number }; kan?(s: State, r: Ritual): boolean } // kan: hålls bara när det som går åt finns
+export interface RitualDef { namn: string; tim: number; humor: number; tro: number; huvud?: number; mat?(r: Ritual): boolean; /* ritualen har en måltid: festmåltiden ur kokgropen lagas inför den (steg 10.7.28) */ vem(s: State, r: Ritual): Person[]; plats(s: State, r: Ritual): { x: number; y: number }; kan?(s: State, r: Ritual): boolean; vantar?(s: State, r: Ritual): boolean; slut?(s: State, r: Ritual, med: Person[]): void } // kan: hålls bara när det som går åt finns och de den gäller kan vara med; vantar: skjuts upp till nästa festkväll så länge det är sant; slut: det som händer när den är slut, med dem som var med
 export interface Ritual { k: RitualId; start: number; slut: number; x: number; y: number; tro?: number; namn?: string; om?: number[]; gick?: number; form?: HogtidForm; tyst?: true; fran?: number; kropp?: number; offer?: { k: string; ting?: number }; barare?: number } // fran = ritualen börjar tidigast då (vakan), kropp = den döda vakan sitter hos
 const overSmabarn = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.smabarn); // alla utom de minsta barnen
 // p har en annan tro än tro, och den är sluten (Öppen – Sluten)
@@ -285,9 +304,13 @@ const vidElden = (s: State) => { const f = eldPlats(s), q = freeNear(s, f.x + 0.
 // var ritualen hålls (fynd 244): vid trons heliga plats, annars vid elden; eller i trons hus, annars den heliga platsen eller elden
 const vidHelig = (s: State, r: { tro?: number }) => { const tr = troOf(s, r.tro); return (tr && helig(s, tr)) ?? vidElden(s); };
 const vidTroshus = (s: State, r: { tro?: number }) => { const tr = troOf(s, r.tro); return (tr && (troshusPlats(s, tr) ?? helig(s, tr))) ?? vidElden(s); };
+const paret = (s: State, r: Ritual) => (r.om ?? []).map(id => byId(s, id)); // de två bröllopet gäller
 export const RITUALER = {
   begravning: { namn: 'Begravning', tim: 1, humor: 0.05, tro: 2, vem: (s, r) => living(s).filter(p => (!r.tyst && p.tro === r.tro) || r.om?.some(id => { const d = byId(s, id); return d && (isParent(p, d) || isParent(d, p) || p.partner === id || d.partner === p.id); })), /* den tysta: bara familjen (steg 10.4.5) */ plats: (_s, r) => ({ x: r.x, y: r.y }) },
-  brollop: { namn: 'Bröllop', tim: 2, humor: 0.08, huvud: 0.15, tro: 1, mat: () => true, vem: overSmabarn, plats: vidHelig }, // välsignat (tron har budet, steg 10.3.3) vid trons heliga plats
+  brollop: { namn: 'Bröllop', tim: 2, humor: 0.08, huvud: 0.15, tro: 1, mat: () => true, vem: overSmabarn, plats: vidHelig, // välsignat (tron har budet, steg 10.3.3) vid trons heliga plats
+    kan: (s, r) => { const [a, b] = paret(s, r); return !!a && !!b && alive(a) && alive(b) && a.partner === b.id && b.partner === a.id; }, // båda lever, bor i byn och är ihop (steg 16.3.421)
+    vantar: (s, r) => paret(s, r).some(p => !!p && ute(p)), // tills båda är hemma från resan
+    slut: (s, r, med) => { festMat(s, med); const [a, b] = paret(s, r); if (a && b) familjerNarmare(s, a, b); } }, // de som är med äter (steg 10.11.10), och parets familjer kommer varandra närmare
   // gillet är en fest för hela byn (steg 10.7.19): alla kommer utom de vars egen tro är en annan och sluten; fastan håller bara de troende
   hogtid: { namn: 'Högtid', tim: 3, humor: 0.1, tro: 3, mat: r => r.form !== 'fasta', vem: (s, r) => living(s).filter(p => p.tro === r.tro || r.form !== 'fasta' && !p.gast && !slutenAnnan(s, p, r.tro)), plats: vidTroshus },
   dop: { namn: 'Dop', tim: 1, humor: 0.05, huvud: 0.1, tro: 1, vem: overSmabarn, plats: vidHelig }, // steg 10.3.4: huvud = föräldrarna
@@ -305,12 +328,13 @@ export const RITUALER = {
 } satisfies Record<string, RitualDef>;
 export type RitualId = keyof typeof RITUALER;
 const RDEF: Record<RitualId, RitualDef> = RITUALER;
+const kanHallas = (s: State, r: Ritual) => RDEF[r.k].kan?.(s, r) ?? true, skjutsUpp = (s: State, r: Ritual) => kanHallas(s, r) && !!RDEF[r.k].vantar?.(s, r);
 // tiden tills en ritual med mat börjar: 0 när en pågår, annars den första i kön (steg 10.7.28): högtidens tid och bröllopets
-// är kända i förväg. Infinity när ingen väntar
+// är kända i förväg. Infinity när ingen väntar. Den som inte kan hållas eller som skjuts upp räknas inte (steg 16.3.421)
 festKrok.om = s => {
   if (s.ritual && RDEF[s.ritual.k].mat?.(s.ritual)) return 0;
   let t = Infinity;
-  for (const r of s.ritualKo ?? []) if (RDEF[r.k].mat?.(r)) t = Math.min(t, Math.max(0, (r.fran ?? s.now) - s.now));
+  for (const r of s.ritualKo ?? []) if (RDEF[r.k].mat?.(r) && kanHallas(s, r) && !skjutsUpp(s, r)) t = Math.min(t, Math.max(0, (r.fran ?? s.now) - s.now));
   return t;
 };
 // en ritual med mat pågår, eller väntar i kön och börjar inom inom ms
@@ -333,9 +357,9 @@ export function ritualTimme(s: State) {
   const r = s.ritual;
   if (r && s.now >= r.slut) {
     const d = RDEF[r.k], med = living(s).filter(p => p.task?.act === 'ritual');
-    const tr = r.tro !== undefined ? troOf(s, r.tro) : undefined, pr = tr && prastOf(s, tr);
-    // prästen leder (steg 10.3.11): med budet om dräkten ger ritualen mer när prästen bär den och hälften så mycket tro och inget extra humör när den saknas
-    const drakt = !!tr && budInK(tr, 'drakt'), bar = !!pr && barDrakt(s, pr);
+    const tr = r.tro !== undefined ? troOf(s, r.tro) : undefined, prast = tr && prastOf(s, tr);
+    // prästen leder den ritual hen är med på (steg 16.3.224); annars hålls den som utan präst. Dräkten (steg 10.3.11): med budet om dräkten ger ritualen mer när prästen bär den och hälften så mycket tro och inget extra humör när den saknas
+    const pr = prast && med.includes(prast) ? prast : undefined, drakt = !!tr && budInK(tr, 'drakt'), bar = !!pr && barDrakt(s, pr);
     const offerF = r.k === 'myrOffer' && tr ? myrOffra(s, tr, r, med) : 1; // det mer värda offret ger mer tro (steg 12.1.5)
     const ledd = pr && (!drakt || bar) ? KULT.starkare : 1, troF = (!pr || !drakt ? 1 : bar ? KULT.starkare : 0.5) * offerF;
     for (const p of med) {
@@ -346,20 +370,22 @@ export function ritualTimme(s: State) {
     }
     if (r.k === 'vuxen') for (const id of r.om ?? []) { const q = med.find(o => o.id === id); if (q) tatKrok.vuxen(s, q); } // vuxenblivandet kan märkas i huden (steg 10.7.5)
     if (r.k === 'hogtid' && tr) hogtidSlut(s, tr, r, med);
-    if ((r.k === 'hogtid' || r.k === 'leddBon') && pr && med.includes(pr)) prastMinns(s, pr, med); // prästen berättar om en död (steg 10.6.14)
+    if ((r.k === 'hogtid' || r.k === 'leddBon') && pr) prastMinns(s, pr, med); // prästen berättar om en död (steg 10.6.14)
     if (r.k === 'begravning' && tr && r.om?.length) sorgkvade(s, tr, r.om[0]!, med);
     if (r.k === 'gravol' && tr) gravolSlut(s, tr, med);
     if (r.k === 'synrit' && tr) synritSlut(s, tr, med, pr); // prästen tar rusmedlet och ser det som kommer (steg 15.6.4)
-    if (r.k === 'brollop') festMat(s, med); // de som är med äter (steg 10.11.10)
+    d.slut?.(s, r, med);
     count(s, 'ritual_' + r.k);
     s.ritual = undefined;
   }
   if (s.ritual || !s.ritualKo?.length) return;
   // den första i kön vars tid har kommit (vakan väntar till kvällen efter dödsfallet); en ritual utan det som går åt hålls inte
+  // och en som måste vänta flyttas till nästa festkväll, så att måltiden hinner lagas (steg 16.3.421)
+  for (const r of s.ritualKo) if ((r.fran ?? 0) <= s.now && skjutsUpp(s, r)) r.fran = festKvall(s.now, FEST.brollopFore);
   const i = s.ritualKo.findIndex(r => (r.fran ?? 0) <= s.now);
   if (i < 0) return;
   const n = s.ritualKo.splice(i, 1)[0]!, d = RDEF[n.k];
-  if (d.kan && !d.kan(s, n)) { count(s, 'ritual_inte_' + n.k); return; }
+  if (!kanHallas(s, n)) { count(s, 'ritual_inte_' + n.k); return; }
   if (n.k === 'brollop') valsigna(s, n);
   const at = d.plats(s, n);
   s.ritual = { ...n, start: s.now, slut: s.now + d.tim * HOUR, x: at.x, y: at.y };
@@ -456,8 +482,7 @@ function hogtidSteg(s: State, tr: Tro) {
   tr.hogtid = st; tr.hogtidDag = dagNr(s.now); // dygnet är heligt (steg 10.3.16)
   const form = hogtidAv(b.v).form, namn = hogtidNamn(b.v);
   if (form === 'fasta') { nyRitual(s, 'hogtid', { tro: tr.id, namn, form }); return; }
-  // gillet börjar klockan FEST.tim (steg 10.7.19), i dag eller i morgon om den tiden har gått; den dagen är festdagen
-  const idag = dygnStart(s.now), fran = idag + FEST.tim * HOUR >= s.now ? idag + FEST.tim * HOUR : dygnStart(idag + DAY + 2 * HOUR) + FEST.tim * HOUR; // midnatt lokal tid (steg 12.1.64)
+  const fran = festKvall(s.now); // gillet börjar på kvällen (steg 10.7.19), och den dagen är festdagen
   const r = { tro: tr.id, namn, form, fran };
   nyRitual(s, 'hogtid', r);
   const at = RDEF.hogtid.plats(s, { k: 'hogtid', start: s.now, slut: 0, x: 0, y: 0, ...r });
@@ -471,7 +496,7 @@ export function hogtidSlut(s: State, tr: Tro, r: Ritual, med: Person[]) {
   if (r.form !== 'fasta' && budIn(tr, 'djuroffer')) for (const b of tr.bud ?? []) {
     if (b.id !== 'heligtDjur') continue;
     const d = tamdjurOf(s).find(q => q.art === heligtDjurAv(b.v).art);
-    if (d) { d.dog = s.now; s.tamdjur = (s.tamdjur ?? []).filter(q => q !== d); count(s, 'heligtOffer'); for (const p of med) if (p.tro === tr.id) p.troStyrka = Math.min(100, (p.troStyrka ?? 0) + KULT.offerTro); }
+    if (d) { d.dog = s.now; s.tamdjur = (s.tamdjur ?? []).filter(q => q !== d); djurDodat(s, med, tamArt(d.art).slaktas, { ord: tamArt(d.art).ord }); count(s, 'heligtOffer'); for (const p of med) if (p.tro === tr.id) p.troStyrka = Math.min(100, (p.troStyrka ?? 0) + KULT.offerTro); }
   }
   const grop = r.form === 'fasta' ? new Set<number>() : festKrok.servera(s, med.filter(p => !(p.tro === tr.id && budIn(tr, 'matKrav') && foljer(p, 'matKrav')))); // festmåltiden ur kokgropen (steg 10.7.28); den som följer budet om högtidens mat äter den
   // var och en äter och offrar det hen har med sig eller når där hen står (steg 11.1.77; ritualMat ger det hen tar med)
@@ -496,6 +521,7 @@ export function hogtidSlut(s: State, tr: Tro, r: Ritual, med: Person[]) {
     else tanke(p, 'ingetOffra', s.now, { v: KULT.offerInget });
   });
   if (r.form !== 'fasta') hogtidOlKvade(s, tr, med); // ölet och kvädet (steg 10.3.23)
+  for (const p of med) upplev(s, p, 'hogtid', r.namn ?? 'högtiden'); // ett livsminne för en del av dem (steg 16.3.265)
 }
 // de som vann flest matcher under festen, högst tre
 function vinnare(v: Record<string, number>) {
@@ -509,7 +535,7 @@ function festSlut(s: State) {
   const f = s.fest!; s.fest = undefined;
   const delar = [f.at ? `${tal(f.at)} åt vid gillet` : 'ingen åt vid gillet', ...(f.fram.length ? [`${och(f.fram)} uppträdde`] : []), ...vinnare(f.vann)];
   const text = `${f.namn} firades. ${stor(och(delar))}.`; // en berättande mening, inte ett formulär (steg 15.1.119)
-  log(s, text, 'rel', []); notis(s, 'fest', text, [], { x: f.x, y: f.y }); kronika(s, text, 'tro');
+  log(s, text, 'rel', []); notis(s, 'fest', text, [], { x: f.x, y: f.y }); kronikaBer(s, 'k_fest', f.tro, { fest: liten(f.namn), delar: `${stor(och(delar))}.` });
   count(s, 'fest');
 }
 // ---------- offret i myren (steg 12.1.5, Landskapet och järnet: Myrar: Offret) ----------
@@ -567,8 +593,7 @@ function myrOffra(s: State, tr: Tro, r: Ritual, med: Person[]): number {
   count(s, 'myroffer');
   const namn = ting?.ber?.namn, ord = sakOrd(o.k);
   const text = `${troNamn(tr, s)} sänkte ${namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`} i myren.`;
-  log(s, text, 'rel', []); kronika(s, text, 'tro');
-  tr.myrSankt = namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`; // det byn sänkt, som de som var med talar om (steg 15.2.1)
+  log(s, text, 'rel', []); tr.myrSankt = namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`; kronikaBer(s, 'k_myroffer', tr.id, { tro: liten(troNamn(tr, s)), sak: tr.myrSankt }); // det byn sänkt, som de som var med talar om (steg 15.2.1)
   for (const q of med) livet(s, q, 'myroffer', true);
   return Math.min(KULT.myrTak, 1 + v / KULT.myrVarde);
 }
@@ -589,8 +614,8 @@ function lamnaTron(s: State, p: Person) {
 }
 // en motgång börjar: de troende som offrat de senaste dygnen tvivlar (steg 15.1.125)
 svikKrok.motgang = s => { for (const p of living(s)) if (p.tro !== undefined && p.offrade !== undefined && s.now - p.offrade < KULT.offerSvekDygn * DAY) tvivla(p, 1); };
-export function kultTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
-  for (const p of living(s)) { bonSvar(s, p); profetSteg(s, p, h); }
+export function kultTimme(s: State) {
+  for (const p of living(s)) bonSvar(s, p);
   livsRiter(s);
   for (const tr of levande(s)) {
     const folk = troende(s, tr);
@@ -608,4 +633,5 @@ export function kultTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
 }
 import { festKrok } from './ratter';
 import { tanke } from './tankar';
+import { familjerNarmare } from './relationer';
 import { RUSMEDEL_IDS, SYN, harRusmedelBy, synritSlut } from './syner';

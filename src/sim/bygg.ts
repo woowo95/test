@@ -9,7 +9,7 @@ import { berattelse, kronikaBer, personFalt } from './berattelser';
 import { bitAt, klarDirekt, vagBort, Bit, DORRAR, KLINA, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
 import { groundOf, nyttVatten } from './mark';
-import { kunnighet } from './ekonomi';
+import { kunnighet, rivalFlit } from './ekonomi';
 import { eldReserv } from './forradsmal';
 import { ARSTID, iIstiden } from './tid';
 import { knows } from './teknik';
@@ -20,12 +20,14 @@ import { BYN, Del, kyrkaId, sumOf } from './egendom';
 import { budgetAv, budgetFor, budgetId } from './budget';
 import { fellingTiles, kronaOver } from './skog';
 import { stubbeOn } from './stubbar';
+import { arBuske } from './buskar';
 import { FOREST } from './vag';
 import { husIText, HUS, bedTile, familjOf, flyttRumFn, fnOf, husKlar, husSovPersoner } from './byggnader';
 import { GRANNAR4, HOUR_S, Person, State, Task, W, inMap } from './typer';
 import { iVattnetNu } from './sjo';
 import { FLOD } from './flod';
 import { balans } from './balans';
+import { varnaVikt } from './seder';
 import { vidElden } from './eldflytt';
 import { notis } from './notiser';
 import { tjarFaktor } from './tjarlatt';
@@ -124,7 +126,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
   if (freeTools(s, p, 'yxa') > 0) {
     const felling = fellingTiles(s, p);
     let fb: Bit | undefined, fs = Infinity;
-    for (const b of bitsOf(s)) {
+    if (varnaVikt(s, p, 'falla') > 0) for (const b of bitsOf(s)) { // (den som aldrig fäller bygger på det som är fritt, steg 16.3.323)
       if ((b.b >= 1 && b.k !== 'oppning') || !treeOn(s, b) || felling.has(b.y * W + b.x) || s.flod && iVattnetNu(s, b.y * W + b.x)) continue;
       const d = Math.hypot(b.x - p.x, b.y - p.y);
       if (d < fs) { fs = d; fb = b; }
@@ -164,9 +166,9 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
 }
 // materialet en lagning kräver: en del av det nya, i hela saker och minst en (steg 3.6.13: inga resurser i decimaler)
 export const lagKostnad = (M: { n: number }) => M.n > 0 ? Math.max(1, Math.floor(M.n / BYGG.lagMatDiv)) : 0;
-// är platsen fri att bygga på (steg 13.10.28): inget träd, ingen stubbe, ingen eld (den flyttas, eldflytt.ts) och för en vägg
+// är platsen fri att bygga på (steg 13.10.28): inget träd, ingen buske (den röjs först, steg 16.3.202), ingen stubbe, ingen eld (den flyttas, eldflytt.ts) och för en vägg
 // ingen stock (steg 8.1.13)
-export const bitFri = (s: State, b: Bit) => b.b >= 1 || !(treeOn(s, b) || stubbeOn(s, b.x, b.y) || vidElden(s, b.x, b.y) || (b.k === 'vagg' && (s.stockar ?? []).some(k => Math.floor(k.x) === b.x && Math.floor(k.y) === b.y)));
+export const bitFri = (s: State, b: Bit) => b.b >= 1 || !(treeOn(s, b) || arBuske(groundOf(s), b.y * W + b.x) || stubbeOn(s, b.x, b.y) || vidElden(s, b.x, b.y) || (b.k === 'vagg' && (s.stockar ?? []).some(k => Math.floor(k.x) === b.x && Math.floor(k.y) === b.y)));
 // material som fattas på bygget eller lagningen
 export function needOf(b: Bit) {
   const M = MATERIAL[b.m];
@@ -192,9 +194,22 @@ export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.k
 export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m].klina && b.kl !== undefined && b.kl < BYGG.laga;
 // stenfoten (steg 16.3.16): en obyggd vägg vars material har en fot som inte är lagd än
 export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0) < 1;
+// biten är byggd utan arbete (den väckta byns hus, byggFardigt i vackt.ts, och provens): allt material ligger i den och foten är
+// lagd. Med andel under 1 återstår resten av arbetet på väggen eller golvet, så att en bybo gör det sista som vanligt (workOn)
+export function bitFardig(b: Bit, andel = 1) {
+  const M = MATERIAL[b.m];
+  b.mat = M?.n ?? 0; b.b = andel;
+  if (M?.fot) { b.fot = 1; b.fm = undefined; }
+}
 // det som bärs till biten: leran till klinan, stenen till foten, annars väggens eller golvets material
 export const bitItem = (b: Bit) => klinas(b) ? 'lera' : fotas(b) ? MATERIAL[b.m].fot!.item : MATERIAL[b.m].item;
-// det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11): det som fattas i varje obyggd bit av det materialet,
+// allt biten saknar innan den är klar, per material: för en vägg vars fot inte är lagd än både foten och väggen på den
+export function bitSaknar(b: Bit): [string, number][] {
+  const M = MATERIAL[b.m], k = bitItem(b), ut: [string, number][] = k ? [[k, needOf(b)]] : [];
+  if (fotas(b) && M.item) ut.push([M.item, Math.max(0, M.n - b.mat)]);
+  return ut;
+}
+// det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11, och stenen till fötterna, steg 16.3.404): det som fattas i varje obyggd bit av det materialet,
 // och för lera det som fattas i varje vägg som klinas
 export function byggVantar(s: State, k: string) {
   let n = 0;
@@ -223,7 +238,7 @@ export function komOf(h: Hus) {
 // en stunds arbete på en ruta. Ger true när rutan är klar
 // har = materialet som byggaren håller i händerna (steg 3.6.5): det läggs i bygget först när biten är klar
 export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
-  const M = MATERIAL[b.m], repair = b.b >= 1, fart = kunnighet(p.skill.hantverk) * (ageOf(p, s.now) < ALDER.byggFullt ? BYGG.ungFart : 1);
+  const M = MATERIAL[b.m], repair = b.b >= 1, fart = kunnighet(p.skill.hantverk) * rivalFlit(p, 'bygga') * (ageOf(p, s.now) < ALDER.byggFullt ? BYGG.ungFart : 1);
   const rate = dtSec / HOUR_S / (M.tim || 0.01) * fart;
   if (klinas(b)) { // leran läggs på insidan av väggen (steg 16.3.11)
     if ((b.klm ?? 0) + har < KLINA.lera - 1e-9) return false;

@@ -1,0 +1,47 @@
+{
+ "id": "plagg-krycka",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f9_proteser, version 3), inlagd i steg 16.3.414",
+ "om": "Kryckan i armhålan, på samma sida som benet; från sidan bakom kroppen.",
+ "bilder": {
+  "fram framfor": { "x": -3, "y": 9, "rader": [
+    "..rtttr",
+    ".EHE...",
+    ".EHE...",
+    ".EHE...",
+    ".EHHG..",
+    ".EGE...",
+    ".EGE...",
+    "EGE....",
+    "EGE....",
+    "EFE....",
+    "EEE...."
+  ] },
+  "bak framfor": { "x": 10, "y": 9, "rader": [
+    "rttsr..",
+    "...EHE.",
+    "...EHE.",
+    "...EHE.",
+    "..GHHE.",
+    "...EGE.",
+    "...EGE.",
+    "....EGE",
+    "....EGE",
+    "....EFE",
+    "....EEE"
+  ] },
+  "sida bakom": { "x": 6, "y": 9, "rader": [
+    ".rttsr..",
+    "GE..HE..",
+    ".GE.HE..",
+    ".GE..HE.",
+    "..GHHHE.",
+    "..GE.HE.",
+    "...GE.HE",
+    "....GEHE",
+    "....GEHE",
+    ".....EGE",
+    ".....EEE"
+  ] }
+ }
+}

@@ -13,7 +13,7 @@ import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGan
 import { han, hans, sinOrd, stor } from './ord';
 import { getable, isFamily, Recept, takeMaterial } from './behov';
 import { byBrist, eldReserv, materialBuffert, stationBrist } from './forradsmal';
-import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar } from './agande';
+import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar, forstAv, tingLedigt } from './agande';
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
@@ -24,10 +24,11 @@ import { Hus, Rum, bitAt, blocked, freeNear, gridOf, housesOf, husById, roofed, 
 import { HUS, bedTile, fahusUtanKrubba, husFolk, krubbaKrok, fnOf, langhusRum, rumFnOf, samlingRum, sovHus, sovKvar, sovPlats } from './byggnader';
 import { coldOf, nederbord, temperature } from './vader';
 import { ACTS, GARVA_ACTS, redskapTal } from './handlingar';
+import { rivalFlit } from './ekonomi';
 import { SAKER, isTool, viktOf } from './saker';
 import { kvHaller, nyKvalitet } from './kvalitet';
 import { kunnaFart, kunnaVikt } from './kunna';
-import { groundOf, tileOf } from './mark';
+import { groundOf, stationPaMarken, tileOf } from './mark';
 import { FOREST } from './vag';
 import { brasaMal, nyEld } from './brasor';
 import { vidEld } from './eld';
@@ -356,7 +357,7 @@ export const STATIONER = {
   },
   // latrinen (steg 2.7.2, smuts.ts): en grop som grävs med benspaden i byns utkant. Där går man på toa, och när den är full fylls den igen
   kompost: { // steg 9.7.6 (rester.ts): sophögen blir en kompost, där resterna och latrinens innehåll mognar till färdig kompost
-    namn: 'Kompost', ikon: 'kompost', w: 1, h: 1, tek: ['kompost'], av: RECEPT.kompost.av, min: RECEPT.kompost.min, gor: [], utkant: { tradFri: true, till: STATION.latrinTill, avst: STATION.latrinAvst, vatten: true, falt: true, faltNara: true },
+    namn: 'Kompost', ikon: 'kompost', w: 1, h: 1, tek: ['kompost'], av: RECEPT.kompost.av, min: RECEPT.kompost.min, gor: [], utkant: { till: STATION.latrinTill, avst: STATION.latrinAvst, vatten: true, falt: true, faltNara: true },
     bygger: 'Slår upp en kompost av lite trä vid sophögen.',
     forsta: '{namn} gjorde byns första kompost. Där blir resterna jord som gör fälten bördigare.',
   },
@@ -380,7 +381,7 @@ export const STATIONER = {
   // utedasset (steg 12.4.9, mobler.ts): en bättre latrin med väggar och tak, som töms till komposten och står kvar. Det luktar och
   // smutsar mindre, så det står närmare husen och vattnet än latrinen, och byn bygger det i stället för latrinen när den har något över
   utedass: {
-    namn: 'Utedass', ikon: 'utedass', w: 1, h: 1, tek: ['utedass'], av: RECEPT.utedass.av, min: RECEPT.utedass.min, gor: ['toa'], verktyg: 'benspade', utkant: { tradFri: true, till: STATION.dassTill, avst: STATION.dassAvst },
+    namn: 'Utedass', ikon: 'utedass', w: 1, h: 1, tek: ['utedass'], av: RECEPT.utedass.av, min: RECEPT.utedass.min, gor: ['toa'], verktyg: 'benspade', utkant: { till: STATION.dassTill, avst: STATION.dassAvst },
     dass: { smuts: STATION.dassSmuts }, finare: 'latrin',
     bygger: 'Gräver en grop och bygger ett utedass av plankor över den.',
     forsta: '{namn} byggde byns första utedass. Där sitter man i lä och för sig själv, och det töms och står kvar.',
@@ -510,14 +511,14 @@ export const STATIONER = {
   ...MATTA_ST,
   // kolmilan (steg 12.2.1, brann.ts): en kolbotten som grävs med spaden, utan material, en bit från byn
   kolmila: {
-    namn: 'Kolmila', ikon: 'kolmila', w: 2, h: 2, tek: ['kolmila'], av: RECEPT.kolmila.av, min: RECEPT.kolmila.min, gor: ['kola'], bara: ['kola'], verktyg: 'benspade', utkant: { tradFri: true, till: STATION.kolTill, avst: STATION.kolAvst },
+    namn: 'Kolmila', ikon: 'kolmila', w: 2, h: 2, tek: ['kolmila'], av: RECEPT.kolmila.av, min: RECEPT.kolmila.min, gor: ['kola'], bara: ['kola'], verktyg: 'benspade', utkant: { till: STATION.kolTill, avst: STATION.kolAvst },
     saknas: s => { const b = materialBuffert(s, 'kol'); return b > 0 ? clamp(1 - amountOf(s, 'kol') / b, 0, 1) : 0; }, // utan kolmila: kolet som saknas mot bufferten (steg 16.1.157); med en räknas kön, kolet som saknas gånger kolningens minuter (KO i brann.ts, steg 16.3.159)
     bygger: 'Gräver en kolbotten med benspaden.',
     forsta: '{namn} grävde byns första kolbotten. Där reses veden till en mila som brinner till kol.',
   },
   // blästerugnen (steg 12.2.3, brann.ts): ett schakt av lera och sten med en bälg av skinn, en bit från byn
   blasterugn: {
-    namn: 'Blästerugn', ikon: 'blasterugn', w: 2, h: 2, tek: ['blasterugn'], av: RECEPT.blasterugn.av, min: RECEPT.blasterugn.min, gor: ['blasa'], bara: ['blasa'], utkant: { tradFri: true, till: STATION.kolTill, avst: STATION.kolAvst },
+    namn: 'Blästerugn', ikon: 'blasterugn', w: 2, h: 2, tek: ['blasterugn'], av: RECEPT.blasterugn.av, min: RECEPT.blasterugn.min, gor: ['blasa'], bara: ['blasa'], utkant: { till: STATION.kolTill, avst: STATION.kolAvst },
     bygger: 'Bygger en blästerugn av lera och sten, med en bälg av skinn.',
     forsta: '{namn} byggde byns första blästerugn. Där blir malm och kol till järn.',
   },
@@ -660,12 +661,12 @@ export function delarAv(t: Station): DelRuta[] {
   if (!d?.delar || !t.delar?.length) { const { w, h } = storlek(t.k, t.rot); return [{ i: 0, x: t.x, y: t.y, w, h, rot: t.rot }]; }
   return d.delar.map((del, i) => { const at = t.delar![i] ?? { x: t.x, y: t.y }, w = at.rot ? del.h : del.w, h = at.rot ? del.w : del.h; return { i, x: at.x, y: at.y, w, h, rot: at.rot, del }; });
 }
-// delarna i en rad från (x, y), som stationen byggs (åt höger, eller nedåt när den står vriden)
+// delarna i en rad från (x, y), som stationen byggs (åt höger, eller nedåt när den står vriden: då är delens bredd dess djup)
 export function delarIRad(k: string, x: number, y: number, rot?: unknown): Station['delar'] {
   const d = stationDef(k);
   if (!d?.delar) return undefined;
   let o = 0;
-  return d.delar.map(del => { const at = rot ? { x, y: y + o, rot: 1 as const } : { x: x + o, y }; o += rot ? del.h : del.w; return at; });
+  return d.delar.map(del => { const at = rot ? { x, y: y + o, rot: 1 as const } : { x: x + o, y }; o += del.w; return at; });
 }
 // delarna fristående i rummet (steg 16.1.166): den första där stationSite valt, varje följande på den närmaste lediga platsen
 // i samma rum (eller ute, om stationen står ute) med minst en ruta golv mot de andra delarna. Delen man arbetar vid har en
@@ -905,7 +906,7 @@ const sokSite = (s: State, k: string, p?: Person) => (p && forEget(s, p, k) ? un
 // byns stationer, iVagen), det som står i utkanten där, och resten ute nära byn
 const allmanPlats = (s: State, k: string, p?: Person) => { const d = stationDef(k); return d?.utkant ? somUtanLager(() => siteUte(s, k, sokUtkant, 'utkant:' + k)) : d?.inne ? siteInne(s, k, undefined, h => farBygga(s, h, p) && h?.fn !== 'naringshus') : somUtanLager(() => siteUte(s, k)); };
 // stationen står inne efter den allmänna platsen: en rad utan fältet plats
-const allmanInne = (k: string) => { const d = stationDef(k); return !!d?.inne && !d.plats; };
+export const allmanInne = (k: string) => { const d = stationDef(k); return !!d?.inne && !d.plats; };
 // trons möbler (steg 10.3.19): i rummet i trons hus, för den troende p
 function siteTro(s: State, k: string, p?: Person) {
   const tr = p && troOf(s, p.tro), r = tr && troshusRum(s, tr);
@@ -1570,7 +1571,8 @@ function nyStation(s: State, p: Person, k: string, at: NonNullable<ReturnType<ty
   if (tro !== undefined) t.tro = tro;
   if (forEget(s, p, k)) t.ag = p.id; // kistan och pyntet är hens när hen bygger dem åt sig själv (steg 2.10.18, 4.3.4, 16.3.130)
   if (gammal) moblerKrok.ersatt(s, gammal, t); // halmbädden tas isär, och sängen får dess ägare och skinnfäll (mobler.ts)
-  (s.stationer ??= []).push(t);
+  if (!t.inne && !d.forvar) { const { w, h } = storlekAv(t); if (rutorAv(t.x, t.y, w, h).some(q => paStrak(s, q.x, q.y))) count(s, 'stationPaStrak'); } // ska aldrig hända (ledig): räknas i stunden, eftersom stråket kan växla mellan två lika korta vägar
+  (s.stationer ??= []).push(t); stationPaMarken(s, t);
   if (!t.inne && !d.forvar) { const { w, h } = storlekAv(t); for (const z of zonesOf(s).filter(z => z.hus === undefined && rutorAv(t.x, t.y, w, h).some(q => inZone(z, q.x, q.y)))) flyttaLager(s, z); } // lagret i vägen (steg 8.1.15)
   s.byggV = (s.byggV ?? 0) + 1; // en ny sak på kartan: vägarna och platserna räknas om
   return t;
@@ -1608,13 +1610,13 @@ export function startStation(s: State, p: Person, tk: Task) {
   if (!t) { tk.ref = undefined; tk.until = s.now; return; }
   if (!t.vem?.includes(p.id)) (t.vem ??= []).push(p.id);
   const i = delSomByggs(t);
-  tk.ref = t.id; tk.until = s.now + (i >= 0 ? t.delar![i].kvar! : t.kvar) / kunnaFart(s, p, 'station', t.k); // skickligheten (steg 13.9.8)
+  tk.ref = t.id; tk.until = s.now + (i >= 0 ? t.delar![i].kvar! : t.kvar) / (kunnaFart(s, p, 'station', t.k) * rivalFlit(p, 'station')); // skickligheten (steg 13.9.8)
 }
 // medan man bygger
 export function workStation(s: State, p: Person, tk: Task, dtSec: number) {
   const t = stationById(s, tk.ref);
   if (!t) return;
-  const i = delSomByggs(t), q = i >= 0 ? t.delar![i] : undefined, f = kunnaFart(s, p, 'station', t.k); // skickligheten (steg 13.9.8)
+  const i = delSomByggs(t), q = i >= 0 ? t.delar![i] : undefined, f = kunnaFart(s, p, 'station', t.k) * rivalFlit(p, 'station'); // skickligheten (steg 13.9.8)
   if (!q && t.utanMat) { tk.until = s.now; return; } // materialet är inte framme (steg 15.1.43)
   if (q) { // delen som byggs nu (steg 12.1.17); utan material blir det inget arbete
     if (!q.mat) { tk.until = s.now; return; }
@@ -1821,10 +1823,10 @@ export function kanGoraTillbehor(s: State, p: Person, k: TillbehorSlag) {
   const d: TillbehorDef = TILLBEHOR[k];
   if (!d.tek.some(t => knows(p, t))) return false;
   const gor = andraGor(s, 'tillbehor', p), utan = utanTillbehor(s, k).length;
-  return utan > gor && Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && (!d.kar || !!tomtKar(s, d.kar));
+  return utan > gor && Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && (!d.kar || !!tomtKar(s, d.kar, p));
 }
-// en tom och ledig behållare av sorten k som ingen bär (brännpannans kruka)
-const tomtKar = (s: State, k: string) => tingOf(s).find(t => t.k === k && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && ingenHar(t) && t.c > 0);
+// en tom och ledig behållare av sorten k som ingen använder (brännpannans kruka)
+const tomtKar = (s: State, k: string, p: Person) => forstAv(p, tingOf(s).filter(t => t.k === k && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0 && tingLedigt(s, t, p)));
 // platsen dit den som gör tillbehöret går: framför den första stationen som saknar det
 export function tillbehorSpot(s: State, k: TillbehorSlag) {
   const t = utanTillbehor(s, k)[0];
@@ -1836,7 +1838,7 @@ export function finishTillbehor(s: State, p: Person, tk: Task) {
   const k = tk.tool as TillbehorSlag, d = tillbehorDef(k);
   if (!d) return;
   const t = utanTillbehor(s, k)[0];
-  const kar = d.kar ? tomtKar(s, d.kar) : undefined;
+  const kar = d.kar ? tomtKar(s, d.kar, p) : undefined;
   if (!t || !Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n) || (d.kar && !kar)) return;
   for (const [m, n] of Object.entries(d.av)) takeMaterial(s, p, m, n);
   if (kar) s.ting = tingOf(s).filter(q => q !== kar); // krukan blir pannan
@@ -1977,6 +1979,7 @@ function flytta(s: State, t: Station, at: { x: number; y: number; rot?: 1; inne?
   if (at.rot) t.rot = 1; else delete t.rot;
   if (at.inne) t.inne = 1; else delete t.inne;
   for (const k of tingOf(s)) if (k.vid === t.id && k.hos === undefined && k.lass === undefined) Object.assign(k, vidRuta(t, k.k)); // var och en på sin ruta, inte alla på samma
+  stationPaMarken(s, t);
   s.byggV = (s.byggV ?? 0) + 1; // stationen står på ett nytt ställe: vägarna och platserna räknas om
 }
 // stationerna som tagits bort: det som låg i dem (en kista, ett redskapsställ, stationens kniv) får en ny plats var, ett på
@@ -2158,7 +2161,7 @@ export function slappStation(s: State, p: Person, t: Station) {
   const m = t.flytt;
   t.x = at?.x ?? x0; t.y = at?.y ?? y0; delete t.inne; if (bitAt(s, t.x, t.y)?.k === 'golv') t.inne = 1;
   if (t.delar?.length) t.delar = undefined;
-  (s.stationer ??= []).push(t); s.byggV = (s.byggV ?? 0) + 1;
+  (s.stationer ??= []).push(t); stationPaMarken(s, t); s.byggV = (s.byggV ?? 0) + 1;
   if (m && m.x === t.x && m.y === t.y) t.flytt = undefined;
   count(s, 'stationSlappt');
 }
@@ -2189,11 +2192,15 @@ export function taBortStation(s: State, t: Station) {
 // kan ligga (lager.ts), där ingen annan station och ingen sittplats står. Byns regler gäller sedan som vanligt (det som ska
 // stå inne bärs in, förvaringen utanför ett lager tas isär). false = den fick inte plats
 // en ruta där en station kan stå när den flyttas i testläget: ingen annan station eller sittplats där, och golv i ett rum eller fri mark
-function flyttRutaOk(s: State, x: number, y: number) {
-  if (!inMap(x, y) || stationAt(s, x, y) || sittAt(s, x, y)) return false;
+// (utomSitt: en sittplats hindrar inte)
+function flyttRutaOk(s: State, x: number, y: number, utomSitt = false) {
+  if (!inMap(x, y) || stationAt(s, x, y) || !utomSitt && sittAt(s, x, y)) return false;
   const b = bitAt(s, x, y);
-  return b ? b.k === 'golv' && !!roomAt(s, x, y) : usable(s, x, y, true);
+  return b ? b.k === 'golv' && !!roomAt(s, x, y) : usable(s, x, y, true, utomSitt);
 }
+// får stationen plats där den står: varje ruta ledig, och under tak om den hör till ett rum (inne). Dockan under hirdhusets
+// tak står kvar som ute, och en annan stations sittplats hindrar inte: de stod så förut (minnesbilden i den väckta byn, steg 16.3.453)
+export const stationRyms = (s: State, t: Station) => delarAv(t).every(q => rutorAv(q.x, q.y, q.w, q.h).every(o => flyttRutaOk(s, o.x, o.y, true) && (!t.inne || roofed(s, o.x, o.y))));
 export function flyttaStation(s: State, t: Station, x: number, y: number) {
   const rutor = delarAv(t).flatMap(q => rutorAv(q.x - t.x + x, q.y - t.y + y, q.w, q.h)); // alla delar flyttas lika långt (steg 9.4.1)
   const ok = utan(s, t, () => rutor.every(q => flyttRutaOk(s, q.x, q.y)));
@@ -2211,7 +2218,7 @@ export function flyttaDel(s: State, t: Station, i: number, x: number, y: number,
   const ok = utan(s, t, () => rutorAv(x, y, w, h).every(q => flyttRutaOk(s, q.x, q.y)) && delarAv(t).every(o => o.i === i || o.x + o.w <= x || x + w <= o.x || o.y + o.h <= y || y + h <= o.y));
   if (!ok) return false;
   t.delar[i] = { x, y, ...(rot ? { rot } : {}), ...byggAv(t.delar[i]) };
-  horn(t);
+  horn(t); stationPaMarken(s, t);
   s.byggV = (s.byggV ?? 0) + 1;
   if (logga) log(s, `${r.del.namn} ${vrid ? 'vreds' : 'flyttades'} i testläget.`, 'world');
   return true;

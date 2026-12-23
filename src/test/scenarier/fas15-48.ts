@@ -54,8 +54,8 @@ SCENARIER.bolmort = {
   kor: () => {
     const s = SIM.createState(6, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
     const sommar = SIM.cloneState(s); for (let i = 0; i < 40 && SIM.ageIndex(sommar) !== SIM.SOMMAR; i++) sommar.now += SIM.DAY;
-    const e = SIM.eldPlats(s); let nara = 0, langt = 0;
-    for (let i = 0; i < SIM.W * SIM.H; i++) if (SIM.vaxerAt(sommar, 'bolmort', i) > 0) { if (Math.hypot(i % SIM.W - e.x, Math.floor(i / SIM.W) - e.y) <= SIM.FANGST.bolmortR) nara++; else langt++; }
+    let nara = 0, langt = 0;
+    for (let i = 0; i < SIM.W * SIM.H; i++) if (SIM.vaxerAt(sommar, 'bolmort', i) > 0) { if (SIM.utanforByn(sommar, i % SIM.W, Math.floor(i / SIM.W)) <= SIM.FANGST.bolmortR) nara++; else langt++; }
     // kokningen i örtköket: utan en liten lerkruka ingen dryck, med en hamnar drycken i den
     const koka = () => { SIM.setAmount(s, 'bolmort', 4); const sack = SIM.addTool(s, 'vattensack', p); sack.hos = undefined; SIM.fyllVatska(s, 'vatten', 5, sack); SIM.KLAR_FOR.koka_bolmort!(s, p, { act: 'koka_bolmort', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' }, 0); };
     koka(); const utan = SIM.vatskaAv(s, 'bolmortsdryck');
@@ -234,7 +234,9 @@ SCENARIER.rusigen = {
     const kvall = (q: SIM.Person, syn: number | undefined) => {
       Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, syn, synK: syn ? 'bolmort' : undefined, sjuk: undefined, health: 1 });
       if (q.ber?.bolmort) q.ber.bolmort.t = b.now;
-      for (const o of SIM.living(b)) o.task = undefined; // ingen annan berättar eller vaktar just nu
+      for (const o of SIM.living(b)) o.task = undefined; // ingen annan berättar just nu
+      const vakten = SIM.living(b).filter(o => o !== q && SIM.ageOf(o, b.now) >= SIM.ALDER.vuxen).pop(); // en annan håller vakt: annars väger byns behov av en vakt tyngre än lusten (steg 16.3.317)
+      if (vakten) vakten.task = { act: 'vakt', phase: 'do', tx: vakten.x, ty: vakten.y, until: b.now + SIM.HOUR, carry: 0, why: '' };
       SIM.fyllVatska(b, 'bolmortsdryck', 1, kruka); SIM.chooseTask(b, q);
       return (q.task as SIM.Task | undefined)?.act;
     };

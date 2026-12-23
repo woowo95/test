@@ -32,6 +32,7 @@ import { foretagBord, STATIONER, isKlar, ledigPlats, stationerOf, stationRum, st
 import { satBrist } from './stationfalt';
 import { tanke } from './tankar';
 import { kvOf, kvVarde } from './kvalitet';
+import { rivalFlit } from './ekonomi';
 
 export const KASSA = balans('kassa', {
   min: 0.5, // så lång tid (minuter) tar det att betjäna en kund
@@ -250,7 +251,7 @@ export function betjanVal(s: State, p: Person): { f: Foretag; sc: number; spot: 
   let bast: { f: Foretag; sc: number; disk: Station } | undefined;
   const tj = tjanstNu(p);
   for (const f of s.foretag ?? []) if (f.ko?.length && (!tj || tj.f === f.id)) { const disk = ledigDisk(s, f, p), sc = disk && framme(s, f).length > betjanare(s, f, p).length ? betjanPoang(s, p, f) : 0; if (disk && sc > (bast?.sc ?? 0)) bast = { f, sc, disk }; }
-  return bast && { f: bast.f, sc: bast.sc, spot: vidStation(bast.disk), dur: KASSA.min * MIN / kunnaFart(s, p, 'betjana') }; // den skickliga betjänar fortare (steg 15.1.23)
+  return bast && { f: bast.f, sc: bast.sc, spot: vidStation(bast.disk), dur: KASSA.min * MIN / kunnaFart(s, p, 'betjana') / rivalFlit(p, 'betjana') }; // den skickliga betjänar fortare (steg 15.1.23)
 }
 // det den som betjänar hämtar till disken (hamtning.ts): maten kunderna framme vid den vill ha, av ägarens
 export function betjanHamtas(s: State, t: Task): Record<string, number> | undefined {

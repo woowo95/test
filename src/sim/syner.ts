@@ -23,7 +23,7 @@
 // rus.ts). På kvällen tar den som vill ett rusmedel (raden rusmedel i FRITID, val.ts, och handlingen rusa:
 // `rusmedelVal`, `rusmedelVikt` och `rusmedelPlats`, vid stacken eller krukan). Flugsvampen är ett lager i FYND, plockas
 // på samlarrundan på hösten (VILDA_ORTER i steg.ts) och torkas på torkställningen (RAVAROR i matlagning.ts). Bolmörten
-// (steg 15.6.2) är ett lager i FYND nära elden (`FANGST.bolmortR`), plockas på samlarrundan på sommaren och hösten,
+// (steg 15.6.2) är ett lager i FYND nära byn (`FANGST.bolmortR` från området), plockas på samlarrundan på sommaren och hösten,
 // odlas i krukan (GRODOR), kokas i örtköket till bolmörtsdryck (TILLVERKA koka_bolmort, VATSKOR) och bryggs i ölet
 // (BRYGD bolmortsol, VATSKOR med `syn`, som `drickAlkohol` i rus.ts lägger till synerna). Scenarierna i fas15-48.ts.
 import { balans } from './balans';

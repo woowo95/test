@@ -21,7 +21,7 @@ import { DAY, HOUR, MIN, type Act, Person, State } from './typer';
 import { temperature } from './vader';
 import { getable, takeMaterial } from './behov';
 import { RECEPTVATTEN, harReceptVatten, narmast, taReceptVatten } from './agande';
-import { VATSKOR, fyllVatska, karRymmer, ledigaFor, taVatska, vatskaAv, VatskaId } from './vatskor';
+import { KARARBETEN, VATSKOR, fyllVatska, karRymmer, ledigFor, ledigaFor, slagFor, taVatska, vatskaAv, VATSKEMAL, VatskaId } from './vatskor';
 import { knows } from './teknik';
 import { olTillKyrkan } from './kyrka';
 import { BYN, kyrkaId, lends } from './egendom';
@@ -59,7 +59,7 @@ const satsAv = (s: State, ag = BYN) => { const o = ag > BYN ? byId(s, ag) : unde
 // byns eller kyrkans lånar den som häller upp. Mellan två lika nära gäller ordningen i ledigaFor
 function karTill(s: State, p: Person, v: VatskaId, ag?: number) {
   const vems = satsAv(s, ag), lantagare = vems > BYN ? byId(s, vems)! : p;
-  return ledigaFor(s, v).filter(t => t.agare === vems || lends(s, t.agare, lantagare)).sort((a, b) => narmast(vems, a) - narmast(vems, b))[0];
+  return ledigaFor(s, v, p).filter(t => t.agare === vems || lends(s, t.agare, lantagare)).sort((a, b) => narmast(vems, a) - narmast(vems, b))[0];
 }
 // n av vätskan v hälls upp i krukorna och är satsens ägares, vems krukan än är. Ger det som inte fick plats. ge = någon annan som får det
 function hallUpp(s: State, p: Person, v: VatskaId, n: number, ag?: number, ge?: () => number | undefined) {
@@ -84,7 +84,7 @@ export const karen = (s: State) => stationerOf(s).filter(t => t.k === 'bryggkar'
 // 10.2.1): det bryggs bara av när maten räcker över bufferten, så att vinet ärver bristen på mat
 const satserAv = (s: State, p: Person, v: BrygdId) => Math.min(...Object.entries(BRYGD[v].av).map(([k, n]) => isFood(k) && foodDays(s) < buffert(s, 'mat') ? 0 : Math.floor(getable(s, p, k) / n)));
 const tarSats = (kar: Station) => !kar.isar && !kar.flytt; // ett kar som ska plockas isär får ingen ny sats (steg 16.1.161)
-const harKarl = (s: State, p: Person, v: VatskaId) => { const at = arbetarAt(p); return at === undefined || ledigaFor(s, v).some(t => t.agare === at); };
+const harKarl = (s: State, p: Person, v: VatskaId) => { const at = arbetarAt(p); return at === undefined || ledigaFor(s, v, p).some(t => t.agare === at); };
 // så mycket av drycken v som p kan brygga nu: satserna det finns material till, i karen som är tomma eller väntar på att tappas (steg
 // 16.3.240). Vattnet räknas inte, för det hämtas (receptVattenKrok)
 const bryggbart = (s: State, p: Person, v: BrygdId) => harKarl(s, p, v) ? BRYGD[v].ger * Math.min(satserAv(s, p, v), karen(s).filter(kar => tarSats(kar) && (!kar.sats || kar.sats.klar)).length) : 0;
@@ -139,6 +139,12 @@ satKo({
   tappa: s => karen(s).filter(k => k.sats?.klar || k.bran && k.bran.kvar <= 0).length * BRYGG.tappMin,
   branna: s => kanNagon(s, 'sprit') && karen(s).some(k => k.med?.includes('brannpanna')) ? Math.max(0, Math.ceil(villHaAv(s, 'sprit' as Materialslag) - vatskaAv(s, 'sprit') - 1e-9)) * BRYGG.brannMin : 0,
 });
+// krukorna till dryckerna byn vill ha och kan göra (steg 16.3.209, VATSKEMAL i vatskor.ts)
+for (const v of BRYGD_LIST) VATSKEMAL[v] = { per: BRYGD[v].ger, vill: s => kanNagon(s, BRYGD[v].tek) ? villHaAv(s, v as Materialslag) : 0 };
+VATSKEMAL.sprit = { per: 1, vill: s => kanNagon(s, 'sprit') ? villHaAv(s, 'sprit' as Materialslag) : 0 };
+// tappningarna som väntar på en ledig behållare (steg 16.3.209): satserna som jäst klart och spriten i brännpannan
+KARARBETEN.tappa = s => karen(s).flatMap(kar => [...(kar.bran && kar.bran.kvar <= 0 ? [{ v: 'sprit' as VatskaId, n: kar.bran.n }] : []), ...(kar.sats?.klar ? [{ v: kar.sats.v as VatskaId, n: kar.sats.n }] : [])])
+  .filter(a => !ledigFor(s, a.v)).map(a => ({ k: slagFor(a.v, a.n), n: 1, v: a.v }));
 const maltHanger = (s: State) => torkarna(s).some(t => (t.tork ?? []).some(q => q.k === MALTKORN));
 export const MALTKORN = 'maltkorn'; // det blötta kornet som hänger på torkställningen
 // kornet blöts och hängs upp (KLAR för malta)

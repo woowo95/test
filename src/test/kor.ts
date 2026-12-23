@@ -23,6 +23,7 @@ import { NYCKELTAL, Nyckeltal, tal } from './nyckeltal';
 import { lyssnaPaTexter } from '../sim/berattelser';
 import { gastLever } from '../sim/gast';
 import { radVakt } from '../sim/rad';
+import { vacktLarm } from '../sim/vackt';
 import { LAGERKOLL, lagerVakt } from '../sim/lager';
 import { kronikaKat } from '../sim/historik';
 import { DODSORSAKER } from '../sim/liv';
@@ -61,6 +62,8 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   gangVakt.lyss = (s, p, rutor, mork) => { const t = gangLangsam(s, p, rutor, mork); if (t) larm('långsam gång', () => t); };
   // inget svävar (steg 11.1.77): den som tar något ur en stack står vid den
   uttagVakt.lyss = (_s, p, k, _n, x, y) => { if (p && svavar(p, x, y)) larm('svävar', () => `${p.name} (${p.task?.act ?? 'ingen uppgift'}) tog ${k} ${Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y).toFixed(0)} rutor bort`); };
+  // den väckta byn stämmer med sin rad när den är byggd (steg 16.3.273)
+  vacktLarm.lyss = (typ, text) => larm(typ, () => text);
   const lagerkoll0 = { pa: LAGERKOLL.pa, n: LAGERKOLL.n }; // ställs tillbaka sist, så att ett scenario som kör en by inte lämnar vakten på
   LAGERKOLL.pa = true; LAGERKOLL.fel.length = 0; // förrådets minne per slag och rutnätet jämförs med nyräknade (steg 12.1.186)
   const sedda = new WeakSet<object>(); // arbetena som vakten för arbetstiderna redan sett (steg 9.2.63)
@@ -101,7 +104,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
     for (const k of s.stockar ?? []) if (!(k.ved >= 0) || !(k.grenar >= 0)) larm('stam', () => `stam ${k.id} ved ${k.ved}, grenar ${k.grenar}`);
     const folk = living(s);
     for (const p of folk) {
-      for (const k of ['hunger', 'rest', 'social', 'health', 'toa', 'torst', 'blod'] as const) if (!ok01(p[k])) larm('behov ' + k, () => `${p.name} ${k} = ${p[k]}`);
+      for (const k of ['hunger', 'rest', 'somn', 'social', 'health', 'toa', 'torst', 'blod'] as const) if (!ok01(p[k])) larm('behov ' + k, () => `${p.name} ${k} = ${p[k]}`);
       // bördan i hela saker (steg 3.6.13): det man bär är hela saker; arbetet mot nästa ligger i p.delar. Den som eldar bär
       // bränslet räknat i ved (hela grenar är 0,4 ved var)
       if (p.task && (p.task.act !== 'elda' && decimal(p.task.carry ?? 0) || Object.values(p.task.items ?? {}).some(decimal))) larm('börda med decimaler', () => `${p.name} (${p.task!.act}) bär ${p.task!.carry} och ${JSON.stringify(p.task!.items ?? {})}`);
