@@ -20,6 +20,7 @@ import { kartStridAv, kartStridMed, kartStrider } from './kartstrid';
 import { mogenAndel, mogenNara, skordaAt } from './odling';
 import { LARM } from './rykten';
 import { rnd } from './slump';
+import { starKvar } from './strid';
 import { isLight } from './tid';
 import { punkt, VAKT } from './vakt';
 import { vaktBrist } from './val';
@@ -94,8 +95,8 @@ function iFara(b: State, p: Person) {
   const hor = LARM.hor * (isLight(b.now) ? 1 : LARM.natt);
   let bast: { g: ReturnType<typeof kartStrider>[number]; x: number; y: number; d: number } | undefined;
   for (const g of kartStrider(b)) {
-    if (!g.efter?.egen || g.st.slut || g.fri?.includes(p.id) || !g.st.kampar.some(k => k.sida === 0 && k.lage === 'strid' && (q => q && alive(q))(byId(b, k.pid)))) continue;
-    for (const k of g.st.kampar) if (k.sida === 1 && k.lage === 'strid') { const d = Math.hypot(k.x - p.x, k.y - p.y); if (d < hor && (!bast || d < bast.d)) bast = { g, x: k.x, y: k.y, d }; }
+    if (!g.efter?.egen || g.st.slut || g.fri?.includes(p.id) || !g.st.kampar.some(k => k.sida === 0 && starKvar(k) && (q => q && alive(q))(byId(b, k.pid)))) continue;
+    for (const k of g.st.kampar) if (k.sida === 1 && starKvar(k)) { const d = Math.hypot(k.x - p.x, k.y - p.y); if (d < hor && (!bast || d < bast.d)) bast = { g, x: k.x, y: k.y, d }; }
   }
   return bast;
 }
