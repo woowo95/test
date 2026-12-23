@@ -11758,17 +11758,23 @@ SCENARIER.vacktledarbyte = {
       const { s, vl, r } = somnaBy(syn)!, namn = `${syn ? 'känd' : 'okänd'} by, ${vander ? 'sällskapet vänder' : 'sällskapet kommer fram'}`;
       const l = SIM.radLedare(r)!, nyckel = l.nyckel, kron = () => (vl.kronika ?? []).filter(h => h.k === 'nyLedare' && h.by === r.nr).length;
       const poster = () => (vl.ko ?? []).filter(k => k.typ === 'ledare' && k.sak === r.nr);
-      // sällskapet ger sig av längs den riktiga vägen, med mat och vatten
-      const p = living(s).find(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen)!, v = SIM.varldMark(s)!, hem = SIM.byPlats(vl, vl.huvud!)!, mal = SIM.byPlats(vl, r.nr)!;
-      const sl = SIM.nyttSallskap(s, p, mal.nr, 'handel')!;
-      SIM.gaBort(s, p);
-      sl.skede = 'ute'; sl.ut = undefined; sl.t = s.now; sl.ruta = hem.y * v.w + hem.x; sl.pos = 0; sl.gang = 0; sl.pack = { [SIM.FOOD.find(k => (SIM.SAKER[k]!.haller ?? 0) >= 30)!]: 40 }; SIM.satVag(s, sl, true);
-      const dygn = SIM.vagDygn(s, hem.y * v.w + hem.x, mal.y * v.w + mal.x)!;
+      // sällskapet är på den riktiga vägen dit, drygt ett halvt dygn från byn, med mat och vatten. Det går bara i dagsljus och ger sig av när det mörknar, så att det
+      // inte kommer fram innan byn är byggd
+      while (!SIM.isLight(s.now)) kor(s, 1);
+      while (SIM.isLight(s.now)) kor(s, 1);
+      const [p, q2] = living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen && ageOf(q, s.now) < ALDER.gammal), v = SIM.varldMark(s)!, hem = SIM.byPlats(vl, vl.huvud!)!, mal = SIM.byPlats(vl, r.nr)!;
+      const sl = SIM.nyttSallskap(s, p, mal.nr, 'handel')!; SIM.foljMed(vl, sl, q2);
+      SIM.gaBort(s, p); SIM.gaBort(s, q2);
+      sl.skede = 'ute'; sl.ut = undefined; sl.t = s.now; sl.gang = 0; sl.pack = { brod: 30, vattensack: 16 }; sl.behov = { matt: 1, vatska: 1, ork: 1, fulla: 16, foder: 0 };
+      const vag = SIM.vagMellan(vl, v, hem.y * v.w + hem.x, mal.y * v.w + mal.x, 'fots', s.now)!; sl.vag = { fran: vag.fran, till: vag.till, steg: vag.steg };
+      const rutor = SIM.vagenRutor(s, sl), kvarFran = (i: number) => SIM.vagDygn(s, rutor[i], mal.y * v.w + mal.x)?.dygn ?? Infinity;
+      sl.pos = rutor.findIndex((_, i) => kvarFran(i) <= 0.7); sl.ruta = rutor[sl.pos];
+      const dygn = kvarFran(sl.pos);
       const b = SIM.vackKrok.borja!(s, r.nr, s.now, dygn) as SIM.State, t0 = s.now, start = b.now;
       // dödstiden: före de fasta byggs (det första byggsteget), eller mitt i bygget
       vl.ko = vl.ko!.filter(k => !poster().includes(k));
       l.dor = t0 + (start - t0) * (syn ? 0.5 / SIM.BYGGARE.length : 0.5); SIM.laggIKo(vl, l.dor, 'ledare', { sak: r.nr, data: { nyckel: nyckel! } });
-      const dodstid = l.dor, k0 = kron(), rt = r.t, mat = r.tal.mat, tek = r.tek.join();
+      const dodstid = l.dor, k0 = kron(), rt = r.t, tek = r.tek.join(), tro = JSON.stringify(r.tro);
       let dog = false, halv = false;
       for (let i = 0; i < 24 * 6 * 2 && sl.skede === 'ute'; i++) {
         kor(s, 1 / 6);
@@ -11777,10 +11783,10 @@ SCENARIER.vacktledarbyte = {
       const iByn = b.people.filter(q => SIM.alive(q) && q.name === l.namn && q.sex === l.kon).length;
       ut.push([`${namn}: dödstiden kom medan byn byggdes, ${l.namn} leder kvar i raden (${SIM.radLedare(r)?.namn}) och finns i byn, och krönikan har ingen ny ledare`, dog && SIM.radLedare(r) === l && iByn === 1 && kron() === k0]);
       if (!vander) {
-        ut.push([`${namn} (${((s.now - t0) / SIM.DAY).toFixed(1)} dygn): sällskapet är i byn, som har samma ledare som raden (${SIM.ledareOf(b)?.name} och ${SIM.radLedare(r)?.namn})`, sl.skede as string === 'framme' && !!sl.gaster?.length && !!r.vaken && b.vackI === undefined && !!SIM.ledareOf(b) && SIM.ledareOf(b)!.name === SIM.radLedare(r)?.namn]);
+        ut.push([`${namn} (${((s.now - t0) / SIM.DAY).toFixed(1)} dygn på vägen, väntat ${dygn.toFixed(1)}): sällskapet är ${sl.skede} i byn, som har samma ledare som raden (${SIM.ledareOf(b)?.name} och ${SIM.radLedare(r)?.namn})`, sl.skede as string === 'framme' && !!sl.gaster?.length && !!r.vaken && b.vackI === undefined && !!SIM.ledareOf(b) && SIM.ledareOf(b)!.name === SIM.radLedare(r)?.namn]);
         continue;
       }
-      ut.push([`${namn}: medan byn byggs står raden still (mat ${mat} och ${r.tal.mat})`, halv && r.t === rt && r.tal.mat === mat && r.tek.join() === tek]);
+      ut.push([`${namn}: medan byn byggs står radens regler still (räknade ${((t0 - rt) / HOUR).toFixed(1)} timmar före avfärden, ${r.t === rt ? 'och inte sedan dess' : 'och under bygget'}) och tekniker och tro är som i kopian`, halv && r.t === rt && r.tek.join() === tek && JSON.stringify(r.tro) === tro]);
       SIM.vandHem(s, sl);
       kor(s, 3);
       const ko = poster();
