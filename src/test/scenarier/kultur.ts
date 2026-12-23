@@ -4230,6 +4230,45 @@ SCENARIER.gärningssed = {
   },
 };
 
+SCENARIER.gudlossed = {
+  text: 'Steg 16.3.422: en dålig gärning väger tyngre i en by som håller på det den bryter mot. Samma by och samma skändning av en död, bara seden Världslig – Andlig skiljer: den som ser det får ett starkare intryck i byn åt Andlig, och tycker sämre om den som gjorde det. Så är det också för prästen som bryter mot ett bud, för våldet i en by åt Fred och för bärsärken där. De goda gärningarna väger som förut, och minnet av en gudlös död drar fortfarande mot Världslig',
+  kor: () => {
+    type Seder = Partial<Record<SIM.Sed, number>>;
+    const by = (v: Seder) => {
+      const s = createState(21, START); klockan(s, 12); Object.assign(s.seder.v, v);
+      const ps = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen); for (const q of ps) q.intryck = undefined;
+      return { s, a: ps[0], b: ps[1], c: ps[2] };
+    };
+    // c skändar en död på riktigt (graven är klar och den döda läggs åt djuren), och a står intill och ser det
+    const skanda = (andlig: number) => {
+      const { s, a, c } = by({ andlig });
+      const kr = { id: 991, k: 'fiende', x: Math.floor(c.x), y: Math.floor(c.y), t: s.now, vem: -1, namn: 'Rövaren Ulf', text: 'Rövaren Ulf', ode: 'djuren' } as SIM.Kvarleva;
+      (s.kvarlevor ??= []).push(kr); a.x = c.x + 1; a.y = c.y; a.task = undefined; SIM.getRel(s, a, c).op = 0;
+      gravKlarMed(s, c, { act: 'grava', phase: 'do', tx: c.x, ty: c.y, until: s.now, carry: 0, ref: kr.id, why: '' } as SIM.Task);
+      return { v: SIM.intryckOm(a, c.id, 'gudlos')?.v ?? 0, op: SIM.getRel(s, a, c).op, n: s.stat?.skandad ?? 0 };
+    };
+    // c gör gärningen h mot b, och a ser den
+    const gor = (h: SIM.HandelseTyp, v: Seder) => { const { s, a, b, c } = by(v); SIM.handelse(s, c, h, b, 'mat', a); return SIM.intryckOm(a, c.id, SIM.HANDELSER[h].i)?.v ?? 0; };
+    const and = skanda(0.8), mitt = skanda(0), varl = skanda(-0.8);
+    const prast = [0.8, -0.8].map(andlig => gor('prastBrot', { andlig })), drap = [-0.8, 0.8].map(x => gor('drap', { fejd: x, krig: x })), bars = [-0.8, 0.8].map(krig => gor('slogNere', { krig }));
+    // de goda: faktorn är 1 + sedVikt × snittet av sederna i raden, i en by med blandade seder
+    const { s } = by(Object.fromEntries(SIM.SED_LIST.map((k, i) => [k, [0.8, -0.4, 0.3][i % 3]]))), goda = (Object.keys(SIM.INTRYCK) as SIM.IntryckTyp[]).filter(k => SIM.INTRYCK[k].tecken > 0 && SIM.INTRYCK[k].sed);
+    const somForut = goda.filter(k => { const d = SIM.INTRYCK[k].sed!, L = Object.keys(d) as SIM.Sed[]; return Math.abs(SIM.sedFaktor(s, k) - (1 + SIM.RYKTE.sedVikt * L.reduce((a, x) => a + Math.sign(d[x]!) * s.seder.v[x], 0) / L.length)) < 1e-9; });
+    // minnet av en gudlös död: draget i seden, med och utan minnet
+    const m = by({}), utan = SIM.drar(m.s, m.a).andlig; m.a.intryck = [{ om: m.b.id, namn: m.b.name, k: 'gudlos', v: 1, c: 1, t: m.s.now }]; m.b.died = m.s.now;
+    const drag = SIM.drar(m.s, m.a).andlig - utan, f = (x: number) => x.toFixed(3);
+    return [
+      [`samma skändning ger ett starkare intryck i byn åt Andlig (${f(and.v)}) än i en i mitten (${f(mitt.v)}) och än i byn åt Världslig (${f(varl.v)})`, and.n === 1 && varl.n === 1 && and.v > mitt.v && mitt.v > varl.v && varl.v > 0],
+      [`och den som såg det tycker sämre om hen i byn åt Andlig (${f(and.op)} mot ${f(varl.op)})`, and.op < varl.op && varl.op < 0],
+      [`prästen som bryter mot ett bud: starkare åt Andlig (${prast.map(f).join(' mot ')})`, prast[0] > prast[1] && prast[1] > 0],
+      [`ett dråp väger tyngst i byn åt Förlikning och Fred (${drap.map(f).join(' mot ')})`, drap[0] > drap[1] && drap[1] > 0],
+      [`att slå vidare på den som ligger väger tyngst i byn åt Fred (${bars.map(f).join(' mot ')})`, bars[0] > bars[1] && bars[1] > 0],
+      [`de goda gärningarna väger som förut (${somForut.length} av ${goda.length} intryck)`, goda.length > 0 && somForut.length === goda.length],
+      [`minnet av en gudlös död drar fortfarande mot Världslig (${f(drag)})`, drag < 0],
+    ];
+  },
+};
+
 SCENARIER.fortal = {
   text: 'Steg 16.3.351: elakt prat gör försoningen svårare när den drabbade får veta det. Ask talar illa om Björn med Disa i ett samtal, och Disa berättar det för Björn i ett annat. Två osams försonas mer sällan när den ena fått höra det, och lika ofta som annars när hen inte fått veta det. Samma prat räknas en gång vem som än berättar det, också efter en sparning, och en lögn som når den den handlar om räknas mot den som ertappas med den',
   kor: () => {

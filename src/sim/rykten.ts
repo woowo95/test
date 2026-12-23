@@ -146,8 +146,10 @@ export const RYKTE = balans('rykte', {
 // Det som visas (steg 3.10.5): som = ordet i en mening när det är ett substantiv ("en tjuv"), och betyder = vad intrycket betyder
 // vikt = hur mycket intrycket väger i anseendet och ryktbarheten (steg 4.5.3.7), 1 om inget står
 // sed = vilken sed minnet av en död drar mot (steg 10.4.9), med upplevelsernas skala: 1 lite, 2 tydligt, minus är sedens andra sida
+// bryter = den sida av en sed gärningen går emot (steg 16.3.422), för det dåliga som bryter mot en annan sida än den minnet drar
+// mot: där byn håller på den sidan väger gärningen tyngst (sedFaktor). Står inget är det samma sida som sed (våldet mot Fred)
 // dampar = de val intrycket dämpar och hur mycket (steg 10.8.4): talet gånger intryckets styrka, och beteende = vad det betyder
-interface IntryckDef { yrke?: Skill; namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string; fortroende?: 1 | -1; trosfrander?: true }
+interface IntryckDef { yrke?: Skill; namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; bryter?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string; fortroende?: 1 | -1; trosfrander?: true }
 // yrke = yrkesnamnet (steg 15.3.16): den som länge är tydligt bäst i byn på färdigheten och som de andra ser öva den (stepRykten); fortroende: intrycket räknas i förtroendet för en minister, åt det hållet (steg 15.4.9)
 // trosfrander = bara den som har samma tro bryr sig (steg 16.3.223): för andra blir det inget intryck, varken sett eller hört (angar)
 // vardag = ett vardagsintryck som man ser hos den man är nära (vardagIntryck), i gruppen arbetet, ägandet eller tiggeriet: det
@@ -191,9 +193,9 @@ const IDEF = {
   scenDalig: { namn: 'dålig på scenen', tecken: -1, op: -3, sym: '🥱', betyder: 'Publiken tog illa emot framträdandet.' },
   skrivkunnig: { namn: 'skrivkunnig', tecken: 1, op: 5, sym: '🪶', sed: { nyfikenhet: 1 }, betyder: 'Har skrivit ett blad, en bok eller ristat en sten.' },
   from: { namn: 'from', tecken: 1, op: 4, sym: '🕯️', sed: { andlig: 1 }, betyder: 'Ber och offrar mycket.' },
-  hycklare: { namn: 'hycklare', tecken: -1, op: -15, sym: '{sym_daligt_rykte}', som: 'en hycklare', sed: { andlig: -1 }, betyder: 'Har som präst brutit mot ett av trons bud.' }, // steg 15.1.127 (kyrka.ts; symbolen är en platshållare tills bildstilens hycklare är vald)
+  hycklare: { namn: 'hycklare', tecken: -1, op: -15, sym: '{sym_daligt_rykte}', som: 'en hycklare', sed: { andlig: -1 }, bryter: { andlig: 1 }, betyder: 'Har som präst brutit mot ett av trons bud.' }, // steg 15.1.127 (kyrka.ts; symbolen är en platshållare tills bildstilens hycklare är vald)
   budbrytare: { namn: 'budbrytare', tecken: -1, op: -12, trosfrander: true, sym: '{sym_daligt_rykte}', som: 'en budbrytare', betyder: 'Har brutit mot ett av trons bud. Bara de som har samma tro bryr sig om det.' }, // steg 16.3.223 (symbolen är en platshållare)
-  gudlos: { namn: 'gudlös', tecken: -1, op: -6, sym: '⛓️', sed: { andlig: -1 }, betyder: 'Har vanhelgat det heliga, stötts ut ur tron eller håller sig borta från tron när de andra tror.' },
+  gudlos: { namn: 'gudlös', tecken: -1, op: -6, sym: '⛓️', sed: { andlig: -1 }, bryter: { andlig: 1 }, betyder: 'Har vanhelgat det heliga, stötts ut ur tron eller håller sig borta från tron när de andra tror.' },
   suput: { namn: 'suput', tecken: -1, op: -6, sym: '🍺', som: 'en suput', betyder: 'Är ofta full.' },
   lurendrejare: { namn: 'lurendrejare', tecken: -1, op: -20, sym: '🦊', som: 'en lurendrejare', betyder: 'Har lurat någon i ett byte.', dampar: { ge: 0.3 }, beteende: 'Man ger ogärna till en lurendrejare.' },
   hederlig: { namn: 'hederlig handlare', tecken: 1, op: 8, sym: '⚖️', som: 'en hederlig handlare', betyder: 'Ger bra pris i bytena.' },
@@ -221,7 +223,7 @@ const IDEF = {
   yrkeLakekonst: { yrke: 'lakekonst', namn: 'byns bästa läkare', tecken: 1, op: 4, sym: '🌿', sed: { arbete: 1 }, som: 'byns bästa läkare', betyder: 'Är länge tydligt bäst i byn på läkekonsten, och de andra ser hen göra det.' },
   yrkeOdling: { yrke: 'odling', namn: 'byns bästa odlare', tecken: 1, op: 4, sym: '🌳', sed: { arbete: 1 }, som: 'byns bästa odlare', betyder: 'Är länge tydligt bäst i byn på att odla, och de andra ser hen göra det.' },
   yrkeSkotsel: { yrke: 'skotsel', namn: 'byns bästa herde', tecken: 1, op: 4, sym: '🐾', sed: { arbete: 1 }, som: 'byns bästa herde', betyder: 'Är länge tydligt bäst i byn på att sköta djur, och de andra ser hen göra det.' },
-  barsark: { namn: 'bärsärk', tecken: -1, op: -10, sym: '🪓', sed: { krig: 1 }, som: 'en bärsärk', betyder: 'Slogs vidare på den som redan låg eller flydde, eller gick bärsärkagång med ett rusmedel i sig.' },
+  barsark: { namn: 'bärsärk', tecken: -1, op: -10, sym: '🪓', sed: { krig: 1 }, bryter: { krig: -1 }, som: 'en bärsärk', betyder: 'Slogs vidare på den som redan låg eller flydde, eller gick bärsärkagång med ett rusmedel i sig.' },
   // förtroendet i ämbetet (steg 15.4.9, styre.ts): det som går bra och dåligt i en ministers fält (symbolerna är platshållare bland bildstilens tecken)
   duglig: { namn: 'duglig', tecken: 1, op: 5, sym: '🏅', fortroende: 1, betyder: 'Har skött sitt ämbete väl.' },
   oduglig: { namn: 'oduglig', tecken: -1, op: -8, sym: '🤡', fortroende: -1, betyder: 'Har skött sitt ämbete illa.' },
@@ -422,10 +424,11 @@ export function vittnen(s: State, p: Person, offer?: Person) {
   const syn = RYKTE.syn * (1 - RYKTE.synDimma * vaderNu(s).dimma);
   return living(s).filter(q => q !== p && (q === offer || (vaken(q) && Math.hypot(q.x - p.x, q.y - p.y) < syn)));
 }
-// hur stor en gärning är efter byns seder (steg 16.3.350): riktningen i varje sed i intryckets rad (kolumnen sed, tecknet) gånger
-// byns värde i seden, som ett snitt över sederna i raden. Ett intryck utan sed väger alltid lika mycket
+// hur stor en gärning är efter byns seder (steg 16.3.350): riktningen i varje sed i intryckets rad (tecknet) gånger byns
+// värde i seden, som ett snitt över sederna i raden. Riktningen är kolumnen sed, och för det dåliga som har den kolumnen bryter:
+// det väger tyngst i en by som håller på det gärningen bryter mot (steg 16.3.422). Ett intryck utan sed väger alltid lika mycket
 export function sedFaktor(s: State, k: IntryckTyp) {
-  const d = INTRYCK[k].sed, L = d ? Object.keys(d) as Sed[] : [];
+  const d = INTRYCK[k].bryter ?? INTRYCK[k].sed, L = d ? Object.keys(d) as Sed[] : [];
   if (!L.length) return 1;
   const stammer = L.reduce((a, x) => a + Math.sign(d![x]!) * (s.seder.v[x] ?? 0), 0) / L.length;
   return clamp(1 + RYKTE.sedVikt * stammer, RYKTE.sedMin, RYKTE.sedMax);
