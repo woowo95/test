@@ -8,7 +8,7 @@ import { PIX } from '../../ikoner';
 import { titta } from '../textkoll';
 import { TEKNIK } from '../../sim/teknik';
 import { LAGAR, straffNu, straffSteg } from '../../sim/lagar';
-import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, ritualMed, styreTimme, kyrkansTimme, medVatten } from './hjalp';
+import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, rovarGang, ritualMed, styreTimme, kyrkansTimme, medVatten } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
@@ -4643,7 +4643,7 @@ SCENARIER.rollplagg = {
 };
 
 SCENARIER.helgonmyt = {
-  text: 'Steg 16.3.225: helgonet får ett område och en myt som växer. Den som dödat tre vargar blir ett helgon som hör till jakten, krönikan säger tre vargar och myten fler (KYRKA.mytTal). Området kommer ur det hen gjorde, med eller utan ett binamn, och den som inte gjort något som räknas får en myt utan påhittade tal',
+  text: 'Steg 16.3.225: helgonet får ett område och en myt som växer. Den som dödat tre vargar blir ett helgon som hör till jakten, krönikan säger tre vargar och myten fler (KYRKA.mytTal). Området kommer ur det hen gjorde, med eller utan ett binamn, den som stod kvar och föll i en räd hör till kriget, och den som inte gjort något som räknas får en myt utan påhittade tal',
   kor: () => {
     utanWebblasare();
     // en död i en liten by: byn minns hen för händelserna, och en generation senare väljs helgonet
@@ -4653,12 +4653,33 @@ SCENARIER.helgonmyt = {
       for (const p of SIM.living(s)) p.intryck = undefined;
       for (let i = 0; i < n; i++) { if (h) for (const q of SIM.living(s)) if (q !== d) SIM.handelse(s, d!, h, undefined, undefined, q); if (liv) SIM.livet(s, d!, liv); }
       mer?.(s, d!);
-      d!.died = s.now - (SIM.KYRKA.helgonDygn + 1) * SIM.DAY;
-      for (const k of Object.keys(s.rels)) if (k.split('-').map(Number).includes(d!.id)) delete s.rels[k];
+      return valj(s, d!);
+    };
+    // en generation efter döden: ingen som kände hen är kvar, och tron väljer sitt helgon
+    const valj = (s: SIM.State, d: SIM.Person) => {
+      d.died = s.now - (SIM.KYRKA.helgonDygn + 1) * SIM.DAY;
+      for (const k of Object.keys(s.rels)) if (k.split('-').map(Number).includes(d.id)) delete s.rels[k];
       SIM.helgonDygn(s);
       setByn(s);
-      return { h: s.tron![0]!.helgon?.[0], html: religionFlik.html(), d: d! };
+      return { h: s.tron![0]!.helgon?.[0], html: religionFlik.html(), d };
     };
+    // en bybo slåss med rövare på kartan, medan de andra ser det, och dör: där hen står, eller på flykten när hen vänt. Byn minns bara
+    // det som striden själv gav
+    const fallen = (flyr: boolean) => {
+      const s = rikDag(3), [u, d] = vuxna(s) as [SIM.Person, SIM.Person], e = SIM.eldPlats(s)!;
+      blixtTro(s, u); d.tro = 1; d.troStyrka = 60; d.fame = []; d.liv = undefined; d.binamn = undefined;
+      for (const p of SIM.living(s)) { p.intryck = undefined; if (p !== d) Object.assign(p, SIM.freeNear(s, e.x + 0.5, e.y + 2.5)); }
+      const f = rovarGang(s, 2, SIM.freeNear(s, e.x + 5.5, e.y + 3.5));
+      f.skal = 'hamnd'; // de vill döda: den som tappar modet flyr i stället för att ge upp
+      Object.assign(d, SIM.freeNear(s, e.x + 4.5, e.y + 3.5));
+      const g = SIM.kartStridBorja(s, 'skada', [[d], SIM.rovarna(s, f)], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id }), k = g.st.kampar.find(x => x.pid === d.id)!;
+      k.modNu = flyr ? 0 : 1; // den ena tappar modet direkt, den andra står kvar
+      let slogs = false, vande = false; // såret hen får där hen står, eller efter att hen vänt, är det hen blöder ihjäl av
+      korTills(s, () => !!g.st.slut && !SIM.kartStrider(s).includes(g), 900, () => { if (k.lage === 'flykt') vande = true; if (k.slag > 0) slogs = true; if (flyr ? vande : slogs && k.skador.length) d.blod = 0; });
+      const dog = d.died !== undefined, orsak = d.cause, minns = SIM.living(s).filter(q => q.intryck?.some(i => i.om === d.id && i.k === 'forsvarare')).length;
+      return { dog, orsak, minns, vande, slogs, ...valj(s, d) };
+    };
+    const stupad = fallen(false), flydde = fallen(true);
     const varg = helgon('vargdodare', 'vargar', 3), namn = helgon(undefined, undefined, 0, (s, d) => {
       for (const q of SIM.living(s)) if (q !== d) q.intryck = [{ om: d.id, namn: d.name, k: 'generos', v: 1, c: 1, t: s.now }];
       SIM.gebinamn(s, d, 'vargdodare', 1);
@@ -4674,6 +4695,8 @@ SCENARIER.helgonmyt = {
       ['fliken Religion visar området vid helgonet', (varg.html.split('<li').find(x => x.includes(`Helgonet ${varg.d.name}`)) ?? '').includes(SIM.GUDAR.jakt.namn)],
       [`namnet byn gav går före det den minns (${namn.d.binamn?.namn}: ${namn.h?.omr})`, namn.h?.omr === 'jakt'],
       [`den som slogs mot rövarna hör till kriget, smeden till hantverket och ledaren som tog byn genom vintern till skörden (${krigare?.omr}, ${smed?.omr}, ${ledare?.omr})`, krigare?.omr === 'kriget' && smed?.omr === 'hantverk' && ledare?.omr === 'skord'],
+      [`den som stod kvar och föll i en räd (${stupad.orsak ?? 'lever'}) minns ${stupad.minns} i byn som försvarare, och som helgon hör hen till kriget (${stupad.h?.omr})`, stupad.dog && stupad.slogs && !stupad.vande && stupad.minns > 0 && stupad.h?.omr === 'kriget'],
+      [`den som dog på flykten (${flydde.orsak ?? 'lever'}) minns ingen som försvarare (${flydde.minns}), och hen hör inte till kriget (${flydde.h?.omr ?? 'inget område'})`, flydde.dog && flydde.vande && flydde.minns === 0 && flydde.h?.omr !== 'kriget'],
       [`den vars minne inte hör till något område får inget, och myten hittar inte på något tal (${utan?.myt})`, !!utan && utan.omr === undefined && utan.myt.startsWith(utan.krönika.split('. ')[0]!.replace(/\.$/, ''))],
     ] as [string, boolean][];
   },
