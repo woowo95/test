@@ -222,7 +222,7 @@ export function varmasteHard(s: State, x: number, y: number) {
   for (const f of eldarOf(s)) { const I = fireHeat(s, f); if (I) { const e = eldXY(s, f), v = varmeFran(I, radieAv(I, f), e.x + 0.5, e.y + 0.5, x, y); if (v > bv) { bv = v; b = hearthOf(f); } } }
   return b;
 }
-// hur mycket ved som önskas på elden just nu (den som vill ha mest av dem som använder den)
+// den sparade önskan om ved på elden (stepFire: den som vill ha mest av dem som använder den). Den som ska göra något frågar onskanPa
 export const fireWant = (s: State, f = s.fire) => f.want ?? 0;
 export interface Wish { v: number; why: string }
 // ---------- vem som använder vilken eld (steg 6.3.1) ----------
@@ -544,15 +544,25 @@ export function stepFire(s: State, dtSec: number, ppl: Person[]) {
   for (const f of alla) { f.want = 0; f.wantBy = undefined; f.wantWhy = undefined; f.brukare = 0; }
   for (const p of ppl) {
     if (!alive(p) || p.task?.act === 'sova' || p.task?.act === 'gomma' || ligger(p, s.now) || halsa(p) < KROPP.svag || ageOf(p, s.now) < ALDER.hjalper) continue; // den som sover, gömmer sig eller ligger sjuk vill inget
-    for (const f of eldarFor(s, p)) {
-      const w = fireWish(s, p, vc, f, sitterVid(s, p, f), l);
-      f.brukare = (f.brukare ?? 0) + 1;
-      if (w.v > (f.want ?? 0)) { f.want = w.v; f.wantBy = p.id; f.wantWhy = w.why; }
-    }
-    // arbetet p gör vid elden, eller tänder den och lägger på ved för (ELDARBETEN): elden ska brinna arbetet ut
-    const ea = p.task && (p.task.eldFor ?? p.task.act), f = ea && ELDARBETEN[ea]?.eld(s, p);
-    if (ea && f) { const v = arbeteBransle(s, p, ea, f); if (v > (f.want ?? 0)) { f.want = v; f.wantBy = p.id; f.wantWhy = `Behöver elden: ${ACT_NAMN(ea).toLowerCase()}`; } }
+    for (const f of eldarFor(s, p)) f.brukare = (f.brukare ?? 0) + 1;
+    for (const f of alla) { const w = egenOnskan(s, p, f, vc, l); if (w.v > (f.want ?? 0)) { f.want = w.v; f.wantBy = p.id; f.wantWhy = w.why; } }
   }
+}
+// p:s egen önskan om ved på elden f just nu: den största av det hen vill ha på en eld hen hör till eller sitter vid (fireWish) och det
+// arbetet behöver som hen gör vid elden, eller tänder den och lägger på ved för (ELDARBETEN): elden ska brinna arbetet ut
+function egenOnskan(s: State, p: Person, f: Fire, vc: number, l?: ReturnType<typeof eldLage>): Wish {
+  const vid = sitterVid(s, p, f), w: Wish = vid || f === hemEld(s, p) ? fireWish(s, p, vc, f, vid, l) : { v: 0, why: '' };
+  const ea = p.task && (p.task.eldFor ?? p.task.act);
+  if (!ea || ELDARBETEN[ea]?.eld(s, p) !== f) return w;
+  const v = arbeteBransle(s, p, ea, f);
+  return v > w.v ? { v, why: `Behöver elden: ${ACT_NAMN(ea).toLowerCase()}` } : w;
+}
+// önskan på elden f för p som ska välja eller göra något med den (steg 16.3.489): den största av den sparade (stepFire räknar den då och
+// då, ur dem som var vakna då) och p:s egen just nu. Valen (eldaVal, tandaVal, kolet i val.ts, veden i nöd) och den som tar veden
+// (arrive i steg.ts) frågar här, så att det valet säger går att göra också går när hen är framme
+export function onskanPa(s: State, p: Person, f: Fire, vc = byFryser(living(s))): { v: number; egen: Wish } {
+  const egen = egenOnskan(s, p, f, vc);
+  return { v: Math.max(fireWant(s, f), egen.v), egen };
 }
 // de eldar byn sköter: alla, eller när bränslet tryter så många som veden räcker till i BRASA.slackDygn dygn var (steg 10.2.10),
 // de mest använda först
@@ -563,18 +573,18 @@ function skots(s: State, f: Fire) {
   const ordning = [...alla].sort((a, b) => (b.brukare ?? 0) - (a.brukare ?? 0) || (a.id ?? -1) - (b.id ?? -1));
   return ordning.indexOf(f) < racker;
 }
-// sättet elda i värmen (VARMA i varme.ts): p lägger ved på en eld hen hör till när hens önskan är klart över det som
-// ligger på. Poängen är önskan över bränslet gånger plikten, minus avståndet; en i taget vid varje eld
+// sättet elda i värmen (VARMA i varme.ts): p, som fryser, lägger ved på en eld hen hör till när önskan på den (onskanPa) är klart över
+// det som ligger på. Poängen är önskan över bränslet gånger plikten, minus avståndet; en i taget vid varje eld
 export function eldaVal(s: State, p: Person): { spot: { x: number; y: number }; dur: number; ref?: number; why: string; mal: number } | undefined {
   if (ageOf(p, s.now) < ALDER.hjalper || fuelStock(s) < ELD.hamtaMin || fuelFor(s, p) < ELD.hamtaMin) return undefined; // bara den som har ved att ta (byns eller sin egen)
   const ppl = living(s), vc = byFryser(ppl);
   let bast: { f: Fire; why: string; mal: number } | undefined, bs = 0;
   for (const f of eldarFor(s, p)) {
     if (!(f.lit || emberOn(s, f)) || eldIVatten(s, f) || !skots(s, f) || upptagen(s, undefined, 'elda', f.id)) continue;
-    const w = fireWish(s, p, vc, f, sitterVid(s, p, f));
-    if (w.v < f.fuel * ELD.fyllMarg + ELD.fyllPlus) continue;
-    const e = eldXY(s, f), sc = (w.v - f.fuel) / hearthOf(f).maxFuel * (ELD.valjPlikt + duty(s, p)) - Math.hypot(p.x - e.x - 0.5, p.y - e.y - 0.5) / ELD.valjAvstand;
-    if (sc > bs) { bs = sc; bast = { f, why: w.why, mal: w.v }; }
+    const { v, egen } = onskanPa(s, p, f, vc);
+    if (v < f.fuel * ELD.fyllMarg + ELD.fyllPlus) continue;
+    const e = eldXY(s, f), sc = (v - f.fuel) / hearthOf(f).maxFuel * (ELD.valjPlikt + duty(s, p)) - Math.hypot(p.x - e.x - 0.5, p.y - e.y - 0.5) / ELD.valjAvstand;
+    if (sc > bs) { bs = sc; bast = { f, why: egen.why, mal: v }; }
   }
   if (!bast) return undefined;
   const k = hamtaSlag(s, p);
@@ -586,14 +596,14 @@ export function tandaVal(s: State, p: Person): { spot: { x: number; y: number };
   if (ageOf(p, s.now) < ALDER.ansvar) return undefined;
   const ppl = living(s), vc = byFryser(ppl);
   for (const f of eldarFor(s, p)) {
-    const h = hearthOf(f);
-    if (f.lit || emberOn(s, f) || (f.want ?? 0) < h.maxFuel * ELD.tandVill || eldIVatten(s, f) || !skots(s, f) || upptagen(s, p, 'tanda', (t, q) => (t.ref ?? s.fire.id) === f.id && iHelaForradet(() => canLight(s, q, f)))) continue; // en annan tänder redan, om hen kan
-    const w = fireWish(s, p, vc, f, sitterVid(s, p, f));
-    if (w.v < h.maxFuel * ELD.tandKandidat || !kanTanda(s, p, f)) continue;
+    if (f.lit || emberOn(s, f)) continue;
+    const h = hearthOf(f), { v, egen } = onskanPa(s, p, f, vc);
+    if (v < h.maxFuel * ELD.tandVill || egen.v < h.maxFuel * ELD.tandKandidat || eldIVatten(s, f) || !skots(s, f) || upptagen(s, p, 'tanda', (t, q) => (t.ref ?? s.fire.id) === f.id && iHelaForradet(() => canLight(s, q, f)))) continue; // en annan tänder redan, om hen kan
+    if (!kanTanda(s, p, f)) continue;
     const sa = tandSatt(s, p, f);
     if (!sa) continue;
     const at = sa.kalla ? vidEld(s, sa.kalla, (rnd(s, 'eld', p) - 0.5) * 1.2, 1.3) : tandPlats(s, f, p);
-    return { spot: at, dur: ELD.tandTim * HOUR, ref: f.id, why: `Vill ha eld. ${w.why}`, ...(sa.kalla ? { brand: 'hamta' as const, kalla: sa.kalla.id ?? -1 } : sa.fackla ? { brand: 'bar' as const } : {}) };
+    return { spot: at, dur: ELD.tandTim * HOUR, ref: f.id, why: `Vill ha eld. ${egen.why}`, ...(sa.kalla ? { brand: 'hamta' as const, kalla: sa.kalla.id ?? -1 } : sa.fackla ? { brand: 'bar' as const } : {}) };
   }
   return undefined;
 }
@@ -694,7 +704,7 @@ export const VED: Behov = {
   id: 'ved', namn: 'ved', get slag() { return bransleSlag(); }, get per() { return branslePer(); }, minst: 0.5, // allt bränsle i SAKER (steg 16.3.122), med vad ett värmer
   mangd: () => 1, // en famn
   kvar: () => 3, // så mycket ved som brinner på sex timmar
-  behover: (s, p) => { const f = hemEld(s, p); return p.warm < KROPP.fryser && (f.lit || emberOn(s, f)) && f.fuel < fireWant(s, f); },
+  behover: (s, p) => { const f = hemEld(s, p); return p.warm < KROPP.fryser && (f.lit || emberOn(s, f)) && f.fuel < onskanPa(s, p, f).v; },
   fara: (_s, p) => p.warm < KROPP.frysdod ? 1 - p.health : 0, // man fryser ihjäl när kroppsvärmen är nästan slut, och hälsan sjunker
   // stölden: p hämtar den andras ved till elden (steg.ts räknar den när den tas). Annars hämtar den som väljs längre upp
   anvand: (s, p, fran) => { if (fran && ageOf(p, s.now) >= ALDER.hjalper && p.task?.act !== 'sova') fetchFuel(s, p, 'Fryser och tar någon annans ved till elden', fran); return 0; },
