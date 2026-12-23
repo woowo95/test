@@ -35,7 +35,7 @@ v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarie
 
 Kvar röda, och varför:
 - fiskespjut, fiskbyte, sjo och abborre: svaret på v548k byggs i steg 16.3.403.
-- tekniktimmar: 18 av 76 tekniker är röda, eftersom testbyn gör för lite av arbetet som leder till dem. Väntar på Björns svar på kortet b16-3-190 (steg 16.3.190).
+- tekniktimmar: 17 av 76 tekniker är röda på ae705b60. Björn har svarat att de får egna steg. Mätt i fyra byar i 35 till 60 dygn (515d6c17) saknas oftast ett led tidigt i en kedja: örtköket och snickarbänken byggs inte (16.3.456), kälken görs inte (16.3.457), benspaden är värd noll (16.3.458) och ingen köper linfrön (16.3.459). Resten är tal till Balansen (16.22.5). Kör scenariot och `npm run teknik` igen när stegen är byggda.
 - hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 
