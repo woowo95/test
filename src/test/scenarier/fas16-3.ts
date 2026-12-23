@@ -6960,7 +6960,7 @@ SCENARIER.anstalldarbete = {
       return SIM.iTjanst(q, SIM.tjanstKrok.av(s, q)!, () => SIM.fattas(s, q, k, SIM.dangers(s)));
     };
     const stannar = [['rep', 'rep', 'torrgras'], ['skara_remsor', 'remsa', 'skinn'], ['spinna', 'trad', 'slanda'], ['virke', 'virke', 'yxa']].map(([k, v, m]) => ({ v, m, f: fattasTill(k!, v!) }));
-    // redskapet som fattas till varan: virket har sålt slut och ingen har en yxa. Den anställda gör yxan av ägarens material och klyver
+    // redskapet som fattas till varan: virket har sålt slut och ingen yxa är ledig. Den anställda gör yxan av ägarens material och klyver
     // sedan virket. byn har nog av virket, så att det bara är ägarens som fattas. n = det ägaren redan har
     const virket = (n: number) => {
       const { s, p, q, f } = by(['affar'], true); matt(s); f.saltVara = { virke: 8 }; if (!SIM.stationerOf(s).some(t => t.k === 'slojdbank' && SIM.isKlar(t))) medBank(s, 'slojdbank');
@@ -6968,7 +6968,8 @@ SCENARIER.anstalldarbete = {
       for (const x of ['yxa', 'jarnyxa', 'virke']) SIM.setAmount(s, x, 0);
       SIM.laggIn(s, 'virke', SIM.materialBuffert(s, 'virke') + 60, BYN); SIM.laggIn(s, 'virke', n, p.id);
       const av = SIM.SAKER.yxa!.skaffa!.av!; for (const k in av) SIM.laggIn(s, k, 60, p.id);
-      harSitt(s, q); SIM.setAmount(s, 'yxa', 0); SIM.changed(s); s.arbBehov = undefined;
+      harSitt(s, q); for (const t of s.ting!) if (t.agare === q.id && SIM.iSlag(t.k, 'yxa')) t.helig = 1; // hens egen yxa är ett heligt ting: hen saknar ingen själv, men arbetar inte med den
+      SIM.changed(s); s.arbBehov = undefined;
       const v0 = SIM.ownsId(s, p.id, 'virke'), q0 = SIM.ownsId(s, q.id, 'virke'), ordning: string[] = []; let fick = 0, yxa = false;
       q.tro = undefined;
       omgangar(s, p, q, () => fick >= 1, () => {}, () => { const a = q.task?.at === p.id ? q.task.act : undefined; if (a && ordning.at(-1) !== a) ordning.push(a); yxa ||= s.ting!.some(x => SIM.iSlag(x.k, 'yxa') && x.av === q.id && x.agare === p.id && !x.halv); fick = Math.max(fick, SIM.ownsId(s, p.id, 'virke') - v0); });
@@ -7072,7 +7073,7 @@ SCENARIER.anstalldarbete = {
       ...tvaLed.map(({ nog, r }) => [`material i två led: metspöet har sålt slut, ${nog ? 'byn har nog av dem' : 'byn har få'} och ägaren saknar både rep och hö: den anställda hämtar hö (${r.turer} turer, ${r.why ?? 'nej'}) som blir ägarens (${r.mest}), tvinnar rep som blir ägarens (${r.led.toFixed(1)}, hen själv ${r.q}) och gör metspöet åt ägaren (${r.gjord ? 'ja' : 'nej'}): ${r.ordning.join(', ')}`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.led >= 1 && r.q === 0 && r.gjord && r.ordning.indexOf('tvinna') >= 0 && r.ordning.lastIndexOf('metspo') > r.ordning.indexOf('tvinna')] as [string, boolean]),
       ...repVara.map(({ nog, r }) => [`repet är varan, ${nog ? 'byn har nog av det' : 'byn har inget'} och ägaren saknar hö: höet hämtas (${r.turer} turer, ${r.why ?? 'nej'}) och blir ägarens (${r.mest}, hen själv ${r.q}), och repet tvinnas åt ägaren (${r.gjord ? 'ja' : 'nej'}): ${r.ordning.join(', ')}`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.q === 0 && r.gjord && r.ordning.includes('tvinna')] as [string, boolean]),
       [`det som fattas ägaren till ett material hittas, så att det hämtas eller görs (${stannar.map(x => `${x.v}: ${x.f ?? 'inget'}`).join(', ')})`, stannar.every(x => x.f === x.m)],
-      [`virket har sålt slut och ingen har en yxa: den anställda gör yxan, som blir ägarens (${virkeSlut.yxa ? 'ja' : 'nej'}), och klyver virke åt ägaren (${virkeSlut.fick}, hen själv ${virkeSlut.q}): ${virkeSlut.ordning.join(', ')}`, virkeSlut.yxa && virkeSlut.fick >= 1 && virkeSlut.q === 0 && virkeSlut.ordning.indexOf('yxa') >= 0 && virkeSlut.ordning.lastIndexOf('klyva') > virkeSlut.ordning.indexOf('yxa')],
+      [`virket har sålt slut och ingen yxa är ledig: den anställda gör yxan, som blir ägarens (${virkeSlut.yxa ? 'ja' : 'nej'}), och klyver virke åt ägaren (${virkeSlut.fick}, hen själv ${virkeSlut.q}): ${virkeSlut.ordning.join(', ')}`, virkeSlut.yxa && virkeSlut.fick >= 1 && virkeSlut.q === 0 && virkeSlut.ordning.indexOf('yxa') >= 0 && virkeSlut.ordning.lastIndexOf('klyva') > virkeSlut.ordning.indexOf('yxa')],
       [`har ägaren nog av virket görs ingen yxa och inget virke åt hen (${virkeNog.ordning.join(', ') || 'inget'})`, !virkeNog.yxa && !virkeNog.ordning.includes('klyva') && !virkeNog.ordning.includes('falla')],
       [`utan anställningen görs ingen korg åt ägaren (${afU.t?.why ?? 'nej'})`, !afU.t],
       [`maten som sålt slut skaffas åt ägaren (${slut ?? 'nej'}), men inte när hen har nog (${nog ?? 'nej'})`, !!slut && !nog],

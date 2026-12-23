@@ -1,4 +1,4 @@
-import { agareFor } from './tjanst';
+import { agareFor, arbetarAt } from './tjanst';
 import { MIN, State, Person } from './typer';
 import { REDSKAPSGRUPPER, SAKER, gruppOf, iSlag } from './saker';
 import { ACTS, usesTool } from './handlingar';
@@ -84,17 +84,22 @@ export function newTing(s: State, k: string, c: number, agare: number): Ting {
 // p gjorde ett redskap: det läggs i förrådet och är hens, eller den hens hen arbetar åt (tjanst.ts)
 export function addTool(s: State, k: string, p: Person) { return newTing(s, k, 1, agareFor(p)); }
 
-// kan p ta tinget? Inte om någon bär det i bördan, arbetar med det eller har det på sig
-function usable(s: State, p: Person, t: Ting) {
+// är tinget ledigt för p (utan p: för vem som helst)? Inte om någon bär det i bördan, arbetar med det eller har det på sig
+function ledigt(s: State, t: Ting, p?: Person) {
   if (t.ler !== undefined || t.vaxt || t.helig !== undefined) return false; // ett heligt ting står på altaret och används inte (steg 10.3.20), en ört växer i krukan (steg 9.7.16) // en lerkruka som torkar eller ska brännas är inte färdig (steg 9.4.11)
   if (t.inne && t.inne.n > 0 && t.inne.v !== 'vatten') return false; // ett kärl med något annat än vatten i (målarfärg, tjära, saft) bärs inte som ett tomt kärl
-  if (t.lass !== undefined || (t.bar !== undefined && t.bar !== p.id) || (t.krok !== undefined && t.krok !== p.id)) return false;
-  if (t.hos !== undefined && t.hos !== p.id) {
+  if (t.lass !== undefined || (t.bar !== undefined && t.bar !== p?.id) || (t.krok !== undefined && t.krok !== p?.id)) return false;
+  if (t.hos !== undefined && t.hos !== p?.id) {
     const q = byId(s, t.hos);
     if (q && (q.ute !== undefined || alive(q) && iSlag(t.k, usesTool(q.task) ?? ''))) return false; // den som är borta har det med sig (steg 11.2.3)
   }
-  return lends(s, t.agare, p);
+  return true;
 }
+// kan p ta tinget? Det är ledigt, och ägaren lånar ut det. Den som arbetar åt ägaren (tjanst.ts) tar hens redskap till arbetet, som
+// hens material, vad de än tycker om varandra (steg 16.3.239)
+const usable = (s: State, p: Person, t: Ting) => ledigt(s, t, p) && (t.agare === arbetarAt(p) || lends(s, t.agare, p));
+// finns ett ledigt redskap av slaget k som alla som arbetar åt ag får ta: ag:s eller byns (redskapen till varorna i forradsmal.ts, steg 16.3.239)
+export const finnsLedigtAt = (s: State, ag: number, k: string) => toolsOf(s, k).some(t => (t.agare === ag || t.agare === BYN) && ledigt(s, t));
 // i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat. Inom det: bäst skick
 const rank = (p: Person, t: Ting) => harMed(p, t) ? 0 : t.agare === p.id ? 1 : t.agare === BYN ? 2 : t.hos === undefined ? 3 : 4;
 const freeOf = (s: State, p: Person, k: string) => toolsOf(s, k).filter(t => usable(s, p, t));

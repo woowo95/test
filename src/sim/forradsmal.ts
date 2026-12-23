@@ -45,7 +45,7 @@ import { balans } from './balans';
 import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
 import { foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
-import { ERSATT, SAKER, bransleOf, isFood } from './saker';
+import { ERSATT, SAKER, bransleOf, gruppOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { stockLager, virkeKrok } from './skog';
 import { type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
@@ -59,7 +59,8 @@ import { harMyr } from './myr';
 import { sportFor } from './sport';
 import { foretagBord, STATION, STATIONER, StationDef, StationSlag, harStation, isKlar, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
 import { satBrist } from './stationfalt';
-import { nTools, tingOf } from './agande';
+import { finnsLedigtAt, nTools, tingOf } from './agande';
+import { ACTS, type Act } from './handlingar';
 import { brasaBrist, brasaStenMal } from './brasor';
 import { BYGGNADER, fahusUtanKrubba, fnId, langhusRum, sovplatser, utanBadd } from './byggnader';
 import { fahusHus } from './slatter';
@@ -192,12 +193,18 @@ export function foretagMal(s: State, ag: number, k: string) { return Math.round(
 // det ägaren har av slaget k: högarna och tingen
 const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag ? 1 : 0), 0);
 // Materialet till varorna (steg 16.3.239): det som fattas av en vara görs av materialet i dess recept (skaffa i SAKER, annars raden i
-// TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag
-const receptFor = (k: string) => { const r = SAKER[k]?.skaffa; if (r?.av) return { av: r.av, ger: r.ger ?? 1 }; const t = Object.values(TILLVERKA).find(d => d.ger === k); return t?.av && { av: t.av, ger: t.n }; };
+// TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
+// Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn har ett ledigt, och då det
+// redskapet görs av (yxan till virket, och flintan till yxan)
+const kravs = (act?: string) => { const r = act ? ACTS[act as Act]?.redskap : undefined; return r && Object.keys(r).find(q => r[q]!.kravs && gruppOf(q) === q); };
+const receptFor = (k: string): { av: Record<string, number>; ger: number; verktyg?: string } | undefined => {
+  const r = SAKER[k]?.skaffa, t = r?.av ? undefined : Object.values(TILLVERKA).find(d => d.ger === k), verktyg = t?.verktyg ?? kravs(t?.act ?? r?.act);
+  return r?.av ? { av: r.av, ger: r.ger ?? 1, verktyg } : t?.av ? { av: t.av, ger: t.n, verktyg } : verktyg ? { av: {}, ger: 1, verktyg } : undefined;
+};
 const GORS_AV = new Map<string, Set<string>>();
 function gorsAv(k: string): Set<string> {
   let v = GORS_AV.get(k);
-  if (!v) { v = new Set(); const ko = [k]; for (const q of ko) for (const m in receptFor(q)?.av ?? {}) if (!v.has(m)) { v.add(m); ko.push(m); } GORS_AV.set(k, v); }
+  if (!v) { v = new Set(); const ko = [k]; for (const q of ko) { const r = receptFor(q); for (const m of [...Object.keys(r?.av ?? {}), ...(r?.verktyg ? [r.verktyg] : [])]) if (!v.has(m)) { v.add(m); ko.push(m); } } GORS_AV.set(k, v); }
   return v;
 }
 // så mycket av k som går åt till n av g, när det ägaren redan har av det mellan dem (repet) räknats av
@@ -207,6 +214,8 @@ function gorsAvAntal(s: State, ag: number, g: string, n: number, k: string, vag:
   const ggr = Math.ceil(n / r.ger - 1e-9);
   let b = 0;
   for (const m in r.av) { const v = r.av[m]! * ggr; if (m === k) b += v; else if (gorsAv(m).has(k)) b += gorsAvAntal(s, ag, m, v + eldReserv(s, m) - agarensAv(s, ag, m), k, [...vag, g]); }
+  const w = r.verktyg; // redskapet räcker till alla
+  if (w && (w === k || gorsAv(w).has(k)) && !finnsLedigtAt(s, ag, w)) b += w === k ? 1 : gorsAvAntal(s, ag, w, 1 - agarensAv(s, ag, w), k, [...vag, g]);
   return b;
 }
 // så mycket ägaren vill ha av k: målet för varan, och materialet till de varor som fattas (med eldens del, som receptet lämnar kvar)
