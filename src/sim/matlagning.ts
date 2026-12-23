@@ -1,5 +1,6 @@
 import { ELDARBETEN } from './eldarbeten';
 import { onskan } from './naring';
+import { eldTid } from './kruka';
 import { eldById, eldForst, eldXY, eldarOf, narmasteEld } from './eld';
 import { matAvstar } from './kultlatt';
 import { DAY, Fire, HOUR, MIN, SEC, Person, State, Task } from './typer';
@@ -525,6 +526,7 @@ const avst = (s: State, e: Fire, at: { x: number; y: number }) => { const p = el
 // Det som syras (steg 13.6.2) står utan eld och syras när det är varmt nog (SYRA.kall) eller krukan står inne i ett hus
 export function stepKok(s: State, dt: number) {
   syratTas(s);
+  eldTid(s, dt); // krukorna som står i en eld som brinner slits där (steg 16.3.208)
   stepGrop(s, dt); // kokgropen (steg 10.7.28)
   const varmt = temperature(s) >= SYRA.kall;
   for (const t of kokarNu(s)) {

@@ -3180,7 +3180,7 @@ function brottning(): [string, boolean][] {
 }
 
 SCENARIER.kruka = {
-  text: 'Steg 9.4.12: lerkrukan är pynt och i bruk genom systemen som finns. En kruka som torkar går inte att använda; den mellanstora bär vatten som säcken; ägarens lediga kruka bärs av hen till rummet där hen sover (steg 10.11.17) och är pynt där, och byn vill ha krukor till pyntet och att bära vatten i',
+  text: 'Steg 9.4.12: lerkrukan är pynt och i bruk genom systemen som finns. En kruka som torkar går inte att använda; den mellanstora bär vatten som säcken; ägarens lediga kruka bärs av hen till rummet där hen sover (steg 10.11.17) och är pynt där, och byn vill ha krukor till pyntet och till vätskorna i förrådet (steg 16.3.209)',
   kor: () => {
     const { addTool, freeTools, vattenKarl, krukaHemVal, krukaUpp, krukaNer, placeTools, krukaHemma, stepPynt, sovrum, bedTile, krukaVill, PYNT_TANKE } = SIM;
     const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
@@ -3207,8 +3207,9 @@ SCENARIER.kruka = {
     p.x = ruta % SIM.W + 0.5; p.y = Math.floor(ruta / SIM.W) + 0.5; p.task = undefined; p.thoughts = [];
     stepPynt(s);
     const trivs = p.thoughts.some(t => t.text === PYNT_TANKE);
-    // byn vill ha krukor: till dem som vill ha en kruka som pynt, och en att bära vatten i utan säck
+    // byn vill ha krukor: till dem som vill ha en kruka som pynt, och till vätskorna byn vill ha i förrådet (steg 16.3.209)
     const vill = krukaVill(s), pyntare = Math.round(SIM.living(s).reduce((n, q) => n + (SIM.villPynt(s, q, 'kruka') ? SIM.pyntLust(s, q) : 0), 0)); // (lusten efter en kruka till avtar, steg 10.2.43)
+    const vatskor = SIM.vatskeKrukKrok.krukor(s);
     return [
       ['lerkrukan ställs inte i husets härd (steg B.54)', inteIHarden],
       [`en kruka som torkar går inte att använda (${torkar ? 'nej' : 'ja'})`, torkar],
@@ -3216,7 +3217,7 @@ SCENARIER.kruka = {
       [`krukan i förrådet flyttar sig inte själv (${stodKvar ? 'står kvar' : 'flyttade sig'}), och ägaren vill bära den hem (${val?.t === k ? 'ja' : 'nej'})`, stodKvar && val?.t === k],
       [`hen tar upp krukan och bär den (${bars ? 'ja' : 'nej'})`, bars],
       [`ägarens kruka ställs i rummet där hen sover (${hemma ? 'där' : 'inte där'}) och är pynt: hen trivs (${trivs ? 'ja' : 'nej'})`, hemma && trivs],
-      [`byn vill ha ${vill} krukor (${pyntare} som pynt och en att bära vatten i)`, vill === pyntare + 1],
+      [`byn vill ha ${vill} krukor (${pyntare} som pynt och ${vatskor} till vätskorna i förrådet)`, vill === pyntare + vatskor],
     ];
   },
 };

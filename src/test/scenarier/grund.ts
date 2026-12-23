@@ -291,6 +291,11 @@ SCENARIER.talg = {
   },
 };
 
+// går vägen om facklan och elden (Task.fackla, steg 16.3.206) för den som facklaVal skickade dit
+const gaOchTand = (s: SIM.State, p: SIM.Person) => {
+  SIM.placeTools(s); SIM.facklaVal(s, p);
+  for (let n = 0; p.task?.fackla && n < 5; n++) { p.x = p.task.fackla.x; p.y = p.task.fackla.y; SIM.facklaFramme(s, p, p.task); }
+};
 SCENARIER.fackla = {
   text: 'Steg 6.3.6: den som går ut i mörkret tänder en fackla vid elden. Den lyser där hen går, brinner ner, släcks när ljuset inte behövs och är borta när den brunnit ut',
   kor: () => {
@@ -303,7 +308,7 @@ SCENARIER.fackla = {
     const f = SIM.newTing(s, 'fackla', 1, SIM.BYN);
     p.x = e.x + 0.5; p.y = e.y + 1.5;
     p.task = { act: 'samla', tx: e.x + 25.5, ty: e.y + 0.5 } as SIM.Task;
-    SIM.facklaVal(s, p);
+    gaOchTand(s, p);
     const tand = f.tand === p.id;
     p.x = e.x + 15.5;
     const ljus = SIM.ljusAt(s, p.x, p.y), fart = SIM.morkFart(s, p);
@@ -313,7 +318,7 @@ SCENARIER.fackla = {
     SIM.facklorTimme(s);
     const slackt = f.tand === undefined && SIM.tingOf(s).includes(f);
     klockan(s, 23);
-    SIM.facklaVal(s, p);
+    gaOchTand(s, p);
     const igen = f.tand === p.id;
     s.now += Math.ceil(SIM.FACKLA.brinnTim) * SIM.HOUR; SIM.facklorTimme(s);
     const borta = !SIM.tingOf(s).includes(f);
@@ -322,7 +327,7 @@ SCENARIER.fackla = {
       [`facklan lyser där hen går (${ljus.toFixed(2)}) och farten är som vanligt`, ljus > 0 && fart === 1],
       [`facklan brinner ner (${f.c.toFixed(2)} kvar efter en timme)`, brann],
       ['på dagen släcks den och finns kvar', slackt],
-      ['nästa natt tänds den igen', igen],
+      ['nästa natt tänds den igen vid elden', igen],
       [`efter ${SIM.FACKLA.brinnTim} timmar har den brunnit ut`, borta],
       ['facklan kräver ingen teknik före (en gren och en näver, steg 16.1.11)', SIM.TEK.fackla.krav.length === 0],
     ];

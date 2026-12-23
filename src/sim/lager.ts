@@ -30,7 +30,7 @@ import { FLOD } from './flod';
 import { actForbrukat, forbrukat, overTaket } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
-import { slappKruka } from './kruka';
+import { KRUKA, iElden, slappKruka } from './kruka';
 import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 
 // ---------- balanstal (regel 8) ----------
@@ -649,10 +649,17 @@ const things = (s: State): Stack[] => [...stacksOf(s), ...lying(s).map(asStack)]
 // ligger något på rutan (x, y), en stack eller ett redskap? (tornadon sprider saker bara till tomma rutor)
 export const nagotPa = (s: State, x: number, y: number) => things(s).some(a => a.x === x && a.y === y) || tingOf(s).some(t => paRutan(t) && t.x === x && t.y === y); // också det som hör till en station (bensylen vid bänken)
 // redskap som ingen har och som inte har någon ruta (nygjorda, tillbakalagda) läggs i förrådet, ett på varje ruta
-const utanRuta = (t: Ting) => t.hos === undefined && t.lass === undefined && t.x === undefined && t.bar === undefined && t.krok === undefined;
+// (inte facklan som bärs, tänd eller på väg till elden, steg 16.3.206)
+const utanRuta = (t: Ting) => t.tand === undefined && t.bokad === undefined && t.hos === undefined && t.lass === undefined && t.x === undefined && t.bar === undefined && t.krok === undefined;
 // var slaget k läggs: rutan at om den hör till förrådet och har plats, annars bästa platsen i en lagerplats, annars bredvid
 function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, ag?: Del, n = 0) {
   return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ);
+}
+// rutan där tinget t ligger, eller, när det inte har någon ruta än, den i förrådet där det läggs (placeTools)
+export function ledigRuta(s: State, t: Ting) {
+  if (t.x !== undefined && t.y !== undefined) return { x: t.x, y: t.y };
+  const q = platsFor(s, t.k, occupancy(s));
+  return { x: q.x, y: q.y };
 }
 function placeOn(s: State, ts: Ting[]) {
   for (const t of ts) {
@@ -1228,7 +1235,7 @@ export const wearMult = (s: State, x: number, y: number) => {
 // vad som sliter på en sak just nu och hur mycket av skicket det tar per timme (inforutan, steg 2.3.5). Samma tal som
 // wearStore och wearUsed (redskap.ts) räknar med. I handen slits redskapet dessutom per gång (steg 2.3.12): gang = så mycket av
 // skicket varje träd, kanin, fiskeförsök eller djur tar, och enhet vad det är (ACTS.slits)
-export type Slitage = { orsak: 'ruttnar' | 'vadret' | 'lagret' | 'tak' | 'kista' | 'pasig' | 'anvands' | 'handen' | 'bars' | 'inget'; per: number; gang?: number; enhet?: string; smuts?: true }; // smuts: ligger i blod eller toa-smuts (steg 3.6.10)
+export type Slitage = { orsak: 'ruttnar' | 'vadret' | 'lagret' | 'tak' | 'kista' | 'pasig' | 'anvands' | 'handen' | 'bars' | 'elden' | 'inget'; per: number; gang?: number; enhet?: string; smuts?: true }; // smuts: ligger i blod eller toa-smuts (steg 3.6.10)
 export function slitageNu(s: State, a: { k: string; x?: number; y?: number }, t?: Ting): Slitage {
   const temp = temperature(s), kl = t?.bar !== undefined ? SAKER[a.k]?.klad : undefined;
   const hq = kvHaller(t) / (t ? tjarFaktor(s, t.tj) : 1); // ett bättre ting håller längre (kvalitet.ts), och det tjärade (steg 13.5.1); en stack har ingen kvalitet
@@ -1244,6 +1251,7 @@ export function slitageNu(s: State, a: { k: string; x?: number; y?: number }, t?
   const per = wearAt(a.k, a.x !== undefined ? wearMult(s, a.x, a.y!) : 1, true, temp) / hq * smuts;
   if (per <= 0) return { orsak: 'inget', per: 0 };
   if (SAKER[a.k]?.haller !== undefined) return { orsak: 'ruttnar', per, ...(smuts > 1 ? { smuts: true } : {}) };
+  if (t && iElden(s, t)) return { orsak: 'elden', per: per * KRUKA.eldSlits }; // lerkrukan i elden (steg 16.3.208)
   return { orsak: a.x === undefined ? 'lagret' : forvarAt(s, a.x, a.y!)?.tak ? 'kista' : roofed(s, a.x, a.y!) ? 'tak' : zoneAt(s, a.x, a.y!) >= 0 ? 'lagret' : 'vadret', per };
 }
 // hur mycket av maten i förrådet som hinner ätas innan den ruttnar (steg 3.10.9), när byn äter perTim portioner i timmen och
@@ -1276,6 +1284,11 @@ export function timKvar(s: State, pass: (a: Stack) => boolean) {
   }
   return min;
 }
+// det vanliga slitaget på ett ting som ingen har på sig under h timmar, efter var det är: skicket det tar
+export function tingSlit(s: State, t: Ting, h: number, temp = temperature(s)) {
+  const nere = t.hos === undefined && t.lass === undefined && t.krok === undefined; // på marken, vid en station eller i förrådet (utan plats än)
+  return wearAt(t.k, nere && t.x !== undefined ? wearMult(s, t.x, t.y!) : 1, nere, temp) * h / kvHaller(t) * tjarFaktor(s, t.tj); // det tjärade slits hälften så mycket (steg 13.5.1)
+}
 export function wearStore(s: State, dtSec: number) {
   const h = dtSec / HOUR_S, temp = temperature(s), bort: Record<string, number> = {};
   for (const a of stacksOf(s)) {
@@ -1300,8 +1313,7 @@ export function wearStore(s: State, dtSec: number) {
   for (const t of tingOf(s)) {
     const kl = t.bar !== undefined ? SAKER[t.k]?.klad : undefined;
     if (kl) { t.c -= Math.min(t.c, h / (kl.dygn * 24) / kvHaller(t)); if (t.c <= 1e-6) count(s, 'kladerSlitna'); continue; }
-    const nere = t.hos === undefined && t.lass === undefined && t.krok === undefined; // på marken, vid en station eller i förrådet (utan plats än)
-    t.c -= Math.min(t.c, wearAt(t.k, nere && t.x !== undefined ? wearMult(s, t.x, t.y!) : 1, nere, temp) * h / kvHaller(t) * tjarFaktor(s, t.tj)); // det tjärade slits hälften så mycket (steg 13.5.1)
+    t.c -= Math.min(t.c, tingSlit(s, t, h, temp));
   }
   for (const t of tingOf(s)) if (t.c <= 1e-6 && !t.halv) redskapSlitet(s, t.k); // det utslitna räknas som förbrukat (steg 10.11.9)
   s.ting = tingOf(s).filter(t => t.c > 1e-6);
@@ -1748,7 +1760,7 @@ export function haulJob(s: State, near?: number, baraMat = false) {
   // samlas första gången det frågas, så att varje fråga inte går igenom alla stackar
   let pa: Set<string> | undefined;
   const finns = (x: number, y: number, k: string) => {
-    if (!pa) { pa = new Set(); for (const q of stacksOf(s)) pa.add(`${q.x},${q.y},${q.k}`); for (const t of tingOf(s)) if (ligger(t)) pa.add(`${t.x},${t.y},${t.k}`); }
+    if (!pa) { pa = new Set(); for (const q of stacksOf(s)) pa.add(`${q.x},${q.y},${q.k}`); for (const t of tingOf(s)) if (ligger(t) && !iElden(s, t) /* krukan som står i elden bärs inte bort (steg 16.3.211) */) pa.add(`${t.x},${t.y},${t.k}`); }
     return pa.has(`${x},${y},${k}`);
   };
   let occ: Occ | undefined;

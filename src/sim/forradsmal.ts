@@ -217,7 +217,7 @@ const harNaver = (s: State) => amountOf(s, 'naver') >= TROSKEL.tandBrist || nToo
 export const MATERIALMAL = {
   grenar: { min: tand, buffert: true, tand: 'sticks', finns: 'mark', saker: 6, ater: 16, nyckel: 'kvist' },
   torrgras: { min: s => harNaver(s) ? 0 : tand(s) * (kallt(s) || coldOf(temperature(s)) > 0 ? FORRAD.kyla : 1), buffert: true, tand: 'grass', finns: 'gras' }, // hö till elden och åt djuren; kylan höjer reserven till elden (steg 13.8.6) // med näver, eller ett blad och ved att tälja den ur, behövs inget hö till tändningen (steg 6.3.3)
-  sten: { min: s => (s.fire.ring ? 0 : ELD.ring) + brasaStenMal(s) }, // de stenar eldringarna byn planerar saknar (steg 10.11.4)
+  sten: { min: s => eldarOf(s).filter(f => !f.ring).length * ELD.ring + brasaStenMal(s) }, // de stenar eldringarna saknar, runt eldarna som finns och dem byn planerar (steg 10.11.4)
   flinta: { min: s => (nTools(s, 'bagborr') > 0 ? 0 : TROSKEL.flintaMinsta) + flintaKrok.verktyg(s) }, // med en bågborr behövs ingen flinta till elden (steg 10.6.13), // och flintan till de redskap byn vill ha och saknar (steg 10.2.12)
   // virket och leran har ingen buffert (steg 13.8.12): det projekten saknar (projektSaknar), och det husen saknar hämtas av bygget
   // när det byggs (bygg i val.ts). Byggstenen bryts för det Byggplanen planerat (steg 10.10.5): förrådsmålet räknar de planerade
@@ -389,6 +389,11 @@ export const flintaKrok = { verktyg: (_s: State) => 0 };
 export const kolKrok = { eldar: (_s: State) => 0, branning: (_s: State) => 0 };
 // fängelserna som saknar en kruka (fangelse.ts, satt i steg.ts så att filerna inte importerar varandra)
 export const fangKrokForrad = { krukor: (_s: State) => 0 };
+// lerkrukorna till vätskorna byn vill ha i förrådet (steg 16.3.209), satt i vatskor.ts
+export const vatskeKrukKrok = { krukor: (_s: State) => 0 };
+// lerkrukorna byn vill ha utan att något arbete saknat en: de som vill ha en som pynt (lusten efter en till avtar, steg 10.2.43), en
+// stor till varje fängelse som saknar en (steg 16.1.155) och de som vätskorna i förrådet behöver
+export const krukGrund = (s: State) => Math.round(living(s).reduce((n, p) => n + (villPynt(s, p, 'kruka') ? pyntLust(s, p) : 0), 0)) + fangKrokForrad.krukor(s) + vatskeKrukKrok.krukor(s);
 const ortkokKan = (s: State) => living(s).some(p => (p.tek?.ortkok ?? 0) >= 1); // någon kan koka i örtköket (steg 9.4.14)
 // hoten byn mött (steg 10.2.75): strider de senaste VILLTAL.hotDygn dygnen (inte leken och brottningen, som inget hot är), och rövare, vargar eller björnen nära nu (0 till 1)
 export function hotNu(s: State) {
@@ -401,6 +406,11 @@ const vapenVill = (s: State, bas: number, hot: number) => Math.ceil(vuxna(s, ALD
 // (att någon kan tekniken frågas som i resten av tekniksystemet, knows, steg 12.1.205)
 const tygPlagg = (s: State) => amountOf(s, 'lintyg') + amountOf(s, 'ylle') > 0 || living(s).some(p => knows(p, 'vavstol'));
 const ullPlagg = (s: State) => amountOf(s, 'ylle') > 0 || living(s).some(p => knows(p, 'vavstol')) && (amountOf(s, 'ulltrad') + amountOf(s, 'ull') > 0 || tamdjurOf(s).some(d => !!tamArt(d.art).ull));
+// den del av målet för en grupp som byn minns från när den inte räckte: det största behovet det senaste dygnet (krukSaknas i vatskor.ts)
+// utöver det byn ändå vill ha. Där ingår de som redan finns, så inget läggs på den upp till taket (takAv i redskap.ts)
+export const MINNESMAL: Record<string, (s: State) => number> = {
+  lerkruka: s => Math.max(0, behovVill(s.krukBehov, s.now) - krukGrund(s)),
+};
 export const REDSKAPMAL: Record<string, (s: State) => number> = {
   spjut: spjutVill,
   metspo: spjutVill, // ett metspö per spjut
@@ -409,8 +419,7 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   nal: s => ((s.stat?.storaSar ?? 0) + (s.stat?.vard ?? 0) > 0 || living(s).some(p => !!p.tatV?.length) || living(s).some(p => knows(p, 'smedja')) && harStation(s, 'flatarbank') ? 1 : 0) + (living(s).some(p => knows(p, 'vavstol')) ? tommaPlatser(s, 'nal') : 0), // en bennål när byn haft ett stort sår eller någon vårdat (steg 15.1.195) eller vill ha ett märke (tatuering.ts, steg 10.7.5), och en järnnål när någon kan smida och byn syr vid slöjdbänken (steg 12.5.3)
   krycka: s => protesVill(s, 'krycka'), traben: s => protesVill(s, 'traben'), krok: s => protesVill(s, 'krok'), ogonlapp: s => protesVill(s, 'ogonlapp'), // proteserna (steg 9.5.11, protes.ts)
   naverask: s => ortkokKan(s) ? villHaAv(s, 'salva') + villHaAv(s, 'benlim') : 0, // näveraskarna (steg 9.4.14): salvan och limmet som byn vill ha förvaras i dem
-  lerkruka: s => Math.round(living(s).reduce((n, p) => n + (villPynt(s, p, 'kruka') ? pyntLust(s, p) : 0), 0)) + // lusten efter en kruka till avtar (steg 10.2.43)
-    (nTools(s, 'vattensack') < 1 ? 1 : 0) + (ortkokKan(s) ? villHaAv(s, 'tjara') : 0) + fangKrokForrad.krukor(s), // och en stor kruka till varje fängelse som saknar en (steg 16.1.155) // och tjäran i stora krukor (steg 9.4.14) // lerkrukorna (steg 9.4.12): de som vill ha en kruka som pynt, och en att bära vatten i när byn saknar en vattensäck
+  lerkruka: s => krukGrund(s) + MINNESMAL.lerkruka(s), // lerkrukorna (steg 16.3.209): pyntet, fängelset och vätskorna, och behovet när ett arbete inte hittade någon ledig
   kniv: s => 1 + tommaPlatser(s, 'kniv'), // en att arbeta med, och en till för en tom knivplats vid slaktbänken
   bensyl: s => tommaPlatser(s, 'bensyl'), // en till slöjdbänken (steg 2.3.2)
   rock: s => living(s).filter(p => ageOf(p, s.now) >= ALDER.barnklad).length, barnklader: s => living(s).filter(p => ageOf(p, s.now) < ALDER.barnklad).length, // barnen har barnkläder (steg 13.2.4) // en per person (steg 2.3.2), av vilket material som helst (klader.ts)
@@ -486,7 +495,7 @@ const TILLVERKVILL: Record<string, (s: State) => number> = {
   talt: taltVill, // tälten: så många som byns största sällskap med en natt på vägen behövde det senaste året (steg 11.11.1)
 };
 // tälten byn vill ha: det största behovet bland resorna med en natt som packats det senaste året (ett dygn)
-export function behovVill(b: [number, number][] | undefined, nu: number) { let n = 0; for (const [t, m] of b ?? []) if (t > nu - DAY) n = Math.max(n, m); return n; }
+export function behovVill(b: readonly (readonly [number, number, ...unknown[]])[] | undefined, nu: number) { let n = 0; for (const [t, m] of b ?? []) if (t > nu - DAY) n = Math.max(n, m); return n; }
 export function taltVill(s: State) { return behovVill(s.taltBehov, s.now); }
 // en station av sorten k: bufferten är en färdig. Halmbäddarna (det byn kan ha flera av, steg 2.2.5): en per den som sover
 // under tak; borden (steg 2.2.15) en plats per invånare; förvaringen, pyntet, brasorna, latrinen och torkställningen efter

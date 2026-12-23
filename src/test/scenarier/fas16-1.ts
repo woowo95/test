@@ -253,7 +253,7 @@ function treIMorkret() {
   const s = createState(6, START); klockan(s, 23); tandEld(s);
   while (living(s).length < 3) nyInvanare(s, 'm', 25);
   s.ting = (s.ting ?? []).filter(t => t.k !== 'fackla');
-  SIM.newTing(s, 'fackla', 1, SIM.BYN);
+  SIM.newTing(s, 'fackla', 1, SIM.BYN); SIM.placeTools(s);
   const fore = SIM.REDSKAPMAL.fackla!(s), e = SIM.eldXY(s, s.fire), folk = living(s).slice(0, 3);
   folk.forEach((p, i) => {
     const [dx, dy] = [[25, 0], [-25, 0], [0, 25]][i]!;
@@ -261,7 +261,7 @@ function treIMorkret() {
     p.task = { act: 'samla', tx: e.x + dx! + 0.5, ty: e.y + dy! + 0.5 } as SIM.Task;
   });
   for (const p of folk) SIM.facklaVal(s, p);
-  const fick = SIM.tingOf(s).filter(t => t.k === 'fackla' && t.tand !== undefined).length;
+  const fick = SIM.tingOf(s).filter(t => t.k === 'fackla' && t.bokad !== undefined).length; // den är på väg efter facklan (steg 16.3.206)
   return { fore, fick, mal: SIM.REDSKAPMAL.fackla!(s) };
 }
 

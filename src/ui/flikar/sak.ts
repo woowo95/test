@@ -23,7 +23,7 @@ export const frystAttr = (k: string) => SAKER[k]?.haller !== undefined && fryst(
 const ORSAK: Record<Slitage['orsak'], string> = {
   ruttnar: 'Ruttnar', vadret: 'Ligger ute i vädret', lagret: 'Slits med tiden', tak: 'Ligger under tak',
   kista: 'Ligger i en kista', pasig: 'Slits av att bäras på kroppen',
-  anvands: 'Slits när den används', handen: 'Slits med tiden i handen', bars: 'Slits med tiden i en börda', inget: 'Slits inte',
+  anvands: 'Slits när den används', handen: 'Slits med tiden i handen', bars: 'Slits med tiden i en börda', elden: 'Slits av att stå i elden', inget: 'Slits inte',
 };
 function hitta(): { t?: Ting; p?: Pile } {
   const [slag, rest] = ui.sak.split(':');
@@ -175,7 +175,7 @@ function agareAvSlag(k: string) {
 }
 // var slaget ligger och hur fort det slits där (steg 5.3.5.4): stackarna i förrådet och, för redskap, tingen var de än är,
 // samlade efter vad som sliter på dem, med antalet, medelskicket och slitaget per dygn
-const PLATS: Partial<Record<Slitage['orsak'], string>> = { tak: 'Under tak', kista: 'I en kista', lagret: 'I lagret', vadret: 'Ute i vädret', handen: 'I handen', bars: 'I en börda', pasig: 'På kroppen', anvands: 'Används' };
+const PLATS: Partial<Record<Slitage['orsak'], string>> = { tak: 'Under tak', kista: 'I en kista', lagret: 'I lagret', vadret: 'Ute i vädret', handen: 'I handen', bars: 'I en börda', pasig: 'På kroppen', anvands: 'Används', elden: 'I elden' };
 const perDygn = (per: number) => per * 2400 < 0.1 ? 'under 0,1' : kortTal(per * 2400);
 function slitageAvSlag(k: string) {
   const g = new Map<string, { n: number; c: number; per: number }>();

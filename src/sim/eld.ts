@@ -248,8 +248,9 @@ export function eldFor(s: State, p: Person): Fire | undefined {
 export const nagonEld = (s: State) => eldarOf(s).some(f => f.lit);
 // någon eld brinner eller glöder
 export const nagonGlod = (s: State) => eldarOf(s).some(f => f.lit || emberOn(s, f));
-// ingen eld glöder och ingen går att tända för att tändmaterialet, tänddonet eller stenarna till ringen fattas
-export const tinderNeeded = (s: State) => !nagonGlod(s) && !canLight(s) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s));
+// elden f brinner eller glöder inte, och går varken att tända med tänddonet eller med en brand från en annan eld (kanTanda) för att
+// tändmaterialet, tänddonet eller stenarna till dess ring fattas
+export const tinderNeeded = (s: State, f = s.fire) => !f.lit && !emberOn(s, f) && !kanTanda(s, undefined, f) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s, f));
 // p:s egen önskan om ved på elden f; vc = hur mycket byn fryser 0–1. vid = p sitter vid elden eller är på väg dit
 // det som är detsamma för alla (dagsljuset, kylan, sederna, har byn haft eld), räknat en gång per steg (steg 12.1.104)
 const eldLage = (s: State) => ({ light: isLight(s.now), cold: coldOf(temperature(s)), aldrig: !eldarOf(s).some(e => e.lightings) });
@@ -278,8 +279,9 @@ export type LetaSak = 'sten' | 'flinta';
 // skälet och vad man letar efter. Antalet under förrådsmålet
 export const letaFattas = (s: State, k: LetaSak) => Math.max(0, materialBuffert(s, k) - harEllerPavag(s, k));
 export const needStones = (s: State) => letaFattas(s, 'sten') > 0;
-// den första eldens ring saknas och byn har inte stenarna till den: då går den inte att tända (hur världen är, inte förrådsmålet)
-export const ringenSaknas = (s: State) => !s.fire.ring && harEllerPavag(s, 'sten') < ELD.ring;
+// elden f (någon av byns eldar när ingen anges) saknar sin ring och byn har inte stenarna till den: då går den inte att tända (hur
+// världen är, inte förrådsmålet)
+export const ringenSaknas = (s: State, f?: Fire) => (f ? !f.ring : eldarOf(s).some(e => !e.ring)) && harEllerPavag(s, 'sten') < ELD.ring;
 const letaDel = (s: State, k: LetaSak) => { const n = letaFattas(s, k); return n <= 0 ? 0 : k === 'sten' && ringenSaknas(s) ? 1 : clamp(n / materialBuffert(s, k), 0, 1); };
 // det byn saknar mest av de två, och hur stor del av målet som fattas (0 till 1); utan stenar till ringen saknas de helt
 export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
@@ -530,7 +532,7 @@ const tandPlats = (s: State, f: Fire, p: Person) => vidEld(s, f, (rnd(s, 'eld', 
 // hur mycket byn fryser, 0–1 (en del av var och ens önskan om ved, fireWish)
 const byFryser = (ppl: Person[]) => ppl.reduce((a, p) => a + clamp(ELD.byFryser - p.warm, 0, ELD.byFryser) / ELD.byFryser, 0) / (ppl.length || 1);
 // de eldar p hör till: den p sitter vid eller är på väg till, och hemelden
-const eldarFor = (s: State, p: Person) => { const hem = hemEld(s, p); return eldarOf(s).filter(f => f === hem || sitterVid(s, p, f)); };
+export const eldarFor = (s: State, p: Person) => { const hem = hemEld(s, p); return eldarOf(s).filter(f => f === hem || sitterVid(s, p, f)); };
 // elden brinner, och den största önskan om ved på varje eld räknas (fliken Elden, tändningen i valet). Vem som lägger på ved
 // och tänder väljs i valet av aktivitet som sätt att bli varm (eldaVal och tandaVal, raderna elda och tanda i VARMA, varme.ts)
 export function stepFire(s: State, dtSec: number, ppl: Person[]) {

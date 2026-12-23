@@ -38,7 +38,7 @@ import { Recept, bynsDel, getable, saknatAv } from './behov';
 import { BUDGET, budgetAndel, budgetNu } from './budget';
 import { FALLOR, fallPlats, fallorAv, mjardarVill } from './fisk';
 import { KO } from './stationfalt';
-import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
+import { TILLVERKA, TILLVERKA_LIST, tillverkAv, type TillverkDef } from './tillverka';
 import { RECEPT, ettAv, type Eller } from './recept';
 import { forsokSaknar, knows } from './teknik';
 import { foodDays } from './ekonomi';
@@ -47,7 +47,7 @@ import { bedTile, soverIBadd } from './byggnader';
 import { LJUS, LJUSSORTER, UPPSATT, friFackla, friLjus, ljusPlatser, morkStalle, tommaLampor } from './ljus';
 import { ALDER, ageOf, enTill, living } from './folk';
 import { SKOGSVARD, kanPlantera, planteraUppgift, skogsvardBrist } from './skogsvard';
-import { VATSKOR, ar_vatska, karSomBlirLedig, ledigFor, vatskaAv, type VatskaId } from './vatskor';
+import { KARARBETEN, type KarArbete, VATSKEMAL, VATSKOR, ar_vatska, karSomBlirLedig, ledigFor, slagFor, vatskaAv, type VatskaId } from './vatskor';
 
 // ---------- byns projekt: vad den bygger och gör (steg 2.2.7) ----------
 // Allt byn kan bygga eller göra av handarbete är en rad i registret PROJEKT: redskapen (en rad per grupp i GORS,
@@ -151,6 +151,7 @@ export interface ProjektDef {
   // det som står på spel (steg 15.1.165): värdet i silver av det som hänger på projektet (djuren som törstar, höet som fattas till
   // vintern). Projektet ärver det som vikt, gånger PROJEKT_TAL.spel, på samma väg som det ärver värde och brist av materialet
   spel?(s: State): number;
+  kar?(s: State): KarArbete | undefined; // den behållare som fattas (slaget, och vätskan när också andra slag duger) när allt annat till projektet finns och ingen är ledig (steg 16.3.209): projektet saknar den i projektSaknar
   vantar?(s: State): Record<string, number>; // det de påbörjade väntar på, vem som än bygger vidare (steg 16.3.92): projektets brist i projektSaknar, ingen buffert
   // det projektet ger till ett material med en buffert (steg 16.3.160): materialet k, handlingarna som ger det, hur mycket var och en
   // som gör det bär hem när hen är klar (en om per saknas) och det som ligger på väg utanför förrådet (ligger: de fällda stammarna,
@@ -250,16 +251,24 @@ const dorr = (k: DorrSlag): ProjektDef => {
 // det som görs av material vid en station (TILLVERKA, tillverka.ts): bristen är hur mycket av det byn vill ha som saknas
 // handlingarna i TILLVERKA som ger materialet m (steg 16.3.160)
 const gerActs = (m: string): Act[] => TILLVERKA_LIST.filter(j => TILLVERKA[j].ger === m).map(j => TILLVERKA[j].act);
+// så många minuter tar arbetet d för p nu: receptets tid med stationen, redskapet där (sågen vid klyvplatsen, steg 12.5.1) och
+// skickligheten (steg 13.9.8)
+export const tillverkMin = (s: State, p: Person, d: TillverkDef) => { const t = stationFor(s, d.act); return d.min / (t && stationDef(t.k)?.fart?.[d.act] || 1) / (redskapVidAct(s, d.act)?.fart ?? 1) / kunnaFart(s, p, d.act, d.ger); };
 const tillverk = (k: string): ProjektDef => {
   const d = TILLVERKA[k];
   // tjäran, salvan och limmet räknas i sina behållare och behöver en ledig som passar (steg 9.4.14, vatskor.ts)
   // det som sjuder eller syras i krukorna räknas med (steg 13.6.2)
-  const antal = (s: State) => (ar_vatska(d.ger) ? vatskaAv(s, d.ger) : amountOf(s, d.ger)) + (d.sjud || d.syr ? tingOf(s).reduce((n, t) => n + (t.kok?.r === d.ger && !t.kok.klar ? t.kok.n : 0), 0) : 0), kar = (s: State) => !ar_vatska(d.ger) || !!ledigFor(s, d.ger);
+  const antal = (s: State) => (ar_vatska(d.ger) ? vatskaAv(s, d.ger) : amountOf(s, d.ger)) + (d.sjud || d.syr ? tingOf(s).reduce((n, t) => n + (t.kok?.r === d.ger && !t.kok.klar ? t.kok.n : 0), 0) : 0),
+    ledig = (s: State) => !d.kruka || !!karSomBlirLedig(s, d.kruka, d.vatska?.v, d.vatska?.n) /* krukan till osten och det syrade (steg 12.4.7) */, kar = (s: State) => ledig(s) && (!ar_vatska(d.ger) || !!ledigFor(s, d.ger));
   // så många byn vill ha: det som följer förbrukningen (salvan, tjäran, limmet, tvålen; MATERIALMAL, steg 10.2.12) efter den, det andra efter raden
   const vill = (s: State) => tillverkVill(s, d);
   // det som kokas vid en eld när byn inte har stationen: elden ska brinna arbetet och sjudandet ut (ELDARBETEN i eld.ts)
   if (d.eld) ELDARBETEN[d.act] = { eld: (s, p) => stationFor(s, d.act) ? undefined : narmasteEld(s, p), tim: () => (d.min + (d.sjud ?? 0)) / 60 };
-  const har = (s: State, p: Person) => knows(p, d.tek) && kanGoras(s, d.act, p) && eldForst(s, p, d.act).ok && eldKan(s, p, stationFor(s, d.act, p)) /* örtkökets eld (steg 10.2.85) */ && (!d.vatten || harReceptVatten(s)) && (!d.vatska || vatskaAv(s, d.vatska.v as VatskaId) >= d.vatska.n) && (!d.kruka || !!karSomBlirLedig(s, d.kruka, d.vatska?.v, d.vatska?.n)) /* mjölken och krukan till osten (steg 12.4.7) */ && (!d.verktyg || freeTools(s, p, d.verktyg) > 0 || verktygVid(s, d.act, d.verktyg));
+  const har = (s: State, p: Person) => knows(p, d.tek) && kanGoras(s, d.act, p) && eldForst(s, p, d.act).ok && eldKan(s, p, stationFor(s, d.act, p)) /* örtkökets eld (steg 10.2.85) */ && (!d.vatten || harReceptVatten(s)) && (!d.vatska || vatskaAv(s, d.vatska.v as VatskaId) >= d.vatska.n) && (!d.verktyg || freeTools(s, p, d.verktyg) > 0 || verktygVid(s, d.act, d.verktyg));
+  // allt till arbetet finns, utom att behållaren kanske är upptagen. Utsädet sparas (steg 9.6.22)
+  const utomKar = (s: State, p: Person) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q), s) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); };
+  const karSlag: KarArbete | undefined = d.kruka ? { k: d.kruka, n: 1 } : ar_vatska(d.ger) ? { k: slagFor(d.ger, d.n), n: 1, v: d.ger } : undefined;
+  if (ar_vatska(d.ger)) VATSKEMAL[d.ger] = { per: d.n, vill: s => living(s).some(p => knows(p, d.tek)) ? vill(s) : 0 }; // krukorna till vätskan (steg 16.3.209)
   return {
     namn: SAKER[d.ger]?.namn ?? (ar_vatska(d.ger) ? VATSKOR[d.ger].namn : d.ger), vikt: PROJEKT_TAL.tillverka, arver: d.ger, // teet är bara en vätska (steg 9.5.8)
     brist: s => { const v = vill(s); return v > 0 ? clamp(1 - antal(s) / v, 0, 1) : 0; },
@@ -269,10 +278,12 @@ const tillverk = (k: string): ProjektDef => {
     // en som gör en handling i TILLVERKA som ger samma material (remsorna av skinn och av lin, steg 16.3.160)
     ger: arMaterial(d.ger) ? { k: d.ger, acts: gerActs(d.ger), per: (_s, q) => TILLVERKA_LIST.map(j => TILLVERKA[j]).find(e => e.act === q.task!.act && e.ger === d.ger)?.n ?? 0 } : undefined,
     kostnad: () => receptKostnad(d),
-    kan: (s, p) => { const av = har(s, p) && kar(s) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q), s) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); }, // utsädet sparas (steg 9.6.22)
-    recept: (s, p) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },
+    kan: (s, p) => kar(s) && utomKar(s, p),
+    // behållaren fattas när någon vuxen kan göra det nu så när som på den (steg 16.3.209)
+    kar: karSlag === undefined ? undefined : s => !kar(s) && vill(s) > 0 && living(s).some(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen && utomKar(s, p)) ? karSlag : undefined,
+    recept: (s, p) => { const av = har(s, p) && ledig(s) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },
     // i en station som går fortare (sländan i vävstolen, steg 7.7.9), med redskapet som ligger där
-    uppgift: (s, p) => { const t = stationFor(s, d.act); return { act: d.act, text: d.text, min: d.min / (t && stationDef(t.k)?.fart?.[d.act] || 1) / (redskapVidAct(s, d.act)?.fart ?? 1) /* sågen vid klyvplatsen (steg 12.5.1) */ / kunnaFart(s, p, d.act, d.ger) /* skickligheten (steg 13.9.8) */, tool: d.verktyg && !verktygVid(s, d.act, d.verktyg) ? d.verktyg : undefined }; },
+    uppgift: (s, p) => ({ act: d.act, text: d.text, min: tillverkMin(s, p, d), tool: d.verktyg && !verktygVid(s, d.act, d.verktyg) ? d.verktyg : undefined }),
   };
 };
 export const PROJEKT: Record<string, ProjektDef> = {
@@ -500,6 +511,8 @@ export const SPEL: Record<string, (s: State) => number> = {
 };
 for (const k in SPEL) if (PROJEKT[k]) PROJEKT[k].spel = SPEL[k];
 export const PROJEKT_LIST = Object.keys(PROJEKT);
+// recepten som väntar på en ledig behållare (steg 16.3.209): ett arbete per projekt
+KARARBETEN.recept = s => PROJEKT_LIST.flatMap(k => { return PROJEKT[k].kar?.(s) ?? []; });
 // arbetet som väntar vid stationen k (steg 12.1.150, koKrok i forradsmal.ts): för varje sak som görs där, bristen i projektet gånger
 // receptets minuter
 const MED_KO = new Map<string, boolean>();
@@ -529,11 +542,11 @@ koKrok.vid = (s, k) => {
 // Byggenas del (bud) räknas för sig (steg 13.8.12): det husen saknar hämtas av bygget när det byggs och är ingen buffert i förrådet
 export interface ProjektSaknar { beh: number; n: number; b: number; bud?: number; v?: number } // v: den största vikten bland projekten som saknar materialet (steg 16.3.314)
 export function projektSaknarRakna(s: State) {
-  const m: Record<string, ProjektSaknar> = {};
+  const m: Record<string, ProjektSaknar> = {}, karl: Record<string, number> = {};
   const lagg = (k: string, n: number, b: number, bud = false, v = 0) => { if (k === 'silver' || n < 1 || !grundvarde(k)) return; const x = m[k] ??= { beh: 0, n: 0, b: 0 }; if (bud) x.bud = (x.bud ?? 0) + n; else x.beh += n; x.b = Math.max(x.b, b); if (v > (x.v ?? 0)) x.v = v; };
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), f = { kyla: false, gras: 0 };
   for (const k of PROJEKT_LIST) {
-    const d = PROJEKT[k], b = d.recept || d.vantar ? d.brist(s) : 0;
+    const d = PROJEKT[k], b = d.recept || d.vantar || d.kar ? d.brist(s) : 0;
     if (b <= 0) continue;
     // receptet för den första vuxna som kan göra det nu, och det de påbörjade väntar på (steg 16.3.92): det största av de två för
     // varje material, eftersom receptet för en påbörjad är det den väntar på
@@ -542,6 +555,8 @@ export function projektSaknarRakna(s: State) {
     for (const [q, n] of Object.entries(d.vantar?.(s) ?? {})) av[q] = Math.max(av[q] ?? 0, n);
     const v = viktNu(s, d); // materialet ärver projektets vikt, som det ärver bristen (steg 16.3.314)
     for (const [q, n] of Object.entries(av)) lagg(q, Math.ceil(n - 1e-9), b, false, v);
+    const kar = d.kar?.(s)?.k; // behållaren som fattas (steg 16.3.209)
+    if (kar) { lagg(kar, 1, b, false, v); karl[kar] = (karl[kar] ?? 0) + 1; }
   }
   for (const del of budgetNu(s)) {
     const B = BUDGET[del.id];
@@ -550,7 +565,7 @@ export function projektSaknarRakna(s: State) {
   }
   // materialet till ett försök som väntar på det (steg 15.1.216): en av varje sak som går åt, med försökets värde
   for (const f of forsokSaknar(s, foodDays(s), woodDays(s))) for (const q of f.k) lagg(q, 1, f.b);
-  for (const k in m) m[k].n = Math.max(0, m[k].beh + (m[k].bud ?? 0) - bynsDel(s, k));
+  for (const k in m) m[k].n = Math.max(0, m[k].beh + (m[k].bud ?? 0) - bynsDel(s, k), karl[k] ?? 0); // de behållare byn har är upptagna och minskar inte det som fattas
   s.projektSaknar = Object.keys(m).length ? m : undefined;
 }
 // rader som läggs till när allt är laddat (hovet och templet, kyrka.ts via steg.ts) kommer med i listan också
