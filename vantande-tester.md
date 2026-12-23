@@ -116,13 +116,14 @@ Kvar från 16.1:
 Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra slumpföljder, före och efter ihopslagningen. Inget är ändrat i scenarierna eller i koden. Tas tillsammans med att fritiden går före projekten på dagen.
 
 - krukbranning: röd i 3 av 9 följder på r163-eld och 7 av 9 efter. Krukan bränns som den ska när ägaren bär den till elden, men hen hinner mer sällan: sömnen (16.1.140) tar ungefär 10 % av dygnet och det egna fältet 6–9 %.
-- frotur: röd i 0 av 7 före och 3 av 7 efter. Fröna behövs och har en plats hela dagen, men ingen väljer turen inom scenariots tio timmar; redan före kom den ofta först efter sex timmar. Tiden går till samlande och fritid. Att saknad mat väger mer sedan 16.3.403 är en trolig orsak men är inte prövat.
-- runsten: röd i 2 av 6 före och 4 av 6 efter. För få följder för att avgöra, och orsaken är inte utredd.
-- tradplats (4 av 6 före, 2 av 6 efter) är lika slumpkänslig som förut. rutsaker är grön i sex av sex andra följder men gav 94,1 % mot kravet 95 % i den vanliga.
-- turmal är rött sedan 22cbb533 (varld), också på varld: provet läser av bördan efter att den lämnats. Spelet gör rätt. Provets läsning rättas på varld och kommer med nästa ihopslagning.
+- frotur: ett fel i spelet. Vild rova, vild lök och mara växer bara i högt gräs (`FYND`), men den som kliver på rutan trampar genast ner det till kort gräs (`trampHog` i vag.ts). Av 4 830 rika rutor med vild rova och 4 499 med vild lök i sex byar är 0 rika efter ett enda steg, så rovfrön och vild lök går inte att plocka. Provet är rött när det är rovfrön som fattas. Behöver ett steg.
+- tradplats: grön i 5 av 6 nya följder (i en byggs ingen kolmila). Slumpkänslig som förut.
+- krukstorlek: grön i den vanliga och 4 av 6 nya följder (i två krossas saften inte alls i ett av lägena). Orsaken är inte utredd.
+- forbvagt: grön i den vanliga följden. I 9 av 12 nya är raden om lite sopor mot ved strax över bufferten röd: veden väger ibland mer (40 av 40) och ibland mindre (0 av 40) än soporna, och grenar till förrådet och brottningen väljs före båda. De andra raderna är gröna i alla tolv.
+- turmal: provets läsning är rättad på varld (50064a46) och kommer med nästa ihopslagning.
 - stridenstrid är rött sedan r163-motor (574c58ee), lika rött där (3 omstarter i 48 prov): rättas i 16.3.481.
 - stentur: ett förslag till ändrat prov väntar på Björns svar och ligger i `granskning/stentur.patch` (inte tillämpat; `git apply granskning/stentur.patch`).
-- sarvatten är slumpkänsligt: 26 respektive 27 av 30 byar på r163-roda och efter ihopslagningen, mot kravet nio av tio i de tio första byarna.
+- sarvatten: grönt i den vanliga följden sedan den skadade ropar som i spelet, och i 4 av 6 nya. I de röda kommer någon fram inom en kvart men sitter sedan och trycker på såret i två timmar, bredvid sjön, medan den skadade svimmar av törst: hen har inget kärl med vatten och väljer aldrig att hämta, och ingen annan är inom 30 rutor (TORST.hamtaR). Ett fel i valet, behöver ett steg.
 
 ## Fasens Balans: striderna blev kortare utan känd orsak
 
