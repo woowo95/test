@@ -202,8 +202,14 @@ export const ROK = balans('rokeri', {
   glad: 0.01, // tanken av att äta rökt mat (smakar lite bättre)
 });
 export const ROKAS = rattLista('rok');
-// så många dygn det som hänger (råvaran r) torkar på torkställningen: det som torkar fortare än köttet har en egen rad här (TORK)
-const TORK_TID: Record<string, 'maltDygn' | 'ortDygn'> = { maltkorn: 'maltDygn', rolleka: 'ortDygn' };
+// det som hänger (q.k) och skiljer sig från raderna i TORKAS och ROKAS har en rad här: dygn = så många dygn det torkar (nyckeln i
+// TORK, annars dygn). Det som bereds innan det hängs upp, som det blötta kornet, är ingen sak i saker.ts: ra = saken det är så
+// länge det inte torkat, och blir = det som tas ner när det torkat
+interface HangSort { dygn?: 'maltDygn' | 'ortDygn'; ra?: string; blir?: string }
+export const HANG_SORT: Readonly<Record<string, HangSort | undefined>> = {
+  maltkorn: { dygn: 'maltDygn', ra: 'korn', blir: 'malt' },
+  rolleka: { dygn: 'ortDygn' },
+};
 // ---------- de torkande stationerna (steg 16.3.145) ----------
 // Varje station där något hänger och torkar (eller röks) är en rad här, med stationens nyckel i STATIONER: rader = det som
 // hängs upp där och vad det blir, act = handlingen vid den, raknare = byns statistik för det som tagits ner, dygn = så många
@@ -211,7 +217,7 @@ const TORK_TID: Record<string, 'maltDygn' | 'ortDygn'> = { maltkorn: 'maltDygn',
 // rad i ELDSTATIONER räknas tiden bara medan dess eld brinner (q.rok, stepStationsEld), annars från när det hängdes upp (q.t)
 export interface TorkRad { rader: () => readonly { ra: string; blir: string }[]; act: Act; raknare: string; dygn: (r?: string) => number; regn: boolean }
 export const TORK_RAD: Record<string, TorkRad> = {
-  tork: { rader: () => TORKAS, act: 'torka', raknare: 'torkat', dygn: r => TORK[r && TORK_TID[r] || 'dygn'], regn: false },
+  tork: { rader: () => TORKAS, act: 'torka', raknare: 'torkat', dygn: r => TORK[r && HANG_SORT[r]?.dygn || 'dygn'], regn: false },
   rokeri: { rader: () => ROKAS, act: 'roka', raknare: 'rokt', dygn: () => ROK.dygn, regn: true }, // handlingen roka har inget krav på vädret
 };
 export type TorkSlag = 'tork' | 'rokeri';
@@ -342,13 +348,14 @@ export function torkBrist(s: State) {
 satKo(Object.fromEntries(Object.entries(TORK_RAD).map(([k, r]) => [r.act, (s: State) => { const a = torkArbete(s, k as TorkSlag, true); return (a.ner + (a.over >= TORK.min ? a.over : 0)) / TORK.timme * 60; }])));
 // det som hänger är en sats i sin station (SATSER, steg 16.3.450). Försvinner stationen ligger det på marken: det som torkat klart
 // som torkat, resten rått. Röker elden det behöver den brinna tills allt är klart
-const torktTill = (k: TorkSlag, ra: string) => ra === 'maltkorn' ? 'malt' : TORK_RAD[k].rader().find(r => r.ra === ra)!.blir;
+const torktTill = (k: TorkSlag, ra: string) => HANG_SORT[ra]?.blir ?? TORK_RAD[k].rader().find(r => r.ra === ra)!.blir;
+const raAv = (k: string) => HANG_SORT[k]?.ra ?? k; // och saken det är innan det torkat
 satSats('tork', {
   i: (_s, t) => !!t.tork?.length, bort: (_s, t) => { t.tork = []; },
   eldTim: (s, t) => ELDSTATIONER[t.k] ? torkKvar(s, t, t.k as TorkSlag) : 0,
   ut: (s, t) => {
     const k = t.k as TorkSlag, ut: Record<string, { k: string; n: number; ag: Del }> = {};
-    for (const q of t.tork!) { const v = klar(s, q, k) ? torktTill(k, q.k) : q.k === 'maltkorn' ? 'korn' : q.k, u = ut[v] ??= { k: v, n: 0, ag: {} }; u.n += q.n; addDel(u.ag, q.ag ?? {}, 1); }
+    for (const q of t.tork!) { const v = klar(s, q, k) ? torktTill(k, q.k) : raAv(q.k), u = ut[v] ??= { k: v, n: 0, ag: {} }; u.n += q.n; addDel(u.ag, q.ag ?? {}, 1); }
     return Object.values(ut);
   },
 });
