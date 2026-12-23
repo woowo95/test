@@ -11935,6 +11935,7 @@ SCENARIER.djuragare = {
 };
 
 SCENARIER.sorgbesked = {
+  lang: true,
   text: 'Steg 16.3.476: den som mist någon nära går till den döda. I åtta byar arbetar en mor, en svårt törstig far och en bekant när barnet dör: modern släpper sitt arbete, går till barnet och stannar en stund, bekanten arbetar oftast vidare, fadern dricker innan han går dit, lusten avtar med tiden, och när barnet bärs till graven slutar alla vara vid den tomma platsen',
   kor: () => {
     let mor = 0, framme = 0, bekant = 0, forst = 0, kvar = 0, slappt = 0, efter = 0, utan = 0, avtar = true, graven = 0;
@@ -11946,24 +11947,25 @@ SCENARIER.sorgbesked = {
       SIM.getRel(s, barn, v).op = SIM.REL.saknar + 5;
       const plats = SIM.freeNear(s, m.x + 6, m.y);
       barn.x = plats.x; barn.y = plats.y;
-      const arbeta = (p: SIM.Person) => (p.task = { act: 'ved', phase: 'do', tx: p.x, ty: p.y, until: s.now + 2 * HOUR, carry: 0, dark: false, why: 'Samlar grenar' } as SIM.Task);
+      const arbeta = (p: SIM.Person) => (p.task = { act: 'hantverk', phase: 'do', tx: p.x, ty: p.y, until: s.now + 2 * HOUR, carry: 0, dark: false, why: 'Gör handarbete' } as SIM.Task);
       const alla = [m, f, v, utom], fore = alla.map(arbeta);
       f.torst = 0.04; fore[1]!.nod = SIM.farligaBehov(f); // törsten är med i det han valde: bara beskedet får honom att välja om
       const q0 = SIM.cloneState(s);
       // utan döden arbetar modern vidare
-      { const m0 = living(q0).find(p => p.id === m.id)!; kor(q0, 1 / 12); if (m0.task?.act === 'ved') utan++; }
+      { const m0 = living(q0).find(p => p.id === m.id)!; kor(q0, 1 / 12); if (m0.task?.act === 'hantverk') utan++; }
       SIM.die(s, barn, 'olycka');
       const kr = s.kvarlevor!.find(k => k.vem === barn.id)!;
+      kr.naraT = kr.annanT = s.now + 3 * HOUR; // ingen vill begrava barnet än
       storlek.push(SIM.forlustStorlek(s, m, barn.id), SIM.forlustStorlek(s, v, barn.id));
       const w0 = SIM.dodVal(s, m)!.w; s.now += HOUR; const w1 = SIM.dodVal(s, m)?.w ?? 0; s.now -= HOUR; if (!(w1 < w0 && w1 > 0)) avtar = false;
-      kor(s, 1 / 60);
-      if (m.task?.act === 'hosDod' && m.task.ref === kr.id) mor++;
+      korTills(s, () => false, 60);
+      if (m.task?.act === 'hosDod' && m.task.ref === kr.id) mor++; // efter en minut
       if (v.task === fore[2]) bekant++;
       if (utom.task === fore[3]) slappt++;
       // modern når kroppen, och fadern dricker innan han går dit
       let hos = false, nar = false, drack = false, fel = false;
       for (let i = 0; i < 60 && !(hos && nar); i++) {
-        kor(s, 1 / 60);
+        korTills(s, () => false, 60);
         if (m.task?.act === 'hosDod' && m.task.phase === 'do' && Math.hypot(m.x - kr.x - 0.5, m.y - kr.y - 0.5) < 2) hos = true;
         if (f.torst > SIM.TORST.farligt) drack = true;
         if (f.task?.act === 'hosDod') { if (drack) nar = true; else fel = true; }
