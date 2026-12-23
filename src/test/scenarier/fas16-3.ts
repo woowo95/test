@@ -12127,6 +12127,7 @@ SCENARIER.vacktrikedom = {
     // fyra byar ur tre världar, jämnt spridda från den med minst till den med mest folk
     const varldar = ([[4, 6], [3, 45], [1, 12]] as const).map(([fro, dygn]) => {
       const s = SIM.createState(fro, Date.UTC(2026, 0, 1)), vl = s.varld!;
+      for (const r of vl.rader!) r.grundad = Math.max(r.grundad, s.now); // byarna som fanns från början är lika gamla som världen
       SIM.varldTill(s, s.now + dygn * SIM.DAY); s.now += dygn * SIM.DAY;
       const l = vl.rader!.filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q) && q.tal.folk >= 1).sort((a, c) => a.tal.folk - c.tal.folk || a.nr - c.nr);
       return { s, valda: [0, 1, 2, 3].map(i => l[Math.round(i * (l.length - 1) / 3)]!) };
