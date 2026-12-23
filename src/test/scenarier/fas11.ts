@@ -5862,6 +5862,9 @@ SCENARIER.aterbygge = {
       SIM.useMap(s);
       return o;
     };
+    // byn har två fasta personer: ledaren, som byn får i spelet, och en som sällskapet mött
+    if (!SIM.radLedare(r)) SIM.tillsatt(vl, r, s.now);
+    r.fasta.push({ namn: 'Torunn Provfast', kon: 'k', fodd: s.now - 30 * SIM.DAY, roll: 'mott' });
     const b1 = SIM.vackTest(s, r.nr)!;
     SIM.step(b1, 2 * 3600);
     const a = bild(b1);
@@ -5920,7 +5923,7 @@ SCENARIER.aterbygge = {
       [`fälten ligger kvar (${a.falt.filter(f => c.falt.includes(f)).length} av ${a.falt.length})`, a.falt.length > 0 && a.falt.every(f => c.falt.includes(f))], // folket byggs om ur raden, så ett nytt hushåll kan få ett fält till
       [`fälten har ägare som kan odla (${c.agda} av ${c.falt.length})`, c.agda > 0 && c.agare],
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],
-      [`de fasta personerna finns kvar (${fasta.length})`, fasta.every(n => c.namn.has(n))],
+      [`de fasta personerna finns kvar: ${fasta.join(', ')}`, fasta.length >= 2 && fasta.every(n => a.namn.has(n) && c.namn.has(n) && d.namn.has(n))],
       [`inget nytt förrådshus vid varje besök (${a.forrad}, ${c.forrad}, ${d.forrad})`, c.forrad === a.forrad && d.forrad === a.forrad],
       [`tre väckningar i rad ger samma hus, ruta för ruta (${v.map(q => q.hus.length).join(', ')})`, v[0].hus.length > 0 && husLika],
       [`tre väckningar i rad ger samma stationer på samma platser (${v.map(q => q.stk.length).join(', ')}${skillnad.length ? '; skiljer: ' + skillnad.join(' ') : ''})`, v[0].stk.length > 0 && stLika],
