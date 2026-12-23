@@ -101,7 +101,7 @@ export const STRID = balans('strid', {
   hjalpBakom: 3, hjalpNara: 2, // hjälparen står så här långt bakom vännen som slåss, och den som slåss går bara på en hjälpare som är så här nära (steg B.14): annars jagas ingen som inte slåss
   backaAvst: 6, // den som backar undan stannar så här långt från fienden (steg B.14)
   backaFramme: 0.5, // den som backar är framme vid sin plats så här nära, och väljer då en ny (steg 16.3.187)
-  hjalpAvst: 6, draUndan: 1.5, // hjälparna (steg 9.5.20) och den som väntar på att få vårda (steg 16.3.485) håller sig så här långt från fienderna, längre än björnen med ungar anfaller på (BJORNMOTE.naraUngar), och drar den fallne så här långt bort
+  hjalpAvst: 4, hjalpMarg: 1, draUndan: 1.5, // hjälparna (steg 9.5.20) och den som väntar på att få vårda (steg 16.3.485) håller sig minst så här långt från fienderna, och minst hjalpMarg rutor utanför avståndet där faran anfaller (hallAvst); och hjälparen drar den fallne så här långt bort
   barFart: 0.5, // den som bär en fallen går så här mycket långsammare, som med en tung börda (steg 12.1.87)
   // olyckshugget (steg 9.5.22): vid varje träff är risken skärpan × graden² × hugg, mindre med skydd på delen (skyddHugg); en arm,
   // ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt
@@ -462,6 +462,7 @@ export type Handelse = keyof typeof STRIDHANDELSER;
 export interface KampeStats { styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number; torst?: number; sikte?: number; vana?: number /* stridsvanan, 0–1 (steg 15.5.4) */ }
 export type KampeLage = 'strid' | 'nere' | 'ger' | 'flykt' | 'borta' | 'dod';
 export interface Kampe {
+  anfall?: number; // så nära (rutor) den anfaller den som inte är med i striden, ur farans egna tal (björnen, rövarna); utan det STRID.hjalpNara (steg 16.3.485)
   fara?: number; // hur stor faran ser ut för hen när hen väger striden (fiendernas styrka och modfallen), 1 = som den är: den berusade ser den mindre (rusFara, steg 16.3.185)
   emp?: number; raddar?: number; // empatin, och den blödande vän hen är på väg till (steg 9.5.18)
   hjalp?: true; // en hjälpare: slåss inte, väntar på avstånd och drar undan den som fallit (steg 9.5.20)
@@ -778,18 +779,27 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
 // sidan k går runt dem som står i vägen åt, och dit hen var på väg när hen valde den (steg 16.3.289)
 function valjSida(k: Kampe, sida: 1 | -1, mx: number, my: number) { k.runtSida = sida; k.runtMot = { x: mx, y: my, mal: k.mal }; }
 
-// hjälparens steg (steg 15.1.59): mot platsen, men aldrig närmare än STRID.hjalpAvst till en fiende när hen redan står längre
+// avståndet den som inte slåss håller till en fara (steg 16.3.485, Undsättningen): utanför avståndet där just den anfaller (anfall), med
+// marginal, och aldrig mindre än STRID.hjalpAvst. En räkning för hjälparen i striden och för den som väntar på att få vårda (halsa.ts)
+export const hallAvst = (f: { anfall?: number }) => Math.max(STRID.hjalpAvst, (f.anfall ?? STRID.hjalpNara) + STRID.hjalpMarg);
+// luften till farorna från (x, y): hur långt utanför hallAvst man är för den fara man är minst utanför (mindre än 0 = för nära), och den faran
+export function luftTill<T extends { x: number; y: number; anfall?: number }>(faror: T[], at: { x: number; y: number }): { l: number; f?: T } {
+  let l = Infinity, f: T | undefined;
+  for (const o of faror) { const d = Math.hypot(o.x - at.x, o.y - at.y) - hallAvst(o); if (d < l) { l = d; f = o; } }
+  return { l, f };
+}
+
+// hjälparens steg (steg 15.1.59): mot platsen, men aldrig närmare än hallAvst till en fiende när hen redan står längre
 // bort, och aldrig närmare än hen står: vägen går runt dem som slåss, och finns ingen sådan väg går hen rakt bort från den närmaste
 function hjalpGa(st: Strid, k: Kampe, mx: number, my: number, langd: number, fi: Kampe[]) {
-  const nar = (x: number, y: number) => narmastFi(fi, x, y), x0 = k.x, y0 = k.y, d0 = nar(x0, y0), v = Math.atan2(my - y0, mx - x0), r = Math.hypot(mx - x0, my - y0);
+  const x0 = k.x, y0 = k.y, { l: l0, f } = luftTill(fi, k), v = Math.atan2(my - y0, mx - x0), r = Math.hypot(mx - x0, my - y0);
   for (const a of [0, ...VRID, 2.1, -2.1]) {
     k.x = x0; k.y = y0;
     ga(st, k, x0 + Math.cos(v + a) * r, y0 + Math.sin(v + a) * r, langd);
-    if (nar(k.x, k.y) >= Math.min(STRID.hjalpAvst, d0) - 1e-6 && (k.x !== x0 || k.y !== y0)) return;
+    if (luftTill(fi, k).l >= Math.min(0, l0) - 1e-6 && (k.x !== x0 || k.y !== y0)) return;
   }
   k.x = x0; k.y = y0;
-  const f = fi.reduce<Kampe | undefined>((b, o) => !b || Math.hypot(o.x - x0, o.y - y0) < dist(b, k) ? o : b, undefined);
-  if (f && d0 < STRID.hjalpAvst) { const d = Math.max(0.01, d0); ga(st, k, x0 + (x0 - f.x) / d * 2, y0 + (y0 - f.y) / d * 2, langd); }
+  if (f && l0 < 0) { const d = Math.max(0.01, dist(f, k)); ga(st, k, x0 + (x0 - f.x) / d * 2, y0 + (y0 - f.y) / d * 2, langd); }
 }
 // Flykten (steg B.31): hen väljer den närmaste tillflykten som det finns en väg till förbi fienderna, med de vänner som står och slåss
 // som hinder att gå runt, och helst på avstånd från fienderna. Finns ingen väg springer hen bort från de närmaste fienderna
@@ -885,17 +895,17 @@ function raddaSteg(st: Strid, k: Kampe, dt: number) {
   k.raddar = undefined;
   return true;
 }
-// hjälparen bär den fallne bort från fienderna, långsamt, tills den närmaste fienden är STRID.hjalpAvst bort (väntplatsen), och
+// hjälparen bär den fallne bort från fienderna, långsamt, tills ingen fiende är närmare än hallAvst (väntplatsen), och
 // lägger hen ner där och trycker på såren (steg 12.1.87). Den som bärs följer med
 function barSteg(st: Strid, k: Kampe, dt: number) {
   const v = st.kampar.find(o => o.id === k.bar);
   if (!v || v.lage !== 'nere') { k.bar = undefined; return false; }
-  const f = st.kampar.filter(o => o.sida !== k.sida && iStrid(o)).sort((a, b) => dist(a, k) - dist(b, k))[0];
-  if (f && dist(f, k) < STRID.hjalpAvst) {
+  const fi = st.kampar.filter(o => o.sida !== k.sida && iStrid(o)), { l, f } = luftTill(fi, k);
+  if (f && l < 0) {
     const d = Math.max(0.01, dist(f, k));
     ga(st, k, clamp(k.x + (k.x - f.x) / d * 2, 0.3, st.w - 0.3), clamp(k.y + (k.y - f.y) / d * 2, 0.3, st.h - 0.3), farten(k) * STRID.barFart * dt);
     v.x = k.x; v.y = k.y;
-    if (dist(f, k) < STRID.hjalpAvst) return true;
+    if (luftTill(fi, k).l < 0) return true;
   }
   for (const w of v.skador) w.ny = 0;
   varld?.tryck?.(v, k);
@@ -1464,9 +1474,9 @@ export function stridSteg(st: Strid) {
       const e = v ? narm(v, fi())! : f, c = v ?? k, d = Math.max(0.01, dist(c, e)), bak = v ? STRID.hjalpBakom : 2;
       let x = clamp(c.x + (c.x - e.x) / d * bak, 0.3, st.w - 0.3), y = clamp(c.y + (c.y - e.y) / d * bak, 0.3, st.h - 0.3);
       // avståndet (steg 15.1.59): både den fiende som står närmast hjälparen och den som står närmast platsen räknas. Står
-      // någon av dem närmare än hjalpAvst går hjälparen dit, hur kort vägen än är, och platsen flyttas bort från fienden till det avståndet
-      const fp = narm({ x, y } as Kampe, fi())!, dp = Math.hypot(x - fp.x, y - fp.y), nara = dist(f, k) < STRID.hjalpAvst || dp < STRID.hjalpAvst;
-      if (dp < STRID.hjalpAvst) { const q = Math.max(0.01, dp), ux = dp > 0.01 ? (x - fp.x) / q : (k.x - fp.x) / Math.max(0.01, dist(k, fp)), uy = dp > 0.01 ? (y - fp.y) / q : (k.y - fp.y) / Math.max(0.01, dist(k, fp)); x = clamp(fp.x + ux * STRID.hjalpAvst, 0.3, st.w - 0.3); y = clamp(fp.y + uy * STRID.hjalpAvst, 0.3, st.h - 0.3); }
+      // någon av dem närmare än hallAvst går hjälparen dit, hur kort vägen än är, och platsen flyttas bort från fienden till det avståndet
+      const { l: lp, f: fp } = luftTill(fi(), { x, y }) as { l: number; f: Kampe }, dp = Math.hypot(x - fp.x, y - fp.y), nara = luftTill(fi(), k).l < 0 || lp < 0;
+      if (lp < 0) { const A = hallAvst(fp), q = Math.max(0.01, dp), ux = dp > 0.01 ? (x - fp.x) / q : (k.x - fp.x) / Math.max(0.01, dist(k, fp)), uy = dp > 0.01 ? (y - fp.y) / q : (k.y - fp.y) / Math.max(0.01, dist(k, fp)); x = clamp(fp.x + ux * A, 0.3, st.w - 0.3); y = clamp(fp.y + uy * A, 0.3, st.h - 0.3); }
       const l = Math.hypot(x - k.x, y - k.y);
       if (nara ? l > 0.05 : v && l > 1) hjalpGa(st, k, x, y, Math.min(l, farten(k) * dt), fi());
       // hjälparen med ett kastvapen (sten, slunga, båge) kastar från platsen bakom raden mot den närmaste fienden inom räckhåll, efter

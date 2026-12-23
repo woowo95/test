@@ -358,7 +358,7 @@ export const MALL: Record<keyof Person, undefined> = {
   supit: undefined, fylla: undefined, bak: undefined, protMinne: undefined, hn: undefined, hnBlodat: undefined,
   gift: undefined, blodNotis: undefined, bedrift: undefined, sorg: undefined, tat: undefined, tatV: undefined,
   gravBesok: undefined, paminnd: undefined, pratArbete: undefined, id: undefined, name: undefined, sex: undefined, uppkallad: undefined,
-  fastRoll: undefined, forr: undefined, ledde: undefined, gavSig: undefined, framme: undefined, gast: undefined, smitta: undefined,
+  fastRoll: undefined, forr: undefined, ledde: undefined, gavSig: undefined, sagFara: undefined, framme: undefined, gast: undefined, smitta: undefined,
   born: undefined, died: undefined, cause: undefined, left: undefined, flyttSkal: undefined, ute: undefined, dodVag: undefined, fran: undefined,
   grundare: undefined, mother: undefined, father: undefined, partner: undefined, rngs: undefined, pot: undefined, skill: undefined,
   delar: undefined, hunger: undefined, rest: undefined, somn: undefined, social: undefined, health: undefined, blot: undefined, warm: undefined,

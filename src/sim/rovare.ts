@@ -513,7 +513,7 @@ hotKrok.plats = (s, p, x, y) => {
   return h;
 };
 // rövarna p vet om som står och inte är på flykt (steg 16.3.485): den som ligger eller kryper hotar ingen
-FARLIGA.rovare = (s, p) => !p.larm?.rovare ? [] : rovarFlockar(s).filter(f => f.gor !== 'flyr' && harLarm(s, p, f)).flatMap(f => rovarna(s, f)).filter(r => !gr(r).flytt && r.died === undefined && kanGa(r)).map(r => ({ x: r.x, y: r.y, namn: 'rövarna' }));
+FARLIGA.rovare = (s, p) => !p.larm?.rovare ? [] : rovarFlockar(s).filter(f => f.gor !== 'flyr' && harLarm(s, p, f)).flatMap(f => rovarna(s, f)).filter(r => !gr(r).flytt && r.died === undefined && kanGa(r)).map(r => ({ x: r.x, y: r.y, namn: 'rövarna', anfall: ROVARE.moter }));
 // den som gömt sig, och den som vårdar sig själv (steg 15.1.60), väljer om när faran på platsen har vuxit mycket sedan hen valde den
 // (steg 15.1.58): gänget har kommit dit
 function farligPlats(s: State, folk: Person[]) {
@@ -1297,7 +1297,7 @@ gastKrok.dod = (s, r, av) => {
 gastKrok.spara = (s, r, t) => spara(s, r, t ?? s.now);
 gastKrok.ger = (s, r, avsikt) => { if (avsikt === 'kuva') geUpp(s, r); };
 // rövarens avsikt i striden och det som står på spel kommer ur gängets skäl (SKAL i rader.ts, steg B.23 och B.24)
-gastKrok.kampe = (s, _r, e) => skalIStriden(rovarFlockar(s).find(f => f.id === e.flock)?.skal);
+gastKrok.kampe = (s, _r, e) => ({ ...skalIStriden(rovarFlockar(s).find(f => f.id === e.flock)?.skal), anfall: ROVARE.moter }); // och så nära anfaller de den som inte slåss (steg 16.3.485)
 // rövare och bybor som kan nå varandra under ett slag, plus synhållet: då går byn i korta steg (FAROR i efterstrid.ts, kanNa i klocka.ts)
 // (också medan byn vet om ett gäng som väntar: larmet går led för led och budbäraren springer, och det ska inte ta fem minuter per led)
 FAROR.push(s => rovarFlockar(s).some(f => f.folk.length > 0 && (!!f.anfaller || (f.sedd !== undefined && !f.klar) || rovarna(s, f).some(r => living(s).some(q => kanNa(avst(q, r), GANG.fart, GANG.fart))))));

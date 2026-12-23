@@ -311,8 +311,9 @@ function ses(s: State, f: Vargflock, folk: Person[]) {
 // utan larm (den som kallar till vargjakt, steg 12.1.82) räknas den största flocken byn sett nyligen
 const kandFlock = (s: State) => Math.max(1, ...flockarna(s).filter(f => f.sedd !== undefined && s.now - f.sedd < VARG.jaktVet * HOUR).map(f => f.vargar.length));
 LARMHOT.varg = { namn: 'Vargarna', nara: (s, p) => vargarNara(s, p), plus: (s, p) => VARG.fler * living(s).filter(q => viljaKrok.kan(s, q)).length / Math.max(1, larmNu(s, p, 'varg')?.storlek ?? kandFlock(s)), kampe: () => VARG.vagar + 1e-12, hjalp: () => VARG.hjalpFran };
-// flockarna p vet om (steg 16.3.485): en flock som flyr hotar ingen
-FARLIGA.varg = (s, p, minns) => flockarna(s).filter(f => f.gor !== 'flyr' && f.vargar.length > 0 && (minns || larmGaller(s, p, 'varg') || serRovdjur(s, p, f))).map(f => ({ x: f.x, y: f.y, namn: 'vargarna' }));
+// flockarna p vet om (steg 16.3.485): en flock som flyr hotar ingen. Flocken går till anfall mot den den ser (VARG.ser); en ensam varg
+// anfaller ingen, och inte heller flocken som redan slåss
+FARLIGA.varg = (s, p, minns) => flockarna(s).filter(f => f.gor !== 'flyr' && f.vargar.length > 0 && (minns || larmGaller(s, p, 'varg') || serRovdjur(s, p, f))).map(f => ({ x: f.x, y: f.y, namn: 'vargarna', anfall: f.vargar.length > 1 && !vargIStrid(s, f) ? VARG.ser : 0 }));
 export const vargLarm = (s: State, p: Person) => larmGaller(s, p, 'varg') ?? larmGaller(s, p, 'rovare'); // vargarna eller rövarna (ett larm per sort, steg 12.1.211)
 export const vargarNara = (s: State, p?: Person) => flockarna(s).some(f => f.gor !== 'flyr' && f.vargar.length > 0 && f.sedd !== undefined && s.now - f.sedd < VARG.seddTim * HOUR && (utanforByn(s, f.x, f.y) < VARG.naraByn || !!p && avst(f, p) < VARG.naraByn)); // nära byn, eller nära p (steg B.59)
 

@@ -54,7 +54,7 @@ import { eldPlats } from './karta';
 import { antalPa, chance, clamp, pick, rnd } from './slump';
 import { BIN, kupor, retaBo } from './bin';
 import { kladVarme } from './utrustning';
-import { Act, DAY, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typer';
+import { Act, DAY, HOUR, HOUR_S, MIN, Person, Skill, State, Task, W, H, inMap } from './typer';
 import { balans } from './balans';
 import { GANG } from './gang';
 import { blodDroppar, blodas } from './blod';
@@ -65,9 +65,9 @@ import { notis } from './notiser';
 import { tingOf } from './agande';
 import { SAKER } from './saker';
 import { forlossBradska } from './forlossning';
-import { STRID } from './strid'; // bara inne i funktioner: strid.ts läser den här filen
+import { STRID, hallAvst, luftTill } from './strid'; // bara inne i funktioner: strid.ts läser den här filen
 import { GA_TID } from './paborjat';
-import { LARMROLL, farligaFor, hotKrok, nyttILarmet, tryggast, vagMedHot } from './roller';
+import { LARMROLL, farligaFor, type Farlig, hotKrok, nyttILarmet, tryggast, vagMedHot } from './roller';
 import { smutsigPlats } from './smuts';
 import { kn, learnK } from './kunskap';
 import { fangeMal } from './rovare'; // fången bärs till fängelset (steg 11.12.6)
@@ -135,6 +135,7 @@ export const HALSA = balans('halsa', {
   vardR: 30, // man går för att vårda den som är högst så här många rutor bort ...
   vardBort: 10, // den som vårdar sig själv när rövarna är nära prövar också platserna så här många rutor bort åt alla håll (steg 15.1.60)
   vantaMin: 5, // den som väntar på att faran ska gå från den skadade prövar så här ofta (minuter) om hen ännu väljer att vårda just den (steg 16.3.485)
+  minnsFara: 2, // den som väntat minns faran så här många timmar och går runt den dit hen ska sedan (farorPaVagen)
   vantaRum: 0.5, // ... och står kvar där hen är när hen är så här många rutor utanför väntavståndet
   ropR: 45, ropTim: 1, // ... och den som ropat på hjälp den senaste timmen hörs så här långt (steg 9.5.16)
   skoljMin: 0.5, // minuter det tar att skölja händerna vid vattnet på vägen till den skadade (steg 16.3.104)
@@ -1069,24 +1070,24 @@ export function vardRatt(s: State, p: Person, q: Person) {
   return Math.max(0.1, x);
 }
 // faran vid den skadade (steg 16.3.485, Undsättningen): samma regel som för hjälparen i striden (raddaSteg och barSteg i strid.ts), för alla
-// farliga djur och fiender (FARLIGA i roller.ts). Den som vet om en fara inom STRID.vardNara rutor från den skadade väntar STRID.hjalpAvst
-// rutor från den, går fram när den är borta och bär den som ligger till väntplatsen innan såren läggs om. Den som är i samma rum som den
+// farliga djur och fiender (FARLIGA i roller.ts). Den som vet om en fara inom STRID.vardNara rutor från den skadade väntar utanför avståndet
+// där faran anfaller (hallAvst i strid.ts), går fram när den är borta och bär den som ligger till väntplatsen innan såren läggs om. Den som är i samma rum som den
 // skadade har väggarna mellan sig och det som är utanför
 const avstTill = (l: { x: number; y: number }[], at: { x: number; y: number }) => l.reduce((d, f) => Math.min(d, Math.hypot(f.x - at.x, f.y - at.y)), Infinity);
-// väntplatsen: den plats närmast p som är STRID.hjalpAvst från någon av farorna vid den skadade (vid) och minst så långt från alla faror p vet
+// väntplatsen: den plats närmast p som ligger hallAvst från någon av farorna vid den skadade (vid) och minst hallAvst från var och en av farorna p vet
 // om, prövad i en ring runt varje sådan fara och varje som är för nära p, och i större ringar när inget är fritt. Den som är längre bort går alltså fram till ringens kant på sin
 // egen sida, och den som är för nära går rakt ut, aldrig förbi en unge eller en annan i flocken. Den som redan står där står kvar
-function vantPlats(s: State, p: Person, faror: { x: number; y: number }[], vid: { x: number; y: number }[]) {
-  const nu = avstTill(faror, p);
-  if (nu >= STRID.hjalpAvst && nu < STRID.hjalpAvst + HALSA.vantaRum && avstTill(vid, p) === nu) return { x: p.x, y: p.y };
-  for (let r = STRID.hjalpAvst; r <= STRID.hjalpAvst * 3; r += 0.5) {
+function vantPlats(s: State, p: Person, faror: Farlig[], vid: Farlig[]) {
+  const nu = luftTill(faror, p);
+  if (nu.l >= 0 && nu.l < HALSA.vantaRum && vid.includes(nu.f!)) return { x: p.x, y: p.y };
+  for (let ut = 0; ut <= STRID.hjalpAvst * 2; ut += 0.5) {
     let bast: { x: number; y: number } | undefined, bd = Infinity;
     for (const f of faror) {
-      if (!vid.includes(f) && avstTill([f], p) >= STRID.hjalpAvst) continue;
-      const kant = Math.atan2(p.y - f.y, p.x - f.x);
+      if (!vid.includes(f) && luftTill([f], p).l >= 0) continue;
+      const r = hallAvst(f) + ut, kant = Math.atan2(p.y - f.y, p.x - f.x);
       for (let i = 0; i < 24; i++) {
         const v = kant + i * Math.PI / 12, at = { x: f.x + Math.cos(v) * (r + 1e-6), y: f.y + Math.sin(v) * (r + 1e-6) }, d = avstTill([p], at);
-        if (d < bd && inMap(at.x, at.y) && !blocked(s, at.x, at.y) && avstTill(faror, at) >= STRID.hjalpAvst) { bd = d; bast = at; }
+        if (d < bd && inMap(at.x, at.y) && !blocked(s, at.x, at.y) && luftTill(faror, at).l >= 0) { bd = d; bast = at; }
       }
     }
     if (bast) return bast;
@@ -1103,9 +1104,26 @@ function avvakta(s: State, p: Person, q: Person, t: Task) {
     return false;
   }
   if (!t.avvaktar) count(s, 'vardAvvaktar');
-  if (!t.avvaktar || avstTill(faror, { x: t.tx, y: t.ty }) < STRID.hjalpAvst) { t.vantplats = vantPlats(s, p, faror, vid); t.tx = t.vantplats.x; t.ty = t.vantplats.y; }
+  for (const f of vid) (p.sagFara ??= {})[f.k] = s.now;
+  if (!t.avvaktar || luftTill(faror, { x: t.tx, y: t.ty }).l < 0) { t.vantplats = vantPlats(s, p, faror, vid); t.tx = t.vantplats.x; t.ty = t.vantplats.y; }
   t.avvaktar = [...new Set(vid.map(f => f.k))]; t.why = `Väntar på avstånd tills ${vid[0].namn} är borta från ${q.name}`;
   return true;
+}
+// farorna p går runt på vägen (walk i steg.ts): de hen väntat på avstånd från och minns, där de är nu, alltså också när hen går därifrån
+// för att den skadade dött. rutor = rutorna innanför hallAvst, som vägsökningen går runt, och nyckel = var farorna är: ändras den söks
+// vägen om
+export function farorPaVagen(s: State, p: Person): { nyckel: string; rutor: () => Uint8Array } | undefined {
+  if (!p.sagFara) return undefined;
+  const minns = Object.keys(p.sagFara).filter(k => s.now - p.sagFara![k] < HALSA.minnsFara * HOUR), faror = farligaFor(s, p, minns).filter(f => minns.includes(f.k));
+  if (!faror.length) { if (!minns.length) p.sagFara = undefined; return undefined; }
+  return { nyckel: faror.map(f => `${Math.round(f.x)},${Math.round(f.y)}`).join(';'), rutor: () => {
+    const ut = new Uint8Array(W * H);
+    for (const f of faror) {
+      const r = hallAvst(f);
+      for (let y = Math.max(0, Math.floor(f.y - r)); y <= Math.min(H - 1, f.y + r); y++) for (let x = Math.max(0, Math.floor(f.x - r)); x <= Math.min(W - 1, f.x + r); x++) if (Math.hypot(x + 0.5 - f.x, y + 0.5 - f.y) < r) ut[y * W + x] = 1;
+    }
+    return ut;
+  } };
 }
 // medan p vårdar eller väntar (MEDAN i steg.ts): kommer en fara nära den skadade eller väntplatsen går hen undan, och går den bort går hen fram
 export function vardMedan(s: State, p: Person, t: Task) {
@@ -1123,7 +1141,7 @@ export function vardFramme(s: State, p: Person, t: Task) {
   const q = t.ref === p.id ? undefined : byId(s, t.ref);
   if (t.vantplats && q && alive(q) && !q.gast && !kanGa(q) && Math.hypot(q.x - p.x, q.y - p.y) <= 2) {
     const faror = farligaFor(s, p);
-    if (avstTill(faror, t.vantplats) < STRID.hjalpAvst) t.vantplats = vantPlats(s, p, faror, faror);
+    if (luftTill(faror, t.vantplats).l < 0) t.vantplats = vantPlats(s, p, faror, faror);
     lyft(s, p, q, t, t.vantplats, `Bärs undan av ${p.name}`, `Bär undan ${q.name}`);
     count(s, 'vardBarUndan');
     return undefined;
