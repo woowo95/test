@@ -51,7 +51,7 @@ import { berattelse, loggBer, skrivKronika, stepBerattelser } from './berattelse
 import { UTBROTT_ACTS, moodOf, stepHumor, utbrottFramme, utbrottKlar } from './humor';
 import { glomRykten, handelseKrok, stepRykten } from './rykten';
 import { STR, gastStal, kvallForeStyret, pabudBrott, stepStyre, styretsKvall } from './styre';
-import { bildKrok, gralBlirSlagsmal, kartStridAv, kartStridBorja, lekSteg, kartStridSteg, nastaSteg, serStriden } from './kartstrid';
+import { bildKrok, gralBlirSlagsmal, isKrok, kartStridAv, kartStridBorja, lekSteg, kartStridSteg, nastaSteg, serStriden } from './kartstrid';
 import { sportKlar, sportSteg } from './sport';
 import { lyssnaSteg, upptradaKlar, upptradaSteg } from './framtradande';
 import { tittaSteg } from './sport';
@@ -333,6 +333,7 @@ START.dricka = (s, p, t) => { const tid = drickMin(s, p, 'dricka') * MIN; halGjo
 START.smalta = snoStart; // krukan fylls med snö där den står och bärs sedan till elden (vatskor.ts, steg 16.3.211)
 // den vakna som står närmast hör slagen och ropar (steg 11.12.5); den som vill stoppa fången väljer på nytt
 fangelseKrok.larma = (s, p) => { const r = living(s).filter(q => q !== p && !q.fange && q.task?.act !== 'sova' && Math.hypot(q.x - p.x, q.y - p.y) <= LARM.hor).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (r) for (const q of [r, ...larma(s, 'rymning', 1, [r])]) if (q.task && stoppaVal(s, q) && !ACTS[q.task.act].vapen) { avbryt(s, q); q.task = undefined; } }; // den som vill stoppa fången väljer på nytt (steg 11.12.5)
+isKrok.bar = s => isKost(s) !== undefined; // isen bär den som slåss som den som går (steg 16.3.477)
 fangelseKrok.slass = (s, vakter, q) => { kartStridBorja(s, 'slagsmal', [vakter, [q]], 'vid fängelsets dörr', { typ: 'fangelse', fange: q.id }); }; // när striden är slut sitter fången kvar om hen gav upp (EFTER.fangelse, steg 16.3.180)
 fangelseKrok.iStrid = (s, p) => !!kartStridAv(s, p); // den som slåss väljer inget nytt (steg 16.3.180)
 fangelseKrok.brott = (s, p) => { handelse(s, p, 'rymning'); };

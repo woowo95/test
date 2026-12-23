@@ -28,7 +28,6 @@ import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { KLOCKA, SLAGHINDER, nasTid } from './klocka';
 import { GANG } from './gang';
 import { blocked, freeNear, isWall } from './byggnad';
-import { isKost } from './is';
 import { ALDER, REL, ageOf, alive, byId, count, gjort, isParent, living, log, relKey, stat, paKartan } from './folk';
 import { tanke } from './tankar';
 import { HALSA, KROPPSDELAR, blodning, forlora, kanGa, kanVarda, skada, tryckPa, utanVard, vardBehov, vardas } from './halsa';
@@ -301,8 +300,10 @@ export function forsvarSpel(s: State, p: Person, annars?: Spel): { spel?: Spel }
 export function djurSpel(s: State, p: Person): { spel?: Spel } { return forsvarSpel(s, p); }
 
 // ---------- världen striden frågar ----------
-// en ruta man inte går på i striden: en vägg eller vattnet, men isen bär som när man går (isKost i is.ts, steg 12.1.209 och 16.3.477)
-const stangdRuta = (s: State, x: number, y: number) => blocked(s, x, y) && (isWall(s, x, y) || isKost(s) === undefined);
+// en ruta man inte går på i striden: en vägg eller vattnet, men isen bär som när man går (isKost i is.ts, satt i steg.ts så att filerna inte
+// importerar varandra i cirkel; steg 12.1.209 och 16.3.477)
+export const isKrok: { bar?: (s: State) => boolean } = {};
+const stangdRuta = (s: State, x: number, y: number) => blocked(s, x, y) && (isWall(s, x, y) || !isKrok.bar?.(s));
 // når två varandra, eller står väggar och vatten i vägen åt alla håll? En strid börjar bara mellan dem som når varandra: samma prövning som
 // kämparna gör när de väljer mål (nas i strid.ts, steg 16.3.477)
 export const narVarandra = (s: State, a: { x: number; y: number }, b: { x: number; y: number }) => iVarlden({ vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || stangdRuta(s, x, y) }, () => nas({ w: W, h: H } as Strid, a, b));

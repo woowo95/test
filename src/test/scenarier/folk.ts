@@ -3387,7 +3387,7 @@ SCENARIER.anfallet = {
   lang: true,
   text: 'Hela anfallet från testknappen till slutet (steg 10.2.31): gänget syns komma, rör sig och pratar på rastplatsen, någon ser dem och varnar, försvararna gör sig redo och möter dem, striden eller plundringen syns, och gänget går hem eller dör. Gänget rör sig i minst nio av tio prov på väg in och på väg hem, och den som står still i striden når sin motståndare med vapnet hen har i minst nio av tio prov (Björns ja på kortet b16-3-anfallet)',
   kor: () => {
-    const s = rovarBy(2);
+    const s = rovarBy(2), bas = SIM.cloneState(s);
     for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= SIM.ALDER.vuxen) SIM.addTool(s, 'flintspjut', p); // byn har vapen: obeväpnade väger sig svagare än gänget och gömmer sig, och här prövas försvaret
     // två rövare: byn har fyra vuxna, och mot fyra rövare (stridsvärde runt 9 var mot byns 2–6) är gänget en övermakt och byn gömmer sig (steg B.32)
     const ok = SIM.skickaRovare(s, 2).ok, f = s.rovare!;
@@ -3415,10 +3415,30 @@ SCENARIER.anfallet = {
         if (living(s).some(p => p.task?.act === 'forsvar' || p.task?.act === 'strid')) redo++;
       }
     }
+    // samma anfall i åtta slumpföljder: hur länge någon som slåss stått utom räckhåll (vapnets, eller kastets för den som har något kvar att
+    // kasta) för sin motståndare utan att röra sig. Bara slumpen byts: kartan är byns (steg 16.3.477)
+    let stilla = 0, vem = '', strider = 0;
+    for (let n = 1; n <= 8; n++) {
+      const t = SIM.cloneState(bas), st = Object.keys(SIM.STROMMAR), tal = (i: number) => Math.imul(n * 1009 + i + 1, 0x9e3779b1) | 0;
+      t.rngs = Object.fromEntries(st.map((k, i) => [k, tal(i)])); for (const p of t.people) p.rngs = Object.fromEntries(st.map((k, i) => [k, tal(i + 100 * p.id)]));
+      for (const p of living(t)) if (!p.gast && ageOf(p, t.now) >= SIM.ALDER.vuxen) SIM.addTool(t, 'flintspjut', p);
+      SIM.skickaRovare(t, 2); const fl = t.rovare!, sen = new Map<string, { x: number; y: number; t: number }>(), s0 = t.stat?.rovarStrid ?? 0;
+      for (let i = 0; i < 6000 && t.rovare === fl; i++) {
+        step(t, SIM.nastaSteg(t));
+        for (const g of SIM.kartStrider(t)) for (const k of g.st.kampar) {
+          const mot = g.st.kampar.find(q => q.id === k.mal), id = `${g.id}:${k.id}`, v = SIM.VAPEN[k.vapen] as { rack: number; kast?: { rack: number } }, a = sen.get(id);
+          const nar = !mot || Math.hypot(mot.x - k.x, mot.y - k.y) <= Math.max(v.rack, k.skott ? v.kast?.rack ?? 0 : 0);
+          if (k.lage !== 'strid' || k.hjalp || k.backar || mot?.lage !== 'strid' || nar || !a || Math.hypot(k.x - a.x, k.y - a.y) > RORT) { sen.set(id, { x: k.x, y: k.y, t: t.now }); continue; }
+          if ((t.now - a.t) / 1000 > stilla) { stilla = (t.now - a.t) / 1000; vem = `${k.namn} i följd ${n}`; }
+        }
+      }
+      strider += (t.stat?.rovarStrid ?? 0) - s0;
+    }
     return [
       [`gänget kom (${ok}) och rörde sig på väg in (${vag.in.rorde} av ${vag.in.prov} prov)`, ok && vag.in.prov > 0 && vag.in.rorde >= vag.in.prov * 0.9],
       [`gänget rörde sig på väg hem (${vag.hem.rorde} av ${vag.hem.prov} prov)`, vag.hem.prov > 0 && vag.hem.rorde >= vag.hem.prov * 0.9],
       [`den som stod still i striden nådde sin motståndare med sitt vapen (${still.nara} av ${still.prov} prov, som längst ${still.langst.toFixed(2)} rutor)`, still.prov > 0 && still.nara >= still.prov * 0.9],
+      [`i åtta slumpföljder stod ingen still utom räckhåll för sin motståndare i mer än en minut (som längst ${stilla.toFixed(0)} s${vem ? `, ${vem}` : ''}, ${strider} strider)`, strider >= 4 && stilla <= 60],
       [`de pratade på rastplatsen (${ny('rovarPrat')} samtal)`, ny('rovarPrat') > 0],
       [`någon såg dem och varnade (${ny('rovarVarnar')} varningar)`, ny('rovarVarnar') > 0],
       [`försvararna gjorde sig redo och mötte dem (${redo} prov)`, redo > 0],

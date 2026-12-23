@@ -12,6 +12,7 @@ import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { jaktPlatsVid } from '../../sim/rovdjursjakt';
 import { START as VID_START } from '../../sim/paborjat';
+import { lasBy } from '../delby';
 import { teknikUtanStart } from '../ihaligt';
 import { KONTROLLER, MALLKOLL } from '../textkoll';
 import { provAv } from '../teknik';
@@ -13389,5 +13390,99 @@ SCENARIER.egetbyns = {
       [`den som fryser gör sin rock fast hyllan väntar på repet (${kt.toFixed(0)} grader, avdraget ${fRock.toFixed(3)}, värdet ${vRock.toFixed(2)}, valet ${fryser.val?.k})`, fRock > 0 && fryser.val?.k === 'rock' && !!fryser.val.u],
       [`ett projekt som mister två material räknas en gång (${tvaMaterial.toFixed(2)}), och det som är värt minst blir utan först (${minst.toFixed(2)})`, Math.abs(tvaMaterial - 0.2) < 1e-9 && Math.abs(minst - 0.1) < 1e-9],
     ];
+  },
+};
+
+SCENARIER.tradrad = {
+  lang: true,
+  text: 'Steg 16.3.477: den som slåss står inte still framför någon hen inte når. Ett träd stänger ingen väg, så en rad träd går kämparna rakt igenom. En rad som ingen går genom (sten eller vatten) med en öppning går de runt genom öppningen, också när den ligger långt bort. Utan öppning tar striden slut och gänget går vidare, i en by där försvararen är bakom väggar åt alla håll. Målet väljs bland dem man når, isen bär i striden som när man går, och den som väntar på en plats där en vän redan slåss tar en annan',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const m = (id: number, sida: 0 | 1, x: number, y: number, o: Partial<SIM.Uppstallning['kampar'][number]> = {}): SIM.Uppstallning['kampar'][number] => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 16, smidighet: 10, skicklighet: 10 }, vapen: 'yxa', klader: [], fart: 1, x, y, ...o });
+    // raden är rutorna x = X0 på en karta med W × H rutor; oppning = rutan man kan gå igenom
+    const W = 120, H = 80, X0 = 60, Y0 = 40;
+    const prov = (oppning: number | undefined, trad: boolean, fro: number, sten = !trad) => {
+      const rad = (x: number, y: number) => Math.floor(x) === X0 && Math.floor(y) !== oppning;
+      const varld: SIM.StridVarld = { vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || sten && rad(x, y), trad: (x, y) => trad && rad(x, y) };
+      const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, X0 - 4, Y0), m(2, 0, X0 - 4, Y0 + 3), m(3, 1, X0 + 5, Y0), m(4, 1, X0 + 5, Y0 + 3)].map(k => ({ ...k, fly: { x: k.sida ? W - 2 : 2, y: k.y } })) }, fro);
+      let over = 0, fel = 0, motte = Infinity;
+      SIM.iVarlden(varld, () => {
+        while (!st.slut) {
+          const fore = st.kampar.map(k => ({ x: k.x, y: k.y }));
+          SIM.stridSteg(st);
+          st.kampar.forEach((k, i) => { if (rad(k.x, k.y) && sten) fel++; if (k.lage === 'strid' && (fore[i]!.x < X0) !== (k.x < X0)) over++; });
+          if (motte === Infinity && SIM.harSlagits(st)) motte = st.t;
+        }
+      });
+      return { over, fel, motte, slut: st.slut!.t, vinnare: st.slut!.vinnare };
+    };
+    const FRO = [1, 2, 3, 4, 5, 6, 7, 8], alla = (o: number | undefined, trad = false) => FRO.map(f => prov(o, trad, f)), sen = (l: { motte: number }[]) => Math.max(...l.map(r => r.motte)).toFixed(0);
+    const trad = alla(undefined, true), nara = alla(Y0 + 6), langt = alla(Y0 + 34), stangd = alla(undefined);
+    ut.push([`en rad träd går kämparna rakt igenom och möts (senast efter ${sen(trad)} s)`, trad.every(r => r.motte < 20)]);
+    ut.push([`med en öppning nära går de genom den och möts, i åtta av åtta strider (senast efter ${sen(nara)} s, ${nara.reduce((a, r) => a + r.fel, 0)} steg inne i raden)`, nara.every(r => r.over > 0 && r.motte < 60 && !r.fel)]);
+    ut.push([`också när öppningen är 34 rutor bort (senast efter ${sen(langt)} s)`, langt.every(r => r.over > 0 && r.motte < 120 && !r.fel)]);
+    ut.push([`helt utan öppning slår ingen ett slag och striden tar slut utan vinnare (efter högst ${Math.max(...stangd.map(r => r.slut))} s)`, stangd.every(r => r.motte === Infinity && r.vinnare === -1 && r.slut <= SIM.STRID.efterTid)]);
+
+    // målet väljs bland dem man når: den närmaste står bakom väggar åt alla håll, en annan längre bort står fritt
+    {
+      const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, 40.5, 40.5), m(2, 1, 43.5, 40.5), m(3, 1, 52.5, 40.5, { fart: 0 })] }, 3);
+      let bakom = 0, slog = 0;
+      SIM.iVarlden({ vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || Math.max(Math.abs(Math.floor(x) - 43), Math.abs(Math.floor(y) - 40)) === 1 }, () => { for (let i = 0; i < 200 && !st.slut; i++) { SIM.stridSteg(st); if (st.kampar[0]!.mal === 2) bakom++; } });
+      slog = SIM.slagen(st).filter(h => h.fran === 1 && h.mot === 3).length;
+      ut.push([`den som står bakom väggar åt alla håll väljs inte (${bakom} steg), och den hen når slår hen mot (${slog} slag)`, bakom === 0 && slog > 0]);
+    }
+    // platsen vid målet: en vän har tagit den plats hen valt och slåss där. Det finns plats runt om, så hen tar en annan i stället för att vänta
+    {
+      let langst = 0;
+      for (const f of FRO) {
+        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, 40, 40), m(2, 1, 41, 39.6), m(3, 1, 44, 41)] }, f), k = st.kampar[2]!, v = st.kampar[1]!;
+        k.mal = 1; k.platsV = { m: 1, i: 0, x: 40, y: 40 }; // platsen rakt österut, där vännen står
+        let still = 0;
+        SIM.iVarlden({ vagg: () => false }, () => { for (let i = 0; i < 240 && !st.slut && k.lage === 'strid' && v.lage === 'strid' && st.kampar[0]!.lage === 'strid'; i++) { SIM.stridSteg(st); const d = Math.hypot(k.x - st.kampar[0]!.x, k.y - st.kampar[0]!.y); still = d > SIM.VAPEN.yxa.rack && !k.backar ? still + SIM.STRID.tick : 0; langst = Math.max(langst, still); } });
+      }
+      ut.push([`den vars plats en vän slåss på tar en annan (som längst ${langst} s utom räckhåll)`, langst <= 20]);
+    }
+
+    // gänget: rövarna och en försvarare med väggar åt alla håll. Striden tar slut utan slag, ingen ny börjar mellan dem, och gänget går vidare
+    const by = () => {
+      const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); for (const c of SIM.klanerOf(s)) c.inst = -60;
+      const mal = SIM.malet(s), p = living(s).filter(q => !q.gast && SIM.vuxenKan(s, q))[0]!;
+      const fri = (x: number, y: number) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 8; dx++) if (SIM.blocked(s, x + dx, y + dy) || SIM.bitAt(s, Math.floor(x + dx), Math.floor(y + dy))) return false; return true; };
+      let at = { x: mal.x, y: mal.y };
+      sok: for (let r = 8; r < 40; r++) for (let i = 0; i < 32; i++) { const x = Math.floor(mal.x + Math.cos(i / 5) * r) + 0.5, y = Math.floor(mal.y + Math.sin(i / 5) * r) + 0.5; if (SIM.inMap(x + 10, y + 5) && SIM.inMap(x - 5, y - 5) && fri(x, y)) { at = { x, y }; break sok; } }
+      return { s, p, at };
+    };
+    {
+      const { s, p, at } = by(), sover = () => { for (const q of living(s)) if (!q.gast && q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: 'prov' } as SIM.Task; };
+      p.x = at.x; p.y = at.y; p.pot.mod = 18;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) SIM.bitsOf(s).push({ id: s.nextBit!++, x: Math.floor(at.x) + dx, y: Math.floor(at.y) + dy, k: 'vagg', m: 'timmer', b: 1, mat: 10, c: 1 });
+      SIM.touch(s); sover();
+      const f = rovarGang(s, 2, { x: at.x + 5, y: at.y }, { anfaller: true }); s.rovareFler = undefined; s.rovare = f; f.sedd = s.now; f.anfallT = s.now;
+      p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } }; p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now };
+      const nar = SIM.rovarna(s, f).some(r => SIM.narVarandra(s, p, r));
+      const g = SIM.kartStridBorja(s, 'skada', [[p], SIM.rovarna(s, f)], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
+      const tog = korTills(s, () => !s.kartStrider?.length, 1300, sover), nr0 = s.kartStridNr ?? 0, bort0 = SIM.rovarna(s, f).map(r => ({ id: r.id, x: r.x, y: r.y }));
+      let gick = 0, sla = 0;
+      korTills(s, () => !f.folk.length, 600, () => { sover(); s.rovareFler = undefined; if (f.folk.length) s.rovare = f; // (bara det här gänget)
+        for (const r of SIM.rovarna(s, f)) { const b = bort0.find(q => q.id === r.id)!; gick = Math.max(gick, Math.hypot(r.x - b.x, r.y - b.y)); if (r.gast?.gor === 'sla') sla++; } });
+      ut.push([`försvararen bakom väggar åt alla håll: ingen når den andra, och striden tar slut efter ${tog.toFixed(0)} s utan ett slag`, !nar && tog <= SIM.STRID.efterTid && !SIM.harSlagits(g.st)]);
+      ut.push([`gänget går vidare (${f.folk.length ? `${gick.toFixed(0)} rutor därifrån` : 'hem'}) och börjar inte om striden (${(s.kartStridNr ?? 0) - nr0} nya)`, (!f.folk.length || gick > 10) && (s.kartStridNr ?? 0) === nr0 && sla === 0]);
+    }
+    // isen: två som står på sjöns is når varandra och slåss där; utan is står vattnet i vägen
+    {
+      const is = (cm: number) => {
+        const { s, p } = by(), q = living(s).filter(x => !x.gast && SIM.vuxenKan(s, x) && x !== p)[0]!, vt = SIM.vattenNu(s), v = (x: number, y: number) => SIM.inMap(x, y) && vt[Math.floor(y) * SIM.W + Math.floor(x)] === SIM.T.Vatten;
+        let at: { x: number; y: number } | undefined;
+        for (let y = 3; y < SIM.H - 3 && !at; y++) for (let x = 3; x < SIM.W - 9 && !at; x++) { let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 8 && ok; dx++) ok = v(x + dx, y + dy); if (ok) at = { x: x + 0.5, y: y + 0.5 }; }
+        if (!at) return undefined;
+        s.is = { vatten: 0, cm }; Object.assign(p, at); Object.assign(q, { x: at.x + 6, y: at.y }); p.pot.mod = 20; q.pot = { ...p.pot };
+        const nar = SIM.narVarandra(s, p, q), g = SIM.kartStridBorja(s, 'slagsmal', [[p], [q]], 'på isen');
+        for (let i = 0; i < 120 && !g.st.slut && !SIM.harSlagits(g.st); i++) SIM.kartStridSteg(s, SIM.STRID.kortSteg), s.now += SIM.STRID.kortSteg * 1000;
+        return { nar, slogs: SIM.harSlagits(g.st), slut: !!g.st.slut };
+      };
+      const med = is(20), utan = is(0);
+      ut.push([`på isen når de varandra och slåss (${med?.nar}, ${med?.slogs}), och utan is tar striden slut (${utan?.nar}, ${utan?.slut})`, !!med?.nar && med.slogs && !!utan && !utan.nar && !utan.slogs && utan.slut]);
+    }
+    return ut;
   },
 };
