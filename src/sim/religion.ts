@@ -17,6 +17,8 @@ import type { IntryckTyp } from './rykten';
 import type { FargId } from './farg';
 import { isSick } from './sjukdom';
 import { kyrkansForrad } from './kyrka';
+import { gastIgen } from './gast';
+import { gastRad } from './klaner';
 import { releaseOwner } from './lager';
 import { kyrkaId } from './egendom';
 import { kronikaBer } from './berattelser';
@@ -575,8 +577,8 @@ export function predika(s: State, a: Person, b: Person, r: Rel, kind: string, ga
 // ---------- tron kommer utifrån (steg 15.1.160, Religion: Tron kommer utifrån) ----------
 // En tro kan komma till byn utan att någon där är andlig nog att grunda en. Den som flyttar in från en grannby med tro bär
 // hembyns tro (rt, raden i världen) och sprider den som de troende i byn. Tron är ny i byn (bekr nu), så den sprids lite
-// lättare i början (TRO.bekrFaktor i spridChans). Finns redan en tro med samma namn i byn är det den
-export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, fran?: string): Tro | undefined {
+// lättare i början (TRO.bekrFaktor i spridChans). bar: den som kom med tron, när det är en gäst som övertygat p. Finns redan en tro med samma namn i byn är det den
+export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, fran?: string, bar = p): Tro | undefined {
   const tron = (s.tron ??= []), finns = tron.find(t => t.slut === undefined && troNamn(t, s) === rt.namn);
   if (finns) return finns;
   const typer = (Object.keys(TDEF) as TeckenTyp[]).filter(k => k !== 'tolkning'), k = typer[[...rt.namn].reduce((a, c) => a + c.charCodeAt(0), 0) % typer.length];
@@ -587,7 +589,7 @@ export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, f
   if (tr.sk && 'krig' in tr.sk) tr.sk.krig = rt.krig; // hembyns läggning
   skrivStycken(s, tr);
   count(s, 'tro_utifran');
-  const text = `${p.name} kom${fran ? ` från ${fran}` : ''} med ${rt.namn.toLowerCase()}, och tron finns nu i byn.`;
+  const text = `${bar.name} kom${fran ? ` från ${fran}` : ''} med ${rt.namn.toLowerCase()}, och tron finns nu i byn.`;
   log(s, text, 'rel', [p.id]); kronika(s, text, 'tro'); notis(s, 'tro', text, [p.id]);
   return tr;
 }
@@ -598,19 +600,20 @@ export function inflyttadTro(s: State, p: Person, r: import('./radtal').VarldRad
   const tr = troUtifran(s, p, rt, r.namn);
   if (tr) { p.tro = tr.id; p.troStyrka = TRO.styrka; count(s, 'tro_inflyttad'); }
 }
-// en gäst som kommer igen (handlaren, steg 15.1.160) talar med b och kan få hen att tro som i gästens hemby: samma chans som
-// när en troende i byn talar (spridChans), med tron som ny i byn
-export function gastPredika(s: State, g: Person, b: Person, rt: import('./radtal').RadTro, fran: string, kind: string) {
-  const f = SPRID_SLAG[kind];
-  if (!f || !alive(b) || b.tro !== undefined || ageOf(b, s.now) < UPPV.fran || andlighet(s, b) < TRO.spridMin) return;
+// en gäst g som kommer igen (gastIgen, steg 15.1.160 och 16.3.241) från en by med tro talar med b (converse i samtal.ts och
+// handlarens småprat i handel.ts) och kan få hen att tro som i gästens hemby: samma chans som när en troende i byn talar
+// (spridChans), med tron som ny i byn och gånger andelen troende i hembyn. Alla sorters gäster räknas likadant
+export function gastPredika(s: State, g: Person, b: Person, kind: string) {
+  const f = SPRID_SLAG[kind], hem = f && gastIgen(g) ? gastRad(s, g) : undefined, rt = hem?.tro;
+  if (!f || !hem || !rt || !alive(b) || b.tro !== undefined || ageOf(b, s.now) < UPPV.fran || andlighet(s, b) < TRO.spridMin) return;
   const finns = (s.tron ?? []).find(t => t.slut === undefined && troNamn(t, s) === rt.namn), r = s.rels[relKey(g.id, b.id)] ?? { op: 0 } as Rel;
   const ch = (finns ? spridChans(s, finns, g, b, r, f) : TRO.sprid * f * (stat(g, 'karisma', s.now) / TRO.spridKarisma) * (andlighet(s, g) / TRO.spridAnde) * (andlighet(s, b) / TRO.spridAnde) ** 2 * Math.max(0, 1 + r.op / TRO.spridRel) * TRO.bekrFaktor) * rt.andel / 100;
   if (rnd(s, 'tro', b) >= ch) return;
-  const tr = finns ?? troUtifran(s, b, rt, fran);
+  const tr = finns ?? troUtifran(s, b, rt, hem.namn, g);
   if (!tr) return;
   b.tro = tr.id; b.troStyrka = TRO.styrkaNy;
   count(s, 'tro_gast');
-  log(s, `${g.name} från ${fran} har övertygat ${b.name}: ${tr.bakom} vill ${tr.vill}.`, 'rel', [b.id]);
+  log(s, `${g.name} från ${hem.namn} har övertygat ${b.name}: ${tr.bakom} vill ${tr.vill}.`, 'rel', [b.id]);
 }
 
 // drömmen som tecken (steg 16.3.172): chansen TRO.drom räknas per tid man sover (vaken i handlingar.ts), med dtSec sekunder

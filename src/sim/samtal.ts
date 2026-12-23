@@ -21,7 +21,7 @@ import { tankePa } from './teknik';
 import { lonTankbar } from './lon';
 import { AMNEN, BERATT, loggBer, samtalAmne, samtalBorjar } from './berattelser';
 import { ganger } from './ord';
-import { predika, skalaV, troOf } from './religion';
+import { gastPredika, predika, skalaV, troOf } from './religion';
 import { tystISporten } from './sport';
 
 // ---------- balanstal (regel 8) ----------
@@ -278,6 +278,7 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
     samtalBorjar(); // det som delas nu blir samtalets ämne (steg 3.9.5, berattelser.ts)
     share(s, a, b, r, SAMTALSSLAG[kind]); // man berättar vad man vet och lär ut vad man kan
     predika(s, a, b, r, kind); // och den som tror försöker övertyga (steg 4.1.2.2, religion.ts)
+    gastPredika(s, a, b, kind); gastPredika(s, b, a, kind); // en gäst som kommer igen sprider sin hembys tro (steg 16.3.241)
     if (a.tek?.ledarskap) tankePa(s, a, 'lag', SAMTAL.ledTanke * SAMTAL.lagTanke); // och sedan på lag (steg 8.4.1)
     if (lonTankbar(s, a)) tankePa(s, a, 'lon', SAMTAL.ledTanke * SAMTAL.lonTanke); // och på lön, när byn tagit in nog i skatt (steg 10.5.9)
     tankePa(s, a, 'ledarskap', SAMTAL.ledTanke); // och kommer på vad som krävs för att leda (steg 3.5.1)

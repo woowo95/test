@@ -3,7 +3,7 @@ import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
 import { delarAv, delarIRad, rivStation, stationAt, stationDef } from './stationer';
 import { nyaGrannbyar } from './grannbyar';
-import { gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
+import { gastBar, gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
 import { gastNyckel } from './gastliv';
 import { stepDelning } from './delning';
 import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
@@ -394,6 +394,13 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   }],
   [86, 'trons berättelse sparas (steg 16.3.325): varje tro får styckena skrivna en gång ur det den har nu, och sedan står de kvar', s => {
     for (const tr of s.tron ?? []) skrivStycken(s, tr);
+  }],
+  [87, 'det sändebudet bär är dess ting (steg 16.3.243): gåvan i gästraden (gast.gava) blir ting i budets börda', s => {
+    for (const p of s.people) {
+      const g = p.gast as (NonNullable<Person['gast']> & { gava?: import('./handel').HVara[] }) | undefined;
+      if (g?.gava && p.died === undefined) gastBar(s, p, g.gava);
+      delete g?.gava;
+    }
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

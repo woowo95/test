@@ -1,6 +1,6 @@
 import { antal, heltOrd, lista, och, sakOrd, stor, tal } from './ord';
 import { arRustning, kladAv, PLAGG } from './klader';
-import { kartaBorta, larOrt, rovareSedda, gastensPlatser } from './ort';
+import { kartaBorta, larOrt, rovareSedda, gastKommer } from './ort';
 import { SKRIFT } from './skriftTal';
 import { runtByn, utanforByn } from './omrade';
 import { balans } from './balans';
@@ -32,7 +32,7 @@ import { grundvarde } from './varde';
 import { gomSig, iHus, kanterna, setRovarVal, vargIStrid, vargStrid } from './varg';
 import { bastaVapen, taVapen } from './vakt';
 import { foddNar, gastNyckel } from './gastliv';
-import { gastAv, gastAvvapna, gastGar, gastTillbaka, gastTingOf, LAGERKROK, gasterNu, nyGast, nyttGastId } from './gast';
+import { gastAv, gastAvvapna, gastGar, gastTingOf, LAGERKROK, gasterNu, nyGast, nyttGastId } from './gast';
 import { brytKlar, fangeTagen, fangeVal, fangelseDorr, fangelseLedigt, satt as sattIFangelset } from './fangelse';
 import { notis } from './notiser';
 import type { TalkEvent } from './samtal';
@@ -193,18 +193,17 @@ export function rovarnaKommer(s: State, tvinga: number, direkt?: boolean, klan?:
     if (m.tiles[Math.floor(y) * W + Math.floor(x)] !== T.Vatten) break;
   }
   const n = tvinga;
-  const folk: number[] = Array.from({ length: n }, (_, i) => { // gänget har ingen ledare (steg 10.2.25)
+  const folk: number[] = Array.from({ length: n }, (_, i) => i).flatMap(i => { // gänget har ingen ledare (steg 10.2.25)
     const slump = rnd(s, 'rovare') < 0.5 ? 'm' as const : 'k' as const; // man eller kvinna som alla andra (steg 10.2.100)
     const hem = vilka?.[i] ?? k?.personer.find(q => q.roll === 'rovare' && q.kropp) // en som flydde hem förra gången kommer igen (steg 9.2.114); slumpen dras ändå
       ?? (k ? kandIgen(s, k, q => q.roll === 'rovare', ((s.rovarNr ?? 0) * 0.618 + i * 0.382) % 1) : undefined); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
+    if (hem === null) return []; // alla därifrån är redan här (steg 16.3.246)
     const sex = hem?.sex ?? slump;
     const namn = hem?.namn ?? makeName(s, sex, 'rovare'); // vapnet och kläderna kommer ur registret GASTUTRUSTNING (gast.ts, steg 10.1.8)
     const styrka = mellan(s, ROVARE.styrka), uthallighet = mellan(s, ROVARE.uthallighet), mod = mellan(s, ROVARE.mod), smidighet = mellan(s, ROVARE.smidighet), skick = mellan(s, ROVARE.skicklighet);
     const ov = Math.max(0, (skick - 5) * 2); // skickligheten i striden är 5 + färdigheten / 2, som hos en bybo (personKampe)
     const p = nyGast(s, { id: nyttGastId(s), namn, sex: hem?.sex ?? sex, fodd: foddNar(s.seed, gastNyckel(k?.id, namn), 'rovare', s.now), rad: { sort: 'rovare', klan: k?.id }, x, y, nyckel: gastNyckel(k?.id, namn), pot: { styrka, uthallighet, mod, smidighet }, skill: { narstrid: ov, traff: ov } }); // drar ingen slump
-    gastTillbaka(s, p);
-    gastensPlatser(s, p); // det hens by känner (steg 11.4.11)
-    s.people.push(p);
+    gastKommer(s, p);
     return p.id;
   });
   // lägrets egna vapen och skydd (steg B.70); ett gäng från en by i världen rustas efter hembyn (steg 15.1.153): byn som skickade det,
@@ -220,7 +219,7 @@ export function rovarnaKommer(s: State, tvinga: number, direkt?: boolean, klan?:
   s.rovarVila = s.now;
   rovarProv.kom?.(s.rovare, s);
   if (forra) { (s.rovareFler ??= []).push(s.rovare); s.rovare = forra; count(s, 'tvaFlockar'); }
-  count(s, 'rovarflockar'); count(s, 'rovare', n);
+  count(s, 'rovarflockar'); count(s, 'rovare', folk.length);
 }
 const fran = (s: State, f: Rovarflock) => { const namn = klanById(s, f.klan)?.namn ?? (f.ur !== undefined ? radNr(s.varld ?? {}, f.ur)?.namn : undefined); return namn ? `från ${namn}` : 'utan klan'; }; // byn eller lägret de kom från (steg B.70)
 

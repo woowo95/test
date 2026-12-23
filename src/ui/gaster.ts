@@ -2,7 +2,7 @@ import { tecknet } from '../ikoner';
 import { styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
-import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, gillar, handlarPerson, relKey, alive, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
+import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastBorda, gastTingOf, TEK, HANDEL, HANDLAR_UTR, gillar, handlarPerson, relKey, alive, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
 import type { ByteMinne, GastLiv, GastRel, Person, Rel, Roll, State } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
@@ -126,13 +126,13 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
   }),
   // sändebudet från en grannby (steg 11.6.23, sandebud i liv.ts)
   s => s.people.filter(p => p.gast?.sort === 'sandebud' && gastLever(p)).map(p => {
-    const g = p.gast!, k = klanById(s, g.klan);
+    const g = p.gast!, k = klanById(s, g.klan), borda = gastBorda(s, p);
     return {
       id: p.id, namn: p.name, sex: p.sex, sort: 'Sändebud', ...rovarPlats(p, ui.nu), p,
       gor: g.fas === 'pratar' ? 'Framför beskedet' : g.fas === 'gar' ? 'Går hem' : 'På väg mot byn',
       fran: k ? `${k.namn} vid ${k.hem}` : undefined,
       rader: [{ namn: 'Besked', varde: `${tecknet('sym_sandebud', '📜')} ${g.besked === 'ovanligt' ? 'Ovänligt' : 'Vänligt'}`, title: 'Beskedet budet bär; det verkar efter samtalet med ledaren' },
-        ...g.gava?.length ? [{ namn: 'Gåva', varde: esc(g.gava.map(w => styck(w.n, w.k)).join(', ')), title: 'Det budet bär som gåva' }] : []],
+        ...borda.length ? [{ namn: 'Gåva', varde: esc(borda.map(w => styck(w.n, w.k)).join(', ')), title: 'Det budet bär som gåva' }] : []],
       liv: livFor(s, g.klan, p.name, p.sex, 'gast', p.born),
     };
   }),

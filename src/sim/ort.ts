@@ -21,6 +21,7 @@ import { balans } from './balans';
 import { findL, MINNE, nyhet, stark, tillit, trimLardomar } from './minne';
 import { delade } from './berattelser';
 import { alive, byId, count, gjort, living } from './folk';
+import { gastTillbaka } from './gast';
 import { kronika } from './historik';
 import { notis } from './notiser';
 import { varldHandelseText, VarldHandelse, VARLDSHANDELSER } from './varldkronika';
@@ -159,7 +160,7 @@ export function kannerOrt(s: State, p: Person, nr: number): number | undefined {
   return m === undefined ? n : n === undefined ? m : Math.max(m, n);
 }
 // platsen gästen g kommer ifrån: klanens by eller byn i världen hen flyttade ifrån
-const gastHemRad = (s: State, g: Person) => klanById(s, g.gast?.klan)?.rad ?? g.gast?.hemRad; // gästens hemby (fynd 252)
+export const gastHemRad = (s: State, g: Person) => klanById(s, g.gast?.klan)?.rad ?? g.gast?.hemRad; // gästens hemby (fynd 252)
 export function gastHemOrt(s: State, g: Person): number | undefined {
   const vl = s.varld, rad = gastHemRad(s, g);
   return vl && rad !== undefined ? byPlats(vl, rad)?.nr : undefined;
@@ -397,24 +398,41 @@ export function radKanner(vl: Varlden, r: VarldRad, nr: number): number | undefi
 }
 
 // ---------- gästernas platser (steg 11.4.11, Flera samhällen: Platsen i minnet) ----------
-// En gäst (handlare, främling, rövare) har sin hemby som besökt och känner det hens by känner (radKanner), med uppgifter från
+// En gäst har sin hemby som besökt och känner det hens by känner (radKanner), med uppgifter från
 // i dag: så får byn i samtalen veta hur det står till i världen och höra om platser den inte sett. Det mest säkra går först
 // när minnet är fullt (ORT.max)
 // de platser raden r kan känna (kodgenomgången, fynd 269): den egna, de besökta, grannarna och grannarnas grannar, i den
-// ordningen; radKanner ger nivån för var och en. Säkerheten är en gästs: besökt säkert, känt och rykte efter ORT
+// ordningen; radKanner ger nivån för var och en. Säkerheten är en gästs: besökt säkert, känt och rykte efter ORT.
+// Huvudbyn har sitt folk, och det byn känner är folkets egna minnen: raden ger bara byns egen plats (steg 16.3.245)
 export function radensPlatser(vl: Varlden, r: VarldRad): Set<number> {
-  const egen = byPlats(vl, r.nr), nr = new Set<number>(egen ? [egen.nr, ...(r.besokt ?? []), ...(r.hort ?? [])] : []);
+  const egen = byPlats(vl, r.nr);
+  if (egen && r.nr === vl.huvud) return new Set([egen.nr]);
+  const nr = new Set<number>(egen ? [egen.nr, ...(r.besokt ?? []), ...(r.hort ?? [])] : []);
   for (const x of egen?.grannar ?? []) { nr.add(x.nr); for (const y of varldPlatsNr(vl, x.nr)?.grannar ?? []) nr.add(y.nr); }
   return nr;
 }
 export const gastSakerhet = (v: number) => v === O_BESOKT ? 1 : v === O_KANT ? ORT.gastKant : ORT.gastRykte;
-export function gastensPlatser(s: State, g: Person) {
+function gastensPlatser(s: State, g: Person) {
   const vl = s.varld, r = vl && radNr(vl, gastHemRad(s, g));
   if (!vl || !r) return;
   for (const n of radensPlatser(vl, r)) {
     const v = radKanner(vl, r, n);
     if (v !== undefined && varldPlatsNr(vl, n)) larOrt(s, g, n, v, gastSakerhet(v));
   }
+}
+// en gäst från en by i världen kommer in på kartan, av vilken sort hen än är (steg 16.3.245): har hen varit här förut är hen samma
+// person som då (gastTillbaka), hen har sin hemby som besökt och känner det hens by känner i dag, och hen finns bland folket.
+// Huvudbyns resenärer i en väckt by (vacktgast.ts) har det byn känner med sig i sina egna minnen, och får hembyn till dem
+export function gastKommer(s: State, g: Person) {
+  gastTillbaka(s, g);
+  gastensPlatser(s, g);
+  s.people.push(g);
+}
+// personen p är hemma i sin by igen efter att ha varit gäst: den egna byn är känd för var och en som bor där utan att sparas
+// (kannerOrt), så minnet av den som gästen hade ligger inte kvar bland platserna
+export function gastHemma(s: State, p: Person) {
+  const nr = hemPlats(s)?.nr;
+  if (nr !== undefined && findL(p, 'ort', nr)) p.lardomar = p.lardomar!.filter(l => !(l.k === 'ort' && l.a === nr));
 }
 
 // ---------- byns ruta på världskartan (steg 11.4.12, Flera samhällen: Det byn vet) ----------

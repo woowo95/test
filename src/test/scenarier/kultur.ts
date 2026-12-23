@@ -544,6 +544,64 @@ SCENARIER.framgrupp = {
     ];
   },
 };
+SCENARIER.framformer = {
+  lang: true,
+  text: 'Steg 16.3.264: formernas regler står i registret FRAMTRADANDEN. En ny rad med sjungs väljer instrument och medspelare precis som sången, en med egetInstrument precis som musiken, och en med larAmne väljs bara när den som uppträder kan något de andra saknar, och då lär sig publiken det',
+  kor: () => {
+    const alla = [...SIM.FRAMTRADANDEN], bas = { namn: 'Prov', text: '{namn} provar {amne}.', da: '{namn} provade {amne}.', kval: 1, amne: 'minne' } as const;
+    // kör f med bara de formerna i registret, och lägg tillbaka det som var
+    const med = <T>(former: SIM.FramDef[], f: () => T): T => {
+      SIM.FRAMTRADANDEN.splice(0, Infinity, ...former); for (const d of former) SIM.FRAM_AV[d.id] ??= d;
+      try { return f(); } finally { SIM.FRAMTRADANDEN.splice(0, Infinity, ...alla); for (const d of former) if (!alla.includes(d)) delete SIM.FRAM_AV[d.id]; }
+    };
+    // valen i 12 byar med instrumenten ks vid scenen: instrumentet och medspelarna med sina
+    const val = (d: SIM.FramDef, ks: string[]) => med([d], () => Array.from({ length: 12 }, (_, i) => {
+      const x = medScen(3 + i, ks), p = x.v[0]!;
+      allaGillar(x.s, x.s.people);
+      for (const q of x.v) { q.skill[SIM.FRAM_SKILL] = 8; q.pot.karisma = 20; }
+      return upptrad(x.s, p) ? { inst: x.s.fram!.inst, grupp: (x.s.fram!.grupp ?? []).map(g => ({ id: g.id, inst: g.inst })) } : undefined;
+    }));
+    const lika = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const sjungs: SIM.FramDef = { ...bas, id: 'provSjungs', instrument: true, sjungs: true, bud: true, grupp: 3 }, eget: SIM.FramDef = { ...bas, id: 'provEget', instrument: true, egetInstrument: true, grupp: 3 };
+    const sang = alla.find(d => d.id === 'sang')!, musik = alla.find(d => d.id === 'musik')!;
+    const FL = ['benflojt'], TV = ['benflojt', 'trumma'];
+    const sF = val(sjungs, FL), eF = val(eget, FL), sT = val(sjungs, TV), eT = val(eget, TV);
+    const antal = (x: typeof sF) => x.filter(y => y).length, medlemmar = (x: typeof sF) => x.flatMap(y => y?.grupp ?? []);
+    const utanInst = (x: typeof sF) => medlemmar(x).filter(g => !g.inst).length;
+    // ämnet: med en teknik som bara p kan väljs formen ibland bredvid kvädet, utan aldrig
+    const lar: SIM.FramDef = { ...bas, id: 'provLar', amne: 'kunskap', larAmne: true }, kvade = alla.find(d => d.id === 'kvade')!;
+    const t2 = TEKNIK.find(t => t.niva === 2 && t.krav.length > 0)!;
+    const amnet = (kanNagot: boolean) => med([kvade, lar], () => {
+      let valda = 0, kvaden = 0, text = '', larde = 0;
+      for (let i = 0; i < 20; i++) {
+        const { s, v } = kvall(3 + i), p = v[0]!;
+        allaGillar(s, s.people);
+        const alltid = new Set([...s.people.flatMap(q => Object.keys(q.tek ?? {})), ...t2.krav]);
+        for (const q of s.people) { for (const k of SIM.SKILLS) q.skill[k] = 5; q.tek ??= {}; for (const k of alltid) q.tek[k] = 1; delete q.tek[t2.id]; }
+        if (kanNagot) p.tek![t2.id] = 1;
+        if (!upptrad(s, p)) continue;
+        if (s.fram!.k !== lar.id) { kvaden++; continue; }
+        valda++;
+        if (text) continue;
+        text = s.fram!.text; kor(s, 1.5);
+        larde = v.slice(1).filter(q => (q.tek?.[t2.id] ?? 0) > 0).length;
+      }
+      return { valda, kvaden, text, larde };
+    });
+    const ja = amnet(true), nej = amnet(false);
+    return [
+      [`med bara benflöjten väljs formen med sjungs i ${antal(sF)} av 12 byar, och den utan i ${antal(eF)}`, antal(sF) === 0 && antal(eF) >= 6],
+      [`med trumman också väljs den med sjungs i ${antal(sT)} byar, alltid till trumman`, antal(sT) >= 6 && sT.every(x => !x || x.inst === 'trumma')],
+      [`formen med sjungs väljer samma instrument och medspelare som sången (${medlemmar(sT).length} medspelare)`, medlemmar(sT).length > 0 && lika(sT, val(sang, TV)) && lika(sF, val(sang, FL))],
+      [`formen med egetInstrument väljer samma instrument och medspelare som musiken (${medlemmar(eT).length} medspelare)`, medlemmar(eT).length > 0 && lika(eT, val(musik, TV)) && lika(eF, val(musik, FL))],
+      [`${utanInst(sT)} medspelare sjunger med utan instrument, och ${utanInst(eT) + utanInst(eF)} är med utan när var och en behöver ett eget`, utanInst(sT) > 0 && utanInst(eT) + utanInst(eF) === 0],
+      [`formen med larAmne väljs aldrig när ingen kan något de andra saknar (${nej.valda} av ${nej.valda + nej.kvaden})`, nej.valda === 0 && nej.kvaden >= 10],
+      [`med ett ämne väljs den ${ja.valda} gånger bredvid kvädet (${ja.kvaden}): ${ja.text}`, ja.valda >= 3 && ja.kvaden >= 1 && ja.text.includes(O.goraUtan(t2))],
+      [`och ${ja.larde} i publiken lär sig av den`, ja.larde >= 1],
+      ['registret är som förut efteråt', alla.length === SIM.FRAMTRADANDEN.length && alla.every((d, i) => d === SIM.FRAMTRADANDEN[i]) && Object.keys(SIM.FRAM_AV).length === alla.length],
+    ];
+  },
+};
 // p uppträder (med budskapet hen väljer) och framträdandet går till slut: texten och budskapet
 function framfor(s: State, p: Person) {
   if (!upptrad(s, p)) return undefined;
@@ -2028,6 +2086,7 @@ SCENARIER.runsten = {
     klockan(s, 8); setFood(s, 400); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 3);
     for (const p of a.v) if (p.tek) delete p.tek.stenhuggarplats;
     for (const p of [w, annan]) (p.tek ??= {}).stenhuggarplats = 1; // bara de två kan hugga sten
+    annan.grundare = undefined; // grundaren minns alltid byns grundande (steg 16.3.265, scenariot bildstengrund); den här har inget att minnas
     gift(s, w, d);
     SIM.handelse(s, d, 'bjorndodare', undefined, undefined, w, 2);
     // den som inte såg något har ingen lust; den som såg björnen fällas vill resa en bildsten om den (steg 13.9.15)

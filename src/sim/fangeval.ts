@@ -20,8 +20,7 @@ import { slapps } from './fangelse';
 import { gastDor } from './gastvardag';
 import { budKrok, ledarenNu, sandebud, taEmotVilja } from './liv';
 import { ledarHard } from './styre';
-import { gasterNu } from './gast';
-import { laggIn } from './lager';
+import { gasterNu, gastLamnar } from './gast';
 import { notis } from './notiser';
 import { kronika } from './historik';
 import { hash3 } from './slump';
@@ -139,9 +138,7 @@ function losenSteg(s: State, p: Person) {
 }
 // budet har pratat med ledaren: lösen läggs i förrådet och fången följer med hem
 budKrok.losen = (s, bud) => {
-  const g = bud.gast!, p = s.people.find(q => q.id === g.losenFor && q.gast && q.died === undefined), betalt = och((g.gava ?? []).map(w => antal(w.n, w.k)));
-  for (const w of g.gava ?? []) laggIn(s, w.k, w.n);
-  g.gava = undefined;
+  const g = bud.gast!, p = s.people.find(q => q.id === g.losenFor && q.gast && q.died === undefined), betalt = och(gastLamnar(s, bud).map(w => antal(w.n, w.k)));
   if (!p?.fange) return;
   const h = hemby(s, p); if (h) klanHandelse(s.varld, h.k, 'slappt');
   p.gast!.losen = undefined; slapps(s, p); count(s, 'fange_losen');

@@ -22,7 +22,7 @@
 // `STRIDSLAG` i efterstrid.ts för rövare, vargar och björn). När den är slut skrivs raden, rapporten sparas
 // (`s.stridRapporter`) och `EFTER[typ]` gör det som den som började striden väntar på. `stridBild` är slagen till
 // bilden, `stridProv.slut` kroken för `npm run strid`, `djurIKartStrid` djurets strid.
-import { gastTingBort, loggNamn } from './gast';
+import { loggNamn } from './gast';
 import { balans } from './balans';
 import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { KLOCKA, SLAGHINDER, nasTid } from './klocka';
@@ -39,7 +39,7 @@ import { EFTER, Efter, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
 import { ova } from './folk';
 import { eldPlats } from './karta';
 import { avbryt } from './lager';
-import { die } from './liv';
+import { die, DODSORSAKER } from './liv';
 import { lista, och } from './ord';
 import { handelse, larma } from './rykten';
 import { clamp, rnd } from './slump';
@@ -286,11 +286,11 @@ function varldAv(s: State, g: KartStrid): StridVarld {
       const p = personAv(s, k);
       if (h !== 'dod' || !p || p.died !== undefined) return;
       const hit = [...g.st.logg].reverse().find(q => (q.h === 'traff' || q.h === 'hugg') && q.b === k.id), av = hit ? personAv(s, g.st.kampar.find(o => o.id === hit.a)!) : undefined;
-      if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) { p.died = s.now; p.cause = 'i en strid'; gastTingBort(s, p, true); } return; } // en gäst (rövaren): kroken i rovare.ts
+      const slag = g.efter ? STRIDSLAG[g.efter.typ] : undefined, orsak = (slag?.orsak ?? 'drap') as Parameters<typeof die>[2];
+      if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) gastKrok.dor?.(s, p, DODSORSAKER[orsak].text, av); return; } // rövaren i en flock: kroken i rovare.ts; de andra gästerna dör som av annat (gastDor i gastvardag.ts, steg 16.3.244)
       if (av?.gast) { av.gast.dodat = (av.gast.dodat ?? 0) + 1; if (av.gast.klan !== undefined) p.dodKlan = av.gast.klan; } // och klanen som dödade hen (rösten om fred, steg 15.4.16) // gästen som dödat en bybo (vad byn gör med fången, steg 11.12.7)
-      const slag = g.efter ? STRIDSLAG[g.efter.typ] : undefined;
-      if (slag?.orsak) { slag.dod?.(s, p); if (p.died === undefined) die(s, p, slag.orsak as Parameters<typeof die>[2]); return; }
-      count(s, 'drap'); die(s, p, 'drap');
+      if (slag?.orsak) { slag.dod?.(s, p); if (p.died === undefined) die(s, p, orsak); return; }
+      count(s, 'drap'); die(s, p, orsak);
       for (const o of g.st.kampar) { const q = o.sida !== k.sida ? personAv(s, o) : undefined; if (q && alive(q)) upplev(s, q, 'dodade', p.name); } // den som dödade minns det (steg 4.1.1.2)
     },
   };

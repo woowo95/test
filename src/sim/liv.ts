@@ -1,7 +1,7 @@
 import { gen, goraUtan } from './ord';
 import { foljdKrok } from './foljdkrok';
 import { antal, honom, och, tal, talOrd } from './ord';
-import { gastensPlatser, horOmGast, minnsHembyn, raknaBynVet } from './ort';
+import { horOmGast, minnsHembyn, raknaBynVet, gastKommer } from './ort';
 import { personNara } from './personlogg';
 import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp } from './uppvaxt';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
@@ -34,8 +34,7 @@ import { gaMot } from './rovare';
 import { kanterna } from './varg';
 import { eldPlats, getMap } from './karta';
 import { freeNear, isWall } from './byggnad';
-import { GASTSORTER, GastSortDef, gastGar, gastTillbaka, hemPerson, nyGast, nyttGastId } from './gast';
-import { laggIn } from './lager';
+import { GASTSORTER, GastSortDef, gastGar, hemPerson, nyGast, nyttGastId, gastBar, gastLamnar, gastTingBort } from './gast';
 import { grundvarde } from './varde';
 import { notis } from './notiser';
 import { vaderNu } from './vader';
@@ -197,6 +196,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const dodFarg = fargKrok.dodFarg(s, p); // färgen hen bar, innan kläderna ärvs (steg 13.3.5)
   inherit(s, p); // arvingarna får det hen ägde (arv.ts); efter dödsraden, så att orsaken står före verkan (steg 6.7.5)
   releaseOwner(s, p.id); // det som blev kvar blir byns
+  if (p.gast) gastTingBort(s, p, true); // det gästen bar ligger kvar där hen dog, som i gastDor (steg 16.3.243)
   gudHandelse(s, fd.gud ?? 'doden', `döden som tog ${p.name}`); // tron söker en gud för det (steg 4.1.5)
   if (a >= ALDER.hogAlder) p.fame.push(`Blev ${a} år gammal`);
   uppvaxtDod(s, p); // barnen som miste hen eller såg det (steg 3.1.2)
@@ -302,35 +302,36 @@ export function regulate(s: State, dtSec: number) {
 // ---------- sändebudet från en grannby (steg 11.6.23, Flera samhällen: Sändebudet) ----------
 // Budet går in på kartan från kanten mot grannbyn, går till ledaren (eller elden), pratar med hen en stund som främlingen gör,
 // och efter samtalet verkar beskedet: huvudbyns syn på grannbyn går upp (vänligt) eller ner (ovänligt). En gåva läggs i
-// förrådet, som hela saker. Dör budet eller går det innan samtalet är klart ändrar det inget. Sedan går hen hem igen
+// förrådet, som hela saker. Dör budet eller går det innan samtalet är klart ändrar det inget, och det den döda bar ligger kvar på
+// marken (gastTingBort). Sedan går hen hem igen
 export function sandebud(s: State, fran: number, ton: import('./byhandling').BeskedTon, gava?: import('./handel').HVara[], vem?: { namn: string; sex: 'm' | 'k' }) {
   const rad = s.varld?.rader?.find(r => r.nr === fran), k = rad?.syn;
   if (!k) return undefined;
   const sex0 = rnd(s, 'klan') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'klan'), sex = vem?.sex ?? sex0, namn = vem?.namn ?? namn0, age = 25 + rnd(s, 'klan') * 20;
   const id = nyttGastId(s), ut = kantMot(s, k.id) ?? kanten(s, W / 2, 0);
-  const p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran, ...gava?.length ? { gava } : {} }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
-  gastTillbaka(s, p); // samma person som förra gången, om hen varit här (steg 16.3.339)
-  s.people.push(p);
+  const p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
+  gastKommer(s, p);
+  if (gava) gastBar(s, p, gava); // budets ting i bördan (steg 16.3.243)
   count(s, 'sandebudKommer');
   log(s, `Ett sändebud från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
   return p;
 }
-// samtalet är slut: sändebudets besked verkar, gåvan läggs i förrådet, och budet går hem
+// samtalet är slut: den som tog emot budet får en tanke efter tonen, beskedet verkar, gåvan läggs i förrådet, och budet går hem
 // budet med lösen för en fånge (steg 11.12.7): fangeval.ts sätter kroken
 export const budKrok: { losen?: (s: State, bud: Person) => void; blirBybo?: (s: State, p: Person, k?: Klan) => void } = {};
 export function beskedVerkar(s: State, p: Person) {
   const g = p.gast!, vl = s.varld, k = klanById(s, g.klan), r = vl?.rader?.find(x => x.nr === g.hemRad);
   g.fas = 'gar'; g.path = undefined; g.pk = undefined;
+  const mott = g.prat === undefined ? undefined : byId(s, g.prat), l = mott && alive(mott) ? mott : undefined; // den som tog emot budet (steg 16.3.247)
+  if (l && g.besked) tanke(l, g.besked === 'besked' ? 'vanligtBesked' : 'ovanligtBesked', s.now);
   if (g.losenFor !== undefined) { budKrok.losen?.(s, p); return; }
   if (!vl || !r || vl.huvud === undefined || !g.besked) return;
   byHandelse(vl, g.besked, r.nr, vl.huvud);
-  let varde = 0;
-  for (const w of g.gava ?? []) { laggIn(s, w.k, w.n); varde += w.n * grundvarde(w.k); }
+  const gava = gastLamnar(s, p), varde = gava.reduce((a, w) => a + w.n * grundvarde(w.k), 0);
   if (varde > 0) byHandelse(vl, 'gava', r.nr, vl.huvud, gavaRel(varde) / BYREL.gava);
-  const l = ledarenNu(s), vem = l ? l.name : 'byn', vanligt = g.besked === 'besked';
-  const gavaText = g.gava?.length ? `, och lämnade ${och(g.gava.map(w => antal(w.n, w.k)))} som gåva` : '';
+  const vem = l ? l.name : 'byn', vanligt = g.besked === 'besked';
+  const gavaText = gava.length ? `, och lämnade ${och(gava.map(w => antal(w.n, w.k)))} som gåva` : '';
   const text = `${p.name}, sändebud från ${k?.namn ?? 'en grannby'}, bar ${vanligt ? 'ett vänligt' : 'ett ovänligt'} besked till ${vem}${gavaText}.`;
-  g.gava = undefined;
   count(s, vanligt ? 'sandebudVanligt' : 'sandebudOvanligt');
   log(s, text, 'move', [p.id, ...l ? [l.id] : []]); notis(s, 'sandebud', text, [p.id]); kronika(s, text, 'sandebud');
 }
@@ -353,21 +354,16 @@ export function framling(s: State, tvinga?: { tek?: string; ja?: boolean }, fran
   startSkills(s, p, age); startSmak(s, p);
   p.fran = k.id;
   // grannbyn har inte fler personer än sitt folk (steg 14.2.6): känner byn så många därifrån kommer den som visats bort igen,
-  // med sin person och sina relationer (steg 16.3.339). u ur hash3, så att ingen slump dras
+  // med sin person och sina relationer (steg 16.3.339, gastKommer). u ur hash3, så att ingen slump dras
   const igen = kandIgen(s, k, q => q.roll === 'framling', hash3(s.seed, s.gastNr ?? 0, k.id, 0x66726d)), kand = igen?.roll === 'framling' ? igen : undefined;
-  const blir = p.id;
-  if (kand) {
-    p.name = kand.namn; p.sex = kand.sex; p.id = nyttGastId(s); p.gast = { sort: 'framling', klan: k.id };
-    gastTillbaka(s, p);
-  } else p.id = nyttGastId(s);
-  if (tek) { const lar = (id: string) => { if (knows(p, id)) return; (p.tek ??= {})[id] = 1; for (const x of TEK[id]?.krav ?? []) lar(x); }; lar(tek); }
-  // gästen: id som en gäst, och bybons id (blir) väntar tills hen får stanna
-  const ut = kantMot(s, k.id) ?? kanten(s, p.x, p.y);
-  p.x = ut.x; p.y = ut.y;
+  if (kand) { p.name = kand.namn; p.sex = kand.sex; }
+  // gästen: id som en gäst, och bybons id väntar tills hen får stanna
+  const blir = p.id, ut = kantMot(s, k.id) ?? kanten(s, p.x, p.y);
+  p.id = nyttGastId(s); p.x = ut.x; p.y = ut.y;
   p.gast = { sort: 'framling', klan: k.id, hem: k.hem, blir, fas: 'kommer', ...(tek ? { tek } : {}), ...(tvinga?.ja !== undefined ? { ja: tvinga.ja } : {}), ...(egen ? { hemRad: fran } : {}) };
-  gastensPlatser(s, p); // det hens by känner (steg 11.4.11)
+  gastKommer(s, p);
+  if (tek) { const lar = (id: string) => { if (knows(p, id)) return; (p.tek ??= {})[id] = 1; for (const x of TEK[id]?.krav ?? []) lar(x); }; lar(tek); }
   if (!kand) { let i = 0; klanTatKrok.klan(s, p, k.id, () => hash3(s.seed, blir, i++, 0x7a71e5)); } // klanens märken, ur hens egen slump (steg 12.1.165)
-  s.people.push(p);
   count(s, 'framlingKommer');
   log(s, `En främling från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
   return p;
@@ -389,7 +385,7 @@ export function framlingSteg(s: State, dtSec: number) {
       if (kvar <= KLAN.framlingNara) {
         g.fas = 'pratar'; g.till = s.now + KLAN.framlingPrat * MIN; g.path = undefined; g.pk = undefined;
         log(s, `${p.name} från ${klanById(s, g.klan)?.namn ?? 'en grannklan'} pratar med ${l ? l.name : 'byn'}.`, 'move', [p.id, ...(l ? [l.id] : [])]);
-        if (l) { g.prat = l.id; tanke(l, g.sort === 'sandebud' ? 'pratadeSandebud' : 'pratadeFramling', s.now); prisIPrat(s, l, p); horOmGast(s, l, p, 1); } // främlingen berättar vad något kostar (steg 10.5.15) och var hen kommer ifrån (steg 11.4.2)
+        if (l) { g.prat = l.id; const pratTanke = (GASTSORTER[g.sort] as GastSortDef).prat; if (pratTanke) tanke(l, pratTanke, s.now); prisIPrat(s, l, p); horOmGast(s, l, p, 1); } // främlingen berättar vad något kostar (steg 10.5.15) och var hen kommer ifrån (steg 11.4.2)
       }
     } else if (g.fas === 'pratar') {
       if (s.now >= (g.till ?? 0)) { if ((GASTSORTER[g.sort] as GastSortDef).efter === 'besked') beskedVerkar(s, p); else framlingBeslut(s, p); }
@@ -425,11 +421,10 @@ export function framlingBeslut(s: State, p: Person) {
   // den bybo som talat med främlingen avgör efter sin egen lydnad: Gäster och främlingar (steg 15.4.8) och Sjuka gäster (steg 15.4.6, 16.1.77)
   const m = g.prat === undefined ? undefined : byId(s, g.prat), mot = m && alive(m) ? m : undefined, sjuk = isSick(p, s.now);
   const tek = g.tek, v = (taEmotVilja(s, k, tek) + PAB.gasterIn * pabud(s, 'gaster')) * (mot ? pabudPoang(s, mot, 'framlingIn') * (sjuk ? pabudPoang(s, mot, 'sjukFramling') : 1) : 1);
-  const ja = g.ja ?? rnd(s, 'klan') < v;
+  const ja = g.ja ?? rnd(s, 'klan') < v, hem = g.hemRad === undefined ? undefined : s.varld?.rader?.find(r => r.nr === g.hemRad); // byn hen flyttade från
   const l = ledarenNu(s), vem = l ? l.name : 'Byn', tekNamn = tek && TEK[tek] ? goraUtan(TEK[tek]!) : ''; // ett verb efter kunde (steg 15.1.118)
   if (!ja) {
     klanHandelse(s.varld, k, 'bortvisad'); count(s, 'framlingNej');
-    const hem = g.hemRad === undefined ? undefined : s.varld?.rader?.find(r => r.nr === g.hemRad);
     if (hem && hem.tal.folk >= 0 && hem.sort === 'by') hem.tal.folk += 1; // den som flyttat hit går hem igen (byflytt.ts)
     g.fas = 'gar'; g.path = undefined; g.pk = undefined;
     log(s, `${p.name} från ${k.namn} kom till byn${tek ? ` och kunde ${tekNamn}` : ''}. ${vem} ville inte att ${honom(p)} skulle stanna, och ${p.sex === 'k' ? 'hon' : 'han'} går vidare.`, 'move', [p.id]);
@@ -449,6 +444,7 @@ export function framlingBeslut(s: State, p: Person) {
   const text = `${p.name} från ${k.namn} kom till byn${tek ? ` och kunde ${tekNamn}, något ingen i byn kunde` : ''}. ${vem} lät ${honom(p)} stanna.`;
   log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]);
   if (tek) kronika(s, text, 'flytt');
+  if (hem) inflyttadTro(s, p, hem); // hembyns tro följer med, som för nybyggaren (steg 15.1.160, 16.3.242)
   return p;
 }
 // en nybyggare (ibland ett par) kommer vandrande och slår sig ner, med lite rötter (ungefär ett dygns mat, ett år i spelet)

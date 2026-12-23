@@ -130,7 +130,9 @@ export const TANKAR = {
   forlat: rad({ text: (a: { namn: string }) => `${a.namn} förlät mig`, v: 0.05, tid: 12 * HOUR, nar: 'boten togs emot (skuld.ts)' }),
   togHandOm: rad({ text: (a: { namn: string }) => `${a.namn} tog hand om mig`, v: 0.1, tid: 12 * HOUR, nar: 'någon vårdade en (halsa.ts)' }),
   gavVatten: rad({ text: (a: { namn: string }) => `${a.namn} gav mig vatten`, v: 0.1, tid: 12 * HOUR, nar: 'någon bar vatten till en (torst.ts)' }),
-  pratadeSandebud: rad({ text: 'Pratade med ett sändebud', v: 0.05, tid: 6 * HOUR, nar: 'ledaren tog emot ett sändebud (liv.ts)' }),
+  // beskedet från en grannby (steg 16.3.247): ett hårt ord väger dubbelt mot ett vänligt, som i BYREL
+  vanligtBesked: rad({ text: 'Fick ett vänligt besked från en grannby', v: 0.05, tid: 6 * HOUR, nar: 'tog emot ett sändebud vars besked var vänligt, när samtalet är slut (beskedVerkar i liv.ts)' }),
+  ovanligtBesked: rad({ text: 'Fick ett ovänligt besked från en grannby', v: -0.1, tid: 6 * HOUR, nar: 'tog emot ett sändebud vars besked var ovänligt, när samtalet är slut (beskedVerkar i liv.ts)' }),
   pratadeFramling: rad({ text: 'Pratade med en främling', v: 0.05, tid: 6 * HOUR, nar: 'ledaren tog emot en främling (liv.ts)' }),
   // ---- livet och döden
   fickBarnet: rad({ text: (a: { namn: string }) => `Fick barnet ${a.namn}`, nar: 'ett barn föddes (liv.ts)' }),

@@ -24,7 +24,7 @@ import { SAMTAL, vanCharm } from './samtal';
 import { likhetNu } from './relationer';
 import { clamp, hash3 } from './slump';
 import { gastNyckel } from './gastliv';
-import { Klan, KlanPerson, klanById, klanerOf, klanHemma } from './klaner';
+import { Klan, KlanPerson, klanById, klanerOf, kandaHemma } from './klaner';
 import type { Handlare } from './handel';
 
 export const GASTREL = balans('gastrel', {
@@ -104,7 +104,7 @@ export function relMed(s: State, p: Person): KlanPerson['rels'] {
 // byns namngivna personer (sparade före steget: relationen i byn), och släkten i byn hen själv kom ifrån, som inte har några namn
 export function slaktRel(s: State, p: Person, k: Klan) {
   let v = p.fran === k.id ? REL.slakt : 0;
-  for (const kp of klanHemma(s, k)) {
+  for (const kp of kandaHemma(s, k)) {
     const q = byId(s, kp.id), slakt = !!q && isKin(p, q);
     const op = kp.rels?.[p.id]?.op ?? (q && s.rels[relKey(p.id, q.id)]?.op) ?? (slakt ? REL.slakt : 0);
     if (slakt || op > REL.naraVan) v += op;

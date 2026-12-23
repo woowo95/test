@@ -107,7 +107,7 @@ SCENARIER.losen = {
     let bud: SIM.Person | undefined, bar: { k: string; n: number }[] = [];
     // hembyns varor just före och just efter slaget då sändebudet skickades: världen lever under tiden, och byn får och gör av med varor
     let varor0 = { ...SIM.radVaror(rad) }, varor1 = varor0;
-    korTills(s, () => !r.fange, 8 * 3600, () => { if (!bud) { bud = s.people.find(q => q.gast?.losenFor === r.id); bar = (bud?.gast?.gava ?? []).map(w => ({ ...w })); if (bud) varor1 = { ...SIM.radVaror(rad) }; else varor0 = { ...SIM.radVaror(rad) }; } });
+    korTills(s, () => !r.fange, 8 * 3600, () => { if (!bud) { bud = s.people.find(q => q.gast?.losenFor === r.id); bar = bud ? SIM.gastBorda(s, bud) : []; if (bud) varor1 = { ...SIM.radVaror(rad) }; else varor0 = { ...SIM.radVaror(rad) }; } });
     const varde = bar.reduce((a, w) => a + w.n * SIM.grundvarde(w.k), 0);
     const drogs = SIM.VARUGRUPP_IDS.reduce((a, g) => a + ((varor0[g] ?? 0) - (varor1[g] ?? 0)), 0);
     const fick = bar.every(w => SIM.amountOf(s, w.k) >= w.n);

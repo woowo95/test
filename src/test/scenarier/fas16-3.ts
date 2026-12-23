@@ -7954,3 +7954,259 @@ SCENARIER.varldtid = {
     ];
   },
 };
+
+SCENARIER.gasttro = {
+  text: 'Steg 16.3.241: gäster som kommer igen sprider sin hembys tro (Tron kommer utifrån). I en världslig by talar handlaren, marknadsgästen och företagets gäst från en by med tro med byborna, så som de gör i spelet (småpratet vid filten, fritiden på marknaden, sällskapet vid bordet). Första besöket sprider ingen av dem någon tro, hur mycket de än pratar. Samma person som gått hem och kommit igen får någon att börja tro som i hembyn (räknaren tro_gast), och tron finns då i byn. Kommer hen igen från en by utan tro sprids ingen',
+  kor: () => {
+    const TRON = { namn: 'Provtron', andel: 80, krig: 50 }, GANGER = 6000;
+    // byn är världslig: ingen tro finns och ingen är andlig nog att grunda en
+    const varldslig = (s: SIM.State) => { s.tron = []; for (const q of living(s)) { q.tro = undefined; q.troStyrka = undefined; q.andlig = SIM.TRO.grunda - 5; } };
+    const n = (s: SIM.State) => s.stat?.tro_gast ?? 0;
+    const lyss = (s: SIM.State) => vuxna(s).slice(0, 6);
+    // de vuxna står lediga hos gästen
+    const samla = (s: SIM.State, g: SIM.Person) => { for (const [i, q] of lyss(s).entries()) { q.x = g.x + 0.3 + i * 0.05; q.y = g.y; q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task; } };
+    // prata: gästen g talar med byborna GANGER gånger, eller tills någon börjat tro. Svaret är hur många som började tro
+    const prata = (s: SIM.State, g: SIM.Person, slag: (i: number) => void) => { const f = n(s); samla(s, g); for (let i = 0; i < GANGER && n(s) === f; i++) slag(i); return n(s) - f; };
+    const rader: [string, boolean][] = [];
+    // besöken: första gången från en by med tro, igen från en by utan tro, och igen från en by med tro
+    const prov = (namn: string, s: SIM.State, rad: SIM.VarldRad, kommer: () => SIM.Person, slag: (g: SIM.Person) => (i: number) => void, gar: (g: SIM.Person) => void, samtal: () => number) => {
+      varldslig(s); rad.tro = { ...TRON };
+      const besok = () => { const g = kommer(), c0 = samtal(), v = prata(s, g, slag(g)); return { g, v, c: samtal() - c0 }; };
+      const a = besok(); gar(a.g);
+      delete rad.tro; const b = besok(); gar(b.g);
+      rad.tro = { ...TRON }; const c = besok(), tr = (s.tron ?? []).find(t => t.namn === TRON.namn);
+      const ny = living(s).filter(q => q.tro !== undefined), rubrik = s.log.map(l => l.text).filter(t => t.includes(TRON.namn.toLowerCase()) && t.includes('finns nu i byn'));
+      rader.push(
+        [`${namn} ${a.g.name}: samma person alla tre gångerna`, b.g.name === a.g.name && c.g.name === a.g.name],
+        [`första besöket, ${a.c} samtal: ingen börjar tro (${a.v})`, a.c > 1000 && a.v === 0],
+        [`igen från en by utan tro, ${b.c} samtal: ingen börjar tro (${b.v})`, b.c > 1000 && b.v === 0],
+        [`igen från en by med tro, ${c.c} samtal: ${ny.map(q => q.name).join(', ') || 'ingen'} börjar tro på ${tr?.namn ?? 'inget'}`, c.v === 1 && !!tr && ny.length === 1 && ny[0]!.tro === tr.id],
+        [`loggen säger att gästen kom med tron (${rubrik.at(-1) ?? 'inget'})`, !!rubrik.at(-1)?.startsWith(`${c.g.name} kom från ${rad.namn} `)],
+      );
+    };
+    { // handlaren småpratar vid filten
+      const s = SIM.createState(6, START), kl = (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+      klockan(s, 10); setFood(s, 200); let vem: string | undefined;
+      const gar = (g: SIM.Person) => { SIM.gastGar(s, g.id, true); s.handlare = undefined; };
+      const kommer = () => {
+        for (let i = 0; i < 40; i++) { SIM.handlarFram(s, kl.rad!); SIM.handlarVantarTimme(s); const g = SIM.hp(s, s.handlare!); if (vem === undefined || g.name === vem) { vem = g.name; s.handlare!.fas = 'vantar'; return g; } gar(g); }
+        throw new Error('handlaren kom inte igen');
+      };
+      prov('handlaren', s, rad, kommer, () => () => SIM.pratMedHandlare(s, SIM.HANDEL.pratSek), gar, () => s.stat?.handlarPrat ?? 0);
+    }
+    { // marknadsgästen har fritid på marknaden och samtalar
+      const s = SIM.createState(6, START), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+      klockan(s, 10); const c = SIM.bynsMitt(s), m = { x: c.x, y: c.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 };
+      const kommer = () => { const g = SIM.nyMarknadsgast(s, kl, m)!; kl.folk = kl.personer.length; g.x = m.x; g.y = m.y; g.gast!.fas = 'pratar'; return g; }; // hela grannbyn är känd: samma folk kommer igen
+      const slag = (g: SIM.Person) => (i: number) => { const v = lyss(s), q = v[i % v.length]!; g.gast!.fri = { k: 'samtal', x: q.x, y: q.y, med: q.id, till: s.now + HOUR, fas: 'pratar' }; SIM.gastFritidSteg(s, g, m, true, SIM.GASTVARD.pratSek, s.now); };
+      prov('marknadsgästen', s, rad, kommer, slag, g => { SIM.gastGar(s, g.id, true); kl.folk = kl.personer.length; }, () => s.stat?.gastSamtal ?? 0);
+    }
+    { // företagets gäst sitter vid bordet och samtalar med dem som är där
+      const { s, f, disk } = foretagBy(), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!, o = SIM.koPlats(s, disk);
+      kl.personer = kl.personer.filter(q => q.roll !== 'kund');
+      const kommer = () => { const g = SIM.nyForetagsgast(s, f, kl, 'vanlig')!; kl.folk = kl.personer.length; g.x = o.x; g.y = o.y; Object.assign(g.gast!, { fas: 'pratar', gor: 'ater', till: s.now + HOUR, vx: g.x, vy: g.y }); g.task = { act: 'maltid', phase: 'do', tx: g.x, ty: g.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task; return g; };
+      prov('företagets gäst', s, rad, kommer, () => () => SIM.foretagsgastSteg(s, SIM.GASTVARD.pratSek), g => { SIM.gastGar(s, g.id, true); kl.folk = kl.personer.length; }, () => s.stat?.gastSamtal ?? 0);
+    }
+    return rader;
+  },
+};
+
+SCENARIER.framlingtro = {
+  text: 'Steg 16.3.242: en främling som får stanna bär sin hembys tro (Tron kommer utifrån). I en världslig by kommer främlingen med flytten från en by där alla tror, går till ledaren och pratar. Så länge hen är gäst har hen ingen tro; när hen får stanna har hen hembyns tro, tron finns i byn och tro_inflyttad räknas. Sedan samtalar hen med byborna och får någon att börja tro, och det går lättare så länge tron är ny. Den som visas bort lämnar ingen tro efter sig, och den som kommer från en by utan tro får ingen',
+  kor: () => {
+    const TRON = { namn: 'Provtron', andel: 100, krig: 50 };
+    const n = (s: SIM.State, k: string) => s.stat?.[k] ?? 0;
+    // en främling flyttar från grannbyn, med eller utan tro, och byn låter hen stanna eller inte
+    const besok = (tro: boolean, ja: boolean) => {
+      const s = SIM.createState(6, START), vl = s.varld!, rad = vl.rader!.find(r => r.nr === SIM.klanerOf(s).find(k => k.rad !== undefined)!.rad)!;
+      klockan(s, 10); setFood(s, 200); s.tron = [];
+      for (const q of living(s)) { q.tro = undefined; q.troStyrka = undefined; q.andlig = SIM.TRO.grunda - 5; } // ingen är andlig nog att grunda en tro
+      if (tro) rad.tro = { ...TRON }; else delete rad.tro;
+      vl.tillHuvud = [rad.nr]; SIM.regulate(s, 1);
+      const p = s.people.find(q => q.gast?.sort === 'framling' && q.gast.hemRad === rad.nr)!, namn = p.name;
+      p.gast!.ja = ja;
+      let gastTro = false, i = 0;
+      for (; i < 20000 && p.gast && p.gast.fas !== 'gar'; i++) { gastTro ||= p.tro !== undefined || !!s.tron?.length; s.now += 5 * SIM.SEC; SIM.framlingSteg(s, 5); }
+      return { s, p, rad, namn, gastTro, bybo: !p.gast && living(s).includes(p) };
+    };
+    const a = besok(true, true), tr = (a.s.tron ?? []).find(t => t.namn === TRON.namn), inflyttade = n(a.s, 'tro_inflyttad');
+    const start = a.s.log.map(l => l.text).find(t => t.includes(TRON.namn.toLowerCase()) && t.includes('finns nu i byn'));
+    const nej = besok(true, false), utan = besok(false, true);
+    // den nya bybon samtalar med de vuxna tills någon börjat tro, och en bybo utan tro gör likadant i den andra byn
+    const prata = (s: SIM.State, p: SIM.Person) => { const v = vuxna(s).filter(q => q !== p).slice(0, 6); let i = 0; for (; i < 6000 && !v.some(q => q.tro !== undefined); i++) SIM.converse(s, p, v); return { i, nya: v.filter(q => q.tro !== undefined) }; };
+    const lyss = vuxna(a.s).find(q => q !== a.p)!, chans = (t: number) => { const nu = a.s.now; a.s.now = t; const c = tr ? SIM.spridChans(a.s, tr, a.p, lyss, { op: 0 } as SIM.Rel, 1) : 0; a.s.now = nu; return c; };
+    const ny = chans(a.s.now), sen = chans(a.s.now + (SIM.TRO.bekrTid + 0.1) * SIM.DAY);
+    const pa = prata(a.s, a.p), pu = prata(utan.s, utan.p);
+    return [
+      [`${a.namn} från ${a.rad.namn} får stanna och är bybo`, a.bybo],
+      ['så länge hen är gäst har hen ingen tro, och ingen tro finns i byn', !a.gastTro],
+      [`som bybo tror hen på ${tr?.namn ?? 'inget'} (styrka ${a.p.troStyrka}), och tro_inflyttad är ${inflyttade}`, !!tr && a.p.tro === tr.id && inflyttade === 1],
+      [`loggen säger att hen kom med tron (${start ?? 'inget'})`, !!start?.startsWith(`${a.namn} kom från ${a.rad.namn} `)],
+      [`hen får ${pa.nya.map(q => q.name).join(', ') || 'ingen'} att börja tro i samtal (efter ${pa.i})`, !!tr && pa.nya.length === 1 && pa.nya[0]!.tro === tr.id],
+      [`tron sprids lättare så länge den är ny i byn (${ny.toFixed(4)} mot ${sen.toFixed(4)})`, ny > sen && sen > 0],
+      [`${nej.namn} visas bort: ingen tro finns i byn (${nej.s.tron?.length ?? 0}), och tro_inflyttad är ${n(nej.s, 'tro_inflyttad')}`, !nej.bybo && !nej.s.tron?.length && nej.p.tro === undefined && n(nej.s, 'tro_inflyttad') === 0],
+      [`${utan.namn} från en by utan tro får stanna och har ingen tro, inte heller efter ${pu.i} samtal`, utan.bybo && utan.p.tro === undefined && !utan.s.tron?.length && n(utan.s, 'tro_inflyttad') === 0 && pu.nya.length === 0],
+    ];
+  },
+};
+
+SCENARIER.sandebudgava = {
+  text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',
+  kor: () => {
+    const kar = SIM.HANDLARVAROR.find(v => v.inne)!;
+    const GAVA: SIM.HVara[] = [{ k: 'skinn', n: 3 }, { k: 'ved', n: 4 }, { k: 'yxa', n: 1, q: 4 }, { k: kar.k, n: 1, inne: { v: kar.inne!, n: 1 } }];
+    const ny = () => {
+      const s = SIM.createState(6, START), rad = s.varld!.rader!.find(r => r.nr === SIM.klanerOf(s).find(k => k.rad !== undefined)!.rad)!;
+      klockan(s, 10); setFood(s, 200);
+      const bud = SIM.sandebud(s, rad.nr, 'besked', GAVA.map(w => ({ ...w })))!;
+      return { s, rad, bud };
+    };
+    // allt av slaget k som finns i byn, var det än ligger (högarna och tingen), och det gästerna bär
+    const allt = (s: SIM.State, k: string) => (s.stackar ?? []).reduce((n, a) => a.k === k ? n + a.n : n, 0) + SIM.tingOf(s).filter(t => t.k === k).length;
+    const buret = (s: SIM.State) => (s.gastTing ?? []).filter(t => GAVA.some(w => w.k === t.k)).length;
+    // en torr ruta långt från lagret, utan något på
+    const tom = (s: SIM.State) => { const m = SIM.getMap(s.seed), b = SIM.eldPlats(s); for (let r = 14; r < 40; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const x = Math.floor(b.x) + dx, y = Math.floor(b.y) + dy; if (SIM.inMap(x, y) && m.tiles[y * SIM.W + x] === SIM.T.Gras && !SIM.blocked(s, x + 0.5, y + 0.5) && !SIM.isStored(s, x, y) && !(s.stackar ?? []).some(a => Math.hypot(a.x - x, a.y - y) < 4) && !SIM.tingOf(s).some(t => t.x === x && t.y === y)) return { x, y }; } return undefined; };
+    const dor = (hur: (s: SIM.State, p: SIM.Person) => void) => {
+      const { s, bud } = ny(), fran = tom(s)!, fore = GAVA.map(w => allt(s, w.k)), bar = buret(s);
+      bud.x = fran.x + 0.5; bud.y = fran.y + 0.5;
+      hur(s, bud);
+      const at = { x: Math.floor(bud.x), y: Math.floor(bud.y) }; // där hen dog
+      const pa = (k: string) => (s.stackar ?? []).reduce((n, a) => a.k === k && Math.hypot(a.x - at.x, a.y - at.y) <= 1.5 ? n + a.n : n, 0) + SIM.tingOf(s).filter(t => t.k === k && t.x === at.x && t.y === at.y && SIM.ingenHar(t)).length;
+      const ligger = GAVA.map(w => pa(w.k)), nya = GAVA.map((w, i) => allt(s, w.k) - fore[i]!);
+      return { s, bud, at, bar, ligger, nya, kvar: buret(s), ratt: bud.died !== undefined && GAVA.every((w, i) => ligger[i] === w.n && nya[i] === w.n) && buret(s) === 0 };
+    };
+    const strid = dor((s, p) => {
+      const a = vuxna(s)[0]!; a.x = p.x + 0.8; a.y = p.y;
+      a.pot.styrka = 20; a.pot.mod = 20; a.skill.narstrid = 20; SIM.addTool(s, 'flintspjut', a).hos = a.id; p.pot.mod = 20; p.blod = 0.3; // en stark bybo mot ett sårat bud som inte ger sig
+      SIM.kartStridBorja(s, 'doda', [[a], [p]], 'i scenariot');
+      for (let i = 0; i < 6000 && p.died === undefined; i++) { s.now += 200; SIM.kartStridSteg(s, 0.2); }
+    });
+    const sjuk = dor((s, p) => SIM.gastDor(s, p, 'av sjukdom')), brand = dor((s, p) => SIM.die(s, p, 'brand'));
+    const yxa = SIM.tingOf(sjuk.s).find(t => t.k === 'yxa' && t.x === sjuk.at.x && t.y === sjuk.at.y), karet = SIM.tingOf(sjuk.s).find(t => t.k === kar.k && t.x === sjuk.at.x && t.y === sjuk.at.y);
+    const jobb = SIM.haulJob(sjuk.s);
+    // budet som hinner tala
+    const tal = ny(), t = tal.s, l = SIM.ledarenNu(t) ?? SIM.eldPlats(t), fore = GAVA.map(w => SIM.amountOf(t, w.k));
+    tal.bud.x = l.x; tal.bud.y = l.y + 1; SIM.framlingSteg(t, 1);
+    const iPrat = GAVA.every((w, i) => SIM.amountOf(t, w.k) === fore[i]) && buret(t) === 9;
+    t.now = (tal.bud.gast!.till ?? t.now) + 1; SIM.framlingSteg(t, 1);
+    const fick = GAVA.map((w, i) => SIM.amountOf(t, w.k) - fore[i]!), logg = t.log.map(x => x.text).find(x => x.includes('som gåva')) ?? '';
+    const efter = GAVA.map(w => allt(t, w.k)); SIM.gastDor(t, tal.bud, 'av sjukdom');
+    // den sparade byn med gåvan i gästraden
+    const g = ny(); g.s.gastTing = g.s.gastTing!.filter(x => x.lass === undefined); (g.bud.gast as unknown as { gava: SIM.HVara[] }).gava = GAVA.map(w => ({ ...w })); g.s.v = 82; SIM.migrate(g.s);
+    const gb = g.s.people.find(p => p.id === g.bud.id)!, gammal = SIM.gastBorda(g.s, gb);
+    const vis = (n: number[]) => GAVA.map((w, i) => `${n[i]} ${w.k}`).join(', ');
+    return [
+      [`budet bär gåvan som ting (${sjuk.bar})`, sjuk.bar === 9],
+      [`dör i en strid: på rutan ligger ${vis(strid.ligger)}, budet har ${strid.kvar} kvar`, strid.ratt],
+      [`dör av sjukdom: på rutan ligger ${vis(sjuk.ligger)}, budet har ${sjuk.kvar} kvar`, sjuk.ratt],
+      [`dör i en brand: på rutan ligger ${vis(brand.ligger)}, budet har ${brand.kvar} kvar`, brand.ratt],
+      [`yxan har sin kvalitet (${yxa?.q}) och ${kar.k} sin vätska (${karet?.inne?.v})`, yxa?.q === 4 && karet?.inne?.v === kar.inne],
+      [`byn har något att bära in där (${jobb?.k})`, !!jobb && Math.hypot(jobb.x - sjuk.at.x, jobb.y - sjuk.at.y) <= 1.5 && GAVA.some(w => w.k === jobb.k)],
+      ['medan budet talar bär hen gåvan, och förrådet är oförändrat', iPrat],
+      [`när samtalet är slut ligger ${vis(fick)} i förrådet (${logg})`, GAVA.every((w, i) => fick[i] === w.n) && !!logg && buret(t) === 0],
+      ['dör budet på väg hem lämnar det ingen gåva till', GAVA.every((w, i) => allt(t, w.k) === efter[i])],
+      [`en sparad by får gåvan som ting (${gammal.map(w => `${w.n} ${w.k}`).join(', ')})`, GAVA.every(w => gammal.find(x => x.k === w.k)?.n === w.n) && !('gava' in gb.gast!)],
+    ];
+  },
+};
+
+// ---------- gästen som dör i en strid (steg 16.3.244) ----------
+SCENARIER.gaststrid = {
+  text: 'En gäst som dör i en strid på kartan dör som andra gäster (steg 16.3.244, fall i kartstrid.ts och gastDor i gastvardag.ts): sändebudet och marknadsgästen som en bybo dödar i ett slagsmål får var sin kvarleva och en notis, och deras hembyar ser att byn dödat en av dem. Dödar en annan gäst budet ändras inte synen på byn. Handlaren som dör i en strid avslutar besöket. En rövare i en flock ligger kvar som en fallen fiende',
+  kor: () => {
+    const ny = () => {
+      const s = SIM.createState(6, START), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+      klockan(s, 10); setFood(s, 200); rad.syn!.inst = 0;
+      return { s, kl, rad };
+    };
+    const doden = (b: ReturnType<typeof ny>, p: SIM.Person, av: SIM.Person, efter?: SIM.Efter) => {
+      const { s, rad } = b;
+      av.x = p.x + 0.8; av.y = p.y; av.pot.styrka = 20; av.pot.mod = 20; av.skill.narstrid = 20; if (av.gast) SIM.gastVapenSatt(s, av, 'flintspjut'); else SIM.addTool(s, 'flintspjut', av).hos = av.id;
+      p.pot.mod = 20; p.pot.aggression = 20; p.skill.narstrid = 10; p.blod = 0.6; SIM.gastVapenSatt(s, p, 'flintspjut'); // en stark motståndare mot en sårad gäst som slår tillbaka
+      for (let n = 0; n < 5 && p.died === undefined; n++) { // hinner gästen undan eller ge upp kommer angriparen igen
+        if (n) { av.x = p.x + 0.8; av.y = p.y; av.blod = 1; }
+        SIM.kartStridBorja(s, 'doda', [[av], [p]], 'i scenariot', efter);
+        for (let i = 0; i < 6000 && p.died === undefined && s.kartStrider?.length; i++) { s.now += 200; SIM.kartStridSteg(s, 0.2); }
+      }
+      const kvar = (s.kvarlevor ?? []).filter(q => q.namn === p.name), notiser = (s.notiser?.lista ?? []).filter(n => n.id === 'gast' && n.ids.includes(p.id)).flatMap(n => n.rader).filter(x => x.includes(`${p.name} `) && x.includes(' dog '));
+      return { dog: p.died !== undefined, orsak: p.cause, kvar: kvar.map(q => q.k), dar: kvar.every(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)), notiser, syn: SIM.relation(s.varld!, rad.nr, s.varld!.huvud!) };
+    };
+    const bud = (b: ReturnType<typeof ny>) => SIM.sandebud(b.s, b.rad.nr, 'besked')!;
+    const torg = (b: ReturnType<typeof ny>) => { const c = SIM.bynsMitt(b.s), g = SIM.nyMarknadsgast(b.s, b.kl, { x: c.x, y: c.y, t: b.s.now, slut: b.s.now + SIM.DAY, lust: {}, byten: 0 })!; g.x = c.x; g.y = c.y; g.gast!.fas = 'pratar'; return g; };
+    const a = ny(), ra = doden(a, bud(a), vuxna(a.s)[0]!);
+    const m = ny(), rm = doden(m, torg(m), vuxna(m.s)[0]!);
+    const o = ny(), ro = doden(o, bud(o), torg(o));
+    const h = ny(); SIM.handlarFram(h.s, h.rad.nr); SIM.handlarVantarTimme(h.s);
+    const hand = SIM.hp(h.s, h.s.handlare!), rh = doden(h, hand, vuxna(h.s)[0]!);
+    const f = ny(); rovarGang(f.s, 1); const rov = f.s.people.find(p => p.gast?.sort === 'rovare')!, flock = SIM.rovarFlockar(f.s)[0]!, rf = doden(f, rov, vuxna(f.s)[0]!, { typ: 'rovare', egen: true, flock: flock.id });
+    const vis = (r: typeof ra) => `dog ${r.orsak}, kvarlevor ${r.kvar.join(', ') || 'inga'}, notis "${r.notiser.join(' / ')}", hembyns syn 0 → ${r.syn}`;
+    const ratt = (r: typeof ra) => r.dog && r.kvar.length === 1 && r.kvar[0] === 'framling' && r.dar && r.notiser.length === 1;
+    return [
+      [`sändebudet som en bybo dödar: ${vis(ra)}`, ratt(ra)],
+      [`budets hemby ser att byn dödat en av dem (${ra.syn})`, ra.syn === -SIM.BYREL.dodade],
+      [`marknadsgästen som en bybo dödar: ${vis(rm)}`, ratt(rm) && rm.syn === -SIM.BYREL.dodade],
+      [`sändebudet som en annan gäst dödar: ${vis(ro)}`, ratt(ro) && ro.syn === 0],
+      [`handlaren: ${vis(rh)}, besöket ${h.s.handlare ? 'pågår' : 'är slut'}`, ratt(rh) && h.s.handlare === undefined && rh.syn === -SIM.BYREL.dodade],
+      [`rövaren i en flock: kvarlevor ${rf.kvar.join(', ')}`, rf.dog && rf.kvar.length === 1 && rf.kvar[0] === 'fiende'],
+    ];
+  },
+};
+SCENARIER.bildstengrund = {
+  lang: true,
+  text: 'Bildstenar om grundandet och högtiden (steg 16.3.265, BILDMOTIV i bildsten.ts och hogtid i UPPLEVELSER): i en by som är 20 dygn gammal (20 år i spelet) reser en grundare en bildsten om grundandet, en sten räcker för alla grundare, och när ingen grundare lever finns lusten inte kvar. En del av dem som var med när högtiden slutade minns den och kan resa en sten om den, tills lusten avtagit efter tre dygn. Rutan vid ett tryck säger vad stenarna visar',
+  kor: () => {
+    const utanMinnen = (s: SIM.State) => { for (const p of living(s)) { (p.tek ??= {}).stenhuggarplats = 1; p.bedrift = undefined; p.upp = []; p.intryck = []; p.sorg = undefined; } };
+    const grund = (s: SIM.State, p: SIM.Person) => SIM.bildHandelser(s, p, () => false).find(h => h.k === 'grundades');
+    const res = (s: SIM.State, p: SIM.Person) => {
+      const l = SIM.runstenLust(s, p), at = SIM.runstenPlats(s)!, n = SIM.runstenarOf(s).length;
+      SIM.setAmount(s, 'huggen_sten', 3); p.x = at.x + 0.5; p.y = at.y + 0.5;
+      if (l) SIM.runstenKlar(s, p, { act: 'runsten', phase: 'do', until: s.now, tool: l.slag, ref: l.om.id, tx: at.x + 0.5, ty: at.y + 0.5 } as SIM.Task);
+      return SIM.runstenarOf(s)[n];
+    };
+    // grundandet: byn är 20 dygn gammal
+    const s = SIM.createState(5, START); s.founded -= 20 * SIM.DAY; klockan(s, 9); setFood(s, 400); tandEld(s);
+    const g = vuxna(s), a = g[0]!, b = g[1]!, ny = nyInvanare(s, 'k', 30); utanMinnen(s);
+    const l = SIM.runstenLust(s, a), lNy = SIM.runstenLust(s, ny);
+    a.upp = [{ k: 'svalt', a: 30, e: {}, v: 1, t: s.now - 4 * SIM.DAY }]; const gammalSvalt = SIM.bildHandelser(s, a, () => false).some(h => h.k === 'svalt'); a.upp = [];
+    // byn lever vidare, och en grundare väljer själv att resa den
+    SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 3);
+    const arGrund = (r: SIM.Runsten) => r.motiv === 'byn' && r.ht === s.founded;
+    korTills(s, () => !!s.runstenar?.some(arGrund), 72 * 3600, () => { for (const p of living(s)) { p.bedrift = undefined; p.upp = []; p.intryck = []; } });
+    const sten = s.runstenar?.find(arGrund), efter = SIM.runstenLust(s, b);
+    // och sedan dör grundarna
+    const s2 = SIM.createState(5, START); s2.founded -= 20 * SIM.DAY; const arvinge = nyInvanare(s2, 'k', 30), sista = vuxna(s2).find(p => p.grundare)!;
+    for (const p of [...living(s2)]) if (p.grundare && p !== sista) SIM.die(s2, p, 'alderdom');
+    utanMinnen(s2);
+    const medEn = grund(s2, sista); SIM.die(s2, sista, 'alderdom'); utanMinnen(s2);
+    const kvar = SIM.BILDMOTIV.byn.kvar.grundades(s2, s2.founded), ingen = [arvinge, sista].some(p => grund(s2, p));
+
+    // högtiden: hälften är med när den slutar
+    const hog = (chans: number, seed: number) => {
+      const x = medTro(seed), h = x.s; klockan(h, 20);
+      for (const p of vuxna(h)) p.grundare = undefined;
+      utanMinnen(h);
+      const v = vuxna(h), med = v.slice(0, Math.ceil(v.length / 2)), at = SIM.eldPlats(h), namn = SIM.hogtidNamn(SIM.hogtidVarde(2, 'gille'));
+      const r = { k: 'hogtid', start: h.now - 3 * HOUR, slut: h.now, x: at.x, y: at.y, tro: x.tr.id, form: 'gille', namn } as SIM.Ritual;
+      for (const p of v) p.task = undefined;
+      h.ritual = r; for (const p of med) p.task = { act: 'ritual', phase: 'do', tx: at.x, ty: at.y, until: h.now, carry: 0, why: '' } as SIM.Task;
+      const rad = SIM.UPPLEVELSER.hogtid, c0 = rad.chans; rad.chans = chans; try { SIM.ritualTimme(h); } finally { rad.chans = c0; }
+      const minns = v.filter(p => p.upp?.some(u => u.k === 'hogtid'));
+      return { h, med, minns, namn };
+    };
+    const alla = hog(1, 5), p = alla.med[0]!, u = p.upp?.find(q => q.k === 'hogtid'), lh = SIM.runstenLust(alla.h, p), hsten = res(alla.h, p);
+    const q = alla.med[1]!; alla.h.runstenar = []; alla.h.now += 4 * SIM.DAY; const sen = SIM.bildHandelser(alla.h, q, () => false).some(o => o.k === 'hogtid');
+    let med = 0, minns = 0; for (let i = 1; i <= 40; i++) { const o = hog(SIM.UPPLEVELSER.hogtid.chans, i); med += o.med.length; minns += o.minns.length; }
+    return [
+      [`en grundare i en 20 år gammal by vill resa en sten om grundandet (${l?.motiv}, ${l?.k}, lusten ${l?.w.toFixed(2)})`, l?.motiv === 'byn' && l.k === 'grundades'],
+      ['den som inte grundade byn har ingen lust', lNy === undefined],
+      ['lusten efter en svält för fyra dygn sedan har tagit slut som förut', !gammalSvalt],
+      [`en grundare väljer att resa den (${sten?.av.namn}: "${sten?.text}")`, !!sten && !!SIM.byId(s, sten.av.id)?.grundare && /^Stenen visar .*lastad vagn/i.test(sten.text)],
+      [`en sten räcker: de andra grundarna vill inte resa en till (${efter?.k ?? 'ingen lust'})`, !!sten && efter?.k !== 'grundades'],
+      [`så länge en grundare lever finns lusten kvar (${medEn?.w.toFixed(2)}), och sedan inte (${kvar})`, !!medEn && kvar === 0 && !ingen],
+      [`de som var med vid högtiden minns den, och ingen annan (${alla.minns.length} av ${alla.med.length}, "${u && SIM.upplevelseText(u)}")`, alla.minns.length === alla.med.length && alla.minns.every(o => alla.med.includes(o)) && !!u && SIM.upplevelseText(u).includes(alla.namn)],
+      [`med radens egen chans fastnar den hos en del (${minns} av ${med})`, minns > 0 && minns < med / 3],
+      [`den som minns högtiden reser en sten om den (${lh?.motiv}, ${lh?.k}: "${hsten?.text}")`, lh?.motiv === 'helig' && lh.k === 'hogtid' && !!hsten && hsten.text.includes('en helig eld med folk runt omkring')],
+      ['efter fyra dygn är lusten efter högtiden borta', !sen],
+    ];
+  },
+};
