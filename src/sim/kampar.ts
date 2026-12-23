@@ -10,7 +10,8 @@
 // `djurStrid(sort)` ger artens tal för djuren som individer (`djur.ts`).
 import type { Vapen } from './strid';
 
-// de naturliga vapnen: varje vapen (en rad i VAPEN) och dess andel av slagen. { bjornram: 2, bjornkaftar: 1 } = ramarna två gånger av tre
+// de naturliga vapnen: varje vapen (en rad i VAPEN) och dess andel av slagen. { bjornram: 2, bjornkaftar: 1 } = ramarna två gånger av tre.
+// Ett vapen som ska nå den som står räcker längre än kroppen (STRID.kropp)
 export type NaturVapen = Partial<Record<Vapen, number>>;
 export interface KampeSort {
   namn: string; art: string; // "Vargen" och "Varg"

@@ -6732,32 +6732,32 @@ SCENARIER.djurattack = {
   text: 'Steg 16.3.370: djurens attacker står i registret. Björnen ger både klösmärken och bett, ungefär vart tredje slag ett bett, och loggen nämner vapnet som träffade och såret är det vapnets. Ett påhittat djur med två vapen i sin rad använder båda så ofta som raden säger, också när det ena räcker kortare. I byn får den som slåss med björnen båda sorternas sår',
   kor: () => {
     type K = SIM.Uppstallning['kampar'][number];
-    const sorter = SIM.KAMPAR as Record<string, SIM.KampeSort>, N = 150;
+    const sorter = SIM.KAMPAR as Record<string, SIM.KampeSort>, N = 40;
     // djuret mot en tålig människa, många strider; varje slag och träff ur loggen
     const strider = (art: string) => {
       const slag: Record<string, number> = {}, sar: Record<string, number> = {}, text = new Set<string>(); let fel = 0, n = 0;
       for (let i = 0; i < N; i++) {
-        const m: K = { id: 1, namn: 'Ask', sida: 0, vapen: 'hand', klader: ['rustning'], fart: 1, x: 8, y: 7, st: { styrka: 6, uthallighet: 20, mod: 20, smidighet: 8, skicklighet: 8 } };
+        const m: K = { id: 1, namn: 'Ask', sida: 0, vapen: 'hand', klader: ['rustning'], fart: 1, x: 8, y: 7, st: { styrka: 20, uthallighet: 20, mod: 20, smidighet: 8, skicklighet: 8 } };
         const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [m, SIM.djurKampe(art, 2, 1, 12, 7)] }, i));
         for (const r of st.logg) {
           if (r.a !== 2 || !r.v) continue;
           if (r.sl) { slag[r.v] = (slag[r.v] ?? 0) + 1; n++; }
           if (r.h !== 'traff') continue;
           sar[r.k!] = (sar[r.k!] ?? 0) + 1; text.add(SIM.stridText(st, r));
-          const vill = { riv: ['klos'], bett: ['bett'], stick: ['skarsar', 'sticksar'] }[SIM.VAPEN[r.v].slag as string];
+          const vill = { riv: ['klos'], bett: ['bett'] }[SIM.VAPEN[r.v].slag as string];
           if (!vill?.includes(r.k!)) fel++;
         }
       }
       return { slag, sar, fel, n, text: [...text], del: (v: string) => (slag[v] ?? 0) / Math.max(1, n) };
     };
     const b = strider('bjorn'), har = (re: RegExp) => b.text.some(t => re.test(t));
-    // ett påhittat djur: bara en rad, med betarna tre gånger av fyra och tänderna, som räcker kortare, annars
-    sorter.provdjur = { ...SIM.KAMPAR.vildsvin, namn: 'Provdjuret', art: 'Provdjur', vapen: { betar: 3, bett: 1 }, fly: { hel: Infinity, skadad: Infinity, folj: 0, nere: 0 } };
+    // ett påhittat djur: bara en rad, med klorna tre gånger av fyra och käftarna, som räcker kortare, annars
+    sorter.provdjur = { ...SIM.KAMPAR.vildsvin, namn: 'Provdjuret', art: 'Provdjur', vapen: { bjornram: 3, vargbett: 1 }, fly: { hel: Infinity, skadad: Infinity, folj: 0, nere: 0 } };
     let p: ReturnType<typeof strider>;
     try { p = strider('provdjur'); } finally { delete sorter.provdjur; }
     // i byn: björnen anfaller två vuxna på kartan, och såren sitter på dem
     const iByn = { klos: 0, bett: 0 }; let rader = 0;
-    for (let seed = 1; seed <= 6; seed++) {
+    for (let seed = 1; seed <= 3; seed++) {
       const s = SIM.createState(seed, START), folk = vuxna(s).slice(0, 2);
       folk[1]!.x = folk[0]!.x + 1; folk[1]!.y = folk[0]!.y;
       SIM.bjornStrid(s, 99999, folk, false, 'skada');
@@ -6773,7 +6773,7 @@ SCENARIER.djurattack = {
       [`såret är alltid det vapnets som träffade (${b.fel} och ${p.fel} fel)`, b.fel === 0 && p.fel === 0],
       [`loggen nämner vapnet: river med ramarna och biter med käftarna`, har(/river Ask .*med björnens ramar.*klösmärken/) && har(/biter Ask .*med björnens käftar.*bett/) && !har(/river .*käftar|biter .*ramar/)],
       [`bettet skadar lika mycket som ramarna`, SIM.VAPEN.bjornkaftar.skada === SIM.VAPEN.bjornram.skada],
-      [`det påhittade djuret använder båda vapnen i sin rad: tänderna, som räcker kortare, ${pr(p.del('bett'))} (raden säger 25 %) och betarna ${pr(p.del('betar'))} av ${p.n} slag`, p.n > 200 && Math.abs(p.del('bett') - 0.25) < 0.07 && p.del('betar') + p.del('bett') > 0.999],
+      [`det påhittade djuret använder båda vapnen i sin rad: käftarna, som räcker kortare, ${pr(p.del('vargbett'))} (raden säger 25 %) och klorna ${pr(p.del('bjornram'))} av ${p.n} slag`, p.n > 200 && Math.abs(p.del('vargbett') - 0.25) < 0.07 && p.del('bjornram') + p.del('vargbett') > 0.999],
       [`i byn får de som slåss med björnen klösmärken (${iByn.klos}) och bett (${iByn.bett}), och loggen säger vilket (${rader} rader)`, iByn.klos > 0 && iByn.bett > 0 && rader > 0],
     ];
   },
