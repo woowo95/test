@@ -6725,3 +6725,43 @@ SCENARIER.vackttappad = {
     return ut;
   },
 };
+
+SCENARIER.vacktmott = {
+  lang: true,
+  text: 'Steg 16.3.357: i en väckt by hittas ingen person på som sällskapet mött (radBesok i resa.ts). Ett sällskap kommer fram till en väckt by, pratar med två personer och går hem: raden har de två som fasta och ingen annan ny, och alla fasta fanns i byn. Platsen blir besökt och inställningen bättre som förut. Ett besök i samma by när den inte är väckt ger som förut en ny person',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    for (const syn of [true, false]) {
+      const { s, vl, r } = somnaBy(syn)!, namn = syn ? 'känd by' : 'okänd by', plats = SIM.byPlats(vl, r.nr)!, [a, c] = vuxna(s);
+      r.fasta = r.fasta.filter(f => f.roll !== 'mott'); r.ledare = r.fasta.findIndex(f => f.roll === 'ledare'); // det finns plats för nya
+      if (r.syn) r.syn.inst = Math.min(r.syn.inst, 50);
+      const fasta = () => SIM.fastaI(r, s.now).map(q => q.namn);
+      const fram = () => { // framme, som i ga (resa.ts)
+        const sl = SIM.nyttSallskap(s, a, plats.nr, 'handel')!; SIM.foljMed(vl, sl, c);
+        sl.pack = {}; sl.skede = 'framme'; sl.framme = s.now;
+        SIM.gaBort(s, a); SIM.gaBort(s, c);
+        SIM.radBesok(s, sl, s.now);
+        return sl;
+      };
+      const hem = (sl: SIM.Sallskap) => { SIM.besokUt(s, sl, s.now); sl.skede = 'hemat'; SIM.hemkomst(s, sl, s.now); };
+      const b = SIM.vackTest(s, r.nr)!, f0 = fasta(), inst0 = r.syn?.inst ?? 0;
+      const sl = fram();
+      ut.push([`${namn}: ingen ny fast person när sällskapet kommer fram till den väckta byn (${f0.length} → ${fasta().length})`, fasta().join() === f0.join()]);
+      ut.push([`${namn}: platsen är besökt, mötet står i dagboken${syn ? ` och inställningen blev bättre (${inst0} → ${r.syn!.inst})` : ''}`, [a, c].every(p => SIM.ortNiva(p, plats.nr) === SIM.O_BESOKT) && sl.dagbok.some(d => d[2] === 'mote') && (!syn || r.syn!.inst > inst0)]);
+      SIM.besokIn(s, sl);
+      const boende = living(b).filter(p => !p.gast), iByn = new Set(boende.map(p => p.name)), tva = boende.filter(p => p.fastRoll === undefined && ageOf(p, b.now) >= ALDER.vuxen).slice(0, 2);
+      tva.forEach((p, i) => { b.rels[SIM.relKey(p.id, sl.gaster![i]![1])] = { chem: 0.5, op: 0.6, rom: 0, talks: 3, flags: 0 }; });
+      hem(sl);
+      SIM.vackTest(s, r.nr); // byn somnar
+      const f1 = fasta(), nya = f1.filter(n => !f0.includes(n));
+      ut.push([`${namn}: raden har de två de pratat med som fasta och ingen annan ny (${nya.join(', ')})`, tva.length === 2 && nya.slice().sort().join() === tva.map(p => p.name).sort().join()]);
+      ut.push([`${namn}: alla fasta fanns i byn (${f1.filter(n => iByn.has(n)).length} av ${f1.length})`, f1.every(n => iByn.has(n))]);
+      // byn sover: nästa besök ger som förut en ny person
+      const mott0 = r.fasta.filter(f => f.roll === 'mott').length;
+      hem(fram());
+      const nyast = r.fasta[r.fasta.length - 1]!;
+      ut.push([`${namn}: ett besök i byn när den inte är väckt ger en ny person (${nyast.namn})`, !r.vaken && r.fasta.filter(f => f.roll === 'mott').length === mott0 + 1 && !f1.includes(nyast.namn)]);
+    }
+    return ut;
+  },
+};
