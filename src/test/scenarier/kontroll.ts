@@ -13,7 +13,7 @@ import { symDelar, symUtan } from '../../ui/symboler';
 import { anvandsKant, skaffasKant } from '../../ui/skaffas';
 import * as fs from 'fs';
 import * as path from 'path';
-import { ANSIKTSORD, drag, glomArv, rovarSkapad, skapad, skonNiva } from '../../ui/utseende';
+import { ANSIKTSORD, drag, glomArv, skapad, skonNiva } from '../../ui/utseende';
 import { Koll, kor, klockan, uiLas, testBy, SCENARIER, utanWebblasare } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { hallIhopText } from '../../ui/radbryt';
@@ -793,7 +793,7 @@ SCENARIER.gastutrustning = {
     const vapenIStrid = kampar.every(({ p, k }) => k.vapen === 'hand' ? !SIM.gastTingOf(s, p).some(t => (SIM.MANNISKOVAPEN as string[]).includes(t.k) && t.k !== 'bage') : SIM.gastTingOf(s, p).some(t => t.k === k.vapen));
     const skyddar = kampar.filter(({ p }) => SIM.paSig(s, p).some(t => SIM.SKYDD[t.k])), medKlader = skyddar.filter(({ p, k }) => SIM.paSig(s, p).filter(t => SIM.SKYDD[t.k]).every(t => k.klader.includes(t.k))).length;
     // på figuren och i porträttet
-    const bild = rov.map(p => ({ p, q: rovarSkapad(s, p, 'arg') }));
+    const bild = rov.map(p => ({ p, q: skapad(s, p) }));
     const rockSyns = bild.filter(({ p }) => SIM.paSig(s, p).some(t => SIM.kladAv(t.k)?.plagg === 'rock')).every(({ q }) => !!q.klader.rock);
     // yxan och spjuten har en bild i handen; kniven och bågen har ingen än (de väntar på ritningar i bildstilen)
     const vapenSyns = bild.filter(({ p }) => ['yxa', 'flintspjut', 'fiskespjut'].includes(SIM.gastVapen(s, p) ?? '')).every(({ q }) => !!q.del.redskap);
@@ -824,7 +824,7 @@ SCENARIER.rovardrakt = {
     // rövarna är gäster med det de bär ur registret GASTUTRUSTNING (steg 10.1.8); vapnet sätts här så att det går att känna igen
     const ROVARDRAKT = SIM.GASTUTRUSTNING.rovare.drakt!;
     const rov = Array.from({ length: 60 }, (_, i) => { const r = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: 'Rövare' + i, sex: i % 2 ? 'm' : 'k', fodd: s.now - 30 * SIM.DAY, rad: { sort: 'rovare' }, x: 1, y: 1, nyckel: 1000 + i }); SIM.gastVapenSatt(s, r, i % 3 ? 'yxa' : 'flintspjut'); return r; });
-    const a = rov.map(r => rovarSkapad(s, r, 'arg')), b = rov.map(r => rovarSkapad(s, r, 'arg'));
+    const a = rov.map(r => skapad(s, r)), b = rov.map(r => skapad(s, r));
     const lika = JSON.stringify(a) === JSON.stringify(b);
     const luva = a.filter(q => q.del.huvudbonad === 'bonad-9').length, duk = a.filter(q => q.del.huvudbonad === 'bonad-10').length;
     const skinn = a.filter(q => q.klader.rock === 'rovarskinn').length, varg = a.filter(q => q.klader.rock === 'vargskinn').length;

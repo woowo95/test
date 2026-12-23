@@ -29,12 +29,11 @@ import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyl
 import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, uppgiftIkon } from './symbolplats';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex, figurTomt } from './folkbild';
 import { STRIDBILD, arbeteNu, arbetsBild, ritaArbete } from './arbetsbild';
-import { rovarSkapad, handlarSkapad, skapad } from './utseende';
+import { skapad } from './utseende';
 import { gaster } from './gaster';
 import { fotSkugga, skuggFolk, skuggLangd } from './skugga';
 import { jaktPlats } from './jakt';
 import { kartKampe, slagAv } from './stridbild';
-import { stridAnsikte } from './stridansikte';
 import { slag } from './animation';
 import { type BildSteg, type FigurLage, bildSteg, figurLage, garNu } from './stalle';
 import { hasIcon, iconCanvas, kartbild, ljusSymbol } from '../ikoner';
@@ -371,7 +370,7 @@ const riktning = (id: number, x: number, y: number, gar?: boolean): Rikt => bild
 // den de slår och ligger när de fallit, sover eller inte kan gå, som byborna. Arga i striden och rädda på flykten
 // markeringen runt den valda försvinner när man markerar något annat (steg 6.8.12): då är en ruta för det andra öppen
 const markeradNu = () => ui.tab === undefined || ui.tab === 'person' ? ui.selected : undefined;
-// bytet rövaren bär syns på figuren (steg 10.2.28): det hen har mest av, vid handen
+// bytet en gäst bär ur byns förråd syns på figuren (steg 10.2.28): det hen har mest av, vid handen
 const bytesIkoner = new Ikoner(figurLayer, true, true);
 // figurens plats i världens punkter, för en figur med måttet r: på stolen vid bänken (steg 6.8.6), annars där figurLage säger
 const figurPlats = (l: FigurLage, r: number) => l.bank ? { x: (l.bank.x + storlekAv(l.bank).w / 2) * TS, y: (l.bank.y + storlekAv(l.bank).h) * TS + TS / 2 - r * 0.9 } : { x: l.x * TS, y: l.y * TS };
@@ -388,7 +387,7 @@ function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
   for (const g of gaster()) {
     // i striden på kartan (steg 10.1.14): kämpen är personen, och armen gör slagets rörelse just när ett slag sker (ui/stridbild.ts)
     const gp = s.people.find(q => q.id === g.id && q.gast), kk = gp && kartKampe(s, gp), sl = kk ? slagAv(g.id, ui.nu) : undefined;
-    const r = g.rovare, sk = kk ? { k: kk.k, mot: sl?.mot ?? kk.mot } : undefined, tk = g.uppgift, sover = !!tk && soverNu(g.p, tk);
+    const sk = kk ? { k: kk.k, mot: sl?.mot ?? kk.mot } : undefined, tk = g.uppgift, sover = !!tk && soverNu(g.p, tk);
     // sitter, ligger, står eller går ur samma funktioner som byborna, med gästens egen uppgift (steg 16.3.394)
     const vag = riktning(g.id, g.x, g.y, garNu(s, g.p, ui.nu, simForra, g));
     const l = figurLage(s, { x: g.x, y: g.y, rikt: vag, rorde: gar(g.id), gor: tk?.phase === 'do' && !kk ? tk.act : undefined, ligger: sover || !!kk?.ligger || !kanGa(g.p), sover }, samRuta);
@@ -398,9 +397,8 @@ function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
     if (sk?.mot) rikt = sk.mot.x < g.x ? 'vast' : 'sida';
     const steg = l.st === 'ga' && !ab ? GANG[(slag() - g.id) % 4] : undefined;
     const ben: Ben = ab ? ab.ben : l.st === 'sitta' ? 'sitta' : steg ? steg[0] : 'sta', arm: Arm = ab ? ab.arm : steg ? steg[1] : 'hanga';
-    const humor = (gp && stridAnsikte(s, gp, gp.gast?.gor)) ?? (sk ? 'arg' : 'lugn'); // var och ens egen handling (steg 10.2.95)
-    const sp = figurAv(g.id);
-    sp.texture = figurTex(r ? rovarSkapad(s, r, humor) : g.dragen ? handlarSkapad(s, g.namn, g.sex, g.p) : utseendeAv(g.p).q, { rikt, ben, arm, ligga: ligger, tacke: !!iS?.tacke }, g.id === markeradNu());
+    const sp = figurAv(g.id), ut = utseendeAv(g.p); // samma utseende som i porträttet, med ansiktet i striden (steg 16.3.395)
+    sp.texture = figurTex(ut.q, { rikt, ben, arm, ligga: ligger, tacke: !!iS?.tacke }, g.id === markeradNu(), ut.k);
     const w = sp.texture.width, h = sp.texture.height;
     sp.anchor.set(0); sp.rotation = 0; sp.scale.x = 1;
     if (iS) laggISangen(sp, iS);
@@ -413,10 +411,10 @@ function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
     stallFigur(g.id, iS ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture)));
     if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(g.id); figurFot.set(g.id, { x: ram.x, y: iS ? ram.botten : Math.round(sp.zIndex) });
-    // rövaren som pratar med en annan i gänget (steg 10.2.24): bubblan som byns
-    const bb = r && !sk ? bubbles.find(q => q.id === r.id && q.until >= performance.now()) : undefined;
-    if (bb) pratRuta(g.id, Math.sin(performance.now() / 500 + r!.id) * GUPP, bb.kind, 'neutral', bb.i);
-    const byte = r && !ligger ? Object.entries(r.gast?.bar ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
+    // gästen som pratar med en annan i sitt gäng (steg 10.2.24): bubblan som byns
+    const bb = !sk ? bubbles.find(q => q.id === g.id && q.until >= performance.now()) : undefined;
+    if (bb) pratRuta(g.id, Math.sin(performance.now() / 500 + g.id) * GUPP, bb.kind, 'neutral', bb.i);
+    const byte = !ligger ? Object.entries(g.p.gast?.bar ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     if (byte) bytesIkoner.add(byte, Math.round(sp.position.x + w - 4), Math.round(sp.position.y + h / 2 - 2), 1);
   }
   bytesIkoner.end();
@@ -426,7 +424,7 @@ function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
 // inte i skapad(), för testerna ändrar en person och frågar igen vid samma klockslag
 const utseenden = new Map<number, { s: typeof s; sek: number; uppg: string; q: ReturnType<typeof skapad>; k: string }>();
 function utseendeAv(p: Person) {
-  const sek = Math.floor(performance.now() / 1000), u = uppgiftVid(p), uppg = u ? `${u.act}|${u.phase}|${u.ref}|${u.tool}` : '';
+  const sek = Math.floor(performance.now() / 1000), u = uppgiftVid(p), uppg = (u ? `${u.act}|${u.phase}|${u.ref}|${u.tool}` : '') + (p.gast ? `|${p.gast.gor}|${!!kartKampe(s, p)}` : ''); // gästens egen handling byter ansiktet (steg 10.2.95)
   let m = utseenden.get(p.id);
   if (!m || m.s !== s || m.sek !== sek || m.uppg !== uppg) {
     if (utseenden.size > 400) utseenden.clear();

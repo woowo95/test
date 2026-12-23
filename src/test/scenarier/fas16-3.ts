@@ -18,7 +18,7 @@ import { foretagBy } from './fas14';
 import { myrBy, myrRutorI } from './fas12';
 import { husPa } from './byggnader';
 import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbeteNu, arbetsBild } from '../../ui/arbetsbild';
-import { handlarSkapad, skapad } from '../../ui/utseende';
+import { drag, glomArv, skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { type BildSteg, bildSteg, figurLage, garNu, stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
@@ -7352,7 +7352,7 @@ SCENARIER.symbolhojd = {
     setByn(s);
     const barn = (ar: number) => ({ ...v, id: 90000 + ar, born: s.now - ar * SIM.DAY });
     const LAGEN: [string, Parameters<typeof KARNA.kartFigur>[2], boolean][] = [['står', 'sta', false], ['går', 'gang1', false], ['sitter', 'sitta', false], ['ligger', 'sta', true]];
-    for (const [namn, p, q] of [['den vuxna', v, skapad(s, v)], ['barnet', barn(9), skapad(s, barn(9))], ['småbarnet', barn(1), skapad(s, barn(1))], ['handlaren', h, handlarSkapad(s, h.name, h.sex, h)]] as const) {
+    for (const [namn, p, q] of [['den vuxna', v, skapad(s, v)], ['barnet', barn(9), skapad(s, barn(9))], ['småbarnet', barn(1), skapad(s, barn(1))], ['handlaren', h, skapad(s, h)]] as const) {
       const fel: string[] = [], a = ageOf(p, s.now), topp: number[] = [];
       for (const [hur, ben, ligga] of LAGEN) {
         // figuren som bilden ritar den: med huvudets översta färgade punkt, där den står i världens punkter
@@ -7514,6 +7514,64 @@ SCENARIER.gaststalle = {
     const kod = (n: string) => readFileSync(new URL(`../../ui/${n}.ts`, import.meta.url), 'utf8'), man = kod('manniskor'), gastKod = man.slice(man.indexOf('function ritaGasterna('), man.indexOf('const utseenden'));
     ut.push(['bilden frågar figurLage för gästerna som för byborna, med gästens uppgift, och ritar symbolen ur markOf', /figurLage\([^\n]*gor: tk\?\.phase === 'do'/.test(gastKod) && /tk = g\.uppgift/.test(gastKod) && /l\.st === 'sitta' \? 'sitta'/.test(gastKod) && /ligga: ligger/.test(gastKod) && /ritaMark\(g\.id, markOf\(g\.p, g\.uppgift\)/.test(man) && /ritaMark\(p\.id, markOf\(p\)/.test(man)]);
     ut.push(['att man ligger utan sittplats är ett fält i ACTS, för bybon och gästen', !!SIM.ACTS.vila.liggAnnars && !!SIM.ACTS.gastVila.liggAnnars && !/=== 'vila'/.test(kod('stalle'))]);
+    return ut;
+  },
+};
+
+// Steg 16.3.395: gästens utseende är en funktion (skapad i ui/utseende.ts) för kartan och porträttet, och sortens eget står i GASTSORTER
+SCENARIER.gastutseende = {
+  text: 'Gästens utseende står på gästsortens rad (16.3.395): för varje gästsort är kartfiguren och porträttet samma utseende, med det hen bär. En sort utan eget utseende har personens egna drag, så att två marknadsgäster ser olika ut också när de heter lika, och ett sändebud eller en kund inte ser ut som en handlare. Rövaren ser likadan ut när hen blir fånge, ansiktet i striden läggs ovanpå utan att resten ändras, och ritningen nämner ingen gästsort vid namn',
+  kor: () => {
+    utanWebblasare(); glomArv();
+    const s = SIM.cloneState(testBy(3)), ut: [string, boolean][] = [], [v] = vuxna(s), SORTER = Object.keys(SIM.GASTSORTER) as SIM.GastSort[];
+    setByn(s);
+    let nyckel = 7395;
+    const ny = (sort: SIM.GastSort, namn: string, sex: 'm' | 'k' = 'k') => { const p = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn, sex, fodd: s.now - 30 * SIM.DAY, rad: { sort }, x: v.x, y: v.y, nyckel: nyckel++ }); s.people.push(p); return p; };
+    // det som är personen (ansiktet, håret, huden), utan det hen bär och humöret
+    const DRAG = ['huvudform', 'ora', 'nasa', 'oga', 'ogonbryn', 'mun', 'frisyr', 'skagg'];
+    const ansikte = (q: ReturnType<typeof skapad>) => JSON.stringify([DRAG.map(d => q.del[d] ?? null), q.hud, q.har, q.ogon, q.kon]);
+    const eget = (sort: SIM.GastSort) => (SIM.GASTSORTER[sort] as SIM.GastSortDef).utseende;
+    // kartan ritar ritaGasternas utseende: samma funktion och samma person som porträttet. (manniskor.ts ritar med PIXI, så källan läses)
+    const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8'), man = kod('manniskor');
+    const rita = man.slice(man.indexOf('function ritaGasterna('), man.indexOf('const utseenden')), minne = man.slice(man.indexOf('function utseendeAv('), man.indexOf('const skyltPlats'));
+    ut.push(['kartan ritar varje gäst med det som skapad ger för personen, utan att välja mellan sorter', /ut = utseendeAv\(g\.p\)/.test(rita) && /figurTex\(ut\.q, /.test(rita) && (rita.match(/figurTex\(/g) ?? []).length === 1 && /const q = skapad\(s, p\);/.test(minne)]);
+    ut.push(['porträttet på sidan och i raden längst ner frågar samma funktion', /portrattImg\(skapad\(s, p\)/.test(kod('flikar/person')) && /portrattUrl\(skapad\(s, p\)\)/.test(kod('portratt'))]);
+    // varje sort: porträttet och kartfiguren ur samma utseende, med plaggen och vapnet hen bär
+    const N = 24, folk = SORTER.map(sort => ({ sort, l: Array.from({ length: N }, (_, i) => ny(sort, `${sort}${i}`, i % 2 ? 'm' : 'k')) }));
+    const fel: string[] = [], UTAN = new Set(['kniv', 'bage', 'slunga']); // vapnen som inte har någon bild i handen än
+    for (const { sort, l } of folk) for (const p of l) {
+      const q = skapad(s, p), pa = SIM.paSig(s, p), har = (slag: string) => pa.some(t => SIM.kladAv(t.k)?.plagg === slag), vapen = SIM.gastVapen(s, p);
+      if (!eget(sort) && ansikte(q) !== ansikte(skapad(s, { ...p, gast: undefined }))) fel.push(`${sort}: inte personens drag`);
+      if (har('rock') && !q.klader.rock) fel.push(`${sort}: rocken syns inte`);
+      if (har('skor') && !q.klader.skor) fel.push(`${sort}: skorna syns inte`);
+      if (eget(sort) !== 'kladd' && !har('skor') && q.klader.skor) fel.push(`${sort}: skor hen inte har`);
+      if (vapen && !UTAN.has(vapen) && !q.del.redskap) fel.push(`${sort}: ${vapen} syns inte`);
+      if (JSON.stringify(q) !== JSON.stringify(skapad(s, p))) fel.push(`${sort}: olika varje gång`);
+      // kartfiguren går att rita ur porträttets utseende, och en annan person ger en annan figur
+      if (!KARNA.kartFigur(q, 'fram', 'sta', 'hanga', {}).h) fel.push(`${sort}: ingen figur`);
+    }
+    ut.push([`för varje gästsort (${SORTER.length}) visar utseendet personens drag och det hen bär${fel.length ? `: ${[...new Set(fel)].slice(0, 5).join(', ')}` : ''}`, !fel.length]);
+    const antal = folk.map(({ sort, l }) => ({ sort, n: new Set(l.map(p => ansikte(skapad(s, p)))).size }));
+    ut.push([`och gästerna av samma sort är olika personer (${antal.map(q => `${q.sort} ${q.n}`).join(', ')} av ${N})`, antal.every(q => q.n >= N - 2)]);
+    // två marknadsgäster med samma namn, och den som inte är handlare ser inte ut som en
+    const a = ny('torg', 'Tora'), b = ny('torg', 'Tora'), h = ny('handlare', 'Tora'), figur = (p: SIM.Person) => { const F = KARNA.kartFigur(skapad(s, p), 'fram', 'sta', 'hanga', {}); return JSON.stringify(F); };
+    ut.push(['två marknadsgäster ser olika ut, i ansiktet och på kartan, också när de heter lika', ansikte(skapad(s, a)) !== ansikte(skapad(s, b)) && figur(a) !== figur(b)]);
+    const som = (['torg', 'kund', 'sandebud', 'framling', 'folje', 'besok'] as const).filter(sort => ansikte(skapad(s, ny(sort, 'Tora'))) === ansikte(skapad(s, h)));
+    ut.push([`ingen annan sort får handlarens utseende (${som.join(', ') || 'ingen'})`, !som.length && ansikte(skapad(s, h)) !== ansikte(drag(s, h))]);
+    // fången är samma rövare
+    const r = ny('rovare', 'Rolf', 'm'), fore = skapad(s, r); r.gast!.sort = 'fange'; const efter = skapad(s, r); r.gast!.sort = 'rovare';
+    ut.push(['rövaren ser likadan ut när hen blir fånge', JSON.stringify(fore) === JSON.stringify(efter)]);
+    // ansiktet i striden: bara humöret byts, för rövaren och för en gäst utan eget utseende
+    for (const p of [r, a]) {
+      const lugn = skapad(s, p), G = p.gast!;
+      const gor = Object.entries(SIM.ROVARHANDLINGAR) as [string, { ansikte?: string }][], med = (an: string) => { G.gor = gor.find(([, d]) => d.ansikte === an)![0]; return skapad(s, p); };
+      const radd = med('radd'), arg = med('arg'); delete G.gor;
+      const lika = [radd, arg].every(q => JSON.stringify({ ...q, humor: '' }) === JSON.stringify({ ...lugn, humor: '' }));
+      ut.push([`${p.name} är ${radd.humor} på flykten och ${arg.humor} i striden, och ser i övrigt likadan ut`, radd.humor === 'radd' && arg.humor === 'arg' && lika]);
+    }
+    // inget namn på en sort i ritningen eller i utseendet
+    const namnda = SORTER.filter(k => [rita, minne, kod('utseende')].some(t => new RegExp(`'${k}'|\\b(g|gast)\\.${k}\\b|'${SIM.GASTSORTER[k].namn}'`).test(t)));
+    ut.push([`ritningen och utseendet nämner ingen gästsort vid namn (${namnda.join(', ') || 'ingen'})`, !namnda.length]);
     return ut;
   },
 };

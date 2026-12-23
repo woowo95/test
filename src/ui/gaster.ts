@@ -13,7 +13,7 @@ import { gastUppgift } from './stalle';
 // som en bybo med alla flikar (steg 9.2.114). `GASTER` har en rad för varje sort i GASTSORTER (sim/gast.ts, steg 16.3.390); en
 // sort utan rad ger fel i typkontrollen. `gastAv` räknar det som är lika för alla (namnet, platsen vid tiden som visas,
 // hembyn, livet och det gästen gör), och raden säger bara det som är särskilt för sorten: raderna i presentationen, bytena,
-// handlarens affärer och hur figuren ritas. Gästen ritas som byborna (ui/manniskor.ts), har sitt namn (ui/namnskyltar.ts)
+// handlarens affärer. Gästen ritas som byborna (ui/manniskor.ts) med utseendet ur skapad (ui/utseende.ts), har sitt namn (ui/namnskyltar.ts)
 // och sin ljuscirkel (ui/terrang.ts), väljs med ett tryck (`gastAt` i ui/interaktion.ts) och får personsidan
 // (ui/flikar/person.ts), där varje rad i `DELAR` lägger det som är gästens (`gast`) efter det som gäller alla.
 export interface Gast {
@@ -29,8 +29,6 @@ export interface Gast {
   p: Person; // gästen själv (steg 9.2.114)
   byten?: ByteMinne[]; // bytena hen gjort med byn (steg 4.5.4.17)
   liv: GastLiv; // livet i hemklanen (steg 4.5.7.7, gastliv.ts): familjen, händelserna och det hen kan
-  rovare?: Person; // rövaren själv: ritas som en figur ur skaparen (steg 6.6.12, ui/manniskor.ts)
-  dragen?: true; // figuren har handlarens drag (handlarSkapad); annars personens egna, som i porträttet (skapad)
   rel?: { p: Person; r: GastRel; g: number }[]; // relationerna till byborna (handlaren, steg 4.5.7.11): g = hur mycket hen gillar bybon, −1 till 1
 }
 // handlarens pris i silver för en vara: det hen tar för sina egna (ger, handlarGer i handel.ts) eller ger för det hen får (handlarVarde)
@@ -38,13 +36,12 @@ export const handlarPris = (k: string, q?: number, ger = true) => Math.max(1, Ma
 // det som är särskilt för en sort (steg 16.3.390); det en rad inte säger är som för alla (gastAv)
 interface GastDef {
   roll?: Roll; // vems liv hen levt i hemklanen (gastliv.ts); annars en vanlig människas
-  dragen?: true; // se Gast
   finns?(s: State, p: Person): boolean; // är hen kvar på besöket
   sort?(s: State, p: Person): string | undefined; // annars sortens namn (GASTSORTER)
   gor?(s: State, p: Person): string | undefined; // annars handlingen (taskName)
   plats?(s: State, p: Person, t: number): { x: number; y: number } | undefined; // annars den sparade vägen (rovarPlats)
   rader?(s: State, p: Person): Gast['rader'];
-  mer?(s: State, p: Person): Partial<Pick<Gast, 'rovare' | 'byten' | 'rel'>>;
+  mer?(s: State, p: Person): Partial<Pick<Gast, 'byten' | 'rel'>>;
   liv?(s: State, p: Person, fran: string | undefined): GastLiv; // annars räknat ur byns frö (livFor)
 }
 const varorna = (l: [string, number][]) => l.map(([q, n]) => `<span title="${esc(sakNamn(q))}">${iconImg(q, 12)}${n > 1 ? n : ''}</span>`).join(' ');
@@ -54,7 +51,7 @@ const handlarenAv = (s: State, p: Person) => s.handlare?.id === p.id ? s.handlar
 export const GASTER: Record<GastSort, GastDef> = {
   // handlaren (steg 4.4.1.2)
   handlare: {
-    roll: 'handlare', dragen: true,
+    roll: 'handlare',
     finns: (s, p) => !!handlarenAv(s, p),
     plats: (s, p, t) => handlarPlats(s, handlarenAv(s, p)!, t),
     gor: (s, p) => handlarFas(handlarenAv(s, p)!),
@@ -100,7 +97,6 @@ export const GASTER: Record<GastSort, GastDef> = {
         ...p.gast?.anhorig ? [{ namn: 'Hämnas', varde: esc(p.gast.anhorig), title: 'Den anhörige som rövaren hämnas' }] : [],
       ];
     },
-    mer: (_s, p) => ({ rovare: p }),
   },
   // den som gett upp i en strid (steg 11.12.6): samma person och liv som när hen var rövare
   fange: {
@@ -118,7 +114,6 @@ export const GASTER: Record<GastSort, GastDef> = {
   },
   // grannbyarnas folk på marknaden (steg 15.2.15, marknadsgast.ts)
   torg: {
-    dragen: true,
     rader: (_s, p) => {
       const g = p.gast!, hela = (v: Record<string, number> | undefined) => Object.entries(v ?? {}).filter(([q, n]) => n >= 1 && !arPengar(q)), med = hela(g.varor), kop = hela(g.kop);
       return [silverRad((g.varor?.silver ?? 0) + (g.kop?.silver ?? 0)),
@@ -128,7 +123,6 @@ export const GASTER: Record<GastSort, GastDef> = {
   },
   // företagens gäster (steg 14.1.11, foretagsgast.ts)
   kund: {
-    dragen: true,
     sort: (_s, p) => RANG[p.gast!.rang ?? 'vanlig'].namn,
     gor: (s, p) => {
       const g = p.gast!;
@@ -142,7 +136,6 @@ export const GASTER: Record<GastSort, GastDef> = {
   },
   // sändebudet från en grannby (steg 11.6.23, sandebud i liv.ts)
   sandebud: {
-    dragen: true,
     gor: (_s, p) => p.gast!.fas === 'pratar' ? 'Framför beskedet' : p.gast!.fas === 'gar' ? 'Går hem' : 'På väg mot byn',
     rader: (_s, p) => {
       const g = p.gast!;
@@ -191,7 +184,7 @@ function gastAv(s: State, p: Person, t: number): Gast {
     gor: d.gor?.(s, p) ?? (p.task ? taskName(p.task) : ACTS.gastVantar.namn),
     rader: d.rader?.(s, p) ?? [],
     liv: d.liv?.(s, p, fran) ?? livFor(s, p, d.roll ?? 'gast'),
-    ...(d.dragen ? { dragen: true as const } : {}), ...d.mer?.(s, p),
+    ...d.mer?.(s, p),
   };
 }
 // varje gäst som är på kartan (gastPaKartan i sim/gast.ts)

@@ -30,13 +30,16 @@ const klanById = (s: State, id: number | undefined) => id === undefined ? undefi
 
 // efter: det som händer när gästen pratat klart med ledaren (framlingSteg i liv.ts): byn avgör om främlingen får stanna
 // (beslut), och sändebudets besked verkar (besked, steg 11.6.23)
-export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62) */ }
+export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62) */;
+  // hur sorten ser ut på kartan och i porträttet (steg 16.3.395, skapad i ui/utseende.ts). Utan fältet: personens egna drag och det hen bär,
+  // som en bybo. Med fältet slumpas utseendet ur namnet och byns frö: 'bart' visar då bara det hen bär, 'kladd' också kläderna ur slumpen
+  utseende?: 'bart' | 'kladd' }
 export const GASTSORTER = {
-  handlare: { namn: 'Handlare', titel: 'Handlaren' },
-  rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true },
+  handlare: { namn: 'Handlare', titel: 'Handlaren', utseende: 'kladd' },
+  rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true, utseende: 'bart' },
   framling: { namn: 'Främling', efter: 'beslut', titel: 'Främlingen' },
   sandebud: { namn: 'Sändebud', efter: 'besked', titel: 'Sändebudet' },
-  fange: { namn: 'Fånge', titel: 'Fången' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
+  fange: { namn: 'Fånge', titel: 'Fången', utseende: 'bart' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
   folje: { namn: 'Följe' }, // karavanens följe, som sitter i lägret utanför byn (steg 11.11.6, handel.ts)
   kund: { namn: 'Gäst', titel: 'Gästen' }, // den som kommer till ett företag (steg 14.1.11, foretagsgast.ts)
   besok: { namn: 'Besökare' }, // huvudbyns resenärer i en väckt by, med hela sin person (steg 11.13.10, vacktgast.ts)
