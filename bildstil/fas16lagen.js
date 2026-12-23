@@ -1,5 +1,6 @@
 // fas 16: bilderna som väntar på Björns svar efter ett nej (hästen, stolen bakifrån, järnyxan, löken, plogen) och stationen som
-// fått en ny storlek (stenhuggarplatsen på höjden, steg 16.3.467), tre versioner var. Ritningarna ligger i lagenbilder.json, en lista
+// fått en ny storlek (stenhuggarplatsen på höjden, steg 16.3.467), tre versioner var, och maten som i dag lånar en annan saks bild
+// (steg 16.3.488), en version var. Ritningarna ligger i lagenbilder.json, en lista
 // med versioner per bild, och flyttas till bilder/<id>.json när en är vald. Kortet försvinner när raden tas bort ur lagenbilder.json.
 // Läses efter bilder/ (BILDFILER)
 (() => {
@@ -47,4 +48,17 @@
     ['Årder: en krokig ås, ett handtag och en liten järnspets som rispar jorden.', 'Plog med vändskiva: två handtag, en bräda som vänder torven och ett järnskär.', 'Hjulplog: en rak ås som bärs av ett hjul, med järnskär under.'], b => { const s = b.scener.map(r => ({ rader: r, pal: b.pal })), w = Math.max(...s.map(o => o.rader[0].length)), h1 = s[0].rader.length, h2 = s[1].rader.length; return { w: w + 38, h: h1 + h2 + 12, rita: B => {
       gras(B); lagg(B, b, 4, h1 - b.rader.length + 4); lagg(B, s[0], 34, 4); lagg(B, s[1], 34, h1 + 8);
     } }; }, undefined, 'f13_plog');
+  // maten som i dag visar en annan saks bild (steg 16.3.488): en version var, ja eller nej, med den lånade bilden som idag
+  const mat = (id, namn, lanar, lanarNamn, text, ...fler) => kort(id, 'janej', namn, namn + ' har ingen egen bild i spelet utan ser ut som ' + lanarNamn + '. Här är en egen bild i samma storlek som den andra maten på kartan. Bredvid står en kolonist och ' + (fler.length > 1 ? 'mat' : 'en sak') + ' du redan sagt ja till.',
+    [text], ute(...fler.map(f => FILER[f])), ['Idag: ' + lanarNamn, ute(...fler.map(f => FILER[f]))(FILER[lanar])], 'f16_mat_' + id);
+  mat('svinkott', 'Griskött', 'vargkott', 'vargköttet', 'En skiva skinka: en bred vit fettkant, ljust kött och benet mitt i.', 'radjurkott', 'farkott');
+  mat('kokott', 'Nötkött', 'vargkott', 'vargköttet', 'En bit med ett T-format ben: rött kött på båda sidor om benet och en fettkant runt.', 'radjurkott', 'farkott');
+  mat('braxkott', 'Braxenkött', 'gaddkott', 'gäddköttet', 'En hög filé som smalnar mot stjärten, med braxens guldbruna skinn nertill.', 'gaddkott', 'mortkott');
+  mat('sikkott', 'Sikkött', 'gaddkott', 'gäddköttet', 'En låg, lång filé med sikens blågrå skinn upptill.', 'gaddkott', 'mortkott');
+  mat('saltkott', 'Saltkött', 'torrkott', 'torkat kött', 'Ett fyrkantigt stycke rött kött med vita saltkorn.', 'torrkott', 'vargkott');
+  mat('rokkott', 'Rökt kött', 'torrkott', 'torkat kött', 'En mörk rökt bit bunden med snöre, med en ögla att hänga den i.', 'torrkott', 'vargkott');
+  mat('saltfisk', 'Saltfisk', 'torrfisk', 'torkad fisk', 'En uppfläkt fisk, vit av salt, med ryggbenet i mitten.', 'torrfisk', 'surfisk');
+  mat('rokfisk', 'Rökt fisk', 'torrfisk', 'torkad fisk', 'En hel fisk, guldbrun av röken.', 'torrfisk', 'surfisk');
+  mat('mjol', 'Mjöl', 'artfron', 'ärtfröna', 'En liten öppen säck med vitt mjöl överst.', 'korn');
+  mat('kalfron', 'Kålfrön', 'artfron', 'ärtfröna', 'Tre små runda, mörkbruna frön.', 'artfron', 'linfron');
 })();

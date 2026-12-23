@@ -961,5 +961,218 @@
     "w": "#dad0bb"
    }
   }
+ ],
+ "svinkott": [
+  {
+   "rader": [
+    "...rrrr.....",
+    ".rrwwwwrr...",
+    "rwwuuuuwwr..",
+    "rwuuttuuwr..",
+    "rwuuwqtuwr..",
+    "rwuttttuqr..",
+    "rwwuttuqrwo.",
+    ".rqqqqqrrqwo",
+    "..rrrrr..oo."
+   ],
+   "pal": {
+    "o": "#7e7362",
+    "q": "#bdb39b",
+    "r": "#521100",
+    "t": "#a14808",
+    "u": "#bd753e",
+    "w": "#dad0bb"
+   }
+  }
+ ],
+ "kokott": [
+  {
+   "rader": [
+    "..rrrrrr...",
+    ".rwwwwwwrr.",
+    "rwutttttwwr",
+    "rwttwtttsqr",
+    "rwwwqwwwwqr",
+    "rwtsqssttqr",
+    "rqsssqsssqr",
+    ".rqqqqqqqr.",
+    "..rrrrrrr.."
+   ],
+   "pal": {
+    "q": "#bdb39b",
+    "r": "#521100",
+    "s": "#742a01",
+    "t": "#a14808",
+    "u": "#bd753e",
+    "w": "#dad0bb"
+   }
+  }
+ ],
+ "braxkott": [
+  {
+   "rader": [
+    "...kkkkk.....",
+    "..kwwwwwkk...",
+    ".kwuwwuwwwkk.",
+    "kwwwuwwuwwwwk",
+    "kqwwwwwwqqkk.",
+    "kLqqqqqLLk...",
+    ".kKJKJJkk....",
+    "..kkkkk......"
+   ],
+   "pal": {
+    "k": "#24201d",
+    "w": "#dad0bb",
+    "q": "#bdb39b",
+    "u": "#bd753e",
+    "L": "#d8b25f",
+    "K": "#b2921b",
+    "J": "#906f0f"
+   }
+  }
+ ],
+ "sikkott": [
+  {
+   "rader": [
+    "....kkkkkk...",
+    ".kkkTSSSSTkk.",
+    "kwwwwwwwwwwqk",
+    "kwuuquuquuqqk",
+    ".kkkqqqqqqkk.",
+    "....kkkkkk..."
+   ],
+   "pal": {
+    "S": "#61767a",
+    "T": "#8a9c9e",
+    "k": "#24201d",
+    "q": "#bdb39b",
+    "u": "#bd753e",
+    "w": "#dad0bb"
+   }
+  }
+ ],
+ "saltkott": [
+  {
+   "rader": [
+    ".rrrrrr..",
+    "rwuwuuwr.",
+    "ruuuwuuur",
+    "rtwttttwr",
+    "rttttwttr",
+    "rswssstsr",
+    ".rrrrrrr."
+   ],
+   "pal": {
+    "r": "#521100",
+    "s": "#742a01",
+    "t": "#a14808",
+    "u": "#bd753e",
+    "w": "#dad0bb"
+   }
+  }
+ ],
+ "rokkott": [
+  {
+   "rader": [
+    "...o...",
+    "..EpE..",
+    ".EsEFE.",
+    ".EpppE.",
+    "EsrErFE",
+    "EstrErE",
+    "EpppppE",
+    "ErsrErE",
+    ".ErrrE.",
+    "..EEE.."
+   ],
+   "pal": {
+    "E": "#3f2415",
+    "F": "#5e3c24",
+    "o": "#7e7362",
+    "p": "#a0947d",
+    "r": "#521100",
+    "s": "#742a01",
+    "t": "#a14808"
+   }
+  }
+ ],
+ "saltfisk": [
+  {
+   "rader": [
+    "...oooooo...o",
+    ".oowwqwwwoooq",
+    "owqwwwqwwwqqq",
+    "oppppppppppp.",
+    "owwqwwwqwwqqq",
+    ".oowwwqwwoooq",
+    "...oooooo...o"
+   ],
+   "pal": {
+    "o": "#7e7362",
+    "p": "#a0947d",
+    "q": "#bdb39b",
+    "w": "#dad0bb"
+   }
+  }
+ ],
+ "rokfisk": [
+  {
+   "rader": [
+    "...EEEEE..E",
+    ".EEKLLKKEEI",
+    "EkKKKKJJJI.",
+    "EJJIJJIIEEI",
+    ".EEEEEEE..E"
+   ],
+   "pal": {
+    "E": "#3f2415",
+    "I": "#694902",
+    "J": "#906f0f",
+    "K": "#b2921b",
+    "L": "#d8b25f",
+    "k": "#24201d"
+   }
+  }
+ ],
+ "mjol": [
+  {
+   "rader": [
+    "...EEEE...",
+    "..EwwwwE..",
+    ".EwwwwwqE.",
+    ".EowwqqoE.",
+    "..EooooE..",
+    ".EqqqqppE.",
+    "EqqqqqppoE",
+    "EqqqqqppoE",
+    "EqqqqpppoE",
+    ".EppppooE.",
+    "..EEEEEE.."
+   ],
+   "pal": {
+    "E": "#3f2415",
+    "o": "#7e7362",
+    "p": "#a0947d",
+    "q": "#bdb39b",
+    "w": "#dad0bb"
+   }
+  }
+ ],
+ "kalfron": [
+  {
+   "rader": [
+    ".EE...EE.",
+    "EHFE.EHFE",
+    "EFFEEEFFE",
+    ".EEEHFEE.",
+    "...EFFE..",
+    "....EE..."
+   ],
+   "pal": {
+    "E": "#3f2415",
+    "F": "#5e3c24",
+    "H": "#987e62"
+   }
+  }
  ]
 }
