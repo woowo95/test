@@ -78,7 +78,7 @@ import { SJUK, SJUKDOMAR, SJUK_DOD, forkylning, insjukna, sjukSteg, smittaTimme,
 import { eldPlats, getMap } from './karta';
 import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
 import { giftSteg } from './giftermal';
-import { DODSORSAKER, barnMat, birth, birthWish, die, framlingSteg, regulate } from './liv';
+import { DODSORSAKER, barnMat, beskedNar, birth, birthWish, die, framlingSteg, regulate } from './liv';
 import { MARK, groundOf, growGround, markslag, packGround, tileOf } from './mark';
 import { bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samtal';
@@ -797,7 +797,7 @@ export const TAKTER: Takt[] = [
 function vantar(p: Person, tk: Task, now: number, dt: number) {
   const d = ACTS[tk.act];
   tk.nod ??= farligaBehov(p); // en uppgift som ett annat system gav minns behoven från när den började (steg 16.1.50)
-  return tk.phase === 'do' && !d.tur && !d.runda && !d.varjeSlag && tk.med === undefined && tk.until > now + 1e-6
+  return tk.phase === 'do' && !d.tur && !d.runda && !d.varjeSlag && tk.med === undefined && tk.until > now + 1e-6 && !p.besked
     && (tk.vant ?? 0) + dt < KLOCKA.arbetsBit && !nodAvbryter(p, tk, ageOf(p, now)) && !(d.dygn && tk.dark !== !isLight(now));
 }
 // nöden avbryter uppgiften t (steg 15.1.4 och 15.1.181): ett farligt behov (törst, hunger, kyla eller toa) finns och de farliga
@@ -1049,6 +1049,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
   for (let n = 0; left > 1e-6 && n < 80; n++) {
     if (!alive(p)) break; // dödad mitt i steget, i en strid hen själv började (en vargjakt hen kallade till); kodgenomgången 3.10.25
     s.now = t1 - left * SEC;
+    if (p.besked) beskedNar(s, p); // någon hen sörjer har dött (steg 16.3.476)
     const now = s.now, light = isLight(now), t = p.task;
     if (t) t.nod ??= farligaBehov(p); // uppgifter från andra system än valet (vedstölden, fången, måltiden) minns behoven från när de började (steg 16.1.50)
     if (t?.eldText && !brinnerNara(s, t.tx, t.ty, VAL.eldNara)) { t.why = eldOrd(s, t.why ?? '', t.tx, t.ty); t.eldText = undefined; } // elden har slocknat: texten säger var hen är (steg 15.1.5)

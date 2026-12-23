@@ -88,6 +88,7 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 // hur många av saken k p bär i händerna på en tur (det tunga: så många som ryms, steg 10.10.2)
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
+import { LIV, dodVal } from './liv';
 import { allows, amountOf, avbryt, carryKind, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf } from './lager';
 import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
@@ -1010,6 +1011,8 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'servering', niva: 4, poang: c => { if (!c.s.foretag?.length || c.a < ALDER.hjalper || !MAT.behover(c.s, c.p)) return 0; const e = ((c.kunder ??= {}).servering = erbjudandet(c.s, c.p, 'servering')); return e ? VAL.grundMat * nodUnder(c.p.hunger, KROPP.hungrig) * (1 + KASSA.lust * Math.min(1, e.net)) : 0; }, prova: ({ s, p, v, kunder }) => { const e = kunder?.servering; return !!e && koa(s, p, v, e); } },
   // hungrig, och maten ligger inte där hen står: hen går till den närmaste stacken med mat hen får ta och äter där (steg 11.1.77)
   { id: 'ata', niva: 4, poang: matPoang, prova: ({ s, p, v }) => ataVal(s, p, v) },
+  // den som mist någon nära går till den döda och stannar där en stund (steg 16.3.476, dodVal i liv.ts): lusten vägs mot kroppens behov, och är också chansen
+  { id: 'hosDod', niva: 4, inne: true, chans: true, poang: ({ s, p }) => kanGa(p) ? dodVal(s, p)?.w ?? 0 : 0, prova: ({ s, p, v }) => { const d = dodVal(s, p); if (!d) return false; v.spot = d.spot; v.ref = d.ref; v.dur = LIV.hosDodMin * MIN; return set(v, 'hosDod', d.why); } },
   { id: 'utbrott', niva: 4, nar: 'dag', poang: () => VAL.grundUtbrott, prova: ({ s, p, v }) => utbrottVal(s, p, v) },
   // 5 Rädda (steg 16.3.87): varje rad har en poäng ur hur snart dess sak blir dålig (raddaPoang nedan), och raderna vägs mot
   // varandra med samma mått, så att det som blir dåligt först räddas först. Poängen är också chansen att raden blir av (chans):

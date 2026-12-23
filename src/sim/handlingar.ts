@@ -163,6 +163,7 @@ export interface ActDef {
   fortsatter?: readonly Larmslag[]; // larmen som inte avbryter handlingen (brand.ts, tornado.ts, varg.ts, och ropet på hjälp i halsa.ts: den som har något mer brådskande för sig eller själv är i fara)
   nodFri?: true; // nöden (toa) avbryter den inte (steg.ts)
   varjeSlag?: true; // räknas varje slag fast man står på sin plats: striden, elden och den som brinner, vården, samtalet och jägaren som smyger (steg.ts: vantar)
+  vidKropp?: true; // görs vid kroppen task.ref och slutar när någon tar upp den (kroppUpp i grav.ts, steg 16.3.476)
   framfor?: true; // görs från en grannruta, framför rutan (stubben, graven, dörren, bygget; steg.ts: malFor)
   gast?: readonly import('./gast').GastSort[]; // en gästs egen handling (steg 9.2.113, gastvardag.ts): bara de sorterna gör den, aldrig byborna
 }
@@ -230,6 +231,7 @@ const DEF = {
   // tron och graven (system 8.5, kult.ts och kvarlevor.ts)
   be: { namn: 'Ber', tecken: '✨', ikon: 'a_be', framme: true, stilla: true, skamfri: true },
   gravbesok: { namn: 'Står vid graven', tecken: '✨', ikon: 'a_be', framme: true, stilla: true, skamfri: true }, // besöket vid graven (steg 10.4.8)
+  hosDod: { namn: 'Är hos den döda', tecken: '✨', ikon: 'a_be', under: { go: 'går till den döda' }, framme: true, stilla: true, skamfri: true, vidKropp: true, framfor: true }, // den som fått beskedet (steg 16.3.476, dodVal i liv.ts)
   ritual: { namn: 'Är med på en ritual', tecken: '✨', ikon: 'a_be', stilla: true, social: true, tyst: true, dygn: true },
   begrava: { smutsar: true, namn: 'Går för att ta hand om en död', tecken: '✨', ikon: 'a_be', framme: true, stilla: true },
   skriva: { namn: 'Skriver', yrke: 'Skrivare', tecken: '📜', ikon: 'pergament', framme: true, stilla: true }, // ett blad på fritiden (steg 10.6.5, skrift.ts)

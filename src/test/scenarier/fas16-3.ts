@@ -11933,3 +11933,66 @@ SCENARIER.djuragare = {
     } finally { SIM.brukKrok.recept = recept0; }
   },
 };
+
+SCENARIER.sorgbesked = {
+  text: 'Steg 16.3.476: den som mist någon nära går till den döda. I åtta byar arbetar en mor, en svårt törstig far och en bekant när barnet dör: modern släpper sitt arbete, går till barnet och stannar en stund, bekanten arbetar oftast vidare, fadern dricker innan han går dit, lusten avtar med tiden, och när barnet bärs till graven slutar alla vara vid den tomma platsen',
+  kor: () => {
+    let mor = 0, framme = 0, bekant = 0, forst = 0, kvar = 0, slappt = 0, efter = 0, utan = 0, avtar = true, graven = 0;
+    const N = 8, storlek: number[] = [], gick: string[] = [];
+    for (let seed = 1; seed <= N; seed++) {
+      const s = SIM.createState(seed, START); klockan(s, 10); tandEld(s); setFood(s, 200);
+      const m = nyInvanare(s, 'k', 30), f = nyInvanare(s, 'm', 30), v = nyInvanare(s, 'm', 30), utom = nyInvanare(s, 'k', 30), barn = nyInvanare(s, 'k', 8);
+      barn.mother = m.id; barn.father = f.id;
+      SIM.getRel(s, barn, v).op = SIM.REL.saknar + 5;
+      const plats = SIM.freeNear(s, m.x + 6, m.y);
+      barn.x = plats.x; barn.y = plats.y;
+      const arbeta = (p: SIM.Person) => (p.task = { act: 'ved', phase: 'do', tx: p.x, ty: p.y, until: s.now + 2 * HOUR, carry: 0, dark: false, why: 'Samlar grenar' } as SIM.Task);
+      const alla = [m, f, v, utom], fore = alla.map(arbeta);
+      f.torst = 0.04; fore[1]!.nod = SIM.farligaBehov(f); // törsten är med i det han valde: bara beskedet får honom att välja om
+      const q0 = SIM.cloneState(s);
+      // utan döden arbetar modern vidare
+      { const m0 = living(q0).find(p => p.id === m.id)!; kor(q0, 1 / 12); if (m0.task?.act === 'ved') utan++; }
+      SIM.die(s, barn, 'olycka');
+      const kr = s.kvarlevor!.find(k => k.vem === barn.id)!;
+      storlek.push(SIM.forlustStorlek(s, m, barn.id), SIM.forlustStorlek(s, v, barn.id));
+      const w0 = SIM.dodVal(s, m)!.w; s.now += HOUR; const w1 = SIM.dodVal(s, m)?.w ?? 0; s.now -= HOUR; if (!(w1 < w0 && w1 > 0)) avtar = false;
+      kor(s, 1 / 60);
+      if (m.task?.act === 'hosDod' && m.task.ref === kr.id) mor++;
+      if (v.task === fore[2]) bekant++;
+      if (utom.task === fore[3]) slappt++;
+      // modern når kroppen, och fadern dricker innan han går dit
+      let hos = false, nar = false, drack = false, fel = false;
+      for (let i = 0; i < 60 && !(hos && nar); i++) {
+        kor(s, 1 / 60);
+        if (m.task?.act === 'hosDod' && m.task.phase === 'do' && Math.hypot(m.x - kr.x - 0.5, m.y - kr.y - 0.5) < 2) hos = true;
+        if (f.torst > SIM.TORST.farligt) drack = true;
+        if (f.task?.act === 'hosDod') { if (drack) nar = true; else fel = true; }
+      }
+      if (hos) framme++;
+      if (drack && !fel) forst++;
+      if (nar) gick.push(`by ${seed}`);
+      // någon bär barnet till graven medan modern är där: hen slutar, och sedan går ingen till platsen
+      if (s.kvarlevor!.includes(kr) && kr.bars === undefined) {
+        for (const p of [m, f]) p.task = { act: 'hosDod', phase: 'do', tx: kr.x + 0.5, ty: kr.y + 0.5, ref: kr.id, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task;
+        const tk = { act: 'begrava', phase: 'do', tx: kr.x, ty: kr.y, until: s.now, carry: 0, ref: kr.id, why: '' } as SIM.Task;
+        utom.task = tk; SIM.kroppUpp(s, utom, tk);
+        if (!m.task && !f.task && !SIM.dodVal(s, m)) kvar++;
+        utom.x = tk.tx; utom.y = tk.ty; SIM.gravKlar(s, utom, tk); utom.task = undefined;
+      } else kvar++;
+      let dit = false; kor(s, 0.5, () => { if (living(s).some(p => p.task?.act === 'hosDod')) dit = true; });
+      if (!dit) efter++;
+      if (SIM.gravbesokVal(s, m)?.vem === barn.id || !s.gravar?.some(g => g.vem === barn.id)) graven++;
+    }
+    const [sm, sb] = storlek;
+    return [
+      [`förlusten är större för modern (${sm!.toFixed(2)}) än för bekanten (${sb!.toFixed(2)})`, sm! > 5 * sb! && sb! > 0],
+      [`modern släpper sitt arbete och går till barnet inom en minut (${mor} av ${N}), och utan döden arbetar hon vidare (${utan} av ${N})`, mor >= N - 1 && utan >= N - 1],
+      [`hon kommer fram och är hos barnet (${framme} av ${N})`, framme >= N - 1],
+      [`bekanten arbetar vidare med samma sak (${bekant} av ${N}), och den som inte kände barnet också (${slappt} av ${N})`, bekant >= N - 2 && slappt === N],
+      [`den svårt törstige fadern dricker först (${forst} av ${N}) och går sedan till barnet (${gick.join(', ')})`, forst === N && gick.length >= N / 2],
+      ['lusten är mindre en timme (15 dygn i spelet) senare', avtar],
+      [`när barnet bärs bort slutar föräldrarna vara där (${kvar} av ${N}), och efter begravningen går ingen till den tomma platsen (${efter} av ${N})`, kvar === N && efter === N],
+      [`graven är den modern besöker på fritiden (${graven} av ${N})`, graven === N],
+    ];
+  },
+};
