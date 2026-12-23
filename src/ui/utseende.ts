@@ -3,7 +3,7 @@
 // födseln: ett barn ärver dem från mamman och pappan (barnAv), och de första i byn, nykomlingarna och personerna i byar
 // som sparats före porträtten får dem slumpade ur byns frö och personens nummer. Allt räknas ur numret och föräldrarna,
 // så att samma person alltid ser likadan ut och simuleringen inte märker något. Bara utseende.
-import { FARGER, type FargId, GASTSORTER, type GastSortDef, gastVapen, infStadium, blodSteg, ALDER, BERATT, BESK_ANSIKTE, KLADMATERIAL, KROPP, ageOf, blodSyns, byId, hash, isSick, kladAv, load, moodOf, utbrottNu, utrustning, tatDel } from '../sim';
+import { FARGER, type FargId, GASTSORTER, type GastSortDef, gastVapen, infStadium, blodSteg, ALDER, BERATT, BESK_ANSIKTE, KLADMATERIAL, KROPP, ageOf, blodSyns, byId, hash, isSick, kladAv, load, moodOf, paSig, utbrottNu, utrustning, tatDel } from '../sim';
 import type { Person, State } from '../sim';
 import { KARNA } from '../portrattkarna';
 import { stridAnsikte } from './stridansikte';
@@ -128,11 +128,13 @@ function utrustad(s: State, p: Person, u: Skapad, egna?: Klader) {
   u.klader = { rock: null, skor: false, balte: false, axelrem: false, ryggsack: false, krokar: 0, ...egna };
   // halssmycket är det halsband eller trons tecken som bärs, med materialets bild (steg 10.7.7); det slumpas inte längre
   if (!egna && u.del.smycke && KARNA.DEL[u.del.smycke]?.plats === 'hals') u.del.smycke = null;
-  for (const pl of Object.values(r)) {
-    const a = pl.ting && kladAv(pl.ting.k);
+  // plaggen, i platsernas ordning; ett plagg under ett annat på samma plats (gästens rock under rustningen) syns där det övre inte ritas
+  const ytterst = Object.values(r).flatMap(pl => pl.ting ?? []);
+  for (const pl of [...paSig(s, p).filter(x => !ytterst.includes(x)), ...ytterst]) {
+    const a = kladAv(pl.k);
     if (!a) continue;
     if ((a.plagg === 'halsband' || a.plagg === 'tecken') && HALSSMYCKE[a.mat]) u.del.smycke = HALSSMYCKE[a.mat]!;
-    klada(u.klader, a, pl.ting!.farg);
+    klada(u.klader, a, pl.farg);
   }
   const h = r.hoger.ting ?? r.axel.ting ?? (r.krok.ting?.hos === p.id ? r.krok.ting : undefined); // det i handen, också när det hänger i bältet medan hen bär
   u.del.redskap = REDSKAP.get(gastVapen(s, p) ?? h?.k ?? '') ?? null; // gästens vapen före det andra hen håller (facklan, gängets baner)
