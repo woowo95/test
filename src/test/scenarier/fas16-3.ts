@@ -6930,6 +6930,7 @@ SCENARIER.flyttroll = {
 };
 
 SCENARIER.hamndstrid = {
+  lang: true,
   text: 'Steg 16.3.376: hämnden avgörs i strid. Den som en hämndräd söker och hittar i ett hus får sår av slag innan hen dör, hen kan också slåss eller springa, och en snabb kommer ibland undan (då räknas det som att de inte hittade hen). Den som ligger avsvimmad huggs ihjäl. Med sex anfallare mot två försvarare letar fyra hus för hus medan två slåss. På slagfältet väljer de helst den de söker',
   kor: () => {
     // byn med hus, den sökte (inne i ett av dem) och en hämndräd med n anfallare på väg in
@@ -6960,7 +6961,7 @@ SCENARIER.hamndstrid = {
       return { dod: !alive(m), stridInne, slog, sarFore, traffar, flydde, orsak, klar: !!f.klar, glomt: !k.doda?.length, miste: s.stat?.hamnd_miste ?? 0, doda: s.stat?.hamnd_doda ?? 0 };
     };
     const fron = [1, 2, 3, 4, 5, 6];
-    const langsam = fron.map(i => prov(i, 5, 20)), snabb = fron.map(i => prov(i, 20, 4)), svimmad = prov(1, 10, 10, true);
+    const langsam = fron.map(i => prov(i, 5, 20)), snabb = Array.from({ length: 20 }, (_, i) => prov(i + 1, 20, 4)) /* fler byar: ibland är sällan när någon av anfallarna står ute vid väggen och tänder huset (steg 16.3.378) */, svimmad = prov(1, 10, 10, true);
     const doda = langsam.filter(r => r.dod), undan = snabb.filter(r => !r.dod);
     // sex mot två: den sökte är inte på kartan, och två försvarare står i vägen
     const sex = (() => {
