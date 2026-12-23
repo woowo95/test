@@ -98,6 +98,9 @@ export const STRID = balans('strid', {
   // raddaEmp i empati går till en vän som ligger och blöder när tiden kvar är kortare än det som är kvar av striden och ingen fiende
   // är närmare vännen än raddaFri
   tryckSjalv: 0.5, raddaEmp: 10, raddaFri: 3,
+  // den gömde som ser en vän ligga och blöda utan hjälp vill hjälpa så här mycket mer, gånger empatin (0–1) och bandet till den
+  // fallne (0–1) (steg 16.3.371, vardMod i kartstrid.ts)
+  vardMod: 0.5,
   hjalpBakom: 3, hjalpNara: 2, // hjälparen står så här långt bakom vännen som slåss, och den som slåss går bara på en hjälpare som är så här nära (steg B.14): annars jagas ingen som inte slåss
   backaAvst: 6, // den som backar undan stannar så här långt från fienden (steg B.14)
   backaFramme: 0.5, // den som backar är framme vid sin plats så här nära, och väljer då en ny (steg 16.3.187)

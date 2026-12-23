@@ -6779,3 +6779,67 @@ SCENARIER.djurattack = {
     ];
   },
 };
+
+SCENARIER.vardmod = {
+  text: 'Steg 16.3.371: den gömde kan ta mod till sig. Rövare slåss med två bybor, och en av dem faller och blöder. Av två lika rädda som gömmer sig går den som håller av den fallne fram, lyfter upp hen och trycker på såret, utan att slåss. Den som inte känner hen stannar i gömstället, liksom ett barn, den som inte kan gå och den som inte ser den fallne, och ingen går när en hjälpare redan är där',
+  kor: () => {
+    // vem: de två gömdas band till den fallne (0–100) och hur långt från hen de gömmer sig; hjalpare = en hjälpare vid larmet är med
+    const prov = (band: number[], o: { hjalpare?: boolean; bort?: number; barn?: boolean; ben?: boolean; mod?: number } = {}) => {
+      const s = SIM.createState(1, START), e = SIM.eldPlats(s), plats = (dx: number, dy = 3.5) => SIM.freeNear(s, e.x + 0.5 + dx, e.y + dy);
+      const ny = (x: number, alder = 25) => { const p = nyInvanare(s, 'm', alder); Object.assign(p, plats(x)); p.pot = { ...p.pot, empati: 12, mod: 14 }; return p; };
+      const [a, b] = [ny(-2), ny(0)], gomda = band.map((_, i) => ny((o.bort ?? 6) + i * 0.8, o.barn ? 8 : 25)), h = o.hjalpare ? ny(8.5) : undefined;
+      const med = [a, b, ...gomda, ...(h ? [h] : [])];
+      for (const p of med) Object.assign(p, { traits: [], uppv: undefined, tatuering: undefined });
+      s.people = med; s.seder.v.fejd = s.seder.v.krig = 0;
+      band.forEach((op, i) => { s.rels[SIM.relKey(gomda[i]!.id, b.id)] = { op, chem: 0, rom: 0, talks: 0, flags: 0 }; });
+      if (o.ben) for (const p of gomda) p.skador = [{ d: 'benV', k: 'benbrott', g: 1, b: 0 } as SIM.Skada];
+      const f = rovarGang(s, 2, plats(-4)), rov = SIM.rovarna(s, f); f.sedd = s.now;
+      for (const p of med) p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } };
+      // de gömda är lika rädda: modet sätts så att viljan ligger strax under hjälparens gräns, och hjälparens strax över
+      const rad = SIM.LARMHOT.rovare!, vilja = (p: SIM.Person) => SIM.rovarVilja(s, p) + rad.plus(s, p);
+      const satt = (p: SIM.Person, mal: number) => { let bast = 0, bd = Infinity; for (let m = 0; m <= 20; m += 0.1) { p.pot.mod = m; const d = Math.abs(vilja(p) - mal); if (d < bd) { bd = d; bast = m; } } p.pot.mod = bast; };
+      const stall = () => { if (!o.barn && !o.ben) for (const p of gomda) satt(p, rad.hjalp() - 0.05); if (h) satt(h, (rad.hjalp() + rad.kampe()) / 2); };
+      stall(); stall();
+      const g = SIM.kartStridBorja(s, 'skada', [[a, b], rov], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
+      // de gömda har valt att gömma sig och står i sitt gömställe, lika långt från striden i alla prov; hjälparen väljer själv
+      const val = gomda.map(p => { p.task = undefined; SIM.chooseTask(s, p); const act = (p.task as SIM.Task | undefined)?.act; p.task = { act: 'gomma', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; return act; });
+      if (h) { h.task = undefined; SIM.chooseTask(s, h); }
+      const fore = gomda.map(p => SIM.rollVid(s, p, 'rovare')), viljan = gomda.map(vilja), hFore = h && SIM.rollVid(s, h, 'rovare');
+      for (let i = 0; i < 3; i++) SIM.step(s, SIM.nastaSteg(s)); // striden pågår en stund utan att någon ligger: ingen går fram
+      const stilla = gomda.every(p => p.larmRoll?.roll === 'gomd');
+      // hen har blött så mycket att hen faller ur striden (HALSA.slass)
+      const krok = SIM.vardModKrok.mod; if (o.mod !== undefined) SIM.vardModKrok.mod = (x, p) => { const m = krok(x, p); return { ...m, plus: m.plus * o.mod! }; };
+      b.skador = [{ d: 'bal', k: 'sticksar', g: 0.8, b: 1 } as SIM.Skada]; b.blod = SIM.HALSA.slass - 0.01;
+      const kb = g.st.kampar.find(k => k.pid === b.id)!; kb.skador = [{ d: 'bal', k: 'sticksar', g: 0.8, ny: 1 }];
+      const roll = gomda.map(() => 'gomd'), lyfte = gomda.map(() => false), slogs = gomda.map(() => false); let tryckt = false, foll = false, hGick = false;
+      try {
+        for (let i = 0; i < 400 && !g.st.slut && !tryckt; i++) {
+          SIM.step(s, SIM.nastaSteg(s));
+          if (kb.lage === 'nere') foll = true;
+          gomda.forEach((p, j) => {
+            if (p.larmRoll && p.larmRoll.roll !== 'gomd') roll[j] = p.larmRoll.roll;
+            const k = g.st.kampar.find(q => q.pid === p.id); if (!k) return;
+            if (g.st.logg.some(r => r.h === 'lyfter' && r.a === k.id && r.b === kb.id)) lyfte[j] = true;
+            if (!k.hjalp || g.st.logg.some(r => r.sl && r.a === k.id)) slogs[j] = true;
+          });
+          const kh = h && g.st.kampar.find(q => q.pid === h.id);
+          if (kh && g.st.logg.some(r => r.h === 'lyfter' && r.a === kh.id && r.b === kb.id)) hGick = true;
+          if (g.st.logg.some(r => r.h === 'raddar' && r.b === kb.id)) tryckt = true;
+        }
+      } finally { SIM.vardModKrok.mod = krok; }
+      return { fore, viljan, stilla, roll, lyfte, slogs, tryckt, foll, hFore, hGick, val };
+    };
+    const tva = prov([90, 0]), om = prov([0, 90]), hj = prov([90, 90], { hjalpare: true }), bada = prov([90, 90]), langt = prov([90, 0], { bort: SIM.RYKTE.syn + 6 }), barn = prov([100, 100], { barn: true }), ben = prov([100, 100], { ben: true }), stort = prov([90, 0], { mod: 20 });
+    const t = (x: { roll: string[] }) => x.roll.join(' och ');
+    return [
+      [`de två är lika rädda och gömmer sig när larmet går (viljan ${tva.viljan.map(x => x.toFixed(2)).join(' och ')}, ${tva.fore.join(' och ')}), också när striden börjat och ingen ligger`, Math.abs(tva.viljan[0]! - tva.viljan[1]!) < 0.02 && tva.fore.every(r => r === 'gomd') && tva.val.every(a => a === 'gomma') && tva.stilla],
+      [`när en bybo faller tar den som håller av hen mod till sig och blir hjälpare, och den som inte känner hen stannar (${t(tva)}; med banden omvända ${t(om)})`, tva.foll && om.foll && t(tva) === 'hjalpare och gomd' && t(om) === 'gomd och hjalpare'],
+      [`hen lyfter upp den fallne och trycker på såret (${tva.tryckt ? 'ja' : 'nej'}), och slåss inte`, tva.lyfte[0]! && tva.tryckt && !tva.slogs[0] && !tva.lyfte[1]],
+      [`av två som håller av den fallne går en (${t(bada)}): den andra ser att hjälpen är på väg`, bada.foll && bada.roll.filter(r => r === 'hjalpare').length === 1],
+      [`när en hjälpare redan är där (${hj.hFore}) går ingen av dem fram (${t(hj)}), och hjälparen lyfter upp hen`, hj.foll && hj.hFore === 'hjalpare' && hj.hGick && t(hj) === 'gomd och gomd'],
+      [`den som inte ser den fallne stannar (${t(langt)})`, langt.foll && t(langt) === 'gomd och gomd'],
+      [`barnen (${t(barn)}) och de som inte kan gå (${t(ben)}) är kvar i gömstället, hur mycket de än håller av hen`, barn.foll && ben.foll && t(barn) === 'gomd och gomd' && t(ben) === 'gomd och gomd'],
+      [`hur stort tillägget än är blir ingen kämpe av det (${t(stort)}): det räknas bara mot hjälparens gräns`, stort.foll && t(stort).includes('hjalpare') && !t(stort).includes('kampe')],
+    ];
+  },
+};

@@ -30,7 +30,7 @@ import { GANG } from './gang';
 import { blocked, freeNear } from './byggnad';
 import { ALDER, REL, ageOf, alive, byId, count, gjort, isParent, living, log, relKey, stat, paKartan } from './folk';
 import { tanke } from './tankar';
-import { HALSA, KROPPSDELAR, forlora, kanGa, skada, tryckPa } from './halsa';
+import { HALSA, KROPPSDELAR, blodning, forlora, kanGa, kanVarda, skada, tryckPa, utanVard, vardBehov, vardas } from './halsa';
 import { tryckKrok } from './tryckkrok';
 import { blodas } from './blod';
 import { blodtorst, kanGaFram } from './humor';
@@ -41,11 +41,11 @@ import { eldPlats } from './karta';
 import { avbryt } from './lager';
 import { die } from './liv';
 import { lista, och } from './ord';
-import { handelse, larma } from './rykten';
+import { handelse, larma, vittnen } from './rykten';
 import { clamp, rnd } from './slump';
 import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
 import { ledareOf, pabudBrott, pabudPoang } from './styre';
-import { LARMHOT, ROLLACT, larmRollNu, taRoll } from './roller';
+import { LARMHOT, ROLLACT, larmRollNu, nyttILarmet, taRoll, vardModKrok } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
 import { upplev } from './uppvaxt';
 import { husPlats, kanterna } from './varg';
@@ -223,6 +223,34 @@ function hjalparnaMed(s: State, g: KartStrid) {
   }
 }
 
+// ---------- den gömde tar mod till sig (steg 16.3.371, Tre roller vid larm) ----------
+// bandet från p till q, 0–1: familjen och den bästa vännen 1, annars efter relationen
+const bandTill = (s: State, p: Person, q: Person) => isFamily(p, q) ? 1 : clamp((s.rels[relKey(p.id, q.id)]?.op ?? 0) / 100, 0, 1);
+// q ligger på marken: föll i en strid, har svimmat eller kan inte gå
+const liggerNere = (s: State, q: Person) => !!q.svimmat || !kanGa(q) || tryckKrok.ligger(s, q);
+// någon annan än p hjälper redan q eller är på väg dit: vårdar, bär eller trycker, går till hen i striden, står där som hjälpare och
+// är ledig, eller har nyss tagit mod till sig för hens skull
+function farHjalp(s: State, q: Person, p: Person) {
+  if (vardas(s, q, p) || q.skador?.some(w => w.tr !== undefined && w.tr !== q.id && w.tr !== p.id)) return true;
+  if (living(s).some(o => o !== p && o !== q && !o.svimmat && kanGa(o) && o.larmRoll?.vard === q.id && larmRollNu(s, o))) return true;
+  const g = kartStridAv(s, q), kq = g?.st.kampar.find(k => k.pid === q.id);
+  return !!g && !!kq && g.st.kampar.some(k => k !== kq && k.pid !== p.id && k.sida === kq.sida && k.lage === 'strid' && (k.bar ?? k.raddar ?? (k.hjalp ? kq.id : undefined)) === kq.id);
+}
+// tillägget till viljan: empatin gånger bandet till den fallne (båda 0–1) gånger STRID.vardMod, för den p helst går till av dem hen ser
+// ligga och blöda utan hjälp. Utan band får hen inget, hur mycket empati hen än har (det gäller en vän), och inte heller den som inte
+// kan vårda. Viljan med tillägget jämförs med hjälparens gräns i rollVid (roller.ts)
+export function vardMod(s: State, p: Person): { plus: number; vem?: number } {
+  let bast: { plus: number; vem?: number } = { plus: 0 };
+  if (p.gast || !kanVarda(s, p)) return bast;
+  for (const q of living(s)) {
+    if (q === p || q.gast || !q.skador?.length || !liggerNere(s, q) || blodning(q) <= 0 || utanVard(s, q) || !vardBehov(s, q, p)?.blod) continue;
+    const plus = STRID.vardMod * stat(p, 'empati', s.now) / 20 * bandTill(s, p, q);
+    if (plus > bast.plus && vittnen(s, q).includes(p) && !farHjalp(s, q, p)) bast = { plus, vem: q.id };
+  }
+  return bast;
+}
+vardModKrok.mod = vardMod;
+
 // ---------- ropet på vänner (steg 16.3.184, Mod, hot och att ge upp) ----------
 // Den som drog sig undan före första slaget ropar på vänner. Ropet hörs som ropet på hjälp i vården: inom HALSA.ropR rutor, av den
 // som är vaken och inte gör något som går före ett rop (larmAvbryter, 'rop' i fortsatter i ACTS). Vännerna (släkt och bästa vän,
@@ -284,6 +312,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
     // den som dör i striden är död direkt
     fall: (k, h) => {
       const p = personAv(s, k);
+      if (h === 'nere' && p && !p.gast) nyttILarmet(s); // en bybo som faller: rollerna vid larmet väljs om (steg 16.3.371)
       if (h !== 'dod' || !p || p.died !== undefined) return;
       const hit = [...g.st.logg].reverse().find(q => (q.h === 'traff' || q.h === 'hugg') && q.b === k.id), av = hit ? personAv(s, g.st.kampar.find(o => o.id === hit.a)!) : undefined;
       if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) { p.died = s.now; p.cause = 'i en strid'; gastTingBort(s, p, true); } return; } // en gäst (rövaren): kroken i rovare.ts
@@ -431,7 +460,7 @@ export function narStridVal(s: State, p: Person): { act: Act; why: string; spot:
     if (!v) {
       if (d > KARTSTRID.ser) continue;
       const a = ageOf(p, s.now), folk = st.kampar.map(k => personAv(s, k)).filter((q): q is Person => !!q && alive(q));
-      const band = Math.max(0, ...folk.map(q => isFamily(p, q) ? 1 : clamp((s.rels[relKey(p.id, q.id)]?.op ?? 0) / 100, 0, 1)));
+      const band = Math.max(0, ...folk.map(q => bandTill(s, p, q)));
       const torst = Math.max(0, ...folk.map(q => blodtorst(s, q)));
       const brus = () => rnd(s, 'strid', p) * KARTSTRID.brus;
       const skilja = a < ALDER.vuxen ? -Infinity : KARTSTRID.skiljaBas + KARTSTRID.skiljaEmpati * (stat(p, 'empati', s.now) - 10) / 10 + KARTSTRID.skiljaMod * (stat(p, 'mod', s.now) - 10) / 10
