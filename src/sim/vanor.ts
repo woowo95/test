@@ -45,6 +45,9 @@ export function addHabit(p: Person, act: Act, hf: number, tim: number) {
   else v[i] += tim;
   oskrivna.add(c);
 }
+// det personen helst gör på fritiden (favoritFritid i val.ts, som fyller i den när filen laddas): berättelserna läser den här,
+// eftersom val.ts laddas efter dem (steg 16.3.284)
+export const favoritKrok: { f: (p: Person) => { helst: string; akt: readonly Act[]; tim: number; del: number } | undefined } = { f: () => undefined };
 export function habitShare(p: Person, acts: readonly Act[], tot = habitTotal(p)) {
   if (!(tot > 0)) return 0;
   const c = vanorAv(p.habit);

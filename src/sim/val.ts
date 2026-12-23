@@ -33,7 +33,7 @@ import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
 import { brandHetta, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
 import { foodDays, foodDaysAll } from './ekonomi';
-import { ACTS, WORK, redskapTal, usesTool, vaken } from './handlingar';
+import { ACTS, type ActDef, WORK, redskapTal, usesTool, vaken } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen } from './folk';
@@ -97,7 +97,8 @@ import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
 import { hamtaDirekt, hamtaForst } from './hamtning';
-import { duty, dygn, habitShare, habitTotal } from './seder';
+import { duty, dygn, habitShare, habitTotal, vana } from './seder';
+import { favoritKrok } from './vanor';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
@@ -1830,6 +1831,7 @@ export interface FritidRad {
   kraver: string; // vad saken kräver
   ger: string; // vad den ger
   drar: string; // vilka egenskaper eller lägen som drar dit
+  helst?: string; // det man gör för att man tycker om det, efter "vill helst" i personens beskrivning (favoritFritid, steg 16.3.284); saknas på sömnen, sysslorna och pliktbesöken
   akt: readonly Act[]; // handlingarna raden kan välja
   vikt: (c: FritidC) => number;
   gor: (c: FritidC) => boolean; // false: det raden kräver finns inte, och dragningen görs om bland de andra
@@ -1844,7 +1846,7 @@ const harSkrift = (s: State) => !!s.ting?.some(t => t.k === 'blad' || t.k === 'b
 const hantRad = (id: string, vard: number, akt: readonly Act[], ger: string, gor: (c: FritidC) => boolean, kraver: string): FritidRad =>
   ({ id, kraver, ger, drar: 'hantverket och fliten', akt, vikt: c => c.natt && !vuxen(c) ? 0 : c.hant * vard, gor });
 export const FRITID: readonly FritidRad[] = [
-  { id: 'lara', kraver: 'en mästare som arbetar med tekniken', ger: 'färdighet', drar: 'nyfikenheten och hantverket', akt: ['lara'],
+  { id: 'lara', kraver: 'en mästare som arbetar med tekniken', ger: 'färdighet', drar: 'nyfikenheten och hantverket', helst: 'gå i lära', akt: ['lara'],
     // lärlingen går i lära efter sin nyfikenhet på dagen (steg 10.11.12), och som handarbete
     vikt: c => (c.natt ? 0 : VAL.laraFritid * stat(c.p, 'nyfikenhet', c.s.now) / VAL.laraNyfiken) + (c.natt && !vuxen(c) ? 0 : c.hant * VAL.hantLara),
     gor: c => {
@@ -1856,11 +1858,11 @@ export const FRITID: readonly FritidRad[] = [
     // besöket vid fängelsets dörr (steg 11.12.4): familj och vänner går dit och pratar
     vikt: c => (c.fb = besokVal(c.s, c.p))?.w ?? 0,
     gor: c => { const fb = c.fb!; set(c.v, 'besokFange', fb.why); c.v.spot = fb.spot; c.v.ref = fb.ref; c.v.dur = FANG.besokMin * MIN; return true; } },
-  { id: 'gravbesok', kraver: 'en grav eller en sänkt död man stod nära', ger: 'humör', drar: 'bandet till den döda', akt: ['gravbesok'],
+  { id: 'gravbesok', kraver: 'en grav eller en sänkt död man stod nära', ger: 'humör', drar: 'bandet till den döda', helst: 'besöka graven hos någon som dött', akt: ['gravbesok'],
     // besöket vid graven (steg 10.4.8): lusten är bandet till den döda
     vikt: c => (c.gb = gravbesokVal(c.s, c.p))?.w ?? 0,
     gor: c => { const gb = c.gb!, v = c.v; if (!ljust(c, gb.spot)) return false; set(v, 'gravbesok', gb.why); v.spot = gb.spot; v.ref = gb.vem; v.tool = gb.laga ? 'laga' : undefined; v.gava = gravGava(c.s, c.p, gb.b) || undefined; v.dur = gb.min * MIN; return true; } },
-  { id: 'be', kraver: 'en tro', ger: 'humör och tro', drar: 'andligheten', akt: ['be'],
+  { id: 'be', kraver: 'en tro', ger: 'humör och tro', drar: 'andligheten', helst: 'be', akt: ['be'],
     // bönen (steg 8.5.2): lusten följer andligheten
     vikt: c => bonVikt(c.s, c.p),
     gor: c => {
@@ -1875,13 +1877,13 @@ export const FRITID: readonly FritidRad[] = [
       set(v, 'be', BONER[b.id].text(s, p, b.o)); v.tool = b.id; v.spot = b.spot ?? { x: p.x, y: p.y }; v.dur = BONER[b.id].min * MIN; return true;
     } },
   // att skriva och att läsa (steg 10.6.5, skrift.ts): där det finns blad, bläck och ljus; på kvällen i ljuset vid elden
-  { id: 'skriva', kraver: 'blad, bläck och ljus', ger: 'skrift', drar: 'skrivlusten', akt: ['skriva'],
+  { id: 'skriva', kraver: 'blad, bläck och ljus', ger: 'skrift', drar: 'skrivlusten', helst: 'skriva', akt: ['skriva'],
     vikt: c => c.natt && !vuxen(c) || !harSkrift(c.s) ? 0 : (c.sk = skrivVal(c.s, c.p, c.at))?.w ?? 0,
     gor: c => { const sk = c.sk!, pl = skrivPlats(c.s, c.p, c.at, sk.min); set(c.v, 'skriva', sk.why); c.v.spot = pl.spot; c.v.dur = pl.dur; return true; } }, // vid en ledig skrivpulpet, annars för hand där hen är (steg 10.6.11)
-  { id: 'lasa', kraver: 'ett blad eller en bok och ljus', ger: 'kunskap', drar: 'läslusten', akt: ['lasa'],
+  { id: 'lasa', kraver: 'ett blad eller en bok och ljus', ger: 'kunskap', drar: 'läslusten', helst: 'läsa', akt: ['lasa'],
     vikt: c => c.natt && !vuxen(c) || !harSkrift(c.s) ? 0 : (c.la = lasVal(c.s, c.p))?.w ?? 0,
     gor: c => { const la = c.la!; set(c.v, 'lasa', la.why); c.v.spot = la.spot; c.v.ref = la.ref; c.v.dur = SKRIFT.lasMin * MIN; return true; } },
-  { id: 'vila', kraver: 'inget', ger: 'vila', drar: 'tröttheten och latheten', akt: ['vila', 'sova'],
+  { id: 'vila', kraver: 'inget', ger: 'vila', drar: 'tröttheten och latheten', helst: 'vila och ta det lugnt', akt: ['vila', 'sova'],
     // på kvällen vill den trötta vila ut (steg 2.3.10); den skadade och sjuka vilar hellre (steg 12.1.46)
     vikt: c => c.natt ? (vuxen(c) && c.p.rest < VAL.nattVila ? VAL.nattVilaVikt * (1 - c.p.rest / VAL.nattVila) : 0)
       : Math.max(0, 1 - c.p.rest / VAL.vilaDag) * VAL.vilaVikt + c.lazy * VAL.vilaLat + (1 - kroppLust(c.p, c.s.now)) * VAL.vilaVikt,
@@ -1902,7 +1904,7 @@ export const FRITID: readonly FritidRad[] = [
     } },
   // att berätta är att berätta för någon: vikten gångras med L/(L+B), där L är de vakna som kan prata inom SAMTAL.sokR från elden
   // och inte själva berättar, och B de som redan berättar där plus en (granskaren efter 16.3)
-  { id: 'beratta', nar: 'natt', kraver: 'andra vid elden', ger: 'sällskap och berättelser', drar: 'berättandet, åldern och dem som lyssnar', akt: ['beratta'],
+  { id: 'beratta', nar: 'natt', kraver: 'andra vid elden', ger: 'sällskap och berättelser', drar: 'berättandet, åldern och dem som lyssnar', helst: 'berätta för de andra', akt: ['beratta'],
     vikt: c => vuxen(c) ? (c.p.skill.berattande + (c.a > VAL.berattaAlder ? VAL.berattaBonus : 0)) / VAL.berattaDiv * lyssnarDel(c.s, c.p) : 0,
     gor: c => set(c.v, 'beratta', 'Mörkt, berättar för de andra vid elden') },
   // handarbetet (steg 2.2.4 och 10.2.3): viltet och fisken som ruttnar väger mest; att pröva sig fram efter nyfikenheten och sedvanan
@@ -1915,7 +1917,7 @@ export const FRITID: readonly FritidRad[] = [
     const fv = forsokVal(c.s, c.p);
     if (!fv || !ljust(c, fv.spot)) return false;
     set(c.v, 'forsok', `${c.why}. Prövar sig fram till ${TEK[fv.id].namn.toLowerCase()}.`); c.v.tool = fv.id; c.v.dur = fv.min * MIN; if (fv.spot) c.v.spot = fv.spot; return true;
-  }, 'ett överskott och en teknik att pröva'), drar: 'nyfikenheten, sedvanan och hantverket',
+  }, 'ett överskott och en teknik att pröva'), drar: 'nyfikenheten, sedvanan och hantverket', helst: 'pröva sig fram till något nytt',
   vikt: c => c.natt && !vuxen(c) ? 0 : c.hant * VAL.hantForsok * forsokChans(c.s, c.p, foodDays(c.s), woodDays(c.s)) * (c.fara.svalt ? VAL.projFara : 1) / TEKTAL.forsokChans },
   hantRad('projekt', VAL.hantProjekt, ['bygga', 'hantverk'], 'saker byn saknar', c => {
     const pr = bastaProjekt(c.s, c.p, c.fara, true); // pyssel för ens egen skull: byns projekt görs under Förbättra på dagen (steg 6.1.17)
@@ -1923,18 +1925,18 @@ export const FRITID: readonly FritidRad[] = [
     projektVal(c.v, pr.u, c.why); return true;
   }, 'material och ett projekt'),
   // leken på natten (steg 16.1.2): barnet leker vid elden i byn, där det är ljust, inte på lekplatsen ute
-  { id: 'leka', nar: 'natt', kraver: 'att vara barn och ljus vid elden', ger: 'lek och humör', drar: 'barnets lust att leka', akt: ['leka'],
+  { id: 'leka', nar: 'natt', kraver: 'att vara barn och ljus vid elden', ger: 'lek och humör', drar: 'barnets lust att leka', helst: 'leka', akt: ['leka'],
     vikt: c => vuxen(c) ? 0 : VAL.nattLek,
     gor: c => { const { s, p, v } = c; let sp: { x: number; y: number } | undefined; for (let k = 0; k < 8 && !sp; k++) { const u = spotFor(s, 'beratta', p); if (iByn(s, u.x, u.y) && ljust(c, u)) sp = u; } if (!sp) return false; set(v, 'leka', lekText(s)); v.spot = sp; v.dur = (VAL.nattPrat + rnd(s, 'val', p) * VAL.nattPratSpann) * MIN; return true; } },
   // besöket hos en vän på natten (steg 16.1.141): natten sprids över byns hus och inte bara elden
-  { id: 'besok', nar: 'natt', kraver: 'en vän som är vaken i sitt hus', ger: 'umgänge', drar: 'vänskapen', akt: ['besok'],
+  { id: 'besok', nar: 'natt', kraver: 'en vän som är vaken i sitt hus', ger: 'umgänge', drar: 'vänskapen', helst: 'hälsa på vänner', akt: ['besok'],
     vikt: c => vuxen(c) && (c.bv = vanBesok(c.s, c.p)) ? VAL.nattBesok * c.bv.w : 0,
     gor: c => {
       const { s, p, v } = c, q = c.bv!.q, sp = besokPlats(s, p, q);
       if (!sp || !ljust(c, sp)) return false;
       set(v, 'besok', `Mörkt, hälsar på ${q.name} i ${hans(q)} hus`); v.spot = sp; v.ref = q.id; v.dur = (VAL.nattPrat + rnd(s, 'val', p) * VAL.nattPratSpann) * MIN; return true;
     } },
-  { id: 'samtal', kraver: 'sällskap', ger: 'umgänge', drar: 'det saknade umgänget', akt: ['samtal'],
+  { id: 'samtal', kraver: 'sällskap', ger: 'umgänge', drar: 'det saknade umgänget', helst: 'sitta och prata', akt: ['samtal'],
     // på natten sitter man med de andra vid elden; barnet dessutom mer ju mer umgänge det saknar, som på dagen (steg 15.1.46)
     // Karantänen säger inte om samtalet nära den som smittar (steg 16.1.74): lusten efter lydnaden, och den som ändå gör det bryter mot den
     vikt: c => (c.natt ? VAL.nattSamtal + (vuxen(c) ? 0 : (1 - c.p.social) * VAL.umgasVikt) : (1 - c.p.social) * VAL.umgasVikt) * pabudPoang(c.s, c.p, 'samtal'),
@@ -1943,7 +1945,7 @@ export const FRITID: readonly FritidRad[] = [
       if (!c.natt) return set(c.v, 'samtal', 'Vill umgås');
       set(c.v, 'samtal', vuxen(c) ? 'Mörkt, umgås vid elden' : 'Mörkt, sitter med de vuxna vid elden'); c.v.dur = (VAL.nattPrat + rnd(c.s, 'val', c.p) * VAL.nattPratSpann) * MIN; return true; // en stund, sedan går man en bit till nästa samtal
     } },
-  { id: 'promenad', kraver: 'inget; på natten ljus inne i byn eller en fackla', ger: 'humör', drar: 'nyfikenheten; nyfikna och modiga går längre', akt: ['promenad'],
+  { id: 'promenad', kraver: 'inget; på natten ljus inne i byn eller en fackla', ger: 'humör', drar: 'nyfikenheten; nyfikna och modiga går längre', helst: 'ta en promenad', akt: ['promenad'],
     vikt: c => (VAL.promBas + stat(c.p, 'nyfikenhet', c.s.now) / VAL.promNyfiken) * c.calm * (c.natt ? VAL.nattProm : 1),
     gor: c => {
       if (c.natt) { // kvällspromenaden (steg 16.1.3): mellan husen och elden inne i byn, där det är ljust eller med en fackla
@@ -1955,14 +1957,14 @@ export const FRITID: readonly FritidRad[] = [
       set(v, 'promenad', far > 12 ? 'Är nyfiken och vill se vad som finns längre bort' : 'Vill sträcka på benen');
       v.spot = walkSpot(s, p, far); v.dur = (VAL.promMin + rnd(s, 'val', p) * VAL.promSpann) * MIN * VAL.pass; return true;
     } },
-  { id: 'bada', nar: 'dag', kraver: 'varmt vatten, en badplats och torrt väder', ger: 'svalka och humör', drar: 'värmen', akt: ['bada'],
+  { id: 'bada', nar: 'dag', kraver: 'varmt vatten, en badplats och torrt väder', ger: 'svalka och humör', drar: 'värmen', helst: 'bada', akt: ['bada'],
     // lusten att bada följer kroppens värme (för varm, steg 12.1.19)
     vikt: c => {
       const varm = forVarm(c.s, c.p) ? VAL.badVarm * (c.p.warm - 1) : 0;
       return c.temp >= VAL.badTemp && c.shore && vaderTillater(c.s, 'torrt') ? (clamp((c.temp - VAL.badNoll) / VAL.badSpann, 0, VAL.badMax) + varm) * c.calm : 0;
     },
     gor: c => { const { s, p, v } = c; set(v, 'bada', `Det är varmt (${Math.round(c.temp)} grader) och skönt att bada`); v.spot = bryggSpot(s, p) ?? c.shore; v.dur = (VAL.badPassMin + rnd(s, 'val', p) * VAL.badPassSpann) * MIN * VAL.pass; return true; } },
-  { id: 'strand', nar: 'dag', kraver: 'en strand', ger: 'lugn', drar: 'den som inte är så sällskaplig', akt: ['strand'],
+  { id: 'strand', nar: 'dag', kraver: 'en strand', ger: 'lugn', drar: 'den som inte är så sällskaplig', helst: 'sitta vid stranden', akt: ['strand'],
     // sitta vid stranden och se ut över vattnet: lugnt, året om, mest för den som inte är så sällskaplig
     vikt: c => c.shore ? (VAL.strandBas + (20 - stat(c.p, 'empati', c.s.now)) / VAL.strandDiv) * c.calm : 0,
     gor: c => {
@@ -1973,15 +1975,15 @@ export const FRITID: readonly FritidRad[] = [
       set(v, 'strand', islagt(s) ? `Ser ut över isen på ${namn.charAt(0).toLowerCase() + namn.slice(1)}` : `Ser ut över ${namn.charAt(0).toLowerCase() + namn.slice(1)}`);
       v.dur = (VAL.strandMin + rnd(s, 'val', p) * VAL.strandSpann) * MIN * VAL.pass; return true;
     } },
-  { id: 'sport', nar: 'dag', kraver: 'ett överskott, sportens redskap och andra som vill spela', ger: 'humör och sällskap', drar: 'styrkan och smidigheten', akt: ['sport'],
+  { id: 'sport', nar: 'dag', kraver: 'ett överskott, sportens redskap och andra som vill spela', ger: 'humör och sällskap', drar: 'styrkan och smidigheten', helst: 'spela och tävla', akt: ['sport'],
     vikt: c => sportVikt(c.s, c.p, c.calm), // sporten när byn har ett överskott (steg 4.3.1, sport.ts)
     gor: c => { const sp = sportVal(c.s, c.p); if (!sp) return false; const v = c.v; set(v, 'sport', sp.why); v.spot = sp.spot; v.dur = sp.dur; v.ref = sp.ref; v.tool = sp.tool; return true; } },
   // en dryck med alkohol på kvällen (steg 9.6.14, 10.7.23 och 13.8.8): den vuxne som är hemma när byn har en, efter lusten till rus
-  { id: 'dryck', nar: 'natt', kraver: 'en dryck med alkohol och att vara hemma', ger: 'rus och humör', drar: 'lusten till rus: humöret, vanan och sederna', akt: ['dryck'],
+  { id: 'dryck', nar: 'natt', kraver: 'en dryck med alkohol och att vara hemma', ger: 'rus och humör', drar: 'lusten till rus: humöret, vanan och sederna', helst: 'ta något starkt att dricka', akt: ['dryck'],
     vikt: c => (c.dr = kvallsDryck(c.s, c.p, hemma(c.s, c.p))) ? kvallsVikt(c.s, c.p) : 0,
     gor: c => { const d = c.dr!, v = c.v; v.spot = { x: c.p.x, y: c.p.y }; v.dur = 0; v.tool = d; return set(v, 'dryck', `Dricker ${VATSKOR[d].namn.toLowerCase()} vid elden`); } },
   // ett rusmedel på kvällen (steg 15.6.3, syner.ts): flugsvampen eller bolmörtsdrycken, för den vuxne som är hemma när byn har något, efter lusten till rus
-  { id: 'rusmedel', nar: 'natt', kraver: 'ett rusmedel (flugsvamp eller bolmört) och att vara hemma', ger: 'syner och ett starkt humör', drar: 'lusten till rus: humöret, vanan och sederna', akt: ['rusa'],
+  { id: 'rusmedel', nar: 'natt', kraver: 'ett rusmedel (flugsvamp eller bolmört) och att vara hemma', ger: 'syner och ett starkt humör', drar: 'lusten till rus: humöret, vanan och sederna', helst: 'ta ett rusmedel', akt: ['rusa'],
     vikt: c => (c.rm = rusmedelVal(c.s, c.p, hemma(c.s, c.p))) ? rusmedelVikt(c.s, c.p) : 0,
     gor: c => { const v = c.v, sp = rusmedelPlats(c.s, c.p, c.rm!); if (!sp) return false; v.spot = sp; v.dur = SYN.taMin * MIN; v.tool = c.rm!; return set(v, 'rusa', `Tar ${RUSMEDEL[c.rm!].bf} när det är mörkt`); } },
   // en dryck hos den som säljer (steg 14.1.6, kassa.ts): lusten till rus och det kunden vinner på köpet
@@ -1989,17 +1991,31 @@ export const FRITID: readonly FritidRad[] = [
     vikt: c => { if (!c.s.foretag?.length || c.a < ALDER.vuxen || rusAv(c.p) >= RUS.mest || budHindrar(c.s, c.p, 'ingetRus')) return 0; c.kund = erbjudandet(c.s, c.p, 'dryck'); return c.kund ? kvallsVikt(c.s, c.p) * (1 + c.kund.net) : 0; },
     gor: c => !!c.kund && koa(c.s, c.p, c.v, c.kund) },
   // ett framträdande vid scenen eller elden (steg 4.3.2, 10.7.9 och 13.8.8, framtradande.ts): den som vill uppträda kallar
-  { id: 'framtradande', nar: 'natt', kraver: 'en kväll utan framträdande, och att inte skämmas', ger: 'humör åt publiken och färdighet', drar: 'skaldskapet och karisman', akt: ['upptrada'],
+  { id: 'framtradande', nar: 'natt', kraver: 'en kväll utan framträdande, och att inte skämmas', ger: 'humör åt publiken och färdighet', drar: 'skaldskapet och karisman', helst: 'uppträda för de andra', akt: ['upptrada'],
     vikt: c => skams(c.p, c.s.now) ? 0 : framVikt(c.s, c.p),
     gor: c => { const fr = framVal(c.s, c.p); if (!fr) return false; const v = c.v; set(v, fr.act, fr.why); v.spot = fr.spot ?? spotFor(c.s, 'beratta', c.p); v.dur = fr.dur; v.ref = fr.ref; v.tool = fr.tool; return true; } },
   // marknaden (steg 14.1.14, marknad.ts): lusten är vad hen själv vinner på att mötas
-  { id: 'marknad', nar: 'dag', kraver: 'en öppen marknad', ger: 'saker, silver och sällskap', drar: 'det man saknar och det man har över', akt: ['marknad'],
+  { id: 'marknad', nar: 'dag', kraver: 'en öppen marknad', ger: 'saker, silver och sällskap', drar: 'det man saknar och det man har över', helst: 'gå på marknaden', akt: ['marknad'],
     vikt: c => c.a >= ALDER.hjalper ? marknadVikt(c.s, c.p) : 0,
     gor: c => { const m = marknadVal(c.s, c.p); if (!m) return false; const v = c.v; set(v, 'marknad', m.why); v.spot = m.spot; v.dur = m.dur; v.ref = m.ref; return true; } },
-  { id: 'titta', nar: 'dag', kraver: 'en match som pågår', ger: 'humör', drar: 'lugnet', akt: ['titta'],
+  { id: 'titta', nar: 'dag', kraver: 'en match som pågår', ger: 'humör', drar: 'lugnet', helst: 'titta på matcherna', akt: ['titta'],
     vikt: c => tittaVikt(c.s, c.p, c.calm), // att titta på matchen (steg 10.7.16)
     gor: c => { const ti = tittaVal(c.s, c.p); if (!ti) return false; const v = c.v; set(v, 'titta', ti.why); v.spot = ti.spot; v.dur = ti.dur; v.ref = ti.ref; v.tool = ti.tool; return true; } },
 ];
+// det p helst gör på fritiden, ur vanornas timmar (vanor.ts): raden med ordet helst som hen lagt flest timmar på, timmarna och
+// hur stor del det är av timmarna på alla sådana rader. Sömnen räknas inte (steg 16.3.284)
+const sover = (a: Act) => !!(ACTS[a] as ActDef).sover;
+export function favoritFritid(p: Person) {
+  let bast: FritidRad | undefined, tim = 0, tot = 0;
+  for (const r of FRITID) {
+    if (!r.helst) continue;
+    const t = r.akt.reduce((n, a) => n + (sover(a) ? 0 : vana(p, a)), 0);
+    tot += t;
+    if (t > tim) { tim = t; bast = r; }
+  }
+  return bast && { helst: bast.helst!, akt: bast.akt, tim, del: tim / tot };
+}
+favoritKrok.f = favoritFritid;
 const FRITID_DAG = FRITID.filter(f => f.nar !== 'natt'), FRITID_NATT = FRITID.filter(f => f.nar !== 'dag');
 // fritiden på dagen (raden fritid i ARBETEN, u = hur akut byn behöver arbete) och på kvällen (raden kväll): en dragning över
 // vikterna för raderna som gäller; blir den dragna inte av dras igen bland de andra, och blir ingen av vilar man

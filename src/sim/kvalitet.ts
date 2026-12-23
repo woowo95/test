@@ -52,14 +52,14 @@ export const KV = balans('kvalitet', {
   glad: [-0.04, -0.01, 0, 0.03, 0.06, 0.12], // görarens humör av det hen gjort ...
   gladTim: 24, // ... i så många timmar
 });
-// nivåerna: namnet och tanken hos den som gjorde saken. Symbolerna ritas i gränssnittet (kvSvg i ikoner.ts)
+// nivåerna: namnet, orden för arbetet i en mening (beskrivningen av kläderna, steg 16.3.284) och tanken hos den som gjorde saken. Symbolerna ritas i gränssnittet (kvSvg i ikoner.ts)
 export const KVALITET = [
-  { namn: 'Usel', tanke: 'Skäms över sitt usla arbete' },
-  { namn: 'Slarvig', tanke: 'Slarvade med arbetet' },
-  { namn: 'Normal', tanke: '' },
-  { namn: 'Fin', tanke: 'Nöjd med sitt fina arbete' },
-  { namn: 'Mästerverk', tanke: 'Stolt över sitt mästerverk' },
-  { namn: 'Perfekt mästerverk', tanke: 'Gjorde ett perfekt mästerverk' },
+  { namn: 'Usel', arbete: 'ett uselt arbete', tanke: 'Skäms över sitt usla arbete' },
+  { namn: 'Slarvig', arbete: 'ett slarvigt arbete', tanke: 'Slarvade med arbetet' },
+  { namn: 'Normal', arbete: 'ett vanligt arbete', tanke: '' },
+  { namn: 'Fin', arbete: 'ett fint arbete', tanke: 'Nöjd med sitt fina arbete' },
+  { namn: 'Mästerverk', arbete: 'ett mästerverk', tanke: 'Stolt över sitt mästerverk' },
+  { namn: 'Perfekt mästerverk', arbete: 'ett perfekt mästerverk', tanke: 'Gjorde ett perfekt mästerverk' },
 ] as const;
 export const NORMAL = 2, FIN = 3, MASTERVERK = 4, PERFEKT = 5;
 

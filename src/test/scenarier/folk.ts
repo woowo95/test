@@ -2336,6 +2336,7 @@ SCENARIER.merliv = {
     // föräldralös
     const fl = ny('m', 25), fm = ny('k', 60), ff = ny('m', 60);
     fl.mother = fm.id; fl.father = ff.id; fm.died = fl.born + 5 * DAY; ff.died = fl.born + 8 * DAY;
+    const fs = ny('k', 27); fs.mother = fm.id; fs.father = ff.id; // en syster lever, så att han inte är den sista i sin ätt (steg 16.3.284, scenariot beskmer)
     const bfl = besk(fl);
     // bäst i byn och lärare
     const ja = ny('k', 35); ja.skill.jakt = 14;
@@ -2374,6 +2375,65 @@ SCENARIER.merliv = {
       [`räknarna fylls i en vanlig by efter 8 dygn (${liv} personer har något i p.liv)`, liv >= 1],
       [`alla får en hel text (${alla.length})`, alla.every(hel)],
       ['minst två varianter i varje ny mall', nya.every(m => tvaVarianter((SIM.BERATTELSER as Record<string, unknown[]>)[m]))],
+    ];
+  },
+};
+
+SCENARIER.beskmer = {
+  text: 'Steg 16.3.284: beskrivningen säger vad hen helst gör på fritiden (ur vanornas timmar), om hen pratar mer eller mindre än byns andra vuxna (samtalen i relationerna, per dygn i byn), det finaste plagget hen bär och dess kvalitet, och att hen är den sista i sin ätt. Den som inte har något av det får ingen av meningarna',
+  kor: () => {
+    const t = createState(13, START);
+    klockan(t, 12); t.now += 10 * DAY;
+    const hel = (x: string) => !/[{}]|undefined|NaN|  | \.|^\s*$/.test(x) && /[.!]$/.test(x);
+    const ny = (sex: 'm' | 'k', a: number) => { const p = nyInvanare(t, sex, a); for (const k of SIM.STATS) p.pot[k] = 10; for (const k of SIM.SKILLS) p.skill[k] = 0; return p; };
+    // beskrivningen personen får, och delarna den är gjord av
+    const las = (p: Person) => {
+      const delar: string[] = []; SIM.lyssnaPaTexter(m => { if (m.startsWith('del:')) delar.push(m.slice(4)); });
+      try { return { text: SIM.beskrivning(t, p), delar }; } finally { SIM.lyssnaPaTexter(undefined); }
+    };
+    const NYA = /helst|prat|tyst|vargskinn|kaninskinn|arbete|mästerverk|ätt|släkt|i livet/;
+    // sex vuxna som pratat lika mycket med varandra på tio dygn, och en som pratat mer och en som pratat mindre
+    const [vanlig, prat, tyst, fin, strand, d] = [ny('m', 30), ny('k', 30), ny('m', 31), ny('k', 32), ny('m', 33), ny('k', 34)];
+    const sexan = [vanlig, prat, tyst, fin, strand, d], samtal = (a: Person, n: number) => { for (const q of sexan) if (q !== a) getRel(t, a, q).talks = n; };
+    for (const a of sexan) samtal(a, 40);
+    samtal(tyst, 5); samtal(prat, 100); getRel(t, prat, tyst).talks = 5;
+    for (const q of living(t)) if (!sexan.includes(q)) q.left = t.now; // grundarna har flyttat, så att de sex jämförs med varandra
+    // vanorna: många timmar vid stranden, mer sömn och arbete (som inte är fritid), och en vanlig som bara arbetat och sovit
+    for (const [a, h] of [['strand', 12], ['promenad', 4], ['ved', 40], ['sova', 60]] as const) SIM.addHabit(strand, a, 1, h);
+    for (const [a, h] of [['ved', 40], ['sova', 60]] as const) SIM.addHabit(vanlig, a, 1, h);
+    // plaggen: ett fint av vargskinn och ett vanligt av kaninskinn hos den ena, och bara vanliga hos den vanlige
+    const plagg = (p: Person, k: string, q: number) => { const x = SIM.addTool(t, k, p); x.bar = p.id; x.q = q; x.av = p.id; return x; };
+    plagg(fin, 'byxor_kaninskinn', SIM.NORMAL); const rock = plagg(fin, 'rock_vargskinn', SIM.FIN); plagg(vanlig, 'rock_kaninskinn', SIM.NORMAL);
+    const bv = las(vanlig), bp = las(prat), bt = las(tyst), bs = las(strand), bf = las(fin);
+    rock.q = SIM.MASTERVERK; const bm = las(fin); rock.q = SIM.NORMAL; const bn = las(fin); rock.q = SIM.FIN;
+    // den tyste som gillar att prata och den tystlåtna som pratar mycket sägs inte emot sig själva
+    prat.pot.karisma = 3; const bk = las(prat); prat.pot.karisma = 10;
+    // den som nyss flyttat in har få samtal men är inte tyst för det: samtalen räknas per dygn i byn
+    ny('k', 0); const inflytt = ny('m', 30); for (const q of sexan) getRel(t, inflytt, q).talks = 4;
+    const bi = las(inflytt);
+    // ätten: föräldrarna, brodern och barnet är döda
+    const [mor, far, bror, sist, son] = [ny('k', 70), ny('m', 70), ny('m', 40), ny('k', 45), ny('m', 20)];
+    for (const c of [bror, sist]) { c.mother = mor.id; c.father = far.id; } son.mother = sist.id;
+    for (const q of [mor, far, bror]) q.died = t.now - 2 * DAY;
+    const medSon = las(sist); son.died = t.now - DAY;
+    const ensam = las(sist);
+    const barnbarn = ny('m', 1); barnbarn.father = son.id; const medBarnbarn = las(sist);
+    const har = (x: { delar: string[] }, d: string) => x.delar.includes(d), familj = /ätt|närmaste släkt|föräldrar, syskon eller barn/;
+    return [
+      [`den som sitter mest vid stranden (${bs.text})`, har(bs, 'vanor') && /sitta vid stranden/.test(bs.text)],
+      [`den pratsamma (${bp.text})`, har(bp, 'vanor') && /pratsam|pratar mer|pratar så mycket/.test(bp.text)],
+      [`den tyste (${bt.text})`, har(bt, 'vanor') && /tyst|pratar mindre|pratar så lite/.test(bt.text)],
+      [`den tystlåtna som ändå pratar mycket (${bk.text})`, har(bk, 'vanor') && /tystlåten/.test(bk.text) && !/pratsam/.test(bk.text)],
+      [`den som nyss flyttat in är inte tyst av det (${bi.text})`, !har(bi, 'vanor')],
+      [`det finaste plagget och dess kvalitet, inte det vanliga (${bf.text})`, har(bf, 'klader') && /en rock av vargskinn/.test(bf.text) && /ett fint arbete/.test(bf.text) && !/kaninskinn/.test(bf.text)],
+      [`... och ett mästerverk (${bm.text})`, har(bm, 'klader') && /ett mästerverk/.test(bm.text)],
+      ['med bara vanliga plagg sägs inget om kläderna', !har(bn, 'klader') && !/vargskinn/.test(bn.text)],
+      [`den sista i sin ätt (${ensam.text})`, har(ensam, 'familj') && familj.test(ensam.text)],
+      ['... men inte medan sonen lever', !familj.test(medSon.text)],
+      [`... och med ett barnbarn sägs inte att ätten är slut (${medBarnbarn.text})`, familj.test(medBarnbarn.text) && !/den sista|som lever|Ingen annan/.test(medBarnbarn.text)],
+      [`den som inte har något av det får ingen av meningarna (${bv.text})`, !NYA.test(bv.text) && !['vanor', 'klader', 'familj'].some(d => har(bv, d))],
+      ['alla får en hel text', [bv, bp, bt, bs, bf, bm, bn, bk, bi, medSon, ensam, medBarnbarn].every(x => hel(x.text))],
+      ['minst två varianter i varje ny mall', ['besk_vanor', 'besk_klader', 'besk_sistIAtt'].every(m => tvaVarianter((SIM.BERATTELSER as Record<string, unknown[]>)[m]))],
     ];
   },
 };

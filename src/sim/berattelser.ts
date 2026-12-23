@@ -20,14 +20,14 @@
 // hen gjort färdiga i bygg.ts, svält, köld och svår sjukdom i `stepUppvaxt`, svåra skador i `skada`, motgångarna `mg:` +
 // id i motgang.ts, stöld och rån i behov.ts, slagna barn i humor.ts); med `episod` räknas samma slag bara en gång per
 // dygn. Delarna familj, bäst i byn, bedrifter i tal, lärare och lärling, längtan, överlevt, rädsla, arvet, ägodelar,
-// skam och ledaren i `BESK_DELAR`. Scenariot `merliv`. `motivText` och mallen `m_konst` i sakBerattelse. Värdet:
+// skam och ledaren i `BESK_DELAR`. Scenariot `merliv`; vanorna, kläderna och den sista i ätten i `beskmer`. `motivText` och mallen `m_konst` i sakBerattelse. Värdet:
 // `VARDE.konst` i tingVarde (varde.ts); minnet: en död som en sak eller möbel visar glöms `RYKTE.konstGlom` gånger
 // långsammare (glomRykten i rykten.ts). Scenario: `konst` (kultur.ts).
 import { balans } from './balans';
 import { PERSONLOGG, PLOGG, type PersonloggId, type PersonloggSlag, type PersonRad } from './personlogg';
 import { personHand } from './personlogg';
 import { ALDER, KROPP, REL, ageOf, alive, byId, count, isKin, isParent, living, log, namnSlut, relKey, stat, vuxnaOf } from './folk';
-import { ACTS, Act, slagIkon } from './handlingar';
+import { ACTS, Act, type ActDef, slagIkon } from './handlingar';
 import { TAGS } from './seder';
 import { kronika, tre } from './historik';
 export { kronikaBer } from './historik';
@@ -42,13 +42,18 @@ import { type UpplevelseTyp, upplev, upplevelseText } from './uppvaxt';
 import { isLight, kalender } from './tid';
 import { temperature, vaderNu } from './vader';
 import { hash3 } from './slump';
-import { TEXTLYSS, type TextLyssnare, bestamd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, talOrd, heltNamn } from './ord';
+import { TEXTLYSS, type TextLyssnare, bestamd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, sakOrd, talOrd, heltNamn } from './ord';
 export { bestamd, heltNamn, personFalt } from './ord';
 import { isSick, SJUKDOMAR } from './sjukdom';
 import { harTanke } from './tankar';
 import { tamArt } from './tamdjur';
 import { LED, legitimitet } from './styre';
 import { brinnerNara } from './eld';
+import { FIN, KVALITET, kvOf } from './kvalitet';
+import { type Ting } from './agande';
+import { paSig } from './utrustning';
+import { tingVarde } from './varde';
+import { favoritKrok } from './vanor';
 
 // Berättelserna (steg 3.9, "Berättelser" i designdokumentet): texterna om människorna, händelserna och sakerna. Varje
 // text är en mall i registret BERATTELSER med många varianter; varianten väljs ur byns frö, personen och tiden (hash),
@@ -89,6 +94,11 @@ export const BERATT = balans('beratt', {
   aldersSkillnad: 20, // två vänner med så här många års skillnad i ålder (steg 15.1.117)
   langtan: 50, // längtan efter någon med så här mycket romans (rom, 0–100) eller mer, när hen inte har någon partner
   lekNamn: 0.5, // så ofta får den som har samma namnslut som en förälder eller ett barn i livet binamnet Lill- eller Stor- (steg 4.5.4.8)
+  // vanorna (steg 16.3.284): det hen helst gör på fritiden nämns när det tagit minst så här många timmar (vanorna bleknar) ...
+  helstTim: 5,
+  helstDel: 0.4, // ... och så här stor del av timmarna på det man gör för att man tycker om det
+  pratsam: 1.5, // hen är pratsam med så här många gånger fler samtal per dygn än den mittersta av byns andra vuxna ...
+  tyst: 0.5, // ... och tyst med den här delen eller mindre
   // mästerverken och de usla sakerna (steg 3.9.4)
   glad: 0.7, // göraren var glad med humöret så här högt ...
   ledsen: 0.35, // ... och nedstämd så här lågt
@@ -644,6 +654,37 @@ const MDEF = {
     '{namn} föddes {iarstid} år {ar}, som det första barnet i byn.',
     'Med {namn} började det: {hen} var den första som föddes här.',
     'Alla som föddes i byn efter {honom} kom senare, för {namn} var först.',
+  ],
+  // den sista i ätten (steg 16.3.284): varken föräldrar, syskon eller barn lever. slaktKvar = någon längre ut i släkten lever
+  besk_sistIAtt: [
+    '{Hen} har varken föräldrar, syskon eller barn i livet.',
+    'Alla i {hans} närmaste släkt är döda.',
+    { t: '{Hen} är den sista i sin ätt.', om: f => !f.slaktKvar },
+    { t: 'Av {hans} ätt är det bara {namn} som lever.', om: f => !f.slaktKvar },
+    { t: 'Ingen annan i {hans} ätt finns kvar i livet.', om: f => !f.slaktKvar },
+  ],
+  // vanorna (steg 16.3.284): {helst} = det hen helst gör på fritiden ('sitta vid stranden'), {prat} = 'pratar mer med de andra än de
+  // flesta i byn', {bind} = men när det ena talar emot det andra
+  besk_vanor: [
+    { t: 'På fritiden vill {hen} helst {helst}.', om: f => !!f.helst && !f.prat },
+    { t: 'Helst av allt vill {hen} {helst}.', om: f => !!f.helst && !f.prat },
+    { t: 'När {hen} är ledig vill {hen} helst {helst}.', om: f => !!f.helst && !f.prat && !f.ung },
+    { t: '{Hen} vill helst {helst} när arbetet är gjort.', om: f => !!f.helst && !f.prat && !f.ung },
+    { t: '{Hen} vill helst {helst} när {hen} är ledig, {vbind} {hen} {prat}.', om: f => !!f.helst && !!f.prat },
+    { t: '{Hen} {prat}, {vbind} på fritiden vill {hen} helst {helst}.', om: f => !!f.helst && !!f.prat },
+    { t: '{Hen} {prat}.', om: f => !f.helst && !!f.prat },
+    { t: '{Hen} är pratsam och har sällan svårt att hitta någon att prata med.', om: f => !f.helst && f.pratsam === true && !f.dragMot },
+    { t: '{Hen} är tyst av sig och pratar sällan i onödan.', om: f => !f.helst && f.tyst === true && !f.dragMot },
+    { t: 'Få i byn pratar så mycket med de andra som {namn}.', om: f => !f.helst && f.pratsam === true },
+    { t: 'Få i byn pratar så lite med de andra som {namn}.', om: f => !f.helst && f.tyst === true },
+  ],
+  // kläderna (steg 16.3.284): {plagg} = det finaste plagget hen bär ('en rock av vargskinn'), {arbete} = dess kvalitet
+  besk_klader: [
+    'Det finaste {hen} har på sig är {plagg}, {arbete}.',
+    '{Hen} bär {plagg}, och det är {arbete}.',
+    'Bland {hans} kläder finns {plagg}, {arbete}.',
+    { t: '{Hen} bär {plagg}, {arbete} som {gorare} har gjort.', om: f => !!f.gorare },
+    { t: '{Hen} har själv gjort {plagg} som {hen} bär, och det är {arbete}.', om: f => f.egetPlagg === true },
   ],
   // {vem} = föräldern som grundade byn, {fo} = 'mor' eller 'far', {barnord} = 'dotter' eller 'son'
   besk_grundarbarn: [
@@ -3550,6 +3591,20 @@ export const BESK_DELAR: BeskDel[] = [
     Object.assign(b.f, { vadTecken: INTRYCK[r.k].tecken, arv: arvAndel(b.s) > 0, vemDod: r.q.died !== undefined, foOrd: r.q.sex === 'k' ? 'mor' : 'far', vemHonom: honom(r.q) }); // steg 15.1.114
     return mening(b, 'besk_foralder', 26);
   } },
+  // vanorna och kläderna (steg 16.3.284)
+  { id: 'vanor', vikt: b => { const v = vanorna(b.s, b.p); return v.helst && v.prat ? 0.45 : v.helst || v.prat ? 0.4 : 0; }, text: b => {
+    const v = vanorna(b.s, b.p), pratsam = v.prat === 'mer', mot = v.prat && DRAG.karisma[pratsam ? 1 : 0]; // draget som säger tvärtemot
+    const dragMot = !!mot && (b.f.drag1 === mot || b.f.drag2 === mot);
+    Object.assign(b.f, { helst: v.helst?.helst, pratsam, tyst: v.prat === 'mindre', dragMot,
+      prat: v.prat && `pratar ${v.prat} med de andra än de flesta i byn${dragMot ? `, fast ${b.f.hen} är ${mot}` : ''}`,
+      vbind: !pratsam && v.helst?.akt.some(a => (ACTS[a] as ActDef).tilltal) ? 'men' : 'och' });
+    return mening(b, 'besk_vanor', 46);
+  } },
+  { id: 'klader', vikt: b => { const t = finastePlagg(b.s, b.p); return t ? 0.4 + 0.1 * (kvOf(t) - FIN) : 0; }, text: b => {
+    const t = finastePlagg(b.s, b.p)!, [art, ord] = sakOrd(t.k);
+    Object.assign(b.f, { plagg: t.ber?.namn ? `${t.ber.namn}, ${art} ${ord}` : `${art} ${ord}`, arbete: KVALITET[kvOf(t)].arbete, egetPlagg: t.av === b.p.id, gorare: t.av !== undefined && t.av !== b.p.id ? byId(b.s, t.av)?.name : undefined });
+    return mening(b, 'besk_klader', 47);
+  } },
   // hur hen bor (steg 10.2.52): i utkanten, mitt emot verkstaden, länge i sitt hus
   { id: 'utkant', vikt: b => borUtkant(b.s, b.p) ? 0.35 : 0, text: b => mening(b, 'besk_utkant', 32) },
   { id: 'verkstad', vikt: b => borVidVerkstad(b.s, b.p) ? 0.3 : 0, text: b => mening(b, 'besk_verkstad', 33) },
@@ -3590,10 +3645,47 @@ export const BESK_DELAR: BeskDel[] = [
     return mening(b, u.a < 1 ? 'besk_minneSpad' : 'besk_minne', 5);
   } },
 ];
+// vanorna (steg 16.3.284): raden i FRITID som hen lagt flest timmar på, när den sticker ut, och om hen pratar mer eller mindre
+// än byns andra vuxna. Samtalen räknas per dygn hen levt i byn, så att den som är gammal eller varit med länge inte blir pratsam av det
+function vanorna(s: State, p: Person) {
+  if (!alive(p)) return {};
+  const fav = favoritKrok.f(p), helst = fav && fav.tim >= BERATT.helstTim && fav.del >= BERATT.helstDel ? fav : undefined;
+  return { helst, prat: pratar(s, p) };
+}
+function pratar(s: State, p: Person): 'mer' | 'mindre' | undefined {
+  const vuxna = living(s).filter(q => q !== p && ageOf(q, s.now) >= ALDER.vuxen);
+  if (ageOf(p, s.now) < ALDER.vuxen || vuxna.length < BERATT.minVuxna) return undefined;
+  const v = samtalPerDygn(s, p), l = vuxna.map(q => samtalPerDygn(s, q)).sort((a, b) => a - b), mitt = l[Math.floor(l.length / 2)]!;
+  return !(mitt > 0) ? undefined : v >= BERATT.pratsam * mitt ? 'mer' : v <= BERATT.tyst * mitt ? 'mindre' : undefined;
+}
+// samtalen i p:s relationer per dygn i byn (minst ett dygn). När den som flyttat in kom sparas inte, men id:n delas ut i tur och
+// ordning, så hen kom inte förrän alla med ett lägre id var födda
+function samtalPerDygn(s: State, p: Person) {
+  let n = 0, kom = Math.max(p.born, s.founded);
+  for (const q of s.people) {
+    if (q === p) continue;
+    n += s.rels[relKey(p.id, q.id)]?.talks ?? 0;
+    if (!q.gast && q.id < p.id) kom = Math.max(kom, q.born);
+  }
+  return n / Math.max(1, (s.now - kom) / DAY);
+}
+// det finaste plagget p bär (steg 16.3.284), bäst kvalitet och sedan det mest värda, när det är minst fint arbete
+function finastePlagg(s: State, p: Person): Ting | undefined {
+  if (!alive(p)) return undefined;
+  const t = paSig(s, p).sort((a, b) => kvOf(b) - kvOf(a) || tingVarde(b) - tingVarde(a) || a.id - b.id)[0];
+  return t && kvOf(t) >= FIN ? t : undefined;
+}
 // mer ur livet (steg 3.9.8). Familjen: [mallen, vikten, fyllningen], den som sticker ut mest
 function familj(s: State, p: Person): [MallId, number, Fyllning] | undefined {
   const alla = s.people.filter(c => c.mother === p.id || c.father === p.id), barn = alla.length, fo = p.sex === 'k' ? 'mor' : 'far';
   const levandeN = alla.filter(alive).length; // barnen räknas med de döda; allaLever, levande och dodaBarn säger hur många som lever (steg 15.1.114)
+  // den sista i ätten (steg 16.3.284): hen hade föräldrar, syskon eller barn som byn vet om, och ingen av dem lever
+  const nara = alive(p) ? s.people.filter(q => q !== p && isKin(p, q)) : [];
+  if (nara.length && nara.every(q => q.died !== undefined)) {
+    // någon längre ut i släkten (barnbarn, syskonbarn); den andra föräldern till hens barn hör till en annan ätt
+    const slaktKvar = s.people.some(q => q !== p && q.died === undefined && nara.some(n => isKin(n, q) && !(isParent(p, n) && isParent(q, n))));
+    return ['besk_sistIAtt', 0.7, { slaktKvar }];
+  }
   if (barn >= BERATT.mangaBarn && !titlar(p).some(x => x.startsWith('Mor till'))) return ['besk_barn', 0.7, { foralder: fo, vad: `${talOrd(barn)} barn`, allaLever: levandeN === barn, dodaBarn: barn - levandeN, levandeN, levande: heltOrd(levandeN) }];
   const mor = byId(s, p.mother ?? -1), far = byId(s, p.father ?? -1), vuxen = p.born + ALDER.vuxen * 24 * HOUR;
   if (mor && far && mor.died !== undefined && far.died !== undefined && Math.max(mor.died, far.died) < vuxen) return ['besk_foraldralos', 0.65, { vidFor: Math.floor((Math.max(mor.died, far.died) - p.born) / DAY) }];
