@@ -9,8 +9,6 @@ import type { KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
 import { newPerson, nyPerson, relKey } from './folk';
-import { freeNear } from './byggnad';
-import { eldPlats } from './karta';
 import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 
@@ -38,17 +36,14 @@ export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; 
 }
 // byggaren: de fasta först, så att folket fylls på runt dem (byggFolk i vackt.ts)
 export function byggFasta(b: State, r: VarldRad) {
-  const f0 = eldPlats(b);
   for (const q of fastaI(r, b.now).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
-    let p: Person;
+    // en ny person dras alltid, också för den som har sin person sparad: då tar byn lika många slumptal vid varje väckning, och
+    // resten av folket får samma namn, anlag och kemi som förra gången (steg 16.3.453)
+    let p = newPerson(b, q.kon, q.fodd ?? b.now - VACKTFASTA.alder * DAY);
     if (q.kp?.kropp) {
-      p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: b.nextId++, x: f0.x, y: f0.y } as Person);
+      p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: p.id, x: p.x, y: p.y } as Person);
       p.mother = undefined; p.father = undefined; p.partner = undefined; // släkten finns i den andra byn
-      const at = freeNear(b, f0.x + 1, f0.y + 1); p.x = at.x; p.y = at.y;
-    } else {
-      p = newPerson(b, q.kon, q.fodd ?? b.now - VACKTFASTA.alder * DAY);
-      p.name = q.namn;
-    }
+    } else p.name = q.namn;
     const eg = q.fp && fastEgenskaper(q.fp); // en fast person med nyckel har alltid egenskaperna ur den, också den som kommer med hela sin person
     if (eg) p.pot = { ...eg };
     p.fastRoll = q.roll;

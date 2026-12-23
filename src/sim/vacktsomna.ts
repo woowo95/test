@@ -3,13 +3,13 @@
 // raden (r.vaken), medan det världen gör mot byn (anfall, handel, gåvor) fortsätter att ändra raden. När byn somnar läggs det
 // byn själv ändrat sedan den byggts (talen i byn nu mot talen när den var byggd, lasRad) till raden, så att båda delarna finns kvar, och
 // teknikerna någon i byn kan blir radens. Tillgången per varugrupp räknas om ur rikedomen (radVaror). Sist sparas en minnesbild:
-// husen med väggarna, gravarna, de heliga platserna, lagerplatserna, fälten och hagarna. Vid nästa väckning byggs husen ur minnesbilden
-// först, på samma platser, och resten av det som fanns ligger kvar (återbygget, steg 11.13.22); resten byggs på nytt ur raden som vanligt (BYGGARE i vackt.ts)
+// husen med väggarna, de gemensamma stationerna, gravarna, de heliga platserna, lagerplatserna, fälten och hagarna. Vid nästa väckning byggs husen och
+// stationerna ur minnesbilden först, på samma platser, och resten av det som fanns ligger kvar (återbygget, steg 11.13.22); resten byggs på nytt ur raden som vanligt (BYGGARE i vackt.ts)
 import type { Fn } from './byggnader';
 import type { GravStil } from './kvarlevor';
 import type { HeligSlag } from './kult';
 import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from './byggnad';
-import { count } from './folk';
+import { byId, count } from './folk';
 import { lasRad, radNr, RADTAL_IDS } from './radtal';
 import { State, useMap } from './typer';
 import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
@@ -18,18 +18,21 @@ import { changed, fastZon } from './lager';
 import { groundOf } from './mark';
 import { nyaFasta } from './vacktfasta';
 
+// en gemensam station som står färdig (steg 16.3.453): platsen och vridningen, om den står inne, delarnas platser och kvaliteten
+export interface MinnesStation { k: string; x: number; y: number; rot?: 1; inne?: 1; delar?: { x: number; y: number; rot?: 1 }[]; q?: number }
 export interface VacktMinne {
   t: number;
   hus: { fn?: string; namn: string; x: number; y: number; w: number; h: number; rek?: Rek[]; rumFn?: Record<string, string>; vaggar: [number, number, string, string?][] }[]; // väggarna: x, y, material och dörren
+  stationer?: MinnesStation[]; // saknas i ett minne från före steg 16.3.453: då ställs alla ut som nya
   gravar: { x: number; y: number; t: number; namn: string; stil: GravStil }[];
   heliga: { x: number; y: number; k: HeligSlag; t: number; om: string }[];
   lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap' | 'utlager'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
-  falt?: { x: number; y: number; w: number; dir: number; n: number }[]; // fälten, utan ägare och gröda
+  falt?: { x: number; y: number; w: number; dir: number; n: number; agare?: string }[]; // fälten med ägarens namn, utan gröda (ett minne från före steg 16.3.453 saknar namnet)
   hagar?: { x: number; y: number; w: number; h: number }[];
   eld?: { x: number; y: number }; // elden, om den flyttats från där kartan lade den
 }
 // minnesbilden ur byn: de färdiga husen (en utbyggnad som inte är klar är inget färdigt hus: bara husets egna väggar minns), gravarna och de heliga platserna som inte vanhelgats
-export function minnesbild(b: State): VacktMinne {
+export function minnesbild(b: State, stationer: MinnesStation[]): VacktMinne {
   const delar = bitsOf(b);
   return {
     t: b.now,
@@ -37,14 +40,17 @@ export function minnesbild(b: State): VacktMinne {
       ...(h.fn ? { fn: h.fn } : {}), namn: h.namn, x: h.x, y: h.y, w: h.w, h: h.h, rek: h.rek.map(r => ({ ...r })), ...(h.rumFn ? { rumFn: { ...h.rumFn } } : {}),
       vaggar: delar.filter(q => q.hus === h.id && iHusRek(h, q.x, q.y)).map(q => (q.dorr ? [q.x, q.y, q.m, q.dorr] : [q.x, q.y, q.m]) as [number, number, string, string?]),
     })),
+    stationer,
     gravar: (b.gravar ?? []).map(g => ({ x: g.x, y: g.y, t: g.t, namn: g.namn, stil: g.stil })),
     heliga: (b.heliga ?? []).filter(q => !q.skandad).map(q => ({ x: q.x, y: q.y, k: q.k, t: q.t, om: q.om })),
     lager: (b.lagren ?? []).filter(z => !fastZon(z)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, ...(z.namn ? { namn: z.namn } : {}), ...(z.slag ? { slag: z.slag } : {}), ...(z.prio !== undefined ? { prio: z.prio } : {}) })),
-    falt: faltOf(b).map(f => ({ x: f.x, y: f.y, w: f.w, dir: f.dir, n: f.n })),
+    falt: faltOf(b).map(f => { const p = byId(b, f.agare); return { x: f.x, y: f.y, w: f.w, dir: f.dir, n: f.n, ...(p ? { agare: p.name } : {}) }; }),
     hagar: hagarOf(b).map(h => ({ x: h.x, y: h.y, w: h.w, h: h.h })),
     ...(b.fire.at ? { eld: { ...b.fire.at } } : {}),
   };
 }
+// de gemensamma stationerna som står i byn (staende i vackt.ts, som sätter kroken)
+export const stationsKrok: { staende: (b: State) => MinnesStation[] } = { staende: () => [] };
 // byn somnar: det byn ändrat läggs till raden, och minnesbilden sparas
 export function somna(s: State, b: State) {
   const vl = s.varld, r = vl && b.vackt !== undefined ? radNr(vl, b.vackt) : undefined;
@@ -58,15 +64,15 @@ export function somna(s: State, b: State) {
   if (nya.length) r.tek = [...r.tek, ...nya]; // en ny array, som radKunskap (rad.ts): utrustningen minns per array (utrMinne i radanfall.ts, steg 16.1.58)
   delete r.varor; delete r.hus; // tillgången räknas om ur rikedomen (radVaror i priser.ts)
   nyaFasta(b, r); // de besökarna mött blir fasta (steg 11.13.14)
-  r.minne = minnesbild(b);
+  r.minne = minnesbild(b, stationsKrok.staende(b));
   r.t = b.now;
   delete r.vaken;
   useMap(s);
   count(s, 'vackt_somnade');
 }
-// minnesbilden byggs: husen på sina platser med sina väggar, färdiga (byggFardigt), och gravarna och de heliga platserna.
+// minnesbilden byggs: husen på sina platser med sina väggar, färdiga (byggFardigt), sedan stationerna (stallMinnets i vackt.ts), och gravarna och de heliga platserna.
 // Ett hus där något redan står byggs inte
-export function byggMinne(b: State, m: VacktMinne | undefined, fardigt: (b: State, h: Hus) => void) {
+export function byggMinne(b: State, m: VacktMinne | undefined, fardigt: (b: State, h: Hus) => void, stall: (b: State, l: MinnesStation[]) => void) {
   if (!m) return;
   if (m.eld) b.fire.at = { ...m.eld }; // elden står där den stod förra gången, före husen som byggs runt den
   for (const q of m.hus) {
@@ -78,6 +84,7 @@ export function byggMinne(b: State, m: VacktMinne | undefined, fardigt: (b: Stat
     for (const [x, y, mt, dorr] of q.vaggar) nyBit(b, x, y, mt, h.id, dorr ? { dorr } : undefined);
     fardigt(b, h);
   }
+  stall(b, m.stationer ?? []);
   for (const g of m.gravar) (b.gravar ??= []).push({ ...g, vem: 0 }); // (ingen i byn: vem 0 är ingen person)
   for (const q of m.heliga) (b.heliga ??= []).push({ ...q, tro: -1 }); // trons plats får sin tro när tron byggs (steg 11.13.19)
   // återbygget (steg 11.13.22): lagerplatserna, fälten och hagarna där de låg. Fälten står utan ägare (agare 0) och utan gröda, så
