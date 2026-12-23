@@ -1034,7 +1034,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   // Förlikning – Fejd låses upp första gången en konflikt avgörs med våld (steg 8.3.5)
   if (!s.styre!.oppna.includes('fejd') && ((s.stat?.strid_skada ?? 0) + (s.stat?.strid_doda ?? 0) + (s.stat?.drap ?? 0) > 0)) oppnaSed(s, 'fejd');
   // de andra skalorna låses upp när det de styr finns i byn (steg 8.4.11–8.4.13)
-  if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarstrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
+  if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarStrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
   if (!s.styre!.oppna.includes('natur') && (s.fallda ?? 0) > 0) oppnaSed(s, 'natur');
   if (!s.styre!.oppna.includes('rus') && ((s.stat?.rus_flugsvamp ?? 0) + (s.stat?.rus_bolmort ?? 0)) > 0) oppnaSed(s, 'rus'); // det första rusmedlet (steg 15.6.5)
   s.styre!.lyder = byLyder(s); // hur väl byn lyder påbuden (Påbud som säger inte, steg 15.4.3)

@@ -11809,3 +11809,63 @@ SCENARIER.vacktledarbyte = {
     return ut;
   },
 };
+
+SCENARIER.krigssed = {
+  text: 'Steg 16.3.435: seden Krig låses upp också av strider mot rövare (stepStyre i styre.ts läser räknaren rovarStrid). En by med ledare som slåss mot rövare och aldrig mot vargar får seden öppnad när styret räknas efter striden, och samma by utan rövare får den inte. Seden börjar där byn redan lutar och verkar: en stridslysten by vill mer ut mot nästa gäng än när seden var låst, och en fredlig by mindre. De andra räknarna som öppnar seder finns: striden med vapen och dråpet öppnar Fejd, vargstriden Krig, det fällda trädet Natur och varje rusmedel Rus',
+  kor: () => {
+    const ut: [string, boolean][] = [], oppen = (s: SIM.State, k: SIM.Sed) => SIM.sedOppen(s, k);
+    // en by med ledare, som valet ger när någon kan ledarskap
+    const by = (lut?: Partial<Record<SIM.Stat, number>>) => {
+      const s = SIM.createState(6, START); klockan(s);
+      while (vuxna(s).length < SIM.LED.vuxna) nyInvanare(s, vuxna(s).length % 2 ? 'm' : 'k', 25);
+      for (const p of living(s)) { if (lut) Object.assign(p.pot, lut); (p.tek ??= {}).ledarskap = 1; }
+      styreTimme(s);
+      return s;
+    };
+    const vilja = (s: SIM.State) => { const v = vuxna(s).map(p => SIM.rovarVilja(s, p)).filter(Number.isFinite); return v.reduce((a, b) => a + b, 0) / v.length; };
+    // byn i spelets egna steg: gänget anfaller, byborna väljer själva, och tiden går tills styret räknats efter striden
+    const spela = (rovare: boolean, lut: Partial<Record<SIM.Stat, number>>) => {
+      const s = by(lut), z = SIM.zoneOf(s)!, fore = oppen(s, 'krig'), led = SIM.ledareOf(s)?.name;
+      if (rovare) rovarGang(s, 3, { x: z.x + z.w / 2 + 9, y: z.y + z.h / 2 }, { anfaller: true });
+      korTills(s, () => (s.stat?.rovarStrid ?? 0) > 0, 3600);
+      korTills(s, () => false, 2 * HOUR / 1000);
+      return { s, fore, led, rov: s.stat?.rovarStrid ?? 0, varg: s.stat?.vargstrid ?? 0, krig: s.seder.v.krig ?? 0 };
+    };
+    const vild = { mod: 18, aggression: 18, empati: 3 }, mild = { mod: 12, aggression: 3, empati: 18 };
+    for (const [namn, lut, sida] of [['stridslysten', vild, 1], ['fredlig', mild, -1]] as const) {
+      const med = spela(true, lut), utan = spela(false, lut);
+      ut.push([`en ${namn} by (${med.led} leder) slogs ${med.rov} gång mot rövare och ${med.varg} mot vargar: Krig var ${med.fore ? 'öppen' : 'låst'} och är ${oppen(med.s, 'krig') ? 'öppen' : 'låst'}`, !!med.led && med.rov > 0 && !med.varg && !med.fore && oppen(med.s, 'krig')]);
+      ut.push([`samma by utan rövare har Krig ${oppen(utan.s, 'krig') ? 'öppen' : 'låst'}`, !!utan.led && !utan.rov && !utan.varg && !oppen(utan.s, 'krig')]);
+      // samma by som om seden aldrig öppnats
+      const last = SIM.cloneState(med.s); last.seder.v.krig = utan.s.seder.v.krig;
+      const a = vilja(med.s), b = vilja(last);
+      ut.push([`seden börjar där byn lutar (${med.krig.toFixed(2)}) och viljan att gå mot nästa gäng är ${a.toFixed(2)} mot ${b.toFixed(2)} när seden var låst`, med.krig * sida > 0 && (a - b) * sida > 0]);
+    }
+    // de andra räknarna: det som händer på riktigt i byn öppnar seden vid styrets nästa timme
+    const prov = (namn: string, k: SIM.Sed, gor: (s: SIM.State, v: SIM.Person[]) => void, raknare: () => string[]) => {
+      const s = by(), fore = oppen(s, k);
+      gor(s, vuxna(s));
+      const n = raknare().map(r => `${r} ${s.stat?.[r] ?? 0}`);
+      styreTimme(s);
+      ut.push([`${namn}${n.length ? ` (${n.join(', ')})` : ''} öppnar ${k}`, !fore && oppen(s, k) && raknare().every(r => (s.stat?.[r] ?? 0) > 0)]);
+    };
+    const slass = (avsikt: SIM.Avsikt) => (s: SIM.State, v: SIM.Person[]) => { SIM.kartStridBorja(s, avsikt, [[v[0]!], [v[1]!]], 'på prov'); };
+    prov('en strid med vapen', 'fejd', slass('skada'), () => ['strid_skada']);
+    prov('en strid på liv och död', 'fejd', slass('doda'), () => ['strid_doda']);
+    prov('ett dråp', 'fejd', (s, v) => {
+      // den ena är svårt skadad när striden börjar, och den andra har en yxa och slår ihjäl hen
+      v[1]!.blod = 0.5; SIM.addTool(s, 'flintyxa', v[0]!);
+      Object.assign(v[1]!, SIM.freeNear(s, v[0]!.x + 1, v[0]!.y));
+      slass('doda')(s, v); const g = SIM.kartStrider(s)[0]!;
+      for (let i = 0; i < 1200 && !g.st.slut; i++) { s.now += 1000; SIM.kartStridSteg(s, 1); }
+      delete s.stat!.strid_doda; // bara dråpet räknas
+    }, () => ['drap']);
+    prov('en strid mot vargar', 'krig', (s, v) => {
+      const p = v[0]!, f: SIM.Vargflock = { id: 1, vargar: [10_000_008], x: p.x + 3, y: p.y, mx: p.x, my: p.y, gar: s.now + 48 * HOUR, hunger: 0.5, gor: 'stryker' }; s.vargar = [f];
+      SIM.vargStrid(s, f, v, 'doda', 'på prov'); slutStrider(s);
+    }, () => ['vargstrid']);
+    prov('ett fällt träd', 'natur', (s, v) => { const i = SIM.groundOf(s).trees.findIndex((_, j) => SIM.isForest(s, j)); SIM.fellTree(s, v[0]!, i % SIM.W, Math.floor(i / SIM.W)); }, () => []);
+    for (const id of SIM.RUSMEDEL_IDS) prov(`rusmedlet ${id}`, 'rus', (s, v) => { SIM.rusDos(s, v[0]!, id, 0.1); }, () => [`rus_${id}`]);
+    return ut;
+  },
+};
