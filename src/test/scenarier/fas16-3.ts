@@ -6519,6 +6519,35 @@ SCENARIER.festbud = {
   },
 };
 
+SCENARIER.dragundan = {
+  text: 'Steg 16.3.184: den som drar sig undan från rövarna före första slaget är inte med längre. Rövaren börjar inte en ny strid mot hen gång på gång, och byn minns inte hen som en som stod kvar och slogs. Den som är stark nog och slåss minns man så',
+  kor: () => {
+    const prov = (pot: Partial<SIM.Person['pot']>, rov: Partial<SIM.Person['pot']>, antal: number) => {
+      const s = SIM.createState(1, START); klockan(s, 10);
+      const p = nyInvanare(s, 'k', 30); for (const x of SIM.living(s)) if (x !== p) x.died = s.now; // ingen vän hör ropet
+      const e = SIM.eldPlats(s); Object.assign(p, SIM.freeNear(s, e.x + 3, e.y)); Object.assign(p.pot, pot); p.task = undefined;
+      const f = rovarGang(s, antal, SIM.freeNear(s, p.x + 2, p.y), { anfaller: true }); f.sedd = s.now;
+      for (const r of SIM.rovarna(s, f)) Object.assign(r.pot, rov);
+      p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: antal, led: 0, varnat: 1, om: [f.id] } }; s.now += 60 * SIM.SEC; // hen vet om dem och blir inte överraskad
+      const g0 = SIM.kartStridBorja(s, 'skada', [[p], SIM.rovarna(s, f)], 'rövare i byn', { typ: 'rovare', egen: true, flock: f.id });
+      let forsvarade = 0; const krok = SIM.handelseKrok.f;
+      SIM.handelseKrok.f = (s1, q, h, o) => { if (s1 === s && q === p && h === 'forsvarade') forsvarade++; krok?.(s1, q, h, o); };
+      
+      try { for (let i = 0; i < 600 && SIM.alive(p); i++) SIM.step(s, 1); }
+      finally { SIM.handelseKrok.f = krok; }
+      // striderna numreras i tur och ordning: hur många som börjat efter den första
+      return { nya: (s.kartStridNr ?? g0.id) - g0.id, drog: g0.st.logg.some(r => r.h === 'avstar'), forsvarade };
+    };
+    const svag = prov({ styrka: 2, mod: 6 }, { styrka: 16, mod: 14, aggression: 18 }, 3), stark = prov({ styrka: 19, mod: 19, uthallighet: 18, smidighet: 16 }, { styrka: 3, mod: 5, aggression: 18 }, 1);
+    return [
+      [`en svag och ensam drar sig undan (${svag.drog ? 'ja' : 'nej'})`, svag.drog],
+      [`rövarna börjar inte om striden mot hen (${svag.nya} nya strider på tio minuter)`, svag.nya <= 2],
+      [`hen minns inte som en som stod kvar och slogs (${svag.forsvarade} gånger)`, svag.forsvarade === 0],
+      [`den starka som slåss minns man så (${stark.forsvarade} gånger)`, stark.forsvarade >= 1],
+    ];
+  },
+};
+
 SCENARIER.forlossningkropp = {
   lang: true,
   text: 'Steg 16.3.307: förlossningen märks på kroppen. Förloppet tar sin andel av moderns hälsa och ork och av barnets hälsa (kolumnerna morHalsa, morOrk och barnHalsa i FORLOPP). Samma mödrar i samma by föder en gång lätt (vanlig) och en gång svårt (barnet låg fel): efter den svåra har de lägre hälsa och ork och vilar mer de närmaste tolv timmarna (ett halvt dygn i spelet), utan någon fast tid i sängen, och efter ett halvt dygn är de nära som vanligt igen. Ett för tidigt fött barn har lägre hälsa än ett som föds efter en vanlig förlossning',
