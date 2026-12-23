@@ -35,7 +35,7 @@ import { brandHetta, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './bra
 import { foodDays, foodDaysAll } from './ekonomi';
 import { ACTS, WORK, redskapTal, usesTool, vaken } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
-import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
+import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen } from './folk';
 import { RELT, bredvidVikt } from './relationer';
 import { onskan } from './naring';
@@ -1223,7 +1223,14 @@ const snartFull = (s: State, m: Mjarde) => timTillFull(s, m) < VAL.vittjaTim;
 // den närmaste fällan med fångst som ingen annan är på väg till
 const mjardeAttTa = (s: State, p: Person, ok: (q: Mjarde) => boolean = () => true) => kanVittja(s).filter(q => ok(q) && !upptagen(s, p, 'vittja', q.id)).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0];
 // den som väljer om medan hen bär en möbel (nöden, svimningen) ställer ner den först, som när hen avbryts (steg 16.1.159)
-export function chooseTask(s: State, p: Person) { if (p.task?.station) avbryt(s, p); iHelaForradet(() => valjTask(s, p)); } // valet ser hela förrådet (steg 11.1.74)
+export function chooseTask(s: State, p: Person) { // valet ser hela förrådet (steg 11.1.74)
+  const fore = p.task;
+  if (p.task?.station) avbryt(s, p);
+  iHelaForradet(() => valjTask(s, p));
+  valVakt.lyss?.(s, p, fore);
+}
+// testerna kan lyssna på varje val (scenariot nattved). fore = uppgiften hen hade innan
+export const valVakt: { lyss?: (s: State, p: Person, fore: Task | undefined) => void } = {};
 function valjTask(s: State, p: Person) {
   if (fangeVal(s, p)) return; // den som sitter i fängelset (steg 11.12.1, fangelse.ts)
   if (p.svimmat) { p.task = { act: 'medvetslos', phase: 'do', tx: p.x, ty: p.y, until: s.now + 30 * MIN, carry: 0, dark: false, why: 'Har svimmat' }; return; } // kan inte göra något (steg 8.2.6)
@@ -1695,7 +1702,7 @@ function building(s: State, p: Person, v: Val, job: NonNullable<ReturnType<typeo
 // Flinta och stenar till elden letas när byn saknar dem: raden leta väger mot maten, som väger mer ju hungrigare byn är (steg 2.12.3)
 // flintan under sin buffert i FORRADSMAL (minst TROSKEL.flintaMinsta), stenarna under sin eller till eldringen (steg 6.2.14)
 // den utbrunna lägereld där kolet kan hämtas (den första först, steg 4.5.6.8), för den som är gammal nog
-const kolEld = (c: Ctx) => c.a >= ALDER.ansvar ? eldarOf(c.s).find(e => (e.ash ?? 0) >= 1 && !e.lit && !emberOn(c.s, e) && (e.want ?? 0) < TROSKEL.kolEld) : undefined;
+const kolEld = (c: Ctx) => c.a >= ALDER.ansvar ? eldarOf(c.s).find(e => (e.ash ?? 0) >= 1 && !e.lit && !emberOn(c.s, e) && onskanPa(c.s, c.p, e).v < TROSKEL.kolEld) : undefined;
 // arbetet med redskap: flinta letas vid stenarna, yxan fäller träd, korgen och spjutet görs först om de saknas.
 // fara: farorna från day(), leta: letar det vid stenarna hela passet (raden leta, värmen eller ett projekt som saknar flinta, steg 6.1.17)
 function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: Faror, leta?: LetaSak) {
