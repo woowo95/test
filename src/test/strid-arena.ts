@@ -24,10 +24,11 @@ export const ARENOR: [string, SIM.Uppstallning][] = [
 ];
 export function arenan(n: number) {
   for (const [namn, uu] of ARENOR) {
-    const t: number[] = [], v = [0, 0, 0], f: Record<string, number> = {}, slut: Record<string, number>[] = [{}, {}], antal = [0, 0];
+    const t: number[] = [], v = [0, 0, 0], f: Record<string, number> = {}, slut: Record<string, number>[] = [{}, {}], antal = [0, 0]; let huggna = 0; // striderna med ett olyckshugg (steg 16.3.367)
     for (let i = 0; i < n; i++) {
       const st = SIM.stridTillSlut(SIM.nyStrid(uu, 7919 * (i + 1)));
       t.push(st.slut!.t); v[st.slut!.vinnare < 0 ? 2 : st.slut!.vinnare]++;
+      if (st.logg.some(x => x.h === 'hugg')) huggna++;
       for (const x of st.logg) if (x.sl && !x.kast) f[x.h] = (f[x.h] ?? 0) + 1;
       for (const k of st.kampar) {
         antal[k.sida]++;
@@ -39,7 +40,7 @@ export function arenan(n: number) {
     t.sort((a, b) => a - b);
     const tot = Object.values(f).reduce((a, b) => a + b, 0) || 1, p = (x: number) => `${Math.round(100 * x / tot)} %`;
     const per = (sd: 0 | 1) => Object.entries(slut[sd]).sort((a, b) => b[1] - a[1]).map(([k, c]) => `${k} ${Math.round(100 * c / antal[sd])} %`).join(', ');
-    console.log(`  ${namn}: vann ${Math.round(100 * v[0] / n)} %, förlorade ${Math.round(100 * v[1] / n)} %, oavgjort ${Math.round(100 * v[2] / n)} %; längd ${Math.round(t[n >> 1])} s (${Math.round(t[n >> 2])}–${Math.round(t[Math.floor(n * 3 / 4)])}); träffar ${p((f.traff ?? 0) + (f.tog ?? 0))}, parerar ${p(f.parera ?? 0)}, duckar ${p(f.duck ?? 0)}, missar ${p(f.miss ?? 0)}, knuffar ${p((f.knuff ?? 0) + (f.omkull ?? 0))}; slut: ${per(0)} | ${per(1)}`);
+    console.log(`  ${namn}: vann ${Math.round(100 * v[0] / n)} %, förlorade ${Math.round(100 * v[1] / n)} %, oavgjort ${Math.round(100 * v[2] / n)} %; längd ${Math.round(t[n >> 1])} s (${Math.round(t[n >> 2])}–${Math.round(t[Math.floor(n * 3 / 4)])}); träffar ${p((f.traff ?? 0) + (f.tog ?? 0))}, parerar ${p(f.parera ?? 0)}, duckar ${p(f.duck ?? 0)}, missar ${p(f.miss ?? 0)}, knuffar ${p((f.knuff ?? 0) + (f.omkull ?? 0))}; olyckshugg i ${(100 * huggna / n).toFixed(1)} %; slut: ${per(0)} | ${per(1)}`);
   }
 }
 if (process.argv[1]?.endsWith('strid-arena.ts')) arenan(Number(process.argv[2] ?? 300));
