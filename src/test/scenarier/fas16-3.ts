@@ -11871,7 +11871,7 @@ SCENARIER.krigssed = {
 };
 
 SCENARIER.slungstenar = {
-  text: 'Steg 16.3.436: slungans stenar går åt i strid. En bybo med slunga och fem stenar i handen slungar minst tre i en strid på kartan: efter varje kast har hen en färre, och de kastade ligger på marken eller räknas som borta. Lika när stenarna låg i bördan när striden började, och för hjälparen som står bakom de andra i mer än en minut: ingen sten slungas som hen inte har. Det gäller också en strid vars kast inte landade medan den pågick (slitKastat): stenen hamnar hos den som den kastades mot',
+  text: 'Steg 16.3.436: slungans stenar går åt i strid. En bybo med slunga och fem stenar i handen slungar minst tre i en strid på kartan: efter varje kast har hen en färre, och de kastade ligger på marken eller räknas som borta. Lika när stenarna låg i bördan när striden började, och för hjälparen som står bakom de andra i mer än en minut: ingen sten slungas som hen inte har. Lika för jägaren när vildsvinet vänder sig mot hen och jakten blir en strid. Det gäller också en strid vars kast inte landade medan den pågick (slitKastat): stenen hamnar hos den som den kastades mot',
   kor: () => {
     const ut: [string, boolean][] = [];
     const HAR = 5, burna = (p: SIM.Person) => SIM.burna(p, 'sten'), borta = (s: SIM.State) => s.stat?.skottBorta ?? 0;
@@ -11912,6 +11912,28 @@ SCENARIER.slungstenar = {
       ut.push([`hjälparen (${a.task?.act}) har kvar stenarna i handen när redskapen läggs i ordning mitt i striden (${kvar} av ${HAR})`, kast0 === 0 && kvar === HAR]);
       const r = slass(s, g, a, () => false);
       ut.push([`hjälparen: ${r.kast} kast, ${r.ligger} på marken, ${r.borta} borta, och ingen har blivit till eller försvunnit`, r.heltal && !r.fel && r.kast <= HAR]);
+    }
+    // jägaren med slunga och stenar i bördan, när vildsvinet vänder sig mot hen och jakten blir en strid: kämpen räknar hela vägen med det
+    // hen bär, och varje sten som slungats, före och efter vändningen, är tagen ur det
+    {
+      const s0 = SIM.createState(6, START); klockan(s0);
+      const flock = SIM.flockOf(s0, SIM.FLOCKARTER.vildsvin)[0]!, s = SIM.cloneState(s0), p = vuxna(s)[0]!, t0 = s.now;
+      SIM.addTool(s, 'slunga', p); p.pot.mod = 20;
+      const r = { vander: 0, stenar: 0, efter: 0, fel: 0, borttappat: 0 };
+      for (let i = 0; i < 150; i++) {
+        const tk = jaktFran(s, p, undefined, flock, { stackar: [], stat: {} }); tk.tool = 'slunga'; tk.items = { sten: HAR }; tk.ag = { sten: { 0: HAR } };
+        SIM.addTool(s, 'slunga', p).hos = p.id; // en slunga som gått sönder ersätts
+        s.now = t0; Object.assign(p, smygPlats(s, flock, 9, Math.PI + i)); p.ammo = undefined; p.skador?.splice(0); p.svimmat = undefined; p.blod = 1; p.health = 1; p.died = undefined;
+        const f = smygTill(s, p, tk), g = SIM.kartStrider(s).find(q => q.st === f?.st);
+        if (!f?.anfall || !g) continue;
+        const k = g.st.kampar.find(q => q.pid === p.id)!, slungat = () => f.st.logg.filter(q => q.a === k.id && q.kast && q.v === 'slunga' && q.h !== 'vada').length;
+        const prova = () => { if (burna(p) !== k.ammo?.sten || burna(p) !== HAR - slungat()) r.fel++; if (mark(s) + borta(s) !== slungat()) r.borttappat++; };
+        r.vander++; r.stenar += burna(p) > 0 ? 1 : 0; const fore = slungat(); prova();
+        for (let n = 0; n < 2000 && SIM.kartStrider(s).includes(g); n++) { s.now += SIM.STRID.tick * SIM.SEC; SIM.kartStridSteg(s, SIM.STRID.tick); if (SIM.kartStrider(s).includes(g)) prova(); }
+        r.efter += slungat() - fore;
+      }
+      ut.push([`vildsvinet vänder sig mot jägaren med slunga ${r.vander} gånger: hen har stenar kvar i handen i ${r.stenar} av dem, slungar ${r.efter} till, och kämpen räknar alltid med det hen bär (${r.fel} fel)`, r.vander >= 10 && r.stenar === r.vander && r.efter > 0 && !r.fel]);
+      ut.push([`varje sten hen slungat i jakten och striden ligger på marken eller räknas som borta (${r.borttappat} fel)`, !r.borttappat]);
     }
     // en strid vars kast inte landade när de kastades
     {
