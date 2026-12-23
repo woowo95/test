@@ -62,7 +62,7 @@ export const KULT = balans('kult', {
   offerSvekDygn: 2, // ... och den som offrat och får en motgång inom så här många dygn tvivlar (steg 15.1.125)
   hjalpDygn: 2, // går faran över inom så här många dygn (år i spelet) hjälpte bönen
   prastAnde: 55, // så andlig ska den som blir präst vara
-  profetAnde: 88, profetKarisma: 13, profetChans: 0.016, // profeten: andlighet, karisma och chansen per timme i dröm, feber eller svält att få en syn (steg 16.3.217: en vuxen är i ett sådant läge 0,7 till 2,2 timmar på klockan per dygn, mest i sömnen, så chansen är 20 gånger den som räknades varje timme, 0,0008: ungefär en syn på 50 dygn)
+  profetAnde: 88, profetKarisma: 13, profetChans: 0.0045, // profeten: andlighet, karisma och chansen per timme i dröm, feber eller svält att få en syn (steg 16.3.217: en vuxen är i ett sådant läge 4 till 5 timmar på klockan per dygn, mest i sömnen, sedan sömnbehovet kom, steg 16.1.140, så chansen är knappt 6 gånger den som räknades varje timme, 0,0008: ungefär en syn på 50 dygn)
   nyTro: 0.3, // chansen att profeten grundar en ny tro i stället för att ändra den
   profetSkala: 18, // så mycket en syn flyttar trons skalor
   vanhelgaChans: 0.01, // chansen per dygn att en sluten tro vanhelgar en annan tros plats

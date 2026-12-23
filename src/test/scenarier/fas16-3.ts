@@ -6676,6 +6676,7 @@ SCENARIER.profetsyn = {
       for (const p of vuxna(by)) {
         const nu = !!SIM.profetLage(p);
         vuxenS += BEAT; if (nu) lageS += BEAT;
+        if (!p.profet) SIM.profetSteg(by, p, 20 * BEAT); // tjugo gånger så mycket tid i det läge hen är i nu, så att synerna hinner bli flera på fyra dygn
         if (p.profet) { if (nu || fore.has(p.id)) ratt++; else fel++; }
         if (nu) fore.add(p.id); else fore.delete(p.id);
       }

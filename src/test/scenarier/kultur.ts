@@ -3232,7 +3232,7 @@ SCENARIER.rader = {
     (k.doda ??= []).push({ namn: 'Bror', av: v[1].id, t: s.now });
     // en till tre av anfallarna är oftast anhöriga till den döde (chansen RADER.anhorig): tjugo flockar, inte en, eftersom slumpen avgör
     const sa = SIM.cloneState(s), ka = SIM.klanById(sa, k.id)!; let anh = 0;
-    for (let i = 0; i < 20; i++) { SIM.radDygn(sa, 'hamnd', ka); const n = SIM.rovarna(sa, sa.rovare!).filter(r => r.gast?.anhorig).length; if (n >= 1 && n <= 3) anh++; sa.rovare = undefined; sa.rovareFler = undefined; }
+    for (let i = 0; i < 20; i++) { SIM.radDygn(sa, 'hamnd', ka); const n = SIM.rovarna(sa, sa.rovare!).filter(r => r.gast?.anhorig).length; if (n >= 1 && n <= 3) anh++; for (const r of SIM.rovarna(sa, sa.rovare!)) SIM.gastGar(sa, r.id); /* flocken är borta innan nästa kommer: byn har inte fler än sitt folk (steg 16.3.246) */ sa.rovare = undefined; sa.rovareFler = undefined; }
     SIM.radDygn(s, 'hamnd', k);
     const f = s.rovare!, mal = f.mal === v[1].id;
     const stor = SIM.storRad({ ...f, folk: [...f.folk, ...f.folk, ...f.folk, ...f.folk, ...f.folk] });
@@ -5192,7 +5192,7 @@ SCENARIER.helgonmyt = {
       const g = SIM.kartStridBorja(s, 'skada', [[d], SIM.rovarna(s, f)], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id }), k = g.st.kampar.find(x => x.pid === d.id)!;
       k.modNu = flyr ? 0 : 1; // den ena tappar modet direkt, den andra står kvar
       let slogs = false, vande = false; // såret hen får där hen står, eller efter att hen vänt, är det hen blöder ihjäl av
-      korTills(s, () => !!g.st.slut && !SIM.kartStrider(s).includes(g), 900, () => { if (k.lage === 'flykt') vande = true; if (k.slag > 0) slogs = true; if (flyr ? vande : slogs && k.skador.length) d.blod = 0; });
+      korTills(s, () => !!g.st.slut && !SIM.kartStrider(s).includes(g), 900, () => { if (k.lage === 'flykt') vande = true; if (k.slag > 0) slogs = true; if (flyr ? vande : slogs && k.skador.length) d.blod = 0; if (d.died !== undefined) for (const x of g.st.kampar) if (f.folk.includes(x.pid!)) x.modNu = 0; }); // när hen fallit ger rövarna sig av, så att de som såg det lever och kan minnas
       const dog = d.died !== undefined, orsak = d.cause, minns = SIM.living(s).filter(q => q.intryck?.some(i => i.om === d.id && i.k === 'forsvarare')).length;
       return { dog, orsak, minns, vande, slogs, ...valj(s, d) };
     };
