@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
-import { delarAv, delarIRad, rivStation, stationAt, stationDef } from './stationer';
+import { delarAv, delarIRad, rivStation, stationAt, stationDef, vaxStationer } from './stationer';
 import { nyaGrannbyar } from './grannbyar';
 import { gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
 import { gastNyckel } from './gastliv';
@@ -379,6 +379,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     const hem = s.matHem as Record<string, number | Record<string, number>> | undefined;
     if (hem) for (const k in hem) { const n = hem[k], ger = ACTS[k.split(':')[0] as Act]?.ger; if (typeof n === 'number') hem[k] = ger ? { [ger]: n } : {}; }
     for (const p of s.people) { const l = p.langtan as Record<string, number | { t: number; g: number }> | undefined; if (l) for (const k in l) { const v = l[k]; if (typeof v === 'number') l[k] = { t: v, g: 1 }; } }
+  }],
+  [85, 'stenhuggarplatsen är 4 × 3 rutor (steg 16.3.467): en i en sparad by (3 × 2) växer där den står om det finns plats, och flyttas annars som det som står i vägen', s => {
+    vaxStationer(s, 'stenhuggarplats', { w: 3, h: 2 });
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

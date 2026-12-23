@@ -60,7 +60,7 @@ export function laggTillVridna(PIX: Record<string, Rader>, PAL: Record<string, R
     const kant = bit(sm.rader, 21, 12, 7, 5); // ässjans högra kant, där pipen gick in i den liggande
     lagg('smedja_v', lagda(32, 39, [[bit(sm.rader, 0, 0, 28, 21), 2, 0], [kant, 23, 6], [vand(bit(sm.rader, 22, 3, 24, 9)), 5, 14], [bit(sm.rader, 28, 13, 18, 18), 14, 21]]), sm.pal);
   }
-  // stenhuggarplatsen på två gånger tre rutor: bocken med stenen överst, de råa stenarna och de färdiga blocken framför den
+  // stenhuggarplatsen, ritad för två gånger tre rutor; den står mitt på sina 3 × 4 (ui/foremal.ts) tills den har en egen stående bild: bocken med stenen överst, de råa stenarna och de färdiga blocken framför den
   const hu = KARTBILDER.stenhuggarplats;
   if (hu) lagg('stenhuggarplats_v', lagda(40, 52, [[bit(hu.rader, 11, 0, 40, 25), 0, 0], [bit(hu.rader, 0, 10, 11, 26), 0, 26], [bit(hu.rader, 11, 28, 40, 8), 11, 44], [bit(hu.rader, 51, 8, 12, 26), 27, 26]]), hu.pal);
   // bryggkaret med drycken i, stående: karets stående bild och ytan ur den liggande bilden med drycken
