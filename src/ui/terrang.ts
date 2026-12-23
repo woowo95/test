@@ -7,7 +7,7 @@ import { gaster } from './gaster';
 import { TS, app, figurLayer, husLayer, mork, pileLayer, terrainG, world } from './scen';
 import { ritaSkuggor, skuggLangd } from './skugga';
 import { morkerSteg, stallNatt } from './natt';
-import { ljusIVyn } from './ljusvy';
+import { MAX_FOLK, ljusIVyn } from './ljusvy';
 import { vaderMork } from './nederbord';
 import { DJUPNATT } from '../palett';
 import { animMark, FALT_GRAVD, FALT_ORJD, FALT_ROJD, markytaLayer, ritaMark, stallMark } from './mark';
@@ -165,12 +165,13 @@ export function drawNight(t: number) {
   if (m > 0) for (const [n, k] of Object.entries(LJUSKALLOR)) if (n !== 'eld') for (const l of k.kallor(s) as Ljuspunkt[]) { const q = l.bar !== undefined ? synsVid(l.bar) ?? l : l, fl = skimmer(t, q.x, q.y); facklor.push(q); eldar.push({ x: q.x * TS, y: q.y * TS, r: TS * l.r * (1 + MORKER.skenUt) * fl, k: -1 }); }
   // ljuset kring människorna (steg 9.2.69): bara i bilden; den som bär en fackla har facklans ljus
   // (där var och en syns i bilden, inte där hen står i slutet av slaget, steg 10.2.19)
-  // alla människor på kartan, byborna och gästerna (rövarna, handlaren, främlingen; steg 10.2.99)
+  // alla människor på kartan, byborna och gästerna (rövarna, handlaren, främlingen; steg 10.2.99); de vars cirkel syns på skärmen skickas (ljusIVyn, steg 16.3.398)
   const folk = m > 0 ? [...living(s).map(posOf), ...gaster(t)].filter(p => !facklor.some(e => Math.hypot(e.x - p.x, e.y - p.y) < 1)).map(p => ({ x: p.x * TS, y: p.y * TS - TS * 0.4, r: TS * FOLK_LJUS })) : [];
   // eldens skuggor (steg 12.3.2, ui/eldskugga.ts): lägereldarna, som står först bland eldarna, kastar skuggor bakom väggar och stammar
   const skuggor = m > 0 && lagereldar.length ? eldSkuggor(s, lagereldar) : undefined;
   const a = world.toLocal({ x: 0, y: 0 }), b = world.toLocal({ x: app.screen.width, y: app.screen.height }); // den synliga delen (steg 16.1.13)
-  stallNatt(mork, world, Math.min(DJUPNATT, m), ljusIVyn(eldar, lagereldar.length, { x0: a.x, y0: a.y, x1: b.x, y1: b.y }), folk, skuggor);
+  const vy = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+  stallNatt(mork, world, Math.min(DJUPNATT, m), ljusIVyn(eldar, lagereldar.length, vy), ljusIVyn(folk, 0, vy, MAX_FOLK), skuggor);
 }
 // skuggorna på marken och golven (steg 5.1.8, ui/skugga.ts): träden, folket, djuren, stationerna, sakerna och väggarna.
 // Efter att allt annat ställts på plats i bildrutan

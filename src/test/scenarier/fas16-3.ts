@@ -26,6 +26,7 @@ import { medTro } from './kultur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
 import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
+import { MAX_FOLK, ljusIVyn } from '../../ui/ljusvy';
 import { NATT_FRAG, morkerKvar, morkerPa, morkerSteg, nattPalett, sattMorker, skenLjus } from '../../ui/natt';
 import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
@@ -7681,6 +7682,32 @@ SCENARIER.skenkurva = {
     const skugga = [1, 2, 3].map(m => filtretsMorker(0.2, m, 0, true) - filtretsMorker(0.2, m));
     ut.push([`eldens skugga nära elden är ${skugga.map(v => v.toFixed(1)).join(', ')} steg mörkare vid ett, två och tre steg mörker`, Math.abs(skugga[2]! - 1.5) < 0.25 && skugga[0]! > 0 && skugga[1]! > skugga[0]!]);
     ut.push(['cirkeln kring en människa tar ett steg långt från elden, och inget där elden redan tagit mer', filtretsMorker(2, 3, 1) === 2 && filtretsMorker(0.5, 3, 1) === filtretsMorker(0.5, 3) && /if \(sb \* ljus < 1\.0\) for \(int i = 0; i < \d+; i\+\+\) \{\s*if \(float\(i\) >= uAntalFolk\)/.test(NATT_FRAG)]);
+    return ut;
+  },
+};
+
+// Steg 16.3.398: människornas ljuscirklar väljs efter skärmen, med samma urval som ljuskällorna (ljusIVyn i ui/ljusvy.ts)
+SCENARIER.folkljus = {
+  text: 'Alla människor på skärmen har sin ljuscirkel i mörkret (16.3.398): med 60 bybor utanför skärmen och 20 gäster på den får alla 20 gästerna en cirkel. Den som står strax utanför skärmen men vars cirkel når in är med. Är fler än 64 på skärmen är det de längst från mitten som blir utan, också när de står först i listan',
+  kor: () => {
+    const ut: [string, boolean][] = [], vy = { x0: 1600, y0: 800, x1: 2400, y1: 1400 }, mx = 2000, my = 1100, r = 24;
+    const avst = (p: { x: number; y: number }) => Math.hypot(p.x - mx, p.y - my);
+    const borta = Array.from({ length: 60 }, (_, i) => ({ x: 100 + (i % 10) * 40, y: 200 + (i % 7) * 60, r }));
+    const har = Array.from({ length: 20 }, (_, i) => ({ x: 1650 + (i % 10) * 75, y: 900 + (i % 4) * 130, r }));
+    const val = ljusIVyn([...borta, ...har], 0, vy, MAX_FOLK);
+    ut.push([`60 bybor utanför skärmen och 20 gäster på den: ${har.filter(g => val.includes(g)).length} gäster och ${borta.filter(b => val.includes(b)).length} bybor får en cirkel`, val.length === 20 && har.every(g => val.includes(g))]);
+    const kant = { x: vy.x0 - r + 4, y: my, r }, utom = { x: vy.x0 - r - 4, y: my, r };
+    const vid = ljusIVyn([kant, utom, ...har], 0, vy, MAX_FOLK);
+    ut.push(['den vars cirkel når in på skärmen är med, den vars cirkel inte gör det är inte med', vid.includes(kant) && !vid.includes(utom)]);
+    // hundra på skärmen, de längst från mitten först i listan
+    const manga = Array.from({ length: 100 }, (_, i) => ({ x: 1610 + (i % 10) * 85.3, y: 810 + Math.floor(i / 10) * 63.7, r })).sort((a, b) => avst(b) - avst(a));
+    const fick = ljusIVyn(manga, 0, vy, MAX_FOLK), utan = manga.filter(p => !fick.includes(p));
+    ut.push([`hundra på skärmen: ${fick.length} får en cirkel, och de ${utan.length} utan står längst från mitten (${Math.min(...utan.map(avst)).toFixed(0)} mot högst ${Math.max(...fick.map(avst)).toFixed(0)} punkter)`,
+      MAX_FOLK === 64 && fick.length === 64 && Math.min(...utan.map(avst)) >= Math.max(...fick.map(avst))]);
+    // bilden (PIXI, så källan läses): byborna och gästerna går genom urvalet på samma väg, och filtret har plats för alla som valts
+    const terrang = readFileSync(new URL('../../ui/terrang.ts', import.meta.url), 'utf8');
+    ut.push(['drawNight skickar byborna och gästerna genom urvalet, och filtret rymmer alla som valts',
+      /const folk = m > 0 \? \[\.\.\.living\(s\)\.map\(posOf\), \.\.\.gaster\(t\)\]/.test(terrang) && /ljusIVyn\(eldar, lagereldar\.length, vy\), ljusIVyn\(folk, 0, vy, MAX_FOLK\), skuggor\)/.test(terrang) && NATT_FRAG.includes(`uniform vec3 uFolk[${MAX_FOLK}]`)]);
     return ut;
   },
 };

@@ -14,7 +14,7 @@
 // 12.3.2): strålarna ur `ui/eldskugga.ts` ligger i en liten textur (`uSkugga`, en rad per eld), och bakom en vägg eller
 // en stam är eldens ljus svagare
 import * as PIXI from 'pixi.js';
-import { MAX_ELDAR } from './ljusvy';
+import { MAX_ELDAR, MAX_FOLK } from './ljusvy';
 import { DJUPNATT, FARGER, MITT_BORJAR, MITT_SLUTAR, MORKARE, heltSteg } from '../palett';
 import { MORKER, W, hourOf, lightLevel } from '../sim';
 import { platt } from './pixel';
@@ -22,8 +22,8 @@ import { SKUGGA, skrivsOm } from './eldskugga';
 
 const RAND = 0.03, SVEP_MS = 60000, SVEP_X = 0.85, SVEP_Y = 0.15; // randens bredd som del av kartan, svepets tid och hur mycket svepet följer kartans bredd och höjd
 
+// MAX_ELDAR, MAX_FOLK och urvalet av ljuskällorna och människorna på skärmen står i ui/ljusvy.ts (steg 16.1.13 och 16.3.398)
 const kartBredd = () => W * 16; // kartans bredd i världens punkter; W följer byn som visas, så den frågas varje gång
-const MAX_FOLK = 64; // MAX_ELDAR (16) och urvalet av ljuskällorna står i ui/ljusvy.ts (steg 16.1.13)
 const SKEN_BORJAR = 1 / 3; // skenet börjar tona ut så här långt ut, som del av räckvidden (steg 12.1.172)
 const SKUGGA_LJUS = '0.5'; // så stor del av mörkret eldens ljus inte tar bort i skuggan: ett och ett halvt steg av tre mitt i natten (steg 16.3.397)
 // strålarna från eldarna (ui/eldskugga.ts): en rad per eld, längden åt varje håll i åttondels rutor, i röd kanal
