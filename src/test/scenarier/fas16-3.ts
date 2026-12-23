@@ -1346,11 +1346,14 @@ const vedUte = (s: SIM.State) => SIM.stacksOf(s).reduce((n, a) => n + (!SIM.isSt
 
 // byn lever timmar timmar: veden i förrådet mot platsen (högst), veden som ligger ute (ute), och varje gång någon börjar ett arbete
 // för veden (en handling med behovet ved, inte grenar till ett bygge): veden i dygn då, och platsen och lyxmålet då (borjar)
-function levVed(b: ReturnType<typeof lagerBy>, timmar: number) {
+function levVed(b: ReturnType<typeof lagerBy>, timmar: number, vaxer = false) {
   const s = b.s, sett = new Map<number, unknown>(), borjar: { wd: number; plats: number; mal: number }[] = [];
+  // utan vaxer får lagret ingen mark att växa på: annars gör byn det större än lyxmålet (byggbehovet över platsen), och då är det inte litet längre
+  const yta = () => JSON.stringify(s.lagren!.map(z => [z.x, z.y, z.w, z.h])), yta0 = yta(), lagren = JSON.stringify(s.lagren);
   let hogst = 0, hogstWd = 0, ute = 0, forra = 0;
   for (let h = 0; h < timmar; h++) {
     kor(s, 1, () => {
+      if (!vaxer && yta() !== yta0) { s.lagren = JSON.parse(lagren); SIM.touch(s); }
       if (b.delar) s.delning = { andel: 1 }; // byn delar allt också när delningen räknas om varje timme
       for (const p of SIM.living(s)) {
         const tk = p.task; if (!tk || sett.get(p.id) === tk) continue; sett.set(p.id, tk);
@@ -1383,6 +1386,7 @@ SCENARIER.lyxplats = {
     };
     const over = vagning(sma, (plats0 + mal0) / 2), overStor = vagning(stor, (plats0 + mal0) / 2);
     sma.vedTill(vBuf / 2);
+    const fri = { ...sma, s: SIM.cloneState(sma.s) }, lf = levVed(fri, 24, true); // samma by där lagret får växa: det som inte ryms får plats, och ingen ved blir liggande ute
     const ls = levVed(sma, 24), overPlats = ls.borjar.filter(x => x.wd >= x.plats);
     // maten: ett litet och ett stort matlager, lika mycket mat, mellan platsen i det lilla och lyxmålet
     const F = 5, m0 = lagerBy(20, 1, F, false); m0.matTill(SIM.buffert(m0.s, 'mat')); const mRuta = SIM.platsDygn(m0.s, 'mat');
@@ -1399,7 +1403,7 @@ SCENARIER.lyxplats = {
       [`på ett dygn fyller byn med det lilla lagret veden till platsen: ${ls.borjar.length} arbeten för veden, som mest ${(ls.hogst * 100).toFixed(0)} % av platsen, till sist ${ls.wd.toFixed(2)} dygn mot platsen ${ls.plats.toFixed(2)}`, ls.borjar.length > 0 && ls.hogst >= 0.8],
       [`och slutar: inget arbete för veden börjar när förrådet är vid platsen (${overPlats.map(x => `${x.wd.toFixed(2)} mot ${x.plats.toFixed(2)}`).join(', ') || 'inget'}), och veden når aldrig lyxmålet (som mest ${ls.hogstWd.toFixed(2)} dygn mot ${ls.mal.toFixed(2)})`, overPlats.length === 0 && ls.hogstWd < ls.mal],
       [`över platsen (${over.wd.toFixed(2)} dygn) väger det mindre att fylla veden i den lilla byn (${over.sc.toFixed(3)}) än i en by med ett stort vedlager och lika mycket ved (${overStor.sc.toFixed(3)})`, over.sc < overStor.sc],
-      [`ingen ved läggs ute utanför lagerplatserna (som mest ${ls.ute.toFixed(1)} ved i den lilla byn)`, ls.ute < 1],
+      [`ingen ved läggs ute utanför lagerplatserna när byn får göra lagret större (som mest ${lf.ute.toFixed(1)} ved i den lilla byn)`, lf.ute < 1],
       [`vid platsen är veden ändå under lyxmålet (${ls.wd.toFixed(2)} mot ${ls.mal.toFixed(2)} dygn)`, ls.wd < ls.mal],
       [`maten med ${ms.fd.toFixed(2)} dygn mat, över platsen i det lilla matlagret (${mPlats.toFixed(2)}): lyxtaket ${ms.tak.toFixed(2)} mot ${mst.tak.toFixed(2)} i det stora, fyllaMat väger ${ms.sc.toFixed(3)} mot ${mst.sc.toFixed(3)} och varansKvar för en matsyssla ${ms.kvar.toFixed(3)} mot ${mst.kvar.toFixed(3)}`, Math.abs(ms.fd - mst.fd) < 0.05 * mst.fd && ms.fd > mPlats && ms.sc < mst.sc && ms.kvar < mst.kvar],
     ];
