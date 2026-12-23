@@ -622,13 +622,17 @@ const narmasteFlock = (s: State, p: { x: number; y: number }) => rovarFlockar(s)
 const medLarm = (s: State, f?: Rovarflock) => living(s).filter(q => vuxenKan(s, q) && harLarm(s, q, f));
 const ingenMer = (s: State, f?: Rovarflock) => f?.ingenMer !== undefined && medLarm(s, f).length <= f.ingenMer;
 const kanMota = (s: State, p: Person, f?: Rovarflock) => { const i = ingenMer(s, f), l = medLarm(s, f).filter(q => !i || q === p || iRollen(q, 'kampe')); return l.includes(p) ? l : [...l, p]; };
-// de som verkligen står med p (steg 16.3.429): de som når fram till hen före gänget, eller står så nära som striden räknar (STRID.hotNara), och
-// som själva skulle stå kvar med dem som når dem. Den som skulle dra sig undan räknas bort tills de som är kvar är desamma, så att svaret
-// är lika för alla vem som än frågar först
+// hinner p till raden före gänget, som är dg rutor från den (steg B.17)?
+const hinnerRaden = (p: Person, radM: { x: number; y: number }, dg: number) => avst(p, radM) <= Math.max(ROVARE.samlNara, dg * ROVARE.samlHinner);
+// de som verkligen står med p (steg 16.3.429): de som hinner till raden före gänget när p också gör det, för det är där de möter det, och annars
+// de som når fram till hen före gänget eller står så nära som striden räknar (STRID.hotNara). Bara de räknas som själva skulle stå kvar med dem
+// som når dem: den som skulle dra sig undan räknas bort tills de som är kvar är desamma, så att svaret är lika för alla vem som än frågar först
 function starMed(s: State, p: Person, f: Rovarflock | undefined, gang: number): { jag: Vagare; egna: number } {
   const fria = f ? rovarna(s, f).filter(q => !gr(q).flytt) : [];
   const alla = vagare(s, f, kanMota(s, p, f)), tid = new Map(alla.map(v => [v, f?.anfaller && fria.length ? Math.max(STRID.hotNara, Math.min(...fria.map(r => avst(r, v.p)))) : Infinity]));
-  const egna = (v: Vagare, l: Vagare[]) => summa(l.filter(o => o === v || kanGa(o.p) && avst(o.p, v.p) <= tid.get(v)!)) + (l.includes(v) ? 0 : v.kraft);
+  const radM = f?.anfaller && fria.length ? radLinje(s, f).mitten : undefined, dg = radM ? Math.min(...fria.map(r => avst(r, radM))) : 0;
+  const iRaden = new Set(radM ? alla.filter(v => hinnerRaden(v.p, radM, dg)) : []);
+  const egna = (v: Vagare, l: Vagare[]) => summa(l.filter(o => o === v || kanGa(o.p) && (iRaden.has(v) && iRaden.has(o) || avst(o.p, v.p) <= tid.get(v)!))) + (l.includes(v) ? 0 : v.kraft);
   let kvar = alla, n: number;
   do { n = kvar.length; const l = kvar; kvar = l.filter(v => motVilja(s, v, egna(v, l), gang) >= ROVARE.kampeFran); } while (kvar.length < n);
   const jag = alla.find(v => v.p === p)!;
@@ -815,8 +819,9 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; ansikte?: 'arg' |
   // mot målet när flocken anfaller
   motMalet: { namn: 'Går mot byn', ansikte: 'lugn', poang: c => c.f.anfaller && !gr(c.r).nojd && !c.f.klar && avst(c.r, c.mal) > ROVARE.nara ? 1 : -1, gor: c => { const g = gr(c.r); if (ga(c, c.mal) >= 0) g.utanVag = undefined; else if (c.s.now - (g.utanVag ??= c.s.now) > ROVARE.utanVag * MIN) g.flytt = true; } }, // ingen väg dit: hen står kvar och prövar igen (steg B.43), och ger upp efter en stund
   // slår den som står i vägen: den som står emot inom ROVARE.moter. Modet drar till striden och övermakten från den
-  // den som inte står emot men står i vägen slår bara den aggressiva, när inget annat lockar mer
-  sla: { namn: 'Slåss', ansikte: 'arg', poang: c => c.fiende ? 1.5 + ROVARE.slaMod * (stat(c.r, 'mod', c.s.now) - 10) / 10 - ROVARE.slaHot * Math.max(0, c.hot - 1) : c.ivagen ? (ROVARE.slaIvagen + (harLarm(c.s, c.ivagen, c.f) ? 0 : ROVARE.slaOvetande)) * stat(c.r, 'aggression', c.s.now) / 10 + c.brus('sla') * ROVARE.valBrus : -1, gor: c => slaSteg(c) },
+  // den som inte står emot men står i vägen slår bara den aggressiva, när inget annat lockar mer. Den som vet om gänget och valt att
+  // inte slåss har ingen att slåss med (motsSlaget): då återstår att hota eller ta det hen bär (steg 16.3.429)
+  sla: { namn: 'Slåss', ansikte: 'arg', poang: c => c.fiende ? 1.5 + ROVARE.slaMod * (stat(c.r, 'mod', c.s.now) - 10) / 10 - ROVARE.slaHot * Math.max(0, c.hot - 1) : c.ivagen && motsSlaget(c.s, c.f, c.ivagen) ? (ROVARE.slaIvagen + (harLarm(c.s, c.ivagen, c.f) ? 0 : ROVARE.slaOvetande)) * stat(c.r, 'aggression', c.s.now) / 10 + c.brus('sla') * ROVARE.valBrus : -1, gor: c => slaSteg(c) },
   // mötet på vägen (steg 10.2.26): den som inte står emot men är nära kan hotas bort eller bli av med det hen bär, efter modet och
   // målet; annars går rövaren förbi mot byn. Slumpen (valBrus) gör att olika rövare väljer olika
   hota: { namn: 'Hotar', ansikte: 'arg', poang: c => c.ivagen && !c.fiende ? ROVARE.hotaPoang * stat(c.r, 'mod', c.s.now) / 10 + c.brus('hota') * ROVARE.valBrus : -1, gor: c => motet(c, false) },
@@ -897,6 +902,9 @@ function motet(c: RCtx, ta: boolean) {
   q.gavSig = s.now; q.larmRoll = undefined; avbryt(s, q); q.task = undefined;
   g.gorTill = 0;
 }
+// möter q slaget (steg 16.3.429)? Den som inte vet om gänget har inget vägt och kan överraskas. Den som vet har vägt striden och tagit sin roll
+// (rollVid): bara kämpen slåss. Pågår flockens strid går rövaren in i den
+const motsSlaget = (s: State, f: Rovarflock, q: Person) => !harLarm(s, q, f) || !!flockStrid(s, f) || rollVid(s, q, 'rovare') === 'kampe';
 function slaSteg(c: RCtx) {
   const { s, f, r } = c, g = flockStrid(s, f);
   if (g) { kartStridMed(s, g, r, 1); return; }
@@ -1055,7 +1063,7 @@ function moterNu(s: State, f: Rovarflock, rad: Person[], fria: Person[], radM: {
   const dg = fria.length ? Math.min(...fria.map(r => avst(r, radM))) : Infinity;
   // räcker de som samlats? (den som bestämt sig för att möta dem tål mer, samlKvar)
   const rack = (l: Person[]) => { if (!l.length) return false; const de = vagare(s, f, l), egna = summa(de), gang = gangKraft(s, f.folk.length, f) * (l.some(p => p.task?.vantar === false) ? ROVARE.samlKvar : 1); return de.reduce((a, v) => a + motVilja(s, v, egna, gang), 0) / l.length >= ROVARE.kampeFran; };
-  const hinner = rad.filter(p => avst(p, radM) <= Math.max(ROVARE.samlNara, dg * ROVARE.samlHinner)), samlade = samladGrupp(rad), alla = rad.filter(p => avst(p, vantM) <= ROVARE.samlVag);
+  const hinner = rad.filter(p => hinnerRaden(p, radM, dg)), samlade = samladGrupp(rad), alla = rad.filter(p => avst(p, vantM) <= ROVARE.samlVag);
   const moter = new Set([...(rack(hinner) ? hinner : []), ...(rack(samlade) ? samlade : [])]);
   // alla som är på väg är framme och de räcker ändå inte: ingen väntar på ingen, rollen väljs om med dem som står där (steg B.47)
   const slut = alla.length > 0 && !moter.size && alla.every(p => samlade.includes(p));
@@ -1282,9 +1290,6 @@ EFTER.rovare = (s, e, vinnare, strid) => {
     // sin roll på nytt med samma vägning som före första slaget (larmVilja, steg 16.3.429)
     if (k.lage !== 'strid') p.gavSig = s.now;
     p.larmRoll = undefined;
-    // den som drog sig undan och stod bakom vännerna när rövarna vann har vikit undan: gänget är klart med hen (foljt), och hen står inte i vägen för
-    // dem förrän hen kommit bort från dem och möter dem igen, eller själv ställer sig emot dem (steg 16.3.429)
-    if (f && vinnare === 1 && k.lage === 'strid') for (const r of rovarna(s, f)) (gr(r).foljt ??= {})[p.id] = 0;
     efterKampen(s, p, st, k, svara, vinnare === 0 ? 'drevBortRovare' : 'slogsRovare', vinnare === 0);
   }
   const forst = bybor[0]?.k;
