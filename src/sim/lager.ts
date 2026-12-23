@@ -1829,7 +1829,9 @@ function barLista(s: State) {
     const fam = a.ag ? agarFamilj(s, a.ag, a.n) : undefined;
     const iKista = hemma.get(a.y * W + a.x);
     if (iKista !== undefined && fam?.some(p => p.id === iKista)) continue; // familjens saker i familjens kista ligger hemma (steg 16.1.174)
-    if (fam && iKista === undefined && isStored(s, a.x, a.y)) { // en hög i byns lager som en familj äger helt bärs hem, om vägen dit sparas
+    // en hög i byns lager som en familj äger helt bärs hem, om vägen dit sparas. Redskapen och kläderna (a.id) tar kistan själv in
+    // så länge de ryms där (kistorna i stationer.ts, STATION.kistaTing): ryms de inte ligger de kvar i lagret
+    if (fam && a.id === undefined && iKista === undefined && isStored(s, a.x, a.y)) {
       const q = `${a.k}|${fam[0].id}`;
       if (!hemPlats.has(q)) hemPlats.set(q, hemSpot(s, a.k, a.ag!, a.n, occ));
       const hp = hemPlats.get(q);

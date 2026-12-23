@@ -2328,6 +2328,37 @@ SCENARIER.agarhog = {
   },
 };
 
+SCENARIER.fullkista = {
+  text: 'Steg 16.1.174 och 2.10.18: en kista full av redskap tar inte emot fler. Redskapet som inte ryms ligger kvar i byns lager och bärs inte fram och tillbaka, och när kistan får plats kommer det dit',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
+    const p = living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    const b = SIM.bedTile(s, p), rum = b !== undefined ? SIM.roomAt(s, b % SIM.W, Math.floor(b / SIM.W)) : undefined;
+    const fri = rum?.tiles.find(i => i !== b && !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)) && !living(s).some(x => SIM.bedTile(s, x) === i));
+    if (fri === undefined) return [['p sover i ett rum med en ledig ruta för kistan', false]];
+    const kista: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'kista', x: fri % SIM.W, y: Math.floor(fri / SIM.W), kvar: 0, inne: 1, ag: p.id };
+    SIM.stationerOf(s).push(kista); s.byggV = (s.byggV ?? 0) + 1;
+    // slagträn: ingen arbetar med dem, så att de ligger där de lagts. Kistan är full, och ett till ligger i lagret
+    const egna = Array.from({ length: SIM.STATION.kistaTing + 1 }, () => SIM.newTing(s, 'slagtra', 1, p.id));
+    SIM.placeTools(s); SIM.stepStationer(s); SIM.placeTools(s);
+    const iKistan = () => egna.filter(t => t.vid === kista.id).length, over = egna.find(t => t.vid === undefined);
+    const full = iKistan(), iLagret = !!over && over.x !== undefined && SIM.isStored(s, over.x, over.y!);
+    const forslag = SIM.haulJob(s)?.why ?? 'inget';
+    const sett = new Set<unknown>(); let tagna = 0;
+    kor(s, 4, () => { for (const q of living(s)) { const tk = q.task; if (tk?.act !== 'bara' || sett.has(tk)) continue; sett.add(tk); if (tk.why?.includes('ägarens kista')) tagna++; } });
+    const kvar = iKistan();
+    // ett av dem i kistan blir byns: då finns det plats för det som låg i lagret
+    const ut = egna.find(t => t.vid === kista.id); if (ut) ut.agare = SIM.BYN;
+    SIM.stepStationer(s); SIM.placeTools(s);
+    return [
+      [`kistan är full (${full} av ${SIM.STATION.kistaTing}), och slagträet som inte ryms ligger i byns lager`, full === SIM.STATION.kistaTing && iLagret],
+      [`ingen ska bära det till den fulla kistan (bärlistan: ${forslag})`, !forslag.includes('ägarens kista')],
+      [`det bärs inte fram och tillbaka (${tagna} gånger på fyra timmar), och kistan är full (${kvar})`, tagna === 0 && kvar <= SIM.STATION.kistaTing],
+      ['när kistan får plats kommer det dit', !!over && over.vid === kista.id],
+    ];
+  },
+};
+
 SCENARIER.utlager = {
   text: 'Steg 16.1.175: en by med fulla lager nära mitten, mat som äts varje dag och frön som sås en gång om året får ett utlager minst LAGER.utMin från mitten, och fröna ligger där medan maten ligger nära mitten',
   kor: () => {
