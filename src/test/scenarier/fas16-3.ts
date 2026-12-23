@@ -8470,3 +8470,51 @@ SCENARIER.bildstengrund = {
     ];
   },
 };
+SCENARIER.stridenstrid = {
+  lang: true,
+  text: 'Steg 16.3.429: en strid med rövare är en strid tills den är slut (Mod, hot och att ge upp). Den som drar sig undan före första slaget när ingen vän står kvar räknas som den som flytt när larmet väljer rollen, så att hen gömmer sig i stället för att räknas in i en ny strid två gånger i sekunden. I läget där det blev 140 strider och i 48 prov med 2 eller 3 rövare räknas högst en strid för varje gång motståndare möts, och den svagare drar sig fortfarande undan',
+  kor: () => {
+    const TID = 10 * SIM.MIN;
+    // ett gäng anfaller en ny by, tills gänget är borta eller tiden är slut. Ett möte mellan en bybo och gänget varar från deras första strid
+    // tills ingen rövare är i närheten av hen (dubbla avståndet de möts på): en ny strid i samma möte är en omstart
+    const prov = (seed: number, n: number) => {
+      const s = SIM.createState(seed, START); klockan(s, 12); for (const c of SIM.klanerOf(s)) c.inst = -60;
+      const f = rovarGang(s, n, undefined, { anfaller: true }), t0 = s.now, mott = new Set<number>(), sedda = new Set<number>();
+      const ut = { strider: 0, omstarter: 0, byten: 0, drog: 0, drogSlog: 0, ensamma: 0, gomde: 0 };
+      const roll = new Map<number, string>(), vantar = new Set<number>(); // den som drog sig undan i en förlorad strid: vad gör hen sedan?
+      let sista: SIM.KartStrid | undefined;
+      const slut = (g: SIM.KartStrid) => {
+        for (const k of g.st.kampar) {
+          if (k.sida !== 0 || !g.st.logg.some(r => r.h === 'avstar' && r.a === k.id)) continue;
+          ut.drog++; if (g.st.logg.some(r => r.a === k.id && ['traff', 'miss', 'tog', 'knuff'].includes(r.h))) ut.drogSlog++;
+          if (k.lage === 'strid' && g.st.slut?.vinnare === 1) { ut.ensamma++; vantar.add(k.pid!); }
+        }
+      };
+      while (s.now - t0 < TID && (SIM.rovarna(s, f).length || SIM.flockStrid(s, f))) {
+        SIM.step(s, SIM.nastaSteg(s));
+        const g = SIM.flockStrid(s, f);
+        if (sista && sista !== g) { slut(sista); sista = undefined; }
+        for (const id of [...mott]) { const p = SIM.byId(s, id); if (!p || !SIM.rovarna(s, f).some(r => Math.hypot(r.x - p.x, r.y - p.y) < 2 * SIM.ROVARE.moter)) mott.delete(id); }
+        if (g) {
+          const by = g.st.kampar.filter(k => k.sida === 0).map(k => k.pid!);
+          if (!sedda.has(g.id)) { sedda.add(g.id); ut.strider++; roll.clear(); if (by.some(id => mott.has(id))) ut.omstarter++; }
+          for (const id of by) mott.add(id);
+          for (const k of g.st.kampar) if (k.sida === 0) { const nu = k.hjalp ? 'hjälper' : 'slåss', fore = roll.get(k.id); if (fore === 'hjälper' && nu === 'slåss') ut.byten++; roll.set(k.id, nu); }
+          sista = g;
+        }
+        for (const id of [...vantar]) { const p = SIM.byId(s, id), a = p?.task?.act; if (!p || p.task?.ref !== undefined && a === SIM.ROLLACT.hjalpare) continue; vantar.delete(id); if (a !== 'strid' && a !== SIM.ROLLACT.kampe) ut.gomde++; }
+      }
+      if (sista) slut(sista);
+      return ut;
+    };
+    const ett = prov(24, 3), alla = [2, 3].flatMap(n => Array.from({ length: 24 }, (_, i) => prov(i + 1, n)));
+    const sum = (k: keyof typeof ett) => alla.reduce((a, u) => a + u[k], 0), flest = Math.max(...alla.map(u => u.strider));
+    return [
+      [`i läget där det blev 140 strider blir det en (${ett.strider} strider, ${ett.omstarter} omstarter)`, ett.strider === 1 && ett.omstarter === 0],
+      [`i ${alla.length} prov blir det ${sum('strider')} strider, högst ${flest} i ett prov, och ingen är en omstart av ett möte som pågår (${sum('omstarter')})`, sum('strider') >= 24 && sum('omstarter') === 0],
+      [`ingen växlar tillbaka från att hjälpa till att slåss i samma strid (${sum('byten')})`, sum('byten') === 0],
+      [`den svagare drar sig fortfarande undan före första slaget (${ett.drog} i samma läge, ${sum('drog')} i proven) och slår inte (${sum('drogSlog')})`, ett.drog === 1 && sum('drog') > ett.drog && sum('drogSlog') === 0],
+      [`den som drog sig undan när ingen vän stod kvar går inte in i striden igen utan gör något annat (${sum('gomde')} av ${sum('ensamma')})`, sum('ensamma') > 0 && sum('gomde') === sum('ensamma')],
+    ];
+  },
+};

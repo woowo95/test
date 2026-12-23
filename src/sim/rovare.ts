@@ -1252,7 +1252,9 @@ EFTER.rovare = (s, e, vinnare, strid) => {
     if (!alive(p)) continue;
     if (k.lage === 'flykt') handelse(s, p, 'sprang');
     if (f && k.lage === 'ger') svarTrohet(s, f, p); // heligt krig (steg 8.8.6)
-    if (k.lage !== 'strid') { p.gavSig = s.now; p.larmRoll = undefined; } // den som fallit, flytt eller gett upp vill mindre stå emot, och rollen väljs om (steg 12.1.82)
+    // den som fallit, flytt eller gett upp vill mindre stå emot, och rollen väljs om (steg 12.1.82). Det gäller också den som drog sig undan före
+    // första slaget när rövarna vann: ingen vän står kvar att stå bakom. Larmets rollval väger då in samma sak som vägningen i striden (steg 16.3.429)
+    if (k.lage !== 'strid' || vinnare === 1) { p.gavSig = s.now; p.larmRoll = undefined; }
     efterKampen(s, p, st, k, svara, vinnare === 0 ? 'drevBortRovare' : 'slogsRovare', vinnare === 0);
   }
   const forst = bybor[0]?.k;
