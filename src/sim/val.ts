@@ -37,7 +37,7 @@ import { ACTS, WORK, redskapTal, usesTool, vaken } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen } from './folk';
-import { RELT, bredvidVikt } from './relationer';
+import { RELT, bredvidVikt, fritidKrok } from './relationer';
 import { onskan } from './naring';
 import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
 import { kopval, type Kopval } from './kopbuffert';
@@ -2000,6 +2000,7 @@ export const FRITID: readonly FritidRad[] = [
     vikt: c => tittaVikt(c.s, c.p, c.calm), // att titta på matchen (steg 10.7.16)
     gor: c => { const ti = tittaVal(c.s, c.p); if (!ti) return false; const v = c.v; set(v, 'titta', ti.why); v.spot = ti.spot; v.dur = ti.dur; v.ref = ti.ref; v.tool = ti.tool; return true; } },
 ];
+fritidKrok.akt = () => FRITID.flatMap(f => f.akt); // fritidens vanor i likheten (steg 16.3.346, relationer.ts)
 const FRITID_DAG = FRITID.filter(f => f.nar !== 'natt'), FRITID_NATT = FRITID.filter(f => f.nar !== 'dag');
 // fritiden på dagen (raden fritid i ARBETEN, u = hur akut byn behöver arbete) och på kvällen (raden kväll): en dragning över
 // vikterna för raderna som gäller; blir den dragna inte av dras igen bland de andra, och blir ingen av vilar man

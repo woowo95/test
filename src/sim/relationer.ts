@@ -2,7 +2,7 @@ import { honom } from './ord';
 import { personHand, personNara } from './personlogg';
 import { upplev } from './uppvaxt';
 import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, personLikhet, relKey } from './folk';
-import { DAY, HOUR, Person, Rel, SKILLS, SamtalPost, Skill, State } from './typer';
+import { Act, DAY, HOUR, Person, Rel, SKILLS, SamtalPost, Skill, State } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ACTS } from './handlingar';
@@ -13,7 +13,6 @@ import { dampning } from './rykten';
 import { tanke } from './tankar';
 import { SED_LIST, drar, vana } from './seder';
 import { sedOppen } from './styre';
-import { FRITID } from './val';
 import { TIMMINNEN } from './timminne';
 
 // ---------- balanstal (regel 8) ----------
@@ -89,9 +88,10 @@ function sedLikhet(s: State, a: Person, b: Person) {
   for (const k of SED_LIST) if (sedOppen(s, k)) { d += Math.abs(clamp(da[k], -1, 1) - clamp(db[k], -1, 1)); n++; }
   return n ? lik(1 - d / (2 * n)) : undefined;
 }
-// det man gör på fritiden: handlingarna i raderna i FRITID, utom sömnen
-let fritidActs: string[] | undefined;
-const fritidVanor = () => fritidActs ??= [...new Set(FRITID.flatMap(f => f.akt))].filter(k => !ACTS[k].sover);
+// det man gör på fritiden: handlingarna i raderna i FRITID, utom sömnen. val.ts fyller i raderna, för att filerna inte ska vänta på varandra när de läses in
+export const fritidKrok = { akt: (): readonly Act[] => [] };
+let fritidActs: Act[] | undefined;
+const fritidVanor = () => fritidActs ??= [...new Set(fritidKrok.akt())].filter(k => !ACTS[k].sover);
 // så stor del av fritiden de lägger på samma vanor
 function fritidLikhet(a: Person, b: Person) {
   const va = fritidVanor().map(k => vana(a, k)), vb = fritidVanor().map(k => vana(b, k));
