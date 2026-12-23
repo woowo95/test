@@ -13,6 +13,7 @@ import { teknikUtanStart } from '../ihaligt';
 import { provAv } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
 import { husIMening, sakOrd } from '../../sim/ord';
+import { husPa } from './byggnader';
 import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
 import { medTro } from './kultur';
@@ -6621,6 +6622,63 @@ SCENARIER.tradplats = {
       ['raden framför stationerna där någon arbetar är fri från träd', med.every(q => !SIM.stationDef(q.k)!.gor.length || q.fram === 0)],
       [`byn bygger komposten, utedasset och kolmilan bland träden (${byggda.map(b => `${namn(b.k)} ${b.fore}`).join(', ')} träd)`, byggda.length === 3 && byggda.every(b => b.fore > 0)],
       [`och träden på platserna är fällda ${tim} timmar efter att den sista byggdes (kvar: ${byggda.map(b => trad(b.pa)).join(', ')})`, byggda.length === 3 && byggda.every(b => trad(b.pa) === 0)],
+    ];
+  },
+};
+
+SCENARIER.bolmortomrade = {
+  text: 'Steg 16.3.277: bolmörten, torven och tändmaterialet räknar avståndet till byn från byns område. I en by vars hus sträcker sig långt från elden växer bolmört nära husen i den bortre änden, där den inte växte innan husen stod där, och ingenstans längre från området än FANGST.bolmortR. Två byar med lika långt från torven till området men olika långt till elden får samma torvtakt, och en by som sträcker sig mot myren får en högre. Den som hämtar tändmaterial vid den bortre änden drar mot husen där, inte mot byns mitt',
+  kor: () => {
+    const s = SIM.createState(6, START); // först: kartans storlek (W, H) sätts av byn
+    const { W, H, T, FANGST, utanforByn, groundOf } = SIM, BORT = 40;
+    const land = (s: SIM.State, x: number, y: number) => { const t = SIM.inMap(x, y) ? SIM.getMap(s.seed).tiles[y * W + x] : T.Vatten; return t === T.Gras || t === T.Skog; };
+    // åt vilket håll (öster eller väster) det är mest land vid den plats dit husen når
+    const hall = (s: SIM.State) => { const e = SIM.eldPlats(s), n = (d: number) => { let k = 0; for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) if (land(s, e.x + d * BORT + dx, e.y + dy)) k++; return k; }; return n(1) >= n(-1) ? 1 : -1; };
+    // en rad hus från elden och BORT rutor bort
+    const rad = (s: SIM.State, d: number) => { const e = SIM.eldPlats(s); for (let a = 10; a <= BORT; a += 10) husPa(s, e.x + d * a - 2, e.y - 2, 5, 5, true); };
+
+    // bolmörten på sommaren, i samma by före och efter husen
+    const d = hall(s), e = SIM.eldPlats(s), bx = e.x + d * BORT;
+    for (let i = 0; i < 40 && SIM.ageIndex(s) !== SIM.SOMMAR; i++) s.now += SIM.DAY;
+    const tillEld = (x: number, y: number) => Math.hypot(x - e.x, y - e.y);
+    // rutorna med bolmört: vid den bortre änden (högst 10 rutor från det sista huset, längre från elden än bolmortR), och för långt från området
+    const vaxer = () => { let bortre = 0, langt = 0; for (let i = 0; i < W * H; i++) { const x = i % W, y = Math.floor(i / W); if (SIM.vaxerAt(s, 'bolmort', i) <= 0) continue; if (tillEld(x, y) > FANGST.bolmortR && Math.hypot(x - bx, y - e.y) <= 10) bortre++; if (utanforByn(s, x, y) > FANGST.bolmortR) langt++; } return { bortre, langt }; };
+    // marken där är öppen, som runt en by som röjt (bolmörten växer inte i skogen)
+    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) if (land(s, bx + dx, e.y + dy)) groundOf(s).trees[(e.y + dy) * W + bx + dx] = 0;
+    const fore = vaxer(); rad(s, d); const efter = vaxer();
+
+    // torven: två hus 40 rutor isär, och elden i det ena eller det andra. Området är detsamma
+    const torvBy = (eld: 0 | 1, motMyren = false) => {
+      const t = myrBy(); klockan(t, 10);
+      const f = { ...SIM.eldPlats(t) }, at = SIM.torvPlats(t)!, dt = at.x > f.x ? -1 : 1, hus = [f, { x: f.x + dt * 40, y: f.y }];
+      for (const h of hus) husPa(t, h.x - 3, h.y - 3, 7, 7, true);
+      if (motMyren) husPa(t, Math.round(f.x + (at.x - f.x) * 0.6) - 2, Math.round(f.y + (at.y - f.y) * 0.6) - 2, 5, 5, true);
+      t.fire.at = { ...hus[eld] }; t.now += 1000; SIM.touch(t);
+      const p = SIM.torvPlats(t)!, x = p.x - 0.5, y = p.y - 0.5;
+      return { takt: SIM.torvTakt(t), omr: utanforByn(t, x, y), eld: Math.hypot(x - hus[eld].x, y - hus[eld].y) };
+    };
+    const A = torvBy(0), B = torvBy(1), C = torvBy(0, true);
+
+    // tändmaterialet: en vuxen står rakt norr om det bortersta huset, med hö och kvistar på all mark omkring
+    const u = SIM.createState(6, START); klockan(u, 10); rad(u, d);
+    const g = groundOf(u), p = vuxna(u)[0], x0 = bx, y0 = e.y - 14;
+    for (let dy = -16; dy <= 16; dy++) for (let dx = -16; dx <= 16; dx++) if (land(u, x0 + dx, y0 + dy)) { const i = (y0 + dy) * W + x0 + dx; g.trees[i] = 0; g.cover[i] = 1; }
+    setItems(u, { torrgras: 0, grenar: 0 }); SIM.touch(u);
+    for (const q of living(u)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: u.now + HOUR, carry: 0, why: '' };
+    p.x = x0 + 0.5; p.y = y0 + 0.5;
+    p.task = { act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: u.now + 3 * HOUR, carry: 0, why: '', tandmat: true, dark: false } as SIM.Task;
+    const ut0 = utanforByn(u, x0, y0), spar = [{ x: p.x, y: p.y }];
+    // tills hen är framme vid husen (inne i byn är alla rutor lika nära)
+    for (let k = 0; k < 400 && p.task?.tandmat && p.task.phase === 'do' && !SIM.iByn(u, p.x, p.y); k++) { SIM.step(u, BEAT); if (p.task?.tandmat && p.task.phase === 'do') spar.push({ x: p.x, y: p.y }); }
+    const sist = spar[spar.length - 1], ut1 = utanforByn(u, Math.floor(sist.x), Math.floor(sist.y)), motHus = sist.y - spar[0].y, motMitt = (spar[0].x - sist.x) * d;
+    const r1 = (v: number) => v.toFixed(1);
+    return [
+      [`innan husen står där växer ingen bolmört ${BORT} rutor från elden (${fore.bortre} rutor)`, fore.bortre === 0],
+      [`när husen når dit växer bolmört nära husen i den bortre änden (${efter.bortre} rutor)`, efter.bortre > 5],
+      [`ingen bolmört växer längre än ${FANGST.bolmortR} rutor från området (${fore.langt} före, ${efter.langt} efter)`, fore.langt === 0 && efter.langt === 0],
+      [`två byar med lika långt från torven till området (${r1(A.omr)} och ${r1(B.omr)} rutor) men olika långt till elden (${r1(A.eld)} och ${r1(B.eld)}) får samma torvtakt (${A.takt.toFixed(3)} och ${B.takt.toFixed(3)} ved per minut)`, A.omr > 0 && A.omr === B.omr && B.eld > A.eld + 10 && A.takt === B.takt],
+      [`en by som sträcker sig mot myren (${r1(C.omr)} rutor dit) får mer ur en tur (${C.takt.toFixed(3)})`, C.omr < A.omr && C.takt > A.takt],
+      [`den som hämtar tändmaterial vid den bortre änden drar mot husen där (${r1(ut0)} rutor utanför byn först, ${r1(ut1)} sist; ${r1(motHus)} rutor mot husen, ${r1(motMitt)} mot byns mitt)`, ut1 < ut0 && motHus > Math.abs(motMitt)],
     ];
   },
 };

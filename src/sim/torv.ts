@@ -17,7 +17,7 @@ import { roofed } from './byggnad';
 import { KROPP, count, forstaGang, log } from './folk';
 import { heatAt } from './eld';
 import { changed, dropLoad, stacksOf } from './lager';
-import { eldPlats } from './karta';
+import { bynsAvstand, omrade, utanforByn } from './omrade';
 import { HOUR_S, Person, State, Task, W } from './typer';
 import { nederbord, temperature, vaderNu } from './vader';
 import { TORV, myrOf } from './myr';
@@ -28,28 +28,28 @@ import { GANG } from './gang';
 import { SPADAR, myrFrusen } from './malm';
 
 export { TORV } from './myr'; // talen ligger i myr.ts, som eld.ts läser utan att ladda resten av torven
-// den närmaste myrrutan (torven finns på hela myren och tar aldrig slut). Ingen när myren är frusen
+// myrrutan närmast byns område (torven finns på hela myren och tar aldrig slut). Ingen när myren är frusen
 const narmaste = new WeakMap<State, { nyckel: string; at?: { x: number; y: number } }>();
 export function torvPlats(s: State) {
   const a = myrOf(s.seed);
   if (!a || myrFrusen(s)) return undefined;
-  const e = eldPlats(s), nyckel = `${s.seed}|${e.x},${e.y}|${a.length}`;
+  const lager = bynsAvstand(s), nyckel = `${s.seed}|${omrade(s).key}|${a.length}`;
   const c = narmaste.get(s);
   if (c?.nyckel === nyckel) return c.at;
   let at: { x: number; y: number } | undefined, bd = Infinity;
   for (let i = 0; i < a.length; i++) {
-    if (!a[i]) continue;
-    const x = i % W, y = Math.floor(i / W), d = Math.hypot(x - e.x, y - e.y);
-    if (d < bd) { bd = d; at = { x: x + 0.5, y: y + 0.5 }; }
+    if (!a[i] || lager.minst(i) >= bd) continue;
+    const d = lager.at(i);
+    if (d < bd) { bd = d; at = { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }; }
   }
   narmaste.set(s, { nyckel, at });
   return at;
 }
-// bränsle (i ved) per minut av en tur torv, med vägen dit och tillbaka
+// bränsle (i ved) per minut av en tur torv, med vägen dit från byns område och tillbaka
 export function torvTakt(s: State) {
   const at = torvPlats(s);
   if (!at) return 0;
-  const e = eldPlats(s), vag = 2 * Math.hypot(at.x - e.x - 0.5, at.y - e.y - 0.5) / (GANG.fart * 60);
+  const vag = 2 * utanforByn(s, at.x - 0.5, at.y - 0.5) / (GANG.fart * 60);
   return TORV.perTur * TORV.varde / (TORV.min + vag);
 }
 // gräver p hellre torv än hämtar annat trä (withTools i val.ts): en ledig spade och en tur som ger mer per minut. tradNara = p

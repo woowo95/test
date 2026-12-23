@@ -119,7 +119,8 @@ function rakna(key: number, r: Rekt[]): Omrade {
 }
 
 // ---------- frågorna (steg 6.2.2, "Byns område (Frågorna)") ----------
-// Alla system frågar området; inget räknas från elden eller byns mitt, utom det som är elden själv
+// Alla system frågar området, och avståndet till byn räknas från det. Det som behöver en punkt utgår från byns mitt
+// (bynsMitt), och från elden räknas bara det som är elden själv
 
 // ligger rutan (eller punkten) innanför byn?
 export const iByn = (s: State, x: number, y: number) => { const i = Math.floor(y) * W + Math.floor(x); return inMap(Math.floor(x), Math.floor(y)) && omrade(s).inne[i] === 1; };

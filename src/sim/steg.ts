@@ -80,7 +80,7 @@ import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
 import { giftSteg } from './giftermal';
 import { DODSORSAKER, barnMat, birth, birthWish, die, framlingSteg, regulate } from './liv';
 import { MARK, groundOf, growGround, markslag, packGround, tileOf } from './mark';
-import { bynsMitt, iByn, omrade } from './omrade';
+import { bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samtal';
 import { HABIT_FADE, addHabit, stepSeder, updateTags } from './seder';
 import { skrivVanor } from './vanor';
@@ -1509,7 +1509,7 @@ export const RUNDA = balans('runda', {
   vargR: 12, // vargar och rövare så här nära en ruta skrämmer: vargRadsla vid dem, mindre längre bort och för den modige
   vargRadsla: 0.6,
   // samlandet, en gång för alla (steg 9.2.53–9.2.57): saker på rutan, ett plock i taget, och nästa mål när platsen är tom
-  tandHem: 0.5, // den som hämtar tändmaterial: så många rutor längre bort kostar varje ruta längre från byns mitt (narmastTand, steg 12.1.38)
+  tandHem: 0.5, // den som hämtar tändmaterial: så många rutor längre bort kostar varje ruta längre utanför byns område (narmastTand, steg 12.1.38)
   plock: 2, // sekunder (spelets tid) att plocka upp en sak: fast och kort, inte ett balanstal; balansen sitter i mängden
   stracka: 8, // så många rutor väljer samlaren på en gång (steg 10.2.21)
   syn: 4, // så många rutor bort ser samlaren rutor med saker och går dit (synvidden)
@@ -1788,10 +1788,10 @@ function strackaFran(s: State, p: Person, tk: Task, x0: number, y0: number, r: n
 // det av turens mål som fattas i förrådet, annars allt av det (tandPaRutan i eld.ts)
 const tandFattas = (s: State, tk: Task, mal: readonly Tand[]) => { const f = mal.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : mal; };
 // den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det. Inte de rutor hen nyss
-// gått (tk.sett), och varje ruta längre från byns mitt kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
+// gått (tk.sett), och varje ruta längre utanför byns område kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
 // hö och kvistar finns överallt, så rundan går runt på platsen och drar hemåt i stället för rakt bort (steg 12.1.38)
 function narmastTand(s: State, tk: Task, mal: readonly Tand[], x0: number, y0: number, r: number) {
-  const slag = tandFattas(s, tk, mal), m = bynsMitt(s), hem = (x: number, y: number) => RUNDA.tandHem * Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y);
+  const slag = tandFattas(s, tk, mal), hem = (x: number, y: number) => RUNDA.tandHem * utanforByn(s, x, y);
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (const alla of [true, false]) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
