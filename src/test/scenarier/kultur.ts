@@ -2110,12 +2110,14 @@ SCENARIER.skriva = {
   },
 };
 
+// r får intelligensen int (pot är vad hen kan nå, och åldern drar från den)
+const medInt = (s: State, r: Person, int: number) => { r.pot.intelligens = 1; r.pot.intelligens = int / SIM.stat(r, 'intelligens', s.now); };
 SCENARIER.bok = {
   text: 'Steg 10.6.6: böcker. Vid snickarbänken, och bara där, binds 8 blad mellan 2 plankor till en tom bok (5 minuter), som fylls del för del, högst 8 delar av samma slag. Den som kan en teknik skriver en handbok, helst om det få i byn kan, och den som läser den lär sig tekniken utan lärare, så att konsten inte dör med den sista som kunde den',
   kor: () => {
     const { skrivKlar, lasKlar, skrivLust, bokPlats, runstenTimme, setAmount, amountOf, tingOf, lightLevel, knows, STATIONER, SKRIFT } = SIM;
     const s = createState(1, START), v = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
-    const [p, q] = v as [Person, Person];
+    const [p, q, q2] = v as [Person, Person, Person];
     for (const r of v) { r.sorg = []; r.bedrift = undefined; r.intryck = []; r.lardomar = []; }
     while (lightLevel(s.now) < 1) s.now += SIM.HOUR;
     for (const r of v) if (r.tek) delete r.tek.garvning;
@@ -2134,14 +2136,31 @@ SCENARIER.bok = {
     const annat = bokPlats(s, 'poesi');
     p.died = s.now; runstenTimme(s);
     const kr2 = !!s.hist?.kronika.some(k => String(k[1]).includes('konsten står kvar'));
-    let n = 0;
-    while (!knows(q, 'garvning') && n < 100) { lasKlar(s, q, { act: 'lasa', phase: 'do', tx: q.x, ty: q.y, until: s.now, carry: 0, why: '', ref: bok?.id }); n++; }
+    // läsaren (steg 16.3.228): passen är så långa som läslusten i valet ger (lasVal), mitt på dagen; i intelligens int
+    const las = (r: Person, int: number) => {
+      medInt(s, r, int); r.tek = { ...(r.tek ?? {}), kniv: 1, skinnklader: 1 }; delete r.tek.garvning;
+      let tim = 0, n = 0, langst = 0;
+      for (let v = SIM.lasVal(s, r); v && !knows(r, 'garvning') && n < 1000; v = SIM.lasVal(s, r), n++) {
+        lasKlar(s, r, { act: 'lasa', phase: 'do', tx: v.spot.x, ty: v.spot.y, borjat: s.now - v.dur, until: s.now, carry: 0, why: v.why, ref: v.ref });
+        tim += v.dur / SIM.HOUR; langst = Math.max(langst, v.dur / SIM.MIN);
+      }
+      return { tim, n, langst, kan: knows(r, 'garvning') };
+    };
+    const medel = las(q, 10), klok = las(q2, 16);
+    // lärlingen med samma intelligens, vid mästarens sida (arbetaBredvid) tills hen kan tekniken
+    const larl = createState(1, START), [mast, elev] = SIM.living(larl).filter(r => SIM.ageOf(r, larl.now) >= SIM.ALDER.vuxen) as [Person, Person];
+    const tek = 'pergament'; medInt(larl, elev, 10);
+    mast.tek = { [tek]: 1 }; elev.tek = Object.fromEntries(SIM.TEK[tek]!.krav.map(k => [k, 1])); elev.lar = { av: mast.id, tek };
+    const vid: SIM.Task = { act: 'lara', phase: 'do', tx: elev.x, ty: elev.y, until: larl.now + SIM.HOUR, carry: 0 }; elev.task = vid;
+    let larTim = 0; while (!knows(elev, tek) && larTim < 100) { SIM.arbetaBredvid(larl, elev, vid, 60); larTim += 1 / 60; }
     return [
       [`8 blad och 2 plankor ger boken vid snickarbänken, och bara där (${bok ? 'en bok' : 'ingen bok'}, ${amountOf(s, 'pergament')} blad och ${amountOf(s, 'plankor')} plankor kvar)`, !!bok && amountOf(s, 'pergament') === 0 && amountOf(s, 'plankor') === 0 && bara],
       [`den som ensam kan garvning skriver en del om tekniken i boken (${lust?.slag ?? 'ingen lust'}: ${del?.titel ?? 'ingen del'})`, del?.slag === 'kunskap' && del.tek === 'garvning' && (bok?.delar?.length ?? 0) <= SKRIFT.bokDelar],
       [`en del av ett annat slag tas inte emot (${annat ? 'tas emot' : 'tas inte emot'})`, !annat],
       [`hen dör, och krönikan säger att konsten står kvar i boken (${kr2 ? 'ja' : 'nej'})`, kr2],
-      [`en annan läser och kan tekniken (${knows(q, 'garvning') ? `efter ${n} läsningar` : 'kan den inte'}), långsammare än i ett samtal (${SKRIFT.bokLar} mot ${SIM.TEKTAL.larFramsteg} per gång)`, knows(q, 'garvning') && n > 1 && SKRIFT.bokLar < SIM.TEKTAL.larFramsteg],
+      [`en annan läser och kan tekniken (${medel.kan ? `efter ${medel.n} pass` : 'kan den inte'}), i pass om högst ${SKRIFT.lasBokMin} minuter (det längsta ${medel.langst.toFixed(1)})`, medel.kan && medel.langst <= SKRIFT.lasBokMin + 1e-6 && medel.langst > SKRIFT.lasMin],
+      [`en medelmåttig läsare behöver minst dubbelt så många timmar med boken (${medel.tim.toFixed(1)}) som en lärling hos mästaren (${larTim.toFixed(1)})`, medel.kan && knows(elev, tek) && medel.tim >= 2 * larTim - 0.05],
+      [`en läsare med 16 i intelligens lär sig fortare (${klok.tim.toFixed(1)} timmar mot ${medel.tim.toFixed(1)})`, klok.kan && klok.tim < medel.tim],
     ];
   },
 };
@@ -2157,7 +2176,7 @@ SCENARIER.skriftkvalitet = {
     const lar = { k: 'fara' as const, a: 3, v: 1, c: 0.9, t: s.now, om: 'Ulv dog där' };
     const kr = addTool(s, 'lerkruka_liten', p); kr.hos = undefined;
     const skrivEtt = () => { p.lardomar = [{ ...lar }]; setAmount(s, 'pergament', 1); fyllVatska(s, 'black', 2, kr); p.task = { act: 'skriva', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' }; skrivKlar(s, p); SIM.placeTools(s); return tingOf(s).filter(t => t.k === 'blad').at(-1); };
-    const las = (r: Person, id?: number) => lasKlar(s, r, { act: 'lasa', phase: 'do', tx: r.x, ty: r.y, until: s.now, carry: 0, why: '', ref: id });
+    const las = (r: Person, id?: number) => lasKlar(s, r, { act: 'lasa', phase: 'do', tx: r.x, ty: r.y, borjat: s.now - SKRIFT.lasBokMin * SIM.MIN, until: s.now, carry: 0, why: '', ref: id });
     // samma innehåll i usel och fin kvalitet
     p.skill.berattande = 15;
     const a = skrivEtt()!, b = SIM.newTing(s, 'blad', 1, p.id); b.skrift = { ...a.skrift! }; SIM.placeTools(s);

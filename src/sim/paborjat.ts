@@ -61,7 +61,7 @@ function startWork0(s: State, p: Person, tk: Task) {
   if (st) { const tid = st(s, p, tk); if (tid !== undefined) tk.until = s.now + (harFardighet(tk.act) ? tid / kunnaFart(s, p, tk.act, tk.tool) : tid); return; }
   // framme: arbetet tar sin tid från framkomsten, inte det som blev över av tiden för vägen dit; den som redan stod där står inte
   // och väntar (steg 9.2.130)
-  if (tk.arbTid !== undefined && ACTS[tk.act]?.framme) { tk.until = s.now + tk.arbTid; tk.arbTid = undefined; return; }
+  if (tk.arbTid !== undefined && ACTS[tk.act]?.framme) { tk.borjat = s.now; tk.until = s.now + tk.arbTid; tk.arbTid = undefined; return; }
   const ger = GORS[tk.act];
   if (!ger) return;
   let t = halvOf(s, p, ger);
