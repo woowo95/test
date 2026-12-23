@@ -179,6 +179,10 @@ export const lyxmal = (s: State, k: Resurs, extra = 0) => FORRADSMAL[k].matt * b
 export const platsDygn = (s: State, k: Resurs) => (s.arbBehov?.mal?.[k]?.t ?? Infinity) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 export const lyxtak = (s: State, k: Resurs, extra = 0) => { const b = buffert(s, k, extra); return Math.max(b, Math.min(FORRADSMAL[k].matt * b, platsDygn(s, k))); };
 
+// så många dygn platserna rymmer med det som ligger på dem just nu (steg 16.3.480): den som är ute frågar den, för höet kan ha tagit en
+// ruta sedan timmens början
+export const platsNu = (s: State, k: Resurs) => resursRymmer(s, k, slagPaRutan(s)) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
+
 // ---------- företagens varor (steg 15.1.97) ----------
 // Det ett företag sålt av varje vara blir ägarens eget förrådsmål för varan, räknat ur försäljningen som byns mål räknas ur
 // förbrukningen: det sålt per dygn gånger materialDygn. Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
@@ -366,6 +370,11 @@ export function overTaket(s: State, k: string) {
   if (isFood(k)) return foodDaysAll(s) >= lyxtak(s, 'mat');
   return false;
 }
+// resursen (maten eller veden) som slaget k är: grenarna är ett material, och bränsle
+export const resursAv = (k: string) => (Object.keys(FORRADSMAL) as Resurs[]).find(r => FORRADSMAL[r].behov().slag.includes(k));
+// bärs k in i förrådet och läggs där det räknas (steg 16.3.480)? Det som är under sitt tak, och materialet som också är en resurs så
+// länge resursen är under sitt lyxtak: grenarna som ligger ute är ved byn går efter
+export const villHaIn = (s: State, k: string) => { if (!overTaket(s, k)) return true; const r = k in MATERIALMAL ? resursAv(k) : undefined; return !!r && (r === 'mat' ? foodDaysAll(s) : woodDays(s)) < lyxtak(s, r); };
 // är materialet under bufferten (ett behov), eller vid eller över taket (ingen plockar det)? Det man bär räknas med
 // så många av slaget k byn vill ha i förrådet (steg 10.2.12): bufferten ur förbrukningen, i hela saker
 export const villHaAv = (s: State, k: Materialslag) => Math.ceil(materialBuffert(s, k) - 1e-9);

@@ -235,6 +235,8 @@ export const grenarKrok: { med: (s: State) => number } = { med: () => 1 }; // de
 export type StamAct = 'hugga' | 'klyva';
 const STAM_GER: Record<StamAct, { tra: number; hel?: true }> = { hugga: { tra: 1 }, klyva: { tra: SKOG.virkeVed, hel: true } };
 const stamSaker = (act: StamAct, ved: number) => { const r = STAM_GER[act]; return r.hel ? Math.floor(ved / r.tra + 1e-9) : ved / r.tra; };
+// så många saker stammen turen t arbetar med har kvar att ge; undefined för ett arbete utan stam
+export function stamHar(s: State, t: Task) { return t.act in STAM_GER ? stamSaker(t.act as StamAct, stocks(s).find(k => k.id === t.ref)?.ved ?? 0) : undefined; }
 export function stamTakt(s: State, p: Person, act: StamAct, ved: number, grenar: number, x: number, y: number, fall = 0) {
   const n = stamSaker(act, ved);
   if (n <= 0) return 0;

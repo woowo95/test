@@ -27,7 +27,7 @@ import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag }
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet } from './sjo';
 import { FLOD } from './flod';
-import { actForbrukat, forbrukat, overTaket } from './forradsmal';
+import { actForbrukat, forbrukat, villHaIn } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
 import { KRUKA, iElden, slappKruka } from './kruka';
@@ -830,14 +830,14 @@ function ringSpot(s: State, k: string, occ: Occ) {
   }
   return undefined;
 }
-// Det som är över förrådets tak (overTaket i forradsmal.ts) läggs inte i ringen runt lagret, som räknas till förrådet, utan
+// Det som är över förrådets tak (villHaIn i forradsmal.ts) läggs inte i ringen runt lagret, som räknas till förrådet, utan
 // längre ut, där det inte räknas (steg 15.1.45)
 // setAmount sätter förrådet: det som läggs då ligger alltid där det räknas (satter)
 let satter = false;
 // ... och det en väckt by minns att den hade i förrådet (minnetsForrad i vackt.ts, steg 16.3.482)
 export function iForradet(f: () => void) { const f0 = satter; satter = true; try { f(); } finally { satter = f0; } }
 function besideSpot(s: State, k: string, occ: Occ) {
-  const r = overTaket(s, k) && !satter ? undefined : ringSpot(s, k, occ);
+  const r = !satter && !villHaIn(s, k) ? undefined : ringSpot(s, k, occ);
   if (r) return r;
   const zs = zonesOf(s).filter(z => !fastZon(z)), base = zs.filter(z => allows(z, k));
   // nödlösning när också ringen är full: längre ut, på en ruta där inget annat ligger (aldrig ovanpå en annan sak) och
@@ -1640,7 +1640,7 @@ function arbete(p: Person, k: string, v: number) {
 function tomBorda(t: Task) { t.carry = 0; t.items = undefined; t.cond = undefined; t.ag = undefined; }
 // rutorna där någon redan är på väg att hämta något att bära
 const paVagAttBara = (s: State) => new Set(living(s).filter(p => p.task?.act === 'bara' && p.task.phase === 'go').map(p => key(Math.floor(p.task!.tx), Math.floor(p.task!.ty))));
-const loadOf = (t: Task) => { const all: Record<string, number> = { ...(t.items ?? {}) }; if (t.carry) all[carryKind(t.act)] = (all[carryKind(t.act)] ?? 0) + t.carry; return all; };
+export const loadOf = (t: Task) => { const all: Record<string, number> = { ...(t.items ?? {}) }; if (t.carry) all[carryKind(t.act)] = (all[carryKind(t.act)] ?? 0) + t.carry; return all; };
 // lägg det som bärs i förrådet, helst där man står. Det är ägarnas i t.ag, resten är dens som skaffade det (owner);
 // det som bärs mellan lagerplatser har alltid sina ägare med sig
 // det som hämtats ur förrådet till ett arbete (hamtning.ts) och läggs ner igen är inte förbrukat: förbrukningen räknades när det
@@ -1665,7 +1665,9 @@ export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN
   const fo = t.ting?.map(id => tingOf(s).find(g => g.id === id)).find(g => g && SAKER[g.k]?.fordon);
   if (fo) { count(s, `fordonTur_${fo.k}`); count(s, 'fordonTur'); if (fo.djur !== undefined) count(s, 'dragdjurTur'); count(s, 'fordonSaker', Object.values(all).reduce((n, v) => n + v, 0)); } // turerna med kälken och det den drog (steg 10.10.2)
   laggsBlot = (all.ved ?? 0) > 1e-9 && (t.blotVed ?? 0) > 1e-9; // blöt ved i bördan gör högen blöt
-  try { for (const k in all) if (all[k] > 1e-9) place(s, k, all[k], t.cond?.[k] ?? 1, shareOf(t.ag?.[k], all[k], t.act === 'bara' ? BYN : owner, s, k), at); }
+  // det som flyttas inom förrådet ligger kvar där det räknas, också det som inte får plats på den nya rutan (steg 16.3.480)
+  const lagg = () => { for (const k in all) if (all[k] > 1e-9) place(s, k, all[k], t.cond?.[k] ?? 1, shareOf(t.ag?.[k], all[k], t.act === 'bara' ? BYN : owner, s, k), at); };
+  try { if (t.urForradet) iForradet(lagg); else lagg(); }
   finally { laggsBlot = false; }
   storeTings(s, t, at);
   tomBorda(t);
@@ -1762,7 +1764,7 @@ function kommerIn(s: State, occ: () => Occ) {
   const svar = new Map<string, { vill: boolean; ryms?: boolean; vid?: number }>();
   return (k: string, d: number) => {
     let q = svar.get(k);
-    if (!q) svar.set(k, q = { vill: !overTaket(s, k) });
+    if (!q) svar.set(k, q = { vill: villHaIn(s, k) });
     if (!q.vill) return false;
     if (q.ryms ??= !!(zoneSpot(s, k, -Infinity, occ()) ?? ringSpot(s, k, occ()))) return true;
     if (q.vid === undefined) { const r = besideSpot(s, k, occ()); q.vid = utanforByn(s, r.x, r.y); }
@@ -1900,6 +1902,7 @@ export function flodUndan(s: State) {
 // Ägarna följer med i bördan, lika mycket av varjes del
 export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, number>) => boolean) {
   const x = Math.floor(t.tx), y = Math.floor(t.ty);
+  if (isStored(s, x, y)) t.urForradet = true;
   for (const g of stacksOf(s)) {
     if (g.x !== x || g.y !== y) continue;
     const b = bordSlag(t), had0 = b[g.k] ?? 0, w = viktOf(g.k);
