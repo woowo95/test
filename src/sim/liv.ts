@@ -43,9 +43,9 @@ import { nyKvarleva } from './kvarlevor';
 import { gravgava, tvivla } from './kultlatt';
 import { barSmitta, insjukna } from './sjukdom';
 import { nyttILarmet } from './roller';
-import { forlossKropp, forlossRisk } from './forlossning';
+import { forlossKropp, forlossRisk, hjalparen } from './forlossning';
 import { tanke, tankeText } from './tankar';
-import { HALSA, OLYCKOR_LAGE, narOm, sarDod, sarOrsak } from './halsa';
+import { HALSA, OLYCKOR_LAGE, narOm, sarDod, sarOrsak, vardOvning } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
 import { vittnen } from './rykten';
 import { PAB, ambete, pabud, pabudBrott, pabudPoang } from './styre';
@@ -222,6 +222,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
 export function birth(s: State, mother: Person) {
   const father = byId(s, mother.pregnantBy ?? mother.partner); // den hon blev gravid med; partnern bara i sparfiler där det saknas
   const risk = forlossRisk(s, mother); // förloppet och riskerna med hjälparens vård (steg 9.5.29, forlossning.ts)
+  const hjalp = hjalparen(s, mother); if (hjalp) vardOvning(s, hjalp, mother); // hjälparen övar Läkekonst som vid annan vård (steg 16.3.252)
   mother.pregnantSince = undefined; mother.lastBirth = s.now; mother.foder = undefined;
   if (mother.task?.act === 'foder') mother.task.until = s.now;
   forlossKropp(risk.f, mother); // förlossningen märks på moderns kropp (steg 16.3.307)

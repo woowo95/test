@@ -165,7 +165,7 @@ import { protesTimme } from './protes';
 import { halsoNotiser } from './halsonotiser';
 import { kost, kostStart } from './kostnad';
 import { KLOCKA } from './klocka';
-import { borjaForlossning, forlossKlar } from './forlossning';
+import { borjaForlossning, forlossKlar, hjalparen } from './forlossning';
 
 // Simuleringen går i slag om KLOCKA.slag sekunder (BEAT, kortare vid fara och längre när alla sover), i spelet och vid ikappräkning likadant. Inom ett slag går tiden åt
 // till det som händer i tur och ordning (taskStep). Arbetet görs i bitar om högst BIT sekunder, och man bär aldrig mer
@@ -996,8 +996,8 @@ export function fodslarPerAr(vilja: number) { const c = STEG.chans * vilja; retu
 // medan modern föder (steg 13.10.29) äter hon det som ligger inom räckhåll (needLadder) och dricker byns drycker när hon är hemma, som alla andra; resten
 // bär någon dit (vattenVal, matTillFange). Hjälpen räknas bara medan hjälparen står kvar hos henne, annars kan någon annan komma
 function foderSteg(s: State, p: Person) {
-  const fo = p.foder!, h = fo.hjalp === undefined ? undefined : byId(s, fo.hjalp);
-  if (fo.hjalp !== undefined && !(h && h.task?.act === 'forlossa' && h.task.ref === p.id)) fo.hjalp = undefined;
+  const fo = p.foder!;
+  if (fo.hjalp !== undefined && !hjalparen(s, p)) fo.hjalp = undefined;
   if (torstig(p, 0) && p.task?.act === 'foder' && p.task.phase === 'do' && hemma(s, p) && dryckKrok.finns(s)) { dryckKrok.drick(s, p); count(s, 'foderDrack'); }
 }
 function pregnancy(s: State, p: Person, a: number, pop: number, dtSec: number) {

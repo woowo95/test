@@ -688,7 +688,7 @@ SCENARIER.benbrott = {
 };
 
 SCENARIER.forlossning = {
-  text: 'Steg 9.5.29: förlossningen. Födseln tar tid: modern lägger sig, förloppet dras ur registret FORLOPP, den som väljer att hjälpa kommer (en rad i vårdregistret, steg 12.1.82), och hjälparens vård (Läkekonst, egna barn, rena händer, värme, kokt vatten och remsor) sänker riskerna; texten om förloppet står i notisen',
+  text: 'Steg 9.5.29: förlossningen. Födseln tar tid: modern lägger sig, förloppet dras ur registret FORLOPP, den som väljer att hjälpa kommer (en rad i vårdregistret, steg 12.1.82), och hjälparens vård (Läkekonst, egna barn, rena händer, värme, kokt vatten och remsor) sänker riskerna; hjälparen övar Läkekonst av det (steg 16.3.252); texten om förloppet står i notisen',
   kor: () => {
     const { borjaForlossning, birth, forlossRisk, vardKvalitet, FORLOPP, FORLOPP_LIST } = SIM;
     const s = createState(1, START), m = SIM.living(s).find(r => r.sex === 'k' && SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
@@ -707,6 +707,17 @@ SCENARIER.forlossning = {
     // vården sänker riskerna
     const utan = (() => { const c = SIM.cloneState(s), mm = c.people.find(r => r.id === m.id)!; mm.foder = { f: 'fel', till: c.now }; return forlossRisk(c, mm).mor; })();
     const med = (() => { const c = SIM.cloneState(s), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!; gg.skill.lakekonst = 8; mm.foder = { f: 'fel', till: c.now, hjalp: gg.id }; return forlossRisk(c, mm).mor; })();
+    // hjälparens Läkekonst (steg 16.3.252): samma läge i spelets egna slag tills barnet kommit, med hjälparen kvar och med en som gått därifrån
+    const ovning = (kvar: boolean) => {
+      const c = SIM.cloneState(s), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!, lak = gg.skill.lakekonst, liv = gg.liv?.vardat ?? 0, ant = gg.gjort?.n.vardat ?? 0;
+      if (!kvar) gg.task = undefined;
+      mm.foder!.till = c.now + SIM.MIN / 10; if (kvar) gg.task!.until = mm.foder!.till;
+      const till = mm.foder!.till, vantat = { skill: { ...gg.skill }, upp: gg.upp } as SIM.Person; SIM.ovning(vantat, 'lakekonst', SIM.HALSA.lakeOvning);
+      if (!kvar) for (const r of SIM.living(c)) if (r !== mm) r.task = { act: 'sova', phase: 'do', tx: r.x, ty: r.y, until: till + SIM.HOUR, carry: 0, why: '' };
+      korTills(c, () => !mm.foder, 600);
+      return { fodd: !mm.foder, vaxt: gg.skill.lakekonst - lak, vantat: vantat.skill.lakekonst - lak, liv: (gg.liv?.vardat ?? 0) - liv, ant: (gg.gjort?.n.vardat ?? 0) - ant };
+    };
+    const ovKvar = ovning(true), ovGatt = ovning(false);
     const fore = s.people.length;
     s.now = m.foder!.till; birth(s, m);
     const fodd = s.people.length > fore || (s.stat?.dodfodda ?? 0) > 0;
@@ -740,6 +751,8 @@ SCENARIER.forlossning = {
       [`den som är nära väljer att hjälpa (${val?.why ?? 'inget val'}) och stannar tills barnet kommit (${hjalper ? 'ja' : 'nej'})`, val?.ref === m.id && hjalper],
       [`en skicklig hjälpare sänker risken för modern när barnet ligger fel (${(utan * 100).toFixed(1)} % → ${(med * 100).toFixed(1)} %, vården ${vardKvalitet(s, g, m).toFixed(2)})`, med < utan],
       [`när tiden gått föds barnet (${fodd ? 'ja' : 'nej'})`, fodd && !m.foder],
+      [`hjälparens Läkekonst har vuxit när barnet kommit, lika mycket som vid annan vård (+${ovKvar.vaxt.toFixed(3)} av ${ovKvar.vantat.toFixed(3)}), och det räknas som ett vårdtillfälle (${ovKvar.ant}, i livet ${ovKvar.liv})`, ovKvar.fodd && ovKvar.vaxt > 0 && Math.abs(ovKvar.vaxt - ovKvar.vantat) < 1e-9 && ovKvar.ant === 1 && ovKvar.liv === 1],
+      [`den som gått därifrån före födseln övar inget (+${ovGatt.vaxt.toFixed(3)}, ${ovGatt.ant})`, ovGatt.fodd && ovGatt.vaxt === 0 && ovGatt.ant === 0],
       [`en vanlig förlossning är klar efter 2 minuter (${tider.vanlig.toFixed(2)})`, Math.abs(tider.vanlig - 2) <= slag],
       [`ingen förlossning tar mer än 5 minuter, och en lång tar längre än en vanlig (${FORLOPP_LIST.map(k => `${k} ${tider[k].toFixed(2)}`).join(', ')})`, Math.max(...Object.values(tider)) <= 5 + slag && tider.lang > tider.vanlig],
     ];

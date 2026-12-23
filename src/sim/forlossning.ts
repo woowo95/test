@@ -16,6 +16,7 @@ import { rnd } from './slump';
 import { MIN, Person, SEC, State } from './typer';
 import { SLAGHINDER } from './klocka';
 import { ropaPaHjalp } from './halsa';
+import { ACTS } from './handlingar';
 
 // min = så många minuter förlossningen tar (2 minuter är 12 timmar i spelet, 5 är 30, steg 16.3.250);
 // mor och barn = risken att modern och barnet dör; morHalsa, morOrk och barnHalsa = den andel av moderns hälsa, moderns ork och barnets
@@ -58,6 +59,11 @@ export function borjaForlossning(s: State, m: Person) {
 // barnet kommer när tiden är ute (steg 16.3.250): slaget räcker aldrig förbi den, och födseln räknas i det slaget (förlossningarna i TAKTER)
 export const forlossKlar = (s: State, m: Person) => !!m.foder && s.now >= m.foder.till;
 SLAGHINDER.push(s => { let v: number | undefined; for (const q of living(s)) if (q.foder) v = Math.min(v ?? Infinity, (q.foder.till - s.now) / SEC); return v; });
+// den som hjälper och står kvar hos modern (foderSteg i steg.ts och birth i liv.ts): den som gått därifrån hjälper inte längre
+export function hjalparen(s: State, m: Person) {
+  const h = byId(s, m.foder?.hjalp);
+  return h && alive(h) && h.task && ACTS[h.task.act].hosModern && h.task.ref === m.id ? h : undefined;
+}
 // riskerna med hjälpen: modern dör, barnet dör (för födseln i liv.ts)
 export function forlossRisk(s: State, m: Person) {
   const fo = m.foder, f = FORLOPP[fo?.f ?? 'vanlig'], g = fo?.hjalp !== undefined ? byId(s, fo.hjalp) : undefined;
