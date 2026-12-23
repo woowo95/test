@@ -37,6 +37,8 @@ export const tingOf = (s: State) => (s.ting ??= []);
 // vems innehållet i behållaren t är (steg 16.3.443): den som står på innehållet, annars krukans ägare. Ägaren står bara på innehållet
 // när den är en annan än krukans, så att det följer med krukan när den ges bort, säljs eller ärvs
 export const innehallAv = (t: Ting) => t.inne?.ag ?? t.agare;
+// vad innehållet heter mitt i en mening (vatskor.ts sätter kroken)
+export const innehallKrok = { namn: (v: string) => v };
 // någon annan än krukans ägare har något i den: den är upptagen, och krukans ägare lämnar den inte ifrån sig så länge
 export const annansI = (t: Ting) => !!t.inne && innehallAv(t) !== t.agare;
 // hur nära ägaren ag tinget är när hen tar ett: sitt eget, sedan byns, sedan en annans (redskapen, och kärlen en vätska hälls upp i)

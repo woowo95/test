@@ -14,14 +14,13 @@ import { antal, iMening } from './ord';
 // Ur den långa kodkartan (steg 16.1.47):
 // Delningen efter rikedom och arvingarnas behov gäller inte.
 import { husNytt } from './byggnad';
-import { annansI, innehallAv, tingOf, type Ting } from './agande';
+import { annansI, innehallAv, innehallKrok, tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
 import { count, isKin, isParent, living, log } from './folk';
 import { kronika } from './historik';
 import { capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
 import { SAKER, sakNamn, tingNamn, viktOf } from './saker';
 import { agtVarde, grundvarde, husVarde, tingVarde, varuVarde } from './varde';
-import { VATSKOR } from './vatskor';
 import { housesOf } from './byggnad';
 import { husNamn } from './byggnader';
 import { Person, State } from './typer';
@@ -67,7 +66,7 @@ export function inherit(s: State, p: Person) {
   for (const t of tools) ge(tingNamn(t).toLowerCase(), agtVarde(t, p.id), id => { t.agare = id; }, tingNamn(t) === sakNamn(t.k) ? t.k : undefined); // vanliga saker räknas ihop per slag
   // det hen hade i andras krukor (steg 16.3.443) ärvs för sig, och krukan är kvar hos sin ägare
   const drycker = tingOf(s).filter(t => annansI(t) && innehallAv(t) === p.id);
-  for (const t of drycker) ge(`${t.inne!.n} ${VATSKOR[t.inne!.v].namn.toLowerCase()}`, agtVarde(t, p.id), id => { t.inne!.ag = id; });
+  for (const t of drycker) ge(`${t.inne!.n} ${innehallKrok.namn(t.inne!.v)}`, agtVarde(t, p.id), id => { t.inne!.ag = id; });
   // djuren (steg 9.8.1) ärvs som redskapen, ett i taget till den som hittills fått minst. Det trogna djuret (fältet lojal, hunden) ärvs inte: det går till den som matat det mest (steg 9.8.3 och 16.3.141, tamdjur.ts)
   for (const d of tamdjurOf(s).filter(d => d.agare === p.id && !tamArt(d.art).lojal).sort((a, b) => a.id - b.id)) ge(`${tamArt(d.art).ord[0]} ${tamArt(d.art).ord[1]}`, tamVarde(d.art), id => { d.agare = id; });
   // bikupan (steg 10.10.16) ärvs som djuren, en kupa i taget till den som hittills fått minst

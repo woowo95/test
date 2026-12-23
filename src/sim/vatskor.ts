@@ -3,7 +3,7 @@
 // är rader i registret VATSKOR med färgen i paletten och de behållare den passar i. Salvan och benlimmet är inga vätskor men är
 // kladdiga och förvaras på samma sätt. Ett recept som ger något av dem behöver en ledig behållare som passar (tillverka.ts), och
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
-import { tingOf, Ting, ingenHar, innehallAv } from './agande';
+import { tingOf, Ting, ingenHar, innehallAv, innehallKrok } from './agande';
 import { BYN } from './egendom';
 import { krukaAv } from './kruka';
 import { DAY, HOUR, MIN, Person, State } from './typer';
@@ -100,6 +100,7 @@ export const VATSKOR = {
   sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'] }, // snön som smälts i en kruka vid elden (steg 10.2.50, torst.ts): blir vatten // örtteet av rölleka (steg 9.5.8): kokas och står kvar i den lilla krukan
 } satisfies Record<string, VatskaDef>;
 export type VatskaId = keyof typeof VATSKOR;
+innehallKrok.namn = v => VATSKOR[v as VatskaId].namn.toLowerCase();
 export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
 // en sak är en behållare när den står i något VATSKOR[v].i (steg 16.3.140), och hur mycket den rymmer står i fältet kar på dess
 // rad i SAKER (karRymmerAv i saker.ts; en del när fältet saknas)
