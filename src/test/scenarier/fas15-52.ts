@@ -85,8 +85,8 @@ SCENARIER.dodavsikt = {
     };
     const hamnd = slut({ avsikt: 'doda' }), plundring = slut({ avsikt: 'kuva' }), skada = slut({}), varg = slut({ djur: 'varg', vapen: 'vargbett' }, 'slagsmal'), slagsmal = slut({}, 'slagsmal');
     // på kartan: gängets skäl ger rövarnas avsikt
-    const s = SIM.createState(1, 0), rov = SIM.STRIDSLAG.rovare.kampe!, gast = { gast: true } as unknown as SIM.Person;
-    const med = (skal?: SIM.RadSkal) => { s.rovare = { id: 3, skal, folk: [] } as unknown as SIM.Rovarflock; return rov(s, gast, { typ: 'rovare', flock: 3 }); };
+    const s = SIM.createState(1, 0), rov = SIM.STRIDSLAG.rovare.kampe!, gast = { id: -7, gast: true } as unknown as SIM.Person; // hen hör till gänget (steg 16.3.359)
+    const med = (skal?: SIM.RadSkal) => { s.rovare = { id: 3, skal, folk: [gast.id] } as unknown as SIM.Rovarflock; return rov(s, gast, { typ: 'rovare', flock: 3 }); };
     return [
       [`mot en hämndräd som vill döda ger ingen upp: den rädda flyr (${hamnd})`, hamnd === 'flykt'],
       [`mot en plundring som vill kuva ger den rädda upp (${plundring})`, plundring === 'ger'],

@@ -46,6 +46,7 @@ Till fasens Balans, ur steg 16.3.417: svält, köld och svår sjukdom har nu cha
 Till fasens Balans, ur ihopslagningen på r163-relation:
 - `npm run strid` (24 byar, 35 dygn, 35 år i spelet): målet är att en del huggs av i ungefär var tjugonde strid med stenvapen (steg 16.3.367 och 16.3.369). Inte mätt: i molnet tog den första byn 22 minuter, och körningen avbröts.
 - knapphet: grönt i 4 av 6 slumpföljder, lika före och efter ihopslagningen. I en svalt någon ihjäl, och i de andra röda fångades inga harar.
+- gravvard: rött sedan hop2-ihopslagningen, men av slump: gravstolpen görs i 3 av 8 slumpföljder nu och i 5 av 8 före ihopslagningen. Den görs inom fem timmar eller inte alls på två dygn (två år i spelet), också i byar där alla lever och virket finns. Materialet och den som minns finns hela tiden (gravvardVal svarar), så frågan är varför raden i Förbättra nästan aldrig väljs efter den första dagen. Kravet är orört.
 
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
