@@ -1,7 +1,7 @@
 import { gen, goraUtan } from './ord';
 import { foljdKrok } from './foljdkrok';
 import { antal, honom, och, tal, talOrd } from './ord';
-import { gastensPlatser, horOmGast, raknaBynVet } from './ort';
+import { gastensPlatser, horOmGast, minnsHembyn, raknaBynVet } from './ort';
 import { personNara } from './personlogg';
 import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp } from './uppvaxt';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
@@ -469,10 +469,10 @@ export function immigrate(s: State, alone: boolean): Person | undefined {
     return p;
   };
   const a = mk(rnd(s, 'folk') < 0.5 ? 'm' : 'k'), varifran = ur ? ` från ${ur.namn}` : '';
-  if (ur?.syn) a.fran = ur.syn.id;
+  if (ur?.syn) { a.fran = ur.syn.id; minnsHembyn(s, a, ur.nr); }
   if (par) {
     const b = mk(a.sex === 'm' ? 'k' : 'm');
-    if (ur?.syn) b.fran = ur.syn.id;
+    if (ur?.syn) { b.fran = ur.syn.id; minnsHembyn(s, b, ur.nr); }
     pair(s, a, b, true);
     log(s, `${a.name} och ${b.name} kom vandrande${varifran} och slog sig ner i byn.`, 'move', [a.id, b.id]);
   } else log(s, `${a.name} kom vandrande${varifran} och slog sig ner i byn.`, 'move', [a.id]);

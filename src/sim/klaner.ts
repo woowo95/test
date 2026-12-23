@@ -74,13 +74,18 @@ export interface Klan {
   pris?: Record<string, number>; // de slumpade priserna före v532 (steg 10.5.14); tas bort när byn laddas, priset finns i raden (priser.ts)
   rad?: number; dygn?: number; sallsynt?: string[]; // raden i världen, restiden dit till fots och det som är sällsynt på marken där (steg 11.2.15)
 }
+// personerna huvudbyn känner som är hemma i sin by: de som lever och inte är gäster här just nu
+export function klanHemma(s: State, k: Klan): KlanPerson[] {
+  const doda = new Set((k.doda ?? []).map(d => d.namn)); // de som inte längre finns i byn (steg 16.1.122)
+  return k.personer.filter(q => !doda.has(q.namn) && !s.people.some(p => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex));
+}
 // En grannby har inte fler personer än sitt folk: när huvudbyn känner lika många därifrån som byn har är nästa gäst därifrån en
 // av dem som kommer igen, inte en ny (steg 14.2.6, Flera samhällen: Grannbyns folk). Den som redan är i byn kommer inte en gång
 // till; den som har sin kropp sparad och har samma roll väljs först. u är en slump 0–1 som den som frågar drar
 export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u: number): KlanPerson | undefined {
   const doda = new Set((k.doda ?? []).map(d => d.namn)); // de som inte längre finns i byn (steg 16.1.122)
   if (k.personer.filter(q => !doda.has(q.namn)).length < Math.max(1, Math.round(k.folk))) return undefined;
-  const borta = k.personer.filter(q => !doda.has(q.namn) && !s.people.some(p => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex));
+  const borta = klanHemma(s, k);
   const v = [borta.filter(q => roll(q) && q.kropp), borta.filter(roll), borta.filter(q => q.kropp), borta].find(x => x.length);
   return v?.[Math.min(v.length - 1, Math.floor(u * v.length))];
 }

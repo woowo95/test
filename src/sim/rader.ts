@@ -1,11 +1,12 @@
 import { husIMening } from './ord';
 // Räderna från grannklanerna (system 8.8), som bygger på rövarflocken (rovare.ts). En räd är en flock från en klan byn känner, med ett skäl: plundra,
-// personlig hämnd eller heligt krig. Registret SKAL har en rad per skäl: när det gäller (`galler`), vikten i lottningen och vad flocken gör efter segern.
+// personlig hämnd eller heligt krig. Skälet kommer ur handlingen byn valde (plundra, hämnas och heligt krig i BYHANDLINGAR, steg 16.3.271). Registret SKAL
+// har en rad per skäl: när det gäller (`galler`) när flocken kommer fram, avsikten i striden och orden på världskartan.
 // Talen står i balansregistret RADER. Dörrarna mot anfallare (system 8.9) står här också.
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Flocken själv står i rovare.ts.
-import { MIN, Person, State, W } from './typer';
+import { DAY, MIN, Person, State, W } from './typer';
 import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
@@ -13,6 +14,7 @@ import { ALDER, ageOf, alive, byId, count, isKin, living, log, paKartan } from '
 import { kronika } from './historik';
 import { notis } from './notiser';
 import { Klan, klanById } from './klaner';
+import { dodVikt } from './byrel';
 import { rikedom } from './varde';
 import { Rovarflock, rovarnaKommer, rovarFlockar } from './rovare';
 import { gastAv } from './gast';
@@ -35,7 +37,6 @@ import { bynsNamn } from './bynamn';
 
 export const RADER = balans('rader', {
   per: 150, // scenariernas räd: en anfallare för varje så här mycket i rikedom
-  viktPlundra: 1, viktHamnd: 0.2, viktHeligt: 0.1, // skälet lottas med vikter
   ifarten: 0.7, // chansen per sekund att den som flyr griper en sak hen passerar (steg 10.2.15: per tid, inte per steg)
   anhorig: 0.7, // chansen att en till tre av anfallarna i en hämndräd är anhöriga till den döde
   hamndSaker: 2, // bytet i hämnd och heligt krig, saker per anfallare
@@ -44,29 +45,33 @@ export const RADER = balans('rader', {
   skandad: 20, // de troende tappar så mycket när deras heliga plats skändas
   overtygelse: 0.5, // i ett heligt krig läggs andligheten gånger tron till modet, upp till så här mycket
   storStrid: 4, // en räd med minst så här många anfallare är en stor strid, som stannar ikappräkningen (steg 8.8.9)
-  krigiskFran: 70, // heligt krig: klanens tro står över så här åt Krigisk
+  krigiskFran: 70, // heligt krig: byns tro står över så här åt Krigisk; därifrån växer viljan till full vid 100 (byhandling.ts)
   dorrMin: 20, dorrYxa: 8, dorrBom: 2, // så många minuter det tar att hugga sönder en stängd trädörr, med yxa, och gånger detta om den är bommad (steg 8.9.1)
   tandaChans: 0.2, tandaInst: -60, // att tända ett hus (steg 8.9.3): chans och hur illa klanen ska tycka om byn
 });
 export type RadSkal = 'plundra' | 'hamnd' | 'heligt';
 const perPerson = (s: State) => rikedom(s) / Math.max(1, living(s).length);
 const klanPerPerson = (k: Klan) => k.resurser / Math.max(1, k.folk); // samma mått som byns: rikedom per person (steg 12.1.21)
+// den som dödade lever och är kvar i byn
+const lever = (s: State, id: number) => { const m = byId(s, id); return !!m && alive(m); };
+// de av klanens folk som någon i huvudbyn har dödat, blekta med tiden (dodVikt i byrel.ts); den som själv är död eller borta räknas inte
+export const klanDodade = (s: State, k: Klan | undefined, t: number) => (k?.doda ?? []).reduce((n, d) => lever(s, d.av) ? n + dodVikt(1, (t - d.t) / DAY) : n, 0);
 // skälen (registret). galler = skälet gäller för klanen (steg 8.8.2, 8.8.4, 8.8.6)
 // avsikt = vad gänget vill i striden (AVSIKTER i strid.ts, steg B.24), spel = vad som står på spel för det (STRIDSPEL, steg B.23)
-const SKAL: Record<RadSkal, { vikt(): number; galler(s: State, k: Klan): boolean; avsikt: Avsikt; spel?: Spel }> = {
-  plundra: { avsikt: 'kuva', spel: 'byte', vikt: () => RADER.viktPlundra, galler: (s, k) => klanPerPerson(k) < perPerson(s) / 2 },
-  hamnd: { avsikt: 'doda', vikt: () => RADER.viktHamnd, galler: (s, k) => !!k.doda?.some(d => { const m = byId(s, d.av); return m && alive(m); }) },
-  heligt: { avsikt: 'skada', spel: 'byte', vikt: () => RADER.viktHeligt, galler: (_s, k) => (k.krigisk ?? 0) > RADER.krigiskFran },
+// namn och varfor = färdens titel och ärende på världskartan; tas = skälet är uppfyllt och glöms när någon i den andra byn har dött för det
+interface SkalDef { namn: string; varfor: (till: string) => string; galler(s: State, k: Klan): boolean; avsikt: Avsikt; spel?: Spel; tas?: true }
+const SKAL: Record<RadSkal, SkalDef> = {
+  plundra: { namn: 'Plundring', varfor: b => `Plundra ${b}`, avsikt: 'kuva', spel: 'byte', galler: (s, k) => klanPerPerson(k) < perPerson(s) / 2 },
+  hamnd: { namn: 'Hämnd', varfor: b => `Hämnas sina döda på ${b}`, avsikt: 'doda', tas: true, galler: (s, k) => !!k.doda?.some(d => lever(s, d.av)) },
+  heligt: { namn: 'Heligt krig', varfor: b => `Heligt krig mot ${b}`, avsikt: 'skada', spel: 'byte', galler: (_s, k) => (k.krigisk ?? 0) > RADER.krigiskFran },
 };
+export const skalAv = (skal: RadSkal = 'plundra'): SkalDef => SKAL[skal]; // skälet till en färds anfall (en färd ur en äldre sparning plundrar)
 export const skalGaller = (s: State, k: Klan, skal: RadSkal) => SKAL[skal].galler(s, k); // scenarierna
 export const skalIStriden = (skal: RadSkal = 'plundra') => ({ avsikt: SKAL[skal].avsikt, spel: SKAL[skal].spel }); // gängets avsikt och det som står på spel (steg B.23 och B.24); utan skäl plundrar det
-// en flock från klanen k kommer till byn (steg 11.6.20: världens plundring skickar den, byhandling.ts; scenarierna med tvingaSkal):
-// n anfallare, och skälet lottas bland dem som gäller för klanen (plundring när inget annat gäller)
-export function radKommer(s: State, k: Klan | undefined, n: number, tvingaSkal?: RadSkal, vilka?: ({ namn: string; sex: 'm' | 'k' } | undefined)[], ur?: import('./radtal').VarldRad): Rovarflock {
-  const skal = k ? (Object.keys(SKAL) as RadSkal[]).filter(q => SKAL[q].galler(s, k)) : [];
-  const tot = skal.reduce((a, q) => a + SKAL[q].vikt(), 0); let x = rnd(s, 'rovare') * tot, val: RadSkal = skal[0] ?? 'plundra';
-  for (const q of skal) { x -= SKAL[q].vikt(); if (x <= 0) { val = q; break; } }
-  val = tvingaSkal ?? val;
+// en flock från klanen k kommer till byn (steg 11.6.20: världens anfall skickar den, byhandling.ts): n anfallare, med skälet ur
+// handlingen byn valde (steg 16.3.271). Gäller det inte längre när flocken är framme (den de söker är död) plundrar den i stället
+export function radKommer(s: State, k: Klan | undefined, n: number, skal: RadSkal = 'plundra', vilka?: ({ namn: string; sex: 'm' | 'k' } | undefined)[], ur?: import('./radtal').VarldRad): Rovarflock {
+  const val: RadSkal = k && SKAL[skal].galler(s, k) ? skal : 'plundra';
   const forra = s.rovare;
   rovarnaKommer(s, n, false, k?.id ?? -1, vilka, ur);
   const f = forra ? s.rovareFler![s.rovareFler!.length - 1] : s.rovare!; // fanns redan en flock väntar den nya bland flockarna (steg 8.7.18)
@@ -85,7 +90,7 @@ export function radDygn(s: State, skal: RadSkal, k: Klan) {
 }
 // personlig hämnd (steg 8.8.4): klanen minns sina döda med namn, och en till tre av anfallarna är anhöriga, med högst mod
 function hamndForbered(s: State, f: Rovarflock, k: Klan) {
-  const d = k.doda!.find(q => { const m = byId(s, q.av); return m && alive(m); })!;
+  const d = k.doda!.find(q => lever(s, q.av))!;
   f.mal = d.av;
   if (rnd(s, 'rovare') >= RADER.anhorig) return;
   const n = 1 + Math.floor(rnd(s, 'rovare') * 3), rel = ['syskon', 'barn', 'förälder'];

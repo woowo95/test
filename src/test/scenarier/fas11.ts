@@ -1051,7 +1051,7 @@ SCENARIER.nyby = {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!, v = SIM.varldMark(s)!;
     const r = vl.rader!.find(x => SIM.lever(vl, x))!;
     r.tal.folk = 40; r.tal.mat = 400;
-    r.tek = ['flinta', 'flintyxa', 'fiskespjut', 'eldborr', 'korg', 'rep'].filter(id => SIM.TEK[id]);
+    const grund = SIM.startTek(); r.tek = SIM.TEKNIK.filter(t => t.niva <= 4).map(t => t.id); // nivå 1 kan varje ny by (steg 16.3.269)
     const liten = SIM.nyChans({ ...r, tal: { ...r.tal, folk: 8 } }, 1), stor = SIM.nyChans(r, 4);
     const n0 = vl.rader!.length, k0 = (vl.kronika ?? []).length, mat0 = r.tal.mat;
     r.tal.folk -= 4;
@@ -1070,7 +1070,7 @@ SCENARIER.nyby = {
       [`en stor grupp ur en stor by grundar oftare en egen by (${stor.toFixed(2)} mot ${liten.toFixed(2)})`, stor > liten * 4],
       [`gruppen fick en plats och en rad (${n0} → ${vl.rader!.length} rader), med 4 personer`, !!ny && !!plats && vl.rader!.length === n0 + 1 && ny.tal.folk === 4],
       [`den nya byn minns sin moderby och de två är släkt (${SIM.slaktband(vl, ny.nr, r.nr)} band)`, ny.fran === r.nr && SIM.slaktband(vl, ny.nr, r.nr) > 0],
-      [`den kan en del av moderbyns tekniker (${ny.tek.length} av ${r.tek.length}), och bara det vars krav den kan`, tekOk && ny.tek.length < r.tek.length],
+      [`den kan nivå 1 (${grund.length}) och en del av moderbyns övriga tekniker (${ny.tek.length} av ${r.tek.length}), och bara det vars krav den kan`, tekOk && grund.every(id => ny.tek.includes(id)) && ny.tek.length > grund.length && ny.tek.length < r.tek.length],
       [`den tog sin del av maten (${mat0} → ${r.tal.mat} + ${ny.tal.mat})`, r.tal.mat + ny.tal.mat === mat0 && ny.tal.mat > 0],
       ['den ligger inom räckhåll och moderbyn kan flytta dit', !!dagar],
       ['världens krönika: Delad', krona],
@@ -2983,7 +2983,7 @@ const mulberry = (frö: number) => () => { frö = (frö + 0x6D2B79F5) | 0; let t
 
 SCENARIER.handelsresa = {
   text: 'Huvudbyns handelsresa (steg 11.6.11, resaVaror och resaPlan i resa.ts): byn reser för att sälja det den har över till den by där den tror att varorna är värda mest, efter prisminnena, och inte till en by den inget vet om. Det byn har brist på köps där det tros vara billigare än hemma, för byns silver, och tas hem',
-  env: { BALANS: 'resa.turneGava=0' }, // turnén (steg 11.8.18) prövas i scenariot turne
+  env: { BALANS: 'resa.turneGava=0,resa.slaktVarde=0' }, // turnén (steg 11.8.18) prövas i scenariot turne och besöket hos släkten (steg 16.3.268) i slaktbesok
   kor: () => {
     const s = SIM.cloneState(testBy(30, naraGranne)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!;
     vl.bud = undefined; // inget bud väntar på att skickas (sändebudet vinner annars)

@@ -425,7 +425,7 @@ function egenHtml(p: Person) {
 function relHtml(p: Person) {
   return relInne(p) + utanforHtml(p);
 }
-// gästerna bybon har en relation till (steg 4.5.7.11 och 16.3.339): de som är i byn nu står också i listan ovanför, märkta gäst,
+// gästerna och de utflyttade bybon har en relation till (steg 4.5.7.11, 16.3.268 och 16.3.339): de som är i byn nu står också i listan ovanför, märkta gäst,
 // och alla under "Utanför byn" längst ner. Hopfälld visar den antalet och de starkaste (de hen tycker mest och minst om), och ett
 // tryck på rubriken fäller ut resten (steg 16.3.340). gastRelationer ger dem med den starkaste relationen först
 const UTANFOR_VISAS = 3;
@@ -435,7 +435,7 @@ function utanforHtml(p: Person) {
   if (!g.length) return '';
   const id = `utanfor-${p.id}`;
   const fler = g.length > UTANFOR_VISAS, visas = fler && !hjalpOppen(id) ? g.slice(0, UTANFOR_VISAS) : g;
-  return `<h3${fler ? ` class="klick falla" ${fallUt(id)}` : ''} title="Gästerna hen känner, de hen tycker mest och minst om först">Utanför byn (${g.length})</h3><ul class="rels">${visas.map(x => gastRelRad(gastNamn(x), x.r, x.a, undefined, false, x.klan)).join('')}</ul>`;
+  return `<h3${fler ? ` class="klick falla" ${fallUt(id)}` : ''} title="De hen känner i andra byar, de hen tycker mest och minst om först">Utanför byn (${g.length})</h3><ul class="rels">${visas.map(x => gastRelRad(gastNamn(x), x.r, x.a, undefined, false, x.klan)).join('')}</ul>`;
 }
 // samtalen som formade relationen (steg 16.3.344, minnsSamtal i relationer.ts), i tidsordning: ämnets symbol, en pil för om de
 // tyckte bättre eller sämre om varandra efteråt, slaget och ämnet, och när

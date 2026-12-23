@@ -17,6 +17,7 @@ const s = lasByfil(readFileSync(fil, 'utf8'));
 console.log(`By ${s.seed}, ${tid(s.now)}, ${living(s).filter(p => !p.gast).length} invånare\n`);
 console.log(folkNu(s));
 console.log(`\nFörråden:\n  ${forradNu(s)}`);
+if (s.stat?.vackt_larm) console.log(`\nVakten för de väckta byarna har larmat ${s.stat.vackt_larm} gånger.`);
 console.log(`\nÖppna behov:\n  ${behovNu(s)}`);
 
 if (minuter > 0) {

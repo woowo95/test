@@ -19,12 +19,12 @@
 import { gasterNu, hemPerson, hp } from './gast';
 import type { Person, Rel, State } from './typer';
 import { balans } from './balans';
-import { count, relKey, stat } from './folk';
+import { count, relKey, relKopia, stat, byId, isKin, REL } from './folk';
 import { SAMTAL, vanCharm } from './samtal';
 import { likhetNu } from './relationer';
 import { clamp, hash3 } from './slump';
 import { gastNyckel } from './gastliv';
-import { KlanPerson, klanById, klanerOf } from './klaner';
+import { Klan, KlanPerson, klanById, klanerOf, klanHemma } from './klaner';
 import type { Handlare } from './handel';
 
 export const GASTREL = balans('gastrel', {
@@ -92,6 +92,24 @@ export function luradMed(s: State, h: Handlare, p: Person, handlaren: boolean) {
 export function glomIrritation(s: State, h: Handlare) {
   const rel = handlarPerson(s, h)?.rel;
   if (rel) for (const r of Object.values(rel)) r.irr = r.irr * GASTREL.kvar < 0.01 ? 0 : r.irr * GASTREL.kvar;
+}
+// de som flyttar ut tillsammans och grundar en egen by (utbrytning, grannbyar.ts) tar med sig det de och de som bor kvar tycker
+// om varandra (steg 16.3.268)
+export function relMed(s: State, p: Person): KlanPerson['rels'] {
+  const ut: Record<number, Rel> = {};
+  for (const q of s.people) { const r = q !== p && q.died === undefined && q.left === undefined && s.rels[relKey(p.id, q.id)]; if (r) ut[q.id] = relKopia(r, p.id > q.id); } // som en gästs relationer hemma: hens id räknas som det lägsta (gastHem i gast.ts)
+  return Object.keys(ut).length ? ut : undefined;
+}
+// hur mycket p tycker om släkten och de nära vännerna i grannbyn (steg 16.3.268, summan av relationerna): dem hen känner bland
+// byns namngivna personer (sparade före steget: relationen i byn), och släkten i byn hen själv kom ifrån, som inte har några namn
+export function slaktRel(s: State, p: Person, k: Klan) {
+  let v = p.fran === k.id ? REL.slakt : 0;
+  for (const kp of klanHemma(s, k)) {
+    const q = byId(s, kp.id), slakt = !!q && isKin(p, q);
+    const op = kp.rels?.[p.id]?.op ?? (q && s.rels[relKey(p.id, q.id)]?.op) ?? (slakt ? REL.slakt : 0);
+    if (slakt || op > REL.naraVan) v += op;
+  }
+  return Math.max(0, v);
 }
 // alla relationer en bybo har med folk utanför byn (bybons relationsflik), den starkaste först: gästen, klanens namn, relationen
 // och affärerna. gast = personen, för den som är i byn nu; de andra är hemma, med relationen sparad

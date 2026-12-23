@@ -3171,8 +3171,11 @@ SCENARIER.rader = {
     const k = SIM.nyGrannby(s, 8, -40); k.styrka = 8; k.krigisk = 90;
     // hämnd
     (k.doda ??= []).push({ namn: 'Bror', av: v[1].id, t: s.now });
+    // en till tre av anfallarna är oftast anhöriga till den döde (chansen RADER.anhorig): tjugo flockar, inte en, eftersom slumpen avgör
+    const sa = SIM.cloneState(s), ka = SIM.klanById(sa, k.id)!; let anh = 0;
+    for (let i = 0; i < 20; i++) { SIM.radDygn(sa, 'hamnd', ka); const n = SIM.rovarna(sa, sa.rovare!).filter(r => r.gast?.anhorig).length; if (n >= 1 && n <= 3) anh++; sa.rovare = undefined; sa.rovareFler = undefined; }
     SIM.radDygn(s, 'hamnd', k);
-    const f = s.rovare!, mal = f.mal === v[1].id, anh = SIM.rovarna(s, f).some(r => r.gast?.anhorig);
+    const f = s.rovare!, mal = f.mal === v[1].id;
     const stor = SIM.storRad({ ...f, folk: [...f.folk, ...f.folk, ...f.folk, ...f.folk, ...f.folk] });
     // långt bort: flocken letar hus för hus; byn har inga hus, så de ger sig av utan hen
     f.x = v[1].x + 20; f.y = v[1].y;
@@ -3204,7 +3207,7 @@ SCENARIER.rader = {
       bom = SIM.bommad(hs, dorrBit);
     }
     return [
-      [`hämnden riktar sig mot den som dödade (${mal})`, mal && anh],
+      [`hämnden riktar sig mot den som dödade (${mal}), och oftast är någon av anfallarna anhörig till den döde (${anh} flockar av 20)`, mal && anh > 10 && anh < 20],
       [`en räd med minst fyra är en stor strid (${stor})`, stor],
       [`är hen inte där letar de hus för hus (${letar}), och hittar de inte hen ger de sig av (${miste})`, letar && miste],
       [`hämnden tas (${dod}), och klanen glömmer skälet (${glomt})`, hamnd && dod && glomt],

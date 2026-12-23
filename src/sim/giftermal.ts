@@ -18,6 +18,7 @@ import { balans } from './balans';
 import { nyttSlaktband } from './byrel';
 import { ALDER, ageOf, count, isKin, isParent, living, log, newPerson, startSkills } from './folk';
 import { Klan, klanerOf, narhet } from './klaner';
+import { minnsHembyn } from './ort';
 import { flyttLast, leave } from './liv';
 import { notis } from './notiser';
 import { kronika } from './historik';
@@ -62,7 +63,7 @@ export function giftermal(s: State, p: Person, k: Klan, ut = rnd(s, 'gift') < GI
   }
   const q = newPerson(s, sex, s.now - alder * DAY);
   startSkills(s, q, alder); startSmak(s, q);
-  q.fran = k.id;
+  q.fran = k.id; minnsHembyn(s, q, k.rad);
   s.people.push(q);
   r.tal.folk -= 1;
   pair(s, p, q, true);

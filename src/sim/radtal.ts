@@ -9,7 +9,7 @@ import { bynsNamn } from './bynamn';
 import { LandmarkId } from './landmarken';
 import { skalaV, troNamn, troOf } from './religion';
 import { ledareOf } from './styre';
-import { knows, TEKNIK } from './teknik';
+import { knows, TEK, TEKNIK } from './teknik';
 import { amountOf, foodOf } from './lager';
 import { vuxenKan } from './halsa';
 import { stridsvarde } from './strid';
@@ -90,11 +90,15 @@ function radTro(s: State): RadTro | undefined {
   if (forsta && andra) forsta.annan = andra;
   return forsta;
 }
+// teknikerna någon i gruppen kan, i registrets ordning: byns folk, eller familjen som bryter sig ut (grannbyar.ts)
+export const tekAvFolk = (folk: Person[]) => TEKNIK.filter(t => folk.some(p => knows(p, t.id))).map(t => t.id);
+// samma tekniker med kraven först: nivån är alltid högre än kravens, och inom nivån gäller ordningen de stod i
+export const kravForst = (tek: string[]) => [...tek].sort((a, b) => (TEK[a]?.niva ?? 0) - (TEK[b]?.niva ?? 0));
 // de fasta fälten och listorna ur en by som går i simuleringen (sorten och raden den kom ur ändras inte)
 function lasFasta(s: State, r: VarldRad) {
   const folk = s.people.filter(alive), led = ledareOf(s);
   r.namn = bynsNamn(s);
-  r.tek = TEKNIK.filter(t => folk.some(p => knows(p, t.id))).map(t => t.id);
+  r.tek = tekAvFolk(folk);
   const tro = radTro(s);
   if (tro) r.tro = tro; else delete r.tro;
   r.fasta = led ? [fast(led, 'ledare')] : [];
