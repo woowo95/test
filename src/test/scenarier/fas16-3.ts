@@ -8050,6 +8050,43 @@ SCENARIER.framlingtro = {
   },
 };
 
+SCENARIER.fangtro = {
+  env: { BALANS: 'klan.taEmot=5' }, // fången vill stanna (avgörs som för främlingen), som i fangeval
+  text: 'Steg 16.3.424: fången som får stanna bär sin hembys tro (Tron kommer utifrån). I en världslig by sitter en fånge från en by där alla tror. Så länge hen är fånge har hen ingen tro; när ledaren tar upp hen i byn har hen hembyns tro, tron finns i byn och tro_inflyttad räknas. Sedan samtalar hen med byborna och får någon att börja tro. En fånge från en by utan tro får ingen',
+  kor: () => {
+    const TRON = { namn: 'Provtron', andel: 100, krig: 50 };
+    const n = (s: SIM.State, k: string) => s.stat?.[k] ?? 0;
+    // en rövare från grannbyn, med eller utan tro, som byn tagit för drygt ett dygn sedan. Lösen har redan uteblivit
+    const fange = (tro: boolean) => {
+      const s = SIM.createState(6, START); klockan(s, 10); setFood(s, 200); medHus(s); s.tron = [];
+      const h = housesOf(s)[0]!; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'tradorr'; SIM.touch(s);
+      s.seder.v.fejd = 0; s.styre = undefined;
+      for (const q of living(s)) { q.tro = undefined; q.troStyrka = undefined; q.andlig = SIM.TRO.grunda - 5; } // ingen är andlig nog att grunda en tro
+      const klan = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === klan.rad)!;
+      if (tro) rad.tro = { ...TRON }; else delete rad.tro;
+      const z = SIM.zoneOf(s)!, f = rovarGang(s, 1, { x: z.x + z.w / 2 + 6, y: z.y + z.h / 2 }, { klan: klan.id }), p = SIM.gastAv(s, f.folk[0])!, namn = p.name;
+      SIM.geUpp(s, p); SIM.satt(s, p, SIM.fangelseLedigt(s)!, 'Tagen i scenariot');
+      p.gast!.tagen = s.now - SIM.DAY - 1; p.gast!.utan = ['losen'];
+      const troFore = p.tro !== undefined || !!s.tron.length;
+      SIM.fangeOde(s);
+      return { s, p, rad, namn, troFore, bybo: n(s, 'fange_upptagen') === 1 && !p.gast && living(s).includes(p) };
+    };
+    const a = fange(true), tr = (a.s.tron ?? []).find(t => t.namn === TRON.namn), inflyttade = n(a.s, 'tro_inflyttad'), utan = fange(false);
+    const start = a.s.log.map(l => l.text).find(t => t.includes(TRON.namn.toLowerCase()) && t.includes('finns nu i byn'));
+    // den nya bybon samtalar med de vuxna tills någon börjat tro, och en bybo utan tro gör likadant i den andra byn
+    const prata = (s: SIM.State, p: SIM.Person) => { const v = vuxna(s).filter(q => q !== p).slice(0, 6); let i = 0; for (; i < 6000 && !v.some(q => q.tro !== undefined); i++) SIM.converse(s, p, v); return { i, nya: v.filter(q => q.tro !== undefined) }; };
+    const pa = prata(a.s, a.p), pu = prata(utan.s, utan.p);
+    return [
+      [`${a.namn} från ${a.rad.namn} satt fången, tas upp i byn och är bybo`, a.bybo],
+      ['så länge hen är fånge har hen ingen tro, och ingen tro finns i byn', !a.troFore],
+      [`som bybo tror hen på ${tr?.namn ?? 'inget'} (styrka ${a.p.troStyrka}), och tro_inflyttad är ${inflyttade}`, !!tr && a.p.tro === tr.id && inflyttade === 1],
+      [`loggen säger att hen kom med tron (${start ?? 'inget'})`, !!start?.startsWith(`${a.namn} kom från ${a.rad.namn} `)],
+      [`hen får ${pa.nya.map(q => q.name).join(', ') || 'ingen'} att börja tro i samtal (efter ${pa.i})`, !!tr && pa.nya.length === 1 && pa.nya[0]!.tro === tr.id],
+      [`${utan.namn} från en by utan tro tas upp i byn och har ingen tro, inte heller efter ${pu.i} samtal`, utan.bybo && utan.p.tro === undefined && !utan.s.tron?.length && n(utan.s, 'tro_inflyttad') === 0 && pu.nya.length === 0],
+    ];
+  },
+};
+
 SCENARIER.sandebudgava = {
   text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',
   kor: () => {

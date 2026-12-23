@@ -413,6 +413,8 @@ budKrok.blirBybo = (s, p, k) => {
   if (k) klanHandelse(s.varld, k, 'mottagen');
   const text = `${p.name}, som satt fången i byn, fick stanna och blev en av byns folk.`;
   log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]); kronika(s, text, 'flytt');
+  const hem = k?.rad === undefined ? undefined : s.varld?.rader?.find(r => r.nr === k.rad); // fångens hemby
+  if (hem) inflyttadTro(s, p, hem); // hembyns tro följer med, som för främlingen (steg 15.1.160, 16.3.424)
 };
 // samtalet är slut: byn avgör om främlingen får stanna
 export function framlingBeslut(s: State, p: Person) {
