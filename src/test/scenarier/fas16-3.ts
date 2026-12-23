@@ -7712,28 +7712,37 @@ SCENARIER.folkljus = {
   },
 };
 
-// Steg 16.3.408: byns projekt nås också när byn delar allt
+// Steg 16.3.408: byns projekt nås också när byn delar allt eller nästan allt (familjens gräns i hela saker, jagVikt i val.ts)
 SCENARIER.delaprojekt = {
   lang: true,
-  text: 'Byns projekt nås också när byn delar allt (16.3.408): i en by med fyra vuxna, nog med mat och allt gemensamt gräver man malm till en blåsning järn inom tolv timmar',
+  text: 'Byns projekt nås också när byn delar allt (16.3.408): i en by med fyra vuxna, nog med mat och allt eller nästan allt gemensamt gräver man malm till en blåsning järn inom tolv timmar. Den vars familj har mindre än sin gräns arbetar för den egna maten först, men en gräns under en hel portion är ingen gräns',
   kor: () => {
-    const takt = SIM.TAKTER.find(x => x.namn === 'stepDelning')!, forut = takt.fn, behovs = SIM.BRANNINGAR.blasterugn.in.malm, malm: number[] = [], folk: number[] = [], mat: number[] = [];
+    const ut: [string, boolean][] = [], takt = SIM.TAKTER.find(x => x.namn === 'stepDelning')!, forut = takt.fn, behovs = SIM.BRANNINGAR.blasterugn.in.malm;
     // en by med myr, fyra vuxna som kan järnet, spadar, ugnen och milan, och bär för många dygn i byns förråd
-    const by = (fro: number) => {
+    const by = (fro: number, andel: number) => {
       const s = myrBy(fro); klockan(s, 7); tandEld(s);
       const alla = () => living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
       while (alla().length < 4) nyInvanare(s, alla().length % 2 ? 'm' : 'k', 28);
       for (const q of alla()) { Object.assign((q.tek ??= {}), { kolmila: 1, blasterugn: 1 }); SIM.addTool(s, 'benspade', q); }
       medBank(s, 'kolmila'); medBank(s, 'blasterugn'); setMat(s, { bar: 400 }); SIM.setStock(s, { ved: 80, grenar: 30 });
-      s.delning = { andel: 1 };
-      folk.push(alla().length); mat.push(SIM.foodDays(s) / SIM.buffert(s, 'mat'));
-      return s;
+      s.delning = { andel };
+      return { s, vuxna: alla(), mat: SIM.foodDays(s) / SIM.buffert(s, 'mat') };
     };
-    takt.fn = s => { s.delning = { andel: 1 }; };
-    try { medJarnBehov(() => { for (const fro of [40, 80, 120]) { const s = by(fro); kor(s, 12); malm.push(s.stat?.malmGravd ?? 0); } }); } finally { takt.fn = forut; }
-    return [
-      [`tre byar med ${folk.join(', ')} vuxna och mat för ${mat.map(x => x.toFixed(1)).join(', ')} gånger bufferten`, folk.every(n => n === 4) && mat.every(x => x >= 1)],
-      [`allt går till byn, och de grävde ${malm.join(', ')} malm på tolv timmar (en blåsning tar ${behovs})`, malm.every(n => n >= behovs)],
-    ];
+    try {
+      for (const andel of [1, 0.97]) {
+        takt.fn = s => { s.delning = { andel }; };
+        const malm: number[] = [], folk: number[] = [], mat: number[] = [];
+        medJarnBehov(() => { for (const fro of [40, 80, 120]) { const b = by(fro, andel); folk.push(b.vuxna.length); mat.push(b.mat); kor(b.s, 12); malm.push(b.s.stat?.malmGravd ?? 0); } });
+        ut.push([`${Math.round(andel * 100)} % går till byn: tre byar med ${folk.join(', ')} vuxna och mat för ${mat.map(x => x.toFixed(1)).join(', ')} gånger bufferten grävde ${malm.join(', ')} malm på tolv timmar (en blåsning tar ${behovs})`, folk.every(n => n === 4) && mat.every(x => x >= 1) && malm.every(n => n >= behovs)]);
+      }
+    } finally { takt.fn = forut; }
+    // samma by, och en person vars familj inte äger någon mat: gränsen i portioner, och vikten för den egna maten
+    const vikt = (andel: number) => {
+      const { s, vuxna } = by(40, andel), q = vuxna.find(r => SIM.familjOf(s, r.id).length === 1)!, j = SIM.jagVikt(s, q, 'mat', SIM.foodDays(s), 0);
+      return { grans: SIM.egenGrans(s, q), fam: j.fam, w: j.wFam, max: SIM.FORRAD.behovTomt };
+    };
+    const [halv, mycket, allt] = [0.5, 0.97, 1].map(vikt) as [ReturnType<typeof vikt>, ReturnType<typeof vikt>, ReturnType<typeof vikt>];
+    ut.push([`den som inte äger någon mat vill ha egen mat fullt ut när gränsen är ${halv.grans.toFixed(1)} portioner (vikten ${halv.w.toFixed(1)}, byn får hälften), men inte när den är ${mycket.grans.toFixed(1)} (${mycket.w.toFixed(1)}, byn får 97 %) eller ${allt.grans.toFixed(1)} (${allt.w.toFixed(1)}, allt)`, [halv, mycket, allt].every(x => x.fam === 0) && halv.grans >= 1 && halv.w === halv.max && mycket.grans > 0 && mycket.grans < 1 && mycket.w === 0 && allt.w === 0]);
+    return ut;
   },
 };
