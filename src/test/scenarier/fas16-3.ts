@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.382).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +14,9 @@ import { provAv } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
 import { husIMening, sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
-import { myrBy } from './fas12';
+import { myrBy, myrRutorI } from './fas12';
+import { husPa } from './byggnader';
+import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
@@ -6673,6 +6675,69 @@ SCENARIER.kvallklocka = {
         [`${nar}: trons krets möts samma timme (${visa(r.krets)}), och kyrkans dygn räknas klockan ${SIM.KYRKA_TIMME} (kvädet ${visa(r.kvade)})`, i(r.krets, SIM.STR.timme) && i(r.kvade, SIM.KYRKA_TIMME)],
         [`${nar}: varje rad med kl räknas exakt en gång per dygn, i slaget då timmen börjar${r.fel.length ? ` (fel: ${r.fel.join(', ')})` : ''}`, !r.fel.length],
       ]),
+    ];
+  },
+};
+
+SCENARIER.malmomrade = {
+  text: 'Steg 16.3.382: malmen, mossan och viltet räknar avståndet från byns område. Av två lika rika platser med malm och mossa väljs den som ligger närmast området, också när den andra ligger närmare elden, men en rikare plats går före; och vilt 15 rutor utanför husen i områdets bortre ände räknas som nära byn, vilt 25 rutor utanför gör det inte',
+  kor: () => {
+    const fran = (p: { x: number; y: number }, i: number) => Math.hypot(i % SIM.W - p.x, Math.floor(i / SIM.W) - p.y), ut = (s: SIM.State, i: number) => SIM.utanforByn(s, i % SIM.W, Math.floor(i / SIM.W));
+    // ett färdigt hus på en ledig plats minst och högst så här långt från elden, på den första platsen där ok ger något
+    const medHusLangtUt = <T>(s: SIM.State, minst: number, hogst: number, ok: () => T | undefined): T | undefined => {
+      const e = SIM.eldPlats(s), hus = [...SIM.housesOf(s)], bitar = [...SIM.bitsOf(s)];
+      for (let d = minst; d <= hogst; d += 2) for (let a = 0; a < 24; a++) {
+        const x = Math.round(e.x + Math.cos(a * Math.PI / 12) * d), y = Math.round(e.y + Math.sin(a * Math.PI / 12) * d);
+        let fri = true;
+        for (let yy = y - 1; yy <= y + 4 && fri; yy++) for (let xx = x - 1; xx <= x + 4; xx++) if (!SIM.ledig(s, xx, yy)) { fri = false; break; }
+        if (!fri) continue;
+        husPa(s, x, y, 4, 4, true);
+        const r = ok();
+        if (r !== undefined) return r;
+        s.hus = [...hus]; s.byggen = [...bitar]; SIM.touch(s);
+      }
+      return undefined;
+    };
+    // två myrrutor med lika mycket malm och mossa: A närmare området, B närmare elden. Alla andra rutor på myren är tömda
+    const s = myrBy(), e = SIM.eldPlats(s), myr = myrRutorI(s), lager = ['malm', 'mossa'] as const;
+    const rika = myr.filter(i => lager.every(k => SIM.fyndAt(s, k, i) === SIM.FYND[k].topp));
+    const par = medHusLangtUt(s, 10, 40, () => {
+      for (const a of rika) for (const b of rika) if (ut(s, b) - ut(s, a) >= 2 && fran(e, a) - fran(e, b) >= 2) return { a, b };
+      return undefined;
+    });
+    if (!par) return [['kartan har två lika rika myrrutor där den ena ligger närmare byns område och den andra närmare elden', false]];
+    const { a, b } = par, tom = (i: number, k: 'malm' | 'mossa', n: number) => SIM.takeFrom(s, k, i % SIM.W + 0.5, Math.floor(i / SIM.W) + 0.5, n);
+    for (const i of myr) if (i !== a && i !== b) for (const k of lager) tom(i, k, SIM.fyndAt(s, k, i));
+    const kvar = lager.map(k => myr.filter(i => SIM.fyndAt(s, k, i) > 0)), rikt = lager.map(k => [a, b].map(i => SIM.fyndAt(s, k, i)));
+    const p = vuxna(s)[0]!; SIM.addTool(s, 'benspade', p);
+    const val = () => { const m = SIM.PROJEKT.malm!.uppgift(s, p)?.spot, o = SIM.PROJEKT.mossplock!.uppgift(s, p)?.spot; return [m, o].map(q => q ? SIM.tileOf(q.x, q.y) : -1); };
+    const lika = val();
+    for (const k of lager) tom(a, k, 2);
+    const rikare = val();
+    // viltet: husen sträcker sig långt från elden. Alla grupper har flytt långt bort, och sedan står en av dem utanför husen i den bortre änden
+    const g = SIM.createState(9, START), eld = SIM.eldPlats(g), grupper = () => [...SIM.grupperOf(g), ...SIM.radjurGrupper(g)], hem = grupper();
+    const stall = (id: number, x: number, y: number) => { const q = hem.find(h => h.id === id)!; g.djurFlykt = [...(g.djurFlykt ?? []).filter(f => f.g !== id), { g: id, t: g.now, dx: x - q.x, dy: y - q.y }]; };
+    // rutan mitt för husets bortre sida, n rutor utanför området i riktningen från elden
+    const utanfor = (n: number) => { const h = SIM.housesOf(g).at(-1)!, v = Math.atan2(h.y + 2 - eld.y, h.x + 2 - eld.x); for (let d = 0; d < 90; d += 0.25) { const x = h.x + 2 + Math.cos(v) * d, y = h.y + 2 + Math.sin(v) * d; if (x < 1 || y < 1 || x > SIM.W - 1 || y > SIM.H - 1) return undefined; if (SIM.utanforByn(g, x, y) >= n) return { x, y }; } return undefined; };
+    const bort = [[1.5, 1.5], [SIM.W - 1.5, 1.5], [1.5, SIM.H - 1.5], [SIM.W - 1.5, SIM.H - 1.5]] as const;
+    const plats = medHusLangtUt(g, 36, 50, () => {
+      const nara = utanfor(15), langt = utanfor(25), horn = [...bort].sort((c, d) => SIM.utanforByn(g, d[0], d[1]) - SIM.utanforByn(g, c[0], c[1]))[0]!;
+      return nara && langt && SIM.utanforByn(g, horn[0], horn[1]) > 30 ? { nara, langt, horn } : undefined;
+    });
+    if (!plats) return [['kartan har plats för hus långt från elden med mark utanför', false]];
+    for (const h of hem) stall(h.id, plats.horn[0], plats.horn[1]);
+    const inget = foljdKrok.viltNara(g), mitt = SIM.bynsMitt(g), f = (x: number) => x.toFixed(1);
+    const prov = (id: number) => { const fore = g.djurFlykt; stall(id, plats.nara.x, plats.nara.y); const q = grupper().find(x => x.id === id)!, nara = foljdKrok.viltNara(g); stall(id, plats.langt.x, plats.langt.y); const langt = foljdKrok.viltNara(g); g.djurFlykt = fore; return { nara, langt, ut: SIM.utanforByn(g, q.x, q.y), mitt: Math.hypot(q.x - mitt.x, q.y - mitt.y) }; };
+    const hare = prov(SIM.grupperOf(g)[0]!.id), rad = prov(SIM.radjurGrupper(g)[0]!.id);
+    return [
+      [`två myrrutor är lika rika på malm och mossa (${rikt.map(r => r.join(' och ')).join('; ')}) och resten av myren är tom`, rikt.every(r => r[0] === r[1] && r[0]! > 0) && kvar.every(r => r.length === 2)],
+      [`den ena ligger ${f(ut(s, a))} rutor utanför byn och ${f(fran(e, a))} från elden, den andra ${f(ut(s, b))} och ${f(fran(e, b))}`, ut(s, a) < ut(s, b) && fran(e, a) > fran(e, b)],
+      ['malmen grävs på den som ligger närmast byns område, fast den andra ligger närmare elden', lika[0] === a],
+      ['mossan plockas på den som ligger närmast byns område, fast den andra ligger närmare elden', lika[1] === a],
+      ['när platsen närmast byn är hälften så rik väljs den rikare längre bort, för både malmen och mossan', rikare.every(i => i === b)],
+      ['när allt vilt är långt bort är inget vilt nära byn', !inget],
+      [`harar ${f(hare.ut)} rutor utanför husen i områdets bortre ände (${f(hare.mitt)} rutor från byns mitt) är nära byn, 25 rutor utanför är de inte nära`, Math.abs(hare.ut - 15) < 0.5 && hare.mitt > 30 && hare.nara && !hare.langt],
+      [`rådjur ${f(rad.ut)} rutor utanför (${f(rad.mitt)} från mitten) är nära byn, 25 rutor utanför är de inte nära`, Math.abs(rad.ut - 15) < 0.5 && rad.mitt > 30 && rad.nara && !rad.langt],
     ];
   },
 };

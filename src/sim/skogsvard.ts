@@ -30,7 +30,7 @@ export const SKOGSVARD = balans('skogsvard', {
   spade: 0.5, // ... och så här stor del av tiden med benspaden
   tanke: 1, // den som fäller ett träd långt bort tänker på skogsvården så här många gånger fällningstiden
   glad: 0.04, glatTim: 6, // den som satt en planta mår så här mycket bättre i så här många timmar
-  viltNara: 30, // vilt så här nära byns mitt (rutor) räknas som nära byn (steg 15.1.159)
+  viltNara: 20, // vilt högst så här många rutor utanför byns område räknas som nära byn (steg 15.1.159, 16.3.382)
 });
 
 // avståndet utanför byn till det närmaste träd som kan fällas (som treeSpot i skog.ts letar), Infinity om inget finns
@@ -167,4 +167,4 @@ export function skogFoljdTimme(s: State) {
   s.skogLangt = langt;
 }
 foljdKrok.skogNara = s => narmasteFall(s) < SKOGSVARD.langt;
-foljdKrok.viltNara = s => { const m = bynsMitt(s), nara = (g: { x: number; y: number }) => Math.hypot(g.x - m.x, g.y - m.y) <= SKOGSVARD.viltNara; return grupperOf(s).some(nara) || radjurGrupper(s).some(nara); };
+foljdKrok.viltNara = s => { const nara = (g: { x: number; y: number }) => utanforByn(s, g.x, g.y) <= SKOGSVARD.viltNara; return grupperOf(s).some(nara) || radjurGrupper(s).some(nara); };
