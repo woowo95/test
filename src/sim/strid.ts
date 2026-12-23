@@ -103,9 +103,9 @@ export const STRID = balans('strid', {
   backaFramme: 0.5, // den som backar är framme vid sin plats så här nära, och väljer då en ny (steg 16.3.187)
   hjalpAvst: 4, draUndan: 1.5, // hjälparna (steg 9.5.20) håller sig så här långt från fienderna, och drar den fallne så här långt bort
   barFart: 0.5, // den som bär en fallen går så här mycket långsammare, som med en tung börda (steg 12.1.87)
-  // olyckshugget (steg 9.5.22): vid varje träff är risken skärpan × graden² × hugg, mindre med skydd på delen (skyddHugg); en arm,
+  // olyckshugget (steg 9.5.22): vid varje träff är risken hugg × skärpan × graden² × (1 − plaggens skydd på delen mot slaget); en arm,
   // ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt
-  hugg: 0.12, skyddHugg: 0.5, huggMin: 0.5, // bara en träff av minst huggMin kan hugga av
+  hugg: 0.12, huggMin: 0.5, // bara en träff av minst huggMin kan hugga av
   bjornBett: 3, // björnen biter med käftarna vart så här många slag som träffar, och river med ramarna annars (steg 9.5.13)
   smitta: 0.03, // så mycket de andras mod sjunker när någon ger upp (steg 8.8.8)
   pilSonder: 0.25, // chansen att en skjuten pil går sönder; de andra landar på marken (steg 13.4.5)
@@ -1146,8 +1146,8 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   for (const del of ur) { x -= TRAFFDEL[del]!; if (x <= 0) { d = del; break; } }
   if (TRAFFDEL_PROV.del) d = TRAFFDEL_PROV.del; // scenarierna prövar en träff på en viss del
   let g = skada0 * kroppSkada(a) * (1 + (a.st.styrka - 10) * STRID.styrka) * (1 - STRID.slump / 2 + slump(st) * STRID.slump);
-  let kl: string | undefined;
-  for (const c of b.klader) { const sk = SKYDD[c]; if (sk?.delar.includes(d)) { const t = sk.tar[SLAGEN[sl].skyddSom ?? sl] ?? 0; g *= 1 - t; if (t > 0) kl = c; } } // plagget tog slaget bara om det skyddar mot det (steg 15.1.177)
+  let kl: string | undefined, genom = 1; // genom = så stor del som plaggen släpper igenom på delen
+  for (const c of b.klader) { const sk = SKYDD[c]; if (sk?.delar.includes(d)) { const t = sk.tar[SLAGEN[sl].skyddSom ?? sl] ?? 0; g *= 1 - t; genom *= 1 - t; if (t > 0) kl = c; } } // plagget tog slaget bara om det skyddar mot det (steg 15.1.177)
   g *= 1 - sortAv(b).skydd; // päls och hud (KAMPAR)
   g = Math.min(1, g);
   // brottningen: slaget gör lika ont som annars, men såret blir litet (steg 9.2.92 och B.63)
@@ -1158,8 +1158,8 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   const k = skadaAv(sl, g, d);
   const hud = kast ? 1 : vapenHud(a.vapen); // knogarna spräcker huden mindre än vapnen (VAPEN.hud)
   const fast = kastad?.fastnar && sl === 'stick' && g >= STRID.fastnaGrad && slump(st) < STRID.fastna ? 1 as const : undefined;
-  // olyckshugget (steg 9.5.22): vapnets skärpa, slagets kraft och skyddet på delen
-  const av = !AVS[st.avsikt].sport && !AVS[st.avsikt].lek && g >= STRID.huggMin && VAP[a.vapen].skarpa > 0 && slump(st) < VAP[a.vapen].skarpa * g * g * STRID.hugg * (kl ? STRID.skyddHugg : 1) && ((KROPPSDELAR[d] as { livsviktig?: true }).livsviktig || !!(KROPPSDELAR[d] as { ute?: true }).ute) ? 1 as const : undefined;
+  // olyckshugget (steg 9.5.22): vapnets skärpa, slagets kraft och plaggens skydd på delen mot slaget (steg 16.3.367)
+  const av = !AVS[st.avsikt].sport && !AVS[st.avsikt].lek && g >= STRID.huggMin && VAP[a.vapen].skarpa > 0 && slump(st) < VAP[a.vapen].skarpa * g * g * STRID.hugg * genom && ((KROPPSDELAR[d] as { livsviktig?: true }).livsviktig || !!(KROPPSDELAR[d] as { ute?: true }).ute) ? 1 as const : undefined;
   const sar: Kampe['skador'][number] = { d, k, g, ny: !sport && SKADOR[k].blod > 0 ? 1 : 0, fast, ...(av ? { av } : {}), ...(sport ? { ont } : {}), ...(hud < 1 ? { hud } : {}) };
   // en skråma där det redan finns ett likadant sår gör det såret värre (som skada i halsa.ts, steg B.10)
   const gammalt = g < HALSA.skrama && !av ? b.skador.find(w => w.d === d && w.k === k && !w.fast && !w.av) : undefined;

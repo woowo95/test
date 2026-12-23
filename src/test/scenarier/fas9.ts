@@ -545,7 +545,7 @@ SCENARIER.pilisaret = {
 };
 
 SCENARIER.olyckshugg = {
-  text: 'Steg 9.5.22: olyckshugget. Vid varje hård träff finns en risk av vapnets skärpa, slagets kraft och skyddet på delen: en arm, ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt',
+  text: 'Steg 9.5.22: olyckshugget. Vid varje hård träff finns en risk av vapnets skärpa, slagets kraft och skyddet på delen: en arm, ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt. Steg 16.3.367: bättre skydd ger mindre risk, ur plaggens tal i SKYDD: samma slag mot samma del hugger av den oftast utan skydd, mer sällan med skinnrock och minst med brynja',
   kor: () => {
     const { VAPEN, nyStrid, traffa } = SIM;
     const skarpa = VAPEN.yxa.skarpa > VAPEN.kniv.skarpa && VAPEN.kniv.skarpa > VAPEN.hand.skarpa && VAPEN.hand.skarpa === 0;
@@ -560,8 +560,28 @@ SCENARIER.olyckshugg = {
       const st2 = nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [m(1, 0, 'hand'), m(2, 1, 'hand')] }, f);
       traffa(st2, st2.kampar[0], st2.kampar[1], 1, 'slag'); if (st2.kampar[1].skador.some(w => w.av)) hand++;
     }
+    // samma slag mot armen många gånger, utan skydd, med skinnrock och med brynja (steg 16.3.367). Ett så hårt slag att såret blir lika
+    // djupt genom alla tre visar plaggens egen del av risken: den ska följa 1 minus skyddet mot slaget
+    const N = 4000, plagg = [[], ['rock_vargskinn'], ['ringbrynja_jarn']];
+    const huggna = (skada: number, sl: 'hugg' | 'stick', vapen: SIM.Vapen) => plagg.map(klader => {
+      let av = 0; const grader = new Set<number>();
+      for (let f = 0; f < N; f++) {
+        const st = nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [m(1, 0, vapen), { ...m(2, 1, 'hand'), klader }] }, f), [a, b] = st.kampar;
+        SIM.TRAFFDEL_PROV.del = 'armV';
+        traffa(st, a, b, skada, sl);
+        for (const w of b.skador) { grader.add(w.g); if (w.av && w.d === 'armV') av++; }
+      }
+      return { av, lika: grader.size === 1 && grader.has(1) };
+    });
+    const vanligt = huggna(1, 'hugg', 'yxa');
+    const prov = ([['hugg', 'yxa'], ['stick', 'jarnspjut']] as const).map(([sl, vapen]) => ({ sl, r: huggna(20, sl, vapen), slapper: plagg.map(kl => kl.reduce((x, k) => x * (1 - (SIM.SKYDD[k]?.tar[sl] ?? 0)), 1)) }));
     SIM.TRAFFDEL_PROV.del = undefined;
+    const faller = (r: { av: number }[]) => r[0].av > r[1].av && r[1].av > r[2].av;
+    const tal = (r: { av: number }[]) => `${r[0].av} utan skydd, ${r[1].av} med skinnrock och ${r[2].av} med brynja av ${N}`;
     return [
+      [`samma hugg med yxan mot armen hugger av den oftast utan skydd och minst med brynja (${tal(vanligt)})`, faller(vanligt)],
+      ...prov.map(({ sl, r, slapper }): [string, boolean] => [`också när såret blir lika djupt följer risken plaggets skydd mot slaget ${sl} (${tal(r)}; plaggen släpper igenom ${slapper.map(x => x.toFixed(2)).join(', ')})`,
+        r.every(x => x.lika) && faller(r) && r.every((x, i) => Math.abs(x.av / r[0].av - slapper[i]) < 0.12)]),
       [`vapnen har en skärpa (yxa ${VAPEN.yxa.skarpa}, kniv ${VAPEN.kniv.skarpa}, händerna ${VAPEN.hand.skarpa})`, skarpa],
       [`en hård träff med yxan hugger ibland av armen (${avArm} av 200) och dödar ibland i bålen (${dodBal} av 200)`, avArm > 0 && dodBal > 0 && avArm < 200],
       [`händerna hugger aldrig av något (${hand} av 400)`, hand === 0],
