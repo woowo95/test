@@ -2113,6 +2113,7 @@ SCENARIER.virkeattfa = {
     // ett hus är planerat, och väggarna är av virke
     for (const p of vuxna) Object.assign(p.tek ??= {}, { timmervagg: 1, klyvplats: 1 });
     SIM.planBuild(s);
+    for (const b of SIM.bitsOf(s)) if (SIM.fotas(b)) b.fot = 1; // stenfoten är lagd: provet gäller väggens virke, som timras på den
     for (const h of (s.hus ?? [])) for (let y = h.y - 1; y < h.y + h.h + 1; y++) for (let x = h.x - 1; x < h.x + h.w + 1; x++) SIM.groundOf(s).trees[y * SIM.W + x] = 0;
     SIM.touch(s);
     s.styre = { historia: [], oppna: [], sedan: s.now, titel: '', satt: 0, pabud: { bygg: 1 }, lagar: [], ledare: vuxna[0]!.id } as unknown as SIM.State['styre']; // byn har påbud om bygget, så att det väljs
@@ -2775,6 +2776,12 @@ SCENARIER.stridlogg = {
   },
 };
 
+// har målet flyttat sig mer än en kropp sedan kämparen tog sitt förra steg? Samma gräns som spelet har för att välja väg på nytt
+// (valjSida i strid.ts). Den som då vänder går efter sitt mål och inte av och an, så steget räknas inte, som när hen knuffas bakåt (steg 16.3.407)
+type MalPlats = { id: number; x: number; y: number };
+const malFlyttat = (da: MalPlats | undefined, nu: MalPlats | undefined) => !!da && !!nu && da.id === nu.id && Math.hypot(nu.x - da.x, nu.y - da.y) > SIM.STRID.kropp;
+const FRO60 = Array.from({ length: 60 }, (_, i) => i + 1); // sextio strider: några få säger mest vilken slump de fick (steg 16.3.407)
+
 // platserna och rörelsen i och runt en strid (stegen B.19 och B.20), mätta varje stridssteg
 // de första sekunderna väljer alla sitt första mål; sedan ska bytena vara få (scenariot stridrorelse)
 const MAL_VALT = 5;
@@ -2785,7 +2792,7 @@ export function matStrid(n = 3, seeds = [6, 7, 8, 9]) {
     const z = SIM.zoneOf(s)!, f = rovarGang(s, n, { x: Math.min(SIM.W - 3, z.x + z.w + 14), y: z.y + z.h / 2 }, { anfaller: true }); f.sedd = s.now; f.anfallT = s.now;
     for (const p of SIM.living(s)) { p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: n, led: 0, varnat: 1 } }; p.task = undefined; }
     for (let i = 0; i < 4; i++) SIM.newTing(s, 'fiskespjut', 1, SIM.BYN);
-    const fore = new Map<number, { x: number; y: number; dx: number; dy: number; mal?: string }>();
+    const fore = new Map<number, { x: number; y: number; dx: number; dy: number; mal?: string }>(), malVid = new Map<number, MalPlats>(); // malVid: var målet stod vid kämparens förra steg
     korTills(s, () => !s.rovare && !SIM.kartStrider(s).length, 700, () => {
       const iSt = new Map<number, SIM.Kampe>();
       for (const g of SIM.kartStrider(s)) {
@@ -2797,11 +2804,13 @@ export function matStrid(n = 3, seeds = [6, 7, 8, 9]) {
       for (const p of s.people.filter(q => q.died === undefined && (iSt.has(q.id) || q.gast))) {
         const k = iSt.get(p.id), b = fore.get(p.id), mal = k ? 'k' + k.mal : `${p.task?.act}:${Math.round(p.task?.tx ?? 0)},${Math.round(p.task?.ty ?? 0)}`;
         const dx = b ? p.x - b.x : 0, dy = b ? p.y - b.y : 0, l = Math.hypot(dx, dy);
-        // (steg 15.1.68: den som tryckts bakåt av en knuff eller ett tungt slag går inte av och an, och den som byter från ett mål som fallit eller flytt byter inte fram och tillbaka)
-        const tryckt = k && SIM.kartStrider(s).some(g => g.st.logg.some(r => r.h === 'trycks' && r.a === k.id && r.t > g.st.t - 2)), gamla = k && b?.mal?.startsWith('k') ? SIM.kartStrider(s).flatMap(g => g.st.kampar).find(q => 'k' + q.id === b.mal) : undefined;
+        // (steg 15.1.68: den som tryckts bakåt av en knuff eller ett tungt slag går inte av och an, och den som byter från ett mål som fallit eller flytt byter inte fram och tillbaka. Den vars mål flyttat sig räknas som den som tryckts, malFlyttat)
+        const malNu = k && SIM.kartStrider(s).find(g => g.st.kampar.includes(k))?.st.kampar.find(q => q.id === k.mal);
+        const tryckt = k && (malFlyttat(malVid.get(p.id), malNu) || SIM.kartStrider(s).some(g => g.st.logg.some(r => r.h === 'trycks' && r.a === k.id && r.t > g.st.t - 2))), gamla = k && b?.mal?.startsWith('k') ? SIM.kartStrider(s).flatMap(g => g.st.kampar).find(q => 'k' + q.id === b.mal) : undefined;
         if (b && l > 0.02) { const L = Math.hypot(b.dx, b.dy), om = L > 0.02 && (dx * b.dx + dy * b.dy) < -0.5 * l * L; if (k) { if (tryckt) { /* tryckt bakåt */ } else { m.steg++; if (om) { m.vand++; const o = k.hjalp ? 'hjalp' : k.backar ? 'backar' : k.skott ? 'kast' : k.ledare ? 'ledare' : 'annan'; h[o] = (h[o] ?? 0) + 1; } } } else { m.ute++; if (om) { m.uteVand++; const o = 'ute:' + p.gast?.sort + ':' + p.gast?.gor + (b.mal !== mal ? ':nyttmal' : ''); h[o] = (h[o] ?? 0) + 1; } } }
         if (b && b.mal !== mal && !(gamla && gamla.lage !== 'strid')) { if (k) { m.mal++; if (SIM.kartStrider(s).some(g => g.st.t > MAL_VALT && g.st.kampar.includes(k))) m.malValt++; } else m.uteMal++; }
         fore.set(p.id, { x: p.x, y: p.y, dx: l > 0.02 ? dx : b?.dx ?? 0, dy: l > 0.02 ? dy : b?.dy ?? 0, mal });
+        if (!malNu) malVid.delete(p.id); else if (l > 0.02 || malVid.get(p.id)?.id !== malNu.id) malVid.set(p.id, { id: malNu.id, x: malNu.x, y: malNu.y });
       }
     });
   }
@@ -2829,9 +2838,10 @@ SCENARIER.stridplats = {
 };
 
 SCENARIER.stridrorelse = {
+  lang: true,
   text: 'Steg B.20: rövarna rycker inte bakåt när de går utanför striden, och den som slåss byter inte mål varje sekund och går inte av och an',
   kor: () => {
-    const m = matStrid(5, [6, 9]);
+    const m = matStrid(5, FRO60);
     return [
       [`rövarna utanför striden vänder sällan (${m.uteVand} av ${m.ute} steg)`, m.ute > 200 && m.uteVand <= m.ute * 0.02],
       [`den som slåss går inte av och an (${m.vand} av ${m.steg} steg)`, m.steg > 30 && m.vand <= m.steg * 0.1],
@@ -2929,7 +2939,7 @@ export function matOvertal(fro: number[], vaggar: number[] = []) {
     const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: SIM.W, h: SIM.H, kampar: [{ ...k(1, 0, 20, 20, 'fiskespjut'), spel: 'hem' as const }, { ...k(2, 0, 20, 21, 'yxa'), spel: 'hem' as const } /* byborna försvarar sitt hem: två mot fem utan något på spel drar sig undan före första slaget (steg 16.3.184) */, ...[0, 1, 2, 3, 4].map(i => k(3 + i, 1, 27 + (vaggar.length ? 2 * (i >> 1) : i % 2), vaggar.length ? 19.2 + (i % 3) : 18 + i * 1.5, i % 2 ? 'kniv' : 'yxa'))] }, fr);
     for (const q of st.kampar) q.blod = 1;
     SIM.iVarlden(SIM.provVarld(undefined, new Set(vaggar)), () => {
-      const fore = new Map<number, { x: number; y: number; dx: number; dy: number; mal?: number; fast: number; vand: number[] }>(), slog = new Set<number>();
+      const fore = new Map<number, { x: number; y: number; dx: number; dy: number; mal?: number; vid?: MalPlats; vand: number[] }>(), slog = new Set<number>();
       let lasta = 0;
       while (!st.slut && st.t < 120) {
         SIM.stridSteg(st);
@@ -2937,15 +2947,15 @@ export function matOvertal(fro: number[], vaggar: number[] = []) {
         const tryckt = new Set(st.logg.slice(lasta).filter(r => r.h === 'trycks').map(r => r.a)); lasta = st.logg.length;
         for (const q of st.kampar) {
           if (q.sida !== 1 || q.lage !== 'strid' || q.ligger || q.bocker || q.backar || tryckt.has(q.id)) { fore.delete(q.id); continue; }
-          const o = st.kampar.find(z => z.id === q.mal), b = fore.get(q.id) ?? { x: q.x, y: q.y, dx: 0, dy: 0, mal: q.mal, fast: 0, vand: [] as number[] };
-          const dx = q.x - b.x, dy = q.y - b.y, l = Math.hypot(dx, dy), L = Math.hypot(b.dx, b.dy), om = l > 0.02 && L > 0.02 && b.mal === q.mal && dx * b.dx + dy * b.dy < -0.5 * l * L; // den som byter mål får vända
+          const o = st.kampar.find(z => z.id === q.mal), b = fore.get(q.id) ?? { x: q.x, y: q.y, dx: 0, dy: 0, mal: q.mal, vid: undefined, vand: [] as number[] };
+          const dx = q.x - b.x, dy = q.y - b.y, l = Math.hypot(dx, dy), L = Math.hypot(b.dx, b.dy), flyttat = malFlyttat(b.vid, o), om = !flyttat && l > 0.02 && L > 0.02 && b.mal === q.mal && dx * b.dx + dy * b.dy < -0.5 * l * L; // den som byter mål får vända
           if (st.t > 3) {
-            if (l > 0.02) { m.steg++; if (om) m.vand++; }
+            if (l > 0.02 && !flyttat) { m.steg++; if (om) m.vand++; }
             if (b.mal !== q.mal) m.byten++;
             // längre än två rutor från sitt mål: går den av och an utan att komma närmare på tio sekunder?
             if (o && Math.hypot(q.x - o.x, q.y - o.y) > 2) { m.borta++; if (l <= 0.02 || b.mal !== q.mal) m.vantar++; if (om) b.vand = [...b.vand.filter(t => st.t - t < 10), st.t]; if (b.vand.length >= 2) m.fast++; }
           }
-          fore.set(q.id, { x: q.x, y: q.y, dx: l > 0.02 ? dx : b.dx, dy: l > 0.02 ? dy : b.dy, mal: q.mal, fast: 0, vand: b.vand });
+          fore.set(q.id, { x: q.x, y: q.y, dx: l > 0.02 ? dx : b.dx, dy: l > 0.02 ? dy : b.dy, mal: q.mal, vid: o && (l > 0.02 || b.vid?.id !== o.id) ? { id: o.id, x: o.x, y: o.y } : b.vid, vand: b.vand });
         }
         for (const r of st.logg) if ((r.h === 'traff' || r.h === 'miss' || r.h === 'parera' || r.h === 'duck') && r.a! > 2) slog.add(r.a!);
       }
@@ -2957,7 +2967,7 @@ export function matOvertal(fro: number[], vaggar: number[] = []) {
 SCENARIER.overtal = {
   text: 'De som inte når fram (steg B.34): när fem rövare anfaller två bybor vänder ingen fram och tillbaka, och den som inte får plats runt sitt mål väljer ett annat eller står lugnt kvar bakom',
   kor: () => {
-    const fro = [1, 2, 3, 4, 5, 6], o = matOvertal(fro);
+    const fro = FRO60, o = matOvertal(fro);
     // i en trång gränd får två plats i bredd
     const vra = Array.from({ length: 40 }, (_, i) => i + 5).flatMap(x => [18 * SIM.W + x, 22 * SIM.W + x]), v = matOvertal(fro, vra);
     return [

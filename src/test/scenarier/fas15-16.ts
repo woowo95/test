@@ -284,24 +284,28 @@ SCENARIER.sedfoljd = {
 };
 
 SCENARIER.troutifran = {
-  text: 'Steg 15.1.160: tron kommer utifrån. En världslig by som får en troende inflyttare från en grannby med tro har en tro med fler än en troende inom 20 dygn (20 år i spelet), och tron är ny i byn',
-  lang: true,
+  text: 'Steg 15.1.160: tron kommer utifrån, prövad länk för länk. Inflyttaren från en grannby med tro bär den, tron är ny i byn, varje bybo som är andlig nog kan börja tro och lättare medan tron är ny, och den som hör predikan tillräckligt många gånger börjar tro. Hur fort tron når en by mäts i fasens Balans',
   kor: () => {
     const s = SIM.cloneState(testBy(30, naraGranne)), vl = s.varld!;
     s.tron = []; for (const p of s.people) { p.tro = undefined; p.troStyrka = undefined; }
-    const rt = { namn: 'Älvens tro', andel: 100, krig: 30 };
-    for (const r of vl.rader ?? []) if (r.nr !== vl.huvud && SIM.lever(vl, r)) { r.tro = { ...rt }; r.tal.folk = Math.max(r.tal.folk, 20); }
-    const forut = new Set(SIM.living(s).map(q => q.id));
+    for (const r of vl.rader ?? []) if (r.nr !== vl.huvud && SIM.lever(vl, r)) { r.tro = { namn: 'Älvens tro', andel: 100, krig: 30 }; r.tal.folk = Math.max(r.tal.folk, 20); }
+    const bybor = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     let p: SIM.Person | undefined;
     for (let i = 0; i < 6 && !p?.tro; i++) p = SIM.immigrate(s, false);
-    const tr = p?.tro !== undefined ? SIM.troOf(s, p.tro) : undefined, ny = !!tr && s.now - tr.bekr < SIM.DAY;
-    const t0 = s.now, troende = () => tr ? SIM.living(s).filter(q => q.tro === tr.id).length : 0, bybor = () => tr ? SIM.living(s).filter(q => q.tro === tr.id && forut.has(q.id)).length : 0; // byborna som börjat tro, utan de som flyttade in
-    korTills(s, () => bybor() >= 1, 20 * 24 * 3600);
-    const dygn = (s.now - t0) / SIM.DAY;
+    const tr = p?.tro !== undefined ? SIM.troOf(s, p.tro) : undefined;
+    if (!p || !tr) return [['en inflyttare bär grannbyns tro', false]];
+    const bar = p, ny = s.now - tr.bekr < SIM.DAY, kan = bybor.filter(q => SIM.andlighet(s, q) >= SIM.TRO.spridMin);
+    const chans = (q: SIM.Person) => SIM.spridChans(s, tr, bar, q, SIM.getRel(s, bar, q), 1);
+    const nu = kan.map(chans), bekr = tr.bekr;
+    tr.bekr = s.now - (SIM.TRO.bekrTid + 1) * SIM.DAY; const sedan = kan.map(chans); tr.bekr = bekr;
+    // samma samtal om och om igen, tills lyssnaren tror
+    const b = [...kan].sort((x, y) => chans(y) - chans(x))[0]; let n = 0;
+    if (b) for (; n < 100000 && b.tro === undefined; n++) SIM.predika(s, bar, b, SIM.getRel(s, bar, b), 'småprat');
     return [
-      [`byn var världslig, och inflyttaren ${p?.name} bär ${tr ? SIM.troNamn(tr, s) : 'ingen tro'}`, !!tr && SIM.troNamn(tr, s) === rt.namn],
-      ['tron är ny i byn: den sprids lite lättare i början', ny],
-      [`tron har ${troende()} troende efter ${dygn.toFixed(1)} dygn, varav ${bybor()} som bodde i byn förut`, troende() > 1 && bybor() >= 1 && dygn <= 20],
+      [`inflyttaren ${bar.name} bär ${SIM.troNamn(tr, s)}, och tron är ny i byn`, SIM.troNamn(tr, s) === 'Älvens tro' && ny],
+      [`alla ${kan.length} bybor som är andliga nog kan börja tro (chansen per samtal ${Math.min(...nu).toFixed(5)}–${Math.max(...nu).toFixed(5)})`, kan.length > 0 && nu.every(c => c > 0)],
+      ['tron sprids lättare medan den är ny', nu.length > 0 && nu.every((c, i) => c > sedan[i]!)],
+      [`${b?.name} börjar tro när hen hört det tillräckligt många gånger (${n} samtal)`, !!b && b.tro === tr.id],
     ];
   },
 };
