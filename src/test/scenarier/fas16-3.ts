@@ -6959,7 +6959,7 @@ SCENARIER.husbytefn = {
       for (let t = 0; t < timmar; t++) {
         s.now += HOUR; SIM.stepByggnader(s); SIM.stepByggplan(s); SIM.planBuild(s);
         for (const h of housesOf(s)) { const f = SIM.fnId(h), f0 = fn.get(h.id); if (f0 && f0 !== f) byten.set(h.id, [...(byten.get(h.id) ?? [f0]), f]); fn.set(h.id, f); }
-        while (byggKlart(s)) { /* allt som är påbörjat blir färdigt */ }
+        for (let n = 0; n < 5 && byggKlart(s); n++) { /* det som är påbörjat blir färdigt */ }
       }
       return [...byten.values()];
     };
