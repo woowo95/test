@@ -190,9 +190,22 @@ export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.k
 export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m].klina && b.kl !== undefined && b.kl < BYGG.laga;
 // stenfoten (steg 16.3.16): en obyggd vägg vars material har en fot som inte är lagd än
 export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0) < 1;
+// biten är byggd utan arbete (den väckta byns hus, byggFardigt i vackt.ts, och provens): allt material ligger i den och foten är
+// lagd. Med andel under 1 återstår resten av arbetet på väggen eller golvet, så att en bybo gör det sista som vanligt (workOn)
+export function bitFardig(b: Bit, andel = 1) {
+  const M = MATERIAL[b.m];
+  b.mat = M?.n ?? 0; b.b = andel;
+  if (M?.fot) { b.fot = 1; b.fm = undefined; }
+}
 // det som bärs till biten: leran till klinan, stenen till foten, annars väggens eller golvets material
 export const bitItem = (b: Bit) => klinas(b) ? 'lera' : fotas(b) ? MATERIAL[b.m].fot!.item : MATERIAL[b.m].item;
-// det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11): det som fattas i varje obyggd bit av det materialet,
+// allt biten saknar innan den är klar, per material: för en vägg vars fot inte är lagd än både foten och väggen på den
+export function bitSaknar(b: Bit): [string, number][] {
+  const M = MATERIAL[b.m], k = bitItem(b), ut: [string, number][] = k ? [[k, needOf(b)]] : [];
+  if (fotas(b) && M.item) ut.push([M.item, Math.max(0, M.n - b.mat)]);
+  return ut;
+}
+// det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11, och stenen till fötterna, steg 16.3.404): det som fattas i varje obyggd bit av det materialet,
 // och för lera det som fattas i varje vägg som klinas
 export function byggVantar(s: State, k: string) {
   let n = 0;

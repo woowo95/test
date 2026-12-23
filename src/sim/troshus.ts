@@ -6,7 +6,7 @@ import { kronika } from './historik';
 import { type SkalaId, Tro, andlighet, skalaV, troNamn, troOf, rymsBud } from './religion';
 import { FRAGOR, type FragaData } from './rost';
 import { MATERIAL, bitsOf, gridOf, housesOf, husInne, type Hus } from './byggnad';
-import { needOf } from './bygg';
+import { bitSaknar } from './bygg';
 import { STATIONER, type StationDef } from './stationer';
 import { kyrkaId } from './egendom';
 import { ownsId } from './lager';
@@ -168,7 +168,7 @@ export const troshusPlats = (s: State, tr: Tro) => { const t = troshusKlart(s, t
 // planen vill ha. Gåvorna till tron går helst dit (offerTimme i kyrka.ts)
 export function troshusSaknar(s: State, tr: Tro): Record<string, number> {
   const vill: Record<string, number> = {}, hus = new Set(troshusAv(s, tr).map(h => h.id));
-  for (const b of bitsOf(s)) { const it = MATERIAL[b.m]?.item; if (it && b.hus !== undefined && hus.has(b.hus) && b.b < 1) vill[it] = (vill[it] ?? 0) + needOf(b); }
+  for (const b of bitsOf(s)) if (b.hus !== undefined && hus.has(b.hus) && b.b < 1) for (const [it, n] of bitSaknar(b)) vill[it] = (vill[it] ?? 0) + n; // också stenfoten (steg 16.3.404)
   for (const k of ['altare', 'gudabild', 'trosbank']) {
     const d: StationDef = (STATIONER as Record<string, StationDef>)[k], n = Math.max(0, trosVill(s, tr, k) - trosMobler(s, tr, k).length);
     if (n > 0 && troshusAv(s, tr).length) for (const [m, v] of Object.entries(d.av)) vill[m] = (vill[m] ?? 0) + v * n;

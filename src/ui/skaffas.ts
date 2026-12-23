@@ -85,7 +85,7 @@ function anvandsTill(k: string) {
   const saker = Object.entries(SAKER).filter(([, q]) => q?.skaffa?.av?.[k] || q?.skaffa?.verktyg?.[k]).map(([id]) => id);
   const bygge = [
     ...Object.values(STATIONER).filter(t => (t.av as Record<string, number>)[k]).map(t => t.namn),
-    ...Object.values(MATERIAL).filter(m => m.item === k && m.tek).map(m => m.namn),
+    ...Object.values(MATERIAL).filter(m => (m.item === k || m.fot?.item === k) && m.tek).map(m => m.namn),
     ...Object.values(DORRAR).filter(t => (t.av as Record<string, number>)[k]).map(t => t.namn),
   ];
   return { text: ut, saker, bygge };

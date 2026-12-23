@@ -2222,9 +2222,11 @@ SCENARIER.hyllautanplanka = {
     SIM.touch(s);
     for (let i = 0; i < 4 && !s.hyllPlan && !SIM.housesOf(s).some(q => !q.klar); i++) SIM.planBuild(s);
     const hp = s.hyllPlan, nyttFore = () => SIM.housesOf(s).some(q => !q.klar && q.fn === 'forrad');
+    const utanRovdjur = (q: SIM.State) => { q.vargar = []; q.bjornFalld = SIM.yearNo(q); }; // ingen björn och inga vargar: en björn dödade två av de fyra vuxna
+    utanRovdjur(s);
     let t = 0, plankaGjord = false, nytt = nyttFore();
     const hylla = () => SIM.stationerOf(s).find(q => q.k === 'hylla' && SIM.isKlar(q));
-    while (t < 240 && !hylla() && !nytt) { kor(s, 1); t++; plankaGjord ||= (s.stat?.['gjort_plankor'] ?? 0) > 0 || SIM.amountOf(s, 'plankor') > 0 || !!hylla(); nytt = nyttFore(); }
+    while (t < 240 && !hylla() && !nytt) { kor(s, 1, utanRovdjur); t++; plankaGjord ||= (s.stat?.['gjort_plankor'] ?? 0) > 0 || SIM.amountOf(s, 'plankor') > 0 || !!hylla(); nytt = nyttFore(); }
     return [
       [`utan planka planerar byggplanen en hylla i förrådshuset (${JSON.stringify(hp)})`, !!hp && SIM.inZone(z, hp.x, hp.y)],
       ['byn gör en planka', plankaGjord],

@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { Koll, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -370,39 +370,55 @@ SCENARIER.klining = {
   },
 };
 
+// husen byn i klinplan ska ha innan den klinar
+const HUS_FORE = ['forrad', 'familjehus', 'sovsal', 'verkstad'];
+// en by utan husbehov som kan klina: byggplanen väljer rummet, och byn klinar i högst timmar timmar
+function klinBy(timmar: number): { valet: Koll[]; planerade: SIM.Bit[]; klinade: number; h2: number } {
+  // rummen i färdiga hus med oklinade timmerväggar, och hur många som sover i dem
+  const rummen = (b: SIM.State) => { const g = SIM.gridOf(b); return g.rooms.filter(r => r.tiles.length && SIM.husById(b, r.hus)?.klar && !SIM.husById(b, r.hus)?.ut && r.walls.some(i => { const q = g.at.get(i); return q?.k === 'vagg' && SIM.MATERIAL[q.m].klina && q.b >= 1 && q.kl === undefined; })).map(r => ({ r, folk: SIM.rumInfo(b, r).folk })); };
+  const s = testBy(10, b => rummen(b).some(x => x.folk >= 1) && rummen(b).some(x => x.folk === 0));
+  klockan(s, 8); setFood(s, 1000); SIM.setAmount(s, 'ved', 800); SIM.setAmount(s, 'lera', 20);
+  // byn har redan husen den annars bygger före klinan (förrådshusen, hyddan, verkstaden), så att provet inte beror på vad den väljer att bygga först
+  const husBehov = () => SIM.byggbehov(s).filter(b => HUS_FORE.includes(b.fn));
+  for (let i = 0; i < 12; i++) {
+    while (byggKlart(s)); // också det testbyn höll på att bygga
+    const ved = SIM.amountOf(s, 'ved'), mat = SIM.foodOf(s); SIM.setAmount(s, 'ved', 0); SIM.setAmount(s, 'ved', ved); setFood(s, mat); // förrådet läggs in i det nya huset
+    if (!husBehov().some(b => SIM.planeraHus(s, b.fn as SIM.Fn, b.a))) break;
+  }
+  if (SIM.planeraHus(s, 'forrad', { v: 1, plats: 16 })) byggKlart(s); // och ett förrådshus med plats över: ett precis fullt förråd ropar efter ett nytt inom en timme
+  const saknas = [...husBehov().map(b => b.fn), ...SIM.housesOf(s).filter(h => !h.klar).map(h => `${h.fn} (halvbyggt)`)];
+  for (const q of vuxna(s)) q.tek = { ...q.tek, lerklining: 1 };
+  const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
+  const f = SIM.BYGGATGARDER.klinaA.foresla(s, behov, () => true), rum = rummen(s);
+  const nyckel = (x: number, y: number) => y * SIM.W + x;
+  const iRum = (r: SIM.Rum, x: number, y: number) => r.walls.includes(nyckel(x, y));
+  const tomma = rum.filter(x => x.folk === 0), tomFors = f.filter(q => tomma.some(t => q.ritning.every(a => iRum(t.r, a.x, a.y)) && !rum.some(o => o.folk > 0 && q.ritning.every(a => iRum(o.r, a.x, a.y)))));
+  const bast = [...f].sort((p, q) => q.varde / q.kostnad - p.varde / p.kostnad)[0];
+  const folkI = (q?: { ritning: { x: number; y: number }[] }) => q ? Math.max(0, ...rum.filter(x => q.ritning.every(a => iRum(x.r, a.x, a.y))).map(x => x.folk)) : 0;
+  const perVagg = (q: typeof f[number]) => folkI(q) / Math.max(1, rum.find(x => q.ritning.every(a => iRum(x.r, a.x, a.y)))?.r.walls.length ?? 1);
+  const flestPerVagg = f.length > 0 && f.every(q => perVagg(q) <= perVagg(bast) + 1e-9);
+  // byggplanen tar förbättringen (när inget behov för byn är akut), och byn klinar
+  const fore = s.stat?.klinaPlan ?? 0, vald = SIM.planForbattra(s);
+  const planerade = SIM.bitsOf(s).filter(b => b.k === 'vagg' && b.kl === 0 && !!b.forb);
+  const planRum = planerade.length ? rum.find(x => planerade.every(b => iRum(x.r, b.x, b.y))) : undefined;
+  const ratt = !!planRum && !!bast && bast.ritning.every(a => planerade.some(b => b.x === a.x && b.y === a.y));
+  let h2 = 0;
+  for (; h2 < timmar && planerade.length && planerade.some(b => (b.kl ?? 0) < 0.9); h2++) { kor(s, 1); if (SIM.amountOf(s, 'lera') < 4) SIM.setAmount(s, 'lera', 20); for (const q of vuxna(s)) q.tek = { ...q.tek, lerklining: 1 }; }
+  const klinade = planerade.filter(b => (b.kl ?? 0) >= 0.9).length;
+  return { planerade, klinade, h2, valet: [
+    [`byn har husen den behöver innan den klinar (saknar ${saknas.join(', ') || 'inget'})`, saknas.length === 0],
+    [`ett förslag för varje rum där någon sover (${f.length} förslag, ${rum.filter(x => x.folk > 0).length} rum där folk sover)`, f.length > 0 && f.length <= rum.filter(x => x.folk > 0).length],
+    [`ett rum där ingen sover får inget förslag (${tomma.length} sådana rum, ${tomFors.length} förslag)`, tomma.length > 0 && tomFors.length === 0],
+    [`det bästa förslaget är rummet med flest som sover per vägg (${folkI(bast)} sover där)`, flestPerVagg],
+    [`byggplanen väljer klining (${vald ?? 'inget'}, ${(s.stat?.klinaPlan ?? 0) - fore} planerad) av ${planerade.length} väggar i det bästa rummet${planRum ? `, där ${planRum.folk} sover` : ''}`, vald === 'klinaA' && planerade.length > 0 && ratt],
+  ] };
+}
 SCENARIER.klinplan = {
   lang: true,
-  text: 'Steg 16.3.12: byggplanen klinar väggarna där folk sover. En by som kan lerklining och har lera planerar klining i rummet där flest sover först (mest värde per kostnad), ett rum där ingen sover får ingen, och de planerade väggarna blir klinade',
+  text: 'Steg 16.3.12: byggplanen klinar väggarna där folk sover. En by som kan lerklining och har lera planerar klining i rummet där flest sover först (mest värde per kostnad), ett rum där ingen sover får ingen, och de planerade väggarna blir klinade. Hur fort byn hinner mäts i fasens Balans',
   kor: () => {
-    // rummen i färdiga hus med oklinade timmerväggar, och hur många som sover i dem
-    const rummen = (b: SIM.State) => { const g = SIM.gridOf(b); return g.rooms.filter(r => r.tiles.length && SIM.husById(b, r.hus)?.klar && !SIM.husById(b, r.hus)?.ut && r.walls.some(i => { const q = g.at.get(i); return q?.k === 'vagg' && SIM.MATERIAL[q.m].klina && q.b >= 1 && q.kl === undefined; })).map(r => ({ r, folk: SIM.rumInfo(b, r).folk })); };
-    const s = testBy(10, b => rummen(b).some(x => x.folk >= 1) && rummen(b).some(x => x.folk === 0));
-    klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000); SIM.setAmount(s, 'lera', 20);
-    for (const q of vuxna(s)) q.tek = { ...q.tek, lerklining: 1 };
-    const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
-    const f = SIM.BYGGATGARDER.klinaA.foresla(s, behov, () => true), rum = rummen(s);
-    const nyckel = (x: number, y: number) => y * SIM.W + x;
-    const iRum = (r: SIM.Rum, x: number, y: number) => r.walls.includes(nyckel(x, y));
-    const tomma = rum.filter(x => x.folk === 0), tomFors = f.filter(q => tomma.some(t => q.ritning.every(a => iRum(t.r, a.x, a.y)) && !rum.some(o => o.folk > 0 && q.ritning.every(a => iRum(o.r, a.x, a.y)))));
-    const bast = [...f].sort((p, q) => q.varde / q.kostnad - p.varde / p.kostnad)[0];
-    const folkI = (q?: { ritning: { x: number; y: number }[] }) => q ? Math.max(0, ...rum.filter(x => q.ritning.every(a => iRum(x.r, a.x, a.y))).map(x => x.folk)) : 0;
-    const perVagg = (q: typeof f[number]) => folkI(q) / Math.max(1, rum.find(x => q.ritning.every(a => iRum(x.r, a.x, a.y)))?.r.walls.length ?? 1);
-    const flestPerVagg = f.length > 0 && f.every(q => perVagg(q) <= perVagg(bast) + 1e-9);
-    // byggplanen tar förbättringen (när inget behov för byn är akut), och byn klinar
-    const fore = s.stat?.klinaPlan ?? 0, vald = SIM.planForbattra(s);
-    const planerade = SIM.bitsOf(s).filter(b => b.k === 'vagg' && b.kl === 0 && !!b.forb);
-    const planRum = planerade.length ? rum.find(x => planerade.every(b => iRum(x.r, b.x, b.y))) : undefined;
-    const ratt = !!planRum && !!bast && bast.ritning.every(a => planerade.some(b => b.x === a.x && b.y === a.y));
-    let h2 = 0;
-    for (; h2 < 48 && planerade.length && planerade.some(b => (b.kl ?? 0) < 0.9); h2++) { kor(s, 1); if (SIM.amountOf(s, 'lera') < 4) SIM.setAmount(s, 'lera', 20); for (const q of vuxna(s)) q.tek = { ...q.tek, lerklining: 1 }; }
-    const klinade = planerade.filter(b => (b.kl ?? 0) >= 0.9).length;
-    return [
-      [`ett förslag för varje rum där någon sover (${f.length} förslag, ${rum.filter(x => x.folk > 0).length} rum där folk sover)`, f.length > 0 && f.length <= rum.filter(x => x.folk > 0).length],
-      [`ett rum där ingen sover får inget förslag (${tomma.length} sådana rum, ${tomFors.length} förslag)`, tomma.length > 0 && tomFors.length === 0],
-      [`det bästa förslaget är rummet med flest som sover per vägg (${folkI(bast)} sover där)`, flestPerVagg],
-      [`byggplanen väljer klining (${vald ?? 'inget'}, ${(s.stat?.klinaPlan ?? 0) - fore} planerad) av ${planerade.length} väggar i det bästa rummet${planRum ? `, där ${planRum.folk} sover` : ''}`, vald === 'klinaA' && planerade.length > 0 && ratt],
-      [`de planerade väggarna blir klinade (${klinade} av ${planerade.length} efter ${h2} timmar till)`, planerade.length > 0 && klinade === planerade.length],
-    ];
+    const { valet, planerade, klinade, h2 } = klinBy(240); // inget tidskrav: 240 timmar är bara när provet slutar vänta
+    return [...valet, [`byborna klinar de planerade väggarna (${klinade} av ${planerade.length}, efter ${h2} timmar)`, planerade.length > 0 && klinade === planerade.length]];
   },
 };
 
@@ -592,20 +608,22 @@ SCENARIER.golvmonster = {
 };
 
 SCENARIER.stenfot = {
-  text: 'Steg 16.3.16: stenfoten. En planerad vägg av timmer på stenfot väntar på en byggsten, sedan två virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg (v548b); med seden Förutseende och en stenfrakt som gör stenväggen dyrare per tid den håller väljer byn stenfot, och utan tekniken Byggsten timmer; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
+  text: 'Steg 16.3.16 och 16.3.404: stenfoten. En planerad vägg av timmer på stenfot väntar på 3 vanliga stenar, sedan 2 virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg; en by med seden Förutseende väljer stenfot också utan tekniken Byggsten, utan något att köra byggsten på och långt från berget; förrådsmålet för sten räknar de planerade fötterna och inget bryts vid berget för dem; byborna letar stenarna och lägger foten själva; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
   kor: () => {
     const { MATERIAL, living, bitsOf } = SIM;
     const s = SIM.createState(3, START); klockan(s, 8);
-    for (const p of living(s)) Object.assign((p.tek ??= {}), { byggsten: 1 });
     const h = medHus(s)!, vaggar = bitsOf(s).filter(b => b.hus === h.id && b.k === 'vagg' && b.b >= 1);
     const p = vuxna(s)[0]!; p.skill = { ...p.skill, hantverk: SIM.KUNTAL.mitt };
     const [v, vt] = vaggar as [SIM.Bit, SIM.Bit];
+    const mal = () => SIM.materialBuffert(s, 'sten'), malFore = mal();
     SIM.bytMaterial(v, 'stenfot', false);
-    const forst = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, vantar = !SIM.workOn(s, p, v, 60, 0);
+    const saknar = SIM.bitSaknar(v).map(([k, n]) => `${n} ${k}`).join(' och '); // det kyrkan och budgeten samlar till väggen
+    const malMed = mal() - malFore, bryts = SIM.stenTillPlan(s);
+    const forst = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, vantar = !SIM.workOn(s, p, v, 60, 2) && !v.fot; // två stenar räcker inte
     let min = 0;
-    while (!SIM.workOn(s, p, v, 60, 1) && min < 60) min++;
+    while (!SIM.workOn(s, p, v, 60, 3) && min < 60) min++;
     min++;
-    const sedan = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, fotLagd = v.fot === 1;
+    const sedan = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, fotLagd = v.fot === 1, malEfter = mal() - malFore;
     while (!SIM.workOn(s, p, v, 60, 2) && min < 120) min++;
     min++;
     const klar = v.b >= 1, vantat = (MATERIAL.stenfot.fot!.min + MATERIAL.stenfot.tim * 60) / SIM.kunnighet(p.skill.hantverk);
@@ -613,23 +631,37 @@ SCENARIER.stenfot = {
     vt.m = 'timmer'; vt.c = 1; v.c = 1; v.tj = vt.tj = undefined;
     SIM.wearBuild(s, 100, 0);
     const kvot = (1 - v.c) / (1 - vt.c);
-    // valet: Förutseende, och stenen körs på en kälke från berget
-    s.seder = { ...(s.seder ?? {}), v: { ...(s.seder?.v ?? {}), forsiktighet: 1 } } as typeof s.seder;
-    const m = SIM.bynsMitt(s), k = SIM.newTing(s, 'kalke', 1, SIM.BYN); k.x = Math.floor(m.x); k.y = Math.floor(m.y);
-    const val = SIM.vaggVal(s), frakt = SIM.stenFrakt(s);
-    const utan = SIM.createState(3, START); klockan(utan, 8);
-    utan.seder = s.seder; const k2 = SIM.newTing(utan, 'kalke', 1, SIM.BYN); k2.x = k.x; k2.y = k.y;
-    const valUtan = SIM.vaggVal(utan);
+    // valet: Förutseende, utan tekniken Byggsten och utan något att köra stenen på; och med tekniken och en kälke, långt från berget
+    const by = (byggsten: boolean, fro = 3) => {
+      const b = SIM.createState(fro, START); klockan(b, 8);
+      for (const q of living(b)) { q.tek = { ...q.tek, timmervagg: 1 }; delete q.tek.byggsten; if (byggsten) q.tek.byggsten = 1; }
+      b.seder = { ...(b.seder ?? {}), v: { ...(b.seder?.v ?? {}), forsiktighet: 1 } } as typeof b.seder;
+      if (byggsten) { const m = SIM.bynsMitt(b), k = SIM.newTing(b, 'kalke', 1, SIM.BYN); k.x = Math.floor(m.x); k.y = Math.floor(m.y); }
+      return b;
+    };
+    const utan = by(false), valUtan = SIM.vaggVal(utan), med = by(true, 5) /* berget ligger långt från den byn */, frakt = SIM.stenFrakt(med), valMed = SIM.vaggVal(med);
+    const lika = Math.abs(SIM.vaggPoang(utan, 'stenfot') - SIM.vaggPoang(med, 'stenfot', ['timmer', 'stenfot'])) < 1e-9; // frakten från berget räknas inte
     // väggen rasar: foten är kvar, och den byggs upp med bara virke
     v.c = 1; const valt = SIM.VAGGVAL.f; SIM.VAGGVAL.f = () => 'stenfot'; // byn har valt stenfot
     const hus = SIM.rasar(s, v); SIM.VAGGVAL.f = valt;
     const efter = `${v.m}, fot ${v.fot}, ${SIM.bitItem(v)} ${SIM.needOf(v)}`;
+    // verkan i byn: en by utan sten och utan Byggsten planerar ett hus på stenfot, och byborna letar stenarna och lägger foten
+    const b = by(false); byggare(b); b.byggSok = undefined; SIM.planBuild(b); SIM.setAmount(b, 'sten', 0); b.fire.ring = true;
+    const plan = bitsOf(b).filter(q => q.k === 'vagg' && q.b < 1), paFot = plan.length > 0 && plan.every(q => q.m === 'stenfot');
+    let hem = 0, tim = 0;
+    for (; tim < 72 && !(b.stat?.stenfot); tim++) { setFood(b, 400); SIM.setAmount(b, 'ved', 80); kor(b, 1, x => { hem = Math.max(hem, SIM.amountOf(x, 'sten')); }); }
+    const fotter = b.stat?.stenfot ?? 0;
     return [
-      [`väggen väntar först på en byggsten (${forst}, ${vantar ? 'väntar' : 'väntar inte'}) och sedan på två virke (${sedan})`, forst === 'byggsten 1' && vantar && fotLagd && sedan === 'virke 2'],
+      [`väggen väntar först på 3 stenar (${forst}, ${vantar ? 'väntar' : 'väntar inte'} med två) och sedan på 2 virke (${sedan})`, forst === 'sten 3' && vantar && fotLagd && sedan === 'virke 2'],
+      [`förrådsmålet för sten växer med de planerade fötterna (+${malMed}, sedan foten lagts +${malEfter}), och ingen byggsten bryts för dem (${bryts})`, malMed === 3 && malEfter === 0 && bryts === 0],
+      [`det väggen saknar innan den är klar är både foten och virket (${saknar})`, saknar === '3 sten och 2 virke'],
       [`den blir klar på ungefär 25 minuter för den vanlige, delat med kunnigheten (${min} minuter, väntat ${vantat.toFixed(0)})`, klar && Math.abs(min - vantat) <= 2],
       [`foten skyddar träet: väggen slits tre tiondelar så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.3) < 0.01],
-      [`med Förutseende och stenfrakt (${frakt.toFixed(1)}) väljer byn stenfot (${val}), utan Byggsten timmer (${valUtan})`, val === 'stenfot' && valUtan === 'timmer'],
+      [`med Förutseende väljer byn stenfot utan tekniken Byggsten och utan något att köra sten på (${valUtan}, frakt ${SIM.stenFrakt(utan)})`, valUtan === 'stenfot' && SIM.stenFrakt(utan) === Infinity],
+      [`tekniken Byggsten går att komma på utan byggsten i byn (kräver ${JSON.stringify(SIM.materialOf(SIM.TEK.byggsten!))})`, SIM.amountOf(utan, 'byggsten') === 0 && SIM.hasMaterial(utan, SIM.TEK.byggsten!)],
+      [`också med Byggsten, långt från berget (frakt ${frakt.toFixed(1)}), och fotens poäng är densamma (${valMed})`, frakt > 10 && frakt < Infinity && valMed === 'stenfot' && lika],
       [`en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke (${efter})`, !!hus && v.m === 'stenfot' && v.fot === 1 && SIM.bitItem(v) === 'virke' && SIM.needOf(v) === MATERIAL.stenfot.n],
+      [`en by utan sten som planerat ett hus på stenfot (${plan.length} väggrutor) bär hem stenarna (${hem}) och lägger foten (${fotter} efter ${tim} timmar)`, paFot && hem >= 3 && fotter > 0],
     ];
   },
 };
@@ -2705,7 +2737,7 @@ SCENARIER.lhuskrona = {
     const krona = SIM.kronaOver(s, h);
     // huset byggs färdigt utan att träden fälls: alla bitar byggda
     const bs = bitsOf(s).filter(b => b.hus === h.id), p = living(s)[0];
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = 1; }
+    for (const b of bs) SIM.bitFardig(b);
     SIM.touch(s);
     SIM.husKlart(s, h, p);
     const klarMedNara = h.klar !== undefined;
@@ -5082,7 +5114,7 @@ SCENARIER.stubbhus = {
     const g = SIM.groundOf(s);
     for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
     for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === g0 ? 0 : 1; }
+    for (const b of bs) SIM.bitFardig(b, b === g0 ? 0 : 1);
     s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h, Math.floor(k.x), Math.floor(k.y)));
     s.stubbar = [{ x: g0.x, y: g0.y, t: s.now, v: 1 }];
     SIM.touch(s); SIM.gridOf(s); // rutnätet räknas om: g.built visar husets rutor
@@ -5528,7 +5560,7 @@ SCENARIER.stubbved = {
     const g = SIM.groundOf(s);
     for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
     for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === gb ? 0 : 1; }
+    for (const b of bs) SIM.bitFardig(b, b === gb ? 0 : 1);
     s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h!, Math.floor(k.x), Math.floor(k.y)));
     s.stackar = (s.stackar ?? []).filter(q => !(Math.abs(q.x - gb.x) <= 1 && Math.abs(q.y - gb.y) <= 1));
     s.stubbar = [{ x: gb.x, y: gb.y, t: s.now, v: 2 }];
@@ -6744,6 +6776,55 @@ SCENARIER.varldtid = {
       [`sökningen hittar lika billiga vägar som en enkel sökning (${par} par, ${fel2} fel)`, par > 10 && fel2 === 0],
       [`kalendern, teknikerna och vägarnas rutor är de samma som när de räknas på nytt (${fel3} fel)`, fel3 === 0],
       [`världen skapas fortare än när allt räknas på nytt (${med.sek.toFixed(1)} s mot ${utan.sek.toFixed(1)} s datortid)`, med.sek < utan.sek],
+    ];
+  },
+};
+
+SCENARIER.egetbyns = {
+  text: 'Steg 16.3.452: den som tar byns material till något för sig själv eller sin familj väger in vad byns andra projekt förlorar på det (materialForlust i projekt.ts). En by där alla har sina redskap och kläder utom bälten och en boll, med en planerad hylla som väntar på ett rep. Med fyra rep räcker de till båda: avdraget är noll och pysslet blir bältet. Med två rep sjunker bältets värde med hyllans värde, bollen är då mer värd och görs i stället, och hyllans rep ligger kvar; utan hyllan görs bältet också med två rep. Med egna rep och i en by som bara saknar bälten är avdraget noll. De projekt som är värda minst blir utan först, och ett projekt som mister två material räknas en gång. Den som fryser gör sin rock fast hyllan väntar på samma rep',
+  kor: () => {
+    const f = { kyla: false, gras: 0 };
+    // byn: alla har allt som är projekt utom det i utan; rep byns rep, egna p:s egna, hylla = byggplanen har valt en hylla
+    const by = (o: { rep: number; egna?: number; hylla: boolean; utan: string[]; skinn?: number; timme?: number }) => {
+      const s = SIM.createState(6, START); klockan(s, o.timme ?? 20); setMat(s, { torkat: 60, bar: 40 }); tandEld(s);
+      for (const q of vuxna(s)) q.tek = { ...q.tek, hylla: 1, klyvplats: 1, balte: 1, rep: 1, skinnklader: 1, boll: 1 };
+      medBank(s, 'klyvplats'); medBank(s, 'flatarbank');
+      for (const k of SIM.PROJEKT_LIST) if (SIM.GORS[k] && !o.utan.includes(k)) for (const q of living(s)) SIM.newTing(s, SIM.GORS[k]![0]!, 1, q.id);
+      for (const k of ['ben', 'virke', 'lader', 'plankor']) SIM.setAmount(s, k, 0);
+      SIM.setAmount(s, 'rep', o.rep); SIM.setAmount(s, 'skinn', o.skinn ?? 3); SIM.setAmount(s, 'torrgras', 20);
+      const p = vuxna(s)[0]!, fam = SIM.familjOf(s, p.id);
+      if (o.egna) SIM.put(s, 'rep', o.egna, { [p.id]: o.egna });
+      s.hyllPlan = o.hylla ? { x: 5, y: 5, t: s.now } : undefined;
+      SIM.projektSaknarRakna(s);
+      return { s, p, fam, forlust: (k: string) => SIM.materialForlust(s, k, fam, p), varde: (k: string) => SIM.personVarde(s, k, fam, 0, p), hyllan: SIM.projektVarde(s, 'hylla'), val: SIM.bastaProjekt(s, p, f, true) };
+    };
+    const utan = ['balte', 'boll'];
+    const fyra = by({ rep: 4, hylla: true, utan }), tva = by({ rep: 2, hylla: true, utan }), ingen = by({ rep: 2, hylla: false, utan }), egna = by({ rep: 1, egna: 2, hylla: true, utan });
+    const bara = by({ rep: 2, hylla: false, utan: ['balte'] }), radBara = bara.s.projektSaknar?.rep?.av ?? [];
+    // pysslet görs: det som valts tar sitt material
+    const gor = (b: typeof fyra) => { if (b.val?.u && SIM.GORS[b.val.k]) SIM.makeTool(b.s, b.p, b.val.k); return SIM.amountOf(b.s, 'rep'); };
+    const vFyra = fyra.varde('balte'), vTva = tva.varde('balte'), fFyra = fyra.forlust('balte'), fTva = tva.forlust('balte');
+    const kvarFyra = gor(fyra), kvarTva = gor(tva), kvarIngen = gor(ingen);
+    // kylan: en kall timme fryser p, som saknar rock; byn har skinn till den men bara det rep hyllan väntar på
+    let kall = 0, kt = Infinity;
+    for (let h = 0; h < 24; h++) { const t = SIM.createState(6, START); klockan(t, h); const g = SIM.temperature(t); if (g < kt) { kt = g; kall = h; } }
+    const fryser = by({ rep: 1, hylla: true, utan: ['rock', 'boll'], skinn: 3, timme: kall }); fryser.p.warm = 0.2;
+    const fRock = fryser.forlust('rock'), vRock = fryser.varde('rock');
+    // ordningen och två material: rocken (ett rep och två skinn) tar allt byn har av det två projekt väntar på
+    const m = by({ rep: 1, hylla: false, utan: ['rock'], skinn: 2 }), ps = (av: { k: string; n: number; v: number }[]) => ({ beh: 1, n: 0, b: 1, av });
+    m.s.projektSaknar = { rep: ps([{ k: 'a', n: 1, v: 0.2 }]), skinn: ps([{ k: 'a', n: 2, v: 0.2 }]) };
+    const tvaMaterial = m.forlust('rock');
+    m.s.projektSaknar = { skinn: ps([{ k: 'a', n: 1, v: 0.5 }, { k: 'b', n: 2, v: 0.1 }]) };
+    const minst = m.forlust('rock'); // över noll: de två skinnen tas från b, som är värt minst
+    return [
+      [`med fyra rep och en planerad hylla är avdraget noll (${fFyra.toFixed(3)}) och bältet görs (${fyra.val?.k}, ${kvarFyra} rep kvar)`, fyra.hyllan > 0 && !!fyra.s.projektSaknar?.rep?.av?.some(r => r.k === 'hylla') && fFyra === 0 && fyra.val?.k === 'balte' && kvarFyra === 2],
+      [`med två rep sjunker bältets värde med hyllans värde (${vFyra.toFixed(3)} → ${vTva.toFixed(3)}, hyllan ${tva.hyllan.toFixed(3)})`, fTva > 0 && Math.abs(vFyra - vTva - tva.hyllan) < 1e-9 && vTva > 0],
+      [`då görs det andra som är nästan lika bra och inte tar rep (${tva.val?.k}), och hyllans rep ligger kvar (${kvarTva})`, tva.val?.k === 'boll' && kvarTva === 2],
+      [`utan en hylla som väntar görs bältet också med två rep (${ingen.val?.k}, ${kvarIngen} kvar)`, ingen.val?.k === 'balte' && kvarIngen === 0],
+      [`med egna rep är avdraget noll (${egna.forlust('balte').toFixed(3)}, äger ${SIM.ownsAmount(egna.s, egna.p, 'rep')})`, SIM.ownsAmount(egna.s, egna.p, 'rep') === 2 && egna.forlust('balte') === 0 && egna.val?.k === 'balte'],
+      [`i en by som bara saknar bälten är avdraget noll (${bara.forlust('balte').toFixed(3)}, repet väntar på: ${radBara.map(r => r.k).join(', ')})`, radBara.length === 1 && radBara[0]!.k === 'balte' && bara.forlust('balte') === 0 && bara.val?.k === 'balte'],
+      [`den som fryser gör sin rock fast hyllan väntar på repet (${kt.toFixed(0)} grader, avdraget ${fRock.toFixed(3)}, värdet ${vRock.toFixed(2)}, valet ${fryser.val?.k})`, fRock > 0 && fryser.val?.k === 'rock' && !!fryser.val.u],
+      [`ett projekt som mister två material räknas en gång (${tvaMaterial.toFixed(2)}), och det som är värt minst blir utan först (${minst.toFixed(2)})`, Math.abs(tvaMaterial - 0.2) < 1e-9 && Math.abs(minst - 0.1) < 1e-9],
     ];
   },
 };
