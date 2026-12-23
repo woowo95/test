@@ -648,7 +648,7 @@ function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | und
   if (pv?.m === m.id && Math.hypot(m.x - pv.x, m.y - pv.y) <= STRID.kropp) { // den valda platsen: står någon där väntar hen
     const { x, y } = vid(pv.i);
     ny = d <= rack + STRID.bakom + 1e-6 && k.vant <= 0 && !k.oppning && st.kampar.every(o => o.sida !== k.sida || o.mal !== m.id || !iStrid(o) || framme(o) || o.id >= k.id) && andra.some(o => framme(o) && tar(o, x, y));
-    if (!ny && !ute(x, y) && !andra.some(o => o.lage === 'nere' && tar(o, x, y))) return upptagen(x, y) ? undefined : { x, y }; // (en plats där någon ligger blir inte ledig: då väljer hen en annan, också på håll)
+    if (!ny && !ute(x, y) && !andra.some(o => o.lage === 'nere' && tar(o, x, y))) return d <= rack + STRID.bakom + 1e-6 && upptagen(x, y) ? undefined : { x, y }; // (på håll går hen dit i alla fall, för den som står där hinner flytta sig, och en plats där någon ligger blir inte ledig: då väljer hen en annan, också på håll)
   }
   const stangt = [false, false], h0 = vid(i0);
   let bast: { x: number; y: number; i: number } | undefined = bakom ? runt() : undefined;
