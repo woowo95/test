@@ -22,7 +22,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
-import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptRep, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -261,7 +261,10 @@ const tillverk = (k: string): ProjektDef => {
   const vill = (s: State) => tillverkVill(s, d);
   // det som kokas vid en eld när byn inte har stationen: elden ska brinna arbetet och sjudandet ut (ELDARBETEN i eld.ts)
   if (d.eld) ELDARBETEN[d.act] = { eld: (s, p) => stationFor(s, d.act) ? undefined : narmasteEld(s, p), tim: () => (d.min + (d.sjud ?? 0)) / 60 };
-  const har = (s: State, p: Person) => knows(p, d.tek) && kanGoras(s, d.act, p) && eldForst(s, p, d.act).ok && eldKan(s, p, stationFor(s, d.act, p)) /* örtkökets eld (steg 10.2.85) */ && (!d.vatten || harReceptVatten(s)) && (!d.vatska || vatskaAv(s, d.vatska.v as VatskaId) >= d.vatska.n) && (!d.kruka || !!karSomBlirLedig(s, d.kruka, d.vatska?.v, d.vatska?.n)) /* mjölken och krukan till osten (steg 12.4.7) */ && (!d.verktyg || freeTools(s, p, d.verktyg) > 0 || verktygVid(s, d.act, d.verktyg));
+  const har = (s: State, p: Person) => knows(p, d.tek) && kanGoras(s, d.act, p) && eldForst(s, p, d.act).ok && eldKan(s, p, stationFor(s, d.act, p)) /* örtkökets eld (steg 10.2.85) */ && (!d.vatten || harReceptVatten(s)) && (!d.vatska || vatskaAv(s, d.vatska.v as VatskaId) >= d.vatska.n) && (!d.kruka || !!karSomBlirLedig(s, d.kruka, d.vatska?.v, d.vatska?.n)) /* mjölken och krukan till osten (steg 12.4.7) */;
+  const verktyg = (s: State, p: Person) => !d.verktyg || freeTools(s, p, d.verktyg) > 0 || !!verktygVid(s, d.act, d.verktyg);
+  // materialet p kan få, eller när det inte räcker till något av det som duger (eller, farg): det första som duger, så att det hämtas (steg 16.3.239)
+  const behover = (s: State, p: Person) => tillverkAv(d, q => getable(s, p, q), s) ?? tillverkAv(d, () => Infinity, s);
   return {
     namn: SAKER[d.ger]?.namn ?? (ar_vatska(d.ger) ? VATSKOR[d.ger].namn : d.ger), vikt: PROJEKT_TAL.tillverka, arver: d.ger, // teet är bara en vätska (steg 9.5.8)
     brist: s => { const v = vill(s); return v > 0 ? clamp(1 - antal(s) / v, 0, 1) : 0; },
@@ -271,12 +274,14 @@ const tillverk = (k: string): ProjektDef => {
     // en som gör en handling i TILLVERKA som ger samma material (remsorna av skinn och av lin, steg 16.3.160)
     ger: arMaterial(d.ger) ? { k: d.ger, acts: gerActs(d.ger), per: (_s, q) => TILLVERKA_LIST.map(j => TILLVERKA[j]).find(e => e.act === q.task!.act && e.ger === d.ger)?.n ?? 0 } : undefined,
     kostnad: () => receptKostnad(d),
-    kan: (s, p) => { const av = har(s, p) && kar(s) && (antal(s) < vill(s) || foretagBrist(s, agareFor(p), [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q), s) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); }, // utsädet sparas (steg 9.6.22)
-    recept: (s, p) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, agareFor(p), [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },
+    kan: (s, p) => { const av = har(s, p) && verktyg(s, p) && kar(s) && (antal(s) < vill(s) || foretagBrist(s, agareFor(p), [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q), s) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); }, // utsädet sparas (steg 9.6.22)
+    recept: (s, p) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, agareFor(p), [d.ger]) > 0) ? behover(s, p) : undefined; return av ? { av, ...(verktyg(s, p) ? {} : { verktyg: d.verktyg }) } : undefined; },
     // i en station som går fortare (sländan i vävstolen, steg 7.7.9), med redskapet som ligger där
     uppgift: (s, p) => { const t = stationFor(s, d.act); return { act: d.act, text: d.text, min: d.min / (t && stationDef(t.k)?.fart?.[d.act] || 1) / (redskapVidAct(s, d.act)?.fart ?? 1) /* sågen vid klyvplatsen (steg 12.5.1) */ / kunnaFart(s, p, d.act, d.ger) /* skickligheten (steg 13.9.8) */, tool: d.verktyg && !verktygVid(s, d.act, d.verktyg) ? d.verktyg : undefined }; },
   };
 };
+// en fälld stam, eller ett träd att fälla, som virket klyvs ur
+const stamAttKlyva = (s: State, p: Person) => !!klyvStam(s) || !!treeSpot(s, fellingTiles(s, p), p);
 export const PROJEKT: Record<string, ProjektDef> = {
   ...Object.fromEntries(TILLVERKA_LIST.map(k => [k, tillverk(k)])),
   ...Object.fromEntries(Object.keys(GORS).map(g => [g, redskap(g)])),
@@ -310,6 +315,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     brist: s => { const v = villHaAv(s, 'rep'); return v > 0 ? clamp(1 - amountOf(s, 'rep') / v, 0, 1) : 0; }, // det projekten saknar (steg 13.8.4)
     kostnad: () => grundvarde('rep'),
     kan: (s, p) => wantsRope(s, p),
+    recept: (s, p) => receptRep(s, p), // höet när det fattas (steg 16.3.239)
     ger: { k: 'rep', acts: ['tvinna'], per: (s, q) => Math.max(0, (q.task!.until - s.now) / HOUR * REP_TIMME * fartVid(s, q, 'tvinna')) }, // det som hinner tvinnas (steg 16.3.160)
     ko: { act: 'tvinna', min: SAKER.rep!.skaffa!.min!, saknas: s => Math.max(0, Math.ceil(villHaAv(s, 'rep') - amountOf(s, 'rep') - 1e-9)) },
     uppgift: () => ({ act: 'tvinna', text: 'Tvinnar rep av hö.' }),
@@ -336,7 +342,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
     // i de fällda stammarna som ligger i byn, lager på väg i förrådsmålet (steg 16.3.136); stammarna de andra redan klyver räknas en gång
     ger: { k: 'virke', acts: ['klyva'], per: (s, q) => Math.max(1, Math.floor(iBorda('virke', capacity(s, q)) + 1e-9)), ligger: (s, tas) => materialPaVag(s, 'virke', k => tas.has(k.id)) },
     kostnad: () => grundvarde('virke'),
-    kan: (s, p) => freeTools(s, p, 'yxa') > 0 && (!!klyvStam(s) || !!treeSpot(s, fellingTiles(s, p), p)),
+    kan: (s, p) => freeTools(s, p, 'yxa') > 0 && stamAttKlyva(s, p),
+    recept: (s, p) => stamAttKlyva(s, p) ? { av: {}, ...(freeTools(s, p, 'yxa') > 0 ? {} : { verktyg: 'yxa' }) } : undefined, // yxan när den fattas (steg 16.3.239)
     // finns ingen fälld stam fälls ett träd först (steg 6.2.19)
     uppgift: (s, p) => {
       const o = overHusUppgift(s, p);

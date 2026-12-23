@@ -87,7 +87,10 @@ export function wearUsed(s: State, p: Person, n: number) {
 // elden, eller tas från senor när vilt slaktas. Det är samma rep
 // oavsett material. Rep behövs till flintspjut och metspö.
 export const REP_TIMME = 60 / SAKER.rep!.skaffa!.min!; // rep per timme
-export const wantsRope = (s: State, p: Person) => knows(p, 'rep') && fattasAv(s, agareFor(p), 'rep', villHaAv(s, 'rep')) > 0 && getable(s, p, 'torrgras') >= REP.torrgras + eldReserv(s, 'torrgras'); // eldens del sparas (steg 10.2.7)en
+// receptet när repet fattas byn eller den p arbetar åt, och p kan tekniken; eldens del av höet sparas (steg 10.2.7). Fattas höet
+// hämtas det genom arv (projekt.ts), som till allt annat material (steg 16.3.239)
+export const receptRep = (s: State, p: Person): Recept | undefined => { const r = SAKER.rep!.skaffa!; return (!r.tek || knows(p, r.tek)) && fattasAv(s, agareFor(p), 'rep', villHaAv(s, 'rep')) > 0 ? { av: r.av!, spar: m => eldReserv(s, m) } : undefined; };
+export const wantsRope = (s: State, p: Person) => { const r = receptRep(s, p); return !!r && !saknatAv(s, p, r.av, r.spar); };
 export function twineRope(s: State, p: Person, hours: number, vill: number = villHaAv(s, 'rep')) { // vill: så många rep byn vill ha (fler att byta med handlaren, steg 6.2.11)
   const f = fartVid(s, p, 'tvinna'), bank = f > 1; // vid slöjdbänken
   // höet hen har till hands: det hen hämtat och det som ligger inom räckhåll (steg 11.1.74). Är det slut är arbetet klart

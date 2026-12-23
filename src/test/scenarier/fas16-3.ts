@@ -6920,15 +6920,21 @@ SCENARIER.anstalldarbete = {
     };
     const af = affar(true), afU = affar(false);
     // materialet till varan: ägaren har allt utom m. Den anställda hämtar m åt ägaren, också när byn har nog av varan (nog) och av m, och gör sedan varan av det
-    const material = (k: string, m: string, nog: boolean, harM = 0) => {
+    // ur: material i två led. Ägaren saknar också det m görs av (höet till repet): turerna räknas efter ur, och m ska göras (led) innan varan görs
+    const material = (k: string, m: string, nog: boolean, harM = 0, ur?: string) => {
       const b = by(['affar'], true), { s, p, q, f } = b, av = SIM.SAKER[k]!.skaffa!.av!;
       matt(s); f.saltVara = { [k]: 8 }; if (!SIM.stationerOf(s).some(t => t.k === 'slojdbank' && SIM.isKlar(t))) medBank(s, 'slojdbank');
-      for (const x of living(s)) x.tek = { ...x.tek, [SIM.SAKER[k]!.skaffa!.tek ?? k]: 1 };
-      harSitt(s, q); SIM.setAmount(s, k, nog ? SIM.villAv(s, SIM.gruppOf(k)) : 0); for (const t of s.ting!) if (t.k === k) t.agare = BYN;
+      for (const x of living(s)) x.tek = { ...x.tek, [SIM.SAKER[k]!.skaffa!.tek ?? k]: 1, ...(ur ? { [SIM.SAKER[m]!.skaffa!.tek ?? m]: 1 } : {}) };
+      const vill = SIM.isTool(k) ? SIM.villAv(s, SIM.gruppOf(k)) : SIM.villHaAv(s, k as 'rep') + 20;
+      harSitt(s, q); SIM.setAmount(s, k, 0); if (nog) SIM.isTool(k) ? SIM.setAmount(s, k, vill) : SIM.laggIn(s, k, vill, BYN); for (const t of s.ting!) if (t.k === k) t.agare = BYN;
       for (const x in av) { SIM.setAmount(s, x, 0); SIM.laggIn(s, x, x === m ? harM : 60, p.id); }
+      if (ur) { SIM.setAmount(s, ur, 0); SIM.laggIn(s, ur, 200, BYN); }
       SIM.laggIn(s, m, 200, BYN); s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined;
-      const n0 = SIM.nTools(s, k), tur = (t?: SIM.Task) => t && (t.sok === m || t.hamtar === m), p0 = SIM.ownsId(s, p.id, m), q0 = SIM.ownsId(s, q.id, m);
-      let turer = 0, why: string | undefined, mest = 0, gjord = false;
+      const n0 = SIM.isTool(k) ? SIM.nTools(s, k) : SIM.amountOf(s, k), h = ur ?? m, tur = (t?: SIM.Task) => t && (t.sok === h || t.hamtar === h), p0 = SIM.ownsId(s, p.id, h), q0 = SIM.ownsId(s, q.id, h);
+      // varan k (eller materialet m) som den anställda gjort och ägaren fått: ett ting, eller fler i ägarens högar medan hen gör det
+      const k0 = SIM.ownsId(s, p.id, k), m0 = SIM.ownsId(s, p.id, m), qm0 = SIM.ownsId(s, q.id, m);
+      const fick = () => SIM.isTool(k) ? s.ting!.some(x => x.k === k && x.av === q.id && x.agare === p.id) : SIM.ownsId(s, p.id, k) >= k0 + 1;
+      let turer = 0, why: string | undefined, mest = 0, led = 0, gjord = false; const ordning: string[] = [];
       q.tro = undefined; // hen ber inte om och om igen för en sjuk anhörig
       // omgång efter omgång: valet, och sedan går spelet tills uppgiften är klar. Hen hämtar, bär hem och gör varan när ägaren har materialet
       utanHandelser(() => { for (let i = 0; i < 12 && !gjord; i++) {
@@ -6936,11 +6942,13 @@ SCENARIER.anstalldarbete = {
         klockan(s, 9); for (const x of living(s)) x.task = undefined; s.delning = { andel: 1 }; s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined;
         const t = valj(s, q, undefined, 200); if (!t) break;
         if (tur(t)) { turer++; why ??= t.why; }
-        korTills(s, () => gjord || q.task?.at !== p.id, 2 * 3600, () => { mest = Math.max(mest, SIM.ownsId(s, p.id, m) - p0); gjord ||= s.ting!.some(x => x.k === k && x.av === q.id && x.agare === p.id); });
+        korTills(s, () => gjord || q.task?.at !== p.id, 2 * 3600, () => { const a = q.task?.at === p.id ? q.task.act : undefined; if (a && ordning.at(-1) !== a) ordning.push(a); mest = Math.max(mest, SIM.ownsId(s, p.id, h) - p0); if (ur) led = Math.max(led, SIM.ownsId(s, p.id, m) - m0); gjord ||= fick(); });
       } });
-      return { turer, why, mest, q: SIM.ownsId(s, q.id, m) - q0, gjord, nog: n0 >= SIM.villAv(s, SIM.gruppOf(k)) };
+      return { turer, why, mest, led, ordning, q: SIM.ownsId(s, q.id, h) - q0 + (ur ? SIM.ownsId(s, q.id, m) - qm0 : 0), gjord, nog: n0 >= vill };
     };
     const matr = [['kniv', 'flinta', false], ['kniv', 'flinta', true], ['korg', 'torrgras', true]].map(([k, m, nog]) => ({ k: k as string, m: m as string, r: material(k as string, m as string, nog as boolean), full: material(k as string, m as string, nog as boolean, 200), nog }));
+    // material i två led: ägaren har varken repet till metspöet eller höet som repet görs av. Och repet som egen vara, när höet är slut
+    const tvaLed = [false, true].map(nog => ({ nog, r: material('metspo', 'rep', nog, 0, 'torrgras') })), repVara = [false, true].map(nog => ({ nog, r: material('rep', 'torrgras', nog) }));
     // maten som sålt slut skaffas åt ägaren, och inte när ägaren har nog av den
     const matvara = (n: number) => { const { s, p, q, f } = by(['affar'], true); matt(s); f.saltVara = { bar: 8 }; if (n) { SIM.setAmount(s, 'bar', 0); SIM.laggIn(s, 'bar', n, p.id); } const t = valj(s, q, undefined, 40); return t?.why?.includes('mat att sälja') ? t.why : undefined; };
     const slut = matvara(0), nog = matvara(200);
@@ -7035,6 +7043,8 @@ SCENARIER.anstalldarbete = {
       [`ett annat hus städas inte åt ägaren (${stA.t?.why ?? 'nej'})`, !stA.t],
       [`affären: korgen som sålt slut (mål ${af.mal}) görs åt ägaren (${af.t?.why ?? 'nej'}) och blir hens (${af.agare}), av hens material (${af.avAgaren}, andras ${af.var})`, af.mal > 0 && af.agare === 'ägaren' && af.avAgaren > 0],
       ...matr.map(({ k, m, r, full, nog }) => [`${k} har sålt slut, ${nog ? 'byn har nog av den' : 'byn har få'} och ägaren saknar ${m}: den anställda hämtar det (${r.turer} turer, ${r.why ?? 'nej'}), det hen bär hem är ägarens (${r.mest}, hen själv ${r.q}), och varan görs åt ägaren (${r.gjord ? 'ja' : 'nej'}); har ägaren nog av materialet görs varan utan någon tur (${full.turer} turer)`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.q === 0 && r.gjord && full.gjord && full.turer === 0] as [string, boolean]),
+      ...tvaLed.map(({ nog, r }) => [`material i två led: metspöet har sålt slut, ${nog ? 'byn har nog av dem' : 'byn har få'} och ägaren saknar både rep och hö: den anställda hämtar hö (${r.turer} turer, ${r.why ?? 'nej'}) som blir ägarens (${r.mest}), tvinnar rep som blir ägarens (${r.led.toFixed(1)}, hen själv ${r.q}) och gör metspöet åt ägaren (${r.gjord ? 'ja' : 'nej'}): ${r.ordning.join(', ')}`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.led >= 1 && r.q === 0 && r.gjord && r.ordning.indexOf('tvinna') >= 0 && r.ordning.lastIndexOf('metspo') > r.ordning.indexOf('tvinna')] as [string, boolean]),
+      ...repVara.map(({ nog, r }) => [`repet är varan, ${nog ? 'byn har nog av det' : 'byn har inget'} och ägaren saknar hö: höet hämtas (${r.turer} turer, ${r.why ?? 'nej'}) och blir ägarens (${r.mest}, hen själv ${r.q}), och repet tvinnas åt ägaren (${r.gjord ? 'ja' : 'nej'}): ${r.ordning.join(', ')}`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.q === 0 && r.gjord && r.ordning.includes('tvinna')] as [string, boolean]),
       [`utan anställningen görs ingen korg åt ägaren (${afU.t?.why ?? 'nej'})`, !afU.t],
       [`maten som sålt slut skaffas åt ägaren (${slut ?? 'nej'}), men inte när hen har nog (${nog ?? 'nej'})`, !!slut && !nog],
       ...varor.map(({ k, fatt, nog }) => [`${k}: varan som sålt slut hämtas åt ägaren fast byn har nog (${fatt ? `${fatt.act}, ${fatt.vad}` : 'nej'}), men inte när ägaren har nog (${nog?.vad ?? 'nej'})`, fatt?.vad === HAMTAS[k] && nog?.vad !== HAMTAS[k]] as [string, boolean]),
