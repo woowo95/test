@@ -15,7 +15,7 @@ export function stalle(s: State, l: { ligger: boolean; gor?: string; x: number; 
   return l.rorde ? 'ga' : 'sta';
 }
 
-// stå vid arbetet (steg 10.2.78): den som arbetar med en ruta (fäller ett träd, hugger eller klyver en stam, gräver bort en stubbe)
+// stå vid arbetet (steg 10.2.78): den som arbetar med en ruta (fäller ett träd, hugger eller klyver en stam, gräver bort en stubbe) eller med ett djur på den (klipper, mjölkar, slaktar; steg 16.3.388)
 // står på en ruta intill, helst söder om den, och är vänd mot den. Simuleringen har arbetet på rutan; bilden ställer figuren bredvid
 export type Riktning = 'fram' | 'bak' | 'sida' | 'vast';
 const SIDOR: [number, number, Riktning][] = [[0, 1, 'bak'], [-1, 0, 'sida'], [1, 0, 'vast'], [0, -1, 'fram']]; // rutan intill och hållet mot arbetet

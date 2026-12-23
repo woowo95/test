@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383, 16.3.384, 16.3.385 och 16.3.387).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383, 16.3.384, 16.3.385, 16.3.387 och 16.3.388).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,7 @@ import { husPa } from './byggnader';
 import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbeteNu, arbetsBild } from '../../ui/arbetsbild';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
-import { stalle } from '../../ui/stalle';
+import { stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { FARGER, MORKARE, PALETT } from '../../palett';
@@ -7149,5 +7149,45 @@ SCENARIER.arbetsrorelse = {
       [`ingen handling har en egen rad i ui/arbetsbild.ts${egna.length ? ' utom ' + egna.join(', ') : ''}`, egna.length === 0 && acts.every(([, d]) => !d.slag || !d.rorelse || rader.includes(d.rorelse) || d.rorelse === 'ingen')],
       [`och ingen lista med handlingsnamn finns i ui/manniskor.ts${listor.length ? ' utom ' + listor.map(l => l.join(', ')).join(' och ') : ''}`, listor.length === 0 && !/\bSLA\b/.test(kalla('manniskor.ts'))],
     ];
+  },
+};
+
+// Steg 16.3.388: den som klipper, mjölkar eller slaktar ett djur ritas på en ruta intill djuret och vänd mot det. Valet görs av
+// raderna i ARBETEN och uppgiften av byn själv (chooseTask), så att platsen är den bilden får
+SCENARIER.viddjuret = {
+  text: 'Den som arbetar med ett djur står bredvid det (16.3.388): i en by med ett får som klipps, en get som mjölkas och ett djur som slaktas i en hage ger vidArbetet, som bilden frågar, en ruta intill djurets ruta, aldrig samma, och riktningen pekar mot djuret. Det gäller också när rutan söder om djuret är blockerad och när två arbetar med samma djur.',
+  kor: () => {
+    // en by med en hage och ett djur av arten i den, som p kan arbeta med på sätt a
+    const by = (a: SIM.Act, art: SIM.TamArtId, dygn: number) => {
+      const s = SIM.createState(3, START); klockan(s, 10);
+      const p = vuxna(s)[0], x = Math.floor(p.x) + 3, y = Math.floor(p.y);
+      (s.stationer ??= []).push({ id: 9901, k: 'slaktbank', x: Math.floor(p.x) - 2, y, kvar: 0 }); SIM.touch(s);
+      (p.tek ??= {}).kniv = 1; SIM.setAmount(s, 'kniv', 1); setFood(s, 200);
+      SIM.addTool(s, 'lerkruka_mellan', p).hos = undefined;
+      const h = { id: 1, x: x - 2, y: y - 2, w: 5, h: 5 }; s.hagar = [h]; s.staket = SIM.hageKant(s, h);
+      const d = SIM.nyttTamdjur(s, art, x + 0.3, y + 0.7, undefined, s.now - dygn * SIM.DAY); d.hage = 1; d.hona = true;
+      d.ull = a === 'klippa' ? 1 : 0; d.mjolk = a === 'mjolka' ? 1 : 0;
+      return { s, p, d };
+    };
+    // håller riktningen mot djuret? sett från figurens ruta till djurets
+    const mot = (va: { x: number; y: number; rikt: string }, d: { x: number; y: number }) => {
+      const dx = Math.floor(d.x) - Math.floor(va.x), dy = Math.floor(d.y) - Math.floor(va.y);
+      return Math.abs(dx) + Math.abs(dy) === 1 && ({ sida: dx === 1, vast: dx === -1, fram: dy === 1, bak: dy === -1 } as Record<string, boolean>)[va.rikt];
+    };
+    const ut: [string, boolean][] = [];
+    for (const [a, art, dygn, namn] of [['klippa', 'far', 3, 'den som klipper ett får'], ['mjolka', 'get', 3, 'den som mjölkar en get'], ['avliva', 'far', 9, 'den som slaktar ett får i hagen']] as [SIM.Act, SIM.TamArtId, number, string][]) {
+      const { s, p, d } = by(a, art, dygn), v = { act: 'vila', why: '', dur: 0 } as SIM.Val;
+      const ok = !!SIM.ARBETEN.find(r => r.id === a)?.prova?.({ s, p, v, a: ageOf(p, s.now) } as never) && v.act === a && v.ref === d.id && !!v.spot;
+      const q = v.spot ?? d, va = ok ? vidArbetet(s, a, q.x, q.y) : undefined;
+      ut.push([`${namn} går till djuret${va ? ` och ritas på rutan ${va.x - Math.floor(d.x) - 0.5}, ${va.y - Math.floor(d.y) - 0.5} från det, vänd ${va.rikt}` : ', men ritas ovanpå det'}`, !!va && mot(va, d)]);
+      // två vid samma djur, och fyra sidor: var och en på sin ruta och vänd mot djuret
+      const tagna = new Set<number>(), alla = [0, 1, 2, 3].map(() => vidArbetet(s, a, q.x, q.y, tagna));
+      ut.push([`och fler vid samma djur står på var sin sida, alla vända mot det (${alla.map(w => w?.rikt ?? '–').join(', ')})`, alla.every(w => !!w && !!mot(w, d)) && new Set(alla.map(w => `${w?.x},${w?.y}`)).size === 4]);
+      // är rutan söder om djuret blockerad av en station står hen på en annan sida
+      s.stationer!.push({ id: 9902, k: 'slaktbank', x: Math.floor(d.x), y: Math.floor(d.y) + 1, kvar: 0 }); SIM.touch(s);
+      const om = vidArbetet(s, a, q.x, q.y);
+      ut.push([`är rutan söder om djuret upptagen står hen på en annan (${om?.rikt ?? '–'})`, !!om && !!mot(om, d) && om.rikt !== 'bak']);
+    }
+    return ut;
   },
 };
