@@ -49,8 +49,6 @@ export function laggTillVridna(PIX: Record<string, Rader>, PAL: Record<string, R
     ['kudde', 'ylletacke'].forEach((k, i) => { const b = KARTBILDER[k]; if (b) lagg(k + v + badd, lagda(w, h, [[v ? vand(trimma(b.rader)) : trimma(b.rader), at[2 * i]!, at[2 * i + 1]!]]), b.pal); });
   // kuddens symbol är kudden utan bädden runt om
   if (KARTBILDER.kudde) { const r = trimma(KARTBILDER.kudde.rader); PIX.kudde = lagda(16, 16, [[r, (16 - r[0]!.length) >> 1, (16 - r.length) >> 1]]); PAL.kudde = KARTBILDER.kudde.pal; }
-  // det som är bredare än rutan ligger vridet ett kvarts varv i en hög (vrid, hogRam i ui/hogram.ts)
-  for (const [k, b] of Object.entries(KARTBILDER)) if (b.vrid) lagg(k + '_v', vand(b.rader), b.pal);
   // oljelyktan på bordet och hyllan: den valda bilden brinner, och släckt har rutorna sin mörkaste senap
   const ly = KARTBILDER.oljelampa;
   if (ly) for (const v of ['1', '2']) { lagg('oljelampa' + v + '_tand', ly.rader, ly.pal); lagg('oljelampa' + v, ly.rader, Object.fromEntries(Object.entries(ly.pal).map(([c, f]) => [c, SLACKT[f] ?? f]))); }

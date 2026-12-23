@@ -6746,16 +6746,9 @@ type Ritning = { namn: string; w: number; h: number; px: string[]; scen?: true }
 type Vald = { id: string; val: number; spel?: Record<string, string | number | true | [number, string]>; ej?: string[]; del?: true; bars?: string | string[]; utan?: string; vantar?: string; versioner: Record<string, Ritning[]>; buret: Ritning[] };
 type Valda = { rader: Vald[]; svar: string[]; delar: Record<string, Ritning[]>; okanda: string[] };
 // De valda bilderna som ännu saknas i spelet, kort:bild. Listan får bara bli kortare (högst VALDA_MEST): testet är rött när en bild på listan har kommit
-// in i spelet och står kvar, och när en bild som inte står här saknas. De som är kvar är större än rutan och väntar på en ny ritning som Björn säger ja till, som bilderna i bildstil/hogbilder.json
-const VALDA_SAKNAS = [
-  // steg 16.3.411: större än rutan (39 × 15, 25 × 11 och 18 × 17 punkter), så en hög av dem ryms inte. Listorna visar dem i rutans storlek (lin_hel,
-  // salva_hel och horn_hel) tills de ritats om, som bilderna i bildstil/hogbilder.json
-  'f7_lin:lin f7_salva:salva f8_horn:horn',
-  // steg 16.3.412: på samma sätt större än rutan (kornets tre och sex kärvar 20 × 19 och 30 × 24, surfisken 21 × 14, svampen 20 × 12, äpplet 18 × 18
-  // och röllekan 15 × 21 punkter). Listorna och högen visar surfisken och det torkade i rutans storlek (surfisk_hel, torrsvamp_hel …)
-  'f9_korn_stack:korn_nagra f9_korn_stack:korn_manga f13_surfisk:surfisk f13_torrsvamp:torrsvamp f13_torrappel:torrappel f13_torrrolleka:torrrolleka',
-].join(' ').split(' ').filter(Boolean);
-const VALDA_MEST = 9; // så lång är listan efter steg 16.3.414 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
+// in i spelet och står kvar, och när en bild som inte står här saknas.
+const VALDA_SAKNAS: string[] = [];
+const VALDA_MEST = 0; // alla är inne sedan steg 16.3.438 (136 saknades när testet skrevs); höjs aldrig
 
 // bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
 function trimmad(w: number, px: string[]) {

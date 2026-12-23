@@ -4041,7 +4041,6 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
     ['appelplanta', 'appeltrad'], ['far', 'tam_far_1'], ['get', 'tam_get_1'], ['levfar', 'tam_far_1'], ['levget', 'tam_get_1'],
     ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
     ['leksak', 'trafigur'], // leksaken är en träfigur eller en halmdocka (KARTNAMN och hogBild)
-    ['lin', 'lin_hel'], ['salva', 'salva_hel'], ['horn', 'horn_hel'], ['surfisk', 'surfisk_hel'], ['torrsvamp', 'torrsvamp_hel'], ['torrappel', 'torrappel_hel'], ['torrrolleka', 'torrrolleka_hel'], // större än rutan (steg 16.3.411 och 16.3.412): bara symbolen, tills de ritats om så att en hög ryms
   ];
   for (const [k, id] of LISTA) { const b = KARTBILDER[id]; if (b) { PIX[k] = iRutan(b); PAL[k] = b.pal; } }
   // de som ritas i sin egen storlek: lerkrukorna (i förrådet, kruka.ts), bisymbolen på fältet och krönikans strid (24 punkter)

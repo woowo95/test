@@ -38,6 +38,14 @@ function dela(k: string) {
   utan.set(k, PIXI.Texture.from(a, o)); form.set(k, PIXI.Texture.from(b, o));
 }
 export const ikonUtanSkugga = (k: string) => { if (!utan.has(k)) dela(k); return utan.get(k)!; };
+// de översta raderna av ikonen, för en hög som något står framför (steg 16.3.438)
+const toppar = new Map<string, PIXI.Texture>();
+export function ikonTopp(k: string, rader: number) {
+  const id = `${k}|${rader}`;
+  let t = toppar.get(id);
+  if (!t) { const hel = ikonUtanSkugga(k); toppar.set(id, t = new PIXI.Texture(hel.baseTexture, new PIXI.Rectangle(0, 0, hel.width, rader))); }
+  return t;
+}
 const ikonSkugga = (k: string) => { if (!form.has(k)) dela(k); return form.get(k)!; };
 
 // ---------- formerna ----------
