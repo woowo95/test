@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383, 16.3.384, 16.3.385, 16.3.387 och 16.3.388).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383, 16.3.384, 16.3.385, 16.3.387, 16.3.388 och 16.3.389).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,8 @@ import { stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { FARGER, MORKARE, PALETT } from '../../palett';
+import { setByn, ui } from '../../ui/lage';
+import { naraPlatser, valtTrad } from '../../ui/markerat';
 import { NATT_FRAG, nattPalett } from '../../ui/natt';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
@@ -7191,6 +7193,59 @@ SCENARIER.viddjuret = {
       const kant = { x: d.x, y: s.hagar![0].y + s.hagar![0].h - 0.5 }, vk = vidArbetet(s, a, kant.x, kant.y);
       ut.push([`vid hagens kant står hen inte i staketet (${vk?.rikt ?? '–'})`, !!vk && !!mot(vk, kant) && SIM.harStaket(s, Math.floor(kant.x) + (Math.floor(kant.y) + 1) * SIM.W) && !SIM.harStaket(s, Math.floor(vk.x) + Math.floor(vk.y) * SIM.W)]);
     }
+    return ut;
+  },
+};
+
+// Steg 16.3.389: kronorna runt det markerade blir genomskinliga. Listan är den som drawTona ger till tonaTrad (naraPlatser)
+SCENARIER.markeradkrona = {
+  text: 'Kronorna runt det markerade blir genomskinliga (16.3.389): när en stubbe, en station, en hög, en stock, en grav, en fältruta eller en lagerruta med ett träd intill är markerad finns platsen i listan som tonaTrad får, tillsammans med folkets platser. Den är borta när rutan stängs eller något annat markeras, och ett markerat träd ger ingen plats i listan utan skickas som förut för sig.',
+  kor: () => {
+    const s = SIM.createState(3, START); klockan(s, 10); setByn(s);
+    const p = vuxna(s)[0], folk = [{ x: p.x, y: p.y }], W = SIM.W;
+    const x = Math.floor(p.x) + 4, y = Math.floor(p.y), trad = y * W + x + 1; // trädet står intill
+    s.stubbar = [{ x, y, t: s.now }];
+    s.stockar = [{ id: 9905, x: x + 0.4, y: y + 1.4, ved: 4 } as never];
+    (s.stationer ??= []).push({ id: 9901, k: 'slaktbank', x, y: y + 3, kvar: 0 }); SIM.touch(s);
+    const st = SIM.stationById(s, 9901)!, { w, h } = SIM.storlekAv(st);
+    const f = { id: 77, x: x + 3, y, n: 4 } as never as SIM.Falt; (s.falt ??= []).push(f);
+    const lista = () => naraPlatser(folk, []), har = (q: { x: number; y: number }) => lista().some(r => r.x === q.x && r.y === q.y);
+    const xy = (i: number) => ({ x: i % W, y: Math.floor(i / W) });
+    const ut: [string, boolean][] = [];
+    // markera, pröva att platserna och bara de är med utöver folket, och stäng rutan
+    const prova = (namn: string, markera: () => void, platser: { x: number; y: number }[]) => {
+      markera();
+      const med = platser.length > 0 && platser.every(har) && lista().length === folk.length + platser.length && valtTrad() === undefined && har(folk[0]);
+      ui.tab = undefined;
+      ut.push([`${namn}: platsen finns i listan medan rutan är öppen (${platser.length} ${platser.length === 1 ? 'ruta' : 'rutor'}) och är borta när den stängts`, med && lista().length === folk.length]);
+    };
+    const sak = (k: string) => () => { ui.sak = k; ui.tab = 'sak'; };
+    try {
+      ut.push(['utan markering finns bara folket i listan', lista().length === folk.length]);
+      prova('en markerad stubbe', sak(`u:${y * W + x}`), [{ x, y }]);
+      const alla = Array.from({ length: w * h }, (_, i) => ({ x: st.x + i % w, y: st.y + Math.floor(i / w) }));
+      prova('en markerad station', () => { ui.stationId = st.id; ui.tab = 'station'; }, alla);
+      prova('en markerad stock', sak('v:9905'), [{ x, y: y + 1 }]);
+      prova('en markerad grav', sak(`g:${y * W + x - 1}`), [{ x: x - 1, y }]);
+      prova('en markerad lagerruta (en stack på den)', sak(`s:${x},${y + 2},ved`), [{ x, y: y + 2 }]);
+      prova('en markerad fältruta', () => { ui.faltId = 77; ui.faltRuta = 2; ui.tab = 'falt'; }, [xy(SIM.faltRuta(f, 2))]);
+      const z = SIM.zonesOf(s)[0];
+      prova('en markerad lagerplats', () => { ui.lagerNr = 0; ui.tab = 'lager'; }, Array.from({ length: z.w * z.h }, (_, i) => ({ x: z.x + i % z.w, y: z.y + Math.floor(i / z.w) })));
+      // en hög utanför lagret, en som finns i byn
+      const hog = SIM.pilesOf(s).find(q => q.out);
+      if (hog) prova('en markerad hög', () => { ui.hogAt = { x: hog.x, y: hog.y }; ui.tab = 'hog'; }, [{ x: hog.x, y: hog.y }]);
+      else ut.push(['byn har en hög utanför lagret att markera', false]);
+      // något annat markeras: den förra platsen är borta
+      sak(`u:${y * W + x}`)(); const fore = har({ x, y }); ui.stationId = st.id; ui.tab = 'station';
+      ut.push(['markeras stationen efter stubben är stubbens plats borta', fore && !har({ x, y }) && har(st)]);
+      // trädet: ingen plats i listan, men rutan skickas för sig
+      sak(`r:${trad}`)();
+      ut.push(['ett markerat träd ger ingen plats i listan, och dess ruta skickas för sig som förut', lista().length === folk.length && !har(xy(trad)) && valtTrad() === trad]);
+      ui.tab = undefined;
+      ut.push(['och är rutan stängd är inget träd valt', valtTrad() === undefined]);
+    } finally { ui.tab = undefined; ui.sak = ''; ui.stationId = -1; ui.faltId = -1; ui.faltRuta = -1; }
+    const kod = readFileSync(new URL('../../ui/tona.ts', import.meta.url), 'utf8');
+    ut.push(['bilden ger samma lista till tonaTrad', /tonaTrad\(pt, naraPlatser\(nara, djurSynliga\(\)\), W, H, valtTrad\(\)\)/.test(kod)]);
     return ut;
   },
 };
