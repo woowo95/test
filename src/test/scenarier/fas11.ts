@@ -5278,10 +5278,39 @@ SCENARIER.vacktgast = {
   },
 };
 
+// världskartans ruta bredvid kartan (steg 16.3.364): ui/varldskarta.ts på riktigt, med ett låtsasdokument så länge f kör. valj öppnar
+// rutan för en by eller ett sällskap, html är det som står i den, tryck trycker på något i den och klocka är ett varv av sekundklockan
+type Kartruta = { valj: (v: { by?: number; sl?: number }) => void; html: () => string; tryck: (data: Record<string, string>) => void; klocka: () => void };
+async function medKartruta<T>(f: (r: Kartruta) => T): Promise<T> {
+  type El = { hidden: boolean; innerHTML: string; lyss: Record<string, (e: unknown) => void>; querySelector: (q: string) => El };
+  const nyEl = (): El => {
+    const delar: Record<string, El> = {}, lyss: El['lyss'] = {};
+    return Object.assign({ hidden: false, innerHTML: '', lyss, querySelector: (q: string) => delar[q] ??= nyEl() }, {
+      setAttribute() {}, appendChild() {}, addEventListener: (n: string, g: (e: unknown) => void) => { lyss[n] = g; },
+      getContext: () => ({ fillRect() {} }), toDataURL: () => 'data:,',
+    });
+  };
+  const g = globalThis as unknown as Record<string, unknown>, namn = ['document', 'window', 'setInterval', 'requestAnimationFrame'], fore = namn.map(k => g[k]);
+  const skapade: El[] = [], win: Record<string, unknown> = { addEventListener() {} };
+  let klocka = () => {};
+  g.document = { head: nyEl(), body: nyEl(), addEventListener() {}, createElement: () => { const e = nyEl(); skapade.push(e); return e; } };
+  g.window = win; g.setInterval = (k: () => void) => { klocka = k; return 0; }; g.requestAnimationFrame = () => 0;
+  try {
+    await import('../../ui/varldskarta');
+    const ruta = skapade.find(e => (e as unknown as { className?: string }).className === 'vkRuta')!, sida = ruta.querySelector('.vkSida');
+    return f({
+      valj: v => { ruta.hidden = false; (win.__varldskarta as { valj: Kartruta['valj'] }).valj(v); },
+      html: () => sida.innerHTML,
+      tryck: data => sida.lyss.click!({ target: { closest: (q: string) => Object.keys(data).some(k => q === `[data-${k}]`) ? { dataset: data } : null } }),
+      klocka: () => klocka(),
+    });
+  } finally { namn.forEach((k, i) => { if (fore[i] === undefined) delete g[k]; else g[k] = fore[i]; }); }
+}
+
 SCENARIER.vacktvy = {
   lang: true,
-  text: 'Vyn i en väckt by (steg 11.13.11, vacktMedBesok i vacktgast.ts, gaIn och gaHem i ui/lage.ts): medan egna bybor är på besök går det att gå in i byn, som då visas i hela spelet medan huvudbyn räknas och sparas som förut. Hem visar huvudbyn igen, och när besöket är slut går det inte längre',
-  kor: () => {
+  text: 'Vyn i en väckt by (steg 11.13.11, vacktMedBesok i vacktgast.ts, gaIn och gaHem i ui/lage.ts): medan egna bybor är på besök går det att gå in i byn, som då visas i hela spelet medan huvudbyn räknas och sparas som förut. Hem visar huvudbyn igen, och när besöket är slut går det inte längre. Knappen Gå in står i sällskapets ruta och i byns ruta på världskartan (steg 16.3.364)',
+  kor: () => medKartruta(karta => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, [a] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
     const hb = SIM.byPlats(vl, vl.huvud!)!;
     const mal = grannby(vl, hb, 0);
@@ -5293,6 +5322,16 @@ SCENARIER.vacktvy = {
     SIM.besokIn(s, sl);
     const kan = SIM.vacktMedBesok(s, mal.nr) === bv;
     setByn(s);
+    // byns ruta på världskartan (steg 16.3.364): knappen bredvid namnet i alla flikar, och den går in i byn
+    const knapp = `data-gain="${mal.nr}"`, bredvid = () => karta.html().split('role="tablist"')[0]!.includes(knapp);
+    const flikar = () => [...karta.html().matchAll(/data-vkflik="(\w+)"/g)].map(m => m[1]!);
+    karta.valj({ sl: sl.id }); const iSallskapet = karta.html().includes(knapp);
+    karta.valj({ by: hb.nr }); const iEgna = karta.html().includes('data-gain');
+    karta.valj({ by: mal.nr });
+    const iFlikarna = flikar().map(id => { karta.tryck({ vkflik: id }); return karta.html().includes(`data-vkflik="${id}" aria-selected="true"`) && bredvid(); });
+    karta.tryck({ gain: String(mal.nr) }); const tryckt = LAGE.s === bv && hem === s;
+    karta.valj({ by: mal.nr }); const iSedda = karta.html().includes(mal.namn) && !karta.html().includes('data-gain');
+    gaHem();
     gaIn(bv);
     const visas = LAGE.s === bv && huvud() === s && hem === s;
     // huvudbyn räknas och räknar den väckta byn; kartan är den visade byns efteråt
@@ -5304,8 +5343,10 @@ SCENARIER.vacktvy = {
     const sparas = !!delar.byn && Object.keys(delar).some(d => d.startsWith(`vackt${bv.vackt}-`)) && SIM.kartAv() === bv;
     gaHem();
     const hemma = LAGE.s === s && hem === undefined && huvud() === s;
+    karta.valj({ by: mal.nr }); const innan = bredvid();
     SIM.besokUt(s, sl, s.now);
     const sedan = SIM.vacktMedBesok(s, mal.nr);
+    karta.klocka(); const borta = karta.html().includes(mal.namn) && !karta.html().includes('data-gain'); // rutan står öppen när de går
     return [
       ['utan besök går det inte att gå in', fore === undefined],
       ['medan de egna är där går det att gå in', kan],
@@ -5315,8 +5356,10 @@ SCENARIER.vacktvy = {
       ['huvudbyn sparas med den väckta, och kartan är kvar', sparas],
       ['Hem visar huvudbyn igen', hemma],
       ['efter besöket går det inte längre att gå in', sedan === undefined],
+      [`byns ruta på världskartan har knappen Gå in bredvid namnet i alla flikar (${iFlikarna.length}) medan sällskapet är inne, som sällskapets ruta, och trycket går in`, iFlikarna.length > 1 && iFlikarna.every(Boolean) && iSallskapet && !iEgna && tryckt],
+      ['knappen saknas i den by man redan ser, och försvinner ur den öppna rutan när sällskapet gått', iSedda && innan && borta],
     ];
-  },
+  }),
 };
 
 SCENARIER.somna = {
