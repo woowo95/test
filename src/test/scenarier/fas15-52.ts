@@ -62,14 +62,15 @@ SCENARIER.modgrad = {
       const x = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [mk(1, 0, 'kniv', { spel: s1 }), mk(2, 1, 'kniv', { spel: s2 })] }, i * 7919 + 1));
       for (const k of x.kampar) if (k.lage === 'flykt' || k.lage === 'borta') { if (k.spel === 'hem') flyrHem++; else flyrByte++; }
     }
-    const rov = SIM.STRIDSLAG.rovare.kampe!, s = SIM.createState(1, 0);
+    const rov = SIM.STRIDSLAG.rovare.kampe!, s = SIM.createState(1, 0), rovare = { id: -7, gast: true } as unknown as SIM.Person;
+    s.rovare = { id: 3, folk: [rovare.id] } as unknown as SIM.Rovarflock; // rövaren hör till ett gäng (steg 16.3.359)
     return [
       [`med en skråma (grad ${skrama.g.toFixed(2)}) står hen kvar`, skrama.lage === 'strid' && skrama.g < SIM.HALSA.skrama],
       [`med ett djupt sår (grad ${djupt.g.toFixed(2)}) flyr hen`, djupt.lage === 'flykt'],
       [`ensam mot tre som står bredvid vågar hen mindre än mot tre långt borta (${ensam(11).toFixed(2)} mot ${ensam(35).toFixed(2)})`, ensam(11) < ensam(35)],
       [`modet sjunker när en vän flyr (${vanFlydde.toFixed(3)})`, vanFlydde > 0.02],
       [`den som kommit för bytet flyr oftare än den som försvarar sitt hem (${flyrByte} mot ${flyrHem} gånger av 600)`, flyrByte > flyrHem * 1.2],
-      ['i en strid med rövare försvarar byborna sitt hem och rövarna har kommit för ett byte', rov(s, { gast: true } as unknown as SIM.Person, { typ: 'rovare' }).spel === 'byte' && rov(s, {} as SIM.Person, { typ: 'rovare' }).spel === 'hem'],
+      ['i en strid med rövare försvarar byborna sitt hem och rövarna har kommit för ett byte', rov(s, rovare, { typ: 'rovare', flock: 3 }).spel === 'byte' && rov(s, {} as SIM.Person, { typ: 'rovare', flock: 3 }).spel === 'hem'],
     ];
   },
 };
