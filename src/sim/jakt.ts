@@ -45,8 +45,8 @@ import { kn, learnK, useK } from './kunskap';
 // kan bli biten. Gruppen skräms av varje avgjort försök och är svårare att smyga på en stund. Stenen plockas från marken; den
 // träffar sämre och tappas oftast bort (KAST.stenBorta)
 //
-// UTFALL.jakt i steg.ts kör jaktSteg tills jägaren bär ett byte. Finns inget djur nära går jägaren i vanlig fart till den
-// närmaste gruppen inom JAKT.letaR rutor, och ser hen ingen letar hen: letaPlats väljer en ruta JAKT.letaMin–letaMax bort där
+// UTFALL.jakt i steg.ts kör jaktSteg tills jägaren bär ett byte. Finns inget byte nära går jägaren i vanlig fart till den grupp
+// inom JAKT.letaR rutor som hen helst jagar (bytet, steg 16.3.431), och ser hen ingen hen vill jaga letar hen: letaPlats väljer en ruta JAKT.letaMin–letaMax bort där
 // viltkartan är hög (tk.leta säger vilket). På vägen dit ser hen efter djur och är framme så fort ett är nära nog att smyga på
 // (jaktFramme, FRAMME i steg.ts), så att hen inte går rakt in i flocken. Räknas i statistiken (jaktForsok, jaktSmyg, jaktKast,
 // jaktSedd, jaktFangst, jaktSkadad, jaktBett, jaktLetar, jaktSoker). Balanstalen i blocket JAKT. Scenarierna smyg, jaktkast,
@@ -59,7 +59,7 @@ export const JAKT = balans('jakt', {
   kollSek: 2, // så ofta (sekunder) prövas om djuret ser den som smyger, och om det flyttat sig ...
   foljR: 1, // ... så här långt (rutor): då väljer hen en ny väg till det
   lugnSek: 60, // när djuren har flytt står hen stilla så här länge, tills de lugnat sig
-  letaR: 30, // finns ingen kanin nära jaktplatsen går jägaren till den närmaste gruppen inom så här många rutor ...
+  letaR: 30, // finns inget byte nära jaktplatsen går jägaren till den grupp hen helst jagar inom så här många rutor ...
   letaMin: 8, letaMax: 16, // ... och ser hen ingen letar hen vidare: till en ruta så här långt bort där viltkartan är hög (steg 3.10.3) ...
   letaSlump: 0.5, // ... med så här mycket slump i valet, så att jägarna inte går till samma ruta
   upptack: 3, // så långt (rutor) en kanin med medelskygghet ser den som smyger på öppen mark i dagsljus ...
@@ -178,12 +178,13 @@ function villebrad(s: State, p: Person, tk: Task, R: number): Djur[] {
   return dj.filter(d => avst(d, p) < R && !jagas(s, d.id));
 }
 // jägaren väljer bytet med högst värde (steg 10.2.37): det fällda djurets grundvärde, mindre ju längre bort det är, av dem inom R
-// rutor (och artens jaktR) som det finns en väg till. Det heliga djuret jagas inte, utom i svält (steg 10.3.15)
-function bytet(s: State, p: Person, dj: Djur[], R: number): Djur | undefined {
+// rutor (och artens jaktR) som det finns en väg till. Det heliga djuret jagas inte, utom i svält (steg 10.3.15). Samma fråga
+// väljer gruppen hen går till när inget byte är nära: langt = också djuren för långt bort att smyga på (steg 16.3.431)
+function bytet(s: State, p: Person, dj: Djur[], R: number, langt = false): Djur | undefined {
   const svalt = farorNu(s).svalt, v = new Map<Djur, number>();
   for (const d of dj) {
     const dd = avst(d, p);
-    if (dd >= Math.min(R, jaktROf(d)) || heligtAvstar(s, p, d.art, svalt)) continue;
+    if (dd >= (langt ? R : Math.min(R, jaktROf(d))) || heligtAvstar(s, p, d.art, svalt)) continue;
     // det fällda djurets värde, ur artens rad i DJUR: en hare är DJUR.kanin.mat fällt vilt (steg 15.1.131)
     // faran (steg 15.1.223): ett djur som kan vända sig mot jägaren (anfall i FLOCKARTER) är mindre värt att jaga ju starkare det är
     // mot jägaren, i kvadrat, så att den svage (barnet, den gamle) sällan går mot vildsvinet. Ingen åldersgräns: det är kroppen
@@ -247,9 +248,9 @@ function jaktChanser(s: State, p: Person, m: Djur, v: Vapen) {
 // mot ett djur längre bort eller letar, eller −1 om det inte finns något att leta efter
 export function jaktForsok(s: State, p: Person, tk: Task): number {
   const dj = villebrad(s, p, tk, JAKT.letaR), m = bytet(s, p, dj, JAKT.letaR);
-  if (!m) { // inget djur nära: jägaren går i vanlig fart till den närmaste gruppen hen ser ...
-    const n = forstNadd(s, p, [...dj].sort((a, b) => avst(a, p) - avst(b, p)));
-    // ... och ser hen ingen har hen sett sig omkring där hen står utan något byte: hen minns området som tomt tills det vuxit
+  if (!m) { // inget byte nära: jägaren går i vanlig fart till den grupp hen ser och helst jagar ...
+    const n = bytet(s, p, dj, JAKT.letaR, true);
+    // ... och ser hen ingen hen vill jaga har hen sett sig omkring där hen står utan något byte: hen minns området som tomt tills det vuxit
     // tillbaka, som samlaren (plockad, steg 9.2.56), och letar dit hen tror att kaninerna är (steg 3.10.3, 15.1.221)
     if (!n) { lookAround(s, p, p.x, p.y); plockad(s, p, 'jakt', p.x, p.y); }
     const sp = n ? freeNear(s, n.x, n.y) : letaPlats(s, p);

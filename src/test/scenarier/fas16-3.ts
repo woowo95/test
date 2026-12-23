@@ -32,7 +32,7 @@ import { skapad } from '../../ui/utseende';
 import { KARTBILDER } from '../../kartbilder';
 import { GUI } from '../../guibilder';
 import { TECKEN, TECKENPAL } from '../../ui/varldbild';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, samlarTur, medVatten, medVatska, vidStack, styreTimme } from './hjalp';
+import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, jaktFran, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, samlarTur, medVatten, medVatska, vidStack, styreTimme } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, alive, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -9560,6 +9560,71 @@ SCENARIER.valdabilder = {
       [`varje flik med ett band har skylten med sitt namn${visa(utanSkylt)}`, !utanSkylt.length],
       [`den som har kappan och förlorat vänster ben och hand har dem på figuren (${vanster}), och träbenet byter sida med benet (${hoger})`, vanster === 'plagg-kappa, plagg-traben speglad, plagg-krok' && hoger === 'plagg-kappa, plagg-traben'],
       ['jämförelsen skiljer den valda bilden från en bit av den, en med fel färg och en med hål', arRitningen(brod, sax) && !arRitningen(halv, sax) && !arRitningen(bytt, sax) && !arRitningen(halad, sax)],
+    ];
+  },
+};
+
+SCENARIER.jaktmal = {
+  text: 'Steg 16.3.431: jägaren går bara mot djur hen kan tänka sig att jaga. En svag jägare (11 år) med en flock vildsvin nära och en hare längre bort går till haren, och finns bara vildsvinen letar hen på ett annat ställe. Den starka går mot samma vildsvin',
+  kor: () => {
+    const avst = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y), R = SIM.JAKT.letaR, svinR = SIM.VILDSVIN.jaktR;
+    // platser med vildsvin längre bort än man smyger på dem men inom synhåll, utan rådjur och fåglar, och med eller utan en hare bortom vildsvinen
+    type Plats = { seed: number; t: number; x: number; y: number; svin: number; hare: number };
+    const med: Plats[] = [], utan: Plats[] = [], byar = new Map<number, SIM.State>();
+    for (let seed = 1; seed <= 12 && (med.length < 6 || utan.length < 6); seed++) {
+      const s = SIM.createState(seed, START); klockan(s, 10); byar.set(seed, s);
+      const tiles = SIM.getMap(seed).tiles; let m = 0, u = 0; // högst två av varje per by
+      for (let i = 0; i < 400 && (m < 2 || u < 2); i++) {
+        const t = s.now + i * SIM.HOUR / 2; if (!SIM.isLight(t) || !SIM.isLight(t + 2 * SIM.HOUR)) continue; // en dag, så att jakten inte bryts av mörkret
+        const svin = SIM.flockOf(s, SIM.FLOCKARTER.vildsvin, t, []), hararna = SIM.djurOf(s, t, []), radjur = SIM.flockOf(s, SIM.FLOCKARTER.radjur, t, []), faglar = SIM.faglarOf(s, t, []);
+        const narmast = (d: { x: number; y: number }[], q: { x: number; y: number }) => Math.min(Infinity, ...d.map(v => avst(v, q)));
+        plats: for (const v of svin.slice(0, 1)) for (let k = 0; k < 16; k++) for (const r of [17, 20]) {
+          const q = { x: v.x + Math.cos(k * Math.PI / 8) * r, y: v.y + Math.sin(k * Math.PI / 8) * r }, dv = narmast(svin, q), dh = narmast(hararna, q);
+          if (!SIM.inMap(Math.floor(q.x), Math.floor(q.y)) || tiles[Math.floor(q.y) * SIM.W + Math.floor(q.x)] === SIM.T.Vatten || dv <= svinR + 1 || dv > R - 6 || narmast(radjur, q) < R + 5 || narmast(faglar, q) < 12) continue;
+          const lista = dh > dv + 2 && dh < R - 2 && m < 2 ? med : dh > R + 5 && u < 2 ? utan : undefined;
+          if (!lista) continue;
+          s.now = t; const mal = lista === med ? hararna.reduce((a, b) => avst(a, q) < avst(b, q) ? a : b) : v, gar = !SIM.blocked(s, q.x, q.y) && SIM.jaktKrok.vag(s, q, SIM.freeNear(s, v.x, v.y)) && SIM.jaktKrok.vag(s, q, SIM.freeNear(s, mal.x, mal.y)); s.now = t - i * SIM.HOUR / 2;
+          if (!gar) continue;
+          lista.push({ seed, t, ...q, svin: dv, hare: dh }); if (lista === med) m++; else u++;
+          break plats;
+        }
+      }
+    }
+    // jägaren på platsen, med ett spjut och allt hen behöver för att jaga klart
+    const jagare = (pl: Plats, svag: boolean) => {
+      const s = SIM.cloneState(byar.get(pl.seed)!); s.now = pl.t;
+      const folk = SIM.living(s).filter(q => SIM.ageOf(q, byar.get(pl.seed)!.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)).sort((a, b) => SIM.stat(b, 'styrka', s.now) - SIM.stat(a, 'styrka', s.now) || a.id - b.id);
+      const p = folk[svag ? folk.length - 1 : 0]!; // byns svagaste som barn, eller byns starkaste som ung vuxen
+      p.born = s.now - (svag ? 11 : 25) * SIM.DAY; p.x = pl.x; p.y = pl.y;
+      const tk = jaktFran(s, p, 'flintspjut', pl); p.task = tk;
+      return { s, p, tk };
+    };
+    // vart hen går först: arten av djuret närmast målet, eller ingen när hen letar efter kartan
+    const vart = (s: SIM.State, tk: SIM.Task) => {
+      if (tk.leta !== 'grupp') return tk.leta === 'karta' ? 'letar' : 'annat';
+      const dj = [...SIM.djurOf(s), ...SIM.flockOf(s, SIM.FLOCKARTER.vildsvin), ...SIM.flockOf(s, SIM.FLOCKARTER.radjur)];
+      return dj.reduce((a, b) => avst(a, { x: tk.tx, y: tk.ty }) <= avst(b, { x: tk.tx, y: tk.ty }) ? a : b).art as string;
+    };
+    const val = (pl: Plats, svag: boolean) => { const { s, p, tk } = jagare(pl, svag); SIM.jaktForsok(s, p, tk); return vart(s, tk); };
+    const svagMed = med.map(pl => val(pl, true)), svagUtan = utan.map(pl => val(pl, true)), stark = utan.map(pl => val(pl, false));
+    // spelet går: den svaga vid vildsvinen jagar i två timmar, och var gång hen väljer vart hen går ses vad som finns där
+    const mal: string[] = []; let langst = 0;
+    for (const pl of utan.slice(0, 3)) {
+      const { s, p, tk } = jagare(pl, true); let fore = '', bort = 0;
+      s.now = pl.t; tk.dark = !SIM.isLight(s.now); tk.until = s.now + 2 * SIM.HOUR; tk.why = 'test'; tandEld(s); SIM.setAmount(s, 'ved', 100);
+      for (let i = 0; i < 3600 && p.task === tk && !tk.smyg; i++) {
+        Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); SIM.step(s, 2);
+        const nu = tk.leta ? `${tk.leta} ${tk.tx} ${tk.ty}` : fore; if (nu !== fore && p.task === tk) { mal.push(vart(s, tk)); fore = nu; }
+        bort = Math.max(bort, avst(p, pl));
+      }
+      langst = Math.max(langst, bort);
+    }
+    return [
+      [`platser med vildsvin nära och en hare längre bort: ${med.length} (${med.map(q => `${Math.round(q.svin)} och ${Math.round(q.hare)} rutor`).join(', ')}), och med bara vildsvin: ${utan.length}`, med.length >= 4 && utan.length >= 4],
+      [`den svaga går till haren (${svagMed.join(', ')})`, svagMed.every(a => a === 'kanin')],
+      [`med bara vildsvinen letar hen på ett annat ställe (${svagUtan.join(', ')})`, svagUtan.every(a => a === 'letar')],
+      [`den starka går mot samma vildsvin (${stark.join(', ')})`, stark.every(a => a === 'vildsvin')],
+      [`i spelet går den svaga aldrig mot vildsvinen (${mal.join(', ')}) och kommer därifrån (som längst ${Math.round(langst)} rutor)`, mal.length >= 3 && !mal.includes('vildsvin') && langst >= SIM.JAKT.letaMin],
     ];
   },
 };
