@@ -36,11 +36,11 @@ import { roomAt } from './byggnad';
 import { eldarOf, eldXY } from './eld';
 import { notis } from './notiser';
 import { kn, learnK } from './kunskap';
+import { kronikaBer } from './historik';
 import { tanke } from './tankar';
 import { allaBarn } from './uppvaxt';
 import { HALSA, botad } from './halsa';
 import { RYKTE, handelse } from './rykten';
-import { kronikaBer } from './berattelser';
 
 export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta' | 'rus';
 export interface SjukStadium { fran: number; text: string; fras: string } // från hur långt sjukdomen kommit (0–1): det kortet säger, och fras = symtomen som en verbfras för notiserna (steg 16.1.25)

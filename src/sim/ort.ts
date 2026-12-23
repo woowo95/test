@@ -19,8 +19,9 @@ import { artikel, tal } from './ord';
 // vilka som vet och Bara en vet; ui/varldskarta.ts visar den när man trycker på en plats.
 import { balans } from './balans';
 import { findL, MINNE, nyhet, stark, tillit, trimLardomar } from './minne';
-import { delade, kronikaBer } from './berattelser';
+import { delade } from './berattelser';
 import { alive, byId, count, gjort, living } from './folk';
+import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelseText, VarldHandelse, VARLDSHANDELSER } from './varldkronika';
 import { sparadVag } from './vagval';

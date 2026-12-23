@@ -10,6 +10,7 @@ import { BLOTVED } from './blotved';
 import { eldPlats } from './karta';
 import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
+import { kronikaBer } from './historik';
 import { W } from './typer';
 import { tingOf } from './agande';
 import { ARBETE, grundvarde, tingVarde, varuVarde } from './varde';
@@ -25,7 +26,6 @@ import { SJUKDOMAR } from './sjukdom';
 import { kn } from './kunskap';
 import { knows } from './teknik';
 import { fahusAkut } from './slatter';
-import { kronikaBer } from './berattelser';
 
 // ---------- balanstal (regel 8) ----------
 // Husens storlek, vad de är till för och när de byter funktion eller rivs. Var de står och hur de byggs står i BYGG (bygg.ts)

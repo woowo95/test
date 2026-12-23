@@ -47,7 +47,7 @@ import { stepFlod } from './flod';
 import { tornadoSteg } from './tornado';
 import { fallTanke, plantaSatt, plantaUppgravd, skogFoljdTimme, vindfallen } from './skogsvard';
 import { askaSteg, brandHetta, blixtTimme, brandSteg, brinnerSteg, hjalpaKlar, slackaFram, slackaFylld, slackaSigKlar, slackaSteg } from './brand';
-import { berattelse, loggBer, stepBerattelser } from './berattelser';
+import { berattelse, loggBer, skrivKronika, stepBerattelser } from './berattelser';
 import { UTBROTT_ACTS, moodOf, stepHumor, utbrottFramme, utbrottKlar } from './humor';
 import { glomRykten, handelseKrok, stepRykten } from './rykten';
 import { STR, gastStal, kvallForeStyret, pabudBrott, stepStyre, styretsKvall } from './styre';
@@ -114,7 +114,7 @@ import { forradsRummen } from './forradsrum';
 import { BYN, sumOf } from './egendom';
 import { vaggRensa, husKlart, avail, takeForHouse, bitFri, buildJob, finishDorr, needOf, bitItem, klinas, noteKom, siteOf, wearBuild, workOn } from './bygg';
 import { Bit, MATERIAL, dorrDef, bitAt, bitsOf, husById, bitById, blocked, freeNear, gridOf, roomAt, roofed, shelterOf } from './byggnad';
-import { histParts, historikSteg, joinHist } from './historik';
+import { KRONIKA_MALL, histParts, historikSteg, joinHist } from './historik';
 import { migrate } from './varld';
 import { besokSteg } from './vacktgast';
 import { stepDelning } from './delning';
@@ -359,6 +359,7 @@ for (const k of Object.keys(FALLOR)) KLAR[k as Act] = (s, p, t) => {
   // fällan får sin kvalitet som allt som görs: färdigheten och stationen (vid fångstbänken bättre, steg 16.2.3), och en bättre slits långsammare (slitPer i fisk.ts)
   if (m) nyKvalitet(s, p, m as typeof m & { k: string }, kvVid(s, p, k as Act), FALLOR[k].namn.toLowerCase(), hantSkill(p, t), kunnaVikt(k as Act));
 };
+KRONIKA_MALL.skriv = skrivKronika; // krönikans mallar (historik.ts, steg 16.3.282)
 lagRegister(); raddRegister(); skattRegister(); budgetRegister(); bynamnRegister(); lonRegister(); kyrkaRegister(); satOffrad((s, p) => die(s, p, 'offrad'));
 satBudHandelse((s, p) => handelse(s, p, 'budbrott'));
 export const KLAR_FOR = KLAR; // scenarierna prövar det som händer när ett arbete är klart

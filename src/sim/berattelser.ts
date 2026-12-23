@@ -30,6 +30,7 @@ import { ALDER, KROPP, REL, ageOf, alive, byId, count, isKin, isParent, living, 
 import { ACTS, Act, slagIkon } from './handlingar';
 import { TAGS } from './seder';
 import { kronika, tre } from './historik';
+export { kronikaBer } from './historik';
 import { Bevis, HANDELSER, INTRYCK, IntryckTyp, arvAndel, bevisText, intryckOm, intryckText, foralderRykte, kandVikt, samlatIntryck } from './rykten';
 import { SAKER, gruppOf, sakNamn } from './saker';
 import { moodOf } from './humor';
@@ -41,8 +42,8 @@ import { type UpplevelseTyp, upplev, upplevelseText } from './uppvaxt';
 import { isLight, kalender } from './tid';
 import { temperature, vaderNu } from './vader';
 import { hash3 } from './slump';
-import { TEXTLYSS, type TextLyssnare, bestamd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, talOrd } from './ord';
-export { bestamd } from './ord';
+import { TEXTLYSS, type TextLyssnare, bestamd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, talOrd, heltNamn } from './ord';
+export { bestamd, heltNamn, personFalt } from './ord';
 import { isSick, SJUKDOMAR } from './sjukdom';
 import { harTanke } from './tankar';
 import { tamArt } from './tamdjur';
@@ -3212,7 +3213,6 @@ export const berattelse = (s: State, mall: MallId, nyckel: number, f: Fyllning =
 // ---------- öknamnen och hedersnamnen (steg 3.9.1) ----------
 export interface Binamn { k: IntryckTyp; namn: string; v: number; t: number; skal?: string; tillst?: true; slakt?: string; rel?: string } // tillst = inget bevis, bara det byn tycker (steg 6.7.6) // slakt, rel: Lill- eller Stor-namnet kommer av släktingen med samma namnslut, och vad hen är (fynd 500)
 // namnet efter förnamnet: "Ask Lögnaren", "Brand den flitige"
-export const heltNamn = (p: Person) => p.binamn ? `${p.name} ${p.binamn.namn}` : p.name;
 export const arHeder = (b: Binamn) => INTRYCK[b.k].tecken > 0;
 // varför: det starkaste beviset någon i byn har (utan namnet först), annars intryckets ord som ett tillstånd (tillst, steg
 // 6.7.6): "är välbärgad", "är en lögnare"
@@ -3767,7 +3767,7 @@ export { talOrd, och }; // talen och listorna bor i ordlagret (steg 6.7.1)
 // början på en rad utan namnen (ord med stor bokstav): 'Sige prövade och misslyckades' och 'Gunve prövade och …' är samma början
 // årstiden, vädret och natten nu, för krönikans och loggens mallar (kodgenomgången, fynd 210)
 const vaderFalt = (s: State): Fyllning => { const v = vaderNu(s); return { arstid: ARSTIDER[kalender(s).ai], kallt: temperature(s) < 0, sno: v.sno, regn: v.lage === 'regn', blast: v.lage === 'blast', natt: !isLight(s.now), eld: s.fire.lit, aska: !!v.aska }; }; // eld och åska (steg 15.1.115)
-export function kronikaBer(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) {
+export function skrivKronika(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) {
   const g: Fyllning = { ...vaderFalt(s), ...f };
   // varianten väljs ur nyckeln och timmen; en som börjar som någon av de sex senaste raderna i krönikan hoppas över, vilken
   // mall de än kom ur (textminnet, steg 6.7.3 och 15.1.120). Minnet ligger utanför historiken (kronikaVid i historik.ts)
@@ -3786,8 +3786,6 @@ export function loggBer(s: State, mall: MallId, nyckel: number, f: Fyllning, kin
 }
 // fälten för den som lärt sig något (l_lart)
 export const larFalt = (s: State, p: Person): Fyllning => ({ namn: p.name, hen: han(p), honom: honom(p), ung: ageOf(p, s.now) < ALDER.vuxen });
-// fälten för en person: namnet, namnet byn gav och hen
-export const personFalt = (p: Person): Fyllning => ({ namn: p.name, helt: heltNamn(p), hen: han(p), honom: honom(p), hans: hans(p) });
 
 // ---------- mästerverken och de usla sakerna (steg 3.9.4) ----------
 // När ett mästerverk eller en usel sak blir klar sparas det som berättelsen behöver: görarens humör, årstiden, vädret,

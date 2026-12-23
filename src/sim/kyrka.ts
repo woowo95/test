@@ -1,4 +1,4 @@
-import { antal, liten, spelTid, stor } from './ord';
+import { antal, liten, spelTid, stor, personFalt } from './ord';
 import { MIN } from './typer';
 import { TROSKEL } from './forradsmal';
 import { hearthOf, woodDays } from './eld';
@@ -16,6 +16,7 @@ import { INTRYCK, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from '.
 import { FOOD, KOTTSLAG, maltidsNiva, sakNamn } from './saker';
 import { type Ting, tingOf } from './agande';
 import { MASTERVERK, kvNamn } from './kvalitet';
+import { kronikaBer } from './historik';
 import { SKRIFT } from './skriftTal';
 import { GUDAR, Tro, andlighet, gudarOf, skalaV, troNamn, rymsBud, troOf, troende } from './religion';
 import { harMyr } from './myr';
@@ -785,4 +786,3 @@ import { dagNr } from './tid';
 import { tanke } from './tankar';
 import { motgangNu } from './motgang';
 import { RUSMEDEL_IDS, SYN, harRusmedelBy } from './syner';
-import { kronikaBer, personFalt } from './berattelser';

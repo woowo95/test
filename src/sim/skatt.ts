@@ -9,6 +9,7 @@ import { antal, gen } from './ord';
 import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { ageOf, count, isParent, living, log } from './folk';
+import { kronikaBer } from './historik';
 import { heirsOf } from './arv';
 import { LAGAR, LagTalDef, efterlevs, lagGaller, lagTal, talPlats } from './lagar';
 import { lutning } from './seder';
@@ -22,7 +23,6 @@ const djurAv = (s: State, p: Person) => agdaDjur(s, p.id); // djuren, hönsen oc
 import { skuldKrok } from './liv';
 import { TANKELAGE } from './tankelage';
 import { tanke } from './tankar';
-import { kronikaBer } from './berattelser';
 
 export const SKATT = balans('skatt', {
   procent: 0.05, // så stor del av förmögenheten betalas per dygn (år i spelet)

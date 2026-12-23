@@ -13,6 +13,7 @@ import { flaggaNu, flaggText, flaggVaxter, flaggVaxterFinns, radFlagga } from '.
 import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
+import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelse } from './varldkronika';
 import { byHandelse } from './byrel';
@@ -28,7 +29,6 @@ import { hotNu } from './forradsmal';
 import { laggTillProjekt, PROJEKT } from './projekt';
 import { grundvarde } from './varde';
 import { clamp } from './slump';
-import { kronikaBer } from './berattelser';
 
 export const BANER = balans('baner', {
   vikt: 0.05, // banrets vikt i projekten i en fridfull by ...

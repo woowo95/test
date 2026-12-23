@@ -7,10 +7,10 @@ import { ELD } from './eld';
 import { grundvarde } from './varde';
 import { ledig, stationDef, stationerOf } from './stationer';
 import { bitsOf, gridOf, housesOf, roomAt } from './byggnad';
+import { kronikaBer } from './historik';
 import { HOUR, Person, State, W, inMap } from './typer';
 import { balans } from './balans';
 import { tanke } from './tankar';
-import { kronikaBer } from './berattelser';
 
 // ---------- elden flyttas (steg 2.10.4) ----------
 // Elden står där byn grundades. Den flyttas i två fall (Björn efter v115): när ett hus behöver platsen där elden står

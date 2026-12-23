@@ -12,12 +12,12 @@ import { ALDER, ageOf, count, getRel, isParent, living, log, stat } from './folk
 import { handelse } from './rykten';
 import { tanke } from './tankar';
 import { RELT, narmare } from './relationer';
+import { kronikaBer } from './historik';
 import { hirdKnapp, pabud } from './styre';
 import { hersirNu } from './trana';
 import { hirdStridKrok } from './rost';
 import { habitShare } from './seder';
 import { Act, Person, State } from './typer';
-import { kronikaBer } from './berattelser';
 
 export const HIRD = balans('hird', {
   horisont: 30, // överskottet jämförs med det hirden äter på så här många dygn (30 år i spelet, drygt fyra veckor i verkligheten)

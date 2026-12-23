@@ -17,6 +17,7 @@ import { husNytt } from './byggnad';
 import { tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
 import { count, isKin, isParent, living, log } from './folk';
+import { kronikaBer } from './historik';
 import { capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
 import { SAKER, sakNamn, tingNamn, viktOf } from './saker';
 import { grundvarde, husVarde, tingVarde, varuVarde } from './varde';
@@ -26,7 +27,6 @@ import { Person, State } from './typer';
 import { tamArt, tamdjurOf, tamVarde } from './tamdjur';
 import { stationDef, stationerOf } from './stationer';
 import { BIN } from './bin';
-import { kronikaBer } from './berattelser';
 
 // arvingarna, i tur och ordning: partnern, barnen, föräldrarna, syskonen
 export function heirsOf(s: State, p: Person): Person[] {

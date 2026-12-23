@@ -12,6 +12,7 @@ import type { Bit } from './byggnad';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ageOf, ALDER, count, getRel, isParent, living, log, relKey } from './folk';
+import { kronikaBer } from './historik';
 import { MATERIAL, bitsOf, husById } from './byggnad';
 import { needOf } from './bygg';
 import { troshusAv, troshusSaknar } from './troshus';
@@ -31,7 +32,6 @@ import { RYKTE } from './rykten';
 import type { Tro } from './religion';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
-import { kronikaBer } from './berattelser';
 
 export const BUDG = balans('budget', {
   gava: 5, // så mycket silver var och en som stöder ledaren får i gåva per år, när delen har en full vikt mot de andra

@@ -14,6 +14,8 @@
 // namn) och lyssnaren `TEXTLYSS`/`horText`, som log, kronikaVid, notis, think och dagbok anmäler sina texter till;
 // `fyll` gör `{namn}s` till genitiv.
 import { SAKER } from './saker';
+import type { Fyllning } from './berattelser';
+import type { Person } from './typer';
 
 // ---------- lyssnaren på texterna ----------
 // verktyget som samlar texterna (npm run texter) och testernas vakt får varje text som skrivs (steg 4.5.1.1). Mallarnas texter
@@ -220,6 +222,10 @@ type Kon = { sex: 'm' | 'k' | string };
 export const han = (p: Kon) => p.sex === 'k' ? 'hon' : 'han';
 export const honom = (p: Kon) => p.sex === 'k' ? 'henne' : 'honom';
 export const hans = (p: Kon) => p.sex === 'k' ? 'hennes' : 'hans';
+// namnet med det byn gav: 'Ask Tjuven'
+export const heltNamn = (p: Person) => p.binamn ? `${p.name} ${p.binamn.namn}` : p.name;
+// fälten för en person i en mall: namnet, namnet byn gav och hen
+export const personFalt = (p: Person): Fyllning => ({ namn: p.name, helt: heltNamn(p), hen: han(p), honom: honom(p), hans: hans(p) });
 export const stor = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const liten = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 

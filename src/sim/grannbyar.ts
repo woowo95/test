@@ -14,6 +14,7 @@
 // främlingen (liv.ts) och rövarna (rovare.ts) kommer in och går hem där, och utan värld gäller den närmaste kanten
 // (`kanterna` i varg.ts). Den som flyr i en strid går mot närmaste kanten. Scenarierna `klanbort` och `rattkant`.
 import { ALDER, ageOf, count, log } from './folk';
+import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { KLAN, Klan, KlanPerson, klanById, klanMellan, nyKlan } from './klaner';
 import { eldPlats, getMap } from './karta';
@@ -29,7 +30,6 @@ import { medVarld, varldMark } from './varlden';
 import { hemPlats } from './ort'; // byns egen plats (steg 12.1.64)
 import { MARK_IDS, VARLD, VARLDMARK, VarldMark } from './varldmark';
 import { H, Person, State, T, W } from './typer';
-import { kronikaBer } from './berattelser';
 
 // var en plats ligger sett från huvudbyn: marken där och väderstrecket
 function hemAv(v: VarldMark, h: VarldPlats | undefined, p: VarldPlats) {

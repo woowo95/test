@@ -13,6 +13,7 @@ import { samhallen } from './bin';
 import { tamdjurOf } from './tamdjur';
 import { isSick } from './sjukdom';
 import { arBeroende } from './syner';
+import type { Fyllning, MallId } from './berattelser';
 
 // ---------- byns historik ----------
 // Några nyckeltal sparas en gång i timmen (en timme är ca 15 dagar i spelet). Efter en vecka (en tidsålder) slås
@@ -95,6 +96,11 @@ const KAT_AV = new Map(KRONIKA_KAT.flatMap(k => k.slag.map(sl => [sl, k.id] as c
 export const kronikaKat = (slag?: string) => slag === undefined ? undefined : KAT_AV.get(slag);
 // vikt: hur viktig raden är i sammanfattningen (ui/borta.ts), när det inte följer av slaget (ett byte efter värdet, B.41)
 export const kronika = (s: State, text: string, slag?: string, vikt?: number) => kronikaVid(s, s.now, text, slag, vikt);
+// en händelse som en liten berättelse ur en mall k_* i BERATTELSER (steg 3.9.3). Mallarna och det som skriver dem bor i
+// berattelser.ts (skrivKronika), och steg.ts sätter KRONIKA_MALL när allt är laddat: berättelserna läser nästan alla system, så
+// systemen importerar inte dem
+export const KRONIKA_MALL: { skriv?: (s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) => string } = {};
+export const kronikaBer = (s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) => KRONIKA_MALL.skriv!(s, mall, nyckel, f, vikt);
 // en rad vid en annan tid än nu (den väckta byns krönika bakåt, steg 11.13.17)
 // början på en rad utan namnen (ord med stor bokstav): 'Sige prövade och misslyckades' och 'Gunve prövade och …' är samma början
 export const tre = (x: string) => x.split(/\s+/).filter(o => !/^[A-ZÅÄÖ]/.test(o)).slice(0, 3).join(' ').toLowerCase().replace(/[^a-zåäö ]/g, '');

@@ -10,6 +10,7 @@ import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, paKartan } from './folk';
+import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { Klan, klanById } from './klaner';
 import { rikedom } from './varde';
@@ -221,4 +222,3 @@ export const storRad = (f: Rovarflock | undefined) => !!f?.rad && f.folk.length 
 // pågår en stor strid med någon av flockarna (steg 8.8.9): den stannar ikappräkningen
 export const storStridNu = (s: State) => rovarFlockar(s).some(f => storRad(f) && f!.gor === 'slass');
 import { iSlag } from './saker';
-import { kronikaBer } from './berattelser';

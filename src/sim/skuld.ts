@@ -1,4 +1,4 @@
-import { antal, och } from './ord';
+import { antal, och, personFalt } from './ord';
 // ---------- skulden och förlåtelsen (steg 10.8.1–10.8.3, Kunskap och lärdomar: Skuld och förlåtelse) ----------
 // Den som i ett utbrott gjort någon illa bär en skuld (humor.ts skapar den). Den tynger humöret och bleknar. Den som bär en
 // skuld väljer hellre den hen gjort illa att samtala med och ber om förlåtelse med en botgåva ur det hen har över
@@ -9,6 +9,7 @@ import { honom } from './ord';
 import { ALDER, REL, ageOf, alive, count, getRel, isParent, living, log, stat } from './folk';
 import { HANDELSER, vittnen } from './rykten';
 import { personHand } from './personlogg';
+import { kronikaBer } from './historik';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { Anger, DAY, HOUR, Person, State } from './typer';
@@ -16,7 +17,6 @@ import { Vara, flytta, gavaKlar } from './byte';
 import { behovAv, payable, personPart } from './behov';
 import { grundvarde } from './varde';
 import { tanke } from './tankar';
-import { kronikaBer, personFalt } from './berattelser';
 
 export const SKULD = balans('skuld', {
   bas: 0.15, // styrkan: bas × allvaret × empatin / 10 × hur mycket man bryr sig × (1 + andelen vuxna som vet), ...

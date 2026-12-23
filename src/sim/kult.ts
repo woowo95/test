@@ -1,4 +1,4 @@
-import { gen, liten } from './ord';
+import { gen, liten, personFalt } from './ord';
 // Bönen, de heliga platserna, ritualerna, prästen och profeten (system 8.5). Tre register: BONER (en rad per sorts bön), HELIGA_PLATSER (en rad
 // per sort) och RITUALER (en rad per ritual). Graven och kroppen står i kvarlevor.ts, tron i religion.ts. Bön och offer påverkar nästan bara
 // humöret och tron, och går aldrig före maten eller veden.
@@ -8,6 +8,7 @@ import { DAY, HOUR, MIN, Person, State, T, W, inMap } from './typer';
 import { balans } from './balans';
 import { chansTid, clamp, rnd } from './slump';
 import { ALDER, KROPP, ageOf, alive, byId, count, gjort, isParent, livet, living, log, stat } from './folk';
+import { kronikaBer } from './historik';
 import { tatKrok, upplev } from './uppvaxt';
 import { SKRIFT } from './skriftTal';
 import { TRO, Tro, andlighet, grunda, tecken, skalaV, troNamn, troOf, troende } from './religion';
@@ -607,4 +608,3 @@ export function kultTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
 import { festKrok } from './ratter';
 import { tanke } from './tankar';
 import { RUSMEDEL_IDS, SYN, harRusmedelBy, synritSlut } from './syner';
-import { kronikaBer, personFalt } from './berattelser';

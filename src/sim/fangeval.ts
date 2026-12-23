@@ -12,7 +12,7 @@ import { BYLAGEN, byLage, klanHandelse } from './byrel';
 import { gruppAv, radVaror, radRikedomUr, radTar, VARUGRUPP_IDS } from './priser';
 import { SAKER } from './saker';
 import { grundvarde } from './varde';
-import { antal, och } from './ord';
+import { antal, och, personFalt } from './ord';
 import { HANDLARVAROR, type HVara } from './handel';
 import { lever } from './rad';
 import { radNr, VarldRad } from './radtal';
@@ -23,9 +23,10 @@ import { ledarHard } from './styre';
 import { gasterNu } from './gast';
 import { laggIn } from './lager';
 import { notis } from './notiser';
+import { kronikaBer } from './historik';
 import { hash3 } from './slump';
 import { DAY, Person, State } from './typer';
-import { kronikaBer, personFalt, type Fyllning, type MallId } from './berattelser';
+import type { Fyllning, MallId } from './berattelser';
 
 export const FANGEVAL = balans('fangeval', {
   efter: 1, // så många dygn (år i spelet) efter att fången togs väljer ledaren

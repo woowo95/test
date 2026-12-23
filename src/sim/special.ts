@@ -11,9 +11,10 @@ import { balans } from './balans';
 import { count, log } from './folk';
 import { rnd } from './slump';
 import { gen } from './ord';
+import { kronikaBer } from './historik';
 import { KATEGORIER, rattInfo, smakSak } from './ratter';
 import { smaka, smakAv, RYKTE } from './rykten';
-import { delade, kronikaBer } from './berattelser';
+import { delade } from './berattelser';
 import { tanke } from './tankar';
 
 export const SPECIAL = balans('special', {

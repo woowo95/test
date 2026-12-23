@@ -3,6 +3,7 @@ import { liten } from './ord';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ALDER, ageOf, count, living, log } from './folk';
+import { kronikaBer } from './historik';
 import { type SkalaId, Tro, andlighet, skalaV, troNamn, troOf, rymsBud } from './religion';
 import { FRAGOR, type FragaData } from './rost';
 import { MATERIAL, bitsOf, gridOf, housesOf, husInne, type Hus } from './byggnad';
@@ -13,7 +14,6 @@ import { ownsId } from './lager';
 import { knows } from './teknik';
 import { isKlar, stationerOf, vidStation, type Station } from './stationer';
 import { BUD } from './kyrka';
-import { kronikaBer } from './berattelser';
 
 // ---------- trons hus: planen (steg 10.3.18, "Trons hus" i fliken Samhället) ----------
 // Det finns en sorts religiös byggnad, trons hus. Hur det ska se ut bestäms del för del i trons krets: varje rad i

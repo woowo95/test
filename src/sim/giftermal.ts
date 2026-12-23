@@ -20,11 +20,11 @@ import { ALDER, ageOf, count, isKin, isParent, living, log, newPerson, startSkil
 import { Klan, klanerOf, narhet } from './klaner';
 import { flyttLast, leave } from './liv';
 import { notis } from './notiser';
+import { kronikaBer } from './historik';
 import { startSmak } from './rykten';
 import { chance, pickViktat, rnd } from './slump';
 import { pair } from './varld';
 import { DAY, Person, State } from './typer';
-import { kronikaBer } from './berattelser';
 
 export const GIFT = balans('gift', {
   chans: 0.15, // chansen per dygn (ett år i spelet) att den som inte finner någon i byn gifter sig med någon i en grannby

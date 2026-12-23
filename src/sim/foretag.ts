@@ -14,6 +14,7 @@ import { ALDER, EGENSKAP, ageOf, alive, byId, count, familjOf, forstaGang, livin
 import { gridOf, housesOf, husById, type Hus, type Rum } from './byggnad';
 import { type Akut, foretagKrok, husKostnad, utanBadd } from './byggnader';
 import { BYN, kyrkaId } from './egendom';
+import { kronikaBer } from './historik';
 import { ledareOf } from './styre';
 import { prastOf } from './kult';
 import { behovAv, betalVarde, DELA, personPart, saknarNu } from './behov';
@@ -31,7 +32,6 @@ import { satPlats } from './stationfalt';
 import { RECEPT } from './recept';
 import { saljKrok } from './forradsmal';
 import { fardighetFor, gorKostnad, kanSkaffaVaror, varuOrd } from './foretagsvaror';
-import { kronikaBer } from './berattelser';
 
 export const FORETAG = balans('foretag', {
   humor: 20, // en hel punkt bättre humör under en tanke är värd så många silver för kunden

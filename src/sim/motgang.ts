@@ -1,7 +1,8 @@
 import { stor, tal } from './ord';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, count, isParent, livet, living, log, stat } from './folk';
-import { delade, kronikaBer, type MallId } from './berattelser';
+import { kronikaBer } from './historik';
+import { delade, type MallId } from './berattelser';
 import { clamp, hash3, rnd } from './slump';
 import { kalender } from './tid';
 import { DAY, HOUR, Person, Rel, State } from './typer';

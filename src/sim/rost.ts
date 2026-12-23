@@ -8,6 +8,7 @@ import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, relKey, stat, paKartan } from './folk';
+import { kronikaBer } from './historik';
 import { allmant, ljugOm } from './rykten';
 import { SED_LIST, drar, drarSed, influence } from './seder';
 import type { Sed } from './seder';
@@ -24,7 +25,6 @@ import { Tro, skalaV, troOf, troende } from './religion';
 import { tanke } from './tankar';
 import { klanerOf } from './klaner';
 import { gruppIntresse, laggTillGrupper, type GruppVikter } from './grupper';
-import { kronikaBer } from './berattelser';
 
 export const ROST = balans('rost', {
   krigStrider: 6, krigKrigare: 3, // krigshövdingen väljs efter så många strider, när byn har så många krigare

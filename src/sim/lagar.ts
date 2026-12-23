@@ -12,6 +12,7 @@ import { notis } from './notiser';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, count, isKin, living, log, relKey } from './folk';
+import { kronikaBer } from './historik';
 import { FRAGOR, MINISTRAR, ROST, Fraga, rostAv, rostaOm, vikter } from './rost';
 import { gruppIntresse } from './grupper';
 import { PAB, PABUD, PABUD_FRAGOR, fortroende, hardhetSteg, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
@@ -397,4 +398,3 @@ FRAGOR.skuld = {
 }
 import { drarSed } from './seder';
 import { sedOppen } from './styre';
-import { kronikaBer } from './berattelser';

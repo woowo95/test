@@ -31,6 +31,7 @@ import { ByteForsok, ByteMinne, DAY, H, HOUR, MIN, Person, SEC, State, T, Task, 
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, makeName, stat, paKartan } from './folk';
 import { SAMTAL, TalkEvent, isSocial } from './samtal';
+import { kronikaBer } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
 import { bitAt, blocked, freeNear } from './byggnad';
 import { ledig } from './stationer';
@@ -73,7 +74,7 @@ import { valkomnaHandlare, valkomnas } from './kyrka';
 import { FORDON, lassAv } from './fordon';
 import { tamArt, type TamArtId } from './tamdjur';
 import { tanke } from './tankar';
-import { berattelse, kronikaBer } from './berattelser';
+import { berattelse } from './berattelser';
 
 // ---------- handlarna (steg 4.4.1) ----------
 // En handlare kommer när en by i världen skickat hen (byhandling.ts, steg 11.6.8): hen går över världskartan, väntar vid

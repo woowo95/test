@@ -24,6 +24,7 @@ import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
 import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, rivTomt, rumNyckel, rumGolv, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
+import { kronikaBer } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
 import { PROJEKT_TAL, receptKostnad } from './projekt';
@@ -37,7 +38,6 @@ import { flytta, kanTaHus } from './byte';
 import { ELDFLYTT, eldFlyttKostnad, nyEldplats } from './eldflytt';
 import { paStrak, strakHindrar, strakI, straken } from './strak';
 import { strandNu } from './sjo';
-import { kronikaBer } from './berattelser';
 
 // ---------- balanstal (regel 8) ----------
 // Byggplanen (Byggsystemet: det som ska byggas). Husreglerna står i HUS (byggnader.ts) och BYGG (bygg.ts)

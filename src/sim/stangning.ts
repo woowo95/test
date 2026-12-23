@@ -11,6 +11,7 @@ import { husById, husInne, type Hus } from './byggnad';
 import { bytFn, husKostnad } from './byggnader';
 import { husPris, kopHus, kopPris, PLAN } from './byggplan';
 import { formogenheter } from './varde';
+import { kronikaBer } from './historik';
 import { ledareOf } from './styre';
 import { egetVarde } from './dagsarbete';
 import { BYN } from './egendom';
@@ -18,7 +19,6 @@ import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, fore
 import { ryktet } from './foretagsrykte';
 import { notis } from './notiser';
 import { upplev, UPPV } from './uppvaxt';
-import { kronikaBer } from './berattelser';
 
 export const STANG = balans('stangning', {
   minne: 0.3, // så mycket av vinsten räknas från det senaste dygnet (ett år i spelet)

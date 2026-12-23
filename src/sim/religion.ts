@@ -10,6 +10,7 @@ import { ALDER, ageOf, alive, count, isParent, living, log, relKey, stat } from 
 import { influence, vagSida } from './seder';
 import { UPPV, formas, upplev } from './uppvaxt';
 import { yearNo } from './tid';
+import { kronikaBer } from './historik';
 import { bytaChans, egendomIVed } from './kultlatt';
 import type { IntryckTyp } from './rykten';
 import type { FargId } from './farg';
@@ -17,7 +18,7 @@ import { isSick } from './sjukdom';
 import { kyrkansForrad } from './kyrka';
 import { releaseOwner } from './lager';
 import { kyrkaId } from './egendom';
-import { kronikaBer, personFalt } from './berattelser';
+import { personFalt } from './berattelser';
 
 // Religionen (fas 4.1, "Religion" i designdokumentet). Andligheten (steg 4.1.1.1) är en egenskap hos varje person, 0–100:
 // hur viktigt det heliga är för hen, inte vad hen tror på. Den ärvs delvis och flyttas av upplevelserna (uppvaxt.ts, steg

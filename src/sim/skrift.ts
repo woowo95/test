@@ -17,6 +17,7 @@ import { clamp, rnd } from './slump';
 import { ljusAt } from './ljus';
 import { gen, goraUtan, han, slaktOrd } from './ord';
 import { notis } from './notiser';
+import { kronikaBer } from './historik';
 import { ARBETE, varuVarde } from './varde';
 import { ProjektDef, laggTillProjekt } from './projekt';
 import { LIV } from './liv';
@@ -562,4 +563,3 @@ import { nTools, wearTool } from './agande';
 // det skrivna bladets värde (steg 15.1.35, varde.ts): pergamentet, en dos bläck och skrivandet
 export const bladUr = (k: string): Ur | undefined => k === 'blad' ? { av: { pergament: 1, black: 1 }, min: SKRIFT.skrivMin, ger: 1 } : undefined;
 import type { Ur } from './varde';
-import { kronikaBer } from './berattelser';
