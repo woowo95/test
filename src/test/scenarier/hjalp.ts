@@ -127,7 +127,7 @@ export function samlarTur(s0: State, id: number, extra: Partial<SIM.Task> = {}, 
     if (tid('plock') === pl) underGang += Math.max(0, antal() - n);
     full ||= SIM.fullBorda(s, p, t);
   }
-  return { med: antalPer(), plock: tid('plock') - p0, gang: tid('gang') - g0, underGang, full };
+  return { med: antalPer(), plock: tid('plock') - p0, gang: tid('gang') - g0, underGang, full, skick: SIM.tingOf(s).find(q => q.hos === id && q.k === extra.tool)?.c ?? 0 }; // skick = redskapet i handen (extra.tool) efter turen, 0 = det gick sönder
 }
 // det n plock ger av de vilda grödorna där p samlar (froFynd, steg 16.3.262), räknat per sak
 export const froPlock = (s: State, p: Person, tk: SIM.Task, n: number) => { const ut: Record<string, number> = {}; for (let i = 0; i < n; i++) for (const [k, v] of Object.entries(SIM.froFynd(s, p, tk))) ut[k] = (ut[k] ?? 0) + v; return ut; };

@@ -1958,8 +1958,11 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
   const now = s.now, d = ACTS[tk.act], res = d.resurs, runda = plock !== undefined;
   const { takt, del: del0, rich, rd, rk } = arbetsTakt(s, p, tk), y = plock ? plock.n : takt * dtSec, del = plock === undefined ? del0 : undefined; // ett plock har redan tagits ur rutan (plockaEn)
   if (y > 0) count(s, 'prod_' + tk.act, y);
-  if (rd && y > 0 && d.slits?.per === 'ger') wearUsed(s, p, y); // korgen slits för det som samlas, inte per timme (steg 2.3.12)
-  if (rk?.rad.haller && y > 0 && d.slits?.per === 'ger') slitRygg(s, rk.t, y, rk.rad.haller); // och plagget som ersätter redskapet likadant (steg 7.1.3)
+  // korgen och spaden slits för det arbetet ger (slits.enhet: bär och rötter), inte per timme (steg 2.3.12) och inte för annat som
+  // plockas på turen: tändmaterialet, flintan
+  const slits = y > 0 && d.slits?.per === 'ger' && (!plock || !res || (lagrenPa(res as Kind) as readonly string[]).includes(plock.slag));
+  if (rd && slits) wearUsed(s, p, y);
+  if (rk?.rad.haller && slits) slitRygg(s, rk.t, y, rk.rad.haller); // och plagget som ersätter redskapet likadant (steg 7.1.3)
   // tomt här: gå vidare eller hem (nedan). Den som letar flinta eller stenar fortsätter
   const tomt = !!del && !tk.sok && tomtFor(s, p, res as Kind, rich); // samma gräns som fisket (steg 15.1.132)
   if (res && del) takeFrom(s, res, tk.tx, tk.ty, y, del.r);
