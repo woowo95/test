@@ -6999,7 +6999,7 @@ SCENARIER.hamndstrid = {
 SCENARIER.dorrvag = {
   text: 'Steg 16.3.377: stängda dörrar stoppar rövarna. En rövare går aldrig genom en stängd trädörr, tar det som ligger ute före det bakom dörren, hugger sedan den närmaste av husets två dörrar stående intill den, och byn larmas. Med en skinndörr går hen rakt in, och med en yxa går hugget fortare',
   kor: () => {
-    const prov = (dorr: string, yxa: boolean, n = 1) => {
+    const prov = (dorr: string, yxa: boolean, n = 1, ute = 'flinta', antal = 3) => {
       const s = SIM.createState(6, START); klockan(s, 11);
       for (const c of SIM.klanerOf(s)) c.inst = -60;
       s.stackar = []; s.ting = SIM.tingOf(s).filter(t => t.bar !== undefined || t.hos !== undefined); // bara det provet lägger ut
@@ -7008,7 +7008,7 @@ SCENARIER.dorrvag = {
       const h = husPa(s, x, y, 7, 6, true), syd = bitsOf(s).find(b => b.hus === h.id && b.k === 'oppning')!, nord = bitsOf(s).find(b => b.hus === h.id && b.x === syd.x && b.y === y)!;
       Object.assign(nord, { k: 'oppning', m: 'oppning', b: 1 }); syd.dorr = nord.dorr = dorr; SIM.touch(s);
       const hog = (hx: number, hy: number, k: string, m: number) => s.stackar!.push({ x: hx, y: hy, k, n: m, c: 1 } as NonNullable<SIM.State['stackar']>[number]);
-      hog(x + 3, y + 2, 'blomma', 60); hog(x + 9, y + 9, 'ved', 1); // det värdefulla inne, och en vedklabbe ute som inte fyller bördan
+      hog(x + 3, y + 2, 'blomma', 60); hog(x + 9, y + 9, ute, antal); // ute ligger något som inte fyller bördan
       SIM.changed(s);
       // byborna ligger sjuka i var sitt hörn av byn: ingen står emot, men de hör
       const folk = living(s).filter(p => !p.gast); folk.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, x + 3 + (i % 6), y - 9 - Math.floor(i / 6)), { larm: undefined }); });
@@ -7017,30 +7017,31 @@ SCENARIER.dorrvag = {
       const ids = [...f.folk]; s.gastTing = (s.gastTing ?? []).filter(t => !ids.includes(t.agare)); if (yxa) s.gastTing.push({ id: -99901, k: 'yxa', c: 1, agare: ids[0]! });
       const inne = (p: { x: number; y: number }) => { const i = Math.floor(p.y) * SIM.W + Math.floor(p.x), b = SIM.bitAt(s, p.x, p.y); return !!b && b.hus === h.id && i >= 0; };
       const stangd = () => [syd, nord].filter(b => SIM.dorrDef(b.dorr)?.stanger).length;
-      let genom = 0, vedT: number | undefined, huggT: number | undefined, sonderT: number | undefined, inneT: number | undefined, langst = 0, larm = 0, gick = 0;
+      let genom = 0, uteT: number | undefined, huggT: number | undefined, sonderT: number | undefined, inneT: number | undefined, langst = 0, larm = 0, gick = 0;
       const t0 = s.now, sek = () => Math.round((s.now - t0) / SIM.SEC);
       for (let i = 0; i < 3600 && s.rovare && !f.klar; i++) {
         sover(); const fore = stangd(); SIM.step(s, Math.min(1, SIM.nastaSteg(s)));
         const rs = SIM.rovarna(s, f);
         for (const r of rs) {
           if (fore === 2 && stangd() === 2 && inne(r)) genom++;
-          if (r.gast!.bar?.ved) vedT ??= sek(); if (r.gast!.bar?.blomma) inneT ??= sek();
+          if (r.gast!.bar?.[ute]) uteT ??= sek(); if (r.gast!.bar?.blomma) inneT ??= sek();
           if (r.gast!.gor === 'motMalet') gick++;
         }
         const d = f.dorrar?.[0]; if (d) { huggT ??= sek(); const b = SIM.bitById(s, d.bit)!; if (rs.some(r => r.gast!.gor === 'hugg' && d.t === s.now)) langst = Math.max(langst, Math.min(...rs.map(r => Math.hypot(r.x - b.x - 0.5, r.y - b.y - 0.5)))); }
         if (fore === 2 && stangd() < 2 && SIM.dorrDef(dorr)?.stanger) sonderT ??= sek();
         larm = Math.max(larm, folk.filter(p => p.larm?.rovare?.om?.includes(f.id)).length);
       }
-      return { genom, vedT, huggT, sonderT, inneT, langst, larm, gick, sydHel: !!syd.dorr, nordHel: !!nord.dorr, hugg: (s.stat?.dorr_hugg ?? 0) + (s.stat?.dorr_bommad ?? 0), sonder: s.stat?.dorr_sonder ?? 0, tog: f.tagit ?? {} };
+      return { genom, uteT, huggT, sonderT, inneT, langst, larm, gick, sydHel: !!syd.dorr, nordHel: !!nord.dorr, hugg: (s.stat?.dorr_hugg ?? 0) + (s.stat?.dorr_bommad ?? 0), sonder: s.stat?.dorr_sonder ?? 0, tog: f.tagit ?? {} };
     };
-    const tra = prov('tradorr', false), yxa = prov('tradorr', true), skinn = prov('skinndorr', false), fyra = prov('tradorr', false, 4), min = (r: typeof tra) => ((r.sonderT ?? NaN) - (r.huggT ?? NaN)) / 60;
+    const tra = prov('tradorr', false), yxa = prov('tradorr', true), skinn = prov('skinndorr', false), fyra = prov('tradorr', false, 4), klabbe = prov('tradorr', false, 1, 'ved', 1), min = (r: typeof tra) => ((r.sonderT ?? NaN) - (r.huggT ?? NaN)) / 60;
     return [
       [`ingen går genom en stängd trädörr (${tra.genom}, ${yxa.genom} och ${fyra.genom} slag i huset medan dörrarna är hela)`, tra.genom + yxa.genom + fyra.genom === 0],
-      [`veden ute tas efter ${tra.vedT} s, innan dörren huggs (${tra.huggT} s), och det bakom dörren när den är sönder (${tra.sonderT} och ${tra.inneT} s)`, tra.vedT! < tra.huggT! && tra.huggT! < tra.sonderT! && tra.sonderT! <= tra.inneT!],
+      [`flintan ute tas efter ${tra.uteT} s, innan dörren huggs (${tra.huggT} s), och det bakom dörren när den är sönder (${tra.sonderT} och ${tra.inneT} s)`, tra.uteT! < tra.huggT! && tra.huggT! < tra.sonderT! && tra.sonderT! <= tra.inneT!],
       [`hen hugger den närmaste dörren, den mot söder, och bara den (${tra.sonder} sönder)`, !tra.sydHel && tra.nordHel && tra.sonder === 1],
       [`och står intill dörren medan hen hugger (högst ${tra.langst.toFixed(1)} rutor från den)`, tra.langst > 0 && tra.langst <= 1.8],
       [`hugget tar ${min(tra).toFixed(1)} minuter utan yxa och ${min(yxa).toFixed(1)} med`, Math.abs(min(tra) - SIM.RADER.dorrMin) < 0.2 && Math.abs(min(yxa) - SIM.RADER.dorrYxa) < 0.2],
       [`byn larmas om gänget (${tra.larm} fick larmet)`, tra.larm > 0],
+      [`valet är en poäng, ingen ordning: ligger bara en vedklabbe ute huggs dörren till det värdefulla först (${klabbe.huggT} s, klabben ${klabbe.uteT} s)`, klabbe.huggT! < (klabbe.uteT ?? Infinity)],
       [`fyra rövare tar sig in genom samma dörr och tar det som ligger där (${JSON.stringify(fyra.tog)}, ${fyra.sonder} dörr)`, fyra.sonder === 1 && (fyra.tog.blomma ?? 0) > 0],
       [`en skinndörr stoppar ingen: hen är inne efter ${skinn.inneT} s utan att hugga (${skinn.hugg})`, skinn.hugg === 0 && skinn.inneT! < tra.huggT! + 60],
     ];

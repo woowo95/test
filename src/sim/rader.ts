@@ -27,7 +27,7 @@ import { tingOf } from './agande';
 import { heligtTingNamn } from './kyrka';
 import { grundvarde } from './varde';
 import { vaderNu } from './vader';
-import { Bit, bitsOf, dorrDef, gridOf, housesOf, roomAt, touch } from './byggnad';
+import { Bit, bitsOf, dorrDef, gridOf, housesOf, klarDirekt, roomAt, touch } from './byggnad';
 import { tand } from './brand';
 import { bynsNamn } from './bynamn';
 
@@ -190,7 +190,7 @@ const dorrkartor = new WeakMap<State, { t: number; v: number; k?: Dorrkarta }>()
 function dorrkarta(s: State): Dorrkarta | undefined {
   const m = dorrkartor.get(s), v = s.byggV ?? 0;
   if (m && m.t === s.now && m.v === v) return m.k;
-  const opp = bitsOf(s).filter(b => b.k === 'oppning'), stangd = (b: Bit) => !!dorrDef(b.dorr)?.stanger;
+  const opp = bitsOf(s).filter(b => klarDirekt(b.m)) /* öppningarna */, stangd = (b: Bit) => !!dorrDef(b.dorr)?.stanger;
   let k: Dorrkarta | undefined;
   if (opp.some(stangd)) {
     const rum = gridOf(s).rooms, vid = new Map<number, number[]>(opp.map(b => [b.y * W + b.x, []])), far = new Map<number, number>([[UTE, UTE], ...rum.map((r): [number, number] => [r.id, r.id])]);
