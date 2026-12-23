@@ -2590,7 +2590,7 @@ SCENARIER.amnen = {
     for (let n = 0; n < 2000 && !Array.from({ length: SAMTAL / 5 + 1 }, (_, m) => w.now + m * 5 * SIM.MIN).every(daligt); n++) w.now += SIM.HOUR;
     const ruskigt = daligt(w.now);
     const [e, g] = living(w).filter(x => SIM.ageOf(x, w.now) >= SIM.ALDER.vuxen);
-    for (const x of [e, g]) { x.hunger = SIM.KROPP.hungrig; x.thoughts = []; SIM.tanke(x, 'slogsRovare', w.now, { tid: SIM.DAY }); }
+    for (const x of [e, g]) { x.hunger = SIM.KROPP.hungrig; x.thoughts = []; SIM.tanke(x, 'slogsRovare', w.now, { v: -0.1, tid: SIM.DAY }); }
     const lott = new Map<string, number>(), w0 = w.now;
     for (let m = 0; m < SAMTAL; m++) { w.now = w0 + m * SIM.MIN; SIM.samtalBorjar(); const k = SIM.samtalAmne(w, e, g, 'småprat').k; lott.set(k, (lott.get(k) ?? 0) + 1); }
     const lottText = [...lott].sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ');
