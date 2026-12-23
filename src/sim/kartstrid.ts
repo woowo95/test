@@ -140,7 +140,7 @@ function flyMal(s: State, p: Person) {
   return { fly, ...(andra.length ? { flyAndra: andra } : {}) };
 }
 // ref = striden (KartStrid.id): uppgiften är stridens, också när byns val ger samma handling av ett annat skäl (larmets hjälpare)
-const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act = 'strid') => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why, ref: g.id }; };
+const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act = 'strid') => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why, ref: g.id, dark: !isLight(s.now) }; }; // dark: hjälparens handling följer dygnet (dygn i ACTS), och utan den valde hen om i varje slag på natten
 // handlingen kämpen håller i striden: den som slåss slåss ('strid'), och hjälparen (Kampe.hjalp) har rollen hjälpare som vid ett
 // larm (ROLLACT.hjalpare i roller.ts, steg 16.3.184): hen står bakom vännerna och går inte själv fram
 const stridsAct = (k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : 'strid';
