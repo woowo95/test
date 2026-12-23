@@ -18,7 +18,7 @@ function stenProv(avstGang: number) {
   const p = SIM.living(s).filter(q => !q.gast && SIM.vuxenKan(s, q)).find(q => SIM.ammoVidLarm(s, q)?.sten)!;
   Object.assign(p, SIM.freeNear(s, m.x + 1, m.y)); p.pot.mod = 16;
   p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } };
-  p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now };
+  SIM.taRoll(s, p, 'rovare', 'kampe');
   p.task = undefined; SIM.chooseTask(s, p);
   const tk = p.task as SIM.Task | undefined;
   return { act: tk?.act, hamtar: !!tk?.site && !!tk.hamta?.sten, gang: Math.round(Math.hypot(vid.x - m.x, vid.y - m.y)), hog: Math.round(Math.hypot(hog.x - m.x, hog.y - m.y)) };

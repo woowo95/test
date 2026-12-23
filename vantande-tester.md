@@ -116,3 +116,8 @@ Krav som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-yxprov
 ## Fasens Balans: striderna blev kortare utan känd orsak
 
 - I mätningen med 60 strider gick kämparna ungefär 20 600 steg vid 650c60fd och 7 800 vid 8bc4d397, där grenarna r163-panel och r163-varld slogs ihop, och andelen vändningar steg från 8,1 till 9,1 %. Orsaken är inte utredd. Jämför de två committerna och avgör om de kortare striderna är rätt.
+
+## När grenarna slås ihop: r163-motor och r163-roda
+
+- `EFTER.rovare` i `src/sim/rovare.ts`: den som bara drog sig undan får inget avdrag `gavSig` (borttaget i 16.3.429, och scenariot stridenstrid kräver det). Från 23031373 på r163-roda tas bara den del in som gör att hen inte minns sig som försvarare; den finns redan på r163-motor.
+- Kör sedan `npm run scenario -- flyttnu fylltlager fulltlager stridenstrid dragundan`.

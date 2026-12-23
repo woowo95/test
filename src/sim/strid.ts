@@ -731,7 +731,7 @@ const KANT = 0.3; // så nära en vägg eller planens kant kommer man
 // vatten, och det som händer blir riktigt direkt: såret sätts på personen när slaget träffar (skada svarar om hen dog av det), och
 // den som dör är död (fall). Utan värld (testarenan tills steg 10.1.6, och de äldre striderna) gäller platsens egna hinder
 // blodet (steg 12.1.58): en kämpe som är en person blöder i hälsan (halsa.ts), inte i striden, och trycket på såret gäller personens sår
-export interface StridVarld { ropar?(k: Kampe): void; /* den som drog sig undan ropar på vänner (steg 16.3.184) */ vagg(x: number, y: number): boolean; skada?(k: Kampe, w: Kampe['skador'][number], av: Kampe): boolean; fall?(k: Kampe, h: KampeLage): void; halsaBlod?(k: Kampe): boolean; /* ett träd på punkten, som man går förbi men som tar ett kast, den första som står i vägen mellan a och b utan att vara med i striden, och det kastade v från a som landar på (x, y) efter d rutor (steg 16.3.401) */ trad?(x: number, y: number): boolean; ivagen?(a: Kampe, b: Kampe): Kampe | undefined; landar?(a: Kampe, v: Vapen, x: number, y: number, d: number): 'borta' | 'trasig' | undefined; tryck?(k: Kampe, av?: Kampe): void }
+export interface StridVarld { ropar?(k: Kampe): void; /* den som drog sig undan ropar på vänner (steg 16.3.184) */ hjalparen?(k: Kampe): boolean; /* vågar hjälparen slåss när ingen annan på sidan gör det (steg 16.3.481)? */ vagg(x: number, y: number): boolean; skada?(k: Kampe, w: Kampe['skador'][number], av: Kampe): boolean; fall?(k: Kampe, h: KampeLage): void; halsaBlod?(k: Kampe): boolean; /* ett träd på punkten, som man går förbi men som tar ett kast, den första som står i vägen mellan a och b utan att vara med i striden, och det kastade v från a som landar på (x, y) efter d rutor (steg 16.3.401) */ trad?(x: number, y: number): boolean; ivagen?(a: Kampe, b: Kampe): Kampe | undefined; landar?(a: Kampe, v: Vapen, x: number, y: number, d: number): 'borta' | 'trasig' | undefined; tryck?(k: Kampe, av?: Kampe): void }
 let varld: StridVarld | undefined;
 export function iVarlden<T>(v: StridVarld, f: () => T): T { const forr = varld; varld = v; try { return f(); } finally { varld = forr; } }
 const iVagg = (st: Strid, x: number, y: number) => varld ? varld.vagg(x, y) : !!st.hinder?.some(o => x > o.x - KANT && x < o.x + o.b + KANT && y > o.y - KANT && y < o.y + o.h + KANT);
@@ -1819,7 +1819,10 @@ export function stridSteg(st: Strid) {
   }
   // striden pågår så länge båda sidor har någon som står, tills de som flyr har kommit undan och, om avsikten är att
   // döda, tills de som ligger är döda. Den som jagas släpps inte efter STRID.efterTid (steg 16.3.376)
-  const slass = [0, 1].map(sd => st.kampar.filter(k => k.sida === sd && iStrid(k) && !k.hjalp)), kvar = slass.map(l => l.length > 0); // hjälparna slåss inte (steg 9.5.20)
+  const slass = [0, 1].map(sd => st.kampar.filter(k => k.sida === sd && iStrid(k) && !k.hjalp));
+  // de som hjälparen stod bakom har fallit eller flytt: hen väljer om, och den som vågar slåss i samma strid (steg 16.3.481)
+  for (const sd of [0, 1]) if (!slass[sd].length && slass[1 - sd].length) for (const k of st.kampar) if (k.sida === sd && k.hjalp && iStrid(k) && varld?.hjalparen?.(k)) { k.hjalp = undefined; k.bar = undefined; slass[sd].push(k); }
+  const kvar = slass.map(l => l.length > 0); // hjälparna slåss inte (steg 9.5.20)
   const mots = kvar[0] && kvar[1] && (nadde || slass[0].some(a => slass[1].some(b => nas(st, a, b, a) || nas(st, b, a, b)))); // de som inte når varandra har ingen fiende framför sig (steg 16.3.477)
   const ofardig = st.kampar.some(k => k.lage === 'flykt' || (k.lage === 'nere' && st.kampar.some(o => o.sida !== k.sida && iStrid(o) && !o.hjalp && foljerEfter(st, o, k))));
   if (mots) st.avgjord = undefined; else st.avgjord ??= st.t; // när ena sidan inte längre har någon som slåss
