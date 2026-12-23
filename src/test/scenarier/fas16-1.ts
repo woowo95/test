@@ -2333,6 +2333,7 @@ SCENARIER.utlager = {
     // maten (bär) hämtas varje dag, fröna nästan aldrig
     // det andra i lagret hämtas lika ofta som maten (per hög), så att fröna är det enda som hämtas sällan. Hålls så varje timme
     const slag = SIM.SAK_LIST;
+    s.founded = s.now - SIM.FORRAD.forbrukDygn * SIM.DAY; // byn har levt så länge att den vet vad som hämtas sällan (oftaHamtas)
     const anvand = () => { s.forbruk = { bar: 20, rovfron: 0.01 }; for (const k of slag) if (k !== 'bar' && k !== 'rovfron') s.forbruk[k] = 20 / SIM.rutaOf('bar') * SIM.rutaOf(k); };
     anvand();
     // lagren nära mitten fylls med bär, och fröna får ingen plats
