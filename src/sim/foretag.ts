@@ -400,6 +400,7 @@ saljKrok.salt = (s, ag) => { const ut: Record<string, number> = {}; for (const f
 // väntar på ett dygn (steg 16.3.239 och 16.3.240)
 saljKrok.servera = (s, ag, k) => {
   let har = 0, vill = 0;
+  if (!foretagOf(s).some(f => f.ag === ag)) return { har, vill };
   const vag = paVagAt(s, ag);
   for (const f of foretagOf(s)) if (f.ag === ag) for (const v of f.verk) {
     const V = VERKSAMHETER[v];

@@ -8,7 +8,7 @@
 // Bryggningen (steg 9.6.12–9.6.13): registret BRYGD (vin och öl), bryggkaret som station med satsen i sig
 // (`Station.sats`), `bryggVal` (lägga i, hälla upp, malta), `bryggKlar`, `maltaKlar`, `stepBrygg` (jäsningen) och
 // `olUpptackt`. Scenarierna `vin` och `ol`.
-import { PA_VAG, arbetarAt, mestITjanst } from './tjanst';
+import { PA_VAG, agareFor, arbetarAt, mestITjanst } from './tjanst';
 import { ettAv } from './recept';
 import { balans } from './balans';
 import { SAKER, isFood } from './saker';
@@ -57,15 +57,22 @@ export const BRYGD_LIST = Object.keys(BRYGD) as BrygdId[];
 // av dem när satsen är klar ett annat (steg 16.3.239)
 const agarensKarl = (s: State, v: VatskaId, ag: number) => ledigaFor(s, v).find(t => (t.agare ?? BYN) === ag);
 const karTill = (s: State, sats: { v: VatskaId; ag?: number }) => (sats.ag !== undefined ? agarensKarl(s, sats.v, sats.ag) : undefined) ?? ledigFor(s, sats.v);
-// det som finns och det som behövs av drycken v: byns, eller i arbetet åt ett företag det ägaren har att servera och kunderna det väntar
-const dryckNu = (s: State, p: Person | undefined, v: VatskaId) => { const at = p && arbetarAt(p); if (at === undefined) return { har: vatskaAv(s, v), vill: villHaAv(s, v as Materialslag) }; return saljKrok.servera(s, at, v); };
+// det som finns och det som behövs av drycken v: byns, eller i arbetet åt ett företag det ägaren har att servera och kunderna det
+// väntar. För ägaren själv den av de två där störst del fattas (steg 16.3.440)
+const fattasDel = (d: { har: number; vill: number }) => d.vill > 0 ? Math.min(1, Math.max(0, 1 - d.har / d.vill)) : 0;
+const dryckNu = (s: State, p: Person | undefined, v: VatskaId) => {
+  const kund = p && s.foretag?.length ? saljKrok.servera(s, agareFor(p), v) : { har: 0, vill: 0 };
+  if (p && arbetarAt(p) !== undefined) return kund;
+  const by = { har: vatskaAv(s, v), vill: villHaAv(s, v as Materialslag) };
+  return fattasDel(kund) > fattasDel(by) ? kund : by;
+};
 // satserna i karen är på väg åt den de bryggs åt, och kornet på torkställningarna blir malt (steg 16.3.240)
 PA_VAG.push(s => [
   ...karen(s).flatMap(k => k.sats?.ag !== undefined ? [{ k: k.sats.v, n: k.sats.n, ag: { [k.sats.ag]: 1 } }] : []),
   ...torkarna(s).flatMap(t => (t.tork ?? []).flatMap(q => q.k === MALTKORN && q.ag ? [{ k: 'malt', n: q.n, ag: q.ag }] : [])),
 ]);
 // hur stor del av drycken som fattas, för den p brygger åt (raden brygga i FORBATTRA, val.ts)
-export const dryckBrist = (s: State, p: Person | undefined, v: VatskaId) => { const d = dryckNu(s, p, v); return d.vill > 0 ? Math.min(1, Math.max(0, 1 - d.har / d.vill)) : 0; };
+export const dryckBrist = (s: State, p: Person | undefined, v: VatskaId) => fattasDel(dryckNu(s, p, v));
 export const karen = (s: State) => stationerOf(s).filter(t => t.k === 'bryggkar' && isKlar(t));
 // så många satser av drycken v som p har material till. Det som också är mat (bären) har sitt värde som mat i förrådsmålen (steg
 // 10.2.1): det bryggs bara av när maten räcker över bufferten, så att vinet ärver bristen på mat
@@ -85,7 +92,7 @@ export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): { ac
     if (kar.bran && kar.bran.kvar <= 0 && ledigFor(s, 'sprit')) return { act: 'tappa', kar, v: 'sprit' }; // spriten i brännpannan (steg 10.7.26)
     if (sats?.klar && ledigFor(s, sats.v)) return { act: 'tappa', kar, v: sats.v };
   }
-  // karet brygger den dryck byn har störst brist på mot sitt förrådsmål (steg 10.7.24): öl och svagdricka delar maltet
+  // karet brygger den dryck byn (eller ägarens kunder) har störst brist på mot sitt förrådsmål (steg 10.7.24): öl och svagdricka delar maltet
   const brist = (v: BrygdId) => { const d = dryckNu(s, p, v); return d.vill > 0 ? 1 - d.har / d.vill : 0; };
   const vilka = BRYGD_LIST.filter(v => knows(p, BRYGD[v].tek) && dryckNu(s, p, v).har < dryckNu(s, p, v).vill && harKarl(s, p, v)).sort((a, b) => brist(b) - brist(a)); // så mycket som dricks (steg 10.2.12)
   for (const kar of karen(s)) {

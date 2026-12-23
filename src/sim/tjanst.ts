@@ -1,7 +1,8 @@
 // Arbetet åt en annan (steg 16.3.239, Ekonomi och handel: Företagen, i fliken Människan). Den som är anställd i ett företag gör
 // verksamheternas arbeten (raderna i arbeten, VERKSAMHETER i foretag.ts) åt ägaren: materialet tas av det ägaren äger (getable
 // och takeMaterial i behov.ts), och det hen gör eller bär hem blir ägarens (agareFor, som gain, storeLoad och addTool frågar).
-// Uppgiften minns vem arbetet görs åt (task.at). I valet, innan uppgiften finns, prövas raderna inne i iTjanst (vinnare i val.ts).
+// Uppgiften minns vem arbetet görs åt (task.at): ägaren, också när det är hen själv som arbetar för sina kunder. I valet, innan
+// uppgiften finns, prövas raderna inne i iTjanst (vinnare i val.ts).
 // Filen importerar bara typer, så att lager.ts och behov.ts kan läsa den
 import type { Person, State } from './typer';
 
@@ -18,6 +19,11 @@ export const tjanstNu = (p: Person) => prov?.p === p ? prov.t : undefined;
 export const arbetarAt = (p: Person) => prov?.p === p ? prov.t?.ag : p.task?.at;
 // den som äger det p gör
 export const agareFor = (p: Person) => arbetarAt(p) ?? p.id;
+// så stor del av det p samlar till försäljningen som blir ägarens: allt i arbetet åt ett företag, och för ägaren själv det byn inte
+// delar (delning.ts, steg 16.3.440)
+export const egenDel = (s: State, p: Person) => tjanstNu(p) ? 1 : 1 - (s.delning?.andel ?? 1);
+// f prövad som p:s arbete i sitt eget företag: av det hen själv äger, som den anställda (steg 16.3.440)
+export const iEget = <T>(p: Person, f: () => T): T => iTjanst(p, { ag: p.id, f: -1, namn: '', arbeten: [] }, f);
 // f prövad som p:s eget arbete, och som arbetet på raden åt företaget när raden är ett av dess arbeten: det största
 export const mestITjanst = (s: State, p: Person, rad: string, f: () => number) => { const t = tjanstKrok.av(s, p); return Math.max(f(), t?.arbeten.includes(rad) ? iTjanst(p, t, f) : 0); };
 

@@ -1,4 +1,4 @@
-import { PA_VAG, arbetarAt, mestITjanst } from './tjanst';
+import { PA_VAG, agareFor, arbetarAt, iEget, mestITjanst } from './tjanst';
 import { saljKrok } from './forradsmal';
 import { ELDARBETEN } from './eldarbeten';
 import { eldById, eldForst, eldXY, eldarOf, narmasteEld } from './eld';
@@ -477,13 +477,17 @@ export const saltVill = (s: State, blir: string) => { const rader = saltRader().
 const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0) + kokarNu(s).reduce((n, t) => n + (t.kok!.vatska || t.kok!.syr ? 0 : t.kok!.n), 0);
 const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
 // hur stor del av rätterna som fattas (0 till 1): i arbetet åt en servering mot kunderna den väntar på ett dygn (servera i
-// foretag.ts, med hens rätter i krukorna, steg 16.3.239), annars byns som helhet
-export function serveraBrist(s: State, p: Person): number {
-  const at = arbetarAt(p);
-  if (at === undefined) return ratterBehovs(s) ? 1 : 0;
-  const { har, vill } = RATT_SAKER.map(k => saljKrok.servera(s, at, k)).reduce((a, b) => b.vill > a.vill ? b : a, { har: 0, vill: 0 });
+// foretag.ts, med hens rätter i krukorna, steg 16.3.239), annars byns som helhet. För ägaren själv det största av de två (steg 16.3.440)
+export const serveraBrist = (s: State, p: Person): number => arbetarAt(p) === undefined && ratterBehovs(s) ? 1 : kundBrist(s, p);
+// bristen mot kunderna i serveringen, hos den p arbetar åt eller hos p själv
+export function kundBrist(s: State, p: Person): number {
+  if (!s.foretag?.length) return 0;
+  const ag = agareFor(p), { har, vill } = RATT_SAKER.map(k => saljKrok.servera(s, ag, k)).reduce((a, b) => b.vill > a.vill ? b : a, { har: 0, vill: 0 });
   return vill > 0 ? clamp(1 - har / (vill * KOK.dygn), 0, 1) : 0;
 }
+// p lagar bara åt sina egna kunder: byn har nog av rätter. En rätt är dens som ägde råvarorna, så då lagar hen av sina egna, som den
+// anställda gör (steg 16.3.440)
+export const lagarAtKunder = (s: State, p: Person) => arbetarAt(p) === undefined && !ratterBehovs(s) && kundBrist(s, p) > 0;
 // det som kokar eller syras i krukorna, hänger på ställningarna och gräddas i ugnen är på väg åt dem det är gjort av (steg 16.3.240)
 PA_VAG.push(s => [
   ...kokarNu(s).map(t => ({ k: t.kok!.r, n: t.kok!.n, ag: t.kok!.ag })),
@@ -492,7 +496,7 @@ PA_VAG.push(s => [
 ]);
 // p kan laga mat: kan krukan, elden brinner, en ledig kruka, något att koka, byn har för få rätter och ingen annan lagar mat
 // (utanVatten: skulle laga mat om vattnet fanns, steg 16.3.100)
-export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity) && serveraBrist(s, p) > 0 && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten); };
+export const kanKoka = (s: State, p: Person, utanVatten = false): boolean => { if (lagarAtKunder(s, p)) return iEget(p, () => kanKoka(s, p, utanVatten)); if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity) && serveraBrist(s, p) > 0 && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten); };
 // arbetena vid elden (ELDARBETEN i eld.ts): grillen står vid lägerelden, och krukan står i den närmaste elden som brinner tills
 // rätten kokat (den längsta tiden i krukan, soppan)
 ELDARBETEN.grilla = { eld: s => s.fire, tim: s => grillTid(s) / HOUR };
@@ -760,4 +764,4 @@ import { TILLAGNING, type Tillagning, rattInfo, smakSak, tillagMin } from './rat
 import { receptVattenKrok } from './torst';
 receptVattenKrok.vill.push((s, p) => kanBaka(s, p, true) ? RECEPTVATTEN : 0);
 // soppan och grytan (steg 16.3.100): vattnet till det som skulle kokas om vattnet fanns
-receptVattenKrok.vill.push((s, p) => mestITjanst(s, p, 'koka_mat', () => kanKoka(s, p, true) ? kokRecept(s, p, true)?.vatten ?? 0 : 0)); // också till serveringen hen är anställd i (steg 16.3.239)
+receptVattenKrok.vill.push((s, p) => mestITjanst(s, p, 'koka_mat', () => { const vatten = () => kanKoka(s, p, true) ? kokRecept(s, p, true)?.vatten ?? 0 : 0; return lagarAtKunder(s, p) ? iEget(p, vatten) : vatten(); })); // också till serveringen hen är anställd i (steg 16.3.239), och till ägarens egna kunder

@@ -1,4 +1,4 @@
-import { agareFor, arbetarAt, tjanstNu } from './tjanst';
+import { agareFor, arbetarAt, egenDel, tjanstNu } from './tjanst';
 import { PAB, pabudGanger } from './styre';
 import { arVapen } from './lagervapen';
 import { bestamd, han } from './ord';
@@ -655,17 +655,20 @@ export const bristNu = (s: State, k: string) => {
   if (a.bv !== (s.byggV ?? 0)) { a.bv = s.byggV ?? 0; a.brist = bristAlla(s); } // bv först: slöjdbänkens brist frågar efter bristNu under räkningen (koKrok.vid) och får då den förra
   return a.brist[k] ?? 0;
 };
-// det projektet k gör (redskapen i gruppen, det som tillverkas, materialet det ger): ägarens förrådsmål för affären räknas som en egen brist (steg 15.1.97)
+// det projektet k gör (redskapen i gruppen, det som tillverkas, materialet det ger): det ägarens affär säljer räknas efter det (steg 15.1.97)
 const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? [TILLVERKA[k].ger] : PROJEKT[k].ger ? [PROJEKT[k].ger.k] : []);
-// I arbetet åt ett företag (tjanst.ts, steg 16.3.239) räknas bara det som fattas av ägarens varor,
-// gånger det varan är värd att sälja (inte byns nytta av den, som är noll när byn har nog)
-export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) {
-  const d = PROJEKT[k], tj = p && tjanstNu(p);
-  if (tj) { const ks = projektGer(k); return Math.max(0, ...ks.map(grundvarde)) * (d.antal ?? 1) * foretagBrist(s, tj.ag, ks) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p)); }
-  const e = Math.min(1, (d.egen ? d.egen(s, fam, p) : 0) + (p && s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0));
+// Försäljningen är ett eget tal, samma för ägaren och den anställda (steg 16.3.440): det som fattas av ägarens varor gånger det varan
+// är värd att sälja (inte byns nytta av den, som är noll när byn har nog). I arbetet åt ett företag (tjanst.ts) räknas bara den
+export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) { const d = vardeDelar(s, k, fam, om, p); return d.nytta + d.salj; }
+// värdet i sina två delar: nyttan för byn och familjen, och försäljningen
+function vardeDelar(s: State, k: string, fam: readonly Person[], om: number, p?: Person) {
+  const d = PROJEKT[k], kostnad = Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p)), ks = projektGer(k), brist = p && s.foretag?.length ? foretagBrist(s, agareFor(p), ks) : 0;
+  const salj = brist > 0 ? Math.max(0, ...ks.map(grundvarde)) * (d.antal ?? 1) * brist / kostnad : 0;
+  if (p && tjanstNu(p)) return { nytta: 0, salj };
+  const e = d.egen ? Math.min(1, d.egen(s, fam, p)) : 0;
   // det de andra redan är på väg att göra räknas med (steg 12.1.53)
   const b = om ? Math.max(0, bristNu(s, k) - paVagDel(s, d, p)) : 0;
-  return viktNu(s, d) * (b * om + e) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p));
+  return { nytta: viktNu(s, d) * (b * om + e) / kostnad, salj };
 }
 // kostnaden för p (steg 13.9.8): arbetet räknas i p:s egna timmar, så den skicklige ser mer värde per timme i det hen är bra på
 // Ett påbörjat projekt kostar bara det som är kvar (steg 15.1.218): det som redan lagts ner är gjort, som den fällda stammen
@@ -730,41 +733,43 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
     }
     // det som är på väg räknas i antal, som virket (steg 12.1.220): det som fattas minus ett per jägare som redan är ute, vad hen än
     // jagar efter (den som jagar efter mat bär också hem skinn och ben, steg 16.2.7), och djuret som väntar på slakt
-    if (Math.max(1, at === undefined ? s.projektSaknar?.[m]?.n ?? 0 : foretagSaknar(s, at, m)) - paVagAv(s, p, ka.act, ka.ur, m) < 1) return undefined;
+    if (Math.max(1, at === undefined ? s.projektSaknar?.[m]?.n ?? 0 : 0, foretagSaknar(s, agareFor(p), m)) - paVagAv(s, p, ka.act, ka.ur, m) < 1) return undefined;
   }
   return hamtas(m) ? { sak: m } : undefined;
 }
 // det mest värda projekt p kan göra nu, med uppgiften och värdet (lika värde: registrets ordning). Är det mest värda ett som p
 // kunde göra om ett material som går att hämta inte fattades, kommer det i stället med materialet (sak) och utan uppgift
 // (steg 6.1.17). egen: bara det p och familjen saknar räknas, pyssel för ens egen skull på fritiden (craft i val.ts)
+// salj: det görs mest för försäljningen, så skälet är varorna som tar slut (projektArbete i val.ts, steg 16.3.440)
 export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) {
-  let best: { k: string; varde: number; u?: Uppgift; sak?: string } | undefined;
+  let best: { k: string; varde: number; u?: Uppgift; sak?: string; salj?: true } | undefined;
   const fam = familjOf(s, p.id), om = omtanke(s, p); // p, partnern och de ogifta barnen
   for (const k of PROJEKT_LIST) {
     // kylan dämpar inget (steg B.74): den som fryser värmer sig först genom prioriteringen i valet, och det som skyddar mot
     // kylan väger mer ju kallare det är (kylFaktor)
-    const d = PROJEKT[k], v = (egen ? personVarde(s, k, fam, 0, p) : personVarde(s, k, fam, om, p));
+    const d = PROJEKT[k], { nytta, salj } = vardeDelar(s, k, fam, egen ? 0 : om, p), v = nytta + salj, mest = salj > nytta ? { salj: true as const } : undefined;
     if (v <= 0 || best && v * Math.max(1, STATIONSELD.brinner) <= best.varde) continue; // (en stationseld som brinner kan höja värdet efteråt, eldLockar)
     // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medPlatsMinne)
     const u = medPlatsMinne(() => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
     if (u !== undefined) {
       const vf = v * (u ? eldLockar(s, u.act) : 1); // mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132)
-      if (u && !(best && vf <= best.varde)) best = { k, varde: vf, u };
+      if (u && !(best && vf <= best.varde)) best = { k, varde: vf, u, ...mest };
       continue;
     }
     const m = egen ? undefined : fattas(s, p, k, f), a = m ? arv(s, p, m, f) : undefined;
-    if (a) best = { k, varde: v, ...a };
+    if (a) best = { k, varde: v, ...a, ...mest };
   }
-  // I arbetet åt ett företag också varorna inget projekt ger (steg 16.3.239): de hämtas med arbetet i varans egen rad (arv: skaffa.act i
+  // För försäljningen också varorna inget projekt ger (steg 16.3.239 och 16.3.440): de hämtas med arbetet i varans egen rad (arv: skaffa.act i
   // SAKER och KALLA, letandet bland stenarna). Priset är tiden att skaffa varan (varde.ts), så en timme är värd det som fattas av
-  // målet. Maten och bränslet skaffas på sina rader under Försörjning (egenMat och egenVed i val.ts)
-  const tj = tjanstNu(p);
-  if (tj && !egen) for (const k of foretagVaror(s, tj.ag)) {
+  // målet. För ägaren gånger den del av det hen samlar som inte går till byn (delning.ts). Maten och bränslet skaffas på sina rader
+  // under Försörjning (egenMat och egenVed i val.ts)
+  const ag = agareFor(p), del = egenDel(s, p);
+  if (!egen && del > 0) for (const k of foretagVaror(s, ag)) {
     if (isFood(k) || SAKER[k]?.bransle || PROJEKT_LIST.some(j => projektGer(j).includes(k))) continue;
-    const v = foretagBrist(s, tj.ag, [k]);
+    const v = foretagBrist(s, ag, [k]) * del;
     if (best && v <= best.varde) continue;
     const a = letas(k) ? { sak: k } : arv(s, p, k, f);
-    if (a) best = { k, varde: v, ...a };
+    if (a) best = { k, varde: v, ...a, salj: true };
   }
   return best;
 }
