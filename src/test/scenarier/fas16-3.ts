@@ -11175,7 +11175,11 @@ SCENARIER.vardmod = {
       s.people = med; s.seder.v.fejd = s.seder.v.krig = 0;
       band.forEach((op, i) => { s.rels[SIM.relKey(gomda[i]!.id, b.id)] = { op, chem: 0, rom: 0, talks: 0, flags: 0 }; });
       if (o.ben) for (const p of gomda) p.skador = [{ d: 'benV', k: 'benbrott', g: 1, b: 0 } as SIM.Skada];
+      // gänget kommer från en by utan yxor, och ingen av dem är blodtörstig: med en yxa, eller av den som slår vidare på den som ligger
+      // (STRID.ruser), dör den fallne på några sekunder, innan någon hinner fram
+      for (const r of s.varld!.rader!) r.tek = [];
       const f = rovarGang(s, 2, plats(-4)), rov = SIM.rovarna(s, f); f.sedd = s.now;
+      for (const r of rov) Object.assign(r.pot, { aggression: 8, empati: 12 });
       for (const p of med) p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } };
       // de gömda är lika rädda: modet sätts så att viljan ligger strax under hjälparens gräns, och hjälparens strax över
       const rad = SIM.LARMHOT.rovare!, vilja = (p: SIM.Person) => SIM.rovarVilja(s, p) + rad.plus(s, p);
@@ -11319,6 +11323,7 @@ SCENARIER.hamndstrid = {
       const forsv = Array.from({ length: andra }, () => { const q = ny(m.x, m.y); q.pot.mod = 20; q.pot.uthallighet = q.pot.styrka = 18; return q; });
       s.people = [m, ...forsv];
       const k = SIM.nyGrannby(s, 8, -40); k.styrka = 12; (k.doda ??= []).push({ namn: 'Bror', av: m.id, t: s.now });
+      for (const r of s.varld!.rader!) r.tek = []; // en by utan yxor: provet gäller vad hämnden gör, inte vapnen (med yxor kommer en snabb undan i ungefär 2 av 80 byar, utan i 11 av 80)
       const f = SIM.radKommer(s, k, n, 'hamnd'), vid = SIM.freeNear(s, h.x + h.w / 2 + 12, h.y + h.h / 2);
       SIM.stallUpp(s, f, vid.x, vid.y); f.rast = vid; f.vantat = f.anfaller = true;
       return { s, m, h, k, f, forsv };
@@ -11338,7 +11343,7 @@ SCENARIER.hamndstrid = {
       return { dod: !alive(m), stridInne, slog, sarFore, traffar, flydde, orsak, klar: !!f.klar, glomt: !k.doda?.length, miste: s.stat?.hamnd_miste ?? 0, doda: s.stat?.hamnd_doda ?? 0 };
     };
     const fron = [1, 2, 3, 4, 5, 6];
-    const langsam = fron.map(i => prov(i, 5, 20)), snabb = Array.from({ length: 20 }, (_, i) => prov(i + 1, 20, 4)) /* fler byar: ibland är sällan när någon av anfallarna står ute vid väggen och tänder huset (steg 16.3.378) */, svimmad = prov(1, 10, 10, true);
+    const langsam = fron.map(i => prov(i, 5, 20)), snabb = Array.from({ length: 40 }, (_, i) => prov(i + 1, 20, 4)) /* fler byar: ibland är sällan när någon av anfallarna står ute vid väggen och tänder huset (steg 16.3.378) */, svimmad = prov(1, 10, 10, true);
     const doda = langsam.filter(r => r.dod), undan = snabb.filter(r => !r.dod);
     // sex mot två: den sökte är inte på kartan, och två försvarare står i vägen
     const sex = (() => {
