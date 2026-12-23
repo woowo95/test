@@ -31,6 +31,7 @@ import { betalVarde, bynOver, egnaMatDygn, forsorjer, payable } from './behov';
 import { kunnaFart } from './kunna';
 import { tanke } from './tankar';
 import { ledareOf } from './styre';
+import { skuldFaktor } from './skatt';
 import { vardBehov } from './halsa';
 import { TEK, TEKNIK, canThink, knows, tekSkill } from './teknik';
 
@@ -132,12 +133,16 @@ export function egetVarde(s: State, p: Person) {
   const mal = Math.max(0.1, buffert(s, 'mat') * (FORRADSMAL.mat.egenFull ?? 1));
   return ARBETE * DAGS.eget * (1 + DAGS.nod * clamp(1 - egnaMatDygn(s, p) / mal, 0, 1));
 }
+// det årets lön per timme är värd för p i valet: den del av lönen hen brukar få, och mer för den som är skyldig skatt, eftersom
+// silvret är mer värt för hen (samma faktor som i bytena, BRUK_SILVER i behov.ts, steg 16.3.237). Utan anställning är den 0
+export const lonVarde = (s: State, p: Person) => p.anst ? p.anst.w * (p.lonFick ?? 1) * skuldFaktor(s, p) : 0;
 interface Par { b: LonBud; arb: string; p: Person; varde: number; krav: number }
-// byns och alla andras bud möter arbetarna: den anställning som ger mest över det arbetaren begär görs upp först
+// byns och alla andras bud möter arbetarna: den anställning som ger mest över det arbetaren begär görs upp först. Den som är
+// skyldig skatt begär mindre silver för samma timme, eftersom varje silver är mer värt för hen (steg 16.3.237)
 export function anstallDygn(s: State) {
   for (const p of s.people) p.anst = undefined;
   s.anst = [];
-  const folk = vuxna(s), eget = new Map(folk.map(p => [p, egetVarde(s, p)])), par: Par[] = [];
+  const folk = vuxna(s), eget = new Map(folk.map(p => [p, egetVarde(s, p) / skuldFaktor(s, p)])), par: Par[] = [];
   for (const arb in DAGSVERK) for (const b of DAGSVERK[arb].bud(s)) {
     if (b.tak < 1) continue;
     for (const p of folk) {

@@ -6774,3 +6774,78 @@ SCENARIER.kombination = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.237: den som är skyldig skatt värderar lönen högre
+SCENARIER.lonskuld = {
+  text: 'Steg 16.3.237: skatteskulden gör lönen mer värd, med samma faktor som silvret i bytena. Av två lika arbetare får den med skatteskuld anställningen när byns bud ligger mellan deras krav, och när budet räcker till båda nöjer hen sig med en lägre lön. I valet väger lönen mer för hen: omtanken om byn, om kyrkan och om den hen är anställd hos, vården av den som betalar, och vems hus hen bygger på',
+  kor: () => {
+    const BYN = SIM.BYN;
+    // en by med lönelag och silver, där två vuxna är lika och de andra är för unga för att anställas; tal är lagens lön per timme
+    const lonby = (tal: number, skuld: [number, number]) => {
+      const s = SIM.createState(6, START); utanStartKlader(s); klockan(s);
+      s.stackar = []; SIM.changed(s); s.ting = []; s.foretag = [];
+      medLagar(s, [{ id: 'skatt', t: s.now, straff: 4, av: 0, om: '' }, { id: 'lon', t: s.now, straff: 0, av: 0, om: '', tal: { tim: tal } } as never]);
+      s.budget = { delar: [{ id: 'forradet', vikt: 1 }] };
+      SIM.setAmount(s, 'silver', 60);
+      const [a, b] = vuxna(s) as [SIM.Person, SIM.Person];
+      for (const p of living(s)) if (p !== a && p !== b) p.born = s.now - 5 * SIM.DAY;
+      for (const p of [a, b]) { p.born = s.now - 30 * SIM.DAY; p.partner = p.mother = p.father = undefined; p.verk = undefined; p.lonFick = undefined; }
+      a.skatteskuld = skuld[0] || undefined; b.skatteskuld = skuld[1] || undefined;
+      const krav = [a, b].map(p => SIM.egetVarde(s, p) / SIM.skuldFaktor(s, p));
+      SIM.budgetDygn(s); SIM.anstallDygn(s);
+      return { s, a, b, krav, lon: [a, b].map(p => s.anst!.find(x => x.p === p.id && x.av === BYN)?.lon ?? 0) };
+    };
+    const TAL = 0.5, ingen = lonby(TAL, [0, 0]), forst = lonby(TAL, [1, 0]), sist = lonby(TAL, [0, 1]), bada = lonby(1, [1, 0]), lika = lonby(1, [0, 0]);
+    // samma faktor som i bytena
+    const f = SIM.skuldFaktor(forst.s, forst.a), iByte = SIM.behovAv(forst.s, forst.a, 'silver') / SIM.behovAv(forst.s, forst.b, 'silver');
+
+    // valet: samma lön med och utan skuld
+    const s = SIM.cloneState(testBy(25, b => vuxna(b).length >= 8 && housesOf(b).filter(h => h.klar).length >= 2)); klockan(s);
+    const p = vuxna(s)[0]!, frammande = vuxna(s).filter(q => q !== p && !SIM.familjOf(s, p.id).includes(q)), herre = frammande[0]!, annan = frammande[1]!;
+    for (const q of living(s)) { q.task = undefined; q.anst = undefined; q.skatteskuld = undefined; }
+    for (const q of [herre, annan]) delete s.rels[SIM.relKey(p.id, q.id)];
+    p.lonFick = 0.5;
+    const KYRKA = SIM.kyrkaId(1), stor = 2 * SIM.formogenhetDelar(s, p.id).sum + 100;
+    const med = <T>(av: number | undefined, skuld: number, svar: () => T, arb = 'bygghjalp') => {
+      p.anst = av === undefined ? undefined : { av, arb, mal: herre.id, w: 0.5 }; p.skatteskuld = skuld || undefined;
+      try { return svar(); } finally { p.anst = undefined; p.skatteskuld = undefined; }
+    };
+    const omByn = () => { SIM.omtankeTimme(s); SIM.lonOmtanke(s); return SIM.omtanke(s, p); };
+    // det lönen lägger till utan skuld och med skuld, och det skulden ensam gör utan anställning
+    const tillagg = (av: number, svar: () => number, arb?: string) => { const bas = med(undefined, 0, svar), x = med(av, 0, svar, arb) - bas, y = med(av, stor, svar, arb) - bas; return { x, y, utan: med(undefined, stor, svar) - bas }; };
+    const F = med(BYN, stor, () => SIM.skuldFaktor(s, p));
+    const val: [string, { x: number; y: number; utan: number }][] = [
+      ['omtanken om byn', tillagg(BYN, omByn)],
+      ['omtanken om kyrkan', tillagg(KYRKA, () => SIM.omtankeOm(s, p, KYRKA))],
+      ['omtanken om den hen är anställd hos', tillagg(herre.id, () => SIM.omtankeOm(s, p, herre.id))],
+    ];
+    const vard = tillagg(herre.id, () => SIM.vardRatt(s, p, herre), 'vard');
+    // virket som byns projekt saknar: lönen gör att hen hellre hämtar det
+    s.projektSaknar = { virke: { n: 10, b: 1 } } as never; const virke = tillagg(BYN, () => { omByn(); return SIM.materialVikt(s, p, 'virke', 0); });
+
+    // bygget: två hus med en vägg var att bygga, den ena hos den hen är anställd hos och den andra hos en vän.
+    // Utan skuld bygger hen hellre hos vännen; med skuld väger lönen mer än vänskapen
+    const [h1, h2] = housesOf(s).filter(h => h.klar) as [SIM.Hus, SIM.Hus];
+    for (const h of housesOf(s)) { h.tro = undefined; h.barUt = undefined; h.flyttas = undefined; }
+    h1.ag = herre.id; h2.ag = annan.id; s.rels[SIM.relKey(p.id, annan.id)] = { op: 50 } as never; s.flod = undefined;
+    for (const b of bitsOf(s)) { b.b = 1; b.c = 1; b.forb = undefined; }
+    const vagg = [h1, h2].map(h => bitsOf(s).find(b => b.hus === h.id && b.k === 'vagg' && !SIM.stationerOf(s).some(t => t.x === b.x && t.y === b.y))!);
+    for (const b of vagg) { b.b = 0; b.mat = SIM.MATERIAL[b.m]!.n; const T = SIM.MATERIAL[b.m]!.tek; if (T) p.tek = { ...p.tek, [T]: 1 }; }
+    SIM.touch(s);
+    p.x = (vagg[0]!.x + vagg[1]!.x) / 2; p.y = (vagg[0]!.y + vagg[1]!.y) / 2; // lika långt till båda
+    const bygger = (av: number | undefined, k: number) => med(av, k, () => { const id = SIM.buildJob(s, p)?.bit.id; return id === vagg[0]!.id ? 'arbetsgivaren' : id === vagg[1]!.id ? 'vännen' : 'ingen'; });
+    const hus = [bygger(herre.id, 0), bygger(herre.id, stor), bygger(undefined, stor)];
+    const n2 = (n: number) => n.toFixed(2), nara = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+    return [
+      [`budet ${TAL} silver per timme ligger mellan kraven (${forst.krav.map(n2).join(' med skuld och ')} utan)`, forst.krav[0]! < TAL && TAL < forst.krav[1]! && nara(ingen.krav[0]!, ingen.krav[1]!)],
+      [`den med skatteskuld får anställningen och den andra inte (lön ${forst.lon.join(' och ')}), vem av dem det än är (${sist.lon.join(' och ')})`, forst.lon[0]! > 0 && forst.lon[1] === 0 && sist.lon[0] === 0 && sist.lon[1]! > 0],
+      [`utan skuld tar ingen av dem budet (${ingen.lon.join(' och ')})`, ingen.lon.every(n => n === 0)],
+      [`med ett bud som räcker till båda nöjer sig den med skuld med mindre (${bada.lon.join(' mot ')} silver; utan skuld ${lika.lon.join(' och ')})`, bada.lon[0]! > 0 && bada.lon[0]! < bada.lon[1]! && lika.lon[0] === lika.lon[1] && lika.lon[1] === bada.lon[1]],
+      [`faktorn är den som gör silvret mer värt i bytena (${n2(f)} och ${n2(iByte)})`, f > 1 && nara(f, iByte)],
+      ...val.map(([namn, t]) => [`${namn}: lönen lägger till ${n2(t.x)} utan skuld och ${n2(t.y)} med (${n2(F)} gånger), och skulden ensam inget (${n2(t.utan)})`, t.x > 0 && nara(t.y, t.x * F) && F > 1 && nara(t.utan, 0)] as [string, boolean]),
+      [`vården av den som betalar väger mer med skuld (${n2(vard.x)} mot ${n2(vard.y)})`, vard.x > 0 && vard.y > vard.x && nara(vard.utan, 0)],
+      [`hen vill hellre hämta virket som byns projekt saknar (${n2(virke.x)} mot ${n2(virke.y)})`, virke.x > 0 && virke.y > virke.x],
+      [`lika långt från båda husen bygger hen utan skuld hos ${hus[0]}, med skuld hos ${hus[1]}, och med skuld men utan anställning hos ${hus[2]}`, hus.join() === 'vännen,arbetsgivaren,vännen'],
+    ] as [string, boolean][];
+  },
+};
