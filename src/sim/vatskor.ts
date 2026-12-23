@@ -379,12 +379,14 @@ export function krukSaknas(s: State) {
 // för den som bränner en, eller med dem (n: antalet)
 const slagBrist = (s: State, k: string, klara: boolean) => { let n = 0; for (const b of s.krukBehov ?? []) if (b[2] === k && b[0] > s.now - DAY) n = Math.max(n, b[3]); const d = n - krukorAv(s, k, klara); return d > 0 ? { n: d, del: d / n } : { n: 0, del: 0 }; };
 krukSlagKrok.brist = (s, k, klara) => slagBrist(s, k, klara).del;
-// slaget byn saknar (SLAGVILL i redskap.ts): det som byn har längst kvar till det antal arbetena behövde det senaste dygnet, också med
-// krukorna som torkar och bränns, och annars det som vätskorna byn vill ha i förrådet har för få av
+// slaget byn saknar (SLAGVILL i redskap.ts): det som har störst brist, samma brist som den som formar och den som bränner krukan väger
+// (krukaBrist i kruka.ts, steg 16.3.445), och av två lika det som flest fattas av, eller det som står först i behoven: det äldsta, eller
+// det vars arbete passar i minst antal slag (krukVantas). Krukorna som torkar och bränns räknas med. Annars det som vätskorna byn
+// vill ha i förrådet har för få av
 export function krukSlag(s: State) {
-  const brist: Record<string, number> = {};
-  for (const [, , k] of s.krukBehov ?? []) { const d = slagBrist(s, k, false).n; if (d > 0) brist[k] = d; }
-  return flestAv(brist) ?? vatskeSlag(s);
+  const n: Record<string, number> = {}, del: Record<string, number> = {};
+  for (const [, , k] of s.krukBehov ?? []) { const d = slagBrist(s, k, false); if (d.n > 0) { n[k] = d.n; del[k] = d.del; } }
+  return Object.keys(n).sort((a, b) => del[b] - del[a] || n[b] - n[a])[0] ?? vatskeSlag(s);
 }
 // ---------- osten (steg 12.4.7) ----------
 // mjölken som annars skulle surna: den del av en vätska med hållbarhet som stått mer än OSTEN.surnar av sin tid
