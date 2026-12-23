@@ -11,7 +11,7 @@
 // 3.9.5): registret `AMNEN` (prio, namn, symbol). Det som delas i ett samtal anmäls med `delade(ämne, symbol, om)` där
 // det händer (`tell` och lärandet i minne.ts, `beratta` i rykten.ts, `teach` i teknik.ts, `delaVarsel` i motgang.ts,
 // `berattaBrist` i naring.ts); `converse` (samtal.ts) nollställer med `samtalBorjar` före `share`, och `samtalAmne`
-// väljer det med högst prio, annars något som passar läget (en död nyss, vädret, maten, yrket, barnen) med hash, och
+// väljer det med högst prio, annars lottas ett som passar läget (en död nyss, vädret, maten, yrket, barnen) med hash, vägt efter prio, och
 // sparar `p.prat` hos båda. Scenariot `amnen` Relationerna utförligt (steg 3.9.6): `relationText` berättar vad en person
 // tycker om en annan och varför; det två varit med om sparas i `Rel.minns` med `minnsRel` och `minnsGava`
 // (relationer.ts), som bara rör en relation som redan finns (att skapa en drar ur slumpen). En ny del är en rad i
@@ -116,6 +116,9 @@ export const BERATT = balans('beratt', {
   bildHandelse: 2, // ett intryck med en händelse bakom väger så här mycket mer som motiv, så att bilden helst visar en händelse (steg 10.7.1)
   dimma: 0.5, // dimman räknas från den här tätheten
   // samtalens ämnen (steg 3.9.5)
+  // lotten bland ämnena som passar läget väger efter ämnets prio i AMNEN: prio upphöjt till amnePot, plus amneMin (steg 16.3.281)
+  amnePot: 2.5, // högre: det farliga och det nya tränger undan vardagen mer
+  amneMin: 50, // så att också vardagen, med prio 0, kommer upp ibland
   dodDygn: 2, // man pratar om den som dog för högst så här många dygn sedan
   jarnDygn: 1, // man pratar om järnet, offret i myren och kolningen så här många dygn efter man var med (steg 15.2.1)
   kallt: -5, // ... om kylan från den här temperaturen (°C) och neråt
@@ -4076,8 +4079,8 @@ export function sakBerattelse(s: State, t: { id: number; k: string; q?: number; 
 
 // ---------- samtalens ämnen (steg 3.9.5) ----------
 // Vad ett samtal handlade om: det som delades i samtalet (en motgång som kommer, en farlig plats, ett rykte, en teknik,
-// något man kan, en plats, det man längtar efter), annars något som passar läget (en död nyss, vädret, maten, arbetet,
-// barnen). Det som delas anmäls med delade() där det händer (minne.ts, rykten.ts, teknik.ts, motgang.ts, naring.ts), och
+// något man kan, en plats, det man längtar efter), annars lottas det bland det som passar läget (det man nyss varit med om,
+// en död nyss, vädret, maten, arbetet, barnen, vardagen), och lotten väger efter ämnets prio. Det som delas anmäls med delade() där det händer (minne.ts, rykten.ts, teknik.ts, motgang.ts, naring.ts), och
 // det med högst prio blir ämnet. ikon: symbolen i pratbubblan när den inte kommer från det som delades (platsens,
 // teknikens eller intryckets egen bild). Texten i personrutan är mallen p_<ämne> ovan. Ämnet väljs utan spelets slump
 export interface AmneDef { prio: number; namn: string; ikon?: string }
@@ -4157,7 +4160,9 @@ export function samtalAmne(s: State, a: Person, b: Person, kind: string) {
     if (a.tag && a.tag !== 'Dagdrivare') { const tg = TAGS.find(g => g.tag === a.tag), sl = tg?.acts.map(k => ACTS[k].slag).find(k => k); val.push({ k: 'arbete', i: sl && slagIkon(sl), o: a.tag.toLowerCase() }); }
     if (s.people.some(c => alive(c) && (c.mother === a.id || c.father === a.id) && ageOf(c, s.now) < ALDER.vuxen)) val.push({ k: 'barn' });
     for (const [k, nyss] of NYSS) { const o = nyss(s, a) ?? nyss(s, b); if (o !== undefined) val.push({ k, ...(o ? { o } : {}) }); } // det någon av dem nyss varit med om (steg 12.1.136)
-    x = val[Math.floor(hash(s.seed, a.id * 997 + b.id, Math.round(s.now / MIN)) * val.length)];
+    const vikt = val.map(y => AMNEN[y.k].prio ** BERATT.amnePot + BERATT.amneMin); // lotten väger efter ämnets prio (steg 16.3.281)
+    let kvar = hash(s.seed, a.id * 997 + b.id, Math.round(s.now / MIN)) * vikt.reduce((n, w) => n + w, 0);
+    x = val.find((_, j) => (kvar -= vikt[j]) < 0) ?? val[val.length - 1];
   }
   const i = x.i ?? AMNEN[x.k].ikon;
   a.prat = { m: b.id, k: x.k, t: s.now, fr: a.id, ...(i ? { i } : {}), ...(x.o ? { o: x.o } : {}), ...(x.u ? { u: 1 as const } : {}) }; // a talar: delar, lär ut, tröstar

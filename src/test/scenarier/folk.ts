@@ -2562,7 +2562,7 @@ SCENARIER.masterverk = {
 
 SCENARIER.amnen = {
   lang: true,
-  text: 'Steg 3.9.5: ett samtal handlar om det som delades i det (en motgång som kommer, en farlig plats, ett rykte, en teknik, en plats, det man längtar efter), annars om något som passar läget (en död nyss, vädret, maten, arbetet, barnen). Ämnet sparas hos båda, personrutan berättar om det senaste samtalet (mallarna p_* i BERATTELSER), och ämnets symbol står i pratbubblan',
+  text: 'Steg 3.9.5: ett samtal handlar om det som delades i det (en motgång som kommer, en farlig plats, ett rykte, en teknik, en plats, det man längtar efter), annars om något som passar läget (en död nyss, vädret, maten, arbetet, barnen), lottat efter ämnets prioritet (steg 16.3.281). Ämnet sparas hos båda, personrutan berättar om det senaste samtalet (mallarna p_* i BERATTELSER), och ämnets symbol står i pratbubblan',
   kor: () => {
     const hel = (x: string) => !/[{}]|undefined|  | \.|^\s*$/.test(x) && /[.!"]$/.test(x);
     // ett gräl handlar om grälet, och det som delas blir ämnet
@@ -2583,6 +2583,17 @@ SCENARIER.amnen = {
       for (let m = 0; m < 20; m++) { u.now += SIM.MIN; SIM.samtalBorjar(); SIM.samtalAmne(u, c, d, 'småprat'); if (c.prat) sett.add(c.prat.k); }
       return [amne, [...sett].join(' ')] as const;
     });
+    // lotten väger efter ämnets prio (steg 16.3.281): två som nyss slogs mot rövare, är hungriga och har dåligt väder pratar
+    // mest om striden, men ibland om vädret
+    const w = createState(5, START), SAMTAL = 400, daligt = (t: number) => { const v = SIM.vaderNu(w, t); return v.sno || v.lage === 'regn'; };
+    // (vädret kommer ur byns frö: gå fram till första gången det regnar eller snöar under alla samtalen)
+    for (let n = 0; n < 2000 && !Array.from({ length: SAMTAL / 5 + 1 }, (_, m) => w.now + m * 5 * SIM.MIN).every(daligt); n++) w.now += SIM.HOUR;
+    const ruskigt = daligt(w.now);
+    const [e, g] = living(w).filter(x => SIM.ageOf(x, w.now) >= SIM.ALDER.vuxen);
+    for (const x of [e, g]) { x.hunger = SIM.KROPP.hungrig; x.thoughts = []; SIM.tanke(x, 'slogsRovare', w.now, { tid: SIM.DAY }); }
+    const lott = new Map<string, number>(), w0 = w.now;
+    for (let m = 0; m < SAMTAL; m++) { w.now = w0 + m * SIM.MIN; SIM.samtalBorjar(); const k = SIM.samtalAmne(w, e, g, 'småprat').k; lott.set(k, (lott.get(k) ?? 0) + 1); }
+    const lottText = [...lott].sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ');
     // den som tröstar står som den som tröstar också i den tröstades personruta (kodgenomgången 3.10.25)
     SIM.samtalBorjar(); SIM.samtalAmne(t, a, b, 'tröst');
     const trostA = SIM.pratText(t, a), trostB = SIM.pratText(t, b);
@@ -2593,6 +2604,8 @@ SCENARIER.amnen = {
     const texter = [...sett.values()];
     return [
       ...nyss.map(([amne, k]) => [`${amne === 'tro' ? 'den som nyss sett en syn' : amne === 'strid' ? 'den som skäms över byns baner' : 'den som förlorat sitt ämbete'} pratar om ${amne} (${k})`, k.split(' ').includes(amne)] as [string, boolean]),
+      [`de som nyss slogs mot rövare pratar om striden i mer än hälften av ${SAMTAL} samtal (${lottText})`, (lott.get('strid') ?? 0) > SAMTAL / 2],
+      ['... och ibland om vädret, som är dåligt hela tiden, maten och vardagen', ruskigt && ['vader', 'mat', 'vardag'].every(k => (lott.get(k) ?? 0) > 0)],
       [`ett gräl handlar om grälet, hos båda (${text})`, gral === 'gral' && gralB === 'gral'],
       [`det som delades med högst prio blir ämnet (ett rykte före en plats)`, delat === 'rykte' && text.includes('Ask') && hel(text)],
       [`den som tröstade är densamma i bådas personruta (${trostA} / ${trostB})`, trostA === trostB && trostA.indexOf(a.name) < trostA.indexOf(b.name) && trostA.indexOf(a.name) >= 0],
