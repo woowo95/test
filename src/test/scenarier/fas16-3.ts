@@ -13062,3 +13062,151 @@ SCENARIER.djurethalls = {
     return ut;
   },
 };
+
+// steg 16.3.450: det som ligger i en station är klart och uttaget innan den flyttas (SATSER)
+SCENARIER.satsikvar = {
+  lang: true,
+  text: 'Steg 16.3.450: ingen plockar isär eller bär bort en station som någon använder eller som har något i sig. För varje station som kan ha en sats byggs ett hus ut över platsen medan satsen ligger i den. Byn lever sedan som vanligt: stationen står kvar tills satsen är klar och uttagen, ingen ny läggs i, sedan plockas den isär eller bärs undan och huset byggs klart, och det satsen ger finns i byn. En tom station där någon arbetar väntar tills hen är klar, och den som kom för att flytta den låter den stå om något lagts i. En station som försvinner i en tornado eller i testläget lämnar det som låg i den på marken, i hela saker, och en som brinner upp bara det som inte brinner; ingen bränning blir kvar.',
+  kor: () => {
+    const ut: [string, boolean][] = [], { MIN, DAY } = SIM;
+    const TEK = ['kolmila', 'blasterugn', 'bakugn', 'bryggkar', 'sprit', 'kokgrop', 'tork', 'rokeri', 'smedja', 'ortkok', 'yxa', 'kruka'];
+    type Rad = { namn: string; k: string; lagg: (s: SIM.State, t: SIM.Station) => void; ger?: [string, number]; ny?: (s: SIM.State, p: SIM.Person, t: SIM.Station) => boolean; mark: Record<string, number>; efter: Record<string, number>; med?: string[] };
+    const branna = (b: string) => (s: SIM.State, t: SIM.Station) => { const d = SIM.BRANNINGAR[b]!; (s.branningar ??= []).push({ st: t.id, b, t0: s.now - (d.tim - 1.5) * HOUR, slut: s.now + 1.5 * HOUR, sedd: 7 }); };
+    const eld = (n: number) => ({ ved: n, lit: 1 as const });
+    const RADER: Rad[] = [
+      { namn: 'kolmilan', k: 'kolmila', lagg: branna('kolmila'), ger: ['brant_kol', 10], ny: (s, p, t) => SIM.laddbar(s, p, 'kolmila') === t, mark: { ved: 20 }, efter: { kol: 10 } },
+      { namn: 'blästerugnen', k: 'blasterugn', lagg: branna('blasterugn'), ger: ['brant_jarn', 6], ny: (s, p, t) => SIM.laddbar(s, p, 'blasterugn') === t, mark: { malm: 8, kol: 10 }, efter: { jarn: 6 } },
+      { namn: 'bryggkaret', k: 'bryggkar', lagg: (_s, t) => { t.sats = { v: 'vin', n: 5, jas: 3 * DAY - 1.5 * HOUR, dygn: 3 }; }, ger: ['tappat_vin', 5], ny: (s, p, t) => { s.people = [p]; SIM.setAmount(s, 'bar', 80); const b = SIM.bryggVal(s, p); return b?.act === 'brygga' && b.kar === t; }, mark: { bar: 10 }, efter: {} },
+      { namn: 'brännpannan', k: 'bryggkar', med: ['brannpanna'], lagg: (_s, t) => { t.bran = { n: 1, kvar: 20 * MIN }; t.eld = eld(0.2); }, ger: ['sprit', 1], mark: {}, efter: {} }, // elden räcker inte: den tänds igen för det som är i
+      { namn: 'bakugnen', k: 'bakugn', lagg: (_s, t) => { t.deg = { n: 4, kvar: 25 * MIN, ag: {} }; t.eld = eld(1); }, ger: ['bakat', 4], ny: (s, _p, t) => SIM.bakugnen(s) === t, mark: { mjol: 4 }, efter: { brod: 4 } },
+      { namn: 'kokgropen', k: 'kokgrop', lagg: (_s, t) => { t.grop = { r: SIM.rattId('kott', 'grop', 'fest'), n: 12, kvar: 30 * MIN, ag: {}, av: ['kott', 'rotter', 'bar', 'rolleka'] }; }, ger: ['ratter', 12], ny: (s, _p, t) => SIM.tomGrop(s) === t, mark: { kott: 6, rotter: 6, bar: 6, rolleka: 3 }, efter: { [SIM.rattId('kott', 'grop', 'fest')]: 12 } },
+      { namn: 'torkställningen', k: 'tork', lagg: (s, t) => { t.tork = [{ k: 'fisk', n: 6, t: s.now - SIM.TORK.dygn * DAY + 1.5 * HOUR, ag: {} }]; }, ger: ['torkat', 6], ny: (s, _p, t) => { t.tork = []; SIM.setAmount(s, 'fisk', 200); return !!SIM.torkHamtas(s, { act: 'torka', phase: 'do', tx: t.x, ty: t.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task); }, mark: { fisk: 6 }, efter: { torrfisk: 6 } },
+      { namn: 'rökeriet', k: 'rokeri', lagg: (s, t) => { t.tork = [{ k: 'fisk', n: 6, t: s.now, rok: SIM.ROK.dygn * DAY - 4 * HOUR, ag: {} }]; t.eld = eld(0.25); }, ger: ['rokt', 6], ny: (s, _p, t) => { t.tork = []; SIM.setAmount(s, 'fisk', 200); return !!SIM.torkHamtas(s, { act: 'roka', phase: 'do', tx: t.x, ty: t.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task, 'rokeri'); }, mark: { fisk: 6 }, efter: { rokfisk: 6 } }, // elden slocknar innan fisken är rökt
+      { namn: 'smedjans ässja', k: 'smedja', lagg: (_s, t) => { t.eld = eld(3); }, ny: (s, p, t) => SIM.eldKan(s, p, t), mark: {}, efter: {} },
+      { namn: 'örtkökets eld', k: 'ortkok', lagg: (_s, t) => { t.eld = eld(2); }, ny: (s, p, t) => SIM.eldKan(s, p, t), mark: {}, efter: {} },
+    ];
+    // en by med ett färdigt hus som byggs ut åt öster, och stationen r ute på rutorna där den nya delen ska stå
+    const by = (r: Rad) => {
+      for (const fro of [5, 1, 3, 4, 6, 7, 8]) {
+        const s = SIM.createState(fro, START); klockan(s, 8); medHus(s); s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+        for (const t of SIM.stationerOf(s)) { t.flytt = undefined; t.isar = undefined; }
+        const h = housesOf(s).find(q => q.klar)!, { w, h: hj } = SIM.storlekAv({ k: r.k } as SIM.Station), x = h.x + h.w, y = h.y + 1;
+        const f = SIM.BYGGATGARDER.byggaUt.foresla(s, { fn: SIM.fnId(h) as SIM.Fn, a: { v: 1, plats: 0, hus: h.id }, sc: 0 }, () => true).find(q => q.x === h.x && q.y === h.y && q.w > h.w && q.h === h.h);
+        let fritt = !!f; for (let j = 0; j <= hj; j++) for (let i = 0; i < w; i++) fritt &&= SIM.ledig(s, x + i, y + j) && !SIM.bitAt(s, x + i, y + j);
+        if (!f || !fritt) continue;
+        const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: r.k, x, y, kvar: 0, ...(r.med ? { med: r.med } : {}) };
+        (s.stationer ??= []).push(t); SIM.touch(s);
+        for (const q of living(s)) for (const k of TEK) (q.tek ??= {})[k] = 1;
+        setMat(s, { bar: 100, kott: 10, rotter: 10 }); setItems(s, { malm: 10, kol: 20, mjol: 10, rolleka: 5, grenar: 25, torrgras: 20, flinta: 5, virke: 40 }); SIM.setAmount(s, 'ved', 40);
+        for (let i = 0; i < 3; i++) nyInvanare(s, i % 2 ? 'k' : 'm', 26);
+        for (const k of ['lerkruka_stor', 'lerkruka_stor', 'lerkruka_liten', 'lerkruka_liten', 'yxa']) SIM.addTool(s, k, living(s)[0]!).hos = undefined;
+        medVatten(s, 10);
+        return { s, t, h, f, p: vuxna(s)[0]! };
+      }
+      return undefined;
+    };
+    for (const r of RADER) {
+      if (process.env.RADNR === 'x') break; if (process.env.RADNR && RADER[+process.env.RADNR] !== r) continue; // TMP
+      const b = by(r); if (!b) { ut.push([`${r.namn}: en by med plats`, false]); continue; }
+      const { s, t, h, f, p } = b, stat = () => r.ger ? s.stat?.[r.ger[0]] ?? 0 : 0;
+      // en tom station går att lägga i, men inte när den ska bort
+      let nyFore = true, nyEfter = false;
+      if (r.ny) { const c = SIM.cloneState(s), ct = SIM.stationById(c, t.id)!, cp = SIM.byId(c, p.id)!; 
+        setMat(c, { bar: 20, kott: 6, rotter: 6 }); SIM.setStock(c, { virke: 0, grenar: 0, torrgras: 0, flinta: 0 }); SIM.setStock(c, { ved: 20, malm: 8, kol: 10, mjol: 4, rolleka: 5 }); // lagret är litet: bara det satserna görs av
+        nyFore = r.ny(c, cp, ct); ct.isar = 'vagen'; nyEfter = r.ny(c, cp, ct); }
+      r.lagg(s, t); const fore = stat();
+      SIM.byggUt(s, f, p, false);
+      const mal = SIM.skaBort(t), t0 = s.now;
+      let tomt = Infinity, borta = Infinity, medSats = false, nyI = false, klart = Infinity, inteFlytt = true;
+      korTills(s, () => klart < Infinity, 10 * 24 * 3600, () => {
+        const star = SIM.stationerOf(s).includes(t), har = SIM.harSats(s, t);
+        if (star && har && (SIM.flyttJobb(s, p)?.t === t)) inteFlytt = false;
+        if (tomt === Infinity && !har) { tomt = s.now; if (!star) medSats = true; }
+        else if (tomt < Infinity && har) nyI = true;
+        if (borta === Infinity && (t.x < f.x || t.x >= f.x + f.w || t.y < f.y || t.y >= f.y + f.h || !star)) { borta = s.now; if (har) medSats = true; }
+        if (borta < Infinity && !h.ut) klart = s.now;
+        if (process.env.RADNR && Math.floor((s.now-t0)/HOUR/4) !== ((globalThis as any).TT ?? -1)) { (globalThis as any).TT = Math.floor((s.now-t0)/HOUR/4); console.error(r.namn, ((s.now-t0)/HOUR).toFixed(0), 'har', har, 'star', star, 'isar', t.isar, !!t.flytt, 'eld', JSON.stringify(t.eld), JSON.stringify(t.sats ?? t.bran ?? t.deg ?? t.grop ?? t.tork), 'folk', living(s).length, 'bitar kvar', SIM.bitsOf(s).filter(q=>q.hus===h.id&&q.b<1).length, 'virke', SIM.amountOf(s,'virke'), JSON.stringify(living(s).map(q=>q.task?.act))); } // TMP
+      });
+      const tim = (x: number) => x === Infinity ? 'aldrig' : `${((x - t0) / HOUR).toFixed(1)} h`, gav = stat() - fore;
+      ut.push([`${r.namn}: tom efter ${tim(tomt)}, borta efter ${tim(borta)}, huset klart efter ${tim(klart)}${r.ger ? `, satsen gav ${+gav.toFixed(3)} av ${r.ger[1]} (${r.ger[0]})` : ''}${r.ny ? `; en ny sats går att lägga i före (${nyFore ? 'ja' : 'nej'}) men inte när den ska bort (${nyEfter ? 'ja' : 'nej'})` : ''}`,
+        mal && inteFlytt && !medSats && !nyI && nyFore && !nyEfter && tomt < borta && klart < Infinity && (!r.ger || gav > r.ger[1] - 1e-6)]);
+    }
+    // stationen försvinner med satsen i sig: det som låg i den ligger på marken i hela saker, och bara där. Allt annat som ligger ute tas bort först
+    const klara = (s: SIM.State, t: SIM.Station) => { const b = SIM.branningI(s, t); if (b) b.slut = s.now; if (t.sats) t.sats.klar = 1; if (t.bran) t.bran.kvar = 0; if (t.deg) t.deg.kvar = 0; if (t.grop) t.grop.kvar = 0; for (const q of t.tork ?? []) { q.t = s.now - 9 * DAY; q.rok = 9 * DAY; } };
+    const ligger = (s: SIM.State) => { const m: Record<string, number> = {}; for (const a of s.stackar ?? []) if (a.n > 0) m[a.k] = (m[a.k] ?? 0) + a.n; return m; };
+    const lika = (a: Record<string, number>, b: Record<string, number>) => Object.keys({ ...a, ...b }).every(k => (a[k] ?? 0) === (b[k] ?? 0));
+    const ord = (m: Record<string, number>) => Object.entries(m).map(([k, n]) => `${n} ${SIM.SAKER[k]?.namn.toLowerCase() ?? k}`).join(', ') || 'inget';
+    const fel: string[] = [], tornadofel: string[] = []; let tornador = 0, bredvid = true;
+    for (const r of RADER) {
+      const b = by(r); if (!b) continue;
+      const prov = (klar: boolean, bort: (s: SIM.State, t: SIM.Station) => void) => {
+        const s = SIM.cloneState(b.s), t = SIM.stationById(s, b.t.id)!; r.lagg(s, t); if (klar) klara(s, t);
+        s.stackar = []; SIM.changed(s); bort(s, t);
+        const kvar = SIM.stationerOf(s).includes(t), at = SIM.vidStation(t);
+        if ((s.stackar ?? []).some(a => a.n > 0 && Math.hypot(a.x + 0.5 - at.x, a.y + 0.5 - at.y) > 6)) bredvid = false;
+        return { s, ute: ligger(s), ok: !kvar && !(s.branningar ?? []).length && !SIM.harSats(s, t) };
+      };
+      for (const klar of [false, true]) {
+        const vill = klar ? r.efter : r.mark, x = prov(klar, SIM.taBortStation), brann = prov(klar, (s, t) => SIM.taBort(s, t, true));
+        if (!x.ok || !lika(x.ute, vill)) fel.push(`${r.namn}${klar ? ' (klar)' : ''}: ${ord(x.ute)} i stället för ${ord(vill)}`);
+        const villB = Object.fromEntries(Object.entries(vill).filter(([k]) => SIM.SAKER[k]?.brinnerInte));
+        if (!brann.ok || !lika(brann.ute, villB)) fel.push(`${r.namn}${klar ? ' (klar)' : ''} brann: ${ord(brann.ute)} i stället för ${ord(villB)}`);
+      }
+      // en liten tornado drar förbi en ruta öster om stationen: den första av tio som tar den. Det som inte gick sönder i vinden finns kvar
+      const naraNu: boolean = bredvid; let tog = false;
+      for (let n = 0; n < 10 && !tog; n++) {
+        let sonder = 0;
+        const x = prov(false, (s, t) => {
+          const tx = t.x + SIM.storlekAv(t).w + 1.5, fore = s.stat?.['tornado sonder'] ?? 0;
+          s.now += n * HOUR; s.tornado = { start: s.now, fran: s.now, till: s.now + 10 * MIN, bana: [tx, t.y - 8, tx, t.y + 8], L: 16, u: 0, trad: 0, vagg: 0, lyft: 0, sonder: 0, skadade: 0, storlek: 'liten', test: true } as unknown as SIM.Tornado;
+          s.people = []; const b = SIM.branningI(s, t); if (b) b.slut = s.now + HOUR; for (const q of t.tork ?? []) q.t = s.now;
+          s.now += 10 * MIN; SIM.tornadoSteg(s); sonder = (s.stat?.['tornado sonder'] ?? 0) - fore;
+        });
+        if (!x.ok) continue;
+        tog = true; tornador++;
+        const sum = Object.values(x.ute).reduce((a, q) => a + q, 0), alla = Object.values(r.mark).reduce((a, q) => a + q, 0);
+        if (sum + sonder !== alla || alla > 0 && !sum || Object.keys(x.ute).some(k => !(k in r.mark))) tornadofel.push(`${r.namn}: ${ord(x.ute)} kvar och ${sonder} trasiga av ${ord(r.mark)}`);
+      }
+      bredvid = naraNu;
+    }
+    ut.push([`tas stationen bort i testläget eller brinner den upp ligger det som låg i den bredvid, i hela saker och bara det som inte brinner efter en brand, och ingen bränning blir kvar${fel.length ? ` (${fel.join('; ')})` : ''}`, !fel.length && bredvid]);
+    ut.push([`en tornado som tar stationen lämnar det som låg i den på marken, utom det vinden slår sönder (${tornador} av ${RADER.length} stationer togs${tornadofel.length ? `; ${tornadofel.join('; ')}` : ''})`, tornador === RADER.length && !tornadofel.length]);
+    // en tom station: någon arbetar vid den, och något läggs i medan den plockas isär eller lyfts
+    {
+      const { s, t, f, p } = by(RADER[0])!, q = vuxna(s)[1]!, at = SIM.vidStation(t);
+      SIM.byggUt(s, f, p, false);
+      const jobb = () => SIM.flyttJobb(s, p)?.t === t, vidStat = (x: SIM.Person, act: SIM.Act) => { x.x = at.x; x.y = at.y; return x.task = { act, phase: 'do', tx: at.x, ty: at.y, until: s.now, carry: 0, why: '', ref: t.id } as SIM.Task; };
+      for (const x of living(s)) x.task = undefined;
+      const fore = jobb(); vidStat(q, 'kola'); const under = jobb();
+      SIM.isarKlar(s, p, vidStat(p, 'taIsar')); const star1 = SIM.stationerOf(s).includes(t);
+      q.task = undefined; const efter = jobb();
+      RADER[0].lagg(s, t); SIM.isarKlar(s, p, vidStat(p, 'taIsar')); const star2 = SIM.stationerOf(s).includes(t) && !!SIM.branningI(s, t);
+      s.branningar = undefined; SIM.isarKlar(s, p, vidStat(p, 'taIsar')); const borta = !SIM.stationerOf(s).includes(t);
+      ut.push([`en tom kolmila där någon arbetar väntar (${fore ? 'går att ta före' : 'går inte att ta före'}, ${under ? 'tas' : 'tas inte'} under arbetet, ${efter ? 'går att ta efter' : 'går inte att ta efter'})`, fore && !under && efter]);
+      ut.push([`den som plockar isär den låter den stå om någon arbetar där (${star1 ? 'står' : 'borta'}) eller något lagts i (${star2 ? 'står med bränningen i' : 'borta'}), och tar den när den är tom (${borta ? 'borta' : 'står'})`, star1 && star2 && borta]);
+    }
+    {
+      const { s, t, p } = by({ namn: 'fyrfatet', k: 'fyrfat', lagg: () => undefined, mark: {}, efter: {} })!; for (const x of living(s)) x.task = undefined;
+      const def = SIM.stationDef('fyrfat')! as { vikt?: number }, vikt = def.vikt; def.vikt = 10; // ingen station med en sats är i dag lätt nog att bära: här väger fatet tio kilo
+      const mal = SIM.freeNear(s, t.x + 6, t.y + 0.5), at = SIM.vidStation(t); p.x = at.x; p.y = at.y;
+      SIM.stationMal(s, t, { x: Math.floor(mal.x), y: Math.floor(mal.y) }, 'rum');
+      const bars = !!t.flytt, lyft = () => { p.task = { act: 'baraStation', phase: 'do', tx: at.x, ty: at.y, until: s.now, carry: 0, why: '', ref: t.id } as SIM.Task; SIM.baraKlar(s, p, p.task); return p.task?.station === t; };
+      t.eld = eld(1); const jobb = SIM.flyttJobb(s, p)?.t === t, brinner = lyft(); t.eld = undefined; const slocknat = lyft(); def.vikt = vikt;
+      ut.push([`ett fyrfat som ska bäras lyfts inte medan kolet glöder i det (${jobb || brinner ? 'lyfts' : 'står'}) men när det slocknat (${slocknat ? 'lyfts' : 'står'})`, bars && !jobb && !brinner && slocknat]);
+    }
+    // en station i flera delar, där bara den första delen står på husets rutor: den delen rivs när stationen är tom, men inte medan elden brinner i den
+    {
+      const delar = (brinner: boolean) => {
+        const { s, t, f, p } = by(RADER.find(r => r.k === 'ortkok')!)!, rad = SIM.delarIRad('ortkok', t.x, t.y)!, g = SIM.groundOf(s);
+        t.delar = rad.map((q, i) => ({ ...q, x: i ? f.x + f.w + (i - 1) * 2 : f.x + f.w - 1, y: t.y }));
+        for (const q of SIM.delarAv(t)) for (let y = q.y - 2; y < q.y + q.h + 2; y++) for (let x = q.x; x < q.x + q.w + 2; x++) g.trees[y * SIM.W + x] = 0;
+        SIM.touch(s); if (brinner) t.eld = eld(1);
+        SIM.byggUt(s, f, p, false);
+        return { rivna: t.delar!.filter(q => (q.kvar ?? 0) > 0).length, mal: SIM.skaBort(t), eld: !!t.eld?.lit };
+      };
+      const tom = delar(false), varm = delar(true);
+      ut.push([`örtköket där bara en del är i vägen: tomt rivs den delen (${tom.rivna}), men med elden tänd rivs ingen (${varm.rivna}) och hela stationen får målet i stället (${varm.mal ? 'ja' : 'nej'})`, tom.rivna === 1 && !tom.mal && varm.rivna === 0 && varm.mal && varm.eld]);
+    }
+    return ut;
+  },
+};

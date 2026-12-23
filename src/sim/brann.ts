@@ -123,8 +123,9 @@ export function laddbar(s: State, p: Person, b: string) {
   if (!d || ageOf(p, s.now) < ALDER.vuxen || !knows(p, d.tek) || !harIn(s, p, d)) return undefined;
   return branningsStationer(s, b).find(t => tomFor(s, t) && !upptagen(s, p, d.act, t.id)); // (den som någon annan redan går till väljs inte)
 }
-// en station vars bränning är klar och ska tömmas
-export const attTomma = (s: State) => branningsStationer(s).find(t => { const b = branningI(s, t); return !!b && b.slut <= s.now; });
+// stationerna vars bränning är klar och ska tömmas
+export const attTommas = (s: State) => branningsStationer(s).filter(t => { const b = branningI(s, t); return !!b && b.slut <= s.now; });
+export const attTomma = (s: State): Station | undefined => attTommas(s)[0];
 // det en bränning ger när stationen t töms (raden kolmila i FORBATTRA, val.ts, väger det efter vad byn saknar av det; steg 16.3.88)
 export const tommaGer = (t: Station): Readonly<Record<string, number>> => defFor(t)?.[1].ut ?? {};
 // uppgiften vid stationen t: ladda och tända, eller tömma

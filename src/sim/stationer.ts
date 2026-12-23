@@ -2125,6 +2125,8 @@ export const flyttUrVagen = (s: State, t: Station) => stationMal(s, t, utan(s, t
 // värdet av ett mål (0 till 1); malVarde = värdet av stationens mål, att bäras eller plockas isär
 export const flyttVarde = (m: { skal: FlyttSkal; vinst?: number }) => m.skal === 'narmare' ? Math.min(1, (m.vinst ?? 0) / STATION.flyttFull) : FLYTTSKAL[m.skal].varde;
 const malVarde = (t: Station) => t.flytt ? flyttVarde(t.flytt) : t.isar ? flyttVarde({ skal: t.isar, vinst: t.isarVinst }) : 0;
+// den som vill ha bort stationen t vill att den töms först: tömningen ärver värdet av flytten (0 när den står kvar; steg 16.3.450)
+export const flyttArv = (t: Station) => malVarde(t);
 const tagen = (s: State, t: Station, p?: Person) => upptagen(s, p, ['baraStation', 'taIsar'], q => q.ref === t.id || q.station?.id === t.id);
 // det p kan göra: det mål som är värt mest, som ingen annan redan tagit och som p orkar bära
 export function flyttJobb(s: State, p: Person) {

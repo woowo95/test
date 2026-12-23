@@ -11,7 +11,7 @@ import { Del, addDel } from './egendom';
 import { amountOf, harTillHands, iHelaForradet, put, ruttnarForst, skickAv, use } from './lager';
 import { satKo, satSats } from './stationfalt';
 import { grundvarde } from './varde';
-import { STATION, Station, isKlar, kanGoras, skaBort, stationFor, stationerOf, stationFull } from './stationer';
+import { STATION, Station, flyttArv, isKlar, kanGoras, skaBort, stationFor, stationerOf, stationFull } from './stationer';
 import { matPerDygn } from './ekonomi';
 import { ageIndex, kallTid } from './tid';
 import { KOTTSLAG, SAKER, isFood } from './saker';
@@ -361,6 +361,9 @@ export function kanTorka(s: State, p: Person, k: TorkSlag = 'tork') {
 }
 // så många timmar det tar innan allt som hänger i stationen t (av slaget k) har torkat eller röks klart (steg 10.2.85)
 const torkKvar = (s: State, t: Station, k: TorkSlag) => Math.max(0, ...(t.tork ?? []).map(q => (torkDygn(k, q.k) * DAY - tidAv(s, q, k)) / HOUR));
+// värdet av att få bort en ställning (eller ett rökeri) som ska flyttas och har något hängande: det tas ner för den saken också när
+// inget rått finns att rädda (steg 16.3.450)
+export const torkArv = (s: State, k: TorkSlag = 'tork') => torkarna(s, k).reduce((m, t) => t.tork?.length ? Math.max(m, flyttArv(t)) : m, 0);
 // hur länge ett pass vid ställningen varar
 export const torkTid = (s: State, k: TorkSlag = 'tork') => { const a = torkArbete(s, k); return Math.min(TORK.maxTim * HOUR, (a.ner + a.upp) / TORK.timme * HOUR + 5 * MIN); };
 
