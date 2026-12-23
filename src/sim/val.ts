@@ -861,9 +861,9 @@ export const FORBATTRA: readonly ForbRad[] = [
   ...MATERIAL_LIST.filter(k => arTand(k)).map(k => ({ id: 'fylla_' + k, fylla: true as const, kand: (c: Ctx): ForbKand | undefined => {
     const { s, p } = c, pavag = pavagAv(s, p, k);
     // samma kurva som maten och veden (steg 13.8.4): fullt upp till bufferten, sedan ner mot vedens MinMatt vid taket och vidare mot noll
-    // det som också brinner fylls över sin egen buffert bara mot vedens lyxtak
-    const r = ocksaResurs(s, k), j = r && jagVikt(s, p, r, r === 'mat' ? foodDays(s) : woodDays(s), 0);
-    const kvar = Math.min(materialKvar(s, p, k, pavag), j ? resursKvar(r!, j.harBy, j.malBy, j.takBy) : 1);
+    // det som också är en resurs (grenarna brinner) vägs över sin egen buffert också efter resursens mjuka tak
+    const r = ocksaResurs(s, k), j = r && jagVikt(s, p, r, FORRADSMAL[r].nu(s), 0);
+    const kvar = materialKvar(s, p, k, pavag) * (j ? resursKvar(r!, j.harBy, j.malBy, j.takBy) : 1);
     if (!tandStalle(s, p, [k])) return undefined; // inget att hämta i närheten
     return { sc: VAL.forbFylla * kvar * brus(c), gor: () => arbeta(c, 'samla', `Mer ${sakNamn(k).toLowerCase()} till förrådet`, { hamtar: k, fyller: true }) };
   } })),
@@ -1435,7 +1435,7 @@ function arbeta(c: Ctx, act0: Act, what: string, o: { tandmat?: boolean; hamtar?
   set(v, act, what + (lazy < 0.2 ? '. Plikttrogen.' : habitShare(p, [act], tot) > 0.25 ? '. Brukar göra det.' : p.skill[act as Skill] > 10 ? '. Skicklig på det.' : '.'));
   v.dur = (VAL.arbeteMin + rnd(s, 'val', p) * VAL.arbeteSpann) * MIN * VAL.pass;
   if (o.tandmat) v.tandmat = true;
-  if ((v.act === 'samla' || v.act === 'jakt') && !o.leta) v.hamtar = o.hamtar, v.fyller = o.fyller; // det jägaren hämtar (skinnet) syns för de andra (arv i projekt.ts)
+  if ((v.act === 'samla' || v.act === 'jakt') && !o.leta) { v.hamtar = o.hamtar; v.fyller = o.fyller; } // det jägaren hämtar (skinnet) syns för de andra (arv i projekt.ts)
   withTools(s, p, v, act, what, faror(c), o.leta);
   if (v.act === 'fiske' && islagt(s)) v.why = `${v.why} Hugger upp ett hål i isen och pimplar.`;
   if (o.job && v.act === 'falla') { v.ref = o.job.bit.hus; v.why = `${v.why} Stocken ska bli en vägg.`; } // trädet fälls för bygget
@@ -1605,7 +1605,7 @@ export function materialVikt(s: State, p: Person, k: string, ute: number) {
 const resursKvar = (k: Resurs, by: number, malBy: number, takBy: number) => { const M = FORRADSMAL[k]; return malBy <= 0 ? M.minMatt / M.min : by <= malBy ? 1 : mjuktTak(by, malBy, takBy, 1, M.minMatt / M.min); };
 // hur mycket byn vill ha mer av materialet arbetet act ger (steg 16.1.101): efter sitt tak (materialKvar), för de material som har ett
 // (raderna i MATERIALMAL). Det andra redan bär hem (pavag) räknas med. Annat arbete, också det som ger mat, är fullt värt det man kan
-// lära sig av det (steg 16.3.483). Ett ställe för alla arbeten som väljs för något annat än varan (tekniken), och för raderna i bestWork
+// lära sig av det (steg 16.3.483). Ett ställe för alla arbeten som väljs för något annat än varan (tekniken)
 export function varansKvar(s: State, p: Person, act: Act, pavag = 0) {
   const k = ACTS[act].ger;
   return k && arMaterial(k) ? materialKvar(s, p, k, pavag) : 1;
@@ -1652,7 +1652,7 @@ export function turenFyllt(s: State, p: Person, t: Task) {
   if (k && arMaterial(k) && amountOf(s, k) + pavagAv(s, p, k) + (bar[k] ?? 0) >= materialTak(s, k)) return true;
   const ger = k ?? ACTS[t.act].ger, r = (k ? undefined : ACTS[t.act].behov) ?? (ger ? ocksaResurs(s, ger) : undefined); if (!r) return false;
   const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), en = ger ? iResurs(r, { [ger]: 1 }) : 0; // en sak till ska rymmas
-  const dygn = r === 'mat' ? foodDaysAll(s) : woodDays(s), med = dygn + (iResurs(r, bar) + en) / per + pavagDygn(s, p, r), b = buffert(s, r);
+  const dygn = FORRADSMAL[r].nu(s), med = dygn + (iResurs(r, bar) + en) / per + pavagDygn(s, p, r), b = buffert(s, r);
   const till = 1 - VAL.ogonmatt; if (med <= b || med <= lyxtak(s, r) * till && med <= platsNu(s, r) * till) return false;
   return !!k || (s.delning?.andel ?? 1) >= 1 || jagVikt(s, p, r, dygn, 0).wEgen <= 0;
 }
@@ -1735,10 +1735,8 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // och efter all mat arbetet ger med redskapet hen tar (matFangst i mattimme.ts)
     const onsk = rt ? onskan(p, matFangst(s, w, rt.tool), s.now) : 1;
     // tändmaterialet vägs efter det som fattas av det (wTand, steg 13.8.5), och arbetet efter det mest behövda av det och dess eget behov
-    // det arbetet ger är ett material med ett tak: behovet gånger det mjuka taket för materialet (materialKvar). Är det självt resursen
-    // (grenarna är bränsle) har behovet redan resursens tak (steg 16.3.480)
-    const takF = d.ger && resursAv(d.ger) === d.behov ? 1 : varansKvar(s, p, w);
-    const colEget = need * takF * (!d.resurs ? 1 : season * yieldF * onsk) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
+    // det arbetet ger är maten eller veden själv (grenarna är bränsle), och behovet har redan sitt mjuka tak mot det (jagVikt, steg 16.3.480)
+    const colEget = need * (!d.resurs ? 1 : season * yieldF * onsk) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
     // det matarbetet ger utöver maten (steg 16.2.8): skinnet, benen, talgen och repet, var och en efter vad byn saknar av det,
     // mätt i samlandets portioner som yieldR mäter maten. Det andra redan hämtar räknas med (paVagAv)
     let ext = 0;
@@ -1750,7 +1748,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     burg = Math.max(burg, col);
     if (sc > bs) { bs = sc; best = w; }
     if (tinder) radBast('tand', w, like);
-    radBast(d.behov!, w, takF * (!d.resurs ? 1 : season * yieldR * onsk) * like, ext * like);
+    radBast(d.behov!, w, (!d.resurs ? 1 : season * yieldR * onsk) * like, ext * like);
   }
   return { best, burg, wBy, wEgen, wFood, egen: mj.egen, fdBy, fdHar: mj.harBy, malBy, wWood, wdBy: vj.by, wdHar: vj.harBy, vedMalBy: vj.malBy, wVedEgen, vedEgen: vj.egen, wTand, rad };
 }
