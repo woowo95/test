@@ -1,3 +1,4 @@
+import { agareFor } from './tjanst';
 import { iHagen, iHageRuta } from './hagruta';
 import { foljdKrok } from './foljdkrok';
 import { iMening, stor } from './ord';
@@ -1066,7 +1067,7 @@ function taBort(s: State, k: string, v: number) {
 export function addTo(s: State, k: string, n: number) { if (n > 0) place(s, k, n, 1); else if (n < 0) takeProp(s, k, -n); }
 // lägg n av slaget k i förrådet; ag = vems det är (jämkat till n), resten är byns
 export function put(s: State, k: string, n: number, ag?: Del, c = 1) { place(s, k, n, c, ag && shareOf(ag, n)); }
-// p skaffade n av slaget k och lade det rakt i förrådet: det är hens (egendom.ts), utom det hen ger byn (delning.ts)
+// p skaffade n av slaget k och lade det rakt i förrådet: det är hens eller den hens hen arbetar åt (egendom.ts, tjanst.ts), utom det hen ger byn (delning.ts)
 // I hela saker (steg 2.10.7): arbetet räknas hos p tills det blivit en hel sak (arbete)
 // n hela saker av slaget k läggs i förrådet, ägda av personen agare (eller byns), till exempel bytet från en resa (steg 11.5.9)
 // ett redskap eller plagg är ett ting och ingen hög i förrådet (amountOf räknar tingen): det blir n hela ting, byns eller ägarens
@@ -1075,7 +1076,7 @@ export function laggIn(s: State, k: string, n: number, agare?: number) {
   if (isTool(k)) { for (let i = 0; i < n; i++) newTing(s, k, 1, agare ?? BYN); return; }
   place(s, k, n, 1, agare === undefined ? undefined : { [agare]: n });
 }
-export function gain(s: State, p: Person, k: string, n: number) { const w = n > 0 ? arbete(p, k, n) : 0; if (w > 0) place(s, k, w, 1, shareOf(undefined, w, p.id, s, k)); }
+export function gain(s: State, p: Person, k: string, n: number) { const w = n > 0 ? arbete(p, k, n) : 0; if (w > 0) place(s, k, w, 1, shareOf(undefined, w, agareFor(p), s, k)); }
 // p tar n av slaget k ur förrådet; common = till byns eld eller hus, fran = av den personens först (stöld). Ger vems det var
 export function use(s: State, p: Person | undefined, k: string, n: number, common = false, fran?: number, ut?: Uttag) { return takeOwn(s, k, n, p, common, fran, false, ut).ag; }
 // det av slaget k som ligger i högar på marken utanför lagret (amountOf räknar lagret)
@@ -1637,7 +1638,7 @@ export function arbetetGav(s: State, act: Act, all: Record<string, number>) {
   let v = 0; for (const k in all) v += all[k] * grundvarde(k);
   if (v > 0) (s.hemburet ??= {})[act] = (s.hemburet[act] ?? 0) + v;
 }
-export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN) {
+export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = t.at ?? BYN) {
   aterlagt(s, t);
   const all = loadOf(t), at = x !== undefined ? { x: Math.floor(x), y: Math.floor(y!) } : undefined;
   matHem(s, t, all); // vad turen efter mat gav (mattimme.ts, steg 15.1.212)
@@ -1702,7 +1703,7 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
 // framför en station lägger hen den bredvid, inom räckhåll: rutan där man arbetar ska vara fri (framFri, stationer.ts)
 // vid: bördan läggs vid arbetsplatsen, där arbetet når den (hamtning.ts, fler vändor), också när platsen är i ett lager:
 // i lagret hade den hamnat på en ledig plats där, utom räckhåll
-export function dropLoad(s: State, t: Task, x: number, y: number, owner = BYN, vid = false) {
+export function dropLoad(s: State, t: Task, x: number, y: number, owner = t.at ?? BYN, vid = false) {
   let tx = Math.floor(x), ty = Math.floor(y);
   if (getMap(s.seed).tiles[ty * W + tx] === T.Vatten && iVattnetNu(s, ty * W + tx)) { const l = narmasteLand(s, tx, ty); if (l) { tx = l.x; ty = l.y; } } // ute på isen läggs bördan på stranden (steg 12.1.209)
   if (!vid && isStored(s, tx, ty)) { storeLoad(s, t, x, y, owner); return; }
@@ -1727,7 +1728,7 @@ export function dropLoad(s: State, t: Task, x: number, y: number, owner = BYN, v
 // levande, så att hens del ärvs eller packas (arv.ts)
 export function avbryt(s: State, p: Person) {
   const t = p.task;
-  if (t && (isCarrying(t) || t.ting?.length)) dropLoad(s, t, p.x, p.y, p.id);
+  if (t && (isCarrying(t) || t.ting?.length)) dropLoad(s, t, p.x, p.y, t.at ?? p.id);
   if (t) slappPlanta(s, t, p.x, p.y); // plantan som bärs sätts i jorden där bäraren är (steg 6.5.3)
   if (t) slappKruka(s, t, p, p.x, p.y); // lerkrukan som bärs ställs ner där bäraren är (steg 10.11.17)
   if (t?.station) { const st = t.station; t.station = undefined; t.stationVikt = undefined; stationKrok.slapp(s, p, st); } // möbeln som bärs ställs på närmaste lediga ruta (steg 16.1.159)

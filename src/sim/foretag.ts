@@ -61,6 +61,8 @@ export interface Verksamhet {
   namn: string; sym: string;
   rum: string | readonly string[]; // rumstypen (någon av dem)
   sak?: string; // stationen den kräver utöver disken (huset rymmer den, och utbyggnaden kostar den)
+  arbeten: readonly string[]; // raderna i ARBETEN (val.ts) som verksamheten har: den anställda gör dem åt ägaren (steg 16.3.239)
+  slag?: (k: string) => boolean; // det verksamheten serverar, när det inte är vad som helst
   varor: (s: State, ag?: number) => string[]; // det som går att sälja i byn nu (av ägaren ag, när det gäller en start)
   noje: (s: State, p: Person, k: string) => number; // det kunden vinner mot att ta det hen har hemma, i silver
   snitt: (k: string) => number; // det en vanlig kund vinner, i silver
@@ -88,9 +90,12 @@ function attSalja(s: State, ag: number | undefined, ks: string[]): string[] {
 // den bästa maten p har hemma
 const hemmaNoje = (s: State, p: Person) => FOOD.reduce((m, k) => { const n = MALTIDSNIVA[maltidsNiva(k)].humor; return n > m && ownsAmount(s, p, k) >= 1 ? n : m; }, 0);
 export const skick = (n: number) => clamp(0.6 + n / 25, 0.6, 1.4);
+// arbetena varje verksamhet har: disken, varorna som ställs fram och rummet som hålls rent
+export const ALLAS_ARBETEN: readonly string[] = ['betjana', 'stallaFram', 'stada'];
 export const VERKSAMHETER: Record<string, Verksamhet> = {
   servering: {
-    namn: 'Servering', sym: '🍽', rum: 'matsal', sak: 'bord',
+    namn: 'Servering', sym: '🍽', rum: 'matsal', sak: 'bord', arbeten: [...ALLAS_ARBETEN, 'koka_mat'],
+    slag: k => FOOD.includes(k) && MALTIDSNIVA[maltidsNiva(k)].humor > 0,
     varor: (s, ag) => attSalja(s, ag, FOOD.filter(k => MALTIDSNIVA[maltidsNiva(k)].humor > 0)),
     noje: (s, p, k) => FORETAG.humor * Math.max(0, MALTIDSNIVA[maltidsNiva(k)].humor - hemmaNoje(s, p)),
     snitt: k => FORETAG.humor * MALTIDSNIVA[maltidsNiva(k)].humor, ats: true,
@@ -98,7 +103,8 @@ export const VERKSAMHETER: Record<string, Verksamhet> = {
     kunnande: p => skick((p.skill.matlagning + p.skill.handel) / 2),
   },
   dryck: {
-    namn: 'Dryck', sym: '🍺', rum: 'matsal', sak: 'bord',
+    namn: 'Dryck', sym: '🍺', rum: 'matsal', sak: 'bord', arbeten: [...ALLAS_ARBETEN, 'brygga'],
+    slag: k => !!dryckAv(k)?.alkohol,
     varor: (s, ag) => attSalja(s, ag, DRYCKER.filter(v => dryckAv(v)?.alkohol)),
     noje: (_s, p, k) => FORETAG.dryck * (dryckAv(k)?.kvall ?? 0.5) * rusLust(_s, p),
     snitt: k => FORETAG.dryck * (dryckAv(k)?.kvall ?? 0.5), grund: () => FORETAG.dryckVarde, vatska: true,
@@ -107,7 +113,7 @@ export const VERKSAMHETER: Record<string, Verksamhet> = {
   },
   // affären (steg 14.1.8, affar.ts): kunden vinner så mycket mer hen behöver saken än den som har den över
   affar: {
-    namn: 'Affär', sym: '👛', rum: 'affar', sak: 'varubord', hylla: true,
+    namn: 'Affär', sym: '👛', rum: 'affar', sak: 'varubord', hylla: true, arbeten: [...ALLAS_ARBETEN, 'projekt', 'egenMat', 'egenVed'], // varorna görs, samlas, jagas och fiskas på de raderna
     // det någon saknar (maten som all mat), av det ägaren kan sälja
     varor: (s, ag) => {
       const sak = new Set(living(s).flatMap(p => p.gast ? [] : saknarNu(s, p))), mat = sak.has('mat');
@@ -311,7 +317,8 @@ foretagKrok.akut = s => {
 foretagKrok.namn = (s, a: Akut) => foretagOf(s).find(q => a.hus !== undefined ? q.hus === a.hus : q.hus === undefined && (a.tro !== undefined ? q.ag === kyrkaId(a.tro) : q.ag === (a.ag ?? BYN)))?.namn ?? 'Företaget';
 export const foretagRum = (s: State, f: Foretag): Rum[] => f.hus === undefined || !husById(s, f.hus)?.klar ? [] : gridOf(s).rooms.filter(r => r.hus === f.hus && r.tiles.length);
 // så många kunder väntas samtidigt, och så många platser vid bord vill företaget ha: inget tak, rummet sätter gränsen (bordVal, steg 16.3.305)
-export const vantadeKunder = (s: State, f: Foretag) => f.verk.reduce((n, v) => n + Math.max(f.salt?.[v] ?? 0, living(s).length * FORETAG.andel), 0);
+const kunderTill = (s: State, f: Foretag, v: string) => Math.max(f.salt?.[v] ?? 0, living(s).length * FORETAG.andel);
+export const vantadeKunder = (s: State, f: Foretag) => f.verk.reduce((n, v) => n + kunderTill(s, f, v), 0);
 foretagBord.rum = s => foretagOf(s).flatMap(f => f.verk.some(v => rumAv(v).includes('matsal')) ? foretagRum(s, f).slice(0, 1).map(r => ({ r, folk: Math.max(2, Math.round(vantadeKunder(s, f) * FORETAG.samtidigt * 2)) })) : []);
 // företagens stationer (steg 16.3.158): disken (kassa.ts) och varubordet (affar.ts) står bara i rummet hos ett företag som saknar
 // en (finns inget sådant rum med plats står de ingenstans), och nattlogiets bädd (verksamheter.ts) står i logiets rum när alla
@@ -334,7 +341,8 @@ export const saltAv = (f: Foretag) => Object.values(f.salt ?? {}).reduce((a, b) 
 export const kundVinst = (f: Foretag) => Math.max(0, saltAv(f) >= 0.5 ? (f.vinst ?? 0) / saltAv(f) : 1);
 // kunderna som gått utan att bli betjänade är det ägarens timmar inte räckte till: en timme till vid disken är värd det de hade gett.
 // Taket är det ägaren kan betala med, silvret och det hen har över, som i resten av dagsarbetet (steg 15.1.27)
-DAGSVERK.foretag = { namn: 'Företaget', sym: '💰', gor: (_s, a, _p, tk) => (tk?.act === 'betjana' || tk?.act === 'stallaFram') && tk.ref === a.mal,
+DAGSVERK.foretag = { namn: 'Företaget', sym: '💰', gor: (_s, a, _p, tk) => tk?.at === a.av, // alla företagets arbeten, som valet gett den anställda åt ägaren (steg 16.3.239)
+  tjanst: (s, mal) => { const f = foretagOf(s).find(q => q.id === mal); return f && { ag: f.ag, f: f.id, hus: f.hus, namn: f.namn, arbeten: [...new Set(f.verk.flatMap(v => VERKSAMHETER[v]?.arbeten ?? []))] }; },
   bud: s => foretagOf(s).flatMap(f => {
     const g = f.lamnat ?? 0, p = foretagare(s, f.ag);
     return g > 0 && p && foretagRum(s, f).length ? [{ av: f.ag, antal: 1, tim: kundVinst(f) / FORETAG.timKund, tak: formaga(s, f.ag), timMax: g * FORETAG.timKund, mal: f.id, kan: (q: Person) => q.id !== p.id && !familjOf(s, p.id).includes(q) }] : [];
@@ -356,6 +364,17 @@ export function foretagTimme(s: State) {
 // det ägaren sålt per dygn av varje vara, ägarens förrådsmål (steg 15.1.97, forradsmal.ts): det sålda glöms med FORETAG.minne,
 // så det som sålts på ett dygn är minnet gånger minne
 saljKrok.salt = (s, ag) => { const ut: Record<string, number> = {}; for (const f of foretagOf(s)) if (f.ag === ag) for (const k in f.saltVara) ut[k] = (ut[k] ?? 0) + f.saltVara[k]! * FORETAG.minne; return ut; };
+// det ägaren har att servera i verksamheterna som säljer k, och kunderna de väntar på ett dygn (steg 16.3.239)
+saljKrok.servera = (s, ag, k) => {
+  let har = 0, vill = 0;
+  for (const f of foretagOf(s)) if (f.ag === ag) for (const v of f.verk) {
+    const V = VERKSAMHETER[v];
+    if (!V?.slag?.(k)) continue;
+    vill += kunderTill(s, f, v);
+    har += V.vatska ? DRYCKER.filter(V.slag).reduce((n, q) => n + karlAv(s, ag, q).reduce((m, t) => m + t.inne!.n, 0), 0) : FOOD.filter(V.slag).reduce((n, q) => n + ownsId(s, ag, q), 0);
+  }
+  return { har, vill };
+};
 // det som görs per dygn före det nya företaget (konkurrens.ts)
 export const dygnet: ((s: State) => void)[] = [];
 // en gång per dygn (ett år i spelet): den som tjänar mest på det startar ett företag, och det som sålts glöms

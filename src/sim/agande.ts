@@ -1,3 +1,4 @@
+import { agareFor } from './tjanst';
 import { MIN, State, Person } from './typer';
 import { REDSKAPSGRUPPER, SAKER, gruppOf, iSlag } from './saker';
 import { ACTS, usesTool } from './handlingar';
@@ -60,8 +61,8 @@ export function taReceptVatten(s: State, n = RECEPTVATTEN, forst?: Ting) {
   return true;
 }
 export const nTools = (s: State, k: string) => tingOf(s).reduce((n, t) => n + (iSlag(t.k, k) ? 1 : 0), 0);
-// det redskap av slagen ks som p har påbörjat (paborjat.ts)
-export const halvOf = (s: State, p: Person, ks: readonly string[]) => tingOf(s).find(t => t.halv?.ag === p.id && ks.includes(t.halv.gor));
+// det redskap av slagen ks som p har påbörjat (paborjat.ts), åt den hen arbetar åt nu (tjanst.ts)
+export const halvOf = (s: State, p: Person, ks: readonly string[]) => tingOf(s).find(t => t.halv?.ag === p.id && t.agare === agareFor(p) && ks.includes(t.halv.gor));
 export const heldBy = (s: State, p: Person) => allaTing(s).find(t => t.hos === p.id);
 // redskapen som hänger i p:s bälte medan hen arbetar med ett annat (steg 7.1.1)
 export const iKroken = (s: State, p: Person) => tingOf(s).filter(t => t.krok === p.id);
@@ -80,8 +81,8 @@ export function newTing(s: State, k: string, c: number, agare: number): Ting {
   tingOf(s).push(t);
   return t;
 }
-// p gjorde ett redskap: det läggs i förrådet och är hens
-export function addTool(s: State, k: string, p: Person) { return newTing(s, k, 1, p.id); }
+// p gjorde ett redskap: det läggs i förrådet och är hens, eller den hens hen arbetar åt (tjanst.ts)
+export function addTool(s: State, k: string, p: Person) { return newTing(s, k, 1, agareFor(p)); }
 
 // kan p ta tinget? Inte om någon bär det i bördan, arbetar med det eller har det på sig
 function usable(s: State, p: Person, t: Ting) {

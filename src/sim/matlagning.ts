@@ -1,3 +1,5 @@
+import { arbetarAt, mestITjanst } from './tjanst';
+import { saljKrok } from './forradsmal';
 import { ELDARBETEN } from './eldarbeten';
 import { eldById, eldForst, eldXY, eldarOf, narmasteEld } from './eld';
 import { matAvstar } from './kultlatt';
@@ -5,7 +7,7 @@ import { DAY, Fire, HOUR, MIN, SEC, Person, State, Task } from './typer';
 import type { Act } from './handlingar';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
-import { Del, addDel } from './egendom';
+import { BYN, Del, addDel, sumOf } from './egendom';
 import { amountOf, harTillHands, iHelaForradet, put, ruttnarForst, skickAv, use } from './lager';
 import { satKo } from './stationfalt';
 import { grundvarde } from './varde';
@@ -142,9 +144,10 @@ function oBrant(s: State, p: Person, n: number) { let k = 0; for (let i = 0; i <
 // övningen i matlagning för timmar timmars arbete
 const ovaMat = (s: State, p: Person, timmar: number) => ova(s, p, 'matlagning', timmar * MATLAG.ovning * (0.4 + stat(p, 'intelligens', s.now) / 20));
 // n av det färdiga delas efter ägarnas andelar i råvarorna ag; levande = bara de ägare som lever
+// (kyrkans del är kyrkans, som en levande ägares)
 function delaEfter(s: State, ag: Record<string, number>, n: number, levande = true) {
   const tot = Object.values(ag).reduce((a, b) => a + b, 0) || 1, del: Del = {};
-  for (const o in ag) { if (levande) { const q = byId(s, Number(o)); if (!q || !alive(q)) continue; } del[o] = ag[o] / tot * n; }
+  for (const o in ag) { if (levande) { const q = byId(s, Number(o)); if (Number(o) >= BYN && (!q || !alive(q))) continue; } del[o] = ag[o] / tot * n; }
   return del;
 }
 export const kockGlad = (s: State, per: Record<string, number>) => { let b = 0; for (const k in per) if (per[k] > 0) b = Math.max(b, s.kockHand?.[k] ?? 0); return b * MATLAG.kockGlad; };
@@ -473,9 +476,18 @@ export const saltVill = (s: State, blir: string) => { const rader = saltRader().
 // rätterna i förrådet och i krukorna, i mat (steg 10.2.11): mot det byn äter
 const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0) + kokarNu(s).reduce((n, t) => n + (t.kok!.vatska || t.kok!.syr ? 0 : t.kok!.n), 0);
 const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
+// hur stor del av rätterna som fattas (0 till 1): i arbetet åt en servering mot kunderna den väntar på ett dygn (det ägaren har att
+// servera och hens rätter i krukorna, steg 16.3.239), annars byns som helhet
+export function serveraBrist(s: State, p: Person): number {
+  const at = arbetarAt(p);
+  if (at === undefined) return ratterBehovs(s) ? 1 : 0;
+  const { har, vill } = RATT_SAKER.map(k => saljKrok.servera(s, at, k)).reduce((a, b) => b.vill > a.vill ? b : a, { har: 0, vill: 0 });
+  const kokar = kokarNu(s).reduce((n, t) => n + t.kok!.n * (t.kok!.ag[at] ?? 0) / Math.max(1e-9, sumOf(t.kok!.ag)), 0);
+  return vill > 0 ? clamp(1 - (har + kokar) / (vill * KOK.dygn), 0, 1) : 0;
+}
 // p kan laga mat: kan krukan, elden brinner, en ledig kruka, något att koka, byn har för få rätter och ingen annan lagar mat
 // (utanVatten: skulle laga mat om vattnet fanns, steg 16.3.100)
-export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity) && ratterBehovs(s) && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten); };
+export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity) && serveraBrist(s, p) > 0 && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten); };
 // arbetena vid elden (ELDARBETEN i eld.ts): grillen står vid lägerelden, och krukan står i den närmaste elden som brinner tills
 // rätten kokat (den längsta tiden i krukan, soppan)
 ELDARBETEN.grilla = { eld: s => s.fire, tim: s => grillTid(s) / HOUR };
@@ -743,4 +755,4 @@ import { TILLAGNING, type Tillagning, rattInfo, smakSak, tillagMin } from './rat
 import { receptVattenKrok } from './torst';
 receptVattenKrok.vill.push((s, p) => kanBaka(s, p, true) ? RECEPTVATTEN : 0);
 // soppan och grytan (steg 16.3.100): vattnet till det som skulle kokas om vattnet fanns
-receptVattenKrok.vill.push((s, p) => kanKoka(s, p, true) ? kokRecept(s, p, true)?.vatten ?? 0 : 0);
+receptVattenKrok.vill.push((s, p) => mestITjanst(s, p, 'koka_mat', () => kanKoka(s, p, true) ? kokRecept(s, p, true)?.vatten ?? 0 : 0)); // också till serveringen hen är anställd i (steg 16.3.239)

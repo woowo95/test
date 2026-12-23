@@ -5,6 +5,7 @@
 // (vargarna, varg.ts). Funktionerna som rör en eld tar den som sista argument med den första som standard (`canLight`,
 // `tryLight`, `addFuel`, `takeCoal`, `fireHeat`, `heatRadius`, `emberOn`, `eldFaktor`). Att flytta elden är raden
 // `flyttaeld` (`flyttaEldVal` i eldflytt.ts).
+import { iTjanst } from './tjanst';
 import { antal, gen, spelTid } from './ord';
 import { stationsVarme } from './stationseld';
 import { han } from './ord';
@@ -609,7 +610,9 @@ const avstandTill = (s: State, p: Person, f: Fire) => { const e = eldXY(s, f); r
 export const arbeteBransle = (s: State, p: Person, act: Act, f: Fire) => { const e = ELDARBETEN[act]; return e ? Math.min(hearthOf(f).maxFuel, brinnTakt(s, f) * e.tim(s, p)) : 0; };
 // det p gör först för arbetet act: tänder elden eller lägger på ved så att den brinner arbetet ut. Inget när elden redan brinner
 // nog, när någon annan redan tänder den eller lägger på, eller när p inte kan (ok säger då om arbetet ändå kan göras: elden brinner)
-export function eldForst(s: State, p: Person, act: Act): { ok: boolean; gor?: { act: 'tanda' | 'elda'; spot: { x: number; y: number }; dur: number; ref?: number; why: string; brand?: 'hamta' | 'bar'; kalla?: number } } {
+// Elden tänds och matas som ens eget arbete, också när arbetet vid den görs åt ett företag (tjanst.ts, steg 16.3.239)
+export const eldForst = (s: State, p: Person, act: Act) => iTjanst(p, undefined, () => eldForstNu(s, p, act));
+function eldForstNu(s: State, p: Person, act: Act): { ok: boolean; gor?: { act: 'tanda' | 'elda'; spot: { x: number; y: number }; dur: number; ref?: number; why: string; brand?: 'hamta' | 'bar'; kalla?: number } } {
   const e = ELDARBETEN[act], f = e?.eld(s, p);
   if (!e || !f) return { ok: true }; // ingen eld behövs (vid stationen har arbetet sin egen)
   if (eldIVatten(s, f)) return { ok: false };

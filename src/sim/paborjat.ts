@@ -1,3 +1,4 @@
+import { agareFor } from './tjanst';
 import { eldaForst } from './stationseld';
 import { marknadByt } from './marknad';
 import { Act, DAY, HOUR, MIN, Person, SEC, State, Task } from './typer';
@@ -68,7 +69,7 @@ function startWork0(s: State, p: Person, tk: Task) {
   if (!t) {
     const k = borjaTool(s, p, tk.act, tk.tool); // slaget hen ska göra, när arbetet säger det (handelsvarorna, steg 10.5.13)
     if (!k) { tk.ref = undefined; tk.until = s.now; return; }
-    t = newTing(s, 'paborjat', 1, p.id);
+    t = newTing(s, 'paborjat', 1, agareFor(p));
     t.halv = { gor: k, av: takeRecipe(s, p, k), kvar: minOf(k) * MIN, ag: p.id };
   } else count(s, 'fortsatt'); // byns statistik: arbete som avbröts och togs upp igen
   taNal(s, p, tk.act); // järnnålen tas i handen (steg 12.1.239)

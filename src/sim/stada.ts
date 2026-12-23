@@ -1,6 +1,7 @@
 // Städningen (steg 14.1.2, Byggsystemet: Rummens finhet). Den som bor i rummet, eller hen eller familjen äger huset, torkar golvet
 // ruta för ruta: blodet (blod.ts) och toaletternas fläckar (smuts.ts) på rutan tas bort när den är klar. Värdet av att städa är
 // det finheten vinner (rum.ts) och det äcklet kostar dem som bor där (smuts.ts)
+import { tjanstNu } from './tjanst';
 import { kunnaFart } from './kunna';
 import { balans } from './balans';
 import { blodOf } from './blod';
@@ -20,6 +21,8 @@ export const STADA = balans('stada', {
 });
 // hur mycket rummet angår p: sitt eget sovrum, sitt eller familjens hus, byns hus och andras
 export function rumAngar(s: State, p: Person, r: Rum): number {
+  const tj = tjanstNu(p);
+  if (tj) return r.hus === tj.hus ? 1 : 0; // den anställda städar företagets hus åt ägaren (steg 16.3.239)
   if (sovrum(s, p) === r) return 1;
   const h = husById(s, r.hus);
   if (h?.ag === undefined) return STADA.allas;

@@ -183,12 +183,23 @@ export const lyxtak = (s: State, k: Resurs, extra = 0) => { const b = buffert(s,
 // Det ett företag sålt av varje vara blir ägarens eget förrådsmål för varan, räknat ur försäljningen som byns mål räknas ur
 // förbrukningen: det sålt per dygn gånger materialDygn, till närmaste hela sak (steg 16.3.235). Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
 // En vara som aldrig säljer, eller som slutat sälja, får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
-export const saljKrok = { salt: (_s: State, _ag: number): Record<string, number> => ({}) };
+export const saljKrok = {
+  salt: (_s: State, _ag: number): Record<string, number> => ({}),
+  // det ägaren har att servera av samma verksamhet som varan k, och så mycket kunderna väntas köpa på ett dygn (steg 16.3.239)
+  servera: (_s: State, _ag: number, _k: string): { har: number; vill: number } => ({ har: 0, vill: 0 }),
+};
 export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
 // så mycket av målet som fattas: det ägaren har av varan (högarna och tingen) räknas av
 export function foretagSaknar(s: State, ag: number, k: string) {
   const m = foretagMal(s, ag, k);
   return m > 0 ? Math.max(0, m - iHelaForradet(() => ownsId(s, ag, k)) - tingOf(s).filter(t => t.k === k && t.agare === ag).length) : 0;
+}
+// hur stor del av ägarens samlade mål för slagen ks som fattas, i vikten per (0 till 1): det som bärs hem av slagen fyller målet
+// tillsammans, som ägarens egen mat (bestWork i val.ts, steg 16.3.239)
+export function varuBrist(s: State, ag: number, ks: readonly string[], per: (k: string) => number) {
+  let mal = 0, har = 0;
+  for (const k of ks) { mal += foretagMal(s, ag, k) * per(k); har += ownsId(s, ag, k) * per(k); }
+  return mal > 0 ? clamp(1 - har / mal, 0, 1) : 0;
 }
 // hur stor del av målet som fattas för det bästa av ks (0 till 1): projektets egen brist hos ägaren
 export const foretagBrist = (s: State, ag: number, ks: readonly string[]) => ks.reduce((b, k) => { const m = foretagMal(s, ag, k); return m > 0 ? Math.max(b, foretagSaknar(s, ag, k) / m) : b; }, 0);

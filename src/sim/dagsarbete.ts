@@ -13,6 +13,7 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // Dagsarbetet (steg 14.1.4): registret `DAGSVERK` (byn, kyrkan, personerna och företagen), årets bud och lönesamtal
 // (`anstallDygn`), det en timme är värd för den som arbetar åt sig själv (`egetVarde`)
+import { type Tjanst, tjanstKrok } from './tjanst';
 import { HOUR_S, Person, State, Task } from './typer';
 import { heltOrd } from './ord';
 import { balans } from './balans';
@@ -57,7 +58,9 @@ export interface Dagsverk {
   ostort?: true; // gör eget arbete samtidigt (mästaren), så att timmen inte kostar något
   gor(s: State, a: Anst, p: Person, tk?: Task): boolean; // gör p (eller eleven hos p) arbetet nu
   bud(s: State): LonBud[];
+  tjanst?(s: State, mal: number | undefined): Tjanst | undefined; // arbetet i en verksamhet: raderna i valet den anställda gör åt den som betalar (tjanst.ts, steg 16.3.239)
 }
+tjanstKrok.av = (s, p) => p.anst && DAGSVERK[p.anst.arb]?.tjanst?.(s, p.anst.mal);
 export const lonNu = (s: State) => lagGaller(s, 'lon') && lagGaller(s, 'skatt');
 // anställd av byn i arbetet arb (i år)
 export const anstByn = (p: Person, arb: string) => p.anst?.av === BYN && p.anst.arb === arb;

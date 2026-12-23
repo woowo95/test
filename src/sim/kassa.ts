@@ -7,6 +7,8 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // `affar.ts` (14.1.8): varubordet, `attStalla`, `vilMangd`. `konkurrens.ts` (14.1.9): priset efter dem som köpt och
 // avstått, finheten mot förväntan. `kopbuffert.ts` (14.1.15): att köpa vägs mot att samla (`kopval`)
+import { tjanstNu } from './tjanst';
+import { lonVarde } from './dagsarbete'; // bara inne i funktioner
 import { kunnaFart } from './kunna';
 import { HOUR, MIN, W, egen, tvaDelar, visning, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
@@ -224,14 +226,17 @@ export const omdome: ((s: State, p: Person, f: Foretag, b?: { v: string; far: nu
 // ---------- att betjäna ----------
 // så gärna p betjänar i företaget f: ägaren och de anställda, och ägarens familj
 export const arbetarI: ((s: State, p: Person, f: Foretag) => number)[] = [];
+// så gärna den anställda p gör företagets arbeten, vilket det än är (steg 16.3.239): gånger radens poäng i valet (vinnare i val.ts)
+export const anstVilja = (s: State, p: Person, id: number) => { const f = foretagOf(s).find(q => q.id === id); return f ? Math.max(0, ...arbetarI.map(g => g(s, p, f))) : 0; };
 export function betjanar(s: State, p: Person, f: Foretag): number {
   if (p.gast || ageOf(p, s.now) < ALDER.vuxen) return 0;
   if (foretagare(s, f.ag) === p) return 1;
-  const a = Math.max(0, ...arbetarI.map(g => g(s, p, f)));
+  if (tjanstNu(p)?.f === f.id) return 1; // i valet lägger raden lönen till (anstVilja)
+  const a = anstVilja(s, p, f.id);
   return a || (f.ag > 0 && familjOf(s, f.ag).includes(p) ? KASSA.familj : 0);
 }
-// den anställda (steg 14.1.7)
-arbetarI.push((_s, p, f) => p.anst?.arb === 'foretag' && p.anst.mal === f.id ? 1 : 0);
+// den anställda (steg 14.1.7): lönen läggs till, som i omtanken om byn och i vården (lonVarde, steg 16.3.239)
+arbetarI.push((s, p, f) => p.anst?.arb === 'foretag' && p.anst.mal === f.id ? 1 + lonVarde(s, p) : 0);
 // en person vid varje disk (steg 15.1.154): disken har en plats, där den som betjänar står
 const betjanare = (s: State, f: Foretag, utom?: Person) => living(s).filter(q => q !== utom && q.task?.act === 'betjana' && q.task.ref === f.id);
 const ledigDisk = (s: State, f: Foretag, utom?: Person) => { const upp = betjanare(s, f, utom).map(q => q.task!); return diskarAv(s, f).find(t => { const v = vidStation(t); return !upp.some(u => Math.floor(u.tx) === Math.floor(v.x) && Math.floor(u.ty) === Math.floor(v.y)); }); };
@@ -244,7 +249,8 @@ export function betjanPoang(s: State, p: Person, f: Foretag) {
 }
 export function betjanVal(s: State, p: Person): { f: Foretag; sc: number; spot: { x: number; y: number }; dur: number } | undefined {
   let bast: { f: Foretag; sc: number; disk: Station } | undefined;
-  for (const f of s.foretag ?? []) if (f.ko?.length) { const disk = ledigDisk(s, f, p), sc = disk && framme(s, f).length > betjanare(s, f, p).length ? betjanPoang(s, p, f) : 0; if (disk && sc > (bast?.sc ?? 0)) bast = { f, sc, disk }; }
+  const tj = tjanstNu(p);
+  for (const f of s.foretag ?? []) if (f.ko?.length && (!tj || tj.f === f.id)) { const disk = ledigDisk(s, f, p), sc = disk && framme(s, f).length > betjanare(s, f, p).length ? betjanPoang(s, p, f) : 0; if (disk && sc > (bast?.sc ?? 0)) bast = { f, sc, disk }; }
   return bast && { f: bast.f, sc: bast.sc, spot: vidStation(bast.disk), dur: KASSA.min * MIN / kunnaFart(s, p, 'betjana') }; // den skickliga betjänar fortare (steg 15.1.23)
 }
 // det den som betjänar hämtar till disken (hamtning.ts): maten kunderna framme vid den vill ha, av ägarens

@@ -9,7 +9,7 @@ import type { Person, State } from './typer';
 import { count, hushall, living } from './folk';
 import { BYN } from './egendom';
 import { knows } from './teknik';
-import { foretagare, foretagOf, foretagRum, gastFlode, VERKSAMHETER, type Foretag } from './foretag';
+import { ALLAS_ARBETEN, foretagare, foretagOf, foretagRum, gastFlode, VERKSAMHETER, type Foretag } from './foretag';
 import { foretagBord, iRummet, isKlar, stationDef, stationerOf, stationRum, type Station } from './stationer';
 import { grundvarde } from './varde';
 import { behovAv, DELA } from './behov';
@@ -60,7 +60,7 @@ export function tillSalu(s: State, ag: number, art: TamArtId): Tamdjur | undefin
 const arter = (s: State) => TAM_LIST.filter(a => tamdjurOf(s).some(d => d.art === a && tillSalu(s, d.agare ?? BYN, a) !== undefined));
 // ---------- raderna ----------
 VERKSAMHETER.nattlogi = {
-  namn: 'Nattlogi', sym: '🛏️', rum: ['sovrum', 'sovsal'], sak: 'halmbadd',
+  namn: 'Nattlogi', sym: '🛏️', rum: ['sovrum', 'sovsal'], sak: 'halmbadd', arbeten: ALLAS_ARBETEN,
   varor: s => living(s).some(p => knows(p, 'halmbadd')) ? ['natt'] : [],
   noje: (_s, p) => p.gast ? VERK.natt * (1 - p.rest) : 0, // byborna sover hemma
   snitt: () => VERK.natt * 0.5, grund: () => 0,
@@ -76,7 +76,7 @@ VERKSAMHETER.nattlogi = {
   },
 };
 VERKSAMHETER.stall = {
-  namn: 'Stall', sym: 'krubba', rum: 'fahus', sak: 'krubba',
+  namn: 'Stall', sym: 'krubba', rum: 'fahus', sak: 'krubba', arbeten: ALLAS_ARBETEN,
   varor: s => living(s).some(p => knows(p, 'snickarbank')) && FODER.some(k => living(s).length && s.stackar?.some(a => a.k === k)) ? ['djurvard'] : [],
   noje: (_s, p) => p.gast?.riddjur ? VERK.stall : 0,
   snitt: () => VERK.stall, grund: () => grundvarde(FODER[0]),
@@ -88,7 +88,7 @@ VERKSAMHETER.stall = {
   },
 };
 VERKSAMHETER.djurhandel = {
-  namn: 'Djurhandel', sym: 'radjur', rum: 'fahus', sak: 'krubba',
+  namn: 'Djurhandel', sym: 'radjur', rum: 'fahus', sak: 'krubba', arbeten: ALLAS_ARBETEN,
   varor: arter,
   noje: (s, p, k) => {
     const a = tamArt(k as TamArtId);
