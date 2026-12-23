@@ -3314,8 +3314,8 @@ SCENARIER.ingenvantan = {
       const s = rovarBy(11, n), f = rovarGang(s, 6, landVid(s, 40)!); ettGang(s, f); f.vantat = true; f.till = s.now + SIM.HOUR; f.test = false;
       const v = vuxnaI(s).slice(0, kampar), m = SIM.malet(s);
       // de andra är borta: bara kämparna finns i byn
-      for (const p of SIM.living(s)) if (!p.gast && !v.includes(p)) p.larmRoll = { hot: 'rovare', roll: 'gomd', v: s.larmV ?? 0, t: s.now + SIM.HOUR };
-      v.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x + 4 + i, m.y)); p.pot.mod = 12; SIM.horLarm(p, { t: s.now, vad: 'rovare', storlek: 6, led: 1, varnat: 1, om: [f.id] }); p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; });
+      for (const p of SIM.living(s)) if (!p.gast && !v.includes(p)) SIM.taRoll(s, p, 'rovare', 'gomd');
+      v.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x + 4 + i, m.y)); p.pot.mod = 12; SIM.horLarm(p, { t: s.now, vad: 'rovare', storlek: 6, led: 1, varnat: 1, om: [f.id] }); SIM.taRoll(s, p, 'rovare', 'kampe'); p.task = { act: 'forsvar', hot: 'rovare', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; });
       let sist = 0; const t0 = s.now;
       korTills(s, () => false, 240, () => { ettGang(s, f); if (v.some(p => p.task?.act === 'forsvar' && p.task.vantar)) sist = (s.now - t0) / 1000; });
       return { sist, roller: v.map(p => p.larmRoll?.roll ?? '-') };
@@ -3373,8 +3373,8 @@ SCENARIER.egenplats = {
     // raden
     const s2 = rovarBy(11), f2 = rovarGang(s2, 2, landVid(s2, 40)!); ettGang(s2, f2); f2.vantat = true; f2.till = s2.now + SIM.HOUR; f2.test = false;
     const v = vuxnaI(s2).slice(0, 6);
-    for (const p of SIM.living(s2)) if (!p.gast && !v.includes(p)) p.larmRoll = { hot: 'rovare', roll: 'gomd', v: s2.larmV ?? 0, t: s2.now + SIM.HOUR };
-    for (const p of v) { p.pot.mod = 16; SIM.horLarm(p, { t: s2.now, vad: 'rovare', storlek: 2, led: 1, varnat: 1, om: [f2.id] }); p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s2.larmV ?? 0, t: s2.now + SIM.HOUR }; p.task = undefined; Object.assign(p, { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9 }); }
+    for (const p of SIM.living(s2)) if (!p.gast && !v.includes(p)) SIM.taRoll(s2, p, 'rovare', 'gomd');
+    for (const p of v) { p.pot.mod = 16; SIM.horLarm(p, { t: s2.now, vad: 'rovare', storlek: 2, led: 1, varnat: 1, om: [f2.id] }); SIM.taRoll(s2, p, 'rovare', 'kampe'); p.task = undefined; Object.assign(p, { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9 }); }
     korTills(s2, () => false, 120, () => ettGang(s2, f2));
     const rad = v.filter(p => p.task?.act === 'forsvar'), inne = rad.filter(p => SIM.roomAt(s2, Math.floor(p.x), Math.floor(p.y)) || SIM.zoneAt(s2, Math.floor(p.x), Math.floor(p.y)) >= 0);
     const rutor = new Set(rad.map(p => Math.floor(p.y) * SIM.W + Math.floor(p.x)));

@@ -13589,7 +13589,7 @@ SCENARIER.tradrad = {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) SIM.bitsOf(s).push({ id: s.nextBit!++, x: Math.floor(at.x) + dx, y: Math.floor(at.y) + dy, k: 'vagg', m: 'timmer', b: 1, mat: 10, c: 1 });
       SIM.touch(s); sover();
       const f = rovarGang(s, 2, { x: at.x + 5, y: at.y }, { anfaller: true }); s.rovareFler = undefined; s.rovare = f; f.sedd = s.now; f.anfallT = s.now;
-      p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } }; p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now };
+      p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } }; SIM.taRoll(s, p, 'rovare', 'kampe');
       const nar = SIM.rovarna(s, f).some(r => SIM.narVarandra(s, p, r));
       const g = SIM.kartStridBorja(s, 'skada', [[p], SIM.rovarna(s, f)], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
       const tog = korTills(s, () => !s.kartStrider?.length, 1300, sover), nr0 = s.kartStridNr ?? 0, bort0 = SIM.rovarna(s, f).map(r => ({ id: r.id, x: r.x, y: r.y }));
