@@ -25,7 +25,7 @@ import { sinHash as hash } from './pixel';
 import { ejLig } from './hjalp';
 import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
-import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
+import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltIkon, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex } from './folkbild';
 import { ARBETEN, STRIDBILD, arbetsBild, ritaArbete } from './arbetsbild';
 import { rovarSkapad, handlarSkapad, skapad } from './utseende';
@@ -572,7 +572,7 @@ export function drawPeople(t: number) {
     stora.add(p.id); upptaget.push({ x: q.x * TS - tx.width / 2, y: tx.position.y - tx.height, w: tx.width, h: tx.height });
     const roll = rollAv(s, p); // rollens symbol till vänster om namnet (steg 12.1.157)
     { const st = skyltStil(sidaAv(s, p), nameStyle); if (tx.style !== st) tx.style = st; }
-    if (roll && hasIcon(roll.ikon)) rollIkoner.add(roll.ikon, Math.round(q.x * TS - tx.width / 2 - SKYLT.ikon - 1), Math.round(tx.position.y - tx.height / 2 - SKYLT.ikon / 2), 1);
+    if (roll && hasIcon(roll.ikon)) { const i = skyltIkon(roll.ikon); rollIkoner.add(roll.ikon, Math.round(q.x * TS - tx.width / 2 - i.plats), Math.round(tx.position.y - tx.height / 2 - i.h / 2), 1); }
   }
   for (; n < nameTags.length; n++) nameTags[n].visible = false;
   // namnen vid alla andra (steg 12.1.157, ui/namnskyltar.ts): i liten text under fötterna, med rollens symbol till vänster, och
@@ -594,9 +594,9 @@ export function drawPeople(t: number) {
     const tx = smaNamn.get(k.id)!;
     tx.visible = syns.has(k.id);
     if (!tx.visible) continue;
-    const iw = k.ikon ? SKYLT.ikon + 1 : 0, x0 = k.x - (k.w + iw) / 2;
+    const i = skyltIkon(k.ikon), iw = i.plats, x0 = k.x - (k.w + iw) / 2;
     tx.position.set(x0 + iw + k.w / 2, k.y);
-    if (k.ikon) rollIkoner.add(k.ikon, Math.round(x0), Math.round(k.y - SKYLT.ikon), 1);
+    if (k.ikon) rollIkoner.add(k.ikon, Math.round(x0), Math.round(k.y - SKYLT.hojd / 2 - i.h / 2), 1);
   }
   rollIkoner.end();
   for (const [id, tx] of smaNamn) if (!sedd.has(id) || stora.has(id)) { if (!sedd.has(id)) { tx.destroy(); smaNamn.delete(id); } else tx.visible = false; }

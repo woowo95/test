@@ -10,9 +10,9 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst, ovanforArket } from '../../ui/rulla';
-import { hogRam, ryms } from '../../ui/hogram';
+import { hogRam, VARIANTER, ryms } from '../../ui/hogram';
 import { KARTBILDER } from '../../kartbilder';
-import { PAL } from '../../ikoner';
+import { PAL, PIX } from '../../ikoner';
 import { GRAFER, axelTopp, grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
@@ -2043,14 +2043,18 @@ SCENARIER.marknadsliv = {
 
 // steg 16.1.167: en hög ryms i sin ruta (hogRam i ui/hogram.ts), för en, några och en full stack av varje sak med kartbild
 SCENARIER.hogruta = {
-  text: 'Steg 16.1.167: högen ryms i sin ruta. För varje sak med kartbild ryms högen av en, några och en full stack inom rutan och högst 3 punkter ovanför, och ryms ingen bild som stacken vill ha ritas färre eller en ensam mitt i rutan',
+  text: 'Steg 16.1.167 och 16.3.411: högen ryms i sin ruta. För varje sak med kartbild ryms högen av en, några och en full stack inom rutan och högst 3 punkter ovanför, och ryms ingen bild som stacken vill ha ritas färre eller en ensam mitt i rutan',
   kor: () => {
     const fel: string[] = [];
     let n = 0;
     for (const k of SIM.SAK_LIST) {
-      if (!KARTBILDER[k]) continue;
       const st = SIM.STACK[k] ?? 1, ensam = st === 1 || !!KARTBILDER[k]?.ensam;
-      for (const f of [1 / st, 0.5, 1]) { n++; const r = hogRam(k, f, ensam); if (!r || !ryms(r)) fel.push(`${k} ${f === 1 ? 'full' : f === 0.5 ? 'några' : 'en'}: ${r ? `${r.bild} ${r.w} × ${r.h} vid ${r.x},${r.y}` : 'ingen ram'}`); }
+      // en sak med flera bilder (leksaken) prövas med var och en
+      for (const bild of (VARIANTER[k] ?? [k]).filter(b => KARTBILDER[b])) for (const f of [1 / st, 0.5, 1]) {
+        n++; const r = hogRam(k, f, ensam, bild);
+        if (!r || !ryms(r)) fel.push(`${bild} ${f === 1 ? 'full' : f === 0.5 ? 'några' : 'en'}: ${r ? `${r.bild} ${r.w} × ${r.h} vid ${r.x},${r.y}` : 'ingen ram'}`);
+        if (r?.vriden) { const v = PIX[`kb_${r.bild}_v`]; if (v?.length !== r.h || v[0]!.length !== r.w) fel.push(`${bild}: den vridna bilden saknas`); }
+      }
     }
     // lökens bild för många är större än rutan: högen ritas då med den vanliga bilden, som ryms
     const lok = hogRam('lok', 1);

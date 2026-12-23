@@ -1,94 +1,37 @@
 {
  "id": "oljelampa",
  "w": 10,
- "h": 7,
+ "h": 14,
  "rader": [
-  "..EEEE....",
-  ".EHLKJE...",
-  "EHKKJJFEE.",
-  "EGJJIIFGom",
-  "EGFFGFFEE.",
-  ".EFGFFE...",
-  "..EEEE...."
+  ".QQQQQQQQ.",
+  "Q........Q",
+  "Q........Q",
+  ".Q.EEEE.Q.",
+  "..EHGGFE..",
+  ".EEEEEEEE.",
+  ".EIJJJJFE.",
+  ".EJKLLKFE.",
+  ".EJLuuLFE.",
+  ".EJKLLKFE.",
+  ".EIJJJJFE.",
+  ".EEEEEEEE.",
+  "..EGGGFE..",
+  "...EEEE..."
  ],
  "ritad": 3,
  "av": "för hand (programmeringschatten), API-krediterna slut",
  "pal": {
+  "Q": "#233035",
   "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
   "H": "#987e62",
+  "G": "#7d5b40",
+  "F": "#5e3c24",
   "I": "#694902",
   "J": "#906f0f",
   "K": "#b2921b",
   "L": "#d8b25f",
-  "m": "#372f25",
-  "o": "#7e7362",
-  "t": "#a14808",
-  "u": "#bd753e",
-  "n": "#474138"
+  "u": "#bd753e"
  },
- "versioner": [
-  {
-   "ide": "Fyrkantig järnlykta: en låg spetsig huv av järn med en ring överst att bära den i, fyra glasrutor av tunt horn som lyser varmgult runt en liten låga i mitten, och en järnfot under. Spegelsymmetrisk.",
-   "rader": [
-    "....QQ....",
-    "...Q..Q...",
-    "....QQ....",
-    "...QRRQ...",
-    "..QRSSRQ..",
-    ".QQQQQQQQ.",
-    ".QLKLLKLQ.",
-    ".QKLuuLKQ.",
-    ".QLKuuKLQ.",
-    ".QKLLLLKQ.",
-    ".QLKKKKLQ.",
-    ".QQQQQQQQ.",
-    "..QRRRRQ..",
-    "...QQQQ..."
-   ],
-   "om": "Ritad för hand: Fyrkantig järnlykta: en låg spetsig huv av järn med en ring överst att bära den i, fyra glasrutor av tunt horn som lyser varmgult runt en liten låga i mitten, och en järnfot under. Spegelsymmetrisk."
-  },
-  {
-   "ide": "Hänglykta med brett tak: en smal kropp med fyra rutor av tunt horn som lyser gult runt lågan, under ett brett platt järntak som skärmar av regnet, och en lång krok överst att hänga den i.",
-   "rader": [
-    "....QQ....",
-    "...Q..Q...",
-    "...Q..Q...",
-    "....QQ....",
-    "....QQ....",
-    ".QQQQQQQQ.",
-    "QSSTTSSRRQ",
-    ".QQQQQQQQ.",
-    "..QLKKLQ..",
-    "..QLuuLQ..",
-    "..QKuuKQ..",
-    "..QLKKLQ..",
-    "..QQQQQQ..",
-    "...QRRQ..."
-   ],
-   "om": "Ritad för hand: Hänglykta med brett tak: en smal kropp med fyra rutor av tunt horn som lyser gult runt lågan, under ett brett platt järntak som skärmar av regnet, och en lång krok överst att hänga den i."
-  },
-  {
-   "ide": "Trälykta med bygel: en ram av mörkt trä med rutor av genomskinligt horn som lyser gulbrunt runt lågan, en platt trälock och en bygel av järntråd som välver sig över lyktan från sida till sida.",
-   "rader": [
-    ".QQQQQQQQ.",
-    "Q........Q",
-    "Q........Q",
-    ".Q.EEEE.Q.",
-    "..EHGGFE..",
-    ".EEEEEEEE.",
-    ".EIJJJJFE.",
-    ".EJKLLKFE.",
-    ".EJLuuLFE.",
-    ".EJKLLKFE.",
-    ".EIJJJJFE.",
-    ".EEEEEEEE.",
-    "..EGGGFE..",
-    "...EEEE..."
-   ],
-   "om": "Ritad för hand: Trälykta med bygel: en ram av mörkt trä med rutor av genomskinligt horn som lyser gulbrunt runt lågan, en platt trälock och en bygel av järntråd som välver sig över lyktan från sida till sida."
-  }
- ],
- "kommentar": "rita en oljelykta i stället"
+ "om": "Ritad för hand: Trälykta med bygel: en ram av mörkt trä med rutor av genomskinligt horn som lyser gulbrunt runt lågan, en platt trälock och en bygel av järntråd som välver sig över lyktan från sida till sida.",
+ "vald": 3
 }

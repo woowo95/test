@@ -1,0 +1,34 @@
+{
+ "id": "bur",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_bur, steg 16.3.410)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  "................",
+  "..aaa......aaa..",
+  ".abcda....accda.",
+  "aaaaaaaaaaaaaaaa",
+  "abefecbcbccefgda",
+  "acffgdcdcddfggda",
+  "aaaaaaaaaaaaaaaa",
+  "abdbdbebdfdcdcda",
+  "acdbdbdefcdcdcda",
+  "abdcdbfbdgdcdcda",
+  "acdbdcdcdcdcdcda",
+  "aaaaaaaaaaaaaaaa",
+  "abcbcbbcbccbccda",
+  "acddcdddddddddda",
+  "aabcdaaaaaacddaa",
+  "..aaa......aaa.."
+ ],
+ "pal": {
+  "a": "#3f2415",
+  "b": "#987e62",
+  "c": "#7d5b40",
+  "d": "#5e3c24",
+  "e": "#bdb39b",
+  "f": "#a0947d",
+  "g": "#7e7362"
+ }
+}

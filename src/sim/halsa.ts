@@ -576,7 +576,7 @@ export function forlora(s: State, p: Person, d: Kroppsdel, hur: string) {
   // stumpen blöder och gör ont på delen ovanför
   (p.skador ??= []).push({ d: (DEL[d].under as Kroppsdel | undefined) ?? STUMP[d] ?? 'bal', k: 'skarsar', g: 0.5, b: 1, g0: 0.5 });
   uppdateraSinnen(p);
-  if (p.ute === undefined) nyKvarleva(s, 'del', p, `${gen(p.name)} ${/^(vänstra|högra) /.test(DEL[d].i) ? DEL[d].i.replace(/(en|et|t)$/, '') : DEL[d].i}`); // "Häggs vänstra hand"
+  if (p.ute === undefined) nyKvarleva(s, 'del', p, `${gen(p.name)} ${/^(vänstra|högra) /.test(DEL[d].i) ? DEL[d].i.replace(/(en|et|t)$/, '') : DEL[d].i}`).del = d; // "Häggs vänstra hand"
   count(s, 'delar förlorade');
   const text = `${gen(p.name)} ${DEL[d].i} ${hur}.`;
   log(s, text, 'world', [p.id]); p.fame.push(`Förlorade ${DEL[d].i}`);

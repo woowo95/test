@@ -24,38 +24,17 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
   "H": "#987e62",
-  "o": "#7e7362",
+  "G": "#7d5b40",
+  "F": "#5e3c24",
   "p": "#a0947d",
   "q": "#bdb39b",
-  "s": "#742a01",
-  "t": "#a14808",
+  "w": "#dad0bb",
   "u": "#bd753e",
-  "w": "#dad0bb"
+  "t": "#a14808",
+  "s": "#742a01",
+  "o": "#7e7362"
  },
  "om": "Låg rak låda av plankor som står vågrätt i rutan, omkring 15 punkter bred och 11 hög, med längs- och kortväggar som är spegelsymmetriska. Snett ovanifrån syns krönet på bakväggen och kortväggarna som smala ljusa band i jord3 och jord2 med korn längs plankorna och kontur i jord0, framkanten som ett band på 2–3 punkter i jord1, och under kortändarna sticker de två böjda medarna fram som korta bågar i jord1 vid de främre hörnen. Inne i lådan ligger en bädd av ull i ben2 och ben1 som tar det mesta av ytan, med spädbarnets lilla runda ansikte i jord3 och ben3 vid vänstra änden och en svept kropp i ben3 och ben2 under en filt. Vaggan, 15×14 punkter: en låg, rak planklåda vågrätt i rutan med kontur i jord0. Bakväggens och kortväggarnas krön är ljusa band i jord3 och jord2 med korn längs plankorna. Bakväggens insida syns som ett smalt band i jord1. Framkanten är ett band på två punkter i jord1 med jord2-korn. Under kortändarna sticker de två böjda medarna fram som korta bågar i jord1. Inne i lådan ligger en ullbädd i ben2 och ben1. Spädbarnets lilla runda ansikte i jord3 med en glanspunkt i ben3 ligger vid vänstra änden. Den svepta kroppen syns i ben3 vid axeln och är täckt av en dämpad filt i oliv2 och oliv3. Höjden blev 14 punkter i stället för omkring 11, eftersom medarna och bakväggens insida tar egna rader. Granskningen: Ritade om lådan. Insidan läste som en tavla eller karta: det gröna i mitten gav ingen bild av ett barn, och det fanns inget ansikte. Nu har lådan en tydlig inre kontur i jord0. Bakväggens insida ligger i skugga i jord1. Bädden av ull är i ben2 och ben1 och blir mörkare mot nedre högra hörnet. Vid vänstra änden ligger spädbarnets runda ansikte i jord3 inramat av en luva i ben3. Den svepta kroppen i ben3 och ben2 försvinner under en filt i rost3, rost2 och rost1. Filten är dämpad men varm, så att barnet syns först. Under kortändarna stod raka ben, men vaggan ska stå på böjda medar. Därför är de nu två spegelsymmetriska bågar i jord1 som sticker fram och böjer upp mot de yttre hörnen. Vinkeln är snett ovanifrån: krönet på bakväggen och kortväggarna syns som smala band i jord3 och jord2 med korn längs plankorna, och framkanten är ett band på 2 punkter i jord1. Formen är spegelsymmetrisk, och bara ljuset skiljer sidorna åt: ljusare krön till vänster och mörkare till höger. Storleken är 15 × 16 punkter och fyller rutan. Hela vaggan har kontur i jord0 och ljust trä och ull, så den syns på gräset och är lägre än kolonisten (14 × 20).",
- "vald": 1,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   ".EEEEEEEEEEEEE.",
-   "EHHGHHHHGHHHHGE",
-   "EHEEEEEEEEEEEGE",
-   "EHEFFFFFFFFFEGE",
-   "EHEpqqppqqpqEGE",
-   "EHEqwwwuuutpEGE",
-   "EHEwHHqututpEGE",
-   "EHEqwqwtutsoEGE",
-   "EHEpqpqppopoEGE",
-   "EHEEEEEEEEEEEGE",
-   "EHHHGHHHHHGHHGE",
-   "EFGFFFFGFFFFFFE",
-   "EFFFFFFFFFFFFFE",
-   "EEEEEEEEEEEEEEE",
-   "EGFFE.....EFFFE",
-   ".EEE.......EEE."
-  ]
- }
+ "vald": 1
 }

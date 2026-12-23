@@ -1,0 +1,38 @@
+{
+ "id": "gudabild_oden",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f10_gudabild_fler, steg 16.3.414)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  ".lm...EEEE...ml.",
+  "nmnl.EqqpoE.lnmn",
+  ".lml.EpoooE.lml.",
+  ".EqqpqppppoopoE.",
+  "EoopoooopooooooE",
+  ".EEEEEEEEEEEEEE.",
+  ".....EqEqoE.....",
+  ".....EpqpoE.....",
+  ".....EpEEoE.....",
+  ".....EqpooE.....",
+  ".....EpqooE.....",
+  ".....EpqpoE.....",
+  "...QSEqpooERQ...",
+  "..QSTEpppoERRQ..",
+  "..QSTSRSRSRRRQ..",
+  "...QQQQQQQQQQ..."
+ ],
+ "pal": {
+  "l": "#2f261d",
+  "m": "#372f25",
+  "E": "#3f2415",
+  "n": "#474138",
+  "q": "#bdb39b",
+  "p": "#a0947d",
+  "o": "#7e7362",
+  "Q": "#233035",
+  "S": "#61767a",
+  "R": "#3e5156",
+  "T": "#8a9c9e"
+ }
+}

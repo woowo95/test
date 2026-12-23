@@ -23,38 +23,15 @@
  "ritad": 1,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
-  "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "H": "#987e62",
-  "I": "#694902",
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "w": "#dad0bb"
+  "S": "#61767a",
+  "E": "#3f2415",
+  "H": "#987e62",
+  "R": "#3e5156",
+  "G": "#7d5b40",
+  "F": "#5e3c24"
  },
  "om": "Skaftet är svagt böjt som ett utdraget S från nedre vänstra hörnet till övre högra, som en nordisk lie där skaftet följer kroppen, i jord1 och jord2 med kontur i jord0 och ett handtag på mitten i en ljusare ton som sticker ut åt vänster. Bladet sitter i den övre änden men hänger nedåt längs högra kanten i en krokig båge mot nedre högra hörnet, så att silhuetten blir som en hake med öppningen åt vänster. Järnet ritas i skiffer2 med mörkare skiffer1 mot ryggen och skiffer0 som kontur, och eggen på bladets insida har en tunn ljus linje i skiffer3. Lien är 16×16. Skaftet (jord1–jord3, kontur i jord0) går som ett utdraget S från nedre vänstra hörnet upp till en hylsa av järn uppe till höger. Det är brantare i båda ändarna och snett på mitten. Handtaget på mitten (rad 8) sticker ut åt vänster i jord3. Bladet sitter i hylsan och hänger nedåt längs högra kanten, med en lätt krok inåt vid spetsen. Silhuetten blir en hake som är öppen åt vänster. Bladet har skiffer2 i mitten, skiffer1 mot ryggen till höger, skiffer0 som kontur och en tunn egglinje i skiffer3 på insidan. Granskningen: Storleken (16×16, fyller rutan bredvid kolonisten), vinkeln, silhuetten (hake med öppningen åt vänster), skaftet med handtaget åt vänster och ljuset uppifrån vänster följer reglerna och idén. Därför är skaftet och handtaget oförändrade. Rättat: bladet var nästan bara skiffer3 och skiffer1, så skiffer2 saknades nedanför toppen trots att idén vill ha bladet i skiffer2. Bladet är nu en punkt bredare vid hälen (rad 5–6, QTSRQ), så att det smalnar av mot spetsen som en riktig lie. Rad 7 har skiffer2 mot ryggen. Kvar är eggens tunna linje i skiffer3 på insidan, skiffer1 mot ryggen och konturen i skiffer0.",
- "vald": 2,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   "...QQQQQQQQQ..EE",
-   "..QTTTTTTTwTQEHE",
-   ".QTSRSSRSSRREHGE",
-   ".QSRQQQQQQQEHFE.",
-   ".QRQ......EHGE..",
-   "..Q......EHGE...",
-   "....EE..EHGE....",
-   "....EHEEHGE.....",
-   ".....EGHGE......",
-   ".....EHGE.......",
-   "....EHFE........",
-   "...EHGE.........",
-   "..EHFE..........",
-   ".EHGE...........",
-   "EHGE............",
-   "EFE............."
-  ]
- }
+ "vald": 2
 }

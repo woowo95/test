@@ -1,0 +1,27 @@
+{
+ "id": "slunga",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f8_slunga, steg 16.3.411)",
+ "w": 17,
+ "h": 11,
+ "rader": [
+  "kqk...........kqk",
+  "kqk...........kqk",
+  ".kqk.........kqk.",
+  ".kqk.........kqk.",
+  "..kqk.kkkkk.kqk..",
+  "...kqkHHHHHkqk...",
+  "...kqHHHHHHHqk...",
+  "...kGGGGGGGFFk...",
+  "....kFFFFFFFk....",
+  ".....kkFFFkk.....",
+  ".......kkk......."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "q": "#bdb39b",
+  "H": "#987e62",
+  "G": "#7d5b40",
+  "F": "#5e3c24"
+ }
+}

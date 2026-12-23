@@ -49,7 +49,7 @@ function symbolRad(aren: number[]) {
   const kat = KAT_RAD.map(k => `<button type="button" data-kkat="${k.id}" aria-pressed="${k.id === val.kat}" title="${k.namn}" aria-label="${k.namn}">${tecknet(k.ikon, k.tecken, Math.max(16, hasIcon(k.ikon) ? iconCanvas(k.ikon).width : 16))}</button>`).join(''); // en symbol som är större än 16 punkter (strid, steg 11.14.1) ritas i sin egen storlek
   const forkl = val.forkl ? FORKL[val.forkl] ?? KRONIKA_KAT.find(k => k.id === val.forkl)?.namn : undefined;
   return `<div class="pdelar kfilter" role="toolbar" aria-label="Visa">${knapp('data-kvis="viktigt"', val.viktigt && val.kat === undefined, 'sym_stjarna', '⭐', 'Bara det viktiga')}${kat}${knapp('data-kvis="allt"', !val.viktigt && val.kat === undefined, 'sym_skriftrulle', '📜', 'Allt')}</div>
-    <div class="kblad">${pil(aldre, tecknet('sym_pil_vanster', '◀', 12), 'Året före')}<button type="button" data-kar="alla" aria-pressed="${val.ar === undefined}" title="${val.ar === undefined ? 'Alla år' : 'Visa alla år'}">${val.ar === undefined ? 'Alla år' : `År ${val.ar}`}</button>${pil(nyare, tecknet('sym_pil_hoger', '▶', 12), 'Året efter')}</div>
+    <div class="kblad">${pil(aldre, tecknet('sym_pil_vanster', '◀'), 'Året före')}<button type="button" data-kar="alla" aria-pressed="${val.ar === undefined}" title="${val.ar === undefined ? 'Alla år' : 'Visa alla år'}">${val.ar === undefined ? 'Alla år' : `År ${val.ar}`}</button>${pil(nyare, tecknet('sym_pil_hoger', '▶'), 'Året efter')}</div>
     ${forkl ? `<p class="muted small kforkl">${esc(forkl)}</p>` : ''}`;
 }
 // Skrifter (steg 10.6.8): alla stenar, blad och böcker som finns i byn, nyast först, med stadiets symbol, kvalitetsmärket, titeln

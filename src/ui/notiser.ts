@@ -11,6 +11,7 @@
 import { NOTISER, NOTIS_SLAG, type LogEntry, kalender, lasNotis, notisOver, notiserNu, olasta, taBortNotis } from '../sim';
 import { esc, kronikaLank, linkify } from './hjalp';
 import { ritaOm, s, ui } from './lage';
+import { tecknet } from '../ikoner';
 import type { FlikId } from './panel';
 
 export const notisVal: { oppen: boolean; nr?: number; fraga?: boolean } = { oppen: false }; // fraga: "ta bort alla?" väntar på ja
@@ -51,8 +52,8 @@ export function notisHtml() {
   return `<div class="notishuvud notis-${typ.slag}" title="${slag.namn}">{${slag.bild}}<b>${esc(typ.rubrik)}${notisOver(s, n) ? ' (över)' : ''}</b><span class="muted">År ${k.ar}</span>${kronikaLank('', 'I krönikan', k.ar)}<span class="notisnr">${i + 1} / ${lista.length}</span></div>
     <ul class="notisrader">${rader}</ul>${fler}
     <div class="notisknappar">
-      <button type="button" data-notis="forra" ${i === 0 ? 'disabled' : ''} aria-label="Föregående" title="Föregående">◀</button>
-      <button type="button" data-notis="nasta" ${i === lista.length - 1 ? 'disabled' : ''} aria-label="Nästa" title="Nästa">▶</button>
+      <button type="button" data-notis="forra" ${i === 0 ? 'disabled' : ''} aria-label="Föregående" title="Föregående">${tecknet('sym_pil_vanster', '◀')}</button>
+      <button type="button" data-notis="nasta" ${i === lista.length - 1 ? 'disabled' : ''} aria-label="Nästa" title="Nästa">${tecknet('sym_pil_hoger', '▶')}</button>
       ${plats}
       <button type="button" data-notis="bort" title="Ta bort den här notisen" aria-label="Ta bort den här notisen">{sym_papperskorg}</button>
       ${notisVal.fraga ? `<button type="button" data-notis="allaJa" class="fara">Ja, ta bort alla ${lista.length}</button>` : `<button type="button" data-notis="alla" title="Ta bort alla notiser" aria-label="Ta bort alla notiser">{sym_papperskorg} alla</button>`}

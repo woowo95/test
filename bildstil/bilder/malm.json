@@ -15,27 +15,13 @@
  "ritad": 2,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
-  "E": "#3f2415",
-  "F": "#5e3c24",
-  "T": "#8a9c9e",
   "r": "#521100",
+  "T": "#8a9c9e",
+  "u": "#bd753e",
   "s": "#742a01",
   "t": "#a14808",
-  "u": "#bd753e"
+  "F": "#5e3c24"
  },
  "om": "Tre lösa klumpar av malm som ligger utspridda på marken, olika stora, så att man ser att den grävts upp bit för bit. Ritad av programmeringschatten i stället för API:ts version 3, som blev för lik version 1.",
- "vald": 3,
- "forra": {
-  "ritad": 2,
-  "rader": [
-   "..rrr.rr..",
-   ".rTuurutr.",
-   "rTuussutsr",
-   "rutusttssr",
-   "rtuttttstr",
-   "rstsssssrr",
-   ".rssssssr.",
-   "..rrrrrr.."
-  ]
- }
+ "vald": 3
 }

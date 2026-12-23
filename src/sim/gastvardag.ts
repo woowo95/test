@@ -36,6 +36,7 @@ import { halsaLage, naringVillkor } from './steg';
 import { forkylning, insjukna, sjukSteg } from './sjukdom';
 import { ageIndex } from './tid';
 import { nyKvarleva } from './kvarlevor';
+import { paKroppen } from './agande';
 import { notis } from './notiser';
 import { handlarenDog } from './handel';
 import { gastTingBort, gasterNu, type GastSort } from './gast';
@@ -168,9 +169,10 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
 // lämnar flocken
 export function gastDor(s: State, p: Person, orsak: string) {
   p.died = s.now; p.cause = orsak; p.task = undefined;
+  const klader = paKroppen(s, p);
   gastTingBort(s, p, true); // det hen ägde ligger kvar där hen dog och blir byns
   count(s, 'gaster doda');
-  nyKvarleva(s, 'framling', p, p.name); // en egen rad i KVARLEVOR (steg 10.4.13)
+  nyKvarleva(s, 'framling', p, p.name).klader = klader; // en egen rad i KVARLEVOR (steg 10.4.13)
   if (p.gast!.sort === 'handlare' && s.handlare?.id === p.id) handlarenDog(s, s.handlare);
   for (const f of rovarFlockar(s)) if (f) f.folk = f.folk.filter(id => id !== p.id);
   const t = `${p.name}${p.gast!.hem ? ' från ' + p.gast!.hem : ''} dog ${orsak}.`;

@@ -1,6 +1,7 @@
 // Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282 och 16.3.288).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,9 +20,18 @@ import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
+import { stenvagg } from '../../ui/timmerbild';
 import { FARGER } from '../../palett';
 import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kronika';
 import { setByn } from '../../ui/lage';
+import { KARNA } from '../../portrattkarna';
+import { hangBild, iRutan, kartbild, PAL, PIX } from '../../ikoner';
+import { symDelar } from '../../ui/symboler';
+import { STEN } from '../../ui/runstenar';
+import { skapad } from '../../ui/utseende';
+import { KARTBILDER } from '../../kartbilder';
+import { GUI } from '../../guibilder';
+import { TECKEN, TECKENPAL } from '../../ui/varldbild';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, samlarTur, medVatten, medVatska, vidStack, styreTimme } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
@@ -9389,6 +9399,167 @@ SCENARIER.spjutskold = {
       [`en by med järnspjut räknar med spjut och sköld (${u.vapen}, sköld: ${u.skold ? 'ja' : 'nej'}), och de i gänget som har spjutet har skölden (${spjut.filter(skold).length} av ${spjut.length})`, u.vapen === 'jarnspjut' && !!u.skold && spjut.length > 1 && spjut.every(skold)],
       [`skyttarna i gänget har ingen sköld (${skyttar.length} med båge)`, skyttar.length > 0 && skyttar.every(g => !g.ting.includes('skold') && !g.ting.includes('jarnskold') && !g.k.skold)],
       [`den som är för svag i gänget (${hander} händer till spjutet) får ingen sköld, men de andra (${andra.filter(skold).length} av ${andra.length})`, svagaste.k.vapen === 'jarnspjut' && hander === 2 && !svagaste.ting.includes('skold') && !svagaste.ting.includes('jarnskold') && !svagaste.k.skold && andra.length > 0 && andra.every(skold)],
+    ];
+  },
+};
+
+// steg 16.3.409: varje bild Björn valt i bildstilen finns i spelet. Ritningarna plockas fram av bildstil/valda.cjs ur raderna i BESLUT
+// (bildstil/svar/zzz-spelet.js), och spelets bild är den som kartan (kartbild), symbolerna och listorna ritar
+type Ritning = { namn: string; w: number; h: number; px: string[]; scen?: true };
+type Vald = { id: string; val: number; spel?: Record<string, string | number | true | [number, string]>; ej?: string[]; del?: true; bars?: string | string[]; utan?: string; vantar?: string; versioner: Record<string, Ritning[]>; buret: Ritning[] };
+type Valda = { rader: Vald[]; svar: string[]; delar: Record<string, Ritning[]>; okanda: string[] };
+// De valda bilderna som ännu saknas i spelet, kort:bild. Listan får bara bli kortare (högst VALDA_MEST): testet är rött när en bild på listan har kommit
+// in i spelet och står kvar, och när en bild som inte står här saknas. De som är kvar är större än rutan och väntar på en ny ritning som Björn säger ja till, som bilderna i bildstil/hogbilder.json
+const VALDA_SAKNAS = [
+  // steg 16.3.411: större än rutan (39 × 15, 25 × 11 och 18 × 17 punkter), så en hög av dem ryms inte. Listorna visar dem i rutans storlek (lin_hel,
+  // salva_hel och horn_hel) tills de ritats om, som bilderna i bildstil/hogbilder.json
+  'f7_lin:lin f7_salva:salva f8_horn:horn',
+  // steg 16.3.412: på samma sätt större än rutan (kornets tre och sex kärvar 20 × 19 och 30 × 24, surfisken 21 × 14, svampen 20 × 12, äpplet 18 × 18
+  // och röllekan 15 × 21 punkter). Listorna och högen visar surfisken och det torkade i rutans storlek (surfisk_hel, torrsvamp_hel …)
+  'f9_korn_stack:korn_nagra f9_korn_stack:korn_manga f13_surfisk:surfisk f13_torrsvamp:torrsvamp f13_torrappel:torrappel f13_torrrolleka:torrrolleka',
+].join(' ').split(' ').filter(Boolean);
+const VALDA_MEST = 9; // så lång är listan efter steg 16.3.414 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
+
+// bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
+function trimmad(w: number, px: string[]) {
+  const pa = px.flatMap((f, i) => f ? [i] : []), xs = pa.map(i => i % w), ys = pa.map(i => Math.floor(i / w));
+  const x0 = xs.reduce((a, b) => Math.min(a, b), w), x1 = xs.reduce((a, b) => Math.max(a, b), -1), y0 = ys[0] ?? 0, y1 = ys[ys.length - 1] ?? -1;
+  return { w: x1 - x0 + 1, h: y1 - y0 + 1, n: pa.length, px: Array.from({ length: Math.max(0, (x1 - x0 + 1) * (y1 - y0 + 1)) }, (_, i) => px[(y0 + Math.floor(i / (x1 - x0 + 1))) * w + x0 + i % (x1 - x0 + 1)]!) };
+}
+const farger = (rader: readonly string[], pal: Record<string, string>) => { const w = Math.max(...rader.map(r => r.length)); return trimmad(w, rader.flatMap(r => [...r.padEnd(w, '.')].map(c => pal[c]?.startsWith('#') ? pal[c]! : ''))); }; // skuggan (halvgenomskinlig) hör inte till bilden
+// är bilden b ritningen r? Hela ritningen när kortet visar saken för sig; på ett kort med mark eller en människa ska bilden finnas
+// i det, och de punkter den hänger ihop med höra till den (annars är den bara en bit av det som valdes)
+function arRitningen(b: ReturnType<typeof trimmad>, r: Ritning, del = false) {
+  const R = trimmad(r.w, r.px);
+  if (!b.n || b.w > R.w || b.h > R.h) return false;
+  if (!del && !r.scen) return b.w === R.w && b.h === R.h && b.px.every((f, i) => f === R.px[i]);
+  const forst = b.px.findIndex(Boolean), fylld = R.n > 0.95 * R.w * R.h; // fylld: marken eller panelen är ritad under saken
+  for (let y = 0; y + b.h <= R.h; y++) for (let x = 0; x + b.w <= R.w; x++) {
+    if (R.px[(y + Math.floor(forst / b.w)) * R.w + x + forst % b.w] !== b.px[forst] || !b.px.every((f, i) => !f || R.px[(y + Math.floor(i / b.w)) * R.w + x + i % b.w] === f)) continue;
+    if (del || fylld) return true;
+    const sedd = new Set<number>(), ko = b.px.flatMap((f, i) => f ? [(y + Math.floor(i / b.w)) * R.w + x + i % b.w] : []); // det som hänger ihop med bilden i ritningen
+    for (const i of ko) sedd.add(i);
+    for (let i = ko.pop(); i !== undefined; i = ko.pop()) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const X = i % R.w + dx, Y = Math.floor(i / R.w) + dy, j = Y * R.w + X;
+      if (X >= 0 && Y >= 0 && X < R.w && Y < R.h && R.px[j] && !sedd.has(j)) { sedd.add(j); ko.push(j); }
+    }
+    if (b.n >= 0.9 * sedd.size) return true;
+  }
+  return false;
+}
+const lika = (a: ReturnType<typeof trimmad>, b: ReturnType<typeof trimmad>) => a.w === b.w && a.h === b.h && a.px.every((f, i) => f === b.px[i]);
+
+SCENARIER.valdabilder = {
+  text: 'Steg 16.3.409: varje bild som är vald i bildstilen har en rad i BESLUT med bildens namn i spelet, och spelets bild är den valda ritningen, punkt för punkt. De som saknas står i en lista som bara får bli kortare, och ingen bild i spelet använder ett tecken utan färg',
+  kor: () => {
+    const { rader, svar, delar, okanda } = (createRequire(import.meta.url)('../../../bildstil/valda.cjs') as { valda: () => Valda }).valda();
+    const reg = JSON.parse(readFileSync(new URL('../../../bildstil/bilder.json', import.meta.url), 'utf8')) as { bilder: { id: string; godkand?: boolean }[] };
+    const med = new Set(rader.map(r => r.id)), radFel: string[] = [], saknas = new Map<string, string>();
+    let n = 0;
+    // spelets bild med det namnet: bildstilens bild som kartan och symbolerna ritar, annars den i ikoner.ts. Världskartans tecken och
+    // bandet och skylten överst i en flik har sina egna register
+    const hangd = (id: string, steg: number): [string[] | undefined, Record<string, string>] => { const h = hangBild(id, id === 'kott' ? 'kott' : 'fisk', steg); return [h ? PIX[h] : undefined, h ? PAL[h]! : {}]; };
+    const spelbild = (k: string): [readonly string[] | undefined, Record<string, string>] => {
+      const [slag, id] = k.split(':'), kb = kartbild(k) ?? k;
+      return slag === 'karta' ? [TECKEN[id!], TECKENPAL] : slag === 'band' ? [GUI.band[id!]?.rader, GUI.band[id!]?.pal ?? {}] : slag === 'skylt' ? [GUI.skylt[id!]?.rader, GUI.skylt[id!]?.pal ?? {}] : slag === 'hang' ? hangd(id!, +k.split(':')[2]!) : [PIX[kb], PAL[kb] ?? {}];
+    };
+    const prova = (r: Vald, k: string, rit: Ritning[]) => {
+      n++; const id = `${r.id}:${k}`, [pix, pal] = spelbild(k);
+      if (!pix) { saknas.set(id, 'finns inte'); return; }
+      const b = farger(pix, pal);
+      if (!rit.some(x => arRitningen(b, x, r.del))) { saknas.set(id, 'spelet visar en annan bild'); return; }
+      const K = KARTBILDER[k]; // listornas symbol är samma bild, i rutans storlek (iRutan)
+      if (K && PIX[k] && ![iRutan(K), K.rader].some(x => lika(farger(PIX[k]!, PAL[k] ?? {}), farger(x, K.pal)))) saknas.set(id, 'listorna visar en annan bild');
+    };
+    for (const r of rader) {
+      const spel = Object.entries(r.spel ?? {});
+      if (!spel.length && !r.bars && !r.utan && !r.vantar) radFel.push(`${r.id}: inget namn i spelet`);
+      for (const [k, v] of spel) {
+        const [nr, namn] = Array.isArray(v) ? v : typeof v === 'number' ? [v, undefined] : [r.val, v === true ? undefined : v];
+        const alla = r.versioner[nr] ?? [], rit = namn ? alla.filter(x => x.namn === namn) : alla;
+        if (!rit.length) radFel.push(`${r.id}: ingen ritning för ${k}`); else prova(r, k, rit);
+      }
+      // varje ritning på kortet är en bild i spelet eller står i ej
+      if (spel.length) for (const x of r.versioner[r.val] ?? []) if (!x.scen && !r.ej?.includes(x.namn) && !spel.some(([, v]) => v === x.namn || v === true || v === r.val)) radFel.push(`${r.id}: ritningen ${x.namn} har inget namn i spelet`);
+      const bars = [r.bars ?? []].flat(), buret = r.buret.filter(x => !r.ej?.includes(x.namn));
+      if (bars.length && !buret.length) radFel.push(`${r.id}: ingen ritning av hur det bärs`);
+      for (const k of bars) { // det som bärs: delens bilder är lagren på kortet, och varje lager finns i delen
+        n++; const id = `${r.id}:${k}`, D = delar[k];
+        if (!D?.length) saknas.set(id, 'finns inte');
+        // på ett kort med hela människan, eller flera saker på samma figur, är lagret en del av ritningen (del); figuren med det på sig prövas hel nedan
+        else if (!D.every(d => buret.some(x => arRitningen(trimmad(d.w, d.px), x, x.scen || bars.length > 1))) || (bars.length === 1 && !buret.every(x => x.scen || D.some(d => arRitningen(trimmad(d.w, d.px), x))))) saknas.set(id, 'spelet visar en annan bild');
+      }
+      // flera saker: tillsammans är de hela lagret, så när som på bandet till det som inte är med (ej)
+      if (bars.length > 1) for (const x of buret) { const p = (l: Ritning[]) => l.reduce((m, d) => m + d.px.filter(Boolean).length, 0), har = p(bars.flatMap(k => (delar[k] ?? []).filter(d => arRitningen(trimmad(d.w, d.px), x, true)))); if (har < 0.9 * p([x])) saknas.set(`${r.id}:${bars[0]}`, `lagret ${x.namn} är inte helt`); }
+    }
+    const utanRad = svar.filter(id => !med.has(id)), nya = [...saknas].filter(([id]) => !VALDA_SAKNAS.includes(id)), inne = VALDA_SAKNAS.filter(id => !saknas.has(id));
+    // bilderna i bildstil/bilder som är godkända är de som spelet har (tillspelet.cjs är kört)
+    const gamla = reg.bilder.filter(b => b.godkand).filter(({ id }) => {
+      const d = JSON.parse(readFileSync(new URL(`../../../bildstil/bilder/${id}.json`, import.meta.url), 'utf8')) as { rader: string[]; pal: Record<string, string> }, K = KARTBILDER[id];
+      return !K || !lika(farger(K.rader, K.pal), farger(d.rader, d.pal));
+    }).map(b => b.id);
+    const hal = Object.keys(PIX).flatMap(k => { const t = [...new Set(PIX[k]!.join(''))].filter(c => c !== '.' && !PAL[k]?.[c]); return t.length ? [`${k} (${t.join('')})`] : []; });
+    const visa = (a: string[]) => a.length ? ': ' + a.slice(0, 12).join(', ') + (a.length > 12 ? ' …' : '') : '';
+    // stenväggen (steg 16.3.410) ritas ruta för ruta: ett hus på 4 × 4 rutor med golv inuti ger mallens punkter, utom i dörrens rutor
+    const mall = KARTBILDER.stenvagg!, sten = new Set(['#233035', '#3e5156', '#61767a', '#8a9c9e']), murFel: string[] = [];
+    const rum = (x: number, y: number) => x < 0 || y < 0 || x > 3 || y > 3 ? '.' : x > 0 && y > 0 && x < 3 && y < 3 ? 'G' : 'W';
+    for (const [x, y] of [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2], [3, 1], [3, 2], [0, 3], [3, 3]] as const) {
+      const grannar = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => rum(x + dx!, y + dy!)).join('') + '....';
+      let lika = 0, alla = 0;
+      for (let i = 0; i < 256; i++) {
+        const lx = i % 16, ly = i >> 4, m = mall.pal[mall.rader[y * 16 + ly]![x * 16 + lx]!] ?? '', vill = sten.has(m) ? m : '', fick = stenvagg(grannar, lx, ly);
+        if (vill || fick) { alla++; if (vill === fick) lika++; }
+      }
+      if (lika < 0.9 * alla) murFel.push(`${x},${y} (${lika} av ${alla})`);
+    }
+    // figurerna på korten som visar hela människan (steg 16.3.413): spelets figur av samma person med saken på sig är kortets, punkt
+    // för punkt, och den döda är kortets första döda. Hornets kort är Björns egen ritning av en annan man, och där prövas bara lagren
+    const figFel: string[] = [], kortet = (id: string) => { const q = rader.find(x => x.id === id)!; return q.versioner[q.val]![0]!; };
+    const figur = (B: { w: number; px: Int16Array }) => trimmad(B.w, [...B.px].map(i => i < 0 ? '' : FARGER[i]!));
+    const fro = (n: number, klader: object) => { const q = KARNA.slumpPerson(KARNA.slumpFran(n), { alder: 'vuxen' }); q.del.redskap = null; Object.assign(q.klader, klader); return q; };
+    const rem = fro(1, { axelrem: true, axel: 'redskap-flintspjut' }), slunga = fro(22, { lager: [['plagg-slunga', null]] }), trumma = fro(22, { lager: [['plagg-trumma', null]] });
+    for (const [id, q, hall, ben, arm] of [
+      ['f7_axelrem', rem, 'fram', 'sta', 'hanga'], ['f7_axelrem', rem, 'sida', 'sta', 'hanga'], ['f7_axelrem', rem, 'bak', 'sta', 'hanga'], ['f7_axelrem', rem, 'sida', 'gang1', 'gang1'],
+      ['f8_slunga', slunga, 'fram', 'sta', 'hanga'], ['f8_slunga', slunga, 'sida', 'sta', 'lyfta'], ['f8_slunga', slunga, 'bak', 'sta', 'hanga'], ['f8_trumma', trumma, 'fram', 'sta', 'framfor'], ['f8_trumma', trumma, 'sida', 'sta', 'framfor'],
+    ] as const) if (!arRitningen(figur(KARNA.kartFigur(q, hall, ben, arm)), kortet(id))) figFel.push(`${id} ${hall} ${ben}`);
+    const dod = KARNA.neutral('man'); Object.assign(dod, { alder: 'vuxen', hud: 2, har: 3 }); Object.assign(dod.del, { frisyr: 'har-2', skagg: 'skagg-2' }); dod.klader = { rock: 'harskinn', skor: true, balte: true };
+    if (!arRitningen(figur(KARNA.dodKropp(dod)), kortet('f8_kropp'))) figFel.push('f8_kropp');
+    // det som bärs åt alla håll och i alla lägen går aldrig genom huvudet: ansiktet ovanför hakan är detsamma med och utan (hjälmen sitter på
+    // huvudet, och remmen går från sidan nära halsen, i höjd med hakan, som på kortet)
+    const huvudFel: string[] = [];
+    for (const d of KARNA.PR.delar as { id: string; fast?: string }[]) if (d.fast && d.fast !== 'huvud') for (const mall of ['man', 'kvinna', 'barn']) for (const hall of ['fram', 'sida', 'vast']) for (const [ben, arm] of [['sta', 'hanga'], ['gang1', 'gang1'], ['gang2', 'gang2'], ['sitta', 'framfor'], ['sta', 'bara'], ['sta', 'lyfta'], ['sta', 'sla']] as const) {
+      const utan = KARNA.neutral(mall), med = KARNA.neutral(mall); med.klader = { ...med.klader, ...d.id === 'plagg-axelrem' ? { axelrem: true } : d.id === 'plagg-skjorta' ? { skjorta: 'lin' } : { lager: [[d.id, null]] } };
+      const A = KARNA.kartFigur(utan, hall, ben, arm), B = KARNA.kartFigur(med, hall, ben, arm);
+      const haka = Math.max(...[...A.huvud].map((h: number, i: number) => h ? Math.floor(i / A.w) : -1));
+      if ([...A.huvud].some((h: number, i: number) => h && Math.floor(i / A.w) < haka && A.px[i] !== B.px[(Math.floor(i / A.w) + B.oy) * B.w + i % A.w + B.ox])) huvudFel.push(`${d.id} ${mall} ${hall} ${ben} ${arm}`);
+    }
+    // symbolen är densamma överallt där saken visas (steg 16.3.414): ryktets tecken i texterna och intryckets bild i panelerna
+    const symFel = Object.entries({ vittberest: 'sym_kompass', botare: 'sym_ort', scenBra: 'sym_scen', scenDalig: 'sym_gaspa', from: 'sym_ljus', gudlos: 'sym_kedja', suput: 'sym_ol', fangelsekund: 'sym_las' } as const).filter(([i, sy]) => {
+      const d = symDelar(SIM.INTRYCK[i as keyof typeof SIM.INTRYCK].sym)[0], K = KARTBILDER[sy]!;
+      return typeof d === 'string' || d?.id !== sy || !lika(farger(PIX['i_' + i]!, PAL['i_' + i]!), farger(K.rader, K.pal));
+    }).map(([i]) => i);
+    // skylten med namnet finns för varje flik som har ett band
+    const utanSkylt = Object.values(STEN).filter(k => !GUI.skylt[k]);
+    // plaggen av ylle och proteserna på figuren, ur personens saker: kappan, och träbenet på det ben som saknas (speglat för det andra)
+    const by = SIM.createState(5, START), pp = SIM.living(by).find(q => !q.gast)!, kappa = SIM.newTing(by, 'kappa_ylle', 1, pp.id); kappa.bar = pp.id; kappa.pa = pp.id;
+    const lagret = () => (skapad(by, pp).klader.lager ?? []).map(([id,, v]) => id + (v ? ' speglad' : '')).join(', ');
+    pp.protes = { benV: 'traben', fotV: 'traben', handV: 'krok' }; const vanster = lagret(); pp.protes = { benH: 'traben' }; const hoger = lagret();
+    // testet självt: en annan ritning, en bit av den valda och en bild med hål räknas inte som den valda
+    const sax = rader.find(r => r.id === 'f9_brod')!.versioner[1]![0]!, brod = trimmad(sax.w, sax.px), halv = trimmad(sax.w, sax.px.slice(0, sax.w * (sax.h >> 1))), bytt = { ...brod, px: brod.px.map((f, i) => i === brod.px.findIndex(Boolean) ? '#000000' : f) }, halad = { ...brod, px: brod.px.map((f, i) => i === brod.px.findIndex(Boolean) ? '' : f) };
+    return [
+      [`varje val med en ritning kvar i bildstilen (${svar.length}) har en rad i BESLUT${visa(utanRad)}`, svar.length > 150 && !utanRad.length],
+      [`varje rad säger vad bilderna heter i spelet, eller varför de inte är egna bilder (${rader.length} rader)${visa(radFel)}`, !radFel.length],
+      [`de valda bilderna finns i spelet: ${n - saknas.size} av ${n}, och ${VALDA_SAKNAS.length} står på listan. Saknas utan att stå där${visa(nya.map(([id, v]) => `${id} (${v})`))}`, n > 150 && !nya.length],
+      [`listan blir bara kortare (${VALDA_SAKNAS.length}, högst ${VALDA_MEST}) och har bara det som saknas; det här är inne och ska bort ur den${visa(inne)}`, VALDA_SAKNAS.length <= VALDA_MEST && !inne.length],
+      [`bildstilens godkända bilder är de spelet har${visa(gamla)}`, !gamla.length],
+      [`ingen bild i spelet har ett tecken utan färg${visa([...hal, ...okanda])}`, !hal.length && !okanda.length],
+      [`stenväggen på kartan är den valda kallmuren i alla fyra hörnen, väggarna åt alla håll och utan golvet i mallen${visa(murFel)}`, !murFel.length],
+      [`figuren med axelremmen, slungan och trumman, och den döda, är den på kortet${visa(figFel)}`, !figFel.length],
+      [`det som bärs går aldrig genom huvudet, i alla mallar, håll och lägen${visa(huvudFel)}`, !huvudFel.length],
+      [`ryktet har samma symbol i texterna och i panelerna${visa(symFel)}`, !symFel.length],
+      [`varje flik med ett band har skylten med sitt namn${visa(utanSkylt)}`, !utanSkylt.length],
+      [`den som har kappan och förlorat vänster ben och hand har dem på figuren (${vanster}), och träbenet byter sida med benet (${hoger})`, vanster === 'plagg-kappa, plagg-traben speglad, plagg-krok' && hoger === 'plagg-kappa, plagg-traben'],
+      ['jämförelsen skiljer den valda bilden från en bit av den, en med fel färg och en med hål', arRitningen(brod, sax) && !arRitningen(halv, sax) && !arRitningen(bytt, sax) && !arRitningen(halad, sax)],
     ];
   },
 };

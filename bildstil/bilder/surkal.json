@@ -1,0 +1,40 @@
+{
+ "id": "surkal",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f13_surkal, steg 16.3.412)",
+ "w": 14,
+ "h": 18,
+ "rader": [
+  "....rrrrrr....",
+  "...ruwPLOsr...",
+  "....ruttsr....",
+  ".....rtsr.....",
+  ".rrr.rtsr.rrr.",
+  "r...rutssr...r",
+  "r..ruttttsr..r",
+  "r.ruttttttsr.r",
+  ".ruuttttttssr.",
+  "ruttttttttttsr",
+  "rKKJJJJJJJJJIr",
+  "rutttttttttssr",
+  "rtttttttttttsr",
+  "rKJJJJJJJJJJIr",
+  ".rtttttttttsr.",
+  "..rttttttssr..",
+  "...rttttssr...",
+  "....rrrrrr...."
+ ],
+ "pal": {
+  "r": "#521100",
+  "u": "#bd753e",
+  "w": "#dad0bb",
+  "P": "#898b4c",
+  "L": "#d8b25f",
+  "O": "#647025",
+  "s": "#742a01",
+  "t": "#a14808",
+  "K": "#b2921b",
+  "J": "#906f0f",
+  "I": "#694902"
+ }
+}
