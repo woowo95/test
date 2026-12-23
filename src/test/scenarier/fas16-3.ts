@@ -6682,33 +6682,34 @@ SCENARIER.vapenhot = {
 SCENARIER.skottkvar = {
   text: 'Steg 16.3.366: skotten är de man har med sig. En bybo med båge och två pilar går in i en strid som pågår och skjuter högst två. En bybo utan pilar som tar upp en båge från marken skjuter ingen och slår med den, och den som har egna pilar skjuter dem. Bågen som tappas och tas upp igen ger inga nya pilar, spjutet på marken är ett kast och stenen är en sten. Kämpen utan person har vapnets antal',
   kor: () => {
-    const s = SIM.createState(1, START), [a, b, c] = vuxna(s) as [SIM.Person, SIM.Person, SIM.Person], N = 40;
+    const s = SIM.createState(1, START), [a, b, c, d] = vuxna(s) as [SIM.Person, SIM.Person, SIM.Person, SIM.Person], N = 40;
     s.ting = SIM.tingOf(s).filter(t => !SIM.MANNISKOVAPEN.includes(t.k as never)); SIM.addTool(s, 'bage', a);
     const pilar = (p: SIM.Person, n: number) => { p.ammo = n ? { pilar: { n, ag: { [p.id]: n } } } : undefined; };
     const stenar = (p: SIM.Person, n: number) => { p.ammo = n ? { sten: { n, ag: { [p.id]: n } } } : undefined; };
     type K = SIM.Uppstallning['kampar'][number];
-    // två sega motståndare som håller striden igång; fienden står stilla på långt håll så att skytten hinner skjuta
+    // två svaga och långsamma som slåss på avstånd, så att skytten hinner skjuta, och två starka som slåss tills någon faller
     const seg = (id: number, sida: 0 | 1, x: number, o: Partial<K> = {}): K => ({ id, namn: 'K' + id, sida, vapen: 'hand', klader: [], fart: 0.05, x, y: 10, st: { styrka: 1, uthallighet: 20, mod: 20, smidighet: 1, skicklighet: 1 }, ...o });
     const kast = (st: SIM.Strid, id: number, v?: string) => st.logg.filter(r => r.a === id && r.kast && (!v || r.v === v)).length;
     const slagMed = (st: SIM.Strid, id: number, v: string) => st.logg.filter(r => r.a === id && r.sl && !r.kast && r.v === v).length;
-    const pagar = (n: number, mark?: { v: SIM.Vapen; kast?: number }) => { const st = SIM.nyStrid({ avsikt: 'doda', w: 40, h: 20, kampar: [seg(1, 0, 25), seg(2, 1, 28)] }, n); for (let i = 0; i < 8; i++) SIM.stridSteg(st); if (mark) st.marken.push({ ...mark, x: 20.5, y: 10, av: 1 }); return st; };
+    const pagar = (n: number, mark?: { v: SIM.Vapen; kast?: number }, fi: Partial<K> = {}) => { const st = SIM.nyStrid({ avsikt: 'doda', w: 40, h: 20, kampar: [seg(1, 0, 25, fi), seg(2, 1, 28, fi)] }, n); for (let i = 0; i < 8; i++) SIM.stridSteg(st); if (mark) st.marken.push({ ...mark, x: 20.5, y: 10, av: 1 }); return st; };
     const till = (st: SIM.Strid, p: SIM.Person, o: Partial<K> = {}) => { const k = { ...SIM.personKampe(s, p, 9, 0, 20, 10), ...o }; k.st = { ...k.st, mod: 20, sikte: 10, uthallighet: 20 }; SIM.laggTill(st, k); const n0 = st.kampar[st.kampar.length - 1]!.skott; SIM.stridTillSlut(st); return { st, n0 }; };
     const flera = (f: (n: number) => { st: SIM.Strid; n0?: number }) => Array.from({ length: N }, (_, n) => f(n));
     const mest = (r: { st: SIM.Strid }[], v?: string) => Math.max(...r.map(x => kast(x.st, 9, v))), antal = (r: { st: SIM.Strid }[], f: (st: SIM.Strid) => boolean) => r.filter(x => f(x.st)).length;
     const plockat = (st: SIM.Strid) => st.logg.some(r => r.h === 'plockar' && r.a === 9);
     pilar(a, 2); const tva = flera(n => till(pagar(n), a));
-    pilar(a, 0); pilar(b, 0); const tom = flera(n => till(pagar(n, { v: 'bage', kast: 12 }), b));
+    pilar(a, 0); pilar(b, 0); const stark: Partial<K> = { fart: 1, klader: ['rustning', 'hjalm'], st: { styrka: 12, uthallighet: 20, mod: 20, smidighet: 10, skicklighet: 10 } }, tom = flera(n => till(pagar(n, { v: 'bage', kast: 12 }, stark), b));
     pilar(b, 3); const egna = flera(n => till(pagar(n, { v: 'bage', kast: 0 }), b));
     stenar(b, 0); const sten = flera(n => till(pagar(n, { v: 'sten', kast: 1 }), b));
     SIM.addTool(s, 'kniv', c); const spjut = flera(n => till(pagar(n, { v: 'flintspjut', kast: 1 }), c, { vapen: 'hand', reserv: undefined }));
+    pilar(c, 5); const spjutKast = SIM.skottTill(SIM.personKampe(s, c, 9, 0, 0, 0), 'flintspjut', 1);
     // bågen tappas när skytten faller, om och om igen, och tas upp igen
     pilar(a, 4); const tappar = flera(n => { const st = pagar(n); SIM.laggTill(st, { ...SIM.personKampe(s, a, 9, 0, 20, 10), st: { ...SIM.personKampe(s, a, 9, 0, 20, 10).st, mod: 20 } }); const k = st.kampar[2]!; for (let i = 0; i < 4000 && !st.slut; i++) { if (i % 40 === 39 && k.vapen === 'bage' && k.lage === 'strid') { st.marken.push({ v: 'bage', kast: k.skott, x: k.x, y: k.y, av: 9 }); k.vapen = 'hand'; k.skott = undefined; } SIM.stridSteg(st); } return { st }; });
     // stenarna i handen: en tappad sten är en sten, och ingen sten blir till
     const stenTapp = (() => { let n = 0, fel = 0; stenar(b, 3); for (let i = 0; i < 400; i++) { const st = SIM.nyStrid({ avsikt: 'doda', w: 40, h: 20, kampar: [{ ...SIM.personKampe(s, b, 9, 0, 10, 10) }, seg(2, 1, 11, { vapen: 'yxa', st: { styrka: 12, uthallighet: 20, mod: 20, smidighet: 10, skicklighet: 12 }, fart: 1 })] }, i); while (!st.slut) { SIM.stridSteg(st); const k = st.kampar[0]!, m = st.marken.filter(o => o.v === 'sten'); if (m.length) n++; if (m.some(o => (o.kast ?? 9) > 1) || (k.ammo!.sten ?? 0) + m.reduce((q, o) => q + (o.kast ?? 9), 0) + kast(st, 9, 'sten') + kast(st, 2, 'sten') > 3) fel++; } } return { n, fel }; })();
     const utan = SIM.nyStrid({ avsikt: 'doda', w: 40, h: 20, kampar: [seg(1, 0, 5, { vapen: 'bage' }), seg(2, 1, 30)] }, 1); SIM.laggTill(utan, seg(3, 0, 6, { vapen: 'bage' }));
     // hela vägen genom byn: en pågående strid på kartan, den som kommer till har två pilar och har noll kvar efter dem
-    pilar(a, 2); pilar(b, 0); b.x = a.x + 6; b.y = a.y; c.x = a.x + 7; c.y = a.y;
-    const g = SIM.kartStridBorja(s, 'skada', [[b], [c]], 'en holmgång'); SIM.kartStridMed(s, g, a, 0);
+    pilar(a, 2); pilar(b, 0); pilar(c, 0); b.x = a.x + 6; b.y = a.y; c.x = a.x + 7; c.y = a.y; d.x = a.x + 8; d.y = a.y + 2;
+    const g = SIM.kartStridBorja(s, 'doda', [[b], [c, d]], 'en holmgång'); SIM.kartStridMed(s, g, a, 0);
     const ka = g.st.kampar.find(k => k.pid === a.id)!, vidStart = ka.skott; let skotten = 0;
     for (let i = 0; i < 200 && !g.st.slut; i++) { SIM.step(s, BEAT); skotten = kast(g.st, ka.id, 'bage'); }
     const iByn = (a.ammo?.pilar?.n ?? 0) + SIM.paMarken(s, 'pilar') + (s.stat?.pilSonder ?? 0) + (s.stat?.pilBorta ?? 0);
@@ -6718,7 +6719,7 @@ SCENARIER.skottkvar = {
       [`bybon utan pilar tar upp bågen (${antal(tom, plockat)} av ${N} strider), skjuter ingen (${mest(tom)}) och slår med den i ${antal(tom, st => slagMed(st, 9, 'bage') > 0)}`, antal(tom, plockat) > N / 2 && mest(tom) === 0 && antal(tom, st => slagMed(st, 9, 'bage') > 0) > 0],
       [`bybon med tre egna pilar skjuter dem med den upptagna bågen (som mest ${mest(egna)}), fast den som tappade den hade slut`, mest(egna) === 3],
       [`stenen på marken är en sten (${antal(sten, plockat)} tog upp den, som mest ${mest(sten, 'sten')} kast)`, antal(sten, plockat) > 0 && mest(sten, 'sten') === 1],
-      [`spjutet på marken är ett kast (${antal(spjut, plockat)} tog upp det, som mest ${mest(spjut)} kast)`, antal(spjut, plockat) > 0 && mest(spjut) <= 1],
+      [`spjutet på marken är ett kast (${antal(spjut, plockat)} tog upp det, och det har ${spjutKast} kast också för den som har pilar)`, antal(spjut, plockat) > 0 && mest(spjut) <= 1 && spjutKast === 1],
       [`den som tappar bågen och tar upp den igen (${antal(tappar, plockat)} strider) får inga nya pilar (som mest ${mest(tappar, 'bage')} av 4)`, antal(tappar, plockat) > N / 2 && mest(tappar, 'bage') === 4],
       [`en tappad sten är en sten och ingen blir till (${stenTapp.n} steg med en sten på marken, ${stenTapp.fel} fel)`, stenTapp.n > 0 && stenTapp.fel === 0],
       [`kämpen utan person har vapnets antal (${utan.kampar[0]!.skott} och ${utan.kampar[2]!.skott} av ${full})`, utan.kampar[0]!.skott === full && utan.kampar[2]!.skott === full],
