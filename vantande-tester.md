@@ -82,3 +82,12 @@ Kvar från 16.1:
 ## Steg 16.3.79 Det stora porträttet i personens ruta är 128 punkter i mobilen (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
+
+## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
+
+Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra slumpföljder, före och efter ihopslagningen. Inget är ändrat i scenarierna eller i koden. Tas tillsammans med att fritiden går före projekten på dagen.
+
+- krukbranning: röd i 3 av 9 följder på r163-eld och 7 av 9 efter. Krukan bränns som den ska när ägaren bär den till elden, men hen hinner mer sällan: sömnen (16.1.140) tar ungefär 10 % av dygnet och det egna fältet 6–9 %.
+- frotur: röd i 0 av 7 före och 3 av 7 efter. Fröna behövs och har en plats hela dagen, men ingen väljer turen inom scenariots tio timmar; redan före kom den ofta först efter sex timmar. Tiden går till samlande och fritid. Att saknad mat väger mer sedan 16.3.403 är en trolig orsak men är inte prövat.
+- runsten: röd i 2 av 6 före och 4 av 6 efter. För få följder för att avgöra, och orsaken är inte utredd.
+- tradplats (4 av 6 före, 2 av 6 efter) är lika slumpkänslig som förut. rutsaker är grön i sex av sex andra följder men gav 94,1 % mot kravet 95 % i den vanliga.
