@@ -6926,3 +6926,53 @@ SCENARIER.vackthusreg = {
     return ut;
   },
 };
+
+SCENARIER.vacktdjur = {
+  lang: true,
+  text: 'Steg 16.3.361: djuren utan bete i en väckt by väljs ur fältet vack på artens rad i TAMDJUR (byggDjuren i vacktfalt.ts). Av tolv väckta byar som kan göra buren har minst en grisar, som går lösa hos hushållen som äger dem, och en by utan tekniken har inga. Hundarna och hönsen är desamma som när grisen inte finns att välja, och lika vanliga som sina tal. Alla djur ryms i samma del av rikedomen, och varje art har antingen bete eller vack',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const med = (k: string): string[] => [...SIM.TEK[k].krav.flatMap(med), k];
+    const rad = (a: SIM.TamArtId): SIM.TamArt => SIM.tamArt(a), gris = rad('gris'), bur = gris.vack!.tek!;
+    const grund = SIM.cloneState(testBy(3)), vl = grund.varld!;
+    const nr = (vl.rader ?? []).filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q)).slice(0, 12).map(q => q.nr);
+    // byn väcks med byggarna till och med fälten (djuren), eller hel
+    const vack = (n: number, kanBur: boolean, hel = false) => {
+      const s = SIM.cloneState(grund), r = SIM.radNr(s.varld!, n)!;
+      const tek = new Set([...Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id), ...med(bur)]);
+      r.tek = [...tek].filter(id => kanBur || !med(id).includes(bur));
+      Object.assign(r.tal, { folk: 20, rikedom: 4000, mat: 1000 }); delete r.minne;
+      if (hel) return { s, r, b: SIM.vackBy(s, n)! };
+      const b = SIM.vacktGrund(s, r);
+      for (const g of SIM.BYGGARE) { SIM.useMap(b); g.bygg(b, s, r); if (g.namn === 'fälten') break; }
+      SIM.useMap(s);
+      return { s, r, b };
+    };
+    const av = (b: SIM.State, a: SIM.TamArtId) => SIM.tamdjurOf(b).filter(d => d.art === a);
+    const bild = (b: SIM.State) => JSON.stringify([av(b, 'hund'), av(b, 'hona')].map(l => l.map(d => [d.id, d.agare, d.born])));
+    const byar = nr.map(n => vack(n, true)), antal = byar.map(({ b }) => av(b, 'gris').length), hush = byar.map(({ b }) => SIM.hushallen(b));
+    ut.push([`av ${byar.length} byar som kan göra buren har minst en grisar (${antal.join(', ')})`, byar.length === 12 && antal.some(n => n > 0)]);
+    ut.push(['varje gris ägs av ett hushåll och går lös hos sin ägare, högst så många som talet per hushåll', byar.every(({ b }, i) => av(b, 'gris').every(d => {
+      const h = hush[i]!.find(q => q.id === d.agare);
+      return !!h && d.hage === undefined && d.x === h.x && d.y === h.y && SIM.tamUte(b).includes(d) && SIM.tamAlder(b, d) >= gris.vuxen && av(b, 'gris').filter(q => q.agare === d.agare).length <= gris.vack!.max;
+    }))]);
+    ut.push(['alla djur ryms i samma del av rikedomen', byar.every(({ b, r }) => SIM.djurVarde(b) <= r.tal.rikedom * SIM.VACKTDJUR.andel)]);
+    // hundarna och hönsen: samma djur i samma byar när grisen inte finns att välja, och så vanliga som talen säger
+    const v = gris.vack!; let utan: SIM.State[];
+    delete gris.vack; try { utan = nr.map(n => vack(n, true).b); } finally { gris.vack = v; }
+    const hundar = byar.reduce((a, { b }) => a + av(b, 'hund').length, 0), hushall = hush.reduce((a, l) => a + l.length, 0), flockar = byar.map(({ b }) => av(b, 'hona').length).filter(n => n > 0);
+    ut.push(['samma hundar och höns som när grisen inte finns att välja', byar.every(({ b }, i) => bild(b) === bild(utan[i]!)) && utan.every(b => !av(b, 'gris').length)]);
+    ut.push([`hundarna är lika vanliga som förut (${hundar} i ${hushall} hushåll, chansen 0,3)`, Math.abs(hundar / hushall - 0.3) < 0.12]);
+    ut.push([`hönsen är lika vanliga som förut (${flockar.join(', ')} hönor i ${flockar.length} av ${byar.length} byar, chansen 0,4 och 4–12 hönor)`, flockar.length >= 2 && flockar.length <= 8 && flockar.every(n => n >= 4 && n <= 12)]);
+    // utan tekniken: byn som hade flest grisar har inga
+    const flest = nr[antal.indexOf(Math.max(...antal))]!, u = vack(flest, false);
+    ut.push([`samma by utan tekniken ${bur} har inga grisar`, !av(u.b, 'gris').length && SIM.tamdjurOf(u.b).length > 0]);
+    // hela byn, väckt som i spelet: grisarna finns kvar när allt är byggt, och rikedomen ligger nära raden
+    const h = vack(flest, true, true); SIM.useMap(h.b);
+    const rik = SIM.rikedom(h.b), g = av(h.b, 'gris').length; SIM.useMap(h.s);
+    ut.push([`den färdiga byn har ${g} grisar och rikedomen ${Math.round(rik)} mot radens ${h.r.tal.rikedom}`, g === Math.max(...antal) && Math.abs(rik - h.r.tal.rikedom) <= h.r.tal.rikedom * 0.15]);
+    const fel = SIM.TAM_LIST.filter(a => !!rad(a).bete === !!rad(a).vack);
+    ut.push([`varje art har antingen bete eller vack (${fel.join(', ') || 'alla'})`, !fel.length]);
+    return ut;
+  },
+};
