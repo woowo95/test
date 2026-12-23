@@ -337,12 +337,13 @@ export const recept = (id: string): { av: Record<string, number>; verktyg: strin
 // skaffas med tekniken själv (skaffa.tek) finns inte i byn innan någon kommit på den, så i stället räknas det den görs av
 // (skaffa.av), och för det som skördas det grödan sås med (fro i GRODOR), tills det är något som går att skaffa utan tekniken.
 // Linet görs av rått lin, som skördas av linet, som sås med linfrön: tekniken lin kräver linfröna
+// Det som tas direkt ur naturen med tekniken (byggstenen, som bryts ur berget) kräver inget material i förväg
 export function igang(k: string, id: string, sett = new Set<string>()): string[] {
   const sk = SAKER[k]?.skaffa;
   if (sk?.tek !== id || sett.has(k)) return [k];
   sett.add(k);
   const fran = sk.av ? Object.keys(sk.av) : Object.values(GRODOR as Record<string, { sak: string; fro: string }>).filter(g => g.sak === k).map(g => g.fro);
-  return fran.length ? [...new Set(fran.flatMap(m => igang(m, id, sett)))] : [k];
+  return [...new Set(fran.flatMap(m => igang(m, id, sett)))];
 }
 const MAT: Record<string, string[][]> = {};
 export const materialOf = (t: Tek) => MAT[t.id] ??= (r => {
