@@ -1284,6 +1284,7 @@ SCENARIER.raddaforst = {
 
 SCENARIER.forbvagt = {
   text: 'Förbättra har ingen fast ordning efter projekten och Byggplanen (steg 16.3.88, Arbetsordningen: Förbättra är aldrig tom, i fliken Människan): kolmilan, örtkrukan, krukan som bärs hem, soporna, bakningen och slåttern är rader i FORBATTRA med en poäng ur det de ger och vägs som de andra. En by med både sopor att bära och ont om ved fyller veden först, och en by med nog ved bär soporna. Mellan bufferten och taket vägs soporna mot veden: lite sopor väntar när veden just räcker, och mycket ved väger mindre än soporna',
+  env: { BALANS: 'val.forbTek=0' }, // ingen ny teknik lockar: med gott om mat är den värd mer än båda (steg 16.3.483), och här vägs veden mot soporna
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
     s.delning = { andel: 1 }; // byn delar allt: byns buffert är hela bufferten och ingen familj fyller sin egen del (bufferten per jag, steg 16.3.91)
@@ -1377,16 +1378,17 @@ function lagerBy(ved: number, mat?: number, fler = 0, rik = true) {
 const vedUte = (s: SIM.State) => SIM.stacksOf(s).reduce((n, a) => n + (!SIM.isStored(s, a.x, a.y) ? (a.k === 'ved' ? a.n : a.k === 'grenar' ? a.n * SIM.GREN : 0) : 0), 0);
 
 // byn lever timmar timmar: veden i förrådet mot platsen (högst), veden som ligger ute (ute), och varje gång någon börjar ett arbete
-// för veden (en handling med behovet ved, inte grenar till ett bygge): veden i dygn då, och platsen och lyxmålet då (borjar)
+// för veden (en handling med behovet ved, eller grenar till förrådet, som också brinner, men inte till ett bygge): veden i dygn då, och platsen och lyxmålet då (borjar)
 function levVed(b: ReturnType<typeof lagerBy>, timmar: number) {
   const s = b.s, sett = new Map<number, unknown>(), borjar: { wd: number; plats: number; mal: number }[] = [];
+  // byn delar allt hela tiden, också i det slag då delningen räknas om (varje timme): annars hinner någon välja egen ved just då
+  if (b.delar) Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true });
   let hogst = 0, hogstWd = 0, ute = 0, forra = 0;
   for (let h = 0; h < timmar; h++) {
     kor(s, 1, () => {
-      if (b.delar) s.delning = { andel: 1 }; // byn delar allt också när delningen räknas om varje timme
       for (const p of SIM.living(s)) {
         const tk = p.task; if (!tk || sett.get(p.id) === tk) continue; sett.set(p.id, tk);
-        if (SIM.ACTS[tk.act]?.behov === 'ved' && !tk.hamtar) borjar.push({ wd: SIM.woodDays(s), plats: SIM.platsDygn(s, 'ved'), mal: SIM.lyxmal(s, 'ved') });
+        if (SIM.ACTS[tk.act]?.behov === 'ved' && !tk.hamtar || tk.hamtar === 'grenar' && !!tk.why?.includes('till förrådet')) borjar.push({ wd: SIM.woodDays(s), plats: SIM.platsDygn(s, 'ved'), mal: SIM.lyxmal(s, 'ved') });
       }
     });
     hogst = Math.max(hogst, SIM.woodDays(s) / SIM.platsDygn(s, 'ved')); hogstWd = Math.max(hogstWd, SIM.woodDays(s)); const nu = vedUte(s); ute = Math.max(ute, Math.min(nu, forra)); forra = nu; // det som ligger kvar från en timme till nästa: en börda som läggs ner och plockas upp igen är inte lagd ute
@@ -1394,9 +1396,40 @@ function levVed(b: ReturnType<typeof lagerBy>, timmar: number) {
   return { hogst, hogstWd, ute, borjar, wd: SIM.woodDays(s), plats: SIM.platsDygn(s, 'ved'), mal: SIM.lyxmal(s, 'ved') };
 }
 
+// turen efter grenar, hö eller tändmaterial frågar förrådet mellan bördorna: den som gått ut hämtade förut börda efter börda tills
+// passet var slut, så att grenarna nådde tre gånger sitt tak på en enda tur
+SCENARIER.turtak = {
+  text: 'Steg 12.1.39, 15.1.45 och 16.1.101: den som hämtar grenar till förrådet slutar när förrådet nått sitt tak, också om passet har tid kvar: högst den sista bördan ligger över. Den som hämtar tändmaterial tar bara det som fattas, så att höet fylls utan att grenarna växer, och turen slutar när det räcker',
+  kor: () => {
+    const by = () => { const s = SIM.createState(6, START); klockan(s, 10); setMat(s, { torrkott: 300 }); s.arbBehov = undefined; SIM.arbetsTimme(s); return s; };
+    // en vuxen går ut på turen, och de andra vilar; ger det förrådet har när turen är slut, och hur många bördor det blev
+    const tur = (s: SIM.State, t: Partial<SIM.Task>) => {
+      const p = vuxna(s)[0]; for (const q of SIM.living(s)) if (q !== p) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 5 * SIM.HOUR, carry: 0, why: '', dark: false } as SIM.Task; Object.assign(p, { hunger: 1, torst: 1, rest: 1, somn: 1, warm: 1, toa: 1, social: 1, health: 1 });
+      const at = SIM.malStalle(s, p, { act: 'samla', ...t })!;
+      p.task = { act: 'samla', phase: 'go', tx: at.x, ty: at.y, until: s.now + 4 * SIM.HOUR, carry: 0, why: 'prov', dark: false, ...t } as SIM.Task;
+      const n: number[] = [SIM.amountOf(s, 'grenar')], h0 = SIM.amountOf(s, 'torrgras'); let pa = true, ho = h0;
+      kor(s, 4, () => {
+        if (!pa) return;
+        const g = SIM.amountOf(s, 'grenar'); ho = SIM.amountOf(s, 'torrgras'); if (g > n[n.length - 1]!) n.push(g);
+        if (p.task?.why !== 'prov') pa = false; // den sista bördan lades i samma slag som turen tog slut
+      });
+      return { grenar: n, ho: [h0, ho] };
+    };
+    const a = by(), tak = SIM.materialTak(a, 'grenar'); SIM.setAmount(a, 'grenar', Math.ceil(tak * 0.9));
+    const g = tur(a, { hamtar: 'grenar' }), slut = g.grenar[g.grenar.length - 1]!, sista = slut - g.grenar[g.grenar.length - 2]!;
+    const b = by(); SIM.setAmount(b, 'grenar', SIM.tandBuffert(b, 'grenar') * 3); SIM.setAmount(b, 'torrgras', 0);
+    const h = tur(b, { tandmat: true }), vill = SIM.tandBuffert(b, 'torrgras');
+    return [
+      [`turen efter grenar slutar vid taket (${tak.toFixed(0)}): ${g.grenar.join(' → ')}, bara den sista bördan (${sista}) når över`, g.grenar.length > 1 && slut >= tak && slut - sista < tak],
+      [`turen efter tändmaterial fyller höet (${h.ho.join(' → ')}, behovet ${vill}) och tar inga grenar när de räcker (${h.grenar.join(' → ')})`, h.ho[1]! >= vill && h.grenar.length === 1],
+    ];
+  },
+};
+
 SCENARIER.lyxplats = {
   text: 'Steg 16.3.90: lyxtaket för mat och ved är aldrig större än det lagret rymmer (Förvaring och lager, i fliken Bygga, odla och äta, och Förråden i fliken Människan). lyxtak tar det minsta av målet och platsen i dygn, samma regel som för materialen, och lyxmålet före platsen är det som gör lagret större. En by med ett litet vedlager och gott om folk fyller veden till platsen och slutar: ingen börjar ett arbete för veden när förrådet är vid platsen, medan en by med ett stort lager fyller vidare mot lyxmålet, och ingen ved läggs ute. Det byn vill ha över platsen är byggbehovet som gör lagret större. Maten följer samma regel: över platsen i ett litet matlager väger arbetet för mat (fyllaMat) mindre än i en by med ett stort matlager och lika mycket mat',
   lang: true,
+  env: { BALANS: 'val.forbTek=0' }, // ingen ny teknik lockar: den är värd mer än att fylla förrådet mot lyxtaket (steg 16.3.483), och här prövas taket
   kor: () => {
     // veden: ett vedlager som rymmer mer än bufferten men mindre än lyxmålet, och ett som rymmer tre gånger lyxmålet
     const v0 = lagerBy(1, undefined, 0, false), perRuta = SIM.rutaOf('ved') / SIM.vedPerDygn(v0.s), vBuf = SIM.buffert(v0.s, 'ved'), mal0 = SIM.lyxmal(v0.s, 'ved');
