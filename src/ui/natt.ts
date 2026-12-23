@@ -27,22 +27,24 @@ const SKEN_BORJAR = 1 / 3; // skenet börjar tona ut så här långt ut, som del
 const SKUGGA_LJUS = '0.45'; // så mycket ljus skuggan tar (ljuset gånger 3,3 är stegen mörker: ungefär ett och ett halvt steg)
 // strålarna från eldarna (ui/eldskugga.ts): en rad per eld, längden åt varje håll i åttondels rutor, i röd kanal
 const skuggData = new Uint8Array(SKUGGA.hall * MAX_ELDAR * 4).fill(255);
-const skuggTex = PIXI.Texture.fromBuffer(skuggData, SKUGGA.hall, MAX_ELDAR, { scaleMode: PIXI.SCALE_MODES.NEAREST, mipmap: PIXI.MIPMAP_MODES.OFF });
+let skuggTex: PIXI.Texture | undefined, filter: PIXI.Filter | undefined; // görs först i webbläsaren (testerna läser filtrets text utan att rita)
 // Räkningen per punkt (steg 12.1.183): ljusslingorna slutar vid antalet eldar och människor (uAntalEldar, uAntalFolk), ljuset
 // kring människorna räknas inte där elden redan tar bort hela mörkret, en punkt utan mörker får bara den närmaste palettfärgen,
 // sökningen i paletten slutar vid en exakt träff (palettens färger ligger långt isär) och de mörkare stegen hämtas först när
 // punkten har mörker, och Bayer-talet räknas i stället för att slås upp. Bilden blir punkt för punkt densamma som förut (färgerna
 // kommer ur samma tal; en palettbild med 8 bitar per färg gav enstaka punkter ett steg av 255 fel i övergången)
-const FRAG = `
+// Hela paletten (steg 16.3.386): platserna och varven är lika många som FARGER har färger, så att en ny ramp följer med. Det tredje
+// steget av mörker ligger i den fjärde kanalen på de tre andra listorna (uPal.a = rött, uM1.a = grönt, uM2.a = blått), så att
+// filtret ryms i de 224 platser som en del grafikkort har för uniforms
+export const NATT_FRAG = `
 precision highp float;
 varying vec2 vTextureCoord;
 uniform sampler2D uSampler;
 uniform vec4 inputSize;
 uniform vec4 outputFrame;
-uniform vec3 uPal[32];
-uniform vec3 uM1[32];
-uniform vec3 uM2[32];
-uniform vec3 uM3[32];
+uniform vec4 uPal[${FARGER.length}];
+uniform vec4 uM1[${FARGER.length}];
+uniform vec4 uM2[${FARGER.length}];
 uniform vec2 uPos;
 uniform float uSkala;
 uniform vec4 uEld[${MAX_ELDAR}];
@@ -101,13 +103,13 @@ void main() {
   float bd = 1e9;
   vec3 b0 = col, b1 = col, b2 = col, b3 = col;
   if (m <= 0.0) {
-    for (int i = 0; i < 32; i++) { vec3 d = uPal[i] - col; float dd = dot(d, d); if (dd < bd) { bd = dd; b0 = uPal[i]; if (dd < 1e-5) break; } }
+    for (int i = 0; i < ${FARGER.length}; i++) { vec3 d = uPal[i].rgb - col; float dd = dot(d, d); if (dd < bd) { bd = dd; b0 = uPal[i].rgb; if (dd < 1e-5) break; } }
     gl_FragColor = vec4(b0 * c.a, c.a); return;
   }
-  for (int i = 0; i < 32; i++) {
-    vec3 d = uPal[i] - col;
+  for (int i = 0; i < ${FARGER.length}; i++) {
+    vec3 d = uPal[i].rgb - col;
     float dd = dot(d, d);
-    if (dd < bd) { bd = dd; b0 = uPal[i]; b1 = uM1[i]; b2 = uM2[i]; b3 = uM3[i]; if (dd < 1e-5) break; }
+    if (dd < bd) { bd = dd; b0 = uPal[i].rgb; b1 = uM1[i].rgb; b2 = uM2[i].rgb; b3 = vec3(uPal[i].a, uM1[i].a, uM2[i].a); if (dd < 1e-5) break; }
   }
   float lo = min(floor(m), 2.0), fr = m - lo;
   vec3 c0 = lo < 0.5 ? b0 : (lo < 1.5 ? b1 : b2), c1 = lo < 0.5 ? b1 : (lo < 1.5 ? b2 : b3);
@@ -116,9 +118,12 @@ void main() {
 }`;
 
 
-export const nattFilter = new PIXI.Filter(undefined, FRAG, {
-  uPal: platt(FARGER), uM1: platt(MORKARE[1]), uM2: platt(MORKARE[2]), uM3: platt(MORKARE[3]), uAntalEldar: 0, uAntalFolk: 0,
-  uFran: 0, uTill: 0, uSvep: 1, uPos: new Float32Array(2), uSkala: 1, uEld: new Float32Array(MAX_ELDAR * 4), uSkugga: skuggTex, uHarSkugga: new Float32Array(MAX_ELDAR), uBorjar: 0.27, uFolk: new Float32Array(MAX_FOLK * 3), uKart: KART, uRand: RAND,
+// färgerna som fyrtal: färgen själv och kanalen k av det tredje steget av mörker (se NATT_FRAG)
+const medDjup = (fs: readonly string[], k: number) => { const f = platt(fs), d = platt(MORKARE[3]!); return Float32Array.from({ length: fs.length * 4 }, (_, i) => i % 4 < 3 ? f[(i >> 2) * 3 + i % 4]! : d[(i >> 2) * 3 + k]!); };
+export const nattPalett = () => ({ uPal: medDjup(FARGER, 0), uM1: medDjup(MORKARE[1]!, 1), uM2: medDjup(MORKARE[2]!, 2) });
+const nattFilter = () => filter ??= new PIXI.Filter(undefined, NATT_FRAG, {
+  ...nattPalett(), uAntalEldar: 0, uAntalFolk: 0,
+  uFran: 0, uTill: 0, uSvep: 1, uPos: new Float32Array(2), uSkala: 1, uEld: new Float32Array(MAX_ELDAR * 4), uSkugga: skuggTex ??= PIXI.Texture.fromBuffer(skuggData, SKUGGA.hall, MAX_ELDAR, { scaleMode: PIXI.SCALE_MODES.NEAREST, mipmap: PIXI.MIPMAP_MODES.OFF }), uHarSkugga: new Float32Array(MAX_ELDAR), uBorjar: 0.27, uFolk: new Float32Array(MAX_FOLK * 3), uKart: KART, uRand: RAND,
 });
 
 // mörkret m (0 dag, 1 skymning, 2 natt, 3 djup natt, och tal emellan) och eldarna (x och y i världens punkter, hur långt ljuset
@@ -136,8 +141,8 @@ export function stallNatt(lager: PIXI.Container, varld: PIXI.Container, m: numbe
   const del = Math.min(1, (nu - svep.t0) / SVEP_MS);
   if (del >= 1) svep.fran = svep.till;
   if (svep.fran <= 0 && svep.till <= 0) { if (lager.filters) lager.filters = null; return; }
-  if (!lager.filters) lager.filters = [nattFilter];
-  const u = nattFilter.uniforms;
+  if (!lager.filters) lager.filters = [nattFilter()];
+  const u = nattFilter().uniforms;
   u.uFran = svep.fran; u.uTill = svep.till; u.uSvep = del; u.uPos[0] = varld.position.x; u.uPos[1] = varld.position.y; u.uSkala = varld.scale.x;
   const e = u.uEld as Float32Array; e.fill(0);
   eldar.slice(0, MAX_ELDAR).forEach((f, i) => e.set([f.x, f.y, f.r, f.k], i * 4));
@@ -151,7 +156,7 @@ export function stallNatt(lager: PIXI.Container, varld: PIXI.Container, m: numbe
     if (skrivsOm(skuggSkrivet, skuggor.rader)) {
       skuggData.fill(255);
       skuggor.rader.slice(0, MAX_ELDAR).forEach((r, i) => { for (let a = 0; a < SKUGGA.hall; a++) skuggData[(i * SKUGGA.hall + a) * 4] = r[a]; });
-      skuggTex.baseTexture.update();
+      skuggTex!.baseTexture.update();
     }
   }
   const fo = u.uFolk as Float32Array; fo.fill(0);

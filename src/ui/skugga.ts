@@ -100,7 +100,8 @@ let sol = 1;
 export const sattSol = (ljus: number) => { sol = Math.max(0, Math.min(1, ljus / SOL_FULL)); };
 
 // ---------- skuggbilden och filtret ----------
-const FRAG = `
+// platserna och varven för färgerna är lika många som FARGER har färger (steg 16.3.386), så att en ny ramp följer med
+export const SKUGG_FRAG = `
 precision highp float;
 varying vec2 vTextureCoord;
 uniform sampler2D uSampler;
@@ -112,9 +113,9 @@ uniform vec2 uRorPos;
 uniform vec2 uRorStorlek;
 uniform vec4 inputSize;
 uniform vec4 outputFrame;
-uniform vec3 uPal[32];
-uniform vec3 uM1[32];
-uniform vec3 uM2[32];
+uniform vec3 uPal[${FARGER.length}];
+uniform vec3 uM1[${FARGER.length}];
+uniform vec3 uM2[${FARGER.length}];
 uniform vec2 uPos;
 uniform float uSkala;
 uniform vec2 uStorlek;
@@ -135,7 +136,7 @@ void main() {
   if (n < 0.5) { gl_FragColor = c; return; }
   vec3 col = c.rgb / c.a, o = col;
   float bd = 1e9;
-  for (int i = 0; i < 32; i++) {
+  for (int i = 0; i < ${FARGER.length}; i++) {
     vec3 d = uPal[i] - col;
     float dd = dot(d, d);
     if (dd < bd) { bd = dd; o = n > 1.5 ? uM2[i] : uM1[i]; }
@@ -144,7 +145,7 @@ void main() {
 }`;
 let rt: PIXI.RenderTexture | undefined, rtTak: PIXI.RenderTexture | undefined, rtTrad: PIXI.RenderTexture | undefined, rtRor: PIXI.RenderTexture | undefined; // rtTrad: trädens skuggor (steg 12.1.181), rtRor: den rörliga delen (steg 12.1.182)
 let filter: PIXI.Filter | undefined; // görs först i webbläsaren (testerna läser träden utan att rita)
-const skuggFilter = () => filter ??= new PIXI.Filter(undefined, FRAG, {
+const skuggFilter = () => filter ??= new PIXI.Filter(undefined, SKUGG_FRAG, {
   uPal: platt(FARGER), uM1: platt(MORKARE[1]), uM2: platt(MORKARE[2]), uSol: 1, uPos: new Float32Array(2), uSkala: 1, uStorlek: new Float32Array([1, 1]), uSkugga: PIXI.Texture.EMPTY, uTak: PIXI.Texture.EMPTY, uTrad: PIXI.Texture.EMPTY, uRor: PIXI.Texture.EMPTY, uRorPos: new Float32Array(2), uRorStorlek: new Float32Array([1, 1]),
 });
 

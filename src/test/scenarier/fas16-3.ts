@@ -19,8 +19,10 @@ import { myrBy, myrRutorI } from './fas12';
 import { husPa } from './byggnader';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
+import { FARGER, MORKARE, PALETT } from '../../palett';
+import { NATT_FRAG, nattPalett } from '../../ui/natt';
+import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
-import { FARGER } from '../../palett';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, STOCKHOLM } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
@@ -7051,6 +7053,41 @@ SCENARIER.taktrader = {
       [`vanhelgandet räknas ${h[0]} gånger på åtta dygn (åtta år i spelet), ${h[1]} med ett halvt dygn på raden och ${h[2]} med två`, h[0] === 8 && h[1] === 16 && h[2] === 4],
       [`utan de raderna räknar raderna vargarna, björnen och kultTimme dem inte själva (${utan.join(', ')})`, utan.every(n => n === 0)],
       ['en sparad by läses in utan fältet timme, och det byn vet om björnen är kvar', !!inlast && !('timme' in inlast) && inlast.x === 3 && inlast.sedd === g.bjornJakt.sedd],
+    ];
+  },
+};
+
+// Steg 16.3.386: nattens och skuggornas filter läser hela paletten. Sökningen efter närmaste färg görs här med lika många varv som
+// i filtrets text, så att en färg som inte ryms i slingan byts mot en annan också i scenariot
+SCENARIER.nattpalett = {
+  text: 'Blått och lila på natten (16.3.386): nattens och skuggornas filter har lika många platser och varv som paletten har färger, varje rad i MORKARE är lika lång, och blå och lila kläder behåller sin färg i eldens ljus och byts mot sin egen rad i MORKARE i skymningen, på natten och i skuggan',
+  kor: () => {
+    const N = FARGER.length, filter = [['nattens', NATT_FRAG, ['uPal', 'uM1', 'uM2']], ['skuggornas', SKUGG_FRAG, ['uPal', 'uM1', 'uM2']]] as const;
+    const platser = (frag: string, namn: string) => Number(new RegExp(`uniform vec[34] ${namn}\\[(\\d+)\\]`).exec(frag)?.[1]);
+    // varven i slingorna som läser paletten: gränsen i den for-sats som står närmast före varje uPal[i]
+    const varv = (frag: string) => [...frag.matchAll(/for \(int i = 0; i < (\d+); i\+\+\) \{\s*vec3 d = uPal\[i\]/g)].map(m => Number(m[1]));
+    const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const narmast = (h: string, n: number) => { let bi = -1, bd = 1e9; const c = rgb(h); for (let i = 0; i < n; i++) { const d = rgb(FARGER[i]!).reduce((s, v, k) => s + (v - c[k]!) ** 2, 0); if (d < bd) { bd = d; bi = i; } } return bi; };
+    const tyg = PALETT.filter(r => r.id === 'bla' || r.id === 'lila').flatMap(r => r.toner);
+    // färgerna filtret verkligen får: de tre första kanalerna är färgen, och de fjärde i de tre listorna är det tredje steget
+    const p = nattPalett(), tal = (f: Float32Array, i: number, k: number) => Math.round(f[i * 4 + k]! * 255);
+    const steg = (i: number) => [[0, 1, 2].map(k => tal(p.uPal, i, k)), [0, 1, 2].map(k => tal(p.uM1, i, k)), [0, 1, 2].map(k => tal(p.uM2, i, k)), [tal(p.uPal, i, 3), tal(p.uM1, i, 3), tal(p.uM2, i, 3)]];
+    const fel = FARGER.filter((_, i) => steg(i).some((c, m) => String(c) !== String(rgb(MORKARE[m]![i]!))));
+    const rader = [...NATT_FRAG.matchAll(/uniform vec[34] \w+\[(\d+)\]/g)].reduce((s, m) => s + Number(m[1]), 0);
+    return [
+      ...filter.flatMap(([namn, frag, listor]): [string, boolean][] => {
+        const pl = listor.map(l => platser(frag, l)), v = varv(frag), sok = Math.min(...pl, ...v);
+        const byts = tyg.filter(h => FARGER[narmast(h, sok)] !== h);
+        return [
+          [`${namn} filter har plats för ${pl.join(', ')} färger (paletten har ${N})`, pl.every(x => x === N)],
+          [`och slingorna går ${v.join(', ')} varv`, v.length === (frag.match(/= uPal\[i\](\.rgb)? - col/g) ?? []).length && v.length > 0 && v.every(x => x === N)],
+          ['och inget fast 32 står kvar', !/\b32\b/.test(frag)],
+          [`blått och lila tyg hittar sin egen färg (${byts.length ? byts.join(', ') + ' byts mot en annan' : tyg.join(', ')})`, tyg.length === 8 && byts.length === 0],
+        ];
+      }),
+      [`varje rad i MORKARE är lika lång som paletten (${MORKARE.map(m => m.length).join(', ')})`, MORKARE.length === 4 && MORKARE.every(m => m.length === N)],
+      [`nattens filter får rätt färg för varje färg i alla fyra stegen${fel.length ? ' utom ' + fel.join(', ') : ''}`, fel.length === 0 && p.uPal.length === N * 4 && p.uM1.length === N * 4 && p.uM2.length === N * 4],
+      [`och listorna tar ${rader} av de 224 platser varje grafikkort har`, rader <= 210],
     ];
   },
 };
