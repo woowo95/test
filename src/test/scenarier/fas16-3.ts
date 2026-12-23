@@ -6950,6 +6950,14 @@ SCENARIER.anstalldarbete = {
     const matr = [['kniv', 'flinta', false], ['kniv', 'flinta', true], ['korg', 'torrgras', true]].map(([k, m, nog]) => ({ k: k as string, m: m as string, r: material(k as string, m as string, nog as boolean), full: material(k as string, m as string, nog as boolean, 200), nog }));
     // material i två led: ägaren har varken repet till metspöet eller höet som repet görs av. Och repet som egen vara, när höet är slut
     const tvaLed = [false, true].map(nog => ({ nog, r: material('metspo', 'rep', nog, 0, 'torrgras') })), repVara = [false, true].map(nog => ({ nog, r: material('rep', 'torrgras', nog) }));
+    // inget material stannar när ägaren är utan: det som fattas till raden (materialet, eller redskapet) hittas och hämtas eller görs
+    const fattasTill = (k: string, vara: string) => {
+      const { s, q, f } = by(['affar'], true); matt(s); f.saltVara = { [vara]: 8 };
+      for (const x of [...Object.keys(SIM.SAKER)].filter(x => ['skinn', 'lintyg', 'lin', 'ull', 'yxa', 'jarnyxa', 'slanda'].includes(x))) { SIM.setAmount(s, x, 0); if (!SIM.isTool(x)) SIM.laggIn(s, x, 60, BYN); }
+      for (const x of living(s)) x.tek = { ...x.tek, kniv: 1, slanda: 1, yxa: 1 };
+      return SIM.iTjanst(q, SIM.tjanstKrok.av(s, q)!, () => SIM.fattas(s, q, k, SIM.dangers(s)));
+    };
+    const stannar = [['rep', 'rep', 'torrgras'], ['skara_remsor', 'remsa', 'skinn'], ['spinna', 'trad', 'slanda'], ['virke', 'virke', 'yxa']].map(([k, v, m]) => ({ v, m, f: fattasTill(k!, v!) }));
     // maten som sålt slut skaffas åt ägaren, och inte när ägaren har nog av den
     const matvara = (n: number) => { const { s, p, q, f } = by(['affar'], true); matt(s); f.saltVara = { bar: 8 }; if (n) { SIM.setAmount(s, 'bar', 0); SIM.laggIn(s, 'bar', n, p.id); } const t = valj(s, q, undefined, 40); return t?.why?.includes('mat att sälja') ? t.why : undefined; };
     const slut = matvara(0), nog = matvara(200);
@@ -7046,6 +7054,7 @@ SCENARIER.anstalldarbete = {
       ...matr.map(({ k, m, r, full, nog }) => [`${k} har sålt slut, ${nog ? 'byn har nog av den' : 'byn har få'} och ägaren saknar ${m}: den anställda hämtar det (${r.turer} turer, ${r.why ?? 'nej'}), det hen bär hem är ägarens (${r.mest}, hen själv ${r.q}), och varan görs åt ägaren (${r.gjord ? 'ja' : 'nej'}); har ägaren nog av materialet görs varan utan någon tur (${full.turer} turer)`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.q === 0 && r.gjord && full.gjord && full.turer === 0] as [string, boolean]),
       ...tvaLed.map(({ nog, r }) => [`material i två led: metspöet har sålt slut, ${nog ? 'byn har nog av dem' : 'byn har få'} och ägaren saknar både rep och hö: den anställda hämtar hö (${r.turer} turer, ${r.why ?? 'nej'}) som blir ägarens (${r.mest}), tvinnar rep som blir ägarens (${r.led.toFixed(1)}, hen själv ${r.q}) och gör metspöet åt ägaren (${r.gjord ? 'ja' : 'nej'}): ${r.ordning.join(', ')}`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.led >= 1 && r.q === 0 && r.gjord && r.ordning.indexOf('tvinna') >= 0 && r.ordning.lastIndexOf('metspo') > r.ordning.indexOf('tvinna')] as [string, boolean]),
       ...repVara.map(({ nog, r }) => [`repet är varan, ${nog ? 'byn har nog av det' : 'byn har inget'} och ägaren saknar hö: höet hämtas (${r.turer} turer, ${r.why ?? 'nej'}) och blir ägarens (${r.mest}, hen själv ${r.q}), och repet tvinnas åt ägaren (${r.gjord ? 'ja' : 'nej'}): ${r.ordning.join(', ')}`, r.nog === nog && r.turer > 0 && r.mest > 0 && r.q === 0 && r.gjord && r.ordning.includes('tvinna')] as [string, boolean]),
+      [`det som fattas ägaren till ett material hittas, så att det hämtas eller görs (${stannar.map(x => `${x.v}: ${x.f ?? 'inget'}`).join(', ')})`, stannar.every(x => x.f === x.m)],
       [`utan anställningen görs ingen korg åt ägaren (${afU.t?.why ?? 'nej'})`, !afU.t],
       [`maten som sålt slut skaffas åt ägaren (${slut ?? 'nej'}), men inte när hen har nog (${nog ?? 'nej'})`, !!slut && !nog],
       ...varor.map(({ k, fatt, nog }) => [`${k}: varan som sålt slut hämtas åt ägaren fast byn har nog (${fatt ? `${fatt.act}, ${fatt.vad}` : 'nej'}), men inte när ägaren har nog (${nog?.vad ?? 'nej'})`, fatt?.vad === HAMTAS[k] && nog?.vad !== HAMTAS[k]] as [string, boolean]),
