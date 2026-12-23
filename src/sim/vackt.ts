@@ -21,8 +21,8 @@ import { ar_vatska } from './vatskor';
 import { amountOf, isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf, wearRate } from './lager';
 import { newTing } from './agande';
 import { planeraHus, platsRunt } from './byggplan';
-import { bitsOf, housesOf, Hus, MATERIAL, husRutor, iHusRek, touch } from './byggnad';
-import { bedFor, workOn } from './bygg';
+import { bitsOf, housesOf, Hus, husRutor, iHusRek, touch } from './byggnad';
+import { bedFor, bitFardig, workOn } from './bygg';
 import { groundOf, utanBuskar } from './mark';
 import { kronaOver } from './skog';
 import { changed, put } from './lager';
@@ -288,7 +288,7 @@ export function byggFardigt(b: State, h: Hus) {
   for (const i of kronaOver(b, h)) g.trees[i] = 0;
   for (const i of husRutor(h)) g.trees[i] = 0;
   b.stubbar = b.stubbar?.filter(k => !iHusRek(h, k.x, k.y));
-  for (const q of bs) { q.mat = MATERIAL[q.m]?.n ?? 0; q.b = q === bs[bs.length - 1] ? 0.999 : 1; }
+  for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
   touch(b);
   workOn(b, p, bs[bs.length - 1], 3600);
   const inne = (b.stackar ?? []).filter(a => iHusRek(h, a.x, a.y));

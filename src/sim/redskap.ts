@@ -382,6 +382,9 @@ export function receptTill(s: State, p: Person, g: string): Recept | undefined {
   const k = kan.find(k => !saknatAv(s, p, av(k))) ?? kan[0];
   return k ? { av: av(k), spar: m => eldReserv(s, m), ...(vid ? { verktyg: vid } : {}) } : undefined;
 }
+// materialet som går åt när p börjar göra ett redskap i gruppen g nu (steg 16.3.452): det slag hen gör, också över byns buffert, annars
+// det slag som väntar på material. undefined för den som redan har börjat: materialet är taget
+export const tasTill = (s: State, p: Person, g: string) => { if (halvOf(s, p, GORS[g])) return undefined; const k = borjaTool(s, p, g); return k ? av(k) : receptTill(s, p, g)?.av; };
 // arbetet att göra ett redskap i gruppen g. tool = slaget som görs när gruppen har flera (namnet på arbetet, handlingar.ts)
 export function makeTask(s: State, p: Person, g: string) {
   const k = kindFor(s, p, g);

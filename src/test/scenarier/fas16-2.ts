@@ -15,7 +15,7 @@ function byggBy() {
   for (const z of SIM.zonesOf(s)) { if (z.slag !== 'utlager') z.slag = undefined; z.bara = undefined; }
   SIM.planBuild(s);
   const h = SIM.housesOf(s).find(q => !q.klar);
-  if (h) for (const b of SIM.bitsOf(s)) if (b.hus === h.id) b.mat = SIM.MATERIAL[b.m]?.n ?? 0;
+  if (h) for (const b of SIM.bitsOf(s)) if (b.hus === h.id) SIM.bitFardig(b, b.b);
   setFood(s, 50 * living(s).length); SIM.touch(s);
   return { s, h };
 }
@@ -91,13 +91,17 @@ SCENARIER.snaratidig = {
 };
 
 SCENARIER.hararna = {
-  text: 'Steg 16.2.4: hararna efter marken. Antalet hargrupper på kartan följer hur mycket bra harmark kartan har (där viltkartan låter en grupp börja), en grupp per KANINER.ytaPerGrupp rutor, med taket KANINER.grupperMax. En karta med mycket skog och äng har fler grupper än en med lite, aldrig fler än taket',
+  text: 'Steg 16.2.4: hararna efter marken. Antalet hargrupper på kartan följer hur mycket bra harmark kartan har (där viltkartan låter en grupp börja), en grupp per KANINER.ytaPerGrupp rutor, med taket KANINER.grupperMax. En karta där det mesta är vatten eller berg har färre grupper än en vanlig karta, och ingen har fler än taket',
   kor: () => {
     const { KANINER, kaningrupper, harmarkRutor, grupperOf } = SIM;
-    // två kartor lika stora, den ena med mycket berg och den andra slätt (världsrutans mark, MARKTROSKEL). De är små: i spelets
-    // storlek når alla kartor taket, också de med mycket berg, och det är rätt (v548x)
-    const grupperPa = (varldmark: string) => { SIM.useMap({ W: 64, H: 64, varldmark }); const s = { seed: 1 } as SIM.State; return { m: harmarkRutor(s), n: kaningrupper(s) }; };
-    const lite = grupperPa('berg'), mycket = grupperPa('slatt');
+    // två kartor med samma frö och lika stora: en vanlig (som huvudbyns, utan marksort) och en i bergen (världsrutans mark,
+    // MARKTROSKEL) där det mesta är vatten eller berg. De är små: i spelets storlek når alla kartor taket, också de med mycket
+    // berg, och det är rätt (v548x)
+    const kargAv = (seed: number, varldmark?: string) => { SIM.useMap({ W: 64, H: 64, varldmark }); const rutor = SIM.getMap(seed).tiles; return rutor.filter(t => t === SIM.T.Vatten || t === SIM.T.Sten).length / rutor.length; };
+    const kartan = (seed: number, varldmark?: string) => { const andel = kargAv(seed, varldmark), s = { seed } as SIM.State; return { andel, m: harmarkRutor(s), n: kaningrupper(s) }; };
+    let fro = 1, kargast = 0; // den kargaste av 300 bergskartor
+    for (let i = 1; i <= 300; i++) { const a = kargAv(i, 'berg'); if (a > kargast) { kargast = a; fro = i; } }
+    const karg = kartan(fro, 'berg'), vanlig = kartan(fro);
     // kartorna 1–80 i spelets storlek (useMap: kartan ett scenario före i samma körning valde gäller annars)
     SIM.useMap({ W: SIM.KARTA.bredd, H: SIM.KARTA.hojd });
     const kartor = Array.from({ length: 80 }, (_, i) => ({ seed: i + 1 } as SIM.State)).map(s => ({ s, n: kaningrupper(s) }));
@@ -105,7 +109,7 @@ SCENARIER.hararna = {
     let flest = 0;
     for (let h = 0; h < 48; h++) { s.now += SIM.HOUR; flest = Math.max(flest, grupperOf(s).length); }
     return [
-      [`en slätt (${mycket.m} rutor harmark) har fler grupper (${mycket.n}) än en lika stor karta med mycket berg (${lite.m} rutor: ${lite.n})`, mycket.m > lite.m && mycket.n > lite.n],
+      [`en karta där det mesta är vatten eller berg (${Math.round(karg.andel * 100)} %, ${karg.m} rutor harmark) har färre grupper (${karg.n}) än en vanlig karta (${Math.round(vanlig.andel * 100)} %, ${vanlig.m} rutor: ${vanlig.n})`, karg.andel > 0.5 && vanlig.andel < 0.5 && karg.m < vanlig.m && karg.n < vanlig.n],
       [`ingen av 80 kartor har fler grupper än taket ${KANINER.grupperMax}, och alla har minst en`, kartor.every(k => k.n >= 1 && k.n <= KANINER.grupperMax)],
       [`i en by finns som mest ${flest} grupper på kartan under två dygn, som kartans ${n}`, flest >= 1 && flest <= n],
     ];

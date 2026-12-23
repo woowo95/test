@@ -1474,8 +1474,7 @@ SCENARIER.byggplan = {
     while (h.ut && varv++ < 2000) {
       const b = bitsOf(s).find(q => q.hus === h.id && q.b < 1);
       if (!b) break;
-      const M = MATERIAL[b.m];
-      if (M.item) b.mat = M.n;
+      if (SIM.bitItem(b)) SIM.deliver(b, SIM.needOf(b), false); // det biten väntar på nu, som byborna bär dit: stenarna till foten först, sedan väggens material
       SIM.workOn(s, p, b, 3600);
     }
     const rum = gridOf(s).rooms.filter(r => r.hus === h.id && r.tiles.length);
@@ -1567,7 +1566,7 @@ SCENARIER.stockihus = {
     }
     if (!pl) return [['en plats för huset', false]];
     const h = husPa(s, pl.x, pl.y, 4, 4, false, { golv: 'jord', dorr: 1 });
-    for (const b of SIM.bitsOf(s)) if (b.hus === h.id) { b.b = 1; b.mat = SIM.MATERIAL[b.m].n; } // färdiga väggar, men huset är inte klart
+    for (const b of SIM.bitsOf(s)) if (b.hus === h.id) SIM.bitFardig(b); // färdiga väggar, men huset är inte klart
     const k: SIM.Stock = { id: 99, x: pl.x + 1.5, y: pl.y + 1.5, ved: 4, grenar: 0 };
     (s.stockar ??= []).push(k);
     const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, annan = living(s).filter(q => q !== p);
