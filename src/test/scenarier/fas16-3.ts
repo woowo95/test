@@ -7738,11 +7738,11 @@ SCENARIER.delaprojekt = {
     } finally { takt.fn = forut; }
     // samma by, och en person vars familj inte äger någon mat: gränsen i portioner, och vikten för den egna maten
     const vikt = (andel: number) => {
-      const { s, vuxna } = by(40, andel), q = vuxna.find(r => SIM.familjOf(s, r.id).length === 1)!, j = SIM.jagVikt(s, q, 'mat', SIM.foodDays(s), 0);
-      return { grans: SIM.egenGrans(s, q), fam: j.fam, w: j.wFam, max: SIM.FORRAD.behovTomt };
+      const { s, vuxna } = by(40, andel), q = vuxna[0]!, j = SIM.jagVikt(s, q, 'mat', SIM.foodDays(s), 0);
+      return { grans: SIM.familjOf(s, q.id).reduce((n, r) => n + SIM.egenGrans(s, r), 0), fam: j.fam, w: j.wFam, max: SIM.FORRAD.behovTomt };
     };
     const [halv, mycket, allt] = [0.5, 0.97, 1].map(vikt) as [ReturnType<typeof vikt>, ReturnType<typeof vikt>, ReturnType<typeof vikt>];
-    ut.push([`den som inte äger någon mat vill ha egen mat fullt ut när gränsen är ${halv.grans.toFixed(1)} portioner (vikten ${halv.w.toFixed(1)}, byn får hälften), men inte när den är ${mycket.grans.toFixed(1)} (${mycket.w.toFixed(1)}, byn får 97 %) eller ${allt.grans.toFixed(1)} (${allt.w.toFixed(1)}, allt)`, [halv, mycket, allt].every(x => x.fam === 0) && halv.grans >= 1 && halv.w === halv.max && mycket.grans > 0 && mycket.grans < 1 && mycket.w === 0 && allt.w === 0]);
+    ut.push([`den vars familj inte äger någon mat vill ha egen mat fullt ut när familjens gräns är ${halv.grans.toFixed(1)} portioner (vikten ${halv.w.toFixed(1)}, byn får hälften), men inte när den är ${mycket.grans.toFixed(1)} (${mycket.w.toFixed(1)}, byn får 97 %) eller ${allt.grans.toFixed(1)} (${allt.w.toFixed(1)}, allt)`, [halv, mycket, allt].every(x => x.fam === 0) && halv.grans >= 1 && halv.w === halv.max && mycket.grans > 0 && mycket.grans < 1 && mycket.w === 0 && allt.w === 0]);
     return ut;
   },
 };
