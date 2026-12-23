@@ -45,7 +45,7 @@ Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
 - anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
-- kladerforst är klart på 21 minuter men rött på f0a3e279d: någon kommer på kniven efter 51 timmar, kravet är 48. Mäts med flera slumpföljder före och efter sömnen (16.1.140).
+- kladerforst är rött av slump: någon kommer på kniven efter 51 timmar, kravet är 48. Med sju slumpföljder är mittvärdet 9 timmar både före och efter sömnen (16.1.140), och 2 av 7 går över 48 (före sömnen 53, 5, 9, 54, 6, 31, 8; på 6d7e134f9 51, 5, 9, 60, 6, 30, 8). Förslag: provet kör sju slumpföljder med samma gräns på mittvärdet. Väntar på Björns ja.
 
 Till testrundan för v548:
 - `npm run hus` har inte blivit klart efter stenfoten (16.3.404). Kör 6 byar i 25 dygn, sedan hela.
