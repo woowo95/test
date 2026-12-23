@@ -6751,3 +6751,52 @@ SCENARIER.varldtid = {
     ];
   },
 };
+
+SCENARIER.egetbyns = {
+  text: 'Steg 16.3.452: den som tar byns material till något för sig själv eller sin familj väger in vad byns andra projekt förlorar på det (materialForlust i projekt.ts). En by där alla har sina redskap och kläder utom bälten och en boll, med en planerad hylla som väntar på ett rep. Med fyra rep räcker de till båda: avdraget är noll och pysslet blir bältet. Med två rep sjunker bältets värde med hyllans värde, bollen är då mer värd och görs i stället, och hyllans rep ligger kvar; utan hyllan görs bältet också med två rep. Med egna rep och i en by som bara saknar bälten är avdraget noll. De projekt som är värda minst blir utan först, och ett projekt som mister två material räknas en gång. Den som fryser gör sin rock fast hyllan väntar på samma rep',
+  kor: () => {
+    const f = { kyla: false, gras: 0 };
+    // byn: alla har allt som är projekt utom det i utan; rep byns rep, egna p:s egna, hylla = byggplanen har valt en hylla
+    const by = (o: { rep: number; egna?: number; hylla: boolean; utan: string[]; skinn?: number; timme?: number }) => {
+      const s = SIM.createState(6, START); klockan(s, o.timme ?? 20); setMat(s, { torkat: 60, bar: 40 }); tandEld(s);
+      for (const q of vuxna(s)) q.tek = { ...q.tek, hylla: 1, klyvplats: 1, balte: 1, rep: 1, skinnklader: 1, boll: 1 };
+      medBank(s, 'klyvplats'); medBank(s, 'flatarbank');
+      for (const k of SIM.PROJEKT_LIST) if (SIM.GORS[k] && !o.utan.includes(k)) for (const q of living(s)) SIM.newTing(s, SIM.GORS[k]![0]!, 1, q.id);
+      for (const k of ['ben', 'virke', 'lader', 'plankor']) SIM.setAmount(s, k, 0);
+      SIM.setAmount(s, 'rep', o.rep); SIM.setAmount(s, 'skinn', o.skinn ?? 3); SIM.setAmount(s, 'torrgras', 20);
+      const p = vuxna(s)[0]!, fam = SIM.familjOf(s, p.id);
+      if (o.egna) SIM.put(s, 'rep', o.egna, { [p.id]: o.egna });
+      s.hyllPlan = o.hylla ? { x: 5, y: 5, t: s.now } : undefined;
+      SIM.projektSaknarRakna(s);
+      return { s, p, fam, forlust: (k: string) => SIM.materialForlust(s, k, fam, p), varde: (k: string) => SIM.personVarde(s, k, fam, 0, p), hyllan: SIM.projektVarde(s, 'hylla'), val: SIM.bastaProjekt(s, p, f, true) };
+    };
+    const utan = ['balte', 'boll'];
+    const fyra = by({ rep: 4, hylla: true, utan }), tva = by({ rep: 2, hylla: true, utan }), ingen = by({ rep: 2, hylla: false, utan }), egna = by({ rep: 1, egna: 2, hylla: true, utan });
+    const bara = by({ rep: 2, hylla: false, utan: ['balte'] }), radBara = bara.s.projektSaknar?.rep?.av ?? [];
+    // pysslet görs: det som valts tar sitt material
+    const gor = (b: typeof fyra) => { if (b.val?.u && SIM.GORS[b.val.k]) SIM.makeTool(b.s, b.p, b.val.k); return SIM.amountOf(b.s, 'rep'); };
+    const vFyra = fyra.varde('balte'), vTva = tva.varde('balte'), fFyra = fyra.forlust('balte'), fTva = tva.forlust('balte');
+    const kvarFyra = gor(fyra), kvarTva = gor(tva), kvarIngen = gor(ingen);
+    // kylan: en kall timme fryser p, som saknar rock; byn har skinn till den men bara det rep hyllan väntar på
+    let kall = 0, kt = Infinity;
+    for (let h = 0; h < 24; h++) { const t = SIM.createState(6, START); klockan(t, h); const g = SIM.temperature(t); if (g < kt) { kt = g; kall = h; } }
+    const fryser = by({ rep: 1, hylla: true, utan: ['rock', 'boll'], skinn: 3, timme: kall }); fryser.p.warm = 0.2;
+    const fRock = fryser.forlust('rock'), vRock = fryser.varde('rock');
+    // ordningen och två material: rocken (ett rep och två skinn) tar allt byn har av det två projekt väntar på
+    const m = by({ rep: 1, hylla: false, utan: ['rock'], skinn: 2 }), ps = (av: { k: string; n: number; v: number }[]) => ({ beh: 1, n: 0, b: 1, av });
+    m.s.projektSaknar = { rep: ps([{ k: 'a', n: 1, v: 0.2 }]), skinn: ps([{ k: 'a', n: 2, v: 0.2 }]) };
+    const tvaMaterial = m.forlust('rock');
+    m.s.projektSaknar = { skinn: ps([{ k: 'a', n: 1, v: 0.5 }, { k: 'b', n: 2, v: 0.1 }]) };
+    const minst = m.forlust('rock'); // över noll: de två skinnen tas från b, som är värt minst
+    return [
+      [`med fyra rep och en planerad hylla är avdraget noll (${fFyra.toFixed(3)}) och bältet görs (${fyra.val?.k}, ${kvarFyra} rep kvar)`, fyra.hyllan > 0 && !!fyra.s.projektSaknar?.rep?.av?.some(r => r.k === 'hylla') && fFyra === 0 && fyra.val?.k === 'balte' && kvarFyra === 2],
+      [`med två rep sjunker bältets värde med hyllans värde (${vFyra.toFixed(3)} → ${vTva.toFixed(3)}, hyllan ${tva.hyllan.toFixed(3)})`, fTva > 0 && Math.abs(vFyra - vTva - tva.hyllan) < 1e-9 && vTva > 0],
+      [`då görs det andra som är nästan lika bra och inte tar rep (${tva.val?.k}), och hyllans rep ligger kvar (${kvarTva})`, tva.val?.k === 'boll' && kvarTva === 2],
+      [`utan en hylla som väntar görs bältet också med två rep (${ingen.val?.k}, ${kvarIngen} kvar)`, ingen.val?.k === 'balte' && kvarIngen === 0],
+      [`med egna rep är avdraget noll (${egna.forlust('balte').toFixed(3)}, äger ${SIM.ownsAmount(egna.s, egna.p, 'rep')})`, SIM.ownsAmount(egna.s, egna.p, 'rep') === 2 && egna.forlust('balte') === 0 && egna.val?.k === 'balte'],
+      [`i en by som bara saknar bälten är avdraget noll (${bara.forlust('balte').toFixed(3)}, repet väntar på: ${radBara.map(r => r.k).join(', ')})`, radBara.length === 1 && radBara[0]!.k === 'balte' && bara.forlust('balte') === 0 && bara.val?.k === 'balte'],
+      [`den som fryser gör sin rock fast hyllan väntar på repet (${kt.toFixed(0)} grader, avdraget ${fRock.toFixed(3)}, värdet ${vRock.toFixed(2)}, valet ${fryser.val?.k})`, fRock > 0 && fryser.val?.k === 'rock' && !!fryser.val.u],
+      [`ett projekt som mister två material räknas en gång (${tvaMaterial.toFixed(2)}), och det som är värt minst blir utan först (${minst.toFixed(2)})`, Math.abs(tvaMaterial - 0.2) < 1e-9 && Math.abs(minst - 0.1) < 1e-9],
+    ];
+  },
+};
