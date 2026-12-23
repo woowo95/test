@@ -14,7 +14,7 @@ import { foretagBord, iRummet, isKlar, stationDef, stationerOf, stationRum, type
 import { grundvarde } from './varde';
 import { behovAv, DELA } from './behov';
 import { iHelaForradet, ownsId, use } from './lager';
-import { TAM_LIST, TAMDJUR, arHona, tamAlder, tamArt, tamdjurOf, tamVarde, type TamArtId, type Tamdjur } from './tamdjur';
+import { TAM_LIST, TAMDJUR, agda, arHona, tamAlder, tamArt, tamdjurOf, tamVarde, type TamArtId, type Tamdjur } from './tamdjur';
 import { radPaslag } from './priser';
 import { gastRad } from './klaner';
 import { skick } from './foretag';
@@ -56,8 +56,7 @@ function foderFinns(s: State, ag?: number) {
   const p = ag > 0 ? byId(s, ag) : undefined;
   return iHelaForradet(() => foderAv(s, ag)) !== undefined || !!p && kanSkaffaVaror(s, p, FODER).length > 0;
 }
-// djuren ägaren säljer av arten: vuxna, och ett par behålls
-const agda = (s: State, ag: number, art: TamArtId): Tamdjur[] => tamdjurOf(s).filter(d => d.art === art && (d.agare ?? BYN) === ag);
+// djuret ägaren säljer av arten: vuxna, och ett par behålls
 export function tillSalu(s: State, ag: number, art: TamArtId): Tamdjur | undefined {
   const d = agda(s, ag, art), honor = d.filter(arHona).length;
   if (d.length <= VERK.par) return undefined;

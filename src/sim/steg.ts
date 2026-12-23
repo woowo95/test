@@ -2165,7 +2165,7 @@ import { skrammaKlar, staketKlar } from './odling';
 import { krukaBrannUpp, krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
 import { mataKlar, stepTamdjur } from './tamdjur';
 import { betesdjurSteg, hageKlar, ledMed, stepHagar, vallaFram, vallaLed, vallaTill } from './hage';
-import { avlivaKlar, djurUr, klippKlar, mjolkaKlar, stepBoskap } from './boskap';
+import { DJURSKORD, avlivaKlar, djurUr, klippKlar, mjolkaKlar, stepBoskap } from './boskap';
 import { tatKlar } from './tatuering';
 import { barGillad, barOgillad, fargaKlar, FARG, stepFargsmak } from './farg';
 import { tjaraKlar } from './tjara';
@@ -2184,7 +2184,7 @@ import { skrotUr } from './jarnsaker';
 import { bladUr } from './skrift';
 vardeKrok.ur = k => vatskaUr(k) ?? djurUr(k) ?? skrotUr(k) ?? bladUr(k); // det som har sitt recept i systemets egen fil: vätskorna (steg 15.1.34), det djuren och bina ger (steg 15.1.34 och 16.3.95), skrotet och bladet (steg 15.1.35)
 import { attGoraKrok } from './foretagsvaror';
-attGoraKrok.laga = rattSatten; attGoraKrok.brygg = bryggSatt; // rätterna och dryckerna ägaren till ett företag kan göra själv (steg 16.3.234)
+attGoraKrok.laga = rattSatten; attGoraKrok.brygg = bryggSatt; attGoraKrok.skord = () => Object.values(DJURSKORD); // rätterna, dryckerna (steg 16.3.234) och det av djuren och kuporna (steg 16.3.447) som ägaren till ett företag kan ge själv
 varuprisKrok.f = (s, f, v, k, n) => { const G = saljPart(s, f); return G ? prisAv(s, f, v, k, G, n) : 0; }; // det varorna som fattas skulle säljas för (steg 16.3.240)
 varaKrok.rymmer = k => karRymmer({ k } as Ting); // handlarens fulla kruka (steg 15.3.11)
 vardeKrok.inne = mognadVarde; // en mognad dryck är värd mer (steg 12.4.6): tunna.ts läses före varde.ts

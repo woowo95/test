@@ -12806,3 +12806,98 @@ SCENARIER.djuragare = {
     } finally { SIM.brukKrok.recept = recept0; }
   },
 };
+
+SCENARIER.djurvaror = {
+  lang: true,
+  text: 'Steg 16.3.447: den som har får eller bikupor kan sälja det de ger. En affär vars ägare har fyra klippfärdiga får och har sålt slut på ull anställer någon, som klipper ägarens får mot lön, och ullen är ägarens. Den utan får har ingen ull att sälja och anställer ingen för den, och grannens får rörs inte. Är ullen nyss klippt anställs ingen förrän den vuxit ut. Detsamma gäller en full bikupa, honungen och bivaxet. Ull och vax som är material till det som sålt slut hämtas på samma sätt, och utan anställningen rör ingen annan ägarens djur och kupor',
+  kor: () => {
+    type Slag = 'klippa' | 'skatta';
+    const VAROR: Record<Slag, string[]> = { klippa: ['ull'], skatta: ['honung', 'bivax'] };
+    // en affär som sålt slut på varorna salt. vems = den som har fyra får eller en full bikupa, moget = de går att ta av nu
+    const by = (slag: Slag, vems: 'ägaren' | 'grannen', moget = true, salt = VAROR[slag]) => {
+      const { s, p, f, vux } = foretagBy(['affar']), granne = vux[0]!, ag = vems === 'ägaren' ? p.id : granne.id;
+      klockan(s, 10); setFood(s, 5000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500);
+      for (const k of ['ull', 'honung', 'bivax', 'ulltrad']) SIM.setAmount(s, k, 0);
+      s.ting = s.ting!.filter(t => t.k !== 'vaxljus' && t.k !== 'talgljus');
+      while (SIM.iIstiden(SIM.kalender(s).ai)) s.now += SIM.DAY;
+      s.anst = []; s.angar = []; s.stackar = s.stackar!.filter(x => SIM.isStored(s, x.x, x.y)); s.arbBehov = undefined; s.delning = { andel: 1 };
+      for (const x of s.people) { x.anst = undefined; x.verk = undefined; x.task = undefined; }
+      s.stationer = s.stationer!.filter(t => t.k !== 'bikupa'); s.tamdjur = [];
+      const ute = { x: s.fire.x + 3, y: s.fire.y + 3 }, far: SIM.Tamdjur[] = [];
+      let kupa: SIM.Station | undefined;
+      if (slag === 'klippa') for (let i = 0; i < 4; i++) { const d = SIM.nyttTamdjur(s, 'far', ute.x, ute.y, ag, s.now - 3 * SIM.DAY); d.ull = moget ? 1 : 0; far.push(d); }
+      else { kupa = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bikupa', x: Math.floor(ute.x), y: Math.floor(ute.y), kvar: 0, inne: 1, bi: moget ? SIM.BIN.rymmer : SIM.BIN.gissa, ag } as SIM.Station; s.stationer.push(kupa); SIM.touch(s); }
+      SIM.newTing(s, 'kniv', 1, p.id); SIM.changed(s);
+      f.saltVara = Object.fromEntries(salt.map(k => [k, 8])); f.lamnat = undefined; f.ko = [];
+      return { s, p, f, granne, far, kupa, ks: VAROR[slag] };
+    };
+    type By = ReturnType<typeof by>;
+    const bud = (b: By, q = b.granne) => SIM.DAGSVERK.foretag!.bud(b.s).filter(x => x.mal === b.f.id).flatMap(x => x.fler?.(q) ?? []);
+    const anstall = (b: By) => { SIM.anstallDygn(b.s); return b.s.anst!.filter(a => a.arb === 'foretag' && a.mal === b.f.id); };
+    const kvar = (b: By) => b.far.filter(d => (d.ull ?? 0) >= 1).length + (b.kupa ? b.kupa.bi! : 0);
+    const harSitt = (s: SIM.State, x: SIM.Person) => { const fam = SIM.familjOf(s, x.id); for (const g in SIM.GORS) if ((SIM.PROJEKT[g]?.egen?.(s, fam, x) ?? 0) > 0) SIM.newTing(s, SIM.GORS[g]![0]!, 1, x.id); };
+    const pigg = (x: SIM.Person) => { x.hunger = x.rest = x.social = x.torst = x.toa = x.warm = 1; };
+    // w väljer om och om igen; varje gång valet blir slag görs det klart. Svarar med vad hen valde och vems arbetet var
+    const valjer = (b: By, w: SIM.Person, slag: Slag, klart: () => boolean, gor = true) => {
+      const { s } = b, at: (number | undefined)[] = []; let refs: number[] = [];
+      w.omt = 0; harSitt(s, w);
+      utanHandelser(() => { for (let i = 0; i < 200 && !klart(); i++) {
+        klockan(s, 10); w.task = undefined; pigg(w); SIM.chooseTask(s, w);
+        const t = w.task as SIM.Task | undefined; if (t?.act !== slag) continue;
+        at.push(t.at); refs.push(t.ref!); if (!gor) break;
+        for (let j = 0; j < 12 && w.task === t; j++) kor(s, 0.1, () => { for (const x of living(s)) { pigg(x); if (x !== w) x.task = { act: 'sova', phase: 'do', tx: x.x, ty: x.y, until: s.now + SIM.HOUR, carry: 0, dark: false, why: '' } as SIM.Task; } }); // de andra sover, så att det är w som gör det
+      } });
+      return { at, refs };
+    };
+    const har = (b: By, id: number) => b.ks.map(k => SIM.ownsId(b.s, id, k));
+    const prov = (slag: Slag) => {
+      const b = by(slag, 'ägaren'), h0 = kvar(b), l = anstall(b), a = l[0], w = a && SIM.byId(b.s, a.p), fatt = bud(b, w).length;
+      const v = w ? valjer(b, w, slag, () => slag === 'klippa' ? kvar(b) === 0 : b.kupa!.bi! < SIM.BIN.vinter + 1) : { at: [], refs: [] };
+      const agare = har(b, b.p.id), hen = w ? har(b, w.id) : [], s0 = w ? SIM.ownsId(b.s, w.id, 'silver') : 0, verk = a?.verk ?? 0;
+      SIM.lonDygn(b.s);
+      return { n: l.length, lon: a?.lon ?? 0, fick: w ? SIM.ownsId(b.s, w.id, 'silver') - s0 : 0, verk, fatt, at: v.at.length > 0 && v.at.every(x => x === b.p.id), ggr: v.at.length, agare, hen, h0, h1: kvar(b) };
+    };
+    const ull = prov('klippa'), bi = prov('skatta');
+    // utan djuren, och när det inte vuxit ut: varken bud eller anställning, och varorna hen kan ge är ägarens egna
+    const utan = (['klippa', 'skatta'] as Slag[]).map(slag => {
+      const b = by(slag, 'grannen'), saljer = (q: SIM.Person) => SIM.kanSkaffaVaror(b.s, q, ['ull', 'bivax']), l = anstall(b), h0 = kvar(b);
+      // någon annan än grannen, anställd i affären: grannens djur och kupor rörs inte
+      const w = SIM.living(b.s).filter(x => !x.gast && SIM.ageOf(x, b.s.now) >= SIM.ALDER.vuxen && SIM.kanGa(x) && x !== b.p && x !== b.granne && !SIM.familjOf(b.s, b.p.id).includes(x))[0]!;
+      b.s.anst = [{ av: b.p.id, arb: 'foretag', p: w.id, lon: 6, verk: 0, mal: b.f.id, t: b.s.now }]; w.anst = { av: b.p.id, arb: 'foretag', mal: b.f.id, w: 2 };
+      const v = valjer(b, w, slag, () => false, false);
+      return { slag, bud: b.s && l.length, fler: bud(b, w).filter(x => (x.timMax ?? 0) > 0).length, agare: saljer(b.p), granne: saljer(b.granne), rort: v.at.length, orord: kvar(b) === h0 };
+    });
+    // affärens varor: någon i byn saknar ull, och den som har får kan sälja den
+    const affar = (() => { const b = by('klippa', 'ägaren'), r0 = SIM.brukKrok.recept; SIM.brukKrok.recept = (s2, q) => [{ ull: 2 }, ...r0(s2, q)]; try { for (const q of b.s.people) q.bruk = undefined; const V = SIM.VERKSAMHETER.affar!; return [b.p, b.granne].map(q => V.varor(b.s, q.id).includes('ull')); } finally { SIM.brukKrok.recept = r0; } })();
+    // nyss klippt: ingen anställs, och sedan ullen vuxit ut (stepBoskap) anställs någon
+    const nyss = (() => { const b = by('klippa', 'ägaren', false), fore = anstall(b).length; for (const d of b.far) d.ull = 0; let tim = 0; while (kvar(b) < 4 && tim < 100) { SIM.stepBoskap(b.s, 3600); tim++; } return { fore, tim, efter: anstall(b).length }; })();
+    const tomKupa = anstall(by('skatta', 'ägaren', false)).length;
+    // så många hela som går att ta sätter gränsen för timmarna: ett får mot fyra
+    const timmar = (n: number) => { const b = by('klippa', 'ägaren'); b.far.forEach((d, i) => { d.ull = i < n ? 1 : 0; }); return Math.max(0, ...bud(b).map(x => x.timMax ?? 0)); }, tEtt = timmar(1), tFyra = timmar(4);
+    const saljFar = (() => { const b = by('klippa', 'ägaren'), t = bud(b)[0]?.timMax ?? 0; b.far[0]!.agare = b.granne.id; return [t, bud(b)[0]?.timMax ?? 0]; })();
+    // materialet: ulltråden och vaxljuset har sålt slut, och ägaren har inget av materialet
+    const material = (slag: Slag, vara: string) => { const b = by(slag, 'ägaren', true, [vara]), w = b.granne; b.s.anst = [{ av: b.p.id, arb: 'foretag', p: w.id, lon: 6, verk: 0, mal: b.f.id, t: b.s.now }]; w.anst = { av: b.p.id, arb: 'foretag', mal: b.f.id, w: 2 }; const v = valjer(b, w, slag, () => false, false); return v.at[0] === b.p.id; };
+    const mat = [material('klippa', 'ulltrad'), material('skatta', 'vaxljus')];
+    // utan anställningen: ingen annan vuxen tar av ägarens, men ägaren gör det själv för sin affär, också när byns får står närmare
+    const fria = (['klippa', 'skatta'] as Slag[]).map(slag => {
+      const b = by(slag, 'ägaren'), andra = SIM.living(b.s).filter(x => !x.gast && SIM.ageOf(x, b.s.now) >= SIM.ALDER.vuxen && x !== b.p);
+      let rort = 0; for (const x of andra) for (let i = 0; i < 15; i++) { x.task = undefined; pigg(x); SIM.chooseTask(b.s, x); if ((x.task as SIM.Task | undefined)?.act === slag) rort++; x.task = undefined; }
+      if (slag === 'klippa') SIM.nyttTamdjur(b.s, 'far', b.p.x, b.p.y, undefined, b.s.now - 3 * SIM.DAY).ull = 1;
+      const v = valjer(b, b.p, slag, () => false, false), egna = [...b.far.map(d => d.id), ...b.kupa ? [b.kupa.id] : []];
+      return { slag, rort, n: andra.length, egen: v.refs.length > 0 && v.refs.every(r => egna.includes(r)) };
+    });
+    const n2 = (n: number) => n.toFixed(2);
+    return [
+      [`fyra klippfärdiga får och slutsåld ull: ägaren anställer en (${ull.n}, ${ull.lon} silver)`, ull.n === 1 && ull.lon >= 1 && ull.fatt > 0],
+      [`den anställda klipper ägarens får åt ägaren (${ull.ggr} klippningar, ${ull.h0} → ${ull.h1} klippfärdiga), och ullen är ägarens (${ull.agare}, hen själv ${ull.hen})`, ull.at && ull.h1 === 0 && ull.agare[0] === 8 && ull.hen[0] === 0],
+      [`hen får lön för timmarna (${n2(ull.verk)} timmar, ${ull.fick} silver)`, ull.verk > 0 && ull.fick === ull.lon],
+      [`en full bikupa och slutsåld honung och bivax: en anställs (${bi.n}) och skattar ägarens kupa (${bi.h0} → ${bi.h1} kakor), och honungen och vaxet är ägarens (${bi.agare.join(' och ')}, hen själv ${bi.hen.join(' och ')})`, bi.n === 1 && bi.at && bi.h1 < bi.h0 && bi.agare.every(n => n >= 1) && bi.hen.every(n => n === 0)],
+      ...utan.map(u => [`${u.slag}: har bara grannen djuren anställs ingen (${u.bud}, ${u.fler} arbeten), den utan har inte varan att sälja (${u.agare.join(', ') || 'inget'}) fast grannen har den (${u.granne.join(', ')}), och en anställd rör inte grannens (${u.rort})`, u.bud === 0 && u.fler === 0 && u.agare.length === 0 && u.granne.length === 1 && u.rort === 0 && u.orord] as [string, boolean]),
+      [`ullen är en vara i affären för den som har får (${affar[0]}) och inte för den utan (${affar[1]})`, affar[0]! && !affar[1]],
+      [`nyss klippt anställs ingen (${nyss.fore}), men när ullen vuxit ut efter ${nyss.tim} timmar anställs någon (${nyss.efter}); en nyss skattad kupa ger ingen anställning (${tomKupa})`, nyss.fore === 0 && nyss.tim > 24 && nyss.efter === 1 && tomKupa === 0],
+      [`budet räknar bara ullen som går att ta nu: ett får ${n2(tEtt)} timmar, fyra får ${n2(tFyra)}, och säljs ett av de fyra ${n2(saljFar[1]!)}`, tEtt > 0 && Math.abs(tFyra - 4 * tEtt) < 1e-6 && Math.abs(saljFar[0]! - tFyra) < 1e-6 && Math.abs(saljFar[1]! - 3 * tEtt) < 1e-6],
+      [`har ulltråden sålt slut klipps ägarens får för ullen (${mat[0]}), och har vaxljuset sålt slut skattas kupan för vaxet (${mat[1]})`, mat.every(x => x)],
+      ...fria.map(u => [`${u.slag}: utan anställning rör ingen av de ${u.n} andra ägarens (${u.rort}), och ägaren tar själv av sina egna för sin affär (${u.egen ? 'ja' : 'nej'})`, u.rort === 0 && u.egen] as [string, boolean]),
+    ];
+  },
+};

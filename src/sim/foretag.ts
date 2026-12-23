@@ -114,7 +114,7 @@ export const VERKSAMHETER: Record<string, Verksamhet> = {
   },
   // affären (steg 14.1.8, affar.ts): kunden vinner så mycket mer hen behöver saken än den som har den över
   affar: {
-    namn: 'Affär', sym: '👛', rum: 'affar', sak: 'varubord', hylla: true, arbeten: [...ALLAS_ARBETEN, 'projekt', 'egenMat', 'egenVed', 'slakta', 'rensa'], // varorna görs, samlas och jagas (projekt, bastaProjekt), och maten, veden och det djuren ger på sina rader
+    namn: 'Affär', sym: '👛', rum: 'affar', sak: 'varubord', hylla: true, arbeten: [...ALLAS_ARBETEN, 'projekt', 'egenMat', 'egenVed', 'slakta', 'rensa', 'klippa', 'skatta'], // varorna görs, samlas och jagas (projekt, bastaProjekt), och maten, veden och det djuren och kuporna ger på sina rader
     // det någon saknar (maten som all mat), av det ägaren kan sälja
     varor: (s, ag) => {
       const sak = new Set(living(s).flatMap(p => p.gast ? [] : saknarNu(s, p))), mat = sak.has('mat');

@@ -1,4 +1,4 @@
-import { agareFor, egenDel, iTjanst, type Tjanst, tjanstKrok, tjanstNu } from './tjanst';
+import { agareFor, arbetarAt, egenDel, iEget, iTjanst, type Tjanst, tjanstKrok, tjanstNu } from './tjanst';
 import { HIRD, hirdMatKrok } from './hird';
 import { TRANA, tranaFull, tranaLust, tranaPass, tranaStationer, tranaVal } from './trana';
 import { FANG, besokVal, fangar, fangeVal, fangvaktFull, fangvaktPlats, fangvaktPoang, matTillFange, stoppaVal } from './fangelse';
@@ -886,9 +886,19 @@ export const farligaBehov = (p: Person) => (tortarFarligt(p) ? 1 : 0) | (p.hunge
 export const farligtBehov = (p: Person) => (farligaBehov(p) & 7) !== 0;
 // det som är moget att ta (örten, honungen, mjölken, ullen) vägs på ett sätt (steg 16.3.165): VAL.mognaVikt gånger behovet av
 // det raden ger, för maten matens behov (dag(c).wFood, som Försörjningens mat) och för sakerna behovet i BRUK (behovAv). Mat är
-// det som har en rad i matens register eller är en vätska som mättar (fältet mat i VATSKOR)
+// det som har en rad i matens register eller är en vätska som mättar (fältet mat i VATSKOR). I arbetet åt ett företag är det värt det
+// som fattas ägaren av allt handlingen ger (ks), som något man själv saknar (DELA.saknar, steg 16.3.447)
 const arNaring = (k: string) => isFood(k) || ar_vatska(k) && !!(VATSKOR[k] as VatskaDef).dryck?.mat;
-const mogen = (c: Ctx, k: string) => VAL.mognaVikt * (arNaring(k) ? dag(c).wFood : behovAv(c.s, c.p, k));
+const mogen = (c: Ctx, k: string, ks: readonly string[] = [k]) => { const at = arbetarAt(c.p); return VAL.mognaVikt * (at !== undefined ? DELA.saknar * foretagBrist(c.s, at, ks) : arNaring(k) ? dag(c).wFood : behovAv(c.s, c.p, k)); };
+// det p tar av djuren och kuporna på raden skord (DJURSKORD i boskap.ts, steg 16.3.447) och vad det är värt: vad = det val väljer, och
+// k = det hen själv behöver av det raden ger. Den som har en egen affär väger också det som fattas där (iEget), och är det mer värt tar
+// hen av sina egna djur, eftersom byns ger ull åt byn
+function skordNu<T>(c: Ctx, skord: Djurskord, k: string, val: (s: State, p: Person) => T | undefined): { vad?: T; sc: number } {
+  const ks = Object.keys(skord.ger()), vag = () => { const vad = val(c.s, c.p); return { vad, sc: vad ? mogen(c, k, ks) : 0 }; }, nu = vag();
+  if (arbetarAt(c.p) !== undefined || !c.s.foretag?.length) return nu;
+  const affar = iEget(c.p, vag);
+  return affar.sc > nu.sc ? affar : nu;
+}
 // fångsten i fällan (fisken, haren i snaran) är mat som redan finns: VAL.mognaVikt och dessutom som maten (steg 15.1.183)
 const mognaMat = (c: Ctx) => { const d = dag(c); return VAL.mognaVikt + d.wFood * d.rad.mat.sc; };
 // ---------- arbetet i ett företag (steg 16.3.239, tjanst.ts) ----------
@@ -1105,9 +1115,9 @@ export const ARBETEN: readonly Arbete[] = [
   // honungen vägs med poäng som de andra raderna (steg 13.8.2): det som är moget väger VAL.mognaVikt gånger behovet av det raden
   // ger (mogen, steg 16.3.165): mjölken och honungen väger mer ju mer byn behöver mat, och örten plockas efter hur mycket byn behöver den
   { id: 'ortPlocka', niva: 6, ute: true, poang: c => { const t = dag(c).works ? ortPlockaVal(c.s, c.p) : undefined; return t?.vaxt ? mogen(c, GRODOR[t.vaxt.g as GrodaSlag].sak) : 0; }, prova: c => { const { s, p, v } = c; const t = ortPlockaVal(s, p); if (!t) return false; projektVal(v, { act: 'ortPlocka', text: 'Plockar den mogna örten i sin lerkruka.', min: ORTKRUKA.plockMin / kunnaFart(s, p, 'ortPlocka'), spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id }, 'Örten i krukan är mogen'); return true; } }, // steg 10.10.11
-  { id: 'skatta', niva: 6, nar: 'dag', poang: c => dag(c).works && skattaVal(c.s, c.p) ? mogen(c, 'honung') : 0, prova: c => { const { s, p, v } = c; const t = skattaVal(s, p); if (!t) return false; projektVal(v, { act: 'skatta', text: 'Skär honungskakor ur bikupan.', min: BIN.skattaMin / kunnaFart(s, p, 'skatta'), spot: { x: t.x + 0.5, y: t.y + 0.5 }, ref: t.id }, 'Kupan har honung över'); const fk = freeOfKinds(s, p, ['fackla']); if (fk) { v.tool = fk; v.why = v.why.replace(/\.$/, '') + '. ' + ACTS.skatta.redskap!.fackla.tar; } return true; } }, // steg 10.10.20
+  { id: 'skatta', niva: 6, nar: 'dag', poang: c => dag(c).works ? skordNu(c, DJURSKORD.skatta, 'honung', skattaVal).sc : 0, prova: c => { const { s, p, v } = c; const t = skordNu(c, DJURSKORD.skatta, 'honung', skattaVal).vad; if (!t) return false; projektVal(v, { act: 'skatta', text: 'Skär honungskakor ur bikupan.', min: BIN.skattaMin / kunnaFart(s, p, 'skatta'), spot: { x: t.x + 0.5, y: t.y + 0.5 }, ref: t.id }, 'Kupan har honung över'); const fk = freeOfKinds(s, p, ['fackla']); if (fk) { v.tool = fk; v.why = v.why.replace(/\.$/, '') + '. ' + ACTS.skatta.redskap!.fackla.tar; } return true; } }, // steg 10.10.20
   // ullen är något moget som går förlorat när det väntar, som mjölken (steg 15.1.146): värt det byn eller personen behöver av ullen (mogen)
-  { id: 'klippa', niva: 6, ute: true, poang: c => dag(c).works && klippVal(c.s, c.p) ? mogen(c, 'ull') : 0, prova: c => { const { s, p, v } = c; const d = klippVal(s, p); if (!d) return false; const sax = freeOfKinds(s, p, ['ullsax']); projektVal(v, { act: 'klippa', text: sax ? 'Klipper ullen av fåret med saxen.' : 'Klipper ullen av fåret med kniven.', min: BOSKAP.klippMin / kunnaFart(s, p, 'klippa') / tamEg(d).tamhet / redskapTal('klippa', sax).fart, tool: sax ?? 'kniv', spot: { x: d.x, y: d.y }, ref: d.id }, 'Fårets ull har vuxit ut'); return true; } }, // steg 9.8.5; med ullsaxen på en tredjedel av tiden (steg 12.5.2)
+  { id: 'klippa', niva: 6, ute: true, poang: c => dag(c).works ? skordNu(c, DJURSKORD.klippa, 'ull', klippVal).sc : 0, prova: c => { const { s, p, v } = c; const d = skordNu(c, DJURSKORD.klippa, 'ull', klippVal).vad; if (!d) return false; const sax = freeOfKinds(s, p, ['ullsax']); projektVal(v, { act: 'klippa', text: sax ? 'Klipper ullen av fåret med saxen.' : 'Klipper ullen av fåret med kniven.', min: BOSKAP.klippMin / kunnaFart(s, p, 'klippa') / tamEg(d).tamhet / redskapTal('klippa', sax).fart, tool: sax ?? 'kniv', spot: { x: d.x, y: d.y }, ref: d.id }, 'Fårets ull har vuxit ut'); return true; } }, // steg 9.8.5; med ullsaxen på en tredjedel av tiden (steg 12.5.2)
   { id: 'mjolka', niva: 6, ute: true, poang: c => dag(c).works && mjolkaVal(c.s, c.p) ? mogen(c, 'mjolk') : 0, prova: c => { const { s, p, v } = c; const d = mjolkaVal(s, p); if (!d) return false; projektVal(v, { act: 'mjolka', text: `Mjölkar ${tamArt(d.art).ord[3]} i en lerkruka.`, min: BOSKAP.mjolkMin / kunnaFart(s, p, 'mjolka') / tamEg(d).tamhet, spot: { x: d.x, y: d.y }, ref: d.id }, 'Geten har mjölk'); return true; } }, // steg 9.8.8
   // fältarbetet, vattnet till fältet och örtköket och fisken i mjärden vägs med poäng under Försörjning (steg 13.8.3)
   // fältarbetet är en av matens rader (steg 15.1.213): matens vikt gånger vad en timme på fältet ger mot samlandets (mattimme.ts)
@@ -2201,7 +2211,7 @@ import { HAGE, vallaVal } from './hage';
 import { VINTER, hamlaVal, hamlatPa, slaVal, slatterKvar } from './slatter';
 import { KRUKA, ORTKRUKA, krukPoang, krukaAv, krukaBrannBrist, krukaBrannaVal, krukaHemVal, ortPlockaVal, ortSattaVal } from './kruka';
 import { BIN, flyFranBin, retatNara, skattaVal } from './bin';
-import { BOSKAP, SLAKTDJUR, avlivaVal, klippVal, mjolkaVal, slaktOrsak } from './boskap';
+import { BOSKAP, DJURSKORD, type Djurskord, SLAKTDJUR, avlivaVal, klippVal, mjolkaVal, slaktOrsak } from './boskap';
 import { TORV, torvHellre } from './torv';
 import { BRANNINGAR, attTomma, tommaGer, branningUppgift, branningsStationer, passaUppgift, passaVal, passaVikt } from './brann';
 import { LIE_FART } from './jarnsaker';
