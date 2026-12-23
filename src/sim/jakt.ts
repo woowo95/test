@@ -469,7 +469,7 @@ export function jaktSteg(s: State, p: Person, tk: Task, dtSec: number) {
     s.now = slut - left * SEC;
     if (tk.kast) left -= kastSteg(s, p, tk, left);
     else if (tk.smyg) left -= jaktSmyg(s, p, tk, left);
-    else if (tk.styckTill && tk.styckTill > s.now) left -= Math.min(left, (tk.styckTill - s.now) / SEC); // styckar bytet
+    else if (tk.styckTill && tk.styckTill > s.now) left -= Math.min(left, Math.max(1e-3, (tk.styckTill - s.now) / SEC)); // styckar bytet
     else if (jaktKrok.hem(s, p, tk)) break;
     else if (jaktForsok(s, p, tk) < 0) { if (tk.phase === 'do' && isCarrying(tk)) tk.until = s.now; break; } // inget djur nära: hen går dit det finns djur eller letar vidare
   }
