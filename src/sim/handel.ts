@@ -438,7 +438,7 @@ function handlarKarta(s: State, h: Handlare) {
 // handlaren från byn rad har kommit fram till kartans kant (byhandling.ts, steg 11.6.8) och går in när det är fritt
 export function handlarFram(s: State, rad: number) { (s.handlarVantar ??= []).push(rad); }
 // handlaren har gått från byn: färden hem på världskartan börjar (krok, så att handel.ts inte laddar byhandling.ts)
-export const handlarKrok = { person: (_s: State, _f: import('./byhandling').RadFard, _i: number): { namn: string; sex: 'm' | 'k' } | undefined => undefined, hem: (_s: State, _rad: number, _last?: HandlarLast) => {}, borta: (_s: State, _rad: number) => {}, sorter: (_s: State): string[] => [] }; // borta: hen dog i byn; last: det hen bär hem; sorter: de sorter grannbyarna skulle skicka (steg 11.6.10)
+export const handlarKrok = { person: (_s: State, _f: import('./byhandling').RadFard, _i: number): { namn: string; sex: 'm' | 'k'; fodd?: number } | undefined => undefined, hem: (_s: State, _rad: number, _last?: HandlarLast) => {}, borta: (_s: State, _rad: number) => {}, sorter: (_s: State): string[] => [] }; // borta: hen dog i byn; last: det hen bär hem; sorter: de sorter grannbyarna skulle skicka (steg 11.6.10)
 const handlarHem = (s: State, rad: number, h?: Handlare) => handlarKrok.hem(s, rad, h ? handlarHemLast(h) : undefined);
 const handlarBorta = (s: State, h: Handlare) => { const kl = hp(s, h).gast?.klan, rad = kl !== undefined ? klanById(s, kl)?.rad : undefined; if (rad !== undefined) handlarKrok.borta(s, rad); foljetGar(s, h); };
 
@@ -554,11 +554,11 @@ export function karavanLager(s: State, mal: { x: number; y: number }, ut: { x: n
   return { x: ut.x, y: ut.y };
 }
 // följet är gäster av sorten folje ur samma by som ledaren, och lägret läggs ut
-function karavanFolje(s: State, h: Handlare, klan: number, hem: string, n: number, mal: { x: number; y: number }, ut: { x: number; y: number }, vem: (i: number) => { namn: string; sex: 'm' | 'k' } | undefined) {
+function karavanFolje(s: State, h: Handlare, klan: number, hem: string, n: number, mal: { x: number; y: number }, ut: { x: number; y: number }, vem: (i: number) => { namn: string; sex: 'm' | 'k'; fodd?: number } | undefined) {
   h.lager = karavanLager(s, mal, ut); h.folj = [];
   for (let i = 0; i < n; i++) {
     const v = vem(i), sex0 = rnd(s, 'handel') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'handel'), sex = v?.sex ?? sex0, namn = v?.namn ?? namn0, age = 18 + rnd(s, 'handel') * 30;
-    const id = nyttGastId(s), p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'folje', klan, hem }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + i });
+    const id = nyttGastId(s), p = nyGast(s, { id, namn, sex, fodd: v?.fodd ?? s.now - age * DAY, rad: { sort: 'folje', klan, hem }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + i });
     gastKommer(s, p); h.folj.push(id);
   }
   count(s, 'karavan_kom'); count(s, 'karavan_folje', n);

@@ -305,12 +305,12 @@ export function regulate(s: State, dtSec: number) {
 // och efter samtalet verkar beskedet: huvudbyns syn på grannbyn går upp (vänligt) eller ner (ovänligt). En gåva läggs i
 // förrådet, som hela saker. Dör budet eller går det innan samtalet är klart ändrar det inget, och det den döda bar ligger kvar på
 // marken (gastTingBort). Sedan går hen hem igen
-export function sandebud(s: State, fran: number, ton: import('./byhandling').BeskedTon, gava?: import('./handel').HVara[], vem?: { namn: string; sex: 'm' | 'k' }) {
+export function sandebud(s: State, fran: number, ton: import('./byhandling').BeskedTon, gava?: import('./handel').HVara[], vem?: { namn: string; sex: 'm' | 'k'; fodd?: number }) {
   const rad = s.varld?.rader?.find(r => r.nr === fran), k = rad?.syn;
   if (!k) return undefined;
   const sex0 = rnd(s, 'klan') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'klan'), sex = vem?.sex ?? sex0, namn = vem?.namn ?? namn0, age = 25 + rnd(s, 'klan') * 20;
   const id = nyttGastId(s), ut = kantMot(s, k.id) ?? kanten(s, W / 2, 0);
-  const p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
+  const p = nyGast(s, { id, namn, sex, fodd: vem?.fodd ?? s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
   gastKommer(s, p);
   if (gava) gastBar(s, p, gava); // budets ting i bördan (steg 16.3.243)
   count(s, 'sandebudKommer');
@@ -357,7 +357,7 @@ export function framling(s: State, tvinga?: { tek?: string; ja?: boolean }, fran
   // grannbyn har inte fler personer än sitt folk (steg 14.2.6): känner byn så många därifrån kommer den som visats bort igen,
   // med sin person och sina relationer (steg 16.3.339, gastKommer). u ur hash3, så att ingen slump dras
   const igen = kandIgen(s, k, q => q.roll === 'framling', hash3(s.seed, s.gastNr ?? 0, k.id, 0x66726d)), kand = igen?.roll === 'framling' ? igen : undefined;
-  if (kand) { p.name = kand.namn; p.sex = kand.sex; }
+  if (kand) { p.name = kand.namn; p.sex = kand.sex; p.born = kand.fodd ?? p.born; }
   // gästen: id som en gäst, och bybons id väntar tills hen får stanna
   const blir = p.id, ut = kantMot(s, k.id) ?? kanten(s, p.x, p.y);
   p.id = nyttGastId(s); p.x = ut.x; p.y = ut.y;

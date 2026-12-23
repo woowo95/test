@@ -8552,7 +8552,7 @@ SCENARIER.stridenstrid = {
 };
 
 SCENARIER.kandalder = {
-  text: 'Steg 16.3.430: kända i en grannby försvinner lika ofta om deras ålder är sparad eller inte. I många byar som krymper försvinner kända i samma ålder lika ofta vare sig de varit gäster i huvudbyn (födelsetiden sparas när de går hem) eller aldrig varit där, och de äldre oftare än de yngre. Den som saknade födelsetid får en som sparas, så att hen är tre år äldre efter tre dygn (tre år i spelet) och lika gammal när hen kommer på besök. Den som flyttat från huvudbyn har sin riktiga ålder, och ett barn kommer inte som gäst',
+  text: 'Steg 16.3.430: kända i en grannby försvinner lika ofta om deras ålder är sparad eller inte. I många byar som krymper försvinner kända i samma ålder lika ofta vare sig de varit gäster i huvudbyn (födelsetiden sparas när de går hem) eller aldrig varit där, och de äldre oftare än de yngre. Den som saknade födelsetid får en som sparas, så att hen är tre år äldre efter tre dygn (tre år i spelet) och lika gammal när hen kommer på besök, som rövare, sändebud, handlare eller i handlarens följe, och när hen gått hem igen. Den som flyttat från huvudbyn har sin riktiga ålder, och ett barn kommer inte som gäst',
   kor: () => {
     const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
     const r = vl.rader!.find(x => x.syn && x.nr !== vl.huvud && SIM.lever(vl, x) && SIM.radLedare(x))!, k = r.syn!;
@@ -8585,6 +8585,21 @@ SCENARIER.kandalder = {
     const sp = k.personer[0]!, f0 = sp.fodd!, t0 = r.t; r.t += bak; efter(); const f1 = sp.fodd!; r.t = t0;
     s.people = s.people.filter(p => !p.gast);
     const gang = rovarGang(s, 1, undefined, { klan: k.id }), rov = SIM.gastAv(s, gang.folk[0]!)!;
+    // kända som aldrig varit gäster kommer med en färd ur byn, på spelets egen väg in: en som sändebud, de andra som handlare med följe i en karavan
+    const b = SIM.cloneState(s), bl = b.varld!, br = bl.rader!.find(x => x.nr === r.nr)!, bk = br.syn!;
+    b.people = b.people.filter(p => !p.gast); delete b.handlare; b.handlarVantar = []; delete bk.doda;
+    bk.personer = [{ namn: 'Budet', ...mall }, { namn: 'Handlaren', sex: 'm', roll: 'handlare' }, { namn: 'Foljet', ...mall }, { namn: 'Foljaren', sex: 'm', roll: 'jagare' }]; br.tal.folk = bk.folk = 4;
+    for (const g of SIM.EFTERSTEG) g(b, bl);
+    const sparad = new Map(bk.personer.map(q => [q.namn, q.fodd])), farden = { fran: br.nr, till: bl.huvud!, g: 'mat', n: 0, t0: b.now, t1: b.now } as const;
+    const bf: SIM.RadFard = { ...farden, id: 99101, besked: 'besked', folk: ['Budet'] }, hf: SIM.RadFard = { ...farden, id: 99102, handlare: true, last: { varor: [], silver: 0, sort: 'vagn', djur: 'oxe', vagnar: 1, folk: 3 }, folk: ['Handlaren', 'Foljet', 'Foljaren'] };
+    bl.farder = [bf, hf];
+    SIM.fardFramme(b, bl, bf, b.now); SIM.regulate(b, 1);
+    (b as { infart?: unknown }).infart = { klar: true }; SIM.fardFramme(b, bl, hf, b.now); SIM.handlarVantarTimme(b); SIM.handelSteg(b, 2);
+    const besok = b.people.filter(p => p.gast?.klan === bk.id && sparad.has(p.name)), ar = (t: number | undefined) => t === undefined ? '?' : ((b.now - t) / SIM.DAY).toFixed(1);
+    const somGast = besok.map(p => `${p.name} (${p.gast!.sort}) ${ar(p.born)} år, sparad ${ar(sparad.get(p.name))}`), sorter = besok.map(p => p.gast!.sort).sort().join();
+    const sammaBorn = besok.every(p => p.born === sparad.get(p.name));
+    for (const p of besok) SIM.gastGar(b, p.id, true);
+    const hemma = bk.personer.filter(q => q.kropp && q.fodd === q.kropp.born && q.fodd === sparad.get(q.namn)).length;
     // en familj flyttar ut och grundar en by: de har sin riktiga ålder, och barnet kommer inte som gäst
     const m = nyInvanare(s, 'k', 26), f = nyInvanare(s, 'm', 28), c = nyInvanare(s, 'k', 5); m.partner = f.id; f.partner = m.id; c.mother = m.id; c.father = f.id;
     const ut = SIM.utbrytning(s, [m, f, c], SIM.KLAN.utbrytFran, SIM.leave(s, m, f, c))!; efter();
@@ -8597,6 +8612,8 @@ SCENARIER.kandalder = {
       ['de äldre försvinner oftare än de yngre i båda grupperna', del(0, 1) > 2 * del(0, 0) && del(1, 1) > 2 * del(1, 0)],
       [`födelsetiden är sparad: hen är ${Math.floor((t0 - f0) / SIM.DAY)} år och tre dygn senare ${Math.floor((t0 + bak - f1) / SIM.DAY)}`, f1 === f0],
       [`som gäst i huvudbyn är hen samma person med samma födelse (${rov.name})`, rov.name === 'Sparad' && rov.born === f0],
+      [`sändebudet, handlaren och följet har den sparade födelsen (${somGast.join('; ')})`, sorter === 'folje,folje,handlare,sandebud' && sammaBorn],
+      [`när de gått hem har alla fyra en enda födelse, den sparade (${hemma})`, hemma === 4 && bk.personer.length === 4],
       ['de som flyttat från huvudbyn har sin riktiga ålder', ratt],
       [`barnet kommer inte som gäst (${[...kommer].join(', ')} kan komma)`, kommer.has(m.name) && kommer.has(f.name) && !kommer.has(c.name)],
     ];
