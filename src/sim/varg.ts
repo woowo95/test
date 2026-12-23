@@ -386,6 +386,8 @@ function ensam(s: State, p: Person, folk: Person[]) {
   return !folk.some(q => q !== p && avst(q, p) < VARG.grupp);
 }
 
+// så fort flocken springer (rutor i sekunden): fortare när den anfaller
+const flockFart = (f: Vargflock) => VARG.flyFart * (f.gor === 'anfaller' ? VARG.anfallFart : 1);
 // vad flocken gör i det här slaget
 function flockSteg(s: State, f: Vargflock, folk: Person[], dtSec: number) {
   const e = eldPlats(s), eld = { x: e.x + 0.5, y: e.y + 0.5 };
@@ -419,7 +421,7 @@ function flockSteg(s: State, f: Vargflock, folk: Person[], dtSec: number) {
     const p = f.byte !== undefined ? byId(s, f.byte) : undefined;
     if (!p || p.health <= 0 || nere(p) || !ensam(s, p, folk)) { f.gor = 'stryker'; f.byte = undefined; nyttMal(s, f); return; }
     const m = vagIn(s, f, p); f.mx = m.x; f.my = m.y;
-    const kvar = ga(s, f, VARG.flyFart * VARG.anfallFart, dtSec);
+    const kvar = ga(s, f, flockFart(f), dtSec);
     if (kvar < 0) { f.gor = 'stryker'; f.byte = undefined; nyttMal(s, f); return; } // kommer inte fram
     if (m === p && kvar < 1) { f.gor = 'stryker'; f.byte = undefined; vargStrid(s, f, [p], 'skada', 'när vargarna anföll'); nyttMal(s, f, p); }
     return;
@@ -781,5 +783,5 @@ import { VALP, hundSkaller, tamArt, tamDor, tamUte, vaktat, vargValp } from './t
 import { ambeteStrid, ledareOf } from './styre';
 // slaget hålls kort medan vargarna är på kartan (klocka.ts, steg 10.2.14)
 SLAGHINDER.push(s => s.vargar?.length ? KLOCKA.slag : undefined);
-// vargar och bybor som kan nå varandra under ett slag, plus synhållet, eller en flock som anfaller: byn går i korta steg (steg 10.2.18)
-FAROR.push(s => (s.vargar ?? []).some(f => f.vargar.length > 0 && (f.gor === 'anfaller' || living(s).some(q => kanNa(avst(q, f), VARG.flyFart, GANG.fart)))));
+// vargar och bybor som kan nå varandra under ett slag, plus synhållet: byn går i korta steg (steg 10.2.18 och 16.3.383)
+FAROR.push(s => (s.vargar ?? []).some(f => f.vargar.length > 0 && living(s).some(q => kanNa(avst(q, f), flockFart(f), GANG.fart))));

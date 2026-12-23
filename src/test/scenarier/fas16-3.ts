@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.382).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382 och 16.3.383).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6738,6 +6738,101 @@ SCENARIER.malmomrade = {
       ['när allt vilt är långt bort är inget vilt nära byn', !inget],
       [`harar ${f(hare.ut)} rutor utanför husen i områdets bortre ände (${f(hare.mitt)} rutor från byns mitt) är nära byn, 25 rutor utanför är de inte nära`, Math.abs(hare.ut - 15) < 0.5 && hare.mitt > 30 && hare.nara && !hare.langt],
       [`rådjur ${f(rad.ut)} rutor utanför (${f(rad.mitt)} från mitten) är nära byn, 25 rutor utanför är de inte nära`, Math.abs(rad.ut - 15) < 0.5 && rad.mitt > 30 && rad.nara && !rad.langt],
+    ];
+  },
+};
+
+SCENARIER.farannara = {
+  text: 'Steg 16.3.383: korta steg bara när hotet kan nå någon. Ett gäng som byn sett och som väntar 60 rutor bort, ett gäng och en vargflock som anfaller 60 rutor bort och ett uppretat bo 60 rutor från närmaste bybo ger vanliga slag; när hotet eller bybon kommer närmare börjar de korta stegen innan någon är inom synhåll (14 rutor); och larmet och budbäraren når lika många som när varje steg är kort',
+  kor: () => {
+    const { KLOCKA, STRID } = SIM, AVST = 60;
+    // en by mitt på dagen där klanerna är fiender, och en plats d rutor från mitten av förrådet dit det går att gå
+    const ny = () => { const s = SIM.createState(6, START); klockan(s, 12); s.bjornFalld = SIM.yearNo(s, s.now); for (const c of SIM.klanerOf(s)) c.inst = -60; return s; };
+    const mitt = (s: SIM.State) => { const z = SIM.zoneOf(s)!; return SIM.freeNear(s, z.x + z.w / 2, z.y + z.h / 2); };
+    const platsVid = (s: SIM.State, m: { x: number; y: number }, d: number, ok: (p: { x: number; y: number }) => boolean = () => true) => {
+      const vt = SIM.vattenNu(s);
+      for (let i = 0; i < 180; i++) {
+        const v = i * Math.PI / 90, x = m.x + Math.cos(v) * d, y = m.y + Math.sin(v) * d, X = Math.floor(x), Y = Math.floor(y);
+        if (X > 2 && Y > 2 && X < SIM.W - 3 && Y < SIM.H - 3 && vt[Y * SIM.W + X] !== SIM.T.Vatten && !SIM.bitAt(s, X, Y) && ok({ x, y }) && SIM.findPath(SIM.groundOf(s), m.x, m.y, x, y)) return { x, y };
+      }
+      return undefined;
+    };
+    const sta = (s: SIM.State, p: SIM.Person, at: { x: number; y: number }, act = 'samla') => { p.x = at.x; p.y = at.y; p.task = { act, phase: 'do', tx: at.x, ty: at.y, until: s.now + 20 * HOUR, carry: 0 } as SIM.Task; };
+    const narmast = (s: SIM.State, hot: { x: number; y: number }[]) => Math.min(...hot.flatMap(h => living(s).map(q => Math.hypot(q.x - h.x, q.y - h.y))));
+    type Prov = { d: number; steg: number; borjar?: number; missar: number; inom: boolean };
+    // hotet står AVST rutor från bybon: hur långt är nästa slag? Sedan går byn slag för slag tills någon är inom synhåll:
+    // hur långt bort var hotet när de korta stegen började, och hur många slag var långa fast det var inom synhåll?
+    const prov = (s: SIM.State, hot: () => { x: number; y: number }[]): Prov => {
+      const r: Prov = { d: narmast(s, hot()), steg: SIM.nastaSteg(s), missar: 0, inom: false };
+      for (let i = 0; i < 4000 && hot().length && !r.inom; i++) {
+        const d = narmast(s, hot()), n = SIM.nastaSteg(s);
+        if (n === STRID.kortSteg) r.borjar ??= d;
+        r.inom = d < KLOCKA.faraSyn;
+        if (r.inom && (n !== STRID.kortSteg || r.borjar === d)) r.missar++;
+        SIM.step(s, n);
+      }
+      return r;
+    };
+    const rovare = (anfaller: boolean) => {
+      const s = ny(), m = mitt(s), at = platsVid(s, m, AVST);
+      if (!at) return undefined;
+      for (const p of living(s)) sta(s, p, m, 'sova');
+      const f = rovarGang(s, 3, at, { anfaller });
+      f.vantat = true; f.sedd = s.now; f.gissning = 3; f.till = s.now + 2 * SIM.MIN; // det väntande gänget går till anfall om två minuter
+      const hot = () => rovarFlock(s, f);
+      // avståndet räknas från den närmaste rövaren: flytta byborna så att hen står precis AVST rutor bort
+      const n = hot().sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0]!, l = Math.hypot(m.x - n.x, m.y - n.y);
+      for (const p of living(s)) sta(s, p, { x: n.x + (m.x - n.x) / l * AVST, y: n.y + (m.y - n.y) / l * AVST }, 'sova');
+      return prov(s, hot);
+    };
+    const rovarFlock = (s: SIM.State, f: SIM.Rovarflock) => s.rovare === f || (s.rovareFler ?? []).includes(f) ? SIM.rovarna(s, f).map(r => ({ x: r.x, y: r.y })) : [];
+    // en ensam vuxen, de andra är borta: då håller ingen annan slaget kort
+    const ensam = (s: SIM.State) => { const p = vuxna(s)[0]!; for (const q of living(s)) if (q !== p) q.died = s.now; s.tamdjur = []; return p; };
+    const varg = () => {
+      const s = ny(), m = mitt(s), p = ensam(s), ute = platsVid(s, m, 30), at = ute && platsVid(s, ute, AVST, q => Math.hypot(q.x - m.x, q.y - m.y) > 30);
+      if (!ute || !at) return undefined;
+      sta(s, p, ute);
+      s.vargar = [{ id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: at.x, y: at.y, mx: ute.x, my: ute.y, gar: s.now + 48 * HOUR, hunger: 0.9, gor: 'anfaller', byte: p.id }];
+      const f = s.vargar[0]!;
+      return prov(s, () => f.gor === 'anfaller' ? [f] : []);
+    };
+    const bin = () => {
+      const s = ny(), m = mitt(s), p = ensam(s), at = platsVid(s, m, AVST);
+      if (!at) return undefined;
+      sta(s, p, m);
+      s.retade = [{ x: at.x, y: at.y, slut: s.now + SIM.BIN.retadTid * SIM.MIN, st: 1 }];
+      p.task = { act: 'samla', phase: 'go', tx: at.x, ty: at.y, until: 0, carry: 0 } as SIM.Task; // hen går rakt mot boet
+      return prov(s, () => s.retade ?? []);
+    };
+    const hot = { 'gänget som väntar': rovare(false), 'gänget som anfaller': rovare(true), 'vargflocken som anfaller': varg(), 'det uppretade boet': bin() };
+    // larmet: gänget väntar AVST rutor från den som sett det. De andra står i en rad med 25 rutor emellan (hörhållet är 30), och
+    // en vuxen är utom hörhåll för alla, så att en budbärare springer. Samma by med spelets steg och med bara korta steg
+    const larm = (steg: (s: SIM.State) => number) => {
+      const s = ny(), m = mitt(s), at = platsVid(s, m, AVST);
+      if (!at) return undefined;
+      const f = rovarGang(s, 3, at); f.vantat = true; f.sedd = s.now; f.gissning = 3; f.till = s.now + 30 * SIM.MIN;
+      const v = vuxna(s), langt = v.find(p => SIM.horsel(p) >= SIM.LARM.dov && SIM.ageOf(p, s.now) < SIM.ALDER.gammal && !SIM.isSick(p, s.now) && p !== v[0])!;
+      const bort = (d: number) => (q: { x: number; y: number }) => Math.hypot(q.x - at.x, q.y - at.y) >= AVST + d;
+      const rad = platsVid(s, m, 25, bort(0)), ute = rad && platsVid(s, rad, 40, q => bort(0)(q) && Math.hypot(q.x - m.x, q.y - m.y) > 34);
+      if (!rad || !ute) return undefined;
+      living(s).forEach((p, i) => sta(s, p, p === langt ? ute : p !== v[0] && i % 2 ? rad : m));
+      v[0]!.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, om: [f.id] } }; v[0]!.task = undefined;
+      const t0 = s.now, vet = () => living(s).filter(p => p.larm?.rovare).length;
+      let korta = 0, slag = 0, alla: number | undefined;
+      while (s.now < t0 + 10 * SIM.MIN && !f.anfaller) { const n = steg(s); slag++; if (SIM.nastaSteg(s) === STRID.kortSteg) korta++; SIM.step(s, n); if (vet() === living(s).length) alla ??= (s.now - t0) / 1000; }
+      return { vet: vet(), folk: living(s).length, langt: !!langt.larm?.rovare, bud: s.stat?.rovarBud ?? 0, korta, slag, alla };
+    };
+    const nu = larm(SIM.nastaSteg), forut = larm(() => STRID.kortSteg), f1 = (x?: number) => x === undefined ? 'aldrig' : x.toFixed(1);
+    return [
+      ...Object.entries(hot).flatMap(([namn, r]): [string, boolean][] => r ? [
+        [`${namn} ${f1(r.d)} rutor från närmaste bybo ger ett vanligt slag (${r.steg} s)`, Math.abs(r.d - AVST) < 0.5 && r.steg === KLOCKA.slag],
+        [`${namn}: de korta stegen börjar ${f1(r.borjar)} rutor bort, innan någon är inom synhåll (${KLOCKA.faraSyn} rutor)`, r.inom && r.missar === 0 && (r.borjar ?? 0) >= KLOCKA.faraSyn && r.borjar! < AVST / 2],
+      ] : [[`${namn} gick att ställa upp`, false]]),
+      ...(nu && forut ? [
+        [`larmet når alla ${nu.folk} (${nu.vet}), lika många som med bara korta steg (${forut.vet}), efter ${f1(nu.alla)} s mot ${f1(forut.alla)} s`, nu.vet === nu.folk && forut.vet === nu.vet],
+        [`också den som är utom hörhåll, som en budbärare springer till (${nu.bud} bud mot ${forut.bud})`, nu.langt && forut.langt && nu.bud > 0 && forut.bud > 0],
+        [`medan gänget väntar går byn i vanliga slag (${nu.korta} korta av ${nu.slag})`, nu.korta === 0 && nu.slag > 0],
+      ] as [string, boolean][] : [['raden för larmet gick att ställa upp', false] as [string, boolean]]),
     ];
   },
 };

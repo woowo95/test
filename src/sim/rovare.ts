@@ -1292,8 +1292,8 @@ gastKrok.ger = (s, r, avsikt) => { if (avsikt === 'kuva') geUpp(s, r); };
 // rövarens avsikt i striden och det som står på spel kommer ur gängets skäl (SKAL i rader.ts, steg B.23 och B.24)
 gastKrok.kampe = (s, _r, e) => skalIStriden(rovarFlockar(s).find(f => f.id === e.flock)?.skal);
 // rövare och bybor som kan nå varandra under ett slag, plus synhållet: då går byn i korta steg (FAROR i efterstrid.ts, kanNa i klocka.ts)
-// (också medan byn vet om ett gäng som väntar: larmet går led för led och budbäraren springer, och det ska inte ta fem minuter per led)
-FAROR.push(s => rovarFlockar(s).some(f => f.folk.length > 0 && (!!f.anfaller || (f.sedd !== undefined && !f.klar) || rovarna(s, f).some(r => living(s).some(q => kanNa(avst(q, r), GANG.fart, GANG.fart))))));
+// (ett gäng längre bort, också ett som byn vet om eller som anfaller, ger vanliga slag: larmet och budbäraren går på dem, steg 16.3.383)
+FAROR.push(s => rovarFlockar(s).some(f => rovarna(s, f).some(r => living(s).some(q => kanNa(avst(q, r), GANG.fart, GANG.fart)))));
 // den fallne ligger kvar med det hen hade, tills någon avrustar hen (steg 8.7.5)
 function fallenFiende(s: State, r: Person, x: number, y: number) {
   aterTar(s, r); // byns eget baner går tillbaka till byn (steg 16.1.80)
