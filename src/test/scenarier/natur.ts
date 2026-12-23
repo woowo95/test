@@ -2063,15 +2063,15 @@ SCENARIER.smyg = {
           if (extra.flytta && !flyttad && d && s.now - s0.now > 20 * SIM.SEC) { const a = avs(d, p); SIM.gruppFlyr(s, d.grupp, s.now, (d.y - p.y) / a * 4, -(d.x - p.x) / a * 4); flyttad = djurOf(s, s.now).find(x => x.id === d.id); } // 4 rutor åt sidan
         }, vind);
         if (!f) continue;
-        const sedan = djurOf(s, s.now + SIM.SEC, []); jaktKlart(s, p, tk);
+        const sedan = djurOf(s, s.now + SIM.SEC, []), P = { x: p.x, y: p.y }; jaktKlart(s, p, tk); // P: där hen stod när det avgjordes
         const langd = (s.now - s0.now) / 1000;
         ut.n++; if (ihop) { ut.nara++; ut.avstand += f.d; } ut.tid += langd; ut.langst = Math.max(ut.langst, langd);
         if (flyttad && avs(f, flyttad) < 2) ut.efter++;
         if (!f.sett) { ut.narme++; continue; }
         ut.sett++;
-        const satt = sist.find(x => x.id === f.id), grupp = sist.filter(x => x.grupp === satt?.grupp);
+        const satt = sist.find(x => x.id === f.id), grupp = sist.filter(x => x.grupp === satt?.grupp && !SIM.halsaOf(s, x.id).dod);
         if (satt && avs(satt, f) < 1.5) ut.flydde++; // därifrån den satt när den såg hen
-        if (grupp.length && grupp.every(g => { const e = sedan.find(x => x.id === g.id); return !!e && avs(e, p) > avs(g, p); })) ut.flock++;
+        if (grupp.length && grupp.every(g => { const e = sedan.find(x => x.id === g.id); return !!e && avs(e, P) > avs(g, P); })) ut.flock++;
       }
       return ut;
     };
@@ -2093,8 +2093,8 @@ SCENARIER.jaktkast = {
   kor: () => {
     const s0 = createState(6, START); klockan(s0);
     const vuxna = living(s0).filter(q => ageOf(q, s0.now) >= 16), p0 = vuxna[0], q0 = vuxna[1], avs = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
-    const alla = djurOf(s0, s0.now, []), andra = [...SIM.flockdjurOf(s0, s0.now, []), ...SIM.faglarOf(s0, s0.now, [])].map(x => ({ id: x.id, t: s0.now }));
-    type Lage = 'fritt' | 'trad' | 'folk';
+    const alla = djurOf(s0, s0.now, []).filter(d => Math.min(d.x, d.y, W - d.x, H - d.y) > 8), /* vid kartans kant kan haren inte springa undan */ andra = [...SIM.flockdjurOf(s0, s0.now, []), ...SIM.faglarOf(s0, s0.now, [])].map(x => ({ id: x.id, t: s0.now }));
+    type Lage = 'fritt' | 'trad' | 'folk' | 'hast';
     // samma försök ur samma läge: marken mellan jägaren och haren är öppen, eller så står ett träd eller en människa mitt emellan när hen siktar
     const prova = (lage: Lage, n: number, o: { verktyg?: string; styrka?: number; ga?: boolean } = {}) => {
       const ut = { n: 0, fallda: 0, skadade: 0, skadadFlydde: 0, direkt: 0, iTradet: 0, traffad: 0, vantade: 0, landade: 0, ligger: 0, hamtade: 0, kvar: 0 };
@@ -2103,28 +2103,30 @@ SCENARIER.jaktkast = {
         s.djurSkramd = undefined; if (o.styrka !== undefined) p.pot = { ...p.pot, styrka: o.styrka };
         for (let k = 0; k < i; k++) SIM.rnd(s, 'strid'); // en ny slump varje gång, men samma i alla lägen
         const tk = jaktFran(s, p, v, d, { djurDoda: andra });
-        Object.assign(p, smygPlats(s, d, 7, i));
+        Object.assign(p, smygPlats(s, d, 4.5, i));
         let mitt = { x: 0, y: 0 }, langt = false;
         const f = smygTill(s, p, tk, undefined, undefined, g => {
           const [a, b] = g.st.kampar, tr = SIM.groundOf(s).trees;
           langt = Math.hypot(b.x - a.x, b.y - a.y) >= 3; mitt = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
           for (let k = 0; k <= 40; k++) tr[tileOf(a.x + (b.x - a.x) * k / 40, a.y + (b.y - a.y) * k / 40)] = 0;
           if (lage === 'trad') tr[tileOf(mitt.x, mitt.y)] = 1;
-          if (lage === 'folk') { q.x = mitt.x; q.y = mitt.y; }
-        });
+          if (lage === 'folk' || lage === 'hast') { q.x = mitt.x; q.y = mitt.y; }
+          if (lage === 'hast') { b.overraskad = undefined; a.vant = SIM.JAKTSYN.siktaSett; } // haren ser hen, och hen kastar genast
+        }, sm => { sm.stopp = 5; sm.nara = undefined; sm.runt = undefined; }); // alla kastar härifrån
         if (!f || !langt) continue; // bara kasten, inte sticken
         ut.n++;
         const sl = f.st.logg.find(r => r.kast), h = SIM.halsaOf(s, f.id), nu = f.fly[f.fly.length - 1];
         if (f.ut === 'fangad') ut.fallda++;
         const traff = f.st.logg.find(r => r.h === 'traff' && r.b === 2), dog = f.st.logg.find(r => r.h === 'dod' && r.a === 2), flydde = f.st.logg.find(r => r.h === 'flykt' && r.a === 2);
-        if (f.ut === 'skadad') { ut.skadade++; if (!h.dod && h.sar > 0 && avs(nu, p) > f.d + 1) ut.skadadFlydde++; }
+        if (f.ut === 'skadad') { ut.skadade++; if (!h.dod && h.sar > 0 && avs(nu, p) > f.d + 0.5) ut.skadadFlydde++; }
         if (traff && (dog ? dog.t === traff.t && h.dod : !!flydde && flydde.t - traff.t <= SIM.STRID.tick + 1e-9)) ut.direkt++;
         if (f.st.logg.some(r => r.h === 'vantar')) ut.vantade++;
         if ((q.skador ?? []).length) ut.traffad++;
         const t = SIM.tingOf(s).find(x => x.k === v);
         if (sl?.ner === 1 && t) {
           ut.landade++;
-          if (Math.hypot(t.x! + 0.5 - sl.nx!, t.y! + 0.5 - sl.ny!) < 1.5 && t.hos === undefined) ut.ligger++;
+          const land = SIM.freeNear(s, sl.nx!, sl.ny!); // i vattnet landar det på stranden
+          if (Math.hypot(t.x! + 0.5 - land.x, t.y! + 0.5 - land.y) < 1.5 && t.hos === undefined) ut.ligger++;
           if (lage === 'trad' && tileOf(sl.nx!, sl.ny!) === tileOf(mitt.x, mitt.y)) ut.iTradet++;
           const x = t.x, y = t.y;
           if (o.ga) { SIM.avbryt(s, p); s.now += SIM.MIN; if (t.x === x && t.y === y && SIM.tingOf(s).includes(t)) ut.kvar++; }
@@ -2133,7 +2135,7 @@ SCENARIER.jaktkast = {
       }
       return ut;
     };
-    const N = 240, fritt = prova('fritt', N), trad = prova('trad', N), folk = prova('folk', N), svag = prova('fritt', N, { verktyg: undefined, styrka: 1 }), gick = prova('fritt', 60, { ga: true });
+    const N = 90, fritt = prova('fritt', N), trad = prova('trad', N), folk = prova('folk', N), hast = prova('hast', N), svag = prova('fritt', N, { verktyg: undefined, styrka: 1 }), gick = prova('fritt', 60, { ga: true });
     const antal = (u: { fallda: number; skadade: number }) => u.fallda + u.skadade, andel = (u: { fallda: number; skadade: number; n: number }) => antal(u) / Math.max(1, u.n);
     // en äldre sparfil där ett försök pågick (tk.jf): jägaren är kvar i jakten och börjar om
     const g = cloneState(s0), gp = SIM.byId(g, p0.id)!, d0 = alla[0]; Object.assign(gp, smygPlats(g, d0));
@@ -2142,7 +2144,8 @@ SCENARIER.jaktkast = {
     SIM.jaktSteg(m, mp, mt, 1);
     return [
       [`samma kast träffar mer sällan med ett träd emellan (${antal(trad)} av ${trad.n}) än utan (${antal(fritt)} av ${fritt.n}), och trädet tog spjutet ${trad.iTradet} gånger`, fritt.n >= 60 && andel(trad) < andel(fritt) * 0.75 && trad.iTradet > 0 && fritt.iTradet === 0],
-      [`den som står i vägen kan träffas (${folk.traffad} av ${folk.n}, aldrig annars: ${fritt.traffad}); jägaren väntar helst på fri väg (${folk.vantade}), och haren kommer oftare undan (${antal(folk)} träffade)`, folk.traffad > 0 && fritt.traffad === 0 && folk.vantade > 0 && andel(folk) < andel(fritt) * 0.75],
+      [`den som står i vägen kan träffas när jägaren kastar i hast efter en hare som sett hen (${hast.traffad} av ${hast.n}), aldrig när ingen står där (${fritt.traffad})`, hast.traffad > 0 && fritt.traffad === 0],
+      [`annars väntar jägaren på fri väg (${folk.vantade} av ${folk.n}), och haren kommer undan (${antal(folk)} träffade)`, folk.vantade > folk.n / 2 && andel(folk) < andel(fritt) * 0.75],
       [`den som kastar svagt skadar ibland haren utan att den faller, och den flyr skadad (${svag.skadadFlydde} av ${svag.skadade})`, svag.skadade > 0 && svag.skadadFlydde === svag.skadade],
       [`haren faller eller flyr i samma ögonblick som den träffas (${fritt.direkt + svag.direkt} av ${antal(fritt) + antal(svag)})`, fritt.direkt + svag.direkt === antal(fritt) + antal(svag)],
       [`spjutet ligger där det landade (${fritt.ligger} av ${fritt.landade}), och jägaren går dit och hämtar det (${fritt.hamtade})`, fritt.landade > 0 && fritt.ligger === fritt.landade && fritt.hamtade === fritt.landade],

@@ -136,11 +136,12 @@ export const smygPlats = (s: State, m: { x: number; y: number }, r = 7, v = 0) =
 export interface Forsok { id: number; x: number; y: number; t: number; d: number; sett: boolean; kast: boolean; hand: boolean; anfall: boolean; sikta: number; ut: 'fangad' | 'skadad' | 'miss' | 'flydde'; st: SIM.Strid; fly: { t: number; x: number; y: number }[] }
 // jägaren gör ett försök från där hen står, som i spelet, tills det är avgjort i striden på kartan (eller djuret vänt sig mot
 // hen); undefined när det inte blev något. Klockan går under tiden; varje = det som prövas medan hen smyger, vind = åt vilket
-// håll det blåser hela tiden (med full styrka), framme = det som ändras när striden börjar (steg 16.3.401)
-export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void, vind?: number, framme?: (g: SIM.KartStrid) => void): Forsok | undefined => {
+// håll det blåser hela tiden (med full styrka), framme = det som ändras när striden börjar, och valj = det hen valt när försöket börjar (steg 16.3.401)
+export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void, vind?: number, framme?: (g: SIM.KartStrid) => void, valj?: (sm: SIM.Smyg) => void): Forsok | undefined => {
   const blas = () => { if (vind !== undefined) Object.assign(SIM.vaderNu(s), { vind: 1, rikt: vind }); }; // vädret sparas för en tid i taget, och steget räknas från tiden där det börjar
   p.task = tk; blas();
   if (SIM.jaktForsok(s, p, tk) < 0) return undefined;
+  if (tk.smyg) valj?.(tk.smyg);
   for (let i = 0; i < 1200 && tk.smyg && !tk.kast; i++) { blas(); s.now += SIM.SEC * 2; SIM.jaktSteg(s, p, tk, 2); varje?.(); }
   const g = SIM.kartStrider(s).find(q => q.id === tk.kast?.strid);
   if (!g) return undefined;
@@ -152,7 +153,15 @@ export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void, vind
   return { ...f, st, kast: !!slag && (!!slag.kast || slag.h === 'vada'), hand: st.logg.some(r => r.h === 'grepp'), anfall: g.efter!.typ !== 'jakt', sikta: slag?.t ?? -1, ut: foll ? 'fangad' : skadad ? 'skadad' : slag ? 'miss' : 'flydde' };
 };
 // jägaren hämtar det hen kastade och det som föll, och väntar tills djuren lugnat sig: försöket är slut
-export const jaktKlart = (s: State, p: Person, tk: Task) => { for (let i = 0; i < 400 && p.task === tk && tk.kast; i++) { s.now += SIM.SEC; SIM.jaktSteg(s, p, tk, 1 + (tk.vant ?? 0)); tk.vant = undefined; } };
+export const jaktKlart = (s: State, p: Person, tk: Task) => {
+  for (let i = 0; i < 2000 && p.task === tk && tk.kast; i++) {
+    const k = tk.kast;
+    if (!k.hamta.length && (k.till <= s.now || SIM.jaktBar(tk))) { tk.kast = undefined; break; } // klart: nästa försök börjar inte
+    const dt = k.hamta.length ? Math.min(0.5, k.plock ?? 0.5) : Math.min(5, (k.till - s.now) / SIM.SEC);
+    s.now += dt * SIM.SEC; SIM.jaktSteg(s, p, tk, dt);
+  }
+  tk.vant = undefined;
+};
 // den första platsen i ring runt mitten, varv för varv från radien rMin upp till rMax med n punkter per varv, där duger ger något
 export const iRing = <T>(mitt: { x: number; y: number }, rMin: number, rMax: number, n: number, duger: (x: number, y: number) => T | undefined | false): T | undefined => {
   for (let r = rMin; r < rMax; r++) for (let k = 0; k < n; k++) { const v = duger(Math.round(mitt.x + Math.cos(k / n * 6.283) * r), Math.round(mitt.y + Math.sin(k / n * 6.283) * r)); if (v) return v; }

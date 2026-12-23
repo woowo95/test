@@ -168,13 +168,14 @@ function flyttAv(s: State, g: number, t: number) {
   return har ? { dx, dy } : undefined;
 }
 // gruppen g flyr från tiden t så här långt; det som är äldre än en grupps tid i trakten glöms
-// Gruppen flyr aldrig ut i vattnet: vägen kortas tills den slutar på land med land omkring, annars flyr den inte
+// Gruppen flyr aldrig ut i vattnet: vägen kortas tills den slutar på land med land omkring
 export function gruppFlyr(s: State, g: number, t: number, dx: number, dy: number, sek?: number) {
   const fa = flockAvGrupp(g), c = (fa ? flockGrupper(s, fa, t) : grupperOf(s, t)).find(q => q.id === g), vt = vattenNu(s);
   const land = (x: number, y: number) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = Math.floor(x) + i, b = Math.floor(y) + j; if (!inMap(a, b) || vt[b * W + a] === T.Vatten || harStaket(s, b * W + a)) return false; } return true; }; // inte över staketet (steg 9.7.10)
-  const f = c ? [1, 0.75, 0.5, 0.25].find(k => land(clamp(c.x + dx * k, 1, W - 1), clamp(c.y + dy * k, 1, H - 1))) : undefined;
-  if (f === undefined) return;
-  s.djurFlykt = [...(s.djurFlykt ?? []).filter(q => s.now - q.t < LIVSTID), { g, t, dx: dx * f, dy: dy * f, ...(sek ? { sek } : {}) }];
+  // rakt bort så långt det går, och är det stängt (kartans kant, en strand) snett bort, mer och mer åt sidan (steg 16.3.401)
+  const vag = c && [0, 0.8, -0.8, 1.4, -1.4].flatMap(v => [1, 0.75, 0.5, 0.25].map(k => ({ x: (dx * Math.cos(v) - dy * Math.sin(v)) * k, y: (dx * Math.sin(v) + dy * Math.cos(v)) * k }))).find(q => land(clamp(c.x + q.x, 1, W - 1), clamp(c.y + q.y, 1, H - 1)));
+  if (!vag) return;
+  s.djurFlykt = [...(s.djurFlykt ?? []).filter(q => s.now - q.t < LIVSTID), { g, t, dx: vag.x, dy: vag.y, ...(sek ? { sek } : {}) }];
 }
 export function grupperOf(s: State, t = s.now, bara?: (x: number, y: number) => boolean): Kaningrupp[] {
   const ut: Kaningrupp[] = [];

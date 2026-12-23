@@ -106,7 +106,7 @@ export function vindMot(rikt: number, fx: number, fy: number, tx: number, ty: nu
 // ---------- kastet (steg 4.5.4.1 och 16.3.401) ----------
 // Framme siktar jägaren sikta till sikta + siktaSpann sekunder, eller siktaSett när djuret redan har sett hen. Den som är ända
 // framme sticker eller griper efter sticka sekunder. Att ta upp något tar plocka sekunder. kastFart = rutor i sekunden (i bilden)
-export const JAKTSYN = { sikta: 3, siktaSpann: 2, siktaSett: 0.25, sticka: 0.5, kastFart: 8, plocka: 3 };
+export const JAKTSYN = { sikta: 3, siktaSpann: 2, siktaSett: 0.5, sticka: 0.5, kastFart: 8, plocka: 10 };
 type P = { x: number; y: number };
 // gruppen skräms (s.djurSkramd: gruppens id och när)
 const skramd = (s: State, g: number) => !!s.djurSkramd?.some(x => x.g === g && s.now - x.t < JAKT.skramdTim * HOUR);
@@ -335,6 +335,13 @@ function angrepp(s: State, p: Person, tk: Task, sm: Smyg, m: Djur, sett: boolean
 }
 // jägarens kast så länge hen är kvar i sin jakt, annars inget
 const kastAv = (s: State, g: KartStrid): { p: Person; tk: Task; kast: Jaktkast } | undefined => { const p = byId(s, Number(g.efter!.p)), tk = p?.task, kast = tk?.kast; return p && tk && kast?.strid === g.id ? { p, tk, kast } : undefined; };
+// så långt djuret kan springa rakt åt hållet (dx, dy): till dess något är i vägen
+function springerTill(s: State, fran: P, dx: number, dy: number): P {
+  const n = Math.ceil(Math.hypot(dx, dy) / 0.25), vid = (i: number) => ({ x: fran.x + dx * i / n, y: fran.y + dy * i / n });
+  let i = 0;
+  while (i < n) { const q = vid(i + 1); if (!inMap(Math.floor(q.x), Math.floor(q.y)) || blocked(s, q.x, q.y)) break; i++; }
+  return i ? vid(i) : vid(n);
+}
 // flocken skräms och flyr bort från jägaren när kastet landar eller djuret flyr, och då får jägaren smyga sig nära igen (steg
 // 4.5.4.1). Djuret självt springer dit flocken springer
 function flockenFlyr(s: State, g: KartStrid, t: number) {
@@ -342,11 +349,11 @@ function flockenFlyr(s: State, g: KartStrid, t: number) {
   if (e.flytt) return;
   e.flytt = true;
   const ux = L > 0.01 ? (b.x - a.x) / L : 1, uy = L > 0.01 ? (b.y - a.y) / L : 0, bort = art ? art.tal.flyJakt : arFagel(id) ? FAGEL.bort : JAKT.fly; // rådjuret flyr längre (steg 6.6.2), fågeln flyger bort (steg 6.6.3)
-  b.fly = { x: b.x + ux * bort, y: b.y + uy * bort }; b.flyAndra = undefined;
+  b.fly = springerTill(s, b, ux * bort, uy * bort); b.flyAndra = undefined;
   skram(s, grupp);
   // fåglarna flyger bort från kartan, alla inom FAGEL.bort rutor (steg 6.6.3)
   if (arFagel(id)) faglarFlygerBort(s, b.x, b.y, t);
-  else { gruppFlyr(s, grupp, t, ux * bort, uy * bort); const f = s.djurFlykt?.at(-1); if (f && f.g === grupp && f.t === t) b.fly = { x: b.x + f.dx, y: b.y + f.dy }; }
+  else { gruppFlyr(s, grupp, t, ux * bort, uy * bort); const f = s.djurFlykt?.at(-1); if (f && f.g === grupp && f.t === t) b.fly = springerTill(s, b, f.dx, f.dy); }
   const k = kastAv(s, g); if (k) k.kast.till = t + JAKT.lugnSek * SEC;
 }
 // det första av varje slag som fälls står i loggen, och statistiken räknar arterna var för sig

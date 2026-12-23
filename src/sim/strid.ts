@@ -648,7 +648,7 @@ export function flyTid(st: Strid, k: Kampe) {
   const flocken = sortAv(k).flock ? st.kampar.filter(o => o.sida === k.sida && o.djur === k.djur) : [];
   return (flocken.length > 1 && flocken.filter(o => !iStrid(o)).length * 2 >= flocken.length ? STRID.flockHalv : 1) / takt;
 }
-const slarNere = (st: Strid, k: Kampe) => avsiktAv(st, k).nere || (!AVS[st.avsikt].lek && (k.st.torst ?? 0) >= STRID.ruser);
+const slarNere = (st: Strid, k: Kampe) => avsiktAv(st, k).nere || (!AVS[st.avsikt].lek && !avsiktAv(st, k).byte && (k.st.torst ?? 0) >= STRID.ruser);
 // kastar k efter m, som flyr? På jakten, när m är inom räckhåll för det hen har kvar att kasta (steg 16.3.401)
 const kastarEfter = (st: Strid, k: Kampe, m: Kampe) => !!avsiktAv(st, k).byte && m.lage === 'flykt' && !!k.skott && dist(k, m) <= (VAP[k.vapen].kast?.rack ?? 0);
 function valjMal(st: Strid, k: Kampe) {
@@ -1410,10 +1410,13 @@ function backaPlats(st: Strid, k: Kampe, m: Kampe, ser: string) {
 function avstandSteg(st: Strid, k: Kampe, m: Kampe, d: number, dt: number): boolean {
   const kv = VAP[k.vapen].kast;
   if (!kv || !k.skott || (kv.reserv && !k.reserv)) return false;
+  if (avsiktAv(st, k).byte) { // jägaren står stilla och siktar, för springer hen fram märker djuret det, och hen springer inte efter det (steg 16.3.401)
+    if (d <= kv.rack && (!kv.reserv || d >= STRID.kastMin)) { kastaMot(st, k, m); return true; }
+    return m.lage === 'flykt';
+  }
   if (kv.reserv) { // spjutet: kastas när målet är på avstånd, annars sticker man med det
     // den som väntar på fritt läge går ändå fram och sticker med spjutet, och kastar om läget blir fritt (det är avsiktligt)
     if (d < STRID.kastMin || d > kv.rack) return false;
-    if (avsiktAv(st, k).byte) { kastaMot(st, k, m); return true; } // jägaren står stilla och siktar: springer hen fram märker djuret det (steg 16.3.401)
     if (!klarKast(st, k, m)) return false;
     return kastaMot(st, k, m);
   }
@@ -1441,7 +1444,10 @@ function kastaMot(st: Strid, k: Kampe, m: Kampe, snabbt?: true): boolean {
   if (!klarKast(st, k, m)) return false;
   const kv = VAP[k.vapen].kast!;
   let mal: Kampe | undefined = m;
-  const skymd = (o: Kampe) => vanVid(st, k, o) || o.lage !== 'flykt' && varld?.ivagen?.(k, o); // en vän intill målet, eller någon i kastets väg; efter den som flyr hinner man inte vänta (steg 16.3.401)
+  // en vän intill målet, eller någon i kastets väg (steg 16.3.401): den som kastar i hast efter någon som flyr, eller ett byte som just
+  // märkt hen, hinner inte se efter om hen inte redan väntade
+  const bradska = (o: Kampe) => o.lage === 'flykt' || !!o.byte && !o.overraskad;
+  const skymd = (o: Kampe) => vanVid(st, k, o) || (k.vantar || !bradska(o)) && varld?.ivagen?.(k, o);
   if (!snabbt && skymd(m) && ((k.st.sikte ?? k.st.skicklighet) / 20) * 0.6 + k.modNu * 0.4 >= STRID.vanta) {
     mal = st.kampar.find(o => o.sida !== k.sida && iStrid(o) && dist(k, o) <= kv.rack && !skymd(o));
     if (!mal) { if (!k.vantar) { k.vantar = true; st.logg.push({ t: st.t, h: 'vantar', a: k.id, b: m.id }); } k.vant = 0.4; return false; }
