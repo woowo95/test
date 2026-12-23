@@ -618,7 +618,7 @@ const dist = (a: Kampe, b: Kampe) => Math.hypot(a.x - b.x, a.y - b.y);
 // Platsen vid målet (steg B.34): dit k kan ställa sig inom räckhåll från m utan att stå i någon annan eller i en vägg, den som är
 // närmast k. Den som redan når står bra där hen är. Finns ingen plats når k inte fram nu. Den plats hen valt behålls tills hen är
 // framme eller målet flyttat sig tydligt (mer än en kropp): en plats som är upptagen en stund betyder att vänta, inte att hoppa (steg 16.3.289).
-// Står en vän där som själv är framme vid målet och slåss är platsen hens. Då blir den inte ledig av sig själv, och när k är redo att slå
+// Står en vän där som själv är framme vid målet och slåss, eller ligger en där som fallit, är platsen hens. Då blir den inte ledig av sig själv, och när k är redo att slå
 // och alla före hen är framme väljer hen en annan, men inte förbi ännu en som slåss (steg 16.3.477)
 const PLATSER = 16;
 function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | undefined {
@@ -627,9 +627,9 @@ function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | und
   const r = Math.max(rack * 0.9, Math.min(STRID.kropp, rack)), v = 2 * Math.PI / PLATSER, i0 = Math.round(Math.atan2(k.y - m.y, k.x - m.x) / v);
   if (d <= rack) { if (k.platsV?.m === m.id) k.platsV = { m: m.id, i: (i0 + PLATSER) % PLATSER, x: m.x, y: m.y }; return k; } // platsen hen står på är nu hens
   const ute = (x: number, y: number) => x < KANT || y < KANT || x > st.w - KANT || y > st.h - KANT || iVagg(st, x, y);
-  const andra = st.kampar.filter(o => o !== k && o !== m && iStrid(o) && Math.hypot(o.x - m.x, o.y - m.y) < r + STRID.van);
+  const andra = st.kampar.filter(o => o !== k && o !== m && (iStrid(o) || o.sida === k.sida && o.lage === 'nere' && k.raddar !== o.id) && Math.hypot(o.x - m.x, o.y - m.y) < r + STRID.van); // också vännen som ligger, för över hen går man inte (fri)
   const tar = (o: Kampe, x: number, y: number) => Math.hypot(o.x - x, o.y - y) < (o.sida === k.sida ? STRID.van : STRID.kropp);
-  const upptagen = (x: number, y: number) => andra.some(o => tar(o, x, y)), framme = (o: Kampe) => o.sida === k.sida && o.mal === m.id && dist(o, m) <= VAP[o.vapen].rack;
+  const upptagen = (x: number, y: number) => andra.some(o => tar(o, x, y)), framme = (o: Kampe) => o.sida === k.sida && (o.lage === 'nere' || o.mal === m.id && dist(o, m) <= VAP[o.vapen].rack);
   const vid = (i: number) => ({ x: m.x + Math.cos(i * v) * r, y: m.y + Math.sin(i * v) * r }), pv = k.platsV;
   let ny = false; // väljer en annan plats än den hen valt
   if (pv?.m === m.id && Math.hypot(m.x - pv.x, m.y - pv.y) <= STRID.kropp) { // den valda platsen: står någon där väntar hen
@@ -852,15 +852,18 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
   // runt räknas om eller striden ändras (målet byts eller det hen går mot flyttar sig mer än en kropp): är den egna sidan stängd står
   // hen kvar, som den som backar utan väg bort, i stället för att vända till den andra sidan (steg 16.3.289)
   const v = Math.atan2(dy, dx), sida = k.runtSida ?? 1, mot = k.runtMot;
+  let vagg = false; // en vägg eller vattnet stänger ett av stegen åt sidan
   const haller = k.runtSida !== undefined && !!mot && mot.mal === k.mal && Math.hypot(mot.x - mx, mot.y - my) <= STRID.kropp;
   for (const r0 of vrid) {
     if (haller && r0 < 0) continue;
     const r = r0 * sida;
     const nx = clamp(k.x + Math.cos(v + r) * l, KANT, st.w - KANT), ny = clamp(k.y + Math.sin(v + r) * l, KANT, st.h - KANT);
     if (fri(st, k, nx, ny, fi, mx, my)) { k.x = nx; k.y = ny; if (!haller) valjSida(k, r > 0 ? 1 : -1, mx, my); return; }
+    vagg ||= stangd(st, k, nx, ny);
   }
-  // stängt åt alla håll: vägen runt dem som står i vägen, vänner som fiender (som på flykten); finns ingen står hen kvar
-  if (vrid !== VRID) return;
+  // stängt åt alla håll: vägen runt dem som står i vägen, vänner som fiender (som på flykten); finns ingen står hen kvar. På väg till sin
+  // plats vid målet väntar hen på vännerna, som flyttar sig, men inte på en vägg eller vattnet: då tar hen vägen runt (steg 16.3.477)
+  if (vrid !== VRID && !vagg) return;
   const p = vagRunt(st, k, mx, my, fi, st.kampar.filter(o => o !== k && iStrid(o) && Math.hypot(o.x - mx, o.y - my) > 0.01).map(o => ({ o, r: o.sida === k.sida ? STRID.van : STRID.kropp })));
   if (!p) return;
   const pd = Math.hypot(p[0] - k.x, p[1] - k.y), pl = Math.min(langd, pd);
