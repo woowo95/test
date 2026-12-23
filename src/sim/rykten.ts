@@ -69,6 +69,7 @@ export const RYKTE = balans('rykte', {
   pratOppna: 20, // seden Pratsamhet och Förtegenhet låses upp när så här många dåliga rykten berättats i byn
   syn: 10, // de som var närmare än så här många rutor (och vakna) såg det som hände ...
   synDimma: 0.6, // ... och så här mycket kortare i den tätaste dimman (steg 3.7.11)
+  sedVikt: 0.5, sedMin: 0.5, sedMax: 1.5, // gärningen väger gånger 1 + sedVikt × hur väl den stämmer med byns seder (−1 till 1), inom sedMin och sedMax (sedFaktor)
   sjalvSaker: 1, // den som såg det själv är så här säker ...
   offerSaker: 1, // ... och den som det hände
   delaBas: 0.06, // chansen att man berättar om ett intryck i ett samtal: delaBas + karisma / delaDiv, och mer i en berättelse
@@ -414,6 +415,14 @@ export function vittnen(s: State, p: Person, offer?: Person) {
   const syn = RYKTE.syn * (1 - RYKTE.synDimma * vaderNu(s).dimma);
   return living(s).filter(q => q !== p && (q === offer || (vaken(q) && Math.hypot(q.x - p.x, q.y - p.y) < syn)));
 }
+// hur stor en gärning är efter byns seder (steg 16.3.350): riktningen i varje sed i intryckets rad (kolumnen sed, tecknet) gånger
+// byns värde i seden, som ett snitt över sederna i raden. Ett intryck utan sed väger alltid lika mycket
+export function sedFaktor(s: State, k: IntryckTyp) {
+  const d = INTRYCK[k].sed, L = d ? Object.keys(d) as Sed[] : [];
+  if (!L.length) return 1;
+  const stammer = L.reduce((a, x) => a + Math.sign(d![x]!) * (s.seder.v[x] ?? 0), 0) / L.length;
+  return clamp(1 + RYKTE.sedVikt * stammer, RYKTE.sedMin, RYKTE.sedMax);
+}
 // p gjorde händelsen h mot offer (eller med saken sak): de som såg det får intrycket. Den det gällde har redan fått sin ändring
 // i relationen (utanOp), och en rival eller den med låg empati blir avundsjuk på en prestation. ganger = vikten gånger så mycket
 // kroken för ämbetena (steg 15.4.9, styre.ts): det som händer kan också gälla en ministers fält
@@ -426,7 +435,8 @@ export function handelse(s: State, p: Person, h: HandelseTyp, offer?: Person, sa
   count(s, 'rykte_' + h);
   // en egen bedrift (steg 10.6.1): den största av de senaste blir kvar, och stoltheten över den ger lust att resa en runsten (skrift.ts)
   if (d.bedrift && (!p.bedrift || d.vikt >= HANDELSER[p.bedrift.h].vikt || s.now - p.bedrift.t > RYKTE.bedriftDygn * DAY)) p.bedrift = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}) };
-  for (const q of bara ? [bara] : vittnen(s, p, offer)) intryck(s, q, p, d.i, d.vikt * ganger, q === offer ? RYKTE.offerSaker : RYKTE.sjalvSaker, { ...b }, undefined, 0, q === offer, !!d.prestation);
+  const v = d.vikt * ganger * sedFaktor(s, d.i);
+  for (const q of bara ? [bara] : vittnen(s, p, offer)) intryck(s, q, p, d.i, v, q === offer ? RYKTE.offerSaker : RYKTE.sjalvSaker, { ...b }, undefined, 0, q === offer, !!d.prestation);
   if (offer && d.i === 'valdsam') budTillfalle(s, 'skadad', offer, p); // hämnd är en plikt (budet, steg 8.6.6)
 }
 

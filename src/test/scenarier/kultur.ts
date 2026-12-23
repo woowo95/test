@@ -4005,6 +4005,51 @@ SCENARIER.barnminne = {
   },
 };
 
+SCENARIER.gärningssed = {
+  text: 'Steg 16.3.350: en gärning väger efter byns seder. Samma by, samma frö och samma gärning, bara sederna skiljer. Ett slagsmål på kartan ger ett starkare intryck av vinnaren i en by åt Fejd än i en åt Förlikning, och att hjälpa någon som höll på att dö ger ett starkare intryck i en by med Sammanhållning. Våldet pekar åt andra hållet och väger tyngre åt Förlikning, två seder i en rad vägs som ett snitt, faktorn går aldrig utanför 0,5 till 1,5, och en gärning utan sed väger lika mycket överallt',
+  kor: () => {
+    type Seder = Partial<Record<SIM.Sed, number>>;
+    const by = (v: Seder) => {
+      const s = createState(21, START); klockan(s, 12); Object.assign(s.seder.v, v);
+      const ps = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen); for (const q of ps) q.intryck = undefined;
+      return { s, a: ps[0], b: ps[1], c: ps[2] };
+    };
+    // ett riktigt slagsmål tills det är slut: intrycket den som förlorade får av vinnaren
+    const slass = (v: Seder) => {
+      const { s, a, b } = by(v);
+      for (const x of [a, b]) { x.pot.mod = 16; x.pot.aggression = 16; }
+      b.x = a.x + 1.2; b.y = a.y;
+      const st = SIM.kartStridBorja(s, 'slagsmal', [[a], [b]], 'för att pröva').st;
+      for (let i = 0; i < 2 * SIM.STRID.maxTid / SIM.STRID.kortSteg && s.kartStrider?.length; i++) SIM.step(s, SIM.nastaSteg(s));
+      const vinner = st.slut?.vinnare ?? -1; if (vinner < 0) return { vem: undefined, v: 0 };
+      const [x, y] = vinner ? [b, a] : [a, b];
+      return { vem: x.name, v: SIM.intryckOm(y, x.id, 'stark')?.v ?? 0 };
+    };
+    // c gör gärningen h mot b, och a ser den: a:s intryck av c, och byns samlade ord om c
+    const gor = (h: SIM.HandelseTyp, v: Seder) => {
+      const { s, a, b, c } = by(v);
+      SIM.handelse(s, c, h, b, 'mat', a);
+      return { v: SIM.intryckOm(a, c.id, SIM.HANDELSER[h].i)?.v ?? 0, rykte: SIM.anseende(s, c.id).a, op: SIM.getRel(s, a, c).op };
+    };
+    const fejd = slass({ fejd: 0.8 }), forlik = slass({ fejd: -0.8 });
+    const samman = gor('hjalp', { gemenskap: 0.8 }), utan = gor('hjalp', { gemenskap: 0 }), sjalv = gor('hjalp', { gemenskap: -0.8 });
+    const drapF = gor('drap', { fejd: 1, krig: 1 }).v, drapL = gor('drap', { fejd: -1, krig: -1 }).v;
+    const bjornBada = gor('bjorndodare', { fejd: 1, krig: 1 }).v, bjornEn = gor('bjorndodare', { fejd: 1, krig: 0 }).v, bjornMot = gor('bjorndodare', { fejd: 1, krig: -1 }).v, bjornNoll = gor('bjorndodare', { fejd: 0, krig: 0 }).v;
+    const fullt = Object.fromEntries(SIM.SED_LIST.map(k => [k, 1])) as Seder, tomt = Object.fromEntries(SIM.SED_LIST.map(k => [k, -1])) as Seder, alla = Object.keys(SIM.INTRYCK) as SIM.IntryckTyp[];
+    const fak = [fullt, tomt].flatMap(v => { const { s } = by(v); return alla.map(k => ({ k, f: SIM.sedFaktor(s, k) })); });
+    const utanSed = [fullt, tomt].map(v => gor('stold', v).v), f = (x: number) => x.toFixed(3), lika = (x: number, y: number) => Math.abs(x - y) < 1e-9;
+    return [
+      [`samma slagsmål, vunnet av samma person (${fejd.vem} och ${forlik.vem}), ger ett starkare intryck i byn åt Fejd (${f(fejd.v)}) än i byn åt Förlikning (${f(forlik.v)})`, !!fejd.vem && fejd.vem === forlik.vem && forlik.v > 0 && lika(fejd.v / forlik.v, 1.4 / 0.6)],
+      [`samma hjälp ger ett starkare intryck i en by med Sammanhållning (${f(samman.v)}) än i en utan (${f(utan.v)}), och ett svagare i en by åt Självförsörjning (${f(sjalv.v)})`, samman.v > utan.v && utan.v > sjalv.v && sjalv.v > 0 && lika(utan.v, SIM.HANDELSER.hjalp.vikt)],
+      [`och byn håller den som hjälper högre (anseendet ${f(samman.rykte)} mot ${f(utan.rykte)}) och tycker bättre om hen (${f(samman.op)} mot ${f(utan.op)})`, samman.rykte > utan.rykte && samman.op > utan.op],
+      [`ett dråp går emot Fejd och Krig och väger tyngre i en by åt Förlikning och Fred (${f(drapL)} mot ${f(drapF)})`, drapL > drapF && drapF > 0],
+      [`två seder i raden vägs som ett snitt: björndödaren får ${f(bjornBada)} med båda, ${f(bjornEn)} med den ena och ${f(bjornMot)} när de drar åt var sitt håll`, bjornBada > bjornEn && bjornEn > bjornMot && lika(bjornMot, bjornNoll)],
+      [`faktorn är mellan 0,5 och 1,5 för alla intryck (${f(Math.min(...fak.map(x => x.f)))} till ${f(Math.max(...fak.map(x => x.f)))}), och 1 för dem utan sed`, fak.every(x => x.f >= 0.5 && x.f <= 1.5 && (!!SIM.INTRYCK[x.k].sed || x.f === 1))],
+      [`en stöld väger lika mycket vilka seder byn än har (${utanSed.map(f).join(' och ')})`, utanSed.every(x => lika(x, SIM.HANDELSER.stold.vikt))],
+    ];
+  },
+};
+
 SCENARIER.vinterpals = {
   text: 'Vit vinterpäls (steg 10.7.22): en hare som slaktas under istiden ger ett vitt harskinn i stället för ett vanligt. Det syr kläder som är lite varmare, så kylan väljer det. I snön syns den som har vit rock och mössa mindre för bytet på jakten och för vargarna; på bar mark ingen skillnad',
   kor: () => {
