@@ -596,7 +596,7 @@ function krypa(st: Strid, k: Kampe, dt: number) {
   k.kryper! += Math.hypot(k.x - x0, k.y - y0);
 }
 // den som kan slåss: står kvar i striden
-const iStrid = (k: Kampe) => k.lage === 'strid';
+export const iStrid = (k: Kampe) => k.lage === 'strid';
 const dist = (a: Kampe, b: Kampe) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Platsen vid målet (steg B.34): dit k kan ställa sig inom räckhåll från m utan att stå i någon annan eller i en vägg, den som är

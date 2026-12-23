@@ -6,7 +6,7 @@ import { husIMening } from './ord';
 // Ur den långa kodkartan (steg 16.1.47):
 // Flocken själv står i rovare.ts.
 import { MIN, Person, SEC, State, W } from './typer';
-import type { Avsikt, Spel } from './strid';
+import { iStrid, type Avsikt, type Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
 import { alive, byId, count, isKin, living, log } from './folk';
@@ -177,7 +177,7 @@ export function svarTrohet(s: State, f: Rovarflock, p: Person) {
 export const overtygelse = (s: State, f: Rovarflock, p: Person) => f.skal !== 'heligt' ? 0 : RADER.overtygelse * andlighet(s, p) / 100 * (p.troStyrka ?? 0) / 100;
 // saker i farten (steg 8.8.3 och 16.3.379): den som flyr med tomma händer griper en sak hen passerar, den mest värda av det som ligger framme, om ingen
 // som står emot är nära saken: någon vaken som är kämpe eller med i en strid. Den som sover, gömmer sig eller ligger skadad hindrar inget
-const hindrar = (s: State, q: Person) => alive(q) && vaken(q) && (forsvarar(q) || !!kartStridAv(s, q)?.st.kampar.some(k => k.pid === q.id && k.lage === 'strid'));
+const hindrar = (s: State, q: Person) => alive(q) && vaken(q) && (forsvarar(q) || !!kartStridAv(s, q)?.st.kampar.some(k => k.pid === q.id && iStrid(k)));
 export function iFarten(s: State, f: Rovarflock, r: Person, dtSec: number) {
   const g = r.gast!;
   if (g.grep || g.bar || !chance(s, RADER.ifarten, dtSec, 'rovare')) return;
