@@ -7522,7 +7522,9 @@ SCENARIER.fiskart = {
       const mark = Object.fromEntries(slag.map(k => [k, SIM.stacksOf(s).filter(a => a.k === k && Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y) < 5 && (a.ag?.[p.id] ?? 0) === a.n).reduce((a, q) => a + q.n, 0)]));
       // turen är slut: hen bär hem fisken själv
       tk.until = s.now; const gick = p.task === tk; let hemma = 0;
-      for (let i = 0; i < 2000 && p.task === tk; i++) { const fore = SIM.amountOf(s, slag[0]); SIM.step(s, 10); if (p.task !== tk) hemma = SIM.amountOf(s, slag[0]) - fore; }
+      // det som ligger i byn, i lagret eller på marken intill när lagret är fullt, men inte det som blev kvar vid stranden
+      const iByn = () => SIM.stacksOf(s).filter(a => a.k === slag[0] && Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y) >= 5).reduce((n, a) => n + a.n, 0);
+      for (let i = 0; i < 2000 && p.task === tk; i++) { const fore = iByn(); SIM.step(s, 10); if (p.task !== tk) hemma = iByn() - fore; }
       return { fangade: n(), forsok, slitit, borda, carry, raknat, mark, gick, hemma };
     };
     const tre = (k: string) => fiska([k, k, k]);
@@ -7538,7 +7540,7 @@ SCENARIER.fiskart = {
     }
     const rader = ([['abborre', a, FISKAR.abborre.slit], ['gadda', g, FISKAR.gadda.slit], ['testfisk', ny, 3]] as const).flatMap(([k, r, slit]) => [
       [`${k}: tre fångade ligger som hela fiskar i bördan (${JSON.stringify(r.borda)}) och räknas (fisk_${k} ${r.raknat[k]})`, r.fangade === 3 && r.borda[k] === 3 && r.carry === 0 && r.raknat[k] === 3],
-      [`${k}: fiskaren bär själv hem dem till förrådet (${r.hemma})`, r.gick && r.hemma === 3],
+      [`${k}: fiskaren bär själv hem dem till byn, i lagret eller på marken intill när det är fullt (${r.hemma})`, r.gick && r.hemma === 3],
       [`${k}: spjutet slits ${slit} per fisk och 1 för de andra försöken (${r.slitit} på ${r.forsok} försök)`, r.slitit === r.forsok - 3 + 3 * slit],
     ] as [string, boolean][]);
     const tva = (r: typeof a, i: string, m: string): [string, boolean] => [`tre arter: ${i} och sik först, sedan ${m}. Hen bär ${JSON.stringify(r.borda)}, och på stranden ligger ${r.mark[m]} ${m} som är hens`, r.fangade === 3 && r.borda[i] === 1 && r.borda.sik === 1 && !r.borda[m] && r.mark[m] === 1 && r.raknat[i] === 1 && r.raknat[m] === 1];
