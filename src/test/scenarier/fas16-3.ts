@@ -7271,6 +7271,7 @@ SCENARIER.gastfigur = {
     const [v] = vuxna(s), rov = SIM.rovarna(s, rovarGang(s, 2, { x: v.x + 3, y: v.y }));
     SIM.geUpp(s, rov[0]);
     const fange = SIM.gasterNu(s, 'fange')[0];
+    delete fange.gast!.spar; // gänget ställdes här direkt, utan att gå hit från kanten
     const ny = (sort: SIM.GastSort, namn: string) => { const p = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn, sex: 'k', fodd: s.now - 30 * SIM.DAY, rad: { sort, fas: 'kommer', hemRad: rad }, x: v.x, y: v.y, nyckel: 7000 + namn.length }); s.people.push(p); return p; };
     const besok = ny('besok', 'Besa');
     setByn(s);
@@ -7282,8 +7283,8 @@ SCENARIER.gastfigur = {
     // följet syns där det går, också mellan slagen, och sitter sedan i lägret
     const pa = (t: number) => folje.map(p => gaster(t).find(g => g.id === p.id)!).map(g => Math.hypot(g.x - h.lager!.x, g.y - h.lager!.y));
     const t1 = h.fran.t + 60 * SIM.SEC, n1 = pa(t1), n2 = pa(t1 + 1000);
-    h.fas = 'handlar'; h.gar = s.now + 10 * SIM.HOUR; h.affar = undefined; h.ko = []; SIM.handelSteg(s, 2); nyBild();
-    ut.push([`följet närmar sig lägret i bilden mellan två slag, och sitter där när ledaren handlar (${i(folje[0])?.gor})`, n1.every((d, j) => n2[j] < d) && pa(s.now).every(d => d < 2) && folje.every(vid)]);
+    h.fas = 'handlar'; h.gar = s.now + 10 * SIM.HOUR; h.affar = undefined; h.ko = []; SIM.step(s, BEAT); nyBild();
+    ut.push([`följet närmar sig lägret i bilden mellan två slag, och sitter där när ledaren handlar (${i(folje[0])?.gor})`, n1.every((d, j) => n2[j] < d) && pa(s.now).every(d => d < 2) && folje.every(vid) && folje.every(p => i(p)!.gor === SIM.ACTS.gastLager.namn)]);
     // varje sort har en rad, och varje levande gäst på kartan finns i listan
     for (const sort of Object.keys(SIM.GASTSORTER) as SIM.GastSort[]) if (!SIM.gasterNu(s, sort).length) ny(sort, `Ny${sort}`);
     const levande = s.people.filter(p => p.gast && p.died === undefined && p.left === undefined), l = lista();
