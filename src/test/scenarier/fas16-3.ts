@@ -13217,3 +13217,71 @@ SCENARIER.satsikvar = {
     return ut;
   },
 };
+
+// Steg 16.3.451: mötet med ledaren är ett samtal som de andra (gastMote i sim/gastvardag.ts, framlingSteg i sim/liv.ts)
+SCENARIER.framlingprat = {
+  text: 'Främlingen och sändebudet som talar med ledaren har pratbubbla (16.3.451): de samtalar när gästen kommer fram och sedan medan mötet varar, båda har en bubbla, rutan säger vem de pratar med och relationen mellan dem har fått samtal. När beslutet är fattat är bubblan borta. Sover ledaren eller har hen gått undan syns ingen bubbla förrän de hör varandra igen. I en by utan ledare talar främlingen med den vuxna som står närmast. Byn blir densamma med och utan bildens händelser',
+  kor: () => {
+    utanWebblasare();
+    const ut: [string, boolean][] = [], bas = utanFarder(SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length))), k = SIM.klanerOf(bas).find(q => q.rad !== undefined && q.inst > SIM.KLAN.handelMin)!;
+    klockan(bas, 12); setFood(bas, 5000);
+    const talar = (s: SIM.State, p: SIM.Person, act: SIM.Act = 'samtal') => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + 3 * HOUR, carry: 0, why: '' } as SIM.Task; };
+    const glomda = () => addTalks([], performance.now() + 1e6, ui.nu); // samtalets färg är en sak för datorns tid, som scenariot inte väntar på
+    // gästen går den sista biten till den som ska ta emot hen; alla andra vuxna står långt bort, utom den som är vid
+    const GASTER: Record<string, (s: SIM.State) => SIM.Person> = {
+      främlingen: s => SIM.framling(s, { ja: true }, k.rad)!,
+      sändebudet: s => SIM.sandebud(s, k.rad!, 'besked')!,
+    };
+    const mote = (sort: string, ledare: boolean) => {
+      const s = SIM.cloneState(bas), v = vuxna(s), l = v[0]!; setByn(s); ui.nu = s.now; glomda();
+      (s.styre ??= {} as NonNullable<typeof s.styre>).ledare = ledare ? l.id : undefined;
+      const e = ledare ? { x: l.x, y: l.y } : { x: SIM.eldPlats(s).x + 1, y: SIM.eldPlats(s).y + 1.5 }, pl = SIM.freeNear(s, e.x, e.y); l.x = pl.x; l.y = pl.y; talar(s, l);
+      const g = GASTER[sort]!(s); g.x = l.x; g.y = l.y + 4;
+      return { s, l, g, namn: g.name };
+    };
+    // ett slag i taget, med händelserna till bilden som i spelet
+    const kor1 = (m: { s: SIM.State }, till: () => boolean, max: number, varje?: () => void) => { let i = 0; for (; i < max && !till(); i++) { const ev: SIM.TalkEvent[] = []; varje?.(); SIM.step(m.s, SIM.BEAT, ev); ui.nu = m.s.now; addTalks(ev, performance.now(), ui.nu); } return i; };
+    const var_ = (p: SIM.Person) => ({ x: p.x, y: p.y }), rad = (p: SIM.Person) => folkPa(Math.floor(p.x), Math.floor(p.y), var_), ord = Object.values(PRATORD);
+    const medVem = (p: SIM.Person, q: SIM.Person) => ord.some(o => rad(p).includes(`${o} ${q.name}`));
+    const samtalen = (s: SIM.State, a: SIM.Person, b: SIM.Person) => s.rels[SIM.relKey(a.id, b.id)]?.talks ?? 0;
+    const stilla = (m: { s: SIM.State; l: SIM.Person }, act: SIM.Act = 'samtal') => { const x = m.l.x, y = m.l.y; return () => { m.l.x = x; m.l.y = y; m.l.rest = m.l.hunger = m.l.torst = 1; if (m.l.task?.act !== act || m.l.task.phase !== 'do' || m.l.task.med !== undefined) talar(m.s, m.l, act); m.l.task!.until = m.s.now + 3 * HOUR; }; };
+    const pratar = (g: SIM.Person) => g.gast?.fas === 'pratar';
+    for (const sort of Object.keys(GASTER)) {
+      const m = mote(sort, true), { s, l, g } = m, fore = samtalen(s, g, l), kvar = stilla(m);
+      ut.push([`${sort} som är på väg har ingen bubbla`, !pratNu(g) && !pratNu(l)]);
+      kor1(m, () => pratar(g), 400, kvar);
+      const a = pratNu(g), b = pratNu(l);
+      ut.push([`när ${sort} kommer fram har båda en bubbla (${a?.med.name} och ${b?.med.name}, ${a?.kind})`, pratar(g) && a?.med === l && b?.med === g && a.kind === b.kind]);
+      ut.push([`och rutan säger vem de pratar med: ${rad(g)}`, medVem(g, l) && medVem(l, g)]);
+      const n1 = samtalen(s, g, l); kor1(m, () => !pratar(g), 60 * 20 / SIM.BEAT, kvar);
+      const n2 = samtalen(s, g, l); // tjugo minuter till
+      ut.push([`mötet är ${n1 - fore} samtal vid ankomsten och ${n2 - fore} efter tjugo minuter, i takten för gästernas samtal`, n1 === fore + 1 && n2 - n1 > 8 && n2 - n1 < 36]);
+      // ledaren somnar, och går sedan undan
+      for (const [vad, gor] of [['sover', () => stilla(m, 'sova')], ['har gått undan', () => { const x = l.x, y = l.y, f = SIM.freeNear(s, x, y + 12), st = stilla(m); return () => { st(); l.x = f.x; l.y = f.y; }; }]] as const) {
+        const x = l.x, y = l.y, gor1 = gor(); glomda(); kor1(m, () => false, 30 / SIM.BEAT, gor1); glomda();
+        const n = samtalen(s, g, l); let syns = 0; kor1(m, () => false, 180 / SIM.BEAT, () => { if (pratNu(g) || pratNu(l)?.med === g) syns++; gor1(); });
+        const tyst = samtalen(s, g, l) === n && !syns; l.x = x; l.y = y; talar(s, l);
+        const i = kor1(m, () => samtalen(s, g, l) > n, 60 * 10 / SIM.BEAT, kvar);
+        ut.push([`när ledaren ${vad} syns ingen bubbla (${syns} gånger på tre minuter), och sedan talar de igen (efter ${Math.round(i * SIM.BEAT)} s)`, pratar(g) && tyst && pratNu(g)?.med === l && pratNu(l)?.med === g]);
+      }
+      const gid = g.id; kor1(m, () => !pratar(g), 60 * 60 / SIM.BEAT, kvar);
+      const slut = !pratar(g); kor1(m, () => false, (SIM.PRATAR_SEK + 5) / SIM.BEAT, kvar); glomda();
+      ut.push([`när mötet är slut är bubblan borta (${g.gast ? 'går hem' : 'bybo'})`, slut && (g.gast ? g.gast.fas === 'gar' : g.id !== gid) && pratNu(l)?.med !== g && l.prat?.m !== undefined && pratNu(g)?.med !== l]);
+    }
+    // utan ledare: den vuxna som står närmast och hör gästen
+    {
+      const m = mote('främlingen', false), { s, l, g } = m, [, nara, borta] = vuxna(s) as SIM.Person[];
+      ut.push(['byn har ingen ledare', !SIM.ledarenNu(s)]);
+      kor1(m, () => pratar(g), 2000, () => { for (const [i, q] of [l, nara!, borta!].entries()) { q.x = g.x + [2.5, 1, 3][i]!; q.y = g.y; talar(s, q); } });
+      ut.push([`främlingen talar med den vuxna som står närmast (${pratNu(g)?.med.name}, närmast står ${nara!.name})`, pratar(g) && pratNu(g)?.med === nara && pratNu(nara!)?.med === g && g.gast!.prat === undefined]);
+    }
+    // bildens händelser ändrar inget i byn
+    const { s, g } = mote('sändebudet', true), utan = SIM.cloneState(s), med = SIM.cloneState(s), lista: SIM.TalkEvent[] = [];
+    for (let i = 0; i < 50 * 60 / SIM.BEAT; i++) { SIM.step(utan, SIM.BEAT); SIM.step(med, SIM.BEAT, lista); }
+    ut.push([`byn blir densamma med och utan händelserna (${lista.filter(x => x.a === g.id).length} av sändebudet)`, lista.some(x => x.a === g.id) && SIM.serialize(utan) === SIM.serialize(med)]);
+    // regeln gäller varje sort som kommer för att tala (efter i GASTSORTER)
+    const kod = readFileSync(new URL('../../sim/gastvardag.ts', import.meta.url), 'utf8'), fn = kod.slice(kod.indexOf('export function gastMote'), kod.indexOf('// det gästen har kvar att byta'));
+    ut.push(['mötet nämner ingen sort vid namn', !!fn && !Object.keys(SIM.GASTSORTER).some(x => fn.includes(`'${x}'`))]);
+    return ut;
+  },
+};

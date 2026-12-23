@@ -440,9 +440,9 @@ export function relKopia(r: Rel, byt = false): Rel {
   if (byt && q.minns?.fortal) q.minns.fortal = [q.minns.fortal[1], q.minns.fortal[0]];
   return q;
 }
-// p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med
+// p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med, också den som är hens partner
 export function relByterId(s: State, fran: number, p: Person) {
-  for (const q of s.people) { const k = relKey(fran, q.id), r = s.rels[k]; if (r && q !== p) { delete s.rels[k]; s.rels[relKey(p.id, q.id)] = relKopia(r, (fran < q.id) !== (p.id < q.id)); } }
+  for (const q of s.people) { if (q.partner === fran) q.partner = p.id; const k = relKey(fran, q.id), r = s.rels[k]; if (r && q !== p) { delete s.rels[k]; s.rels[relKey(p.id, q.id)] = relKopia(r, (fran < q.id) !== (p.id < q.id)); } }
 }
 // p är förälder till c, och p:s barn bland alla i byn (också döda och bortflyttade)
 export const isParent = (p: Person, c: Person) => c.mother === p.id || c.father === p.id;

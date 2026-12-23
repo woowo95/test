@@ -27,7 +27,7 @@ import { framOppen } from './framtradande';
 import { festNu } from './kultlatt';
 import { byId } from './folk';
 import { ACTS } from './handlingar';
-import { KROPP, ageOf, count, log } from './folk';
+import { ALDER, KROPP, ageOf, count, living, log } from './folk';
 import { kartStridAv } from './kartstrid';
 import { ata, naringSjunker } from './naring';
 import { TORST, gastSackKrok, torstSteg } from './torst';
@@ -242,6 +242,14 @@ function gastSamtalar(s: State, p: Person, q: () => Person | undefined, dtSec: n
 export function gastSallskap(s: State, p: Person, dtSec: number, events?: TalkEvent[]) {
   if (!kanPrata(s, p)) return;
   gastSamtalar(s, p, () => { const v = ledigaNara(s, p, p, SAMTAL.radie).filter(q => horHar(s, p, q)); return v[Math.floor(rnd(s, 'samtal', p) * v.length)]; }, dtSec, events);
+}
+// mötet (steg 16.3.451): gästen som kommit för att tala med byn (efter i GASTSORTER, framlingSteg i liv.ts) samtalar med mott, den som tar
+// emot hen, så länge mott kan prata och hör hen, som i alla samtal. Saknas mott talar gästen med den vuxna som står närmast av dem
+// som kan prata och hör hen. Gästen själv gör inget annat än att tala. nu: samtalet när hen kommer fram, annars i takten ovan
+export function gastMote(s: State, p: Person, mott: Person | undefined, dtSec: number, events?: TalkEvent[], nu = false) {
+  const hor = (q: Person) => kanPrata(s, q) && horHar(s, p, q), bort = (q: Person) => Math.hypot(q.x - p.x, q.y - p.y);
+  gastSamtalar(s, p, () => mott ? hor(mott) ? mott : undefined
+    : living(s).filter(q => ageOf(q, s.now) >= ALDER.vuxen && hor(q)).reduce<Person | undefined>((a, q) => a && bort(a) <= bort(q) ? a : q, undefined), nu ? GASTVARD.pratSek : dtSec, events);
 }
 // det gästen har kvar att byta (0–1): varorna, silvret bland dem (steg 16.3.121), mot det hen kan bära
 const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) / 10);
