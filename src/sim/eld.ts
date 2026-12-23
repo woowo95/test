@@ -232,7 +232,10 @@ export interface Wish { v: number; why: string }
 // från dem vid elden. Alla eldar är lika, och den första är inte särskild
 // elden p hör till: den vars sovplatser p ligger närmast (brasor.ts räknar folk för eldarna efter den första)
 export const hemEld = (s: State, p: Person) => (s.eldar?.length && s.eldar.find(f => f.folk?.includes(p.id))) || s.fire;
-// p sitter vid elden f eller är på väg dit
+// p:s uppgift gäller elden f (tillEld i handlingar.ts): hen är på väg till den också medan hen hämtar veden eller tändmaterialet
+// längre bort, och använder den (steg 16.3.489)
+const arendeTill = (s: State, p: Person, f: Fire) => !!p.task && !!ACTS[p.task.act].tillEld && eldById(s, p.task.ref) === f;
+// p sitter vid elden f eller är på väg att sätta sig där: hens mål ligger vid elden
 export function sitterVid(s: State, p: Person, f: Fire) {
   const e = eldXY(s, f), x = e.x + 0.5, y = e.y + 0.5, t = p.task;
   return Math.hypot(p.x - x, p.y - y) <= ELD.vidR || !!t && t.phase !== 'back' && Math.hypot(t.tx - x, t.ty - y) <= ELD.vidR;
@@ -252,7 +255,7 @@ export const nagonGlod = (s: State) => eldarOf(s).some(f => f.lit || emberOn(s, 
 // elden f brinner eller glöder inte, och går varken att tända med tänddonet eller med en brand från en annan eld (kanTanda) för att
 // tändmaterialet, tänddonet eller stenarna till dess ring fattas
 export const tinderNeeded = (s: State, f = s.fire) => !f.lit && !emberOn(s, f) && !kanTanda(s, undefined, f) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s, f));
-// p:s egen önskan om ved på elden f; vc = hur mycket byn fryser 0–1. vid = p sitter vid elden eller är på väg dit
+// p:s egen önskan om ved på elden f; vc = hur mycket byn fryser 0–1. vid = p sitter vid elden eller är på väg att sätta sig där
 // det som är detsamma för alla (dagsljuset, kylan, sederna, har byn haft eld), räknat en gång per steg (steg 12.1.104)
 const eldLage = (s: State) => ({ light: isLight(s.now), cold: coldOf(temperature(s)), aldrig: !eldarOf(s).some(e => e.lightings) });
 function fireWish(s: State, p: Person, vc: number, f: Fire, vid: boolean, l = eldLage(s)): Wish {
@@ -532,8 +535,10 @@ export function vidEld(s: State, f: Fire, dx: number, dy: number) {
 const tandPlats = (s: State, f: Fire, p: Person) => vidEld(s, f, (rnd(s, 'eld', p) - 0.5) * 1.2, 1.3);
 // hur mycket byn fryser, 0–1 (en del av var och ens önskan om ved, fireWish)
 const byFryser = (ppl: Person[]) => ppl.reduce((a, p) => a + clamp(ELD.byFryser - p.warm, 0, ELD.byFryser) / ELD.byFryser, 0) / (ppl.length || 1);
-// de eldar p hör till: den p sitter vid eller är på väg till, och hemelden
-export const eldarFor = (s: State, p: Person) => { const hem = hemEld(s, p); return eldarOf(s).filter(f => f === hem || sitterVid(s, p, f)); };
+// p använder elden f: hemelden, den p sitter vid eller är på väg till, och den hens uppgift gäller
+const brukar = (s: State, p: Person, f: Fire, hem = hemEld(s, p)) => f === hem || sitterVid(s, p, f) || arendeTill(s, p, f);
+// de eldar p hör till
+export const eldarFor = (s: State, p: Person) => { const hem = hemEld(s, p); return eldarOf(s).filter(f => brukar(s, p, f, hem)); };
 // elden brinner, och den största önskan om ved på varje eld räknas (fliken Elden, tändningen i valet). Vem som lägger på ved
 // och tänder väljs i valet av aktivitet som sätt att bli varm (eldaVal och tandaVal, raderna elda och tanda i VARMA, varme.ts)
 export function stepFire(s: State, dtSec: number, ppl: Person[]) {
@@ -548,10 +553,11 @@ export function stepFire(s: State, dtSec: number, ppl: Person[]) {
     for (const f of alla) { const w = egenOnskan(s, p, f, vc, l); if (w.v > (f.want ?? 0)) { f.want = w.v; f.wantBy = p.id; f.wantWhy = w.why; } }
   }
 }
-// p:s egen önskan om ved på elden f just nu: den största av det hen vill ha på en eld hen hör till eller sitter vid (fireWish) och det
+// p:s egen önskan om ved på elden f just nu: den största av det hen vill ha på en eld hen använder (brukar, fireWish) och det
 // arbetet behöver som hen gör vid elden, eller tänder den och lägger på ved för (ELDARBETEN): elden ska brinna arbetet ut
 function egenOnskan(s: State, p: Person, f: Fire, vc: number, l?: ReturnType<typeof eldLage>): Wish {
-  const vid = sitterVid(s, p, f), w: Wish = vid || f === hemEld(s, p) ? fireWish(s, p, vc, f, vid, l) : { v: 0, why: '' };
+  // den trivsamma elden vill den ha som sitter där eller ska sätta sig där, inte den som bara har ett ärende till den
+  const w: Wish = brukar(s, p, f) ? fireWish(s, p, vc, f, sitterVid(s, p, f), l) : { v: 0, why: '' };
   const ea = p.task && (p.task.eldFor ?? p.task.act);
   if (!ea || ELDARBETEN[ea]?.eld(s, p) !== f) return w;
   const v = arbeteBransle(s, p, ea, f);
