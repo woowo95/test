@@ -306,7 +306,7 @@ SCENARIER.flyttskal = {
     for (let i = 0; i < 500 && !t.s.stat?.utvandrade; i++) { regulate(t.s, 3600); t.s.now += HOUR; }
     const gick = t.s.people.find(q => q.left !== undefined && q.flyttSkal), rad2 = t.s.hist!.kronika.find(k => k[2] === 'k_flytt')?.[1] ?? '';
     const st = ny(); st.s.styre = { historia: [], ledare: st.arg.id } as never; SIM.flyttaUt(st.s, st.arg); SIM.slutarStyre(st.s, 'lämnade byn');
-    const slut = st.s.hist!.kronika.find(k => k[2] === 'ledare')?.[1] ?? '';
+    const slut = st.s.hist!.kronika.find(k => k[2] === 'k_ledareFlyttade')?.[1] ?? '';
     return [
       [`den som mår sämst går oftare (${vArg.toFixed(2)} mot ${v0.toFixed(2)})`, vArg > v0],
       [`den med vänner och barn i byn går mer sällan (${vBand.toFixed(2)})`, vBand < v0 * 0.6],
@@ -652,7 +652,7 @@ SCENARIER.forlatelse = {
       SIM.forlatSvar(x.t, x.p, x.q, a);
       if (!x.p.angr) { jaX = x; op2 = getRel(x.t, x.p, x.q).op; v2 = x.w.intryck?.find(e => e.om === x.p.id)?.v ?? 0; silverQ = SIM.ownsAmount(x.t, x.q, 'silver'); }
     }
-    const kron = jaX?.t.hist?.kronika?.some(r => /förlät/.test(r[1])) ?? false;
+    const kron = jaX?.t.hist?.kronika?.some(r => r[2] === 'k_forlat') ?? false;
     const plogg = jaX?.p.hand?.some(r => /förlåten/.test(r[2])) ?? false;
     // ett nej
     let nejX: ReturnType<typeof by> | undefined, silverNej = -1;
@@ -3443,7 +3443,7 @@ SCENARIER.fulspel = {
     getRel(x!.t, mot, x!.l).op = 60;
     SIM.beratta(x!.t, x!.a, mot, e!, getRel(x!.t, x!.a, mot));
     const logn = !!SIM.intryckOm(mot, x!.a.id, 'logn'), frak = x!.t.styre?.frak;
-    const kron = x!.t.hist?.kronika?.some(r => r[1] === `${x!.a.name} spred lögner om ${x!.l.name} och blev avslöjad.`) ?? false;
+    const kron = x!.t.hist?.kronika?.some(r => r[2] === 'k_fulspel' && r[1].includes(x!.a.name) && r[1].includes(x!.l.name)) ?? false;
     const not = (x!.t.notiser?.lista ?? []).some(n => n.rader.some(r => /spred lögner om/.test(r)));
     // den som ertappar är inte lojal: fraktionen står kvar
     const z = forstaLogn(800);

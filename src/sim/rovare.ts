@@ -8,7 +8,6 @@ import { KLOCKA, SLAGHINDER, kanNa } from './klocka';
 import { blodas } from './blod';
 import { isParent, ALDER, ageOf, alive, byId, count, isSick, living, log, makeName, stat } from './folk';
 import { halsa, horsel, kanGa, vuxenKan } from './halsa';
-import { kronika } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
 import { Klan, kandIgen, klanById, klanerOf } from './klaner';
 import { klanHandelse } from './byrel';
@@ -1258,9 +1257,10 @@ EFTER.rovare = (s, e, vinnare, strid) => {
   if (forst) blodas(s, forst.x, forst.y, 'jakt', 1);
   const namn = lista(bybor.map(b => b.k.namn)), n = rov.length;
   const dodaBybor = bybor.filter(b => b.k.lage === 'dod').map(b => b.k.namn);
-  const text = `${namn} slogs med ${tal(n)} rövare ${f ? fran(s, f) : ''} ${f?.anfall ? 'i byn' : 'vid byn'}. ${rustatText(rov)}${doda ? `${stor(tal(doda))} rövare dog. ` : ''}${dodaBybor.length ? `${lista(dodaBybor)} dog. ` : ''}${vinnare === 1 ? `${n > 1 ? 'Rövarna' : 'Rövaren'} vann.` : vinnare === 0 ? `${n > 1 ? 'Rövarna' : 'Rövaren'} flydde.` : 'Ingen vann.'}${svara.length ? ` ${lista(svara)} skadades svårt.` : ''}`.replace(/ +/g, ' ');
+  const utgang = `${rustatText(rov)}${doda ? `${stor(tal(doda))} rövare dog. ` : ''}${dodaBybor.length ? `${lista(dodaBybor)} dog. ` : ''}${vinnare === 1 ? `${n > 1 ? 'Rövarna' : 'Rövaren'} vann.` : vinnare === 0 ? `${n > 1 ? 'Rövarna' : 'Rövaren'} flydde.` : 'Ingen vann.'}${svara.length ? ` ${lista(svara)} skadades svårt.` : ''}`.replace(/ +/g, ' '), slogs = { folk: namn, antal: tal(n), fran: f ? fran(s, f) : '', plats: f?.anfall ? 'i byn' : 'vid byn' };
+  const text = `${namn} slogs med ${slogs.antal} rövare ${slogs.fran} ${slogs.plats}. ${utgang}`.replace(/ +/g, ' ');
   const ids = bybor.map(b => b.k.pid!).filter(x => x !== undefined), plats = forst ? { x: Math.floor(forst.x), y: Math.floor(forst.y) } : undefined;
-  if (harSlagits(st)) { log(s, text, 'world', ids); notis(s, 'strid', text, ids, plats); kronika(s, text, 'rovare'); } // (utan ett slag är det ingen strid att skriva om, steg B.18)
+  if (harSlagits(st)) { log(s, text, 'world', ids); notis(s, 'strid', text, ids, plats); kronikaBer(s, 'k_rovarstrid', ids[0] ?? 0, { ...slogs, utgang, vann: vinnare === 0 }); } // (utan ett slag är det ingen strid att skriva om, steg B.18)
   if (f && vinnare === 0) for (const r of rovarna(s, f)) gr(r).flytt = true; // den slagna flocken flyr
   if (vinnare === 1 && harSlagits(st)) missnojeMotgang(s, MISS.forlust); // rövarna vann: ledaren bär missnöjet (steg 15.1.161)
   if (vinnare !== -1 && harSlagits(st)) ambeteStrid(s, vinnare === 0, bybor.map(b => b.k.pid !== undefined ? byId(s, b.k.pid) : undefined).filter((q): q is Person => !!q)); // hersirens ämbete (steg 15.4.9)
@@ -1374,7 +1374,7 @@ function flockarMots(s: State, a: Rovarflock, b: Rovarflock) {
   const ra = rovarna(s, a).filter(r => !gr(r).flytt), rb = rovarna(s, b).filter(r => !gr(r).flytt); // de som flyr från den förra striden är inte med
   if (!ra.some(x => rb.some(y => avst(x, y) < KLOCKA.faraSyn))) return;
   count(s, 'flockarSlass');
-  log(s, `Två rövargäng möttes vid byn och slogs med varandra.`, 'world'); kronika(s, 'Två rövargäng slogs med varandra vid byn.', 'rovare');
+  log(s, `Två rövargäng möttes vid byn och slogs med varandra.`, 'world'); kronikaBer(s, 'k_rovargang', a.id, {});
   kartStridBorja(s, 'skada', [ra, rb], 'två rövargäng', { typ: 'rovarMot' });
 }
 // djuren bryr sig inte om klanen (steg 8.7.19 och 10.2.29): en björn eller vargflock och ett gäng som har varandra inom synhåll

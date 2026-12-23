@@ -36,7 +36,6 @@ import { roomAt } from './byggnad';
 import { eldarOf, eldXY } from './eld';
 import { notis } from './notiser';
 import { kn, learnK } from './kunskap';
-import { kronika } from './historik';
 import { tanke } from './tankar';
 import { allaBarn } from './uppvaxt';
 import { HALSA, botad } from './halsa';
@@ -267,7 +266,7 @@ function larSmittan(s: State, p: Person, k: SjukId) {
 function epidemi(s: State, p: Person, k: SjukId) {
   const e = s.epidemi?.k === k && living(s).some(q => q !== p && q.sjuk?.k === k) ? s.epidemi : (s.epidemi = { k, ids: [] });
   if (!e.ids.includes(p.id)) e.ids.push(p.id);
-  if (!e.skriven && e.ids.length >= Math.max(3, living(s).length * SJUK.epidemi)) { e.skriven = 1; allaBarn(s, 'epidemi'); kronika(s, `${SJUKDOMAR[k].namn} gick genom byn. ${stor(tal(e.ids.length))} blev sjuka.`, 'sjukdom'); count(s, 'epidemi'); }
+  if (!e.skriven && e.ids.length >= Math.max(3, living(s).length * SJUK.epidemi)) { e.skriven = 1; allaBarn(s, 'epidemi'); kronikaBer(s, 'k_epidemiBorjar', e.ids[0]!, { sjukdom: SJUKDOMAR[k].bf, antal: tal(e.ids.length) }); count(s, 'epidemi'); }
 }
 
 // näringen i motståndet (steg 15.1.107, Sjukdomar: Motståndet): protein och vitaminer, inte mättnaden. Den som har det som

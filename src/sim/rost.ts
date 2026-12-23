@@ -8,7 +8,6 @@ import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, relKey, stat, paKartan } from './folk';
-import { kronika } from './historik';
 import { allmant, ljugOm } from './rykten';
 import { SED_LIST, drar, drarSed, influence } from './seder';
 import type { Sed } from './seder';
@@ -25,6 +24,7 @@ import { Tro, skalaV, troOf, troende } from './religion';
 import { tanke } from './tankar';
 import { klanerOf } from './klaner';
 import { gruppIntresse, laggTillGrupper, type GruppVikter } from './grupper';
+import { kronikaBer } from './berattelser';
 
 export const ROST = balans('rost', {
   krigStrider: 6, krigKrigare: 3, // krigshövdingen väljs efter så många strider, när byn har så många krigare
@@ -184,8 +184,10 @@ export const FRAGOR: Record<string, FragaDef> = {
       for (const k of pabudTal(d)) {
         const fran = pabudFran(s, k, d.om as number | undefined), till = d[k] as number, p = PABUD[k] as PabudDef;
         if (fran === till) continue;
-        const lage = pabudLage(p, till), t = till === 0 && p.hav && pabudMin(p) === 0 ? `Byn häver ${p.hav.replace(/^Häv /, '')}.` : `Byn ändrade påbudet ${p.namn}${lage ? ` till ${lage}` : ''}.`;
-        kronika(s, t, 'ledare'); notis(s, 'pabud', t);
+        const lage = pabudLage(p, till), havt = till === 0 && pabudMin(p) === 0 ? p.hav?.replace(/^Häv /, '') : undefined, t = havt ? `Byn häver ${havt}.` : `Byn ändrade påbudet ${p.namn}${lage ? ` till ${lage}` : ''}.`;
+        if (havt) kronikaBer(s, 'k_pabudHavt', fram?.id ?? 0, { pabud: havt });
+        else kronikaBer(s, 'k_pabudAndrat', fram?.id ?? 0, { pabud: p.namn, till: lage ? ` till ${lage}` : '', lage: lage ? `: ${lage}` : '' });
+        notis(s, 'pabud', t);
       }
       for (const k of pabudTal(d)) ny[k] = d[k] as number;
       st.pabud = ny;
@@ -196,7 +198,7 @@ export const FRAGOR: Record<string, FragaDef> = {
   minister: {
     namn: (_s, d) => `${MINISTRAR[d.post as string].namn}: ${d.namn}`, krets: 'byn',
     rost: (s, p, d) => { const q = byId(s, d.id as number), op = q ? (s.rels[relKey(p.id, q.id)]?.op ?? 0) / 100 : 0; return { v: op + 0.1, why: op < 0 ? `Tycker inte om ${d.namn}` : `Litar på ${d.namn}` }; },
-    gor: (s, d) => { const q = byId(s, d.id as number); if (q && alive(q)) nyMinister(s, d.post as string, q, `${d.namn} blev byns ${MINISTRAR[d.post as string].namn.toLowerCase()}.`); },
+    gor: (s, d) => { const q = byId(s, d.id as number); if (q && alive(q)) nyMinister(s, d.post as string, q, `${d.namn} blev byns ${MINISTRAR[d.post as string].namn.toLowerCase()}.`, {}); },
   },
   // förtroendet i ämbetet (steg 15.4.9): posten prövas. Var och en röstar efter sitt förtroende för den som sitter och lite efter vad
   // hen tycker om de två; ett ja ger kandidaten posten
@@ -215,7 +217,7 @@ export const FRAGOR: Record<string, FragaDef> = {
       if (!k || !alive(k)) return;
       count(s, 'provning_byte');
       if (m && alive(m)) tanke(m, 'forloradePost', s.now);
-      nyMinister(s, d.post as string, k, `Byn gav posten som ${MINISTRAR[d.post as string].namn.toLowerCase()} till ${k.name} i stället för ${d.namn}.`, m ? [m.id] : []);
+      nyMinister(s, d.post as string, k, `Byn gav posten som ${MINISTRAR[d.post as string].namn.toLowerCase()} till ${k.name} i stället för ${d.namn}.`, { forra: d.namn as string }, m ? [m.id] : []);
     },
   },
   // förbudet mot hån (steg 8.3.13)
@@ -336,16 +338,16 @@ export function seOverMinistrar(s: State) {
     if (!m.nar(s)) continue;
     const q = m.vem(s);
     if (!q) continue;
-    if ((s.seder.v.rang ?? 0) > 0.5) { nyMinister(s, id, q, `${l.name} gjorde ${q.name} till ${m.namn.toLowerCase()}.`, [l.id]); count(s, 'minister'); oppnaSed(s, 'fortjanst'); }
+    if ((s.seder.v.rang ?? 0) > 0.5) { nyMinister(s, id, q, `${l.name} gjorde ${q.name} till ${m.namn.toLowerCase()}.`, { ledare: l.name }, [l.id]); count(s, 'minister'); oppnaSed(s, 'fortjanst'); }
     else { laggFram(s, 'minister', { post: id, id: q.id, namn: q.name }, l); oppnaSed(s, 'fortjanst'); }
   }
 }
 // någon får posten (steg 16.1.129): genom omröstningen, av ledaren vid Envälde eller efter en provning. Hen blir stolt, och raden
-// står i loggen, i krönikan under Styre och som en notis
-export function nyMinister(s: State, post: string, q: Person, text: string, andra: number[] = []) {
+// står i loggen, i krönikan under Styre och som en notis. f: ledaren som valde själv, eller den som hade posten förut
+export function nyMinister(s: State, post: string, q: Person, text: string, f: { ledare?: string; forra?: string }, andra: number[] = []) {
   (styreAv(s).ministrar ??= {})[post] = q.id;
   tanke(q, 'fickPost', s.now, { post: MINISTRAR[post]!.namn.toLowerCase() });
-  log(s, text, 'world', [q.id, ...andra]); kronika(s, text, 'ledare'); notis(s, 'ambete', text, [q.id]);
+  log(s, text, 'world', [q.id, ...andra]); kronikaBer(s, 'k_ambete', q.id, { namn: q.name, post: MINISTRAR[post]!.namn.toLowerCase(), ...f }); notis(s, 'ambete', text, [q.id]);
 }
 // en vågskål låses upp (Skalor som låses upp): den börjar där byn redan lutar, inte på noll
 export function oppnaSed(s: State, k: Sed) {
@@ -438,7 +440,7 @@ export function lognOmLedaren(s: State, ertappare: Person, berattare: Person, om
   const f = s.styre?.frak, l = ledareOf(s);
   if (!f || !l || l.id !== om || !f.med.includes(berattare.id) || ertappare === l || (s.rels[relKey(ertappare.id, l.id)]?.op ?? 0) < MISS.lojal) return;
   const t = `${berattare.name} spred lögner om ${l.name} och blev avslöjad.`;
-  kronika(s, t, 'ledare'); notis(s, 'ledare', t, [berattare.id, l.id], undefined, { ton: { [berattare.id]: 'ont', [l.id]: 'gott' } }); count(s, 'fulspel_avslojat');
+  kronikaBer(s, 'k_fulspel', berattare.id, { namn: berattare.name, ledare: l.name }); notis(s, 'ledare', t, [berattare.id, l.id], undefined, { ton: { [berattare.id]: 'ont', [l.id]: 'gott' } }); count(s, 'fulspel_avslojat');
   avslojad(s, l, f, ertappare);
 }
 function avslojad(s: State, l: Person, f: Fraktion, ang: Person) {

@@ -6,12 +6,12 @@
 // Skatten till ledaren under Envälde (`s.delning.ledare`, delningen i lager.ts) och gästabudet. Straffen (`STRAFF_REG`)
 // står i styre.ts.
 import { HOUR, Person, State } from './typer';
+import { tal } from './ord';
 import { byId } from './folk';
 import { notis } from './notiser';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, count, isKin, living, log, relKey } from './folk';
-import { kronika } from './historik';
 import { FRAGOR, MINISTRAR, ROST, Fraga, rostAv, rostaOm, vikter } from './rost';
 import { gruppIntresse } from './grupper';
 import { PAB, PABUD, PABUD_FRAGOR, fortroende, hardhetSteg, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
@@ -310,7 +310,7 @@ FRAGOR.nylag = {
     (st.lagar ??= []).push({ id, t: s.now, straff: startStraff(s, id), av: fram?.id ?? -1, om: def.om ?? '' });
     count(s, 'lag_ny');
     const t = `Byn stiftade en lag: ${def.namn.toLowerCase()}.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare'); notis(s, 'lag', t, fram ? [fram.id] : []); // (steg 12.1.137)
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_nyLag', fram?.id ?? 0, { lag: def.namn.toLowerCase(), fram: fram?.name }); notis(s, 'lag', t, fram ? [fram.id] : []); // (steg 12.1.137)
   },
 };
 FRAGOR.bortlag = {
@@ -339,7 +339,7 @@ FRAGOR.lagtal = {
     count(s, 'lag_tal');
     const led = ledareOf(s), ensam = !!led && (vikter(s).find(x => x.p === led)?.andel ?? 0) > 0.5;
     const t = `${ensam ? `${led!.name} påbjöd en ändring av` : 'Byn ändrade'} lagen ${LAGAR[l.id].namn.toLowerCase()}: ${td.namn} är nu ${td.visa(d.v as number)} (förut ${td.visa(fore)}).`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_lagtal', fram?.id ?? 0, { lag: LAGAR[l.id].namn.toLowerCase(), tal: td.namn, nu: td.visa(d.v as number), fore: td.visa(fore), ledare: ensam ? led!.name : undefined });
   },
 };
 // ett annat straff i en lag (steg 11.12.3): ett hårdare straff vill den aggressiva ha och ett mildare den med empati
@@ -353,9 +353,10 @@ FRAGOR.lagstraff = {
   gor: (s, d, fram) => {
     const l = s.styre?.lagar?.find(x => x.id === d.id);
     if (!l) return;
+    const forut = STEGEN.indexOf(l.straff);
     l.straff = straffSteg(s, d.ny as number, hardhetSteg(s)); count(s, 'lag_straff'); // Straffens hårdhet (steg 15.4.5)
-    const t = `Byn ändrade straffet i lagen ${LAGAR[l.id].namn.toLowerCase()} till ${STRAFF_NAMN[l.straff].toLowerCase()}.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    const t = `Byn ändrade straffet i lagen ${LAGAR[l.id].namn.toLowerCase()} till ${STRAFF_NAMN[l.straff].toLowerCase()}.`, nu = STEGEN.indexOf(l.straff);
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_lagstraff', fram?.id ?? 0, { lag: LAGAR[l.id].namn.toLowerCase(), straff: STRAFF_NAMN[l.straff].toLowerCase(), hardare: nu === forut ? undefined : nu > forut });
   },
 };
 // Fred med en granne (steg 15.4.8): en fråga per klan, som talsmannen lägger fram när klanen ser illa på byn. Ett ja höjer klanens
@@ -370,7 +371,7 @@ FRAGOR.fred = {
     if (!k) return;
     k.fred = s.now; klanHandelse(s.varld, k, 'fredslut'); count(s, 'fredslut');
     const t = `Byn slöt fred med ${k.namn}.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_fred', k.id, { by: k.namn });
   },
 };
 // Amnesti (steg 15.4.5): ett ja tar bort straffet för alla i byn som är straffade, utan röst, utan vård eller i samhällstjänst
@@ -383,7 +384,7 @@ FRAGOR.amnesti = {
     for (const p of living(s)) if (straffadNu(s, p)) { p.straffad = undefined; p.utanRost = undefined; p.utanVard = undefined; p.tjanst = undefined; n++; }
     count(s, 'amnesti');
     const t = `Byn gav amnesti, och ${n === 1 ? 'en straffad' : `${n} straffade`} fick tillbaka det de förlorat.`;
-    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+    log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_amnesti', fram?.id ?? 0, { vilka: n === 1 ? 'en straffad' : `${tal(n)} straffade` });
   },
 };
 // skulden på tinget vid Allmoge (steg 8.4.7): var och en röstar efter vad hen vet och vad hen tycker om den anklagade
@@ -396,3 +397,4 @@ FRAGOR.skuld = {
 }
 import { drarSed } from './seder';
 import { sedOppen } from './styre';
+import { kronikaBer } from './berattelser';

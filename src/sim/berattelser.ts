@@ -2722,6 +2722,410 @@ const MDEF = {
     { t: 'Ingen annan var där när {ledare} {straff} {namn}{straffEfter}.', om: f => iBy(f) && !f.fri && f.publik === 0 },
     { t: '{namn} hade gjort {ledare} själv orätt, och {ledare} dömde i sin egen sak: {straff} {honom}{straffEfter}.', om: f => iBy(f) && !f.fri && f.egenSak === true },
   ],
+  // ---- krönikans rader som förut skrevs färdiga där händelsen sker (steg 16.3.282). Fälten står vid varje grupp; {arstid}
+  // och vädret kommer ur vaderFalt. Raden i loggen är kvar som den var ----
+  // livet: arvet (arv.ts, {arv} = det hen fick, {rel} = vem den döda var), arvsskatten (skatt.ts), giftermålen med grannbyn
+  // (giftermal.ts), byn som gick under (byflytt.ts), främlingen och fången som fick stanna (liv.ts) och förlåtelsen (skuld.ts)
+  k_arv: [
+    '{arvinge} ärvde {arv} efter {dod}.',
+    '{Arv} gick till {arvinge} när {dod} var borta.',
+    { t: '{arvinge} ärvde {arv} efter sin {rel} {dod}.', om: f => !!f.rel },
+  ],
+  k_arvsskatt: [
+    'Byn tog saker värda {varde} i arvsskatt efter {namn}.',
+    'Innan arvingarna fick sitt efter {namn} gick saker värda {varde} till byn.',
+  ],
+  k_giftUt: [
+    '{namn} gifte sig med någon i {by} och flyttade dit{barn}.',
+    'Byarna fick släkt hos varandra: {namn} gifte sig i {by} och flyttade dit{barn}.',
+  ],
+  k_giftIn: [
+    '{ny} från {by} gifte sig med {namn} och flyttade till byn.',
+    'Byn blev en större när {ny} lämnade {by} för att gifta sig med {namn}.',
+  ],
+  k_undergang: [
+    '{by} fanns inte längre. Byn hade gått under och var en ruin.',
+    'Byn fick höra att ingen längre bodde i {by}. Bara en ruin låg kvar.',
+  ],
+  k_framling: [
+    '{namn} från {by} kom till byn och kunde {kunde}, något ingen i byn kunde. {Vem} lät {honom} stanna.',
+    'Ingen i byn kunde {kunde} förrän {namn} kom från {by}. {Vem} lät {honom} stanna.',
+  ],
+  k_fangeBybo: [
+    '{namn}, som satt fången i byn, fick stanna och blev en av byns folk.',
+    'Fången {namn} fick sin frihet men gick inte hem. {Hen} bodde kvar i byn.',
+  ],
+  k_forlat: [
+    '{namn} förlät {skyldig}, som {brott} {honom}, och fick {vad} som bot.',
+    '{namn} hade inte glömt att {skyldig} {brott} {honom}, men tog emot {vad} som bot och förlät.',
+  ],
+  // styret (styre.ts, rost.ts, lagar.ts, budget.ts och hird.ts): {titel} och {fore} = titlarna, {skal} = skälet hos den som flyttade
+  k_tronkris: [
+    'Byn var oenig om vem som skulle leda: {a} eller {b}.',
+    'Några ville ha {a} som ledare och andra {b}, och missnöjet växte i byn.',
+  ],
+  k_titel: [
+    'Byn började kalla {namn} för {titel}.',
+    'Man hade kallat {namn} {fore}, men från den dagen var {hen} {titel}.',
+  ],
+  k_ledareDog: [
+    '{namn} ledde byn tills {hen} dog.',
+    'Med {namn} dog byns ledare, och ingen hade ännu tagit platsen.',
+  ],
+  k_ledareFlyttade: [
+    '{namn} lämnade byn och därmed också styret.{skal}',
+    'Byn stod utan ledare när {namn} gav sig av.{skal}',
+  ],
+  k_ledareAvsatt: [
+    '{namn} avsattes som byns ledare.',
+    'Byn ville inte längre ledas av {namn}, och {hen} fick lämna sin plats.',
+  ],
+  k_ledareStortad: [
+    '{namn} störtades.',
+    'De som ville ha bort {namn} från makten fick som de ville. {Hen} störtades.',
+  ],
+  k_ledareUtdriven: [
+    '{namn} drevs ut ur byn och ledde den inte längre.',
+    'Den som hade lett byn fick själv lämna den. {namn} drevs ut.',
+  ],
+  // dödsdomen: {ledare}, {brott} = "stal en kniv av Ask", {falsk} = det var inte sant
+  k_dodsdom: [
+    '{namn} dömdes till döden för att {hen} {brott}.',
+    '{ledare} valde det hårdaste av alla straff när {namn} dömdes för att {hen} {brott}: döden.',
+    'Det var {arstid} när tinget samlades för att {namn} {brott}. {Ledare} dömde {honom} till döden.',
+    { t: 'Det var inte sant att {namn} {brott}, men {ledare} dömde {honom} till döden ändå.', om: f => f.falsk === true },
+  ],
+  k_pabudAndrat: [
+    'Byn ändrade påbudet {pabud}{till}.',
+    'Från den dagen löd påbudet {pabud} på ett annat sätt än förut{lage}.',
+  ],
+  k_pabudHavt: [
+    'Byn hävde {pabud}.',
+    'Från den dagen gällde inte {pabud} längre i byn.',
+  ],
+  // ämbetet: {post}, {ledare} = den som valde själv vid Envälde, {forra} = den som fick lämna posten efter en provning
+  k_ambete: [
+    { t: '{namn} blev byns {post}.', om: f => !f.ledare && !f.forra },
+    { t: 'Byn röstade om vem som skulle bli {post}, och det blev {namn}.', om: f => !f.ledare && !f.forra },
+    { t: '{ledare} gjorde {namn} till {post}.', om: f => !!f.ledare },
+    { t: '{ledare} frågade inte byn om vem som skulle bli {post}. Det blev {namn}.', om: f => !!f.ledare },
+    { t: 'Byn gav posten som {post} till {namn} i stället för {forra}.', om: f => !!f.forra },
+    { t: '{forra} hade inte längre byns förtroende som {post}, och {namn} tog över.', om: f => !!f.forra },
+  ],
+  k_fulspel: [
+    '{namn} spred lögner om {ledare} och blev avslöjad.',
+    'Det {namn} hade sagt om {ledare} var inte sant, och det kom fram.',
+  ],
+  k_nyLag: [
+    'Byn stiftade en lag: {lag}.',
+    'Från den dagen hade byn en lag till att följa: {lag}.',
+    { t: '{fram} lade fram ett förslag, och byn gjorde det till lag: {lag}.', om: f => !!f.fram },
+  ],
+  // talet i en lag: {tal} = 'arvsdelen', {fore} och {nu}, {ledare} = den som ensam avgjorde
+  k_lagtal: [
+    '{Tal} gick från {fore} till {nu} när lagen {lag} ändrades.',
+    { t: 'Byn ändrade lagen {lag}: {tal} blev {nu} i stället för {fore}.', om: f => !f.ledare },
+    { t: '{ledare} påbjöd en ändring av lagen {lag}: {tal} blev {nu} i stället för {fore}.', om: f => !!f.ledare },
+  ],
+  k_lagstraff: [
+    'Byn ändrade straffet i lagen {lag} till {straff}.',
+    { t: 'Byn ville se hårdare tag mot den som bröt lagen {lag}. Straffet blev {straff}.', om: f => f.hardare === true },
+    { t: 'Byn tyckte att det räckte med ett mildare straff i lagen {lag}. Det blev {straff}.', om: f => f.hardare === false },
+  ],
+  k_fred: [
+    'Byn slöt fred med {by}.',
+    'Byn räckte ut handen till {by}, och ofreden mellan dem var över.',
+  ],
+  k_amnesti: [
+    'Byn gav amnesti, och {vilka} fick tillbaka det de förlorat.',
+    'Det som varit skulle vara förlåtet: {vilka} fick sin plats bland de andra igen.',
+  ],
+  k_gastabud: [
+    'Byn höll gästabud.',
+    'Byn dukade upp av den gemensamma maten till gästabud, och folk glömde sitt missnöje för en stund.',
+  ],
+  k_budget: [
+    'Det gemensamma silvret delades på ett nytt sätt: {andel} till {till}.',
+    { t: 'Byn bestämde att {andel} av det gemensamma silvret skulle gå till {till}.', om: f => !f.ledare },
+    { t: '{ledare} påbjöd att {andel} av det gemensamma silvret skulle gå till {till}.', om: f => !!f.ledare },
+  ],
+  k_edsbrott: [
+    '{namn} bröt sin ed till {hersir}.',
+    '{namn} hade svurit {hersir} trohet men ställde sig mot {honom2}.',
+  ],
+  // striderna (rovare.ts, rader.ts, baner.ts och fangeval.ts): {utgang} = vapnen, de döda, vem som vann och de skadade,
+  // {anfall} = byn som anföll eller 'anfallarna', {fiende} = 'krigarna från Hövik' eller 'fienden'
+  k_rovarstrid: [
+    '{folk} slogs med {antal} rövare {fran} {plats}. {utgang}',
+    'Det var {arstid} när {antal} rövare {fran} möttes av {folk} {plats}. {utgang}',
+    { t: '{folk} försvarade byn mot {antal} rövare {fran}. {utgang}', om: f => f.vann === true },
+  ],
+  k_rovargang: [
+    'Två rövargäng slogs med varandra vid byn.',
+    'Två gäng rövare hade siktet på samma by. De möttes och slogs med varandra i stället.',
+  ],
+  k_heligtRov: [
+    '{Anfall} tog {ting} från altaret.',
+    '{Anfall} var ute efter det heliga och tog det byn höll kärast på altaret: {ting}.',
+  ],
+  k_heligtKross: [
+    '{Anfall} slog sönder {vad} i {tro}s hus.',
+    '{Vad} i {tro}s hus låg i bitar efter {anfall}, och de troende tappade modet.',
+  ],
+  k_husTant: [
+    'Anfallarna tände eld på {hus}.',
+    '{Hus} började brinna. Det var folk från {by} som hade tänt på.',
+  ],
+  k_banerTaget: [
+    '{Fiende} tog byns baner.',
+    'Byn stod utan sitt baner sedan {fiende} hade tagit det, och skammen var stor.',
+  ],
+  k_banerTillbaka: [
+    '{Vem} tog tillbaka byns baner.',
+    'Banret som byn hade förlorat hängde på sin plats igen. {Vem} hade tagit tillbaka det.',
+  ],
+  k_banerByte: [
+    '{Vem} tog banret från {fran}{flagga}. Det hängdes upp i byn.',
+    'Byn hade ett byte att visa upp: {vem} hade tagit banret från {fran}{flagga}.',
+  ],
+  k_trofeForlorad: [
+    '{Fiende} tog tillbaka sitt baner.',
+    'Byn fick inte behålla sitt byte. {Fiende} kom och tog tillbaka sitt baner.',
+  ],
+  k_fangeSlappt: [
+    '{Ledare} släppte {namn}, och {hen} gick hem.',
+    '{namn} hade suttit fången i byn men fick sin frihet. Det var {ledare} som bestämde det.',
+  ],
+  k_fangeLosen: [
+    'Ett sändebud betalade {losen} för {namn}, som fick följa med hem.',
+    'Hemma saknade man {namn}. Ett sändebud kom med {losen}, och fången gick fri.',
+  ],
+  k_fangeDodad: [
+    '{Ledare} lät döda fången {namn}.',
+    '{namn} kom aldrig hem från sin fångenskap. {Ledare} lät döda {honom}.',
+  ],
+  // tron (kult.ts, kyrka.ts, religion.ts och troshus.ts): {tro} = trons namn, {bud} och {fore} = budens namn, {plats} = 'den
+  // heliga lunden', {om} = 'där tron föddes', {ber} = trons berättelse
+  k_troNamn: [
+    '{Tro} fick sitt namn. {ber}',
+    '{Antal} i byn trodde nu, och de kallade sin tro {tro}. {ber}',
+  ],
+  k_troUtifran: [
+    '{namn} kom{fran} med {tro}, och tron fanns nu i byn.',
+    'Ingen i byn kände till {tro} förrän {namn} kom{fran}.',
+  ],
+  // guden: {h} = tecknet ('blixten som slog ner'), {gud}, {rar} = det guden råder över, {ande} = var anden bor (bara en ande)
+  k_gud: [
+    { t: 'Det började med {h}. De som tror på {tro} förstod att det var anden i {ande} som visat sig. Anden heter {gud} och råder över {rar}.', om: f => !!f.ande },
+    { t: 'Efter {h} bad de som tror på {tro} till anden i {ande}. De kallar den {gud} och säger att den råder över {rar}.', om: f => !!f.ande },
+    { t: 'Det började med {h}. Då visade sig {gud} för dem som tror på {tro}. {gud} ser ut som en människa och råder över {rar}.', om: f => !f.ande },
+    { t: 'De som tror på {tro} säger att {gud} låg bakom {h}. {Gud} har en människas gestalt och råder över {rar}.', om: f => !f.ande },
+  ],
+  // förfadern: {gud} = namnet i tron, {dar} = året hen dog
+  k_forfader: [
+    '{gud} levde i byn och dog år {dar}. Ingen som kände {honom} lever längre, men byn berättar fortfarande om {honom}, och de som tror på {tro} säger att {namn} vakar över {rar}.',
+    'De som tror på {tro} fick en förfader att be till. Det var {gud}, som en gång levde i byn och nu vakar över {rar}.',
+  ],
+  k_heligPlats: [
+    'Platsen {om} blev helig för {tro}. Man kallar den {plats}.',
+    'De som ber till {tro} fick en ny plats att gå till: {plats}, {om}.',
+  ],
+  k_vanhelgad: [
+    'Några från {tro} vanhelgade {plats}.',
+    'De som brukade be vid {plats} sörjde. Några från {tro} hade vanhelgat platsen.',
+  ],
+  k_prast: [
+    '{namn} blev {sort} i {tro}.',
+    'De troende i {tro} hade ingen som ledde dem. Nu blev {namn} deras {sort}.',
+  ],
+  k_profet: [
+    { t: '{namn} fick en syn, och {tro} blev inte sig lik.', om: f => !f.ny },
+    { t: '{namn} berättade om sin syn, och efter det trodde man på ett annat sätt i {tro}.', om: f => !f.ny },
+    { t: '{namn} fick en syn och lämnade {tro} för något nytt.', om: f => f.ny === true },
+    { t: 'Det {namn} såg i sin syn rymdes inte i {tro}, och {hen} gick sin egen väg.', om: f => f.ny === true },
+  ],
+  k_helgon: [
+    '{namn} blev ett helgon i {tro}.',
+    'Ingen som levde hade känt {namn}, men man berättade ännu om {honom}, och i {tro} blev {hen} ett helgon.',
+  ],
+  k_manniskooffer: [
+    '{Tro} offrade {namn}, som dömts för sitt brott.',
+    '{namn} hade redan fått sitt straff på tinget, men {tro} krävde ett offer, och det blev {hen}.',
+  ],
+  k_heligtTing: [
+    '{Ting} blev heligt i {tro} och ställdes på altaret.',
+    'De troende i {tro} fick något att vörda på altaret: {ting}.',
+  ],
+  k_heligtTingBorta: [
+    'Det heliga tinget i {tro} fanns inte längre, och budet föll.',
+    'De troende i {tro} sörjde sitt heliga ting. Det var borta, och budet om det gällde inte mer.',
+  ],
+  k_budNytt: [
+    '{Tro} fick ett nytt bud: {bud}.',
+    'De troende i {tro} hade röstat, och från den dagen följde de också budet {bud}.',
+  ],
+  k_budBort: [
+    '{Tro} tog bort budet {bud}.',
+    'De troende i {tro} hade röstat, och ingen behövde längre följa budet {bud}.',
+  ],
+  k_budBytt: [
+    '{Tro} bytte {fore} mot {bud}.',
+    'De troende i {tro} lade det gamla budet {fore} bakom sig. Nu gällde {bud}.',
+  ],
+  k_troshusPlan: [
+    '{Tro} bestämde hur trons hus skulle se ut. Det skulle bli ett hus som kallas {hus}: {plan}.',
+    'De troende i {tro} var till sist överens om sitt hus, som de skulle kalla {hus}: {plan}.',
+  ],
+  k_troshusAndrat: [
+    '{Tro} ändrade planen för {hus}: {plan}.',
+    'De troende i {tro} hade bestämt sig en gång men tänkte om. Det nya för {hus} var {plan}.',
+  ],
+  // festen: {fest} = namnet, {delar} = hur många som åt, vem som uppträdde och vem som vann
+  k_fest: [
+    '{Fest} firades. {delar}',
+    'Det var {arstid} när byn samlades till {fest}. {delar}',
+  ],
+  k_myroffer: [
+    '{Tro} sänkte {sak} i myren.',
+    'De troende i {tro} stod vid myrkanten och såg {sak} sjunka.',
+  ],
+  // byggena och kunskapen (byggplan.ts, byggnader.ts, eldflytt.ts, foretag.ts, teknik.ts, ort.ts och special.ts)
+  k_torg: [
+    'Byn fick ett torg.',
+    'Byn märkte ut ett torg mitt i byn, och dit ledde stigarna från den dagen.',
+    'Det var {arstid} när byn fick en öppen plats mitt bland husen: torget.',
+  ],
+  k_rivet: [
+    { t: '{Hus} revs, för ingen bodde där längre.', om: f => f.eget === true },
+    { t: 'Ingen hade velat köpa {hus}, som till sist revs.', om: f => f.eget === true },
+    { t: '{Hus} revs, för byn behövde inte huset längre.', om: f => !f.eget },
+    { t: 'Byn hade ingen nytta av {hus} längre och tog hellre vara på träet.', om: f => !f.eget },
+  ],
+  k_nyFunktion: [
+    '{Fore} blev {hus}.',
+    'Väggarna stod kvar, men huset fick en ny uppgift: {fore} blev {hus}.',
+  ],
+  k_eldflytt: [
+    { t: '{namn} flyttade byns eld för att ge plats åt ett hus.', om: f => f.plats === true },
+    { t: '{namn} flyttade byns eld till byns mitt.', om: f => !f.plats },
+    '{namn} bar stenarna i ringen till en ny plats, och dit flyttade byns eld.',
+  ],
+  k_forstaForetag: [
+    'Byns första företag var {foretag}.',
+    'Ingen i byn hade startat ett företag förut. Nu fanns {foretag}.',
+  ],
+  // konsten som dog med den sista som kunde den: {konst} = "att odla och att leda byn", {halv} = lärlingarna som hann en del
+  k_konstDog: [
+    'Med {namn} dog {ord} {konst}.{halv}',
+    'Ingen annan i byn kunde det {namn} kunde: {konst}. Det dog med {honom}.{halv}',
+  ],
+  k_ortGlomd: [
+    'Ingen i byn mindes längre {plats}{sist}.',
+    '{Plats} föll ur byns minne{sist}.',
+  ],
+  k_tradition: [
+    '{ratt} hade lagats {ganger} och var byns tradition.',
+    'Alla i byn visste nu vad {ratt} var. Det hade blivit en tradition.',
+  ],
+  // motgångarna (motgang.ts och sjukdom.ts): {om} = 'en hård vinter', {motgang} = namnet, {doda} = ' Två dog.' eller tomt
+  k_motgangBorjar: [
+    '{Om} kom till byn.',
+    'Det var {arstid} när {om} kom.',
+    'Byn fick {om} att ta sig igenom.',
+  ],
+  k_motgangSlut: [
+    { t: '{motgang} tog slut, och alla klarade sig.', om: f => !f.doda },
+    { t: 'Byn hade tagit sig igenom {om} utan att någon dött.', om: f => !f.doda },
+    { t: '{motgang} tog slut.{doda}', om: f => !!f.doda },
+    { t: 'Byn hade tagit sig igenom {om}, men inte alla.{doda}', om: f => !!f.doda },
+  ],
+  // epidemin när en stor del av byn har varit sjuk (när smittan tagit slut skrivs k_epidemi): {sjukdom} och {antal}
+  k_epidemiBorjar: [
+    '{Sjukdom} gick genom byn. {Antal} hade redan blivit sjuka.',
+    'Det var {arstid} när {sjukdom} spred sig från den ena till den andra. {Antal} hade insjuknat.',
+    'Allt fler i byn kände sig sjuka. {Antal} hade fått {sjukdom}.',
+  ],
+  // grannarna och affärerna (handel.ts, resa.ts, liv.ts, ort.ts, grannbyar.ts, stangning.ts och byggplan.ts)
+  k_forstaHandlare: [
+    'Den första handlaren kom till byn: {namn} från {by}, med {utr} {full} av varor.',
+    'Byn hade aldrig haft en handlare på besök förrän {namn} kom från {by} med {utr} {full} av varor.',
+  ],
+  k_foretagSalt: [
+    '{namn} köpte {foretag}.',
+    '{Foretag} fick en ny ägare, och det var {namn}.',
+    { t: 'Det lönade sig inte för {saljare} att driva {foretag}, och {namn} köpte det.', om: f => !!f.saljare },
+  ],
+  k_foretagStangt: [
+    '{Foretag} stängde.',
+    'Det lönade sig inte, och {foretag} fick stänga.',
+  ],
+  k_husSkuld: [
+    '{namn} sålde sitt hus för att betala skatten.',
+    'Skatteskulden tyngde {namn}, som sålde sitt hus till {kopare}.',
+  ],
+  // nyheten: {plats}, {vad} = det som hänt där, {kom} = den som kom med den
+  k_nyhet: [
+    'Nyheter från {plats}: {vad}. {kom} kom med nyheten.',
+    '{kom} hade nytt att berätta om {plats}: {vad}.',
+  ],
+  // sändebuden: {ton} = 'vänliga' eller 'ett vänligt', {gava} = ' och gav tre skinn' eller tomt
+  k_sandebudUt: [
+    'Ett sändebud bar {fran} {ton} besked till {by}{gava}.',
+    'Det var {arstid} när {fran} sändebud kom fram till {by} med {ton} besked{gava}.',
+  ],
+  k_sandebudIn: [
+    '{namn}, sändebud från {by}, bar {ton} besked till {vem}{gava}.',
+    '{By} hade skickat {namn} hela vägen till byn med {ton} besked till {vem}{gava}.',
+  ],
+  // ett sällskap kom hem från ett uppdrag: {folk}, {resa}, {mal} = ' till Hövik' eller tomt, {borta}, {uppdrag} = hur det gick
+  k_uppdrag: [
+    '{folk} kom hem från {resa}{mal} efter {borta}.{uppdrag}',
+    'Efter {borta} fick byn veta hur det hade gått, när {folk} kom hem från {resa}{mal}.{uppdrag}',
+  ],
+  k_turne: [
+    '{namn} kom hem från en turné till {by}{gava}.',
+    'Folket i {by} hade fått se {namn} uppträda. {Hen} kom hem från sin turné{gava}.',
+  ],
+  k_nyBy: [
+    'En ny by grundades vid {hem}: {by}. Det var {folk} som lämnade byn.{skal}',
+    '{folk} lämnade byn för att klara sig själva. De slog sig ner vid {hem}, och deras by heter {by}.{skal}',
+  ],
+  // skrifterna (skrift.ts): {om} = vem eller vad stenen är om, {titel} = skriftens rubrik
+  k_runsten: [
+    { t: '{namn} reste en runsten efter {om}.', om: f => f.minne === true },
+    { t: 'Den som går förbi stenen som {namn} reste ska minnas {om}.', om: f => f.minne === true },
+    { t: '{namn} ristade lagen {om} på en sten.', om: f => f.lagen === true },
+    { t: 'Den som ville veta vad lagen {om} säger kunde nu läsa den på stenen som {namn} ristat.', om: f => f.lagen === true },
+    { t: '{namn} ristade de heliga kvädena ({om}) på en sten.', om: f => f.kvaden === true },
+    { t: 'De heliga kvädena ({om}) skulle finnas kvar när ingen mindes dem. Därför ristade {namn} dem på en sten.', om: f => f.kvaden === true },
+    { t: '{namn} reste en bildsten om {om}.', om: f => f.bild === true },
+    { t: '{namn} högg bilder i en sten, så att byn skulle minnas {om}.', om: f => f.bild === true },
+  ],
+  k_konstIBok: [
+    'Ingen i byn kunde längre {konst}, men konsten stod kvar i {av}s bok.',
+    'Den sista som kunde {konst} var borta. Den som ville lära sig fick läsa {av}s bok.',
+  ],
+  k_bokBorjad: [
+    '{namn} skrev den första delen i en bok: {titel}.',
+    'De första bladen i en ny bok fylldes av {namn}: {titel}.',
+  ],
+  k_skriftBorta: [
+    '{titel} fanns inte längre{bok}.',
+    '{titel} var borta, och ingen kunde läsa det som stod där mer.',
+  ],
+  // tävlingarna (sport.ts): {gren}, {sak} = priset, {ledare} = den som satte upp det
+  k_tavling: [
+    { t: '{namn} vann tävlingen i {gren} och fick {ledare}s {sak}.', om: f => !f.sjalv },
+    { t: '{ledare} satte upp {sak} som pris i {gren}, och {namn} var den som tog hem det.', om: f => !f.sjalv },
+    { t: '{ledare} satte upp {sak} som pris i {gren} och vann själv.', om: f => f.sjalv === true },
+    { t: 'Priset i {gren} blev kvar hos {ledare}, som vann sin egen tävling.', om: f => f.sjalv === true },
+  ],
+  k_bastISport: [
+    { t: '{namn} hade vunnit fler matcher i {gren} än {forra} och var nu den bästa i byn.', om: f => !!f.forra },
+    { t: '{forra} var inte längre den man talade om i {gren}. {namn} hade gått om.', om: f => !!f.forra },
+    { t: '{namn} hade vunnit {antal} matcher i {gren} och var den bästa i byn.', om: f => !f.forra },
+    { t: 'Efter {antal} vunna matcher räknade byn {namn} som den bästa i {gren}.', om: f => !f.forra },
+  ],
   // ---------- notiserna (steg 15.2.13, listan texter-73a4455/ovriga.md): mallarna för de notiser som förut skrevs i koden ----------
   // matchen (sport.ts): {vinnare}, {best} (sportens ord för att vinna), ensam = en vann, {forlorare} och antal, skrall och {bast}
   // (matchSkrall i matchber.ts), {publik} och nPub, {laget} = namnen i laget som vann, installd och {sport}

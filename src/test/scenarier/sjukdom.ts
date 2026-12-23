@@ -175,7 +175,7 @@ SCENARIER.epidemi = {
       // dör fler, så att färre finns kvar att smitta. Kunskapen syns i hur fort det sprids
       let tva = 0;
       for (let h = 0; h < (vet ? 2 : 6) * 24; h++) { for (let k = 0; k < 12; k++) SIM.step(s, 300); if (h === 2 * 24 - 1) tva = Number(s.stat?.smittad_koppor ?? 0); }
-      return { s, smittade: tva, larde: Number(s.stat?.larSmittan ?? 0), epidemi: (s.hist?.kronika ?? []).some(([, t]) => t.startsWith('Kopporna gick genom byn')) };
+      return { s, smittade: tva, larde: Number(s.stat?.larSmittan ?? 0), epidemi: (s.hist?.kronika ?? []).some(([, t, slag]) => slag === 'k_epidemiBorjar' && /kopporna/i.test(t)) };
     };
     const kor = (vet: boolean) => { const r = [21, 22, 23, 24, 25, 26, 27].map(seed => kor1(vet, seed)); return { smittade: r.reduce((a, x) => a + x.smittade, 0), larde: r.reduce((a, x) => a + x.larde, 0), epidemi: r.some(x => x.epidemi) }; };
     const utan = kor(false), med = kor(true);

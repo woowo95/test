@@ -1,6 +1,6 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.278).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.278 och 16.3.282).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { START as VID_START } from '../../sim/paborjat';
 import { teknikUtanStart } from '../ihaligt';
+import { KONTROLLER, MALLKOLL } from '../textkoll';
 import { provAv } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
 import { husIMening, sakOrd } from '../../sim/ord';
@@ -19,7 +20,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medLagar, setItems, styreTimme, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -4123,7 +4124,7 @@ SCENARIER.motgangslut = {
         [`slutet står i krönikan ur motgångens mall (${med.slag.join(', ') || 'ingen rad'}: ${med.text})`, med.slag.includes('k_tornado')],
         [`de som var med får motgångens tecken (${med.tecknen.join(', ') || 'inget'})`, med.tecknen.includes('tecken_flodSlut')],
         [`modern höll sitt barn vid liv genom skyfallet (${med.hold ?? 'ingen upplevelse'})`, med.hold === 'skyfallet'],
-        [`utan fälten: bara raden om att den tog slut (${utan.slag.join(', ') || 'ingen rad'}: ${utan.text}), inget tecken (${utan.tecknen.join(', ') || 'inget'}) och ingen upplevelse (${utan.hold ?? 'ingen'})`, !utan.slag.includes('k_tornado') && utan.slag.includes('motgang') && /Skyfall tog slut/.test(utan.text) && !utan.tecknen.length && utan.hold === undefined],
+        [`utan fälten: bara raden om att den tog slut (${utan.slag.join(', ') || 'ingen rad'}: ${utan.text}), inget tecken (${utan.tecknen.join(', ') || 'inget'}) och ingen upplevelse (${utan.hold ?? 'ingen'})`, !utan.slag.includes('k_tornado') && utan.slag.includes('k_motgangSlut') && /skyfall/i.test(utan.text) && !utan.tecknen.length && utan.hold === undefined],
       ] as [string, boolean][];
     } finally { delete M.skyfall; delete U.skyfall; SIM.UPPLEVELSER.holdBarn.chans = ch; }
   },
@@ -6793,3 +6794,90 @@ SCENARIER.faltbuske = {
     ];
   },
 };
+
+SCENARIER.kronikamallar = {
+  text: 'Steg 16.3.282: krönikans rader skrivs ur mallar i BERATTELSER i stället för med färdiga texter i koden. En epidemi, en dödsdom på tinget och ett torg ger var sin rad vars slag är en mall med minst två varianter utan villkor, och raden i loggen är kvar som den var. Varje krönikemall har minst två varianter och en kategori i krönikan, varianterna väljs utan spelets slump, och ingen fil i simuleringen ger krönikan en färdig text',
+  kor: () => {
+    const reg = SIM.BERATTELSER as Record<string, SIM.Variant[] | undefined>, fria = (k: string) => (reg[k] ?? []).filter(v => typeof v === 'string').length;
+    const rader = (s: SIM.State, n0: number, k: string) => (s.hist?.kronika ?? []).slice(n0).filter(r => r[2] === k).map(r => r[1]);
+    const ur = (k: string, text?: string) => !!text && (reg[k] ?? []).some(v => new RegExp('^' + (typeof v === 'string' ? v : v.t).replace(/[.,;:()]/g, '\\$&').replace(/\{\w+\}s?/g, '.*') + '$').test(text));
+    // epidemin: en tredjedel av byn insjuknar i kopporna
+    const e = SIM.cloneState(testBy(10)), en0 = e.hist?.kronika.length ?? 0, sjuka = living(e).slice(0, Math.max(3, Math.ceil(living(e).length * SIM.SJUK.epidemi)));
+    delete e.epidemi;
+    for (const p of sjuka) { delete p.sjuk; delete p.immun; SIM.insjukna(e, p, 'koppor'); p.sjuk!.tecken = e.now; SIM.sjukSteg(e, p, 60, false, false); }
+    const epi = rader(e, en0, 'k_epidemiBorjar');
+    // torget: byn växer
+    const t = SIM.createState(6, START); klockan(t, 10);
+    for (let i = 0; i < 12; i++) nyInvanare(t, i % 2 ? 'm' : 'k', 25);
+    const tn0 = t.hist?.kronika.length ?? 0; SIM.stepByggplan(t);
+    const torg = rader(t, tn0, 'k_torg'), torgLogg = t.log.some(l => l.text === 'Byn märker ut ett torg mitt i byn. Dit leder stigarna från och med nu.');
+    // dödsdomen: lagen mot stöld har straffet döden, och ledaren såg stölden. Lagen följs inte alltid, så flera byar prövas
+    let dom: string[] = [], domLogg = false, namn = '';
+    for (let fro = 11; fro < 31 && !dom.length; fro++) {
+      const d = SIM.createState(fro, START); klockan(d, 11);
+      for (const [x, a] of [['k', 33], ['m', 29], ['k', 26]] as const) nyInvanare(d, x, a);
+      const v = vuxna(d), l = v[0]!, tjuv = v.find(p => p !== l && p.partner !== l.id)!;
+      (l.tek ??= {}).ledarskap = 1;
+      for (const q of v) if (q !== l) SIM.getRel(d, l, q).op = 40;
+      styreTimme(d);
+      if (SIM.ledareOf(d) !== l) continue;
+      SIM.styreAv(d).lagar = [{ id: 'stoldforbud', t: d.now, straff: 6, av: l.id, om: '' }];
+      for (const q of v) { q.x = l.x + 1; q.y = l.y; }
+      SIM.handelse(d, tjuv, 'stold', l, 'mat');
+      const n0 = d.hist?.kronika.length ?? 0;
+      klockan(d, SIM.STR.timme); styreTimme(d);
+      dom = rader(d, n0, 'k_dodsdom'); namn = tjuv.name; domLogg = d.log.some(r => r.text.startsWith(`${l.name} dömer till döden ${tjuv.name} för att`));
+    }
+    // registret: alla krönikemallar, och texterna ifyllda med fält som passar
+    const mallar = Object.keys(reg).filter(k => k.startsWith('k_')), fa = mallar.filter(k => reg[k]!.length < 2), utanKat = mallar.filter(k => k !== 'k_flyttSkal' && !SIM.kronikaKat(k));
+    const simMapp = new URL('../../sim/', import.meta.url), fasta = readdirSync(simMapp).filter(f => f.endsWith('.ts')).filter(f => /\bkronika\(s, *['"`]/.test(readFileSync(new URL(f, simMapp), 'utf8')));
+    const larm = MALLKOLL.flatMap(k => k.hitta(Object.fromEntries(NYA_KRONIKEMALLAR.map(m => [m, reg[m]!])))).map(x => `${x.mall} ${x.vad}`);
+    for (const m of NYA_KRONIKEMALLAR) for (const v of reg[m]!) {
+      const f = { ...KRONIKEFALT[m] }, text = SIM.fyll(typeof v === 'string' ? v : v.t, f), saknas = [...(typeof v === 'string' ? v : v.t).matchAll(/\{(\w+)\}/g)].map(x => x[1]!).filter(x => !(x in f) && !(x.toLowerCase() in f));
+      if (saknas.length) larm.push(`${m}: fältet ${saknas.join(', ')} saknas i provet`);
+      for (const k of KONTROLLER) { const x = k.hitta(text, f, () => undefined, true); if (x) larm.push(`${m}: ${k.id} (${x}) i "${text}"`); }
+    }
+    // varianterna växlar med tiden, utan spelets slump
+    const slump = JSON.stringify(t.rngs ?? {}), olika = new Set<string>();
+    for (let i = 0; i < 12; i++) { t.now += HOUR; olika.add(SIM.kronikaBer(t, 'k_torg', i, {})); }
+    return [
+      [`epidemin står i krönikan ur sin mall ("${epi[0] ?? 'ingen rad'}", ${fria('k_epidemiBorjar')} varianter utan villkor)`, epi.length === 1 && ur('k_epidemiBorjar', epi[0]) && /kopporna/i.test(epi[0]!) && fria('k_epidemiBorjar') >= 2],
+      [`dödsdomen står i krönikan ur sin mall ("${dom[0] ?? 'ingen rad'}", ${fria('k_dodsdom')} varianter utan villkor)`, dom.length === 1 && ur('k_dodsdom', dom[0]) && dom[0]!.includes(namn) && fria('k_dodsdom') >= 2],
+      [`torget står i krönikan ur sin mall ("${torg[0] ?? 'ingen rad'}", ${fria('k_torg')} varianter utan villkor)`, torg.length === 1 && ur('k_torg', torg[0]) && fria('k_torg') >= 2],
+      ['loggens rader om domen och torget är kvar som de var', domLogg && torgLogg],
+      [`samma händelse berättas olika (${olika.size} texter om torget på tolv gånger), utan spelets slump`, olika.size >= 2 && JSON.stringify(t.rngs ?? {}) === slump],
+      [`alla ${mallar.length} krönikemallar har minst två varianter${fa.length ? ` (för få: ${fa.join(', ')})` : ''} och en kategori${utanKat.length ? ` (saknas: ${utanKat.join(', ')})` : ''}`, NYA_KRONIKEMALLAR.every(k => mallar.includes(k)) && !fa.length && !utanKat.length],
+      [`ingen fil i simuleringen ger krönikan en färdig text${fasta.length ? ` (${fasta.join(', ')})` : ''}`, !fasta.length],
+      [`textkontrollerna larmar inte för de nya mallarna${larm.length ? `: ${larm.slice(0, 12).join(' | ')}` : ''}`, !larm.length],
+    ];
+  },
+};
+// de nya mallarna med fält som liknar dem spelet fyller i (scenariot kronikamallar)
+const P = { namn: 'Bo', hen: 'han', honom: 'honom', hans: 'hans' }, AR = { arstid: 'våren' }, TRON = { tro: 'åskans väg' };
+const KRONIKEFALT: Record<string, SIM.Fyllning> = {
+  k_arv: { arvinge: 'Ylva', arv: 'en flintyxa och saker värda tolv silver', dod: 'Bo', rel: 'far' }, k_arvsskatt: { namn: 'Bo', varde: 'tolv silver' },
+  k_giftUt: { namn: 'Bo', by: 'Hövik', barn: ' med ett barn' }, k_giftIn: { ny: 'Ylva', by: 'Hövik', namn: 'Bo' }, k_undergang: { by: 'Hövik' },
+  k_framling: { ...P, by: 'Hövik', kunde: 'garva', vem: 'byn' }, k_fangeBybo: P, k_forlat: { ...P, skyldig: 'Ask', brott: 'slog', vad: 'en flintkniv' },
+  k_tronkris: { a: 'Bo', b: 'Ylva' }, k_titel: { ...P, fore: 'hövding', titel: 'jarl' }, k_ledareDog: P, k_ledareFlyttade: { ...P, skal: ' Han stod inte ut.' }, k_ledareAvsatt: P, k_ledareStortad: P, k_ledareUtdriven: P,
+  k_dodsdom: { ...P, ...AR, ledare: 'Ylva', brott: 'stal mat av henne själv', falsk: true }, k_pabudAndrat: { pabud: 'Vaktplikt', till: ' till fler vakter', lage: ': fler vakter' }, k_pabudHavt: { pabud: 'vaktplikten' },
+  k_ambete: { namn: 'Bo', post: 'förvaltare', ledare: 'Ylva', forra: 'Ask' }, k_fulspel: { namn: 'Bo', ledare: 'Ylva' }, k_nyLag: { lag: 'förbud mot stöld', fram: 'Bo' },
+  k_lagtal: { lag: 'arvsskatt', tal: 'arvsdelen', nu: '20 %', fore: '10 %', ledare: 'Ylva' }, k_lagstraff: { lag: 'förbud mot stöld', straff: 'böter' }, k_fred: { by: 'Hövik' }, k_amnesti: { vilka: 'två straffade' },
+  k_gastabud: {}, k_budget: { andel: 'hälften', till: 'vakten', ledare: 'Ylva' }, k_edsbrott: { namn: 'Bo', hersir: 'Ask', honom2: 'honom' },
+  k_rovarstrid: { ...AR, folk: 'Bo och Ylva', antal: 'tre', fran: 'från Hövik', plats: 'vid byn', utgang: 'De bar spjut. Rövarna flydde.' }, k_rovargang: {}, k_heligtRov: { anfall: 'anfallarna', ting: 'lerkruka (mästerverk)' },
+  k_heligtKross: { anfall: 'Hövik', vad: 'altaret', ...TRON }, k_husTant: { hus: 'långhuset', by: 'Hövik' }, k_banerTaget: { fiende: 'krigarna från Hövik' }, k_banerTillbaka: { vem: 'byn' },
+  k_banerByte: { vem: 'Bo', fran: 'Hövik', flagga: ': en röd flagga med en korp' }, k_trofeForlorad: { fiende: 'fienden' }, k_fangeSlappt: { ...P, ledare: 'byn' }, k_fangeLosen: { namn: 'Bo', losen: 'tolv silver' }, k_fangeDodad: { ...P, ledare: 'Ylva' },
+  k_troNamn: { ...TRON, ber: 'Ylva såg det först.', antal: 'tre' }, k_troUtifran: { namn: 'Bo', fran: ' från Hövik', ...TRON }, k_gud: { h: 'blixten som slog ner', ...TRON, gud: 'Isgrim', ande: 'eken', rar: 'åskan' },
+  k_forfader: { ...P, gud: 'Bo Bågskytten', dar: 12, ...TRON, rar: 'jakten' }, k_heligPlats: { om: 'där tron föddes', plats: 'den heliga lunden', ...TRON }, k_vanhelgad: { plats: 'den heliga lunden', ...TRON },
+  k_prast: { namn: 'Bo', sort: 'gode', ...TRON }, k_profet: { ...P, ...TRON }, k_helgon: { ...P, ...TRON }, k_manniskooffer: { ...P, ...TRON }, k_heligtTing: { ting: 'lerkruka (mästerverk)', ...TRON }, k_heligtTingBorta: TRON,
+  k_budNytt: { bud: 'vilodag', ...TRON }, k_budBort: { bud: 'vilodag', ...TRON }, k_budBytt: { bud: 'vilodag', fore: 'djuroffer', ...TRON }, k_troshusPlan: { hus: 'tempel', plan: 'stort, avlångt', ...TRON }, k_troshusAndrat: { hus: 'templet', plan: 'stort', ...TRON },
+  k_fest: { fest: 'vårfesten', ...AR, delar: 'Tolv åt vid gillet och Ylva uppträdde.' }, k_myroffer: { sak: 'ett svärd', ...TRON },
+  k_torg: AR, k_rivet: { hus: 'den andra hyddan' }, k_nyFunktion: { fore: 'sovsalen', hus: 'verkstaden' }, k_eldflytt: { namn: 'Bo' }, k_forstaForetag: { foretag: 'Bos krukor' },
+  k_konstDog: { ...P, ord: 'konsten', konst: 'att odla', halv: ' Ask hade inte lärt sig klart och mindes det bara till hälften.' }, k_ortGlomd: { plats: 'sjön Långvattnet', sist: '; Bo var den sista som visste om platsen' }, k_tradition: { ratt: 'Bos gryta', ganger: 'tio gånger' },
+  k_motgangBorjar: { om: 'en hård vinter', ...AR }, k_motgangSlut: { motgang: 'Torka', om: 'en torka', doda: ' Två dog.' }, k_epidemiBorjar: { sjukdom: 'kopporna', antal: 'fem', ...AR },
+  k_forstaHandlare: { namn: 'Vigge', by: 'Hövik', utr: 'ryggsäcken', full: 'full' }, k_foretagSalt: { namn: 'Bo', foretag: 'byns smedja', saljare: 'Ask' }, k_foretagStangt: { foretag: 'Bos krukor' }, k_husSkuld: { namn: 'Bo', kopare: 'Ylva' },
+  k_nyhet: { plats: 'Hövik', vad: 'Hövik har fått en ny ledare, Tora', kom: 'Bo' }, k_sandebudUt: { fran: 'byns', ton: 'vänliga', by: 'Hövik', gava: ' och gav tre skinn', ...AR }, k_sandebudIn: { namn: 'Tora', by: 'Hövik', ton: 'ett vänligt', vem: 'Bo', gava: ', och lämnade tre skinn som gåva' },
+  k_uppdrag: { folk: 'Bo och Ylva', resa: 'ett uppdrag', mal: ' till Hövik', borta: 'två år', uppdrag: ' Uppdraget hjälp med skörden klarades.' }, k_turne: { ...P, by: 'Hövik', gava: ' med tolv silver i gåva' }, k_nyBy: { hem: 'skogen i norr', by: 'Bos folk', folk: 'Bo och Ylva', skal: ' Det var trångt i byn.' },
+  k_runsten: { namn: 'Bo', om: 'Ylva' }, k_konstIBok: { konst: 'garva', av: 'Bo' }, k_bokBorjad: { namn: 'Bo', titel: 'om garvning' }, k_skriftBorta: { titel: 'Handboken', bok: ': boken var förlorad' },
+  k_tavling: { namn: 'Bo', gren: 'brottning', ledare: 'Ylva', sak: 'flintkniv' }, k_bastISport: { namn: 'Bo', gren: 'brottning', forra: 'Ask', antal: 'fem' },
+};
+const NYA_KRONIKEMALLAR = Object.keys(KRONIKEFALT);

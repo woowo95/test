@@ -19,9 +19,8 @@ import { artikel, tal } from './ord';
 // vilka som vet och Bara en vet; ui/varldskarta.ts visar den när man trycker på en plats.
 import { balans } from './balans';
 import { findL, MINNE, nyhet, stark, tillit, trimLardomar } from './minne';
-import { delade } from './berattelser';
+import { delade, kronikaBer } from './berattelser';
 import { alive, byId, count, gjort, living } from './folk';
-import { kronika } from './historik';
 import { notis } from './notiser';
 import { varldHandelseText, VarldHandelse, VARLDSHANDELSER } from './varldkronika';
 import { sparadVag } from './vagval';
@@ -219,7 +218,7 @@ export function raknaBynVet(s: State) {
     if (s.people.some(q => alive(q) && !q.gast && findL(q, 'ort', nr))) continue; // den som är ute minns den ännu
     if (kartSkrifter(s).some(x => x.k.platser?.some(y => y.nr === nr))) continue; // eller har kartan med sig
     const om = fore[nr]!.vem.map(id => byId(s, id)).find(x => x && x.died !== undefined);
-    kronika(s, `Ingen i byn minns längre ${platsText(s, nr, 'sort')}${om ? `; ${om.name} var den sista som visste om den` : ''}.`, 'forlust');
+    kronikaBer(s, 'k_ortGlomd', nr, { plats: platsText(s, nr, 'sort'), sist: om ? `; ${om.name} var den sista som visste om platsen` : '' });
     count(s, 'ortGlomdIByn');
   }
   s.bynVet = { t: s.now, p: ny };
@@ -550,7 +549,7 @@ function nyhetNarByn(s: State, p: Person, nr: number, t0: number, t1: number, sr
   }
   if (!vad.length) return; // inget har ändrats i spannet: ingen nyhet (steg 12.1.64)
   const kom = src !== undefined ? byId(s, src) : p, text = `Nyheter från ${platsText(s, nr)}: ${vad.join('. ')}. ${kom?.name ?? 'Någon'} kom med nyheten.`;
-  kronika(s, text, 'nyhet');
+  kronikaBer(s, 'k_nyhet', nr, { plats: platsText(s, nr), vad: vad.join('. '), kom: kom?.name ?? 'någon' });
   notis(s, 'nyhet', text, [p.id, ...(kom && kom !== p && !kom.gast ? [kom.id] : [])]);
   count(s, 'nyhetNarByn');
 }

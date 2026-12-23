@@ -24,7 +24,6 @@ import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
 import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, rivTomt, rumNyckel, rumGolv, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
-import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
 import { PROJEKT_TAL, receptKostnad } from './projekt';
@@ -38,6 +37,7 @@ import { flytta, kanTaHus } from './byte';
 import { ELDFLYTT, eldFlyttKostnad, nyEldplats } from './eldflytt';
 import { paStrak, strakHindrar, strakI, straken } from './strak';
 import { strandNu } from './sjo';
+import { kronikaBer } from './berattelser';
 
 // ---------- balanstal (regel 8) ----------
 // Byggplanen (Byggsystemet: det som ska byggas). Husreglerna står i HUS (byggnader.ts) och BYGG (bygg.ts)
@@ -953,7 +953,7 @@ export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { sal
   for (const w of val) if (w.m !== kopare) flytta(s, { k: w.k, n: w.n, t: w.t }, personPart(s, w.m), M);
   const betal = val.map(w => ({ k: w.k, n: w.n, t: w.t }));
   genomfor(s, M, G, [{ k: 'hus', n: 1, hus: h.id, varde: pris }], betal, 'hus');
-  if (saljare?.skatteskuld) { const tx = `${saljare.name} sålde sitt hus för att betala skatten.`; log(s, tx, 'world', [saljare.id, kopare.id]); kronika(s, tx, 'byte'); count(s, 'husSkuld'); } // steg 10.5.5
+  if (saljare?.skatteskuld) { const tx = `${saljare.name} sålde sitt hus för att betala skatten.`; log(s, tx, 'world', [saljare.id, kopare.id]); kronikaBer(s, 'k_husSkuld', saljare.id, { namn: saljare.name, kopare: kopare.name }); count(s, 'husSkuld'); } // steg 10.5.5
   h.ag = ag; h.fn = affar?.fn ?? 'familjehus'; h.tom = undefined; h.rumFn = rumFnKvar(h); h.namn = affar?.namn ?? husNamn(kopare.name); husNytt(s, h, 'ag', `Nyss köpt av ${kopare.name}.`); touch(s); count(s, 'husKopt');
   return true;
 }
@@ -1040,7 +1040,7 @@ export function rivOmTomt(s: State) {
     s.byggen = bitsOf(s).filter(b => b.hus !== h.id); s.hus = housesOf(s).filter(q => q !== h);
     const ved = tillbaka(s, h, mat); // till ägaren: virket och veden (steg 10.2.70)
     touch(s); changed(s); count(s, 'rivet');
-    log(s, `${namn} stod tomt och revs. ${stor(heltOrd(ved))} trä gick till ägaren.`, 'world'); kronika(s, `${namn} revs.`, 'bygge');
+    log(s, `${namn} stod tomt och revs. ${stor(heltOrd(ved))} trä gick till ägaren.`, 'world'); kronikaBer(s, 'k_rivet', h.id, { hus: husIMening(namn), eget: true });
     return;
   }
 }
@@ -1089,7 +1089,7 @@ function torgNu(s: State) {
       const d = Math.hypot(x + S / 2 - o.mitt.x, y + S / 2 - o.mitt.y);
       if (d < bd && torgFritt(s, x, y, S, S)) { bd = d; bast = { x, y }; }
     }
-    if (bast) { s.torg = { ...bast, w: S, h: S }; touch(s); count(s, 'torg'); log(s, 'Byn märker ut ett torg mitt i byn. Dit leder stigarna från och med nu.', 'world'); kronika(s, 'Byn fick ett torg.', 'bygge'); }
+    if (bast) { s.torg = { ...bast, w: S, h: S }; touch(s); count(s, 'torg'); log(s, 'Byn märker ut ett torg mitt i byn. Dit leder stigarna från och med nu.', 'world'); kronikaBer(s, 'k_torg', S, {}); }
     return;
   }
   // torget växer med byn, en rad åt gången

@@ -20,11 +20,11 @@ import { ALDER, ageOf, count, isKin, isParent, living, log, newPerson, startSkil
 import { Klan, klanerOf, narhet } from './klaner';
 import { flyttLast, leave } from './liv';
 import { notis } from './notiser';
-import { kronika } from './historik';
 import { startSmak } from './rykten';
 import { chance, pickViktat, rnd } from './slump';
 import { pair } from './varld';
 import { DAY, Person, State } from './typer';
+import { kronikaBer } from './berattelser';
 
 export const GIFT = balans('gift', {
   chans: 0.15, // chansen per dygn (ett år i spelet) att den som inte finner någon i byn gifter sig med någon i en grannby
@@ -56,7 +56,7 @@ export function giftermal(s: State, p: Person, k: Klan, ut = rnd(s, 'gift') < GI
     r.tal.folk += med.length;
     flyttLast(r, bar); // det de bär följer med (steg 15.1.192)
     const text = `${p.name} gifte sig med någon i ${k.namn} och flyttade dit${med.length > 1 ? ` med ${med.length === 2 ? 'ett barn' : `${tal(med.length - 1)} barn`}` : ''}.`;
-    log(s, text, 'move', med.map(q => q.id)); notis(s, 'utflytt', text, med.map(q => q.id)); kronika(s, text, 'utflytt');
+    log(s, text, 'move', med.map(q => q.id)); notis(s, 'utflytt', text, med.map(q => q.id)); kronikaBer(s, 'k_giftUt', p.id, { namn: p.name, by: k.namn, barn: med.length > 1 ? ` med ${med.length === 2 ? 'ett barn' : `${tal(med.length - 1)} barn`}` : '' });
     count(s, 'giftUt', med.length);
     return undefined;
   }
@@ -67,7 +67,7 @@ export function giftermal(s: State, p: Person, k: Klan, ut = rnd(s, 'gift') < GI
   r.tal.folk -= 1;
   pair(s, p, q, true);
   const text = `${q.name} från ${k.namn} gifte sig med ${p.name} och flyttade till byn.`;
-  log(s, text, 'move', [p.id, q.id]); kronika(s, text, 'utflytt');
+  log(s, text, 'move', [p.id, q.id]); kronikaBer(s, 'k_giftIn', p.id, { ny: q.name, by: k.namn, namn: p.name });
   count(s, 'giftIn');
   return q;
 }

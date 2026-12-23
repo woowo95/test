@@ -1,4 +1,4 @@
-import { husIMening } from './ord';
+import { husIMening, liten } from './ord';
 // Räderna från grannklanerna (system 8.8), som bygger på rövarflocken (rovare.ts). En räd är en flock från en klan byn känner, med ett skäl: plundra,
 // personlig hämnd eller heligt krig. Registret SKAL har en rad per skäl: när det gäller (`galler`), vikten i lottningen och vad flocken gör efter segern.
 // Talen står i balansregistret RADER. Dörrarna mot anfallare (system 8.9) står här också.
@@ -10,7 +10,6 @@ import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, paKartan } from './folk';
-import { kronika } from './historik';
 import { notis } from './notiser';
 import { Klan, klanById } from './klaner';
 import { rikedom } from './varde';
@@ -149,7 +148,7 @@ function taHeligaTing(s: State, f: Rovarflock, k: Klan | undefined) {
     tagna.set(r.id, (tagna.get(r.id) ?? 0) + 1);
     count(s, 'heligtTingTaget');
     const tx = `${k?.namn ?? 'Anfallarna'} tog ${heligtTingNamn(t).toLowerCase()} från altaret.`;
-    log(s, tx, 'world'); kronika(s, tx, 'rovare');
+    log(s, tx, 'world'); kronikaBer(s, 'k_heligtRov', t.id, { anfall: k?.namn ?? 'anfallarna', ting: liten(heligtTingNamn(t)) });
   }
   return tagna;
 }
@@ -158,7 +157,7 @@ function riverHeligt(s: State, k: Klan | undefined) {
   count(s, 'heligt_krig');
   for (const tr of s.tron ?? []) {
     // altaret och gudabilden i trons hus förstörs, och huset är inte klart förrän altaret står igen (steg 10.3.19)
-    for (const st of stationerOf(s).filter(q => q.tro === tr.id && (q.k === 'altare' || q.k === 'gudabild'))) { const tx = `${k?.namn ?? 'Anfallarna'} slog sönder ${st.k === 'altare' ? 'altaret' : 'gudabilden'} i ${troNamn(tr, s).toLowerCase()}s hus.`; rivStation(s, st, tx); kronika(s, tx, 'rovare'); }
+    for (const st of stationerOf(s).filter(q => q.tro === tr.id && (q.k === 'altare' || q.k === 'gudabild'))) { const tx = `${k?.namn ?? 'Anfallarna'} slog sönder ${st.k === 'altare' ? 'altaret' : 'gudabilden'} i ${troNamn(tr, s).toLowerCase()}s hus.`; rivStation(s, st, tx); kronikaBer(s, 'k_heligtKross', st.id, { anfall: k?.namn ?? 'anfallarna', vad: st.k === 'altare' ? 'altaret' : 'gudabilden', tro: liten(troNamn(tr, s)) }); }
     for (const p of troende(s, tr)) p.troStyrka = Math.max(0, (p.troStyrka ?? 0) - RADER.skandad);
   }
   for (const h of s.heliga ?? []) if (!h.skandad) vanhelgaPlats(s, h);
@@ -215,10 +214,11 @@ export function tandaHus(s: State, f: Rovarflock) {
   const h = housesOf(s).find(q => q.klar);
   if (!h) return;
   f.tant = true; count(s, 'hus_tant');
-  log(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'world'); kronika(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'rovare');
+  log(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'world'); kronikaBer(s, 'k_husTant', h.id, { hus: husIMening(h.namn), by: k.namn });
   tand(s, h.y * W + h.x, 'rovare' as never, 1);
 }
 export const storRad = (f: Rovarflock | undefined) => !!f?.rad && f.folk.length >= RADER.storStrid;
 // pågår en stor strid med någon av flockarna (steg 8.8.9): den stannar ikappräkningen
 export const storStridNu = (s: State) => rovarFlockar(s).some(f => storRad(f) && f!.gor === 'slass');
 import { iSlag } from './saker';
+import { kronikaBer } from './berattelser';

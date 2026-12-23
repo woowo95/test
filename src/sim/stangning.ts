@@ -11,7 +11,6 @@ import { husById, husInne, type Hus } from './byggnad';
 import { bytFn, husKostnad } from './byggnader';
 import { husPris, kopHus, kopPris, PLAN } from './byggplan';
 import { formogenheter } from './varde';
-import { kronika } from './historik';
 import { ledareOf } from './styre';
 import { egetVarde } from './dagsarbete';
 import { BYN } from './egendom';
@@ -19,6 +18,7 @@ import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, fore
 import { ryktet } from './foretagsrykte';
 import { notis } from './notiser';
 import { upplev, UPPV } from './uppvaxt';
+import { kronikaBer } from './berattelser';
 
 export const STANG = balans('stangning', {
   minne: 0.3, // så mycket av vinsten räknas från det senaste dygnet (ett år i spelet)
@@ -69,6 +69,8 @@ function lar(s: State, f: Foretag, verk = f.verk) {
     }
   } finally { s.foretag = alla; }
 }
+// företagets namn mitt i en mening: byns eget har liten bokstav (steg 15.1.118)
+const iMeningen = (namn: string) => /^Byns /.test(namn) ? 'b' + namn.slice(1) : namn;
 export function saljForetag(s: State, f: Foretag, h: Hus, kop: Person, bud?: Person): boolean {
   const gammal = f.namn, salj = byId(s, f.ag);
   const n = kop.name, namn = `${/[sxz]$/i.test(n) ? n : n + 's'} ${sortNamn(f.verk).toLowerCase()}`;
@@ -76,8 +78,8 @@ export function saljForetag(s: State, f: Foretag, h: Hus, kop: Person, bud?: Per
   lar(s, f);
   f.ag = kop.id; f.namn = namn; f.salu = f.resultat = f.bra = undefined; f.oppnat = s.now; // den nya ägarens provtid börjar vid köpet (steg 16.1.66)
   count(s, 'foretagSaltHelt');
-  const tx = `${kop.name} köpte ${/^Byns /.test(gammal) ? 'b' + gammal.slice(1) : gammal}.`; // liten bokstav mitt i meningen (steg 15.1.118)
-  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronika(s, tx, 'byte'); notis(s, 'foretagSalt', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7, 16.1.66)
+  const tx = `${kop.name} köpte ${iMeningen(gammal)}.`;
+  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronikaBer(s, 'k_foretagSalt', kop.id, { namn: kop.name, foretag: iMeningen(gammal), saljare: salj?.name }); notis(s, 'foretagSalt', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7, 16.1.66)
   return true;
 }
 export function stangForetag(s: State, f: Foretag) {
@@ -87,7 +89,7 @@ export function stangForetag(s: State, f: Foretag) {
   s.foretag = foretagOf(s).filter(q => q !== f);
   const ag = f.ag > BYN ? byId(s, f.ag) : undefined; // den som fått stänga sitt eget (steg 15.3.2)
   if (ag) upplev(s, ag, 'foretagStangt', f.namn);
-  count(s, 'foretagStangt'); log(s, `${f.namn} stängde: det lönade sig inte.`, 'world', p ? [p.id] : []); kronika(s, `${f.namn} stängde.`, 'byte');
+  count(s, 'foretagStangt'); log(s, `${f.namn} stängde: det lönade sig inte.`, 'world', p ? [p.id] : []); kronikaBer(s, 'k_foretagStangt', f.id, { foretag: iMeningen(f.namn) });
   notis(s, 'foretagStanger', `${f.namn} stängde: det lönade sig inte.`, p ? [p.id] : [], h); // (steg 15.2.7)
   if (h && h.tro === undefined) bytFn(s, h, h.ag === undefined || f.ag === BYN ? 'sovsal' : 'familjehus');
 }

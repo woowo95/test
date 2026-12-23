@@ -11,10 +11,9 @@ import { balans } from './balans';
 import { count, log } from './folk';
 import { rnd } from './slump';
 import { gen } from './ord';
-import { kronika } from './historik';
 import { KATEGORIER, rattInfo, smakSak } from './ratter';
 import { smaka, smakAv, RYKTE } from './rykten';
-import { delade } from './berattelser';
+import { delade, kronikaBer } from './berattelser';
 import { tanke } from './tankar';
 
 export const SPECIAL = balans('special', {
@@ -37,7 +36,7 @@ export function specialSats(s: State, p: Person, k: string, av: string[], ai: nu
   const sort = sortAv(k), l = (s.special ??= []), x = l.find(q => q.sort === sort);
   if (x) {
     x.n++;
-    if (x.n === SPECIAL.tradition && !x.trad) { x.trad = 1; const t = `${x.namn} har lagats ${ganger(x.n)} och är byns tradition.`; log(s, t, 'world', [p.id]); kronika(s, t, 'mat'); count(s, 'specialTradition'); }
+    if (x.n === SPECIAL.tradition && !x.trad) { x.trad = 1; const t = `${x.namn} har lagats ${ganger(x.n)} och är byns tradition.`; log(s, t, 'world', [p.id]); kronikaBer(s, 'k_tradition', x.kock, { ratt: x.namn, ganger: ganger(x.n) }); count(s, 'specialTradition'); }
     return;
   }
   if ((p.skill.matlagning ?? 0) < SPECIAL.skill || rnd(s, 'mat', p) >= SPECIAL.chans * Math.pow(0.5, l.length)) return;

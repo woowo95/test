@@ -14,11 +14,10 @@
 // främlingen (liv.ts) och rövarna (rovare.ts) kommer in och går hem där, och utan värld gäller den närmaste kanten
 // (`kanterna` i varg.ts). Den som flyr i en strid går mot närmaste kanten. Scenarierna `klanbort` och `rattkant`.
 import { ALDER, ageOf, count, log } from './folk';
-import { kronika } from './historik';
 import { notis } from './notiser';
 import { KLAN, Klan, KlanPerson, klanById, klanMellan, nyKlan } from './klaner';
 import { eldPlats, getMap } from './karta';
-import { streckAv } from './ord';
+import { streckAv, och } from './ord';
 import { nyaGrannar } from './grannat';
 import { hinder, laggPlats, VarldPlats } from './landmarken';
 import { byRutor } from './placering';
@@ -30,6 +29,7 @@ import { medVarld, varldMark } from './varlden';
 import { hemPlats } from './ort'; // byns egen plats (steg 12.1.64)
 import { MARK_IDS, VARLD, VARLDMARK, VarldMark } from './varldmark';
 import { H, Person, State, T, W } from './typer';
+import { kronikaBer } from './berattelser';
 
 // var en plats ligger sett från huvudbyn: marken där och väderstrecket
 function hemAv(v: VarldMark, h: VarldPlats | undefined, p: VarldPlats) {
@@ -123,7 +123,7 @@ export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<
   count(s, 'utbrytning');
   const text = `${namn} är en ny by vid ${k.hem}: ${grupp.map(p => p.name).join(', ')} som lämnade byn.${forst.flyttSkal?.text ? ` ${forst.flyttSkal.text}` : ''}`; // skälet (B.42)
   log(s, text, 'world', grupp.map(p => p.id)); notis(s, 'utflytt', text, grupp.map(p => p.id));
-  kronika(s, text, 'utbrytning');
+  kronikaBer(s, 'k_nyBy', k.id, { by: namn, hem: k.hem, folk: och(grupp.map(p => p.name)), skal: forst.flyttSkal?.text ? ` ${forst.flyttSkal.text}` : '' });
   return k;
 }
 

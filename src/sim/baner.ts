@@ -13,7 +13,6 @@ import { flaggaNu, flaggText, flaggVaxter, flaggVaxterFinns, radFlagga } from '.
 import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
-import { kronika } from './historik';
 import { notis } from './notiser';
 import { varldHandelse } from './varldkronika';
 import { byHandelse } from './byrel';
@@ -29,6 +28,7 @@ import { hotNu } from './forradsmal';
 import { laggTillProjekt, PROJEKT } from './projekt';
 import { grundvarde } from './varde';
 import { clamp } from './slump';
+import { kronikaBer } from './berattelser';
 
 export const BANER = balans('baner', {
   vikt: 0.05, // banrets vikt i projekten i en fridfull by ...
@@ -83,7 +83,7 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
   s.banerForlust = { t: s.now, ...av !== undefined ? { av } : {} };
   count(s, 'banerTaget');
   const vem = radensNamn(s, av), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog byns baner.`;
-  log(s, text, 'world'); kronika(s, text, 'rovare'); notis(s, 'motgang', text);
+  log(s, text, 'world'); kronikaBer(s, 'k_banerTaget', t.id, { fiende: vem ? `krigarna från ${vem}` : 'fienden' }); notis(s, 'motgang', text);
   for (const p of living(s)) if (!p.gast) { tanke(p, 'banerSkam', s.now, { v: BANER.skam, tid: BANER.skamTim * HOUR }); upplev(s, p, 'banerTaget'); } // och skammen minns (steg 16.1.135)
   const vl = s.varld;
   if (vl && vl.huvud !== undefined && av !== undefined && av !== vl.huvud) {
@@ -95,7 +95,7 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
 function trofeForlorad(s: State, t: Ting) {
   count(s, 'banerTrofeForlorad');
   const vem = radensNamn(s, t.trofe), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog tillbaka sitt baner.`;
-  log(s, text, 'world'); kronika(s, text, 'rovare');
+  log(s, text, 'world'); kronikaBer(s, 'k_trofeForlorad', t.id, { fiende: vem ? `krigarna från ${vem}` : 'fienden' });
 }
 // byn tog banret t i strid från byn fran (radens nummer); utan t ett nytt baner med den byns flagga. Är det byns eget baner
 // som tagits tillbaka hänger det som förut
@@ -107,11 +107,12 @@ export function banerTrofe(s: State, fran: number | undefined, t?: Ting, p?: Per
     if (vl && r) t.flagga = radFlagga(vl, r);
   }
   t.agare = BYN; t.bar = undefined; t.hos = undefined; t.lass = undefined;
-  if (egen) { delete s.banerForlust; count(s, 'banerTillbaka'); const text = `${p ? p.name : 'Byn'} tog tillbaka byns baner.`; log(s, text, 'world', p ? [p.id] : []); kronika(s, text, 'strid'); return t; }
+  if (egen) { delete s.banerForlust; count(s, 'banerTillbaka'); const text = `${p ? p.name : 'Byn'} tog tillbaka byns baner.`; log(s, text, 'world', p ? [p.id] : []); kronikaBer(s, 'k_banerTillbaka', t.id, { vem: p?.name ?? 'byn' }); return t; }
   if (fran !== undefined) t.trofe = fran;
   count(s, 'banerTrofe');
   const vem = radensNamn(s, fran), text = `${p ? `${p.name} tog` : 'Byn tog'} banret från ${vem ?? 'fienden'}${t.flagga ? `: ${flaggText(t.flagga).toLowerCase()}` : ''}. Det hänger nu i byn.`;
-  log(s, text, 'world', p ? [p.id] : []); kronika(s, text, 'strid');
+  log(s, text, 'world', p ? [p.id] : []);
+  kronikaBer(s, 'k_banerByte', t.id, { vem: p?.name ?? 'byn', fran: vem ?? 'fienden', flagga: t.flagga ? `: ${flaggText(t.flagga).toLowerCase()}` : '' });
   if (vl && vl.huvud !== undefined && fran !== undefined && fran !== vl.huvud) {
     varldHandelse(vl, 'baner', s.now, { by: vl.huvud, mot: fran });
     byHandelse(vl, 'banerTaget', vl.huvud, fran); // förlorarnas syn på byn sjunker

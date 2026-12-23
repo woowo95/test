@@ -17,7 +17,6 @@ import { clamp, rnd } from './slump';
 import { ljusAt } from './ljus';
 import { gen, goraUtan, han, slaktOrd } from './ord';
 import { notis } from './notiser';
-import { kronika } from './historik';
 import { ARBETE, varuVarde } from './varde';
 import { ProjektDef, laggTillProjekt } from './projekt';
 import { LIV } from './liv';
@@ -222,7 +221,7 @@ export function runstenKlar(s: State, p: Person, t: Task) {
   count(s, 'runsten'); count(s, 'runsten_' + l.slag); if (bild) { count(s, 'bildsten'); if (l.motiv) count(s, 'bildsten_' + l.motiv); }
   handelse(s, p, 'skrev', undefined, 'en runsten'); if (l.slag === 'minne') tanke(p, 'resteMinnessten', s.now, { namn: l.om.namn }); else tanke(p, l.slag === 'helig' ? 'ristadeHeliga' : l.lag ? 'ristadeLag' : 'resteBedrift', s.now);
   const rad = l.slag === 'minne' ? `${p.name} reste en runsten efter ${l.om.namn}.` : l.lag ? `${p.name} ristade lagen ${l.om.namn.toLowerCase()} på en sten.` : l.slag === 'helig' ? `${p.name} ristade de heliga kvädena (${l.om.namn.toLowerCase()}) på en sten.` : `${p.name} reste en bildsten om ${bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift')}.`;
-  log(s, rad, 'rel', [p.id]); notis(s, 'runsten', rad, [p.id], { x, y }); kronika(s, rad, 'runsten');
+  log(s, rad, 'rel', [p.id]); notis(s, 'runsten', rad, [p.id], { x, y }); kronikaBer(s, 'k_runsten', id, { namn: p.name, om: l.slag === 'minne' ? l.om.namn : bild ? bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift') : l.om.namn.toLowerCase(), minne: l.slag === 'minne', lagen: !!l.lag, kvaden: l.slag === 'helig', bild });
 }
 
 // ---------- att läsa stenen ----------
@@ -236,7 +235,7 @@ export function runstenTimme(s: State) {
     if (!k.tek || k.ensam || living(s).some(q => !q.gast && knows(q, k.tek!))) continue;
     k.ensam = true;
     const rad = `Ingen i byn kan längre ${goraUtan(TEK[k.tek]!)}, men konsten står kvar i ${gen(k.av.namn)} bok.`;
-    log(s, rad, 'skill', [k.av.id]); kronika(s, rad, 'runsten');
+    log(s, rad, 'skill', [k.av.id]); kronikaBer(s, 'k_konstIBok', b.id, { konst: goraUtan(TEK[k.tek]!), av: k.av.namn });
   }
   if (!s.runstenar?.length) return;
   const folk = living(s).filter(q => q.task?.act !== 'sova');
@@ -269,7 +268,7 @@ export function skriftLista(s: State): SkriftRad[] {
 function skriftBorta(s: State) {
   const nu: [string, string][] = [...(s.runstenar ?? []).map(x => [`sten-${x.id}`, runstenRubrik(x)] as [string, string]), ...bockerna(s).map(t => [`ting-${t.id}`, bokTitel(t)] as [string, string])];
   const forr = s.skriftSedda ?? [], har = new Set(nu.map(x => x[0]));
-  for (const [id, titel] of forr) if (!har.has(id)) { kronika(s, `${titel} finns inte längre${id.startsWith('sten') ? '' : ': boken är förlorad'}.`, 'skrift'); count(s, 'skriftBorta'); }
+  for (const [id, titel] of forr) if (!har.has(id)) { kronikaBer(s, 'k_skriftBorta', Number(id.split('-')[1]), { titel, bok: id.startsWith('sten') ? '' : ': boken var förlorad' }); count(s, 'skriftBorta'); }
   if (nu.length || forr.length) s.skriftSedda = nu;
 }
 // i rutan som visas vid ett tryck: runorna överst och texten på svenska under
@@ -526,7 +525,7 @@ export function skrivKlar(s: State, p: Person) {
   if (l.bok) {
     (l.bok.delar ??= []).push(k); count(s, 'bokdel');
     if (l.bok.delar.length === 1) count(s, 'bocker'); // böckerna sedan byns början (steg 12.1.138, grafen i Byns tal)
-    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${tx.titel.toLowerCase()}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronika(s, rad, 'skrift'); } // steg 10.6.8
+    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${tx.titel.toLowerCase()}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronikaBer(s, 'k_bokBorjad', l.bok.id, { namn: p.name, titel: tx.titel.toLowerCase() }); } // steg 10.6.8
   }
   else {
     takeMaterial(s, p, 'pergament', 1, true, {}); const t = newTing(s, 'blad', 1, p.id); t.skrift = k; t.av = p.id; t.gjord = s.now;
@@ -563,3 +562,4 @@ import { nTools, wearTool } from './agande';
 // det skrivna bladets värde (steg 15.1.35, varde.ts): pergamentet, en dos bläck och skrivandet
 export const bladUr = (k: string): Ur | undefined => k === 'blad' ? { av: { pergament: 1, black: 1 }, min: SKRIFT.skrivMin, ger: 1 } : undefined;
 import type { Ur } from './varde';
+import { kronikaBer } from './berattelser';

@@ -393,8 +393,8 @@ SCENARIER.arv = {
     const partner = Math.abs(varde(s, a) - dVarde) < 1e-6 && varde(s, b) === 0 && yxor(s, a) === 1;
     const syns = s.log.some(l => l.text.startsWith(`${a.name} ärvde`) && l.text.includes('flintyxa') && l.text.includes(d.name));
     // krönikan (steg 9.2.127): det värdefullaste och resten som ett värde; loggen hela listan
-    const kr = (s.hist?.kronika ?? []).filter(r => r[2] === 'arv').map(r => r[1]).find(x => x.startsWith(`${a.name} ärvde`)) ?? '', helaRaden = s.log.find(l => l.text.startsWith(`${a.name} ärvde`))?.text ?? '';
-    const kort = / och saker värda .+ silver efter /.test(kr) && (helaRaden.match(/,/g) ?? []).length >= 1 && !kr.includes(',');
+    const kr = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_arv').map(r => r[1]).find(x => x.includes(a.name) && x.includes(d.name)) ?? '', helaRaden = s.log.find(l => l.text.startsWith(`${a.name} ärvde`))?.text ?? '';
+    const kort = / och saker värda .+ silver /.test(kr) && (helaRaden.match(/,/g) ?? []).length >= 1 && !kr.includes(',');
     const arv1 = s.stat?.arv ?? 0;
     // den som inte äger något lämnar inget arv, också när hen har en partner (samhalle-123)
     ({ s, d, a, b, c, e } = ny());
@@ -1117,7 +1117,7 @@ SCENARIER.handlare = {
       && (h.ut.x < 1 || h.ut.y < 1 || h.ut.x > SIM.W - 1 || h.ut.y > SIM.H - 1);
     const filt = !!h && h.fas === 'handlar' && SIM.utanforByn(s, SIM.hp(s, h).x, SIM.hp(s, h).y) <= SIM.HANDEL.avstand + SIM.HANDEL.letaLangre + 1
       && (s.filtar ?? []).some(f => f.handlare === h.id && f.varor.length === 0); // varorna ligger i packningen (steg 4.5.7.4)
-    const kron = (s.hist?.kronika ?? []).filter(k => k[1].includes('första handlaren')).length === 1;
+    const kron = (s.hist?.kronika ?? []).filter(k => k[2] === 'k_forstaHandlare').length === 1;
     // på kvällen väljer den som handlar för byn att gå till filten (night i val.ts)
     const kv = SIM.cloneState(s); if (kv.handlare && med) Object.assign(kv.handlare, structuredClone(med), { handlat: [] }); // med det hen kom med
     kv.now = new Date(kv.now).setHours(20, 0, 0, 0);
@@ -3173,8 +3173,8 @@ SCENARIER.skriftlista = {
     s.ting = SIM.tingOf(s).filter(t => t !== b && t !== bok);
     SIM.runstenTimme(s);
     const hEfter = kronikaFlik.html(), K = s.hist?.kronika ?? [];
-    const bortRad = K.some(k => k[2] === 'skrift' && String(k[1]).includes('finns inte längre'));
-    const forsta = K.some(k => k[2] === 'skrift' && String(k[1]).includes('första delen'));
+    const bortRad = K.some(k => k[2] === 'k_skriftBorta');
+    const forsta = K.some(k => k[2] === 'k_bokBorjad');
     Object.assign(kronikaVal, { del: 'handelser', kat: undefined, stad: undefined, skrift: undefined });
     return [
       [`en sten, ett blad och en bok ger tre rader, nyast först (${ordning.join(', ')})`, rader(h) === 3 && ordning[0] === `ting-${bok.id}` && ordning[2] === 'sten-1'],
