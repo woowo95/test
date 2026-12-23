@@ -558,7 +558,7 @@ Object.assign(ovrigtKrok, {
   behallare: arBehallare,
   vatskorAv: (_s: State, p: Person) => { const tot = habitTotal(p); return vatskaRader().filter(d => habitShare(p, [d.act], tot) > DELA.yrke).map(d => d.ger); },
   rymmer: (v: string, k: string) => ar_vatska(v) && passarI(v).includes(k),
-  ledig: (s: State, v: string) => !!ledigFor(s, v as VatskaId),
+  ledig: (s: State, v: string, p: Person) => !!ledigFor(s, v as VatskaId, p),
 });
 const receptMinne = new WeakMap<Person, { now: number; ut: Record<string, number>[] }>();
 let ravaror: Set<string> | undefined; // det som går åt i något recept, räknat när det frågas första gången

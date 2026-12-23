@@ -20,7 +20,7 @@ import { loggBer } from './berattelser';
 import { balans } from './balans';
 import { SJUK, insjukna } from './sjukdom';
 import { INGREDIENSER, KATEGORIER, Kategori, Maltidsniva, RATT, RATT_HUVUD, RATT_HUVUD_LIST, RATT_SAKER, RattHuvud, grupperAv, hallerSteg, nivaAvGrupper, rattId, utsadeKrok } from './ratter';
-import { type Ting, tingOf, vattenI } from './agande';
+import { type Ting, tingLedigt, tingOf, urHanden, vattenI } from './agande';
 import { temperature } from './vader';
 import { roofed } from './byggnad';
 import { getable, takeMaterial } from './behov';
@@ -259,7 +259,7 @@ export function sparFordelning(s: State, utanRymd = false) {
   let pool = ratOverAv(s, alla);
   if (pool < 1) return ut;
   const vet = (tek: string) => living(s).some(p => knows(p, tek));
-  const salt = amountOf(s, 'salt'), krukor = tingOf(s).filter(t => t.k === 'lerkruka_stor' && !t.vaxt && !t.kok && !t.inne && t.ler === undefined && t.hos === undefined && t.c > 0).length;
+  const salt = amountOf(s, 'salt'), krukor = tingOf(s).filter(t => t.k === 'lerkruka_stor' && !t.vaxt && !t.kok && !t.inne && t.ler === undefined && t.c > 0 && tingLedigt(s, t)).length;
   const rymd: Record<SparSatt, number> = {
     tork: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'tork'), 'tork'), rokeri: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'rokeri'), 'rokeri'),
     salt: vet('tork') ? Infinity : 0, syra: vet('syrning') ? krukor : 0, // syrningen: en kruka per recept
@@ -412,7 +412,7 @@ const rattHuvudForst = (ks: string[]) => ks.reduce((a, b) => huvudPlats(b) < huv
 // Soppan och grytan kokas i vatten ur en behållare (KATEGORIER.vatten, steg 16.3.100): utan så mycket vatten i byn kokas den rätten
 // inte (utanVatten: det som skulle kokas om vattnet fanns, så att vattnet hämtas, receptVattenKrok nedan)
 export function kokRecept(s: State, p?: Person, utanVatten = false): KokRecept | undefined {
-  const t = ledigKruka(s, Infinity);
+  const t = ledigKruka(s, Infinity, p);
   for (let m = t ? KOKKARL[t.k].satser : 1; m >= 1; m--) { const r = kokReceptAv(s, p, m, utanVatten); if (r) return r; }
   return undefined;
 }
@@ -436,7 +436,7 @@ function kokReceptAv(s: State, p: Person | undefined, m: number, utanVatten: boo
     const kats = RATT_HUVUD[hh].kat as Kategori[], kat = grupperAv(andra).includes('starkelse') ? kats[0] : kats[kats.length - 1];
     const vatten = kokVatten(kat) * m;
     if (vatten > 0 && !utanVatten && !harReceptVatten(s, vatten)) continue;
-    const kar = ledigKruka(s, vatten); // kärlet rätten kokas i: tomt, eller med en del av rättens vatten i (kanKoka kräver det)
+    const kar = ledigKruka(s, vatten, p); // kärlet rätten kokas i: tomt, eller med en del av rättens vatten i (kanKoka kräver det)
     if (kar && KOKKARL[kar.k].satser < m) continue;
     // rättens hållbarhet är medelvärdet av ingrediensernas (steg 9.6.7): med torkad råvara håller den länge
     const haller = hallerMedel([[huvud, RATT.huvud], [andra, RATT.andra], ...(smak ? [[smak, RATT.smak] as [string, number]] : [])]);
@@ -450,11 +450,11 @@ export const hallerMedel = (ing: [string, number][]) => { let h = 0, n = 0; for 
 // kokkärlen, det som tar mest först (steg 12.5.5): järngrytan tar dubbel sats och spricker inte, den mellanstora lerkrukan en
 export const KOKKARL: Record<string, { satser: number }> = { jarngryta: { satser: 2 }, lerkruka_mellan: { satser: 1 } };
 const KOKKARL_LIST = Object.keys(KOKKARL);
-// ett kokkärl som är färdigt, inte bärs och inte står på elden, det som tar mest först. Det är tomt, eller har bara vatten i och
+// ett kokkärl som är färdigt, som ingen använder (tingLedigt i agande.ts, steg 16.3.446) och som inte står på elden, det som tar mest först. Det är tomt, eller har bara vatten i och
 // högst så mycket som rätten kokas i (vatten): krukan är också ett vattenkärl, och vattnet i den är det rätten kokas i, som tas ur
 // den först (kokaKlar), så att den är tom när råvarorna läggs i (steg 16.3.100)
 const kanKokaI = (t: Ting, vatten: number) => !t.inne || vattenI(t) === t.inne.n && t.inne.n <= vatten;
-export const ledigKruka = (s: State, vatten = 0) => { for (const k of KOKKARL_LIST) { const t = tingOf(s).find(t => t.k === k && t.ler === undefined && kanKokaI(t, vatten) && !t.kok && !t.vaxt && t.hos === undefined && t.c > 0); if (t) return t; } return undefined; };
+export const ledigKruka = (s: State, vatten = 0, p?: Person) => { for (const k of KOKKARL_LIST) { const t = tingOf(s).find(t => t.k === k && t.ler === undefined && kanKokaI(t, vatten) && !t.kok && !t.vaxt && t.c > 0 && tingLedigt(s, t, p)); if (t) return t; } return undefined; };
 // krukorna som står på elden
 export const kokarNu = (s: State) => tingOf(s).filter(t => t.kok && !t.kok.klar);
 // så mycket av k som syras eller sjuder i krukorna just nu
@@ -479,7 +479,7 @@ const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0)
 const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
 // p kan laga mat: kan krukan, elden brinner, en ledig kruka, något att koka, byn har för få rätter och ingen annan lagar mat
 // (utanVatten: skulle laga mat om vattnet fanns, steg 16.3.100)
-export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity) && ratterBehovs(s) && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten); };
+export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity, p) && ratterBehovs(s) && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten, p); };
 // arbetena vid elden (ELDARBETEN i eld.ts): grillen står vid lägerelden, och krukan står i den närmaste elden som brinner tills
 // rätten kokat (den längsta tiden i krukan, soppan)
 ELDARBETEN.grilla = { eld: s => s.fire, tim: (s, p) => grillTid(s, p) / HOUR };
@@ -488,7 +488,7 @@ ELDARBETEN.koka_mat = { eld: (s, p) => narmasteEld(s, p), tim: () => (tillagMin(
 export const gropKvar = (s: State) => Math.max(0, festKrok.om(s) - KATEGORIER.grop.passiv * MIN) / HOUR;
 // förberedelsen är klar (KLAR i steg.ts): råvarorna tas, och rätten ställs på elden i krukan
 export function kokaKlar(s: State, p: Person) {
-  const r = kokRecept(s, p), t = r && ledigKruka(s, r.vatten), f = ELDARBETEN.koka_mat!.eld(s, p); // elden arbetet valde (steg 16.3.99)
+  const r = kokRecept(s, p), t = r && ledigKruka(s, r.vatten, p), f = ELDARBETEN.koka_mat!.eld(s, p); // elden arbetet valde (steg 16.3.99)
   if (!r || !t || !f?.lit) return;
   if (r.vatten > 0) taReceptVatten(s, r.vatten, t); // soppan och grytan: vattnet ur krukan rätten kokas i först och sedan ur de andra behållarna, som blir kvar tomma (steg 16.3.100)
   const ag: Record<string, number> = {};
@@ -496,6 +496,7 @@ export function kokaKlar(s: State, p: Person) {
   const alla = RATT.portioner * r.satser; // järngrytan ger dubbelt (steg 12.5.5)
   const n = oBrant(s, p, alla);
   count(s, 'brant', alla - n); if (r.satser > 1) count(s, 'kokat_' + t.k);
+  urHanden(t);
   t.kok = { r: r.id, n, kvar: KATEGORIER[r.kat].passiv * MIN, eld: f.id, ag, h: clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1), av: [r.huvud, r.andra, ...(r.smak ? [r.smak] : [])] };
   count(s, 'kokat'); gjort(s, p, 'kokat', 1);
   if (r.niva === 'fin') specialSats(s, p, r.id, [r.huvud, r.andra, ...(r.smak ? [r.smak] : [])], ageIndex(s)); // byns egen rätt (steg 10.7.29)

@@ -9229,6 +9229,74 @@ SCENARIER.krukstorlek = {
 };
 
 
+// steg 16.3.446: krukan i handen (anvandsNu och tingLedigt i agande.ts, ledigaFor i vatskor.ts, ledigKruka i matlagning.ts)
+SCENARIER.krukihand = {
+  text: 'Steg 16.3.446: en kruka som ingen använder är ledig, också när den blivit kvar i någons hand. Byns enda kruka bärs med vatten till fältet, och då kan ingen annan ta den, varken till saften, maten eller ett arbete med redskapet. När hen vattnat och vilar med den i handen krossar en annan sin saft i den. Den som ägaren är osams med får den inte ur handen, och den som är borta från byn har den med sig. En törstig hämtar krukan ur handen på den som vilar och smälter snö i den',
+  kor: () => {
+    const M = 'lerkruka_mellan', { MIN, HOUR } = SIM;
+    // två vuxna, och bara den ena har en kruka
+    const by = (seed = 1) => {
+      const s = SIM.createState(seed, START); klockan(s, 10); setFood(s, 5000); tandEld(s); SIM.setAmount(s, 'ved', 200);
+      s.ting = SIM.tingOf(s).filter(t => !SIM.arBehallare(t.k));
+      const v = vuxna(s), p = v[0]!, q = v.find(x => x !== p && x.id !== p.partner && !SIM.isKin(x, p))!;
+      s.people = [p, q]; for (const x of [p, q]) x.tek = { kruka: 1, odling: 1 };
+      const k = SIM.addTool(s, M, p) as SIM.Ting; k.x = k.y = undefined; SIM.placeTools(s);
+      return { s, p, q, k };
+    };
+    const mar = (s: SIM.State) => { for (const x of living(s)) Object.assign(x, { hunger: 1, torst: 1, rest: 1, warm: 1, toa: 1, social: 1, health: 1 }); };
+    const vilar = (s: SIM.State, x: SIM.Person) => { x.task = { act: 'vila', phase: 'do', tx: x.x, ty: x.y, until: s.now + 12 * HOUR, carry: 0, why: '' } as SIM.Task; };
+    const far = (s: SIM.State, x: SIM.Person) => ({ saft: SIM.PROJEKT.krossa_saft!.kan(s, x), mat: SIM.ledigKruka(s, 0, x) !== undefined, redskap: SIM.freeTools(s, x, M) > 0 });
+    const alla = (f: ReturnType<typeof far>, v: boolean) => f.saft === v && f.mat === v && f.redskap === v;
+    const visa = (f: ReturnType<typeof far>) => `saft ${f.saft ? 'ja' : 'nej'}, mat ${f.mat ? 'ja' : 'nej'}, redskap ${f.redskap ? 'ja' : 'nej'}`;
+    // q krossar bär till saft: hen gör arbetet till slut
+    const krossa = (s: SIM.State, q: SIM.Person) => {
+      const u = SIM.PROJEKT.krossa_saft!.uppgift(s, q), tk = q.task = { act: u.act, phase: 'do', tx: q.x, ty: q.y, until: s.now + 3 * MIN, carry: 0, why: '' } as SIM.Task;
+      for (let i = 0; i < 1200 && q.task === tk; i++) { mar(s); SIM.step(s, SIM.KLOCKA.slag); }
+      return SIM.vatskaAv(s, 'saft');
+    };
+
+    // p hämtar vatten i krukan till sitt fält och vattnar det, från vattnet till den sista rutan
+    const { s, p, q, k } = by(); SIM.setAmount(s, 'bar', 40);
+    const at = SIM.faltSite(s, 4, 12)!, f: SIM.Falt = { id: 1, x: at.x, y: at.y, w: 4, dir: SIM.faltRiktning(s, at.y), n: 12, agare: p.id, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: 12 }, () => ({ st: 'vaxer' as const, g: 'rovor' as const, v: 0.2, fu: 0.05 })) };
+    s.falt = [f]; SIM.sammanfatta(f);
+    const fore = far(s, q), v = SIM.vattenVal(s, p, 'odla')!;
+    p.x = v.spot.x; p.y = v.spot.y; SIM.take(s, p, v.karl!);
+    const tk = p.task = { act: 'vatten', phase: 'go', tx: v.spot.x, ty: v.spot.y, until: s.now + HOUR, carry: 0, falt: v.falt, ref: v.ref, tool: v.karl, why: v.why } as SIM.Task;
+    let prov = 0, tagen = 0, iHand = 0, saftFors = 0;
+    for (let i = 0; i < 3 * 3600 && p.task === tk; i++) {
+      if (i % 20 === 0) { prov++; if (!alla(far(s, q), false)) tagen++; if (k.hos === p.id) iHand++; }
+      if (i === 40) { const kopia = SIM.cloneState(s); saftFors = krossa(kopia, living(kopia).find(x => x.id === q.id)!); } // den som ändå krossar bär just då får ingen saft
+      mar(s); vilar(s, q); SIM.step(s, SIM.KLOCKA.slag);
+    }
+    const vattnat = f.r!.filter(r => (r.fu ?? 0) > 0.3).length, kvarIHand = k.hos === p.id && !k.inne;
+    vilar(s, p); q.task = undefined;
+    const efter = far(s, q);
+    const o = SIM.cloneState(s), op = living(o).find(x => x.id === p.id)!, oq = living(o).find(x => x.id === q.id)!; SIM.getRel(o, op, oq).op = -1;
+    const osams = far(o, oq), osamsSaft = krossa(o, oq);
+    op.ute = 1; SIM.getRel(o, op, oq).op = 0.5; const borta = far(o, oq); op.ute = undefined; const hemma2 = far(o, oq);
+    const saft = krossa(s, q), iKrukan = k.inne?.v === 'saft' && k.hos === undefined; SIM.placeTools(s);
+    const stalld = k.x !== undefined && SIM.isStored(s, k.x, k.y!), vilade = (p.task as SIM.Task | undefined)?.act === 'vila', sedan = far(s, q);
+
+    // snön: isen ligger, och krukan är kvar i handen på den som vilar
+    const n = by(6); n.s.kal = SIM.nyKalender(n.s.now, 0); klockan(n.s, 10); n.s.is = { vatten: 0, cm: 3 }; tandEld(n.s, 40);
+    SIM.take(n.s, n.p, M); mar(n.s); vilar(n.s, n.p); Object.assign(n.q, { torst: 0.3, task: undefined }); SIM.chooseTask(n.s, n.q);
+    const act = (n.q.task as SIM.Task | undefined)?.act; let sno = false;
+    for (let i = 0; i < 1440 && (n.q.task as SIM.Task | undefined)?.act === 'smalta'; i++) { SIM.step(n.s, 5); Object.assign(n.p, { torst: 1, warm: 1, hunger: 1, rest: 1, toa: 1 }); Object.assign(n.q, { warm: 1, hunger: 1, rest: 1, toa: 1 }); if (n.k.inne?.v === 'sno') sno = true; }
+    return [
+      [`en kruka i förrådet är ledig för alla arbeten (${visa(fore)})`, alla(fore, true)],
+      [`medan hen bär vatten med krukan och vattnar (${v.karl}, ${iHand} av ${prov} gånger i handen, ${vattnat} rutor vattnade) får ingen annan ta den (${tagen} gånger)`, v.karl === M && prov > 10 && iHand === prov && vattnat > 0 && tagen === 0],
+      [`... och den som då krossar bär får ingen saft (${saftFors})`, saftFors === 0],
+      [`när hen vattnat är den tomma krukan kvar i handen (${kvarIHand}), och den som behöver den får den (${visa(efter)})`, kvarIHand && alla(efter, true)],
+      [`en annan krossar sin saft i den (${saft} saft) medan hen vilar vidare (${vilade}), och krukan ställs i förrådet med saften i (${stalld})`, saft === 5 && iKrukan && vilade && stalld],
+      [`med saften i är den upptagen (${visa(sedan)})`, alla(sedan, false)],
+      [`den som ägaren är osams med får inte krukan ur handen (${visa(osams)}, ${osamsSaft} saft)`, alla(osams, false) && osamsSaft === 0],
+      [`den som är borta från byn har krukan med sig (${visa(borta)}), hemma är den ledig (${visa(hemma2)})`, alla(borta, false) && alla(hemma2, true)],
+      [`den törstige smälter snö (${act}) i krukan som var kvar i handen (${sno}) och dricker (${n.s.stat?.['smalt sno'] ?? 0})`, act === 'smalta' && sno && (n.s.stat?.['smalt sno'] ?? 0) >= 1],
+    ] as [string, boolean][];
+  },
+};
+
+
 // steg 16.3.211: snön smälts vid elden (snoStart, snoKlar och snoFram i vatskor.ts, vidBrinnande i kruka.ts)
 SCENARIER.snokruka = {
   lang: true,

@@ -177,7 +177,7 @@ const kanMjolkas = (d: Tamdjur, p: Person) => !!tamArt(d.art).mjolk && (d.mjolk 
 // En vuxen getahona som inte är hungrig får mjölk utom i istiden. En vuxen mjölkar henne i dagsljus när byn har en ledig kruka,
 // och mjölken blir en dryck i krukan (VATSKOR, vatskor.ts) som håller ett dygn. Kon kommer i fas 10, och då mjölkas också hon
 export function mjolkaVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !ledigFor(s, 'mjolk')) return undefined;
+  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !ledigFor(s, 'mjolk', p)) return undefined;
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
     if (!kanMjolkas(d, p)) continue;
@@ -200,15 +200,15 @@ export function mjolkaKlar(s: State, p: Person, ref?: number) {
   const d = tamdjurOf(s).find(q => q.id === ref);
   if (!d || (d.mjolk ?? 0) < 1) return;
   const n = tamArt(d.art).mjolk! + (d.mjolkRest ?? 0);
-  const t = mjolkKar(s, n);
+  const t = mjolkKar(s, n, p);
   if (!t || !fyllVatska(s, 'mjolk', n, t)) return;
   d.mjolk = 0; d.mjolkRest = Math.max(0, n - karRymmer(t)) || undefined;
   ovaArbete(s, p, 'mjolka', BOSKAP.mjolkMin); gjort(s, p, 'mjolkat'); count(s, 'mjolkat');
   forstaGang(s, 'mjolkHaft'); // byn har haft mjölk (tekniken Ost, steg 12.4.7)
   if (forstaGang(s, 'mjolkatGet')) log(s, `${p.name} mjölkade byns första ${tamArt(d.art).ord[1]}.`, 'world', [p.id]);
 }
-const mjolkKar = (s: State, n: number) => {
-  const lediga = ledigaFor(s, 'mjolk');
+const mjolkKar = (s: State, n: number, p: Person) => {
+  const lediga = ledigaFor(s, 'mjolk', p);
   return lediga.find(t => karRymmer(t) >= n) ?? lediga[lediga.length - 1];
 };
 

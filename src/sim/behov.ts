@@ -701,7 +701,7 @@ export const ovrigtKrok = {
   behallare: (_k: string) => false, // saken rymmer en vätska
   vatskorAv: (_s: State, _p: Person): readonly string[] => [], // vätskorna p gör i sitt arbete
   rymmer: (_v: string, _k: string) => false, // behållaren k rymmer vätskan v
-  ledig: (_s: State, _v: string) => true, // byn har en ledig behållare för vätskan v
+  ledig: (_s: State, _v: string, _p: Person) => true, // byn har en ledig behållare för vätskan v
 };
 // ett ting av slaget k som g äger och kan lämna ifrån sig: färdigt, tomt, inte i någons hand och inte det g behåller (utom)
 const ledigtTing = (s: State, g: Person, k: string, utom: readonly (Ting | undefined)[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && garAttGe(t)).sort((a, b) => b.c - a.c)[0];
@@ -740,9 +740,9 @@ export const BRUK_INSTRUMENT: BrukRad = {
 const behallarna = sakerSom(k => ovrigtKrok.behallare(k));
 export const BRUK_BEHALLARE: BrukRad = {
   id: 'behallare', namn: 'behållare', ar: k => ovrigtKrok.behallare(k), ting: true,
-  saknar: (s, p, k) => ovrigtKrok.vatskorAv(s, p).some(v => ovrigtKrok.rymmer(v, k) && !ovrigtKrok.ledig(s, v)) ? 1 : 0,
+  saknar: (s, p, k) => ovrigtKrok.vatskorAv(s, p).some(v => ovrigtKrok.rymmer(v, k) && !ovrigtKrok.ledig(s, v, p)) ? 1 : 0,
   behall: (s, p, k) => ovrigtKrok.vatskorAv(s, p).some(v => ovrigtKrok.rymmer(v, k)) ? 1 : 0,
-  kandidater: (s, p) => { const v = ovrigtKrok.vatskorAv(s, p).filter(q => !ovrigtKrok.ledig(s, q)); return v.length ? behallarna().filter(k => v.some(q => ovrigtKrok.rymmer(q, k))) : []; },
+  kandidater: (s, p) => { const v = ovrigtKrok.vatskorAv(s, p).filter(q => !ovrigtKrok.ledig(s, q, p)); return v.length ? behallarna().filter(k => v.some(q => ovrigtKrok.rymmer(q, k))) : []; },
 };
 // pengarna (steg 16.3.120, Stegen mot pengar): det man saknar är skatteskulden, inget behålls och allt är över. Ingen söker
 // pengar i samtalen (inga kandidater), men skulden gör dem mer värda för den som har den (skuldFaktor, steg 10.5.5)

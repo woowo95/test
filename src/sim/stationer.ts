@@ -13,7 +13,7 @@ import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGan
 import { han, hans, sinOrd, stor } from './ord';
 import { getable, isFamily, Recept, takeMaterial } from './behov';
 import { byBrist, eldReserv, materialBuffert, stationBrist } from './forradsmal';
-import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar } from './agande';
+import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar, tingLedigt } from './agande';
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
@@ -1823,10 +1823,10 @@ export function kanGoraTillbehor(s: State, p: Person, k: TillbehorSlag) {
   const d: TillbehorDef = TILLBEHOR[k];
   if (!d.tek.some(t => knows(p, t))) return false;
   const gor = andraGor(s, 'tillbehor', p), utan = utanTillbehor(s, k).length;
-  return utan > gor && Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && (!d.kar || !!tomtKar(s, d.kar));
+  return utan > gor && Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && (!d.kar || !!tomtKar(s, d.kar, p));
 }
-// en tom och ledig behållare av sorten k som ingen bär (brännpannans kruka)
-const tomtKar = (s: State, k: string) => tingOf(s).find(t => t.k === k && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && ingenHar(t) && t.c > 0);
+// en tom och ledig behållare av sorten k som ingen använder (brännpannans kruka)
+const tomtKar = (s: State, k: string, p: Person) => tingOf(s).find(t => t.k === k && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0 && tingLedigt(s, t, p));
 // platsen dit den som gör tillbehöret går: framför den första stationen som saknar det
 export function tillbehorSpot(s: State, k: TillbehorSlag) {
   const t = utanTillbehor(s, k)[0];
@@ -1838,7 +1838,7 @@ export function finishTillbehor(s: State, p: Person, tk: Task) {
   const k = tk.tool as TillbehorSlag, d = tillbehorDef(k);
   if (!d) return;
   const t = utanTillbehor(s, k)[0];
-  const kar = d.kar ? tomtKar(s, d.kar) : undefined;
+  const kar = d.kar ? tomtKar(s, d.kar, p) : undefined;
   if (!t || !Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n) || (d.kar && !kar)) return;
   for (const [m, n] of Object.entries(d.av)) takeMaterial(s, p, m, n);
   if (kar) s.ting = tingOf(s).filter(q => q !== kar); // krukan blir pannan
