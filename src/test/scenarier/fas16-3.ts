@@ -6731,3 +6731,65 @@ SCENARIER.strakstubbe = {
     ];
   },
 };
+
+SCENARIER.faltbuske = {
+  text: 'Steg 16.3.279: buskarna kostar lite när ett fält söker plats, för byn mister bären och grenarna när rutan röjs. Kartan är skog utom två lika stora gläntor lika långt bort, en bar och en full av buskar, och byn har ingen yxa: den som har frön röjer sitt fält i den bara, vilken av dem det än är. En glänta med buskar nära byn väljs ändå före en bar långt bort. Hagen och ängen röjs inte och räknar inte buskarna',
+  kor: () => {
+    const s = utanFarder(SIM.createState(5, START)), { W, H, ODLING } = SIM; klockan(s, 9);
+    const g = SIM.grodorNu(s)[0];
+    if (!g) return [['en gröda kan sås nu', false]];
+    for (const q of vuxna(s)) q.tek = { ...q.tek, odling: 1 };
+    SIM.setAmount(s, SIM.GRODOR[g].fro, 200 * ODLING.froPerRuta);
+    // den som har störst behov: gläntorna är precis så stora som hens fält, med bredden det prövas med först
+    const p = vuxna(s).sort((a, b) => SIM.faltBehov(s, b) - SIM.faltBehov(s, a))[0], behov = SIM.faltBehov(s, p);
+    const w = SIM.bredder(s, (s.nextFalt ?? 0) + 1, behov)[0], n = w * Math.min(Math.floor(behov / w), ODLING.sidaMax);
+    const gr = SIM.groundOf(s), gransen = SIM.byGrans(s), land = SIM.djupOf(s.seed).land;
+    // platserna där ett fält kan ligga när skogen är borta, och vad de kostar utan buskar: vägen från byn och vägen till vattnet
+    gr.trees.fill(0);
+    const upp = SIM.upptagna(s), fri = Array.from({ length: W * H }, (_, i) => SIM.rutaFri(s, gransen, i % W, Math.floor(i / W), false, upp));
+    interface Plats { x: number; y: number; d: number; rutor: number[] }
+    const platser: Plats[] = [];
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const ut = SIM.utanforByn(s, x + w / 2, y + 0.5);
+      if (ut > ODLING.faltTill) continue;
+      const rutor = SIM.faltRutor({ x, y, w, dir: SIM.faltRiktning(s, y), n } as SIM.Falt);
+      if (rutor.every(i => fri[i])) platser.push({ x, y, d: ut + SIM.JORD.vattenKost * Math.min(land[y * W + x], SIM.JORD.vattenMax), rutor });
+    }
+    platser.sort((a, b) => a.d - b.d);
+    // två gläntor som inte rör varandra, så lika långt bort som det går
+    const isar = (a: Plats, b: Plats) => Math.abs(a.x - b.x) > w + 1 || Math.abs(a.y - b.y) > 2 * n / w + 1;
+    let par: [Plats, Plats] | undefined, skillnad = Infinity;
+    for (let i = 0; i < platser.length && skillnad > 0.01; i++) for (let j = i + 1; j < platser.length && platser[j].d - platser[i].d < skillnad; j++) if (isar(platser[i], platser[j])) { par = [platser[i], platser[j]]; skillnad = platser[j].d - platser[i].d; break; }
+    if (!par) return [[`två platser lika långt bort (${platser.length} platser för ${w} gånger ${n / w} rutor)`, false]];
+    const [a, b] = par, nara = platser[0], langt = platser.filter(q => isar(nara, q)).at(-1)!;
+    // en kopia av byn där bara gläntorna är öppna, med buskar i dem som ska ha det
+    const by = (oppna: Plats[], buskar: Plats[]) => {
+      const c = SIM.cloneState(s), gc = SIM.groundOf(c); gc.trees.fill(1); gc.buske!.fill(0);
+      for (const q of oppna) for (const i of q.rutor) { gc.trees[i] = 0; gc.cover[i] = 1; if (buskar.includes(q)) gc.buske![i] = SIM.BUSKE + SIM.VANLIG; }
+      return c;
+    };
+    const ar = (at: { x: number; y: number } | undefined, q: Plats) => !!at && at.x === q.x && at.y === q.y;
+    const utan = SIM.faltSite(by([a, b], []), w, n), forsta = ar(utan, a) ? a : b, andra = forsta === a ? b : a;
+    const buskNara = by([nara, langt], [nara]), mark = by([forsta, andra], [forsta]);
+    // den som har störst behov får sin uppgift ur valet (faltUppgift), går dit och röjer hela fältet, ruta för ruta
+    const rojt = (bar: Plats, buskig: Plats) => {
+      const c = by([a, b], [buskig]), q = c.people.find(v => v.id === p.id)!, fore = new Set(SIM.faltOf(c).map(f => f.id)), buskar = SIM.antalBuskar(SIM.groundOf(c));
+      const u = SIM.iHelaForradet(() => SIM.faltUppgift(c, q)); // valet ser hela förrådet, som i chooseTask
+      if (!u) return { i: undefined, ibar: false, kvar: false };
+      const tk = q.task = { act: 'odla', tool: u.tool, tx: u.spot.x, ty: u.spot.y, until: c.now + HOUR } as SIM.Task;
+      q.x = u.spot.x; q.y = u.spot.y; SIM.startOdla(c, q, tk);
+      const f = SIM.faltOf(c).find(v => !fore.has(v.id));
+      for (let t = 0; f && t < 200 && f.steg === 'roja'; t++) SIM.workOdla(c, q, tk, 600);
+      return { i: f && SIM.faltRuta(f, 0), ibar: !!f && f.steg !== 'roja' && SIM.faltRutor(f).every(i => bar.rutor.includes(i)), kvar: SIM.antalBuskar(SIM.groundOf(c)) === buskar };
+    };
+    const r1 = rojt(b, a), r2 = rojt(a, b);
+    return [
+      [`gläntorna ligger lika långt bort (${a.d.toFixed(2)} och ${b.d.toFixed(2)} rutor, med vägen till vattnet) och har ${n} rutor var`, skillnad < 0.05 && SIM.nTools(s, 'yxa') === 0],
+      ['utan buskar väljs en av dem', ar(utan, a) || ar(utan, b)],
+      ['med buskar i den väljs den andra', ar(SIM.faltSite(mark, w, n), andra)],
+      [`byn röjer sitt fält i den bara gläntan, vilken av dem som än är bar (ruta ${r1.i} och ${r2.i}), och buskarna i den andra står kvar`, r1.ibar && r2.ibar && r1.kvar && r2.kvar],
+      [`en glänta med buskar nära (${nara.d.toFixed(1)} rutor) väljs före en bar långt bort (${langt.d.toFixed(1)})`, langt.d - nara.d > ODLING.buskKost * n && ar(SIM.faltSite(buskNara, w, n), nara)],
+      ['hagen och ängen, som inte röjs, räknar inte buskarna', ar(SIM.faltSite(mark, w, n, false, 0, 0), forsta)],
+    ];
+  },
+};

@@ -99,8 +99,8 @@ function byggDjuren(b: State, r: VarldRad) {
   const gammal = hagarOf(b)[0]; // hagen ur minnesbilden (steg 11.13.22)
   if (gammal) { for (const d of nya) { d.hage = gammal.id; d.x = gammal.x + 0.5 + Math.floor(rnd(b, 'vackt') * gammal.w); d.y = gammal.y + 0.5 + Math.floor(rnd(b, 'vackt') * gammal.h); } return; }
   // hagen så stor som djuren behöver, eller så stor som får plats (byn gör den större när den lever)
-  let n = hageSida(b), at = faltSite(b, n, n * n);
-  while (!at && n > HAGE.minSida) { n--; at = faltSite(b, n, n * n); }
+  let n = hageSida(b), at = faltSite(b, n, n * n, false, 0, 0);
+  while (!at && n > HAGE.minSida) { n--; at = faltSite(b, n, n * n, false, 0, 0); }
   if (!at) return; // ingen plats: djuren går lösa, som när de nyss köpts
   const hage = nyHage(b, { x: at.x, y: faltRiktning(b, at.y) > 0 ? at.y : at.y - (n - 1), w: n, h: n }), id = hage.id;
   b.byggV = (b.byggV ?? 0) + 1;
