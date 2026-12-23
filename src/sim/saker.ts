@@ -176,7 +176,7 @@ const DEF = {
   grillmort: { vikt: 0.2, namn: 'Grillad mört', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, haller: 2 },
   torrgadda: { vikt: 0.2, namn: 'Torkad gädda', niva: 'enkel', skaffa: RECEPT.torrgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.2 }, haller: 20 },
   torrmort: { vikt: 0.1, namn: 'Torkad mört', niva: 'enkel', skaffa: RECEPT.torrmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.3 }, haller: 20 },
-  mjarde: { vikt: 2, namn: 'Mjärde', skaffa: RECEPT.mjarde, stack: 1, ruta: 1, mapp: 'Redskap' }, // en flätad korg som sätts ut i vattnet (steg 7.4.2)
+  mjarde: { vikt: 2, namn: 'Mjärde', skaffa: RECEPT.mjarde, stack: 1, ruta: 1, mapp: 'Redskap', redskap: true }, // en flätad korg som sätts ut i vattnet (steg 7.4.2). Fällorna som går att bära är ting med skick, kvalitet och ägare (redskap, steg 16.3.195)
   huggen_sten: { namn: 'Huggen sten', skaffa: RECEPT.huggen_sten, stack: 20, vikt: 4, mapp: 'Material' }, // steg 7.5.1
   plankor: { namn: 'Plankor', skaffa: RECEPT.plankor, stack: 20, vikt: 2, mapp: 'Material' },
   blomma: { namn: 'Blomma', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material' }, // ängsblommor till krukorna (steg 10.7.3): ger inget att skörda, bara pynt
@@ -205,8 +205,8 @@ const DEF = {
   lintyg: { namn: 'Lintyg', ett: true, skaffa: RECEPT.lintyg, stack: 10, vikt: 0.5, mapp: 'Material' }, // steg 7.7.9
   vargtand: { namn: 'Vargtand', skaffa: RECEPT.vargtand, stack: 25, vikt: 0.05, mapp: 'Material' }, // steg 7.7.5
   leksak: { namn: 'Leksak', skaffa: RECEPT.leksak, stack: 10, vikt: 0.2, mapp: 'Redskap', lek: true }, // steg 7.5.4
-  snara: { namn: 'Snara', skaffa: RECEPT.snara, stack: 5, vikt: 0.2, mapp: 'Redskap' }, // steg 7.5.10
-  bur: { namn: 'Bur', skaffa: RECEPT.bur, stack: 1, vikt: 1, mapp: 'Redskap' }, // steg 10.10.13
+  snara: { namn: 'Snara', skaffa: RECEPT.snara, stack: 5, vikt: 0.2, mapp: 'Redskap', redskap: true }, // steg 7.5.10
+  bur: { namn: 'Bur', skaffa: RECEPT.bur, stack: 1, vikt: 1, mapp: 'Redskap', redskap: true }, // steg 10.10.13
   ridsadel: { namn: 'Ridsadel', skaffa: RECEPT.ridsadel, stack: 1, vikt: 4, mapp: 'Redskap' }, // ridsadeln (steg 11.11.4): läggs på hästen för den som rider ut på en resa
   packsadel: { namn: 'Packsadel', skaffa: RECEPT.packsadel, stack: 1, vikt: 6, mapp: 'Redskap' }, // packsadeln (steg 11.11.3): läggs på hästen eller oxen på en resa
   talt: { namn: 'Tält', ett: true, skaffa: RECEPT.talt, stack: 1, vikt: 10, mapp: 'Redskap' }, // tältet (steg 11.11.1): rymmer fyra en natt på resan

@@ -97,6 +97,7 @@ export const GANGFART = {
   yrsel: { namn: 'Yrsel (brist på mineraler)', tecken: '😵', kropp: true, varde: l => kanGa(l.p) ? yrselFaktor(l.p) : 1 },
   kryper: { namn: 'Kravlar: kan inte gå', tecken: '🐌', kropp: true, varde: l => kanGa(l.p) ? 1 : GANG.krypFart },
   bar: { namn: 'Bär någon', tecken: '🧍', kropp: true, varde: l => l.bar ? GANG.baraFart : 1 },
+  smyger: { namn: 'Smyger på ett djur', tecken: '👁', kropp: true, varde: l => l.p.task?.smyg?.fart ?? 1 }, // steg 16.3.400 (jakt.ts)
   mark: { namn: 'Marken', tecken: '🌲', varde: utanSaker, text: l => {
     const t = l.g.tiles[l.i];
     if (!isSoil(t)) return MARKNAMN[t] ?? 'Marken';

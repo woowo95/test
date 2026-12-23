@@ -46,7 +46,7 @@ import { getable, isFamily } from './behov';
 import { kanGoras } from './stationer';
 import { knows } from './teknik';
 import { wearUsed } from './redskap';
-import { Falt, JORD, faltById, faltOf, faltRutor, torraRutor, vattnaRutor } from './odling';
+import { Falt, JORD, faltById, faltOf, faltRutor, torraRutor, borjaVattna } from './odling';
 import { TORKA } from './torka';
 import { SJUK, foljd, insjukna } from './sjukdom';
 
@@ -354,6 +354,10 @@ export function vattenVal(s: State, p: Person, slag: 'torst' | 'odla' = 'torst')
 export const gastSackKrok = { fyll: (_q: Person) => undefined as void };
 export const hoKrok = { fylld: (_s: State, _p: Person, _t: Task) => undefined as void, fram: (_s: State, _p: Person, _t: Task) => undefined as void };
 export function vattenFylld(s: State, p: Person, t: Task) {
+  if (t.vattnar) { // rutorna är vattnade (steg 16.3.199): kärlet slits för turen
+    if (t.vattnar.gjort) count(s, 'vattnat'); // också under torkan (steg 12.1.79)
+    wearUsed(s, p, 1); return;
+  }
   if (t.ho) { hoKrok.fylld(s, p, t); return; } // till vattenhon (djurtorst.ts, steg 10.10.31)
   if (t.ref === FYLL && !t.falt) { // till örtköket: säcken står fylld tills någon kokar med den
     // kärlet i handen, eller annars ett med plats; aldrig ett kärl med något annat i. Vattnet läggs till det som redan finns i
@@ -374,15 +378,7 @@ export function vattenFylld(s: State, p: Person, t: Task) {
 // framme hos den törstige (arrive i steg.ts): hen dricker, och säcken slits
 export function vattenFram(s: State, p: Person, t: Task) {
   if (t.ho) { hoKrok.fram(s, p, t); p.task = undefined; return; } // vattnet hälls i hon (djurtorst.ts, steg 10.10.31)
-  if (t.falt) { // vattnet på fältet: en säck räcker till TORKA.sackRutor rutor
-    const f = faltById(s, t.ref), n = t.tool === 'lerkruka_mellan' ? JORD.karlRutor : TORKA.sackRutor;
-    if (f && vattnaRutor(s, f, p, n) > 0) { // per ruta (steg 9.7.4), också under torkan (steg 12.1.79)
-      count(s, 'vattnat');
-      if (forstaGang(s, 'vattnadeRutor')) log(s, `${p.name} vattnade rutorna på fältet, så att grödan fick rätt fukt.`, 'world', [p.id]);
-    }
-    if (f) wearUsed(s, p, 1);
-    p.task = undefined; return;
-  }
+  if (t.falt) { borjaVattna(s, p, t, t.tool === 'lerkruka_mellan' ? JORD.karlRutor : TORKA.sackRutor); return; } // på fältet: hen vattnar en ruta i taget (odling.ts, steg 16.3.199), så många som kärlet räcker till
   const q = byId(s, t.ref);
   if (q && (paKartan(q) || gastLever(q)) && Math.hypot(q.x - p.x, q.y - p.y) <= 2) {
     vardatSjuk(s, p, q); // (steg 13.10.18)

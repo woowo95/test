@@ -6,7 +6,7 @@ import { FOREST, isSoil } from '../../sim/vag';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { sjo as sjoFlik } from '../../ui/flikar/sjo';
 import { setByn, ui } from '../../ui/lage';
-import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat } from './hjalp';
+import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat, smygPlats, jaktKlart, smygTill } from './hjalp';
 
 // en vargflock med n vargar som stryker omkring vid (x, y) med hungern hunger, med nästa nummer i byn och det som står i mer
 const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
@@ -1963,17 +1963,20 @@ SCENARIER.kaninjakt = {
     const k0 = djurOf(s0)[0];
     // många försök från samma läge, med spjut och med stenar: varje försök med en ny slump ur jägarens följd
     const prova = (verktyg: string | undefined, n: number) => {
-      const ut = { fangst: 0, skadad: 0, borta: 0, skramd: 0, sar: 0, sett: 0, ratt: 0 };
-      const s = cloneState(s0), p = SIM.byId(s, p0.id)!;
+      const ut = { fangst: 0, skadad: 0, borta: 0, skramd: 0, sar: 0, sett: 0, ratt: 0, n: 0, tid: 0 };
+      const s = cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now;
       for (let i = 0; i < n; i++) {
-        let k!: ReturnType<typeof djurOf>[number];
-        const tk = jaktFran(s, p, verktyg, () => k = djurOf(s).find(d => d.id === k0.id) ?? djurOf(s)[0]);
+        s.now = t0;
+        const tk = jaktFran(s, p, verktyg, () => djurOf(s).find(d => d.id === k0.id) ?? djurOf(s)[0]);
         const sar = (p.skador ?? []).length;
-        SIM.jaktForsok(s, p, tk);
-        const f = tk.jf!; // försöket planeras när det börjar (Björn efter v159), och inget händer förrän det är slut
+        Object.assign(p, smygPlats(s, { x: tk.tx, y: tk.ty }, 7, i));
+        const f = smygTill(s, p, tk); // jägaren smyger fram på kartan, och inget händer med kaninen förrän försöket är slut
+        if (!f) continue;
+        ut.n++;
         if (f.sett) ut.sett++;
-        if (tk.carry === 0 && !s.djurHalsa && (f.kast > 0 ? f.stopp === f.kast : f.stopp <= f.kast * -10) && f.id === k.id) ut.ratt++;
-        SIM.jaktKlar(s, p, tk);
+        if (tk.carry === 0 && SIM.halsaOf(s, f.id).dod === (f.ut === 'fangad')) ut.ratt++; // den som träffas dör där den är, och ligger där tills jägaren tar upp den
+        jaktKlart(s, p, tk);
+        ut.tid += (s.now - t0) / 1000;
         if (tk.carry > 0) ut.fangst++;
         if (s.djurHalsa?.length) ut.skadad++;
         if (verktyg && !SIM.toolsOf(s, verktyg).length) ut.borta++;
@@ -2000,12 +2003,166 @@ SCENARIER.kaninjakt = {
     const st = s.stat ?? {};
     return [
       [`med spjut fångas ${spjut.fangst} av ${N}, med stenar ${sten.fangst}: stenen fångar sämre`, spjut.fangst > sten.fangst && sten.fangst > 0],
-      [`försöket planeras när det börjar: kaninen, var jägaren stannar och om hen blev sedd sparas (${spjut.ratt + sten.ratt} av ${2 * N} rätt; sedd ${spjut.sett + sten.sett} gånger), och kaninen fångas först när försöket är slut`, spjut.ratt + sten.ratt === 2 * N && spjut.sett + sten.sett > 0 && spjut.sett + sten.sett < 2 * N],
+      [`försöket avgörs när jägaren är framme eller blir sedd (sedd ${spjut.sett + sten.sett} gånger): kaninen faller i samma ögonblick som den träffas och bärs när jägaren hämtat den (${spjut.ratt + sten.ratt} av ${2 * N} rätt)`, spjut.ratt + sten.ratt === 2 * N && spjut.sett + sten.sett > 0 && spjut.sett + sten.sett < 2 * N],
       [`gruppen skräms av varje försök (${spjut.skramd} av ${N})`, spjut.skramd === N],
       [`en kanin som bara skadas springer (${spjut.skadad + sten.skadad} gånger i provet, ${st.jaktSkadad ?? 0} i byn)`, spjut.skadad + sten.skadad + (st.jaktSkadad ?? 0) > 0],
       [`det kastade spjutet försvinner ibland (${spjut.borta} av ${N} försök), oftare i vattnet (${iVatten} av ${N} kast) än på kort gräs (${paLand})`, spjut.borta > 0 && iVatten > paLand * 2],
       [`kaninen slår aldrig tillbaka: bara den som griper med händerna blir biten (${spjut.sar} med spjut, ${sten.sar} med händer och stenar)`, spjut.sar === 0],
       [`i byn: ${st.jaktForsok ?? 0} försök, ${st.jaktSmyg ?? 0} smög ända fram, ${st.jaktKast ?? 0} kast, ${st.jaktSedd ?? 0} gånger sedd först, ${st.jaktFangst ?? 0} kaniner`, (st.jaktFangst ?? 0) > 0 && (st.jaktKast ?? 0) > 0 && (st.jaktSedd ?? 0) > 0],
+    ];
+  },
+};
+
+SCENARIER.smyg = {
+  text: 'Steg 16.3.400: jägaren smyger på kartan. Med ett vatten mellan sig och haren går hen runt det och är hela tiden på en ruta där man kan gå; flyttar sig haren går hen efter; en hare som ser jägaren flyr därifrån den satt, med sin flock; i motvind kommer jägaren närmare. Ett försök tar ungefär två minuter',
+  kor: () => {
+    type Plats = { s: State; d: SIM.Djur; q: { x: number; y: number } };
+    const vuxen = (s: State) => living(s).find(q => ageOf(q, s.now) >= 16)!, avs = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    const gar = (s: State, x: number, y: number) => SIM.vattenNu(s)[tileOf(x, y)] !== T.Vatten && !SIM.blocked(s, x, y);
+    // ett ställe med minst tre rutor vatten rakt mellan jägaren och haren, och en väg runt
+    const vidVatten = (): Plats | undefined => {
+      for (let seed = 1; seed < 12; seed++) for (let h = 0; h < 8; h++) {
+        const s = createState(seed, START); klockan(s); s.now += h * 6 * HOUR;
+        for (const d of djurOf(s, s.now, [])) for (let v = 0; v < 32; v++) for (const r of [8, 10]) {
+          const q = { x: d.x + Math.cos(v * Math.PI / 16) * r, y: d.y + Math.sin(v * Math.PI / 16) * r };
+          if (q.x < 1 || q.y < 1 || q.x >= W - 1 || q.y >= H - 1 || !gar(s, q.x, q.y)) continue;
+          let vatten = 0;
+          for (let k = 0; k < 40; k++) if (SIM.vattenNu(s)[tileOf(q.x + (d.x - q.x) * k / 40, q.y + (d.y - q.y) * k / 40)] === T.Vatten) vatten += r / 40;
+          if (vatten >= 3 && SIM.jaktKrok.vag(s, q, SIM.freeNear(s, d.x, d.y))) return { s, d, q };
+        }
+      }
+      return undefined;
+    };
+    const vp = vidVatten();
+    let steg = 0, fel = 0, gick = 0, rakt = 0, kvar = Infinity;
+    if (vp) {
+      const { s, d, q } = vp, p = vuxen(s), tk = jaktFran(s, p, 'fiskespjut', d);
+      s.djurDoda = [...SIM.flockdjurOf(s, s.now, []), ...SIM.faglarOf(s, s.now, []), ...djurOf(s, s.now, []).filter(x => x.id !== d.id)].map(x => ({ id: x.id, t: s.now })); // bara haren är kvar
+      Object.assign(p, q); let f = { x: p.x, y: p.y }; rakt = avs(p, d);
+      const jf = smygTill(s, p, tk, () => { steg++; if (!gar(s, p.x, p.y)) fel++; gick += avs(p, f); f = { x: p.x, y: p.y }; });
+      if (jf) kvar = jf.d;
+    }
+    // haren som flyttar sig medan jägaren smyger, och haren som ser hen
+    const s0 = createState(6, START); klockan(s0);
+    const p0 = vuxen(s0), alla = djurOf(s0, s0.now, []).map(d => d.id);
+    const andra = [...SIM.flockdjurOf(s0, s0.now, []), ...SIM.faglarOf(s0, s0.now, [])].map(x => ({ id: x.id, t: s0.now })); // bara hararna är kvar
+    const prova = (n: number, extra: { flytta?: boolean; vind?: number }) => {
+      const ut = { n: 0, sett: 0, narme: 0, flydde: 0, flock: 0, efter: 0, nara: 0, avstand: 0, tid: 0, langst: 0 };
+      const s = cloneState(s0), p = SIM.byId(s, p0.id)!;
+      for (let i = 0; i < n; i++) {
+        s.now = s0.now;
+        const tk = jaktFran(s, p, 'fiskespjut', () => djurOf(s, s.now, []).find(d => d.id === alla[i % alla.length])!, { djurDoda: andra });
+        const m = { x: tk.tx, y: tk.ty }; Object.assign(p, smygPlats(s, m, 7, i));
+        const vind = extra.vind === undefined ? undefined : Math.atan2(m.y - p.y, m.x - p.x) + extra.vind;
+        let flyttad: { x: number; y: number } | undefined, ihop = false, sist = djurOf(s, s.now, []);
+        const f = smygTill(s, p, tk, () => {
+          if (tk.smyg) ihop = !!tk.smyg.nara; // hen tänker gå ända fram
+          sist = tk.smyg ? djurOf(s, s.now) : sist;
+          const d = sist.find(x => x.id === tk.smyg?.id);
+          if (extra.flytta && !flyttad && d && s.now - s0.now > 20 * SIM.SEC) { const a = avs(d, p); SIM.gruppFlyr(s, d.grupp, s.now, (d.y - p.y) / a * 4, -(d.x - p.x) / a * 4); flyttad = djurOf(s, s.now).find(x => x.id === d.id); } // 4 rutor åt sidan
+        }, vind);
+        if (!f) continue;
+        const sedan = djurOf(s, s.now + SIM.SEC, []), P = { x: p.x, y: p.y }; jaktKlart(s, p, tk); // P: där hen stod när det avgjordes
+        const langd = (s.now - s0.now) / 1000;
+        ut.n++; if (ihop) { ut.nara++; ut.avstand += f.d; } ut.tid += langd; ut.langst = Math.max(ut.langst, langd);
+        if (flyttad && avs(f, flyttad) < 2) ut.efter++;
+        if (!f.sett) { ut.narme++; continue; }
+        ut.sett++;
+        const satt = sist.find(x => x.id === f.id), grupp = sist.filter(x => x.grupp === satt?.grupp && !SIM.halsaOf(s, x.id).dod);
+        if (satt && avs(satt, f) < 1.5) ut.flydde++; // därifrån den satt när den såg hen
+        if (grupp.length && grupp.every(g => { const e = sedan.find(x => x.id === g.id); return !!e && avs(e, P) > avs(g, P); })) ut.flock++;
+      }
+      return ut;
+    };
+    const N = 200, vanlig = prova(N, {}), flytt = prova(60, { flytta: true }), med = prova(N, { vind: 0 }), mot = prova(N, { vind: Math.PI });
+    const snitt = (u: { avstand: number; nara: number }) => u.avstand / Math.max(1, u.nara);
+    return [
+      [`med ett vatten emellan (${rakt.toFixed(1)} rutor rakt fram) går jägaren runt det (${gick.toFixed(1)} rutor) och är ${kvar.toFixed(1)} rutor från haren när det avgörs`, !!vp && gick + kvar > rakt * 1.15 && kvar < 6],
+      [`hen är hela tiden på en ruta där man kan gå (${fel} av ${steg} fel)`, steg > 10 && fel === 0],
+      [`flyttar sig haren går jägaren efter den (${flytt.efter} av ${flytt.n} försök slutar vid harens nya plats)`, flytt.n >= 50 && flytt.efter >= flytt.n * 0.8],
+      [`haren ser ibland jägaren (${vanlig.sett} av ${vanlig.n}) och flyr då därifrån den satt (${vanlig.flydde}), bort från hen med hela flocken (${vanlig.flock})`, vanlig.n >= N * 0.95 && vanlig.sett > 0 && vanlig.narme > 0 && vanlig.flydde === vanlig.sett && vanlig.flock === vanlig.sett],
+      [`i motvind kommer den som vill ända fram närmare (${snitt(mot).toFixed(2)} rutor från haren i snitt) än i medvind (${snitt(med).toFixed(2)}), och blir sedd mer sällan (${mot.sett} mot ${med.sett})`, snitt(mot) < snitt(med) && mot.sett < med.sett],
+      [`ett försök tar i snitt ${Math.round(vanlig.tid / vanlig.n)} sekunder, ungefär två minuter (som längst ${Math.round(vanlig.langst)})`, vanlig.tid / vanlig.n > 90 && vanlig.tid / vanlig.n < 180],
+    ];
+  },
+};
+
+SCENARIER.jaktkast = {
+  text: 'Steg 16.3.401: kastet i jakten avgörs på kartan, i striden. Samma kast träffar mer sällan med ett träd emellan, och spjutet blir då kvar vid trädet; den som står i vägen kan träffas, och jägaren väntar helst på fri väg; haren faller eller flyr skadad i samma ögonblick; spjutet ligger där det landade tills jägaren hämtar det, och ligger kvar om hen går därifrån. Ett försök som pågick i en äldre sparfil börjar om',
+  kor: () => {
+    const s0 = createState(6, START); klockan(s0);
+    const vuxna = living(s0).filter(q => ageOf(q, s0.now) >= 16), p0 = vuxna[0], q0 = vuxna[1], avs = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    const alla = djurOf(s0, s0.now, []).filter(d => Math.min(d.x, d.y, W - d.x, H - d.y) > 8), /* vid kartans kant kan haren inte springa undan */ andra = [...SIM.flockdjurOf(s0, s0.now, []), ...SIM.faglarOf(s0, s0.now, [])].map(x => ({ id: x.id, t: s0.now }));
+    type Lage = 'fritt' | 'trad' | 'folk' | 'hast';
+    // samma försök ur samma läge: marken mellan jägaren och haren är öppen, eller så står ett träd eller en människa mitt emellan när hen siktar
+    const prova = (lage: Lage, n: number, o: { verktyg?: string; styrka?: number; ga?: boolean } = {}) => {
+      const ut = { n: 0, fallda: 0, skadade: 0, skadadFlydde: 0, direkt: 0, iTradet: 0, traffad: 0, vantade: 0, landade: 0, ligger: 0, hamtade: 0, kvar: 0, bild: 0, bildTrad: 0, bildFolk: 0, kast: 0 };
+      for (let i = 0; i < n; i++) {
+        const s = cloneState(s0), p = SIM.byId(s, p0.id)!, q = SIM.byId(s, q0.id)!, d = alla[i % alla.length], v = 'verktyg' in o ? o.verktyg : 'flintspjut';
+        s.djurSkramd = undefined; if (o.styrka !== undefined) p.pot = { ...p.pot, styrka: o.styrka };
+        for (let k = 0; k < i; k++) SIM.rnd(s, 'strid'); // en ny slump varje gång, men samma i alla lägen
+        const tk = jaktFran(s, p, v, d, { djurDoda: andra });
+        Object.assign(p, smygPlats(s, d, 4.5, i));
+        let mitt = { x: 0, y: 0 }, langt = false;
+        const b0 = { ...SIM.stridBild }, bild: SIM.SlagBild[] = []; Object.assign(SIM.stridBild, { pa: true, slag: bild, djur: [] }); let f: ReturnType<typeof smygTill>;
+        try { f = smygTill(s, p, tk, undefined, undefined, g => {
+          const [a, b] = g.st.kampar, tr = SIM.groundOf(s).trees;
+          langt = Math.hypot(b.x - a.x, b.y - a.y) >= 3; mitt = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          for (let k = 0; k <= 40; k++) tr[tileOf(a.x + (b.x - a.x) * k / 40, a.y + (b.y - a.y) * k / 40)] = 0;
+          if (lage === 'trad') tr[tileOf(mitt.x, mitt.y)] = 1;
+          if (lage === 'folk' || lage === 'hast') { q.x = mitt.x; q.y = mitt.y; }
+          if (lage === 'hast') { b.overraskad = undefined; a.vant = SIM.JAKTSYN.siktaSett; } // haren ser hen, och hen kastar genast
+        }, sm => { sm.stopp = 5; sm.nara = undefined; sm.runt = undefined; }); } finally { Object.assign(SIM.stridBild, b0); } // alla kastar härifrån
+        if (!f || !langt) continue; // bara kasten, inte sticken
+        ut.n++;
+        // bilden får varje kast en gång, dit det kom: till trädet, till den som stod i vägen, till haren eller förbi den
+        const kasten = f.st.logg.filter(r => r.kast && r.sl), iLuften = bild.filter(h => h.kast);
+        ut.kast += kasten.length;
+        kasten.forEach((r, j) => {
+          const h = iLuften[j]; if (!h || h.mx !== r.nx || h.my !== r.ny) return;
+          ut.bild++;
+          if (lage === 'trad' && r.h === 'miss' && tileOf(h.mx, h.my) === tileOf(mitt.x, mitt.y)) ut.bildTrad++;
+          if (r.h === 'vada' && avs({ x: h.mx, y: h.my }, q) < 1) ut.bildFolk++;
+        });
+        const sl = f.st.logg.find(r => r.kast), h = SIM.halsaOf(s, f.id), nu = f.fly[f.fly.length - 1];
+        if (f.ut === 'fangad') ut.fallda++;
+        const traff = f.st.logg.find(r => r.h === 'traff' && r.b === 2), dog = f.st.logg.find(r => r.h === 'dod' && r.a === 2), flydde = f.st.logg.find(r => r.h === 'flykt' && r.a === 2);
+        if (f.ut === 'skadad') { ut.skadade++; if (!h.dod && h.sar > 0 && avs(nu, p) > f.d + 0.5) ut.skadadFlydde++; }
+        if (traff && (dog ? dog.t === traff.t && h.dod : !!flydde && flydde.t - traff.t <= SIM.STRID.tick + 1e-9)) ut.direkt++;
+        if (f.st.logg.some(r => r.h === 'vantar')) ut.vantade++;
+        if ((q.skador ?? []).length) ut.traffad++;
+        const t = SIM.tingOf(s).find(x => x.k === v);
+        if (sl?.ner === 1 && t) {
+          ut.landade++;
+          const land = SIM.freeNear(s, sl.nx!, sl.ny!); // i vattnet landar det på stranden
+          if (Math.hypot(t.x! + 0.5 - land.x, t.y! + 0.5 - land.y) < 1.5 && t.hos === undefined) ut.ligger++;
+          if (lage === 'trad' && tileOf(sl.nx!, sl.ny!) === tileOf(mitt.x, mitt.y)) ut.iTradet++;
+          const x = t.x, y = t.y;
+          if (o.ga) { SIM.avbryt(s, p); s.now += SIM.MIN; if (t.x === x && t.y === y && SIM.tingOf(s).includes(t)) ut.kvar++; }
+          else { jaktKlart(s, p, tk); if (t.hos === p.id && t.x === undefined && tk.tool === v && avs(p, { x: x! + 0.5, y: y! + 0.5 }) < 6) ut.hamtade++; }
+        }
+      }
+      return ut;
+    };
+    const N = 90, fritt = prova('fritt', N), trad = prova('trad', N), folk = prova('folk', N), hast = prova('hast', N), svag = prova('fritt', N, { verktyg: undefined, styrka: 1 }), sten = prova('fritt', N, { verktyg: undefined }), gick = prova('fritt', 60, { ga: true });
+    const proven = [fritt, trad, folk, hast, svag, sten], summa = (f: (u: typeof fritt) => number) => proven.reduce((a, u) => a + f(u), 0);
+    const antal = (u: { fallda: number; skadade: number }) => u.fallda + u.skadade, andel = (u: { fallda: number; skadade: number; n: number }) => antal(u) / Math.max(1, u.n);
+    // en äldre sparfil där ett försök pågick (tk.jf): jägaren är kvar i jakten och börjar om
+    const g = cloneState(s0), gp = SIM.byId(g, p0.id)!, d0 = alla[0]; Object.assign(gp, smygPlats(g, d0));
+    gp.task = { ...jaktFran(g, gp, 'flintspjut', d0, { djurDoda: andra }), jf: { t: g.now, id: d0.id, x: d0.x, y: d0.y, sx: gp.x, sy: gp.y, v: 'flintspjut', stopp: 3, kast: 3, sett: false, ut: 'fangad', extra: 40, g: 1, blod: 1 } } as SIM.Task;
+    g.v = 84; const m = SIM.migrate(g), mp = SIM.byId(m, p0.id)!, mt = mp.task!, borta = !('jf' in mt) && mt.carry === 0;
+    SIM.jaktSteg(m, mp, mt, 1);
+    return [
+      [`samma kast träffar mer sällan med ett träd emellan (${antal(trad)} av ${trad.n}) än utan (${antal(fritt)} av ${fritt.n}), och trädet tog spjutet ${trad.iTradet} gånger`, fritt.n >= 60 && andel(trad) < andel(fritt) * 0.75 && trad.iTradet > 0 && fritt.iTradet === 0],
+      [`den som står i vägen kan träffas när jägaren kastar i hast efter en hare som sett hen (${hast.traffad} av ${hast.n}), aldrig när ingen står där (${fritt.traffad})`, hast.traffad > 0 && fritt.traffad === 0],
+      [`annars väntar jägaren på fri väg (${folk.vantade} av ${folk.n}), och haren kommer undan (${antal(folk)} träffade)`, folk.vantade > folk.n / 2 && andel(folk) < andel(fritt) * 0.75],
+      [`den som kastar svagt skadar ibland haren utan att den faller, och den flyr skadad (${svag.skadadFlydde} av ${svag.skadade})`, svag.skadade > 0 && svag.skadadFlydde === svag.skadade],
+      [`också en vanlig jägares träff snuddar ibland bara haren, som flyr skadad (${sten.skadadFlydde} av ${sten.skadade} med sten och ${fritt.skadadFlydde} av ${fritt.skadade} med spjut), men oftast faller den (${sten.fallda + fritt.fallda})`, sten.skadade > 0 && sten.skadadFlydde === sten.skadade && fritt.skadadFlydde === fritt.skadade && sten.fallda > sten.skadade && fritt.fallda > fritt.skadade],
+      [`bilden får varje kast dit det kom (${summa(u => u.bild)} av ${summa(u => u.kast)}): till trädet som tog det (${trad.bildTrad}) och till den som stod i vägen (${hast.bildFolk})`, summa(u => u.kast) > 0 && summa(u => u.bild) === summa(u => u.kast) && trad.bildTrad > 0 && hast.bildFolk > 0],
+      [`haren faller eller flyr i samma ögonblick som den träffas (${fritt.direkt + svag.direkt + sten.direkt} av ${antal(fritt) + antal(svag) + antal(sten)})`, fritt.direkt + svag.direkt + sten.direkt === antal(fritt) + antal(svag) + antal(sten)],
+      [`spjutet ligger där det landade (${fritt.ligger} av ${fritt.landade}), och jägaren går dit och hämtar det (${fritt.hamtade})`, fritt.landade > 0 && fritt.ligger === fritt.landade && fritt.hamtade === fritt.landade],
+      [`går hen därifrån ligger det kvar (${gick.kvar} av ${gick.landade})`, gick.landade > 0 && gick.kvar === gick.landade],
+      [`ett försök som pågick i en äldre sparfil börjar om (${mt.smyg ? 'smyger' : mt.kast ? 'framme' : 'inget'})`, borta && !!(mt.smyg || mt.kast)],
     ];
   },
 };
@@ -2016,31 +2173,30 @@ SCENARIER.motvind = {
     const s0 = createState(6, START);
     klockan(s0);
     const p0 = living(s0).find(q => ageOf(q, s0.now) >= 16)!;
-    const alla = djurOf(s0).map(d => d.id);
-    const prova = (vind: 'med' | 'mot', kan: number, n: number) => {
-      const ut = { sett: 0, extra: 0, lard: 0 };
-      const s = cloneState(s0), p = SIM.byId(s, p0.id)!;
+    const alla = djurOf(s0).map(d => d.id), andra = [...djurOf(s0), ...SIM.flockdjurOf(s0), ...SIM.faglarOf(s0)].map(d => ({ id: d.id, t: s0.now })); // bara haren jägaren smyger på är där, så att vinden står mot just den
+    const prova = (vind: 'med' | 'mot', kan: number, n: number, glom = false) => {
+      const ut = { sett: 0, osedd: 0, extra: 0, lard: 0 };
+      const s = cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now;
       p.kunskap = kan ? { motvind: { v: kan, t: s.now } } : undefined;
       for (let i = 0; i < n; i++) {
-        const tk = jaktFran(s, p, 'flintspjut', () => djurOf(s).find(d => d.id === alla[i % alla.length]) ?? djurOf(s)[0]); // kaninerna i tur och ordning, i olika terräng
+        s.now = t0; if (glom) p.kunskap = undefined;
+        const tk = jaktFran(s, p, 'flintspjut', () => djurOf(s, s.now, []).find(d => d.id === alla[i % alla.length])!, { djurDoda: andra.filter(d => d.id !== alla[i % alla.length]) });
+        Object.assign(p, smygPlats(s, { x: tk.tx, y: tk.ty }, 7, i)); // kaninerna i tur och ordning, i olika terräng
         // vinden blåser rakt från jägaren mot kaninen (medvind) eller tvärtom (motvind)
-        const v = SIM.vaderNu(s), r = Math.atan2(tk.ty - p.y, tk.tx - p.x);
-        v.vind = 1; v.rikt = vind === 'med' ? r : r + Math.PI;
-        SIM.jaktForsok(s, p, tk);
-        const f = tk.jf!;
-        if (f.sett) ut.sett++;
-        ut.extra += f.extra;
-        SIM.jaktKlar(s, p, tk);
+        const r = Math.atan2(tk.ty - p.y, tk.tx - p.x), f = smygTill(s, p, tk, undefined, vind === 'med' ? r : r + Math.PI);
+        if (!f) continue;
+        if (f.sett) ut.sett++; else { ut.osedd++; ut.extra += (f.t - t0) / 1000; } // så lång tid smyget tog fram till djuret
+        jaktKlart(s, p, tk);
         p.skador?.splice(0); p.health = 1;
       }
       ut.lard = SIM.kn(p, 'motvind');
       return { ...ut, log: s.log.some(l => l.text.includes('har lärt sig att smyga på djuren i motvind')) };
     };
-    const N = 600, med = prova('med', 0, N), mot = prova('mot', 0, N), kan = prova('med', 1, N), kanMot = prova('mot', 1, N);
+    const N = 600, med = prova('med', 0, N), mot = prova('mot', 0, N), kan = prova('med', 1, N), kanMot = prova('mot', 1, N), aldrig = prova('med', 0, N, true);
     return [
       [`utan kunskapen ser kaninen jägaren oftare i medvind (${med.sett} av ${N}) än i motvind (${mot.sett})`, med.sett > mot.sett * 1.3],
-      [`den som kan smyga i motvind går runt: i medvind sedd ${kan.sett} gånger, nära motvinden (${mot.sett})`, kan.sett < med.sett && Math.abs(kan.sett - mot.sett) <= N * 0.08],
-      [`att gå runt tar längre tid (${Math.round(kan.extra / N)} s extra i snitt mot ${Math.round(kanMot.extra / N)} s när vinden redan står rätt)`, kan.extra > kanMot.extra],
+      [`den som kan smyga i motvind går runt: i medvind sedd ${kan.sett} gånger av ${N}, mot ${aldrig.sett} för den som inte kan och inte lär sig, och nära så sällan som när vinden redan står rätt för den som kan (${kanMot.sett})`, kan.sett < aldrig.sett && Math.abs(kan.sett - kanMot.sett) <= N * 0.08],
+      [`att gå runt tar längre tid (${Math.round(kan.extra / kan.osedd)} s i snitt fram till djuret mot ${Math.round(kanMot.extra / kanMot.osedd)} s när vinden redan står rätt)`, kan.extra / kan.osedd > kanMot.extra / kanMot.osedd],
       [`jägaren lär sig efter många jakter där kaninen känt lukten (kunskap ${med.lard.toFixed(2)} efter ${N} försök i medvind, ${mot.lard.toFixed(2)} i motvind), och det står i loggen`, med.lard >= SIM.MOTVIND.kand && mot.lard === 0 && med.log],
       [`kunskapen heter "${SIM.KUNSKAPER.motvind?.namn}" i personens lista`, !!SIM.KUNSKAPER.motvind],
     ];
@@ -2494,7 +2650,7 @@ SCENARIER.arbete = {
     const jakt = (s: State, x: number, y: number) => ({ act: 'jakt', phase: 'do', tx: x, ty: y, until: s.now + 2 * HOUR, carry: 0, dark: !SIM.isLight(s.now) }) as SIM.Task;
     // nära en kanin smyger jägaren; ser hen en grupp längre bort går hen dit
     const s1 = cloneState(s0), p1 = SIM.byId(s1, p0.id)!, k = djurOf(s1)[0];
-    const nara = jakt(s1, k.x, k.y), r1 = jaktForsok(s1, p1, nara);
+    Object.assign(p1, smygPlats(s1, k)); const nara = jakt(s1, k.x, k.y), r1 = jaktForsok(s1, p1, nara);
     // en plats där ingen kanin är nära men någon syns
     const md = SIM.KANINER.narvR + SIM.KANINER.hopp * SIM.KANINER.hoppMax, tiles = getMap(s1.seed).tiles;
     let gx = -1, gy = -1;
@@ -2544,7 +2700,7 @@ SCENARIER.arbete = {
     const gor = Object.values(STATIONER).flatMap(d => d.gor).every(a => verbOf(a).length > 0);
     const text = taskText(nara) === 'Jagar: smyger på byte' && taskText({ act: 'elda', phase: 'back', tx: 0, ty: 0, until: 0, carry: 1 }) === 'Lägger ved på elden: bär ved till elden';
     return [
-      [`nära en kanin smyger jägaren (${r1}, ${underText(nara)})`, r1 === 0 && !!nara.jf && nara.leta === undefined && underText(nara) === 'smyger på byte'],
+      [`nära en kanin smyger jägaren (${r1}, ${underText(nara)})`, r1 === 0 && !!nara.smyg && nara.leta === undefined && underText(nara) === 'smyger på byte'],
       [`ser hen en grupp längre bort går hen dit (${r2}, ${underText(bort)})`, gx >= 0 && r2 === -2 && bort.leta === 'grupp' && bort.phase === 'go' && underText(bort) === 'går mot hararna'],
       [`ser hen ingen letar hen ${d3.toFixed(1)} rutor bort (${under3}), dit hen tror att det ger mest per tid (bara ${hogre} av ${alla} rutor ger mer än dubbelt så mycket)`, r3 === -2 && leta3 === 'karta' && under3 === 'letar efter byte' && d3 >= JAKT.letaMin - 1 && d3 <= JAKT.letaMax + 1 && hogre < alla * 0.05],
       [`... och fortsätter leta (${soker} gånger på 1,5 timmar, gick ${gick.toFixed(1)} rutor)`, soker >= 2 && gick >= JAKT.letaMin],
@@ -2558,35 +2714,32 @@ SCENARIER.arbete = {
 };
 
 SCENARIER.harflykt = {
-  text: 'Steg 4.5.4.1: hararna flyr alltid bort från jägaren, aldrig mot eller förbi hen, och hela flocken följer med den som flyr, så att jägaren får smyga sig nära igen. Det synliga försöket: jägaren letar, smyger jämnt fram i en minut, siktar 3–5 sekunder och kastar',
+  text: 'Steg 4.5.4.1: hararna flyr alltid bort från jägaren, aldrig mot eller förbi hen, och hela flocken följer med den som flyr, så att jägaren får smyga sig nära igen. Det synliga kastet: jägaren siktar 3–5 sekunder och kastar',
   kor: () => {
     const s = createState(6, START);
     klockan(s);
     const p = living(s).find(q => ageOf(q, s.now) >= 16)!;
-    let n = 0, bort = 0, ihop = 0, stilla = 0, harBort = 0, sikta = 0, smyg = 0, kortast = Infinity, langst = 0;
+    let n = 0, bort = 0, ihop = 0, stilla = 0, harBort = 0, sikta = 0, kortast = Infinity, langst = 0;
     for (let i = 0; i < 40; i++) {
       const tk = jaktFran(s, p, i % 2 ? 'flintspjut' : undefined, () => djurOf(s, s.now, [])[i % 3] ?? djurOf(s, s.now, [])[0]);
-      SIM.jaktForsok(s, p, tk);
-      const f = tk.jf;
+      Object.assign(p, smygPlats(s, { x: tk.tx, y: tk.ty }, 7, i));
+      const f = smygTill(s, p, tk);
       if (!f) continue;
       n++;
-      const o = SIM.jaktForlopp(f), grupp = djurOf(s, s.now, []).find(d => d.id === f.id)!.grupp;
+      const tFlock = f.st.logg.find(r => r.sl || r.h === 'flykt')!.t, P = { x: p.x, y: p.y }, grupp = Math.floor(f.id / 8); // flocken flyr av kastet, eller när haren sett jägaren
       const vid = (u: number) => new Map(djurOf(s, f.t + u * SIM.SEC, []).filter(d => d.grupp === grupp).map(d => [d.id, d]));
-      const fore = vid(0), strax = vid(o.tFlock - 1), efter = vid(o.tFlock + 1);
+      const fore = vid(Math.min(0, tFlock - 1)), strax = vid(tFlock - 1), efter = vid(tFlock + 1);
       // flockens mitt strax innan haren flyr är densamma som utan flykten
       const mitt = (u: number) => grupperOf(s, f.t + u * SIM.SEC).find(g => g.id === grupp)!, fl = s.djurFlykt;
-      const med = mitt(o.tFlock - 1); s.djurFlykt = undefined; const utan = mitt(o.tFlock - 1); s.djurFlykt = fl;
+      const med = mitt(tFlock - 1); s.djurFlykt = undefined; const utan = mitt(tFlock - 1); s.djurFlykt = fl;
       if (strax.size === fore.size && med.x === utan.x && med.y === utan.y) stilla++;
-      const dP = (d: { x: number; y: number }) => Math.hypot(d.x - o.P.x, d.y - o.P.y);
+      const dP = (d: { x: number; y: number }) => Math.hypot(d.x - P.x, d.y - P.y);
       if ([...fore].every(([id, d]) => { const e = efter.get(id); return !!e && dP(e) > dP(d); })) bort++;
       if ([...fore].every(([id, d]) => { const e = efter.get(id); return !!e && Math.abs(Math.hypot(e.x - d.x, e.y - d.y) - SIM.JAKT.fly) < 1.5; })) ihop++;
-      let ok = true;
-      for (let u = 0; u < o.E; u += 0.5) if (dP(o.kanin(u)) < dP(o.R) - 1e-9) ok = false;
-      if (ok) harBort++;
-      if (!o.kast || f.sett || o.tK - o.tA >= 3 - 1e-9 && o.tK - o.tA <= 5 + 1e-9) sikta++;
-      if (Math.abs(o.tA - o.tS - 60) < 1e-9 && o.tS > 0) smyg++;
-      const syns = o.E - o.tS; kortast = Math.min(kortast, syns); langst = Math.max(langst, syns);
-      SIM.jaktKlar(s, p, tk);
+      if (f.fly.every(q => dP(q) >= dP(f) - 1e-9)) harBort++;
+      if (!f.kast || f.sett || f.sikta >= 3 - 1e-9 && f.sikta <= 5 + SIM.STRID.tick) sikta++;
+      jaktKlart(s, p, tk);
+      const syns = (s.now - f.t) / 1000; kortast = Math.min(kortast, syns); langst = Math.max(langst, syns);
     }
     return [
       [`${n} försök`, n >= 30],
@@ -2594,8 +2747,8 @@ SCENARIER.harflykt = {
       [`hela flocken flyr bort från jägaren (${bort} av ${n})`, bort === n],
       [`flocken håller ihop: alla flyttar lika långt (${ihop} av ${n})`, ihop === n],
       [`den jagade haren flyr aldrig mot jägaren (${harBort} av ${n})`, harBort === n],
-      [`jägaren smyger en minut (${smyg} av ${n}) och siktar 3–5 sekunder innan hen kastar (${sikta} av ${n})`, smyg === n && sikta === n],
-      [`det synliga försöket, från att hen börjar smyga, tar ${Math.round(kortast)}–${Math.round(langst)} sekunder`, kortast >= 60 && langst <= 200],
+      [`jägaren siktar 3–5 sekunder innan hen kastar (${sikta} av ${n})`, sikta === n],
+      [`kastet, sticket eller greppet och det hen gör efteråt tar ${Math.round(kortast)}–${Math.round(langst)} sekunder`, kortast > 0 && langst <= 140],
     ];
   },
 };

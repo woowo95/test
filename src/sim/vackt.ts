@@ -23,7 +23,7 @@ import { newTing } from './agande';
 import { planeraHus } from './byggplan';
 import { bitsOf, housesOf, Hus, MATERIAL, husRutor, iHusRek, touch } from './byggnad';
 import { workOn } from './bygg';
-import { groundOf } from './mark';
+import { groundOf, utanBuskar } from './mark';
 import { kronaOver } from './skog';
 import { changed, put } from './lager';
 import { ACTS } from './handlingar';
@@ -114,6 +114,7 @@ export function vackBy(s: State, nr: number): State | undefined {
 // byn är byggd: sederna och delningen räknas, och byn går i slagen
 function vackKlar(s: State, b: State) {
   useMap(b);
+  utanBuskar(b); // byn har stått länge (steg 16.3.202)
   b.seder.v = sederTarget(b);
   stepDelning(b);
   b.vackFran = b.now; // (steg 11.13.24)

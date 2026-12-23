@@ -22,7 +22,7 @@
 // `STRIDSLAG` i efterstrid.ts för rövare, vargar och björn). När den är slut skrivs raden, rapporten sparas
 // (`s.stridRapporter`) och `EFTER[typ]` gör det som den som började striden väntar på. `stridBild` är slagen till
 // bilden, `stridProv.slut` kroken för `npm run strid`, `djurIKartStrid` djurets strid.
-import { gastTingBort, loggNamn } from './gast';
+import { gastTingBort, gasterNu, loggNamn } from './gast';
 import { balans } from './balans';
 import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { KLOCKA, SLAGHINDER, nasTid } from './klocka';
@@ -43,7 +43,10 @@ import { die } from './liv';
 import { lista, och } from './ord';
 import { handelse, larma } from './rykten';
 import { clamp, rnd } from './slump';
-import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
+import { halsaOf } from './djur';
+import { groundOf, tileOf } from './mark';
+import { FOREST } from './vag';
+import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iStrid, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, kampeUtanfor, kastLandar, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
 import { ledareOf, pabudBrott, pabudPoang } from './styre';
 import { LARMHOT, ROLLACT, larmRollNu, taRoll } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
@@ -82,31 +85,37 @@ export const kartStrider = (s: State): KartStrid[] => s.kartStrider ?? [];
 // den som ligger vaken i striden trycker på sina sår (steg 15.1.101): liggande och inte svimmad
 tryckKrok.ligger = (s, p) => !p.svimmat && !!kartStridAv(s, p)?.st.kampar.some(k => k.pid === p.id && k.lage === 'nere');
 export function kartStridAv(s: State, p: Person) { return kartStrider(s).find(g => !g.fri?.includes(p.id) && g.st.kampar.some(k => k.pid === p.id)); }
+// striden är ett arbete (jakten): handlingen den som är med håller i, som är hens egen och inte stridens (STRIDSLAG.arbete, steg 16.3.401)
+export const stridsArbete = (g: KartStrid): Act | undefined => g.efter && STRIDSLAG[g.efter.typ]?.arbete;
 const personAv = (s: State, k: Kampe) => k.pid === undefined ? undefined : byId(s, k.pid);
 const lekAv = (a: Avsikt) => !!(AVSIKTER[a] as { lek?: true }).lek;
 const sportAv = (a: Avsikt) => !!(AVSIKTER[a] as { sport?: true }).sport;
 
 // ---------- slagen till bilden (steg 10.1.5, "Ett slag är en händelse") ----------
 // När spelet visas (stridBild.pa, som spar i steg.ts) läggs varje anfall här i samma ögonblick som det sker: när (spelets tid),
-// hur länge (vapnets takt), vem som anföll och vem det gällde (personernas id), var de stod, vapnet och hur det gick. Bilden
+// hur länge (vapnets takt), vem som anföll och vem det gällde (personernas id), var hen stod och vart slaget gick (till den det gällde, eller dit det kastade kom), vapnet och hur det gick. Bilden
 // (ui/stridbild.ts) tar emot dem och spelar just de slagen. Det här läses aldrig av simuleringen
 export interface SlagBild { strid: number; t: number; l: number; fran?: number; mot?: number; fx: number; fy: number; mx: number; my: number; v?: string; kast?: 1; utfall: string }
-export const stridBild = { pa: false, slag: [] as SlagBild[] };
+// djuren i striderna, stridssteg för stridssteg: var de är och om de står, flyr eller har fallit (steg 16.3.401)
+export interface DjurBild { id: number; art: string; t: number; x: number; y: number; lage: Kampe['lage'] }
+export const stridBild = { pa: false, slag: [] as SlagBild[], djur: [] as DjurBild[] };
 // vägen den som slåss rör sig sparas för bilden som annan gång (spar i steg.ts sätter kroken, så att filerna inte importerar varandra i cirkel)
 export const bildKrok: { spara?: (s: State, p: Person, t?: number) => void } = {};
 function tillBilden(g: KartStrid, n0: number) {
-  const st = g.st;
+  const st = g.st, alla = [...st.kampar, ...(st.utanfor ?? [])];
+  if (stridBild.djur.length > 2000) stridBild.djur.splice(0, 1000);
+  for (const d of g.djur ?? []) { const k = st.kampar.find(q => q.id === d.k)!; stridBild.djur.push({ id: d.id, art: d.art, t: g.t0 + st.t * SEC, x: k.x, y: k.y, lage: k.lage }); }
   for (const h of slagen(st, n0)) {
-    const a = st.kampar.find(k => k.id === h.fran), b = st.kampar.find(k => k.id === h.mot);
+    const a = st.kampar.find(k => k.id === h.fran), b = alla.find(k => k.id === h.mot);
     if (!a || !b) continue;
     if (stridBild.slag.length > 400) stridBild.slag.shift(); // ingen tar emot dem (ikappräkningen): de äldsta faller bort
-    stridBild.slag.push({ strid: g.id, t: g.t0 + h.t * SEC, l: h.l * SEC, fran: a.pid, mot: b.pid, fx: a.x, fy: a.y, mx: b.x, my: b.y, v: h.v ?? a.vapen, kast: h.kast, utfall: h.utfall });
+    stridBild.slag.push({ strid: g.id, t: g.t0 + h.t * SEC, l: h.l * SEC, fran: a.pid, mot: b.pid, fx: a.x, fy: a.y, mx: h.nx ?? b.x, my: h.ny ?? b.y, v: h.v ?? a.vapen, kast: h.kast, utfall: h.utfall });
   }
 }
 
 // ---------- korta steg när faran är nära ----------
-// faran är nära så länge en strid pågår på kartan (fler faror kommer med rövarna och djuren)
-export const faraNara = (s: State) => kartStrider(s).length > 0 || FAROR.some(f => f(s));
+// faran är nära så länge en strid som inte är ett arbete (jakten) pågår på kartan (fler faror kommer med rövarna och djuren)
+export const faraNara = (s: State) => kartStrider(s).some(g => !stridsArbete(g)) || FAROR.some(f => f(s));
 // längden på byns nästa slag (sekunder): korta steg medan faran är nära, annars ett helt slag (slagLangd). Spelet och
 // ikappräkningen frågar samma sak, och step delar aldrig ett slag, så att slagen blir desamma
 export function nastaSteg(s: State) { return faraNara(s) ? STRID.kortSteg : slagLangd(s); }
@@ -143,8 +152,8 @@ function flyMal(s: State, p: Person) {
 const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act = 'strid') => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why, ref: g.id }; };
 // handlingen kämpen håller i striden: den som slåss slåss ('strid'), och hjälparen (Kampe.hjalp) har rollen hjälpare som vid ett
 // larm (ROLLACT.hjalpare i roller.ts, steg 16.3.184): hen står bakom vännerna och går inte själv fram
-const stridsAct = (k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : 'strid';
-const iStridsUppgift = (p: Person, g: KartStrid, k: Kampe) => p.task?.act === stridsAct(k) && p.task.ref === g.id;
+const stridsAct = (g: KartStrid, k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : stridsArbete(g) ?? 'strid';
+const iStridsUppgift = (p: Person, g: KartStrid, k: Kampe) => p.task?.act === stridsAct(g, k) && p.task.ref === g.id;
 // skälet: den som slåss slåss med någon (stridSkal), den som drog sig undan ropar och står bakom vännerna, och hjälparen vid ett larm hjälper de fallna
 const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
 const stridsWhy = (g: KartStrid, p: Person, k: Kampe) => !k.hjalp ? stridSkal(g, p) : ropade(g, k) ? `Ropar på sina vänner och står bakom dem (${g.orsak})` : `Hjälper de fallna (${g.orsak})`;
@@ -173,6 +182,8 @@ function overraskad(s: State, p: Person, efter: Efter | undefined): { overraskad
   if (ja) count(s, 'overraskad');
   return ja ? { overraskad: STRID.overraskSek } : {};
 }
+// en strid (inte ett arbete) börjar, eller jakten blev en strid när djuret vände sig mot jägaren (jakt.ts)
+export function stridRaknas(s: State, g: KartStrid) { count(s, 'strid_' + g.st.avsikt); count(s, 'kartStrid'); }
 // en strid börjar mellan två sidor av folk, där de står. Den stegas sedan med byn (kartStridSteg)
 // det som händer med ting och personer när striden börjar, när en rad kommer i loggen och när den är slut, en rad per system som
 // har något eget (banret och merkesmannen, steg 15.5.13, baner.ts): STRIDSTART före uppställningen, STRIDLOGG per händelse, STRIDSLUT
@@ -193,7 +204,8 @@ export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Perso
   const g: KartStrid = { id: s.kartStridNr = (s.kartStridNr ?? 0) + 1, st, orsak, t0: s.now, rest: 0, ...(efter ? { efter } : {}) };
   if (djur.length) { const n0 = kampar.length - djur.length; g.djur = djur.map((d, j) => ({ k: n0 + j + 1, art: d.art, id: d.id })); djur.forEach((d, j) => { if (d.blod !== undefined) st.kampar[n0 + j].blod = d.blod; }); }
   (s.kartStrider ??= []).push(g);
-  count(s, 'strid_' + avsikt); count(s, 'kartStrid');
+  if (stridsArbete(g)) { for (const { task } of sidor.flat()) if (task && task.act === stridsArbete(g)) task.ref = g.id; return g; } // jägaren är kvar i sitt arbete (steg 16.3.401)
+  stridRaknas(s, g);
   if (!sport) for (const p of [...sidor[0], ...sidor[1]]) { avbryt(s, p); stridsUppgift(s, p, g, stridSkal(g, p)); } // brottaren är kvar i matchen (steg 9.2.92)
   if (!lek && !djur.length) larma(s, STRIDLARM, kampar.length, [...sidor[0], ...sidor[1]].filter(p => p.task?.act !== 'sova' && !p.gast)); // de som slåss ropar (steg 3.7.11): byns larm är bybornas, gästerna ropar det inte (steg B.3)
   return g;
@@ -207,7 +219,7 @@ export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hja
   const id = Math.max(0, ...g.st.kampar.map(k => k.id)) + 1;
   laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}) });
   if (g.efter && !hjalp) MED[g.efter.typ]?.(s, g.efter, g.st.kampar[g.st.kampar.length - 1], p); // det stridens slag ger den som kommer senare (steg 12.1.58)
-  avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(k));
+  avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k));
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');
 }
 // byns hjälpare vid ett larm (rollen hjälpare mot samma hot, Tre roller vid larm) går in i striden mot hotet när en bybo slåss nära,
@@ -260,7 +272,21 @@ function varldAv(s: State, g: KartStrid): StridVarld {
   // väggarna och vattnet per ruta, en gång per slag: vägen runt hindren frågar samma rutor många gånger (steg 10.2.101). Inget
   // byggs eller rivs medan slaget stegar striden, så svaret är detsamma
   const minne = new Map<number, boolean>();
+  const mark = groundOf(s);
   return {
+    trad: (x, y) => mark.trees[tileOf(x, y)] >= FOREST,
+    // den första som står i kastets väg utan att vara med i striden (steg 16.3.401): bybor och gäster, där de är just nu
+    ivagen: (a, b) => {
+      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
+      let vem: Person | undefined, narmast = L;
+      for (const p of [...living(s), ...gasterNu(s)]) {
+        const u = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (L || 1);
+        if (u <= STRID.vagenR || u >= narmast || Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / (L || 1) > STRID.vagenR || !paKartan(p) || g.st.kampar.some(k => k.pid === p.id && !g.fri?.includes(p.id))) continue;
+        vem = p; narmast = u;
+      }
+      return vem && kampeUtanfor(personKampe(s, vem, -vem.id - 1, a.sida, vem.x, vem.y));
+    },
+    landar: (a, v, x, y, d) => { const p = personAv(s, a); return p && kastLandar(s, p, v, x, y, d); },
     ropar: k => ropaPaVanner(s, g, k),
     vagg: (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return true; const i = Math.floor(y) * W + Math.floor(x); let v = minne.get(i); if (v === undefined) minne.set(i, v = blocked(s, x, y)); return v; },
     // såret sitter på personen när slaget träffar
@@ -318,13 +344,14 @@ export function kartStridSteg(s: State, dtSec: number) {
         if (p.died !== undefined) { if (k.lage !== 'dod') { k.lage = 'dod'; k.mal = undefined; } continue; } // dog av något annat
         if (p.left !== undefined) { if (k.lage !== 'borta') { k.lage = 'borta'; k.mal = undefined; st.logg.push({ t: st.t, h: 'borta', a: k.id }); } if (!g.fri?.includes(p.id)) (g.fri ??= []).push(p.id); continue; } // den som flyttat är inte kvar på kartan
         if (sport && p.task?.act !== 'sport' && k.lage !== 'borta') { k.lage = 'borta'; k.mal = undefined; st.logg.push({ t: st.t, h: 'borta', a: k.id }); (g.fri ??= []).push(p.id); continue; } // brottaren som lämnat matchen (den slutade, eller hen gick och åt) har lämnat kampen
+        if (stridsArbete(g) && k.lage !== 'borta' && !iStridsUppgift(p, g, k)) { k.lage = 'borta'; k.mal = undefined; st.logg.push({ t: st.t, h: 'borta', a: k.id }); (g.fri ??= []).push(p.id); continue; } // jägaren som valt något annat har lämnat jakten (steg 16.3.401)
         if (!g.fri?.includes(p.id)) { k.x = p.x; k.y = p.y; }
         k.blod = p.blod ?? 1;
       }
       skiljSteg(s, g);
       const n0 = st.logg.length;
       iVarlden(v, () => stridSteg(st)); stridProv.steg?.(s, g);
-      for (let i = n0; i < st.logg.length; i++) STRIDLOGG[st.logg[i].h]?.(s, g, st.logg[i]);
+      for (let i = n0; i < st.logg.length; i++) { STRIDLOGG[st.logg[i].h]?.(s, g, st.logg[i]); if (g.efter) STRIDSLAG[g.efter.typ]?.rad?.(s, g, st.logg[i]); }
       if (stridBild.pa) tillBilden(g, n0);
       // ... och efter det
       for (const k of st.kampar) {
@@ -342,7 +369,7 @@ export function kartStridSteg(s: State, dtSec: number) {
           if (p.svimmat) { if (!g.svimmade?.includes(p.id)) (g.svimmade ??= []).push(p.id); if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } } // kroppen och hälsan avgör vad hen gör
           else if (p.task?.act !== 'buren' && p.task?.act !== 'vila') { avbryt(s, p); p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why: 'Ligger kvar, har svimmat i striden' }; }
         } else if (k.lage === 'strid' || k.lage === 'flykt' || k.lage === 'nere') { // den som står, flyr eller ligger vaken är kvar i striden, också när en skada avbrutit det hen gjorde: den som ligger går inte iväg mot vården förrän striden är slut
-          if (!iStridsUppgift(p, g, k)) { avbryt(s, p); stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(k)); } else { p.task!.tx = p.x; p.task!.ty = p.y; }
+          if (!iStridsUppgift(p, g, k)) { avbryt(s, p); stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k)); } else { p.task!.tx = p.x; p.task!.ty = p.y; }
         } else if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } // den som svimmat: kroppen och hälsan avgör vad hen gör sedan
       }
     }
@@ -390,8 +417,11 @@ function kartStridSlut(s: State, g: KartStrid) {
   const ids = [...sidor[0], ...sidor[1]].map(p => p.id);
   const skiljare = g.skild !== undefined ? byId(s, g.skild) : undefined;
   if (g.efter?.egen) { // den som började striden tar själv hand om följderna (rövarna)
-    for (const k of st.kampar) { const p = personAv(s, k); if (p && p.died === undefined && (iStridsUppgift(p, g, k) || p.task?.act === 'vila' && g.svimmade?.includes(p.id))) p.task!.until = s.now; }
-    avslutad(s, g, vinnare);
+    if (stridsArbete(g)) s.kartStrider = s.kartStrider!.filter(x => x !== g); // jakten: jägaren går vidare med sitt (steg 16.3.401)
+    else {
+      for (const k of st.kampar) { const p = personAv(s, k); if (p && p.died === undefined && (iStridsUppgift(p, g, k) || p.task?.act === 'vila' && g.svimmade?.includes(p.id))) p.task!.until = s.now; }
+      avslutad(s, g, vinnare);
+    }
     EFTER[g.efter.typ]?.(s, g.efter, vinnare, g);
     return;
   }
@@ -402,8 +432,8 @@ function kartStridSlut(s: State, g: KartStrid) {
     const mot = sidor[1 - k.sida];
     gjort(s, p, 'slagsmal'); if (vinnare === k.sida) gjort(s, p, 'vann');
     if (st.avsikt === 'slagsmal' && k.skador.some(w => w.g > 0) && mot[0]) upplev(s, p, 'skadadSlagsmal', mot[0].name); // den som skadas drar mot Förlikning (steg 15.1.159)
-    const kast = st.logg.filter(r => r.a === k.id && r.kast), vada = st.logg.filter(r => r.a === k.id && r.h === 'vada').length;
-    if (kast.length) { gjort(s, p, 'kast', kast.length); const tr = kast.filter(r => r.h !== 'miss').length - vada; if (tr > 0) gjort(s, p, 'kastTraff', tr); }
+    const kast = st.logg.filter(r => r.a === k.id && r.kast && r.sl); // ett kast är en händelse, också när det träffar någon annan (vada)
+    if (kast.length) { gjort(s, p, 'kast', kast.length); const tr = kast.filter(r => r.h === 'traff' || r.h === 'tog').length; if (tr > 0) gjort(s, p, 'kastTraff', tr); }
     slitKastat(s, p, st, k);
     if (k.kryper) blodas(s, p.x, p.y, 'kryp', k.kryper * STRID.krypBlod); // släpspåret efter den som kröp undan (steg 3.7.19)
     efterStrid(s, st, k, p, mot, sidor[k.sida], o => personAv(s, o), lek, vinnare);
@@ -460,6 +490,16 @@ export function serStriden(s: State) {
   }
 }
 
+// ett djur som slåss på kartan när tornadon tar det lämnar striden, som rövarna (rovarTornado): där det landade och med blodet det har
+export function djurUrStrid(s: State, id: number, till?: { x: number; y: number }) {
+  for (const g of kartStrider(s)) for (const d of g.djur ?? []) {
+    const k = d.id === id ? g.st.kampar.find(q => q.id === d.k) : undefined;
+    if (!k) continue;
+    if (iStrid(k)) k.lage = 'ger';
+    if (till) { k.x = till.x; k.y = till.y; }
+    k.blod = Math.min(k.blod, halsaOf(s, id).blod);
+  }
+}
 // ett gräl (samtal.ts) kan bli ett slagsmål, oftare hos den blodtörstiga. Det börjar där de står och stegas sedan med byn
 export function gralBlirSlagsmal(s: State, a: Person, b: Person) {
   if (ageOf(a, s.now) < ALDER.smabarn || ageOf(b, s.now) < ALDER.smabarn || a.task?.act === 'strid' || b.task?.act === 'strid' || !alive(a) || !alive(b)) return;

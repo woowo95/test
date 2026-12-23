@@ -27,7 +27,7 @@ import { ACTS, GARVA_ACTS, redskapTal } from './handlingar';
 import { SAKER, isTool, viktOf } from './saker';
 import { kvHaller, nyKvalitet } from './kvalitet';
 import { kunnaFart, kunnaVikt } from './kunna';
-import { groundOf, tileOf } from './mark';
+import { groundOf, stationPaMarken, tileOf } from './mark';
 import { FOREST } from './vag';
 import { brasaMal, nyEld } from './brasor';
 import { vidEld } from './eld';
@@ -1571,7 +1571,7 @@ function nyStation(s: State, p: Person, k: string, at: NonNullable<ReturnType<ty
   if (forEget(s, p, k)) t.ag = p.id; // kistan och pyntet är hens när hen bygger dem åt sig själv (steg 2.10.18, 4.3.4, 16.3.130)
   if (gammal) moblerKrok.ersatt(s, gammal, t); // halmbädden tas isär, och sängen får dess ägare och skinnfäll (mobler.ts)
   if (!t.inne && !d.forvar) { const { w, h } = storlekAv(t); if (rutorAv(t.x, t.y, w, h).some(q => paStrak(s, q.x, q.y))) count(s, 'stationPaStrak'); } // ska aldrig hända (ledig): räknas i stunden, eftersom stråket kan växla mellan två lika korta vägar
-  (s.stationer ??= []).push(t);
+  (s.stationer ??= []).push(t); stationPaMarken(s, t);
   if (!t.inne && !d.forvar) { const { w, h } = storlekAv(t); for (const z of zonesOf(s).filter(z => z.hus === undefined && rutorAv(t.x, t.y, w, h).some(q => inZone(z, q.x, q.y)))) flyttaLager(s, z); } // lagret i vägen (steg 8.1.15)
   s.byggV = (s.byggV ?? 0) + 1; // en ny sak på kartan: vägarna och platserna räknas om
   return t;
@@ -1978,6 +1978,7 @@ function flytta(s: State, t: Station, at: { x: number; y: number; rot?: 1; inne?
   if (at.rot) t.rot = 1; else delete t.rot;
   if (at.inne) t.inne = 1; else delete t.inne;
   for (const k of tingOf(s)) if (k.vid === t.id && k.hos === undefined && k.lass === undefined) Object.assign(k, vidRuta(t, k.k)); // var och en på sin ruta, inte alla på samma
+  stationPaMarken(s, t);
   s.byggV = (s.byggV ?? 0) + 1; // stationen står på ett nytt ställe: vägarna och platserna räknas om
 }
 // stationerna som tagits bort: det som låg i dem (en kista, ett redskapsställ, stationens kniv) får en ny plats var, ett på
@@ -2159,7 +2160,7 @@ export function slappStation(s: State, p: Person, t: Station) {
   const m = t.flytt;
   t.x = at?.x ?? x0; t.y = at?.y ?? y0; delete t.inne; if (bitAt(s, t.x, t.y)?.k === 'golv') t.inne = 1;
   if (t.delar?.length) t.delar = undefined;
-  (s.stationer ??= []).push(t); s.byggV = (s.byggV ?? 0) + 1;
+  (s.stationer ??= []).push(t); stationPaMarken(s, t); s.byggV = (s.byggV ?? 0) + 1;
   if (m && m.x === t.x && m.y === t.y) t.flytt = undefined;
   count(s, 'stationSlappt');
 }
@@ -2212,7 +2213,7 @@ export function flyttaDel(s: State, t: Station, i: number, x: number, y: number,
   const ok = utan(s, t, () => rutorAv(x, y, w, h).every(q => flyttRutaOk(s, q.x, q.y)) && delarAv(t).every(o => o.i === i || o.x + o.w <= x || x + w <= o.x || o.y + o.h <= y || y + h <= o.y));
   if (!ok) return false;
   t.delar[i] = { x, y, ...(rot ? { rot } : {}), ...byggAv(t.delar[i]) };
-  horn(t);
+  horn(t); stationPaMarken(s, t);
   s.byggV = (s.byggV ?? 0) + 1;
   if (logga) log(s, `${r.del.namn} ${vrid ? 'vreds' : 'flyttades'} i testläget.`, 'world');
   return true;

@@ -1457,7 +1457,7 @@ SCENARIER.vattning = {
     const kr = addTool(s, 'lerkruka_mellan', p); kr.hos = undefined;
     const v = vattenVal(s, p, 'odla');
     const tk = { act: 'vatten', phase: 'back', falt: true, ref: f.id, tool: 'lerkruka_mellan', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' } as unknown as SIM.Task;
-    p.task = tk; vattenFram(s, p, tk);
+    p.task = tk; vattenFram(s, p, tk); SIM.vattnaSteg(s, p, tk, SIM.ODLING.vattnaMin * 60 * JORD.karlRutor); // en ruta i taget (steg 16.3.199)
     const vattnade = f.r!.filter(r => r.fu === vattnaTill(p, 'rovor')).length;
     return [
       [`den som sköter fältet hämtar vatten i krukan till de torra rutorna (${v?.why ?? 'inget'})`, !!v?.falt && v.karl === 'lerkruka_mellan'],
@@ -1516,7 +1516,7 @@ SCENARIER.kompost = {
     const klar = amountOf(s, 'kompost');
     const f = nyttFalt(s, p, 3, 0, 1, 1, 'bereda', [{ st: 'bereda' }]);
     s.falt = [f]; sammanfatta(f); const i = faltRuta(f, 0); s.bord = { [i]: 0.4 };
-    workOdla(s, p, odlaUppg(s, p, 'bereda', f.id), SIM.ODLING.beredaMin * 60);
+    workOdla(s, p, odlaUppg(s, p, 'bereda', f.id), (SIM.ODLING.beredaMin + SIM.ODLING.godslaMin) * 60); // komposten är ett eget arbete på rutan (steg 16.3.199)
     return [
       [`den som odlar märker att det växer bättre vid sophögen och kommer på gödseln (${kom ? 'ja' : 'nej'})`, kom],
       [`sophögen blir komposten; den fulla latrinen fylls inte igen utan väntar, och handlingen Tömmer latrinen tömmer den där (${tomd ? 'ja' : 'nej'}, ${ko.kompost?.rest} rester)`, tomd],

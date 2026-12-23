@@ -694,6 +694,7 @@ function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
   if (!nasIFloden(s, key(x, y))) return false;
   if (s.flodHot && isFood(k) && flodHotad(s, key(x, y)) && !forvarAt(s, x, y)) return false; // vattnet stiger hit: maten bärs undan (steg 3.8.7)
   if (groundOf(s).trees[key(x, y)] >= FOREST && zonesOf(s).some(z => z.rojs && inZone(z, x, y))) return false; // ett träd i lagret i skogen fälls först (steg 3.6.9)
+  if (arBuske(groundOf(s), key(x, y)) && zoneAt(s, x, y) >= 0) return false; // en buske i lagret röjs först (steg 16.3.202)
   if (stubbeOn(s, x, y)) return false; // på en stubbe läggs inget: den grävs bort först (skog.ts, steg 6.5.7)
   if (occ.eld.has(key(x, y))) return false; // i en eld, brasa eller härd läggs inget (steg 12.1.153)
   if (occ.fram.has(key(x, y))) return false; // framför en station står den som arbetar där
@@ -1400,10 +1401,10 @@ export function matUtanPlats(s: State) {
 export const utanPlatsNu = (s: State) => s.utanPlats?.v ?? 0;
 export const utanForlustNu = (s: State) => s.utanPlats?.f ?? 0;
 // finns ingen ledig ruta i någon lagerplats där saken får ligga?
-// en ruta där ett träd ännu står i ett lager i skogen, eller en stubbe, rymmer inget än (roomIn). Trädet fälls ändå (rojPlatser i
-// skog.ts), så när byn frågar om lagret är fullt är rutan snart ledig: annars växte lagret in i skogen, fick fler träd och växte
+// en ruta där ett träd ännu står i ett lager i skogen, en buske eller en stubbe rymmer inget än (roomIn). Trädet fälls och busken
+// röjs ändå (rojPlatser och buskHinder i skog.ts), så när byn frågar om lagret är fullt är rutan snart ledig: annars växte lagret in i skogen, fick fler träd och växte
 // igen. Stubben grävs bara bort när den står i vägen, så den rutan är inte ledig
-const sparrad = (s: State, z: Zone, x: number, y: number, tradLedigt = false) => (!tradLedigt && z.rojs && groundOf(s).trees[key(x, y)] >= FOREST) || stubbeOn(s, x, y);
+const sparrad = (s: State, z: Zone, x: number, y: number, tradLedigt = false) => (!tradLedigt && (z.rojs && groundOf(s).trees[key(x, y)] >= FOREST || arBuske(groundOf(s), key(x, y)))) || stubbeOn(s, x, y);
 export const lagerFullt = (s: State, k: string) => {
   const all = things(s);
   return !zonesOf(s).some(z => allows(z, k) && ledigaI(s, z, all, true) > 0);
@@ -1907,3 +1908,4 @@ import { bitarPerPortion } from './redskap';
 import { ageIndex } from './tid';
 import { angAt } from './slatter';
 import { tjarFaktor } from './tjarlatt';
+import { arBuske } from './buskar'; // sist: fynd.ts lägger sina rader i buskar.ts när den läses in, och laddas annars före den

@@ -1,8 +1,8 @@
 import { handlarDjur, hasselVaxer, karavanLagret } from '../sim';
 import { rovarFlockar } from '../sim/rovare';
-import { VILDA_ORTER, ortPaRutan, BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, iIstiden, vildboSyns, samhallen, inMap, blocked } from '../sim';
+import { VILDA_ORTER, ortPaRutan, BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, iIstiden, vildboSyns, samhallen, inMap, blocked, smyger } from '../sim';
 import { farg, fargTal, narmast } from '../palett';
-import { s, ui, vidNyBy } from './lage';
+import { s, ui, uppgiftVid, vidNyBy } from './lage';
 import * as PIXI from 'pixi.js';
 import { Ikoner, TS, app, djurFx, djurMarkLayer, figurLayer, plantLayer, rokBakLayer, world } from './scen';
 import { brandBild, brandRok, tornadoBild, tornadoFot } from './animation';
@@ -235,7 +235,8 @@ export function drawAnimals() {
     if (!k.ligger) ut.push({ id: k.id, art, x: k.x, y: k.y, grupp: -1, u: k.u });
     if (e.larm > ui.nu) larm(k.x, k.y);
   }
-  for (const d of [...djurOf(s, ui.nu, folk), ...flockdjurOf(s, ui.nu, folk), ...faglarOf(s, ui.nu, folk)]) { // harar, rådjur (steg 6.6.2), vildsvin (steg 10.10.4) och fåglar (steg 6.6.3), som flyr likadant
+  const skrams = living(s).filter(p => !smyger(uppgiftVid(p))).map(posOf); // jägaren som smyger skrämmer inte (skrammande i djur.ts)
+  for (const d of [...djurOf(s, ui.nu, skrams), ...flockdjurOf(s, ui.nu, skrams), ...faglarOf(s, ui.nu, skrams)]) { // harar, rådjur (steg 6.6.2), vildsvin (steg 10.10.4) och fåglar (steg 6.6.3), som flyr likadant
     if (jagadId.has(d.id)) continue;
     const e = visad.get(d.id), dt = e ? (ui.nu - e.t) / SEC : Infinity;
     let x = d.x, y = d.y, l = e?.larm ?? 0;
