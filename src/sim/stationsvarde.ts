@@ -4,7 +4,8 @@
 // timmen (projektens brist i TAKTER) och har två led: projekten vars arbete bara görs där (bara i STATIONER), och projekten
 // som behöver något byn bara kan få genom dem (benlimmet från örtköket till pilbågen). Allt läses ur registren: receptet,
 // tekniken och stationen för det projektet gör. Ett projekt räknas bara när det går att göra när stationen väl står: någon
-// vuxen kan tekniken, och varje material finns i byn eller går att skaffa med ett arbete eller ett projekt som någon kan.
+// vuxen kan tekniken, och varje material, redskapet arbetet kräver och behållarna till vattnet och till det som kokas finns i byn
+// eller går att skaffa med ett arbete eller ett projekt som någon kan.
 import { nTools } from './agande';
 import { BRANNINGAR } from './brann';
 import { DORRAR } from './byggnad';
@@ -23,10 +24,11 @@ import { TAMDJUR, TamArt, tamArt, tamdjurOf } from './tamdjur';
 import { knows } from './teknik';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { Act, State } from './typer';
-import { ar_vatska, vatskaAv } from './vatskor';
+import { ar_vatska, karFor, vatskaAv, receptKarl } from './vatskor';
 
-// ett sätt att göra något: teknikerna (en i varje rad räcker) och det som går åt eller behövs (en av sakerna i varje rad, så många)
-interface Satt { tek: readonly (readonly string[])[]; av: readonly (readonly [readonly string[], number])[] }
+// ett sätt att göra något: teknikerna (en i varje rad räcker), det som går åt eller behövs (en av sakerna i varje rad, så många)
+// och behållarna (en egen för varje rad: vattnet står i en medan limmet hälls i en annan)
+interface Satt { tek: readonly (readonly string[])[]; av: readonly (readonly [readonly string[], number])[]; karl?: readonly (readonly string[])[] }
 const tekAv = (t?: string) => t ? [[t]] : [];
 const avAv = (av?: Record<string, number>) => Object.entries(av ?? {}).map(([m, n]) => [[m], n] as const);
 // saken k efter sin rad i SAKER
@@ -37,6 +39,14 @@ const gerAv = (k: string) => PROJEKT[k].arver ?? k;
 const BARA = new Map<string, StationSlag>();
 for (const k of STATION_LIST) for (const a of (STATIONER[k] as StationDef).bara ?? []) if (!BARA.has(a)) BARA.set(a, k);
 const actAv = (k: string): string | undefined => PROJEKT[k].ko?.act ?? PROJEKT[k].arbete?.act ?? Object.values(BRANNINGAR).find(b => k in b.ut)?.act;
+
+// redskapen arbetet a inte går att göra utan: det som ska ligga vid stationen (kraver i STATIONER, bensylen till vattensäcken) och ett
+// av dem raden i ACTS kräver (kravs)
+const redskapTill = (a: string | undefined): Satt['av'] => {
+  if (a === undefined) return [];
+  const k = BARA.get(a), vid = k && (STATIONER[k] as StationDef).kraver?.[a as Act], ks = Object.entries(ACTS[a as Act]?.redskap ?? {}).filter(([, q]) => q!.kravs).map(([j]) => j);
+  return [...(vid ? [[[vid], 1] as const] : []), ...(ks.length ? [[ks, 1] as const] : [])];
+};
 
 // summorna för byn just nu, en gång i timmen, med tre decimaler som bristen
 export function stationsVardenRakna(s: State) {
@@ -60,15 +70,15 @@ export function stationsVantar(s: State): Record<string, StationsVantar[]> {
     if (T) {
       const farg = T.farg ? fargKrok.malarAv(s, m => kan(m, 1) ? Infinity : har(m)) : undefined;
       if (T.farg && !farg) return [];
-      return [{ tek: tekAv(T.tek), av: [...avAv(T.av), ...avAv(farg?.av), ...(T.eller ? [[T.eller.av, T.eller.n] as const] : []), ...(T.vatska ? [[[T.vatska.v], T.vatska.n] as const] : []), ...(T.verktyg ? [[[T.verktyg], 1] as const] : [])] }];
+      return [{ tek: tekAv(T.tek), av: [...avAv(T.av), ...avAv(farg?.av), ...(T.eller ? [[T.eller.av, T.eller.n] as const] : []), ...(T.vatska ? [[[T.vatska.v], T.vatska.n] as const] : []), ...(T.verktyg ? [[[T.verktyg], 1] as const] : [])],
+        karl: [...(T.vatten ? [receptKarl()] : []), ...(ar_vatska(T.ger) ? [karFor(T.ger)] : T.kruka ? [[T.kruka]] : [])] }];
     }
     if (GORS[k]) return GORS[k].map(sakSatt);
     const d = STATIONER[k as StationSlag] as StationDef | undefined;
     if (d) return d.vrak ? [] : [{ tek: [...(d.tek.length ? [d.tek] : []), ...(d.kravTek ?? []).map(t => [t])], av: [...avAv(d.av), ...(d.verktyg ? [[[d.verktyg], 1] as const] : [])] }];
     const t = (TILLBEHOR as Record<string, { tek: readonly string[]; av: Record<string, number> }>)[k] ?? (DORRAR as Record<string, { tek: readonly string[]; av: Record<string, number> }>)[k];
     if (t) return [{ tek: [t.tek], av: avAv(t.av) }];
-    const krav = Object.entries(ACTS[k as Act]?.redskap ?? {}).filter(([, q]) => q!.kravs).map(([j]) => j); // redskapen arbetet inte går att göra utan
-    if (FALLOR[k]) return [{ tek: [[k]], av: [...avAv((RECEPT as Record<string, { av?: Record<string, number> }>)[k].av), ...(krav.length ? [[krav, 1] as const] : [])] }];
+    if (FALLOR[k]) return [{ tek: [[k]], av: avAv((RECEPT as Record<string, { av?: Record<string, number> }>)[k].av) }];
     const b = Object.values(BRANNINGAR).find(b => k in b.ut);
     if (b) return [{ tek: [[b.tek]], av: avAv(b.in) }];
     if (SAKER[k]?.skaffa?.av) return [sakSatt(k)];
@@ -87,19 +97,26 @@ export function stationsVantar(s: State): Record<string, StationsVantar[]> {
     if (v || !vag.length) svar.set(nyckel, v);
     return v;
   };
-  const gar = (q: Satt, utan?: string, vag: readonly string[] = []) => q.tek.every(ts => ts.some(kanTeknik)) && q.av.every(([ms, n]) => ms.some(m => kan(m, n, utan, vag)));
-  const projektGar = (k: string, utan?: string, vag: readonly string[] = []) => platsFor(actAv(k), utan) && satten(k).some(q => gar(q, utan, vag));
+  const alla = (av: Satt['av'], utan?: string, vag: readonly string[] = []) => av.every(([ms, n]) => ms.some(m => kan(m, n, utan, vag)));
+  // en behållare till varje rad: de byn har, också en som är upptagen eller tom just nu, och är de för få en den kan skaffa
+  const karlGar = (rader: readonly (readonly string[])[], utan?: string, vag: readonly string[] = []) => {
+    const slag = [...new Set(rader.flat())];
+    return alla(rader.map(ks => [ks, 1] as const), utan, vag) && (rader.length < 2 || slag.reduce((n, k) => n + har(k), 0) >= rader.length || slag.some(k => kan(k, Infinity, utan, vag)));
+  };
+  const gar = (q: Satt, utan?: string, vag: readonly string[] = []) => q.tek.every(ts => ts.some(kanTeknik)) && alla(q.av, utan, vag) && karlGar(q.karl ?? [], utan, vag);
+  const projektGar = (k: string, utan?: string, vag: readonly string[] = []) => { const a = actAv(k); return platsFor(a, utan) && alla(redskapTill(a), utan, vag) && satten(k).some(q => gar(q, utan, vag)); };
   const tama = minne(a => tamdjurOf(s).some(t => t.art === a));
   function skaffas(m: string, utan: string | undefined, vag: readonly string[]): boolean {
     const g = gruppOf(m), r = SAKER[m]?.skaffa;
     // det som görs av ett projekt fås bara genom det
     const gor = GORS[g] ? [g] : Object.values(BRANNINGAR).some(b => m in b.ut) ? [m] : TILLVERKA_LIST.filter(k => TILLVERKA[k].ger === m);
     if (gor.length) return gor.some(k => projektGar(k, utan, vag));
+    if (ar_vatska(m) && !karlGar([karFor(m)], utan, vag)) return false; // vätskan hämtas i något (mjölken)
     // det ett djur ger: när det slaktas (djuret jagas eller finns i byn), eller medan det lever
-    for (const d of DJURARTER) if ((d.slakt[m] || Object.values(d.vinter ?? {}).includes(m)) && platsFor(d.act, utan) && (kan(d.sak, 1, utan, vag) || Object.entries(TAMDJUR as Record<string, TamArt>).some(([a, t]) => t.slaktas === d.sak && tama(a)))) return true;
+    for (const d of DJURARTER) if ((d.slakt[m] || Object.values(d.vinter ?? {}).includes(m)) && platsFor(d.act, utan) && alla(redskapTill(d.act), utan, vag) && (kan(d.sak, 1, utan, vag) || Object.entries(TAMDJUR as Record<string, TamArt>).some(([a, t]) => t.slaktas === d.sak && tama(a)))) return true;
     if (tamdjurOf(s).some(t => (tamArt(t.art) as unknown as Record<string, unknown>)[m])) return true; // fältet på artens rad heter som saken (ullen, mjölken)
     if (!r || r.tek && !kanTeknik(r.tek)) return false;
-    if (r.act) return !r.av || gar(sakSatt(m), utan, vag); // samlas, jagas, fiskas eller huggs
+    if (r.act) return alla(redskapTill(r.act), utan, vag) && (!r.av || gar(sakSatt(m), utan, vag)); // samlas, jagas, fiskas eller huggs
     // en gröda: den växer på ett fält, eller byn har eller får utsädet
     const G = Object.entries(GRODOR).filter(([, q]) => q.sak === m || q.fro === m);
     if (G.length) return G.some(([id, q]) => faltOf(s).some(f => f.groda === id) || q.fro !== m && kan(q.fro, 1, utan, vag));

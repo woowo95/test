@@ -3,7 +3,7 @@
 // är rader i registret VATSKOR med färgen i paletten och de behållare den passar i. Salvan och benlimmet är inga vätskor men är
 // kladdiga och förvaras på samma sätt. Ett recept som ger något av dem behöver en ledig behållare som passar (tillverka.ts), och
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
-import { tingOf, Ting, ingenHar } from './agande';
+import { RECEPTVATTEN, tingOf, Ting, ingenHar } from './agande';
 import { BYN } from './egendom';
 import { krukaAv } from './kruka';
 import { DAY, HOUR, MIN, Person, State } from './typer';
@@ -105,6 +105,9 @@ export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
 // rad i SAKER (karRymmerAv i saker.ts; en del när fältet saknas)
 export const arBehallare = (k: string) => (Object.values(VATSKOR) as VatskaDef[]).some(v => v.i.includes(k));
 export const karRymmer = (t: Ting) => karRymmerAv(t.k);
+// behållarna vätskan v kan stå i, och de vattnet till ett recept kan stå i (steg 16.3.456, stationsvarde.ts)
+export const karFor = (v: VatskaId): readonly string[] => (VATSKOR[v] as VatskaDef).i;
+export const receptKarl = () => karFor('vatten').filter(k => karRymmerAv(k) >= RECEPTVATTEN);
 // en ledig behållare som passar vätskan v: tom, färdig (inte en kruka som torkar) och inte i någons hand
 export const ledigaFor = (s: State, v: VatskaId) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && (VATSKOR[v].i as string[]).includes(t.k)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först
 export const ledigFor = (s: State, v: VatskaId) => ledigaFor(s, v)[0];
