@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, actIkon, utbIkon, SEC, TalkEvent, ageOf, paKartan, bordVid, byId, homeKind, bordaIHander, utrustning, isSocial, pratarMed, kanGa, living, load, REL, relKey, sparPlats, storlekAv, handlarNu, handlarPlats, Match, Task, dragLag, kastMal, SPORT, bakomFilt, blocked, stationAt, isKlar, stationDef, soverNu, lekGang, kroppFart, festNu, SPORT_AV, type SportDef } from '../sim';
+import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, actIkon, utbIkon, SEC, TalkEvent, ageOf, paKartan, bordVid, byId, homeKind, bordaIHander, utrustning, isSocial, pratarMed, kanGa, living, load, REL, relKey, sparPlats, storlekAv, handlarNu, Match, Task, dragLag, kastMal, SPORT, bakomFilt, blocked, stationAt, isKlar, stationDef, soverNu, lekGang, kroppFart, festNu, SPORT_AV, type SportDef } from '../sim';
 // lågorna på den som brinner (steg 6.4.16, Björns val f6_brinner i steg 8.10.1): en låga med foten i (x, y) och längden l i
 // bilden f (0–3): ljus kärna, gul mitt och röd spets, en tunga vid sidan som byter sida, och ibland en lös flamma överst
 //
@@ -26,6 +26,7 @@ import { ejLig } from './hjalp';
 import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
 import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
+import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer } from './symbolplats';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex } from './folkbild';
 import { STRIDBILD, arbeteNu, arbetsBild, ritaArbete } from './arbetsbild';
 import { rovarSkapad, handlarSkapad, skapad } from './utseende';
@@ -272,13 +273,24 @@ function markOf(p: Person): string | undefined {
 // Kanten följer samtalet och relationen: rött gräl, rosa flirt eller kärlek, guld berättelse, grönt vänner, mörkrött ovänner
 const PRAT_FARG = fargTal(farg('ben', 3)), PRAT_KANT = fargTal(farg('kol', 2)); // pratbubblans ljusa botten och mörka kant
 // symbolerna och pratbubblorna över huvudena i bilden (steg 16.1.30): de små namnen ställs aldrig ovanpå dem (synligaSkyltar)
-const symbolRutor: { x: number; y: number; w: number; h: number }[] = [];
-function pratRuta(x: number, top: number, bob: number, kind: string | undefined, rel: 'karlek' | 'van' | 'ovan' | 'neutral', ikon?: string) {
+const symbolRutor: Ruta[] = [];
+const symbolTopp = new Map<number, number>(); // överkanten av symbolen över var och en i bildrutan: det stora namnet står ovanför den
+// ställ symbolen k över personens huvud (symbolOver i ui/symbolplats.ts); undefined om hen inte har någon figur i bilden
+function stallSymbol(id: number, k: Symbol): Ruta | undefined {
+  const o = symbolOver(id);
+  if (!o) return undefined;
+  const q = symbolRuta(k, o);
+  symbolRutor.push({ x: q.x, y: q.y - 1, w: q.w, h: q.h + 1 }); // så att guppet ryms
+  symbolTopp.set(id, q.y);
+  return q;
+}
+function pratRuta(id: number, bob: number, kind: string | undefined, rel: 'karlek' | 'van' | 'ovan' | 'neutral', ikon?: string) {
   const kant = kind === 'gräl' ? fargTal(farg('rost', 2)) : kind === 'flirt' ? fargTal(farg('rost', 3)) : kind === 'berättelse' ? fargTal(farg('senap', 3)) : kind === 'försoning' ? fargTal(farg('oliv', 2))
     : rel === 'karlek' ? fargTal(farg('rost', 3)) : rel === 'ovan' ? fargTal(farg('rost', 1)) : rel === 'van' ? fargTal(farg('oliv', 2)) : undefined;
   // en ljus, rundad pratbubbla med en spets ner mot den som pratar, så att den inte ser ut som arbetets mörka ruta (steg 4.5.6.9)
-  const y0 = top + bob, linje = kant ?? PRAT_KANT, b = kant !== undefined ? 1.2 : 0.8;
-  symbolRutor.push({ x: x - 6, y: y0 - 6, w: 12, h: 15 }); // bubblan med spetsen
+  const q = stallSymbol(id, 'prat');
+  if (!q) return;
+  const x = q.x + q.w / 2, top = q.y + 6.6, y0 = top + bob, linje = kant ?? PRAT_KANT, b = kant !== undefined ? 1.2 : 0.8;
   // en enda storlek, den lilla (steg 9.2.10): tecknet i 8 punkter. Ett ämne har sin egen symbol i 8 punkter (amneIkon), och en
   // bild som är större än 8 punkter visas som det vanliga tecknet, så att inget ritas i halv storlek
   const k = ikon && hasIcon(ikon) && (iconCanvas(ikon).width || 8) <= 8 ? ikon : 'a_prata';
@@ -333,8 +345,6 @@ function figurAv(id: number) {
 // bildrutan (står kvar när hen står still), sittande vid måltiden, samtalet och vilan, armarna fulla när hen bär något, i
 // slaget vid de tunga arbetena och framför sig vid stationen. Den som rört sig nyss går (steg 5.1.9.3): gångsteg 1, stå,
 // gångsteg 2, stå, som bildstilens gång, en bild per slag i animationernas klocka (ui/animation.ts) och förskjutet per person
-const huvud = new Map<number, number>(), SYMBOL_LUFT = 8; // figurens översta punkt i bildrutan, och så långt ovanför den symbolens mitt står
-vidNyBy.push(() => huvud.clear());
 // striden hen är med i just nu (steg 5.1.9.5): vapnet och var den närmaste motståndaren står, ur byns senaste strider
 function stridNu(p: Person): { vapen: string; mot?: { x: number; y: number }; ruta?: number } | undefined {
   // striden på kartan (steg 10.1.5): vapnet och målet är kämpens, och armen gör slagets rörelse just när ett slag sker (ruta 0 annars)
@@ -373,15 +383,16 @@ function ritaGasterna(skugga: PIXI.Graphics) {
     sp.texture = figurTex(r ? rovarSkapad(s, r, humor) : g.dragen ? handlarSkapad(s, g.namn, g.sex, g.p) : utseendeAv(g.p).q, { rikt, ben, arm, ligga: ligger }, g.id === markeradNu());
     const w = sp.texture.width, h = sp.texture.height;
     if (ligger) sp.position.set(x - w / 2, y - h / 2);
-    else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), y + 5 * 0.9 - h + 1);
+    else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), staTopp(y, 5, h));
     const hand = ab && figurHand(sp.texture);
     if (strid && ab && hand) ritaArbete(peopleG, strid, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
     sp.zIndex = y + 5 * 0.9;
+    stallFigur(g.id, x, sp.position.y);
     if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(g.id); figurFot.set(g.id, { x, y: Math.round(sp.zIndex) });
     // rövaren som pratar med en annan i gänget (steg 10.2.24): bubblan som byns
     const bb = r && !sk ? bubbles.find(q => q.id === r.id && q.until >= performance.now()) : undefined;
-    if (bb) pratRuta(x, sp.position.y - SYMBOL_LUFT, Math.sin(performance.now() / 500 + r!.id) * 0.6, bb.kind, 'neutral', bb.i);
+    if (bb) pratRuta(g.id, Math.sin(performance.now() / 500 + r!.id) * GUPP, bb.kind, 'neutral', bb.i);
     const byte = r && !ligger ? Object.entries(r.gast?.bar ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     if (byte) bytesIkoner.add(byte, Math.round(sp.position.x + w - 4), Math.round(sp.position.y + h / 2 - 2), 1);
   }
@@ -404,9 +415,9 @@ function utseendeAv(p: Person) {
 const skyltPlats = new Map<number, number>(); // platsen namnet vid var och en som slåss har (steg B.35)
 export function drawPeople(t: number) {
   peopleG.clear(); bubbleG.clear();
-  sedd.clear(); figurFot.clear();
+  sedd.clear(); figurFot.clear(); tomFigurer();
   const skugga = skuggFolk().clear().beginFill(0xffffff); // skuggorna vid fötterna (steg 5.1.8, ui/skugga.ts)
-  const ppl = living(s), pos = new Map<number, { x: number; y: number }>();
+  const ppl = living(s);
   synlig = sprid(ppl); synligNu = ui.nu;
   { const nu = performance.now(); for (const [id, q] of synlig) synlig.set(id, glid(id, q, nu)); }
   markIcons.start();
@@ -417,10 +428,9 @@ export function drawPeople(t: number) {
   const sv = ui.tab === 'sak' ? sakVar() : undefined, harSaken = sv && 'person' in sv ? sv.person : undefined; // den som har den markerade saken (steg 3.10.4)
   for (const p of ppl) {
     const a = ageOf(p, s.now);
-    const r = a < ALDER.smabarn ? 2.8 : a < ALDER.vuxen ? 3.8 : 5;
+    const r = figurR(a);
     const q = posOf(p);
     let x = q.x * TS, y = q.y * TS;
-    pos.set(p.id, q);
     const tk = uppgiftVid(p), sleeping = !!tk && soverNu(p, tk), barNagot = !!tk && load(tk, s) > 0; // bär något, en gång per person (kodgenomgången 434) // den som går till sängen går upprätt och lägger sig först i bädden (steg 9.2.89)
     // figuren ur porträttgeneratorn (steg 5.2.3.2, ui/folkbild.ts) med fötterna under punkten; den som sover eller inte kan
     // gå ligger ner (steg 3.7.19), under täcket när hen sover, och de minsta barnen har en egen, lägre mall i hel skala (steg 5.5.5)
@@ -470,13 +480,13 @@ export function drawPeople(t: number) {
       if (iS!.staende) sp.rotation = -Math.PI / 2; else sp.scale.x = -1;
     } else if (kk?.buren) sp.position.set(x - w / 2, y - h / 2 - r * 1.4); // den som bärs ligger över bärarens axlar (steg 12.1.87)
     else if (liggBild) sp.position.set(x - w / 2, y - h / 2);
-    else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), y + r * 0.9 - h + 1);
+    else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), staTopp(y, r, h));
     const hand = ab && figurHand(sp.texture);
     if (arb && ab && hand) ritaArbete(peopleG, arb, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
     sp.zIndex = y + r * 0.9 + (kk?.buren ? 1 : 0); // fötterna (ordningen söderut, steg 5.1.4.5); den som bärs framför bäraren
     // mitten och foten ur hur figuren ritas (figurRam i ui/namnskyltar.ts, steg 12.1.262): i sängen är ankaret mitten
     const ram = figurRam({ x: sp.position.x, y: sp.position.y, ax: sp.anchor.x, ay: sp.anchor.y, rot: sp.rotation, sx: sp.scale.x, w, h });
-    huvud.set(p.id, ram.topp);
+    stallFigur(p.id, sang ? ram.x : x, ram.topp);
     figurFot.set(p.id, { x: ram.x, y: sang ? ram.botten : Math.round(sp.zIndex) });
     if (!liggBild) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(p.id);
@@ -516,28 +526,30 @@ export function drawPeople(t: number) {
       bar(mal, x + dx * f, y + dy * f, 4.8);
     }
   }
-  symbolRutor.length = 0; // bildens symboler och bubblor räknas från början
+  symbolRutor.length = 0; symbolTopp.clear(); // bildens symboler och bubblor räknas från början
   ritaGasterna(skugga);
   for (const [id, sp] of figurer) if (!sedd.has(id)) { sp.destroy(); figurer.delete(id); }
   // pågående samtal och symboler
   const flash = new Map<number, string>();
   const flashIkon = new Map<number, string | undefined>();
   for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; if (b.until < t) bubbles.splice(i, 1); else { flash.set(b.id, b.kind); flashIkon.set(b.id, b.i); } }
+  const skakar = new Set(skakarHand(s, ui.nu));
+  for (const id of skakar) if (id < 0) stallSymbol(id, 'handslag'); // gästen som byter (handlaren)
   for (const p of ppl) {
-    // symbolerna står ovanför huvudet med lite luft emellan, så att ansiktet alltid syns (steg 8.1.17): räknat från figurens egen topp
-    const pp = pos.get(p.id)!, x = pp.x * TS, top = (huvud.get(p.id) ?? pp.y * TS - 13) - SYMBOL_LUFT;
+    // symbolerna står ovanför huvudet med lite luft emellan, så att ansiktet alltid syns (steg 8.1.17): platsen kommer ur symbolOver
     const o = talkWith.get(p.id), q = o !== undefined ? byId(s, o) : undefined;
     // bara medan de pratar: en stund efter samtalet (steg 3.10.3), inte så länge de sitter nära varandra
     const talking = !!q && pratarMed(s, p) === q;
     if (!talking && o !== undefined && !flash.has(p.id)) talkWith.delete(p.id);
+    if (skakar.has(p.id)) { stallSymbol(p.id, 'handslag'); continue; } // handslaget är symbolen medan de skakar hand (ritas i ui/handel.ts)
     const medGast = o !== undefined && o < 0 && flash.has(p.id); // småprat med handlaren (steg 4.5.4.15)
     if (talking || flash.has(p.id) && (isSocial(p) || medGast)) { // bara den som gör något socialt just nu, som personrutan säger (steg 2.3.7)
       const r = q ? s.rels[relKey(p.id, q.id)] : undefined;
       // bubblans färg: kär (partnern eller mycket romans), grälar (som i folk.ts), goda vänner eller annars
       const rel = pratSort(p, q, r);
       const ikon = (flash.has(p.id) || q && p.prat?.m === q.id) ? amneIkon(p.prat) : undefined; // ämnet (steg 3.9.5, 9.2.10)
-      pratRuta(x, top, Math.sin(t / 500 + p.id) * 0.6, flash.get(p.id), rel, ikon);
-      if (medGast && s.handlare?.id === o) { const hp = handlarPlats(s, s.handlare, ui.nu); pratRuta(hp.x * TS, hp.y * TS - 13, Math.sin(t / 500) * 0.6, flash.get(p.id), 'neutral'); } // handlaren pratar också
+      pratRuta(p.id, Math.sin(t / 500 + p.id) * GUPP, flash.get(p.id), rel, ikon);
+      if (medGast && s.handlare?.id === o && !skakar.has(o)) pratRuta(o, Math.sin(t / 500) * GUPP, flash.get(p.id), 'neutral'); // handlaren pratar också
       continue;
     }
     // vid handlarens filt (steg 4.4.1.5 och 4.5.7.4): bybon frågar vad handlaren har och hen svarar med varornas symboler, en i
@@ -545,17 +557,16 @@ export function drawPeople(t: number) {
     const hn = handlarNu(s, p);
     if (hn && s.handlare) {
       const i = Math.floor(t / 1400 + p.id), en = (v: string[]) => v.length ? v[i % v.length] : undefined;
-      pratRuta(x, top, Math.sin(t / 500 + p.id) * 0.6, undefined, 'neutral', en(hn.bybo));
-      const hp = handlarPlats(s, s.handlare, ui.nu);
-      pratRuta(hp.x * TS, hp.y * TS - 13, Math.sin(t / 500) * 0.6, undefined, 'neutral', en(hn.handlare));
+      pratRuta(p.id, Math.sin(t / 500 + p.id) * GUPP, undefined, 'neutral', en(hn.bybo));
+      pratRuta(s.handlare.id, Math.sin(t / 500) * GUPP, undefined, 'neutral', en(hn.handlare));
       continue;
     }
     const m = markOf(p);
-    if (m) {
-      const bob = Math.sin(t / 500 + p.id) * 0.6;
-      bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(x - 5, top - 5 + bob, 10, 10, 3).endFill();
-      markIcons.add(m, x - 4, top - 4 + bob, 8 / iconCanvas(m).width);
-      symbolRutor.push({ x: x - 5, y: top - 6, w: 10, h: 11 }); // så att guppet ryms
+    const q0 = m ? stallSymbol(p.id, 'arbete') : undefined;
+    if (m && q0) {
+      const bob = Math.sin(t / 500 + p.id) * GUPP;
+      bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(q0.x, q0.y + bob, q0.w, q0.h, 3).endFill();
+      markIcons.add(m, q0.x + 1, q0.y + 1 + bob, 8 / iconCanvas(m).width);
     }
   }
   markIcons.end();
@@ -568,12 +579,13 @@ export function drawPeople(t: number) {
     { const n = ejLig(p.name); if (tx.text !== n) tx.text = n; }
     // namnet ovanför figuren, det hen bär på huvudet och symbolen över huvudet (steg 9.2.27), så att det inte täcker figuren
     // eller den som står bredvid
-    const q = posOf(p), topp = huvud.get(p.id) ?? q.y * TS - 13; // symbolen över huvudet är 10 punkter hög kring topp - SYMBOL_LUFT
-    tx.position.set(q.x * TS, skyltOver(markOf(p) ? topp - SYMBOL_LUFT - 5 : topp)); tx.visible = true; // lika långt från figuren som namnet under (steg 13.10.5)
-    stora.add(p.id); upptaget.push({ x: q.x * TS - tx.width / 2, y: tx.position.y - tx.height, w: tx.width, h: tx.height });
+    const f = figurTopp(p.id);
+    if (!f) { tx.visible = false; continue; }
+    tx.position.set(f.x, skyltOver(symbolTopp.get(p.id) ?? f.topp)); tx.visible = true; // lika långt från figuren som namnet under (steg 13.10.5)
+    stora.add(p.id); upptaget.push({ x: f.x - tx.width / 2, y: tx.position.y - tx.height, w: tx.width, h: tx.height });
     const roll = rollAv(s, p); // rollens symbol till vänster om namnet (steg 12.1.157)
     { const st = skyltStil(sidaAv(s, p), nameStyle); if (tx.style !== st) tx.style = st; }
-    if (roll && hasIcon(roll.ikon)) rollIkoner.add(roll.ikon, Math.round(q.x * TS - tx.width / 2 - SKYLT.ikon - 1), Math.round(tx.position.y - tx.height / 2 - SKYLT.ikon / 2), 1);
+    if (roll && hasIcon(roll.ikon)) rollIkoner.add(roll.ikon, Math.round(f.x - tx.width / 2 - SKYLT.ikon - 1), Math.round(tx.position.y - tx.height / 2 - SKYLT.ikon / 2), 1);
   }
   for (; n < nameTags.length; n++) nameTags[n].visible = false;
   // namnen vid alla andra (steg 12.1.157, ui/namnskyltar.ts): i liten text under fötterna, med rollens symbol till vänster, och
@@ -609,7 +621,9 @@ export function drawPeople(t: number) {
     b++;
     const txt = `${Math.max(1, Math.round(kvar * 60))} min`; // med enhet (steg 11.1.61)
     if (tx.text !== txt) tx.text = txt;
-    const q = posOf(p), topp = huvud.get(p.id) ?? q.y * TS - 13; tx.position.set(q.x * TS + 8, topp - 2); tx.visible = true;
+    const f = figurTopp(p.id);
+    tx.visible = !!f;
+    if (f) tx.position.set(f.x + 8, f.topp - 2);
   }
   for (; b < blodTexter.length; b++) blodTexter[b].visible = false;
 }

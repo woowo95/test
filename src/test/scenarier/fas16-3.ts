@@ -18,7 +18,7 @@ import { foretagBy } from './fas14';
 import { myrBy, myrRutorI } from './fas12';
 import { husPa } from './byggnader';
 import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbeteNu, arbetsBild } from '../../ui/arbetsbild';
-import { skapad } from '../../ui/utseende';
+import { handlarSkapad, skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
@@ -35,6 +35,7 @@ import { grannby, handlarenKommer } from './fas11';
 import { gaster } from '../../ui/gaster';
 import { person } from '../../ui/flikar/person';
 import { skyltFolk } from '../../ui/namnskyltar';
+import { GUPP, SYMBOLER, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer } from '../../ui/symbolplats';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -7334,6 +7335,51 @@ SCENARIER.nattsteg = {
     const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8');
     ut.push(['kartan ritas med det mörkret och vädret ovanpå, högst tre steg', /klocka = morkerSteg\(t\), m = klocka > 0 \? klocka \+ vaderMork\(t\) : 0/.test(kod('terrang')) && /stallNatt\(mork, world, Math\.min\(DJUPNATT, m\)/.test(kod('terrang'))]);
     ut.push(['och regnet tar sina färger ur samma mörker', /morkerSteg\(ui\.nu\)/.test(kod('vaderbild'))]);
+    return ut;
+  },
+};
+
+// Steg 16.3.392: symbolerna över huvudet frågar samma funktion (symbolOver i ui/symbolplats.ts)
+SCENARIER.symbolhojd = {
+  text: 'Handlarens bubbla och handslaget står ovanför huvudet (16.3.392): för en vuxen, ett barn, ett småbarn och handlaren, stående, gående, sittande och liggande, ligger nederkanten av aktivitetens symbol, pratbubblan och handslaget ovanför figurens översta punkt, också när symbolen gungar, och mitt för figuren. Ett godkänt byte ger handslaget på båda så länge det syns och sedan inte mer, och bilden har ingen egen höjd för någon symbol',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.cloneState(testBy(3, x => !x.handlare)), [v, w] = vuxna(s), ut: [string, boolean][] = [];
+    v.x = 20.5; v.y = 20.5;
+    const h = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: 'Handlaren', sex: 'm', fodd: s.now - 40 * SIM.DAY, rad: { sort: 'handlare', fas: 'kommer' }, x: v.x, y: v.y, nyckel: 7392 });
+    s.people.push(h);
+    setByn(s);
+    const barn = (ar: number) => ({ ...v, id: 90000 + ar, born: s.now - ar * SIM.DAY });
+    const LAGEN: [string, Parameters<typeof KARNA.kartFigur>[2], boolean][] = [['står', 'sta', false], ['går', 'gang1', false], ['sitter', 'sitta', false], ['ligger', 'sta', true]];
+    for (const [namn, p, q] of [['den vuxna', v, skapad(s, v)], ['barnet', barn(9), skapad(s, barn(9))], ['småbarnet', barn(1), skapad(s, barn(1))], ['handlaren', h, handlarSkapad(s, h.name, h.sex, h)]] as const) {
+      const fel: string[] = [], a = ageOf(p, s.now), topp: number[] = [];
+      for (const [hur, ben, ligga] of LAGEN) {
+        // figuren som bilden ritar den: med huvudets översta färgade punkt, där den står i världens punkter
+        const F = KARNA.kartFigur(q, 'fram', ben, 'hanga', { ligga, smabarn: a < ALDER.smabarn || undefined });
+        let rad = 0;
+        while (rad < F.h && [...F.px.slice(rad * F.w, (rad + 1) * F.w)].every(c => c < 0)) rad++;
+        const x = p.x * 16, y = p.y * 16, oy = ligga ? y - F.h / 2 : staTopp(y, figurR(a), F.h), hjassa = oy + rad;
+        topp.push(Math.round(y - hjassa));
+        stallFigur(p.id, x, oy);
+        for (const k of Object.keys(SYMBOLER) as (keyof typeof SYMBOLER)[]) {
+          const r = symbolRuta(k, symbolOver(p.id)!), luft = hjassa - (r.y + r.h + GUPP);
+          if (!(luft > 0 && luft < 8 && Math.abs(r.x + r.w / 2 - x) < 1e-9)) fel.push(`${k} när hen ${hur} (${luft.toFixed(1)})`);
+        }
+      }
+      ut.push([`${namn} har ansiktet fritt under aktivitetens symbol, pratbubblan och handslaget (huvudet ${topp.join(', ')} punkter över platsen)${fel.length ? ': ' + fel.join(', ') : ''}`, !fel.length]);
+    }
+    // ett godkänt byte mellan en bybo och handlaren, och ett mellan två bybor
+    s.log.length = 0;
+    const byte = (a: number, b: number) => ({ a, b, ag: [], bg: [], t: s.now }) as unknown as SIM.ByteMinne;
+    s.log.push({ t: s.now, text: 'Ett byte', byte: byte(v.id, h.id) } as unknown as (typeof s.log)[number]);
+    const H = SIM.BYTE.handslagSek * SIM.SEC, nu = skakarHand(s, s.now + H / 2);
+    ut.push([`handslaget syns på båda som byter, bybon och handlaren (${nu.length}), och försvinner efter ${SIM.BYTE.handslagSek} sekunder`, nu.length === 2 && nu.includes(v.id) && nu.includes(h.id) && nu.every(id => !!symbolOver(id)) && !skakarHand(s, s.now + H + 1).length && !skakarHand(s, s.now - 1).length && !nu.includes(w.id)]);
+    tomFigurer();
+    ut.push(['den som inte har någon figur i bilden får ingen symbol', symbolOver(v.id) === undefined && symbolOver(h.id) === undefined]);
+    // bilden: varje symbol kommer ur samma funktion, och ingen har en egen höjd. (manniskor.ts och handel.ts ritar med PIXI, så källan läses)
+    const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8'), man = kod('manniskor'), han = kod('handel');
+    ut.push(['bilden ställer varje figur, byborna och gästerna, och ritar varje symbol ur symbolOver', /stallFigur\(g\.id, /.test(man) && /stallFigur\(p\.id, /.test(man) && /pratRuta\(s\.handlare\.id, /.test(man) && /const o = symbolOver\(id\)/.test(man) && /const o = symbolOver\(id\)[^\n]*'handslag'/.test(han)]);
+    ut.push(['och ingen symbol har en egen höjd över platsen', !/\* TS - 1\d/.test(man) && !/handslag'[^\n]*\* TS/.test(han)]);
     return ut;
   },
 };

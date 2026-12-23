@@ -6,6 +6,7 @@ import { iconCanvas } from '../ikoner';
 import { s, ui } from './lage';
 import { Ikoner, TS, lagerEfter, peopleG, pileLayer } from './scen';
 import { posOf } from './manniskor';
+import { skakarHand, symbolOver, symbolRuta } from './symbolplats';
 import { valdFilt } from './flikar/filt';
 
 // bytena på kartan (steg 4.4.1.1): filtarna med det som byts, och saken som går från hand till hand i ett litet byte eller en gåva
@@ -28,17 +29,14 @@ function platsAvPart(id: number) {
 // ett godkänt byte (steg 4.5.4.17): handslaget över båda medan BYTE.handslagSek går, sedan sakerna som går från den enas filt
 // till den andras (BYTE.flyttSek). Bytena läses ur loggen, där raden har bytet med sig
 function drawGodkant() {
-  const H = BYTE.handslagSek * SEC, F = BYTE.flyttSek * SEC, hs = 10 / (iconCanvas('handslag').width || 16);
+  const H = BYTE.handslagSek * SEC, F = BYTE.flyttSek * SEC;
+  // handslaget står ovanför huvudet på båda, som varje annan symbol (ui/symbolplats.ts, steg 16.3.392)
+  for (const id of skakarHand(s, ui.nu)) { const o = symbolOver(id), q = o && symbolRuta('handslag', o); if (q) handIkoner.add('handslag', q.x, q.y, q.w / (iconCanvas('handslag').width || 16)); }
   for (let i = s.log.length - 1; i >= 0; i--) {
     const e = s.log[i], d = ui.nu - e.t;
     if (d > H + F) break;
     const b = radByte(s, e);
-    if (!b || d < 0) continue;
-    if (d < H) {
-      for (const id of [b.a, b.b]) { const q = platsAvPart(id); if (q) handIkoner.add('handslag', q.x * TS - 5, q.y * TS - 18, hs); }
-      continue;
-    }
-    if (!b.fa || !b.fb) continue;
+    if (!b || d < H || !b.fa || !b.fb) continue;
     const k = clamp((d - H) / F, 0, 1);
     for (const [varor, a, c] of [[b.ag, b.fa, b.fb], [b.bg, b.fb, b.fa]] as const) varor.forEach((v, j) => {
       const x = (a.x + (c.x - a.x) * k) * TS + (j % 4) * 7 - 12, y = (a.y + (c.y - a.y) * k) * TS - TS / 2 - Math.sin(k * Math.PI) * 6 + Math.floor(j / 4) * 7;
