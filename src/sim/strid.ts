@@ -507,7 +507,7 @@ export interface Kampe {
   skador: { d: Kroppsdel; k: SkadaTyp; g: number; ny: number; fast?: 1; av?: 1; ont?: number; hud?: number }[]; // hud = så mycket av graden som spräckte huden (VAPEN, steg 16.3.182) // ont = slagets grad i brottningen, där det gör ont utan att bli ett sår (steg B.63). av = delen höggs av (olyckshugget, steg 9.5.22) // ny = öppet sår som blöder (1) eller levrat (0), fast = ett spjut sitter kvar
   blod: number; modNu: number; lage: KampeLage;
   fastnat?: true; // på väg till sin plats vid målet men kom inte ett steg fram: en vän som väntar på hen väntar förgäves (steg 16.3.477)
-  tillP?: { x: number; y: number; px: number; py: number }; /* det hen är på väg till på marken och platsen hen når det från (steg 16.3.477) */ runtP?: { x: number; y: number; mal?: number; hela?: true /* en omväg utanför STRID.runtUt: hen släpper den när målet syns (steg 16.3.477) */; om?: true /* en omväg till platsen vid målet: den räknas om vid varje punkt tills den raka vägen dit är fri (steg 16.3.477) */ }; /* punkten på vägen runt dem som står i vägen */ overraskad?: number; /* den som inte sett sin anfallare komma (steg B.30): så många sekunder till innan hen märker det, om ingen slår henne eller honom först */ vant: number; platsV?: { m: number; i: number; x: number; y: number }; /* platsen vid målet m som hen går till (steg B.34), och var målet stod när hen valde den (steg 16.3.289) */ runtSida?: 1 | -1; /* åt det håll hen går runt någon (steg B.20) ... */ runtMot?: { x: number; y: number; mal?: number }; /* ... och dit hen var på väg när hen valde sidan (steg 16.3.289) */ oppning?: number; kastVant?: number; mal?: number; backar?: true; // sekunder till nästa slag, sedan väntan på en öppning hos den som står och slåss (STRID.glesare) och för nästa kast in i en närstrid, målet, och om hen backar undan för att hämta andan
+  tillP?: { x: number; y: number; px: number; py: number }; /* det hen är på väg till på marken och platsen hen når det från (steg 16.3.477) */ runtP?: { x: number; y: number; mal?: number; till?: true /* vägen till det i tillP */; hela?: true /* en omväg utanför STRID.runtUt: hen släpper den när målet syns (steg 16.3.477) */; om?: true /* en omväg till platsen vid målet: den räknas om vid varje punkt tills den raka vägen dit är fri (steg 16.3.477) */ }; /* punkten på vägen runt dem som står i vägen */ overraskad?: number; /* den som inte sett sin anfallare komma (steg B.30): så många sekunder till innan hen märker det, om ingen slår henne eller honom först */ vant: number; platsV?: { m: number; i: number; x: number; y: number }; /* platsen vid målet m som hen går till (steg B.34), och var målet stod när hen valde den (steg 16.3.289) */ runtSida?: 1 | -1; /* åt det håll hen går runt någon (steg B.20) ... */ runtMot?: { x: number; y: number; mal?: number }; /* ... och dit hen var på väg när hen valde sidan (steg 16.3.289) */ oppning?: number; kastVant?: number; mal?: number; backar?: true; // sekunder till nästa slag, sedan väntan på en öppning hos den som står och slåss (STRID.glesare) och för nästa kast in i en närstrid, målet, och om hen backar undan för att hämta andan
   slag: number; traffar: number; gjort: number; // för rapporten: slag, träffar och summan av skadornas grad
   reserv?: Vapen; skott?: number; // steg 3.7.7: reservvapnet i bältet och kasten som är kvar
   ammo?: Record<string, number>; // det hen har kvar att skjuta och kasta: pilarna (av slaget pil) och stenarna (steg 15.1.69 och 16.3.366). Kämpen i arenan utan person har inget tal: då gäller vapnets antal (skottTill)
@@ -933,17 +933,20 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
 // platsen varifrån k når det som ligger vid (x, y): inom r rutor därifrån, fri från väggarna och från dem som står eller ligger, och med en väg
 // dit, prövad som platserna vid målet (platsVid). Den som redan når står på den, och den plats hen valt behålls. Finns ingen når hen det inte
 // härifrån och gör något annat i stället för att stå och vänta på det: ett baner, ett vapen eller en vän som fallit (steg 16.3.477)
+// Det hen är på väg till går hen till tills hen är framme, det är borta eller vägen stängs, också när vägen runt en vägg först leder bort
+// från det: annars vänder hen vid STRID.hamta och går av och an mellan det och målet
+const vagTill = (k: Kampe, o: { x: number; y: number }) => k.tillP?.x === o.x && k.tillP.y === o.y;
 // (prova: bara frågan om k kommer fram, för någon annans räkning)
 const NER = 0.6; // så nära står den som tar upp något från marken
 function platsInom(st: Strid, k: Kampe, x: number, y: number, r: number, prova = false): { x: number; y: number } | undefined {
-  const slapp = () => { if (!prova && k.tillP?.x === x && k.tillP.y === y) { k.tillP = undefined; k.runtP = undefined; } }; // framme, eller ingen väg längre: vägen dit glöms
+  const slapp = () => { if (!prova && vagTill(k, { x, y })) k.tillP = undefined; }; // framme, eller ingen väg längre: vägen dit glöms
   if (Math.hypot(k.x - x, k.y - y) <= r) { slapp(); return k; }
   const hinder = allaIVagen(st, k, x, y), fi = ivagen(st, k, x, y);
   const gar = (px: number, py: number) => px >= KANT && py >= KANT && px <= st.w - KANT && py <= st.h - KANT && !stangd(st, k, px, py)
     && hinder.every(h => Math.hypot(h.o.x - px, h.o.y - py) >= Math.min(h.r, dist(k, h.o)))
     && (sikt(st, k.x, k.y, px, py) && fritt(k, px, py, hinder) || !!vagRunt(st, k, px, py, fi, hinder));
   const q = k.tillP;
-  if (q && q.x === x && q.y === y && gar(q.px, q.py)) return { x: q.px, y: q.py };
+  if (q && vagTill(k, { x, y }) && gar(q.px, q.py)) return { x: q.px, y: q.py };
   const valj = (px: number, py: number) => { if (prova) return { x: px, y: py }; k.tillP = { x, y, px, py }; k.runtP = undefined; return { x: px, y: py }; };
   if (gar(x, y)) return valj(x, y);
   const v = 2 * Math.PI / PLATSER, i0 = Math.round(Math.atan2(k.y - y, k.x - x) / v);
@@ -957,7 +960,9 @@ function platsInom(st: Strid, k: Kampe, x: number, y: number, r: number, prova =
 // k går mot platsen p; false = det gick inte att ta ett steg dit, och då gör hen något annat
 function gaTill(st: Strid, k: Kampe, p: { x: number; y: number }, dt: number) {
   const x0 = k.x, y0 = k.y;
+  if (!k.runtP?.till) k.runtP = undefined; // vägen runt mot målet är en annan
   ga(st, k, p.x, p.y, Math.min(Math.hypot(p.x - x0, p.y - y0), farten(k) * dt));
+  if (k.runtP) k.runtP.till = true;
   return k.x !== x0 || k.y !== y0;
 }
 // sidan k går runt dem som står i vägen åt, och dit hen var på väg när hen valde den (steg 16.3.289)
@@ -1460,7 +1465,7 @@ function hamtaSteg(st: Strid, k: Kampe, dt: number): boolean {
   if (k.reserv) { byt(st, k); return true; }
   // det närmaste hen kommer fram till. Det någon annan står på kommer man inte åt
   const avst = (o: Strid['marken'][number]) => Math.hypot(o.x - k.x, o.y - k.y);
-  for (const g of st.marken.filter(o => avst(o) <= STRID.hamta && !st.kampar.some(q => q !== k && iStrid(q) && Math.hypot(q.x - o.x, q.y - o.y) < Math.min(avst(o), STRID.kropp))).sort((a, b) => avst(a) - avst(b))) {
+  for (const g of st.marken.filter(o => (avst(o) <= STRID.hamta || vagTill(k, o)) && !st.kampar.some(q => q !== k && iStrid(q) && Math.hypot(q.x - o.x, q.y - o.y) < Math.min(avst(o), STRID.kropp))).sort((a, b) => Number(vagTill(k, b)) - Number(vagTill(k, a)) || avst(a) - avst(b))) {
     if (avst(g) <= NER) { k.bocker = STRID.plocka; return true; }
     const p = platsInom(st, k, g.x, g.y, NER);
     if (p) return gaTill(st, k, p, dt);
@@ -1483,9 +1488,10 @@ function banerSteg(st: Strid, k: Kampe, dt: number): boolean {
   let g: NonNullable<Strid['banret']>[number] | undefined, gd = STRID.hamta, p: { x: number; y: number } | undefined;
   for (const b of st.banret) {
     const d = Math.hypot(b.x - k.x, b.y - k.y);
-    if (d > gd || st.kampar.some(q => q !== k && iStrid(q) && !q.djur && !q.hjalp && q.baner === undefined && Math.hypot(q.x - b.x, q.y - b.y) < d - 1e-9 && platsInom(st, q, b.x, b.y, NER, true))) continue; // den som står närmast av dem som kommer fram tar det, vän eller fiende
+    const vag = vagTill(k, b);
+    if (!vag && (d > gd || st.kampar.some(q => q !== k && iStrid(q) && !q.djur && !q.hjalp && q.baner === undefined && Math.hypot(q.x - b.x, q.y - b.y) < d - 1e-9 && platsInom(st, q, b.x, b.y, NER, true)))) continue; // den som står närmast av dem som kommer fram tar det, vän eller fiende
     const till = platsInom(st, k, b.x, b.y, NER); // kommer hen inte fram slåss hen i stället
-    if (till) { gd = d; g = b; p = till; }
+    if (till) { gd = d; g = b; p = till; if (vag) break; }
   }
   if (!g) return false;
   if (gd > NER) return gaTill(st, k, p!, dt);
@@ -1764,6 +1770,7 @@ export function stridSteg(st: Strid) {
       continue;
     }
     const m = valjMal(st, k);
+    if (k.runtP?.till) k.runtP = undefined; // vägen till det hen skulle hämta är inte vägen till målet
     if (fl && m?.lage === 'nere' && slump(st) < dt / fl.nere) (k.slappt ??= []).push(m.id); // djuret slutar slå den som ligger (steg B.25)
     if (k.mal !== m?.id) k.platsV = undefined; // platsen vid målet glöms när målet byts (steg B.55)
     k.mal = m?.id;
