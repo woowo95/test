@@ -7204,3 +7204,62 @@ SCENARIER.minnsratt = {
     ] as Koll[];
   },
 };
+
+SCENARIER.episktext = {
+  text: 'Steg 16.3.471: krönikan säger inte mer än det som har hänt. Ingen episk text nämner byns första av en sak eller att saken används efteråt, och det första riktiga exemplaret får sin rad när det görs. Den som kommer på en teknik som någon i byn redan kunnat blir påhittig, men beviset, minnet, ryktet, bedriften och hedersnamnets förklaring säger "kom på egen hand på hur man kan ..."',
+  kor: () => {
+    const by = (seed: number) => {
+      const s = SIM.createState(seed, START); klockan(s, 11);
+      const p = nyInvanare(s, 'm', 30); for (let i = 0; i < 4; i++) nyInvanare(s, i % 2 ? 'm' : 'k', 28 + i);
+      for (const q of living(s)) { q.x = p.x; q.y = p.y; q.task = undefined; }
+      return { s, p };
+    };
+    const kron = (s: SIM.State) => (s.hist?.kronika ?? []).filter(r => r[2] === 'episk').map(r => r[1]);
+    // det en episk text inte får säga: att byn fått något, att det är det första, eller vad saken gör när den används
+    const FOR_MYCKET = /första|\bbyns?\b|dubbelt|virken hem|\bbar (vatten|hem)|\bsov\b|på golvet|där det blommar|i en dörr|hela natten|sitta i lä|blev bättre|blev varmt|kunde gå igen|red ut|över sjön|som (fångar|tar emot|når långt|faller ner)|som får såren/i;
+    const gamla = ['{hen} bar vatten utan att spilla en droppe', '{hen} bar hem med båda händerna fria', '{hen} bar hem dubbelt så mycket', '{hen} sov torr i regnet', 'Byn fick sin första latrin', 'stod den första hyllan', 'byns första bikupa', 'byns första brygga', 'byns första lås hängde i en dörr', 'lade byns första matta på golvet'];
+    // varje teknik med en episk text, som den första i byn kommer på: raden som den skrivs i krönikan
+    const rader = SIM.TEKNIK.filter(t => t.episk).map(t => { const { s, p } = by(9); p.tek = {}; for (const q of living(s)) delete q.tek?.[t.id]; if (s.stat) delete s.stat['tek_' + t.id]; SIM.learn(s, p, t); return { t, p, rad: kron(s) }; });
+    const fel = rader.filter(r => r.rad.length !== 1 || FOR_MYCKET.test(r.rad[0]) || !r.rad[0].includes(r.p.name) || r.rad[0].includes('{'));
+    const visa = (id: string) => rader.find(r => r.t.id === id)!.rad[0];
+
+    // bikupan: byn har ingen när någon kommit på den, och raden om den första kommer när den är flätad
+    const b = by(9), forstaKupa = () => b.s.log.map(l => l.text).filter(x => /byns första bikupa/.test(x)).length;
+    SIM.learn(b.s, b.p, SIM.TEK.bikupa); const innan = forstaKupa(), finns = SIM.stationerOf(b.s).filter(t => t.k === 'bikupa').length;
+    const kupa = medBank(b.s, 'bikupa'); kupa.kvar = 0; kupa.klar = undefined;
+    SIM.finishStation(b.s, b.p, { act: 'station', phase: 'do', tx: b.p.x, ty: b.p.y, until: b.s.now, carry: 0, tool: 'bikupa', ref: kupa.id } as SIM.Task);
+
+    // den första, den andra och den som kommer på det igen när den som kunde det är död
+    const c = by(9), [ett, tva, tre, vittne] = [c.p, ...living(c.s).filter(q => q !== c.p && ageOf(q, c.s.now) >= ALDER.vuxen)];
+    const tek = SIM.TEK.vattensack, vad = `hur man kan ${goraUtan(tek)}`;
+    const bev = (p: SIM.Person, hos = vittne) => { const e = SIM.intryckOm(hos, p.id, 'pahittig'); return e ? SIM.intryckText(c.s, e).bevis.join(', ') : 'inget'; };
+    SIM.learn(c.s, ett, tek); SIM.learn(c.s, tva, tek); const bEtt = bev(ett), bTva = bev(tva), enRad = kron(c.s).length;
+    for (const q of [ett, tva]) SIM.die(c.s, q, 'alderdom');
+    SIM.learn(c.s, tre, tek); const bTre = bev(tre), enRad2 = kron(c.s).length;
+    const beratt = c.s.log.map(l => l.text).filter(x => x.includes(tre.name) && x.includes('kom på hur man kan') && x.includes(tek.effekt));
+
+    // ryktet: den som bara hört om det får samma bevis, och det finns kvar i en sparad och inläst by
+    const lyss = nyInvanare(c.s, 'k', 25), e3 = SIM.intryckOm(vittne, tre.id, 'pahittig')!;
+    SIM.beratta(c.s, vittne, lyss, e3, SIM.getRel(c.s, vittne, lyss)); const bHort = bev(tre, lyss);
+    const s2 = lasByfil(byTillFil(c.s)), e2 = SIM.intryckOm(s2.people.find(q => q.id === vittne.id)!, tre.id, 'pahittig'), bLast = e2 ? SIM.intryckText(s2, e2).bevis.join(', ') : 'inget';
+
+    // hedersnamnet: byn börjar kalla den som kommit på kända tekniker för något, och förklaringen är beviset
+    const d = by(9), forr = living(d.s).find(q => q !== d.p)!, kanda = ['rep', 'korg', 'vattensack', 'axelrem'].map(k => SIM.TEK[k]);
+    for (const t of kanda) { (forr.tek ??= {})[t.id] = 1; delete d.p.tek?.[t.id]; } for (const t of kanda) SIM.learn(d.s, d.p, t);
+    for (let h = 0; h < 48 && !d.p.binamn; h++) { d.s.now += HOUR; SIM.stepBerattelser(d.s); }
+    const varfor = d.p.binamn ? SIM.binamnInfo(d.p)?.varfor ?? '' : 'inget hedersnamn';
+
+    return [
+      [`kontrollen känner igen det som var fel förut (${gamla.length} av ${gamla.length})`, gamla.every(x => FOR_MYCKET.test(x))],
+      [`de ${rader.length} episka texterna slutar när försöket lyckades${fel.length ? ` (fel: ${fel.map(r => `${r.t.id}: ${r.rad.join(' / ')}`).join('; ')})` : ` ("${visa('vattensack')}", "${visa('las')}")`}`, rader.length > 40 && fel.length === 0],
+      [`bikupans rad om den första kommer när kupan är flätad (${innan} när tekniken kom, ${forstaKupa()} efteråt)`, finns === 0 && innan === 0 && forstaKupa() === 1],
+      [`den första i byn: "${bEtt}"`, bEtt === `${ett.name} kom på ${vad}`],
+      [`den som kom på det sedan är också påhittig: "${bTva}"`, bTva === `${tva.name} kom på egen hand på ${vad}`],
+      [`också när den som kunde det är död: "${bTre}"`, bTre === `${tre.name} kom på egen hand på ${vad}` && beratt.length === 0],
+      ['krönikan har en enda episk rad om tekniken', enRad === 1 && enRad2 === 1],
+      [`den som hört det av ett vittne vet samma sak ("${bHort}"), också i en sparad och inläst by`, bHort === bTre && bLast === bTre],
+      [`bedriften, som en runsten berättar om: "${tre.bedrift ? SIM.bevisText(tre.bedrift, tre.name) : 'ingen'}"`, !!tre.bedrift && SIM.bevisText(tre.bedrift, tre.name) === bTre],
+      [`hedersnamnets förklaring: "${varfor}"`, varfor.startsWith(`${d.p.name} kom på egen hand på hur man kan `)],
+    ] as Koll[];
+  },
+};

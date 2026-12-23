@@ -30,7 +30,7 @@ import { ALDER, KROPP, REL, ageOf, alive, bedriftTal, byId, count, isKin, isPare
 import { ACTS, Act, slagIkon } from './handlingar';
 import { TAGS } from './seder';
 import { kronika, tre } from './historik';
-import { Bevis, HANDELSER, INTRYCK, IntryckTyp, arvAndel, bevisText, intryckOm, intryckText, foralderRykte, kandVikt, samlatIntryck } from './rykten';
+import { Bevis, HANDELSER, INTRYCK, IntryckTyp, arvAndel, bevisText, handelseText, intryckOm, intryckText, foralderRykte, kandVikt, samlatIntryck } from './rykten';
 import { SAKER, gruppOf, sakNamn } from './saker';
 import { moodOf } from './humor';
 import { Hus, housesOf, husById, roomAt } from './byggnad';
@@ -2819,7 +2819,7 @@ function skalTill(s: State, p: Person, k: IntryckTyp): { skal: string; tillst: b
     const e = intryckOm(q, p.id, k);
     for (const b of e?.bev ?? []) {
       const v = HANDELSER[b.h].vikt + (b.sett ? 0.1 : 0);
-      if (!bast || v > bast.v) bast = { t: HANDELSER[b.h].text.replace('{om}', b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något'), v, q: b.sett ? q.name : undefined };
+      if (!bast || v > bast.v) bast = { t: handelseText(b), v, q: b.sett ? q.name : undefined };
     }
   }
   return bast ? { skal: bast.t, tillst: false, vittne: bast.q } : { skal: '', tillst: true }; // vittne = den som såg det själv (steg 15.1.114)
@@ -3650,7 +3650,7 @@ export function relationText(s: State, p: Person, q: Person, r: Rel): string[] {
   for (const e of (p.intryck ?? []).filter(x => x.om === q.id).sort((x, y) => y.v * y.c - x.v * x.c).slice(0, BERATT.relIntryck)) {
     const t = intryckText(s, e), sjalv = e.src === undefined && !e.led, osaker = e.c < 0.4 ? ', men är inte säker' : '';
     const bev = new Map<string, number>();
-    for (const b of e.bev ?? []) { const x = HANDELSER[b.h].text.replace('{om}', b.motNamn === p.name ? honomP : b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något'); bev.set(x, (bev.get(x) ?? 0) + 1); }
+    for (const b of e.bev ?? []) { const x = handelseText(b, b.motNamn === p.name ? honomP : undefined); bev.set(x, (bev.get(x) ?? 0) + 1); }
     const [vad, n] = [...bev].sort((a, b) => b[1] - a[1])[0] ?? [];
     const gjorde = vad ? `${q.name} ${vad}${n! > 1 ? ` ${ganger(n!)}` : ''}` : undefined;
     if (sjalv) ut.push(gjorde ? `${Hen} har själv sett att ${gjorde} och tycker att ${qHan} är ${t.som}${osaker}.` : `${Hen} tycker att ${q.name} är ${t.som}${osaker}.`);
