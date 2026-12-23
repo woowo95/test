@@ -1461,12 +1461,22 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
 // projektet (Förbättra, steg 6.1.17): det mest värda projekt byn eller p saknar (projekt.ts). Fattas ett material som går att
 // hämta (hamtas i projekt.ts) hämtar man det; flintan letas bara av dem som raden leta ger plats åt, de andra går vidare på nivån
 function projektArbete(c: Ctx) {
-  const { s, p, v } = c, eget = bastaProjekt(s, p, faror(c));
-  // det som fattas av varorna i företaget hen är anställd i (steg 16.3.239): det mest värda projektet åt ägaren, om det är mer värt
-  const tj = tjanstFor(c, 'projekt'), at = tj && iTjanst(p, tj, () => bastaProjekt(s, p, faror(c)));
-  if (tj && at && at.varde * anstVilja(s, p, tj.f) > (eget?.varde ?? 0) && forbNu(c) && iTjanst(p, tj, () => projektGor(c, at, `Arbetar i ${tj.namn}`))) return atAgaren(v, tj);
+  const pr = bastaProjekt(c.s, c.p, faror(c));
   if (!forbNu(c)) return false; // kylan stoppar inte plaggen som värmer (steg 10.2.71)
-  return projektGor(c, eget);
+  return foretagForb(c) || projektGor(c, pr);
+}
+// Den som är anställd i ett företag delar sin tid på Förbättra mellan byns och de egna projekten och företagets arbeten där: chansen
+// är viljan lönen ger (anstVilja) mot viljan och 1 (steg 16.3.239). Åt ägaren prövas också projekten först (varorna som fattas),
+// och sedan raderna med poäng (städningen, bryggningen)
+function foretagForb(c: Ctx) {
+  const { s, p, v } = c, tj = c.tj === undefined ? c.tj = tjanstKrok.av(s, p) ?? null : c.tj, vilja = tj ? anstVilja(s, p, tj.f) : 0;
+  if (!tj || !(vilja > 0)) return false;
+  return iTjanst(p, tj, () => {
+    const c2 = tjanstCtx(c), pr = tj.arbeten.includes('projekt') ? bastaProjekt(s, p, faror(c)) : undefined;
+    const rader = POANGRADER[8].filter(r => tj.arbeten.includes(r.id) && radGaller(s, r, c.a, c.light ? 'dag' : 'natt')).map(r => ({ r, sc: r.poang!(c2) })).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
+    if (!pr && !rader.length || rnd(s, 'val', p) * (1 + vilja) >= vilja) return false;
+    return (projektGor(c, pr, 'Varorna i affären tar slut') || rader.some(x => x.r.prova(c2))) && atAgaren(v, tj);
+  });
 }
 function projektGor(c: Ctx, pr: ReturnType<typeof bastaProjekt>, skal?: string) {
   const { p, v } = c;

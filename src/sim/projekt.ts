@@ -649,10 +649,11 @@ export const bristNu = (s: State, k: string) => {
 };
 // det projektet k gör (redskapen i gruppen, det som tillverkas): ägarens förrådsmål för affären räknas som en egen brist (steg 15.1.97)
 const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? [TILLVERKA[k].ger] : []);
-// I arbetet åt ett företag (tjanst.ts, steg 16.3.239) räknas bara det som fattas av ägarens varor
+// I arbetet åt ett företag (tjanst.ts, steg 16.3.239) räknas bara det som fattas av ägarens varor,
+// gånger det varan är värd att sälja (inte byns nytta av den, som är noll när byn har nog)
 export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) {
   const d = PROJEKT[k], tj = p && tjanstNu(p);
-  if (tj) return viktNu(s, d) * foretagBrist(s, tj.ag, projektGer(k)) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p));
+  if (tj) { const ks = projektGer(k); return Math.max(0, ...ks.map(grundvarde)) * foretagBrist(s, tj.ag, ks) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p)); }
   const e = Math.min(1, (d.egen ? d.egen(s, fam, p) : 0) + (p && s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0));
   // det de andra redan är på väg att göra räknas med (steg 12.1.53)
   const b = om ? Math.max(0, bristNu(s, k) - paVagDel(s, d, p)) : 0;
