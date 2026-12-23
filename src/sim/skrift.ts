@@ -227,7 +227,7 @@ export function runstenKlar(s: State, p: Person, t: Task) {
 }
 
 // ---------- att läsa stenen ----------
-// en gång i timmen (TAKTER): om varje tro har en helig skrift, och den som är vaken nära en sten läser den och får intrycket i andra hand, med ristaren som källa;
+// en gång i timmen (TAKTER): om varje tro har en helig skrift, och den som är vaken, gammal nog och nära en sten läser den och får intrycket i andra hand, med ristaren som källa;
 // en sten efter en död påminner om hen, så att minnet bleknar långsammare (paminn)
 export function runstenTimme(s: State) {
   skriftBorta(s);
@@ -242,7 +242,7 @@ export function runstenTimme(s: State) {
     log(s, rad, 'skill', [k.av.id]); kronika(s, rad, 'runsten');
   }
   if (!s.runstenar?.length) return;
-  const folk = living(s).filter(q => q.task?.act !== 'sova');
+  const folk = living(s).filter(q => q.task?.act !== 'sova' && ageOf(q, s.now) >= ALDER.lar); // de vakna som är gamla nog att lära sig (steg 16.3.231)
   for (const r of s.runstenar) for (const q of folk) {
     if (Math.hypot(q.x - r.x - 0.5, q.y - r.y - 0.5) > SKRIFT.las) continue;
     for (const b of r.bev ?? []) lasIntryck(s, q, r.om, b, r.av.id, SKRIFT.lasVikt);

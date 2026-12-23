@@ -1967,7 +1967,7 @@ SCENARIER.gravtext = {
   },
 };
 SCENARIER.runsten = {
-  text: 'Steg 10.6.1: runstenen. Den som sörjer en nära anhörig och kan hugga sten reser en sten med 3 huggna stenar på byns kant; den som går förbi läser den och får intrycket i andra hand, den döda glöms långsammare, stenen står kvar för elden och för allt som byggs, och utan sorg eller bedrift reses ingen',
+  text: 'Steg 10.6.1: runstenen. Den som sörjer en nära anhörig och kan hugga sten reser en sten med 3 huggna stenar på byns kant; den som går förbi läser den och får intrycket i andra hand, den döda glöms långsammare, stenen står kvar för elden och för allt som byggs, utan sorg eller bedrift reses ingen, och bara den som är gammal nog att lära sig läser (steg 16.3.231)',
   kor: () => {
     const a = medLedare(), s = a.s, d = a.v[1], w = a.v[2], annan = a.v[3];
     klockan(s, 8); setFood(s, 400); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 3);
@@ -1988,6 +1988,14 @@ SCENARIER.runsten = {
     if (r) { ny.x = r.x + 1.5; ny.y = r.y + 0.5; }
     ny.task = undefined; SIM.runstenTimme(s);
     const e = ny.intryck?.find(x => x.om === d.id);
+    // bara den som är gammal nog läser (steg 16.3.231): i en kopia av byn står ett barn på 2 år, ett på 8 år och en vuxen vid stenen, alla vakna
+    const k = SIM.cloneState(s), laser = [2, SIM.ALDER.lar, 30].map(ar => {
+      const q = nyInvanare(k, 'k', ar); q.intryck = undefined; q.paminnd = undefined; q.task = undefined;
+      if (r) { q.x = r.x + 1.5; q.y = r.y + 0.5; }
+      return q;
+    });
+    SIM.runstenTimme(k);
+    const laste = laser.map(q => ({ ar: SIM.ageOf(q, k.now), intryck: !!q.intryck?.some(x => x.om === d.id), paminnd: q.paminnd?.[d.id] !== undefined }));
     // den döda glöms långsammare: samma minne med och utan stenen
     const minns = (med: boolean) => {
       const sp = s.runstenar; if (!med) s.runstenar = []; const q = ny; q.paminnd = undefined;
@@ -2007,6 +2015,7 @@ SCENARIER.runsten = {
       [`stenen reses med 3 huggna stenar ("${r?.text}", ${r?.runor}, sten kvar ${sten})`, !!r && r.av.id === w.id && r.om.id === d.id && sten === 0 && r.text.includes('dödade en björn') && /[ᚠ-ᛪ]/.test(r.runor)],
       ['den som reste stenen ger en notis och en rad i krönikan', !!s.notiser?.lista.some(n => n.id === 'runsten') && !!s.hist?.kronika.some(k => k[2] === 'runsten')],
       [`en inflyttad som går förbi får intrycket i andra hand (${e?.k}, led ${e?.led}, källa ${e?.src === w.id ? 'ristaren' : e?.src})`, !!e && e.k === 'bjorndodare' && e.src === w.id && e.led === 1],
+      [`den som är gammal nog att lära sig läser stenen, det lilla barnet får varken intrycket eller påminnelsen (${laste.map(x => `${Math.round(x.ar)} år: ${x.intryck ? 'intryck' : 'inget intryck'}, ${x.paminnd ? 'påmind' : 'inte påmind'}`).join('; ')})`, laste.length === 3 && laste.every((x, i) => x.intryck === i > 0 && x.paminnd === i > 0)],
       [`den döda glöms långsammare (säkerheten efter tre dygn ${Math.round(med * 100)} % med stenen, ${Math.round(utanSten * 100)} % utan)`, med > utanSten],
       ['inget annat kan stå på stenens ruta', kvar],
       ['elden tar inte stenen', !brann],
