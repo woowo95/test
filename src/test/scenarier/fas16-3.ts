@@ -6853,16 +6853,18 @@ SCENARIER.flyttroll = {
     const by = (hot: Hot) => {
       const s = SIM.createState(1, START), e = SIM.eldPlats(s); klockan(s, 12);
       const ny = (x: number) => { const p = nyInvanare(s, 'm', 28); Object.assign(p, SIM.freeNear(s, e.x + 0.5 + x, e.y + 3.5), { traits: [], uppv: undefined, tatuering: undefined }); p.pot = { ...p.pot, mod: 14, styrka: 14, uthallighet: 18 }; return p; };
-      const folk = [ny(-1), ny(0.5), ny(2)], p = folk[0]!;
+      const folk = [ny(-1), ny(0.5), ny(2)], p = folk[0]!; for (const q of folk.slice(1)) q.pot.mod = 20;
       s.people = folk; s.seder.v.fejd = s.seder.v.krig = 0;
       const vid = SIM.freeNear(s, e.x - 3, e.y + 3.5);
       let f: SIM.Vargflock | SIM.Rovarflock | undefined;
-      if (hot === 'rovare') { f = rovarGang(s, 2, vid); f.sedd = s.now; }
+      if (hot === 'rovare') { f = rovarGang(s, 3, vid); f.sedd = s.now; }
       if (hot === 'varg') { s.vargar = [f = { id: 1, vargar: [10_000_008, 10_000_009], x: vid.x, y: vid.y, mx: vid.x, my: vid.y, hunger: 0.1, gor: 'stryker', t: s.now, kvar: s.now + 100 * HOUR, sedd: s.now } as unknown as SIM.Vargflock]; }
-      const larm = () => { for (const q of folk) q.larm = { [hot]: { t: s.now, vad: hot, storlek: 2, led: 0, varnat: 1, ...(hot === 'rovare' ? { om: [f!.id] } : {}) } }; };
+      const larm = () => { for (const q of folk) q.larm = { [hot]: { t: s.now, vad: hot, storlek: hot === 'rovare' ? 3 : 2, led: 0, varnat: 1, ...(hot === 'rovare' ? { om: [f!.id] } : {}) } }; };
       larm();
       return { s, p, folk, f, vid, larm };
     };
+    // modet sviker när det första slaget fallit (före det drar man sig bara undan)
+    const svik = (s: SIM.State, g: SIM.KartStrid, k: SIM.Kampe) => { for (let i = 0; i < 200 && !g.st.slut && !g.st.logg.some(r => r.h === 'traff' || r.h === 'miss'); i++) SIM.step(s, 1); k.modNu = -1000; };
     // striden mot hotet: modet sviker hos den prövade medan vännerna slåss vidare, och sedan går byn i tjugo minuter med hotet kvar.
     // radd: false = kontrollen, där rädslan tas bort så fort hen har den
     const prov = (hot: Hot, radd: boolean) => {
@@ -6872,8 +6874,7 @@ SCENARIER.flyttroll = {
       else if (hot === 'bjorn') SIM.bjornStrid(s, 99999, folk, false, 'skada');
       else SIM.kartStridBorja(s, 'skada', [folk, SIM.rovarna(s, f as SIM.Rovarflock)], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f!.id });
       const g = s.kartStrider![0]!, k = g.st.kampar.find(q => q.pid === p.id)!;
-      for (let i = 0; i < 3; i++) SIM.step(s, BEAT);
-      k.modNu = -5;
+      svik(s, g, k);
       const lage = new Set<string>(), gjorde = new Set<string>(); let nyss: number | undefined, t0: number | undefined, roll: string | undefined;
       for (let i = 0; i < 20000 && (t0 === undefined || s.now - t0 < 20 * SIM.MIN); i++) {
         SIM.step(s, Math.min(5, SIM.nastaSteg(s))); lage.add(k.lage);
@@ -6910,9 +6911,8 @@ SCENARIER.flyttroll = {
     const gral = (() => {
       const { s, p, folk } = by('varg'); s.vargar = undefined;
       const g = SIM.kartStridBorja(s, 'slagsmal', [[p], [folk[1]!]], 'efter ett gräl'), k = g.st.kampar.find(q => q.pid === p.id)!;
-      for (let i = 0; i < 3; i++) SIM.step(s, BEAT);
-      k.modNu = -5; const lage = new Set<string>();
-      for (let i = 0; i < 400 && !g.st.slut; i++) { SIM.step(s, BEAT); lage.add(k.lage); }
+      svik(s, g, k); const lage = new Set<string>();
+      for (let i = 0; i < 2000 && !g.st.slut; i++) { SIM.step(s, 1); lage.add(k.lage); }
       return { flydde: lage.has('flykt') || lage.has('ger'), gavSig: p.gavSig };
     })();
     return [
