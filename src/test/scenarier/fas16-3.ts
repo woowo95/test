@@ -35,7 +35,7 @@ import { grannby, handlarenKommer } from './fas11';
 import { gaster } from '../../ui/gaster';
 import { person } from '../../ui/flikar/person';
 import { skyltFolk } from '../../ui/namnskyltar';
-import { GUPP, SYMBOLER, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer } from '../../ui/symbolplats';
+import { GUPP, SYMBOLER, SYMBOL_LUFT, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, tommaRader } from '../../ui/symbolplats';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -7356,14 +7356,12 @@ SCENARIER.symbolhojd = {
       for (const [hur, ben, ligga] of LAGEN) {
         // figuren som bilden ritar den: med huvudets översta färgade punkt, där den står i världens punkter
         const F = KARNA.kartFigur(q, 'fram', ben, 'hanga', { ligga, smabarn: a < ALDER.smabarn || undefined });
-        let rad = 0;
-        while (rad < F.h && [...F.px.slice(rad * F.w, (rad + 1) * F.w)].every(c => c < 0)) rad++;
-        const x = p.x * 16, y = p.y * 16, oy = ligga ? y - F.h / 2 : staTopp(y, figurR(a), F.h), hjassa = oy + rad;
+        const rad = tommaRader(F), x = p.x * 16, y = p.y * 16, oy = ligga ? y - F.h / 2 : staTopp(y, figurR(a), F.h), hjassa = oy + rad;
         topp.push(Math.round(y - hjassa));
-        stallFigur(p.id, x, oy);
+        stallFigur(p.id, x, hjassa);
         for (const k of Object.keys(SYMBOLER) as (keyof typeof SYMBOLER)[]) {
           const r = symbolRuta(k, symbolOver(p.id)!), luft = hjassa - (r.y + r.h + GUPP);
-          if (!(luft > 0 && luft < 8 && Math.abs(r.x + r.w / 2 - x) < 1e-9)) fel.push(`${k} när hen ${hur} (${luft.toFixed(1)})`);
+          if (!(luft > 0 && luft <= SYMBOL_LUFT + GUPP && Math.abs(r.x + r.w / 2 - x) < 1e-9)) fel.push(`${k} när hen ${hur} (${luft.toFixed(1)})`);
         }
       }
       ut.push([`${namn} har ansiktet fritt under aktivitetens symbol, pratbubblan och handslaget (huvudet ${topp.join(', ')} punkter över platsen)${fel.length ? ': ' + fel.join(', ') : ''}`, !fel.length]);
@@ -7378,7 +7376,7 @@ SCENARIER.symbolhojd = {
     ut.push(['den som inte har någon figur i bilden får ingen symbol', symbolOver(v.id) === undefined && symbolOver(h.id) === undefined]);
     // bilden: varje symbol kommer ur samma funktion, och ingen har en egen höjd. (manniskor.ts och handel.ts ritar med PIXI, så källan läses)
     const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8'), man = kod('manniskor'), han = kod('handel');
-    ut.push(['bilden ställer varje figur, byborna och gästerna, och ritar varje symbol ur symbolOver', /stallFigur\(g\.id, /.test(man) && /stallFigur\(p\.id, /.test(man) && /pratRuta\(s\.handlare\.id, /.test(man) && /const o = symbolOver\(id\)/.test(man) && /const o = symbolOver\(id\)[^\n]*'handslag'/.test(han)]);
+    ut.push(['bilden ställer varje figur, byborna och gästerna, och ritar varje symbol ur symbolOver', /stallFigur\(g\.id, [^\n]*figurTomt/.test(man) && /stallFigur\(p\.id, [^\n]*figurTomt/.test(man) && /pratRuta\(s\.handlare\.id, /.test(man) && /const o = symbolOver\(id\)/.test(man) && /const o = symbolOver\(id\)[^\n]*'handslag'/.test(han)]);
     ut.push(['och ingen symbol har en egen höjd över platsen', !/\* TS - 1\d/.test(man) && !/handslag'[^\n]*\* TS/.test(han)]);
     return ut;
   },

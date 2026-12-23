@@ -27,7 +27,7 @@ import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
 import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
 import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer } from './symbolplats';
-import { type Arm, type Ben, type Rikt, figurHand, figurTex } from './folkbild';
+import { type Arm, type Ben, type Rikt, figurHand, figurTex, figurTomt } from './folkbild';
 import { STRIDBILD, arbeteNu, arbetsBild, ritaArbete } from './arbetsbild';
 import { rovarSkapad, handlarSkapad, skapad } from './utseende';
 import { gaster } from './gaster';
@@ -387,7 +387,7 @@ function ritaGasterna(skugga: PIXI.Graphics) {
     const hand = ab && figurHand(sp.texture);
     if (strid && ab && hand) ritaArbete(peopleG, strid, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
     sp.zIndex = y + 5 * 0.9;
-    stallFigur(g.id, x, sp.position.y);
+    stallFigur(g.id, x, sp.position.y + figurTomt(sp.texture));
     if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(g.id); figurFot.set(g.id, { x, y: Math.round(sp.zIndex) });
     // rövaren som pratar med en annan i gänget (steg 10.2.24): bubblan som byns
@@ -486,7 +486,7 @@ export function drawPeople(t: number) {
     sp.zIndex = y + r * 0.9 + (kk?.buren ? 1 : 0); // fötterna (ordningen söderut, steg 5.1.4.5); den som bärs framför bäraren
     // mitten och foten ur hur figuren ritas (figurRam i ui/namnskyltar.ts, steg 12.1.262): i sängen är ankaret mitten
     const ram = figurRam({ x: sp.position.x, y: sp.position.y, ax: sp.anchor.x, ay: sp.anchor.y, rot: sp.rotation, sx: sp.scale.x, w, h });
-    stallFigur(p.id, sang ? ram.x : x, ram.topp);
+    stallFigur(p.id, sang ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture))); // i den stående sängen ligger bildens överkant åt sidan
     figurFot.set(p.id, { x: ram.x, y: sang ? ram.botten : Math.round(sp.zIndex) });
     if (!liggBild) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(p.id);

@@ -32,6 +32,13 @@ export const symbolRuta = (k: Symbol, o: { x: number; y: number }): Ruta => ({ x
 export const figurR = (ar: number) => ar < ALDER.smabarn ? 2.8 : ar < ALDER.vuxen ? 3.8 : 5;
 export const staTopp = (y: number, r: number, h: number) => y + r * 0.9 - h + 1;
 
+// de tomma raderna överst i en figurs bild (-1 = ingen färg)
+export function tommaRader(B: { w: number; h: number; px: ArrayLike<number> }) {
+  let i = 0;
+  while (i < B.w * B.h && B.px[i]! < 0) i++;
+  return Math.floor(i / B.w);
+}
+
 // de två i varje byte som godkändes nyss (BYTE.handslagSek, steg 4.5.4.17): de skakar hand, och handslaget är deras symbol så länge
 export function skakarHand(s: State, nu: number): number[] {
   const ut: number[] = [];

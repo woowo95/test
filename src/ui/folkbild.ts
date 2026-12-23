@@ -14,6 +14,7 @@ import * as PIXI from 'pixi.js';
 import { FARGER, farg } from '../palett';
 import { KARNA } from '../portrattkarna';
 import type { Skapad } from './utseende';
+import { tommaRader } from './symbolplats';
 
 export type Rikt = 'fram' | 'bak' | 'sida' | 'vast';
 export type Ben = 'sta' | 'gang1' | 'gang2' | 'sitta';
@@ -73,6 +74,9 @@ const figurer = new Map<string, PIXI.Texture>(), portratt = new Map<string, stri
 // handen i figurens bild (punkter från övre vänstra hörnet), till redskapen i arbetena (steg 5.1.9.4, ui/arbetsbild.ts)
 const hander = new WeakMap<PIXI.Texture, [number, number]>();
 export const figurHand = (t: PIXI.Texture) => hander.get(t);
+// de tomma raderna överst i bilden: barnen fyller inte sin mall, och symbolen över huvudet står efter håret (steg 16.3.392)
+const tomma = new WeakMap<PIXI.Texture, number>();
+export const figurTomt = (t: PIXI.Texture) => tomma.get(t) ?? 0;
 export function figurTex(q: Skapad, l: Lage, vald: boolean, qNyckel = JSON.stringify(q)) { // qNyckel: utseendet som text, när den redan finns
   const k = qNyckel + JSON.stringify(l) + vald;
   let t = figurer.get(k);
@@ -82,7 +86,7 @@ export function figurTex(q: Skapad, l: Lage, vald: boolean, qNyckel = JSON.strin
     if (q.blod) ritaBlodig(B, q.blod, q.blodV ?? 0, l);
     if (q.spjala) ritaSpjalor(B, q.spjala, l);
     t = PIXI.Texture.from(canvasAv(vald ? ljusKontur(B) : B), { scaleMode: PIXI.SCALE_MODES.NEAREST });
-    figurer.set(k, t);
+    figurer.set(k, t); tomma.set(t, tommaRader(B));
     const h = (B as Bild & { hand?: [number, number] | null }).hand; if (h) hander.set(t, h);
   }
   return t;
