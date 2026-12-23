@@ -2,7 +2,7 @@
 import { createState, W, inMap, gridOf, type StationDef, type Station } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, iRing, medHus } from './hjalp';
+import { SCENARIER, iRing, testBy, klockan, kor, medBank, medHus, medVatska, medVatten, setFood, tandEld } from './hjalp';
 
 // den första platsen i ring runt byns mitt där rutorna är fria (ingen station, inget rum, brukbar mark)
 type Fri = (x: number, y: number, w: number, h: number) => boolean;
@@ -336,5 +336,94 @@ SCENARIER.delarisar = {
       rader.push([`utan plats emellan står delarna kant i kant (${delar?.map(q => `${q.x},${q.y}`).join(' | ')})`, JSON.stringify(delar) === JSON.stringify(rad)]);
     } else rader.push(['en plats inne för örtköket i det andra huset', false]);
     return rader;
+  },
+};
+
+// ---------- en station är värd det som bara går att göra vid den (steg 16.3.456, stationsvarde.ts) ----------
+SCENARIER.stationsvarde = {
+  lang: true,
+  text: 'Steg 16.3.456: medan byn inte har någon färdig station av en sort väger den minst summan av vikten × bristen för de projekt som bara går att göra där och som någon vuxen kan, och de som behöver något byn bara kan få därifrån (s.stationsVikt, räknat en gång i timmen med projektens brist). En by som kan salvan, benlimmet och tjäran men saknar örtkök värderar örtköket högre än samma by där ingen kan något av dem, bygger det klart och kokar limmet, och när det står är vikten den vanliga. Två lika byar där bara den ena kan kälken, pilbågen och skölden värderar snickarbänken olika. Det vars material byn varken har eller kan skaffa ger ingen vikt. Ett projekt räknas en gång per station också när flera led leder till det, och en kedja som leder tillbaka till stationen räknas en gång och tar slut',
+  kor: () => {
+    const GRUND = ['kniv', 'yxa', 'rep', 'kruka', 'korg', 'flatarbank', 'slaktbank'];
+    // byn: ett hus, elden, mat och material, och de vuxna kan bara GRUND och tek
+    const by = (...tek: string[]) => {
+      const s = createState(6, START); klockan(s, 8); medHus(s); tandEld(s);
+      for (const p of SIM.living(s)) p.tek = Object.fromEntries([...GRUND, ...tek].map(t => [t, 1]));
+      medBank(s, 'slaktbank'); medBank(s, 'flatarbank'); SIM.addTool(s, 'yxa', SIM.living(s)[0]!); SIM.addTool(s, 'kniv', SIM.living(s)[0]!);
+      for (let i = 0; i < 3; i++) { SIM.addTool(s, 'lerkruka_liten', SIM.living(s)[0]!).hos = undefined; medVatten(s); }
+      s.arbTim = { jakt: 4 }; // byn jagar, så att pilbågen sparar tid (redskapVikt)
+      fyll(s); rakna(s);
+      return s;
+    };
+    const fyll = (s: SIM.State) => { setFood(s, 400); for (const [k, n] of Object.entries({ ved: 60, grenar: 60, torrgras: 40, sten: 20, virke: 12, ben: 20, talg: 10, rep: 6, skinn: 10, flinta: 6 })) if (SIM.amountOf(s, k) < n / 2) SIM.setAmount(s, k, n); };
+    const rakna = (s: SIM.State) => { s.arbBehov = undefined; SIM.stationsVardenRakna(s); };
+    const vikt = (s: SIM.State, k: string) => SIM.viktNu(s, SIM.PROJEKT[k]!);
+    const egen = (k: string) => SIM.PROJEKT[k]!.vikt;
+    const rad = (s: SIM.State, k: string) => SIM.stationsVantar(s)[k] ?? [];
+    const visa = (r: SIM.StationsVantar[]) => r.map(q => `${q.k} ${q.v.toFixed(2)}`).join(', ') || 'inget';
+    const antal = (r: SIM.StationsVantar[], k: string) => r.filter(q => q.k === k).length;
+    const summa = (r: SIM.StationsVantar[]) => r.reduce((a, q) => a + q.v, 0);
+
+    // 1. örtköket i en by som kan det som kokas där, och i samma by där ingen kan något av det
+    const kan = by('ortkok', 'lakesalva'), utan = by(), rKan = rad(kan, 'ortkok');
+    const vKan = SIM.projektVarde(kan, 'ortkok'), vUtan = SIM.projektVarde(utan, 'ortkok');
+    // en halvbyggd är inte färdig: det som väntar räknas ändå, och bara det som är kvar kostar
+    const halv = SIM.cloneState(kan), ht = medBank(halv, 'ortkok'); ht.kvar = 5 * SIM.MIN; rakna(halv);
+    const vHalv = vikt(halv, 'ortkok');
+    // två led: pilbågen och skölden görs vid snickarbänken men behöver benlimmet, som byn bara kan få från örtköket
+    const led = by('ortkok', 'lakesalva', 'snickarbank', 'skold', 'bage'), rLed = rad(led, 'ortkok');
+    const lim = SIM.cloneState(led); for (let i = 0; i < 2; i++) medVatska(lim, SIM.living(lim)[0]!, 'lerkruka_liten', 'benlim', 1); rakna(lim);
+
+    // 2. byn lever: en by med en plats för örtköket, eller ett påbörjat som blivit stående, och där alla har sina redskap och kläder
+    // (det som fattas är annars rockar och yxor, som går före). Örtköket byggs klart och limmet kokas
+    const lev = testBy(5, b => !SIM.harStation(b, 'ortkok') && (SIM.stationerOf(b).some(t => t.k === 'ortkok') || !!SIM.stationSite(b, 'ortkok')));
+    const vux = SIM.living(lev).filter(p => !p.gast && SIM.ageOf(p, lev.now) >= SIM.ALDER.vuxen);
+    for (const p of vux) p.tek = { ...p.tek, ortkok: 1, lakesalva: 1 };
+    for (const k of SIM.PROJEKT_LIST) if (SIM.GORS[k]) for (const p of vux) SIM.newTing(lev, SIM.GORS[k]![0]!, 1, p.id);
+    for (let i = 0; i < 3; i++) { SIM.addTool(lev, 'lerkruka_liten', vux[0]!).hos = undefined; medVatten(lev); }
+    fyll(lev); let tim = 0, stod = -1, kokt = -1, raknad = false;
+    while (tim < 96 && kokt < 0) {
+      kor(lev, 1); tim++; fyll(lev); raknad ||= (lev.stationsVikt?.ortkok ?? 0) > 0;
+      if (stod < 0 && SIM.harStation(lev, 'ortkok')) stod = tim;
+      if (SIM.vatskaAv(lev, 'benlim') >= 1) kokt = tim;
+    }
+    const vStar = vikt(lev, 'ortkok'), kvarRad = rad(lev, 'ortkok').length;
+
+    // 3. två lika byar där bara den ena kan kälken, pilbågen och skölden
+    const med = by('snickarbank', 'ortkok', 'slade', 'bage', 'skold'), bara = by('snickarbank', 'ortkok'), rMed = rad(med, 'snickarbank');
+    const vMed = SIM.projektVarde(med, 'snickarbank'), vBara = SIM.projektVarde(bara, 'snickarbank');
+
+    // 4. materialet: linet till vävstolen kommer bara från handlarens frön
+    const vav = by('vavstol', 'slanda', 'lin', 'tork', 'odling'), rVav = rad(vav, 'vavstol'), viktVav = vikt(vav, 'vavstol');
+    SIM.setAmount(vav, 'linfron', 6); rakna(vav);
+    const rFro = rad(vav, 'vavstol'), viktFro = vikt(vav, 'vavstol');
+
+    // 5. kedjorna: recepten ändras bara här. Tvålen vill ha både lim och tjära (två led till samma projekt, och själv kokad i örtköket),
+    // och skölden både lim och tvål (två vägar till ett projekt i nästa led)
+    const T = SIM.TILLVERKA as Record<string, { av: Record<string, number> }>, R = SIM.SAKER as Record<string, { skaffa?: { av?: Record<string, number> } }>;
+    const byt = <V>(andra: () => () => void, f: () => V) => { const ater = andra(); try { return f(); } finally { ater(); } };
+    const tAv = (k: string, av: Record<string, number>) => { const g = T[k]!.av; T[k]!.av = av; return () => { T[k]!.av = g; }; };
+    const vagar = byt(() => { const a = tAv('koka_tval', { benlim: 1, tjara: 1 }), g = R.skold!.skaffa!.av; R.skold!.skaffa!.av = { ved: 3, benlim: 1, tval: 1 }; return () => { a(); R.skold!.skaffa!.av = g; }; }, () => { rakna(led); return rad(led, 'ortkok'); });
+    // limmet vill ha tvål och tvålen lim: ingen av dem går att göra, och det andra räknas som förut
+    const rund = byt(() => { const a = tAv('koka_tval', { benlim: 1 }), b = tAv('koka_lim', { tval: 1 }); return () => { a(); b(); }; }, () => { rakna(led); return rad(led, 'ortkok'); });
+    // plankorna från klyvplatsen öppnar snickarbänken, och klyvplatsen byggs här själv av plankor: den räknas inte i sin egen summa
+    const S = SIM.STATIONER as unknown as Record<string, { av: Record<string, number> }>;
+    const klyv = by('klyvplats', 'snickarbank', 'skold', 'ortkok', 'bord');
+    const egenKedja = byt(() => { const g = S.klyvplats!.av; S.klyvplats!.av = { ...g, plankor: 2 }; return () => { S.klyvplats!.av = g; }; }, () => rad(klyv, 'klyvplats'));
+    rakna(led);
+
+    return [
+      [`örtköket väger det som väntar på det (${visa(rKan)}; vikten ${vikt(kan, 'ortkok').toFixed(2)} mot den egna ${egen('ortkok')})`, ['koka_salva', 'koka_lim', 'koka_tjara'].every(k => antal(rKan, k) === 1) && Math.abs(vikt(kan, 'ortkok') - summa(rKan)) < 0.01 && vikt(kan, 'ortkok') > egen('ortkok')],
+      [`och är värt mer än i samma by där ingen kan något av dem (${vKan.toFixed(3)} mot ${vUtan.toFixed(3)})`, vKan > vUtan && vikt(utan, 'ortkok') === egen('ortkok')],
+      [`ett halvbyggt örtkök väger lika mycket (${vHalv.toFixed(2)}) och är värt mer, eftersom bara det som är kvar kostar`, Math.abs(vHalv - vikt(kan, 'ortkok')) < 0.01 && SIM.projektVarde(halv, 'ortkok') > vKan],
+      [`pilbågen och skölden väntar på limmet och räknas i nästa led (${visa(rLed)}), men inte när byn har lim (${visa(rad(lim, 'ortkok'))})`, ['bage', 'skold'].every(k => rLed.some(q => q.k === k && q.led === 2)) && !rad(lim, 'ortkok').some(q => q.led === 2)],
+      [`timmen räknar summan i byn som lever, örtköket står klart efter ${stod} timmar och limmet är kokt efter ${kokt}`, raknad && stod > 0 && kokt >= stod],
+      [`när örtköket står är vikten den vanliga (${vStar})`, vStar === egen('ortkok') && kvarRad === 0],
+      [`den by som kan kälken, pilbågen och skölden värderar snickarbänken högre (${vMed.toFixed(3)} mot ${vBara.toFixed(3)}: ${visa(rMed)})`, vMed > vBara && ['kalke', 'bage', 'skold'].every(k => antal(rMed, k) === 1)],
+      [`utan lin och linfrön ger lintyget ingen vikt åt vävstolen (${visa(rVav)}, ${viktVav}), och med frön gör det det (${visa(rFro)}, ${viktFro})`, !rVav.some(q => q.k === 'vava') && viktVav === egen('vavstol') && antal(rFro, 'vava') === 1 && viktFro > viktVav],
+      [`ett projekt som flera led leder till räknas en gång (${visa(vagar)})`, antal(vagar, 'koka_tval') === 1 && antal(vagar, 'skold') === 1 && new Set(vagar.map(q => q.k)).size === vagar.length && Math.abs(summa(vagar) - summa(rLed) - vagar.find(q => q.k === 'koka_tval')!.v) < 0.01],
+      [`två saker som behöver varandra ger ingen vikt, och räkningen tar slut (${visa(rund)})`, !rund.some(q => ['koka_lim', 'koka_tval', 'skold', 'bage'].includes(q.k)) && antal(rund, 'koka_salva') === 1],
+      [`stationen räknas inte i sin egen summa när den själv behöver det den ger (${visa(egenKedja)})`, antal(egenKedja, 'klyva_plank') === 1 && antal(egenKedja, 'snickarbank') === 1 && !egenKedja.some(q => q.k === 'klyvplats')],
+    ];
   },
 };

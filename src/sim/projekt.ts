@@ -22,7 +22,7 @@ import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
 import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, tasTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
-import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
+import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
 import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
@@ -615,13 +615,14 @@ function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[]) {
 export const redskapVikter = (s: State) => { for (const k of PROJEKT_LIST) { const d = PROJEKT[k]; if (d.sparar) sparadVikt(s, d.sparar); } };
 // det som görs av material (tyget, plankorna) ärver vikten av de projekt som saknar det och görs av det, så som materialet ärver
 // bristen (projektSaknar, en gång i timmen): ett tyg väger som plagget eller mattan som väntar på det när förrådet inte räcker
-const arvdVikt = (s: State, d: ProjektDef) => { const x = d.arver ? s.projektSaknar?.[d.arver] : undefined; return x && x.n > 0 ? Math.max(d.vikt, x.v ?? 0) : d.vikt; };
+// En station byn saknar väger minst det som bara går att göra vid den (s.stationsVikt, stationsvarde.ts, steg 16.3.456), tills en står färdig
+const arvdVikt = (s: State, d: ProjektDef) => { const v = d.station && s.stationsVikt?.[d.arbete!.k!]; if (v && v > d.vikt && !harStation(s, d.arbete!.k!)) return v; const x = d.arver ? s.projektSaknar?.[d.arver] : undefined; return x && x.n > 0 ? Math.max(d.vikt, x.v ?? 0) : d.vikt; };
 // värdet av projektet just nu: vikten gånger bristen, delat med kostnaden
 // det som skyddar mot kylan väger mer ju kallare det är (steg 10.2.71, KLADER.kylaVikt)
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
 // vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
-const viktNu = (s: State, d: ProjektDef, fam?: readonly number[]) => (d.sparar ? sparadVikt(s, d.sparar, fam) : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+export const viktNu = (s: State, d: ProjektDef, fam?: readonly number[], utanArv = false) => (d.sparar ? sparadVikt(s, d.sparar, fam) : utanArv ? d.vikt : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
 // hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
 // som någon vuxen kan göra nu, som i projektSaknarRakna
 export function projektAkut(s: State, brist: Record<string, number>) {
