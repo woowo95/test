@@ -23,12 +23,12 @@ import type { BryggSatt } from './brygg';
 export const attGoraKrok: { laga: (s: State, p: Person) => LagaSatt[]; brygg: () => BryggSatt[] } = { laga: () => [], brygg: () => [] };
 
 // rad: arbetet i valet (ARBETEN i val.ts) som sättet görs på: projekten för det som görs och samlas, och matens och dryckens egna rader
-interface Satt { act: Act; av: Record<string, number>; ger: number; min?: number; tek?: string; gor?: true; rad: string }
+interface Satt { act: Act; av: Record<string, number>; ger: number; min?: number; tek?: string; gor?: true; rad: string; hamtas?: true /* arbetet hämtar också materialet som fattas (projekten) */ }
 // sätten att få en k: arbetet som gör saken (GORS), tillverkningen (TILLVERKA), det som samlar den, och djuret som ger den
 let SATT: Map<string, Satt[]> | undefined;
 function sattFor(k: string): Satt[] {
   if (!SATT) {
-    const m = new Map<string, Satt[]>(), lagg = (q: string, x: Omit<Satt, 'rad'>, rad = 'projekt') => { const l = m.get(q) ?? []; l.push({ ...x, rad }); m.set(q, l); };
+    const m = new Map<string, Satt[]>(), lagg = (q: string, x: Omit<Satt, 'rad'>, rad?: string) => { const l = m.get(q) ?? []; l.push(rad ? { ...x, rad } : { ...x, rad: 'projekt', hamtas: true }); m.set(q, l); };
     for (const g in GORS) for (const q of GORS[g]!) { const r = (RECEPT as Record<string, { av?: Record<string, number>; min: number; ger?: number }>)[q] ?? SAKER[q]?.skaffa; lagg(q, { act: g as Act, av: r?.av ?? {}, ger: r?.ger ?? 1, min: r?.min, tek: SAKER[q]?.skaffa?.tek, gor: true }); }
     for (const d of Object.values(TILLVERKA)) lagg(d.ger, { act: d.act, av: ettAv(d), ger: d.n, min: d.min, tek: d.tek });
     for (const q in SAKER) { const f = SAKER[q]!.skaffa; if (f?.act && !f.av && ACTS[f.act as Act]) lagg(q, { act: f.act as Act, av: {}, ger: 1, tek: f.tek }); }
@@ -47,7 +47,7 @@ const kan = (s: State, p: Person, x: Satt, k: string) => x.gor ? canMake(s, p, k
 // då att kunna tekniken, för där hämtas också materialet som fattas (steg 16.3.240)
 function bastSatt(s: State, p: Person, k: string, laga: readonly LagaSatt[] = attGoraKrok.laga(s, p), rader?: readonly string[]): { x: Satt; tim: number; verk: number } | undefined {
   let b: { x: Satt; tim: number; verk: number } | undefined;
-  for (const x of [...sattFor(k).filter(x => rader && x.rad === 'projekt' ? !x.tek || knows(p, x.tek) : kan(s, p, x, k)), ...laga.filter(r => r.ger === k).map((r): Satt => ({ act: r.act, av: r.av, ger: r.n, min: r.min, rad: r.act }))]) {
+  for (const x of [...sattFor(k).filter(x => rader && x.hamtas ? !x.tek || knows(p, x.tek) : kan(s, p, x, k)), ...laga.filter(r => r.ger === k).map((r): Satt => ({ act: r.act, av: r.av, ger: r.n, min: r.min, rad: r.act }))]) {
     if (rader && !rader.includes(x.rad)) continue;
     const mat = varuVarde(x.av) / x.ger, verk = Math.max(0, x.min !== undefined ? x.min / 60 / x.ger : (grundvarde(k) - mat) / ARBETE), tim = verk / kunnaFart(s, p, x.act, k);
     if (!b || tim < b.tim) b = { x, tim, verk };

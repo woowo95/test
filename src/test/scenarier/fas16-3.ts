@@ -7092,6 +7092,7 @@ SCENARIER.anstalldarbete = {
 
 // steg 16.3.240: ägaren anställer för alla arbeten i företaget, också för varorna hen inte hinner göra
 SCENARIER.anstallvaror = {
+  lang: true,
   text: 'Steg 16.3.240: en affär vars varor säljer slut och vars ägare inte hinner göra fler anställer någon som kan göra dem, utan att någon kund gått ur kön, och den anställda gör varor åt ägaren. En affär med fullt förråd anställer ingen. Timmen är värd varans pris delat med tiden att göra den. Serveringen anställer på samma sätt för maten som fattas och tavernan för drycken',
   kor: () => {
     const klar = (s: SIM.State) => { klockan(s, 9); for (const x of s.people) { x.anst = undefined; x.verk = undefined; } s.anst = []; };
