@@ -20,7 +20,7 @@ import { jarngruvorSteg } from './gruva';
 import { smidaKlar } from './jarnsaker';
 import { stenBruten } from './byggsten';
 import { foretagsgastSteg, foretagsgasterKommer } from './foretagsgast';
-import { GASTVARD, gastVardag } from './gastvardag';
+import { GASTVARD, gastMote, gastVardag } from './gastvardag';
 import { husKlaraTimme } from './bygg';
 import { personHand } from './personlogg';
 import { hamtaForst, hamtat, taMed } from './hamtning';
@@ -78,7 +78,7 @@ import { SJUK, SJUKDOMAR, SJUK_DOD, forkylning, insjukna, sjukSteg, smittaTimme,
 import { eldPlats, getMap } from './karta';
 import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
 import { giftSteg } from './giftermal';
-import { DODSORSAKER, barnMat, birth, birthWish, die, framlingSteg, regulate } from './liv';
+import { DODSORSAKER, barnMat, birth, birthWish, die, framlingSteg, moteKrok, regulate } from './liv';
 import { MARK, groundOf, growGround, markslag, packGround, tileOf } from './mark';
 import { bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samtal';
@@ -551,6 +551,7 @@ function stegBy(s: State, dtSec: number, events?: TalkEvent[], efter?: () => voi
 // två rövare som pratar på rastplatsen samtalar som byborna (steg 10.2.24)
 dodKrok.push(missnojeDod); // ledaren bär missnöjet när någon dör av det som gått dåligt (rost.ts, steg 15.1.161)
 rovarPrat.prata = (s, a, b, ev) => { converse(s, a, [b], ev); count(s, 'rovarPrat'); };
+moteKrok.samtala = gastMote; // gästen som kommit för att tala med byn samtalar med den som tar emot hen (steg 16.3.451)
 // det ett slag delar mellan systemen i TAKTER
 type Slag = { dt: number; t0: number; now: number; ai: number; ppl: Person[]; events?: TalkEvent[]; social: Person[]; inRum?: Map<number, number> };
 // hur många som är i varje rum (värmen räknas på det), en gång per slag när någon frågar

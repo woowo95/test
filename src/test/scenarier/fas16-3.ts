@@ -13220,6 +13220,7 @@ SCENARIER.satsikvar = {
 
 // Steg 16.3.451: mötet med ledaren är ett samtal som de andra (gastMote i sim/gastvardag.ts, framlingSteg i sim/liv.ts)
 SCENARIER.framlingprat = {
+  lang: true,
   text: 'Främlingen och sändebudet som talar med ledaren har pratbubbla (16.3.451): de samtalar när gästen kommer fram och sedan medan mötet varar, båda har en bubbla, rutan säger vem de pratar med och relationen mellan dem har fått samtal. När beslutet är fattat är bubblan borta. Sover ledaren eller har hen gått undan syns ingen bubbla förrän de hör varandra igen. I en by utan ledare talar främlingen med den vuxna som står närmast. Byn blir densamma med och utan bildens händelser',
   kor: () => {
     utanWebblasare();
@@ -13227,7 +13228,7 @@ SCENARIER.framlingprat = {
     klockan(bas, 12); setFood(bas, 5000);
     const talar = (s: SIM.State, p: SIM.Person, act: SIM.Act = 'samtal') => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + 3 * HOUR, carry: 0, why: '' } as SIM.Task; };
     const glomda = () => addTalks([], performance.now() + 1e6, ui.nu); // samtalets färg är en sak för datorns tid, som scenariot inte väntar på
-    // gästen går den sista biten till den som ska ta emot hen; alla andra vuxna står långt bort, utom den som är vid
+    // gästen går den sista biten till den som ska ta emot hen
     const GASTER: Record<string, (s: SIM.State) => SIM.Person> = {
       främlingen: s => SIM.framling(s, { ja: true }, k.rad)!,
       sändebudet: s => SIM.sandebud(s, k.rad!, 'besked')!,
@@ -13276,8 +13277,9 @@ SCENARIER.framlingprat = {
       ut.push([`främlingen talar med den vuxna som står närmast (${pratNu(g)?.med.name}, närmast står ${nara!.name})`, pratar(g) && pratNu(g)?.med === nara && pratNu(nara!)?.med === g && g.gast!.prat === undefined]);
     }
     // bildens händelser ändrar inget i byn
-    const { s, g } = mote('sändebudet', true), utan = SIM.cloneState(s), med = SIM.cloneState(s), lista: SIM.TalkEvent[] = [];
-    for (let i = 0; i < 50 * 60 / SIM.BEAT; i++) { SIM.step(utan, SIM.BEAT); SIM.step(med, SIM.BEAT, lista); }
+    const { s, g, l } = mote('sändebudet', true), utan = SIM.cloneState(s), med = SIM.cloneState(s), lista: SIM.TalkEvent[] = [];
+    const [ku, km] = [utan, med].map(x => stilla({ s: x, l: x.people.find(p => p.id === l.id)! })) as [() => void, () => void];
+    for (let i = 0; i < 50 * 60 / SIM.BEAT; i++) { ku(); km(); SIM.step(utan, SIM.BEAT); SIM.step(med, SIM.BEAT, lista); }
     ut.push([`byn blir densamma med och utan händelserna (${lista.filter(x => x.a === g.id).length} av sändebudet)`, lista.some(x => x.a === g.id) && SIM.serialize(utan) === SIM.serialize(med)]);
     // regeln gäller varje sort som kommer för att tala (efter i GASTSORTER)
     const kod = readFileSync(new URL('../../sim/gastvardag.ts', import.meta.url), 'utf8'), fn = kod.slice(kod.indexOf('export function gastMote'), kod.indexOf('// det gästen har kvar att byta'));
