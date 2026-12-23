@@ -46,7 +46,7 @@ import { bjornStrid } from './bjorn';
 import { tingOf, type Ting } from './agande';
 import { isKlar, stationDef, stationerOf } from './stationer';
 import { viktOf } from './saker';
-import { LARMHOT, ROLLACT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok, type LarmRoll } from './roller';
+import { FARLIGA, LARMHOT, ROLLACT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok, type LarmRoll } from './roller';
 import { KartStrid, djurIKartStrid, slassMotDjur, kartStridAv, kartStridBorja, kartStridMed, kartStrider, ropade } from './kartstrid';
 import { EFTER, FAROR, MED, gastKrok } from './efterstrid';
 import { tanke } from './tankar';
@@ -512,6 +512,8 @@ hotKrok.plats = (s, p, x, y) => {
   }
   return h;
 };
+// rövarna p vet om som står och inte är på flykt (steg 16.3.485): den som ligger eller kryper hotar ingen
+FARLIGA.rovare = (s, p) => !p.larm?.rovare ? [] : rovarFlockar(s).filter(f => f.gor !== 'flyr' && harLarm(s, p, f)).flatMap(f => rovarna(s, f)).filter(r => !gr(r).flytt && r.died === undefined && kanGa(r)).map(r => ({ x: r.x, y: r.y, namn: 'rövarna' }));
 // den som gömt sig, och den som vårdar sig själv (steg 15.1.60), väljer om när faran på platsen har vuxit mycket sedan hen valde den
 // (steg 15.1.58): gänget har kommit dit
 function farligPlats(s: State, folk: Person[]) {

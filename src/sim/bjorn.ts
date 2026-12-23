@@ -28,6 +28,8 @@ import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk
 import { type Fonster, isLight, yearNo } from './tid';
 import { kanSlass } from './halsa';
 import { avbryt, foodOf } from './lager';
+import { FARLIGA } from './roller';
+import { serRovdjur } from './varg';
 import { notis } from './notiser';
 import { motFara, vaken } from './handlingar';
 import { handelse, larma, larmNu } from './rykten';
@@ -179,6 +181,12 @@ function jaktBeslut(s: State, bx: number, by: number) {
 
 // jakten är slut: ingen väntar längre på den, och byn måste se björnen igen för en ny jakt
 function jaktSlut(s: State) { s.bjornJakt = undefined; }
+
+// björnen och ungarna för den som vet om dem (steg 16.3.485): hen ser dem, eller minns larmet
+FARLIGA.bjorn = (s, p) => {
+  const alla = bjornarOf(s);
+  return alla.length && (larmNu(s, p, 'bjorn') || alla.some(d => serRovdjur(s, p, d))) ? alla.map(d => ({ x: d.x, y: d.y, namn: 'björnen' })) : [];
+};
 
 // nivån Tillfälle (val.ts): den som ska följa med på björnjakten och ännu inte gått
 // den vuxna björnen (inte ungarna), om den är här

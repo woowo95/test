@@ -146,7 +146,7 @@ import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudH
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
 import { LARM, handelse, larma } from './rykten';
-import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, vardKlar, vardMal, vardTid } from './halsa';
+import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, vardFramme, vardKlar, vardMal, vardMedan } from './halsa';
 import { bordPlats, iBorda, fullBorda, rymsTurMer, kladVarme, klaAvKlar, klaPaKlar, rustaKlar, ersattRedskap, ryms, slitRygg, stepKlader } from './utrustning';
 import { dragdjurBredvid, fartI, fordonI, rymsI } from './fordon';
 import { KLADER, NAKEN_PLATS, PLAGG, kladAv } from './klader';
@@ -318,7 +318,7 @@ Object.assign(START, {
   uppsatt: () => UPPSATT.min * MIN, // en uppsatt fackla (ljus.ts)
   dorr: (_s, _p, t) => (dorrDef(t.tool)?.min ?? 0) * MIN, // en dörr i en öppning (bygg.ts)
   tillbehor: (_s, _p, t) => (tillbehorDef(t.tool ?? '')?.min ?? 0) * MIN, // ett tillbehör till en möbel (stationer.ts)
-  varda: (s, p, t) => vardTid(s, p, t) * MIN, // vården (halsa.ts)
+  varda: vardFramme, // vården, eller väntan på avstånd tills faran är borta (halsa.ts)
   vatten: (s, p, t) => { const hm = halMin(s, p, t.tx, t.ty), tid = TORST.fyllSek * SEC + hm * MIN; halVakt.lyss?.(t, hm); halGjort(s, p, t.tx, t.ty); return tid; }, // kärlet fylls (torst.ts), med hålet i isen (is.ts)
   falla: (s, _p, t) => { const i = tileOf(t.tx, t.ty); return Math.max(0, fallTid(s, i) / redskapTal('falla', t.tool).fart - (s.halvfallt?.[i] ?? 0)); }, // järnyxan fäller fortare (steg 12.2.6)
 } satisfies Partial<Record<Act, (s: State, p: Person, t: Task) => number | undefined>>);
@@ -344,6 +344,7 @@ fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // t
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
 for (const a of UTBROTT_ACTS) if (ACTS[a].foljer) START[a] = utbrottFramme; // framme hos den hen slår: slaget landar (humor.ts, steg 16.3.186)
 MEDAN.iselen = iselenSteg; // barnet i bärselen (steg 13.2.3)
+MEDAN.varda = vardMedan; // kommer en fara nära den skadade väntar hen på avstånd (halsa.ts)
 MEDAN.buren = burenSteg; // den som bärs hem väntar så länge någon bär hen
 // att dricka (torst.ts): en gång när man kommit fram, och törsten hålls släckt så länge man dricker
 for (const act of DRICKA_ACTS) MEDAN[act] = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; drick(s, p, t); } else p.torst = 1; };

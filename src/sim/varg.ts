@@ -42,7 +42,7 @@ import { vaderNu } from './vader';
 import { notis } from './notiser';
 import { lamnaFallt, styckaFallt } from './styckning';
 import { tecken } from './religion';
-import { hotKrok, larmBleknar, larmGaller, LARMHOT, LARMROLL, ROLLACT, rollVid, vagMedHot, viljaKrok } from './roller';
+import { FARLIGA, hotKrok, larmBleknar, larmGaller, LARMHOT, LARMROLL, ROLLACT, rollVid, vagMedHot, viljaKrok } from './roller';
 import { glesPlats } from './trangsel';
 
 // ---------- vargen och vakten (steg 3.7.1) ----------
@@ -277,11 +277,14 @@ function drasTillByn(s: State, f: Vargflock) {
   return f.hunger > VARG.stjalHunger + VARG.bytesTryck * Math.min(1, n / 3);
 }
 
+// ser q ett rovdjur på platsen at? Den som är vaken ser det inom synhållet, kortare på natten och i dimma, och den som spanar ser längst
+// (fältet spanar i ACTS, steg 16.3.126)
+export const serRovdjur = (s: State, q: Person, at: { x: number; y: number }) =>
+  vaken(q) && avst(q, at) < synhallAv(q, VARG.folkSer, VARG.vaktSer) * (isLight(s.now) ? 1 : VARG.nattSer) * (1 - VARG.dimmaSer * vaderNu(s).dimma);
 // de som är vakna ser flocken och ropar; vakten ser längst och väcker byn när flocken är nära
 function ses(s: State, f: Vargflock, folk: Person[]) {
   if (f.sedd !== undefined && s.now - f.sedd < MIN) return;
-  const natt = isLight(s.now) ? 1 : VARG.nattSer, dimma = 1 - VARG.dimmaSer * vaderNu(s).dimma;
-  const ser = (q: Person) => vaken(q) && avst(q, f) < synhallAv(q, VARG.folkSer, VARG.vaktSer) * natt * dimma; // den som spanar ser längst (fältet spanar i ACTS, steg 16.3.126)
+  const ser = (q: Person) => serRovdjur(s, q, f);
   const hund = folk.some(q => spanar(q) > 0 && ser(q)) ? undefined : hundSkaller(s, d => avst(d, f)); // vakthunden hör flocken före vakten (steg 9.8.11)
   if (hund && !vaken(hund.p)) { avbryt(s, hund.p); hund.p.task = undefined; }
   const vakt = folk.find(q => spanar(q) > 0 && ser(q)) ?? hund?.p, p = vakt ?? folk.find(ser);
@@ -308,6 +311,8 @@ function ses(s: State, f: Vargflock, folk: Person[]) {
 // utan larm (den som kallar till vargjakt, steg 12.1.82) räknas den största flocken byn sett nyligen
 const kandFlock = (s: State) => Math.max(1, ...flockarna(s).filter(f => f.sedd !== undefined && s.now - f.sedd < VARG.jaktVet * HOUR).map(f => f.vargar.length));
 LARMHOT.varg = { namn: 'Vargarna', nara: (s, p) => vargarNara(s, p), plus: (s, p) => VARG.fler * living(s).filter(q => viljaKrok.kan(s, q)).length / Math.max(1, larmNu(s, p, 'varg')?.storlek ?? kandFlock(s)), kampe: () => VARG.vagar + 1e-12, hjalp: () => VARG.hjalpFran };
+// flockarna p vet om (steg 16.3.485): en flock som flyr hotar ingen
+FARLIGA.varg = (s, p) => flockarna(s).filter(f => f.gor !== 'flyr' && f.vargar.length > 0 && (larmGaller(s, p, 'varg') || serRovdjur(s, p, f))).map(f => ({ x: f.x, y: f.y, namn: 'vargarna' }));
 export const vargLarm = (s: State, p: Person) => larmGaller(s, p, 'varg') ?? larmGaller(s, p, 'rovare'); // vargarna eller rövarna (ett larm per sort, steg 12.1.211)
 export const vargarNara = (s: State, p?: Person) => flockarna(s).some(f => f.gor !== 'flyr' && f.vargar.length > 0 && f.sedd !== undefined && s.now - f.sedd < VARG.seddTim * HOUR && (utanforByn(s, f.x, f.y) < VARG.naraByn || !!p && avst(f, p) < VARG.naraByn)); // nära byn, eller nära p (steg B.59)
 
