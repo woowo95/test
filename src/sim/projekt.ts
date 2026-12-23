@@ -814,7 +814,7 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
 // det mest värda projekt p kan göra nu, med uppgiften och värdet (lika värde: registrets ordning). Är det mest värda ett som p
 // kunde göra om ett material som går att hämta inte fattades, kommer det i stället med materialet (sak) och utan uppgift
 // (steg 6.1.17). egen: bara det p och familjen saknar räknas, pyssel för ens egen skull på fritiden (craft i val.ts)
-// salj: det görs mest för försäljningen, så skälet är varorna som tar slut (projektArbete i val.ts, steg 16.3.440)
+// salj: det görs mest för försäljningen, så skälet är varorna som tar slut (projektGor i val.ts, steg 16.3.440)
 export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) {
   let best: { k: string; varde: number; u?: Uppgift; sak?: string; salj?: true } | undefined;
   const fam = familjOf(s, p.id), om = omtanke(s, p); // p, partnern och de ogifta barnen

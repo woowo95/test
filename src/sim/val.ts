@@ -51,7 +51,7 @@ import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from '.
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Inga spärrar: förrådet under bufferten öppnar bara raden. Kvällen (natt, `night`) är en rad. Villkoren på raden (steg
-// 6.1.12, 12.1.89): `arbetar` (bara den som arbetar i dag), `forb` (dessutom bara när förbättringarna dras i dag,
+// 6.1.12, 12.1.89): `forb` (bara den som arbetar i dag, och bara när förbättringarna dras i dag,
 // `forbNu`), `minAlder` och `vader` (`torrt`: inget i regn, som att torka och bada; `lugnt`: inte i storm, som fisket i
 // bestWork), som `vaderTillater` prövar. Byns behov (dygn mat och ved, `foodDays`/`woodDays`) räknas en gång i timmen av
 // `arbetsTimme` (steg.ts, timblocket) in i `s.arbBehov`, som valen läser (`arbBehov`); `setAmount` (lager.ts, när byn
@@ -213,6 +213,8 @@ export const VAL = balans('val', {
   forbLust: 15, // maten och veden över bufferten: behovet gånger lusten (Försörjningens poäng, median ungefär 23 för maten och 7 för veden) delat med detta
   forbStam: 8, // ... och veden så här många gånger mer när en fälld stam ligger kvar och personen har en ledig yxa
   forbFritid: 0.04, // ... och fritiden, som vinner när förråden är nära eller över taket (det mjuka taket, steg 10.2.4)
+  forbProjekt: 1, // projektet: gånger dess värde ur bastaProjekt, så att ett projekt värt 0,5 väger som underhållet (steg 16.3.448)
+  forbHus: 0.45, // att bygga ut och bygga om det Byggplanen föreslagit (steg 16.3.448)
   forbForsok: 0.1, forbTek: 0.5, forbHandel: 0.4, forbUnderhall: 0.45, forbLara: 0.35, forbFylla: 0.2, forbTatu: 0.3, forbFarg: 0.3, forbTjara: 0.3, forbStada: 1, forbBrygga: 0.4, forbDjur: 0.4, forbFalt: 0.45, forbKol: 0.45, forbOrt: 0.3, forbPynt: 0.3, forbSopor: 0.3, forbBaka: 0.45, forbHo: 0.3, // det som förut prövades före de vägda raderna (steg 16.3.88): gånger det de ger (kolet, örten, pyntet, smutsen, brödet, höet; forbKol väger också lerkrukan som bärs till elden, steg 16.3.294) // forbBrygga, forbDjur (hamlingen; ullen är ett moget arbete, steg 15.1.146) och forbFalt (staketet, fågelskrämman): steg 13.8.7; forbFarg: färgbadet (steg 13.3.2), forbTjara: tjäran (steg 13.5.1)
   // handarbetet på fritiden (craft, steg 10.2.3): viltet och fisken som ruttnar, torka, grilla, gå i lära, pröva sig fram (gånger
   // nyfikenheten och sedvanan) och pyssla med ett eget projekt
@@ -735,7 +737,6 @@ export interface Arbete {
   vader?: Vaderkrav; // torrt: inte i regn eller snöfall; lugnt: inte i blåst eller åska
   vila?: true; // vinner raden görs inget på nivån, och valet går vidare till nästa (fritidHellre)
   vager?: true; // raden väger själv omvägen till facklan i det den väljer mellan (leisure, steg 16.3.206)
-  arbetar?: true; // bara den som arbetar i dag (dag(c).works)
   forb?: true; // Förbättra (steg 10.11.20): den som arbetar i dag, och dämpas när kylan eller hungern är en fara (forbNu)
   minAlder?: number; // bara den som är så här gammal; utan den gäller nivåns ålder (NIVA_ALDER)
   prova: (c: Ctx) => boolean | undefined; // true = raden valde något (v är ifyllt)
@@ -1190,20 +1191,16 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'flyttaeld', niva: 7, nar: 'dag', prova: ({ s, p, v, a }) => { const d = flyttaEldVal(s, p, a); if (!d) return false; v.spot = d.spot; v.dur = d.dur; return set(v, 'flyttaeld', d.why); } }, // elden flyttas (steg 2.10.4, eldflytt.ts)
   { id: 'bygga', niva: 7, inne: true, prova: c => { const d = dag(c), dmp = byggDampning(faror(c)); return d.works && (!!d.job || !!c.s.hyllPlan) && !radFull(c.s, c.p, 'bygga') && (dmp >= 1 || rnd(c.s, 'val', c.p) < dmp) && (byggHylla(c) || !!d.job && bygg(c)); } },
   { id: 'tomma_latrin', niva: 7, nar: 'dag', prova: ({ s, p, v, a }) => { if (a < ALDER.vuxen) return false; const l = latrinAttTomma(s); if (!l || !enTill(s, 'tomma_latrin', p)) return false; projektVal(v, { act: 'tomma_latrin', text: 'Tömmer latrinen i komposten, så att ingen ny grop behöver grävas.', min: tomLatrinMin(s, p), ref: l.id, spot: { x: l.x + 0.5, y: l.y + 0.5 } }, 'Latrinen är nästan full'); return true; } }, // steg 9.7.6: när byn har en kompost
-  // 8 Förbättra (steg 6.1.17–6.2.15): det mest värda projekt byn eller p saknar, sedan teknik, varor, underhåll och lära
-  // (forbattra), och sist förråden till taket (fylla). Mer sällan när hungern är en fara (forbNu, steg 10.11.20): ett projekt
-  // tas då med chansen VAL.projFara
-  { id: 'projekt', niva: 8, inne: true, arbetar: true, minAlder: ALDER.vuxen, prova: projektArbete },
-  // kolmilan som brunnit klart (steg 12.2.1, brann.ts): den rivs och kolet tas ut
-  // 8 Förbättra: det Byggplanen föreslagit när inget behov är akut (steg 7.2.10)
-  { id: 'forbHus', niva: 8, inne: true, prova: c => {
-    const { s, p } = c, d = dag(c);
-    if (!d.works || !forbNu(c) || radFull(s, p, 'bygga')) return false;
-    const j = buildJob(s, p, true);
-    if (!j?.bit.forb) return false;
-    return bygg(c, j); // saknas materialet hämtar bygget det självt, som de andra byggena (steg 13.8.12)
-  } },
-  // 8 Förbättra med poäng (steg 10.2.3): att pröva sig fram, arbetet där en teknik kan komma, varor till handlaren, underhållet,
+  // 8 Förbättra: alla rader vägs mot varandra med poäng, också projekten och husen (steg 16.3.448), och mer sällan när hungern är
+  // en fara (forbNu, steg 10.11.20). Projektet är det mest värda byn eller p saknar, och poängen är dess värde (bastaProjekt).
+  // Arbetet åt ett företag (varorna som fattas) vägs av vinnare, som för de andra raderna
+  { id: 'projekt', niva: 8, inne: true, minAlder: ALDER.vuxen,
+    poang: c => dag(c).works && forbNu(c) ? VAL.forbProjekt * (projektRad(c)?.varde ?? 0) * brus(c) : 0, prova: c => projektGor(c, projektRad(c)) },
+  // det Byggplanen föreslagit när inget behov är akut (steg 7.2.10). Saknas materialet hämtar bygget det självt, som de andra byggena
+  // (steg 13.8.12)
+  { id: 'forbHus', niva: 8, inne: true,
+    poang: c => dag(c).works && forbNu(c) && !radFull(c.s, c.p, 'bygga') && forbHusRad(c) ? VAL.forbHus * brus(c) : 0, prova: c => { const j = forbHusRad(c); return !!j && bygg(c, j); } },
+  // de andra raderna (steg 10.2.3): att pröva sig fram, arbetet där en teknik kan komma, varor till handlaren, underhållet,
   // att gå i lära och att fylla förråden mot taket är rader som vägs mot varandra. Ingen står först och tar allt: varje rad har
   // sitt värde (VAL.forb…) med personens brus, och förråden sitt behov över bufferten, som sjunker mot taket
   ...FORBATTRA.map(f => ({ id: f.id, niva: 8 as const, nar: f.natt ? undefined : 'dag' as const, vila: f.vila, inne: f.inne, ute: f.ute,
@@ -1322,7 +1319,7 @@ function valjTask(s: State, p: Person) {
         } // vinner fritiden görs inget sämre på nivån; en rad med chans tas med chansen poängen (Rädda), utom ett pass som pågår (steg 16.3.317)
         continue;
       }
-      if ((r.arbetar || r.forb) && !dag(c).works || r.forb && !forbNu(c)) continue; // villkoren i den ordning raderna prövade dem
+      if (r.forb && !(dag(c).works && forbNu(c))) continue; // villkoren i den ordning raderna prövade dem
       const v0 = { ...v };
       if (!prova(r)) continue;
       // en rad utan poäng tas alltid, och med omvägen till facklan med chansen omvagVikt; på en nivå med fast ordning (NIVA_FAST)
@@ -1528,15 +1525,10 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
 }
 // projektet (Förbättra, steg 6.1.17): det mest värda projekt byn eller p saknar (projekt.ts). Fattas ett material som går att
 // hämta (hamtas i projekt.ts) hämtar man det; flintan letas bara av dem som raden leta ger plats åt, de andra går vidare på nivån
-// Den som är anställd i ett företag väger det mest värda projektet åt ägaren (varorna som fattas) mot sitt eget mest värda, med den
-// vilja lönen ger (anstVilja), som raderna med poäng i vinnare (steg 16.3.239)
-function projektArbete(c: Ctx) {
-  const { s, p } = c, pr = bastaProjekt(s, p, faror(c));
-  if (!forbNu(c)) return false; // kylan stoppar inte plaggen som värmer (steg 10.2.71)
-  const tj = tjanstFor(c, 'projekt'), at = tj && iTjanst(p, tj, () => bastaProjekt(s, p, faror(c)));
-  if (tj && at && at.varde * anstVilja(s, p, tj.f) >= (pr?.varde ?? 0) && iTjanst(p, tj, () => projektGor(tjanstCtx(c), at))) return atAgaren(c.v, tj);
-  return projektGor(c, pr);
-}
+// Projektet räknas en gång per val, så att poängen (dess värde) och valet blir samma sak (steg 16.3.448)
+const projektRad = (c: Ctx) => minns(c, 'projekt', () => bastaProjekt(c.s, c.p, faror(c)));
+// biten av Byggplanens förbättring p kan bygga på nu, en gång per val
+const forbHusRad = (c: Ctx) => minns(c, 'forbHus', () => { const j = buildJob(c.s, c.p, true); return j?.bit.forb ? j : undefined; });
 // skal: projektet görs för försäljningen, åt ägaren eller av ägaren själv (salj, steg 16.3.440)
 function projektGor(c: Ctx, pr: ReturnType<typeof bastaProjekt>) {
   const { p, v } = c, skal = pr?.salj && 'Varorna i affären tar slut';
@@ -1584,7 +1576,8 @@ torkAndelKrok.f = torkAndel; // påbudets verkan (steg 15.4.1)
 // dåligt inom raddaTim: det tas alltid, efter det som blir dåligt fortare. Festen (gropKvar), det hungriga djuret (svaltKvar)
 // och vattenhon (hoKvar) har sina egna timmar
 const raddaPoang = (tim = VAL.raddaTim, gang = 1, varde = 0) => gang * Math.max(varde, VAL.raddaTim / tim);
-// det en Rädda-rad räknat fram räknas en gång per val, så att poängen och valet blir samma sak (som Ctx.fb på Förbättra)
+// det en rad på Rädda, projektet eller husen räknat fram räknas en gång per val, så att poängen och valet blir samma sak (som Ctx.fb
+// på Förbättra)
 const minns = <T,>(c: Ctx, id: string, f: () => T): T => { const m = (c.rd ??= {}); return (id in m ? m[id] : (m[id] = f())) as T; };
 // det som ligger ute bärs in efter hur snart det blir dåligt och vad det är värt (steg 10.2.6); vid svält bärs maten först
 // (det andra väger som om det låg längre bort, haulJob), och det andra är mindre värt så länge byn svälter (VAL.baraKyla).
