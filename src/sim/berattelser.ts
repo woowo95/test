@@ -3375,13 +3375,14 @@ export { talOrd, och }; // talen och listorna bor i ordlagret (steg 6.7.1)
 // början på en rad utan namnen (ord med stor bokstav): 'Sige prövade och misslyckades' och 'Gunve prövade och …' är samma början
 // årstiden, vädret och natten nu, för krönikans och loggens mallar (kodgenomgången, fynd 210)
 const vaderFalt = (s: State): Fyllning => { const v = vaderNu(s); return { arstid: ARSTIDER[kalender(s).ai], kallt: temperature(s) < 0, sno: v.sno, regn: v.lage === 'regn', blast: v.lage === 'blast', natt: !isLight(s.now), eld: s.fire.lit, aska: !!v.aska }; }; // eld och åska (steg 15.1.115)
-export function kronikaBer(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) {
+// slag: ett eget slag i stället för mallens, när händelsen ska gå att skilja från de andra ur samma mall (döden av svält)
+export function kronikaBer(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number, slag: string = mall) {
   const g: Fyllning = { ...vaderFalt(s), ...f };
   // varianten väljs ur nyckeln och timmen; en som börjar som någon av de sex senaste raderna i krönikan hoppas över, vilken
   // mall de än kom ur (textminnet, steg 6.7.3 och 15.1.120). Minnet ligger utanför historiken (kronikaVid i historik.ts)
   const forra = s.textminne?.['*'] ?? [];
   const text = fyll(valjVariant(s, mall, nyckel, g, undefined, x => forra.includes(tre(x))), g);
-  kronika(s, text, mall, vikt);
+  kronika(s, text, slag, vikt);
   return text;
 }
 // en rad i händelseloggen ur en mall (steg 6.7.7): som kronikaBer, med årstiden, vädret och natten, och raden minns mallen

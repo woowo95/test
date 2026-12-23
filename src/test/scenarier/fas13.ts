@@ -93,7 +93,7 @@ SCENARIER.kronikajarn = {
       ['nästa blåsning står inte där', efterTva === 1],
       [`byns första smedja står i krönikan (${smRader[0]?.[1] ?? 'inget'})`, smRader.length === 1],
       ['mallarna har minst två varianter var, som alla krönikans mallar', [B.k_forstaJarn, B.k_forstaSmedja].every(v => tvaVarianter(v))],
-      ['händelserna hör till Bygge och uppfinningar', ['k_forstaJarn', 'k_forstaSmedja'].every(k => SIM.KRONIKA_KAT.find(c => c.id === 'bygge')?.slag.includes(k))],
+      ['händelserna hör till Bygge och uppfinningar', ['k_forstaJarn', 'k_forstaSmedja'].every(k => SIM.kronikaKat(k) === 'bygge')],
     ];
   },
 };

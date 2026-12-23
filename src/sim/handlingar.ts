@@ -79,6 +79,9 @@ export const slagIkon = (k: Slag) => k === 'vila' ? 'zzz' : k === 'prata' ? unde
 export const actIkon = (a: Act) => { const sl = ACTS[a].slag; return ACTS[a].ikon ?? (sl ? slagIkon(sl) : undefined); }; // en egen symbol går före slagets (skattningen, steg 11.14.1)
 // tecknet för ett slag som inte har en pixelbild (personrutans tårtdiagram); handlingar utan slag har sitt eget (tecken)
 export const SLAG_TECKEN: Partial<Record<Slag, string>> = { vila: '💤', prata: '💬' };
+// skivorna i tårtan över personens tid som inte är ett slag av arbete: namnet och pixelbilden (steg 16.3.334). Handlingens rad säger
+// vilken hon hör till (skiva); utan skiva räknas hon till sitt slag
+export const SKIVOR = { handel: { namn: 'Handel', ikon: 'silver' } } as const;
 
 export interface ActDef {
   namn: string; // det som står att personen gör
@@ -90,6 +93,7 @@ export interface ActDef {
   syn?: true; // arbetet går sämre för den som ser dåligt (steg 8.2.2)
   yrke?: string | readonly string[]; // den som gör detta klart mer än andra kallas så (yrkestaggarna, YRKEN i seder.ts), och den som har en rival i yrket gör det flitigare (rivalFlit i ekonomi.ts). En handling som hör till två yrken har en lista
   slag?: Slag; // slaget av arbete, som syns som en symbol över huvudet medan den görs (SLAG)
+  skiva?: keyof typeof SKIVOR; // skivan i tårtan över personens tid, när det inte är slagets (SKIVOR, steg 16.3.334): handeln är inget umgänge fast man pratar
   sitta?: true; // görs sittande när det finns en plats att sitta på (bilden, ui/stalle.ts); annars står man
   vidRutan?: true; // arbetet görs på en ruta (ett träd, en stam, en stubbe): figuren står på en ruta intill, vänd mot den (ui/stalle.ts)
   vaksam?: true; // den som gör det håller ögonen öppna och överraskas inte av en anfallare (steg B.52)
@@ -322,13 +326,13 @@ const DEF = {
   axelrem: { namn: 'Syr en axelrem', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // vid slöjdbänken (steg 7.1.2)
   ryggsack: { namn: 'Syr en ryggsäck', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // vid slöjdbänken med bensylen (steg 7.1.3)
   boll: { namn: 'Syr en boll', slag: 'hantverk', hantverk: true, fardighet: 'somnad', verb: 'syr', plats: 'station' }, // sportens föremål (steg 4.3.1.2, sport.ts)
-  handla: { namn: 'Handlar med handlaren', yrke: 'Handlare', nara: true, slag: 'prata', stilla: true }, // byns handel vid handlarens filt (steg 4.4.1.3, handel.ts): task.ref är handlarens id. Inte social: den som handlar pratar bara med handlaren (steg 4.5.7.5)
-  koa: { namn: 'Står i kö till handlaren', nara: true, slag: 'prata', social: true, skamfri: true, stilla: true }, // den som skäms får handla (steg 13.8.10) // kön till handlaren (steg 4.5.7.5, handel.ts): de som väntar får prata med varandra
-  bytHos: { namn: 'Byter hos en granne', nara: true, slag: 'prata', social: true, stilla: true, dygn: true, fardighet: 'handel', foljer: { fas: 'go' }, framme: true }, // kopbuffert.ts, steg 14.1.15
-  marknad: { namn: 'Handlar på marknaden', nara: true, slag: 'prata', social: true, stilla: true, dygn: true, fardighet: 'handel' }, // marknad.ts, steg 14.1.14
-  koaDisk: { namn: 'Väntar vid disken', nara: true, slag: 'prata', social: true, stilla: true }, // kunden (kassa.ts, steg 14.1.6): task.ref är företaget
-  stallaFram: { namn: 'Ställer fram varor', slag: 'hantverk', verb: 'ställer fram varor', fardighet: 'handel', kunna: 0.2 }, // till varubordet (affar.ts, steg 14.1.8)
-  betjana: { namn: 'Betjänar', yrke: 'Värd', nara: true, slag: 'prata', verb: 'betjänar', fardighet: 'handel', kunna: 0.2, stilla: true, framme: true }, // vid disken (kassa.ts, steg 14.1.6)
+  handla: { namn: 'Handlar med handlaren', yrke: 'Handlare', nara: true, slag: 'prata', skiva: 'handel', stilla: true }, // byns handel vid handlarens filt (steg 4.4.1.3, handel.ts): task.ref är handlarens id. Inte social: den som handlar pratar bara med handlaren (steg 4.5.7.5)
+  koa: { namn: 'Står i kö till handlaren', nara: true, slag: 'prata', skiva: 'handel', social: true, skamfri: true, stilla: true }, // den som skäms får handla (steg 13.8.10) // kön till handlaren (steg 4.5.7.5, handel.ts): de som väntar får prata med varandra
+  bytHos: { namn: 'Byter hos en granne', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true, dygn: true, fardighet: 'handel', foljer: { fas: 'go' }, framme: true }, // kopbuffert.ts, steg 14.1.15
+  marknad: { namn: 'Handlar på marknaden', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true, dygn: true, fardighet: 'handel' }, // marknad.ts, steg 14.1.14
+  koaDisk: { namn: 'Väntar vid disken', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true }, // kunden (kassa.ts, steg 14.1.6): task.ref är företaget
+  stallaFram: { namn: 'Ställer fram varor', slag: 'hantverk', skiva: 'handel', verb: 'ställer fram varor', fardighet: 'handel', kunna: 0.2 }, // till varubordet (affar.ts, steg 14.1.8)
+  betjana: { namn: 'Betjänar', yrke: 'Värd', nara: true, slag: 'prata', skiva: 'handel', verb: 'betjänar', fardighet: 'handel', kunna: 0.2, stilla: true, framme: true }, // vid disken (kassa.ts, steg 14.1.6)
   slagtra: { namn: 'Täljer ett slagträ', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' },
   skara_remsor: { namn: 'Skär remsor', slag: 'hantverk', hantverk: true, verb: 'skär', plats: 'elden' }, nal: { namn: 'Slipar en bennål', slag: 'hantverk', hantverk: true, verb: 'slipar', plats: 'station' }, // förbanden (steg 9.5.15)
   kalke: { namn: 'Gör en kälke', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // steg 10.10.2
@@ -456,8 +460,8 @@ const DEF = {
   gastKommer: { namn: 'Går till byn', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'besok', 'kund', 'torg'] as const },
   gastLager: { namn: 'Sitter i lägret', tecken: '🔥', stilla: true, gast: ['folje'] as const }, // karavanens följe utanför byn (steg 11.11.6, handel.ts)
   gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund'] as const },
-  gastHandla: { namn: 'Handlar vid filten', slag: 'prata', stilla: true, gast: ['handlare'] as const },
-  gastMarknad: { namn: 'Handlar på marknaden', slag: 'prata', stilla: true, gast: ['torg'] as const }, // grannbyns folk på marknaden (steg 15.2.15, marknadsgast.ts)
+  gastHandla: { namn: 'Handlar vid filten', slag: 'prata', skiva: 'handel', stilla: true, gast: ['handlare'] as const },
+  gastMarknad: { namn: 'Handlar på marknaden', slag: 'prata', skiva: 'handel', stilla: true, gast: ['torg'] as const }, // grannbyns folk på marknaden (steg 15.2.15, marknadsgast.ts)
   // marknadsgästens fritid (steg 16.1.165, GASTFRITID i gastvardag.ts): samtalar, går omkring, vilar och ser på det som händer
   gastSamtal: { namn: 'Samtalar', tecken: '💬', slag: 'prata', gast: ['torg'] as const },
   gastPromenad: { namn: 'Går omkring i byn', tecken: '🚶', gast: ['torg'] as const },

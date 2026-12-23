@@ -1262,7 +1262,7 @@ EFTER.rovare = (s, e, vinnare, strid) => {
   const dodaBybor = bybor.filter(b => b.k.lage === 'dod').map(b => b.k.namn);
   const text = `${namn} slogs med ${tal(n)} rövare ${f ? fran(s, f) : ''} ${f?.anfall ? 'i byn' : 'vid byn'}. ${rustatText(rov)}${doda ? `${stor(tal(doda))} rövare dog. ` : ''}${dodaBybor.length ? `${lista(dodaBybor)} dog. ` : ''}${vinnare === 1 ? `${n > 1 ? 'Rövarna' : 'Rövaren'} vann.` : vinnare === 0 ? `${n > 1 ? 'Rövarna' : 'Rövaren'} flydde.` : 'Ingen vann.'}${svara.length ? ` ${lista(svara)} skadades svårt.` : ''}`.replace(/ +/g, ' ');
   const ids = bybor.map(b => b.k.pid!).filter(x => x !== undefined), plats = forst ? { x: Math.floor(forst.x), y: Math.floor(forst.y) } : undefined;
-  if (harSlagits(st)) { log(s, text, 'world', ids); notis(s, 'strid', text, ids, plats); kronika(s, text, 'rovare'); } // (utan ett slag är det ingen strid att skriva om, steg B.18)
+  if (harSlagits(st)) { log(s, text, 'world', ids); notis(s, 'strid', text, ids, plats); kronika(s, text, f?.anfall ? 'anfall' : 'rovare'); } // (utan ett slag är det ingen strid att skriva om, steg B.18)
   if (f && vinnare === 0) for (const r of rovarna(s, f)) gr(r).flytt = true; // den slagna flocken flyr
   if (vinnare === 1 && harSlagits(st)) missnojeMotgang(s, MISS.forlust); // rövarna vann: ledaren bär missnöjet (steg 15.1.161)
   if (vinnare !== -1 && harSlagits(st)) ambeteStrid(s, vinnare === 0, bybor.map(b => b.k.pid !== undefined ? byId(s, b.k.pid) : undefined).filter((q): q is Person => !!q)); // hersirens ämbete (steg 15.4.9)

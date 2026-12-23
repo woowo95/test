@@ -75,23 +75,27 @@ const histOf = (s: State) => (s.hist ??= ny());
 // Raden läggs i tidsordning: i ett steg räknar var och en sin egen tid (taskStep i steg.ts), så den som skrivs sist kan ha
 // hänt lite tidigare. Då blir krönikan likadan när delarna läses in igen (joinHist sorterar på tiden)
 // krönikans kategorier (steg 9.2.73): en rad per kategori med namnet, symbolen (ikoner.ts) och de slag av krönikerader som hör
-// dit (mallens namn i berattelser.ts eller slaget som kronika får). Ett nytt slag är ett namn i en rad här; en rad med ett slag
-// som inte står här visas bara när ingen kategori är vald
-export interface KronikaKat { id: string; namn: string; ikon: string; tecken: string; slag: string[]; ord?: string } // ord = det kategorin handlar om i en mening ("mest strider", steg 15.1.116)
+// dit (mallens namn i berattelser.ts eller slaget som kronika får), vart och ett med sin vikt: hur viktigt det är i
+// sammanfattningen efter en tid borta (ui/borta.ts), högst först (steg 16.3.333). Döda 10, födda 9, par 8, ledare 7, motgångar 6,
+// strider 5, utvisningar och tron 4, flyttar 3, nya tekniker och hus och första gången 2, småsaker 1. Ett nytt slag är ett namn
+// med en vikt i en rad här; en rad med ett slag som inte står här visas bara när ingen kategori är vald
+export interface KronikaKat { id: string; namn: string; ikon: string; tecken: string; slag: Record<string, number>; ord?: string } // ord = det kategorin handlar om i en mening ("mest strider", steg 15.1.116)
 export const KRONIKA_KAT: KronikaKat[] = [
-  { id: 'liv', ord: 'födslar, dödsfall och bröllop', namn: 'Liv', ikon: 'kk_liv', tecken: '❤️', slag: ['k_fodd', 'k_dog', 'k_dogSpad', 'k_gift', 'k_atergrundad', 'k_djur', 'arv', 'flytt', 'k_flytt', 'k_rovlager', 'utflytt', 'forlat'] }, // utflytt: de som flyttade till en by i världen (steg 11.3.5)
-  { id: 'styre', ord: 'sådant som rörde styret', namn: 'Styre', ikon: 'kk_styre', tecken: '👑', slag: ['ledare', 'k_ledare', 'k_forstaLedare', 'k_utvisad', 'k_ratt', 'bynamn', 'k_avvikare'] },
-  { id: 'strid', ord: 'strider', namn: 'Strid', ikon: 'kk_strid', tecken: '⚔️', slag: ['strid', 'rovare', 'k_rovare', 'k_vargAnfall', 'k_vargSprang', 'k_vargjakt', 'k_forstaVarg', 'k_bjornAnfall', 'k_bjornSprang', 'k_bjornjakt', 'k_bjornjaktMiss', 'k_forstaBjorn', 'k_skadad'] },
-  { id: 'tro', ord: 'sådant som rörde tron', namn: 'Tro', ikon: 'kk_tro', tecken: '☀️', slag: ['tro', 'k_tro'] },
-  { id: 'bygge', ord: 'byggen och uppfinningar', namn: 'Bygge och uppfinningar', ikon: 'kk_bygge', tecken: '🏠', slag: ['bygge', 'k_husKlar', 'k_uppfann', 'k_forstaEld', 'k_forstaJarn', 'k_forstaSmedja', 'k_forstaJarnyxa', 'k_blasningMiss', 'episk', 'forlust', 'mat'] }, // mat: byns egen rätt (special.ts, steg 10.7.29)
-  { id: 'motgang', ord: 'motgångar', namn: 'Motgångar', ikon: 'kk_motgang', tecken: '⚡', slag: ['motgang', 'sjukdom', 'k_brand', 'k_tornado', 'k_flod', 'k_epidemi'] },
-  { id: 'grannar', ord: 'handel och grannar', namn: 'Handel och grannar', ikon: 'kk_grannar', tecken: '🤝', slag: ['handel', 'k_handel', 'k_resa', 'byte', 'gava', 'utbrytning', 'nyhet', 'sandebud', 'uppdrag', 'grannar'] }, // grannar: hemkomsten från en turné (resa.ts) // sandebud: beskeden åt båda hållen (steg 11.6.23); nyhet: nyheter från världen (ort.ts, steg 11.4.13)
-  { id: 'skrift', ord: 'skrifter', namn: 'Skrifter', ikon: 'kk_skrift', tecken: '📜', slag: ['runsten', 'skrift'] }, // stenarna, bladen och böckerna (steg 10.6.8)
-  { id: 'fritid', ord: 'lek och fritid', namn: 'Fritid', ikon: 'kk_fritid', tecken: '🎲', slag: ['fritid', 'hedersnamn', 'oknamn', 'slaktnamn', 'k_skadadLek'] },
+  { id: 'liv', ord: 'födslar, dödsfall och bröllop', namn: 'Liv', ikon: 'kk_liv', tecken: '❤️', slag: { k_fodd: 9, k_dog: 10, k_dogSpad: 10, k_svalt: 10, k_gift: 8, k_atergrundad: 10, k_djur: 1, arv: 1, flytt: 3, k_flytt: 3, k_rovlager: 3, utflytt: 3, forlat: 1 } }, // utflytt: de som flyttade till en by i världen (steg 11.3.5)
+  { id: 'styre', ord: 'sådant som rörde styret', namn: 'Styre', ikon: 'kk_styre', tecken: '👑', slag: { ledare: 7, k_ledare: 7, k_forstaLedare: 7, k_utvisad: 4, k_ratt: 1, k_friad: 1, bynamn: 1, k_avvikare: 1 } },
+  { id: 'strid', ord: 'strider', namn: 'Strid', ikon: 'kk_strid', tecken: '⚔️', slag: { strid: 5, anfall: 5, rovare: 5, k_rovare: 5, k_vargAnfall: 5, k_vargSprang: 5, k_vargjakt: 5, k_forstaVarg: 5, k_bjornAnfall: 5, k_bjornSprang: 5, k_bjornjakt: 5, k_bjornjaktMiss: 5, k_forstaBjorn: 5, k_skadad: 5 } },
+  { id: 'tro', ord: 'sådant som rörde tron', namn: 'Tro', ikon: 'kk_tro', tecken: '☀️', slag: { tro: 4, k_tro: 4 } },
+  { id: 'bygge', ord: 'byggen och uppfinningar', namn: 'Bygge och uppfinningar', ikon: 'kk_bygge', tecken: '🏠', slag: { bygge: 1, k_husKlar: 2, k_uppfann: 2, k_forstaEld: 2, k_forstaJarn: 1, k_forstaSmedja: 1, k_forstaJarnyxa: 1, k_blasningMiss: 1, episk: 2, forlust: 2, mat: 1 } }, // mat: byns egen rätt (special.ts, steg 10.7.29)
+  { id: 'motgang', ord: 'motgångar', namn: 'Motgångar', ikon: 'kk_motgang', tecken: '⚡', slag: { motgang: 6, sjukdom: 6, k_brand: 6, k_tornado: 6, k_flod: 6, k_epidemi: 6 } },
+  { id: 'grannar', ord: 'handel och grannar', namn: 'Handel och grannar', ikon: 'kk_grannar', tecken: '🤝', slag: { handel: 2, k_handel: 1, k_resa: 1, byte: 1, gava: 1, utbrytning: 3, nyhet: 1, sandebud: 1, uppdrag: 1, grannar: 1 } }, // grannar: hemkomsten från en turné (resa.ts) // sandebud: beskeden åt båda hållen (steg 11.6.23); nyhet: nyheter från världen (ort.ts, steg 11.4.13)
+  { id: 'skrift', ord: 'skrifter', namn: 'Skrifter', ikon: 'kk_skrift', tecken: '📜', slag: { runsten: 1, skrift: 1 } }, // stenarna, bladen och böckerna (steg 10.6.8)
+  { id: 'fritid', ord: 'lek och fritid', namn: 'Fritid', ikon: 'kk_fritid', tecken: '🎲', slag: { fritid: 1, hedersnamn: 1, oknamn: 1, slaktnamn: 1, k_skadadLek: 1 } },
 ];
-const KAT_AV = new Map(KRONIKA_KAT.flatMap(k => k.slag.map(sl => [sl, k.id] as const)));
+const SLAG_AV = new Map(KRONIKA_KAT.flatMap(k => Object.entries(k.slag).map(([sl, vikt]) => [sl, { kat: k.id, vikt }] as const)));
 // kategorin för ett slag av krönikerad (undefined = ingen, t.ex. en rad i en gammal sparfil utan slag)
-export const kronikaKat = (slag?: string) => slag === undefined ? undefined : KAT_AV.get(slag);
+export const kronikaKat = (slag?: string) => slag === undefined ? undefined : SLAG_AV.get(slag)?.kat;
+// slagets vikt i sammanfattningen; en rad utan slag (en gammal sparfil) är en småsak
+export const kronikaVikt = (slag?: string) => (slag !== undefined && SLAG_AV.get(slag)?.vikt) || 1;
 // vikt: hur viktig raden är i sammanfattningen (ui/borta.ts), när det inte följer av slaget (ett byte efter värdet, B.41)
 export const kronika = (s: State, text: string, slag?: string, vikt?: number) => kronikaVid(s, s.now, text, slag, vikt);
 // en rad vid en annan tid än nu (den väckta byns krönika bakåt, steg 11.13.17)
@@ -108,6 +112,8 @@ export function kronikaVid(s: State, tid: number, text: string, slag?: string, v
   while (i > 0 && k[i - 1][0] > t) i--;
   k.splice(i, 0, slag ? vikt !== undefined ? [t, text, slag, vikt] : [t, text, slag] : [t, text]);
 }
+// den senaste raden av något av slagen (händelsen en lag kom ur, lagar.ts)
+export const senasteRad = (s: State, slag: readonly string[]) => s.hist?.kronika.filter(r => r[2] !== undefined && slag.includes(r[2])).pop();
 
 // varje timme: en rad med nyckeltalen, och timmar äldre än en vecka slås ihop till ett värde per dygn
 export function historikSteg(s: State) {

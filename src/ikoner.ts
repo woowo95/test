@@ -4354,7 +4354,8 @@ PIX.tamhet = [
 PAL.tamhet = { o: '#24201d', d: '#7d5b40', c: '#bdb39b' };
 // djuren på kartan (steg 5.1.11, ritade i bildstilen i 5.2.4.6): varje art har en eller flera ritningar (vargen en, haren två)
 // och fyra pälsar, och varje ritning tre håll; västerut är sidan speglad. Bilden heter djur_<art>_<ritning>_<päls>_<håll>,
-// där hållet är sida, vast, fram eller bak. Vilken ritning och päls ett djur har räknas ur dess id (djurBild)
+// där hållet är sida, vast, fram eller bak. Vilken ritning och päls ett djur har räknas ur dess id (djurBild); vilken
+// bild ett vilt djur ritas med frågas av vildBild (ui/djurskala.ts)
 export const DJUR_HALL = ['sida', 'vast', 'fram', 'bak'] as const;
 export type DjurHall = typeof DJUR_HALL[number];
 for (const art of ['varg', 'kanin', 'radjur', 'fagel', 'bjorn', 'bjornunge'] as const) DJURBILDER.ritningar[art].forEach((r, v) => DJURBILDER.pals[art].forEach((pals, p) => {

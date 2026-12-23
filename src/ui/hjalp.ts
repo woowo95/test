@@ -2,7 +2,7 @@ import { och, spelTid, styck } from '../sim/ord';
 import { handPlatser } from '../sim/utrustning';
 import { hasIcon, iconImg, kvSvg, tecknet } from '../ikoner';
 import { framstegSvg } from './framsteg';
-import { halsa, moodOf, kalender, NORMAL, kvEffekt, kvHaller, kvNamn, kvOf, kvVarde, viktOf, HOUR, KROPP, LogEntry, MIN, Person, REL, byId, capacity, carryKind, clamp, isParent, isSick, ledareOf, load, num, anseende, sak, sakNamn, skadeLista, timeLabel, egetNamn } from '../sim';
+import { halsa, moodOf, kalender, NORMAL, kvEffekt, kvHaller, kvNamn, kvOf, kvVarde, viktOf, HOUR, KROPP, TORST, LogEntry, MIN, Person, REL, byId, capacity, carryKind, clamp, isParent, isSick, ledareOf, load, num, anseende, sak, sakNamn, skadeLista, timeLabel, egetNamn } from '../sim';
 import { s, ui, uppgiftVid, vidNyBy } from './lage';
 
 // små hjälpare för text, tal, färger och staplar som alla delar av gränssnittet använder
@@ -137,10 +137,12 @@ export const andring = (a: number, b: number, lika = '=') => { const d = b - a; 
 // varorna som symboler med antalet, och namnet när musen är över
 export const varorSym = (v: readonly { k: string; n: number }[], storlek = 14) => v.map(w => `<span title="${esc(styck(w.n, w.k))}">${iconImg(w.k, storlek)}${w.n > 1 ? w.n : ''}</span>`).join(' ') || '–';
 export const sickNow = (p: Person) => isSick(p, s.now);
-// det behov som är lägst (steg 11.1.43): av mat, värme, hälsa och humör under sin gräns det som ligger längst under, och dess
-// symbol står vid namnet i stället för ett utropstecken. Gränserna är desamma som förut (LAG och KROPP.svag)
+// det behov som är lägst (steg 11.1.43 och 16.3.332): av mat, vätska, värme, hälsa och humör under sin gräns det som ligger längst
+// under, och dess symbol står vid namnet. Törsten räknas först när den är farlig (TORST.farligt), eftersom var och en dricker i
+// tid; vanlig törst, vila, sällskap och toa har ingen rad av samma skäl
 const BEHOV_LAG: { namn: string; ikon: string; v: (p: Person) => number; grans: () => number }[] = [
   { namn: 'Hungrig', ikon: 's_mat', v: p => p.hunger, grans: () => LAG.hunger },
+  { namn: 'Mycket törstig', ikon: 'sym_droppe', v: p => p.torst, grans: () => TORST.farligt },
   { namn: 'Fryser', ikon: 'sym_frysa', v: p => p.warm, grans: () => LAG.varmeRad },
   { namn: 'Svag hälsa', ikon: 'sym_hjarta_rott', v: p => halsa(p), grans: () => KROPP.svag },
   { namn: 'Olycklig', ikon: 'sym_grata', v: p => moodOf(p, s.now), grans: () => LAG.olycklig },
@@ -150,6 +152,8 @@ export function lagstBehov(p: Person) {
   for (const x of BEHOV_LAG) { const g = x.grans(), d = g > 0 ? x.v(p) / g : 1; if (x.v(p) < g && d < min) { min = d; b = x; } }
   return b;
 }
+// behovets symbol i bild: ikonen, annars bildstilens symbol som {sym_…}, som symboler.ts byter när den kommer in i sidan
+export const lagstTecken = (lag: { ikon: string }) => tecknet(lag.ikon, `{${lag.ikon}}`, 16);
 // de små symbolerna vid namnet (steg 3.10.5): ledaren och den som är skadad, med symbolen för den
 // svåraste skadan. namn = det som står vid musen, ikon = bildens nyckel i ikoner.ts
 // oppnar = personens del som ett tryck på symbolen öppnar (steg 9.2.70), visa = byns flik (steg 11.1.42: alla märken öppnar det de gäller)

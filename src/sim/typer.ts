@@ -242,6 +242,7 @@ export interface Jaktforsok {
 export interface Person {
   smutsH?: number; // smutsiga händer sedan den tiden (steg 16.3.104): efter en handling som smutsar (smutsar i ACTS), tills hen badat eller sköljt dem (halsa.ts)
   hird?: { ed?: number; t: number }; // med i hirden (hird.ts, steg 15.5.5): hersiren hen svurit trohet och när
+  vaktT?: number; // när hen senast stod på post (vaktSteg i vakt.ts, steg 16.3.329): läses bara av fliken Omvärlden
   vapenHamta?: number; // vapnet p ska hämta innan hen går till platsen (vakt.ts, steg 15.5.2)
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): arbetade timmar (tiden gånger fliten, rivalFlit), timmar räknade, färdigheten och hersirens fart
@@ -514,6 +515,7 @@ export interface State {
   hygien?: number; // hur mycket byn vet om att toa-smutsen gör vattnet sjukt (0–1, smuts.ts, steg 2.7.2)
   sankta?: { vem: number; namn: string; x: number; y: number; t: number; sjo: number; med?: string[]; gavor?: number; saker?: import('./kvarlevor').GravSak[] }[]; // de döda som sänkts i sjön (steg 10.4.5), och gåvorna vid stranden (steg 10.4.8)
   fangTagen?: number[]; // när byn tog fångar i strider de senaste FANG.domDygn dygnen (fangelsePlatser, steg 16.1.154)
+  senasteBrott?: Partial<Record<import('./rykten').HandelseTyp, import('./lagar').LagHandelse>>; // det senaste av varje slag av dålig gärning, som lagen som kommer ur det minns (steg 16.3.326, rykten.ts)
   styre?: import('./styre').Styre; // ledaren, påbuden, straffen och vågskålarna (steg 3.5, styre.ts)
   djurHalsa?: import('./djur').DjurHalsa[]; djurDoda?: { id: number; t: number }[]; // skadade och dödade djur (steg 3.7.13, djur.ts)
   vilt?: Record<string, { b: number; n?: Record<number, number> }>; // flockarternas bestånd kring byn (1 = som när byn grundades) och storleken på de flockar som syns nu, efter flockens id (steg 15.1.169, djur.ts)

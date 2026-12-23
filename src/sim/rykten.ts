@@ -443,6 +443,8 @@ export function handelse(s: State, p: Person, h: HandelseTyp, offer?: Person, sa
   if (offer && !bara) fargKrok.handelse(s, p, h, offer); // offret minns färgen den våldsamme bar (steg 13.3.5)
   const b: Bevis = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}), sett: true };
   count(s, 'rykte_' + h);
+  // den senaste dåliga gärningen av varje slag: lagen som kommer ur den minns den, också när intrycken har bleknat (steg 16.3.326, lagar.ts)
+  if (INTRYCK[d.i].tecken < 0 && (s.senasteBrott?.[h]?.t ?? -Infinity) <= s.now) (s.senasteBrott ??= {})[h] = { t: s.now, text: bevisText(b, p.name), ids: [p.id, ...(offer ? [offer.id] : [])] };
   // en egen bedrift (steg 10.6.1): den största av de senaste blir kvar, och stoltheten över den ger lust att resa en runsten (skrift.ts)
   if (d.bedrift && (!p.bedrift || d.vikt >= HANDELSER[p.bedrift.h].vikt || s.now - p.bedrift.t > RYKTE.bedriftDygn * DAY)) p.bedrift = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}) };
   const v = d.vikt * ganger * sedFaktor(s, d.i);
@@ -669,6 +671,13 @@ export function ryktbarhet(s: State, om: number) {
   for (const q of living(s)) for (const e of q.intryck ?? []) if (e.om === om) { r += vikt(e); a += INTRYCK[e.k].tecken * vikt(e); }
   a += prydnadAnseende(s, om);
   return { r, a };
+}
+// de levande som bär minnet av personen: de som har ett intryck av hen, den med starkast minne först. Samma intryck som
+// ryktbarheten räknar, här per person (helgonet i fliken Tro, steg 16.3.327)
+export function minnsAv(s: State, om: number) {
+  const ut: { p: Person; v: number }[] = [];
+  for (const p of living(s)) { const e = (p.intryck ?? []).filter(x => x.om === om); if (e.length) ut.push({ p, v: e.reduce((n, x) => n + vikt(x), 0) }); }
+  return ut.sort((x, y) => y.v - x.v || x.p.id - y.p.id);
 }
 // arvet (steg 10.8.5): en del av det byn tycker om mor och far, de intryck av föräldern som har en händelse bakom sig (bevis),
 // också när föräldern är död. Delen är RYKTE.arv × (1 + seden Härkomst och Förtjänst): hälften vid full Härkomst, inget vid

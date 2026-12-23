@@ -1,9 +1,8 @@
 import { alive, byId, living } from '../sim';
-import { $, lagstBehov } from './hjalp';
+import { $, lagstBehov, lagstTecken } from './hjalp';
 import { s, ui, vidNyBy } from './lage';
 import { portrattUrl } from './folkbild';
 import { skapad } from './utseende';
-import { iconImg } from '../ikoner';
 import { shortAct, tipHtml, tipPlats } from './portrattip';
 
 // porträttraden överst på kartan: en knapp per invånare, med mer om personen när musen är över den.
@@ -34,7 +33,7 @@ export function renderPorts() {
     if (row.children[k] !== el) row.insertBefore(el, row.children[k] ?? null);
     const lag = lagstBehov(p), lagK = lag?.ikon ?? '', pb = el.children[3] as HTMLElement;
     el.classList.toggle('low', !!lag);
-    if (pb.dataset.k !== lagK) { pb.dataset.k = lagK; pb.innerHTML = lag ? iconImg(lag.ikon, 16) : ''; pb.title = lag?.namn ?? ''; }
+    if (pb.dataset.k !== lagK) { pb.dataset.k = lagK; pb.innerHTML = lag ? lagstTecken(lag) : ''; pb.title = lag?.namn ?? ''; }
     el.setAttribute('aria-pressed', String(ui.selected === p.id));
     const img = el.children[0] as HTMLImageElement, u = portrattUrl(skapad(s, p));
     if (img.getAttribute('src') !== u) img.src = u; // bara när porträttet ändrats (steg 5.2.3.2)

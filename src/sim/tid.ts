@@ -98,6 +98,12 @@ export function hourOf(t: number) {
 // dagen är ljus från DAG_BORJAR till DAG_SLUTAR (klockslag); sporten slutar när det blir mörkt (sport.ts)
 export const DAG_BORJAR = 7, DAG_SLUTAR = 19;
 export function isLight(t: number) { const h = hourOf(t); return h >= DAG_BORJAR && h < DAG_SLUTAR; }
+// när den senaste natten började (DAG_SLUTAR): under natten den som pågår, på dagen den som just varit (steg 16.3.329)
+export function nattBorjade(t: number) {
+  const d = new Date(t);
+  if (hourOf(t) < DAG_SLUTAR) d.setDate(d.getDate() - 1);
+  return d.setHours(DAG_SLUTAR, 0, 0, 0);
+}
 export function lightLevel(t: number) {
   const h = hourOf(t);
   if (h >= 7.5 && h < 18.5) return 1;

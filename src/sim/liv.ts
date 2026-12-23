@@ -110,9 +110,10 @@ const MEDHAVT: Record<string, number> = { rotter: LIV.medhavd };
 // efter (steg 15.1.108): texten efter sättet när den som dog av blodförlust eller kallbrand fick såret så ("efter rövarnas anfall");
 // då tas följden, guden, sorgen och räknaren från orsaken. Varje orsak som kan stå som ett sårs o har efter (steg 15.1.197; vakten i kor.ts)
 // kampe (steg 16.3.111): såret kom ur en strid för byn, och den som fått det är en kämpe i Vårdordningen (vardRatt i halsa.ts)
-interface DodDef { text: string; kampe?: true; sorg?: true; gud?: GudOmr; foljd?: UpplevelseTyp; foljdNar?: (s: State) => boolean; efter?: string; sar?: true } // sar: döden kommer direkt ur olyckans sår, och krönikan säger vad hen gjorde (steg 16.1.65, 16.1.149)
+// kron (steg 16.3.326): dödsfallets eget slag i krönikan, så att det som kom ur det hittar raden (arbetsplikten efter svälten, LAGAR)
+interface DodDef { text: string; kron?: string; kampe?: true; sorg?: true; gud?: GudOmr; foljd?: UpplevelseTyp; foljdNar?: (s: State) => boolean; efter?: string; sar?: true } // sar: döden kommer direkt ur olyckans sår, och krönikan säger vad hen gjorde (steg 16.1.65, 16.1.149)
 const DOD = {
-  svalt: { text: 'av svält', gud: 'skord', sorg: true, foljd: 'svaltVidSkog', foljdNar: s => foljdKrok.skogNara(s) && foljdKrok.viltNara(s) }, // med vilt och skog nära: mot det odlade (steg 15.1.159)
+  svalt: { text: 'av svält', kron: 'k_svalt', gud: 'skord', sorg: true, foljd: 'svaltVidSkog', foljdNar: s => foljdKrok.skogNara(s) && foljdKrok.viltNara(s) }, // med vilt och skog nära: mot det odlade (steg 15.1.159)
   kyla: { text: 'av kyla', gud: 'vintern', sorg: true, foljd: 'frosIhjal', foljdNar: s => amountOf(s, 'ved') >= 1 }, // medan andra hade ved
   jakt: { text: 'under en jakt', gud: 'jakt', efter: 'efter en strid med ett vildsvin' }, // jaktens sår kommer ur striden med bytet (steg 15.1.197)
   torst: { text: 'av törst' }, // steg 2.4.1
@@ -189,7 +190,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const lamnar = [...partner && alive(partner) ? [partner.name] : [], ...kvar ? [`${tal(kvar, true)} barn`] : []]; // den levande partnern och barnen (steg 15.2.13)
   const dt = berattelse(s, 'n_dod', p.id, { namn: p.name, orsak: cause, alder: aText, efter: lamnar.length ? och(lamnar) : undefined, grundare: !!p.grundare });
   log(s, dt, 'death', [p.id]); notis(s, 'dod', dt, [p.id], p.ute === undefined ? { x: Math.floor(p.x), y: Math.floor(p.y) } : undefined);
-  count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: narTxt ? `${cause} ${narTxt}` : cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: narTxt, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) });
+  count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: narTxt ? `${cause} ${narTxt}` : cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: narTxt, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) }, undefined, fd.kron);
   if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
   gravgava(s, p); // gravgåvan läggs undan innan arvet (steg 8.5.6)
   skuldKrok.f?.(s, p);

@@ -2177,6 +2177,52 @@ SCENARIER.grannklaner = {
   },
 };
 
+SCENARIER.vaktadeinatt = {
+  lang: true,
+  text: 'Steg 16.3.329: Försvaret i Omvärlden visar vilka som vaktade i natt. Personen sparar när hen senast stod på post (vaktT i vaktSteg), och raden “Vaktade i natt” har dem vars senaste vakt var under den senaste natten, också den som gått in för att hen frös. Nästa natt är det den nattens vakter',
+  kor: () => {
+    const s = createState(5, START); klockan(s, 23); setFood(s, 3000); tandOchFlinta(s); SIM.setAmount(s, 'ved', 60);
+    while (living(s).length < 8) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 30);
+    s.kal = SIM.nyKalender(s.now, SIM.HOST); s.vargar = undefined; s.rovarVila = undefined;
+    for (const x of living(s)) Object.assign(x, { health: 1, sjuk: undefined, skador: [], hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, varsel: undefined, task: undefined });
+    // två går vakt, och den ena fryser: hen lämnar passet i förtid. De andra vilar tills de väljer själva
+    const e = SIM.eldPlats(s), [kall, varm] = living(s);
+    [kall, varm].forEach((p, i) => {
+      Object.assign(p, { x: e.x + 1.5, y: e.y + 0.5 + i });
+      p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 8 * HOUR, carry: 0, dark: true, why: 'Håller vakt i natt' } as Task;
+    });
+    kall.warm = SIM.KROPP.kallt - 0.03;
+    for (const q of living(s)) if (q !== kall && q !== varm) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + (10 + q.id % 8 * 5) * SIM.MIN, carry: 0, dark: true, paus: true, why: 'Mörkt, vilar' } as Task;
+    utanWebblasare();
+    // raden i fliken: de som står med länk efter rubriken
+    const rad = (rubrik: string) => { setByn(s); const forr = ui.omvDel; ui.omvDel = 'forsvar'; const h = grannarFlik.html(); ui.omvDel = forr; const dd = h.split(`<dt>${rubrik}</dt>`)[1]?.split('</dd>')[0]; return dd === undefined ? undefined : [...dd.matchAll(/class="plink" data-id="(\d+)"/g)].map(m => +m[1]).sort((a, b) => a - b); };
+    const ordning = () => { setByn(s); ui.omvDel = 'forsvar'; const h = grannarFlik.html(); ui.omvDel = 'grannar'; return h.indexOf('<dt>Vaktade i natt</dt>') >= 0 && h.indexOf('<dt>Vaktade i natt</dt>') < h.indexOf('<dt>Vaktar nu</dt>'); };
+    // de som scenariot självt ser på post, vid sidan av personens fält
+    let sedda = new Set<number>();
+    const till = (t: number, varje?: () => void) => korTills(s, () => s.now >= t, 48 * 3600, () => { for (const q of living(s)) if (q.task?.act === 'vakt' && q.task.phase === 'do') sedda.add(q.id); varje?.(); });
+    const lista = () => [...sedda].filter(id => s.people.some(p => p.id === id && SIM.alive(p))).sort((a, b) => a - b).join(), namn = (x?: number[]) => x?.map(id => SIM.byId(s, id)?.name).join(', ') || 'ingen';
+    const start = s.now;
+    let inne: { t: number; vaktade?: number[]; nu?: number[] } | undefined;
+    till(start + 5 * HOUR, () => { if (!inne && kall.task && kall.task.act !== 'vakt') inne = { t: s.now, vaktade: rad('Vaktade i natt'), nu: rad('Vaktar nu') }; });
+    till(start + 13 * HOUR); // klockan 12 dagen efter
+    const mitt = { kl: SIM.hourOf(s.now), vaktade: rad('Vaktade i natt'), nu: rad('Vaktar nu'), sedda: lista(), ordn: ordning() };
+    // nästa natt är de två straffade med skam och går inte vakt: andra gör det
+    kall.skam = varm.skam = s.now + 2 * SIM.DAY;
+    till(start + 19 * HOUR); // klockan 18, före natten: det är fortfarande förra nattens vakter
+    const kvall = rad('Vaktade i natt'); sedda = new Set();
+    till(start + 37 * HOUR); // klockan 12 dagen därpå
+    const nasta = { vaktade: rad('Vaktade i natt'), sedda: lista() };
+    const bada = (x?: number[]) => !!x && x.includes(kall.id) && x.includes(varm.id);
+    return [
+      [`${kall.name} fryser och går in efter ${inne ? ((inne.t - start) / HOUR).toFixed(1) : '–'} timmar, och står kvar under Vaktade i natt men inte under Vaktar nu`, !!inne && bada(inne.vaktade) && !inne.nu!.includes(kall.id) && inne.nu!.includes(varm.id)],
+      [`klockan ${mitt.kl.toFixed(0)} dagen efter står båda under Vaktade i natt (${namn(mitt.vaktade)}) och ingen under Vaktar nu (${namn(mitt.nu)})`, Math.floor(mitt.kl) === 12 && bada(mitt.vaktade) && mitt.nu?.length === 0],
+      ['raden har alla som stod på post den natten och inga andra, ovanför Vaktar nu', mitt.vaktade?.join() === mitt.sedda && mitt.ordn],
+      ['raden är densamma på kvällen, tills nästa natt börjar', kvall?.join() === mitt.vaktade?.join()],
+      [`nästa dygn är de borta, och de som vaktade då står där (${namn(nasta.vaktade)})`, !!nasta.vaktade?.length && !nasta.vaktade.includes(kall.id) && !nasta.vaktade.includes(varm.id) && nasta.vaktade.join() === nasta.sedda],
+    ];
+  },
+};
+
 SCENARIER.rovare = {
   text: 'Rövarflocken (steg 4.4.5, 10.1.9, rovare.ts, steg 11.6.20): världen skickar rövarna. Flocken kommer från en grannklan som inte tycker om byn och går in från kartans kant. Den som ser dem ropar, och byn skyddar sig: den som vet varnar först och väljer sedan sin roll. Ett tyst anfall (alla sover) plundrar förrådet osett; står de vuxna emot blir det en strid; står många fler emot flyr eller faller rövarna utan att ha tagit något, och de som flyr lämnar kartan. Testknappen skickar ett gäng som går som vanligt men väntar kortare.',
   kor: () => {

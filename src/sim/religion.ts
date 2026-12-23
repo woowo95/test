@@ -3,6 +3,7 @@ import { notis } from './notiser';
 import { chansTid, clamp, gauss, pick, rnd } from './slump';
 import { SKRIFT } from './skriftTal';
 import { troshusKlart } from './troshus';
+import { type SparatStycke, skrivStycken } from './trotext';
 import { DAY, HOUR, HOUR_S, Person, Rel, State } from './typer';
 import { vaken } from './handlingar';
 import { balans } from './balans';
@@ -366,7 +367,8 @@ export const teckenText = (k: TeckenTyp, om?: string) => (om && (TDEF[k] as { me
 // första skalorna (0–100: Natur – Människa och Många – En). bekr: när ett tecken senast bekräftade den. slut: när den sista
 // som trodde dog. ar: året den kom. namn, sym och ber (berättelsen om hur den började) får den när TRO.namn tror (steg 4.1.2.3).
 // sk: värdet på de skalor som låsts upp efter de två första, gudar: trons gudar (steg 4.1.5)
-export interface Tro { skattRest?: number; // kyrkskatten mot nästa hela sak (steg 15.4.4)
+export interface Tro { stycken?: SparatStycke[]; // berättelsen: styckena som skrivits när tron fick sakerna, i tidsordning (steg 16.3.325, trotext.ts)
+  skattRest?: number; // kyrkskatten mot nästa hela sak (steg 15.4.4)
   hogtidDag?: number; // dygnet då högtiden hölls: också en helig dag (steg 10.3.16)
   sida?: Partial<Record<SkalaId, -1 | 1>>; // sidan varje skala senast lutade åt (steg 15.2.7)
   bud?: import('./kyrka').AntagetBud[]; plan?: import('./troshus').TrosPlan; planRutor?: number; /* planen för trons hus och dess golvrutor (steg 10.3.18) */ planVuxna?: number; planNej?: Record<string, { pa: number; golv: number }>; /* de vuxna troende när storleken avgjordes, och en möbel som fick nej: skalans sida och husets golvrutor då (steg 10.3.21) */ roster?: import('./rost').Omrostning[]; nedrostat?: Record<string, number>; // trons omröstningar, och det som röstats ned och vilar (steg 10.3.2)
@@ -410,6 +412,7 @@ export function grunda(s: State, p: Person, k: TeckenTyp, om?: string) {
   tron.push(tr);
   for (const sk of s.troSkalor ?? []) satSkala(s, tr, sk); // skalorna som redan låsts upp i byn
   p.tro = tr.id; p.troStyrka = TRO.styrka;
+  skrivStycken(s, tr);
   count(s, 'tro_ny');
   log(s, `${p.name} tolkade ${teckenText(k, om)} som ett tecken. ${tolkning(tr)}`, 'rel', [p.id]);
   kronikaBer(s, 'k_tro', tr.id, { grundare: p.name, tecken: teckenText(k, om) }); // (steg 12.1.135)
@@ -582,6 +585,7 @@ export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, f
   tron.push(tr);
   for (const sk of s.troSkalor ?? []) satSkala(s, tr, sk);
   if (tr.sk && 'krig' in tr.sk) tr.sk.krig = rt.krig; // hembyns läggning
+  skrivStycken(s, tr);
   count(s, 'tro_utifran');
   const text = `${p.name} kom${fran ? ` från ${fran}` : ''} med ${rt.namn.toLowerCase()}, och tron finns nu i byn.`;
   log(s, text, 'rel', [p.id]); kronika(s, text, 'tro'); notis(s, 'tro', text, [p.id]);
@@ -672,5 +676,6 @@ export function troUrRad(s: State, rt: { namn: string; krig: number }, folk: Per
   tr.gudar = [i ? { omr: [d.omr], namn, form: 'ande', i, t: fran, ar, bekr: s.now, ber: gudBer('ande', hh, ar, rt.namn, namn, g.om, i) }
     : { omr: [d.omr], namn, form: 'gud', t: fran, ar, bekr: s.now, ber: gudBer('gud', hh, ar, rt.namn, namn, g.om) }];
   for (const q of folk) { q.tro = tr.id; q.troStyrka = TRO.styrka; }
+  skrivStycken(s, tr);
   return tr;
 }

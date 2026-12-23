@@ -1257,6 +1257,10 @@ SCENARIER.sedlista = {
     const oppen = sederFlik.html(), lista = oppen.match(/<div class="sedlista">([\s\S]*?)<\/div>/)?.[1] ?? '';
     const namn = SIM.upplevelseKort('svalt'), mot = SIM.sedDrag(s).find(r => r.k === 'svalt')!.d[k] > 0 ? SIM.SEDER[k].pos : SIM.SEDER[k].neg;
     const alla = v.every(p => lista.includes(`data-id="${p.id}"`));
+    // förklaringen bakom ?-knappen (steg 16.3.328): det sista stycket beskriver raderna under vågen
+    tryck('seder');
+    const omRaderna = sederFlik.html().match(/<p class="muted small">(Under vågen[^<]*)<\/p>/)?.[1] ?? '', [omTalet, omTrycket] = omRaderna.split('Tryck på en sed');
+    tryck('seder');
     // vågskålen Rang i Styre går också att trycka på
     tryck('sed-rang');
     const styreH = styreFlik.html(), iStyre = /data-hjalp="sed-rang"[^>]*>[\s\S]*?<div class="sedlista">/.test(styreH);
@@ -1305,6 +1309,7 @@ SCENARIER.sedlista = {
       ['vågskålen i Styre öppnar samma lista, och ett tryck till stänger', iStyre && !igen],
       // steg 11.1.11: läggningen är en egen rad, och raderna under en sed summerar till byns mål för seden
       (() => { const m = motH.match(/class="sedupp" title="[^"]*\((\d+) av 100\)[^"]*">.*?<span class="muted">(\d+)<\/span>/); return [`talet efter pilarna är styrkan, inte antalet (${m ? `${m[2]} av ${m[1]}` : 'ingen rad'}; steg 16.1.39)`, !!m && m[1] === m[2]] as [string, boolean]; })(),
+      [`?-texten säger att talet på raderna är styrkan, och att antalet som minns syns vid ett tryck ("${omRaderna}"; steg 16.3.328)`, /ett tal för hur starkt det drar, av 100/.test(omTalet ?? '') && !/minns/.test(omTalet ?? '') && /hur många som minns/.test(omTrycket ?? '')],
       [`ingen pil vid vågen, och alla ${radAntal} rader som drar seden står under den utan tryck (${under}, steg 12.1.28)`, ingenPil && under === radAntal],
       ['rubrikerna heter Störst inflytande i Seder och Maktens seder i Styre, med en länk till fliken Seder (steg 11.1.15)', sederFlik.html().includes('<h3>Störst inflytande</h3>') && !sederFlik.html().includes('Tyngsta röster') && /<h3>Maktens seder<\/h3><\/div><button type="button" class="lank" data-visa="seder">/.test(styreH) && !styreH.includes('Vågskålar')],
       [`en sed som inte är upplåst står sist som en grå rad med frågetecken och namnet, i Seder och Styre, utan att säga när den kommer`, lastSist(sederFlik.html()) && lastSist(styreH) && !/Kommer senare/.test(sederFlik.html() + styreH)],
@@ -1665,7 +1670,7 @@ SCENARIER.lagar = {
     const lagKort = /<ul class="lagkortlista">(?:(?!<\/ul>)[\s\S])*class="kortsort">lag<(?:(?!<\/ul>)[\s\S])*class="kortsort">påbud</.test(lagH) && !/[▲▼]/.test(lagH.replace(/title="[^"]*"/g, ''));
     const kid = lagH.match(/data-hjalp="(kort-lag-[^"]+)"/)?.[1] ?? '';
     hjalpKlick({ closest: () => ({ dataset: { hjalp: kid, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement); ui.styreDel = 'pabud'; const kortUt = styreFlik.html(); hjalpKlick({ closest: () => ({ dataset: { hjalp: kid, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement); ui.styreDel = 'styre';
-    const kortMer = /class="small muted kortmer">Straffet: [^<]*lade fram den|class="small muted kortmer">Straffet: [^<]*Lagd fram/.test(kortUt);
+    const kortMer = /class="small muted kortmer">Straffet: [^<]*<button class="plink"[^>]*>[^<]*<\/button> lade fram den|class="small muted kortmer">Straffet: [^<]*Lagd fram/.test(kortUt);
     const ord = /[Ss]katt \d+ %/.test(lagH) && /från \d+ år/.test(lagH) && /väger \d+ %/.test(styH) && /title="Byn orkar minnas \d+ lagar på en gång\./.test(lagH);
     return [
       [`skattelagen går att läsa: inget 'ingen' när ribborna är 0, bara de använda talen med · emellan (${lagTalHtml({ id: 'skatt', tal: { procent: 0.05, alder: 18, undre: 0, ovre: 0 } } as unknown as SIM.Lag).replace(/<[^>]+>/g, '')}; steg 16.1.19)`, (() => { const x = lagTalHtml({ id: 'skatt', tal: { procent: 0.05, alder: 18, undre: 0, ovre: 0 } } as unknown as SIM.Lag).replace(/<[^>]+>/g, ''); return !x.includes('ingen') && x === '. Skatt 5 % · från 18 år'; })()],
@@ -1676,6 +1681,51 @@ SCENARIER.lagar = {
       [`straffet står i lagen (${straff === undefined ? '-' : SIM.STRAFF_NAMN[straff]})`, straff !== undefined],
       ['en lag kan ta rösten från kvinnorna', utan && med],
       [`över taket efterlevs alla lagar sämre (${e0.toFixed(2)} → ${e1.toFixed(2)})`, e1 < e0],
+    ];
+  },
+};
+SCENARIER.lagorsak = {
+  text: 'Steg 16.3.326: en lag minns händelsen som orsakade den. En stöld av en viss person följs av Förbud mot stöld, och kortet har länkar till tjuven och till den som lade fram lagen, också när hen är död; arbetsplikten efter svälten har en länk till sitt år i krönikan; en lag ur ledarens vilja har ingen länk till någon händelse',
+  kor: () => {
+    const { s, v, l } = medLedare(), tjuv = v[1], tidig = v[2], offer = v[3];
+    s.seder.v.rang = 1; l.pot.empati = 16; // ledaren väger allt, så att frågan går igenom
+    utanWebblasare();
+    // kortet för lagen id, utfällt som när spelaren trycker på det
+    const kort = (id: string) => {
+      const tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp: `kort-lag-${id}`, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement);
+      setByn(s); ui.styreDel = 'pabud'; tryck(); const h = styreFlik.html(); tryck(); ui.styreDel = 'styre';
+      return h.split('<li ').find(x => x.includes(`data-hjalp="kort-lag-${id}"`)) ?? '';
+    };
+    const till = (h: string, id: number) => h.includes(`class="plink" data-id="${id}"`), kron = (h: string) => /data-visa="kronika"/.test(h);
+    // stölderna: en tidig stöld av en annan, och den senaste av tjuven
+    for (let i = 0; i < 6; i++) SIM.handelse(s, tidig, 'stold', offer, 'mat', offer);
+    s.now += SIM.HOUR;
+    SIM.handelse(s, tjuv, 'stold', offer, 'mat', offer); const nar = s.now;
+    s.now += SIM.HOUR;
+    for (const p of s.people) p.intryck = []; // lagen minns händelsen också när ingen har den i minnet längre
+    for (let i = 0; i < 8 && !SIM.lagGaller(s, 'stoldforbud'); i++) SIM.tasUppKvall(s);
+    const lag = SIM.lagarNu(s).find(x => x.id === 'stoldforbud'), k1 = kort('stoldforbud');
+    // ett brott av varje slag som en lag räknar minns byn
+    const saknas = Object.values(SIM.LAGAR).filter(d => d.handelser === 'brott').flatMap(d => d.brott ?? []).filter(h => { SIM.handelse(s, tidig, h, offer, 'mat', offer); return s.senasteBrott?.[h]?.t !== s.now; });
+    // den som dör av svält, och en annan död senare: arbetsplikten kommer ur svälten
+    const svalt = SIM.living(s).find(p => ![l, tjuv, tidig, offer].includes(p))!;
+    SIM.die(s, svalt, 'svalt'); s.now += SIM.HOUR; SIM.die(s, tidig, 'olycka');
+    SIM.FRAGOR.nylag.gor(s, { id: 'arbetsplikt' }, l);
+    const plikt = SIM.lagarNu(s).find(x => x.id === 'arbetsplikt')?.ur, k2 = kort('arbetsplikt');
+    // ledarens vilja är ingen händelse
+    SIM.FRAGOR.nylag.gor(s, { id: 'rostKvinnor' }, l);
+    const k3 = kort('rostKvinnor'), utan = SIM.lagarNu(s).find(x => x.id === 'rostKvinnor');
+    // den som lade fram lagen dör, och till sist finns hen inte kvar i byns minne
+    SIM.die(s, l, 'alderdom'); const k4 = kort('stoldforbud');
+    s.people = s.people.filter(p => p !== l); const k5 = kort('stoldforbud');
+    return [
+      [`stölden följs av lagen, som minns den senaste: "${lag?.ur?.text}"`, !!lag?.ur && lag.ur.t === nar && lag.ur.ids?.[0] === tjuv.id && lag.ur.text.startsWith(tjuv.name)],
+      ['kortet har länkar till tjuven och till den som lade fram lagen, och ingen till den tidiga tjuven', till(k1, tjuv.id) && till(k1, l.id) && !till(k1, tidig.id)],
+      [`arbetsplikten minns svälten och inte det senare dödsfallet: "${plikt?.text}"`, !!plikt && plikt.text.includes(svalt.name) && plikt.slag === 'k_svalt'],
+      ['kortet länkar till händelsens år i Krönikan', kron(k2) && k2.includes(`data-kar-lank="${SIM.kalender(s, plikt?.t ?? 0).ar}"`)],
+      ['lagen ur ledarens vilja har ingen länk till någon händelse, bara till den som lade fram den', !!utan && !utan.ur && !kron(k3) && (k3.match(/class="plink"/g) ?? []).length === 1 && till(k3, l.id) && k3.includes('ledarens vilja')],
+      [`byn minns varje slag av brott som en lag räknar (${saknas.join(', ') || 'alla'})`, saknas.length === 0],
+      ['länken till den som lade fram lagen finns kvar när hen är död, och namnet när byn glömt hen', till(k4, l.id) && !till(k5, l.id) && k5.includes(`${l.name} lade fram den`)],
     ];
   },
 };
@@ -2753,6 +2803,43 @@ SCENARIER.helgonminne = {
       [`den som det kväds om blir helgon, den som glömts inte (${h.map(x => x.namn).join(', ') || 'ingen'})`, h.length === 1 && h[0].id === d1.id && r1[1] < SIM.KYRKA.helgonRykte],
       [`helgonet behöver inga rader i eftermälet, och berättelsen kommer ur det byn minns (${h[0]?.krönika ?? ''})`, d1.fame.length === 0 && (h[0]?.krönika ?? '').includes('generös')],
       [`av två ryktbara blir den ryktbaraste helgon (${h2.map(x => x.namn).join(', ')})`, h2.length === 1 && h2[0].id === e2.id],
+    ];
+  },
+};
+SCENARIER.helgonlank = {
+  text: 'Steg 16.3.327: helgonet i fliken Tro går att trycka på. Namnet är en länk till personen, och raden fälls ut med krönikan, myten och de levande som bär minnet vidare, det starkaste minnet först; fem står med namn och resten som ett antal, och den som dör försvinner ur listan',
+  kor: () => {
+    const s = rikDag(3), v = vuxna(s), [u, d] = v;
+    blixtTro(s, u);
+    d.tro = 1; d.died = s.now - (SIM.KYRKA.helgonDygn + 1) * SIM.DAY; d.fame = ['Dödade tre vargar']; d.intryck = undefined;
+    for (const k of Object.keys(s.rels)) if (k.split('-').map(Number).includes(d.id)) delete s.rels[k];
+    const lev = SIM.living(s), bar = lev.slice(0, 3), minne = (st: number, k: SIM.IntryckTyp = 'generos') => ({ om: d.id, namn: d.name, k, v: st, c: 1, t: s.now });
+    for (const p of lev) p.intryck = [];
+    // den andra har två svagare intryck som tillsammans är starkast
+    bar[0].intryck = [minne(0.4)]; bar[1].intryck = [minne(0.6), minne(0.6, 'hjalpsam')]; bar[2].intryck = [minne(0.8)];
+    SIM.helgonDygn(s);
+    const tr = s.tron![0], h = tr.helgon?.[0], id = `helgon-${tr.id}-${d.id}`;
+    utanWebblasare(); setByn(s);
+    const tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp: id } }) } as unknown as HTMLElement);
+    const rad = () => religionFlik.html!().split('<li').find(x => x.includes(`data-hjalp="${id}"`)) ?? '', lank = (x: string) => [...x.matchAll(/class="plink" data-id="(\d+)"/g)].map(m => +m[1]);
+    const synlig = (x: string) => x.replace(/title="[^"]*"/, '');
+    const stangd = rad(); tryck(); const oppen = rad(), ids = lank(oppen);
+    const summa = SIM.minnsAv(s, d.id).reduce((n, x) => n + x.v, 0), r = SIM.ryktbarhet(s, d.id).r;
+    SIM.die(s, bar[1], 'alderdom'); const efter = lank(rad());
+    for (const p of SIM.living(s)) p.intryck = []; const ingen = rad();
+    const sju = [...SIM.living(s), ...Array.from({ length: 7 }, () => nyInvanare(s, 'k', 30))].slice(0, 7);
+    sju.forEach((p, i) => { p.intryck = [minne(0.3 + i * 0.1)]; }); const manga = rad();
+    s.people = s.people.filter(p => p !== d); const glomd = rad();
+    tryck();
+    return [
+      [`${h?.namn} är helgon, och raden är hopfälld med en länk till personen`, h?.id === d.id && lank(stangd).join() === `${d.id}` && !synlig(stangd).includes('Myten:') && stangd.includes('aria-expanded="false"')],
+      ['ett tryck fäller ut krönikan och myten', !!h && synlig(oppen).includes(`Krönikan: ${esc(h.krönika)}`) && synlig(oppen).includes(`Myten: ${esc(h.myt)}`) && h.krönika.includes('tre vargar')],
+      [`de tre som bär minnet står med länk, det starkaste minnet först (${ids.slice(1).join(', ')})`, ids.join() === [d, bar[1], bar[2], bar[0]].map(p => p.id).join()],
+      [`minnena är samma intryck som ryktbarheten räknar (${summa.toFixed(2)} och ${r.toFixed(2)})`, Math.abs(summa - r) < 1e-9 && r > 0],
+      [`när en av dem dör står två (${efter.slice(1).join(', ')})`, efter.join() === [d, bar[2], bar[0]].map(p => p.id).join()],
+      ['när ingen levande minns hen säger raden det', lank(ingen).length === 1 && ingen.includes('Ingen som lever bär minnet vidare')],
+      ['av sju står de fem starkaste med länk och resten som ett antal', lank(manga).slice(1).join() === sju.slice(2).reverse().map(p => p.id).join() && manga.includes(' och 2 till')],
+      ['finns personen inte kvar i byns minne står namnet utan länk', !lank(glomd).includes(d.id) && glomd.includes(`Helgonet ${esc(d.name)}`)],
     ];
   },
 };
@@ -4836,7 +4923,7 @@ SCENARIER.dopet = {
     return [
       [`innan byn slagit sig ner tas inget namn upp (${forNer})`, forNer === 'Nybygget'],
       [`med ett färdigt hus döper byn sig utan ledare: ${namn}`, namn !== 'Nybygget' && !!s.bynamn],
-      [`en rad i krönikan under Styre (${krona?.[1]}) och en notis (${not?.rader[0]})`, !!krona && /^Byn kallar sig nu /.test(krona[1]) && !!not && SIM.KRONIKA_KAT.find(k => k.id === 'styre')!.slag.includes('bynamn')],
+      [`en rad i krönikan under Styre (${krona?.[1]}) och en notis (${not?.rader[0]})`, !!krona && /^Byn kallar sig nu /.test(krona[1]) && !!not && SIM.kronikaKat('bynamn') === 'styre'],
       [`utan ledare skapas inget styre (${!!s.styre}) och ingen blir missnöjd (${miss})`, !s.styre && !miss],
       [`med ledare lägger ledaren fram ett namn (${forslag[0]?.varfor}, prioritet ${forslag[0]?.prio.toFixed(2)})`, forslag.length === 1 && forslag[0].prio >= SIM.LAG.troskel],
       [`ett nej: namnet tas inte upp på ${SIM.BYNT.nejDygn} dygn (${blockerad}), men sedan (${igen})`, blockerad && igen],
@@ -5060,7 +5147,7 @@ SCENARIER.helgonmyt = {
       [`krönikan säger det som hände: ${varg.h?.krönika}`, kr === 3],
       [`myten säger fler vargar än krönikan: ${varg.h?.myt} (${my} mot ${kr})`, my > kr && my === Math.round(3 * SIM.KYRKA.mytTal)],
       [`helgonet som dödade vargarna hör till jakten (${varg.h?.omr})`, varg.h?.omr === 'jakt'],
-      ['fliken Religion visar området vid helgonet', (varg.html.split('<li').find(x => x.includes(`Helgonet ${varg.d.name}`)) ?? '').includes(SIM.GUDAR.jakt.namn)],
+      ['fliken Religion visar området vid helgonet', (varg.html.split('<li').find(x => x.replace(/<[^>]*>/g, '').includes(`Helgonet ${varg.d.name}`)) ?? '').includes(SIM.GUDAR.jakt.namn)],
       [`namnet byn gav går före det den minns (${namn.d.binamn?.namn}: ${namn.h?.omr})`, namn.h?.omr === 'jakt'],
       [`den som slogs mot rövarna hör till kriget, smeden till hantverket och ledaren som tog byn genom vintern till skörden (${krigare?.omr}, ${smed?.omr}, ${ledare?.omr})`, krigare?.omr === 'kriget' && smed?.omr === 'hantverk' && ledare?.omr === 'skord'],
       [`den som stod kvar och föll i en räd (${stupad.orsak ?? 'lever'}) minns ${stupad.minns} i byn som försvarare, och som helgon hör hen till kriget (${stupad.h?.omr})`, stupad.dog && stupad.slogs && !stupad.vande && stupad.minns > 0 && stupad.h?.omr === 'kriget'],

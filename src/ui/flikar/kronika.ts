@@ -16,7 +16,8 @@ interface Rad { t: number; text: string; slag?: string; kind?: LogEntry['kind'];
 // var en person står med i en krönikerad: krönikan sparar bara texten, så personen hittas på namnet (bara i raderna som visas)
 const iText = (text: string, folk: Person[]) => folk.filter(p => namnI(text, p.name) >= 0).map(p => p.id);
 // symbolen som är vald: kat (en kategori), annars viktigt (bara krönikan) eller allt (krönikan och händelseloggen); forkl: symbolen vars förklaring visas
-export const val: { del: 'handelser' | 'skrifter' | 'fritid'; viktigt: boolean; ar?: number; kat?: string; forkl?: string; stad?: SkriftStadium; skrift?: string } = { del: 'handelser', viktigt: true }; // stad = stadiet i listan över skrifterna, skrift = raden som är öppen (steg 10.6.8) // (exporterat för scenarierna)
+interface Val { del: 'handelser' | 'skrifter' | 'fritid'; viktigt: boolean; ar?: number; kat?: string; forkl?: string; stad?: SkriftStadium; skrift?: string }
+export const val: Val = { del: 'handelser', viktigt: true }; // stad = stadiet i listan över skrifterna, skrift = raden som är öppen (steg 10.6.8) // (exporterat för scenarierna)
 function rader(): Rad[] {
   const krona: Rad[] = (s.hist?.kronika ?? []).map(([t, text, slag]) => ({ t, text, slag, viktig: true }))
     .filter(r => val.kat === undefined || kronikaKat(r.slag) === val.kat).sort((a, b) => a.t - b.t);
@@ -40,14 +41,14 @@ const DELAR = [{ id: 'handelser', tecken: '{sym_stjarna}', namn: 'Händelser' },
 const KAT_RAD = KRONIKA_KAT.filter(k => k.id !== 'skrift' && k.id !== 'fritid');
 // klockan i en rad ur händelseloggen: året står redan i rubriken (steg 11.1.35)
 const klocka = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-function symbolRad(aren: number[]) {
-  const i = val.ar === undefined ? -1 : aren.indexOf(val.ar);
+function symbolRad(aren: number[], vald: number | undefined) {
+  const i = vald === undefined ? -1 : aren.indexOf(vald);
   const aldre = i < 0 ? aren.at(-1) : aren[i - 1], nyare = i < 0 ? undefined : aren[i + 1];
   const pil = (dit: number | undefined, tecken: string, namn: string) => `<button type="button" data-kar="${dit ?? ''}" ${dit === undefined ? 'disabled' : ''} title="${namn}" aria-label="${namn}">${tecken}</button>`;
   const kat = KAT_RAD.map(k => `<button type="button" data-kkat="${k.id}" aria-pressed="${k.id === val.kat}" title="${k.namn}" aria-label="${k.namn}">${tecknet(k.ikon, k.tecken, Math.max(16, hasIcon(k.ikon) ? iconCanvas(k.ikon).width : 16))}</button>`).join(''); // en symbol som är större än 16 punkter (strid, steg 11.14.1) ritas i sin egen storlek
   const forkl = val.forkl ? FORKL[val.forkl] ?? KRONIKA_KAT.find(k => k.id === val.forkl)?.namn : undefined;
   return `<div class="pdelar kfilter" role="toolbar" aria-label="Visa">${knapp('data-kvis="viktigt"', val.viktigt && val.kat === undefined, 'sym_stjarna', '⭐', 'Bara det viktiga')}${kat}${knapp('data-kvis="allt"', !val.viktigt && val.kat === undefined, 'sym_skriftrulle', '📜', 'Allt')}</div>
-    <div class="kblad">${pil(aldre, tecknet('sym_pil_vanster', '◀', 12), 'Året före')}<button type="button" data-kar="alla" aria-pressed="${val.ar === undefined}" title="${val.ar === undefined ? 'Alla år' : 'Visa alla år'}">${val.ar === undefined ? 'Alla år' : `År ${val.ar}`}</button>${pil(nyare, tecknet('sym_pil_hoger', '▶', 12), 'Året efter')}</div>
+    <div class="kblad">${pil(aldre, tecknet('sym_pil_vanster', '◀', 12), 'Året före')}<button type="button" data-kar="alla" aria-pressed="${vald === undefined}" title="${vald === undefined ? 'Alla år' : 'Visa alla år'}">${vald === undefined ? 'Alla år' : `År ${vald}`}</button>${pil(nyare, tecknet('sym_pil_hoger', '▶', 12), 'Året efter')}</div>
     ${forkl ? `<p class="muted small kforkl">${esc(forkl)}</p>` : ''}`;
 }
 // Skrifter (steg 10.6.8): alla stenar, blad och böcker som finns i byn, nyast först, med stadiets symbol, kvalitetsmärket, titeln
@@ -65,6 +66,12 @@ function skriftHtml() {
   };
   return `${knappar}<h4 class="kar">Skrifter i byn</h4>${lista.length ? `<ul class="skriftlista">${lista.map(rad).join('')}</ul>` : '<p class="muted">Inga skrifter här än.</p>'}`;
 }
+// inget valt inne i delarna (ett val som saknas i det sparade är tomt)
+const TOM: Partial<Val> = { ar: undefined, kat: undefined, forkl: undefined, stad: undefined, skrift: undefined };
+// en länk till Krönikan (kronikaLank i hjalp.ts) väljer händelserna, kategorin och året som står på den
+export function valjLank(d: DOMStringMap) {
+  if (d.kkatLank !== undefined) Object.assign(val, { del: 'handelser', viktigt: false, kat: d.kkatLank || undefined, ar: d.karLank ? Number(d.karLank) : undefined });
+}
 export const kronika: Flik = {
   namn: 'Krönika',
   html() {
@@ -74,8 +81,9 @@ export const kronika: Flik = {
     if (val.del === 'fritid') { const f = fritidLista(); return rad + (f ? `<h4 class="kar">Framträdanden och matcher</h4>${f}` : '<p class="muted">Inga framträdanden eller matcher än.</p>'); }
     const alla = rader(), ar = (t: number) => kalender(s, t).ar;
     const aren = [...new Set(alla.map(r => ar(r.t)))].sort((a, b) => a - b);
-    if (val.ar !== undefined && !aren.includes(val.ar)) val.ar = aren.length ? aren.reduce((b, a) => Math.abs(a - val.ar!) < Math.abs(b - val.ar!) ? a : b) : undefined;
-    const iAret = val.ar === undefined ? alla : alla.filter(r => ar(r.t) === val.ar);
+    // ett år utan rader: det närmaste som har några visas, men valet är spelarens och ändras inte (bakåtknappen minns det, steg 16.3.330)
+    const valt = val.ar, vald = valt === undefined || !aren.length ? valt : aren.reduce((b, a) => Math.abs(a - valt) < Math.abs(b - valt) ? a : b);
+    const iAret = vald === undefined ? alla : alla.filter(r => ar(r.t) === vald);
     const visas = iAret.slice().reverse().slice(0, 300); // nyast först
     let html = '', forra: number | undefined;
     for (const r of visas) {
@@ -85,7 +93,7 @@ export const kronika: Flik = {
       // texten i ett eget element (steg 12.1.51), så att namnen står i meningen och inte i en egen kolumn i rutnätet
       html += `<li${cls ? ` class="${cls}"` : ''}><span class="when">${r.kind ? `${AGES[k.ai].toLowerCase()}, kl. ${klocka(r.t)}` : AGES[k.ai]}</span><span class="txt">${linkify({ t: r.t, text: r.text, kind: r.kind ?? 'world', ids: r.ids ?? iText(r.text, s.people), byte: r.byte, bnr: r.bnr, fram: r.fram, match: r.match })}</span></li>`;
     }
-    return rad + symbolRad(aren) + (html ? html + '</ol>' : '<p class="muted">Inget har hänt här än.</p>');
+    return rad + symbolRad(aren, vald) + (html ? html + '</ol>' : '<p class="muted">Inget har hänt här än.</p>');
   },
   klick(el) {
     const dl = el.closest<HTMLElement>('[data-kdel]');
@@ -106,4 +114,7 @@ export const kronika: Flik = {
     val.forkl = 'ar';
     return true;
   },
+  // förklaringen under raden hör till trycket och följer inte med
+  valNu: () => ({ ...val, forkl: undefined }),
+  valSatt(v) { Object.assign(val, TOM, v); },
 };

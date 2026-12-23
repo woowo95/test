@@ -1,9 +1,11 @@
 // Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type TS from 'typescript';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -19,6 +21,20 @@ import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
 import { medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran } from './hjalp';
+import { bakatMinne } from '../../ui/bakat';
+import { bortaBerattelse } from '../../ui/borta';
+import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
+import { grannar as grannarFlik } from '../../ui/flikar/grannar';
+import { tal as talFlik } from '../../ui/flikar/tal';
+import { teknik as teknikFlik } from '../../ui/flikar/teknik';
+import { person as personFlik } from '../../ui/flikar/person';
+import { sak as sakFlik, SAK_SLAG } from '../../ui/flikar/sak';
+import { VILDBILD, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
+import { DJUR_HALL, hasIcon, iconCanvas } from '../../ikoner';
+import { setByn, ui } from '../../ui/lage';
+import { LAG, hjalpKlick, lagstBehov, lagstTecken } from '../../ui/hjalp';
+import { tipHtml } from '../../ui/portrattip';
+import { symDelar } from '../../ui/symboler';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -7150,6 +7166,337 @@ SCENARIER.yrkesgrans = {
       [`i en by där alla fiskar nästan lika mycket får ingen något yrke (${visa(lika, 'Fiskare')}; ${[lika.ny, ...lika.andra].map(x => x ?? 'inget').join(', ')})`, lika.m[0]!.over > 1 && lika.m[0]!.snitt < SIM.SED.taggKvot && !lika.ny && !lika.andra.some(Boolean)],
       [`den vars mat ligger lite längre över gränsen än bryggningen kallas ${ny.ny ?? 'inget'}, men den som redan är Bryggare förblir ${har ?? 'inget'} (${visa(ny, 'Bryggare', 'Kock')})`, ny.ny === 'Kock' && har === 'Bryggare'],
       [`den som jagar 40 % och lagar mat 18 % kallas ${ensam ?? 'inget'}, men ${upptaget ?? 'inget'} när någon annan redan är Jägare`, ensam === 'Jägare' && upptaget === 'Kock'],
+    ];
+  },
+};
+
+SCENARIER.bakatval = {
+  text: 'Steg 16.3.330: bakåtknappen minns det man valt inne i en flik. Ett år och en kategori i Krönikan står kvar när man gått till Omvärlden, följt länken till bytena och gått bakåt två gånger, och detsamma gäller den valda tekniken och kartan i Byns tal. Ett år utan rader i kategorin ger inga steg av sig självt, och en ny flik följer med genom sin rad',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.createState(6, START); s.handlarNr = 1;
+    const nu = SIM.kalender(s, s.now).ar, D = SIM.DAY;
+    s.now += 3 * D;
+    const slag = (k: string) => Object.keys(SIM.KRONIKA_KAT.find(x => x.id === k)!.slag)[0]!;
+    SIM.kronikaVid(s, s.now - 3 * D, 'Ett barn föddes.', slag('liv')); SIM.kronikaVid(s, s.now - D, 'Ett barn till föddes.', slag('liv')); SIM.kronikaVid(s, s.now, 'En handlare kom.', slag('grannar'));
+    setByn(s);
+    const fore = { kron: { ...kronikaVal }, ui: { hoger: ui.hoger, omvDel: ui.omvDel } }, tekFore = teknikFlik.valNu!(), talFore = talFlik.valNu!();
+    Object.assign(ui, { hoger: undefined, tab: undefined, selected: undefined, omvDel: 'handlare' });
+    // en flik till med ett eget val, som panelen inte vet något om i förväg
+    let eget = 1;
+    const ny = { namn: 'Ny', html: () => '', valNu: () => eget, valSatt: (v: unknown) => { eget = v as number; } };
+    const flikar = { kronika: kronikaFlik, teknik: teknikFlik, tal: talFlik, grannar: grannarFlik, ny }, minne = bakatMinne(flikar);
+    // panelen ritas om vid varje tryck och ett par gånger i sekunden däremellan
+    const rita = () => { for (let i = 0; i < 3; i++) { minne.minns(); if (ui.hoger) flikar[ui.hoger as 'kronika'].html(); } };
+    // ett tryck på knappen med attributet i den öppna flikens sida, som panel.ts: en länk öppnar sin flik, annars tar fliken hand om det
+    const tryck = (attr: string) => {
+      const tagg = flikar[ui.hoger as 'kronika'].html().match(new RegExp(`<button[^>]*${attr}[^>]*>`))?.[0];
+      if (!tagg) return false;
+      const dataset: Record<string, string> = {};
+      for (const [, k, v] of tagg.matchAll(/data-([a-z-]+)="([^"]*)"/g)) dataset[k!.replace(/-(.)/g, (_, c: string) => c.toUpperCase())] = v!;
+      const el = { dataset, closest: (q: string) => q.split(',').some(x => tagg.includes(x.trim().slice(1, -1) + '=')) ? el : null } as unknown as HTMLElement;
+      if (dataset.visa) { valjLank(el.dataset); ui.hoger = dataset.visa as typeof ui.hoger; } else for (const f of Object.values(flikar)) if ((f as typeof kronikaFlik).klick?.(el)) break;
+      rita(); return true;
+    };
+    const oppna = (id: string) => { ui.hoger = id as typeof ui.hoger; rita(); };
+    const bakat = () => { const r = minne.tillbaka(); rita(); return r; };
+    const visar = () => `${ui.hoger} ${kronikaVal.del} ${kronikaVal.kat ?? '-'} ${kronikaVal.ar ?? 'alla'}`;
+    try {
+      Object.assign(kronikaVal, { del: 'handelser', viktigt: true, ar: undefined, kat: undefined, stad: undefined, skrift: undefined });
+      oppna('kronika');
+      const t1 = tryck('data-kkat="liv"') && tryck(`data-kar="${nu + 2}"`) && tryck(`data-kar="${nu}"`), valt = visar(), sida = kronikaFlik.html();
+      oppna('grannar');
+      const lank = tryck('data-kkat-lank="grannar"'), dar = visar();
+      bakat(); const ett = visar();
+      bakat(); const tva = visar(), samma = kronikaFlik.html().split('kblad')[1] === sida.split('kblad')[1]!.replace(/\s*<p class="muted small kforkl">.*?<\/p>/, '\n    ');
+      // ett år utan rader i kategorin (bytena står bara i det sista året): det närmaste visas, och sidan ger inga egna steg
+      tryck('data-kkat="grannar"'); const glest = kronikaFlik.html().includes(`>År ${nu + 3}</button>`);
+      for (let i = 0; i < 5; i++) rita();
+      bakat(); const tre = visar();
+      // tekniken: den valda, sedan en annan, sedan ingen
+      oppna('teknik');
+      const ids = [...teknikFlik.html().matchAll(/data-tek="([^"]+)"/g)].map(m => m[1]!), [a, b] = ids, vald = () => teknikFlik.html().match(/class="tnod[^"]* sel" data-tek="([^"]+)"/)?.[1];
+      if (vald()) tryck(`data-tek="${vald()}"`);
+      tryck(`data-tek="${a}"`); tryck(`data-tek="${b}"`); oppna('kronika'); oppna('teknik'); tryck(`data-tek="${b}"`);
+      const ingen = vald(), tek = [bakat() && vald(), bakat() && ui.hoger, bakat() && vald(), bakat() && vald(), bakat() && vald()];
+      // Byns tal: kartan
+      oppna('tal'); tryck('data-tvy="kartan"'); oppna('grannar'); oppna('tal'); tryck('data-tvy="grafer"');
+      const kartan = () => /data-tvy="kartan" aria-selected="true"/.test(talFlik.html()), graf = kartan();
+      bakat(); const karta = kartan(); bakat(); bakat(); const karta2 = kartan(); bakat(); const graf2 = kartan();
+      // en ny flik
+      oppna('ny'); eget = 2; rita(); bakat(); const nytt = eget;
+      return [
+        [`kategorin och året väljs (${valt})`, t1 && valt === `kronika handelser liv ${nu}`],
+        [`länken i Omvärlden öppnar bytena (${dar})`, lank && dar === 'kronika handelser grannar alla'],
+        [`ett steg bakåt är Omvärlden (${ett})`, ett.startsWith('grannar ')],
+        [`två steg bakåt är Krönikan med samma kategori och år (${tva}), och sidan visar samma rader`, tva === valt && samma],
+        [`ett år utan rader visar det närmaste, och ett steg bakåt räcker (${tre})`, glest && tre === valt],
+        [`tekniken: ${b} är vald igen, sedan Krönikan, ${b}, ${a} och ingen (${tek.map(x => x ?? 'ingen').join(', ')})`, !!a && !!b && ingen === undefined && tek[0] === b && tek[1] === 'kronika' && tek[2] === b && tek[3] === a && tek[4] === undefined],
+        ['kartan i Byns tal är vald igen, och före den graferna', !graf && karta && karta2 && !graf2],
+        [`en flik som anmäler sitt val följer med (${nytt})`, nytt === 1],
+      ];
+    } finally {
+      Object.assign(kronikaVal, { ar: undefined, kat: undefined, forkl: undefined }, fore.kron); Object.assign(ui, fore.ui); teknikFlik.valSatt!(tekFore); talFlik.valSatt!(talFore);
+      setByn(s);
+    }
+  },
+};
+
+SCENARIER.lagstbehov = {
+  text: 'Steg 16.3.332: porträttraden visar den som håller på att törsta ihjäl. Den som är farligt törstig men mätt, varm, frisk och glad får vätskans symbol, den som bara är lite törstig får ingen, och den som är både lite hungrig och farligt törstig får vätskans',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, farligt = SIM.TORST.farligt * 0.3, lite = (SIM.TORST.farligt + SIM.TORST.torstig) / 2;
+    const med = (torst: number, hunger = 1) => {
+      Object.assign(p, { torst, hunger, warm: 0.9, health: 1, rest: 1, social: 1, toa: 1, skador: [], sjuk: undefined, thoughts: [{ text: 'Gott humör', v: 0.3, until: s.now + HOUR }] });
+      return lagstBehov(p);
+    };
+    const nojd = med(1), torstig = med(farligt), ruta = tipHtml(p), litet = med(lite), hungrig = med(1, LAG.hunger * 0.9), bada = med(farligt, LAG.hunger * 0.9);
+    return [
+      ['den som inte saknar något får ingen symbol', nojd === undefined],
+      [`farligt törstig (${Math.round(farligt * 100)} % vätska) men mätt, varm, frisk och glad: ${torstig?.namn ?? 'ingen'} (${torstig?.ikon})`, torstig?.ikon === 'sym_droppe'],
+      ['symbolen är en bild i porträttraden', !!torstig && symDelar(lagstTecken(torstig)).some(x => typeof x !== 'string' && x.id === 'sym_droppe')],
+      ['rutan över porträttet säger det också', ruta.includes('Lägst just nu: mycket törstig')],
+      [`lite törstig (${Math.round(lite * 100)} %), så att hen går och dricker: ${litet?.namn ?? 'ingen'}`, lite < SIM.TORST.torstig && litet === undefined],
+      [`bara lite hungrig: ${hungrig?.namn ?? 'ingen'}`, hungrig?.ikon === 's_mat'],
+      [`både lite hungrig och farligt törstig: ${bada?.namn ?? 'ingen'}`, bada?.ikon === 'sym_droppe'],
+    ];
+  },
+};
+
+// slagen som skrivs i krönikan, lästa ur koden: varje anrop av kronika, kronikaVid och kronikaBer, med var det står. Ett slag som
+// väljs (a ? 'x' : 'y'), står i en rad i ett register (d.kronika) eller i en lista med rader följs dit; oklart: det som inte gick
+// att följa, så att ett nytt sätt att skriva inte smiter förbi
+function kronikansSlag(filer: [string, string][]) {
+  const ts = createRequire(import.meta.url)('typescript') as typeof TS;
+  const trad = filer.map(([namn, kod]) => ts.createSourceFile(namn, kod, ts.ScriptTarget.Latest, true));
+  const alla = (rot: TS.Node, f: (n: TS.Node) => void) => { const g = (n: TS.Node) => { f(n); ts.forEachChild(n, g); }; g(rot); };
+  const slag = new Map<string, string>(), oklart: string[] = [];
+  const falt = new Map<string, Set<string>>(); // fält i registren med en text som värde
+  for (const t of trad) alla(t, n => { if (ts.isPropertyAssignment(n) && ts.isStringLiteral(n.initializer)) { const k = n.name.getText(); falt.set(k, (falt.get(k) ?? new Set()).add(n.initializer.text)); } });
+  const arParam = (id: TS.Identifier) => { for (let n: TS.Node = id; n; n = n.parent) if (ts.isFunctionLike(n) && n.parameters.some(p => p.name.getText() === id.text)) return true; return false; };
+  const folj = (e: TS.Expression | undefined, var_: string, t: TS.SourceFile): void => {
+    if (!e) oklart.push(`${var_}: inget slag`);
+    else if (ts.isStringLiteral(e)) slag.set(e.text, var_);
+    else if (ts.isConditionalExpression(e)) { folj(e.whenTrue, var_, t); folj(e.whenFalse, var_, t); }
+    else if (ts.isBinaryExpression(e)) { folj(e.left, var_, t); folj(e.right, var_, t); }
+    else if (ts.isPropertyAccessExpression(e) && falt.has(e.name.text)) for (const x of falt.get(e.name.text)!) slag.set(x, var_);
+    else if (ts.isElementAccessExpression(e)) { // ett register i filen: SLAG[h.k]
+      let hittat = false;
+      alla(t, n => { if (ts.isVariableDeclaration(n) && n.name.getText() === e.expression.getText() && n.initializer && ts.isObjectLiteralExpression(n.initializer)) { hittat = true; for (const p of n.initializer.properties) if (ts.isPropertyAssignment(p)) folj(p.initializer, var_, t); } });
+      if (!hittat) oklart.push(`${var_}: ${e.getText()}`);
+    } else if (ts.isIdentifier(e)) {
+      if (arParam(e)) return; // skrivs vidare: anropen av den funktionen läses själva
+      let hittat = false; // rader som samlas i filen: [tid, text, slag]
+      alla(t, n => { if (ts.isArrayLiteralExpression(n) && n.elements.length === 3 && ts.isCallExpression(n.parent)) { hittat = true; folj(n.elements[2], var_, t); } });
+      if (!hittat) oklart.push(`${var_}: ${e.text}`);
+    } else oklart.push(`${var_}: ${e.getText()}`);
+  };
+  const SLAGARG: Record<string, number> = { kronika: 2, kronikaVid: 3, kronikaBer: 1 };
+  for (const t of trad) alla(t, n => {
+    if (!ts.isCallExpression(n) || !ts.isIdentifier(n.expression) || !(n.expression.text in SLAGARG)) return;
+    const var_ = `${t.fileName}:${t.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+    folj(n.arguments[SLAGARG[n.expression.text]!], var_, t);
+    if (n.expression.text === 'kronikaBer' && n.arguments[5]) folj(n.arguments[5], var_, t); // ett eget slag i stället för mallens
+  });
+  return { slag, oklart };
+}
+
+SCENARIER.kronikavikt = {
+  text: 'Steg 16.3.333: varje slag av rad i krönikan har sin vikt i KRONIKA_KAT. En by med en brand, en epidemi och tio byten strax över BYTE.stort får branden och epidemin i sammanfattningen, och ett byte med mycket högt värde kommer också med. Varje slag som skrivs i koden har en vikt',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.createState(6, START); rikBy(s); setByn(s);
+    const fran = (s.now += HOUR), [a, b] = vuxna(s) as [SIM.Person, SIM.Person], A = SIM.personPart(s, a), B = SIM.personPart(s, b);
+    const rader = () => s.hist!.kronika.filter(k => k[0] >= fran), hittar = (slag: string) => rader().filter(k => k[2] === slag);
+    // branden brinner ut och epidemin tar slut, som spelet skriver dem; bytena görs först, så att de inte vinner på att stå sist
+    const sma = Math.ceil(SIM.BYTE.stort * 1.1 / 2 / SIM.byteVarde([{ k: 'ved', n: 1 }]));
+    for (let i = 0; i < 10; i++) { s.now += SIM.MIN; SIM.byteKlart(s, A, B, [{ k: 'ved', n: sma }], [{ k: 'ved', n: sma }]); }
+    s.now += SIM.MIN; s.brand = { t: s.now, x: 5, y: 5, kalla: 'blixt', r: [], ut: Array.from({ length: SIM.BRAND.stor + 5 }, (_, i) => i), n: SIM.BRAND.stor + 5, trad: 3, vagg: 0, saker: 0, skadade: 0, slackt: 0 };
+    SIM.brandSteg(s, 1);
+    s.now += SIM.MIN; for (const p of living(s)) p.sjuk = undefined;
+    s.epidemi = { k: 'magsjuka', ids: [a.id, -1, -2, -3], skriven: 1 }; SIM.smittaTimme(s);
+    const borta = () => bortaBerattelse(s, { fran, fodda: 0, doda: 0 } as SIM.Borta).join('\n').toLowerCase(), utan = borta();
+    s.now += SIM.MIN; SIM.byteKlart(s, A, B, [{ k: 'hus', n: 1, hus: 1, varde: 200 }], [{ k: 'silver', n: 200 }]);
+    const med = borta(), byten = hittar('k_handel'), dyrt = byten.pop(), brand = hittar('k_brand')[0], epi = hittar('k_epidemi')[0];
+    const syns = (text: string, rad?: NonNullable<SIM.State['hist']>['kronika'][number]) => !!rad && text.includes(rad[1].toLowerCase());
+    const smaSyns = byten.filter(r => syns(med, r)).length;
+    // vikterna steget säger
+    const vill: Record<string, number> = { k_brand: 6, k_tornado: 6, k_flod: 6, k_epidemi: 6, sjukdom: 6, motgang: 6, strid: 5, anfall: 5, utflytt: 3, utbrytning: 3, flytt: 3, tro: 4, k_tro: 4, k_dog: 10, k_uppfann: 2 };
+    const fel = Object.entries(vill).filter(([k, v]) => SIM.kronikaVikt(k) !== v).map(([k]) => k);
+    // varje slag i koden
+    const mapp = new URL('../../sim/', import.meta.url), filer = readdirSync(mapp).filter(f => f.endsWith('.ts')).map((f): [string, string] => [f, readFileSync(new URL(f, mapp), 'utf8')]);
+    const vikter = new Map(SIM.KRONIKA_KAT.flatMap(k => Object.entries(k.slag))), utanVikt = (f: [string, string][]) => { const r = kronikansSlag(f); return { n: r.slag.size, saknas: [...r.slag].filter(([k]) => !(vikter.get(k)! > 0)).map(([k, v]) => `${k} (${v})`), oklart: r.oklart }; };
+    const kod = utanVikt(filer), prov = utanVikt([['prov.ts', "kronika(s, 'En rad.', x ? 'tro' : 'paahittat'); kronikaBer(s, 'k_paahittad', 1, {}); kronika(s, 'Utan slag.'); kronika(s, 'x', gissa());"]]);
+    return [
+      [`tio byten strax över BYTE.stort ger tio rader med sin egen vikt efter värdet (${byten.length}, vikt ${byten[0]?.[3]})`, byten.length === 10 && byten.every(r => r[3]! > 1 && r[3]! < 2)],
+      [`branden står i sammanfattningen (${brand?.[1]})`, syns(utan, brand) && syns(med, brand)],
+      [`epidemin står i sammanfattningen (${epi?.[1]})`, syns(utan, epi) && syns(med, epi)],
+      [`det mycket dyra bytet kommer också med (vikt ${dyrt?.[3]}), de tio andra inte (${smaSyns})`, syns(med, dyrt) && smaSyns === 0],
+      [`motgångarna väger 6, striderna 5, tron 4 och flyttarna 3, och de som hade en vikt har kvar den${fel.length ? ` (fel: ${fel.join(', ')})` : ''}`, !fel.length],
+      [`varje slag som skrivs i koden har en vikt (${kod.n} slag${kod.saknas.length ? `, saknas: ${kod.saknas.join(', ')}` : ''}${kod.oklart.length ? `, oklart: ${kod.oklart.join(', ')}` : ''})`, kod.n > 50 && !kod.saknas.length && !kod.oklart.length],
+      [`kontrollen larmar för ett slag utan vikt och en rad utan slag (${[...prov.saknas, ...prov.oklart].join(', ')})`, prov.saknas.length === 2 && prov.oklart.length === 2],
+    ];
+  },
+};
+
+SCENARIER.tidhandel = {
+  text: 'Steg 16.3.334: all handel räknas i skivan Handel i tårtan över personens tid. En person med tid i vart och ett av handelns åtta arbeten får allt i Handel och inget i Umgås, den som bara samtalar får Umgås, och den som gör båda får båda',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, fore = { selected: ui.selected, del: ui.personDel, tid: ui.personFall['tid'] };
+    const HANDEL: SIM.Act[] = ['handla', 'koa', 'bytHos', 'marknad', 'koaDisk', 'betjana', 'stallaFram', 'gastMarknad'];
+    // skivorna som panelen visar dem: namnet och procenten i listan bredvid tårtan
+    const tarta = (acts: SIM.Act[]) => {
+      p.habit = {}; for (const a of acts) SIM.addHabit(p, a, 1, 3);
+      return Object.fromEntries([...personFlik.html().matchAll(/<span class="namn">([^<]*)<\/span><span class="pc">(\d+) %<\/span>/g)].map(m => [m[1]!, +m[2]!]));
+    };
+    const txt = (t: Record<string, number>) => Object.entries(t).map(([k, v]) => `${k} ${v} %`).join(', ') || 'tom', bara = (t: Record<string, number>, namn: string) => t[namn] === 100 && Object.keys(t).length === 1;
+    try {
+      ui.selected = p.id; ui.personDel = 'behov'; ui.personFall['tid'] = true;
+      const alla = tarta(HANDEL), var_ = HANDEL.map(a => [a, tarta([a])] as const), fel = var_.filter(([, t]) => !bara(t, 'Handel')), filt = tarta(['gastHandla']), prat = tarta(['samtal']), bada = tarta(['handla', 'samtal']);
+      return [
+        [`tid i alla åtta arbetena: ${txt(alla)}`, bara(alla, 'Handel')],
+        [`vart och ett för sig ger bara Handel${fel.length ? ` (fel: ${fel.map(([a, t]) => `${a} ${txt(t)}`).join('; ')})` : ''}`, !fel.length],
+        [`handlaren vid sin egen filt handlar också: ${txt(filt)}`, bara(filt, 'Handel')],
+        [`den som bara samtalar: ${txt(prat)}`, bara(prat, 'Umgås')],
+        [`lika mycket handel som samtal: ${txt(bada)}`, bada['Handel'] === 50 && bada['Umgås'] === 50],
+        ['samtalet i handeln är kvar: slaget är prata för alla utom den som ställer fram varor', HANDEL.every(a => SIM.ACTS[a].slag === (a === 'stallaFram' ? 'hantverk' : 'prata'))],
+      ];
+    } finally {
+      ui.selected = fore.selected; ui.personDel = fore.del; ui.personFall['tid'] = fore.tid as boolean;
+    }
+  },
+};
+
+SCENARIER.rutfraga = {
+  text: 'Steg 16.3.335: rutorna för det på kartan har en ?-knapp. Varje rad i SAK_SLAG har en text på en eller två meningar, knappen står i huvudet, ett tryck på den visar texten och ett till döljer den. En vanlig sak, ett slag i förrådet och en ruta vars sak är borta har ingen knapp',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, g = SIM.groundOf(s), fore = ui.sak, W = SIM.W;
+    const x = Math.floor(p.x), y = Math.floor(p.y), i = y * W + x, t = s.now;
+    const trad = g.trees.findIndex((_, j) => !!SIM.stadium(g, j)), busk = trad + 1, tom = g.trees.findIndex((_, j) => j !== i && j !== busk && !SIM.stadium(g, j)); // tom: en ruta (och ett id) där inget finns
+    g.buske![busk] = SIM.BUSKE + SIM.VANLIG;
+    // en av varje slag på kartan: det som står efter kolonet i ui.sak
+    const NYCKEL: Record<string, () => string | number> = {
+      f: () => ((s.flackar ??= []).push({ k: 'toa', i, n: 1, t, av: p.id }), i),
+      u: () => (SIM.nyStubbe(s, x, y, 10), i),
+      H: () => ((s.hagar ??= []).push({ id: 1, x, y, w: 6, h: 5 }), 1),
+      q: () => SIM.nyKvarleva(s, 'del', p, `${p.name}s arm`).id,
+      R: () => ((s.runstenar ??= []).push({ id: 1, x, y, t, slag: 'minne', av: { id: p.id, namn: p.name }, om: { id: p.id, namn: p.name }, text: 'Minns', runor: 'ᛘ' }), 1),
+      g: () => ((s.gravar ??= []).push({ x, y, t, vem: p.id, namn: p.name, stil: 'jord' }), i),
+      h: () => ((s.heliga ??= []).push({ x, y, k: 'sten', tro: 1, t, om: 'där elden tändes' }), i),
+      r: () => trad,
+      b: () => busk,
+      a: () => ((s.uppsatta ??= []).push({ x, y, c: 0.7 }), i),
+      v: () => ((s.stockar ??= []).push({ id: 1, x: x + 0.5, y: y + 0.5, ved: 8, grenar: 3 }), 1),
+    };
+    const knappar = (h: string) => [...h.matchAll(/class="hjalp" data-hjalp="([^"]+)"/g)].map(m => m[1]!);
+    const tryck = (id: string) => hjalpKlick({ closest: () => ({ dataset: { hjalp: id } }) } as unknown as HTMLElement);
+    const visa = (nyckel: string) => { ui.sak = nyckel; return sakFlik.html(); };
+    try {
+      const slag = Object.keys(SAK_SLAG), utanText: string[] = [], utanKnapp: string[] = [], fel: string[] = [], kvar: string[] = [], borta: string[] = [];
+      for (const k of slag) {
+        const text = SAK_SLAG[k]!.fraga, meningar = text.match(/[.!?](?= |$)/g)?.length ?? 0;
+        if (meningar < 1 || meningar > 2) utanText.push(k);
+        const nyckel = `${k}:${NYCKEL[k]?.() ?? -1}`, h = visa(nyckel), huvud = h.match(/<div class="phead">.*?<\/button><\/div>/s)?.[0] ?? '', ids = knappar(huvud);
+        if (ids.length !== 1 || knappar(h).length !== 1) { utanKnapp.push(k); continue; }
+        const fore = h.includes(text); tryck(ids[0]!);
+        if (fore || !visa(nyckel).includes(text)) fel.push(k);
+        tryck(ids[0]!);
+        if (visa(nyckel) !== h) kvar.push(k);
+        if (knappar(visa(`${k}:${tom}`)).length) borta.push(k);
+      }
+      const yxa = SIM.newTing(s, 'yxa', 0, p.id); yxa.hos = p.id;
+      const sak = visa(`t:${yxa.id}`), forrad = visa('k:ved'), list = (l: string[]) => l.length ? ` (fel: ${l.join(', ')})` : '';
+      return [
+        [`alla elva slag på kartan finns och går att visa: ${slag.join(' ')}`, slag.length === 11 && slag.every(k => k in NYCKEL)],
+        [`varje slag har en text på en eller två meningar${list(utanText)}`, !utanText.length],
+        [`varje ruta har en ?-knapp, i huvudet${list(utanKnapp)}`, !utanKnapp.length],
+        [`texten är dold först, och ett tryck på knappen visar den${list(fel)}`, !fel.length],
+        [`ett tryck till döljer den${list(kvar)}`, !kvar.length],
+        [`är saken borta finns ingen knapp${list(borta)}`, !borta.length],
+        ['en vanlig sak och ett slag i förrådet har en ruta utan ?-knapp', sak.includes('phead') && forrad.includes('phead') && !knappar(sak).length && !knappar(forrad).length],
+      ];
+    } finally { ui.sak = fore; }
+  },
+};
+
+SCENARIER.hagmattnad = {
+  text: 'Steg 16.3.336: djuren i hagens ruta visar mättnad, där högt är bra, med samma tal som i djurets egen ruta. Ett djur som letar mat själv har inget tal i någon av dem',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, x = Math.floor(p.x), y = Math.floor(p.y), fore = ui.sak;
+    (s.hagar ??= []).push({ id: 1, x, y, w: 6, h: 5 });
+    const nytt = (art: SIM.TamArtId, hunger: number) => { const d = SIM.nyttTamdjur(s, art, x, y, p.id, s.now - 2 * SIM.DAY); d.hage = 1; d.hunger = hunger; return d; };
+    const djuren = [nytt('far', 0.3), nytt('far', 0), nytt('get', 1)], hona = nytt('hona', 0);
+    // djurets rad i hagens ruta, och mättnaden i raden i dess egen ruta (undefined: ingen rad).
+    // Djurets ruta har en bild från kartan och går inte att köra utan webbläsare, så raden körs, och källan visar att rutan använder den
+    const text = (h: string) => h.replace(/<[^>]*>/g, ' ');
+    try {
+      ui.sak = 'H:1';
+      const ruta = sakFlik.html(), rader = (ruta.match(/<dt>Djuren<\/dt><dd class="rader">(.*?)<\/dd>/s)?.[1] ?? '').split('<br>').map(text);
+      const iHagen = (i: number) => rader[i]?.match(/mättnad (\d+ %)/)?.[1];
+      const egen = (d: SIM.Tamdjur) => tamMattnadRad(d).match(/<dt[^>]*>Mättnad<\/dt><dd[^>]*>.*?<span>(\d+ %)<\/span><\/dd>/s)?.[1];
+      const par = djuren.map((d, i) => [iHagen(i), egen(d)] as const);
+      const kalla = readFileSync(new URL('../../ui/flikar/djur.ts', import.meta.url), 'utf8'), tam = kalla.slice(kalla.indexOf('function tamHtml'), kalla.indexOf('function egRader'));
+      return [
+        [`fåret med hungern 0,3: ${par[0]![0]} i hagens ruta och ${par[0]![1]} i sin egen`, par[0]!.every(v => v === '70 %')],
+        [`det mätta djuret har 100 % och det som svälter 0 % på båda ställena: ${par[1]!.join(' och ')}, ${par[2]!.join(' och ')}`, par[1]!.every(v => v === '100 %') && par[2]!.every(v => v === '0 %')],
+        [`hönan, som letar mat själv, står i hagens ruta utan tal: ${rader[3]?.trim()}`, rader.length === 4 && !/%|mättnad/i.test(rader[3]!)],
+        ['hönans egen ruta har ingen mättnad heller', tamMattnadRad(hona) === ''],
+        ['djurets egen ruta visar den raden och räknar inget eget tal ur hungern', tam.includes('${tamMattnadRad(d)}') && !tam.includes('d.hunger')],
+        ['ordet hunger finns inte i hagens ruta', ruta.includes('phead') && !/hunger/i.test(ruta)],
+      ];
+    } finally { ui.sak = fore; }
+  },
+};
+
+SCENARIER.levandekort = {
+  text: 'Steg 16.3.337: kortet för varje vild art i spelet visar det levande djuret, samma bild som kartan från sidan, och aldrig bilden av den fällda. Fågeln har platsens utseende (orre, ripa eller skogsduva), och haren är vit i istiden',
+  kor: () => {
+    utanWebblasare();
+    const nuFore = ui.nu;
+    // de vilda djuren som simuleringen själv har på kartan, år efter år i några byar, tills varje art och utseende har setts
+    const sedda = new Map<string, { s: SIM.State; t: number; d: SIM.Djur }>(), slag = (s: SIM.State, t: number, d: SIM.Djur) => d.art === 'fagel' ? `fagel ${d.u}` : d.art === 'kanin' && SIM.iIstiden(SIM.ageIndex(s, t)) ? 'kanin vit' : d.art;
+    const alla = [...Object.keys(VILDBILD).filter(a => a !== 'fagel'), 'fagel 0', 'fagel 1', 'fagel 2', 'kanin vit'];
+    for (let fro = 1; fro <= 8 && alla.some(k => !sedda.has(k)); fro++) {
+      const s = SIM.createState(fro, START), b = vuxna(s)[0]!;
+      s.vargar = [{ id: 1, vargar: [7001], x: b.x, y: b.y, mx: b.x, my: b.y, gar: 0, hunger: 0, gor: 'stryker' } as SIM.Vargflock];
+      for (let n = 0; n < 30 && alla.some(k => !sedda.has(k)); n++) {
+        const t = START + n * 24 * HOUR;
+        for (const d of [...SIM.djurOf(s, t), ...SIM.flockdjurOf(s, t), ...SIM.faglarOf(s, t), ...SIM.bjornarOf(s, t), ...SIM.vargarOf(s)]) if (!sedda.has(slag(s, t, d))) sedda.set(slag(s, t, d), { s, t, d });
+      }
+    }
+    // utan webbläsare har canvasen inga punkter: varje bild svarar i stället med sitt namn, så att porträttet säger vilken det visar
+    const FALLDA = ['kanin', 'kanin_dod', 'varg', 'radjur', 'vildsvin', 'fagel', 'bjorn', 'bjornunge', 'kb_radjur', 'kb_fagel', 'kb_fagel_orre', 'kb_fagel_duva'].filter(hasIcon);
+    const markta: [HTMLCanvasElement, HTMLCanvasElement['toDataURL']][] = [];
+    const mark = (k: string) => { const c = iconCanvas(k); markta.push([c, c.toDataURL]); c.toDataURL = () => `data:${k}`; };
+    const kort = new Map<string, string>(), karta = new Map<string, string>(), saknas: string[] = [];
+    try {
+      for (const k of FALLDA) mark(k);
+      for (const [namn, { s, t, d }] of sedda) {
+        setByn(s); ui.nu = t;
+        const istid = SIM.iIstiden(SIM.ageIndex(s, t));
+        for (const h of DJUR_HALL) if (!hasIcon(VILDBILD[d.art](d, h, istid))) saknas.push(`${namn} ${h}`);
+        const k = VILDBILD[d.art](d, 'sida', istid);
+        mark(k); karta.set(namn, k);
+        kort.set(namn, vildPortratt(d).match(/src="data:([^"]*)"/)?.[1] ?? '');
+      }
+    } finally { ui.nu = nuFore; for (const [c, f] of markta.reverse()) c.toDataURL = f; }
+    const fel = (l: string[]) => l.length ? ` (fel: ${l.join(', ')})` : '', namnen = [...sedda.keys()];
+    const olika = namnen.filter(k => !kort.get(k) || kort.get(k) !== karta.get(k)), fallda = namnen.filter(k => FALLDA.includes(kort.get(k)!)), ej = alla.filter(k => !sedda.has(k));
+    // kartan och kortets ruta ritas med PixiJS och går inte att köra här: källan visar att båda frågar samma funktion
+    const kalla = (f: string) => readFileSync(new URL(`../../ui/${f}`, import.meta.url), 'utf8'), vaxter = kalla('vaxter.ts'), rita = vaxter.slice(vaxter.indexOf('function ritaDjur'), vaxter.indexOf('const lador')), flik = kalla('flikar/djur.ts'), vild = flik.slice(flik.indexOf('function djurHtml'));
+    return [
+      [`varje vild art har setts på kartan, fågeln i alla tre utseendena och haren i vinterpäls: ${namnen.join(', ')}${fel(ej)}`, !ej.length && namnen.every(k => alla.includes(k))],
+      [`varje art har en bild från alla fyra hållen${fel(saknas)}`, !saknas.length],
+      [`kortet visar samma bild som kartan från sidan${fel(olika)}`, !olika.length],
+      [`kortet visar aldrig den fällda${fel(fallda)}`, !fallda.length],
+      [`orren, ripan och skogsduvan har var sin bild: ${[0, 1, 2].map(u => kort.get(`fagel ${u}`)).join(', ')}`, [0, 1, 2].every(u => kort.get(`fagel ${u}`) === `djur_fagel_${u}_${u}_sida`)],
+      [`haren är vit på kortet i istiden: ${kort.get('kanin vit')}`, /_vit_sida$/.test(kort.get('kanin vit') ?? '')],
+      ['kartan ritar djuren med vildBild och väljer ingen egen bild per art', rita.includes('vildBild({ art, id, u }, h)') && !/djurBild|fagelBild/.test(vaxter)],
+      ['djurets kort visar det porträttet och har ingen egen lista över arter', vild.includes('${vildPortratt(d)}') && !/iconImg\(d\.art|djurBild/.test(vild)],
     ];
   },
 };

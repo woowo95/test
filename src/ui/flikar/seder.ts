@@ -12,7 +12,7 @@ export const seder: Flik = {
     const sd = s.seder, dragen = sedRader();
     const voices = roster(s).slice(0, 5); // med ledarens extra vikt (steg 4.5.4.10)
     return `<div class="tekhead">${hjalpKnapp('seder', 'Vad är seder?')}</div>
-    ${hjalpText('seder', '<p class="muted">Byns seder är vad invånarna tillsammans tycker är viktigt. Var och en drar dem efter sin personlighet och det hen varit med om. Äldre och karismatiska röster väger tyngst. Sederna påverkar vad var och en väljer att göra.</p><p class="muted small">Under vågen står det som drar seden: invånarnas läggning och det de varit med om, med pilar åt det håll det drar (fler pilar drar mer) och hur många som minns det. Tryck på en sed för hela listan och vad seden gör.</p>')}
+    ${hjalpText('seder', '<p class="muted">Byns seder är vad invånarna tillsammans tycker är viktigt. Var och en drar dem efter sin personlighet och det hen varit med om. Äldre och karismatiska röster väger tyngst. Sederna påverkar vad var och en väljer att göra.</p><p class="muted small">Under vågen står det som drar seden: invånarnas läggning och det de varit med om, med pilar åt det håll det drar (fler pilar drar mer), och ett tal för hur starkt det drar, av 100. Tryck på en sed för hela listan, hur många som minns det och vad seden gör.</p>')}
     <ul class="seder">${SED_LIST.filter(k => sedOppen(s, k) && !MAKT_SEDER.includes(k)).map(k => `<li ${sedKlick(k)}>${sedVag(sd.v[k], SEDER[k].neg, SEDER[k].pos)}${sedFormat(k, dragen)}${sedLista(k, dragen)}</li>`).join('')}${SED_LIST.filter(k => !sedOppen(s, k) && !MAKT_SEDER.includes(k)).map(k => lastSed(`${SEDER[k].neg} – ${SEDER[k].pos}`)).join('')}</ul>
     <h3>Störst inflytande</h3>${voices.length ? `<ul class="rels">${voices.map(x => `<li>${pLink(x.p)}<span>${esc(yrkeNamn(s, x.p) ?? '')}</span><span class="muted">${Math.floor(ageOf(x.p, s.now))} år</span><span title="Andel av inflytandet över byns seder">${Math.round(x.andel * 100)} %</span></li>`).join('')}</ul>` : '<p class="muted">–</p>'}
 `;
@@ -32,7 +32,7 @@ export function sedVag(v: number, neg = '', pos = '') {
 export const sedBar = (v: number) => mittStapel(v);
 
 // det som format seden k (steg 9.2.5): de upplevelser invånarna minns som drar den, under vågen. Symbolen, en till tre pilar åt
-// det håll den drar (fler drar mer) och hur många som minns; texten när musen är över. Symbolen står i UPPLEVELSER (fältet ikon, steg 16.1.20)
+// det håll den drar (fler drar mer) och styrkan av 100; texten, med hur många som minns, när musen är över. Symbolen står i UPPLEVELSER (fältet ikon, steg 16.1.20)
 // raden är en upplevelse eller minnet av en död (steg 10.4.9)
 // invånarnas läggning (steg 11.1.11) är en rad som upplevelserna: personligheten, och föräldraskapet där det räknas
 // det som nyss hänt i byn (nyss, steg 16.3.324) är också en rad: följderna som ännu drar i var och en
