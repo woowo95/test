@@ -1,7 +1,7 @@
 // hur figuren står i bilden (steg 10.2.55): sitter, går eller står. Ingen ritning här, så att testet (scenariot stalle) kan
 // gå igenom en by med samma regler som bilden. Sittanimationen visas bara på en sittplats (en stubbe eller stol vid ett bord,
 // stationRutor i stationer.ts) eller på stolen vid en bänk, och gåanimationen bara när figuren flyttat sig sedan förra bilden
-import { ACTS, STATION, arbetsDel, blocked, forflyttar, isKlar, kroppFart, lekGang, sittAt, sparPlats, sparUppgift, stationAt, stationDef, stationerOf, storlekAv, tillbehorTacker, vidStation, type Person, type State, type Station } from '../sim';
+import { ACTS, STATION, W, arbetsDel, blocked, forflyttar, harStaket, isKlar, kroppFart, lekGang, sittAt, sparPlats, sparUppgift, stationAt, stationDef, stationerOf, storlekAv, tillbehorTacker, vidStation, type Person, type State, type Station } from '../sim';
 
 // handlingarna man gör sittande när det finns en plats att sitta på (fältet sitta i ACTS); annars står man
 export const sittande = (gor: string) => !!(ACTS as Record<string, { sitta?: true }>)[gor]?.sitta;
@@ -27,7 +27,7 @@ export function vidArbetet(s: State, gor: string | undefined, x: number, y: numb
   let forsta: { x: number; y: number; rikt: Riktning } | undefined;
   for (const [dx, dy, rikt] of SIDOR) {
     const nx = rx + dx, ny = ry + dy;
-    if (blocked(s, nx + 0.5, ny + 0.5) || stationAt(s, nx + 0.5, ny + 0.5)) continue;
+    if (blocked(s, nx + 0.5, ny + 0.5) || stationAt(s, nx + 0.5, ny + 0.5) || harStaket(s, ny * W + nx)) continue; // inte i vattnet, en vägg, en station eller staketet (djuret vid hagens kant)
     const v = { x: nx + 0.5, y: ny + 0.5, rikt };
     forsta ??= v;
     if (!samRuta?.has(ny * 4096 + nx)) { samRuta?.add(ny * 4096 + nx); return v; }

@@ -7152,10 +7152,10 @@ SCENARIER.arbetsrorelse = {
   },
 };
 
-// Steg 16.3.388: den som klipper, mjölkar eller slaktar ett djur ritas på en ruta intill djuret och vänd mot det. Valet görs av
-// raderna i ARBETEN och uppgiften av byn själv (chooseTask), så att platsen är den bilden får
+// Steg 16.3.388: den som klipper, mjölkar eller slaktar ett djur ritas på en ruta intill djuret och vänd mot det. Platsen
+// kommer ur raderna i ARBETEN, så att den är den bilden får
 SCENARIER.viddjuret = {
-  text: 'Den som arbetar med ett djur står bredvid det (16.3.388): i en by med ett får som klipps, en get som mjölkas och ett djur som slaktas i en hage ger vidArbetet, som bilden frågar, en ruta intill djurets ruta, aldrig samma, och riktningen pekar mot djuret. Det gäller också när rutan söder om djuret är blockerad och när två arbetar med samma djur.',
+  text: 'Den som arbetar med ett djur står bredvid det (16.3.388): i en by med ett får som klipps, en get som mjölkas och ett djur som slaktas i en hage ger vidArbetet, som bilden frågar, en ruta intill djurets ruta, aldrig samma, och riktningen pekar mot djuret. Det gäller också när rutan söder om djuret är blockerad eller har hagens staket och när flera arbetar med samma djur.',
   kor: () => {
     // en by med en hage och ett djur av arten i den, som p kan arbeta med på sätt a
     const by = (a: SIM.Act, art: SIM.TamArtId, dygn: number) => {
@@ -7187,6 +7187,9 @@ SCENARIER.viddjuret = {
       s.stationer!.push({ id: 9902, k: 'slaktbank', x: Math.floor(d.x), y: Math.floor(d.y) + 1, kvar: 0 }); SIM.touch(s);
       const om = vidArbetet(s, a, q.x, q.y);
       ut.push([`är rutan söder om djuret upptagen står hen på en annan (${om?.rikt ?? '–'})`, !!om && !!mot(om, d) && om.rikt !== 'bak']);
+      // vid hagens södra kant är rutan söder om djuret staketet: ingen ritas i det
+      const kant = { x: d.x, y: s.hagar![0].y + s.hagar![0].h - 0.5 }, vk = vidArbetet(s, a, kant.x, kant.y);
+      ut.push([`vid hagens kant står hen inte i staketet (${vk?.rikt ?? '–'})`, !!vk && !!mot(vk, kant) && SIM.harStaket(s, Math.floor(kant.x) + (Math.floor(kant.y) + 1) * SIM.W) && !SIM.harStaket(s, Math.floor(vk.x) + Math.floor(vk.y) * SIM.W)]);
     }
     return ut;
   },
