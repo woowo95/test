@@ -6955,7 +6955,9 @@ SCENARIER.krukstorlek = {
       const s = SIM.createState(1, START), p = vuxna(s)[0]!; klockan(s, 10); setFood(s, 60); SIM.setAmount(s, 'ved', 300); tandEld(s, 40);
       for (const q of living(s)) q.tek = {};
       p.tek = tek; s.ting = SIM.tingOf(s).filter(t => !krukaAv(t.k));
-      return { s, p, k: krukor.map(k => tom(s, k)) };
+      const k = krukor.map(k => tom(s, k));
+      if (tek.kruka) { medVatska(s, p, S, 'kokt', 10); medVatska(s, p, 'vattensack', 'vatten', 10); } // byn har kokt vatten och vatten i egna kärl, så att krukorna är lediga till det som prövas
+      return { s, p, k };
     };
     // byn lever tills någon gjort vätskan v (högst tim timmar): krukan den står i
     const gor = (b: ReturnType<typeof by>, v: SIM.VatskaId, tim: number, varje: (s: SIM.State) => void = () => {}) => {
@@ -6964,7 +6966,7 @@ SCENARIER.krukstorlek = {
       return i;
     };
     const te = (krukor: string[], fullLiten = false) => {
-      const b = by({ kruka: 1, orte: 1 }, krukor); SIM.setAmount(b.s, 'rolleka', 6); medVatska(b.s, b.p, 'vattensack', 'vatten', 10);
+      const b = by({ kruka: 1, orte: 1 }, krukor); SIM.setAmount(b.s, 'rolleka', 6);
       if (fullLiten) medVatska(b.s, b.p, L, 'tjara', 2);
       return gor(b, 'te', 12)?.k;
     };
