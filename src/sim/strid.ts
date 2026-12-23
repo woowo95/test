@@ -627,7 +627,7 @@ function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | und
   const r = Math.max(rack * 0.9, Math.min(STRID.kropp, rack)), v = 2 * Math.PI / PLATSER, i0 = Math.round(Math.atan2(k.y - m.y, k.x - m.x) / v);
   if (d <= rack) { if (k.platsV?.m === m.id) k.platsV = { m: m.id, i: (i0 + PLATSER) % PLATSER, x: m.x, y: m.y }; return k; } // platsen hen står på är nu hens
   const ute = (x: number, y: number) => x < KANT || y < KANT || x > st.w - KANT || y > st.h - KANT || iVagg(st, x, y);
-  const andra = st.kampar.filter(o => o !== k && o !== m && (iStrid(o) || o.sida === k.sida && o.lage === 'nere' && k.raddar !== o.id) && Math.hypot(o.x - m.x, o.y - m.y) < r + STRID.van); // också vännen som ligger, för över hen går man inte (fri)
+  const andra = st.kampar.filter(o => o !== k && o !== m && (iStrid(o) || liggerIVagen(k, o)) && Math.hypot(o.x - m.x, o.y - m.y) < r + STRID.van); // också vännen som ligger, för över hen går man inte (fri)
   const tar = (o: Kampe, x: number, y: number) => Math.hypot(o.x - x, o.y - y) < (o.sida === k.sida ? STRID.van : STRID.kropp);
   const upptagen = (x: number, y: number) => andra.some(o => tar(o, x, y)), framme = (o: Kampe) => o.sida === k.sida && (o.lage === 'nere' || o.mal === m.id && dist(o, m) <= VAP[o.vapen].rack);
   const vid = (i: number) => ({ x: m.x + Math.cos(i * v) * r, y: m.y + Math.sin(i * v) * r }), pv = k.platsV;
@@ -646,6 +646,11 @@ function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | und
     if (ny && andra.some(o => framme(o) && tar(o, x, y) && !tar(o, h0.x, h0.y))) { stangt[h] = true; continue; } // och den som väntat går inte förbi ännu en som slåss: då väntar hen
     if (upptagen(x, y)) continue;
     bast = { x, y, i };
+  }
+  // en vän som fallit blir liggande: tar hen platserna på den här sidan går k till den närmaste på andra sidan väggen, om det finns en väg dit (steg 16.3.477)
+  if (!bast && andra.some(o => o.lage === 'nere')) for (let n = 1; n < PLATSER && !bast; n++) {
+    const i = (i0 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) + 2 * PLATSER) % PLATSER, { x, y } = vid(i);
+    if (!ute(x, y) && !upptagen(x, y) && sikt(st, x, y, m.x, m.y) && vagRunt(st, k, x, y, ivagen(st, k, x, y), allaIVagen(st, k, x, y))) bast = { x, y, i };
   }
   if (bast && k.mal === m.id) k.platsV = { m: m.id, i: bast.i, x: m.x, y: m.y };
   return bast;
@@ -686,7 +691,7 @@ function valjMal(st: Strid, k: Kampe) {
   let ejNar: Set<number> | undefined;
   for (;;) {
     const m = valjBland(st, k, ejNar);
-    if (!m || nas(st, k, m)) return m;
+    if (!m || nas(st, k, m, k)) return m;
     (ejNar ??= new Set()).add(m.id);
   }
 }
@@ -723,6 +728,11 @@ const iVagg = (st: Strid, x: number, y: number) => varld ? varld.vagg(x, y) : !!
 // en ruta k inte kommer till. Den som redan står på en sådan ruta (vattnet steg, eller isen gick upp) kan alltid ta sig ut ur den, som i
 // vägsökningen, där starten får vara vatten (findPath i vag.ts, steg 16.3.477)
 const stangd = (st: Strid, k: { x: number; y: number }, x: number, y: number) => iVagg(st, x, y) && !(Math.floor(x) === Math.floor(k.x) && Math.floor(y) === Math.floor(k.y) && iVagg(st, k.x, k.y));
+// en vän som fallit och ligger i vägen för k: man går inte tätt förbi hen (STRID.van), och hen flyttar sig inte, så hen är ett fast hinder som en
+// vägg (steg 16.3.477). Den k är på väg till för att lyfta upp eller dra undan är inget hinder (steg 9.5.18 och 9.5.20)
+const liggerIVagen = (k: Kampe, o: Kampe) => o !== k && o.sida === k.sida && o.lage === 'nere' && k.raddar !== o.id;
+const fallna = (st: Strid, k: Kampe): Vaj[] => st.kampar.filter(o => liggerIVagen(k, o)).map(o => ({ o, r: STRID.van }));
+const overFallen = (st: Strid, k: Kampe, x: number, y: number) => st.kampar.some(o => { if (!liggerIVagen(k, o)) return false; const d = Math.hypot(o.x - x, o.y - y); return d < STRID.van && d < dist(k, o) - 1e-9; });
 // fiender som står i vägen för k (inte den hen går mot, som står vid mx, my)
 const ivagen = (st: Strid, k: Kampe, mx: number, my: number) => st.kampar.filter(o => o.sida !== k.sida && iStrid(o) && Math.hypot(o.x - mx, o.y - my) > 0.01);
 function fri(st: Strid, k: Kampe, x: number, y: number, fi: Kampe[], mx: number, my: number) {
@@ -741,6 +751,17 @@ function fri(st: Strid, k: Kampe, x: number, y: number, fi: Kampe[], mx: number,
 function sikt(st: Strid, x0: number, y0: number, x1: number, y1: number) {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
   for (let i = 1; i <= n; i++) if (iVagg(st, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+  return true;
+}
+// går den raka linjen genom en stängd ruta? Som sikt, men på kartan ruta för ruta: sikt prövar var fjärdedels ruta och missar ett hörn, och
+// den som går längs linjen fastnar då mot hörnet (steg 16.3.477)
+function rakt(st: Strid, x0: number, y0: number, x1: number, y1: number) {
+  if (!sikt(st, x0, y0, x1, y1)) return false;
+  if (!st.karta) return true;
+  const dx = x1 - x0, dy = y1 - y0, t = [0, 1]; // delarna av linjen där den byter ruta
+  for (const [a, d] of [[x0, dx], [y0, dy]]) if (d) for (let g = Math.floor(Math.min(a, a + d)) + 1; g < Math.max(a, a + d); g++) t.push((g - a) / d);
+  t.sort((a, b) => a - b);
+  for (let i = 1; i < t.length; i++) { const u = (t[i - 1] + t[i]) / 2; if (t[i] - t[i - 1] > 1e-9 && iVagg(st, x0 + dx * u, y0 + dy * u)) return false; }
   return true;
 }
 // det första som tar ett kast från a mot b: en vägg, vattnet eller ett träd mellan dem (inte på rutorna där de själva står)
@@ -767,7 +788,7 @@ const rutAv = (st: Strid) => st.karta ? 0.5 : 0.25;
 // lång vägg eller en vik, nas) söks den över hela kartan (steg 16.3.477). hela = vägen är en sådan omväg
 function vagRunt(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], flykt?: Vaj[]): [number, number, hela?: true] | undefined {
   const p = vagInom(st, k, mx, my, fi, STRID.runtUt, flykt);
-  if (p || flykt || !st.karta || !nas(st, k, { x: mx, y: my })) return p;
+  if (p || flykt || !st.karta || !nas(st, k, { x: mx, y: my }, k)) return p;
   const q = vagInom(st, k, mx, my, fi, Math.max(st.w, st.h));
   return q && [q[0], q[1], true];
 }
@@ -779,8 +800,8 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
   const fran = cell(k.x, k.y), till = cell(mx, my);
   // (rutornas väggar en gång för båda varven, och utan nya listor för varje ruta: vägen kostade mest i striden, steg 10.2.101)
   const vagg = new Int8Array(W * H), ko = new Int32Array(W * H), prev = new Int32Array(W * H);
-  const rad = (o: Kampe) => ({ o, r: STRID.kropp });
-  for (const med of flykt ? [flykt] : [fi.map(rad), []]) {
+  const rad = (o: Kampe) => ({ o, r: STRID.kropp }), fasta = flykt ? [] : fallna(st, k); // de egna som fallit går hen runt, om det finns en väg
+  for (const med of flykt ? [flykt] : fasta.length ? [[...fi.map(rad), ...fasta], fasta, []] : [fi.map(rad), []]) {
     prev.fill(-1); ko[0] = fran; let n0 = 1;
     prev[fran] = fran;
     for (let i = 0; i < n0 && prev[till] < 0; i++) {
@@ -793,7 +814,7 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
           if (!vagg[n]) vagg[n] = stangd(st, k, px, py) ? 2 : 1;
           if (vagg[n] === 2) continue;
           let nara = false;
-          for (const h of med) { const d = Math.hypot(h.o.x - px, h.o.y - py); if (d < h.r && !(flykt && d >= dist(k, h.o))) { nara = true; break; } } // (bort från den man redan står nära går alltid på flykten)
+          for (const h of med) { const d = Math.hypot(h.o.x - px, h.o.y - py); if (d < h.r && !((flykt || h.o.lage === 'nere') && d >= dist(k, h.o))) { nara = true; break; } } // (bort från den man redan står nära går alltid på flykten)
           if (nara) continue;
         }
         prev[n] = c; ko[n0++] = n;
@@ -802,19 +823,33 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
     if (prev[till] < 0) continue;
     const vag: number[] = [];
     for (let c = till; c !== fran; c = prev[c]) vag.push(c);
-    for (let i = 0; i < vag.length; i++) { const [px, py] = mitt(vag[i]); if (i === vag.length - 1 || sikt(st, k.x, k.y, px, py) && (!flykt || fritt(k, px, py, flykt))) return i === 0 ? [mx, my] : [px, py]; }
+    for (let i = 0; i < vag.length; i++) { const [px, py] = mitt(vag[i]); if (i === vag.length - 1 || rakt(st, k.x, k.y, px, py) && fritt(k, px, py, flykt ?? fasta)) return i === 0 ? [mx, my] : [px, py]; }
   }
   return undefined;
 }
-// finns det en väg från a till b förbi väggarna och vattnet (de som står i vägen räknas inte, för de flyttar sig)? Sökningen går från båda
-// hållen på en gång, så att den som är instängd märks så fort den mindre ytan är genomsökt (steg 16.3.477)
-export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: number }) {
-  if (sikt(st, a.x, a.y, b.x, b.y)) return true;
+// så långt k når härifrån: skottet så länge hen har något kvar att skjuta eller kasta, annars slaget
+const nuRack = (k: Kampe) => Math.max(VAP[k.vapen].rack, k.skott && (!VAP[k.vapen].kast?.reserv || k.reserv) ? VAP[k.vapen].kast?.rack ?? 0 : 0);
+// finns det en väg från a till b förbi väggarna och vattnet, och för en kämpe också förbi de egna som fallit (de som står i vägen räknas inte,
+// för de flyttar sig)? Sökningen går från båda hållen på en gång, så att den som är instängd märks så fort den mindre ytan är genomsökt. Ligger
+// någon i vägen räcker det att k kommer till en plats där hen når b (steg 16.3.477)
+export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: number }, k?: Kampe) {
+  const ligger = k ? fallna(st, k) : [], ser = sikt(st, a.x, a.y, b.x, b.y);
+  if (ser && (!ligger.length || Math.hypot(a.x - b.x, a.y - b.y) <= nuRack(k!) || fritt(k!, b.x, b.y, ligger))) return true;
   const RUT = rutAv(st), W = Math.ceil(st.w / RUT), H = Math.ceil(st.h / RUT), cell = (p: { x: number; y: number }) => clamp(Math.floor(p.y / RUT), 0, H - 1) * W + clamp(Math.floor(p.x / RUT), 0, W - 1);
   const c0 = cell(a), c1 = cell(b);
   if (c0 === c1) return true;
-  const sedd = new Int8Array(W * H), kant = [[c0], [c1]], i = [0, 0];
-  sedd[c0] = 1; sedd[c1] = 2;
+  const over = (x: number, y: number) => ligger.length > 0 && overFallen(st, k!, x, y), kant = [[c0], [c1]], i = [0, 0];
+  if (ligger.length) {
+    const rack = nuRack(k!), n = Math.ceil(rack / RUT), x1 = c1 % W, y1 = Math.floor(c1 / W); kant[1] = [];
+    for (let cy = Math.max(0, y1 - n); cy <= Math.min(H - 1, y1 + n); cy++) for (let cx = Math.max(0, x1 - n); cx <= Math.min(W - 1, x1 + n); cx++) {
+      const x = (cx + 0.5) * RUT, y = (cy + 0.5) * RUT;
+      if (Math.hypot(x - b.x, y - b.y) > rack || over(x, y) || iVagg(st, x, y) || !sikt(st, x, y, b.x, b.y)) continue;
+      if (cy * W + cx === c0) return true;
+      kant[1].push(cy * W + cx);
+    }
+  }
+  const sedd = new Int8Array(W * H);
+  sedd[c0] = 1; for (const c of kant[1]) sedd[c] = 2;
   while (i[0] < kant[0].length && i[1] < kant[1].length) for (const h of [0, 1]) {
     const c = kant[h][i[h]++];
     if (c === undefined) break;
@@ -824,19 +859,21 @@ export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: n
       if (nx < 0 || ny < 0 || nx >= W || ny >= H || sedd[n] === h + 1) continue;
       if (sedd[n] === 2 - h) return true;
       const x = (nx + 0.5) * RUT, y = (ny + 0.5) * RUT;
-      if (sedd[n] < 0 || stangd(st, a, x, y) && stangd(st, b, x, y)) { sedd[n] = -1; continue; }
+      if (sedd[n] < 0 || stangd(st, a, x, y) && stangd(st, b, x, y) || over(x, y)) { sedd[n] = -1; continue; }
       sedd[n] = h + 1; kant[h].push(n);
     }
   }
   return false;
 }
+// alla som står eller ligger i vägen för k på väg till mx, my, med avståndet hen håller till dem
+const allaIVagen = (st: Strid, k: Kampe, mx: number, my: number): Vaj[] => st.kampar.filter(o => o !== k && (iStrid(o) || liggerIVagen(k, o)) && Math.hypot(o.x - mx, o.y - my) > 0.01).map(o => ({ o, r: o.sida === k.sida ? STRID.van : STRID.kropp }));
 const VRID = [0.6, -0.6, 1.2, -1.2, 1.5, -1.5]; // åt sidan, mer och mer, när den raka vägen är stängd
 const VRID1 = [0.6, 1.2, 1.5]; // till platsen vid målet bara åt ett håll (steg B.34)
 const RUNT = [...VRID, 2.1, -2.1, 2.7, -2.7, Math.PI]; // den som flyr går åt alla håll, också bakåt (steg B.31)
 function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = VRID) {
   let dx = mx - k.x, dy = my - k.y, d = Math.hypot(dx, dy);
   if (d < 1e-6) return;
-  const fi = ivagen(st, k, mx, my), hinder = () => st.kampar.filter(o => o !== k && iStrid(o) && Math.hypot(o.x - mx, o.y - my) > 0.01).map(o => ({ o, r: o.sida === k.sida ? STRID.van : STRID.kropp }));
+  const fi = ivagen(st, k, mx, my), hinder = () => allaIVagen(st, k, mx, my);
   let om = false;
   if (k.runtP && k.runtP.mal === k.mal && k.lage !== 'flykt' && !((k.runtP.hela || k.runtP.om) && sikt(st, k.x, k.y, mx, my) && (!k.runtP.om || fritt(k, mx, my, hinder())))) { // på väg runt: till punkten på vägen innan hen går rakt på igen
     const q = k.runtP, qd = Math.hypot(q.x - k.x, q.y - k.y), ql = Math.min(langd, qd), qx = k.x + (q.x - k.x) / qd * ql, qy = k.y + (q.y - k.y) / qd * ql;
@@ -855,18 +892,18 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
     // runt räknas om eller striden ändras (målet byts eller det hen går mot flyttar sig mer än en kropp): är den egna sidan stängd står
     // hen kvar, som den som backar utan väg bort, i stället för att vända till den andra sidan (steg 16.3.289)
     const v = Math.atan2(dy, dx), sida = k.runtSida ?? 1, mot = k.runtMot;
-    let vagg = false; // en vägg eller vattnet stänger ett av stegen åt sidan
+    let fast = false; // något som inte flyttar sig stänger ett av stegen åt sidan: en vägg, vattnet eller en vän som fallit
     const haller = k.runtSida !== undefined && !!mot && mot.mal === k.mal && Math.hypot(mot.x - mx, mot.y - my) <= STRID.kropp;
     for (const r0 of vrid) {
       if (haller && r0 < 0) continue;
       const r = r0 * sida;
       const nx = clamp(k.x + Math.cos(v + r) * l, KANT, st.w - KANT), ny = clamp(k.y + Math.sin(v + r) * l, KANT, st.h - KANT);
       if (fri(st, k, nx, ny, fi, mx, my)) { k.x = nx; k.y = ny; if (!haller) valjSida(k, r > 0 ? 1 : -1, mx, my); return; }
-      vagg ||= stangd(st, k, nx, ny);
+      fast ||= stangd(st, k, nx, ny) || overFallen(st, k, nx, ny);
     }
     // stängt åt alla håll: vägen runt dem som står i vägen, vänner som fiender (som på flykten); finns ingen står hen kvar. På väg till sin
-    // plats vid målet väntar hen på vännerna, som flyttar sig, men inte på en vägg eller vattnet: då tar hen vägen runt (steg 16.3.477)
-    if (vrid !== VRID && !vagg) return;
+    // plats vid målet väntar hen på vännerna som står, för de flyttar sig, men inte på en vägg, vattnet eller en vän som fallit: då tar hen vägen runt (steg 16.3.477)
+    if (vrid !== VRID && !fast) return;
   }
   const p = vagRunt(st, k, mx, my, fi, hinder());
   if (!p) return;
@@ -1722,10 +1759,10 @@ export function stridSteg(st: Strid) {
   // striden pågår så länge båda sidor har någon som står, tills de som flyr har kommit undan och, om avsikten är att
   // döda, tills de som ligger är döda. Den som jagas släpps inte efter STRID.efterTid (steg 16.3.376)
   const slass = [0, 1].map(sd => st.kampar.filter(k => k.sida === sd && iStrid(k) && !k.hjalp)), kvar = slass.map(l => l.length > 0); // hjälparna slåss inte (steg 9.5.20)
-  const mots = kvar[0] && kvar[1] && (nadde || slass[0].some(a => slass[1].some(b => nas(st, a, b)))); // de som inte når varandra har ingen fiende framför sig (steg 16.3.477)
+  const mots = kvar[0] && kvar[1] && (nadde || slass[0].some(a => slass[1].some(b => nas(st, a, b, a) || nas(st, b, a, b)))); // de som inte når varandra har ingen fiende framför sig (steg 16.3.477)
   const ofardig = st.kampar.some(k => k.lage === 'flykt' || (k.lage === 'nere' && st.kampar.some(o => o.sida !== k.sida && iStrid(o) && !o.hjalp && foljerEfter(st, o, k))));
   if (mots) st.avgjord = undefined; else st.avgjord ??= st.t; // när ena sidan inte längre har någon som slåss
-  if (!mots && (!ofardig || st.t - (st.avgjord ?? st.t) >= STRID.efterTid && !st.kampar.some(k => (k.lage === 'flykt' || k.lage === 'nere') && jagarna(st, k).some(o => nas(st, o, k)))) || st.t >= STRID.maxTid) {
+  if (!mots && (!ofardig || st.t - (st.avgjord ?? st.t) >= STRID.efterTid && !st.kampar.some(k => (k.lage === 'flykt' || k.lage === 'nere') && jagarna(st, k).some(o => nas(st, o, k, o)))) || st.t >= STRID.maxTid) {
     const vinnare = kvar[0] && !kvar[1] ? 0 : kvar[1] && !kvar[0] ? 1 : -1;
     st.slut = { t: st.t, vinnare };
     st.logg.push({ t: st.t, h: 'slut' });

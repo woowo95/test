@@ -13395,7 +13395,7 @@ SCENARIER.egetbyns = {
 
 SCENARIER.tradrad = {
   lang: true,
-  text: 'Steg 16.3.477: den som slåss står inte still framför någon hen inte når. Ett träd stänger ingen väg, så en rad träd går kämparna rakt igenom. En rad som ingen går genom (sten eller vatten) med en öppning går de runt genom öppningen, också när den ligger långt bort. Utan öppning tar striden slut och gänget går vidare, i en by där försvararen är bakom väggar åt alla håll. Målet väljs bland dem man når, isen bär i striden som när man går, och den som väntar på en plats där en vän slåss eller ligger tar en annan och går runt väggen som stänger vägen dit',
+  text: 'Steg 16.3.477: den som slåss står inte still framför någon hen inte når. Ett träd stänger ingen väg, så en rad träd går kämparna rakt igenom. En rad som ingen går genom (sten eller vatten) med en öppning går de runt genom öppningen, också när den ligger långt bort. Utan öppning tar striden slut och gänget går vidare, i en by där försvararen är bakom väggar åt alla håll. Målet väljs bland dem man når, isen bär i striden som när man går, och den som väntar på en plats där en vän slåss eller ligger tar en annan och går runt väggen som stänger vägen dit. En vän som fallit flyttar sig inte och är ett fast hinder: hen går den andra vägen runt',
   kor: () => {
     const ut: [string, boolean][] = [];
     const m = (id: number, sida: 0 | 1, x: number, y: number, o: Partial<SIM.Uppstallning['kampar'][number]> = {}): SIM.Uppstallning['kampar'][number] => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 16, smidighet: 10, skicklighet: 10 }, vapen: 'yxa', klader: [], fart: 1, x, y, ...o });
@@ -13456,6 +13456,34 @@ SCENARIER.tradrad = {
       }));
       const fallen = langst([[38.55, 39.39], [38.48, 40.71], [37.44, 39.85]], 7, true, () => false), vagg = langst([[34.8, 41.54], [33.88, 41.91], [32.52, 41.19]], 11, false, (x, y) => y < 41 && x < 34);
       ut.push([`ligger en fallen vän vid platsen tar hen en annan (som längst ${fallen} s utom räckhåll), och stänger en vägg den raka vägen dit går hen runt (${vagg} s)`, fallen <= 20 && vagg <= 20]);
+    }
+
+    // en vän som fallit ligger i en smal passage mellan väggar, och en annan väg runt är öppen: hen går runt i stället för att vänta på den som inte flyttar sig
+    {
+      const vaggar = new Set(['31,27', '31,28', '29,30', '30,30', '31,30', '32,30']), langst = Math.max(...FRO.map(f => {
+        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, 33.64, 29.68), m(2, 0, 30.58, 29.99), m(3, 0, 31.78, 29.44), m(4, 1, 32.46, 29.79), m(5, 1, 31.29, 29.18)] }, f), mal = st.kampar[0]!, k = st.kampar[4]!;
+        for (const i of [1, 2, 3]) st.kampar[i]!.lage = 'nere';
+        mal.fart = 0; k.mal = 1; k.runtSida = -1; k.platsV = { m: 1, i: 12, x: mal.x, y: mal.y }; k.runtMot = { x: mal.x, y: mal.y - 0.99, mal: 1 };
+        let still = 0, l = 0;
+        SIM.iVarlden({ vagg: (x, y) => vaggar.has(`${Math.floor(x)},${Math.floor(y)}`) }, () => { for (let i = 0; i < 1200 && !st.slut && k.lage === 'strid' && mal.lage === 'strid'; i++) { SIM.stridSteg(st); still = Math.hypot(k.x - mal.x, k.y - mal.y) > SIM.VAPEN.yxa.rack && !k.backar ? still + SIM.STRID.tick : 0; l = Math.max(l, still); } });
+        return SIM.slagen(st).some(h => h.fran === 5 && h.mot === 1) ? l : Infinity;
+      }));
+      ut.push([`stänger en fallen vän passagen går hen den andra vägen runt och når målet, i åtta av åtta (som längst ${langst} s utom räckhåll)`, langst <= 60]);
+    }
+    // hela strider bland slumpade väggar, där fallna vänner och hörn stängde vägen: ingen står still utan att nå någon, och ingen strid står kvar till STRID.maxTid
+    {
+      let langst = 0, slut = 0;
+      for (const f of [67, 132, 168, 223, 282, 358, 464, 789]) {
+        let r = f * 7919; const rnd = () => { r = (r * 1103515245 + 12345) % 2147483648; return r / 2147483648; }; for (let i = 0; i < 5; i++) rnd();
+        const L = 20, vaggar = new Set<string>(), n = 10 + Math.floor(rnd() * 70), kampar: SIM.Uppstallning['kampar'] = [];
+        for (let i = 0; i < n; i++) vaggar.add(`${Math.floor(5 + rnd() * 10)},${Math.floor(5 + rnd() * 10)}`);
+        const vagg = (x: number, y: number) => x < 0 || y < 0 || x >= L || y >= L || vaggar.has(`${Math.floor(x)},${Math.floor(y)}`);
+        for (const sida of [0, 1] as const) for (let i = 2 + Math.floor(rnd() * 3); i > 0; i--) { let x = 0, y = 0; do { x = (sida ? 11 : 3) + rnd() * 6; y = 5 + rnd() * 10; } while (vagg(x, y)); kampar.push(m(kampar.length + 1, sida, x, y)); }
+        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: L, h: L, kampar }, f); let forr = '', still = 0;
+        SIM.iVarlden({ vagg }, () => { while (!st.slut) { SIM.stridSteg(st); const nu = st.kampar.map(k => `${k.x.toFixed(3)},${k.y.toFixed(3)},${k.lage},${k.slag}`).join(); still = nu === forr ? still + SIM.STRID.tick : 0; forr = nu; langst = Math.max(langst, still); } });
+        slut = Math.max(slut, st.slut!.t);
+      }
+      ut.push([`i åtta strider bland slumpade väggar står alla stilla utan att slå som längst ${langst} s, och den längsta striden tar ${slut} s`, langst <= 60 && slut < SIM.STRID.maxTid]);
     }
 
     // gänget: rövarna och en försvarare med väggar åt alla håll. Striden tar slut utan slag, ingen ny börjar mellan dem, och gänget går vidare
