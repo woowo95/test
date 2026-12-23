@@ -6952,3 +6952,69 @@ SCENARIER.larmatt = {
     ];
   },
 };
+
+SCENARIER.bjornvard = {
+  text: 'Steg 16.3.485: den som går fram för att vårda väntar tills faran är borta. En björn står vid en svimmad bybo. En vän som sett den, eller hört larmet, väntar STRID.hjalpAvst rutor bort, går fram när björnen gått, bär undan hen innan såren läggs om och bär sedan hem hen. Utan björn går vännen fram direkt, och den som inte vet om björnen går dit tills hen ser den. Samma regel gäller vargar, rövare och ett vildsvin i en strid',
+  kor: () => {
+    const { STRID, HALSA } = SIM, langd = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    // en by med två vuxna: q ligger svimmad med ett sår en bit utanför byn, och g står avst rutor bort på vägen dit från elden
+    const by = (avst: number) => {
+      const s = SIM.createState(4, START); klockan(s, 9); SIM.setAmount(s, 'mossa', 5); SIM.setAmount(s, 'remsa', 5);
+      const [g, q] = vuxna(s), e = SIM.eldPlats(s), fri = (x: number, y: number) => !SIM.blocked(s, x, y) && SIM.inMap(x, y);
+      for (const p of SIM.living(s)) if (p !== g && p !== q) p.died = s.now;
+      // en riktning där marken är öppen hela vägen och runt den skadade
+      const v = [...Array(24).keys()].map(i => i * Math.PI / 12).find(v => [...Array(36).keys()].every(d => [-5, 0, 5].every(b => fri(e.x + Math.cos(v) * (d + 3) - Math.sin(v) * b, e.y + Math.sin(v) * (d + 3) + Math.cos(v) * b))))!;
+      const pa = (d: number) => ({ x: e.x + Math.cos(v) * d, y: e.y + Math.sin(v) * d });
+      Object.assign(q, pa(28)); Object.assign(g, pa(28 - avst));
+      q.blod = HALSA.svim - 0.05; q.svimmat = true; q.skador = [{ d: 'benV', k: 'skarsar', g: 0.35, b: 0 }]; q.task = undefined; q.ropT = s.now; g.task = undefined;
+      Object.assign(g, { hunger: 1, torst: 1, rest: 1, somn: 1, toa: 0, warm: 1, health: 1 });
+      return { s, g, q, fara: pa(29.5), bort: pa(60) };
+    };
+    const bjorn = (b: ReturnType<typeof by>, till = b.fara, tim = 0) => { b.s.bjornUndan = { fran: b.s.now, till: b.s.now + (tim || 12) * SIM.HOUR, x0: b.fara.x, y0: b.fara.y, x1: till.x, y1: till.y }; };
+    const larm = (b: ReturnType<typeof by>, vad: string, om?: number[]) => SIM.horLarm(b.g, { t: b.s.now, vad, storlek: 1, led: 1, ...(om ? { om } : {}) });
+    const ga = (b: ReturnType<typeof by>, min: number, varje: () => boolean | void) => { const slut = b.s.now + min * SIM.MIN; while (b.s.now < slut && SIM.alive(b.q)) { SIM.step(b.s, Math.min(5, SIM.nastaSteg(b.s))); if (varje()) return true; } return false; };
+    // björnen står kvar i 30 minuter och går sedan
+    const prova = (avst: number, hort: boolean) => {
+      const b = by(avst); bjorn(b); if (hort) larm(b, 'bjorn');
+      let narmast = Infinity, vantade = 0, gickForst = false;
+      ga(b, 30, () => { narmast = Math.min(narmast, langd(b.g, b.fara)); if (b.g.task?.avvaktar && b.g.task.phase === 'do') vantade++; else if (!vantade && !b.g.task?.avvaktar && b.g.task?.act === 'varda') gickForst = true; });
+      const vantAvst = langd(b.g, b.fara), skal = b.g.task?.why ?? '', lag = langd(b.q, b.fara), vardFore = b.q.skador!.some(w => w.f !== undefined);
+      bjorn(b, b.bort, 1);
+      const f0 = { x: b.q.x, y: b.q.y };
+      let undan = false, vardPlats: number | undefined, hem = false;
+      ga(b, 60, () => {
+        if (b.g.task?.bar === b.q.id && b.g.task.vantplats) undan = true;
+        if (vardPlats === undefined && b.q.skador!.some(w => w.f !== undefined)) vardPlats = langd(b.q, f0);
+        return hem = SIM.hemma(b.s, b.q) && b.q.task?.act !== 'buren';
+      });
+      return { narmast, vantade, gickForst, vantAvst, skal, lag, vardFore, undan, vardPlats, hem };
+    };
+    const sett = prova(8, false), hort = prova(20, true), ovetande = prova(24, false);
+    const utan = by(8); let direkt = 0, vantUtan = false, undanUtan = false;
+    const fram = ga(utan, 30, () => { direkt++; if (utan.g.task?.avvaktar) vantUtan = true; if (utan.g.task?.bar !== undefined && utan.g.task.vantplats) undanUtan = true; return utan.q.skador!.some(w => w.f !== undefined); });
+    const hemUtan = ga(utan, 60, () => SIM.hemma(utan.s, utan.q) && utan.q.task?.act !== 'buren');
+    // samma regel för de andra farorna: vännen har fått uppgiften att vårda, och målet blir en plats på avstånd tills faran är borta
+    const uppgift = (b: ReturnType<typeof by>) => { const t: SIM.Task = { act: 'varda', phase: 'go', tx: b.q.x, ty: b.q.y, until: b.s.now + SIM.HOUR, carry: 0, ref: b.q.id, why: '' }; b.g.task = t; SIM.vardMal(b.s, b.g, t); return { t, d: langd({ x: t.tx, y: t.ty }, b.fara) }; };
+    const andra: [string, (b: ReturnType<typeof by>) => void, (b: ReturnType<typeof by>) => void][] = [
+      ['vargarna', b => { b.s.vargar = [{ id: 1, vargar: [10_000_008, 10_000_009], ...b.fara, mx: b.fara.x, my: b.fara.y, gar: b.s.now + SIM.DAY, hunger: 0.3, gor: 'stryker' } as SIM.Vargflock]; }, b => { b.s.vargar![0].gor = 'flyr'; }],
+      ['rövarna', b => { const f = rovarGang(b.s, 1, b.fara); Object.assign(SIM.rovarna(b.s, f)[0], b.fara); larm(b, 'rovare', [f.id]); }, b => { for (const r of SIM.rovarna(b.s, b.s.rovare!)) r.svimmat = true; }],
+      ['vildsvinet', b => { const tredje = b.s.people.find(p => p !== b.g && p !== b.q && ageOf(p, b.s.now) >= ALDER.vuxen)!; tredje.died = undefined; Object.assign(tredje, { x: b.fara.x + 1, y: b.fara.y }); SIM.kartStridBorja(b.s, 'doda', [[tredje], []], 'Anfölls av ett vildsvin', { typ: 'vildsvin', egen: true, djur: 1 }, [{ art: 'vildsvin', id: 1, k: SIM.djurKampe('vildsvin', 0, 1, b.fara.x, b.fara.y), blod: 1 }]); }, b => { b.s.kartStrider![0].st.kampar.find(k => k.djur)!.lage = 'flykt'; }],
+    ];
+    const rader = andra.map(([namn, satt, bort]) => {
+      const b = by(8); satt(b);
+      const u = uppgift(b), vantar = !!u.t.avvaktar && u.d >= STRID.hjalpAvst - 1e-6, skal = u.t.why ?? '';
+      bort(b); SIM.vardMal(b.s, b.g, u.t);
+      return [`också ${namn}: hen väntar ${u.d.toFixed(1)} rutor bort ("${skal}") och går fram när faran är borta (${!u.t.avvaktar})`, vantar && skal.includes(namn) && !u.t.avvaktar && langd({ x: u.t.tx, y: u.t.ty }, b.q) < 1.5] as [string, boolean];
+    });
+    const rad = (namn: string, r: ReturnType<typeof prova>): [string, boolean][] => [
+      [`${namn} väntar medan björnen står ${r.lag.toFixed(1)} rutor från den svimmade: aldrig närmare björnen än ${r.narmast.toFixed(1)} rutor, står ${r.vantAvst.toFixed(1)} bort ("${r.skal}")`, r.vantade > 0 && r.narmast >= STRID.hjalpAvst - 0.3 && r.vantAvst < STRID.hjalpAvst + 1 && !r.vardFore],
+      [`${namn} går fram när björnen gått, bär undan hen (${r.undan}), lägger om såret ${r.vardPlats?.toFixed(1) ?? '–'} rutor därifrån och bär hem hen (${r.hem})`, r.undan && (r.vardPlats ?? 0) > 1 && r.hem],
+    ];
+    return [
+      ...rad('den som sett björnen', sett), ...rad('den som hört larmet', hort),
+      [`den som inte vet om björnen går mot den svimmade först (${ovetande.gickForst}) och väntar när hen ser den (${ovetande.vantade > 0})`, ovetande.gickForst && ovetande.vantade > 0],
+      [`utan björn går vännen fram direkt (väntade ${vantUtan}, bar undan ${undanUtan}), vårdar på platsen (${fram}) och bär hem hen (${hemUtan})`, fram && !vantUtan && !undanUtan && hemUtan],
+      ...rader,
+    ];
+  },
+};

@@ -96,8 +96,8 @@ export const STRID = balans('strid', {
   vapenGang: 0.02, overraskning: 4,
   // blödningen under striden (steg 9.5.18): den fallne trycker själv så att det blöder tryckSjalv så mycket; en kämpe med minst
   // raddaEmp i empati går till en vän som ligger och blöder när tiden kvar är kortare än det som är kvar av striden och ingen fiende
-  // är närmare vännen än raddaFri
-  tryckSjalv: 0.5, raddaEmp: 10, raddaFri: 3,
+  // är närmare vännen än vardNara
+  tryckSjalv: 0.5, raddaEmp: 10, vardNara: 3,
   hjalpBakom: 3, hjalpNara: 2, // hjälparen står så här långt bakom vännen som slåss, och den som slåss går bara på en hjälpare som är så här nära (steg B.14): annars jagas ingen som inte slåss
   backaAvst: 6, // den som backar undan stannar så här långt från fienden (steg B.14)
   backaFramme: 0.5, // den som backar är framme vid sin plats så här nära, och väljer då en ny (steg 16.3.187)
@@ -865,7 +865,7 @@ function raddaSteg(st: Strid, k: Kampe, dt: number) {
   if (!v) {
     const kvar = STRID.maxTid - st.t;
     v = st.kampar.filter(o => o !== k && o.sida === k.sida && o.lage === 'nere' && blodSek(o) > 0 && (k.hjalp || (o.blod - HALSA.blodDod) / (blodSek(o) * STRID.tryckSjalv) < kvar) // hjälparen går till alla som fallit (steg 9.5.20)
-      && !st.kampar.some(f => f.sida !== k.sida && iStrid(f) && dist(f, o) < STRID.raddaFri)).sort((a, b) => dist(k, a) - dist(k, b))[0];
+      && !st.kampar.some(f => f.sida !== k.sida && iStrid(f) && dist(f, o) < STRID.vardNara)).sort((a, b) => dist(k, a) - dist(k, b))[0];
     if (!v) return false;
     k.raddar = v.id; k.mal = undefined;
   }
