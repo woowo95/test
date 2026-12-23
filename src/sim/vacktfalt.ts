@@ -5,7 +5,7 @@
 // Djuren köps i en riktig by av handlarna, så de är en del av rikedomen: en andel av radens rikedom (VACKTDJUR.andel) blir hela
 // djur, med betesdjuren bara där någon kan sätta staket. De betar i en hage med staketet helt runt om, som byn skulle märka ut
 // den (hageSida och faltSite). Dragdjuren finns där byn kan göra ett fordon. Djuren utan bete (hunden, hönan och grisen) väljs ur
-// fältet vack på artens rad i TAMDJUR: per hushåll eller för hela byn, och bara där någon kan tekniken som skaffar dem.
+// fältet vack på artens rad i TAMDJUR, den billigaste arten först: per hushåll eller för hela byn, och bara där någon kan tekniken som skaffar dem.
 // Byggaren körs före förråden, så att djuren och fröna räknas in i rikedomen (rikedomDelar) och förråden får resten
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf } from './folk';
@@ -77,10 +77,11 @@ function byggDjuren(b: State, r: VarldRad) {
   const m = bynsMitt(b), fodd = (a: TamArtId) => b.now - (tamArt(a).vuxen + rnd(b, 'vackt') * Math.max(0, tamArt(a).liv / 2 - tamArt(a).vuxen)) * DAY;
   let budget = Math.floor(r.tal.rikedom * VACKTDJUR.andel);
   // djuren utan bete (vack på artens rad, steg 16.3.361): de går lösa, hushållets hos ägaren och byns kring mitten
-  const hush = hushallen(b);
-  for (const a of TAM_LIST) {
-    const { vack: v, flock } = tamArt(a), varde = tamVarde(a);
-    if (!v || (v.tek && !vuxna.some(p => knows(p, v.tek!)))) continue;
+  // Byn skaffar det billigaste djuret först (tamVarde), så ett dyrt djur köps för det som är kvar när de billigare finns
+  const hush = hushallen(b), losa = TAM_LIST.filter(a => tamArt(a).vack).sort((a, c) => tamVarde(a) - tamVarde(c));
+  for (const a of losa) {
+    const { flock } = tamArt(a), v = tamArt(a).vack!, varde = tamVarde(a);
+    if (v.tek && !vuxna.some(p => knows(p, v.tek!))) continue;
     for (const h of v.per === 'byn' ? [undefined] : hush) {
       if (varde > budget || rnd(b, 'vackt') >= v.chans) continue;
       const vill = v.max > v.min ? v.min + Math.floor(rnd(b, 'vackt') * (v.max - v.min + 1)) : v.min;
