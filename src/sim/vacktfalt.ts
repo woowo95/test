@@ -58,7 +58,8 @@ function byggFalten(b: State) {
     if (!odlare || faltOf(b).some(f => fam.some(q => q.id === f.agare))) continue;
     const n = faltBehov(b, odlare), g = grodor.length ? grodor[Math.floor(rnd(b, 'vackt') * Math.min(2, grodor.length))] : undefined;
     const v = rnd(b, 'vackt') * VACKTDJUR.vuxit, ruta = (): Ruta => (g ? { st: 'vaxer', g, v } : { st: 'sa' });
-    const f = minnesFalt(b, odlare, ruta, egna.get(fam[0]), new Set(egna.values())) ?? faltFardigt(b, odlare, n, ruta);
+    let f = minnesFalt(b, odlare, ruta, egna.get(fam[0]), new Set(egna.values()));
+    for (let m = n; !f && m >= ODLING.faltMin; m -= ODLING.sidaMin) f = faltFardigt(b, odlare, m, ruta); // så stort som familjen behöver, eller så stort som får plats, som hagen: familjen gör det större när byn lever
     if (!f) continue;
     const fro = faltFron(b, f);
     laggIn(b, fro.k, fro.n, odlare.id);
