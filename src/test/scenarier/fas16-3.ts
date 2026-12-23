@@ -12118,3 +12118,66 @@ SCENARIER.djurhall = {
     ];
   },
 };
+
+SCENARIER.vacktrikedom = {
+  lang: true,
+  text: 'Steg 16.3.444: en väckt grannby är värd det raden säger (byggForrad i vackt.ts). Tolv byar av olika ålder och storlek med sina egna tal, och de byarna med mer mat och rikedom än förrådet rymmer från början, har en rikedom som skiljer sig från radens med högst 15 %, utom de vars billigaste mat och hus är värda mer: de är värda just det och har inget därutöver. Allt som lagts ut räknas, också det som inte fått plats, maten blir billigare men lika många portioner när rikedomen är knapp, och den byn har råd med är blandad efter hur länge den håller',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    // fyra byar ur tre världar, jämnt spridda från den med minst till den med mest folk
+    const varldar = ([[4, 6], [3, 45], [1, 12]] as const).map(([fro, dygn]) => {
+      const s = SIM.createState(fro, Date.UTC(2026, 0, 1)), vl = s.varld!;
+      SIM.varldTill(s, s.now + dygn * SIM.DAY); s.now += dygn * SIM.DAY;
+      const l = vl.rader!.filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q) && q.tal.folk >= 1).sort((a, c) => a.tal.folk - c.tal.folk || a.nr - c.nr);
+      return { s, valda: [0, 1, 2, 3].map(i => l[Math.round(i * (l.length - 1) / 3)]!) };
+    });
+    type Rad = SIM.VarldRad;
+    const vack = (s: SIM.State, r: Rad) => {
+      const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
+      const kan = new Set(r.tek), sorter = SIM.sakerIGrupp('mat').filter(k => SIM.VACKSAK(k, kan) && SIM.isFood(k)), billig = Math.min(...sorter.map(SIM.grundvarde));
+      const fron = new Map<string, number>();
+      for (const f of SIM.faltOf(b)) { const q = SIM.faltFron(b, f); fron.set(q.k, (fron.get(q.k) ?? 0) + q.n); }
+      const antal = new Map<string, number>();
+      for (const a of SIM.stacksOf(b)) antal.set(a.k, (antal.get(a.k) ?? 0) + a.n);
+      const utom = [...antal].filter(([k, n]) => k !== 'silver' && n > (fron.get(k) ?? 0)).map(([k]) => k); // det som inte är utsäde eller silver
+      const d = SIM.rikedomDelar(b), mat = utom.filter(k => SIM.isFood(k));
+      const o = {
+        r: { nr: r.nr, folk: r.tal.folk, ar: Math.round((s.now - r.grundad) / SIM.DAY), rikedom: r.tal.rikedom, mat: r.tal.mat },
+        rik: SIM.rikedom(b), maste: SIM.masteHa(b, r), portioner: [...antal].reduce((a, [k, n]) => a + (SIM.isFood(k) ? n : 0), 0), lagrat: SIM.lasRad(b).mat,
+        // allt byn äger, också det som ligger utanför lagret
+        allt: d.hus + d.redskap + SIM.stacksOf(b).reduce((a, q) => a + q.n * SIM.grundvarde(q.k), 0),
+        utover: [...utom.filter(k => !SIM.isFood(k) || SIM.grundvarde(k) > billig + 1e-9), ...SIM.tingOf(b).map(t => t.k)], sorter: mat.length, dyrare: mat.some(k => SIM.grundvarde(k) > billig + 1e-9),
+      };
+      SIM.useMap(s);
+      return o;
+    };
+    type Vackt = ReturnType<typeof vack>;
+    const over = (o: Vackt) => o.maste > o.r.rikedom, skillnad = (o: Vackt) => (o.rik - Math.max(o.r.rikedom, o.maste)) / o.r.rikedom, nara = (o: Vackt) => Math.abs(skillnad(o)) <= 0.15;
+    const visa = (l: Vackt[]) => l.map(o => `${Math.round(o.rik)} mot ${o.r.rikedom}${over(o) ? ` (måste ha ${Math.round(o.maste)})` : ''}`).join(', ');
+    // 1. byarna med sina egna tal
+    const egna = varldar.flatMap(({ s, valda }) => valda.map(r => vack(s, r)));
+    const folk = egna.map(o => o.r.folk), ar = egna.map(o => o.r.ar);
+    ut.push([`tolv byar av olika storlek (${folk.join(', ')} invånare) och ålder (${ar.join(', ')} år)`, new Set(varldar.flatMap(({ valda }, i) => valda.map(r => `${i}:${r.nr}`))).size === 12 && Math.max(...folk) >= 4 * Math.min(...folk) && new Set(ar).size >= 4]);
+    ut.push([`de är värda det raden säger: ${visa(egna)}`, egna.every(nara) && egna.some(o => !over(o))]);
+    // 2. samma byar med mer mat och rikedom än förrådet rymmer från början
+    const tek3 = Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id);
+    const med = (tal: Partial<Rad['tal']>, tek = tek3) => varldar.flatMap(({ s, valda }) => valda.map(r => {
+      const fore = { tal: r.tal, tek: r.tek }; Object.assign(r, { tal: { ...r.tal, ...tal }, tek }); delete r.minne; delete r.varor; delete r.hus;
+      try { return vack(s, r); } finally { Object.assign(r, fore); }
+    }));
+    const fulla = med({ folk: 20, rikedom: 6000, mat: 3000, silver: 40 });
+    ut.push([`byarna med stora förråd är värda det raden säger: ${visa(fulla)}`, fulla.every(o => nara(o) && !over(o))]);
+    const alla = [...egna, ...fulla].filter(o => !over(o));
+    ut.push([`allt byn äger, också det som ligger utanför lagret, är värt högst det raden säger (som mest ${Math.max(...alla.map(o => 100 * o.allt / o.r.rikedom)).toFixed(1)} % av den)`, alla.every(o => o.allt <= o.r.rikedom + 1)]);
+    // 3. knappt: rikedomen räcker till maten bara i billigare sorter, och sedan inte ens i den billigaste
+    const knappa = med({ folk: 20, rikedom: 4800, mat: 3000, silver: 0 }), raka = knappa.filter(o => !over(o));
+    ut.push([`när maten bara ryms i billigare sorter är byn ändå värd raden, med flera sorters mat (${raka.map(o => `${Math.round(o.rik)}: ${o.sorter} sorter`).join(', ')})`, raka.length >= 6 && raka.every(o => o.rik <= o.r.rikedom + 1 && nara(o) && o.sorter > 1 && o.dyrare)]);
+    const fattiga = med({ folk: 20, rikedom: 1500, mat: 3000, silver: 0 }), rika = [...egna, ...knappa, ...fattiga].filter(over);
+    ut.push([`de vars billigaste mat och hus är värda mer än raden (${rika.length} byar) är värda just det: ${visa(fattiga.slice(0, 4))}`, fattiga.every(over) && rika.every(o => Math.abs(o.rik - o.maste) <= 1 + o.r.rikedom * 0.01)]);
+    ut.push([`de har inget därutöver (${[...new Set(rika.flatMap(o => o.utover))].join(', ') || 'bara husen, utsädet, silvret, djuren och den billigaste maten'})`, rika.every(o => !o.utover.length)]);
+    // 4. portionerna
+    const samtliga = [...egna, ...fulla, ...knappa, ...fattiga], fel = samtliga.filter(o => o.portioner !== Math.floor(o.r.mat) || o.lagrat !== o.portioner);
+    ut.push([`portionerna är alltid radens, och alla ligger i förrådet (${samtliga.length - fel.length} av ${samtliga.length} byar${fel.length ? `: ${fel.map(o => `${o.portioner} (${o.lagrat} i förrådet) mot ${o.r.mat}`).join(', ')}` : ''})`, !fel.length]);
+    return ut;
+  },
+};
