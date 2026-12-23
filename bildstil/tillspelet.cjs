@@ -14,6 +14,7 @@ for (const b of reg.bilder) {
   if (b.ensam || (b.ensam !== false && sorter[b.sort]?.ensam)) rad.ensam = true;
   if (b.utseendeAv) rad.utseendeAv = b.utseendeAv; // ett av flera utseenden av en station: stationen väljer bland dem (stationBild i ui/foremal.ts)
   if (b.vrid) rad.vrid = true; // ligger vriden ett kvarts varv i en hög, för att rymmas i rutan (hogRam i ui/hogram.ts)
+  if (b.vand) rad.vand = b.vand; // djuret från sidan: hållet huvudet är ritat åt, ost (höger) eller vast (djuretsHall i src/djurhall.ts)
   ut[b.id] = rad;
 }
 // emojierna som symbolerna ersätter (steg 5.3.2.1): tecknet (utan variantväljare) till symbolens id. Där samma emoji delats i
@@ -33,13 +34,14 @@ const text = `// GENERERAD av bildstil/tillspelet.cjs ur bildstilens godkända b
 // Ändra inte här: rita om i bildstilen och kör node bildstil/tillspelet.cjs. En bild per id, 16 punkter per ruta, i sakens
 // naturliga storlek (beslut, Björn efter v272): w och h är punkter, rader och pal som PIX och PAL i ikoner.ts. ensam: ligger
 // en och en på en ruta (ingen hög). vrid: ligger vriden ett kvarts varv i högen, för att rymmas i rutan.
-// utseendeAv: ett utseende till av den stationen, som väljs efter stationens nummer.
+// utseendeAv: ett utseende till av den stationen, som väljs efter stationens nummer. vand: ett djur från sidan, med huvudet åt
+// öster (höger i bilden) eller väster; djuretsHall i djurhall.ts gör dess fyra håll.
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Ändra inte i filen: rita om i bildstilen och kör \`node bildstil/tillspelet.cjs\`. ikoner.ts lägger in varje bild som
 // \`kb_<id>\` (\`kartbild(k)\`, \`kartbildEnsam(k)\`); \`sakVid\` i ui/foremal.ts, \`hogRam\` i ui/hogram.ts och \`bar\` i ui/manniskor.ts
 // ritar dem i skala 1.
-export interface Kartbild { sort: string; w: number; h: number; rader: string[]; pal: Record<string, string>; ensam?: true; vrid?: true; utseendeAv?: string }
+export interface Kartbild { sort: string; w: number; h: number; rader: string[]; pal: Record<string, string>; ensam?: true; vrid?: true; utseendeAv?: string; vand?: 'ost' | 'vast' }
 export const KARTBILDER: Record<string, Kartbild> = ${JSON.stringify(ut)};
 // emojierna i spelets texter och den symbol de byts mot (steg 5.3.2.1, symboler.ts), och symbolernas namn
 export const SYMTECKEN: Record<string, string> = ${JSON.stringify(symTecken)};

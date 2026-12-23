@@ -12,14 +12,17 @@ const FAG = JSON.parse(fs.readFileSync(path.join(BS, 'fagel.json'), 'utf8'));
 // björnen (steg 6.6.4) och björnungen (steg 6.6.5): Björns egna ritningar från sidan, framifrån och bakifrån ur den förra fas6.js (BJ_RITAD och UNGE_RITAD, f6_bjorn_hall och f6_bjornunge_hall), i bildstil/bjorn.json
 const BJ = JSON.parse(fs.readFileSync(path.join(BS, 'bjorn.json'), 'utf8'));
 const VALDA = { varg: [VARG[0]], kanin: [KANIN[0], KANIN[1]], radjur: RAD.rit, fagel: FAG.rit, bjorn: BJ.rit, bjornunge: BJ.unge }; // bildstilens beslut (djur_varg val 1; djur_kanin version 2 och 3; hinden och bocken)
-const ut = { ritningar: VALDA, pals: { varg: PALS.varg.map(p => p[1]), kanin: PALS.kanin.map(p => p[1]), radjur: [RAD.pal], fagel: FAG.pals, bjorn: [BJ.pal], bjornunge: [BJ.pal] }, fast: FAST };
+// hållet varje ritning är ritad åt från sidan (steg 16.3.439), som djuretsHall i src/djurhall.ts läser: alla här har huvudet åt höger
+const VAND = { varg: 'ost', kanin: 'ost', radjur: 'ost', fagel: 'ost', bjorn: 'ost', bjornunge: 'ost' };
+const ut = { ritningar: Object.fromEntries(Object.entries(VALDA).map(([art, r]) => [art, r.map(q => ({ vand: VAND[art], ...q }))])), pals: { varg: PALS.varg.map(p => p[1]), kanin: PALS.kanin.map(p => p[1]), radjur: [RAD.pal], fagel: FAG.pals, bjorn: [BJ.pal], bjornunge: [BJ.pal] }, fast: FAST };
 const text = `// GENERERAD av bildstil/djurtillspelet.cjs ur bildstil/djur.js (steg 5.2.4.6 och 5.1.11). Ändra inte här: rita om i
-// bildstilen och kör node bildstil/djurtillspelet.cjs. Varje ritning har tre håll: sida (österut; västerut speglas den), fram
+// bildstilen och kör node bildstil/djurtillspelet.cjs. Varje ritning har tre håll: sida (vand säger åt vilket håll
+// huvudet är ritat, och djuretsHall i djurhall.ts speglar den åt det andra), fram
 // (söderut) och bak (norrut). Bokstäverna är pälsens toner (o kontur, d mörk, m mellan, l ljus, c gräddvit, b vit) och
 // fasta färger (FAST: k svart, r rosa, a gul), som [ramp, ton] i paletten (src/palett.ts).
 export type Hall = 'sida' | 'fram' | 'bak';
 export type Ton = [string, 0 | 1 | 2 | 3];
-export const DJURBILDER: { ritningar: Record<'varg' | 'kanin' | 'radjur' | 'fagel' | 'bjorn' | 'bjornunge', Record<Hall, string[]>[]>; pals: Record<'varg' | 'kanin' | 'radjur' | 'fagel' | 'bjorn' | 'bjornunge', Record<string, Ton>[]>; fast: Record<string, Ton> } = ${JSON.stringify(JSON.parse(JSON.stringify(ut)))};
+export const DJURBILDER: { ritningar: Record<'varg' | 'kanin' | 'radjur' | 'fagel' | 'bjorn' | 'bjornunge', (Record<Hall, string[]> & { vand: 'ost' | 'vast' })[]>; pals: Record<'varg' | 'kanin' | 'radjur' | 'fagel' | 'bjorn' | 'bjornunge', Record<string, Ton>[]>; fast: Record<string, Ton> } = ${JSON.stringify(JSON.parse(JSON.stringify(ut)))};
 `;
 fs.writeFileSync(path.join(BS, '..', 'src', 'djurbilder.ts'), text);
 console.log(`src/djurbilder.ts: ${Object.values(VALDA).flat().length} ritningar, ${Math.round(text.length / 1024)} KB`);

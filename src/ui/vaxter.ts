@@ -1,17 +1,17 @@
 import { handlarDjur, hasselVaxer, karavanLagret } from '../sim';
 import { rovarFlockar } from '../sim/rovare';
-import { BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, vildboSyns, samhallen, inMap, blocked, VILDA_ORTER, ortPaRutan, smyger } from '../sim';
+import { BJORNJAKT, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, vildboSyns, samhallen, inMap, blocked, VILDA_ORTER, ortPaRutan, smyger } from '../sim';
 import { farg, fargTal, narmast } from '../palett';
 import { s, ui, uppgiftVid, vidNyBy } from './lage';
 import * as PIXI from 'pixi.js';
 import { Ikoner, TS, app, djurFx, djurMarkLayer, figurLayer, plantLayer, rokBakLayer, world } from './scen';
 import { brandBild, brandRok, tornadoBild, tornadoFot } from './animation';
-import { vildBild } from './djurskala';
+import { gangHall, tamBild, vildBild } from './djurskala';
 import { djuretNu } from './stridkarta';
 import { jagade, samlaJakt } from './jakt';
 import { posOf } from './manniskor';
 import { OMRITA_MS } from './terrang';
-import { type DjurHall, hasIcon, iconCanvas, kartbild } from '../ikoner';
+import { type DjurHall, iconCanvas, kartbild } from '../ikoner';
 import { KARTBILDER } from '../kartbilder';
 import { sinHash } from './pixel';
 
@@ -178,8 +178,7 @@ function anfall(k: ReturnType<typeof djuretNu>, d: { x: number; y: number }, iko
 }
 function ritaDjur(art: Djur['art'], id: number, x: number, y: number, sedd: Set<number>, u?: number, bild?: (h: DjurHall) => string | undefined) {
   const e = hallar.get(id), dx = e ? x - e.x : 0, dy = e ? y - e.y : 0;
-  let h: DjurHall = e?.h ?? 'sida';
-  if (Math.hypot(dx, dy) > 0.01) h = Math.abs(dx) >= Math.abs(dy) * 0.8 ? (dx > 0 ? 'sida' : 'vast') : dy > 0 ? 'fram' : 'bak';
+  const h = gangHall(dx, dy, e?.h);
   hallar.set(id, { x, y, h }); sedd.add(id);
   const k = bild?.(h) ?? vildBild({ art, id, u }, h), c = iconCanvas(k); // samma bild som på djurets kort (steg 16.3.337); foten nära rutans punkt, mitt under djuret
   const fot = art === 'kanin' ? 2 : art === 'varg' || art === 'bjorn' || art === 'bjornunge' || art === 'vildsvin' ? 4 : 3;
@@ -187,13 +186,6 @@ function ritaDjur(art: Djur['art'], id: number, x: number, y: number, sedd: Set<
   lador.set(id, { w: c.width, h: c.height, fot }); // bildens mått, för den vita kanten när djuret är markerat
 }
 const lador = new Map<number, { w: number; h: number; fot: number }>();
-// de tama djurens bilder (Björns val, steg 11.14.1): hunden (valpen tills den är vuxen), fåret och geten i tre utseenden efter id:t;
-// de andra har en platshållare (TAMDJUR.ikon): ett djur utan egen bild (hasIcon) ritas med den
-export function tamBild(d: { id: number; art: string; born: number }): (h: DjurHall) => string | undefined {
-  const a = d.art;
-  const ung = a === 'hund' && (ui.nu - d.born) / DAY < TAMDJUR.hund.vuxen, art = ung ? 'valp' : a, n = [4, 3, 2].find(k => hasIcon(`kb_tam_${art}_${k}_sida`)) ?? 3, v = 1 + Math.abs(d.id) % n; // kon har fyra utseenden (steg 12.6.1), hönan två (steg 16.3.60)
-  return h => { const k = `kb_tam_${art}_${v}_${h}`; return hasIcon(k) ? k : undefined; };
-}
 // djuren där de syns just nu (det man trycker på, interaktion.ts, och djurfliken)
 export const djurSynliga = () => synliga;
 // ett tamt djur eller en höna i listan över det som syns (steg 9.8.1, 9.8.10): art = bilden som ritas (för kanten), tam = vad det är

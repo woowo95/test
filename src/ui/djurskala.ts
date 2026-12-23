@@ -1,6 +1,6 @@
 // det gemensamma för djurens rutor och kartan: det vilda djurets bild och porträttet (steg 16.3.337), andelen av artens bästa för ett
 // tamdjurs egenskaper (steg 16.1.27) och tamdjurets mättnad (steg 16.3.336), utan PixiJS så att scenarierna kan läsa dem.
-import { type Djur, INDIVID, TamArtId, ageIndex, iIstiden, tamArt } from '../sim';
+import { DAY, type Djur, INDIVID, TAMDJUR, TamArtId, ageIndex, iIstiden, tamArt } from '../sim';
 import { type DjurHall, djurBild, fagelBild, hasIcon, iconCanvas, iconImg } from '../ikoner';
 import { bar, condBar, esc } from './hjalp';
 import { s, ui } from './lage';
@@ -15,6 +15,17 @@ export const VILDBILD: Record<Djur['art'], (d: VildtDjur, hall: DjurHall, istid:
   fagel: (d, hall) => fagelBild(d.u ?? 1, hall),
 };
 export const vildBild = (d: VildtDjur, hall: DjurHall) => VILDBILD[d.art](d, hall, iIstiden(ageIndex(s, ui.nu)));
+// de tama djurens bilder (Björns val, steg 11.14.1): hunden (valpen tills den är vuxen), fåret och geten i tre utseenden efter id:t;
+// de andra har en platshållare (TAMDJUR.ikon): ett djur utan egen bild (hasIcon) ritas med den
+export function tamBild(d: { id: number; art: string; born: number }): (h: DjurHall) => string | undefined {
+  const a = d.art;
+  const ung = a === 'hund' && (ui.nu - d.born) / DAY < TAMDJUR.hund.vuxen, art = ung ? 'valp' : a, n = [4, 3, 2].find(k => hasIcon(`kb_tam_${art}_${k}_sida`)) ?? 3, v = 1 + Math.abs(d.id) % n; // kon har fyra utseenden (steg 12.6.1), hönan två (steg 16.3.60)
+  return h => { const k = `kb_tam_${art}_${v}_${h}`; return hasIcon(k) ? k : undefined; };
+}
+// hållet ett djur går åt, efter hur långt det gått sedan det ritades senast (steg 5.1.11): mest i sidled syns det från sidan. Ett djur
+// som står still behåller sitt håll, och ett nytt syns från sidan
+export const gangHall = (dx: number, dy: number, forr: DjurHall = 'sida'): DjurHall =>
+  Math.hypot(dx, dy) <= 0.01 ? forr : Math.abs(dx) >= Math.abs(dy) * 0.8 ? (dx > 0 ? 'sida' : 'vast') : dy > 0 ? 'fram' : 'bak';
 // porträttet på kortet (steg 9.2.51): bilden på kartan, helt och i sina egna proportioner, i hela gånger och högst 64 punkter
 export function portrattAv(k: string) {
   const c = iconCanvas(k), sk = Math.max(1, Math.min(4, Math.floor(64 / Math.max(c.width, c.height))));

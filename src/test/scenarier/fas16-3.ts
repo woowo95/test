@@ -32,7 +32,7 @@ import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { person as personFlik } from '../../ui/flikar/person';
 import { sak as sakFlik, SAK_SLAG } from '../../ui/flikar/sak';
-import { VILDBILD, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
+import { VILDBILD, gangHall, tamBild, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
 import { DJUR_HALL, hasIcon, iconCanvas, hangBild, iRutan, kartbild, PAL, PIX } from '../../ikoner';
 import { setByn, ui } from '../../ui/lage';
 import { LAG, hjalpKlick, lagstBehov, lagstTecken } from '../../ui/hjalp';
@@ -41,6 +41,8 @@ import { symDelar } from '../../ui/symboler';
 import { KARNA } from '../../portrattkarna';
 import { STEN } from '../../ui/runstenar';
 import { skapad } from '../../ui/utseende';
+import { DJURBILDER } from '../../djurbilder';
+import { djuretsHall } from '../../djurhall';
 import { KARTBILDER } from '../../kartbilder';
 import { GUI } from '../../guibilder';
 import { TECKEN, TECKENPAL } from '../../ui/varldbild';
@@ -12014,5 +12016,66 @@ SCENARIER.smabett = {
       ut.push([`i byn: rådjuret vänder sig mot jägaren ${r.vander} gånger, biter ${r.slag} gånger och träffar ${r.traff}, och jägaren har fått ${r.sar} bett`, r.vander >= 10 && r.traff > 0 && r.traff < r.slag && r.sar > 0]);
     }
     return ut;
+  },
+};
+
+SCENARIER.djurhall = {
+  text: 'Steg 16.3.439: varje djur på kartan, vilt och tamt i alla utseenden, har huvudet åt det håll det går, åt höger och åt vänster. Provet letar upp huvudet i bilden som ritas och litar inte på hållet bilden säger att den är ritad åt',
+  kor: () => {
+    utanWebblasare();
+    // var huvudet (ögat eller nosen) sitter i varje ritning, avläst i bilden: punkten i ritningen. Den vars ritning görs om eller är ny
+    // läses av igen här
+    const HUVUD: Record<string, [string, number, number][]> = {
+      hund: [['tam_hund_1_sida', 24, 5], ['tam_hund_2_sida', 26, 5], ['tam_hund_3_sida', 24, 5]], valp: [['tam_valp_1_sida', 17, 4], ['tam_valp_2_sida', 18, 4], ['tam_valp_3_sida', 17, 4]],
+      far: [['tam_far_1', 4, 5], ['tam_far_2', 5, 5], ['tam_far_3', 4, 5]], get: [['tam_get_1', 3, 4], ['tam_get_2', 3, 4], ['tam_get_3', 4, 4]],
+      gris: [['tam_gris_1', 3, 3], ['tam_gris_2', 3, 3], ['tam_gris_3', 3, 3]], ko: [['tam_ko_1', 3, 5], ['tam_ko_2', 3, 5], ['tam_ko_3', 3, 5], ['tam_ko_4', 3, 5]],
+      oxe: [['tam_oxe_1', 3, 6], ['tam_oxe_2', 3, 6], ['tam_oxe_3', 3, 6], ['tam_oxe_4', 3, 6]], hast: [['tam_ko_1', 3, 5]], hona: [['hons', 2, 8], ['hons', 20, 2]],
+      vildsvin: [['vildsvin_1', 4, 7], ['vildsvin_2', 4, 6], ['vildsvin_3', 4, 7]],
+      varg: [['varg 0', 32, 7]], kanin: [['kanin 0', 9, 5], ['kanin 1', 9, 3]], radjur: [['radjur 0', 22, 5], ['radjur 1', 22, 9]],
+      fagel: [['fagel 0', 16, 2], ['fagel 1', 10, 2], ['fagel 2', 8, 2]], bjorn: [['bjorn 0', 41, 12]], bjornunge: [['bjornunge 0', 20, 6]],
+    };
+    const ritningar: Record<string, readonly string[]> = { hons: KARTBILDER.hons!.rader };
+    for (const [id, b] of Object.entries(KARTBILDER)) if (b.vand) ritningar[id] = b.rader;
+    for (const [art, l] of Object.entries(DJURBILDER.ritningar)) l.forEach((q, v) => { ritningar[`${art} ${v}`] = q.sida; });
+    const avlasta = Object.values(HUVUD).flat(), ejAvlast = Object.keys(ritningar).filter(id => !avlasta.some(([k]) => k === id));
+    // biten av ritningen runt huvudet, 5 × 5 punkter, rättvänd och spegelvänd, och var i en bild den finns (mitten, andel av bredden)
+    const bit = (id: string, x: number, y: number) => Array.from({ length: 5 }, (_, j) => Array.from({ length: 5 }, (_, i) => ritningar[id]![y - 2 + j]?.[x - 2 + i] ?? '.').join(''));
+    const letaBit = (rader: readonly string[], b: string[]) => {
+      const ut: number[] = [], w = rader[0]!.length;
+      for (const v of [b, b.map(r => [...r].reverse().join(''))]) for (let y = 0; y + 5 <= rader.length; y++) for (let x = 0; x + 5 <= w; x++) if (v.every((r, j) => rader[y + j]!.startsWith(r, x))) ut.push((x + 2.5) / w);
+      return ut;
+    };
+    // sidan huvudet är åt i en bild av arten, och vilka ritningar som kan vara den
+    const huvudet = (art: string, rader: readonly string[]) => {
+      const t = (HUVUD[art] ?? []).flatMap(([id, x, y]) => letaBit(rader, bit(id, x, y)).map(a => ({ id: `${id} ${x}`, a })));
+      return { hall: !t.length ? 'inget huvud' : t.every(q => q.a > 0.55) ? 'höger' : t.every(q => q.a < 0.45) ? 'vänster' : 'oklart', ids: t.map(q => q.id) };
+    };
+    // djuren: varje vild art och varje tam art i registret, med så många id att alla utseenden kommer med
+    const djur: { namn: string; art: string; bild: (h: (typeof DJUR_HALL)[number]) => string | undefined }[] = [], IDN = Array.from({ length: 60 }, (_, i) => i + 1);
+    for (const art of Object.keys(VILDBILD) as SIM.Djur['art'][]) for (const id of IDN) for (const istid of [false, true]) djur.push({ namn: art, art, bild: h => VILDBILD[art]({ art, id, u: id % 3 }, h, istid) });
+    for (const art of Object.keys(SIM.TAMDJUR)) for (const id of IDN) djur.push({ namn: art, art, bild: tamBild({ id, art, born: ui.nu - 50 * SIM.DAY }) });
+    for (const id of IDN) djur.push({ namn: 'valpen', art: 'valp', bild: tamBild({ id, art: 'hund', born: ui.nu }) });
+    const seddaRitningar = new Set<string>(), fel = new Set<string>(), arter = [...new Set(djur.map(d => d.namn))], GAR: [string, number, number][] = [['höger', 0.05, 0], ['höger', 0.05, 0.03], ['höger', 0.05, -0.03], ['vänster', -0.05, 0], ['vänster', -0.05, 0.03], ['vänster', -0.05, -0.03]];
+    for (const d of djur) {
+      for (const [at, dx, dy] of GAR) {
+        const h = gangHall(dx, dy, 'bak'), k = d.bild(h);
+        if (!k || !hasIcon(k)) { fel.add(`${d.namn} utan bild (${h})`); continue; }
+        const r = huvudet(d.art, PIX[k]!); r.ids.forEach(q => seddaRitningar.add(q));
+        if (r.hall !== at) fel.add(`${d.namn} går åt ${at}, huvudet: ${r.hall} (${k})`);
+        if (gangHall(0, 0, h) !== h) fel.add(`${d.namn} vänder sig när det stannar`);
+      }
+      for (const h of ['fram', 'bak'] as const) if (!hasIcon(d.bild(h) ?? '')) fel.add(`${d.namn} utan bild (${h})`);
+    }
+    const osedda = avlasta.map(([id, x]) => `${id} ${x}`).filter(k => !seddaRitningar.has(k));
+    // provet ser ett djur som går baklänges: fåret som säger fel håll
+    const far = KARTBILDER.tam_far_1!, bak = djuretsHall(far.vand === 'vast' ? 'ost' : 'vast', far);
+    const vaxter = readFileSync(new URL('../../ui/vaxter.ts', import.meta.url), 'utf8'), rita = vaxter.slice(vaxter.indexOf('function ritaDjur'), vaxter.indexOf('const lador'));
+    return [
+      [`huvudet är avläst i varje ritning av ett djur (${Object.keys(ritningar).length})${ejAvlast.length ? `, saknas: ${ejAvlast.join(', ')}` : ''}`, !ejAvlast.length],
+      [`varje djur har huvudet åt det håll det går, åt höger och vänster: ${arter.join(', ')}${fel.size ? ` (fel: ${[...fel].slice(0, 12).join('; ')})` : ''}`, !fel.size],
+      [`alla ritningar har setts gå (${seddaRitningar.size})${osedda.length ? `, inte: ${osedda.join(', ')}` : ''}`, !osedda.length],
+      [`ett får som säger fel håll går baklänges, och provet ser det (österut är huvudet åt ${huvudet('far', bak.sida.rader).hall})`, huvudet('far', bak.sida.rader).hall === 'vänster' && huvudet('far', bak.vast.rader).hall === 'höger'],
+      ['kartan väljer hållet och bilden med samma funktioner som provet (gangHall, tamBild)', rita.includes('gangHall(dx, dy, e?.h)') && vaxter.includes('undefined, tamBild(d))')],
+    ];
   },
 };
