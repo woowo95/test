@@ -228,8 +228,8 @@ ovaKrok.ova = (s, p, sk, tim) => ova(s, p, sk, tim * STEG.ovningArbete * (STEG.o
 // Också när bördan växer med en hel sak (steg 6.1.1), så att fliken Utrustning, texten och porträttet visar det man bär
 // vid tiden som visas, som kartan
 export const spar = { pa: false, v: new WeakMap<Person, number[]>(), u: new WeakMap<Person, [number, Task | undefined][]>() };
-const uppgiftNyckel = (t?: Task) => t ? `${t.act}|${t.phase}|${t.tool ?? ''}|${t.hopp ? 1 : 0}|${Math.floor(t.carry + 1e-9)}|${Object.values(t.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0)}|${t.smyg ? 1 : 0}${t.jf ? 1 : 0}|${t.leta ?? ''}|${t.sok ? 1 : 0}` : '';
-const kopia = (t?: Task): Task | undefined => t && { ...t, path: undefined, items: t.items && { ...t.items } };
+const uppgiftNyckel = (t?: Task) => t ? `${t.act}|${t.phase}|${t.tool ?? ''}|${t.hopp ? 1 : 0}|${Math.floor(t.carry + 1e-9)}|${Object.values(t.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0)}|${t.smyg ? 1 : 0}${t.kast ? 1 + (t.kast.strid === undefined ? 1 + t.kast.hamta.length : 0) : 0}|${t.leta ?? ''}|${t.sok ? 1 : 0}` : '';
+const kopia = (t?: Task): Task | undefined => t && { ...t, path: undefined, items: t.items && { ...t.items }, kast: t.kast && { ...t.kast, hamta: [...t.kast.hamta] } };
 function sparaUppgift(p: Person, t: number) {
   const u = spar.u.get(p);
   if (!u) return;
@@ -1894,7 +1894,7 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
   const tomt = !!del && !tk.sok && tomtFor(s, p, res as Kind, rich); // samma gräns som fisket (steg 15.1.132)
   if (res && del) takeFrom(s, res, tk.tx, tk.ty, y, del.r);
   // den som arbetar ser hur mycket som finns i området och minns det
-  const jagar = !!(tk.smyg || tk.jf); // jägaren har djuret framför sig: då är platsen inte tom, vad värmekartan än säger (steg 16.3.400)
+  const jagar = !!(tk.smyg || tk.kast); // jägaren har djuret framför sig: då är platsen inte tom, vad värmekartan än säger (steg 16.3.400)
   if (res && (rich < PLATS.tomtGrans && !jagar || chance(s, 1 / STEG.minneSek, dtSec, 'minne', p))) lookAround(s, p, tk.tx, tk.ty);
   // det arbetet ger läggs i bördan; något annat än det arbetet ger tas bara med om det ryms i händerna (steg 6.1.8),
   // utom ett sällsynt fynd (flintan), som man inte lämnar
@@ -1928,7 +1928,7 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
   // tid för en tur finns inte (steg 6.1.10): arbetet slutar annars när det är slut (tk.until) eller när något går före (val.ts)
   const full = fullBorda(s, p, tk), has = isCarrying(tk);
   // platsen är tom: arbetet (jakten) slutar. Samlandet går på rundan, som själv går vidare. Jägaren som redan gått vidare för att leta (jakt.ts) fortsätter
-  if (tomt && tk.phase === 'do' && !runda && !(tk.smyg || tk.jf)) tk.until = now;
+  if (tomt && tk.phase === 'do' && !runda && !(tk.smyg || tk.kast)) tk.until = now;
   if ((full || (tk.act === 'jakt' && jaktFallt(tk))) && has && !(tk.styckTill && tk.styckTill > now)) { // den som styckar ett djur gör det klart först (styckning.ts)
     hemMedBordan(s, tk);
   }

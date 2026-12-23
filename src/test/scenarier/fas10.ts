@@ -2,7 +2,7 @@
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, medTal, jaktFran, smygPlats, smygTill, byggKlart, byggare, kor, klockan, medBank, setMat, tandEld, testBy, bearbetaVid, harHamtat } from './hjalp';
+import { SCENARIER, medTal, jaktFran, smygPlats, jaktKlart, smygTill, byggKlart, byggare, kor, klockan, medBank, setMat, tandEld, testBy, bearbetaVid, harHamtat } from './hjalp';
 
 // en landruta i byns närhet, d rutor öster om mitten (eller närmast efter)
 const landVid = (s: SIM.State, d: number) => {
@@ -157,10 +157,10 @@ SCENARIER.vildsvin = {
     for (let i = 0; i < 200; i++) {
       const tk = jaktFran(s, p, 'flintspjut', v0, { stackar: [], kartStrider: undefined });
       s.now = t0; Object.assign(p, smygPlats(s, v0, 7, Math.PI + i)); p.skador?.splice(0); p.health = 1; p.died = undefined;
-      if (!smygTill(s, p, tk) || !tk.jf) continue;
-      if (SIM.flockArtAv(tk.jf.id)?.art === 'vildsvin') ut.mal++;
-      const anf = !!tk.jf.anfall;
-      SIM.jaktKlar(s, p, tk);
+      const f = smygTill(s, p, tk); if (!f) continue;
+      if (SIM.flockArtAv(f.id)?.art === 'vildsvin') ut.mal++;
+      const anf = f.anfall;
+      jaktKlart(s, p, tk);
       if (tk.items?.vildsvin || tk.items?.vildsvindel) { ut.fallt++; if (tk.items?.vildsvindel) ut.del++; }
       if (anf) {
         ut.anfall++;

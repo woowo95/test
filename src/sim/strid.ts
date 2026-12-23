@@ -112,6 +112,8 @@ export const STRID = balans('strid', {
   jarnPil: 1.25, // järnpilen skadar så här många gånger mer än flintpilen (steg 13.4.2)
   ringad: 0.1, // så mycket lättare det är att träffa den som redan slåss med en annan, per extra motståndare (steg 8.7.7)
   bakomTrad: 0.5, // en pil mot någon bakom ett träd träffar trädet så här ofta
+  iVagen: 0.5, vagenR: 0.35, // den som står i kastets väg utan att vara med i striden, så här nära linjen (rutor), träffas så här ofta (steg 16.3.401)
+  forbi: 1, // ett kast som missar landar så här många rutor bortom den det kastades mot
   skoldSlag: 0.3, skoldPil: 0.6, // skölden blockerar 3 av 10 slag och 6 av 10 pilar och kast (steg 8.7.3)
   jarnSkoldSlag: 0.5, jarnSkoldPil: 0.8, // järnskölden 5 av 10 slag och 8 av 10 pilar (steg 12.2.8)
   kvSkada: [0.6, 0.8, 1, 1.2, 1.4, 1.8], // vapnets skada gånger detta efter kvaliteten (usel, slarvig, normal, fin, mästerverk, perfekt)
@@ -249,7 +251,7 @@ export const STRID = balans('strid', {
 // händerna och djurens bett. kast = vapnet kan kastas (steg 3.7.7): räckvidden, skadan, hur många kast man har (skott) och om
 // det fastnar i såret; ett vapen som bara kastas när man har ett reservvapen (spjutet) har reserv. Pilbågen kommer i 9.4.1
 interface KastDef { ammo?: string; // ammunitionen; för pilarna är slagen raderna i PILSLAG (steg 13.4.2)
-  pil?: true; rack: number; skada: number; skott: number; fastnar?: true; reserv?: true; slag?: Slag } // slag: vad kastet gör med kroppen, om det är ett annat än vapnets (pilen sticker, steg 12.1.58)
+  pil?: true; rack: number; skada: number; skott: number; fastnar?: true; reserv?: true; slag?: Slag; mark?: true } // mark: det som kastas plockas från marken där man står, om man inget har med sig (stenen, jakt.ts). slag: vad kastet gör med kroppen, om det är ett annat än vapnets (pilen sticker, steg 12.1.58)
 interface VapenDef { hud?: number; /* hur mycket av slagets grad som spräcker huden: sårets blödning och storleken i blödningen gånger detta, 1 om inget står (steg 16.3.182) */ skarpa: number; namn: string; skada: number; takt: number; rack: number; slag: Slag; ord: string; tecken: string; kast?: KastDef; liten?: true; krok?: true } // krok = vapnet har ett skägg som griper skölden (krokhugget, steg 15.5.6): järn går att smida så, flinta inte
 export const VAPEN = {
   hand: { hud: 0.2, skarpa: 0, namn: 'Knytnävarna', skada: 0.14, takt: 0.9, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '👊' },
@@ -265,7 +267,7 @@ export const VAPEN = {
   bage: { skarpa: 0.1, namn: 'Pilbågen', skada: 0.1, takt: 1.2, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🔱', kast: { rack: 12, skada: 0.4, skott: 12, ammo: 'pilar', pil: true, fastnar: true, slag: 'stick' } }, // steg 8.7.6; pilen sitter kvar i såret (steg 9.5.21)
   slunga: { skarpa: 0, namn: 'Slungan', skada: 0.08, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 10, skada: 0.3, skott: 12, ammo: 'sten' }, liten: true },
   benspade: { skarpa: 0.15, namn: 'Benspaden', skada: 0.28, takt: 1.4, rack: 1.3, slag: 'slag', ord: 'slår', tecken: '{sym_benspade}' },
-  sten: { skarpa: 0, namn: 'Stenen', skada: 0.25, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 8, skada: 0.22, skott: 3 } }, // tre stenar att kasta, sedan slår man med den sista
+  sten: { skarpa: 0, namn: 'Stenen', skada: 0.25, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 8, skada: 0.22, skott: 3, mark: true } }, // tre stenar att kasta, sedan slår man med den sista
   bett: { skarpa: 0.2, namn: 'Tänderna', skada: 0.1, takt: 0.8, rack: 0.7, slag: 'bett', ord: 'biter', tecken: '🦷' },
   vargbett: { skarpa: 0.4, namn: 'Vargens käftar', skada: 0.28, takt: 1.4, rack: 0.9, slag: 'bett', ord: 'biter', tecken: '🐺' }, // vargen biter hårt (steg 3.7.1)
   betar: { skarpa: 0.5, namn: 'Vildsvinets betar', skada: 0.3, takt: 1.3, rack: 0.9, slag: 'stick', ord: 'river upp', tecken: '🦷' }, // vildsvinet (steg 10.10.4)
@@ -392,7 +394,7 @@ export const STRIDSPEL = {
   forrad: { namn: 'Försvarar sitt förråd', fall: () => SPELTAL.forrad, vag: () => SPELTAL.forradVag },
 } satisfies Record<string, { namn: string; fall: () => number; vag: () => number }>;
 export type Spel = keyof typeof STRIDSPEL;
-interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; vana: number; /* stridsvanan striden ger (steg 15.5.4) */ lek?: true; sport?: true } // sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen
+interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; vana: number; /* stridsvanan striden ger (steg 15.5.4) */ lek?: true; sport?: true; byte?: true } // byte = jakten (steg 16.3.401): man vill fälla ett djur som flyr, så man kastar efter det men springer inte efter, och man har redan vägt faran när man valde det (bytet i jakt.ts). sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen
 export const AVSIKTER = {
   lek: { get vana() { return VANA.lek; }, gor: 'Brottas på lek', namn: 'Lek', text: 'Man brottas och slår på skoj och slutar vid första riktiga smärta.', vapen: false, nere: false, modSlut: 'ge', lek: true },
   brottning: { get vana() { return VANA.lek; }, gor: 'Brottas', namn: 'Brottning', text: 'Två brottas för sportens skull utan vapen. Slagen är svaga och den som känner smärta ger sig; en skada är ovanlig.', vapen: false, nere: false, modSlut: 'ge', lek: true, sport: true },
@@ -400,11 +402,12 @@ export const AVSIKTER = {
   skada: { get vana() { return VANA.skada; }, gor: 'Slåss', namn: 'Skada', text: 'Med vapen tills den andra ligger, flyr eller ger upp.', vapen: true, nere: false, modSlut: 'fly' },
   kuva: { get vana() { return VANA.skada; }, gor: 'Slåss', namn: 'Kuva', text: 'Med vapen för att ta fångar eller få den andra att ge sig. Den som möter den som kuvar ger upp när modet tar slut i stället för att fly.', vapen: true, nere: false, modSlut: 'ge' }, // steg 11.12.6
   doda: { get vana() { return VANA.doda; }, gor: 'Slåss', namn: 'Döda', text: 'Med vapen, och den som ligger slås ihjäl. Den som möter den kan inte ge upp, bara fly eller slåss tills hen faller.', vapen: true, nere: true, modSlut: 'fly' },
+  jaga: { get vana() { return 0; }, gor: 'Jagar', namn: 'Jaga', text: 'Jägaren kastar, skjuter, sticker eller griper, och djuret flyr när det märker hen.', vapen: true, nere: false, modSlut: 'fly', byte: true }, // steg 16.3.401 (jakt.ts)
 } satisfies Record<string, AvsiktDef>;
 export type Avsikt = keyof typeof AVSIKTER;
 const AVS: Record<Avsikt, AvsiktDef> = AVSIKTER;
 // hur striden börjar, som en mening (steg 6.7.1): "Striden börjar: man slåss för att skada."
-const BORJAR: Record<Avsikt, string> = { lek: 'man brottas på lek', brottning: 'man brottas i en match', slagsmal: 'man slåss med händerna', skada: 'man slåss för att skada', kuva: 'man slåss för att ta fångar', doda: 'man slåss för att döda' };
+const BORJAR: Record<Avsikt, string> = { lek: 'man brottas på lek', brottning: 'man brottas i en match', slagsmal: 'man slåss med händerna', skada: 'man slåss för att skada', kuva: 'man slåss för att ta fångar', doda: 'man slåss för att döda', jaga: 'jägaren är framme vid djuret' };
 
 // ---------- händelserna i loggen (registret) ----------
 // tecken = symbolen först i loggen (platshållare tills bildstilen har dem), ord = hur meningen börjar
@@ -416,6 +419,8 @@ export const STRIDHANDELSER = {
   traff: { tecken: '💥', namn: 'Träff' },
   tog: { tecken: '🛡️', namn: 'Kläderna tog slaget' },
   miss: { tecken: '{sym_miss}', namn: 'Miss' },
+  grepp: { tecken: '🤲', namn: 'Griper' }, // ett litet djur med händerna (steg 16.3.401)
+  vander: { tecken: '↩️', namn: 'Vänder sig mot jägaren' }, // bytet som inte flyr (steg 16.3.401)
   parera: { tecken: '⚔️', namn: 'Parerar' }, // steg 3.7.2
   duck: { tecken: '🌀', namn: 'Duckar' },
   backar: { tecken: '↩️', namn: 'Backar' },
@@ -461,7 +466,12 @@ export type Handelse = keyof typeof STRIDHANDELSER;
 // torst = blodtörsten 0–1 (steg 3.7.6), sikte = skickligheten med kast (Träffsäkerhet, steg 3.7.7; annars skicklighet)
 export interface KampeStats { styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number; torst?: number; sikte?: number; vana?: number /* stridsvanan, 0–1 (steg 15.5.4) */ }
 export type KampeLage = 'strid' | 'nere' | 'ger' | 'flykt' | 'borta' | 'dod';
+// ett djur som är ett byte (jakten, steg 16.3.401, jakt.ts): traff = hur lätt det är att träffa mot en hare, osedd och flyr = gånger
+// detta när det inte har märkt jägaren och när det har det, dod = det dör av sår av den här graden sammanlagt, skygg = chansen
+// att det flyr när det märker jägaren (annars vänder det sig mot hen och är inget byte längre)
+export interface Byte { traff: number; osedd: number; flyr: number; dod: number; skygg: number }
 export interface Kampe {
+  byte?: Byte;
   fara?: number; // hur stor faran ser ut för hen när hen väger striden (fiendernas styrka och modfallen), 1 = som den är: den berusade ser den mindre (rusFara, steg 16.3.185)
   emp?: number; raddar?: number; // empatin, och den blödande vän hen är på väg till (steg 9.5.18)
   hjalp?: true; // en hjälpare: slåss inte, väntar på avstånd och drar undan den som fallit (steg 9.5.20)
@@ -503,13 +513,14 @@ export interface Kampe {
 // ett kast eller en knuff) är raden med sl: hur det gick (träff, kläderna tog det, miss, parerat, duckat, vådaträff, knuff, omkull),
 // och l är hur länge det tar på klockan (vapnets takt: tiden till samma kämpes nästa anfall). Bilden, loggen, krönikan och
 // rapporten läser de här raderna (slagen nedan), så att ett slag i koden är ett slag i bilden
-export interface StridRad { t: number; h: Handelse; a?: number; b?: number; d?: Kroppsdel; k?: SkadaTyp; g?: number; v?: Vapen; kl?: string; kast?: 1; sl?: 1; l?: number }
+export interface StridRad { t: number; h: Handelse; a?: number; b?: number; d?: Kroppsdel; k?: SkadaTyp; g?: number; v?: Vapen; kl?: string; kast?: 1; sl?: 1; l?: number; nx?: number; ny?: number; ner?: 1 | 'borta' | 'trasig' } // ner = det kastade har landat i världen (landar i StridVarld) på nx, ny, och om det försvann eller gick sönder
 export interface Strid {
   avsikt: Avsikt; t: number; w: number; h: number; r: number; vind: number; dimma: number; // vind = blåsten 0–1 och dimma = dimman 0–1 (vädret)
   halt: number; marken: { v: Vapen; x: number; y: number; av: number }[]; // halkan 0–1 och vapnen som tappats (steg 3.7.8)
   banret?: { x: number; y: number; sida: 0 | 1 }[]; // banren som ligger på marken och vems de är (merkesmannen, steg 15.5.13)
   hinder?: Hinder[]; // väggarna på platsen (steg 3.7.20)
   kampar: Kampe[]; logg: StridRad[];
+  utanfor?: Kampe[]; // de som träffats av ett kast utan att vara med i striden: de stod i vägen (steg 16.3.401)
   karta?: true; // striden sker på kartans rutor (steg 10.1.4, kartstrid.ts): x och y är kartans, och väggarna och vattnet är världens
   slut?: { t: number; vinnare: 0 | 1 | -1 };
   avgjord?: number; // när ena sidan inte längre hade någon som slåss (STRID.efterTid)
@@ -638,6 +649,8 @@ export function flyTid(st: Strid, k: Kampe) {
   return (flocken.length > 1 && flocken.filter(o => !iStrid(o)).length * 2 >= flocken.length ? STRID.flockHalv : 1) / takt;
 }
 const slarNere = (st: Strid, k: Kampe) => avsiktAv(st, k).nere || (!AVS[st.avsikt].lek && (k.st.torst ?? 0) >= STRID.ruser);
+// kastar k efter m, som flyr? På jakten, när m är inom räckhåll för det hen har kvar att kasta (steg 16.3.401)
+const kastarEfter = (st: Strid, k: Kampe, m: Kampe) => !!avsiktAv(st, k).byte && m.lage === 'flykt' && !!k.skott && dist(k, m) <= (VAP[k.vapen].kast?.rack ?? 0);
 function valjMal(st: Strid, k: Kampe) {
   if (k.jagar !== undefined) { const m = st.kampar.find(o => o.pid === k.jagar && iStrid(o)); if (m) return m; }
   if (k.vand !== undefined) { const m = st.kampar.find(o => o.id === k.vand && iStrid(o)); if (m) return m; } // vildsvinet vänder sig mot den som skadade det (steg B.25)
@@ -645,7 +658,7 @@ function valjMal(st: Strid, k: Kampe) {
   const fri = !st.kampar.some(o => o.sida !== k.sida && iStrid(o) && o.mal === k.id); // ingen slår mot hen: hen står bakom eller är en av många kring samma fiende (steg B.50)
   let bast: Kampe | undefined, bd = Infinity;
   for (const m of st.kampar) {
-    if (m.sida === k.sida || (m.hjalp && dist(k, m) > STRID.hjalpNara) || !(iStrid(m) || ((m.lage === 'nere' || m.lage === 'flykt') && foljerEfter(st, k, m)))) continue; // djuren efter sin rad (KAMPAR.fly, steg B.25)
+    if (m.sida === k.sida || (m.hjalp && dist(k, m) > STRID.hjalpNara) || !(iStrid(m) || ((m.lage === 'nere' || m.lage === 'flykt') && foljerEfter(st, k, m)) || kastarEfter(st, k, m))) continue; // djuren efter sin rad (KAMPAR.fly, steg B.25)
     const vanner = st.kampar.reduce((a, o) => a + (o !== k && o.sida === k.sida && iStrid(o) && o.mal === m.id ? 1 : 0), 0);
     const van = fri && iStrid(m) && m.mal !== undefined && m.mal !== k.id && !m.hjalp ? st.kampar.find(o => o.id === m.mal && o.sida === k.sida && iStrid(o)) : undefined; // vännen fienden slåss med
     const d = dist(k, m) - (van ? STRID.vanNod * nodAv(van) : 0) + (m.lage === 'nere' ? 2 : 0) - (iStrid(m) && m.mal !== undefined && m.mal !== k.id ? STRID.ringa : 0) + STRID.trangsel * vanner - (k.mal === m.id ? STRID.malKvar : 0) + (dist(k, m) < STRID.platsNara && !platsVid(st, k, m) ? STRID.utanPlats : 0) - (led && m.mal === led.id && dist(m, led) <= STRID.skyddVakt ? STRID.skyddMal : 0); // vännen går hellre mot den som anfaller ledaren (steg 3.7.12); // den som står är farligare än den som ligger, den som slåss med en annan lockar mindre, och den som redan har många mot sig väljs helst inte (steg B.6)
@@ -663,7 +676,7 @@ const KANT = 0.3; // så nära en vägg eller planens kant kommer man
 // vatten, och det som händer blir riktigt direkt: såret sätts på personen när slaget träffar (skada svarar om hen dog av det), och
 // den som dör är död (fall). Utan värld (testarenan tills steg 10.1.6, och de äldre striderna) gäller platsens egna hinder
 // blodet (steg 12.1.58): en kämpe som är en person blöder i hälsan (halsa.ts), inte i striden, och trycket på såret gäller personens sår
-export interface StridVarld { ropar?(k: Kampe): void; /* den som drog sig undan ropar på vänner (steg 16.3.184) */ vagg(x: number, y: number): boolean; skada?(k: Kampe, w: Kampe['skador'][number], av: Kampe): boolean; fall?(k: Kampe, h: KampeLage): void; halsaBlod?(k: Kampe): boolean; tryck?(k: Kampe, av?: Kampe): void }
+export interface StridVarld { ropar?(k: Kampe): void; /* den som drog sig undan ropar på vänner (steg 16.3.184) */ vagg(x: number, y: number): boolean; skada?(k: Kampe, w: Kampe['skador'][number], av: Kampe): boolean; fall?(k: Kampe, h: KampeLage): void; halsaBlod?(k: Kampe): boolean; /* ett träd på punkten, som man går förbi men som tar ett kast, den första som står i vägen mellan a och b utan att vara med i striden, och det kastade v från a som landar på (x, y) efter d rutor (steg 16.3.401) */ trad?(x: number, y: number): boolean; ivagen?(a: Kampe, b: Kampe): Kampe | undefined; landar?(a: Kampe, v: Vapen, x: number, y: number, d: number): 'borta' | 'trasig' | undefined; tryck?(k: Kampe, av?: Kampe): void }
 let varld: StridVarld | undefined;
 export function iVarlden<T>(v: StridVarld, f: () => T): T { const forr = varld; varld = v; try { return f(); } finally { varld = forr; } }
 const iVagg = (st: Strid, x: number, y: number) => varld ? varld.vagg(x, y) : !!st.hinder?.some(o => x > o.x - KANT && x < o.x + o.b + KANT && y > o.y - KANT && y < o.y + o.h + KANT);
@@ -686,6 +699,15 @@ function sikt(st: Strid, x0: number, y0: number, x1: number, y1: number) {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
   for (let i = 1; i <= n; i++) if (iVagg(st, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
   return true;
+}
+// det första som tar ett kast från a mot b: en vägg, vattnet eller ett träd mellan dem (inte på rutorna där de själva står)
+function skyddMellan(st: Strid, a: Kampe, b: Kampe): { x: number; y: number } | undefined {
+  const n = Math.ceil(dist(a, b) / 0.25), pa = (k: Kampe, x: number, y: number) => Math.floor(k.x) === Math.floor(x) && Math.floor(k.y) === Math.floor(y);
+  for (let i = 1; i <= n; i++) {
+    const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n;
+    if (iVagg(st, x, y) || varld?.trad?.(x, y) && !pa(a, x, y) && !pa(b, x, y)) return { x, y };
+  }
+  return undefined;
 }
 // den raka vägen går förbi hindren (på deras avstånd, eller bort från den man redan står nära)
 interface Vaj { o: Kampe; r: number }
@@ -924,12 +946,12 @@ export const starKvar = (k: Kampe) => iStrid(k);
 // stridens takt (steg B.7): så mycket av det som går per sekund (blödningen) som hinner gå per sekund på klockan
 // slagets tyngd mot den som står och slåss (steg B.10): i snitt, och för ett slag
 const tyngdSnitt = () => STRID.latt + (1 - STRID.latt) / (STRID.latthet + 1);
-const tyngd = (st: Strid, b: Kampe) => utsatt(b) ? 1 : STRID.latt + (1 - STRID.latt) * Math.pow(slump(st), STRID.latthet);
+const tyngd = (st: Strid, b: Kampe) => utsatt(b) || b.byte ? 1 : STRID.latt + (1 - STRID.latt) * Math.pow(slump(st), STRID.latthet);
 export const stridTakt = () => tyngdSnitt() / STRID.glesare;
 const slar = (a: Kampe) => { a.slag++; }; // ett anfall till, för rapporten
 // ---------- slaget som händelse (steg 10.1.3) ----------
 // hur ett anfall kan gå: raden som säger det är anfallets händelse. I parera och duck står försvararen först (a) och den som slog sedan (b)
-const UTFALL = new Set<Handelse>(['traff', 'tog', 'miss', 'parera', 'duck', 'vada', 'knuff', 'omkull', 'krok', 'avvapna', 'stot', 'finte']);
+const UTFALL = new Set<Handelse>(['traff', 'tog', 'miss', 'parera', 'duck', 'vada', 'knuff', 'omkull', 'krok', 'avvapna', 'stot', 'finte', 'grepp']);
 // anfallet som just gjordes (raderna från n0) märks som en händelse med längden vant (sekunder på klockan)
 function markSlag(st: Strid, n0: number, vant: number) {
   for (let i = n0; i < st.logg.length; i++) if (UTFALL.has(st.logg[i].h)) { st.logg[i].sl = 1; st.logg[i].l = Math.round(vant * 1000) / 1000; return; }
@@ -955,7 +977,7 @@ const utsatt = (b: Kampe) => b.lage === 'nere' || b.lage === 'flykt' || b.ligger
 const oppen = (st: Strid, m: Kampe) => utsatt(m) || !st.kampar.some(o => o.sida !== m.sida && iStrid(o) && dist(o, m) <= STRID.nara);
 const klar = (st: Strid, k: Kampe, m: Kampe) => k.vant <= 0 && (!k.oppning || oppen(st, m));
 const klarKast = (st: Strid, k: Kampe, m: Kampe) => klar(st, k, m) && (!k.kastVant || oppen(st, m));
-export const chansMot = (a: Kampe, b: Kampe, skick: number) => clamp((STRID.traffBas + (skick - b.st.skicklighet) * STRID.traffPer - (b.st.smidighet - 10) * STRID.smidUndan) * kroppTraff(a), STRID.traffMin, STRID.traffMax) * (utsatt(b) ? STRID.utsatt : 1); // den som ligger, böjer sig ner eller vänt ryggen är lätt att träffa
+export const chansMot = (a: Kampe, b: Kampe, skick: number) => clamp((STRID.traffBas + (skick - b.st.skicklighet) * STRID.traffPer - (b.st.smidighet - 10) * STRID.smidUndan) * kroppTraff(a), STRID.traffMin, STRID.traffMax) * (b.byte ? b.byte.traff * (b.overraskad ? b.byte.osedd : b.byte.flyr) : utsatt(b) ? STRID.utsatt : 1); // bytet på jakten har egna tal (Byte); den som ligger, böjer sig ner eller vänt ryggen är lätt att träffa
 const duckar = (st: Strid, b: Kampe, f = 1) => !b.ligger && !b.overraskad && !b.bocker && !b.balans && b.bar === undefined && slump(st) < f * STRID.duck * Math.max(0, 1 + STRID.duckSmid * (b.st.smidighet - 10)) * rorlighet(b) * (1 - STRID.ontVarj * ontAv(b)) * (b.klader.some(kladTung) ? 1 - STRID.duckTung : 1);
 // det första slaget, kastet eller knuffen mot den överraskade (steg B.30): hen värjer sig inte, och sedan är hen med
 function slaEtt(st: Strid, a: Kampe, b: Kampe, f: (st: Strid, a: Kampe, b: Kampe) => void = slaEtt0) { const o = st.kampar.filter(k => k.overraskad && k.sida !== a.sida), n = st.logg.length; f(st, a, b); markt(st, o, n); }
@@ -1032,11 +1054,12 @@ const iHanden = (k: Kampe) => k.vapen !== 'hand' && !sortAv(k).naturligt; // ett
 interface AnfallDef { namn: string; h?: Handelse; /* raden i loggen när slaget görs */ svar?: true; krav?: number; /* närstriden den skicklige behöver för att komma på det svåra slaget själv */ vapen?: true; takt?: number; /* gånger vapnets takt (finten tar halva) */ poang?: (st: Strid, a: Kampe, b: Kampe) => number; gor: (st: Strid, a: Kampe, b: Kampe) => void }
 export const ANFALL = {
   slag: { namn: 'Slaget', gor: (st, a, b) => slaEtt(st, a, b) }, // det vanliga slaget med vapnet eller händerna
-  knuff: { namn: 'Knuffen', poang: (_st, a, b) => b.ligger ? 0 : a.vapen === 'hand' ? STRID.knuffHand : STRID.knuff, gor: (st, a, b) => knuffa(st, a, b) }, // knuff, fall och tappade vapen (steg 3.7.8)
+  knuff: { namn: 'Knuffen', poang: (_st, a, b) => b.ligger || b.byte ? 0 : a.vapen === 'hand' ? STRID.knuffHand : STRID.knuff, gor: (st, a, b) => knuffa(st, a, b) }, // knuff, fall och tappade vapen (steg 3.7.8)
   krok: { namn: 'Krokhugget', h: 'krok', svar: true, krav: 8, vapen: true, poang: (_st, a, b) => VAP[a.vapen].krok && skoldUppe(b) ? ANFALLTAL.krok : 0, gor: (st, a, b) => slaEtt(st, a, b, krokhugg) },
   avvapna: { namn: 'Avväpna', h: 'avvapna', svar: true, krav: 10, vapen: true, poang: (_st, a, b) => iHanden(a) && iHanden(b) ? ANFALLTAL.avvapna * VAP[b.vapen].skada / ANFALLTAL.avvapnaSkada : 0, gor: (st, a, b) => slaEtt(st, a, b, (st, a, b) => slaEtt0(st, a, b, { vid: avvapnar })) },
-  lag: { namn: 'Låghugget', vapen: true, poang: (_st, a, b) => iHanden(a) ? (b.skold ? ANFALLTAL.lagSkoldPoang : ANFALLTAL.lag) : 0, gor: (st, a, b) => slaEtt(st, a, b, (st, a, b) => slaEtt0(st, a, b, { lagt: true })) }, // steg 15.5.8
+  lag: { namn: 'Låghugget', vapen: true, poang: (_st, a, b) => iHanden(a) && !b.byte ? (b.skold ? ANFALLTAL.lagSkoldPoang : ANFALLTAL.lag) : 0, gor: (st, a, b) => slaEtt(st, a, b, (st, a, b) => slaEtt0(st, a, b, { lagt: true })) }, // steg 15.5.8
   finte: { namn: 'Finten', h: 'finte', svar: true, krav: 12, vapen: true, takt: 0.5, poang: (st, a, b) => iHanden(a) && !a.finte && sortAv(b).parerar && iStrid(b) && !b.ligger && framifran(st, b, a) ? ANFALLTAL.finte : 0, gor: (st, a, b) => fintar(st, a, b) }, // steg 15.5.8
+  grepp: { namn: 'Greppet', h: 'grepp', poang: (_st, a, b) => b.byte && !iHanden(a) ? 1 : 0, gor: (st, a, b) => slaEtt(st, a, b, griper) }, // den som smugit ända fram utan vapen griper bytet (steg 16.3.401)
   stot: { namn: 'Sköldstöten', vapen: true, poang: (_st, a, b) => skoldUppe(a) && !b.ligger ? ANFALLTAL.stot : 0, gor: (st, a, b) => knuffa(st, a, b, ANFALLTAL.stotFall) },
 } satisfies Record<string, AnfallDef>;
 export type AnfallId = keyof typeof ANFALL;
@@ -1056,6 +1079,14 @@ function valjAnfall(st: Strid, a: Kampe, b: Kampe): AnfallDef {
   let acc = 0;
   for (let i = 0; i < ANFALL_LIST.length; i++) { if (!c[i]) continue; acc += c[i]; if (x < acc) return ANF[ANFALL_LIST[i]]; }
   return ANFALL.slag;
+}
+// greppet (steg 16.3.401): missar som ett slag, och djuret som grips är fångat
+function griper(st: Strid, a: Kampe, b: Kampe) {
+  slar(a);
+  if (missar(st, a, b)) return;
+  a.traffar++;
+  st.logg.push({ t: st.t, h: 'grepp', a: a.id, b: b.id, v: a.vapen });
+  falla(st, b, 'dod');
 }
 // krokhugget (steg 15.5.6): kan missa som ett slag, men skölden och pareringen tar det inte, eftersom det är skölden det griper.
 // Det gör ingen skada: skölden är nere i ANFALLTAL.krokSek sekunder och tar då inga slag och inga pilar
@@ -1092,26 +1123,49 @@ function avvapnar(st: Strid, a: Kampe, b: Kampe) {
 const vanVid = (st: Strid, a: Kampe, m: Kampe) => st.kampar.find(f => f.sida === a.sida && f !== a && iStrid(f) && dist(f, m) <= STRID.vadaNara && (f.mal === m.id || m.mal === f.id));
 // ett kast (steg 3.7.7): sämre på avstånd och i blåsten, och bara den som ser det komma (har kastaren som mål) duckar.
 // Missen mot den som slåss med en vän kan träffa vännen
-export function kasta(st: Strid, a: Kampe, b: Kampe) { const o = st.kampar.filter(k => k.overraskad && k.sida !== a.sida), n = st.logg.length; kasta0(st, a, b); markt(st, o, n); }
-function kasta0(st: Strid, a: Kampe, b: Kampe) {
-  const v = VAP[a.vapen], kv = v.kast!, d = dist(a, b) / kv.rack;
+// Det kastade landar i världen i samma ögonblick (landar, steg 16.3.401): i trädet eller väggen som tog det, hos den som träffades,
+// eller en bit bortom den det kastades mot
+export function kasta(st: Strid, a: Kampe, b: Kampe) {
+  const o = st.kampar.filter(k => k.overraskad && k.sida !== a.sida), n = st.logg.length, v = a.vapen, fran = { x: a.x, y: a.y }, till = kasta0(st, a, b);
+  markt(st, o, n);
+  const ner = varld?.landar?.(a, v, till.x, till.y, Math.hypot(till.x - fran.x, till.y - fran.y));
+  if (varld?.landar) for (const r of st.logg.slice(n)) if (r.kast) { r.ner = ner ?? 1; r.nx = till.x; r.ny = till.y; }
+}
+// ett kast mot b; svarar var det kastade landade
+function kasta0(st: Strid, a: Kampe, b: Kampe): { x: number; y: number } {
+  const v = VAP[a.vapen], kv = v.kast!, langd = dist(a, b), d = langd / kv.rack, hos = { x: b.x, y: b.y };
   slar(a);
   a.skott = (a.skott ?? 1) - 1;
   const van = vanVid(st, a, b);
   const chans = chansMot(a, b, a.st.sikte ?? a.st.skicklighet) * (1 - STRID.langt * d) * (1 - STRID.vind * st.vind * d) * (1 - STRID.dimma * st.dimma * d);
   // skölden tar kast och pilar (steg 8.7.3), och ett träd, en vägg eller vattnet mellan dem är ett skydd: pilen träffar trädet hälften av gångerna (steg 8.7.7)
-  const bakom = (!!st.hinder?.length || !!varld) && !sikt(st, a.x, a.y, b.x, b.y) && slump(st) < STRID.bakomTrad; // också på kartan, där världen säger var väggarna står (steg 12.1.58)
+  const skydd = st.hinder?.length || varld ? skyddMellan(st, a, b) : undefined, bakom = !!skydd && slump(st) < STRID.bakomTrad; // också på kartan, där världen säger var väggarna och träden står (steg 12.1.58 och 16.3.401)
+  // den som står i vägen utan att vara med i striden kan träffas (steg 16.3.401), om inte trädet framför tog kastet
+  const vem = varld?.ivagen?.(a, b);
+  if (vem && !(bakom && dist(a, skydd as Kampe) < dist(a, vem)) && slump(st) < STRID.iVagen) {
+    (st.utanfor ??= []).push(vem);
+    st.logg.push({ t: st.t, h: 'vada', a: a.id, b: vem.id, v: a.vapen });
+    traffa(st, a, vem, kv.skada, kv.slag ?? v.slag, true);
+    if (kv.reserv || !a.skott) byt(st, a);
+    return { x: vem.x, y: vem.y };
+  }
   const fram = framifran(st, b, a); // kastet och pilen från sidan eller bakifrån tas inte av skölden och duckas inte (steg 15.5.9)
   const stopp = (fram && skoldUppe(b) && !b.ligger && !b.overraskad && slump(st) < (b.skoldJarn ? STRID.jarnSkoldPil : STRID.skoldPil)) || bakom;
-  if (stopp) { a.skott = a.skott ?? 0; st.logg.push({ t: st.t, h: 'miss', a: a.id, b: b.id, v: a.vapen, kast: 1 }); if (kv.reserv || !a.skott) byt(st, a); return; }
+  if (stopp) { a.skott = a.skott ?? 0; st.logg.push({ t: st.t, h: 'miss', a: a.id, b: b.id, v: a.vapen, kast: 1 }); if (kv.reserv || !a.skott) byt(st, a); return bakom ? skydd! : hos; }
   const traff = slump(st) < chans && !(iStrid(b) && fram && duckar(st, b));
+  let till = hos;
   if (!traff && van && slump(st) < STRID.vada) {
     a.vada = (a.vada ?? 0) + 1;
     st.logg.push({ t: st.t, h: 'vada', a: a.id, b: van.id, v: a.vapen });
+    till = { x: van.x, y: van.y };
     traffa(st, a, van, kv.skada, kv.slag ?? v.slag, true);
   } else if (traff) traffa(st, a, b, kv.skada, kv.slag ?? v.slag, true);
-  else st.logg.push({ t: st.t, h: 'miss', a: a.id, b: b.id, v: a.vapen, kast: 1 });
+  else {
+    st.logg.push({ t: st.t, h: 'miss', a: a.id, b: b.id, v: a.vapen, kast: 1 });
+    till = { x: clamp(b.x + (b.x - a.x) / (langd || 1) * STRID.forbi, 0, st.w - 0.01), y: clamp(b.y + (b.y - a.y) / (langd || 1) * STRID.forbi, 0, st.h - 0.01) };
+  }
   if (kv.reserv || !a.skott) byt(st, a); // spjutet är kastat: till reservvapnet (stenarna: den sista slår man med)
+  return till;
 }
 function byt(st: Strid, a: Kampe) {
   if (!VAP[a.vapen].kast?.reserv && a.skott === 0) { a.skott = undefined; return; } // den sista stenen har man kvar i handen
@@ -1162,6 +1216,7 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   st.logg.push({ t: st.t, h: 'traff', a: a.id, b: b.id, d, k, g, v: a.vapen, kl, kast: kf });
   if (fast) st.logg.push({ t: st.t, h: 'fastnar', a: b.id, d, v: a.vapen });
   if (dogAvSaret) return falla(st, b, 'dod');
+  if (b.byte && b.skador.reduce((x, w) => x + w.g, 0) >= b.byte.dod) return falla(st, b, 'dod'); // bytet på jakten (steg 16.3.401)
   if (iStrid(b) && d !== 'huvud' && d !== 'bal' && !d.startsWith('ben') && !d.startsWith('fot') && g >= STRID.tappaGrad && slump(st) < STRID.tappa) tappa(st, b); // en träff i armen eller handen
   if (av && (KROPPSDELAR[d] as { livsviktig?: true }).livsviktig) { st.logg.push({ t: st.t, h: 'hugg', a: a.id, b: b.id, d, v: a.vapen }); return falla(st, b, 'dod'); } // ett hugg mot huvudet eller bålen dödar (steg 9.5.22)
   if (av) { st.logg.push({ t: st.t, h: 'hugg', a: a.id, b: b.id, d, v: a.vapen }); b.blod -= SKADOR[k].blod * STRID.blodSlag; if (iStrid(b)) return falla(st, b, 'nere'); } // en arm, ett ben, en hand eller en fot huggs av
@@ -1357,7 +1412,9 @@ function avstandSteg(st: Strid, k: Kampe, m: Kampe, d: number, dt: number): bool
   if (!kv || !k.skott || (kv.reserv && !k.reserv)) return false;
   if (kv.reserv) { // spjutet: kastas när målet är på avstånd, annars sticker man med det
     // den som väntar på fritt läge går ändå fram och sticker med spjutet, och kastar om läget blir fritt (det är avsiktligt)
-    if (d < STRID.kastMin || d > kv.rack || !klarKast(st, k, m)) return false;
+    if (d < STRID.kastMin || d > kv.rack) return false;
+    if (avsiktAv(st, k).byte) { kastaMot(st, k, m); return true; } // jägaren står stilla och siktar: springer hen fram märker djuret det (steg 16.3.401)
+    if (!klarKast(st, k, m)) return false;
     return kastaMot(st, k, m);
   }
   let hot: Kampe | undefined, hd = Infinity;
@@ -1384,8 +1441,9 @@ function kastaMot(st: Strid, k: Kampe, m: Kampe, snabbt?: true): boolean {
   if (!klarKast(st, k, m)) return false;
   const kv = VAP[k.vapen].kast!;
   let mal: Kampe | undefined = m;
-  if (vanVid(st, k, m) && !snabbt && ((k.st.sikte ?? k.st.skicklighet) / 20) * 0.6 + k.modNu * 0.4 >= STRID.vanta) {
-    mal = st.kampar.find(o => o.sida !== k.sida && iStrid(o) && dist(k, o) <= kv.rack && !vanVid(st, k, o));
+  const skymd = (o: Kampe) => vanVid(st, k, o) || o.lage !== 'flykt' && varld?.ivagen?.(k, o); // en vän intill målet, eller någon i kastets väg; efter den som flyr hinner man inte vänta (steg 16.3.401)
+  if (!snabbt && skymd(m) && ((k.st.sikte ?? k.st.skicklighet) / 20) * 0.6 + k.modNu * 0.4 >= STRID.vanta) {
+    mal = st.kampar.find(o => o.sida !== k.sida && iStrid(o) && dist(k, o) <= kv.rack && !skymd(o));
     if (!mal) { if (!k.vantar) { k.vantar = true; st.logg.push({ t: st.t, h: 'vantar', a: k.id, b: m.id }); } k.vant = 0.4; return false; }
   }
   k.vantar = undefined; k.mal = mal.id;
@@ -1431,7 +1489,7 @@ export function stridSteg(st: Strid) {
       const lang = farten(k) * dt;
       flySteg(st, k, lang); // till sin plats (hus eller eld) eller bort, och har lämnat striden en bit bort från fienderna (steg 9.2.76 och B.31)
       const kant = Math.min(k.x, st.w - k.x, k.y, st.h - k.y) <= 0.31, fi = k.fly ? st.kampar.filter(o => o.sida !== k.sida && iStrid(o)) : [], nara = fi.length ? Math.min(...fi.map(o => dist(k, o))) : Infinity;
-      if (kant || k.fly && (nara >= STRID.flyBort || [k.fly, ...(k.flyAndra ?? [])].some(m => Math.hypot(m.x - k.x, m.y - k.y) < 0.5))) { k.lage = 'borta'; st.logg.push({ t: st.t, h: 'borta', a: k.id }); }
+      if (kant || k.fly && (nara >= STRID.flyBort && !k.byte || [k.fly, ...(k.flyAndra ?? [])].some(m => Math.hypot(m.x - k.x, m.y - k.y) < 0.5))) { k.lage = 'borta'; st.logg.push({ t: st.t, h: 'borta', a: k.id }); }
       continue;
     }
     if (!iStrid(k)) continue;
@@ -1439,11 +1497,15 @@ export function stridSteg(st: Strid) {
     k.overraskad = undefined;
     const fl = sortAv(k).fly; // djuren har inget stridsmod: de flyr efter sin rad (steg B.25)
     const mod = fl ? 1 : avs.lek ? k.modNu : modMed(k, hot); // leken följer inte hotet
+    if (k.byte) { // bytet har märkt jägaren (steg 16.3.401): det flyr, eller vänder sig mot hen och slåss sedan som ett djur i en vanlig strid
+      if (slump(st) < k.byte.skygg) { falla(st, k, 'flykt'); continue; }
+      k.byte = undefined; st.logg.push({ t: st.t, h: 'vander', a: k.id });
+    }
     if (fl) { const tid = flyTid(st, k); if (tid <= 0 || slump(st) < dt / tid) { falla(st, k, 'flykt'); continue; } }
     else {
       const ger = gerUpp(st, k); // efter vad motståndaren vill (steg B.24)
       // före första slaget väger hen striden (steg 16.3.184): den tydligt svagare drar sig undan, ropar på vänner och blir hjälpare
-      if (!avs.lek && !slagits && !k.hjalp && sortAv(k).avstar && vagning(k, hot) < VAGNING.undan) { k.hjalp = true; k.mal = undefined; st.logg.push({ t: st.t, h: 'avstar', a: k.id }); if (varld?.ropar) { const n = st.kampar.length; varld.ropar(k); if (st.kampar.length > n) hot = hotet(st); } continue; } // de som kom på ropet räknas med i hotet
+      if (!avs.lek && !avs.byte && !slagits && !k.hjalp && sortAv(k).avstar && vagning(k, hot) < VAGNING.undan) { k.hjalp = true; k.mal = undefined; st.logg.push({ t: st.t, h: 'avstar', a: k.id }); if (varld?.ropar) { const n = st.kampar.length; varld.ropar(k); if (st.kampar.length > n) hot = hotet(st); } continue; } // de som kom på ropet räknas med i hotet
       if (mod <= 0) { falla(st, k, ger ? 'ger' : 'flykt'); continue; }
     }
     if (k.vant > 0) k.vant -= dt; else if (k.oppning) k.oppning = Math.max(0, k.oppning - dt);
@@ -1533,6 +1595,7 @@ export function stridSteg(st: Strid) {
 export function stridTillSlut(st: Strid, v?: StridVarld) { if (v) iVarlden(v, () => { while (!st.slut) stridSteg(st); }); else while (!st.slut) stridSteg(st); return st; }
 
 // en kämpe kommer till en strid som pågår
+export const kampeUtanfor = (k: Uppstallning['kampar'][number]) => kampeAv(k); // en som inte är med i striden men står i kastets väg (ivagen i kartstrid.ts)
 export function laggTill(st: Strid, k: Uppstallning['kampar'][number]) {
   const n = kampeAv(k), kv = VAP[n.vapen].kast;
   if (!AVS[st.avsikt].vapen && !sortAv(n).naturligt) { n.vapen = 'hand'; n.reserv = undefined; }
@@ -1543,7 +1606,7 @@ export function laggTill(st: Strid, k: Uppstallning['kampar'][number]) {
 
 // ---------- texten ----------
 export const delNamn = (d: Kroppsdel) => KROPPSDELAR[d].i;
-const namnOf = (st: Strid, id?: number) => st.kampar.find(k => k.id === id)?.namn ?? '?';
+const namnOf = (st: Strid, id?: number) => [...st.kampar, ...(st.utanfor ?? [])].find(k => k.id === id)?.namn ?? '?';
 // hela meningen för en rad i loggen (syns när man trycker på raden eller håller musen över den)
 export function stridText(st: Strid, r: StridRad): string {
   const a = namnOf(st, r.a), b = namnOf(st, r.b), v = r.v ? VAP[r.v] : undefined;
@@ -1556,8 +1619,10 @@ export function stridText(st: Strid, r: StridRad): string {
     case 'lyfter': return `${a} lyfter upp ${b} och bär hen undan.`;
     case 'hugg': return `${a} hugger av ${b}s ${KROPPSDELAR[r.d!].namn.toLowerCase()}${med}.`;
     case 'byter': return r.v === 'hand' ? `${a} har inget mer att kasta och slåss med händerna.` : `${a} tar ${v?.namn.toLowerCase()} ur bältet.`;
-    case 'vantar': return `${a} väntar med kastet: ${b} slåss med en vän.`;
-    case 'vada': return `${a} kastar ${v?.namn.toLowerCase()} men träffar sin vän ${b}.`;
+    case 'vantar': return `${a} väntar med kastet: någon står i vägen.`;
+    case 'vada': return `${a} kastar ${v?.namn.toLowerCase()} men träffar ${st.utanfor?.some(k => k.id === r.b) ? '' : 'sin vän '}${b}.`;
+    case 'grepp': return `${a} griper ${b}.`;
+    case 'vander': return `${a} flyr inte utan vänder sig mot jägaren.`;
     case 'fastnar': return `${v?.namn ?? 'Spjutet'} fastnar i ${delNamn(r.d!)} på ${a}.`;
     case 'drar': return `${a} drar ut spjutet ur ${delNamn(r.d!)}, och det blöder mer.`;
     case 'parera': return `${a} parerar slaget från ${b}${med}.`;
@@ -1748,6 +1813,7 @@ export const KAST = balans('kast', {
   slit: 0.1, // ett kast sliter en slumpad del av hållbarheten, upp till så här mycket ...
   borta: 0.01, // ... och det kastade försvinner med den här chansen ...
   hog: 2, skog: 2.5, sno: 2, vatten: 6, // ... gånger detta i högt gräs, i snår och skog, i snön (1 + sno × snön) och i vattnet ...
+  stenBorta: 0.6, // stenen man tog upp från marken och kastade hittar man sällan igen (steg 16.3.401)
   langt: 1, // ... och gånger 1 + langt × kastets längd mot räckvidden
 });
 
@@ -1773,12 +1839,24 @@ export function kastat(s: State, p: Person, v: string, d: number, x: number, y: 
   return undefined;
 }
 
-// det kämpen k kastade i striden slits och kan ha försvunnit (steg 3.7.3). Varje kast har en rad med kast, också den som
+// det kastade v från p landar på (x, y) efter d rutor, i samma ögonblick som det kastades (steg 16.3.401): pilen och stenen som en hög,
+// spjutet som ett ting. Svarar 'borta' eller 'trasig' när det inte finns kvar. Lika på jakten och i all strid
+export function kastLandar(s: State, p: Person, v: Vapen, x: number, y: number, d: number): 'borta' | 'trasig' | undefined {
+  if (p.gast) return undefined; // gästens vapen är hens egna och finns inte bland byns ting
+  const r = () => rnd(s, 'strid'), kv = VAP[v].kast!;
+  if (skottLandar(s, p, v, d, x, y, r)) return undefined;
+  if (!kv.mark) return kastat(s, p, v, d, x, y, r);
+  if ((p.ammo?.[v]?.n ?? 0) >= 1) return kastadLandar(s, p, v, x, y, d);
+  if (r() < KAST.stenBorta) return 'borta'; // från marken: den syns sällan i gräset
+  laggPaRutan(s, v, 1, x, y); count(s, 'kastLigger');
+  return undefined;
+}
+// det kämpen k kastade i striden slits och kan ha försvunnit (steg 3.7.3). Det som landade i världen när det kastades (ner) är redan räknat. Varje kast har en rad med kast, också den som
 // blev en vådaträff (vada-raden före är bara för berättelsen)
 export function slitKastat(s: State, p: Person, st: Strid, k: Kampe) {
   if (k.skold) { const t = toolsOf(s, 'skold').find(q => q.agare === p.id) ; if (t) wearTool(s, p, 'skold', st.logg.filter(r => r.a === k.id && r.h === 'parera').length * 0.05); } // skölden slits (steg 8.7.3)
   let skott = 0;
-  for (const r of st.logg) if (r.a === k.id && r.v && r.kast) { const am = VAP[r.v].kast!.ammo; if (am) { if (VAP[r.v].kast!.pil) skott++; continue; } if (r.v === 'sten') { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
+  for (const r of st.logg) if (r.a === k.id && r.v && r.kast && !r.ner) { const am = VAP[r.v].kast!.ammo; if (am) { if (VAP[r.v].kast!.pil) skott++; continue; } if (r.v === 'sten') { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
   if (!p.gast) skjutnaPilar(s, p, k.pil ?? 'pilar', skott, VAP.bage.kast!.rack);
 }
 // ett skott på jakt (steg 15.1.133): en pil eller sten med vapnet v (bågen, slungan) tas ur det hen bär och landar på (x, y), d rutor
@@ -1797,11 +1875,16 @@ export function skottLandar(s: State, p: Person, v: string, d: number, x: number
 // den kastade stenen (steg 15.1.69) landar där den som den kastades mot stod när striden var slut, som det kastade spjutet: den tas
 // ur kastarens hand och läggs på rutan med sin ägare. Den som slängs bort i snön eller vattnet kan försvinna (kastFaktor)
 function stenLandar(s: State, p: Person, st: Strid, r: StridRad) {
-  if ((p.ammo?.sten?.n ?? 0) < 1) return;
-  const ag = taBurna(p, 'sten', 1);
+  if ((p.ammo?.[r.v!]?.n ?? 0) < 1) return;
   const b = st.kampar.find(q => q.id === r.b), x = b?.x ?? p.x, y = b?.y ?? p.y;
-  if (rnd(s, 'strid') < KAST.borta * kastFaktor(s, x, y, Math.hypot(x - p.x, y - p.y), VAP.sten.kast!.rack)) { count(s, 'kastBorta'); return; }
-  laggPaRutan(s, 'sten', 1, x, y, ag); count(s, 'kastLigger');
+  kastadLandar(s, p, r.v!, x, y, Math.hypot(x - p.x, y - p.y));
+}
+// en kastad v ur kastarens hand hamnar på (x, y) med sin ägare, eller försvinner där
+function kastadLandar(s: State, p: Person, v: Vapen, x: number, y: number, d: number): 'borta' | undefined {
+  const ag = taBurna(p, v, 1);
+  if (rnd(s, 'strid') < KAST.borta * kastFaktor(s, x, y, d, VAP[v].kast!.rack)) { count(s, 'kastBorta'); return 'borta'; }
+  laggPaRutan(s, v, 1, x, y, ag); count(s, 'kastLigger');
+  return undefined;
 }
 // pilarna landar (steg 13.4.5): de skott pilar av slaget pil (de bästa hen har, steg 13.4.2) som p sköt tas ur det hen har med sig. Var och en
 // går sönder med chansen STRID.pilSonder, kan försvinna där den landade med samma chans som ett kastat spjut (kastFaktor), och

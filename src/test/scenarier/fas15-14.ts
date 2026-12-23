@@ -1,13 +1,12 @@
 // Scenarier för fas 15, grupp 14 (steg 15.1.129–15.1.140).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, jaktFran, smygPlats, smygTill, klockan, kor, tandEld, testBy } from './hjalp';
+import { SCENARIER, jaktFran, smygPlats, jaktKlart, smygTill, klockan, kor, tandEld, testBy } from './hjalp';
 
-// en jägare fångar haren d (som jaktKlar gör när försöket slutar med en fångst)
+// en jägare fångar haren d: den är borta ur gruppen och bärs (jaktRad och taUpp i jakt.ts)
 function fanga(s: SIM.State, p: SIM.Person, d: { id: number; x: number; y: number }) {
   const tk: SIM.Task = { act: 'jakt', phase: 'do', tx: d.x, ty: d.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' };
-  tk.jf = { t: s.now, id: d.id, x: d.x, y: d.y, sx: p.x, sy: p.y, v: 'sten', stopp: 1, kast: -1, sett: false, ut: 'fangad', extra: 0, g: 0, blod: 1 };
-  p.task = tk; SIM.jaktKlar(s, p, tk);
+  p.task = tk; SIM.dodaDjur(s, d.id); tk.carry += SIM.DJUR.kanin.mat;
 }
 
 SCENARIER.harutjakt = {
@@ -152,9 +151,10 @@ SCENARIER.jaktbage = {
         s.now = t0; Object.assign(p, smygPlats(s, { x: tk.tx, y: tk.ty }, 7, i));
         if (verktyg === 'bage') { const ag = SIM.use(s, p, 'pilar', 12, true); tk.items = { pilar: 12 }; tk.ag = { pilar: ag }; } // det hen tog med sig (HAMTAS.jakt)
         const atervand = () => { if (tk.items?.pilar) { skjutna -= tk.items.pilar; SIM.put(s, 'pilar', tk.items.pilar); } if (verktyg === 'bage') skjutna += 12; };
-        if (!smygTill(s, p, tk)) { atervand(); continue; }
-        tid += (s.now - t0) / 1000 + SIM.jaktForlopp(tk.jf!).E; if (tk.jf!.kast > 0 && !tk.jf!.sett) stopp.push(tk.jf!.kast); // där hen stannade och kastade osedd
-        const fore = tk.carry; SIM.jaktKlar(s, p, tk); if (tk.carry > fore) fangst++;
+        const f = smygTill(s, p, tk); if (!f) { atervand(); continue; }
+        if (f.kast && !f.sett) stopp.push(f.d); // där hen stannade och kastade osedd
+        const fore = tk.carry; jaktKlart(s, p, tk); if (tk.carry > fore) fangst++;
+        tid += (s.now - t0) / 1000;
         atervand();
         p.skador?.splice(0); p.health = 1; s.ting = (s.ting ?? []).filter(t => t.k !== verktyg);
       }

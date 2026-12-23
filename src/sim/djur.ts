@@ -43,7 +43,7 @@ export interface Kaningrupp { id: number; x: number; y: number; n: number } // n
 // från folk och hur mycket jakten ger nära dem. Jaktens ursprungliga värde finns i viltlagret (FYND.jakt i fynd.ts)
 // de som djuren hoppar undan för när de kommer nära: alla utom jägaren som smyger, som djuret märker efter sina egna sinnen
 // (seddPa i jakt.ts, steg 16.3.400)
-export const smyger = (t?: Task) => !!(t?.smyg || t?.jf);
+export const smyger = (t?: Task) => !!(t?.smyg || t?.kast);
 export const skrammande = (s: State) => living(s).filter(p => !smyger(p.task));
 export const KANINER = balans('djur', {
   // hur många grupper kartan har följer harmarken (steg 16.2.4): en grupp per ytaPerGrupp rutor där en grupp får börja
@@ -266,7 +266,7 @@ function landNara(vt: Uint8Array | number[], q: { x: number; y: number }) {
 // undan. En flock som skräms av en jägare flyr ännu längre (flyJakt, gruppFlyr). Ett fällt djur är borta ur flocken tills
 // flocken dykt upp på en ny plats. Allt räknas ur kartan och klockan (som kaninerna), så att djuren är desamma i båda lägena;
 // bara de fällda sparas (s.djurDoda). Varje art har sina id över sitt eget G, så att de aldrig blandas ihop med andras
-export interface FlockTal { grupper: number; storlek: number[]; livTim: number; kant: number; hemAvst: number; startAvst: number; spridd: number; avstand: number; betaSek: number; radd: number; fly: number; flyMax: number; flyJakt: number; upptack: number; dod: number; jaktR: number; anfall: number; vaxer: number; invandrar: number }
+export interface FlockTal { grupper: number; storlek: number[]; livTim: number; kant: number; hemAvst: number; startAvst: number; spridd: number; avstand: number; betaSek: number; radd: number; fly: number; flyMax: number; flyJakt: number; upptack: number; traff: number; dod: number; jaktR: number; anfall: number; vaxer: number; invandrar: number }
 export const RADJUR = balans('radjur', {
   // beståndet växer tillbaka (steg 16.2.5, viltSteg): så stor del i dygnet gånger beståndet, och så mycket av sig självt (djur som
   // vandrar in), båda gånger det som är kvar till taket. Rådjuret får en eller två kid om året och växer långsamt
@@ -285,6 +285,7 @@ export const RADJUR = balans('radjur', {
   flyMax: 2, // ... och högst så här många gånger i rad
   flyJakt: 12, // så långt flyr gruppen när en jägare skrämt den (kaninerna: JAKT.fly)
   upptack: 1.8, // rådjuret ser jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
+  traff: 1.6, // det är stort och därför så här mycket lättare att träffa än en kanin (träden i skogskanten tar många kast, steg 16.3.401)
   dod: 0.45, // ett rådjur dör av träffar av den här graden sammanlagt (kaninen: JAKT.dod)
   jaktR: 14, // en jägare med spjut går hellre mot ett rådjur än en kanin om det finns ett inom så här många rutor
   anfall: 0, // rådjuret vänder sig aldrig mot jägaren
@@ -306,7 +307,8 @@ export const VILDSVIN = balans('vildsvin', {
   flyMax: 2, // ... och högst så här många gånger i rad
   flyJakt: 10, // så långt flyr flocken när en jägare skrämt den
   upptack: 1.4, // vildsvinet märker jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
-  dod: 0.7, // ett vildsvin dör av träffar av den här graden sammanlagt (det tål mer än rådjuret)
+  traff: 1, // lika svårt att träffa som en kanin: stort, men i tät skog
+  dod: 0.75, // ett vildsvin dör av träffar av den här graden sammanlagt (det tål mer än rådjuret)
   jaktR: 14, // en jägare med spjut går mot ett vildsvin inom så här många rutor, som mot rådjuret
   anfall: 0.3, // det vildsvin som märkt jägaren eller blivit skadat vänder sig mot hen med den här chansen, annars flyr det
 });

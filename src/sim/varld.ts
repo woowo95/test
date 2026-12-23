@@ -386,6 +386,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     const h = s.handlare; if (h) h.varor = h.varor.flatMap(w => isTool(w.k) && w.n > 1 ? Array.from({ length: Math.floor(w.n) }, () => ({ ...w, n: 1 })) : [w]);
   }],
   [84, 'buskarna röjs (steg 16.3.202): de som stod kvar under stationerna och lägereldarna i en äldre by är borta', s => utanBuskar(s)],
+  [85, 'jaktens kast avgörs på kartan (steg 16.3.401): ett försök som pågick börjar om', s => { for (const p of s.people) if (p.task) delete (p.task as { jf?: unknown }).jf; }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

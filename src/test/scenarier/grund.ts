@@ -9,7 +9,7 @@ import { nyKalender } from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { eld as eldFlik } from '../../ui/flikar/eld';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, hittaBy, medTal, jaktFran, smygPlats, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
+import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
 
 SCENARIER.glanta = {
   lang: true,
@@ -2409,9 +2409,9 @@ SCENARIER.radjur = {
         s.now = t0;
         const tk = jaktFran(s, p, verktyg, r0, { stackar: [] });
         Object.assign(p, smygPlats(s, r0, 8, Math.PI + i));
-        if (!smygTill(s, p, tk) || !tk.jf) continue;
-        if (SIM.arRadjur(tk.jf.id)) ut.radmal++;
-        SIM.jaktKlar(s, p, tk);
+        const f = smygTill(s, p, tk); if (!f) continue;
+        if (SIM.arRadjur(f.id)) ut.radmal++;
+        jaktKlart(s, p, tk);
         if (tk.items?.radjur) { ut.fallt++; ut.hel++; }
         if (tk.items?.radjurdel) { ut.fallt++; ut.del++; }
         p.skador?.splice(0); p.health = 1;
@@ -2468,10 +2468,10 @@ SCENARIER.faglar = {
         s.now = t0;
         const tk = jaktFran(s, p, 'flintspjut', mal, { faglarBorta: undefined, stackar: [] });
         Object.assign(p, smygPlats(s, mal, 6, Math.PI + i));
-        if (!smygTill(s, p, tk) || !tk.jf) continue;
+        const f = smygTill(s, p, tk); if (!f) continue;
         ut.forsok++;
-        if (SIM.arFagel(tk.jf.id)) ut.fagel++;
-        SIM.jaktKlar(s, p, tk);
+        if (SIM.arFagel(f.id)) ut.fagel++;
+        jaktKlart(s, p, tk);
         if (tk.items?.fagel) ut.fallt++;
         p.skador?.splice(0); p.health = 1;
       }

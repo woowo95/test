@@ -20,7 +20,7 @@ import { type SaltRa, saltRader } from './recept';
 // (skog.ts) och värdet (varde.ts). `usesTool`/`toolRow` säger vilket redskap en uppgift använder. Några fält till på
 // raden: `framme` (arbetstiden räknas från att man kommit fram,
 // `startsOnArrival` i paborjat.ts) och `ovar` (en färdighet till som övas, grilla övar matlagning). `underText(t)` ger
-// undertexten (jakten efter `tk.leta`, `tk.smyg` och `tk.jf`, annars `under` eller på väg, bär hem, går hem) och `taskText(t)` hela
+// undertexten (jakten efter `tk.leta`, `tk.smyg` och `tk.kast`, annars `under` eller på väg, bär hem, går hem) och `taskText(t)` hela
 // raden; personrutan och rutan under musen frågar dem Egenskaper som förut var listor med namn i andra filer
 // (kodgenomgången 3.10.25): `fortsatter` (larmen om eldsvåda, tornado, vargar eller ett rop på hjälp som inte avbryter handlingen;
 // `larmAvbryter(act, larm)` frågar, i brand.ts, tornado.ts, varg.ts och halsa.ts), `nodFri` (nöden, toa, avbryter den inte) och
@@ -503,7 +503,7 @@ export const taskName = (t: Task) => malAv(t)?.namn || (hotNamnAv(t) ?? (t.act =
 // undertexten (steg 3.10.3): det uppgiften är i just nu, kort, som i "Jagar: letar efter byte". Handlingens rad (under) först,
 // annars på väg dit, med material till bygget och hem med det som bärs. Jakten efter försöket (jakt.ts)
 export function underText(t: Task): string | undefined {
-  if (t.act === 'jakt') return t.carry > 0 ? 'bär hem bytet' : t.phase === 'go' && t.leta === 'grupp' ? 'går mot hararna' : t.phase === 'do' && (t.smyg || t.jf) ? 'smyger på byte' : 'letar efter byte';
+  if (t.act === 'jakt') return t.carry > 0 ? 'bär hem bytet' : t.phase === 'go' && t.leta === 'grupp' ? 'går mot hararna' : t.phase === 'do' && (t.smyg || t.kast) ? 'smyger på byte' : 'letar efter byte';
   const rd = ACTS[t.act].runda;
   // rundan (steg 4.5.6.1), också när man letar stenar och flinta (steg 4.5.6.3)
   if (rd && t.phase === 'do') { const m = malAv(t); return m ? t.hopp ? m.leta : m.plock : t.sok ? t.hopp ? 'letar efter stenar och flinta' : 'letar bland stenarna' : t.hopp ? rd.leta : rd.plock; }

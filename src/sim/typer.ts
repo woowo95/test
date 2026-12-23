@@ -197,7 +197,7 @@ export interface Task {
   prog?: number; // fiske: sekunder arbete mot nästa försök
   styckTill?: number; // styckningen av ett fällt djur pågår till dess (styckning.ts, steg 6.6.2)
   smyg?: Smyg; // jakten: djuret hen smyger mot (jakt.ts, steg 16.3.400)
-  jf?: Jaktforsok; // jakten: kastet, sticket eller greppet som pågår (jakt.ts, Björn efter v159)
+  kast?: Jaktkast; // jakten: kastet, sticket eller greppet, och det hen hämtar efteråt (jakt.ts, steg 16.3.401)
   mal?: string; // måltiden vid bordet: det som åts, som syns på bordet och i händerna (behov.ts, steg 3.10.3)
   leta?: 'grupp' | 'karta'; // jakten: hen går mot en grupp kaniner hen ser, eller letar dit kaninerna brukar vara (jakt.ts, steg 3.10.3)
   tool?: string; // redskapet som används, t.ex. fiskespjut, eller slaget av bygge eller hantverk (vagg, golv, laga, rep)
@@ -239,14 +239,13 @@ export interface Smyg {
   id: number; v: string; stopp: number; nara?: true; skramd?: true; fart: number; runt?: { r: number; h: number; bytt?: true };
   mx?: number; my?: number; dx: number; dy: number; byggV?: number; framme?: true; koll: number;
 }
-// jaktens kast, stick eller grepp (jakt.ts): avgjort när jägaren är framme eller djuret sett hen, och det tar sin tid att sikta,
-// kasta och hämta, som gränssnittet visar. t = när det avgjordes; kaninen (id) satt vid x, y och jägaren stod vid sx, sy.
-// stopp = avståndet, kast = avståndet hen kastar från (−1 = inget kast), sett = kaninen såg jägaren innan hen
-// slog till, extra = sekunder efteråt (att hämta spjutet eller leta en ny sten). g och blod: träffens grad och
-// kaninens blod efter den
-export interface Jaktforsok {
-  t: number; id: number; x: number; y: number; sx: number; sy: number; v: string;
-  stopp: number; kast: number; sett: boolean; ut: 'fangad' | 'skadad' | 'miss' | 'flydde'; hand?: true; extra: number; g: number; blod: number; anfall?: true; // anfall: vildsvinet vänder sig mot jägaren (steg 10.10.4)
+// jaktens kast, stick eller grepp (jakt.ts, steg 16.3.401): strid = det avgörs i striden på kartan med det numret (KartStrid.id). När den
+// är slut går jägaren till det hen ska hämta, i tur och ordning: det kastade (ting = spjutets id, annars en hög av slaget k) och det
+// fällda djuret (byte), där det ligger. plock = sekunder kvar att ta upp det. till = så länge står hen kvar tills djuren har lugnat
+// sig, eller tills hen hittat en ny sten
+export interface Jaktkast {
+  strid?: number; till: number; plock?: number;
+  hamta: { k: string; n: number; x: number; y: number; ting?: number; byte?: true }[];
 }
 
 export interface Person {
