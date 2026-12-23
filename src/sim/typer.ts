@@ -394,7 +394,7 @@ export interface Rel { chem: number; op: number; rom: number; talks: number; fla
 export interface SamtalPost { t: number; slag: import('./samtal').Samtalsslag; k: import('./berattelser').AmneId; o?: string; i?: string; d: number }
 // det två har varit med om tillsammans (steg 3.9.6): gräl, slagsmål, lekslagsmål, strider sida vid sida och gåvor åt båda
 // hållen (gav[0] är gåvorna från den med lägst id)
-export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; fortal?: [number[], number[]]; tranat?: number; ed?: number; forson?: number; delat?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132) // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1), eller talat illa om eller ljugit om den andra så att hen fått veta det (steg 16.3.351). fortal = tiderna för det prat som räknats (fortal[0] är det som den med lägst id sagt)
+export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; fortal?: [number[], number[]]; tranat?: number; ed?: number; forson?: number; delat?: number; brollop?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132); brollop: bröllop mellan deras familjer // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1), eller talat illa om eller ljugit om den andra så att hen fått veta det (steg 16.3.351). fortal = tiderna för det prat som räknats (fortal[0] är det som den med lägst id sagt)
 // skulden (steg 10.8.1): vem det gällde, allvaret, när, relationen innan, texten ("slog") och styrkan nu (räknas om varje timme)
 export interface Anger { om: number; namn: string; allv: number; t: number; op0: number; text: string; v: number; bad?: number } // bad = när hen senast bad om förlåtelse (steg 10.8.2)
 
@@ -558,6 +558,7 @@ export interface State {
   aska?: [number, number][]; // rutorna som brann nyss och när (steg 3.8.5, brand.ts): marken är svart en tid
   sjoTorr?: { niva: number; tomma: number[]; v: number; t: number; pa?: true; regn?: number }; // torkan (steg 3.8.2, torka.ts): så många rutor vid kanten som är torr sjöbotten, sjöarna som torkat ut, ändringsräknaren, när det senast ändrades, om torkan pågår och regnet sedan vattnet steg senast
   motgang?: { varslad?: number; klok?: number; pagar?: { k: import('./motgang').MotgangId; t: number; dog: number } }; // motgången som byn varslats om (när den börjar), den som den klokaste anat (steg 3.8.6) och den som pågår (steg 3.8.1, motgang.ts)
+  vinterDog?: number; // under istiden: hur många som svultit och frusit ihjäl i byn när den började (vinterSlut i religion.ts, steg 16.3.214)
   vargar?: Vargflock[]; vargNr?: number; // vargflockarna på kartan och hur många som kommit (steg 3.7.1, varg.ts)
   djurSkramd?: { g: number; t: number }[]; // kaningrupper som skrämts av en jägare, och när (steg 3.7.3, jakt.ts)
   djurFlykt?: { g: number; t: number; dx: number; dy: number; sek?: number }[]; // kaningrupper som flytt från en jägare: från tiden t så här långt (steg 4.5.4.1, djur.ts)

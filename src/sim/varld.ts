@@ -13,8 +13,8 @@ import { MATERIAL, isWall } from './byggnad';
 import { enOrd, stor } from './ord';
 import { kladNyckel } from './klader';
 import { KARTA, behoverStorreKarta, storreKarta } from './kartflytt';
-import { VAR, nyKalender } from './tid';
-import { ageOf, getRel, iMallen, log, newPerson, relKey, startSkills } from './folk';
+import { VAR, iIstiden, kalender, nyKalender } from './tid';
+import { ageOf, getRel, iMallen, log, newPerson, nodDod, relKey, startSkills } from './folk';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
 import { DAY, HANT_SKILLS, MIN, Person, Rel, State, simulera, useMap, type Act, type Task } from './typer';
@@ -372,7 +372,11 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
   }],
-  [83, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
+  [84, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
+    const k = kalender(s);
+    if (iIstiden(k.ai)) s.vinterDog = nodDod(s) - s.people.filter(p => p.died !== undefined && p.died >= k.start && /^av (svält|kyla)/.test(p.cause ?? '')).length;
+  }],
+  [85, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
     for (const r of s.varld?.rader ?? []) for (const q of r.syn?.personer ?? []) {
       const g = s.people.find(p => p.gast?.klan === r.syn!.id && p.name === q.namn && p.sex === q.sex), handlare = q.roll === 'handlare';
       for (const [id, a] of Object.entries(q.rel ?? {}) as [string, { chem?: number; op?: number; n: number }][]) {

@@ -752,6 +752,8 @@ const alderMen = (now: number, p: Person) => ageOf(p, now) > ALDER.lakGammal ? H
 // infektionens tre stadier (steg 9.5.24): rodnad, feber och kallbrand, med en notis när det blir värre (en gång per stadium och sår)
 export const INFSTADIER = ['', 'Rodnad', 'Feber', 'Kallbrand'] as const;
 export const infStadium = (w: Skada) => w.inf === undefined ? 0 : w.inf < HALSA.feber ? 1 : w.inf < HALSA.kallbrand ? 2 : 3;
+// har p feber nu: av ett sår vars infektion gett feber, eller av en sjukdom med feber bland följderna (profetens syn, kult.ts)
+export const harFeber = (p: Person) => sjukFeber(p) > 0 || !!p.skador?.some(w => infStadium(w) >= 2);
 function infStadieNotis(s: State, p: Person, w: Skada) {
   const st = infStadium(w);
   if (st >= 2 && (w.infNotis ?? 0) < st) { w.infNotis = st; notis(s, 'infektion', `${gen(p.name)} sår i ${DEL[w.d].i} har ${st === 2 ? 'gett feber' : 'fått kallbrand'}${st === 2 ? ': det behöver sköljas och vila i värme' : ': delen behöver tas av'}.`, [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) }); }

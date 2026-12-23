@@ -20,7 +20,7 @@ import { LARM, handelse, horLarm } from './rykten';
 import { SAKER, SAK_LIST } from './saker';
 import { vattenNu } from './sjo';
 import { avst, clamp, hash3, rnd } from './slump';
-import { MITTKROPP, STRID, VAPEN, stridsvarde, stridsvardeAv, type Vapen, efterKampen, harSlagits, type Kampe } from './strid';
+import { MITTKROPP, STRID, VAPEN, stridsvarde, stridsvardeAv, type Vapen, efterKampen, harSlagits, stodKvar, type Kampe } from './strid';
 import { isLight, lightLevel } from './tid';
 import { larmAvbryter, motFara, synhallAv, vaken } from './handlingar';
 import { lagGaller } from './lagar';
@@ -1248,8 +1248,10 @@ EFTER.rovare = (s, e, vinnare, strid) => {
     if (tagna) log(s, `Byn tog ${tal(tagna)} rövare till fånga.`, 'world');
   }
   for (const { k, p } of bybor) {
-    if (!p || !alive(p)) continue;
-    if (k.lage === 'strid') handelse(s, p, 'forsvarade'); else if (k.lage === 'flykt') handelse(s, p, 'sprang'); // (steg 12.1.134)
+    if (!p) continue;
+    if (stodKvar(k)) handelse(s, p, 'forsvarade'); // (steg 12.1.134) de som såg det minns också den som föll eller dog där hen stod (steg 16.3.225)
+    if (!alive(p)) continue;
+    if (k.lage === 'flykt') handelse(s, p, 'sprang');
     if (f && k.lage === 'ger') svarTrohet(s, f, p); // heligt krig (steg 8.8.6)
     if (k.lage !== 'strid') { p.gavSig = s.now; p.larmRoll = undefined; } // den som fallit, flytt eller gett upp vill mindre stå emot, och rollen väljs om (steg 12.1.82)
     efterKampen(s, p, st, k, svara, vinnare === 0 ? 'drevBortRovare' : 'slogsRovare', vinnare === 0);

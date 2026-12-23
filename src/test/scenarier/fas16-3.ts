@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -6524,6 +6524,158 @@ SCENARIER.vaktjobb = {
       [`efter ett rövaranfall vaktar fler (snitt ${f(rovare.snitt)} mot ${f(tretti.snitt)})`, rovare.snitt > tretti.snitt + 1],
       [`modern som nyss fött (orken ${morOrk.map(f).join(', ')}) tar vakten medan hon är trött ${mor} av tio nätter, den utvilade modiga vaktar ${modig}`, mor <= 1 && modig >= 7],
       [`den som fryser går in (${gick !== undefined ? 'ja' : 'nej'}) och någon annan tar posten (${ny?.name ?? 'ingen'})`, gick !== undefined && !!ny],
+    ];
+  },
+};
+
+SCENARIER.overlevtecken = {
+  lang: true,
+  text: 'Steg 16.3.213: tecknet för den som överlevde ett rovdjur. Den som blir svårt skadad av björnen eller vargen och lever när striden är slut är med om tecknet overlevde, en bybo som stod bredvid och såg det är med om det svagare sagOverleva, och den som är för långt bort eller sover är inte med om något. Den som dör eller klarar sig utan sår ger inget tecken',
+  kor: () => medTal(SIM.UPPLEVELSER, 'chans', 3, () => { // allt fastnar, så att provet inte beror på slumpen
+    const har = (p: SIM.Person, k: SIM.TeckenTyp, om: string) => !!p.upp?.some(u => u.k === 'tecken' && u.om === SIM.teckenText(k, om));
+    const nagot = (p: SIM.Person) => !!p.upp?.some(u => u.k === 'tecken');
+    // en strid mellan en vuxen och djuret (björnen eller en ensam varg), i en ny by varje gång: en bybo vaken bredvid (utanför striden), en som sover bredvid och en långt bort
+    const prova = (djur: 'bjorn' | 'varg', i: number) => {
+      const s = SIM.createState(1 + i % 8, START); klockan(s, 12);
+      for (let r = 0; r < i * 7; r++) SIM.rnd(s, 'strid');
+      const v = vuxna(s), [p, bredvid, borta] = v as [SIM.Person, SIM.Person, SIM.Person], sover = nyInvanare(s, 'k', 30), e = SIM.freeNear(s, p.x, p.y);
+      for (const q of living(s)) { q.x = 2; q.y = 2; q.upp = undefined; q.task = undefined; }
+      Object.assign(p, e); Object.assign(bredvid, SIM.freeNear(s, e.x + 5, e.y)); Object.assign(sover, SIM.freeNear(s, e.x, e.y + 5));
+      Object.assign(borta, SIM.freeNear(s, e.x > SIM.W / 2 ? e.x - 3 * SIM.RYKTE.syn : e.x + 3 * SIM.RYKTE.syn, e.y));
+      sover.task = { act: 'sova', phase: 'do', tx: sover.x, ty: sover.y, until: s.now + 8 * HOUR, carry: 0 };
+      if (djur === 'bjorn') SIM.bjornStrid(s, 999, [p], false, 'skada');
+      else {
+        const f = { id: s.vargNr = 1, vargar: [10_000_008], x: e.x + 1, y: e.y, mx: e.x + 1, my: e.y, gar: s.now + 48 * HOUR, hunger: 0.3, gor: 'stryker' } as SIM.Vargflock;
+        s.vargar = [f]; SIM.vargStrid(s, f, [p], 'skada', 'vid eken', true);
+      }
+      const g = s.kartStrider![s.kartStrider!.length - 1]!;
+      slutStrider(s);
+      const sar = SIM.svartSkadad(g.st.kampar.find(k => k.pid === p.id)!), med = g.st.kampar.some(k => k.pid === bredvid.id);
+      return { p, bredvid, borta, sover, sar, lever: SIM.alive(p), med };
+    };
+    const ut: [string, boolean][] = [];
+    for (const djur of ['bjorn', 'varg'] as const) {
+      const alla = Array.from({ length: 60 }, (_, i) => prova(djur, i)).filter(r => !r.med), namn = djur === 'bjorn' ? 'björnen' : 'vargen';
+      const biten = alla.filter(r => r.lever && r.sar), inte = alla.filter(r => !r.lever || !r.sar);
+      const n = (l: typeof alla, f: (r: (typeof alla)[number]) => boolean) => l.filter(f).length;
+      const sj = n(biten, r => har(r.p, 'overlevde', r.p.name)), sag = n(biten, r => har(r.bredvid, 'sagOverleva', r.p.name)), fel = n(biten, r => har(r.p, 'sagOverleva', r.p.name) || har(r.bredvid, 'overlevde', r.p.name));
+      ut.push([`den som biten överlevde ${namn} får tecknet overlevde (${sj} av ${biten.length} strider)`, biten.length > 0 && sj === biten.length]);
+      ut.push([`den som stod bredvid får sagOverleva (${sag} av ${biten.length}), och ingen får den andres tecken (${fel})`, biten.length > 0 && sag === biten.length && fel === 0]);
+      ut.push([`den som är för långt bort (${n(biten, r => nagot(r.borta))}) och den som sover (${n(biten, r => nagot(r.sover))}) får inget`, biten.every(r => !nagot(r.borta) && !nagot(r.sover))]);
+      ut.push([`den som dog eller inte fick något svårt sår ger inget tecken åt någon (${n(inte, r => nagot(r.p) || nagot(r.bredvid))} av ${inte.length} strider)`, inte.length > 0 && inte.every(r => !nagot(r.p) && !nagot(r.bredvid))]);
+    }
+    // den som såg det tolkar det till en egen tro mer sällan än den som själv överlevde
+    const s = SIM.createState(9, START);
+    const tolkar = (k: SIM.TeckenTyp) => Array.from({ length: 300 }, (_, i) => { s.now += 25 * HOUR; const p = nyInvanare(s, 'k', 30); p.andlig = 100; SIM.tecken(s, p, k, 'Prov' + i); return p.tro !== undefined; }).filter(Boolean).length;
+    const sjalv = tolkar('overlevde'), sett = tolkar('sagOverleva');
+    ut.push([`den som såg det tolkar det till en egen tro mer sällan (${sett} av 300) än den som själv överlevde (${sjalv} av 300)`, sett > 0 && sett < sjalv]);
+    return ut;
+  }),
+};
+
+SCENARIER.ingendog = {
+  lang: true,
+  text: 'Steg 16.3.214: vintern där ingen dog är en naturhändelse. En by utan ledare, och utan någon som kan ledarskap, där ingen svalt eller frös ihjäl under istiden ger tecknet ingenDog till alla vuxna, och bara dem, en gång när istiden slutar. Dog någon av svält eller kyla under istiden kommer inget tecken; den som dog före istiden eller av något annat hindrar det inte. En by med ledare får det också',
+  kor: () => medTal(SIM.UPPLEVELSER, 'chans', 3, () => { // allt fastnar, så att provet inte beror på slumpen
+    const dogn = (t: number) => SIM.dagNr(t);
+    // hösten slutar vid midnatt; byn går genom gränsen, istiden kortas till nästa midnatt och byn går genom den gränsen
+    const prova = (o: { fore?: SIM.Dodsorsak; under?: SIM.Dodsorsak; ledare?: true }) => {
+      const s = SIM.createState(5, START), foreMidnatt = () => { klockan(s, 23); s.now += 45 * 60_000; };
+      foreMidnatt();
+      if (o.ledare) { const l = vuxna(s)[0]!; s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: [], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1, vintrar: 0, vunna: 0, forlorade: 0, folk0: living(s).length } as never; }
+      const offer = [nyInvanare(s, 'm', 40), nyInvanare(s, 'k', 40)] as const, barn = nyInvanare(s, 'k', 8);
+      s.kal = { t0: s.now - 5 * SIM.DAY, a0: SIM.HOST, b0: dogn(s.now) + 1 };
+      if (o.fore) SIM.die(s, offer[0], o.fore);
+      kor(s, 1.5);
+      const istid = SIM.ageIndex(s) === SIM.ISTID;
+      s.kal = { t0: s.now - 2 * HOUR, a0: SIM.ISTID, b0: dogn(s.now) + 1 };
+      if (o.under) SIM.die(s, offer[1], o.under);
+      foreMidnatt();
+      const innan = s.stat?.tecken_ingenDog ?? 0, sedda = vuxna(s);
+      kor(s, 1.5);
+      const n = s.stat?.tecken_ingenDog ?? 0; if (!o.under && !o.ledare) kor(s, 1.5);
+      const text = SIM.teckenText('ingenDog'), har = (p: SIM.Person) => !!p.upp?.some(u => u.k === 'tecken' && u.om === text);
+      const kvar = sedda.filter(p => SIM.paKartan(p));
+      return { ratt: istid && SIM.ageIndex(s) !== SIM.ISTID && innan === 0, ledare: s.styre?.ledare !== undefined || living(s).some(p => SIM.knows(p, 'ledarskap')), alla: kvar.length > 0 && kvar.every(har), fick: kvar.filter(har).length, vuxna: kvar.length, barn: har(barn), n, igen: (s.stat?.tecken_ingenDog ?? 0) - n };
+    };
+    const lugn = prova({}), svalt = prova({ under: 'svalt' }), kyla = prova({ under: 'kyla' }), annat = prova({ fore: 'svalt', under: 'alderdom' }), led = prova({ ledare: true });
+    // en sparad by mitt i istiden, från före steget: den som redan svultit ihjäl den här istiden räknas
+    const gammal = (dod: boolean) => {
+      const s = SIM.createState(5, START), p = nyInvanare(s, 'm', 40), q = nyInvanare(s, 'k', 40);
+      s.kal = { t0: s.now - 2 * SIM.DAY, a0: SIM.ISTID, b0: dogn(s.now) + 1 };
+      SIM.die(s, q, 'svalt'); q.died = s.now - 5 * SIM.DAY; // dog före istiden
+      if (dod) SIM.die(s, p, 'svalt');
+      s.v = 82; delete s.vinterDog; const b = SIM.migrate(SIM.cloneState(s)); SIM.stepReligion(b);
+      b.now += SIM.DAY; SIM.stepReligion(b); return b.stat?.tecken_ingenDog ?? 0;
+    };
+    const g0 = gammal(false), g1 = gammal(true);
+    return [
+      ['byarna går in i istiden och ut ur den, och ingen har fått tecknet innan den är slut', [lugn, svalt, kyla, annat, led].every(r => r.ratt)],
+      ['byn i provet har ingen ledare och ingen som kan ledarskap', !lugn.ledare && !svalt.ledare],
+      [`utan ledare: alla vuxna är med om vintern där ingen dog (${lugn.fick} av ${lugn.vuxna}), och barnen inte`, lugn.alla && !lugn.barn],
+      [`tecknet kommer en gång per istid (${lugn.igen} till timmarna efter)`, lugn.n > 0 && lugn.igen === 0],
+      [`svalt någon ihjäl under istiden kommer inget tecken (${svalt.n}), och inte heller när någon frös ihjäl (${kyla.n})`, svalt.n === 0 && kyla.n === 0],
+      [`dog någon av svält före istiden och någon av ålderdom under den kommer tecknet ändå (${annat.fick} av ${annat.vuxna})`, annat.alla],
+      [`en by med ledare får det också (${led.fick} av ${led.vuxna}), en gång var (${led.n})`, led.ledare && led.alla && led.n === led.vuxna],
+      [`en by sparad mitt i istiden får tecknet när ingen dött (${g0}) men inte när någon redan svultit ihjäl den här istiden (${g1})`, g0 > 0 && g1 === 0],
+    ];
+  }),
+};
+
+SCENARIER.profetsyn = {
+  lang: true,
+  text: 'Steg 16.3.217: profetens syn kommer i dröm, feber eller svält. En troende med hög andlighet och karisma som är vaken, frisk och mätt får ingen syn på 20 dygn (20 år i spelet), men samma person som sover, har feber (av en sjukdom eller ett sår) eller svälter får det, och krönikan säger vilket. I byn, genom spelets steg, kommer synerna bara i de lägena, och ungefär lika ofta per vuxen och dygn som när chansen räknades hela tiden (0,0008 i timmen)',
+  kor: () => {
+    const DYGN20 = 20 * 24 * 3600, dt = 30;
+    const s0 = medTro(6, 2).s;
+    // en person i ett läge i 20 dygn, i behovens steg
+    const prova = (satt: (p: SIM.Person, s: SIM.State) => void, nr = 0) => {
+      const s = SIM.cloneState(s0), p = vuxna(s).filter(q => q.tro === 1 && !q.profet)[nr]!;
+      p.andlig = 100; p.pot.karisma = 20; p.task = undefined; p.hunger = 1; p.sjuk = undefined; p.skador = undefined;
+      satt(p, s);
+      const n = s.hist?.kronika.length ?? 0; let t = 0;
+      for (; t < DYGN20 && !p.profet; t += dt) SIM.profetSteg(s, p, dt);
+      const rader = (s.hist?.kronika ?? []).slice(n).map(k => k[1]);
+      return { p, s, syn: !!p.profet, t: t / 3600, rad: rader.find(r => r.startsWith(p.name) && r.includes('fick en syn')) ?? '', rader };
+    };
+    const sov = (p: SIM.Person, s: SIM.State) => { p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; };
+    const sjuk = (p: SIM.Person, s: SIM.State) => { SIM.insjukna(s, p, 'lunginflammation'); p.sjuk!.st = 0; p.sjuk!.tecken = s.now - 1; };
+    const sar = (inf: number) => (p: SIM.Person) => { p.skador = [{ k: 'skar', d: 'armV', g: 0.3, t: 0, inf } as unknown as SIM.Skada]; };
+    const vaken = prova(() => {}), dromd = prova(sov), feber = prova(sjuk), infekterad = prova(sar(0.5)), rodnad = prova(sar(0.1)), svalt = prova(p => { p.hunger = 0; }), hungrig = prova(p => { p.hunger = 0.1; });
+    // byn genom spelets steg i fyra dygn: hur länge de vuxna är i ett läge, och var synerna kommer när alla vuxna är troende med
+    // hög andlighet och karisma (den som fått en syn kan få en till, så att de hinner bli flera)
+    const by = testBy(20, b => vuxna(b).length >= 10);
+    SIM.grunda(by, vuxna(by)[0]!, 'drom');
+    const redo = () => { for (const p of vuxna(by)) { p.tro ??= by.tron!.at(-1)!.id; p.andlig = 100; p.pot.karisma = 20; p.profet = undefined; } };
+    redo();
+    let vuxenS = 0, lageS = 0, ratt = 0, fel = 0;
+    const fore = new Set<number>();
+    kor(by, 4 * 24, () => {
+      for (const p of vuxna(by)) {
+        const nu = !!SIM.profetLage(p);
+        vuxenS += BEAT; if (nu) lageS += BEAT;
+        if (p.profet) { if (nu || fore.has(p.id)) ratt++; else fel++; }
+        if (nu) fore.add(p.id); else fore.delete(p.id);
+      }
+      redo();
+    });
+    const perDygn = SIM.KULT.profetChans * 24 * lageS / vuxenS, forr = 0.0008 * 24;
+    // en syn som grundar en ny tro (KULT.nyTro): en troende i taget, med sin egen slump, tills det händer
+    let nyTro = feber;
+    const troende = vuxna(s0).filter(q => q.tro === 1 && !q.profet).length;
+    for (let i = 1; i < troende && nyTro.s.tron!.length === s0.tron!.length; i++) nyTro = prova(sjuk, i);
+    const ny = nyTro.s.tron!.at(-1)!;
+    return [
+      [`vaken, frisk och mätt: ingen syn på 20 dygn (${vaken.syn ? 'syn' : 'ingen'})`, !vaken.syn && !SIM.profetLage(vaken.p)],
+      [`samma person som sover får den (efter ${dromd.t.toFixed(0)} sovtimmar): ${dromd.rad}`, dromd.syn && dromd.rad.includes('i en dröm')],
+      [`den som har feber av en sjukdom får den (efter ${feber.t.toFixed(0)} timmar): ${feber.rad}`, feber.syn && feber.rad.includes('i febern')],
+      [`den vars sår gett feber får den: ${infekterad.rad}`, infekterad.syn && infekterad.rad.includes('i febern')],
+      ['den vars sår bara är rött får den inte', !rodnad.syn],
+      [`den som svälter får den (efter ${svalt.t.toFixed(0)} timmar): ${svalt.rad}`, svalt.syn && svalt.rad.includes('i svälten')],
+      ['den som bara är hungrig får den inte', !hungrig.syn],
+      [`grundar synen en ny tro säger den samma sak (${SIM.teckenText(ny.k, ny.om)})`, nyTro.syn && ny.grundare === nyTro.p.id && SIM.teckenText(ny.k, ny.om) === 'en syn i febern' && nyTro.rader.some(r => r !== nyTro.rad && r.includes('en syn i febern'))],
+      [`i byn kommer synerna bara i de lägena (${ratt} syner i dem, ${fel} utanför)`, ratt > 0 && fel === 0],
+      [`en profet kommer ungefär lika ofta som förut (${perDygn.toFixed(4)} per vuxen och dygn mot ${forr.toFixed(4)}; ${(24 * lageS / vuxenS).toFixed(2)} timmar per dygn i ett läge)`, perDygn > forr / 2 && perDygn < forr * 2],
     ];
   },
 };

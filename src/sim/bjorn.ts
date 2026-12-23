@@ -22,7 +22,7 @@ import { han, heltOrd, honom, svaraText, tal } from './ord';
 import { blodas } from './blod';
 import { freeNear, roomAt } from './byggnad';
 import { djurStrid } from './kampar';
-import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
+import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
 import { bjornarOf, dodaDjur, halsaOf, satDjurHalsa } from './djur';
 import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk';
 import { type Fonster, isLight, yearNo } from './tid';
@@ -269,6 +269,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   const svara: string[] = [];
   let bar = false;
   if (!folk.length) { if (!falld && alla[0]) bjornGarUndan(s, alla[0].x, alla[0].y); return; } // alla som slogs är döda
+  rovdjurOverlevt(s, st.kampar); // tecknen för den som överlevde björnen och de som såg det (steg 16.3.213)
   if (vinnare !== -1) { ambeteStrid(s, vinnare === 0, folk); if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; } // hersirens ämbete, och en vunnen strid i ledarens framgång (steg 15.4.9)
   folk.forEach(p => {
     const k = kampeAv(p);

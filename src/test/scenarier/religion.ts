@@ -447,6 +447,7 @@ SCENARIER.gudar = {
   text: 'Gudarna (steg 4.1.5): en tro som får sitt namn får en gud ur tecknet, en ande på Natur-sidan och en gud i människoform i mitten, med ett namn av ordled och aldrig en verklig gud; stora händelser föder nya gudar (Många) eller ger den enda guden ett nytt område (En); en gud som inget bekräftar glöms men aldrig den sista; på Människa-sidan blir en död bybo som byn berättar om förfader, tidigast en generation efter döden; fliken visar gudarna',
   kor: () => {
     const s = createState(9, START);
+    s.kal = { t0: s.now, a0: SIM.VAR, b0: SIM.dagNr(s.now) + 1000 }; // ingen vinter i provet: vintern där ingen dog är ett tecken för vinterns gud (steg 16.3.214)
     // en tro ur tecknet k med skalorna natur och manga, och tre som tror
     const nyTro = (k: SIM.TeckenTyp, natur: number, manga: number) => {
       const a = nyInvanare(s, 'k', 30); a.andlig = 100;

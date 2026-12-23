@@ -5398,6 +5398,7 @@ SCENARIER.fastaforst = {
 };
 
 SCENARIER.nyafasta = {
+  lang: true,
   text: 'Nya fasta personer (steg 11.13.14, nyaFasta i vacktfasta.ts): de som besökarna pratat med blir fasta när byn somnar, med hela sin person och relationen till besökaren, och finns i byn som samma personer nästa gång',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!, [a] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
