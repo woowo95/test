@@ -62,6 +62,7 @@ import { gaster } from '../../ui/gaster';
 import { PRATORD, addTalks, folkPa, pratNu } from '../../ui/prat';
 import { person } from '../../ui/flikar/person';
 import { skyltFolk } from '../../ui/namnskyltar';
+import { type Lagd, type Ritare, STATION_MAX, filtLagg, filtYta, formAv, iHanden, iLuften, overlamnas, paFilten, paStation, sakIkon } from '../../ui/sakbild';
 import { GUPP, SYMBOLER, SYMBOL_LUFT, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, tommaRader, uppgiftIkon } from '../../ui/symbolplats';
 
 const { living, ageOf, alive, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -14679,5 +14680,89 @@ SCENARIER.tomd = {
       [`i hela spelet kommer inget allvarligt utbrott det första dygnet (de kom efter ${allv.map(v).join(', ') || 'inga'} dygn av fyra)`, gOk && allv.every(n => n > 1)],
       [`dråp när allt finns på en gång (${allt}), annars misshandel (utan ${utan.map(([f, k]) => `${f}: ${k}`).join(', ')})`, allt === 'drap' && utan.every(([, k]) => k === 'misshandel')],
     ] as Koll[];
+  },
+};
+
+// uttrycken som skickas som skala till ett lager med bilder (Ikoner i ui/scen.ts) i en fil i ui/, med ett val delat i sina utfall och
+// ett namn utbytt mot det som står i filen
+function skalorI(kalla: string): string[] {
+  const lager = [...kalla.matchAll(/(\w+) = new Ikoner\(/g)].map(m => m[1]!), ut: string[] = [];
+  for (const m of kalla.matchAll(/\b(\w+)\.add\(/g)) {
+    if (!lager.includes(m[1]!)) continue;
+    const arg = ['']; let djup = 0, citat = '';
+    for (let i = m.index + m[0].length; i < kalla.length; i++) {
+      const c = kalla[i]!;
+      if (citat) { if (c === citat) citat = ''; } else if (`'"\``.includes(c)) citat = c;
+      else if ('([{'.includes(c)) djup++; else if (')]}'.includes(c)) { if (!djup--) break; } else if (c === ',' && !djup) { arg.push(''); continue; }
+      arg[arg.length - 1] += c;
+    }
+    const uttryck = arg[3]!.trim(), hel = /^[a-zåäö]\w*$/.test(uttryck) ? (kalla.match(new RegExp(`\\b${uttryck} = ([^,;]+)[,;]`))?.[1] ?? uttryck) : uttryck, bitar = hel.split(/([?:])/);
+    for (let i = 0; i < bitar.length; i += 2) if (bitar[i + 1] !== '?') ut.push(bitar[i]!.trim());
+  }
+  return ut;
+}
+
+SCENARIER.helskala = {
+  text: 'Steg 16.3.488: varje sak i SAKER ritas i skala 1 i en station, i handen, på en filt, i luften och över en överlämning, med sin kartbild om den har en och annars sin egen bild, och med mitten där den ska vara. På en filt håller sig sakerna inom filtens sidor, den främre över den bakre, och en full filt visar så många slag som får plats. Kartans lager får bara hela skalor',
+  kor: () => {
+    const alla = Object.keys(SIM.SAKER), ritat: { k: string; x: number; y: number; sc: number }[] = [];
+    const ik: Ritare = { add: (k, x, y, sc) => { ritat.push({ k, x, y, sc }); } }, rita = (f: () => void) => { ritat.length = 0; f(); return [...ritat]; };
+    const A = { x: 100, y: 200 }, B = { x: 140, y: 180 };
+    // var saken ritas, och var mitten ska vara (utan den på filten, som prövas för sig)
+    const stallen: [string, (k: string) => { k: string; x: number; y: number; sc: number }[], [number, number]?][] = [
+      ['i en station', k => rita(() => paStation(ik, [k], A.x, A.y, false)), [A.x + 4, A.y + 4]],
+      ['i en stående station', k => rita(() => paStation(ik, [k], A.x, A.y, true)), [A.x + 4, A.y + 4]],
+      ['i handen', k => rita(() => iHanden(ik, k, undefined, A.x, A.y, 1)), [A.x, A.y]],
+      ['i var sin hand', k => rita(() => iHanden(ik, k, k === 'ved' ? 'flinta' : 'ved', A.x, A.y, -1)).slice(0, 1), [A.x - 2.5, A.y]],
+      ['i luften', k => rita(() => iLuften(ik, [k], A, B, 0)), [A.x - 8, A.y - 4]],
+      ['över en överlämning', k => rita(() => overlamnas(ik, k, A, B, 0)), [A.x, A.y - 6]],
+      ['på byns filt', k => rita(() => paFilten(ik, [k], 'filt_by', A.x, A.y))],
+      ['på handlarens filt', k => rita(() => paFilten(ik, [k], 'filt', A.x, A.y))],
+    ];
+    const ut: Koll[] = [[`varje sak har en bild (${alla.length} saker, ${alla.filter(k => !kartbild(k)).length} utan kartbild)`, alla.length > 600 && alla.every(k => hasIcon(sakIkon(k)))]];
+    for (const [namn, f, mitt] of stallen) {
+      const fel = alla.filter(k => {
+        const r = f(k), q = r[0];
+        if (r.length !== 1 || !q || q.sc !== 1 || q.k !== (kartbild(k) ?? k) || !Number.isInteger(q.x) || !Number.isInteger(q.y)) return true;
+        return !!mitt && (Math.abs(q.x + PIX[q.k]![0]!.length / 2 - mitt[0]) > 0.5 || Math.abs(q.y + PIX[q.k]!.length / 2 - mitt[1]) > 0.5);
+      });
+      ut.push([`${namn} ritas varje sak en gång i skala 1 med sin egen bild (fel: ${fel.slice(0, 5).join(', ') || 'inga'})`, !fel.length]);
+    }
+    ut.push(['en station visar det som ligger där, högst tre', rita(() => paStation(ik, alla.slice(0, 5), 0, 0, false)).length === STATION_MAX]);
+    // filtarna: 1 till 20 slag, många blandningar. Bilden som ritas mäts punkt för punkt mot filtens färgade yta
+    for (const filt of ['filt', 'filt_by']) {
+      const Y = filtYta(filt), stora = alla.filter(k => formAv(sakIkon(k)).w > Y.w || formAv(sakIkon(k)).h > Y.h), ryms = alla.filter(k => !stora.includes(k));
+      let ute = 0, skala = 0, bak = 0, dolda = 0, fa = 0, full = 0, n20 = 0; const antal: number[] = [];
+      for (let n = 1; n <= 20; n++) for (let j = 0; j < 40; j++) {
+        const v = Array.from({ length: n }, (_, i) => ryms[(j * 131 + i * 37 * (j + 1)) % ryms.length]!), slag = new Set(v.map(sakIkon)).size, r = rita(() => paFilten(ik, v, filt, A.x, A.y)), agare = new Map<string, number>();
+        r.forEach((q, i) => {
+          if (q.sc !== 1) skala++;
+          for (const [dx, dy] of formAv(q.k).p) {
+            const x = q.x + formAv(q.k).x + dx - A.x - Y.x, y = q.y + formAv(q.k).y + dy - A.y - Y.y;
+            if (x < 0 || y < 0 || x >= Y.w || y >= Y.h) ute++;
+            agare.set(`${x},${y}`, i);
+          }
+        });
+        const fot = (q: { k: string; y: number }) => q.y + formAv(q.k).y + formAv(q.k).h;
+        if (r.some((q, i) => i > 0 && fot(q) < fot(r[i - 1]!))) bak++;
+        const syns = r.map(() => 0); for (const i of agare.values()) syns[i]!++;
+        if (r.some((q, i) => syns[i]! < formAv(q.k).p.length / 4)) dolda++;
+        if (r.length < Math.min(n, 2)) fa++;
+        if (n === 20) { n20++; antal.push(new Set(r.map(q => q.k)).size); if (r.length < slag) full++; }
+      }
+      ut.push([`${filt}: ingen sak sticker ut utanför filtens sidor (${ute} punkter utanför) eller ritas i en annan skala (${skala})`, !ute && !skala],
+        [`${filt}: den främre ligger över den bakre (${bak} fel), och minst en fjärdedel av varje sak syns (${dolda} fel)`, !bak && !dolda],
+        [`${filt}: med tjugo varor är filten full och visar så många slag som får plats (${Math.min(...antal)}–${Math.max(...antal)} slag, ${full} av ${n20} fulla), och två varor får alltid plats (${fa} fel)`, full > n20 / 2 && Math.min(...antal) >= 2 && !fa]);
+      const mat = ['griskott', 'braxen', 'mjol', 'kalfron'].filter(k => k in SIM.SAKER), q: Lagd[] = filtLagg(mat, filt);
+      ut.push([`${filt}: maten som ligger ute oftast syns, varje slag (${mat.join(', ')})`, mat.length >= 3 && q.length === mat.length],
+        [`${filt}: en sak större än filten ligger ensam mitt på den, i skala 1, och tar inte platsen för det som ryms (${stora.join(', ')})`, stora.every(k => { const e = filtLagg([k], filt)[0]!; return Math.abs(e.x + e.w / 2 - Y.w / 2) <= 0.5 && Math.abs(e.y + e.h / 2 - Y.h / 2) <= 0.5 && filtLagg([k, 'flinta'], filt).map(l => l.k).join() === sakIkon('flinta'); })]);
+    }
+    // spelet ritar genom samma väg, och inget lager får en skala som inte är hel
+    const mapp = new URL('../../ui/', import.meta.url), kalla = (f: string) => readFileSync(new URL(f, mapp), 'utf8');
+    for (const [f, vagar] of [['foremal.ts', ['paStation(pileIcons']], ['handel.ts', ['paFilten(filtIkoner', 'iLuften(handIkoner', 'overlamnas(handIkoner']], ['manniskor.ts', ['iHanden(markIcons', 'sakVid(bytesIkoner', "sakVid(markIcons, 'mal'", 'sakVid(markIcons, mal']]] as const)
+      ut.push([`${f} ritar sakerna genom ui/sakbild.ts`, vagar.every(v => kalla(f).includes(v))]);
+    const filer = readdirSync(mapp).filter(f => f.endsWith('.ts')).map(f => [f, skalorI(kalla(f))] as const).filter(q => q[1].length), fel = filer.flatMap(([f, l]) => l.filter(x => !['1', '2', 'FILT_SKALA'].includes(x)).map(x => `${f}: ${x}`));
+    ut.push([`kartans lager får bara hela skalor (${filer.reduce((a, q) => a + q[1].length, 0)} bilder i ${filer.length} filer; fel: ${fel.join('; ') || 'inga'})`, filer.length >= 4 && !fel.length]);
+    return ut;
   },
 };
