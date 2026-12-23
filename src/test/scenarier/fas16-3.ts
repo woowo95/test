@@ -11838,3 +11838,46 @@ SCENARIER.jakthem = {
     ];
   },
 };
+
+SCENARIER.djuragare = {
+  text: 'Steg 16.3.442: den som startar en djurhandel räknar bara med djur hen själv har att sälja. Den som äger sex får har poäng över 0 när alla andra saknar får, en lika skicklig person utan djur har inga varor och ingen poäng, och samma gäller när ett företag tar upp djurhandeln. Stallet räknar med fodret ägaren har eller kan samla',
+  kor: () => {
+    const { s, f } = foretagBy(['servering'], 400), vux = vuxna(s);
+    // två lika skickliga med samma läggning, som inte är släkt med varandra, och som inte äger företaget
+    const agare = vux.find(q => q.id !== f.ag)!, utan = vux.find(q => q !== agare && q.id !== f.ag && !SIM.familjOf(s, agare.id).includes(q))!, tva = [agare, utan];
+    for (const q of tva) { q.skill = { ...agare.skill, skotsel: 15, handel: 15 }; q.pot = { ...agare.pot }; q.born = agare.born; }
+    for (const q of SIM.living(s)) { q.task = undefined; q.bruk = undefined; }
+    s.foretag = []; s.foretagLart = Object.fromEntries(Object.keys(SIM.VERKSAMHETER).filter(v => v !== 'djurhandel').map(v => [v, 0])); // byn har lärt sig att inget annat lönar sig
+    SIM.setAmount(s, 'ull', 0);
+    const flock = (...ag: SIM.Person[]) => { s.tamdjur = []; for (const q of ag) for (let i = 0; i < 6; i++) SIM.nyttTamdjur(s, 'far', q.x, q.y, q.id, s.now - 5 * SIM.DAY).hona = i % 2 === 0; for (const q of SIM.living(s)) q.bruk = undefined; };
+    const V = SIM.VERKSAMHETER, varor = (q: SIM.Person) => V.djurhandel.varor(s, q.id).join('+') || 'inga', poang = (q: SIM.Person) => SIM.startPoang(s, q.id, ['djurhandel']).poang, tal = (l: number[]) => l.map(n => n.toFixed(2)).join(' och ');
+    // företaget tar upp en verksamhet till, när det är q som äger det
+    const tillagg = (q: SIM.Person) => { const ag = f.ag; f.ag = q.id; s.foretag = [f]; try { return SIM.bastaUtok(s)?.verk.join('+') ?? 'inget'; } finally { f.ag = ag; s.foretag = []; } };
+    const recept0 = SIM.brukKrok.recept; SIM.brukKrok.recept = (s2, q) => [{ ull: 2 }, ...recept0(s2, q)]; // alla behöver ull till sitt arbete och har ingen
+    try {
+      flock(agare); const v1 = tva.map(varor), p1 = tva.map(poang), iByn = V.djurhandel.varor(s).join('+'), start = SIM.bastaStart(s), t1 = tva.map(tillagg);
+      flock(agare, utan); const v2 = tva.map(varor), p2 = tva.map(poang), t2 = tillagg(utan);
+      flock(utan); const v3 = tva.map(varor), p3 = tva.map(poang), start3 = SIM.bastaStart(s);
+      // ett par behålls: den som bara har två får har inget att sälja
+      flock(agare); s.tamdjur = s.tamdjur!.slice(0, 2); const par = varor(agare);
+      // stallet: höet är ägarens, byn har inget. Personen utan hö kan samla det, och byns eget stall har bara det byn äger
+      for (const q of vux) q.tek = { ...q.tek, snickarbank: 1 };
+      const stall = (ag?: number) => V.stall.varor(s, ag).length > 0;
+      for (const k of SIM.tamArt('hast').foder) SIM.setAmount(s, k, 0);
+      const ingetHo = [stall(utan.id), stall(SIM.BYN)];
+      SIM.put(s, 'torrgras', 10, { [agare.id]: 10 }); const agarHo = [stall(agare.id), stall(SIM.BYN), stall()];
+      SIM.put(s, 'torrgras', 10, {}); const bynsHo = stall(SIM.BYN);
+      return [
+        [`ägaren av sex får har får att sälja (${v1[0]}), och en lika skicklig utan djur har ${v1[1]} fast någon i byn har (${iByn})`, v1[0] === 'far' && v1[1] === 'inga' && iByn === 'far'],
+        [`poängen för en djurhandel är över 0 för ägaren och inte för den andra (${tal(p1)})`, p1[0]! > 0 && p1[1]! <= 0],
+        [`den som startar djurhandeln är ägaren av djuren (${start?.verk.join('+')} av ${start?.ag === agare.id ? 'ägaren' : 'någon annan'})`, start?.verk.join() === 'djurhandel' && start.ag === agare.id],
+        [`ägarens företag tar upp djurhandeln (${t1[0]}), och den andras tar upp ${t1[1]}`, t1[0] === 'djurhandel' && t1[1] === 'inget'],
+        [`med sex egna får räknas den andra som den första (${v2.join(' och ')}, ${tal(p2)}; hens företag tar upp ${t2})`, v2.every(v => v === 'far') && p2.every(p => p > 0) && t2 === 'djurhandel'],
+        [`har bara den andra fåren är det hen som startar (${v3.join(' och ')}, ${tal(p3)})`, v3[0] === 'inga' && v3[1] === 'far' && p3[0]! <= 0 && p3[1]! > 0 && start3?.ag === utan.id],
+        [`med bara ett par finns inget att sälja (${par})`, par === 'inga'],
+        [`stallet utan hö i byn: en person kan samla det (${ingetHo[0]}), byns eget stall har inget (${ingetHo[1]})`, ingetHo[0]! && !ingetHo[1]],
+        [`hö som är en bybos räknas för hen (${agarHo[0]}) och inte för byns stall (${agarHo[1]}), men byns eget hö gör det (${bynsHo})`, agarHo[0]! && !agarHo[1] && agarHo[2]! && bynsHo],
+      ];
+    } finally { SIM.brukKrok.recept = recept0; }
+  },
+};

@@ -6,7 +6,7 @@
 import { balans } from './balans';
 import type { Person, State } from './typer';
 
-import { count, hushall, living } from './folk';
+import { byId, count, hushall, living } from './folk';
 import { BYN } from './egendom';
 import { knows } from './teknik';
 import { foretagare, foretagOf, foretagRum, gastFlode, VERKSAMHETER, type Foretag } from './foretag';
@@ -19,6 +19,7 @@ import { radPaslag } from './priser';
 import { gastRad } from './klaner';
 import { skick } from './foretag';
 import { FGAST } from './foretagsgast';
+import { kanSkaffaVaror } from './foretagsvaror';
 
 export const VERK = balans('verksamheter', {
   natt: 6, // en natt i en bädd är värd så många silver för den som är helt utmattad
@@ -49,6 +50,12 @@ foretagBord.krubbaBrist = s => Math.min(1, utanKrubba(s).length / Math.max(1, hu
 foretagBord.krubbaEgen = (s, fam) => utanKrubba(s).some(f => fam.some(q => q === foretagare(s, f.ag))) ? 1 : 0;
 const FODER = TAMDJUR.hast.foder;
 export const foderAv = (s: State, ag: number) => FODER.find(k => ownsId(s, ag, k) >= 1);
+// fodret stallet kan ge (steg 16.3.442): det ägaren ag har, eller som en person kan samla själv, och utan ägare det som finns i byn
+function foderFinns(s: State, ag?: number) {
+  if (ag === undefined) return FODER.some(k => s.stackar?.some(a => a.k === k));
+  const p = ag > 0 ? byId(s, ag) : undefined;
+  return iHelaForradet(() => foderAv(s, ag)) !== undefined || !!p && kanSkaffaVaror(s, p, FODER).length > 0;
+}
 // djuren ägaren säljer av arten: vuxna, och ett par behålls
 const agda = (s: State, ag: number, art: TamArtId): Tamdjur[] => tamdjurOf(s).filter(d => d.art === art && (d.agare ?? BYN) === ag);
 export function tillSalu(s: State, ag: number, art: TamArtId): Tamdjur | undefined {
@@ -57,7 +64,8 @@ export function tillSalu(s: State, ag: number, art: TamArtId): Tamdjur | undefin
   // ett par behålls: en hona säljs bara när det finns fler än en hona, och en hane bara när det finns fler än en hane
   return d.filter(q => tamAlder(s, q) >= tamArt(art).vuxen && (arHona(q) ? honor > 1 : d.length - honor > 1)).sort((a, b) => a.born - b.born || a.id - b.id)[0];
 }
-const arter = (s: State) => TAM_LIST.filter(a => tamdjurOf(s).some(d => d.art === a && tillSalu(s, d.agare ?? BYN, a) !== undefined));
+// arterna som går att sälja (steg 16.3.442): av ägaren ag de hen har ett djur över av, och utan ägare de som någon har över
+const arter = (s: State, ag?: number) => TAM_LIST.filter(a => ag !== undefined ? tillSalu(s, ag, a) !== undefined : tamdjurOf(s).some(d => d.art === a && tillSalu(s, d.agare ?? BYN, a) !== undefined));
 // ---------- raderna ----------
 VERKSAMHETER.nattlogi = {
   namn: 'Nattlogi', sym: '🛏️', rum: ['sovrum', 'sovsal'], sak: 'halmbadd',
@@ -77,7 +85,7 @@ VERKSAMHETER.nattlogi = {
 };
 VERKSAMHETER.stall = {
   namn: 'Stall', sym: 'krubba', rum: 'fahus', sak: 'krubba',
-  varor: s => living(s).some(p => knows(p, 'snickarbank')) && FODER.some(k => living(s).length && s.stackar?.some(a => a.k === k)) ? ['djurvard'] : [],
+  varor: (s, ag) => living(s).some(p => knows(p, 'snickarbank')) && foderFinns(s, ag) ? ['djurvard'] : [],
   noje: (_s, p) => p.gast?.riddjur ? VERK.stall : 0,
   snitt: () => VERK.stall, grund: () => grundvarde(FODER[0]),
   perDygn: () => 0, gaster: (s, pris) => gastFlode.reduce((a, g) => a + g(s, pris), 0) * FGAST.ridande, // samma andel som gästerna kommer med (steg 15.1.170)
