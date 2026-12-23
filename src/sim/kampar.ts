@@ -10,12 +10,15 @@
 // `djurStrid(sort)` ger artens tal för djuren som individer (`djur.ts`).
 import type { Vapen } from './strid';
 
+// de naturliga vapnen: varje vapen (en rad i VAPEN) och dess andel av slagen. { bjornram: 2, bjornkaftar: 1 } = ramarna två gånger av tre.
+// Ett vapen som ska nå den som står räcker längre än kroppen (STRID.kropp)
+export type NaturVapen = Partial<Record<Vapen, number>>;
 export interface KampeSort {
   namn: string; art: string; // "Vargen" och "Varg"
   alder?: number; // den längsta åldern i år (steg 3.7.13)
   kropp?: { styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number }; // saknas för människan
   fart: number; // gånger STRID.fart
-  vapen: Vapen[]; // de naturliga vapnen, det vanliga först
+  vapen: NaturVapen; // de naturliga vapnen och hur ofta vart och ett används, det vanliga först (steg 16.3.370)
   skydd: number; // päls och hud tar så här stor del av varje träff (0–1)
   naturligt: boolean; // vapnet är en del av kroppen: det tappas aldrig, tas inte ifrån den där vapen inte får användas, och den tar inte upp något från marken
   parerar: boolean; // kan parera ett slag (duckar gör alla efter smidigheten)
@@ -32,10 +35,10 @@ export interface KampeSort {
   flock: boolean; // en flock: när hälften av dem som var med inte står kvar flyr de andra på halva tiden (STRID.flockHalv)
   vander?: true; // vänder sig mot den som senast skadade den (vildsvinet)
 }
-const manniska: KampeSort = { namn: 'Människan', art: 'Människa', fart: 1, vapen: ['hand'], skydd: 0, naturligt: false, parerar: true, kryper: true, raddar: true, avstar: true, leder: true, gerTill: true, flock: false };
+const manniska: KampeSort = { namn: 'Människan', art: 'Människa', fart: 1, vapen: { hand: 1 }, skydd: 0, naturligt: false, parerar: true, kryper: true, raddar: true, avstar: true, leder: true, gerTill: true, flock: false };
 // ett djur: slåss med kroppen, parerar inte, kryper inte, räddar ingen och drar sig inte undan i förväg
-const djur = (namn: string, art: string, alder: number, kropp: NonNullable<KampeSort['kropp']>, fart: number, vapen: Vapen, fly: NonNullable<KampeSort['fly']>, o: Partial<KampeSort> = {}): KampeSort =>
-  ({ namn, art, alder, kropp, fart, vapen: [vapen], skydd: 0, naturligt: true, parerar: false, kryper: false, raddar: false, avstar: false, leder: false, gerTill: false, flock: false, fly, ...o });
+const djur = (namn: string, art: string, alder: number, kropp: NonNullable<KampeSort['kropp']>, fart: number, vapen: Vapen | NaturVapen, fly: NonNullable<KampeSort['fly']>, o: Partial<KampeSort> = {}): KampeSort =>
+  ({ namn, art, alder, kropp, fart, vapen: typeof vapen === 'string' ? { [vapen]: 1 } : vapen, skydd: 0, naturligt: true, parerar: false, kryper: false, raddar: false, avstar: false, leder: false, gerTill: false, flock: false, fly, ...o });
 const MIN = 60, ALDRIG = Infinity, DIREKT = 0;
 export const KAMPAR = {
   manniska,
@@ -44,13 +47,20 @@ export const KAMPAR = {
   radjur: djur('Rådjuret', 'Rådjur', 10, { styrka: 4, uthallighet: 12, mod: 2, smidighet: 16, skicklighet: 4 }, 1.7, 'bett', { hel: 2, skadad: DIREKT, folj: 0, nere: 0 }),
   vildsvin: djur('Vildsvinet', 'Vildsvin', 12, { styrka: 12, uthallighet: 14, mod: 12, smidighet: 10, skicklighet: 7 }, 1.3, 'betar', { hel: 30, skadad: 2 * MIN, folj: 8, nere: 5 }, { vander: true }), // tungt och envist, flyr oftast men blir argare när det skadas och vänder sig mot den som skadade det (steg 10.10.4 och B.25)
   fagel: djur('Fågeln', 'Fågel', 5, { styrka: 1, uthallighet: 4, mod: 1, smidighet: 18, skicklighet: 2 }, 1.6, 'bett', { hel: DIREKT, skadad: DIREKT, folj: 0, nere: 0 }),
-  bjorn: djur('Björnen', 'Björn', 25, { styrka: 24, uthallighet: 22, mod: 14, smidighet: 8, skicklighet: 8 }, 1.1, 'bjornram', { hel: ALDRIG, skadad: 5 * MIN, folj: 6, ungar: 12, nere: 30 }), // tung och långsam men slår hårt (steg 6.6.5); honan med ungar följer längre
+  bjorn: djur('Björnen', 'Björn', 25, { styrka: 24, uthallighet: 22, mod: 14, smidighet: 8, skicklighet: 8 }, 1.1, { bjornram: 2, bjornkaftar: 1 }, { hel: ALDRIG, skadad: 5 * MIN, folj: 6, ungar: 12, nere: 30 }), // tung och långsam men slår hårt (steg 6.6.5), river två gånger av tre och biter annars (steg 9.5.13 och 16.3.370); honan med ungar följer längre
   bjornunge: djur('Björnungen', 'Björnunge', 2, { styrka: 5, uthallighet: 6, mod: 4, smidighet: 10, skicklighet: 4 }, 1.2, 'vargbett', { hel: 5, skadad: DIREKT, folj: 0, nere: 0 }), // liten och svag, men björnen försvarar den (steg 6.6.5)
 } satisfies Record<string, KampeSort>;
 export type KampeSortId = keyof typeof KAMPAR;
 // raden för en sort; den som inte säger något är en människa
 export const kampeSort = (sort?: string): KampeSort => (KAMPAR as Record<string, KampeSort>)[sort ?? 'manniska'] ?? manniska;
+// vapnet ett djur slår med härnäst, efter andelarna i raden; x = ett slumptal 0–1 (steg 16.3.370)
+export function naturligtVapen(d: KampeSort, x: number): Vapen {
+  const v = Object.entries(d.vapen) as [Vapen, number][];
+  let kvar = x * v.reduce((a, [, n]) => a + n, 0);
+  for (const [k, n] of v) if ((kvar -= n) < 0) return k;
+  return v[v.length - 1][0];
+}
 // det artens värden var i djurregistret förut (DJUR.strid): raden med kroppens tal utlagda och det vanliga vapnet
 export interface DjurStrid { namn: string; art: string; alder: number; styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number; fart: number; vapen: Vapen }
-export const djurStrid = (sort: string): DjurStrid => { const d = kampeSort(sort); return { namn: d.namn, art: d.art, alder: d.alder ?? 0, ...d.kropp!, fart: d.fart, vapen: d.vapen[0] }; };
+export const djurStrid = (sort: string): DjurStrid => { const d = kampeSort(sort); return { namn: d.namn, art: d.art, alder: d.alder ?? 0, ...d.kropp!, fart: d.fart, vapen: Object.keys(d.vapen)[0] as Vapen }; };
 // djuren i registret (allt utom människan)

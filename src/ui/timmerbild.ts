@@ -33,6 +33,29 @@ function vagg(n: string, lx: number, ly: number, gx: number, gy: number) {
   return '';
 }
 
+// ---------- stenväggens punkter (Björns val, kallmuren av ojämna stenar, steg 16.3.410) ----------
+// Mallen är den valda bilden: ett rum på fyra gånger fyra rutor med fyra hörn, en övre, en nedre, en vänster och en höger vägg.
+// Varje väggruta tar punkterna ur den del av mallen som den liknar: hörnet när väggen svänger, den övre eller nedre väggen efter
+// vilken sida golvet ligger på, och en ände där väggen slutar. Mönstret upprepas var sextonde punkt, som i mallen
+const STEN = KARTBILDER.stenvagg!;
+const STENFARG = new Set([farg('skiffer', 0), farg('skiffer', 1), farg('skiffer', 2), farg('skiffer', 3)]); // golvet och dörren i mallen hör inte till väggen
+const stenPx = (x: number, y: number) => { const c = STEN.pal[STEN.rader[y]![x]!] ?? ''; return STENFARG.has(c) ? c : ''; };
+export function stenvagg(n: string, lx: number, ly: number) {
+  const W = [...n].map(c => c === 'W'), G = [...n].map(c => c === 'G' || c === 'P');
+  // en öppning räknas som väggens fortsättning, utom tvärs mot en vägg som redan går åt två håll
+  const med = (a: number, b: number, c: number, d: number) => W[a]! || ('OP'.includes(n[a]!) && (W[b]! || !(W[c] && W[d])));
+  const l = med(0, 1, 2, 3), r = med(1, 0, 2, 3), u = med(2, 3, 0, 1), d = med(3, 2, 0, 1);
+  const h = l || r || !(u || d), v = u || d;
+  if ((l !== r) && (u !== d)) return stenPx((l ? 48 : 0) + lx, (u ? 48 : 0) + ly); // hörnet
+  if (h && ly >= 2 && ly <= 13) {
+    const nere = G[2] && !G[3], x = l && r ? (nere && lx >= 8 ? lx : 16 + lx) : r ? lx : l ? 48 + lx : lx >= 2 && lx <= 13 ? 16 + lx : -1; // den nedre väggen i mallen har dörren mitt i rutan: där tas rutan bredvid
+    const px = x < 0 || (!nere && ly === 13) ? '' : stenPx(x, (nere ? 48 : 0) + ly);
+    if (px) return px;
+  }
+  if (v && (!h || (ly < 8 ? u : d)) && ly >= (u ? 0 : 2) && ly <= (d ? 15 : 13)) return stenPx((G[0] && !G[1] ? 48 : 0) + lx, 16 + ly);
+  return '';
+}
+
 const MOSSA = [farg('oliv', 1), farg('oliv', 2), farg('oliv', 3)], LAV = farg('senap', 3), GRAS = farg('oliv', 2);
 // murrutan x, y: murar = de andra murrutorna ("x,y"); 256 färger, rad för rad ('' = marken syns)
 export const ruinGrannar = (murar: Set<string>, x: number, y: number) => [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => murar.has(`${x + dx!},${y + dy!}`) ? 'W' : '.').join('') + '....';

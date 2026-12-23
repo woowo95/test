@@ -8,6 +8,8 @@ import { tradBild, tradBildUrl } from '../trad';
 import { buskBild } from '../buske';
 import { skaffasRader } from '../skaffas';
 import { tamMattnad } from '../djurskala';
+import { dodUrl } from '../folkbild';
+import { dodSkapad, kvarIkon } from '../utseende';
 
 // en sak eller en hög (steg 2.3.5): öppnas genom att trycka på den i lagret, en hög, personens utrustning eller en
 // stations redskapsplats. Symbolen och namnet, skicket, vad som sliter på den just nu och hur länge den håller i den
@@ -24,7 +26,7 @@ export const frystAttr = (k: string) => SAKER[k]?.haller !== undefined && fryst(
 const ORSAK: Record<Slitage['orsak'], string> = {
   ruttnar: 'Ruttnar', vadret: 'Ligger ute i vädret', lagret: 'Slits med tiden', tak: 'Ligger under tak',
   kista: 'Ligger i en kista', pasig: 'Slits av att bäras på kroppen',
-  anvands: 'Slits när den används', handen: 'Slits med tiden i handen', bars: 'Slits med tiden i en börda', inget: 'Slits inte',
+  anvands: 'Slits när den används', handen: 'Slits med tiden i handen', bars: 'Slits med tiden i en börda', elden: 'Slits av att stå i elden', inget: 'Slits inte',
 };
 function hitta(): { t?: Ting; p?: Pile } {
   const [slag, rest] = ui.sak.split(':');
@@ -81,7 +83,8 @@ function kvarleva(id: number): Ruta | string {
   const q = kvarById(s, id);
   if (!q) return 'Det finns inte kvar längre.';
   const d = KVARLEVOR[q.k];
-  return { bild: iconImg(d.ikon, 32), namn: esc(q.text), kropp: `
+  const dod = 'figur' in d ? dodSkapad(s, q) : undefined, bild = dod ? `<img class="ikon" src="${dodUrl(dod)}" width="44" style="height:auto;image-rendering:pixelated" alt="">` : iconImg(kvarIkon(q), 32);
+  return { bild, namn: esc(q.text), kropp: `
     <p>${esc(d.namn)}. Ruttnar bort om ${durTxt(q.t + d.haller * DAY - s.now)}.</p>` };
 }
 // stubben efter ett fällt träd (steg 3.10.6): när trädet fälldes och hur länge det dröjer innan den ruttnat bort (STUBBE_LIV, skog.ts)
@@ -172,7 +175,7 @@ function agareAvSlag(k: string) {
 }
 // var slaget ligger och hur fort det slits där (steg 5.3.5.4): stackarna i förrådet och, för redskap, tingen var de än är,
 // samlade efter vad som sliter på dem, med antalet, medelskicket och slitaget per dygn
-const PLATS: Partial<Record<Slitage['orsak'], string>> = { tak: 'Under tak', kista: 'I en kista', lagret: 'I lagret', vadret: 'Ute i vädret', handen: 'I handen', bars: 'I en börda', pasig: 'På kroppen', anvands: 'Används' };
+const PLATS: Partial<Record<Slitage['orsak'], string>> = { tak: 'Under tak', kista: 'I en kista', lagret: 'I lagret', vadret: 'Ute i vädret', handen: 'I handen', bars: 'I en börda', pasig: 'På kroppen', anvands: 'Används', elden: 'I elden' };
 const perDygn = (per: number) => per * 2400 < 0.1 ? 'under 0,1' : kortTal(per * 2400);
 function slitageAvSlag(k: string) {
   const g = new Map<string, { n: number; c: number; per: number }>();

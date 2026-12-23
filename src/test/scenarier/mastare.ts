@@ -256,13 +256,13 @@ SCENARIER.forlust = {
     SIM.stepLarlingar(s);
     const l = SIM.living(s).find(q => q.lar?.av === m.id)!; l.tek!.skinnfall = 0.4;
     SIM.die(s, m, 'alderdom');
-    const rad = (s.hist?.kronika ?? []).filter(r => r[2] === 'forlust').map(r => r[1])[0] ?? '';
+    const rad = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_konstDog').map(r => r[1])[0] ?? '';
     const halv = !l.lar && l.halvminne?.includes('skinnfall') && l.tek!.skinnfall === 0.4;
     const info = tekInfo(SIM.living(s), 'skinnfall');
     return [
       ['teknikträdet varnar när bara mästaren kan det', varning],
       [`lärlingen ${l.name} har det hen lärt sig kvar som ett halvminne`, !!halv && info.includes('halvminne')],
-      [`krönikan: "${rad}"`, rad.includes(m.name) && /dog konsten/.test(rad) && rad.includes(l.name)],
+      [`krönikan: "${rad}"`, rad.includes(m.name) && /skinnfäll/.test(rad) && rad.includes(l.name)],
     ];
   },
 };

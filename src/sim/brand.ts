@@ -88,7 +88,7 @@ export const BRAND = balans('brand', {
   sprid: 0.008, // (0,7 före steg 9.9.4 och 0,03 före 10.2.17) // chansen per delsteg (5 sekunder) att elden tar sig från en ruta till en grannruta när marken är helt torr, gånger det som kan brinna där (antändning): i torrt högt gräs går kanten ungefär en ruta på två till tre minuter, så att en brand är några rutor efter fem minuter (steg 10.2.17, Brandens fart)
   hornet: 0.7, // ... gånger det här till en ruta snett bredvid
   torrTim: 48, // marken är helt torr efter så här många torra timmar (torrTim i vader.ts; två dygn, två år i spelet, steg 9.2.25) ...
-  arstid: [0, 0.6, 1, 0.8], // ... och så här torr i tidsåldern (istid, vår, sommar, höst)
+  arstid: [0.6, 0.6, 1, 0.8], // ... och så här torr i tidsåldern (istid, vår, sommar, höst). I istiden är det snön och vätan som avgör om branden sprider sig (steg 16.3.402)
   sno: 0.85, // snön på marken gör den blöt (steg 9.2.102): torrheten gånger 1 − sno × snön (snoPaMarken i vader.ts, 0 till 1), så att branden sprids sämre ju mer snö som ligger men aldrig stoppas helt
   vind: 1.5, // blåsten (0 till 1) sprider elden så här mycket mer med vinden, och mindre mot den (steg 6.4.4) ...
   motvind: 0.15, // ... men aldrig mindre än så här mycket (gånger) rakt mot vinden
@@ -144,10 +144,10 @@ export const BRAND = balans('brand', {
 
 // en brinnande ruta: rutan, timmar den brunnit, timmar den kan brinna, hur långt den släckts (1 = släckt)
 export type BrandRuta = [number, number, number, number];
-// branden som pågår: när och var den började (kalla = gnistor eller blixten), rutorna som brinner och de som brunnit klart,
+// branden som pågår: när och var den började (kalla = gnistor, blixten eller en anfallare), rutorna som brinner och de som brunnit klart,
 // hur många rutor som tagit eld, och vad den gjort
 // brann = det av trä som brunnit upp (golv, dörrar, stationer, möbler och redskap), namnet och hur många (steg 6.4.3)
-export interface Brand { husFolk?: number[]; slackare?: number[]; /* de som bodde i husen som brann och de som släckte (steg 12.1.131) */ brann_p?: number[]; t: number; x: number; y: number; kalla: 'gnista' | 'blixt'; r: BrandRuta[]; ut: number[]; n: number; trad: number; vagg: number; saker: number; skadade: number; slackt: number; hot?: 1; sagd?: 1; brann?: Record<string, number> }
+export interface Brand { husFolk?: number[]; slackare?: number[]; /* de som bodde i husen som brann och de som släckte (steg 12.1.131) */ brann_p?: number[]; t: number; x: number; y: number; kalla: 'gnista' | 'blixt' | 'anfall'; r: BrandRuta[]; ut: number[]; n: number; trad: number; vagg: number; saker: number; skadade: number; slackt: number; hot?: 1; sagd?: 1; brann?: Record<string, number> }
 
 // ett tal mellan 0 och 1 ur byns frö, tiden (i steg), en ruta eller person och ett salt (hash3 i slump.ts, drar inget ur
 // slumpföljderna)
@@ -261,7 +261,10 @@ export function brandLjus(s: State): readonly number[] {
 // rutorna som brinner just nu (gränssnittet ritar lågorna)
 export const brinnande = (s: State): readonly BrandRuta[] => s.brand?.r ?? [];
 
+// går byggbiten b att tända: den är av något som brinner, och brinner inte och har inte brunnit i branden som pågår (steg 16.3.378)
+export const kanTandas = (s: State, b: Bit) => !!bitBrinner(b) && !(s.brand && kartaOf(s.brand)[b.y * W + b.x]);
 // ruta i tar eld (om den kan; u = talet som ska vara under antändningen): en ny brand eller en ruta till i den som pågår. Scenariot brand tänder också
+const SPRIDS: Record<Brand['kalla'], string> = { blixt: 'Blixten tände skogen. Det brinner!', gnista: 'Gnistor från elden tände marken. Det brinner!', anfall: 'Elden som anfallarna tände sprider sig. Det brinner!' };
 export function tand(s: State, i: number, kalla: Brand['kalla'], u: number, bransle = bransleAv(s), fran?: number) {
   const fu = bransle(i, fran);
   if (!fu || u >= fu[0]) return;
@@ -272,7 +275,7 @@ export function tand(s: State, i: number, kalla: Brand['kalla'], u: number, bran
   k[i] = 1; b.r.push([i, 0, fu[1], 0]); b.n++; count(s, 'brand ruta');
   if (!b.sagd && b.n >= BRAND.sagd) {
     b.sagd = 1;
-    log(s, b.kalla === 'blixt' ? 'Blixten tände skogen. Det brinner!' : 'Gnistor från elden tände marken. Det brinner!', 'world');
+    log(s, SPRIDS[b.kalla], 'world');
   }
 }
 

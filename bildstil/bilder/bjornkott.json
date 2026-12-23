@@ -1,0 +1,33 @@
+{
+ "id": "bjornkott",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_kott_bjorn, steg 16.3.412)",
+ "w": 10,
+ "h": 15,
+ "rader": [
+  "...rrr....",
+  "..rqssr...",
+  "..rqtsr...",
+  ".rpqstsr..",
+  ".rqptssr..",
+  ".rpqtsssr.",
+  "rqpstssrr.",
+  "rpqtstssr.",
+  "rqpstsssrr",
+  "rpqsttssrr",
+  "rpqLqqLqsr",
+  "rquututtLr",
+  "rLututtsLr",
+  "rrLqLLqLrr",
+  ".rrrrrrrr."
+ ],
+ "pal": {
+  "r": "#521100",
+  "q": "#bdb39b",
+  "s": "#742a01",
+  "t": "#a14808",
+  "p": "#a0947d",
+  "L": "#d8b25f",
+  "u": "#bd753e"
+ }
+}

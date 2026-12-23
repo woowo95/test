@@ -124,7 +124,7 @@ SCENARIER.tavling = {
     korTills(a.s, () => !!a.s.matcher?.length, 3 * 3600);
     const mm = a.s.matcher?.at(-1), op1 = med.reduce((x, q) => x + SIM.getRel(a.s, q, a.l).op, 0);
     const vinn = a.s.people.find(q => q.id === a.kniv.agare), ber = mm ? SIM.matchBerattelse(a.s, mm) : '';
-    const titel = vinn?.fame.find(f => f.startsWith('Vann tävlingen')), kron = (a.s.hist?.kronika ?? []).some(k => /tävlingen/.test(k[1]));
+    const titel = vinn?.fame.find(f => f.startsWith('Vann tävlingen')), kron = (a.s.hist?.kronika ?? []).some(k => k[2] === 'k_tavling');
     // utan ledig sak: ingen tävling
     const b = by(4); b.kniv.agare = b.v[2]!.id;
     const utan = samla(b.s, b.v[1]!, 40);
@@ -2119,7 +2119,7 @@ SCENARIER.runsten = {
       [`utan sorg eller något att minnas finns ingen lust, och den som såg björnen fällas vill resa en bildsten om den (${sag?.motiv}, ${sag?.om.namn})`, utan && sag?.slag === 'handelse' && sag.om.id === d.id],
       [`den som sörjer sin partner vill resa en sten (${lust?.slag} ${Math.round((lust?.w ?? 0) * 100) / 100})`, lust?.slag === 'minne' && lust.om.id === d.id],
       [`stenen reses med 3 huggna stenar ("${r?.text}", ${r?.runor}, sten kvar ${sten})`, !!r && r.av.id === w.id && r.om.id === d.id && sten === 0 && r.text.includes('dödade en björn') && /[ᚠ-ᛪ]/.test(r.runor)],
-      ['den som reste stenen ger en notis och en rad i krönikan', !!s.notiser?.lista.some(n => n.id === 'runsten') && !!s.hist?.kronika.some(k => k[2] === 'runsten')],
+      ['den som reste stenen ger en notis och en rad i krönikan', !!s.notiser?.lista.some(n => n.id === 'runsten') && !!s.hist?.kronika.some(k => k[2] === 'k_runsten')],
       [`en inflyttad som går förbi får intrycket i andra hand (${e?.k}, led ${e?.led}, källa ${e?.src === w.id ? 'ristaren' : e?.src})`, !!e && e.k === 'bjorndodare' && e.src === w.id && e.led === 1],
       [`den döda glöms långsammare (säkerheten efter tre dygn ${Math.round(med * 100)} % med stenen, ${Math.round(utanSten * 100)} % utan)`, med > utanSten],
       ['inget annat kan stå på stenens ruta', kvar],
@@ -2247,7 +2247,7 @@ SCENARIER.bok = {
     const del = bok?.delar?.[0];
     const annat = bokPlats(s, 'poesi');
     p.died = s.now; runstenTimme(s);
-    const kr2 = !!s.hist?.kronika.some(k => String(k[1]).includes('konsten står kvar'));
+    const kr2 = !!s.hist?.kronika.some(k => k[2] === 'k_konstIBok');
     let n = 0;
     while (!knows(q, 'garvning') && n < 100) { lasKlar(s, q, { act: 'lasa', phase: 'do', tx: q.x, ty: q.y, until: s.now, carry: 0, why: '', ref: bok?.id }); n++; }
     return [
@@ -3236,14 +3236,15 @@ SCENARIER.rader = {
     SIM.radDygn(s, 'hamnd', k);
     const f = s.rovare!, mal = f.mal === v[1].id;
     const stor = SIM.storRad({ ...f, folk: [...f.folk, ...f.folk, ...f.folk, ...f.folk, ...f.folk] });
-    // långt bort: flocken letar hus för hus; byn har inga hus, så de ger sig av utan hen
-    f.x = v[1].x + 20; f.y = v[1].y;
-    SIM.radSeger(s, f); const letar = f.gor === 'letar';
-    f.vantat = true; f.anfaller = true; SIM.stallUpp(s, f, v[1].x - 20, v[1].y); for (const p of v) p.gavSig = s.now; /* ingen ställer sig i vägen */ korTills(s, () => ((s.stat?.hamnd_miste ?? 0) >= 1 && f.gor === 'flyr') || !s.rovare, 3600); /* de går till förrådet, finner inga hus att leta i och ger sig av */
-    const miste = (s.stat?.hamnd_miste ?? 0) === 1 && f.gor === 'flyr' && !v[1].died;
-    // nära: hämnden tas
-    f.x = v[1].x; f.y = v[1].y; f.letat = undefined;
-    const hamnd = SIM.radSeger(s, f), dod = !!v[1].died, glomt = !k.doda?.length;
+    // den de söker är inte på kartan: de letar (byn har inga hus, så bara byns mitt) och ger sig av utan hen
+    const gar = (g: SIM.Rovarflock, klart: () => boolean) => { g.vantat = true; g.anfaller = true; SIM.stallUpp(s, g, v[1].x - 12, v[1].y); g.rast = { x: g.x, y: g.y };
+      korTills(s, () => klart() || !s.rovare, 3600, () => { for (const p of v) p.gavSig = s.now; /* ingen ställer sig i vägen */ if (g.gor === 'letar') letar = true; }); };
+    let letar = false; v[1].ute = s.now; gar(f, () => !!s.stat?.hamnd_miste); v[1].ute = undefined;
+    const miste = s.stat?.hamnd_miste === 1 && !!f.klar && !v[1].died;
+    // hen är hemma: hämnden tas i en strid (steg 16.3.376). Hen orkar inte springa undan
+    s.rovare = undefined; s.kartStrider = undefined; v[1].pot.smidighet = 1; v[1].pot.mod = 20; v[1].task = undefined;
+    SIM.radDygn(s, 'hamnd', k); gar(s.rovare!, () => !!s.stat?.hamnd_doda || !!s.stat?.hamnd_miste && s.stat.hamnd_miste > 1);
+    const hamnd = !!s.stat?.hamnd_doda && !!v[1].skador?.length, dod = !!v[1].died, glomt = !k.doda?.length;
     s.rovare = undefined;
     // heligt krig
     (s.stationer ??= []).push({ id: 9001, k: 'altare', x: 3, y: 3, kvar: 0, klar: s.now, tro: tr.id }); const q = v[2]; q.troStyrka = 60;
@@ -3355,7 +3356,7 @@ function brottning(): [string, boolean][] {
 }
 
 SCENARIER.kruka = {
-  text: 'Steg 9.4.12: lerkrukan är pynt och i bruk genom systemen som finns. En kruka som torkar går inte att använda; den mellanstora bär vatten som säcken; ägarens lediga kruka bärs av hen till rummet där hen sover (steg 10.11.17) och är pynt där, och byn vill ha krukor till pyntet och att bära vatten i',
+  text: 'Steg 9.4.12: lerkrukan är pynt och i bruk genom systemen som finns. En kruka som torkar går inte att använda; den mellanstora bär vatten som säcken; ägarens lediga kruka bärs av hen till rummet där hen sover (steg 10.11.17) och är pynt där, och byn vill ha krukor till pyntet och till vätskorna i förrådet (steg 16.3.209)',
   kor: () => {
     const { addTool, freeTools, vattenKarl, krukaHemVal, krukaUpp, krukaNer, placeTools, krukaHemma, stepPynt, sovrum, bedTile, krukaVill, PYNT_TANKE } = SIM;
     const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
@@ -3382,8 +3383,9 @@ SCENARIER.kruka = {
     p.x = ruta % SIM.W + 0.5; p.y = Math.floor(ruta / SIM.W) + 0.5; p.task = undefined; p.thoughts = [];
     stepPynt(s);
     const trivs = p.thoughts.some(t => t.text === PYNT_TANKE);
-    // byn vill ha krukor: till dem som vill ha en kruka som pynt, och en att bära vatten i utan säck
+    // byn vill ha krukor: till dem som vill ha en kruka som pynt, och till vätskorna byn vill ha i förrådet (steg 16.3.209)
     const vill = krukaVill(s), pyntare = Math.round(SIM.living(s).reduce((n, q) => n + (SIM.villPynt(s, q, 'kruka') ? SIM.pyntLust(s, q) : 0), 0)); // (lusten efter en kruka till avtar, steg 10.2.43)
+    const vatskor = SIM.vatskeKrukKrok.krukor(s);
     return [
       ['lerkrukan ställs inte i husets härd (steg B.54)', inteIHarden],
       [`en kruka som torkar går inte att använda (${torkar ? 'nej' : 'ja'})`, torkar],
@@ -3391,7 +3393,7 @@ SCENARIER.kruka = {
       [`krukan i förrådet flyttar sig inte själv (${stodKvar ? 'står kvar' : 'flyttade sig'}), och ägaren vill bära den hem (${val?.t === k ? 'ja' : 'nej'})`, stodKvar && val?.t === k],
       [`hen tar upp krukan och bär den (${bars ? 'ja' : 'nej'})`, bars],
       [`ägarens kruka ställs i rummet där hen sover (${hemma ? 'där' : 'inte där'}) och är pynt: hen trivs (${trivs ? 'ja' : 'nej'})`, hemma && trivs],
-      [`byn vill ha ${vill} krukor (${pyntare} som pynt och en att bära vatten i)`, vill === pyntare + 1],
+      [`byn vill ha ${vill} krukor (${pyntare} som pynt och ${vatskor} till vätskorna i förrådet)`, vill === pyntare + vatskor],
     ];
   },
 };

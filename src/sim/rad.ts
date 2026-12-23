@@ -40,7 +40,7 @@
 import { balans } from './balans';
 import { TEK, TEKNIK, TEKTAL } from './teknik';
 import { relation } from './byrel';
-import { dodI, iHuvudbyn } from './klaner';
+import { dodI, iHuvudbyn, skrivDod } from './klaner';
 import { TRONAMN } from './religion';
 import { MARK_IDS, VARLDMARK, VarldMark } from './varldmark';
 import { BYSORTER, radKrok, radNr, VarldRad } from './radtal';
@@ -207,7 +207,7 @@ function kandaKrymper(s: State, vl: Varlden, r: VarldRad) {
   if (nu < fore) for (const q of hemma) if (varldSlump(vl, r.nr, r.kandN = (r.kandN ?? 0) + 1, A.kanda) < Math.min(1, (fore - nu) / Math.max(1, fore) * vikt(q) / medel)) borta.push(q);
   const over = levande - borta.length - nu;
   if (over > 0) borta.push(...hemma.filter(q => !borta.includes(q)).sort((a, b) => vikt(b) - vikt(a)).slice(0, over));
-  for (const q of borta) (k.doda ??= []).push({ namn: q.namn, av: -1, t });
+  for (const q of borta) skrivDod(k, q.namn, t);
 }
 
 // rikedomens och styrkans mål

@@ -1,8 +1,8 @@
-import { handlarDjur, hasselVaxer, karavanLagret, richness } from '../sim';
+import { handlarDjur, hasselVaxer, karavanLagret } from '../sim';
 import { rovarFlockar } from '../sim/rovare';
-import { BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, vildboSyns, samhallen, inMap, blocked } from '../sim';
+import { BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, vildboSyns, samhallen, inMap, blocked, VILDA_ORTER, ortPaRutan, smyger } from '../sim';
 import { farg, fargTal, narmast } from '../palett';
-import { s, ui, vidNyBy } from './lage';
+import { s, ui, uppgiftVid, vidNyBy } from './lage';
 import * as PIXI from 'pixi.js';
 import { Ikoner, TS, app, djurFx, djurMarkLayer, figurLayer, plantLayer, rokBakLayer, world } from './scen';
 import { brandBild, brandRok, tornadoBild, tornadoFot } from './animation';
@@ -60,6 +60,7 @@ function synligaRutor() {
 }
 // det som ritas på en ruta, i ordning: [sak, antal] för det som ligger i rad, 'bo' för vildboet, 'rl' för röllekan och 'h' för
 // hasseln. Listan är också rutans del av bitens signatur
+const ROLLEKA = VILDA_ORTER.find(v => v.k === 'rolleka');
 type RutOp = readonly [string, number] | 'bo' | 'rl' | 'h';
 function rutaOps(rx: number, ry: number): RutOp[] {
   const i = ry * W + rx, ut: RutOp[] = [];
@@ -70,7 +71,7 @@ function rutaOps(rx: number, ry: number): RutOp[] {
     if (q.k === 'bar') continue; // bären syns på bärbuskarna (steg 6.5.4, terrang.ts), och under träd växer inga (steg 10.10.8)
     ut.push([q.k, n]);
   }
-  if (ageIndex(s) !== 0 && richness(s, 'rolleka', rx, ry) > 0.25) ut.push('rl'); // röllekan växer vild (steg 9.7.15)
+  if (ROLLEKA && ortPaRutan(s, ROLLEKA, rx, ry) > 0) ut.push('rl'); // röllekan som går att plocka (steg 9.7.15, 16.3.262)
   if (rx % 2 === 0 && ry % 2 === 0 && hasselVaxer(s, i) > 0.3) ut.push('h'); // den vilda hasseln (steg 9.7.14) på varannan ruta där den växer (Björns val, steg 10.11.1)
   const gr = Math.min(3, sakerPaMarken(s, 'grenar', rx, ry)[0]?.n ?? 0);
   if (gr > 0) ut.push(['grenar', gr]);
@@ -235,7 +236,8 @@ export function drawAnimals() {
     if (!k.ligger) ut.push({ id: k.id, art, x: k.x, y: k.y, grupp: -1, u: k.u });
     if (e.larm > ui.nu) larm(k.x, k.y);
   }
-  for (const d of [...djurOf(s, ui.nu, folk), ...flockdjurOf(s, ui.nu, folk), ...faglarOf(s, ui.nu, folk)]) { // harar, rådjur (steg 6.6.2), vildsvin (steg 10.10.4) och fåglar (steg 6.6.3), som flyr likadant
+  const skrams = living(s).filter(p => !smyger(uppgiftVid(p))).map(posOf); // jägaren som smyger skrämmer inte (skrammande i djur.ts)
+  for (const d of [...djurOf(s, ui.nu, skrams), ...flockdjurOf(s, ui.nu, skrams), ...faglarOf(s, ui.nu, skrams)]) { // harar, rådjur (steg 6.6.2), vildsvin (steg 10.10.4) och fåglar (steg 6.6.3), som flyr likadant
     if (jagadId.has(d.id)) continue;
     const e = visad.get(d.id), dt = e ? (ui.nu - e.t) / SEC : Infinity;
     let x = d.x, y = d.y, l = e?.larm ?? 0;

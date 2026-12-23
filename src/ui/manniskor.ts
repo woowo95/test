@@ -25,13 +25,13 @@ import { sinHash as hash } from './pixel';
 import { amneIkon, ejLig } from './hjalp';
 import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
-import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
+import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltIkon, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex } from './folkbild';
 import { ARBETEN, STRIDBILD, arbetsBild, ritaArbete } from './arbetsbild';
 import { rovarSkapad, handlarSkapad, skapad } from './utseende';
 import { gaster } from './gaster';
 import { fotSkugga, skuggFolk, skuggLangd } from './skugga';
-import { jaktPlats } from './jakt';
+import { jaktMark } from './jakt';
 import { kartKampe, slagAv } from './stridbild';
 import { stridAnsikte } from './stridansikte';
 import { slag } from './animation';
@@ -63,8 +63,6 @@ export function addTalks(events: TalkEvent[], now: number, nu: number) {
 // var personen syns vid tiden som visas: längs vägen hen gick under slaget (spar i steg.ts). På platsen rör man sig lite
 // för att det ska se levande ut, bara i bilden: från buske till buske, eller några steg hit och dit
 function platsAv(p: Person) {
-  const j = jaktPlats(p); // jägaren som smyger, siktar och hämtar (jakt.ts)
-  if (j) return { x: j.x, y: j.y, still: false };
   const t = ui.nu, sp = sparPlats(p, t);
   let x = sp?.x ?? p.x, y = sp?.y ?? p.y;
   const still = sp?.still ?? true;
@@ -263,9 +261,9 @@ export function posOf(p: Person) {
 }
 // symbolen över huvudet: slaget av arbete man gör på platsen (SLAG i handlingar.ts), eller handlingens egen (toa, steg 3.10.3)
 function markOf(p: Person): string | undefined {
-  const j = jaktPlats(p);
-  if (j) return j.mark ?? 'a_jaga'; // smyger, siktar eller jagar (jakt.ts)
   const t = uppgiftVid(p);
+  if (t?.phase === 'do' && t.smyg) return 'a_smyga'; // jägaren smyger på kartan (steg 16.3.400)
+  const jm = t?.phase === 'do' && jaktMark(t); if (jm) return jm; // ... och siktar och hämtar (jakt.ts)
   return t?.phase === 'do' ? utbIkon(t) ?? actIkon(t.act) : undefined;
 }
 // pratbubblan (steg 3.10.3): samma ruta som arbetssymbolerna, med pratbubblan i pixlar eller ämnets symbol (ikon, steg 3.9.5).
@@ -425,7 +423,7 @@ export function drawPeople(t: number) {
     // rörelse i armarna
     const bank = gor && !ligger ? stationAt(s, q.x, q.y - 1) : undefined, bd = bank && isKlar(bank) ? stationDef(bank.k) : undefined;
     const vidBank = !!(bank && bd?.sitt && bd.gor.includes(gor as never) && Math.floor(q.y) === bank.y + storlekAv(bank).h);
-    let rikt = riktning(p.id, q.x, q.y, garNu(s, p, ui.nu, simForra, jaktPlats(p))); // benen bara när platsen i simuleringen ändrats (steg 12.1.129)
+    let rikt = riktning(p.id, q.x, q.y, garNu(s, p, ui.nu, simForra)); // benen bara när platsen i simuleringen ändrats (steg 12.1.129)
     // sitter bara på en sittplats, går bara när hen flyttat sig (steg 10.2.55, ui/stalle.ts)
     const st = stalle(s, { ligger, gor, x: q.x, y: q.y, vidBank, rorde: gar(p.id) }), sitter = st === 'sitta'; // (platsen i bilden: q är posOf)
     if (sitter && rikt === 'bak') rikt = 'fram';
@@ -568,7 +566,7 @@ export function drawPeople(t: number) {
     stora.add(p.id); upptaget.push({ x: q.x * TS - tx.width / 2, y: tx.position.y - tx.height, w: tx.width, h: tx.height });
     const roll = rollAv(s, p); // rollens symbol till vänster om namnet (steg 12.1.157)
     { const st = skyltStil(sidaAv(s, p), nameStyle); if (tx.style !== st) tx.style = st; }
-    if (roll && hasIcon(roll.ikon)) rollIkoner.add(roll.ikon, Math.round(q.x * TS - tx.width / 2 - SKYLT.ikon - 1), Math.round(tx.position.y - tx.height / 2 - SKYLT.ikon / 2), 1);
+    if (roll && hasIcon(roll.ikon)) { const i = skyltIkon(roll.ikon); rollIkoner.add(roll.ikon, Math.round(q.x * TS - tx.width / 2 - i.plats), Math.round(tx.position.y - tx.height / 2 - i.h / 2), 1); }
   }
   for (; n < nameTags.length; n++) nameTags[n].visible = false;
   // namnen vid alla andra (steg 12.1.157, ui/namnskyltar.ts): i liten text under fötterna, med rollens symbol till vänster, och
@@ -590,9 +588,9 @@ export function drawPeople(t: number) {
     const tx = smaNamn.get(k.id)!;
     tx.visible = syns.has(k.id);
     if (!tx.visible) continue;
-    const iw = k.ikon ? SKYLT.ikon + 1 : 0, x0 = k.x - (k.w + iw) / 2;
+    const i = skyltIkon(k.ikon), iw = i.plats, x0 = k.x - (k.w + iw) / 2;
     tx.position.set(x0 + iw + k.w / 2, k.y);
-    if (k.ikon) rollIkoner.add(k.ikon, Math.round(x0), Math.round(k.y - SKYLT.ikon), 1);
+    if (k.ikon) rollIkoner.add(k.ikon, Math.round(x0), Math.round(k.y - SKYLT.hojd / 2 - i.h / 2), 1);
   }
   rollIkoner.end();
   for (const [id, tx] of smaNamn) if (!sedd.has(id) || stora.has(id)) { if (!sedd.has(id)) { tx.destroy(); smaNamn.delete(id); } else tx.visible = false; }

@@ -1,0 +1,26 @@
+{
+ "id": "plagg-stovlar",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_stovlar_lader, version 1), inlagd i steg 16.3.413",
+ "om": "Läderstövlarna på fötterna, åt varje håll; de syns inte i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 2, "y": 16, "rader": [
+    ".EHGEEHGE.",
+    ".ELJEELJE.",
+    ".ELJEELJE.",
+    "EHGFEEHGFE"
+  ] },
+  "sida framfor": { "x": 5, "y": 16, "rader": [
+    "EHGE.",
+    "ELJE.",
+    "ELJE.",
+    "EHGGE"
+  ] },
+  "bak framfor": { "x": 2, "y": 16, "rader": [
+    ".EHGEEHGE.",
+    ".ELJEELJE.",
+    ".ELJEELJE.",
+    "EHGFEEHGFE"
+  ] }
+ }
+}

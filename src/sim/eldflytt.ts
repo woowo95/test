@@ -7,7 +7,8 @@ import { ELD } from './eld';
 import { grundvarde } from './varde';
 import { ledig, stationDef, stationerOf } from './stationer';
 import { bitsOf, gridOf, housesOf, roomAt } from './byggnad';
-import { kronika } from './historik';
+import { eldPaMarken } from './mark';
+import { kronikaBer } from './historik';
 import { HOUR, Person, State, W, inMap } from './typer';
 import { balans } from './balans';
 import { tanke } from './tankar';
@@ -103,12 +104,13 @@ export function flyttaElden(s: State, p: Person) {
   Object.assign(f, { lit: false, fuel: 0, emberUntil: glod ? s.now + ELD.glodTim * HOUR : undefined, ash: 0, ashUntil: undefined, tryProg: 0 });
   f.at = { x: mal.x, y: mal.y };
   delete f.flytt;
+  eldPaMarken(s); // buskarna på platsen (steg 16.3.202)
   for (const t of stationerOf(s)) if (stationDef(t.k)?.eld && t.y === gammal.y && t.x === gammal.x - 1) { t.x = mal.x - 1; t.y = mal.y; } // grillen står med elden i mitten (siteEld i stationer.ts)
   s.byggV = (s.byggV ?? 0) + 1; // husen, stationerna och vägarna räknas om
   ingetIElden(s); // det som låg på den nya eldplatsen flyttas (steg 12.1.153)
   count(s, 'eldflytt');
   log(s, `${p.name} släckte elden och bar stenarna i ringen till en ny eldplats ${mal.varfor === 'plats' ? 'där ett hus ska byggas' : 'mitt i byn'}.`, 'world', [p.id]);
-  if (s.stat!.eldflytt === 1) kronika(s, `${p.name} flyttade byns eld ${mal.varfor === 'plats' ? 'för att ge plats åt ett hus' : 'till byns mitt'}.`, 'bygge');
+  if (s.stat!.eldflytt === 1) kronikaBer(s, 'k_eldflytt', p.id, { namn: p.name, plats: mal.varfor === 'plats' });
   tanke(p, 'flyttadeElden', s.now, { v: ELDFLYTT.tanke, tid: ELDFLYTT.tankeTim * HOUR });
 }
 

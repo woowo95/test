@@ -7,7 +7,7 @@ import { BYN } from './egendom';
 import { alive, byId, count, living } from './folk';
 import { put } from './lager';
 import { isForest, tileOf } from './mark';
-import { GORS, borjaTool, minOf, nalFart, slitNal, taNal, toolDone } from './redskap';
+import { BORJAD, GORS, borjaTool, minOf, nalFart, slitNal, taNal, toolDone } from './redskap';
 import { fartVid } from './stationer';
 import { harFardighet, kunnaFart } from './kunna';
 import { DRICKA_ACTS } from './torst';
@@ -71,6 +71,7 @@ function startWork0(s: State, p: Person, tk: Task) {
     if (!k) { tk.ref = undefined; tk.until = s.now; return; }
     t = newTing(s, 'paborjat', 1, p.id);
     t.halv = { gor: k, av: takeRecipe(s, p, k), kvar: minOf(k) * MIN, ag: p.id };
+    BORJAD[k]?.(s, p, t);
   } else count(s, 'fortsatt'); // byns statistik: arbete som avbröts och togs upp igen
   taNal(s, p, tk.act); // järnnålen tas i handen (steg 12.1.239)
   tk.ref = t.id; tk.until = s.now + t.halv!.kvar / fartVid(s, p, tk.act) / nalFart(s, p, tk.act) / kunnaFart(s, p, tk.act, t.halv!.gor) / rivalFlit(p, tk.act); // och skickligheten (steg 13.9.8) // vid slöjdbänken lite fortare (stationer.ts), med järnnålen tre gånger så fort (steg 12.5.3)
@@ -89,7 +90,7 @@ export function finishHalf(s: State, p: Person, tk: Task) {
   const t = halvById(s, tk.ref);
   if (!t || !GORS[tk.act] || t.halv!.kvar > MIN) return false; // (arbetet är klart när tiden är slut; annars ligger det kvar)
   s.ting = tingOf(s).filter(q => q !== t);
-  toolDone(s, p, t.halv!.gor);
+  toolDone(s, p, t.halv!.gor, t);
   slitNal(s, p, tk.act); // järnnålen slits per plagg (steg 12.1.239)
   return true;
 }

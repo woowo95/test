@@ -102,11 +102,21 @@ const sammaGast = (k: Klan, q: Namnd) => (p: Person) => p.gast?.klan === k.id &&
 const kandaFran = (s: State, k: Klan) => kandaKvar(s, k).length + s.people.filter(p => p.gast?.klan === k.id && p.died === undefined && !k.personer.some(q => sammaGast(k, q)(p))).length;
 // namnen på dem från byn som är gäster i huvudbyn just nu (steg 16.3.425)
 export const iHuvudbyn = (s: State, k: Klan): string[] => s.people.flatMap(p => p.gast?.klan === k.id ? [p.name] : []);
+// den kända personen är på besök i huvudbyn just nu, som gäst på kartan
+export const gastHos = (s: State, k: Klan, q: Namnd) => s.people.some(sammaGast(k, q));
+// en från byn är död: hen skrivs in bland byns döda, en gång per person, med den som dödade hen (av = en bybos id, -1 = ingen).
+// Det enda stället som skriver dem: gästen som dör i huvudbyn (dodHemma), den fasta som dör i den väckta byn (fastaBorta) och
+// den som är borta när byn krymper (kandaKrymper)
+export function skrivDod(k: Klan, namn: string, t: number, av?: number) {
+  const d = k.doda?.find(q => q.namn === namn);
+  if (!d) (k.doda ??= []).push({ namn, av: av ?? -1, t });
+  else if (av !== undefined) { d.av = av; d.t = t; }
+}
 // vem som är hemma i byn med radnumret nr (förbindelsen k, om huvudbyn känner den): den som lever och varken är gäst i huvudbyn
 // eller på färd. Gäller de kända (kandaHemma) och radens fasta personer (byFlikar i ort.ts, steg 16.3.427)
 export function hemmaI(s: State, nr: number | undefined, k?: Klan): (q: Namnd) => boolean {
   const ute = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === nr ? f.folk ?? [] : [])), dod = dodI(k, radFasta(s, nr), s.now);
-  return q => !dod(q) && !ute.has(q.namn) && !(k && s.people.some(sammaGast(k, q)));
+  return q => !dod(q) && !ute.has(q.namn) && !(k && gastHos(s, k, q));
 }
 // de kända som är hemma i sin by
 export const kandaHemma = (s: State, k: Klan): KlanPerson[] => k.personer.filter(hemmaI(s, k.rad, k));
@@ -116,9 +126,7 @@ export const kandaHemma = (s: State, k: Klan): KlanPerson[] => k.personer.filter
 export function dodHemma(s: State, p: Person, av?: number) {
   const k = klanById(s, p.gast?.klan), vl = s.varld;
   if (!k) return;
-  const d = k.doda?.find(q => q.namn === p.name);
-  if (!d) (k.doda ??= []).push({ namn: p.name, av: av ?? -1, t: s.now });
-  else if (av !== undefined) { d.av = av; d.t = s.now; }
+  skrivDod(k, p.name, s.now, av);
   const r = vl?.rader?.find(x => x.nr === k.rad), f = r?.fasta.find(q => q.namn === p.name && q.kon === p.sex);
   if (!vl || !r || !f || f.dor !== undefined && f.dor <= s.now) return;
   f.dor = s.now;

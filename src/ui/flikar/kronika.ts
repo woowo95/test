@@ -18,9 +18,11 @@ const iText = (text: string, folk: Person[]) => folk.filter(p => namnI(text, p.n
 // symbolen som är vald: kat (en kategori), annars viktigt (bara krönikan) eller allt (krönikan och händelseloggen); forkl: symbolen vars förklaring visas
 interface Val { del: 'handelser' | 'skrifter' | 'fritid'; viktigt: boolean; ar?: number; kat?: string; forkl?: string; stad?: SkriftStadium; skrift?: string }
 export const val: Val = { del: 'handelser', viktigt: true }; // stad = stadiet i listan över skrifterna, skrift = raden som är öppen (steg 10.6.8) // (exporterat för scenarierna)
+// krönikans rader i en kategori (utan kategori: alla), äldst först
+const kronRader = (kat?: string): Rad[] => (s.hist?.kronika ?? []).map(([t, text, slag]) => ({ t, text, slag, viktig: true }))
+  .filter(r => kat === undefined || kronikaKat(r.slag) === kat).sort((a, b) => a.t - b.t);
 function rader(): Rad[] {
-  const krona: Rad[] = (s.hist?.kronika ?? []).map(([t, text, slag]) => ({ t, text, slag, viktig: true }))
-    .filter(r => val.kat === undefined || kronikaKat(r.slag) === val.kat).sort((a, b) => a.t - b.t);
+  const krona = kronRader(val.kat);
   if (val.viktigt || val.kat !== undefined) return krona; // en kategori finns bara i krönikan
   // allt: loggens rader, och krönikans rader som inte redan står i loggen (samma text vid samma tid)
   const logg: Rad[] = s.log.map(l => ({ t: l.t, text: l.text, kind: l.kind, ids: l.ids, byte: l.byte, bnr: l.bnr, fram: l.fram, match: l.match }));
@@ -48,7 +50,7 @@ function symbolRad(aren: number[], vald: number | undefined) {
   const kat = KAT_RAD.map(k => `<button type="button" data-kkat="${k.id}" aria-pressed="${k.id === val.kat}" title="${k.namn}" aria-label="${k.namn}">${tecknet(k.ikon, k.tecken, Math.max(16, hasIcon(k.ikon) ? iconCanvas(k.ikon).width : 16))}</button>`).join(''); // en symbol som är större än 16 punkter (strid, steg 11.14.1) ritas i sin egen storlek
   const forkl = val.forkl ? FORKL[val.forkl] ?? KRONIKA_KAT.find(k => k.id === val.forkl)?.namn : undefined;
   return `<div class="pdelar kfilter" role="toolbar" aria-label="Visa">${knapp('data-kvis="viktigt"', val.viktigt && val.kat === undefined, 'sym_stjarna', '⭐', 'Bara det viktiga')}${kat}${knapp('data-kvis="allt"', !val.viktigt && val.kat === undefined, 'sym_skriftrulle', '📜', 'Allt')}</div>
-    <div class="kblad">${pil(aldre, tecknet('sym_pil_vanster', '◀', 12), 'Året före')}<button type="button" data-kar="alla" aria-pressed="${vald === undefined}" title="${vald === undefined ? 'Alla år' : 'Visa alla år'}">${vald === undefined ? 'Alla år' : `År ${vald}`}</button>${pil(nyare, tecknet('sym_pil_hoger', '▶', 12), 'Året efter')}</div>
+    <div class="kblad">${pil(aldre, tecknet('sym_pil_vanster', '◀'), 'Året före')}<button type="button" data-kar="alla" aria-pressed="${vald === undefined}" title="${vald === undefined ? 'Alla år' : 'Visa alla år'}">${vald === undefined ? 'Alla år' : `År ${vald}`}</button>${pil(nyare, tecknet('sym_pil_hoger', '▶'), 'Året efter')}</div>
     ${forkl ? `<p class="muted small kforkl">${esc(forkl)}</p>` : ''}`;
 }
 // Skrifter (steg 10.6.8): alla stenar, blad och böcker som finns i byn, nyast först, med stadiets symbol, kvalitetsmärket, titeln
@@ -72,28 +74,36 @@ const TOM: Partial<Val> = { ar: undefined, kat: undefined, forkl: undefined, sta
 export function valjLank(d: DOMStringMap) {
   if (d.kkatLank !== undefined) Object.assign(val, { del: 'handelser', viktigt: false, kat: d.kkatLank || undefined, ar: d.karLank ? Number(d.karLank) : undefined });
 }
+// raderna under en rubrik per år, nyast först
+function listaHtml(rader: Rad[]) {
+  const visas = rader.slice().reverse().slice(0, 300);
+  let html = '', forra: number | undefined;
+  for (const r of visas) {
+    const k = kalender(s, r.t), a = k.ar, cls = [r.kind ? `k-${r.kind}` : '', r.viktig && !val.viktigt ? 'viktig' : ''].filter(Boolean).join(' ');
+    if (a !== forra) { html += `${forra === undefined ? '' : '</ol>'}<h4 class="kar">År ${a}</h4><ol class="logg kron">`; forra = a; }
+    // texten i ett eget element (steg 12.1.51), så att namnen står i meningen och inte i en egen kolumn i rutnätet
+    html += `<li${cls ? ` class="${cls}"` : ''}><span class="when">${r.kind ? `${AGES[k.ai].toLowerCase()}, kl. ${klocka(r.t)}` : AGES[k.ai]}</span><span class="txt">${linkify({ t: r.t, text: r.text, kind: r.kind ?? 'world', ids: r.ids ?? iText(r.text, s.people), byte: r.byte, bnr: r.bnr, fram: r.fram, match: r.match })}</span></li>`;
+  }
+  return html && html + '</ol>';
+}
+// Fritid: de senaste framträdandena och matcherna, med knappen till redogörelsen (steg 9.2.67), och krönikans rader i kategorin
+// (mästerverken, hedersnamnen och tävlingarna, steg 16.3.288)
+function fritidHtml() {
+  const f = fritidLista(), k = listaHtml(kronRader('fritid'));
+  return (f ? `<h4 class="kar">Framträdanden och matcher</h4>${f}` : '') + k || '<p class="muted">Inga framträdanden, matcher eller mästerverk än.</p>';
+}
 export const kronika: Flik = {
   namn: 'Krönika',
   html() {
     const rad = delRad('data-kdel', DELAR, val.del);
     if (val.del === 'skrifter') return rad + skriftHtml();
-    // Fritid (steg 9.2.67): de senaste framträdandena och matcherna, med knappen till redogörelsen
-    if (val.del === 'fritid') { const f = fritidLista(); return rad + (f ? `<h4 class="kar">Framträdanden och matcher</h4>${f}` : '<p class="muted">Inga framträdanden eller matcher än.</p>'); }
+    if (val.del === 'fritid') return rad + fritidHtml();
     const alla = rader(), ar = (t: number) => kalender(s, t).ar;
     const aren = [...new Set(alla.map(r => ar(r.t)))].sort((a, b) => a - b);
     // ett år utan rader: det närmaste som har några visas, men valet är spelarens och ändras inte (bakåtknappen minns det, steg 16.3.330)
     const valt = val.ar, vald = valt === undefined || !aren.length ? valt : aren.reduce((b, a) => Math.abs(a - valt) < Math.abs(b - valt) ? a : b);
     const iAret = vald === undefined ? alla : alla.filter(r => ar(r.t) === vald);
-    const visas = iAret.slice().reverse().slice(0, 300); // nyast först
-    let html = '', forra: number | undefined;
-    for (const r of visas) {
-      const a = ar(r.t);
-      if (a !== forra) { html += `${forra === undefined ? '' : '</ol>'}<h4 class="kar">År ${a}</h4><ol class="logg kron">`; forra = a; }
-      const k = kalender(s, r.t), cls = [r.kind ? `k-${r.kind}` : '', r.viktig && !val.viktigt ? 'viktig' : ''].filter(Boolean).join(' ');
-      // texten i ett eget element (steg 12.1.51), så att namnen står i meningen och inte i en egen kolumn i rutnätet
-      html += `<li${cls ? ` class="${cls}"` : ''}><span class="when">${r.kind ? `${AGES[k.ai].toLowerCase()}, kl. ${klocka(r.t)}` : AGES[k.ai]}</span><span class="txt">${linkify({ t: r.t, text: r.text, kind: r.kind ?? 'world', ids: r.ids ?? iText(r.text, s.people), byte: r.byte, bnr: r.bnr, fram: r.fram, match: r.match })}</span></li>`;
-    }
-    return rad + symbolRad(aren, vald) + (html ? html + '</ol>' : '<p class="muted">Inget har hänt här än.</p>');
+    return rad + symbolRad(aren, vald) + (listaHtml(iAret) || '<p class="muted">Inget har hänt här än.</p>');
   },
   klick(el) {
     const dl = el.closest<HTMLElement>('[data-kdel]');

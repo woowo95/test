@@ -46,7 +46,7 @@ import { getable, isFamily } from './behov';
 import { kanGoras } from './stationer';
 import { knows } from './teknik';
 import { wearUsed } from './redskap';
-import { Falt, JORD, faltById, faltOf, faltRutor, torraRutor, vattnaRutor } from './odling';
+import { Falt, JORD, faltById, faltOf, faltRutor, torraRutor, borjaVattna } from './odling';
 import { TORKA } from './torka';
 import { SJUK, foljd, insjukna } from './sjukdom';
 
@@ -79,6 +79,10 @@ export const TORST = balans('torst', {
   barnNara: 8, // det lilla barnet får dricka byns drycker av en vuxen i familjen som är högst så här många rutor bort
 });
 
+// p kan smälta snö om det finns en ledig kruka (steg 16.3.209): isen ligger, ingen brunn finns och elden är klar för det
+const kanSmalta = (s: State, p: Person) => islagt(s) && !brunnFinns(s) && eldForst(s, p, 'smalta').ok;
+// den törstige p (också den late, som dricker tidigast) skulle smälta snö nu: hen har ingen dryck hemma och kan gå till elden
+export const villSmalta = (s: State, p: Person) => torstig(p, 1) && kanGa(p) && !dryckKrok.finns(s) && kanSmalta(s, p);
 // sätten att dricka (registret): handlingen, platsen den görs på, när den väljs och skälet
 interface DrickaDef { act: Act; why: string; min: () => number; nar: (s: State, p: Person) => boolean }
 export const DRICKA: DrickaDef[] = [
@@ -86,7 +90,7 @@ export const DRICKA: DrickaDef[] = [
   // en dryck hemma (steg 10.2.34): mjölk, saft eller kokt vatten ur byns krukor, en vald handling som tar en stund
   { act: 'dryck', why: 'Är törstig och dricker hemma', min: () => TORST.drickMin, nar: (s, p) => kanGa(p) && hemma(s, p) && !!dryckKrok.finns(s) },
   // isen ligger på sjön: den som kan smälter snö i en lerkruka vid en brinnande eld (steg 10.2.50), annars hugger man upp ett hål i isen
-  { act: 'smalta', why: 'Är törstig och smälter snö i en kruka vid elden', min: () => TORST.snoMin, nar: (s, p) => islagt(s) && !brunnFinns(s) && eldForst(s, p, 'smalta').ok && dryckKrok.snoKruka(s) }, // brunnens vatten fryser inte (steg 12.4.8)
+  { act: 'smalta', why: 'Är törstig och hämtar en kruka att smälta snö i', min: () => TORST.snoMin, nar: (s, p) => kanSmalta(s, p) && !!dryckKrok.snoKruka(s, p) }, // brunnens vatten fryser inte (steg 12.4.8)
   { act: 'dricka', why: 'Är törstig och går och dricker vid vattnet', min: () => TORST.drickMin, nar: () => true },
   // snön (steg 9.6.18): väljs bara när inget bättre finns nära (drickVal), sämst av sätten att dricka
   { act: 'ata_sno', why: 'Är törstig och äter snö', min: () => TORST.snoAtMin, nar: () => false },
@@ -95,9 +99,9 @@ export const DRICKA: DrickaDef[] = [
 ELDARBETEN.smalta = { eld: (s, p) => narmasteEld(s, p), tim: () => TORST.snoMin / 60 };
 export const DRICKA_ACTS = new Set<Act>(DRICKA.map(d => d.act));
 // drycken hemma (vatskor.ts, satt där): finns någon, och att dricka den
-// snön i en lerkruka (steg 10.2.50, vatskor.ts): finns en ledig kruka, fyll den med snö vid elden (ger krukans id), och drick ur den när snön smält
-export const dryckKrok: { finns: (s: State) => boolean; drick: (s: State, p: Person, k?: string) => void; snoKruka: (s: State) => boolean; snoIn: (s: State, p: Person) => number | undefined; snoDrick: (s: State, id: number) => boolean } = { finns: () => false, drick: () => undefined, snoKruka: () => false, snoIn: () => undefined, snoDrick: () => false };
-// framme vid elden (paborjat.ts): en ledig lerkruka fylls med snö och ställs vid elden (steg 10.2.50)
+// snön i en lerkruka (steg 10.2.50 och 16.3.211, vatskor.ts): krukan p kan smälta snö i och var den står, fyll den med snö där (ger
+// krukans id), och drick ur den när snön smält vid elden
+export const dryckKrok: { finns: (s: State) => boolean; drick: (s: State, p: Person, k?: string) => void; snoKruka: (s: State, p: Person) => { id: number; x: number; y: number } | undefined; krukSaknas: (s: State) => void; /* ingen kruka var ledig (steg 16.3.209) */ snoIn: (s: State, p: Person, id?: number) => number | undefined; snoDrick: (s: State, id: number) => boolean } = { finns: () => false, drick: () => undefined, snoKruka: () => undefined, krukSaknas: () => undefined, snoIn: () => undefined, snoDrick: () => false };
 // så många minuter man dricker när man kommit fram (paborjat.ts: tiden räknas från framkomsten), med hålet i isen
 export const drickMin = (s: State, p: Person, act: Act) => (DRICKA.find(d => d.act === act)?.min() ?? 0) + (act === 'dricka' && p.task ? halMin(s, p, p.task.tx, p.task.ty) : 0); // vid brunnen inget hål (steg 12.4.8)
 
@@ -164,6 +168,17 @@ function omradeOf(s: State) {
   omraden.set(s, { key, id });
   return id;
 }
+// områdena p står i (eller bredvid, om hen står i en dörr eller vid förvaringen)
+function omradenVid(id: Int32Array, x: number, y: number) {
+  const ut = new Set<number>(), i = y * W + x;
+  if (inMap(x, y)) { if (id[i]) ut.add(id[i]); else for (const [dx, dy] of GRANNAR4) if (inMap(x + dx, y + dy) && id[i + dy * W + dx]) ut.add(id[i + dy * W + dx]); }
+  return ut;
+}
+// kan p gå till det som står på rutan (x, y)? (krukan att smälta snö i, steg 16.3.211)
+export function nasTill(s: State, p: Person, x: number, y: number) {
+  const id = omradeOf(s), har = omradenVid(id, Math.floor(p.x), Math.floor(p.y));
+  return !har.size || [...omradenVid(id, x, y)].some(q => har.has(q));
+}
 // hur smutsigt personen tror att vattnet är i ett område: det hen minns, och för resten en gissning
 function tror(p: Person, a: number) {
   const l = findL(p, 'vatten', a);
@@ -174,8 +189,7 @@ function tror(p: Person, a: number) {
 export function drickPlats(s: State, p: Person) {
   const sh = strandNu(s), nb = nabar(s.seed), m = getMap(s.seed).tiles, px = Math.floor(p.x), py = Math.floor(p.y), tro = new Map<number, number>();
   // området hen står i (eller bredvid, om hen står i en dörr eller vid förvaringen); utan något går hen rakt över som förut
-  const id = omradeOf(s), mitt = new Set<number>(), pi = py * W + px;
-  if (inMap(px, py)) { if (id[pi]) mitt.add(id[pi]); else for (const [dx, dy] of GRANNAR4) if (inMap(px + dx, py + dy) && id[pi + dy * W + dx]) mitt.add(id[pi + dy * W + dx]); }
+  const id = omradeOf(s), mitt = omradenVid(id, px, py);
   let best: { x: number; y: number } | undefined, bs = Infinity;
   const prova = (x: number, y: number, nara: boolean) => {
     const i = y * W + x;
@@ -226,8 +240,9 @@ export function snoPlats(s: State, p: Person): { x: number; y: number } | undefi
 export function drickVal(s: State, p: Person) {
   const d = DRICKA.find(x => x.nar(s, p))!;
   if (!kanGa(p) && hemma(s, p)) return undefined; // väntar på den som bär vatten dit (vattenVal)
-  if (d.act === 'smalta') return { act: d.act as Act, why: d.why, min: d.min(), spot: undefined as { x: number; y: number } | undefined };
+  if (d.act === 'smalta') { const k = dryckKrok.snoKruka(s, p)!; return { act: d.act as Act, why: d.why, min: d.min(), spot: { x: k.x + 0.5, y: k.y + 0.5 }, ref: k.id }; } // till krukan först (steg 16.3.211)
   if (d.act === 'dryck') return { act: d.act, why: d.why, min: d.min(), spot: { x: p.x, y: p.y } };
+  if (!dryckKrok.snoKruka(s, p) && villSmalta(s, p)) dryckKrok.krukSaknas(s); // hen hade smält snö om en kruka varit ledig (steg 16.3.209)
   const h = halVal(s, p), sp = snoPlats(s, p), sno = !!sp; // den närmaste snön; vid elden har den smält (steg 10.2.51)
   const snon = () => ({ act: 'ata_sno' as Act, why: 'Är törstig och äter snö', min: TORST.snoAtMin, spot: sp! }); // steg 9.6.18
   if (islagt(s) && !h && !brunnFinns(s) && !vakNabar(s, p)) return sno ? snon() : undefined; // isen är för tjock för det man har: snön, om den ligger
@@ -339,6 +354,10 @@ export function vattenVal(s: State, p: Person, slag: 'torst' | 'odla' = 'torst')
 export const gastSackKrok = { fyll: (_q: Person) => undefined as void };
 export const hoKrok = { fylld: (_s: State, _p: Person, _t: Task) => undefined as void, fram: (_s: State, _p: Person, _t: Task) => undefined as void };
 export function vattenFylld(s: State, p: Person, t: Task) {
+  if (t.vattnar) { // rutorna är vattnade (steg 16.3.199): kärlet slits för turen
+    if (t.vattnar.gjort) count(s, 'vattnat'); // också under torkan (steg 12.1.79)
+    wearUsed(s, p, 1); return;
+  }
   if (t.ho) { hoKrok.fylld(s, p, t); return; } // till vattenhon (djurtorst.ts, steg 10.10.31)
   if (t.ref === FYLL && !t.falt) { // till örtköket: säcken står fylld tills någon kokar med den
     // kärlet i handen, eller annars ett med plats; aldrig ett kärl med något annat i. Vattnet läggs till det som redan finns i
@@ -359,15 +378,7 @@ export function vattenFylld(s: State, p: Person, t: Task) {
 // framme hos den törstige (arrive i steg.ts): hen dricker, och säcken slits
 export function vattenFram(s: State, p: Person, t: Task) {
   if (t.ho) { hoKrok.fram(s, p, t); p.task = undefined; return; } // vattnet hälls i hon (djurtorst.ts, steg 10.10.31)
-  if (t.falt) { // vattnet på fältet: en säck räcker till TORKA.sackRutor rutor
-    const f = faltById(s, t.ref), n = t.tool === 'lerkruka_mellan' ? JORD.karlRutor : TORKA.sackRutor;
-    if (f && vattnaRutor(s, f, p, n) > 0) { // per ruta (steg 9.7.4), också under torkan (steg 12.1.79)
-      count(s, 'vattnat');
-      if (forstaGang(s, 'vattnadeRutor')) log(s, `${p.name} vattnade rutorna på fältet, så att grödan fick rätt fukt.`, 'world', [p.id]);
-    }
-    if (f) wearUsed(s, p, 1);
-    p.task = undefined; return;
-  }
+  if (t.falt) { borjaVattna(s, p, t, t.tool === 'lerkruka_mellan' ? JORD.karlRutor : TORKA.sackRutor); return; } // på fältet: hen vattnar en ruta i taget (odling.ts, steg 16.3.199), så många som kärlet räcker till
   const q = byId(s, t.ref);
   if (q && (paKartan(q) || gastLever(q)) && Math.hypot(q.x - p.x, q.y - p.y) <= 2) {
     vardatSjuk(s, p, q); // (steg 13.10.18)

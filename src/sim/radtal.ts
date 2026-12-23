@@ -94,11 +94,13 @@ function radTro(s: State): RadTro | undefined {
 export const tekAvFolk = (folk: Person[]) => TEKNIK.filter(t => folk.some(p => knows(p, t.id))).map(t => t.id);
 // samma tekniker med kraven först: nivån är alltid högre än kravens, och inom nivån gäller ordningen de stod i
 export const kravForst = (tek: string[]) => [...tek].sort((a, b) => (TEK[a]?.niva ?? 0) - (TEK[b]?.niva ?? 0));
+// teknikerna någon i byn kan
+const radTek = (s: State) => tekAvFolk(s.people.filter(alive));
 // de fasta fälten och listorna ur en by som går i simuleringen (sorten och raden den kom ur ändras inte)
 function lasFasta(s: State, r: VarldRad) {
-  const folk = s.people.filter(alive), led = ledareOf(s);
+  const led = ledareOf(s);
   r.namn = bynsNamn(s);
-  r.tek = tekAvFolk(folk);
+  r.tek = radTek(s);
   const tro = radTro(s);
   if (tro) r.tro = tro; else delete r.tro;
   r.fasta = led ? [fast(led, 'ledare')] : [];
@@ -110,6 +112,13 @@ export function lasRad(s: State): Record<RadtalId, number> {
   const tal = {} as Record<RadtalId, number>;
   for (const k of RADTAL_IDS) tal[k] = RADTAL[k].las(s);
   return tal;
+}
+// det en väckt by jämförs med när den somnar (vacktsomna.ts, steg 16.3.353): talen, teknikerna, tron och ledaren (id i byn).
+// En by som väcktes innan steget har bara talen (tek saknas)
+export type RadLast = Partial<Record<RadtalId, number>> & { tek?: string[]; tro?: RadTro; ledare?: number };
+export function lasVackt(s: State): Record<RadtalId, number> & RadLast & { tek: string[] } {
+  const tro = radTro(s), led = ledareOf(s);
+  return { ...lasRad(s), tek: radTek(s), ...(tro ? { tro } : {}), ...(led ? { ledare: led.id } : {}) };
 }
 // raden med numret nr, ur ett register som räknas en gång per lista och längd (rader läggs bara till)
 const radReg = new WeakMap<VarldRad[], { n: number; m: Map<number, VarldRad> }>();

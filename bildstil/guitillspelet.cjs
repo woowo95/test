@@ -70,14 +70,48 @@ for (const id of Object.keys(band)) band[id] = bredda(band[id]);
 // bandet överst i Seder (Björns val f12_sederband, steg 12.6.1): flätan från kant till kant, ritad 240 punkter bred; mitten tas, 180 punkter
 { const s = require('./sederband.json'), w = s.rader[0].length, x0 = Math.floor((w - BANDBREDD) / 2);
   band.seder = { w: BANDBREDD, h: s.rader.length, rader: s.rader.map(r => r.slice(x0, x0 + BANDBREDD)), pal: s.pal }; }
+// skylten med flikens namn (Björns val f12_fliknamn, version 3, steg 16.3.414): den hänger i två kedjor under bandet. Krönikans, Seders
+// och Förrådets skyltar är ritningarna på kortet. De andra flikarna har samma skylt i sin huvudfärg (FORLAGA: den ritade skylten med den
+// färgen, annars Seders med tonerna bytta) och namnet i samma bokstäver, 3 × 5 punkter. Ett längre namn ger en bredare skylt
+const SKYLTRITNING = Object.fromEntries(require('./forslag/f12_fliknamn.json').versioner[2].bilder.map(b => [b.namn.slice('f12_fliknamn_'.length), b.rader]));
+const SKYLTNAMN = { kronika: null, seder: null, forrad: null, styre: 'STYRE', tro: 'TRO', teknik: 'TEKNIK', tal: 'BYNS TAL', grannar: 'OMVÄRLDEN', person: 'PERSON' };
+const RITAD = { kronika: 'kronika', seder: 'seder', forrad: 'forradet' }, FORLAGA = { kol: 'kronika', skiffer: 'seder', oliv: 'forrad' };
+const BOKST = {
+  A: '.#.#.#####.##.#', B: '##.#.###.#.###.', D: '##.#.##.##.###.', E: '####..##.#..###', I: '###.#..#..#.###', K: '#.###.#..##.#.#', L: '#..#..#..#..###', M: '#...###.###.#.##...##...#', N: '#..###.##.###..##..#',
+  O: '.#.#.##.##.#.#.', P: '##.#.###.#..#..', R: '##.#.###.#.##.#', S: '.###...#...###.', T: '###.#..#..#..#.', V: '#.##.##.##.#.#.', Y: '#.##.#.#..#..#.', ' ': '..........',
+};
+const TECKEN = JSON.parse(fs.readFileSync(path.join(BS, 'portratt.json'), 'utf8')).tecken, hexAv = c => { const v = TECKEN[c]; return v ? RAMPER[v.slice(0, -1)][+v.slice(-1)] : null; };
+const HUVUD = Object.fromEntries(FLIKAR.map(([id, hu]) => [id, hu])), YTA = 11, TEXT = YTA + 2; // rad 11 är skyltens överkant, och bokstäverna börjar två rader ner
+function skylten(id) {
+  const namn = SKYLTNAMN[id], hu = HUVUD[id], fran = namn ? FORLAGA[hu] ?? 'seder' : id;
+  let g = SKYLTRITNING[RITAD[fran]].map(r => [...r].map(hexAv));
+  if (namn) {
+    const L = g[0].length, yta = g[TEXT][2], ljus = g[YTA + 1][2], text = { kronika: RAMPER.ben[2], seder: RAMPER.ben[2], forrad: RAMPER.kol[1] }[fran];
+    for (let y = YTA + 1; y < TEXT + 5; y++) for (let x = 2; x < L - 2; x++) g[y][x] = y === YTA + 1 ? ljus : yta; // skylten utan sitt namn
+    const bas = c => c.normalize('NFD')[0], w = c => BOKST[bas(c)].length / 5, bredd = [...namn].reduce((n, c) => n + w(c) + 1, -1);
+    const extra = Math.max(0, bredd + 6 - L), M = L >> 1; if (extra) g = g.map(r => [...r.slice(0, M), ...Array(extra).fill(r[M]), ...r.slice(M)]);
+    let x = Math.floor((g[0].length - bredd) / 2);
+    for (const c of namn) {
+      [...BOKST[bas(c)]].forEach((k, i) => { if (k === '#') g[TEXT + Math.floor(i / w(c))][x + i % w(c)] = text; });
+      if (c !== bas(c)) for (const dx of [0, 2]) g[TEXT - 1][x + dx] = text; // prickarna över Ä och Ö
+      x += w(c) + 1;
+    }
+    if (!FORLAGA[hu]) g = g.map(r => r.map(c => { const t = RAMPER.skiffer.indexOf(c); return t < 0 ? c : RAMPER[hu][t]; }));
+  }
+  const b = bild(g[0].length, g.length, B => g.forEach((r, y) => r.forEach((c, x) => { if (c) B.satt(x, y, c); })));
+  // kedjorna börjar mot bandets underkant, där de möter det (kedjornas mitt: kolumn 3 från var sida)
+  const B = band[id], x0 = Math.floor((B.w - b.w) / 2), under = x => { for (let y = B.h - 1; y >= 0; y--) if ([-1, 0, 1].some(d => (B.rader[y][x + d] ?? '.') !== '.')) return y + 1; return B.h; };
+  return { ...b, y: Math.min(under(x0 + 3), under(x0 + b.w - 4)) };
+}
+const skylt = Object.fromEntries(Object.keys(SKYLTNAMN).map(id => [id, skylten(id)]));
 const farg = Object.fromEntries(FLIKAR.map(([id, hu, an]) => [id, { hu: RAMPER[hu], an: RAMPER[an] }]));
 
 // vågbandet längst ner i raden överst (steg 5.3.1.2): Björns ja till g_vag, en ruta som upprepas över hela bredden, och grunden bakom
 const vag = { ...GUI.vag, bg: GUI.vagbg };
-const ut = { horn: { val: HORN_VAL, w: HORN_RUTA.w, h: HORN_RUTA.h, kant: KANT, rader, pal }, runsten, band, farg, vag };
+const ut = { horn: { val: HORN_VAL, w: HORN_RUTA.w, h: HORN_RUTA.h, kant: KANT, rader, pal }, runsten, band, skylt, farg, vag };
 const text = `// GENERERAD av bildstil/guitillspelet.cjs ur bildstil/gui.json och gui.js (steg 5.3.1.4, 5.3.3.1 och 5.3.1.2). Ändra inte här:
 // ändra i bildstilen och kör skriptet. Gränssnittets bilder: hörnet på panelerna (det övre vänstra; ui/ram.ts speglar det
-// till de andra), flikarnas runstenar i tre lägen och banden överst i flikarna (ui/runstenar.ts), och flikarnas färger
+// till de andra), flikarnas runstenar i tre lägen och banden överst i flikarna (ui/runstenar.ts), med skylten som bär flikens namn (y: raden i bandet där kedjorna börjar), och flikarnas färger
 // (huvudfärgen och andrafärgen, fyra toner var), och vågbandet under raden överst (ui/raden.ts).
 export interface GuiBild { w: number; h: number; rader: string[]; pal: Record<string, string> }
 export type StenLage = 'stangd' | 'oppen' | 'blek';
@@ -85,6 +119,7 @@ export const GUI: {
   horn: GuiBild & { val: string; kant: { x: number; y: number } };
   runsten: Record<string, Record<StenLage, GuiBild>>;
   band: Record<string, GuiBild>;
+  skylt: Record<string, GuiBild & { y: number }>;
   farg: Record<string, { hu: string[]; an: string[] }>;
   vag: GuiBild & { bg: string };
 } = ${JSON.stringify(ut)};

@@ -1,41 +1,24 @@
 {
  "id": "jarnhjalm_jarn",
- "w": 10,
- "h": 8,
- "rader": [
-  "...QQQQ...",
-  "..QTSSRQ..",
-  ".QSTSRSRQ.",
-  "QSSTSSRSRQ",
-  "QSRRRRRRRQ",
-  "QQQQRRQQQQ",
-  "....SR....",
-  "....QQ...."
- ],
  "ritad": 1,
- "av": "API:t (claude-opus-5-5), tre idéer",
+ "av": "Claude, ur Björns val i bildstilen (bild_jarnhjalm_jarn, steg 16.3.411)",
+ "w": 12,
+ "h": 9,
+ "rader": [
+  "...QQQQQQ...",
+  "..QTTSSSRQ..",
+  ".QTSSSSSSRQ.",
+  "QTSSSSSSSRRQ",
+  "QRRRRRRRRRRQ",
+  "QSTTSSSSSSRQ",
+  "QSRQQSSQQRRQ",
+  ".QQQQSRQQQQ.",
+  ".....QQ....."
+ ],
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "l": "#2f261d",
-  "m": "#372f25",
-  "n": "#474138"
- },
- "om": "En spetsigare, konisk hjälm med nässkydd som står på kanten: silhuetten smalnar uppåt till en trubbig topp mitt på (cirka 9 punkter bred nertill och 3 överst) och från kantbandet framtill hänger ett smalt näsjärn, två punkter brett, rakt ner över de två nedersta raderna. Hjälmen är helt spegelsymmetrisk kring mittlinjen, ritad i skiffer1–skiffer3 med skiffer0 som kontur, och kanten är ett mörkare band på två punkter i skiffer1 och skiffer0. En lodrät ås i skiffer3 på vänster sida om mitten fångar ljuset från övre vänstra hörnet. Konisk järnhjälm som står på kanten, 10 punkter bred och 8 hög. Silhuetten smalnar uppåt till en trubbig topp på 4 punkter med konturen. Nertill är den 10 punkter bred i stället för 9, så att det två punkter breda näsjärnet hamnar exakt på mittlinjen och formen blir helt spegelsymmetrisk. Kontur i skiffer0 och kupan i skiffer1–skiffer3. Ljusåsen i skiffer3 går lodrätt i kolumn 3, till vänster om mitten. Kantbandet är två rader: skiffer1 med en ljusare punkt längst till vänster, och under det skiffer0. Näsjärnet hänger rakt ner från bandet över de två nedersta raderna, med skiffer2 och skiffer1 i den övre raden och skiffer0 i spetsen. Granskningen: Inget behövde rättas, så punkterna är oförändrade. Storleken är 10 × 8 punkter, inom gränsen 11 × 8, och står rimligt mot kolonisten (14 × 20): ungefär ett huvud brett. Silhuetten är spegelsymmetrisk kring mitten. Bredden är jämn, så toppen blir 4 punkter i stället för idéns 3; det behövs för att symmetrin ska gå jämnt ut. Hjälmen smalnar uppåt till en trubbig topp. Kantbandet är två rader i skiffer1 och skiffer0, och näsjärnet är två punkter brett och hänger rakt ner över de två nedersta raderna. Den ljusa åsen i skiffer3 ligger till vänster om mitten och fångar ljuset uppifrån vänster, medan högersidan mörknar mot skiffer1. Konturen är skiffer0, inte kol0. Den kalla grå hjälmen med mörk kontur skiljer sig tydligt från det oliv- och barrgröna gräset. Vinkeln är snett uppifrån på en hjälm som står på kanten, utan platt sidovy.",
- "vald": 2,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   "...QQQQQ...",
-   ".QSTSRSSSQ.",
-   "QSSSSRSSSRQ",
-   "QRTRRTRRTRQ",
-   "QSSSSRSRSRQ",
-   "QSSSSTSRRRQ",
-   "QSRSRRRRRRQ",
-   ".QQQQQQQQQ."
-  ]
+  "S": "#61767a",
+  "R": "#3e5156"
  }
 }

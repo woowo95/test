@@ -258,7 +258,7 @@ SCENARIER.hird = {
       SIM.getRel(ls.s, b, ls.h).op = -80; SIM.getRel(ls.s, b, andra).op = 90;
       medH = SIM.hirdMedHersir(ls.s, a, ls.h, andra); emot = !SIM.hirdMedHersir(ls.s, b, ls.h, andra);
       const n0 = ls.s.hist?.kronika.length ?? 0;
-      SIM.brytEd(ls.s, b, ls.h); edsKron = (ls.s.hist?.kronika ?? []).slice(n0).find(x => x[2] === 'ledare' && x[1].includes('bröt sin ed'))?.[1] ?? ''; edsb = !!ls.h.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare') || SIM.living(ls.s).some(q => q.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare'));
+      SIM.brytEd(ls.s, b, ls.h); edsKron = (ls.s.hist?.kronika ?? []).slice(n0).find(x => x[2] === 'k_edsbrott' && x[1].includes(b.name))?.[1] ?? ''; edsb = !!ls.h.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare') || SIM.living(ls.s).some(q => q.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare'));
     }
     // hersiren dör: eden är borta, och nästa hersir har bara dem vars värde ändå är över noll
     const d = ny(1, 900); SIM.hirdDygn(d.s);

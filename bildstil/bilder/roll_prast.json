@@ -1,0 +1,26 @@
+{
+ "id": "roll_prast",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f12_roll_prast, steg 16.3.414)",
+ "w": 13,
+ "h": 11,
+ "rader": [
+  ".....kkk.....",
+  ".kkk.kKk.kkk.",
+  ".kKkkkKkkkKk.",
+  ".kkKkLKKkKkk.",
+  "kkkkLKJKKkkkk",
+  "kKKKKJkLKKKKk",
+  "kkkkKKLKJkkkk",
+  ".kkKkKKJkKkk.",
+  ".kKkkkKkkkKk.",
+  ".kkk.kKk.kkk.",
+  ".....kkk....."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "K": "#b2921b",
+  "L": "#d8b25f",
+  "J": "#906f0f"
+ }
+}

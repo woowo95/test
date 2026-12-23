@@ -4,7 +4,8 @@
 // en gröda som kan sås nu (grodorNu), olika långt kommen; annars är jorden uppgrävd och väntar. Ägaren har frön till nästa sådd.
 // Djuren köps i en riktig by av handlarna, så de är en del av rikedomen: en andel av radens rikedom (VACKTDJUR.andel) blir hela
 // djur, med betesdjuren bara där någon kan sätta staket. De betar i en hage med staketet helt runt om, som byn skulle märka ut
-// den (hageSida och faltSite). Dragdjuren finns där byn kan göra ett fordon. Några hushåll har en hund, och ibland har byn höns.
+// den (hageSida och faltSite). Dragdjuren finns där byn kan göra ett fordon. Djuren utan bete (hunden, hönan och grisen) väljs ur
+// fältet vack på artens rad i TAMDJUR, den billigaste arten först: per hushåll eller för hela byn, och bara där någon kan tekniken som skaffar dem.
 // Byggaren körs före förråden, så att djuren och fröna räknas in i rikedomen (rikedomDelar) och förråden får resten
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf } from './folk';
@@ -22,9 +23,6 @@ import type { VarldRad } from './radtal';
 
 export const VACKTDJUR = balans('vacktdjur', {
   andel: 0.12, // så stor del av radens rikedom står i djuren
-  hund: 0.3, // chansen att ett hushåll har en hund
-  hons: 0.4, // chansen att byn har en hönsflock ...
-  honsMin: 4, honsMax: 12, // ... med så här många hönor
   vuxit: 0.9, // grödan på fälten har vuxit högst så långt
 });
 
@@ -76,17 +74,24 @@ function byggDjuren(b: State, r: VarldRad) {
   if (!vuxna.length) return;
   const tek = new Set(r.tek), agare = () => vuxna[Math.floor(rnd(b, 'vackt') * vuxna.length)].id;
   const staket = vuxna.some(p => knows(p, 'staket')), fordon = SAK_LIST.some(k => SAKER[k]!.fordon && (!SAKER[k]!.skaffa?.tek || tek.has(SAKER[k]!.skaffa!.tek!)));
+  const alla = Object.keys(TAMDJUR) as TamArtId[]; // registret läses när byn väcks, så att varje art i det kan komma med
   // betesdjuren (bete på artens rad i TAMDJUR) i hagen, och bland dem dragdjuren (styrka) där byn kan göra ett fordon (steg 16.3.143)
-  const arter = staket ? (Object.keys(TAMDJUR) as TamArtId[]).filter(a => tamArt(a).bete && (fordon || !tamArt(a).styrka)) : [];
+  const arter = staket ? alla.filter(a => tamArt(a).bete && (fordon || !tamArt(a).styrka)) : [];
   const m = bynsMitt(b), fodd = (a: TamArtId) => b.now - (tamArt(a).vuxen + rnd(b, 'vackt') * Math.max(0, tamArt(a).liv / 2 - tamArt(a).vuxen)) * DAY;
   let budget = Math.floor(r.tal.rikedom * VACKTDJUR.andel);
-  // hundarna
-  for (const h of hushallen(b)) if (budget >= tamVarde('hund') && rnd(b, 'vackt') < VACKTDJUR.hund) { nyttTamdjur(b, 'hund', m.x, m.y, h.id, fodd('hund')); budget -= tamVarde('hund'); }
-  // hönsen
-  const hona = tamArt('hona');
-  if (rnd(b, 'vackt') < VACKTDJUR.hons) {
-    const n = Math.min(hona.flock ?? Infinity, VACKTDJUR.honsMin + Math.floor(rnd(b, 'vackt') * (VACKTDJUR.honsMax - VACKTDJUR.honsMin + 1)), Math.floor(budget / tamVarde('hona')));
-    if (n >= 1) { const ag = agare(); for (let i = 0; i < n; i++) nyttTamdjur(b, 'hona', m.x, m.y, ag, fodd('hona')); budget -= n * tamVarde('hona'); } // hönorna går lösa och strövar ut från byns mitt (honsStrovar)
+  // djuren utan bete (vack på artens rad, steg 16.3.361): de går lösa, hushållets hos ägaren och byns kring mitten
+  // Byn skaffar det billigaste djuret först (tamVarde), så ett dyrt djur köps för det som är kvar när de billigare finns
+  const hush = hushallen(b), losa = alla.filter(a => tamArt(a).vack).sort((a, c) => tamVarde(a) - tamVarde(c));
+  for (const a of losa) {
+    const { flock } = tamArt(a), v = tamArt(a).vack!, varde = tamVarde(a);
+    if (v.tek && !vuxna.some(p => knows(p, v.tek!))) continue;
+    for (const h of v.per === 'byn' ? [undefined] : hush) {
+      if (varde > budget || rnd(b, 'vackt') >= v.chans) continue;
+      const vill = v.max > v.min ? v.min + Math.floor(rnd(b, 'vackt') * (v.max - v.min + 1)) : v.min;
+      const n = Math.min(vill, flock ?? Infinity, Math.floor(budget / varde)), ag = h?.id ?? agare(), at = h ?? m;
+      for (let i = 0; i < n; i++) nyttTamdjur(b, a, at.x, at.y, ag, fodd(a));
+      budget -= n * varde;
+    }
   }
   // betesdjuren och dragdjuren, i hagen
   const nya = [];
@@ -101,8 +106,8 @@ function byggDjuren(b: State, r: VarldRad) {
   const gammal = hagarOf(b)[0]; // hagen ur minnesbilden (steg 11.13.22)
   if (gammal) { for (const d of nya) { d.hage = gammal.id; d.x = gammal.x + 0.5 + Math.floor(rnd(b, 'vackt') * gammal.w); d.y = gammal.y + 0.5 + Math.floor(rnd(b, 'vackt') * gammal.h); } return; }
   // hagen så stor som djuren behöver, eller så stor som får plats (byn gör den större när den lever)
-  let n = hageSida(b), at = faltSite(b, n, n * n);
-  while (!at && n > HAGE.minSida) { n--; at = faltSite(b, n, n * n); }
+  let n = hageSida(b), at = faltSite(b, n, n * n, false, 0, 0);
+  while (!at && n > HAGE.minSida) { n--; at = faltSite(b, n, n * n, false, 0, 0); }
   if (!at) return; // ingen plats: djuren går lösa, som när de nyss köpts
   const hage = nyHage(b, { x: at.x, y: faltRiktning(b, at.y) > 0 ? at.y : at.y - (n - 1), w: n, h: n }), id = hage.id;
   b.byggV = (b.byggV ?? 0) + 1;

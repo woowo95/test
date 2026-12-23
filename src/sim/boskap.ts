@@ -14,7 +14,7 @@ import { gen, sinOrd } from './ord';
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
-import { ALDER, ageOf, byId, count, forstaGang, gjort, log, upptagen, alive } from './folk';
+import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, upptagen, alive } from './folk';
 import { brukAv, desperatMat, getable, levKrok } from './behov';
 import { BYN } from './egendom';
 import { satDjurFlytt } from './byte';
@@ -28,7 +28,7 @@ import { VINTER, hoAv, hoRacker } from './slatter';
 import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from './hage';
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
-import { fyllVatska, karRymmer, ledigFor, ledigaFor } from './vatskor';
+import { fyllVatska, karRymmer, ledigFor, ledigaFor, KARARBETEN, slagFor } from './vatskor';
 import { djurDodat } from './seder';
 import { GAMMAL_FRAN, HUND, TAM, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
 
@@ -172,19 +172,28 @@ export function klippKlar(s: State, p: Person, ref?: number) {
 }
 
 // ---------- att mjölka getterna (steg 9.8.8) ----------
+// djuret har mjölk och p får mjölka det
+const kanMjolkas = (d: Tamdjur, p: Person) => !!tamArt(d.art).mjolk && (d.mjolk ?? 0) >= 1 && (d.agare === undefined || d.agare === p.id);
 // En vuxen getahona som inte är hungrig får mjölk utom i istiden. En vuxen mjölkar henne i dagsljus när byn har en ledig kruka,
 // och mjölken blir en dryck i krukan (VATSKOR, vatskor.ts) som håller ett dygn. Kon kommer i fas 10, och då mjölkas också hon
 export function mjolkaVal(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !ledigFor(s, 'mjolk')) return undefined;
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
-    if (!tamArt(d.art).mjolk || (d.mjolk ?? 0) < 1 || (d.agare !== undefined && d.agare !== p.id)) continue;
+    if (!kanMjolkas(d, p)) continue;
     if (upptagen(s, p, 'mjolka', d.id)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
   return b;
 }
+// mjölkningarna som väntar för att ingen kruka är ledig (steg 16.3.209): djuren med mjölk som någon vuxen får mjölka, i dagsljus
+KARARBETEN.mjolk = s => {
+  if (!isLight(s.now) || ledigFor(s, 'mjolk')) return [];
+  const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), n: Record<string, number> = {};
+  for (const d of tamdjurOf(s)) if (vuxna.some(p => kanMjolkas(d, p))) { const k = slagFor('mjolk', tamArt(d.art).mjolk! + (d.mjolkRest ?? 0)); n[k] = (n[k] ?? 0) + 1; }
+  return Object.entries(n).map(([k, m]) => ({ k, n: m, v: 'mjolk' }));
+};
 // mjölken hälls i den minsta lediga krukan som rymmer allt, annars i den största (steg 10.10.1); det som inte ryms stannar i djuret
 // till nästa mjölkning
 export function mjolkaKlar(s: State, p: Person, ref?: number) {

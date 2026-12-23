@@ -248,7 +248,7 @@ SCENARIER.tronamn = {
       for (let j = 0; j < 2; j++) nyInvanare(s, 'm', 30).tro = t2.id;
       SIM.stepReligion(s); namn.push(t2.namn);
     }
-    const kron = (s.hist?.kronika ?? []).some(k => k[1].includes(`${tr.namn} fick sitt namn`));
+    const kron = (s.hist?.kronika ?? []).some(k => k[2] === 'k_troNamn' && k[1].toLowerCase().includes(tr.namn!.toLowerCase()));
     // två levande troslärer utan eget namn med samma väsen bakom heter olika (steg 16.1.143): grundarens namn står efter
     const d = createState(10, START), en = (k: SIM.TeckenTyp) => { const g = nyInvanare(d, 'k', 40); g.andlig = 100; faTro(d, g, k); return SIM.troOf(d, g.tro)!; };
     const t1 = en('blixt'), t2 = en('blixt'); t2.bakom = t1.bakom;

@@ -30,7 +30,7 @@ import { FLOD } from './flod';
 import { actForbrukat, forbrukat, overTaket } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
-import { slappKruka } from './kruka';
+import { KRUKA, iElden, slappKruka } from './kruka';
 import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 
 // ---------- balanstal (regel 8) ----------
@@ -649,10 +649,17 @@ const things = (s: State): Stack[] => [...stacksOf(s), ...lying(s).map(asStack)]
 // ligger något på rutan (x, y), en stack eller ett redskap? (tornadon sprider saker bara till tomma rutor)
 export const nagotPa = (s: State, x: number, y: number) => things(s).some(a => a.x === x && a.y === y) || tingOf(s).some(t => paRutan(t) && t.x === x && t.y === y); // också det som hör till en station (bensylen vid bänken)
 // redskap som ingen har och som inte har någon ruta (nygjorda, tillbakalagda) läggs i förrådet, ett på varje ruta
-const utanRuta = (t: Ting) => t.hos === undefined && t.lass === undefined && t.x === undefined && t.bar === undefined && t.krok === undefined;
+// (inte facklan som bärs, tänd eller på väg till elden, steg 16.3.206)
+const utanRuta = (t: Ting) => t.tand === undefined && t.bokad === undefined && t.hos === undefined && t.lass === undefined && t.x === undefined && t.bar === undefined && t.krok === undefined;
 // var slaget k läggs: rutan at om den hör till förrådet och har plats, annars bästa platsen i en lagerplats, annars bredvid
 function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, ag?: Del, n = 0) {
   return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ);
+}
+// rutan där tinget t ligger, eller, när det inte har någon ruta än, den i förrådet där det läggs (placeTools)
+export function ledigRuta(s: State, t: Ting) {
+  if (t.x !== undefined && t.y !== undefined) return { x: t.x, y: t.y };
+  const q = platsFor(s, t.k, occupancy(s));
+  return { x: q.x, y: q.y };
 }
 function placeOn(s: State, ts: Ting[]) {
   for (const t of ts) {
@@ -687,6 +694,7 @@ function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
   if (!nasIFloden(s, key(x, y))) return false;
   if (s.flodHot && isFood(k) && flodHotad(s, key(x, y)) && !forvarAt(s, x, y)) return false; // vattnet stiger hit: maten bärs undan (steg 3.8.7)
   if (groundOf(s).trees[key(x, y)] >= FOREST && zonesOf(s).some(z => z.rojs && inZone(z, x, y))) return false; // ett träd i lagret i skogen fälls först (steg 3.6.9)
+  if (arBuske(groundOf(s), key(x, y)) && zoneAt(s, x, y) >= 0) return false; // en buske i lagret röjs först (steg 16.3.202)
   if (stubbeOn(s, x, y)) return false; // på en stubbe läggs inget: den grävs bort först (skog.ts, steg 6.5.7)
   if (occ.eld.has(key(x, y))) return false; // i en eld, brasa eller härd läggs inget (steg 12.1.153)
   if (occ.fram.has(key(x, y))) return false; // framför en station står den som arbetar där
@@ -862,8 +870,9 @@ function stored(s: State, k: string) {
 // ---------- räckhållet (steg 11.1.74, Hämtningen i designdokumentet) ----------
 // Inget svävar: den som tar något ur förrådet tar det ur en stack hen står vid. Under iRackhall är förrådet bara stackarna inom
 // LAGER.rackvidd rutor från platsen: det som räknas, tas och byter ägare där. Den som hämtar material går därför till stacken
-let nara: { x: number; y: number; slag?: Set<string>; v?: number; st?: Stack[] } | undefined;
-export function iRackhall<T>(x: number, y: number, f: () => T): T { const f0 = nara; nara = { x, y }; try { return f(); } finally { nara = f0; } }
+// ok: stacken går att nå därifrån (rövaren når inget bakom en stängd dörr, steg 16.3.377)
+let nara: { x: number; y: number; ok?: (a: { x: number; y: number }) => boolean; slag?: Set<string>; v?: number; st?: Stack[] } | undefined;
+export function iRackhall<T>(x: number, y: number, f: () => T, ok?: (a: { x: number; y: number }) => boolean): T { const f0 = nara; nara = { x, y, ok }; try { return f(); } finally { nara = f0; } }
 // kan det finnas något av slaget k (steg 12.1.184)? false bara när ingen stack av slaget ligger där frågan gäller: i räckhåll
 // slagen i stackarna inom räckhåll, annars i alla stackar. Redskapen räknas på tingen och ger alltid true. Det någon bär räknas
 // inte här (iBordan). Ett snabbt sätt att hoppa över slag som ger 0 i summorna över mat och ved
@@ -873,7 +882,7 @@ export function slagFinns(s: State, k: string) {
   const st = stacksOf(s);
   if (!nara.slag || nara.v !== lagerV || nara.st !== st) {
     const m = new Set<string>();
-    for (const a of st) if (iRackvidd(nara, a)) { m.add(a.k); if (a.dold) m.add(DOLD_I[a.k]); }
+    for (const a of st) if (nas(a)) { m.add(a.k); if (a.dold) m.add(DOLD_I[a.k]); }
     nara.slag = m; nara.v = lagerV; nara.st = st;
   }
   return nara.slag.has(k);
@@ -883,7 +892,7 @@ export function slagFinns(s: State, k: string) {
 let vidPlats: { x: number; y: number } | undefined;
 export function iHelaForradet<T>(f: () => T, vid?: { x: number; y: number }): T { const f0 = nara, v0 = vidPlats; nara = undefined; vidPlats = vid; try { return f(); } finally { nara = f0; vidPlats = v0; } }
 const vidArbetet = (s: State, k: string) => { let n = 0; const g = lagerRutor(s); for (const a of stackarAv(s, k)) if (!lagradI(s, g, a.x, a.y) && iRackvidd(vidPlats!, a)) n += a.n; return n; };
-const nas = (a: Stack) => !nara || iRackvidd(nara, a);
+const nas = (a: Stack) => !nara || iRackvidd(nara, a) && (!nara.ok || nara.ok(a));
 export const iRackvidd = (p: { x: number; y: number }, a: { x: number; y: number }) => Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) <= LAGER.rackvidd;
 // det blöta av det amountOf räknar av slaget k där frågan ställs: inom räckhåll stackarna där, annars de i förrådet (och vid
 // arbetet). Bara veden har blöta högar (blotved.ts, torrVed)
@@ -1228,7 +1237,7 @@ export const wearMult = (s: State, x: number, y: number) => {
 // vad som sliter på en sak just nu och hur mycket av skicket det tar per timme (inforutan, steg 2.3.5). Samma tal som
 // wearStore och wearUsed (redskap.ts) räknar med. I handen slits redskapet dessutom per gång (steg 2.3.12): gang = så mycket av
 // skicket varje träd, kanin, fiskeförsök eller djur tar, och enhet vad det är (ACTS.slits)
-export type Slitage = { orsak: 'ruttnar' | 'vadret' | 'lagret' | 'tak' | 'kista' | 'pasig' | 'anvands' | 'handen' | 'bars' | 'inget'; per: number; gang?: number; enhet?: string; smuts?: true }; // smuts: ligger i blod eller toa-smuts (steg 3.6.10)
+export type Slitage = { orsak: 'ruttnar' | 'vadret' | 'lagret' | 'tak' | 'kista' | 'pasig' | 'anvands' | 'handen' | 'bars' | 'elden' | 'inget'; per: number; gang?: number; enhet?: string; smuts?: true }; // smuts: ligger i blod eller toa-smuts (steg 3.6.10)
 export function slitageNu(s: State, a: { k: string; x?: number; y?: number }, t?: Ting): Slitage {
   const temp = temperature(s), kl = t?.bar !== undefined ? SAKER[a.k]?.klad : undefined;
   const hq = kvHaller(t) / (t ? tjarFaktor(s, t.tj) : 1); // ett bättre ting håller längre (kvalitet.ts), och det tjärade (steg 13.5.1); en stack har ingen kvalitet
@@ -1244,6 +1253,7 @@ export function slitageNu(s: State, a: { k: string; x?: number; y?: number }, t?
   const per = wearAt(a.k, a.x !== undefined ? wearMult(s, a.x, a.y!) : 1, true, temp) / hq * smuts;
   if (per <= 0) return { orsak: 'inget', per: 0 };
   if (SAKER[a.k]?.haller !== undefined) return { orsak: 'ruttnar', per, ...(smuts > 1 ? { smuts: true } : {}) };
+  if (t && iElden(s, t)) return { orsak: 'elden', per: per * KRUKA.eldSlits }; // lerkrukan i elden (steg 16.3.208)
   return { orsak: a.x === undefined ? 'lagret' : forvarAt(s, a.x, a.y!)?.tak ? 'kista' : roofed(s, a.x, a.y!) ? 'tak' : zoneAt(s, a.x, a.y!) >= 0 ? 'lagret' : 'vadret', per };
 }
 // hur mycket av maten i förrådet som hinner ätas innan den ruttnar (steg 3.10.9), när byn äter perTim portioner i timmen och
@@ -1276,6 +1286,11 @@ export function timKvar(s: State, pass: (a: Stack) => boolean) {
   }
   return min;
 }
+// det vanliga slitaget på ett ting som ingen har på sig under h timmar, efter var det är: skicket det tar
+export function tingSlit(s: State, t: Ting, h: number, temp = temperature(s)) {
+  const nere = t.hos === undefined && t.lass === undefined && t.krok === undefined; // på marken, vid en station eller i förrådet (utan plats än)
+  return wearAt(t.k, nere && t.x !== undefined ? wearMult(s, t.x, t.y!) : 1, nere, temp) * h / kvHaller(t) * tjarFaktor(s, t.tj); // det tjärade slits hälften så mycket (steg 13.5.1)
+}
 export function wearStore(s: State, dtSec: number) {
   const h = dtSec / HOUR_S, temp = temperature(s), bort: Record<string, number> = {};
   for (const a of stacksOf(s)) {
@@ -1300,8 +1315,7 @@ export function wearStore(s: State, dtSec: number) {
   for (const t of tingOf(s)) {
     const kl = t.bar !== undefined ? SAKER[t.k]?.klad : undefined;
     if (kl) { t.c -= Math.min(t.c, h / (kl.dygn * 24) / kvHaller(t)); if (t.c <= 1e-6) count(s, 'kladerSlitna'); continue; }
-    const nere = t.hos === undefined && t.lass === undefined && t.krok === undefined; // på marken, vid en station eller i förrådet (utan plats än)
-    t.c -= Math.min(t.c, wearAt(t.k, nere && t.x !== undefined ? wearMult(s, t.x, t.y!) : 1, nere, temp) * h / kvHaller(t) * tjarFaktor(s, t.tj)); // det tjärade slits hälften så mycket (steg 13.5.1)
+    t.c -= Math.min(t.c, tingSlit(s, t, h, temp));
   }
   for (const t of tingOf(s)) if (t.c <= 1e-6 && !t.halv) redskapSlitet(s, t.k); // det utslitna räknas som förbrukat (steg 10.11.9)
   s.ting = tingOf(s).filter(t => t.c > 1e-6);
@@ -1388,10 +1402,10 @@ export function matUtanPlats(s: State) {
 export const utanPlatsNu = (s: State) => s.utanPlats?.v ?? 0;
 export const utanForlustNu = (s: State) => s.utanPlats?.f ?? 0;
 // finns ingen ledig ruta i någon lagerplats där saken får ligga?
-// en ruta där ett träd ännu står i ett lager i skogen, eller en stubbe, rymmer inget än (roomIn). Trädet fälls ändå (rojPlatser i
-// skog.ts), så när byn frågar om lagret är fullt är rutan snart ledig: annars växte lagret in i skogen, fick fler träd och växte
+// en ruta där ett träd ännu står i ett lager i skogen, en buske eller en stubbe rymmer inget än (roomIn). Trädet fälls och busken
+// röjs ändå (rojPlatser och buskHinder i skog.ts), så när byn frågar om lagret är fullt är rutan snart ledig: annars växte lagret in i skogen, fick fler träd och växte
 // igen. Stubben grävs bara bort när den står i vägen, så den rutan är inte ledig
-const sparrad = (s: State, z: Zone, x: number, y: number, tradLedigt = false) => (!tradLedigt && z.rojs && groundOf(s).trees[key(x, y)] >= FOREST) || stubbeOn(s, x, y);
+const sparrad = (s: State, z: Zone, x: number, y: number, tradLedigt = false) => (!tradLedigt && (z.rojs && groundOf(s).trees[key(x, y)] >= FOREST || arBuske(groundOf(s), key(x, y)))) || stubbeOn(s, x, y);
 export const lagerFullt = (s: State, k: string) => {
   const all = things(s);
   return !zonesOf(s).some(z => allows(z, k) && ledigaI(s, z, all, true) > 0);
@@ -1565,10 +1579,11 @@ export function homeKind(t: Task) {
   return Object.keys(t.items).sort((a, b) => t.items![b] - t.items![a])[0] ?? carryKind(t.act);
 }
 // hur mycket en hand orkar, i kilo (steg 6.1.8 och 16.3.295): en normalstark vuxen 10 kg, barn, gamla och sjuka mindre. Hur bördan delas
-// på händerna står i utrustning.ts
+// på händerna står i utrustning.ts. handKraft = samma för en frisk vuxen med så stor styrka (den som inte är en person: världens byar, arenan)
+export const handKraft = (styrka: number) => LAGER.handBas + styrka / LAGER.handStyrka;
 export function handOrkar(s: State, p: Person) {
   const a = ageOf(p, s.now);
-  return (LAGER.handBas + stat(p, 'styrka', s.now) / LAGER.handStyrka) * (a < LAGER.barBarn ? LAGER.barBarnDel : a < LAGER.barUng ? LAGER.barUngDel : a > ALDER.gammal ? LAGER.barGammal : 1)
+  return handKraft(stat(p, 'styrka', s.now)) * (a < LAGER.barBarn ? LAGER.barBarnDel : a < LAGER.barUng ? LAGER.barUngDel : a > ALDER.gammal ? LAGER.barGammal : 1)
     * (isSick(p, s.now) ? LAGER.barSjuk : 1);
 }
 // hur mycket en person orkar med båda händerna, i kilo
@@ -1748,7 +1763,7 @@ export function haulJob(s: State, near?: number, baraMat = false) {
   // samlas första gången det frågas, så att varje fråga inte går igenom alla stackar
   let pa: Set<string> | undefined;
   const finns = (x: number, y: number, k: string) => {
-    if (!pa) { pa = new Set(); for (const q of stacksOf(s)) pa.add(`${q.x},${q.y},${q.k}`); for (const t of tingOf(s)) if (ligger(t)) pa.add(`${t.x},${t.y},${t.k}`); }
+    if (!pa) { pa = new Set(); for (const q of stacksOf(s)) pa.add(`${q.x},${q.y},${q.k}`); for (const t of tingOf(s)) if (ligger(t) && !iElden(s, t) /* krukan som står i elden bärs inte bort (steg 16.3.211) */) pa.add(`${t.x},${t.y},${t.k}`); }
     return pa.has(`${x},${y},${k}`);
   };
   let occ: Occ | undefined;
@@ -1895,3 +1910,4 @@ import { bitarPerPortion } from './redskap';
 import { ageIndex } from './tid';
 import { angAt } from './slatter';
 import { tjarFaktor } from './tjarlatt';
+import { arBuske } from './buskar'; // sist: fynd.ts lägger sina rader i buskar.ts när den läses in, och laddas annars före den

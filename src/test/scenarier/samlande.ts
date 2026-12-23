@@ -4,13 +4,13 @@ import { vidArbetet } from '../../ui/stalle';
 import { createState, step, living, W, H, inMap, takenOf, bynsMitt, getMap, T, areaOf, type State, type Person } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER } from './hjalp';
+import { SCENARIER, klockan, samlarTur, setFood, tandEld } from './hjalp';
 
 // det samlaren bär i hela saker (bördan är alltid hela saker, helaIBordan)
 const bars = (p: Person) => (p.task?.carry ?? 0) + Object.values(p.task?.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0);
 
 SCENARIER.rutsaker = {
-  text: 'Steg 9.2.53: varje ruta har ett helt antal saker, bilden visar det antalet (sakerPaMarken), och den som plockar tar en sak från en ruta som har saker, så att rutan får en mindre',
+  text: 'Steg 9.2.53: varje ruta har ett helt antal saker, bilden visar det antalet (sakerPaMarken), och den som plockar tar en sak från en ruta som har saker, så att rutan får en mindre. Tändmaterialet plockas likadant (steg 16.3.261): av den som gått ut efter det och i förbifarten bredvid bären, och räknas med',
   kor: () => {
     let hela = true, rutor = 0, medSaker = 0, plock = 0, franTom = 0, enMindre = 0;
     for (const seed of [42, 7]) {
@@ -21,12 +21,15 @@ SCENARIER.rutsaker = {
       }
       // samlarna följs i steg om två sekunder i sex timmar: varje gång bördan växer var rutan hen stod på inte tom, och den fick en mindre
       for (let i = 0; i < 6 * 1800; i++) {
-        const fore = new Map<number, { x: number; y: number; slag: 'samla' | 'grenar'; c: number; b: number }>();
+        // det som ligger på rutan för den som plockar: turens mål (tändmaterialet), annars det bilden visar, och för bärplockaren
+        // tändmaterialet och de vilda örterna (steg 16.3.262) som kan tas i förbifarten
+        const pa = (t: SIM.Task, x: number, y: number) => (SIM.turMal(t) ? 0 : SIM.sakerPaMarken(s, t.act === 'samla' ? 'samla' : 'grenar', x, y).reduce((a, q) => a + q.n, 0)) + (t.act === 'samla' ? (SIM.turMal(t) ?? SIM.tandSlag()).reduce((a, k) => a + SIM.tandPaRutan(s, k, x, y), 0) + (SIM.turMal(t) ? 0 : SIM.VILDA_ORTER.reduce((a, v) => a + SIM.ortPaRutan(s, v, x, y), 0)) : 0);
+        const fore = new Map<number, { x: number; y: number; t: SIM.Task; c: number; b: number }>();
         for (const p of living(s)) {
           const t = p.task;
-          if (!t || t.phase !== 'do' || t.hopp || t.sok || t.tandmat || (t.act !== 'samla' && t.act !== 'ved')) continue;
-          const x = Math.floor(t.tx), y = Math.floor(t.ty), slag = t.act === 'samla' ? 'samla' : 'grenar';
-          fore.set(p.id, { x, y, slag, c: SIM.sakerPaMarken(s, slag, x, y).reduce((a, q) => a + q.n, 0), b: bars(p) });
+          if (!t || t.phase !== 'do' || t.hopp || t.sok || (t.act !== 'samla' && t.act !== 'ved')) continue;
+          const x = Math.floor(t.tx), y = Math.floor(t.ty);
+          fore.set(p.id, { x, y, t, c: pa(t, x, y), b: bars(p) });
         }
         const dag = Math.floor(s.now / SIM.DAY);
         step(s, 2);
@@ -35,7 +38,7 @@ SCENARIER.rutsaker = {
           if (!f || !p.task || bars(p) <= f.b) continue;
           plock++;
           if (f.c <= 0) franTom++;
-          if (Math.floor(s.now / SIM.DAY) === dag && SIM.sakerPaMarken(s, f.slag, f.x, f.y).reduce((a, q) => a + q.n, 0) < f.c) enMindre++;
+          if (Math.floor(s.now / SIM.DAY) === dag && pa(f.t, f.x, f.y) < f.c) enMindre++;
         }
       }
     }
@@ -140,6 +143,7 @@ SCENARIER.horsagatom = {
 // Orsaken till klungan: inom synvidden valde var och en sin sträcka (strackaFran) bara efter avståndet, utan att se vart de andra
 // gick, så alla fem gick samma väg och stod på samma ruta, buske för buske; bara nästa mål längre bort (nastaMal) räknade de andra
 SCENARIER.samlarklunga = {
+  lang: true,
   text: 'Samlare i klunga (steg 12.1.33, strackaFran i steg.ts och bilden i ui/manniskor.ts): fem samlare som börjar på samma ruta vid en strand med bärbuskar sprider sig, i stället för att stå på samma ruta, och ingen står kvar på en tom ruta; den som står på samma ruta som en annan ritas bredvid',
   kor: () => {
     let samSek = 0, delad = 0, tomStill = 0, langstTom = 0, fall = 0;
@@ -147,7 +151,7 @@ SCENARIER.samlarklunga = {
     // synhåll går alla dit. Här har en full ruta en hel sak, så att det finns rutor att sprida sig mellan
     const LAG = ['bar', 'rotter'] as const, saker0 = LAG.map(j => SIM.FYND[j].saker);
     for (const j of LAG) SIM.FYND[j].saker = 1;
-    try { for (const seed of [42, 7, 3]) {
+    try { for (const seed of [42, 7, 3, 1, 2, 4, 5, 6, 8, 9, 10, 11, 12]) { // många stränder: på tre blev det bara ett par minuters plockande, och en enda klunga avgjorde
       const s = createState(seed, START), tiles = getMap(s.seed).tiles, m = bynsMitt(s);
       for (let k = 0; k < 24 * 60 && Math.floor(SIM.hourOf(s.now)) !== 9; k++) step(s, 60); // på förmiddagen
       // stranden närmast byn med flest bär och rötter inom tre rutor (det samlaren ser och plockar)
@@ -193,5 +197,108 @@ SCENARIER.samlarklunga = {
       [`ingen står kvar på en tom ruta (${tomStill} sekunder längre än 3 s, som längst ${langstTom} s)`, tomStill < samSek * 0.01],
       ['den som står på samma ruta som en annan ritas bredvid', !!a && !!b && (a.x !== b.x || a.y !== b.y) && /vidArbetet\([^)]*samRuta\)/.test(kod)],
     ];
+  },
+};
+
+SCENARIER.samlarfynd = {
+  lang: true,
+  text: 'Steg 16.3.262: örterna, fröna och äggen räknas per plock. Två samlare med lika många plock hittar i snitt lika många frön, fast den ena har gått dubbelt så långt. Den som hämtar rölleka plockar den som saker på rutan, en i taget, och kommer hem med hela knippen. Den som samlar bär och rötter tar röllekan på rutan i förbifarten, och äggen på våren hittas när hen plockar, aldrig medan hen går',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const by = (alder: number) => { const s = createState(4, START); s.kal = SIM.nyKalender(s.now, alder); klockan(s, 9); setFood(s, 400); tandEld(s); for (const k of SIM.tandSlag()) SIM.setAmount(s, k, 400); SIM.touch(s); return s; };
+    const vuxen = (s: State) => living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    // fröna: hen går till samma rika ruta från två ställen, det ena dubbelt så långt bort, och gör lika många plock där
+    const s = by(2), N = 6, PROV = 60;
+    for (const q of living(s)) q.tek = { ...q.tek, odling: 1 };
+    for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
+    SIM.touch(s);
+    const at = SIM.vildFronPlats(s), p0 = vuxen(s), m = getMap(s.seed), vag = (r: number) => { // ett ställe r rutor bort med land hela den raka vägen dit
+      for (let v = 0; at && v < 64; v++) {
+        const pa = (d: number) => ({ x: Math.floor(at.x + Math.cos(v / 64 * 6.283) * d) + 0.5, y: Math.floor(at.y + Math.sin(v / 64 * 6.283) * d) + 0.5 });
+        let fri = true;
+        for (let d = 1; d <= r && fri; d++) { const q = pa(d), x = Math.floor(q.x), y = Math.floor(q.y); fri = inMap(x, y) && m.tiles[y * W + x] !== T.Vatten && !SIM.blocked(s, q.x, q.y); }
+        if (fri) return pa(r);
+      }
+      return undefined;
+    };
+    const prov = (fran: { x: number; y: number } | undefined) => {
+      let fron = 0, gang = 0, plock = 0;
+      for (let n = 0; fran && n < PROV; n++) {
+        const b = SIM.cloneState(s), p = living(b).find(q => q.id === p0.id)!;
+        for (const q of living(b)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: b.now + 5 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+        Object.assign(p, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, x: fran.x, y: fran.y });
+        p.rngs = { ...p.rngs, arbete: Math.imul(n * 2 + (fran === lang ? 1 : 0) + 1, 0x9e3779b1) | 0 }; // en egen slump i varje prov
+        const t = p.task = { act: 'samla', phase: 'do', hopp: true, fron: true, tx: at!.x, ty: at!.y, until: b.now + 90 * SIM.MIN, carry: 0, why: 'Provet', dark: false } as SIM.Task;
+        const st = (k: string) => (b.stat?.[k] ?? 0) as number, pl = st('runda_plock_fron'), g = st('runda_gang_fron');
+        for (let i = 0; i < 300 && p.task === t && st('runda_plock_fron') - pl < N * SIM.RUNDA.plock - 1e-6; i++) step(b, 1);
+        for (const k of SIM.vildaFro()) fron += t.items?.[k] ?? 0;
+        plock += (st('runda_plock_fron') - pl) / SIM.RUNDA.plock; gang += st('runda_gang_fron') - g;
+      }
+      return { fron: fron / PROV, gang: gang / PROV, plock: plock / PROV };
+    };
+    const kort = vag(9), lang = vag(18), a = prov(kort), b = prov(lang);
+    ut.push([`den ena har gått dubbelt så långt (${a.gang.toFixed(1)} mot ${b.gang.toFixed(1)} sekunder) och plockat lika mycket (${a.plock.toFixed(1)} mot ${b.plock.toFixed(1)} plock)`, a.gang > 0 && b.gang > a.gang * 1.8 && Math.abs(a.plock - b.plock) < a.plock * 0.05 && a.plock >= N - 0.01]);
+    ut.push([`de hittar i snitt lika många frön (${a.fron.toFixed(2)} mot ${b.fron.toFixed(2)}, ${(a.fron / a.plock).toFixed(2)} mot ${(b.fron / b.plock).toFixed(2)} per plock)`, a.fron > 0.5 && Math.abs(a.fron / a.plock - b.fron / b.plock) < a.fron / a.plock * 0.2]);
+    // röllekan: saker på rutan, en per plock, och hela knippen hem
+    const r = by(2), rp = vuxen(r), rolleka = SIM.VILDA_ORTER.find(v => v.k === 'rolleka')!, ra = SIM.malStalle(r, rp, { act: 'samla', hamtar: 'rolleka' }, 60);
+    const h = ra && samlarTur(r, rp.id, { hamtar: 'rolleka' }, 1800, ra), hn = h?.med.rolleka ?? 0;
+    ut.push([`den som hämtar rölleka kommer hem med hela knippen och inget annat (${JSON.stringify(h?.med)})`, hn >= 2 && Number.isInteger(hn) && Object.keys(h!.med).filter(k => h!.med[k] > 0).length === 1]);
+    ut.push([`varje knippe kommer efter ett plock (${h?.plock.toFixed(1)} sekunders plockande), inget under gången (${h?.underGang} på ${h?.gang.toFixed(0)} sekunder)`, !!h && Math.abs(h.plock - hn * SIM.RUNDA.plock) < SIM.RUNDA.plock && h.gang > 0 && h.underGang === 0]);
+    // i förbifarten: den som samlar bär och rötter på en ruta där röllekan står
+    let bade: { x: number; y: number } | undefined;
+    for (let y = 0; y < H && !bade; y++) for (let x = 0; x < W && !bade; x++) if (SIM.ortPaRutan(r, rolleka, x, y) > 0 && SIM.sakerPaMarken(r, 'samla', x, y).some(q => q.n > 0 && q.k !== 'honung')) bade = { x: x + 0.5, y: y + 0.5 };
+    const f = bade && samlarTur(r, rp.id, {}, 60, bade);
+    ut.push([`den som samlar bär och rötter tar röllekan på rutan i förbifarten, också den med ett plock (${JSON.stringify(f?.med)}, ${f?.underGang} under gången)`, !!f && (f.med.rolleka ?? 0) >= 1 && f.underGang === 0]);
+    // äggen: några på många turer, efter antalet plock, och inget medan hen går
+    const v = by(1), vp = vuxen(v), sum = { agg: 0, plock: 0, gang: 0, underGang: 0 };
+    for (let n = 0; n < 40; n++) {
+      vp.rngs = { ...vp.rngs, arbete: Math.imul(n + 1, 0x9e3779b1) | 0 };
+      const g = samlarTur(v, vp.id, {}, 300);
+      sum.agg += g.med.agg ?? 0; sum.plock += g.plock / SIM.RUNDA.plock; sum.gang += g.gang; sum.underGang += g.underGang;
+    }
+    const vant = sum.plock * SIM.FAGEL.agg;
+    ut.push([`äggen hittas per plock: ${sum.agg} hela ägg på ${sum.plock.toFixed(0)} plock (väntat ${vant.toFixed(1)}), och ${sum.underGang} saker under ${sum.gang.toFixed(0)} sekunders gång`, sum.agg > 0 && Number.isInteger(sum.agg) && sum.agg < vant * 2.5 && sum.agg > vant / 2.5 && sum.gang > 0 && sum.underGang === 0]);
+    return ut;
+  },
+};
+
+SCENARIER.frotur = {
+  lang: true,
+  text: 'Steg 16.3.262: när utsädet fattas går någon en egen tur efter vilda frön, också på våren när de växer glest. Byn väljer själv, ingen tur sätts. Den som går kommer hem med frön av en sort som fattas. När den första har tömt sin ruta går nästa till en annan ruta och kommer också hem med frön',
+  kor: () => {
+    const ut: [string, boolean][] = [], vilda = SIM.vildaFro(), hela = (t: SIM.Task, k: string) => Math.floor((t.items?.[k] ?? 0) + 1e-9);
+    type Tur = { p: Person; t: SIM.Task; at: { x: number; y: number }; fattas: string[]; fr: number; hem: number };
+    // byn lever tills någon annan än inte har gått en egen tur efter frön och lagt dem i förrådet (hen kan plocka annat på vägen hem), högst tim timmar
+    const nastaTur = (s: State, tim: number, inte?: Person): Tur | undefined => {
+      let r: Tur | undefined, klar = 0;
+      const fore = new Map(vilda.map(k => [k, SIM.amountOf(s, k)]));
+      for (let i = 0; i < tim * 360; i++) {
+        step(s, 10);
+        const p = r?.p ?? living(s).find(q => q !== inte && q.task?.fron), t = p?.task;
+        if (!r && p && t) r = { p, t, at: { x: t.tx, y: t.ty }, fattas: vilda.filter(k => SIM.utsade(s, k) > SIM.amountOf(s, k)), fr: 0, hem: 0 };
+        for (const k of vilda) { const n = SIM.amountOf(s, k); if (r?.fattas.includes(k)) r.hem += Math.max(0, n - fore.get(k)!); fore.set(k, n); }
+        if (r && t === r.t) r.fr = Math.max(r.fr, r.fattas.reduce((a, k) => a + hela(t, k), 0));
+        else if (r && (r.hem >= r.fr || ++klar > 6 * 360)) return r;
+      }
+      return r;
+    };
+    for (const seed of [4, 5, 7]) {
+      const s = createState(seed, START), tomt = () => { for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0); SIM.touch(s); };
+      s.kal = SIM.nyKalender(s.now, 1); klockan(s, 7); setFood(s, 400); tandEld(s); // våren, och mat, ved, flinta och sten i förrådet
+      for (const k of [...SIM.tandSlag(), 'ved', 'flinta', 'sten']) SIM.setAmount(s, k, 400);
+      for (const q of living(s)) if (SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen) q.tek = { ...q.tek, odling: 1 };
+      tomt();
+      const a = nastaTur(s, 10);
+      ut.push([`by ${seed}: allt utsäde fattas (${a?.fattas.join()}), och ${a?.p.name} väljer själv en egen tur efter vilda frön på våren`, !!a && SIM.ageIndex(s) === 1 && a.fattas.length > 0]);
+      if (!a) continue;
+      ut.push([`by ${seed}: hen kommer hem med ${a.fr} frön av sorten som fattas (${a.hem} in i förrådet)`, a.fr >= 3 && a.hem >= a.fr]);
+      // utsädet fattas igen, och den första sover: en annan får gå. Rutan den första gick till är tömd
+      tomt(); a.p.task = { act: 'sova', phase: 'do', tx: a.p.x, ty: a.p.y, until: s.now + 48 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+      const vaxer = SIM.vildaFronVaxer(s, a.at.x, a.at.y), nu = SIM.vildFronPlats(s);
+      ut.push([`by ${seed}: rutan är tömd, och byn vet genast en annan ruta där det växer`, !vaxer && !!nu && (nu.x !== a.at.x || nu.y !== a.at.y) && SIM.vildaFronVaxer(s, nu.x, nu.y)]);
+      const b = nastaTur(s, 48, a.p);
+      ut.push([`by ${seed}: ${b?.p.name} går efter den första till en annan ruta och kommer hem med ${b?.fr} frön av sorten som fattas (${b?.hem} in i förrådet)`, !!b && (b.at.x !== a.at.x || b.at.y !== a.at.y) && b.fr > 0 && b.hem >= b.fr]);
+    }
+    return ut;
   },
 };

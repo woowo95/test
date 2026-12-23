@@ -404,7 +404,7 @@ SCENARIER.liv = {
   lang: true,
   text: 'Födsel och åldrande: ett par får ett barn med rätt mor och far, barnets far är den hon blev gravid med, en mor som dör i barnsäng gör inget mer, och styrkan växer upp i åren och avtar på äldre dagar (att trängsel leder till flytt prövas i utflyttning)',
   // varje mor dör i barnsäng (annars några procent, FORLOPP i forlossning.ts), och paret blir gravida inom någon timme i stället för inom ett par dygn
-  env: { BALANS: 'forlossning.morRisk=10000,steg.chans=30' },
+  env: { BALANS: 'forlossning.morRisk=10000,forlossning.barnRisk=0,steg.chans=30' },
   kor: () => {
     // födseln prövas: dör modern av något annat innan barnet fötts (en olycka på jakten), prövas nästa by
     const prova = (fro: number) => {
@@ -515,7 +515,7 @@ SCENARIER.flyttskal = {
     for (let i = 0; i < 500 && !t.s.stat?.utvandrade; i++) { regulate(t.s, 3600); t.s.now += HOUR; }
     const gick = t.s.people.find(q => q.left !== undefined && q.flyttSkal), rad2 = t.s.hist!.kronika.find(k => k[2] === 'k_flytt')?.[1] ?? '';
     const st = ny(); st.s.styre = { historia: [], ledare: st.arg.id } as never; SIM.flyttaUt(st.s, st.arg); SIM.slutarStyre(st.s, 'lämnade byn');
-    const slut = st.s.hist!.kronika.find(k => k[2] === 'ledare')?.[1] ?? '';
+    const slut = st.s.hist!.kronika.find(k => k[2] === 'k_ledareFlyttade')?.[1] ?? '';
     return [
       [`den som mår sämst går oftare (${vArg.toFixed(2)} mot ${v0.toFixed(2)})`, vArg > v0],
       [`den med vänner och barn i byn går mer sällan (${vBand.toFixed(2)})`, vBand < v0 * 0.6],
@@ -898,7 +898,7 @@ SCENARIER.forlatelse = {
       SIM.forlatSvar(x.t, x.p, x.q, a);
       if (!x.p.angr) { jaX = x; op2 = getRel(x.t, x.p, x.q).op; v2 = x.w.intryck?.find(e => e.om === x.p.id)?.v ?? 0; silverQ = SIM.ownsAmount(x.t, x.q, 'silver'); }
     }
-    const kron = jaX?.t.hist?.kronika?.some(r => /förlät/.test(r[1])) ?? false;
+    const kron = jaX?.t.hist?.kronika?.some(r => r[2] === 'k_forlat') ?? false;
     const plogg = jaX?.p.hand?.some(r => /förlåten/.test(r[2])) ?? false;
     // ett nej
     let nejX: ReturnType<typeof by> | undefined, silverNej = -1;
@@ -2358,7 +2358,7 @@ SCENARIER.berattelser = {
     const stannar = p.binamn?.k === 'flitig';
     // varianterna: minst två utan villkor i varje mall (steg 15.1.72), båda formerna i varje namn, och samma nyckel ger samma text
     const mallar = Object.values(SIM.BERATTELSER).every(v => tvaVarianter(v));
-    const namn = Object.values(SIM.BINAMN).every(b => b.namn.length >= 3 && b.namn.every(([m, k]) => m && k));
+    const namn = Object.values(SIM.BINAMN).every(b => b.namn.length >= 4 && b.namn.every(([m, k]) => m && k));
     const f = { namn: 'Ask', binamn: 'Tjuven', helt: 'Ask Tjuven', hen: 'han', skal: 'stal en yxa' };
     const lika = SIM.berattelse(t, 'oknamn', 7, f) === SIM.berattelse(t, 'oknamn', 7, f);
     const olika = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => SIM.berattelse(t, 'oknamn', i, f))).size;
@@ -2396,7 +2396,7 @@ SCENARIER.berattelser = {
 };
 
 SCENARIER.beskrivning = {
-  text: 'Steg 3.9.2: överst i Presentation står 2–4 meningar om vem personen är: egenskaperna som sticker ut och åldern, namnet byn gav, yrket och ryktet, partnern, vännen och ovännen, smaken och det starkaste minnet. Texten ur mallarna i BERATTELSER står kvar tills något i den ändras',
+  text: 'Steg 3.9.2: överst i Presentation står 2–4 meningar om vem personen är: egenskaperna som sticker ut och åldern, namnet byn gav, yrket och ryktet, partnern, vännen och ovännen, smaken och det starkaste minnet. Texten ur mallarna i BERATTELSER står kvar tills något i den ändras. Steg 16.3.286: ordet seg används inte, varken för egenskaperna (DRAG) eller för vad ett minne gjorde med hen (BLEV)',
   kor: () => {
     const t = createState(11, START);
     klockan(t, 12);
@@ -2414,6 +2414,11 @@ SCENARIER.beskrivning = {
     // alla i en by: ingen tom plats, ingen mall kvar, 2–4 meningar
     const alla = living(t).map(x => SIM.beskrivning(t, x));
     const hela = alla.every(x => !/[{}]|undefined|  | \.|^\s*$/.test(x) && meningar(x) >= 2 && meningar(x) <= 5);
+    // seg kan också betyda långsam (steg 16.3.286): inget ord för egenskaperna börjar på seg, och den som blev uthålligare av ett minne får det sagt så
+    const sega = [...Object.values(SIM.DRAG), ...Object.values(SIM.BLEV)].flat().filter(x => /(^|\s)seg/i.test(x));
+    const minnet = SIM.BESK_DELAR.find(d => d.id === 'minne')!, vis: SIM.Person = { ...o, upp: [{ k: 'frys', a: 12, e: { uthallighet: 2 }, t: t.now }] };
+    const minnen = Array.from({ length: 60 }, (_, n) => minnet.text({ s: t, p: vis, f: { hen: 'han', honom: 'honom', hans: 'hans' }, nyck: i => n * 8 + i, borjan: new Set() }));
+    const blev = minnen.find(x => /Efter det blev han /.test(x));
     // eftermälet (steg 6.7.4): den döda beskrivs i dåtid, med döden först och utan det som bara passar en levande
     SIM.die(t, p, 'sjukdom'); t.now += 2 * HOUR;
     const dod = SIM.beskrivning(t, p);
@@ -2423,6 +2428,8 @@ SCENARIER.beskrivning = {
       ['texten står kvar när tiden går', b1 === b2],
       [`namnet byn gav står med (${b3})`, b3.includes('Björnen')],
       [`alla i byn får en hel text (${alla[0]})`, hela],
+      [`inget ord i DRAG eller BLEV börjar på seg${sega.length ? ` (${sega.join(', ')})` : ''}`, !sega.length],
+      [`minnet säger att hen blev uthålligare (${blev ?? 'ingen text'})`, !!blev?.includes('Efter det blev han uthålligare.') && !minnen.some(x => /\bseg/i.test(x))],
       [`den döda beskrivs i dåtid, döden först (${dod})`, /^[^.]*dog\b[^.]*av sjukdom/.test(dod) && /\bvar\b/.test(dod) && !/\b(är|möter|gillar|tycker om)\b/.test(dod) && !/[{}]|undefined/.test(dod) && meningar(dod) >= 3],
     ];
   },
@@ -2583,6 +2590,7 @@ SCENARIER.merliv = {
     // föräldralös
     const fl = ny('m', 25), fm = ny('k', 60), ff = ny('m', 60);
     fl.mother = fm.id; fl.father = ff.id; fm.died = fl.born + 5 * DAY; ff.died = fl.born + 8 * DAY;
+    const fs = ny('k', 27); fs.mother = fm.id; fs.father = ff.id; // en syster lever, så att han inte är den sista i sin ätt (steg 16.3.284, scenariot beskmer)
     const bfl = besk(fl);
     // bäst i byn och lärare
     const ja = ny('k', 35); ja.skill.jakt = 14;
@@ -2621,6 +2629,77 @@ SCENARIER.merliv = {
       [`räknarna fylls i en vanlig by efter 8 dygn (${liv} personer har något i p.liv)`, liv >= 1],
       [`alla får en hel text (${alla.length})`, alla.every(hel)],
       ['minst två varianter i varje ny mall', nya.every(m => tvaVarianter((SIM.BERATTELSER as Record<string, unknown[]>)[m]))],
+    ];
+  },
+};
+
+SCENARIER.beskmer = {
+  text: 'Steg 16.3.284: beskrivningen säger vad hen helst gör på fritiden (ur vanornas timmar), om hen pratar mer eller mindre än byns andra vuxna (samtalen i relationerna, per dygn i byn), det finaste plagget hen bär och dess kvalitet, och att hen är den sista i sin ätt. Den som inte har något av det får ingen av meningarna',
+  kor: () => {
+    const t = createState(13, START);
+    klockan(t, 12); t.now += 10 * DAY;
+    const hel = (x: string) => !/[{}]|undefined|NaN|  | \.|^\s*$/.test(x) && /[.!]$/.test(x);
+    const ny = (sex: 'm' | 'k', a: number) => { const p = nyInvanare(t, sex, a); for (const k of SIM.STATS) p.pot[k] = 10; for (const k of SIM.SKILLS) p.skill[k] = 0; return p; };
+    // beskrivningen personen får, och delarna den är gjord av
+    const las = (p: Person) => {
+      const delar: string[] = []; SIM.lyssnaPaTexter(m => { if (m.startsWith('del:')) delar.push(m.slice(4)); });
+      try { return { text: SIM.beskrivning(t, p), delar }; } finally { SIM.lyssnaPaTexter(undefined); }
+    };
+    const NYA = /helst|prat|tyst|vargskinn|kaninskinn|arbete|mästerverk|ätt|släkt|i livet/;
+    // sex vuxna som pratat lika mycket med varandra på tio dygn, och en som pratat mer och en som pratat mindre
+    const [vanlig, prat, tyst, fin, strand, d] = [ny('m', 30), ny('k', 30), ny('m', 31), ny('k', 32), ny('m', 33), ny('k', 34)];
+    const sexan = [vanlig, prat, tyst, fin, strand, d], samtal = (a: Person, n: number) => { for (const q of sexan) if (q !== a) getRel(t, a, q).talks = n; };
+    for (const a of sexan) samtal(a, 40);
+    samtal(tyst, 5); samtal(prat, 100); getRel(t, prat, tyst).talks = 5;
+    for (const q of living(t)) if (!sexan.includes(q)) q.left = t.now; // grundarna har flyttat, så att de sex jämförs med varandra
+    // vanorna: många timmar vid stranden, mer sömn och arbete (som inte är fritid), och en vanlig som bara arbetat och sovit
+    for (const [a, h] of [['strand', 12], ['promenad', 4], ['ved', 40], ['sova', 60]] as const) SIM.addHabit(strand, a, 1, h);
+    for (const [a, h] of [['ved', 40], ['sova', 60]] as const) SIM.addHabit(vanlig, a, 1, h);
+    // plaggen: ett fint av vargskinn och ett vanligt av kaninskinn hos den ena, och bara vanliga hos den vanlige
+    const plagg = (p: Person, k: string, q: number) => { const x = SIM.addTool(t, k, p); x.bar = p.id; x.q = q; x.av = p.id; return x; };
+    plagg(fin, 'byxor_kaninskinn', SIM.NORMAL); const rock = plagg(fin, 'rock_vargskinn', SIM.FIN); plagg(vanlig, 'rock_kaninskinn', SIM.NORMAL);
+    const bv = las(vanlig), bp = las(prat), bt = las(tyst), bs = las(strand), bf = las(fin);
+    rock.q = SIM.MASTERVERK; const bm = las(fin); rock.q = SIM.NORMAL; const bn = las(fin); rock.q = SIM.FIN;
+    // den tyste som gillar att prata och den tystlåtna som pratar mycket sägs inte emot sig själva
+    prat.pot.karisma = 3; const bk = las(prat); prat.pot.karisma = 10;
+    // den som nyss flyttat in har få samtal men är inte tyst för det: samtalen räknas per dygn i byn
+    ny('k', 0); const inflytt = ny('m', 30); for (const q of sexan) getRel(t, inflytt, q).talks = 4;
+    const bi = las(inflytt);
+    // ätten: föräldrarna, brodern och barnet är döda
+    const [mor, far, bror, sist, son] = [ny('k', 70), ny('m', 70), ny('m', 40), ny('k', 45), ny('m', 20)];
+    for (const c of [bror, sist]) { c.mother = mor.id; c.father = far.id; } son.mother = sist.id;
+    for (const q of [mor, far, bror]) q.died = t.now - 2 * DAY;
+    const medSon = las(sist); son.died = t.now - DAY;
+    const ensam = las(sist);
+    const barnbarn = ny('m', 1); barnbarn.father = son.id; const medBarnbarn = las(sist);
+    const har = (x: { delar: string[] }, d: string) => x.delar.includes(d), familj = /ätt|föräldrar, syskon eller barn/;
+    // kusinen: farfar, farmor, far och farbror är döda, och bara farbroderns dotter lever. Hennes mor är ingift och hör till en annan ätt
+    const [farfar, farmor, far2, farbror, ingift, kusin, brorson] = [ny('m', 80), ny('k', 80), ny('m', 60), ny('m', 58), ny('k', 50), ny('k', 25), ny('m', 28)];
+    for (const c of [far2, farbror]) { c.father = farfar.id; c.mother = farmor.id; } kusin.father = farbror.id; kusin.mother = ingift.id; brorson.father = far2.id;
+    [farfar, farmor, farbror, far2].forEach((q, i) => { q.died = t.now - (9 - i) * DAY; });
+    // alla meningar mallen kan ge personen, så att varje variant prövas och inte bara den som valdes
+    const slut = /den sista|som lever|Ingen annan/, attMall = (p: Person) => { const ut = new Set<string>(); for (let i = 0; i < 40; i++) { t.seed = 13 + i; ut.add(las(p).text); } t.seed = 13; return [...ut].join(' | '); };
+    const medKusin = las(brorson), kusinAlla = attMall(brorson); kusin.died = t.now - DAY / 2;
+    const utanKusin = attMall(brorson); farfar.mother = 99999; const glomd = attMall(brorson); farfar.mother = undefined;
+    return [
+      [`den som sitter mest vid stranden (${bs.text})`, har(bs, 'vanor') && /sitta vid stranden/.test(bs.text)],
+      [`den pratsamma (${bp.text})`, har(bp, 'vanor') && /pratar mer/.test(bp.text)],
+      [`den tyste (${bt.text})`, har(bt, 'vanor') && /pratar mindre/.test(bt.text)],
+      [`den tystlåtna som ändå pratar mycket (${bk.text})`, har(bk, 'vanor') && /tystlåten/.test(bk.text) && !/pratsam/.test(bk.text)],
+      [`den som nyss flyttat in är inte tyst av det (${bi.text})`, !har(bi, 'vanor')],
+      [`det finaste plagget och dess kvalitet, inte det vanliga (${bf.text})`, har(bf, 'klader') && /en rock av vargskinn/.test(bf.text) && /ett fint arbete/.test(bf.text) && !/kaninskinn/.test(bf.text)],
+      [`... och ett mästerverk (${bm.text})`, har(bm, 'klader') && /ett mästerverk/.test(bm.text)],
+      ['med bara vanliga plagg sägs inget om kläderna', !har(bn, 'klader') && !/vargskinn/.test(bn.text)],
+      [`den sista i sin ätt (${ensam.text})`, har(ensam, 'familj') && familj.test(ensam.text)],
+      ['... men inte medan sonen lever', !familj.test(medSon.text)],
+      [`... och med ett barnbarn sägs inte att ätten är slut (${medBarnbarn.text})`, familj.test(medBarnbarn.text) && !/den sista|som lever|Ingen annan/.test(medBarnbarn.text)],
+      [`... och med en kusin i livet genom döda sägs inte heller det (${medKusin.text})`, har(medKusin, 'familj') && familj.test(kusinAlla) && !slut.test(kusinAlla)],
+      ['... men när kusinen är död är han den sista i sin ätt, fast hennes ingifta mor lever', slut.test(utanKusin)],
+      ['... och är en förfader glömd sägs inte att ätten är slut', familj.test(glomd) && !slut.test(glomd)],
+      [`den som dog sist nämns (${utanKusin})`, new RegExp(`Sedan hans far ${far2.name} dog`).test(utanKusin)],
+      [`den som inte har något av det får ingen av meningarna (${bv.text})`, !NYA.test(bv.text) && !['vanor', 'klader', 'familj'].some(d => har(bv, d))],
+      ['alla får en hel text', [bv, bp, bt, bs, bf, bm, bn, bk, bi, medSon, ensam, medBarnbarn].every(x => hel(x.text))],
+      ['minst två varianter i varje ny mall', ['besk_vanor', 'besk_klader', 'besk_sistIAtt'].every(m => tvaVarianter((SIM.BERATTELSER as Record<string, unknown[]>)[m]))],
     ];
   },
 };
@@ -2730,7 +2809,7 @@ SCENARIER.masterverk = {
 
 SCENARIER.amnen = {
   lang: true,
-  text: 'Steg 3.9.5: ett samtal handlar om det som delades i det (en motgång som kommer, en farlig plats, ett rykte, en teknik, en plats, det man längtar efter), annars om något som passar läget (en död nyss, vädret, maten, arbetet, barnen). Ämnet sparas hos båda, personrutan berättar om det senaste samtalet (mallarna p_* i BERATTELSER), och ämnets symbol står i pratbubblan',
+  text: 'Steg 3.9.5: ett samtal handlar om det som delades i det (en motgång som kommer, en farlig plats, ett rykte, en teknik, en plats, det man längtar efter), annars om något som passar läget (en död nyss, vädret, maten, arbetet, barnen), lottat efter ämnets prioritet (steg 16.3.281). Ämnet sparas hos båda, personrutan berättar om det senaste samtalet (mallarna p_* i BERATTELSER), och ämnets symbol står i pratbubblan',
   kor: () => {
     const hel = (x: string) => !/[{}]|undefined|  | \.|^\s*$/.test(x) && /[.!"]$/.test(x);
     // ett gräl handlar om grälet, och det som delas blir ämnet
@@ -2751,16 +2830,29 @@ SCENARIER.amnen = {
       for (let m = 0; m < 20; m++) { u.now += SIM.MIN; SIM.samtalBorjar(); SIM.samtalAmne(u, c, d, 'småprat'); if (c.prat) sett.add(c.prat.k); }
       return [amne, [...sett].join(' ')] as const;
     });
+    // lotten väger efter ämnets prio (steg 16.3.281): två som nyss slogs mot rövare, är hungriga och har dåligt väder pratar
+    // mest om striden, men ibland om vädret
+    const w = createState(5, START), SAMTAL = 400, daligt = (t: number) => { const v = SIM.vaderNu(w, t); return v.sno || v.lage === 'regn'; };
+    // (vädret kommer ur byns frö: gå fram till första gången det regnar eller snöar under alla samtalen)
+    for (let n = 0; n < 2000 && !Array.from({ length: SAMTAL / 5 + 1 }, (_, m) => w.now + m * 5 * SIM.MIN).every(daligt); n++) w.now += SIM.HOUR;
+    const ruskigt = daligt(w.now);
+    const [e, g] = living(w).filter(x => SIM.ageOf(x, w.now) >= SIM.ALDER.vuxen);
+    for (const x of [e, g]) { x.hunger = SIM.KROPP.hungrig; x.thoughts = []; SIM.tanke(x, 'slogsRovare', w.now, { v: -0.1, tid: SIM.DAY }); }
+    const lott = new Map<string, number>(), w0 = w.now;
+    for (let m = 0; m < SAMTAL; m++) { w.now = w0 + m * SIM.MIN; SIM.samtalBorjar(); const k = SIM.samtalAmne(w, e, g, 'småprat').k; lott.set(k, (lott.get(k) ?? 0) + 1); }
+    const lottText = [...lott].sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ');
     // den som tröstar står som den som tröstar också i den tröstades personruta (kodgenomgången 3.10.25)
     SIM.samtalBorjar(); SIM.samtalAmne(t, a, b, 'tröst');
     const trostA = SIM.pratText(t, a), trostB = SIM.pratText(t, b);
-    // i en by som lever: vad samtalen handlade om under fyra dygn
-    const v = createState(3, START), sett = new Map<string, string>(), ikoner = new Set<string>();
+    // i byar som lever: vad samtalen handlade om under ett dygn i fyra byar, alltid samma fyra. Byarna har mat och elden brinner
+    const sett = new Map<string, string>(), ikoner = new Set<string>();
     let n = 0; // (vartannat anrop om fem minuter: klockan kan ligga en bit av ett slag efter, steg 10.2.14)
-    kor(v, 4 * 24, x => { if (n++ % 2 === 0) for (const p of living(x)) if (p.prat && x.now - p.prat.t < 60 * 1000 * 5) { sett.set(p.prat.k, SIM.pratText(x, p)); if (p.prat.i) ikoner.add(p.prat.i); } });
+    for (const fro of [3, 4, 5, 6]) { const v = createState(fro, START); klockan(v, 8); setFood(v, 400); tandEld(v); kor(v, 24, x => { if (n++ % 2 === 0) for (const p of living(x)) if (p.prat && x.now - p.prat.t < 60 * 1000 * 5) { sett.set(p.prat.k, SIM.pratText(x, p)); if (p.prat.i) ikoner.add(p.prat.i); } }); }
     const texter = [...sett.values()];
     return [
       ...nyss.map(([amne, k]) => [`${amne === 'tro' ? 'den som nyss sett en syn' : amne === 'strid' ? 'den som skäms över byns baner' : 'den som förlorat sitt ämbete'} pratar om ${amne} (${k})`, k.split(' ').includes(amne)] as [string, boolean]),
+      [`de som nyss slogs mot rövare pratar om striden i mer än hälften av ${SAMTAL} samtal (${lottText})`, (lott.get('strid') ?? 0) > SAMTAL / 2],
+      ['... och ibland om vädret, som är dåligt hela tiden, maten och vardagen', ruskigt && ['vader', 'mat', 'vardag'].every(k => (lott.get(k) ?? 0) > 0)],
       [`ett gräl handlar om grälet, hos båda (${text})`, gral === 'gral' && gralB === 'gral'],
       [`det som delades med högst prio blir ämnet (ett rykte före en plats)`, delat === 'rykte' && text.includes('Ask') && hel(text)],
       [`den som tröstade är densamma i bådas personruta (${trostA} / ${trostB})`, trostA === trostB && trostA.indexOf(a.name) < trostA.indexOf(b.name) && trostA.indexOf(a.name) >= 0],
@@ -3692,7 +3784,7 @@ SCENARIER.fulspel = {
     getRel(x!.t, mot, x!.l).op = 60;
     SIM.beratta(x!.t, x!.a, mot, e!, getRel(x!.t, x!.a, mot));
     const logn = !!SIM.intryckOm(mot, x!.a.id, 'logn'), frak = x!.t.styre?.frak;
-    const kron = x!.t.hist?.kronika?.some(r => r[1] === `${x!.a.name} spred lögner om ${x!.l.name} och blev avslöjad.`) ?? false;
+    const kron = x!.t.hist?.kronika?.some(r => r[2] === 'k_fulspel' && r[1].includes(x!.a.name) && r[1].includes(x!.l.name)) ?? false;
     const not = (x!.t.notiser?.lista ?? []).some(n => n.rader.some(r => /spred lögner om/.test(r)));
     // den som ertappar är inte lojal: fraktionen står kvar
     const z = forstaLogn(800);

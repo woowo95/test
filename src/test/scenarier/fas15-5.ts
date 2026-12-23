@@ -120,7 +120,7 @@ SCENARIER.handelrad = {
 SCENARIER.kronikaar = {
   text: 'Steg 15.1.49: året står en gång i krönikan: raderna om tron, gudarna och motgångarna under en årsrubrik börjar inte med "År 13:"',
   kor: () => {
-    const rader = (s: SIM.State, slag: string) => (s.hist?.kronika ?? []).filter(k => k[2] === slag).map(k => k[1] as string);
+    const rader = (s: SIM.State, kat: string) => (s.hist?.kronika ?? []).filter(k => SIM.kronikaKat(k[2]) === kat).map(k => k[1] as string);
     const medAr = (t: string) => /^År \d/.test(t);
     // tron får sitt namn och gudar av båda formerna (ande och gud i människoform)
     const s = SIM.createState(10, START); klockan(s, 12);

@@ -7,8 +7,8 @@
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Sedan tiden, födda, döda och invånare, och hur många notiser som är olästa, med knappen "Läs notiserna"
-// (`data-notis="visa"`, ui/notiser.ts). En ny sorts händelse i berättelsen: ge krönikeraden ett slag (`kronika(s, text,
-// slag)` eller `kronikaBer`) och en vikt i `KRONIKA_KAT`.
+// (`data-notis="visa"`, ui/notiser.ts). En ny sorts händelse i berättelsen: skriv krönikeraden med en mall (`kronikaBer`, mallens id blir
+// slaget) och ge den en vikt i `KRONIKA_KAT`.
 import { ARSTIDER, Borta, DAY, HOUR, MallId, State, WEEK, berattelse, kalender, ledareOf, living, olasta, talOrd } from '../sim';
 import { esc, kronikaLank } from './hjalp';
 import { heltOrd, spelTid, tal as talMangd } from '../sim/ord';

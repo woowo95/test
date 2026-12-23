@@ -393,8 +393,8 @@ SCENARIER.arv = {
     const partner = Math.abs(varde(s, a) - dVarde) < 1e-6 && varde(s, b) === 0 && yxor(s, a) === 1;
     const syns = s.log.some(l => l.text.startsWith(`${a.name} ärvde`) && l.text.includes('flintyxa') && l.text.includes(d.name));
     // krönikan (steg 9.2.127): det värdefullaste och resten som ett värde; loggen hela listan
-    const kr = (s.hist?.kronika ?? []).filter(r => r[2] === 'arv').map(r => r[1]).find(x => x.startsWith(`${a.name} ärvde`)) ?? '', helaRaden = s.log.find(l => l.text.startsWith(`${a.name} ärvde`))?.text ?? '';
-    const kort = / och saker värda .+ silver efter /.test(kr) && (helaRaden.match(/,/g) ?? []).length >= 1 && !kr.includes(',');
+    const kr = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_arv').map(r => r[1]).find(x => x.includes(a.name) && x.includes(d.name)) ?? '', helaRaden = s.log.find(l => l.text.startsWith(`${a.name} ärvde`))?.text ?? '';
+    const kort = / och saker värda .+ silver /.test(kr) && (helaRaden.match(/,/g) ?? []).length >= 1 && !kr.includes(',');
     const arv1 = s.stat?.arv ?? 0;
     // den som inte äger något lämnar inget arv, också när hen har en partner (samhalle-123)
     ({ s, d, a, b, c, e } = ny());
@@ -700,6 +700,45 @@ SCENARIER.axelrem = {
       ['vattensäcken hänger också på axeln', vattensack],
       ['yxan hänger inte på axeln', yxaEj],
       ['med bälte och axelrem: spjutet på axeln, yxan i bältet och bördan i båda händerna', bada],
+    ];
+  },
+};
+
+SCENARIER.bagaxel = {
+  text: 'Steg 16.3.263: pilbågen hänger på axeln och tar båda händerna. Jägaren med axelrem har bågen på axeln och båda händerna fria för bytet, så rådjuret bärs hem helt. Utan axelrem tar bågen båda händerna, hur stark jägaren än är, också för den som har ett bälte: rådjuret måste styckas där det föll, och bågen går inte att hålla tillsammans med en sköld',
+  kor: () => {
+    const s0 = createState(3, START), id = living(s0).find(q => SIM.ageOf(q, s0.now) >= SIM.ALDER.ansvar)!.id;
+    SIM.addTool(s0, 'kniv', byId(s0, id)!); // byn har en kniv att stycka med
+    // en stark jägare med ett bälte som fällt ett rådjur, med redskapet k i handen, med eller utan axelrem
+    const jagare = (k: string | undefined, rem: boolean) => {
+      const s = SIM.cloneState(s0), p = byId(s, id)!;
+      for (const t of tingOf(s)) { if (t.hos === id) t.hos = undefined; if (t.bar === id) t.bar = undefined; }
+      p.pot = { ...p.pot, styrka: 20 }; p.tek = { ...p.tek, kniv: 1 };
+      addTool(s, 'balte_rep', p).bar = id;
+      if (rem) addTool(s, 'axelrem_kaninskinn', p).bar = id;
+      const ting = k ? addTool(s, k, p) : undefined;
+      if (k) take(s, p, k);
+      const u = utrustning(s, p, true), plats = bordPlats(s, p);
+      const t = p.task = { act: 'jakt', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, items: { radjur: 1 }, why: 'Bär hem bytet' } as Task;
+      SIM.styckaFallt(s, p, t, 'radjur');
+      return { s, p, ting, u, plats, hel: t.items?.radjur === 1, delar: t.items?.radjurdel ?? 0 };
+    };
+    const tom = jagare(undefined, true), med = jagare('bage', true), utan = jagare('bage', false);
+    // samma jägare i striden med en sköld: med kniven i ena handen har hen skölden i den andra, med bågen (och pilar) ingen
+    const strid = (k: string) => {
+      const { s, p } = jagare(k, false);
+      addTool(s, 'skold', p); p.ammo = { pilar: { n: 8, ag: { [p.id]: 8 } } };
+      const r = SIM.personKampe(s, p, 1, 0, 1, 1);
+      return { vapen: r.vapen, skold: !!r.skold };
+    };
+    const bagen = strid('bage'), kniven = strid('kniv');
+    return [
+      ['med axelrem hänger bågen på axeln, inte i bältet, och bördan är i båda händerna', med.u.axel.ting === med.ting && !med.u.krok.ting && !med.u.hoger.ting && !med.u.vanster.ting && med.u.hoger.borda === true && med.u.vanster.borda === true],
+      [`med bågen på axeln bär jägaren lika mycket som med tomma händer (${med.plats.toFixed(0)} kg mot ${tom.plats.toFixed(0)})`, tom.plats > 0 && Math.abs(med.plats - tom.plats) < 1e-9],
+      [`... och bär rådjuret (${SIM.viktOf('radjur')} kg) helt`, med.hel && !med.delar],
+      ['utan axelrem tar bågen båda händerna, också för den starka med bälte', utan.u.hoger.ting === utan.ting && utan.u.vanster.ting === utan.ting && utan.plats === 0],
+      [`... och rådjuret måste styckas där det föll (bär ${utan.delar} del)`, !utan.hel && utan.delar === 1],
+      [`bågen går inte att hålla tillsammans med en sköld (${bagen.vapen}, sköld: ${bagen.skold ? 'ja' : 'nej'}), kniven gör det (${kniven.vapen}, sköld: ${kniven.skold ? 'ja' : 'nej'})`, bagen.vapen === 'bage' && !bagen.skold && kniven.vapen === 'kniv' && kniven.skold],
     ];
   },
 };
@@ -1117,7 +1156,7 @@ SCENARIER.handlare = {
       && (h.ut.x < 1 || h.ut.y < 1 || h.ut.x > SIM.W - 1 || h.ut.y > SIM.H - 1);
     const filt = !!h && h.fas === 'handlar' && SIM.utanforByn(s, SIM.hp(s, h).x, SIM.hp(s, h).y) <= SIM.HANDEL.avstand + SIM.HANDEL.letaLangre + 1
       && (s.filtar ?? []).some(f => f.handlare === h.id && f.varor.length === 0); // varorna ligger i packningen (steg 4.5.7.4)
-    const kron = (s.hist?.kronika ?? []).filter(k => k[1].includes('första handlaren')).length === 1;
+    const kron = (s.hist?.kronika ?? []).filter(k => k[2] === 'k_forstaHandlare').length === 1;
     // på kvällen väljer den som handlar för byn att gå till filten (night i val.ts)
     const kv = SIM.cloneState(s); if (kv.handlare && med) Object.assign(kv.handlare, structuredClone(med), { handlat: [] }); // med det hen kom med
     kv.now = new Date(kv.now).setHours(20, 0, 0, 0);
@@ -3328,8 +3367,8 @@ SCENARIER.skriftlista = {
     s.ting = SIM.tingOf(s).filter(t => t !== b && t !== bok);
     SIM.runstenTimme(s);
     const hEfter = kronikaFlik.html(), K = s.hist?.kronika ?? [];
-    const bortRad = K.some(k => k[2] === 'skrift' && String(k[1]).includes('finns inte längre'));
-    const forsta = K.some(k => k[2] === 'skrift' && String(k[1]).includes('första delen'));
+    const bortRad = K.some(k => k[2] === 'k_skriftBorta');
+    const forsta = K.some(k => k[2] === 'k_bokBorjad');
     Object.assign(kronikaVal, { del: 'handelser', kat: undefined, stad: undefined, skrift: undefined });
     return [
       [`en sten, ett blad och en bok ger tre rader, nyast först (${ordning.join(', ')})`, rader(h) === 3 && ordning[0] === `ting-${bok.id}` && ordning[2] === 'sten-1'],

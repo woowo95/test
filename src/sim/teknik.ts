@@ -184,7 +184,7 @@ export const TEKNIK: Tek[] = [
   // bältet (steg 2.3.3): kommer man på när man bär hem både redskap och börda, ganska tidigt
   { id: 'balte', namn: 'Bälte', text: 'Ett rep som flätas till ett bälte runt midjan.', effekt: 'Redskapet hänger i bältet när man bär hem, så båda händerna är fria och man bär mer.',
     omr: ['ved', 'samla', 'fiske', 'hantverk'], krav: ['rep'], niva: 2, tid: 4, upptack: [{ slag: 'tid' }] },
-  { id: 'axelrem', namn: 'Axelrem', text: 'En rem av skinn och rep som hängs över axeln.', effekt: 'Spjutet, metspöt och vattensäcken hänger på axeln när man bär hem, så båda händerna är fria.', // steg 7.1.2
+  { id: 'axelrem', namn: 'Axelrem', text: 'En rem av skinn och rep som hängs över axeln.', effekt: 'Spjutet, metspöt, pilbågen och vattensäcken hänger på axeln när man bär hem, så båda händerna är fria.', // steg 7.1.2
     omr: ['jakt', 'fiske', 'hantverk'], krav: ['skinnklader', 'balte'], niva: 3, skill: 'somnad', tid: 5.4, upptack: [{ slag: 'tid' }],
     episk: 'Remmen gled av axeln varje gång {namn} böjde sig. Men till sist satt den, och {hen} bar hem med båda händerna fria.' },
   // ryggsäcken (steg 7.1.3): kommer man på när man ofta går hem med en full korg
@@ -629,5 +629,5 @@ export function kunskapDod(s: State, p: Person) {
   if (!ppl.length || !borta.length) return; // byn dör ut, eller någon annan kan det
   count(s, 'tekForlorad', borta.length);
   const konst = och(borta.map(t => gora(t))); // "att odla och att leda byn"
-  kronika(s, `Med ${p.name} dog ${borta.length > 1 ? 'konsterna' : 'konsten'} ${konst}.${halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och minns det bara till hälften.` : ''}`, 'forlust');
+  kronikaBer(s, 'k_konstDog', p.id, { ...personFalt(p), ord: borta.length > 1 ? 'konsterna' : 'konsten', konst, halv: halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och mindes det bara till hälften.` : '' });
 }

@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 26 (steg 15.1.210–15.1.216 och 15.1.229).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, medBank, medVatska, tandEld, testBy } from './hjalp';
+import { froPlock, SCENARIER, klockan, kor, medBank, medVatska, tandEld, testBy } from './hjalp';
 
 SCENARIER.utsadesbruk = {
   lang: true,
@@ -46,7 +46,7 @@ SCENARIER.utsadeplock = {
     const vilda = Object.keys(SIM.VILDA) as SIM.Lager[];
     let tom = true, provat = false;
     for (let y = 0; y < SIM.H && !provat; y += 3) for (let x = 0; x < SIM.W && !provat; x += 3) if (vilda.some(k => SIM.richness(s, k, x + 0.5, y + 0.5) > 0)) {
-      const ut = SIM.froFynd(s, a, { act: 'samla', phase: 'do', tx: x + 0.5, ty: y + 0.5, until: s.now + SIM.HOUR } as SIM.Task, 3600);
+      const ut = froPlock(s, a, { act: 'samla', phase: 'do', tx: x + 0.5, ty: y + 0.5, until: s.now + SIM.HOUR } as SIM.Task, 200);
       tom = !SIM.FALTFRO.some(k => (ut[k] ?? 0) > 0); provat = true;
     }
     return [

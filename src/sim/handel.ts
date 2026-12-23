@@ -31,7 +31,7 @@ import { ByteForsok, ByteMinne, DAY, H, HOUR, MIN, Person, SEC, State, T, Task, 
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, makeName, stat, paKartan } from './folk';
 import { SAMTAL, SAMTALSSLAG, TalkEvent, isSocial } from './samtal';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
 import { bitAt, blocked, freeNear } from './byggnad';
 import { ledig } from './stationer';
@@ -481,7 +481,7 @@ function lagUt(s: State, h: Handlare) {
   (s.filtar ??= []).push({ x: hp(s, h).x, y: hp(s, h).y + BYTE.bakom, slut: h.gar, varor: [], handlare: h.id, vem: h.id, par: nyttPar(s) }); // varorna ligger kvar i packningen (steg 4.5.7.4)
   grannRedskap(s, h.varor);
   log(s, `${hp(s, h).name} har brett ut en filt strax utanför byn och väntar på kunder.`, 'world'); { const P = hp(s, h), u = bestamd(HANDLAR_UTR[h.utr].namn); notis(s, 'gast', berattelse(s, 'n_gast', h.id, { handlare: P.name, hem: P.gast!.hem!, natt: kvallNu(s.now), utr: u[0], full: u[1] === 'det' ? 'fullt' : 'full' }), [], { x: Math.floor(P.x), y: Math.floor(P.y) }); } // notisens mall (steg 15.2.13)
-  if (forstaGang(s, 'handlareFramme')) kronika(s, `Den första handlaren kom till byn: ${hp(s, h).name} från ${hp(s, h).gast!.hem!}, med ${bestamd(HANDLAR_UTR[h.utr].namn)[0]} ${bestamd(HANDLAR_UTR[h.utr].namn)[1] === 'det' ? 'fullt' : 'full'} av varor.`, 'handel');
+  if (forstaGang(s, 'handlareFramme')) { const P = hp(s, h), u = bestamd(HANDLAR_UTR[h.utr].namn); kronikaBer(s, 'k_forstaHandlare', h.id, { namn: P.name, by: P.gast!.hem!, utr: u[0], full: u[1] === 'det' ? 'fullt' : 'full' }); }
 }
 
 // ett redskap byn inte kan göra drar åt Förnyelse (steg 13.9.3): var och en ser varje sådant redskap på filten

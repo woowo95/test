@@ -1,11 +1,11 @@
 import { gen, goraUtan } from './ord';
 import { foljdKrok } from './foljdkrok';
-import { antal, honom, och, tal, talOrd } from './ord';
+import { antal, honom, och, tal, talOrd, spelTid } from './ord';
 import { horOmGast, minnsHembyn, raknaBynVet, gastKommer } from './ort';
 import { personNara } from './personlogg';
-import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp } from './uppvaxt';
-import { berattelse, kronikaBer, personFalt } from './berattelser';
-import { kronika } from './historik';
+import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp, uppvaxtForlossning } from './uppvaxt';
+import { berattelse, personFalt } from './berattelser';
+import { kronikaBer } from './historik';
 import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, dodKrok, isParent, living, log, makeName, paKartan, newPerson, raddAkt, relByterId, relKey, startSkills, uppkalladLogg } from './folk';
 import { pair, stallVagn } from './varld';
 import { avgMood } from './humor';
@@ -20,6 +20,7 @@ import { foodOf } from './lager';
 import { ageIndex, foreIstiden, kallTid, kalender } from './tid';
 import { amountOf, avbryt, put, releaseOwner } from './lager';
 import { inherit, laggTillbaka, packatSumma, packUp, type Packat } from './arv';
+import { paKroppen } from './agande';
 import { balans } from './balans';
 import { RELT } from './relationer';
 import { rykteDod, startSmak, handelse } from './rykten';
@@ -42,9 +43,9 @@ import { nyKvarleva } from './kvarlevor';
 import { gravgava, tvivla } from './kultlatt';
 import { barSmitta, insjukna } from './sjukdom';
 import { nyttILarmet } from './roller';
-import { forlossKropp, forlossRisk } from './forlossning';
+import { forlossKropp, forlossRisk, hjalparen } from './forlossning';
 import { tanke, tankeText } from './tankar';
-import { HALSA, OLYCKOR_LAGE, narOm, sarDod, sarOrsak } from './halsa';
+import { HALSA, OLYCKOR_LAGE, narOm, sarDod, sarOrsak, vardOvning } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
 import { vittnen } from './rykten';
 import { PAB, ambete, pabud, pabudBrott, pabudPoang } from './styre';
@@ -191,7 +192,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const dt = berattelse(s, 'n_dod', p.id, { namn: p.name, orsak: cause, alder: aText, efter: lamnar.length ? och(lamnar) : undefined, grundare: !!p.grundare });
   log(s, dt, 'death', [p.id]); notis(s, 'dod', dt, [p.id], p.ute === undefined ? { x: Math.floor(p.x), y: Math.floor(p.y) } : undefined);
   count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: narTxt ? `${cause} ${narTxt}` : cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: narTxt, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) }, undefined, fd.kron);
-  if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
+  if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name).klader = paKroppen(s, p); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
   gravgava(s, p); // gravgåvan läggs undan innan arvet (steg 8.5.6)
   skuldKrok.f?.(s, p);
   const dodFarg = fargKrok.dodFarg(s, p); // färgen hen bar, innan kläderna ärvs (steg 13.3.5)
@@ -224,12 +225,13 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
 export function birth(s: State, mother: Person) {
   const father = byId(s, mother.pregnantBy ?? mother.partner); // den hon blev gravid med; partnern bara i sparfiler där det saknas
   const risk = forlossRisk(s, mother); // förloppet och riskerna med hjälparens vård (steg 9.5.29, forlossning.ts)
+  const hjalp = hjalparen(s, mother); if (hjalp) vardOvning(s, hjalp, mother); // hjälparen övar Läkekonst som vid annan vård (steg 16.3.252)
   mother.pregnantSince = undefined; mother.lastBirth = s.now; mother.foder = undefined;
   if (mother.task?.act === 'foder') mother.task.until = s.now;
   forlossKropp(risk.f, mother); // förlossningen märks på moderns kropp (steg 16.3.307)
   if (rnd(s, 'halsa', mother) < risk.barn) { // barnet dör (dödfött, eller dog i förlossningen)
     count(s, 'dodfodda'); log(s, `${gen(mother.name)} barn dog när det föddes. ${risk.f.text}`, 'death', [mother.id]); notis(s, 'dodfodd', `${gen(mother.name)} barn dog när det föddes. ${risk.f.text}`, [mother.id]);
-    tanke(mother, 'forloradeBarnet', s.now);
+    tanke(mother, 'forloradeBarnet', s.now); uppvaxtForlossning(s, mother, father, hjalp, [], !!risk.f.svar);
     if (rnd(s, 'halsa', mother) < risk.mor) die(s, mother, 'barnsang');
     return;
   }
@@ -251,8 +253,9 @@ export function birth(s: State, mother: Person) {
   const kids = s.people.filter(q => q.mother === mother.id).length;
   if (kids === 6) mother.fame.push('Mor till många barn');
   if (risk.tva && s.people.filter(q => q.mother === mother.id && q.born === s.now).length < 2) { const tv = newPerson(s, rnd(s, 'folk') < 0.5 ? 'm' : 'k', s.now, mother, father); tv.x = mother.x; tv.y = mother.y; forlossKropp(risk.f, undefined, [tv]); s.people.push(tv); const ft2 = kronikaBer(s, 'k_fodd', tv.id, { namn: tv.name, barnet: tv.sex === 'k' ? 'dotter' : 'son', mor: mother.name, foraldrar: mother.name + (father ? ' och ' + father.name : ''), syskon: s.people.filter(q => q !== tv && q.mother === mother.id).length, syskonet: ch.name, morDor }); log(s, ft2, 'birth', [tv.id, mother.id, ...(father ? [father.id] : [])]).m = 'k_fodd'; notis(s, 'fodd', ft2, [tv.id, mother.id, ...(father ? [father.id] : [])]); /* tvillingen får sin rad i loggen, notiserna och krönikan (steg 9.9.3) */ count(s, 'fodda'); count(s, 'tvillingar'); uppvaxtFodd(s, tv); startSmak(s, tv); uppkalladLogg(s, tv); } // tvillingar (steg 9.5.29)
-  if (morDor) die(s, mother, 'barnsang');
   const tv = s.people.filter(q => q.mother === mother.id && q.born === s.now && alive(q));
+  uppvaxtForlossning(s, mother, father, hjalp, tv, !!risk.f.svar || morDor); // de som var med minns den; det gick inte väl om modern dog (steg 16.3.253)
+  if (morDor) die(s, mother, 'barnsang');
   if (tv.length >= 2) for (const q of [mother, father]) if (q) tecken(s, q, 'tvillingar', tv.map(b => b.name).join(' och ')); // tvillingar som föds levande (steg 10.3.7)
 }
 
@@ -334,7 +337,7 @@ export function beskedVerkar(s: State, p: Person) {
   const gavaText = gava.length ? `, och lämnade ${och(gava.map(w => antal(w.n, w.k)))} som gåva` : '';
   const text = `${p.name}, sändebud från ${k?.namn ?? 'en grannby'}, bar ${vanligt ? 'ett vänligt' : 'ett ovänligt'} besked till ${vem}${gavaText}.`;
   count(s, vanligt ? 'sandebudVanligt' : 'sandebudOvanligt');
-  log(s, text, 'move', [p.id, ...l ? [l.id] : []]); notis(s, 'sandebud', text, [p.id]); kronika(s, text, 'sandebud');
+  log(s, text, 'move', [p.id, ...l ? [l.id] : []]); notis(s, 'sandebud', text, [p.id]); kronikaBer(s, 'k_sandebudIn', p.id, { namn: p.name, by: k?.namn ?? 'en grannby', ton: vanligt ? 'ett vänligt' : 'ett ovänligt', vem, gava: gavaText, vanligt });
 }
 // en främling från en grannby: den som flyttat hit från byn fran (flytten, byflytt.ts, steg 11.3.5), annars (scenarierna) från
 // en grannby som inte tycker illa om byn (steg 4.4.4.2), oftare från en som ligger nära (narhet). Hen kan ofta en teknik som ingen i byn kan, men
@@ -404,6 +407,7 @@ export function taEmotVilja(s: State, k: Klan, tek?: string) {
 }
 // fången som tas upp i byn (steg 11.12.7, fangeval.ts): gästen blir bybo med ett nytt id, och plaggen hen bär blir hens
 budKrok.blirBybo = (s, p, k) => {
+  const tagen = p.gast!.tagen;
   const gid = p.id, id = s.nextId++;
   for (const t of (s.gastTing ?? []).filter(t => t.agare === gid)) (s.ting ??= []).push({ id: s.nextTing = (s.nextTing ?? 0) + 1, k: t.k, c: t.c, agare: id, ...(t.bar !== undefined ? { bar: id } : {}), ...(t.hos !== undefined ? { hos: id } : {}), ...(t.q !== undefined ? { q: t.q } : {}), ...(t.ber ? { ber: t.ber } : {}) });
   s.gastTing = s.gastTing?.filter(t => t.agare !== gid); if (!s.gastTing?.length) delete s.gastTing;
@@ -413,7 +417,7 @@ budKrok.blirBybo = (s, p, k) => {
   upplev(s, p, 'flyttade');
   if (k) klanHandelse(s.varld, k, 'mottagen');
   const text = `${p.name}, som satt fången i byn, fick stanna och blev en av byns folk.`;
-  log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]); kronika(s, text, 'flytt');
+  log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]); kronikaBer(s, 'k_fangeBybo', p.id, { ...personFalt(p), tid: tagen === undefined ? undefined : spelTid(s.now - tagen) });
   const hem = k?.rad === undefined ? undefined : s.varld?.rader?.find(r => r.nr === k.rad); // fångens hemby
   if (hem) inflyttadTro(s, p, hem); // hembyns tro följer med, som för främlingen (steg 15.1.160, 16.3.424)
 };
@@ -446,7 +450,7 @@ export function framlingBeslut(s: State, p: Person) {
   klanHandelse(s.varld, k, 'mottagen'); count(s, 'framling'); if (tek) count(s, 'framlingTek'); budTillfalle(s, 'framling', p); // främlingen får mat (budet, steg 8.6.6)
   const text = `${p.name} från ${k.namn} kom till byn${tek ? ` och kunde ${tekNamn}, något ingen i byn kunde` : ''}. ${vem} lät ${honom(p)} stanna.`;
   log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]);
-  if (tek) kronika(s, text, 'flytt');
+  if (tek) kronikaBer(s, 'k_framling', p.id, { ...personFalt(p), by: k.namn, kunde: tekNamn, vem: l?.name ?? 'byn' });
   if (hem) inflyttadTro(s, p, hem); // hembyns tro följer med, som för nybyggaren (steg 15.1.160, 16.3.242)
   return p;
 }

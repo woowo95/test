@@ -38,7 +38,7 @@ export const vaktKrok = { orkar: (_s: State, _p: Person) => true };
 const mellan = (s: State, p: Person, [a, b]: readonly number[]) => (a + rnd(s, 'vakt', p) * (b - a)) * MIN;
 // stoppet nummer i längs rundan: en punkt på land strax utanför byns område, i riktningen från områdets mitt (närmare
 // om det är vatten där)
-function punkt(s: State, i: number) {
+export function punkt(s: State, i: number) {
   const m = bynsMitt(s), tl = getMap(s.seed).tiles, v = i / VAKT.punkter * Math.PI * 2;
   let land: { x: number; y: number } | undefined;
   for (let r = 1; r < W; r++) {
@@ -164,10 +164,10 @@ export function vapenHamtat(s: State, p: Person, tk: Task) {
   else if (t?.bokad === p.id) t.bokad = undefined;
   return true;
 }
-// ett bokat vapen som ingen längre är på väg till blir ledigt (raden redskapen i TAKTER)
+// ett bokat vapen, eller en bokad fackla (steg 16.3.206), som ingen längre är på väg till blir ledigt (raden redskapen i TAKTER)
 export function bokadeVapen(s: State) {
   for (const q of s.people) q.vapenHamta = undefined; // (vapenForst tar det direkt när uppgiften väljs)
-  for (const t of tingOf(s)) if (t.bokad !== undefined) { const q = s.people.find(o => o.id === t.bokad); if (!q || q.task?.vapenTing !== t.id) t.bokad = undefined; }
+  for (const t of tingOf(s)) if (t.bokad !== undefined) { const q = s.people.find(o => o.id === t.bokad); if (!q || q.task?.vapenTing !== t.id && q.task?.fackla?.ting !== t.id) t.bokad = undefined; }
 }
 // medan vakten står vid elden eller vid ett stopp (MEDAN i steg.ts): när stoppet är slut går hen vidare
 export function vaktSteg(s: State, p: Person, tk: Task) {

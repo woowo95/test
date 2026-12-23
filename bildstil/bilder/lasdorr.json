@@ -24,36 +24,15 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "E": "#3f2415",
-  "F": "#5e3c24",
   "G": "#7d5b40",
+  "F": "#5e3c24",
   "H": "#987e62",
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "k": "#24201d"
+  "S": "#61767a",
+  "k": "#24201d",
+  "R": "#3e5156"
  },
  "om": "En rak fyrkantig dörr som fyller hela rutan, 16 bred och 16 hög, sedd framifrån och lite uppifrån som trädörren i spelet. Den har fem lodräta plankor i jord1–jord3 med jord0 som kontur och fogar, och en Z-regel: två vågräta reglar upptill och nedtill och en snedslå mellan dem från nedre vänstra till övre högra hörnet, i en ljusare ton med ljuset uppe till vänster. Till höger på mitten, där handtaget skulle sitta, finns en fyrkantig låsplåt på ungefär 4×5 punkter i skiffer1–skiffer3 med skiffer0 som kontur, ett nyckelhål på 1×2 punkter i kol0 och en enda glanspunkt i skiffer3 i plåtens övre vänstra hörn. Den låsta dörren, 16×16, sedd framifrån som trädörren. Fem plankor (2 punkter breda) i jord1–jord2 med fogar och kontur i jord0. Z-regeln: två vågräta reglar (rad 2–3 och 12–13) och en snedslå från nedre vänstra till övre högra hörnet, med jord3 som ljus kant uppe till vänster och jord2 i kroppen. Låsplåten på 5×5 punkter sitter till höger på mitten, där handtaget skulle sitta: skiffer0 som kontur, skiffer2 med skiffer1 nere till höger, en enda glanspunkt i skiffer3 i plåtens övre vänstra hörn och ett nyckelhål på 1×2 punkter i kol0.",
- "vald": 1,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   "EEEEEEEEEEEEEEEE",
-   "EGFEHGEGFEGFEGFE",
-   "EHHHHHGHHHHGHHGE",
-   "EGGGFGGGGFGGGGFE",
-   "EGFEGFEFGEGFHGGE",
-   "EGFEFGEGFEHGGGFE",
-   "EFGEGFEGFHGGEGFE",
-   "EGFEGFEHGGQQQQQE",
-   "EGFEGFHGGEQTSSQE",
-   "EFGEHGGGFEQSkRQE",
-   "EGFHGGEFGEQSkRQE",
-   "EHGGGFEGFEQQQQQE",
-   "EHHGHHHHGHHHHHGE",
-   "EGGFGGGGGFGGGGFE",
-   "EFGEGFEGFEFGEGFE",
-   "EEEEEEEEEEEEEEEE"
-  ]
- }
+ "vald": 1
 }

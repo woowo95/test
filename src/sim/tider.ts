@@ -52,7 +52,7 @@ export function allaTider(): { namn: string; slag: TidSlag | undefined; min: num
   // avliva och valla stora
   for (const [namn, slag, min] of [['Mjölka en get', 'liten', BOSKAP.mjolkMin], ['Stycka en del', 'liten', STYCK.minPerDel], ['Tömma latrinen', 'liten', REST.tomMin], ['Slå en ruta äng', 'liten', VINTER.slaMin],
     ['Klippa ett får', 'stor', BOSKAP.klippMin], ['Avliva ett djur', 'stor', SLAKTDJUR.min], ['Valla ett djur', 'stor', HAGE.vallaMin]] as const) ut.push({ namn, slag, min });
-  for (const [k, n] of [['röja', ODLING.rojaMin], ['gräva', ODLING.beredaMin], ['så', ODLING.saMin], ['skörda', ODLING.skordaMin]] as const) ut.push({ namn: `Fältruta: ${k}`, slag: 'falt', min: n });
+  for (const [k, n] of [['röja', ODLING.rojaMin], ['gräva', ODLING.beredaMin], ['så', ODLING.saMin], ['skörda', ODLING.skordaMin], ['vattna', ODLING.vattnaMin], ['gödsla', ODLING.godslaMin]] as const) ut.push({ namn: `Fältruta: ${k}`, slag: 'falt', min: n });
   return ut;
 }
 // tiderna som ligger utanför sitt slag, eller saknar slag
@@ -83,7 +83,8 @@ export function tidSlagAv(a: Act): TidSlag | 'stund' {
 // tar arbetet t, som börjar nu, längre tid än sitt slag? Svarar med vad som är fel, annars undefined. extra = minuter som
 // inte hör till arbetet (hålet i isen innan kärlet fylls, halMin i is.ts). takt = personens takt i arbetet (personTakt): tiden
 // gånger takten är en vanlig vuxens tid
-export function forLangtArbete(t: { act: Act; until: number }, nu: number, extra = 0, takt = 1): string | undefined {
+export function forLangtArbete(t: { act: Act; until: number; vattnar?: Task['vattnar'] }, nu: number, extra = 0, takt = 1): string | undefined {
+  if (t.vattnar) return undefined; // vattningen av fältet är ett pass, som det andra arbetet på fältet: tiden per ruta prövas i allaTider (steg 16.3.199)
   const slag = tidSlagAv(t.act);
   if (!slag || slag === 'stund') return undefined;
   const min = ((t.until - nu) / 60000 - extra) * takt, max = TIDSLAG[slag].max;

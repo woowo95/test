@@ -2,8 +2,8 @@
 // Varje by har en flagga som syns. Flaggan sätts ihop av delar i registret FLAGGDELAR: formen, kanten, fältet och motivet;
 // en ny del är en ny rad. Delarna väljs ur byns frö och historia (hash3, ingen slumpföljd dras), så två byar får sällan samma
 // flagga och samma by får samma flagga i spelet och i ikappräkningen. Motivet väljs ur det byn minns och tror: djuret byn
-// fällt, gudens djur i tron eller grundarens binamn, och annars ur fröet. Färgerna är de färger vars växter byn har i förrådet när
-// banret vävs (flaggFarger), så en by utan färgväxter har en ofärgad flagga; växterna är material som banret behöver (flaggVaxter).
+// fällt, gudens djur i tron eller grundarens binamn, och annars ur fröet. Färgerna väljs bland dem vars växter byn
+// har eller kan få (flaggVal), och flaggan får de valda vars växter finns i förrådet när banret vävs, så en by utan färgväxter har en ofärgad flagga; växterna är material som banret behöver (flaggVaxter).
 // Byns flagga är s.flagga när banret vävts (steg 15.5.12: banret vävs med flaggan som den ser ut då), annars räknas den nu.
 // Byarna i världen får sin flagga på samma sätt ur världens frö och radens nummer, tron och kunskapen (radFlagga).
 // Bilden (16 punkter per ruta, platshållare tills Björn valt i bildstilen) ritas i ui/flaggbild.ts.
@@ -67,12 +67,18 @@ const valj = <T>(l: readonly T[], h: number): T => l[Math.min(l.length - 1, Math
 const delar = (k: FlaggDelSlag) => Object.keys(FLAGGDELAR[k]);
 const MOTIV = FLAGGDELAR.motiv;
 
-// delarna ur fröet a och b, med motivet ur kandidaterna (det byn minns och tror) och färgerna byn kan färga med
-function satt(a: number, b: number, kand: string[], farger: FargId[]): Flagga {
+// högst två färger ur fröet a och b, bland farger
+function valjFarger(a: number, b: number, farger: FargId[]): FargId[] {
+  const h = (i: number) => hash3(a, b, i, 0x0f1a66a);
+  if (!farger.length) return [];
+  const f1 = valj(farger, h(5)), rest = farger.filter(f => f !== f1);
+  return rest.length ? [f1, valj(rest, h(6))] : [f1];
+}
+const BYFLAGGA = 0x5eed; // huvudbyns b i fröet
+// delarna ur fröet a och b, med motivet ur kandidaterna (det byn minns och tror) och de valda färgerna f1 och f2 (högst två)
+function satt(a: number, b: number, kand: string[], [f1, f2]: FargId[]): Flagga {
   const h = (i: number) => hash3(a, b, i, 0x0f1a66a);
   const motiv = valj(kand.length ? kand : delar('motiv'), h(4));
-  const fl = farger.length ? farger : [undefined];
-  const f1 = valj(fl, h(5)), rest = fl.filter(f => f !== f1), f2 = rest.length ? valj(rest, h(6)) : undefined;
   // en enda färg (eller ingen) ger ett fält i en färg, med två är det delat
   const falt = f2 === undefined && f1 !== undefined ? 'en' : valj(delar('falt'), h(3));
   return { form: valj(delar('form'), h(1)), kant: valj(delar('kant'), h(2)), falt, motiv, ...f1 ? { f1 } : {}, ...f2 ? { f2 } : {} };
@@ -95,9 +101,6 @@ export function flaggMotiv(s: State): string[] {
 const BADFARGER = FARG_LIST.filter(f => (FARGER as Record<string, { av?: unknown }>)[f].av);
 // det som finns i hela byns förråd, också när frågan ställs inom räckhåll för den som väver (iRackhall i lager.ts, steg 16.3.42)
 const iForradet = (s: State, k: string) => iHelaForradet(() => amountOf(s, k));
-// färgerna huvudbyn kan färga banret med (steg 16.1.83): de färger som har ett eget bad och vars växter byn har i förrådet till ett
-// bad nu. Banret vävs ofärgat och får färgerna vid örtköket (farg.ts)
-export const flaggFarger = (s: State): FargId[] => BADFARGER.filter(f => (FARGER as Record<string, { av?: Record<string, number>[] }>)[f].av!.some(a => Object.entries(a).every(([k, n]) => iForradet(s, k) >= n)));
 // växer färgväxten k där byn kan få den (steg 16.3.42): på byns åkrar (en ruta som växer eller är mogen med en gröda i GRODOR som
 // ger k), eller vild nära byn (värmekartan för k, vildNaraByn i fynd.ts)
 const grodorFor = (k: string) => Object.keys(GRODOR).filter(g => (GRODOR as Record<string, { sak: string }>)[g].sak === k);
@@ -106,25 +109,30 @@ function vaxerNara(s: State, k: string) {
   if (gr.length && faltOf(s).some(f => rutorAv(f).some(r => (r.st === 'vaxer' || r.st === 'mogen') && !!r.g && gr.includes(r.g)))) return true;
   return k in FYND && vildNaraByn(s, k as FyndId);
 }
-// färgväxterna banret behöver (steg 16.3.42, Striden i detalj: Byns flagga): när någon levande kan Färgning, växterna till ett bad
-// i var och en av färgerna byn kan få, alltså de färger med eget bad där ett sätt har allt i förrådet eller växande på åkrarna
-// eller vilt nära byn. Sättet som redan finns i förrådet, annars det första som går att få. Varje färg räknas för sig, som i
-// flaggFarger, så en växt som två färger tar behövs så många gånger som den färg som tar flest. Banrets projekt (baner.ts) har
-// dem i receptet, så att byn skördar eller samlar dem som annat material, och banret vävs när de finns
+// växterna till ett bad i färgen f som byn kan få: sättet som redan finns i förrådet, annars, när någon levande kan Färgning
+// (samlar), det första där allt finns i förrådet eller växer på åkrarna eller vilt nära byn. undefined när färgen inte går att få
+function badVaxter(s: State, f: FargId, samlar: boolean) {
+  const alt = (FARGER as Record<string, { av?: Record<string, number>[] }>)[f].av!, har = ([k, n]: [string, number]) => iForradet(s, k) >= n;
+  return alt.find(a => Object.entries(a).every(har)) ?? (samlar ? alt.find(a => Object.entries(a).every(x => har(x) || vaxerNara(s, x[0]))) : undefined);
+}
+const kanFargas = (s: State) => living(s).some(p => knows(p, 'fargning'));
+// färgerna byn kan få (steg 16.1.83, 16.3.42): de med eget bad vars växter finns eller går att skörda eller samla (badVaxter)
+export const flaggFarger = (s: State): FargId[] => { const samlar = kanFargas(s); return BADFARGER.filter(f => !!badVaxter(s, f, samlar)); };
+// flaggans egna färger (steg 16.3.420): högst två, valda ur byns frö bland färgerna byn kan få, i badens ordning
+export const flaggVal = (s: State): FargId[] => valjFarger(s.seed, BYFLAGGA, flaggFarger(s));
+// färgväxterna banret behöver (steg 16.3.42 och 16.3.420, Striden i detalj: Byns flagga): när någon levande kan Färgning, växterna
+// till ett bad i var och en av flaggans egna färger, summan när två bad tar samma växt. Banrets projekt (baner.ts) har dem i
+// receptet, så att byn skördar eller samlar dem som annat material, och banret vävs när de finns
 export function flaggVaxter(s: State): Record<string, number> {
   const ut: Record<string, number> = {};
-  if (!living(s).some(p => knows(p, 'fargning'))) return ut;
-  for (const f of BADFARGER) {
-    const alt = (FARGER as Record<string, { av?: Record<string, number>[] }>)[f].av!;
-    const a = alt.find(x => Object.entries(x).every(([k, n]) => iForradet(s, k) >= n)) ?? alt.find(x => Object.entries(x).every(([k, n]) => iForradet(s, k) >= n || vaxerNara(s, k)));
-    if (a) for (const [k, n] of Object.entries(a)) ut[k] = Math.max(ut[k] ?? 0, n);
-  }
+  if (!kanFargas(s)) return ut;
+  for (const f of flaggVal(s)) for (const [k, n] of Object.entries(badVaxter(s, f, true)!)) ut[k] = (ut[k] ?? 0) + n;
   return ut;
 }
 // växterna banret behöver finns i förrådet (steg 16.3.42)
 export const flaggVaxterFinns = (s: State) => Object.entries(flaggVaxter(s)).every(([k, n]) => iForradet(s, k) >= n);
-// huvudbyns flagga nu (utan banret)
-export const flaggaNu = (s: State): Flagga => satt(s.seed, 0x5eed, flaggMotiv(s), flaggFarger(s));
+// huvudbyns flagga nu (utan banret): de valda färgerna vars växter finns i förrådet. valda = färgerna som redan är valda
+export const flaggaNu = (s: State, valda = flaggVal(s)): Flagga => satt(s.seed, BYFLAGGA, flaggMotiv(s), valda.filter(f => !!badVaxter(s, f, false)));
 // huvudbyns flagga: den på banret som vävts senast, annars som den skulle vävas nu
 export const byFlagga = (s: State): Flagga => s.flagga ?? flaggaNu(s);
 
@@ -132,7 +140,7 @@ export const byFlagga = (s: State): Flagga => s.flagga ?? flaggaNu(s);
 export function radFlagga(vl: Varlden, r: VarldRad): Flagga {
   const kand = r.tro ? Object.entries(MOTIV).filter(([, d]) => d.ord?.some(o => r.tro!.namn.includes(o))).map(([k]) => k) : [];
   const farger = r.tek.includes('fargning') ? BADFARGER : [];
-  return satt(vl.fro, r.nr, kand, farger);
+  return satt(vl.fro, r.nr, kand, valjFarger(vl.fro, r.nr, farger));
 }
 // flaggan för världsplatsen nr: huvudbyns egen, annars radens
 export function platsFlagga(s: State, nr: number): Flagga | undefined {

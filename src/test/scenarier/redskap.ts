@@ -5,7 +5,7 @@ import { materialBuffert } from '../../sim/forradsmal';
 import { BEAT, START } from '../kor';
 import { tekInfo } from '../../ui/flikar/teknik';
 import { setByn } from '../../ui/lage';
-import { setItems, setMat, setFood, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
+import { setItems, setMat, setFood, samlarTur, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
 
 SCENARIER.stenring = {
   lang: true,
@@ -76,7 +76,7 @@ SCENARIER.stenring = {
     const th = living(r).find(q => ageOf(q, r.now) >= ALDER.vuxen)!;
     Object.assign(th, { toa: 1, torst: 1, warm: KROPP.kallt - 0.05, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
     chooseTask(r, th);
-    const utanforBynXY = (x: number, y: number) => { const c = bynsMitt(r); return Math.hypot(x - c.x, y - c.y); };
+    const utanforBynXY = (x: number, y: number) => SIM.utanforByn(r, Math.floor(x), Math.floor(y)); // avståndet räknas från byns område (steg 16.3.277)
     const tom = (() => { const c = bynsMitt(r); for (let d = 4; d < 30; d++) for (let k = 0; k < 16; k++) { const x = Math.floor(c.x + Math.cos(k / 16 * 6.283) * d), y = Math.floor(c.y + Math.sin(k / 16 * 6.283) * d); if (inMap(x, y) && rm.tiles[y * W + x] !== T.Vatten && !isWall(r, x + 0.5, y + 0.5) && richness(r, 'samla', x + 0.5, y + 0.5) < 0.01 && SIM.hoPaRutan(r, x, y) > 0) return { x: x + 0.5, y: y + 0.5 }; } })()!;
     for (const k of SIM.lagren('samla')) for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) if (inMap(tom.x + dx, tom.y + dy)) takenOf(r)[k]![SIM.tileOf(tom.x + dx, tom.y + dy)] = 1;
     const valt = th.task?.act === 'samla' && !!th.task.tandmat;
@@ -205,14 +205,23 @@ SCENARIER.redskap = {
       if (p.task?.act === 'jakt' && isSpear(p.task.tool)) medSpjut++;
     }
     const jakt = (amountOf(s, 'vilt')) > vilt0 && amountOf(s, 'flintspjut') < sp0;
-    // byn fiskar själv åtta dygn: metspö, spjut och händer. Spjutet används först när metspöet inte räcker, och hur
-    // ofta beror mycket på byn: i v51 prövades det 77–765 gånger på åtta dygn i byarna 4–11 (43–816 före v51), så
-    // kontrollen kräver bara att det används alls
-    setFood(s, 3);
-    const jakt0 = s.stat?.jaktForsok ?? 0;
-    kor(s, 8 * 24, q => { if ((amountOf(q, 'ben')) < 1) setAmount(q, 'ben', 1); if ((amountOf(q, 'flinta')) < 3) setAmount(q, 'flinta', 3); });
-    const st = s.stat!, takt = (f: number, n: number) => n ? f / n : 0;
-    const met = takt(st.metFisk ?? 0, st.metForsok ?? 0), spjut = takt(st.spjutFisk ?? 0, st.spjutForsok ?? 0);
+    // byn fiskar och jagar själv: summan över fyra byar i två dygn var, alltid samma fyra (hur ofta spjutet används beror mycket på
+    // byn och slumpen). Läget är uppställt: sommar, elden brinner, maten räcker inte, de vuxna kan redskapen och var och en har sitt
+    // spjut, och byn har två metspön och det som behövs till fler
+    const anv = { metForsok: 0, metFisk: 0, spjutForsok: 0, spjutFisk: 0, jaktForsok: 0 };
+    for (const seed of [4, 5, 6, 7]) {
+      const b = createState(seed, START); b.kal = SIM.nyKalender(b.now, 2); klockan(b, 8); tandEld(b);
+      setItems(b, { grenar: 20, flinta: 3, torrgras: 40, ben: 2 });
+      const vuxna = living(b).filter(q => ageOf(q, b.now) >= ALDER.vuxen);
+      for (const q of b.people) q.tek = { fiskespjut: 1, rep: 1, flintspjut: 1, metspo: 1 };
+      for (const q of vuxna) SIM.addTool(b, 'flintspjut', q);
+      for (const q of vuxna.slice(0, 2)) SIM.addTool(b, 'metspo', q);
+      setFood(b, 3);
+      kor(b, 2 * 24, q => { if (amountOf(q, 'ben') < 1) setAmount(q, 'ben', 1); if (amountOf(q, 'flinta') < 3) setAmount(q, 'flinta', 3); });
+      for (const k of Object.keys(anv) as (keyof typeof anv)[]) anv[k] += b.stat?.[k] ?? 0;
+    }
+    const st = anv, takt = (f: number, n: number) => n ? f / n : 0;
+    const met = takt(st.metFisk, st.metForsok), spjut = takt(st.spjutFisk, st.spjutForsok);
     // i byn fiskar man med spjutet på andra platser och tider än med metspöet, och 100 försök är för få för att skilja
     // dem åt. Därför prövas båda vid den rikaste stranden i en ny by, med samma fiskare, 2000 försök var på var sin kopia
     const ny = createState(s.seed, START), fiskare = living(ny).find(q => ageOf(q, ny.now) >= 18)!;
@@ -240,7 +249,7 @@ SCENARIER.redskap = {
       ['ett metspö görs av gren, rep och ben', spo],
       [`jakt med spjut fångar kaniner, och spjutet slits (${medSpjut} steg med spjut)`, jakt && medSpjut > 0],
       // spjutet går också till jakten, som sedan B.25 vinner oftare mot djuren: det räknas som använt när det fiskar eller jagar
-      [`metspöet och spjutet används (${st.metForsok ?? 0} försök med metspö, ${(met * 100).toFixed(0)} % fångst; ${st.spjutForsok ?? 0} med spjut, ${(spjut * 100).toFixed(0)} %; ${(st.jaktForsok ?? 0) - jakt0} jaktförsök)`, (st.metForsok ?? 0) > 20 && ((st.spjutForsok ?? 0) > 20 || (st.jaktForsok ?? 0) - jakt0 > 20)],
+      [`metspöet och spjutet används (${st.metForsok} försök med metspö, ${(met * 100).toFixed(0)} % fångst; ${st.spjutForsok} med spjut, ${(spjut * 100).toFixed(0)} %; ${st.jaktForsok} jaktförsök i fyra byar)`, st.metForsok > 20 && (st.spjutForsok > 20 || st.jaktForsok > 20)],
       [`metspöet ger mest fisk per försök på samma plats (${(metLika * 100).toFixed(0)} % mot spjutets ${(spjutLika * 100).toFixed(0)} %, 2000 försök var)`, metLika > spjutLika && spjutLika > 0],
     ];
   },
@@ -728,7 +737,8 @@ SCENARIER.underhall = {
 SCENARIER.forradsmal = {
   text: 'Materialen i FORRADSMAL (steg 6.2.14): det som tas ur förrådet räknas som förbrukat (också grenarna som bränsle, steg 15.1.45), förbrukningen glöms långsamt, bufferten följer förbrukningen och det bygget och projekten väntar på, under bufferten plockas materialet i förbifarten, och den som gått ut för att hämta det plockar också över taket (steg 13.8.4: turerna dit blir allt mer sällsynta i valet). Virket har ingen buffert av förbrukningen, bara det projekten väntar på',
   kor: () => {
-    const s = createState(4, START), q = living(s).find(x => ageOf(x, s.now) >= ALDER.vuxen)!;
+    const s = createState(4, START); klockan(s, 10); // samlarturerna går på dagen
+    const q = living(s).find(x => ageOf(x, s.now) >= ALDER.vuxen)!;
     setItems(s, { grenar: 200, torrgras: 5, sten: 0, flinta: 0, virke: 0 });
     s.forbruk = {};
     SIM.use(s, q, 'grenar', 20);
@@ -742,15 +752,15 @@ SCENARIER.forradsmal = {
     SIM.arbetsTimme(s);
     const bGren = SIM.materialBuffert(s, 'grenar'), bHo = SIM.materialBuffert(s, 'torrgras'), tak = SIM.materialTak(s, 'grenar');
     // den som samlar: höet och grenarna är under bufferten och plockas
-    setItems(s, { grenar: 10 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
-    q.task = { act: 'samla', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: '' }; // där hen står: tändmaterialet ligger på rutan (steg 9.3.4)
-    const g1 = SIM.forageItems(s, q, 3600) ?? {};
+    setItems(s, { grenar: 10, torrgras: 200 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
+    const g1 = samlarTur(s, q.id).med; // en samlartur där det ligger bär, hö och kvistar (steg 16.3.261)
+    setItems(s, { grenar: 200, torrgras: 5 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
+    const h1 = samlarTur(s, q.id).med; // och höet när det fattas
     // över taket plockar ingen i förbifarten, men den som gått ut för att hämta grenar gör det (steg 13.8.4)
     setItems(s, { grenar: Math.ceil(tak) + 1 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
-    const g0 = SIM.forageItems(s, q, 3600) ?? {};
-    q.task.hamtar = 'grenar';
-    const g2 = SIM.forageItems(s, q, 3600) ?? {};
-    // sten och flinta plockas aldrig i forageItems, bara som saker på rundan (steg 12.1.55)
+    const g0 = samlarTur(s, q.id).med;
+    const g2 = samlarTur(s, q.id, { hamtar: 'grenar' }).med;
+    // sten och flinta plockas bara av den som letar dem (steg 12.1.55)
     const sten = (g1.sten ?? 0) + (g2.sten ?? 0) + (g1.flinta ?? 0) + (g2.flinta ?? 0);
     // virket: ingen buffert av förbrukningen (steg 13.8.4), bara det projekten väntar på
     s.forbruk = { virke: 6 }; SIM.arbetsTimme(s);
@@ -763,7 +773,7 @@ SCENARIER.forradsmal = {
       [`förbrukningen glöms långsamt (${glomt})`, glomt < brand && glomt > brand - 1],
       [`bufferten för grenar följer förbrukningen (${bGren}), för hö är den det tändmaterial byn vill ha, mer i kylan (${bHo}, steg 13.8.6)`, bGren === 40 && bHo === SIM.MATERIALMAL.torrgras.min(s) && bHo >= (s.fire.lit ? SIM.TROSKEL.tandVill : SIM.TROSKEL.tandVillSlocknad)],
       [`taket är högre än bufferten, högst så mycket lagret rymmer (${tak.toFixed(1)})`, tak > bGren && tak <= SIM.FORRAD.materialMatt * bGren],
-      [`under bufferten plockas hö och grenar (${Object.keys(g1).join(', ')})`, (g1.torrgras ?? 0) > 0 && (g1.grenar ?? 0) > 0],
+      [`under bufferten plockas grenar (${JSON.stringify(g1)}) och hö (${JSON.stringify(h1)}) i förbifarten, det som fattas och inte det andra`, (g1.grenar ?? 0) > 0 && !g1.torrgras && (h1.torrgras ?? 0) > 0 && !h1.grenar],
       [`över taket plockas inga grenar i förbifarten (${g0.grenar ?? 0}), men av den som hämtar dem (${g2.grenar ?? 0})`, !g0.grenar && (g2.grenar ?? 0) > 0],
       [`ingen sten eller flinta i det som hittas på rutan (${sten})`, sten === 0],
       [`virket har ingen buffert av förbrukningen (${bVirke0}), bara det projekten väntar på (${bVirke}), och då fattas det (${brist.toFixed(2)})`, bVirke0 < 4 / SIM.FORRAD.forbrukDygn * SIM.FORRAD.materialDygn && bVirke === 3 && brist === 1],

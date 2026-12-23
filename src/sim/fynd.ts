@@ -3,13 +3,13 @@
 // `FANGST` överst i filen; fiskeredskapens napp och hall (`napp`, `hall`) står i raderna för fiske i handlingar.ts
 import { tal } from './ord';
 import { TIMMINNEN, binIn, binUt } from './timminne';
-import { Avst, bynsAvstand, bynsMitt } from './omrade';
+import { Avst, bynsAvstand, bynsMitt, utanforByn } from './omrade';
 import { upplev } from './uppvaxt';
 import { PLATS, rektAvstand } from './plats';
 import { count, forstaGang, franMitt, gjort, stat, log } from './folk';
-import { eldPlats, getMap, hash, perKarta, vnoise } from './karta';
+import { getMap, hash, perKarta, vnoise } from './karta';
 import { Markslag, groundOf, markslag, startGround, tileOf } from './mark';
-import { clamp, clampI, pickNarmaste, rnd } from './slump';
+import { clamp, clampI, hash3, pickNarmaste, rnd } from './slump';
 import { kn, learnK, useK } from './kunskap';
 import { ageIndex } from './tid';
 import { underBuffert } from './forradsmal';
@@ -63,7 +63,7 @@ export const FANGST = balans('fangst', {
   giftSjukMin: 6, giftSjukSpann: 10, // förgiftningen varar Min till Min + Spann timmar
   giftHalsa: 0.25, // ... och tar så här mycket hälsa
   giftTanke: -0.3, giftTankeDygn: 0.5, // tanken efter förgiftningen och hur länge den varar (dygn)
-  bolmortR: 20, // bolmörten växer inte längre än så här många rutor från byns eld (steg 15.6.2)
+  bolmortR: 20, // bolmörten växer inte längre än så här många rutor från byns område (utanforByn, steg 15.6.2)
   giftLar: 0.4, giftKand: 0.75, // hur mycket den förgiftade lär sig om svamp, och kunskapen över vilken hen kan skilja kantarellen från spindlingen
 });
 
@@ -124,6 +124,7 @@ interface FyndDef {
 const SVAMP_SEASON = [0, 0.15, 0.8, 1.5];
 const SVAMP_UTTAG: Uttag = { full: 2.5, reach: 1, regrow: [1 / 1200, 1 / 450, 1 / 120, 1 / 120] };
 const SVAMP_SAKER = 0.07; // svampar på en full ruta (steg 9.2.53)
+const ORT_SAKER = 3; // knippen av en vild ört på en full ruta (steg 16.3.262): den växer i små fläckar, och där står den tätt
 const land = (s: State, i: number) => isSoil(groundOf(s).tiles[i]);
 // hur väl varje slags mark passar lagret (gånger resten av värdet)
 const BAR_PASSAR: Record<Markslag, number> = { skog: 0.8, ung: 1, buske: 1, hog: 1, kort: 0, bar: 0 };
@@ -231,14 +232,14 @@ const DEF = {
     namn: 'Rölleka', grupp: 'vaxter', ikon: 'rolleka', farg: 0xdad0bb, topp: 1, arstid: [0, 0.8, 1.2, 0.4], torka: 0.6,
     monster: { salt: 113, skala: 3, period: 56, troskel: 0.66 },
     bas: (s, i, m) => land(s, i) && (markslag(groundOf(s), i) === 'hog' || markslag(groundOf(s), i) === 'kort') ? m * orortOf(s)[i] : 0,
-    uttag: { full: 1, reach: 0, regrow: [0, 1 / 200, 1 / 120, 1 / 300] },
+    uttag: { full: 1, reach: 0, regrow: [0, 1 / 200, 1 / 120, 1 / 300] }, saker: ORT_SAKER,
   },
   // måran (steg 13.3.2, farg.ts): växer på ängarna, och rötterna grävs upp när man samlar där och byn vill ha dem till färgbadet
   mara: {
     namn: 'Måra', grupp: 'vaxter', ikon: 'mara', farg: 0xa14808, topp: 1, arstid: [0, 0.8, 1.2, 0.6], torka: 0.6,
     monster: { salt: 121, skala: 3, period: 56, troskel: 0.7 },
     bas: (s, i, m) => land(s, i) && markslag(groundOf(s), i) === 'hog' ? m * orortOf(s)[i] : 0,
-    uttag: { full: 1, reach: 0, regrow: [0, 1 / 200, 1 / 120, 1 / 300] },
+    uttag: { full: 1, reach: 0, regrow: [0, 1 / 200, 1 / 120, 1 / 300] }, saker: ORT_SAKER,
   },
   // ängsblommorna (steg 10.7.3): växer på gräsmark på våren och sommaren och växer igen fort; plockas när man samlar där och byn
   // vill ha blommor till krukorna
@@ -246,7 +247,7 @@ const DEF = {
     namn: 'Ängsblommor', grupp: 'vaxter', ikon: 'blomma', farg: 0xd8b25f, topp: 1, arstid: [0, 1.2, 1, 0], torka: 0.6,
     monster: { salt: 117, skala: 3, period: 56, troskel: 0.62 },
     bas: (s, i, m) => land(s, i) && (markslag(groundOf(s), i) === 'hog' || markslag(groundOf(s), i) === 'kort') ? m * orortOf(s)[i] : 0,
-    uttag: { full: 1, reach: 0, regrow: [0, 1 / 48, 1 / 48, 0] },
+    uttag: { full: 1, reach: 0, regrow: [0, 1 / 48, 1 / 48, 0] }, saker: ORT_SAKER,
   },
   // hasseln (steg 9.7.14, odling.ts): växer vilt i skogsbrynet, och nötterna mognar på hösten
   hassel: {
@@ -296,16 +297,16 @@ const DEF = {
     namn: 'Flugsvamp', grupp: 'vaxter', ikon: 'flugsvamp', farg: 0xa14808, topp: 1, arstid: [0, 0, 0.3, 1.2], torka: 0.2,
     monster: { salt: 131, skala: 6, period: 28, troskel: 0.7, gles: 0.3 },
     bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? m * orortOf(s)[i] : 0,
-    uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] },
+    uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] }, saker: ORT_SAKER,
   },
   // bolmörten (steg 15.6.2, syner.ts): ett ogräs på öppen mark nära husen, där marken är trampad och gödd, på sommaren och
-  // hösten. Mönstret ger fläckarna, och den växer lika mycket överallt inom FANGST.bolmortR från byns eld; den plockas på
+  // hösten. Mönstret ger fläckarna, och den växer lika mycket överallt inom FANGST.bolmortR från byns område; den plockas på
   // samlarrundan när byn vill ha den
   bolmort: {
     namn: 'Bolmört', grupp: 'vaxter', ikon: 'bolmort', farg: 0x898b4c, topp: 1, arstid: [0, 0.2, 1, 0.8], torka: 0.6,
     monster: { salt: 137, skala: 3, period: 56, troskel: 0.6, gles: 0.4 },
-    bas: (s, i, m) => { if (!land(s, i) || groundOf(s).trees[i] >= FOREST) return 0; const e = eldPlats(s), d = Math.hypot(i % W - e.x, Math.floor(i / W) - e.y); return d > FANGST.bolmortR ? 0 : m; },
-    uttag: { full: 1, reach: 0, regrow: [0, 1 / 300, 1 / 120, 1 / 200] },
+    bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] < FOREST && utanforByn(s, i % W, Math.floor(i / W)) <= FANGST.bolmortR ? m : 0,
+    uttag: { full: 1, reach: 0, regrow: [0, 1 / 300, 1 / 120, 1 / 200] }, saker: ORT_SAKER,
   },
 } satisfies Record<string, FyndDef>;
 // bärbuskarna (buskar.ts): bär växer på rutan i dag där bärens mönster ligger, och bärbuskarna sås ut där när byn grundas
@@ -317,6 +318,9 @@ barKrok.saUt = (s, g) => {
 };
 export type FyndId = keyof typeof DEF;
 export const FYND: Record<FyndId, FyndDef> = DEF;
+// hela saker på rutan i av det rikedomen v ger, räknad i saker: resten avgör om det ligger en sak till, räknat ur rutan och dygnet
+// (n skiljer lagren åt), så att det i snitt finns lika mycket som rikedomen säger (sakerPaRutan i steg.ts, ortPaRutan i rundmal.ts)
+export const helaSaker = (s: State, n: number, i: number, dag: number, v: number) => { const hel = Math.floor(v); return hel + (hash3(s.seed + n, i, dag) < v - hel ? 1 : 0); };
 // fynden som ligger samlade på en enda ruta (vildboet): samlaren väger dem efter vad rutan ger per timme (steg 12.1.263)
 export const SAMLADE_FYND = (Object.keys(FYND) as FyndId[]).filter(j => FYND[j].ruta);
 export const FYND_IDS = Object.keys(FYND) as FyndId[];
@@ -433,6 +437,9 @@ export function synsFor(s: State, k: Lager): (i: number) => number {
   };
 }
 const sasong = (s: State, k: FyndId) => (FYND[k].arstid?.[ageIndex(s)] ?? 1) * (s.sjoTorr?.pa ? FYND[k].torka ?? 1 : 1);
+// hur rik rutan är mot den rikaste orörda rutan just nu, 0 till 1 (steg 16.3.262): richness delad med toppen i den här årstiden (och
+// torkan), så att den som söker efter något som växer glest på våren går dit det finns mest av det. 0 när det inte växer alls
+export function rikNu(s: State, k: FyndId, x: number, y: number) { const t = FYND[k].topp * sasong(s, k); return t > 0 ? richness(s, k, x, y) / t : 0; }
 // var det växer just nu, med årstiden men utan uttaget: det man ser av buskar och spår även när det är plockat
 export const vaxerAt = (s: State, k: Lager, i: number) => iLagret(s, i) ? 0 : vaxerUte(s, k, i);
 function vaxerUte(s: State, k: Lager, i: number) {
