@@ -30,7 +30,7 @@ import { rumTaggar } from './rum';
 import { foretagBord, iRummet, isKlar, stationerOf, stationRum, storlek } from './stationer';
 import { satPlats } from './stationfalt';
 import { RECEPT } from './recept';
-import { saljKrok } from './forradsmal';
+import { foretagMal, saljKrok } from './forradsmal';
 import { fardighetFor, gorKostnad, kanSkaffaVaror, varuOrd } from './foretagsvaror';
 
 export const FORETAG = balans('foretag', {
@@ -338,6 +338,8 @@ export const dygnet: ((s: State) => void)[] = [];
 export function foretagDygn(s: State) {
   for (const g of dygnet) g(s);
   for (const f of foretagOf(s)) { for (const v in f.salt) f.salt[v] *= 1 - FORETAG.minne; for (const k in f.saltVara) f.saltVara[k] *= 1 - FORETAG.minne; if (f.vinst !== undefined) f.vinst *= 1 - FORETAG.minne; if (f.lamnat !== undefined) f.lamnat *= 1 - FORETAG.minne; }
+  // en vara som sålts så lite att ägaren inte längre har något mål för den glöms (steg 16.3.235)
+  for (const f of foretagOf(s)) for (const k in f.saltVara) if (!foretagMal(s, f.ag, k)) delete f.saltVara[k];
   const b = bastaStart(s);
   const u = bastaUtok(s);
   if (u && u.poang > (b?.poang ?? 0)) utoka(s, u.f, u.verk);

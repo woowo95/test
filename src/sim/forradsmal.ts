@@ -181,10 +181,10 @@ export const lyxtak = (s: State, k: Resurs, extra = 0) => { const b = buffert(s,
 
 // ---------- företagens varor (steg 15.1.97) ----------
 // Det ett företag sålt av varje vara blir ägarens eget förrådsmål för varan, räknat ur försäljningen som byns mål räknas ur
-// förbrukningen: det sålt per dygn gånger materialDygn. Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
-// En vara som aldrig säljer får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
+// förbrukningen: det sålt per dygn gånger materialDygn, till närmaste hela sak (steg 16.3.235). Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
+// En vara som aldrig säljer, eller som slutat sälja, får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
 export const saljKrok = { salt: (_s: State, _ag: number): Record<string, number> => ({}) };
-export function foretagMal(s: State, ag: number, k: string) { const n = saljKrok.salt(s, ag)[k] ?? 0; return n > 0 ? Math.ceil(n * FORRAD.materialDygn - 1e-9) : 0; }
+export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
 // så mycket av målet som fattas: det ägaren har av varan (högarna och tingen) räknas av
 export function foretagSaknar(s: State, ag: number, k: string) {
   const m = foretagMal(s, ag, k);
