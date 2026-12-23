@@ -420,10 +420,17 @@ function trycker(s: State, p: Person, id: number) {
   const g = byId(s, id);
   return !!g && alive(g) && g.task?.act === 'varda' && g.task.ref === p.id && Math.hypot(g.x - p.x, g.y - p.y) <= 2;
 }
+// den som hålls kvar på sin plats av sitt sår (steg 16.3.468): det blöder så att någon behöver trycka på det, och hen själv eller en
+// annan gör det. När blodet stannat går hen själv
+export const hallsAvSar = (s: State, p: Person) => (p.skador ?? []).some(w => stor(w) && w.b > 0 && (trycker(s, p, p.id) || w.tr !== undefined && trycker(s, p, w.tr)));
+// den som inte kan hämta själv och får vatten och mat buret till sig (vattenVal i torst.ts, matTillFange i fangelse.ts): den som inte
+// kan gå eller föder, när hen är hemma (annars bärs hen hem), och den som hålls kvar av sitt sår, där hen är
+export const kanInteHamta = (s: State, p: Person) => (!kanGa(p) || !!p.foder) && hemma(s, p) || hallsAvSar(s, p);
 // efter graden när såret kom (g0, steg 15.1.103): ett stort sår som läker blir inte medelstort och levrar sig inte
 export const sarStorlek = (w: Skada) => (g => g < HALSA.vardFel ? 'litet' : g < HALSA.storSar ? 'medelstort' : 'stort')(blodGrad(w));
 // timmar tills hen förblöder med den blödning hen har nu (Infinity när ingen blöder). Räknas varje slag (kortet och notisen)
-export function tidKvar(p: Person) { const b = blodning(p); return b > 0 ? Math.max(0, ((p.blod ?? 1) - HALSA.blodDod) / b) : Infinity; }
+// tryckt = false: som om ingen tryckte, för den som väger att lämna såret (torstVarre i torst.ts, steg 16.3.468)
+export function tidKvar(p: Person, tryckt = true) { const b = blodning(p, tryckt); return b > 0 ? Math.max(0, ((p.blod ?? 1) - HALSA.blodDod) / b) : Infinity; }
 // blodet som syns på personen (steg B.67): 0 = inget, 1 = en strimma när ett sår blöder, 2 = på ansiktet och kläderna hos den som
 // är blek, 3 = genomblodig när hen inte orkar slåss
 export const blodSyns = (p: Person) => blodSteg(p) >= 1 ? Math.min(3, blodSteg(p) + 1) : blodning(p) > 0 ? 1 : 0;
@@ -440,9 +447,9 @@ export function sarDod(p: Person, satt: Dodsorsak, direkt = false): Skada | unde
   const mest = (f: (w: Skada) => number) => sar.reduce((a, w) => f(w) > f(a) ? w : a);
   return satt === 'kallbrand' ? mest(x => x.inf ?? -1) : sar.some(x => sarBlod(x) > 0) ? mest(sarBlod) : mest(x => x.g);
 }
-export function blodning(p: Person) {
+export function blodning(p: Person, tryckt = true) {
   let v = 0;
-  for (const w of p.skador ?? []) v += (w.tr !== undefined ? HALSA.tryck : 1) * (arStort(w) && !w.sydd && w.av === undefined && !w.fg ? HALSA.forbandStor[w.f ?? 0]! : 1) * HALSA.blodTim * sarBlod(w); // pluggat av vapnet, mer när det dragits ut (steg 9.5.21); trycket och förbandet minskar flödet ur ett stort sår (steg 15.1.101–15.1.102)
+  for (const w of p.skador ?? []) v += (tryckt && w.tr !== undefined ? HALSA.tryck : 1) * (arStort(w) && !w.sydd && w.av === undefined && !w.fg ? HALSA.forbandStor[w.f ?? 0]! : 1) * HALSA.blodTim * sarBlod(w); // pluggat av vapnet, mer när det dragits ut (steg 9.5.21); trycket och förbandet minskar flödet ur ett stort sår (steg 15.1.101–15.1.102)
   return v;
 }
 // hälsan som visas och som valet läser: den gamla hälsan (svält, kyla, törst, sjukdom), blodet och smärtan

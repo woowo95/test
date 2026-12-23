@@ -5,7 +5,7 @@ import { eldForst, narmasteEld } from './eld';
 // ger ont i magen, och var vattnet är rent eller smutsigt blir lärdomar (slaget 'vatten' i minne.ts) som sprids i samtal.
 // När isen ligger på sjön smälter man snö vid elden, eller hugger upp ett hål i isen (steg 2.11.3, is.ts). Den som är för varm (steg 2.3.4) eller arbetar tungt törstar fortare.
 // Sätten att dricka står i registret DRICKA; val.ts väljer när, steg.ts räknar törsten och vad som händer när man dricker.
-// En vuxen hämtar vatten åt den som inte kan gå och ligger hemma, och åt de små barnen (steg 2.10.1 och 10.2.35): i vattensäcken,
+// En vuxen hämtar vatten åt den som inte kan gå och ligger hemma, den som hålls kvar av sitt sår (steg 16.3.468) och de små barnen (steg 2.10.1 och 10.2.35): i vattensäcken,
 // i en lerkruka eller i händerna (det som ryms i händerna släcker bara en del av törsten). Inget vatten kommer ur tomma luften:
 // spädbarnet dricker av sin mor (modern törstar för två), och de små barnen dricker byns drycker när en vuxen av familjen är nära
 //
@@ -36,9 +36,9 @@ import { clamp, rnd } from './slump';
 import { brunnFinns, brunnKrok, genomIsenVid, halMin, halVal, islagt, naVattnet, vakNabar } from './is';
 import { Act, GRANNAR4, H, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
-import { hemma, kanGa, kroppLust, vardatSjuk } from './halsa';
+import { hallsAvSar, hemma, kanGa, kanInteHamta, kroppLust, tidKvar, vardatSjuk } from './halsa';
 import { hjalperFange } from './fangelse';
-import { RECEPTVATTEN, Ting, freeTools, ledigtSom, toolsOf, vattenIByn } from './agande';
+import { RECEPTVATTEN, Ting, freeTools, harMed, ingenHar, ledigtSom, tingOf, toolsOf, vattenI, vattenIByn } from './agande';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { tillverkVill } from './forradsmal';
 import { amountOf } from './lager';
@@ -131,6 +131,9 @@ function smabarnDricker(s: State, p: Person, a: number) {
 }
 export const torstig = (p: Person, lazy: number) => p.torst < TORST.torstig + TORST.lat * lazy;
 export const tortarFarligt = (p: Person) => p.torst < TORST.farligt;
+// är törsten farligare än blodet (steg 16.3.468): den är farlig och dödar hen, som hen törstar nu, före såret om ingen trycker på det.
+// Den som blöder lite går då och dricker, om hen kan, i stället för att trycka (raden blodar i val.ts)
+export const torstVarre = (p: Person) => tortarFarligt(p) && p.torst / torstDelar(p).takt + p.health * TORST.tomTim < tidKvar(p, false);
 
 // stranden som går att nå till fots från elden (inte en ö), en gång per karta
 const nabar = perKarta(seed => {
@@ -310,16 +313,16 @@ const villFylla = (s: State, p: Person) => {
   if (har < RECEPTVATTEN && tillverkVatten(s, p) > har) return true;
   return receptVattenKrok.vill.some(f => f(s, p) > har);
 };
-// det som väljs (val.ts): den närmaste som behöver vatten och som ingen annan redan hämtar åt, och vattnet att fylla säcken vid
+// det som väljs (val.ts): den törstigaste som behöver vatten och som ingen annan redan hämtar åt, och vattnet att fylla säcken vid
 // det kärl p bär vatten i (steg 9.4.12): vattensäcken, eller annars en mellanstor lerkruka som i säcken
 export const vattenKarl = (s: State, p: Person) => FYLLKARL.find(k => freeTools(s, p, k) >= 1);
 // spädbarnet vars mor är nära dricker av henne och behöver inget vatten (smabarnDricker)
 const ammas = (s: State, q: Person) => { const m = q.mother !== undefined ? byId(s, q.mother) : undefined; return !!m && paKartan(m) && Math.hypot(m.x - q.x, m.y - q.y) <= TORST.ammaNara; };
-// slag: 'torst' är vattnet åt den som inte kan gå (Nöd, nivå 2), 'odla' fältet och örtköket (Försörjning, steg 13.8.3); sc är poängen
+// slag: 'torst' är vattnet åt den som inte kan hämta själv (kanInteHamta i halsa.ts, det lilla barnet, gästen och fången) (Nöd, nivå 2), 'odla' fältet och örtköket (Försörjning, steg 13.8.3); sc är poängen
 export function vattenVal(s: State, p: Person, slag: 'torst' | 'odla' = 'torst'): { spot: { x: number; y: number }; ref: number; why: string; falt?: true; karl?: string; sno?: true; sc: number } | undefined {
   const karl = vattenKarl(s, p); // utan säck eller kruka bärs vattnet i händerna, bara åt en törstig (steg 10.2.35)
   if (ageOf(p, s.now) < ALDER.vuxen || !kanGa(p)) return undefined;
-  let best: Person | undefined, bd = TORST.hamtaR;
+  let best: Person | undefined, bd = Infinity;
   // gästen som stannar i byn (handlaren vid filten, besökaren) går inte själv till vattnet; när säcken är tom är hen törstig som en
   // bybo som inte kan gå, och byborna bär vatten åt hen (steg 12.1.228). Rövarna och fångarna får inget
   const gaster = gasterNu(s).filter(q => q.gast!.sort !== 'rovare' && q.gast!.sort !== 'fange' && (q.gast!.vatten ?? 1) < 1);
@@ -328,9 +331,10 @@ export function vattenVal(s: State, p: Person, slag: 'torst' | 'odla' = 'torst')
     // den som sitter i fängelset (steg 11.12.2): p går när fångens törst gånger närheten är stor nog (fangelse.ts)
     if (q.gast) { if (!torstig(q, 0)) continue; } // gästen får vattnet där hen stannar: filten ligger en bit utanför byn (filtPlats i handel.ts), och TORST.hamtaR säger hur långt
     else if (q.fange) { if (q === p || !hjalperFange(s, p, q, 1 - q.torst)) continue; }
-    else if (q === p || kanGa(q) && !q.foder && qa >= ALDER.smabarn || !torstig(q, 0) || qa < TORST.ammaAr && ammas(s, q) || !hemma(s, q)) continue;
+    else if (q === p || !torstig(q, 0) || !kanInteHamta(s, q) && !(qa < ALDER.smabarn && hemma(s, q)) || qa < TORST.ammaAr && ammas(s, q)) continue;
     const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d >= bd || hamtas(s, p, q)) continue;
+    // den törstigaste får vattnet först, och av två lika törstiga den närmaste (steg 16.3.468)
+    if (d >= TORST.hamtaR || best && (q.torst > best.torst || q.torst === best.torst && d >= bd) || hamtas(s, p, q)) continue;
     best = q; bd = d;
   }
   // vem eller vad som får vattnet väljs med poäng (steg 10.2.37): den törstige efter hur törstig hen är, fältet efter hur torrt
@@ -386,11 +390,21 @@ export function vattenFram(s: State, p: Person, t: Task) {
     q.torst = t.tool ? 1 : Math.min(1, q.torst + TORST.hander); // (forstaGang räknar 'bar vatten' varje gång)
     if (q.gast && t.tool) gastSackKrok.fyll(q); // gästen får också sin säck fylld, så att hen har vatten på vägen (steg 12.1.228)
     tanke(q, 'gavVatten', s.now, { namn: p.name }); count(s, t.tool ? 'bar vatten' : 'bar vatten i handerna');
-    if (forstaGang(s, 'bar vatten')) log(s, `${p.name} bar vatten i ${t.tool ? karText(t.tool, 'den') : 'händerna'} till ${q.name}, ${q.gast ? 'som var gäst i byn' : ageOf(q, s.now) < ALDER.smabarn ? 'som var för liten att gå själv' : q.foder ? 'som födde barn' : 'som inte kunde gå'}.`, 'world', [p.id, q.id]);
+    if (forstaGang(s, 'bar vatten')) log(s, `${p.name} bar vatten i ${t.tool ? karText(t.tool, 'den') : 'händerna'} till ${q.name}, ${q.gast ? 'som var gäst i byn' : ageOf(q, s.now) < ALDER.smabarn ? 'som var för liten att gå själv' : q.foder ? 'som födde barn' : hallsAvSar(s, q) ? 'som hölls kvar av sitt sår' : 'som inte kunde gå'}.`, 'world', [p.id, q.id]);
     if (t.vatten !== undefined) smutsigt(s, q, t.vatten);
     if (t.tool) wearUsed(s, p, 1);
   }
   p.task = undefined;
+}
+// den som vårdar en törstig ger hen vatten ur ett kärl hen har hos sig (steg 16.3.468, MEDAN.varda i steg.ts): i handen, i bältet eller
+// stående inom räckhåll, som den skadade. En del släcker törsten, och kärlet blir kvar
+export function vardVatten(s: State, g: Person, t: Task) {
+  const q = t.ref === g.id ? undefined : byId(s, t.ref);
+  if (!q || !torstig(q, 0) || Math.hypot(q.x - g.x, q.y - g.y) > 2) return;
+  const k = tingOf(s).find(x => vattenI(x) >= 1 && !(x.agare !== undefined && x.agare < 0) && (harMed(g, x) || ingenHar(x) && x.x !== undefined && x.y !== undefined && Math.hypot(x.x + 0.5 - g.x, x.y + 0.5 - g.y) <= 2)); // inte kyrkans kärl
+  if (!k) return;
+  k.inne!.n -= 1; if (k.inne!.n <= 0) k.inne = undefined;
+  q.torst = 1; tanke(q, 'gavVatten', s.now, { namn: g.name }); count(s, 'vatten av vardaren');
 }
 import { snoVid } from './brand';
 import { snoPaMarken } from './vader';

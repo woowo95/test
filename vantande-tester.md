@@ -63,6 +63,13 @@ Till fasens Balans, ur mätningen av hyllautanplanka före och efter steg 16.3.4
 - Hyllan stod inom 240 timmar (tio dygn, tio år i spelet) i 2 av 7 körningar före steget och i 3 av 7 efter (dagens slump och sex slumpföljder; dagens slump röd båda gångerna). Det sista repet var borta efter 37 timmar i sex av sju, både före och efter. Slumpföljderna ändrar bara byns slump och inte bybornas, så de första två dygnen är nästan lika i alla sju.
 - Frågan till Balansen: ska en hylla i ett fullt förråd väga mer för byn än ett bälte för en person?
 
+Till fasens Balans, ur mätningen av utlagren (599aa914 på r163-roda, tas in efter v548):
+- Maten efter vintern sjönk från 228 till 121 i median i 15 byar på 35 dygn (35 år i spelet) och var lägre i 11 av dem. Ingen svalt och ingen var hungrig, varken före eller efter. Orsaken är okänd.
+- Uteslutet: byn slutar inte samla för att den tror att lagret är fullt. Platsen för maten låg över målet i alla 102 mätningar i byarna 1001, 88110 och 48515, och för veden i alla utom en. De tre byarna går dessutom åt olika håll (dygn med mat i snitt: 27 till 18, 15 till 12 och 10 till 22), och folkmängden skiljer sig.
+
+Till fasens Balans, ur mätningen av kaninjakt:
+- Björnen dödade en till tre bybor på tio dygn (tio år i spelet) i fem av sex byar på liten karta, och i by 1 dog dessutom åtta och nio av våld. Då vårdar de som är kvar i stället för att skaffa mat.
+
 Till fasens Balans, ur mätningen av troutifran (tron som kommer med en inflyttare, `TRO.sprid` i religion.ts):
 - Mätt i testbyn med frö 1511 och olika slump, sex gånger åtta dygn (åtta år i spelet, drygt en vecka i verkligheten). I fem av dem hade den troende 103–202 samtal med 11–16 personer, ungefär ett till två per par och dygn; i den sjätte 664, de flesta under ett enda dygn. Kommentaren vid talet räknar med hundratals på några dygn.
 - Chansen att en som inte tror börjar tro är i snitt ungefär 5 på 10 000 per samtal och som mest 27. Summan av chanserna blev 0,04–0,17 på åtta dygn, i snitt 0,08. I samma takt tar det ungefär 100 dygn innan någon tar tron, och på 20 dygn (20 år i spelet, knappt tre veckor) händer det i ungefär var sjätte by (uträknat ur åtta dygn, inte kört).

@@ -27,7 +27,7 @@ import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag }
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet } from './sjo';
 import { FLOD } from './flod';
-import { actForbrukat, forbrukat, overTaket } from './forradsmal';
+import { FORRAD, actForbrukat, forbrukat, overTaket } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
 import { KRUKA, iElden, slappKruka } from './kruka';
@@ -711,12 +711,16 @@ const stangd = (s: State, a: Stack | undefined, x: number, y: number, k: string)
 // hur ofta slaget hämtas (oftaHamtas): det som hämtas ofta vill nära mitten, det som hämtas sällan längre ut, så att platsen nära
 // mitten står kvar åt det som används varje dag. Lika värde: det närmare
 export const zonVarde = (s: State, z: Zone, k: string) => { const d = mittAvst(s, z); return (z.prio ?? 0) - d * LAGER.ordMitt * oftaHamtas(s, k) - d * 1e-3; };
-// hur ofta slaget k hämtas, per hög (förbrukningen i forradsmal.ts delad med högens storlek), mot det som hämtas oftast: 1 för det
-// vanligaste, 0 för det som hämtas hälften så ofta, −1 för det som aldrig hämtas. Utan förbrukning 0
+// hur ofta slaget k hämtas. Det som används varje dag (minst en hel sak per dygn ur förrådet) får 0 till 1: 1 för det vars högar går åt
+// fortast (förbrukningen delad med högens storlek). Det som används mer sällan får −1 till 0: −1 för det som aldrig hämtas. Så är maten
+// och veden vardagliga också när något annat går åt ännu fortare. Förbrukningen räknas över FORRAD.forbrukDygn dygn, eller över byns
+// ålder när den är yngre; en by som inte är ett dygn gammal vet inte än vad som hämtas sällan (0)
 export function oftaHamtas(s: State, k: string) {
-  const f = s.forbruk ?? {}; let mx = 0;
+  const f = s.forbruk ?? {}, alder = (s.now - s.founded) / DAY, perDygn = (f[k] ?? 0) / Math.min(FORRAD.forbrukDygn, Math.max(1, alder));
+  if (perDygn < 1) return alder < 1 ? 0 : perDygn - 1;
+  let mx = 0;
   for (const q in f) mx = Math.max(mx, f[q] / rutaOf(q));
-  return mx > 0 ? 2 * ((f[k] ?? 0) / rutaOf(k)) / mx - 1 : 0;
+  return f[k] / rutaOf(k) / mx;
 }
 // bästa plats i en lagerplats för ett slag: lagerplatserna i värdets ordning (zonVarde; minPrio: bara de med högre värde än så), först en stack av samma slag som inte
 // är full, sedan en tom ruta. minPrio: bara lagerplatser med högre prioritet än så
@@ -787,8 +791,9 @@ function ordning(s: State, z: Zone, k: string, occ: ReturnType<typeof occupancy>
   const m = omrade(s).mitt, mapp = SAKER[k]?.mapp;
   let mx = 0, my = 0, md = Infinity;
   for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { const d = Math.hypot(x - m.x, y - m.y); if (d < md) { md = d; mx = x; my = y; } }
-  // det som hämtas oftare än hälften så ofta som det vanligaste dras mot mitten, det som hämtas mer sällan läggs längre ut
-  const ofta = oftaHamtas(s, k);
+  // samma ordning som när lagret väljs, men inne i ett lager jämförs slagen med varandra: det som hämtas oftare än hälften så ofta som
+  // det vanligaste dras mot mitten, och resten läggs längre ut, så att platsen närmast mitten står kvar åt det som hämtas mest
+  const ofta = 2 * oftaHamtas(s, k) - 1;
   let forsta = true; // slagets första hög i lagret börjar en grupp där den har plats att växa (ordRum för varje ledig grannruta)
   for (let y = z.y; y < z.y + z.h && forsta; y++) for (let x = z.x; x < z.x + z.w; x++) if (occ.get(key(x, y))?.k === k) { forsta = false; break; }
   return (x: number, y: number) => {
