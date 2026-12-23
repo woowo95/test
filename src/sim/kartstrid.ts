@@ -164,12 +164,11 @@ export function stridSkal(g: KartStrid, p: Person): string {
 }
 // Överraskningen (steg B.30, "Mötet" i fliken Människan): den som blir anfallen mitt i något annat (arbetet, maten, samtalet), eller som
 // inte visste om gänget förrän nu, har inte sett sin anfallare komma. Den som håller ögonen öppna (vaksam i ACTS) och den som
-// själv går in i striden har det (steg B.52). Lika för alla: en rövare på rastplatsen eller vid bytet kan också överraskas
-const UPPTAGEN = new Set<string>(['rasta', 'gaOmkring', 'prata', 'ta']);
+// själv går in i striden har det (steg B.52). Lika för alla: en rövare på rastplatsen eller vid bytet kan också överraskas (upptagen i ROVARHANDLINGAR)
 function overraskad(s: State, p: Person, efter: Efter | undefined): { overraskad?: number } {
   if (!efter?.egen) return {};
   const tk = p.task, l = p.larm?.rovare;
-  const ja = p.gast ? UPPTAGEN.has(p.gast.gor ?? '') : !(tk && ACTS[tk.act].vaksam) && (tk?.phase === 'do' || efter.typ === 'rovare' && (!l || s.now - l.t < STRID.overraskSek * SEC));
+  const ja = p.gast ? !!gastKrok.upptagen?.(p) : !(tk && ACTS[tk.act].vaksam) && (tk?.phase === 'do' || efter.typ === 'rovare' && (!l || s.now - l.t < STRID.overraskSek * SEC));
   if (ja) count(s, 'overraskad');
   return ja ? { overraskad: STRID.overraskSek } : {};
 }
