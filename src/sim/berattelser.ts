@@ -2725,6 +2725,8 @@ const MDEF = {
   ],
   // ---- krönikans rader som förut skrevs färdiga där händelsen sker (steg 16.3.282). Fälten står vid varje grupp; {arstid}
   // och vädret kommer ur vaderFalt. Raden i loggen är kvar som den var ----
+  // {tid} = hur länge det varat, {fram} = den som lade fram förslaget, {fore} och {lage} = det gamla och det nya läget. Två varianter
+  // i samma mall säger var sin sida av händelsen, aldrig samma sak med andra ord
   // livet: arvet (arv.ts, {arv} = det hen fick, {rel} = vem den döda var), arvsskatten (skatt.ts), giftermålen med grannbyn
   // (giftermal.ts), byn som gick under (byflytt.ts), främlingen och fången som fick stanna (liv.ts) och förlåtelsen (skuld.ts)
   k_arv: [
@@ -2751,7 +2753,7 @@ const MDEF = {
   ],
   k_framling: [
     '{namn} från {by} kom till byn och kunde {kunde}, något ingen i byn kunde. {Vem} lät {honom} stanna.',
-    '{Vem} lät {namn} från {by} stanna i byn. Nu fanns det någon som kunde lära de andra att {kunde}.',
+    '{Vem} lät {namn} från {by} stanna. Nu fanns det någon som kunde lära de andra att {kunde}.',
   ],
   k_fangeBybo: [
     '{namn}, som satt fången i byn, fick stanna och blev en av byns folk.',
@@ -2785,7 +2787,7 @@ const MDEF = {
   ],
   k_ledareStortad: [
     '{namn} störtades.',
-    'I {tid} hade {namn} lett byn. De som ville ha bort {honom} från makten fick som de ville.',
+    'I {tid} hade {namn} lett byn. Nu störtades {hen} av dem som ville ha bort {honom} från makten.',
   ],
   k_ledareUtdriven: [
     '{namn} drevs ut ur byn och ledde den inte längre.',
@@ -2802,7 +2804,7 @@ const MDEF = {
     'Byn ändrade påbudet {pabud}{till}.',
     'Det var {arstid} när byn ändrade påbudet {pabud}{till}.',
     { t: '{fram} lade fram förslaget om påbudet {pabud}, och byn ändrade det{till}.', om: f => !!f.fram },
-    { t: 'Förut löd påbudet {pabud} så här: {fore}. Från den dagen gällde {lage}.', om: f => !!f.fore && !!f.lage && f.fore !== f.lage },
+    { t: 'Förut gällde {fore} i påbudet {pabud}. Från den dagen gällde {lage}.', om: f => !!f.fore && !!f.lage && f.fore !== f.lage },
   ],
   k_pabudHavt: [
     'Byn hävde {pabud}.',
@@ -2894,7 +2896,7 @@ const MDEF = {
   k_banerTillbaka: [
     '{Vem} tog tillbaka byns baner.',
     'Det var {arstid} när byn fick tillbaka sitt baner från fienden.',
-    { t: 'Byn hade varit utan sitt baner i {tid}. Nu hade {vem} tagit tillbaka det.', om: f => !!f.tid },
+    { t: 'Byn hade varit utan sitt baner i {tid} innan {vem} tog tillbaka det.', om: f => !!f.tid },
   ],
   k_banerByte: [
     '{Vem} tog banret från {fran}{flagga}. Det hängdes upp i byn.',
@@ -2917,7 +2919,7 @@ const MDEF = {
   ],
   k_fangeDodad: [
     '{Ledare} lät döda fången {namn}.',
-    'Det var {arstid} när fången {namn} fick dö. {Ledare} hade bestämt det.',
+    'Det var {arstid} när {ledare} bestämde att fången {namn} skulle dö.',
     { t: 'Efter {tid} som fånge i byn fick {namn} aldrig komma hem. {Ledare} lät döda {honom}.', om: f => !!f.tid },
     { t: 'I {by} skulle man inte glömma att {ledare} lät döda fången {namn}.', om: f => !!f.by },
   ],
@@ -2961,7 +2963,7 @@ const MDEF = {
   k_profet: [
     { t: '{namn} fick en syn, och {tro} blev inte sig lik.', om: f => !f.ny },
     { t: 'Det {namn} såg i sin syn förde {tro} närmare {mot} än förut.', om: f => !f.ny && !!f.mot },
-    { t: 'Det var {arstid} när {namn} fick sin syn och började tala om den för de andra i {tro}.', om: f => !f.ny },
+    { t: 'Det var {arstid} när {namn} fick en syn som ändrade {tro}.', om: f => !f.ny },
     { t: '{namn} fick en syn och lämnade {tro} för något nytt.', om: f => f.ny === true },
     { t: 'Byn fick en tro till när {namn} gick sin egen väg efter en syn. Förut hade {hen} trott på {tro}.', om: f => f.ny === true },
   ],
@@ -3081,7 +3083,7 @@ const MDEF = {
   ],
   k_foretagSalt: [
     '{namn} köpte {foretag}.',
-    '{Foretag} hade funnits i {tid} när {namn} köpte det.',
+    '{Foretag} hade funnits i {tid} när {namn} blev den nya ägaren.',
     { t: 'Det lönade sig inte för {saljare} att driva {foretag}, och {namn} köpte det.', om: f => !!f.saljare },
   ],
   k_foretagStangt: [
@@ -3092,7 +3094,7 @@ const MDEF = {
     '{namn} sålde sitt hus för att betala skatten.',
     'Skatteskulden tyngde {namn}, som sålde sitt hus till {kopare}.',
   ],
-  // nyheten: {plats}, {vad} = det som hänt där, {kom} = den som kom med den
+  // nyheten: {plats}, {vad} = det som hänt där, {kom} = den som kom med den, {tid} = hur gammalt det byn visste var
   k_nyhet: [
     'Nyheter från {plats}: {vad}. {Kom} kom med nyheten.',
     'Det var {arstid} när byn fick höra nytt om {plats} av {kom}: {vad}.',
