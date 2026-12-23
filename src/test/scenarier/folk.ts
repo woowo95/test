@@ -2111,7 +2111,7 @@ SCENARIER.berattelser = {
     const stannar = p.binamn?.k === 'flitig';
     // varianterna: minst två utan villkor i varje mall (steg 15.1.72), båda formerna i varje namn, och samma nyckel ger samma text
     const mallar = Object.values(SIM.BERATTELSER).every(v => tvaVarianter(v));
-    const namn = Object.values(SIM.BINAMN).every(b => b.namn.length >= 3 && b.namn.every(([m, k]) => m && k));
+    const namn = Object.values(SIM.BINAMN).every(b => b.namn.length >= 4 && b.namn.every(([m, k]) => m && k));
     const f = { namn: 'Ask', binamn: 'Tjuven', helt: 'Ask Tjuven', hen: 'han', skal: 'stal en yxa' };
     const lika = SIM.berattelse(t, 'oknamn', 7, f) === SIM.berattelse(t, 'oknamn', 7, f);
     const olika = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => SIM.berattelse(t, 'oknamn', i, f))).size;

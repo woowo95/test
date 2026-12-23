@@ -134,7 +134,7 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   klapare: { namn: [['Klåparen', 'Klåparen'], ['Tummen', 'Tummen'], ['den klumpige', 'den klumpiga'], ['Spillan', 'Spillan']] },
   lat: { namn: [['den late', 'den lata'], ['Sömntuta', 'Sömntuta'], ['Solsittaren', 'Solsitterskan'], ['den tröge', 'den tröga'], ['Askefisen', 'Askefisen']] },
   fattig: { namn: [['den fattige', 'den fattiga'], ['Tomhand', 'Tomhand'], ['Barfota', 'Barfota'], ['den arme', 'den arma']] },
-  tigger: { namn: [['tiggaren', 'tiggerskan'], ['Skålen', 'Skålen'], ['Tomskål', 'Tomskål']] }, // steg 10.5.11
+  tigger: { namn: [['Tiggaren', 'Tiggerskan'], ['Skålen', 'Skålen'], ['Tomskål', 'Tomskål'], ['Dörrknackaren', 'Dörrknackerskan']] }, // steg 10.5.11
   generos: { namn: [['den givmilde', 'den givmilda'], ['Öppenhand', 'Öppenhand'], ['den gode', 'den goda'], ['Gåvogivaren', 'Gåvogiverskan'], ['Ringgivaren', 'Ringgiverskan']] },
   hjalpsam: { namn: [['Hjälparen', 'Hjälperskan'], ['den gode', 'den goda'], ['Räddaren', 'Räddarinnan'], ['den trofaste', 'den trofasta']] },
   skicklig: { namn: [['Mästaren', 'Mästarinnan'], ['den skicklige', 'den skickliga'], ['Guldhand', 'Guldhand'], ['den kloke', 'den kloka']] },
@@ -189,11 +189,11 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   yrkeOdling: { namn: [['Bonden', 'Bondkvinnan'], ['Jordhanden', 'Jordhanden'], ['Kornet', 'Kornet'], ['Såaren', 'Såerskan']] },
   yrkeSkotsel: { namn: [['Herden', 'Herdinnan'], ['Bockfar', 'Getmor'], ['Fårakungen', 'Fåradrottningen'], ['Djurvännen', 'Djurvännen']] },
   barsark: { namn: [['Bärsärken', 'Bärsärken'], ['den galne', 'den galna'], ['Blodyxan', 'Blodyxan'], ['Ulvhednen', 'Ulvhednen']] }, // steg 15.3.16
-  duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga']] }, // steg 15.4.9
-  oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga']] },
-  olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren'], ['den egenrådige', 'den egenrådiga']] }, // steg 15.4.17
-  medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande'], ['Tingets röst', 'Tingets röst']] }, // steg 15.4.15
-  utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan'], ['den ohörde', 'den ohörda']] },
+  duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga'], ['Styråran', 'Styråran']] }, // steg 15.4.9
+  oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga'], ['Halmkungen', 'Halmdrottningen']] },
+  olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren'], ['den egenrådige', 'den egenrådiga'], ['Vildhästen', 'Vildhästen']] }, // steg 15.4.17
+  medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande'], ['Tingets röst', 'Tingets röst'], ['Ledstjärnan', 'Ledstjärnan']] }, // steg 15.4.15
+  utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan'], ['den ohörde', 'den ohörda'], ['Vindtalaren', 'Vindtalerskan']] },
   siare: { namn: [['Siaren', 'Völvan'], ['den framsynte', 'den framsynta'], ['Ödesvävaren', 'Ödesväverskan'], ['Spåmannen', 'Spåkvinnan']] }, // steg 16.1.127
   marknadsvard: { namn: [['Torgvärden', 'Torgvärdinnan'], ['den gästfrie', 'den gästfria'], ['Marknadskallaren', 'Marknadskallerskan'], ['Bytesvän', 'Bytesvän']] }, // steg 15.2.8
 };
