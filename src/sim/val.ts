@@ -101,7 +101,7 @@ import { duty, dygn, habitShare, habitTotal } from './seder';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
-import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, nattDjup } from './tid';
+import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap } from './typer';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
@@ -682,9 +682,9 @@ const trottGrans = (lazy: number, light: boolean) => (light ? KROPP.trottDag : K
 // hur utsövd kroppen är på natten (steg 16.1.140): det som är minst av orken (vilan) och sömnbehovet. Sömnen i FRITID och vakten frågar den
 const utsovd = (p: Person) => Math.min(p.rest, p.somn);
 // den vuxnes vikt för att gå och lägga sig (steg 16.1.140): det minsta av orken och sömnbehovet mot VAL.nattVila. Kroppen har
-// en klocka: sömnbehovet känns svagt i skymningen och fullt mitt i natten (nattDjup), så den utslitna somnar tidigt och den
-// som bara varit vaken länge när natten är djup
-const sovVikt = (p: Person, now: number) => VAL.nattVilaVikt * Math.max(0, 1 - Math.min(p.rest, p.somn / Math.max(1e-9, nattDjup(now))) / VAL.nattVila);
+// en klocka: sömnbehovet känns inte på kvällen och starkast sent på natten (kroppsklocka i tid.ts), så den utslitna somnar tidigt
+// och den som bara varit vaken länge när natten är djup
+const sovVikt = (p: Person, now: number) => VAL.nattVilaVikt * Math.max(0, 1 - Math.min(p.rest, p.somn / Math.max(1e-9, kroppsklocka(now))) / VAL.nattVila);
 const trottLat = (p: Person, lazy: number, light: boolean) => p.rest < trottGrans(lazy, light);
 // den del av vägen från gränsen g upp till fullt som x ligger över (0 vid gränsen, där passet tar slut, och 1 när hen är full)
 const overGrans = (x: number, g: number) => clamp((x - g) / Math.max(1e-9, 1 - g), 0, 1);
@@ -1227,13 +1227,14 @@ function valjTask(s: State, p: Person) {
   const c: Ctx = { s, p, v, a, lazy, light }, nar = light ? 'dag' : 'natt';
   let rad: Arbete | undefined, kortat = false, vagd = 0;
   const galler = (r: Arbete) => radGaller(s, r, a, nar); // villkoren på raden (steg 6.1.12)
-  // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde är ljus; annars är valet ogjort
+  // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde ligger i byn och är ljus; annars är valet
+  // ogjort. Skenet når ut i skogsbrynet, men ingen jagar eller hämtar ute på natten (Natten i byn, steg 16.1.140)
   const prova = (r: Arbete) => {
     if (light || !r.inne) return r.prova(c);
     const v0 = { ...v };
     if (!r.prova(c)) return false;
     const sp = v.spot ?? spotFor(s, v.act, p);
-    if (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && iByn(s, sp.x, sp.y) && !roomAt(s, sp.x, sp.y)) { v.spot = sp; return true; } // i ljuset, eller ute i byn med en fackla (steg 16.1.3); facklan tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
+    if (iByn(s, sp.x, sp.y) && (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && !roomAt(s, sp.x, sp.y))) { v.spot = sp; return true; } // i ljuset, eller utomhus med en fackla (steg 16.1.3); facklan tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
     for (const k in v) delete (v as unknown as Record<string, unknown>)[k];
     Object.assign(v, v0); count(s, 'nattMorkt');
     return false;
