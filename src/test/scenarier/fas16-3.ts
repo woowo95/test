@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.278).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6679,6 +6679,47 @@ SCENARIER.bolmortomrade = {
       [`två byar med lika långt från torven till området (${r1(A.omr)} och ${r1(B.omr)} rutor) men olika långt till elden (${r1(A.eld)} och ${r1(B.eld)}) får samma torvtakt (${A.takt.toFixed(3)} och ${B.takt.toFixed(3)} ved per minut)`, A.omr > 0 && A.omr === B.omr && B.eld > A.eld + 10 && A.takt === B.takt],
       [`en by som sträcker sig mot myren (${r1(C.omr)} rutor dit) får mer ur en tur (${C.takt.toFixed(3)})`, C.omr < A.omr && C.takt > A.takt],
       [`den som hämtar tändmaterial vid den bortre änden drar mot husen där (${r1(ut0)} rutor utanför byn först, ${r1(ut1)} sist; ${r1(motHus)} rutor mot husen, ${r1(motMitt)} mot byns mitt)`, ut1 < ut0 && motHus > Math.abs(motMitt)],
+    ];
+  },
+};
+
+SCENARIER.strakstubbe = {
+  text: 'Steg 16.3.278: det som står i gångstråken tas bort, rutan framför dörren först. En stubbe och två träd står i ett stråk, och ett av träden står framför en dörr: trädet framför dörren fälls först, och stubben är bortgrävd inom 5 dygn (5 år i spelet, knappt en vecka i verkligheten), innan den hinner ruttna. Stubbens brist är den del av stråken som har stubbar. Av två stubbar i stråken grävs den framför dörren först, men en stubbe som stoppar ett bygge går före båda',
+  kor: () => {
+    const s = utanFarder(SIM.cloneState(testBy(10, b => SIM.straken(b).vagar.some(v => v.rutor.length >= 8)))), W = SIM.W; klockan(s, 8);
+    setFood(s, 5000); for (const q of vuxna(s)) SIM.addTool(s, 'yxa', q);
+    const g = SIM.groundOf(s), st = SIM.straken(s);
+    // stråken och platserna som ska vara fria är tomma: bara det scenariot ställer dit står i vägen
+    for (const i of SIM.skaRojas(s)) g.trees[i] = 0;
+    s.stubbar = []; s.stockar = [];
+    // en ruta i stråket (inte framför en dörr) som inget annat ska ha: inget bygge och inget lager
+    const fri = (i: number) => { const x = i % W, y = Math.floor(i / W); return st.ruta[i] === 1 && !g.built?.[i] && SIM.zoneAt(s, x, y) < 0; };
+    const v = st.vagar.map(v => ({ v, r: v.rutor.slice(1, -1).filter(fri) })).filter(x => !g.built?.[x.v.dorr]).sort((a, b) => b.r.length - a.r.length)[0];
+    if (!v || v.r.length < 3) return [['ett stråk med tre fria rutor finns', false]];
+    const dorr = v.v.dorr, trad = v.r[v.r.length - 1]!, stubbe = v.r[Math.floor(v.r.length / 2)]!;
+    const satt = (b: SIM.State, i: number) => { (b.stubbar ??= []).push({ x: i % W, y: Math.floor(i / W), t: b.now, v: 1 }); };
+    // ordningen bland stubbarna, i en kopia: en i stråket, en framför dörren och en där ett bygge väntar
+    const c = SIM.cloneState(s), p = vuxna(c)[0]!, spot = () => { const k = SIM.stubbeSpot(c, p); return k && k.y * W + k.x; };
+    for (const q of living(c)) q.task = undefined;
+    satt(c, stubbe); const forsta = spot();
+    const brist = SIM.stubbBrist(c), rutor = SIM.straken(c).ruta.reduce((a, x) => a + (x ? 1 : 0), 0);
+    satt(c, dorr); const medDorr = spot();
+    const gc = SIM.groundOf(c), e = SIM.eldPlats(c), bygg = Array.from({ length: 21 * 21 }, (_, k) => (e.y - 10 + Math.floor(k / 21)) * W + e.x - 10 + k % 21).find(i => !gc.built?.[i] && !SIM.straken(c).ruta[i] && SIM.iByn(c, i % W, Math.floor(i / W)));
+    if (bygg !== undefined) { (gc.built ??= new Uint8Array(W * SIM.H))[bygg] = 1; satt(c, bygg); }
+    const medBygg = spot();
+
+    g.trees[dorr] = 1; g.trees[trad] = 1; satt(s, stubbe);
+    const fallt: number[] = []; let gravd = -1, tim = 0;
+    for (; tim < 5 * 24 && (gravd < 0 || fallt.length < 2); tim++) kor(s, 1, () => {
+      for (const i of [trad, dorr]) if (g.trees[i] < SIM.FOREST && !fallt.includes(i)) fallt.push(i);
+      if (gravd < 0 && !SIM.stubbeOn(s, stubbe % W, Math.floor(stubbe / W))) gravd = tim + 1;
+    });
+    return [
+      [`stubben i stråket ska bort, och bristen är dess del av stråkens ${rutor} rutor (${brist.toFixed(4)})`, forsta === stubbe && Math.abs(brist - 1 / rutor) < 1e-9],
+      ['av två stubbar i stråken grävs den framför dörren först', medDorr === dorr],
+      ['en stubbe som stoppar ett bygge går före dem', bygg !== undefined && medBygg === bygg],
+      [`trädet framför dörren fälls först (${fallt.map(i => i === dorr ? 'dörren' : 'stråket').join(', ') || 'inget'})`, fallt[0] === dorr],
+      [`stubben är bortgrävd inom 5 dygn (${gravd < 0 ? 'nej' : `efter ${gravd} timmar`}; ${s.stat?.stubbarGravda ?? 0} grävda sedan byn grundades)`, gravd > 0],
     ];
   },
 };
