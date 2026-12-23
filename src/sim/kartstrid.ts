@@ -507,6 +507,11 @@ export function lekSteg(s: State, p: Person, dtSec: number) {
   kartStridBorja(s, 'lek', [[p], [andra[Math.floor(rnd(s, 'strid', p) * andra.length)]]], 'när de lekte'); // handlingens namn säger redan att det är på lek (steg 16.1.98)
 }
 
+// slåss p bara mot djur? Den andra sidan i striden på kartan är djur och ingen människa (steg 16.3.405)
+export function slassMotDjur(s: State, p: Person) {
+  const g = kartStridAv(s, p), k = g?.st.kampar.find(q => q.pid === p.id), mot = k ? g!.st.kampar.filter(q => q.sida !== k.sida) : [];
+  return mot.length > 0 && mot.every(q => !!q.djur);
+}
 // djuret i en strid på kartan (steg 10.1.17): striden och kämpen, eller inget
 export function djurIKartStrid(s: State, art: string, id?: number) {
   for (const g of kartStrider(s)) { const d = g.djur?.find(q => q.art === art && (id === undefined || q.id === id)); if (d) return { g, k: g.st.kampar.find(k => k.id === d.k)! }; }
