@@ -812,7 +812,7 @@ function letaSteg(c: RCtx) {
   if (!f.letar) borjaLeta(s, f, m);
   const genomsokt = () => { f.letar = f.letar!.filter(id => id !== g.leta); g.leta = undefined; };
   if (g.leta === undefined || !f.letar!.includes(g.leta)) {
-    const andra = new Set(rovarna(s, f).filter(q => q !== r && gr(q).gor === 'leta').map(q => gr(q).leta));
+    const andra = new Set(rovarna(s, f).filter(q => q !== r).map(q => gr(q).leta));
     const l = f.letar!.map(id => ({ id, d: avst(r, letaPlats(s, id) ?? r) + (andra.has(id) ? W + H : 0) })).sort((a, b) => a.d - b.d)[0];
     g.leta = l?.id;
     if (!l) return;
@@ -846,7 +846,7 @@ function hamndSteg(s: State, f: Rovarflock) {
 }
 // dit rövaren går när flocken anfaller: den som letar i en hämnd till platsen hen letar på, annars den närmaste lagerplatsen med något i, annars förrådet
 function malFor(s: State, r: Person) {
-  const g = gr(r), leta = g?.gor === 'leta' && g.leta !== undefined ? letaPlats(s, g.leta) : undefined;
+  const g = gr(r), leta = g?.leta !== undefined ? letaPlats(s, g.leta) : undefined;
   if (leta) return leta;
   return taPlats(s, r) ?? malet(s);
 }
@@ -1177,7 +1177,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
   hamndSteg(s, f); // (steg 16.3.376)
   const letar = overskott(s, f, folk), soker = hamnas(f) ? motstandet(s, fria, folk) : [];
   for (const r of fo) {
-    if (kartStridAv(s, r)) { gr(r).gor = 'sla'; gr(r).varStrid = true; continue; } // striden på kartan för hen
+    if (kartStridAv(s, r)) { gr(r).gor = 'sla'; gr(r).leta = undefined; gr(r).varStrid = true; continue; } // striden på kartan för hen
     const g = gr(r);
     if (g.varStrid && !g.flytt) { const st = flockStrid(s, f); if (!st || st.fri?.includes(r.id)) { if (st?.fri?.includes(r.id)) g.flytt = true; g.varStrid = undefined; } } // den som flytt ur striden flyr
     const narmast1 = (l: Person[]) => l.sort((a, b) => avst(a, r) - avst(b, r))[0];
@@ -1202,7 +1202,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
       if (p > bp) { bp = p; bast = k; }
     }
     const bytt = bast !== g.gor;
-    if (bytt) { g.gor = bast; g.vx = undefined; g.vy = undefined; }
+    if (bytt) { g.gor = bast; g.leta = undefined; g.vx = undefined; g.vy = undefined; }
     if (bytt || nytt) g.gorTill = s.now + mellan(s, ROVARE.rastSek) * SEC; // valet varar en stund, också när rövaren väljer samma igen
     ROVARHANDLINGAR[bast].gor(c);
     if (bast === 'sla') g.varStrid = true;
