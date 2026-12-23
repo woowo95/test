@@ -233,7 +233,11 @@ export function byggFolk(b: State, r: VarldRad) {
     const barn = Math.min(n - b.people.length, Math.floor(rnd(b, 'vackt') * (VACKT.barnMax + 1)), Math.max(0, Math.floor(ka - VACKT.modersAlder)));
     for (let i = 0; i < barn; i++) ny(rnd(b, 'vackt') < 0.5 ? 'm' : 'k', mellan(b, 0, ka - VACKT.modersAlder), k, m);
   }
-  for (const p of b.people) if (!p.fastRoll || !Object.values(p.skill).some(v => v > 0)) { startSkills(b, p, ageOf(p, b.now)); startSmak(b, p); } // (den som kom med hela sin person kan redan det hen kan)
+  for (const p of b.people) {
+    const kom = !!p.fastRoll && Object.values(p.skill).some(v => v > 0); // den som kom med hela sin person kan redan det hen kan: slumptalen dras ändå, så att de andra får samma (steg 16.3.453)
+    startSkills(b, kom ? { ...p, skill: { ...p.skill } } : p, ageOf(p, b.now));
+    if (!kom) startSmak(b, p);
+  }
 }
 
 // kunskapen: varje teknik i raden kan en del av folket, fler ju lägre nivån och ju äldre man är, som i en by där man lärt av
@@ -244,6 +248,10 @@ export function byggKunskap(b: State, r: VarldRad) {
   const vuxen = (p: Person) => clamp((alder.get(p.id)! - VACKT.lar) / (VACKT.larVuxen - VACKT.lar), 0, 1);
   const tekn = r.tek.filter(id => TEK[id]).sort((a, c) => TEK[a].niva - TEK[c].niva || (a < c ? -1 : 1));
   const iByn = new Set(tekn);
+  // det en fast person redan kunde läggs till efteråt: kunskapen sprids som om ingen kunde något, så att samma rad ger samma spridning
+  // vid varje väckning (steg 16.3.453)
+  const kunde = folk.map(p => p.tek);
+  for (const p of folk) p.tek = undefined;
   for (const id of tekn) {
     const krav = TEK[id].krav.filter(k => iByn.has(k)); // det byn glömt som tekniken bygger på kan ingen (steg 16.1.109)
     const chans = VACKT.kunskap ** (TEK[id].niva - 1);
@@ -260,6 +268,7 @@ export function byggKunskap(b: State, r: VarldRad) {
       if (k) p.skill[k] = Math.max(p.skill[k] ?? 0, clamp((a - ALDER.skickFran) * VACKT.skickAr * (VACKT.skickBas + rnd(b, 'vackt')) * (p.pot.intelligens / 12), 0, 12));
     }
   }
+  folk.forEach((p, i) => { for (const id in kunde[i]) (p.tek ??= {})[id] = Math.max(p.tek[id] ?? 0, kunde[i]![id]); });
 }
 
 // platserna: varje vuxen minns en plats byn känner (radKanner i ort.ts) med chansen VACKT.ort, på radens nivå, utom att bara en
