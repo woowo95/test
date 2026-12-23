@@ -10453,7 +10453,7 @@ SCENARIER.vackttappad = {
 
 SCENARIER.vacktmott = {
   lang: true,
-  text: 'Steg 16.3.357: i en väckt by hittas ingen person på som sällskapet mött (radBesok i resa.ts). Ett sällskap kommer fram till en väckt by, pratar med två personer och går hem: raden har de två som fasta och ingen annan ny, och alla fasta fanns i byn. Platsen blir besökt och inställningen bättre som förut. Ett besök i samma by när den inte är väckt ger som förut en ny person',
+  text: 'Steg 16.3.357: i en väckt by hittas ingen person på som sällskapet mött (radBesok i resa.ts). Ett sällskap kommer fram till en väckt by, pratar med två personer och går hem: raden har de två som fasta och ingen annan ny, och alla fasta fanns i byn, utom de som är på färd. Platsen blir besökt och inställningen bättre som förut. Ett besök i samma by när den inte är väckt ger som förut en ny person',
   kor: () => {
     const ut: [string, boolean][] = [];
     for (const syn of [true, false]) {
@@ -10480,7 +10480,8 @@ SCENARIER.vacktmott = {
       SIM.vackTest(s, r.nr); // byn somnar
       const f1 = fasta(), nya = f1.filter(n => !f0.includes(n));
       ut.push([`${namn}: raden har de två de pratat med som fasta och ingen annan ny (${nya.join(', ')})`, tva.length === 2 && nya.slice().sort().join() === tva.map(p => p.name).sort().join()]);
-      ut.push([`${namn}: alla fasta fanns i byn (${f1.filter(n => iByn.has(n)).length} av ${f1.length})`, f1.every(n => iByn.has(n))]);
+      const pafard = new Set((vl.farder ?? []).flatMap(f => f.fran === r.nr ? f.folk ?? [] : [])), inte = f1.filter(n => !iByn.has(n)); // den som är på färd är inte hemma (steg 16.3.433)
+      ut.push([`${namn}: alla fasta fanns i byn (${f1.length - inte.length} av ${f1.length}), utom de som är på färd (${inte.join(', ') || 'ingen'})`, inte.every(n => pafard.has(n)) && inte.length < f1.length]);
       // byn sover: nästa besök ger som förut en ny person
       const mott0 = r.fasta.filter(f => f.roll === 'mott').length;
       hem(fram());
@@ -10799,9 +10800,10 @@ SCENARIER.vapenhot = {
     const VAPNEN = ['spjut', 'slunga', 'bage'] as const;
     const by = (hot: boolean, jagar: boolean) => {
       const s = SIM.createState(1, START); klockan(s, 9);
-      for (const p of vuxna(s)) p.tek = { ...p.tek, fiskespjut: 1, slunga: 1, bage: 1, yxa: 1, kniv: 1, rep: 1 };
       if (jagar) { (s.stat ??= {}).prod_jakt = 3; s.arbTim = { jakt: 3 }; } // tre timmars jakt om dygnet, som mätningen ger (steg 16.3.314)
       const lage = (x: SIM.State) => { // maten räcker, materialet finns, och hotet är kvar eller borta
+        // alla kan göra vapnen, också den som flyttar in under dygnet: den som inte kan träspjutet fiskar annars för att komma på det
+        for (const p of living(x)) if (!p.tek?.fiskespjut) p.tek = { ...p.tek, fiskespjut: 1, slunga: 1, bage: 1, yxa: 1, kniv: 1, rep: 1 };
         // var och en har egen mat, och byns egen är långt över målet, så att ingen jagar eller fiskar för matens skull
         const eget = (p: SIM.Person) => SIM.ownsAmount(x, p, 'bar');
         for (const p of living(x)) if (eget(p) < 40) SIM.laggIn(x, 'bar', Math.ceil(40 - eget(p)), p.id);
@@ -11707,7 +11709,7 @@ SCENARIER.jakthem = {
 
 SCENARIER.gasthemma = {
   lang: true,
-  text: 'Steg 16.3.433: den som är gäst i huvudbyn finns inte samtidigt hemma (hemmaI i klaner.ts, frågad av byggFasta i vacktfasta.ts). En by väcks medan dess ledare är gäst i huvudbyn: hen finns bara i huvudbyn, och är fortfarande radens ledare när byn somnat. När hen gått hem och byn väcks igen finns hen bara där, som samma person, frisk och som ledare. Den som är på färd eller död finns inte heller i byn, vare sig hen är känd av huvudbyn eller en av radens fasta personer. Byns ruta på världskartan (byFlikar i ort.ts) visar alla som finns kvar, också den som gått hem från huvudbyn, men inte de döda',
+  text: 'Steg 16.3.433: den som är gäst i huvudbyn finns inte samtidigt hemma (hemmaI i klaner.ts, frågad av byggFasta i vacktfasta.ts). En by väcks medan dess ledare är gäst i huvudbyn: hen finns bara i huvudbyn, och är fortfarande radens ledare när byn somnat. När hen gått hem och byn väcks igen finns hen bara där, som samma person, frisk och som ledare. Den som är på färd eller död finns inte heller i byn, vare sig hen är känd av huvudbyn eller en av radens fasta personer. Byns ruta på världskartan (byFlikar i ort.ts) visar dem som är hemma, också den som gått hem från huvudbyn, men inte de på färd (steg 16.3.427) eller de döda',
   kor: () => {
     const { s, vl, r } = somnaBy(true)!, k = r.syn!, l = SIM.radLedare(r)!, ut: [string, boolean][] = [];
     const antal = (b: SIM.State, namn: string, kon: string) => b.people.filter(p => SIM.alive(p) && p.name === namn && p.sex === kon).length + (b === s ? s.people.filter(p => p.gast && p.died === undefined && !SIM.alive(p) && p.name === namn && p.sex === kon).length : 0);
@@ -11742,7 +11744,7 @@ SCENARIER.gasthemma = {
     const visas = new Set((SIM.byFlikar(s, nr)?.folket ?? []).map(p => p.namn)), kp = k.personer.find(q => q.namn === l.namn && q.sex === l.kon);
     const gick = kand('Provhemgången'); k.personer.at(-1)!.borta = s.now; // bara känd av huvudbyn, och hemma efter ett besök
     ut.push([`byns ruta visar den som gått hem från huvudbyn (${l.namn}, ${gick})`, kp?.borta !== undefined && visas.has(l.namn) && !!SIM.byFlikar(s, nr)?.folket?.some(p => p.namn === gick)]);
-    ut.push([`och de som är hemma och på färd, men inte de döda (${doda.filter(n => visas.has(n)).join(', ') || 'ingen död'})`, [...hemma, ...fard].every(n => visas.has(n)) && !doda.some(n => visas.has(n))]);
+    ut.push([`och de som är hemma, men inte de på färd eller döda (${[...fard, ...doda].filter(n => visas.has(n)).join(', ') || 'ingen av dem'})`, hemma.every(n => visas.has(n)) && ![...fard, ...doda].some(n => visas.has(n))]);
     return ut;
   },
 };
