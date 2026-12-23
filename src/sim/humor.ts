@@ -49,8 +49,8 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 // dagtimme risken för den vuxne som mår under `HUMOR.grans`; ett utbrott som kommer väntar i `p.ubr` i högst
 // `HUMOR.vantar` timmar. `utbrottVal` i val.ts tar det efter `needs()` när hungern, törsten, kylan och tröttheten är
 // klara (`utbrottNu`, `utbrottBorjar`: loggen, `count` och den som får ta emot det), och `utbrottKlar` (KLAR i steg.ts)
-// slår sönder saken och ger "Fick ur mig det" (`lattnad`, ur radens `latt`; går det ut över någon kommer den redan när det
-// landat). `lattnadNu(p, now)` är hur stor del av ilskan som är tömd, och risken är så stor del lägre. Göra slut använder `skiljas` i samtal.ts. Den som slår tar ibland sitt
+// slår sönder saken och ger "Fick ur mig det" (`lattnad`, ur radens `latt`; går det ut över någon kommer den när det
+// landat, och inte alls om den andra kom undan). `lattnadNu(p, now)` är hur stor del av ilskan som är tömd, och risken är så stor del lägre. Göra slut använder `skiljas` i samtal.ts. Den som slår tar ibland sitt
 // barn, som då alltid får upplevelsen 'slagen' (och 'slagenIgen' andra gången) i uppvaxt.ts. Barnens utbrott (steg
 // 3.2.4): raderna med `barn` (skrika, trotsa, puttas med ett syskon, `mal` = 'syskon', och springa iväg).
 // `utbrottChans(s, p)` är risken per timme: mindre med en förälder nära (`foraldNara`, `foraldRisk`) och en stund efter
@@ -105,7 +105,7 @@ export const HUMOR = balans('humor', {
   naAvst: 2, // den arge går fram till den hen slår, och slaget landar bara om den andra står inom så många rutor när hen är framme (steg 16.3.186)
   // de allvarliga utbrotten (steg 3.2.3)
   grad3: 1, grad4: 1.25, grad5: 1.5, // allvaret från vilket det blir grad 3 (bädden, göra slut, slå), 4 (misshandel, flytta ut) och 5 (dråp)
-  drapEmp: 6, drapHumor: 0.1, drapUtb: 2, // dråp bara för den som har högst så här mycket empati, högst så här bra humör och minst så här många utbrott nyss, allt på en gång (annars misshandel)
+  drapEmp: 3, drapHumor: 0.1, drapUtb: 3, // dråp bara för den som har högst så här mycket empati, högst så här bra humör och minst så här många utbrott nyss, allt på en gång (annars misshandel)
   barnSla: 0.25, // den som slår och har ett barn nära slår barnet med den här chansen
   brytOp: 50, // den som bryter en vänskap: relationen sjunker så mycket ...
   brytTanke: 0.15, brytDygn: 3, // ... och den andra mår så mycket sämre i så många dygn
@@ -310,17 +310,23 @@ function utbrottMot(s: State, p: Person, k: Utbrott, mal: Person) {
 // symbolen för utbrottets grad (steg 3.10.13): utbrottet är uppgiftens task.tool (val.ts)
 export const utbIkon = (t: Task) => t.tool && t.tool in UTBROTT ? 'utb' + UTB[t.tool as Utbrott].grad : undefined;
 
-// när utbrottet är över (steg.ts): saken är sönder, och ilskan är tömd en tid
+// när utbrottet är över (steg.ts): saken är sönder, och ilskan är tömd en tid, om utbrottet blev av. Går det ut över någon (mal
+// på raden) kom lättnaden redan när det landade (utbrottMot), och kom den andra undan blir det ingen; är saken borta när hen är
+// klar blir det ingen heller
 export function utbrottKlar(s: State, p: Person, t: Task) {
+  const rad = t.tool && t.tool in UTBROTT ? UTB[t.tool as Utbrott] : undefined;
+  let blevAv = !rad?.mal;
   if (t.act === 'supa') supa(s, p); // supandet (steg 9.6.15)
   if (t.tool === 'rasera' && t.ref !== undefined) { // stationen eller möbeln rivs, med hälften av materialet kvar (steg 16.1.179)
     const x = stationerOf(s).find(q => q.id === t.ref);
+    blevAv = !!x;
     if (x) { rivStation(s, x, `${p.name} slog sönder ${(stationDef(x.k)?.namn ?? x.k).toLowerCase()}.`); count(s, 'utb_sonder_' + x.k); }
   } else if (t.act === 'krossa' && t.ref !== undefined) {
     const x = tingOf(s).find(q => q.id === t.ref && q.hos === undefined && q.bar === undefined && q.lass === undefined);
+    blevAv = !!x;
     if (x) { s.ting = tingOf(s).filter(q => q !== x); count(s, 'utb_sonder_' + x.k); }
   }
-  if (t.tool && t.tool in UTBROTT) lattnad(s, p, t.tool as Utbrott);
+  if (rad && blevAv) lattnad(s, p, t.tool as Utbrott);
 }
 
 // att flytta ut (steg 3.2.3) händer direkt, inte som en handling: bara den som inte har en partner i byn, och bara om minst
