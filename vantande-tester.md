@@ -41,11 +41,16 @@ Kvar röda, och varför:
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 
 - klinplan: provet beror på vad byn väljer att bygga först (grönt i en av sex slumpföljder, både före och efter sömnen i 16.1.140). Byn i provet ställs upp så att den redan har det andra, kravet är kvar. Görs efter steg 16.3.407.
-- hyllautanplanka: en björn dödade två av fyra vuxna i provets by. Djuren tas bort ur provet, kravet är kvar. Görs efter steg 16.3.407.
+- hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött ändå: hyllan stod inom 240 timmar (tio dygn, tio år i spelet) i 2 av 6 slumpföljder, och inte med dagens slump. Byns fyra rep går åt till annat, i de fall som följts till bälten som flätas i mörkret, innan hyllan byggs. Den som tar material frågar inte vad byns projekt saknar (`getable` i behov.ts drar bara av det som sparas till elden).
 - hovarde: provet skrivs om i steg 16.3.406.
 
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
+
+Till fasens Balans, ur mätningen av troutifran (tron som kommer med en inflyttare, `TRO.sprid` i religion.ts):
+- Mätt i testbyn med frö 1511 och olika slump, fem gånger åtta dygn (åtta år i spelet, drygt en vecka i verkligheten). Den troende hade 103–202 samtal med 11–16 personer, ungefär ett till två per par och dygn. Kommentaren vid talet räknar med hundratals på några dygn.
+- Chansen att en som inte tror börjar tro är i snitt ungefär 5 på 10 000 per samtal och som mest 15. Summan av chanserna blev 0,04–0,10 på åtta dygn. I samma takt tar det ungefär 125 dygn innan någon tar tron, och på 20 dygn (20 år i spelet, knappt tre veckor) händer det i högst ungefär var sjunde by. Scenariot kräver att det händer inom 20 dygn.
+- I två av de fem fanns ingen troende kvar efter fyra till fem dygn. I alla fem växte en annan tro fram under tiden.
 
 Kvar från 16.1:
 - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
