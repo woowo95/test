@@ -20,7 +20,7 @@ import { LARM, handelse, horLarm } from './rykten';
 import { SAKER, SAK_LIST } from './saker';
 import { vattenNu } from './sjo';
 import { avst, clamp, hash3, rnd } from './slump';
-import { MITTKROPP, STRID, VAGNING, VAPEN, kraftI, personKampe, stridsvarde, vagningMot, type Vapen, efterKampen, harSlagits, stodKvar, type Kampe } from './strid';
+import { MITTKROPP, STRID, VAGNING, VAPEN, kraftI, personKampe, stridsvarde, vagningMot, type Vapen, efterKampen, harSlagits, iStrid, stodKvar, type Kampe } from './strid';
 import { isLight, lightLevel } from './tid';
 import { larmAvbryter, motFara, synhallAv, vaken } from './handlingar';
 import { lagGaller } from './lagar';
@@ -639,7 +639,7 @@ function vagare(s: State, f: Rovarflock | undefined, folk: Person[]): Vagare[] {
   });
 }
 // bara de som står upp räknas (steg 16.3.481), som i striden: den som fallit eller flyr ur en strid som pågår, eller svimmat, slåss inte nu
-const uppe = (s: State, p: Person) => !p.svimmat && (kartStridAv(s, p)?.st.kampar.find(k => k.pid === p.id)?.lage ?? 'strid') === 'strid';
+const uppe = (s: State, p: Person) => { const k = kartStridAv(s, p)?.st.kampar.find(q => q.pid === p.id); return !p.svimmat && (!k || iStrid(k)); };
 const staende = (s: State, f: Rovarflock) => rovarna(s, f).filter(q => !gr(q).flytt && uppe(s, q));
 // styrkan hos n i gänget: medel av dem som är kvar i det, med vapnen de har
 const ensamRovare = () => kraftI({ id: 0, namn: '', sida: 1, st: MITTKROPP, vapen: 'hand', klader: [], fart: 1, x: 0, y: 0 });
