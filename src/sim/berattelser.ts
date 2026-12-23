@@ -3070,11 +3070,12 @@ const MDEF = {
     { t: '{motgang} tog slut.{doda}', om: f => !!f.doda },
     { t: 'Byn hade kämpat med {om} i {langd}, och alla överlevde inte.{doda}', om: f => !!f.doda },
   ],
-  // epidemin när en stor del av byn har varit sjuk (när smittan tagit slut skrivs k_epidemi): {sjukdom} och {antal}
+  // epidemin när en stor del av byn har varit sjuk (när smittan tagit slut skrivs k_epidemi): {sjukdom}, {antal}, {forsta} = den
+  // första sjuka i utbrottet, smittat = någon av de sjuka fick den av en annan (en förgiftning smittar inte)
   k_epidemiBorjar: [
     '{Sjukdom} gick genom byn. {Antal} hade redan blivit sjuka.',
-    'Det var {arstid} när {sjukdom} spred sig från den ena till den andra. {Antal} hade insjuknat.',
-    '{forsta} var den första som blev sjuk i {sjukdom}. Nu var de {antal}.',
+    '{forsta} var den första som blev sjuk i {sjukdom}. Nu hade {antal} blivit det.',
+    { t: 'Det var {arstid} när {sjukdom} spred sig från den ena till den andra. {Antal} hade insjuknat.', om: f => f.smittat === true },
   ],
   // grannarna och affärerna (handel.ts, resa.ts, liv.ts, ort.ts, grannbyar.ts, stangning.ts och byggplan.ts)
   k_forstaHandlare: [
@@ -3117,7 +3118,7 @@ const MDEF = {
   ],
   k_turne: [
     '{namn} kom hem från en turné till {by}{gava}.',
-    'Folket i {by} hade fått se {namn} uppträda. {Hen} kom hem från sin turné{gava}.',
+    'I {by} tyckte man bättre om byn sedan {namn} hade varit där på turné. {Hen} kom hem{gava}.',
   ],
   k_nyBy: [
     'En ny by grundades vid {hem}: {by}. Det var {folk} som lämnade byn.{skal}',

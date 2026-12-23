@@ -6796,7 +6796,7 @@ SCENARIER.faltbuske = {
 };
 
 SCENARIER.kronikamallar = {
-  text: 'Steg 16.3.282: krönikans rader skrivs ur mallar i BERATTELSER i stället för med färdiga texter i koden. En epidemi, en dödsdom på tinget och ett torg ger var sin rad vars slag är en mall med minst två varianter utan villkor, och raden i loggen är kvar som den var. Varje krönikemall har minst två varianter och en kategori i krönikan, varianterna väljs utan spelets slump, ingen mening börjar med liten bokstav, och ingen fil i simuleringen ger krönikan en färdig text',
+  text: 'Steg 16.3.282: krönikans rader skrivs ur mallar i BERATTELSER i stället för med färdiga texter i koden. En epidemi, en dödsdom på tinget och ett torg ger var sin rad vars slag är en mall med minst två varianter utan villkor, och raden i loggen är kvar som den var. Varje krönikemall har minst två varianter och en kategori i krönikan, varianterna väljs utan spelets slump, ingen mening börjar med liten bokstav, och ingen fil i simuleringen ger krönikan en färdig text. En matförgiftning som drabbar en stor del av byn sägs aldrig ha spridit sig från den ena till den andra, men det kan kopporna som smittat',
   kor: () => {
     const reg = SIM.BERATTELSER as Record<string, SIM.Variant[] | undefined>, fria = (k: string) => (reg[k] ?? []).filter(v => typeof v === 'string').length;
     const rader = (s: SIM.State, n0: number, k: string) => (s.hist?.kronika ?? []).slice(n0).filter(r => r[2] === k).map(r => r[1]);
@@ -6806,6 +6806,14 @@ SCENARIER.kronikamallar = {
     delete e.epidemi;
     for (const p of sjuka) { delete p.sjuk; delete p.immun; SIM.insjukna(e, p, 'koppor'); p.sjuk!.tecken = e.now; SIM.sjukSteg(e, p, 60, false, false); }
     const epi = rader(e, en0, 'k_epidemiBorjar');
+    // tolv utbrott vid var sin tid: matförgiftningen, som ingen får av en annan, och kopporna, som de andra får av den första
+    const utbrott = (k: SIM.SjukId, smittad: boolean) => Array.from({ length: 12 }, (_, i) => {
+      const b = SIM.cloneState(testBy(10)), n0 = b.hist?.kronika.length ?? 0, folk = living(b).slice(0, sjuka.length);
+      delete b.epidemi; b.now += i * HOUR;
+      for (const p of folk) { delete p.sjuk; delete p.immun; SIM.insjukna(b, p, k); p.sjuk!.tecken = b.now; if (smittad && p !== folk[0]) p.sjuk!.av = folk[0]!.id; SIM.sjukSteg(b, p, 60, false, false); }
+      return rader(b, n0, 'k_epidemiBorjar');
+    }).flat();
+    const matsjuk = utbrott('matforgiftning', false), smittade = utbrott('koppor', true), spred = (x: string) => /från den ena till den andra/.test(x);
     // torget: byn växer
     const t = SIM.createState(6, START); klockan(t, 10);
     for (let i = 0; i < 12; i++) nyInvanare(t, i % 2 ? 'm' : 'k', 25);
@@ -6846,6 +6854,7 @@ SCENARIER.kronikamallar = {
     for (let i = 0; i < 12; i++) { t.now += HOUR; olika.add(SIM.kronikaBer(t, 'k_torg', i, {})); }
     return [
       [`epidemin står i krönikan ur sin mall ("${epi[0] ?? 'ingen rad'}", ${fria('k_epidemiBorjar')} varianter utan villkor)`, epi.length === 1 && ur('k_epidemiBorjar', epi[0]) && /kopporna/i.test(epi[0]!) && fria('k_epidemiBorjar') >= 2],
+      [`en matförgiftning sägs aldrig ha smittat (${matsjuk.length} rader, ${new Set(matsjuk).size} olika), men kopporna kan ha spridit sig från den ena till den andra (${smittade.filter(spred).length} av ${smittade.length})`, matsjuk.length === 12 && new Set(matsjuk).size >= 2 && !matsjuk.some(spred) && smittade.length === 12 && smittade.some(spred)],
       [`dödsdomen står i krönikan ur sin mall ("${dom[0] ?? 'ingen rad'}", ${fria('k_dodsdom')} varianter utan villkor)`, dom.length === 1 && ur('k_dodsdom', dom[0]) && dom[0]!.includes(namn) && fria('k_dodsdom') >= 2],
       [`torget står i krönikan ur sin mall ("${torg[0] ?? 'ingen rad'}", ${fria('k_torg')} varianter utan villkor)`, torg.length === 1 && ur('k_torg', torg[0]) && fria('k_torg') >= 2],
       ['loggens rader om domen och torget är kvar som de var', domLogg && torgLogg],
@@ -6878,7 +6887,7 @@ const KRONIKEFALT: Record<string, SIM.Fyllning> = {
   k_fest: { fest: 'vårfesten', ...AR, delar: 'Tolv åt vid gillet och Ylva uppträdde.' }, k_myroffer: { sak: 'ett svärd', ...TRON },
   k_torg: AR, k_rivet: { hus: 'den andra hyddan' }, k_nyFunktion: { fore: 'sovsalen', hus: 'verkstaden' }, k_eldflytt: { namn: 'Bo' }, k_forstaForetag: { foretag: 'Bos krukor', agare: 'Bo', ...AR },
   k_konstDog: { ...P, ord: 'konsten', konst: 'att odla', halv: ' Ask hade inte lärt sig klart och mindes det bara till hälften.' }, k_ortGlomd: { karta: true, plats: 'sjön Långvattnet', sist: '; Bo var den sista som visste om platsen' }, k_tradition: { ratt: 'Bos gryta', ganger: 'tio gånger', kock: 'Bo', ...AR },
-  k_motgangBorjar: { om: 'en hård vinter', folk: 'tolv människor', ...AR }, k_motgangSlut: { motgang: 'Torka', om: 'en torka', doda: ' Två dog.', langd: 'två år' }, k_epidemiBorjar: { sjukdom: 'kopporna', antal: 'fem', forsta: 'Bo', ...AR },
+  k_motgangBorjar: { om: 'en hård vinter', folk: 'tolv människor', ...AR }, k_motgangSlut: { motgang: 'Torka', om: 'en torka', doda: ' Två dog.', langd: 'två år' }, k_epidemiBorjar: { sjukdom: 'kopporna', antal: 'fem', forsta: 'Bo', smittat: true, ...AR },
   k_forstaHandlare: { namn: 'Vigge', by: 'Hövik', utr: 'ryggsäcken', full: 'full' }, k_foretagSalt: { namn: 'Bo', foretag: 'byns smedja', saljare: 'Ask', tid: 'två år' }, k_foretagStangt: { foretag: 'byns smedja', tid: 'två år' }, k_husSkuld: { namn: 'Bo', kopare: 'Ylva' },
   k_nyhet: { plats: 'Hövik', vad: 'Hövik har fått en ny ledare, Tora', kom: 'någon', tid: 'två år', ...AR }, k_sandebudUt: { fran: 'byns', ton: 'vänliga', by: 'Hövik', gava: ' och gav tre skinn', ...AR }, k_sandebudIn: { namn: 'Tora', by: 'Hövik', ton: 'ett vänligt', vem: 'Bo', gava: ', och lämnade tre skinn som gåva' },
   k_uppdrag: { ...AR, folk: 'sällskapet', resa: 'ett uppdrag', mal: ' till Hövik', borta: 'två år', uppdrag: ' Uppdraget hjälp med skörden klarades.' }, k_turne: { ...P, by: 'Hövik', gava: ' med tolv silver i gåva' }, k_nyBy: { hem: 'skogen i norr', by: 'Bos folk', folk: 'Bo och Ylva', skal: ' Det var trångt i byn.' },
