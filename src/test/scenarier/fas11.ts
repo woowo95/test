@@ -5869,7 +5869,7 @@ SCENARIER.aterbygge = {
     SIM.step(b1, 2 * 3600);
     const a = bild(b1);
     SIM.vackTest(s, r.nr); // somnar
-    const fasta = r.fasta.filter(f => f.dor === undefined).map(f => f.namn);
+    const fasta = r.fasta.filter(f => f.dor === undefined || f.dor > b1.now).map(f => f.namn); // (ledarens dödsdag är bestämd i förväg)
     const b2 = SIM.vackTest(s, r.nr)!, c = bild(b2);
     SIM.step(b2, 2 * 3600);
     SIM.vackTest(s, r.nr);
