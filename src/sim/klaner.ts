@@ -88,16 +88,19 @@ export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u:
 }
 // de kända som lever: utom dem som inte längre finns i byn (steg 16.1.122)
 export const kandaKvar = (k: Klan) => { const doda = new Set((k.doda ?? []).map(d => d.namn)); return k.personer.filter(q => !doda.has(q.namn)); };
-const sammaGast = (k: Klan, q: KlanPerson) => (p: Person) => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex;
+const sammaGast = (k: Klan, q: Pick<KlanPerson, 'namn' | 'sex'>) => (p: Person) => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex;
 // så många från byn huvudbyn känner: de sparade, och gästerna som är här för första gången (de sparas när de går hem, gastHem)
 const kandaFran = (s: State, k: Klan) => kandaKvar(k).length + s.people.filter(p => p.gast?.klan === k.id && p.died === undefined && !k.personer.some(q => sammaGast(k, q)(p))).length;
 // namnen på dem från byn som är gäster i huvudbyn just nu (steg 16.3.425)
 export const iHuvudbyn = (s: State, k: Klan): string[] => s.people.flatMap(p => p.gast?.klan === k.id ? [p.name] : []);
-// de kända som är hemma i sin by: varken gäst i huvudbyn eller på färd
-export function kandaHemma(s: State, k: Klan): KlanPerson[] {
-  const fard = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === k.rad ? f.folk ?? [] : []));
-  return kandaKvar(k).filter(q => !fard.has(q.namn) && !s.people.some(sammaGast(k, q)));
+// vem som är hemma i byn med radnumret nr (förbindelsen k, om huvudbyn känner den): den som lever och varken är gäst i huvudbyn
+// eller på färd. Gäller de kända (kandaHemma) och radens fasta personer (byFlikar i ort.ts, steg 16.3.427)
+export function hemmaI(s: State, nr: number | undefined, k?: Klan): (q: Pick<KlanPerson, 'namn' | 'sex'>) => boolean {
+  const ute = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === nr ? f.folk ?? [] : [])), doda = new Set((k?.doda ?? []).map(d => d.namn));
+  return q => !doda.has(q.namn) && !ute.has(q.namn) && !(k && s.people.some(sammaGast(k, q)));
 }
+// de kända som är hemma i sin by
+export const kandaHemma = (s: State, k: Klan): KlanPerson[] => k.personer.filter(hemmaI(s, k.rad, k));
 // gästen p dog i huvudbyn och är död också i sin hemby (steg 16.3.426): hen skrivs in bland byns döda, en gång per person, med
 // den som dödade hen (av = en bybos id), så att fastaI och kandIgen hoppar över hen. Är hen en av radens fasta personer är det
 // dödsdagen där också, och ledde hen byn kommer bytet nu (KOHANDELSER.ledare i radperson.ts)

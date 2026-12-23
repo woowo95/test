@@ -8201,6 +8201,39 @@ SCENARIER.gastdod = {
   },
 };
 
+SCENARIER.rutansfolk = {
+  text: 'Steg 16.3.427: fliken Folket i byns ruta på världskartan visar byns kända personer som lever och är hemma (Grannbyns folk). En gäst som gått hem står i fliken. Den som är gäst i huvudbyn eller på färd gör det inte förrän hen kommit hem, och den som dött gör det inte, vare sig hen är känd från ett besök, en av radens fasta personer eller båda',
+  kor: () => {
+    const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!, fodd = s.now - 30 * SIM.DAY;
+    const r = vl.rader!.find(x => x.syn && x.nr !== vl.huvud && SIM.lever(vl, x) && SIM.radLedare(x) && vl.platser!.some(q => q.by === x.nr));
+    if (!r) return [['en grannby som huvudbyn känner och som har en ledare', false]];
+    const k = r.syn!, led = SIM.radLedare(r)!, nr = vl.platser!.find(q => q.by === r.nr)!.nr;
+    SIM.larOrt(s, vuxna(s)[0]!, nr, SIM.O_BESOKT, 1); SIM.raknaBynVet(s);
+    const ny = (namn: string): SIM.KlanPerson => ({ namn, sex: 'm', roll: 'jagare', fodd });
+    const fast = (namn: string): SIM.FastPerson => ({ namn, kon: 'm', fodd, roll: 'mott' });
+    // Hemkomne, Gästen och Döde kommer som gäster; Färdaren och Fastfärdaren går på färd; Bortgångne dör hemma när byn krymper
+    k.personer = [...k.personer.filter(q => q.namn === led.namn), ...['Hemkomne', 'Gästen', 'Döde', 'Färdaren', 'Bortgångne', 'Hemma'].map(ny)];
+    k.doda = [{ namn: 'Bortgångne', av: -1, t: s.now }];
+    r.fasta = [led, ...['Gästen', 'Döde', 'Fastfärdaren', 'Bortgångne', 'Fasthemma'].map(fast)]; r.ledare = 0;
+    const GASTER = ['Hemkomne', 'Gästen', 'Döde'], z = SIM.zoneOf(s)!, fl = rovarGang(s, 3, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: k.id });
+    const [hem, gast, dod] = fl.folk.map((id, i) => { const p = SIM.gastAv(s, id)!; p.name = GASTER[i]!; p.sex = 'm'; p.born = fodd; return p; }) as [SIM.Person, SIM.Person, SIM.Person];
+    const fard = { id: 990427, fran: r.nr, till: vl.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, folk: ['Färdaren', 'Fastfärdaren'] } as SIM.RadFard;
+    vl.farder!.push(fard);
+    const folket = () => SIM.byFlikar(s, nr)?.folket?.map(p => p.namn) ?? [], lika = (l: string[], v: string[]) => l.length === v.length && v.every(n => l.includes(n));
+    const ute = folket();
+    SIM.gastGar(s, hem.id, true); SIM.gastDor(s, dod, 'av sjukdom');
+    const kp = k.personer.find(q => q.namn === 'Hemkomne'), sen = folket();
+    vl.farder = vl.farder!.filter(f => f !== fard); SIM.gastGar(s, gast.id, true);
+    const sist = folket(), rutan = SIM.byFlikar(s, nr)?.folket?.find(p => p.namn === led.namn);
+    return [
+      [`medan tre är gäster och två på färd visas de som är hemma (${ute.join(', ')})`, lika(ute, [led.namn, 'Hemma', 'Fasthemma'])],
+      [`gästen som gått hem står i fliken, men inte den som är kvar som gäst, den på färd eller den döda (${sen.join(', ')})`, kp?.borta !== undefined && lika(sen, [led.namn, 'Hemma', 'Fasthemma', 'Hemkomne'])],
+      [`när färden och den andra gästen kommit hem visas de också (${sist.join(', ')})`, lika(sist, [led.namn, 'Hemma', 'Fasthemma', 'Hemkomne', 'Gästen', 'Färdaren', 'Fastfärdaren'])],
+      [`ledaren står som ledare (${rutan?.roll})`, rutan?.roll === 'Ledare'],
+    ];
+  },
+};
+
 SCENARIER.sandebudgava = {
   text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',
   kor: () => {
