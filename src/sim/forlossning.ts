@@ -39,6 +39,7 @@ export const FORL = balans('forlossning', {
   lake: 0.08, egna: 0.1, rena: 0.15, varm: 0.1, kokt: 0.1, remsa: 0.1, // vårdkvaliteten: per poäng i Läkekonst, per eget barn (högst 3), och för det andra
   fel: 0.25, // när förloppet gått fel räknas avståndet till modern så här mycket kortare i valet av vem som vårdas (som en blödning med en kvarts timme kvar)
   morRisk: 1, // modernas risk gånger detta (för scenarierna)
+  barnRisk: 1, // barnens risk gånger detta (för scenarierna)
 });
 // hjälparens vårdkvalitet (0–1) vid modern m
 export function vardKvalitet(s: State, g: Person | undefined, m: Person) {
@@ -69,7 +70,7 @@ export function hjalparen(s: State, m: Person) {
 export function forlossRisk(s: State, m: Person) {
   const fo = m.foder, f = FORLOPP[fo?.f ?? 'vanlig'], g = fo?.hjalp !== undefined ? byId(s, fo.hjalp) : undefined;
   const q = vardKvalitet(s, g && alive(g) ? g : undefined, m), minska = 1 - FORL.vard * q;
-  return { f, mor: f.mor * minska * FORL.morRisk, barn: f.barn * (f.dott ? 1 : minska) * (FORL.morRisk > 1 ? 0 : 1), tva: !!f.tva };
+  return { f, mor: f.mor * minska * FORL.morRisk, barn: f.barn * (f.dott ? 1 : minska) * FORL.barnRisk, tva: !!f.tva };
 }
 // brådskan i vården (bradska i halsa.ts): när förloppet gått fel som en blödning (FORL.fel), annars som ett vanligt sår
 export const forlossBradska = (q: Person) => q.foder && FORLOPP[q.foder.f]?.fel ? FORL.fel : 1;
