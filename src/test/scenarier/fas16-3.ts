@@ -6750,11 +6750,12 @@ SCENARIER.krukslit = {
     const { KRUKA } = SIM, GRYTA = SIM.KATEGORIER.gryta.passiv * SIM.MIN;
     // två lika kärl av sorten k på samma sorts plats i förrådet: det ena ställs i läget satt, det andra står tomt. Byns system räknar
     // (TAKTER) i tim timmar. Ger det kärlen slitits
-    const par = (k: string, satt: (s: SIM.State, t: SIM.Ting) => void, lit: boolean, tim = 10, skick = 1) => {
+    const par = (k: string, satt: (s: SIM.State, t: SIM.Ting) => void, lit: boolean, tim = 10, skick = 1, vidEld = false) => {
       const s = SIM.createState(1, START), p = vuxna(s)[0];
       s.fire.lit = lit; s.fire.fuel = lit ? 1000 : 0; setMat(s, {});
       const [a, b] = [0, 1].map(() => Object.assign(SIM.addTool(s, k, p), { q: SIM.NORMAL, c: skick, hos: undefined, x: undefined, y: undefined }) as SIM.Ting);
       SIM.placeTools(s);
+      if (vidEld) { const e = SIM.eldXY(s, s.fire); for (const t of [a, b]) { t.x = e.x + 1; t.y = e.y; } } // båda på rutan bredvid elden (steg 16.3.211)
       const lika = SIM.slitageNu(s, a, a).per === SIM.slitageNu(s, b, b).per;
       for (let m = 0; m < tim * 60; m++) {
         satt(s, a);
@@ -6772,7 +6773,8 @@ SCENARIER.krukslit = {
     // en gryta på 10 minuter i timmen, som är klar långt innan krukorna räknas
     const glest = par(M, (s, t) => { if (Math.round(s.now / SIM.MIN) % 60 === 5) gryta()(s, t); }, true);
     const buljong = par(M, gryta({ r: 'buljong', vatska: 1 }, 11 * HOUR), true);
-    const sno = par(M, (s, t) => { t.inne = { v: 'sno', n: 1, t: s.now }; }, true), snoSlackt = par(M, (s, t) => { t.inne = { v: 'sno', n: 1, t: s.now }; }, false);
+    const snon = (s: SIM.State, t: SIM.Ting) => { t.inne = { v: 'sno', n: 1, t: s.now }; };
+    const sno = par(M, snon, true, 10, 1, true), snoSlackt = par(M, snon, false, 10, 1, true), snoLangt = par(M, snon, true); // vid elden, vid en släckt eld och i förrådet medan elden brinner (steg 16.3.211)
     const syras = par('lerkruka_stor', gryta({ r: 'surkal', syr: 1 }, 11 * HOUR), true), jarn = par('jarngryta', gryta({}, 11 * HOUR), true);
     const slut = par(M, gryta({}, 11 * HOUR), true, 10, lang.elden / 2), finns = (r: typeof slut, t: SIM.Ting) => SIM.tingOf(r.s).includes(t);
     const ggr = (x: number) => `${x.toFixed(1)} gånger`, pct = (x: number) => `${(x * 100).toFixed(1)} %`, nara = (x: number, y: number) => Math.abs(x - y) < 0.05 * y;
@@ -6809,7 +6811,7 @@ SCENARIER.krukslit = {
       [`den som kokar vatten (${vatten.min.toFixed(1)} minuter, ${ggr(vatten.ggr)}) eller örtte (${ggr(te.ggr)}) vid lägerelden sliter krukan som grytan medan det kokar`, nara(vatten.ggr, KRUKA.eldSlits) && nara(te.ggr, KRUKA.eldSlits)],
       [`det som kokas i en lerkruka i örtköket likadant (${iKoket.map(a => `${a.id} ${a.ggr.toFixed(1)}`).join(', ')})`, iKoket.every(a => nara(a.ggr, KRUKA.eldSlits))],
       [`saften, som görs utan eld, ger inget extra slitage (${ggr(saft.ggr)}), inte heller bläcket, målarfärgen och oljan i en oljelampa (${utanEld.map(a => `${a.id} ${a.ggr.toFixed(1)}`).join(', ')})`, nara(saft.ggr, 1) && utanEld.every(a => nara(a.ggr, 1))],
-      [`när elden är släckt slits krukan som i förrådet (grytan ${ggr(slackt.ggr)}, snön ${ggr(snoSlackt.ggr)})`, nara(slackt.ggr, 1) && nara(snoSlackt.ggr, 1)],
+      [`när elden är släckt slits krukan som i förrådet (grytan ${ggr(slackt.ggr)}, snön ${ggr(snoSlackt.ggr)}), och krukan med snö som står i förrådet medan elden brinner också (${ggr(snoLangt.ggr)})`, nara(slackt.ggr, 1) && nara(snoSlackt.ggr, 1) && nara(snoLangt.ggr, 1)],
       [`krukan där det syras utan eld (${ggr(syras.ggr)}) och järngrytan på elden (${ggr(jarn.ggr)}) slits som i förrådet`, nara(syras.ggr, 1) && nara(jarn.ggr, 1)],
       [`inforutan säger att krukan slits av elden (${lang.sl.orsak}, i förrådet ${lang.sb.orsak}), i samma takt`, lang.sl.orsak === 'elden' && lang.sb.orsak !== 'elden' && nara(lang.sl.per / lang.sb.per, KRUKA.eldSlits)],
       [`en sliten kruka går sönder på elden och är borta (${finns(slut, slut.a) ? 'finns kvar' : 'borta'}), den i förrådet finns kvar (${finns(slut, slut.b)}), och den räknas som förbrukad (${slut.s.forbruk?.['@lerkruka'] ?? 0})`, !finns(slut, slut.a) && finns(slut, slut.b) && (slut.s.forbruk?.['@lerkruka'] ?? 0) >= 1],
@@ -7005,6 +7007,82 @@ SCENARIER.krukstorlek = {
       [`varje vätska tar den minsta lediga krukan bland dem i sin lista och de större (fel: ${fel.join(', ') || 'inga'})`, !fel.length],
       [`växten sätts i den minsta lediga krukan (${kort(vAlla)}, utan liten ${kort(vMellan)}, bara stor ${kort(vStor)})`, vAlla === L && vMellan === M && vStor === S],
       [`den större väger mer (${vikt.join(', ')} kg), och med 1 te i är den mellanstora upptagen (${full.inne?.n} av ${karRymmer(full)})`, vikt[0]! < vikt[1]! && vikt[1]! < vikt[2]! && full.inne?.v === 'te' && !ledigFor(f, 'te')],
+    ] as [string, boolean][];
+  },
+};
+
+
+// steg 16.3.211: snön smälts vid elden (snoStart, snoKlar och snoFram i vatskor.ts, vidBrinnande i kruka.ts)
+SCENARIER.snokruka = {
+  lang: true,
+  text: 'Steg 16.3.211: snön smälts vid elden. Den törstige går till en ledig lerkruka, fyller den med snö och bär den till den närmaste elden som brinner, också byns kruka, och krukan står där när snön smälter. Sedan dricker hen, och resten blir kvar. En kruka med snö långt från elden är fortfarande snö efter TORST.snoMin fast elden brinner, och en vid en släckt eld också; vid elden som brinner är den vatten efter TORST.snoMin. Den som avbryts lämnar snön i krukan, och nästa törstiga bär den till elden',
+  kor: () => {
+    const { TORST, KRUKA, eldXY, tingOf } = SIM, M = 'lerkruka_mellan';
+    // en by i kylan med is på sjön och utan dryck; elden brinner, och krukan står i förrådet långt från den. Bara p är törstig
+    const by = (agare?: number) => {
+      const s = SIM.createState(6, START); s.kal = SIM.nyKalender(s.now, 0); klockan(s, 10); setFood(s, 60); SIM.setAmount(s, 'ved', 100); tandEld(s, 40); s.is = { vatten: 0, cm: 3 };
+      const p = vuxna(s)[0]!; s.ting = tingOf(s).filter(t => !SIM.arBehallare(t.k));
+      const e = eldXY(s, s.fire), k = Object.assign(SIM.addTool(s, M, p), { hos: undefined, x: undefined, y: undefined }) as SIM.Ting;
+      if (agare !== undefined) k.agare = agare;
+      SIM.placeTools(s);
+      for (let r = 12; r > 6 && avst(s, k) < 6; r--) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]] as const) if (avst(s, k) < 6 && !SIM.blocked(s, e.x + dx + 0.5, e.y + dy + 0.5) && SIM.nasTill(s, p, e.x + dx, e.y + dy)) { k.x = e.x + dx; k.y = e.y + dy; }
+      return { s, p, k };
+    };
+    const avst = (s: SIM.State, k: SIM.Ting, f = s.fire) => { const e = eldXY(s, f); return k.x === undefined ? NaN : Math.hypot(k.x - e.x, k.y! - e.y); };
+    const pigg = (s: SIM.State) => { for (const q of living(s)) { Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: Math.max(q.torst, 0.9) }); } };
+    // p är törstig och byn lever i steg om fem sekunder tills hen inte längre smälter snö (högst två timmar)
+    const smalt = (b: ReturnType<typeof by>, slut?: (b: ReturnType<typeof by>) => boolean) => {
+      const { s, p, k } = b; pigg(s); Object.assign(p, { torst: 0.3, task: undefined }); SIM.chooseTask(s, p);
+      const r = { act: p.task!.act, fylld: NaN, buren: false, stalld: 0, smalt: 0, vid: NaN };
+      let v = k.inne?.v, d = avst(s, k);
+      for (let i = 0; i < 1440 && (p.task as SIM.Task | undefined)?.act === 'smalta'; i++) {
+        SIM.step(s, 5); for (const q of living(s)) if (q !== p) Object.assign(q, { torst: 1, warm: 1 });
+        if (k.inne?.v === 'sno' && v !== 'sno') r.fylld = d; // där den stod innan hen tog upp den
+        if (k.hos === p.id) r.buren = true;
+        if (k.inne?.v === 'sno' && !r.stalld && avst(s, k) <= KRUKA.nara) r.stalld = s.now;
+        if (v === 'sno' && k.inne?.v === 'vatten') { r.smalt = s.now; r.vid = Math.min(...SIM.eldarOf(s).filter(f => f.lit).map(f => avst(s, k, f))); }
+        v = k.inne?.v; if (k.x !== undefined) d = avst(s, k);
+        if (slut?.(b)) break;
+      }
+      return r;
+    };
+    const a = by(), langt = avst(a.s, a.k), ra = smalt(a), minuter = (ra.smalt - ra.stalld) / SIM.MIN;
+    const c = by(SIM.BYN), rc = smalt(c);
+    // två eldar: den första är släckt, och en brasa bredvid brinner
+    const d = by(), e0 = eldXY(d.s, d.s.fire);
+    const plats = [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, -5]].map(([x, y]) => ({ x: e0.x + x!, y: e0.y + y! })).find(q => !SIM.blocked(d.s, q.x + 0.5, q.y + 0.5) && SIM.nasTill(d.s, d.p, q.x, q.y))!;
+    d.s.eldar = [{ ...structuredClone(d.s.fire), id: 1, at: plats, lit: true, fuel: 40 } as SIM.Fire]; Object.assign(d.s.fire, { lit: false, fuel: 0, emberUntil: undefined });
+    const rd = smalt(d), vidBrasan = avst(d.s, d.k, d.s.eldar![0]!);
+    // en kruka med snö som ingen rör: långt från elden, vid den släckta elden och vid elden som brinner
+    const star = (vid: boolean, lit: boolean, tim: number) => {
+      const b = by(), e = eldXY(b.s, b.s.fire); pigg(b.s);
+      if (vid) { b.k.x = e.x + 1; b.k.y = e.y; }
+      SIM.fyllVatska(b.s, 'sno', 5, b.k);
+      const ut: { v?: string; min: number; tom?: number } = { min: NaN };
+      for (let i = 0; i < tim * 60; i++) {
+        Object.assign(b.s.fire, { lit, fuel: lit ? 40 : 0 }); b.s.eldar = undefined;
+        for (const q of living(b.s)) Object.assign(q, { torst: 1, warm: 1 });
+        SIM.vatskorTimme(b.s); SIM.stepKok(b.s, 60); b.s.now += SIM.MIN;
+        if (b.k.inne?.v === 'vatten' && Number.isNaN(ut.min)) ut.min = i + 1;
+        if (!b.k.inne) ut.tom ??= (i + 1) / 60;
+        if (i + 1 === TORST.snoMin * 4) ut.v = b.k.inne?.v;
+      }
+      return ut;
+    };
+    const borta = star(false, true, 26), slackt = star(true, false, 2), vid = star(true, true, 2);
+    // hen som avbryts på väg till elden: snön är kvar i krukan där hen var, och hen tar samma kruka igen
+    const f = by(); smalt(f, b => b.k.hos === b.p.id); SIM.avbryt(f.s, f.p);
+    const kvar = f.k.inne?.v, rf = smalt(f);
+    const n1 = (x: number) => x.toFixed(1);
+    return [
+      [`den törstige fyller krukan där den står, ${n1(langt)} rutor från elden (${ra.act}, fylld ${n1(ra.fylld)} rutor bort), och bär den (${ra.buren})`, ra.act === 'smalta' && langt > KRUKA.nara && ra.fylld > KRUKA.nara && ra.buren],
+      [`krukan står vid elden när snön smälter (${n1(ra.vid)} rutor, högst ${KRUKA.nara}), ${n1(minuter)} minuter efter att den ställdes där (TORST.snoMin ${TORST.snoMin})`, ra.vid <= KRUKA.nara && Math.abs(minuter - TORST.snoMin) <= 1.5],
+      [`hen dricker (törsten ${a.p.torst.toFixed(2)}), och resten av vattnet är kvar (${a.k.inne?.v} ${a.k.inne?.n})`, a.p.torst > 0.9 && a.k.inne?.v === 'vatten' && a.k.inne.n === SIM.karRymmer(a.k) - 1],
+      [`byns kruka bärs hela vägen fram likadant (${rc.buren}, ${n1(rc.vid)} rutor från elden)`, rc.buren && rc.vid <= KRUKA.nara && c.p.torst > 0.9],
+      [`är den första elden släckt bärs krukan till brasan som brinner (${n1(vidBrasan)} rutor från den)`, rd.vid <= KRUKA.nara && vidBrasan <= KRUKA.nara],
+      [`en kruka med snö långt från elden är fortfarande snö efter ${TORST.snoMin * 4} minuter fast elden brinner (${borta.v}), och hälls ut efter ungefär ett dygn (${borta.tom?.toFixed(0)} timmar)`, borta.v === 'sno' && Number.isNaN(borta.min) && Math.abs((borta.tom ?? 0) - 24) <= 1],
+      [`en vid en släckt eld också (${slackt.v}), men vid elden som brinner är den vatten efter ${vid.min} minuter`, slackt.v === 'sno' && Math.abs(vid.min - TORST.snoMin) <= 1],
+      [`den som avbryts på vägen lämnar snön i krukan (${kvar}), och krukan bärs sedan till elden och smälter där (${n1(rf.vid)} rutor)`, kvar === 'sno' && rf.vid <= KRUKA.nara && f.p.torst > 0.9],
     ] as [string, boolean][];
   },
 };

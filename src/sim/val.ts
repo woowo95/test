@@ -1378,6 +1378,7 @@ function dricka(s: State, p: Person, v: Val) {
   const d = drickVal(s, p);
   if (!d) return false;
   if (d.spot) v.spot = d.spot;
+  if ('ref' in d) v.ref = d.ref; // krukan snön smälts i (steg 16.3.211)
   v.dur = 0; // tiden räknas från framkomsten (startsOnArrival)
   return set(v, d.act, d.why);
 }

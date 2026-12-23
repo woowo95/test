@@ -322,10 +322,10 @@ Object.assign(START, {
   vatten: (s, p, t) => { const hm = halMin(s, p, t.tx, t.ty), tid = TORST.fyllSek * SEC + hm * MIN; halVakt.lyss?.(t, hm); halGjort(s, p, t.tx, t.ty); return tid; }, // kärlet fylls (torst.ts), med hålet i isen (is.ts)
   falla: (s, _p, t) => { const i = tileOf(t.tx, t.ty); return Math.max(0, fallTid(s, i) / redskapTal('falla', t.tool).fart - (s.halvfallt?.[i] ?? 0)); }, // järnyxan fäller fortare (steg 12.2.6)
 } satisfies Partial<Record<Act, (s: State, p: Person, t: Task) => number | undefined>>);
-// att dricka (torst.ts): så länge drycken tar; vid vattnet hackas hålet i isen upp, och snön läggs i en kruka vid elden (steg 10.2.50)
+// att dricka (torst.ts): så länge drycken tar; vid vattnet hackas hålet i isen upp, och snön läggs i en kruka som bärs till elden (steg 10.2.50 och 16.3.211)
 for (const act of DRICKA_ACTS) START[act] = (s, p) => drickMin(s, p, act) * MIN;
 START.dricka = (s, p, t) => { const tid = drickMin(s, p, 'dricka') * MIN; halGjort(s, p, t.tx, t.ty); return tid; };
-START.smalta = (s, p, t) => { t.ref = dryckKrok.snoIn(s, p); return drickMin(s, p, 'smalta') * MIN; };
+START.smalta = snoStart; // krukan fylls med snö där den står och bärs sedan till elden (vatskor.ts, steg 16.3.211)
 // den vakna som står närmast hör slagen och ropar (steg 11.12.5); den som vill stoppa fången väljer på nytt
 fangelseKrok.larma = (s, p) => { const r = living(s).filter(q => q !== p && !q.fange && q.task?.act !== 'sova' && Math.hypot(q.x - p.x, q.y - p.y) <= LARM.hor).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (r) for (const q of [r, ...larma(s, 'rymning', 1, [r])]) if (q.task && stoppaVal(s, q) && !ACTS[q.task.act].vapen) { avbryt(s, q); q.task = undefined; } }; // den som vill stoppa fången väljer på nytt (steg 11.12.5)
 fangelseKrok.slass = (s, vakter, q) => { kartStridBorja(s, 'slagsmal', [vakter, [q]], 'vid fängelsets dörr', { typ: 'fangelse', fange: q.id }); }; // när striden är slut sitter fången kvar om hen gav upp (EFTER.fangelse, steg 16.3.180)
@@ -349,7 +349,7 @@ MEDAN.buren = burenSteg; // den som bärs hem väntar så länge någon bär hen
 for (const act of DRICKA_ACTS) MEDAN[act] = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; drick(s, p, t); } else p.torst = 1; };
 // snön i krukan (steg 10.2.50): man väntar vid elden medan den smälter och dricker när den smält, när arbetet är klart
 MEDAN.smalta = () => undefined;
-KLAR.smalta = (s, p, t) => drick(s, p, t);
+KLAR.smalta = snoKlar;
 // slakt och rensning: den första arten med arbetet som finns i förrådet (kaninen före vargen, steg 3.7.14)
 // mjärden är klar: materialet tas, och den sätts ut på närmaste strand (steg 7.4.2)
 for (const k of Object.keys(FALLOR)) KLAR[k as Act] = (s, p, t) => {
@@ -498,6 +498,7 @@ const LAMNA: Partial<Record<Act, (s: State, p: Person, tk: Task) => void>> = {
   plantera: plantaSatt, // plantan sätts i jorden (skogsvard.ts)
   krukaHem: krukaNer, // lerkrukan ställs i sovrummet (kruka.ts)
   krukaBranna: krukaNer, // den torra krukan ställs vid elden (kruka.ts, steg 16.3.294)
+  smalta: snoFram, // krukan med snö ställs vid elden, och hen väntar där (vatskor.ts, steg 16.3.211)
   valla: vallaFram, // djuren släpps in i hagen (hage.ts, steg 16.3.116)
   stallaFram: (s, p, t) => { if (stallaFramme(s, t)) passetKlart(s, p, t); else hemMedLast(s, p, t); }, // varan ställs på varubordet, eller bärs till förrådet (affar.ts, steg 16.3.137)
 };
@@ -2108,7 +2109,7 @@ function glomDod(s: State, p: Person) {
 import { SYRA, bakaKlar, gropKlar, kokaKlar, stekaKlar, stepBak, stepKok } from './matlagning';
 import { type MatDel, TILLAGNING, matDelar } from './ratter';
 import { stepStationsEld } from './stationseld';
-import { vatskorTimme } from './vatskor';
+import { snoFram, snoKlar, snoStart, vatskorTimme } from './vatskor';
 import { brannKlar, bryggKlar, maltaKlar, stepBrygg, vatskaUr } from './brygg';
 import { rusSteg } from './rus';
 import { beroendeSteg, synerSteg, taRusmedel, type RusmedelId } from './syner';

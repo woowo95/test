@@ -143,6 +143,7 @@ export interface ActDef {
   behaller?: 'borda' | 'ting'; // det den som gör handlingen bär behåller hen när den är klar, i stället för att bära hem det (barHem i lager.ts, steg 16.3.137): 'borda' allt hen bär (elden: veden bärs till elden), 'ting' det som följde med i bördan (resan: vagnen följer sällskapet)
   foljer?: { fas: 'go' | 'back'; djur?: true }; // under fasen fas går man till personen task.ref, och målet följer hen om hen flyttat sig (vardMal i halsa.ts, steg 15.1.20 och 16.3.161): bytet och vården på väg dit, vattnet på väg tillbaka; djur: till tamdjuret task.ref (vallaTill i hage.ts, steg 16.3.116). Inte på en sträcka till något annat först (task.site), och inte när vattnet bärs till ett fält eller en vattenho (task.falt, task.ho)
   vapen?: true; // har sitt vapen i handen hela tiden (vakt.ts: taVapen; agande.ts: tidyTools)
+  bar?: true; // tinget task.ref bärs i handen medan den görs, också när det inte är ens eget (krukan till elden eller rummet, steg 16.3.211; agande.ts: tidyTools)
   framme?: true; // arbetstiden räknas från att man kommit fram (startsOnArrival i paborjat.ts), så att vägen dit inte äter av den
   // var den görs (val.ts): runt elden, vid kolhögen, sovplats, var som helst i byn (lek), ute på marken (skog är förvalt) eller vid
   // stationen där handlingen görs (stationer.ts; runt elden så länge byn inte har någon)
@@ -216,7 +217,7 @@ const DEF = {
   dryck: { namn: 'Dricker', tecken: '🥤', stilla: true },
   rusa: { namn: 'Tar ett rusmedel', tecken: '😵', stilla: true }, // flugsvampen eller bolmörtsdrycken på kvällen (steg 15.6.3, syner.ts) // mjölk, saft, kokt vatten, te, vin eller öl hemma (steg 10.2.34) // steg 2.4.1: platsen väljs i torst.ts
   ata_sno: { namn: 'Äter snö', tecken: '🧊', stilla: true }, // den törstige när inget bättre finns nära (steg 9.6.18, torst.ts)
-  smalta: { namn: 'Smälter snö vid elden och dricker', tecken: '🫗', plats: 'elden' }, // i istiden, när sjön är frusen
+  smalta: { namn: 'Smälter snö vid elden och dricker', tecken: '🫗', plats: 'elden', bar: true, under: { go: 'går till krukan', do: 'smälter snö', back: 'bär krukan med snö till elden' } }, // i istiden, när sjön är frusen: krukan fylls där den står och bärs till elden (vatskor.ts, steg 16.3.211)
   // vården (steg 2.5.2, halsa.ts): platsen är den skadade, och den som inte kan gå bärs hem eller får vatten där hen ligger
   varda: { namn: 'Vårdar', skoljer: true, foljer: { fas: 'go' }, nara: true, tecken: '🩹', under: { back: 'bär den skadade' }, stilla: true, framme: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const, varjeSlag: true },
   // tron och graven (system 8.5, kult.ts och kvarlevor.ts)
@@ -366,8 +367,8 @@ const DEF = {
   avliva: { smutsar: true, namn: 'Slaktar ett djur', ikon: 'a_kniv', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'avlivar', tungt: true }, // boskap.ts (steg 9.8.7)
   ortPlocka: { namn: 'Plockar örten i krukan', slag: 'odla', verb: 'plockar örten' }, // kruka.ts (steg 10.10.11)
   ortSatta: { namn: 'Sätter en växt i krukan', slag: 'odla', verb: 'sätter en växt i krukan' }, // kruka.ts (steg 10.10.11)
-  krukaHem: { namn: 'Bär sin lerkruka hem', slag: 'hantverk', verb: 'bär krukan hem', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan' } }, // kruka.ts (steg 10.11.17)
-  krukaBranna: { namn: 'Bär en lerkruka till elden', slag: 'hantverk', verb: 'bär krukan till elden', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan till elden' } }, // den torra krukan bränns vid elden (kruka.ts, steg 16.3.294)
+  krukaHem: { bar: true, namn: 'Bär sin lerkruka hem', slag: 'hantverk', verb: 'bär krukan hem', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan' } }, // kruka.ts (steg 10.11.17)
+  krukaBranna: { namn: 'Bär en lerkruka till elden', bar: true, slag: 'hantverk', verb: 'bär krukan till elden', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan till elden' } }, // den torra krukan bränns vid elden (kruka.ts, steg 16.3.294)
   mjolka: { namn: 'Mjölkar djuren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'mjölkar', yrke: 'Herde' }, // boskap.ts (steg 9.8.8)
   skatta: { namn: 'Skattar bikupan', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', ikon: 'skatta', verb: 'skattar bikupan', yrke: 'Biodlare', redskap: { fackla: { namn: 'Skattar bikupan med en rykande fackla', tar: 'Tar en fackla för röken.', haller: 40 } }, slits: { enhet: 'skattningar', per: 'gang' } }, // bin.ts (steg 10.10.20)
   tatuera: { namn: 'Tatuerar', slag: 'hantverk', verb: 'tatuerar', framme: true, stilla: true }, // tatuering.ts (steg 10.7.5)

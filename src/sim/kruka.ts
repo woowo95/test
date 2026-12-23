@@ -50,7 +50,7 @@ const eldVid = (s: State, x: number, y: number) => eldarOf(s).map(f => { const e
 // tinget står på en ruta (inte i någons händer, på en kälke eller i en möbel)
 const paRuta = (q: Ting) => q.hos === undefined && q.lass === undefined && q.vid === undefined && q.x !== undefined && q.y !== undefined;
 // den torra krukan står vid en eld som brinner
-const vidBrinnande = (s: State, t: Ting) => paRuta(t) && !!eldVid(s, t.x!, t.y!)?.lit;
+export const vidBrinnande = (s: State, t: Ting) => paRuta(t) && !!eldVid(s, t.x!, t.y!)?.lit;
 // en gång i timmen: de råa krukorna torkar, och de torra bränns vid en eld som brinner. Bränningen följer klockan medan elden
 // brinner (KRUKA.brannTim); slocknar elden under den, eller krukan står utan eld, står den still och spricker sedan oftare
 // dt: sekunderna sedan sist (steg 12.1.107)
@@ -80,8 +80,9 @@ export function stepKrukor(s: State, dt = 3600) {
 }
 // ---------- krukan slits mest i elden (steg 16.3.208, En kruka till allt) ----------
 // lerkrukan t står i en eld som brinner: med en rätt eller något annat som kokar i den eld kokningen valde (Ting.kok.eld), eller med
-// en vätska som står vid elden (vatskaVidEld, som vatskor.ts sätter ur fältet vidEld i VATSKOR: snön som smälter)
-export const vatskaVidEld = { f: (_s: State, _t: Ting): boolean => false };
+// en vätska som smälter där krukan står vid elden (vatskaVidEld, som vatskor.ts sätter ur fältet vidEld i VATSKOR: snön). tid: krukan
+// har stått där i dt sekunder till (steg 16.3.211)
+export const vatskaVidEld = { f: (_s: State, _t: Ting): boolean => false, tid: (_s: State, _t: Ting, _dt: number): void => undefined };
 export function iElden(s: State, t: Ting) {
   if (!krukaAv(t.k)) return false;
   if (t.kok) return !t.kok.klar && !t.kok.syr && !!eldById(s, t.kok.eld)?.lit;
@@ -89,7 +90,7 @@ export function iElden(s: State, t: Ting) {
 }
 // tiden i elden mäts när kokningen räknas (stepKok, varje minut), eftersom en gryta kokar kortare tid än det går mellan gångerna
 // krukorna räknas; stepKrukor tar slitaget för den tiden
-export function eldTid(s: State, dt: number) { for (const t of tingOf(s)) if (iElden(s, t)) t.eldT = (t.eldT ?? 0) + dt; }
+export function eldTid(s: State, dt: number) { for (const t of tingOf(s)) if (iElden(s, t)) { t.eldT = (t.eldT ?? 0) + dt; vatskaVidEld.tid(s, t, dt); } }
 // det som kokas medan någon arbetar vid elden (vattnet, teet, tjäran: fälten eld och kokas i TILLVERKA) får sin kruka först när det
 // är klart (KLAR i steg.ts), och krukan har då stått i elden så länge arbetet tog, i minuter
 export function kokadI(t: Ting, min: number) { if (krukaAv(t.k)) t.eldT = (t.eldT ?? 0) + min * 60; }
@@ -100,7 +101,7 @@ export function kokadI(t: Ting, min: number) { if (krukaAv(t.k)) t.eldT = (t.eld
 ELDARBETEN.krukaBranna = { eld: (s, p) => narmasteEld(s, p), tim: () => KRUKA.brannTim };
 const barsTillEld = (s: State, p: Person, t: Ting) => upptagen(s, p, 'krukaBranna', t.id);
 // en fri ruta vid elden f, närmast (x, y)
-function rutaVidEld(s: State, f: Fire, x: number, y: number) {
+export function rutaVidEld(s: State, f: Fire, x: number, y: number) {
   const e = eldXY(s, f), r = Math.floor(KRUKA.nara);
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -134,10 +135,16 @@ export function krukaBrannBrist(s: State, t: Ting) {
 export function krukaBrannUpp(s: State, p: Person, tk: Task) {
   const k = tingOf(s).find(t => t.id === tk.ref);
   if (!k || k.ler === undefined || k.ler < 1 || !paRuta(k)) return;
-  const f = ELDARBETEN.krukaBranna!.eld(s, p), at = f && rutaVidEld(s, f, k.x!, k.y!);
-  if (!at) return;
-  k.hos = p.id; k.x = k.y = undefined;
-  tk.phase = 'back'; tk.tx = at.x + 0.5; tk.ty = at.y + 0.5; tk.why = 'Bär en torr lerkruka till elden, där den ska brännas';
+  krukaMotEld(s, p, tk, k, 'Bär en torr lerkruka till elden, där den ska brännas');
+}
+// p tar upp krukan k och bär den mot en fri ruta vid elden arbetet görs vid (ELDARBETEN): den torra som ska brännas, och den med snö
+// som ska smälta (steg 16.3.211). false = det finns ingen eld eller ingen fri ruta vid den
+export function krukaMotEld(s: State, p: Person, tk: Task, k: Ting, why: string) {
+  const f = ELDARBETEN[tk.act]?.eld(s, p), at = f && rutaVidEld(s, f, k.x!, k.y!);
+  if (!at) return false;
+  k.hos = p.id; k.x = k.y = k.vid = undefined;
+  tk.phase = 'back'; tk.tx = at.x + 0.5; tk.ty = at.y + 0.5; tk.why = why;
+  return true;
 }
 // ägaren bär sin lediga lerkruka till rummet där hen sover, som pynt (steg 9.4.12), när hen inte har något pynt där (steg 10.11.17:
 // krukan flyttar sig inte själv). Efter arbetet ställs den tillbaka i förrådet som redskapen (placeTools), och sedan bärs den hit
@@ -168,6 +175,7 @@ export function krukaNer(s: State, p: Person, tk: Task) {
 // arbetena där en kruka bärs, en rad per arbete, och det som händer när den ställts ner på sin ruta
 const KRUKA_BARS: Partial<Record<Act, (s: State, p: Person, k: Ting) => void>> = {
   krukaHem: (s, p, k) => { if (krukaHemma(s, p) === k) count(s, 'krukaHem'); }, // i rummet där ägaren sover (steg 10.11.17)
+  smalta: s => { count(s, 'snoTillEld'); }, // krukan med snö vid elden (steg 16.3.211, snoFram i vatskor.ts)
   krukaBranna: (s, p) => { count(s, 'krukaTillEld'); if (forstaGang(s, 'krukaTillEldForsta')) log(s, `${p.name} bar en torr lerkruka till elden för att bränna den.`, 'world', [p.id]); }, // vid elden (steg 16.3.294)
 };
 // krukan som bärs ställs ner på (x, y) om rutan är fri, annars får den en plats i förrådet (placeTools): också när bäraren
