@@ -6583,3 +6583,78 @@ SCENARIER.forekunna = {
     ];
   },
 };
+
+// steg 16.3.233: byn och kyrkan betalar resten av lönen med det de har över
+SCENARIER.lonvaror = {
+  text: 'Steg 16.3.233: räcker inte silvret betalar byn lönen med hela saker över bufferten i förrådsmålen, det den har mest över av först. En by utan silver med mycket ved över bufferten och lite mat anställer och betalar med ved, och går aldrig under bufferten; maten som ingen matdel fått går också att betala med. Kyrkan utan silver betalar lönen med det den äger. Den som inget har över betalar inget',
+  kor: () => {
+    const BYN = 0, TIM = 3600;
+    // en by med lönelag och budget, utan annat i förrådet än saker
+    const lonby = (saker: Record<string, number>, delar: { id: string; vikt: number }[] = []) => {
+      const s = SIM.createState(6, START); utanStartKlader(s); klockan(s);
+      s.stackar = []; SIM.changed(s); s.ting = []; s.foretag = [];
+      medLagar(s, [{ id: 'skatt', t: s.now, straff: 4, av: 0, om: '' }, { id: 'lon', t: s.now, straff: 0, av: 0, om: '', tal: { tim: 1 } } as never]); // lagens tal är ett silver i timmen, så att byn bjuder mer än det egna arbetet är värt
+      s.budget = { delar: [{ id: 'forradet', vikt: 1 }, ...delar] };
+      s.delning = { andel: 1 };
+      for (const [k, n] of Object.entries(saker)) SIM.setAmount(s, k, n);
+      return s;
+    };
+    // ett år: byn gör upp anställningarna, de anställda arbetar, och nästa dygn delas budgeten och lönen betalas
+    const ar = (s: SIM.State) => {
+      SIM.budgetDygn(s); SIM.anstallDygn(s);
+      const anst = s.anst!.filter(a => a.av === BYN);
+      for (const a of anst) SIM.byId(s, a.p)!.task = { act: 'samla', phase: 'go', tx: 0, ty: 0, until: s.now + SIM.DAY, carry: 0, why: '', lon: 'forradet' } as SIM.Task;
+      SIM.lonRakna(s, 4 * TIM);
+      SIM.budgetDygn(s); SIM.lonDygn(s);
+      const fick: Record<string, number> = {};
+      for (const p of living(s)) for (const [k, n] of Object.entries(SIM.ownedStock(s, p))) fick[k] = (fick[k] ?? 0) + n;
+      return { lon: anst.reduce((n, a) => n + a.lon, 0), antal: anst.length, fick, varde: Object.entries(fick).reduce((n, [k, v]) => n + v * SIM.grundvarde(k), 0), obetald: anst.filter(a => SIM.byId(s, a.p)!.lonObetald).length };
+    };
+    const text = (f: Record<string, number>) => Object.entries(f).map(([k, n]) => `${n} ${k}`).join(', ') || 'inget';
+    const helt = (f: Record<string, number>) => Object.values(f).every(n => Number.isInteger(n));
+    const vedBuf = (s: SIM.State) => SIM.buffert(s, 'ved') * SIM.vedPerDygn(s);
+
+    // mycket ved, lite mat (under bufferten) och ett par skinn, som är mer värda styck men som byn har mindre över av
+    const s1 = lonby({ ved: 400, bar: 3, skinn: 2 }), a1 = ar(s1), ved1 = SIM.villageAmount(s1, 'ved'), buf1 = vedBuf(s1);
+    // veden ligger under bufferten: byn har inget över
+    const s2 = lonby({ bar: 3 }); SIM.setAmount(s2, 'ved', Math.max(1, Math.floor(vedBuf(s2) * 0.8)));
+    const v2 = SIM.villageAmount(s2, 'ved'), a2 = ar(s2);
+    const p2 = vuxna(s2)[0]!; s2.anst = [{ av: BYN, arb: 'forradet', p: p2.id, lon: 3, verk: 4, del: 'forradet', t: s2.now }]; SIM.lonDygn(s2);
+    // veden räcker till en del av lönen: byn betalar ner till bufferten och inte längre, och resten stryks
+    const s3 = lonby({ bar: 3 }); SIM.setAmount(s3, 'ved', Math.ceil(vedBuf(s3)) + 2);
+    const p3 = vuxna(s3)[0]!; s3.anst = [{ av: BYN, arb: 'forradet', p: p3.id, lon: 50, verk: 4, del: 'forradet', t: s3.now }]; SIM.lonDygn(s3);
+    const ved3 = SIM.villageAmount(s3, 'ved'), fick3 = SIM.ownsAmount(s3, p3, 'ved');
+    // mest mat över: med en matdel i budgeten går lönen ur den mat som ingen matdel fått, och matdelens mat rörs inte
+    const s4 = lonby({ bar: 400, ved: 5 }, [{ id: 'alla', vikt: 1 }]); SIM.budgetDygn(s4);
+    const del = s4.budget!.fick!.alla!.bar!, a4 = ar(s4), delNu = SIM.ownsId(s4, SIM.budgetId('alla'), 'bar');
+
+    // kyrkan: ett hus som tron bygger, ett förråd av virke och inget silver
+    const kyrka = (saker: Record<string, number>) => {
+      const { s, tr } = medTro(6, 3), id = SIM.kyrkaId(tr.id);
+      const h = (s.hus ?? [])[0] ?? medHus(s)!;
+      h.ag = undefined; h.tro = tr.id; for (const b of bitsOf(s)) if (b.hus === h.id && b.k === 'vagg') b.b = 0;
+      SIM.touch(s); s.budget = undefined; s.foretag = [];
+      s.stackar = []; SIM.changed(s);
+      for (const [k, n] of Object.entries(saker)) SIM.put(s, k, n, { [id]: n });
+      for (const p of living(s)) p.tro = tr.id;
+      SIM.anstallDygn(s);
+      const a = s.anst!.find(q => q.av === id), p = a && SIM.byId(s, a.p)!;
+      if (a) a.verk = 4;
+      s.anst = a ? [a] : [];
+      SIM.lonDygn(s);
+      const fick = p ? SIM.ownedStock(s, p) : {};
+      return { a, p, fick, kvar: SIM.ownedStock(s, id), varde: Object.entries(fick).reduce((n, [k, v]) => n + v * SIM.grundvarde(k), 0) };
+    };
+    const k1 = kyrka({ virke: 30 }), k0 = kyrka({});
+    return [
+      [`byn utan silver anställer (${a1.antal} för ${a1.lon} silver) och betalar med ved (${text(a1.fick)}), i hela saker`, a1.antal > 0 && a1.fick.ved! > 0 && helt(a1.fick)],
+      [`den betalar bara med det den har mest över av: varken maten eller skinnen`, Object.keys(a1.fick).join() === 'ved'],
+      [`lönen är betald (värd ${a1.varde.toFixed(1)}), ingen är utan lön (${a1.obetald}), och veden ligger kvar över bufferten (${ved1} mot ${buf1.toFixed(1)})`, a1.varde >= a1.lon - 1e-6 && a1.obetald === 0 && ved1 >= buf1],
+      [`med veden under bufferten (${v2}) och lite mat anställer byn ingen (${a2.antal}) och betalar inget (${text(SIM.ownedStock(s2, p2))}); lönen stryks`, a2.antal === 0 && Object.keys(SIM.ownedStock(s2, p2)).length === 0 && !!p2.lonObetald],
+      [`räcker överskottet till en del betalar byn det och stannar vid bufferten (gav ${fick3}, kvar ${ved3} mot ${vedBuf(s3).toFixed(1)}), och resten stryks (${p3.lonObetald?.toFixed(2)})`, fick3 >= 1 && ved3 >= vedBuf(s3) && ved3 - 1 < vedBuf(s3) && (p3.lonObetald ?? 0) > 0],
+      [`maten som ingen matdel fått går att betala med (${a4.antal} anställda för ${a4.lon} silver fick ${text(a4.fick)}), och matdelen behåller sin mat (${delNu} av ${del})`, a4.antal > 0 && a4.fick.bar! > 0 && a4.obetald === 0 && delNu === del],
+      [`kyrkan utan silver anställer en bygghjälpare (${k1.p?.name ?? 'ingen'}, ${k1.a?.lon} silver) och betalar med det den äger (${text(k1.fick)}, värt ${k1.varde.toFixed(1)}; kvar ${text(k1.kvar)})`, !!k1.a && k1.fick.virke! > 0 && helt(k1.fick) && k1.varde >= k1.a.lon - 1e-6 && k1.p?.lonObetald === undefined],
+      [`en kyrka som inget äger anställer ingen (${k0.p?.name ?? 'ingen'})`, !k0.a],
+    ] as [string, boolean][];
+  },
+};

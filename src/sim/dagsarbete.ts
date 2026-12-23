@@ -2,7 +2,8 @@
 // Lönen är ett och samma system för byn, kyrkan och personerna. En gång per dygn (ett år i spelet) betalas fjolårets
 // anställningar och nya görs upp. En anställning är en rad i s.anst: vem som betalar (av, en ägare: BYN, en kyrka eller en
 // person), arbetet (en rad i DAGSVERK), den anställda (p), lönen räknad i hela silver och det hon hunnit. En person betalar med
-// silvret och sedan med det hen har över, som i bytena (Gränsen mot fas 14). Varje anställning är ett
+// silvret och sedan med det hen har över, som i bytena (Gränsen mot fas 14), byn med det den har över bufferten i förrådsmålen och
+// kyrkan med det den äger (lonVaror). Varje anställning är ett
 // lönesamtal: den som betalar bjuder högst vad arbetet är värt efter det personen hann förra gången (verket: timmarna gånger
 // hur fort skickligheten gör arbetet, KUNNA), arbetaren begär det hen får på annat håll (eget arbete eller ett annat bud), och
 // lönen blir mitt emellan. Byn bjuder högst det lönelagen säger för en vanlig arbetstimme, ur budgetdelen arbetet hör till, och
@@ -19,14 +20,14 @@ import { clamp } from './slump';
 import { ALDER, ageOf, byId, count, forstaGang, living, log } from './folk';
 import { lagGaller, lagTal } from './lagar';
 import { ARBETE, grundvarde } from './varde';
-import { fromByn, ownMove, ownsId } from './lager';
-import { BUDGET, BUDGET_KVAR, budgetAndel, budgetId, bynsAv } from './budget';
+import { fromByn, ownMove, ownedStock, ownsId } from './lager';
+import { BUDGET, BUDGET_KVAR, budgetAgare, budgetAndel, budgetId, bynsAv } from './budget';
 import { MATERIAL, bitById, bitsOf, husById } from './byggnad';
 import { BYN, kyrkaId } from './egendom';
-import { FOOD } from './saker';
-import { foodDaysAll, matPerDygn } from './ekonomi';
+import { arPengar, pengarSlag } from './saker';
+import type { Vara } from './byte';
 import { FORRADSMAL, buffert } from './forradsmal';
-import { betalVarde, egnaMatDygn, forsorjer, payable } from './behov';
+import { betalVarde, bynOver, egnaMatDygn, forsorjer, payable } from './behov';
 import { kunnaFart } from './kunna';
 import { tanke } from './tankar';
 import { ledareOf } from './styre';
@@ -64,19 +65,27 @@ const forsorjare = (s: State, p: Person) => [p.mother, p.father].map(id => livin
 // den som betalar för p: hen själv, eller för ett barn föräldern
 const betalare = (s: State, p: Person) => forsorjare(s, p) ?? p;
 const silverAv = (s: State, id: number) => Math.floor(ownsId(s, id, 'silver') + 1e-9);
+// sakerna id kan betala en lön med när silvret inte räcker, i hela saker och i den ordning de ges. En person ger det hen har över
+// (payable) och kyrkan det den äger, det mest värda först. Byn ger det den har över bufferten i förrådsmålen, som när den handlar
+// (bynOver), också maten ingen matdel fått, och det den har mest över av (i grundvärde) först
+const BYNS_LON: readonly number[] = [BYN, BUDGET_KVAR];
+const lonVaror = (s: State, id: number): Vara[] => {
+  const p = id > 0 ? byId(s, id) : undefined;
+  const alla: Vara[] = p ? payable(s, p, pengarSlag()) : id === BYN ? bynOver(s, pengarSlag(), BYNS_LON, [BYN, ...budgetAgare()]) : Object.entries(ownedStock(s, id)).filter(([k]) => !arPengar(k)).map(([k, n]) => ({ k, n }));
+  const vikt = (w: Vara) => grundvarde(w.k) * (id === BYN ? w.n : 1);
+  return alla.filter(w => !w.t && w.n >= 1 - 1e-9 && grundvarde(w.k) > 0).map(w => ({ k: w.k, n: Math.floor(w.n + 1e-9) })).sort((x, y) => vikt(y) - vikt(x) || (x.k < y.k ? -1 : 1));
+};
+const varornasVarde = (s: State, id: number) => lonVaror(s, id).reduce((n, w) => n + w.n * grundvarde(w.k), 0);
 // det id kan betala en lön med: dagsarbetet ligger på samma byten som allt annat (Gränsen mot fas 14 i fliken Människan), så en
 // person betalar med silvret och det hen har över, värderat efter grundvärdet (som kunden vid disken: betalVarde i behov.ts).
-// Kyrkan betalar med sitt silver
+// Kyrkan betalar med sitt silver och sedan med det den äger
 export const formaga = (s: State, id: number) => {
   const p = id > 0 ? byId(s, id) : undefined;
-  return p ? Math.floor(betalVarde(s, p) + 1e-9) : silverAv(s, id);
+  return p ? Math.floor(betalVarde(s, p) + 1e-9) : Math.floor(silverAv(s, id) + varornasVarde(s, id) + 1e-9);
 };
 
-// det byn kan betala ur delen: delens andel av byns silver och av maten över bufferten
-const bynsTak = (s: State, del: string) => {
-  const mat = Math.max(0, foodDaysAll(s) - buffert(s, 'mat')) * matPerDygn(s) * grundvarde('bar');
-  return Math.floor(budgetAndel(s, del) * (bynsAv(s, 'silver') + ownsId(s, budgetId(del), 'silver') + mat) + 1e-9);
-};
+// det byn kan betala ur delen: delens andel av byns silver och av det byn har över bufferten
+const bynsTak = (s: State, del: string) => Math.floor(budgetAndel(s, del) * (bynsAv(s, 'silver') + ownsId(s, budgetId(del), 'silver') + varornasVarde(s, BYN)) + 1e-9);
 const bynsBud = (s: State, del: string, antal: number, timMax?: number): LonBud[] => lonNu(s) && antal > 0 ? [{ av: BYN, antal, tim: lagTal(s, 'lon', 'tim'), tak: bynsTak(s, del), timMax }] : [];
 const vuxna = (s: State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
 // timmarna som är kvar att bygga, och vems bygget är
@@ -166,44 +175,30 @@ export function lonRakna(s: State, dt: number) {
 }
 // lönen delen är skyldig för årets anställningar (det budgeten ska ge delen)
 export const skuldFor = (s: State, del: string) => (s.anst ?? []).reduce((n, a) => n + (a.del === del && a.av === BYN && a.verk >= DAGS.minVerk && byId(s, a.p)?.died === undefined ? a.lon : 0), 0); // den döda får ingen lön (lonDygn), så den reserveras inte
-// av betalar n silver till p: silvret först, sedan (byn) hela saker av den mat byn har över bufferten. Svarar med det som betalades
+// n av slaget k går från den som betalar till den anställda. Det byn ger är det ingen äger, och sedan maten som ligger kvar
+const ge = (s: State, k: string, n: number, av: number, till: number) => {
+  if (av !== BYN) return ownMove(s, k, n, av, till);
+  const g = fromByn(s, k, n, till);
+  return n - g >= 1 ? g + ownMove(s, k, n - g, BUDGET_KVAR, till) : g;
+};
+// av betalar lönen till till: silvret först, sedan hela saker (lonVaror), lika för en person, byn och kyrkan. Svarar med det som betalades
 function betala(s: State, a: Anst, till: number) {
   const id = a.del ? budgetId(a.del) : a.av, silver = Math.min(a.lon, silverAv(s, id));
-  let kvar = a.lon - (silver >= 1 ? ownMove(s, 'silver', silver, id, till) : 0);
+  let kvar = a.lon - (silver >= 1 ? ge(s, 'silver', silver, id, till) : 0);
   if (kvar < a.lon) count(s, 'lonSilver', a.lon - kvar);
-  // en person betalar resten med det hen har över, det mest värda först, i hela saker som inte är värda mer än det som är kvar.
-  // Blir det en rest ger hen en sak till, den minst värda som täcker resten (steg 15.1.157): skulden täcks och lite mer, och det
-  // som blir över är den anställdas
-  const q = a.av > 0 ? byId(s, a.av) : undefined;
-  if (q && kvar > 1e-9) {
-    const varor = () => payable(s, q, ['silver']).filter(x => !x.t && x.n >= 1 - 1e-9 && grundvarde(x.k) > 0);
-    for (const w of varor().sort((x, y) => grundvarde(y.k) - grundvarde(x.k) || (x.k < y.k ? -1 : 1))) {
-      const v = grundvarde(w.k), m = Math.min(Math.floor(w.n + 1e-9), Math.floor(kvar / v + 1e-9));
-      if (m < 1) continue;
-      const g = ownMove(s, w.k, m, a.av, till);
-      kvar -= g * v; if (g) count(s, 'lonVaror', g);
-      if (kvar <= 1e-9) break;
-    }
-    for (let i = 0; i < 8 && kvar > 1e-9; i++) { // resten: en sak till
-      const l = varor().sort((x, y) => grundvarde(x.k) - grundvarde(y.k) || (x.k < y.k ? -1 : 1)), w = l.find(x => grundvarde(x.k) >= kvar - 1e-9) ?? l[l.length - 1];
-      if (!w || ownMove(s, w.k, 1, a.av, till) < 1) break;
-      kvar -= grundvarde(w.k); count(s, 'lonVaror', 1); count(s, 'lonAvrundad');
-    }
+  // resten betalas i hela saker som inte är värda mer än det som är kvar. Blir det en rest ger den som betalar en sak till, den
+  // minst värda som täcker resten (steg 15.1.157): skulden täcks och lite mer, och det som blir över är den anställdas
+  if (kvar > 1e-9) for (const w of lonVaror(s, a.av)) {
+    const v = grundvarde(w.k), m = Math.min(w.n, Math.floor(kvar / v + 1e-9));
+    if (m < 1) continue;
+    const g = ge(s, w.k, m, a.av, till);
+    kvar -= g * v; if (g) count(s, 'lonVaror', g);
+    if (kvar <= 1e-9) break;
   }
-  if (a.av === BYN) {
-    const ge = (k: string) => { if (bynsAv(s, k) >= 1) return fromByn(s, k, 1, till) >= 1; if (ownsId(s, BUDGET_KVAR, k) >= 1) return ownMove(s, k, 1, BUDGET_KVAR, till) >= 1; return false; };
-    for (const k of FOOD) {
-      const v = grundvarde(k);
-      while (kvar >= v - 1e-9 && v > 0 && foodDaysAll(s) > buffert(s, 'mat')) {
-        if (!ge(k)) break;
-        kvar -= v; count(s, 'lonVaror', 1);
-      }
-    }
-    // resten (steg 15.1.157): den minst värda maten byn har som täcker den
-    if (kvar > 1e-9 && foodDaysAll(s) > buffert(s, 'mat')) {
-      const k = FOOD.filter(q => grundvarde(q) >= kvar - 1e-9 && (bynsAv(s, q) >= 1 || ownsId(s, BUDGET_KVAR, q) >= 1)).sort((x, y) => grundvarde(x) - grundvarde(y) || (x < y ? -1 : 1))[0];
-      if (k && ge(k)) { kvar -= grundvarde(k); count(s, 'lonVaror', 1); count(s, 'lonAvrundad'); }
-    }
+  for (let i = 0; i < 8 && kvar > 1e-9; i++) { // resten: en sak till
+    const l = lonVaror(s, a.av).sort((x, y) => grundvarde(x.k) - grundvarde(y.k) || (x.k < y.k ? -1 : 1)), w = l.find(x => grundvarde(x.k) >= kvar - 1e-9) ?? l[l.length - 1];
+    if (!w || ge(s, w.k, 1, a.av, till) < 1) break;
+    kvar -= grundvarde(w.k); count(s, 'lonVaror', 1); count(s, 'lonAvrundad');
   }
   return a.lon - Math.max(0, kvar);
 }

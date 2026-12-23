@@ -16,7 +16,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
-import { amountOf, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { amountOf, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -946,10 +946,13 @@ export function personPart(s: State, p: Person): Part {
 const behalla = (s: State, k: string) => Math.max(arMaterial(k) ? villHaAv(s, k) : 0, utsadeKrok.av(s, k));
 export const bynsDel = (s: State, k: string) => Math.max(0, helt(villageAmount(s, k))); // allt som ägs av någon räknas bort (steg 15.1.18)
 function bynNod(s: State, b: Behov) { let n = 0; for (const j of b.slag) n += amountOf(s, j) * perOf(b, j); return { har: n, behover: living(s).reduce((a, q) => a + b.kvar(s, q), 0) }; }
-// byns del av mat eller ved, och bufferten för den, i behovets enheter
-function bynBuffert(s: State, b: Behov) {
+// det av slaget k som ägarna i ager har tillsammans, i hela saker: byn, och de delar av budgeten som räknas som byns (budget.ts)
+const delarnas = (s: State, k: string, ager: readonly number[]) => ager.reduce((n, id) => n + (id === BYN ? bynsDel(s, k) : Math.max(0, helt(ownsId(s, id, k)))), 0);
+const BARA_BYN: readonly number[] = [BYN];
+// byns del av mat eller ved, och bufferten för den, i behovets enheter. ager = de som räknas som byn
+function bynBuffert(s: State, b: Behov, ager = BARA_BYN) {
   let har = 0;
-  for (const j of b.slag) har += bynsDel(s, j) * perOf(b, j);
+  for (const j of b.slag) har += delarnas(s, j, ager) * perOf(b, j);
   const buf = b.id === 'mat' ? buffert(s, 'mat') * (s.delning?.andel ?? 1) * matPerDygn(s) : buffert(s, 'ved') * vedPerDygn(s);
   return { har, buf };
 }
@@ -1020,7 +1023,9 @@ export function bynKopAntal(s: State, k: string, valt?: Map<Behov, number>) {
 }
 // n av slaget k har valts i köpet: det räknas i behovet (steg 12.1.217)
 export function kopValt(valt: Map<Behov, number>, k: string, n: number) { const b = behovMed(k); if (b && !isTool(k)) valt.set(b, (valt.get(b) ?? 0) + n * perOf(b, k)); }
-function bynOver(s: State, utom: readonly string[]): Vara[] {
+// det byn har över bufferten och kan ge bort: i bytena det ingen äger (BYN), och i lönen (dagsarbete.ts) också det som ligger kvar
+// av budgetens mat. ger = ägarna det får tas av, ager = ägarna vars mat och ved räknas mot bufferten
+export function bynOver(s: State, utom: readonly string[], ger = BARA_BYN, ager = ger): Vara[] {
   const ut: Vara[] = [], rest = new Map<Behov, number>(), grupper = new Map<string, number>(), gruppNr = new Map<string, number>();
   for (const k of SAK_LIST) {
     if (utom.includes(k) || !grundvarde(k)) continue;
@@ -1034,11 +1039,11 @@ function bynOver(s: State, utom: readonly string[]): Vara[] {
       continue;
     }
     if (amountOf(s, k) < 1 - 2e-6) continue; // inte en hel sak i förrådet: byns del blir ingen hel sak (bynsDel), och då behöver ingen räknas
-    let n = bynsDel(s, k) - (s.projektSaknar?.[k]?.beh ?? 0) - (s.projektSaknar?.[k]?.bud ?? 0); // det projekten och byggena behöver säljs inte (steg 10.5.17)
+    let n = delarnas(s, k, ger) - (s.projektSaknar?.[k]?.beh ?? 0) - (s.projektSaknar?.[k]?.bud ?? 0); // det projekten och byggena behöver säljs inte (steg 10.5.17)
     if (n < 1) continue;
     const b = behovMed(k);
     if (b) {
-      const r = rest.get(b) ?? (() => { const { har, buf } = bynBuffert(s, b); return har - buf; })();
+      const r = rest.get(b) ?? (() => { const { har, buf } = bynBuffert(s, b, ager); return har - buf; })();
       n = Math.min(n, helt(r / perOf(b, k)));
       rest.set(b, r - Math.max(0, n) * perOf(b, k));
     } else if (!arPengar(k)) n = Math.min(n, helt(amountOf(s, k) - behalla(s, k))); // över bufferten; utan buffert också det sista, som då är värt mest (bynKvar, steg 12.1.188)
