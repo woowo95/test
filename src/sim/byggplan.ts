@@ -10,10 +10,11 @@ import { faltAt } from './odling';
 import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
 import { ALDER, EGENSKAP, OVNING, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
-import { type Bit, Hus, KLINA, MATERIAL, arBrygga, klarDirekt, nyBit, type Material, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
+import { type Bit, Hus, delaRutnat, KLINA, MATERIAL, arBrygga, klarDirekt, nyBit, type Material, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
 import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
-import { groundOf } from './mark';
+import { delaMark, groundOf } from './mark';
+import { delaUttag } from './fynd';
 import { PLATS, rektAvstand } from './plats';
 import { STATIONER, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
 import { arFlertal, artikel, heltOrd, stor, tal, husIMening } from './ord';
@@ -1251,7 +1252,7 @@ const flyttKostnad = (s: State, h: Hus, fn?: Fn) => stationerUt(s, h, fn).reduce
 // golvrutorna behovet huset fyller skulle sakna utan huset (steg 16.3.469): husets rad i BYGGNADER (akut) tillfrågas om byn som den
 // blir när huset har funktionen fn, eller är rivet (utan fn), med stationerna som inte får stå kvar borta. Platsen som då saknas
 // räknas gånger hur akut det är. Ett behov som gäller en annan ägare eller ett annat hus fyller inte huset. Frågan ställs om en
-// kopia av byn med egna cacher, så att byn själv inte ändras
+// kopia av byn med samma mark och egna cacher, så att byn själv inte ändras
 export function behovUtanHus(s: State, h: Hus, fn?: Fn): number {
   const akut = fnOf(h).akut;
   if (!akut) return 0;
@@ -1259,6 +1260,8 @@ export function behovUtanHus(s: State, h: Hus, fn?: Fn): number {
   const utan: State = fn
     ? { ...s, stationer, hus: housesOf(s).map(q => q === h ? { ...h, fn, rumFn: rumFnKvar(h) } : q) }
     : { ...s, stationer, hus: housesOf(s).filter(q => q !== h), byggen: bitsOf(s).filter(q => q.hus !== h.id), lagren: zonesOf(s).filter(z => z.hus !== h.id) };
+  if (fn) delaRutnat(s, utan); else gridOf(s); // samma väggar när huset står kvar
+  delaMark(s, utan); delaUttag(s, utan);
   const a = akut(utan);
   if (a.v <= 0 || a.hus !== undefined || (a.ag === undefined ? h.ag !== undefined : !familjOf(s, h.ag).some(q => q.id === a.ag))) return 0;
   return rutorFor({ fn: fnId(h), a, sc: 0 }, a.plats) * a.v;

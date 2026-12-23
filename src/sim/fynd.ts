@@ -492,6 +492,8 @@ export function takenOf(s: State) {
   }
   return d;
 }
+// en tänkt kopia av byn (byggplan.ts, steg 16.3.469) läser samma uttag: de finns bara här tills de packas
+export const delaUttag = (fran: State, till: State) => { store.set(till, takenOf(fran)); };
 // rutorna där något tagits (steg 9.1.1): bara där växer platserna tillbaka (growFynd), i stället för att gå igenom hela
 // kartan varje timme. En lista per lager utan dubbletter, byggd ur lagret första gången. Den som sätter ett värde i ett
 // lager över 0 anropar tagits, så att rutan kommer med; ett lager som blivit 0 igen tas bort ur listan i growFynd
