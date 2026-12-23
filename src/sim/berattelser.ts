@@ -655,36 +655,34 @@ const MDEF = {
     'Med {namn} började det: {hen} var den första som föddes här.',
     'Alla som föddes i byn efter {honom} kom senare, för {namn} var först.',
   ],
-  // den sista i ätten (steg 16.3.284): varken föräldrar, syskon eller barn lever. slaktKvar = någon längre ut i släkten lever
+  // den sista i ätten (steg 16.3.284): varken föräldrar, syskon eller barn lever. {sistOrd} {sist} = den av dem som dog sist,
+  // attSlut = ingen annan i hela släkten lever
   besk_sistIAtt: [
     '{Hen} har varken föräldrar, syskon eller barn i livet.',
-    'Alla i {hans} närmaste släkt är döda.',
-    { t: '{Hen} är den sista i sin ätt.', om: f => !f.slaktKvar },
-    { t: 'Av {hans} ätt är det bara {namn} som lever.', om: f => !f.slaktKvar },
-    { t: 'Ingen annan i {hans} ätt finns kvar i livet.', om: f => !f.slaktKvar },
+    'Sedan {hans} {sistOrd} {sist} dog lever ingen av {hans} föräldrar, syskon eller barn.',
+    { t: '{Hen} är den sista i sin ätt.', om: f => f.attSlut === true },
   ],
-  // vanorna (steg 16.3.284): {helst} = det hen helst gör på fritiden ('sitta vid stranden'), {prat} = 'pratar mer med de andra än de
-  // flesta i byn', {bind} = men när det ena talar emot det andra
+  // vanorna (steg 16.3.284): {helst} = det hen helst gör på fritiden ('sitta vid stranden'), {andra} = det hen gör näst mest,
+  // {delOrd} = hur stor del av fritiden det tar, mestAlla = ingen annan i byn gör det lika mycket, {prat} = 'pratar mer med de
+  // andra än de flesta i byn', {mest} = den hen pratat mest med, {vbind} = men när det ena talar emot det andra
   besk_vanor: [
     { t: 'På fritiden vill {hen} helst {helst}.', om: f => !!f.helst && !f.prat },
-    { t: 'Helst av allt vill {hen} {helst}.', om: f => !!f.helst && !f.prat },
-    { t: 'När {hen} är ledig vill {hen} helst {helst}.', om: f => !!f.helst && !f.prat && !f.ung },
-    { t: '{Hen} vill helst {helst} när arbetet är gjort.', om: f => !!f.helst && !f.prat && !f.ung },
+    { t: 'Av {hans} lediga tid går {delOrd} till att {helst}.', om: f => !!f.helst && !f.prat },
+    { t: 'Näst efter att {helst} tycker {hen} bäst om att {andra}.', om: f => !!f.helst && !f.prat && !!f.andra },
+    { t: 'Ingen annan i byn lägger så mycket tid på att {helst} som {namn}.', om: f => !!f.helst && !f.prat && f.mestAlla === true },
     { t: '{Hen} vill helst {helst} när {hen} är ledig, {vbind} {hen} {prat}.', om: f => !!f.helst && !!f.prat },
-    { t: '{Hen} {prat}, {vbind} på fritiden vill {hen} helst {helst}.', om: f => !!f.helst && !!f.prat },
+    { t: 'Av {hans} lediga tid går {delOrd} till att {helst}, {vbind} {hen} {prat}.', om: f => !!f.helst && !!f.prat },
     { t: '{Hen} {prat}.', om: f => !f.helst && !!f.prat },
-    { t: '{Hen} är pratsam och har sällan svårt att hitta någon att prata med.', om: f => !f.helst && f.pratsam === true && !f.dragMot },
-    { t: '{Hen} är tyst av sig och pratar sällan i onödan.', om: f => !f.helst && f.tyst === true && !f.dragMot },
-    { t: 'Få i byn pratar så mycket med de andra som {namn}.', om: f => !f.helst && f.pratsam === true },
-    { t: 'Få i byn pratar så lite med de andra som {namn}.', om: f => !f.helst && f.tyst === true },
+    { t: '{Hen} {prat}, och mest pratar {hen} med {mest}.', om: f => !f.helst && !!f.prat && !!f.mest },
+    { t: '{Hen} pratar {gangerOrd} så mycket med de andra som det är vanligt i byn.', om: f => !f.helst && !!f.gangerOrd && !f.dragMot },
   ],
-  // kläderna (steg 16.3.284): {plagg} = det finaste plagget hen bär ('en rock av vargskinn'), {arbete} = dess kvalitet
+  // kläderna (steg 16.3.284): {plagg} = det finaste plagget hen bär ('en rock av vargskinn'), {arbete} = dess kvalitet,
+  // finastAlla = ingen annan i byn har något av samma kvalitet eller bättre på sig
   besk_klader: [
     'Det finaste {hen} har på sig är {plagg}, {arbete}.',
-    '{Hen} bär {plagg}, och det är {arbete}.',
-    'Bland {hans} kläder finns {plagg}, {arbete}.',
     { t: '{Hen} bär {plagg}, {arbete} som {gorare} har gjort.', om: f => !!f.gorare },
     { t: '{Hen} har själv gjort {plagg} som {hen} bär, och det är {arbete}.', om: f => f.egetPlagg === true },
+    { t: '{Hen} bär {plagg}, {arbete}, och ingen annan i byn har något lika fint på sig.', om: f => f.finastAlla === true },
   ],
   // {vem} = föräldern som grundade byn, {fo} = 'mor' eller 'far', {barnord} = 'dotter' eller 'son'
   besk_grundarbarn: [
@@ -3593,16 +3591,20 @@ export const BESK_DELAR: BeskDel[] = [
   } },
   // vanorna och kläderna (steg 16.3.284)
   { id: 'vanor', vikt: b => { const v = vanorna(b.s, b.p); return v.helst && v.prat ? 0.45 : v.helst || v.prat ? 0.4 : 0; }, text: b => {
-    const v = vanorna(b.s, b.p), pratsam = v.prat === 'mer', mot = v.prat && DRAG.karisma[pratsam ? 1 : 0]; // draget som säger tvärtemot
+    const v = vanorna(b.s, b.p), pratsam = v.prat?.mer === true, mot = v.prat && DRAG.karisma[pratsam ? 1 : 0]; // draget som säger tvärtemot
     const dragMot = !!mot && (b.f.drag1 === mot || b.f.drag2 === mot);
-    Object.assign(b.f, { helst: v.helst?.helst, pratsam, tyst: v.prat === 'mindre', dragMot,
-      prat: v.prat && `pratar ${v.prat} med de andra än de flesta i byn${dragMot ? `, fast ${b.f.hen} är ${mot}` : ''}`,
-      vbind: !pratsam && v.helst?.akt.some(a => (ACTS[a] as ActDef).tilltal) ? 'men' : 'och' });
+    const h = v.helst, k = v.prat?.kvot ?? 1;
+    Object.assign(b.f, { helst: h?.helst, dragMot, andra: h?.andra && h.andra.tim >= BERATT.helstTim ? h.andra.helst : undefined,
+      delOrd: h && (h.del >= 0.8 ? 'det mesta' : h.del > 0.5 ? 'mer än hälften' : 'en stor del'),
+      mestAlla: !!h && living(b.s).every(q => q === b.p || h.timmar(q) < h.tim), mest: v.prat && pratarMestMed(b.s, b.p)?.name,
+      gangerOrd: k > 2 ? 'mer än dubbelt' : k > 0 && k < 0.5 ? 'mindre än hälften' : undefined,
+      prat: v.prat && `pratar ${pratsam ? 'mer' : 'mindre'} med de andra än de flesta i byn${dragMot ? `, fast ${b.f.hen} är ${mot}` : ''}`,
+      vbind: !pratsam && h?.akt.some(a => (ACTS[a] as ActDef).tilltal) ? 'men' : 'och' });
     return mening(b, 'besk_vanor', 46);
   } },
   { id: 'klader', vikt: b => { const t = finastePlagg(b.s, b.p); return t ? 0.4 + 0.1 * (kvOf(t) - FIN) : 0; }, text: b => {
     const t = finastePlagg(b.s, b.p)!, [art, ord] = sakOrd(t.k);
-    Object.assign(b.f, { plagg: t.ber?.namn ? `${t.ber.namn}, ${art} ${ord}` : `${art} ${ord}`, arbete: KVALITET[kvOf(t)].arbete, egetPlagg: t.av === b.p.id, gorare: t.av !== undefined && t.av !== b.p.id ? byId(b.s, t.av)?.name : undefined });
+    Object.assign(b.f, { plagg: t.ber?.namn ? `${t.ber.namn}, ${art} ${ord}` : `${art} ${ord}`, arbete: KVALITET[kvOf(t)].arbete, finastAlla: living(b.s).every(q => { const x = q === b.p ? undefined : finastePlagg(b.s, q); return !x || kvOf(x) < kvOf(t); }), egetPlagg: t.av === b.p.id, gorare: t.av !== undefined && t.av !== b.p.id ? byId(b.s, t.av)?.name : undefined });
     return mening(b, 'besk_klader', 47);
   } },
   // hur hen bor (steg 10.2.52): i utkanten, mitt emot verkstaden, länge i sitt hus
@@ -3652,11 +3654,19 @@ function vanorna(s: State, p: Person) {
   const fav = favoritKrok.f(p), helst = fav && fav.tim >= BERATT.helstTim && fav.del >= BERATT.helstDel ? fav : undefined;
   return { helst, prat: pratar(s, p) };
 }
-function pratar(s: State, p: Person): 'mer' | 'mindre' | undefined {
+// kvot = samtalen per dygn mot den mittersta av de andra vuxna
+function pratar(s: State, p: Person): { mer: boolean; kvot: number } | undefined {
   const vuxna = living(s).filter(q => q !== p && ageOf(q, s.now) >= ALDER.vuxen);
   if (ageOf(p, s.now) < ALDER.vuxen || vuxna.length < BERATT.minVuxna) return undefined;
   const v = samtalPerDygn(s, p), l = vuxna.map(q => samtalPerDygn(s, q)).sort((a, b) => a - b), mitt = l[Math.floor(l.length / 2)]!;
-  return !(mitt > 0) ? undefined : v >= BERATT.pratsam * mitt ? 'mer' : v <= BERATT.tyst * mitt ? 'mindre' : undefined;
+  const kvot = v / mitt, mer = kvot >= BERATT.pratsam;
+  return mitt > 0 && (mer || kvot <= BERATT.tyst) ? { mer, kvot } : undefined;
+}
+// den levande i byn som p pratat mest med
+function pratarMestMed(s: State, p: Person): Person | undefined {
+  let bast: Person | undefined, n = 0;
+  for (const q of living(s)) { const t = q === p ? 0 : s.rels[relKey(p.id, q.id)]?.talks ?? 0; if (t > n) { n = t; bast = q; } }
+  return bast;
 }
 // samtalen i p:s relationer per dygn i byn (minst ett dygn). När den som flyttat in kom sparas inte, men id:n delas ut i tur och
 // ordning, så hen kom inte förrän alla med ett lägre id var födda
@@ -3675,6 +3685,17 @@ function finastePlagg(s: State, p: Person): Ting | undefined {
   const t = paSig(s, p).sort((a, b) => kvOf(b) - kvOf(a) || tingVarde(b) - tingVarde(a) || a.id - b.id)[0];
   return t && kvOf(t) >= FIN ? t : undefined;
 }
+// lever ingen annan i p:s ätt (steg 16.3.284)? Ätten är alla som har en förfader gemensam med p: släktskapet följs uppåt genom
+// föräldrarna och sedan nedåt genom barnen, också genom de döda. Den andra föräldern till p:s barn och de som gift in sig delar
+// ingen förfader och hör till andra ätter. Är en förfader glömd (compact i steg.ts) vet byn inte vilka fler som finns: då är svaret nej
+function attSlut(s: State, p: Person) {
+  const att = new Set<Person>([p]);
+  for (const q of att) for (const id of [q.mother, q.father]) if (id !== undefined) { const f = byId(s, id); if (!f) return false; att.add(f); }
+  const barn = new Map<number, Person[]>();
+  for (const c of s.people) for (const id of [c.mother, c.father]) if (id !== undefined) { const l = barn.get(id); if (l) l.push(c); else barn.set(id, [c]); }
+  for (const q of att) for (const c of barn.get(q.id) ?? []) att.add(c);
+  return [...att].every(q => q === p || q.died !== undefined);
+}
 // mer ur livet (steg 3.9.8). Familjen: [mallen, vikten, fyllningen], den som sticker ut mest
 function familj(s: State, p: Person): [MallId, number, Fyllning] | undefined {
   const alla = s.people.filter(c => c.mother === p.id || c.father === p.id), barn = alla.length, fo = p.sex === 'k' ? 'mor' : 'far';
@@ -3682,9 +3703,8 @@ function familj(s: State, p: Person): [MallId, number, Fyllning] | undefined {
   // den sista i ätten (steg 16.3.284): hen hade föräldrar, syskon eller barn som byn vet om, och ingen av dem lever
   const nara = alive(p) ? s.people.filter(q => q !== p && isKin(p, q)) : [];
   if (nara.length && nara.every(q => q.died !== undefined)) {
-    // någon längre ut i släkten (barnbarn, syskonbarn); den andra föräldern till hens barn hör till en annan ätt
-    const slaktKvar = s.people.some(q => q !== p && q.died === undefined && nara.some(n => isKin(n, q) && !(isParent(p, n) && isParent(q, n))));
-    return ['besk_sistIAtt', 0.7, { slaktKvar }];
+    const sist = nara.reduce((a, q) => q.died! > a.died! ? q : a);
+    return ['besk_sistIAtt', 0.7, { attSlut: attSlut(s, p), sist: sist.name, sistOrd: slaktOrd(p, sist) }];
   }
   if (barn >= BERATT.mangaBarn && !titlar(p).some(x => x.startsWith('Mor till'))) return ['besk_barn', 0.7, { foralder: fo, vad: `${talOrd(barn)} barn`, allaLever: levandeN === barn, dodaBarn: barn - levandeN, levandeN, levande: heltOrd(levandeN) }];
   const mor = byId(s, p.mother ?? -1), far = byId(s, p.father ?? -1), vuxen = p.born + ALDER.vuxen * 24 * HOUR;

@@ -2418,11 +2418,19 @@ SCENARIER.beskmer = {
     const medSon = las(sist); son.died = t.now - DAY;
     const ensam = las(sist);
     const barnbarn = ny('m', 1); barnbarn.father = son.id; const medBarnbarn = las(sist);
-    const har = (x: { delar: string[] }, d: string) => x.delar.includes(d), familj = /ätt|närmaste släkt|föräldrar, syskon eller barn/;
+    const har = (x: { delar: string[] }, d: string) => x.delar.includes(d), familj = /ätt|föräldrar, syskon eller barn/;
+    // kusinen: farfar, farmor, far och farbror är döda, och bara farbroderns dotter lever. Hennes mor är ingift och hör till en annan ätt
+    const [farfar, farmor, far2, farbror, ingift, kusin, brorson] = [ny('m', 80), ny('k', 80), ny('m', 60), ny('m', 58), ny('k', 50), ny('k', 25), ny('m', 28)];
+    for (const c of [far2, farbror]) { c.father = farfar.id; c.mother = farmor.id; } kusin.father = farbror.id; kusin.mother = ingift.id; brorson.father = far2.id;
+    [farfar, farmor, farbror, far2].forEach((q, i) => { q.died = t.now - (9 - i) * DAY; });
+    // alla meningar mallen kan ge personen, så att varje variant prövas och inte bara den som valdes
+    const slut = /den sista|som lever|Ingen annan/, attMall = (p: Person) => { const ut = new Set<string>(); for (let i = 0; i < 40; i++) { t.seed = 13 + i; ut.add(las(p).text); } t.seed = 13; return [...ut].join(' | '); };
+    const medKusin = las(brorson), kusinAlla = attMall(brorson); kusin.died = t.now - DAY / 2;
+    const utanKusin = attMall(brorson); farfar.mother = 99999; const glomd = attMall(brorson); farfar.mother = undefined;
     return [
       [`den som sitter mest vid stranden (${bs.text})`, har(bs, 'vanor') && /sitta vid stranden/.test(bs.text)],
-      [`den pratsamma (${bp.text})`, har(bp, 'vanor') && /pratsam|pratar mer|pratar så mycket/.test(bp.text)],
-      [`den tyste (${bt.text})`, har(bt, 'vanor') && /tyst|pratar mindre|pratar så lite/.test(bt.text)],
+      [`den pratsamma (${bp.text})`, har(bp, 'vanor') && /pratar mer/.test(bp.text)],
+      [`den tyste (${bt.text})`, har(bt, 'vanor') && /pratar mindre/.test(bt.text)],
       [`den tystlåtna som ändå pratar mycket (${bk.text})`, har(bk, 'vanor') && /tystlåten/.test(bk.text) && !/pratsam/.test(bk.text)],
       [`den som nyss flyttat in är inte tyst av det (${bi.text})`, !har(bi, 'vanor')],
       [`det finaste plagget och dess kvalitet, inte det vanliga (${bf.text})`, har(bf, 'klader') && /en rock av vargskinn/.test(bf.text) && /ett fint arbete/.test(bf.text) && !/kaninskinn/.test(bf.text)],
@@ -2431,6 +2439,10 @@ SCENARIER.beskmer = {
       [`den sista i sin ätt (${ensam.text})`, har(ensam, 'familj') && familj.test(ensam.text)],
       ['... men inte medan sonen lever', !familj.test(medSon.text)],
       [`... och med ett barnbarn sägs inte att ätten är slut (${medBarnbarn.text})`, familj.test(medBarnbarn.text) && !/den sista|som lever|Ingen annan/.test(medBarnbarn.text)],
+      [`... och med en kusin i livet genom döda sägs inte heller det (${medKusin.text})`, har(medKusin, 'familj') && familj.test(kusinAlla) && !slut.test(kusinAlla)],
+      ['... men när kusinen är död är han den sista i sin ätt, fast hennes ingifta mor lever', slut.test(utanKusin)],
+      ['... och är en förfader glömd sägs inte att ätten är slut', familj.test(glomd) && !slut.test(glomd)],
+      [`den som dog sist nämns (${utanKusin})`, new RegExp(`Sedan hans far ${far2.name} dog`).test(utanKusin)],
       [`den som inte har något av det får ingen av meningarna (${bv.text})`, !NYA.test(bv.text) && !['vanor', 'klader', 'familj'].some(d => har(bv, d))],
       ['alla får en hel text', [bv, bp, bt, bs, bf, bm, bn, bk, bi, medSon, ensam, medBarnbarn].every(x => hel(x.text))],
       ['minst två varianter i varje ny mall', ['besk_vanor', 'besk_klader', 'besk_sistIAtt'].every(m => tvaVarianter((SIM.BERATTELSER as Record<string, unknown[]>)[m]))],

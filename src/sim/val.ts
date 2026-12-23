@@ -2002,18 +2002,15 @@ export const FRITID: readonly FritidRad[] = [
     vikt: c => tittaVikt(c.s, c.p, c.calm), // att titta på matchen (steg 10.7.16)
     gor: c => { const ti = tittaVal(c.s, c.p); if (!ti) return false; const v = c.v; set(v, 'titta', ti.why); v.spot = ti.spot; v.dur = ti.dur; v.ref = ti.ref; v.tool = ti.tool; return true; } },
 ];
-// det p helst gör på fritiden, ur vanornas timmar (vanor.ts): raden med ordet helst som hen lagt flest timmar på, timmarna och
-// hur stor del det är av timmarna på alla sådana rader. Sömnen räknas inte (steg 16.3.284)
+// det p helst gör på fritiden, ur vanornas timmar (vanor.ts): raden med ordet helst som hen lagt flest timmar på, timmarna, hur
+// stor del det är av timmarna på alla sådana rader, raden som kommer näst och en annans timmar på samma rad (timmar). Sömnen räknas inte (steg 16.3.284)
 const sover = (a: Act) => !!(ACTS[a] as ActDef).sover;
+const fritidTim = (p: Person, r: FritidRad) => r.akt.reduce((n, a) => n + (sover(a) ? 0 : vana(p, a)), 0);
 export function favoritFritid(p: Person) {
-  let bast: FritidRad | undefined, tim = 0, tot = 0;
-  for (const r of FRITID) {
-    if (!r.helst) continue;
-    const t = r.akt.reduce((n, a) => n + (sover(a) ? 0 : vana(p, a)), 0);
-    tot += t;
-    if (t > tim) { tim = t; bast = r; }
-  }
-  return bast && { helst: bast.helst!, akt: bast.akt, tim, del: tim / tot };
+  const l = FRITID.filter(r => r.helst).map(r => ({ r, helst: r.helst!, tim: fritidTim(p, r) })).filter(x => x.tim > 0).sort((a, b) => b.tim - a.tim);
+  if (!l.length) return undefined;
+  const [{ r, helst, tim }, andra] = l;
+  return { helst, akt: r.akt, tim, del: tim / l.reduce((n, x) => n + x.tim, 0), andra: andra as { helst: string; tim: number } | undefined, timmar: (q: Person) => fritidTim(q, r) };
 }
 favoritKrok.f = favoritFritid;
 const FRITID_DAG = FRITID.filter(f => f.nar !== 'natt'), FRITID_NATT = FRITID.filter(f => f.nar !== 'dag');
