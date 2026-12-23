@@ -121,7 +121,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 - tradplats (4 av 6 före, 2 av 6 efter) är lika slumpkänslig som förut. rutsaker är grön i sex av sex andra följder men gav 94,1 % mot kravet 95 % i den vanliga.
 - turmal är rött sedan 22cbb533 (varld), också på varld: provet läser av bördan efter att den lämnats. Spelet gör rätt. Provets läsning rättas på varld och kommer med nästa ihopslagning.
 - stridenstrid är rött sedan r163-motor (574c58ee), lika rött där (3 omstarter i 48 prov): rättas i 16.3.481.
-- stenhuggarstor är rött sedan bild-hogar och r163-motor slogs ihop, i provets mätning: byn ställde platsen stående (3 × 4), och provet räknar huggarens plats som om den låg; och den som plockar isär väntar medan någon hugger (16.3.450), men provet ger bara ett försök. I andra försöket går det.
+- stentur: ett förslag till ändrat prov väntar på Björns svar och ligger i `granskning/stentur.patch` (inte tillämpat; `git apply granskning/stentur.patch`).
 - sarvatten är slumpkänsligt: 26 respektive 27 av 30 byar på r163-roda och efter ihopslagningen, mot kravet nio av tio i de tio första byarna.
 
 ## Fasens Balans: striderna blev kortare utan känd orsak

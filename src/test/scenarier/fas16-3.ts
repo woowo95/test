@@ -1332,6 +1332,7 @@ SCENARIER.forbvagt = {
     const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
     s.delning = { andel: 1 }; // byn delar allt: byns buffert är hela bufferten och ingen familj fyller sin egen del (bufferten per jag, steg 16.3.91)
     const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); // lagret har plats för veden mellan bufferten och lyxmålet (lyxtaket, steg 16.3.90)
+    for (const i of [...SIM.buskHinder(s).keys()]) SIM.slyRojt(s, i % SIM.W, Math.floor(i / SIM.W)); // inga buskar i det större lagret: dem röjer byn före allt på Förbättra (steg 16.3.202)
     setFood(s, 400);
     for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
     SIM.setAmount(s, 'torrgras', Math.ceil(SIM.materialTak(s, 'torrgras'))); // höet har nått taket, och grenarna (som också brinner) sin buffert
@@ -14008,7 +14009,7 @@ SCENARIER.stenhuggarstor = {
       korTills(s, () => hogg > 0 && SIM.amountOf(s, 'huggen_sten') > 0, 4 * 24 * 3600, () => {
         const t = har(); if (!t) return;
         un = Math.max(un, under(s, t));
-        for (const p of living(s)) if (p.task?.act === 'hugga_sten' && p.task.phase === 'do') { hogg++; const q = SIM.vidStation(t); if (Math.floor(p.y) === t.y + 3 && Math.abs(p.x - q.x) <= 2) vid++; }
+        for (const p of living(s)) if (p.task?.act === 'hugga_sten' && p.task.phase === 'do') { hogg++; const m = SIM.storlekAv(t); if (Math.floor(p.y) === t.y + m.h && p.x >= t.x && p.x < t.x + m.w) vid++; } // framför den, liggande (4 × 3) eller stående (3 × 4)
       });
       return { s, t: har(), hogg, vid, un, n: SIM.amountOf(s, 'huggen_sten') };
     });
@@ -14048,7 +14049,9 @@ SCENARIER.stenhuggarstor = {
         for (const p of living(b)) if (rutor(u).some(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y))) p.y = u.y + 4;
         SIM.stepStationer(b);
         const skal = u.flytt?.skal ?? u.isar, bars = !!u.flytt;
-        flyttaKlart(b, 1);
+        // den som plockar isär den väntar medan någon hugger vid den (steg 16.3.450) och försöker igen när ingen gör det
+        const mal = () => SIM.stationerOf(b).some(q => q.id === u.id && (!!q.flytt || !!q.isar));
+        for (let i = 0; i < 6 && mal(); i++) { korTills(b, () => !SIM.nagonArbetar(b, u), 2 * 3600); flyttaKlart(b, 1); }
         const kvar = SIM.stationerOf(b).find(q => q.id === u.id);
         return { fore, skal, bars, efter: matt(kvar), un: kvar ? under(b, kvar) : 0, kvar: !!kvar, kniv: r.kniv(), sten: SIM.amountOf(b, 'sten') - sten, kan: !!SIM.stationFor(b, 'hugga_sten') };
       } finally { d.vikt = vikt; }
@@ -14451,7 +14454,7 @@ SCENARIER.sarvatten = {
     // tio byar: törsten nära botten, ett sår som blöder länge
     const prov = Array.from({ length: 10 }, (_, i) => {
       const s = by(i + 1), q = vuxna(s).find(r => SIM.kanGa(r) && SIM.vaken(r))!;
-      pigg(q); vidSjon(s, q); q.torst = 0.05; sara(s, q);
+      pigg(q); vidSjon(s, q); q.torst = 0.05; sara(s, q); SIM.ropaPaHjalp(s, q); // den som skadas ropar (steg 16.3.183), och det hörs HALSA.ropR rutor
       for (let m = 1; m <= 360; m++) {
         const fore = q.torst; SIM.step(s, 60);
         if (q.svimmat || !SIM.alive(q)) return { fick: false, hur: `svimmade efter ${m} min` };

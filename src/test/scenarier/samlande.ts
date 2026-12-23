@@ -27,7 +27,7 @@ SCENARIER.rutsaker = {
         const fore = new Map<number, { x: number; y: number; t: SIM.Task; c: number; b: number }>();
         for (const p of living(s)) {
           const t = p.task;
-          if (!t || t.phase !== 'do' || t.hopp || t.sok || (t.act !== 'samla' && t.act !== 'ved')) continue;
+          if (!t || t.phase !== 'do' || t.hopp || t.sok || t.fron /* de vilda fröna hittas med en chans per plock och är inga saker på rutan (steg 16.3.262) */ || (t.act !== 'samla' && t.act !== 'ved')) continue;
           const x = Math.floor(t.tx), y = Math.floor(t.ty);
           fore.set(p.id, { x, y, t, c: pa(t, x, y), b: bars(p) });
         }
