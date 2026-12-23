@@ -39,6 +39,7 @@ import { tingOf } from './agande';
 import { ansvarar, behovAv, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
 import { gastHemIgen } from './foretagsgast';
 import { gastFritidSteg } from './gastvardag';
+import type { TalkEvent } from './samtal';
 import { MARKNAD, marknadKrok, marknadOppen, paMarknaden, slagVarde, type Marknad } from './marknad';
 import type { Part, Vara } from './byte';
 
@@ -238,7 +239,7 @@ const gaHem = (p: Person) => { const g = p.gast!; g.fas = 'gar'; g.fri = undefin
 const ute = new WeakMap<State, number>();
 const uteNu = (s: State) => { let n = ute.get(s); if (n === undefined) { n = s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q)).length; ute.set(s, n); } return n; };
 export const marknadsgasterUte = uteNu;
-export function marknadsgastSteg(s: State, dtSec: number) {
+export function marknadsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) {
   if (!uteNu(s)) return;
   const t0 = s.now - dtSec * SEC, alla = s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q));
   let hem = 0;
@@ -252,10 +253,10 @@ export function marknadsgastSteg(s: State, dtSec: number) {
     } else if (g.fas === 'vantar') {
       if (m) { g.fas = 'pratar'; framme(s, p, m); }
       else if (!s.marknad || s.now >= s.marknad.slut) gaHem(p);
-      else gastFritidSteg(s, p, s.marknad, false, dtSec, t0); // fritid i byn tills marknaden öppnar (steg 16.1.165)
+      else gastFritidSteg(s, p, s.marknad, false, dtSec, t0, events); // fritid i byn tills marknaden öppnar (steg 16.1.165)
     } else if (g.fas === 'pratar') {
       if (!m) gaHem(p); // marknaden är slut
-      else gastFritidSteg(s, p, m, true, dtSec, t0); // nära marknaden: står där, samtalar, går omkring, vilar och ser på
+      else gastFritidSteg(s, p, m, true, dtSec, t0, events); // nära marknaden: står där, samtalar, går omkring, vilar och ser på
     } else {
       const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 };
       if (gaMot(s, p, ut.x, ut.y, dtSec, t0) < 0.5) { count(s, 'marknadsgastHem'); gastHemIgen(s, p); hem++; }

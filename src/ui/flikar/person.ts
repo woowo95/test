@@ -2,7 +2,7 @@ import { styck } from '../../sim/ord';
 import { gen } from '../../sim/ord';
 import { areaCenter, larmRollNu, LARMHOT, ROLLNAMN, blodSteg, BLODSTEG, tidKvar, VARD, vardNasta, hp, sjukText, personRader, PERSONLOGG, gastLever, varmeText, hallerOrd } from '../../sim';
 import { kvOf, paSigVikt, klanById, FORMAGOR, gangDelar, HALSA, Kroppsdel, KROPPSDELAR, NARING, NARINGAR, NARINGBAL, NARINGFAKTORER, naringVillkor, bristGrad, bristerNu, frysFaktor, naringNu, sjunker, skorbjugg, vilaTim, TORST, blodning, delSkada, halsa, skadeLista, skadeText, smarta, torstDelar } from '../../sim';
-import { vana, pratText, relationText, beskrivning, binamnInfo, INTRYCK, Intryck, IntryckTyp, anseendeText, arvAnseende, intryckOm, LARDOMAR, LKind, anseendeSym, dodSymbol, intryckText, samlatIntryck, SKILL_STAT, gjortDygn, ACTS, ALDER, Act, DAY, Lardom, HUMOR, SKILL_GOR, STAT_GOR, Skill, Stat, coldOf, halsaLage, hearthOf, living, roomAt, temperature, varmeDelar, varmeRaknas, viloSlag, viloTak, takEffekt, SLAG, SLAG_TECKEN, Person, KUNSKAPER, SKILLS, SKILL_NAMES, STATS, STAT_NAMES, SEDER, SED_LIST, sedOppen, TEKNIK, BYN, formogenhetDelar, Ting, halvKlar, ageOf, alive, byId, childrenOf, drar, heldBy, ownedBy, PLATSER, PLATS_LIST, Plats, handOrkar, handPlatser, capacity, kvNamn, handerFor, load, utrustning, bordaIHander, type IHanden, viktOf, SAKER, ownedStock, sakNamn, slagIkon, tingNamn, STACK, describe, duty, habitShare, habitTotal, KROPP, kortTal, moodOf, REL, relKey, relTyper, stat, timeLabel, vidBordet, upplevelseText, uppEffekt, vuxenUpp, Upplevelse, yrkeNamn, andlighet, troOf, tolkning, teckenText, troNamn, pratarMed, gastRelationer, actIkon, utbIkon, AMNEN, type ByteMinne, type GastRel, type Slakting, stacksOf, grundvarde, tingVarde, housesOf, husVarde } from '../../sim';
+import { vana, pratText, relationText, beskrivning, binamnInfo, INTRYCK, Intryck, IntryckTyp, anseendeText, arvAnseende, intryckOm, LARDOMAR, LKind, anseendeSym, dodSymbol, intryckText, samlatIntryck, SKILL_STAT, gjortDygn, ACTS, ALDER, Act, DAY, Lardom, HUMOR, SKILL_GOR, STAT_GOR, Skill, Stat, coldOf, halsaLage, hearthOf, living, roomAt, temperature, varmeDelar, varmeRaknas, viloSlag, viloTak, takEffekt, SLAG, SLAG_TECKEN, Person, KUNSKAPER, SKILLS, SKILL_NAMES, STATS, STAT_NAMES, SEDER, SED_LIST, sedOppen, TEKNIK, BYN, formogenhetDelar, Ting, halvKlar, ageOf, alive, byId, childrenOf, drar, heldBy, ownedBy, PLATSER, PLATS_LIST, Plats, handOrkar, handPlatser, capacity, kvNamn, handerFor, load, utrustning, bordaIHander, type IHanden, viktOf, SAKER, ownedStock, sakNamn, slagIkon, tingNamn, STACK, describe, duty, habitShare, habitTotal, KROPP, kortTal, moodOf, REL, relKey, relTyper, stat, timeLabel, vidBordet, upplevelseText, uppEffekt, vuxenUpp, Upplevelse, yrkeNamn, andlighet, troOf, tolkning, teckenText, troNamn, gastRelationer, actIkon, utbIkon, AMNEN, type ByteMinne, type GastRel, type Slakting, stacksOf, grundvarde, tingVarde, housesOf, husVarde } from '../../sim';
 import { gorText } from '../jakt';
 import { figurSvg, portrattImg } from '../folkbild';
 import { FARGER, farg } from '../../palett';
@@ -16,6 +16,7 @@ import { tekInfo } from './teknik';
 import { HANT_SKILLS, KUNNA, fartAv, hantSkill, pliktDelar, VANA_AR, ylleYtter } from '../../sim';
 import { fritidLista } from './fram';
 import { gastById, gastRad, type Gast } from '../gaster';
+import { pratNu } from '../prat';
 import type { Flik } from '../panel';
 import { visaPaKartan } from '../notiser';
 
@@ -31,8 +32,8 @@ export const person: Flik = {
     if (!p) return `<p class="muted">Tryck på en person på kartan eller i listan för att se allt om hen.</p>`;
     const lever = g ? gastLever(p) : alive(p);
     const { flikar, flik, delar } = valda(d => lever || !d.levande);
-    const med = alive(p) ? pratarMed(s, p) : undefined;
-    const status = g ? (lever ? `${statusRad(p, undefined)}${p.task && gorText(p, p.task) === g.gor ? '' : ` <span class="muted">· ${esc(g.gor)}</span>`}` : `Dog ${p.cause ?? ''}`) : alive(p) ? statusRad(p, med) : p.died !== undefined ? `Dog ${p.cause} (${timeLabel(s, p.died)})` : `Flyttade från byn (${timeLabel(s, p.left!)})${p.flyttSkal?.text ? `. ${esc(p.flyttSkal.text)}` : ''}`; // skälet (B.42)
+    const med = lever ? pratNu(p)?.med : undefined; // samma svar som bubblan på kartan, också för en gäst (ui/prat.ts)
+    const status = g ? (lever ? `${statusRad(p, med)}${p.task && gorText(p, p.task) === g.gor ? '' : ` <span class="muted">· ${esc(g.gor)}</span>`}` : `Dog ${p.cause ?? ''}`) : alive(p) ? statusRad(p, med) : p.died !== undefined ? `Dog ${p.cause} (${timeLabel(s, p.died)})` : `Flyttade från byn (${timeLabel(s, p.left!)})${p.flyttSkal?.text ? `. ${esc(p.flyttSkal.text)}` : ''}`; // skälet (B.42)
     // huvudet står still (steg 11.1.41): namnet, öknamnet eller titeln, ålder och yrke, märkena och det hen gör, en rad var och
     // alltid lika många rader, så att inget flyttar sig när man byter person. Det hen gör klipps med tre punkter, och ett tryck
     // visar hela texten och skälet
@@ -192,7 +193,7 @@ function presHtml(p: Person) {
   const t = lever ? uppgiftVid(p) : undefined, h = halsaKort(p);
   return `${besk}<dl class="kv fam"><dt>Ålder</dt><dd>${Math.floor(a)} år · ${p.sex === 'k' ? 'kvinna' : 'man'} · född ${timeLabel(s, p.born)}${p.fran !== undefined ? ` · från ${esc(klanById(s, p.fran)?.namn ?? 'en grannklan')}` : ''}</dd>
       <dt>Yrke</dt><dd>${esc(yrkeNamn(s, p) ?? '–')}${p.tag && yrkeNamn(s, p) !== p.tag ? ` <span class="muted">(${esc(p.tag.toLowerCase())})</span>` : ''}</dd>
-      ${lever ? `<dt>Gör nu</dt><dd>${statusRad(p, pratarMed(s, p))}${t?.why ? `<br><span class="muted small">${esc(t.why)}</span>` : ''}</dd>
+      ${lever ? `<dt>Gör nu</dt><dd>${statusRad(p, pratNu(p)?.med)}${t?.why ? `<br><span class="muted small">${esc(t.why)}</span>` : ''}</dd>
       <dt>Humör</dt><dd>${esc(moodWord(moodOf(p, s.now)))}</dd>
       <dt>Hälsa</dt><dd><span class="lank" data-pdel="halsa" role="button" tabindex="0" title="Öppna Hälsa">${esc(cap(h))} ▸</span></dd>` : ''}</dl>
       <h3>Familjen</h3>${famHtml ? `<div class="famrad">${famHtml}</div>` : ''}${forrFam(p) || (famHtml ? '' : `<p class="muted">${p.mother || p.father ? '–' : 'Bland de första i byn, utan familj här'}</p>`)}
@@ -683,7 +684,7 @@ function statusRad(p: Person, med: Person | undefined) {
   const ik = utbIkon(t) ?? actIkon(t.act), why = t.why;
   const akt = `<span class="akt"${why ? ` title="${esc(why)}" tabindex="0"` : ''}>${ik && hasIcon(ik) ? iconImg(ik, 14) + ' ' : ''}${esc(gorText(p, t))}</span>`;
   if (!med) return akt;
-  const x = p.prat, om = x ? (x.k === 'vader' && x.o ? x.o : AMNEN[x.k].namn.toLowerCase()) : '', hel = pratText(s, p);
+  const x = p.prat?.m === med.id ? p.prat : undefined, om = x ? (x.k === 'vader' && x.o ? x.o : AMNEN[x.k].namn.toLowerCase()) : '', hel = x ? pratText(s, p) : '';
   const tips = [om && `Pratar om ${om}`, hel].filter(Boolean).join('. '), amne = om ? ` om ${esc(om)}` : '';
   // steg 9.2.93: ämnet står direkt i texten ("Pratar med Boa om blåsten"), och den längre texten om samtalet kommer fram när
   // man håller musen över ämnets symbol eller trycker på den

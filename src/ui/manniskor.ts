@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, SEC, TalkEvent, ageOf, paKartan, bordVid, byId, homeKind, bordaIHander, utrustning, isSocial, pratarMed, kanGa, living, load, REL, relKey, sparPlats, storlekAv, handlarNu, Match, Task, dragLag, kastMal, SPORT, bakomFilt, blocked, stationAt, stationDef, soverNu, lekGang, kroppFart, festNu, SPORT_AV, type SportDef } from '../sim';
+import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, SEC, ageOf, paKartan, bordVid, byId, homeKind, bordaIHander, utrustning, kanGa, living, load, sparPlats, storlekAv, handlarNu, Match, Task, dragLag, kastMal, SPORT, bakomFilt, blocked, stationAt, stationDef, soverNu, lekGang, kroppFart, festNu, SPORT_AV, type SportDef } from '../sim';
 // lågorna på den som brinner (steg 6.4.16, Björns val f6_brinner i steg 8.10.1): en låga med foten i (x, y) och längden l i
 // bilden f (0–3): ljus kärna, gul mitt och röd spets, en tunga vid sidan som byter sida, och ibland en lös flamma överst
 //
@@ -30,6 +30,7 @@ import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, s
 import { type Arm, type Ben, type Rikt, figurHand, figurTex, figurTomt } from './folkbild';
 import { STRIDBILD, arbeteNu, arbetsBild, ritaArbete } from './arbetsbild';
 import { skapad } from './utseende';
+import { type Prat, pratNu } from './prat';
 import { gaster } from './gaster';
 import { fotSkugga, skuggFolk, skuggLangd } from './skugga';
 import { jaktPlats } from './jakt';
@@ -39,27 +40,6 @@ import { type BildSteg, type FigurLage, bildSteg, figurLage, garNu } from './sta
 import { hasIcon, iconCanvas, kartbild, ljusSymbol } from '../ikoner';
 
 // människorna på kartan: kroppen, det de bär, pratbubblor, symbolen för vad de gör och namnet
-const bubbles: { id: number; kind: string; good: boolean; until: number; i?: string }[] = [];
-// vem var och en senast pratade med: bubblan står kvar så länge båda är kvar i samtalet, men bara PRATAR_SEK sekunder
-// (spelets tid) efter samtalet: sedan sitter de tysta tills nästa (steg 3.10.3)
-const talkWith = new Map<number, number>();
-vidNyBy.push(() => { bubbles.length = 0; talkWith.clear(); });
-// pratbubblans färg efter relationen (steg 3.10.3): kär (partnern eller mycket romans), grälar, goda vänner eller annars.
-// PRATORD är samma sak i ord (steg 11.1.61), för texten om den man trycker på
-export const pratSort = (p: Person, q: Person | undefined, r = q ? s.rels[relKey(p.id, q.id)] : undefined) =>
-  q && (p.partner === q.id || (r?.rom ?? 0) > 40) ? 'karlek' as const : (r?.op ?? 0) < REL.gral ? 'ovan' as const : (r?.op ?? 0) > REL.van ? 'van' as const : 'neutral' as const;
-export const PRATORD: Record<ReturnType<typeof pratSort>, string> = { karlek: 'pratar kärleksfullt med', ovan: 'grälar med', van: 'pratar vänskapligt med', neutral: 'pratar med' };
-// samtal som startat sedan förra bildrutan (vid tiden som visas, nu): en bubbla i samtalets färg en stund. Samtal som
-// hunnit bli gamla, när tiden spolas fram, visas inte
-export function addTalks(events: TalkEvent[], now: number, nu: number) {
-  let n = 0;
-  for (const e of events) {
-    if (e.t > nu) break;
-    n++;
-    if (nu - e.t < 20 * SEC) { bubbles.push({ id: e.a, kind: e.kind, good: e.good, until: now + 2600, i: e.i }); talkWith.set(e.a, e.b); talkWith.set(e.b, e.a); }
-  }
-  events.splice(0, n);
-}
 // var personen syns vid tiden som visas: längs vägen hen gick under slaget (spar i steg.ts). På platsen rör man sig lite
 // för att det ska se levande ut, bara i bilden: från buske till buske, eller några steg hit och dit
 function platsAv(p: Person) {
@@ -289,7 +269,7 @@ function stallSymbol(id: number, k: Symbol): Ruta | undefined {
   symbolTopp.set(id, q.y);
   return q;
 }
-function pratRuta(id: number, bob: number, kind: string | undefined, rel: 'karlek' | 'van' | 'ovan' | 'neutral', ikon?: string) {
+function pratRuta(id: number, bob: number, kind: string | undefined, rel: Prat['sort'], ikon?: string) {
   const kant = kind === 'gräl' ? fargTal(farg('rost', 2)) : kind === 'flirt' ? fargTal(farg('rost', 3)) : kind === 'berättelse' ? fargTal(farg('senap', 3)) : kind === 'försoning' ? fargTal(farg('oliv', 2))
     : rel === 'karlek' ? fargTal(farg('rost', 3)) : rel === 'ovan' ? fargTal(farg('rost', 1)) : rel === 'van' ? fargTal(farg('oliv', 2)) : undefined;
   // en ljus, rundad pratbubbla med en spets ner mot den som pratar, så att den inte ser ut som arbetets mörka ruta (steg 4.5.6.9)
@@ -303,12 +283,6 @@ function pratRuta(id: number, bob: number, kind: string | undefined, rel: 'karle
   bubbleG.lineStyle(0).beginFill(PRAT_FARG).drawPolygon([x - 2.6, y0 + 4.4, x + 1.4, y0 + 4.4, x - 1.8, y0 + 8.2]).endFill();
   bubbleG.lineStyle(b, linje).moveTo(x - 2.6, y0 + 5).lineTo(x - 1.8, y0 + 8.2).lineTo(x + 1.4, y0 + 5).lineStyle(0);
   markIcons.add(k, x - 4, top - 4.5 + bob, 1, ljusSymbol(k) ? PRAT_KANT : 0xffffff);
-}
-// ämnets symbol i 8 punkter (steg 9.2.10): en per ämne i AMNEN, vädret efter sin sort
-function amneIkon(x: { k: string; i?: string } | undefined) {
-  if (!x) return undefined;
-  const k = x.k === 'vader' ? 'amne_vader_' + (x.i?.replace('vader_', '') ?? 'klart') : 'amne_' + x.k;
-  return hasIcon(k) ? k : undefined;
 }
 const markIcons = new Ikoner(symbolLayer);
 // en sak med mitten i (cx, cy): kartbilden i sin naturliga storlek, annars den gamla bilden storlek punkter stor
@@ -411,9 +385,6 @@ function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
     stallFigur(g.id, iS ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture)));
     if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(g.id); figurFot.set(g.id, { x: ram.x, y: iS ? ram.botten : Math.round(sp.zIndex) });
-    // gästen som pratar med en annan i sitt gäng (steg 10.2.24): bubblan som byns
-    const bb = !sk ? bubbles.find(q => q.id === g.id && q.until >= performance.now()) : undefined;
-    if (bb) pratRuta(g.id, Math.sin(performance.now() / 500 + g.id) * GUPP, bb.kind, 'neutral', bb.i);
     const byte = !ligger ? Object.entries(g.p.gast?.bar ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     if (byte) bytesIkoner.add(byte, Math.round(sp.position.x + w - 4), Math.round(sp.position.y + h / 2 - 2), 1);
   }
@@ -530,28 +501,17 @@ export function drawPeople(t: number) {
   ritaGasterna(skugga, samRuta);
   for (const [id, sp] of figurer) if (!sedd.has(id)) { sp.destroy(); figurer.delete(id); }
   // pågående samtal och symboler
-  const flash = new Map<number, string>();
-  const flashIkon = new Map<number, string | undefined>();
-  for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; if (b.until < t) bubbles.splice(i, 1); else { flash.set(b.id, b.kind); flashIkon.set(b.id, b.i); } }
   const skakar = new Set(skakarHand(s, ui.nu));
-  for (const id of skakar) if (id < 0) stallSymbol(id, 'handslag'); // gästen som byter (handlaren)
+  // handslaget är symbolen medan de skakar hand (ritas i ui/handel.ts), och pratbubblan medan de pratar: samma för byborna och
+  // gästerna (pratNu i ui/prat.ts, steg 16.3.396). Symbolerna står ovanför huvudet, så att ansiktet alltid syns (steg 8.1.17)
+  const skakarEllerPratar = (p: Person) => {
+    if (skakar.has(p.id)) { stallSymbol(p.id, 'handslag'); return true; }
+    const x = pratNu(p);
+    if (x) pratRuta(p.id, Math.sin(t / 500 + p.id) * GUPP, x.kind, x.sort, x.ikon);
+    return !!x;
+  };
   for (const p of ppl) {
-    // symbolerna står ovanför huvudet med lite luft emellan, så att ansiktet alltid syns (steg 8.1.17): platsen kommer ur symbolOver
-    const o = talkWith.get(p.id), q = o !== undefined ? byId(s, o) : undefined;
-    // bara medan de pratar: en stund efter samtalet (steg 3.10.3), inte så länge de sitter nära varandra
-    const talking = !!q && pratarMed(s, p) === q;
-    if (!talking && o !== undefined && !flash.has(p.id)) talkWith.delete(p.id);
-    if (skakar.has(p.id)) { stallSymbol(p.id, 'handslag'); continue; } // handslaget är symbolen medan de skakar hand (ritas i ui/handel.ts)
-    const medGast = o !== undefined && o < 0 && flash.has(p.id); // småprat med handlaren (steg 4.5.4.15)
-    if (talking || flash.has(p.id) && (isSocial(p) || medGast)) { // bara den som gör något socialt just nu, som personrutan säger (steg 2.3.7)
-      const r = q ? s.rels[relKey(p.id, q.id)] : undefined;
-      // bubblans färg: kär (partnern eller mycket romans), grälar (som i folk.ts), goda vänner eller annars
-      const rel = pratSort(p, q, r);
-      const ikon = (flash.has(p.id) || q && p.prat?.m === q.id) ? amneIkon(p.prat) : undefined; // ämnet (steg 3.9.5, 9.2.10)
-      pratRuta(p.id, Math.sin(t / 500 + p.id) * GUPP, flash.get(p.id), rel, ikon);
-      if (medGast && s.handlare?.id === o && !skakar.has(o)) pratRuta(o, Math.sin(t / 500) * GUPP, flash.get(p.id), 'neutral'); // handlaren pratar också
-      continue;
-    }
+    if (skakarEllerPratar(p)) continue;
     // vid handlarens filt (steg 4.4.1.5 och 4.5.7.4): bybon frågar vad handlaren har och hen svarar med varornas symboler, en i
     // taget; sedan visar bybon sitt bud och handlaren det bybon vill köpa
     const hn = handlarNu(s, p);
@@ -564,7 +524,7 @@ export function drawPeople(t: number) {
     ritaMark(p.id, markOf(p), Math.sin(t / 500 + p.id) * GUPP);
   }
   // gästens symbol, om hen inte slåss, pratar eller skakar hand (steg 16.3.394)
-  for (const g of gaster()) if (!symbolTopp.has(g.id) && !kartKampe(s, g.p)) ritaMark(g.id, markOf(g.p, g.uppgift), Math.sin(t / 500 + g.id) * GUPP);
+  for (const g of gaster()) if (!symbolTopp.has(g.id) && !skakarEllerPratar(g.p) && !kartKampe(s, g.p)) ritaMark(g.id, markOf(g.p, g.uppgift), Math.sin(t / 500 + g.id) * GUPP);
   markIcons.end();
   let n = 0;
   const stora = new Set<number>(), upptaget: { x: number; y: number; w: number; h: number }[] = [...symbolRutor]; // namnen täcker inga symboler eller bubblor (steg 16.1.30)

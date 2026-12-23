@@ -1322,7 +1322,7 @@ SCENARIER.bubbla = {
     // talet över den som förblöder har enheten. (interaktion.ts och manniskor.ts ritar med PIXI, så källan läses)
     const src61 = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
     const mobil61 = /\.hoverBox\.tryckt:not\(\[hidden\]\) \{ display: block;/.test(src61('template.html')) && /setTimeout\(\(\) => \{ box\.classList\.remove\('tryckt'\); \}, 3000\)/.test(src61('ui/interaktion.ts'))
-      && /PRATORD\[pratSort\(p, q\)\]/.test(src61('ui/interaktion.ts')) && src61('ui/manniskor.ts').includes('round(kvar * 60))} min`');
+      && /folkPa\(x, y, posOf\)/.test(src61('ui/interaktion.ts')) && /PRATORD\[x\.sort\]/.test(src61('ui/prat.ts')) && src61('ui/manniskor.ts').includes('round(kvar * 60))} min`');
     return [
       ['i mobilen syns texten om det man tryckt på i tre sekunder ovanför porträttraden, samtalet säger vad slags samtal det är, och talet över den som förblöder skrivs i min (steg 11.1.61)', mobil61],
       ['en symbol med förklaring ger texten, också när man tryckt på bilden i den', forklaringAv(el(bild))?.text === sym.attr.title],

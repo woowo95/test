@@ -34,6 +34,7 @@ import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, be
 import { utanHandelser } from './fas15-11';
 import { grannby, handlarenKommer } from './fas11';
 import { gaster } from '../../ui/gaster';
+import { PRATORD, addTalks, folkPa, pratNu } from '../../ui/prat';
 import { person } from '../../ui/flikar/person';
 import { skyltFolk } from '../../ui/namnskyltar';
 import { GUPP, SYMBOLER, SYMBOL_LUFT, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, tommaRader, uppgiftIkon } from '../../ui/symbolplats';
@@ -7572,6 +7573,75 @@ SCENARIER.gastutseende = {
     // inget namn på en sort i ritningen eller i utseendet
     const namnda = SORTER.filter(k => [rita, minne, kod('utseende')].some(t => new RegExp(`'${k}'|\\b(g|gast)\\.${k}\\b|'${SIM.GASTSORTER[k].namn}'`).test(t)));
     ut.push([`ritningen och utseendet nämner ingen gästsort vid namn (${namnda.join(', ') || 'ingen'})`, !namnda.length]);
+    return ut;
+  },
+};
+
+// Steg 16.3.396: vem som pratar är ett svar (pratNu i ui/prat.ts) för bubblan, rutan i hörnet och personsidan, för bybor och gäster
+SCENARIER.gastprat = {
+  text: 'Gästernas samtal syns och går att läsa (16.3.396): en marknadsgäst som samtalar med en bybo ger en händelse och en bubbla hos båda, och rutans text för gästens plats har gästens namn, vad hen gör, samtalets ord och vem hen pratar med. När samtalet är slut är bubblan och orden borta hos båda. Handlaren, rövarna och byborna får sina bubblor på samma sätt, och byn blir densamma med och utan bildens händelser',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length)), ut: [string, boolean][] = [], k = SIM.klanerOf(s).find(q => q.rad !== undefined)!;
+    klockan(s, 12); setByn(s); setFood(s, 5000);
+    const b0 = vuxna(s)[0]!, mitt = SIM.freeNear(s, b0.x + 3, b0.y + 3), marknad = s.marknad = { x: mitt.x, y: mitt.y, t: s.now - HOUR, slut: s.now + 12 * HOUR, lust: {}, byten: 0 } as SIM.Marknad;
+    const gast = SIM.nyMarknadsgast(s, k, marknad)!; gast.x = mitt.x; gast.y = mitt.y; gast.gast!.fas = 'pratar'; gast.rest = 1;
+    // en helt vanlig stund på marknaden: gästen väljer själv samtalet och med vem (GASTFRITID), och händelserna är slagets
+    const ev: SIM.TalkEvent[] = []; let e: SIM.TalkEvent | undefined, slag = 0, sover = 0;
+    const by = (id: number) => s.people.find(p => p.id === id)!;
+    for (; slag < 8 * 60 * 60 / SIM.BEAT && !e; slag++) {
+      ev.length = 0; gast.social = Math.min(gast.social, 0.2); SIM.step(s, SIM.BEAT, ev); if (gast.gast!.sover) sover++;
+      e = ev.find(x => x.a === gast.id && !by(x.b).gast);
+    }
+    ut.push([`marknadsgästens samtal med en bybo ger en händelse (${e ? `${gast.name} och ${by(e.b).name}, ${e.kind}` : 'ingen'}, efter ${slag} slag, ${sover} sovande)`, !!e]);
+    if (!e) return ut;
+    const bybo = by(e.b), nu = performance.now();
+    ui.nu = s.now - 1; ut.push(['bubblan väntar tills tiden som visas nått samtalet', !pratNu(gast) || gast.prat!.t <= ui.nu]);
+    ui.nu = s.now; addTalks([e], nu, ui.nu);
+    const g1 = pratNu(gast), b1 = pratNu(bybo);
+    ut.push([`bubblan syns hos båda, i samtalets färg och med samma ämne (${g1?.med.name}, ${b1?.med.name}, ${g1?.kind}, ${b1?.kind}, ${g1?.ikon}, ${b1?.ikon})`, g1?.med === bybo && b1?.med === gast && g1.kind === e.kind && b1.kind === e.kind && g1.ikon === b1.ikon]);
+    const var_ = (p: SIM.Person) => ({ x: p.x, y: p.y }), rad = (p: { x: number; y: number }) => folkPa(Math.floor(p.x), Math.floor(p.y), var_);
+    const syns = gaster().find(g => g.id === gast.id)!, text = rad(syns), byText = rad(bybo), ord = Object.values(PRATORD);
+    ut.push([`rutan på gästens plats: ${text}`, text.includes(`${gast.name} (`) && text.toLowerCase().includes(syns.gor.toLowerCase()) && ord.some(o => text.includes(`${o} ${bybo.name}`))]);
+    ut.push([`och på bybons plats: ${byText}`, byText.includes(bybo.name) && ord.some(o => byText.includes(`${o} ${gast.name}`))]);
+    ui.selected = gast.id; const sida = person.html().replace(/<[^>]+>/g, ''); ui.selected = undefined;
+    ut.push(['gästens sida säger också vem hen pratar med', new RegExp(`(Samtalar|Pratar) med ${bybo.name}`).test(sida)]);
+    // samtalets färg går över, men bubblan står kvar medan de är kvar i samtalet; sedan är den och orden borta
+    addTalks([{ ...e }], nu - 5000, ui.nu);
+    const kvar = [pratNu(gast), pratNu(bybo)], r = s.rels[SIM.relKey(gast.id, bybo.id)]!, op = r.op, rom = r.rom;
+    ut.push(['bubblan står kvar hos båda en stund efter samtalet, i relationens färg', kvar[0]?.med === bybo && kvar[1]?.med === gast && !kvar[0].kind && !kvar[1].kind]);
+    r.rom = 0; const farg = [[SIM.REL.gral - 5, 'ovan'], [0, 'neutral'], [SIM.REL.van + 5, 'van']].map(([v, sort]) => { r.op = v as number; const o = PRATORD[sort as keyof typeof PRATORD]; return rad(syns).includes(`${o} ${bybo.name}`) && rad(bybo).includes(`${o} ${gast.name}`); });
+    r.op = op; r.rom = rom;
+    ut.push(['och ordet följer relationen: grälar, pratar eller pratar vänskapligt', farg.every(Boolean)]);
+    const t0 = gast.prat!.t; gast.prat!.t = bybo.prat!.t = s.now - (SIM.PRATAR_SEK + 1) * SIM.SEC;
+    ut.push([`efter samtalet är bubblan och orden borta (${rad(syns)})`, !pratNu(gast) && !pratNu(bybo) && !ord.some(o => rad(syns).includes(o))]);
+    gast.prat!.t = bybo.prat!.t = t0;
+    // handlaren: händelsen säger vem som pratar, och bubblan och orden kommer på samma väg
+    const h = SIM.cloneState(s); setByn(h); SIM.handlarFram(h, (SIM.handlarKlan(h) ?? SIM.handlarKlan(h, true))!.klan.rad!);
+    for (let i = 0; i < 200 && h.handlare?.fas !== 'handlar'; i++) SIM.step(h, SIM.BEAT);
+    const H = SIM.hp(h, h.handlare!), p = vuxna(h)[0]!, he: SIM.TalkEvent[] = []; delete h.handlare!.affar;
+    p.x = H.x + 1; p.y = H.y + 1; p.task = { act: 'samtal', phase: 'do', tx: p.x, ty: p.y, until: h.now + HOUR, carry: 0, why: '' } as SIM.Task;
+    SIM.pratMedHandlare(h, SIM.HANDEL.pratSek * 2, he); ui.nu = h.now; const hans = he.filter(x => x.a === p.id); addTalks(hans, performance.now(), ui.nu);
+    ut.push([`handlaren som småpratar har bubblan och orden som alla andra (${pratNu(H)?.med.name}, ${pratNu(p)?.med.name})`, pratNu(H)?.med === p && pratNu(p)?.med === H && folkPa(Math.floor(H.x), Math.floor(H.y), var_).includes(`pratar med ${p.name}`)]);
+    // två rövare på rastplatsen
+    const R = ['Rolf', 'Rut'].map((namn, i) => { const x = SIM.nyGast(h, { id: SIM.nyttGastId(h), namn, sex: i ? 'k' : 'm', fodd: h.now - 30 * SIM.DAY, rad: { sort: 'rovare' }, x: H.x + 6 + i, y: H.y + 6, nyckel: 7396 + i }); h.people.push(x); return x; }), re: SIM.TalkEvent[] = [];
+    SIM.converse(h, R[0]!, [R[1]!], re); addTalks(re, performance.now(), ui.nu);
+    ut.push(['två rövare som pratar har var sin bubbla', pratNu(R[0]!)?.med === R[1] && pratNu(R[1]!)?.med === R[0]]);
+    R[1]!.gast!.sover = 1; const sovande = pratNu(R[1]!); R[1]!.gast!.sover = undefined;
+    ut.push(['den som somnat pratar inte', !sovande]);
+    // två bybor: som förut, bara så länge de gör något man pratar under
+    const [a, b] = vuxna(h).filter(q => q !== p) as [SIM.Person, SIM.Person], be: SIM.TalkEvent[] = [];
+    for (const [i, q] of [a, b].entries()) { q.x = H.x - 6 - i; q.y = H.y; q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: h.now + HOUR, carry: 0, why: '' } as SIM.Task; }
+    SIM.converse(h, a, [b], be); addTalks(be, performance.now(), ui.nu);
+    const tva = pratNu(a)?.med === b && pratNu(b)?.med === a; b.task!.act = 'hugga' as SIM.Act;
+    ut.push(['två bybor har också var sin bubbla, och den som börjat arbeta har ingen', tva && !pratNu(b)]);
+    // bildens händelser ändrar inget i byn
+    const utan = SIM.cloneState(s), med = SIM.cloneState(s), lista: SIM.TalkEvent[] = [];
+    for (let i = 0; i < 600; i++) { SIM.step(utan, SIM.BEAT); SIM.step(med, SIM.BEAT, lista); }
+    ut.push([`byn blir densamma med och utan händelserna (${lista.length} samtal, ${lista.filter(x => x.a < 0).length} av gäster)`, lista.length > 0 && SIM.serialize(utan) === SIM.serialize(med)]);
+    // bilden (PIXI, så källan läses) frågar samma svar för byborna och gästerna, utan fall för handlaren eller rövarna
+    const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8'), man = kod('manniskor');
+    ut.push(['kartan ritar bubblan ur pratNu för byborna och gästerna, och rutan i hörnet visar folkPa', /const x = pratNu\(p\);/.test(man) && /if \(skakarEllerPratar\(p\)\) continue;/.test(man) && /!skakarEllerPratar\(g\.p\)/.test(man) && !/medGast|bubbles/.test(man) && /folkPa\(x, y, posOf\)/.test(kod('interaktion'))]);
     return ut;
   },
 };
