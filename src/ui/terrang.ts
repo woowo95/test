@@ -8,7 +8,7 @@ import { TS, app, figurLayer, husLayer, mork, pileLayer, terrainG, world } from 
 import { ritaSkuggor, skuggLangd } from './skugga';
 import { morkerSteg, stallNatt } from './natt';
 import { ljusIVyn } from './ljusvy';
-import { vaderMork } from './vaderbild';
+import { vaderMork } from './nederbord';
 import { DJUPNATT } from '../palett';
 import { animMark, FALT_GRAVD, FALT_ORJD, FALT_ROJD, markytaLayer, ritaMark, stallMark } from './mark';
 import { animBild } from './animation';
@@ -139,7 +139,7 @@ function kantHash(x: number, y: number) {
 }
 // mörkret och eldens sken
 // (steg 5.1.1.4, 5.1.7.2): paletten ett steg mörkare i skymningen, två på natten och tre mitt i natten (morkerSteg i ui/natt.ts), och ljuset runt varje eld (ui/natt.ts)
-// Molnen och regnet gör skymningen och natten mörkare på samma sätt, en del av ett steg (vaderMork i ui/vaderbild.ts, steg 5.5.1); på dagen inte (steg 10.2.20)
+// Molnen och regnet gör skymningen och natten mörkare på samma sätt, en del av ett steg (vaderMork i ui/nederbord.ts, steg 5.5.1); på dagen inte (steg 10.2.20)
 // skenet och arbetsljuset är samma cirkel (steg 12.1.169): skenet ritas med ljusets räckvidd i simuleringen (eldRackvidd och
 // LJUSKALLOR i sim/ljus.ts), tonar ut mot kanten (natt.ts) och fortsätter svagt MORKER.skenUt av räckvidden utanför den (steg
 // 12.1.172), där ljuset inte räcker att arbeta i. Det man ser upplyst är det folk kan arbeta i

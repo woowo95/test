@@ -26,7 +26,8 @@ import { medTro } from './kultur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
 import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
-import { NATT_FRAG, morkerSteg, nattPalett } from '../../ui/natt';
+import { NATT_FRAG, morkerPa, morkerSteg, nattPalett, sattMorker } from '../../ui/natt';
+import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, STOCKHOLM } from './hjalp';
@@ -7334,7 +7335,7 @@ SCENARIER.nattsteg = {
     ut.push(['mörkret växer hela kvällen och minskar hela morgonen, aldrig över tre steg', kvart.every(h => vid(h) <= DJUPNATT && (h === 0 || (h > 12 ? vid(h) >= vid(h - 0.25) : vid(h) <= vid(h - 0.25))))]);
     const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8');
     ut.push(['kartan ritas med det mörkret och vädret ovanpå, högst tre steg', /klocka = morkerSteg\(t\), m = klocka > 0 \? klocka \+ vaderMork\(t\) : 0/.test(kod('terrang')) && /stallNatt\(mork, world, Math\.min\(DJUPNATT, m\)/.test(kod('terrang'))]);
-    ut.push(['och regnet tar sina färger ur samma mörker', /morkerSteg\(ui\.nu\)/.test(kod('vaderbild'))]);
+    ut.push(['och regnet tar sina färger ur samma mörker', /steg: morkerPa\(/.test(kod('nederbord')) && /fallNu\(v, ms, /.test(kod('vaderbild')) && /if \(!sattMorker\(m, performance\.now\(\)\)\)/.test(kod('natt'))]);
     return ut;
   },
 };
@@ -7378,6 +7379,60 @@ SCENARIER.symbolhojd = {
     const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8'), man = kod('manniskor'), han = kod('handel');
     ut.push(['bilden ställer varje figur, byborna och gästerna, och ritar varje symbol ur symbolOver', /stallFigur\(g\.id, [^\n]*figurTomt/.test(man) && /stallFigur\(p\.id, [^\n]*figurTomt/.test(man) && /pratRuta\(s\.handlare\.id, /.test(man) && /const o = symbolOver\(id\)/.test(man) && /const o = symbolOver\(id\)[^\n]*'handslag'/.test(han)]);
     ut.push(['och ingen symbol har en egen höjd över platsen', !/\* TS - 1\d/.test(man) && !/handslag'[^\n]*\* TS/.test(han)]);
+    return ut;
+  },
+};
+
+// Steg 16.3.393: regnet och snön är lika mörka som kartan bakom (morkerPa i ui/natt.ts, fallNu i ui/nederbord.ts)
+// kartans steg på en plats, räknat med filtrets egna rader ur NATT_FRAG (från u till sb), med de tal filtret får
+function filtretsSteg(x: number, y: number, uFran: number, uTill: number, uSvep: number) {
+  const a = NATT_FRAG.indexOf('float u = '), b = NATT_FRAG.indexOf(';', NATT_FRAG.indexOf('float sb = ')) + 1;
+  const js = NATT_FRAG.slice(a, b).replace('vec2 px = floor(w);', '').replace('vec2 q1 = mod(px, 2.0), q2 = mod(floor(px / 2.0), 2.0);', 'const pt = f => ({ x: f(w.x), y: f(w.y) }), q1 = pt(v => mod(floor(v), 2)), q2 = pt(v => mod(floor(floor(v) / 2), 2));').replace(/\bfloat /g, 'let ');
+  const { uKart, uRand } = { uKart: SIM.W * 16, uRand: Number(readFileSync(new URL('../../ui/natt.ts', import.meta.url), 'utf8').match(/const RAND = ([\d.]+)/)![1]) };
+  return new Function('w', 'uFran', 'uTill', 'uSvep', 'uKart', 'uRand', 'floor', 'min', 'mod', 'clamp', `${js} return sb;`)({ x, y }, uFran, uTill, uSvep, uKart, uRand, Math.floor, Math.min, (p: number, q: number) => p - q * Math.floor(p / q), (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))) as number;
+}
+SCENARIER.regnmorker = {
+  text: 'Regnet och snön är lika mörka som kartan bakom (16.3.393): i kraftigt regn i skymningen är varje droppes steg detsamma som kartans på samma plats, före, under och efter ett svep, hur kartan än är flyttad och zoomad, och likadant för snöflingorna. Vädret gör dropparna mörkare än klockan ensam, och under svepet är de droppar som svepet passerat mörkare än de andra',
+  kor: () => {
+    const s = SIM.cloneState(testBy(1)), ut: [string, boolean][] = [], MINUT = 60000;
+    setByn(s);
+    // en skymning med kraftigt regn, där klockan ensam ger ett steg mindre än klockan och vädret tillsammans
+    const letaTid = (sno: boolean) => {
+      for (let t = s.now; t < s.now + 400 * SIM.DAY; t += 5 * SIM.MIN) {
+        const m = morkerSteg(t); if (m < 0.5 || m > 1.5) continue;
+        const v = SIM.vaderNu(s, t); if (v.nb > 0.5 && v.sno === sno && Math.round(m) < Math.round(m + vaderMork(t))) return { t, v };
+      }
+    };
+    let start = 1e6; // datorns tid
+    for (const [namn, x] of [['regnet', letaTid(false)], ['snön', letaTid(true)]] as const) {
+      ut.push([`${namn}: en skymning med kraftig nederbörd finns (${x ? `styrka ${x.v.nb.toFixed(2)}, klockan ${morkerSteg(x.t).toFixed(2)} och vädret ${vaderMork(x.t).toFixed(2)} steg` : 'ingen'})`, !!x]);
+      if (!x) continue;
+      const { t, v } = x, klockan = Math.round(morkerSteg(t)), kartan = Math.round(Math.min(DJUPNATT, morkerSteg(t) + vaderMork(t)));
+      // kartan ligger ett steg ljusare, det nya steget sveper över den på en minut, och sedan ligger det överallt
+      sattMorker(klockan, start); sattMorker(klockan, start += 2 * MINUT);
+      const fel: string[] = [], fore = new Set<number>(); let droppar = 0, blandat = 0, efter = new Set<number>();
+      const vyer = [{ x: 0, y: 0, skala: 1280 / (SIM.W * 16) }, { x: -700, y: -430, skala: 2 }, { x: -2100, y: -1500, skala: 3 }];
+      const prova = (nu: number, fran: number, del: number) => {
+        const steg = new Set<number>();
+        for (const vy of vyer) for (const d of fallNu(v, nu, 1280, 800, vy)) {
+          const wx = (d.x - vy.x) / vy.skala, wy = (d.y - vy.y) / vy.skala, k = filtretsSteg(wx, wy, fran, kartan, del);
+          droppar++; steg.add(d.steg);
+          if (d.steg !== k) fel.push(`${d.steg} mot ${k} efter ${del}`);
+        }
+        return steg;
+      };
+      for (const d of fallNu(v, start, 1280, 800, vyer[0]!)) { droppar++; fore.add(d.steg); if (d.steg !== filtretsSteg((d.x - vyer[0]!.x) / vyer[0]!.skala, d.y / vyer[0]!.skala, klockan, klockan, 1)) fel.push('före svepet'); }
+      for (let k = 0; k <= 20; k++) { sattMorker(kartan, start + k / 20 * MINUT); const st = prova(start + k / 20 * MINUT, k < 20 ? klockan : kartan, k / 20); if (st.size > 1) blandat++; efter = st; }
+      ut.push([`${namn}: varje droppe är lika mörk som kartan där den faller, före, under och efter svepet (${droppar} prövade${fel.length ? `, ${fel.length} fel: ${fel.slice(0, 3).join('; ')}` : ''})`, droppar > 1000 && !fel.length]);
+      ut.push([`${namn}: före svepet är alla på steg ${klockan} (${[...fore]}), efter det på steg ${kartan} (${[...efter]}), och under det finns båda (${blandat} av 21 gånger)`, fore.size === 1 && fore.has(klockan) && efter.size === 1 && efter.has(kartan) && blandat >= 10]);
+      // mitt i svepet, från öster: den östra kanten har det nya steget och den västra det gamla
+      sattMorker(klockan, start += 2 * MINUT); sattMorker(klockan, start += 2 * MINUT); sattMorker(kartan, start); sattMorker(kartan, start + MINUT / 2);
+      ut.push([`${namn}: halvvägs har svepet kommit från öster (väst ${morkerPa(8, 300)}, öst ${morkerPa(SIM.W * 16 - 8, 300)})`, morkerPa(8, 300) === klockan && morkerPa(SIM.W * 16 - 8, 300) === kartan]);
+      sattMorker(kartan, start += 2 * MINUT);
+    }
+    // bilden (vaderbild.ts ritar med PIXI, så källan läses): färgen kommer ur droppens steg, och kartans läge på skärmen skickas med
+    const kod = readFileSync(new URL('../../ui/vaderbild.ts', import.meta.url), 'utf8');
+    ut.push(['bilden ritar varje droppe med sitt steg och räknar inget eget mörker', /fallNu\(v, ms, w, h, \{ x: world\.position\.x, y: world\.position\.y, skala: world\.scale\.x \}\)/.test(kod) && /rasterSteg\(hex, steg, 0, 0\)/.test(kod) && /if \(f\.steg === steg\) form/.test(kod) && !/morkerSteg|lightLevel/.test(kod)]);
     return ut;
   },
 };

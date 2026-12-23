@@ -85,10 +85,13 @@ export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const rasterPa = (a: number, x: number, y: number) => a * 16 > BAYER[(y & 3) * 4 + (x & 3)] + 0.5;
 export function rasterSteg(hex: string, m: number, x: number, y: number) {
   const i = INDEX.get(hex.toLowerCase());
-  if (i === undefined || m <= 0) return hex;
+  return i === undefined ? hex : MORKARE[heltSteg(m, x, y)][i];
+}
+// vilket av de hela stegen punkten (x, y) får i mörkret m
+export function heltSteg(m: number, x: number, y: number) {
+  if (m <= 0) return 0;
   const lag = Math.min(DJUPNATT - 1, Math.floor(m)), del = Math.min(DJUPNATT, m) - lag;
-  const steg = del * 16 > BAYER[(y & 3) * 4 + (x & 3)] + 0.5 ? Math.min(DJUPNATT, lag + 1) : lag;
-  return MORKARE[steg][i];
+  return del * 16 > BAYER[(y & 3) * 4 + (x & 3)] + 0.5 ? Math.min(DJUPNATT, lag + 1) : lag;
 }
 
 // Korn (steg 5.1.7.1, "Bildstil" under Gränssnitt: gritty, smuts 1): ingen yta är slät över mer än 4 × 4 punkter. I varje

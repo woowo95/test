@@ -15,12 +15,12 @@
 // en stam är eldens ljus svagare
 import * as PIXI from 'pixi.js';
 import { MAX_ELDAR } from './ljusvy';
-import { DJUPNATT, FARGER, MITT_BORJAR, MITT_SLUTAR, MORKARE } from '../palett';
+import { DJUPNATT, FARGER, MITT_BORJAR, MITT_SLUTAR, MORKARE, heltSteg } from '../palett';
 import { MORKER, W, hourOf, lightLevel } from '../sim';
 import { platt } from './pixel';
 import { SKUGGA, skrivsOm } from './eldskugga';
 
-const RAND = 0.03, KART = W * 16, SVEP_MS = 60000; // randens bredd som del av kartan, kartans bredd i världens punkter, svepets tid
+const RAND = 0.03, KART = W * 16, SVEP_MS = 60000, SVEP_X = 0.85, SVEP_Y = 0.15; // randens bredd som del av kartan, kartans bredd i världens punkter, svepets tid och hur mycket svepet följer kartans bredd och höjd
 
 const MAX_FOLK = 64; // MAX_ELDAR (16) och urvalet av ljuskällorna står i ui/ljusvy.ts (steg 16.1.13)
 const SKEN_BORJAR = 1 / 3; // skenet börjar tona ut så här långt ut, som del av räckvidden (steg 12.1.172)
@@ -65,7 +65,7 @@ void main() {
   vec3 col = c.rgb / c.a;
   vec2 w = (vTextureCoord * inputSize.xy + outputFrame.xy - uPos) / uSkala;
   // mörkret på kartan i hela steg; öster om randen har det redan gått till det nya steget, och i randen går det jämnt
-  float u = 1.0 - (w.x * 0.85 + w.y * 0.15) / uKart;
+  float u = 1.0 - (w.x * ${SVEP_X} + w.y * ${SVEP_Y}) / uKart;
   float bas = uFran + (uTill - uFran) * clamp((uSvep * (1.0 + uRand) - u) / uRand, 0.0, 1.0);
   vec2 px = floor(w);
   vec2 q1 = mod(px, 2.0), q2 = mod(floor(px / 2.0), 2.0);
@@ -129,7 +129,7 @@ const nattFilter = () => filter ??= new PIXI.Filter(undefined, NATT_FRAG, {
 // mörkret m (0 dag, 1 skymning, 2 natt, 3 djup natt, och tal emellan) och eldarna (x och y i världens punkter, hur långt ljuset
 // når, styrkan 0–1). En negativ styrka är elden (steg 6.8.15): fullt ljus ut till ungefär en tredjedel av räckvidden och sedan en mjuk kurva, steglöst utan raster, som fortsätter svagt en bit utanför räckvidden (steg 12.1.169, 12.1.170 och 12.1.172); de andra
 // avtar jämnt. Mörkret avrundas till hela steg; när steget byts sveper randen över kartan (steg 6.8.17)
-const svep = { fran: -1, till: -1, t0: 0 };
+const svep = { fran: -1, till: -1, t0: 0, del: 1 }; // del: hur långt svepet hunnit i den här bildrutan (0–1)
 const skuggSkrivet: { rader?: Uint8Array[] } = {}; // strålarna som står i skuggbilden (skrivsOm i ui/eldskugga.ts)
 // folk: människorna (x och y i världens punkter, cirkelns radie), som var och en har en liten, svag ljuscirkel (steg 9.2.69). Den
 // finns bara i bilden och är ingen ljuskälla i simuleringen
@@ -140,16 +140,27 @@ export function morkerSteg(t: number) {
   const h = hourOf(t);
   return (DJUPNATT - 1) * (1 - lightLevel(t)) + (h >= MITT_BORJAR || h < MITT_SLUTAR ? 1 : 0);
 }
-export function stallNatt(lager: PIXI.Container, varld: PIXI.Container, m: number, eldar: { x: number; y: number; r: number; k: number }[], folk: { x: number; y: number; r: number }[] = [], skuggor?: { rader: Uint8Array[]; ny: boolean }) {
-  const nu = performance.now(), mal = Math.round(m);
+// kartans mörker m vid tiden nu (datorns tid): ett nytt helt steg börjar svepa över kartan, och svepet går vidare. Ger falskt när
+// kartan är ljus överallt
+export function sattMorker(m: number, nu: number) {
+  const mal = Math.round(m);
   if (svep.till < 0) { svep.fran = svep.till = mal; svep.t0 = nu - SVEP_MS; } // första bilden: inget svep
   else if (mal !== svep.till) { svep.fran = svep.till; svep.till = mal; svep.t0 = nu; } // ett nytt steg mitt i ett svep: det förra gäller hela kartan
-  const del = Math.min(1, (nu - svep.t0) / SVEP_MS);
-  if (del >= 1) svep.fran = svep.till;
-  if (svep.fran <= 0 && svep.till <= 0) { if (lager.filters) lager.filters = null; return; }
+  svep.del = Math.min(1, (nu - svep.t0) / SVEP_MS);
+  if (svep.del >= 1) svep.fran = svep.till;
+  return svep.fran > 0 || svep.till > 0;
+}
+// hur mörk kartan är just nu på en plats (världens punkter), i hela steg och med svepet (steg 16.3.393): samma räkning som filtrets bas
+// och sb (NATT_FRAG), utan eldarnas ljus. Regnet och snön frågar den (ui/nederbord.ts)
+export function morkerPa(x: number, y: number) {
+  const u = 1 - (x * SVEP_X + y * SVEP_Y) / KART;
+  return heltSteg(svep.fran + (svep.till - svep.fran) * Math.max(0, Math.min(1, (svep.del * (1 + RAND) - u) / RAND)), Math.floor(x), Math.floor(y));
+}
+export function stallNatt(lager: PIXI.Container, varld: PIXI.Container, m: number, eldar: { x: number; y: number; r: number; k: number }[], folk: { x: number; y: number; r: number }[] = [], skuggor?: { rader: Uint8Array[]; ny: boolean }) {
+  if (!sattMorker(m, performance.now())) { if (lager.filters) lager.filters = null; return; }
   if (!lager.filters) lager.filters = [nattFilter()];
   const u = nattFilter().uniforms;
-  u.uFran = svep.fran; u.uTill = svep.till; u.uSvep = del; u.uPos[0] = varld.position.x; u.uPos[1] = varld.position.y; u.uSkala = varld.scale.x;
+  u.uFran = svep.fran; u.uTill = svep.till; u.uSvep = svep.del; u.uPos[0] = varld.position.x; u.uPos[1] = varld.position.y; u.uSkala = varld.scale.x;
   const e = u.uEld as Float32Array; e.fill(0);
   eldar.slice(0, MAX_ELDAR).forEach((f, i) => e.set([f.x, f.y, f.r, f.k], i * 4));
   u.uAntalEldar = Math.min(eldar.length, MAX_ELDAR);
