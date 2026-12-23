@@ -376,11 +376,16 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [83, 'kroppen har ett sömnbehov vid sidan av vilan (steg 16.1.140): alla i en sparad by börjar utsövda, som i en ny by', s => {
     for (const p of s.people) p.somn ??= 1;
   }],
-  [84, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
+  [84, 'det man hört att någon längtar efter har bristens grad (steg 16.3.403): det en sparad by minns räknas som en full brist, som förut. Maten som burits hem den senaste timmen har sitt slag: det arbetet är till för', s => {
+    const hem = s.matHem as Record<string, number | Record<string, number>> | undefined;
+    if (hem) for (const k in hem) { const n = hem[k], ger = ACTS[k.split(':')[0] as Act]?.ger; if (typeof n === 'number') hem[k] = ger ? { [ger]: n } : {}; }
+    for (const p of s.people) { const l = p.langtan as Record<string, number | { t: number; g: number }> | undefined; if (l) for (const k in l) { const v = l[k]; if (typeof v === 'number') l[k] = { t: v, g: 1 }; } }
+  }],
+  [85, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
     const k = kalender(s);
     if (iIstiden(k.ai)) s.vinterDog = nodDod(s) - s.people.filter(p => p.died !== undefined && p.died >= k.start && /^av (svält|kyla)/.test(p.cause ?? '')).length;
   }],
-  [85, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
+  [86, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
     for (const r of s.varld?.rader ?? []) for (const q of r.syn?.personer ?? []) {
       const g = s.people.find(p => p.gast?.klan === r.syn!.id && p.name === q.namn && p.sex === q.sex), handlare = q.roll === 'handlare';
       for (const [id, a] of Object.entries(q.rel ?? {}) as [string, { chem?: number; op?: number; n: number }][]) {
@@ -392,10 +397,10 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
       if (!handlare) delete q.rel;
     }
   }],
-  [86, 'trons berättelse sparas (steg 16.3.325): varje tro får styckena skrivna en gång ur det den har nu, och sedan står de kvar', s => {
+  [87, 'trons berättelse sparas (steg 16.3.325): varje tro får styckena skrivna en gång ur det den har nu, och sedan står de kvar', s => {
     for (const tr of s.tron ?? []) skrivStycken(s, tr);
   }],
-  [87, 'det sändebudet bär är dess ting (steg 16.3.243): gåvan i gästraden (gast.gava) blir ting i budets börda', s => {
+  [88, 'det sändebudet bär är dess ting (steg 16.3.243): gåvan i gästraden (gast.gava) blir ting i budets börda', s => {
     for (const p of s.people) {
       const g = p.gast as (NonNullable<Person['gast']> & { gava?: import('./handel').HVara[] }) | undefined;
       if (g?.gava && p.died === undefined) gastBar(s, p, g.gava);

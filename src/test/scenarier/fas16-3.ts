@@ -608,20 +608,21 @@ SCENARIER.golvmonster = {
 };
 
 SCENARIER.stenfot = {
-  text: 'Steg 16.3.16: stenfoten. En planerad vägg av timmer på stenfot väntar på en byggsten, sedan två virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg (v548b); med seden Förutseende och en stenfrakt som gör stenväggen dyrare per tid den håller väljer byn stenfot, och utan tekniken Byggsten timmer; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
+  text: 'Steg 16.3.16 och 16.3.404: stenfoten. En planerad vägg av timmer på stenfot väntar på 3 vanliga stenar, sedan 2 virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg; en by med seden Förutseende väljer stenfot också utan tekniken Byggsten, utan något att köra byggsten på och långt från berget; förrådsmålet för sten räknar de planerade fötterna och inget bryts vid berget för dem; byborna letar stenarna och lägger foten själva; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
   kor: () => {
     const { MATERIAL, living, bitsOf } = SIM;
     const s = SIM.createState(3, START); klockan(s, 8);
-    for (const p of living(s)) Object.assign((p.tek ??= {}), { byggsten: 1 });
     const h = medHus(s)!, vaggar = bitsOf(s).filter(b => b.hus === h.id && b.k === 'vagg' && b.b >= 1);
     const p = vuxna(s)[0]!; p.skill = { ...p.skill, hantverk: SIM.KUNTAL.mitt };
     const [v, vt] = vaggar as [SIM.Bit, SIM.Bit];
+    const mal = () => SIM.materialBuffert(s, 'sten'), malFore = mal();
     SIM.bytMaterial(v, 'stenfot', false);
-    const forst = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, vantar = !SIM.workOn(s, p, v, 60, 0);
+    const malMed = mal() - malFore, bryts = SIM.stenTillPlan(s);
+    const forst = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, vantar = !SIM.workOn(s, p, v, 60, 2) && !v.fot; // två stenar räcker inte
     let min = 0;
-    while (!SIM.workOn(s, p, v, 60, 1) && min < 60) min++;
+    while (!SIM.workOn(s, p, v, 60, 3) && min < 60) min++;
     min++;
-    const sedan = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, fotLagd = v.fot === 1;
+    const sedan = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, fotLagd = v.fot === 1, malEfter = mal() - malFore;
     while (!SIM.workOn(s, p, v, 60, 2) && min < 120) min++;
     min++;
     const klar = v.b >= 1, vantat = (MATERIAL.stenfot.fot!.min + MATERIAL.stenfot.tim * 60) / SIM.kunnighet(p.skill.hantverk);
@@ -629,23 +630,35 @@ SCENARIER.stenfot = {
     vt.m = 'timmer'; vt.c = 1; v.c = 1; v.tj = vt.tj = undefined;
     SIM.wearBuild(s, 100, 0);
     const kvot = (1 - v.c) / (1 - vt.c);
-    // valet: Förutseende, och stenen körs på en kälke från berget
-    s.seder = { ...(s.seder ?? {}), v: { ...(s.seder?.v ?? {}), forsiktighet: 1 } } as typeof s.seder;
-    const m = SIM.bynsMitt(s), k = SIM.newTing(s, 'kalke', 1, SIM.BYN); k.x = Math.floor(m.x); k.y = Math.floor(m.y);
-    const val = SIM.vaggVal(s), frakt = SIM.stenFrakt(s);
-    const utan = SIM.createState(3, START); klockan(utan, 8);
-    utan.seder = s.seder; const k2 = SIM.newTing(utan, 'kalke', 1, SIM.BYN); k2.x = k.x; k2.y = k.y;
-    const valUtan = SIM.vaggVal(utan);
+    // valet: Förutseende, utan tekniken Byggsten och utan något att köra stenen på; och med tekniken och en kälke, långt från berget
+    const by = (byggsten: boolean) => {
+      const b = SIM.createState(3, START); klockan(b, 8);
+      for (const q of living(b)) { q.tek = { ...q.tek, timmervagg: 1 }; delete q.tek.byggsten; if (byggsten) q.tek.byggsten = 1; }
+      b.seder = { ...(b.seder ?? {}), v: { ...(b.seder?.v ?? {}), forsiktighet: 1 } } as typeof b.seder;
+      if (byggsten) { const m = SIM.bynsMitt(b), k = SIM.newTing(b, 'kalke', 1, SIM.BYN); k.x = Math.floor(m.x); k.y = Math.floor(m.y); }
+      return b;
+    };
+    const utan = by(false), valUtan = SIM.vaggVal(utan), med = by(true), frakt = SIM.stenFrakt(med), valMed = SIM.vaggVal(med);
+    const lika = Math.abs(SIM.vaggPoang(utan, 'stenfot') - SIM.vaggPoang(med, 'stenfot', ['timmer', 'stenfot'])) < 1e-9; // frakten från berget räknas inte
     // väggen rasar: foten är kvar, och den byggs upp med bara virke
     v.c = 1; const valt = SIM.VAGGVAL.f; SIM.VAGGVAL.f = () => 'stenfot'; // byn har valt stenfot
     const hus = SIM.rasar(s, v); SIM.VAGGVAL.f = valt;
     const efter = `${v.m}, fot ${v.fot}, ${SIM.bitItem(v)} ${SIM.needOf(v)}`;
+    // verkan i byn: en by utan sten och utan Byggsten planerar ett hus på stenfot, och byborna letar stenarna och lägger foten
+    const b = by(false); byggare(b); b.byggSok = undefined; SIM.planBuild(b); SIM.setAmount(b, 'sten', 0); b.fire.ring = true;
+    const plan = bitsOf(b).filter(q => q.k === 'vagg' && q.b < 1), paFot = plan.length > 0 && plan.every(q => q.m === 'stenfot');
+    let letade = false, tim = 0;
+    for (; tim < 72 && !(b.stat?.stenfot); tim++) { setFood(b, 400); SIM.setAmount(b, 'ved', 80); kor(b, 1, x => { letade ||= living(x).some(q => q.task?.sok === 'sten'); }); }
+    const fotter = b.stat?.stenfot ?? 0;
     return [
-      [`väggen väntar först på en byggsten (${forst}, ${vantar ? 'väntar' : 'väntar inte'}) och sedan på två virke (${sedan})`, forst === 'byggsten 1' && vantar && fotLagd && sedan === 'virke 2'],
+      [`väggen väntar först på 3 stenar (${forst}, ${vantar ? 'väntar' : 'väntar inte'} med två) och sedan på 2 virke (${sedan})`, forst === 'sten 3' && vantar && fotLagd && sedan === 'virke 2'],
+      [`förrådsmålet för sten växer med de planerade fötterna (+${malMed}, sedan foten lagts +${malEfter}), och ingen byggsten bryts för dem (${bryts})`, malMed === 3 && malEfter === 0 && bryts === 0],
       [`den blir klar på ungefär 25 minuter för den vanlige, delat med kunnigheten (${min} minuter, väntat ${vantat.toFixed(0)})`, klar && Math.abs(min - vantat) <= 2],
       [`foten skyddar träet: väggen slits tre tiondelar så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.3) < 0.01],
-      [`med Förutseende och stenfrakt (${frakt.toFixed(1)}) väljer byn stenfot (${val}), utan Byggsten timmer (${valUtan})`, val === 'stenfot' && valUtan === 'timmer'],
+      [`med Förutseende väljer byn stenfot utan tekniken Byggsten och utan något att köra sten på (${valUtan}, frakt ${SIM.stenFrakt(utan)})`, valUtan === 'stenfot' && SIM.stenFrakt(utan) === Infinity],
+      [`också med Byggsten, långt från berget (frakt ${frakt.toFixed(1)}), och fotens poäng är densamma (${valMed})`, frakt > 10 && frakt < Infinity && valMed === 'stenfot' && lika],
       [`en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke (${efter})`, !!hus && v.m === 'stenfot' && v.fot === 1 && SIM.bitItem(v) === 'virke' && SIM.needOf(v) === MATERIAL.stenfot.n],
+      [`en by utan sten som planerat ett hus på stenfot (${plan.length} väggrutor) letar stenarna (${letade ? 'ja' : 'nej'}) och lägger foten (${fotter} efter ${tim} timmar)`, paFot && letade && fotter > 0],
     ];
   },
 };
@@ -6436,6 +6449,77 @@ SCENARIER.forlossningkropp = {
       [`efter den svåra vilar mödrarna mer de närmaste tolv timmarna (${svar.map(r => f(r.vila)).join(', ')} timmar mot ${latt.map(r => f(r.vila)).join(', ')})`, [...svar, ...latt].every(r => r.levde) && snitt(svar, 'vila') > snitt(latt, 'vila')],
       [`efter ett halvt dygn är de nära som vanligt igen (hälsan ${svar.map(r => f(r.halsa12)).join(', ')})`, snitt(svar, 'halsa12') >= 0.85],
       [`ett för tidigt fött barn har lägre hälsa än ett efter en vanlig förlossning (${f(tidigt.barn)} mot ${f(latt[0].barn)})`, tidigt.barn < latt[0].barn],
+    ];
+  },
+};
+
+SCENARIER.bristmat = {
+  text: 'Steg 16.3.403: det kroppen saknar väger tungt. Den som bara ätit bär och saknar protein väljer fisket före bären, och den som ätit sig mätt på protein väljer bären igen. Maten är värd mer efter hur stor bristen är, också när man hört om den av någon annan. All mat arbetet ger räknas (också rötterna och svampen för den som samlar), och kocken lagar hellre den råvara som har det hen själv eller någon hen pratat med saknar',
+  kor: () => {
+    const s = SIM.createState(4, START); klockan(s, 9); tandEld(s); setMat(s, { bar: 5 }); SIM.setAmount(s, 'ved', 200); tandOchFlinta(s); // bara maten fattas
+    const p = vuxna(s)[0]!, q = vuxna(s)[1]!, B = SIM.NARINGBAL;
+    p.tek = { ...p.tek, metspo: 1 }; SIM.addTool(s, 'metspo', p);
+    // hen lever av en mat ensam i så många dygn: hungern går timme för timme, och hen äter när mättnaden faller under hälften
+    const lev = (k: string, dygn: number) => { for (let h = 0; h < dygn * 24; h++) { SIM.naringSjunker(p, 1, SIM.KROPP.hungerTim); if (p.hunger < 0.5) SIM.ata(p, { [k]: 0.55 }); } };
+    // hur ofta p väljer fisket, jakten och bären av 200 val på samma dag
+    const val = () => {
+      const n: Record<string, number> = {}, bas = SIM.cloneState(s);
+      for (let i = 0; i < 200; i++) { const f = SIM.living(bas).find(r => r.id === p.id)!; f.task = undefined; Object.assign(f, { rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9 }); SIM.chooseTask(bas, f); const t = f.task as SIM.Task | undefined; if (t) n[SIM.matTur(t) ? t.act : 'annat'] = (n[SIM.matTur(t) ? t.act : 'annat'] ?? 0) + 1; }
+      return n;
+    };
+    const text = (n: Record<string, number>) => Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ');
+    p.naring = { energi: 0.9, protein: 0.9, fett: 0.9, vitamin: 0.9, mineral: 0.9 }; p.hunger = SIM.mattnad(p.naring);
+    lev('bar', 6);
+    const brist = SIM.bristGrad(p, 'protein'), saknar = val(), fisk1 = SIM.onskan(p, SIM.matFangst(s, 'fiske'), s.now), bar1 = SIM.onskan(p, SIM.matFangst(s, 'samla'), s.now);
+    lev('fisk', 1);
+    const matt = SIM.bristGrad(p, 'protein'), fylld = val();
+    // efter hur stor bristen är: halva bristen ger halva påslaget, och den som hört om den väger den lika
+    const satt = (r: SIM.Person, v: number) => { r.naring = { energi: 0.9, protein: v, fett: 0.9, vitamin: 0.9, mineral: 0.9 }; r.hunger = SIM.mattnad(r.naring); };
+    const extra = (r: SIM.Person) => SIM.onskan(r, SIM.matFangst(s, 'fiske'), s.now) - 1;
+    satt(q, 0.9); q.langtan = undefined; const inget = extra(q);
+    satt(p, 0); const full = extra(p); satt(p, B.brist / 2); const halv = extra(p);
+    SIM.berattaBrist(p, q, s.now); const hortHalv = extra(q);
+    satt(p, 0); SIM.berattaBrist(p, q, s.now); const hortFull = extra(q);
+    satt(p, B.brist / 2); SIM.berattaBrist(p, q, s.now); const kvar = extra(q);
+    // all mat räknas: samlandet vägs efter allt samlarna bär hem. En by som burit hem rötter och svamp i stället för bär väger samlandet
+    // högre för den som saknar energi eller mineraler, och lägre för den som saknar vitaminer
+    const utan = (r: SIM.Person, x: SIM.Naring) => { r.langtan = undefined; r.naring = { energi: 0.9, protein: 0.9, fett: 0.9, vitamin: 0.9, mineral: 0.9, [x]: 0 }; r.hunger = SIM.mattnad(r.naring); };
+    const burit = (all: Record<string, number>) => { const c = SIM.cloneState(s); c.matHem = c.matTimmar = undefined; SIM.matHem(c, { act: 'samla' } as SIM.Task, all); SIM.matTimme(c, 0); return c; };
+    const bara = burit({ bar: 2000 }), mest = burit({ rotter: 1500, svamp: 300, bar: 200 }), agg = burit({ bar: 1980, agg: 20 }), ny = burit({});
+    const samla = (c: SIM.State, x: SIM.Naring) => { utan(q, x); return SIM.onskan(q, SIM.matFangst(c, 'samla'), c.now); };
+    const energi = [samla(bara, 'energi'), samla(mest, 'energi')], mineral = [samla(bara, 'mineral'), samla(mest, 'mineral')], vitamin = [samla(bara, 'vitamin'), samla(mest, 'vitamin')];
+    const nyMin = samla(ny, 'mineral'), aggSam = samla(agg, 'protein'), aggFisk = SIM.onskan(q, SIM.matFangst(agg, 'fiske'), s.now);
+    // kocken: mest svamp i förrådet, rötter och lite fisk. Den som är mätt lagar svampen, den som saknar protein eller hört om det lagar fisken;
+    // på spettet väljer den som saknar fett köttet före lite mer fisk
+    const k = SIM.cloneState(s), kock = vuxna(k)[0]!, van = vuxna(k)[1]!; medVatten(k); setMat(k, { svamp: 24, rotter: 12, fisk: 14 });
+    const lagar = () => { const r = SIM.kokRecept(k, kock); return r ? `${r.huvud} och ${r.andra}` : 'inget'; };
+    const satsa = (r: SIM.Person, x?: SIM.Naring) => { utan(r, x ?? 'energi'); if (!x) r.naring!.energi = 0.9; r.hunger = SIM.mattnad(r.naring!); };
+    const ravara = (x: string) => SIM.ravaraPoang(k, kock, x);
+    satsa(kock); const lagMatt = lagar(), pMatt = ravara('fisk');
+    satsa(kock, 'protein'); const lagSaknar = lagar(), pSaknar = ravara('fisk');
+    satsa(kock); satsa(van, 'protein'); SIM.berattaBrist(van, kock, k.now); const lagHort = lagar(), pHort = ravara('fisk');
+    satsa(kock); setMat(k, { fisk: 14, svinkott: 10 }); const grillMatt = SIM.grillVara(k, kock)?.ra;
+    satsa(kock, 'fett'); const grillFett = SIM.grillVara(k, kock)?.ra;
+    // en sparad by från före steget minns bara till när: det räknas som en full brist
+    const g = SIM.cloneState(s); g.v = 83; (SIM.living(g).find(r => r.id === q.id)! as unknown as { langtan: Record<string, number> }).langtan = { protein: s.now + HOUR };
+    SIM.migrate(g); const gammal = extra(SIM.living(g).find(r => r.id === q.id)!);
+    const lika = (a: number, b: number) => Math.abs(a - b) < 1e-9, n = (r: Record<string, number>, k: string) => r[k] ?? 0;
+    return [
+      [`den som bara ätit bär i sex dygn saknar protein (bristen ${brist.toFixed(2)})`, brist > 0.8],
+      [`och väljer fisket före bären (${text(saknar)}; fisken är värd ${fisk1.toFixed(1)} gånger, samlandet ${bar1.toFixed(1)})`, n(saknar, 'fiske') > n(saknar, 'samla')],
+      [`den som ätit sig mätt på protein (bristen ${matt.toFixed(2)}) väljer bären igen (${text(fylld)})`, matt === 0 && n(fylld, 'samla') > n(fylld, 'fiske')],
+      [`full brist gör fisken värd ${(1 + full).toFixed(1)} gånger så mycket, halv brist ${(1 + halv).toFixed(1)}`, full > 3 && full <= 5 && lika(halv, full / 2)],
+      [`den som inte hört något väger inget extra, den som hört om en halv brist ${(1 + hortHalv).toFixed(1)}, om en full ${(1 + hortFull).toFixed(1)}`, inget === 0 && lika(hortHalv, halv) && lika(hortFull, full)],
+      ['den större bristen man hört om glöms inte för en mindre', lika(kvar, full)],
+      [`den som saknar energi väger samlandet efter rötterna också (${energi[1].toFixed(2)} gånger mot ${energi[0].toFixed(2)} där bara bär burits hem), och den som saknar mineraler efter rötterna och svampen (${mineral[1].toFixed(2)} mot ${mineral[0].toFixed(2)})`, energi[1] > energi[0] + 0.3 && mineral[1] > mineral[0] + 0.3],
+      [`den som saknar vitaminer väger samlandet högre där det mest ger bär (${vitamin[0].toFixed(2)} mot ${vitamin[1].toFixed(2)})`, vitamin[0] > vitamin[1]],
+      [`i en ny by som inget burit hem räknas rötterna också (${nyMin.toFixed(2)} gånger för mineralerna)`, nyMin > mineral[0]],
+      [`några ägg bland bären gör inte samlandet till proteinmat (${aggSam.toFixed(2)} gånger mot fiskets ${aggFisk.toFixed(2)})`, aggFisk > 2 * aggSam],
+      [`den mätta kocken lagar det byn har mest av (${lagMatt}), den som saknar protein lagar fisken (${lagSaknar})`, !lagMatt.includes('fisk') && lagSaknar.startsWith('fisk')],
+      [`också kocken som hört att en annan saknar protein lagar fisken (${lagHort})`, lagHort.startsWith('fisk')],
+      [`fisken är värd ${(pSaknar / pMatt).toFixed(1)} gånger så mycket att laga, lika mycket som att hämta (${(1 + full).toFixed(1)})`, pMatt > 0 && lika(pSaknar / pMatt, pHort / pMatt) && pSaknar / pMatt > 4 && pSaknar / pMatt <= 6 + 1e-9],
+      [`vid grillen tar den mätta det som finns mest av (${grillMatt}), och den som saknar fett fläsket (${grillFett})`, grillMatt === 'fisk' && grillFett === 'svinkott'],
+      ['det en äldre sparad by minns räknas som en full brist', lika(gammal, full)],
     ];
   },
 };

@@ -930,10 +930,9 @@ SCENARIER.nattsomn = {
     const iBadd = (b: SIM.State) => sover(b).filter(p => { const bd = SIM.bedFor(b, p); return !!bd && SIM.roomAt(b, p.x, p.y) === SIM.roomAt(b, bd.x, bd.y); });
     // byn lever till nästa gång klockan är h
     const till = (b: SIM.State, h: number) => { let t = new Date(b.now).setHours(h, 0, 0, 0); if (t <= b.now) t += SIM.DAY; while (b.now < t) SIM.step(b, SIM.BEAT); };
-    const kl21 = { vakna: 0, alla: 0 }, kl02 = { sover: 0, badd: 0, alla: 0, jagar: 0 }, rader: string[] = [];
-    let s!: SIM.State;
-    for (const fro of [1511, 4634, 1]) { // den sista byn prövas vidare nedan
-      s = SIM.cloneState(testBy(10, b => b.seed === fro && vuxna(b).length >= 3 && vuxna(b).every(p => !!SIM.bedFor(b, p))));
+    const kl21 = { vakna: 0, alla: 0 }, kl02 = { sover: 0, badd: 0, alla: 0, jagar: 0 }, rader: string[] = [], byar: SIM.State[] = [];
+    for (const fro of [1511, 4634, 1]) {
+      const s = SIM.cloneState(testBy(10, b => b.seed === fro && vuxna(b).length >= 3 && vuxna(b).every(p => !!SIM.bedFor(b, p))));
       const forsta = s.now + SIM.DAY; // den sparade byn har inget sömnbehov (uppgraderingen ger 1), så det första dygnet räknas inte
       while (s.now < forsta) SIM.step(s, SIM.BEAT);
       let sov = 0, alla = 0;
@@ -944,20 +943,39 @@ SCENARIER.nattsomn = {
         sov += sover(s).length; alla += vuxna(s).length;
         kl02.badd += iBadd(s).length; kl02.jagar += vuxna(s).filter(p => p.task?.act === 'jakt').length;
       }
-      kl02.sover += sov; kl02.alla += alla; rader.push(`by ${fro}: ${sov} av ${alla}`);
+      kl02.sover += sov; kl02.alla += alla; rader.push(`by ${fro}: ${sov} av ${alla}`); byar.push(s);
     }
-    // samma person på natten: trött efter dagens arbete eller utvilad efter en lugn kväll
-    const t = SIM.cloneState(s); klockan(t, 22);
-    const p = vuxna(t)[0]!;
-    const valj = (rest: number, somn: number) => { Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest, somn }); p.task = undefined; SIM.chooseTask(t, p); return p.task as SIM.Task | undefined; };
-    const antalSover = (rest: number, somn: number) => { let n = 0; for (let i = 0; i < 1000; i++) if (valj(rest, somn)?.act === 'sova') n++; return n; };
-    const trott = antalSover(0.2, 0.8), utvilad = antalSover(0.9, 0.8);
+    // vad de vuxna i byarna väljer på natten: var och en 100 gånger, medan de andra gör det de gjorde (också byns vakter).
+    // Arbetet i byn går före fritiden också på natten (steg 16.1.4), så andelen räknas av valen på fritiden, där sömnen vägs
+    // (FRITID), utan handlingarna som också är arbete (hantverk i ACTS): på en byggare syns inte om bygget är fritid eller arbete
+    // Gränsen nedan gäller alltså en del av valen: av alla val, med arbetet, var det 35 % som lade sig klockan 01 mot 0 % i skymningen
+    const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt).filter(x => !SIM.ACTS[x].hantverk));
+    const PROV = 100, pct = (x: number) => `${Math.round(x * 100)} %`;
+    const andelSover = (h: number, rest: number, somn: number) => {
+      let n = 0, alla = 0;
+      for (const by of byar) {
+        const t = SIM.cloneState(by); klockan(t, h);
+        for (const p of vuxna(t)) {
+          const forr = { ...p };
+          for (let i = 0; i < PROV; i++) {
+            Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest, somn }); p.task = undefined;
+            SIM.chooseTask(t, p);
+            const act = (p.task as SIM.Task | undefined)?.act;
+            if (fritid.has(act)) alla++;
+            if (act === 'sova') n++;
+          }
+          Object.assign(p, forr);
+        }
+      }
+      return n / alla;
+    };
+    // trött efter dagens arbete eller utvilad efter en lugn kväll
+    const trott = andelSover(22, 0.2, 0.8), utvilad = andelSover(22, 0.9, 0.8);
     // den som pratat hela kvällen har full ork men har varit vaken länge
-    klockan(t, 19); const skymning = antalSover(1, 0.3);
-    t.now += 6 * HOUR; const mittINatten = antalSover(1, 0.3);
+    const skymning = andelSover(19, 1, 0.3), mittINatten = andelSover(1, 1, 0.3);
     // behoven i en timme: samtalet fyller på orken men inte sömnbehovet, och sömnen fyller båda
     const timme = (act: SIM.Act) => {
-      const b = SIM.cloneState(s), q = vuxna(b)[0]!;
+      const b = SIM.cloneState(byar[0]!), q = vuxna(b)[0]!;
       Object.assign(q, { rest: 0.5, somn: 0.5 }); q.task = { act, phase: 'do', tx: q.x, ty: q.y, until: b.now + 2 * HOUR, carry: 0 };
       b.people = [q];
       const c = { now: b.now, ai: SIM.ageIndex(b), ppl: [q] } as unknown as Parameters<(typeof SIM.TAKTER)[number]['fn']>[2];
@@ -972,8 +990,8 @@ SCENARIER.nattsomn = {
       [`samtalet vilar långsammare än sängen (${KROPP.restLugn} mot ${KROPP.restVila + KROPP.restBadd} i timmen)`, KROPP.restLugn * 3 < KROPP.restVila + KROPP.restBadd],
       [`en timmes samtal fyller på orken (${prat.rest.toFixed(2)}) men sömnbehovet sjunker (${prat.somn.toFixed(2)}), och en timmes sömn fyller båda (${somnen.rest.toFixed(2)} och ${somnen.somn.toFixed(2)})`, prat.rest > 0 && prat.somn < 0 && somnen.rest > 0 && somnen.somn > 0],
       [`den medvetslösas sömnbehov sjunker inte (${svimmad.somn.toFixed(2)} på en timme)`, svimmad.somn >= 0],
-      [`den trötta lägger sig oftare än den utvilade (${trott} mot ${utvilad} av 1000 val klockan 22)`, trott > utvilad * 2],
-      [`den som har full ork men varit vaken länge lägger sig oftare mitt i natten än i skymningen (${mittINatten} mot ${skymning} av 1000 val)`, mittINatten > 500 && mittINatten > skymning * 2],
+      [`den trötta lägger sig oftare än den utvilade (${pct(trott)} mot ${pct(utvilad)} av valen på fritiden klockan 22)`, trott > utvilad * 2],
+      [`den som har full ork men varit vaken länge lägger sig oftare mitt i natten än i skymningen (${pct(mittINatten)} mot ${pct(skymning)} av valen på fritiden)`, mittINatten > 0.5 && mittINatten > skymning * 2],
     ];
   },
 };

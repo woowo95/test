@@ -14,7 +14,7 @@ import { clamp } from './slump';
 import { ageOf, ALDER, count, getRel, isParent, living, log, relKey } from './folk';
 import { kronika } from './historik';
 import { MATERIAL, bitsOf, husById } from './byggnad';
-import { needOf } from './bygg';
+import { bitSaknar } from './bygg';
 import { troshusAv, troshusSaknar } from './troshus';
 import { kyrkaId } from './egendom';
 import { budgetMatKrok, fromByn, ownsId, releaseOwner } from './lager';
@@ -56,7 +56,7 @@ export interface BudgetDef {
   mat?: { vem(s: State, p: Person): boolean; behov(s: State): number }; // en matdel (steg 10.5.8): vem som äter ur den, och hur mycket den högst får
 }
 const lagg = (m: Record<string, number>, k: string, n: number) => { if (n > 0) m[k] = (m[k] ?? 0) + n; };
-const fran = (s: State, m: Record<string, number>, bitar: (b: Bit) => boolean) => { for (const b of bitsOf(s)) { const it = MATERIAL[b.m]?.item; if (it && bitar(b)) lagg(m, it, needOf(b)); } return m; };
+const fran = (s: State, m: Record<string, number>, bitar: (b: Bit) => boolean) => { for (const b of bitsOf(s)) if (bitar(b)) for (const [it, n] of bitSaknar(b)) lagg(m, it, n); return m; };
 // byns hus: inte en familjs och inte trons
 const bynsHus = (s: State, b: Bit) => { if (b.hus === undefined) return false; const h = husById(s, b.hus); return !!h && h.ag === undefined && h.tro === undefined; };
 const vag = (_s: State, b: Bit) => b.hus === undefined && !!MATERIAL[b.m]?.vag;

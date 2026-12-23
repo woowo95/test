@@ -67,7 +67,7 @@ export function stenFrakt(s: State) {
 // frakten som arbete (värdet i varde.ts): turerna fram och tillbaka till berget, i gångfart, för en sten
 export const stenFraktKostnad = (s: State) => { const f = stenFrakt(s); return f === Infinity ? Infinity : 2 * f / (GANG.fart * HOUR_S) * ARBETE; };
 // det Byggplanen planerat av sten och inte byggt än: vägrutorna och väggarna (stenbron och stenväggen, steg 10.10.6 och 10.10.7)
-STENBEHOV.bygg = s => bitsOf(s).filter(b => b.b < 1).reduce((a, b) => { const M = MATERIAL[b.m]; if (!M) return a; if (M.fot?.item === 'byggsten' && (b.fot ?? 0) < 1) return a + Math.max(0, M.fot.n - (b.fm ?? 0)); return a + (M.item === 'byggsten' ? Math.max(0, M.n - (b.mat ?? 0)) : 0); }, 0); // och stenfoten (steg 16.3.16)
+STENBEHOV.bygg = s => bitsOf(s).filter(b => b.b < 1).reduce((a, b) => { const M = MATERIAL[b.m]; if (!M) return a; return a + (M.item === 'byggsten' ? Math.max(0, M.n - (b.mat ?? 0)) : 0); }, 0); // stenfoten är vanliga stenar, i förrådsmålet för sten (steg 16.3.404)
 // stenen är bruten: den läggs i högen där den bröts
 export function stenBruten(s: State, p: Person, t: Task) {
   t.items = { ...(t.items ?? {}), byggsten: (t.items?.byggsten ?? 0) + 1 };

@@ -193,7 +193,13 @@ export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m
 export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0) < 1;
 // det som bärs till biten: leran till klinan, stenen till foten, annars väggens eller golvets material
 export const bitItem = (b: Bit) => klinas(b) ? 'lera' : fotas(b) ? MATERIAL[b.m].fot!.item : MATERIAL[b.m].item;
-// det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11): det som fattas i varje obyggd bit av det materialet,
+// allt biten saknar innan den är klar, per material: för en vägg vars fot inte är lagd än både foten och väggen på den
+export function bitSaknar(b: Bit): [string, number][] {
+  const M = MATERIAL[b.m], k = bitItem(b), ut: [string, number][] = k ? [[k, needOf(b)]] : [];
+  if (fotas(b) && M.item) ut.push([M.item, Math.max(0, M.n - b.mat)]);
+  return ut;
+}
+// det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11, och stenen till fötterna, steg 16.3.404): det som fattas i varje obyggd bit av det materialet,
 // och för lera det som fattas i varje vägg som klinas
 export function byggVantar(s: State, k: string) {
   let n = 0;

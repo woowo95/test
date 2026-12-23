@@ -23,6 +23,6 @@ export function iBruk(st: Station, folk = arbetandeNu()) {
   if (!p || !tk) return undefined;
   const h = tk.ref !== undefined ? tingOf(s).find(t => t.id === tk.ref && t.halv)?.halv : undefined;
   if (h) return { p, saker: Object.keys(h.av).filter(k => h.av[k] > 0), gor: h.gor, klar: halvKlar(h) };
-  const art = DJURARTER.find(a => a.act === tk.act), sak = tk.act === 'grilla' ? grillVara(s)?.ra : (tk.tool && materialSak(tk.tool)) || PA_BANKEN[tk.act]; // på spettet: det som grillas
+  const art = DJURARTER.find(a => a.act === tk.act), sak = tk.act === 'grilla' ? grillVara(s, p)?.ra : (tk.tool && materialSak(tk.tool)) || PA_BANKEN[tk.act]; // på spettet: det som grillas
   return { p, saker: sak ? [sak] : [], gor: undefined, klar: art && tk.phase === 'do' ? clamp(1 - (tk.until - s.now) / (art.maxTim * HOUR), 0, 1) : undefined };
 }
