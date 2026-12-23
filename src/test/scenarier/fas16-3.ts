@@ -6959,7 +6959,7 @@ SCENARIER.sarvatten = {
 };
 
 SCENARIER.husbytefn = {
-  text: 'Steg 16.3.469: ett hus byter inte funktion fram och tillbaka. En by med två förrådshus, mer i förrådet än de rymmer, en full verkstad och en slöjdbänk som saknar plats inne: på fyra dygn (fyra år i spelet) byter inget hus funktion mer än en gång, och byn bygger eller bygger ut i stället. En ny verkstad som står tom kostar det behovet av verkstaden är värt att ta till förråd, inte noll. Ett förrådshus byn inte behöver, också byns enda, blir en verkstad i stället för att en ny byggs. Ett företags hus som står tomt kostar också det företaget skulle sakna, även när någon annans företag saknar mer plats. Att fråga vad behovet saknar utan huset ändrar inte byn',
+  text: 'Steg 16.3.469: ett hus byter inte funktion fram och tillbaka. En by med två förrådshus, mer i förrådet än de rymmer, en full verkstad och en slöjdbänk som saknar plats inne: på fyra dygn (fyra år i spelet) byter inget hus funktion mer än en gång, och byn bygger eller bygger ut i stället. En ny verkstad som står tom kostar det behovet av verkstaden är värt att ta till förråd, inte noll. Ett förrådshus byn inte behöver, också byns enda, blir en verkstad i stället för att en ny byggs. Ett företags hus som står tomt kostar också det företaget skulle sakna, även när någon annans företag saknar mer plats. Byns enda samlingshus, med scenen inne, kostar det byn skulle sakna: scenen finns kvar, så byn vill genast ha en sal igen. Med fullt förråd blir salen på fyra dygn inte förrådshus medan ett nytt samlingshus byggs. Att fråga vad behovet saknar utan huset ändrar inte byn',
   // sovsalen blir precis full, som i scenariot verkstad: då har slöjdbänken ingen plats i den
   env: { BALANS: 'hus.sovFast=0' },
   kor: () => {
@@ -7013,11 +7013,22 @@ SCENARIER.husbytefn = {
     SIM.planeraHus(f, 'naringshus', SIM.foretagKrok.akut(f)); const N = housesOf(f)[n0]; if (N) byggKlart(f, N); SIM.foretagTimme(f);
     const tva = SIM.starta(f, q!.id, ['servering', 'nattlogi']); f.foretag = [ett, tva]; SIM.changed(f);
     const andras = SIM.foretagKrok.akut(f), fFore = JSON.stringify(f), fBehov = N ? [SIM.behovUtanHus(f, N, 'verkstad'), SIM.behovUtanHus(f, N)] : [0, 0], fOandrad = JSON.stringify(f) === fFore;
+    // byns enda samlingshus med scenen inne, och mer i förrådet än lagret rymmer
+    const g = by(0).s, gn = housesOf(g).length, G = SIM.planeraHus(g, 'samling', { v: 1, plats: 12 });
+    if (G && housesOf(g).length > gn) byggKlart(g, G);
+    const gp = SIM.stationSite(g, 'scen'), sceneninne = !!G && !!gp && SIM.roomAt(g, gp.x, gp.y)?.hus === G.id;
+    if (gp) { SIM.stationerOf(g).push({ id: g.nextStation = (g.nextStation ?? 0) + 1, k: 'scen', x: gp.x, y: gp.y, ...(gp.rot ? { rot: gp.rot } : {}), kvar: 0, inne: 1 }); SIM.touch(g); }
+    for (const k of VAROR) SIM.put(g, k, 60);
+    SIM.stepByggnader(g);
+    const gBrist = SIM.BYGGNADER.forrad.akut(g), gFore = JSON.stringify(g), gBehov = G ? [SIM.behovUtanHus(g, G, 'forrad'), SIM.behovUtanHus(g, G)] : [0, 0], gOandrad = JSON.stringify(g) === gFore;
+    const gByten = lev(g, 4 * 24), salar = housesOf(g).filter(h => SIM.fnId(h) === 'samling');
     return [
       [`förrådshusen är fulla (${brist.plats} rutor saknas, akut ${brist.v.toFixed(2)}) och en station saknar plats inne (${saknar ?? 'ingen'})`, forrad.length === 2 && brist.v > 0 && !!saknar],
       [`verkstaden är tom (${SIM.husAnvand(v, V)} rutor i bruk), men behovet den fyller skulle sakna ${kvarBehov.toFixed(1)} rutor om den blev förrådshus och ${rivBehov.toFixed(1)} om den revs, och det kostar (${tillbaka.toFixed(1)})`, SIM.husAnvand(v, V) === 0 && kvarBehov > 0 && rivBehov > 0 && tillbaka > 0],
-      ['byn är oförändrad av frågan', oandrad && fOandrad],
+      ['byn är oförändrad av frågan', oandrad && fOandrad && gOandrad],
       [`${ett.namn} har ett hus som står tomt (${N && ett.hus === N.id ? SIM.husAnvand(f, N) : 'inget hus'} rutor i bruk) och ${tva.namn} saknar mest plats (${andras.plats} rutor): utan huset saknar ${ett.namn} ${fBehov[0]!.toFixed(1)} rutor om det blev verkstad och ${fBehov[1]!.toFixed(1)} om det revs`, !!N && ett.hus === N.id && SIM.husAnvand(f, N) === 0 && andras.ag === q!.id && fBehov.every(b => b > 0)],
+      [`byns enda samlingshus har scenen inne och förrådet är fullt (${gBrist.plats} rutor saknas): utan salen saknar byn ${gBehov[0]!.toFixed(1)} rutor om den blev förrådshus och ${gBehov[1]!.toFixed(1)} om den revs`, sceneninne && gBrist.v > 0 && gBehov.every(b => b > 0)],
+      [`på fyra dygn blir salen inte förrådshus medan ett nytt samlingshus byggs (${gByten.map(b => b.join(' → ')).join('; ') || 'inga byten'}, ${salar.length} samlingshus, den gamla salen är ${G && SIM.fnId(G)}, ${housesOf(g).length - gn} nya hus)`, !!G && housesOf(g).includes(G) && SIM.fnId(G) === 'samling' && salar.length === 1],
       [`inget hus byter funktion mer än en gång på fyra dygn (${byten.map(b => b.join(' → ')).join('; ') || 'inga byten'})`, byten.every(b => b.length <= 2)],
       [`byn bygger eller bygger ut i stället (${nyaHus} nya hus, ${utbyggt} utbyggnader, ${yta} golvrutor till)`, nyaHus + utbyggt > 0 && yta > 0],
       [`en by med ett förrådshus den inte behöver (behovet saknar ${obehov.toFixed(1)} rutor utan det) och en station utan plats (${oSaknar ?? 'ingen'}) gör om det till verkstad (${oByten.map(b => b.join(' → ')).join('; ') || 'inga byten'}), inget nytt hus`, obehov === 0 && !!oSaknar && SIM.fnId(O) === 'verkstad' && housesOf(o.s).length === oHus && oByten.length === 1 && oByten[0]!.length === 2],
