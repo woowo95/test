@@ -36,7 +36,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, samlarTur, styreTimme, STOCKHOLM } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, samlarTur, styreTimme, STOCKHOLM } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -5411,6 +5411,35 @@ SCENARIER.verkstadshylla = {
       [`ingen hylla byggs någon annanstans (${andra})`, andra === 0],
       [`det slöjdbänken använder ligger på hyllan (${pa.map(q => `${q.k} ${q.n}`).join(', ') || 'tom'})`, pa.length > 0 && pa.every(q => anv.includes(q.k))],
       [`lagerplatsen heter nu ${z.namn}`, z.namn === `Hyllan i ${husIMening(hus!.namn)}`],
+    ];
+  },
+};
+
+// bärlistan räknas en gång i timmen, men hur ofta ett slag hämtas ändras hela tiden, mest i en nyss väckt by: listan sade att högen skulle
+// närmare, och den som lyft den lade tillbaka den, om och om igen tills timmen var slut
+SCENARIER.flyttnu = {
+  text: 'Steg 11.1.72 och 12.1.49: en hög flyttas till en bättre lagerplats bara om den är bättre nu, räknat likadant när flytten väljs (haulJob) som när bördan läggs (backSpot). En hög som hämtas ofta ska närmare byns mitt. När något annat blivit det som hämtas ofta samma timme väljs flytten inte längre, och ingen tar upp högen och lägger tillbaka den om och om igen',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 10); setMat(s, { torkat: 60, bar: 40 }); tandEld(s);
+    // två lagerplatser för allt, en nära byns mitt och en längre bort, med en hög sten i den bortre
+    const m = SIM.bynsMitt(s), fri = (x: number, y: number) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (!SIM.inMap(x + i, y + j) || !SIM.usable(s, x + i, y + j, true) || SIM.stacksOf(s).some(q => q.x === x + i && q.y === y + j)) return false; return true; };
+    s.stackar = SIM.stacksOf(s).filter(q => q.k !== 'sten');
+    const nara = iRing(m, 2, 8, 24, (x, y) => fri(x, y) && { x, y }), bort = iRing(m, 14, 24, 24, (x, y) => fri(x, y) && { x, y });
+    if (!nara || !bort) return [['två platser för lagret', false]];
+    s.lagren = [{ x: nara.x, y: nara.y, w: 2, h: 2, namn: 'Nära', prio: 0 }, { x: bort.x, y: bort.y, w: 2, h: 2, namn: 'Långt bort', prio: 0 }] as SIM.Zone[];
+    SIM.stacksOf(s).push({ k: 'sten', n: 2, c: 1, x: bort.x, y: bort.y }); SIM.changed(s); SIM.touch(s);
+    const flytt = () => { const h = SIM.haulJob(s); return h?.k === 'sten' && Math.floor(h.x) === bort.x && Math.floor(h.y) === bort.y; };
+    const ofta = () => { s.forbruk = { sten: 10 }; }, sallan = () => { s.forbruk = { sten: 0.01, torrgras: 5000 }; };
+    // bara stenen ligger framme, så att listan har den och inget annat att bära
+    s.stackar = SIM.stacksOf(s).filter(q => q.k === 'sten'); SIM.changed(s);
+    ofta(); const fore = flytt(); // listan räknas nu, för hela timmen
+    sallan(); const efter = flytt();
+    // och tillbaka: är högen fortfarande bättre närmare väljs flytten i samma timme
+    ofta(); const igen = flytt();
+    return [
+      [`högen som hämtas ofta ska närmare byns mitt (${fore})`, !!fore],
+      [`när något annat hämtas ofta samma timme väljs flytten inte (${efter})`, !efter],
+      [`hämtas den ofta igen väljs flytten (${igen})`, !!igen],
     ];
   },
 };
