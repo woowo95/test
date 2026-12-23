@@ -24,7 +24,7 @@ import { stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { FARGER, MORKARE, PALETT } from '../../palett';
-import { setByn, ui } from '../../ui/lage';
+import { nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
 import { NATT_FRAG, nattPalett } from '../../ui/natt';
 import { SKUGG_FRAG } from '../../ui/skugga';
@@ -7203,12 +7203,14 @@ SCENARIER.markeradkrona = {
   kor: () => {
     const s = SIM.createState(3, START); klockan(s, 10); setByn(s);
     const p = vuxna(s)[0], folk = [{ x: p.x, y: p.y }], W = SIM.W;
-    const x = Math.floor(p.x) + 4, y = Math.floor(p.y), trad = y * W + x + 1; // trädet står intill
+    const x = Math.floor(p.x) + 4, y = Math.floor(p.y), trad = y * W + x + 1;
+    SIM.groundOf(s).trees[trad] = 1; // trädet står intill
     s.stubbar = [{ x, y, t: s.now }];
     s.stockar = [{ id: 9905, x: x + 0.4, y: y + 1.4, ved: 4 } as never];
     (s.stationer ??= []).push({ id: 9901, k: 'slaktbank', x, y: y + 3, kvar: 0 }); SIM.touch(s);
     const st = SIM.stationById(s, 9901)!, { w, h } = SIM.storlekAv(st);
-    const f = { id: 77, x: x + 3, y, n: 4 } as never as SIM.Falt; (s.falt ??= []).push(f);
+    const f = { id: 77, x: x + 3, y, w: 2, dir: 1, n: 4 } as never as SIM.Falt; (s.falt ??= []).push(f);
+    SIM.setAmount(s, 'ved', 3000); nyBild(); // mer än lagret rymmer, så att en hög ligger på marken
     const lista = () => naraPlatser(folk, []), har = (q: { x: number; y: number }) => lista().some(r => r.x === q.x && r.y === q.y);
     const xy = (i: number) => ({ x: i % W, y: Math.floor(i / W) });
     const ut: [string, boolean][] = [];
