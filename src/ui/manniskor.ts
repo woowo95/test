@@ -27,7 +27,7 @@ import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
 import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex } from './folkbild';
-import { STRIDBILD, arbeteAv, arbetsBild, ritaArbete } from './arbetsbild';
+import { STRIDBILD, arbeteNu, arbetsBild, ritaArbete } from './arbetsbild';
 import { rovarSkapad, handlarSkapad, skapad } from './utseende';
 import { gaster } from './gaster';
 import { fotSkugga, skuggFolk, skuggLangd } from './skugga';
@@ -446,10 +446,7 @@ export function drawPeople(t: number) {
     if (vidBank) { rikt = 'bak'; x = (bank!.x + storlekAv(bank!).w / 2) * TS; y = (bank!.y + storlekAv(bank!).h) * TS + TS / 2 - r * 0.9; }
     // arbetet i bild (steg 5.1.9.4, ui/arbetsbild.ts): rörelsen från sidan, en bild per slag, förskjutet per person
     const strid = gor === 'strid' && !liggBild && !kk?.bar ? stridNu(p) : undefined; // den som bär en fallen slåss inte (steg 12.1.87)
-    // den som går till nästa ruta i arbetet går, och den som bär har händerna fulla, utom i arbetet som görs med materialet i
-    // händerna (medBorda, steg 9.2.90)
-    const arbR = !liggBild && gor && (vidBank || !sitter && st !== 'ga') ? arbeteAv(gor) : undefined;
-    const arb = strid ? STRIDBILD[strid.vapen] ?? STRIDBILD.hand : arbR && (arbR.medBorda || !barNagot) ? arbR : undefined;
+    const arb = strid ? STRIDBILD[strid.vapen] ?? STRIDBILD.hand : arbeteNu(gor, { ligger: liggBild, vidBank, st });
     const ab = arb ? arbetsBild(arb, strid?.ruta ?? slag() + p.id) : undefined; // i striden på kartan styr slaget rörelsen, inte klockan
     if (strid?.mot) rikt = strid.mot.x < q.x ? 'vast' : 'sida'; // vänd mot motståndaren (steg 5.1.9.5)
     else if (ab && !vidBank && !vand && rikt !== 'sida' && rikt !== 'vast') rikt = p.id % 2 ? 'vast' : 'sida';

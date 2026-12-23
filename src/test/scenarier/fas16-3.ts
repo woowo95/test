@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383, 16.3.384 och 16.3.385).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383, 16.3.384, 16.3.385 och 16.3.387).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,9 +17,10 @@ import { husIMening, sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { myrBy, myrRutorI } from './fas12';
 import { husPa } from './byggnader';
-import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbetsBild } from '../../ui/arbetsbild';
+import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbeteNu, arbetsBild } from '../../ui/arbetsbild';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
+import { stalle } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { FARGER, MORKARE, PALETT } from '../../palett';
@@ -7119,10 +7120,22 @@ SCENARIER.arbetsrorelse = {
     const namnda = ['tvinna', 'tunika', 'skriva', 'lerkruka', 'tunna', 'smida', 'klippa', 'mjolka'], stillaNamnda = namnda.filter(a => bilder(a, 'sida', false) < 2);
     // listor med handlingsnamn i källkoden: en rad i ett register eller två handlingar bredvid varandra i en lista
     const kalla = (f: string) => readFileSync(new URL(`../../ui/${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
-    const andra = new Set([...rader, ...Object.keys(RORELSER), ...Object.keys(REDSKAP), ...Object.keys(STRIDBILD), 'pyssla']);
+    const andra = new Set([...rader, ...Object.keys(RORELSER), ...Object.keys(REDSKAP), ...Object.keys(STRIDBILD), ...PALETT.map(r => r.id as string)]);
     const egna = acts.map(([a]) => a).filter(a => !andra.has(a) && new RegExp(`'${a}'|[{,]\\s*${a}: `).test(kalla('arbetsbild.ts')));
     const listor = [...kalla('manniskor.ts').matchAll(/\[('\w+'(?:, *'\w+')+)\]/g)].map(m => m[1]!.split(/, */).map(x => x.slice(1, -1))).filter(l => l.filter(x => x in SIM.ACTS).length > 1);
     const smida = arbeteAv('smida');
+    // en by som lever: den som gör ett arbete på sin plats rör sig i bilden, också med materialet i händerna, och den som går går
+    const lever = testBy(20), sedda = new Set<string>(), stillaNu = new Set<string>(); let medBorda = 0;
+    for (let i = 0; i < STEG_TIM * 2; i++) {
+      SIM.step(lever, BEAT);
+      for (const p of SIM.living(lever)) {
+        const tk = p.task, d = tk?.phase === 'do' ? SIM.ACTS[tk.act] : undefined;
+        if (!tk || !d?.slag || sager(d) === 'ingen') continue;
+        const st = stalle(lever, { ligger: false, gor: tk.act, x: p.x, y: p.y, vidBank: false, rorde: false });
+        if (arbeteNu(tk.act, { ligger: false, vidBank: false, st })) { sedda.add(tk.act); if (SIM.load(tk, lever) > 0) medBorda++; } else stillaNu.add(tk.act);
+      }
+    }
+    const lage = (st: 'sta' | 'ga' | 'sitta' | 'ligga', vidBank = false, ligger = false) => !!arbeteNu('tvinna', { ligger, vidBank, st });
     return [
       [`varje slag av arbete har en standard${slagUtan.length ? ' utom ' + slagUtan.join(', ') : ''}, och varje namn är en rad i ARBETSRORELSER${okand.length ? ' utom ' + okand.join(', ') : ''}`, slagUtan.length === 0 && okand.length === 0],
       [`alla ${arbeten.length} handlingar med ett slag av arbete ger en rörelse eller säger ingen${utan.length ? ' utom ' + utan.join(', ') : ''}`, arbeten.length > 100 && utan.length === 0],
@@ -7131,6 +7144,8 @@ SCENARIER.arbetsrorelse = {
       [`och den som arbetar stående rör armarna åt alla håll${staende.length ? ' utom ' + staende.join(', ') : ''}`, staende.length === 0],
       [`den som tvinnar, syr, skriver, drejar, snickrar, smider, klipper och mjölkar rör armarna${stillaNamnda.length ? ' utom ' + stillaNamnda.join(', ') : ''}`, stillaNamnda.length === 0],
       ['smeden slår med klubban så att det sprutar gnistor', smida?.rorelse === 'sla' && smida.redskap === 'klubba' && smida.effekt === 'splitter'],
+      [`i en by under två timmar rör sig alla som arbetar (${[...sedda].join(', ')})${stillaNu.size ? ' utom ' + [...stillaNu].join(', ') : ''}, också med materialet i händerna (${medBorda} gånger)`, sedda.size > 3 && stillaNu.size === 0 && medBorda > 0],
+      ['vid bänken och stående, men inte den som går till nästa ruta, sitter någon annanstans eller ligger', lage('sta') && lage('sitta', true) && !lage('ga') && !lage('sitta') && !lage('ligga', false, true)],
       [`ingen handling har en egen rad i ui/arbetsbild.ts${egna.length ? ' utom ' + egna.join(', ') : ''}`, egna.length === 0 && acts.every(([, d]) => !d.slag || !d.rorelse || rader.includes(d.rorelse) || d.rorelse === 'ingen')],
       [`och ingen lista med handlingsnamn finns i ui/manniskor.ts${listor.length ? ' utom ' + listor.map(l => l.join(', ')).join(' och ') : ''}`, listor.length === 0 && !/\bSLA\b/.test(kalla('manniskor.ts'))],
     ];
