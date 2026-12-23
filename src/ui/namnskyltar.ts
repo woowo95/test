@@ -70,10 +70,13 @@ export function skyltIkon(ikon: string | undefined): { w: number; h: number; pla
   const r = ikon ? PIX[ikon] : undefined;
   return r ? { w: r[0]!.length, h: r.length, plats: r[0]!.length + 1 } : { w: 0, h: 0, plats: 0 };
 }
-// skyltens ram när mitten av namnets nederkant står i (x, y): namnet och symbolen till vänster, mitt för namnet i höjd
-export function skyltRam(k: Pick<Skylt, 'w' | 'ikon'>, x: number, y: number) {
-  const i = skyltIkon(k.ikon), w = k.w + i.plats, h = Math.max(SKYLT.hojd, i.h);
-  return { x: x - w / 2, y: y - SKYLT.hojd / 2 - h / 2, w, h };
+// det skylten täcker när mitten av namnets nederkant står i (x, y): namnet, och symbolen till vänster om det, mitt för namnet i höjd. De är
+// var sin del: en symbol som är högre än namnet stänger inte platsen över och under
+// själva namnet, så att namnen bredvid i en tät strid inte trängs undan av tomma punkter (steg 16.3.414)
+export type Ruta = { x: number; y: number; w: number; h: number };
+export function skyltDelar(k: Pick<Skylt, 'w' | 'ikon'>, x: number, y: number): Ruta[] {
+  const i = skyltIkon(k.ikon), x0 = x - (k.w + i.plats) / 2, namn = { x: x0 + i.plats, y: y - SKYLT.hojd, w: k.w, h: SKYLT.hojd };
+  return i.h ? [namn, { x: x0, y: y - SKYLT.hojd / 2 - i.h / 2, w: i.w, h: i.h }] : [namn];
 }
 // var namnet står: nederkanten på namnet under figuren (fot = figurens nedersta punkt), och nederkanten på namnet ovanför den
 // valda (topp = det översta som ritas över hen: huvudet, det hen bär där eller symbolen över huvudet)
@@ -87,24 +90,25 @@ export type Skylt = { id: number; x: number; y: number; w: number; ikon?: string
 // ordning (forst, sedan id, så att samma namn står kvar från bild till bild) de som inte täcker en skylt som redan står. forra =
 // platsen i flytt som var och en hade i förra bilden: namnet står kvar där så länge platsen är ledig och inte täcker mycket mer av
 // figurerna än den bästa (SKYLT.kvar, steg B.35)
-export function synligaSkyltar(skyltar: Skylt[], skala: number, upptaget: { x: number; y: number; w: number; h: number }[] = [], forra?: Map<number, number>): Set<number> {
+export function synligaSkyltar(skyltar: Skylt[], skala: number, upptaget: Ruta[] = [], forra?: Map<number, number>): Set<number> {
   const ut = new Set<number>();
   if (SKYLT.hojd * skala < SKYLT.minSkarm) return ut;
   const tagna = [...upptaget], L = SKYLT.luft, [fb, fh] = SKYLT.figur;
   // figurerna som slåss, där de står (innan namnen flyttas)
   const figurer = skyltar.filter(k => k.flytt).map(k => ({ id: k.id, x: k.x - fb, y: k.y - SKYLT.hojd - SKYLT.avstand - fh, w: 2 * fb, h: fh }));
   for (const k of [...skyltar].sort((a, b) => (b.forst ?? 0) - (a.forst ?? 0) || a.id - b.id)) {
-    const w = k.w + skyltIkon(k.ikon).plats, ram = ([sida, dy]: [number, number]) => skyltRam(k, k.x + sida * (w / 2 + fb + 1), k.y + dy);
-    type Ram = ReturnType<typeof ram>;
-    const krock = (r: Ram, o: Ram) => r.x < o.x + o.w + L && o.x < r.x + r.w + L && r.y < o.y + o.h + L && o.y < r.y + r.h + L;
-    const fria = (k.flytt ?? [[0, 0] as [number, number]]).map((f, i) => ({ i, ...ram(f) })).filter(r => !tagna.some(o => krock(r, o)));
+    const w = k.w + skyltIkon(k.ikon).plats;
+    const krock = (r: Ruta, o: Ruta) => r.x < o.x + o.w + L && o.x < r.x + r.w + L && r.y < o.y + o.h + L && o.y < r.y + r.h + L;
+    const fria = (k.flytt ?? [[0, 0] as [number, number]]).map(([sida, dy], i) => { const x = k.x + sida * (w / 2 + fb + 1), y = k.y + dy; return { i, x, y, delar: skyltDelar(k, x, y) }; })
+      .filter(r => !r.delar.some(d => tagna.some(o => krock(d, o))));
+    type Plats = (typeof fria)[number];
     if (!fria.length) continue;
     // den första lediga platsen som täcker minst av figurerna
-    const tackt = (r: Ram) => figurer.reduce((a, o) => a + Math.max(0, Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x)) * Math.max(0, Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y)), 0);
-    const bast = k.flytt ? fria.reduce((a, b) => (tackt(b) < tackt(a) ? b : a)) : fria[0], hade = k.flytt && forra ? fria.find(r => r.i === forra.get(k.id)) : undefined;
+    const tackt = (p: Plats) => p.delar.reduce((n, r) => n + figurer.reduce((a, o) => a + Math.max(0, Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x)) * Math.max(0, Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y)), 0), 0);
+    const bast = k.flytt ? fria.reduce((a, b) => (tackt(b) < tackt(a) ? b : a)) : fria[0]!, hade = k.flytt && forra ? fria.find(r => r.i === forra.get(k.id)) : undefined;
     const r = hade && tackt(hade) <= tackt(bast) + SKYLT.kvar ? hade : bast;
     if (k.flytt) forra?.set(k.id, r.i);
-    tagna.push(r); ut.add(k.id); k.x = r.x + w / 2; k.y = r.y + r.h / 2 + SKYLT.hojd / 2;
+    tagna.push(...r.delar); ut.add(k.id); k.x = r.x; k.y = r.y;
   }
   return ut;
 }
