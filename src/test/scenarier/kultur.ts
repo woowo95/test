@@ -16,7 +16,6 @@ import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kroni
 import { lagTalHtml, styre as styreFlik, valAndelar } from '../../ui/flikar/styre';
 import { seder as sederFlik } from '../../ui/flikar/seder';
 import { religion as religionFlik } from '../../ui/flikar/religion';
-import { hjalpKlick } from '../../ui/hjalp';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { tal as talFlik } from '../../ui/flikar/tal';
 import { grannar as grannarFlik } from '../../ui/flikar/grannar';
@@ -3494,6 +3493,7 @@ SCENARIER.brollopskvall = {
 SCENARIER.begrtext = {
   text: 'Steg 16.3.222: fliken Religion säger hur länge begravningen varar. Texten till budet för den vanliga och den tysta begravningen har samma tid som ritualen vid graven, och inte vakans',
   kor: () => {
+    utanWebblasare();
     const begr = (fest: number, id: SIM.BudId) => {
       const { s, v, tr } = medTro(6, 2); tr.natur = 60; tr.sk = { ...tr.sk, fest }; setFood(s, 200); klockan(s, 10);
       const b = begravHela(s, v[0], v[1]), nu = () => s.ritual as SIM.Ritual | undefined;
