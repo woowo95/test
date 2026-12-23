@@ -53,9 +53,10 @@ export const banerOf = (s: State): Ting[] => tingOf(s).filter(t => t.k === 'bane
 // växtslag i byn medan banret vävs byter inte färgerna som banret väntade på
 BORJAD.baner = (s: State, _p: Person, t: Ting) => { t.fargMal = flaggVal(s); };
 // banret är vävt: det får flaggan som den ser ut nu, och blir byns
-// banret vävs ofärgat (steg 16.1.83): de valda färgerna väntar på var sitt bad vid örtköket (fargMal, farg.ts)
+// banret vävs ofärgat (steg 16.1.83): färgerna i flaggan (de valda, flaggaNu) väntar på var sitt bad vid örtköket (fargMal, farg.ts)
 GJORD.baner = (s: State, p: Person, t: Ting, halv?: Ting) => {
-  const mal = halv?.fargMal ?? flaggVal(s), fl = { ...flaggaNu(s) }; delete fl.f1; delete fl.f2;
+  const plan = flaggaNu(s, halv?.fargMal), fl = { ...plan }; delete fl.f1; delete fl.f2;
+  const mal = [plan.f1, plan.f2].filter((f): f is NonNullable<typeof f> => !!f);
   t.flagga = fl; t.agare = BYN; s.flagga = fl; if (mal.length) t.fargMal = mal;
   if (forstaGang(s, 'forstaBaner')) log(s, `Banret bär byns flagga: ${flaggText(fl).toLowerCase()}.`, 'world', [p.id]);
 };

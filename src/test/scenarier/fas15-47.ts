@@ -384,7 +384,7 @@ SCENARIER.banerfarger = {
     const vantat = Object.fromEntries(valda.map(x => VAXT[x] ?? [x, 0]));
     // valet följer fröet och är detsamma som i flaggan
     const par = new Set<string>(); let samma = 0;
-    for (let i = 0; i < 20; i++) { const t = med([], s.seed + i * 7919), v = SIM.flaggVal(t), n = SIM.flaggaNu(t); par.add([...v].sort().join('+')); if (n.f1 === v[0] && n.f2 === v[1] && v.length === Math.min(2, SIM.flaggFarger(t).length)) samma++; }
+    for (let i = 0; i < 20; i++) { const t = med(Object.keys(VAXT), s.seed + i * 7919), v = SIM.flaggVal(t), n = SIM.flaggaNu(t); par.add([...v].sort().join('+')); if (n.f1 === v[0] && n.f2 === v[1] && v.length === Math.min(2, SIM.flaggFarger(t).length)) samma++; }
     // byn väver banret själv när växterna till de två valda finns. De andra växterna finns inte i förrådet förrän vävningen
     // börjat; då kommer näver och malm (två nya färger), och de valda växterna ligger kvar
     const h = med(valda); let halv: SIM.Ting | undefined, omval: string[] = [], hel = false;
@@ -398,10 +398,16 @@ SCENARIER.banerfarger = {
     const b = SIM.banerOf(h)[0], mal = [...(b?.fargMal ?? [])];
     // baden
     const p = SIM.living(h).find(q => q.tek?.fargning)!; p.tek = { ...p.tek, ortkok: 1, kruka: 1 }; delete p.smak; // utan avsmak för någon färg
-    for (const x of valda) SIM.setAmount(h, VAXT[x][0], VAXT[x][1]);
+    for (const q of SIM.living(h)) q.task = undefined; // örtköket är ledigt
     const ort = SIM.stationerOf(h).find(t => t.k === 'ortkok' && SIM.isKlar(t)) ?? medBank(h, 'ortkok');
     const kruka = SIM.addTool(h, 'lerkruka_mellan', p); kruka.hos = undefined;
     const sack = SIM.addTool(h, 'vattensack', p); sack.hos = undefined;
+    // inget ligger eller står i vägen framför örtköket
+    for (const q of SIM.framfor(ort)) {
+      h.stackar = (h.stackar ?? []).filter(x => x.x !== q.x || x.y !== q.y);
+      for (const x of SIM.tingOf(h)) if (x.x === q.x && x.y === q.y) { x.x = p.x; x.y = p.y; }
+    }
+    for (const x of valda) SIM.setAmount(h, VAXT[x][0], VAXT[x][1]);
     const bad = b ? badaBanret(h, p, ort, sack) : [];
     const lika = (x: readonly (string | undefined)[], y: readonly string[]) => x.length === y.length && y.every((q, i) => x[i] === q);
     return [
