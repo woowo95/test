@@ -5842,7 +5842,7 @@ SCENARIER.vacktskog = {
 
 SCENARIER.aterbygge = {
   lang: true,
-  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök. Steg 16.3.453: stationerna minns också, så tre väckningar i rad utan tid emellan ger samma folk, samma hus och samma stationer på samma platser, och en by som vuxit eller lärt sig en teknik får det nya medan det gamla står kvar',
+  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök. Steg 16.3.453: stationerna minns också, så tre väckningar i rad utan tid emellan ger samma folk, samma hus och samma stationer på samma platser, och en by som vuxit eller lärt sig en teknik får det nya medan det gamla står kvar. Steg 16.3.482: förrådets saker minns också, och nästa väckning börjar från dem med det byn använt och skaffat sedan dess',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!;
     const r = hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)).filter(p => p?.k === 'by' && p.by !== undefined && SIM.radNr(vl, p.by)!.tal.folk > 0).map(p => SIM.radNr(vl, p!.by!)!).sort((a, c) => c.tek.length - a.tek.length)[0]!;
@@ -5908,6 +5908,37 @@ SCENARIER.aterbygge = {
     const tekn = [...nyTek.r.tek]; nyTek.r.tek = tekn.filter(k => k !== larde);
     const utanTek = bygg2(nyTek); nyTek.r.tek = tekn;
     const medTek = bygg2(nyTek);
+    // förrådets saker (steg 16.3.482): vad byn har, per slag (tingen räknade var för sig)
+    const prov = storstaRad({ folk: 24, niva: 4, rikedom: 6000, mat: 1200 }), larm: string[] = [], lyss0 = SIM.vacktLarm.lyss;
+    SIM.vacktLarm.lyss = (typ, text) => { larm.push(`${typ}: ${text}`); };
+    const saker = (gor?: (b: SIM.State) => void) => {
+      const b = SIM.vackBy(prov.s, prov.r.nr)!;
+      SIM.useMap(b);
+      gor?.(b);
+      const m = new Map<string, number>();
+      for (const k of SIM.SAK_LIST) if (SIM.vackSlag(k)) { const n = SIM.isTool(k) ? SIM.tingOf(b).filter(t => t.k === k).length : SIM.amountOf(b, k); if (n > 0) m.set(k, n); }
+      const o = { m, mat: SIM.lasRad(b).mat, zoner: (b.lagren ?? []).filter(z => !SIM.fastZon(z)).length };
+      SIM.somna(prov.s, b);
+      return o;
+    };
+    type Saker = ReturnType<typeof saker>;
+    const ovrigt = (o: Saker) => [...o.m].filter(([k]) => !SIM.isFood(k)), mat = (o: Saker) => [...o.m].filter(([k]) => SIM.isFood(k));
+    // så stor del av sakerna i x som finns i y
+    const delI = (x: [string, number][], y: Saker) => x.reduce((a, [k, n]) => a + Math.min(n, y.m.get(k) ?? 0), 0) / Math.max(1, x.reduce((a, [, n]) => a + n, 0));
+    let s1: Saker, s2: Saker, atit: Saker, efterMat: Saker, efterRik: Saker, aldre: Saker;
+    const proc = (x: number) => `${Math.round(x * 100)} %`;
+    try {
+      s1 = saker(); s2 = saker();
+      // byn har ätit upp en sorts mat medan den var väckt, och sedan åt den hälften av maten medan den sov
+      const sort = mat(s2).sort((x, y) => y[1] - x[1])[0][0];
+      atit = saker(b => SIM.setAmount(b, sort, 0));
+      prov.r.tal.mat = Math.floor(prov.r.tal.mat / 2); efterMat = saker();
+      // den har blivit rikare medan den sov
+      prov.r.tal.rikedom += 3000; delete prov.r.varor; delete prov.r.hus; efterRik = saker();
+      // en värld sparad före steget, utan sakerna i minnesbilden, väcks som förut
+      const m = prov.r.minne!; delete m.saker; delete m.varor; prov.r.minne = JSON.parse(JSON.stringify(m));
+      aldre = saker();
+    } finally { SIM.vacktLarm.lyss = lyss0; }
     // fler invånare: fler sovplatser, och de gamla husen och stationerna står kvar
     const folk0 = rr.tal.folk; rr.tal.folk = folk0 + 12;
     const vuxen = vack(), rutorAv = (h: string) => h.split(' ').slice(1).map(q => q.split(',').map(Number));
@@ -5922,6 +5953,10 @@ SCENARIER.aterbygge = {
       [`lagerplatserna ligger kvar (${a.lager.filter(z => kvar(z, c.lager)).length} av ${a.lager.length}, ${c.flyttat} flyttad för ett bygge)`, a.lager.length > 0 && c.lager.length === a.lager.length && a.lager.filter(z => kvar(z, c.lager)).length >= a.lager.length - c.flyttat], // fler invånare kan ge ett hus som byggs ut över en lagerplats, som då flyttas
       [`fälten ligger kvar (${a.falt.filter(f => c.falt.includes(f)).length} av ${a.falt.length})`, a.falt.length > 0 && a.falt.every(f => c.falt.includes(f))], // folket byggs om ur raden, så ett nytt hushåll kan få ett fält till
       [`fälten har ägare som kan odla (${c.agda} av ${c.falt.length})`, c.agda > 0 && c.agare],
+      [`samma saker ligger i förrådet när byn väcks igen utan tid emellan (${s1.m.size} slag, ${proc(delI([...s1.m], s2))} av sakerna kvar och ${proc(1 - delI([...s2.m], s1))} nya)`, s1.m.size > 20 && delI([...s1.m], s2) >= 0.97 && delI([...s2.m], s1) >= 0.97 && s2.zoner === s1.zoner],
+      [`det byn ätit upp är borta: maten ${atit.mat} blev ${efterMat.mat}, ur det som låg där (${proc(delI(mat(efterMat), atit))}), och de andra sakerna är kvar (${proc(delI(ovrigt(atit), efterMat))})`, efterMat.mat < atit.mat * 0.6 && delI(mat(efterMat), atit) >= 0.97 && delI(ovrigt(atit), efterMat) >= 0.97],
+      [`det byn skaffat har kommit till det som låg där (${proc(delI([...efterMat.m], efterRik))} av de gamla sakerna kvar, ${proc(1 - delI([...efterRik.m], efterMat))} av sakerna nya)`, delI([...efterMat.m], efterRik) >= 0.97 && delI([...efterRik.m], efterMat) < 0.9],
+      [`en värld sparad före steget väcks som förut (${aldre.m.size} slag), och ingen av väckningarna larmar (${larm.join('; ') || 'tyst'})`, aldre.m.size > 20 && !larm.length],
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],
       [`de fasta personerna finns kvar: ${fasta.join(', ')}`, fasta.length >= 2 && fasta.every(n => a.namn.has(n) && c.namn.has(n) && d.namn.has(n))],
       [`inget nytt förrådshus vid varje besök (${a.forrad}, ${c.forrad}, ${d.forrad})`, c.forrad === a.forrad && d.forrad === a.forrad],
