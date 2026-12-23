@@ -945,7 +945,9 @@ SCENARIER.nattsomn = {
       }
       kl02.sover += sov; kl02.alla += alla; rader.push(`by ${fro}: ${sov} av ${alla}`); byar.push(s);
     }
-    // vad de vuxna i byarna väljer på natten: var och en 100 gånger, medan de andra gör det de gjorde (också byns vakter)
+    // vad de vuxna i byarna väljer på natten: var och en 100 gånger, medan de andra gör det de gjorde (också byns vakter).
+    // Arbetet i byn går före fritiden också på natten (steg 16.1.4), så andelen räknas av valen på fritiden, där sömnen vägs (FRITID)
+    const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt));
     const PROV = 100, pct = (x: number) => `${Math.round(x * 100)} %`;
     const andelSover = (h: number, rest: number, somn: number) => {
       let n = 0, alla = 0;
@@ -955,8 +957,10 @@ SCENARIER.nattsomn = {
           const forr = { ...p };
           for (let i = 0; i < PROV; i++) {
             Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest, somn }); p.task = undefined;
-            SIM.chooseTask(t, p); alla++;
-            if ((p.task as SIM.Task | undefined)?.act === 'sova') n++;
+            SIM.chooseTask(t, p);
+            const act = (p.task as SIM.Task | undefined)?.act;
+            if (fritid.has(act)) alla++;
+            if (act === 'sova') n++;
           }
           Object.assign(p, forr);
         }
@@ -984,8 +988,8 @@ SCENARIER.nattsomn = {
       [`samtalet vilar långsammare än sängen (${KROPP.restLugn} mot ${KROPP.restVila + KROPP.restBadd} i timmen)`, KROPP.restLugn * 3 < KROPP.restVila + KROPP.restBadd],
       [`en timmes samtal fyller på orken (${prat.rest.toFixed(2)}) men sömnbehovet sjunker (${prat.somn.toFixed(2)}), och en timmes sömn fyller båda (${somnen.rest.toFixed(2)} och ${somnen.somn.toFixed(2)})`, prat.rest > 0 && prat.somn < 0 && somnen.rest > 0 && somnen.somn > 0],
       [`den medvetslösas sömnbehov sjunker inte (${svimmad.somn.toFixed(2)} på en timme)`, svimmad.somn >= 0],
-      [`den trötta lägger sig oftare än den utvilade (${pct(trott)} mot ${pct(utvilad)} av valen klockan 22)`, trott > utvilad * 2],
-      [`den som har full ork men varit vaken länge lägger sig oftare mitt i natten än i skymningen (${pct(mittINatten)} mot ${pct(skymning)} av valen)`, mittINatten > 0.5 && mittINatten > skymning * 2],
+      [`den trötta lägger sig oftare än den utvilade (${pct(trott)} mot ${pct(utvilad)} av valen på fritiden klockan 22)`, trott > utvilad * 2],
+      [`den som har full ork men varit vaken länge lägger sig oftare mitt i natten än i skymningen (${pct(mittINatten)} mot ${pct(skymning)} av valen på fritiden)`, mittINatten > 0.5 && mittINatten > skymning * 2],
     ];
   },
 };
