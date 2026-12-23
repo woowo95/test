@@ -28,6 +28,8 @@
       text: 'En markruta fyller hela rutan, så versionerna skiljer sig i mönstret och inte i formen.' },
     { id: 'farg', namn: 'Bara färgen', ord: /^$/, kontroller: [], utom: ['olika'],
       text: 'Björn bad om en ny färgläggning med formen kvar, så versionerna skiljer sig bara i färgerna.' },
+    { id: 'innehall', namn: 'Bara innehållet', ord: /^$/, kontroller: [], utom: ['olika'],
+      text: 'Saken är redan vald och visas i ett annat läge, så formen är given och versionerna skiljer sig i det som ligger i den.' },
     { id: 'huvud', namn: 'På huvudet', ord: /huva|hatt|mössa|hjälm|luva|bonad|krona|krans|pannband|ögonlapp/i, kontroller: [], utom: ['huvudet'],
       text: 'Det som sitter på huvudet får täcka huvudet.' },
   ];
