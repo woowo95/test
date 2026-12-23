@@ -20,7 +20,7 @@ import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
 import { Act, Fire, HOUR, Person, State, Task, W, inMap } from './typer';
 import { BYN } from './egendom';
-import { gruppOf } from './saker';
+import { gruppOf, karRymmerAv } from './saker';
 
 export interface KrukaDef { namn: string; lera: number; vikt: number; min: number } // hur mycket krukan rymmer står i fältet kar på dess rad i SAKER (steg 16.3.140)
 export const KRUKOR = {
@@ -40,6 +40,9 @@ export const KRUKA = balans('kruka', {
   eldSlits: 10, // en kruka i en eld som brinner slits så här många gånger så mycket som det vanliga slitaget där den är (steg 16.3.208)
   nara: 1.5, // krukan bränns när den står inom så här många rutor från en eld som brinner
 });
+// lerkrukorna som passar när den minsta som gör det är av slaget k (steg 16.3.210): k och alla som är större (raderna i KRUKOR efter
+// hur mycket de rymmer), den minsta först. En större kruka går när den mindre saknas, men den väger mer
+export const krukorFran = (k: string) => Object.keys(KRUKOR).map(q => 'lerkruka_' + q).filter(q => karRymmerAv(q) >= karRymmerAv(k)).sort((a, b) => karRymmerAv(a) - karRymmerAv(b));
 // krukan är formad: den är rå och ska torka
 export function krukaFormad(t: Ting) { t.ler = 0; }
 // elden krukan t står vid (inom KRUKA.nara rutor), den närmaste, brinnande eller inte
@@ -199,7 +202,7 @@ export function krukaBild(t: Ting) {
 
 // ---------- örter i krukor (steg 9.7.16, Odlingen i detalj: Örter i krukor) ----------
 // Örterna (raderna i GRODOR med plats kruka) odlas inte på fälten utan i lerkrukor vid husen. Den som kan odla och har en ledig
-// liten eller mellanstor kruka sätter en ört i den; den växer där (inne året om, ute när det är varmt) och ägaren plockar den när
+// kruka sätter en ört i den, helst i den minsta; den växer där (inne året om, ute när det är varmt) och ägaren plockar den när
 // den är mogen, och den växer igen. Krukan är pynt som förut (pyntOf i stationer.ts)
 export const ORTKRUKA = balans('ortkruka', {
   plock: 2, // så många örter ger en mogen kruka
@@ -218,8 +221,13 @@ export const krukaPyntQ = (t: Ting) => Math.min(PERFEKT, kvOf(t) + (krukaBlommar
 // krukan står på en ruta (paRuta ovan): bara där sätts och plockas något (steg 10.10.11)
 // någon annan arbetar redan vid krukan
 const iArbete = (s: State, p: Person, t: Ting) => upptagen(s, p, ['ortPlocka', 'ortSatta'], t.id);
-// p:s lediga kruka, där en växt kan sättas
-const ledigKruka = (s: State, p: Person) => tingOf(s).find(q => q.agare === p.id && (q.k === 'lerkruka_liten' || q.k === 'lerkruka_mellan') && q.ler === undefined && !q.inne && !q.vaxt && !q.kok && paRuta(q) && !iArbete(s, p, q));
+// p:s minsta lediga kruka, där en växt kan sättas: en liten räcker, och en större går när den saknas (steg 16.3.210)
+const VAXTKRUKA = 'lerkruka_liten';
+const ledigKruka = (s: State, p: Person) => {
+  const lediga = tingOf(s).filter(q => q.agare === p.id && krukaAv(q.k) && q.ler === undefined && !q.inne && !q.vaxt && !q.kok && paRuta(q) && !iArbete(s, p, q));
+  for (const k of krukorFran(VAXTKRUKA)) { const t = lediga.find(q => q.k === k); if (t) return t; }
+  return undefined;
+};
 // poängen för växten g i p:s kruka
 export function krukPoang(s: State, p: Person, g: GrodaSlag) {
   const d = GRODOR[g] as GrodaDef;

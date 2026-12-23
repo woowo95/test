@@ -6907,8 +6907,8 @@ SCENARIER.krukbehov = {
     };
     const fa = [4, 11].map(fro => ({ fro, ...torka(vinby(fro, 6), 26) })); // sex mellanstora: färre än byn vill ha i alla fall
     const manga = [4, 7, 11].map(fro => ({ fro, ...torka(vinby(fro, 18), 26) })); // arton: fler än byn vill ha, så bara den stora fattas
-    const mjolkby = [4, 11].map(fro => { // arton tomma stora, som mjölken inte får stå i, och två kor
-      const b = kor2(0, fro); for (let i = 0; i < 18; i++) tom(b.s, 'lerkruka_stor');
+    const mjolkby = [4, 11].map(fro => { // arton stora som är fulla av tjära, så att ingen är ledig (en tom stor går till mjölken, steg 16.3.210), och två kor
+      const b = kor2(0, fro); for (let i = 0; i < 18; i++) medVatska(b.s, vuxna(b.s)[0]!, 'lerkruka_stor', 'tjara', 10);
       vuxna(b.s)[0]!.tek = { kruka: 1 }; SIM.setAmount(b.s, 'lera', 40);
       return { fro, ...torka(b.s, 26, b.mata) };
     });
@@ -6933,10 +6933,76 @@ SCENARIER.krukbehov = {
       [`en klar sats vin och bara mellanstora krukor: byn minns att en stor fattas (${JSON.stringify(vinBehov)}), gör den först (${forsta}) och tappar vinet i den på ${vinTim} timmar (${iStor} vin)`, vinBehov?.[1] === 'lerkruka_stor' && (w.stat?.tappat_vin ?? 0) === 5 && iStor === 5 && forsta === 'lerkruka_stor'],
       [`med riktig torkning och bara sex mellanstora görs den stora först, målet stiger inte av krukorna som torkar och byn har inte fler än den vill ha och taket säger (${visa(fa)})`, fa.every(x => x.slag === 'lerkruka_stor' && x.nya[0] === 'lerkruka_stor' && x.torkar >= 1 && x.mest <= x.forst && x.har <= x.tak + 1)],
       [`... och med arton mellanstora görs bara den stora (${visa(manga)})`, manga.every(x => x.vantar === 1 && x.nya.length === 1 && x.nya[0] === 'lerkruka_stor' && x.torkar === 1 && x.mest <= x.forst)],
-      [`... och med två kor och bara stora krukor görs krukorna till mjölken och de andra arbetena som väntar, och inga fler (${mjolkby.map(x => x.vantar).join(' och ')} väntar; ${visa(mjolkby)})`, mjolkby.every(x => x.vantar >= 2 && x.nya.length === x.vantar && x.nya.every(k => (SIM.VATSKOR.mjolk.i as string[]).includes(k)) && x.mest <= x.forst)],
+      [`... och med två kor och bara fulla krukor görs krukorna till mjölken och de andra arbetena som väntar, och inga fler (${mjolkby.map(x => x.vantar).join(' och ')} väntar; ${visa(mjolkby)})`, mjolkby.every(x => x.vantar >= 2 && x.nya.length === x.vantar && x.nya.every(k => SIM.passarI('mjolk').includes(k)) && x.mest <= x.forst)],
       [`den torra stora krukan som vinet väntar på behöver brännas (${behovs}), en mellanstor till behövs inte (${onodig})`, behovs === 1 && onodig === 0],
       [`spriten i brännpannan som inte får någon kruka saknar en liten (${JSON.stringify(spritVantar)}), och med en ledig saknas ingen (${spritLedig.length})`, spritVantar.length === 1 && spritVantar[0]!.k === 'lerkruka_liten' && !spritLedig.length],
     ] as [string, boolean][];
   },
 };
 
+
+// steg 16.3.210: en större lerkruka går när den mindre saknas (passarI och ledigaFor i vatskor.ts, krukorFran och ledigKruka i kruka.ts)
+SCENARIER.krukstorlek = {
+  lang: true,
+  text: 'Steg 16.3.210: en större lerkruka går när den mindre saknas. Utan en ledig liten kruka kokas teet i en mellanstor, och finns båda tas den lilla; är den lilla full och bara en stor ledig tas den stora. En mindre än den vätskan behöver går inte: saften krossas inte i en liten kruka men i en stor. Korna mjölkas i stora krukor när det är de som finns, och byn saknar då ingen kruka. En växt sätts i den minsta lediga krukan, också i en stor. Den större krukan väger mer med samma innehåll',
+  kor: () => {
+    const { VATSKOR, SAKER, passarI, krukorFran, ledigaFor, ledigFor, karRymmer, krukaAv } = SIM;
+    const L = 'lerkruka_liten', M = 'lerkruka_mellan', S = 'lerkruka_stor';
+    const kort = (k?: string) => k?.replace('lerkruka_', '') ?? 'ingen';
+    const tom = (s: SIM.State, k: string) => Object.assign(SIM.addTool(s, k, vuxna(s)[0]!), { hos: undefined }) as SIM.Ting;
+    // en by där en vuxen kan göra en sak, med krukorna i ordningen de står (den första i listan är inte den minsta)
+    const by = (tek: Record<string, number>, krukor: string[]) => {
+      const s = SIM.createState(1, START), p = vuxna(s)[0]!; klockan(s, 10); setFood(s, 60); SIM.setAmount(s, 'ved', 300); tandEld(s, 40);
+      for (const q of living(s)) q.tek = {};
+      p.tek = tek; s.ting = SIM.tingOf(s).filter(t => !krukaAv(t.k));
+      return { s, p, k: krukor.map(k => tom(s, k)) };
+    };
+    // byn lever tills någon gjort vätskan v (högst tim timmar): krukan den står i
+    const gor = (b: ReturnType<typeof by>, v: SIM.VatskaId, tim: number, varje: (s: SIM.State) => void = () => {}) => {
+      let i: SIM.Ting | undefined, h = 0;
+      for (; h < tim && !i; h++) kor(b.s, 1, s => { varje(s); i ??= SIM.tingOf(s).find(t => t.inne?.v === v && !!krukaAv(t.k)); });
+      return i;
+    };
+    const te = (krukor: string[], fullLiten = false) => {
+      const b = by({ kruka: 1, orte: 1 }, krukor); SIM.setAmount(b.s, 'rolleka', 6); medVatska(b.s, b.p, 'vattensack', 'vatten', 10);
+      if (fullLiten) medVatska(b.s, b.p, L, 'tjara', 2);
+      return gor(b, 'te', 12)?.k;
+    };
+    const teMellan = te([M]), teBada = te([S, M, L]), teStor = te([S], true);
+    const saft = (krukor: string[]) => { const b = by({ kruka: 1 }, krukor); return gor(b, 'saft', 12, s => { if (SIM.amountOf(s, 'bar') < 20) SIM.setAmount(s, 'bar', 20); })?.k; };
+    const saftLiten = saft([L]), saftStor = saft([L, S]), saftMellan = saft([S, L, M]);
+    // korna och bara stora krukor
+    const m = by({}, [S, S, S, S]); SIM.setAmount(m.s, 'levko', 2); SIM.stepBoskap(m.s);
+    const djur = SIM.tamdjurOf(m.s).filter(d => d.art === 'ko'); djur.forEach((d, i) => { d.x = m.p.x + 1 + i; d.y = m.p.y; d.mjolk = 1; });
+    const mjolk = gor(m, 'mjolk', 6, () => { for (const d of djur) { d.hona = true; d.hunger = 0; d.torstTim = undefined; } })?.k, mjolkSaknas = (SIM.KARARBETEN.mjolk!(m.s)).length;
+    // varje vätska: den minsta lediga som passar tas, och aldrig en lerkruka som är mindre än den minsta i vätskans lista
+    const fel: string[] = [];
+    for (const v of Object.keys(VATSKOR) as SIM.VatskaId[]) {
+      const lista = (VATSKOR[v].i as string[]).filter(k => krukaAv(k)), rym = (k: string) => SAKER[k]!.kar!.rymmer, minst = Math.min(...lista.map(rym));
+      if (!lista.length) continue;
+      const s = by({}, [S, M, L]).s, lediga = ledigaFor(s, v).filter(t => krukaAv(t.k)), vantat = [L, M, S].filter(k => rym(k) >= minst);
+      if (lediga.map(t => t.k).join() !== vantat.join() || krukorFran(vantat[0]!).join() !== vantat.join() || vantat.some(k => !passarI(v).includes(k))) fel.push(v);
+    }
+    // växten: den minsta av p:s lediga krukor, var den än står i listan
+    const vaxt = (krukor: string[]) => {
+      const b = by({ odling: 1 }, krukor); SIM.setAmount(b.s, 'rolleka', 1);
+      b.k.forEach((k, i) => { k.x = Math.floor(b.p.x) + i; k.y = Math.floor(b.p.y); });
+      SIM.ortSattaKlar(b.s, b.p, SIM.ortSattaVal(b.s, b.p)?.t.id);
+      return SIM.tingOf(b.s).find(t => t.vaxt)?.k;
+    };
+    const vAlla = vaxt([S, M, L]), vMellan = vaxt([S, M]), vStor = vaxt([S]);
+    // vikten: samma te i en större kruka väger mer att bära
+    const vikt = [L, M, S].map(k => SIM.viktOf(k));
+    const f = by({}, [M]).s, full = ledigFor(f, 'te')!; SIM.fyllVatska(f, 'te', 1);
+    return [
+      [`utan en ledig liten kruka kokas teet i en mellanstor (${kort(teMellan)})`, teMellan === M],
+      [`finns alla storlekar tas den lilla (${kort(teBada)})`, teBada === L],
+      [`är den lilla full och bara en stor ledig kokas teet i den stora (${kort(teStor)})`, teStor === S],
+      [`saften krossas inte i en liten kruka (${kort(saftLiten)}), men i en stor när ingen mellanstor finns (${kort(saftStor)}), och annars i den mellanstora (${kort(saftMellan)})`, saftLiten === undefined && saftStor === S && saftMellan === M],
+      [`korna mjölkas i en stor kruka när bara stora finns (${kort(mjolk)}), och ingen kruka saknas (${mjolkSaknas})`, mjolk === S && mjolkSaknas === 0],
+      [`varje vätska tar den minsta lediga krukan bland dem i sin lista och de större (fel: ${fel.join(', ') || 'inga'})`, !fel.length],
+      [`växten sätts i den minsta lediga krukan (${kort(vAlla)}, utan liten ${kort(vMellan)}, bara stor ${kort(vStor)})`, vAlla === L && vMellan === M && vStor === S],
+      [`den större väger mer (${vikt.join(', ')} kg), och med 1 te i är den mellanstora upptagen (${full.inne?.n} av ${karRymmer(full)})`, vikt[0]! < vikt[1]! && vikt[1]! < vikt[2]! && full.inne?.v === 'te' && !ledigFor(f, 'te')],
+    ] as [string, boolean][];
+  },
+};

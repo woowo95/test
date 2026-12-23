@@ -5,7 +5,7 @@
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
 import { tingOf, Ting, ingenHar } from './agande';
 import { BYN } from './egendom';
-import { krukBrannKrok, krukaAv, vatskaVidEld } from './kruka';
+import { krukBrannKrok, krukaAv, krukorFran, vatskaVidEld } from './kruka';
 import { DAY, HOUR, KrukBehov, MIN, Person, State } from './typer';
 import { balans } from './balans';
 import { ALDER, KROPP, ageOf, count, forstaGang, living, log } from './folk';
@@ -106,8 +106,19 @@ export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
 // rad i SAKER (karRymmerAv i saker.ts; en del när fältet saknas)
 export const arBehallare = (k: string) => (Object.values(VATSKOR) as VatskaDef[]).some(v => v.i.includes(k));
 export const karRymmer = (t: Ting) => karRymmerAv(t.k);
-// en ledig behållare som passar vätskan v: tom, färdig (inte en kruka som torkar) och inte i någons hand
-export const ledigaFor = (s: State, v: VatskaId) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && (VATSKOR[v].i as string[]).includes(t.k)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först
+// behållarna vätskan v ryms i (steg 16.3.210): listan i dess rad säger den minsta lerkruka som passar, och alla som är större går
+// också (krukorFran i kruka.ts), minst först; det andra (säcken, asken, tunnan) som i listan
+const passande = new Map<VatskaId, readonly string[]>();
+export function passarI(v: VatskaId): readonly string[] {
+  let r = passande.get(v);
+  if (!r) {
+    const i = VATSKOR[v].i as string[], minst = i.filter(k => krukaAv(k)).sort((a, b) => karRymmerAv(a) - karRymmerAv(b))[0];
+    passande.set(v, r = [...i.filter(k => !krukaAv(k)), ...(minst ? krukorFran(minst) : [])]);
+  }
+  return r;
+}
+// en ledig behållare som passar vätskan v, den minsta först: tom, färdig (inte en kruka som torkar) och inte i någons hand
+export const ledigaFor = (s: State, v: VatskaId) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && passarI(v).includes(t.k)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först
 export const ledigFor = (s: State, v: VatskaId) => ledigaFor(s, v)[0];
 // hur mycket av vätskan byn har, i alla behållare
 // kyrkans krukor (steg 10.3.23): ingen annan dricker ur dem
@@ -246,7 +257,7 @@ import { mognarI } from './tunna';
 // En vätska hör till den behållare som står först i dess rad (i): salvan till näveraskan, vinet till lerkrukan. slagFor ger det
 // minsta slaget av den behållaren som rymmer n av vätskan, annars det största
 export function slagFor(v: VatskaId, n = 1) {
-  const i = VATSKOR[v].i as string[], hem = i.filter(k => gruppOf(k) === gruppOf(i[0])).sort((a, b) => karRymmerAv(a) - karRymmerAv(b));
+  const hem = passarI(v).filter(k => gruppOf(k) === gruppOf(VATSKOR[v].i[0])).sort((a, b) => karRymmerAv(a) - karRymmerAv(b));
   return hem.find(k => karRymmerAv(k) >= n) ?? hem[hem.length - 1];
 }
 // vätskorna byn gör, en rad per vätska i VATSKOR som den fyller i en behållare åt gången: per = så mycket en omgång ger, vill = så
@@ -266,10 +277,12 @@ function vatskeKrukor(s: State) {
   return r;
 }
 vatskeKrukKrok.krukor = s => vatskeKrukor(s).reduce((n, r) => n + r.n, 0);
+const krukorTill = (v: VatskaId) => passarI(v).filter(k => krukaAv(k)); // lerkrukorna vätskan ryms i, den minsta först
 // slaget byn har för få av mot de vätskorna: varje vätska räknar krukorna den redan ligger i och sedan de tomma som passar den
-// (också de som torkar och bränns), den som passar i minst antal slag först; en kruka av ett annat slag kan inte ta emot den
+// (också de som torkar och bränns), den som passar i minst antal slag först, i den minsta som finns; en mindre kruka än den minsta som
+// passar kan inte ta emot den
 export function vatskeSlag(s: State) {
-  const passar = (v: VatskaId) => VATSKOR[v].i as string[], brist: Record<string, number> = {};
+  const passar = krukorTill, brist: Record<string, number> = {};
   const krukor = tingOf(s).filter(t => krukaAv(t.k) && !kyrkans(t)), tomma: Record<string, number> = {};
   for (const t of krukor) if (!t.inne && !t.vaxt && !t.kok) tomma[t.k] = (tomma[t.k] ?? 0) + 1;
   for (const { v, k, n } of vatskeKrukor(s).sort((a, b) => passar(a.v).length - passar(b.v).length)) {
@@ -290,7 +303,7 @@ export const KARARBETEN: Record<string, (s: State) => KarArbete[]> = {
 // krukorna som arbetena väntar på, per slag: hur många som fattas, eller 0 när nog många är på väg. En kruka som är formad men torkar
 // eller bränns är på väg: varje sådan täcker ett arbete som den passar, och det som passar i minst antal slag får sin först
 function krukVantas(s: State) {
-  const pa: Record<string, number> = {}, fattas: Record<string, number> = {}, passar = (a: KarArbete) => a.v ? VATSKOR[a.v].i as string[] : [a.k];
+  const pa: Record<string, number> = {}, fattas: Record<string, number> = {}, passar = (a: KarArbete) => a.v ? krukorTill(a.v) : [a.k];
   for (const t of tingOf(s)) if (krukaAv(t.k) && t.ler !== undefined) pa[t.k] = (pa[t.k] ?? 0) + 1;
   for (const a of Object.values(KARARBETEN).flatMap(f => f(s)).filter(a => krukaAv(a.k)).sort((a, b) => passar(a).length - passar(b).length)) {
     let kvar = a.n;
