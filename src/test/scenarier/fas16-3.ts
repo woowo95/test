@@ -13395,7 +13395,7 @@ SCENARIER.egetbyns = {
 
 SCENARIER.tradrad = {
   lang: true,
-  text: 'Steg 16.3.477: den som slåss står inte still framför någon hen inte når. Ett träd stänger ingen väg, så en rad träd går kämparna rakt igenom. En rad som ingen går genom (sten eller vatten) med en öppning går de runt genom öppningen, också när den ligger långt bort. Utan öppning tar striden slut och gänget går vidare, i en by där försvararen är bakom väggar åt alla håll. Målet väljs bland dem man når, isen bär i striden som när man går, och den som väntar på en plats där en vän redan slåss tar en annan',
+  text: 'Steg 16.3.477: den som slåss står inte still framför någon hen inte når. Ett träd stänger ingen väg, så en rad träd går kämparna rakt igenom. En rad som ingen går genom (sten eller vatten) med en öppning går de runt genom öppningen, också när den ligger långt bort. Utan öppning tar striden slut och gänget går vidare, i en by där försvararen är bakom väggar åt alla håll. Målet väljs bland dem man når, isen bär i striden som när man går, och den som väntar på en plats där en vän slåss eller ligger tar en annan och går runt väggen som stänger vägen dit',
   kor: () => {
     const ut: [string, boolean][] = [];
     const m = (id: number, sida: 0 | 1, x: number, y: number, o: Partial<SIM.Uppstallning['kampar'][number]> = {}): SIM.Uppstallning['kampar'][number] => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 16, smidighet: 10, skicklighet: 10 }, vapen: 'yxa', klader: [], fart: 1, x, y, ...o });
@@ -13448,7 +13448,8 @@ SCENARIER.tradrad = {
       const langst = (lagen: [number, number][], plats: number, nere: boolean, vagg: (x: number, y: number) => boolean) => Math.max(...FRO.map(f => {
         const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, ...lagen[0]!), m(2, 1, ...lagen[1]!), m(3, 1, ...lagen[2]!)] }, f), [mal, van, k] = st.kampar as [SIM.Kampe, SIM.Kampe, SIM.Kampe];
         if (nere) van.lage = 'nere'; else van.mal = 1;
-        k.mal = 1; k.platsV = { m: 1, i: plats, x: mal.x, y: mal.y };
+        k.mal = 1; k.platsV = { m: 1, i: plats, x: mal.x, y: mal.y }; mal.fart = 0; // målet står kvar
+        if (nere) { k.runtSida = 1; k.runtMot = { x: mal.x + Math.cos(plats * Math.PI / 8) * 0.99, y: mal.y + Math.sin(plats * Math.PI / 8) * 0.99, mal: 1 }; } // hen gick runt åt den fallnes håll
         let still = 0, l = 0;
         SIM.iVarlden({ vagg }, () => { for (let i = 0; i < 480 && !st.slut && k.lage === 'strid' && mal.lage === 'strid' && (nere || van.lage === 'strid'); i++) { SIM.stridSteg(st); const d = Math.hypot(k.x - mal.x, k.y - mal.y); still = d > SIM.VAPEN.yxa.rack && !k.backar ? still + SIM.STRID.tick : 0; l = Math.max(l, still); } });
         return l;
