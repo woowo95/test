@@ -1103,7 +1103,7 @@ function avvakta(s: State, p: Person, q: Person, t: Task) {
 export function vardMedan(s: State, p: Person, t: Task) {
   const q = t.ref === p.id ? undefined : byId(s, t.ref);
   if (!q) return;
-  if (t.avvaktar && !paKartan(q) && !gastLever(q)) { t.until = s.now; return; } // den hen väntar på att få vårda har dött eller lämnat byn
+  if (t.avvaktar && !paKartan(q) && !gastLever(q)) { t.avvaktar = undefined; t.why = `Hann inte fram till ${q.name}`; t.until = s.now; return; } // den hen väntar på att få vårda har dött eller lämnat byn
   const fore = !!t.avvaktar, { tx, ty } = t;
   avvakta(s, p, q, t);
   if (!!t.avvaktar !== fore || t.tx !== tx || t.ty !== ty) { t.phase = 'go'; t.until = s.now + GA_TID; }
