@@ -306,7 +306,7 @@ export const isKrok: { bar?: (s: State) => boolean } = {};
 const stangdRuta = (s: State, x: number, y: number) => blocked(s, x, y) && (isWall(s, x, y) || !isKrok.bar?.(s));
 // når två varandra, eller står väggar och vatten i vägen åt alla håll? En strid börjar bara mellan dem som når varandra: samma prövning som
 // kämparna gör när de väljer mål (nas i strid.ts, steg 16.3.477)
-export const narVarandra = (s: State, a: { x: number; y: number }, b: { x: number; y: number }) => iVarlden({ vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || stangdRuta(s, x, y) }, () => nas({ w: W, h: H } as Strid, a, b));
+export const narVarandra = (s: State, a: { x: number; y: number }, b: { x: number; y: number }) => iVarlden({ vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || stangdRuta(s, x, y) }, () => nas({ karta: true, w: W, h: H } as Strid, a, b));
 function varldAv(s: State, g: KartStrid): StridVarld {
   const lek = lekAv(g.st.avsikt), sport = sportAv(g.st.avsikt);
   // väggarna och vattnet per ruta, en gång per slag: vägen runt hindren frågar samma rutor många gånger (steg 10.2.101). Inget

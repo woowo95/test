@@ -618,7 +618,8 @@ const dist = (a: Kampe, b: Kampe) => Math.hypot(a.x - b.x, a.y - b.y);
 // Platsen vid målet (steg B.34): dit k kan ställa sig inom räckhåll från m utan att stå i någon annan eller i en vägg, den som är
 // närmast k. Den som redan når står bra där hen är. Finns ingen plats når k inte fram nu. Den plats hen valt behålls tills hen är
 // framme eller målet flyttat sig tydligt (mer än en kropp): en plats som är upptagen en stund betyder att vänta, inte att hoppa (steg 16.3.289).
-// Står en vän där som själv är framme vid målet och slåss är platsen hens, och k väljer en annan (steg 16.3.477)
+// Står en vän där som själv är framme vid målet och slåss är platsen hens. Då blir den inte ledig av sig själv, och när k är redo att slå
+// och alla före hen är framme väljer hen en annan, men inte förbi ännu en som slåss (steg 16.3.477)
 const PLATSER = 16;
 function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | undefined {
   const rack = VAP[k.vapen].rack, d = dist(k, m);
@@ -629,17 +630,20 @@ function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | und
   const andra = st.kampar.filter(o => o !== k && o !== m && iStrid(o) && Math.hypot(o.x - m.x, o.y - m.y) < r + STRID.van);
   const tar = (o: Kampe, x: number, y: number) => Math.hypot(o.x - x, o.y - y) < (o.sida === k.sida ? STRID.van : STRID.kropp);
   const upptagen = (x: number, y: number) => andra.some(o => tar(o, x, y)), framme = (o: Kampe) => o.sida === k.sida && o.mal === m.id && dist(o, m) <= VAP[o.vapen].rack;
-  const pv = k.platsV;
+  const vid = (i: number) => ({ x: m.x + Math.cos(i * v) * r, y: m.y + Math.sin(i * v) * r }), pv = k.platsV;
+  let ny = false; // väljer en annan plats än den hen valt
   if (pv?.m === m.id && Math.hypot(m.x - pv.x, m.y - pv.y) <= STRID.kropp) { // den valda platsen: står någon där väntar hen
-    const x = m.x + Math.cos(pv.i * v) * r, y = m.y + Math.sin(pv.i * v) * r;
-    if (!ute(x, y) && !andra.some(o => framme(o) && tar(o, x, y))) return upptagen(x, y) ? undefined : { x, y };
+    const { x, y } = vid(pv.i);
+    ny = d <= rack + STRID.bakom + 1e-6 && k.vant <= 0 && !k.oppning && st.kampar.every(o => o.sida !== k.sida || o.mal !== m.id || !iStrid(o) || framme(o) || o.id >= k.id) && andra.some(o => framme(o) && tar(o, x, y));
+    if (!ny && !ute(x, y)) return upptagen(x, y) ? undefined : { x, y };
   }
-  const stangt = [false, false];
+  const stangt = [false, false], h0 = vid(i0);
   let bast: { x: number; y: number; i: number } | undefined;
   for (let n = 0; n < PLATSER && !bast; n++) { // den närmaste först, åt båda hållen, men inte förbi en vägg (ingen plats bakom den som står i en dörr)
     const h = n % 2; if (n && stangt[h]) continue;
-    const i = (i0 + (h ? 1 : -1) * Math.ceil(n / 2) + 2 * PLATSER) % PLATSER, x = m.x + Math.cos(i * v) * r, y = m.y + Math.sin(i * v) * r;
+    const i = (i0 + (h ? 1 : -1) * Math.ceil(n / 2) + 2 * PLATSER) % PLATSER, { x, y } = vid(i);
     if (ute(x, y)) { stangt[h] = true; if (!n) stangt[1] = true; continue; }
+    if (ny && andra.some(o => framme(o) && tar(o, x, y) && !tar(o, h0.x, h0.y))) { stangt[h] = true; continue; } // och den som väntat går inte förbi ännu en som slåss: då väntar hen
     if (upptagen(x, y)) continue;
     bast = { x, y, i };
   }
@@ -756,7 +760,8 @@ function fritt(k: Kampe, mx: number, my: number, hinder: Vaj[]) {
 }
 // vägen runt väggarna (rutor om en halv ruta, bredden först): den sista punkten på vägen som syns härifrån. Fienderna som
 // står i vägen räknas med om det finns en väg förbi dem; annars går man fram till dem och väntar
-const RUT = 0.5;
+// (på kartan är en ruta två steg bred; platsens egna väggar i arenan står fritt och har en marginal, KANT, så där är steget hälften)
+const rutAv = (st: Strid) => st.karta ? 0.5 : 0.25;
 // (flykt: hindren med sina avstånd, och bara den vägen; utan en väg förbi dem svarar den undefined, steg B.31)
 // På kartan söks vägen först i ett fönster kring de två (STRID.runtUt rutor åt varje håll), och finns ingen väg där men längre bort (en
 // lång vägg eller en vik, nas) söks den över hela kartan (steg 16.3.477). hela = vägen är en sådan omväg
@@ -769,7 +774,7 @@ function vagRunt(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], flykt
 function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: number, flykt?: Vaj[]): [number, number] | undefined {
   const ox = st.karta ? Math.max(0, Math.floor(Math.min(k.x, mx) - ut)) : 0, oy = st.karta ? Math.max(0, Math.floor(Math.min(k.y, my) - ut)) : 0;
   const bw = st.karta ? Math.min(st.w, Math.ceil(Math.max(k.x, mx) + ut)) - ox : st.w, bh = st.karta ? Math.min(st.h, Math.ceil(Math.max(k.y, my) + ut)) - oy : st.h;
-  const W = Math.ceil(bw / RUT), H = Math.ceil(bh / RUT), cell = (x: number, y: number) => clamp(Math.floor((y - oy) / RUT), 0, H - 1) * W + clamp(Math.floor((x - ox) / RUT), 0, W - 1);
+  const RUT = rutAv(st), W = Math.ceil(bw / RUT), H = Math.ceil(bh / RUT), cell = (x: number, y: number) => clamp(Math.floor((y - oy) / RUT), 0, H - 1) * W + clamp(Math.floor((x - ox) / RUT), 0, W - 1);
   const mitt = (c: number): [number, number] => [ox + (c % W + 0.5) * RUT, oy + (Math.floor(c / W) + 0.5) * RUT];
   const fran = cell(k.x, k.y), till = cell(mx, my);
   // (rutornas väggar en gång för båda varven, och utan nya listor för varje ruta: vägen kostade mest i striden, steg 10.2.101)
@@ -805,7 +810,7 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
 // hållen på en gång, så att den som är instängd märks så fort den mindre ytan är genomsökt (steg 16.3.477)
 export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: number }) {
   if (sikt(st, a.x, a.y, b.x, b.y)) return true;
-  const W = Math.ceil(st.w / RUT), H = Math.ceil(st.h / RUT), cell = (p: { x: number; y: number }) => clamp(Math.floor(p.y / RUT), 0, H - 1) * W + clamp(Math.floor(p.x / RUT), 0, W - 1);
+  const RUT = rutAv(st), W = Math.ceil(st.w / RUT), H = Math.ceil(st.h / RUT), cell = (p: { x: number; y: number }) => clamp(Math.floor(p.y / RUT), 0, H - 1) * W + clamp(Math.floor(p.x / RUT), 0, W - 1);
   const c0 = cell(a), c1 = cell(b);
   if (c0 === c1) return true;
   const sedd = new Int8Array(W * H), kant = [[c0], [c1]], i = [0, 0];
@@ -934,7 +939,9 @@ function flySteg(st: Strid, k: Kampe, lang: number) {
 // motståndare står kvar inom räckhåll
 function isar(st: Strid, k: Kampe, m: Kampe | undefined, dt: number) {
   const andra = st.kampar.filter(o => o !== k && iStrid(o) && !o.ligger);
-  const minst = (o: Kampe) => o.sida === k.sida ? STRID.van : Math.min(STRID.kropp, VAP[k.vapen].rack * 0.9, VAP[o.vapen].rack * 0.9);
+  // (den som är på väg fram och är närmare målet får gå tätt förbi sin vän, som i fri: annars kliver hen isär och går fram igen, av och an, steg 16.3.477)
+  const vag = !!m && dist(k, m) > VAP[k.vapen].rack;
+  const minst = (o: Kampe) => o.sida === k.sida ? (vag && dist(o, m!) > dist(k, m!) ? STRID.kropp : STRID.van) : Math.min(STRID.kropp, VAP[k.vapen].rack * 0.9, VAP[o.vapen].rack * 0.9);
   const luft = (x: number, y: number) => { let l = Infinity; for (const o of andra) l = Math.min(l, Math.hypot(o.x - x, o.y - y) - minst(o)); return l; };
   const nu = luft(k.x, k.y);
   if (nu >= -STRID.isarSlack) return;
