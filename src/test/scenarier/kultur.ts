@@ -2305,8 +2305,8 @@ SCENARIER.bok = {
     const doden = (c: SIM.State, id: number) => {
       const n = c.hist?.kronika.length ?? 0, f = c.stat?.tekForlorad ?? 0;
       SIM.die(c, SIM.byId(c, id)!, 'alderdom'); runstenTimme(c);
-      const rader = (c.hist?.kronika ?? []).slice(n).map(k => String(k[1]));
-      return { dog: rader.some(r => /dog konst/.test(r)), kvar: rader.some(r => r.includes('konsten står kvar')), forlorade: (c.stat?.tekForlorad ?? 0) - f };
+      const rader = (c.hist?.kronika ?? []).slice(n).map(k => k[2]);
+      return { dog: rader.includes('k_konstDog'), kvar: rader.includes('k_konstIBok'), forlorade: (c.stat?.tekForlorad ?? 0) - f };
     };
     const medBok = SIM.cloneState(s), utanBok = SIM.cloneState(s);
     utanBok.ting = tingOf(utanBok).filter(t => t.k !== 'bok');
