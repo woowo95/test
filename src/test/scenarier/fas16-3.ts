@@ -1334,7 +1334,7 @@ SCENARIER.forbvagt = {
     const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); // lagret har plats för veden mellan bufferten och lyxmålet (lyxtaket, steg 16.3.90)
     for (const i of [...SIM.buskHinder(s).keys()]) SIM.slyRojt(s, i % SIM.W, Math.floor(i / SIM.W)); // inga buskar i det större lagret: dem röjer byn före allt på Förbättra (steg 16.3.202)
     setFood(s, 400);
-    for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
+    for (const k of ['sten', 'flinta', 'mossa', 'lera']) SIM.setAmount(s, k, 40);
     SIM.setAmount(s, 'torrgras', Math.ceil(SIM.materialTak(s, 'torrgras'))); // höet har nått taket, och grenarna (som också brinner) sin buffert
     SIM.setAmount(s, 'grenar', Math.ceil(SIM.materialBuffert(s, 'grenar')));
     for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); // projekten har det de behöver

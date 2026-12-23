@@ -118,7 +118,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 - krukbranning: röd i 3 av 9 följder på r163-eld och 7 av 9 efter. Krukan bränns som den ska när ägaren bär den till elden, men hen hinner mer sällan: sömnen (16.1.140) tar ungefär 10 % av dygnet och det egna fältet 6–9 %.
 - frotur: ett fel i spelet. Vild rova, vild lök och mara växer bara i högt gräs (`FYND`), men den som kliver på rutan trampar genast ner det till kort gräs (`trampHog` i vag.ts). Av 4 830 rika rutor med vild rova och 4 499 med vild lök i sex byar är 0 rika efter ett enda steg, så rovfrön och vild lök går inte att plocka. Provet är rött när det är rovfrön som fattas. Behöver ett steg.
 - tradplats: grön i 5 av 6 nya följder (i en byggs ingen kolmila). Slumpkänslig som förut.
-- krukstorlek: grön i den vanliga och 4 av 5 nya följder (i en krossas saften inte alls). Orsaken är inte utredd.
+- krukstorlek: grön i den vanliga och 4 av 6 nya följder (i två krossas saften inte alls i ett av lägena). Orsaken är inte utredd.
+- forbvagt: grön i den vanliga följden. I 9 av 12 nya är raden om lite sopor mot ved strax över bufferten röd: veden väger ibland mer (40 av 40) och ibland mindre (0 av 40) än soporna, och grenar till förrådet och brottningen väljs före båda. De andra raderna är gröna i alla tolv.
 - turmal: provets läsning är rättad på varld (50064a46) och kommer med nästa ihopslagning.
 - stridenstrid är rött sedan r163-motor (574c58ee), lika rött där (3 omstarter i 48 prov): rättas i 16.3.481.
 - stentur: ett förslag till ändrat prov väntar på Björns svar och ligger i `granskning/stentur.patch` (inte tillämpat; `git apply granskning/stentur.patch`).
