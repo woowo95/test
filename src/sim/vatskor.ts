@@ -5,7 +5,7 @@
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
 import { tingOf, Ting, ingenHar } from './agande';
 import { BYN } from './egendom';
-import { krukaAv, vatskaVidEld } from './kruka';
+import { krukBrannKrok, krukaAv, vatskaVidEld } from './kruka';
 import { DAY, HOUR, KrukBehov, MIN, Person, State } from './typer';
 import { balans } from './balans';
 import { ALDER, KROPP, ageOf, count, forstaGang, living, log } from './folk';
@@ -287,37 +287,43 @@ export interface KarArbete { k: string; n: number; v?: VatskaId }
 export const KARARBETEN: Record<string, (s: State) => KarArbete[]> = {
   sno: s => { const n = ledigFor(s, 'sno') ? 0 : living(s).filter(p => !p.gast && villSmalta(s, p)).length; return n ? [{ k: slagFor('sno'), n, v: 'sno' }] : []; },
 };
-// krukorna som fattas till de arbetena, per slag. En kruka som är formad men torkar eller bränns är på väg: varje sådan täcker ett
-// arbete som den passar, och det som passar i minst antal slag får sin först
-function krukFattas(s: State) {
+// krukorna som arbetena väntar på, per slag: hur många som fattas, eller 0 när nog många är på väg. En kruka som är formad men torkar
+// eller bränns är på väg: varje sådan täcker ett arbete som den passar, och det som passar i minst antal slag får sin först
+function krukVantas(s: State) {
   const pa: Record<string, number> = {}, fattas: Record<string, number> = {}, passar = (a: KarArbete) => a.v ? VATSKOR[a.v].i as string[] : [a.k];
   for (const t of tingOf(s)) if (krukaAv(t.k) && t.ler !== undefined) pa[t.k] = (pa[t.k] ?? 0) + 1;
   for (const a of Object.values(KARARBETEN).flatMap(f => f(s)).filter(a => krukaAv(a.k)).sort((a, b) => passar(a).length - passar(b).length)) {
     let kvar = a.n;
-    for (const q of [a.k, ...passar(a)]) { const d = Math.min(kvar, pa[q] ?? 0); if (d > 0) { pa[q] -= d; kvar -= d; } }
+    for (const q of [a.k, ...passar(a)]) { const d = Math.min(kvar, pa[q] ?? 0); if (d > 0) { pa[q] -= d; kvar -= d; fattas[q] ??= 0; } }
     if (kvar > 0) fattas[a.k] = (fattas[a.k] ?? 0) + kvar;
   }
   return fattas;
 }
-const krukorAv = (s: State, k?: string) => tingOf(s).reduce((n, t) => n + (k ? t.k === k ? 1 : 0 : krukaAv(t.k) ? 1 : 0), 0);
+const krukorAv = (s: State, k: string, klara = false) => tingOf(s).reduce((n, t) => n + (t.k === k && !(klara && t.ler !== undefined) ? 1 : 0), 0);
 // byn minns behovet när ett arbete inte hittar någon ledig kruka, som facklorna (facklaSaknas i ljus.ts): så många krukor som byn då
-// behövde, de den har (eller vill ha i alla fall, krukGrund) och de som fattas, och så många av varje slag som fattas. Är nog många
-// på väg fattas ingen, och inget nytt behov uppstår. Räknas en gång i timmen (TAKTER) och när någon som är törstig inte har någon
-// kruka att smälta snö i (drickVal i torst.ts)
+// behövde, de den har (eller vill ha i alla fall, krukGrund) och de som fattas, och så många av varje slag. Är nog många på väg fattas
+// ingen: behovet är då det det var, inte större för att krukorna blivit fler, och byn minns det tills arbetet fått sin kruka. Räknas
+// en gång i timmen (TAKTER) och när någon som är törstig inte har någon kruka att smälta snö i (drickVal i torst.ts)
 export function krukSaknas(s: State) {
-  if (s.krukBehov?.some(b => b[0] === s.now)) return; // räknat i samma ögonblick
-  const fattas = krukFattas(s), slag = Object.keys(fattas), n = slag.reduce((a, k) => a + fattas[k], 0);
-  if (n <= 0) return;
-  const antal = Math.max(krukorAv(s), krukGrund(s)) + n, nya = slag.map((k): KrukBehov => [s.now, antal, k, krukorAv(s, k) + fattas[k]]);
-  // det som är äldre än ett dygn, eller där ett nytt behov av samma slag är minst lika stort, tas bort
-  s.krukBehov = [...(s.krukBehov ?? []).filter(b => b[0] > s.now - DAY && !nya.some(q => q[2] === b[2] && q[1] >= b[1] && q[3] >= b[3])), ...nya];
-  count(s, 'krukaSaknad', n);
+  const gamla = s.krukBehov ?? [];
+  if (gamla.some(b => b[0] === s.now)) return; // räknat i samma ögonblick
+  const fattas = krukVantas(s), slag = Object.keys(fattas), n = slag.reduce((a, k) => a + fattas[k], 0);
+  if (!slag.length) return;
+  const antal = n && Math.max(tingOf(s).filter(t => krukaAv(t.k)).length, krukGrund(s)) + n;
+  const nya = slag.map((k): KrukBehov => [s.now, fattas[k] ? antal : gamla.filter(b => b[2] === k).pop()?.[1] ?? 0, k, krukorAv(s, k) + fattas[k]]);
+  // det som är äldre än ett dygn, eller där det nya behovet av samma slag är minst lika stort, tas bort
+  s.krukBehov = [...gamla.filter(b => b[0] > s.now - DAY && !nya.some(q => q[2] === b[2] && q[1] >= b[1] && q[3] >= b[3])), ...nya];
+  if (n) count(s, 'krukaSaknad', n);
 }
+// hur stor del av krukorna av slaget k byn saknar av dem arbetena behövde det senaste dygnet: utan dem som torkar och bränns (klara),
+// för den som bränner en, eller med dem (n: antalet)
+const slagBrist = (s: State, k: string, klara: boolean) => { let n = 0; for (const b of s.krukBehov ?? []) if (b[2] === k && b[0] > s.now - DAY) n = Math.max(n, b[3]); const d = n - krukorAv(s, k, klara); return d > 0 ? { n: d, del: d / n } : { n: 0, del: 0 }; };
+krukBrannKrok.brist = (s, k) => slagBrist(s, k, true).del;
 // slaget byn saknar (SLAGVILL i redskap.ts): det som byn har längst kvar till det antal arbetena behövde det senaste dygnet, också med
 // krukorna som torkar och bränns, och annars det som vätskorna byn vill ha i förrådet har för få av
 export function krukSlag(s: State) {
   const brist: Record<string, number> = {};
-  for (const [t, , k, n] of s.krukBehov ?? []) if (t > s.now - DAY) { const d = n - krukorAv(s, k); if (d > (brist[k] ?? 0)) brist[k] = d; }
+  for (const [, , k] of s.krukBehov ?? []) { const d = slagBrist(s, k, false).n; if (d > 0) brist[k] = d; }
   return flestAv(brist) ?? vatskeSlag(s);
 }
 // ---------- osten (steg 12.4.7) ----------
