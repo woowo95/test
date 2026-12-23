@@ -241,9 +241,9 @@ torstDryck.snoIn = (s, p, id) => {
     fyllVatska(s, 'sno', karRymmer(t), t);
     if (forstaGang(s, 'snoKruka')) log(s, `${p.name} fyllde en lerkruka med snö för att smälta den vid elden.`, 'world', [p.id]);
   }
-  return t?.inne && (smalter(t) || t.inne.v === 'vatten') ? t.id : undefined;
+  return t?.inne && (smalter(t) || t.inne.v === VATSKOR.sno.vidEld.blir) ? t.id : undefined;
 };
-torstDryck.snoDrick = (s, id) => { const t = tingOf(s).find(q => q.id === id); if (t?.inne?.v !== 'vatten' || !ingenHar(t)) return false; t.inne.n -= 1; if (t.inne.n <= 0) t.inne = undefined; return true; };
+torstDryck.snoDrick = (s, id) => { const t = tingOf(s).find(q => q.id === id); if (t?.inne?.v !== VATSKOR.sno.vidEld.blir || !ingenHar(t)) return false; t.inne.n -= 1; if (t.inne.n <= 0) t.inne = undefined; return true; };
 // det i krukan t har smält: den har stått så länge det tar vid en eld som brinner
 function snoSmalt(s: State, t: Ting) {
   const d = smalter(t);
