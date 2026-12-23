@@ -339,7 +339,7 @@ fangelseKrok.ata = (s, q, k) => ataPortion(s, q, k);
 fangelseKrok.golv = (s, p) => toaBesok(s, p); // fången utan kruka går på golvet (steg 16.1.155)
 fangelseKrok.tomStalle = krukaTomStalle;
 fangKrokForrad.krukor = fangKrukorSaknas;
-SLAGVILL.lerkruka = s => fangKrukaSlag(s) ?? krukSlag(s); // fängelset saknar en stor kruka (steg 16.1.155), eller det slag arbetena väntar på (steg 16.3.209)
+SLAGVILL.lerkruka = s => fangKrukaSlag(s) ?? krukSlag(s); // fängelset saknar en stor kruka (steg 16.1.155), eller det slag arbetena väntar på och vätskorna behöver (steg 16.3.209)
 fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // tiden inne (steg 11.12.4)
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
 for (const a of UTBROTT_ACTS) if (ACTS[a].foljer) START[a] = utbrottFramme; // framme hos den hen slår: slaget landar (humor.ts, steg 16.3.186)

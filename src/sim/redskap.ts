@@ -301,12 +301,11 @@ export const SLAGVILL: Record<string, (s: State) => string | undefined> = {};
 // det (receptTill), och inget annat slag, som inte hjälper, görs i stället (steg 16.3.209)
 const slagNu = (s: State, p: Person, g: string) => { const v = SLAGVILL[g]?.(s), tek = v && SAKER[v]!.skaffa!.tek; return v && (!tek || knows(p, tek)) ? [v] : GORS[g]; };
 // det slag i gruppen g som p gör: det hen redan har påbörjat, annars det bästa hen kan göra (ett plagg: det material hen
-// väljer, materialVal), annars det enklaste
+// väljer, materialVal), annars det enklaste, bland slagen som behövs nu (slagNu)
 export const kindFor = (s: State, p: Person, g: string) => {
-  const ks = GORS[g], halv = halvOf(s, p, ks)?.halv!.gor;
+  const halv = halvOf(s, p, GORS[g])?.halv!.gor;
   if (halv) return halv;
-  const vill = SLAGVILL[g]?.(s);
-  if (vill && canMake(s, p, vill)) return vill;
+  const ks = slagNu(s, p, g);
   if (g === LJUSGRUPP) return ljusVal(ks.filter(k => canMake(s, p, k))) ?? ks.find(k => k === 'talgljus') ?? ks[ks.length - 1];
   if (!(g in PLAGG)) return ks.find(k => canMake(s, p, k)) ?? ks[ks.length - 1];
   const kan = ks.filter(k => canMake(s, p, k));
