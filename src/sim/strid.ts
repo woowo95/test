@@ -270,7 +270,7 @@ export const VAPEN = {
   vargbett: { skarpa: 0.4, namn: 'Vargens käftar', skada: 0.28, takt: 1.4, rack: 0.9, slag: 'bett', ord: 'biter', tecken: '🐺' }, // vargen biter hårt (steg 3.7.1)
   betar: { skarpa: 0.5, namn: 'Vildsvinets betar', skada: 0.3, takt: 1.3, rack: 0.9, slag: 'stick', ord: 'river upp', tecken: '🦷' }, // vildsvinet (steg 10.10.4)
   bjornram: { skarpa: 0.5, namn: 'Björnens ramar', skada: 0.4, takt: 1.6, rack: 1.1, slag: 'riv', ord: 'river', tecken: '🐾' }, // björnen river med klorna och slår hårt (steg 6.6.5) ...
-  bjornkaftar: { skarpa: 0.5, namn: 'Björnens käftar', skada: 0.4, takt: 1.6, rack: 1.1, slag: 'bett', ord: 'biter', tecken: '🦷' }, // ... och biter ibland (steg 9.5.13); hur ofta står i KAMPAR (steg 16.3.370)
+  bjornkaftar: { skarpa: 0.4, namn: 'Björnens käftar', skada: 0.4, takt: 1.6, rack: 1.1, slag: 'bett', ord: 'biter', tecken: '🦷' }, // ... och biter ibland (steg 9.5.13), lika hårt men med käftar som hugger av mindre lätt, som vargens (steg 9.5.22); hur ofta står i KAMPAR (steg 16.3.370)
 } satisfies Record<string, VapenDef>;
 export type Vapen = keyof typeof VAPEN;
 const VAP: Record<string, VapenDef> = VAPEN;

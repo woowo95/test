@@ -6773,6 +6773,7 @@ SCENARIER.djurattack = {
       [`såret är alltid det vapnets som träffade (${b.fel} och ${p.fel} fel)`, b.fel === 0 && p.fel === 0],
       [`loggen nämner vapnet: river med ramarna och biter med käftarna`, har(/river Ask .*med björnens ramar.*klösmärken/) && har(/biter Ask .*med björnens käftar.*bett/) && !har(/river .*käftar|biter .*ramar/)],
       [`bettet skadar lika mycket som ramarna`, SIM.VAPEN.bjornkaftar.skada === SIM.VAPEN.bjornram.skada],
+      [`men käftarna hugger av en del mindre lätt än ramarna (skärpan ${SIM.VAPEN.bjornkaftar.skarpa} mot ${SIM.VAPEN.bjornram.skarpa}), som vargens käftar (${SIM.VAPEN.vargbett.skarpa})`, SIM.VAPEN.bjornkaftar.skarpa < SIM.VAPEN.bjornram.skarpa && SIM.VAPEN.bjornkaftar.skarpa === SIM.VAPEN.vargbett.skarpa],
       [`det påhittade djuret använder båda vapnen i sin rad: käftarna, som räcker kortare, ${pr(p.del('vargbett'))} (raden säger 25 %) och klorna ${pr(p.del('bjornram'))} av ${p.n} slag`, p.n > 200 && Math.abs(p.del('vargbett') - 0.25) < 0.07 && p.del('bjornram') + p.del('vargbett') > 0.999],
       [`i byn får de som slåss med björnen klösmärken (${iByn.klos}) och bett (${iByn.bett}), och loggen säger vilket (${rader} rader)`, iByn.klos > 0 && iByn.bett > 0 && rader > 0],
     ];

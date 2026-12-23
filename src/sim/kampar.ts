@@ -53,7 +53,6 @@ export const KAMPAR = {
 export type KampeSortId = keyof typeof KAMPAR;
 // raden för en sort; den som inte säger något är en människa
 export const kampeSort = (sort?: string): KampeSort => (KAMPAR as Record<string, KampeSort>)[sort ?? 'manniska'] ?? manniska;
-// det artens värden var i djurregistret förut (DJUR.strid): raden med kroppens tal utlagda och det vanliga vapnet
 // vapnet ett djur slår med härnäst, efter andelarna i raden; x = ett slumptal 0–1 (steg 16.3.370)
 export function naturligtVapen(d: KampeSort, x: number): Vapen {
   const v = Object.entries(d.vapen) as [Vapen, number][];
@@ -61,6 +60,7 @@ export function naturligtVapen(d: KampeSort, x: number): Vapen {
   for (const [k, n] of v) if ((kvar -= n) < 0) return k;
   return v[v.length - 1][0];
 }
+// det artens värden var i djurregistret förut (DJUR.strid): raden med kroppens tal utlagda och det vanliga vapnet
 export interface DjurStrid { namn: string; art: string; alder: number; styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number; fart: number; vapen: Vapen }
 export const djurStrid = (sort: string): DjurStrid => { const d = kampeSort(sort); return { namn: d.namn, art: d.art, alder: d.alder ?? 0, ...d.kropp!, fart: d.fart, vapen: Object.keys(d.vapen)[0] as Vapen }; };
 // djuren i registret (allt utom människan)
