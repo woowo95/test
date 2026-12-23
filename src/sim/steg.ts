@@ -146,7 +146,7 @@ import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudH
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
 import { LARM, handelse, larma } from './rykten';
-import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, farorPaVagen, vardFramme, vardKlar, vardMal, vardMedan } from './halsa';
+import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, vardKlar, vardMal, vardTid } from './halsa';
 import { bordPlats, iBorda, fullBorda, rymsTurMer, kladVarme, klaAvKlar, klaPaKlar, rustaKlar, ersattRedskap, ryms, slitRygg, stepKlader } from './utrustning';
 import { dragdjurBredvid, fartI, fordonI, rymsI } from './fordon';
 import { KLADER, NAKEN_PLATS, PLAGG, kladAv } from './klader';
@@ -318,7 +318,7 @@ Object.assign(START, {
   uppsatt: () => UPPSATT.min * MIN, // en uppsatt fackla (ljus.ts)
   dorr: (_s, _p, t) => (dorrDef(t.tool)?.min ?? 0) * MIN, // en dörr i en öppning (bygg.ts)
   tillbehor: (_s, _p, t) => (tillbehorDef(t.tool ?? '')?.min ?? 0) * MIN, // ett tillbehör till en möbel (stationer.ts)
-  varda: vardFramme, // vården, eller väntan på avstånd tills faran är borta (halsa.ts)
+  varda: (s, p, t) => vardTid(s, p, t) * MIN, // vården (halsa.ts)
   vatten: (s, p, t) => { const hm = halMin(s, p, t.tx, t.ty), tid = TORST.fyllSek * SEC + hm * MIN; halVakt.lyss?.(t, hm); halGjort(s, p, t.tx, t.ty); return tid; }, // kärlet fylls (torst.ts), med hålet i isen (is.ts)
   falla: (s, _p, t) => { const i = tileOf(t.tx, t.ty); return Math.max(0, fallTid(s, i) / redskapTal('falla', t.tool).fart - (s.halvfallt?.[i] ?? 0)); }, // järnyxan fäller fortare (steg 12.2.6)
 } satisfies Partial<Record<Act, (s: State, p: Person, t: Task) => number | undefined>>);
@@ -344,7 +344,6 @@ fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // t
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
 for (const a of UTBROTT_ACTS) if (ACTS[a].foljer) START[a] = utbrottFramme; // framme hos den hen slår: slaget landar (humor.ts, steg 16.3.186)
 MEDAN.iselen = iselenSteg; // barnet i bärselen (steg 13.2.3)
-MEDAN.varda = vardMedan; // kommer en fara nära den skadade väntar hen på avstånd (halsa.ts)
 MEDAN.buren = burenSteg; // den som bärs hem väntar så länge någon bär hen
 // att dricka (torst.ts): en gång när man kommit fram, och törsten hålls släckt så länge man dricker
 for (const act of DRICKA_ACTS) MEDAN[act] = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; drick(s, p, t); } else p.torst = 1; };
@@ -1102,10 +1101,9 @@ const sida = (p: Person, f: number) => (((p.id * 37) % 7) - 3) * f / 3;
 const vagar = new WeakMap<State, { key: string; m: Map<number, number[] | null> }>();
 // vägarna som räknats under de fyra timmarna följer med till arbetaren, så att den går samma väg som sidan hade gått (steg 12.1.248)
 TIMMINNEN.vagar = { ut: s => { const c = vagar.get(s); return c && { key: c.key, m: [...c.m] }; }, in: (s, v) => { const o = v as { key: string; m: [number, number[] | null][] }; vagar.set(s, { key: o.key, m: new Map(o.m) }); } };
-function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: number, x1: number, y1: number, runt?: Uint8Array) {
+function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: number, x1: number, y1: number) {
   // under en brand ändras vägarna med elden (steg 9.2.136): de räknas om varje gång, och den som är instängd går ut genom elden
   const is = isKost(s); // över sjöns is när den ligger (steg 12.1.209)
-  if (runt) { stationRutor(s); const v = findPath(g, x0, y0, x1, y1, false, is, runt); if (v) return v; } // runt faran hen vet om (steg 16.3.485): farorna flyttar sig, så vägen sparas inte
   if (g.brand) { stationRutor(s); return findPath(g, x0, y0, x1, y1, false, is) ?? findPath(g, x0, y0, x1, y1, true, is); } // stänger elden in en, går man ut genom den
   const key = `${Math.floor(s.now / (4 * HOUR))},${s.byggV ?? 0},${isNiva(s)}`;
   let c = vagar.get(s);
@@ -1142,11 +1140,11 @@ export function walk(s: State, p: Person, tk: Task, left: number) { // exportera
   const bv = (s.byggV ?? 0) * 8 + isNiva(s); // och isen: när den lägger sig, byter nivå eller går upp söks vägen om (steg 12.1.209)
   let nk = vagNycklar.get(tk);
   if (!nk || nk.x !== tk.tx || nk.y !== tk.ty || nk.v !== bv) vagNycklar.set(tk, nk = { x: tk.tx, y: tk.ty, v: bv, key: `${tk.tx.toFixed(2)},${tk.ty.toFixed(2)},${bv}` }); // en ny vägg kan stänga vägen
-  const fara = farorPaVagen(s, p), key = fara ? `${nk.key}|${fara.nyckel}` : nk.key; // vägen går runt faran hen väntat på avstånd från, och söks om när den flyttar sig (steg 16.3.485)
+  const key = nk.key;
   if (tk.pk !== key) {
     tk.pk = key;
     const m = malFor(s, p, tk); tk.mx = m.x; tk.my = m.y;
-    const v = pathFor(s, g, p.x, p.y, m.x, m.y, fara?.rutor()), f = eldPlats(s);
+    const v = pathFor(s, g, p.x, p.y, m.x, m.y), f = eldPlats(s);
     // målet går inte att nå (en ö, ett förråd bakom en översvämning): man lägger ner det man bär och väljer något annat. Bara
     // den som själv är avskuren från lägret går rakt över. Den som bär en skadad eller vatten till någon går inte ifrån det
     const bara = tk.phase === 'back' && !LAMNA[tk.act];
