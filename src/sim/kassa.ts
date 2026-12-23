@@ -231,8 +231,7 @@ export const anstVilja = (s: State, p: Person, id: number) => { const f = foreta
 export function betjanar(s: State, p: Person, f: Foretag): number {
   if (p.gast || ageOf(p, s.now) < ALDER.vuxen) return 0;
   if (foretagare(s, f.ag) === p) return 1;
-  if (tjanstNu(p)?.f === f.id) return 1; // i valet lägger raden lönen till (anstVilja)
-  const a = anstVilja(s, p, f.id);
+  const a = Math.min(1, anstVilja(s, p, f.id)); // den anställda som ägaren: lönen läggs till i valet, som för alla arbetena i företaget (vinnare i val.ts)
   return a || (f.ag > 0 && familjOf(s, f.ag).includes(p) ? KASSA.familj : 0);
 }
 // den anställda (steg 14.1.7): lönen läggs till, som i omtanken om byn och i vården (lonVarde, steg 16.3.239)
