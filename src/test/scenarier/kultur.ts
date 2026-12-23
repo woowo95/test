@@ -3922,19 +3922,20 @@ SCENARIER.paminnelse = {
       return (s.stat?.rykte_berattat ?? 0) - n0;
     };
     const m = ny(D, 0.75, 0.5, [b('sla', 4)]), sagt = samtal(m, ny(D, 0.75, 1, [b('drap', 3)]));
-    const mC = m.c, mBev = m.bev!.map(y => y.h), mAntal = w.intryck!.length;
+    const mC = m.c, mBev = m.bev!.map(y => y.h), mAntal = w.intryck!.filter(y => y.om === D).length; // hen får också ett intryck av a, som pratar illa
     const svag = ny(D, 0.5, 0.5, [b('sla', 4)]); samtal(svag, ny(D, 0.5, 1, [b('drap', 3)]));
-    // den som påmints minns längre än den som ingen pratat med
+    // den som påmints minns längre än den som ingen pratat med, också när berättaren inte vet mer än hen
     const dygn = (prata: boolean) => {
       const e = ny(D, 0.75, 0.5, [b('sla', 4)]);
-      if (prata) samtal(e, ny(D, 0.75, 1, [b('drap', 3)])); else { rensa(); w.intryck = [e]; }
+      if (prata) samtal(e, ny(D, 0.75, 1, [b('sla', 4)])); else { rensa(); w.intryck = [e]; }
       const nu = s.now; let n = 0;
       for (; n < 2000 && w.intryck?.includes(e); n++) { s.now += SIM.DAY; SIM.glomRykten(s, 24); }
       s.now = nu; return n;
     };
     const langeMed = dygn(true), langeUtan = dygn(false);
     // den som inte mindes får berättelsen i andra hand, men ingen påminnelse
-    samtal(undefined, ny(D, 0.75, 1, [b('drap', 3)])); const nyC = w.intryck![0]?.c ?? 0, nyPamind = w.paminnd?.[D] !== undefined, vantat = SIM.troPa(s, w, a) * SIM.RYKTE.led;
+    rensa(); const tror = SIM.troPa(s, w, a);
+    samtal(undefined, ny(D, 0.75, 1, [b('drap', 3)])); const nyC = SIM.intryckOm(w, D)?.c ?? 0, nyPamind = w.paminnd?.[D] !== undefined, vantat = tror * SIM.RYKTE.led;
     // om en levande påminner samtalet inte
     const lev = ny(x.id, 0.75, 0.5, [b('sla', 4)]); samtal(lev, ny(x.id, 0.75, 1, [b('drap', 3)]));
     // en påhittad händelse som w själv ska ha varit med om kommer inte tillbaka
