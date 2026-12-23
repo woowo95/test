@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383 och 16.3.384, 16.3.385).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383, 16.3.384 och 16.3.385).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7003,9 +7003,9 @@ SCENARIER.taktrader = {
     const varg = (namn: string[]) => {
       const s = SIM.createState(1, START), f: SIM.Vargflock = { id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: 1, y: 1, mx: 1, my: 1, gar: s.now + 48 * HOUR, hunger: 0, gor: 'stryker' };
       s.now = Math.ceil(s.now / (2 * HOUR)) * 2 * HOUR; s.vargar = [f];
-      let h = 0, h0: number | undefined; // timmarna är så få att hungern inte når kaninHunger: inget byte tas
-      const n = rakna(s, namn, 6, BEAT, () => { const vaxt = f.hunger !== h; h = f.hunger; h0 ??= h; return vaxt; });
-      return { n, vaxt: h - h0! };
+      let h = 0; // timmarna är så få att hungern inte når kaninHunger: inget byte tas
+      const n = rakna(s, namn, 6, SIM.KLOCKA.slag, () => { const vaxt = f.hunger !== h; h = f.hunger; return vaxt; });
+      return { n, vaxt: h };
     };
     // jägare med spjut och en björn som är här i fyra ljusa timmar, där jägarna kan nå den varje halvtimme; varje jakt som kallas nollställs
     const bjorn = (namn: string[]) => {
@@ -7020,7 +7020,7 @@ SCENARIER.taktrader = {
       s.bjornMott = { ar: SIM.yearNo(s, s.now), ids: living(s).map(q => q.id) }; // ingen möter björnen på nytt
       const ny = () => { for (const q of living(s)) q.task = undefined; s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: v[0]!.id }; };
       ny();
-      return rakna(s, namn, 4, BEAT, () => { const kallad = !!s.bjornJakt?.jagare; ny(); return kallad; });
+      return rakna(s, namn, 4, SIM.KLOCKA.slag, () => { const kallad = !!s.bjornJakt?.jagare; ny(); return kallad; });
     };
     const vanhelgat = (namn: string[]) => {
       const { s, tr } = medTro();
@@ -7046,7 +7046,7 @@ SCENARIER.taktrader = {
     return [
       ['vargarnas timme, björnjakten och vanhelgandet har egna rader i TAKTER med perioden en timme, en timme och ett dygn', finns],
       [`vargarnas hunger växer ${v[0]!.n} gånger på sex timmar, ${v[1]!.n} med en halv timme på raden och ${v[2]!.n} med två`, v[0]!.n === 6 && v[1]!.n === 12 && v[2]!.n === 3],
-      [`och lika mycket vilken period raden än har (${v.map(x => x.vaxt.toFixed(3)).join(', ')})`, v.every(x => Math.abs(x.vaxt - 6 * SIM.VARG.hungerTim) < 1e-3)],
+      [`och lika mycket vilken period raden än har (${v.map(x => x.vaxt.toFixed(3)).join(', ')})`, v.every(x => Math.abs(x.vaxt - 6 * SIM.VARG.hungerTim) < 1e-9)],
       [`beslutet om björnjakten tas ${b[0]} gånger på fyra timmar, ${b[1]} med en halv timme på raden och ${b[2]} med två`, b[0] === 4 && b[1] === 8 && b[2] === 2],
       [`vanhelgandet räknas ${h[0]} gånger på åtta dygn (åtta år i spelet), ${h[1]} med ett halvt dygn på raden och ${h[2]} med två`, h[0] === 8 && h[1] === 16 && h[2] === 4],
       [`utan de raderna räknar raderna vargarna, björnen och kultTimme dem inte själva (${utan.join(', ')})`, utan.every(n => n === 0)],
