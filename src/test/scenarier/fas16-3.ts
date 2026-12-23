@@ -7197,15 +7197,15 @@ SCENARIER.spjutskold = {
       const s = SIM.createState(1, START), p = vuxna(s)[0]!;
       s.ting = SIM.tingOf(s).filter(t => t.agare !== p.id && t.hos !== p.id && t.bar !== p.id);
       if (kropp === 'svag') svagKropp(s, p); else p.pot = { ...p.pot, styrka: { stark: 18, vanlig: 10 }[kropp] };
-      SIM.addTool(s, vapen, p); if (skold) SIM.addTool(s, 'skold', p);
+      p.pot.mod = 20; SIM.addTool(s, vapen, p); if (skold) SIM.addTool(s, 'skold', p);
       if (vapen === 'bage') p.ammo = { pilar: { n: 8, ag: { [p.id]: 8 } } };
       return { hander: SIM.handerFor(s, p, vapen), k: SIM.personKampe(s, p, 1, 0, 9, 7) };
     };
-    // fyrtio strider mot en med kniv: loggen, och hur stor del av slagen mot bybon, utom missarna, som hen tog emot med skölden eller vapnet
+    // fyrtio strider mot en lika stark med kniv (så att också den svaga vågar slåss): loggen, och hur stor del av slagen mot bybon, utom missarna, som hen tog emot med skölden eller vapnet
     const prova = (vapen: string, kropp: 'stark' | 'vanlig' | 'svag') => {
       const strider = (skold: boolean, anda = false) => { // anda = skölden sätts på kämpen ändå, så att det syns att den hade gjort skillnad
         const { hander, k } = bybo(vapen, kropp, skold); if (anda) k.skold = true;
-        const mot: SIM.Uppstallning['kampar'][number] = { id: 2, namn: 'Mot', sida: 1, st: { styrka: 10, uthallighet: 10, mod: 20, smidighet: 10, skicklighet: 10 }, vapen: 'kniv', klader: [], fart: 1, x: 11, y: 7 };
+        const mot: SIM.Uppstallning['kampar'][number] = { id: 2, namn: 'Mot', sida: 1, st: { ...k.st, sikte: undefined }, vapen: 'kniv', klader: [], fart: 1, x: 11, y: 7 };
         const loggar = Array.from({ length: 40 }, (_, i) => SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [k, mot] }, i * 7919 + 5)).logg);
         const tog = loggar.flat().filter(r => r.a === 1 && r.h === 'parera').length, traff = loggar.flat().filter(r => r.a === 2 && r.h === 'traff').length;
         return { hander, k, text: JSON.stringify(loggar), del: tog / Math.max(1, tog + traff) };
