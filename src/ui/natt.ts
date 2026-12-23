@@ -15,8 +15,8 @@
 // en stam är eldens ljus svagare
 import * as PIXI from 'pixi.js';
 import { MAX_ELDAR } from './ljusvy';
-import { FARGER, MORKARE } from '../palett';
-import { MORKER, W } from '../sim';
+import { DJUPNATT, FARGER, MITT_BORJAR, MITT_SLUTAR, MORKARE } from '../palett';
+import { MORKER, W, hourOf, lightLevel } from '../sim';
 import { platt } from './pixel';
 import { SKUGGA, skrivsOm } from './eldskugga';
 
@@ -134,6 +134,12 @@ const skuggSkrivet: { rader?: Uint8Array[] } = {}; // strålarna som står i sku
 // folk: människorna (x och y i världens punkter, cirkelns radie), som var och en har en liten, svag ljuscirkel (steg 9.2.69). Den
 // finns bara i bilden och är ingen ljuskälla i simuleringen
 // skuggor: strålarna för de första eldarna (ui/eldskugga.ts, steg 12.3.2), och ny = om de räknats om sedan förra bilden
+// hur mörk kartan är efter klockan, i steg i paletten (steg 16.3.391): två steg gånger mörkret ur lightLevel (ett steg mitt i
+// skymningen), och ett steg till mitt i natten. Vädret läggs till i drawNight (terrang.ts), högst till DJUPNATT
+export function morkerSteg(t: number) {
+  const h = hourOf(t);
+  return (DJUPNATT - 1) * (1 - lightLevel(t)) + (h >= MITT_BORJAR || h < MITT_SLUTAR ? 1 : 0);
+}
 export function stallNatt(lager: PIXI.Container, varld: PIXI.Container, m: number, eldar: { x: number; y: number; r: number; k: number }[], folk: { x: number; y: number; r: number }[] = [], skuggor?: { rader: Uint8Array[]; ny: boolean }) {
   const nu = performance.now(), mal = Math.round(m);
   if (svep.till < 0) { svep.fran = svep.till = mal; svep.t0 = nu - SVEP_MS; } // första bilden: inget svep

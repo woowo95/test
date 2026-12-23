@@ -74,6 +74,8 @@ const ljushet = (h: string) => LAB[FARGER.indexOf(h)][0];
 (MORKARE as string[][]).push(mork(([L]) => [L * MORK_DJUP, SA * 1.3, SB * 1.3]).map((h, i) =>
   ljushet(h) > ljushet(MORKARE[2][i]) ? MORKARE[2][i] : ljushet(h) < ljushet(DJUP_FORUT[i]) ? DJUP_FORUT[i] : h));
 export const DJUPNATT = 3;
+// mitt i natten, det tredje steget, är mellan de här klockslagen; resten av natten är två steg (steg 16.3.391, morkerSteg i ui/natt.ts)
+export const MITT_BORJAR = 22, MITT_SLUTAR = 4;
 const INDEX = new Map(FARGER.map((h, i) => [h, i]));
 // färgen i mörkret m (0 = dag, 1 = skymning, 2 = natt, 3 = djup natt, och tal emellan) i punkten (x, y): mellan två steg väljer ett
 // rastermönster (Bayer 4 × 4) vilken av dem punkten får, så att övergången blir jämn utan nya färger

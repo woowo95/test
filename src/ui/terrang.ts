@@ -1,12 +1,12 @@
 import * as PIXI from 'pixi.js';
 import { eldSkuggor } from './eldskugga';
-import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, lightLevel, snoPaMarken, leraPaMarken, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats, faltOf, faltRuta, rutorAv, type FaltSteg } from '../sim';
+import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, snoPaMarken, leraPaMarken, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats, faltOf, faltRuta, rutorAv, type FaltSteg } from '../sim';
 import { s, ui } from './lage';
 import { posOf } from './manniskor';
 import { gaster } from './gaster';
 import { TS, app, figurLayer, husLayer, mork, pileLayer, terrainG, world } from './scen';
 import { ritaSkuggor, skuggLangd } from './skugga';
-import { stallNatt } from './natt';
+import { morkerSteg, stallNatt } from './natt';
 import { ljusIVyn } from './ljusvy';
 import { vaderMork } from './vaderbild';
 import { DJUPNATT } from '../palett';
@@ -138,7 +138,7 @@ function kantHash(x: number, y: number) {
   return (h >>> 0) / 4294967296;
 }
 // mörkret och eldens sken
-// (steg 5.1.1.4, 5.1.7.2): paletten ett steg mörkare i skymningen och tre mitt i natten, med raster, och ljuset runt varje eld (ui/natt.ts)
+// (steg 5.1.1.4, 5.1.7.2): paletten ett steg mörkare i skymningen, två på natten och tre mitt i natten (morkerSteg i ui/natt.ts), och ljuset runt varje eld (ui/natt.ts)
 // Molnen och regnet gör skymningen och natten mörkare på samma sätt, en del av ett steg (vaderMork i ui/vaderbild.ts, steg 5.5.1); på dagen inte (steg 10.2.20)
 // skenet och arbetsljuset är samma cirkel (steg 12.1.169): skenet ritas med ljusets räckvidd i simuleringen (eldRackvidd och
 // LJUSKALLOR i sim/ljus.ts), tonar ut mot kanten (natt.ts) och fortsätter svagt MORKER.skenUt av räckvidden utanför den (steg
@@ -151,7 +151,7 @@ const skimmer = (t: number, x: number, y: number) => 1 - FACKEL_FLADDER * (1 + M
 export function drawNight(t: number) {
   // på dagen är kartan ljus överallt (steg 10.2.20): vädret gör bara skymningen och natten mörkare. Förut gjorde en mulen himmel
   // (0,5 steg, avrundat till ett helt) hela kartan till skymning mitt på dagen
-  const klocka = DJUPNATT * (1 - lightLevel(t)), m = klocka > 0 ? klocka + vaderMork(t) : 0, eldar: { x: number; y: number; r: number; k: number }[] = [], facklor: { x: number; y: number }[] = [], lagereldar: { x: number; y: number }[] = [];
+  const klocka = morkerSteg(t), m = klocka > 0 ? klocka + vaderMork(t) : 0, eldar: { x: number; y: number; r: number; k: number }[] = [], facklor: { x: number; y: number }[] = [], lagereldar: { x: number; y: number }[] = [];
   if (m > 0) for (const e of eldarOf(s)) { // varje lägereld lyser (steg 4.5.6.8)
     const I = fireHeat(s, e), r = eldRackvidd(s, e); // samma räckvidd som arbetsljuset (LJUSKALLOR.eld)
     if (!r) continue;

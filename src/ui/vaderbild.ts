@@ -1,9 +1,10 @@
 import * as PIXI from 'pixi.js';
-import { lightLevel, vaderNu } from '../sim';
+import { vaderNu } from '../sim';
 import { BAYER, DJUPNATT, rasterSteg } from '../palett';
 import { s, ui } from './lage';
 import { TS, app, world } from './scen';
 import { sinHash3 } from './pixel';
+import { morkerSteg } from './natt';
 
 // vädret på kartan (steg 2.11.4): molnen gör bilden mörkare, regnet och snön faller, och i åskan blixtrar det ibland.
 // Det ritas ovanpå hela kartan i skärmens punkter (inte världens), så att det ser likadant ut hur långt man än zoomat.
@@ -99,7 +100,7 @@ export function drawVader(ms: number) {
   drawNedslag(ms);
   const v = vaderNu(s, ui.nu), w = app.screen.width, h = app.screen.height;
   // regnet och snön tar sina färger ur samma mörkare steg som kartan (steg 8.1.7), i hela steg
-  const steg = Math.round(Math.min(DJUPNATT, DJUPNATT * (1 - lightLevel(ui.nu)))), ton = (hex: string) => parseInt(rasterSteg(hex, steg, 0, 0).slice(1), 16);
+  const steg = Math.round(Math.min(DJUPNATT, morkerSteg(ui.nu))), ton = (hex: string) => parseInt(rasterSteg(hex, steg, 0, 0).slice(1), 16);
   if (v.nb > 0.01) {
     // regnet och snön faller med vinden (steg 6.4.6): sidled efter vindens riktning, och fortare när den blåser nedåt på skärmen
     const yta = w * h / (1280 * 800), snett = Math.cos(v.rikt) * v.vind * BILD.vindSnett, ner = Math.max(0.5, 1 + Math.sin(v.rikt) * v.vind * BILD.vindNer);

@@ -23,10 +23,10 @@ import { KARNA } from '../../portrattkarna';
 import { stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
-import { FARGER, MORKARE, PALETT } from '../../palett';
+import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
 import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
-import { NATT_FRAG, nattPalett } from '../../ui/natt';
+import { NATT_FRAG, morkerSteg, nattPalett } from '../../ui/natt';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, STOCKHOLM } from './hjalp';
@@ -7318,6 +7318,22 @@ SCENARIER.gastfigur = {
       ui.selected = g?.id; ui.personDel = 'om'; const x = person.html();
       ut.push(['och sidan visar familjen hemma, ingen ur byn hen besöker', slakt.every(n => x.includes(n!)) && !/class="famp/.test(x)]);
     } finally { ui.selected = undefined; gaHem(); }
+    return ut;
+  },
+};
+
+// Steg 16.3.391: kartan är ett steg mörkare i skymningen, två på natten och tre bara mitt i natten
+SCENARIER.nattsteg = {
+  text: 'Natten har två mörka steg och mitt i natten tre (16.3.391): med klar himmel är kartan 0 steg mörkare kl. 12, 1 kl. 19, 2 kl. 21, 3 kl. 01, 2 kl. 05 och 1 kl. 07. Tre steg är det bara mellan kl. 22 och 04, mörkret växer hela kvällen och minskar hela morgonen, och kartan och regnet läser samma mörker',
+  kor: () => {
+    const dag = new Date(START).setHours(0, 0, 0, 0), vid = (h: number) => morkerSteg(new Date(dag).setHours(Math.floor(h), Math.round(h % 1 * 60), 0, 0));
+    const ut: [string, boolean][] = ([[12, 0], [19, 1], [21, 2], [1, 3], [5, 2], [7, 1]] as const).map(([h, m]) => [`kl. ${String(h).padStart(2, '0')} är kartan ${m} steg mörkare (${vid(h)})`, Math.abs(vid(h) - m) < 1e-9]);
+    const kvart = Array.from({ length: 96 }, (_, i) => i / 4), tre = kvart.filter(h => vid(h) > DJUPNATT - 1);
+    ut.push([`tre steg är det bara mellan kl. 22 och 04 (${tre.length / 4} timmar)`, tre.length === 24 && tre.every(h => h >= 22 || h < 4)]);
+    ut.push(['mörkret växer hela kvällen och minskar hela morgonen, aldrig över tre steg', kvart.every(h => vid(h) <= DJUPNATT && (h === 0 || (h > 12 ? vid(h) >= vid(h - 0.25) : vid(h) <= vid(h - 0.25))))]);
+    const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8');
+    ut.push(['kartan ritas med det mörkret och vädret ovanpå, högst tre steg', /klocka = morkerSteg\(t\), m = klocka > 0 \? klocka \+ vaderMork\(t\) : 0/.test(kod('terrang')) && /stallNatt\(mork, world, Math\.min\(DJUPNATT, m\)/.test(kod('terrang'))]);
+    ut.push(['och regnet tar sina färger ur samma mörker', /morkerSteg\(ui\.nu\)/.test(kod('vaderbild'))]);
     return ut;
   },
 };
