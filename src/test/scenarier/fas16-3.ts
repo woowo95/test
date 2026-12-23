@@ -6574,6 +6574,7 @@ SCENARIER.overlevtecken = {
 };
 
 SCENARIER.ingendog = {
+  env: { BALANS: 'uppvaxt.vuxenMax=99' }, // en vuxen minns annars bara tre upplevelser, och en uppfinning samma stund kan tränga undan tecknet ur minnet innan provet läser det
   lang: true,
   text: 'Steg 16.3.214: vintern där ingen dog är en naturhändelse. En by utan ledare, och utan någon som kan ledarskap, där ingen svalt eller frös ihjäl under istiden ger tecknet ingenDog till alla vuxna, och bara dem, en gång när istiden slutar. Dog någon av svält eller kyla under istiden kommer inget tecken; den som dog före istiden eller av något annat hindrar det inte. En by med ledare får det också',
   kor: () => medTal(SIM.UPPLEVELSER, 'chans', 3, () => { // allt fastnar, så att provet inte beror på slumpen
