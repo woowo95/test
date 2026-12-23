@@ -2935,7 +2935,7 @@ SCENARIER.kyrkan = {
     // ett halvbyggt trons hus hindrar inte byns byggen: en sovsal planeras samtidigt
     const andra = SIM.housesOf(bc).some(h => h.tro === undefined);
     const byggs = structuredClone(s), ytr = byggs.tron!.find(x => x.id === tr.id)!;
-    { byggare(byggs); byggs.byggSok = undefined; SIM.stepBehov(byggs); for (const k in byggs.byggBehov ?? {}) byggs.byggBehov![k] -= 24 * SIM.HOUR; SIM.planBuild(byggs); }
+    { byggare(byggs); if (SIM.TROSHUS_DELAR.vagg.fragas?.(byggs, ytr)) ytr.plan!.vagg ??= SIM.vaggSorter(byggs)[0]; byggs.byggSok = undefined; SIM.stepBehov(byggs); for (const k in byggs.byggBehov ?? {}) byggs.byggBehov![k] -= 24 * SIM.HOUR; SIM.planBuild(byggs); }
     const yh = SIM.housesOf(byggs).find(h => h.tro === ytr.id), yq = byggs.people.find(p => p.id === q.id)!, yej = byggs.people.find(p => p.id === ej.id)!;
     // bara trons hus står kvar att bygga, och golvet är lagt: väggarna väntar på kyrkans virke
     if (yh) { byggs.byggen = SIM.bitsOf(byggs).filter(b => b.hus === yh.id); byggs.hus = SIM.housesOf(byggs).filter(h => h === yh); for (const b of SIM.bitsOf(byggs)) if (b.k !== 'vagg') { b.b = 1; b.mat = SIM.MATERIAL[b.m].n; } for (const i of SIM.kronaOver(byggs, yh)) SIM.groundOf(byggs).trees[i] = 0; for (const b of SIM.bitsOf(byggs)) SIM.groundOf(byggs).trees[b.y * SIM.W + b.x] = 0; SIM.touch(byggs); }

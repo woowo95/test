@@ -525,7 +525,7 @@ SCENARIER.bygg = {
     const uh = housesOf(u).find(x => !x.klar), ub = uh && bitsOf(u).find(x => x.hus === uh.id && x.k === 'vagg' && MATERIAL[x.m].item === 'virke');
     let iVaggen = 0, iHanden = 0, behov = 0;
     if (uh && ub) {
-      behov = MATERIAL[ub.m].n; ub.mat = 0; ub.b = 0.999; touch(u);
+      behov = MATERIAL[ub.m].n; ub.mat = 0; ub.b = 0.999; if (MATERIAL[ub.m].fot) ub.fot = 1; /* foten är lagd: provet gäller virket */ touch(u);
       const bp = living(u).find(x => ageOf(x, u.now) >= 18)!;
       bp.x = ub.x + 0.5; bp.y = ub.y + 1.5; bp.hunger = 0;
       bp.task = { act: 'bygga', phase: 'do', tx: bp.x, ty: bp.y, until: u.now + HOUR, carry: 0, ref: ub.id, items: { virke: behov } };
