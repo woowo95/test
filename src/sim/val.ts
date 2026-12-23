@@ -36,7 +36,7 @@ import { foodDays, foodDaysAll, rivalFlit } from './ekonomi';
 import { ACTS, WORK, redskapTal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
-import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen, paKartan } from './folk';
+import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen, paKartan, byId } from './folk';
 import { RELT, bredvidVikt, fritidKrok } from './relationer';
 import { onskan } from './naring';
 import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
@@ -114,7 +114,7 @@ export { TRANGSEL, glesPlats } from './trangsel';
 import { SvalkaGor, VarmeGor, svalkaKrok, svalkaSatt, varmeSatt } from './varme';
 import { islagt, naSjon } from './is';
 import { seleVal } from './barsele';
-import { TORST, drickVal, torstVarre, torstig, tortarFarligt, vattenVal } from './torst';
+import { TORST, drickVal, torstVarre, torstig, tortarFarligt, vardarHamtar, vattenVal } from './torst';
 import { latrinFor } from './smuts';
 import { flyttArv, stationBrukad, bordenOf, ledigPlats, moblerKrok, sittAt, stationAt, stationDef, stationFor, storlekAv, vidStation } from './stationer';
 import { RATTER, TORKAS, grillTid, kanGrilla, kanTorka, torkArv, torkTid } from './matlagning';
@@ -1376,6 +1376,7 @@ function utbrottVal(s: State, p: Person, v: Val) {
 function varda(s: State, p: Person, v: Val, sjalv: boolean) {
   const d = vardVal(s, p, sjalv);
   if (!d) return false;
+  if (!sjalv && vardarHamtar(s, p, byId(s, d.ref)!)) { count(s, 'vardaren hamtar vatten'); return false; } // törsten är farligare än såret: raden vatten (steg 16.3.491)
   v.spot = d.spot; v.ref = d.ref; v.dur = 0; v.stanna = d.stanna || undefined;
   return set(v, 'varda', d.why);
 }

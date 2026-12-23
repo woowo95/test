@@ -14439,7 +14439,7 @@ SCENARIER.fulltlager = {
 
 SCENARIER.sarvatten = {
   lang: true,
-  text: 'Steg 16.3.468: den som trycker på sitt sår får vatten av andra. En vuxen vid sjön med ett sår som blöder länge och törsten nära botten får vatten av en annan bybo innan hen svimmar, i minst nio av tio byar. Den som vårdar ger vatten ur ett kärl hen har hos sig, den törstigaste får vattnet först, och samma villkor gäller maten. Är hen ensam och blöder lite går hen och dricker när törsten är farligare än såret, och trycker sedan igen; blöder hen mycket stannar hen. Den som inget sår har, eller vars sår slutat blöda, får inget vatten buret till sig',
+  text: 'Steg 16.3.468: den som trycker på sitt sår får vatten av andra. En vuxen vid sjön med ett sår som blöder länge och törsten nära botten får vatten av en annan bybo innan hen svimmar, i minst nio av tio byar. Den som vårdar ger vatten ur ett kärl hen har hos sig, den törstigaste får vattnet först, och samma villkor gäller maten. Är hen ensam och blöder lite går hen och dricker när törsten är farligare än såret, och trycker sedan igen; blöder hen mycket stannar hen. Den som inget sår har, eller vars sår slutat blöda, får inget vatten buret till sig. Steg 16.3.491: den som vårdar väger törsten mot såret. Är törsten farligare och ingen annan nära hämtar hen vatten medan den skadade trycker själv, och vårdar sedan igen; finns en annan nära går den, och vårdaren stannar; vid ett sår som blöder farligt mycket stannar vårdaren',
   kor: () => {
     const pigg = (q: SIM.Person) => Object.assign(q, { task: undefined, rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, blod: 1, skador: undefined, sjuk: undefined, svimmat: undefined });
     // ett stort sår i bålen (hen kan gå), som inte går att sy eller snöra av, utan förband eller med ett som håller
@@ -14495,7 +14495,36 @@ SCENARIER.sarvatten = {
       return { torst: q.torst, tom: !k.inne, kvar: SIM.tingOf(t).includes(k) };
     };
     const med = vardar(true), utan = vardar(false);
+    // den som vårdar väger törsten mot såret (steg 16.3.491): g sitter hos den skadade vid sjön utan vatten hos sig. farligt = ett djupt
+    // stick hos den som redan har förlorat mycket blod, och inget att lägga på det; annan = en vuxen till sitter en bit bort och vilar
+    const vagning = (seed: number, vagt: { farligt?: boolean; annan?: boolean }) => {
+      const s = by(seed), [q, g, o] = vuxna(s).filter(r => SIM.kanGa(r)), min = vagt.farligt ? 15 : 60;
+      s.people = vagt.annan ? [q, g, o] : [q, g];
+      for (const r of s.people) pigg(r);
+      for (const k of SIM.tingOf(s)) k.inne = undefined; // inget kärl har vatten i sig
+      vidSjon(s, q); q.torst = vagt.farligt ? 0.14 : 0.05; sara(s, q);
+      if (vagt.farligt) { q.blod = 0.62; Object.assign(q.skador![0]!, { k: 'sticksar', g: 0.9, g0: 0.9 }); s.ting = SIM.tingOf(s).filter(x => x.bar === undefined); for (const k of ['mossa', 'remsa']) SIM.setAmount(s, k, 0); }
+      const vila = (r: SIM.Person, dx: number) => { const at = SIM.freeNear(s, q.x + dx, q.y); r.x = at.x; r.y = at.y; r.task = { act: 'vila', phase: 'do', tx: r.x, ty: r.y, until: s.now + 5 * SIM.HOUR, carry: 0, why: '' }; };
+      vila(g, 0); g.x = q.x; g.y = q.y; if (vagt.annan) vila(o, 12);
+      const burit = () => (s.stat?.['bar vatten'] ?? 0), fore0 = burit();
+      g.task = { act: 'varda', phase: 'do', tx: g.x, ty: g.y, until: s.now + SIM.MIN, carry: 0, ref: q.id, why: '' };
+      let fick = -1, gick = false, sjalv = true, ater = false;
+      for (let m = 1; m <= min && SIM.alive(q); m++) {
+        const fore = q.torst; SIM.step(s, 60);
+        const bar = (r?: SIM.Person) => r?.task?.act === 'vatten' && r.task.ref === q.id;
+        if (bar(g)) { gick = true; if (q.task?.act !== 'varda' || q.task.ref !== q.id) sjalv = false; }
+        if (fick < 0 && q.torst > fore + 0.2) fick = m;
+        else if (fick >= 0 && g.task?.act === 'varda' && g.task.ref === q.id) ater = true;
+      }
+      gick ||= !!s.stat?.['vardaren hamtar vatten'];
+      return { fick, gick, annanGick: !gick && burit() > fore0, ropade: s.stat?.['ropade efter vatten'] ?? 0, sjalv, ater, act: g.task?.act };
+    };
+    const tva = [1, 2, 3, 4, 5].map(i => vagning(i, {})), tre = [1, 2, 3, 4, 5].map(i => vagning(i, { annan: true })), farligt = [1, 2, 3].map(i => vagning(i, { farligt: true }));
+    const visa = (l: ReturnType<typeof vagning>[]) => l.map(r => `${r.fick} min, vårdaren gick ${r.gick}, den andra ${r.annanGick}, ropade ${r.ropade}`).join('; ');
     return [
+      [`är den som vårdar ensam hos den skadade hämtar hen vatten när törsten är farligare än såret, medan den skadade trycker själv, och vårdar sedan igen (${visa(tva)})`, tva.every(r => r.fick >= 0 && r.gick && r.sjalv && r.ater)],
+      [`finns en annan vuxen nära hämtar den vattnet, och den som vårdar stannar (${visa(tre)})`, tre.every(r => r.fick >= 0 && r.annanGick && !r.gick)],
+      [`blöder såret farligt mycket stannar den som vårdar hos den skadade (${farligt.map(r => `gick ${r.gick}, ${r.act}`).join('; ')})`, farligt.every(r => !r.gick && r.act === 'varda')],
       [`den som trycker på sitt sår får vatten av en annan innan hen svimmar (${antal} av 10: ${prov.map(r => r.hur).join(', ')})`, antal >= 9],
       [`ensam och med ett sår som blöder lite (${lite.kvar.toFixed(1)} timmar kvar utan tryck) går hen och dricker (efter ${lite.drack} min) och trycker sedan igen (${lite.tryckte})`, lite.drack >= 0 && lite.tryckte],
       [`ensam och med ett sår som blöder mycket (${mycket.kvar.toFixed(1)} timmar kvar utan tryck) stannar hen vid såret (${mycket.act})`, mycket.drack < 0],

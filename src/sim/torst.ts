@@ -25,7 +25,7 @@ import { eldForst, narmasteEld } from './eld';
 import { strandNu } from './sjo';
 import { ACTS } from './handlingar';
 import { karText } from './saker';
-import { ALDER, KROPP, ageOf, alive, byId, count, enTillDar, familjOf, forstaGang, isSick, living, log, paKartan } from './folk';
+import { ALDER, KROPP, ageOf, alive, andraGor, byId, count, enTillDar, familjOf, forstaGang, isSick, living, log, paKartan } from './folk';
 import { areaOf, findL, observe } from './minne';
 import { magont, vattenSmuts } from './smuts';
 import { getMap, perKarta } from './karta';
@@ -36,12 +36,13 @@ import { clamp, rnd } from './slump';
 import { brunnFinns, brunnKrok, genomIsenVid, halMin, halVal, islagt, naVattnet, vakNabar } from './is';
 import { Act, GRANNAR4, H, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
-import { hallsAvSar, hemma, kanGa, kanInteHamta, kroppLust, tidKvar, vardatSjuk } from './halsa';
+import { hallsAvSar, hemma, hinnerGa, kanGa, kanInteHamta, kroppLust, tidKvar, tillkalla, trycker, vardatSjuk } from './halsa';
+import { GANG } from './gang';
 import { hjalperFange } from './fangelse';
 import { RECEPTVATTEN, Ting, freeTools, harMed, ingenHar, ledigtSom, tingOf, toolsOf, vattenI, vattenIByn } from './agande';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { tillverkVill } from './forradsmal';
-import { amountOf } from './lager';
+import { amountOf, iHelaForradet } from './lager';
 import { getable, isFamily } from './behov';
 import { kanGoras } from './stationer';
 import { knows } from './teknik';
@@ -132,8 +133,10 @@ function smabarnDricker(s: State, p: Person, a: number) {
 export const torstig = (p: Person, lazy: number) => p.torst < TORST.torstig + TORST.lat * lazy;
 export const tortarFarligt = (p: Person) => p.torst < TORST.farligt;
 // är törsten farligare än blodet (steg 16.3.468): den är farlig och dödar hen, som hen törstar nu, före såret om ingen trycker på det.
-// Den som blöder lite går då och dricker, om hen kan, i stället för att trycka (raden blodar i val.ts)
-export const torstVarre = (p: Person) => tortarFarligt(p) && p.torst / torstDelar(p).takt + p.health * TORST.tomTim < tidKvar(p, false);
+// Den som blöder lite går då och dricker, om hen kan, i stället för att trycka (raden blodar i val.ts). Den som vårdar en annan väger
+// på samma sätt (vardarHamtar, steg 16.3.491): trycks = såret trycks fortfarande på när den som väger går. Då blöder det inte mer av
+// att hen går, och törsten är det farliga
+export const torstVarre = (p: Person, trycks = false) => tortarFarligt(p) && (trycks || p.torst / torstDelar(p).takt + p.health * TORST.tomTim < tidKvar(p, false));
 
 // stranden som går att nå till fots från elden (inte en ö), en gång per karta
 const nabar = perKarta(seed => {
@@ -396,13 +399,34 @@ export function vattenFram(s: State, p: Person, t: Task) {
   }
   p.task = undefined;
 }
+// bär någon annan än g redan vatten till q?
+const barsVatten = (s: State, g: Person, q: Person) => andraGor(s, 'vatten', g, t => !t.falt && !t.ho && t.ref === q.id) > 0;
+// den som vårdar q väljer vatten före att vårda vidare (steg 16.3.491, varda i val.ts): hen har just gjort det som går att göra åt
+// såret, törsten är farligare än det (torstVarre), ingen annan bär vatten dit, och hen hinner till vattnet och tillbaka innan q
+// förblöder (hinnerGa; Hämta eller stanna). Raden vatten väljs då, och sedan vårdar hen igen
+export function vardarHamtar(s: State, g: Person, q: Person) {
+  if (g.task?.act !== 'varda' || g.task.ref !== q.id || q.task && DRICKA_ACTS.has(q.task.act)) return false; // q är inte på väg att dricka själv
+  const trycks = trycker(s, q, q.id);
+  if (!torstVarre(q, trycks) || barsVatten(s, g, q)) return false;
+  const d = vattenVal(s, g);
+  if (d?.ref !== q.id) return false;
+  const karl = d.karl ? toolsOf(s, d.karl).filter(k => k.x !== undefined && k.y !== undefined).map(k => ({ x: k.x!, y: k.y! })) : []; // hen går om det närmaste kärlet
+  const till = Math.min(...(karl.length ? karl : [g]).map(k => Math.hypot(k.x - g.x, k.y - g.y) + Math.hypot(d.spot.x - k.x, d.spot.y - k.y)));
+  return hinnerGa(q, ((till + Math.hypot(q.x - d.spot.x, q.y - d.spot.y)) / GANG.fart + TORST.fyllSek) / HOUR_S, trycks);
+}
 // den som vårdar en törstig ger hen vatten ur ett kärl hen har hos sig (steg 16.3.468, MEDAN.varda i steg.ts): i handen, i bältet eller
-// stående inom räckhåll, som den skadade. En del släcker törsten, och kärlet blir kvar
+// stående inom räckhåll, som den skadade. En del släcker törsten, och kärlet blir kvar. Utan kärl ropar hen en gång per vård efter vatten
+// när törsten är farlig: den närmaste som hör det och vill hämta (tillkalla i halsa.ts) går, så att vårdaren kan stanna (steg 16.3.491)
 export function vardVatten(s: State, g: Person, t: Task) {
   const q = t.ref === g.id ? undefined : byId(s, t.ref);
   if (!q || !torstig(q, 0) || Math.hypot(q.x - g.x, q.y - g.y) > 2) return;
   const k = tingOf(s).find(x => vattenI(x) >= 1 && !(x.agare !== undefined && x.agare < 0) && (harMed(g, x) || ingenHar(x) && x.x !== undefined && x.y !== undefined && Math.hypot(x.x + 0.5 - g.x, x.y + 0.5 - g.y) <= 2)); // inte kyrkans kärl
-  if (!k) return;
+  if (!k) {
+    if (t.ropV || !tortarFarligt(q) || barsVatten(s, g, q)) return;
+    t.ropV = true;
+    if (iHelaForradet(() => tillkalla(s, q, o => vattenVal(s, o)?.ref === q.id))) count(s, 'ropade efter vatten');
+    return;
+  }
   k.inne!.n -= 1; if (k.inne!.n <= 0) k.inne = undefined;
   q.torst = 1; tanke(q, 'gavVatten', s.now, { namn: g.name }); count(s, 'vatten av vardaren');
 }
