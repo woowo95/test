@@ -88,7 +88,7 @@ export const BRAND = balans('brand', {
   sprid: 0.008, // (0,7 före steg 9.9.4 och 0,03 före 10.2.17) // chansen per delsteg (5 sekunder) att elden tar sig från en ruta till en grannruta när marken är helt torr, gånger det som kan brinna där (antändning): i torrt högt gräs går kanten ungefär en ruta på två till tre minuter, så att en brand är några rutor efter fem minuter (steg 10.2.17, Brandens fart)
   hornet: 0.7, // ... gånger det här till en ruta snett bredvid
   torrTim: 48, // marken är helt torr efter så här många torra timmar (torrTim i vader.ts; två dygn, två år i spelet, steg 9.2.25) ...
-  arstid: [0, 0.6, 1, 0.8], // ... och så här torr i tidsåldern (istid, vår, sommar, höst)
+  arstid: [0.6, 0.6, 1, 0.8], // ... och så här torr i tidsåldern (istid, vår, sommar, höst). I istiden är det snön och vätan som avgör om branden sprider sig (steg 16.3.402)
   sno: 0.85, // snön på marken gör den blöt (steg 9.2.102): torrheten gånger 1 − sno × snön (snoPaMarken i vader.ts, 0 till 1), så att branden sprids sämre ju mer snö som ligger men aldrig stoppas helt
   vind: 1.5, // blåsten (0 till 1) sprider elden så här mycket mer med vinden, och mindre mot den (steg 6.4.4) ...
   motvind: 0.15, // ... men aldrig mindre än så här mycket (gånger) rakt mot vinden

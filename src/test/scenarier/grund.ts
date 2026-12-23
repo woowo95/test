@@ -1571,17 +1571,17 @@ SCENARIER.tornadogast = {
   },
 };
 
-// en by på sommaren med en torr dag framför sig, och en plats 30 till 50 rutor från elden där en cirkel med radien 12 är jord
-// utan byggen och fält (scenarierna brandfart och slackning)
-function torrAng(): { s: State; mitt: number } | string {
+// en by på sommaren (eller i tidsåldern ai) med en torr dag framför sig, och en plats 30 till 50 rutor från elden där en cirkel med radien 12 är jord
+// utan byggen och fält (scenarierna brandfart, slackning och istidsbrand)
+function torrAng(ai = SIM.SOMMAR): { s: State; mitt: number } | string {
     const torrDag = (x: State) => { for (let h = 0; h < 2; h++) if (vaderNu(x, x.now + h * HOUR).nb > 0) return false; return true; };
     let s: State | undefined;
     for (let seed = 1; seed < 200 && !s; seed++) {
-      const b = createState(seed, START); b.founded -= 20 * DAY; b.kal = nyKalender(b.now - HOUR, 2);
+      const b = createState(seed, START); b.founded -= 20 * DAY; b.kal = nyKalender(b.now - HOUR, ai);
       for (let h = 0; h < 48 && !torrDag(b); h++) step(b, 3600);
       if (torrDag(b) && SIM.isLight(b.now)) s = b;
     }
-    if (!s) return 'en by på sommaren med torrt väder';
+    if (!s) return `en by med torrt väder i tidsåldern ${ai}`;
     const e = SIM.eldPlats(s);
     // en plats 30 till 50 rutor från elden där en cirkel med radien 12 är jord utan byggen och fält
     const fri = (x: State, i: number) => { const g = groundOf(x); return isSoil(g.tiles[i]) && !g.built?.[i] && !SIM.bitAt(x, i % W, Math.floor(i / W)) && !SIM.faltAt(x, i % W, Math.floor(i / W)); };
@@ -1607,6 +1607,39 @@ function angSlag(x: State, mitt: number, slag: 'hog' | 'kort' | 'skog') {
     if (slag === 'skog') { g.trees[i] = FOREST + 0.5; g.cover[i] = 0.6; } else { g.trees[i] = 0; g.cover[i] = slag === 'hog' ? 1 : (SIM.HIGH + SIM.BAR) / 2; }
   }
 }
+
+SCENARIER.istidsbrand = {
+  text: 'Steg 16.3.402: snön och vätan avgör skogsbranden i istiden. En tänd ruta i högt gräs sprider sig när marken varit torr i 48 timmar (två dygn, två år i spelet) och det inte ligger någon snö. Med full snö sprider den sig mycket sämre, och på blöt mark inte alls. Testeldens svar säger hur torr marken är',
+  kor: () => {
+    const a = torrAng(SIM.ISTID);
+    if (typeof a === 'string') return [[a, false]];
+    const { s, mitt } = a, vader = (x: State) => x.vader ??= { fukt: 0, sno: 0 };
+    // samma äng tänds med testelden vid fem tider, och brinner i fyrtio minuter med vädrets egna regler för vätan (stepVader)
+    const ang = (stall: (x: State) => void) => {
+      let n = 0, text = '', dry = 0, torr = 0;
+      for (let k = 0; k < 5; k++) {
+        const x = cloneState(s); x.now += k * 60 * SIM.SEC; angSlag(x, mitt, 'hog'); stall(x);
+        torr = SIM.torrTim(x); dry = SIM.torrhet(x);
+        text = SIM.tandTest(x, mitt % W, Math.floor(mitt / W)).text;
+        step(x, 40 * 60);
+        n += (x.stat?.['brand ruta'] ?? 0) - (s.stat?.['brand ruta'] ?? 0);
+      }
+      return { n, text, dry, torr };
+    };
+    const torrt = (x: State) => { Object.assign(vader(x), { fukt: 0, sno: 0, torr: 0 }); SIM.stepVader(x, 48); }; // 48 timmar utan regn och snö
+    const bar = ang(torrt), sno = ang(x => { torrt(x); vader(x).sno = 1; });
+    const blot = ang(x => { torrt(x); vader(x).fukt = 1; SIM.stepVader(x, 4); }); // marken har blivit blöt och varit det i fyra timmar
+    return [
+      [`det är istid (${SIM.kalender(s).ai}) och marken har varit torr i ${bar.torr} timmar`, SIM.iIstiden(SIM.kalender(s).ai) && bar.torr === 48],
+      [`utan snö sprider sig elden i det höga gräset (${bar.n} rutor brann i fem försök, fem tändes)`, bar.n >= 15],
+      [`med full snö sprider den sig mycket sämre (${sno.n - 5} rutor till mot ${bar.n - 5})`, sno.n >= 5 && sno.n - 5 < (bar.n - 5) / 2],
+      [`på blöt mark sprider den sig inte alls (${blot.n - 5} rutor till)`, blot.n === 5],
+      [`testelden säger hur torr marken är: "${bar.text}"`, bar.dry > 0 && bar.text.includes(`torrhet ${Math.round(bar.dry * 100)} %`) && /en ruta på ungefär/.test(bar.text)],
+      [`... i snön: "${sno.text}"`, sno.text.includes(`torrhet ${Math.round(sno.dry * 100)} %`) && sno.dry < bar.dry && /Snön på marken/.test(sno.text)],
+      [`... och på blöt mark: "${blot.text}"`, /torrhet 0 %, den sprider sig inte/.test(blot.text) && /för blöt/.test(blot.text)],
+    ];
+  },
+};
 
 SCENARIER.brandslag = {
   text: 'Steg 10.2.17: elden sprids i sin takt och byn reagerar inom ett slag. En brand i torrt högt gräs vid byn sprider sig synligt (några rutor efter tio minuter när ingen släcker), byborna ser den och släcker den med vattensäcken och händerna innan den når skogen en bit bort',
