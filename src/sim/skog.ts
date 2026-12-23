@@ -279,10 +279,10 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number 
   if (!kvar.length) return [];
   const g = groundOf(s), falt = new Set<number>(), lagerB = new Map<Zone, number>();
   for (const f of faltOf(s)) for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') falt.add(faltRuta(f, k));
-  let fb: number | undefined, over: { k: string }[] | undefined;
+  let fb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
   const lagret = (z: Zone) => {
     let b = lagerB.get(z);
-    if (b === undefined) { over ??= overflow(s); b = over.some(a => allows(z, a.k) && lagerFullt(s, a.k)) ? 1 : 0; lagerB.set(z, b); }
+    if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(k => lagerFullt(s, k)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
     return b;
   };
   return kvar.map(k => {
