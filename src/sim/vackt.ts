@@ -9,7 +9,7 @@
 // registret. Byggarna står i filerna nedan.
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
-import { BYGGNADER, type Byggnad, Fn, HUS, arHem, homeless, verkstadPlats } from './byggnader';
+import { BYGGNADER, type Byggnad, FN, HUS, arHem, homeless, verkstadPlats } from './byggnader';
 import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
@@ -82,10 +82,10 @@ export const BYGGARE: Byggare[] = [
   { namn: 'minnet', bygg: (b, _s, r) => byggMinne(b, r.minne, byggFardigt) }, // husen, gravarna och de heliga platserna från förra besöket (steg 11.13.12)
   { namn: 'husen', bygg: (b, _s, r) => byggHus(b, r) }, // de gemensamma husen, stationerna och möblerna (steg 11.13.6)
   { namn: 'hemmen', bygg: b => byggHem(b) }, // ett hem per hushåll runt det som redan står (steg 11.13.5)
-  { namn: 'fälten', bygg: (b, _s, r) => byggFalt(b, r) }, // fälten och djuren efter teknikerna, före förråden så att de räknas i rikedomen (steg 11.13.20)
+  { namn: 'fälten', bygg: (b, _s, r) => { byggFalt(b, r); byggGemensamma(b, 'fälten'); } }, // fälten och djuren efter teknikerna, före förråden så att de räknas i rikedomen (steg 11.13.20)
   { namn: 'förråden', bygg: (b, _s, r) => byggForrad(b, r) }, // radens mat och rikedom i hela saker, hos ägare (steg 11.13.7)
   { namn: 'skogen', bygg: (b, _s, r) => byggSkog(b, r) }, // den röjda skogen, stubbarna och stigarna efter byns ålder och folk (steg 11.13.21)
-  { namn: 'tron', bygg: (b, _s, r) => byggTro(b, r) }, // radens tro och ledare (steg 11.13.19)
+  { namn: 'tron', bygg: (b, _s, r) => { byggTro(b, r); byggGemensamma(b, 'tron'); } }, // radens tro och ledare (steg 11.13.19)
   { namn: 'liven', bygg: (b, _s, r) => byggLiven(b, r) }, // ett liv bakåt för var och en, med den riktiga släkten och de dödas gravar (steg 11.13.16)
   { namn: 'krönikan', bygg: (b, _s, r) => byggKronika(b, r) }, // byns krönika bakåt ur världens krönika och folkets liv (steg 11.13.17)
 ];
@@ -285,9 +285,8 @@ function sovsalar(b: State) {
 // de gemensamma husen och stationerna: varje station och möbel som någon i byn kan bygga står där en gång, den billigaste först,
 // tills materialet i dem är VACKT.stationer av radens rikedom. En station som står inne och inte får plats i något hus får en
 // verkstad, som när byn bygger själv (BYGGNADER.verkstad). Sedan byggs de gemensamma hus som byn vill ha efter det som står
-// (samlingshuset när scenen finns), med samma behov som i en by som bygger själv. Hemmen byggs efter, runt det som redan står. Det någon äger (kistor, pynt, bäddar),
+// (samlingshuset när scenen finns, hirdhuset runt dockan), med samma behov som i en by som bygger själv (byggGemensamma). Hemmen byggs efter, runt det som redan står. Det någon äger (kistor, pynt, bäddar),
 // djurens stationer och trons möbler hör till senare byggare
-const GEMENSAMMA: Fn[] = ['samling', 'torkhus', 'vedbod'];
 const kostnad = (d: StationDef) => Object.entries(d.av).reduce((a, [m, n]) => a + n * grundvarde(m), 0);
 const gemensam = (d: StationDef) => !d.tro && !d.brasa && !d.vrak && !d.hage && !d.fahus && !d.sover && !d.golv && !d.pynt && !d.enda && !d.forvar?.privat;
 export function byggHus(b: State, r: VarldRad) {
@@ -306,15 +305,19 @@ export function byggHus(b: State, r: VarldRad) {
     stallStation(b, p, k, at);
     kvar -= kr;
   }
-  for (const fn of GEMENSAMMA) {
-    const r: Byggnad = BYGGNADER[fn];
-    if (!r.akut) continue;
-    const a = r.akut(b);
-    if (a.v <= 0) continue;
-    const h = planeraHus(b, fn, a);
+  byggGemensamma(b, 'husen');
+  fyllPlatser(b);
+}
+// de gemensamma husen som prövas efter byggaren (fältet vack på raden i BYGGNADER, steg 16.3.360): vart och ett byggs när dess eget
+// behov (akut) finns och någon kan bygga väggen, som när byn bygger själv
+function byggGemensamma(b: State, efter: Byggnad['vack']) {
+  if (!kanTimra(b)) return;
+  for (const fn of FN) {
+    const d: Byggnad = BYGGNADER[fn];
+    if (d.vack !== efter || !d.akut) continue;
+    const a = d.akut(b), h = a.v > 0 ? planeraHus(b, fn, a) : undefined;
     if (h) byggFardigt(b, h);
   }
-  fyllPlatser(b);
 }
 // stationen står färdig på platsen at, byggd av p: som när den byggs i byn (startStation och finishStation i stationer.ts)
 function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: number; rot?: 1 }) {

@@ -6867,3 +6867,62 @@ SCENARIER.hjalpslag = {
     return ut;
   },
 };
+
+SCENARIER.vackthusreg = {
+  lang: true,
+  text: 'Steg 16.3.360: de gemensamma husen i en väckt by väljs ur registret (fältet vack på raden i BYGGNADER, byggGemensamma i vackt.ts). En by med en träningsdocka ute får ett hirdhus runt dockan, en by med betesdjur och behov av fähus får ett fähus där djuren får plats, och en by utan behoven, eller där ingen kan bygga väggen, får inget av dem. Fängelset prövas när byn har sin ledare. Ett återbesök ger inga dubbla hus, och varje rad med ett behov har fältet vack eller en egen byggare',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const med = (k: string): string[] => [...SIM.TEK[k].krav.flatMap(med), k];
+    const grund = somnaBy(true)!;
+    // byn väcks med teknikerna upp till nivå 3 och med, utan dem i utan (och utan det som bygger på dem), i tidsåldern ai
+    const vack = (v: { med?: string[]; utan?: string[]; ai: number }) => {
+      const s = SIM.cloneState(grund.s), r = SIM.radNr(s.varld!, grund.r.nr)!;
+      const tek = new Set([...Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id), ...(v.med ?? []).flatMap(med)]);
+      r.tek = [...tek].filter(id => !med(id).some(k => v.utan?.includes(k)));
+      Object.assign(r.tal, { folk: 24, rikedom: 6000, mat: 1200 }); delete r.minne;
+      for (let i = 0; i < 40 && SIM.kalender(SIM.vacktGrund(s, r)).ai !== v.ai; i++) s.now += SIM.DAY;
+      return { s, r, b: SIM.vackBy(s, r.nr)! };
+    };
+    const i = <T>(b: SIM.State, s: SIM.State, f: () => T) => { SIM.useMap(b); try { return f(); } finally { SIM.useMap(s); } };
+    const antal = (b: SIM.State, fn: string) => SIM.housesOf(b).filter(h => h.fn === fn).length;
+    const visa = (b: SIM.State) => [...new Set(SIM.housesOf(b).map(h => h.fn ?? 'sovsal'))].map(fn => `${fn} ${SIM.housesOf(b).filter(h => (h.fn ?? 'sovsal') === fn).length}`).join(', ') || 'inga hus';
+    const igen = ({ s, r, b }: ReturnType<typeof vack>) => { SIM.somna(s, b); return SIM.vackBy(s, r.nr)!; };
+
+    { // en träningsdocka
+      const v = vack({ med: ['docka'], utan: ['staket'], ai: SIM.SOMMAR }), { s, b } = v;
+      const docka = SIM.stationerOf(b).filter(t => t.k === 'docka'), h = SIM.housesOf(b).find(q => q.fn === 'hirdhus');
+      ut.push([`en by med en träningsdocka får ett färdigt hirdhus (${visa(b)})`, docka.length > 0 && antal(b, 'hirdhus') === 1 && h?.klar !== undefined]);
+      ut.push(['dockan står kvar, under hirdhusets tak', !!h && i(b, s, () => docka.every(t => SIM.roofed(b, t.x, t.y) && SIM.iHusRek(h, t.x, t.y)) && !SIM.dockaUte(b).length)]);
+      ut.push(['utan betesdjur byggs inget fähus', i(b, s, () => SIM.betesdjurOf(b).length) === 0 && antal(b, 'fahus') === 0]);
+      const c = igen(v);
+      ut.push([`återbesöket ger inget hirdhus till (${antal(c, 'hirdhus')})`, antal(c, 'hirdhus') === 1]);
+    }
+    { // betesdjur inför istiden
+      const v = vack({ med: ['staket'], utan: ['docka'], ai: SIM.HOST }), { s, b } = v, bete = i(b, s, () => SIM.betesdjurOf(b).length), kvar = i(b, s, () => SIM.BYGGNADER.fahus.akut(b).v);
+      ut.push([`en by med ${bete} betesdjur på hösten får ett färdigt fähus där alla får plats (${visa(b)}; behovet efteråt ${kvar})`, bete > 0 && antal(b, 'fahus') === 1 && SIM.housesOf(b).every(h => h.klar !== undefined) && kvar === 0]);
+      ut.push(['utan docka byggs inget hirdhus', antal(b, 'hirdhus') === 0]);
+      const c = igen(v);
+      ut.push([`återbesöket ger inget fähus till (${antal(c, 'fahus')})`, antal(c, 'fahus') === 1]);
+    }
+    { // inget av behoven, och behoven utan någon som kan väggen
+      const { b } = vack({ utan: ['docka', 'staket', 'scen'], ai: SIM.HOST });
+      const vackta = SIM.FN.filter(fn => (SIM.BYGGNADER[fn] as SIM.Byggnad).vack);
+      ut.push([`en by utan behoven får inget av de gemensamma husen (${visa(b)})`, SIM.housesOf(b).length > 0 && vackta.every(fn => antal(b, fn) === 0)]);
+      const { s, b: c } = vack({ med: ['docka'], utan: ['timmervagg'], ai: SIM.HOST });
+      ut.push([`där ingen kan bygga väggen byggs inget, fast dockan står ute (${visa(c)})`, i(c, s, () => SIM.dockaUte(c).length) > 0 && SIM.housesOf(c).length === 0]);
+    }
+    { // efter tron: fängelset prövas när byn har sin ledare (viljan finns inte i en nyväckt by, så behovet sätts här)
+      const rad: SIM.Byggnad = SIM.BYGGNADER.fangelse, akut = rad.akut!; let ledare: number | undefined, n = 0;
+      rad.akut = b => { if (b.vackt === undefined) return akut(b); n++; ledare = b.styre?.ledare; return { v: SIM.FANG.akut, plats: 2 }; };
+      try {
+        const { b } = vack({ ai: SIM.SOMMAR });
+        ut.push([`en by som behöver ett fängelse får ett, prövat en gång när ledaren är satt (${visa(b)}; prövat ${n})`, antal(b, 'fangelse') === 1 && n === 1 && ledare !== undefined]);
+      } finally { rad.akut = akut; }
+    }
+    const egna = ['sovsal', 'familjehus', 'forrad', 'verkstad']; // byggHem, iLagret och byggHus
+    const fel = SIM.FN.filter(fn => { const d: SIM.Byggnad = SIM.BYGGNADER[fn]; return !!d.akut === (!!d.vack === egna.includes(fn)) || !!d.vack && !SIM.BYGGARE.some(g => g.namn === d.vack); });
+    ut.push([`varje rad med ett behov har fältet vack med en byggare som finns, eller en egen byggare (${fel.join(', ') || 'alla'})`, !fel.length]);
+    return ut;
+  },
+};
