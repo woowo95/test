@@ -98,8 +98,8 @@ export const STRID = balans('strid', {
   vapenGang: 0.02, overraskning: 4,
   // blödningen under striden (steg 9.5.18): den fallne trycker själv så att det blöder tryckSjalv så mycket; en kämpe med minst
   // raddaEmp i empati går till en vän som ligger och blöder när tiden kvar är kortare än det som är kvar av striden och ingen fiende
-  // är närmare vännen än raddaFri
-  tryckSjalv: 0.5, raddaEmp: 10, raddaFri: 3,
+  // är närmare vännen än vardNara
+  tryckSjalv: 0.5, raddaEmp: 10, vardNara: 3,
   // den gömde som ser en vän ligga och blöda utan hjälp vill hjälpa så här mycket mer, gånger empatin (0–1) och bandet till den
   // fallne (0–1) (steg 16.3.371, vardMod i kartstrid.ts)
   vardMod: 0.5,
@@ -911,7 +911,7 @@ function raddaSteg(st: Strid, k: Kampe, dt: number) {
   if (!v) {
     const kvar = STRID.maxTid - st.t;
     v = st.kampar.filter(o => o !== k && o.sida === k.sida && o.lage === 'nere' && blodSek(o) > 0 && (k.hjalp || (o.blod - HALSA.blodDod) / (blodSek(o) * STRID.tryckSjalv) < kvar) // hjälparen går till alla som fallit (steg 9.5.20)
-      && !st.kampar.some(f => f.sida !== k.sida && iStrid(f) && dist(f, o) < STRID.raddaFri)).sort((a, b) => dist(k, a) - dist(k, b))[0];
+      && !st.kampar.some(f => f.sida !== k.sida && iStrid(f) && dist(f, o) < STRID.vardNara)).sort((a, b) => dist(k, a) - dist(k, b))[0];
     if (!v) return false;
     k.raddar = v.id; k.mal = undefined;
   }

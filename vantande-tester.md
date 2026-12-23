@@ -45,7 +45,8 @@ Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
 - anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
-- kladerforst är rött av slump: någon kommer på kniven efter 51 timmar, kravet är 48. Med sju slumpföljder är mittvärdet 9 timmar både före och efter sömnen (16.1.140), och 2 av 7 går över 48 (före sömnen 53, 5, 9, 54, 6, 31, 8; på 6d7e134f9 51, 5, 9, 60, 6, 30, 8). Förslag: provet kör sju slumpföljder med samma gräns på mittvärdet. Väntar på Björns ja.
+- kladerforst är grönt sedan 16.3.483 (kniven kommer efter 5 timmar, kravet är 48), utan ändring av provet. Det gäller bara om 16.3.483 står kvar (kortet b16-3-larmatt).
+- lyxplats har ett känt fel: grönt på varld bara i slumpföljd 6, rött i 7, 8 och 9 också med 22cbb533a (veden når t.ex. 11,7 dygn mot lyxmålet 5,8, och flera går när lagret redan är fullt). Rättas i 16.3.480 på r163-relation och kommer med v549. Blir det rött i testrundan: leta inte efter orsaken igen och ändra inte provet.
 
 Till testrundan för v548:
 - `npm run hus` har inte blivit klart efter stenfoten (16.3.404). Kör 6 byar i 25 dygn, sedan hela.
@@ -110,3 +111,5 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 - frotur: röd i 0 av 7 före och 3 av 7 efter. Fröna behövs och har en plats hela dagen, men ingen väljer turen inom scenariots tio timmar; redan före kom den ofta först efter sex timmar. Tiden går till samlande och fritid. Att saknad mat väger mer sedan 16.3.403 är en trolig orsak men är inte prövat.
 - runsten: röd i 2 av 6 före och 4 av 6 efter. För få följder för att avgöra, och orsaken är inte utredd.
 - tradplats (4 av 6 före, 2 av 6 efter) är lika slumpkänslig som förut. rutsaker är grön i sex av sex andra följder men gav 94,1 % mot kravet 95 % i den vanliga.
+- vardmod är rött på r163-hop2 sedan r163-relation slogs in; rättat där i f46ed8c1, som kommer med nästa ihopslagning.
+- turmal är rött sedan 22cbb533 (varld, tändmaterialet frågar förrådet mellan bördorna), också på varld: turen slutar efter en full börda när taket är nått, och provet läser av bördan efter att den lämnats. Provet säger att turen inte slutar när förrådet räcker. Väntar på besked om ändrat prov.
