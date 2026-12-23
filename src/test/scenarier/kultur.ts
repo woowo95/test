@@ -4641,3 +4641,40 @@ SCENARIER.rollplagg = {
     } finally { delete S.provkrans; kl.splice(kl.indexOf('provkrans'), 1); }
   },
 };
+
+SCENARIER.helgonmyt = {
+  text: 'Steg 16.3.225: helgonet får ett område och en myt som växer. Den som dödat tre vargar blir ett helgon som hör till jakten, krönikan säger tre vargar och myten fler (KYRKA.mytTal). Området kommer ur det hen gjorde, med eller utan ett binamn, och den som inte gjort något som räknas får en myt utan påhittade tal',
+  kor: () => {
+    utanWebblasare();
+    // en död i en liten by: byn minns hen för händelserna, och en generation senare väljs helgonet
+    const helgon = (h: SIM.HandelseTyp | undefined, liv: string | undefined, n: number, mer?: (s: SIM.State, d: SIM.Person) => void) => {
+      const s = rikDag(3), [u, d] = vuxna(s);
+      blixtTro(s, u!); d!.tro = 1; d!.fame = []; d!.liv = undefined; d!.binamn = undefined;
+      for (const p of SIM.living(s)) p.intryck = undefined;
+      for (let i = 0; i < n; i++) { if (h) for (const q of SIM.living(s)) if (q !== d) SIM.handelse(s, d!, h, undefined, undefined, q); if (liv) SIM.livet(s, d!, liv); }
+      mer?.(s, d!);
+      d!.died = s.now - (SIM.KYRKA.helgonDygn + 1) * SIM.DAY;
+      for (const k of Object.keys(s.rels)) if (k.split('-').map(Number).includes(d!.id)) delete s.rels[k];
+      SIM.helgonDygn(s);
+      setByn(s);
+      return { h: s.tron![0]!.helgon?.[0], html: religionFlik.html(), d: d! };
+    };
+    const varg = helgon('vargdodare', 'vargar', 3), namn = helgon(undefined, undefined, 0, (s, d) => {
+      for (const q of SIM.living(s)) if (q !== d) q.intryck = [{ om: d.id, namn: d.name, k: 'generos', v: 1, c: 1, t: s.now }];
+      SIM.gebinamn(s, d, 'vargdodare', 1);
+    });
+    const minne = (k: SIM.IntryckTyp) => helgon(undefined, undefined, 0, (s, d) => { for (const q of SIM.living(s)) if (q !== d) q.intryck = [{ om: d.id, namn: d.name, k, v: 1, c: 1, t: s.now }]; }).h;
+    const krigare = minne('forsvarare'), smed = minne('smed'), ledare = minne('forutseende'), utan = minne('smakfull');
+    const tal = (t = '') => Array.from({ length: 99 }, (_, i) => i + 1).find(i => t.includes(`${O.heltOrd(i)} vargar`)) ?? 0;
+    const kr = tal(varg.h?.krönika), my = tal(varg.h?.myt);
+    return [
+      [`krönikan säger det som hände: ${varg.h?.krönika}`, kr === 3],
+      [`myten säger fler vargar än krönikan: ${varg.h?.myt} (${my} mot ${kr})`, my > kr && my === Math.round(3 * SIM.KYRKA.mytTal)],
+      [`helgonet som dödade vargarna hör till jakten (${varg.h?.omr})`, varg.h?.omr === 'jakt'],
+      ['fliken Religion visar området vid helgonet', (varg.html.split('<li').find(x => x.includes(`Helgonet ${varg.d.name}`)) ?? '').includes(SIM.GUDAR.jakt.namn)],
+      [`namnet byn gav går före det den minns (${namn.d.binamn?.namn}: ${namn.h?.omr})`, namn.h?.omr === 'jakt'],
+      [`den som slogs mot rövarna hör till kriget, smeden till hantverket och ledaren som tog byn genom vintern till skörden (${krigare?.omr}, ${smed?.omr}, ${ledare?.omr})`, krigare?.omr === 'kriget' && smed?.omr === 'hantverk' && ledare?.omr === 'skord'],
+      [`den vars minne inte hör till något område får inget, och myten hittar inte på något tal (${utan?.myt})`, !!utan && utan.omr === undefined && utan.myt.startsWith(utan.krönika.split('. ')[0]!.replace(/\.$/, ''))],
+    ] as [string, boolean][];
+  },
+};

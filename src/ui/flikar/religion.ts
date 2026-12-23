@@ -24,7 +24,7 @@ function kultHtml(tr: Tro) {
   });
   if (tr.plan) rad.push(`<li title="${esc(planKlar(s, tr) ? 'Planen är klar' : 'Planen bestäms del för del i trons krets')}">${tecknet('sym_troshus', '📜')} Trons hus${planKlar(s, tr) ? ` (${esc(troshusNamn(s, tr))})` : ''}: ${esc(planText(s, tr))}${planKlar(s, tr) ? ` · ${troshusKlart(s, tr) ? 'står klart' : troshusAv(s, tr).length ? 'byggs' : 'väntar på kyrkans egendom'}` : ''}</li>`); // planen (steg 10.3.18)
   if (forradSum(s, tr)) rad.push(`<li title="${esc(Object.entries(kyrkansForrad(s, tr)).filter(([, n]) => n >= 1).map(([k, n]) => styck(Math.floor(n + 1e-9), k)).join(', '))}">${tecknet('sym_kyrkoforrad', '📜')} Kyrkans förråd: ${forradSum(s, tr)}</li>`);
-  for (const h of tr.helgon ?? []) rad.push(`<li title="${esc(`Krönikan: ${h.krönika} Myten: ${h.myt}`)}">${tecknet('sym_helgon', '✨')} Helgonet ${esc(h.namn)}</li>`);
+  for (const h of tr.helgon ?? []) rad.push(`<li title="${esc(`Krönikan: ${h.krönika} Myten: ${h.myt}`)}">${tecknet('sym_helgon', '✨')} Helgonet ${esc(h.namn)}${h.omr ? ` <small class="muted">${esc(GUD_OMR[h.omr].namn)}</small>` : ''}</li>`);
   const sten = heligaStenar(s, tr)[0]; // ristat på en sten (steg 10.6.2): stensymbolen, och den ristade texten vid tryck
   if (tr.kvade) rad.push(sten ? `<li title="${esc(`Ristat: ${sten.text}`)}" tabindex="0">${tecknet('sym_kvade', '📜')}🪨 Heliga kväden</li>` : `<li title="${esc(tr.kvade.text)}">${tecknet('sym_kvade', '📜')} Heliga kväden</li>`);
   if (s.ritual?.tro === tr.id) rad.push(`<li>Just nu: ${esc(s.ritual.namn ?? RITUALER[s.ritual.k].namn)}</li>`);

@@ -226,23 +226,23 @@ export function satSkala(s: State, tr: Tro, k: SkalaId) {
 
 // ---------- gudarna (registret, steg 4.1.5) ----------
 // ett område som en gud råder över: namn (i listor och fliken), om (i meningar: "råder över åskan och himlen"), forled: ordleden
-// som namnet börjar med (Is-grim, Eld-vald), i: var anden bor på Natur-sidan, heder: hedersnamnen (rykten.ts) som knyter en död
-// bybo till området, och symbolen (ikoner.ts). Händelserna som föder området står där de händer (gudHandelse)
+// som namnet börjar med (Is-grim, Eld-vald), i: var anden bor på Natur-sidan, heder: hedersnamnen och intrycken (rykten.ts) som knyter
+// en död bybo, en förfader eller ett helgon, till området (omrAv), och symbolen (ikoner.ts). Händelserna som föder området står där de händer (gudHandelse)
 // djur: arterna guden kan göra heliga (steg 10.3.15); mat: huvudingredienserna i gudens matbud (steg 10.3.16)
 // farg: gudens färg ur FARGER, som blir trons färg när guden är den tron senast bekräftade (trosFarg i farg.ts, steg 16.3.299)
 interface GudDef { namn: string; om: string; forled: string[]; i: string[]; heder: IntryckTyp[]; djur: string[]; mat: string[]; sym: string; farg: FargId }
 export const GUDAR = {
   aska: { namn: 'Åska och himmel', om: 'åskan och himlen', forled: ['Dun', 'Blix', 'Sky', 'Ås'], i: ['åskmolnen', 'den stora örnen', 'den höga eken'], heder: [], djur: [], mat: [], sym: 'gud_aska', farg: 'blatt' },
   sjon: { namn: 'Sjön och vattnet', om: 'sjön och vattnet', forled: ['Djup', 'Våg', 'Sjö', 'Strand'], i: ['den stora gäddan', 'djupet', 'forsen'], heder: [], djur: [], mat: ['fisk'], sym: 'gud_sjon', farg: 'blatt' },
-  skord: { namn: 'Skörd och jord', om: 'skörden och jorden', forled: ['Ax', 'Korn', 'Mull', 'Fröd'], i: ['den första tuvan', 'det gamla äppelträdet', 'åkerns sten'], heder: ['generos', 'flitig', 'rattvis'], djur: ['far', 'get'], mat: ['sad'], sym: 'gud_skord', farg: 'gult' },
+  skord: { namn: 'Skörd och jord', om: 'skörden och jorden', forled: ['Ax', 'Korn', 'Mull', 'Fröd'], i: ['den första tuvan', 'det gamla äppelträdet', 'åkerns sten'], heder: ['generos', 'flitig', 'rattvis', 'forutseende'], djur: ['far', 'get'], mat: ['sad'], sym: 'gud_skord', farg: 'gult' },
   doden: { namn: 'Döden', om: 'döden', forled: ['Grav', 'Mörk', 'Natt', 'Skugg'], i: ['korpen', 'den döda granen', 'mossen'], heder: [], djur: ['fagel'], mat: [], sym: 'gud_doden', farg: 'svart' },
   jakt: { namn: 'Jakt och skog', om: 'jakten och skogen', forled: ['Varg', 'Hjort', 'Skog', 'Björk'], i: ['den vita hjorten', 'den gamla vargen', 'den stora granen'], heder: ['vargdodare', 'bjorndodare'], djur: ['varg', 'radjur', 'kanin'], mat: ['kott'], sym: 'gud_jakt', farg: 'gront' },
   elden: { namn: 'Elden', om: 'elden', forled: ['Eld', 'Glöd', 'Brand', 'Bål'], i: ['glöden', 'den svarta stenen vid elden', 'röken'], heder: [], djur: [], mat: [], sym: 'gud_elden', farg: 'rott' },
   vintern: { namn: 'Vintern och isen', om: 'vintern och isen', forled: ['Is', 'Frost', 'Snö', 'Rim'], i: ['isen på sjön', 'snöugglan', 'den frusna forsen'], heder: [], djur: [], mat: [], sym: 'gud_vintern', farg: 'blatt' },
   solen: { namn: 'Solen', om: 'solen', forled: ['Sol', 'Ljus', 'Dag', 'Glans'], i: ['solstenen', 'lärkan', 'kullen i öster'], heder: [], djur: [], mat: ['bar'], sym: 'gud_solen', farg: 'gult' },
   atten: { namn: 'Ätten', om: 'ätten och barnen', forled: ['Ätt', 'Ung', 'Barn', 'Stam'], i: ['den gamla linden', 'källan', 'björnmodern'], heder: ['hjalpsam'], djur: ['bjorn'], mat: [], sym: 'gud_atten', farg: 'brunt' },
-  kriget: { namn: 'Kriget', om: 'kriget och striden', forled: ['Sköld', 'Spjut', 'Strid', 'Hugg'], i: ['vildsvinet', 'den kluvna stenen', 'korpen'], heder: ['stark'], djur: ['fagel'], mat: [], sym: 'gud_kriget', farg: 'rott' },
-  hantverk: { namn: 'Hantverket', om: 'hantverket', forled: ['Smid', 'Sten', 'Hamr', 'Tälj'], i: ['flintberget', 'bävern', 'den gamla stubben'], heder: ['skicklig', 'rik'], djur: [], mat: [], sym: 'gud_hantverk', farg: 'brunt' },
+  kriget: { namn: 'Kriget', om: 'kriget och striden', forled: ['Sköld', 'Spjut', 'Strid', 'Hugg'], i: ['vildsvinet', 'den kluvna stenen', 'korpen'], heder: ['stark', 'forsvarare'], djur: ['fagel'], mat: [], sym: 'gud_kriget', farg: 'rott' },
+  hantverk: { namn: 'Hantverket', om: 'hantverket', forled: ['Smid', 'Sten', 'Hamr', 'Tälj'], i: ['flintberget', 'bävern', 'den gamla stubben'], heder: ['skicklig', 'rik', 'smed'], djur: [], mat: [], sym: 'gud_hantverk', farg: 'brunt' },
 } satisfies Record<string, GudDef>;
 export type GudOmr = keyof typeof GUDAR;
 export const GUD_OMR: Record<GudOmr, GudDef> = GUDAR;
@@ -370,7 +370,7 @@ export interface Tro { skattRest?: number; // kyrkskatten mot nästa hela sak (s
   hogtidDag?: number; // dygnet då högtiden hölls: också en helig dag (steg 10.3.16)
   sida?: Partial<Record<SkalaId, -1 | 1>>; // sidan varje skala senast lutade åt (steg 15.2.7)
   bud?: import('./kyrka').AntagetBud[]; plan?: import('./troshus').TrosPlan; planRutor?: number; /* planen för trons hus och dess golvrutor (steg 10.3.18) */ planVuxna?: number; planNej?: Record<string, { pa: number; golv: number }>; /* de vuxna troende när storleken avgjordes, och en möbel som fick nej: skalans sida och husets golvrutor då (steg 10.3.21) */ roster?: import('./rost').Omrostning[]; nedrostat?: Record<string, number>; // trons omröstningar, och det som röstats ned och vilar (steg 10.3.2)
-  skrift?: boolean; /* tron har en helig skrift (steg 10.6.3, skrift.ts), räknat en gång i timmen */ forrad?: Record<string, number>; /* bara i äldre sparfiler (före steg 10.3.17) */ framPris?: string; /* det kyrkan lagt undan för ett framträdande (steg 10.7.18) */ hov?: { x: number; y: number; prog: number; klar?: number }; tempel?: { x: number; y: number; prog: number; klar?: number }; /* hov, tempel och gudabild bara i äldre sparfiler (före steg 10.3.19) */ fodda?: number; offrad?: number; gudabild?: number; helgon?: { id: number; namn: string; t: number; krönika: string; myt: string }[]; kvade?: { t: number; text: string; av: number; larjunge?: number }; x?: number; y?: number; prast?: number; hogtid?: number; heligKand?: { x: number; y: number; t: number; om: string }[]; brollop?: number; fodd?: number; vuxen?: number; skord?: number; /* när de troende senast fick en god skörd */ svar?: number; /* när en svår tid (svält, kyla, en motgång) senast tog slut */ farorFor?: boolean; /* om det fanns faror vid förra dygnsräkningen (steg 16.3.301) */ leddBon?: number; synrit?: number; /* när synriten senast lades i kön (steg 15.6.4, syner.ts) */ myrOffer?: number; /* när offret i myren senast lades i kön (steg 12.1.5) */ myrSankt?: string; /* det som senast sänktes i myren ('ett svärd'), samtalens ämne (steg 15.2.1) */ profeter?: number[]; gravSlag?: 'helig' | 'vatten' | 'bryn' | 'by'; /* bara i äldre sparfiler (före steg 10.4.6) */ id: number; grundare: number; gnamn: string; t: number; k: TeckenTyp; om?: string; bakom: string; vill: string; svek: string; natur: number; manga: number; bekr: number; slut?: number; ar: number; namn?: string; sym?: string; ber?: string; sk?: Partial<Record<SkalaId, number>>; gudar?: Gud[] }
+  skrift?: boolean; /* tron har en helig skrift (steg 10.6.3, skrift.ts), räknat en gång i timmen */ forrad?: Record<string, number>; /* bara i äldre sparfiler (före steg 10.3.17) */ framPris?: string; /* det kyrkan lagt undan för ett framträdande (steg 10.7.18) */ hov?: { x: number; y: number; prog: number; klar?: number }; tempel?: { x: number; y: number; prog: number; klar?: number }; /* hov, tempel och gudabild bara i äldre sparfiler (före steg 10.3.19) */ fodda?: number; offrad?: number; gudabild?: number; helgon?: { id: number; namn: string; t: number; krönika: string; myt: string; omr?: GudOmr /* det hen gjorde knyter hen till (steg 16.3.225) */ }[]; kvade?: { t: number; text: string; av: number; larjunge?: number }; x?: number; y?: number; prast?: number; hogtid?: number; heligKand?: { x: number; y: number; t: number; om: string }[]; brollop?: number; fodd?: number; vuxen?: number; skord?: number; /* när de troende senast fick en god skörd */ svar?: number; /* när en svår tid (svält, kyla, en motgång) senast tog slut */ farorFor?: boolean; /* om det fanns faror vid förra dygnsräkningen (steg 16.3.301) */ leddBon?: number; synrit?: number; /* när synriten senast lades i kön (steg 15.6.4, syner.ts) */ myrOffer?: number; /* när offret i myren senast lades i kön (steg 12.1.5) */ myrSankt?: string; /* det som senast sänktes i myren ('ett svärd'), samtalens ämne (steg 15.2.1) */ profeter?: number[]; gravSlag?: 'helig' | 'vatten' | 'bryn' | 'by'; /* bara i äldre sparfiler (före steg 10.4.6) */ id: number; grundare: number; gnamn: string; t: number; k: TeckenTyp; om?: string; bakom: string; vill: string; svek: string; natur: number; manga: number; bekr: number; slut?: number; ar: number; namn?: string; sym?: string; ber?: string; sk?: Partial<Record<SkalaId, number>>; gudar?: Gud[] }
 export const troOf = (s: State, id: number | undefined) => id === undefined ? undefined : s.tron?.find(t => t.id === id);
 export const troende = (s: State, tr: Tro) => living(s).filter(p => p.tro === tr.id);
 // tolkningen som meningar: "Den som bor i åskmolnen vill att man tystnar när det mullrar. Om man sviker: blixten slår ner i ens hus."
@@ -453,14 +453,19 @@ function namnge(s: State, tr: Tro, folk: Person[]) {
 }
 
 // ---------- gudarna (steg 4.1.5) ----------
+// området en död bybo hör till genom det hen gjorde: det första av intrycken ks (det viktigaste först) som står i något områdes
+// heder, eller för trons grundare den första guden. Samma för förfadern och helgonet (helgonDygn i kyrka.ts, steg 16.3.225)
+export function omrAv(tr: Tro, p: Person, ks: IntryckTyp[]): GudOmr | undefined {
+  for (const k of ks) { const o = (Object.keys(GUDAR) as GudOmr[]).find(x => GUD_OMR[x].heder.includes(k)); if (o) return o; }
+  return p.id === tr.grundare ? tr.gudar?.[0]?.omr[0] : undefined;
+}
 // en död bybo som byn fortfarande berättar om (ett hedersnamn), eller trons grundare, kan bli förfader: tidigast GUD.generation
 // dygn efter döden och när ingen som var gammal nog att minnas hen lever. omr: det område hen hör till (hedersnamnet), eller
 // för grundaren trons första gud. Den som redan är förfader i tron blir det inte igen
 function forfaderOmr(s: State, tr: Tro, p: Person): GudOmr | undefined {
   if (p.died === undefined || s.now - p.died < GUD.generation * DAY || tr.gudar?.some(g => g.pid === p.id)) return;
   if (living(s).some(q => ageOf(q, p.died!) >= UPPV.fran)) return;
-  const h = p.binamn && (Object.keys(GUDAR) as GudOmr[]).find(o => (GUD_OMR[o].heder as string[]).includes(p.binamn!.k));
-  return h || (p.id === tr.grundare ? tr.gudar?.[0]?.omr[0] : undefined);
+  return omrAv(tr, p, p.binamn ? [p.binamn.k] : []);
 }
 const forfaderNamn = (p: Person) => p.binamn ? `${p.name} ${p.binamn.namn}` : p.name; // som heltNamn (berattelser.ts)
 // ett nytt namn av ordled: forleden ur området och ett efterled, aldrig en verklig gud och aldrig ett namn en annan gud i byn har

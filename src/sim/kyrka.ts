@@ -12,13 +12,14 @@ import { chansTid, clamp, rnd } from './slump';
 import { type Sed, drarSed, habitShare } from './seder';
 import { ata } from './naring';
 import { ALDER, KROPP, type BudTillfalle, ageOf, byId, count, getRel, living, log, relKey, satBudTillfalle, stat } from './folk';
-import { INTRYCK, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from './rykten';
+import { INTRYCK, type IntryckTyp, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from './rykten';
 import { FOOD, KOTTSLAG, maltidsNiva, sakNamn } from './saker';
 import { type Ting, tingOf } from './agande';
 import { MASTERVERK, kvNamn } from './kvalitet';
 import { kronika } from './historik';
+import { bedriftRad } from './berattelser';
 import { SKRIFT } from './skriftTal';
-import { GUDAR, Tro, andlighet, gudarOf, skalaV, troNamn, rymsBud, troOf, troende } from './religion';
+import { GUDAR, Tro, andlighet, gudarOf, omrAv, skalaV, troNamn, rymsBud, troOf, troende } from './religion';
 import { harMyr } from './myr';
 import { farorNu, KULT, RITUALER, type RitualId, farBliPrast, heligaFor, helga, helig, heligaKandidater, hogtidAv, hogtidNamn, hogtidNu, prastOf, prastRang } from './kult';
 import { FRAGOR, Fraga, FragaData, oppnaSed, rostaOm } from './rost';
@@ -52,6 +53,7 @@ export const KYRKA = balans('kyrka', {
   stotaUt: 5, // så mycket skuld innan en sträng och mäktig kyrka stöter ut någon
   helgonDygn: 28, // ett helgon blir det tidigast så här många dygn (år i spelet) efter döden, en generation
   helgonRykte: 1, // så ryktbar bland de levande, med gott anseende, måste den döda vara för att bli helgon (steg 10.7.4); sätts efter räknaren helgon i balansen
+  mytTal: 4, // så många gånger större är talet i helgonets myt än i krönikan: tre vargar blir tolv (steg 16.3.225)
   framPris: 2, // så många hela saker kyrkan betalar för ett framträdande (steg 10.7.18)
   fram: 0.12, // chansen per kväll att den som talar för tron lägger fram något (steg 10.3.2)
   tillfalle: 2, // ett bröllop eller en födsel bland de troende lyfter fram budet i så här många dygn (år i spelet); högtiden efter en god skörd eller en svår tid avtar under lika lång tid (steg 16.3.301)
@@ -492,9 +494,12 @@ export function helgonDygn(s: State) {
       if (r >= bast && a > 0) { bast = r; kand = p; }
     }
     if (!kand) continue;
-    const om = samlatIntryck(s, kand.id).slice(0, 3).map(([k]) => `${kand!.name} var ${INTRYCK[k].namn}`);
-    const fame = kand.fame.length ? kand.fame : om;
-    (tr.helgon ??= []).push({ id: kand.id, namn: kand.name, t: s.now, krönika: fame.slice(0, 3).join('. ') + '.', myt: `${fame[0] ?? kand.name}. Så berättar de, och varje gång blir det större.` });
+    // krönikan: bedriften i tal och det hen är ihågkommen för. Myten är krönikans första rad med talet förstorat, och området är det
+    // hen gjorde: namnet byn gav, annars det byn minns starkast (steg 16.3.225)
+    const minns: IntryckTyp[] = samlatIntryck(s, kand.id).map(([k]) => k), rad = bedriftRad(kand);
+    const fame = [...(rad ? [rad] : []), ...(kand.fame.length ? kand.fame : minns.map(k => `${kand!.name} var ${INTRYCK[k].namn}`))].slice(0, 3);
+    const omr = omrAv(tr, kand, [...(kand.binamn ? [kand.binamn.k] : []), ...minns]);
+    (tr.helgon ??= []).push({ id: kand.id, namn: kand.name, t: s.now, krönika: fame.join('. ') + '.', myt: `${bedriftRad(kand, KYRKA.mytTal) ?? fame[0] ?? kand.name}. Så berättar de, och varje gång blir det större.`, ...(omr ? { omr } : {}) });
     count(s, 'helgon'); const gh = s.gravar?.find(g => g.vem === kand!.id); if (gh) gh.stor = true; // helgonet är stort och får de storas vård (steg 10.4.2)
     const t = `${kand.name} har blivit ett helgon i ${troNamn(tr, s).toLowerCase()}.`;
     log(s, t, 'rel', []); kronika(s, t, 'tro');

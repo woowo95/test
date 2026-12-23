@@ -3170,14 +3170,24 @@ function bastPa(s: State, p: Person): Skill | undefined {
   for (const k of SKILLS) if (k !== 'narstrid' && k !== 'traff' && p.skill[k] >= BERATT.bastSk && vuxna.every(q => q.skill[k] < p.skill[k]) && (!bast || p.skill[k] > p.skill[bast])) bast = k;
   return bast;
 }
-// bedrifterna i tal (räknade i p.liv när de hände): [mallen, vikten, texten]
-const ggrOrd = ganger;
+// bedrifterna i tal (räknade i p.liv när de hände), den viktigaste först. min: så många gånger innan det berättas, mall och vikt:
+// meningen i beskrivningen, vad: antalet i den, rad: raden i krönikan och myten om ett helgon (steg 16.3.225)
+interface TalBedrift { k: string; min: number; mall?: MallId; vikt?: (n: number) => number; vad: (n: number) => string; rad: (n: number) => string }
+const TAL_BEDRIFTER: TalBedrift[] = [
+  { k: 'vargar', min: 1, mall: 'besk_vargar', vikt: n => 0.65 + Math.min(0.2, 0.05 * n), vad: n => n === 1 ? 'en varg' : `${talOrd(n)} vargar`, rad: n => `Dödade ${n === 1 ? 'en varg' : `${heltOrd(n)} vargar`}` },
+  { k: 'bjornar', min: 1, vad: n => n === 1 ? 'en björn' : `${talOrd(n)} björnar`, rad: n => `Dödade ${n === 1 ? 'en björn' : `${heltOrd(n)} björnar`}` },
+  { k: 'hus', min: 1, mall: 'besk_hus', vikt: n => 0.55 + Math.min(0.15, 0.05 * n), vad: n => n === 1 ? 'ett hus' : `${talOrd(n)} hus`, rad: n => `Byggde ${heltOrd(n, true)} hus` },
+  { k: 'vardat', min: BERATT.vardMin, mall: 'besk_vardat', vikt: () => 0.55, vad: ganger, rad: n => `Vårdade sjuka och skadade ${n === 1 ? 'en gång' : `${heltOrd(n)} gånger`}` },
+];
+const talBedrift = (p: Person, medMall = false) => TAL_BEDRIFTER.find(d => (p.liv?.[d.k] ?? 0) >= d.min && (!medMall || d.mall));
 function talDel(p: Person): [MallId, number, string] | undefined {
-  const l = p.liv ?? {};
-  if (l.vargar) return ['besk_vargar', 0.65 + Math.min(0.2, 0.05 * l.vargar), l.vargar === 1 ? 'en varg' : `${talOrd(l.vargar)} vargar`];
-  if (l.hus) return ['besk_hus', 0.55 + Math.min(0.15, 0.05 * l.hus), l.hus === 1 ? 'ett hus' : `${talOrd(l.hus)} hus`];
-  if ((l.vardat ?? 0) >= BERATT.vardMin) return ['besk_vardat', 0.55, ggrOrd(l.vardat)];
-  return undefined;
+  const d = talBedrift(p, true), n = d && p.liv![d.k];
+  return d && [d.mall!, d.vikt!(n!), d.vad(n!)];
+}
+// den viktigaste bedriften i tal som en rad ("Dödade tre vargar"), med talet gånger faktor: så som det var (1) eller som myten säger
+export function bedriftRad(p: Person, faktor = 1) {
+  const d = talBedrift(p);
+  return d && d.rad(Math.round(p.liv![d.k] * faktor));
 }
 // läraren (mentorn, steg 3.1.1) eller lärlingen: den unga som har hen som mentor
 function laraVem(s: State, p: Person): [MallId, Person] | undefined {
