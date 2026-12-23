@@ -13169,6 +13169,15 @@ SCENARIER.satsikvar = {
     }
     ut.push([`tas stationen bort i testläget eller brinner den upp ligger det som låg i den bredvid, i hela saker och bara det som inte brinner efter en brand, och ingen bränning blir kvar${fel.length ? ` (${fel.join('; ')})` : ''}`, !fel.length && bredvid]);
     ut.push([`en tornado som tar stationen lämnar det som låg i den på marken, utom det vinden slår sönder (${tornador} av ${RADER.length} stationer togs${tornadofel.length ? `; ${tornadofel.join('; ')}` : ''})`, tornador === RADER.length && !tornadofel.length]);
+    // det blötta kornet är ingen sak: försvinner ställningen är det korn igen, eller malt om det hann torka (HANG_SORT)
+    {
+      const b = by(RADER.find(r => r.k === 'tork')!)!, malt = (dygn: number) => {
+        const s = SIM.cloneState(b.s), t = SIM.stationById(s, b.t.id)!; t.tork = [{ k: SIM.MALTKORN, n: 4, t: s.now - dygn * DAY, ag: {} }];
+        s.stackar = []; SIM.changed(s); SIM.taBortStation(s, t); return ligger(s);
+      };
+      const vatt = malt(SIM.TORK.maltDygn - 0.5), torrt = malt(SIM.TORK.maltDygn + 0.5);
+      ut.push([`blött korn på en torkställning som försvinner: ${ord(vatt)} på marken innan det torkat, ${ord(torrt)} efter`, lika(vatt, { korn: 4 }) && lika(torrt, { malt: 4 })]);
+    }
     // en tom station: någon arbetar vid den, och något läggs i medan den plockas isär eller lyfts
     {
       const { s, t, f, p } = by(RADER[0])!, q = vuxna(s)[1]!, at = SIM.vidStation(t);
