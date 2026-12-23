@@ -4152,11 +4152,12 @@ SCENARIER.prastpaminner = {
       for (const p of v) { p.intryck = []; p.paminnd = undefined; p.task = undefined; }
       pr.intryck = [ny(1, 'drap', 3)]; w.intryck = [ny(0.5, 'sla', 4)]; u.intryck = [ny(0.5, 'sla', 4)];
       for (const q of [pr, w, x]) q.task = { act: 'ritual', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
-      s.ritual = { k, tro: tr.id, start: s.now - SIM.HOUR, slut: s.now, x: pr.x, y: pr.y }; SIM.ritualTimme(s);
+      s.ritual = { k, tro: tr.id, start: s.now - SIM.HOUR, slut: s.now, x: pr.x, y: pr.y };
+      const tror = SIM.troPa(s, x, pr) * SIM.RYKTE.led; SIM.ritualTimme(s); // hur mycket x tror på prästen när hen berättar
       const om = (p: Person) => SIM.intryckOm(p, D, 'valdsam');
-      return { w: om(w), u: om(u), x: om(x), prast: om(pr)!, wC: om(w)?.c ?? 0, uC: om(u)?.c ?? 0, xC: om(x)?.c ?? 0, xPamind: x.paminnd?.[D] !== undefined, wBev: (om(w)?.bev ?? []).map(y => y.h), uBev: (om(u)?.bev ?? []).map(y => y.h) };
+      return { w: om(w), u: om(u), x: om(x), tror, prC: om(pr)?.c ?? 0, wC: om(w)?.c ?? 0, uC: om(u)?.c ?? 0, xC: om(x)?.c ?? 0, xPamind: x.paminnd?.[D] !== undefined, wBev: (om(w)?.bev ?? []).map(y => y.h), uBev: (om(u)?.bev ?? []).map(y => y.h) };
     };
-    const tror = SIM.troPa(s, x, pr) * SIM.RYKTE.led, hog = ritual('hogtid'), bon = ritual('leddBon');
+    const hog = ritual('hogtid'), bon = ritual('leddBon');
     // hur många dygn var och en har minnet kvar efter bönen
     const nu = s.now, kvar = { w: 0, u: 0 };
     for (let n = 1; n < 2000 && (w.intryck?.includes(bon.w!) || u.intryck?.includes(bon.u!)); n++) {
@@ -4172,8 +4173,8 @@ SCENARIER.prastpaminner = {
       [`den som inte var med minns inte säkrare (${bon.uC.toFixed(3)} och ${hog.uC.toFixed(3)}) och får inget tillbaka (${bon.uBev.join(', ')})`, nara(bon.uC, 0.5) && nara(hog.uC, 0.5) && bon.uBev.join() === 'sla'],
       [`den som var med får tillbaka en händelse som prästen minns (${bon.wBev.join(', ')})`, bon.wBev.length === 2 && bon.wBev.includes('drap')],
       [`den som var med har minnet kvar längre (${kvar.w} mot ${kvar.u} dygn)`, kvar.w > kvar.u && kvar.u > 0],
-      [`den som inte mindes får bara berättelsen (säkerheten ${bon.xC.toFixed(3)}, väntat ${tror.toFixed(3)})`, bon.xC > 0 && nara(bon.xC, tror) && !bon.xPamind],
-      [`prästens eget minne är som det var (${bon.prast.c.toFixed(3)})`, nara(bon.prast.c, 1)],
+      [`den som inte mindes får bara berättelsen (säkerheten ${bon.xC.toFixed(3)}, väntat ${bon.tror.toFixed(3)})`, bon.xC > 0 && nara(bon.xC, bon.tror) && !bon.xPamind],
+      [`prästens eget minne är som det var (${bon.prC.toFixed(3)})`, nara(bon.prC, 1)],
       [`tiger prästen om de döda påminns ingen (${tyst.wC.toFixed(3)})`, nara(tyst.wC, 0.5) && !tyst.x],
     ];
   },
