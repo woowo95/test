@@ -13,7 +13,7 @@ import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGan
 import { han, hans, sinOrd, stor } from './ord';
 import { getable, isFamily, Recept, takeMaterial } from './behov';
 import { byBrist, eldReserv, materialBuffert, stationBrist } from './forradsmal';
-import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar, tingLedigt } from './agande';
+import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar, forstAv, tingLedigt } from './agande';
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
@@ -1826,7 +1826,7 @@ export function kanGoraTillbehor(s: State, p: Person, k: TillbehorSlag) {
   return utan > gor && Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && (!d.kar || !!tomtKar(s, d.kar, p));
 }
 // en tom och ledig behållare av sorten k som ingen använder (brännpannans kruka)
-const tomtKar = (s: State, k: string, p: Person) => tingOf(s).find(t => t.k === k && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0 && tingLedigt(s, t, p));
+const tomtKar = (s: State, k: string, p: Person) => forstAv(p, tingOf(s).filter(t => t.k === k && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0 && tingLedigt(s, t, p)));
 // platsen dit den som gör tillbehöret går: framför den första stationen som saknar det
 export function tillbehorSpot(s: State, k: TillbehorSlag) {
   const t = utanTillbehor(s, k)[0];

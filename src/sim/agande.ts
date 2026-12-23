@@ -101,6 +101,11 @@ export function anvandsNu(s: State, t: Ting, p?: Person) {
 export const tingLedigt = (s: State, t: Ting, p?: Person) => !anvandsNu(s, t, p) && (t.hos === undefined || !p || t.hos === p.id || lends(s, t.agare, p));
 // kärlet tas ur handen det blivit kvar i och används: det ställs i förrådet (placeTools i lager.ts), som redskapen efter arbetet
 export const urHanden = (t: Ting) => { t.hos = undefined; };
+// var p går för att ta tinget t: hos den som har det i handen, annars till rutan det ligger på (undefined = det har ingen plats än)
+export const tingPlats = (s: State, t: Ting) => {
+  const q = t.hos === undefined ? undefined : byId(s, t.hos);
+  return q ? { x: q.x, y: q.y } : t.x === undefined || t.y === undefined ? undefined : { x: t.x + 0.5, y: t.y + 0.5 };
+};
 
 // kan p ta tinget? Inte om någon annan använder det
 function usable(s: State, p: Person, t: Ting) {
@@ -108,8 +113,10 @@ function usable(s: State, p: Person, t: Ting) {
   if (t.inne && t.inne.n > 0 && t.inne.v !== 'vatten') return false; // ett kärl med något annat än vatten i (målarfärg, tjära, saft) bärs inte som ett tomt kärl
   return !anvandsNu(s, t, p) && lends(s, t.agare, p);
 }
-// i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat. Inom det: bäst skick
-const rank = (p: Person, t: Ting) => harMed(p, t) ? 0 : t.agare === p.id ? 1 : t.agare === BYN ? 2 : t.hos === undefined ? 3 : 4;
+// i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat (det som ligger före det i en annans hand). Redskapen
+// (ledigtTing) och kärlen som passar lika bra (forstAv: vätskorna, maten, stationerna och fängelset) tas i samma ordning
+export const rank = (p: Person | undefined, t: Ting) => p && harMed(p, t) ? 0 : p && t.agare === p.id ? 1 : t.agare === BYN ? 2 : t.hos === undefined ? 3 : 4;
+export const forstAv = (p: Person | undefined, ts: Ting[]): Ting | undefined => ts.sort((a, b) => rank(p, a) - rank(p, b) || a.id - b.id)[0];
 const freeOf = (s: State, p: Person, k: string) => toolsOf(s, k).filter(t => usable(s, p, t));
 // gravgodset (steg 13.1.4): den som saknar ett redskap och tar av andras tar det ur en grav, med samma stöld som annars
 // (grav.ts sätter kroken; n = hur många hen kan ta, ta = tar det bästa och ger tinget)

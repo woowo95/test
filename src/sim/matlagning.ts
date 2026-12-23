@@ -20,7 +20,7 @@ import { loggBer } from './berattelser';
 import { balans } from './balans';
 import { SJUK, insjukna } from './sjukdom';
 import { INGREDIENSER, KATEGORIER, Kategori, Maltidsniva, RATT, RATT_HUVUD, RATT_HUVUD_LIST, RATT_SAKER, RattHuvud, grupperAv, hallerSteg, nivaAvGrupper, rattId, utsadeKrok } from './ratter';
-import { type Ting, tingLedigt, tingOf, urHanden, vattenI } from './agande';
+import { type Ting, forstAv, tingLedigt, tingOf, urHanden, vattenI } from './agande';
 import { temperature } from './vader';
 import { roofed } from './byggnad';
 import { getable, takeMaterial } from './behov';
@@ -454,7 +454,7 @@ const KOKKARL_LIST = Object.keys(KOKKARL);
 // högst så mycket som rätten kokas i (vatten): krukan är också ett vattenkärl, och vattnet i den är det rätten kokas i, som tas ur
 // den först (kokaKlar), så att den är tom när råvarorna läggs i (steg 16.3.100)
 const kanKokaI = (t: Ting, vatten: number) => !t.inne || vattenI(t) === t.inne.n && t.inne.n <= vatten;
-export const ledigKruka = (s: State, vatten = 0, p?: Person) => { for (const k of KOKKARL_LIST) { const t = tingOf(s).find(t => t.k === k && t.ler === undefined && kanKokaI(t, vatten) && !t.kok && !t.vaxt && t.c > 0 && tingLedigt(s, t, p)); if (t) return t; } return undefined; };
+export const ledigKruka = (s: State, vatten = 0, p?: Person) => { for (const k of KOKKARL_LIST) { const t = forstAv(p, tingOf(s).filter(t => t.k === k && t.ler === undefined && kanKokaI(t, vatten) && !t.kok && !t.vaxt && t.c > 0 && tingLedigt(s, t, p))); if (t) return t; } return undefined; };
 // krukorna som står på elden
 export const kokarNu = (s: State) => tingOf(s).filter(t => t.kok && !t.kok.klar);
 // så mycket av k som syras eller sjuder i krukorna just nu

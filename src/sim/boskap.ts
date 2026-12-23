@@ -208,8 +208,8 @@ export function mjolkaKlar(s: State, p: Person, ref?: number) {
   if (forstaGang(s, 'mjolkatGet')) log(s, `${p.name} mjölkade byns första ${tamArt(d.art).ord[1]}.`, 'world', [p.id]);
 }
 const mjolkKar = (s: State, n: number, p: Person) => {
-  const lediga = ledigaFor(s, 'mjolk', p);
-  return lediga.find(t => karRymmer(t) >= n) ?? lediga[lediga.length - 1];
+  const lediga = ledigaFor(s, 'mjolk', p), storst = Math.max(...lediga.map(karRymmer));
+  return lediga.find(t => karRymmer(t) >= Math.min(n, storst)); // den minsta som rymmer mjölken, annars den största, och bland lika stora den hen tar först (ledigaFor)
 };
 
 // ---------- slakten av tamdjuren (steg 9.8.7) ----------

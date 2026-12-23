@@ -4,7 +4,7 @@ import { DAY, HOUR, MIN, Person, State, W } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { KROPP, REL, byId, count, isKin, log, relKey, stat, living, upptagen } from './folk';
-import { tingLedigt, tingOf, urHanden } from './agande';
+import { forstAv, tingLedigt, tingOf, urHanden } from './agande';
 import { bitsOf, dorrDef, gridOf, housesOf, husById, type Hus } from './byggnad';
 import { moodOf } from './humor';
 import { tanke } from './tankar';
@@ -200,7 +200,7 @@ export function krukPlats(s: State, hus: number) {
 function krukan(s: State, p: Person, hus: number) {
   const k = fangKruka(s, hus);
   if (!k) {
-    const fri = tingOf(s).find(t => friKruka(t) && tingLedigt(s, t, p)), pl = krukPlats(s, hus);
+    const fri = forstAv(p, tingOf(s).filter(t => friKruka(t) && tingLedigt(s, t, p))), pl = krukPlats(s, hus);
     if (fri && pl) { urHanden(fri); fri.fhus = hus; fri.inne = { v: 'latrin', n: 0, t: s.now }; fri.x = pl.x; fri.y = pl.y; count(s, 'fange_kruka_dit'); }
     return;
   }
