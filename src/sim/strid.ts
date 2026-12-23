@@ -623,13 +623,15 @@ const dist = (a: Kampe, b: Kampe) => Math.hypot(a.x - b.x, a.y - b.y);
 // och alla före hen är framme väljer hen en annan, men inte förbi ännu en som slåss (steg 16.3.477)
 // Väntar hen inte på någon som flyttar sig, för det är väggen och de fallna som tar platserna här, går hen till en plats på en annan sida om m
 const PLATSER = 16;
+const platsAvst = (k: Kampe) => { const rack = VAP[k.vapen].rack; return Math.max(rack * 0.9, Math.min(STRID.kropp, rack)); }; // så långt från målet platserna ligger
 function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | undefined {
   const rack = VAP[k.vapen].rack, d = dist(k, m);
-  const r = Math.max(rack * 0.9, Math.min(STRID.kropp, rack)), v = 2 * Math.PI / PLATSER, i0 = Math.round(Math.atan2(k.y - m.y, k.x - m.x) / v);
+  const r = platsAvst(k), v = 2 * Math.PI / PLATSER, i0 = Math.round(Math.atan2(k.y - m.y, k.x - m.x) / v);
   if (d <= rack) { if (k.platsV?.m === m.id) k.platsV = { m: m.id, i: (i0 + PLATSER) % PLATSER, x: m.x, y: m.y }; return k; } // platsen hen står på är nu hens
   const ute = (x: number, y: number) => x < KANT || y < KANT || x > st.w - KANT || y > st.h - KANT || iVagg(st, x, y);
   const andra = st.kampar.filter(o => o !== k && o !== m && (iStrid(o) || liggerIVagen(k, o)) && Math.hypot(o.x - m.x, o.y - m.y) < r + STRID.van); // också vännen som ligger, för över hen går man inte (fri)
-  const tar = (o: Kampe, x: number, y: number) => Math.hypot(o.x - x, o.y - y) < (o.sida === k.sida ? STRID.van : STRID.kropp);
+  // (en vän som inte är framme och har längre till platsen än k tar den inte: den som är närmast går först, tätt förbi, som i fri. Annars väntar två på varandra)
+  const tar = (o: Kampe, x: number, y: number) => { const dp = Math.hypot(o.x - x, o.y - y); return dp < (o.sida !== k.sida || !framme(o) && dp > Math.hypot(k.x - x, k.y - y) ? STRID.kropp : STRID.van); };
   const upptagen = (x: number, y: number) => andra.some(o => tar(o, x, y)), framme = (o: Kampe) => o.sida === k.sida && (o.lage === 'nere' || o.mal === m.id && dist(o, m) <= VAP[o.vapen].rack);
   const vid = (i: number) => ({ x: m.x + Math.cos(i * v) * r, y: m.y + Math.sin(i * v) * r }), pv = k.platsV;
   // den närmaste lediga platsen som det finns en väg till förbi väggarna och alla som står eller ligger i vägen
@@ -646,7 +648,7 @@ function platsVid(st: Strid, k: Kampe, m: Kampe): { x: number; y: number } | und
   if (pv?.m === m.id && Math.hypot(m.x - pv.x, m.y - pv.y) <= STRID.kropp) { // den valda platsen: står någon där väntar hen
     const { x, y } = vid(pv.i);
     ny = d <= rack + STRID.bakom + 1e-6 && k.vant <= 0 && !k.oppning && st.kampar.every(o => o.sida !== k.sida || o.mal !== m.id || !iStrid(o) || framme(o) || o.id >= k.id) && andra.some(o => framme(o) && tar(o, x, y));
-    if (!ny && !ute(x, y)) return upptagen(x, y) ? undefined : { x, y };
+    if (!ny && !ute(x, y) && !andra.some(o => o.lage === 'nere' && tar(o, x, y))) return upptagen(x, y) ? undefined : { x, y }; // (en plats där någon ligger blir inte ledig: då väljer hen en annan, också på håll)
   }
   const stangt = [false, false], h0 = vid(i0);
   let bast: { x: number; y: number; i: number } | undefined = bakom ? runt() : undefined;
@@ -852,13 +854,11 @@ export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: n
   if (c0 === c1) return true;
   const over = (x: number, y: number) => ligger.length > 0 && overFallen(st, k!, x, y), kant = [[c0], [c1]], i = [0, 0];
   if (ligger.length) {
-    const rack = nuRack(k!), n = Math.ceil(rack / RUT), x1 = c1 % W, y1 = Math.floor(c1 / W); kant[1] = [];
-    for (let cy = Math.max(0, y1 - n); cy <= Math.min(H - 1, y1 + n); cy++) for (let cx = Math.max(0, x1 - n); cx <= Math.min(W - 1, x1 + n); cx++) {
-      const x = (cx + 0.5) * RUT, y = (cy + 0.5) * RUT;
-      if (Math.hypot(x - b.x, y - b.y) > rack || over(x, y) || iVagg(st, x, y) || !sikt(st, x, y, b.x, b.y)) continue;
-      if (cy * W + cx === c0) return true;
-      kant[1].push(cy * W + cx);
-    }
+    const rack = nuRack(k!), skjuter = rack > VAP[k!.vapen].rack; kant[1] = [];
+    const prova = (x: number, y: number) => { if (x > 0 && y > 0 && x < st.w && y < st.h && !over(x, y) && !iVagg(st, x, y) && sikt(st, x, y, b.x, b.y)) kant[1].push(cell({ x, y })); };
+    if (skjuter) { const n = Math.ceil(rack / RUT); for (let ey = -n; ey <= n; ey++) for (let ex = -n; ex <= n; ex++) if (Math.hypot(ex, ey) * RUT <= rack) prova(b.x + ex * RUT, b.y + ey * RUT); }
+    else for (let i = 0; i < PLATSER; i++) prova(b.x + Math.cos(2 * Math.PI * i / PLATSER) * platsAvst(k!), b.y + Math.sin(2 * Math.PI * i / PLATSER) * platsAvst(k!)); // platserna vid målet, som i platsVid
+    if (kant[1].includes(c0)) return true;
   }
   const sedd = new Int8Array(W * H);
   sedd[c0] = 1; for (const c of kant[1]) sedd[c] = 2;
