@@ -8866,6 +8866,48 @@ SCENARIER.stridenstrid = {
   },
 };
 
+SCENARIER.intillslag = {
+  text: 'Steg 16.3.477: den som står intill sin fiende slår. I 400 strider där två med yxa möter en björn blir ingen stående strax utanför yxans räckvidd, på väg till en plats hen inte når, i mer än en halv minut. Och den som har ett baner nära sig under en fallen vän, som hen inte kommer fram till, slår fienden intill i stället för att stå still',
+  kor: () => {
+    const N = 400, INTILL = 1.6 /* rutor: strax utanför yxans räckvidd */, st0 = { styrka: 13.7, uthallighet: 13.4, mod: 13.8, smidighet: 9, skicklighet: 8.3, sikte: 8.3 };
+    const m = (id: number, x: number, y: number) => ({ id, namn: 'R' + id, sida: 0 as const, emp: 16.8, st: st0, vapen: 'yxa' as const, klader: [], fart: 1, blod: id === 2 ? 0.75 : 0.9, x, y });
+    let over = 0, langst = 0, slagen = 0;
+    for (let i = 0; i < N; i++) {
+      const g = SIM.nyStrid({ avsikt: 'skada', w: 40, h: 40, kampar: [m(1, 18, 20), m(2, 18, 23), SIM.djurKampe('bjorn', 3, 1, 25, 21)] } as unknown as Parameters<typeof SIM.nyStrid>[0], i * 7919 + 5);
+      const slag = new Map<number, number>(), sedan = new Map<number, number>(), bjorn = g.kampar.find(k => k.djur)!; let l = 0, sett = 0;
+      for (let t = 0; t < 20000 && !g.slut; t++) {
+        SIM.stridSteg(g);
+        for (; sett < g.logg.length; sett++) { const r = g.logg[sett]; if (['traff', 'miss', 'hugg'].includes(r.h) && r.a !== undefined) { slag.set(r.a, r.t); if (r.a !== bjorn.id) slagen++; } if (['parera', 'duck', 'block'].includes(r.h) && r.b !== undefined) slag.set(r.b, r.t); }
+        for (const k of g.kampar) {
+          if (k === bjorn) continue;
+          if (k.lage !== 'strid' || bjorn.lage !== 'strid' || Math.hypot(k.x - bjorn.x, k.y - bjorn.y) > INTILL) { sedan.delete(k.id); continue; }
+          if (!sedan.has(k.id)) sedan.set(k.id, g.t);
+          l = Math.max(l, g.t - Math.max(sedan.get(k.id)!, slag.get(k.id) ?? 0));
+        }
+      }
+      if (l > 30) over++; langst = Math.max(langst, l);
+    }
+    // merkesmannen har fallit och ligger på banret, och björnen står intill den som är kvar. Banret går inte att nå fram till för den fallne
+    // som ligger på det: hen slår björnen i stället för att stå kvar på väg dit
+    const berg = ['..........', 'X.........', 'XXX.......', 'XXXX......', 'XXXX......', 'XXXX......', 'XXXX......', 'XXX...XX..', 'X.....XXX.'];
+    const vagg = (x: number, y: number) => x < 0 || y < 0 || x >= 40 || y >= 40 || berg[Math.floor(y) - 12]?.[Math.floor(x) - 10] === 'X';
+    const fallen = Array.from({ length: 40 }, (_, i) => {
+      const g = SIM.nyStrid({ karta: true, avsikt: 'skada', w: 40, h: 40, kampar: [m(1, 14.168, 16.713), m(2, 15.084, 15.664), SIM.djurKampe('bjorn', 3, 1, 14.871, 15.983)] } as unknown as Parameters<typeof SIM.nyStrid>[0], i * 7919 + 5);
+      const van = g.kampar.find(k => k.id === 2)!, k1 = g.kampar.find(k => k.id === 1)!; van.lage = 'nere'; van.mal = undefined; g.banret = [{ x: van.x, y: van.y, sida: 0 }];
+      Object.assign(k1, { mal: 3, platsV: { m: 3, i: 15, x: 15.784, y: 16.364 }, runtSida: -1, runtMot: { x: 15.084, y: 15.664, mal: 3 } });
+      let forst: number | undefined;
+      SIM.iVarlden({ vagg }, () => { for (let t = 0, sett = 0; t < 20000 && !g.slut && forst === undefined && g.t < 60 && k1.lage === 'strid'; t++) { SIM.stridSteg(g); for (; sett < g.logg.length; sett++) { const r = g.logg[sett]; if (r.a === 1 && ['traff', 'miss', 'hugg'].includes(r.h)) forst ??= r.t; } } });
+      return { forst, kvar: k1.lage === 'strid' };
+    });
+    const sena = fallen.filter(x => x.kvar && (x.forst ?? 99) > 30).length;
+    return [
+      [`den som är nära ett baner under en fallen vän slår björnen intill sig inom en halv minut (${fallen.filter(x => (x.forst ?? 99) <= 30).length} av ${fallen.length}, ${sena} står still)`, sena === 0 && fallen.filter(x => (x.forst ?? 99) <= 30).length >= fallen.length * 3 / 4],
+      [`de med yxa slår björnen (${slagen} slag i ${N} strider)`, slagen > 2 * N],
+      [`ingen står intill björnen i mer än en halv minut utan att slå (${over} av ${N} strider, längst ${langst.toFixed(0)} s)`, over === 0],
+    ];
+  },
+};
+
 SCENARIER.kandalder = {
   text: 'Steg 16.3.430: kända i en grannby försvinner lika ofta om deras ålder är sparad eller inte. I många byar som krymper försvinner kända i samma ålder lika ofta vare sig de varit gäster i huvudbyn (födelsetiden sparas när de går hem) eller aldrig varit där, och de äldre oftare än de yngre. Den som saknade födelsetid får en som sparas, så att hen är tre år äldre efter tre dygn (tre år i spelet) och lika gammal när hen kommer på besök, som rövare, sändebud, handlare eller i handlarens följe, och när hen gått hem igen. Den som flyttat från huvudbyn har sin riktiga ålder, och ett barn kommer inte som gäst',
   kor: () => {
