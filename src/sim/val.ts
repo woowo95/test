@@ -203,7 +203,6 @@ export const VAL = balans('val', {
   flitigBas: 0.88, flitigAkut: 0.12, // chansen att arbeta för den flitige: Bas + Akut gånger hur akut arbetet är
   latBas: 0.6, latAkut: 0.4, // ... och för den lata (gånger hur väl de egna behoven är fyllda)
   arbeteMin: 60, arbeteSpann: 120, // ett arbetspass
-  ogonmatt: 0.05, // den som fyller förrådet mäter det med ögonen och slutar så här stor del under taket eller platsen (steg 16.3.480)
   byggMin: 60, byggSpann: 90, // ett pass med bygge
   // lusten att arbeta och vikten av byns behov
   lustBas: 4, lustEgenskap: 3, lustVana: 2, // lusten = (Bas + färdigheten + egenskapen / Egenskap) gånger (1 + Vana gånger andelen vana)
@@ -845,14 +844,14 @@ export const FORBATTRA: readonly ForbRad[] = [
     const act = ACTS[d.best].behov === 'mat' ? d.best : d.rad.mat.act, M = FORRADSMAL.mat;
     // mot taket räknas också maten som inte håller (foodDaysAll): så räknar taket, medan bufferten bara räknar det som håller
     const b = buffert(c.s, 'mat'), alla = foodDaysAll(c.s) + pavagDygn(c.s, c.p, 'mat'), w = alla > b ? Math.min(d.wFood, mjuktTak(alla, b, lyxtak(c.s, 'mat'), M.min, M.minMatt)) : d.wFood; // matens vikt (steg 15.1.211)
-    return { sc: w * d.rad.mat.sc / VAL.forbLust, gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${dygn(d.fd)}`) };
+    return { sc: w * d.rad.mat.sc / VAL.forbLust, gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${dygn(d.fd)}`, { fyller: true }) };
   } },
   { id: 'fyllaVed', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'ved' ? d.best : d.rad.ved.act;
     // en fälld stam som ligger kvar är ett påbörjat arbete som man vill göra klart (som ett påbörjat hus): den som har en yxa
     // och kan hugga den väger veden VAL.forbStam gånger mer
     const stam = stocks(c.s).length > 0 && freeTools(c.s, c.p, 'yxa') > 0 ? VAL.forbStam : 1;
-    return { sc: d.wWood * d.rad.ved.sc / VAL.forbLust * stam, gor: () => arbeta(c, act, `Mer ved till förrådet, som räcker ${dygn(d.wd)}`) };
+    return { sc: d.wWood * d.rad.ved.sc / VAL.forbLust * stam, gor: () => arbeta(c, act, `Mer ved till förrådet, som räcker ${dygn(d.wd)}`, { fyller: true }) };
   } },
   // fritiden (steg 10.2.4): vinner den gör man inget av detta, utan valet går vidare till fritiden
   { id: 'fritidHellre', vila: true, kand: c => ({ sc: VAL.forbFritid * brus(c), gor: () => undefined }) },
@@ -1134,7 +1133,7 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const l = letaMest(c.s); if (!l) return false; arbeta(c, 'samla', letaSkal(c.s, l.k), { leta: l.k }); return true; } },
   { id: 'mat', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.fdHar < d.malBy ? d.wFood * d.rad.mat.sc + (d.rad.mat.ex ?? 0) : 0; }, // matens vikt (steg 15.1.211), och det arbetet ger utöver maten (steg 16.2.8)
     full: c => radFull(c.s, c.p, 'mat') && !faror(c).svalt,
-    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${dygn(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
+    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${dygn(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`, { fyller: true }); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
   // den egna maten är en rad för personen och familjen (Förråden, bufferten per jag), ingen spärr: den har inga arbetare att fylla
   // raden väger efter den del av fångsten som går till familjen: wEgen gånger det byn inte delar (s.delning.andel)
   { id: 'egenMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.mat.sc : 0; },
@@ -1152,7 +1151,7 @@ export const ARBETEN: readonly Arbete[] = [
   // byns ved under byns del av bufferten (bufferten per jag, steg 16.3.91), som maten: skälet säger hur länge byns egen ved räcker
   { id: 'ved', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wdHar < d.vedMalBy ? d.wWood * d.rad.ved.sc : 0; },
     full: c => radFull(c.s, c.p, 'ved') && !faror(c).kyla,
-    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, byns ved räcker ${dygn(d.wdBy)}${d.wd - d.wdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } },
+    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, byns ved räcker ${dygn(d.wdBy)}${d.wd - d.wdBy >= 0.5 ? ', resten är familjernas' : ''}`, { fyller: true }); return true; } },
   // den egna veden, som den egna maten: familjens ved under familjens del av bufferten, gånger det byn inte delar
   { id: 'egenVed', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wVedEgen > 0 ? d.wVedEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.ved.sc : 0; },
     prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, `Behöver egen ved, har för ${dygn(d.vedEgen)}`); return true; } },
@@ -1435,7 +1434,8 @@ function arbeta(c: Ctx, act0: Act, what: string, o: { tandmat?: boolean; hamtar?
   set(v, act, what + (lazy < 0.2 ? '. Plikttrogen.' : habitShare(p, [act], tot) > 0.25 ? '. Brukar göra det.' : p.skill[act as Skill] > 10 ? '. Skicklig på det.' : '.'));
   v.dur = (VAL.arbeteMin + rnd(s, 'val', p) * VAL.arbeteSpann) * MIN * VAL.pass;
   if (o.tandmat) v.tandmat = true;
-  if ((v.act === 'samla' || v.act === 'jakt') && !o.leta) { v.hamtar = o.hamtar; v.fyller = o.fyller; } // det jägaren hämtar (skinnet) syns för de andra (arv i projekt.ts)
+  v.fyller = o.fyller; // turen fyller förrådet och slutar när det är fullt (turenFyllt, steg 16.3.480)
+  if ((v.act === 'samla' || v.act === 'jakt') && !o.leta) v.hamtar = o.hamtar; // det jägaren hämtar (skinnet) syns för de andra (arv i projekt.ts)
   withTools(s, p, v, act, what, faror(c), o.leta);
   if (v.act === 'fiske' && islagt(s)) v.why = `${v.why} Hugger upp ett hål i isen och pimplar.`;
   if (o.job && v.act === 'falla') { v.ref = o.job.bit.hus; v.why = `${v.why} Stocken ska bli en vägg.`; } // trädet fälls för bygget
@@ -1644,16 +1644,16 @@ const iResurs = (k: Resurs, h: Record<string, number>) => { const { slag, per } 
 const ocksaResurs = (s: State, k: string) => arMaterial(k) && underBuffert(s, k) ? undefined : resursAv(k);
 // fylld (steg 16.3.480): det som ligger i förrådet nu, det de andra har på väg in och det p redan bär når taket för det turen fyller
 // förrådet med. Då går p hem med det hen har, i stället för att fylla händerna, och går inte ut igen. Den som saknar egen mat eller
-// ved (jagVikt) går vidare, hur fullt byns förråd än är. Turen till ett projekt eller bygge, tändmaterialet, fröna och det som letas
-// har sina egna mål
+// ved (jagVikt) går vidare, hur fullt byns förråd än är. Bara turen som valts för att fylla förrådet (fältet fyller) frågar: den som
+// är ute för något annat (en teknik, ett bygge, tändmaterialet) går sitt pass ut
 export function turenFyllt(s: State, p: Person, t: Task) {
-  if (t.hamtar && !t.fyller || t.tandmat || t.sok || t.fron) return false;
+  if (!t.fyller) return false;
   const bar = pavagHos(s, p, true), k = t.hamtar;
   if (k && arMaterial(k) && amountOf(s, k) + pavagAv(s, p, k) + (bar[k] ?? 0) >= materialTak(s, k)) return true;
   const ger = k ?? ACTS[t.act].ger, r = (k ? undefined : ACTS[t.act].behov) ?? (ger ? ocksaResurs(s, ger) : undefined); if (!r) return false;
   const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), en = ger ? iResurs(r, { [ger]: 1 }) : 0; // en sak till ska rymmas
   const dygn = FORRADSMAL[r].nu(s), med = dygn + (iResurs(r, bar) + en) / per + pavagDygn(s, p, r), b = buffert(s, r);
-  const till = 1 - VAL.ogonmatt; if (med <= b || med <= lyxtak(s, r) * till && med <= platsNu(s, r) * till) return false;
+  if (med <= b || med <= lyxtak(s, r) && med <= platsNu(s, r)) return false;
   return !!k || (s.delning?.andel ?? 1) >= 1 || jagVikt(s, p, r, dygn, 0).wEgen <= 0;
 }
 // byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel),
