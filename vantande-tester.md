@@ -51,9 +51,12 @@ Till fasens Balans, ur ihopslagningen på r163-relation:
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
+- anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
+- kladerforst är rött av slump: någon kommer på kniven efter 51 timmar, kravet är 48. Med sju slumpföljder är mittvärdet 9 timmar både före och efter sömnen (16.1.140), och 2 av 7 går över 48 (före sömnen 53, 5, 9, 54, 6, 31, 8; på 6d7e134f9 51, 5, 9, 60, 6, 30, 8). Förslag: provet kör sju slumpföljder med samma gräns på mittvärdet. Väntar på Björns ja.
+
 Till testrundan för v548:
 - `npm run hus` har inte blivit klart efter stenfoten (16.3.404). Kör 6 byar i 25 dygn, sedan hela.
-- kladerforst gick i 41 och 94 minuter utan att bli klart före rättningen av lagerplatserna (515d6c17c). Kör det på senaste commiten.
+- familjehus blev inte klart på sex minuter (provet väntar i upp till tio dygn på ett nytt familjehus). Kör det med lång tid.
 - vacktliv är inte kört efter rättningen av de väckta husen (8b6e2994b).
 
 Till fasens Balans, ur mätningen av klinplan (farten; scenariot prövar att rätt rum väljs och klinas):
@@ -109,3 +112,7 @@ Kvar från 16.1:
 Krav som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-yxprov):
 - vardmod (16.3.371): rövarna kommer från byar utan yxor och är inte blodtörstiga. I spelet har byarnas gäng yxor sedan 16.3.269, och då dör den fallne oftast innan någon hinner fram.
 - hamndstrid (16.3.376): de hämndlystna kommer från en by utan yxor, och provet kör 40 byar i stället för 20. Med yxor kommer 2 av 80 snabba undan, utan yxor 11 av 80.
+
+## Fasens Balans: striderna blev kortare utan känd orsak
+
+- I mätningen med 60 strider gick kämparna ungefär 20 600 steg vid 650c60fd och 7 800 vid 8bc4d397, där grenarna r163-panel och r163-varld slogs ihop, och andelen vändningar steg från 8,1 till 9,1 %. Orsaken är inte utredd. Jämför de två committerna och avgör om de kortare striderna är rätt.

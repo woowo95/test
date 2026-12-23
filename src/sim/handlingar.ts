@@ -148,6 +148,7 @@ export interface ActDef {
   kunna?: number; // hur mycket skickligheten betyder för farten och kvaliteten, där sakens nivå ger fel eller saknas (KUNNA i kunna.ts, steg 13.9.8; 0,05 som nivå 1, vakten för skickligheten 13.9.10)
   fardighet?: Skill; // hantverkets färdighet som arbetet övar (steg 13.9.7: smide, krukmakeri, vävning, sömnad); saknas = hantverk
   smutsar?: true; // den som gjort den har smutsiga händer (Person.smutsH) tills hen badat eller sköljt dem: slakt, fisk, latrin, toa, en död kropp (steg 16.3.104, handerEfter i halsa.ts)
+  avvaktar?: true; // den som går till någon som ligger nära en fara hen vet om väntar på avstånd tills faran är borta: vården (steg 16.3.485, avvakta i halsa.ts)
   skoljer?: true; // den som ska göra den sköljer händerna vid vattnet på vägen när de är smutsiga och hen kan Rena händer: vården (steg 16.3.104, skoljForst i halsa.ts)
   tvattar?: true; // den som gjort den har rena händer efteråt (badet, steg 16.3.104)
   ovar?: Skill; // en färdighet till som övas (grilla övar matlagning, matlagning.ts); personrutan visar den som övad just nu
@@ -238,7 +239,7 @@ const DEF = {
   ata_sno: { namn: 'Äter snö', tecken: '🧊', stilla: true }, // den törstige när inget bättre finns nära (steg 9.6.18, torst.ts)
   smalta: { namn: 'Smälter snö vid elden och dricker', tecken: '🫗', plats: 'elden', bar: true, under: { go: 'går till krukan', do: 'smälter snö', back: 'bär krukan med snö till elden' } }, // i istiden, när sjön är frusen: krukan fylls där den står och bärs till elden (vatskor.ts, steg 16.3.211)
   // vården (steg 2.5.2, halsa.ts): platsen är den skadade, och den som inte kan gå bärs hem eller får vatten där hen ligger
-  varda: { namn: 'Vårdar', yrke: 'Läkekunnig', skoljer: true, foljer: { fas: 'go' }, nara: true, tecken: '🩹', under: { back: 'bär den skadade' }, stilla: true, framme: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const, varjeSlag: true },
+  varda: { namn: 'Vårdar', yrke: 'Läkekunnig', avvaktar: true, skoljer: true, foljer: { fas: 'go' }, nara: true, tecken: '🩹', under: { back: 'bär den skadade' }, stilla: true, framme: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const, varjeSlag: true },
   // tron och graven (system 8.5, kult.ts och kvarlevor.ts)
   be: { namn: 'Ber', tecken: '✨', ikon: 'a_be', framme: true, stilla: true, skamfri: true },
   gravbesok: { namn: 'Står vid graven', tecken: '✨', ikon: 'a_be', framme: true, stilla: true, skamfri: true }, // besöket vid graven (steg 10.4.8)

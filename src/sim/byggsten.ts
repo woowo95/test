@@ -30,11 +30,24 @@ export const BYGGSTEN = balans('byggsten', {
 export const STENBEHOV: Record<string, (s: State) => number> = {};
 export const stenTillPlan = (s: State) => Object.values(STENBEHOV).reduce((a, f) => a + f(s), 0);
 
-const stenarPa = (s: State, x: number, y: number) => (s.stackar ?? []).filter(q => q.x === x && q.y === y && q.k === 'byggsten').reduce((a, q) => a + q.n, 0);
+const stenhogar = (s: State) => (s.stackar ?? []).filter(q => q.k === 'byggsten');
+const stenarPa = (s: State, x: number, y: number) => stenhogar(s).filter(q => q.x === x && q.y === y).reduce((a, q) => a + q.n, 0);
 // rutan närmast byns mitt som är land intill berget och har plats för en sten till i högen (en gång i projektvalet)
-export const bergPlats = (s: State) => iPlatsMinne('byggsten', () => sokBerg(s));
-function sokBerg(s: State) {
+export const bergPlats = (s: State) => iPlatsMinne('byggsten', () => narmastBerg(s));
+// svaret sparas tills det som avgör det ändras: marken (tiles är en ny lista när vattnet ändras), byns mitt och storlek och
+// byggstenarna som ligger framme. Byggplanen frågar om varje vägg i varje ritning, och utan minnet letades berget igenom varje gång
+const bergMinne = new WeakMap<State, { t: ArrayLike<number>; key: string; ut: { x: number; y: number } | undefined }>();
+function narmastBerg(s: State) {
   const m = bynsMitt(s), t = groundOf(s).tiles, R = BYGGSTEN.sokR + Math.ceil(Math.sqrt(omrade(s).n / Math.PI));
+  let key = `${m.x},${m.y},${R}`;
+  for (const q of stenhogar(s)) key += `;${q.x},${q.y},${q.n}`;
+  const fore = bergMinne.get(s);
+  if (fore && fore.t === t && fore.key === key) return fore.ut;
+  const ut = sokBerg(s, m, t, R);
+  bergMinne.set(s, { t, key, ut });
+  return ut;
+}
+function sokBerg(s: State, m: { x: number; y: number }, t: ArrayLike<number>, R: number) {
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (let y = Math.max(0, Math.floor(m.y - R)); y < Math.min(H, m.y + R + 1); y++) for (let x = Math.max(0, Math.floor(m.x - R)); x < Math.min(W, m.x + R + 1); x++) {
     const d = Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y);
