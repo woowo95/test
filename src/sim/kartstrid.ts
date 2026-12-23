@@ -228,10 +228,11 @@ export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hja
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');
 }
 // Hjälparen k i striden mot ett hot, när ingen längre slåss på hens sida: hen väljer sin roll vid larmet på nytt, med dem som står upp nu (rollVid).
-// Den som vågar slåss i samma strid, i stället för att börja en egen när den är slut; de andra gömmer sig eller hjälper (steg 16.3.481)
+// Den som vågar slåss i samma strid, i stället för att börja en egen när den är slut; de andra gömmer sig eller hjälper (steg 16.3.481).
+// Den som står i striden är kvar i den vad hen än hade tänkt göra (kartStridSteg), så uppgiften hen håller i just nu avgör inget
 function hjalparenSlass(s: State, g: KartStrid, k: Kampe) {
   const p = personAv(s, k), hot = g.efter?.typ;
-  if (!p || p.gast || k.sida !== 0 || !hot || !LARMHOT[hot] || !iStridsUppgift(p, g, k)) return false;
+  if (!p || p.gast || k.sida !== 0 || !hot || !LARMHOT[hot]) return false;
   p.larmRoll = undefined;
   if (rollVid(s, p, hot) !== 'kampe') return false;
   stridsUppgift(s, p, g, stridSkal(g, p)); count(s, 'kartStridHjalpSlass');
