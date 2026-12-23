@@ -9041,12 +9041,14 @@ SCENARIER.krukslit = {
 // steg 16.3.209: hur många lerkrukor byn vill ha (REDSKAPMAL.lerkruka i forradsmal.ts, krukSaknas i vatskor.ts)
 SCENARIER.krukbehov = {
   lang: true,
-  text: 'Steg 16.3.209: byn vill ha lerkrukor efter behovet. En by med kor att mjölka och ingen ledig kruka minns att mjölkningen inte blev av och vill ha fler krukor, krukmakaren gör dem och korna mjölkas; en by där krukorna räcker vill inte ha fler än pyntet säger. Ett recept med en vätska och snön som ska smältas minns behovet likadant, projektet saknar då krukan (projektSaknar), slaget som fattas görs, och behovet glöms efter ett dygn. Vätskorna byn vill ha i förrådet räknas för varje rad som ligger i lerkrukor, utom det som ligger i tunnan, och krukorna som görs är av det slag vätskan ligger i: en by med en klar sats vin och bara mellanstora krukor gör en stor och tappar vinet i den. Medan krukan som fattas torkar är den på väg: målet stiger inte, och byn gör inga fler för det. Steg 16.3.445: den som formar krukan väger det slag som fattas som den som bränner den, så att en stor görs på ett dygn fast byn har arton mellanstora av de nitton den vill ha, och en by med nog av alla slag gör inga fler. Byarna där den enda krukmakaren gör krukan har mat, så att det är krukan som prövas och inte hungern',
+  text: 'Steg 16.3.209: byn vill ha lerkrukor efter behovet. En by med kor att mjölka och ingen ledig kruka minns att mjölkningen inte blev av och vill ha fler krukor, krukmakaren gör dem och korna mjölkas; en by där krukorna räcker vill inte ha fler än pyntet säger. Ett recept med en vätska och snön som ska smältas minns behovet likadant, projektet saknar då krukan (projektSaknar), slaget som fattas görs, och behovet glöms efter ett dygn. Vätskorna byn vill ha i förrådet räknas för varje rad som ligger i lerkrukor, utom det som ligger i tunnan, och krukorna som görs är av det slag vätskan ligger i: en by med en klar sats vin och bara mellanstora krukor gör en stor och tappar vinet i den. Medan krukan som fattas torkar är den på väg: målet stiger inte, och byn gör inga fler för det. Steg 16.3.445: den som formar krukan väger det slag som fattas som den som bränner den, så att en stor görs på ett dygn fast byn har arton mellanstora av de nitton den vill ha, och en by med nog av alla slag gör inga fler. Byarna som ska göra krukan har mat, och dör eller flyttar krukmakaren tar en annan vuxen vid, så att det är krukan som prövas och inte hungern eller björnen',
   kor: () => {
     const { projektSaknarRakna, krukSaknas, krukGrund, krukaVill, karRymmer } = SIM;
     const krukor = (s: SIM.State) => SIM.tingOf(s).filter(t => !!SIM.krukaAv(t.k));
     const pynt = (s: SIM.State) => Math.round(living(s).reduce((n, q) => n + (SIM.villPynt(s, q, 'kruka') ? SIM.pyntLust(s, q) : 0), 0));
     const tom = (s: SIM.State, k: string) => Object.assign(SIM.addTool(s, k, vuxna(s)[0]!), { hos: undefined }) as SIM.Ting;
+    // byn har en vuxen som kan göra krukor: dör eller flyttar hen tar en annan vuxen vid
+    const kunnig = (s: SIM.State, tek: Record<string, number>) => { const v = vuxna(s).filter(q => !q.gast); if (v[0] && !v.some(q => q.tek?.kruka)) v[0].tek = { ...tek }; };
     // en by med två kor som har mjölk, där ingen kan göra någon vätska: med eller utan lediga krukor
     const kor2 = (lediga: number, fro = 4) => {
       const s = SIM.createState(fro, START); klockan(s, 10); setFood(s, 30); SIM.setAmount(s, 'ved', 300); tandEld(s, 20); medHus(s);
@@ -9099,7 +9101,7 @@ SCENARIER.krukbehov = {
     // den första krukan som görs är stor, och vinet tappas i den. Krukorna är färdiga när de är formade, som ovan
     const w = SIM.createState(4, START); klockan(w, 10); setFood(w, 300); SIM.setAmount(w, 'ved', 300); SIM.setAmount(w, 'lera', 40); tandEld(w, 20); medHus(w);
     for (const q of living(w)) q.tek = {};
-    vuxna(w)[0]!.tek = { kruka: 1, bryggkar: 1 };
+    kunnig(w, { kruka: 1, bryggkar: 1 });
     for (let i = 0; i < 6; i++) tom(w, 'lerkruka_mellan');
     const kar = medBank(w, 'bryggkar'); kar.sats = { v: 'vin', n: 5, jas: 0, dygn: 3, klar: 1 };
     // utan att något väntar fattas den stora ändå, eftersom byn vill ha vin och cider i förrådet; med nog många stora fattas inget slag
@@ -9108,20 +9110,20 @@ SCENARIER.krukbehov = {
     const nogStora = krukor(m).filter(t => t.k === 'lerkruka_stor').length, sedan = SIM.krukSlag(m);
     krukSaknas(w);
     const vinBehov = w.krukBehov?.[0]?.slice(1), forut = new Set(krukor(w).map(t => t.id)); let vinTim = 0, forsta: string | undefined;
-    while (!w.stat?.tappat_vin && vinTim < 30) { kor(w, 1, () => { for (const t of krukor(w)) { t.ler = undefined; if (!forut.has(t.id)) forsta ??= t.k; } }); vinTim++; }
+    while (!w.stat?.tappat_vin && vinTim < 30) { kor(w, 1, () => { kunnig(w, { kruka: 1, bryggkar: 1 }); for (const t of krukor(w)) { t.ler = undefined; if (!forut.has(t.id)) forsta ??= t.k; } }); vinTim++; }
     const iStor = krukor(w).filter(t => t.k === 'lerkruka_stor' && t.inne?.v === 'vin').reduce((n, t) => n + t.inne!.n, 0) + (w.stat?.drack_vin ?? 0);
     // med riktig torkning (ler rörs inte): krukan som fattas är formad men inte ledig än på ungefär ett dygn, och arbetet väntar på
     // den hela tiden. Den är på väg, så byn gör inga fler för det och målet stiger inte av krukorna som torkar
-    const torka = (b: SIM.State, tim: number, varje: (b: SIM.State) => void = () => {}) => {
-      krukSaknas(b); const id = new Set(krukor(b).map(t => t.id)), nya: string[] = [], forst = krukaVill(b), slag = b.krukBehov?.[0]?.[2]; let mest = 0, tak = 0;
+    const torka = (b: SIM.State, tim: number, tek: Record<string, number> = { kruka: 1, bryggkar: 1 }, varje: (b: SIM.State) => void = () => {}) => {
+      krukSaknas(b); const id = new Set(krukor(b).map(t => t.id)), nya: string[] = [], forst = krukaVill(b), slag = b.krukBehov?.[0]?.[2]; let mest = 0, tak = 0, torkar = 0; setFood(b, 300);
       const vantar = Object.values(SIM.KARARBETEN).flatMap(f => f(b)).filter(a => SIM.krukaAv(a.k)).reduce((n, a) => n + a.n, 0); // arbetena som väntar på en kruka från början
-      kor(b, tim, () => { varje(b); setFood(b, 300); for (const t of krukor(b)) if (!id.has(t.id)) { id.add(t.id); nya.push(t.k); } mest = Math.max(mest, krukaVill(b)); tak = Math.max(tak, Math.ceil(krukGrund(b) * SIM.REDSKAP.tak), krukaVill(b)); });
-      return { nya, vantar, forst, slag, mest, tak, av: (k: string) => nya.filter(q => q === k).length, torkar: krukor(b).filter(t => t.ler !== undefined).length, har: krukor(b).length };
+      kor(b, tim, () => { torkar = Math.max(torkar, krukor(b).filter(t => t.ler !== undefined).length); varje(b); kunnig(b, tek); if (SIM.foodOf(b) < 150) setFood(b, 300); for (const t of krukor(b)) if (!id.has(t.id)) { id.add(t.id); nya.push(t.k); } mest = Math.max(mest, krukaVill(b) > krukGrund(b) ? krukaVill(b) : Math.min(krukaVill(b), forst)); /* det arbetena behövde; vill fler ha pynt stiger målet av det och inte av krukorna */ tak = Math.max(tak, Math.ceil(krukGrund(b) * SIM.REDSKAP.tak), krukaVill(b)); });
+      return { nya, vantar, forst, slag, mest, tak, torkar, har: krukor(b).length };
     };
     const vinby = (fro: number, mellan: number) => {
       const b = SIM.createState(fro, START); klockan(b, 10); setFood(b, 300); SIM.setAmount(b, 'ved', 300); SIM.setAmount(b, 'lera', 40); tandEld(b, 20); medHus(b);
       for (const q of living(b)) q.tek = {};
-      vuxna(b)[0]!.tek = { kruka: 1, bryggkar: 1 };
+      kunnig(b, { kruka: 1, bryggkar: 1 });
       for (let i = 0; i < mellan; i++) tom(b, 'lerkruka_mellan');
       medBank(b, 'bryggkar').sats = { v: 'vin', n: 5, jas: 0, dygn: 3, klar: 1 };
       return b;
@@ -9130,8 +9132,8 @@ SCENARIER.krukbehov = {
     const manga = [4, 7, 11].map(fro => ({ fro, ...torka(vinby(fro, 18), 26) })); // arton: fler än byn vill ha, så bara den stora fattas
     const mjolkby = [4, 11].map(fro => { // arton stora som är fulla av tjära, så att ingen är ledig (en tom stor går till mjölken, steg 16.3.210), och två kor
       const b = kor2(0, fro); for (let i = 0; i < 18; i++) medVatska(b.s, vuxna(b.s)[0]!, 'lerkruka_stor', 'tjara', 10);
-      vuxna(b.s)[0]!.tek = { kruka: 1 }; SIM.setAmount(b.s, 'lera', 40);
-      return { fro, ...torka(b.s, 26, b.mata) };
+      kunnig(b.s, { kruka: 1 }); SIM.setAmount(b.s, 'lera', 40);
+      return { fro, ...torka(b.s, 26, { kruka: 1 }, b.mata) };
     });
     const visa = (r: { fro: number; nya: string[]; forst: number; mest: number }[]) => r.map(x => `frö ${x.fro}: ${x.nya.map(k => k.slice(9)).join(' ') || 'inga'}, målet ${x.forst} och högst ${x.mest}`).join('; ');
     // den torra stora krukan väger för fullt när vinet väntar på den, fast byn har nog med krukor av andra slag
