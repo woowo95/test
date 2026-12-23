@@ -294,7 +294,7 @@ SCENARIER.stenvag = {
 };
 
 SCENARIER.stenvagg = {
-  text: 'Steg 10.10.7 och 16.3.83: väggar av staplad sten. En by med berg nära, seden Förutseende och bränder bakom sig bygger sten; en by utan bränder bygger inga stenväggar (stenfot och timmer är båda rätt), och en by utan något att köra stenen på bygger timmer. Stenen brinner inte och rummet är varmare. En timmervägg som rasat byggs upp i sten, och ett timmerhus byter vägg en ruta i taget',
+  text: 'Steg 10.10.7 och 16.3.83: väggar av staplad sten. En by med berg nära, seden Förutseende och bränder bakom sig bygger sten; en by utan bränder bygger inga stenväggar (stenfot och timmer är båda rätt), och en by utan något att köra stenen på bygger inte heller stenväggar (stenfotens stenar plockas från marken och behöver ingen frakt, steg 16.3.404). Stenen brinner inte och rummet är varmare. En timmervägg som rasat byggs upp i sten, och ett timmerhus byter vägg en ruta i taget',
   kor: () => {
     const { MATERIAL, living, bitsOf, BYGGATGARDER, vaggVal } = SIM;
     const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
@@ -319,7 +319,7 @@ SCENARIER.stenvagg = {
     const medan = BYGGATGARDER.stenVaggA.foresla(t, behov, () => true).length === 0;
     return [
       [`Förutseende, berg nära och bränder bakom sig: huset får stenväggar (${vaggar.length} väggrutor)`, stenHus],
-      [`utan kälke blir det timmer (${utanKalke})`, utanKalke === 'timmer'],
+      [`utan kälke blir det ingen stenvägg (${utanKalke})`, utanKalke !== 'sten'],
       [`utan bränder bakom sig bygger varken den förutseende byn (${utanBrand}) eller Dagens behov (${dagens}) stenväggar`, utanBrand !== 'sten' && dagens !== 'sten'],
       ['stenväggen brinner inte, är varmare än timmer och slits en femtedel så fort', !MATERIAL.sten.brinner && (MATERIAL.sten.isol ?? 0) > (MATERIAL.timmer.isol ?? 0) && Math.abs(MATERIAL.sten.slit * 5 - MATERIAL.timmer.slit) < 1e-12],
       ['timmerhuset byggdes av timmer', timmerHus],
