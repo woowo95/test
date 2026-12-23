@@ -156,7 +156,7 @@ const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act)
 const stridsAct = (g: KartStrid, k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : stridsArbete(g) ?? 'strid';
 const iStridsUppgift = (p: Person, g: KartStrid, k: Kampe) => p.task?.act === stridsAct(g, k) && p.task.ref === g.id;
 // skälet: den som slåss slåss med någon (stridSkal), den som drog sig undan ropar och står bakom vännerna, och hjälparen vid ett larm hjälper de fallna
-const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
+export const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
 const stridsWhy = (g: KartStrid, p: Person, k: Kampe) => !k.hjalp ? stridSkal(g, p) : ropade(g, k) ? `Ropar på sina vänner och står bakom dem (${g.orsak})` : `Hjälper de fallna (${g.orsak})`;
 // den som slåss lämnar det hen gjorde och får stridens uppgift: när striden börjar, när hen går in i den, när hen ropar på vänner och när
 // jakten blir en strid (steg 16.3.436). Skotten i bördan tas i handen (skottIHanden), eftersom kämpen räknar med dem, och resten släpps
@@ -464,7 +464,7 @@ function kartStridSlut(s: State, g: KartStrid) {
   const namn = (sd: 0 | 1) => lista(sidor[sd].map(loggNamn));
   const ids = [...sidor[0], ...sidor[1]].map(p => p.id);
   const skiljare = g.skild !== undefined ? byId(s, g.skild) : undefined;
-  for (const k of st.kampar) { const p = personAv(s, k); if (k.lage !== 'strid' && p && p.died === undefined && !g.fri?.includes(p.id)) lamnadeHotet(s, g, p); } // den som ännu flyr eller ligger när striden tar slut (den som redan lämnat den har valt på nytt)
+  for (const k of st.kampar) { const p = personAv(s, k); if ((k.lage !== 'strid' || ropade(g, k)) && p && p.died === undefined && !g.fri?.includes(p.id)) lamnadeHotet(s, g, p); } // den som ännu flyr eller ligger när striden tar slut, och den som drog sig undan före första slaget och står kvar bakom (steg 16.3.184) (den som redan lämnat den har valt på nytt)
   if (g.efter?.egen) { // den som började striden tar själv hand om följderna (rövarna)
     if (stridsArbete(g)) s.kartStrider = s.kartStrider!.filter(x => x !== g); // jakten: jägaren går vidare med sitt (steg 16.3.401)
     else {

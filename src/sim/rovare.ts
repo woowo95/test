@@ -47,7 +47,7 @@ import { tingOf, type Ting } from './agande';
 import { isKlar, stationDef, stationerOf } from './stationer';
 import { viktOf } from './saker';
 import { LARMHOT, ROLLACT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok, type LarmRoll } from './roller';
-import { KartStrid, djurIKartStrid, slassMotDjur, kartStridAv, kartStridBorja, kartStridMed, kartStrider } from './kartstrid';
+import { KartStrid, djurIKartStrid, slassMotDjur, kartStridAv, kartStridBorja, kartStridMed, kartStrider, ropade } from './kartstrid';
 import { EFTER, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
 import { tanke } from './tankar';
 import { forlustFore, forlustEfter } from './tankelage';
@@ -1440,12 +1440,12 @@ EFTER.rovare = (s, e, vinnare, strid) => {
   }
   for (const { k, p } of bybor) {
     if (!p) continue;
-    if (stodKvar(k)) handelse(s, p, 'forsvarade'); // (steg 12.1.134) de som såg det minns också den som föll eller dog där hen stod (steg 16.3.225)
+    if (stodKvar(k) && !ropade(g, k)) handelse(s, p, 'forsvarade'); // (steg 12.1.134) den som drog sig undan före första slaget stod inte kvar, fast hen är kvar på platsen när striden tar slut (steg 16.3.184); de som såg det minns också den som föll eller dog där hen stod (steg 16.3.225)
     if (!alive(p)) continue;
     if (k.lage === 'flykt') handelse(s, p, 'sprang');
     if (f && k.lage === 'ger') svarTrohet(s, f, p); // heligt krig (steg 8.8.6)
     // striden är slut, så läget är ett annat: alla som var med väljer sin roll på nytt med samma vägning som före första slaget (larmVilja,
-    // steg 16.3.429). Att den som fallit, flytt eller gett upp vill mindre skrivs i kartstrid.ts, för alla hot (lamnadeHotet, steg 16.3.372)
+    // steg 16.3.429). Att den som fallit, flytt, gett upp eller dragit sig undan vill mindre skrivs i kartstrid.ts, för alla hot (lamnadeHotet, steg 16.3.372)
     p.larmRoll = undefined;
     efterKampen(s, p, st, k, svara, vinnare === 0 ? 'drevBortRovare' : 'slogsRovare', vinnare === 0);
   }
