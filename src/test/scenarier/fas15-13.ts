@@ -186,6 +186,40 @@ SCENARIER.prastbrot = {
   },
 };
 
+SCENARIER.budrelation = {
+  text: 'Steg 16.3.223: ett brutet bud försämrar relationen till trosfränderna. En troende som bryter ett bud blir sämre sedd av trosfränden som stod bredvid, men inte av den som saknar tro eller har en annan. Trosfränden som var långt borta påverkas först när hen hör om det, och ryktet säger inget den utan tro. Prästens brott ger samma följd genom sin egen händelse, och ett bud som tron inte har kan inte brytas',
+  kor: () => {
+    const { s, tr } = troBy(61), folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const [bryter, van, utan, annan, borta, utanBorta, prast] = folk as [SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person];
+    SIM.grunda(s, annan, 'blixt'); const andraTron = annan.tro;
+    for (const p of folk) { p.task = undefined; if (p !== annan) { p.tro = tr.id; p.troStyrka = 80; } }
+    for (const p of [utan, utanBorta]) { p.tro = undefined; p.troStyrka = undefined; }
+    tr.prast = prast.id; tr.bud = [{ id: 'ingetRus', t: s.now }];
+    for (const p of [van, utan, annan]) { p.x = bryter.x + 1; p.y = bryter.y; }
+    for (const p of [borta, utanBorta, prast]) { p.x = bryter.x + 40; p.y = bryter.y + 40; }
+    const alla = [van, utan, annan, borta, utanBorta], op = () => alla.map(q => SIM.getRel(s, q, bryter).op);
+    for (const q of alla) SIM.getRel(s, q, bryter).op = 20;
+    SIM.budBrutet(s, bryter, 'ingetKott');
+    const inget = op();
+    SIM.budBrutet(s, bryter, 'ingetRus');
+    const sett = op(), e = SIM.intryckOm(van, bryter.id, 'budbrytare');
+    if (e) for (const q of [borta, utanBorta]) SIM.beratta(s, van, q, e, SIM.getRel(s, van, q));
+    const hort = op(), rykteUtan = alla.filter(q => q.tro !== tr.id && SIM.intryckOm(q, bryter.id, 'budbrytare')).length;
+    // prästen bryter samma bud framför trosfränden
+    van.x = prast.x + 1; van.y = prast.y; const rp = SIM.getRel(s, van, prast); rp.op = 20;
+    SIM.budBrutet(s, prast, 'ingetRus');
+    return [
+      [`ett bud som tron inte har ändrar inget (${inget.join(', ')})`, inget.every(x => x === 20)],
+      [`trosfränden som stod bredvid tycker sämre om den som bröt budet (20 → ${sett[0]!.toFixed(1)})`, sett[0]! < 20],
+      [`den utan tro som stod bredvid tycker som förut (${sett[1]})`, sett[1] === 20],
+      [`den med en annan tro tycker som förut (${sett[2]})`, andraTron !== undefined && andraTron !== tr.id && sett[2] === 20],
+      [`trosfränden långt borta såg inget (${sett[3]}), men tycker sämre om hen när ryktet når fram (${hort[3]!.toFixed(1)})`, sett[3] === 20 && hort[3]! < 20],
+      [`ryktet säger inget den utan tro (${hort[4]}, ${rykteUtan} intryck)`, hort[4] === 20 && rykteUtan === 0],
+      [`trosfränden tycker sämre också om prästen som bryter budet (20 → ${rp.op.toFixed(1)})`, rp.op < 20],
+    ];
+  },
+};
+
 // en by med tolv vuxna med samma läggning och en ledare som satt sedan i dag
 function styrdBy(seed: number) {
   const s = SIM.createState(seed, START); klockan(s, 12);

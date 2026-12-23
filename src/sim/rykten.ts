@@ -145,8 +145,9 @@ export const RYKTE = balans('rykte', {
 // vikt = hur mycket intrycket väger i anseendet och ryktbarheten (steg 4.5.3.7), 1 om inget står
 // sed = vilken sed minnet av en död drar mot (steg 10.4.9), med upplevelsernas skala: 1 lite, 2 tydligt, minus är sedens andra sida
 // dampar = de val intrycket dämpar och hur mycket (steg 10.8.4): talet gånger intryckets styrka, och beteende = vad det betyder
-interface IntryckDef { yrke?: Skill; namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string; fortroende?: 1 | -1 }
+interface IntryckDef { yrke?: Skill; namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string; fortroende?: 1 | -1; trosfrander?: true }
 // yrke = yrkesnamnet (steg 15.3.16): den som länge är tydligt bäst i byn på färdigheten och som de andra ser öva den (stepRykten); fortroende: intrycket räknas i förtroendet för en minister, åt det hållet (steg 15.4.9)
+// trosfrander = bara den som har samma tro bryr sig (steg 16.3.223): för andra blir det inget intryck, varken sett eller hört (angar)
 // vardag = ett vardagsintryck som man ser hos den man är nära (vardagIntryck), i gruppen arbetet, ägandet eller tiggeriet: det
 // närmar sig det man ser och glöms när personen dör (steg 12.1.65)
 type Vardag = 'arbete' | 'agande' | 'tigger';
@@ -189,6 +190,7 @@ const IDEF = {
   skrivkunnig: { namn: 'skrivkunnig', tecken: 1, op: 5, sym: '🪶', sed: { nyfikenhet: 1 }, betyder: 'Har skrivit ett blad, en bok eller ristat en sten.' },
   from: { namn: 'from', tecken: 1, op: 4, sym: '🕯️', sed: { andlig: 1 }, betyder: 'Ber och offrar mycket.' },
   hycklare: { namn: 'hycklare', tecken: -1, op: -15, sym: '{sym_daligt_rykte}', som: 'en hycklare', sed: { andlig: -1 }, betyder: 'Har som präst brutit mot ett av trons bud.' }, // steg 15.1.127 (kyrka.ts; symbolen är en platshållare tills bildstilens hycklare är vald)
+  budbrytare: { namn: 'budbrytare', tecken: -1, op: -12, trosfrander: true, sym: '{sym_daligt_rykte}', som: 'en budbrytare', betyder: 'Har brutit mot ett av trons bud. Bara de som har samma tro bryr sig om det.' }, // steg 16.3.223 (symbolen är en platshållare)
   gudlos: { namn: 'gudlös', tecken: -1, op: -6, sym: '⛓️', sed: { andlig: -1 }, betyder: 'Har vanhelgat det heliga, stötts ut ur tron eller håller sig borta från tron när de andra tror.' },
   suput: { namn: 'suput', tecken: -1, op: -6, sym: '🍺', som: 'en suput', betyder: 'Är ofta full.' },
   lurendrejare: { namn: 'lurendrejare', tecken: -1, op: -20, sym: '🦊', som: 'en lurendrejare', betyder: 'Har lurat någon i ett byte.', dampar: { ge: 0.3 }, beteende: 'Man ger ogärna till en lurendrejare.' },
@@ -306,6 +308,7 @@ const HDEF = {
   bad: { i: 'from', vikt: 0.05, text: 'bad och offrade till gudarna' },
   skandade: { i: 'gudlos', vikt: 0.5, text: 'skändade {sak}' },
   prastBrot: { i: 'hycklare', vikt: 0.4, text: 'bröt som präst mot budet {sak}' }, // steg 15.1.127
+  brotBud: { i: 'budbrytare', vikt: 0.25, text: 'bröt mot budet {sak}' }, // steg 16.3.223 (budBrutet i kyrka.ts)
   utstott: { i: 'gudlos', vikt: 0.4, text: 'stöttes ut ur tron' },
   utanTro: { i: 'gudlos', vikt: 0.1, text: 'höll sig borta från tron' }, // steg 12.1.173
   full: { i: 'suput', vikt: 0.15, text: 'var full igen' },
@@ -383,9 +386,12 @@ function addBevis(e: Intryck, b: Bevis, max = RYKTE.bevMax) {
   if (L.length > max) L.length = max;
 }
 
+// angår intrycket k om personen om den som är p? Det som bara trosfränder bryr sig om kräver samma tro (steg 16.3.223)
+const angar = (s: State, p: Person, om: number, k: IntryckTyp) => !INTRYCK[k].trosfrander || (p.tro !== undefined && byId(s, om)?.tro === p.tro);
+
 // p får (eller stärker) intrycket k om personen om, med styrkan v och säkerheten c
 function intryck(s: State, p: Person, om: Person | { id: number; name: string }, k: IntryckTyp, v: number, c: number, b?: Bevis, src?: number, led = 0, utanOp = false, prestation = false) {
-  if (p.id === om.id) return;
+  if (p.id === om.id || !angar(s, p, om.id, k)) return;
   let e = intryckOm(p, om.id, k);
   const fore = e ? styrka(e) : 0;
   if (e) {
@@ -470,7 +476,7 @@ export function skvaller(s: State, a: Person, b: Person, r: Rel, berattelse: boo
   if (!a.intryck?.length) return;
   const chans = (RYKTE.delaBas + stat(a, 'karisma', s.now) / RYKTE.delaDiv + (berattelse ? RYKTE.delaBerattelse : 0)) * (1 + RYKTE.pratOfta * (s.seder.v.prat ?? 0)); // Pratsamhet och Förtegenhet (steg 10.8.6)
   if (rnd(s, 'rykte', a) >= chans) return;
-  const val = a.intryck.filter(e => e.om !== b.id && !(INTRYCK[e.k].tecken < 0 && (skyddar(s, a, e.om) || dodTiger(s, a, e.om))));
+  const val = a.intryck.filter(e => e.om !== b.id && angar(s, b, e.om, e.k) && !(INTRYCK[e.k].tecken < 0 && (skyddar(s, a, e.om) || dodTiger(s, a, e.om))));
   if (!val.length) return;
   const e = pickViktat(s, val, val.map(x => styrka(x) * (INTRYCK[x.k].tecken < 0 ? RYKTE.delaNeg : 1) * tystFaktor(s, a, x.om) * kandVikt(s, x.om)), 'rykte', a); // påbudet om tystnad (steg 10.4.10)
   beratta(s, a, b, e, r);
@@ -487,6 +493,7 @@ export function scenVersion(s: State, a: Person, e: Intryck, g = 1, b?: Person) 
 // vFast = versionen från en scen (steg 10.4.11), samma för alla som lyssnar: en mindre version drar den som bara hört minnet
 // förut scenNed av vägen ner
 export function beratta(s: State, a: Person, b: Person, e: Intryck, r: Rel, vFast?: number) {
+  if (!angar(s, b, e.om, e.k)) return; // det säger b inget
   const d = INTRYCK[e.k], ex = e.bev?.[0];
   const v = vFast ?? scenVersion(s, a, e), c = e.c * troPa(s, b, a, r) * RYKTE.led;
   count(s, 'rykte_berattat');

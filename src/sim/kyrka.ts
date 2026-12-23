@@ -338,13 +338,13 @@ export function hogtidMat(tr: Tro): string[] {
   return [...FOOD].sort((a, b) => rang(a) - rang(b));
 }
 export const hogtidKrav = (tr: Tro, k: string) => (tr.bud ?? []).some(b => b.id === 'matKrav' && b.v === huvudAv(k));
-// ett brutet bud: skuld, sämre humör och svagare tro; en sträng och mäktig kyrka stöter ut den som syndat mycket (steg 8.6.9)
+// ett brutet bud: skuld, sämre humör, svagare tro och sämre relation till trosfränderna som ser det (händelsen, rykten.ts); en sträng och mäktig kyrka stöter ut den som syndat mycket (steg 8.6.9)
 export function budBrutet(s: State, p: Person, id: BudId) {
   const tr = troOf(s, p.tro);
   count(s, 'bud_brutet');
   if (lagGaller(s, budLag(id))) handelseBud(s, p, id);
   if (!budIn(tr, id)) return;
-  if (tr && prastOf(s, tr) === p) handelse(s, p, 'prastBrot', undefined, BDEF[id].namn.toLowerCase()); // de som ser det, och de som hör om det (steg 15.1.127)
+  handelse(s, p, tr && prastOf(s, tr) === p ? 'prastBrot' : 'brotBud', undefined, BDEF[id].namn.toLowerCase()); // de som ser det, och de som hör om det (steg 15.1.127 och 16.3.223)
   p.skuld = (p.skuld ?? 0) + KYRKA.skuld; p.troStyrka = Math.max(0, (p.troStyrka ?? 0) - KYRKA.skuldTro);
   tanke(p, 'brotBud', s.now, { bud: BDEF[id].namn.toLowerCase(), v: KYRKA.skuldHumor });
   if ((skalaV(tr, 'forlat') ?? 0) > 70 && rymsBud(s, tr, 4) && (p.skuld ?? 0) >= KYRKA.stotaUt) {
