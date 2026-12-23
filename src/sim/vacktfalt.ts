@@ -17,7 +17,7 @@ import { SAKER, SAK_LIST } from './saker';
 import { rnd } from './slump';
 import { knows } from './teknik';
 import { iIstiden, kalender } from './tid';
-import { nyttTamdjur, TAM_LIST, TamArtId, tamArt, tamVarde } from './tamdjur';
+import { nyttTamdjur, TamArtId, TAMDJUR, tamArt, tamVarde } from './tamdjur';
 import { DAY, Person, State } from './typer';
 import type { VarldRad } from './radtal';
 
@@ -72,13 +72,14 @@ function byggDjuren(b: State, r: VarldRad) {
   if (!vuxna.length) return;
   const tek = new Set(r.tek), agare = () => vuxna[Math.floor(rnd(b, 'vackt') * vuxna.length)].id;
   const staket = vuxna.some(p => knows(p, 'staket')), fordon = SAK_LIST.some(k => SAKER[k]!.fordon && (!SAKER[k]!.skaffa?.tek || tek.has(SAKER[k]!.skaffa!.tek!)));
+  const alla = Object.keys(TAMDJUR) as TamArtId[]; // registret läses när byn väcks, så att varje art i det kan komma med
   // betesdjuren (bete på artens rad i TAMDJUR) i hagen, och bland dem dragdjuren (styrka) där byn kan göra ett fordon (steg 16.3.143)
-  const arter = staket ? TAM_LIST.filter(a => tamArt(a).bete && (fordon || !tamArt(a).styrka)) : [];
+  const arter = staket ? alla.filter(a => tamArt(a).bete && (fordon || !tamArt(a).styrka)) : [];
   const m = bynsMitt(b), fodd = (a: TamArtId) => b.now - (tamArt(a).vuxen + rnd(b, 'vackt') * Math.max(0, tamArt(a).liv / 2 - tamArt(a).vuxen)) * DAY;
   let budget = Math.floor(r.tal.rikedom * VACKTDJUR.andel);
   // djuren utan bete (vack på artens rad, steg 16.3.361): de går lösa, hushållets hos ägaren och byns kring mitten
   // Byn skaffar det billigaste djuret först (tamVarde), så ett dyrt djur köps för det som är kvar när de billigare finns
-  const hush = hushallen(b), losa = TAM_LIST.filter(a => tamArt(a).vack).sort((a, c) => tamVarde(a) - tamVarde(c));
+  const hush = hushallen(b), losa = alla.filter(a => tamArt(a).vack).sort((a, c) => tamVarde(a) - tamVarde(c));
   for (const a of losa) {
     const { flock } = tamArt(a), v = tamArt(a).vack!, varde = tamVarde(a);
     if (v.tek && !vuxna.some(p => knows(p, v.tek!))) continue;
