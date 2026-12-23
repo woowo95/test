@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.483).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1395,7 +1395,7 @@ function levVed(b: ReturnType<typeof lagerBy>, timmar: number) {
 }
 
 SCENARIER.lyxplats = {
-  text: 'Steg 16.3.90: lyxtaket för mat och ved är aldrig större än det lagret rymmer (Förvaring och lager, i fliken Bygga, odla och äta, och Förråden i fliken Människan). lyxtak tar det minsta av målet och platsen i dygn, samma regel som för materialen, och lyxmålet före platsen är det som gör lagret större. En by med ett litet vedlager och gott om folk fyller veden till platsen och slutar: ingen börjar ett arbete för veden när förrådet är vid platsen, medan en by med ett stort lager fyller vidare mot lyxmålet, och ingen ved läggs ute. Det byn vill ha över platsen är byggbehovet som gör lagret större. Maten följer samma regel: över platsen i ett litet matlager väger arbetet för mat (fyllaMat, och varansKvar för det som väljs för något annat än maten) mindre än i en by med ett stort matlager och lika mycket mat',
+  text: 'Steg 16.3.90: lyxtaket för mat och ved är aldrig större än det lagret rymmer (Förvaring och lager, i fliken Bygga, odla och äta, och Förråden i fliken Människan). lyxtak tar det minsta av målet och platsen i dygn, samma regel som för materialen, och lyxmålet före platsen är det som gör lagret större. En by med ett litet vedlager och gott om folk fyller veden till platsen och slutar: ingen börjar ett arbete för veden när förrådet är vid platsen, medan en by med ett stort lager fyller vidare mot lyxmålet, och ingen ved läggs ute. Det byn vill ha över platsen är byggbehovet som gör lagret större. Maten följer samma regel: över platsen i ett litet matlager väger arbetet för mat (fyllaMat) mindre än i en by med ett stort matlager och lika mycket mat',
   lang: true,
   kor: () => {
     // veden: ett vedlager som rymmer mer än bufferten men mindre än lyxmålet, och ett som rymmer tre gånger lyxmålet
@@ -1421,9 +1421,9 @@ SCENARIER.lyxplats = {
     const mSma = lagerBy(20, 1, F, false), mStor = lagerBy(20, Math.ceil(SIM.lyxmal(m0.s, 'mat') * 3 / mRuta), F, false); // ett matlager på en ruta rymmer mat för mellan bufferten och lyxmålet
     const mBuf = SIM.buffert(mSma.s, 'mat'); mSma.matTill(mBuf); const mPlats = SIM.platsDygn(mSma.s, 'mat'), mMal = SIM.lyxmal(mSma.s, 'mat');
     const mVikt = (b: ReturnType<typeof lagerBy>) => {
-      const fd = b.matTill((mPlats + mMal) / 2), p = vuxna(b.s)[0], a = Object.keys(SIM.ACTS).find(k => SIM.ACTS[k as SIM.Act].behov === 'mat') as SIM.Act; let sc = 0;
+      const fd = b.matTill((mPlats + mMal) / 2), p = vuxna(b.s)[0]; let sc = 0;
       for (let i = 0; i < 40; i++) { b.s.arbBehov = undefined; sc += SIM.forbattraKandidater(b.s, p).find(x => x.id === 'fyllaMat')?.sc ?? 0; }
-      return { fd, sc: sc / 40, kvar: SIM.varansKvar(b.s, p, a), tak: SIM.lyxtak(b.s, 'mat') };
+      return { fd, sc: sc / 40, tak: SIM.lyxtak(b.s, 'mat') };
     };
     const ms = mVikt(mSma), mst = mVikt(mStor);
     return [
@@ -1433,7 +1433,7 @@ SCENARIER.lyxplats = {
       [`över platsen (${over.wd.toFixed(2)} dygn) väger det mindre att fylla veden i den lilla byn (${over.sc.toFixed(3)}) än i en by med ett stort vedlager och lika mycket ved (${overStor.sc.toFixed(3)})`, over.sc < overStor.sc],
       [`ingen ved läggs ute utanför lagerplatserna (som mest ${ls.ute.toFixed(1)} ved i den lilla byn)`, ls.ute < 1],
       [`vid platsen är veden ändå under lyxmålet (${ls.wd.toFixed(2)} mot ${ls.mal.toFixed(2)} dygn)`, ls.wd < ls.mal],
-      [`maten med ${ms.fd.toFixed(2)} dygn mat, över platsen i det lilla matlagret (${mPlats.toFixed(2)}): lyxtaket ${ms.tak.toFixed(2)} mot ${mst.tak.toFixed(2)} i det stora, fyllaMat väger ${ms.sc.toFixed(3)} mot ${mst.sc.toFixed(3)} och varansKvar för en matsyssla ${ms.kvar.toFixed(3)} mot ${mst.kvar.toFixed(3)}`, Math.abs(ms.fd - mst.fd) < 0.05 * mst.fd && ms.fd > mPlats && ms.sc < mst.sc && ms.kvar < mst.kvar],
+      [`maten med ${ms.fd.toFixed(2)} dygn mat, över platsen i det lilla matlagret (${mPlats.toFixed(2)}): lyxtaket ${ms.tak.toFixed(2)} mot ${mst.tak.toFixed(2)} i det stora, fyllaMat väger ${ms.sc.toFixed(3)} mot ${mst.sc.toFixed(3)}`, Math.abs(ms.fd - mst.fd) < 0.05 * mst.fd && ms.fd > mPlats && ms.sc < mst.sc],
     ];
   },
 };
@@ -6879,6 +6879,42 @@ SCENARIER.egetbyns = {
       [`i en by som bara saknar bälten är avdraget noll (${bara.forlust('balte').toFixed(3)}, repet väntar på: ${radBara.map(r => r.k).join(', ')})`, radBara.length === 1 && radBara[0]!.k === 'balte' && bara.forlust('balte') === 0 && bara.val?.k === 'balte'],
       [`den som fryser gör sin rock fast hyllan väntar på repet (${kt.toFixed(0)} grader, avdraget ${fRock.toFixed(3)}, värdet ${vRock.toFixed(2)}, valet ${fryser.val?.k})`, fRock > 0 && fryser.val?.k === 'rock' && !!fryser.val.u],
       [`ett projekt som mister två material räknas en gång (${tvaMaterial.toFixed(2)}), och det som är värt minst blir utan först (${minst.toFixed(2)})`, Math.abs(tvaMaterial - 0.2) < 1e-9 && Math.abs(minst - 0.1) < 1e-9],
+    ];
+  },
+};
+
+SCENARIER.larmatt = {
+  text: 'Steg 16.3.483: en by med gott om mat fortsätter lära sig nya saker. Bara arbete som ger ett material med ett tak (raderna i MATERIALMAL) vägs mot hur mycket mer byn vill ha av det när det väljs för teknikens skull; samlandet, jakten och fisket har hela värdet av det man kan lära sig. Två likadana byar, en med mat som räcker precis till bufferten och en med tre gånger så mycket som byn vill ha (lyxtaket). De vuxna kan komma på en teknik i ett arbete som ger mat. Raden tekArbete väger lika mycket i båda byarna, och i den mätta byn går någon ut och jagar, samlar eller fiskar för teknikens skull och kommer närmare den. Fyllningen av maten (fyllaMat) väger däremot mindre i den mätta byn: maten över taket är fortfarande inget skäl i sig',
+  kor: () => {
+    const by = (ggr: number) => {
+      const s = SIM.createState(5, START); klockan(s, 10); tandEld(s); s.delning = { andel: 1 };
+      for (const k of ['torrgras', 'ved', 'naver', 'flinta', 'sten', 'grenar', 'rep']) SIM.setAmount(s, k, 60);
+      setFood(s, Math.ceil(ggr * SIM.matPerDygn(s))); s.arbBehov = undefined; SIM.arbetsTimme(s);
+      return s;
+    };
+    const s0 = by(1), folk = vuxna(s0), mal = SIM.buffert(s0, 'mat');
+    // en teknik som kommer av tid i ett arbete som ger mat: den en vuxen kommit längst mot av dem hen kan komma på när bara de arbetena räknas
+    const mat = (a: SIM.Act) => SIM.WORK.includes(a) && SIM.ACTS[a].behov === 'mat', tek = SIM.tekArbete(s0, folk[0], mat)?.t;
+    if (!tek) return [['det finns en öppen teknik i ett arbete som ger mat', false]];
+    const lar = (s: SIM.State) => { for (const q of vuxna(s)) q.tek = { ...(q.tek ?? {}), [tek.id]: 0.5 }; return s; }; // närmast den tekniken
+    const lagom = lar(by(mal)), matt = lar(by(3 * SIM.lyxtak(s0, 'mat')));
+    const rad = (s: SIM.State, id: string) => { let n = 0; for (let i = 0; i < 40; i++) n += SIM.forbattraKandidater(s, vuxna(s)[0]).find(k => k.id === id)?.sc ?? 0; return n / 40; };
+    const tLagom = rad(lagom, 'tekArbete'), tMatt = rad(matt, 'tekArbete'), fLagom = rad(lagom, 'fyllaMat'), fMatt = rad(matt, 'fyllaMat');
+    const dygn = SIM.foodDaysAll(matt), tak = SIM.lyxtak(matt, 'mat'), langst = () => Math.max(...vuxna(matt).map(q => q.tek?.[tek.id] ?? 0)), fram0 = langst();
+    // byn lever ett dygn: turerna för teknikens skull i ett arbete som ger mat
+    const turer: Record<string, number> = {}, sett = new Set<unknown>();
+    let minst = Infinity;
+    kor(matt, 24, () => {
+      minst = Math.min(minst, SIM.foodDaysAll(matt) / SIM.lyxtak(matt, 'mat'));
+      for (const q of vuxna(matt)) { const t = q.task; if (!t || sett.has(t) || !mat(t.act) || !/Kanske kommer/.test(t.why ?? '')) continue; sett.add(t); turer[t.act] = (turer[t.act] ?? 0) + 1; }
+    });
+    const n = Object.values(turer).reduce((a, b) => a + b, 0);
+    return [
+      [`den mätta byn har mat för ${dygn.toFixed(1)} dygn, ${(dygn / tak).toFixed(1)} gånger så mycket som den vill ha (${tak.toFixed(1)}), och över taket hela dygnet (minst ${minst.toFixed(1)} gånger)`, dygn / tak > 2.5 && minst > 1],
+      [`arbetet för ${tek.namn.toLowerCase()} väger lika mycket där (${tMatt.toFixed(3)}) som i en by med mat till bufferten (${tLagom.toFixed(3)})`, tLagom > 0 && tMatt > 0.8 * tLagom],
+      [`att fylla på maten väger mindre i den mätta byn (${fMatt.toFixed(3)} mot ${fLagom.toFixed(3)})`, fMatt < 0.5 * fLagom],
+      [`någon går ändå ut och jagar, samlar eller fiskar för teknikens skull (${JSON.stringify(turer)})`, n > 0],
+      [`och kommer närmare den (${fram0.toFixed(2)} → ${langst().toFixed(2)})`, langst() > fram0],
     ];
   },
 };
