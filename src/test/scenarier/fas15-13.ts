@@ -108,16 +108,21 @@ SCENARIER.overflodtro = {
   kor: () => {
     const U = SIM.UPPLEVELSER as Record<string, { chans: number; foljdChans?: number }>, fest = (tr: SIM.Tro) => SIM.skalaV(tr, 'fest')!;
     const matt = (p: SIM.Person) => { p.hunger = 0.9; p.warm = 0.9; }, mat = (s: SIM.State, dygn: number) => setMat(s, { torrkott: Math.ceil(SIM.matPerDygn(s) * dygn) });
+    // byarna: tio vuxna var (den som är barn görs vuxen, eftersom barn tar intryck oftare), och varje prov får sin egen kopia.
+    // Det är istid: i kylan håller maten, så att vädret inte avbryter överflödet mitt i (i värme och regn kan det ta slut och börja om)
+    const byar = Array.from({ length: 20 }, (_, i) => { const { s, tr } = troBy(100 + i); while (SIM.ageIndex(s) !== SIM.ISTID) s.now += SIM.DAY; for (const p of SIM.living(s)) if (SIM.ageOf(p, s.now) < 25) p.born = s.now - 25 * SIM.DAY; return { s, tro: tr.id }; });
+    const kopia = (i: number) => { const s = SIM.cloneState(byar[i]!.s); return { s, tr: SIM.troOf(s, byar[i]!.tro)! }; };
     // slaget k börjar i by nr i och varar h timmar, och börjar sedan en gång till. steg = skalans rörelse, saker = rörelsen om alla säkert tagit intryck
     const prov = (i: number, k: 'overflod' | 'svalt' | 'frys', h: number) => {
-      const { s, tr } = troBy(100 + i), alla = troBy(100 + i), n = SIM.living(s).length, till = k === 'overflod' ? matt : (p: SIM.Person) => { matt(p); if (k === 'svalt') p.hunger = 0; else p.warm = SIM.KROPP.frysdod - 0.05; };
+      const { s, tr } = kopia(i), alla = kopia(i), n = SIM.living(s).length, till = k === 'overflod' ? matt : (p: SIM.Person) => { matt(p); if (k === 'svalt') p.hunger = 0; else p.warm = SIM.KROPP.frysdod - 0.05; };
       for (const p of SIM.living(alla.s)) SIM.troUpplev(alla.s, p, k, 1);
-      const nu = (pa: boolean, tim: number) => { mat(s, pa && k === 'overflod' ? SIM.UPPV.overflodDygn * 2 : 3); const fore = fest(tr); timmar(s, tim, pa ? till : matt); return fest(tr) - fore; };
+      let fel = 0;
+      const nu = (pa: boolean, tim: number) => { mat(s, pa && k === 'overflod' ? SIM.UPPV.overflodDygn * 2 : 3); const fore = fest(tr); for (let j = 0; j < tim; j++) { timmar(s, 1, pa ? till : matt); if ((SIM.foodDays(s) > SIM.UPPV.overflodDygn) !== (pa && k === 'overflod')) fel++; } return fest(tr) - fore; };
       const lugn = nu(false, 3), steg = nu(true, h), foljd = (s.stat?.['foljd_' + k] ?? 0) / n, slut = nu(false, 2), igen = nu(true, 1);
-      return { lugn: Math.abs(lugn) + Math.abs(slut), steg, foljd, igen, saker: fest(alla.tr) - 50, vuxna: SIM.living(s).every(p => !SIM.formas(s, p)) };
+      return { lugn: Math.abs(lugn) + Math.abs(slut), steg, foljd, igen, saker: fest(alla.tr) - 50, vuxna: !fel && SIM.living(s).every(p => !SIM.formas(s, p)) };
     };
-    const byar = Array.from({ length: 20 }, (_, i) => i), sum = (l: number[]) => l.reduce((a, v) => a + v, 0);
-    const alla = (k: 'overflod' | 'svalt' | 'frys', h: number) => { const l = byar.map(i => prov(i, k, h)); return { l, andel: sum(l.map(b => b.steg)) / sum(l.map(b => b.saker)), steg: sum(l.map(b => b.steg)) / l.length, foljd: sum(l.map(b => b.foljd)) / l.length }; };
+    const sum = (l: number[]) => l.reduce((a, v) => a + v, 0);
+    const alla = (k: 'overflod' | 'svalt' | 'frys', h: number) => { const l = byar.map((_, i) => prov(i, k, h)); return { l, andel: sum(l.map(b => b.steg)) / sum(l.map(b => b.saker)), steg: sum(l.map(b => b.steg)) / l.length, foljd: sum(l.map(b => b.foljd)) / l.length }; };
     const kort = alla('overflod', 1), lang = alla('overflod', 48), svalt = alla('svalt', 1), svaltLang = alla('svalt', 48), frys = alla('frys', 1), frysLang = alla('frys', 48);
     const lika = (a: typeof kort, b: typeof kort) => a.l.every((x, i) => Math.abs(x.steg - b.l[i]!.steg) < 1e-9), nara = (a: number, b: number) => Math.abs(a - b) <= 0.1, vux = SIM.UPPV.vuxenChans;
     // alla tillstånd som prövas varje timme men räknas när de börjar (uppNu): var och en har sin chans per händelse
@@ -125,7 +130,7 @@ SCENARIER.overflodtro = {
     timmar(x, 1, p => { p.hunger = 0; p.warm = SIM.KROPP.frysdod - 0.05; });
     const slag = [...new Set(SIM.living(x).flatMap(p => p.uppNu ?? []))], utan = slag.filter(k => !((U[k]?.foljdChans ?? 0) > U[k]!.chans));
     return [
-      [`byarna har bara vuxna, och tron står stilla utan överflöd, svält och kyla`, [kort, lang, svalt, frys].every(a => a.l.every(b => b.vuxna && b.lugn < 1e-9))],
+      [`byarna har bara vuxna, maten är i överflöd bara när den ska, och tron står stilla utan överflöd, svält och kyla`, [kort, lang, svalt, svaltLang, frys, frysLang].every(a => a.l.every(b => b.vuxna && b.lugn < 1e-9))],
       [`överflödet flyttar tron mot Fest i alla ${byar.length} byar (${kort.steg.toFixed(2)} steg av 100 i snitt)`, kort.l.every(b => b.steg < 0)],
       [`så mycket av en säker händelse som chansen per händelse säger (${kort.andel.toFixed(2)} av ${U.overflod!.foljdChans}), och ungefär så ofta som följden fastnar i sederna (${kort.foljd.toFixed(2)})`, Math.abs(kort.andel - U.overflod!.foljdChans!) < 1e-6 && nara(kort.andel, kort.foljd)],
       [`två dygns överflöd ger inte mer än en timmes (${lang.steg.toFixed(2)} mot ${kort.steg.toFixed(2)}), och ett nytt överflöd flyttar tron igen`, lika(kort, lang) && kort.l.every(b => b.igen < 0)],
