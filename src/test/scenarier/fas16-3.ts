@@ -14753,8 +14753,8 @@ SCENARIER.helskala = {
       ut.push([`${filt}: ingen sak sticker ut utanför filtens sidor (${ute} punkter utanför) eller ritas i en annan skala (${skala})`, !ute && !skala],
         [`${filt}: den främre ligger över den bakre (${bak} fel), och minst en fjärdedel av varje sak syns (${dolda} fel)`, !bak && !dolda],
         [`${filt}: med tjugo varor är filten full och visar så många slag som får plats (${Math.min(...antal)}–${Math.max(...antal)} slag, ${full} av ${n20} fulla), och två varor får alltid plats (${fa} fel)`, full > n20 / 2 && Math.min(...antal) >= 2 && !fa]);
-      const mat = ['griskott', 'braxen', 'mjol', 'kalfron'].filter(k => k in SIM.SAKER), q: Lagd[] = filtLagg(mat, filt);
-      ut.push([`${filt}: maten som ligger ute oftast syns, varje slag (${mat.join(', ')})`, mat.length >= 3 && q.length === mat.length],
+      const mat = ['svinkott', 'braxen', 'mjol', 'kalfron'], q: Lagd[] = filtLagg(mat, filt);
+      ut.push([`${filt}: maten som ligger ute oftast syns, varje slag (${mat.join(', ')})`, mat.every(k => k in SIM.SAKER) && q.length === mat.length],
         [`${filt}: en sak större än filten ligger ensam mitt på den, i skala 1, och tar inte platsen för det som ryms (${stora.join(', ')})`, stora.every(k => { const e = filtLagg([k], filt)[0]!; return Math.abs(e.x + e.w / 2 - Y.w / 2) <= 0.5 && Math.abs(e.y + e.h / 2 - Y.h / 2) <= 0.5 && filtLagg([k, 'flinta'], filt).map(l => l.k).join() === sakIkon('flinta'); })]);
     }
     // spelet ritar genom samma väg, och inget lager får en skala som inte är hel
