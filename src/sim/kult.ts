@@ -29,8 +29,9 @@ import { kvarById, nara } from './kvarlevor';
 import { FOOD, SAKER } from './saker';
 import { takeMaterial } from './behov';
 import { PLAGG, kladAv, type PlaggRoll } from './klader';
-import { BYTA, festKvall, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
+import { BYTA, FEST, festKvall, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
 import { tamdjurOf } from './tamdjur';
+import { ute } from './ute';
 import { grundvarde, tingVarde, varuVarde } from './varde';
 import { och, sakOrd, stor, tal } from './ord';
 import { type Ting, tingOf } from './agande';
@@ -290,7 +291,7 @@ function vanhelga(s: State) {
 }
 
 // ---------- ritualerna (steg 8.5.6, 8.5.13, 8.5.14) ----------
-export interface RitualDef { namn: string; tim: number; humor: number; tro: number; huvud?: number; mat?(r: Ritual): boolean; /* ritualen har en måltid: festmåltiden ur kokgropen lagas inför den (steg 10.7.28) */ vem(s: State, r: Ritual): Person[]; plats(s: State, r: Ritual): { x: number; y: number }; kan?(s: State, r: Ritual): boolean; slut?(s: State, r: Ritual, med: Person[]): void } // kan: hålls bara när det som går åt finns; slut: det som händer när den är slut, med dem som var med
+export interface RitualDef { namn: string; tim: number; humor: number; tro: number; huvud?: number; mat?(r: Ritual): boolean; /* ritualen har en måltid: festmåltiden ur kokgropen lagas inför den (steg 10.7.28) */ vem(s: State, r: Ritual): Person[]; plats(s: State, r: Ritual): { x: number; y: number }; kan?(s: State, r: Ritual): boolean; vantar?(s: State, r: Ritual): boolean; slut?(s: State, r: Ritual, med: Person[]): void } // kan: hålls bara när det som går åt finns och de den gäller kan vara med; vantar: skjuts upp till nästa festkväll så länge det är sant; slut: det som händer när den är slut, med dem som var med
 export interface Ritual { k: RitualId; start: number; slut: number; x: number; y: number; tro?: number; namn?: string; om?: number[]; gick?: number; form?: HogtidForm; tyst?: true; fran?: number; kropp?: number; offer?: { k: string; ting?: number }; barare?: number } // fran = ritualen börjar tidigast då (vakan), kropp = den döda vakan sitter hos
 const overSmabarn = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.smabarn); // alla utom de minsta barnen
 // p har en annan tro än tro, och den är sluten (Öppen – Sluten)
@@ -299,10 +300,13 @@ const vidElden = (s: State) => { const f = eldPlats(s), q = freeNear(s, f.x + 0.
 // var ritualen hålls (fynd 244): vid trons heliga plats, annars vid elden; eller i trons hus, annars den heliga platsen eller elden
 const vidHelig = (s: State, r: { tro?: number }) => { const tr = troOf(s, r.tro); return (tr && helig(s, tr)) ?? vidElden(s); };
 const vidTroshus = (s: State, r: { tro?: number }) => { const tr = troOf(s, r.tro); return (tr && (troshusPlats(s, tr) ?? helig(s, tr))) ?? vidElden(s); };
+const paret = (s: State, r: Ritual) => (r.om ?? []).map(id => byId(s, id)); // de två bröllopet gäller
 export const RITUALER = {
   begravning: { namn: 'Begravning', tim: 1, humor: 0.05, tro: 2, vem: (s, r) => living(s).filter(p => (!r.tyst && p.tro === r.tro) || r.om?.some(id => { const d = byId(s, id); return d && (isParent(p, d) || isParent(d, p) || p.partner === id || d.partner === p.id); })), /* den tysta: bara familjen (steg 10.4.5) */ plats: (_s, r) => ({ x: r.x, y: r.y }) },
   brollop: { namn: 'Bröllop', tim: 2, humor: 0.08, huvud: 0.15, tro: 1, mat: () => true, vem: overSmabarn, plats: vidHelig, // välsignat (tron har budet, steg 10.3.3) vid trons heliga plats
-    slut: (s, r, med) => { festMat(s, med); const [a, b] = (r.om ?? []).map(id => byId(s, id)); if (a && b) familjerNarmare(s, a, b); } }, // de som är med äter (steg 10.11.10), och parets familjer kommer varandra närmare
+    kan: (s, r) => { const [a, b] = paret(s, r); return !!a && !!b && alive(a) && alive(b) && a.partner === b.id && b.partner === a.id; }, // båda lever, bor i byn och är ihop (steg 16.3.421)
+    vantar: (s, r) => paret(s, r).some(p => !!p && ute(p)), // tills båda är hemma från resan
+    slut: (s, r, med) => { festMat(s, med); const [a, b] = paret(s, r); if (a && b) familjerNarmare(s, a, b); } }, // de som är med äter (steg 10.11.10), och parets familjer kommer varandra närmare
   // gillet är en fest för hela byn (steg 10.7.19): alla kommer utom de vars egen tro är en annan och sluten; fastan håller bara de troende
   hogtid: { namn: 'Högtid', tim: 3, humor: 0.1, tro: 3, mat: r => r.form !== 'fasta', vem: (s, r) => living(s).filter(p => p.tro === r.tro || r.form !== 'fasta' && !p.gast && !slutenAnnan(s, p, r.tro)), plats: vidTroshus },
   dop: { namn: 'Dop', tim: 1, humor: 0.05, huvud: 0.1, tro: 1, vem: overSmabarn, plats: vidHelig }, // steg 10.3.4: huvud = föräldrarna
@@ -320,12 +324,13 @@ export const RITUALER = {
 } satisfies Record<string, RitualDef>;
 export type RitualId = keyof typeof RITUALER;
 const RDEF: Record<RitualId, RitualDef> = RITUALER;
+const kanHallas = (s: State, r: Ritual) => RDEF[r.k].kan?.(s, r) ?? true, skjutsUpp = (s: State, r: Ritual) => kanHallas(s, r) && !!RDEF[r.k].vantar?.(s, r);
 // tiden tills en ritual med mat börjar: 0 när en pågår, annars den första i kön (steg 10.7.28): högtidens tid och bröllopets
-// är kända i förväg. Infinity när ingen väntar
+// är kända i förväg. Infinity när ingen väntar. Den som inte kan hållas eller som skjuts upp räknas inte (steg 16.3.421)
 festKrok.om = s => {
   if (s.ritual && RDEF[s.ritual.k].mat?.(s.ritual)) return 0;
   let t = Infinity;
-  for (const r of s.ritualKo ?? []) if (RDEF[r.k].mat?.(r)) t = Math.min(t, Math.max(0, (r.fran ?? s.now) - s.now));
+  for (const r of s.ritualKo ?? []) if (RDEF[r.k].mat?.(r) && kanHallas(s, r) && !skjutsUpp(s, r)) t = Math.min(t, Math.max(0, (r.fran ?? s.now) - s.now));
   return t;
 };
 // en ritual med mat pågår, eller väntar i kön och börjar inom inom ms
@@ -371,10 +376,12 @@ export function ritualTimme(s: State) {
   }
   if (s.ritual || !s.ritualKo?.length) return;
   // den första i kön vars tid har kommit (vakan väntar till kvällen efter dödsfallet); en ritual utan det som går åt hålls inte
+  // och en som måste vänta flyttas till nästa festkväll, så att måltiden hinner lagas (steg 16.3.421)
+  for (const r of s.ritualKo) if ((r.fran ?? 0) <= s.now && skjutsUpp(s, r)) r.fran = festKvall(s.now, FEST.brollopFore);
   const i = s.ritualKo.findIndex(r => (r.fran ?? 0) <= s.now);
   if (i < 0) return;
   const n = s.ritualKo.splice(i, 1)[0]!, d = RDEF[n.k];
-  if (d.kan && !d.kan(s, n)) { count(s, 'ritual_inte_' + n.k); return; }
+  if (!kanHallas(s, n)) { count(s, 'ritual_inte_' + n.k); return; }
   if (n.k === 'brollop') valsigna(s, n);
   const at = d.plats(s, n);
   s.ritual = { ...n, start: s.now, slut: s.now + d.tim * HOUR, x: at.x, y: at.y };

@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider } from './hjalp';
+import { medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -1230,7 +1230,7 @@ SCENARIER.raddaforst = {
     s.stationer = [...(s.stationer ?? []), { id: 994, k: 'kokgrop', x: p.x + 2, y: p.y, kvar: 0 } as SIM.Station];
     for (const [k, n] of [['kott', 6], ['rotter', 6], ['kal', 6], ['salt', 3]] as [string, number][]) { SIM.setAmount(s, k, n); if (SIM.timKvar(s, a => a.k === k) < Infinity) rutt(k, 1000); }
     SIM.setAmount(s, 'abborre', 4); const fisk12 = rutt('abborre', 12);
-    const fest = (tim: number) => { s.ritualKo = []; s.ritual = undefined; SIM.nyRitual(s, 'brollop', { om: [], namn: 'Bröllopet', fran: s.now + (tim + SIM.KATEGORIER.grop.passiv * SIM.MIN / SIM.HOUR) * SIM.HOUR }); return SIM.gropKvar(s); };
+    const fest = (tim: number) => { s.ritualKo = []; s.ritual = undefined; SIM.nyRitual(s, 'brollop', { om: brudpar(vuxna(s)[0]!, vuxna(s)[1]!), namn: 'Bröllopet', fran: s.now + (tim + SIM.KATEGORIER.grop.passiv * SIM.MIN / SIM.HOUR) * SIM.HOUR }); return SIM.gropKvar(s); };
     const g6 = fest(6), festSnart = valj(), g18 = fest(18), festSent = valj();
     s.ritualKo = []; s.ritual = undefined;
     const far = SIM.nyttTamdjur(s, 'far', p.x + 1, p.y, p.id); SIM.setAmount(s, 'torrgras', 4);

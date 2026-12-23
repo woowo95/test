@@ -8,7 +8,7 @@ import { PIX } from '../../ikoner';
 import { titta } from '../textkoll';
 import { TEKNIK } from '../../sim/teknik';
 import { LAGAR, straffNu, straffSteg } from '../../sim/lagar';
-import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, rovarGang, ritualMed, styreTimme, kyrkansTimme, medVatten } from './hjalp';
+import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, rovarGang, ritualMed, brudpar, styreTimme, kyrkansTimme, medVatten } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
@@ -2355,9 +2355,9 @@ SCENARIER.ritualer = {
     SIM.kultTimme(s); const rf = korRitual();
     const fastar = (q.fasta ?? 0) > s.now, troFasta = q.troStyrka! - t0;
     // bröllopet: byns fest utan bud, vid den heliga platsen och med tro när tron välsignar det
-    tom(); tr.bud = []; SIM.nyRitual(s, 'brollop', { om: [v[0].id, v[1].id], namn: 'Bröllopet' }); s.ritual = undefined; SIM.ritualTimme(s);
+    tom(); tr.bud = []; SIM.nyRitual(s, 'brollop', { om: brudpar(v[0], v[1]), namn: 'Bröllopet' }); s.ritual = undefined; SIM.ritualTimme(s);
     const utan = s.ritual as SIM.Ritual | undefined, val = SIM.ritualVal(s, v[2]);
-    tom(); tr.bud = [{ id: 'valsigna', t: s.now }, ...(tr.bud ?? []).filter(b => b.id === 'helig')]; SIM.nyRitual(s, 'brollop', { om: [v[0].id, v[1].id], namn: 'Bröllopet' }); s.ritual = undefined; SIM.ritualTimme(s);
+    tom(); tr.bud = [{ id: 'valsigna', t: s.now }, ...(tr.bud ?? []).filter(b => b.id === 'helig')]; SIM.nyRitual(s, 'brollop', { om: brudpar(v[0], v[1]), namn: 'Bröllopet' }); s.ritual = undefined; SIM.ritualTimme(s);
     const med = s.ritual as SIM.Ritual | undefined, hp = SIM.helig(s, tr);
     return [
       [`platsen där tron föddes blir helig när budet antas (${h ? SIM.HELIGA_PLATSER[h.k].namn : 'ingen'}), och där byggs inget`, ingen],
@@ -3489,6 +3489,51 @@ SCENARIER.brollopskvall = {
   },
 };
 
+// samma väg som i brollopskvall, men något händer paret mellan giftermålet och kvällen. Allt under tiden går genom ritualTimme
+SCENARIER.brollopinstallt = {
+  text: 'Steg 16.3.421: bröllopet hålls bara om paret lever och är ihop. Dör, flyttar eller skiljer sig någon före kvällen blir det inget bröllop: ingen mat går åt, familjerna kommer inte närmare varandra och inget välsignas. Är någon av dem på resa väntar bröllopet tills båda är hemma, och ingen festmåltid läggs i gropen så länge. Ett vanligt par får sitt samma kväll',
+  kor: () => {
+    const fall = (hander: (s: SIM.State, brud: SIM.Person, brudgum: SIM.Person, tim: number) => void) => {
+      const { s, tr } = medTro(6, 3); setFood(s, 200); klockan(s, 10); tandEld(s); tr.bud = [{ id: 'valsigna', t: s.now }];
+      const [brud, brudgum, mor, far] = (['k', 'm', 'k', 'm'] as const).map((k, i) => nyInvanare(s, k, [22, 23, 50, 52][i]!)) as [SIM.Person, SIM.Person, SIM.Person, SIM.Person];
+      brud.mother = mor.id; brudgum.father = far.id; brud.tro = brudgum.tro = tr.id; SIM.getRel(s, mor, far).op = 5;
+      SIM.pair(s, brud, brudgum); SIM.getRel(s, brud, brudgum).par = s.now - (SIM.RELT.giftDygn + 1) * SIM.DAY;
+      s.ritualKo = []; s.ritual = undefined; tr.brollop = undefined;
+      SIM.stepRelationer(s);
+      s.ritualKo = (s.ritualKo ?? []).filter(r => r.k === 'brollop' && r.om?.includes(brud.id) && r.om.includes(brudgum.id));
+      const utlyst = s.ritualKo.length === 1, gift = s.now, mat = () => SIM.FOOD.reduce((a, k) => a + SIM.amountOf(s, k), 0), vantar: boolean[] = [];
+      let borjade: number | undefined, antal = 0, mat0 = mat();
+      for (let h = 0; h <= 96; h++) {
+        hander(s, brud, brudgum, h);
+        if (h === 0) mat0 = mat(); // arvet och packningen räknas inte
+        vantar.push(SIM.festKrok.vantar(s));
+        const fore = s.ritual; SIM.ritualTimme(s); const r = s.ritual as SIM.Ritual | undefined;
+        if (r && r !== fore) { antal++; borjade ??= h; }
+        if (r) ritualMed(s, r, SIM.living(s));
+        s.now += SIM.HOUR;
+      }
+      return { utlyst, antal, borjade, tim: borjade === undefined ? -1 : new Date(gift + borjade * SIM.HOUR).getHours(), at: mat0 - mat(), op: SIM.getRel(s, mor, far).op, valsignat: (s.stat?.brollop_valsignat ?? 0) + (tr.brollop === undefined ? 0 : 1), kvar: s.ritualKo!.length, vantar };
+    };
+    const vid = (t: number, f: (s: SIM.State, a: SIM.Person, b: SIM.Person) => void) => (s: SIM.State, a: SIM.Person, b: SIM.Person, h: number) => { if (h === t) f(s, a, b); };
+    const hem = 50; // kl. 12 två dygn senare
+    const vanligt = fall(() => {}), dod = fall(vid(0, (s, a) => SIM.die(s, a, 'alderdom')));
+    const flyttat = fall(vid(0, (s, a) => { a.left = s.now; })), skilda = fall(vid(0, (s, a, b) => SIM.skiljas(s, a, b, SIM.getRel(s, a, b))));
+    const resa = fall((s, a, _b, h) => { if (h === 0) SIM.gaBort(s, a); if (h === hem) SIM.kommHem(s, a, 5, 5); });
+    const dogBorta = fall((s, a, _b, h) => { if (h === 0) SIM.gaBort(s, a); if (h === hem) SIM.die(s, a, 'alderdom'); });
+    const text = (f: typeof dod) => `${f.antal} bröllop, ${f.at} mat, familjerna ${f.op}, välsignat ${f.valsignat}`;
+    const inget = (f: typeof dod) => f.utlyst && f.antal === 0 && f.at === 0 && f.op === 5 && f.valsignat === 0 && f.kvar === 0 && f.vantar.slice(-24).every(x => !x);
+    return [
+      [`ett vanligt par får sitt bröllop samma kväll (efter ${vanligt.borjade} timmar, kl. ${vanligt.tim}): ${text(vanligt)}`, vanligt.antal === 1 && vanligt.borjade! < 14 && vanligt.tim === SIM.FEST.tim && vanligt.at > 0 && vanligt.op > 5 && vanligt.valsignat > 0],
+      [`dör den ena före kvällen blir det inget (${text(dod)})`, inget(dod)],
+      [`flyttar den ena före kvällen blir det inget (${text(flyttat)})`, inget(flyttat)],
+      [`skiljer de sig före kvällen blir det inget (${text(skilda)})`, inget(skilda)],
+      [`är den ena på resa hålls det kvällen efter hemkomsten (hemma efter ${hem} timmar, bröllop efter ${resa.borjade}, kl. ${resa.tim}): ${text(resa)}`, resa.antal === 1 && resa.borjade! >= hem && resa.borjade! < hem + 24 && resa.tim === SIM.FEST.tim && resa.at > 0 && resa.op > 5 && resa.valsignat > 0],
+      ['ingen festmåltid väntar på bröllopet under resan, men den gör det när båda är hemma', resa.vantar.slice(0, hem).every(x => !x) && resa.vantar[hem]!],
+      [`dör den som är på resa blir det inget när beskedet kommer (${text(dogBorta)})`, inget(dogBorta)],
+    ] as [string, boolean][];
+  },
+};
+
 // budens text i fliken Religion mot ritualen som hålls: från att trosfränderna samlas vid graven tills begravningen är slut
 SCENARIER.begrtext = {
   text: 'Steg 16.3.222: fliken Religion säger hur länge begravningen varar. Texten till budet för den vanliga och den tysta begravningen har samma tid som ritualen vid graven, och inte vakans',
@@ -4468,7 +4513,7 @@ SCENARIER.festmaltid = {
     // bröllopet: gropen laddas när det utlyses, och alla äter vid festen
     const s = rikDag(3), { p, t } = sats(s);
     const utan = SIM.kanGropa(s, p);
-    SIM.nyRitual(s, 'brollop', { om: [], namn: 'Bröllopet', fran: s.now + SIM.FEST.brollopFore * SIM.HOUR });
+    SIM.nyRitual(s, 'brollop', { om: brudpar(p, vuxna(s)[1]!), namn: 'Bröllopet', fran: s.now + SIM.FEST.brollopFore * SIM.HOUR });
     const med = SIM.kanGropa(s, p), r = SIM.festRecept(s, p);
     const grupper = new Set(r?.av.flatMap(([k]) => SIM.grupperAv(k)) ?? []);
     SIM.gropKlar(s, p, t.id);
@@ -4481,7 +4526,7 @@ SCENARIER.festmaltid = {
     const tom = !t.grop;
     // ingen ritual: satsen läggs i förrådet när den är klar
     const s2 = rikDag(3), b = sats(s2);
-    SIM.nyRitual(s2, 'brollop', { om: [], namn: 'Bröllopet', fran: s2.now + 2 * SIM.HOUR });
+    SIM.nyRitual(s2, 'brollop', { om: brudpar(b.p, vuxna(s2)[1]!), namn: 'Bröllopet', fran: s2.now + 2 * SIM.HOUR });
     SIM.gropKlar(s2, b.p, b.t.id);
     const id2 = b.t.grop?.r ?? '', n2 = b.t.grop?.n ?? 0, fore2 = SIM.amountOf(s2, id2);
     s2.ritualKo = [];

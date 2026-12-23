@@ -447,3 +447,5 @@ export function medTroshus(s: State, tr: SIM.Tro, altare = true) {
 }
 // en mall har minst två varianter, vilken mall det än är (regeln för varianterna, steg 15.1.72: aldrig färre än två)
 export const tvaVarianter = (v: readonly unknown[]) => v.length >= 2;
+// gör två invånare till ett par (bara partnern, inga känslor), och svarar med vilka ett bröllop mellan dem gäller
+export const brudpar = (a: Person, b: Person) => { a.partner = b.id; b.partner = a.id; return [a.id, b.id]; };
