@@ -5916,8 +5916,9 @@ SCENARIER.aterbygge = {
       SIM.useMap(b);
       gor?.(b);
       const m = new Map<string, number>();
-      for (const k of SIM.SAK_LIST) if (SIM.vackSlag(k)) { const n = SIM.isTool(k) ? SIM.tingOf(b).filter(t => t.k === k).length : SIM.amountOf(b, k); if (n > 0) m.set(k, n); }
-      const o = { m, mat: SIM.lasRad(b).mat, zoner: (b.lagren ?? []).filter(z => !SIM.fastZon(z)).length };
+      for (const k of SIM.SAK_LIST) if (SIM.minnsSlag(k)) { const n = SIM.isTool(k) ? SIM.tingOf(b).filter(t => t.k === k).length : SIM.amountOf(b, k); if (n > 0) m.set(k, n); }
+      const fyllda = SIM.tingOf(b).filter(t => t.inne).map(t => `${t.k} med ${t.inne!.n} ${t.inne!.v}${t.inne!.f ? ' ' + t.inne!.f : ''}, kvalitet ${t.inne!.q ?? 'ingen'}`).sort();
+      const o = { m, fyllda, mat: SIM.lasRad(b).mat, zoner: (b.lagren ?? []).filter(z => !SIM.fastZon(z)).length };
       SIM.somna(prov.s, b);
       return o;
     };
@@ -5925,7 +5926,9 @@ SCENARIER.aterbygge = {
     const ovrigt = (o: Saker) => [...o.m].filter(([k]) => !SIM.isFood(k)), mat = (o: Saker) => [...o.m].filter(([k]) => SIM.isFood(k));
     // så stor del av sakerna i x som finns i y
     const delI = (x: [string, number][], y: Saker) => x.reduce((a, [k, n]) => a + Math.min(n, y.m.get(k) ?? 0), 0) / Math.max(1, x.reduce((a, [, n]) => a + n, 0));
-    let s1: Saker, s2: Saker, atit: Saker, efterMat: Saker, efterRik: Saker, aldre: Saker;
+    const FORDONEN = SIM.SAK_LIST.filter(k => SIM.SAKER[k]!.fordon);
+    const KARLEN: [string, SIM.VatskaId, number, string?][] = [['naverask', 'salva', 1], ['lerkruka_liten', 'benlim', 2], ['lerkruka_liten', 'brannolja', 2], ['lerkruka_mellan', 'malarfarg', 4, 'blatt'], ['lerkruka_stor', 'tjara', 3]];
+    let s1: Saker, s2: Saker, atit: Saker, efterMat: Saker, efterRik: Saker, aldre: Saker, medKarl: Saker, karl1: Saker, karl2: Saker;
     const proc = (x: number) => `${Math.round(x * 100)} %`;
     try {
       s1 = saker(); s2 = saker();
@@ -5938,6 +5941,14 @@ SCENARIER.aterbygge = {
       // en värld sparad före steget, utan sakerna i minnesbilden, väcks som förut
       const m = prov.r.minne!; delete m.saker; delete m.varor; prov.r.minne = JSON.parse(JSON.stringify(m));
       aldre = saker();
+      // byn har fordon och behållare med vätskor i när den somnar, och bilden sparas och laddas innan byn väcks igen
+      const spara = () => { prov.r.minne = JSON.parse(JSON.stringify(prov.r.minne)); };
+      medKarl = saker(b => {
+        const p = SIM.living(b)[0]!;
+        for (const k of FORDONEN) SIM.addTool(b, k, p);
+        for (const [k, v, n, f] of KARLEN) SIM.addTool(b, k, p).inne = { v, n, t: b.now, q: 3, ...(f ? { f } : {}) };
+      });
+      spara(); karl1 = saker(); spara(); karl2 = saker();
     } finally { SIM.vacktLarm.lyss = lyss0; }
     // fler invånare: fler sovplatser, och de gamla husen och stationerna står kvar
     const folk0 = rr.tal.folk; rr.tal.folk = folk0 + 12;
@@ -5956,6 +5967,8 @@ SCENARIER.aterbygge = {
       [`samma saker ligger i förrådet när byn väcks igen utan tid emellan (${s1.m.size} slag, ${proc(delI([...s1.m], s2))} av sakerna kvar och ${proc(1 - delI([...s2.m], s1))} nya)`, s1.m.size > 20 && delI([...s1.m], s2) >= 0.97 && delI([...s2.m], s1) >= 0.97 && s2.zoner === s1.zoner],
       [`det byn ätit upp är borta: maten ${atit.mat} blev ${efterMat.mat}, ur det som låg där (${proc(delI(mat(efterMat), atit))}), och de andra sakerna är kvar (${proc(delI(ovrigt(atit), efterMat))})`, efterMat.mat < atit.mat * 0.6 && delI(mat(efterMat), atit) >= 0.97 && delI(ovrigt(atit), efterMat) >= 0.97],
       [`det byn skaffat har kommit till det som låg där (${proc(delI([...efterMat.m], efterRik))} av de gamla sakerna kvar, ${proc(1 - delI([...efterRik.m], efterMat))} av sakerna nya)`, delI([...efterMat.m], efterRik) >= 0.97 && delI([...efterRik.m], efterMat) < 0.9],
+      [`fordonen finns kvar, lika många (${FORDONEN.map(k => `${SIM.SAKER[k]!.namn} ${[medKarl, karl1, karl2].map(o => o.m.get(k) ?? 0).join(', ')}`).join('; ')})`, FORDONEN.length > 0 && FORDONEN.every(k => medKarl.m.get(k)! > 0 && [karl1, karl2].every(o => o.m.get(k) === medKarl.m.get(k)))],
+      [`behållarna har samma vätska i (${medKarl.fyllda.join('; ')}, sedan ${karl1.fyllda.length} och ${karl2.fyllda.length} av ${medKarl.fyllda.length})`, medKarl.fyllda.length >= KARLEN.length && lika(karl1.fyllda, medKarl.fyllda) && lika(karl2.fyllda, medKarl.fyllda)],
       [`en värld sparad före steget väcks som förut (${aldre.m.size} slag), och ingen av väckningarna larmar (${larm.join('; ') || 'tyst'})`, aldre.m.size > 20 && !larm.length],
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],
       [`de fasta personerna finns kvar: ${fasta.join(', ')}`, fasta.length >= 2 && fasta.every(n => a.namn.has(n) && c.namn.has(n) && d.namn.has(n))],

@@ -13,7 +13,7 @@ import { BYGGNADER, type Byggnad, Fn, HUS, arHem, verkstadPlats, FN } from './by
 import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite, delarAv, stationerOf, stationRutor, storlek, allmanInne, isKlar, type Station, stationRyms } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
-import { grundvarde, rikedomDelar } from './varde';
+import { grundvarde, rikedomDelar, tingVarde } from './varde';
 import { radVaror, sakerIGrupp, sakGrupp, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { isFood, isTool, SAK_LIST, SAKER } from './saker';
 import { rattInfo, TILLAGNING } from './ratter';
@@ -51,7 +51,7 @@ import { sallskapNu, vackKrok } from './resa';
 import { pair } from './varld';
 import { tomKarta } from './vacktplats';
 import { KARTA } from './kartflytt';
-import { byggMinne, type MinnesSak, type MinnesStation, somna, stationsKrok, vackSlag } from './vacktsomna';
+import { byggMinne, type MinnesSak, type MinnesStation, somna, minnsSlag, stationsKrok, vackSlag } from './vacktsomna';
 import { byggFasta } from './vacktfasta';
 import { gastSakerhet, larOrt, O_BESOKT, O_KANT, radensPlatser, radKanner } from './ort';
 import { varldPlatsNr } from './landmarken';
@@ -476,7 +476,7 @@ function stallPa(b: State, t: Station, at: { x: number; y: number; rot?: 1; inne
 // maten delas på varugrupperna som radens tillgång (radVaror). Maten väljs efter hur länge den håller: det som ligger i ett förråd är
 // det som inte ruttnat. Maten är en del av rikedomen: räcker den inte till dyr mat har byn mer av den billiga (matVikt).
 // Varje sak ägs av en vuxen, dragen efter slumpen; redskapen blir ting hos sin ägare. Silvret är radens.
-// En by som minns sina saker (minnesbilden, steg 16.3.482) börjar från dem: de läggs in i sitt skick, och bara skillnaden mot
+// En by som minns sina saker (minnesbilden, steg 16.3.482) börjar från dem: de läggs in i sitt skick, behållarna med sin vätska, och bara skillnaden mot
 // radens tal dras. Har raden mindre än byn minns är resten använt, lika stor del av varje slag (laggMinnets).
 // Delningen (stepDelning) räknas efteråt, som i en by som lever. Raden ändras inte
 // En rätt görs med sin tillagnings teknik (TILLAGNING), och rättens varianter efter hur länge den håller är samma sorts mat: vikten
@@ -520,23 +520,25 @@ export function byggForrad(b: State, r: VarldRad) {
   };
   // det av minnets saker som inte redan ligger i byn (fröna från fälten gör det)
   const finns = new Map<string, number>(), minns: MinnesSak[] = [];
-  for (const [k, n, ...mer] of r.minne?.saker ?? []) {
-    if (!vackSlag(k)) continue;
+  for (const [k, n, c, mer] of r.minne?.saker ?? []) {
+    if (!minnsSlag(k)) continue;
     const har = finns.get(k) ?? (isTool(k) ? tingOf(b).filter(t => t.k === k).length : Math.ceil(amountOf(b, k)));
     finns.set(k, Math.max(0, har - n));
-    if (n > har) minns.push([k, n - har, ...mer]);
+    if (n > har) minns.push([k, n - har, c, mer]);
   }
-  const summan = (l: MinnesSak[], per: (k: string, c: number) => number) => l.reduce((a, [k, n, c]) => a + n * per(k, c), 0), varde = (k: string, c: number) => c * grundvarde(k);
+  // ett minnat ting är värt som det blir när det ställs ut, med vätskan i (tingVarde)
+  const tinget = ([k, , c, mer]: MinnesSak) => ({ k, c, ...(mer && 'inne' in mer ? { inne: { ...mer.inne } } : {}) });
+  const summan = (l: MinnesSak[], per: (q: MinnesSak) => number) => l.reduce((a, q) => a + q[1] * per(q), 0), varde = (q: MinnesSak) => isTool(q[0]) ? tingVarde({ id: 0, agare: BYN, ...tinget(q) }) : q[2] * grundvarde(q[0]);
   // minnets saker l läggs där de låg så långt som mal räcker, i det mått per ger, och säger hur mycket det blev
-  const laggMinnets = (l: MinnesSak[], mal: number, per: (k: string, c: number) => number) => {
+  const laggMinnets = (l: MinnesSak[], mal: number, per: (q: MinnesSak) => number) => {
     const alla = summan(l, per), del = alla > mal ? Math.max(0, mal) / alla : 1;
     let ska = 0, lagt = 0;
-    for (const [k, n, c, x, y] of l) {
-      const v = per(k, c);
+    for (const q of l) {
+      const [k, n, c, mer] = q, v = per(q);
       ska += n * v * del;
       const m = v > 0 ? Math.min(n, Math.floor((ska - lagt) / v + 1e-6)) : n; // det som inte är värt något ligger kvar
-      if (isTool(k)) for (let i = 0; i < m; i++) newTing(b, k, c, agare() ?? BYN);
-      else if (m > 0) { const ag = agare(); laggPa(b, k, m, c, { x: x!, y: y! }, ag === undefined ? undefined : { [ag]: m }); }
+      if (isTool(k)) for (let i = 0; i < m; i++) Object.assign(newTing(b, k, c, agare() ?? BYN), tinget(q));
+      else if (m > 0 && mer && 'x' in mer) { const ag = agare(); laggPa(b, k, m, c, mer, ag === undefined ? undefined : { [ag]: m }); }
       lagt += m * v;
     }
     return lagt;

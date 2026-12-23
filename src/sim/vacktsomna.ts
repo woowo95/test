@@ -18,7 +18,7 @@ import { clamp, r3 } from './slump';
 import { radVaror } from './priser';
 import { arPengar, SAKER } from './saker';
 import { ar_vatska } from './vatskor';
-import { tingOf } from './agande';
+import { type Ting, tingOf } from './agande';
 import { State, useMap } from './typer';
 import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
 import { hagarOf, nyHage } from './hage';
@@ -28,10 +28,13 @@ import { nyaFasta } from './vacktfasta';
 
 // en gemensam station som står färdig (steg 16.3.453): platsen och vridningen, om den står inne, delarnas platser och kvaliteten
 export interface MinnesStation { k: string; x: number; y: number; rot?: 1; inne?: 1; delar?: { x: number; y: number; rot?: 1 }[]; q?: number }
-// slagen som läggs i en väckt bys förråd: inte det som ligger på marken eller gömt i annat, fordonen, vätskorna eller silvret, som är radens
-export const vackSlag = (k: string) => { const d = SAKER[k]; return !!d && !d.mark && !d.dold && !d.i && !d.fordon && !ar_vatska(k) && !arPengar(k); };
-// en hög i förrådet (steg 16.3.482): slaget, hur många, skicket och rutan. Tingen har ingen ruta: alla av ett slag står i en rad, med skicket i snitt
-export type MinnesSak = [k: string, n: number, c: number, x?: number, y?: number];
+// slagen en by minns att den har (steg 16.3.482): allt i förrådet, men inte det som ligger på marken eller gömt i annat, eller silvret, som är radens
+export const minnsSlag = (k: string) => { const d = SAKER[k]; return !!d && !d.mark && !d.dold && !d.i && !arPengar(k); };
+// slagen som dras till en väckt bys förråd ur radens tal: inte fordonen och vätskorna, som står i sina behållare
+export const vackSlag = (k: string) => minnsSlag(k) && !SAKER[k]!.fordon && !ar_vatska(k);
+// en hög i förrådet (steg 16.3.482): slaget, hur många, skicket och rutan. Tingen har ingen ruta: alla av ett slag står i en rad, med
+// skicket i snitt, men en behållare med något i har en egen rad med vätskan
+export type MinnesSak = [k: string, n: number, c: number, mer?: { x: number; y: number } | { inne: NonNullable<Ting['inne']> }];
 export interface VacktMinne {
   t: number;
   hus: { fn?: string; namn: string; x: number; y: number; w: number; h: number; rek?: Rek[]; rumFn?: Record<string, string>; vaggar: [number, number, string, string?][] }[]; // väggarna: x, y, material och dörren
@@ -45,17 +48,21 @@ export interface VacktMinne {
   hagar?: { x: number; y: number; w: number; h: number }[];
   eld?: { x: number; y: number }; // elden, om den flyttats från där kartan lade den
 }
-// förrådets saker: varje hög i förrådet där den ligger, och de färdiga tingen, varje slag för sig. Det gästerna äger är inte byns
+// förrådets saker: varje hög i förrådet där den ligger, och de färdiga tingen, varje slag för sig, behållarna med det som står i dem.
+// Det gästerna äger är inte byns, och fängelsets kruka (fhus) hör till fången: den minns som en tom kruka
 function minnesSaker(b: State): MinnesSak[] {
-  const gast = b.people.filter(p => p.gast).map(p => p.id), ut: MinnesSak[] = [], ting = new Map<string, { n: number; c: number }>();
+  const gast = b.people.filter(p => p.gast).map(p => p.id), ut: MinnesSak[] = [], fyllda: MinnesSak[] = [], ting = new Map<string, { n: number; c: number }>();
   const skick = (c: number) => clamp(r3(c), 0.001, 1);
   for (const a of stacksOf(b)) {
     const n = Math.floor(a.n - gast.reduce((v, id) => v + (a.ag?.[id] ?? 0), 0) + 1e-6);
-    if (n > 0 && vackSlag(a.k) && isStored(b, a.x, a.y)) ut.push([a.k, n, skick(a.c), a.x, a.y]);
+    if (n > 0 && minnsSlag(a.k) && isStored(b, a.x, a.y)) ut.push([a.k, n, skick(a.c), { x: a.x, y: a.y }]);
   }
-  for (const t of tingOf(b)) if (vackSlag(t.k) && !t.halv && t.ler === undefined && !gast.includes(t.agare)) { const q = ting.get(t.k) ?? { n: 0, c: 0 }; q.n++; q.c += t.c; ting.set(t.k, q); }
+  for (const t of tingOf(b)) if (minnsSlag(t.k) && !t.halv && t.ler === undefined && !gast.includes(t.agare)) {
+    if (t.inne && t.inne.n > 0 && t.fhus === undefined) { fyllda.push([t.k, 1, skick(t.c), { inne: { ...t.inne } }]); continue; }
+    const q = ting.get(t.k) ?? { n: 0, c: 0 }; q.n++; q.c += t.c; ting.set(t.k, q);
+  }
   for (const [k, q] of ting) ut.push([k, q.n, skick(q.c / q.n)]);
-  return ut;
+  return [...ut, ...fyllda];
 }
 // minnesbilden ur byn: de färdiga husen (en utbyggnad som inte är klar är inget färdigt hus: bara husets egna väggar minns), gravarna och de heliga platserna som inte vanhelgats
 export function minnesbild(b: State, stationer: MinnesStation[]): VacktMinne {
