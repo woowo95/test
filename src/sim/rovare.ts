@@ -20,7 +20,7 @@ import { LARM, handelse, horLarm } from './rykten';
 import { SAKER, SAK_LIST } from './saker';
 import { vattenNu } from './sjo';
 import { avst, clamp, hash3, rnd } from './slump';
-import { MITTKROPP, STRID, VAPEN, stridsvarde, stridsvardeAv, type Vapen, efterKampen, harSlagits, stodKvar, type Kampe } from './strid';
+import { MITTKROPP, STRID, VAGNING, VAPEN, kraftI, personKampe, stridsvarde, vagningMot, type Vapen, efterKampen, harSlagits, stodKvar, type Kampe } from './strid';
 import { isLight, lightLevel } from './tid';
 import { larmAvbryter, motFara, synhallAv, vaken } from './handlingar';
 import { lagGaller } from './lagar';
@@ -48,7 +48,7 @@ import { isKlar, stationDef, stationerOf } from './stationer';
 import { viktOf } from './saker';
 import { LARMHOT, ROLLACT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok, type LarmRoll } from './roller';
 import { KartStrid, djurIKartStrid, kartStridAv, kartStridBorja, kartStridMed, kartStrider } from './kartstrid';
-import { EFTER, FAROR, MED, gastKrok } from './efterstrid';
+import { EFTER, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
 import { tanke } from './tankar';
 import { forlustFore, forlustEfter } from './tankelage';
 import { allaBarn } from './uppvaxt';
@@ -134,7 +134,6 @@ export const ROVARE = balans('rovare', {
   husDamp: 0.5, // faran på en plats i ett hus från en rövare utanför rummet (väggarna skyddar), gånger så här mycket (steg 15.1.58)
   gomOm: 0.25, // den som gömmer sig väljer om när faran på platsen vuxit med mer än så här mycket sedan hen valde (steg 15.1.58)
   budMarg: 1.2, budMax: 2, // budbäraren (steg 9.2.117) går bara om vägen dit, gånger budMarg, hinns före anfallet, och ger upp efter budMax timmar
-  overmakt: 0.2, // övermakten i viljan vid larmet (steg B.32): så mycket mindre vilja per gång starkare gänget är än de egna som kan slåss
   kampeFran: 0.15, hjalpFran: 0.05, skadad: 1, sjuk: 0.5, gammal: 0.3, bakom: 3,
 });
 
@@ -590,33 +589,59 @@ export function rovarVilja(s: State, p: Person) {
 viljaKrok.vilja = rovarVilja; viljaKrok.kan = vuxenKan;
 // den som nyss flytt eller gett upp i en strid med rövarna (steg 10.1.14) vill mindre stå emot igen, och det avtar (steg 12.1.82)
 export const gavSigAvdrag = (s: State, p: Person) => p.gavSig === undefined ? 0 : ROVARE.gavSig * Math.max(0, 1 - (s.now - p.gavSig) / (ROVARE.gavSigTim * HOUR));
-// övermakten (steg B.32): gängets styrka som p vet om den (larmet säger hur många de är) delad med de egnas, räknad med vapnen som i hotet.
-// folk = de som skulle möta gänget: innan någon valt är det alla som kan slåss, sedan de som samlats (moterNu). Vapnet är det var och en
-// har eller kan ta, varje vapen en gång
-// (styrkan är stridsvärdet, steg 15.1.151: kroppen, vapnet och skyddet)
-const ensamRovare = () => stridsvardeAv({ st: MITTKROPP, vapen: 'hand', klader: [] });
-export function overmakt(s: State, n: number, f: Rovarflock | undefined, folk: Person[]) {
-  const fria = f ? rovarna(s, f).filter(q => !gr(q).flytt) : [], tagna = new Set<number>();
-  const en = fria.length ? fria.reduce((a, q) => a + svMinne(s, q), 0) / fria.length : ensamRovare();
-  let vi = 0;
-  for (const q of folk) {
-    const har = svMinne(s, q), t = bastaVapen(s, q, tagna), b = t && t.k in VAPEN ? stridsvarde(s, q, t.k as Vapen) : 0;
+// Vägningen vid larmet (steg B.32 och 16.3.429, Tre roller vid larm): den som ska möta gänget väger det som före första slaget i striden
+// (vagningMot i strid.ts), med samma tal: styrkan på varje sida, modet och det som står på spel. En Vagare är kämpen hen skulle vara i den
+// striden, med det bästa vapen var och en har eller kan ta, varje vapen en gång
+interface Vagare { p: Person; k: Pick<Kampe, 'st' | 'spel' | 'fara'>; kraft: number }
+function vagare(s: State, f: Rovarflock | undefined, folk: Person[]): Vagare[] {
+  const tagna = new Set<number>(), efter = { typ: 'rovare', egen: true as const, flock: f?.id };
+  return folk.map(p => {
+    const u = { ...personKampe(s, p, 0, 0, p.x, p.y), ...STRIDSLAG.rovare.kampe?.(s, p, efter) }, har = kraftI(u);
+    const t = bastaVapen(s, p, tagna), b = t && t.k in VAPEN ? kraftI(u, t.k as Vapen) : 0;
     if (t && b > har) tagna.add(t.id); // (reserveras bara när det är bättre än det hen har, steg B.55)
-    vi += Math.max(har, b);
-  }
-  return n * en / Math.max(0.5, vi);
+    return { p, k: f ? { ...u, st: { ...u.st, mod: u.st.mod + modAvTro(s, f, p) } } : u, kraft: Math.max(har, b) };
+  });
 }
-const overmaktAvdrag = (over: number) => ROVARE.overmakt * Math.max(0, over - 1);
-// om de egna räcker (steg B.47): viljan att möta gänget med dem som skulle stå i raden, minus övermakten. En enda regel, vid larmet
-// (var och ens egen) och i mötet (gruppens medel)
-const motVilja = (s: State, p: Person, over: number) => rovarVilja(s, p) - gavSigAvdrag(s, p) - overmaktAvdrag(over);
+// styrkan hos n i gänget: medel av dem som är kvar i det, med vapnen de har
+const ensamRovare = () => kraftI({ id: 0, namn: '', sida: 1, st: MITTKROPP, vapen: 'hand', klader: [], fart: 1, x: 0, y: 0 });
+function gangKraft(s: State, n: number, f: Rovarflock | undefined) {
+  const fria = f ? rovarna(s, f).filter(q => !gr(q).flytt) : [];
+  return n * (fria.length ? fria.reduce((a, q) => a + kraftI(personKampe(s, q, 0, 1, q.x, q.y)), 0) / fria.length : ensamRovare());
+}
+const summa = (l: Vagare[]) => l.reduce((a, v) => a + v.kraft, 0);
+// viljan att möta gänget med dem på den egna sidan (steg B.47 och 16.3.429), en enda regel vid larmet (var och ens egen) och i mötet (gruppens
+// medel): personens vilja, mindre av en vägning under noll, och aldrig mer än vägningen räcker till. Den som skulle dra sig undan före första
+// slaget (under VAGNING.undan) når därför inte kämparnas gräns, och en liten bit till inte heller hjälparnas
+function motVilja(s: State, v: Vagare, egna: number, gang: number) {
+  const vag = vagningMot(v.k, egna, gang);
+  return Math.min(rovarVilja(s, v.p) - gavSigAvdrag(s, v.p) + Math.min(0, vag), ROVARE.kampeFran + vag - VAGNING.undan);
+}
 const narmasteFlock = (s: State, p: { x: number; y: number }) => rovarFlockar(s).filter(q => q.folk.length && q.gor !== 'flyr').sort((a, b) => avst(a, p) - avst(b, p))[0];
-// de som övermakten räknas mot (steg B.60): alla som har larmet om gänget och kan slåss, en gång och lika för alla, vem som än väljer först.
+// de som kan stå emot gänget (steg B.60): alla som har larmet om gänget och kan slåss, en gång och lika för alla, vem som än väljer först.
 // När alla på väg till raden är framme och ändå inte räcker räknas bara de som står där (steg B.47), tills fler fått larmet
 const medLarm = (s: State, f?: Rovarflock) => living(s).filter(q => vuxenKan(s, q) && harLarm(s, q, f));
 const ingenMer = (s: State, f?: Rovarflock) => f?.ingenMer !== undefined && medLarm(s, f).length <= f.ingenMer;
 const kanMota = (s: State, p: Person, f?: Rovarflock) => { const i = ingenMer(s, f), l = medLarm(s, f).filter(q => !i || q === p || iRollen(q, 'kampe')); return l.includes(p) ? l : [...l, p]; };
-LARMHOT.rovare = { namn: 'Rövarna', nara: (s, _p, l) => rovarFlockar(s).some(f => f.folk.length > 0 && (!l.om || l.om.includes(f.id))), plus: (s, p) => { if (ageOf(p, s.now) < ALDER.vaktFran || !vuxenKan(s, p)) return -Infinity; const f = narmasteFlock(s, p); return motVilja(s, p, p.larm?.rovare && vuxenKan(s, p) ? overmakt(s, ingenMer(s, f) ? f!.folk.length : p.larm.rovare.storlek ?? 1, f, kanMota(s, p, f)) : 1) - rovarVilja(s, p); }, kampe: () => ROVARE.kampeFran, hjalp: () => ROVARE.hjalpFran };
+// de som verkligen står med p (steg 16.3.429): de som når fram till hen före gänget, eller står så nära som striden räknar (STRID.hotNara), och
+// som själva skulle stå kvar med dem som når dem. Den som skulle dra sig undan räknas bort tills de som är kvar är desamma, så att svaret
+// är lika för alla vem som än frågar först
+function starMed(s: State, p: Person, f: Rovarflock | undefined, gang: number): { jag: Vagare; egna: number } {
+  const fria = f ? rovarna(s, f).filter(q => !gr(q).flytt) : [];
+  const alla = vagare(s, f, kanMota(s, p, f)), tid = new Map(alla.map(v => [v, f?.anfaller && fria.length ? Math.max(STRID.hotNara, Math.min(...fria.map(r => avst(r, v.p)))) : Infinity]));
+  const egna = (v: Vagare, l: Vagare[]) => summa(l.filter(o => o === v || kanGa(o.p) && avst(o.p, v.p) <= tid.get(v)!)) + (l.includes(v) ? 0 : v.kraft);
+  let kvar = alla, n: number;
+  do { n = kvar.length; const l = kvar; kvar = l.filter(v => motVilja(s, v, egna(v, l), gang) >= ROVARE.kampeFran); } while (kvar.length < n);
+  const jag = alla.find(v => v.p === p)!;
+  return { jag, egna: egna(jag, kvar) };
+}
+// så många p vet att de är: dem hen ser, annars det larmet sade
+const vetAntal = (s: State, p: Person, f: Rovarflock | undefined) => { const fria = f ? rovarna(s, f).filter(r => !gr(r).flytt) : []; return ingenMer(s, f) ? f!.folk.length : fria.some(r => avst(r, p) <= KLOCKA.faraSyn) ? fria.length : p.larm?.rovare?.storlek ?? 1; };
+function larmVilja(s: State, p: Person) {
+  if (!p.larm?.rovare) return rovarVilja(s, p) - gavSigAvdrag(s, p); // utan larm är sidorna jämna
+  const f = narmasteFlock(s, p), gang = gangKraft(s, vetAntal(s, p, f), f), m = starMed(s, p, f, gang);
+  return motVilja(s, m.jag, m.egna, gang);
+}
+LARMHOT.rovare = { namn: 'Rövarna', nara: (s, _p, l) => rovarFlockar(s).some(f => f.folk.length > 0 && (!l.om || l.om.includes(f.id))), plus: (s, p) => ageOf(p, s.now) < ALDER.vaktFran || !vuxenKan(s, p) ? -Infinity : larmVilja(s, p) - rovarVilja(s, p), kampe: () => ROVARE.kampeFran, hjalp: () => ROVARE.hjalpFran };
 // rollen som ändrats (fler har fått larmet, någon har skadats) ändrar också det hen gör (steg B.60)
 function rollByte(s: State, folk: Person[]) {
   for (const q of folk) {
@@ -1029,7 +1054,7 @@ function hotMot(s: State, f: Rovarflock, r: Person, folk: Person[]) {
 function moterNu(s: State, f: Rovarflock, rad: Person[], fria: Person[], radM: { x: number; y: number }, vantM: { x: number; y: number }) {
   const dg = fria.length ? Math.min(...fria.map(r => avst(r, radM))) : Infinity;
   // räcker de som samlats? (den som bestämt sig för att möta dem tål mer, samlKvar)
-  const rack = (l: Person[]) => { if (!l.length) return false; const over = overmakt(s, f.folk.length, f, l) * (l.some(p => p.task?.vantar === false) ? ROVARE.samlKvar : 1); return l.reduce((a, p) => a + motVilja(s, p, over), 0) / l.length >= ROVARE.kampeFran; };
+  const rack = (l: Person[]) => { if (!l.length) return false; const de = vagare(s, f, l), egna = summa(de), gang = gangKraft(s, f.folk.length, f) * (l.some(p => p.task?.vantar === false) ? ROVARE.samlKvar : 1); return de.reduce((a, v) => a + motVilja(s, v, egna, gang), 0) / l.length >= ROVARE.kampeFran; };
   const hinner = rad.filter(p => avst(p, radM) <= Math.max(ROVARE.samlNara, dg * ROVARE.samlHinner)), samlade = samladGrupp(rad), alla = rad.filter(p => avst(p, vantM) <= ROVARE.samlVag);
   const moter = new Set([...(rack(hinner) ? hinner : []), ...(rack(samlade) ? samlade : [])]);
   // alla som är på väg är framme och de räcker ändå inte: ingen väntar på ingen, rollen väljs om med dem som står där (steg B.47)
@@ -1212,8 +1237,9 @@ export function fangeMal(s: State, q: Person): { x: number; y: number } | undefi
 // striden med rövarna är slut (EFTER i efterstrid.ts): raden om den, klanen och tankarna. Såren och de döda är redan på riktigt
 // övertygelsen i det heliga kriget (steg 8.8.8) läggs till modet och till stridsmodet, som räknas ur modet när striden börjar,
 // också för den som kommer till striden senare (MED, steg 12.1.58)
+const modAvTro = (s: State, f: Rovarflock, p: Person) => 20 * overtygelse(s, f, p);
 function overtygad(s: State, f: Rovarflock, k: Kampe, p: Person) {
-  const o = 20 * overtygelse(s, f, p);
+  const o = modAvTro(s, f, p);
   if (o <= 0) return;
   k.st.mod += o; k.modNu = Math.min(1, k.modNu + o / 20 * STRID.modMod);
 }
@@ -1252,9 +1278,13 @@ EFTER.rovare = (s, e, vinnare, strid) => {
     if (!alive(p)) continue;
     if (k.lage === 'flykt') handelse(s, p, 'sprang');
     if (f && k.lage === 'ger') svarTrohet(s, f, p); // heligt krig (steg 8.8.6)
-    // den som fallit, flytt eller gett upp vill mindre stå emot, och rollen väljs om (steg 12.1.82). Det gäller också den som drog sig undan före
-    // första slaget när rövarna vann: ingen vän står kvar att stå bakom. Larmets rollval väger då in samma sak som vägningen i striden (steg 16.3.429)
-    if (k.lage !== 'strid' || vinnare === 1) { p.gavSig = s.now; p.larmRoll = undefined; }
+    // den som fallit, flytt eller gett upp vill mindre stå emot (steg 12.1.82). Striden är slut, så läget är ett annat, och alla som var med väljer
+    // sin roll på nytt med samma vägning som före första slaget (larmVilja, steg 16.3.429)
+    if (k.lage !== 'strid') p.gavSig = s.now;
+    p.larmRoll = undefined;
+    // den som drog sig undan och stod bakom vännerna när rövarna vann har vikit undan: gänget är klart med hen (foljt), och hen står inte i vägen för
+    // dem förrän hen kommit bort från dem och möter dem igen, eller själv ställer sig emot dem (steg 16.3.429)
+    if (f && vinnare === 1 && k.lage === 'strid') for (const r of rovarna(s, f)) (gr(r).foljt ??= {})[p.id] = 0;
     efterKampen(s, p, st, k, svara, vinnare === 0 ? 'drevBortRovare' : 'slogsRovare', vinnare === 0);
   }
   const forst = bybor[0]?.k;

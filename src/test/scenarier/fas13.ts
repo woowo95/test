@@ -2677,7 +2677,7 @@ SCENARIER.overmakt = {
         for (const p of de) { if (p.task) acts.add(p.task.act); if (p.task?.act === 'forsvar' && p.task.vantar === false) moter = true; }
         if (SIM.kartStrider(s).some(q => q.efter?.typ === 'rovare')) strid = true;
       });
-      return { acts: [...acts], roller, moter, strid, over: SIM.overmakt(s, n, f, de) };
+      return { acts: [...acts], roller, moter, strid, over: n * SIM.stridsvardeAv({ st: SIM.MITTKROPP, vapen: 'hand', klader: [] }) / Math.max(0.5, de.reduce((a, p) => a + SIM.stridsvarde(s, p), 0)) };
     };
     const en = prova(1, 5), tre = prova(3, 2), atta = prova(8, 4), tva = prova(2, 10);
     // ordningen de väljer i ändrar inte utfallet (steg B.60): samma by, rollerna frågade åt båda hållen

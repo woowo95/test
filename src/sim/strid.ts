@@ -1286,10 +1286,11 @@ function modFran(k: Kampe, ger: Ger[]) {
 }
 // underläget nära en själv (steg B.23): den egna sidans andel av styrkan bland dem som står inom STRID.hotNara rutor; utan fiender där ½.
 // Fiendernas styrka som hen ser den: gånger kämpens fara (den berusade ser den mindre, steg 16.3.185)
+const andelAv = (k: Pick<Kampe, 'fara'>, eg: number, fi: number) => fi > 0 ? eg / (eg + fi * (k.fara ?? 1)) : 0.5;
 function andelNara(k: Kampe, h: ReturnType<typeof hotet>) {
   let eg = 0, fi = 0;
-  for (const [o, v] of h.kraft) if (Math.hypot(o.x - k.x, o.y - k.y) <= STRID.hotNara) { if (o.sida === k.sida) eg += v; else fi += v * (k.fara ?? 1); }
-  return fi > 0 ? eg / (eg + fi) : 0.5;
+  for (const [o, v] of h.kraft) if (Math.hypot(o.x - k.x, o.y - k.y) <= STRID.hotNara) { if (o.sida === k.sida) eg += v; else fi += v; }
+  return andelAv(k, eg, fi);
 }
 // Att väga striden (steg 16.3.184, Mod, hot och att ge upp i fliken Människan): före första slaget väger den som avgör om hen ska
 // slåss, som valet mellan kamp, hjälp och att gömma sig vid ett larm: sin egen styrka mot motståndarnas och hur många som är med på
@@ -1301,7 +1302,12 @@ export const VAGNING = balans('vagning', {
   mod: 0.15, // (modet − 10) / 10 gånger detta
   undan: -0.28, // den som väger under detta drar sig undan före första slaget: ensam mot två lika starka (−⅓) eller ett barn mot en vuxen, inte den som bara är lite svagare
 });
-export const vagning = (k: Kampe, h: ReturnType<typeof hotet>) => VAGNING.styrka * (andelNara(k, h) - 0.5) * 2 + VAGNING.mod * (k.st.mod - 10) / 10 + (k.spel ? STRIDSPEL[k.spel].vag() : 0);
+const vagAndel = (k: Pick<Kampe, 'st' | 'spel'>, andel: number) => VAGNING.styrka * (andel - 0.5) * 2 + VAGNING.mod * (k.st.mod - 10) / 10 + (k.spel ? STRIDSPEL[k.spel].vag() : 0);
+export const vagning = (k: Kampe, h: ReturnType<typeof hotet>) => vagAndel(k, andelNara(k, h));
+// Samma vägning innan striden finns (steg 16.3.429): larmets rollval mot rövarna (rovare.ts) väger med dem som står med eller når fram.
+// vagningMot = kämpen k med den egna sidans och fiendernas styrka, och kraftI = styrkan u har i en strid, med vapnet i stället för sitt eget om det är bättre
+export const vagningMot = (k: Pick<Kampe, 'st' | 'spel' | 'fara'>, egna: number, fiender: number) => vagAndel(k, andelAv(k, egna, fiender));
+export const kraftI = (u: Uppstallning['kampar'][number], vapen?: Vapen) => { const k = kampeAv(u); return Math.max(kraft(k), vapen ? kraft({ ...k, vapen }) : 0); };
 const modMed = (k: Kampe, h: ReturnType<typeof hotet>) => k.modNu + STRID.hot * (andelNara(k, h) - 0.5) * 2 + STRID.framst * (h.framst[k.sida] - 0.5) + modFran(k, h.ger);
 
 // ---------- de som ger mod (steg 15.5.10, Striden i detalj: Hären) ----------
