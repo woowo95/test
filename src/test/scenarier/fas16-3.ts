@@ -1313,6 +1313,7 @@ SCENARIER.forbvagt = {
     const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
     s.delning = { andel: 1 }; // byn delar allt: byns buffert är hela bufferten och ingen familj fyller sin egen del (bufferten per jag, steg 16.3.91)
     const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); // lagret har plats för veden mellan bufferten och lyxmålet (lyxtaket, steg 16.3.90)
+    for (let y = z.y; y < z.y + 6; y++) for (let x = z.x; x < z.x + 6; x++) SIM.slyRojt(s, x, y); // och är röjt: annars är buskarna på det ett projekt (steg 16.3.202) som väger mer än soporna
     setFood(s, 400);
     for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
     SIM.setAmount(s, 'torrgras', Math.ceil(SIM.materialTak(s, 'torrgras'))); // höet har nått taket, och grenarna (som också brinner) sin buffert
