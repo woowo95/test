@@ -6658,3 +6658,59 @@ SCENARIER.lonvaror = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.234: serveringens och dryckens poäng räknas per vara, ur det ägaren har över eller kan laga och brygga själv
+SCENARIER.serveringstyrka = {
+  text: 'Steg 16.3.234: serveringen och drycken byggs på det ägaren har över eller kan laga och brygga själv. En skicklig kock med god mat över startar en servering, och en bybo utan mat över och utan kunnande i matlagning gör det inte fast byn har mycket god mat. Kocken som får laga rätten har en lägre poäng än den som har den över, och lägre ju längre tid den tar att laga. Byn och kyrkan säljer det de äger',
+  kor: () => {
+    const V = SIM.VERKSAMHETER, fin = SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!, RAVAROR = ['kott', 'rotter', 'rolleka'], P = (s: SIM.State, ag: number, v = 'servering') => SIM.startPoang(s, ag, [v]);
+    // en by med minst åtta vuxna, utan företag, utan god mat och utan någon som kan laga den, där alla har silver
+    const by = () => {
+      const s = SIM.cloneState(testBy(25, b => vuxna(b).length >= 8)); s.foretag = []; s.foretagLart = undefined;
+      for (const k of SIM.FOOD) if (SIM.MALTIDSNIVA[SIM.maltidsNiva(k)].humor > 0) SIM.setAmount(s, k, 0);
+      for (const t of s.ting ?? []) if (t.inne && SIM.dryckAv(t.inne.v)?.alkohol) t.inne = undefined;
+      for (const q of living(s)) { q.tek = {}; q.bruk = undefined; q.skill.matlagning = 0; }
+      const v = vuxna(s), p = v[0]!, q = v.find(x => x !== p && !SIM.familjOf(s, p.id).includes(x))!;
+      for (const x of v) SIM.laggIn(s, 'silver', x === p || x === q ? 400 : 60, x.id);
+      p.skill.matlagning = 16; p.skill.handel = 8; q.skill.handel = 8;
+      return { s, p, q };
+    };
+    // kocken har maten över, och byn har lika mycket till
+    const { s, p, q } = by(); SIM.laggIn(s, fin, 400, p.id); SIM.put(s, fin, 400, {});
+    const iByn = SIM.villageAmount(s, fin), kock = P(s, p.id), utan = P(s, q.id), kockV = V.servering.varor(s, p.id), utanV = V.servering.varor(s, q.id);
+    p.skill.matlagning = 0; const okunnig = P(s, p.id).poang; p.skill.matlagning = 16;
+    // dygnen går, och den som det lönar sig mest för startar (byn har här ingen god mat att servera, så att det är byborna som jämförs)
+    const c = by(); SIM.laggIn(c.s, fin, 400, c.p.id); for (let i = 0; i < 6; i++) SIM.foretagDygn(c.s);
+    const serv = c.s.foretag!.filter(f => f.verk.includes('servering'));
+    // byn och kyrkan: det de äger
+    const bynV = V.servering.varor(s, SIM.BYN), KYRKA = SIM.kyrkaId(1), kyrkV0 = V.servering.varor(s, KYRKA); SIM.put(s, fin, 5, { [KYRKA]: 5 });
+    const kyrkV = V.servering.varor(s, KYRKA), kvarHosP = SIM.cloneState(s); SIM.use(kvarHosP, undefined, fin, SIM.villageAmount(kvarHosP, fin), true); const bynTom = V.servering.varor(kvarHosP, SIM.BYN);
+    // kocken utan mat över lagar den själv av byns råvaror; samma rätt som hen annars har över
+    const lagar = (over: boolean, min?: number) => {
+      const b = by(); for (const k of RAVAROR) SIM.setAmount(b.s, k, 200);
+      for (const k of SIM.FOOD) if (!RAVAROR.includes(k)) SIM.setAmount(b.s, k, 0);
+      b.p.tek = { kruka: 1 }; SIM.newTing(b.s, 'lerkruka_mellan', 1, SIM.BYN);
+      const ratt = SIM.rattSatten(b.s, b.p)[0]!.ger; if (over) SIM.laggIn(b.s, ratt, 400, b.p.id);
+      const d = SIM.TILLAGNING.koka.delar[0] as { min: number }, m0 = d.min; if (min) d.min = min;
+      try { return { ratt, varor: V.servering.varor(b.s, b.p.id), poang: P(b.s, b.p.id).poang, andra: V.servering.varor(b.s, b.q.id) }; } finally { d.min = m0; }
+    };
+    const har = lagar(true), gor = lagar(false), lang = lagar(false, 60);
+    // drycken: ölet i ägarens egen kruka, byns öl, och malten den bryggkunniga kan brygga av
+    const o = by(), ol = (ag?: number) => { SIM.newTing(o.s, 'lerkruka_stor', 1, ag ?? SIM.BYN).inne = { v: 'ol', n: 5 }; };
+    ol(); const bynsOl = [V.dryck.varor(o.s, SIM.BYN), V.dryck.varor(o.s, o.p.id)]; ol(o.p.id); const egetOl = V.dryck.varor(o.s, o.p.id), andrasOl = V.dryck.varor(o.s, o.q.id);
+    SIM.setAmount(o.s, 'malt', 20); SIM.setAmount(o.s, 'rolleka', 5); o.q.tek = { ol: 1 }; const bryggare = V.dryck.varor(o.s, o.q.id);
+    const n2 = (n: number) => n.toFixed(2), t = (x: string[]) => x.map(k => k in SIM.VATSKOR ? k : SIM.SAKER[k]!.namn).join(', ') || 'inget';
+    return [
+      [`byn har mycket god mat (${iByn}), men den som varken har mat över eller kan laga den har inget att servera (${t(utanV)})`, iByn >= 400 && V.servering.varor(s).includes(fin) && utanV.length === 0],
+      [`kocken serverar det hen har över (${t(kockV)}), och det lönar sig (${n2(kock.poang)}, ${kock.kunder.toFixed(1)} kunder per dygn) men inte för den andra (${n2(utan.poang)})`, kockV.includes(fin) && kock.poang > 0 && utan.poang <= 0],
+      [`skickligheten ger mer (${n2(kock.poang)} mot ${n2(okunnig)} utan den)`, kock.poang > okunnig],
+      [`när dygnen går är det kocken som startar serveringen (${c.s.foretag!.map(f => `${f.namn}: ${f.verk.join('+')}`).join(', ') || 'ingen'})`, serv.length === 1 && serv[0]!.ag === c.p.id],
+      [`kocken utan mat över serverar rätten hen kan laga (${t(gor.varor)}), och den som inte kan laga har inget (${t(gor.andra)})`, gor.varor.includes(gor.ratt) && gor.andra.length === 0],
+      [`tiden att laga rätten drar ner poängen: ${har.poang.toFixed(3)} med rätten över, ${gor.poang.toFixed(3)} när hen lagar den och ${lang.poang.toFixed(3)} när den tar en timme till`, gor.ratt === har.ratt && har.poang > gor.poang && gor.poang > lang.poang],
+      [`byns varor är det byn äger (${t(bynV)}), och inget när all god mat är kockens (${t(bynTom)})`, bynV.includes(fin) && bynTom.length === 0],
+      [`kyrkans varor är det kyrkan äger (${t(kyrkV0)}, sedan ${t(kyrkV)})`, kyrkV0.length === 0 && kyrkV.join() === fin],
+      [`byns öl säljs av byn (${t(bynsOl[0]!)}) och inte av en bybo (${t(bynsOl[1]!)}), som säljer ölet i sin egen kruka (${t(egetOl)}); den andra har inget (${t(andrasOl)})`, bynsOl[0]!.includes('ol') && bynsOl[1]!.length === 0 && egetOl.join() === 'ol' && andrasOl.length === 0],
+      [`den som kan brygga och har malt i byn kan sälja öl (${t(bryggare)})`, bryggare.includes('ol')],
+    ] as [string, boolean][];
+  },
+};

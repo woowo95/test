@@ -21,8 +21,8 @@ import { flytta, type Part, type Vara } from './byte';
 import { avbryt, dropLoad, iHelaForradet, iRackhall, ownsId, use } from './lager';
 import { grundvarde } from './varde';
 import { SAK_LIST, isTool, viktOf } from './saker';
-import { type Ting, tingOf } from './agande';
-import { dryckAv } from './vatskor';
+import { type Ting } from './agande';
+import { dryckAv, karlAv } from './vatskor';
 import { drickAlkohol } from './rus';
 import { foretagOf, type Foretag, foretagare, foretagRum, FORETAG, oppna, startPoang, troAvAgare, VERKSAMHETER } from './foretag';
 import { receptKostnad } from './projekt';
@@ -90,7 +90,7 @@ export function saljPart(s: State, f: Foretag): Part | undefined {
     over: utom => SAK_LIST.filter(k => !utom.includes(k) && !isTool(k) && grundvarde(k) > 0 && ownsId(s, f.ag, k) >= 1).map(k => ({ k, n: Math.floor(ownsId(s, f.ag, k) + 1e-9) })) };
 }
 // dryckerna företaget kan sälja: i ett kärl som är ägarens
-const karl = (s: State, f: Foretag, k: string): Ting | undefined => tingOf(s).filter(t => t.inne?.v === k && t.inne.n >= 1 && (t.agare ?? BYN) === f.ag && t.hos === undefined && t.bar === undefined).sort((a, b) => kvOf(b.inne) - kvOf(a.inne))[0];
+const karl = (s: State, f: Foretag, k: string): Ting | undefined => karlAv(s, f.ag, k).sort((a, b) => kvOf(b.inne) - kvOf(a.inne))[0];
 // varans kvalitet i pris och nytta (steg 14.1.9): det som är bättre gjort är mer värt, som i alla byten
 const kvAv = (s: State, f: Foretag, v: string, k: string) => { const V = VERKSAMHETER[v]; return V.vatska ? kvVarde(karl(s, f, k)?.inne) : V.hylla ? kvVarde(hyllan(s, f).find(h => h.k === k)?.t) : 1; };
 // det företaget har att sälja av verksamheten v

@@ -16,7 +16,7 @@ import { buffert, villHaAv, Materialslag } from './forradsmal';
 import { count, forstaGang, gjort, living, log } from './folk';
 import { satKo } from './stationfalt';
 import { Station, isKlar, stationerOf } from './stationer';
-import { DAY, HOUR, MIN, Person, State } from './typer';
+import { DAY, HOUR, MIN, type Act, Person, State } from './typer';
 import { temperature } from './vader';
 import { getable, takeMaterial } from './behov';
 import { RECEPTVATTEN, harReceptVatten, taReceptVatten } from './agande';
@@ -121,6 +121,13 @@ function brannAv(s: State): VatskaId | undefined {
   }
   return bast;
 }
+// sätten att göra dryckerna ur karet och pannan (foretagsvaror.ts): en sats är det som läggs i, arbetet att lägga och tappa den och
+// det den ger. Bränningen räknas på 1 sprit, det den utan vana får (brannKlar)
+export interface BryggSatt { act: Act; ger: VatskaId; av: Record<string, number>; n: number; min: number; tek: string }
+export const bryggSatt = (): BryggSatt[] => [
+  ...BRYGD_LIST.map(v => ({ act: 'brygga' as const, ger: v, av: BRYGD[v].av, n: BRYGD[v].ger, min: BRYGG.prepMin + BRYGG.tappMin, tek: BRYGD[v].tek })),
+  ...(Object.keys(BRANN) as VatskaId[]).map(v => ({ act: 'branna' as const, ger: 'sprit' as const, av: { [v]: BRANN[v]! }, n: 1, min: BRYGG.brannMin + BRYGG.tappMin, tek: 'sprit' })),
+];
 export function brannKlar(s: State, p: Person, ref?: number) {
   const kar = karen(s).find(t => t.id === ref && t.med?.includes('brannpanna')), v = brannAv(s);
   if (!kar || kar.bran || kar.isar || kar.flytt || !v || !stationBrinner(kar)) return; // ett kar som ska bort får ingen ny bränning (steg 16.1.161) // en bränning som redan går har fått sin ved

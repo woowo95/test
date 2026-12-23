@@ -574,6 +574,18 @@ export function stekaKlar(s: State, p: Person) {
   if (forstaGang(s, 'stekForsta')) log(s, `${p.name} stekte byns första ${SAKER[r.id]!.namn.split(' · ')[0].toLowerCase()} på stekhällen.`, 'world', [p.id]);
 }
 
+// ---------- rätterna p kan laga nu (steg 16.3.234, foretagsvaror.ts) ----------
+// Rätten p skulle laga i krukan och på stekhällen av det hen kan ta (kokRecept, stekRecept): tekniken kan hen, och kärlet eller
+// hällen finns i byn, också när den är upptagen just nu. Vattnet räknas inte: det hämtas när rätten ska kokas. ger = portionerna en
+// sats väntas ge, utan dem kocken bränner (brannDel), och min = arbetet med satsen
+export interface LagaSatt { act: Act; ger: string; av: Record<string, number>; n: number; min: number }
+export function rattSatten(s: State, p: Person): LagaSatt[] {
+  const ut: LagaSatt[] = [], obrant = 1 - brannDel(p);
+  const lagg = (hur: Tillagning, ger: string, n: number, av: [string | undefined, number][]) => ut.push({ act: TILLAGNING[hur].act, ger, n: n * obrant, min: tillagMin(hur), av: Object.fromEntries(av.filter(([k]) => k)) });
+  if (knows(p, TILLAGNING.koka.tek) && tingOf(s).some(t => KOKKARL[t.k] && t.ler === undefined && t.c > 0)) { const r = kokRecept(s, p, true); if (r) lagg('koka', r.id, RATT.portioner, [[r.huvud, RATT.huvud], [r.andra, RATT.andra], [r.smak, RATT.smak]]); }
+  if (knows(p, TILLAGNING.steka.tek) && stekHard(s)) { const r = stekRecept(s, p); if (r) lagg('steka', r.id, STEK.huvud, [[r.huvud, STEK.huvud], ['talg', STEK.talg], [r.smak, RATT.smak]]); }
+  return ut;
+}
 // ---------- bakugnen och brödet (steg 9.6.23) ----------
 // Bagaren gör en deg av mjöl och vatten och eldar ugnen med en ved (delarna i TILLAGNING.baka, steg 16.3.103); degen jäser och gräddas sedan
 // i ugnen (KATEGORIER.brod: 25 minuter) utan bagaren, och brödet läggs i förrådet. Brödet håller sex dygn
@@ -725,7 +737,7 @@ export function rattUr(id: string): Ur | undefined {
   return u;
 }
 import { Ur, VARDE } from './varde';
-import { TILLAGNING, rattInfo, smakSak, tillagMin } from './ratter';
+import { TILLAGNING, type Tillagning, rattInfo, smakSak, tillagMin } from './ratter';
 
 // vattnet till bakningen (steg 15.1.214)
 import { receptVattenKrok } from './torst';

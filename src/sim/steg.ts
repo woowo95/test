@@ -2099,11 +2099,11 @@ function glomDod(s: State, p: Person) {
   if (Object.keys(p.habit).length) p.habit = {};
   if (p.thoughts.length) p.thoughts = [];
 }
-import { SYRA, bakaKlar, gropKlar, kokaKlar, stekaKlar, stepBak, stepKok } from './matlagning';
+import { SYRA, bakaKlar, gropKlar, kokaKlar, rattSatten, stekaKlar, stepBak, stepKok } from './matlagning';
 import { type MatDel, TILLAGNING, matDelar } from './ratter';
 import { stepStationsEld } from './stationseld';
 import { vatskorTimme } from './vatskor';
-import { brannKlar, bryggKlar, maltaKlar, stepBrygg, vatskaUr } from './brygg';
+import { brannKlar, bryggKlar, bryggSatt, maltaKlar, stepBrygg, vatskaUr } from './brygg';
 import { rusSteg } from './rus';
 import { beroendeSteg, synerSteg, taRusmedel, type RusmedelId } from './syner';
 import { krukaTomd, krukaTomStalle, latrinTomKlar, soporKlar, stepKompost, stepSophog } from './rester';
@@ -2136,6 +2136,8 @@ import { vardeKrok } from './varde';
 import { skrotUr } from './jarnsaker';
 import { bladUr } from './skrift';
 vardeKrok.ur = k => vatskaUr(k) ?? djurUr(k) ?? skrotUr(k) ?? bladUr(k); // det som har sitt recept i systemets egen fil: vätskorna (steg 15.1.34), det djuren och bina ger (steg 15.1.34 och 16.3.95), skrotet och bladet (steg 15.1.35)
+import { attGoraKrok } from './foretagsvaror';
+attGoraKrok.laga = rattSatten; attGoraKrok.brygg = bryggSatt; // rätterna och dryckerna ägaren till ett företag kan göra själv (steg 16.3.234)
 varaKrok.rymmer = k => karRymmer({ k } as Ting); // handlarens fulla kruka (steg 15.3.11)
 vardeKrok.inne = mognadVarde; // en mognad dryck är värd mer (steg 12.4.6): tunna.ts läses före varde.ts
 import { surnarSnart } from './vatskor';

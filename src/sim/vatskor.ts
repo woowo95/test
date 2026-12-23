@@ -112,6 +112,8 @@ export const ledigFor = (s: State, v: VatskaId) => ledigaFor(s, v)[0];
 // kyrkans krukor (steg 10.3.23): ingen annan dricker ur dem
 const kyrkans = (t: Ting) => t.agare !== undefined && t.agare < 0;
 export const vatskaAv = (s: State, v: VatskaId) => tingOf(s).reduce((n, t) => n + (t.inne?.v === v && !kyrkans(t) ? t.inne.n : 0), 0);
+// kärlen med minst en hel del av vätskan v som ag äger (utan ägare: byns) och som står någonstans: det ägaren kan sälja (kassa.ts, foretag.ts)
+export const karlAv = (s: State, ag: number, v: string): Ting[] => tingOf(s).filter(t => t.inne?.v === v && t.inne.n >= 1 && (t.agare ?? BYN) === ag && t.hos === undefined && t.bar === undefined);
 // den första behållaren med vätskan v
 export const medVatska = (s: State, v: VatskaId) => tingOf(s).find(t => t.inne?.v === v && t.inne.n > 0 && !kyrkans(t));
 // n av vätskan v hälls i en ledig behållare (fylls till det den rymmer). Ger behållaren, eller undefined om ingen fanns

@@ -222,6 +222,7 @@ SCENARIER.gastefterfragan = {
     // servering: ett öppet företag som inget sålt tar ingen efterfrågan, ett som sålt drar av det
     const ag2 = SIM.living(s).find(q => !q.gast && q !== p && !SIM.familjOf(s, p.id).includes(q) && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
     const ef = (v: string) => SIM.efterfragan(s, v, ag2.id);
+    SIM.laggIn(s, SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!, 100, ag2.id); // den som skulle starta har mat att sälja (steg 16.3.234)
     f.salt = undefined; const inget = ef('servering').kunder;
     s.foretag = []; const utan = ef('servering').kunder; s.foretag = [f];
     f.salt = { servering: 0.5 }; const salt = ef('servering').kunder;

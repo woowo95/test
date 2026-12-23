@@ -20,11 +20,11 @@ import { prastOf } from './kult';
 import { behovAv, betalVarde, DELA, personPart, saknarNu } from './behov';
 import { grundvarde, formogenheter } from './varde';
 import { kroppensMat } from './ekonomi';
-import { amountOf, ownsAmount } from './lager';
+import { amountOf, ownsAmount, ownsId } from './lager';
 import { rusLust } from './rus';
 import { FOOD, maltidsNiva } from './saker';
 import { MALTIDSNIVA } from './ratter';
-import { DRYCKER, dryckAv, vatskaAv, type VatskaId } from './vatskor';
+import { ar_vatska, DRYCKER, dryckAv, karlAv, vatskaAv } from './vatskor';
 import { DAGSVERK, egetVarde, formaga } from './dagsarbete';
 import { rumTaggar } from './rum';
 import { foretagBord, iRummet, isKlar, stationerOf, stationRum, storlek } from './stationer';
@@ -73,13 +73,25 @@ export interface Verksamhet {
   egen?: { har: (s: State, f: Foretag) => string[]; ge: (s: State, f: Foretag, p: Person, k: string) => void }; // det som inte är en sak i förrådet (verksamheter.ts)
   kunnande: (p: Person, s?: State, k?: string) => number; // hur väl den som driver den kan den (varan k: affären räknar per vara, steg 15.1.96), 1 = vanligt
 }
+// ---------- det ägaren har att sälja (steg 15.1.96 och 16.3.234) ----------
+// så mycket ag har av varan k: en person det hen har över (som i alla byten), byn och kyrkan det de äger, och drycken i ägarens egna kärl
+function harVaror(s: State, ag: number): (k: string) => number {
+  const p = ag > 0 ? byId(s, ag) : undefined, over = new Map((p ? personPart(s, p).over([]) : []).map(w => [w.k, w.n]));
+  return k => ar_vatska(k) ? karlAv(s, ag, k).reduce((n, t) => n + t.inne!.n, 0) : ag > 0 ? over.get(k) ?? 0 : ownsId(s, ag, k);
+}
+// de av varorna ks som ag kan sälja: de hen har, och de en person kan göra själv. Utan ägare de som finns i byn (steg 15.1.12)
+function attSalja(s: State, ag: number | undefined, ks: string[]): string[] {
+  if (ag === undefined) return ks.filter(k => (ar_vatska(k) ? vatskaAv(s, k) : amountOf(s, k)) >= 1);
+  const har = harVaror(s, ag), p = ag > 0 ? byId(s, ag) : undefined, nu = ks.filter(k => har(k) >= 1);
+  return p ? [...nu, ...kanSkaffaVaror(s, p, ks.filter(k => !nu.includes(k)))] : nu;
+}
 // den bästa maten p har hemma
 const hemmaNoje = (s: State, p: Person) => FOOD.reduce((m, k) => { const n = MALTIDSNIVA[maltidsNiva(k)].humor; return n > m && ownsAmount(s, p, k) >= 1 ? n : m; }, 0);
 export const skick = (n: number) => clamp(0.6 + n / 25, 0.6, 1.4);
 export const VERKSAMHETER: Record<string, Verksamhet> = {
   servering: {
     namn: 'Servering', sym: '🍽', rum: 'matsal', sak: 'bord',
-    varor: s => FOOD.filter(k => MALTIDSNIVA[maltidsNiva(k)].humor > 0 && amountOf(s, k) >= 1),
+    varor: (s, ag) => attSalja(s, ag, FOOD.filter(k => MALTIDSNIVA[maltidsNiva(k)].humor > 0)),
     noje: (s, p, k) => FORETAG.humor * Math.max(0, MALTIDSNIVA[maltidsNiva(k)].humor - hemmaNoje(s, p)),
     snitt: k => FORETAG.humor * MALTIDSNIVA[maltidsNiva(k)].humor, ats: true,
     perDygn: (s, p) => kroppensMat(p, s.now),
@@ -87,7 +99,7 @@ export const VERKSAMHETER: Record<string, Verksamhet> = {
   },
   dryck: {
     namn: 'Dryck', sym: '🍺', rum: 'matsal', sak: 'bord',
-    varor: s => DRYCKER.filter(v => dryckAv(v)?.alkohol && vatskaAv(s, v as VatskaId) >= 1),
+    varor: (s, ag) => attSalja(s, ag, DRYCKER.filter(v => dryckAv(v)?.alkohol)),
     noje: (_s, p, k) => FORETAG.dryck * (dryckAv(k)?.kvall ?? 0.5) * rusLust(_s, p),
     snitt: k => FORETAG.dryck * (dryckAv(k)?.kvall ?? 0.5), grund: () => FORETAG.dryckVarde, vatska: true,
     perDygn: (s, p) => ageOf(p, s.now) >= ALDER.vuxen ? 1 : 0,
@@ -96,13 +108,10 @@ export const VERKSAMHETER: Record<string, Verksamhet> = {
   // affären (steg 14.1.8, affar.ts): kunden vinner så mycket mer hen behöver saken än den som har den över
   affar: {
     namn: 'Affär', sym: '👛', rum: 'affar', sak: 'varubord', hylla: true,
-    // det någon saknar (maten som all mat), och som ägaren har över eller kan göra själv (steg 15.1.96); utan ägare det som finns i byn (steg 15.1.12)
+    // det någon saknar (maten som all mat), av det ägaren kan sälja
     varor: (s, ag) => {
-      const sak = new Set(living(s).flatMap(p => p.gast ? [] : saknarNu(s, p))), mat = sak.has('mat'), q = ag !== undefined && ag > 0 ? byId(s, ag) : undefined;
-      const vill = [...sak, ...mat ? FOOD : []].filter(k => grundvarde(k) > 0 && (sak.has(k) || mat && FOOD.includes(k)));
-      if (!q) return vill.filter(k => amountOf(s, k) >= 1);
-      const over = new Set(personPart(s, q).over([]).filter(w => w.n >= 1).map(w => w.k));
-      return [...new Set([...vill.filter(k => over.has(k)), ...kanSkaffaVaror(s, q, vill.filter(k => !over.has(k)))])];
+      const sak = new Set(living(s).flatMap(p => p.gast ? [] : saknarNu(s, p))), mat = sak.has('mat');
+      return attSalja(s, ag, [...new Set([...sak, ...mat ? FOOD : []])].filter(k => grundvarde(k) > 0));
     },
     noje: (s, p, k) => grundvarde(k) * Math.max(0, behovAv(s, p, k) - DELA.over),
     snitt: k => grundvarde(k) * (DELA.saknar - DELA.over), grund: k => grundvarde(k) * DELA.over,
@@ -190,12 +199,13 @@ export function startPoang(s: State, ag: number, verk: string[], kostar = husKos
   for (const v of verk) {
     const e = efterfragan(s, v, ag, utan, prov), V = VERKSAMHETER[v], tim = FORETAG.timKund * egetVarde(s, p);
     kunder += e.kunder;
-    if (!V.hylla || ag <= 0) { ut += e.vinst * V.kunnande(p) - e.kunder * tim; continue; }
-    // affären per vara (steg 15.1.96): kunnandet i varans arbete, och det som inte finns över kostar ägarens tid att göra
-    const over = new Map(personPart(s, p).over([]).map(w => [w.k, w.n]));
+    // per vara (steg 15.1.96 och 16.3.234): kunnandet i varans arbete. Det en person inte har över gör hen själv: det kostar hens
+    // tid, som tiden vid disken, och materialet när det är värt mer än varan. Byn och kyrkan säljer bara det de äger
+    const har = harVaror(s, ag);
     for (const k in e.perVara) {
-      const n = e.perVara[k]!, har = Math.min(n, over.get(k) ?? 0), gor = gorKostnad(s, p, k) ?? 0;
-      ut += e.vinstVara[k]! * V.kunnande(p, s, k) - n * tim - (n - har) * Math.max(0, gor - (V.grund?.(k) ?? grundvarde(k)));
+      const n = e.perVara[k]!, gor = ag > 0 && !V.egen ? gorKostnad(s, p, k) : undefined;
+      ut += e.vinstVara[k]! * V.kunnande(p, s, k) - n * tim;
+      if (gor) ut -= Math.max(0, n - har(k)) * (gor.tid + Math.max(0, gor.material - (V.grund?.(k) ?? grundvarde(k))));
     }
   }
   // läggningen: den som är driftig och modig startar hellre
