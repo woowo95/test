@@ -9161,12 +9161,12 @@ SCENARIER.krukbehov = {
     const nog = [4, 11].map(fro => { const b = vinby(fro, 6); for (const k of ['lerkruka_liten', 'lerkruka_stor', 'lerkruka_stor']) for (let i = 0; i < 6; i++) tom(b, k); const brist = formBrist(b); return { fro, brist, ...torka(b, 26, undefined, undefined, true) }; });
     // på natten är det mest värda projektet ett som går att göra då: det som ligger utanför byn står inte i vägen för krukan
     const nb = vinby(4, 18), nk = vuxna(nb).find(q => q.tek?.kruka)!, lugn = { kyla: false, gras: 0 }; krukSaknas(nb);
-    const mest = SIM.PROJEKT.fackla!, gammal = mest.brist, kanF = mest.kan, uppg = mest.uppgift;
+    const dyr = SIM.PROJEKT.fackla!, gammal = dyr.brist, kanF = dyr.kan, uppg = dyr.uppgift;
     let dagVal: string | undefined, nattVal: string | undefined;
     try {
-      mest.brist = () => 1000; mest.kan = () => true; mest.uppgift = () => ({ act: 'rojaSly', text: 'Provet', min: 5, spot: { x: 1, y: 1 } });
+      dyr.brist = () => 1000; dyr.kan = () => true; dyr.uppgift = () => ({ act: 'rojaSly', text: 'Provet', min: 5, spot: { x: 1, y: 1 } });
       dagVal = SIM.bastaProjekt(nb, nk, lugn)?.k; nattVal = SIM.bastaProjekt(nb, nk, lugn, false, (_act, at) => at && at.x < 2 ? undefined : at ?? { x: nk.x, y: nk.y })?.k;
-    } finally { mest.brist = gammal; mest.kan = kanF; mest.uppgift = uppg; }
+    } finally { dyr.brist = gammal; dyr.kan = kanF; dyr.uppgift = uppg; }
     // den som bär byns enda flinta till arbetet hon täljer med kan fortfarande göra det, så att det blir klart och inte väljs om hela natten
     const fl = vinby(4, 18), tl = vuxna(fl)[0]!; tl.tek = { slagtra: 1 }; for (const k of ['kniv', 'jarnkniv']) SIM.setAmount(fl, k, 0);
     SIM.setAmount(fl, 'flinta', 0); tl.task = { act: 'slagtra', phase: 'go', tx: tl.x, ty: tl.y, until: fl.now + SIM.HOUR, carry: 0, items: { flinta: 1, ved: 1 }, hamtad: 1 } as SIM.Task;
