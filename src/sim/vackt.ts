@@ -21,8 +21,8 @@ import { ar_vatska } from './vatskor';
 import { amountOf, isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf, wearRate } from './lager';
 import { newTing } from './agande';
 import { planeraHus, platsRunt } from './byggplan';
-import { bitsOf, housesOf, Hus, MATERIAL, husRutor, iHusRek, touch } from './byggnad';
-import { bedFor, workOn } from './bygg';
+import { bitsOf, housesOf, Hus, husRutor, iHusRek, touch } from './byggnad';
+import { bedFor, bitFardig, workOn } from './bygg';
 import { groundOf, utanBuskar } from './mark';
 import { kronaOver } from './skog';
 import { changed, put } from './lager';
@@ -279,18 +279,24 @@ export function byggPlatser(b: State, r: VarldRad) {
     }
   }
 }
-// ett planerat hus byggs färdigt på en gång: träden och stubbarna på platsen är borta, alla delar är klara, och den sista byggs
-// av en bybo som vanligt (workOn), så att huset blir färdigt som andra hus
+// ett planerat hus, eller en planerad utbyggnad (h.ut), byggs färdigt på en gång: träden och stubbarna på platsen är borta, alla delar
+// är klara, och den sista byggs av en bybo som vanligt (workOn), så att huset blir färdigt som andra hus. När utbyggnaden står rivs
+// den gamla väggen mot den, och det nya golvet där byggs på samma sätt (slutUt i bygg.ts)
 export function byggFardigt(b: State, h: Hus) {
-  const bs = bitsOf(b).filter(q => q.hus === h.id), p = living(b)[0];
-  if (!bs.length || !p) return;
+  const bitar = () => bitsOf(b).filter(q => q.hus === h.id), p = living(b)[0], yta: Hus = h.ut ? { ...h, rek: h.ut.rek } : h;
+  if (!bitar().length || !p) return;
   const g = groundOf(b);
-  for (const i of kronaOver(b, h)) g.trees[i] = 0;
-  for (const i of husRutor(h)) g.trees[i] = 0;
-  b.stubbar = b.stubbar?.filter(k => !iHusRek(h, k.x, k.y));
-  for (const q of bs) { q.mat = MATERIAL[q.m]?.n ?? 0; q.b = q === bs[bs.length - 1] ? 0.999 : 1; }
-  touch(b);
-  workOn(b, p, bs[bs.length - 1], 3600);
+  for (const i of kronaOver(b, yta)) g.trees[i] = 0;
+  for (const i of husRutor(yta)) g.trees[i] = 0;
+  b.stubbar = b.stubbar?.filter(k => !iHusRek(yta, k.x, k.y));
+  const bygg = () => {
+    const bs = bitar();
+    for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
+    touch(b);
+    workOn(b, p, bs[bs.length - 1], 3600);
+  };
+  bygg();
+  if (h.ut) bygg();
   const inne = (b.stackar ?? []).filter(a => iHusRek(h, a.x, a.y));
   b.stackar = (b.stackar ?? []).filter(a => !inne.includes(a));
   for (const a of inne) put(b, a.k, a.n, a.ag, a.c);

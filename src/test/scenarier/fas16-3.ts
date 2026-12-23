@@ -667,6 +667,7 @@ SCENARIER.stenfot = {
       [`den blir klar på ungefär 25 minuter för den vanlige, delat med kunnigheten (${min} minuter, väntat ${vantat.toFixed(0)})`, klar && Math.abs(min - vantat) <= 2],
       [`foten skyddar träet: väggen slits tre tiondelar så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.3) < 0.01],
       [`med Förutseende väljer byn stenfot utan tekniken Byggsten och utan något att köra sten på (${valUtan}, frakt ${SIM.stenFrakt(utan)})`, valUtan === 'stenfot' && SIM.stenFrakt(utan) === Infinity],
+      [`tekniken Byggsten går att komma på utan byggsten i byn (kräver ${JSON.stringify(SIM.materialOf(SIM.TEK.byggsten!))})`, SIM.amountOf(utan, 'byggsten') === 0 && SIM.hasMaterial(utan, SIM.TEK.byggsten!)],
       [`också med Byggsten, långt från berget (frakt ${frakt.toFixed(1)}), och fotens poäng är densamma (${valMed})`, frakt > 10 && frakt < Infinity && valMed === 'stenfot' && lika],
       [`en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke (${efter})`, !!hus && v.m === 'stenfot' && v.fot === 1 && SIM.bitItem(v) === 'virke' && SIM.needOf(v) === MATERIAL.stenfot.n],
       [`en by utan sten som planerat ett hus på stenfot (${plan.length} väggrutor) bär hem stenarna (${hem}) och lägger foten (${fotter} efter ${tim} timmar)`, paFot && hem >= 3 && fotter > 0],
@@ -2741,7 +2742,7 @@ SCENARIER.lhuskrona = {
     const krona = SIM.kronaOver(s, h);
     // huset byggs färdigt utan att träden fälls: alla bitar byggda
     const bs = bitsOf(s).filter(b => b.hus === h.id), p = living(s)[0];
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = 1; }
+    for (const b of bs) SIM.bitFardig(b);
     SIM.touch(s);
     SIM.husKlart(s, h, p);
     const klarMedNara = h.klar !== undefined;
@@ -5169,7 +5170,7 @@ SCENARIER.stubbhus = {
     const g = SIM.groundOf(s);
     for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
     for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === g0 ? 0 : 1; }
+    for (const b of bs) SIM.bitFardig(b, b === g0 ? 0 : 1);
     s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h, Math.floor(k.x), Math.floor(k.y)));
     s.stubbar = [{ x: g0.x, y: g0.y, t: s.now, v: 1 }];
     SIM.touch(s); SIM.gridOf(s); // rutnätet räknas om: g.built visar husets rutor
@@ -5579,7 +5580,7 @@ SCENARIER.stubbved = {
     const g = SIM.groundOf(s);
     for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
     for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === gb ? 0 : 1; }
+    for (const b of bs) SIM.bitFardig(b, b === gb ? 0 : 1);
     s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h!, Math.floor(k.x), Math.floor(k.y)));
     s.stackar = (s.stackar ?? []).filter(q => !(Math.abs(q.x - gb.x) <= 1 && Math.abs(q.y - gb.y) <= 1));
     s.stubbar = [{ x: gb.x, y: gb.y, t: s.now, v: 2 }];
