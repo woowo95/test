@@ -2121,9 +2121,10 @@ export const joinParts = (delar: string[]) => {
 const MINNS_DODA = 120;
 function compact(s: State) {
   const borta = (p: Person) => !alive(p) && !gastLever(p); // en gäst på kartan är inte borta (steg 9.2.111)
-  let n = 0; for (const p of s.people) if (borta(p)) n++;
+  const glomsAv = (p: Person) => borta(p) && p.fastRoll === undefined; // de fasta i en väckt by finns kvar tills byn somnar och raden får veta det (steg 16.3.354)
+  let n = 0; for (const p of s.people) if (glomsAv(p)) n++;
   if (n > MINNS_DODA) {
-    const gone = s.people.filter(borta).sort((a, b) => (b.died ?? b.left ?? 0) - (a.died ?? a.left ?? 0));
+    const gone = s.people.filter(glomsAv).sort((a, b) => (b.died ?? b.left ?? 0) - (a.died ?? a.left ?? 0));
     const drop = new Set(gone.slice(MINNS_DODA).map(p => p.id));
     s.people = s.people.filter(p => !drop.has(p.id));
   }

@@ -22,7 +22,7 @@
 // `STRIDSLAG` i efterstrid.ts för rövare, vargar och björn). När den är slut skrivs raden, rapporten sparas
 // (`s.stridRapporter`) och `EFTER[typ]` gör det som den som började striden väntar på. `stridBild` är slagen till
 // bilden, `stridProv.slut` kroken för `npm run strid`, `djurIKartStrid` djurets strid.
-import { gastTingBort, gasterNu, loggNamn } from './gast';
+import { gasterNu, loggNamn } from './gast';
 import { balans } from './balans';
 import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { KLOCKA, SLAGHINDER, nasTid } from './klocka';
@@ -39,7 +39,7 @@ import { EFTER, Efter, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
 import { ova } from './folk';
 import { eldPlats } from './karta';
 import { avbryt } from './lager';
-import { die } from './liv';
+import { DODSORSAKER, die, type Dodsorsak } from './liv';
 import { lista, och } from './ord';
 import { handelse, larma } from './rykten';
 import { clamp, rnd } from './slump';
@@ -312,7 +312,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
       const p = personAv(s, k);
       if (h !== 'dod' || !p || p.died !== undefined) return;
       const hit = [...g.st.logg].reverse().find(q => (q.h === 'traff' || q.h === 'hugg') && q.b === k.id), av = hit ? personAv(s, g.st.kampar.find(o => o.id === hit.a)!) : undefined;
-      if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) { p.died = s.now; p.cause = 'i en strid'; gastTingBort(s, p, true); } return; } // en gäst (rövaren): kroken i rovare.ts
+      if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) gastKrok.dog?.(s, p, DODSORSAKER[(g.efter && STRIDSLAG[g.efter.typ]?.orsak || 'drap') as Dodsorsak].text); return; } // en gäst (rövaren): kroken i rovare.ts, och en annan gäst dör av det striden gällde (steg 16.3.359)
       if (av?.gast) { av.gast.dodat = (av.gast.dodat ?? 0) + 1; if (av.gast.klan !== undefined) p.dodKlan = av.gast.klan; } // och klanen som dödade hen (rösten om fred, steg 15.4.16) // gästen som dödat en bybo (vad byn gör med fången, steg 11.12.7)
       const slag = g.efter ? STRIDSLAG[g.efter.typ] : undefined;
       if (slag?.orsak) { slag.dod?.(s, p); if (p.died === undefined) die(s, p, slag.orsak as Parameters<typeof die>[2]); return; }
@@ -552,4 +552,4 @@ export function djurIKartStrid(s: State, art: string, id?: number) {
   for (const g of kartStrider(s)) { const d = g.djur?.find(q => q.art === art && (id === undefined || q.id === id)); if (d) return { g, k: g.st.kampar.find(k => k.id === d.k)! }; }
   return undefined;
 }
-STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare'), kampe: (s, p, e) => p.gast ? gastKrok.kampe?.(s, p, e) ?? { spel: 'byte' } : forsvarSpel(s, p, 'hem') }; // byborna försvarar sina barn eller sitt hem (steg B.23 och 16.3.184), och rövarnas skäl ger deras avsikt (steg B.24, rovare.ts)
+STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare'), kampe: (s, p, e) => p.gast ? gastKrok.kampe?.(s, p, e) ?? forsvarSpel(s, p) : forsvarSpel(s, p, 'hem') }; // byborna försvarar sina barn eller sitt hem (steg B.23 och 16.3.184), rövarnas skäl ger deras avsikt (steg B.24, rovare.ts), och en besökare som hjälper byn har inget hem att försvara här (steg 16.3.359)

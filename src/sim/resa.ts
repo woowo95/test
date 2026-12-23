@@ -1480,8 +1480,9 @@ export function radBesok(s: State, sl: Sallskap, t: number) {
     }
   }
   // mötet: byn minns resenärerna som mött huvudbyn, och inställningen blir lite bättre
+  // (i en väckt by, r.vaken, blir de som besökarna verkligen pratat med fasta när byn somnar: nyaFasta i vacktfasta.ts, steg 16.3.357)
   const mott = r.fasta.filter(f => f.roll === 'mott').length;
-  if (mott < RESA.mott) {
+  if (!r.vaken && mott < RESA.mott) {
     const kon = rnd(s, 'resa') < 0.5 ? 'm' : 'k';
     r.fasta.push({ namn: makeName(s, kon, 'resa'), kon, fodd: Math.round(t - (18 + rnd(s, 'resa') * 30) * DAY), roll: 'mott' });
   }

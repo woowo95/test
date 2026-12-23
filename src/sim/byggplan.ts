@@ -226,6 +226,7 @@ interface AtgardDef {
   foresla: (s: State, b: ByggBehov, okAt: (i: number) => boolean) => Forslag[];
   // görs utan ritning, direkt när förslaget valts (steg 16.3.82): ingen ruta ändras, och kontrollen av ritningen behövs inte
   gor?: (s: State, f: Forslag, u: ByggBehov) => void;
+  hus?: true; // ger ett nytt hus, eller ett som byggs ut, för behovet: det en väckt by kan få färdigt (planeraHus, steg 16.3.360)
 }
 // vad ritningen kostar: materialet och arbetet (varde.ts)
 export function ritningKostnad(ritning: Andring[]) {
@@ -337,7 +338,7 @@ function hyllPlanNu(s: State) {
 }
 const hyllaPaVag = (s: State) => !!s.hyllPlan || !!halvbyggd(s, 'hylla');
 const nyttHus: AtgardDef = {
-  namn: 'Nytt hus', steg: 3,
+  namn: 'Nytt hus', steg: 3, hus: true,
   foresla: (s, b, okAt) => {
     if (b.a.hus !== undefined || b.a.kop || b.fn === 'forbattra' || (BYGGNADER as Record<string, Byggnad>)[b.fn]?.omkring) return []; // kop: familjen har bara råd att köpa
     // storleken efter behovet; så nära kvadratiskt som möjligt
@@ -508,7 +509,7 @@ const yttreAv = (reks: Rek[]) => { const x = Math.min(...reks.map(r => r.x)), y 
 // bygga ut (steg 7.2.5): huset blir större åt ett håll och är fortfarande en rektangel. Den nya delen byggs klar först, och den
 // gamla väggen blir golv sist. Ligger dörren på den väggen flyttas den ut till den nya väggen
 const byggaUt: AtgardDef = {
-  namn: 'Bygga ut', steg: 1,
+  namn: 'Bygga ut', steg: 1, hus: true,
   foresla: (s, b, okAt) => {
     const hs = housesOf(s).filter(h => h.klar && !h.ut && !fnOf(h).omkring && (b.a.hus !== undefined ? h.id === b.a.hus : b.a.tro !== undefined ? h.tro === b.a.tro && fnId(h) === b.fn : b.a.ag !== undefined ? h.ag === b.a.ag && fnId(h) === b.fn : h.ag === undefined && h.tro === undefined && fnId(h) === b.fn && (!fnOf(h).lager || husInne(h) < HUS.forradMax))); // ett förrådshus byggs ut till sin största storlek (steg 12.1.18)
     const ut: Forslag[] = [], want = onskadPlats(s, b);
@@ -1110,7 +1111,7 @@ function torgFritt(s: State, x: number, y: number, w: number, h: number) {
 // veden. Väggarna står en ruta utanför det som ska under tak, och dörren vetter mot elden (dorrPlats). Lagerplatsen inne i huset
 // blir husets (bygg nedan), så att veden ligger kvar
 const omkringA: AtgardDef = {
-  namn: 'Hus runt', steg: 1,
+  namn: 'Hus runt', steg: 1, hus: true,
   foresla: (s, b) => {
     const r: Byggnad | undefined = (BYGGNADER as Record<string, Byggnad>)[b.fn];
     if (!r?.omkring) return [];
@@ -1458,11 +1459,13 @@ export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boole
   const ppl = living(s);
   if (!ppl.length) return undefined;
   const ok0 = byggbart(s).okAt, okAt = har ? (i: number) => har(i) && ok0(i) : ok0, u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA', ...Object.keys(ATGARDER).filter(k => ATGARDER[k].gor)]); // ett nytt hus: inte en åtgärd utan ritning (gor)
-  if (!f || (f.at !== 'nyttHus' && f.at !== 'byggaUt') || f.ny) return undefined; // ett nytt hus eller ett hus som byggs ut (elden flyttas inte för en by som byggs)
+  if (!f || !ATGARDER[f.at].hus || f.ny) return undefined; // ett nytt hus, ett runt det som står ute (steg 16.3.360) eller ett hus som byggs ut (elden flyttas inte för en by som byggs)
   const n0 = housesOf(s).length;
   utfor(s, f, u, ppl.filter(p => canBuildWalls(p, s)), ppl);
   return f.at === 'byggaUt' ? f.hus : housesOf(s).length > n0 ? housesOf(s)[housesOf(s).length - 1] : undefined;
 }
+// platsen för ett hus med yttermåtten w×h runt något som inte ligger på ett gångstråk (den väckta byn, steg 16.3.360)
+export const platsRunt = (s: State, w: number, h: number) => { const ok = byggbart(s).okAt; return siteFor(s, [{ x: 0, y: 0, w, h }], i => ok(i) && !paStrak(s, i % W, Math.floor(i / W))); };
 // åtgärdens förslag för behovet u som kontrollen av ritningen godtar (för scenarierna, steg 16.3.81)
 export const godkandaForslag = (s: State, at: Atgard, u: ByggBehov, okAt = byggbart(s).okAt) => ATGARDER[at].foresla(s, u, okAt).filter(f => ritningOk(s, f, okAt));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)

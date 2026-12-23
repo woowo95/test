@@ -36,7 +36,7 @@ import { foodDays, foodDaysAll } from './ekonomi';
 import { ACTS, type ActDef, WORK, redskapTal, usesTool, vaken } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
-import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen } from './folk';
+import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, paKartan, relKey, stat, upptagen } from './folk';
 import { RELT, bredvidVikt } from './relationer';
 import { onskan } from './naring';
 import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
@@ -2109,6 +2109,12 @@ export function vaktHot(s: State) {
 }
 // så många vakter byn behöver i natt: hotet i hela personer, minst en (som byns bud på vakter, dagsarbete.ts)
 export const vaktBehov = (s: State) => Math.max(1, Math.round(vaktHot(s)));
+// så många vakter som fattas: behovet minus dem som redan vaktar utom p, också besökarna som hjälper byn (steg 16.3.359, vackthjalp.ts)
+export function vaktBrist(s: State, p: Person) {
+  let vaktar = 0;
+  for (const q of s.people) if (q !== p && (q.gast ? q.died === undefined && q.gast.akt : paKartan(q) && q.task?.act) === 'vakt') vaktar++;
+  return vaktBehov(s) - vaktar;
+}
 // hotet byn känner i natt, i vakter (steg 15.4.2): vargarna, rövarna, varslet och fångarna, utan folket och påbudet
 export function vaktFara(s: State) {
   const varg = (s.vargar ?? []).some(f => f.sedd !== undefined && f.vargar.length > 0) ? 1 : 0;
@@ -2122,9 +2128,7 @@ byHotKrok.f = s => clamp(vaktFara(s) / VAL.vaktRovare, 0, 1); // hotet som brist
 // Behovet faller när fler vaktar, och den som går in för att värma sig eller sova lämnar ett behov som någon annan tar
 export function vaktPoang(s: State, p: Person) {
   if (!kanSlass(s, p) || vilaHellre(p) || p.task?.act === 'strid' || skams(p, s.now)) return 0;
-  let vaktar = 0;
-  for (const q of living(s)) if (q !== p && q.task?.act === 'vakt') vaktar++;
-  const behov = vaktBehov(s) - vaktar;
+  const behov = vaktBrist(s, p);
   if (behov <= 0) return 0;
   const varde = (stat(p, 'mod', s.now) + (anstByn(p, 'vakt') ? VAL.vaktLon : 0) + (p.hird ? HIRD.vakt : 0)) / 20;
   const lazy = 1 - duty(s, p);

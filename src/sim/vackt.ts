@@ -9,8 +9,8 @@
 // registret. Byggarna står i filerna nedan.
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
-import { BYGGNADER, type Byggnad, Fn, HUS, arHem, homeless, verkstadPlats } from './byggnader';
-import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite } from './stationer';
+import { BYGGNADER, type Byggnad, Fn, FN, HUS, arHem, homeless, verkstadPlats } from './byggnader';
+import { delarAv, delarIRum, horn, fyllPlatser, kanTek, stationerOf, stationRutor, STATIONER, storlek, StationDef, StationSlag, stationSite } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar } from './varde';
@@ -20,7 +20,7 @@ import { rattInfo, TILLAGNING } from './ratter';
 import { ar_vatska } from './vatskor';
 import { amountOf, isStored, laggIn, lagerNy, lagerStorre, stacksOf, wearRate } from './lager';
 import { newTing } from './agande';
-import { planeraHus } from './byggplan';
+import { planeraHus, platsRunt } from './byggplan';
 import { bitsOf, housesOf, Hus, MATERIAL, husRutor, iHusRek, touch } from './byggnad';
 import { workOn } from './bygg';
 import { groundOf, utanBuskar } from './mark';
@@ -30,13 +30,13 @@ import { ACTS } from './handlingar';
 import { TEK } from './teknik';
 import { clamp } from './slump';
 import { byPlats } from './landmarken';
-import { lasRad, radNr, VarldRad } from './radtal';
+import { lasVackt, radNr, VarldRad } from './radtal';
 import { startSmak } from './rykten';
 import { byggSkog } from './vacktskog';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
 import { stepDelning } from './delning';
-import { DAY, HOUR, Person, State, useMap } from './typer';
+import { DAY, HOUR, Person, State, useMap, W } from './typer';
 import { byggLiven } from './vacktliv';
 import { byggRelationer } from './vacktrel';
 import { byggTro } from './vacktro';
@@ -82,10 +82,10 @@ export const BYGGARE: Byggare[] = [
   { namn: 'minnet', bygg: (b, _s, r) => byggMinne(b, r.minne, byggFardigt) }, // husen, gravarna och de heliga platserna från förra besöket (steg 11.13.12)
   { namn: 'husen', bygg: (b, _s, r) => byggHus(b, r) }, // de gemensamma husen, stationerna och möblerna (steg 11.13.6)
   { namn: 'hemmen', bygg: b => byggHem(b) }, // ett hem per hushåll runt det som redan står (steg 11.13.5)
-  { namn: 'fälten', bygg: (b, _s, r) => byggFalt(b, r) }, // fälten och djuren efter teknikerna, före förråden så att de räknas i rikedomen (steg 11.13.20)
+  { namn: 'fälten', bygg: (b, _s, r) => { byggFalt(b, r); byggGemensamma(b, 'fälten'); } }, // fälten och djuren efter teknikerna, före förråden så att de räknas i rikedomen (steg 11.13.20)
   { namn: 'förråden', bygg: (b, _s, r) => byggForrad(b, r) }, // radens mat och rikedom i hela saker, hos ägare (steg 11.13.7)
   { namn: 'skogen', bygg: (b, _s, r) => byggSkog(b, r) }, // den röjda skogen, stubbarna och stigarna efter byns ålder och folk (steg 11.13.21)
-  { namn: 'tron', bygg: (b, _s, r) => byggTro(b, r) }, // radens tro och ledare (steg 11.13.19)
+  { namn: 'tron', bygg: (b, _s, r) => { byggTro(b, r); byggGemensamma(b, 'tron'); } }, // radens tro och ledare (steg 11.13.19)
   { namn: 'liven', bygg: (b, _s, r) => byggLiven(b, r) }, // ett liv bakåt för var och en, med den riktiga släkten och de dödas gravar (steg 11.13.16)
   { namn: 'krönikan', bygg: (b, _s, r) => byggKronika(b, r) }, // byns krönika bakåt ur världens krönika och folkets liv (steg 11.13.17)
 ];
@@ -118,7 +118,7 @@ function vackKlar(s: State, b: State) {
   b.seder.v = sederTarget(b);
   stepDelning(b);
   b.vackFran = b.now; // (steg 11.13.24)
-  b.vackFore = lasRad(b); // det byn ändrar från och med nu läggs till raden när den somnar (steg 11.13.12)
+  b.vackFore = lasVackt(b); // det byn ändrar från och med nu läggs till raden när den somnar (steg 11.13.12)
   delete b.vackI; delete b.vackRad; // radens tal behövdes bara medan byn byggdes
   useMap(s);
 }
@@ -286,9 +286,8 @@ function sovsalar(b: State) {
 // de gemensamma husen och stationerna: varje station och möbel som någon i byn kan bygga står där en gång, den billigaste först,
 // tills materialet i dem är VACKT.stationer av radens rikedom. En station som står inne och inte får plats i något hus får en
 // verkstad, som när byn bygger själv (BYGGNADER.verkstad). Sedan byggs de gemensamma hus som byn vill ha efter det som står
-// (samlingshuset när scenen finns), med samma behov som i en by som bygger själv. Hemmen byggs efter, runt det som redan står. Det någon äger (kistor, pynt, bäddar),
+// (samlingshuset när scenen finns, hirdhuset runt dockan), med samma behov som i en by som bygger själv (byggGemensamma). Hemmen byggs efter, runt det som redan står. Det någon äger (kistor, pynt, bäddar),
 // djurens stationer och trons möbler hör till senare byggare
-const GEMENSAMMA: Fn[] = ['samling', 'torkhus', 'vedbod'];
 const kostnad = (d: StationDef) => Object.entries(d.av).reduce((a, [m, n]) => a + n * grundvarde(m), 0);
 const gemensam = (d: StationDef) => !d.tro && !d.brasa && !d.vrak && !d.hage && !d.fahus && !d.sover && !d.golv && !d.pynt && !d.enda && !d.forvar?.privat;
 export function byggHus(b: State, r: VarldRad) {
@@ -307,15 +306,44 @@ export function byggHus(b: State, r: VarldRad) {
     stallStation(b, p, k, at);
     kvar -= kr;
   }
-  for (const fn of GEMENSAMMA) {
-    const r: Byggnad = BYGGNADER[fn];
-    if (!r.akut) continue;
-    const a = r.akut(b);
-    if (a.v <= 0) continue;
-    const h = planeraHus(b, fn, a);
+  byggGemensamma(b, 'husen');
+  fyllPlatser(b);
+}
+// de gemensamma husen som prövas efter byggaren (fältet vack på raden i BYGGNADER, steg 16.3.360): vart och ett byggs när dess eget
+// behov (akut) finns och någon kan bygga väggen, som när byn bygger själv
+function byggGemensamma(b: State, efter: Byggnad['vack']) {
+  if (!kanTimra(b)) return;
+  for (const fn of FN) {
+    const d: Byggnad = BYGGNADER[fn];
+    if (d.vack !== efter || !d.akut) continue;
+    iMinnetsHus(b, fn, d);
+    const a = d.akut(b), h = a.v > 0 ? planeraHus(b, fn, a) ?? runtNyPlats(b, d, () => planeraHus(b, fn, a)) : undefined;
     if (h) byggFardigt(b, h);
   }
-  fyllPlatser(b);
+}
+// stationen ute som huset byggs runt (omkring på raden), och rutorna huset vill ha runt den
+function stationRunt(b: State, d: Byggnad) {
+  const q = d.omkring?.(b)[0], t = q && stationerOf(b).find(u => !u.delar && delarAv(u).every(e => e.x >= q.x && e.y >= q.y && e.x + e.w <= q.x + q.w && e.y + e.h <= q.y + q.h));
+  return q && t && { q, t, till: (x: number, y: number) => { t.x += x + 1 - q.x; t.y += y + 1 - q.y; touch(b); } }; // till: dit där huset har sitt hörn i (x, y)
+}
+// ett hus ur minnesbilden som byggdes runt en station: stationen som nu ställts ute står i det igen
+function iMinnetsHus(b: State, fn: Fn, d: Byggnad) {
+  const r = stationRunt(b, d), h = r && housesOf(b).find(o => o.fn === fn && o.klar !== undefined && o.w >= r.q.w + 2 && o.h >= r.q.h + 2);
+  if (!r || !h) return;
+  const { w, h: hh } = storlek(r.t.k, r.t.rot), x = h.x + 1 + r.t.x - r.q.x, y = h.y + 1 + r.t.y - r.q.y, upp = stationRutor(b).at;
+  for (let i = 0; i < w * hh; i++) if (upp.has((y + Math.floor(i / w)) * W + x + i % w)) return;
+  r.till(h.x, h.y);
+}
+// ett hus som byggs runt en station ute och inte får plats där den ställdes: stationen står i stället där huset får plats runt den,
+// för i en by som inte levt än är alla platser lika fria. Får huset inte plats där heller står stationen kvar
+function runtNyPlats(b: State, d: Byggnad, plan: () => Hus | undefined) {
+  const r = stationRunt(b, d), at = r && platsRunt(b, r.q.w + 2, r.q.h + 2);
+  if (!r || !at) return undefined;
+  const { x, y } = r.t;
+  r.till(at.x, at.y);
+  const h = plan();
+  if (!h) { r.t.x = x; r.t.y = y; touch(b); }
+  return h;
 }
 // stationen står färdig på platsen at, byggd av p: som när den byggs i byn (startStation och finishStation i stationer.ts)
 function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: number; rot?: 1 }) {
