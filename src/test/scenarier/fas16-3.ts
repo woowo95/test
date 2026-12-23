@@ -615,14 +615,14 @@ SCENARIER.stenfot = {
     SIM.wearBuild(s, 100, 0);
     const kvot = (1 - v.c) / (1 - vt.c);
     // valet: Förutseende, utan tekniken Byggsten och utan något att köra stenen på; och med tekniken och en kälke, långt från berget
-    const by = (byggsten: boolean) => {
-      const b = SIM.createState(3, START); klockan(b, 8);
+    const by = (byggsten: boolean, fro = 3) => {
+      const b = SIM.createState(fro, START); klockan(b, 8);
       for (const q of living(b)) { q.tek = { ...q.tek, timmervagg: 1 }; delete q.tek.byggsten; if (byggsten) q.tek.byggsten = 1; }
       b.seder = { ...(b.seder ?? {}), v: { ...(b.seder?.v ?? {}), forsiktighet: 1 } } as typeof b.seder;
       if (byggsten) { const m = SIM.bynsMitt(b), k = SIM.newTing(b, 'kalke', 1, SIM.BYN); k.x = Math.floor(m.x); k.y = Math.floor(m.y); }
       return b;
     };
-    const utan = by(false), valUtan = SIM.vaggVal(utan), med = by(true), frakt = SIM.stenFrakt(med), valMed = SIM.vaggVal(med);
+    const utan = by(false), valUtan = SIM.vaggVal(utan), med = by(true, 5) /* berget ligger långt från den byn */, frakt = SIM.stenFrakt(med), valMed = SIM.vaggVal(med);
     const lika = Math.abs(SIM.vaggPoang(utan, 'stenfot') - SIM.vaggPoang(med, 'stenfot', ['timmer', 'stenfot'])) < 1e-9; // frakten från berget räknas inte
     // väggen rasar: foten är kvar, och den byggs upp med bara virke
     v.c = 1; const valt = SIM.VAGGVAL.f; SIM.VAGGVAL.f = () => 'stenfot'; // byn har valt stenfot
@@ -631,8 +631,8 @@ SCENARIER.stenfot = {
     // verkan i byn: en by utan sten och utan Byggsten planerar ett hus på stenfot, och byborna letar stenarna och lägger foten
     const b = by(false); byggare(b); b.byggSok = undefined; SIM.planBuild(b); SIM.setAmount(b, 'sten', 0); b.fire.ring = true;
     const plan = bitsOf(b).filter(q => q.k === 'vagg' && q.b < 1), paFot = plan.length > 0 && plan.every(q => q.m === 'stenfot');
-    let letade = false, tim = 0;
-    for (; tim < 72 && !(b.stat?.stenfot); tim++) { setFood(b, 400); SIM.setAmount(b, 'ved', 80); kor(b, 1, x => { letade ||= living(x).some(q => q.task?.sok === 'sten'); }); }
+    let hem = 0, tim = 0;
+    for (; tim < 72 && !(b.stat?.stenfot); tim++) { setFood(b, 400); SIM.setAmount(b, 'ved', 80); kor(b, 1, x => { hem = Math.max(hem, SIM.amountOf(x, 'sten')); }); }
     const fotter = b.stat?.stenfot ?? 0;
     return [
       [`väggen väntar först på 3 stenar (${forst}, ${vantar ? 'väntar' : 'väntar inte'} med två) och sedan på 2 virke (${sedan})`, forst === 'sten 3' && vantar && fotLagd && sedan === 'virke 2'],
@@ -642,7 +642,7 @@ SCENARIER.stenfot = {
       [`med Förutseende väljer byn stenfot utan tekniken Byggsten och utan något att köra sten på (${valUtan}, frakt ${SIM.stenFrakt(utan)})`, valUtan === 'stenfot' && SIM.stenFrakt(utan) === Infinity],
       [`också med Byggsten, långt från berget (frakt ${frakt.toFixed(1)}), och fotens poäng är densamma (${valMed})`, frakt > 10 && frakt < Infinity && valMed === 'stenfot' && lika],
       [`en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke (${efter})`, !!hus && v.m === 'stenfot' && v.fot === 1 && SIM.bitItem(v) === 'virke' && SIM.needOf(v) === MATERIAL.stenfot.n],
-      [`en by utan sten som planerat ett hus på stenfot (${plan.length} väggrutor) letar stenarna (${letade ? 'ja' : 'nej'}) och lägger foten (${fotter} efter ${tim} timmar)`, paFot && letade && fotter > 0],
+      [`en by utan sten som planerat ett hus på stenfot (${plan.length} väggrutor) bär hem stenarna (${hem}) och lägger foten (${fotter} efter ${tim} timmar)`, paFot && hem >= 3 && fotter > 0],
     ];
   },
 };
