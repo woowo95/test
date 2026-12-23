@@ -430,10 +430,11 @@ export function getRel(s: State, a: Person, b: Person): Rel {
   return r;
 }
 // relationen när den ena får ett nytt id: gästen som går hem, kommer igen eller blir bybo, och resenären i en väckt by (steg 16.3.339).
-// byt = den med lägst id blir den med högst, så gåvorna åt båda hållen (minns.gav) byter plats
+// byt = den med lägst id blir den med högst, så det som räknas åt båda hållen (minns.gav och minns.fortal) byter plats
 export function relKopia(r: Rel, byt = false): Rel {
   const q = JSON.parse(JSON.stringify(r)) as Rel;
   if (byt && q.minns?.gav) q.minns.gav = [q.minns.gav[1], q.minns.gav[0]];
+  if (byt && q.minns?.fortal) q.minns.fortal = [q.minns.fortal[1], q.minns.fortal[0]];
   return q;
 }
 // p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med

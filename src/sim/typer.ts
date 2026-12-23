@@ -394,7 +394,7 @@ export interface Rel { chem: number; op: number; rom: number; talks: number; fla
 export interface SamtalPost { t: number; slag: import('./samtal').Samtalsslag; k: import('./berattelser').AmneId; o?: string; i?: string; d: number }
 // det två har varit med om tillsammans (steg 3.9.6): gräl, slagsmål, lekslagsmål, strider sida vid sida och gåvor åt båda
 // hållen (gav[0] är gåvorna från den med lägst id)
-export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; tranat?: number; ed?: number; forson?: number; delat?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132) // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1)
+export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; fortal?: [number[], number[]]; tranat?: number; ed?: number; forson?: number; delat?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132) // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1), eller talat illa om eller ljugit om den andra så att hen fått veta det (steg 16.3.351). fortal = tiderna för det prat som räknats (fortal[0] är det som den med lägst id sagt)
 // skulden (steg 10.8.1): vem det gällde, allvaret, när, relationen innan, texten ("slog") och styrkan nu (räknas om varje timme)
 export interface Anger { om: number; namn: string; allv: number; t: number; op0: number; text: string; v: number; bad?: number } // bad = när hen senast bad om förlåtelse (steg 10.8.2)
 

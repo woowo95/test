@@ -257,7 +257,8 @@ export function dampning(s: State, p: Person, om: number, val: Dampval) {
 // händelserna: intrycket de ger och hur mycket (vikt), och texten i beviset ({om} = den det gällde, {sak} = saken).
 // `prestation` = man blir imponerad, eller avundsjuk (3.3.2). `bedrift` = en egen bedrift (p.bedrift) och något bildstenen kan
 // berätta om (bildsten.ts, steg 16.3.44): bärsärkagången är en bedrift men ingen prestation man avundas
-interface HandelseDef { i: IntryckTyp; vikt: number; text: string; prestation?: true; bedrift?: true }
+// `sarar` = den det gällde får veta det när ryktet når hen, och relationen till den som gjorde det minns det som något ont (steg 16.3.351)
+interface HandelseDef { i: IntryckTyp; vikt: number; text: string; prestation?: true; bedrift?: true; sarar?: true }
 const HDEF = {
   budbrott: { i: 'valdsam', vikt: 0.2, text: 'bröt mot ett bud som är lag' }, // steg 8.6.12
   rymning: { i: 'valdsam', vikt: 0.3, text: 'slog sönder dörren och rymde ur fängelset' }, // steg 11.12.1
@@ -276,7 +277,7 @@ const HDEF = {
   misshandel: { i: 'valdsam', vikt: 0.5, text: 'misshandlade {om}' },
   drap: { i: 'valdsam', vikt: 1, text: 'slog ihjäl {om}' },
   gava: { i: 'generos', vikt: 0.04, text: 'gav {sak} till {om}' },
-  pratadeIlla: { i: 'skvaller', vikt: 0.08, text: 'pratade illa om {om}' }, // steg 10.8.6
+  pratadeIlla: { i: 'skvaller', vikt: 0.08, text: 'pratade illa om {om}', sarar: true }, // steg 10.8.6
   hjalp: { i: 'hjalpsam', vikt: 0.5, text: 'gav {sak} till {om}, som höll på att dö' },
   tavling: { i: 'skicklig', vikt: 0.3, text: 'vann tävlingen i {sak}', prestation: true, bedrift: true }, // steg 10.7.20
   masterverk: { i: 'skicklig', vikt: 0.4, text: 'gjorde ett mästerverk: {sak}', prestation: true, bedrift: true },
@@ -507,6 +508,9 @@ export function beratta(s: State, a: Person, b: Person, e: Intryck, r: Rel, vFas
   count(s, 'rykte_berattat');
   delade('rykte', 'i_' + e.k, e.namn); // samtalets ämne (steg 3.9.5)
   if (d.tecken < 0 && vFast === undefined) pratadeIlla(s, a, b, e); // skvallerbyttan (steg 10.8.6); inte det som framförs på en scen
+  // b får höra vad någon sagt om hen själv (steg 16.3.351), också när hen redan har sett hurdan den personen är
+  const den = byId(s, e.om);
+  if (den && alive(den)) for (const x of e.bev ?? []) if (HANDELSER[x.h].sarar && x.mot === b.id && !x.falsk) minnsFortal(s, den, b, x.t);
   // påhittat om b själv, eller om något b var med om: b vet bättre (steg 3.3.3)
   if (ex?.falsk && ex.mot === b.id) { ertappad(s, b, a, e, 'logn'); lognOmLedaren(s, b, a, e.om); if (e.om === b.id) upplev(s, b, 'lognOmMig', a.name); return; } // fulspelet (steg 10.8.7); en lögn om en själv drar mot Förtegenhet (steg 15.1.159)
   const egen = intryckOm(b, e.om, e.k);
@@ -532,13 +536,24 @@ function pratadeIlla(s: State, a: Person, b: Person, e: Intryck) {
   const v = HANDELSER.pratadeIlla.vikt * (1 - (s.seder.v.prat ?? 0));
   if (v > 0) intryck(s, b, a, 'skvaller', v, 1, { h: 'pratadeIlla', t: s.now, mot: e.om, motNamn: e.namn, sett: true });
 }
+// Elakt prat och lögner gör försoningen svårare när den drabbade får veta det (steg 16.3.351): relationen räknar det som något ont
+// (minns.illa, som samtal.ts drar av för). Samma prat, av samma person vid samma tid, räknas en gång, vem som än berättar det
+function minnsFortal(s: State, av: Person, drabbad: Person, t: number) {
+  const m = (getRel(s, av, drabbad).minns ??= {}), hort = (m.fortal ??= [[], []])[av.id < drabbad.id ? 0 : 1];
+  if (hort.includes(t)) return;
+  hort.push(t);
+  m.illa = (m.illa ?? 0) + 1;
+}
 // b märker att a ljög eller överdrev om personen i e
 function ertappad(s: State, b: Person, a: Person, e: Intryck, h: 'logn' | 'overdrev') {
   const r = getRel(s, a, b);
   r.op = clamp(r.op - RYKTE.ertappaOp, -100, 100);
   intryck(s, b, a, 'logn', HANDELSER[h].vikt, 1, { h, t: s.now, mot: e.om, motNamn: e.namn, sett: true }, undefined, 0, true);
   count(s, 'rykte_' + h);
-  if (h === 'logn') tanke(b, 'ljugerOm', s.now, { namn: a.name, v: RYKTE.lognTanke, tid: RYKTE.lognTankeTim * HOUR });
+  if (h === 'logn') {
+    tanke(b, 'ljugerOm', s.now, { namn: a.name, v: RYKTE.lognTanke, tid: RYKTE.lognTankeTim * HOUR });
+    minnsFortal(s, a, b, e.bev![0].t); // steg 16.3.351
+  }
 }
 
 // skitsnack (utbrott av grad 2, humor.ts): den som mår dåligt hittar på något om den hen ogillar mest och berättar det för

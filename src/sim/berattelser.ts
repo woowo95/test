@@ -1880,6 +1880,7 @@ const MDEF = {
     { t: 'Att {om} leder byn kan {namn} inte stå ut med.', om: f => !!f.omLedare },
     { t: 'De är släkt, men {namn} vill ändå inte kännas vid {om}.', om: f => !!f.kin },
     { t: 'Det har gått så långt att den ena har gjort den andra illa i vredesmod.', om: f => !!f.illa },
+    { t: 'Den ena har fått höra vad den andra sagt bakom ryggen, och det sitter i.', om: f => !!f.fortal },
     { t: '{namn} och {om} gör samma arbete, och ingen av dem vill stå bredvid den andra.', om: f => !!f.sammaYrke },
   ],
   r_kemiBra: [
@@ -3608,10 +3609,11 @@ export function pratText(s: State, p: Person) {
 export function relationText(s: State, p: Person, q: Person, r: Rel): string[] {
   // fälten som varianterna väljer på (steg 6.7.7): åldrarna, humöret, samtalen och det de varit med om tillsammans
   const barnIhop = s.people.some(c => (c.mother === p.id && c.father === q.id) || (c.mother === q.id && c.father === p.id));
+  const fortal = r.minns?.fortal?.flat().length ?? 0;
   const f: Fyllning = { namn: p.name, om: q.name, hen: han(p), omHen: han(q), ung: ageOf(p, s.now) < ALDER.vuxen, gammal: ageOf(p, s.now) >= ALDER.gammal, omUng: ageOf(q, s.now) < ALDER.vuxen,
     glad: moodOf(p, s.now) >= BERATT.glad, talks: r.talks ?? 0, mycketPrat: (r.talks ?? 0) >= BERATT.mycketPrat, sida: !!r.minns?.sida, gral: !!r.minns?.gral, slag: !!r.minns?.slag, barn: barnIhop, kin: isKin(p, q),
     // steg 15.1.116: de små barnen, den bästa vännen, förälskelsen, ledaren, våldet, arbetet och äktenskapet
-    liten: ageOf(p, s.now) < ALDER.barnsjuk, bast: p.bast === q.id, rom: r.rom >= BERATT.langtan, omLedare: s.styre?.ledare === q.id, illa: !!r.minns?.illa,
+    liten: ageOf(p, s.now) < ALDER.barnsjuk, bast: p.bast === q.id, rom: r.rom >= BERATT.langtan, omLedare: s.styre?.ledare === q.id, illa: (r.minns?.illa ?? 0) > fortal, fortal: fortal > 0, // utbrotten, och det elaka pratet den ena fått höra om (steg 16.3.351)
     sammaYrke: !!p.tag && p.tag === q.tag && p.tag !== 'Dagdrivare', gift: r.gift !== undefined, gifttid: r.gift !== undefined ? spelTid(s.now - r.gift) : undefined };
   const mall: MallId = p.partner === q.id ? 'r_partner' : r.op > REL.naraVan ? 'r_nara' : r.op > REL.vanOrd ? 'r_van' : r.op > REL.osams ? 'r_bekant' : r.op > REL.ovan ? 'r_ogillar' : 'r_ovan';
   const nyckel = p.id * 7919 + q.id, ut: string[] = [fyll(valjVariant(s, mall, nyckel, f, 0), f)];

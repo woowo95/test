@@ -4050,6 +4050,75 @@ SCENARIER.gärningssed = {
   },
 };
 
+SCENARIER.fortal = {
+  text: 'Steg 16.3.351: elakt prat gör försoningen svårare när den drabbade får veta det. Ask talar illa om Björn med Disa i ett samtal, och Disa berättar det för Björn i ett annat. Två osams försonas mer sällan när den ena fått höra det, och lika ofta som annars när hen inte fått veta det. Samma prat räknas en gång vem som än berättar det, också efter en sparning, och en lögn som når den den handlar om räknas mot den som ertappas med den',
+  kor: () => {
+    const by = (seed: number) => {
+      const s = createState(seed, START); klockan(s, 12);
+      const [a, b, d, e] = [30, 31, 32, 33].map(ar => nyInvanare(s, 'm', ar));
+      for (const p of [a, b, d, e]) { for (const k of SIM.STATS) p.pot[k] = 10; p.intryck = undefined; }
+      for (const [x, y] of [[a, b], [a, d], [d, b], [e, b], [e, a], [e, d]]) Object.assign(SIM.getRel(s, x, y), { chem: 0, op: 0, rom: 0 });
+      return { s, a, b, d, e };
+    };
+    type By = ReturnType<typeof by>;
+    const illa = (x: By, p = x.a, q = x.b) => SIM.getRel(x.s, p, q).minns?.illa ?? 0;
+    const omMig = (p: Person, av: Person, mot: Person) => SIM.intryckOm(p, av.id, 'skvaller')?.bev?.some(v => v.mot === mot.id);
+    // p pratar med q tills klar(), i vanliga samtal
+    const prata = (x: By, p: Person, q: Person, klar: () => unknown) => { let n = 0; while (!klar() && n < 200) { x.s.now += 10 * SIM.MIN; SIM.converse(x.s, p, [q]); n++; } return n; };
+    // Ask har sett Björn vara elak mot någon, och säger det till Disa; bara i den ena byn berättar Disa det vidare för Björn
+    const talaIlla = (x: By) => { SIM.handelse(x.s, x.b, 'elak', x.e, undefined, x.a); prata(x, x.a, x.d, () => omMig(x.d, x.a, x.b)); };
+    const fatVeta = (x: By) => prata(x, x.d, x.b, () => omMig(x.b, x.a, x.b));
+    // paret osams på -60, glada och utan gräl på tre timmar: hur många av samtalen som blir en försoning. Allt utom det relationen
+    // minns är lika i alla byar, och slumpen också
+    const forsonas = (x: By, N = 300) => {
+      const { s, a, b } = x, r = SIM.getRel(s, a, b); let n = 0;
+      a.rngs = { samtal: 7919 };
+      for (let i = 0; i < N; i++) {
+        Object.assign(r, { chem: 0, op: -60, rom: 0, gralT: s.now - 3 * SIM.HOUR });
+        for (const p of [a, b]) { p.hunger = p.warm = p.health = p.rest = p.social = 1; p.intryck = undefined; p.thoughts = [{ text: 'Gott humör', v: 0.3, until: s.now + SIM.DAY }]; }
+        a.rngs = { samtal: i * 7919 };
+        const ev: SIM.TalkEvent[] = []; SIM.converse(s, a, [b], ev); if (ev[0]?.kind === 'försoning') n++;
+      }
+      return n;
+    };
+    const fron = [1, 2, 3], sum = (v: number[]) => v.reduce((x, y) => x + y, 0);
+    const tyst = fron.map(by), ovetande = fron.map(by), vetande = fron.map(by);
+    ovetande.forEach(talaIlla); vetande.forEach(x => { talaIlla(x); fatVeta(x); });
+    const sagt = [...ovetande, ...vetande].every(x => omMig(x.d, x.a, x.b)), hort = vetande.every(x => omMig(x.b, x.a, x.b));
+    const minns = [tyst, ovetande, vetande].map(v => v.map(x => illa(x)));
+    // samma prat en gång till: av Disa, av Edvin som hört det av henne, och efter en sparning
+    const v = vetande[0], fore = illa(v), bevD = SIM.intryckOm(v.d, v.a.id, 'skvaller')!;
+    const igen = (x: By, p: Person) => SIM.beratta(x.s, p, x.b, SIM.intryckOm(p, x.a.id, 'skvaller')!, SIM.getRel(x.s, p, x.b));
+    igen(v, v.d); SIM.beratta(v.s, v.d, v.e, bevD, SIM.getRel(v.s, v.d, v.e)); igen(v, v.e);
+    v.b.intryck = undefined; igen(v, v.e); // också när Björn hunnit glömma
+    const sparad = SIM.cloneState(v.s), hitta = (p: Person) => sparad.people.find(q => q.id === p.id)!, l: By = { s: sparad, a: hitta(v.a), b: hitta(v.b), d: hitta(v.d), e: hitta(v.e) };
+    igen(l, l.d);
+    const efter = [illa(v), illa(l)];
+    // Björn har själv hört Ask skvallra om en annan: han får ändå veta vad Ask sagt om honom
+    const eget = by(4); talaIlla(eget); SIM.beratta(eget.s, eget.a, eget.b, { om: eget.e.id, namn: eget.e.name, k: 'elak', v: 0.25, c: 1, t: eget.s.now }, SIM.getRel(eget.s, eget.a, eget.b)); igen(eget, eget.d);
+    // ett nytt prat om honom räknas för sig
+    const nytt = by(5); talaIlla(nytt); igen(nytt, nytt.d); nytt.s.now += SIM.HOUR; SIM.beratta(nytt.s, nytt.a, nytt.d, SIM.intryckOm(nytt.a, nytt.b.id, 'elak')!, SIM.getRel(nytt.s, nytt.a, nytt.d)); igen(nytt, nytt.d);
+    // Ask hittar på att Edvin gjort Björn något, och säger det till Disa och sedan till Björn själv, två gånger
+    const lj = by(6), logn: SIM.Intryck = { om: lj.e.id, namn: lj.e.name, k: 'valdsam', v: 0.3, c: 1, t: lj.s.now, bev: [{ h: 'sla', t: lj.s.now, mot: lj.b.id, motNamn: lj.b.name, falsk: true }] };
+    SIM.beratta(lj.s, lj.a, lj.d, logn, SIM.getRel(lj.s, lj.a, lj.d)); const lognFore = illa(lj);
+    for (let i = 0; i < 2; i++) SIM.beratta(lj.s, lj.a, lj.b, logn, SIM.getRel(lj.s, lj.a, lj.b));
+    // ett nytt id för den ena vänder på vem som sagt vad
+    const rel = SIM.getRel(v.s, v.a, v.b), bytt = SIM.relKopia(rel, true).minns!.fortal!;
+    const n = [tyst, ovetande, vetande].map(x => x.map(y => forsonas(y))), [nt, no, nv] = n.map(sum);
+    return [
+      [`Disa har hört Ask tala illa om Björn i sex byar, och i tre har hon berättat det för honom`, sagt && hort],
+      [`relationen minns inget ont utan prat (${minns[0]}) eller när Björn inte vet (${minns[1]}), men när han vet (${minns[2]})`, [...minns[0], ...minns[1]].every(x => x === 0) && minns[2].every(x => x >= 1)],
+      [`av 900 samtal mellan de osams blir ${nv} en försoning när Björn fått höra det, mot ${nt} annars`, nv < nt && nv > 0],
+      [`och ${no} när han inte fått veta det, lika ofta som annars`, no === nt],
+      [`samma prat räknas en gång: ${fore} före, ${efter[0]} när fler berättat det, ${efter[1]} efter en sparning`, efter.every(x => x === fore)],
+      [`den som redan hört Ask skvallra om en annan får ändå veta vad han sagt om honom själv (${illa(eget)})`, illa(eget) === 1],
+      [`ett nytt prat räknas för sig (${illa(nytt)})`, illa(nytt) === 2],
+      [`en lögn räknas när den når den den handlar om (${lognFore} före, ${illa(lj)} efter), och en gång`, lognFore === 0 && illa(lj) === 1],
+      [`pratet står på den som sagt det, också när id:t byts`, rel.minns!.fortal![0].length === fore && !rel.minns!.fortal![1].length && !bytt[0].length && bytt[1].length === fore],
+    ];
+  },
+};
+
 SCENARIER.vinterpals = {
   text: 'Vit vinterpäls (steg 10.7.22): en hare som slaktas under istiden ger ett vitt harskinn i stället för ett vanligt. Det syr kläder som är lite varmare, så kylan väljer det. I snön syns den som har vit rock och mössa mindre för bytet på jakten och för vargarna; på bar mark ingen skillnad',
   kor: () => {
