@@ -7017,7 +7017,7 @@ SCENARIER.dorrvag = {
       const ids = [...f.folk]; s.gastTing = (s.gastTing ?? []).filter(t => !ids.includes(t.agare)); if (yxa) s.gastTing.push({ id: -99901, k: 'yxa', c: 1, agare: ids[0]! });
       const inne = (p: { x: number; y: number }) => { const i = Math.floor(p.y) * SIM.W + Math.floor(p.x), b = SIM.bitAt(s, p.x, p.y); return !!b && b.hus === h.id && i >= 0; };
       const stangd = () => [syd, nord].filter(b => SIM.dorrDef(b.dorr)?.stanger).length;
-      let genom = 0, uteT: number | undefined, huggT: number | undefined, sonderT: number | undefined, inneT: number | undefined, langst = 0, larm = 0, gick = 0, hoggs = 0, plundrar = 0, overraskad: boolean | undefined;
+      let genom = 0, uteT: number | undefined, huggT: number | undefined, sonderT: number | undefined, inneT: number | undefined, langst = 0, larm = 0, gick = 0, hoggs = 0, plundrar = 0, annat = 0, overraskad: boolean | undefined;
       const t0 = s.now, sek = () => Math.round((s.now - t0) / SIM.SEC);
       for (let i = 0; i < 3600 && s.rovare && !f.klar; i++) {
         sover(); const fore = stangd(); SIM.step(s, Math.min(1, SIM.nastaSteg(s)));
@@ -7030,14 +7030,14 @@ SCENARIER.dorrvag = {
         const d = f.dorrar?.[0]; if (d) { huggT ??= sek(); const b = SIM.bitById(s, d.bit)!; if (rs.some(r => r.gast!.gor === 'hugg' && d.t === s.now)) langst = Math.max(langst, Math.min(...rs.map(r => Math.hypot(r.x - b.x - 0.5, r.y - b.y - 0.5)))); }
         // medan alla hugger plundrar flocken: läget och handlingen, som när de tar något
         if (rs.length && rs.every(r => r.gast!.gor === 'hugg')) {
-          hoggs++; if (f.gor === 'rotar' && rs.every(r => r.task?.act === 'plundra')) plundrar++;
+          hoggs++; if (f.gor === 'rotar') plundrar++; if (hoggs > 30 && rs.some(r => r.task?.act !== 'plundra')) annat++; // handlingen sätts i takten gästerna, var 30:e sekund
           // den som hugger är mitt i något annat: anfalls hen nu är hen överraskad (i en kopia av byn, så att hugget går vidare här)
           if (hoggs === 20) { const s2 = structuredClone(s), r2 = SIM.rovarna(s2, s2.rovare!), v2 = SIM.byId(s2, folk[0]!.id)!; overraskad = !!SIM.kartStridBorja(s2, 'skada', [[v2], r2], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id }).st.kampar.find(k => k.pid === r2[0]!.id)!.overraskad; }
         }
         if (fore === 2 && stangd() < 2 && SIM.dorrDef(dorr)?.stanger) sonderT ??= sek();
         larm = Math.max(larm, folk.filter(p => p.larm?.rovare?.om?.includes(f.id)).length);
       }
-      return { hoggs, plundrar, overraskad, genom, uteT, huggT, sonderT, inneT, langst, larm, gick, sydHel: !!syd.dorr, nordHel: !!nord.dorr, hugg: (s.stat?.dorr_hugg ?? 0) + (s.stat?.dorr_bommad ?? 0), sonder: s.stat?.dorr_sonder ?? 0, tog: f.tagit ?? {} };
+      return { hoggs, plundrar, annat, overraskad, genom, uteT, huggT, sonderT, inneT, langst, larm, gick, sydHel: !!syd.dorr, nordHel: !!nord.dorr, hugg: (s.stat?.dorr_hugg ?? 0) + (s.stat?.dorr_bommad ?? 0), sonder: s.stat?.dorr_sonder ?? 0, tog: f.tagit ?? {} };
     };
     const tra = prov('tradorr', false), yxa = prov('tradorr', true), skinn = prov('skinndorr', false), fyra = prov('tradorr', false, 4), klabbe = prov('tradorr', false, 1, 'ved', 1), min = (r: typeof tra) => ((r.sonderT ?? NaN) - (r.huggT ?? NaN)) / 60;
     return [
@@ -7045,7 +7045,7 @@ SCENARIER.dorrvag = {
       [`flintan ute tas efter ${tra.uteT} s, innan dörren huggs (${tra.huggT} s), och det bakom dörren när den är sönder (${tra.sonderT} och ${tra.inneT} s)`, tra.uteT! < tra.huggT! && tra.huggT! < tra.sonderT! && tra.sonderT! <= tra.inneT!],
       [`hen hugger den närmaste dörren, den mot söder, och bara den (${tra.sonder} sönder)`, !tra.sydHel && tra.nordHel && tra.sonder === 1],
       [`och står intill dörren medan hen hugger (högst ${tra.langst.toFixed(1)} rutor från den)`, tra.langst > 0 && tra.langst <= 1.8],
-      [`medan de hugger plundrar flocken, som när de tar något (${tra.plundrar} av ${tra.hoggs} slag för en, ${fyra.plundrar} av ${fyra.hoggs} för fyra)`, [tra, fyra].every(r => r.hoggs > 60 && r.plundrar >= r.hoggs - 1)],
+      [`medan de hugger plundrar flocken, som när de tar något (${tra.plundrar} av ${tra.hoggs} slag för en, ${fyra.plundrar} av ${fyra.hoggs} för fyra; ${tra.annat + fyra.annat} slag med en annan handling)`, [tra, fyra].every(r => r.hoggs > 60 && r.plundrar === r.hoggs && r.annat === 0)],
       ['den som står och hugger kan överraskas av en försvarare', tra.overraskad === true],
       [`hugget tar ${min(tra).toFixed(1)} minuter utan yxa och ${min(yxa).toFixed(1)} med`, Math.abs(min(tra) - SIM.RADER.dorrMin) < 0.2 && Math.abs(min(yxa) - SIM.RADER.dorrYxa) < 0.2],
       [`byn larmas om gänget (${tra.larm} fick larmet)`, tra.larm > 0],
