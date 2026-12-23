@@ -109,6 +109,11 @@ export function bildSteg(forraBild: Map<number, BildSteg>, id: number, x: number
   return v;
 }
 
+// vaggan som den som sover på (x, y) ligger i (steg 12.4.5): vaggans bild har barnet i sig, och är den tom ritas den utan (vagga_tom)
+export function iVaggan(s: State, x: number, y: number, sover: boolean): Station | undefined {
+  const b = sover ? stationAt(s, x, y) : undefined;
+  return b && isKlar(b) && stationDef(b.k)?.vagga ? b : undefined;
+}
 // sängen (steg 6.8.5 och 12.1.14): den som sover i en färdig säng ligger längs den mitt i bädden, med huvudet i huvudänden
 // (vänster i den liggande bädden, uppåt i den stående) och ansiktet uppåt, vilken väg hen än kom ifrån. Har bädden ett
 // tillbehör (fällen) ligger den över kroppen så att bara huvudet syns; utan den syns hela kroppen

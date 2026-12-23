@@ -11793,16 +11793,9 @@ type Ritning = { namn: string; w: number; h: number; px: string[]; scen?: true }
 type Vald = { id: string; val: number; spel?: Record<string, string | number | true | [number, string]>; ej?: string[]; del?: true; bars?: string | string[]; utan?: string; vantar?: string; versioner: Record<string, Ritning[]>; buret: Ritning[] };
 type Valda = { rader: Vald[]; svar: string[]; delar: Record<string, Ritning[]>; okanda: string[] };
 // De valda bilderna som ännu saknas i spelet, kort:bild. Listan får bara bli kortare (högst VALDA_MEST): testet är rött när en bild på listan har kommit
-// in i spelet och står kvar, och när en bild som inte står här saknas. De som är kvar är större än rutan och väntar på en ny ritning som Björn säger ja till, som bilderna i bildstil/hogbilder.json
-const VALDA_SAKNAS = [
-  // steg 16.3.411: större än rutan (39 × 15, 25 × 11 och 18 × 17 punkter), så en hög av dem ryms inte. Listorna visar dem i rutans storlek (lin_hel,
-  // salva_hel och horn_hel) tills de ritats om, som bilderna i bildstil/hogbilder.json
-  'f7_lin:lin f7_salva:salva f8_horn:horn',
-  // steg 16.3.412: på samma sätt större än rutan (kornets tre och sex kärvar 20 × 19 och 30 × 24, surfisken 21 × 14, svampen 20 × 12, äpplet 18 × 18
-  // och röllekan 15 × 21 punkter). Listorna och högen visar surfisken och det torkade i rutans storlek (surfisk_hel, torrsvamp_hel …)
-  'f9_korn_stack:korn_nagra f9_korn_stack:korn_manga f13_surfisk:surfisk f13_torrsvamp:torrsvamp f13_torrappel:torrappel f13_torrrolleka:torrrolleka',
-].join(' ').split(' ').filter(Boolean);
-const VALDA_MEST = 9; // så lång är listan efter steg 16.3.414 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
+// in i spelet och står kvar, och när en bild som inte står här saknas.
+const VALDA_SAKNAS: string[] = [];
+const VALDA_MEST = 0; // alla är inne sedan steg 16.3.438 (136 saknades när testet skrevs); höjs aldrig
 
 // bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
 function trimmad(w: number, px: string[]) {
@@ -13992,6 +13985,85 @@ SCENARIER.framlingprat = {
     const kod = readFileSync(new URL('../../sim/gastvardag.ts', import.meta.url), 'utf8'), fn = kod.slice(kod.indexOf('export function gastMote'), kod.indexOf('// det gästen har kvar att byta'));
     ut.push(['mötet nämner ingen sort vid namn', !!fn && !Object.keys(SIM.GASTSORTER).some(x => fn.includes(`'${x}'`))]);
     return ut;
+  },
+};
+
+SCENARIER.stenhuggarstor = {
+  text: 'Steg 16.3.467: stenhuggarplatsen är 4 × 3 rutor. En by bygger den och hugger sten vid den, och en stenhuggarplats i en sparad by (3 × 2) växer där den står när det finns plats och flyttas annars som det som står i vägen, utan att den står på något annat eller att något den har i sig försvinner',
+  kor: () => {
+    const K = 'stenhuggarplats', rutor = (t: SIM.Station) => { const { w, h } = SIM.storlekAv(t); return Array.from({ length: w * h }, (_, i) => ({ x: t.x + i % w, y: t.y + Math.floor(i / w) })); };
+    // rutorna under stationen där något annat står eller ligger
+    const under = (s: SIM.State, t: SIM.Station) => rutor(t).filter(q => SIM.stationerOf(s).some(o => o !== t && rutor(o).some(r => r.x === q.x && r.y === q.y))
+      || !!SIM.bitAt(s, q.x, q.y) || SIM.zonesOf(s).some(z => SIM.inZone(z, q.x, q.y)) || (s.stackar ?? []).some(a => a.x === q.x && a.y === q.y)
+      || (s.stockar ?? []).some(a => Math.floor(a.x) === q.x && Math.floor(a.y) === q.y) || SIM.tingOf(s).some(a => a.vid !== t.id && a.x === q.x && a.y === q.y)
+      || (s.eldar ?? []).some(f => f.at?.x === q.x && f.at.y === q.y)).length;
+    const matt = (t?: SIM.Station) => { if (!t) return '-'; const { w, h } = SIM.storlekAv(t); return `${w} × ${h}`; };
+    // byn själv: folket kan tekniken och har sten och virke, och väljer själva att bygga den och hugga
+    const egen = utanHandelser(() => {
+      const s = testBy(3); klockan(s); medHus(s);
+      for (const p of living(s)) (p.tek ??= {})[K] = 1;
+      setFood(s, 60); SIM.setAmount(s, 'sten', 40); SIM.setAmount(s, 'virke', 20);
+      const har = () => SIM.stationerOf(s).find(t => t.k === K && SIM.isKlar(t));
+      let hogg = 0, vid = 0, un = 0;
+      korTills(s, () => hogg > 0 && SIM.amountOf(s, 'huggen_sten') > 0, 4 * 24 * 3600, () => {
+        const t = har(); if (!t) return;
+        un = Math.max(un, under(s, t));
+        for (const p of living(s)) if (p.task?.act === 'hugga_sten' && p.task.phase === 'do') { hogg++; const q = SIM.vidStation(t); if (Math.floor(p.y) === t.y + 3 && Math.abs(p.x - q.x) <= 2) vid++; }
+      });
+      return { s, t: har(), hogg, vid, un, n: SIM.amountOf(s, 'huggen_sten') };
+    });
+    // en sparad by från före steget (sparversion 84) med en stenhuggarplats på 3 × 2, kniven som ligger i den och trångt = något på båda sidor
+    const sparad = (rot: 0 | 1, trangt: boolean) => {
+      const s = testBy(3); klockan(s); medHus(s);
+      const t = medBank(s, K), n = SIM.storlek(K, rot);
+      if (!iRingFri(s, t, rot)) return undefined;
+      // den gamla stod i den stora platsens nedre vänstra hörn
+      const g = rot ? { w: 2, h: 3 } : { w: 3, h: 2 };
+      t.y += n.h - g.h; if (rot) t.rot = 1; else delete t.rot;
+      SIM.touch(s);
+      const stt = (x: number, y: number) => { (s.stationer ??= []).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'kubbe', x, y, kvar: 0 }); };
+      if (trangt) { stt(t.x - 1, t.y); stt(t.x + g.w, t.y); }
+      const kniv = SIM.newTing(s, 'flintkniv', 1, SIM.BYN); kniv.vid = t.id; kniv.x = t.x; kniv.y = t.y;
+      s.v = 84;
+      const b = SIM.migrate(JSON.parse(JSON.stringify(s))), u = b.stationer!.find(q => q.id === t.id)!;
+      return { b, u, gamla: Array.from({ length: g.w * g.h }, (_, i) => ({ x: t.x + i % g.w, y: t.y + Math.floor(i / g.w) })), kniv: () => SIM.tingOf(b).some(q => q.id === kniv.id) };
+    };
+    // stationen ställs där den får stå i sin nya storlek åt det hållet, så att platsen runt den gamla är fri
+    const iRingFri = (s: SIM.State, t: SIM.Station, rot: 0 | 1) => {
+      const m = SIM.bynsMitt(s), n = SIM.storlek(K, rot);
+      s.stationer = s.stationer!.filter(q => q !== t); SIM.touch(s);
+      const fri = (x: number, y: number) => { for (let j = -2; j < n.h + 2; j++) for (let i = -2; i < n.w + 2; i++) if (!SIM.ledig(s, x + i, y + j) || !!SIM.bitAt(s, x + i, y + j)) return false; return true; };
+      for (let r = 3; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && fri(m.x + dx, m.y + dy)) { t.x = m.x + dx; t.y = m.y + dy; s.stationer!.push(t); SIM.touch(s); return true; }
+      return false;
+    };
+    const taker = (r: NonNullable<ReturnType<typeof sparad>>) => r.gamla.every(q => rutor(r.u).some(o => o.x === q.x && o.y === q.y));
+    const fria = ([0, 1] as const).map(rot => sparad(rot, false)), vaxt = fria.map((r, i) => !!r && matt(r.u) === (i ? '3 × 4' : '4 × 3') && !r.u.matt && taker(r) && under(r.b, r.u) === 0 && r.kniv() && !!SIM.stationFor(r.b, 'hugga_sten'));
+    // trångt: den står kvar på sina gamla rutor tills någon bär undan den (här orkar de bära den) eller plockar isär den
+    const flytt = (latt: boolean) => {
+      const r = sparad(0, true); if (!r) return undefined;
+      const { b, u } = r, fore = { matt: matt(u), under: under(b, u), kan: !!SIM.stationFor(b, 'hugga_sten') }, d = SIM.STATIONER[K] as { vikt?: number }, vikt = d.vikt, sten = SIM.amountOf(b, 'sten');
+      if (latt) d.vikt = 5; // som en möbel någon orkar bära
+      try {
+        for (const p of living(b)) p.task = undefined;
+        for (const p of living(b)) if (rutor(u).some(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y))) p.y = u.y + 4;
+        SIM.stepStationer(b);
+        const skal = u.flytt?.skal ?? u.isar, bars = !!u.flytt;
+        flyttaKlart(b, 1);
+        const kvar = SIM.stationerOf(b).find(q => q.id === u.id);
+        return { fore, skal, bars, efter: matt(kvar), un: kvar ? under(b, kvar) : 0, kvar: !!kvar, kniv: r.kniv(), sten: SIM.amountOf(b, 'sten') - sten, kan: !!SIM.stationFor(b, 'hugga_sten') };
+      } finally { d.vikt = vikt; }
+    };
+    const bar = flytt(true), isar = flytt(false);
+    const bild = [KARTBILDER[K]!, { w: PIX[`kb_${K}_v`]![0]!.length, h: PIX[`kb_${K}_v`]!.length }].map((b, i) => { const n = SIM.storlek(K, i); return b.w <= n.w * 16 && b.h <= n.h * 16; });
+    return [
+      [`byn bygger en stenhuggarplats på 12 rutor (${matt(egen.t)}), och den står inte på något annat (${egen.un} rutor)`, !!egen.t && rutor(egen.t).length === 12 && !egen.t.rot === (matt(egen.t) === '4 × 3') && egen.un === 0],
+      [`sten huggs framför den (${egen.vid} av ${egen.hogg} slag framför), och byn har ${egen.n} huggna stenar`, egen.hogg > 0 && egen.vid === egen.hogg && egen.n > 0],
+      [`bilderna ryms på rutorna, liggande och stående (${bild.join(', ')})`, bild.every(Boolean)],
+      [`en gammal med plats runt sig växer där den står (${fria.map(r => matt(r?.u)).join(' och ')}), över sina gamla rutor och inget annat, med kniven kvar`, vaxt.every(Boolean)],
+      [`en gammal utan plats står kvar på sina rutor (${bar?.fore.matt}, ${bar?.fore.under} rutor på något annat) och går att hugga vid tills den flyttas`, bar?.fore.matt === '3 × 2' && bar.fore.under === 0 && bar.fore.kan],
+      [`den får målet ${bar?.skal} och bärs till en plats där den är ${bar?.efter}, inte på något annat (${bar?.un}), med kniven kvar`, !!bar && bar.skal === 'vagen' && bar.bars && ['4 × 3', '3 × 4'].includes(bar.efter) && bar.un === 0 && bar.kniv && bar.kan],
+      [`orkar ingen bära den plockas den isär (${isar?.skal}), stenen kommer tillbaka (${isar?.sten}) och kniven finns kvar`, !!isar && isar.skal === 'vagen' && !isar.bars && !isar.kvar && isar.sten > 0 && isar.kniv],
+    ];
   },
 };
 

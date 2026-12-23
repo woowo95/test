@@ -27,8 +27,8 @@ export function symbolOver(id: number): { x: number; y: number } | undefined {
   const f = figurer.get(id);
   return f && { x: f.x, y: f.topp - SYMBOL_LUFT };
 }
-// det symbolen täcker när den står på platsen (utan guppet)
-export const symbolRuta = (k: Symbol, o: { x: number; y: number }): Ruta => ({ x: o.x - SYMBOLER[k].w / 2, y: o.y - SYMBOLER[k].h, w: SYMBOLER[k].w, h: SYMBOLER[k].h });
+// det symbolen täcker när den står på platsen (utan guppet). m: symbolens egen storlek, när den är större än radens (vakten, markRuta i ui/manniskor.ts)
+export const symbolRuta = (k: Symbol, o: { x: number; y: number }, m: { w: number; h: number } = SYMBOLER[k]): Ruta => ({ x: o.x - m.w / 2, y: o.y - m.h, w: m.w, h: m.h });
 
 // den stående figuren: måttet r efter åldern (fötterna står 0,9 r under punkten där personen är), och översta punkten för en
 // figur som är h punkter hög

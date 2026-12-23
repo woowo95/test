@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
-import { delarAv, delarIRad, rivStation, stationAt, stationDef } from './stationer';
+import { delarAv, delarIRad, rivStation, stationAt, stationDef, vaxStationer } from './stationer';
 import { nyaGrannbyar } from './grannbyar';
 import { gastBar, gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
 import { gastNyckel } from './gastliv';
@@ -423,6 +423,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [90, 'buskarna röjs (steg 16.3.202): de som stod kvar under stationerna och lägereldarna i en äldre by är borta', s => utanBuskar(s)],
   [91, 'jaktens kast avgörs på kartan (steg 16.3.401): ett försök som pågick börjar om', s => { for (const p of s.people) if (p.task) delete (p.task as { jf?: unknown }).jf; }],
   [92, 'björnjakten har sin egen rad i TAKTER (steg 16.3.385): timmen då byn senast tog beslutet (bjornJakt.timme) tas bort', s => { delete (s.bjornJakt as { timme?: number } | undefined)?.timme; }],
+  [93, 'stenhuggarplatsen är 4 × 3 rutor (steg 16.3.467): en i en sparad by (3 × 2) växer där den står om det finns plats, och flyttas annars som det som står i vägen', s => {
+    vaxStationer(s, 'stenhuggarplats', { w: 3, h: 2 });
+  }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

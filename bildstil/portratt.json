@@ -356,6 +356,7 @@
     {"id": "plagg-sjal", "sort": "klader", "namn": "Sjal av ylle", "plagg": "sjal", "bara": "ylle", "material": "ylle", "ramp": "jord", "fast": "bal", "ritad": 1},
     {"id": "plagg-barsele", "sort": "klader", "namn": "Bärsele", "plagg": "barsele", "material": "läder", "ramp": "jord", "fast": "bal", "ritad": 1},
     {"id": "plagg-axelrem", "sort": "klader", "namn": "Axelrem", "plagg": "axelrem", "material": "harskinn", "fast": "bal", "kontur": "utanfor", "overArmen": true, "bar": "axel", "ritad": 1},
+    {"id": "plagg-hatt", "sort": "klader", "namn": "Halmhatt", "plagg": "hatt", "material": "halm", "fast": "huvud", "maskar": ["skalle", "lugg"], "ritad": 1},
     {"id": "plagg-jarnhjalm", "sort": "klader", "namn": "Järnhjälm", "plagg": "jarnhjalm", "material": "järn", "fast": "huvud", "maskar": ["skalle", "lugg"], "ritad": 1},
     {"id": "plagg-slunga", "sort": "klader", "namn": "Slunga", "sak": "slunga", "fast": "hand", "kontur": true, "ritad": 1},
     {"id": "plagg-horn", "sort": "klader", "namn": "Horn", "sak": "horn", "fast": "hoft", "kontur": true, "ritad": 1},

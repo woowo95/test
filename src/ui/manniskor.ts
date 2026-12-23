@@ -25,6 +25,7 @@ import { sinHash as hash } from './pixel';
 import { ejLig } from './hjalp';
 import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
+import { personFot } from './hogram';
 import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltIkon, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
 import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, uppgiftIkon } from './symbolplats';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex, figurTomt } from './folkbild';
@@ -36,7 +37,7 @@ import { fotSkugga, skuggFolk, skuggLangd } from './skugga';
 import { jaktMark } from './jakt';
 import { kartKampe, slagAv } from './stridbild';
 import { slag } from './animation';
-import { type BildSteg, type FigurLage, bildSteg, figurLage, garNu } from './stalle';
+import { type BildSteg, type FigurLage, bildSteg, figurLage, garNu, iVaggan } from './stalle';
 import { hasIcon, iconCanvas, kartbild, ljusSymbol } from '../ikoner';
 
 // människorna på kartan: kroppen, det de bär, pratbubblor, symbolen för vad de gör och namnet
@@ -247,11 +248,13 @@ function markOf(p: Person, t = uppgiftVid(p)): string | undefined {
 }
 // aktivitetens symbol över huvudet, byborna och gästerna
 function ritaMark(id: number, m: string | undefined, bob: number) {
-  const q = m ? stallSymbol(id, 'arbete') : undefined;
+  const q = m ? stallSymbol(id, 'arbete', markRuta(m)) : undefined;
   if (!m || !q) return;
   bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(q.x, q.y + bob, q.w, q.h, 3).endFill();
-  markIcons.add(m, q.x + 1, q.y + 1 + bob, 8 / iconCanvas(m).width);
+  markIcons.add(m, q.x + 1, q.y + 1 + bob, 1);
 }
+// den mörka rutan runt symbolen, en punkt åt varje håll. Symbolen ritas i sin egen storlek: de flesta är 8 punkter, vakten är 12
+function markRuta(m: string): { w: number; h: number } { const c = iconCanvas(m); return { w: c.width + 2, h: c.height + 2 }; }
 // pratbubblan (steg 3.10.3): samma ruta som arbetssymbolerna, med pratbubblan i pixlar eller ämnets symbol (ikon, steg 3.9.5).
 // Kanten följer samtalet och relationen: rött gräl, rosa flirt eller kärlek, guld berättelse, grönt vänner, mörkrött ovänner
 const PRAT_FARG = fargTal(farg('ben', 3)), PRAT_KANT = fargTal(farg('kol', 2)); // pratbubblans ljusa botten och mörka kant
@@ -259,10 +262,10 @@ const PRAT_FARG = fargTal(farg('ben', 3)), PRAT_KANT = fargTal(farg('kol', 2)); 
 const symbolRutor: Ruta[] = [];
 const symbolTopp = new Map<number, number>(); // överkanten av symbolen över var och en i bildrutan: det stora namnet står ovanför den
 // ställ symbolen k över personens huvud (symbolOver i ui/symbolplats.ts); undefined om hen inte har någon figur i bilden
-function stallSymbol(id: number, k: Symbol): Ruta | undefined {
+function stallSymbol(id: number, k: Symbol, stl?: { w: number; h: number }): Ruta | undefined {
   const o = symbolOver(id);
   if (!o) return undefined;
-  const q = symbolRuta(k, o);
+  const q = symbolRuta(k, o, stl);
   symbolRutor.push({ x: q.x, y: q.y - 1, w: q.w, h: q.h + 1 }); // så att guppet ryms
   symbolTopp.set(id, q.y);
   return q;
@@ -378,7 +381,7 @@ function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
     else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), staTopp(y, 5, h));
     const hand = ab && figurHand(sp.texture);
     if (strid && ab && hand) ritaArbete(peopleG, strid, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
-    sp.zIndex = y + 5 * 0.9;
+    sp.zIndex = personFot(y / TS, 5);
     const ram = ramAv(sp);
     stallFigur(g.id, iS ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture)));
     if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
@@ -453,12 +456,12 @@ export function drawPeople(t: number) {
     else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), staTopp(y, r, h));
     const hand = ab && figurHand(sp.texture);
     if (arb && ab && hand) ritaArbete(peopleG, arb, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
-    sp.zIndex = y + r * 0.9 + (kk?.buren ? 1 : 0); // fötterna (ordningen söderut, steg 5.1.4.5); den som bärs framför bäraren
+    sp.zIndex = personFot(y / TS, r) + (kk?.buren ? 1 : 0); // fötterna (ordningen söderut, steg 5.1.4.5); den som bärs framför bäraren
     const ram = ramAv(sp);
     stallFigur(p.id, iS ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture))); // i den stående sängen ligger bildens överkant åt sidan
     figurFot.set(p.id, { x: ram.x, y: iS ? ram.botten : Math.round(sp.zIndex) });
     if (!liggBild) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
-    sp.visible = true; sedd.add(p.id);
+    sp.visible = !(liten && iVaggan(s, q.x, q.y, sleeping)); sedd.add(p.id); // barnet i vaggan är med i vaggans bild
     // den som brinner (steg 6.4.16): Björns val i bildstilen (f6_brinner, den vänstra figuren, steg 8.10.1): sex lågor på
     // axlarna, armarna och i håret som fladdrar var och en i sin takt (fyra bilder): varje låga växer och krymper, toppen
     // slår åt sidan och ibland slits en lös flamma av

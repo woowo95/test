@@ -1,24 +1,26 @@
 {
-"id": "byggsten",
-"ritad": 1,
-"av": "Claude, ur Björns val i bildstilen (steg 11.14.1)",
-"w": 18,
-"h": 14,
-"rader": [
-".oooooooooooooooo.",
-"olllllKllKllllKllo",
-"ollllKlllllllllllo",
-"ollKlllllKKllllllo",
-"olKKlllKlKlllllllo",
-"oKKKllKlKllllllllo",
-"ollKlllllllKKllllo",
-"ollKlllllllKllllKo",
-"oKKKKKKkKKKKKKKKKo",
-"oKKkKkKKKKKKKKKkKo",
-"oKKKKKKKKKkKkKKKKo",
-"oKKKKkKKKKkKKKKkKo",
-"okKKKKKKKKKkkkKKKo",
-".oooooooooooooooo."
-],
-"pal": {"o":"#24201d","l":"#61767a","K":"#3e5156","k":"#233035"}
+ "id": "byggsten",
+ "ritad": 2,
+ "av": "Claude, ur Björns val i bildstilen (steg 11.14.1)",
+ "w": 14,
+ "h": 11,
+ "rader": [
+  ".oooooooooooo.",
+  "ollllKllllKllo",
+  "ollKlllllllllo",
+  "oKKllllKKllllo",
+  "ollllKKlllllKo",
+  "ollKllllllKllo",
+  "oKKKKKKKKKKKKo",
+  "oKKkKKKKkKKKKo",
+  "oKKKKKkKKKKkKo",
+  "okKKKKKKKkkKKo",
+  ".oooooooooooo."
+ ],
+ "pal": {
+  "o": "#24201d",
+  "l": "#61767a",
+  "K": "#3e5156",
+  "k": "#233035"
+ }
 }
