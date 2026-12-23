@@ -2,7 +2,7 @@
 // Byn byggs med de fasta personerna först: de huvudbyn känner (personerna i förbindelsen, r.syn: hövdingen, handlarna och de
 // som kommit därifrån) och radens fasta personer (r.fasta: ledaren och de sällskapet mött). Den som har hela sin person sparad
 // (kropp, gast.ts) kommer som den är; de andra byggs med sitt namn, kön och födelsedag, och ledaren med egenskaperna ur sin
-// nyckel (fastEgenskaper). Den som är död är inte där. När bybor från huvudbyn kommer på
+// nyckel (fastEgenskaper). Den som är död eller gäst i huvudbyn är inte där. När bybor från huvudbyn kommer på
 // besök har de sina relationer med de fasta (KlanPerson.rels, gast.ts), och när de går hem följer det som hänt med tillbaka
 import { dodI, gastHos, skrivDod, type KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
@@ -38,9 +38,10 @@ export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; 
 }
 // byggaren: de fasta först, så att folket fylls på runt dem (byggFolk i vackt.ts), och radens ledare allra först bland dem:
 // är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362)
-export function byggFasta(b: State, r: VarldRad) {
+// Den som är gäst i huvudbyn just nu är där och inte här (gastHos), men är kvar bland de fasta
+export function byggFasta(s: State, b: State, r: VarldRad) {
   const f0 = eldPlats(b), led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
-  for (const q of fastaI(r, b.now).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
+  for (const q of fastaI(r, b.now).filter(q => !(r.syn && gastHos(s, r.syn, { namn: q.namn, sex: q.kon }))).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
     let p: Person;
     if (q.kp?.kropp) {
       p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: b.nextId++, x: f0.x, y: f0.y } as Person);
