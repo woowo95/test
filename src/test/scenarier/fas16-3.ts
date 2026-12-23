@@ -6714,3 +6714,51 @@ SCENARIER.serveringstyrka = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.236: kombinationerna av verksamheter står i ett register, och par som delar en rumstyp startas tillsammans
+SCENARIER.kombination = {
+  text: 'Steg 16.3.236: kombinationerna av verksamheter är rader i KOMBINATIONER. sortNamn ger Taverna ur registret, en by där både stall och djurhandel efterfrågas startar dem tillsammans när det ger mer än vart för sig, och en servering som tar upp dryck byter namn till taverna',
+  kor: () => {
+    const PAR = ['stall', 'djurhandel'], K = SIM.KOMBINATIONER;
+    // en by med ett nattlogi som drar gäster från vänliga grannbyar (en del av dem rider), och där byn själv har foder och fler får än den
+    // behåller. Byn har lärt sig att en affär inte lönar sig (foretagLart). ull: byborna behöver ull till sitt arbete och har ingen
+    const by = (ull: boolean, gaster: boolean) => {
+      const { s, p } = foretagBy(['nattlogi']), ledare = SIM.foretagare(s, SIM.BYN)!;
+      s.foretagLart = { affar: 0 };
+      for (const k of SIM.klanerOf(s)) k.inst = gaster ? 80 : -100;
+      for (const q of vuxna(s)) { q.tek = { ...q.tek, snickarbank: 1 }; q.bruk = undefined; }
+      for (const k of SIM.FOOD) if (SIM.MALTIDSNIVA[SIM.maltidsNiva(k)].humor > 0) SIM.setAmount(s, k, 0);
+      ledare.skill.skotsel = ledare.skill.handel = 18;
+      SIM.setAmount(s, 'ull', 0); SIM.put(s, 'torrgras', 50, {});
+      s.tamdjur = []; for (let i = 0; i < 6; i++) SIM.nyttTamdjur(s, 'far', p.x, p.y, undefined, s.now - 5 * SIM.DAY).hona = i % 2 === 0;
+      const recept0 = SIM.brukKrok.recept; if (ull) SIM.brukKrok.recept = (s2, q) => [{ ull: 2 }, ...recept0(s2, q)];
+      try {
+        const P = (v: string[]) => SIM.startPoang(s, SIM.BYN, v).poang, ut = { stall: P(['stall']), djur: P(['djurhandel']), par: P(PAR), kunder: PAR.map(v => SIM.efterfragan(s, v, SIM.BYN).kunder) };
+        const fore = s.foretag!.length; SIM.foretagDygn(s);
+        return { ...ut, ny: s.foretag!.slice(fore)[0] };
+      } finally { SIM.brukKrok.recept = recept0; }
+    };
+    const bada = by(true, true), baraStall = by(false, true), baraDjur = by(true, false);
+    const text = (b: ReturnType<typeof by>) => `stall ${b.stall.toFixed(2)}, djurhandel ${b.djur.toFixed(2)}, båda ${b.par.toFixed(2)}; startar ${b.ny ? `${b.ny.namn}: ${b.ny.verk.join('+')}` : 'inget'}`;
+    // namnet när en kombination blir hel, i vilken ordning delarna än kommer, och inte annars
+    const namn = (forst: string, ...sedan: string[]) => {
+      const { s, p, f } = foretagBy([forst]), X = f.namn.slice(0, -SIM.sortNamn([forst]).length), sort = () => f.namn.startsWith(X) ? f.namn.slice(X.length) : f.namn, ut = [sort()];
+      for (const v of sedan) { SIM.utoka(s, f, [v]); ut.push(sort()); }
+      return { ut, X, logg: s.log.some(l => l.text.includes(`och heter nu ${f.namn}.`)), agare: X.startsWith(p.name) };
+    };
+    const n1 = namn('servering', 'dryck', 'stall'), n2 = namn('dryck', 'servering'), n3 = namn('servering', 'stall');
+    // en rad till i registret räcker för ett nytt namn
+    const utanRad = SIM.sortNamn(PAR); K.prov = { namn: 'Prov', delar: PAR }; let medRad = ''; try { medRad = SIM.sortNamn([...PAR].reverse()); } finally { delete K.prov; }
+    const rum = SIM.delarRum().map(q => q.join('+'));
+    return [
+      [`servering och dryck är ${SIM.sortNamn(['servering', 'dryck'])} ur registret, och en av dem är ${SIM.sortNamn(['servering'])} och ${SIM.sortNamn(['dryck'])}`, SIM.sortNamn(['dryck', 'servering']) === K.taverna!.namn && K.taverna!.namn === 'Taverna' && SIM.sortNamn(['servering']) === 'Servering' && SIM.sortNamn(['dryck']) === 'Dryck'],
+      [`en ny rad i registret ger ett nytt namn (${utanRad} blir ${medRad})`, utanRad === 'Stall' && medRad === 'Prov'],
+      [`paren som prövas delar rum (${rum.join(', ')})`, rum.includes(PAR.join('+')) && rum.includes('servering+dryck') && !rum.some(q => q.includes('affar') || q.includes('nattlogi'))],
+      [`både stall och djurhandel efterfrågas (${bada.kunder.map(n => n.toFixed(2)).join(' och ')} kunder per dygn), och de startas tillsammans (${text(bada)})`, bada.kunder.every(n => n > 0) && bada.par > Math.max(bada.stall, bada.djur) && bada.ny?.verk.join() === PAR.join()],
+      [`utan någon som behöver djuren startas de inte tillsammans (${text(baraStall)})`, baraStall.kunder[0]! > 0 && baraStall.kunder[1] === 0 && !baraStall.ny?.verk.includes('djurhandel')],
+      [`utan gäster som rider startas djurhandeln för sig (${text(baraDjur)})`, baraDjur.kunder[0] === 0 && baraDjur.ny?.verk.join() === 'djurhandel'],
+      [`${n1.X}${n1.ut.join(' → ')}: namnet byts när drycken läggs till, står i loggen (${n1.logg}) och behålls sedan`, n1.agare && n1.ut.join() === 'servering,taverna,taverna' && n1.logg],
+      [`den andra vägen också (${n2.ut.join(' → ')}), men inte utan en kombination (${n3.ut.join(' → ')})`, n2.ut.join() === 'dryck,taverna' && n3.ut.join() === 'servering,servering' && !n3.logg],
+    ] as [string, boolean][];
+  },
+};

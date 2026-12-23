@@ -120,13 +120,23 @@ export const VERKSAMHETER: Record<string, Verksamhet> = {
     kunnande: (p, s, k) => s && k ? skick((p.skill.handel + (p.skill[fardighetFor(s, p, k)] ?? 0)) / 2) : skick(p.skill.handel),
   },
 };
-// företagets sorts namn efter verksamheterna: servering och dryck tillsammans är en taverna
 // ---------- huset rymmer verksamheterna (steg 15.1.15) ----------
 // stationerna verksamheterna verk behöver: disken och var och ens sak, en av varje sort
 export const foretagStationer = (verk: readonly string[]) => [...new Set(['disk', ...verk.flatMap(v => VERKSAMHETER[v]?.sak ? [VERKSAMHETER[v].sak!] : [])])];
 // golvrutorna de behöver: varje station och golvet framför den, och rutan innanför dörren
 export const foretagPlats = (verk: readonly string[]) => 1 + foretagStationer(verk).reduce((n, k) => { const { w, h } = storlek(k); return n + w * (h + 1); }, 0);
-export const sortNamn = (verk: string[]) => verk.includes('servering') && verk.includes('dryck') ? 'Taverna' : VERKSAMHETER[verk[0]]?.namn ?? 'Företag';
+// ---------- kombinationerna (steg 16.3.236) ----------
+// Ett företag med alla delarna i en rad heter som raden, som rumstypernas kombinationer (RUMSTYPER i rum.ts). En ny kombination är en ny rad.
+export interface Kombination { namn: string; delar: readonly string[] }
+export const KOMBINATIONER: Record<string, Kombination> = {
+  taverna: { namn: 'Taverna', delar: ['servering', 'dryck'] },
+};
+// kombinationen verksamheterna utgör, eller undefined
+export const kombinationAv = (verk: readonly string[]): Kombination | undefined => Object.values(KOMBINATIONER).find(k => k.delar.every(v => verk.includes(v)));
+// företagets sorts namn: kombinationens, annars den första verksamhetens
+export const sortNamn = (verk: readonly string[]) => kombinationAv(verk)?.namn ?? VERKSAMHETER[verk[0]!]?.namn ?? 'Företag';
+// paren av verksamheter som ryms i samma rum: de har en rumstyp gemensam
+export const delarRum = () => { const slag = Object.keys(VERKSAMHETER); return slag.flatMap((a, i) => slag.slice(i + 1).filter(b => rumAv(a).some(r => rumAv(b).includes(r))).map(b => [a, b])); };
 
 // ---------- ägaren ----------
 // kyrkans id är negativt (kyrkaId)
@@ -220,11 +230,11 @@ export function startare(s: State): number[] {
   for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= ALDER.vuxen && !har.has(p.id) && (f.egen.get(p.id) ?? 0) >= kostar) ut.push(p.id);
   return ut;
 }
-// det bästa förslaget: varje verksamhet för sig, och alla som delar rum tillsammans
+// det bästa förslaget: varje verksamhet för sig, och varje par som delar en rumstyp (steg 16.3.236)
 export function bastaStart(s: State): Forsok | undefined {
-  const slag = Object.keys(VERKSAMHETER), par = [...slag.map(v => [v]), ['servering', 'dryck']];
+  const forslag = [...Object.keys(VERKSAMHETER).map(v => [v]), ...delarRum()];
   let bast: Forsok | undefined;
-  for (const ag of startare(s)) for (const verk of par) { const f = startPoang(s, ag, verk); if (f.poang > (bast?.poang ?? 0)) bast = f; }
+  for (const ag of startare(s)) for (const verk of forslag) { const f = startPoang(s, ag, verk); if (f.poang > (bast?.poang ?? 0)) bast = f; }
   return bast;
 }
 // det bästa tillägget: ett företag som har sitt hus tar upp en verksamhet till, med samma poäng som ett nytt. Det kostar stationen
@@ -246,11 +256,15 @@ export function bastaUtok(s: State): Utok | undefined {
 }
 export function utoka(s: State, f: Foretag, verk: string[]) {
   f.vantat = { ...f.vantat, ...vantas(s, f.ag, verk) };
+  const fore = kombinationAv(f.verk), gammal = f.namn;
   f.verk = [...f.verk, ...verk];
   for (const v of verk) (f.verkT ??= {})[v] = s.now; // verksamhetens provtid börjar nu (steg 16.3.303)
   count(s, 'foretagUtok'); for (const v of verk) count(s, 'foretagUtok_' + v);
   const p = foretagare(s, f.ag);
-  log(s, `${f.namn} tog upp något nytt: ${verk.map(v => VERKSAMHETER[v].namn.toLowerCase()).join(' och ')}.`, 'world', p ? [p.id] : []);
+  // en kombination som blivit hel ger företaget sitt namn (steg 16.3.236): Hildulfs servering blir Hildulfs taverna
+  const hel = kombinationAv(f.verk);
+  if (hel && hel !== fore) f.namn = `${agNamn(s, f.ag)} ${hel.namn.toLowerCase()}`;
+  log(s, `${gammal} tog upp något nytt: ${verk.map(v => VERKSAMHETER[v].namn.toLowerCase()).join(' och ')}${f.namn !== gammal ? `, och heter nu ${f.ag > BYN ? f.namn : f.namn[0]!.toLowerCase() + f.namn.slice(1)}` : ''}.`, 'world', p ? [p.id] : []);
 }
 export function starta(s: State, ag: number, verk: string[]): Foretag {
   const vantat = vantas(s, ag, verk); // innan företaget finns: det drar inte av från sig självt
