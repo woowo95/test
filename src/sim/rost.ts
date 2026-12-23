@@ -1,4 +1,4 @@
-import { gen, han, honom } from './ord';
+import { gen, han, honom, liten } from './ord';
 // Omröstningarna och maktens delar (system 8.3). Allt byn avgör är en fråga i registret FRAGOR: vem som får lägga fram den, vilka som
 // röstar (kretsen) och vad ett ja gör. Frågan avgörs genom handuppräckning vid elden klockan 20 (rostKvall, från stepStyre). Alla vuxna
 // röstar efter egna åsikter och eget intresse, och summan av vikterna avgör (`vikter`, samma tal som i sederna). Här finns också
@@ -185,8 +185,8 @@ export const FRAGOR: Record<string, FragaDef> = {
         const fran = pabudFran(s, k, d.om as number | undefined), till = d[k] as number, p = PABUD[k] as PabudDef;
         if (fran === till) continue;
         const lage = pabudLage(p, till), havt = till === 0 && pabudMin(p) === 0 ? p.hav?.replace(/^Häv /, '') : undefined, t = havt ? `Byn häver ${havt}.` : `Byn ändrade påbudet ${p.namn}${lage ? ` till ${lage}` : ''}.`;
-        if (havt) kronikaBer(s, 'k_pabudHavt', fram?.id ?? 0, { pabud: havt });
-        else kronikaBer(s, 'k_pabudAndrat', fram?.id ?? 0, { pabud: p.namn, till: lage ? ` till ${lage}` : '', lage: lage ? `: ${lage}` : '' });
+        if (havt) kronikaBer(s, 'k_pabudHavt', fram?.id ?? 0, { pabud: havt, fram: fram?.name });
+        else kronikaBer(s, 'k_pabudAndrat', fram?.id ?? 0, { pabud: liten(p.namn), till: lage ? ` till ${liten(lage)}` : '', lage: lage && liten(lage), fore: liten(pabudLage(p, fran) ?? ''), fram: fram?.name });
         notis(s, 'pabud', t);
       }
       for (const k of pabudTal(d)) ny[k] = d[k] as number;
@@ -440,7 +440,7 @@ export function lognOmLedaren(s: State, ertappare: Person, berattare: Person, om
   const f = s.styre?.frak, l = ledareOf(s);
   if (!f || !l || l.id !== om || !f.med.includes(berattare.id) || ertappare === l || (s.rels[relKey(ertappare.id, l.id)]?.op ?? 0) < MISS.lojal) return;
   const t = `${berattare.name} spred lögner om ${l.name} och blev avslöjad.`;
-  kronikaBer(s, 'k_fulspel', berattare.id, { namn: berattare.name, ledare: l.name }); notis(s, 'ledare', t, [berattare.id, l.id], undefined, { ton: { [berattare.id]: 'ont', [l.id]: 'gott' } }); count(s, 'fulspel_avslojat');
+  kronikaBer(s, 'k_fulspel', berattare.id, { namn: berattare.name, ledare: l.name, av: ertappare.name }); notis(s, 'ledare', t, [berattare.id, l.id], undefined, { ton: { [berattare.id]: 'ont', [l.id]: 'gott' } }); count(s, 'fulspel_avslojat');
   avslojad(s, l, f, ertappare);
 }
 function avslojad(s: State, l: Person, f: Fraktion, ang: Person) {

@@ -252,7 +252,7 @@ export function starta(s: State, ag: number, verk: string[]): Foretag {
   count(s, 'foretagStart'); for (const v of verk) count(s, 'foretagStart_' + v);
   const p = foretagare(s, ag);
   log(s, `${p?.name ?? 'Byn'} bestämde sig för att starta ett företag: ${f.namn}.`, 'world', p ? [p.id] : []);
-  if (forstaGang(s, 'foretag')) kronikaBer(s, 'k_forstaForetag', f.id, { foretag: f.namn });
+  if (forstaGang(s, 'foretag')) kronikaBer(s, 'k_forstaForetag', f.id, { foretag: f.namn, agare: ag > BYN ? p?.name : undefined, byns: ag === BYN });
   return f;
 }
 // ---------- huset ----------

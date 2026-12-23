@@ -1,4 +1,4 @@
-import { stor, tal } from './ord';
+import { spelTid, stor, tal } from './ord';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, count, isParent, livet, living, log, stat } from './folk';
 import { kronikaBer } from './historik';
@@ -220,7 +220,7 @@ export function stepMotgang(s: State) {
   if (m.pagar && m.pagar.t !== nu?.start) {
     const dog = deadCount(s) - m.pagar.dog, d = DEF[m.pagar.k];
     log(s, `${d.slutar}${dog ? ` ${stor(tal(dog))} dog under den.` : ' Alla klarade sig.'}`, 'world');
-    kronikaBer(s, d.kronika ?? 'k_motgangSlut', m.pagar.t, { motgang: d.namn, om: d.om, doda: dog ? ` ${stor(tal(dog))} dog.` : '' }); // motgångens mall (steg 12.1.135 och 16.3.144)
+    kronikaBer(s, d.kronika ?? 'k_motgangSlut', m.pagar.t, { motgang: d.namn, om: d.om, doda: dog ? ` ${stor(tal(dog))} dog.` : '', langd: spelTid(s.now - m.pagar.t) }); // motgångens mall (steg 12.1.135 och 16.3.144)
     for (const p of living(s)) if (p.born < m.pagar.t) livet(s, p, 'mg:' + m.pagar.k); // de som klarade den (steg 3.9.8)
     if (d.holdBarn) holdBarn(s, m.pagar.t, d.holdBarn);
     const tk = d.slutTecken; // det oförklarliga (steg 4.1.2.1): motgången tog slut
@@ -232,7 +232,7 @@ export function stepMotgang(s: State) {
     count(s, 'motgang_' + nu.id);
     const borjar = DEF[nu.id].borjarNu?.(s, nu.start) ?? DEF[nu.id].borjar;
     log(s, borjar, 'world'); notis(s, 'motgang', borjar);
-    kronikaBer(s, 'k_motgangBorjar', nu.start, { om: DEF[nu.id].om }); // raden står under sitt år i krönikan (steg 15.1.49)
+    kronikaBer(s, 'k_motgangBorjar', nu.start, { om: DEF[nu.id].om, folk: (n => n === 1 ? 'en människa' : `${tal(n)} människor`)(living(s).filter(q => !q.gast).length) }); // raden står under sitt år i krönikan (steg 15.1.49)
     allaBarn(s, nu.id);
     // den vars syn varnade för just den här motgången blir känd som siare: alla vuxna i byn får veta det (steg 16.1.127)
     const vuxna = living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen);

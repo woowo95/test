@@ -256,7 +256,7 @@ export function budgetRegister() {
       count(s, 'budget');
       const led = ledareOf(s), ensam = !!led && (vikter(s).find(v => v.p === led)?.andel ?? 0) > 0.5;
       const t = `${ensam ? `${led!.name} påbjöd` : 'Byn bestämde'} att ${andelOrd(s, id)} av det gemensamma silvret ska gå till ${BUDGET[id].namn.toLowerCase()}.`;
-      log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_budget', fram?.id ?? 0, { andel: andelOrd(s, id), till: BUDGET[id].namn.toLowerCase(), ledare: ensam ? led!.name : undefined });
+      log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_budget', fram?.id ?? 0, { andel: andelOrd(s, id), till: BUDGET[id].namn.toLowerCase(), ledare: ensam ? led!.name : undefined, fram: fram?.name });
     },
   };
 }

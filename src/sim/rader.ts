@@ -149,7 +149,7 @@ function taHeligaTing(s: State, f: Rovarflock, k: Klan | undefined) {
     tagna.set(r.id, (tagna.get(r.id) ?? 0) + 1);
     count(s, 'heligtTingTaget');
     const tx = `${k?.namn ?? 'Anfallarna'} tog ${heligtTingNamn(t).toLowerCase()} från altaret.`;
-    log(s, tx, 'world'); kronikaBer(s, 'k_heligtRov', t.id, { anfall: k?.namn ?? 'anfallarna', ting: liten(heligtTingNamn(t)) });
+    log(s, tx, 'world'); kronikaBer(s, 'k_heligtRov', t.id, { anfall: k?.namn ?? 'anfallarna', ting: liten(heligtTingNamn(t)), tro: liten(troNamn(s.tron!.find(q => q.id === t.helig)!, s)) });
   }
   return tagna;
 }

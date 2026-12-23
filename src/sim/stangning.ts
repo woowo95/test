@@ -11,6 +11,7 @@ import { husById, husInne, type Hus } from './byggnad';
 import { bytFn, husKostnad } from './byggnader';
 import { husPris, kopHus, kopPris, PLAN } from './byggplan';
 import { formogenheter } from './varde';
+import { spelTid } from './ord';
 import { kronikaBer } from './historik';
 import { ledareOf } from './styre';
 import { egetVarde } from './dagsarbete';
@@ -79,7 +80,7 @@ export function saljForetag(s: State, f: Foretag, h: Hus, kop: Person, bud?: Per
   f.ag = kop.id; f.namn = namn; f.salu = f.resultat = f.bra = undefined; f.oppnat = s.now; // den nya ägarens provtid börjar vid köpet (steg 16.1.66)
   count(s, 'foretagSaltHelt');
   const tx = `${kop.name} köpte ${iMeningen(gammal)}.`;
-  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronikaBer(s, 'k_foretagSalt', kop.id, { namn: kop.name, foretag: iMeningen(gammal), saljare: salj?.name }); notis(s, 'foretagSalt', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7, 16.1.66)
+  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronikaBer(s, 'k_foretagSalt', kop.id, { namn: kop.name, foretag: iMeningen(gammal), saljare: salj?.name, tid: spelTid(s.now - f.t) }); notis(s, 'foretagSalt', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7, 16.1.66)
   return true;
 }
 export function stangForetag(s: State, f: Foretag) {
@@ -89,7 +90,7 @@ export function stangForetag(s: State, f: Foretag) {
   s.foretag = foretagOf(s).filter(q => q !== f);
   const ag = f.ag > BYN ? byId(s, f.ag) : undefined; // den som fått stänga sitt eget (steg 15.3.2)
   if (ag) upplev(s, ag, 'foretagStangt', f.namn);
-  count(s, 'foretagStangt'); log(s, `${f.namn} stängde: det lönade sig inte.`, 'world', p ? [p.id] : []); kronikaBer(s, 'k_foretagStangt', f.id, { foretag: iMeningen(f.namn) });
+  count(s, 'foretagStangt'); log(s, `${f.namn} stängde: det lönade sig inte.`, 'world', p ? [p.id] : []); kronikaBer(s, 'k_foretagStangt', f.id, { foretag: iMeningen(f.namn), tid: spelTid(s.now - f.t) });
   notis(s, 'foretagStanger', `${f.namn} stängde: det lönade sig inte.`, p ? [p.id] : [], h); // (steg 15.2.7)
   if (h && h.tro === undefined) bytFn(s, h, h.ag === undefined || f.ag === BYN ? 'sovsal' : 'familjehus');
 }

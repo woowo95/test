@@ -13,6 +13,7 @@ import { flaggaNu, flaggText, flaggVaxter, flaggVaxterFinns, radFlagga } from '.
 import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
+import { spelTid } from './ord';
 import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelse } from './varldkronika';
@@ -95,7 +96,7 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
 function trofeForlorad(s: State, t: Ting) {
   count(s, 'banerTrofeForlorad');
   const vem = radensNamn(s, t.trofe), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog tillbaka sitt baner.`;
-  log(s, text, 'world'); kronikaBer(s, 'k_trofeForlorad', t.id, { fiende: vem ? `krigarna från ${vem}` : 'fienden' });
+  log(s, text, 'world'); kronikaBer(s, 'k_trofeForlorad', t.id, { fiende: vem ? `krigarna från ${vem}` : 'fienden', fler: troferOf(s).some(q => q !== t) });
 }
 // byn tog banret t i strid från byn fran (radens nummer); utan t ett nytt baner med den byns flagga. Är det byns eget baner
 // som tagits tillbaka hänger det som förut
@@ -107,7 +108,7 @@ export function banerTrofe(s: State, fran: number | undefined, t?: Ting, p?: Per
     if (vl && r) t.flagga = radFlagga(vl, r);
   }
   t.agare = BYN; t.bar = undefined; t.hos = undefined; t.lass = undefined;
-  if (egen) { delete s.banerForlust; count(s, 'banerTillbaka'); const text = `${p ? p.name : 'Byn'} tog tillbaka byns baner.`; log(s, text, 'world', p ? [p.id] : []); kronikaBer(s, 'k_banerTillbaka', t.id, { vem: p?.name ?? 'byn' }); return t; }
+  if (egen) { const forlust = s.banerForlust; delete s.banerForlust; count(s, 'banerTillbaka'); const text = `${p ? p.name : 'Byn'} tog tillbaka byns baner.`; log(s, text, 'world', p ? [p.id] : []); kronikaBer(s, 'k_banerTillbaka', t.id, { vem: p?.name ?? 'byn', tid: forlust && spelTid(s.now - forlust.t) }); return t; }
   if (fran !== undefined) t.trofe = fran;
   count(s, 'banerTrofe');
   const vem = radensNamn(s, fran), text = `${p ? `${p.name} tog` : 'Byn tog'} banret från ${vem ?? 'fienden'}${t.flagga ? `: ${flaggText(t.flagga).toLowerCase()}` : ''}. Det hänger nu i byn.`;

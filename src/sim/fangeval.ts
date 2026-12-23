@@ -12,7 +12,7 @@ import { BYLAGEN, byLage, klanHandelse } from './byrel';
 import { gruppAv, radVaror, radRikedomUr, radTar, VARUGRUPP_IDS } from './priser';
 import { SAKER } from './saker';
 import { grundvarde } from './varde';
-import { antal, och, personFalt } from './ord';
+import { antal, och, personFalt, spelTid } from './ord';
 import { HANDLARVAROR, type HVara } from './handel';
 import { lever } from './rad';
 import { radNr, VarldRad } from './radtal';
@@ -104,7 +104,11 @@ export type FangeRadId = keyof typeof FANGERADER;
 const RADER: Record<FangeRadId, FangeRadDef> = FANGERADER;
 export const FANGERAD_IDS = Object.keys(FANGERADER) as FangeRadId[];
 const ledarText = (s: State) => ledarenNu(s)?.name ?? 'Byn';
-function skriv(s: State, p: Person, text: string, mall: MallId, f: Fyllning = {}) { log(s, text, 'world', [p.id]); notis(s, 'strid', text, [p.id]); kronikaBer(s, mall, p.id, { ...personFalt(p), ledare: ledarenNu(s)?.name ?? 'byn', ...f }); }
+function skriv(s: State, p: Person, text: string, mall: MallId, f: Fyllning = {}) {
+  const g = p.gast!;
+  log(s, text, 'world', [p.id]); notis(s, 'strid', text, [p.id]);
+  kronikaBer(s, mall, p.id, { ...personFalt(p), ledare: ledarenNu(s)?.name ?? 'byn', by: hemby(s, p)?.k.namn, tid: g.tagen === undefined ? undefined : spelTid(s.now - g.tagen), ...f });
+}
 // det som drar åt Fejd för fången p: seden, ledarens hårdhet och de bybor hen dödat
 export function fejdDrag(s: State, p: Person) {
   const l = ledarenNu(s);

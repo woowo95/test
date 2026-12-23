@@ -527,7 +527,7 @@ export function skrivKlar(s: State, p: Person) {
   if (l.bok) {
     (l.bok.delar ??= []).push(k); count(s, 'bokdel');
     if (l.bok.delar.length === 1) count(s, 'bocker'); // böckerna sedan byns början (steg 12.1.138, grafen i Byns tal)
-    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${tx.titel.toLowerCase()}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronikaBer(s, 'k_bokBorjad', l.bok.id, { namn: p.name, titel: tx.titel.toLowerCase() }); } // steg 10.6.8
+    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${tx.titel.toLowerCase()}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronikaBer(s, 'k_bokBorjad', l.bok.id, { namn: p.name, titel: tx.titel.toLowerCase(), forsta: s.stat!.bocker === 1, penna }); } // steg 10.6.8
   }
   else {
     takeMaterial(s, p, 'pergament', 1, true, {}); const t = newTing(s, 'blad', 1, p.id); t.skrift = k; t.av = p.id; t.gjord = s.now;

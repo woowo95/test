@@ -243,6 +243,8 @@ function prastSteg(s: State, tr: Tro, folk: Person[]) {
 // ---------- profeten (steg 8.5.10) ----------
 // chansen att profetens syn grundar en ny tro och hur mycket den annars flyttar en skala
 export const profetTal = (tr: Tro) => ({ nyTro: KULT.nyTro * (tr.skrift ? SKRIFT.heligNyTro : 1), skala: KULT.profetSkala * (tr.skrift ? SKRIFT.heligTrog : 1) });
+// vart synen förde tron, för skalans låga och höga sida (krönikans rad)
+const PROFET_MOT = { natur: ['naturen', 'människan'], manga: ['tron på många gudar', 'tron på en enda gud'] } as const;
 function profetSteg(s: State, p: Person, h = 1) {
   if (p.profet || p.tro === undefined || andlighet(s, p) < KULT.profetAnde || stat(p, 'karisma', s.now) < KULT.profetKarisma || rnd(s, 'tro', p) >= chansTid(KULT.profetChans, 1, h)) return;
   const tr = troOf(s, p.tro);
@@ -255,9 +257,10 @@ function profetSteg(s: State, p: Person, h = 1) {
     p.tro = undefined; grunda(s, p, tr.skrift ? 'tolkning' : 'drom'); return;
   }
   const skala = (['natur', 'manga'] as const)[Math.floor(rnd(s, 'tro', p) * 2)], d = (rnd(s, 'tro', p) < 0.5 ? -1 : 1) * profetTal(tr).skala;
-  tr[skala] = clamp(tr[skala] + d, 0, 100);
+  const fore = tr[skala];
+  tr[skala] = clamp(fore + d, 0, 100);
   const t = `${p.name} fick en syn, och ${troNamn(tr, s).toLowerCase()} blev inte sig lik.`;
-  log(s, t, 'rel', [p.id]); kronikaBer(s, 'k_profet', p.id, { ...personFalt(p), tro: liten(troNamn(tr, s)) });
+  log(s, t, 'rel', [p.id]); kronikaBer(s, 'k_profet', p.id, { ...personFalt(p), tro: liten(troNamn(tr, s)), mot: tr[skala] === fore ? undefined : PROFET_MOT[skala][d < 0 ? 0 : 1] });
   (tr.profeter ??= []).push(p.id);
 }
 const levande = (s: State) => (s.tron ?? []).filter(t => t.slut === undefined);

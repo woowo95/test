@@ -1,6 +1,6 @@
 import { gen, goraUtan } from './ord';
 import { foljdKrok } from './foljdkrok';
-import { antal, honom, och, tal, talOrd } from './ord';
+import { antal, honom, och, spelTid, tal, talOrd } from './ord';
 import { gastensPlatser, horOmGast, raknaBynVet } from './ort';
 import { personNara } from './personlogg';
 import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp } from './uppvaxt';
@@ -330,7 +330,7 @@ export function beskedVerkar(s: State, p: Person) {
   const text = `${p.name}, sändebud från ${k?.namn ?? 'en grannby'}, bar ${vanligt ? 'ett vänligt' : 'ett ovänligt'} besked till ${vem}${gavaText}.`;
   g.gava = undefined;
   count(s, vanligt ? 'sandebudVanligt' : 'sandebudOvanligt');
-  log(s, text, 'move', [p.id, ...l ? [l.id] : []]); notis(s, 'sandebud', text, [p.id]); kronikaBer(s, 'k_sandebudIn', p.id, { namn: p.name, by: k?.namn ?? 'en grannby', ton: vanligt ? 'ett vänligt' : 'ett ovänligt', vem, gava: gavaText });
+  log(s, text, 'move', [p.id, ...l ? [l.id] : []]); notis(s, 'sandebud', text, [p.id]); kronikaBer(s, 'k_sandebudIn', p.id, { namn: p.name, by: k?.namn ?? 'en grannby', ton: vanligt ? 'ett vänligt' : 'ett ovänligt', vem, gava: gavaText, vanligt });
 }
 // en främling från en grannby: den som flyttat hit från byn fran (flytten, byflytt.ts, steg 11.3.5), annars (scenarierna) från
 // en grannby som inte tycker illa om byn (steg 4.4.4.2), oftare från en som ligger nära (narhet). Hen kan ofta en teknik som ingen i byn kan, men
@@ -397,6 +397,7 @@ export function taEmotVilja(s: State, k: Klan, tek?: string) {
 }
 // fången som tas upp i byn (steg 11.12.7, fangeval.ts): gästen blir bybo med ett nytt id, och plaggen hen bär blir hens
 budKrok.blirBybo = (s, p, k) => {
+  const tagen = p.gast!.tagen;
   const gid = p.id, id = s.nextId++;
   for (const t of (s.gastTing ?? []).filter(t => t.agare === gid)) (s.ting ??= []).push({ id: s.nextTing = (s.nextTing ?? 0) + 1, k: t.k, c: t.c, agare: id, ...(t.bar !== undefined ? { bar: id } : {}), ...(t.hos !== undefined ? { hos: id } : {}), ...(t.q !== undefined ? { q: t.q } : {}), ...(t.ber ? { ber: t.ber } : {}) });
   s.gastTing = s.gastTing?.filter(t => t.agare !== gid); if (!s.gastTing?.length) delete s.gastTing;
@@ -405,7 +406,7 @@ budKrok.blirBybo = (s, p, k) => {
   upplev(s, p, 'flyttade');
   if (k) klanHandelse(s.varld, k, 'mottagen');
   const text = `${p.name}, som satt fången i byn, fick stanna och blev en av byns folk.`;
-  log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]); kronikaBer(s, 'k_fangeBybo', p.id, personFalt(p));
+  log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]); kronikaBer(s, 'k_fangeBybo', p.id, { ...personFalt(p), tid: tagen === undefined ? undefined : spelTid(s.now - tagen) });
 };
 // samtalet är slut: byn avgör om främlingen får stanna
 export function framlingBeslut(s: State, p: Person) {

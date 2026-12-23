@@ -608,7 +608,7 @@ function helgaTing(s: State, tr: Tro, id: number) {
   Object.assign(t, { helig: tr.id, agare: BYN, vid: alt.id, x: alt.x, y: alt.y, hos: undefined, bar: undefined, krok: undefined, lass: undefined });
   count(s, 'heligtTing');
   const tx = `${heligtTingNamn(t)} blev heligt i ${troNamn(tr, s).toLowerCase()} och ställdes på altaret.`;
-  log(s, tx, 'rel'); kronikaBer(s, 'k_heligtTing', t.id, { ting: liten(heligtTingNamn(t)), tro: liten(troNamn(tr, s)) });
+  log(s, tx, 'rel'); kronikaBer(s, 'k_heligtTing', t.id, { ting: liten(heligtTingNamn(t)), tro: liten(troNamn(tr, s)), av: t.av === undefined ? undefined : byId(s, t.av)?.name });
 }
 // finns tinget inte kvar i byn (taget i ett heligt krig, brunnet) faller budet, och de troende tappar tro och humör som när en helig plats vanhelgas
 function heligaTingKvar(s: State, tr: Tro) {
@@ -693,10 +693,10 @@ FRAGOR.bytBud = {
     return { v, why: v > 0 ? ny.why : gl.why };
   },
   gor: (s, d) => {
-    const tr = troOf(s, d.tro as number)!; taBortBud(s, tr, { id: d.gid as BudId, v: d.gv as BudVarde | undefined });
+    const tr = troOf(s, d.tro as number)!, sedan = tr.bud?.find(q => q.id === d.gid && q.v === d.gv)?.t; taBortBud(s, tr, { id: d.gid as BudId, v: d.gv as BudVarde | undefined });
     const b = laggInBud(s, tr, d); count(s, 'bud_byte');
     const t = `${troNamn(tr, s)} bytte ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))} mot ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []);
-    kronikaBer(s, 'k_budBytt', tr.id, { tro: liten(troNamn(tr, s)), fore: liten(budNamn(s, { id: d.gid as BudId, v: d.gv })), bud: liten(budNamn(s, b)) });
+    kronikaBer(s, 'k_budBytt', tr.id, { tro: liten(troNamn(tr, s)), fore: liten(budNamn(s, { id: d.gid as BudId, v: d.gv })), bud: liten(budNamn(s, b)), tid: sedan === undefined ? undefined : spelTid(s.now - sedan) });
   },
 };
 FRAGOR.nyttBud = {

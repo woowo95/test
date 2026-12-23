@@ -486,7 +486,7 @@ function nyGud(s: State, tr: Tro, omr: GudOmr, h: string, p: Person | undefined)
   (tr.gudar ??= []).push(g);
   count(s, 'gud_ny'); count(s, 'gud_' + g.form);
   log(s, `${tro} har fått en ${formNamn(g.form)}: ${g.namn}, som råder över ${d.om}.`, 'rel', troende(s, tr).map(q => q.id));
-  if (fp) kronikaForfader(s, tr, g, fp); else kronikaBer(s, 'k_gud', tr.id * 100 + tr.gudar!.length, { h, tro: liten(tro), gud: g.namn, ande: g.i, rar: d.om }); // utan året: raden står under sitt år (steg 15.1.49)
+  if (fp) kronikaForfader(s, tr, g, fp); else kronikaBer(s, 'k_gud', tr.id * 100 + tr.gudar!.length, { h, tro: liten(tro), gud: g.namn, ande: g.i, rar: d.om, namn: p?.name }); // utan året: raden står under sitt år (steg 15.1.49)
 }
 // förfadern i krönikan: den döda p som blev guden g i tron tr
 const kronikaForfader = (s: State, tr: Tro, g: Gud, p: Person) => kronikaBer(s, 'k_forfader', p.id, { ...personFalt(p), gud: g.namn, dar: yearNo(s, p.died!), tro: liten(troNamn(tr, s)), rar: GUD_OMR[g.omr[0]].om });
@@ -574,8 +574,9 @@ export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, f
   for (const sk of s.troSkalor ?? []) satSkala(s, tr, sk);
   if (tr.sk && 'krig' in tr.sk) tr.sk.krig = rt.krig; // hembyns läggning
   count(s, 'tro_utifran');
+  const forsta = !tron.some(t => t !== tr && troNamn(t, s) === rt.namn);
   const text = `${p.name} kom${fran ? ` från ${fran}` : ''} med ${rt.namn.toLowerCase()}, och tron finns nu i byn.`;
-  log(s, text, 'rel', [p.id]); kronikaBer(s, 'k_troUtifran', p.id, { namn: p.name, fran: fran ? ` från ${fran}` : '', tro: liten(rt.namn) }); notis(s, 'tro', text, [p.id]);
+  log(s, text, 'rel', [p.id]); kronikaBer(s, 'k_troUtifran', p.id, { ...personFalt(p), forsta, fran: fran ? ` från ${fran}` : '', tro: liten(rt.namn) }); notis(s, 'tro', text, [p.id]);
   return tr;
 }
 // den som flyttar in från raden r bär dess tro, med chansen att hen hör till de troende där (andelen)

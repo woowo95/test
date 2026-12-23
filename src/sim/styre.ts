@@ -1,6 +1,6 @@
 import type { GruppVikter } from './grupper';
 import { FANG, fangelseDygn, fangelseLedigt, satHardStraff, satt } from './fangelse';
-import { heltOrd, honom, slaktOrd } from './ord';
+import { heltOrd, honom, slaktOrd, spelTid } from './ord';
 import { ALDER, REL, ageOf, alive, byId, count, franMitt, isKin, isParent, living, log, relKey, stat, vuxnaOf } from './folk';
 import { LAGAR, efterlevs, lagForBrott, straffNu, straffSteg, tasUppKvall } from './lagar';
 import type { Lag } from './lagar';
@@ -830,7 +830,7 @@ const SLUT = { dog: 'k_ledareDog', 'lämnade byn': 'k_ledareFlyttade', avsattes:
 export function slutarStyre(s: State, varfor: keyof typeof SLUT) {
   const st = s.styre!, h = st.historia[st.historia.length - 1], l = byId(s, st.ledare!);
   if (h && h.till === undefined) { h.till = s.now; h.slut = varfor; }
-  if (l) kronikaBer(s, SLUT[varfor], l.id, { ...personFalt(l), skal: l.left !== undefined && l.flyttSkal?.text ? ` ${l.flyttSkal.text}` : '' }); // den som flyttade: samma skäl (B.42)
+  if (l) kronikaBer(s, SLUT[varfor], l.id, { ...personFalt(l), tid: spelTid(s.now - (st.sedan ?? s.now)), skal: l.left !== undefined && l.flyttSkal?.text ? ` ${l.flyttSkal.text}` : '' }); // den som flyttade: samma skäl (B.42)
   st.hanForbud = undefined; st.ledare = undefined; st.sedan = undefined; st.titel = undefined; st.pabud = undefined; st.pabudAi = undefined;
   if (!vuxnaOf(s).some(p => knows(p, 'ledarskap'))) log(s, 'Ingen i byn kan leda den längre. Påbuden gäller inte mer.', 'world');
 }

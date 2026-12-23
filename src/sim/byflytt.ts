@@ -55,7 +55,7 @@ import { klanerAndrade } from './klaner';
 import { ageOf, count, log } from './folk';
 import { personFalt } from './berattelser';
 import { ALDER } from './folk';
-import { och, tal } from './ord';
+import { och, spelTid, tal } from './ord';
 import { kronikaBer } from './historik';
 import type { State } from './typer';
 import { skickaFlytt } from './byhandling';
@@ -333,7 +333,7 @@ export function undergang(s: State, vl: Varlden, r: VarldRad, t: number) {
   varldHandelse(vl, 'gattUnder', t, { by: r.nr });
   if (r.syn) { // huvudbyn hör det och förlorar förbindelsen
     const text = `${r.namn} finns inte längre. Byn har gått under och är en ruin.`;
-    log(s, text, 'world'); kronikaBer(s, 'k_undergang', r.nr, { by: r.namn });
+    log(s, text, 'world'); kronikaBer(s, 'k_undergang', r.nr, { by: r.namn, tid: spelTid(t - r.grundad), kvar: !!r.kvar });
     klanerAndrade(s);
   }
 }
