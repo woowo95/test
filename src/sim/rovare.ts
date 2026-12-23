@@ -1445,7 +1445,7 @@ EFTER.rovare = (s, e, vinnare, strid) => {
     if (k.lage === 'flykt') handelse(s, p, 'sprang');
     if (f && k.lage === 'ger') svarTrohet(s, f, p); // heligt krig (steg 8.8.6)
     // striden är slut, så läget är ett annat: alla som var med väljer sin roll på nytt med samma vägning som före första slaget (larmVilja,
-    // steg 16.3.429). Att den som fallit, flytt, gett upp eller dragit sig undan vill mindre skrivs i kartstrid.ts, för alla hot (lamnadeHotet, steg 16.3.372)
+    // steg 16.3.429). Att den som fallit, flytt eller gett upp vill mindre skrivs i kartstrid.ts, för alla hot (lamnadeHotet, steg 16.3.372)
     p.larmRoll = undefined;
     efterKampen(s, p, st, k, svara, vinnare === 0 ? 'drevBortRovare' : 'slogsRovare', vinnare === 0);
   }

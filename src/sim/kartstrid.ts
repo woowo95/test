@@ -464,7 +464,7 @@ function kartStridSlut(s: State, g: KartStrid) {
   const namn = (sd: 0 | 1) => lista(sidor[sd].map(loggNamn));
   const ids = [...sidor[0], ...sidor[1]].map(p => p.id);
   const skiljare = g.skild !== undefined ? byId(s, g.skild) : undefined;
-  for (const k of st.kampar) { const p = personAv(s, k); if ((k.lage !== 'strid' || ropade(g, k)) && p && p.died === undefined && !g.fri?.includes(p.id)) lamnadeHotet(s, g, p); } // den som ännu flyr eller ligger när striden tar slut, och den som drog sig undan före första slaget och står kvar bakom (steg 16.3.184) (den som redan lämnat den har valt på nytt)
+  for (const k of st.kampar) { const p = personAv(s, k); if (k.lage !== 'strid' && p && p.died === undefined && !g.fri?.includes(p.id)) lamnadeHotet(s, g, p); } // den som ännu flyr eller ligger när striden tar slut (den som redan lämnat den har valt på nytt)
   if (g.efter?.egen) { // den som började striden tar själv hand om följderna (rövarna)
     if (stridsArbete(g)) s.kartStrider = s.kartStrider!.filter(x => x !== g); // jakten: jägaren går vidare med sitt (steg 16.3.401)
     else {
