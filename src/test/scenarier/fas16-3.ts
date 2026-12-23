@@ -6982,3 +6982,39 @@ SCENARIER.vacktdjur = {
     return ut;
   },
 };
+
+SCENARIER.karavankarta = {
+  text: 'Steg 16.3.363: på karavanrestens lilla karta ligger det som finns kvar på platsen (VarldPlats.inne) i hela saker runt de två vagnarna, en stack per ruta så stor som rutan rymmer (laggUt i vacktrester.ts). Det sällskapet tagit när det kom fram ligger inte där, och en tömd karavanrest har bara vagnarna',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const grund = SIM.cloneState(testBy(3)), fri = grund.varld!.platser!.find(p => p.k === 'ruin')!, sorter = { yxa: 3, korn: SIM.rutaOf('korn') + 5, ull: 40 };
+    const summa = (l: NonNullable<SIM.State['stackar']>) => l.reduce<Record<string, number>>((a, q) => ({ ...a, [q.k]: (a[q.k] ?? 0) + q.n }), {});
+    const lika = (a: Record<string, number>, c: Record<string, number>) => Object.keys({ ...a, ...c }).every(k => (a[k] ?? 0) === (c[k] ?? 0));
+    const lagg = (nr: number, inne: Record<string, number>) => {
+      const s = SIM.cloneState(grund), p: SIM.VarldPlats = { nr, k: 'karavanrest', x: fri.x, y: fri.y, namn: 'Provresten', fro: fri.fro, fran: grund.now, inne: { ...inne } };
+      s.varld!.platser!.push(p);
+      return { s, p };
+    };
+    const se = (s: SIM.State, nr: number) => { const b = SIM.vackPlats(s, nr)!; SIM.useMap(s); return { vagnar: SIM.resterOf(b).filter(q => q.k === 'vagn'), st: b.stackar ?? [] }; };
+    // tolv platser med var sin karta
+    const nrs = Array.from({ length: 12 }, (_, i) => 99901 + i), kartor = nrs.map(nr => { const { s, p } = lagg(nr, sorter); return { ...se(s, nr), p }; });
+    ut.push([`varje karavanrest har två vagnar på var sin ruta (${kartor.map(q => q.vagnar.length).join(', ')})`, kartor.every(({ vagnar: v }) => v.length === 2 && (v[0]!.x !== v[1]!.x || v[0]!.y !== v[1]!.y))]);
+    ut.push([`sakerna är lika många som platsens innehåll (${JSON.stringify(summa(kartor[0]!.st))} mot ${JSON.stringify(kartor[0]!.p.inne)})`, kartor.every(({ st, p }) => lika(summa(st), p.inne!) && lika(p.inne!, sorter))]);
+    ut.push(['hela saker, en stack per ruta och aldrig mer än rutan rymmer', kartor.every(({ st }) => st.every(q => Number.isInteger(q.n) && q.n >= 1 && q.n <= SIM.rutaOf(q.k)) && new Set(st.map(q => `${q.x},${q.y}`)).size === st.length)]);
+    const bort = Math.max(...kartor.flatMap(({ st, vagnar }) => st.map(q => Math.min(...vagnar.map(v => Math.max(Math.abs(v.x - q.x), Math.abs(v.y - q.y)))))));
+    ut.push([`sakerna ligger intill vagnarna, aldrig på dem (högst ${bort} rutor bort)`, bort <= 3 && kartor.every(({ st, vagnar }) => st.every(q => !vagnar.some(v => v.x === q.x && v.y === q.y)))]);
+    const { s: om } = lagg(nrs[0]!, sorter), igen = se(om, nrs[0]!);
+    ut.push(['samma plats ser likadan ut vid varje besök', JSON.stringify([igen.vagnar, igen.st]) === JSON.stringify([kartor[0]!.vagnar, kartor[0]!.st])]);
+    // ett sällskap kommer fram och tar det som ryms innan kartan skapas: det tagna ligger inte där
+    const mycket = { yxa: 60, ull: 40 }, { s, p } = lagg(99950, mycket), led = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= 20 && SIM.ageOf(q, s.now) < 50 && SIM.kanGa(q))!;
+    const sl = SIM.nyttSallskap(s, led, p.nr, 'uppdrag')!;
+    sl.uppdrag = SIM.fyndId(p.nr); SIM.gaBort(s, led); sl.pack = {};
+    SIM.uppdragFram(s, sl, s.now);
+    const tog = { ...sl.utfall?.fick }, efter = se(s, p.nr), kvar = summa(efter.st);
+    ut.push([`det sällskapet tog (${JSON.stringify(tog)}) ligger inte där, bara resten (${JSON.stringify(kvar)})`, Object.values(tog).some(n => n > 0) && Object.values(kvar).some(n => n > 0) && Object.entries(mycket).every(([k, n]) => (tog[k] ?? 0) + (kvar[k] ?? 0) === n)]);
+    // den tömda
+    const { s: st } = lagg(99951, {}), tom = se(st, 99951);
+    ut.push([`en tömd karavanrest har bara vagnarna (${tom.vagnar.length} vagnar, ${tom.st.length} stackar)`, tom.vagnar.length === 2 && !tom.st.length]);
+    return ut;
+  },
+};
