@@ -1,7 +1,7 @@
 // hur figuren står i bilden (steg 10.2.55): sitter, går eller står. Ingen ritning här, så att testet (scenariot stalle) kan
 // gå igenom en by med samma regler som bilden. Sittanimationen visas bara på en sittplats (en stubbe eller stol vid ett bord,
 // stationRutor i stationer.ts) eller på stolen vid en bänk, och gåanimationen bara när figuren flyttat sig sedan förra bilden
-import { ACTS, STATION, W, arbetsDel, blocked, forflyttar, harStaket, isKlar, kroppFart, lekGang, sittAt, sparPlats, sparUppgift, stationAt, stationDef, stationerOf, storlekAv, tillbehorTacker, vidStation, type Person, type State, type Station, type Task } from '../sim';
+import { ACTS, STATION, W, arbetsDel, blocked, forflyttar, gastHandling, harStaket, isKlar, kroppFart, lekGang, sittAt, sparPlats, sparUppgift, stationAt, stationDef, stationerOf, storlekAv, tillbehorTacker, vidStation, type Person, type State, type Station, type Task } from '../sim';
 
 // handlingarna man gör sittande när det finns en plats att sitta på (fältet sitta i ACTS); annars står man
 export const sittande = (gor: string) => !!(ACTS as Record<string, { sitta?: true }>)[gor]?.sitta;
@@ -151,10 +151,10 @@ export function figurLage(s: State, l: { x: number; y: number; rikt: Riktning; r
   return { st, ligger: liggBild, x, y, rikt, bank, vand: !!(va || vs), iS };
 }
 
-// gästens uppgift vid tiden som visas, som bilden frågar om (steg 16.3.394). Gästens egen uppgift säger alltid att hen är framme
-// (satt i sim/gastvardag.ts); den som går är på väg till platsen, som en bybo i fasen go. Den som sover gör det vad uppgiften än
-// säger (också fången, som behåller sin)
-export function gastUppgift(p: Person, gar: boolean): Task | undefined {
-  const tk = p.task && gar && p.task.phase === 'do' ? { ...p.task, phase: 'go' as const } : p.task;
-  return p.gast?.sover && !gar ? { until: 0, carry: 0, why: '', ...tk, act: 'sova', phase: 'do', tx: p.x, ty: p.y } : tk;
+// gästens uppgift vid tiden som visas, som bilden frågar om (steg 16.3.394): det hen gör nu (gastHandling i sim/gastvardag.ts) och
+// annars sin egen (fången). Den som går är på väg till platsen, som en bybo i fasen go, och den som sover gör det vad uppgiften än säger
+export function gastUppgift(s: State, p: Person, gar: boolean): Task | undefined {
+  const act = p.gast?.sover ? 'sova' : gastHandling(s, p);
+  const tk = act && act !== p.task?.act ? { until: 0, carry: 0, why: '', act, phase: 'do' as const, tx: p.x, ty: p.y } : p.task;
+  return tk && gar && tk.phase === 'do' ? { ...tk, phase: 'go' } : tk;
 }

@@ -102,6 +102,9 @@ function gastAkt(s: State, p: Person): Act {
   if (g.sort === 'framling' || g.sort === 'besok' || g.sort === 'kund') return g.fas === 'pratar' ? 'gastVantar' : g.fas === 'gar' ? 'gaHem' : 'gastKommer';
   return 'gastKommer';
 }
+// detsamma för dem som gastVardag styr; fången har sin egen uppgift (fangeSteg i rovare.ts, steg 11.12.6). Bilden frågar den här
+// (gastUppgift i ui/stalle.ts, steg 16.3.394), för p.task sätts bara i gästernas takt
+export const gastHandling = (s: State, p: Person): Act | undefined => p.gast!.sort === 'fange' ? undefined : gastAkt(s, p);
 function satt(s: State, p: Person, act: Act) {
   if (!kanGora(p, act)) return;
   if (p.task?.act === act) { p.task.tx = p.x; p.task.ty = p.y; return; }
@@ -158,7 +161,7 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     const sjukDod = sjukSteg(s, p, dtSec, !!g.sover, false);
     if (!p.sjuk && chance(s, forkylning(ageIndex(s)), dtSec, 'halsa', p)) insjukna(s, p, 'forkylning');
     if (sjukDod || p.health <= 0) { gastDor(s, p, sjukDod ? 'av sjukdom' : p.hunger <= 0 ? 'av svält' : p.torst <= 0 && p.warm >= KROPP.frysdod ? 'av törst' : 'av kyla'); continue; }
-    if (g.sort !== 'fange') satt(s, p, gastAkt(s, p)); // fången styrs av fangeSteg i rovare.ts (steg 11.12.6)
+    const akt = gastHandling(s, p); if (akt) satt(s, p, akt);
   }
 }
 

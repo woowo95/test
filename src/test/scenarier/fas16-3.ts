@@ -7457,7 +7457,7 @@ function gastBild(s: SIM.State) {
     }
   };
   // ett slag av spelet, och bilderna under det
-  const slag = () => { const t0 = s.now; SIM.step(s, BEAT); for (let j = 1; j <= 10; j++) rita(t0 + (s.now - t0) * j / 10); };
+  const slag = () => { const t0 = s.now; SIM.step(s, SIM.BEAT); for (let j = 1; j <= 10; j++) rita(t0 + (s.now - t0) * j / 10); };
   return { ut, slag, till: (om: () => boolean, max: number) => { for (let i = 0; i < max && !om(); i++) slag(); return om(); } };
 }
 SCENARIER.gaststalle = {
@@ -7471,10 +7471,10 @@ SCENARIER.gaststalle = {
     const o = SIM.koPlats(s, disk), kund = (rang: 'vanlig' | 'rik') => { const g = SIM.nyForetagsgast(s, f, k, rang)!; g.x = o.x; g.y = o.y; g.gast!.fas = 'pratar'; return g; };
     const ater = kund('vanlig'); SIM.gastKund.klar(s, ater, 'servering', true);
     const bild = gastBild(s), vid = (p: SIM.Person) => bild.ut.vid.get(p.id);
-    const satt = bild.till(() => vid(ater)?.hur === 'sitta', 20), v = vid(ater);
-    ut.push([`kunden går till bordet och sitter när hen äter (${v?.hur}, ${v?.gor}, vid bordet: ${v?.bord})`, satt && !!v?.bord && ater.gast!.gor === 'ater' && ater.task?.act === 'maltid']);
-    bild.slag();
-    ut.push([`och sitter kvar under måltiden (${vid(ater)?.hur})`, ater.gast!.gor !== 'ater' || vid(ater)?.hur === 'sitta']);
+    const satt = bild.till(() => vid(ater)?.hur === 'sitta', 30), v = vid(ater);
+    ut.push([`kunden går till bordet och sitter när hen äter (${v?.hur}, ${v?.gor}, vid bordet: ${v?.bord})`, satt && !!v?.bord && ater.gast!.gor === 'ater' && ater.gast!.vx === ater.x && ater.gast!.vy === ater.y]);
+    const kvar = bild.ut.bilder; let stod = 0; bild.till(() => { if (ater.gast!.gor === 'ater' && vid(ater)?.hur !== 'sitta') stod++; return ater.gast!.gor !== 'ater'; }, 600);
+    ut.push([`och sitter kvar hela måltiden (${bild.ut.bilder - kvar} bilder, ${stod} slag utan att sitta), sedan inte mer (${vid(ater)?.hur})`, bild.ut.bilder - kvar > 100 && !stod && ater.gast!.gor !== 'ater']);
     // bädden (gastKund: nattlogiet): hen går dit och somnar
     const b = r.tiles.map(t => ({ x: t % W, y: Math.floor(t / W) })).find(q => [0, 1].every(d => r.tiles.includes(q.y * W + q.x + d) && !SIM.stationAt(s, q.x + d, q.y)) && Math.hypot(q.x - o.x, q.y - o.y) > 1.5)!;
     s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'halmbadd', x: b.x, y: b.y, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
@@ -7484,24 +7484,23 @@ SCENARIER.gaststalle = {
     const mark = living(s).filter(p => !p.gast && !SIM.roomAt(s, Math.floor(p.x), Math.floor(p.y)) && !SIM.stationAt(s, p.x, p.y))[0] ?? SIM.freeNear(s, disk.x + 8, disk.y + 8);
     const besok = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: 'Besa', sex: 'k', fodd: s.now - 30 * SIM.DAY, rad: { sort: 'besok', fas: 'pratar', hemRad: k.rad }, x: mark.x, y: mark.y, nyckel: 7394 });
     besok.rest = 0.1; s.people.push(besok);
-    bild.slag();
-    bild.till(() => !!sovare.gast!.sover && !!besok.gast!.sover, 20); bild.slag();
+    bild.till(() => !!sovare.gast!.sover && !!besok.gast!.sover, 60); bild.slag();
     const vs = vid(sovare), vb = vid(besok);
     ut.push([`den som köpt en bädd ligger i sängen och har symbolen för sömn (${vs?.hur}, ${vs?.ikon}, i sängen: ${vs?.sang})`, vs?.hur === 'ligga' && vs.ikon === 'zzz' && vs.sang]);
     ut.push([`besökaren som somnar ligger och har symbolen för sömn (${vb?.hur}, ${vb?.ikon})`, vb?.hur === 'ligga' && vb.ikon === 'zzz']);
-    besok.rest = 1; sovare.rest = 1; bild.slag(); bild.slag();
-    ut.push([`vakna ligger de inte längre (${vid(besok)?.hur}, ${vid(sovare)?.hur})`, vid(besok)?.hur === 'sta' && vid(sovare)?.hur !== 'ligga' && vid(besok)?.ikon !== 'zzz']);
+    besok.rest = 1; sovare.rest = 1; bild.till(() => !sovare.gast!.sover && !besok.gast!.sover, 60);
+    ut.push([`vakna ligger de inte längre (${vid(besok)?.hur}, ${vid(sovare)?.hur})`, vid(besok)?.hur === 'sta' && !!vid(sovare) && vid(sovare)!.hur !== 'ligga' && vid(besok)?.ikon !== 'zzz']);
     // marknadsgästen, i en by utan sittplatser och sedan med ett bord bredvid marknaden: platsen kommer ur gästens egen vila (GASTFRITID)
     const s2 = SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length)), k2 = SIM.klanerOf(s2).find(q => q.rad !== undefined)!, VILA = SIM.GASTFRITID.find(q => q.akt === 'gastVila')!;
     s2.stationer = (s2.stationer ?? []).filter(t => { const d = SIM.stationDef(t.k); return !d?.platser && !d?.sitt; }); SIM.touch(s2);
     klockan(s2, 12);
     const mitt = SIM.freeNear(s2, vuxna(s2)[0]!.x + 3, vuxna(s2)[0]!.y + 3), oppen = s2.marknad = { x: mitt.x, y: mitt.y, t: s2.now - HOUR, slut: s2.now + 6 * HOUR, lust: {}, byten: 0 } as SIM.Marknad;
-    const gast = SIM.nyMarknadsgast(s2, k2, oppen)!; gast.x = mitt.x + 2; gast.y = mitt.y; gast.gast!.fas = 'pratar'; gast.rest = 0.5;
+    const gast = SIM.nyMarknadsgast(s2, k2, oppen)!; gast.x = mitt.x + 6; gast.y = mitt.y; gast.gast!.fas = 'pratar'; gast.rest = 0.5;
     setByn(s2);
     const bild2 = gastBild(s2), vila = () => {
       const q = VILA.val({ s: s2, p: gast, m: oppen, oppen: true, kvar: 1, bybor: 0, med: [] })!;
       gast.gast!.fri = { k: VILA.id, x: q.x, y: q.y, till: s2.now + 3 * HOUR, fas: 'pratar' }; gast.gast!.path = undefined; gast.gast!.pk = undefined;
-      bild2.till(() => Math.hypot(gast.x - q.x, gast.y - q.y) < 0.01, 20); bild2.slag();
+      bild2.till(() => Math.hypot(gast.x - q.x, gast.y - q.y) < 0.01, 60); bild2.slag();
       return { ...bild2.ut.vid.get(gast.id)!, plats: SIM.sittAt(s2, q.x, q.y) };
     };
     const utan = vila(), t = SIM.stationSite(s2, 'bord');

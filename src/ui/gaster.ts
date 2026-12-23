@@ -186,7 +186,7 @@ function gastAv(s: State, p: Person, t: number): Gast {
   const d = GASTER[p.gast!.sort], vid = (t: number) => d.plats?.(s, p, t) ?? gastPlats(p, t), { x, y } = vid(t), fran = hembyn(s, p);
   const f = vid(t - 1), gar = f.x !== x || f.y !== y; // går: vägen leder till en annan plats än ögonblicket före
   return {
-    id: p.id, namn: p.name, sex: p.sex, x, y, p, fran, gar, uppgift: gastUppgift(p, gar),
+    id: p.id, namn: p.name, sex: p.sex, x, y, p, fran, gar, uppgift: gastUppgift(s, p, gar),
     sort: d.sort?.(s, p) ?? GASTSORTER[p.gast!.sort].namn,
     gor: d.gor?.(s, p) ?? (p.task ? taskName(p.task) : ACTS.gastVantar.namn),
     rader: d.rader?.(s, p) ?? [],
