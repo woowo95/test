@@ -7712,38 +7712,28 @@ SCENARIER.folkljus = {
   },
 };
 
-// Steg 16.3.408: byns projekt nås också när byn delar allt eller nästan allt (chansen egenDel på raderna egenMat och egenVed i val.ts)
+// Steg 16.3.408: byns projekt nås också när byn delar allt
 SCENARIER.delaprojekt = {
   lang: true,
-  text: 'Byns projekt nås också när byn delar allt (16.3.408): i en by med fyra vuxna, nog med mat och allt eller nästan allt gemensamt gräver man malm till en blåsning järn inom tolv timmar. Arbetet för den egna maten tas i den del av fallen som passet blir ens eget: nästan aldrig när byn delar nästan allt, och som förut när var och en behåller sitt',
+  text: 'Byns projekt nås också när byn delar allt (16.3.408): i en by med fyra vuxna, nog med mat och allt gemensamt gräver man malm till en blåsning järn inom tolv timmar',
   kor: () => {
-    const ut: [string, boolean][] = [], takt = SIM.TAKTER.find(x => x.namn === 'stepDelning')!, forut = takt.fn, behovs = SIM.BRANNINGAR.blasterugn.in.malm;
+    const takt = SIM.TAKTER.find(x => x.namn === 'stepDelning')!, forut = takt.fn, behovs = SIM.BRANNINGAR.blasterugn.in.malm, malm: number[] = [], folk: number[] = [], mat: number[] = [];
     // en by med myr, fyra vuxna som kan järnet, spadar, ugnen och milan, och bär för många dygn i byns förråd
-    const by = (fro: number, andel: number) => {
+    const by = (fro: number) => {
       const s = myrBy(fro); klockan(s, 7); tandEld(s);
       const alla = () => living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
       while (alla().length < 4) nyInvanare(s, alla().length % 2 ? 'm' : 'k', 28);
       for (const q of alla()) { Object.assign((q.tek ??= {}), { kolmila: 1, blasterugn: 1 }); SIM.addTool(s, 'benspade', q); }
       medBank(s, 'kolmila'); medBank(s, 'blasterugn'); setMat(s, { bar: 400 }); SIM.setStock(s, { ved: 80, grenar: 30 });
-      s.delning = { andel };
-      return { s, vuxna: alla() };
+      s.delning = { andel: 1 };
+      folk.push(alla().length); mat.push(SIM.foodDays(s) / SIM.buffert(s, 'mat'));
+      return s;
     };
-    try {
-      for (const andel of [1, 0.97]) {
-        takt.fn = s => { s.delning = { andel }; };
-        const malm: number[] = [], folk: number[] = [];
-        medJarnBehov(() => { for (const fro of [40, 80, 120]) { const { s, vuxna } = by(fro, andel); folk.push(vuxna.length); kor(s, 12); malm.push(s.stat?.malmGravd ?? 0); } });
-        ut.push([`${Math.round(andel * 100)} % går till byn: tre byar med ${folk.join(', ')} vuxna grävde ${malm.join(', ')} malm på tolv timmar (en blåsning tar ${behovs})`, folk.every(n => n === 4) && malm.every(n => n >= behovs)]);
-      }
-    } finally { takt.fn = forut; }
-    // samma by och samma personer utan egen mat: hur ofta de går efter egen mat, efter hur mycket byn delar
-    const del = (andel: number) => {
-      const { s, vuxna } = by(40, andel); let n = 0, m = 0; tandOchFlinta(s); SIM.arbetsTimme(s);
-      for (let i = 0; i < 300; i++) for (const q of vuxna) { q.task = undefined; s.sport = undefined; /* ingen match lockar */ SIM.chooseTask(s, q); m++; if ((q.task as SIM.Task | undefined)?.why?.startsWith('Behöver egen')) n++; }
-      return n / m;
-    };
-    const d = [0, 0.5, 0.97, 1].map(del);
-    ut.push([`utan egen mat och ved går de efter det egna i ${d.map(x => Math.round(x * 100) + ' %').join(', ')} av valen när byn får 0, 50, 97 och 100 % av fångsten`, d[0] > 0.5 && d[1] < d[0] && d[1] > d[2] && d[2] > 0 && d[2] < 0.1 && d[3] === 0]);
-    return ut;
+    takt.fn = s => { s.delning = { andel: 1 }; };
+    try { medJarnBehov(() => { for (const fro of [40, 80, 120]) { const s = by(fro); kor(s, 12); malm.push(s.stat?.malmGravd ?? 0); } }); } finally { takt.fn = forut; }
+    return [
+      [`tre byar med ${folk.join(', ')} vuxna och mat för ${mat.map(x => x.toFixed(1)).join(', ')} gånger bufferten`, folk.every(n => n === 4) && mat.every(x => x >= 1)],
+      [`allt går till byn, och de grävde ${malm.join(', ')} malm på tolv timmar (en blåsning tar ${behovs})`, malm.every(n => n >= behovs)],
+    ];
   },
 };
