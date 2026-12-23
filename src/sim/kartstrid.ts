@@ -53,6 +53,7 @@ import { Act, H, HOUR, Person, SEC, State, W } from './typer';
 import { upplev } from './uppvaxt';
 import { husPlats, kanterna } from './varg';
 import { budHindrar } from './kyrka';
+import { skottIHanden } from './vakt';
 
 export const KARTSTRID = balans('kartstrid', {
   ser: 12, // den som är vaken och står så här nära en strid ser den (rutor)
@@ -206,7 +207,7 @@ export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Perso
   (s.kartStrider ??= []).push(g);
   if (stridsArbete(g)) { for (const { task } of sidor.flat()) if (task && task.act === stridsArbete(g)) task.ref = g.id; return g; } // jägaren är kvar i sitt arbete (steg 16.3.401)
   stridRaknas(s, g);
-  if (!sport) for (const p of [...sidor[0], ...sidor[1]]) { avbryt(s, p); stridsUppgift(s, p, g, stridSkal(g, p)); } // brottaren är kvar i matchen (steg 9.2.92)
+  if (!sport) for (const p of [...sidor[0], ...sidor[1]]) { skottIHanden(p); avbryt(s, p); stridsUppgift(s, p, g, stridSkal(g, p)); } // brottaren är kvar i matchen (steg 9.2.92)
   if (!lek && !djur.length) larma(s, STRIDLARM, kampar.length, [...sidor[0], ...sidor[1]].filter(p => p.task?.act !== 'sova' && !p.gast)); // de som slåss ropar (steg 3.7.11): byns larm är bybornas, gästerna ropar det inte (steg B.3)
   return g;
 }
@@ -224,7 +225,7 @@ export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hja
   laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}), ...(anfallen ? overraskad(s, p, g.efter) : {}) });
   ligger(s, g.st, g.st.kampar[g.st.kampar.length - 1]);
   if (g.efter && !hjalp) MED[g.efter.typ]?.(s, g.efter, g.st.kampar[g.st.kampar.length - 1], p); // det stridens slag ger den som kommer senare (steg 12.1.58)
-  avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k));
+  skottIHanden(p); avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k));
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');
 }
 // byns hjälpare vid ett larm (rollen hjälpare mot samma hot, Tre roller vid larm) går in i striden mot hotet när en bybo slåss nära,

@@ -1798,18 +1798,27 @@ export const ammoFinns = (s: State, p: Person, v: string) => { const am = vapnet
 export function taBurna(p: Person, k: string, n: number): Record<number, number> {
   const ut: Record<number, number> = {};
   let kvar = n;
-  const ta = (del: Record<number, number>, mest: number) => { let fick = 0; for (const o of Object.keys(del)) { if (fick >= mest - 1e-9) break; const v = Math.min(mest - fick, del[+o]); if (v <= 1e-9) continue; del[+o] -= v; if (del[+o] < 1e-9) delete del[+o]; ut[+o] = (ut[+o] ?? 0) + v; fick += v; } return fick; };
   const h = p.ammo?.[k];
   if (h) {
-    const v = ta(h.ag, Math.min(kvar, h.n)); h.n -= v; kvar -= v;
+    const v = taDel(h.ag, Math.min(kvar, h.n), ut); h.n -= v; kvar -= v;
     if (h.n < 1 - 1e-9) { delete p.ammo![k]; if (!Object.keys(p.ammo!).length) p.ammo = undefined; }
   }
-  const tk = p.task, i = tk?.items?.[k] ?? 0;
-  if (kvar > 1e-9 && i >= 1 - 1e-9) {
-    const m = Math.min(kvar, Math.floor(i + 1e-9)), v = tk!.ag?.[k] ? ta(tk!.ag[k]!, m) : 0;
-    if (m - v > 1e-9) ut[BYN] = (ut[BYN] ?? 0) + m - v;
-    tk!.items![k] = i - m; if (tk!.items![k]! < 1e-9) delete tk!.items![k];
-  }
+  if (kvar > 1e-9 && p.task) taBordan(p.task, k, kvar, ut);
+  return ut;
+}
+// högst mest av delarna del tas och läggs i ut; svarar med hur mycket det blev
+function taDel(del: Record<number, number>, mest: number, ut: Record<number, number>) {
+  let fick = 0;
+  for (const o of Object.keys(del)) { if (fick >= mest - 1e-9) break; const v = Math.min(mest - fick, del[+o]); if (v <= 1e-9) continue; del[+o] -= v; if (del[+o] < 1e-9) delete del[+o]; ut[+o] = (ut[+o] ?? 0) + v; fick += v; }
+  return fick;
+}
+// högst n hela av slaget k tas ur uppgiftens börda och läggs i ut med sina ägare (det utan ägare är byns)
+export function taBordan(tk: Task, k: string, n: number, ut: Record<number, number> = {}): Record<number, number> {
+  const i = tk.items?.[k] ?? 0, m = Math.min(n, Math.floor(i + 1e-9));
+  if (m < 1 - 1e-9) return ut;
+  const v = tk.ag?.[k] ? taDel(tk.ag[k]!, m, ut) : 0;
+  if (m - v > 1e-9) ut[BYN] = (ut[BYN] ?? 0) + m - v;
+  tk.items![k] = i - m; if (tk.items![k]! < 1e-9) delete tk.items![k];
   return ut;
 }
 // byns hersir (steg 15.4.2, 15.5.10): bara byns, eftersom rövarna och gästerna inte har någon
@@ -1924,7 +1933,7 @@ export function kastLandar(s: State, p: Person, v: Vapen, x: number, y: number, 
 export function slitKastat(s: State, p: Person, st: Strid, k: Kampe) {
   if (k.skold) { const t = toolsOf(s, 'skold').find(q => q.agare === p.id) ; if (t) wearTool(s, p, 'skold', st.logg.filter(r => r.a === k.id && r.h === 'parera').length * 0.05); } // skölden slits (steg 8.7.3)
   let skott = 0;
-  for (const r of st.logg) if (r.a === k.id && r.v && r.kast && r.h !== 'vada' && !r.ner) { const am = VAP[r.v].kast!.ammo; if (am) { if (VAP[r.v].kast!.pil) skott++; continue; } if (r.v === 'sten') { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
+  for (const r of st.logg) if (r.a === k.id && r.v && r.kast && r.h !== 'vada' && !r.ner) { const kv = VAP[r.v].kast!; if (kv.pil) { skott++; continue; } if (skottAv(r.v)) { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
   if (!p.gast) skjutnaPilar(s, p, k.pil ?? 'pilar', skott, VAP.bage.kast!.rack);
 }
 // ett skott på jakt (steg 15.1.133): en pil eller sten med vapnet v (bågen, slungan) tas ur det hen bär och landar på (x, y), d rutor
@@ -1940,12 +1949,12 @@ export function skottLandar(s: State, p: Person, v: string, d: number, x: number
   else { laggPaRutan(s, k, 1, x, y, ag); count(s, kv.pil ? 'pilLigger' : 'skottLigger'); }
   return true;
 }
-// den kastade stenen (steg 15.1.69) landar där den som den kastades mot stod när striden var slut, som det kastade spjutet: den tas
-// ur kastarens hand och läggs på rutan med sin ägare. Den som slängs bort i snön eller vattnet kan försvinna (kastFaktor)
+// den kastade stenen (steg 15.1.69) och den slungade (skottLandar, steg 16.3.436) landar där den som den kastades mot stod när striden
+// var slut, som det kastade spjutet: den tas ur det kastaren bär och läggs på rutan med sin ägare. Den som slängs bort i snön eller vattnet kan försvinna (kastFaktor)
 function stenLandar(s: State, p: Person, st: Strid, r: StridRad) {
-  if ((p.ammo?.[r.v!]?.n ?? 0) < 1) return;
-  const b = st.kampar.find(q => q.id === r.b), x = b?.x ?? p.x, y = b?.y ?? p.y;
-  kastadLandar(s, p, r.v!, x, y, Math.hypot(x - p.x, y - p.y));
+  const b = st.kampar.find(q => q.id === r.b), x = b?.x ?? p.x, y = b?.y ?? p.y, d = Math.hypot(x - p.x, y - p.y);
+  if (p.gast || skottLandar(s, p, r.v!, d, x, y, () => rnd(s, 'strid')) || (p.ammo?.[r.v!]?.n ?? 0) < 1) return; // gästens är hens egna (kastLandar)
+  kastadLandar(s, p, r.v!, x, y, d);
 }
 // en kastad v ur kastarens hand hamnar på (x, y) med sin ägare, eller försvinner där
 function kastadLandar(s: State, p: Person, v: Vapen, x: number, y: number, d: number): 'borta' | undefined {

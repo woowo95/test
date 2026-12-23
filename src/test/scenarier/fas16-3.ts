@@ -11869,3 +11869,59 @@ SCENARIER.krigssed = {
     return ut;
   },
 };
+
+SCENARIER.slungstenar = {
+  text: 'Steg 16.3.436: slungans stenar går åt i strid. En bybo med slunga och fem stenar i handen slungar minst tre i en strid på kartan: efter varje kast har hen en färre, och de kastade ligger på marken eller räknas som borta. Lika när stenarna låg i bördan när striden började, och för hjälparen som står bakom de andra i mer än en minut: ingen sten slungas som hen inte har. Det gäller också en strid vars kast inte landade medan den pågick (slitKastat): stenen hamnar hos den som den kastades mot',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const HAR = 5, burna = (p: SIM.Person) => SIM.burna(p, 'sten'), borta = (s: SIM.State) => s.stat?.skottBorta ?? 0;
+    const mark = (s: SIM.State) => (s.stackar ?? []).filter(q => q.k === 'sten').reduce((a, q) => a + q.n, 0);
+    const alla = (s: SIM.State) => mark(s) + borta(s) + living(s).reduce((a, p) => a + burna(p), 0); // varje sten finns någonstans
+    const by = (n: number) => {
+      const s = SIM.createState(n, START); klockan(s, 11);
+      s.ting = SIM.tingOf(s).filter(t => !SIM.MANNISKOVAPEN.includes(t.k as never)); SIM.setAmount(s, 'sten', 0);
+      const [a, b, c] = vuxna(s) as [SIM.Person, SIM.Person, SIM.Person]; SIM.addTool(s, 'slunga', a); SIM.addTool(s, 'kniv', a); // kniven är för närstriden: slungan skjuter
+      const e = SIM.eldXY(s, s.fire); // på öppen mark en bit från elden, med fri sikt mellan dem
+      let at = { x: e.x + 12, y: e.y };
+      sok: for (let r = 10; r < 40; r++) for (const dy of [0, -8, 8, -16, 16]) { const x = Math.floor(e.x) + r, y = Math.floor(e.y) + dy; if (Array.from({ length: 11 }, (_, i) => i - 1).every(i => SIM.usable(s, x + i, y) && !SIM.isStored(s, x + i, y))) { at = { x, y }; break sok; } }
+      a.x = at.x + 0.5; a.y = at.y + 0.5; b.x = at.x + 8.5; b.y = at.y + 0.5; c.x = b.x; c.y = b.y + 1;
+      for (const p of [a, b, c]) { p.task = undefined; p.pot.mod = 20; p.pot.uthallighet = 20; }
+      return { s, a, b, c };
+    };
+    const kasten = (g: SIM.KartStrid, p: SIM.Person) => { const k = g.st.kampar.find(q => q.pid === p.id)!; return g.st.logg.filter(r => r.a === k.id && r.kast && r.v === 'slunga').length; };
+    // striden går i byns egna steg tills den är slut eller klart: hur många som kastats, och om det hen bär följt med hela vägen
+    const slass = (s: SIM.State, g: SIM.KartStrid, a: SIM.Person, klart: (n: number) => boolean) => {
+      const allt = alla(s); let kast = 0, fel = 0;
+      korTills(s, () => !!g.st.slut || klart(kast), 300, () => { kast = kasten(g, a); if (burna(a) !== HAR - kast && SIM.kartStrider(s).includes(g)) fel++; });
+      return { kast, fel, kvar: burna(a), ligger: mark(s), borta: borta(s), heltal: alla(s) === allt };
+    };
+    const rad = (r: ReturnType<typeof slass>) => `${r.kast} kast, ${r.kvar} av ${HAR} kvar, ${r.ligger} på marken, ${r.borta} borta`;
+    const prov = (namn: string, ge: (s: SIM.State, a: SIM.Person) => void) => {
+      const r = [1, 2, 3, 4, 5].map(n => { const { s, a, b } = by(n); ge(s, a); return slass(s, SIM.kartStridBorja(s, 'doda', [[a], [b]], 'en holmgång'), a, k => k >= 3); }), tre = r.filter(x => x.kast >= 3);
+      ut.push([`${namn}: i ${tre.length} av 5 byar slungas tre stenar (${tre.map(rad).join('; ')})`, tre.length >= 3 && tre.every(x => x.kvar === HAR - x.kast && x.ligger + x.borta === x.kast)]);
+      ut.push([`${namn}: hen har en sten färre efter varje kast (${r.map(x => x.fel).join(', ')} fel), och varje sten finns kvar någonstans`, r.every(x => !x.fel && x.heltal)]);
+    };
+    prov('stenarna i handen', (_s, a) => { a.ammo = { sten: { n: HAR, ag: { [a.id]: HAR } } }; });
+    // på väg hem från jakten, med stenarna i bördan: byns och utan ägare
+    for (const [namn, ag] of [['byns stenar i bördan', { sten: { 0: HAR } }], ['stenar utan ägare i bördan', undefined]] as const) prov(namn, (s, a) => { a.task = { act: 'jakt', phase: 'back', tx: a.x, ty: a.y, until: s.now + HOUR, carry: 0, why: 'Jagar', tool: 'slunga', items: { sten: HAR }, ...(ag ? { ag: { sten: { ...ag.sten } } } : {}) } as SIM.Task; });
+    // hjälparen bakom raden: två andra slåss, och hen håller stenarna i handen också när redskapen läggs i ordning varje minut
+    {
+      const { s, a, b, c } = by(1); a.ammo = { sten: { n: HAR, ag: { [a.id]: HAR } } };
+      const g = SIM.kartStridBorja(s, 'doda', [[c], [b]], 'en holmgång'); SIM.kartStridMed(s, g, a, 0, true);
+      SIM.slappAmmo(s); const kvar = burna(a), kast0 = kasten(g, a);
+      ut.push([`hjälparen (${a.task?.act}) har kvar stenarna i handen när redskapen läggs i ordning mitt i striden (${kvar} av ${HAR})`, kast0 === 0 && kvar === HAR]);
+      const r = slass(s, g, a, () => false);
+      ut.push([`hjälparen: ${r.kast} kast, ${r.ligger} på marken, ${r.borta} borta, och ingen har blivit till eller försvunnit`, r.heltal && !r.fel && r.kast <= HAR]);
+    }
+    // en strid vars kast inte landade när de kastades
+    {
+      const { s, a, b } = by(1); a.ammo = { sten: { n: HAR, ag: { [a.id]: HAR } } };
+      const st = SIM.nyStrid({ avsikt: 'skada', w: SIM.W, h: SIM.H, kampar: [SIM.personKampe(s, a, 1, 0, a.x, a.y), SIM.personKampe(s, b, 2, 1, b.x, b.y)] }, 1);
+      st.logg = [1, 2, 3].map(t => ({ t, h: t === 2 ? 'miss' : 'traff', a: 1, b: 2, v: 'slunga', kast: 1 })) as SIM.StridRad[];
+      SIM.slitKastat(s, a, st, st.kampar[0]!);
+      const dar = (s.stackar ?? []).filter(q => q.k === 'sten').every(q => Math.hypot(q.x + 0.5 - b.x, q.y + 0.5 - b.y) < 3);
+      ut.push([`tre stenar räknade efter striden: ${burna(a)} av ${HAR} kvar, ${mark(s)} vid den de kastades mot och ${borta(s)} borta`, burna(a) === HAR - 3 && mark(s) + borta(s) === 3 && mark(s) > 0 && dar]);
+    }
+    return ut;
+  },
+};
