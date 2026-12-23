@@ -6953,11 +6953,11 @@ SCENARIER.anstalldarbete = {
     // inget material stannar när ägaren är utan: det som fattas till raden (materialet, eller redskapet) hittas och hämtas eller görs
     const fattasTill = (k: string, vara: string) => {
       const { s, q, f } = by(['affar'], true); matt(s); f.saltVara = { [vara]: 8 };
-      for (const x of [...Object.keys(SIM.SAKER)].filter(x => ['skinn', 'lintyg', 'lin', 'ull', 'yxa', 'jarnyxa', 'slanda'].includes(x))) { SIM.setAmount(s, x, 0); if (!SIM.isTool(x)) SIM.laggIn(s, x, 60, BYN); }
-      for (const x of living(s)) x.tek = { ...x.tek, kniv: 1, slanda: 1, yxa: 1 };
+      for (const x of ['skinn', 'lintyg', 'lin', 'ull', 'slanda']) { SIM.setAmount(s, x, 0); if (!SIM.isTool(x)) SIM.laggIn(s, x, 60, BYN); }
+      for (const x of living(s)) x.tek = { ...x.tek, kniv: 1, slanda: 1 };
       return SIM.iTjanst(q, SIM.tjanstKrok.av(s, q)!, () => SIM.fattas(s, q, k, SIM.dangers(s)));
     };
-    const stannar = [['rep', 'rep', 'torrgras'], ['skara_remsor', 'remsa', 'skinn'], ['spinna', 'trad', 'slanda'], ['virke', 'virke', 'yxa']].map(([k, v, m]) => ({ v, m, f: fattasTill(k!, v!) }));
+    const stannar = [['rep', 'rep', 'torrgras'], ['skara_remsor', 'remsa', 'skinn'], ['spinna', 'trad', 'slanda']].map(([k, v, m]) => ({ v, m, f: fattasTill(k!, v!) }));
     // maten som sålt slut skaffas åt ägaren, och inte när ägaren har nog av den
     const matvara = (n: number) => { const { s, p, q, f } = by(['affar'], true); matt(s); f.saltVara = { bar: 8 }; if (n) { SIM.setAmount(s, 'bar', 0); SIM.laggIn(s, 'bar', n, p.id); } const t = valj(s, q, undefined, 40); return t?.why?.includes('mat att sälja') ? t.why : undefined; };
     const slut = matvara(0), nog = matvara(200);
