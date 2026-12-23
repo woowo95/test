@@ -2111,6 +2111,7 @@ SCENARIER.virkeattfa = {
     // ett hus är planerat, och väggarna är av virke
     for (const p of vuxna) Object.assign(p.tek ??= {}, { timmervagg: 1, klyvplats: 1 });
     SIM.planBuild(s);
+    for (const b of SIM.bitsOf(s)) if (SIM.fotas(b)) b.fot = 1; // stenfoten är lagd: provet gäller väggens virke, som timras på den
     for (const h of (s.hus ?? [])) for (let y = h.y - 1; y < h.y + h.h + 1; y++) for (let x = h.x - 1; x < h.x + h.w + 1; x++) SIM.groundOf(s).trees[y * SIM.W + x] = 0;
     SIM.touch(s);
     s.styre = { historia: [], oppna: [], sedan: s.now, titel: '', satt: 0, pabud: { bygg: 1 }, lagar: [], ledare: vuxna[0]!.id } as unknown as SIM.State['styre']; // byn har påbud om bygget, så att det väljs
