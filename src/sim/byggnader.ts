@@ -10,7 +10,7 @@ import { BLOTVED } from './blotved';
 import { eldPlats } from './karta';
 import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { W } from './typer';
 import { tingOf } from './agande';
 import { ARBETE, grundvarde, tingVarde, varuVarde } from './varde';
@@ -652,13 +652,13 @@ export function bytFn(s: State, h: Hus, fn: Fn) {
   h.fn = fn; h.tom = undefined; h.om = s.now; h.rumFn = rumFnKvar(h);
   h.namn = nyttNamn(s, h, fn, { v: 0, plats: 0, ag: h.ag });
   touch(s); count(s, 'bytt_' + fn);
-  log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronika(s, `${fore} blev ${husIMening(h.namn)}.`, 'bygge');
+  log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronikaBer(s, 'k_nyFunktion', h.id, { fore: husIMening(fore), hus: husIMening(h.namn) });
   husKlar(s, h);
 }
 // byns hus h rivs, och HUS.rivTillbaka av träet kommer tillbaka till byn
 export function rivTomt(s: State, h: Hus) {
   const ved = rivHus(s, h, true);
-  log(s, `${stor(iMening(h.namn))} behövdes inte längre och revs. ${stor(antal(Math.round(ved), 'ved'))} kom tillbaka till byn.`, 'world'); kronika(s, `${h.namn} revs.`, 'bygge');
+  log(s, `${stor(iMening(h.namn))} behövdes inte längre och revs. ${stor(antal(Math.round(ved), 'ved'))} kom tillbaka till byn.`, 'world'); kronikaBer(s, 'k_rivet', h.id, { hus: husIMening(h.namn) });
 }
 // det huset används till just nu, i golvrutor (steg 16.3.82): HUS.sovPer rutor för varje sovplats där någon sover, lagerrutorna där
 // något ligger och rutorna under stationerna man arbetar vid. Byggplanen räknar ur det vad som går förlorat när huset byter funktion

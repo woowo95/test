@@ -31,17 +31,16 @@ import { ARSTID, iIstiden } from './tid';
 import { ageOf, ALDER, KROPP, count } from './folk';
 import { chansPer, clamp, rnd } from './slump';
 import { bristGrad } from './naring';
-import { living } from './folk';
+import { byId, living } from './folk';
 import { roomAt } from './byggnad';
 import { eldarOf, eldXY } from './eld';
 import { notis } from './notiser';
 import { kn, learnK } from './kunskap';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { tanke } from './tankar';
 import { allaBarn } from './uppvaxt';
 import { HALSA, botad } from './halsa';
 import { RYKTE, handelse } from './rykten';
-import { kronikaBer } from './berattelser';
 
 export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta' | 'rus';
 export interface SjukStadium { fran: number; text: string; fras: string } // från hur långt sjukdomen kommit (0–1): det kortet säger, och fras = symtomen som en verbfras för notiserna (steg 16.1.25)
@@ -267,7 +266,7 @@ function larSmittan(s: State, p: Person, k: SjukId) {
 function epidemi(s: State, p: Person, k: SjukId) {
   const e = s.epidemi?.k === k && living(s).some(q => q !== p && q.sjuk?.k === k) ? s.epidemi : (s.epidemi = { k, ids: [] });
   if (!e.ids.includes(p.id)) e.ids.push(p.id);
-  if (!e.skriven && e.ids.length >= Math.max(3, living(s).length * SJUK.epidemi)) { e.skriven = 1; allaBarn(s, 'epidemi'); kronika(s, `${SJUKDOMAR[k].namn} gick genom byn. ${stor(tal(e.ids.length))} blev sjuka.`, 'sjukdom'); count(s, 'epidemi'); }
+  if (!e.skriven && e.ids.length >= Math.max(3, living(s).length * SJUK.epidemi)) { e.skriven = 1; allaBarn(s, 'epidemi'); kronikaBer(s, 'k_epidemiBorjar', e.ids[0]!, { sjukdom: SJUKDOMAR[k].bf, antal: tal(e.ids.length), forsta: byId(s, e.ids[0]!)?.name ?? 'någon', smittat: living(s).some(q => q.sjuk?.k === k && q.sjuk.av !== undefined && e.ids.includes(q.id)) }); count(s, 'epidemi'); }
 }
 
 // näringen i motståndet (steg 15.1.107, Sjukdomar: Motståndet): protein och vitaminer, inte mättnaden. Den som har det som

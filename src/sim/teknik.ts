@@ -628,5 +628,5 @@ export function kunskapDod(s: State, p: Person) {
   if (!ppl.length || !borta.length) return; // byn dör ut, eller någon annan kan det
   count(s, 'tekForlorad', borta.length);
   const konst = och(borta.map(t => gora(t))); // "att odla och att leda byn"
-  kronika(s, `Med ${p.name} dog ${borta.length > 1 ? 'konsterna' : 'konsten'} ${konst}.${halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och minns det bara till hälften.` : ''}`, 'forlust');
+  kronikaBer(s, 'k_konstDog', p.id, { ...personFalt(p), ord: borta.length > 1 ? 'konsterna' : 'konsten', konst, halv: halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och mindes det bara till hälften.` : '' });
 }

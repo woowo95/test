@@ -96,7 +96,7 @@ export const PROJEKT_TAL = balans('projekt', {
   rep: 0.5, // ... repet när förrådet är tomt
   naver: 0.5, // ... nävern när projekten saknar den, som repet (steg 16.3.54)
   virke: 0.8, // ... virket när förrådet saknar det byn vill bygga av (steg 4.5.5.2)
-  stubbe: 1, // ... att gräva bort stubbarna där något ska byggas (steg 6.5.7, skog.ts)
+  stubbe: 1, // ... att gräva bort stubbarna där något ska byggas och i gångstråken (steg 6.5.7 och 16.3.278, skog.ts)
   plantera: 0.6, // ... att flytta plantor när de närmaste träden att fälla står långt bort (steg 6.5.2, skogsvard.ts)
   dorrpost: 0.3, gavel: 0.3, // snideriet (steg 16.3.19)
   pryda: 0.3, // prydnaderna på huset (steg 16.3.20, prydnad.ts)
@@ -131,7 +131,7 @@ export interface Uppgift { act: Act; text: string; min?: number; tool?: string; 
 export interface ProjektFara { kyla: boolean; gras: number }
 export interface ProjektDef {
   namn: string; vikt: number;
-  skal?: string; // skälet när namnet är en handling eller inte passar efter "Byn saknar" (steg 12.1.50): "Stubbar står där något ska byggas"
+  skal?: string; // skälet när namnet är en handling eller inte passar efter "Byn saknar" (steg 12.1.50): "Stubbar står i vägen för ett bygge"
   vapen?: true; // ett vapen, en sköld eller en rustning (Vapenandelen, steg 15.4.2)
   arver?: string; // det projektet gör (tyget, plankorna): vikten är den största av vikt och vikten hos projekten som saknar det (projektSaknar, steg 16.3.314)
   sparar?: readonly string[]; // redskapen projektet gör, som används i ett arbete (ACTS.redskap): vikten är den tid det bästa av dem sparar (redskapVikt, steg 16.3.314), i stället för vikt
@@ -433,10 +433,10 @@ export const PROJEKT: Record<string, ProjektDef> = {
       return b && { act: 'rojaSly', text: b.hinder ? 'Röjer en buske där något ska stå.' : 'Röjer sly som växer i ett gångstråk.', min: ODLING.rojaMin, spot: { x: b.x, y: b.y } };
     },
   },
-  // stubbarna där något ska stå grävs bort först (steg 6.5.7, skog.ts)
+  // stubbarna där något ska stå och i gångstråken grävs bort först (steg 6.5.7 och 16.3.278, skog.ts)
   stubbe: {
-    namn: 'Gräva bort stubbar', vikt: PROJEKT_TAL.stubbe, skal: 'Stubbar står där något ska byggas',
-    brist: s => stubbBrist(s), // bristen av det stubbarna står i vägen för: ett bygge, ett fält eller en lagerplats (steg 16.3.171)
+    namn: 'Gräva bort stubbar', vikt: PROJEKT_TAL.stubbe, skal: 'Stubbar står i vägen för ett bygge, ett lager, ett fält eller ett gångstråk',
+    brist: s => stubbBrist(s), // bristen av det stubbarna står i vägen för: ett bygge, ett fält, en lagerplats (steg 16.3.171) eller ett gångstråk (steg 16.3.278)
     kostnad: () => SKOG.stubbeMin / 60 * ARBETE,
     kan: (s, p) => !!stubbeSpot(s, p),
     uppgift: (s, p) => stubbeUppgift(s, p),

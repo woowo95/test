@@ -2,7 +2,7 @@ import { alltAv, RECEPT } from './recept';
 import { iHageRuta } from './hagruta';
 import { notis } from './notiser';
 import { stubbeOn } from './stubbar';
-import { tabortBuske } from './buskar';
+import { arBuske, tabortBuske } from './buskar';
 import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent } from './folk';
 import { FYND, richness, rikNu, takeFrom } from './fynd';
@@ -69,7 +69,8 @@ import { BIN, pollinerad } from './bin';
 // och alla stationer (också utkantens). `rutaFri` kräver att en ny eller växande ruta ligger utanför (`utanfor`: inte i
 // `nara` och inte i byns område), och fältets mitt högst `faltTill` (25) rutor utanför byns område; bäst är platsen
 // närmast området, där varje vuxet träd räknas som `skogKost` (8) rutor längre bort, så att en glänta eller äng en bit
-// bort väljs före skog nära byn (steg 6.2.9; scenariot `faltglanta`). Latrinen ligger helst `STATION.latrinMal` rutor
+// bort väljs före skog nära byn (steg 6.2.9; scenariot `faltglanta`), och varje buske
+// som `buskKost` (0,3; scenariot `faltbuske`). Latrinen ligger helst `STATION.latrinMal` rutor
 // från byns område. Handlingen `odla` (handlingar.ts, `startsOnArrival`): `startOdla` (paborjat.ts) skapar fältet eller
 // tar fröna, `workOdla`/`finishOdla` (MEDAN/KLAR i steg.ts). `faltNu` (val.ts, day): skörden går före förbättringar, och
 // den som börjat på sitt fält arbetar vidare när ingen fara går före. Fröna (saker.ts) har `haller` som maten, så att de
@@ -99,6 +100,7 @@ export const ODLING = balans('odling', {
   faltStig: 3, // fältet ligger utanför byns område och så många rutor från allt som står, med plats för en stig (steg 3.10.14) ...
   faltTill: 25, // ... och dess första rad högst så här många rutor utanför byns område (omrade.ts, steg 6.2.4; 8 före steg 6.2.9)
   skogKost: 8, // ett vuxet träd på platsen räknas som så många rutor längre bort: det fälls först (steg 3.6.9). Så väljer byn en glänta eller äng en bit bort före skog nära byn (steg 6.2.9; 2 före)
+  buskKost: 0.3, // en buske på platsen räknas som så många rutor längre bort, ungefär som en ruta ungskog: den är borta för gott när rutan röjs, och byn mister bären och grenarna den ger (steg 16.3.279)
   // arbetet per ruta är kort, så att fälten kan bli stora (Björn efter v107, steg 2.10.13; kortare i steg 3.10.23.4)
   rojaMin: 3, // minuters arbete per ruta att röja gräs, buskar och ungskog (5 före steg 3.10.23)
   beredaMin: 4, // minuters arbete per ruta att gräva upp jorden för hand (8 före steg 3.10.23) ...
@@ -380,18 +382,19 @@ export function rutaFri(s: State, g: Grans, x: number, y: number, yxa = nTools(s
 }
 
 // var ett nytt fält med n rutor och bredden w läggs: alla rutor fria och utanför byns gräns, första raden högst faltTill rutor
-// utanför byns område och så nära det som det går (utanforByn), lite ungskog. Samma plats varje gång (ingen slump). Sparas per by
+// utanför byns område och så nära det som det går (utanforByn), lite ungskog och få buskar. Samma plats varje gång (ingen slump). Sparas per by
 // och timme (regel 4), ett svar för varje fråga (steg 15.1.230): fälten frågar med olika bredd och storlek, hagen med vatten och
 // ängen utan stråk, så de knuffar inte ut varandra. Allt töms när timmen eller byggV ändras
 const siteCache = new WeakMap<State, { tim: number; bv: number; m: Map<string, { x: number; y: number } | undefined> }>();
 // vatten: hagens plats (steg 15.1.144), som kostar 1 + vatten × avståndet till vattnet / sidan gånger mer
-export function faltSite(s: State, w: number, n: number, utanStrak = false, vatten = 0) {
+// busk: vad en buske på platsen kostar. Hagen och ängen röjs inte (buskarna står kvar, och i hagen är de bete), så de frågar med 0
+export function faltSite(s: State, w: number, n: number, utanStrak = false, vatten = 0, busk = ODLING.buskKost) {
   const tim = Math.floor(s.now / HOUR), bv = s.byggV ?? 0;
   let c = siteCache.get(s);
   if (!c || c.tim !== tim || c.bv !== bv) { c = { tim, bv, m: new Map() }; siteCache.set(s, c); }
-  const key = `${utanStrak ? 's' : ''}${vatten ? `v${vatten}` : ''}:${faltOf(s).length}:${s.stackar?.length ?? 0}:${s.hagar?.length ?? 0}:${s.angar?.length ?? 0}:${w}:${n}`;
+  const key = `${utanStrak ? 's' : ''}${vatten ? `v${vatten}` : ''}b${busk}:${faltOf(s).length}:${s.stackar?.length ?? 0}:${s.hagar?.length ?? 0}:${s.angar?.length ?? 0}:${w}:${n}`;
   if (c.m.has(key)) return c.m.get(key);
-  const at = hittaSite(s, w, n, utanStrak, vatten);
+  const at = hittaSite(s, w, n, utanStrak, vatten, busk);
   c.m.set(key, at);
   return at;
 }
@@ -403,7 +406,7 @@ function radUt(s: State, o: ReturnType<typeof omrade>, b: number) {
   let a = m.get(b); if (!a) m.set(b, a = new Float64Array(W * H).fill(NaN));
   return (x: number, y: number) => { const i = y * W + x, v = a![i]; return v === v ? v : (a![i] = utanforByn(s, x + b / 2, y + 0.5)); };
 }
-function hittaSite(s: State, w: number, n: number, utanStrak: boolean, vatten: number) {
+function hittaSite(s: State, w: number, n: number, utanStrak: boolean, vatten: number, busk: number) {
   const land = vatten ? djupOf(s.seed).land : undefined;
   const o = omrade(s), gr = byGrans(s), g = groundOf(s), rader = Math.ceil(n / w), b = Math.min(w, n);
   const R = ODLING.faltTill + w + rader + 1;
@@ -416,7 +419,7 @@ function hittaSite(s: State, w: number, n: number, utanStrak: boolean, vatten: n
     if (u0 > ODLING.faltTill || u >= bs) continue; // längre bort än den bästa hittills: blir aldrig bättre
     const ny = { x, y, w, dir: faltRiktning(s, y), n } as Falt;
     let ok = true, unga = 0, vd = Infinity;
-    for (let k = 0; k < n && ok; k++) { const r = rutaXY(ny, k); if (!inMap(r.x, r.y) || !friRuta(r.x, r.y) || utanStrak && paStrak(s, r.x, r.y)) ok = false; else { const tr = g.trees[r.y * W + r.x]; unga += tr >= FOREST ? ODLING.skogKost : tr; if (land) vd = Math.min(vd, land[r.y * W + r.x] - 1); if (u + unga >= bs) ok = false; } }
+    for (let k = 0; k < n && ok; k++) { const r = rutaXY(ny, k); if (!inMap(r.x, r.y) || !friRuta(r.x, r.y) || utanStrak && paStrak(s, r.x, r.y)) ok = false; else { const i = r.y * W + r.x, tr = g.trees[i]; unga += (tr >= FOREST ? ODLING.skogKost : tr) + (arBuske(g, i) ? busk : 0); if (land) vd = Math.min(vd, land[r.y * W + r.x] - 1); if (u + unga >= bs) ok = false; } }
     if (!ok) continue;
     const sc = (u + unga) * (land ? 1 + vatten * Math.max(0, vd) / w : 1); // hagen: närmare vattnet är bättre (steg 15.1.144)
     if (sc < bs) { bs = sc; best = { x, y }; }

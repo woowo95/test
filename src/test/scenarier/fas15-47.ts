@@ -135,7 +135,7 @@ SCENARIER.banerbyte = {
     const skam = SIM.living(s).filter(p => !p.gast && p.thoughts.some(t => t.k === 'banerSkam')).length;
     const rel1 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, v1 = SIM.projektVarde(s, 'baner');
     const rykte = (vl.kronika ?? []).find(h => h.k === 'baner' && h.by === rad.nr && h.mot === vl.huvud);
-    const krona = (s.hist?.kronika ?? []).slice(bk0).some(k => /tog byns baner/.test(k[1]));
+    const krona = (s.hist?.kronika ?? []).slice(bk0).some(k => k[2] === 'k_banerTaget');
     // steg 16.3.41: ett baner med två färgbad kvar rövas och tas tillbaka, och färgerna som återstår följer med
     const sf = SIM.cloneState(testBy(10));
     sf.ting = (sf.ting ?? []).filter(t => t.k !== 'baner'); delete sf.banerForlust;

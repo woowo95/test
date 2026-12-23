@@ -1,6 +1,6 @@
 import type { GruppVikter } from './grupper';
 import { FANG, fangelseDygn, fangelseLedigt, satHardStraff, satt } from './fangelse';
-import { han, heltOrd, honom, slaktOrd } from './ord';
+import { heltOrd, honom, slaktOrd, spelTid } from './ord';
 import { ALDER, REL, ageOf, alive, byId, count, franMitt, isKin, isParent, living, log, relKey, stat, vuxnaOf } from './folk';
 import { LAGAR, efterlevs, lagForBrott, straffNu, straffSteg, tasUppKvall } from './lagar';
 import type { Lag } from './lagar';
@@ -10,7 +10,7 @@ import { kartStridBorja, stridPagar } from './kartstrid';
 import { EFTER } from './efterstrid';
 import { KYRKA, kyrkaKvall, overstePrast, budHindrar } from './kyrka';
 import { dopKvall } from './bynamn';
-import { ARSTIDER, Fyllning, berattelse, fyll, kronikaBer, och, personFalt, valjVariant } from './berattelser';
+import { ARSTIDER, Fyllning, type MallId, berattelse, fyll, och, personFalt, valjVariant } from './berattelser';
 import { skada } from './halsa';
 import { SJUKDOMAR, isSick } from './sjukdom';
 import { die, leave } from './liv';
@@ -27,7 +27,7 @@ import { UPPV, upplev, barnTill } from './uppvaxt';
 import { foodOf } from './lager';
 import { radKrok } from './radtal';
 import { ambeteKrok, sattFlyttSkal } from './flyttskal';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { Sed, drarSed, duty, influence } from './seder';
 import { knows } from './teknik';
 import { Bevis, HANDELSER, HandelseTyp, INTRYCK, allmant, anseende, asiktOm, handelse, ryktbarhet, styrka, vittnen } from './rykten';
@@ -745,7 +745,7 @@ function valj(s: State) {
     if (best && valet && best !== valet && Math.abs((s.seder.v.fortjanst ?? 0)) < TRON.arv + TRON.kris) { // olika sätt ger olika kandidater (steg 8.3.6)
       count(s, 'tronfoljdskris'); satt = TRON.sattFel;
       const text = `Byn är oenig om vem som ska leda: ${best.name} eller ${valet.name}.`;
-      log(s, text, 'world', [best.id, valet.id]); kronika(s, text, 'ledare');
+      log(s, text, 'world', [best.id, valet.id]); kronikaBer(s, 'k_tronkris', best.id, { a: best.name, b: valet.name });
       for (const p of vuxna) p.missnoje = clamp((p.missnoje ?? 0) + TRON.krisMiss, 0, 1);
     }
     const tom = !best; // sättet gav ingen kandidat (steg 12.1.60: den som både ärver och vinner omröstningen börjar inte lågt)
@@ -810,7 +810,7 @@ function seOverTitel(s: State, l: Person) {
   st.titel = ny;
   const h = st.historia[st.historia.length - 1];
   if (h?.id === l.id && h.till === undefined) { if (forr && TITELNAMN.has(forr)) (h.forr ??= []).push(forr); h.titel = ny; }
-  if (forr && TITELNAMN.has(forr)) { log(s, `Byn kallar nu ${l.name} för ${ny.toLowerCase()}.`, 'world', [l.id]); kronika(s, `Byn började kalla ${l.name} för ${ny.toLowerCase()}.`, 'ledare'); }
+  if (forr && TITELNAMN.has(forr)) { log(s, `Byn kallar nu ${l.name} för ${ny.toLowerCase()}.`, 'world', [l.id]); kronikaBer(s, 'k_titel', l.id, { ...personFalt(l), fore: forr.toLowerCase(), titel: ny.toLowerCase() }); }
 }
 // den störtade eller den som ville störta drivs ut (steg 8.3.11–8.3.12)
 export function utvisa(s: State, q: Person, av: Person, varfor: string) {
@@ -825,11 +825,12 @@ function drivUt(s: State, q: Person) {
   const bar = leave(s, q);
   radKrok.utflytt(s, 1, { delar: { hunger: 0, fredlos: true }, mat: mat - foodOf(s), med: [q], bar }); // med det hen bär (steg 15.1.192)
 }
-export function slutarStyre(s: State, varfor: string) {
+// hur en ledare slutar, och krönikans mall för det (steg 16.3.282)
+const SLUT = { dog: 'k_ledareDog', 'lämnade byn': 'k_ledareFlyttade', avsattes: 'k_ledareAvsatt', störtades: 'k_ledareStortad', 'drevs ut': 'k_ledareUtdriven' } as const satisfies Record<string, MallId>;
+export function slutarStyre(s: State, varfor: keyof typeof SLUT) {
   const st = s.styre!, h = st.historia[st.historia.length - 1], l = byId(s, st.ledare!);
   if (h && h.till === undefined) { h.till = s.now; h.slut = varfor; }
-  const SLUT: Record<string, string> = { dog: `${l?.name} ledde byn tills ${l && han(l)} dog.`, 'lämnade byn': `${l?.name} lämnade byn och därmed också styret.`, avsattes: `${l?.name} avsattes som byns ledare.`, störtades: `${l?.name} störtades.`, 'drevs ut': `${l?.name} drevs ut ur byn och leder den inte längre.` }; // skälet i en mening, inte i en parentes (steg 15.1.118)
-  if (l) kronika(s, `${SLUT[varfor] ?? `${l.name} slutade leda byn.`}${l.left !== undefined && l.flyttSkal?.text ? ` ${l.flyttSkal.text}` : ''}`, 'ledare'); // den som flyttade: samma skäl (B.42)
+  if (l) kronikaBer(s, SLUT[varfor], l.id, { ...personFalt(l), tid: spelTid(s.now - (st.sedan ?? s.now)), skal: l.left !== undefined && l.flyttSkal?.text ? ` ${l.flyttSkal.text}` : '' }); // den som flyttade: samma skäl (B.42)
   st.hanForbud = undefined; st.ledare = undefined; st.sedan = undefined; st.titel = undefined; st.pabud = undefined; st.pabudAi = undefined;
   if (!vuxnaOf(s).some(p => knows(p, 'ledarskap'))) log(s, 'Ingen i byn kan leda den längre. Påbuden gäller inte mer.', 'world');
 }
@@ -936,7 +937,7 @@ function doma(s: State, l: Person) {
     if (steg === 5) q.tjanst = now + STR.tjanstDygn * DAY;
     if (steg === 7) q.utanRost = true;
     if (steg === 8) q.utanVard = now + STR.vardDygn * DAY; // ingen vårdar hen under tiden (vardRatt i halsa.ts)
-    if (steg === 6) { r.dog = true; q.brottsling = true; kronika(s, `${q.name} dömdes till döden.`, 'ledare'); die(s, q, 'avrattad'); continue; }
+    if (steg === 6) { r.dog = true; q.brottsling = true; kronikaBer(s, 'k_dodsdom', q.id, { ...personFalt(q), ledare: l.name, brott: brottText(b, l.name, l), falsk: !!b.falsk }); die(s, q, 'avrattad'); continue; }
     if (steg === 1) q.skam = now + STR.skamDygn * DAY;
     if (steg === 0 && STOLD.has(b.h) && drabbad && alive(drabbad) && drabbad !== q) upplev(s, drabbad, 'bestulenMild', q.name); // den bestulna drar mot Fejd (steg 15.1.159)
     if (steg === 9) { const h = fangelseLedigt(s); if (h) { const dygn = fangelseDygn(vikt); r.dygn = dygn; satt(s, q, h, `Dömd för att ${hon(q)} ${brottText(b, l.name, l)}`, now + dygn * DAY, true); q.fange!.av = l.id; } }

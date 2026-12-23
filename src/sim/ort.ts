@@ -1,4 +1,4 @@
-import { artikel, tal } from './ord';
+import { artikel, spelTid, tal } from './ord';
 // ---------- platsen i minnet (fas 11.4, Flera samhällen: Platsen i minnet) ----------
 // Det en person vet om en plats i världen är en lärdom av slaget ort (LARDOMAR i minne.ts): platsens nummer (a), nivån (v, en
 // rad i ORTNIVA: rykte, känt eller besökt), säkerheten (c), tiden då uppgifterna senast hördes (t) och för ett rykte den som
@@ -21,7 +21,7 @@ import { balans } from './balans';
 import { findL, MINNE, nyhet, stark, tillit, trimLardomar } from './minne';
 import { delade } from './berattelser';
 import { alive, byId, count, gjort, living } from './folk';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelseText, VarldHandelse, VARLDSHANDELSER } from './varldkronika';
 import { sparadVag } from './vagval';
@@ -219,7 +219,7 @@ export function raknaBynVet(s: State) {
     if (s.people.some(q => alive(q) && !q.gast && findL(q, 'ort', nr))) continue; // den som är ute minns den ännu
     if (kartSkrifter(s).some(x => x.k.platser?.some(y => y.nr === nr))) continue; // eller har kartan med sig
     const om = fore[nr]!.vem.map(id => byId(s, id)).find(x => x && x.died !== undefined);
-    kronika(s, `Ingen i byn minns längre ${platsText(s, nr, 'sort')}${om ? `; ${om.name} var den sista som visste om den` : ''}.`, 'forlust');
+    kronikaBer(s, 'k_ortGlomd', nr, { plats: platsText(s, nr, 'sort'), sist: om ? `; ${om.name} var den sista som visste om platsen` : '', karta: !fore[nr]!.vem.length && !!fore[nr]!.kartor?.length });
     count(s, 'ortGlomdIByn');
   }
   s.bynVet = { t: s.now, p: ny };
@@ -537,6 +537,7 @@ export function hortHandelse(s: State, h: VarldHandelse): boolean {
 function nyhetNarByn(s: State, p: Person, nr: number, t0: number, t1: number, src: number | undefined) {
   const vl = s.varld, e = s.bynVet?.p[nr];
   if (!vl || p.gast || (e && e.t >= t1)) return; // byn har redan hört det
+  const visste = e?.t; // hur gammalt det byn visste var, för krönikans rad
   if (e && e.t > t0) t0 = e.t; // det byn redan hört genom någon annan skrivs inte igen (steg 12.1.64)
   if (e) { e.t = t1; if (!e.vem.includes(p.id)) e.vem.push(p.id); }
   else (s.bynVet ??= { t: s.now, p: {} }).p[nr] = { v: findL(p, 'ort', nr)?.v ?? O_KANT, t: t1, vem: [p.id] }; // tills det räknas om
@@ -550,7 +551,7 @@ function nyhetNarByn(s: State, p: Person, nr: number, t0: number, t1: number, sr
   }
   if (!vad.length) return; // inget har ändrats i spannet: ingen nyhet (steg 12.1.64)
   const kom = src !== undefined ? byId(s, src) : p, text = `Nyheter från ${platsText(s, nr)}: ${vad.join('. ')}. ${kom?.name ?? 'Någon'} kom med nyheten.`;
-  kronika(s, text, 'nyhet');
+  kronikaBer(s, 'k_nyhet', nr, { plats: platsText(s, nr), vad: vad.join('. '), kom: kom?.name ?? 'någon', tid: visste === undefined ? undefined : spelTid(s.now - visste) });
   notis(s, 'nyhet', text, [p.id, ...(kom && kom !== p && !kom.gast ? [kom.id] : [])]);
   count(s, 'nyhetNarByn');
 }

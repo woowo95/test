@@ -10,7 +10,7 @@ import { ALDER, ageOf, alive, count, isParent, living, log, relKey, stat } from 
 import { influence, vagSida } from './seder';
 import { UPPV, formas, upplev } from './uppvaxt';
 import { yearNo } from './tid';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { bytaChans, egendomIVed } from './kultlatt';
 import type { IntryckTyp } from './rykten';
 import type { FargId } from './farg';
@@ -18,7 +18,7 @@ import { isSick } from './sjukdom';
 import { kyrkansForrad } from './kyrka';
 import { releaseOwner } from './lager';
 import { kyrkaId } from './egendom';
-import { kronikaBer } from './berattelser';
+import { personFalt } from './berattelser';
 
 // Religionen (fas 4.1, "Religion" i designdokumentet). Andligheten (steg 4.1.1.1) är en egenskap hos varje person, 0–100:
 // hur viktigt det heliga är för hen, inte vad hen tror på. Den ärvs delvis och flyttas av upplevelserna (uppvaxt.ts, steg
@@ -445,7 +445,7 @@ function namnge(s: State, tr: Tro, folk: Person[]) {
   nyGud(s, tr, d.omr, teckenText(tr.k, tr.om), p); // den första guden kommer ur tecknet
   count(s, 'tro_namn');
   log(s, `${storOrd(tal(folk.length))} tror nu på ${liten(tr.bakom)}. Tron har fått ett namn: ${tr.namn}.`, 'rel', folk.map(q => q.id));
-  kronika(s, `${tr.namn} fick sitt namn. ${tr.ber}`, 'tro'); // raden står under sitt år i krönikan (steg 15.1.49)
+  kronikaBer(s, 'k_troNamn', tr.id, { tro: tr.namn, antal: tal(folk.length), ber: tr.ber }); // raden står under sitt år i krönikan (steg 15.1.49)
 }
 
 // ---------- gudarna (steg 4.1.5) ----------
@@ -474,22 +474,22 @@ function gudNamn(s: State, omr: GudOmr, p: Person | undefined) {
 function nyGud(s: State, tr: Tro, omr: GudOmr, h: string, p: Person | undefined) {
   const d = GUD_OMR[omr], ar = yearNo(s), tro = troNamn(tr, s);
   const fp = tr.natur > GUD.forfader ? s.people.find(q => !alive(q) && forfaderOmr(s, tr, q) === omr) : undefined;
-  let g: Gud, kron = '';
-  if (fp) { g = forfader(s, tr, fp, omr); kron = g.ber; }
+  let g: Gud;
+  if (fp) g = forfader(s, tr, fp, omr);
   else if (tr.natur < GUD.ande) {
     const t = TDEF[tr.k], i = pick(s, t?.i && t.omr === omr ? t.i : d.i, 'tro', p), namn = gudNamn(s, omr, p); // tecknet kan säga var anden bor (steg 13.1.9)
     g = { omr: [omr], namn, form: 'ande', i, t: s.now, ar, bekr: s.now, ber: gudBer('ande', h, ar, tro, namn, d.om, i) };
-    kron = gudBer('ande', h, undefined, tro, namn, d.om, i);
   } else {
     const namn = gudNamn(s, omr, p);
     g = { omr: [omr], namn, form: 'gud', t: s.now, ar, bekr: s.now, ber: gudBer('gud', h, ar, tro, namn, d.om) };
-    kron = gudBer('gud', h, undefined, tro, namn, d.om);
   }
   (tr.gudar ??= []).push(g);
   count(s, 'gud_ny'); count(s, 'gud_' + g.form);
   log(s, `${tro} har fått en ${formNamn(g.form)}: ${g.namn}, som råder över ${d.om}.`, 'rel', troende(s, tr).map(q => q.id));
-  kronika(s, kron, 'tro'); // utan året: raden står under sitt år (steg 15.1.49)
+  if (fp) kronikaForfader(s, tr, g, fp); else kronikaBer(s, 'k_gud', tr.id * 100 + tr.gudar!.length, { h, tro: liten(tro), gud: g.namn, ande: g.i, rar: d.om, namn: p?.name }); // utan året: raden står under sitt år (steg 15.1.49)
 }
+// förfadern i krönikan: den döda p som blev guden g i tron tr
+const kronikaForfader = (s: State, tr: Tro, g: Gud, p: Person) => kronikaBer(s, 'k_forfader', p.id, { ...personFalt(p), gud: g.namn, dar: yearNo(s, p.died!), tro: liten(troNamn(tr, s)), rar: GUD_OMR[g.omr[0]].om });
 function forfader(s: State, tr: Tro, p: Person, omr: GudOmr): Gud {
   const namn = forfaderNamn(p), ar = yearNo(s), dar = yearNo(s, p.died!);
   return { omr: [omr], namn, form: 'forfader', pid: p.id, t: s.now, ar, bekr: s.now, ber: `${namn} levde i byn och dog år ${dar}. Ingen som kände ${p.sex === 'k' ? 'henne' : 'honom'} lever längre, men byn berättar fortfarande om ${p.sex === 'k' ? 'henne' : 'honom'}, och de som tror på ${liten(troNamn(tr, s))} säger att ${p.name} vakar över ${GUD_OMR[omr].om}.` };
@@ -527,7 +527,7 @@ function gudSteg(s: State, tr: Tro, h = 1) {
         const g = forfader(s, tr, fp, forfaderOmr(s, tr, fp)!);
         tr.gudar!.push(g); count(s, 'gud_ny'); count(s, 'gud_forfader');
         log(s, `${troNamn(tr, s)} har fått en förfader: ${g.namn}, som vakar över ${GUD_OMR[g.omr[0]].om}.`, 'rel', troende(s, tr).map(q => q.id));
-        kronika(s, g.ber, 'tro');
+        kronikaForfader(s, tr, g, fp);
       }
     }
   }
@@ -574,8 +574,9 @@ export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, f
   for (const sk of s.troSkalor ?? []) satSkala(s, tr, sk);
   if (tr.sk && 'krig' in tr.sk) tr.sk.krig = rt.krig; // hembyns läggning
   count(s, 'tro_utifran');
+  const forsta = !tron.some(t => t !== tr && troNamn(t, s) === rt.namn);
   const text = `${p.name} kom${fran ? ` från ${fran}` : ''} med ${rt.namn.toLowerCase()}, och tron finns nu i byn.`;
-  log(s, text, 'rel', [p.id]); kronika(s, text, 'tro'); notis(s, 'tro', text, [p.id]);
+  log(s, text, 'rel', [p.id]); kronikaBer(s, 'k_troUtifran', p.id, { ...personFalt(p), forsta, fran: fran ? ` från ${fran}` : '', tro: liten(rt.namn) }); notis(s, 'tro', text, [p.id]);
   return tr;
 }
 // den som flyttar in från raden r bär dess tro, med chansen att hen hör till de troende där (andelen)

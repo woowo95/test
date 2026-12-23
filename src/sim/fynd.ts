@@ -3,11 +3,11 @@
 // `FANGST` överst i filen; fiskeredskapens napp och hall (`napp`, `hall`) står i raderna för fiske i handlingar.ts
 import { tal } from './ord';
 import { TIMMINNEN, binIn, binUt } from './timminne';
-import { Avst, bynsAvstand, bynsMitt } from './omrade';
+import { Avst, bynsAvstand, bynsMitt, utanforByn } from './omrade';
 import { upplev } from './uppvaxt';
 import { PLATS, rektAvstand } from './plats';
 import { count, forstaGang, franMitt, gjort, stat, log } from './folk';
-import { eldPlats, getMap, hash, perKarta, vnoise } from './karta';
+import { getMap, hash, perKarta, vnoise } from './karta';
 import { Markslag, groundOf, markslag, startGround, tileOf } from './mark';
 import { clamp, clampI, hash3, pickNarmaste, rnd } from './slump';
 import { kn, learnK, useK } from './kunskap';
@@ -63,7 +63,7 @@ export const FANGST = balans('fangst', {
   giftSjukMin: 6, giftSjukSpann: 10, // förgiftningen varar Min till Min + Spann timmar
   giftHalsa: 0.25, // ... och tar så här mycket hälsa
   giftTanke: -0.3, giftTankeDygn: 0.5, // tanken efter förgiftningen och hur länge den varar (dygn)
-  bolmortR: 20, // bolmörten växer inte längre än så här många rutor från byns eld (steg 15.6.2)
+  bolmortR: 20, // bolmörten växer inte längre än så här många rutor från byns område (utanforByn, steg 15.6.2)
   giftLar: 0.4, giftKand: 0.75, // hur mycket den förgiftade lär sig om svamp, och kunskapen över vilken hen kan skilja kantarellen från spindlingen
 });
 
@@ -300,12 +300,12 @@ const DEF = {
     uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] }, saker: ORT_SAKER,
   },
   // bolmörten (steg 15.6.2, syner.ts): ett ogräs på öppen mark nära husen, där marken är trampad och gödd, på sommaren och
-  // hösten. Mönstret ger fläckarna, och den växer lika mycket överallt inom FANGST.bolmortR från byns eld; den plockas på
+  // hösten. Mönstret ger fläckarna, och den växer lika mycket överallt inom FANGST.bolmortR från byns område; den plockas på
   // samlarrundan när byn vill ha den
   bolmort: {
     namn: 'Bolmört', grupp: 'vaxter', ikon: 'bolmort', farg: 0x898b4c, topp: 1, arstid: [0, 0.2, 1, 0.8], torka: 0.6,
     monster: { salt: 137, skala: 3, period: 56, troskel: 0.6, gles: 0.4 },
-    bas: (s, i, m) => { if (!land(s, i) || groundOf(s).trees[i] >= FOREST) return 0; const e = eldPlats(s), d = Math.hypot(i % W - e.x, Math.floor(i / W) - e.y); return d > FANGST.bolmortR ? 0 : m; },
+    bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] < FOREST && utanforByn(s, i % W, Math.floor(i / W)) <= FANGST.bolmortR ? m : 0,
     uttag: { full: 1, reach: 0, regrow: [0, 1 / 300, 1 / 120, 1 / 200] }, saker: ORT_SAKER,
   },
 } satisfies Record<string, FyndDef>;

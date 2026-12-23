@@ -92,9 +92,9 @@ import { DODSORSAKER, die, type Dodsorsak } from './liv';
 import { GRODOR, rutorAv } from './odling';
 import { TORKA } from './torka';
 import { BYREL, byHandelse, gavaRel } from './byrel';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { antal, han, heltOrd, hans, honom, horText, och, spelTid, stor, tal } from './ord';
-import { kronikaBer } from './berattelser';
+import { personFalt } from './berattelser';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
 import { SAMTAL } from './samtal';
@@ -1385,7 +1385,7 @@ function budFram(s: State, sl: Sallskap, r: import('./radtal').VarldRad, t: numb
   const fran = sl.av === 'kyrkan' ? 'kyrkans' : 'byns';
   const text = `Bar ${fran} ${sl.ton === 'besked' ? 'vänliga' : 'ovänliga'} besked till ${r.namn}${gav.length ? ` och gav ${och(gav)}` : ''}.`;
   dagbok(s, sl, 'besked', text, t);
-  kronika(s, `Ett sändebud ${text.charAt(0).toLowerCase()}${text.slice(1)}`, 'sandebud');
+  kronikaBer(s, 'k_sandebudUt', sl.id, { fran, ton: sl.ton === 'besked' ? 'vänliga' : 'ovänliga', by: r.namn, gava: gav.length ? ` och gav ${och(gav)}` : '' });
   count(s, sl.ton === 'besked' ? 'sandebud ut vänligt' : 'sandebud ut ovänligt');
   sl.ton = undefined; // beskedet är framfört
 }
@@ -1968,7 +1968,7 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   const upp = u ? u.hur === 'klart' ? ` Uppdraget ${un} klarades${sakLista(u.fick) ? `, och de fick ${sakLista(u.fick)}` : ''}.` : u.hur === 'tomt' ? ` Platsen för uppdraget ${un} var tom.` : ` Uppdraget ${un} gick inte att klara.` : '';
   log(s, text + upp, 'world', folk.map(p => p.id)).resa = sl.id; // minnet hos dem som var med (personens logg)
   notis(s, 'resa', text + upp, folk.map(p => p.id), undefined, { resa: sl.id });
-  if (u) { kronika(s, `${text}${upp}`, 'uppdrag'); count(s, 'uppdrag berättat'); } // uppdragets redogörelse (steg 11.8.7)
+  if (u) { kronikaBer(s, 'k_uppdrag', sl.id, { folk: och(folk.map(p => p.name)) || 'sällskapet', resa: RESMAL[sl.skal].resa, mal: malNamn(s, sl) ? ` till ${malNamn(s, sl)}` : '', borta: spelTid(dygn * DAY), uppdrag: upp }); count(s, 'uppdrag berättat'); } // uppdragets redogörelse (steg 11.8.7)
   // en vanlig resa (utan uppdrag och turné) står i krönikan med mallen k_resa (steg 12.1.233)
   else if (sl.turne === undefined && led) kronikaBer(s, 'k_resa', sl.id, { folk: och(folk.map(p => p.name)), resa: (RESMAL[sl.skal] as ResmalDef).kort ?? RESMAL[sl.skal].resa, syfte: (RESMAL[sl.skal] as ResmalDef).syfte ?? '', ranad: !!sl.forlust?.length, tom: sl.borta === 1, red: (sl.rider?.length ?? 0) >= sl.medl.length, mal: malNamn(s, sl) || 'grannbyn', borta: spelTid(dygn * DAY), De: folk.length > 1 ? 'De' : stor(han(led)) });
   // ryktet och upplevelsen (steg 11.8.17): de som ser sällskapet komma hem med ett klarat uppdrag får intrycket äventyrare om var
@@ -1976,7 +1976,7 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   if (sl.turne !== undefined) { // turnén (steg 11.8.18): den som uppträdde får en bedrift, och krönikan en rad
     const p = folk.find(x => x.id === sl.ledare);
     const r = slMal(s, sl);
-    if (p) { handelse(s, p, 'turne', undefined, r?.namn ?? 'grannbyn'); kronika(s, `${p.name} kom hem från en turné till ${r?.namn ?? 'grannbyn'}${sl.turne ? ` med ${heltOrd(sl.turne, true)} silver i gåva` : ''}.`, 'grannar'); }
+    if (p) { handelse(s, p, 'turne', undefined, r?.namn ?? 'grannbyn'); kronikaBer(s, 'k_turne', p.id, { ...personFalt(p), by: r?.namn ?? 'grannbyn', gava: sl.turne ? ` med ${heltOrd(sl.turne, true)} silver i gåva` : '' }); }
   }
   if (u) for (const p of folk) {
     if (u.hur === 'klart') { handelse(s, p, 'uppdrag', undefined, u.namn.toLowerCase()); tanke(p, 'klaradeUppdrag', t, { namn: u.namn.toLowerCase(), v: UPPDRAGTAL.glad, tid: UPPDRAGTAL.tanke * DAY }); }

@@ -76,7 +76,7 @@ SCENARIER.stenring = {
     const th = living(r).find(q => ageOf(q, r.now) >= ALDER.vuxen)!;
     Object.assign(th, { toa: 1, torst: 1, warm: KROPP.kallt - 0.05, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
     chooseTask(r, th);
-    const utanforBynXY = (x: number, y: number) => { const c = bynsMitt(r); return Math.hypot(x - c.x, y - c.y); };
+    const utanforBynXY = (x: number, y: number) => SIM.utanforByn(r, Math.floor(x), Math.floor(y)); // avståndet räknas från byns område (steg 16.3.277)
     const tom = (() => { const c = bynsMitt(r); for (let d = 4; d < 30; d++) for (let k = 0; k < 16; k++) { const x = Math.floor(c.x + Math.cos(k / 16 * 6.283) * d), y = Math.floor(c.y + Math.sin(k / 16 * 6.283) * d); if (inMap(x, y) && rm.tiles[y * W + x] !== T.Vatten && !isWall(r, x + 0.5, y + 0.5) && richness(r, 'samla', x + 0.5, y + 0.5) < 0.01 && SIM.hoPaRutan(r, x, y) > 0) return { x: x + 0.5, y: y + 0.5 }; } })()!;
     for (const k of SIM.lagren('samla')) for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) if (inMap(tom.x + dx, tom.y + dy)) takenOf(r)[k]![SIM.tileOf(tom.x + dx, tom.y + dy)] = 1;
     const valt = th.task?.act === 'samla' && !!th.task.tandmat;

@@ -1,4 +1,3 @@
-import { gen } from './ord';
 import { overskott } from './teknik';
 // Sporten (steg 4.3.1, Kultur, sport och konst): barnens lekar blir sport för de vuxna. Några sociala sporter med enkla
 // föremål, när byn har ett överskott av mat och ved och folk har fritid. Sporten ger glädje och tränar bara färdigheter
@@ -26,7 +25,7 @@ import { personHand } from './personlogg';
 import { ALDER, ageOf, alive, byId, count, getRel, living, log, ova, stat, paKartan } from './folk';
 import { SAKER, isTool } from './saker';
 import { nTools, ownsFree, tingOf, wearTool } from './agande';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
 import { amountOf, avbryt } from './lager';
@@ -45,7 +44,7 @@ import { DAG_SLUTAR, type Fonster, hourOf } from './tid';
 import { snoPaMarken } from './vader';
 import { balans } from './balans';
 import { notis } from './notiser';
-import { och, tal } from './ord';
+import { honom, och, tal } from './ord';
 import { berattelse } from './berattelser';
 import { matchSkrall } from './matchber';
 import { STRID } from './strid';
@@ -449,7 +448,7 @@ function delaUt(s: State, m: Match, d: SportDef, bast: Person, har: Person[]): P
   if (!bast.fame.includes(titel)) { bast.fame.push(titel); personHand(s, bast, 'titel', `${titel}.`); }
   handelse(s, bast, 'tavling', undefined, gren);
   tanke(bast, 'vannTavling', s.now, { sak: p.sak, v: SPORT.gladje, tid: SPORT.gladjeTim * HOUR });
-  kronika(s, bast === l ? `${l.name} satte upp ${p.sak} som pris i ${gren} och vann själv.` : `${bast.name} vann tävlingen i ${gren} och fick ${gen(l.name)} ${p.sak}.`, 'fritid');
+  kronikaBer(s, 'k_tavling', bast.id, { namn: bast.name, gren, sak: p.sak, ledare: l.name, honom: honom(l), sjalv: bast === l, andra: har.some(q => q !== l) });
   count(s, 'tavlingVunnen');
   return p;
 }
@@ -463,5 +462,5 @@ function bastI(s: State, d: SportDef, bast: Person) {
   const titel = `Den bästa i byn på ${d.namn.toLowerCase()}`; // 'bågskytteen' blev fel (steg 15.1.118)
   if (!bast.fame.includes(titel)) { bast.fame.push(titel); personHand(s, bast, 'titel', `${titel}.`); }
   const text = fore && alive(fore) ? `${bast.name} har vunnit fler matcher i ${d.namn.toLowerCase()} än ${fore.name} och är nu den bästa i byn.` : `${bast.name} har vunnit ${tal(n)} matcher i ${d.namn.toLowerCase()} och är den bästa i byn.`;
-  log(s, text, 'world', [bast.id]); kronika(s, text, 'fritid');
+  log(s, text, 'world', [bast.id]); kronikaBer(s, 'k_bastISport', bast.id, { namn: bast.name, gren: d.namn.toLowerCase(), antal: tal(n), forra: fore && alive(fore) ? fore.name : undefined, foreAntal: tal(fore?.sportVinst?.[d.id] ?? 0), forst: bast0 === undefined });
 }

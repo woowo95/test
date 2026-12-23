@@ -1,6 +1,6 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198 och 16.3.199).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282 och 16.3.288).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,15 +10,19 @@ import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { START as VID_START } from '../../sim/paborjat';
 import { teknikUtanStart } from '../ihaligt';
+import { KONTROLLER, MALLKOLL } from '../textkoll';
 import { provAv } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
 import { husIMening, sakOrd } from '../../sim/ord';
+import { husPa } from './byggnader';
 import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, samlarTur, medVatten, medVatska, vidStack } from './hjalp';
+import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kronika';
+import { setByn } from '../../ui/lage';
+import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, samlarTur, medVatten, medVatska, vidStack, styreTimme } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -4181,7 +4185,7 @@ SCENARIER.motgangslut = {
         [`slutet står i krönikan ur motgångens mall (${med.slag.join(', ') || 'ingen rad'}: ${med.text})`, med.slag.includes('k_tornado')],
         [`de som var med får motgångens tecken (${med.tecknen.join(', ') || 'inget'})`, med.tecknen.includes('tecken_flodSlut')],
         [`modern höll sitt barn vid liv genom skyfallet (${med.hold ?? 'ingen upplevelse'})`, med.hold === 'skyfallet'],
-        [`utan fälten: bara raden om att den tog slut (${utan.slag.join(', ') || 'ingen rad'}: ${utan.text}), inget tecken (${utan.tecknen.join(', ') || 'inget'}) och ingen upplevelse (${utan.hold ?? 'ingen'})`, !utan.slag.includes('k_tornado') && utan.slag.includes('motgang') && /Skyfall tog slut/.test(utan.text) && !utan.tecknen.length && utan.hold === undefined],
+        [`utan fälten: bara raden om att den tog slut (${utan.slag.join(', ') || 'ingen rad'}: ${utan.text}), inget tecken (${utan.tecknen.join(', ') || 'inget'}) och ingen upplevelse (${utan.hold ?? 'ingen'})`, !utan.slag.includes('k_tornado') && utan.slag.includes('k_motgangSlut') && /skyfall/i.test(utan.text) && !utan.tecknen.length && utan.hold === undefined],
       ] as [string, boolean][];
     } finally { delete M.skyfall; delete U.skyfall; SIM.UPPLEVELSER.holdBarn.chans = ch; }
   },
@@ -7817,6 +7821,426 @@ SCENARIER.bjornlarm = {
       [`efter ${LARM.tim} timmar utan björnen är ropet glömt (${minns} minns det), och då ger den inga roller (${sen.flest})`, glomt.kvar === 0 && minns === 0 && sen.flest === 0],
       [`tre rutor från ett får på bete 30 rutor utanför byn: barnet ${djurNara.barnRoll}, den svaga ${djurNara.svagRoll}, den modiga ${djurNara.modigRoll}`, rollerna(djurNara)],
       [`efter det går alla tillbaka (${djurBort.kvar}), och utan fåret ger samma plats inga roller (${utanDjur.flest})`, djurBort.kvar === 0 && utanDjur.flest === 0],
+    ];
+  },
+};
+
+SCENARIER.omradeeld = {
+  text: 'Steg 16.3.274: lägereldarna hör till byns område. En brasa som byggs färdig vid byns kant ligger kvar innanför området när den blivit en lägereld, området krymper när lägerelden tas isär, och en härd räknas med sina två gånger två rutor, också i en kopia av byn',
+  kor: () => {
+    const s = SIM.createState(9, START), o0 = SIM.omrade(s), W = SIM.W, k = SIM.OMRADE.kant;
+    // en fri ruta strax utanför byn, med fyra fria rutor för härden
+    let at: { x: number; y: number } | undefined, langst = 0;
+    for (let y = 2; y < SIM.H - 3; y++) for (let x = 2; x < W - 3; x++) {
+      const d = SIM.utanforByn(s, x, y);
+      if (d > langst && d <= 4 && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => SIM.ledig(s, x + a, y + b))) { langst = d; at = { x, y }; }
+    }
+    const inne = (x: number, y: number) => SIM.omrade(s).inne[y * W + x] === 1, ute = !inne(at!.x, at!.y);
+    const ram = (b: number) => { for (let y = -k; y < b + k; y++) for (let x = -k; x < b + k; x++) if ((x >= 0 && x < b || y >= 0 && y < b) && !inne(at!.x + x, at!.y + y)) return false; return true; }; // rutorna den står på och kanten rakt ut från dem
+    const alla = () => Array.from(SIM.omrade(s).inne).join('');
+    const p = nyInvanare(s, 'm', 30);
+    const bygg = (slag: string, id: number) => { // ringen eller härden påbörjas och läggs färdig av den som bygger
+      (s.stationer ??= []).push({ id, k: slag, x: at!.x, y: at!.y, kvar: SIM.HOUR } as SIM.Station); s.byggV = (s.byggV ?? 0) + 1;
+      const under = alla(), n = SIM.omrade(s).n, tk = { act: 'mobel', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, ref: id, why: 'test', dark: false } as unknown as SIM.Task;
+      s.stationer.find(t => t.id === id)!.kvar = 0; SIM.finishStation(s, p, tk);
+      return { under, n };
+    };
+    const fore = alla(), b = bygg('brasa', 9001), f = s.eldar?.[0];
+    const blev = !!f && !SIM.stationerOf(s).some(t => t.id === 9001), kvar = ram(1), samma = alla() === b.under, nEld = SIM.omrade(s).n;
+    s.now += SIM.HOUR; const nasta = alla() === b.under; // också i nästa slag, när nyckeln räknas om
+    // ingen sover nära den och den står släckt: byn tar isär den efter tomDygn (stepBrasor)
+    s.now += SIM.BRASA.tomDygn * SIM.DAY; s.brasa = undefined; SIM.stepBrasor(s);
+    const borta = !s.eldar?.length, tillbaka = alla() === fore, nEfter = SIM.omrade(s).n;
+    // härden på två gånger två rutor
+    const h = bygg('harden', 9002), hard = s.eldar?.[0]?.hearth === 'hard', hardInne = ram(2), hardSamma = alla() === h.under;
+    const s2 = SIM.cloneState(s), last = Array.from(SIM.omrade(s2).inne).join('') === alla();
+    return [
+      [`platsen ligger utanför byn innan brasan byggs (${langst.toFixed(1)} rutor ut)`, ute],
+      [`den färdiga brasan är en lägereld och ingen station`, blev],
+      [`lägerelden och kanten runt den ligger innanför området (${o0.n} → ${nEld} rutor)`, kvar && nEld > o0.n],
+      [`området är detsamma som medan brasan byggdes (${b.n} rutor)`, samma && nasta],
+      [`området krymper till det det var när lägerelden tas isär (${nEld} → ${nEfter} rutor)`, borta && tillbaka && nEfter < nEld],
+      [`härden räknas med två gånger två rutor, som medan den byggdes`, hard && hardInne && hardSamma],
+      [`en kopia av byn har samma område`, last],
+    ];
+  },
+};
+
+SCENARIER.tradplats = {
+  lang: true,
+  text: 'Steg 16.3.275: bara latrinen söker en plats utan träd. I en by med yxa och skog runt om, med några små gläntor, får komposten, utedasset, kolmilan och blästerugnen en plats bland träden, och träden där fälls när de byggs. Latrinen väljer en plats utan träd. Utan yxa undviker alla träden, och raden framför en station där någon arbetar är fri från träd',
+  kor: () => {
+    const { T, FOREST, utanforByn, stationSite, groundOf } = SIM, TILL = 18;
+    const skogs = ['kompost', 'utedass', 'kolmila', 'blasterugn'], sorter = [...skogs, 'latrin'];
+    const runt = (s: SIM.State) => { const ut: number[] = []; for (let i = 0; i < SIM.W * SIM.H; i++) { const d = utanforByn(s, i % SIM.W, Math.floor(i / SIM.W)); if (d > 0 && d <= TILL) ut.push(i); } return ut; };
+    const s = SIM.createState(1, START);
+    const W = SIM.W, tiles = SIM.getMap(s.seed).tiles, g = groundOf(s), land = (i: number) => tiles[i] === T.Gras || tiles[i] === T.Skog || tiles[i] === T.Sand;
+    for (const i of runt(s)) if (land(i)) g.trees[i] = 1; // skogen står tät in till byn, också på stranden
+    // gläntorna: två rutor i bredd (raden framför en station), och två på höjden längre ut än utedasset får stå, där latrinen
+    // och den som gräver den får plats. Ingen av dem ligger där komposten eller utedasset helst står
+    for (const i of runt(s)) {
+      const x = i % W, y = Math.floor(i / W), d = utanforByn(s, x, y);
+      if (y % 5 === 0 && x % 6 < 2 && [SIM.STATION.latrinMal, SIM.STATION.dassAvst].every(m => Math.abs(d - m) > 0.7)) g.trees[i] = 0;
+      if (d > SIM.STATION.latrinMal + 0.7 && x % 6 === 4 && y % 5 < 2) g.trees[i] = 0;
+    }
+    SIM.touch(s);
+    klockan(s, 8); tandEld(s, 8); setFood(s, 400);
+    const vux = vuxna(s);
+    for (const q of vux) q.tek = { ...q.tek, yxa: 1, benspade: 1, latrin: 1, kompost: 1, utedass: 1, kolmila: 1 };
+    const rutor = (k: string, a: { x: number; y: number; rot?: 1 }) => { const { w, h } = SIM.storlek(k, a.rot ?? 0); return { w, h, pa: Array.from({ length: w * h }, (_, j) => (a.y + Math.floor(j / w)) * W + a.x + j % w), fram: Array.from({ length: w }, (_, j) => (a.y + h) * W + a.x + j) }; };
+    const trad = (r: number[]) => r.filter(i => g.trees[i] >= FOREST).length;
+    const plats = (k: string) => { const a = stationSite(s, k), r = a && rutor(k, a); return { a, pa: r ? trad(r.pa) : -1, fram: r ? trad(r.fram) : -1 }; };
+    // utan yxa kan ingen fälla träden: ingen station i utkanten står på ett träd
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'yxa'); SIM.touch(s);
+    const yxor = SIM.nTools(s, 'yxa'), utan = sorter.map(k => ({ k, ...plats(k) }));
+    for (let n = 0; n < 3; n++) SIM.addTool(s, 'yxa', vux[n]); for (let n = 0; n < 2; n++) SIM.addTool(s, 'benspade', vux[n]);
+    s.byggV = (s.byggV ?? 0) + 1; SIM.touch(s);
+    const med = sorter.map(k => ({ k, ...plats(k) }));
+    // byn bygger dem: en av dem går dit och bygger som i spelet, och sedan väljer byn själv att röja träden där. Alla är mätta
+    // och utvilade, så att det är valet mellan arbetena som prövas
+    SIM.setAmount(s, 'virke', 10); SIM.setAmount(s, 'plankor', 10); SIM.setAmount(s, 'ved', 60); tandOchFlinta(s); SIM.placeTools(s);
+    const bra = () => { for (const q of living(s)) Object.assign(q, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1, health: 1 }); };
+    const byggda: { k: string; fore: number; pa: number[] }[] = [];
+    for (const k of skogs.slice(0, 3)) {
+      const u = SIM.PROJEKT[k]!.uppgift(s, vux[0]), a = stationSite(s, k);
+      if (!u || !a) continue;
+      vux[0].task = { act: u.act, tool: k, tx: u.spot!.x, ty: u.spot!.y, phase: 'go', until: s.now + 2 * HOUR, carry: 0, dark: false, why: u.text } as unknown as SIM.Task;
+      const pa = rutor(k, a).pa, fore = trad(pa);
+      kor(s, 2, bra);
+      if (SIM.stationerOf(s).some(t => t.k === k && t.x === a.x && t.y === a.y && SIM.isKlar(t))) byggda.push({ k, fore, pa });
+    }
+    let tim = 0;
+    while (tim < 24 && byggda.some(b => trad(b.pa))) { kor(s, 1, bra); tim++; }
+    const namn = (k: string) => SIM.stationDef(k)!.namn.toLowerCase(), visa = (l: typeof med) => l.map(q => `${namn(q.k)} ${q.a ? q.pa : 'ingen plats'}`).join(', '), hos = (k: string) => med.find(q => q.k === k)!;
+    return [
+      [`utan yxa (${yxor}) står ingen station i utkanten på ett träd (träd på platsen: ${visa(utan)})`, yxor === 0 && utan.every(q => q.pa <= 0) && ['kompost', 'latrin'].every(k => !!utan.find(q => q.k === k)?.a)],
+      [`med yxa får ${skogs.map(namn).join(', ')} en plats bland träden (träd på platsen: ${visa(med)})`, skogs.every(k => hos(k).pa > 0)],
+      ['latrinen väljer en plats utan träd', hos('latrin').pa === 0],
+      ['raden framför stationerna där någon arbetar är fri från träd', med.every(q => !SIM.stationDef(q.k)!.gor.length || q.fram === 0)],
+      [`byn bygger komposten, utedasset och kolmilan bland träden (${byggda.map(b => `${namn(b.k)} ${b.fore}`).join(', ')} träd)`, byggda.length === 3 && byggda.every(b => b.fore > 0)],
+      [`och träden på platserna är fällda ${tim} timmar efter att den sista byggdes (kvar: ${byggda.map(b => trad(b.pa)).join(', ')})`, byggda.length === 3 && byggda.every(b => trad(b.pa) === 0)],
+    ];
+  },
+};
+
+SCENARIER.bolmortomrade = {
+  text: 'Steg 16.3.277: bolmörten, torven och tändmaterialet räknar avståndet till byn från byns område. I en by vars hus sträcker sig långt från elden växer bolmört nära husen i den bortre änden, där den inte växte innan husen stod där, och ingenstans längre från området än FANGST.bolmortR. Två byar med lika långt från torven till området men olika långt till elden får samma torvtakt, och en by som sträcker sig mot myren får en högre. Den som hämtar tändmaterial vid den bortre änden drar mot husen där, inte mot byns mitt',
+  kor: () => {
+    const s = SIM.createState(6, START); // först: kartans storlek (W, H) sätts av byn
+    const { W, H, T, FANGST, utanforByn, groundOf } = SIM, BORT = 40;
+    const land = (s: SIM.State, x: number, y: number) => { const t = SIM.inMap(x, y) ? SIM.getMap(s.seed).tiles[y * W + x] : T.Vatten; return t === T.Gras || t === T.Skog; };
+    // åt vilket håll (öster eller väster) det är mest land vid den plats dit husen når
+    const hall = (s: SIM.State) => { const e = SIM.eldPlats(s), n = (d: number) => { let k = 0; for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) if (land(s, e.x + d * BORT + dx, e.y + dy)) k++; return k; }; return n(1) >= n(-1) ? 1 : -1; };
+    // en rad hus från elden och BORT rutor bort
+    const rad = (s: SIM.State, d: number) => { const e = SIM.eldPlats(s); for (let a = 10; a <= BORT; a += 10) husPa(s, e.x + d * a - 2, e.y - 2, 5, 5, true); };
+
+    // bolmörten på sommaren, i samma by före och efter husen
+    const d = hall(s), e = SIM.eldPlats(s), bx = e.x + d * BORT;
+    for (let i = 0; i < 40 && SIM.ageIndex(s) !== SIM.SOMMAR; i++) s.now += SIM.DAY;
+    const tillEld = (x: number, y: number) => Math.hypot(x - e.x, y - e.y);
+    // rutorna med bolmört: vid den bortre änden (högst 10 rutor från det sista huset, längre från elden än bolmortR), och för långt från området
+    const vaxer = () => { let bortre = 0, langt = 0; for (let i = 0; i < W * H; i++) { const x = i % W, y = Math.floor(i / W); if (SIM.vaxerAt(s, 'bolmort', i) <= 0) continue; if (tillEld(x, y) > FANGST.bolmortR && Math.hypot(x - bx, y - e.y) <= 10) bortre++; if (utanforByn(s, x, y) > FANGST.bolmortR) langt++; } return { bortre, langt }; };
+    // marken där är öppen, som runt en by som röjt (bolmörten växer inte i skogen)
+    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) if (land(s, bx + dx, e.y + dy)) groundOf(s).trees[(e.y + dy) * W + bx + dx] = 0;
+    const fore = vaxer(); rad(s, d); const efter = vaxer();
+
+    // torven: två hus 40 rutor isär, och elden i det ena eller det andra. Området är detsamma
+    const torvBy = (eld: 0 | 1, motMyren = false) => {
+      const t = myrBy(); klockan(t, 10);
+      const f = { ...SIM.eldPlats(t) }, at = SIM.torvPlats(t)!, dt = at.x > f.x ? -1 : 1, hus = [f, { x: f.x + dt * 40, y: f.y }];
+      for (const h of hus) husPa(t, h.x - 3, h.y - 3, 7, 7, true);
+      if (motMyren) husPa(t, Math.round(f.x + (at.x - f.x) * 0.6) - 2, Math.round(f.y + (at.y - f.y) * 0.6) - 2, 5, 5, true);
+      t.fire.at = { ...hus[eld] }; t.now += 1000; SIM.touch(t);
+      const p = SIM.torvPlats(t)!, x = p.x - 0.5, y = p.y - 0.5;
+      return { takt: SIM.torvTakt(t), omr: utanforByn(t, x, y), eld: Math.hypot(x - hus[eld].x, y - hus[eld].y) };
+    };
+    const A = torvBy(0), B = torvBy(1), C = torvBy(0, true);
+
+    // tändmaterialet: en vuxen står rakt norr om det bortersta huset, med hö och kvistar på all mark omkring
+    const u = SIM.createState(6, START); klockan(u, 10); rad(u, d);
+    const g = groundOf(u), p = vuxna(u)[0], x0 = bx, y0 = e.y - 14;
+    for (let dy = -16; dy <= 16; dy++) for (let dx = -16; dx <= 16; dx++) if (land(u, x0 + dx, y0 + dy)) { const i = (y0 + dy) * W + x0 + dx; g.trees[i] = 0; g.cover[i] = 1; }
+    setItems(u, { torrgras: 0, grenar: 0 }); SIM.touch(u);
+    for (const q of living(u)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: u.now + HOUR, carry: 0, why: '' };
+    p.x = x0 + 0.5; p.y = y0 + 0.5;
+    p.task = { act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: u.now + 3 * HOUR, carry: 0, why: '', tandmat: true, dark: false } as SIM.Task;
+    const ut0 = utanforByn(u, x0, y0), spar = [{ x: p.x, y: p.y }];
+    // tills hen är framme vid husen (inne i byn är alla rutor lika nära)
+    for (let k = 0; k < 400 && p.task?.tandmat && p.task.phase === 'do' && !SIM.iByn(u, p.x, p.y); k++) { SIM.step(u, BEAT); if (p.task?.tandmat && p.task.phase === 'do') spar.push({ x: p.x, y: p.y }); }
+    const sist = spar[spar.length - 1], ut1 = utanforByn(u, Math.floor(sist.x), Math.floor(sist.y)), motHus = sist.y - spar[0].y, motMitt = (spar[0].x - sist.x) * d;
+    const r1 = (v: number) => v.toFixed(1);
+    return [
+      [`innan husen står där växer ingen bolmört ${BORT} rutor från elden (${fore.bortre} rutor)`, fore.bortre === 0],
+      [`när husen når dit växer bolmört nära husen i den bortre änden (${efter.bortre} rutor)`, efter.bortre > 5],
+      [`ingen bolmört växer längre än ${FANGST.bolmortR} rutor från området (${fore.langt} före, ${efter.langt} efter)`, fore.langt === 0 && efter.langt === 0],
+      [`två byar med lika långt från torven till området (${r1(A.omr)} och ${r1(B.omr)} rutor) men olika långt till elden (${r1(A.eld)} och ${r1(B.eld)}) får samma torvtakt (${A.takt.toFixed(3)} och ${B.takt.toFixed(3)} ved per minut)`, A.omr > 0 && A.omr === B.omr && B.eld > A.eld + 10 && A.takt === B.takt],
+      [`en by som sträcker sig mot myren (${r1(C.omr)} rutor dit) får mer ur en tur (${C.takt.toFixed(3)})`, C.omr < A.omr && C.takt > A.takt],
+      [`den som hämtar tändmaterial vid den bortre änden drar mot husen där (${r1(ut0)} rutor utanför byn först, ${r1(ut1)} sist; ${r1(motHus)} rutor mot husen, ${r1(motMitt)} mot byns mitt)`, ut1 < ut0 && motHus > Math.abs(motMitt)],
+    ];
+  },
+};
+
+SCENARIER.strakstubbe = {
+  text: 'Steg 16.3.278: det som står i gångstråken tas bort, rutan framför dörren först. En stubbe och två träd står i ett stråk, och ett av träden står framför en dörr: trädet framför dörren fälls först, och stubben är bortgrävd inom 5 dygn (5 år i spelet, knappt en vecka i verkligheten), innan den hinner ruttna. Stubbens brist är den del av stråken som har stubbar. Av två stubbar i stråken grävs den framför dörren först, men en stubbe som stoppar ett bygge går före båda',
+  kor: () => {
+    const s = utanFarder(SIM.cloneState(testBy(10, b => SIM.straken(b).vagar.some(v => v.rutor.length >= 8)))), W = SIM.W; klockan(s, 8);
+    setFood(s, 5000); for (const q of vuxna(s)) SIM.addTool(s, 'yxa', q);
+    const g = SIM.groundOf(s), st = SIM.straken(s);
+    // stråken och platserna som ska vara fria är tomma: bara det scenariot ställer dit står i vägen
+    for (const i of SIM.skaRojas(s)) g.trees[i] = 0;
+    s.stubbar = []; s.stockar = [];
+    // en ruta i stråket (inte framför en dörr) som inget annat ska ha: inget bygge och inget lager
+    const fri = (i: number) => { const x = i % W, y = Math.floor(i / W); return st.ruta[i] === 1 && !g.built?.[i] && SIM.zoneAt(s, x, y) < 0; };
+    // trädet i stråket står på en sträcka som ett tidigare stråk delar: det kommer före dörrens träd i skaRojas och inte längre från byn,
+    // så att bara turen (dörren före resten av stråket) kan göra att dörrens träd fälls först
+    const ute = (i: number) => SIM.utanforByn(s, i % W, Math.floor(i / W)), alla = SIM.cloneState(s), ga = SIM.groundOf(alla);
+    for (const v of st.vagar) for (const i of v.rutor) if (fri(i) || i === v.dorr) ga.trees[i] = 1;
+    const plats = new Map(SIM.skaRojas(alla).map((i, n) => [i, n] as const)), fore = (i: number, dorr: number) => plats.get(i)! < plats.get(dorr)! && ute(i) <= ute(dorr);
+    const v = st.vagar.filter(v => !g.built?.[v.dorr]).map(v => { const r = v.rutor.slice(1, -1).filter(fri); return { v, r, trad: r.filter(i => fore(i, v.dorr)).pop() }; })
+      .filter(x => x.trad !== undefined && x.r.length >= 3).sort((a, b) => b.r.length - a.r.length)[0];
+    if (!v) return [['ett stråk med tre fria rutor finns, där ett träd i stråket kommer före dörrens i skaRojas', false]];
+    const dorr = v.v.dorr, trad = v.trad!, stubbe = v.r.filter(i => i !== trad)[Math.floor(v.r.length / 2) - 1]!;
+    const satt = (b: SIM.State, i: number) => { (b.stubbar ??= []).push({ x: i % W, y: Math.floor(i / W), t: b.now, v: 1 }); };
+    // ordningen bland stubbarna, i en kopia: en i stråket, en framför dörren och en där ett bygge väntar
+    const c = SIM.cloneState(s), p = vuxna(c)[0]!, spot = () => { const k = SIM.stubbeSpot(c, p); return k && k.y * W + k.x; };
+    for (const q of living(c)) q.task = undefined;
+    satt(c, stubbe); const forsta = spot();
+    const brist = SIM.stubbBrist(c), rutor = SIM.straken(c).ruta.reduce((a, x) => a + (x ? 1 : 0), 0);
+    satt(c, dorr); const medDorr = spot();
+    const gc = SIM.groundOf(c), e = SIM.eldPlats(c), bygg = Array.from({ length: 21 * 21 }, (_, k) => (e.y - 10 + Math.floor(k / 21)) * W + e.x - 10 + k % 21).find(i => !gc.built?.[i] && !SIM.straken(c).ruta[i] && SIM.iByn(c, i % W, Math.floor(i / W)));
+    if (bygg !== undefined) { (gc.built ??= new Uint8Array(W * SIM.H))[bygg] = 1; satt(c, bygg); }
+    const medBygg = spot();
+
+    g.trees[dorr] = 1; g.trees[trad] = 1; satt(s, stubbe);
+    const rad = SIM.skaRojas(s), uppst = rad.includes(dorr) && rad.indexOf(trad) >= 0 && rad.indexOf(trad) < rad.indexOf(dorr) && ute(trad) <= ute(dorr) && st.ruta[dorr] === 2 && st.ruta[trad] === 1 && v.v.rutor.includes(trad);
+    const fallt: number[] = [], gravda = s.stat?.stubbarGravda ?? 0; let gravd = -1, tim = 0;
+    for (; tim < 5 * 24 && (gravd < 0 || fallt.length < 2); tim++) kor(s, 1, () => {
+      for (const i of [trad, dorr]) if (g.trees[i] < SIM.FOREST && !fallt.includes(i)) fallt.push(i);
+      if (gravd < 0 && !SIM.stubbeOn(s, stubbe % W, Math.floor(stubbe / W))) gravd = tim + 1;
+    });
+    return [
+      [`stubben i stråket ska bort, och bristen är dess del av stråkens ${rutor} rutor (${brist.toFixed(4)})`, forsta === stubbe && Math.abs(brist - 1 / rutor) < 1e-9],
+      ['av två stubbar i stråken grävs den framför dörren först', medDorr === dorr],
+      ['en stubbe som stoppar ett bygge går före dem', bygg !== undefined && medBygg === bygg],
+      [`uppställningen: båda träden står i samma stråk, och det i stråket står före dörrens i skaRojas och inte längre från byn (${ute(trad).toFixed(1)} och ${ute(dorr).toFixed(1)} rutor)`, uppst],
+      [`trädet framför dörren fälls först (${fallt.map(i => i === dorr ? 'dörren' : 'stråket').join(', ') || 'inget'})`, fallt[0] === dorr],
+      [`stubben är bortgrävd inom 5 dygn (${gravd < 0 ? 'nej' : `efter ${gravd} timmar`}; ${(s.stat?.stubbarGravda ?? 0) - gravda} grävda)`, gravd > 0 && (s.stat?.stubbarGravda ?? 0) > gravda],
+    ];
+  },
+};
+
+SCENARIER.faltbuske = {
+  text: 'Steg 16.3.279: buskarna kostar lite när ett fält söker plats, för byn mister bären och grenarna när rutan röjs. Kartan är skog utom två lika stora gläntor lika långt bort, en bar och en full av buskar, och byn har ingen yxa: den som har frön röjer sitt fält i den bara, vilken av dem det än är. En glänta med buskar nära byn väljs ändå före en bar långt bort. Hagen och ängen röjs inte och räknar inte buskarna',
+  kor: () => {
+    const s = utanFarder(SIM.createState(5, START)), { W, H, ODLING } = SIM; klockan(s, 9);
+    const g = SIM.grodorNu(s)[0];
+    if (!g) return [['en gröda kan sås nu', false]];
+    for (const q of vuxna(s)) q.tek = { ...q.tek, odling: 1 };
+    SIM.setAmount(s, SIM.GRODOR[g].fro, 200 * ODLING.froPerRuta);
+    // den som har störst behov: gläntorna är precis så stora som hens fält, med bredden det prövas med först
+    const p = vuxna(s).sort((a, b) => SIM.faltBehov(s, b) - SIM.faltBehov(s, a))[0], behov = SIM.faltBehov(s, p);
+    const w = SIM.bredder(s, (s.nextFalt ?? 0) + 1, behov)[0], n = w * Math.min(Math.floor(behov / w), ODLING.sidaMax);
+    const gr = SIM.groundOf(s), gransen = SIM.byGrans(s), land = SIM.djupOf(s.seed).land;
+    // platserna där ett fält kan ligga när skogen är borta, och vad de kostar utan buskar: vägen från byn och vägen till vattnet
+    gr.trees.fill(0);
+    const upp = SIM.upptagna(s), fri = Array.from({ length: W * H }, (_, i) => SIM.rutaFri(s, gransen, i % W, Math.floor(i / W), false, upp));
+    interface Plats { x: number; y: number; d: number; rutor: number[] }
+    const platser: Plats[] = [];
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const ut = SIM.utanforByn(s, x + w / 2, y + 0.5);
+      if (ut > ODLING.faltTill) continue;
+      const rutor = SIM.faltRutor({ x, y, w, dir: SIM.faltRiktning(s, y), n } as SIM.Falt);
+      if (rutor.every(i => fri[i])) platser.push({ x, y, d: ut + SIM.JORD.vattenKost * Math.min(land[y * W + x], SIM.JORD.vattenMax), rutor });
+    }
+    platser.sort((a, b) => a.d - b.d);
+    // två gläntor som inte rör varandra, så lika långt bort som det går
+    const isar = (a: Plats, b: Plats) => Math.abs(a.x - b.x) > w + 1 || Math.abs(a.y - b.y) > 2 * n / w + 1;
+    let par: [Plats, Plats] | undefined, skillnad = Infinity;
+    for (let i = 0; i < platser.length && skillnad > 0.01; i++) for (let j = i + 1; j < platser.length && platser[j].d - platser[i].d < skillnad; j++) if (isar(platser[i], platser[j])) { par = [platser[i], platser[j]]; skillnad = platser[j].d - platser[i].d; break; }
+    if (!par) return [[`två platser lika långt bort (${platser.length} platser för ${w} gånger ${n / w} rutor)`, false]];
+    const [a, b] = par, nara = platser[0], langt = platser.filter(q => isar(nara, q)).at(-1)!;
+    // en kopia av byn där bara gläntorna är öppna, med buskar i dem som ska ha det
+    const by = (oppna: Plats[], buskar: Plats[]) => {
+      const c = SIM.cloneState(s), gc = SIM.groundOf(c); gc.trees.fill(1); gc.buske!.fill(0);
+      for (const q of oppna) for (const i of q.rutor) { gc.trees[i] = 0; gc.cover[i] = 1; if (buskar.includes(q)) gc.buske![i] = SIM.BUSKE + SIM.VANLIG; }
+      return c;
+    };
+    const ar = (at: { x: number; y: number } | undefined, q: Plats) => !!at && at.x === q.x && at.y === q.y;
+    const utan = SIM.faltSite(by([a, b], []), w, n), forsta = ar(utan, a) ? a : b, andra = forsta === a ? b : a;
+    const buskNara = by([nara, langt], [nara]), mark = by([forsta, andra], [forsta]);
+    // den som har störst behov får sin uppgift ur valet (faltUppgift), går dit och röjer hela fältet, ruta för ruta
+    const rojt = (bar: Plats, buskig: Plats) => {
+      const c = by([a, b], [buskig]), q = c.people.find(v => v.id === p.id)!, fore = new Set(SIM.faltOf(c).map(f => f.id)), buskar = SIM.antalBuskar(SIM.groundOf(c));
+      const u = SIM.iHelaForradet(() => SIM.faltUppgift(c, q)); // valet ser hela förrådet, som i chooseTask
+      if (!u) return { i: undefined, ibar: false, kvar: false };
+      const tk = q.task = { act: 'odla', tool: u.tool, tx: u.spot.x, ty: u.spot.y, until: c.now + HOUR } as SIM.Task;
+      q.x = u.spot.x; q.y = u.spot.y; SIM.startOdla(c, q, tk);
+      const f = SIM.faltOf(c).find(v => !fore.has(v.id));
+      for (let t = 0; f && t < 200 && f.steg === 'roja'; t++) SIM.workOdla(c, q, tk, 600);
+      return { i: f && SIM.faltRuta(f, 0), ibar: !!f && f.steg !== 'roja' && SIM.faltRutor(f).every(i => bar.rutor.includes(i)), kvar: SIM.antalBuskar(SIM.groundOf(c)) === buskar };
+    };
+    const r1 = rojt(b, a), r2 = rojt(a, b);
+    return [
+      [`gläntorna ligger lika långt bort (${a.d.toFixed(2)} och ${b.d.toFixed(2)} rutor, med vägen till vattnet) och har ${n} rutor var`, skillnad < 0.05 && SIM.nTools(s, 'yxa') === 0],
+      ['utan buskar väljs en av dem', ar(utan, a) || ar(utan, b)],
+      ['med buskar i den väljs den andra', ar(SIM.faltSite(mark, w, n), andra)],
+      [`byn röjer sitt fält i den bara gläntan, vilken av dem som än är bar (ruta ${r1.i} och ${r2.i}), och buskarna i den andra står kvar`, r1.ibar && r2.ibar && r1.kvar && r2.kvar],
+      [`en glänta med buskar nära (${nara.d.toFixed(1)} rutor) väljs före en bar långt bort (${langt.d.toFixed(1)})`, langt.d - nara.d > ODLING.buskKost * n && ar(SIM.faltSite(buskNara, w, n), nara)],
+      ['hagen och ängen, som inte röjs, räknar inte buskarna', ar(SIM.faltSite(mark, w, n, false, 0, 0), forsta)],
+    ];
+  },
+};
+
+SCENARIER.kronikamallar = {
+  text: 'Steg 16.3.282: krönikans rader skrivs ur mallar i BERATTELSER i stället för med färdiga texter i koden. En epidemi, en dödsdom på tinget och ett torg ger var sin rad vars slag är en mall med minst två varianter utan villkor, och raden i loggen är kvar som den var. Varje krönikemall har minst två varianter och en kategori i krönikan, varianterna väljs utan spelets slump, ingen mening börjar med liten bokstav, och ingen fil i simuleringen ger krönikan en färdig text. En matförgiftning som drabbar en stor del av byn sägs aldrig ha spridit sig från den ena till den andra, men det kan kopporna som smittat',
+  kor: () => {
+    const reg = SIM.BERATTELSER as Record<string, SIM.Variant[] | undefined>, fria = (k: string) => (reg[k] ?? []).filter(v => typeof v === 'string').length;
+    const rader = (s: SIM.State, n0: number, k: string) => (s.hist?.kronika ?? []).slice(n0).filter(r => r[2] === k).map(r => r[1]);
+    const ur = (k: string, text?: string) => !!text && (reg[k] ?? []).some(v => new RegExp('^' + (typeof v === 'string' ? v : v.t).replace(/[.,;:()]/g, '\\$&').replace(/\{\w+\}s?/g, '.*') + '$').test(text));
+    // epidemin: en tredjedel av byn insjuknar i kopporna
+    const e = SIM.cloneState(testBy(10)), en0 = e.hist?.kronika.length ?? 0, sjuka = living(e).slice(0, Math.max(3, Math.ceil(living(e).length * SIM.SJUK.epidemi)));
+    delete e.epidemi;
+    for (const p of sjuka) { delete p.sjuk; delete p.immun; SIM.insjukna(e, p, 'koppor'); p.sjuk!.tecken = e.now; SIM.sjukSteg(e, p, 60, false, false); }
+    const epi = rader(e, en0, 'k_epidemiBorjar');
+    // tolv utbrott vid var sin tid: matförgiftningen, som ingen får av en annan, och kopporna, som de andra får av den första
+    const utbrott = (k: SIM.SjukId, smittad: boolean) => Array.from({ length: 12 }, (_, i) => {
+      const b = SIM.cloneState(testBy(10)), n0 = b.hist?.kronika.length ?? 0, folk = living(b).slice(0, sjuka.length);
+      delete b.epidemi; b.now += i * HOUR;
+      for (const p of folk) { delete p.sjuk; delete p.immun; SIM.insjukna(b, p, k); p.sjuk!.tecken = b.now; if (smittad && p !== folk[0]) p.sjuk!.av = folk[0]!.id; SIM.sjukSteg(b, p, 60, false, false); }
+      return rader(b, n0, 'k_epidemiBorjar');
+    }).flat();
+    const matsjuk = utbrott('matforgiftning', false), smittade = utbrott('koppor', true), spred = (x: string) => /från den ena till den andra/.test(x);
+    // torget: byn växer
+    const t = SIM.createState(6, START); klockan(t, 10);
+    for (let i = 0; i < 12; i++) nyInvanare(t, i % 2 ? 'm' : 'k', 25);
+    const tn0 = t.hist?.kronika.length ?? 0; SIM.stepByggplan(t);
+    const torg = rader(t, tn0, 'k_torg'), torgLogg = t.log.some(l => l.text === 'Byn märker ut ett torg mitt i byn. Dit leder stigarna från och med nu.');
+    // dödsdomen: lagen mot stöld har straffet döden, och ledaren såg stölden. Lagen följs inte alltid, så flera byar prövas
+    let dom: string[] = [], domLogg = false, namn = '';
+    for (let fro = 11; fro < 31 && !dom.length; fro++) {
+      const d = SIM.createState(fro, START); klockan(d, 11);
+      for (const [x, a] of [['k', 33], ['m', 29], ['k', 26]] as const) nyInvanare(d, x, a);
+      const v = vuxna(d), l = v[0]!, tjuv = v.find(p => p !== l && p.partner !== l.id)!;
+      (l.tek ??= {}).ledarskap = 1;
+      for (const q of v) if (q !== l) SIM.getRel(d, l, q).op = 40;
+      styreTimme(d);
+      if (SIM.ledareOf(d) !== l) continue;
+      SIM.styreAv(d).lagar = [{ id: 'stoldforbud', t: d.now, straff: 6, av: l.id, om: '' }];
+      for (const q of v) { q.x = l.x + 1; q.y = l.y; }
+      SIM.handelse(d, tjuv, 'stold', l, 'mat');
+      const n0 = d.hist?.kronika.length ?? 0;
+      klockan(d, SIM.STR.timme); styreTimme(d);
+      dom = rader(d, n0, 'k_dodsdom'); namn = tjuv.name; domLogg = d.log.some(r => r.text.startsWith(`${l.name} dömer till döden ${tjuv.name} för att`));
+    }
+    // registret: alla krönikemallar, och texterna ifyllda med fält som passar
+    const mallar = Object.keys(reg).filter(k => k.startsWith('k_')), fa = mallar.filter(k => reg[k]!.length < 2), utanKat = mallar.filter(k => k !== 'k_flyttSkal' && !SIM.kronikaKat(k));
+    const simMapp = new URL('../../sim/', import.meta.url), fasta = readdirSync(simMapp).filter(f => f.endsWith('.ts')).filter(f => /\bkronika\(s, *['"`]/.test(readFileSync(new URL(f, simMapp), 'utf8')));
+    const larm = MALLKOLL.flatMap(k => k.hitta(Object.fromEntries(NYA_KRONIKEMALLAR.map(m => [m, reg[m]!])))).map(x => `${x.mall} ${x.vad}`);
+    for (const m of NYA_KRONIKEMALLAR) for (const v of reg[m]!) {
+      const f = { ...KRONIKEFALT[m] }, text = SIM.fyll(typeof v === 'string' ? v : v.t, f), saknas = [...(typeof v === 'string' ? v : v.t).matchAll(/\{(\w+)\}/g)].map(x => x[1]!).filter(x => !(x in f) && !(x.toLowerCase() in f));
+      if (saknas.length) larm.push(`${m}: fältet ${saknas.join(', ')} saknas i provet`);
+      if (/(^|[.] )\p{Ll}/u.test(text)) larm.push(`${m}: liten bokstav först i en mening i "${text}"`);
+      for (const k of KONTROLLER) { const x = k.hitta(text, f, () => undefined, true); if (x) larm.push(`${m}: ${k.id} (${x}) i "${text}"`); }
+    }
+    // en tro som byn haft förut kommer tillbaka: då säger krönikan aldrig att ingen har trott på den
+    const u = SIM.cloneState(testBy(8)), bud = living(u)[0]!, rt = { namn: 'Stjärnornas väg', andel: 60, krig: 50 }, utifran: string[] = [];
+    for (let i = 0; i < 12; i++) { const n0 = u.hist?.kronika.length ?? 0; u.now += HOUR; const tr = SIM.troUtifran(u, bud, rt, 'Hövik')!; utifran.push(...rader(u, n0, 'k_troUtifran')); tr.slut = u.now; }
+    // varianterna växlar med tiden, utan spelets slump
+    const slump = JSON.stringify(t.rngs ?? {}), olika = new Set<string>();
+    for (let i = 0; i < 12; i++) { t.now += HOUR; olika.add(SIM.kronikaBer(t, 'k_torg', i, {})); }
+    return [
+      [`epidemin står i krönikan ur sin mall ("${epi[0] ?? 'ingen rad'}", ${fria('k_epidemiBorjar')} varianter utan villkor)`, epi.length === 1 && ur('k_epidemiBorjar', epi[0]) && /kopporna/i.test(epi[0]!) && fria('k_epidemiBorjar') >= 2],
+      [`en matförgiftning sägs aldrig ha smittat (${matsjuk.length} rader, ${new Set(matsjuk).size} olika), men kopporna kan ha spridit sig från den ena till den andra (${smittade.filter(spred).length} av ${smittade.length})`, matsjuk.length === 12 && new Set(matsjuk).size >= 2 && !matsjuk.some(spred) && smittade.length === 12 && smittade.some(spred)],
+      [`dödsdomen står i krönikan ur sin mall ("${dom[0] ?? 'ingen rad'}", ${fria('k_dodsdom')} varianter utan villkor)`, dom.length === 1 && ur('k_dodsdom', dom[0]) && dom[0]!.includes(namn) && fria('k_dodsdom') >= 2],
+      [`torget står i krönikan ur sin mall ("${torg[0] ?? 'ingen rad'}", ${fria('k_torg')} varianter utan villkor)`, torg.length === 1 && ur('k_torg', torg[0]) && fria('k_torg') >= 2],
+      ['loggens rader om domen och torget är kvar som de var', domLogg && torgLogg],
+      [`samma händelse berättas olika (${olika.size} texter om torget på tolv gånger), utan spelets slump`, olika.size >= 2 && JSON.stringify(t.rngs ?? {}) === slump],
+      [`en tro som kommer tillbaka kallas inte ny (${utifran.length} rader, ${new Set(utifran).size} olika)`, utifran.length === 12 && new Set(utifran).size >= 2 && !utifran.slice(1).some(x => x.startsWith('Ingen i byn'))],
+      [`alla ${mallar.length} krönikemallar har minst två varianter${fa.length ? ` (för få: ${fa.join(', ')})` : ''} och en kategori${utanKat.length ? ` (saknas: ${utanKat.join(', ')})` : ''}`, NYA_KRONIKEMALLAR.every(k => mallar.includes(k)) && !fa.length && !utanKat.length],
+      [`ingen fil i simuleringen ger krönikan en färdig text${fasta.length ? ` (${fasta.join(', ')})` : ''}`, !fasta.length],
+      [`textkontrollerna larmar inte för de nya mallarna${larm.length ? `: ${larm.slice(0, 12).join(' | ')}` : ''}`, !larm.length],
+    ];
+  },
+};
+// de nya mallarna med fält som liknar dem spelet fyller i (scenariot kronikamallar)
+const P = { namn: 'Bo', hen: 'han', honom: 'honom', hans: 'hans' }, AR = { arstid: 'våren' }, TRON = { tro: 'åskans väg' };
+const KRONIKEFALT: Record<string, SIM.Fyllning> = {
+  k_arv: { ...AR, arvinge: 'Ylva', arv: 'en flintyxa och saker värda tolv silver', dod: 'Bo', rel: 'far' }, k_arvsskatt: { namn: 'Bo', varde: 'tolv silver' },
+  k_giftUt: { namn: 'Bo', by: 'Hövik', barn: ' med ett barn' }, k_giftIn: { ny: 'Ylva', by: 'Hövik', namn: 'Bo' }, k_undergang: { by: 'Hövik', tid: 'två år', kvar: true },
+  k_framling: { ...P, by: 'Hövik', kunde: 'garva', vem: 'byn' }, k_fangeBybo: { ...P, ...AR, tid: 'två år' }, k_forlat: { ...P, skyldig: 'Ask', brott: 'slog', vad: 'en flintkniv' },
+  k_tronkris: { a: 'Bo', b: 'Ylva' }, k_titel: { ...P, fore: 'hövding', titel: 'jarl' }, k_ledareDog: P, k_ledareFlyttade: { ...P, skal: ' Han stod inte ut.' }, k_ledareAvsatt: { ...P, tid: 'två år' }, k_ledareStortad: { ...P, tid: 'två år' }, k_ledareUtdriven: { ...P, tid: 'två år' },
+  k_dodsdom: { ...P, ...AR, ledare: 'Ylva', brott: 'stal mat av henne själv', falsk: true }, k_pabudAndrat: { ...AR, pabud: 'vaktplikt', till: ' till fler vakter', lage: 'fler vakter', fore: 'färre vakter', fram: 'Bo' }, k_pabudHavt: { ...AR, pabud: 'vaktplikten', fram: 'Bo' },
+  k_ambete: { namn: 'Bo', post: 'förvaltare', ledare: 'Ylva', forra: 'Ask' }, k_fulspel: { namn: 'Bo', ledare: 'Ylva', av: 'Ask' }, k_nyLag: { lag: 'förbud mot stöld', fram: 'Bo', antal: 'tre' },
+  k_lagtal: { lag: 'arvsskatt', tal: 'arvsdelen', nu: '20 %', fore: '10 %', ledare: 'Ylva', fram: 'Bo', ...AR }, k_lagstraff: { ...AR, lag: 'förbud mot stöld', straff: 'böter' }, k_fred: { by: 'Hövik' }, k_amnesti: { ...AR, vilka: 'två straffade', fram: 'Bo' },
+  k_gastabud: {}, k_budget: { andel: 'hälften', till: 'vakten', ledare: 'Ylva', fram: 'Bo', ...AR }, k_edsbrott: { ...P, hersir: 'Ask' },
+  k_rovarstrid: { ...AR, folk: 'Bo och Ylva', antal: 'tre', fran: 'från Hövik', plats: 'vid byn', utgang: 'De bar spjut. Rövarna flydde.' }, k_rovargang: {}, k_heligtRov: { anfall: 'anfallarna', ting: 'lerkruka (mästerverk)', ...TRON },
+  k_heligtKross: { anfall: 'Hövik', vad: 'altaret', ...TRON }, k_husTant: { hus: 'långhuset', by: 'Hövik' }, k_banerTaget: { fiende: 'krigarna från Hövik' }, k_banerTillbaka: { vem: 'byn', tid: 'två år', ...AR },
+  k_banerByte: { vem: 'Bo', fran: 'Hövik', flagga: ': en röd flagga med en korp' }, k_trofeForlorad: { fiende: 'fienden' }, k_fangeSlappt: { ...P, ...AR, ledare: 'byn', by: 'Hövik', tid: 'två år' }, k_fangeLosen: { namn: 'Bo', losen: 'tolv silver' }, k_fangeDodad: { ...P, ...AR, ledare: 'Ylva', by: 'Hövik', tid: 'två år' },
+  k_troNamn: { ...TRON, ber: 'Ylva såg det först.', antal: 'tre' }, k_troUtifran: { ...P, fran: ' från Hövik', ...TRON }, k_gud: { h: 'blixten som slog ner', ...TRON, gud: 'Isgrim', ande: 'eken', rar: 'åskan', namn: 'Bo', ...AR },
+  k_forfader: { ...P, gud: 'Bo Bågskytten', dar: 12, ...TRON, rar: 'jakten' }, k_heligPlats: { om: 'där tron föddes', plats: 'den heliga lunden', ...TRON }, k_vanhelgad: { plats: 'den heliga lunden', ...TRON },
+  k_prast: { namn: 'Bo', sort: 'gode', ...TRON }, k_profet: { ...P, ...TRON, ...AR, mot: 'naturen' }, k_helgon: { ...P, ...TRON }, k_manniskooffer: { ...P, ...TRON }, k_heligtTing: { ting: 'lerkruka (mästerverk)', av: 'Bo', ...TRON }, k_heligtTingBorta: TRON,
+  k_budNytt: { bud: 'vilodag', ...TRON }, k_budBort: { bud: 'vilodag', ...TRON }, k_budBytt: { bud: 'vilodag', fore: 'djuroffer', tid: 'två år', ...TRON }, k_troshusPlan: { hus: 'tempel', plan: 'stort, avlångt', ...TRON }, k_troshusAndrat: { hus: 'templet', plan: 'med gudabild', ...AR, ...TRON },
+  k_fest: { fest: 'vårfesten', ...AR, delar: 'Tolv åt vid gillet och Ylva uppträdde.' }, k_myroffer: { sak: 'ett svärd', ...TRON },
+  k_torg: AR, k_rivet: { hus: 'den andra hyddan' }, k_nyFunktion: { fore: 'sovsalen', hus: 'verkstaden' }, k_eldflytt: { namn: 'Bo' }, k_forstaForetag: { foretag: 'Bos krukor', agare: 'Bo', ...AR },
+  k_konstDog: { ...P, ord: 'konsten', konst: 'att odla', halv: ' Ask hade inte lärt sig klart och mindes det bara till hälften.' }, k_ortGlomd: { karta: true, plats: 'sjön Långvattnet', sist: '; Bo var den sista som visste om platsen' }, k_tradition: { ratt: 'Bos gryta', ganger: 'tio gånger', kock: 'Bo', ...AR },
+  k_motgangBorjar: { om: 'en hård vinter', folk: 'tolv människor', ...AR }, k_motgangSlut: { motgang: 'Torka', om: 'en torka', doda: ' Två dog.', langd: 'två år' }, k_epidemiBorjar: { sjukdom: 'kopporna', antal: 'fem', forsta: 'Bo', smittat: true, ...AR },
+  k_forstaHandlare: { namn: 'Vigge', by: 'Hövik', utr: 'ryggsäcken', full: 'full' }, k_foretagSalt: { namn: 'Bo', foretag: 'byns smedja', saljare: 'Ask', tid: 'två år' }, k_foretagStangt: { foretag: 'byns smedja', tid: 'två år' }, k_husSkuld: { namn: 'Bo', kopare: 'Ylva' },
+  k_nyhet: { plats: 'Hövik', vad: 'Hövik har fått en ny ledare, Tora', kom: 'någon', tid: 'två år', ...AR }, k_sandebudUt: { fran: 'byns', ton: 'vänliga', by: 'Hövik', gava: ' och gav tre skinn', ...AR }, k_sandebudIn: { namn: 'Tora', by: 'Hövik', ton: 'ett vänligt', vem: 'Bo', gava: ', och lämnade tre skinn som gåva' },
+  k_uppdrag: { ...AR, folk: 'sällskapet', resa: 'ett uppdrag', mal: ' till Hövik', borta: 'två år', uppdrag: ' Uppdraget hjälp med skörden klarades.' }, k_turne: { ...P, by: 'Hövik', gava: ' med tolv silver i gåva' }, k_nyBy: { hem: 'skogen i norr', by: 'Bos folk', folk: 'Bo och Ylva', skal: ' Det var trångt i byn.' },
+  k_runsten: { namn: 'Bo', om: 'Ylva' }, k_konstIBok: { konst: 'garva', av: 'Bo' }, k_bokBorjad: { namn: 'Bo', titel: 'om garvning' }, k_skriftBorta: { titel: 'Handboken', bok: ': boken var förlorad' },
+  k_tavling: { namn: 'Bo', gren: 'brottning', ledare: 'Ylva', honom: 'henne', sak: 'flintkniv', ...AR }, k_bastISport: { namn: 'Bo', gren: 'brottning', forra: 'Ask', antal: 'fem', foreAntal: 'fyra' },
+  k_masterverk: { ...P, ...AR, ett: 'ett mästerverk', gjorde: 'gjorde', gjort: 'gjort', verk: 'en flintkniv', saken: 'flintkniven', egen: 'Vintereggen', nara: 'Ylva', motiv: 'hur Åsa fällde en varg', ristade: 'ristade' },
+};
+const NYA_KRONIKEMALLAR = Object.keys(KRONIKEFALT);
+
+SCENARIER.masterverkrad = {
+  text: 'Steg 16.3.288: ett mästerverk står i krönikan. När en skicklig hantverkare gör ett mästerverk eller ett perfekt mästerverk (ett redskap, en möbel eller en skrift) skrivs en rad ur mallen k_masterverk, i kategorin Fritid, och raden syns i delen Fritid i Krönikan tillsammans med hedersnamnen och tävlingarna. En vanlig sak ger ingen rad, en bild nämns bara när saken har en, och texten drar ingen slump',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.cloneState(testBy(8)), v = vuxna(s), p = v[0]!, b = v[1]!;
+    klockan(s, 11); setByn(s);
+    const krona = () => s.hist?.kronika ?? [], verk = () => krona().filter(k => k[2] === 'k_masterverk');
+    const fritid = () => { Object.assign(kronikaVal, { del: 'fritid', viktigt: true, ar: undefined, kat: undefined }); const h = kronikaFlik.html(); kronikaVal.del = 'handelser'; return h.replace(/<[^>]+>/g, ''); };
+    // det p minns starkast om någon annan blir bilden på en del av mästerverken
+    p.intryck = [{ om: b.id, namn: b.name, k: 'vargdodare', v: 1, c: 1, t: s.now, bev: [{ h: 'vargdodare', t: s.now, sett: true }] }];
+    p.skill.hantverk = 20; p.task = undefined; // (utan uppgift räknas bara hantverket)
+    const fore = fritid().includes('mästerverk'), n0 = verk().length;
+    // yxor tills båda slagen har gjorts och en av dem har en bild: raderna ska vara lika många som mästerverken, och bara de
+    const rader: { q: number; text: string; mo: boolean; egen?: string }[] = []; let vanliga = 0, extra = 0, forsta = '';
+    const bild = () => rader.some(r => r.mo), sort = (q: number) => rader.some(r => r.q === q);
+    for (let i = 0; i < 400 && !(sort(SIM.MASTERVERK) && sort(SIM.PERFEKT) && bild() && vanliga && rader.length >= 25); i++) {
+      s.now += HOUR; p.skill.hantverk = [8, 20, 28][i % 3]!; // den vanliga, den skickliga och mästaren
+      const n = verk().length; SIM.toolDone(s, p, 'yxa');
+      const y = SIM.tingOf(s).filter(t => t.k === 'yxa').pop()!, nya = verk().slice(n);
+      if (SIM.kvOf(y) < SIM.MASTERVERK) { vanliga++; extra += nya.length; continue; }
+      if (nya.length !== 1) { extra++; continue; }
+      forsta ||= nya[0]![1];
+      rader.push({ q: SIM.kvOf(y), text: nya[0]![1], mo: !!y.ber?.mo, egen: y.ber?.namn });
+    }
+    const alla = rader.map(r => r.text), visas = fritid();
+    p.skill.hantverk = 20;
+    // en möbel, med artikeln ur stationens rad
+    let sang = ''; for (let i = 0; i < 200 && !sang; i++) { const n = verk().length; SIM.nyKvalitet(s, p, { id: 9000 + i, k: 'bord' }, 0, SIM.stationDef('bord')!.namn.toLowerCase()); sang = verk().slice(n)[0]?.[1] ?? ''; }
+    // en skrift: texten är verket, så ingen bild ristas och den får inget sakminne
+    const blad: string[] = []; let minne = false;
+    for (let i = 0; i < 300 && blad.length < 12; i++) { s.now += HOUR; const n = verk().length, kv = { id: 0, k: 'blad', text: true as const } as Parameters<typeof SIM.nyKvalitet>[2]; SIM.nyKvalitet(s, p, kv, 0, `Kvädet om ${b.name}`); minne ||= !!kv.ber; const r = verk().slice(n)[0]; if (r) blad.push(r[1]); }
+    // hedersnamnet och tävlingen står också där, och en födsel inte
+    SIM.kronika(s, `${b.name} kallas nu den modige.`, 'hedersnamn'); SIM.kronikaBer(s, 'k_bastISport', p.id, { namn: p.name, gren: 'brottning', antal: 'fem' });
+    const tavling = krona().at(-1)![1]; SIM.kronika(s, 'Ett barn föddes i provet.', 'k_fodd');
+    const sist = fritid();
+    // samma händelse i två kopior av byn: texten lägger inte till något slumptal
+    const u = SIM.cloneState(s), slump = JSON.stringify(u.rngs ?? {}); SIM.kronikaBer(u, 'k_masterverk', 1, { namn: 'Bo', hen: 'han', ett: 'ett mästerverk', gjorde: 'gjorde', gjort: 'gjort', verk: 'en yxa' });
+    const felBild = rader.filter(r => !r.mo && /ristade|målade|Bilden/.test(r.text)), felSort = rader.filter(r => r.text.includes('perfekt mästerverk') && r.q !== SIM.PERFEKT);
+    return [
+      [`ett mästerverk ger en rad i krönikan ("${forsta || 'ingen rad'}"), och slaget hör till Fritid (${SIM.kronikaKat('k_masterverk')})`, !!forsta && forsta.includes(p.name) && SIM.kronikaKat('k_masterverk') === 'fritid'],
+      [`varje mästerverk ger en rad (${rader.filter(r => r.q === SIM.MASTERVERK).length} mästerverk och ${rader.filter(r => r.q === SIM.PERFEKT).length} perfekta), och ${vanliga} vanliga yxor ingen (${extra} fel)`, sort(SIM.MASTERVERK) && sort(SIM.PERFEKT) && vanliga > 0 && extra === 0 && verk().length > n0],
+      [`raden syns i delen Fritid (${alla.filter(x => visas.includes(x)).length} av ${alla.length}), som inte hade något mästerverk förut`, !fore && alla.length > 0 && alla.every(x => visas.includes(x))],
+      [`berättelserna skiljer sig åt (${new Set(alla.map(x => x.split(p.name).join('…'))).size} olika av ${alla.length})`, new Set(alla).size >= 4],
+      [`bilden nämns när saken har en ("${rader.find(r => r.mo && /ristade|målade|Bilden/.test(r.text))?.text ?? 'aldrig'}") och aldrig annars (${felBild.length} fel), och perfekt sägs bara om det perfekta (${felSort.length} fel)`, bild() && rader.some(r => r.mo && /ristade|målade|Bilden/.test(r.text)) && !felBild.length && !felSort.length],
+      [`en möbel får sin rad ("${sang}")`, /ett litet bord|bordet/.test(sang)],
+      [`en skrift skrivs, och har ingen ristad bild ("${blad[0] ?? 'ingen rad'}")`, blad.length >= 12 && !minne && blad.every(x => /skrev|skrivit/.test(x) && x.includes(`Kvädet om ${b.name}`) && !/ristade|målade|Bilden/.test(x))],
+      ['hedersnamnet och tävlingen står i delen Fritid, men inte födseln', sist.includes(`${b.name} kallas nu den modige.`) && sist.includes(tavling) && !sist.includes('Ett barn föddes i provet.')],
+      ['texten drar ingen slump', JSON.stringify(u.rngs ?? {}) === slump],
     ];
   },
 };

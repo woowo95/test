@@ -147,7 +147,7 @@ export function hageUppgift(s: State, p: Person) {
   if (!nyHageBehov(s) || upptagen(s, p, 'hage', -1)) return undefined;
   const a = angSomHage(s);
   if (a) return { act: 'hage' as const, text: 'Gör den slagna ängen till hage åt djuren.', min: HAGE.matMin, spot: { x: a.x + a.w / 2, y: a.y + a.h / 2 }, ref: -1 };
-  const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt);
+  const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt, 0);
   return at && { act: 'hage' as const, text: 'Märker ut en hage åt djuren.', min: HAGE.matMin, spot: { x: at.x + 0.5, y: at.y + 0.5 }, ref: -1 };
 }
 // Ängen och hagen byter plats mellan åren (steg 16.3.115, Djuren i detalj: Vintern): ängen som slagits betas. En äng som har
@@ -176,7 +176,7 @@ function laggUtHage(s: State, p: Person) {
     log(s, hs.length ? `Djuren hade betat ner hagen, och ${p.name} gjorde den slagna ängen till ny hage åt dem.` : `${p.name} gjorde den slagna ängen till hage åt djuren.`, 'world', [p.id]);
     return;
   }
-  const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt);
+  const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt, 0);
   if (!at) return;
   const y = faltRiktning(s, at.y) > 0 ? at.y : at.y - (n - 1);
   (s.hagar ??= []).push({ id: nyttId(hs), x: at.x, y, w: n, h: n });

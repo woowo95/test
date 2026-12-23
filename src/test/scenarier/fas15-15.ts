@@ -113,7 +113,7 @@ SCENARIER.hagvatten = {
     if (!plats) return [['det finns plats för en ho i hagen', false]];
     s.stationer = [...(s.stationer ?? []), { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'vattenho', x: plats.x, y: plats.y, kvar: 0, vatten: SIM.HO.rymmer } as unknown as SIM.Station]; SIM.touch(s);
     const n = SIM.hageSida(s), land = SIM.djupOf(s.seed).land, avst = (at?: { x: number; y: number }) => at ? land[at.y * SIM.W + at.x] : Infinity;
-    const utanVikt = avst(SIM.faltSite(s, n, n * n)), medVikt = avst(SIM.faltSite(s, n, n * n, false, SIM.HAGE.vattenVikt));
+    const utanVikt = avst(SIM.faltSite(s, n, n * n, false, 0, 0)), medVikt = avst(SIM.faltSite(s, n, n * n, false, SIM.HAGE.vattenVikt, 0));
     const blot = SIM.hageDygn(s, h, 1), efter = SIM.vallaVal(s, p); if (efter) SIM.vallaKlar(s, p, efter.id);
     // steg 15.1.198: en by med två krukor, en hage med tom ho och fyra djur: hon fylls inom en timme, ingen ny hage märks ut och
     // inget djur dör av törst på ett dygn

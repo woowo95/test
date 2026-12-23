@@ -1,8 +1,9 @@
 import { State, Person } from './typer';
+import { liten } from './ord';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ALDER, ageOf, count, living, log } from './folk';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { type SkalaId, Tro, andlighet, skalaV, troNamn, troOf, rymsBud } from './religion';
 import { FRAGOR, type FragaData } from './rost';
 import { MATERIAL, bitsOf, gridOf, housesOf, husInne, type Hus } from './byggnad';
@@ -121,14 +122,15 @@ export function troshusRegister() { FRAGOR.troshus = {
   },
   gor: (s, d) => {
     const tr = troOf(s, d.tro as number)!, del = d.del as TrosDel, forut = planKlar(s, tr);
+    const nej = tr.plan?.[del] === 'nej' && d.v !== 'nej', rutor = tr.planRutor ?? 0; // för krönikans rad
     (tr.plan ??= {})[del] = d.v as string;
     if (del === 'storlek') { tr.planRutor = planRutor(s, tr, d.v as string); tr.planVuxna = vuxnaTroende(s, tr).length; } // golvrutorna efter de troende när frågan avgörs
     if (d.v === 'nej') (tr.planNej ??= {})[del] = { pa: ja(s, tr, del), golv: troshusGolv(s, tr) }; else if (tr.planNej) delete tr.planNej[del];
     count(s, 'troshus_plan');
-    if (forut) { const t = `${troNamn(tr, s)} ändrade planen för ${troshusBestamd(s, tr).toLowerCase()}: ${TROSHUS_DELAR[del].text(d.v as string)}${del === 'storlek' ? `, ${tr.planRutor} golvrutor` : ''}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); count(s, 'troshus_igen'); return; }
+    if (forut) { const t = `${troNamn(tr, s)} ändrade planen för ${troshusBestamd(s, tr).toLowerCase()}: ${TROSHUS_DELAR[del].text(d.v as string)}${del === 'storlek' ? `, ${tr.planRutor} golvrutor` : ''}.`; log(s, t, 'rel', []); kronikaBer(s, 'k_troshusAndrat', tr.id, { tro: liten(troNamn(tr, s)), hus: liten(troshusBestamd(s, tr)), plan: `${TROSHUS_DELAR[del].text(d.v as string)}${del === 'storlek' ? `, ${tr.planRutor} golvrutor` : ''}`, nej, trangt: (tr.planRutor ?? 0) > rutor && vuxnaTroende(s, tr).length > troshusGolv(s, tr) }); count(s, 'troshus_igen'); return; }
     if (!planKlar(s, tr)) return;
     const t = `${troNamn(tr, s)} har bestämt hur trons hus ska se ut. Det blir ett hus som kallas ${troshusNamn(s, tr).toLowerCase()}: ${planText(s, tr)}.`;
-    log(s, t, 'rel', []); kronika(s, t, 'tro'); count(s, 'troshus_klar');
+    log(s, t, 'rel', []); kronikaBer(s, 'k_troshusPlan', tr.id, { tro: liten(troNamn(tr, s)), hus: liten(troshusNamn(s, tr)), plan: planText(s, tr) }); count(s, 'troshus_klar');
   },
 }; }
 

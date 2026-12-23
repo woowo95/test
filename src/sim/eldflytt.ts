@@ -8,7 +8,7 @@ import { grundvarde } from './varde';
 import { ledig, stationDef, stationerOf } from './stationer';
 import { bitsOf, gridOf, housesOf, roomAt } from './byggnad';
 import { eldPaMarken } from './mark';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { HOUR, Person, State, W, inMap } from './typer';
 import { balans } from './balans';
 import { tanke } from './tankar';
@@ -110,7 +110,7 @@ export function flyttaElden(s: State, p: Person) {
   ingetIElden(s); // det som låg på den nya eldplatsen flyttas (steg 12.1.153)
   count(s, 'eldflytt');
   log(s, `${p.name} släckte elden och bar stenarna i ringen till en ny eldplats ${mal.varfor === 'plats' ? 'där ett hus ska byggas' : 'mitt i byn'}.`, 'world', [p.id]);
-  if (s.stat!.eldflytt === 1) kronika(s, `${p.name} flyttade byns eld ${mal.varfor === 'plats' ? 'för att ge plats åt ett hus' : 'till byns mitt'}.`, 'bygge');
+  if (s.stat!.eldflytt === 1) kronikaBer(s, 'k_eldflytt', p.id, { namn: p.name, plats: mal.varfor === 'plats' });
   tanke(p, 'flyttadeElden', s.now, { v: ELDFLYTT.tanke, tid: ELDFLYTT.tankeTim * HOUR });
 }
 

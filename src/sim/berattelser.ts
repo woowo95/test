@@ -11,7 +11,7 @@
 // 3.9.5): registret `AMNEN` (prio, namn, symbol). Det som delas i ett samtal anmäls med `delade(ämne, symbol, om)` där
 // det händer (`tell` och lärandet i minne.ts, `beratta` i rykten.ts, `teach` i teknik.ts, `delaVarsel` i motgang.ts,
 // `berattaBrist` i naring.ts); `converse` (samtal.ts) nollställer med `samtalBorjar` före `share`, och `samtalAmne`
-// väljer det med högst prio, annars något som passar läget (en död nyss, vädret, maten, yrket, barnen) med hash, och
+// väljer det med högst prio, annars lottas ett som passar läget (en död nyss, vädret, maten, yrket, barnen) med hash, vägt efter prio, och
 // sparar `p.prat` hos båda. Scenariot `amnen` Relationerna utförligt (steg 3.9.6): `relationText` berättar vad en person
 // tycker om en annan och varför; det två varit med om sparas i `Rel.minns` med `minnsRel` och `minnsGava`
 // (relationer.ts), som bara rör en relation som redan finns (att skapa en drar ur slumpen). En ny del är en rad i
@@ -20,16 +20,17 @@
 // hen gjort färdiga i bygg.ts, svält, köld och svår sjukdom i `stepUppvaxt`, svåra skador i `skada`, motgångarna `mg:` +
 // id i motgang.ts, stöld och rån i behov.ts, slagna barn i humor.ts); med `episod` räknas samma slag bara en gång per
 // dygn. Delarna familj, bäst i byn, bedrifter i tal, lärare och lärling, längtan, överlevt, rädsla, arvet, ägodelar,
-// skam och ledaren i `BESK_DELAR`. Scenariot `merliv`. `motivText` och mallen `m_konst` i sakBerattelse. Värdet:
+// skam och ledaren i `BESK_DELAR`. Scenariot `merliv`; vanorna, kläderna och den sista i ätten i `beskmer`. `motivText` och mallen `m_konst` i sakBerattelse. Värdet:
 // `VARDE.konst` i tingVarde (varde.ts); minnet: en död som en sak eller möbel visar glöms `RYKTE.konstGlom` gånger
 // långsammare (glomRykten i rykten.ts). Scenario: `konst` (kultur.ts).
 import { balans } from './balans';
 import { PERSONLOGG, PLOGG, type PersonloggId, type PersonloggSlag, type PersonRad } from './personlogg';
 import { personHand } from './personlogg';
 import { ALDER, KROPP, REL, ageOf, alive, byId, count, isKin, isParent, living, log, namnSlut, relKey, stat, vuxnaOf } from './folk';
-import { ACTS, Act, slagIkon } from './handlingar';
+import { ACTS, Act, type ActDef, slagIkon } from './handlingar';
 import { TAGS } from './seder';
 import { kronika, tre } from './historik';
+export { kronikaBer } from './historik';
 import { Bevis, HANDELSER, INTRYCK, IntryckTyp, arvAndel, bevisText, intryckOm, intryckText, foralderRykte, kandVikt, samlatIntryck } from './rykten';
 import { SAKER, gruppOf, sakNamn } from './saker';
 import { moodOf } from './humor';
@@ -41,13 +42,19 @@ import { type UpplevelseTyp, upplev, upplevelseText } from './uppvaxt';
 import { isLight, kalender } from './tid';
 import { temperature, vaderNu } from './vader';
 import { hash3 } from './slump';
-import { TEXTLYSS, type TextLyssnare, bestamd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, talOrd } from './ord';
-export { bestamd } from './ord';
+import { TEXTLYSS, type TextLyssnare, antal, bestamd, enOrd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, sakOrd, talOrd, heltNamn, personFalt } from './ord';
+import { STATIONER } from './stationer';
+export { bestamd, heltNamn, personFalt } from './ord';
 import { isSick, SJUKDOMAR } from './sjukdom';
 import { harTanke } from './tankar';
 import { tamArt } from './tamdjur';
 import { LED, legitimitet } from './styre';
 import { brinnerNara } from './eld';
+import { FIN, KVALITET, MASTERVERK, PERFEKT, kvOf } from './kvalitet';
+import { type Ting } from './agande';
+import { paSig } from './utrustning';
+import { tingVarde } from './varde';
+import { favoritKrok } from './vanor';
 
 // Berättelserna (steg 3.9, "Berättelser" i designdokumentet): texterna om människorna, händelserna och sakerna. Varje
 // text är en mall i registret BERATTELSER med många varianter; varianten väljs ur byns frö, personen och tiden (hash),
@@ -88,6 +95,11 @@ export const BERATT = balans('beratt', {
   aldersSkillnad: 20, // två vänner med så här många års skillnad i ålder (steg 15.1.117)
   langtan: 50, // längtan efter någon med så här mycket romans (rom, 0–100) eller mer, när hen inte har någon partner
   lekNamn: 0.5, // så ofta får den som har samma namnslut som en förälder eller ett barn i livet binamnet Lill- eller Stor- (steg 4.5.4.8)
+  // vanorna (steg 16.3.284): det hen helst gör på fritiden nämns när det tagit minst så här många timmar (vanorna bleknar) ...
+  helstTim: 5,
+  helstDel: 0.4, // ... och så här stor del av timmarna på det man gör för att man tycker om det
+  pratsam: 1.5, // hen är pratsam med så här många gånger fler samtal per dygn än den mittersta av byns andra vuxna ...
+  tyst: 0.5, // ... och tyst med den här delen eller mindre
   // mästerverken och de usla sakerna (steg 3.9.4)
   glad: 0.7, // göraren var glad med humöret så här högt ...
   ledsen: 0.35, // ... och nedstämd så här lågt
@@ -104,6 +116,9 @@ export const BERATT = balans('beratt', {
   bildHandelse: 2, // ett intryck med en händelse bakom väger så här mycket mer som motiv, så att bilden helst visar en händelse (steg 10.7.1)
   dimma: 0.5, // dimman räknas från den här tätheten
   // samtalens ämnen (steg 3.9.5)
+  // lotten bland ämnena som passar läget väger efter ämnets prio i AMNEN: prio upphöjt till amnePot, plus amneMin (steg 16.3.281)
+  amnePot: 2.5, // högre: det farliga och det nya tränger undan vardagen mer
+  amneMin: 50, // så att också vardagen, med prio 0, kommer upp ibland
   dodDygn: 2, // man pratar om den som dog för högst så här många dygn sedan
   jarnDygn: 1, // man pratar om järnet, offret i myren och kolningen så här många dygn efter man var med (steg 15.2.1)
   kallt: -5, // ... om kylan från den här temperaturen (°C) och neråt
@@ -133,7 +148,7 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   klapare: { namn: [['Klåparen', 'Klåparen'], ['Tummen', 'Tummen'], ['den klumpige', 'den klumpiga'], ['Spillan', 'Spillan']] },
   lat: { namn: [['den late', 'den lata'], ['Sömntuta', 'Sömntuta'], ['Solsittaren', 'Solsitterskan'], ['den tröge', 'den tröga'], ['Askefisen', 'Askefisen']] },
   fattig: { namn: [['den fattige', 'den fattiga'], ['Tomhand', 'Tomhand'], ['Barfota', 'Barfota'], ['den arme', 'den arma']] },
-  tigger: { namn: [['tiggaren', 'tiggerskan'], ['Skålen', 'Skålen'], ['Tomskål', 'Tomskål']] }, // steg 10.5.11
+  tigger: { namn: [['Tiggaren', 'Tiggerskan'], ['Skålen', 'Skålen'], ['Tomskål', 'Tomskål'], ['Dörrknackaren', 'Dörrknackerskan']] }, // steg 10.5.11
   generos: { namn: [['den givmilde', 'den givmilda'], ['Öppenhand', 'Öppenhand'], ['den gode', 'den goda'], ['Gåvogivaren', 'Gåvogiverskan'], ['Ringgivaren', 'Ringgiverskan']] },
   hjalpsam: { namn: [['Hjälparen', 'Hjälperskan'], ['den gode', 'den goda'], ['Räddaren', 'Räddarinnan'], ['den trofaste', 'den trofasta']] },
   skicklig: { namn: [['Mästaren', 'Mästarinnan'], ['den skicklige', 'den skickliga'], ['Guldhand', 'Guldhand'], ['den kloke', 'den kloka']] },
@@ -188,11 +203,11 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   yrkeOdling: { namn: [['Bonden', 'Bondkvinnan'], ['Jordhanden', 'Jordhanden'], ['Kornet', 'Kornet'], ['Såaren', 'Såerskan']] },
   yrkeSkotsel: { namn: [['Herden', 'Herdinnan'], ['Bockfar', 'Getmor'], ['Fårakungen', 'Fåradrottningen'], ['Djurvännen', 'Djurvännen']] },
   barsark: { namn: [['Bärsärken', 'Bärsärken'], ['den galne', 'den galna'], ['Blodyxan', 'Blodyxan'], ['Ulvhednen', 'Ulvhednen']] }, // steg 15.3.16
-  duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga']] }, // steg 15.4.9
-  oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga']] },
-  olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren'], ['den egenrådige', 'den egenrådiga']] }, // steg 15.4.17
-  medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande'], ['Tingets röst', 'Tingets röst']] }, // steg 15.4.15
-  utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan'], ['den ohörde', 'den ohörda']] },
+  duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga'], ['Styråran', 'Styråran']] }, // steg 15.4.9
+  oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga'], ['Halmkungen', 'Halmdrottningen']] },
+  olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren'], ['den egenrådige', 'den egenrådiga'], ['Vildhästen', 'Vildhästen']] }, // steg 15.4.17
+  medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande'], ['Tingets röst', 'Tingets röst'], ['Ledstjärnan', 'Ledstjärnan']] }, // steg 15.4.15
+  utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan'], ['den ohörde', 'den ohörda'], ['Vindtalaren', 'Vindtalerskan']] },
   siare: { namn: [['Siaren', 'Völvan'], ['den framsynte', 'den framsynta'], ['Ödesvävaren', 'Ödesväverskan'], ['Spåmannen', 'Spåkvinnan']] }, // steg 16.1.127
   marknadsvard: { namn: [['Torgvärden', 'Torgvärdinnan'], ['den gästfrie', 'den gästfria'], ['Marknadskallaren', 'Marknadskallerskan'], ['Bytesvän', 'Bytesvän']] }, // steg 15.2.8
 };
@@ -643,6 +658,35 @@ const MDEF = {
     '{namn} föddes {iarstid} år {ar}, som det första barnet i byn.',
     'Med {namn} började det: {hen} var den första som föddes här.',
     'Alla som föddes i byn efter {honom} kom senare, för {namn} var först.',
+  ],
+  // den sista i ätten (steg 16.3.284): varken föräldrar, syskon eller barn lever. {sistOrd} {sist} = den av dem som dog sist,
+  // attSlut = ingen annan i hela släkten lever
+  besk_sistIAtt: [
+    '{Hen} har varken föräldrar, syskon eller barn i livet.',
+    'Sedan {hans} {sistOrd} {sist} dog lever ingen av {hans} föräldrar, syskon eller barn.',
+    { t: '{Hen} är den sista i sin ätt.', om: f => f.attSlut === true },
+  ],
+  // vanorna (steg 16.3.284): {helst} = det hen helst gör på fritiden ('sitta vid stranden'), {andra} = det hen gör näst mest,
+  // {delOrd} = hur stor del av fritiden det tar, mestAlla = ingen annan i byn gör det lika mycket, {prat} = 'pratar mer med de
+  // andra än de flesta i byn', {mest} = den hen pratat mest med, {vbind} = men när det ena talar emot det andra
+  besk_vanor: [
+    { t: 'På fritiden vill {hen} helst {helst}.', om: f => !!f.helst && !f.prat },
+    { t: 'Av {hans} lediga tid går {delOrd} till att {helst}.', om: f => !!f.helst && !f.prat },
+    { t: 'Näst efter att {helst} tycker {hen} bäst om att {andra}.', om: f => !!f.helst && !f.prat && !!f.andra },
+    { t: 'Ingen annan i byn lägger så mycket tid på att {helst} som {namn}.', om: f => !!f.helst && !f.prat && f.mestAlla === true },
+    { t: '{Hen} vill helst {helst} när {hen} är ledig, {vbind} {hen} {prat}.', om: f => !!f.helst && !!f.prat },
+    { t: 'Av {hans} lediga tid går {delOrd} till att {helst}, {vbind} {hen} {prat}.', om: f => !!f.helst && !!f.prat },
+    { t: '{Hen} {prat}.', om: f => !f.helst && !!f.prat },
+    { t: '{Hen} {prat}, och mest pratar {hen} med {mest}.', om: f => !f.helst && !!f.prat && !!f.mest },
+    { t: '{Hen} pratar {gangerOrd} så mycket med de andra som det är vanligt i byn.', om: f => !f.helst && !!f.gangerOrd && !f.dragMot },
+  ],
+  // kläderna (steg 16.3.284): {plagg} = det finaste plagget hen bär ('en rock av vargskinn'), {arbete} = dess kvalitet,
+  // finastAlla = ingen annan i byn har något av samma kvalitet eller bättre på sig
+  besk_klader: [
+    'Det finaste {hen} har på sig är {plagg}, {arbete}.',
+    { t: '{Hen} bär {plagg}, {arbete} som {gorare} har gjort.', om: f => !!f.gorare },
+    { t: '{Hen} har själv gjort {plagg} som {hen} bär, och det är {arbete}.', om: f => f.egetPlagg === true },
+    { t: '{Hen} bär {plagg}, {arbete}, och ingen annan i byn har något lika fint på sig.', om: f => f.finastAlla === true },
   ],
   // {vem} = föräldern som grundade byn, {fo} = 'mor' eller 'far', {barnord} = 'dotter' eller 'son'
   besk_grundarbarn: [
@@ -2722,6 +2766,461 @@ const MDEF = {
     { t: 'Ingen annan var där när {ledare} {straff} {namn}{straffEfter}.', om: f => iBy(f) && !f.fri && f.publik === 0 },
     { t: '{namn} hade gjort {ledare} själv orätt, och {ledare} dömde i sin egen sak: {straff} {honom}{straffEfter}.', om: f => iBy(f) && !f.fri && f.egenSak === true },
   ],
+  // ---- krönikans rader som förut skrevs färdiga där händelsen sker (steg 16.3.282). Fälten står vid varje grupp; {arstid}
+  // och vädret kommer ur vaderFalt. Raden i loggen är kvar som den var ----
+  // {tid} = hur länge det varat, {fram} = den som lade fram förslaget, {fore} och {lage} = det gamla och det nya läget. Två varianter
+  // i samma mall säger var sin sida av händelsen, aldrig samma sak med andra ord
+  // livet: arvet (arv.ts, {arv} = det hen fick, {rel} = vem den döda var), arvsskatten (skatt.ts), giftermålen med grannbyn
+  // (giftermal.ts), byn som gick under (byflytt.ts), främlingen och fången som fick stanna (liv.ts) och förlåtelsen (skuld.ts)
+  k_arv: [
+    '{arvinge} ärvde {arv} efter {dod}.',
+    'Det var {arstid} när {arvinge} fick ärva {arv} efter {dod}.',
+    { t: '{arvinge} ärvde {arv} efter sin {rel} {dod}.', om: f => !!f.rel },
+  ],
+  k_arvsskatt: [
+    'Byn tog saker värda {varde} i arvsskatt efter {namn}.',
+    'Innan arvingarna fick sitt efter {namn} gick saker värda {varde} till byn.',
+  ],
+  k_giftUt: [
+    '{namn} gifte sig med någon i {by} och flyttade dit{barn}.',
+    'Byarna fick släkt hos varandra: {namn} gifte sig i {by} och flyttade dit{barn}.',
+  ],
+  k_giftIn: [
+    '{ny} från {by} gifte sig med {namn} och flyttade till byn.',
+    'Byn blev en större när {ny} lämnade {by} för att gifta sig med {namn}.',
+  ],
+  k_undergang: [
+    '{by} fanns inte längre. Byn hade gått under och var en ruin.',
+    'Efter {tid} var det slut med {by}. Ingen bodde kvar där.',
+    { t: 'När {by} gick under låg en del av det folket hade ägt kvar i ruinen. Den som gick dit kunde ta det.', om: f => f.kvar === true },
+  ],
+  k_framling: [
+    '{namn} från {by} kom till byn och kunde {kunde}, något ingen i byn kunde. {Vem} lät {honom} stanna.',
+    '{Vem} lät {namn} från {by} stanna. Nu fanns det någon som kunde lära de andra att {kunde}.',
+  ],
+  k_fangeBybo: [
+    '{namn}, som satt fången i byn, fick stanna och blev en av byns folk.',
+    'Det var {arstid} när fången {namn} fick stanna och bo i byn.',
+    { t: 'Efter {tid} som fånge i byn fick {namn} ett nytt hem där.', om: f => !!f.tid },
+  ],
+  k_forlat: [
+    '{namn} förlät {skyldig}, som {brott} {honom}, och fick {vad} som bot.',
+    'Det var något {namn} hade burit på: {skyldig} {brott} {honom}. När {hen} fick {vad} som bot släppte ilskan.',
+  ],
+  // styret (styre.ts, rost.ts, lagar.ts, budget.ts och hird.ts): {titel} och {fore} = titlarna, {skal} = skälet hos den som flyttade
+  k_tronkris: [
+    'Byn var oenig om vem som skulle leda: {a} eller {b}.',
+    'Några ville ha {a} som ledare och andra {b}, och missnöjet växte i byn.',
+  ],
+  k_titel: [
+    'Byn började kalla {namn} för {titel}.',
+    'Man hade kallat {namn} {fore}, men från den dagen var {hen} {titel}.',
+  ],
+  k_ledareDog: [
+    '{namn} ledde byn tills {hen} dog.',
+    'Med {namn} dog byns ledare, och ingen hade ännu tagit platsen.',
+  ],
+  k_ledareFlyttade: [
+    '{namn} lämnade byn och därmed också styret.{skal}',
+    'Byn stod utan ledare när {namn} gav sig av.{skal}',
+  ],
+  k_ledareAvsatt: [
+    '{namn} avsattes som byns ledare.',
+    'Efter {tid} vid makten fick {namn} lämna sin plats. Byn ville inte längre ledas av {honom}.',
+  ],
+  k_ledareStortad: [
+    '{namn} störtades.',
+    'I {tid} hade {namn} lett byn. Nu störtades {hen} av dem som ville ha bort {honom} från makten.',
+  ],
+  k_ledareUtdriven: [
+    '{namn} drevs ut ur byn och ledde den inte längre.',
+    'I {tid} hade {namn} lett byn. Nu fick {hen} själv lämna den.',
+  ],
+  // dödsdomen: {ledare}, {brott} = "stal en kniv av Ask", {falsk} = det var inte sant
+  k_dodsdom: [
+    '{namn} dömdes till döden för att {hen} {brott}.',
+    '{ledare} valde det hårdaste av alla straff när {namn} dömdes för att {hen} {brott}: döden.',
+    'Det var {arstid} när tinget samlades för att {namn} {brott}. {Ledare} dömde {honom} till döden.',
+    { t: 'Det var inte sant att {namn} {brott}, men {ledare} dömde {honom} till döden ändå.', om: f => f.falsk === true },
+  ],
+  k_pabudAndrat: [
+    'Byn ändrade påbudet {pabud}{till}.',
+    'Det var {arstid} när byn ändrade påbudet {pabud}{till}.',
+    { t: '{fram} lade fram förslaget om påbudet {pabud}, och byn ändrade det{till}.', om: f => !!f.fram },
+    { t: 'Förut gällde {fore} i påbudet {pabud}. Från den dagen gällde {lage}.', om: f => !!f.fore && !!f.lage && f.fore !== f.lage },
+  ],
+  k_pabudHavt: [
+    'Byn hävde {pabud}.',
+    'Det var {arstid} när byn hävde {pabud}.',
+    { t: '{fram} lade fram ett förslag om att häva {pabud}, och byn sa ja.', om: f => !!f.fram },
+  ],
+  // ämbetet: {post}, {ledare} = den som valde själv vid Envälde, {forra} = den som fick lämna posten efter en provning
+  k_ambete: [
+    { t: '{namn} blev byns {post}.', om: f => !f.ledare && !f.forra },
+    { t: 'Byn röstade om vem som skulle bli {post}, och det blev {namn}.', om: f => !f.ledare && !f.forra },
+    { t: '{ledare} gjorde {namn} till {post}.', om: f => !!f.ledare },
+    { t: '{ledare} frågade inte byn om vem som skulle bli {post}. Det blev {namn}.', om: f => !!f.ledare },
+    { t: 'Byn gav posten som {post} till {namn} i stället för {forra}.', om: f => !!f.forra },
+    { t: '{forra} hade inte längre byns förtroende som {post}, och {namn} tog över.', om: f => !!f.forra },
+  ],
+  k_fulspel: [
+    '{namn} spred lögner om {ledare} och blev avslöjad.',
+    'Det {namn} hade sagt om {ledare} nådde {av}, som visste att det inte var sant.',
+  ],
+  k_nyLag: [
+    'Byn stiftade en lag: {lag}.',
+    { t: 'Med lagen {lag} hade byn {antal} lagar att följa.', om: f => !!f.antal },
+    { t: 'Byn hade bara en lag, och den var ny: {lag}.', om: f => !f.antal },
+    { t: '{fram} lade fram ett förslag, och byn gjorde det till lag: {lag}.', om: f => !!f.fram },
+  ],
+  // talet i en lag: {tal} = 'arvsdelen', {fore} och {nu}, {ledare} = den som ensam avgjorde
+  k_lagtal: [
+    'Det var {arstid} när lagen {lag} ändrades. {Tal} gick från {fore} till {nu}.',
+    { t: 'Byn ändrade lagen {lag}: {tal} blev {nu} i stället för {fore}.', om: f => !f.ledare },
+    { t: '{ledare} påbjöd en ändring av lagen {lag}: {tal} blev {nu} i stället för {fore}.', om: f => !!f.ledare },
+    { t: '{fram} lade fram ett förslag om lagen {lag}, och {tal} blev {nu} i stället för {fore}.', om: f => !!f.fram && f.fram !== f.ledare },
+  ],
+  k_lagstraff: [
+    'Byn ändrade straffet i lagen {lag} till {straff}.',
+    'Det var {arstid} när straffet i lagen {lag} blev {straff}.',
+    { t: 'Byn ville se hårdare tag mot den som bröt lagen {lag}. Straffet blev {straff}.', om: f => f.hardare === true },
+    { t: 'Byn tyckte att det räckte med ett mildare straff i lagen {lag}. Det blev {straff}.', om: f => f.hardare === false },
+  ],
+  k_fred: [
+    'Byn slöt fred med {by}.',
+    'Byn räckte ut handen till {by}, och där såg man inte lika illa på byn som förut.',
+  ],
+  k_amnesti: [
+    'Byn gav amnesti, och {vilka} fick tillbaka det de förlorat.',
+    'Det var {arstid} när {vilka} slapp resten av sitt straff. Byn hade gett amnesti.',
+    { t: '{fram} talade för de straffade. Byn lyssnade och gav amnesti åt {vilka}.', om: f => !!f.fram },
+  ],
+  k_gastabud: [
+    'Byn höll gästabud.',
+    'Byn dukade upp av den gemensamma maten till gästabud, och folk glömde sitt missnöje för en stund.',
+  ],
+  k_budget: [
+    'Det var {arstid} när det gemensamma silvret delades på ett nytt sätt: {andel} till {till}.',
+    { t: 'Byn bestämde att {andel} av det gemensamma silvret skulle gå till {till}.', om: f => !f.ledare },
+    { t: '{ledare} påbjöd att {andel} av det gemensamma silvret skulle gå till {till}.', om: f => !!f.ledare },
+    { t: '{fram} lade fram ett förslag om det gemensamma silvret, och {andel} gick till {till}.', om: f => !!f.fram && f.fram !== f.ledare },
+  ],
+  k_edsbrott: [
+    '{namn} bröt sin ed till {hersir}.',
+    '{namn} hörde inte längre till {hersir}s hird. {Hen} hade brutit eden som {hen} svor.',
+  ],
+  // striderna (rovare.ts, rader.ts, baner.ts och fangeval.ts): {utgang} = vapnen, de döda, vem som vann och de skadade,
+  // {anfall} = byn som anföll eller 'anfallarna', {fiende} = 'krigarna från Hövik' eller 'fienden'
+  k_rovarstrid: [
+    '{folk} slogs med {antal} rövare {fran} {plats}. {utgang}',
+    'Det var {arstid} när {antal} rövare {fran} möttes av {folk} {plats}. {utgang}',
+    { t: '{folk} försvarade byn mot {antal} rövare {fran}. {utgang}', om: f => f.vann === true },
+  ],
+  k_rovargang: [
+    'Två rövargäng slogs med varandra vid byn.',
+    'Två gäng rövare hade siktet på samma by. De möttes och slogs med varandra i stället.',
+  ],
+  k_heligtRov: [
+    '{Anfall} tog {ting} från altaret.',
+    'De som ber till {tro} förlorade det de höll heligt: {ting}. {Anfall} hade tagit det.',
+  ],
+  k_heligtKross: [
+    '{Anfall} slog sönder {vad} i {tro}s hus.',
+    '{Vad} i {tro}s hus låg i bitar efter {anfall}, och de troende tappade modet.',
+  ],
+  k_husTant: [
+    'Anfallarna tände eld på {hus}.',
+    '{Hus} började brinna. Det var folk från {by} som hade tänt på.',
+  ],
+  k_banerTaget: [
+    '{Fiende} tog byns baner.',
+    'Byn stod utan sitt baner sedan {fiende} hade tagit det, och skammen var stor.',
+  ],
+  k_banerTillbaka: [
+    '{Vem} tog tillbaka byns baner.',
+    'Det var {arstid} när byn fick tillbaka sitt baner från fienden.',
+    { t: 'Byn hade varit utan sitt baner i {tid} innan {vem} tog tillbaka det.', om: f => !!f.tid },
+  ],
+  k_banerByte: [
+    '{Vem} tog banret från {fran}{flagga}. Det hängdes upp i byn.',
+    'Den som såg banret från {fran} i byn blev glad och stolt. Det var {vem} som hade tagit det.',
+  ],
+  k_trofeForlorad: [
+    '{Fiende} tog tillbaka sitt baner.',
+    { t: 'Byn hade inget taget baner kvar att vara stolt över när {fiende} hade tagit tillbaka sitt.', om: f => !f.fler },
+    { t: '{Fiende} tog tillbaka sitt baner, men byn hade fler tagna baner kvar.', om: f => f.fler === true },
+  ],
+  k_fangeSlappt: [
+    '{Ledare} släppte {namn}, och {hen} gick hem.',
+    'Det var {arstid} när {ledare} lät fången {namn} gå.',
+    { t: 'Efter {tid} som fånge i byn fick {namn} gå hem till {by}.', om: f => !!f.tid && !!f.by },
+    { t: 'I {by} tyckte man bättre om byn sedan {ledare} hade släppt {namn}.', om: f => !!f.by },
+  ],
+  k_fangeLosen: [
+    'Ett sändebud betalade {losen} för {namn}, som fick följa med hem.',
+    'Hemma saknade man {namn}. Ett sändebud kom med {losen}, och fången gick fri.',
+  ],
+  k_fangeDodad: [
+    '{Ledare} lät döda fången {namn}.',
+    'Det var {arstid} när {ledare} bestämde att fången {namn} skulle dö.',
+    { t: 'Efter {tid} som fånge i byn fick {namn} aldrig komma hem. {Ledare} lät döda {honom}.', om: f => !!f.tid },
+    { t: 'I {by} skulle man inte glömma att {ledare} lät döda fången {namn}.', om: f => !!f.by },
+  ],
+  // tron (kult.ts, kyrka.ts, religion.ts och troshus.ts): {tro} = trons namn, {bud} och {fore} = budens namn, {plats} = 'den
+  // heliga lunden', {om} = 'där tron föddes', {ber} = trons berättelse
+  k_troNamn: [
+    '{Tro} fick sitt namn. {ber}',
+    '{Antal} i byn trodde nu, och de kallade sin tro {tro}. {ber}',
+  ],
+  k_troUtifran: [
+    '{namn} kom{fran} med {tro}, och tron fanns nu i byn.',
+    '{namn} bar på {tro} när {hen} kom{fran}. Nu fanns det någon i byn som kunde sprida den.',
+    { t: 'Ingen i byn hade trott på {tro} förrän {namn} kom{fran}.', om: f => f.forsta === true },
+  ],
+  // guden: {h} = tecknet ('blixten som slog ner'), {gud}, {rar} = det guden råder över, {ande} = var anden bor (bara en ande)
+  k_gud: [
+    { t: 'Det började med {h}. De som tror på {tro} förstod att det var anden i {ande} som visat sig. Anden heter {gud} och råder över {rar}.', om: f => !!f.ande },
+    { t: 'Det var {namn} som tydde tecknet. Efter {h} bad de som tror på {tro} till {gud}, anden i {ande} som råder över {rar}.', om: f => !!f.ande && !!f.namn },
+    { t: 'Det var {arstid} när de som tror på {tro} fick en ande att be till: {gud}, som bor i {ande} och råder över {rar}. Tecknet var {h}.', om: f => !!f.ande },
+    { t: 'Det började med {h}. Då visade sig {gud} för dem som tror på {tro}. {gud} ser ut som en människa och råder över {rar}.', om: f => !f.ande },
+    { t: 'Det var {namn} som tydde tecknet. Efter {h} bad de som tror på {tro} till {gud}, som har en människas gestalt och råder över {rar}.', om: f => !f.ande && !!f.namn },
+    { t: 'Det var {arstid} när de som tror på {tro} fick en gud att be till: {gud}, som ser ut som en människa och råder över {rar}. Tecknet var {h}.', om: f => !f.ande },
+  ],
+  // förfadern: {gud} = namnet i tron, {dar} = året hen dog
+  k_forfader: [
+    '{gud} levde i byn och dog år {dar}. Ingen som kände {honom} lever längre, men byn berättar fortfarande om {honom}, och de som tror på {tro} säger att {namn} vakar över {rar}.',
+    'De som tror på {tro} fick en förfader att be till. Det var {gud}, som en gång levde i byn och nu vakar över {rar}.',
+  ],
+  k_heligPlats: [
+    'Platsen {om} blev helig för {tro}. Den kallas {plats}.',
+    'De som ber till {tro} fick en ny plats att gå till: {plats}, {om}.',
+  ],
+  k_vanhelgad: [
+    'Några från {tro} vanhelgade {plats}.',
+    'De som brukade be vid {plats} sörjde. Några från {tro} hade vanhelgat platsen.',
+  ],
+  k_prast: [
+    '{namn} blev {sort} i {tro}.',
+    'De troende i {tro} hade ingen som ledde dem. Nu blev {namn} deras {sort}.',
+  ],
+  k_profet: [
+    { t: '{namn} fick en syn, och {tro} blev inte sig lik.', om: f => !f.ny },
+    { t: 'Det {namn} såg i sin syn förde {tro} närmare {mot} än förut.', om: f => !f.ny && !!f.mot },
+    { t: 'Det var {arstid} när {namn} fick en syn som ändrade {tro}.', om: f => !f.ny },
+    { t: '{namn} fick en syn och lämnade {tro} för något nytt.', om: f => f.ny === true },
+    { t: 'Byn fick en tro till när {namn} gick sin egen väg efter en syn. Förut hade {hen} trott på {tro}.', om: f => f.ny === true },
+  ],
+  k_helgon: [
+    '{namn} blev ett helgon i {tro}.',
+    'Ingen som levde hade känt {namn}, men man berättade ännu om {honom}, och i {tro} blev {hen} ett helgon.',
+  ],
+  k_manniskooffer: [
+    '{Tro} offrade {namn}, som dömts för sitt brott.',
+    '{namn} hade redan fått sitt straff på tinget, men {tro} krävde ett offer, och det blev {hen}.',
+  ],
+  k_heligtTing: [
+    '{Ting} blev heligt i {tro} och ställdes på altaret.',
+    'De troende i {tro} röstade om vad som skulle vara heligt, och det blev {ting}.',
+    { t: '{av} hade en gång gjort det som nu låg på altaret i {tro}: {ting}.', om: f => !!f.av },
+  ],
+  k_heligtTingBorta: [
+    'Det heliga tinget i {tro} fanns inte längre, och budet föll.',
+    'De troende i {tro} tappade modet och en del av sin tro när deras heliga ting inte fanns kvar i byn.',
+  ],
+  k_budNytt: [
+    '{Tro} fick ett nytt bud: {bud}.',
+    'De troende i {tro} hade röstat, och från den dagen följde de också budet {bud}.',
+  ],
+  k_budBort: [
+    '{Tro} tog bort budet {bud}.',
+    'De troende i {tro} hade röstat, och ingen behövde längre följa budet {bud}.',
+  ],
+  k_budBytt: [
+    '{Tro} bytte {fore} mot {bud}.',
+    'De troende i {tro} hade röstat, och budet {bud} kom i stället för {fore}.',
+    { t: 'Budet {fore} hade gällt i {tro} i {tid}. Nu gällde {bud}.', om: f => !!f.tid },
+  ],
+  k_troshusPlan: [
+    '{Tro} bestämde hur trons hus skulle se ut. Det skulle bli ett hus som kallas {hus}: {plan}.',
+    'Med planen klar kunde de troende i {tro} börja bygga sitt hus, som de skulle kalla {hus}: {plan}.',
+  ],
+  k_troshusAndrat: [
+    '{Tro} ändrade planen för {hus}: {plan}.',
+    'Det var {arstid} när de troende i {tro} tog upp planen för {hus} igen. Det nya var {plan}.',
+    { t: 'De troende i {tro} hade blivit fler än {hus} hade plats för. Därför ändrade de planen: {plan}.', om: f => f.trangt === true },
+    { t: 'De troende i {tro} hade en gång sagt nej, men nu ville de ha {hus} {plan}.', om: f => f.nej === true },
+  ],
+  // festen: {fest} = namnet, {delar} = hur många som åt, vem som uppträdde och vem som vann
+  k_fest: [
+    '{Fest} firades. {delar}',
+    'Det var {arstid} när byn samlades till {fest}. {delar}',
+  ],
+  k_myroffer: [
+    '{Tro} sänkte {sak} i myren.',
+    'De troende i {tro} stod vid myrkanten och såg {sak} sjunka.',
+  ],
+  // byggena och kunskapen (byggplan.ts, byggnader.ts, eldflytt.ts, foretag.ts, teknik.ts, ort.ts och special.ts)
+  k_torg: [
+    'Byn fick ett torg.',
+    'Byn märkte ut ett torg mitt i byn, och dit ledde stigarna från den dagen.',
+    'Det var {arstid} när byn fick en öppen plats mitt bland husen: torget.',
+  ],
+  k_rivet: [
+    { t: '{Hus} revs, för ingen bodde där längre.', om: f => f.eget === true },
+    { t: 'Ingen hade velat köpa {hus}, som till sist revs.', om: f => f.eget === true },
+    { t: '{Hus} revs, för byn behövde inte huset längre.', om: f => !f.eget },
+    { t: 'Byn hade ingen nytta av {hus} längre och tog hellre vara på träet.', om: f => !f.eget },
+  ],
+  k_nyFunktion: [
+    '{Fore} blev {hus}.',
+    'Ingen behövde bygga ett nytt hus när {fore} blev {hus}.',
+  ],
+  k_eldflytt: [
+    { t: '{namn} flyttade byns eld för att ge plats åt ett hus.', om: f => f.plats === true },
+    { t: '{namn} flyttade byns eld till byns mitt.', om: f => !f.plats },
+    '{namn} bar stenarna i ringen till en ny plats, och dit flyttade byns eld.',
+  ],
+  k_forstaForetag: [
+    'Byns första företag var {foretag}.',
+    'Det var {arstid} när det första företaget startade i byn: {foretag}.',
+    { t: '{agare} var den första i byn som startade ett företag. Det hette {foretag}.', om: f => !!f.agare },
+    { t: 'Byn startade själv sitt första företag: {foretag}.', om: f => f.byns === true },
+  ],
+  // konsten som dog med den sista som kunde den: {konst} = "att odla och att leda byn", {halv} = lärlingarna som hann en del
+  k_konstDog: [
+    'Med {namn} dog {ord} {konst}.{halv}',
+    'Efter {namn} fanns det ingen i byn att lära sig {konst} av.{halv}',
+  ],
+  k_ortGlomd: [
+    'Ingen i byn mindes längre {plats}{sist}.',
+    'Den som ville till {plats} fick nu hitta dit på nytt, för ingen i byn visste vägen{sist}.',
+    { t: 'Kartan som visade {plats} fanns inte kvar i byn, och ingen mindes platsen utan den.', om: f => f.karta === true },
+  ],
+  k_tradition: [
+    '{ratt} hade lagats {ganger} och var byns tradition.',
+    'Det var {arstid} när {ratt} blev byns tradition.',
+    { t: 'Det var {kock} som lagade det först. Nu var {ratt} byns tradition.', om: f => !!f.kock },
+  ],
+  // motgångarna (motgang.ts och sjukdom.ts): {om} = 'en hård vinter', {motgang} = namnet, {doda} = ' Två dog.' eller tomt
+  k_motgangBorjar: [
+    '{Om} kom till byn.',
+    'Det var {arstid} när {om} kom.',
+    'Det bodde {folk} i byn när {om} kom.',
+  ],
+  k_motgangSlut: [
+    { t: '{motgang} tog slut, och alla klarade sig.', om: f => !f.doda },
+    { t: 'Byn hade kämpat med {om} i {langd} utan att någon dött.', om: f => !f.doda },
+    { t: '{motgang} tog slut.{doda}', om: f => !!f.doda },
+    { t: 'Byn hade kämpat med {om} i {langd}, och alla överlevde inte.{doda}', om: f => !!f.doda },
+  ],
+  // epidemin när en stor del av byn har varit sjuk (när smittan tagit slut skrivs k_epidemi): {sjukdom}, {antal}, {forsta} = den
+  // första sjuka i utbrottet, smittat = någon av de sjuka fick den av en annan (en förgiftning smittar inte)
+  k_epidemiBorjar: [
+    '{Sjukdom} gick genom byn. {Antal} hade redan blivit sjuka.',
+    '{forsta} var den första som blev sjuk i {sjukdom}. Nu hade {antal} blivit det.',
+    { t: 'Det var {arstid} när {sjukdom} spred sig från den ena till den andra. {Antal} hade insjuknat.', om: f => f.smittat === true },
+  ],
+  // grannarna och affärerna (handel.ts, resa.ts, liv.ts, ort.ts, grannbyar.ts, stangning.ts och byggplan.ts)
+  k_forstaHandlare: [
+    'Den första handlaren kom till byn: {namn} från {by}, med {utr} {full} av varor.',
+    'Nu kunde byn byta till sig sådant den inte hade själv. {namn} från {by} var den första handlaren som kom dit.',
+  ],
+  k_foretagSalt: [
+    '{namn} köpte {foretag}.',
+    '{Foretag} hade funnits i {tid} när {namn} blev den nya ägaren.',
+    { t: 'Det lönade sig inte för {saljare} att driva {foretag}, och {namn} köpte det.', om: f => !!f.saljare },
+  ],
+  k_foretagStangt: [
+    '{Foretag} stängde efter {tid}.',
+    'Det lönade sig inte, och {foretag} fick stänga.',
+  ],
+  k_husSkuld: [
+    '{namn} sålde sitt hus för att betala skatten.',
+    'Skatteskulden tyngde {namn}, som sålde sitt hus till {kopare}.',
+  ],
+  // nyheten: {plats}, {vad} = det som hänt där, {kom} = den som kom med den, {tid} = hur gammalt det byn visste var
+  k_nyhet: [
+    'Nyheter från {plats}: {vad}. {Kom} kom med nyheten.',
+    'Det var {arstid} när byn fick höra nytt om {plats} av {kom}: {vad}.',
+    { t: 'Det byn visste om {plats} var {tid} gammalt. {Kom} hade nytt att berätta: {vad}.', om: f => !!f.tid },
+  ],
+  // sändebuden: {ton} = 'vänliga' eller 'ett vänligt', {gava} = ' och gav tre skinn' eller tomt
+  k_sandebudUt: [
+    'Ett sändebud bar {fran} {ton} besked till {by}{gava}.',
+    'Det var {arstid} när {fran} sändebud kom fram till {by} med {ton} besked{gava}.',
+  ],
+  k_sandebudIn: [
+    '{namn}, sändebud från {by}, bar {ton} besked till {vem}{gava}.',
+    { t: 'Byn och {by} kom närmare varandra när {namn} bar fram {ton} besked till {vem}{gava}.', om: f => f.vanligt === true },
+    { t: 'Byn och {by} gled längre ifrån varandra när {namn} bar fram {ton} besked till {vem}{gava}.', om: f => f.vanligt !== true },
+  ],
+  // ett sällskap kom hem från ett uppdrag: {folk}, {resa}, {mal} = ' till Hövik' eller tomt, {borta}, {uppdrag} = hur det gick
+  k_uppdrag: [
+    '{Folk} kom hem från {resa}{mal} efter {borta}.{uppdrag}',
+    'Det var {arstid} när {folk} kom hem från {resa}{mal}. Resan hade tagit {borta}.{uppdrag}',
+  ],
+  k_turne: [
+    '{namn} kom hem från en turné till {by}{gava}.',
+    'I {by} tyckte man bättre om byn sedan {namn} hade varit där på turné. {Hen} kom hem{gava}.',
+  ],
+  k_nyBy: [
+    'En ny by grundades vid {hem}: {by}. Det var {folk} som lämnade byn.{skal}',
+    'Byn fick en ny granne när {folk} flyttade därifrån och grundade {by} vid {hem}.{skal}',
+  ],
+  // skrifterna (skrift.ts): {om} = vem eller vad stenen är om, {titel} = skriftens rubrik
+  k_runsten: [
+    { t: '{namn} reste en runsten efter {om}.', om: f => !f.lagen && !f.kvaden && !f.bild },
+    { t: 'Den som går förbi stenen som {namn} reste ska minnas {om}.', om: f => !f.lagen && !f.kvaden && !f.bild },
+    { t: '{namn} ristade lagen {om} på en sten.', om: f => f.lagen === true },
+    { t: 'Den som ville veta vad lagen {om} säger kunde nu läsa den på stenen som {namn} ristat.', om: f => f.lagen === true },
+    { t: '{namn} ristade de heliga kvädena ({om}) på en sten.', om: f => f.kvaden === true },
+    { t: 'De heliga kvädena ({om}) skulle finnas kvar när ingen mindes dem. Därför ristade {namn} dem på en sten.', om: f => f.kvaden === true },
+    { t: '{namn} reste en bildsten om {om}.', om: f => f.bild === true },
+    { t: '{namn} högg bilder i en sten, så att byn skulle minnas {om}.', om: f => f.bild === true },
+  ],
+  k_konstIBok: [
+    'Ingen i byn kunde längre {konst}, men konsten stod kvar i {av}s bok.',
+    'Den sista som kunde {konst} var borta. Den som ville lära sig fick läsa {av}s bok.',
+  ],
+  k_bokBorjad: [
+    '{namn} skrev den första delen i en bok: {titel}.',
+    'Den som kunde läsa fick något nytt att läsa när {namn} blev klar med början av en bok: {titel}.',
+    { t: 'Byn hade aldrig haft en bok förrän {namn} började på en: {titel}.', om: f => f.forsta === true },
+    { t: 'Det första bladet i boken skrev {namn} med fjäderpenna: {titel}.', om: f => f.penna === true },
+  ],
+  k_skriftBorta: [
+    '{titel} fanns inte längre{bok}.',
+    '{titel} var borta, och ingen kunde läsa det som stod där mer.',
+  ],
+  // tävlingarna (sport.ts): {gren}, {sak} = priset, {ledare} = den som satte upp det
+  k_tavling: [
+    { t: '{namn} vann tävlingen i {gren} och fick {ledare}s {sak}.', om: f => !f.sjalv },
+    { t: 'De som var med i {gren} tyckte bättre om {ledare}, som hade satt upp {sak} som pris. {namn} var den som vann.', om: f => !f.sjalv },
+    { t: '{ledare} satte upp {sak} som pris i {gren} och vann själv.', om: f => f.sjalv === true },
+    { t: 'Det var {arstid} när {ledare} vann sin egen tävling i {gren} och fick behålla priset: {sak}.', om: f => f.sjalv === true },
+    { t: '{ledare} fick behålla {sak}, priset i {gren}. De andra tyckte ändå bättre om {honom} för tävlingen.', om: f => f.sjalv === true && f.andra === true },
+  ],
+  k_bastISport: [
+    { t: '{namn} hade vunnit fler matcher i {gren} än {forra} och var nu den bästa i byn.', om: f => !!f.forra },
+    { t: 'Det stod {antal} vunna matcher mot {foreAntal} när {forra} fick lämna platsen som byns bästa i {gren} till {namn}.', om: f => !!f.forra },
+    { t: '{namn} hade vunnit {antal} matcher i {gren} och var den bästa i byn.', om: f => !f.forra },
+    { t: 'Byn hade aldrig kallat någon den bästa i {gren} förrän {namn} hade vunnit {antal} matcher.', om: f => !f.forra && f.forst === true },
+    { t: 'Den som förut var bäst i {gren} fanns inte längre i byn. Nu var {namn} det.', om: f => !f.forra && !f.forst },
+  ],
+  // mästerverken (kvalitet.ts, steg 16.3.288; fälten i verkFalt): {verk} = saken eller skriftens titel ('en flintkniv'), {saken} =
+  // bestämd form, {ett} = ett eller ett perfekt mästerverk, {motiv} = konsten på saken, {egen} = det egna namnet, {nara} = den som
+  // stod närmast, forst = det första mästerverket i byn, text = en skrift, som bara har fälten som gäller själva texten
+  k_masterverk: [
+    'Det var {arstid} när {namn} {gjorde} {ett}: {verk}.',
+    '{namn} såg stolt på det {hen} hade {gjort}. Det var {ett}: {verk}.',
+    { t: 'Ingen i byn hade {gjort} ett mästerverk förut. {namn} blev den första, med {verk}.', om: f => f.forst === true },
+    { t: '{nara} stod nära när {namn} {gjorde} {verk}, och det blev {ett}.', om: f => !!f.nara },
+    { t: '{namn} gjorde {verk} som skulle hålla längre än de flesta. Det var {ett}.', om: f => !f.text && !f.perfekt },
+    { t: 'Bättre än så går det inte att göra. {namn} {gjorde} {ett}: {verk}.', om: f => f.perfekt === true },
+    { t: '{egen} kallade byn {saken} som {namn} gjorde. Det var {ett}.', om: f => f.perfekt === true && !!f.egen },
+    { t: 'På {saken} {ristade} {namn} {motiv}. Det blev {ett}.', om: f => !!f.motiv },
+    { t: 'Byn fick {ett} av {namn}: {verk}. Bilden på {saken} visar {motiv}.', om: f => !!f.motiv },
+  ],
   // ---------- notiserna (steg 15.2.13, listan texter-73a4455/ovriga.md): mallarna för de notiser som förut skrevs i koden ----------
   // matchen (sport.ts): {vinnare}, {best} (sportens ord för att vinna), ensam = en vann, {forlorare} och antal, skrall och {bast}
   // (matchSkrall i matchber.ts), {publik} och nPub, {laget} = namnen i laget som vann, installd och {sport}
@@ -2808,7 +3307,6 @@ export const berattelse = (s: State, mall: MallId, nyckel: number, f: Fyllning =
 // ---------- öknamnen och hedersnamnen (steg 3.9.1) ----------
 export interface Binamn { k: IntryckTyp; namn: string; v: number; t: number; skal?: string; tillst?: true; slakt?: string; rel?: string } // tillst = inget bevis, bara det byn tycker (steg 6.7.6) // slakt, rel: Lill- eller Stor-namnet kommer av släktingen med samma namnslut, och vad hen är (fynd 500)
 // namnet efter förnamnet: "Ask Lögnaren", "Brand den flitige"
-export const heltNamn = (p: Person) => p.binamn ? `${p.name} ${p.binamn.namn}` : p.name;
 export const arHeder = (b: Binamn) => INTRYCK[b.k].tecken > 0;
 // varför: det starkaste beviset någon i byn har (utan namnet först), annars intryckets ord som ett tillstånd (tillst, steg
 // 6.7.6): "är välbärgad", "är en lögnare"
@@ -2890,7 +3388,7 @@ export function binamnInfo(p: Person) {
 
 // ---------- personen (steg 3.9.2) ----------
 // orden för en egenskap som sticker ut: [hög, låg]
-const DRAG: Record<Stat, [string, string]> = {
+export const DRAG: Record<Stat, [string, string]> = {
   styrka: ['stark', 'klen'], uthallighet: ['uthållig', 'snabbt trött'], intelligens: ['klok', 'trög i tanken'],
   nyfikenhet: ['nyfiken på allt', 'rädd för det nya'], karisma: ['talför', 'tystlåten'], skonhet: ['vacker', 'ful'],
   flit: ['arbetsam', 'lat'], empati: ['varmhjärtad', 'kall'], mod: ['modig', 'räddhågad'],
@@ -3047,8 +3545,8 @@ const IARSTID = ['under istiden', 'på våren', 'på sommaren', 'på hösten'];
 const VARAKTIG = new Set<string>(['lek', 'trygg', 'djur', 'fester', 'smedjan', 'milan', 'vaven', 'sommen', 'fargen', 'faltet', 'overflod', 'bastaVan']);
 const SVAR = new Set<string>(['svalt', 'frys', 'svamp', 'sjuk', 'foralder', 'syskon', 'sagDod', 'foraldralos', 'slagen', 'slagenIgen', 'hardVinter', 'torka', 'epidemi', 'rovarePlundring', 'skadad']);
 // vad upplevelsen gjorde med hen: jämförelseformen för egenskapen som ändrades mest ('mer' + DRAG ger 'mer klen')
-const BLEV: Record<Stat, [string, string]> = {
-  styrka: ['starkare', 'klenare'], uthallighet: ['segare', 'tröttare'], intelligens: ['klokare', 'trögare i tanken'], nyfikenhet: ['nyfiknare', 'räddare för det nya'],
+export const BLEV: Record<Stat, [string, string]> = {
+  styrka: ['starkare', 'klenare'], uthallighet: ['uthålligare', 'tröttare'], intelligens: ['klokare', 'trögare i tanken'], nyfikenhet: ['nyfiknare', 'räddare för det nya'],
   karisma: ['talförare', 'tystare'], skonhet: ['vackrare', 'fulare'], flit: ['flitigare', 'latare'], empati: ['varmare', 'kallare'], mod: ['modigare', 'räddare'],
   minne: ['minnesgodare', 'glömskare'], smidighet: ['vigare', 'klumpigare'], aggression: ['hetsigare', 'fridsammare'],
 };
@@ -3109,6 +3607,24 @@ export const BESK_DELAR: BeskDel[] = [
     Object.assign(b.f, { vadTecken: INTRYCK[r.k].tecken, arv: arvAndel(b.s) > 0, vemDod: r.q.died !== undefined, foOrd: r.q.sex === 'k' ? 'mor' : 'far', vemHonom: honom(r.q) }); // steg 15.1.114
     return mening(b, 'besk_foralder', 26);
   } },
+  // vanorna och kläderna (steg 16.3.284)
+  { id: 'vanor', vikt: b => { const v = vanorna(b.s, b.p); return v.helst && v.prat ? 0.45 : v.helst || v.prat ? 0.4 : 0; }, text: b => {
+    const v = vanorna(b.s, b.p), pratsam = v.prat?.mer === true, mot = v.prat && DRAG.karisma[pratsam ? 1 : 0]; // draget som säger tvärtemot
+    const dragMot = !!mot && (b.f.drag1 === mot || b.f.drag2 === mot);
+    const h = v.helst, k = v.prat?.kvot ?? 1;
+    Object.assign(b.f, { helst: h?.helst, dragMot, andra: h?.andra && h.andra.tim >= BERATT.helstTim ? h.andra.helst : undefined,
+      delOrd: h && (h.del >= 0.8 ? 'det mesta' : h.del > 0.5 ? 'mer än hälften' : 'en stor del'),
+      mestAlla: !!h && living(b.s).every(q => q === b.p || h.timmar(q) < h.tim), mest: v.prat && pratarMestMed(b.s, b.p)?.name,
+      gangerOrd: k > 2 ? 'mer än dubbelt' : k > 0 && k < 0.5 ? 'mindre än hälften' : undefined,
+      prat: v.prat && `pratar ${pratsam ? 'mer' : 'mindre'} med de andra än de flesta i byn${dragMot ? `, fast ${b.f.hen} är ${mot}` : ''}`,
+      vbind: !pratsam && h?.akt.some(a => (ACTS[a] as ActDef).tilltal) ? 'men' : 'och' });
+    return mening(b, 'besk_vanor', 46);
+  } },
+  { id: 'klader', vikt: b => { const t = finastePlagg(b.s, b.p); return t ? 0.4 + 0.1 * (kvOf(t) - FIN) : 0; }, text: b => {
+    const t = finastePlagg(b.s, b.p)!, [art, ord] = sakOrd(t.k);
+    Object.assign(b.f, { plagg: t.ber?.namn ? `${t.ber.namn}, ${art} ${ord}` : `${art} ${ord}`, arbete: KVALITET[kvOf(t)].arbete, finastAlla: living(b.s).every(q => { const x = q === b.p ? undefined : finastePlagg(b.s, q); return !x || kvOf(x) < kvOf(t); }), egetPlagg: t.av === b.p.id, gorare: t.av !== undefined && t.av !== b.p.id ? byId(b.s, t.av)?.name : undefined });
+    return mening(b, 'besk_klader', 47);
+  } },
   // hur hen bor (steg 10.2.52): i utkanten, mitt emot verkstaden, länge i sitt hus
   { id: 'utkant', vikt: b => borUtkant(b.s, b.p) ? 0.35 : 0, text: b => mening(b, 'besk_utkant', 32) },
   { id: 'verkstad', vikt: b => borVidVerkstad(b.s, b.p) ? 0.3 : 0, text: b => mening(b, 'besk_verkstad', 33) },
@@ -3149,10 +3665,65 @@ export const BESK_DELAR: BeskDel[] = [
     return mening(b, u.a < 1 ? 'besk_minneSpad' : 'besk_minne', 5);
   } },
 ];
+// vanorna (steg 16.3.284): raden i FRITID som hen lagt flest timmar på, när den sticker ut, och om hen pratar mer eller mindre
+// än byns andra vuxna. Samtalen räknas per dygn hen levt i byn, så att den som är gammal eller varit med länge inte blir pratsam av det
+function vanorna(s: State, p: Person) {
+  if (!alive(p)) return {};
+  const fav = favoritKrok.f(p), helst = fav && fav.tim >= BERATT.helstTim && fav.del >= BERATT.helstDel ? fav : undefined;
+  return { helst, prat: pratar(s, p) };
+}
+// kvot = samtalen per dygn mot den mittersta av de andra vuxna
+function pratar(s: State, p: Person): { mer: boolean; kvot: number } | undefined {
+  const vuxna = living(s).filter(q => q !== p && ageOf(q, s.now) >= ALDER.vuxen);
+  if (ageOf(p, s.now) < ALDER.vuxen || vuxna.length < BERATT.minVuxna) return undefined;
+  const v = samtalPerDygn(s, p), l = vuxna.map(q => samtalPerDygn(s, q)).sort((a, b) => a - b), mitt = l[Math.floor(l.length / 2)]!;
+  const kvot = v / mitt, mer = kvot >= BERATT.pratsam;
+  return mitt > 0 && (mer || kvot <= BERATT.tyst) ? { mer, kvot } : undefined;
+}
+// den levande i byn som p pratat mest med
+function pratarMestMed(s: State, p: Person): Person | undefined {
+  let bast: Person | undefined, n = 0;
+  for (const q of living(s)) { const t = q === p ? 0 : s.rels[relKey(p.id, q.id)]?.talks ?? 0; if (t > n) { n = t; bast = q; } }
+  return bast;
+}
+// samtalen i p:s relationer per dygn i byn (minst ett dygn). När den som flyttat in kom sparas inte, men id:n delas ut i tur och
+// ordning, så hen kom inte förrän alla med ett lägre id var födda
+function samtalPerDygn(s: State, p: Person) {
+  let n = 0, kom = Math.max(p.born, s.founded);
+  for (const q of s.people) {
+    if (q === p) continue;
+    n += s.rels[relKey(p.id, q.id)]?.talks ?? 0;
+    if (!q.gast && q.id < p.id) kom = Math.max(kom, q.born);
+  }
+  return n / Math.max(1, (s.now - kom) / DAY);
+}
+// det finaste plagget p bär (steg 16.3.284), bäst kvalitet och sedan det mest värda, när det är minst fint arbete
+function finastePlagg(s: State, p: Person): Ting | undefined {
+  if (!alive(p)) return undefined;
+  const t = paSig(s, p).sort((a, b) => kvOf(b) - kvOf(a) || tingVarde(b) - tingVarde(a) || a.id - b.id)[0];
+  return t && kvOf(t) >= FIN ? t : undefined;
+}
+// lever ingen annan i p:s ätt (steg 16.3.284)? Ätten är alla som har en förfader gemensam med p: släktskapet följs uppåt genom
+// föräldrarna och sedan nedåt genom barnen, också genom de döda. Den andra föräldern till p:s barn och de som gift in sig delar
+// ingen förfader och hör till andra ätter. Är en förfader glömd (compact i steg.ts) vet byn inte vilka fler som finns: då är svaret nej
+function attSlut(s: State, p: Person) {
+  const att = new Set<Person>([p]);
+  for (const q of att) for (const id of [q.mother, q.father]) if (id !== undefined) { const f = byId(s, id); if (!f) return false; att.add(f); }
+  const barn = new Map<number, Person[]>();
+  for (const c of s.people) for (const id of [c.mother, c.father]) if (id !== undefined) { const l = barn.get(id); if (l) l.push(c); else barn.set(id, [c]); }
+  for (const q of att) for (const c of barn.get(q.id) ?? []) att.add(c);
+  return [...att].every(q => q === p || q.died !== undefined);
+}
 // mer ur livet (steg 3.9.8). Familjen: [mallen, vikten, fyllningen], den som sticker ut mest
 function familj(s: State, p: Person): [MallId, number, Fyllning] | undefined {
   const alla = s.people.filter(c => c.mother === p.id || c.father === p.id), barn = alla.length, fo = p.sex === 'k' ? 'mor' : 'far';
   const levandeN = alla.filter(alive).length; // barnen räknas med de döda; allaLever, levande och dodaBarn säger hur många som lever (steg 15.1.114)
+  // den sista i ätten (steg 16.3.284): hen hade föräldrar, syskon eller barn som byn vet om, och ingen av dem lever
+  const nara = alive(p) ? s.people.filter(q => q !== p && isKin(p, q)) : [];
+  if (nara.length && nara.every(q => q.died !== undefined)) {
+    const sist = nara.reduce((a, q) => q.died! > a.died! ? q : a);
+    return ['besk_sistIAtt', 0.7, { attSlut: attSlut(s, p), sist: sist.name, sistOrd: slaktOrd(p, sist) }];
+  }
   if (barn >= BERATT.mangaBarn && !titlar(p).some(x => x.startsWith('Mor till'))) return ['besk_barn', 0.7, { foralder: fo, vad: `${talOrd(barn)} barn`, allaLever: levandeN === barn, dodaBarn: barn - levandeN, levandeN, levande: heltOrd(levandeN) }];
   const mor = byId(s, p.mother ?? -1), far = byId(s, p.father ?? -1), vuxen = p.born + ALDER.vuxen * 24 * HOUR;
   if (mor && far && mor.died !== undefined && far.died !== undefined && Math.max(mor.died, far.died) < vuxen) return ['besk_foraldralos', 0.65, { vidFor: Math.floor((Math.max(mor.died, far.died) - p.born) / DAY) }];
@@ -3363,7 +3934,7 @@ export { talOrd, och }; // talen och listorna bor i ordlagret (steg 6.7.1)
 // början på en rad utan namnen (ord med stor bokstav): 'Sige prövade och misslyckades' och 'Gunve prövade och …' är samma början
 // årstiden, vädret och natten nu, för krönikans och loggens mallar (kodgenomgången, fynd 210)
 const vaderFalt = (s: State): Fyllning => { const v = vaderNu(s); return { arstid: ARSTIDER[kalender(s).ai], kallt: temperature(s) < 0, sno: v.sno, regn: v.lage === 'regn', blast: v.lage === 'blast', natt: !isLight(s.now), eld: s.fire.lit, aska: !!v.aska }; }; // eld och åska (steg 15.1.115)
-export function kronikaBer(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) {
+export function skrivKronika(s: State, mall: MallId, nyckel: number, f: Fyllning, vikt?: number) {
   const g: Fyllning = { ...vaderFalt(s), ...f };
   // varianten väljs ur nyckeln och timmen; en som börjar som någon av de sex senaste raderna i krönikan hoppas över, vilken
   // mall de än kom ur (textminnet, steg 6.7.3 och 15.1.120). Minnet ligger utanför historiken (kronikaVid i historik.ts)
@@ -3382,8 +3953,6 @@ export function loggBer(s: State, mall: MallId, nyckel: number, f: Fyllning, kin
 }
 // fälten för den som lärt sig något (l_lart)
 export const larFalt = (s: State, p: Person): Fyllning => ({ namn: p.name, hen: han(p), honom: honom(p), ung: ageOf(p, s.now) < ALDER.vuxen });
-// fälten för en person: namnet, namnet byn gav och hen
-export const personFalt = (p: Person): Fyllning => ({ namn: p.name, helt: heltNamn(p), hen: han(p), honom: honom(p), hans: hans(p) });
 
 // ---------- mästerverken och de usla sakerna (steg 3.9.4) ----------
 // När ett mästerverk eller en usel sak blir klar sparas det som berättelsen behöver: görarens humör, årstiden, vädret,
@@ -3462,6 +4031,19 @@ export function motivText(s: State, mo: Motiv) {
   const d = INTRYCK[mo.k], q = byId(s, mo.om);
   return `${mo.namn}, som ${q && alive(q) ? 'är' : 'var'} ${d.som ?? d.namn.toLowerCase()}`;
 }
+// fälten till krönikans rad om ett mästerverk (mallen k_masterverk, steg 16.3.288): verket (skriften, text, med sin titel), och ur
+// sakens minne bilden på den, det egna namnet och den som stod närmast
+export function verkFalt(s: State, p: Person, t: { k: string; q?: number; ber?: SakMinne; text?: true }, namn: string): Fyllning {
+  const d = SAKER[t.k], m = t.ber, perfekt = kvOf(t) >= PERFEKT;
+  const st = (STATIONER as Record<string, { ett?: boolean }>)[t.k] ?? {};
+  return {
+    ...personFalt(p), ett: perfekt ? 'ett perfekt mästerverk' : 'ett mästerverk', perfekt, text: t.text === true,
+    gjorde: t.text ? 'skrev' : 'gjorde', gjort: t.text ? 'skrivit' : 'gjort',
+    verk: t.text ? namn : d ? antal(1, t.k) : `${enOrd(st)} ${namn}`, saken: t.text ? undefined : bestamd(namn, d?.ett ?? st.ett)[0],
+    forst: (s.stat?.['kv_' + MASTERVERK] ?? 0) + (s.stat?.['kv_' + PERFEKT] ?? 0) === 1,
+    motiv: m?.mo && motivText(s, m.mo), ristade: m?.mo?.mal ? 'målade' : 'ristade', egen: m?.namn, nara: m?.nara !== undefined ? byId(s, m.nara)?.name : undefined,
+  };
+}
 // ett vapen med ett minne fällde en varg: det minns vem som gjorde det, och ett perfekt vapen döps om
 export function sakVarg(s: State, t: { id: number; k: string; q?: number; ber?: SakMinne } | undefined, vem: Person) {
   if (!t?.ber || t.ber.varg !== undefined) return;
@@ -3497,8 +4079,8 @@ export function sakBerattelse(s: State, t: { id: number; k: string; q?: number; 
 
 // ---------- samtalens ämnen (steg 3.9.5) ----------
 // Vad ett samtal handlade om: det som delades i samtalet (en motgång som kommer, en farlig plats, ett rykte, en teknik,
-// något man kan, en plats, det man längtar efter), annars något som passar läget (en död nyss, vädret, maten, arbetet,
-// barnen). Det som delas anmäls med delade() där det händer (minne.ts, rykten.ts, teknik.ts, motgang.ts, naring.ts), och
+// något man kan, en plats, det man längtar efter), annars lottas det bland det som passar läget (det man nyss varit med om,
+// en död nyss, vädret, maten, arbetet, barnen, vardagen), och lotten väger efter ämnets prio. Det som delas anmäls med delade() där det händer (minne.ts, rykten.ts, teknik.ts, motgang.ts, naring.ts), och
 // det med högst prio blir ämnet. ikon: symbolen i pratbubblan när den inte kommer från det som delades (platsens,
 // teknikens eller intryckets egen bild). Texten i personrutan är mallen p_<ämne> ovan. Ämnet väljs utan spelets slump
 export interface AmneDef { prio: number; namn: string; ikon?: string }
@@ -3578,7 +4160,9 @@ export function samtalAmne(s: State, a: Person, b: Person, kind: string) {
     if (a.tag && a.tag !== 'Dagdrivare') { const tg = TAGS.find(g => g.tag === a.tag), sl = tg?.acts.map(k => ACTS[k].slag).find(k => k); val.push({ k: 'arbete', i: sl && slagIkon(sl), o: a.tag.toLowerCase() }); }
     if (s.people.some(c => alive(c) && (c.mother === a.id || c.father === a.id) && ageOf(c, s.now) < ALDER.vuxen)) val.push({ k: 'barn' });
     for (const [k, nyss] of NYSS) { const o = nyss(s, a) ?? nyss(s, b); if (o !== undefined) val.push({ k, ...(o ? { o } : {}) }); } // det någon av dem nyss varit med om (steg 12.1.136)
-    x = val[Math.floor(hash(s.seed, a.id * 997 + b.id, Math.round(s.now / MIN)) * val.length)];
+    const vikt = val.map(y => AMNEN[y.k].prio ** BERATT.amnePot + BERATT.amneMin); // lotten väger efter ämnets prio (steg 16.3.281)
+    let kvar = hash(s.seed, a.id * 997 + b.id, Math.round(s.now / MIN)) * vikt.reduce((n, w) => n + w, 0);
+    x = val.find((_, j) => (kvar -= vikt[j]) < 0) ?? val[val.length - 1];
   }
   const i = x.i ?? AMNEN[x.k].ikon;
   a.prat = { m: b.id, k: x.k, t: s.now, fr: a.id, ...(i ? { i } : {}), ...(x.o ? { o: x.o } : {}), ...(x.u ? { u: 1 as const } : {}) }; // a talar: delar, lär ut, tröstar

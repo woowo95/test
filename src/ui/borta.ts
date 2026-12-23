@@ -7,8 +7,8 @@
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Sedan tiden, födda, döda och invånare, och hur många notiser som är olästa, med knappen "Läs notiserna"
-// (`data-notis="visa"`, ui/notiser.ts). En ny sorts händelse i berättelsen: ge krönikeraden ett slag (`kronika(s, text,
-// slag)` eller `kronikaBer`) och en rad i `BORTA_VIKT`.
+// (`data-notis="visa"`, ui/notiser.ts). En ny sorts händelse i berättelsen: skriv krönikeraden med en mall (`kronikaBer`, mallens id blir
+// slaget) och ge den en rad i `BORTA_VIKT`.
 import { ARSTIDER, Borta, DAY, HOUR, MallId, State, WEEK, berattelse, kalender, ledareOf, living, olasta, talOrd } from '../sim';
 import { esc, kronikaLank } from './hjalp';
 import { heltOrd, spelTid, tal as talMangd } from '../sim/ord';
@@ -23,12 +23,14 @@ export const BORTA_VIKT: Record<string, number> = {
   k_dog: 10, k_dogSpad: 10, k_atergrundad: 10,
   k_fodd: 9,
   k_gift: 8,
-  k_forstaLedare: 7, k_ledare: 7, ledare: 7,
-  motgang: 6,
+  k_forstaLedare: 7, k_ledare: 7, ledare: 7, k_tronkris: 7, k_titel: 7, k_ledareDog: 7, k_ledareFlyttade: 7, k_ledareAvsatt: 7, k_ledareStortad: 7, k_ledareUtdriven: 7,
+  k_dodsdom: 7, k_pabudAndrat: 7, k_pabudHavt: 7, k_ambete: 7, k_fulspel: 7, k_nyLag: 7, k_lagtal: 7, k_lagstraff: 7, k_fred: 7, k_amnesti: 7, k_gastabud: 7, k_budget: 7, k_edsbrott: 7,
+  motgang: 6, k_motgangBorjar: 6, k_motgangSlut: 6,
   rovare: 5, k_vargAnfall: 5, k_bjornAnfall: 5, k_bjornjakt: 5, k_bjornjaktMiss: 5, k_bjornSprang: 5, k_forstaBjorn: 5, k_vargjakt: 5, k_vargSprang: 5, k_forstaVarg: 5,
+  k_rovarstrid: 5, k_rovargang: 5, k_heligtRov: 5, k_heligtKross: 5, k_husTant: 5, k_banerTaget: 5, k_trofeForlorad: 5, k_fangeSlappt: 5, k_fangeLosen: 5, k_fangeDodad: 5,
   k_utvisad: 4,
-  flytt: 3, k_flytt: 3, k_rovlager: 3,
-  k_uppfann: 2, episk: 2, k_husKlar: 2, forlust: 2, k_forstaEld: 2, handel: 2,
+  flytt: 3, k_flytt: 3, k_rovlager: 3, k_framling: 3, k_fangeBybo: 3,
+  k_uppfann: 2, episk: 2, k_husKlar: 2, forlust: 2, k_forstaEld: 2, handel: 2, k_forstaHandlare: 2, k_konstDog: 2, k_ortGlomd: 2,
 };
 // hur länge man varit borta (år i spelet = dygn i verkligheten) och hur texten blir: upp till "till" år borta delas
 // berättelsen så här (en = ett stycke, ar = ett stycke per år, alder = ett stycke per tidsålder) med högst "max" meningar

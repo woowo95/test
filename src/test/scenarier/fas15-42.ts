@@ -18,15 +18,23 @@ function namnenFor(k: SIM.IntryckTyp, n = 400) {
 
 const NYA_15_3_14: [SIM.IntryckTyp, string][] = [['valdsam', 'Bärsärken'], ['lat', 'Askefisen'], ['logn', 'Ormtungan'], ['generos', 'Ringgivaren'], ['rattvis', 'Lagsägaren'],
   ['feg', 'Ryggvändaren'], ['tjuv', 'Skatan'], ['vargdodare', 'Ulvhednen'], ['stark', 'Stenlyftaren'], ['rik', 'Silverkistan']];
+// det fjärde namnet för intrycken som hade tre, och tiggarens första med stor bokstav (steg 16.3.283)
+const NYA_16_3_283: [SIM.IntryckTyp, string][] = [['tigger', 'Tiggaren'], ['tigger', 'Dörrknackaren'], ['duglig', 'Styråran'], ['oduglig', 'Halmkungen'],
+  ['olydig', 'Vildhästen'], ['medByn', 'Ledstjärnan'], ['utanByn', 'Vindtalaren']];
 
 SCENARIER.binamn = {
-  text: 'Steg 15.3.14: fler namn till intrycken som finns. Varje intryck har sina binamn i både mannens och kvinnans form, och de nya namnen (Bärsärken, Askefisen, Ormtungan, Ringgivaren, Lagsägaren, Ryggvändaren, Skatan, Ulvhednen, Stenlyftaren, Silverkistan) kan väljas',
+  text: 'Steg 15.3.14: fler namn till intrycken som finns. Varje intryck har sina binamn i både mannens och kvinnans form, och de nya namnen (Bärsärken, Askefisen, Ormtungan, Ringgivaren, Lagsägaren, Ryggvändaren, Skatan, Ulvhednen, Stenlyftaren, Silverkistan) kan väljas. Steg 16.3.283: varje intryck har minst fyra olika namn i båda formerna, och ett namn utan "den" har stor bokstav',
   kor: () => {
     const k = Object.keys(SIM.INTRYCK) as SIM.IntryckTyp[];
     const utan = k.filter(x => !SIM.BINAMN[x]?.namn.length || SIM.BINAMN[x].namn.some(([m, f]) => !m || !f));
+    // minst fyra olika namn i mannens form och minst fyra i kvinnans (steg 16.3.283)
+    const farre = k.filter(x => [0, 1].some(kon => new Set((SIM.BINAMN[x]?.namn ?? []).map(n => n[kon]).filter(Boolean)).size < 4));
+    const liten = k.flatMap(x => (SIM.BINAMN[x]?.namn ?? []).flat()).filter(n => !n.startsWith('den ') && !/^\p{Lu}/u.test(n));
     return [
       [`varje intryck har namn i båda formerna (${utan.join(', ') || 'alla'})`, utan.length === 0],
-      ...NYA_15_3_14.map(([i, namn]): [string, boolean] => {
+      [`varje intryck har minst fyra olika namn i båda formerna (${farre.join(', ') || 'alla'})`, k.length > 0 && farre.length === 0],
+      [`ett namn utan "den" börjar med stor bokstav (${liten.join(', ') || 'alla'})`, liten.length === 0],
+      ...[...NYA_15_3_14, ...NYA_16_3_283].map(([i, namn]): [string, boolean] => {
         const har = namnenFor(i);
         return [`${SIM.INTRYCK[i].namn}: ${namn} kan väljas (${[...har].join(', ')})`, har.has(namn)];
       }),

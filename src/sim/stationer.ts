@@ -356,7 +356,7 @@ export const STATIONER = {
   },
   // latrinen (steg 2.7.2, smuts.ts): en grop som grävs med benspaden i byns utkant. Där går man på toa, och när den är full fylls den igen
   kompost: { // steg 9.7.6 (rester.ts): sophögen blir en kompost, där resterna och latrinens innehåll mognar till färdig kompost
-    namn: 'Kompost', ikon: 'kompost', w: 1, h: 1, tek: ['kompost'], av: RECEPT.kompost.av, min: RECEPT.kompost.min, gor: [], utkant: { tradFri: true, till: STATION.latrinTill, avst: STATION.latrinAvst, vatten: true, falt: true, faltNara: true },
+    namn: 'Kompost', ikon: 'kompost', w: 1, h: 1, tek: ['kompost'], av: RECEPT.kompost.av, min: RECEPT.kompost.min, gor: [], utkant: { till: STATION.latrinTill, avst: STATION.latrinAvst, vatten: true, falt: true, faltNara: true },
     bygger: 'Slår upp en kompost av lite trä vid sophögen.',
     forsta: '{namn} gjorde byns första kompost. Där blir resterna jord som gör fälten bördigare.',
   },
@@ -380,7 +380,7 @@ export const STATIONER = {
   // utedasset (steg 12.4.9, mobler.ts): en bättre latrin med väggar och tak, som töms till komposten och står kvar. Det luktar och
   // smutsar mindre, så det står närmare husen och vattnet än latrinen, och byn bygger det i stället för latrinen när den har något över
   utedass: {
-    namn: 'Utedass', ikon: 'utedass', w: 1, h: 1, tek: ['utedass'], av: RECEPT.utedass.av, min: RECEPT.utedass.min, gor: ['toa'], verktyg: 'benspade', utkant: { tradFri: true, till: STATION.dassTill, avst: STATION.dassAvst },
+    namn: 'Utedass', ikon: 'utedass', w: 1, h: 1, tek: ['utedass'], av: RECEPT.utedass.av, min: RECEPT.utedass.min, gor: ['toa'], verktyg: 'benspade', utkant: { till: STATION.dassTill, avst: STATION.dassAvst },
     dass: { smuts: STATION.dassSmuts }, finare: 'latrin',
     bygger: 'Gräver en grop och bygger ett utedass av plankor över den.',
     forsta: '{namn} byggde byns första utedass. Där sitter man i lä och för sig själv, och det töms och står kvar.',
@@ -510,14 +510,14 @@ export const STATIONER = {
   ...MATTA_ST,
   // kolmilan (steg 12.2.1, brann.ts): en kolbotten som grävs med spaden, utan material, en bit från byn
   kolmila: {
-    namn: 'Kolmila', ikon: 'kolmila', w: 2, h: 2, tek: ['kolmila'], av: RECEPT.kolmila.av, min: RECEPT.kolmila.min, gor: ['kola'], bara: ['kola'], verktyg: 'benspade', utkant: { tradFri: true, till: STATION.kolTill, avst: STATION.kolAvst },
+    namn: 'Kolmila', ikon: 'kolmila', w: 2, h: 2, tek: ['kolmila'], av: RECEPT.kolmila.av, min: RECEPT.kolmila.min, gor: ['kola'], bara: ['kola'], verktyg: 'benspade', utkant: { till: STATION.kolTill, avst: STATION.kolAvst },
     saknas: s => { const b = materialBuffert(s, 'kol'); return b > 0 ? clamp(1 - amountOf(s, 'kol') / b, 0, 1) : 0; }, // utan kolmila: kolet som saknas mot bufferten (steg 16.1.157); med en räknas kön, kolet som saknas gånger kolningens minuter (KO i brann.ts, steg 16.3.159)
     bygger: 'Gräver en kolbotten med benspaden.',
     forsta: '{namn} grävde byns första kolbotten. Där reses veden till en mila som brinner till kol.',
   },
   // blästerugnen (steg 12.2.3, brann.ts): ett schakt av lera och sten med en bälg av skinn, en bit från byn
   blasterugn: {
-    namn: 'Blästerugn', ikon: 'blasterugn', w: 2, h: 2, tek: ['blasterugn'], av: RECEPT.blasterugn.av, min: RECEPT.blasterugn.min, gor: ['blasa'], bara: ['blasa'], utkant: { tradFri: true, till: STATION.kolTill, avst: STATION.kolAvst },
+    namn: 'Blästerugn', ikon: 'blasterugn', w: 2, h: 2, tek: ['blasterugn'], av: RECEPT.blasterugn.av, min: RECEPT.blasterugn.min, gor: ['blasa'], bara: ['blasa'], utkant: { till: STATION.kolTill, avst: STATION.kolAvst },
     bygger: 'Bygger en blästerugn av lera och sten, med en bälg av skinn.',
     forsta: '{namn} byggde byns första blästerugn. Där blir malm och kol till järn.',
   },
