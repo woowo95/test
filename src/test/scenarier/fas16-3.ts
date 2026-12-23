@@ -20,7 +20,7 @@ import { husPa } from './byggnader';
 import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbeteNu, arbetsBild } from '../../ui/arbetsbild';
 import { handlarSkapad, skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
-import { stalle, vidArbetet } from '../../ui/stalle';
+import { type BildSteg, bildSteg, figurLage, garNu, stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
@@ -36,7 +36,7 @@ import { grannby, handlarenKommer } from './fas11';
 import { gaster } from '../../ui/gaster';
 import { person } from '../../ui/flikar/person';
 import { skyltFolk } from '../../ui/namnskyltar';
-import { GUPP, SYMBOLER, SYMBOL_LUFT, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, tommaRader } from '../../ui/symbolplats';
+import { GUPP, SYMBOLER, SYMBOL_LUFT, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, tommaRader, uppgiftIkon } from '../../ui/symbolplats';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -7434,6 +7434,87 @@ SCENARIER.regnmorker = {
     // bilden (vaderbild.ts ritar med PIXI, så källan läses): färgen kommer ur droppens steg, och kartans läge på skärmen skickas med
     const kod = readFileSync(new URL('../../ui/vaderbild.ts', import.meta.url), 'utf8');
     ut.push(['bilden ritar varje droppe med sitt steg och räknar inget eget mörker', /fallNu\(v, ms, w, h, \{ x: world\.position\.x, y: world\.position\.y, skala: world\.scale\.x \}\)/.test(kod) && /rasterSteg\(hex, steg, 0, 0\)/.test(kod) && /if \(f\.steg === steg\) form/.test(kod) && !/morkerSteg|lightLevel/.test(kod)]);
+    return ut;
+  },
+};
+
+// Steg 16.3.394: gästerna sitter, ligger och sover i bild som byborna (figurLage och gastUppgift i ui/stalle.ts)
+// bilden av gästerna, med samma funktioner som ritaGasterna i ui/manniskor.ts (den ritar med PIXI). Prövar i varje bild att den som
+// ritas gående har flyttat sig i simuleringen sedan förra bilden, och räknar själv med sina egna platser
+function gastBild(s: SIM.State) {
+  const forra = new Map<number, BildSteg>(), simForra = new Map<number, { x: number; y: number }>(), egna = new Map<number, { x: number; y: number }>();
+  const ut = { fel: [] as string[], bilder: 0, gar: 0, vid: new Map<number, { hur: string; ikon?: string; x: number; y: number; bord: boolean; sang: boolean; gor: string }>() };
+  const rita = (t: number) => {
+    for (const g of gaster(t)) {
+      const rikt = bildSteg(forra, g.id, g.x, g.y, garNu(s, g.p, t, simForra, g)), tk = g.uppgift, sover = !!tk && SIM.soverNu(g.p, tk);
+      const l = figurLage(s, { x: g.x, y: g.y, rikt: rikt.rikt, rorde: rikt.rorde, gor: tk?.phase === 'do' ? tk.act : undefined, ligger: sover || !SIM.kanGa(g.p), sover });
+      const e = egna.get(g.id), flyttat = !!e && Math.hypot(g.x - e.x, g.y - e.y) > 1e-4;
+      egna.set(g.id, { x: g.x, y: g.y }); ut.bilder++;
+      if (l.st === 'ga') { ut.gar++; if (!flyttat) ut.fel.push(`${g.namn} (${g.sort}) går på stället`); }
+      if (flyttat && g.gar && l.st !== 'ga') ut.fel.push(`${g.namn} (${g.sort}, ${g.gor}) förflyttar sig men ${l.st}`);
+      if (l.st === 'sitta' && !SIM.sittAt(s, g.x, g.y)) ut.fel.push(`${g.namn} sitter utan sittplats`);
+      ut.vid.set(g.id, { hur: l.st, ikon: uppgiftIkon(tk), x: l.x, y: l.y, bord: !!SIM.bordVid(s, { x: Math.floor(g.x), y: Math.floor(g.y) }), sang: !!l.iS, gor: g.gor });
+    }
+  };
+  // ett slag av spelet, och bilderna under det
+  const slag = () => { const t0 = s.now; SIM.step(s, BEAT); for (let j = 1; j <= 10; j++) rita(t0 + (s.now - t0) * j / 10); };
+  return { ut, slag, till: (om: () => boolean, max: number) => { for (let i = 0; i < max && !om(); i++) slag(); return om(); } };
+}
+SCENARIER.gaststalle = {
+  text: 'Gästerna sitter, ligger och sover i bild som byborna (16.3.394): en kund som köpt mat går till bordet och sitter när hen äter, en kund som köpt en bädd ligger i sängen och en besökare som somnar ligger på marken, båda med Zzz över huvudet. En marknadsgäst som vilar sitter när det finns en sittplats och ligger annars på marken, aldrig stående. Ingen gäst ritas gående när hen står still, och den som går ritas aldrig sittande eller liggande',
+  kor: () => {
+    utanWebblasare();
+    const ut: [string, boolean][] = [];
+    // kunden vid bordet och i bädden, i ett företag med disk, bord och bädd
+    const { s, f, r, disk } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!, W = SIM.W;
+    setByn(s);
+    const o = SIM.koPlats(s, disk), kund = (rang: 'vanlig' | 'rik') => { const g = SIM.nyForetagsgast(s, f, k, rang)!; g.x = o.x; g.y = o.y; g.gast!.fas = 'pratar'; return g; };
+    const ater = kund('vanlig'); SIM.gastKund.klar(s, ater, 'servering', true);
+    const bild = gastBild(s), vid = (p: SIM.Person) => bild.ut.vid.get(p.id);
+    const satt = bild.till(() => vid(ater)?.hur === 'sitta', 20), v = vid(ater);
+    ut.push([`kunden går till bordet och sitter när hen äter (${v?.hur}, ${v?.gor}, vid bordet: ${v?.bord})`, satt && !!v?.bord && ater.gast!.gor === 'ater' && ater.task?.act === 'maltid']);
+    bild.slag();
+    ut.push([`och sitter kvar under måltiden (${vid(ater)?.hur})`, ater.gast!.gor !== 'ater' || vid(ater)?.hur === 'sitta']);
+    // bädden (gastKund: nattlogiet): hen går dit och somnar
+    const b = r.tiles.map(t => ({ x: t % W, y: Math.floor(t / W) })).find(q => [0, 1].every(d => r.tiles.includes(q.y * W + q.x + d) && !SIM.stationAt(s, q.x + d, q.y)) && Math.hypot(q.x - o.x, q.y - o.y) > 1.5)!;
+    s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'halmbadd', x: b.x, y: b.y, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
+    const sovare = kund('rik'), m = { x: b.x + 0.5, y: b.y + 0.5 };
+    Object.assign(sovare.gast!, { gor: 'sover', vx: m.x, vy: m.y }); sovare.rest = 0.1;
+    // en besökare som är trött och somnar där hen står
+    const mark = living(s).filter(p => !p.gast && !SIM.roomAt(s, Math.floor(p.x), Math.floor(p.y)) && !SIM.stationAt(s, p.x, p.y))[0] ?? SIM.freeNear(s, disk.x + 8, disk.y + 8);
+    const besok = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: 'Besa', sex: 'k', fodd: s.now - 30 * SIM.DAY, rad: { sort: 'besok', fas: 'pratar', hemRad: k.rad }, x: mark.x, y: mark.y, nyckel: 7394 });
+    besok.rest = 0.1; s.people.push(besok);
+    bild.slag();
+    bild.till(() => !!sovare.gast!.sover && !!besok.gast!.sover, 20); bild.slag();
+    const vs = vid(sovare), vb = vid(besok);
+    ut.push([`den som köpt en bädd ligger i sängen och har symbolen för sömn (${vs?.hur}, ${vs?.ikon}, i sängen: ${vs?.sang})`, vs?.hur === 'ligga' && vs.ikon === 'zzz' && vs.sang]);
+    ut.push([`besökaren som somnar ligger och har symbolen för sömn (${vb?.hur}, ${vb?.ikon})`, vb?.hur === 'ligga' && vb.ikon === 'zzz']);
+    besok.rest = 1; sovare.rest = 1; bild.slag(); bild.slag();
+    ut.push([`vakna ligger de inte längre (${vid(besok)?.hur}, ${vid(sovare)?.hur})`, vid(besok)?.hur === 'sta' && vid(sovare)?.hur !== 'ligga' && vid(besok)?.ikon !== 'zzz']);
+    // marknadsgästen, i en by utan sittplatser och sedan med ett bord bredvid marknaden: platsen kommer ur gästens egen vila (GASTFRITID)
+    const s2 = SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length)), k2 = SIM.klanerOf(s2).find(q => q.rad !== undefined)!, VILA = SIM.GASTFRITID.find(q => q.akt === 'gastVila')!;
+    s2.stationer = (s2.stationer ?? []).filter(t => { const d = SIM.stationDef(t.k); return !d?.platser && !d?.sitt; }); SIM.touch(s2);
+    klockan(s2, 12);
+    const mitt = SIM.freeNear(s2, vuxna(s2)[0]!.x + 3, vuxna(s2)[0]!.y + 3), oppen = s2.marknad = { x: mitt.x, y: mitt.y, t: s2.now - HOUR, slut: s2.now + 6 * HOUR, lust: {}, byten: 0 } as SIM.Marknad;
+    const gast = SIM.nyMarknadsgast(s2, k2, oppen)!; gast.x = mitt.x + 2; gast.y = mitt.y; gast.gast!.fas = 'pratar'; gast.rest = 0.5;
+    setByn(s2);
+    const bild2 = gastBild(s2), vila = () => {
+      const q = VILA.val({ s: s2, p: gast, m: oppen, oppen: true, kvar: 1, bybor: 0, med: [] })!;
+      gast.gast!.fri = { k: VILA.id, x: q.x, y: q.y, till: s2.now + 3 * HOUR, fas: 'pratar' }; gast.gast!.path = undefined; gast.gast!.pk = undefined;
+      bild2.till(() => Math.hypot(gast.x - q.x, gast.y - q.y) < 0.01, 20); bild2.slag();
+      return { ...bild2.ut.vid.get(gast.id)!, plats: SIM.sittAt(s2, q.x, q.y) };
+    };
+    const utan = vila(), t = SIM.stationSite(s2, 'bord');
+    ut.push([`marknadsgästen som vilar utan sittplats ligger på marken (${utan.hur}, ${utan.ikon}, sittplats: ${utan.plats})`, utan.hur === 'ligga' && !utan.plats && utan.ikon === 'zzz']);
+    if (t) { s2.stationer.push({ id: s2.nextStation = (s2.nextStation ?? 0) + 1, k: 'bord', x: t.x, y: t.y, rot: t.rot, kvar: 0 } as unknown as SIM.Station); SIM.touch(s2); oppen.x = t.x + 1; oppen.y = t.y + 4; }
+    const med = vila();
+    ut.push([`och med ett bord nära sitter hen på en av stubbarna (${med.hur}, sittplats: ${med.plats})`, !!t && med.plats && med.hur === 'sitta' && med.bord]);
+    const alla = [bild.ut, bild2.ut], fel = alla.flatMap(q => q.fel);
+    ut.push([`ingen gäst ritas gående när hen står still, eller sittande och liggande när hen går (${alla[0]!.bilder + alla[1]!.bilder} bilder, ${alla[0]!.gar + alla[1]!.gar} gående${fel.length ? `; ${fel.length} fel: ${fel.slice(0, 3).join(', ')}` : ''})`, !fel.length && alla.every(q => q.gar > 0)]);
+    // samma regel för alla handlingar man vilar i: fältet på raden, inget namn i bilden
+    const kod = (n: string) => readFileSync(new URL(`../../ui/${n}.ts`, import.meta.url), 'utf8'), man = kod('manniskor'), gastKod = man.slice(man.indexOf('function ritaGasterna('), man.indexOf('const utseenden'));
+    ut.push(['bilden frågar figurLage för gästerna som för byborna, med gästens uppgift, och ritar symbolen ur markOf', /figurLage\([^\n]*gor: tk\?\.phase === 'do'/.test(gastKod) && /tk = g\.uppgift/.test(gastKod) && /l\.st === 'sitta' \? 'sitta'/.test(gastKod) && /ligga: ligger/.test(gastKod) && /ritaMark\(g\.id, markOf\(g\.p, g\.uppgift\)/.test(man) && /ritaMark\(p\.id, markOf\(p\)/.test(man)]);
+    ut.push(['att man ligger utan sittplats är ett fält i ACTS, för bybon och gästen', !!SIM.ACTS.vila.liggAnnars && !!SIM.ACTS.gastVila.liggAnnars && !/=== 'vila'/.test(kod('stalle'))]);
     return ut;
   },
 };
