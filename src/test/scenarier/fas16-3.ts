@@ -6924,20 +6924,21 @@ SCENARIER.anstalldarbete = {
       const b = by(['affar'], true), { s, p, q, f } = b, av = SIM.SAKER[k]!.skaffa!.av!;
       matt(s); f.saltVara = { [k]: 8 }; if (!SIM.stationerOf(s).some(t => t.k === 'slojdbank' && SIM.isKlar(t))) medBank(s, 'slojdbank');
       for (const x of living(s)) x.tek = { ...x.tek, [SIM.SAKER[k]!.skaffa!.tek ?? k]: 1 };
-      harSitt(s, q); SIM.setAmount(s, k, nog ? 30 : 0); for (const t of s.ting!) if (t.k === k) t.agare = BYN;
+      harSitt(s, q); SIM.setAmount(s, k, nog ? SIM.villAv(s, SIM.gruppOf(k)) : 0); for (const t of s.ting!) if (t.k === k) t.agare = BYN;
       for (const x in av) { SIM.setAmount(s, x, 0); SIM.laggIn(s, x, x === m ? harM : 60, p.id); }
       SIM.laggIn(s, m, 200, BYN); s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined;
       const n0 = SIM.nTools(s, k), tur = (t?: SIM.Task) => t && (t.sok === m || t.hamtar === m), p0 = SIM.ownsId(s, p.id, m), q0 = SIM.ownsId(s, q.id, m);
       let turer = 0, why: string | undefined, mest = 0, gjord = false;
-      // omgång efter omgång, som i spelet: hen hämtar, och gör varan så snart ägaren har materialet
-      utanHandelser(() => { for (let i = 0; i < 40 && !gjord; i++) {
-        const t = valj(s, q, undefined, 20); if (!t) continue;
-        if (!tur(t) && t.act !== SIM.gruppOf(k)) { klockan(s, 9); continue; } // städningen och det andra åt ägaren
+      q.tro = undefined; // hen ber inte om och om igen för en sjuk anhörig
+      // omgång efter omgång: valet, och sedan går spelet tills uppgiften är klar. Hen hämtar, bär hem och gör varan när ägaren har materialet
+      utanHandelser(() => { for (let i = 0; i < 12 && !gjord; i++) {
+        // en ny morgon där inget ligger ute och maten är byns, så att det inte är annat som ska göras före, och ingen annan står vid bänken
+        klockan(s, 9); for (const x of living(s)) x.task = undefined; s.delning = { andel: 1 }; s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined;
+        const t = valj(s, q, undefined, 200); if (!t) break;
         if (tur(t)) { turer++; why ??= t.why; }
-        kor(s, 4, () => { mest = Math.max(mest, SIM.ownsId(s, p.id, m) - p0); gjord ||= s.ting!.some(x => x.k === k && x.av === q.id && x.agare === p.id); });
-        klockan(s, 9);
+        korTills(s, () => gjord || q.task?.at !== p.id, 2 * 3600, () => { mest = Math.max(mest, SIM.ownsId(s, p.id, m) - p0); gjord ||= s.ting!.some(x => x.k === k && x.av === q.id && x.agare === p.id); });
       } });
-      return { turer, why, mest, q: SIM.ownsId(s, q.id, m) - q0, gjord, nog: n0 >= SIM.villAv(s, k) };
+      return { turer, why, mest, q: SIM.ownsId(s, q.id, m) - q0, gjord, nog: n0 >= SIM.villAv(s, SIM.gruppOf(k)) };
     };
     const matr = [['kniv', 'flinta', false], ['kniv', 'flinta', true], ['korg', 'torrgras', true]].map(([k, m, nog]) => ({ k: k as string, m: m as string, r: material(k as string, m as string, nog as boolean), full: material(k as string, m as string, nog as boolean, 200), nog }));
     // maten som sålt slut skaffas åt ägaren, och inte när ägaren har nog av den
