@@ -114,7 +114,7 @@ export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<
   if (pop < KLAN.utbrytFran || grupp.length < 2) return undefined;
   const vuxna = grupp.filter(p => ageOf(p, s.now) >= ALDER.vuxen), forst = vuxna[0] ?? grupp[0];
   const namn = `${forst.name}${/[sxz]$/.test(forst.name) ? '' : 's'} folk`;
-  const per = grupp.map(p => ({ namn: p.name, sex: p.sex, roll: vuxna.includes(p) ? 'grundare' : 'barn', id: p.id, rels: relMed(s, p) } as KlanPerson));
+  const per = grupp.map(p => ({ namn: p.name, sex: p.sex, roll: vuxna.includes(p) ? 'grundare' : 'barn', id: p.id, fodd: p.born, rels: relMed(s, p) } as KlanPerson));
   const k = nyGrannby(s, grupp.length, KLAN.utbrytInst, { namn, personer: per });
   k.utbrytare = true; k.grundad = s.now;
   k.styrka = Math.max(1, vuxna.length);

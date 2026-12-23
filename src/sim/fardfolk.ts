@@ -57,10 +57,10 @@ export function namnFolk(s: State, vl: Varlden, f: RadFard, n: number) {
   if (folk.length) f.folk = folk;
 }
 // namnet och könet på den i:te som går, när hen kommer in på huvudbyns karta
-export function fardPerson(vl: Varlden, f: RadFard, i: number): { namn: string; sex: 'm' | 'k' } | undefined {
+export function fardPerson(vl: Varlden, f: RadFard, i: number): { namn: string; sex: 'm' | 'k'; fodd?: number } | undefined {
   const namn = f.folk?.[i], r = namn !== undefined ? radNr(vl, f.fran) : undefined;
   const p = r && fastaI(r, f.t0).find(q => q.namn === namn);
-  return p && { namn: p.namn, sex: p.kon };
+  return p && { namn: p.namn, sex: p.kon, fodd: p.fodd };
 }
 // n av dem som går dör vid t: de sista i raden. Har huvudbyn sett vem som dog (byns döda i förbindelsen) är det de
 export function fardDoda(vl: Varlden, f: RadFard, n: number, t: number) {

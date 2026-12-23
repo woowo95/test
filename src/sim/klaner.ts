@@ -1,7 +1,7 @@
-import { Person, State } from './typer';
+import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { clamp, pick, pickViktat, rnd } from './slump';
-import { makeName } from './folk';
+import { ALDER, makeName } from './folk';
 import { laggIKo } from './varldslag';
 
 // ---------- grannbyarnas förbindelse med byn (steg 4.4.3; från steg 11.2.15 världens byar) ----------
@@ -82,7 +82,7 @@ export interface Klan {
 // huvudbyn eller på färd: ingen kan komma, steg 16.3.246)
 export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u: number): KlanPerson | null | undefined {
   if (kandaFran(s, k) < Math.max(1, Math.round(k.folk))) return undefined;
-  const hemma = kandaHemma(s, k);
+  const hemma = kandaHemma(s, k).filter(q => q.fodd === undefined || s.now - q.fodd >= ALDER.vuxen * DAY); // barnen är kvar hemma (steg 16.3.430)
   const v = [hemma.filter(q => roll(q) && q.kropp), hemma.filter(roll), hemma.filter(q => q.kropp), hemma].find(x => x.length);
   return v ? v[Math.min(v.length - 1, Math.floor(u * v.length))] : null;
 }
