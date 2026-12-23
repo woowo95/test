@@ -1,11 +1,11 @@
 // ---------- de som går på en annan bys färd (steg B.39, Flera samhällen: Priset och handeln mellan byar) ----------
 // När en färd ger sig av får den så många av byns kända personer som den har folk: de i förbindelsen (r.syn) och radens fasta,
-// de som lever, är vuxna, inte leder byn och inte är borta eller ute på en annan färd. Räcker de inte får byn nya personer ur
+// de som lever, är vuxna, inte leder byn och varken är gäster i huvudbyn eller ute på en annan färd. Räcker de inte får byn nya personer ur
 // namnregistret (fastUr, ur världens frö), som sparas bland radens fasta med rollen fard. Namnen sparas på färden, med ledaren
 // av färden först. Handlaren till huvudbyn är en av byns handlare, och sändebudet och flocken har samma namn när de kommer in.
 import type { RadFard } from './byhandling';
 import { enhet } from './radanfall';
-import { KLAN } from './klaner';
+import { iHuvudbyn, KLAN } from './klaner';
 import { fastUr, radLedare } from './radperson';
 import { FastPerson, VarldRad, radNr } from './radtal';
 import { SAKER } from './saker';
@@ -28,10 +28,10 @@ const nyFast = (vl: Varlden, r: VarldRad, f: RadFard, i: number): FastPerson => 
   return p;
 };
 // färden f får sitt folk: n personer ur byn
-export function namnFolk(vl: Varlden, f: RadFard, n: number) {
+export function namnFolk(s: State, vl: Varlden, f: RadFard, n: number) {
   const r = radNr(vl, f.fran);
   if (!r) return;
-  const ute = new Set((vl.farder ?? []).flatMap(x => x !== f && x.fran === f.fran ? x.folk ?? [] : [])), led = radLedare(r)?.namn;
+  const ute = new Set([...(vl.farder ?? []).flatMap(x => x !== f && x.fran === f.fran ? x.folk ?? [] : []), ...r.syn ? iHuvudbyn(s, r.syn) : []]), led = radLedare(r)?.namn;
   // de döda av radens färdfolk glöms, så att listan inte växer
   const l = r.ledare === undefined ? undefined : r.fasta[r.ledare];
   r.fasta = r.fasta.filter(p => p.roll !== 'fard' || p.dor === undefined || p.dor > f.t0);

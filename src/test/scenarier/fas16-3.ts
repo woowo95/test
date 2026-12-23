@@ -8087,6 +8087,56 @@ SCENARIER.fangtro = {
   },
 };
 
+SCENARIER.fardgast = {
+  text: 'Steg 16.3.425: den som är gäst i huvudbyn går inte samtidigt på en färd från sin hemby (Grannbyns folk). En jägare, en handlare och en rövare från en grannby är gäster i huvudbyn. Under tiden får hembyns handelsfärd, plundring och handlare till huvudbyn andra namn. När gästerna gått hem över kartans kant går de på färderna igen',
+  kor: () => {
+    const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
+    const r = vl.rader!.find(x => x.syn && x.nr !== vl.huvud && SIM.lever(vl, x) && SIM.BYSORTER[x.sort].ledare && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud));
+    if (!r) return [['en grannby som huvudbyn känner och som har en granne till', false]];
+    const k = r.syn!, dyr = SIM.radGrannar(vl, r).find(g => g.nr !== vl.huvud)!, led = SIM.radLedare(r)?.namn;
+    // byn har mycket virke och grannen inget, så att en handelsfärd med två bärare lönar sig
+    SIM.mots(vl, r.nr, dyr.nr); SIM.mots(vl, dyr.nr, r.nr); r.tal.folk = 20; k.folk = 20;
+    SIM.radVaror(r); SIM.radVaror(dyr);
+    for (const g of SIM.VARUGRUPP_IDS) if (g !== 'mat') r.varor![g] = Math.round(SIM.radVill(r, g, SIM.rikMal(r)));
+    r.varor!.virke! *= 3; r.tal.mat = Math.round(SIM.radVill(r, 'mat', SIM.rikMal(r))); r.tal.rikedom = SIM.radRikedomUr(r);
+    dyr.varor!.virke = 0; dyr.tal.silver = 200; dyr.tal.rikedom = SIM.radRikedomUr(dyr);
+    // de huvudbyn känner därifrån: tre som är på besök nu, och tre med samma roller som är hemma
+    const fodd = s.now - 30 * SIM.DAY, ny = (namn: string, roll: string): SIM.KlanPerson => ({ namn, sex: 'm', roll, fodd });
+    k.personer = [...k.personer.filter(q => q.namn === led), ny('Besjägare', 'jagare'), ny('Beshandlare', 'handlare'), ny('Besrövare', 'rovare'), ny('Hemjägare', 'jagare'), ny('Hemhandlare', 'handlare'), ny('Hemrövare', 'rovare')];
+    delete k.doda; r.fasta = r.fasta.filter(p => p.namn === led); r.ledare = r.fasta.length ? 0 : undefined;
+    const NAMN = ['Besjägare', 'Beshandlare', 'Besrövare'], z = SIM.zoneOf(s)!, fl = rovarGang(s, 3, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: k.id });
+    const gaster = fl.folk.map((id, i) => { const p = SIM.gastAv(s, id)!; p.name = NAMN[i]!; p.sex = 'm'; p.born = fodd; return p; });
+    // hembyns färder: en handelsfärd (den byn skickar själv), en plundring med tre och 40 handlare till huvudbyn var för sig
+    const fard = (id: number, x: Partial<SIM.RadFard>): SIM.RadFard => ({ id, fran: r.nr, till: dyr.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, ...x });
+    const farder = () => {
+      const b = SIM.cloneState(s), bl = b.varld!, br = SIM.radNr(bl, r.nr)!, n0 = bl.nastaFard ?? 0;
+      SIM.BYHANDLINGAR.handel.gor(SIM.byCtx(b, bl, br, SIM.radNr(bl, dyr.nr)!));
+      const handel = bl.farder!.find(f => f.id > n0 && f.fran === r.nr)?.folk ?? [];
+      bl.farder = [];
+      const plundring = fard(990100, { anfall: 3 }); SIM.namnFolk(b, bl, plundring, 3);
+      const kanda = [...br.syn!.personer], handlare: string[] = [];
+      for (let i = 0; i < 40; i++) { const f = fard(990200 + i, { till: bl.huvud!, handlare: true }); SIM.namnFolk(b, bl, f, 1); handlare.push(f.folk![0]!); br.syn!.personer = [...kanda]; }
+      return { handel, plundring: plundring.folk!, handlare };
+    };
+    const har = farder();
+    // gästerna går hem: de står vid kanten mot sin by och flyr
+    for (const p of gaster) { p.gast!.flytt = true; const ut = SIM.kantMot(s, k.id) ?? { x: 0.6, y: 0.6 }; p.x = ut.x; p.y = ut.y; }
+    for (let i = 0; i < 20 && s.people.some(p => gaster.includes(p)); i++) step(s, 5);
+    const hemma = !s.people.some(p => p.gast?.klan === k.id) && NAMN.every(n => k.personer.find(q => q.namn === n)?.kropp);
+    utanFarder(s);
+    const sen = farder(), utan = (l: string[]) => l.length > 0 && !l.some(n => NAMN.includes(n)), antal = (l: string[], n: string) => l.filter(q => q === n).length;
+    return [
+      [`medan de tre är gäster går andra på handelsfärden (${har.handel.join(', ')})`, har.handel.length === 2 && utan(har.handel) && har.handel.includes('Hemjägare')],
+      [`och på plundringen (${har.plundring.join(', ')})`, har.plundring.length === 3 && utan(har.plundring) && har.plundring.includes('Hemrövare')],
+      [`och som handlare till huvudbyn (Hemhandlare ${antal(har.handlare, 'Hemhandlare')} av 40, gästen ${antal(har.handlare, 'Beshandlare')})`, utan(har.handlare) && antal(har.handlare, 'Hemhandlare') > 0],
+      ['gästerna går hem och sparas hos sin by', !!hemma],
+      [`hemma går jägaren på handelsfärden igen (${sen.handel.join(', ')})`, sen.handel.includes('Besjägare')],
+      [`och rövaren på plundringen (${sen.plundring.join(', ')})`, sen.plundring.includes('Besrövare')],
+      [`och handlaren till huvudbyn (${antal(sen.handlare, 'Beshandlare')} av 40)`, antal(sen.handlare, 'Beshandlare') > 0],
+    ];
+  },
+};
+
 SCENARIER.sandebudgava = {
   text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',
   kor: () => {

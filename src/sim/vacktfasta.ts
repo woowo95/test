@@ -2,7 +2,7 @@
 // Byn byggs med de fasta personerna först: de huvudbyn känner (personerna i förbindelsen, r.syn: hövdingen, handlarna och de
 // som kommit därifrån) och radens fasta personer (r.fasta: ledaren och de sällskapet mött). Den som har hela sin person sparad
 // (kropp, gast.ts) kommer som den är; de andra byggs med sitt namn, kön och födelsedag, och ledaren med egenskaperna ur sin
-// nyckel (fastEgenskaper). Den som är borta (i huvudbyn som gäst) eller död är inte där. När bybor från huvudbyn kommer på
+// nyckel (fastEgenskaper). Den som är död är inte där. När bybor från huvudbyn kommer på
 // besök har de sina relationer med de fasta (KlanPerson.rels, gast.ts), och när de går hem följer det som hänt med tillbaka
 import type { KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
@@ -16,7 +16,8 @@ import { balans } from './balans';
 const VACKTFASTA = balans('vacktfasta', {
   alder: 35, // år i spelet, för den som saknar födelsedag
 });
-// de fasta i raden: personerna i förbindelsen, sedan radens fasta som inte redan finns där
+// de fasta i raden: personerna i förbindelsen, sedan radens fasta som inte redan finns där. Den som varit gäst i huvudbyn och
+// gått hem (KlanPerson.borta, tiden då hen gick) är en av dem (steg 16.3.425)
 // egenskaperna (1–20) hos den som leder: färdens första i färdfolket, eller byns ledare när ingen namnges (handelslägret,
 // steg 16.1.114), bland de fasta i byn r vid tiden t
 export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r)?.namn : undefined) {
@@ -26,7 +27,7 @@ export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r
 export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; fodd?: number; roll: string; kp?: KlanPerson; fp?: FastPerson }[] {
   const ut: ReturnType<typeof fastaI> = [];
   const doda = new Set((r.syn?.doda ?? []).map(d => d.namn));
-  for (const kp of r.syn?.personer ?? []) if (kp.borta === undefined && !doda.has(kp.namn)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
+  for (const kp of r.syn?.personer ?? []) if (!doda.has(kp.namn)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
   for (const fp of r.fasta) {
     if (fp.dor !== undefined && fp.dor <= t) continue;
     const q = ut.find(x => x.namn === fp.namn);

@@ -2864,10 +2864,10 @@ SCENARIER.fardruta = {
     s.now = f.t0 + (f.t1 - f.t0) / 2;
     const q = SIM.fardRuta(s, f, SIM.BYHANDLING.barare)!, i = SIM.fastaI(r, f.t0).map(p => p.namn);
     const f2: SIM.RadFard = { id: 990077, fran: r.nr, till: dyr.nr, g: 'mat', n: 0, anfall: 4, t0: f.t0, t1: f.t1 };
-    vl.farder!.push(f2); SIM.namnFolk(vl, f2, 4); const fore = [...f2.folk ?? []];
+    vl.farder!.push(f2); SIM.namnFolk(s, vl, f2, 4); const fore = [...f2.folk ?? []];
     SIM.fardDoda(vl, f2, 2, f.t1);
     const hb = vl.rader!.find(x => x.syn && x.nr !== r.nr && SIM.lever(vl, x)), f3 = hb && { id: 990078, fran: hb.nr, till: vl.huvud!, g: 'mat', n: 0, handlare: true, t0: f.t0, t1: f.t1 } as SIM.RadFard;
-    if (f3) SIM.namnFolk(vl, f3, 1);
+    if (f3) SIM.namnFolk(s, vl, f3, 1);
     const gammal = SIM.fardRuta(s, { ...f, folk: undefined }, SIM.BYHANDLING.barare)!;
     const kod = readFileSync(new URL('../../ui/varldskarta.ts', import.meta.url), 'utf8');
     // rutan följer färden (steg 15.1.188): texten ändras medan den går, och klockan skriver om rutan för en vald färd när texten ändrats

@@ -40,6 +40,7 @@
 import { balans } from './balans';
 import { TEK, TEKNIK, TEKTAL } from './teknik';
 import { relation } from './byrel';
+import { iHuvudbyn } from './klaner';
 import { TRONAMN } from './religion';
 import { MARK_IDS, VARLDMARK, VarldMark } from './varldmark';
 import { BYSORTER, radKrok, radNr, VarldRad } from './radtal';
@@ -195,8 +196,8 @@ function kandaKrymper(s: State, vl: Varlden, r: VarldRad) {
   const k = r.syn!, fore = k.folk, nu = r.tal.folk, t = r.t;
   if (nu >= fore && k.personer.length <= nu) return;
   const doda = new Set((k.doda ?? []).map(d => d.namn)), led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn : undefined;
-  const ute = new Set((vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []));
-  const hemma = k.personer.filter(q => !doda.has(q.namn) && q.borta === undefined && q.namn !== led && !ute.has(q.namn) && !s.people.some(p => p.gast?.klan === k.id && p.name === q.namn));
+  const ute = new Set([...(vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []), ...iHuvudbyn(s, k)]);
+  const hemma = k.personer.filter(q => !doda.has(q.namn) && q.borta === undefined && q.namn !== led && !ute.has(q.namn));
   const levande = k.personer.filter(q => !doda.has(q.namn)).length;
   if (!hemma.length) return;
   const vikt = (q: typeof hemma[number]) => q.fodd !== undefined ? Math.exp(KROPP.dodTakt * Math.max(0, (t - q.fodd) / DAY)) : 1;

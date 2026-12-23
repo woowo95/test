@@ -533,7 +533,7 @@ function skicka(s: State, vl: Varlden, f: RadFard, tyngd: number) {
   const d = Math.floor(varldSlump(vl, f.fran, f.id, 0x55545350) * DAY);
   f.t0 += d; f.t1 += d;
   (vl.farder ??= []).push(f);
-  namnFolk(vl, f, f.handlare ? f.last?.folk ?? 1 : tyngd);
+  namnFolk(s, vl, f, f.handlare ? f.last?.folk ?? 1 : tyngd);
   packaFard(s, vl, f); // maten, vattnet, tälten och fodret ur byns förråd (steg 15.1.86)
   if (!gaUt(s, vl, f, f.fran, f.till, 'ut')) { trampaFardDit(s, f, sallskapTyngd(tyngd), f.t0); laggIKo(vl, f.t1, 'fardFram', { sak: f.id }); } // utan väg: som förut, vid den väntade tiden
 }

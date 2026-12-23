@@ -90,6 +90,8 @@ const kandaKvar = (k: Klan) => { const doda = new Set((k.doda ?? []).map(d => d.
 const sammaGast = (k: Klan, q: KlanPerson) => (p: Person) => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex;
 // så många från byn huvudbyn känner: de sparade, och gästerna som är här för första gången (de sparas när de går hem, gastHem)
 const kandaFran = (s: State, k: Klan) => kandaKvar(k).length + s.people.filter(p => p.gast?.klan === k.id && p.died === undefined && !k.personer.some(q => sammaGast(k, q)(p))).length;
+// namnen på dem från byn som är gäster i huvudbyn just nu (steg 16.3.425)
+export const iHuvudbyn = (s: State, k: Klan): string[] => s.people.flatMap(p => p.gast?.klan === k.id ? [p.name] : []);
 // de kända som är hemma i sin by: varken gäst i huvudbyn eller på färd
 export function kandaHemma(s: State, k: Klan): KlanPerson[] {
   const fard = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === k.rad ? f.folk ?? [] : []));
