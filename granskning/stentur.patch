@@ -1,0 +1,27 @@
+diff --git a/src/test/scenarier/fas15.ts b/src/test/scenarier/fas15.ts
+index fbe345ba..a48f3604 100644
+--- a/src/test/scenarier/fas15.ts
++++ b/src/test/scenarier/fas15.ts
+@@ -38,7 +38,13 @@ SCENARIER.stentur = {
+     s.fire.ring = undefined; SIM.setAmount(s, 'sten', 0); SIM.setAmount(s, 'flinta', SIM.materialBuffert(s, 'flinta') + 5); // eldringen saknas: byn behöver stenar till den
+     const mest = SIM.letaMest(s), skalNu = mest && `Byn behöver ${mest.k === 'sten' ? 'stenar' : 'flinta'}`;
+     const starter: { vem: number; k: string; fel: boolean; t0: number; t1: number }[] = [], pagar = new Map<number, { t: SIM.Task; r: typeof starter[number] }>();
++    // varje gång målet på stenar stiger (ringen, en ny stenfot) ska stenarna komma hem; ett mål som stiger de sista fyra timmarna hinner inte prövas
++    const mal: { t: number; n: number; klar?: number }[] = [], slut = s.now + 12 * SIM.HOUR; let sist = 0;
+     kor(s, 12, b => {
++      const n = SIM.materialBuffert(b, 'sten');
++      if (n > sist) mal.push({ t: b.now, n });
++      sist = n;
++      if (SIM.letaFattas(b, 'sten') <= 0) for (const m of mal) m.klar ??= b.now;
+       for (const p of SIM.living(b)) {
+         const t = p.task, g = pagar.get(p.id);
+         if (g && g.t !== t) { g.r.t1 = b.now; pagar.delete(p.id); }
+@@ -57,7 +63,7 @@ SCENARIER.stentur = {
+       [`ingen skickas efter flinta när flintan räcker (${starter.filter(r => r.fel).length} fel av ${starter.length})`, !starter.some(r => r.fel)],
+       [`turerna är hela: ${korta.length} av ${starter.length} kortare än två minuter`, korta.length <= starter.length / 4],
+       [`få turer per person på 12 timmar (högst ${perPerson})`, perPerson <= 6],
+-      [`stenarna kom hem (${SIM.amountOf(s, 'sten')} av ${SIM.materialBuffert(s, 'sten')})`, SIM.letaFattas(s, 'sten') === 0],
++      [`stenarna kom hem till varje mål som stigit minst fyra timmar före slutet (${mal.map(m => `${m.n} st: ${m.klar === undefined ? 'nej' : `efter ${((m.klar - m.t) / SIM.HOUR).toFixed(1)} h`}`).join(', ')})`, mal.some(m => m.t <= slut - 4 * SIM.HOUR) && mal.every(m => m.klar !== undefined || m.t > slut - 4 * SIM.HOUR)],
+     ];
+   },
+ };
