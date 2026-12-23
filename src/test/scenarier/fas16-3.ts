@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.468, 16.3.469 och 16.3.479).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.468, 16.3.469, 16.3.472 och 16.3.479).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,8 @@ import { START as VID_START } from '../../sim/paborjat';
 import { teknikUtanStart } from '../ihaligt';
 import { provAv } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
-import { husIMening, sakOrd } from '../../sim/ord';
+import { goraUtan, husIMening, sakOrd } from '../../sim/ord';
+import { byTillFil, lasByfil } from '../../ui/byfil';
 import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
 import { medTro } from './kultur';
@@ -7131,6 +7132,75 @@ SCENARIER.tomd = {
       [`de flesta får det igen inom åtta dygn (${nasta.filter(n => n < Infinity).length} av 10)`, nasta.filter(n => n < Infinity).length >= 8],
       [`i hela spelet kommer inget allvarligt utbrott det första dygnet (de kom efter ${allv.map(v).join(', ') || 'inga'} dygn av fyra)`, gOk && allv.every(n => n > 1)],
       [`dråp när allt finns på en gång (${allt}), annars misshandel (utan ${utan.map(([f, k]) => `${f}: ${k}`).join(', ')})`, allt === 'drap' && utan.every(([, k]) => k === 'misshandel')],
+    ] as Koll[];
+  },
+};
+
+SCENARIER.minnsratt = {
+  text: 'Steg 16.3.472: byn minns en död för det hen gjorde, inte för hur hen levde den sista tiden. En uppfinnare som arbetat lite den sista tiden minns man som påhittig, inte som lat, och hen blir inte ökänd. Den som tände byns första eld och sedan byggde tre stationer har elden i sitt eftermäle, och uppfinningar och bedrifter vägs mot varandra. Den som byn sett stjäla och slåss blir fortfarande ökänd, fast hen arbetat hårt',
+  kor: () => {
+    // en by där alla vuxna står nära varandra, med en ny vuxen p som resten känner
+    const by = (seed: number) => {
+      const s = SIM.createState(seed, START); klockan(s, 11);
+      const p = nyInvanare(s, 'm', 30); for (let i = 0; i < 4; i++) nyInvanare(s, i % 2 ? 'm' : 'k', 28 + i);
+      for (const q of living(s)) { q.x = p.x; q.y = p.y; q.task = undefined; }
+      return { s, p };
+    };
+    // ett par dygn där p arbetar egna timmar och de andra andras: byn ser det (stepRykten, en gång i timmen)
+    const vardag = (s: SIM.State, p: SIM.Person, egna: number, andras: number) => {
+      for (const q of living(s)) q.habit = { samla: q === p ? egna : andras };
+      for (let h = 0; h < 72; h++) { s.now += HOUR; SIM.stepRykten(s, SIM.moodOf); }
+    };
+    const dog = (s: SIM.State, p: SIM.Person) => { SIM.die(s, p, 'alderdom'); return s.log.map(l => l.text).find(x => x.startsWith(`Byn minns ${p.name} som`)) ?? 'inget'; };
+    const T = (k: SIM.IntryckTyp) => SIM.INTRYCK[k].som ?? SIM.INTRYCK[k].namn;
+
+    // uppfinnaren som arbetat lite den sista tiden
+    const a = by(9); SIM.learn(a.s, a.p, SIM.TEK.rep); vardag(a.s, a.p, 1, 40);
+    const levTop = SIM.samlatIntryck(a.s, a.p.id)[0]?.[0], levAns = SIM.ryktbarhet(a.s, a.p.id).a, aMinns = dog(a.s, a.p);
+    const aFame = [...a.p.fame], fore = SIM.ryktbarhet(a.s, a.p.id); SIM.glomRykten(a.s, 0.01); const efter = SIM.ryktbarhet(a.s, a.p.id);
+
+    // den som bara varit lat har inte gjort något byn minns
+    const l = by(9); vardag(l.s, l.p, 1, 40); const lLev = SIM.ryktbarhet(l.s, l.p.id).r, lMinns = dog(l.s, l.p);
+
+    // tjuven och slagskämpen, som arbetat mycket mer än de andra
+    const c = by(9), offer = living(c.s).find(q => q !== c.p)!;
+    for (let i = 0; i < 3; i++) { c.s.now += HOUR; SIM.handelse(c.s, c.p, 'stold', offer, 'mat'); SIM.handelse(c.s, c.p, 'sla', offer); }
+    vardag(c.s, c.p, 40, 5); const flitig = SIM.samlatIntryck(c.s, c.p.id).some(([k]) => k === 'flitig'), cMinns = dog(c.s, c.p);
+
+    // byns första eld, tänd i spelet, och sedan tre stationer, byggda klart i spelet
+    const eldBy = () => {
+      const { s, p } = by(9); s.fire.lit = false;
+      for (let i = 0; i < 400 && !s.fire.lit; i++) { SIM.setAmount(s, 'ved', 50); SIM.setAmount(s, 'sten', 50); SIM.setAmount(s, 'grass', 50); SIM.setAmount(s, 'sticks', 50); SIM.setAmount(s, 'flinta', 5); SIM.tryLight(s, p); }
+      return { s, p };
+    };
+    const bygg = (s: SIM.State, p: SIM.Person, k: string) => {
+      const t = medBank(s, k); t.kvar = 0; t.klar = undefined;
+      SIM.finishStation(s, p, { act: 'station', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, tool: k, ref: t.id } as SIM.Task);
+    };
+    const tre = ['klyvplats', 'slaktbank', 'stenhuggarplats'];
+    const e = eldBy(); for (const k of tre) bygg(e.s, e.p, k);
+    const eFame = [...e.p.fame], tal = { ...e.p.fameTal }, eldText = 'Tände byns första eld', stText = eFame.filter(x => x.startsWith('Byggde'));
+    // sparad och inläst, och samma by som en äldre sparfil utan tal
+    const kopia = (utanTal: boolean) => { const s2 = lasByfil(byTillFil(e.s)), p2 = s2.people.find(q => q.id === e.p.id)!; if (utanTal) p2.fameTal = undefined; SIM.die(s2, p2, 'alderdom'); return SIM.beskrivning(s2, p2); };
+    const last = kopia(false), gammal = kopia(true);
+    SIM.die(e.s, e.p, 'alderdom'); const eText = SIM.beskrivning(e.s, e.p);
+
+    // uppfinningarna och bedrifterna tillsammans: elden och den största uppfinningen, inte de små
+    const u = eldBy(), stor = SIM.TEKNIK.reduce((x, y) => y.niva > x.niva ? y : x), sma = SIM.TEKNIK.filter(t => t.niva === 1).slice(0, 2);
+    SIM.learn(u.s, u.p, stor); for (const t of sma) SIM.learn(u.s, u.p, t);
+    SIM.die(u.s, u.p, 'alderdom'); const uText = SIM.beskrivning(u.s, u.p);
+
+    return [
+      [`medan uppfinnaren ${a.p.name} lever är det starkaste intrycket ${levTop}, och anseendet är ${levAns.toFixed(1)}`, levTop === 'lat' && levAns < 0],
+      [`... men när hen dör minns byn det hen gjorde ("${aMinns}")`, aMinns.includes(T('pahittig'))],
+      [`... och hen blir en legend, inte ökänd (${aFame.join(', ')})`, aFame.includes('Blev en legend i byn') && !aFame.includes('Blev ökänd')],
+      [`minnet är detsamma före och efter att byn glömt vardagen (${fore.a.toFixed(2)} och ${efter.a.toFixed(2)})`, Math.abs(fore.a - efter.a) < 0.05 && SIM.dodSymbol(a.s, a.p.id) === '★'],
+      [`den som bara var lat (ryktbarhet ${lLev.toFixed(1)} i livet) minns byn inte för det (${lMinns})`, lLev >= SIM.RYKTE.dodLog && lMinns === 'inget' && !l.p.fame.includes('Blev ökänd')],
+      [`tjuven och slagskämpen som arbetade hårt blir ökänd ("${cMinns}", ${c.p.fame.join(', ')})`, flitig && c.p.fame.includes('Blev ökänd') && (cMinns.includes(T('tjuv')) || cMinns.includes(T('valdsam')))],
+      [`talen sparas med bedriften (${Object.entries(tal).map(([k, n]) => `${k} ${n}`).join(', ')})`, tal[eldText] === 5 && stText.length === 3 && tre.every((k, i) => tal[stText[i]] === Math.max(...SIM.stationDef(k)!.tek.map(x => SIM.TEK[x].niva)))],
+      [`den som tände byns första eld och sedan byggde tre stationer har elden i sitt eftermäle ("${eText}")`, eFame.indexOf(eldText) >= 0 && eFame.indexOf(eldText) < eFame.indexOf(stText[0]) && eText.includes('byns första eld')],
+      ['... också i en sparad och inläst by, men i en äldre sparfil utan tal räknas alla lika och de två senaste nämns', last.includes('byns första eld') && !gammal.includes('byns första eld') && gammal.includes(stText[2].split(' första ')[1])],
+      [`uppfinningar och bedrifter vägs mot varandra: elden och ${stor.namn.toLowerCase()} (nivå ${stor.niva}) nämns, inte ${sma.map(t => t.namn.toLowerCase()).join(' och ')} ("${uText}")`, uText.includes('byns första eld') && uText.includes(goraUtan(stor)) && sma.every(t => !uText.includes(goraUtan(t)))],
     ] as Koll[];
   },
 };
