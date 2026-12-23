@@ -13066,7 +13066,7 @@ SCENARIER.djurethalls = {
 // steg 16.3.450: det som ligger i en station är klart och uttaget innan den flyttas (SATSER)
 SCENARIER.satsikvar = {
   lang: true,
-  text: 'Steg 16.3.450: ingen plockar isär eller bär bort en station som någon använder eller som har något i sig. För varje station som kan ha en sats byggs ett hus ut över platsen medan satsen ligger i den. Byn lever sedan som vanligt: stationen står kvar tills satsen är klar och uttagen, ingen ny läggs i, sedan plockas den isär eller bärs undan och huset byggs klart, och det satsen ger finns i byn. En tom station där någon arbetar väntar tills hen är klar, och den som kom för att flytta den låter den stå om något lagts i. En station som försvinner i en tornado eller i testläget lämnar det som låg i den på marken, i hela saker, och en som brinner upp bara det som inte brinner; ingen bränning blir kvar.',
+  text: 'Steg 16.3.450: ingen plockar isär eller bär bort en station som någon använder eller som har något i sig. För varje station som kan ha en sats byggs ett hus ut över platsen medan satsen ligger i den. Byn lever sedan som vanligt: stationen står kvar tills satsen är klar och uttagen, ingen ny läggs i, sedan plockas den isär eller bärs undan och huset byggs där den stod, och det satsen ger finns i byn. En tom station där någon arbetar väntar tills hen är klar, och den som kom för att flytta den låter den stå om något lagts i. En station som försvinner i en tornado eller i testläget lämnar det som låg i den på marken, i hela saker, och en som brinner upp bara det som inte brinner; ingen bränning blir kvar.',
   kor: () => {
     const ut: [string, boolean][] = [], { MIN, DAY } = SIM;
     const TEK = ['kolmila', 'blasterugn', 'bakugn', 'bryggkar', 'sprit', 'kokgrop', 'tork', 'rokeri', 'smedja', 'ortkok', 'yxa', 'kruka'];
@@ -13101,14 +13101,13 @@ SCENARIER.satsikvar = {
         for (let i = 0; i < 3; i++) nyInvanare(s, i % 2 ? 'k' : 'm', 26);
         for (const k of ['lerkruka_stor', 'lerkruka_stor', 'lerkruka_liten', 'lerkruka_liten', 'yxa']) SIM.addTool(s, k, living(s)[0]!).hos = undefined;
         medVatten(s, 10);
-        return { s, t, h, f, p: vuxna(s)[0]! };
+        return { s, t, f, p: vuxna(s)[0]! };
       }
       return undefined;
     };
     for (const r of RADER) {
-      if (process.env.RADNR === 'x') break; if (process.env.RADNR && RADER[+process.env.RADNR] !== r) continue; // TMP
       const b = by(r); if (!b) { ut.push([`${r.namn}: en by med plats`, false]); continue; }
-      const { s, t, h, f, p } = b, stat = () => r.ger ? s.stat?.[r.ger[0]] ?? 0 : 0;
+      const { s, t, f, p } = b, stat = () => r.ger ? s.stat?.[r.ger[0]] ?? 0 : 0;
       // en tom station går att lägga i, men inte när den ska bort
       let nyFore = true, nyEfter = false;
       if (r.ny) { const c = SIM.cloneState(s), ct = SIM.stationById(c, t.id)!, cp = SIM.byId(c, p.id)!; 
@@ -13116,7 +13115,7 @@ SCENARIER.satsikvar = {
         nyFore = r.ny(c, cp, ct); ct.isar = 'vagen'; nyEfter = r.ny(c, cp, ct); }
       r.lagg(s, t); const fore = stat();
       SIM.byggUt(s, f, p, false);
-      const mal = SIM.skaBort(t), t0 = s.now;
+      const mal = SIM.skaBort(t), t0 = s.now, { w, h: hj } = SIM.storlekAv(t), dar = Array.from({ length: w * hj }, (_, i) => ({ x: t.x + i % w, y: t.y + Math.floor(i / w) })).filter(q => SIM.bitAt(s, q.x, q.y));
       let tomt = Infinity, borta = Infinity, medSats = false, nyI = false, klart = Infinity, inteFlytt = true;
       korTills(s, () => klart < Infinity, 10 * 24 * 3600, () => {
         const star = SIM.stationerOf(s).includes(t), har = SIM.harSats(s, t);
@@ -13124,11 +13123,10 @@ SCENARIER.satsikvar = {
         if (tomt === Infinity && !har) { tomt = s.now; if (!star) medSats = true; }
         else if (tomt < Infinity && har) nyI = true;
         if (borta === Infinity && (t.x < f.x || t.x >= f.x + f.w || t.y < f.y || t.y >= f.y + f.h || !star)) { borta = s.now; if (har) medSats = true; }
-        if (borta < Infinity && !h.ut) klart = s.now;
-        if (process.env.RADNR && Math.floor((s.now-t0)/HOUR/4) !== ((globalThis as any).TT ?? -1)) { (globalThis as any).TT = Math.floor((s.now-t0)/HOUR/4); console.error(r.namn, ((s.now-t0)/HOUR).toFixed(0), 'har', har, 'star', star, 'isar', t.isar, !!t.flytt, 'eld', JSON.stringify(t.eld), JSON.stringify(t.sats ?? t.bran ?? t.deg ?? t.grop ?? t.tork), 'folk', living(s).length, 'bitar kvar', SIM.bitsOf(s).filter(q=>q.hus===h.id&&q.b<1).length, 'virke', SIM.amountOf(s,'virke'), JSON.stringify(living(s).map(q=>q.task?.act))); } // TMP
+        if (borta < Infinity && dar.some(q => { const v = SIM.bitAt(s, q.x, q.y); return !!v && v.b >= 1 && v.k !== 'oppning'; })) klart = s.now; // en bit av huset står klar där stationen stod
       });
       const tim = (x: number) => x === Infinity ? 'aldrig' : `${((x - t0) / HOUR).toFixed(1)} h`, gav = stat() - fore;
-      ut.push([`${r.namn}: tom efter ${tim(tomt)}, borta efter ${tim(borta)}, huset klart efter ${tim(klart)}${r.ger ? `, satsen gav ${+gav.toFixed(3)} av ${r.ger[1]} (${r.ger[0]})` : ''}${r.ny ? `; en ny sats går att lägga i före (${nyFore ? 'ja' : 'nej'}) men inte när den ska bort (${nyEfter ? 'ja' : 'nej'})` : ''}`,
+      ut.push([`${r.namn}: tom efter ${tim(tomt)}, borta efter ${tim(borta)}, huset byggt där den stod efter ${tim(klart)}${r.ger ? `, satsen gav ${+gav.toFixed(3)} av ${r.ger[1]} (${r.ger[0]})` : ''}${r.ny ? `; en ny sats går att lägga i före (${nyFore ? 'ja' : 'nej'}) men inte när den ska bort (${nyEfter ? 'ja' : 'nej'})` : ''}`,
         mal && inteFlytt && !medSats && !nyI && nyFore && !nyEfter && tomt < borta && klart < Infinity && (!r.ger || gav > r.ger[1] - 1e-6)]);
     }
     // stationen försvinner med satsen i sig: det som låg i den ligger på marken i hela saker, och bara där. Allt annat som ligger ute tas bort först

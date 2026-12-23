@@ -256,6 +256,8 @@ export function branningSteg(s: State) {
     }
     if (!b.klar && b.slut <= s.now) { b.klar = 1; count(s, 'branningKlar_' + b.b); }
   }
+  // en bränning vars station är borta finns inte (satserna tar bort den med stationen; det här är för byar som sparats före steg 16.3.450)
+  for (const b of branningarOf(s)) if (!stationerOf(s).some(t => t.id === b.st)) slutaBranna(s, b);
 }
 // en bränning av sorten b som brunnit klart och ska tömmas, för den vuxna p: att ta ut det som kommit ut är arbete för samma
 // projekt som att ladda, och har kolets eller järnets värde
