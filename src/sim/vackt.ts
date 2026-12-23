@@ -281,17 +281,21 @@ export function byggPlatser(b: State, r: VarldRad) {
   }
 }
 // ett planerat hus byggs färdigt på en gång: träden och stubbarna på platsen är borta, alla delar är klara, och den sista byggs
-// av en bybo som vanligt (workOn), så att huset blir färdigt som andra hus
+// av en bybo som vanligt (workOn), så att huset blir färdigt som andra hus. En utbyggnad räknas som det större huset från början:
+// väggen som öppnas har aldrig stått där, så den ger inget virke tillbaka, och golvet i öppningen (slutUt i bygg.ts) byggs också
 export function byggFardigt(b: State, h: Hus) {
-  const bs = bitsOf(b).filter(q => q.hus === h.id), p = living(b)[0];
-  if (!bs.length || !p) return;
+  const p = living(b)[0], helt = h.ut ? { ...h, rek: h.ut.rek } : h;
+  if (!p || !bitsOf(b).some(q => q.hus === h.id)) return;
   const g = groundOf(b);
-  for (const i of kronaOver(b, h)) g.trees[i] = 0;
-  for (const i of husRutor(h)) g.trees[i] = 0;
-  b.stubbar = b.stubbar?.filter(k => !iHusRek(h, k.x, k.y));
-  for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
-  touch(b);
-  workOn(b, p, bs[bs.length - 1], 3600);
+  for (const i of kronaOver(b, helt)) g.trees[i] = 0;
+  for (const i of husRutor(helt)) g.trees[i] = 0;
+  b.stubbar = b.stubbar?.filter(k => !iHusRek(helt, k.x, k.y));
+  for (let bs = bitsOf(b).filter(q => q.hus === h.id); bs.length; bs = bitsOf(b).filter(q => q.hus === h.id && q.b < 1)) {
+    for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
+    for (const q of bs) if (h.ut?.oppnas.some(([x, y]) => q.x === x && q.y === y)) q.mat = 0;
+    touch(b);
+    if (!workOn(b, p, bs[bs.length - 1], 3600)) break;
+  }
   const inne = (b.stackar ?? []).filter(a => iHusRek(h, a.x, a.y));
   b.stackar = (b.stackar ?? []).filter(a => !inne.includes(a));
   for (const a of inne) put(b, a.k, a.n, a.ag, a.c);
