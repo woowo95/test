@@ -5381,6 +5381,42 @@ SCENARIER.verkstadshylla = {
   },
 };
 
+// ett förrådshus som blir en verkstad (och tillbaka): rutan i hyllan hörde till två lagerplatser, och samma grenar togs upp och lades
+// tillbaka i varje slag, så att byn räknades mer än hundra gånger långsammare
+SCENARIER.lagerhusbyte = {
+  text: 'Steg 16.1.168, 16.1.171 och 16.3.82: huset byter funktion och lagerplatsen med det. Golvet i ett förrådshus är en lagerplats bara så länge huset är ett förrådshus. När det blir en verkstad med en slöjdbänk finns bara verkstadens hylla kvar, ingen ruta hör till två lagerplatser, och grenarna på hyllan bärs inte fram och tillbaka. Blir det ett förrådshus igen är hela golvet en lagerplats, utan hyllan',
+  kor: () => {
+    const s = SIM.createState(1, START), hus = medHus(s)!; klockan(s, 10); hus.fn = 'verkstad'; SIM.touch(s);
+    const iHus = () => SIM.zonesOf(s).filter(z => z.hus === hus.id), golv = () => iHus().filter(z => z.w * z.h > 1).length, hyllor = () => iHus().filter(z => z.w * z.h <= 1);
+    const dubbla = () => { const sett = new Set<number>(); let n = 0; for (const z of SIM.zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { const i = y * SIM.W + x; if (sett.has(i)) n++; sett.add(i); } return n; };
+    const p = s.people[0]; p.skill[SIM.kunnaSkill('station')] = SIM.KUNTAL.mitt;
+    for (const [m, n] of Object.entries((SIM.STATIONER.flatarbank as SIM.StationDef).av ?? {})) SIM.setAmount(s, m, SIM.amountOf(s, m) + n);
+    let bank: SIM.Station | undefined;
+    for (let n = 0; n < 4; n++) { const q: SIM.Task = { act: 'station', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', tool: 'flatarbank' }; SIM.startStation(s, p, q); bank = SIM.stationById(s, q.ref); if (!bank) break; SIM.workStation(s, p, q, (q.until - s.now) / 1000 + 1); SIM.finishStation(s, p, q); if (SIM.isKlar(bank)) break; }
+    if (!bank || !SIM.isKlar(bank)) return [['slöjdbänken byggs', false]];
+    // verkstaden blir ett förrådshus och direkt en verkstad igen: bänken står kvar
+    SIM.bytFn(s, hus, 'forrad' as SIM.Fn); const golv0 = golv();
+    SIM.bytFn(s, hus, 'verkstad' as SIM.Fn);
+    s.actForbruk = { korg: { grenar: 4 } };
+    SIM.stepByggnader(s);
+    const golv1 = golv(), h1 = hyllor(), dubbla1 = dubbla(), z = h1[0];
+    if (!z) return [['verkstaden får en lagerplats', false]];
+    // grenar på hyllans ruta, och byn lever fyra timmar: hur ofta de tas upp därifrån
+    for (const a of SIM.stacksOf(s)) if (a.x === z.x && a.y === z.y) a.n = 0;
+    SIM.stacksOf(s).push({ k: 'grenar', n: SIM.rutaOf('grenar'), c: 1, x: z.x, y: z.y }); SIM.changed(s);
+    const sett = new Set<unknown>(); let tagna = 0;
+    kor(s, 4, () => { for (const q of SIM.living(s)) { const tk = q.task; if (tk?.act !== 'bara' || sett.has(tk)) continue; sett.add(tk); if (Math.floor(tk.tx) === z.x && Math.floor(tk.ty) === z.y) tagna++; } });
+    SIM.bytFn(s, hus, 'forrad' as SIM.Fn); SIM.stepByggnader(s);
+    return [
+      [`förrådshusets golv är en lagerplats (${golv0})`, golv0 === 1],
+      [`när huset blir en verkstad är golvet ingen lagerplats längre (${golv1}), och hyllan är det (${h1.length})`, golv1 === 0 && h1.length === 1],
+      [`ingen ruta hör till två lagerplatser (${dubbla1})`, dubbla1 === 0],
+      [`grenarna på hyllan bärs inte fram och tillbaka (${tagna} gånger på fyra timmar)`, tagna <= 4],
+      [`som förrådshus igen är hela golvet en lagerplats utan hylla (${golv()} golv, ${hyllor().length} hyllor, ${dubbla()} dubbla rutor)`, golv() === 1 && !hyllor().length && dubbla() === 0],
+    ] as [string, boolean][];
+  },
+};
+
 SCENARIER.silverkassa = {
   text: 'Steg 16.3.121: handlarens, marknadsgästens och företagsgästens silver ligger bland deras varor i stället för i en egen kassa, så att det som ges, lämnas och tas inte har egna grenar för silvret. En sparad by med silver i den gamla kassan (Handlare.silver och gästens silver) har samma silver bland varorna efter uppgraderingen, och handlaren betalar med det: en bybo säljer en päls och får silvret, som går ur handlarens varor. Silvret väger 0,005 kg per bit, så 100 silver väger under 1 kg',
   kor: () => {

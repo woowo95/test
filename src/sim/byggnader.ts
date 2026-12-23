@@ -581,10 +581,11 @@ export function stepByggnader(s: State) {
 // den som arbetar har det nära till hands. En station som står ute får på samma sätt en lagerruta bredvid sig, utanför
 // gångstråken. Bärarna fyller på dem från förrådet som alla andra lagerplatser, och listan räknas om varje timme
 export function stationensHyllor(s: State) {
+  for (const h of housesOf(s)) if (h.klar) husetsLager(s, h);
   const zs = zonesOf(s), upp = stationRutor(s), klara = stationerOf(s).filter(isKlar);
   const anv = new Map<string, string[]>(), anvAv = (k: string) => { let l = anv.get(k); if (!l) anv.set(k, l = stationAnv(s, k)); return l; };
   for (const h of housesOf(s)) {
-    if (!h.klar) continue;
+    if (!h.klar || fnOf(h).lager) continue; // i ett förrådshus är hela golvet en lagerplats (husetsLager)
     const st = klara.filter(t => stationRum(s, t)?.hus === h.id && anvAv(t.k).length);
     const hyllor = zs.filter(z => z.hus === h.id && z.w * z.h <= 1);
     if (!st.length) { for (const z of hyllor) if (z.bara?.length) { z.bara = []; changed(s); } continue; }
@@ -656,12 +657,12 @@ function nyttNamn(s: State, h: Hus, fn: Fn, a: Akut) {
   const r: Byggnad = BYGGNADER[fn], w = h.w - 2, hh = h.h - 2, same = antalLika(s, fn, w, hh, h);
   return r.namnFor ? r.namnFor(s, w, hh, same, a) : r.namn;
 }
-// ett förrådshus byter aldrig funktion, så lagerplatsen behöver inte tas bort här
 export function bytFn(s: State, h: Hus, fn: Fn) {
   const fore = h.namn;
   husNytt(s, h, 'fn', `Var nyss ${fore.toLowerCase()}.`);
   h.fn = fn; h.tom = undefined; h.om = s.now; h.rumFn = rumFnKvar(h);
   h.namn = nyttNamn(s, h, fn, { v: 0, plats: 0, ag: h.ag });
+  husetsLager(s, h);
   touch(s); count(s, 'bytt_' + fn);
   log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronikaBer(s, 'k_nyFunktion', h.id, { fore: husIMening(fore), hus: husIMening(h.namn) });
   husKlar(s, h);
@@ -721,6 +722,14 @@ export const samlingRum = (s: State): Rum | undefined => {
 export const harArbete = (s: State, h: Hus) => stationerOf(s).some(t => isKlar(t) && !!stationDef(t.k)?.gor.length && stationRum(s, t)?.hus === h.id);
 
 // ---------- ett hus blir färdigt ----------
+// husets golv är en lagerplats bara så länge huset är ett förrådshus: ett förrådshus som blir något annat har ingen kvar, och i ett
+// förrådshus är hela golvet en lagerplats, utan hyllor och förrådsrum som egna lagerplatser. En ruta hör till högst en lagerplats:
+// annars säger den ena att saken ligger fel och den andra att den ligger rätt, och samma hög tas upp och läggs tillbaka om och om igen
+export function husetsLager(s: State, h: Hus) {
+  const lager = !!fnOf(h).lager, zs = zonesOf(s), fel = (z: Zone) => z.hus === h.id && (z.rum || z.w * z.h <= 1 ? lager : !lager);
+  if (!zs.some(fel)) return;
+  s.lagren = zs.filter(z => !fel(z)); changed(s);
+}
 // ett förrådshus: golvet blir en lagerplats under tak, viktigast av alla, så att det som ligger ute bärs in dit
 export function husKlar(s: State, h: Hus) {
   if (!fnOf(h).lager || zonesOf(s).some(z => z.hus === h.id)) return;

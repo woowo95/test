@@ -44,10 +44,6 @@ Kvar röda, och varför:
 - hyllautanplanka: en björn dödade två av fyra vuxna i provets by. Djuren tas bort ur provet, kravet är kvar. Görs efter steg 16.3.407.
 - hovarde: provet skrivs om i steg 16.3.406.
 
-Krav som ändrats i ett scenario och väntar på Björns ja:
-- marknadsliv (16.1.165): en gäst får stå på samma ruta mer än 20 minuter också när hen sitter och vilar, inte bara när hen sover. Den som står still räknas som förut.
-- profetsyn (16.3.217): krönikans rad om synen får vara vilken som helst av mallens varianter (16.3.282), inte bara den med orden "fick en syn". Läget (drömmen, febern, svälten) måste fortfarande stå där.
-
 Till fasens Balans, ur steg 16.3.417: svält, köld och svår sjukdom har nu chansen 0,5 per händelse (`foljdChans` i UPPLEVELSER) i stället för 0,3, som överflödet. Sederna rör sig därför lite oftare efter dem än förut, och trons skalor rör sig med samma chans. Se efter att byarnas seder inte dras för hårt åt ett håll av många svåra vintrar.
 
 Till fasens Balans, ur ihopslagningen på r163-relation:
