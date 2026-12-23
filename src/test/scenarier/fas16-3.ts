@@ -6636,3 +6636,45 @@ SCENARIER.varldtid = {
     ];
   },
 };
+
+SCENARIER.vapenhot = {
+  lang: true,
+  text: 'Steg 16.3.419: vapnens värde räknar med hotet. Tre lika byar har mat, material och kunskapen att göra spjut, slunga och pilbåge men inga vapen, och kör ett dygn (ett år i spelet). Den första jagar inte och har nyligen haft tre strider: vapnen är värda något i projekten, och den gör vapen. Samma by i fred gör inga, och dess vapen är inte värda något. Den tredje jagar i fred: ett spjut är värt tiden det sparar och inget mer, och den gör spjut. Byn vill ha det största av spjuten jakten och fisket behöver och dem hotet kräver, järnspjutet följer hotet som de andra vapnen, och det som inget vapen är påverkas inte',
+  kor: () => {
+    const VAPNEN = ['spjut', 'slunga', 'bage'] as const;
+    const by = (hot: boolean, jagar: boolean) => {
+      const s = SIM.createState(1, START); klockan(s, 9);
+      for (const p of vuxna(s)) p.tek = { ...p.tek, fiskespjut: 1, slunga: 1, bage: 1, yxa: 1, kniv: 1, rep: 1 };
+      if (jagar) { (s.stat ??= {}).prod_jakt = 3; s.arbTim = { jakt: 3 }; } // tre timmars jakt om dygnet, som mätningen ger (steg 16.3.314)
+      const lage = (x: SIM.State) => { // maten räcker, materialet finns, och hotet är kvar eller borta
+        setFood(x, 400);
+        SIM.setStock(x, Object.fromEntries(Object.entries({ grenar: 20, flinta: 8, rep: 8, skinn: 6, virke: 6 }).map(([k, n]) => [k, Math.max(n, SIM.amountOf(x, k))])));
+        x.stridRapporter = hot ? [0, 1, 2].map(i => ({ t: x.now - i * HOUR, orsak: 'rovare', n: 4 })) : [];
+        x.vargar = []; delete x.rovare; delete x.bjornJakt;
+      };
+      lage(s);
+      return { s, lage };
+    };
+    const n = (s: SIM.State) => VAPNEN.reduce((a, g) => a + SIM.harAv(s, g), 0), v = (s: SIM.State, g: string) => SIM.projektVarde(s, g);
+    const prov = (hot: boolean, jagar: boolean) => {
+      const { s, lage } = by(hot, jagar), varde = VAPNEN.map(g => v(s, g)), korg = v(s, 'korg'), jarn = v(s, 'jarnspjut'), vill = SIM.REDSKAPMAL.spjut!(s), fore = n(s), folk = vuxna(s).length;
+      let jakt = 0;
+      kor(s, 24, x => { lage(x); for (const p of living(x)) if (p.task?.act === 'jakt' || p.task?.act === 'fiske') jakt++; });
+      return { s, varde, korg, jarn, vill, fore, folk, jakt, gjorda: n(s), spjut: SIM.harAv(s, 'spjut') };
+    };
+    const hotad = prov(true, false), fred = prov(false, false), jagare = prov(false, true);
+    const bada = by(true, true).s;
+    const f = (x: readonly number[]) => x.map(q => q.toFixed(3)).join(', ');
+    // spjutets värde i jagarbyn är bara den sparade tiden: vikten gånger bristen delat med kostnaden, som före steget
+    const j0 = by(false, true).s, bara = SIM.redskapVikt(j0, 'fiskespjut') * SIM.PROJEKT.spjut!.brist(j0) / Math.max(SIM.PROJEKT_TAL.minKostnad, SIM.PROJEKT.spjut!.kostnad(j0));
+    return [
+      [`inga vapen från början (${hotad.fore}, ${fred.fore}, ${jagare.fore})`, hotad.fore + fred.fore + jagare.fore === 0],
+      [`den hotade byn som inte jagar värderar spjut, slunga och pilbåge (${f(hotad.varde)}), och i fred är de inte värda något (${f(fred.varde)})`, hotad.varde.every(x => x > 0) && fred.varde.every(x => x === 0)],
+      [`den hotade byn gör vapen på ett dygn (${hotad.gjorda}, varav ${hotad.spjut} spjut) utan att jaga eller fiska (${hotad.jakt} slag)`, hotad.spjut >= 1 && hotad.jakt === 0],
+      [`samma by i fred gör inga vapen (${fred.gjorda})`, fred.gjorda === 0 && fred.jakt === 0],
+      [`byn som jagar i fred gör spjut (${jagare.spjut}), värda bara tiden de sparar (${jagare.varde[0]!.toFixed(3)} mot ${bara.toFixed(3)})`, jagare.spjut >= 1 && bara > 0 && Math.abs(jagare.varde[0]! - bara) < 1e-9],
+      [`antalet spjut: ${hotad.vill} med hot, ${fred.vill} i fred utan jakt, ${jagare.vill} med jakt i fred och ${SIM.REDSKAPMAL.spjut!(bada)} med båda (${hotad.folk} vuxna)`, hotad.vill > jagare.vill && fred.vill === 0 && jagare.vill === Math.max(1, Math.floor(jagare.folk / SIM.VILLTAL.spjutPerVuxna)) && SIM.REDSKAPMAL.spjut!(bada) === Math.max(hotad.vill, jagare.vill)],
+      [`järnspjutet följer hotet (${hotad.jarn.toFixed(3)} mot ${fred.jarn.toFixed(3)}), korgen gör det inte (${hotad.korg.toFixed(3)} mot ${fred.korg.toFixed(3)})`, hotad.jarn > fred.jarn && hotad.korg === fred.korg],
+    ];
+  },
+};
