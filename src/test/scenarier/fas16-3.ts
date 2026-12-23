@@ -6896,7 +6896,7 @@ SCENARIER.vackthusreg = {
       ut.push(['dockan står kvar, under hirdhusets tak', !!h && i(b, s, () => docka.every(t => SIM.roofed(b, t.x, t.y) && SIM.iHusRek(h, t.x, t.y)) && !SIM.dockaUte(b).length)]);
       ut.push(['utan betesdjur byggs inget fähus', i(b, s, () => SIM.betesdjurOf(b).length) === 0 && antal(b, 'fahus') === 0]);
       const c = igen(v);
-      ut.push([`återbesöket ger inget hirdhus till (${antal(c, 'hirdhus')})`, antal(c, 'hirdhus') === 1]);
+      ut.push([`återbesöket ger inget hirdhus till (${antal(c, 'hirdhus')}), och dockan står i det`, antal(c, 'hirdhus') === 1 && i(c, s, () => SIM.stationerOf(c).some(t => t.k === 'docka') && !SIM.dockaUte(c).length)]);
     }
     { // betesdjur inför istiden
       const v = vack({ med: ['staket'], utan: ['docka'], ai: SIM.HOST }), { s, b } = v, bete = i(b, s, () => SIM.betesdjurOf(b).length), kvar = i(b, s, () => SIM.BYGGNADER.fahus.akut(b).v);

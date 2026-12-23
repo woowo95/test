@@ -1464,6 +1464,8 @@ export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boole
   utfor(s, f, u, ppl.filter(p => canBuildWalls(p, s)), ppl);
   return f.at === 'byggaUt' ? f.hus : housesOf(s).length > n0 ? housesOf(s)[housesOf(s).length - 1] : undefined;
 }
+// platsen för ett hus med yttermåtten w×h runt något som inte ligger på ett gångstråk (den väckta byn, steg 16.3.360)
+export const platsRunt = (s: State, w: number, h: number) => { const ok = byggbart(s).okAt; return siteFor(s, [{ x: 0, y: 0, w, h }], i => ok(i) && !paStrak(s, i % W, Math.floor(i / W))); };
 // åtgärdens förslag för behovet u som kontrollen av ritningen godtar (för scenarierna, steg 16.3.81)
 export const godkandaForslag = (s: State, at: Atgard, u: ByggBehov, okAt = byggbart(s).okAt) => ATGARDER[at].foresla(s, u, okAt).filter(f => ritningOk(s, f, okAt));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)

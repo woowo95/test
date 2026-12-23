@@ -9,8 +9,8 @@
 // registret. Byggarna står i filerna nedan.
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
-import { BYGGNADER, type Byggnad, FN, HUS, arHem, homeless, verkstadPlats } from './byggnader';
-import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite } from './stationer';
+import { BYGGNADER, type Byggnad, Fn, FN, HUS, arHem, homeless, verkstadPlats } from './byggnader';
+import { delarAv, delarIRum, horn, fyllPlatser, kanTek, stationerOf, stationRutor, STATIONER, storlek, StationDef, StationSlag, stationSite } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar } from './varde';
@@ -20,7 +20,7 @@ import { rattInfo, TILLAGNING } from './ratter';
 import { ar_vatska } from './vatskor';
 import { amountOf, isStored, laggIn, lagerNy, lagerStorre, stacksOf, wearRate } from './lager';
 import { newTing } from './agande';
-import { planeraHus } from './byggplan';
+import { planeraHus, platsRunt } from './byggplan';
 import { bitsOf, housesOf, Hus, MATERIAL, husRutor, iHusRek, touch } from './byggnad';
 import { workOn } from './bygg';
 import { groundOf } from './mark';
@@ -36,7 +36,7 @@ import { byggSkog } from './vacktskog';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
 import { stepDelning } from './delning';
-import { DAY, HOUR, Person, State, useMap } from './typer';
+import { DAY, HOUR, Person, State, useMap, W } from './typer';
 import { byggLiven } from './vacktliv';
 import { byggRelationer } from './vacktrel';
 import { byggTro } from './vacktro';
@@ -315,9 +315,34 @@ function byggGemensamma(b: State, efter: Byggnad['vack']) {
   for (const fn of FN) {
     const d: Byggnad = BYGGNADER[fn];
     if (d.vack !== efter || !d.akut) continue;
-    const a = d.akut(b), h = a.v > 0 ? planeraHus(b, fn, a) : undefined;
+    iMinnetsHus(b, fn, d);
+    const a = d.akut(b), h = a.v > 0 ? planeraHus(b, fn, a) ?? runtNyPlats(b, d, () => planeraHus(b, fn, a)) : undefined;
     if (h) byggFardigt(b, h);
   }
+}
+// stationen ute som huset byggs runt (omkring på raden), och rutorna huset vill ha runt den
+function stationRunt(b: State, d: Byggnad) {
+  const q = d.omkring?.(b)[0], t = q && stationerOf(b).find(u => !u.delar && delarAv(u).every(e => e.x >= q.x && e.y >= q.y && e.x + e.w <= q.x + q.w && e.y + e.h <= q.y + q.h));
+  return q && t && { q, t, till: (x: number, y: number) => { t.x += x + 1 - q.x; t.y += y + 1 - q.y; touch(b); } }; // till: dit där huset har sitt hörn i (x, y)
+}
+// ett hus ur minnesbilden som byggdes runt en station: stationen som nu ställts ute står i det igen
+function iMinnetsHus(b: State, fn: Fn, d: Byggnad) {
+  const r = stationRunt(b, d), h = r && housesOf(b).find(o => o.fn === fn && o.klar !== undefined && o.w >= r.q.w + 2 && o.h >= r.q.h + 2);
+  if (!r || !h) return;
+  const { w, h: hh } = storlek(r.t.k, r.t.rot), x = h.x + 1 + r.t.x - r.q.x, y = h.y + 1 + r.t.y - r.q.y, upp = stationRutor(b).at;
+  for (let i = 0; i < w * hh; i++) if (upp.has((y + Math.floor(i / w)) * W + x + i % w)) return;
+  r.till(h.x, h.y);
+}
+// ett hus som byggs runt en station ute och inte får plats där den ställdes: stationen står i stället där huset får plats runt den,
+// för i en by som inte levt än är alla platser lika fria. Får huset inte plats där heller står stationen kvar
+function runtNyPlats(b: State, d: Byggnad, plan: () => Hus | undefined) {
+  const r = stationRunt(b, d), at = r && platsRunt(b, r.q.w + 2, r.q.h + 2);
+  if (!r || !at) return undefined;
+  const { x, y } = r.t;
+  r.till(at.x, at.y);
+  const h = plan();
+  if (!h) { r.t.x = x; r.t.y = y; touch(b); }
+  return h;
 }
 // stationen står färdig på platsen at, byggd av p: som när den byggs i byn (startStation och finishStation i stationer.ts)
 function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: number; rot?: 1 }) {
