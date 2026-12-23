@@ -32,7 +32,7 @@ import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { person as personFlik } from '../../ui/flikar/person';
 import { sak as sakFlik, SAK_SLAG } from '../../ui/flikar/sak';
-import { VILDBILD, gangHall, tamBild, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
+import { SKYGG, VILDBILD, VILDFART, gaMot, gangHall, minnsHall, tamBild, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
 import { DJUR_HALL, hasIcon, iconCanvas, hangBild, iRutan, kartbild, PAL, PIX } from '../../ikoner';
 import { setByn, ui } from '../../ui/lage';
 import { LAG, hjalpKlick, lagstBehov, lagstTecken } from '../../ui/hjalp';
@@ -12020,7 +12020,7 @@ SCENARIER.smabett = {
 };
 
 SCENARIER.djurhall = {
-  text: 'Steg 16.3.439: varje djur på kartan, vilt och tamt i alla utseenden, har huvudet åt det håll det går, åt höger och åt vänster. Provet letar upp huvudet i bilden som ritas och litar inte på hållet bilden säger att den är ritad åt',
+  text: 'Steg 16.3.439: varje djur på kartan, vilt och tamt i alla utseenden, har huvudet åt det håll det går, åt höger och åt vänster. Provet letar upp huvudet i bilden som ritas och litar inte på hållet bilden säger att den är ritad åt. Björnen med ungarna, hönan, de vilda djuren och handlarens djur går dessutom bild för bild i sin verkliga fart, vid 60, 120 och 144 bilder i sekunden, och hållet kommer ur samma minne som kartans',
   kor: () => {
     utanWebblasare();
     // var huvudet (ögat eller nosen) sitter i varje ritning, avläst i bilden: punkten i ritningen. Den vars ritning görs om eller är ny
@@ -12067,6 +12067,43 @@ SCENARIER.djurhall = {
       for (const h of ['fram', 'bak'] as const) if (!hasIcon(d.bild(h) ?? '')) fel.add(`${d.namn} utan bild (${h})`);
     }
     const osedda = avlasta.map(([id, x]) => `${id} ${x}`).filter(k => !seddaRitningar.has(k));
+    // djuren i sin verkliga fart, bild för bild genom kartans minne (minnsHall): först åt ena hållet och sedan åt det andra. Huvudet ska
+    // vara åt det håll djuret går högst en sekund efter att det börjat gå eller vänt
+    type P = { x: number; y: number };
+    const BPS = [60, 120, 144], bakat = new Set<string>(), gatt = new Set<string>();
+    const ga = (namn: string, id: number, art: string, bild: (h: (typeof DJUR_HALL)[number]) => string | undefined, turer: ((sek: number) => P)[]) => {
+      for (const bps of BPS) {
+        const minne: Parameters<typeof minnsHall>[0] = new Map();
+        for (const plats of turer) {
+          const at = plats(4).x > plats(0).x ? 'höger' : 'vänster', granskas = new Set<(typeof DJUR_HALL)[number]>();
+          for (let i = 0; i <= 4 * bps; i++) { const q = plats(i / bps), h = minnsHall(minne, id, q.x, q.y); if (i >= bps) granskas.add(h); }
+          for (const h of granskas) { const r = huvudet(art, PIX[bild(h) ?? ''] ?? ['']); if (r.hall !== at) bakat.add(`${namn} åt ${at} vid ${bps} bilder i sekunden, huvudet: ${r.hall}`); }
+          gatt.add(`${namn} ${at}`);
+        }
+      }
+    };
+    // björnen och ungen, ur simuleringen: två tillfällen när de går mest österut och två när de går mest västerut
+    const bs = SIM.createState(1, START), bjornTur = new Map<string, ((sek: number) => P)[]>(), bjornId = new Map<string, number>();
+    for (let t = bs.now; t < bs.now + 60 * SIM.DAY && [...bjornTur.values()].filter(l => l.length >= 4).length < 4; t += 5 * SIM.MIN) {
+      const a = SIM.bjornarOf(bs, t), b = SIM.bjornarOf(bs, t + 4 * SIM.SEC);
+      for (const d of a) {
+        const e = b.find(q => q.id === d.id); if (!e) continue;
+        const dx = e.x - d.x, dy = e.y - d.y, k = `${d.art} ${dx > 0 ? 'höger' : 'vänster'}`, l = bjornTur.get(k) ?? [];
+        if (Math.hypot(dx, dy) < 4 * SIM.SEC / HOUR * SIM.BJORN.fart * 0.8 || Math.abs(dx) < Math.abs(dy) || l.length >= 4) continue;
+        l.push(sek => SIM.bjornarOf(bs, t + sek * SIM.SEC).find(q => q.id === d.id)!); bjornTur.set(k, l); bjornId.set(d.art, d.id);
+      }
+    }
+    for (const art of ['bjorn', 'bjornunge'] as const) { const id = bjornId.get(art) ?? 0, o = bjornTur.get(`${art} höger`) ?? [], v = bjornTur.get(`${art} vänster`) ?? []; ga(art, id, art, h => VILDBILD[art]({ art, id }, h, false), v.flatMap((f, i) => o[i] ? [f, o[i]!] : [f])); }
+    // djuren som bilden själv flyttar: hönan (skyggt) och de vilda på väg tillbaka, med samma steg (gaMot) och farter som kartan
+    const motTur = (fart: number) => [-1, 1].map(at => (sek: number) => gaMot({ x: 40, y: 40 }, { x: 40 + at * 20, y: 43 }, fart, sek));
+    for (const art of Object.keys(SIM.TAMDJUR) as SIM.TamArtId[]) if ((SIM.TAMDJUR[art] as { skygg?: number }).skygg) for (const f of [SKYGG.gar, SKYGG.flyr]) ga(art, 7, art, tamBild({ id: 7, art, born: ui.nu - 50 * SIM.DAY }), motTur(f));
+    for (const art of Object.keys(VILDBILD) as SIM.Djur['art'][]) for (const f of [VILDFART.gar, VILDFART.flyr]) ga(art, 7, art, h => VILDBILD[art]({ art, id: 7, u: 1 }, h, false), motTur(f));
+    // handlarens packdjur, varje dragdjur handlaren kan ha, ur simuleringen (handlarDjur) på väg till byn och hem
+    for (const art of Object.keys(SIM.TAMDJUR) as SIM.TamArtId[]) if (SIM.tamArt(art).styrka) {
+      const tur = (at: number) => { const h = { id: -1, djur: art, fas: at < 0 ? 'kommer' : 'gar', fran: { x: 40, y: 40, t: bs.now }, mx: 40 + at * 20, my: 42, varor: [], utr: 'ryggsack' } as unknown as SIM.Handlare; h.framme = bs.now + Math.hypot(20, 2) / SIM.handlarFart(h) * SIM.SEC; return (sek: number) => SIM.handlarDjur(bs, h, bs.now + sek * SIM.SEC)!; };
+      ga(`handlarens ${art}`, 8, SIM.TAMDJUR[art].ikon, h => VILDBILD[SIM.TAMDJUR[art].ikon as SIM.Djur['art']]({ art: SIM.TAMDJUR[art].ikon as SIM.Djur['art'], id: 8 }, h, false), [tur(-1), tur(1)]);
+    }
+    const mastGa = ['bjorn', 'bjornunge', 'hona', ...Object.keys(VILDBILD)].flatMap(n => [`${n} höger`, `${n} vänster`]).filter(k => !gatt.has(k)), handlarens = [...gatt].filter(k => k.startsWith('handlarens'));
     // provet ser ett djur som går baklänges: fåret som säger fel håll
     const far = KARTBILDER.tam_far_1!, bak = djuretsHall(far.vand === 'vast' ? 'ost' : 'vast', far);
     const vaxter = readFileSync(new URL('../../ui/vaxter.ts', import.meta.url), 'utf8'), rita = vaxter.slice(vaxter.indexOf('function ritaDjur'), vaxter.indexOf('const lador'));
@@ -12075,7 +12112,9 @@ SCENARIER.djurhall = {
       [`varje djur har huvudet åt det håll det går, åt höger och vänster: ${arter.join(', ')}${fel.size ? ` (fel: ${[...fel].slice(0, 12).join('; ')})` : ''}`, !fel.size],
       [`alla ritningar har setts gå (${seddaRitningar.size})${osedda.length ? `, inte: ${osedda.join(', ')}` : ''}`, !osedda.length],
       [`ett får som säger fel håll går baklänges, och provet ser det (österut är huvudet åt ${huvudet('far', bak.sida.rader).hall})`, huvudet('far', bak.sida.rader).hall === 'vänster' && huvudet('far', bak.vast.rader).hall === 'höger'],
-      ['kartan väljer hållet och bilden med samma funktioner som provet (gangHall, tamBild)', rita.includes('gangHall(dx, dy, e?.h)') && vaxter.includes('undefined, tamBild(d))')],
+      [`björnen och ungen ur simuleringen, hönan, de vilda djuren och handlarens djur har gått åt höger och vänster i sin verkliga fart (${gatt.size} turer)${mastGa.length ? `, inte: ${mastGa.join(', ')}` : ''}`, !mastGa.length && handlarens.length >= 2],
+      [`de har huvudet åt det håll de går vid ${BPS.join(', ')} bilder i sekunden, högst en sekund efter att de börjat gå eller vänt${bakat.size ? ` (fel: ${[...bakat].slice(0, 12).join('; ')})` : ''}`, !bakat.size],
+      ['kartan väljer hållet, stegen och bilden med samma funktioner som provet (minnsHall, gaMot, tamBild)', rita.includes('minnsHall(hallar, id, x, y)') && !vaxter.includes('hallar.set') && vaxter.split('gaMot(e, ').length === 3 && vaxter.includes('undefined, tamBild(d))')],
     ];
   },
 };

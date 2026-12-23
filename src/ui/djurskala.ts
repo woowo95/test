@@ -22,10 +22,28 @@ export function tamBild(d: { id: number; art: string; born: number }): (h: DjurH
   const ung = a === 'hund' && (ui.nu - d.born) / DAY < TAMDJUR.hund.vuxen, art = ung ? 'valp' : a, n = [4, 3, 2].find(k => hasIcon(`kb_tam_${art}_${k}_sida`)) ?? 3, v = 1 + Math.abs(d.id) % n; // kon har fyra utseenden (steg 12.6.1), hönan två (steg 16.3.60)
   return h => { const k = `kb_tam_${art}_${v}_${h}`; return hasIcon(k) ? k : undefined; };
 }
-// hållet ett djur går åt, efter hur långt det gått sedan det ritades senast (steg 5.1.11): mest i sidled syns det från sidan. Ett djur
-// som står still behåller sitt håll, och ett nytt syns från sidan
+// hållet ett djur går åt, efter hur långt det gått sedan hållet bestämdes senast (steg 5.1.11): mest i sidled syns det från sidan.
+// Ett djur som inte kommit längre än HALL_GRANS (rutor) behåller sitt håll
+const HALL_GRANS = 0.002;
 export const gangHall = (dx: number, dy: number, forr: DjurHall = 'sida'): DjurHall =>
-  Math.hypot(dx, dy) <= 0.01 ? forr : Math.abs(dx) >= Math.abs(dy) * 0.8 ? (dx > 0 ? 'sida' : 'vast') : dy > 0 ? 'fram' : 'bak';
+  Math.hypot(dx, dy) <= HALL_GRANS ? forr : Math.abs(dx) >= Math.abs(dy) * 0.8 ? (dx > 0 ? 'sida' : 'vast') : dy > 0 ? 'fram' : 'bak';
+// kartans minne av djurens håll (steg 16.3.439): hållet, och platsen där det bestämdes. Platsen byts först när djuret kommit längre
+// än gränsen, så att de små stegen samlas: björnen går en bråkdel av en punkt per bild. Ett nytt djur syns från sidan
+export type HallMinne = Map<number, { x: number; y: number; h: DjurHall }>;
+export function minnsHall(minne: HallMinne, id: number, x: number, y: number): DjurHall {
+  const e = minne.get(id);
+  if (e && Math.hypot(x - e.x, y - e.y) <= HALL_GRANS) return e.h;
+  const h = e ? gangHall(x - e.x, y - e.y, e.h) : 'sida';
+  minne.set(id, { x, y, h });
+  return h;
+}
+// farten djuren går med i bilden när simuleringen har flyttat dem en bit (rutor i sekunden): det vilda djuret (gar) och när det flyr,
+// och det skygga tamdjuret (hönan, steg 16.3.60). gaMot: var djuret är efter dt sekunder på väg från e mot m
+export const VILDFART = { gar: 1.5, flyr: 5 }, SKYGG = { gar: 0.8, flyr: 4 };
+export function gaMot(e: { x: number; y: number }, m: { x: number; y: number }, fart: number, dt: number) {
+  const dd = Math.hypot(m.x - e.x, m.y - e.y), st = Math.min(dd, fart * dt);
+  return dd > 0.001 ? { x: e.x + (m.x - e.x) / dd * st, y: e.y + (m.y - e.y) / dd * st } : { x: m.x, y: m.y };
+}
 // porträttet på kortet (steg 9.2.51): bilden på kartan, helt och i sina egna proportioner, i hela gånger och högst 64 punkter
 export function portrattAv(k: string) {
   const c = iconCanvas(k), sk = Math.max(1, Math.min(4, Math.floor(64 / Math.max(c.width, c.height))));
