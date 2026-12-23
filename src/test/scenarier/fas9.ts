@@ -717,7 +717,24 @@ SCENARIER.forlossning = {
       return [k, mm.foder?.f === k ? korTills(c, () => !mm.foder, 3600) / 60 : Infinity];
     }));
     const slag = SIM.KLOCKA.slag / 60 + 1e-9;
+    // samma mor föder i samma by med full vård, med var sin dragning (steg 16.3.251): hur många barn lever, och får något av dem texten om ett dött barn
+    const DRAG = 200, medFullVard = (f: string) => {
+      let levande = 0, felText = 0, vard = 1;
+      for (let i = 0; i < DRAG; i++) {
+        const c = createState(1, START), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!;
+        for (let j = 0; j < i; j++) SIM.rnd(c, 'halsa', mm);
+        mm.pregnantSince = c.now - 400 * SIM.DAY; mm.pregnantBy = mm.partner; gg.skill.lakekonst = 20;
+        mm.foder = { f, till: c.now, hjalp: gg.id }; vard = Math.min(vard, vardKvalitet(c, gg, mm));
+        const innan = new Set(c.people.map(r => r.id)); birth(c, mm);
+        const barn = c.people.filter(r => !innan.has(r.id));
+        if (barn.length) { levande++; if (c.log.some(l => l.ids.includes(barn[0].id) && l.text.includes(FORLOPP.dodfott.text))) felText++; }
+      }
+      return { levande, felText, vard };
+    };
+    const dod = medFullVard('dodfott'), lagFel = medFullVard('fel');
     return [
+      [`med full vård (${dod.vard.toFixed(2)}) föds barnet i förloppet dödfött aldrig levande (${dod.levande} av ${DRAG}), och inget levande barn får texten om ett dött barn (${dod.felText + lagFel.felText})`, dod.vard === 1 && dod.levande === 0 && dod.felText + lagFel.felText === 0],
+      [`samma vård räddar fortfarande de flesta barn som ligger fel (${lagFel.levande} av ${DRAG})`, lagFel.levande > DRAG * (1 - FORLOPP.fel.barn)],
       [`förloppen är rader med sannolikheter som blir 1 (${FORLOPP_LIST.join(', ')})`, Math.abs(summa - 1) < 1e-9],
       [`modern lägger sig och föder (${foder ? 'ja' : 'nej'}), och ingen tvingas dit (${tvingad ? 'nej' : 'ja'})`, foder && !tvingad],
       [`den som är nära väljer att hjälpa (${val?.why ?? 'inget val'}) och stannar tills barnet kommit (${hjalper ? 'ja' : 'nej'})`, val?.ref === m.id && hjalper],
