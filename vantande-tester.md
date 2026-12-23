@@ -104,3 +104,7 @@ Kvar från 16.1:
 ## Steg 16.3.79 Det stora porträttet i personens ruta är 128 punkter i mobilen (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
+
+## Steg 16.3.448 Projekten och husen vägs mot de andra raderna på Förbättra (ändrar byarna)
+
+- Kör i testrundan efter steget: `npm run likhet` och hela byns utveckling igen (`npm run koll` och `npm run balans -- 24 35`, 24 byar i 35 dygn, 35 år i spelet, fem veckor i verkligheten). Se efter att stationerna och redskapen fortfarande görs, att husen byggs ut och om, och att ingen gräns i Gränserna för balansen bryts. Spelet ska inte vara oförändrat, så `npm run samma` ger skillnader.

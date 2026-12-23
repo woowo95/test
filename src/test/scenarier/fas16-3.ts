@@ -12904,3 +12904,64 @@ SCENARIER.djurvaror = {
     ];
   },
 };
+
+// steg 16.3.448: projekten och husen vägs mot de andra raderna på Förbättra
+SCENARIER.projektvag = {
+  lang: true,
+  text: 'Steg 16.3.448: projekten vägs mot det andra på Förbättra (Förbättra är aldrig tom, i fliken Människan). Raderna projekt och forbHus har poäng som de andra raderna, och projektets poäng är dess värde. Med ett litet projekt (värt under 0,05) och ett slitet redskap görs underhållet först i de flesta av 40 val, och projektet görs sedan när inget annat är värt mer. Ett projekt värt över 2 går alltid först. En by med en planerad ombyggnad bygger den fortfarande inom tre dygn (tre år i spelet)',
+  kor: () => {
+    const LITET = 0.048, STORT = 2.2, PR = SIM.PROJEKT, K = 'flatarbank', spara = SIM.PROJEKT_LIST.map(k => ({ k, brist: PR[k]!.brist, egen: PR[k]!.egen, vikt: PR[k]!.vikt }));
+    // en mätt by där bara slöjdbänken är ett projekt, värt varde för p, och där en av byns yxor är sliten. Allt annat är fyllt
+    const by = (varde: number) => {
+      const s = SIM.createState(1, START); klockan(s, 10); medHus(s); tandEld(s); byggare(s, 16); utanStartKlader(s); s.delning = { andel: 1 };
+      const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 8, h: 8 }]; SIM.touch(s); setFood(s, 400);
+      for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
+      for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f));
+      for (const k of ['torrgras', 'grenar'] as const) SIM.setAmount(s, k, Math.ceil(SIM.materialTak(s, k) * 1.5));
+      for (let n = 10; n < 2000 && SIM.woodDays(s) < SIM.lyxtak(s, 'ved') * 1.5; n += 10) SIM.setAmount(s, 'ved', n);
+      const p = vuxna(s)[0]!; p.tek = Object.fromEntries(SIM.TEKNIK.map(t => [t.id, 1])); // hen kan allt, så att inget arbete väger för en ny teknik
+      p.pot.flit = 10; SIM.setAmount(s, 'virke', 6);
+      const vill = SIM.villAv(s, 'yxa'); for (let i = 0; i < vill; i++) SIM.addTool(s, 'yxa', p);
+      const yxa = SIM.tingOf(s).filter(t => t.k === 'yxa').at(-1)!; yxa.c = SIM.REDSKAP.slitet / 2;
+      s.arbBehov = undefined; PR[K]!.vikt = 1;
+      const ett = SIM.bastaProjekt(s, p, SIM.dangers(s));
+      PR[K]!.vikt = ett ? varde / ett.varde : 0;
+      return { s, p, yxa, k: ett?.k, varde: SIM.bastaProjekt(s, p, SIM.dangers(s))?.varde ?? 0 };
+    };
+    type By = ReturnType<typeof by>;
+    const harBank = (s: SIM.State) => SIM.stationerOf(s).some(t => t.k === K && SIM.isKlar(t));
+    const pigg = (q: SIM.Person) => Object.assign(q, { rest: 1, somn: 1, toa: 1, torst: 1, hunger: 1, social: 1, warm: 1, health: 1 });
+    const slag = (t: SIM.Task | undefined) => t?.why?.includes('Ett av byns redskap är slitet') ? 'underhåll' : t?.why?.startsWith(`Byn saknar ${PR[K]!.namn.toLowerCase()}`) ? 'projekt' : 'annat';
+    const valj = ({ s, p }: By) => {
+      const n: Record<string, number> = { underhåll: 0, projekt: 0, annat: 0 }, vad: Record<string, number> = {};
+      for (let i = 0; i < 40; i++) { p.task = undefined; pigg(p); s.arbBehov = undefined; SIM.chooseTask(s, p); const x = slag(p.task as SIM.Task | undefined); n[x]!++; if (x === 'annat') { const a = (p.task as SIM.Task | undefined)?.act ?? 'inget'; vad[a] = (vad[a] ?? 0) + 1; } }
+      p.task = undefined; return { ...n, vad } as { underhåll: number; projekt: number; annat: number; vad: Record<string, number> };
+    };
+    let litet: By, lv: ReturnType<typeof valj>, stort: By, sv: ReturnType<typeof valj>, foljd: string[] = [], bank = false, nya = 0;
+    try {
+      for (const k of SIM.PROJEKT_LIST) { PR[k]!.brist = q => k === K && !harBank(q) ? 1 : 0; PR[k]!.egen = undefined; }
+      litet = by(LITET); lv = valj(litet);
+      // hen väljer om och om igen; väljer hen underhållet eller projektet görs det klart, medan de andra sover. Yxan görs, och sedan bänken
+      const { s, p } = litet, yxor = SIM.tingOf(s).filter(t => t.k === 'yxa').length;
+      for (let i = 0; i < 200 && !harBank(s); i++) {
+        klockan(s, 10); p.task = undefined; pigg(p); s.delning = { andel: 1 }; s.arbBehov = undefined; s.handelsMal = undefined; SIM.chooseTask(s, p); // varorna till handlaren är gjorda
+        const t = p.task as SIM.Task | undefined, x = slag(t); if (x === 'annat') continue;
+        if (foljd.at(-1) !== x) foljd.push(x);
+        kor(s, 2, () => { if (p.task !== t) return; for (const q of living(s)) { pigg(q); if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, dark: false, why: '' } as SIM.Task; } });
+      }
+      bank = harBank(s); nya = SIM.tingOf(s).filter(t => t.k === 'yxa').length - yxor;
+      stort = by(STORT); sv = valj(stort);
+    } finally { for (const x of spara) { PR[x.k]!.brist = x.brist; PR[x.k]!.egen = x.egen; PR[x.k]!.vikt = x.vikt; } }
+    // ombyggnaden: byggplanen föreslår en förbättring i en sparad by, och byn lever tills den är byggd
+    const s = testBy(10, b => !SIM.bitsOf(b).some(q => q.forb) && !!SIM.planForbattra(b) && SIM.bitsOf(b).some(q => q.forb && q.b < 1));
+    const bitar = SIM.bitsOf(s).filter(b => b.forb).map(b => b.id), kvar = () => SIM.bitsOf(s).filter(b => bitar.includes(b.id) && b.forb).length, tim = kvar() ? korTills(s, () => kvar() === 0, 3 * 24 * 3600) / 3600 : 0;
+    const rad = (id: string) => SIM.ARBETEN.find(r => r.id === id);
+    return [
+      ['projekten och husen är rader med poäng på Förbättra', ['projekt', 'forbHus'].every(id => rad(id)?.niva === 8 && !!rad(id)?.poang)],
+      [`med ett litet projekt (${litet!.k}, värt ${litet!.varde.toFixed(3)}) och en sliten yxa görs underhållet först i de flesta av 40 val (${JSON.stringify(lv!)})`, litet!.k === K && litet!.varde > 0 && litet!.varde < 0.05 && lv!.underhåll > 20],
+      [`hen gör först yxan och sedan slöjdbänken (${foljd.join(', ')}; ${nya} ny yxa, slöjdbänken ${bank ? 'klar' : 'inte klar'})`, foljd[0] === 'underhåll' && foljd.at(-1) === 'projekt' && nya >= 1 && bank],
+      [`ett projekt värt ${stort!.varde.toFixed(2)} går alltid först; de andra gångerna arbetar hen inte (${JSON.stringify(sv!)})`, stort!.varde > 2 && sv!.projekt > 20 && sv!.underhåll === 0 && Object.keys(sv!.vad).every(a => !SIM.ACTS[a as SIM.Act]?.arbete)],
+      [`den planerade ombyggnaden (${bitar.length} bitar) är byggd efter ${tim.toFixed(0)} timmar (${kvar()} kvar)`, bitar.length > 0 && kvar() === 0],
+    ];
+  },
+};
