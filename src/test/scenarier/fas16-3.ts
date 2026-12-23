@@ -7219,12 +7219,14 @@ SCENARIER.agarvaror = {
     const by = (verk: string[], andel = 0) => {
       const { s, p, f, vux } = foretagBy(verk, 0);
       { const ai = SIM.ageIndex(s); s.kal = { ...s.kal!, a0: (s.kal!.a0 + 1 - ai + 4) % 4 }; } // på sommaren, när örterna växer
-      klockan(s, 9); setFood(s, 5000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500);
+      klockan(s, 9); setFood(s, 1000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 100); // nog, men inte så mycket att lagret är fullt och det man bär hem blir liggande på marken
       for (const r of SIM.RATTER) SIM.setAmount(s, r.ra, 0); for (let i = 0; i < 8; i++) medVatten(s, 10); // inget rått väntar på grillen, och vattnet är hämtat
       if (!SIM.stationerOf(s).some(t => t.k === 'slojdbank' && SIM.isKlar(t))) medBank(s, 'slojdbank');
-      s.angar = []; s.delning = { andel }; s.anst = []; s.projektSaknar = {}; f.saltVara = {}; p.omt = 0; p.tro = undefined;
+      s.angar = []; s.delning = { andel }; s.anst = []; s.projektSaknar = {}; f.saltVara = {}; p.omt = 0; p.tro = undefined; p.skill.jakt = 40;
       for (const x of living(s)) { x.task = undefined; x.anst = undefined; x.tek = { ...x.tek, yxa: 1, kniv: 1, kruka: 1 }; }
       const fam = SIM.familjOf(s, p.id); for (const g in SIM.GORS) if ((SIM.PROJEKT[g]?.egen?.(s, fam, p) ?? 0) > 0) SIM.newTing(s, SIM.GORS[g]![0]!, 1, p.id);
+      for (const a of s.stackar!) if (SIM.isFood(a.k) && a.ag) delete a.ag[p.id]; // maten är byns och familjens, ägaren har ingen att sälja
+      { const q = fam.find(x => x !== p)!; SIM.laggIn(s, 'grillkott', 200, q.id); SIM.laggIn(s, 'ved', 200, q.id); } // familjen har egen mat och ved: den hos någon annan i familjen räknas inte till ägarens varor
       undan(s); matta(s);
       return { s, p, f, vux, fam };
     };
@@ -7252,16 +7254,16 @@ SCENARIER.agarvaror = {
       const { s, p, f, vux, fam } = by(['affar'], andel); f.saltVara = Object.fromEntries(salda.map(k => [k, 8]));
       { const kvar = new Set([...fam.map(x => x.id), p.id, ...vux.slice(0, 3).map(x => x.id)]); s.people = s.people.filter(x => kvar.has(x.id)); SIM.touch(s); }
       for (const m of [...VAROR, 'vilt', 'radjur']) SIM.setAmount(s, m, 0);
-      for (const k of VAROR) { SIM.laggIn(s, k, har, p.id); SIM.laggIn(s, k, 60 + living(s).length, BYN); } undan(s);
+      for (const k of VAROR) { SIM.laggIn(s, k, har, p.id); SIM.laggIn(s, k, 20, BYN); } undan(s);
       const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = Object.fromEntries(VAROR.map(k => [k, SIM.ownsId(s, p.id, k)])), fler: Record<string, number> = { flinta: 0, rolleka: 0, skinn: 0 }; let turer = 0, forra: SIM.Task | undefined;
       const till = () => { if (p.task !== forra) { forra = p.task; if (forra?.why?.includes('Varorna i affären tar slut')) turer++; } for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
       if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); kor(s, 0.5, till); } });
       return { k: b?.k, varde: b?.varde ?? 0, fler, turer };
     };
-    const varor = VAROR.map(k => ({ k, salt: vara([k]), delar: vara([k], 0, 1) })), varUtan = vara([]), varNog = vara(VAROR, 200);
+    const varor = VAROR.map(k => ({ k, salt: vara([k]), delar: vara([k], 0, 1) })), varUtan = vara([]), varNog = vara(VAROR, 40);
     // maten och veden som säljs: raderna egenMat och egenVed, när familjen själv har nog
-    const forsorj = (k: string, ord: string, salt: number, har: number) => { const { s, p, f } = by(['affar']); SIM.laggIn(s, 'grillkott', 400, p.id); SIM.setAmount(s, k, 0); if (k === 'ved') SIM.laggIn(s, 'ved', 2000, BYN); SIM.laggIn(s, k, har, p.id); f.saltVara = salt ? { [k]: salt } : {}; undan(s); return valj(s, p, t => !!t.why?.includes(ord), 40)?.why; };
-    const mat = [[8, 0], [0, 0], [8, 3000]].map(([a, b]) => forsorj('bar', 'mat att sälja', a!, b!)), ved = [[40, 0], [0, 0], [40, 3000]].map(([a, b]) => forsorj('ved', 'ved att sälja', a!, b!));
+    const forsorj = (k: string, ord: string, salt: number, har: number) => { const { s, p, f } = by(['affar']); f.saltVara = salt ? { [k]: salt } : {}; undan(s); SIM.laggIn(s, k, har, p.id); return valj(s, p, t => !!t.why?.includes(ord), 40)?.why; };
+    const mat = [[8, 0], [0, 0], [8, 100]].map(([a, b]) => forsorj('bar', 'mat att sälja', a!, b!)), ved = [[40, 0], [0, 0], [40, 300]].map(([a, b]) => forsorj('ved', 'ved att sälja', a!, b!));
     // serveringen: byn har fler rätter än den äter. Ägaren (eller någon annan) lagar av ägarens råvaror
     const servering = (o: { verk?: string; har?: number; annan?: true; ravaror?: number }) => {
       const { s, p, f, vux } = by([o.verk ?? 'servering']), q = o.annan ? vux.find(x => !SIM.familjOf(s, p.id).includes(x))! : p, ratt = SIM.RATT_SAKER.find(k => SIM.VERKSAMHETER.servering!.slag!(k))!, R = { kott: 60, rotter: 60, rolleka: 10 };
@@ -7280,7 +7282,7 @@ SCENARIER.agarvaror = {
       s.ting = s.ting!.filter(t => !(t.agare === p.id && t.k.startsWith('lerkruka')));
       if (!SIM.karen(s).length) medBank(s, 'bryggkar'); for (const k of SIM.karen(s)) { k.sats = undefined; k.bran = undefined; }
       for (const k of Object.keys(SIM.BRYGD.ol.av)) SIM.laggIn(s, k, 40, p.id);
-      q.tek = { ...q.tek, ol: 1, bryggkar: 1 }; medVatten(s, 10); medVatten(s, 10);
+      q.tek = { ol: 1, bryggkar: 1 }; /* hen kan bryggningen och inte så mycket annat, så att inget annat projekt väntar */ medVatten(s, 10); medVatten(s, 10);
       for (let i = 0; i < 2; i++) SIM.newTing(s, 'lerkruka_stor', 1, p.id);
       // byns öl och de andra dryckerna: i byns kärl, eller hos ägaren
       for (const v of SIM.BRYGD_LIST) for (let i = 0; i < 40 && SIM.vatskaAv(s, v) < SIM.villHaAv(s, v as 'lera') + 1; i++) SIM.newTing(s, 'lerkruka', 1, BYN).inne = { v, n: 4, t: s.now };
