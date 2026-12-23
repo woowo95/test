@@ -96,7 +96,7 @@ for (const v of BRYGD_LIST) VATSKEMAL[v] = { per: BRYGD[v].ger, vill: s => kanNa
 VATSKEMAL.sprit = { per: 1, vill: s => kanNagon(s, 'sprit') ? villHaAv(s, 'sprit' as Materialslag) : 0 };
 // tappningarna som väntar på en ledig behållare (steg 16.3.209): satserna som jäst klart och spriten i brännpannan
 KARARBETEN.tappa = s => karen(s).flatMap(kar => [...(kar.bran && kar.bran.kvar <= 0 ? [{ v: 'sprit' as VatskaId, n: kar.bran.n }] : []), ...(kar.sats?.klar ? [{ v: kar.sats.v as VatskaId, n: kar.sats.n }] : [])])
-  .filter(a => !ledigFor(s, a.v)).map(a => ({ k: slagFor(a.v, a.n), n: 1 }));
+  .filter(a => !ledigFor(s, a.v)).map(a => ({ k: slagFor(a.v, a.n), n: 1, v: a.v }));
 const maltHanger = (s: State) => torkarna(s).some(t => (t.tork ?? []).some(q => q.k === MALTKORN));
 export const MALTKORN = 'maltkorn'; // det blötta kornet som hänger på torkställningen
 // kornet blöts och hängs upp (KLAR för malta)

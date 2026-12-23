@@ -11,7 +11,7 @@ import { NORMAL, kvOf, nyKvalitet } from './kvalitet';
 import { amountOf, gain, harTillHands, iBordan, put, timKvar, use } from './lager';
 import { getable, Recept, saknatAv, takeMaterial, takeRecipe, tillHands } from './behov';
 import { addDel } from './egendom';
-import { eldReserv, foretagBrist, villAv, villHaAv } from './forradsmal';
+import { MINNESMAL, eldReserv, foretagBrist, villAv, villHaAv } from './forradsmal';
 import { type Ting, addTool, freeTools, halvOf, ledigaRedskap, ledigtTing, nTools, ownsFree, slitTing, take, tingOf, wearTool } from './agande';
 import { RUS, hornKrok } from './rus';
 import { tanke } from './tankar';
@@ -268,8 +268,9 @@ for (const k of SAK_LIST) if (SAKER[k]!.gors) (GORS[gruppOf(k)] ??= []).push(k);
 for (const ks of Object.values(GORS)) ks.sort((a, b) => plats(a) - plats(b) || (SAKER[b]!.rang ?? 0) - (SAKER[a]!.rang ?? 0)); // järnskölden före träskölden (steg 12.2.8)
 // hur många byn har av gruppen g (hur många den vill ha: villAv i forradsmal.ts, steg 6.2.17)
 export const harAv = (s: State, g: string) => tingOf(s).reduce((a, t) => a + (gruppOf(t.k) === g ? 1 : 0), 0); // alla i gruppen, också järnsakerna som smids (steg 12.2.8)
-// taket för gruppen g (steg 10.2.74): över det byn behöver är ett till värt mindre ju närmare taket
-export const takAv = (s: State, g: string) => Math.ceil(villAv(s, g) * REDSKAP.tak - 1e-9);
+// taket för gruppen g (steg 10.2.74): över det byn behöver är ett till värt mindre ju närmare taket. Det byn minns att den saknade
+// (MINNESMAL i forradsmal.ts) höjer målet men ger inga fler utöver det (steg 16.3.209)
+export const takAv = (s: State, g: string) => { const v = villAv(s, g); return Math.ceil(Math.max(v, (v - (MINNESMAL[g]?.(s) ?? 0)) * REDSKAP.tak) - 1e-9); };
 // ting i gruppen g som kan ersättas av ett bättre (steg 10.2.74): av ett slag som är mindre värt än det bästa någon i byn kan
 // göra, eller av sämre kvalitet än normal
 export function utbytbara(s: State, g: string) {

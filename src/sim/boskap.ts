@@ -191,7 +191,7 @@ KARARBETEN.mjolk = s => {
   if (!isLight(s.now) || ledigFor(s, 'mjolk')) return [];
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), n: Record<string, number> = {};
   for (const d of tamdjurOf(s)) if (vuxna.some(p => kanMjolkas(d, p))) { const k = slagFor('mjolk', tamArt(d.art).mjolk! + (d.mjolkRest ?? 0)); n[k] = (n[k] ?? 0) + 1; }
-  return Object.entries(n).map(([k, m]) => ({ k, n: m }));
+  return Object.entries(n).map(([k, m]) => ({ k, n: m, v: 'mjolk' }));
 };
 // mjölken hälls i den minsta lediga krukan som rymmer allt, annars i den största (steg 10.10.1); det som inte ryms stannar i djuret
 // till nästa mjölkning
