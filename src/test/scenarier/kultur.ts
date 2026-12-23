@@ -4072,7 +4072,6 @@ SCENARIER.fortal = {
     // minns är lika i alla byar, och slumpen också
     const forsonas = (x: By, N = 300) => {
       const { s, a, b } = x, r = SIM.getRel(s, a, b); let n = 0;
-      a.rngs = { samtal: 7919 };
       for (let i = 0; i < N; i++) {
         Object.assign(r, { chem: 0, op: -60, rom: 0, gralT: s.now - 3 * SIM.HOUR });
         for (const p of [a, b]) { p.hunger = p.warm = p.health = p.rest = p.social = 1; p.intryck = undefined; p.thoughts = [{ text: 'Gott humör', v: 0.3, until: s.now + SIM.DAY }]; }
