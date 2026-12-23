@@ -141,6 +141,7 @@ export interface ActDef {
   skamfri?: true; // skammen (straffet skam, styre.ts) byter inte ut den: måltiden och det som skyddar (värmen, skuggan, vakten, försvaret)
   dygn?: true; // avbryts när dag blir natt eller natt blir dag
   stilla?: true; // står still på platsen (ingen småjustering i bilden)
+  tillEld?: true; // uppgiften gäller lägerelden task.ref (den första utan ref): den som gör den är på väg till elden också medan hen hämtar det som ska dit (arendeTill i eld.ts, steg 16.3.489)
   behaller?: 'borda' | 'ting'; // det den som gör handlingen bär behåller hen när den är klar, i stället för att bära hem det (barHem i lager.ts, steg 16.3.137): 'borda' allt hen bär (elden: veden bärs till elden), 'ting' det som följde med i bördan (resan: vagnen följer sällskapet)
   foljer?: { fas: 'go' | 'back'; djur?: true }; // under fasen fas går man till personen task.ref, och målet följer hen om hen flyttat sig (vardMal i halsa.ts, steg 15.1.20 och 16.3.161): bytet och vården på väg dit, vattnet på väg tillbaka; djur: till tamdjuret task.ref (vallaTill i hage.ts, steg 16.3.116). Inte på en sträcka till något annat först (task.site), och inte när vattnet bärs till ett fält eller en vattenho (task.falt, task.ho)
   vapen?: true; // har sitt vapen i handen hela tiden (vakt.ts: taVapen; agande.ts: tidyTools)
@@ -207,8 +208,8 @@ const DEF = {
   larmbud: { vaksam: true, motFara: true, namn: 'Hämtar folk', tecken: '🏃', social: true, skamfri: true, dygn: true, fortsatter: ['varg', 'rop'] as const }, // budbäraren (steg 9.2.117)
   larmhjalp: { vaksam: true, namn: 'Håller sig bakom kämparna', ansikte: 'arg', tecken: '🤲', social: true, skamfri: true, dygn: true, stilla: true, nodFri: true, fortsatter: ['varg', 'rop'] as const }, // steg 9.2.116
   sova: { namn: 'Sover', sover: true, nara: true, slag: 'vila', under: { go: 'går och lägger sig' }, vila: true, stilla: true, plats: 'sang' },
-  elda: { namn: 'Lägger ved på elden', yrke: 'Eldvaktare', slag: 'elda', under: { go: 'hämtar ved', back: 'bär ved till elden' }, ger: 'ved', behaller: 'borda' },
-  tanda: { namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true },
+  elda: { namn: 'Lägger ved på elden', yrke: 'Eldvaktare', slag: 'elda', under: { go: 'hämtar ved', back: 'bär ved till elden' }, ger: 'ved', behaller: 'borda', tillEld: true },
+  tanda: { namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true, tillEld: true },
   flyttaeld: { namn: 'Flyttar elden', yrke: 'Eldvaktare', slag: 'elda', tungt: true }, // steg 2.10.4: släcker elden och bär stenarna till en ny eldplats (eldflytt.ts)
   varma: { namn: 'Värmer sig vid elden', tecken: '♨️', vila: true, lugn: true, social: true, skamfri: true, plats: 'elden' },
   svalka: { namn: 'Svalkar sig', tecken: '🌳', vila: true, lugn: true, social: true, skamfri: true, dygn: true, stilla: true, plats: 'skugga' }, // steg 2.3.13
