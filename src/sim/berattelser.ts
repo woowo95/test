@@ -190,7 +190,7 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   barsark: { namn: [['Bärsärken', 'Bärsärken'], ['den galne', 'den galna'], ['Blodyxan', 'Blodyxan'], ['Ulvhednen', 'Ulvhednen']] }, // steg 15.3.16
   duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga']] }, // steg 15.4.9
   oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga']] },
-  budbrytare: { namn: [['Budbrytaren', 'Budbryterskan'], ['Syndaren', 'Synderskan'], ['den syndige', 'den syndiga'], ['den botfärdige', 'den botfärdiga']] }, // steg 16.3.223
+  budbrytare: { namn: [['Budbrytaren', 'Budbryterskan'], ['Syndaren', 'Synderskan'], ['den syndige', 'den syndiga'], ['den tygellöse', 'den tygellösa']] }, // steg 16.3.223
   olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren'], ['den egenrådige', 'den egenrådiga']] }, // steg 15.4.17
   medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande'], ['Tingets röst', 'Tingets röst']] }, // steg 15.4.15
   utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan'], ['den ohörde', 'den ohörda']] },
