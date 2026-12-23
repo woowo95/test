@@ -6884,12 +6884,13 @@ SCENARIER.egetbyns = {
 };
 
 SCENARIER.larmatt = {
-  text: 'Steg 16.3.483: en by med gott om mat fortsätter lära sig nya saker. Bara arbete som ger ett material med ett tak (raderna i MATERIALMAL) vägs mot hur mycket mer byn vill ha av det när det väljs för teknikens skull; samlandet, jakten och fisket har hela värdet av det man kan lära sig. Två likadana byar, en med mat som räcker precis till bufferten och en med tre gånger så mycket som byn vill ha (lyxtaket). De vuxna kan komma på en teknik i ett arbete som ger mat. Raden tekArbete väger lika mycket i båda byarna, och i den mätta byn går någon ut och jagar, samlar eller fiskar för teknikens skull och kommer närmare den. Fyllningen av maten (fyllaMat) väger däremot mindre i den mätta byn: maten över taket är fortfarande inget skäl i sig',
+  text: 'Steg 16.3.483: en by med gott om mat fortsätter lära sig nya saker. Bara arbete som ger ett material med ett tak (raderna i MATERIALMAL) vägs mot hur mycket mer byn vill ha av det när det väljs för teknikens skull; samlandet, jakten och fisket har hela värdet av det man kan lära sig. Två likadana byar, en med mat som räcker precis till bufferten och en med ungefär tre gånger så mycket som byn vill ha. De vuxna kan komma på en teknik i ett arbete som ger mat. Raden tekArbete väger lika mycket i båda byarna, och i den mätta byn går de vuxna ut och jagar, samlar eller fiskar för teknikens skull, i snitt minst en arbetssträcka var på ett dygn, och kommer närmare den. Fyllningen av maten (fyllaMat) väger däremot mindre i den mätta byn: maten över taket är fortfarande inget skäl i sig',
   kor: () => {
     const by = (ggr: number) => {
       const s = SIM.createState(5, START); klockan(s, 10); tandEld(s); s.delning = { andel: 1 };
       for (const k of ['torrgras', 'ved', 'naver', 'flinta', 'sten', 'grenar', 'rep']) SIM.setAmount(s, k, 60);
-      setFood(s, Math.ceil(ggr * SIM.matPerDygn(s))); s.arbBehov = undefined; SIM.arbetsTimme(s);
+      for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); // torkat kött, som håller: bären ruttnar innan de hinner ätas och räknas då inte (foodDays)
+      SIM.setAmount(s, 'torrkott', Math.ceil(ggr * SIM.matPerDygn(s) / (SIM.MAT.per?.torrkott ?? 1))); s.arbBehov = undefined; SIM.arbetsTimme(s);
       return s;
     };
     const s0 = by(1), folk = vuxna(s0), mal = SIM.buffert(s0, 'mat');
@@ -6897,23 +6898,23 @@ SCENARIER.larmatt = {
     const mat = (a: SIM.Act) => SIM.WORK.includes(a) && SIM.ACTS[a].behov === 'mat', tek = SIM.tekArbete(s0, folk[0], mat)?.t;
     if (!tek) return [['det finns en öppen teknik i ett arbete som ger mat', false]];
     const lar = (s: SIM.State) => { for (const q of vuxna(s)) q.tek = { ...(q.tek ?? {}), [tek.id]: 0.5 }; return s; }; // närmast den tekniken
-    const lagom = lar(by(mal)), matt = lar(by(3 * SIM.lyxtak(s0, 'mat')));
+    const lagom = lar(by(mal)), matt = lar(by(8 * mal));
     const rad = (s: SIM.State, id: string) => { let n = 0; for (let i = 0; i < 40; i++) n += SIM.forbattraKandidater(s, vuxna(s)[0]).find(k => k.id === id)?.sc ?? 0; return n / 40; };
     const tLagom = rad(lagom, 'tekArbete'), tMatt = rad(matt, 'tekArbete'), fLagom = rad(lagom, 'fyllaMat'), fMatt = rad(matt, 'fyllaMat');
-    const dygn = SIM.foodDaysAll(matt), tak = SIM.lyxtak(matt, 'mat'), langst = () => Math.max(...vuxna(matt).map(q => q.tek?.[tek.id] ?? 0)), fram0 = langst();
+    const dygn = SIM.foodDays(matt), vill = SIM.buffert(matt, 'mat'), langst = () => Math.max(...vuxna(matt).map(q => q.tek?.[tek.id] ?? 0)), fram0 = langst();
     // byn lever ett dygn: turerna för teknikens skull i ett arbete som ger mat
     const turer: Record<string, number> = {}, sett = new Set<unknown>();
     let minst = Infinity;
     kor(matt, 24, () => {
-      minst = Math.min(minst, SIM.foodDaysAll(matt) / SIM.lyxtak(matt, 'mat'));
+      minst = Math.min(minst, SIM.foodDays(matt) / SIM.buffert(matt, 'mat'));
       for (const q of vuxna(matt)) { const t = q.task; if (!t || sett.has(t) || !mat(t.act) || !/Kanske kommer/.test(t.why ?? '')) continue; sett.add(t); turer[t.act] = (turer[t.act] ?? 0) + 1; }
     });
     const n = Object.values(turer).reduce((a, b) => a + b, 0);
     return [
-      [`den mätta byn har mat för ${dygn.toFixed(1)} dygn, ${(dygn / tak).toFixed(1)} gånger så mycket som den vill ha (${tak.toFixed(1)}), och över taket hela dygnet (minst ${minst.toFixed(1)} gånger)`, dygn / tak > 2.5 && minst > 1],
+      [`den mätta byn har mat för ${dygn.toFixed(1)} dygn, ${(dygn / vill).toFixed(1)} gånger så mycket som den vill ha (${vill.toFixed(1)}), och minst ${minst.toFixed(1)} gånger hela dygnet, över lyxtaket`, dygn / vill > 2.5 && minst > SIM.lyxtak(matt, 'mat') / vill],
       [`arbetet för ${tek.namn.toLowerCase()} väger lika mycket där (${tMatt.toFixed(3)}) som i en by med mat till bufferten (${tLagom.toFixed(3)})`, tLagom > 0 && tMatt > 0.8 * tLagom],
       [`att fylla på maten väger mindre i den mätta byn (${fMatt.toFixed(3)} mot ${fLagom.toFixed(3)})`, fMatt < 0.5 * fLagom],
-      [`någon går ändå ut och jagar, samlar eller fiskar för teknikens skull (${JSON.stringify(turer)})`, n > 0],
+      [`de ${vuxna(matt).length} vuxna går ändå ut och jagar, samlar eller fiskar för teknikens skull, minst en arbetssträcka var (${JSON.stringify(turer)})`, n >= vuxna(matt).length],
       [`och kommer närmare den (${fram0.toFixed(2)} → ${langst().toFixed(2)})`, langst() > fram0],
     ];
   },
