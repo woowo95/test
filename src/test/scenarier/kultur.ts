@@ -3962,7 +3962,7 @@ SCENARIER.paminnelse = {
 SCENARIER.barnminne = {
   text: 'Steg 16.3.349: det man hört som barn sitter kvar längre. Ett barn och en vuxen med samma minnesförmåga hör samma berättelse om en död, och efter tio dygn (tio år i spelet) minns barnet den säkrare och har den kvar längre, också sedan hen blivit vuxen och hört den igen. Det gäller också berättelser om levande, men inte det en vuxen hört eller det barnet såg själv',
   kor: () => {
-    const { s, v } = medTro(6, 2), [a, x] = v, D = 9001; // en död som inte längre finns i folket
+    const { s, v } = medTro(6, 2), a = v[0], x = v.find(q => q !== a && q.id !== a.partner && !SIM.isKin(a, q))!, D = 9001; // en död som inte längre finns i folket
     const b = (h: string, t: number) => ({ h, t: s.now - t * SIM.HOUR, sett: true }) as SIM.Bevis;
     const minne = (om: number, namn: string): SIM.Intryck => ({ om, namn, k: 'valdsam', v: 1, c: 1, t: s.now, bev: [b('drap', 4)] });
     // a berättar för q om det enda hen minns, tills det blir av; relationen är densamma för alla som lyssnar
@@ -3980,6 +3980,7 @@ SCENARIER.barnminne = {
     const dygn = (n: number) => { for (let i = 0; i < n * 6; i++) { s.now += 4 * SIM.HOUR; lika(); SIM.glomRykten(s, 4); } };
     const barn = ny(8), vuxen = ny(30), sag = ny(8), igen = ny(8);
     alla.push(barn, vuxen, sag, igen); lika();
+    SIM.getRel(s, a, x).op = 0; // man tiger om det dåliga om en vän
     const eb = hor(barn, D, 'Ulv'), ev = hor(vuxen, D, 'Ulv'), ei = hor(igen, D, 'Ulv');
     const es = minne(D, 'Ulv'); es.c = eb.c; sag.intryck = [es]; // såg det själv, lika säker från början
     const lb = hor(barn, x.id, x.name), lv = hor(vuxen, x.id, x.name);
