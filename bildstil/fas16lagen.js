@@ -61,4 +61,30 @@
   mat('rokfisk', 'Rökt fisk', 'torrfisk', 'torkad fisk', 'En hel fisk, guldbrun av röken.', 'torrfisk', 'surfisk');
   mat('mjol', 'Mjöl', 'artfron', 'ärtfröna', 'En liten öppen säck med vitt mjöl överst.', 'korn');
   mat('kalfron', 'Kålfrön', 'artfron', 'ärtfröna', 'Tre små runda, mörkbruna frön.', 'artfron', 'linfron');
+  // nästa omgång (steg 16.3.488), i ordning efter hur ofta saken låg framme i två byar i tre dygn (tre år i spelet) var
+  const saker = (id, namn, lanarNamn, text, ...fler) => kort(id, 'janej', namn, namn + ' har ingen egen bild i spelet utan ser ut som ' + lanarNamn + '. Här är en egen bild i samma storlek som det andra på kartan. Bredvid står en kolonist och något du redan sagt ja till.',
+    [text], ute(...fler.map(f => FILER[f])), ['Idag: ' + lanarNamn, ute(...fler.map(f => FILER[f]))(L.idag[id])], 'f16_sak_' + id);
+  saker('appelplanta', 'Äppelplantan', 'det vuxna äppelträdet', 'Ett litet skott med några blad och en jordklump runt rötterna, färdigt att planteras.', 'jordgubbsplanta');
+  saker('vildsvindel', 'Vildsvinsstycket', 'ett stycke rådjur', 'En bog med mörk, borstig svål, snittytan åt vänster och klöven nertill.', 'radjurdel');
+  saker('kompost', 'Komposten', 'latrinen', 'En låg hög mörk jord med strån och rester av löv.', 'kompost_station');
+  saker('kulting', 'Kultingen', 'den vuxna grisen', 'En liten gris, hälften så lång som den vuxna.', 'tam_gris_1');
+  saker('slaktfar', 'Det slaktade fåret', 'ett fällt rådjur', 'Fåret ligger ner med huvudet mot marken och benen framför sig.', 'tam_far_1', 'radjur');
+  saker('slaktget', 'Den slaktade geten', 'ett fällt rådjur', 'Geten ligger ner med huvudet mot marken och benen framför sig.', 'tam_get_1', 'radjur');
+  saker('slaktko', 'Den slaktade kon', 'en levande ko', 'Kon ligger ner med huvudet mot marken och benen framför sig.', 'tam_ko_1', 'radjur');
+  saker('slaktgris', 'Den slaktade grisen', 'en levande gris', 'Grisen ligger ner med huvudet mot marken och benen framför sig.', 'tam_gris_1', 'radjur');
+  saker('torrgadda', 'Torkad gädda', 'annan torkad fisk', 'En lång torkad fisk med gäddans spetsiga nos.', 'torrfisk', 'surfisk');
+  saker('torrmort', 'Torkad mört', 'annan torkad fisk', 'En liten torkad fisk.', 'torrfisk', 'surfisk');
+  saker('grillgadda', 'Grillad gädda', 'annan grillad fisk', 'En lång grillad fisk med brända ränder.', 'grillfisk');
+  saker('grillmort', 'Grillad mört', 'annan grillad fisk', 'En liten grillad fisk med brända ränder.', 'grillfisk');
+  saker('rokelse', 'Rökelse', 'en korg', 'En liten hög gula klumpar.', 'artfron', 'lerkruka_liten');
+  saker('brannolja', 'Brännolja', 'en korg', 'En liten lerkruka med gul olja synlig i öppningen.', 'lerkruka_liten');
+  saker('ratlin', 'Rått lin', 'en korg', 'En grön knippa stjälkar med frökapslar, bunden på ett ställe.', 'lin');
+  // plaggen i de skinn som i dag visar jackan: samma form som det godkända plagget, i skinnets färger
+  const SKINN = ['farskinn', 'getskinn', 'radjursskinn', 'svinskinn', 'kohud'];
+  const plagg = (id, namn, forlaga) => L[id + '_farskinn'] && kort(id + '_farskinn', 'janej', namn + ' i fem skinn', namn + ' av får, get, rådjur, svin och ko visar i dag jackan. Här har de samma form som du redan sagt ja till, i skinnets färger, från vänster i den ordningen. Längst till höger ligger den du godkänt.',
+    ['Får, get, rådjur, svin och ko.'], () => rad(L[id + '_' + SKINN[0]][0], gras, [...SKINN.slice(1).map(k => L[id + '_' + k][0]), FILER[forlaga]]), undefined, 'f16_plagg_' + id);
+  plagg('byxor', 'Byxorna', 'byxor_lader');
+  plagg('mossa', 'Mössan', 'mossa_kaninskinn');
+  // korten f16_sak_ och f16_plagg_ är dolda tills Björn svarat på maten (f16_mat_): ta bort raden när de ska visas eller kontrolleras
+  VAL.filter(k => /^f16_(sak|plagg)_/.test(k.id)).forEach(k => (window.INBYGGT ||= new Set()).add(k.id));
 })();
