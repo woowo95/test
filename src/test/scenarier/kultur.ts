@@ -3901,6 +3901,63 @@ SCENARIER.minnesdetaljer = {
   },
 };
 
+SCENARIER.paminnelse = {
+  text: 'Steg 16.3.347: påminnelsen om en död höjer säkerheten med en femtedel av det som fattas, mindre om hen nyss påmints, och ett samtal om en död påminner den som redan minns hen: minnet blir säkrare, håller längre och kan få tillbaka en händelse som berättaren bär. Den som inte mindes får bara berättelsen, en levande påminner inget samtal om, och ett kväde räknas en gång',
+  kor: () => {
+    const { s, v, tr } = medTro(6, 2), [a, w, x] = v;
+    const b = (h: string, t: number) => ({ h, t: s.now - t * SIM.HOUR, sett: true }) as SIM.Bevis;
+    const ny = (om: number, vv: number, c: number, bev: SIM.Bevis[]): SIM.Intryck => ({ om, namn: 'Ulv', k: 'valdsam', v: vv, c, t: s.now, bev });
+    const rensa = () => { for (const p of v) { p.intryck = []; p.paminnd = undefined; } };
+    const nara = (y: number, z: number) => Math.abs(y - z) < 1e-9;
+    const D = 9001; // en död som inte längre finns i folket
+    const paminnd = (c: number) => { rensa(); const e = ny(D, 1, c, [b('sla', 4)]); w.intryck = [e]; SIM.paminn(s, w, D); return e; };
+    const halv = paminnd(0.5), hog = paminnd(0.9), full = paminnd(1);
+    // den som står kvar vid en runsten en timme till får bara timmens del av påminnelsen
+    const star = paminnd(0.5); s.now += SIM.HOUR; SIM.paminn(s, w, D);
+    // samtalet: a berättar för w tills det blev av (chansen att skvallra)
+    const samtal = (minne: SIM.Intryck | undefined, berattar: SIM.Intryck) => {
+      rensa(); a.intryck = [berattar]; w.intryck = minne ? [minne] : [];
+      const n0 = s.stat?.rykte_berattat ?? 0;
+      for (let i = 0; i < 500 && (s.stat?.rykte_berattat ?? 0) === n0; i++) SIM.skvaller(s, a, w, SIM.getRel(s, a, w), false);
+      return (s.stat?.rykte_berattat ?? 0) - n0;
+    };
+    const m = ny(D, 0.75, 0.5, [b('sla', 4)]), sagt = samtal(m, ny(D, 0.75, 1, [b('drap', 3)]));
+    const mC = m.c, mBev = m.bev!.map(y => y.h), mAntal = w.intryck!.length;
+    const svag = ny(D, 0.5, 0.5, [b('sla', 4)]); samtal(svag, ny(D, 0.5, 1, [b('drap', 3)]));
+    // den som påmints minns längre än den som ingen pratat med
+    const dygn = (prata: boolean) => {
+      const e = ny(D, 0.75, 0.5, [b('sla', 4)]);
+      if (prata) samtal(e, ny(D, 0.75, 1, [b('drap', 3)])); else { rensa(); w.intryck = [e]; }
+      const nu = s.now; let n = 0;
+      for (; n < 2000 && w.intryck?.includes(e); n++) { s.now += SIM.DAY; SIM.glomRykten(s, 24); }
+      s.now = nu; return n;
+    };
+    const langeMed = dygn(true), langeUtan = dygn(false);
+    // den som inte mindes får berättelsen i andra hand, men ingen påminnelse
+    samtal(undefined, ny(D, 0.75, 1, [b('drap', 3)])); const nyC = w.intryck![0]?.c ?? 0, nyPamind = w.paminnd?.[D] !== undefined, vantat = SIM.troPa(s, w, a) * SIM.RYKTE.led;
+    // om en levande påminner samtalet inte
+    const lev = ny(x.id, 0.75, 0.5, [b('sla', 4)]); samtal(lev, ny(x.id, 0.75, 1, [b('drap', 3)]));
+    // en påhittad händelse som w själv ska ha varit med om kommer inte tillbaka
+    const vet = ny(D, 0.75, 0.5, [b('sla', 4)]); samtal(vet, ny(D, 0.75, 1, [{ ...b('drap', 3), mot: w.id, motNamn: w.name, falsk: true }]));
+    // kvädet påminner en gång
+    rensa(); tr.bud = [...(tr.bud ?? []), { id: 'sorgkvade', t: s.now }]; const skald = v[2]; skald.skill[SIM.FRAM_SKILL] = 20;
+    const hor = ny(D, 1, 0.5, [b('sla', 4)]); w.intryck = [hor]; skald.intryck = [ny(D, 1, 1, [b('drap', 3)])];
+    SIM.sorgkvade(s, tr, D, [skald, w]);
+    return [
+      [`säkerheten 0,5 blir 0,6 och 0,9 blir 0,92 av en påminnelse, och 1 är kvar på 1 (${halv.c.toFixed(3)}, ${hog.c.toFixed(3)}, ${full.c.toFixed(3)})`, nara(halv.c, 0.6) && nara(hog.c, 0.92) && nara(full.c, 1)],
+      [`en timme till vid stenen ger bara lite till (${star.c.toFixed(4)})`, star.c > 0.6 && star.c < 0.61],
+      [`ett samtal om en död gör lyssnarens minne säkrare (0,5 blir ${mC.toFixed(3)}; ${sagt} samtal)`, sagt === 1 && nara(mC, 0.6) && mAntal === 1],
+      [`... och ger tillbaka en händelse som berättaren bär (${mBev.join(', ')})`, mBev.length === 2 && mBev.includes('drap')],
+      [`är minnet för svagt för den kommer den inte tillbaka (${svag.bev!.map(y => y.h).join(', ')})`, nara(svag.c, 0.6) && svag.bev!.length === 1],
+      [`den som påmints i ett samtal minns längre (${langeMed} mot ${langeUtan} dygn)`, langeMed > langeUtan && langeUtan > 0],
+      [`den som inte mindes får bara berättelsen (säkerheten ${nyC.toFixed(3)}, väntat ${vantat.toFixed(3)})`, nyC > 0 && nara(nyC, vantat) && !nyPamind],
+      [`ett samtal om en levande påminner inte (${lev.c.toFixed(3)})`, nara(lev.c, 0.5)],
+      [`en händelse som lyssnaren vet är påhittad kommer inte med (${vet.bev!.map(y => y.h).join(', ')})`, vet.bev!.length === 1],
+      [`kvädet räknas en gång (0,5 blir ${hor.c.toFixed(3)})`, nara(hor.c, 0.6)],
+    ];
+  },
+};
+
 SCENARIER.vinterpals = {
   text: 'Vit vinterpäls (steg 10.7.22): en hare som slaktas under istiden ger ett vitt harskinn i stället för ett vanligt. Det syr kläder som är lite varmare, så kylan väljer det. I snön syns den som har vit rock och mössa mindre för bytet på jakten och för vargarna; på bar mark ingen skillnad',
   kor: () => {

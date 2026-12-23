@@ -61,7 +61,7 @@ export const RYKTE = balans('rykte', {
   yrkeForsprang: 2, // ... och så här mycket mer än den näst bästa är tydligt bäst
   bevMax: 3, // så många händelser sparas som bevis för ett intryck ...
   detalj: 0.4, // minnet av en död (steg 10.6.15): en händelse per så här mycket av intryckets styrka (styrka × säkerhet), minst 1 och högst bevMax; när minnet bleknar faller den minst viktiga först
-  paminnStark: 0.15, // en påminnelse om en död gör minnet så här mycket säkrare, gånger tiden sedan förra påminnelsen delat med paminnDygn (högst 1)
+  paminn: 0.2, // en påminnelse om en död höjer minnets säkerhet med så här stor del av det som fattas upp till full säkerhet, gånger tiden sedan förra påminnelsen delat med paminnDygn (högst 1)
   vMax: 1.5, // ett intryck är som starkast så här
   arv: 0.25, // så stor del av förälderns anseende räknas i barnets, gånger 1 + seden Härkomst och Förtjänst (steg 10.8.5)
   dampMin: 0.1, // så mycket blir som minst kvar av ett val som ett intryck dämpar (steg 10.8.4)
@@ -473,7 +473,9 @@ export function skvaller(s: State, a: Person, b: Person, r: Rel, berattelse: boo
   const val = a.intryck.filter(e => e.om !== b.id && !(INTRYCK[e.k].tecken < 0 && (skyddar(s, a, e.om) || dodTiger(s, a, e.om))));
   if (!val.length) return;
   const e = pickViktat(s, val, val.map(x => styrka(x) * (INTRYCK[x.k].tecken < 0 ? RYKTE.delaNeg : 1) * tystFaktor(s, a, x.om) * kandVikt(s, x.om)), 'rykte', a); // påbudet om tystnad (steg 10.4.10)
+  const mindes = !!intryckOm(b, e.om);
   beratta(s, a, b, e, r);
+  if (mindes) paminn(s, b, e.om, e.bev); // ett samtal om en död påminner den som redan minns hen (steg 16.3.347)
 }
 // a berättar om intrycket e för b: b blir mindre säker, och a överdriver efter vad hen tycker om personen
 // gärningen som a berättar den: överdriften efter vad a tycker om personen, plus slumpen, båda gånger g (formens tal på en scen,
@@ -728,19 +730,20 @@ export function lasIntryck(s: State, q: Person, om: { id: number; namn: string }
   const d = HANDELSER[b.h];
   intryck(s, q, { id: om.id, name: om.namn }, d.i, d.vikt * del, RYKTE.sjalvSaker, { ...b, sett: undefined } as Bevis, src, 1, false, !!d.prestation);
 }
-// Minnets detaljer (steg 10.6.15): påminnelsen gör också minnet säkrare, mer ju längre sedan förra påminnelsen, och lägger tillbaka
-// en händelse som påminnelsen själv bär (bev: runstenens, bokens, gravtextens, kvädets) när minnet är starkt nog att rymma den
+// Minnets detaljer (steg 10.6.15): påminnelsen höjer också säkerheten med en del av det som fattas (RYKTE.paminn), mer ju längre sedan förra påminnelsen,
+// och lägger tillbaka en händelse som påminnelsen själv bär (bev: runstenens, bokens, gravtextens, kvädets, samtalets) när minnet är starkt
+// nog att rymma den. En händelse som p själv ska ha varit med om men vet är påhittad kommer inte tillbaka
 export function paminn(s: State, p: Person, vem: number, bev?: Bevis[]) {
   const q = byId(s, vem);
   if (q && alive(q)) return;
   const forra = p.paminnd?.[vem];
   (p.paminnd ??= {})[vem] = s.now;
-  const stark = RYKTE.paminnStark * Math.min(1, forra === undefined ? 1 : (s.now - forra) / (RYKTE.paminnDygn * DAY));
+  const del = RYKTE.paminn * Math.min(1, forra === undefined ? 1 : (s.now - forra) / (RYKTE.paminnDygn * DAY));
   for (const e of p.intryck ?? []) {
     if (e.om !== vem) continue;
-    e.c = Math.min(1, e.c + stark);
+    e.c += (1 - e.c) * del;
     for (const b of bev ?? []) {
-      if (HANDELSER[b.h].i !== e.k || e.bev?.some(x => x.h === b.h && x.t === b.t) || (e.bev?.length ?? 0) >= detaljer(e)) continue;
+      if (HANDELSER[b.h].i !== e.k || (b.falsk && b.mot === p.id) || e.bev?.some(x => x.h === b.h && x.t === b.t) || (e.bev?.length ?? 0) >= detaljer(e)) continue;
       (e.bev ??= []).push({ ...b, sett: undefined } as Bevis);
       count(s, 'detaljTillbaka');
     }
