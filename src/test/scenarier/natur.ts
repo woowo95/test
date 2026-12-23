@@ -2097,7 +2097,7 @@ SCENARIER.jaktkast = {
     type Lage = 'fritt' | 'trad' | 'folk' | 'hast';
     // samma försök ur samma läge: marken mellan jägaren och haren är öppen, eller så står ett träd eller en människa mitt emellan när hen siktar
     const prova = (lage: Lage, n: number, o: { verktyg?: string; styrka?: number; ga?: boolean } = {}) => {
-      const ut = { n: 0, fallda: 0, skadade: 0, skadadFlydde: 0, direkt: 0, iTradet: 0, traffad: 0, vantade: 0, landade: 0, ligger: 0, hamtade: 0, kvar: 0 };
+      const ut = { n: 0, fallda: 0, skadade: 0, skadadFlydde: 0, direkt: 0, iTradet: 0, traffad: 0, vantade: 0, landade: 0, ligger: 0, hamtade: 0, kvar: 0, bild: 0, bildTrad: 0, bildFolk: 0, kast: 0 };
       for (let i = 0; i < n; i++) {
         const s = cloneState(s0), p = SIM.byId(s, p0.id)!, q = SIM.byId(s, q0.id)!, d = alla[i % alla.length], v = 'verktyg' in o ? o.verktyg : 'flintspjut';
         s.djurSkramd = undefined; if (o.styrka !== undefined) p.pot = { ...p.pot, styrka: o.styrka };
@@ -2105,16 +2105,26 @@ SCENARIER.jaktkast = {
         const tk = jaktFran(s, p, v, d, { djurDoda: andra });
         Object.assign(p, smygPlats(s, d, 4.5, i));
         let mitt = { x: 0, y: 0 }, langt = false;
-        const f = smygTill(s, p, tk, undefined, undefined, g => {
+        const b0 = { ...SIM.stridBild }, bild: SIM.SlagBild[] = []; Object.assign(SIM.stridBild, { pa: true, slag: bild, djur: [] }); let f: ReturnType<typeof smygTill>;
+        try { f = smygTill(s, p, tk, undefined, undefined, g => {
           const [a, b] = g.st.kampar, tr = SIM.groundOf(s).trees;
           langt = Math.hypot(b.x - a.x, b.y - a.y) >= 3; mitt = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
           for (let k = 0; k <= 40; k++) tr[tileOf(a.x + (b.x - a.x) * k / 40, a.y + (b.y - a.y) * k / 40)] = 0;
           if (lage === 'trad') tr[tileOf(mitt.x, mitt.y)] = 1;
           if (lage === 'folk' || lage === 'hast') { q.x = mitt.x; q.y = mitt.y; }
           if (lage === 'hast') { b.overraskad = undefined; a.vant = SIM.JAKTSYN.siktaSett; } // haren ser hen, och hen kastar genast
-        }, sm => { sm.stopp = 5; sm.nara = undefined; sm.runt = undefined; }); // alla kastar härifrån
+        }, sm => { sm.stopp = 5; sm.nara = undefined; sm.runt = undefined; }); } finally { Object.assign(SIM.stridBild, b0); } // alla kastar härifrån
         if (!f || !langt) continue; // bara kasten, inte sticken
         ut.n++;
+        // bilden får varje kast en gång, dit det kom: till trädet, till den som stod i vägen, till haren eller förbi den
+        const kasten = f.st.logg.filter(r => r.kast && r.sl), iLuften = bild.filter(h => h.kast);
+        ut.kast += kasten.length;
+        kasten.forEach((r, j) => {
+          const h = iLuften[j]; if (!h || h.mx !== r.nx || h.my !== r.ny) return;
+          ut.bild++;
+          if (lage === 'trad' && r.h === 'miss' && tileOf(h.mx, h.my) === tileOf(mitt.x, mitt.y)) ut.bildTrad++;
+          if (r.h === 'vada' && avs({ x: h.mx, y: h.my }, q) < 1) ut.bildFolk++;
+        });
         const sl = f.st.logg.find(r => r.kast), h = SIM.halsaOf(s, f.id), nu = f.fly[f.fly.length - 1];
         if (f.ut === 'fangad') ut.fallda++;
         const traff = f.st.logg.find(r => r.h === 'traff' && r.b === 2), dog = f.st.logg.find(r => r.h === 'dod' && r.a === 2), flydde = f.st.logg.find(r => r.h === 'flykt' && r.a === 2);
@@ -2135,7 +2145,8 @@ SCENARIER.jaktkast = {
       }
       return ut;
     };
-    const N = 90, fritt = prova('fritt', N), trad = prova('trad', N), folk = prova('folk', N), hast = prova('hast', N), svag = prova('fritt', N, { verktyg: undefined, styrka: 1 }), gick = prova('fritt', 60, { ga: true });
+    const N = 90, fritt = prova('fritt', N), trad = prova('trad', N), folk = prova('folk', N), hast = prova('hast', N), svag = prova('fritt', N, { verktyg: undefined, styrka: 1 }), sten = prova('fritt', N, { verktyg: undefined }), gick = prova('fritt', 60, { ga: true });
+    const proven = [fritt, trad, folk, hast, svag, sten], summa = (f: (u: typeof fritt) => number) => proven.reduce((a, u) => a + f(u), 0);
     const antal = (u: { fallda: number; skadade: number }) => u.fallda + u.skadade, andel = (u: { fallda: number; skadade: number; n: number }) => antal(u) / Math.max(1, u.n);
     // en äldre sparfil där ett försök pågick (tk.jf): jägaren är kvar i jakten och börjar om
     const g = cloneState(s0), gp = SIM.byId(g, p0.id)!, d0 = alla[0]; Object.assign(gp, smygPlats(g, d0));
@@ -2147,7 +2158,9 @@ SCENARIER.jaktkast = {
       [`den som står i vägen kan träffas när jägaren kastar i hast efter en hare som sett hen (${hast.traffad} av ${hast.n}), aldrig när ingen står där (${fritt.traffad})`, hast.traffad > 0 && fritt.traffad === 0],
       [`annars väntar jägaren på fri väg (${folk.vantade} av ${folk.n}), och haren kommer undan (${antal(folk)} träffade)`, folk.vantade > folk.n / 2 && andel(folk) < andel(fritt) * 0.75],
       [`den som kastar svagt skadar ibland haren utan att den faller, och den flyr skadad (${svag.skadadFlydde} av ${svag.skadade})`, svag.skadade > 0 && svag.skadadFlydde === svag.skadade],
-      [`haren faller eller flyr i samma ögonblick som den träffas (${fritt.direkt + svag.direkt} av ${antal(fritt) + antal(svag)})`, fritt.direkt + svag.direkt === antal(fritt) + antal(svag)],
+      [`också en vanlig jägares träff snuddar ibland bara haren, som flyr skadad (${sten.skadadFlydde} av ${sten.skadade} med sten och ${fritt.skadadFlydde} av ${fritt.skadade} med spjut), men oftast faller den (${sten.fallda + fritt.fallda})`, sten.skadade > 0 && sten.skadadFlydde === sten.skadade && fritt.skadadFlydde === fritt.skadade && sten.fallda > sten.skadade && fritt.fallda > fritt.skadade],
+      [`bilden får varje kast dit det kom (${summa(u => u.bild)} av ${summa(u => u.kast)}): till trädet som tog det (${trad.bildTrad}) och till den som stod i vägen (${hast.bildFolk})`, summa(u => u.kast) > 0 && summa(u => u.bild) === summa(u => u.kast) && trad.bildTrad > 0 && hast.bildFolk > 0],
+      [`haren faller eller flyr i samma ögonblick som den träffas (${fritt.direkt + svag.direkt + sten.direkt} av ${antal(fritt) + antal(svag) + antal(sten)})`, fritt.direkt + svag.direkt + sten.direkt === antal(fritt) + antal(svag) + antal(sten)],
       [`spjutet ligger där det landade (${fritt.ligger} av ${fritt.landade}), och jägaren går dit och hämtar det (${fritt.hamtade})`, fritt.landade > 0 && fritt.ligger === fritt.landade && fritt.hamtade === fritt.landade],
       [`går hen därifrån ligger det kvar (${gick.kvar} av ${gick.landade})`, gick.landade > 0 && gick.kvar === gick.landade],
       [`ett försök som pågick i en äldre sparfil börjar om (${mt.smyg ? 'smyger' : mt.kast ? 'framme' : 'inget'})`, borta && !!(mt.smyg || mt.kast)],
