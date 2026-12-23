@@ -79,7 +79,7 @@ const bryggbart = (s: State, p: Person, v: BrygdId) => harKarl(s, p, v) ? BRYGD[
 // (at: i arbetet åt ett företag bara ägarens satser och det ägaren har kärl till; brännpannan bränner byns drycker, steg 16.3.239)
 // För den som äger ett företag prövas det också som arbete åt hens egna kunder, av det hen själv äger, som den anställda gör (at): det av
 // de två där störst del fattas (steg 16.3.440)
-type BryggaVal = { act: 'brygga' | 'tappa' | 'malta' | 'branna'; kar: Station; v: BrygdId; at?: number };
+type BryggaVal = { act: 'brygga' | 'tappa' | 'malta' | 'branna'; kar: Station; v: BrygdId; at?: number; finns?: true }; // finns = satsen är redan gjord och ska hällas upp eller brännas
 export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): BryggaVal | undefined {
   const b = valjBrygd(s, p, opt);
   if (arbetarAt(p) !== undefined || !s.foretag?.length) return b;
@@ -88,14 +88,14 @@ export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): Bryg
 }
 // bryggningens poäng följer bristen (steg 15.1.215): 1 − det byn (eller kunderna, at) har av drycken mot det den vill ha, samma brist som
 // valjBrygd sorterar efter. Att tappa eller bränna en sats som redan finns är hela bristen
-export const bryggBrist = (s: State, b: BryggaVal, p?: Person): number => b.act === 'tappa' || b.act === 'branna' ? 1 : b.at !== undefined && p && arbetarAt(p) === undefined ? iEget(p, () => dryckBrist(s, p, b.v)) : dryckBrist(s, p, b.v);
+export const bryggBrist = (s: State, b: BryggaVal, p?: Person): number => b.finns ? 1 : b.at !== undefined && p && arbetarAt(p) === undefined ? iEget(p, () => dryckBrist(s, p, b.v)) : dryckBrist(s, p, b.v);
 function valjBrygd(s: State, p: Person, opt?: { utanVatten?: true }): BryggaVal | undefined {
   const at = arbetarAt(p);
   for (const kar of karen(s)) {
     const sats = kar.sats;
-    if (at !== undefined) { if (sats?.klar && sats.ag === at && karTill(s, sats)) return { act: 'tappa', kar, v: sats.v }; continue; }
-    if (kar.bran && kar.bran.kvar <= 0 && ledigFor(s, 'sprit')) return { act: 'tappa', kar, v: 'sprit' }; // spriten i brännpannan (steg 10.7.26)
-    if (sats?.klar && ledigFor(s, sats.v)) return { act: 'tappa', kar, v: sats.v };
+    if (at !== undefined) { if (sats?.klar && sats.ag === at && karTill(s, sats)) return { act: 'tappa', kar, v: sats.v, finns: true }; continue; }
+    if (kar.bran && kar.bran.kvar <= 0 && ledigFor(s, 'sprit')) return { act: 'tappa', kar, v: 'sprit', finns: true }; // spriten i brännpannan (steg 10.7.26)
+    if (sats?.klar && ledigFor(s, sats.v)) return { act: 'tappa', kar, v: sats.v, finns: true };
   }
   // karet brygger den dryck byn har störst brist på mot sitt förrådsmål (steg 10.7.24): öl och svagdricka delar maltet
   const brist = (v: BrygdId) => { const d = dryckNu(s, p, v); return d.vill > 0 ? 1 - d.har / d.vill : 0; };
@@ -109,8 +109,8 @@ function valjBrygd(s: State, p: Person, opt?: { utanVatten?: true }): BryggaVal 
     }
   }
   // brännpannan (steg 10.7.26): när byn vill ha sprit och har en kruka vin eller en sats öl att bränna
-  if (at === undefined) for (const kar of karen(s)) if (kar.bran && kar.bran.kvar > 0 && !stationBrinner(kar) && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit' }; // pannans eld slocknade innan spriten var klar: den eldas igen
-  if (at === undefined && knows(p, 'sprit') && vatskaAv(s, 'sprit') < villHaAv(s, 'sprit' as Materialslag) && brannAv(s)) for (const kar of karen(s)) if (kar.med?.includes('brannpanna') && !kar.bran && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit' };
+  if (at === undefined) for (const kar of karen(s)) if (kar.bran && kar.bran.kvar > 0 && !stationBrinner(kar) && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit', finns: true }; // pannans eld slocknade innan spriten var klar: den eldas igen
+  if (at === undefined && knows(p, 'sprit') && vatskaAv(s, 'sprit') < villHaAv(s, 'sprit' as Materialslag) && brannAv(s)) for (const kar of karen(s)) if (kar.med?.includes('brannpanna') && !kar.bran && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit', finns: true };
   // maltet (steg 9.6.13): kornet blöts och hängs på en torkställning med plats, när en dryck av malt saknar malt
   const tork = torkarna(s).find(t => TORK.rymd - (t.tork ?? []).reduce((n, q) => n + q.n, 0) >= BRYGG.maltKorn), kar0 = karen(s)[0];
   const maltV = vilka.find(v => BRYGD[v].av.malt && getable(s, p, 'malt') < BRYGD[v].av.malt);
