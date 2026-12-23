@@ -7018,3 +7018,51 @@ SCENARIER.karavankarta = {
     return ut;
   },
 };
+
+SCENARIER.platskartor = {
+  text: 'Steg 16.3.365: det som finns på en liten karta står på platsens rad i LANDMARKEN (karta), och innehållet i hela saker läggs alltid ut utom i gravhögen. Varje sort med en karta får minst en sak eller rest vid mitten när platsen har något kvar, samma plats ser likadan ut vid nästa besök, runstenen och den heliga platsen har sin sten och rastplatsen sin eldstad, fyndplatsen visar det som finns kvar där, och en gömma med tre saker visar tre saker',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const grund = SIM.cloneState(testBy(3)), vl0 = grund.varld!, v = SIM.varldMark(grund)!;
+    const ruin = vl0.platser!.find(p => p.k === 'ruin' && p.by !== undefined && SIM.radNr(vl0, p.by))!;
+    const D = (k: SIM.LandmarkId) => SIM.LANDMARKEN[k] as SIM.LandmarkDef, sorter = SIM.LANDMARK_IDS.filter(k => D(k).karta);
+    // en rad som har något kvar (ruinen) och något stulet (rövarlägret)
+    const by = (s: SIM.State) => { const r = SIM.radNr(s.varld!, ruin.by!)!; r.kvar = { flinta: 4 }; r.kvarT = s.now; r.stulet = { tunika_ylle: 2 }; };
+    // en plats av sorten k på mark den får ligga på, och dess lilla karta
+    const karta = (k: SIM.LandmarkId, nr: number, inne?: Record<string, number>) => {
+      const s = SIM.cloneState(grund); by(s);
+      const mark = v.mark.findIndex((m, i) => i > nr % 100 * 97 && D(k).mark.includes(SIM.MARK_IDS[m]!)), har = ['ruin', 'rovarlager'].includes(k);
+      const p: SIM.VarldPlats = { nr, k, x: mark % v.w, y: Math.floor(mark / v.w), namn: 'Provplatsen', fro: 1000 + nr, fran: s.now, ...(har ? { by: ruin.by } : {}), ...(inne ? { inne: { ...inne } } : {}) };
+      s.varld!.platser!.push(p);
+      const b = SIM.vackPlats(s, nr)!; SIM.useMap(b);
+      const tiles = SIM.getMap(b.seed).tiles, e = SIM.eldPlats(b), mitt = { x: b.W! >> 1, y: b.H! >> 1 };
+      const torr = (q: { x: number; y: number }) => tiles[q.y * b.W! + q.x] !== SIM.T.Vatten && tiles[q.y * b.W! + q.x] !== SIM.T.Sten;
+      SIM.useMap(s);
+      const st = b.stackar ?? [], rester = SIM.resterOf(b), eldstad = b.fire.ring ? [{ x: e.x, y: e.y }] : [], alla = [...st, ...rester, ...eldstad];
+      const bort = Math.min(...alla.map(q => Math.hypot(q.x - mitt.x, q.y - mitt.y)));
+      const summa: Record<string, number> = {}; for (const q of st) summa[q.k] = (summa[q.k] ?? 0) + q.n;
+      return { p, st, rester, eldstad, alla, bort, summa, torrt: alla.every(torr), bild: JSON.stringify([st, rester, b.fire]) };
+    };
+    const lika = (a: Record<string, number>, c: Record<string, number>) => Object.keys({ ...a, ...c }).every(k => (a[k] ?? 0) === (c[k] ?? 0));
+    // varje sort, sex platser var, med något kvar på platsen
+    const nrs = (k: SIM.LandmarkId) => Array.from({ length: 6 }, (_, i) => 90000 + SIM.LANDMARK_IDS.indexOf(k) * 100 + i);
+    for (const k of sorter) {
+      const kartor = nrs(k).map(nr => karta(k, nr, { yxa: 1, ull: 2 })), igen = karta(k, nrs(k)[0]!, { yxa: 1, ull: 2 }), bort = Math.max(...kartor.map(q => q.bort));
+      ut.push([`${D(k).namn} (${D(k).karta}): minst en sak eller rest vid mitten på varje karta (${kartor.map(q => q.alla.length).join(', ')}, närmast högst ${bort.toFixed(1)} rutor bort), på land, och likadant vid nästa besök`,
+        kartor.every(q => q.alla.length > 0 && q.torrt) && bort <= 8 && igen.bild === kartor[0]!.bild]);
+      const fel = kartor.find(q => !lika(q.summa, k === 'gravhog' ? {} : k === 'ruin' ? { flinta: 4 } : k === 'rovarlager' ? { tunika_ylle: 2 } : { yxa: 1, ull: 2 }));
+      ut.push([`${D(k).namn}: ${k === 'gravhog' ? 'gåvorna ligger dolda' : 'innehållet ligger framme'} (${JSON.stringify((fel ?? kartor[0]!).summa)})`, !fel]);
+    }
+    // stenen och eldstaden finns också när platsen är tom, och bara där
+    const tom = (k: SIM.LandmarkId) => karta(k, nrs(k)[0]!, {}), rs = tom('runsten'), he = tom('helig'), ra = tom('rastplats'), go = tom('gomma');
+    ut.push([`runstenen och den heliga platsen har sin sten (${rs.rester.map(q => q.k)}, ${he.rester.map(q => q.k)})`, rs.rester.length === 1 && rs.rester[0]!.k === 'runsten' && he.rester.length === 1 && he.rester[0]!.k === 'helig']);
+    ut.push(['rastplatsen har en eldstad med ring av stenar, och runstenen ingen', ra.eldstad.length === 1 && !rs.eldstad.length]);
+    ut.push([`en tömd gömma är tom (${go.alla.length})`, !go.alla.length]);
+    const tre = karta('gomma', 99801, { yxa: 1, kniv: 1, tunika_ylle: 1 });
+    ut.push([`en gömma med tre saker visar tre saker (${JSON.stringify(tre.summa)})`, tre.st.length === 3 && lika(tre.summa, { yxa: 1, kniv: 1, tunika_ylle: 1 })]);
+    // fyndplatsen som ingen räknat innehållet på än
+    const fy = karta('fyndplats', 99802);
+    ut.push([`fyndplatsen visar det som finns kvar där (${JSON.stringify(fy.summa)} av ${JSON.stringify(fy.p.inne)})`, Object.values(fy.summa).some(n => n > 0) && lika(fy.summa, fy.p.inne ?? {})]);
+    return ut;
+  },
+};

@@ -465,6 +465,8 @@ function runstenBild(x: number, y: number, bild = false) {
 // (steg 13.7.8), så att ingen egen bild behövs
 function restBild(q: { x: number; y: number; k: string }) {
   if (q.k === 'mur') return; // muren ritas som spelets timmervägg med mossa (husbild.ts, steg 13.1.2)
+  if (q.k === 'runsten') return runstenBild(q.x, q.y); // samma bilder som byns runstenar och heliga stenar (steg 16.3.365)
+  if (q.k === 'helig') return stubbIkoner.add(HELIGA_PLATSER.sten.ikon, q.x * TS, q.y * TS, 1);
   const X = q.x * TS, Y = q.y * TS, gr = structG, u = TS / 16;
   if (q.k === 'hog') { // en ruta av gravhögen: torv i en kupol, högst i mitten (steg 11.13.28, platshållare)
     gr.beginFill(0x24201d, 0.3).drawRect(X, Y + 13 * u, TS, 2 * u).endFill();
