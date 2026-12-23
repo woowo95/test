@@ -12,7 +12,7 @@ import { heligtAvstar } from './kultlatt';
 // björnen); `bjornSteg` (steg.ts, efter vargarna) låter den som är vaken, ute och kommer inom `BJORNMOTE.nara` rutor
 // (`naraUngar` med ungar) möta den en gång per år (`s.bjornMott`). Oftast blir hen rädd och drar sig undan; med chansen
 // `anfall` (`anfallUngar` med ungar) anfaller björnen, och då blir det en strid (`bjornStrid`, som vargStrid med björnen
-// som kämpe ur `BJORN_STRID` och vapnet `bjornram`), med skador, dödsorsaken `bjorn`, notisen och krönikan
+// som kämpe ur KAMPAR med ramarna och käftarna), med skador, dödsorsaken `bjorn`, notisen och krönikan
 // `k_bjornAnfall`. Scenariot `bjornmote`
 import { balans } from './balans';
 import { SLAGHINDER, kanNa, nasTid } from './klocka';

@@ -63,7 +63,7 @@ import { kronikaBer, loggBer, personFalt } from './berattelser';
 import { balans } from './balans';
 import { GANG } from './gang';
 import { blodFaktor, GADELAR, HALSA, KROPPSDELAR, Kroppsdel, SKADOR, SkadaTyp, syn } from './halsa';
-import { djurStrid, kampeSort } from './kampar';
+import { djurStrid, kampeSort, naturligtVapen } from './kampar';
 export type { DjurStrid } from './kampar';
 import { KLAD_SLAG, SAKER, sakNamn } from './saker';
 import { kladSkyddStrid, kladTung, type Slag } from './klader';
@@ -106,7 +106,6 @@ export const STRID = balans('strid', {
   // olyckshugget (steg 9.5.22): vid varje träff är risken hugg × skärpan × graden² × (1 − plaggens skydd på delen mot slaget); en arm,
   // ett ben, en hand eller en fot huggs av, och huvudet eller bålen dödar direkt
   hugg: 0.12, huggMin: 0.5, // bara en träff av minst huggMin kan hugga av
-  bjornBett: 3, // björnen biter med käftarna vart så här många slag som träffar, och river med ramarna annars (steg 9.5.13)
   smitta: 0.03, // så mycket de andras mod sjunker när någon ger upp (steg 8.8.8)
   pilSonder: 0.25, // chansen att en skjuten pil går sönder; de andra landar på marken (steg 13.4.5)
   jarnPil: 1.25, // järnpilen skadar så här många gånger mer än flintpilen (steg 13.4.2)
@@ -270,7 +269,8 @@ export const VAPEN = {
   bett: { skarpa: 0.2, namn: 'Tänderna', skada: 0.1, takt: 0.8, rack: 0.7, slag: 'bett', ord: 'biter', tecken: '🦷' },
   vargbett: { skarpa: 0.4, namn: 'Vargens käftar', skada: 0.28, takt: 1.4, rack: 0.9, slag: 'bett', ord: 'biter', tecken: '🐺' }, // vargen biter hårt (steg 3.7.1)
   betar: { skarpa: 0.5, namn: 'Vildsvinets betar', skada: 0.3, takt: 1.3, rack: 0.9, slag: 'stick', ord: 'river upp', tecken: '🦷' }, // vildsvinet (steg 10.10.4)
-  bjornram: { skarpa: 0.5, namn: 'Björnens ramar', skada: 0.4, takt: 1.6, rack: 1.1, slag: 'riv', ord: 'river', tecken: '🐾' }, // björnen river med klorna och slår hårt (steg 6.6.5), och biter ibland med käftarna (STRID.bjornBett, steg 9.5.13)
+  bjornram: { skarpa: 0.5, namn: 'Björnens ramar', skada: 0.4, takt: 1.6, rack: 1.1, slag: 'riv', ord: 'river', tecken: '🐾' }, // björnen river med klorna och slår hårt (steg 6.6.5) ...
+  bjornkaftar: { skarpa: 0.5, namn: 'Björnens käftar', skada: 0.4, takt: 1.6, rack: 1.1, slag: 'bett', ord: 'biter', tecken: '🦷' }, // ... och biter ibland (steg 9.5.13); hur ofta står i KAMPAR (steg 16.3.370)
 } satisfies Record<string, VapenDef>;
 export type Vapen = keyof typeof VAPEN;
 const VAP: Record<string, VapenDef> = VAPEN;
@@ -553,6 +553,7 @@ export function nyStrid(u: Uppstallning, fro: number): Strid {
   if (u.hinder?.length) st.hinder = u.hinder.map(o => ({ ...o }));
   if (u.karta) st.karta = true; // på kartans rutor (steg 10.1.4)
   if (!AVS[u.avsikt].vapen) for (const k of kampar) if (!sortAv(k).naturligt) { k.vapen = 'hand'; k.reserv = undefined; }
+  for (const k of kampar) valjNaturligt(st, k);
   for (const k of kampar) { const n = skottTill(k, k.vapen); if (n !== undefined) k.skott = n; }
   for (const k of kampar) k.vant = slump(st) * VAP[k.vapen].takt; // ingen slår exakt samtidigt (den första öppningen är när man möts)
   for (const k of kampar) if (k.ledare === 'fram' && sortAv(k).leder && !AVS[u.avsikt].lek) st.logg.push({ t: 0, h: 'leder', a: k.id });
@@ -967,8 +968,11 @@ const klar = (st: Strid, k: Kampe, m: Kampe) => k.vant <= 0 && (!k.oppning || op
 const klarKast = (st: Strid, k: Kampe, m: Kampe) => klar(st, k, m) && (!k.kastVant || oppen(st, m));
 export const chansMot = (a: Kampe, b: Kampe, skick: number) => clamp((STRID.traffBas + (skick - b.st.skicklighet) * STRID.traffPer - (b.st.smidighet - 10) * STRID.smidUndan) * kroppTraff(a), STRID.traffMin, STRID.traffMax) * (utsatt(b) ? STRID.utsatt : 1); // den som ligger, böjer sig ner eller vänt ryggen är lätt att träffa
 const duckar = (st: Strid, b: Kampe, f = 1) => !b.ligger && !b.overraskad && !b.bocker && !b.balans && b.bar === undefined && slump(st) < f * STRID.duck * Math.max(0, 1 + STRID.duckSmid * (b.st.smidighet - 10)) * rorlighet(b) * (1 - STRID.ontVarj * ontAv(b)) * (b.klader.some(kladTung) ? 1 - STRID.duckTung : 1);
+// djuret med flera naturliga vapen väljer sitt nästa ur raden i KAMPAR (steg 16.3.370): när striden börjar och efter varje slag, så att det går
+// så nära som just det vapnet räcker. Den som har ett enda vapen drar ingen slump
+function valjNaturligt(st: Strid, k: Kampe) { const d = sortAv(k); if (d.naturligt && Object.keys(d.vapen).length > 1) k.vapen = naturligtVapen(d, slump(st)); }
 // det första slaget, kastet eller knuffen mot den överraskade (steg B.30): hen värjer sig inte, och sedan är hen med
-function slaEtt(st: Strid, a: Kampe, b: Kampe, f: (st: Strid, a: Kampe, b: Kampe) => void = slaEtt0) { const o = st.kampar.filter(k => k.overraskad && k.sida !== a.sida), n = st.logg.length; f(st, a, b); markt(st, o, n); }
+function slaEtt(st: Strid, a: Kampe, b: Kampe, f: (st: Strid, a: Kampe, b: Kampe) => void = slaEtt0) { const o = st.kampar.filter(k => k.overraskad && k.sida !== a.sida), n = st.logg.length; f(st, a, b); valjNaturligt(st, a); markt(st, o, n); }
 // två mot en är farligt (steg 8.7.7): den inringade är lättare att träffa. Missar slaget skrivs det i loggen
 function missar(st: Strid, a: Kampe, b: Kampe) {
   const omringad = st.kampar.filter(o => o.sida === a.sida && o !== a && iStrid(o) && o.mal === b.id).length;
@@ -1012,7 +1016,7 @@ function slaEtt0(st: Strid, a: Kampe, b: Kampe, o: SlagSatt = {}) {
   }
   if (o.vid) return o.vid(st, a, b);
   const ty = tyngd(st, b);
-  traffa(st, a, b, v.skada * ty * (o.lagt ? ANFALLTAL.lagSkada : 1), a.vapen === 'bjornram' && (a.traffar % STRID.bjornBett) === STRID.bjornBett - 1 ? 'bett' : v.slag, undefined, ty, o.lagt ? BENDELAR : undefined); // björnen biter vart tredje slag med käftarna, annars river den (steg 9.5.13)
+  traffa(st, a, b, v.skada * ty * (o.lagt ? ANFALLTAL.lagSkada : 1), v.slag, undefined, ty, o.lagt ? BENDELAR : undefined);
 }
 // ---------- slagen man kan välja (steg 15.5.6, Striden i detalj: Slagen) ----------
 // Varje gång kämpen slår lottas slaget med en enda dragning: varje rad utom det vanliga slaget har sin poäng mot just den
@@ -1551,6 +1555,7 @@ export function stridTillSlut(st: Strid, v?: StridVarld) { if (v) iVarlden(v, ()
 export function laggTill(st: Strid, k: Uppstallning['kampar'][number]) {
   const n = kampeAv(k);
   if (!AVS[st.avsikt].vapen && !sortAv(n).naturligt) { n.vapen = 'hand'; n.reserv = undefined; }
+  valjNaturligt(st, n);
   const sk = skottTill(n, n.vapen); if (sk !== undefined) n.skott = sk; // bara de skott hen har med sig (steg 16.3.366)
   n.vant = slump(st) * VAP[n.vapen].takt;
   st.kampar.push(n); st.logg.push({ t: st.t, h: 'kommer', a: n.id });
