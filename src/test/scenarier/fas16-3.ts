@@ -6960,6 +6960,8 @@ SCENARIER.bjornvard = {
     const utan = by(8); let direkt = 0, vantUtan = false, undanUtan = false;
     const fram = ga(utan, 30, () => { direkt++; if (utan.g.task?.avvaktar) vantUtan = true; if (utan.g.task?.bar !== undefined && utan.g.task.vantplats) undanUtan = true; return utan.q.skador!.some(w => w.f !== undefined); });
     const hemUtan = ga(utan, 60, () => SIM.hemma(utan.s, utan.q) && utan.q.task?.act !== 'buren');
+    // dör den skadade medan björnen står kvar väntar ingen längre på hen
+    const dott = by(8); bjorn(dott); ga(dott, 5, () => dott.g.task?.avvaktar && dott.g.task.phase === 'do'); const vantDott = !!dott.g.task?.avvaktar; dott.q.died = dott.s.now; for (let i = 0; i < 4; i++) SIM.step(dott.s, 5);
     // samma regel för de andra farorna: vännen har fått uppgiften att vårda, och målet blir en plats på avstånd tills faran är borta
     const uppgift = (b: ReturnType<typeof by>) => { const t: SIM.Task = { act: 'varda', phase: 'go', tx: b.q.x, ty: b.q.y, until: b.s.now + SIM.HOUR, carry: 0, ref: b.q.id, why: '' }; b.g.task = t; SIM.vardMal(b.s, b.g, t); return { t, d: langd({ x: t.tx, y: t.ty }, b.fara) }; };
     const andra: [string, (b: ReturnType<typeof by>) => void, (b: ReturnType<typeof by>) => void][] = [
@@ -6981,6 +6983,7 @@ SCENARIER.bjornvard = {
       ...rad('den som sett björnen', sett), ...rad('den som hört larmet', hort),
       [`den som inte vet om björnen går mot den svimmade först (${ovetande.gickForst}) och väntar när hen ser den (${ovetande.vantade > 0})`, ovetande.gickForst && ovetande.vantade > 0],
       [`utan björn går vännen fram direkt (väntade ${vantUtan}, bar undan ${undanUtan}), vårdar på platsen (${fram}) och bär hem hen (${hemUtan})`, fram && !vantUtan && !undanUtan && hemUtan],
+      [`dör den skadade väntar ingen kvar (${vantDott} → ${!!dott.g.task?.avvaktar}, ${dott.g.task?.act})`, vantDott && !dott.g.task?.avvaktar],
       ...rader,
     ];
   },

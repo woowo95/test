@@ -1089,7 +1089,7 @@ function vantPlats(s: State, p: Person, faror: { x: number; y: number }[], q: { 
 function avvakta(s: State, p: Person, q: Person, t: Task) {
   if (!ACTS[t.act].avvaktar) return false;
   const rum = roomAt(s, q.x, q.y), inne = !!rum && roomAt(s, p.x, p.y) === rum;
-  const faror = farligaFor(s, p, t.avvaktar).filter(f => !inne || roomAt(s, f.x, f.y) === rum), vid = faror.filter(f => avstTill([f], q) < STRID.vardNara);
+  const faror = farligaFor(s, p, t.avvaktar).filter(f => !inne || roomAt(s, f.x, f.y) === rum), vid = faror.filter(f => avstTill([f], q) < STRID.vardNara || !!f.mot?.includes(q.id)); // den som ännu slåss eller jagas har faran hos sig, hur långt bort den än är just nu: i striden hjälps bara den som fallit
   if (!vid.length) {
     if (t.avvaktar) { const f = freeNear(s, q.x, q.y); t.avvaktar = undefined; t.tx = f.x; t.ty = f.y; t.why = `Går fram till ${q.name}, faran är borta`; count(s, 'vardFramEfterFara'); }
     return false;
@@ -1103,6 +1103,7 @@ function avvakta(s: State, p: Person, q: Person, t: Task) {
 export function vardMedan(s: State, p: Person, t: Task) {
   const q = t.ref === p.id ? undefined : byId(s, t.ref);
   if (!q) return;
+  if (t.avvaktar && !paKartan(q) && !gastLever(q)) { t.until = s.now; return; } // den hen väntar på att få vårda har dött eller lämnat byn
   const fore = !!t.avvaktar, { tx, ty } = t;
   avvakta(s, p, q, t);
   if (!!t.avvaktar !== fore || t.tx !== tx || t.ty !== ty) { t.phase = 'go'; t.until = s.now + GA_TID; }
