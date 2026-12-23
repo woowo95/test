@@ -113,8 +113,6 @@
   const tonAv = (P, t) => P.i(t.slice(0, -1), +t.slice(-1));
   const lagdHex = (B, P, d, x0, y0, byt = {}) => d.rader.forEach((r, y) => [...r].forEach((c, x) => { const t = byt[x + ',' + y]; if (t) B.satt(x0 + x, y0 + y, tonAv(P, t)); else if (d.pal[c]) B.satt(x0 + x, y0 + y, P.av(d.pal[c])); }));
   const lagdTecken = (B, P, rader, x0, y0, spegla = false) => rader.forEach((r, y) => [...(spegla ? [...r].reverse().join('') : r)].forEach((c, x) => { const t = c !== '.' && PORTRATT.tecken[c]; if (t) B.satt(x0 + x, y0 + y, tonAv(P, t)); }));
-  const flyttad = (B, dx, dy) => ({ w: B.w, h: B.h, P: B.P, satt: (x, y, c) => B.satt(x + dx, y + dy, c) });
-  const streck = (B, P, x0, y0, x1, y1, t) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let k = 0; k <= n; k++) B.satt(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), tonAv(P, t)); };
   // spelets stora lerkruka (bilder/lerkruka_stor.json) oförändrad (Björn: "krukan ska vara exakt den krukan som finns i spelet
   // redan"). Bara mynningens fyra punkter (rad 1, x 5–8, där ölet och vinet syns i spelet) får innehållets toner, och ovan är
   // punkter [x, y, ton] som sticker upp över kanten (y under 0)
@@ -193,61 +191,7 @@
       ...[[10.5, 2.6], [14, 1.8], [17, 4], [17.5, 8], [13.8, 5]].flatMap(([a, b], n) => [[oval(a, b, 1.8, 1.5), n % 2 ? 'ben2' : 'ben1'], [oval(a - 0.4, b - 0.4, 0.7, 0.6), 'ben3']])]),
   ]);
 
-  // plogen från sidan, dragen åt höger: oxen eller hästen går framför. Åt andra håll vrids den i spelet
-  // varje plog visas förspänd: överst bakom oxen, under bakom hästen (de godkända, f10_oxe v1 speglad så att den går åt höger,
-  // och f10_hast v3), med draget från plogens främre ände till djurets bog
-  // Seldonet (Björn: "den måste hängas på djuret bättre. Nu har du bara ritat plogen bakom djuret"): det som dras ritas fäst vid
-  // djuret. Oxen bär ett ok av trä tvärs över nacken bakom hornen, och plogens drag går som en stång längs bogen fram till oket.
-  // Hästen bär en bogträsele (en stoppad krage) runt halsens rot, och två draglinor går längs sidan bak till ett svängelträ
-  // bakom hasorna, där plogens kedja sitter. Nacken letas upp i djurets bild: den kolumn där ryggen börjar stiga mot huvudet
-  const SPANN = (v, fram) => { const djur = () => [[FORSLAG.f10_oxe.versioner[0].bilder[0].rader, true, 'oxe'], [FORSLAG.f10_hast.versioner[2].bilder[0].rader, false, 'hast']];
-    const w = v.w + 35, h = 2 * 27 + 2;
-    return { text: v.text + ' Överst oxen med oket över nacken, under hästen med bogträselen och draglinorna.', w, h, rita: (B, P) => djur().forEach(([rader, spegla, sort], n) => {
-      const fot = (n + 1) * 27, ax = v.w + 1, dw = rader[0].length, dh = rader.length, y0 = fot - dh;
-      v.rita(flyttad(B, 0, fot - v.h + 1), P);
-      lagdTecken(B, P, rader, ax, y0, spegla);
-      const rad = y => spegla ? [...rader[y]].reverse().join('') : rader[y];
-      const topp = x => { for (let y = 0; y < dh; y++) if (rad(y)[x] && rad(y)[x] !== '.') return y; return dh; };
-      const botten = x => { for (let y = dh - 1; y >= 0; y--) if (rad(y)[x] && rad(y)[x] !== '.') return y; return -1; };
-      // ryggen: den lägsta toppen i djurets mitt; nacken: första kolumnen framför mitten där toppen ligger tre punkter högre
-      const mitt = Math.round(dw * 0.45), rygg = topp(mitt); let nx = mitt; while (nx < dw - 1 && topp(nx) > rygg - 3) nx++;
-      const px = fram[0], py = fot - v.h + 1 + fram[1]; // plogens främre ände
-      const T = (x, y, t) => B.satt(ax + x, y0 + y, tonAv(P, t));
-      if (sort === 'oxe') {
-        const ox = nx - 2, oy = topp(ox);
-        for (let y = oy - 3; y <= oy + 1; y++) for (let x = ox - 1; x <= ox + 1; x++) T(x, y, y === oy - 3 || x !== ox ? 'kol0' : y === oy - 2 ? 'jord3' : 'jord2'); // oket ovanpå nacken
-        for (let y = oy + 1; y <= oy + 7; y++) T(ox + 2, y, y === oy + 7 ? 'kol0' : 'jord3'); // bågen runt halsen
-        streck(B, P, px, py, ax + ox - 1, y0 + oy, 'jord3'); streck(B, P, px, py + 1, ax + ox - 1, y0 + oy + 1, 'kol0'); // dragstången fram till oket
-      } else {
-        const kx = nx - 1, ky = topp(kx), kb = Math.min(botten(kx), ky + 7);
-        for (let y = ky - 1; y <= kb; y++) { T(kx - 1, y, 'kol0'); T(kx, y, y < ky + 2 ? 'senap3' : 'senap2'); T(kx + 1, y, 'jord1'); T(kx + 2, y, 'kol0'); } // bogträselen
-        const hy = Math.round(dh * 0.55), sx = -2;
-        for (let y = hy - 2; y <= hy + 2; y++) T(sx, y, 'jord2'); // svängelträt bakom hasorna
-        streck(B, P, ax + sx, y0 + hy - 1, ax + kx - 1, y0 + ky + 4, 'jord0'); // draglinorna längs sidan
-        streck(B, P, ax + sx, y0 + hy + 1, ax + kx - 1, y0 + ky + 5, 'jord1');
-        streck(B, P, px, py, ax + sx, y0 + hy, 'skiffer1'); // kedjan till plogen
-      }
-    }) }; };
-  KORT('f13_plog', 'Plogen', 'Steg 13.7.2: plogen dras av oxen eller hästen och gräver upp fältet fortare än spaden. Bilden visar den när den dras åt höger, där djuret går; vänster hålls av den som plöjer. Varje plog visas förspänd bakom oxen och hästen. Tre helt nya plogar, ritade bara utifrån texten. Plogen hänger nu på djuret: oxen bär ett ok över nacken med dragstången fram till det, och hästen en bogträsele runt halsen med draglinor längs sidan bak till svängelträt. Din kommentar förra gången: ”den måste hängas på djuret bättre. Nu har du bara ritat plogen bakom djuret det ser konstigt ut”', [
-    bild('Ett krokårder: åsen är en enda krokig stam som böjer ner i en kort fot med en järnspets som rispar jorden, och bak en stör att hålla i med ett tvärhandtag.', 42, 22, [
-      [linje(4, 2, 9, 18, 1), 'jord2'], [linje(1, 2, 7, 1, 0.8), 'jord3'],
-      [bage([[9, 17], [15, 8], [40, 7]], 1.6, 1), (x, y) => y < 8 ? 'jord3' : 'jord2'],
-      [linje(8, 18, 16, 20, 1.3), 'jord1'], [linje(15, 19.6, 21, 20.6, 0.9), 'skiffer2'], [linje(16, 19.2, 20, 19.8, 0.4), 'skiffer3'],
-      [oval(24, 20.5, 1.6, 0.9), 'jord0']]),
-    bild('Ett sulårder: en lång plan sula som glider längs fårans botten med en järnbill fram, ett handtag snett bakåt och åsen fäst mitt på sulan, stöttad av en pinne.', 42, 22, [
-      [linje(5, 19, 24, 19, 1.3), (x, y) => y < 19 ? 'jord3' : 'jord1'],
-      [(x, y) => x >= 23 && x <= 29 && Math.abs(y - 19) <= 1.6 - (x - 23) * 0.25, (x, y) => y < 19 ? 'skiffer3' : 'skiffer1'],
-      [linje(6, 18, 1, 3, 1.1), 'jord3'], [oval(1.4, 2.4, 1.3, 1.1), 'jord2'],
-      [linje(11, 18, 40, 9, 1.2), 'jord2'], [linje(12, 16.6, 39, 8.2, 0.4), 'jord3'],
-      [linje(19, 18, 19, 13.4, 0.8), 'jord1']]),
-    bild('En plog med vändskiva: en rak ås högt upp, två handtag bak, och under åsen ett järnskär med en böjd bräda bakom som vänder upp torven i en vält.', 42, 22, [
-      [linje(1, 3, 12, 15, 0.9), 'jord1'], [linje(4, 1, 15, 14, 1), 'jord3'], [linje(2, 7, 7, 6, 0.6), 'jord2'],
-      [linje(12, 8, 40, 8, 1.3), (x, y) => y < 8 ? 'jord3' : 'jord2'],
-      [linje(18, 8, 18, 17, 1), 'jord2'],
-      [bage([[11, 19], [14, 13], [21, 12]], 2, 1.2), (x, y) => x + y < 28 ? 'jord3' : 'jord1'],
-      [(x, y) => y >= 17.5 && y <= 20.5 && x >= 13 && x <= 26 - (20.5 - y) * 1.5, (x, y) => y < 19 ? 'skiffer3' : 'skiffer1'],
-      [oval(30, 19.5, 2.4, 1.3), 'jord0'], [oval(34, 20, 1.2, 0.8), 'jord0']]),
-  ].map((v, n) => SPANN(v, [[42, 9], [42, 11], [42, 10]][n])));
+  // plogen: kortet f13_plog ligger i fas16lagen.js, med plogen förspänd bakom oxen och hästen
   // ciderns färg (steg 13.4.1): spelets stora lerkruka, oförändrad (Björn: "krukan ska vara exakt den krukan som finns i spelet
   // redan"), som ölet och vinet i spelet: bara mynningens fyra punkter är cidern, ljust gulgrön utan ölets skum
   VAL.push({ id: 'f13_cider', namn: 'Ciderns färg', typ: 'janej', slag: [], vad: 'Steg 13.4.1: cidern är gulgrön, ljusare och grönare än ölet, så att de skiljs åt i krukor och horn. Krukan är spelets stora lerkruka, exakt som den är; bara cidern i mynningen är ny.', versioner: [KRUKA('Spelets stora lerkruka med cidern i mynningen: ljust gulgrön, utan ölets skum.', ['senap3', 'oliv3', 'oliv3', 'oliv2'])] });
