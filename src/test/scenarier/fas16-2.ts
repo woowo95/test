@@ -15,7 +15,7 @@ function byggBy() {
   for (const z of SIM.zonesOf(s)) { if (z.slag !== 'utlager') z.slag = undefined; z.bara = undefined; }
   SIM.planBuild(s);
   const h = SIM.housesOf(s).find(q => !q.klar);
-  if (h) for (const b of SIM.bitsOf(s)) if (b.hus === h.id) b.mat = SIM.MATERIAL[b.m]?.n ?? 0;
+  if (h) for (const b of SIM.bitsOf(s)) if (b.hus === h.id) SIM.bitFardig(b, b.b);
   setFood(s, 50 * living(s).length); SIM.touch(s);
   return { s, h };
 }
