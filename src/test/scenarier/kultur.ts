@@ -2136,7 +2136,7 @@ SCENARIER.heligsten = {
     tr.prast = pr.id; (pr.tek ??= {}).stenhuggarplats = 1;
     tr.kvade = { t: s.now, text: 'Rösten vill att man lyssnar.', av: pr.id };
     const hx = Math.floor(pr.x) + 5, hy = Math.floor(pr.y) + 3;
-    (s.heliga ??= []).push({ x: hx, y: hy, k: 'fodd' as SIM.HeligPlats['k'], tro: tr.id, t: s.now, om: 'där tron föddes' });
+    (s.heliga ??= []).push({ x: hx, y: hy, k: 'sten', tro: tr.id, t: s.now, om: 'där tron föddes' });
     const fore = SIM.runstenLust(s, pr), kvade = tr.kvade.text;
     const ingenBedrift = () => { for (const p of SIM.living(s)) { p.bedrift = undefined; p.sorg = undefined; } tr.prast = pr.id; };
     korTills(s, () => !!s.runstenar?.length, 48 * 3600, ingenBedrift);

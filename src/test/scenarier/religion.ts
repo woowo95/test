@@ -450,7 +450,7 @@ SCENARIER.trostyngd = {
     // etiketterna, den första som stämmer
     const et = () => SIM.troEtikett(s, tr).namn;
     const kyrka = SIM.troEtikett(hs, htr).namn; const prast = et(); tr.prast = undefined;
-    (s.heliga ??= []).push({ x: 1, y: 1, k: 'fodd' as SIM.HeligPlats['k'], tro: tr.id, t: s.now, om: 'där tron föddes' }); const seder = et();
+    (s.heliga ??= []).push({ x: 1, y: 1, k: 'sten', tro: tr.id, t: s.now, om: 'där tron föddes' }); const seder = et();
     s.heliga[s.heliga.length - 1].skandad = s.now; const vanhelgad = et(); s.heliga.pop();
     const namn = tr.namn; tr.namn = 'Åskans tro'; const delad = et(); tr.namn = undefined; const personlig = et(); tr.namn = namn;
     // ett antaget bud står kvar när de troende dör
