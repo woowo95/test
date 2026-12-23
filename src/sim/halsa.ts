@@ -134,7 +134,7 @@ export const HALSA = balans('halsa', {
   vardSist: 1, // minuter för det som görs sist i vården, när behandlingarna är gjorda: sköljningen och att lyfta upp den som ska bäras (steg 15.1.104)
   vardR: 30, // man går för att vårda den som är högst så här många rutor bort ...
   vardBort: 10, // den som vårdar sig själv när rövarna är nära prövar också platserna så här många rutor bort åt alla håll (steg 15.1.60)
-  vantaMin: 5, // den som väntar på att faran ska gå från den skadade väntar så här många minuter i taget och väljer sedan om (steg 16.3.485)
+  vantaMin: 5, // den som väntar på att faran ska gå från den skadade prövar så här ofta (minuter) om hen ännu väljer att vårda just den (steg 16.3.485)
   ropR: 45, ropTim: 1, // ... och den som ropat på hjälp den senaste timmen hörs så här långt (steg 9.5.16)
   skoljMin: 0.5, // minuter det tar att skölja händerna vid vattnet på vägen till den skadade (steg 16.3.104)
   hamtaMarg: 1.5, hotTim: 3, /* hotet på vägen till lagret (0–1) väger så många timmars omväg (steg B.48) */ // vårdaren hämtar förband på vägen bara om tiden kvar räcker till vägen gånger detta (steg 9.5.16)
@@ -1089,25 +1089,25 @@ function vantPlats(s: State, p: Person, faror: { x: number; y: number }[], q: { 
 function avvakta(s: State, p: Person, q: Person, t: Task) {
   if (!ACTS[t.act].avvaktar) return false;
   const rum = roomAt(s, q.x, q.y), inne = !!rum && roomAt(s, p.x, p.y) === rum;
-  const faror = farligaFor(s, p).filter(f => !inne || roomAt(s, f.x, f.y) === rum), vid = faror.filter(f => avstTill([f], q) < STRID.vardNara);
+  const faror = farligaFor(s, p, t.avvaktar).filter(f => !inne || roomAt(s, f.x, f.y) === rum), vid = faror.filter(f => avstTill([f], q) < STRID.vardNara);
   if (!vid.length) {
     if (t.avvaktar) { const f = freeNear(s, q.x, q.y); t.avvaktar = undefined; t.tx = f.x; t.ty = f.y; t.why = `Går fram till ${q.name}, faran är borta`; count(s, 'vardFramEfterFara'); }
     return false;
   }
   if (!t.avvaktar) count(s, 'vardAvvaktar');
   if (!t.avvaktar || avstTill(faror, { x: t.tx, y: t.ty }) < STRID.hjalpAvst) { t.vantplats = vantPlats(s, p, faror, q); t.tx = t.vantplats.x; t.ty = t.vantplats.y; }
-  t.avvaktar = 1; t.why = `Väntar på avstånd tills ${vid[0].namn} är borta från ${q.name}`;
+  t.avvaktar = [...new Set(vid.map(f => f.k))]; t.why = `Väntar på avstånd tills ${vid[0].namn} är borta från ${q.name}`;
   return true;
 }
 // medan p vårdar eller väntar (MEDAN i steg.ts): kommer en fara nära den skadade eller väntplatsen går hen undan, och går den bort går hen fram
 export function vardMedan(s: State, p: Person, t: Task) {
   const q = t.ref === p.id ? undefined : byId(s, t.ref);
   if (!q) return;
-  const fore = t.avvaktar, { tx, ty } = t;
+  const fore = !!t.avvaktar, { tx, ty } = t;
   avvakta(s, p, q, t);
-  if (t.avvaktar !== fore || t.tx !== tx || t.ty !== ty) { t.phase = 'go'; t.until = s.now + GA_TID; }
+  if (!!t.avvaktar !== fore || t.tx !== tx || t.ty !== ty) { t.phase = 'go'; t.until = s.now + GA_TID; }
 }
-// framme (START i steg.ts): vid väntplatsen väntar hen en stund i taget och väljer sedan om. Hos den skadade efter väntan lyfts den som inte
+// framme (START i steg.ts): vid väntplatsen väntar hen (ett farligt behov avbryter, nodAvbryter). Hos den skadade efter väntan lyfts den som inte
 // kan gå upp och bärs till väntplatsen, och annars börjar vården. Svarar med vårdens tid
 export function vardFramme(s: State, p: Person, t: Task) {
   if (t.avvaktar) { t.until = s.now + HALSA.vantaMin * MIN; return undefined; }
@@ -1132,7 +1132,7 @@ export function vardMal(s: State, p: Person, tk: Task) {
 }
 // klart (KLAR i steg.ts): såren trycks på, förband läggs och infekterade sår rengörs. Den som inte kan gå bärs sedan hem
 export function vardKlar(s: State, p: Person, t: Task) {
-  if (t.avvaktar) return; // hen väntade bara, och väljer om
+  if (t.avvaktar) { if (vardVal(s, p, false)?.ref === t.ref) t.until = s.now + HALSA.vantaMin * MIN; return; } // hen väntade bara, och väntar vidare om hen ännu väljer samma skadade
   const q = byId(s, t.ref);
   if (!q || !(paKartan(q) || gastLever(q)) || Math.hypot(q.x - p.x, q.y - p.y) > 2) return;
   const b = vardBehov(s, q, p);

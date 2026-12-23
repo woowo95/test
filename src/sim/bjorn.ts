@@ -183,9 +183,9 @@ function jaktBeslut(s: State, bx: number, by: number) {
 function jaktSlut(s: State) { s.bjornJakt = undefined; }
 
 // björnen och ungarna för den som vet om dem (steg 16.3.485): hen ser dem, eller minns larmet
-FARLIGA.bjorn = (s, p) => {
+FARLIGA.bjorn = (s, p, minns) => {
   const alla = bjornarOf(s);
-  return alla.length && (larmNu(s, p, 'bjorn') || alla.some(d => serRovdjur(s, p, d))) ? alla.map(d => ({ x: d.x, y: d.y, namn: 'björnen' })) : [];
+  return alla.length && (minns || larmNu(s, p, 'bjorn') || alla.some(d => serRovdjur(s, p, d))) ? alla.map(d => ({ x: d.x, y: d.y, namn: 'björnen' })) : [];
 };
 
 // nivån Tillfälle (val.ts): den som ska följa med på björnjakten och ännu inte gått

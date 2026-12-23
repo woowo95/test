@@ -516,10 +516,10 @@ export function slassMotDjur(s: State, p: Person) {
 }
 // fienderna som slåss mot byn i en strid mot ett hot (steg 16.3.485), för den som ser eller hör striden (LARM.hor, längre på natten): också
 // vildsvinet, som bara är farligt där. En fiende är den som står på en sida utan bybor
-FARLIGA.strid = (s, p) => kartStrider(s).filter(g => g.efter?.egen && !g.st.slut).flatMap(g => {
+FARLIGA.strid = (s, p, minns) => kartStrider(s).filter(g => g.efter?.egen && !g.st.slut).flatMap(g => {
   const bybo = (k: Kampe) => { const q = personAv(s, k); return !!q && !q.gast; };
   const hor = LARM.hor * (isLight(s.now) ? 1 : LARM.natt);
-  if (!g.st.kampar.some(k => k.lage === 'strid' && Math.hypot(k.x - p.x, k.y - p.y) < hor)) return [];
+  if (!minns && !g.st.kampar.some(k => k.lage === 'strid' && Math.hypot(k.x - p.x, k.y - p.y) < hor)) return [];
   return g.st.kampar.filter(k => k.lage === 'strid' && !k.hjalp && !g.st.kampar.some(o => o.sida === k.sida && bybo(o))).map(k => ({ x: k.x, y: k.y, namn: k.djur ? kampeSort(k.djur).namn.toLowerCase() : 'fienderna' }));
 });
 // djuret i en strid på kartan (steg 10.1.17): striden och kämpen, eller inget

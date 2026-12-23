@@ -186,7 +186,7 @@ export interface Task {
   runda?: number; varv?: number; stopp?: number; vidEld?: boolean; // vaktens runda: stoppet hen är vid, antal stopp sedan elden, när stoppet är slut, om hen står vid elden (vakt.ts)
   kring?: { x: number; y: number }; // promenaden: mitten av området man går runt i (steg 6.2.8, turSteg i steg.ts)
   rikt?: number; // promenaden: riktningen man går åt (radianer, steg 9.2.84); nästa punkt väljs ungefär åt samma håll
-  avvaktar?: 1; // varda: väntar på avstånd tills faran är borta från den skadade (steg 16.3.485, avvakta i halsa.ts)
+  avvaktar?: string[]; // varda: väntar på avstånd tills faran är borta från den skadade; farorna hen väntar på, som hen minns (rader i FARLIGA, steg 16.3.485, avvakta i halsa.ts)
   vantplats?: { x: number; y: number }; // varda: väntplatsen, dit den skadade bärs innan såren läggs om (steg 16.3.485)
   stanna?: boolean; // vårdaren hinner inte hämta förband utan går direkt och trycker (steg 9.5.16)
   hopp?: boolean; plock?: number; sett?: number[]; // rundan (steg 4.5.6.1, steg.ts): på väg till nästa ruta, sekunder kvar av stoppet, rutorna man nyss plockat på
