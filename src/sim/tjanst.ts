@@ -20,3 +20,15 @@ export const arbetarAt = (p: Person) => prov?.p === p ? prov.t?.ag : p.task?.at;
 export const agareFor = (p: Person) => arbetarAt(p) ?? p.id;
 // f prövad som p:s eget arbete, och som arbetet på raden åt företaget när raden är ett av dess arbeten: det största
 export const mestITjanst = (s: State, p: Person, rad: string, f: () => number) => { const t = tjanstKrok.av(s, p); return Math.max(f(), t?.arbeten.includes(rad) ? iTjanst(p, t, f) : 0); };
+
+// ---------- det som är på väg åt ägaren (steg 16.3.240) ----------
+// Det som jäser, kokar, gräddas eller torkar åt någon är redan gjort och kommer av sig själv. Varje system som har något på väg lägger
+// till en rad (brygg.ts och matlagning.ts): vad det blir, hur mycket, och vems det är i delar. Både valet av arbete och ägarens bud
+// på en anställd räknar det som något ägaren har (servera i foretag.ts och agarensAv i forradsmal.ts)
+export interface PaVag { k: string; n: number; ag: Record<number, number> }
+export const PA_VAG: ((s: State) => PaVag[])[] = [];
+export function paVagAt(s: State, ag: number): Record<string, number> {
+  const ut: Record<string, number> = {};
+  for (const f of PA_VAG) for (const q of f(s)) if (q.ag[ag]! > 0) ut[q.k] = (ut[q.k] ?? 0) + q.n * q.ag[ag]! / Object.values(q.ag).reduce((a, b) => a + b, 0);
+  return ut;
+}

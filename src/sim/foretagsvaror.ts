@@ -12,10 +12,11 @@ import { TILLVERKA } from './tillverka';
 import { DJUR, GORS, canMake } from './redskap';
 import { knows } from './teknik';
 import { kunnaFart } from './kunna';
-import { amountOf } from './lager';
+import { amountOf, iHelaForradet } from './lager';
+import { iTjanst, type Tjanst } from './tjanst';
 import { ARBETE, grundvarde, varuVarde } from './varde';
 import { egetVarde } from './dagsarbete';
-import { vatskaMaterial } from './behov';
+import { getable, vatskaMaterial } from './behov';
 import type { LagaSatt } from './matlagning';
 import type { BryggSatt } from './brygg';
 
@@ -23,7 +24,7 @@ import type { BryggSatt } from './brygg';
 export const attGoraKrok: { laga: (s: State, p: Person) => LagaSatt[]; brygg: () => BryggSatt[] } = { laga: () => [], brygg: () => [] };
 
 // rad: arbetet i valet (ARBETEN i val.ts) som sättet görs på: projekten för det som görs och samlas, och matens och dryckens egna rader
-interface Satt { act: Act; av: Record<string, number>; ger: number; min?: number; tek?: string; gor?: true; rad: string; hamtas?: true /* arbetet hämtar också materialet som fattas (projekten) */ }
+interface Satt { act: Act; av: Record<string, number>; ger: number; min?: number; tek?: string; gor?: true; rad: string; hamtas?: true /* arbetet hämtar också materialet som fattas (projekten) */; arbete?: BryggSatt['arbete'] }
 // sätten att få en k: arbetet som gör saken (GORS), tillverkningen (TILLVERKA), det som samlar den, och djuret som ger den
 let SATT: Map<string, Satt[]> | undefined;
 function sattFor(k: string): Satt[] {
@@ -33,7 +34,7 @@ function sattFor(k: string): Satt[] {
     for (const d of Object.values(TILLVERKA)) lagg(d.ger, { act: d.act, av: ettAv(d), ger: d.n, min: d.min, tek: d.tek });
     for (const q in SAKER) { const f = SAKER[q]!.skaffa; if (f?.act && !f.av && ACTS[f.act as Act]) lagg(q, { act: f.act as Act, av: {}, ger: 1, tek: f.tek }); }
     for (const art of Object.values(DJUR) as { sak: string; slakt: Record<string, number> }[]) { const f = SAKER[art.sak]?.skaffa; if (f?.act && ACTS[f.act as Act]) for (const q in art.slakt) lagg(q, { act: f.act as Act, av: {}, ger: art.slakt[q]!, tek: f.tek }); }
-    for (const b of attGoraKrok.brygg()) lagg(b.ger, { act: b.act, av: b.av, ger: b.n, min: b.min, tek: b.tek }, 'brygga'); // dryckerna ur karet och pannan (steg 16.3.234)
+    for (const b of attGoraKrok.brygg()) lagg(b.ger, { act: b.act, av: b.av, ger: b.n, min: b.min, tek: b.tek, arbete: b.arbete }, 'brygga'); // dryckerna ur karet och pannan (steg 16.3.234)
     SATT = m;
   }
   return SATT.get(k) ?? [];
@@ -43,12 +44,11 @@ const skillAv = (act: Act): Skill => ACTS[act]?.fardighet ?? ACTS[act]?.ovar ?? 
 // p kan göra eller skaffa en k nu: tekniken och materialet
 const kan = (s: State, p: Person, x: Satt, k: string) => x.gor ? canMake(s, p, k) : (!x.tek || knows(p, x.tek)) && Object.entries(x.av).every(([m, n]) => (vatskaMaterial.ar(m) ? vatskaMaterial.har(s, m) : amountOf(s, m)) >= n);
 // det bästa sättet för p att få en k: det som kostar minst av hens tid. laga = rätterna p kan laga nu (matlagning.ts, steg 16.3.234)
-// verk = timmarna av vanligt verk, innan hens skicklighet räknas in. rader = bara sätten i de arbetena, och i projekten räcker det
-// då att kunna tekniken, för där hämtas också materialet som fattas (steg 16.3.240)
-function bastSatt(s: State, p: Person, k: string, laga: readonly LagaSatt[] = attGoraKrok.laga(s, p), rader?: readonly string[]): { x: Satt; tim: number; verk: number } | undefined {
+// verk = timmarna av vanligt verk, innan hens skicklighet räknas in. duger = de sätt som räknas
+function bastSatt(s: State, p: Person, k: string, laga: readonly LagaSatt[] = attGoraKrok.laga(s, p), duger = (x: Satt) => kan(s, p, x, k)): { x: Satt; tim: number; verk: number } | undefined {
   let b: { x: Satt; tim: number; verk: number } | undefined;
-  for (const x of [...sattFor(k).filter(x => rader && x.hamtas ? !x.tek || knows(p, x.tek) : kan(s, p, x, k)), ...laga.filter(r => r.ger === k).map((r): Satt => ({ act: r.act, av: r.av, ger: r.n, min: r.min, rad: r.act }))]) {
-    if (rader && !rader.includes(x.rad)) continue;
+  for (const x of [...sattFor(k), ...laga.filter(r => r.ger === k).map((r): Satt => ({ act: r.act, av: r.av, ger: r.n, min: r.min, rad: r.act }))]) {
+    if (!duger(x)) continue;
     const mat = varuVarde(x.av) / x.ger, verk = Math.max(0, x.min !== undefined ? x.min / 60 / x.ger : (grundvarde(k) - mat) / ARBETE), tim = verk / kunnaFart(s, p, x.act, k);
     if (!b || tim < b.tim) b = { x, tim, verk };
   }
@@ -63,11 +63,15 @@ export function gorKostnad(s: State, p: Person, k: string): { tid: number; mater
   const b = bastSatt(s, p, k);
   return b && { tid: b.tim * egetVarde(s, p), material: varuVarde(b.x.av) / b.x.ger };
 }
-// timmarna av vanligt verk det tar p att göra en av var och en av varorna ks i arbetena rader (steg 16.3.240): bara de hen kan
-export function varuVerk(s: State, p: Person, ks: readonly string[], rader: readonly string[]): { k: string; verk: number }[] {
-  const laga = attGoraKrok.laga(s, p);
-  return ks.flatMap(k => { const b = bastSatt(s, p, k, laga, rader); return b && b.verk > 0 ? [{ k, verk: b.verk }] : []; });
-}
+// så många p kan göra på sättet x i arbetet åt ägaren (frågas i iTjanst): projekten hämtar materialet som fattas, och i de andra arbetena
+// räcker det till så många satser som ägaren har material till, och stationen och kärlen när arbetet kräver dem (arbete)
+const hogstNu = (s: State, p: Person, x: Satt) => x.hamtas ? Infinity : Math.floor(x.arbete ? x.arbete(s, p) : x.ger * Math.min(...Object.entries(x.av).map(([m, n]) => Math.floor(getable(s, p, m) / n + 1e-9))));
+// det p kan göra av varorna ks i anställningen t, prövat som arbetet görs: i företagets arbeten och av det ägaren äger (steg 16.3.240).
+// verk = timmarna av vanligt verk för en av varan, och hogst = så många som går att göra
+export const varuVerk = (s: State, p: Person, t: Tjanst, ks: readonly string[]): { k: string; verk: number; hogst: number }[] => iTjanst(p, t, () => iHelaForradet(() => {
+  const laga = attGoraKrok.laga(s, p), duger = (x: Satt) => t.arbeten.includes(x.rad) && (!x.tek || knows(p, x.tek)) && hogstNu(s, p, x) >= 1;
+  return ks.flatMap(k => { const b = bastSatt(s, p, k, laga, duger); return b && b.verk > 0 ? [{ k, verk: b.verk, hogst: hogstNu(s, p, b.x) }] : []; });
+}));
 // företagets namn efter varan (Hildulfs krukor): gruppens ord i plural, annars sista ordet i sakens namn
 const FLER: Record<string, string> = { lerkruka: 'krukor', korg: 'korgar', yxa: 'yxor', kniv: 'knivar', spjut: 'spjut', remsa: 'remsor', plankor: 'plankor', huggen_sten: 'stenar', oljelampa: 'lampor', tval: 'tvål', vattensack: 'vattensäckar', benspade: 'spadar' };
 // är ordet en pluralform (steg 16.1.25): ett ord i FLER eller sakernas plural, så att "Rages vattensäckar" är klara och inte färdig

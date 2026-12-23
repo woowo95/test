@@ -33,6 +33,7 @@
 // `forsokVed`). Inga sådana tal står i andra filer. Ett redskap görs bara som projekt (`projektNu` i projekt.ts): i
 // arbetet som behöver det (withTools och yxan till veden i val.ts; `axeTask` i skog.ts fäller och hugger bara), i ett
 // pass till (`nastaRedskap`), på Förbättra och underhållet, och som pyssel på fritiden (craft).
+import { paVagAt } from './tjanst';
 import { ageIndex, kallTid } from './tid';
 import { coldOf, temperature } from './vader';
 import { clamp, r3 } from './slump';
@@ -186,12 +187,12 @@ export const lyxtak = (s: State, k: Resurs, extra = 0) => { const b = buffert(s,
 // En vara som aldrig säljer, eller som slutat sälja, får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
 export const saljKrok = {
   salt: (_s: State, _ag: number): Record<string, number> => ({}),
-  // det ägaren har att servera av samma verksamhet som varan k, och så mycket kunderna väntas köpa på ett dygn (steg 16.3.239)
+  // det ägaren har att servera av samma verksamhet som varan k, med det som är på väg (PA_VAG), och så mycket kunderna väntas köpa på ett dygn (steg 16.3.239)
   servera: (_s: State, _ag: number, _k: string): { har: number; vill: number } => ({ har: 0, vill: 0 }),
 };
 export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
-// det ägaren har av slaget k: högarna och tingen
-const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag ? 1 : 0), 0);
+// det ägaren har av slaget k: högarna, tingen och det som är på väg (PA_VAG i tjanst.ts, steg 16.3.240)
+const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag ? 1 : 0), 0) + (paVagAt(s, ag)[k] ?? 0);
 // Materialet till varorna (steg 16.3.239): det som fattas av en vara görs av materialet i dess recept (skaffa i SAKER, annars raden i
 // TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
 // Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn

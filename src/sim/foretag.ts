@@ -26,6 +26,7 @@ import { FOOD, maltidsNiva } from './saker';
 import { MALTIDSNIVA } from './ratter';
 import { ar_vatska, DRYCKER, dryckAv, karlAv, vatskaAv } from './vatskor';
 import { DAGSVERK, egetVarde, formaga, type LonArbete } from './dagsarbete';
+import { paVagAt, type Tjanst } from './tjanst';
 import { rumTaggar } from './rum';
 import { foretagBord, iRummet, isKlar, stationerOf, stationRum, storlek } from './stationer';
 import { satPlats } from './stationfalt';
@@ -357,10 +358,13 @@ export function varorSomFattas(s: State, f: Foretag): Varubrist[] {
   if (hylla) for (const k of kvar) ut.push({ v: hylla, ks: [k], n: foretagSaknar(s, f.ag, k) });
   return ut.map(b => ({ ...b, n: Math.floor(b.n + 1e-9) })).filter(b => b.n >= 1);
 }
-// arbetet med varorna som fattas, för den q som kan göra dem: timmen är värd priset på det som fattas, delat med timmarna det tar
+// anställningen i företaget, som valet och budet prövar arbetet i (tjanst.ts)
+const tjanstI = (f: Foretag): Tjanst => ({ ag: f.ag, f: f.id, hus: f.hus, namn: f.namn, arbeten: [...new Set(f.verk.flatMap(v => VERKSAMHETER[v]?.arbeten ?? []))] });
+// arbetet med varorna som fattas, för den q som kan göra dem i arbetet åt ägaren: timmen är värd priset på det som går att göra av det som
+// fattas, delat med timmarna det tar
 function varuArbete(s: State, f: Foretag, brist: readonly Varubrist[], q: Person): LonArbete[] {
   return brist.flatMap(({ v, ks, n }) => {
-    const satt = varuVerk(s, q, ks, VERKSAMHETER[v].arbeten).map(({ k, verk }) => ({ tim: varuprisKrok.f(s, f, v, k, n) / (n * verk), timMax: n * verk })).filter(a => a.tim > 0);
+    const satt = varuVerk(s, q, tjanstI(f), ks).map(({ k, verk, hogst }) => { const m = Math.min(n, hogst); return { tim: varuprisKrok.f(s, f, v, k, m) / (m * verk), timMax: m * verk }; }).filter(a => a.tim > 0);
     return satt.length ? [satt.reduce((a, b) => b.tim > a.tim ? b : a)] : [];
   });
 }
@@ -368,7 +372,7 @@ function varuArbete(s: State, f: Foretag, brist: readonly Varubrist[], q: Person
 // bli betjänade: en timme till där är värd det de hade gett. I varorna är det de som fattas (steg 16.3.240).
 // Taket är det ägaren kan betala med, silvret och det hen har över, som i resten av dagsarbetet (steg 15.1.27)
 DAGSVERK.foretag = { namn: 'Företaget', sym: '💰', gor: (_s, a, _p, tk) => tk?.at === a.av, // alla företagets arbeten, som valet gett den anställda åt ägaren (steg 16.3.239)
-  tjanst: (s, mal) => { const f = foretagOf(s).find(q => q.id === mal); return f && { ag: f.ag, f: f.id, hus: f.hus, namn: f.namn, arbeten: [...new Set(f.verk.flatMap(v => VERKSAMHETER[v]?.arbeten ?? []))] }; },
+  tjanst: (s, mal) => { const f = foretagOf(s).find(q => q.id === mal); return f && tjanstI(f); },
   bud: s => foretagOf(s).flatMap(f => {
     const g = f.lamnat ?? 0, p = foretagare(s, f.ag);
     if (!p || !foretagRum(s, f).length) return [];
@@ -392,13 +396,16 @@ export function foretagTimme(s: State) {
 // det ägaren sålt per dygn av varje vara, ägarens förrådsmål (steg 15.1.97, forradsmal.ts): det sålda glöms med FORETAG.minne,
 // så det som sålts på ett dygn är minnet gånger minne
 saljKrok.salt = (s, ag) => { const ut: Record<string, number> = {}; for (const f of foretagOf(s)) if (f.ag === ag) for (const k in f.saltVara) ut[k] = (ut[k] ?? 0) + f.saltVara[k]! * FORETAG.minne; return ut; };
-// det ägaren har att servera i verksamheterna som säljer k, och kunderna de väntar på ett dygn (steg 16.3.239)
+// det ägaren har att servera i verksamheterna som säljer k, med det som jäser och kokar åt hen (PA_VAG i tjanst.ts), och kunderna de
+// väntar på ett dygn (steg 16.3.239 och 16.3.240)
 saljKrok.servera = (s, ag, k) => {
   let har = 0, vill = 0;
+  const vag = paVagAt(s, ag);
   for (const f of foretagOf(s)) if (f.ag === ag) for (const v of f.verk) {
     const V = VERKSAMHETER[v];
     if (!V?.slag?.(k)) continue;
     vill += kunderTill(s, f, v);
+    for (const q in vag) if (V.slag(q)) har += vag[q]!;
     har += V.vatska ? DRYCKER.filter(V.slag).reduce((n, q) => n + karlAv(s, ag, q).reduce((m, t) => m + t.inne!.n, 0), 0) : FOOD.filter(V.slag).reduce((n, q) => n + ownsId(s, ag, q), 0);
   }
   return { har, vill };
