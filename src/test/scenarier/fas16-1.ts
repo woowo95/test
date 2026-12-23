@@ -2092,17 +2092,18 @@ SCENARIER.hogruta = {
     const Y = 10, ordning = (y: number, r: number) => { const lag = new Container(); const a = new Container(), h = new Container(); lag.sortableChildren = true; a.zIndex = personFot(y, r); h.zIndex = hogFot(Y); lag.addChild(a, h); lag.sortChildren(); return lag.children.indexOf(a) > lag.children.indexOf(h); };
     const framfor = [5, 3.8, 2.8].every(r => ordning(Y + 0.5, r) && ordning(Y + 1.5, r) && ordning(Y + 1, r)), bakom = [5, 3.8, 2.8].every(r => !ordning(Y - 0.5, r) && !ordning(Y - 1.5, r));
     const soder = hogFot(Y + 1) > hogFot(Y);
-    // ordningen i en hög när kartan är full: varje ruta på raden har en full hög på sex bilder, och sist ritas en kruka mitt på raden med
+    // ordningen i en hög när kartan är full: varje ruta på fyra rader har en full hög på sex bilder, och sist ritas en kruka mitt på raden med
     // sin vätska och skickets stapel. Lagret sorteras två gånger, som bildruta efter bildruta med samma bilder
     const lager = new Container(), hogO = new HogOrdning(), W = SIM.KARTA.bredd, KX = W >> 1, bitar: { c: Container; x: number; y: number; vad: string }[] = [];
     lager.sortableChildren = true;
     const rita = (y: number) => {
       let i = 0; hogO.start();
       const ny = (x: number, y: number, vad: string, skikt: 'bild' | 'kod' | 'marke') => { const b = bitar[i] ??= { c: lager.addChild(new Container()), x, y, vad }; i++; Object.assign(b, { x, y, vad }); b.c.zIndex = hogO.ta(x, y, skikt); };
-      for (const r of [y - 1, y]) for (let x = 0; x < W; x++) if (r !== y || x !== KX) for (let q = 0; q < 6; q++) ny(x, r, 'hög', 'bild');
+      for (let r = y - 3; r <= y; r++) for (let x = 0; x < W; x++) if (r !== y || x !== KX) for (let q = 0; q < 6; q++) ny(x, r, 'hög', 'bild');
       ny(KX, y, 'kruka', 'bild'); ny(KX, y, 'vätska', 'kod'); ny(KX, y, 'glans', 'kod'); ny(KX, y, 'skick', 'marke');
       lager.sortChildren();
-      return [...bitar].sort((a, b) => lager.children.indexOf(a.c) - lager.children.indexOf(b.c));
+      const plats = new Map(lager.children.map((c, j) => [c as Container, j]));
+      return [...bitar].sort((a, b) => plats.get(a.c)! - plats.get(b.c)!);
     };
     rita(Y + 3); const ritat = rita(Y), paKrukan = ritat.filter(q => q.x === KX && q.y === Y).map(q => q.vad).join(', ');
     const rader = ritat.every((q, i) => !i || q.y > ritat[i - 1]!.y || q.y === ritat[i - 1]!.y && q.x >= ritat[i - 1]!.x), langst = Math.max(...bitar.map(q => q.c.zIndex));
