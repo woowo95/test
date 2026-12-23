@@ -13443,6 +13443,20 @@ SCENARIER.tradrad = {
       ut.push([`den vars plats en vän slåss på tar en annan (som längst ${langst} s utom räckhåll)`, langst <= 20]);
     }
 
+    // vägen till platsen: en vän som fallit ligger på den, eller en vägg och en vän som slåss stänger den raka vägen dit. Hen tar en annan plats eller går runt
+    {
+      const langst = (lagen: [number, number][], plats: number, nere: boolean, vagg: (x: number, y: number) => boolean) => Math.max(...FRO.map(f => {
+        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, ...lagen[0]!), m(2, 1, ...lagen[1]!), m(3, 1, ...lagen[2]!)] }, f), [mal, van, k] = st.kampar as [SIM.Kampe, SIM.Kampe, SIM.Kampe];
+        if (nere) van.lage = 'nere'; else van.mal = 1;
+        k.mal = 1; k.platsV = { m: 1, i: plats, x: mal.x, y: mal.y };
+        let still = 0, l = 0;
+        SIM.iVarlden({ vagg }, () => { for (let i = 0; i < 480 && !st.slut && k.lage === 'strid' && mal.lage === 'strid' && (nere || van.lage === 'strid'); i++) { SIM.stridSteg(st); const d = Math.hypot(k.x - mal.x, k.y - mal.y); still = d > SIM.VAPEN.yxa.rack && !k.backar ? still + SIM.STRID.tick : 0; l = Math.max(l, still); } });
+        return l;
+      }));
+      const fallen = langst([[38.55, 39.39], [38.48, 40.71], [37.44, 39.85]], 7, true, () => false), vagg = langst([[34.8, 41.54], [33.88, 41.91], [32.52, 41.19]], 11, false, (x, y) => y < 41 && x < 34);
+      ut.push([`ligger en fallen vän vid platsen tar hen en annan (som längst ${fallen} s utom räckhåll), och stänger en vägg den raka vägen dit går hen runt (${vagg} s)`, fallen <= 20 && vagg <= 20]);
+    }
+
     // gänget: rövarna och en försvarare med väggar åt alla håll. Striden tar slut utan slag, ingen ny börjar mellan dem, och gänget går vidare
     const by = () => {
       const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); for (const c of SIM.klanerOf(s)) c.inst = -60;
