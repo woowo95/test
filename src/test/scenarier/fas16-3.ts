@@ -6694,9 +6694,15 @@ SCENARIER.strakstubbe = {
     s.stubbar = []; s.stockar = [];
     // en ruta i stråket (inte framför en dörr) som inget annat ska ha: inget bygge och inget lager
     const fri = (i: number) => { const x = i % W, y = Math.floor(i / W); return st.ruta[i] === 1 && !g.built?.[i] && SIM.zoneAt(s, x, y) < 0; };
-    const v = st.vagar.map(v => ({ v, r: v.rutor.slice(1, -1).filter(fri) })).filter(x => !g.built?.[x.v.dorr]).sort((a, b) => b.r.length - a.r.length)[0];
-    if (!v || v.r.length < 3) return [['ett stråk med tre fria rutor finns', false]];
-    const dorr = v.v.dorr, trad = v.r[v.r.length - 1]!, stubbe = v.r[Math.floor(v.r.length / 2)]!;
+    // trädet i stråket står på en sträcka som ett tidigare stråk delar: det kommer före dörrens träd i skaRojas och inte längre från byn,
+    // så att bara turen (dörren före resten av stråket) kan göra att dörrens träd fälls först
+    const ute = (i: number) => SIM.utanforByn(s, i % W, Math.floor(i / W)), alla = SIM.cloneState(s), ga = SIM.groundOf(alla);
+    for (const v of st.vagar) for (const i of v.rutor) if (fri(i) || i === v.dorr) ga.trees[i] = 1;
+    const plats = new Map(SIM.skaRojas(alla).map((i, n) => [i, n] as const)), fore = (i: number, dorr: number) => plats.get(i)! < plats.get(dorr)! && ute(i) <= ute(dorr);
+    const v = st.vagar.filter(v => !g.built?.[v.dorr]).map(v => { const r = v.rutor.slice(1, -1).filter(fri); return { v, r, trad: r.filter(i => fore(i, v.dorr)).pop() }; })
+      .filter(x => x.trad !== undefined && x.r.length >= 3).sort((a, b) => b.r.length - a.r.length)[0];
+    if (!v) return [['ett stråk med tre fria rutor finns, där ett träd i stråket kommer före dörrens i skaRojas', false]];
+    const dorr = v.v.dorr, trad = v.trad!, stubbe = v.r.filter(i => i !== trad)[Math.floor(v.r.length / 2) - 1]!;
     const satt = (b: SIM.State, i: number) => { (b.stubbar ??= []).push({ x: i % W, y: Math.floor(i / W), t: b.now, v: 1 }); };
     // ordningen bland stubbarna, i en kopia: en i stråket, en framför dörren och en där ett bygge väntar
     const c = SIM.cloneState(s), p = vuxna(c)[0]!, spot = () => { const k = SIM.stubbeSpot(c, p); return k && k.y * W + k.x; };
@@ -6709,6 +6715,7 @@ SCENARIER.strakstubbe = {
     const medBygg = spot();
 
     g.trees[dorr] = 1; g.trees[trad] = 1; satt(s, stubbe);
+    const rad = SIM.skaRojas(s), uppst = rad.includes(dorr) && rad.indexOf(trad) >= 0 && rad.indexOf(trad) < rad.indexOf(dorr) && ute(trad) <= ute(dorr) && st.ruta[dorr] === 2 && st.ruta[trad] === 1 && v.v.rutor.includes(trad);
     const fallt: number[] = [], gravda = s.stat?.stubbarGravda ?? 0; let gravd = -1, tim = 0;
     for (; tim < 5 * 24 && (gravd < 0 || fallt.length < 2); tim++) kor(s, 1, () => {
       for (const i of [trad, dorr]) if (g.trees[i] < SIM.FOREST && !fallt.includes(i)) fallt.push(i);
@@ -6718,6 +6725,7 @@ SCENARIER.strakstubbe = {
       [`stubben i stråket ska bort, och bristen är dess del av stråkens ${rutor} rutor (${brist.toFixed(4)})`, forsta === stubbe && Math.abs(brist - 1 / rutor) < 1e-9],
       ['av två stubbar i stråken grävs den framför dörren först', medDorr === dorr],
       ['en stubbe som stoppar ett bygge går före dem', bygg !== undefined && medBygg === bygg],
+      [`uppställningen: båda träden står i samma stråk, och det i stråket står före dörrens i skaRojas och inte längre från byn (${ute(trad).toFixed(1)} och ${ute(dorr).toFixed(1)} rutor)`, uppst],
       [`trädet framför dörren fälls först (${fallt.map(i => i === dorr ? 'dörren' : 'stråket').join(', ') || 'inget'})`, fallt[0] === dorr],
       [`stubben är bortgrävd inom 5 dygn (${gravd < 0 ? 'nej' : `efter ${gravd} timmar`}; ${(s.stat?.stubbarGravda ?? 0) - gravda} grävda)`, gravd > 0 && (s.stat?.stubbarGravda ?? 0) > gravda],
     ];
