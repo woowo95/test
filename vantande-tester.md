@@ -41,11 +41,16 @@ Kvar röda, och varför:
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 
 - klinplan: rött med dagens slump (7 av 15 väggar), och kravet på 15 av 15 väggar på 48 timmar (två dygn, två år i spelet) är kvar. Gröna körningar per uppställning: byn som den var 1 av 7; husen byggda och ett förrådshus med plats över 12 av 13 (den uppställning provet har nu); dessutom en hydda med lediga platser 7 av 13. Medan klinan väntar föds barn, folk flyttar in och förrådet fylls, och husen för dem går före. De vuxna vilar, badar och spelar också mycket på dagen. Väntar på Björns svar om tidskravet. Scenariot klinval prövar valet och klinandet utan tidskrav.
-- hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött ändå: hyllan stod inom 240 timmar (tio dygn, tio år i spelet) i 2 av 6 slumpföljder, och inte med dagens slump. Byns fyra rep går åt till annat, i de fall som följts till bälten som flätas i mörkret, innan hyllan byggs. Den som tar material frågar inte vad byns projekt saknar (`getable` i behov.ts drar bara av det som sparas till elden).
+- hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött med dagens slump. Sedan steg 16.3.452 väger den som tar byns material in vad byns andra projekt behöver det till. Provet kan ändå förbli rött, eftersom hyllan väger mindre än ett bälte (se Balansen nedan).
 - hovarde: provet skrivs om i steg 16.3.406.
 
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
+
+Till fasens Balans, ur mätningen av hyllautanplanka före och efter steg 16.3.452:
+- Hyllan är värd 0,114 för byn och ett bälte 0,170 för den som saknar ett (vikterna 0,4 och 0,6 i `PROJEKT_TAL`, nästan samma kostnad). Med avdraget är bältet fortfarande värt 0,056, och det görs om inget annat eget projekt är värt mer.
+- Hyllan stod inom 240 timmar (tio dygn, tio år i spelet) i 2 av 7 körningar före steget och i 3 av 7 efter (dagens slump och sex slumpföljder; dagens slump röd båda gångerna). Det sista repet var borta efter 37 timmar i sex av sju, både före och efter. Slumpföljderna ändrar bara byns slump och inte bybornas, så de första två dygnen är nästan lika i alla sju.
+- Frågan till Balansen: ska en hylla i ett fullt förråd väga mer för byn än ett bälte för en person?
 
 Till fasens Balans, ur mätningen av troutifran (tron som kommer med en inflyttare, `TRO.sprid` i religion.ts):
 - Mätt i testbyn med frö 1511 och olika slump, sex gånger åtta dygn (åtta år i spelet, drygt en vecka i verkligheten). I fem av dem hade den troende 103–202 samtal med 11–16 personer, ungefär ett till två per par och dygn; i den sjätte 664, de flesta under ett enda dygn. Kommentaren vid talet räknar med hundratals på några dygn.
