@@ -34,10 +34,9 @@
 v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarierna, likheten, facit med typkontrollen och undantagen, hus, radmatt och varldgranska) gått igenom på den senaste committen. Den här omgången körs i molnet, delad på flera chattar. Alla frågekort v548a–v548y är besvarade.
 
 Kvar röda, och varför:
-- nattsomn: de vuxna sover för lite. Svaret på v548m (att vara vaken tröttar) byggs i steg 16.1.140.
 - fiskespjut, fiskbyte, sjo och abborre: svaret på v548k byggs i steg 16.3.403.
 - barnnatt, stenring, aterbygge och troutifran: scenarierna skrivs om efter svaren i steg 16.3.406.
-- tekniktimmar: steg 16.3.190.
+- tekniktimmar: 18 av 76 tekniker är röda, eftersom testbyn gör för lite av arbetet som leder till dem. Väntar på Björns svar på kortet b16-3-190 (steg 16.3.190).
 - hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 

@@ -26,7 +26,7 @@ import { forLangaInstruktioner, INSTRUKTIONER, ordI } from '../instruktioner';
 import { larmMot, registerNycklar, sankt, sarfallI, talPerNamn } from '../undantag';
 import { ihaligt, redskapUtanHandling, REDSKAP_MED_AVSIKT, STATIONER_MED_AVSIKT } from '../ihaligt';
 
-const { createState, living, HOUR } = SIM;
+const { createState, living, HOUR, KROPP } = SIM;
 
 // tio bybor vid samma eld (fler läggs till som kopior av den första): var och en står på sin plats vid elden
 export function tioVidElden(seed: number, timme = 23) {
@@ -922,27 +922,58 @@ SCENARIER.flodslinga = {
 };
 
 SCENARIER.nattsomn = {
-  text: 'Steg 16.1.140: de vuxna går och lägger sig i sin bädd när de är trötta. Samtal, berättelser och att lyssna vilar bara långsamt (KROPP.restLugn), och sängen vilar mycket bättre. Klockan 21 är de flesta vuxna vakna, klockan 02 sover de flesta i sina bäddar, och den som är utvilad lägger sig senare än den som arbetat hela dagen',
+  lang: true,
+  text: 'Steg 16.1.140: de vuxna går och lägger sig i sin bädd när de är trötta. Att vara vaken tröttar: sömnbehovet (somn) sjunker vad man än gör och fylls bara av sömn, medan samtal, berättelser och att lyssna fyller långsamt på orken (KROPP.restLugn). Tre byar med bäddar lever själva i ett dygn och sedan två nätter till, utan att någon ställer in sömnbehovet eller klockan: klockan 21 är de flesta vuxna vakna, klockan 02 sover de flesta i sina bäddar, ingen är ute och jagar, och den som är utvilad lägger sig senare än den som arbetat hela dagen',
   kor: () => {
-    const vuxna = (b: SIM.State) => SIM.living(b).filter(p => SIM.ageOf(p, b.now) >= SIM.ALDER.vuxen);
-    const s = SIM.cloneState(testBy(10, b => vuxna(b).length >= 3 && vuxna(b).every(p => !!SIM.bedFor(b, p))));
-    klockan(s, 18);
+    const vuxna = (b: SIM.State) => SIM.living(b).filter(p => !p.gast && SIM.ageOf(p, b.now) >= SIM.ALDER.vuxen);
     const sover = (b: SIM.State) => vuxna(b).filter(p => p.task?.act === 'sova' && p.task.phase === 'do');
     const iBadd = (b: SIM.State) => sover(b).filter(p => { const bd = SIM.bedFor(b, p); return !!bd && SIM.roomAt(b, p.x, p.y) === SIM.roomAt(b, bd.x, bd.y); });
-    kor(s, 3);
-    const kl21 = { vakna: vuxna(s).length - sover(s).length, alla: vuxna(s).length };
-    kor(s, 5);
-    const kl02 = { sover: sover(s).length, badd: iBadd(s).length, alla: vuxna(s).length };
+    // byn lever till nästa gång klockan är h
+    const till = (b: SIM.State, h: number) => { let t = new Date(b.now).setHours(h, 0, 0, 0); if (t <= b.now) t += SIM.DAY; while (b.now < t) SIM.step(b, SIM.BEAT); };
+    const kl21 = { vakna: 0, alla: 0 }, kl02 = { sover: 0, badd: 0, alla: 0, jagar: 0 }, rader: string[] = [];
+    let s!: SIM.State;
+    for (const fro of [1511, 4634, 1]) { // den sista byn prövas vidare nedan
+      s = SIM.cloneState(testBy(10, b => b.seed === fro && vuxna(b).length >= 3 && vuxna(b).every(p => !!SIM.bedFor(b, p))));
+      const forsta = s.now + SIM.DAY; // den sparade byn har inget sömnbehov (uppgraderingen ger 1), så det första dygnet räknas inte
+      while (s.now < forsta) SIM.step(s, SIM.BEAT);
+      let sov = 0, alla = 0;
+      for (let natt = 0; natt < 2; natt++) {
+        till(s, 21);
+        kl21.vakna += vuxna(s).length - sover(s).length; kl21.alla += vuxna(s).length;
+        till(s, 2);
+        sov += sover(s).length; alla += vuxna(s).length;
+        kl02.badd += iBadd(s).length; kl02.jagar += vuxna(s).filter(p => p.task?.act === 'jakt').length;
+      }
+      kl02.sover += sov; kl02.alla += alla; rader.push(`by ${fro}: ${sov} av ${alla}`);
+    }
     // samma person på natten: trött efter dagens arbete eller utvilad efter en lugn kväll
     const t = SIM.cloneState(s); klockan(t, 22);
-    const p = vuxna(t)[0]!, valj = (rest: number) => { Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest }); p.task = undefined; SIM.chooseTask(t, p); return (p.task as SIM.Task | undefined)?.act; };
-    let trott = 0, utvilad = 0;
-    for (let i = 0; i < 1000; i++) { if (valj(0.2) === 'sova') trott++; if (valj(0.9) === 'sova') utvilad++; }
+    const p = vuxna(t)[0]!;
+    const valj = (rest: number, somn: number) => { Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest, somn }); p.task = undefined; SIM.chooseTask(t, p); return p.task as SIM.Task | undefined; };
+    const antalSover = (rest: number, somn: number) => { let n = 0; for (let i = 0; i < 1000; i++) if (valj(rest, somn)?.act === 'sova') n++; return n; };
+    const trott = antalSover(0.2, 0.8), utvilad = antalSover(0.9, 0.8);
+    // den som pratat hela kvällen har full ork men har varit vaken länge
+    klockan(t, 19); const skymning = antalSover(1, 0.3);
+    t.now += 6 * HOUR; const mittINatten = antalSover(1, 0.3);
+    // behoven i en timme: samtalet fyller på orken men inte sömnbehovet, och sömnen fyller båda
+    const timme = (act: SIM.Act) => {
+      const b = SIM.cloneState(s), q = vuxna(b)[0]!;
+      Object.assign(q, { rest: 0.5, somn: 0.5 }); q.task = { act, phase: 'do', tx: q.x, ty: q.y, until: b.now + 2 * HOUR, carry: 0 };
+      b.people = [q];
+      const c = { now: b.now, ai: SIM.ageIndex(b), ppl: [q] } as unknown as Parameters<(typeof SIM.TAKTER)[number]['fn']>[2];
+      SIM.TAKTER.find(x => x.namn === 'behoven')!.fn(b, 3600, c);
+      return { rest: q.rest - 0.5, somn: q.somn - 0.5 };
+    };
+    const prat = timme('samtal'), somnen = timme('sova'), svimmad = timme('medvetslos');
     return [
       [`klockan 21 är de flesta vuxna vakna (${kl21.vakna} av ${kl21.alla})`, kl21.vakna * 2 > kl21.alla],
-      [`klockan 02 sover de flesta (${kl02.sover} av ${kl02.alla}), och de sover i sina bäddar (${kl02.badd})`, kl02.sover * 2 > kl02.alla && kl02.badd * 2 > kl02.sover],
-      [`samtalet vilar långsammare än sängen (${SIM.KROPP.restLugn} mot ${SIM.KROPP.restVila + SIM.KROPP.restBadd} i timmen)`, SIM.KROPP.restLugn * 3 < SIM.KROPP.restVila + SIM.KROPP.restBadd],
+      [`klockan 02 sover de flesta (${kl02.sover} av ${kl02.alla}; ${rader.join(', ')}), och de sover i sina bäddar (${kl02.badd})`, kl02.sover * 2 > kl02.alla && kl02.badd * 2 > kl02.sover],
+      [`klockan 02 är ingen ute och jagar (${kl02.jagar})`, kl02.jagar === 0],
+      [`samtalet vilar långsammare än sängen (${KROPP.restLugn} mot ${KROPP.restVila + KROPP.restBadd} i timmen)`, KROPP.restLugn * 3 < KROPP.restVila + KROPP.restBadd],
+      [`en timmes samtal fyller på orken (${prat.rest.toFixed(2)}) men sömnbehovet sjunker (${prat.somn.toFixed(2)}), och en timmes sömn fyller båda (${somnen.rest.toFixed(2)} och ${somnen.somn.toFixed(2)})`, prat.rest > 0 && prat.somn < 0 && somnen.rest > 0 && somnen.somn > 0],
+      [`den medvetslösas sömnbehov sjunker inte (${svimmad.somn.toFixed(2)} på en timme)`, svimmad.somn >= 0],
       [`den trötta lägger sig oftare än den utvilade (${trott} mot ${utvilad} av 1000 val klockan 22)`, trott > utvilad * 2],
+      [`den som har full ork men varit vaken länge lägger sig oftare mitt i natten än i skymningen (${mittINatten} mot ${skymning} av 1000 val)`, mittINatten > 500 && mittINatten > skymning * 2],
     ];
   },
 };

@@ -59,6 +59,7 @@ export const KROPP = balans('kropp', {
   restLugn: 0.05, // ... när man sitter och gör något annat (samtal, berättelser, att lyssna, äta, handarbete): det vilar bara långsamt, och sängen vilar mycket bättre (steg 16.1.140)
   restArbete: -0.04, // ... när man arbetar hårt (-0,06 före steg 2.3.10)
   restVaken: -0.02, // ... annars (-0,03 före steg 2.3.10)
+  somnVaken: 0.04, // sömnbehovet (somn) sjunker så här mycket per timme så länge man är vaken, vad man än gör, och stiger bara i sömnen, lika fort som vilan (steg 16.1.140)
   gammalTrott: 1, gammalSpann: 20, // vilan sjunker så här mycket fortare för den gamla: noll vid ALDER.trottGammal och hela efter gammalSpann år till (steg 13.8.11)
   restGolv: 0.063, // extra vila per timme när man sover inomhus på golv (höjda i samma förhållande som restVila, steg 11.1.72)
   restTak: 0.042, // ... på bar mark under tak
@@ -363,7 +364,7 @@ export const MALL: Record<keyof Person, undefined> = {
   fastRoll: undefined, forr: undefined, ledde: undefined, gavSig: undefined, framme: undefined, gast: undefined, smitta: undefined,
   born: undefined, died: undefined, cause: undefined, left: undefined, flyttSkal: undefined, ute: undefined, dodVag: undefined, fran: undefined,
   grundare: undefined, mother: undefined, father: undefined, partner: undefined, rngs: undefined, pot: undefined, skill: undefined,
-  delar: undefined, hunger: undefined, rest: undefined, social: undefined, health: undefined, blot: undefined, warm: undefined,
+  delar: undefined, hunger: undefined, rest: undefined, somn: undefined, social: undefined, health: undefined, blot: undefined, warm: undefined,
   toa: undefined, torst: undefined, brinner: undefined, blod: undefined, skador: undefined, saknas: undefined, protes: undefined,
   men: undefined, arr: undefined, sinnen: undefined, svimmat: undefined, omt: undefined, tiggde: undefined, anst: undefined, verk: undefined,
   lonFick: undefined, lonObetald: undefined, bonD: undefined, bonNodD: undefined, bonVan: undefined, tack: undefined, tvivel: undefined,
@@ -407,7 +408,7 @@ export function newPerson(s: State, sex: 'm' | 'k', born: number, mother?: Perso
   const f = eldPlats(s);
   const p = nyPerson({
     id: s.nextId++, name: '', sex, born, mother: mother?.id, father: father?.id,
-    pot, skill, hunger: 0.8, rest: 0.9, social: 0.7, health: 1, warm: 1, toa: 0.6 + rnd(s, 'folk') * 0.4, torst: 1, blod: 1, habit: {}, thoughts: [],
+    pot, skill, hunger: 0.8, rest: 0.9, somn: 1, social: 0.7, health: 1, warm: 1, toa: 0.6 + rnd(s, 'folk') * 0.4, torst: 1, blod: 1, habit: {}, thoughts: [],
     x: f.x + (rnd(s, 'folk') - 0.5) * 3, y: f.y + (rnd(s, 'folk') - 0.5) * 3, fame: [],
     hue: Math.floor(rnd(s, 'folk') * 360),
   });

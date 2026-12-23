@@ -104,7 +104,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
     for (const k of s.stockar ?? []) if (!(k.ved >= 0) || !(k.grenar >= 0)) larm('stam', () => `stam ${k.id} ved ${k.ved}, grenar ${k.grenar}`);
     const folk = living(s);
     for (const p of folk) {
-      for (const k of ['hunger', 'rest', 'social', 'health', 'toa', 'torst', 'blod'] as const) if (!ok01(p[k])) larm('behov ' + k, () => `${p.name} ${k} = ${p[k]}`);
+      for (const k of ['hunger', 'rest', 'somn', 'social', 'health', 'toa', 'torst', 'blod'] as const) if (!ok01(p[k])) larm('behov ' + k, () => `${p.name} ${k} = ${p[k]}`);
       // bördan i hela saker (steg 3.6.13): det man bär är hela saker; arbetet mot nästa ligger i p.delar. Den som eldar bär
       // bränslet räknat i ved (hela grenar är 0,4 ved var)
       if (p.task && (p.task.act !== 'elda' && decimal(p.task.carry ?? 0) || Object.values(p.task.items ?? {}).some(decimal))) larm('börda med decimaler', () => `${p.name} (${p.task!.act}) bär ${p.task!.carry} och ${JSON.stringify(p.task!.items ?? {})}`);

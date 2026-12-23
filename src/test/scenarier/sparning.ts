@@ -217,7 +217,9 @@ SCENARIER.sparning = {
     const forTro = JSON.parse(hel); forTro.v = 40;
     forTro.tron = [{ id: 1, grundare: 0, gnamn: 'X', t: 0, ar: 1, k: 'drom', bakom: '', vill: '', svek: '', natur: 50, manga: 50, bekr: 0, sk: { fest: 10 }, ...{ niva: 2 } as {} }];
     const forTroNy = migrate(forTro).tron?.[0], hogBud = (forTroNy?.bud ?? []).filter(b => b.id === 'hogtid');
+    const nr = SIM.UPPGRADERING_NR, fel = nr.filter((n, i) => i > 0 && n <= nr[i - 1]!);
     const forst: Koll[] = [
+      [`uppgraderingarnas nummer är unika och stigande (${nr.length} stycken, till ${nr.at(-1)}; fel: ${fel.join(', ') || 'inga'}), och sparversionen är det högsta (${SPARVERSION})`, !fel.length && SPARVERSION === Math.max(...nr)],
       [`trons högtider i en sparad by blir bud (${hogBud.map(b => SIM.hogtidNamn(b.v)).join(', ')})`, hogBud.length === 4 && hogBud.every(b => SIM.hogtidAv(b.v).form === 'gille')],
       ['den sparade nivån tas bort ur tron (steg 10.3.8)', !!forTroNy && !('niva' in forTroNy)],
       [`en by som sparas varje timme blir samma by som en som inte sparas (tre dygn)`, sparLika],

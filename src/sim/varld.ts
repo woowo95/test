@@ -373,6 +373,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
   }],
+  [83, 'kroppen har ett sömnbehov vid sidan av vilan (steg 16.1.140): alla i en sparad by börjar utsövda, som i en ny by', s => {
+    for (const p of s.people) p.somn ??= 1;
+  }],
   [84, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
     const k = kalender(s);
     if (iIstiden(k.ai)) s.vinterDog = nodDod(s) - s.people.filter(p => p.died !== undefined && p.died >= k.start && /^av (svält|kyla)/.test(p.cause ?? '')).length;
@@ -397,6 +400,8 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
 // (lagrets ordning läser husens rektanglar)
 function husRek(s: State) { for (const h of s.hus ?? []) { h.rek ??= [{ x: h.x, y: h.y, w: h.w, h: h.h }]; if (h.ut) h.ut.rek ??= [{ x: h.ut.x, y: h.ut.y, w: h.ut.w, h: h.ut.h }]; } }
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
+// numren i ordning (scenariot sparning): två uppgraderingar med samma nummer, eller ett lägre efter ett högre, gör att en sparad by hoppar över en
+export const UPPGRADERING_NR: readonly number[] = UPPGRADERINGAR.map(([n]) => n);
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }
 function uppgradera(s: State) {
   if ((s.v ?? 1) < ALDSTA_SPARNING) throw new ForGammalBy(s.v ?? 1);

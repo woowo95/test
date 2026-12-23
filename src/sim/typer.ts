@@ -283,6 +283,7 @@ export interface Person {
   pot: Record<Stat, number>; skill: Record<Skill, number>;
   delar?: Record<string, number>; // arbetet mot nästa hela sak, per slag (steg 2.10.7, lager.ts)
   hunger: number; rest: number; social: number; health: number;
+  somn: number; // sömnbehovet: 1 = utsövd, 0 = helt slut. Sjunker så länge man är vaken och stiger bara i sömnen (steg 16.1.140, needsStep i steg.ts)
   ovade?: Skill[]; // färdigheterna hen övat sedan rykten räknades senast (yrkesnamnen, steg 15.3.16, rykten.ts)
   naraDod?: 1; // blodet har varit nära döden sedan hen fick sina sår (seglivad, steg 15.3.16, halsa.ts)
   blot?: number; // hur blöt personen är av regnet, 0 till 1 (steg 2.11.1, vader.ts)
