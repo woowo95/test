@@ -41,6 +41,8 @@ export const innehallAv = (t: Ting) => t.inne?.ag ?? t.agare;
 export const innehallKrok = { namn: (v: string) => v };
 // någon annan än krukans ägare har något i den: den är upptagen, och krukans ägare lämnar den inte ifrån sig så länge
 export const annansI = (t: Ting) => !!t.inne && innehallAv(t) !== t.agare;
+// behållarna där id har något i en annans
+export const iAndras = (s: State, id: number) => tingOf(s).filter(t => annansI(t) && innehallAv(t) === id);
 // hur nära ägaren ag tinget är när hen tar ett: sitt eget, sedan byns, sedan en annans (redskapen, och kärlen en vätska hälls upp i)
 export const narmast = (ag: number, t: Ting) => t.agare === ag ? 0 : t.agare === BYN ? 1 : 2;
 // är dragdjuret med id:t spänt för en släde som är ute på en tur (steg 10.10.3, fordon.ts)?

@@ -14,7 +14,7 @@ import { antal, iMening } from './ord';
 // Ur den långa kodkartan (steg 16.1.47):
 // Delningen efter rikedom och arvingarnas behov gäller inte.
 import { husNytt } from './byggnad';
-import { annansI, innehallAv, innehallKrok, tingOf, type Ting } from './agande';
+import { annansI, iAndras, innehallKrok, tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
 import { count, isKin, isParent, living, log } from './folk';
 import { kronika } from './historik';
@@ -65,7 +65,7 @@ export function inherit(s: State, p: Person) {
   const tools = tingOf(s).filter(t => t.agare === p.id).sort((a, b) => agtVarde(b, p.id) - agtVarde(a, p.id) || a.id - b.id);
   for (const t of tools) ge(tingNamn(t).toLowerCase(), agtVarde(t, p.id), id => { t.agare = id; }, tingNamn(t) === sakNamn(t.k) ? t.k : undefined); // vanliga saker räknas ihop per slag
   // det hen hade i andras krukor (steg 16.3.443) ärvs för sig, och krukan är kvar hos sin ägare
-  const drycker = tingOf(s).filter(t => annansI(t) && innehallAv(t) === p.id);
+  const drycker = iAndras(s, p.id);
   for (const t of drycker) ge(`${t.inne!.n} ${innehallKrok.namn(t.inne!.v)}`, agtVarde(t, p.id), id => { t.inne!.ag = id; });
   // djuren (steg 9.8.1) ärvs som redskapen, ett i taget till den som hittills fått minst. Det trogna djuret (fältet lojal, hunden) ärvs inte: det går till den som matat det mest (steg 9.8.3 och 16.3.141, tamdjur.ts)
   for (const d of tamdjurOf(s).filter(d => d.agare === p.id && !tamArt(d.art).lojal).sort((a, b) => a.id - b.id)) ge(`${tamArt(d.art).ord[0]} ${tamArt(d.art).ord[1]}`, tamVarde(d.art), id => { d.agare = id; });

@@ -200,8 +200,8 @@ export function bryggKlar(s: State, p: Person, ref?: number) {
     if (upp > 0) { count(s, 'sprit', upp); if (n > 0) kar.bran.n = n; else kar.bran = undefined; if (forstaGang(s, 'spritForsta')) log(s, `${p.name} hällde upp byns första sprit ur brännpannan.`, 'world', [p.id]); return; }
   }
   if (kar.sats?.klar) {
-    const sats = kar.sats, giv = arbetarAt(p) === undefined && sats.v === 'ol' ? byId(s, satsAv(s, sats.ag)) : undefined;
-    // öl vid högtiden (steg 10.3.23): den som följer budet ger kyrkan av sitt öl, men inte av det som hälls upp i arbetet åt kunderna
+    const sats = kar.sats, giv = !sats.kund && sats.v === 'ol' ? byId(s, satsAv(s, sats.ag)) : undefined;
+    // öl vid högtiden (steg 10.3.23): den som följer budet ger kyrkan av sitt öl, men inte av det som bryggdes åt kunderna
     const n = hallUpp(s, p, sats.v, sats.n, sats.ag, () => { const tr = giv && olTillKyrkan(s, giv); if (!tr) return undefined; count(s, 'ol_kyrkan'); return kyrkaId(tr.id); });
     count(s, 'tappat_' + kar.sats.v, kar.sats.n - n);
     if (n > 0) kar.sats.n = n; else kar.sats = undefined;
@@ -217,7 +217,7 @@ export function bryggKlar(s: State, p: Person, ref?: number) {
   if (d.vatten) taReceptVatten(s); // vattnet ur behållaren (steg 12.1.251)
   const forsta = !(kar.brygt ?? 0); // karet behåller jästen; den första satsen tar dubbelt så lång tid (steg 9.6.13)
   const malt = !!d.av.malt; // det som bryggs av malt (ölet och svagdrickan)
-  kar.sats = { v, n: d.ger, ag: agareFor(p), jas: 0, dygn: d.dygn * (malt && forsta ? 2 : 1), ...(malt && forsta && rnd(s, 'mat', p) < BRYGG.surForsta ? { sur: 1 as const } : {}) };
+  kar.sats = { v, n: d.ger, ag: agareFor(p), ...(arbetarAt(p) !== undefined ? { kund: 1 as const } : {}), jas: 0, dygn: d.dygn * (malt && forsta ? 2 : 1), ...(malt && forsta && rnd(s, 'mat', p) < BRYGG.surForsta ? { sur: 1 as const } : {}) };
   kar.brygt = (kar.brygt ?? 0) + 1;
   count(s, 'brygt_' + v);
   specialSats(s, p, v, Object.keys(d.av), ageIndex(s), VATSKOR[v].namn); // byns egen dryck (steg 10.7.29)

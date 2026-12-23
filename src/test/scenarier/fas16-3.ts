@@ -7314,7 +7314,7 @@ SCENARIER.agarvaror = {
 
 // steg 16.3.443: den som brygger äger det hen bryggt, vems krukan än är
 SCENARIER.egetol = {
-  text: 'Steg 16.3.443: den som brygger äger det hen bryggt och häller upp det i sin egen kruka först, sedan byns, sedan en hen får låna. Bryggaren får sina 8 öl i sin egen stora kruka, vilken kruka som än är äldst och vem som än häller upp. Med bara grannens krukor lediga är ölet ändå bryggarens och krukan grannens: bryggaren säljer det till en kund, men inte grannen. Krukan hos någon som är osams med bryggaren lånas inte. Den tomma krukan är ledig för sin ägare igen. Spriten går samma väg, ölet till högtiden är kyrkans, och det bryggaren hade i grannens kruka ärvs',
+  text: 'Steg 16.3.443: den som brygger äger det hen bryggt och häller upp det i sin egen kruka först, sedan byns, sedan en hen får låna. Bryggaren får sina 8 öl i sin egen stora kruka, vilken kruka som än är äldst och vem som än häller upp. Med bara grannens krukor lediga är ölet ändå bryggarens och krukan grannens: bryggaren säljer det till en kund, men inte grannen. Krukan hos någon som är osams med bryggaren lånas inte. Den tomma krukan är ledig för sin ägare igen. Spriten går samma väg, ölet till högtiden är kyrkans men inte det som bryggts åt tavernans kunder, och det bryggaren hade i grannens kruka ärvs och står i hens lista över det hen äger',
   kor: () => {
     const BYN = SIM.BYN;
     type Vem = 'egen' | 'granne' | 'byn' | 'ovän';
@@ -7334,7 +7334,7 @@ SCENARIER.egetol = {
     };
     type By = ReturnType<typeof by>;
     // satsen läggs av p och jäser klart i karet
-    const brygd = (b: By) => { SIM.iHelaForradet(() => SIM.bryggKlar(b.s, b.p, b.kar.id)); const lagd = b.kar.sats?.v; b.kar.brygt = 2; for (let i = 0; i < 100 && b.kar.sats && !b.kar.sats.klar; i++) SIM.stepBrygg(b.s, 3600); return lagd === 'ol' && !!b.kar.sats?.klar; };
+    const brygd = (b: By, kund = false) => { const lagg = () => SIM.iHelaForradet(() => SIM.bryggKlar(b.s, b.p, b.kar.id)); if (kund) SIM.iEget(b.p, lagg); else lagg(); const lagd = b.kar.sats?.v; b.kar.brygt = 2; for (let i = 0; i < 100 && b.kar.sats && !b.kar.sats.klar; i++) SIM.stepBrygg(b.s, 3600); return lagd === 'ol' && !!b.kar.sats?.klar; };
     const olAv = (b: By, ag: number) => SIM.karlAv(b.s, ag, 'ol').reduce((n, t) => n + t.inne!.n, 0);
     // de fyllda krukorna i ordning, och vad var och en har
     const upp = (krukor: Vem[], vem: 'p' | 'g' = 'p') => { const b = by(krukor), klar = brygd(b); SIM.bryggKlar(b.s, b[vem], b.kar.id); return { ...b, klar, i: b.ting.map(t => t.inne?.n ?? 0), hens: olAv(b, b.p.id), grannens: olAv(b, b.g.id), byns: olAv(b, BYN) }; };
@@ -7369,6 +7369,17 @@ SCENARIER.egetol = {
       kar.sats = { v: 'ol', n: 8, ag: p.id, jas: 0, dygn: 1, klar: 1 }; SIM.bryggKlar(s, p, kar.id);
       return { kyrkans: SIM.olAntal(s, tr), krukan: k.agare === g.id, dricks: !!SIM.medVatska(s, 'ol') };
     })();
+    // alla följer budet: satsen bryggaren lagt åt tavernans kunder är till dem, vem som än häller upp den, men en hen bryggt för egen del ges till kyrkan
+    const medBud = (kund: boolean, vem: 'p' | 'g') => {
+      const b = by(['egen']), klar = brygd(b, kund), tr: SIM.Tro = { ...medTro(6, 4).tr, bud: (['hogtid', 'olHogtid'] as const).map(id => ({ id, t: b.s.now })) };
+      b.s.tron = [tr]; for (const q of SIM.living(b.s)) { q.tro = tr.id; q.troStyrka = 90; }
+      SIM.bryggKlar(b.s, b[vem], b.kar.id);
+      return { ok: klar && !b.kar.sats, kyrkans: SIM.olAntal(b.s, tr), hens: olAv(b, b.p.id) };
+    };
+    const kunder = (['p', 'g'] as const).map(v => medBud(true, v)), egetBud = (['p', 'g'] as const).map(v => medBud(false, v));
+    // raderna i personrutans lista (Förmögenhet): ölet i grannens kruka är en egen rad hos bryggaren, och grannens rad är den tomma krukan
+    const rl = upp(['granne']), rP = SIM.formogenhetTing(rl.s, rl.p.id), rG = SIM.formogenhetTing(rl.s, rl.g.id), k0 = rl.ting[0]!, olRad = rP.filter(x => x.inne), gRad = rG.filter(x => x.t === k0);
+    const radSumma = [rl.p, rl.g].every(q => { const d = SIM.formogenhetDelar(rl.s, q.id); return Math.abs(SIM.formogenhetTing(rl.s, q.id).reduce((n, x) => n + x.varde, SIM.agdaDjur(rl.s, q.id)) - d.redskap - d.klader) < 1e-9; });
     return [
       ...egna.map(({ k, u }) => [`krukorna är ${k.join(', ')} (den äldsta först): bryggaren får ${u.hens} öl i sin egen kruka (${u.i.join(', ')}), och grannen ${u.grannens}`, u.klar && u.hens === 8 && u.grannens === 0 && u.byns === 0 && u.i.every((n, i) => n === (k[i] === 'egen' ? 8 : 0))] as [string, boolean]),
       [`ölet är bryggarens också när grannen häller upp det (${avGranne.hens}, grannen ${avGranne.grannens}) i bryggarens kruka (${avGranne.i.join(', ')})`, avGranne.hens === 8 && avGranne.grannens === 0 && avGranne.i[1] === 8],
@@ -7382,6 +7393,9 @@ SCENARIER.egetol = {
       [`spriten hälls upp i bryggarens egen lilla kruka före grannens (${spEgen.i.join(', ')}), och är hens också i grannens (${spLan.hens})`, spEgen.val === 'sprit' && spEgen.i[0] === 0 && spEgen.i[1] === 1 && spEgen.hens === 1 && spLan.i[0] === 1 && spLan.hens === 1 && spLan.b.ting[0]!.agare === spLan.b.g.id],
       [`den som bränner äger spriten i pannan (${brann ? 'ja' : 'nej'})`, brann],
       [`ölet till högtiden är kyrkans (${hogtid.kyrkans}), ingen annan dricker det, och krukan är grannens`, hogtid.kyrkans === 8 && hogtid.krukan && !hogtid.dricks],
+      [`ölet bryggt åt tavernans kunder är bryggarens fast hen följer budet, både när hen själv och när grannen häller upp det (${kunder.map(x => x.hens).join(', ')}, kyrkan ${kunder.map(x => x.kyrkans).join(', ')})`, kunder.every(x => x.ok && x.hens === 8 && x.kyrkans === 0)],
+      [`ölet hen bryggt för egen del är kyrkans, vem som än häller upp det (${egetBud.map(x => x.kyrkans).join(', ')}, bryggaren ${egetBud.map(x => x.hens).join(', ')})`, egetBud.every(x => x.ok && x.kyrkans === 8 && x.hens === 0)],
+      [`listan över det bryggaren äger har ölet i grannens kruka som en egen rad (${olRad.map(x => `${x.t.inne!.n} öl, ${x.varde.toFixed(2)}`).join('; ')}), grannens rad är den tomma krukan, och raderna och summan säger samma sak`, olRad.length === 1 && olRad[0]!.t === k0 && k0.inne!.n === 8 && Math.abs(olRad[0]!.varde - 8 * SIM.grundvarde('ol')) < 1e-9 && gRad.length === 1 && !gRad[0]!.inne && Math.abs(gRad[0]!.varde - SIM.tingVarde({ ...k0, inne: undefined })) < 1e-9 && radSumma],
     ] as [string, boolean][];
   },
 };

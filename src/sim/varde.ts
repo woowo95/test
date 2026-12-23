@@ -17,7 +17,7 @@ import { ACTS, SNABBARE } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf } from './saker';
 import { TEK } from './teknik';
 import { agarVarde, wornOf } from './lager';
-import { Ting, innehallAv, tingOf } from './agande';
+import { Ting, allaTing, iAndras, innehallAv, tingOf } from './agande';
 import { kvVarde } from './kvalitet';
 import { Bit, Hus, MATERIAL, bitsOf, housesOf } from './byggnad';
 import { State } from './typer';
@@ -188,10 +188,16 @@ export function formogenheter(s: State) {
 }
 // djuren id äger: tamdjuren, hönsen och bisamhällena, som räknas med redskapen och aldrig är betalning (skatten)
 export const agdaDjur = (s: State, id: number) => djurVarde(s, id) + samhallen(s).filter(t => t.ag === id).length * BIN.varde;
+// de ting id äger och det hen har i andras behållare (inne), med värdet av det som är hens: raderna i personrutans lista och delarna
+// i förmögenheten räknas av samma rader, så att de alltid säger samma sak (steg 16.3.443)
+export const formogenhetTing = (s: State, id: number): { t: Ting; inne?: true; varde: number }[] => [
+  ...allaTing(s).filter(t => t.agare === id).map(t => ({ t, varde: agtVarde(t, id) })),
+  ...iAndras(s, id).map(t => ({ t, inne: true as const, varde: agtVarde(t, id) })),
+];
 // en persons förmögenhet i delar (steg 3.6.4): redskapen, kläderna (var de än ligger, också i kistan), andelarna i förrådet och egna hus
 export function formogenhetDelar(s: State, id: number) {
   let redskap = 0, klader = 0, hus = 0;
-  for (const t of tingOf(s)) { const v = agtVarde(t, id); if (SAKER[t.k]?.klad) klader += v; else redskap += v; }
+  for (const { t, varde } of formogenhetTing(s, id)) if (SAKER[t.k]?.klad) klader += varde; else redskap += varde;
   redskap += agdaDjur(s, id); // djuren (steg 9.8.1), hönsen och bisamhällena (steg 12.1.60)
   const forrad = agarVarde(s, grundvarde).get(id) ?? 0;
   for (const h of housesOf(s)) if (h.ag === id) hus += husVarde(s, h);
