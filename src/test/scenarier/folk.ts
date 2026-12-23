@@ -3478,7 +3478,7 @@ SCENARIER.rovarhopp = {
     // barnet är vaket och ute, som när scenariot skrevs: sedan steg 15.1.46 sover det kvar på morgonen, och då gömmer sig de vuxna
     // i stället för att slåss, så att ingen strid flyttar rövarna
     for (const p of living(s)) if (p.task?.act === 'sova') { p.rest = SIM.VAL.nattVilaBarn; SIM.avbryt(s, p); p.task = undefined; }
-    const f = rovarGang(s, 4, undefined, { anfaller: true });
+    const f = rovarGang(s, 2, undefined, { anfaller: true }); // två: möter de tre vuxna fler med yxor (steg 16.3.269) gömmer de sig, och då flyttar ingen strid rövarna
     const t0 = s.now, max = SIM.GANG.fart * 0.1 * 1.6 + 0.05;
     let hopp = 0, prov = 0, fel = 0;
     while (s.now - t0 < 20 * 60 * 1000 && SIM.rovarna(s, f).length) {

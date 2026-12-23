@@ -1941,7 +1941,7 @@ SCENARIER.overflod = {
 };
 
 SCENARIER.handlarprat = {
-  text: 'Småprat med handlaren (steg 4.5.4.15, handel.ts): medan handlaren är i byn småpratar byborna som är nära med hen, som med en bybo (samtalen, symbolen och pratbubblan), också de som inte handlar. Ingen kunskap byts och relationerna ändras inte: samtalet påverkar bara humöret.',
+  text: 'Småprat med handlaren (steg 4.5.4.15, handel.ts): medan handlaren är i byn småpratar byborna som är nära med hen, som med en bybo (samtalen, symbolen och pratbubblan), också de som inte handlar. Ingen kunskap byts och ingen annan relation ändras: samtalet påverkar humöret och relationen till handlaren, som ett småprat mellan två bybor (steg 16.3.339).',
   kor: () => {
     const s = createState(6, START);
     rikBy(s); tandEld(s); setAmount(s, 'ved', 40); setAmount(s, 'grenar', 30); setAmount(s, 'torrgras', 30); /* (ingen fara går före handeln) */ SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
@@ -1949,12 +1949,13 @@ SCENARIER.handlarprat = {
     const h = s.handlare!, [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const social = (p: Person, x: number, y: number) => { p.x = x; p.y = y; p.task = { act: 'samtal', phase: 'do', tx: x, ty: y, until: s.now + HOUR, carry: 0, dark: false, why: '' } as Task; };
     social(a, SIM.hp(s, h).x + 1, SIM.hp(s, h).y + 1); social(b, SIM.hp(s, h).x + 30, SIM.hp(s, h).y); // a är nära handlaren, b långt borta
-    const rels = JSON.stringify(s.rels), kan = JSON.stringify(a.tek ?? null), skill = JSON.stringify(a.skill);
+    const medH = SIM.relKey(h.id, a.id), rel = SIM.gastRel(s, h, a), op0 = rel.op, prat0 = rel.talks, andra = () => JSON.stringify(Object.entries(s.rels).filter(([k]) => k !== medH)), rels = andra(), kan = JSON.stringify(a.tek ?? null), skill = JSON.stringify(a.skill);
     const ev: SIM.TalkEvent[] = [];
     SIM.pratMedHandlare(s, SIM.HANDEL.pratSek * 2, ev); // så lång tid att hen säkert pratar
     const tanke = a.thoughts.some(x => x.text.includes(SIM.hp(s, h).name) && x.text.startsWith('Småprat')), ingenB = !b.thoughts.some(x => x.text.includes(SIM.hp(s, h).name));
     const handelse = ev.some(e => e.a === a.id && e.b === h.id && e.kind === 'småprat') && !ev.some(e => e.a === b.id);
-    const bara = JSON.stringify(s.rels) === rels && JSON.stringify(a.tek ?? null) === kan && JSON.stringify(a.skill) === skill;
+    const mott = rel.op !== op0 && rel.talks === prat0 + 1 && s.rels[medH] === rel;
+    const bara = andra() === rels && JSON.stringify(a.tek ?? null) === kan && JSON.stringify(a.skill) === skill;
     // medan någon handlar pratar varken hen eller handlaren med någon annan; den som står i kö får prata (steg 4.5.7.5)
     const c = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)[2];
     h.affar = { vem: b.id, namn: b.name, fas: 'bud', kop: [], bud: [], hamta: [], framme: [], nej: 0, f: SIM.HANDEL.forstaBud, t: s.now };
@@ -1976,7 +1977,8 @@ SCENARIER.handlarprat = {
     return [
       ['den som sitter vid elden nära handlaren småpratar med hen och får en tanke om det', tanke],
       ['samtalet blir ett småprat med handlaren (bubblan), den som är långt borta pratar inte', handelse && ingenB],
-      ['ingen kunskap, färdighet eller relation ändras', bara],
+      ['ingen kunskap, färdighet eller annan relation ändras', bara],
+      [`relationen till handlaren ändras av pratet (${op0.toFixed(1)} till ${rel.op.toFixed(1)})`, mott],
       ['medan någon handlar pratar varken hen eller handlaren med någon annan, men den som står i kö får prata', tyst],
       [`i spelet småpratar byborna med handlaren medan hen är i byn (${t.stat?.handlarPrat ?? 0} gånger)`, (t.stat?.handlarPrat ?? 0) > 0],
     ];
@@ -2955,7 +2957,7 @@ SCENARIER.rovarrop = {
       const f = rovarGang(s, 3, { x: m.x + 6, y: m.y }, { anfaller: true }); f.sedd = s.now;
       const rov = SIM.rovarna(s, f);
       for (const p of vuxna) p.pot.styrka = p.pot.uthallighet = 20;
-      for (const q of rov) { q.pot.styrka = q.pot.uthallighet = q.pot.smidighet = 3; q.pot.mod = 20; } // rövarna blir svårt skadade, så att det skrivs rader om dem
+      for (const q of rov) { q.pot.styrka = q.pot.uthallighet = q.pot.smidighet = 12; q.pot.mod = 20; } // rövarna är svagare och blir skadade, men inte så svaga att de ger sig före första slaget (steg 16.3.184)
       korTills(s, () => !!SIM.flockStrid(s, f), 900);
       const g = SIM.flockStrid(s, f); if (!g) continue;
       strider++;
