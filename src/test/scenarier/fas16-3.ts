@@ -8121,7 +8121,7 @@ SCENARIER.fardgast = {
     const har = farder();
     // gästerna går hem: de står vid kanten mot sin by och flyr
     for (const p of gaster) { p.gast!.flytt = true; const ut = SIM.kantMot(s, k.id) ?? { x: 0.6, y: 0.6 }; p.x = ut.x; p.y = ut.y; }
-    for (let i = 0; i < 20 && s.people.some(p => gaster.includes(p)); i++) step(s, 5);
+    for (let i = 0; i < 20 && s.people.some(p => gaster.includes(p)); i++) SIM.step(s, 5);
     const hemma = !s.people.some(p => p.gast?.klan === k.id) && NAMN.every(n => k.personer.find(q => q.namn === n)?.kropp);
     utanFarder(s);
     const sen = farder(), utan = (l: string[]) => l.length > 0 && !l.some(n => NAMN.includes(n)), antal = (l: string[], n: string) => l.filter(q => q === n).length;
