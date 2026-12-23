@@ -222,7 +222,8 @@ export function runstenKlar(s: State, p: Person, t: Task) {
   count(s, 'runsten'); count(s, 'runsten_' + l.slag); if (bild) { count(s, 'bildsten'); if (l.motiv) count(s, 'bildsten_' + l.motiv); }
   handelse(s, p, 'skrev', undefined, 'en runsten'); if (l.slag === 'minne') tanke(p, 'resteMinnessten', s.now, { namn: l.om.namn }); else tanke(p, l.slag === 'helig' ? 'ristadeHeliga' : l.lag ? 'ristadeLag' : 'resteBedrift', s.now);
   const rad = l.slag === 'minne' ? `${p.name} reste en runsten efter ${l.om.namn}.` : l.lag ? `${p.name} ristade lagen ${l.om.namn.toLowerCase()} på en sten.` : l.slag === 'helig' ? `${p.name} ristade de heliga kvädena (${l.om.namn.toLowerCase()}) på en sten.` : `${p.name} reste en bildsten om ${bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift')}.`;
-  log(s, rad, 'rel', [p.id]); notis(s, 'runsten', rad, [p.id], { x, y }); kronikaBer(s, 'k_runsten', id, { namn: p.name, om: l.slag === 'minne' ? l.om.namn : bild ? bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift') : l.om.namn.toLowerCase(), minne: l.slag === 'minne', lagen: !!l.lag, kvaden: l.slag === 'helig', bild });
+  const kvaden = l.slag === 'helig';
+  log(s, rad, 'rel', [p.id]); notis(s, 'runsten', rad, [p.id], { x, y }); kronikaBer(s, 'k_runsten', id, { namn: p.name, om: bild ? bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift') : l.lag || kvaden ? l.om.namn.toLowerCase() : l.om.namn, lagen: !!l.lag, kvaden, bild });
 }
 
 // ---------- att läsa stenen ----------

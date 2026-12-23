@@ -2928,7 +2928,7 @@ const MDEF = {
     'De som tror på {tro} fick en förfader att be till. Det var {gud}, som en gång levde i byn och nu vakar över {rar}.',
   ],
   k_heligPlats: [
-    'Platsen {om} blev helig för {tro}. Man kallar den {plats}.',
+    'Platsen {om} blev helig för {tro}. Den kallas {plats}.',
     'De som ber till {tro} fick en ny plats att gå till: {plats}, {om}.',
   ],
   k_vanhelgad: [
@@ -3093,8 +3093,8 @@ const MDEF = {
   ],
   // skrifterna (skrift.ts): {om} = vem eller vad stenen är om, {titel} = skriftens rubrik
   k_runsten: [
-    { t: '{namn} reste en runsten efter {om}.', om: f => f.minne === true },
-    { t: 'Den som går förbi stenen som {namn} reste ska minnas {om}.', om: f => f.minne === true },
+    { t: '{namn} reste en runsten efter {om}.', om: f => !f.lagen && !f.kvaden && !f.bild },
+    { t: 'Den som går förbi stenen som {namn} reste ska minnas {om}.', om: f => !f.lagen && !f.kvaden && !f.bild },
     { t: '{namn} ristade lagen {om} på en sten.', om: f => f.lagen === true },
     { t: 'Den som ville veta vad lagen {om} säger kunde nu läsa den på stenen som {namn} ristat.', om: f => f.lagen === true },
     { t: '{namn} ristade de heliga kvädena ({om}) på en sten.', om: f => f.kvaden === true },

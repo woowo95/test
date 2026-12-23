@@ -158,7 +158,7 @@ function riverHeligt(s: State, k: Klan | undefined) {
   count(s, 'heligt_krig');
   for (const tr of s.tron ?? []) {
     // altaret och gudabilden i trons hus förstörs, och huset är inte klart förrän altaret står igen (steg 10.3.19)
-    for (const st of stationerOf(s).filter(q => q.tro === tr.id && (q.k === 'altare' || q.k === 'gudabild'))) { const tx = `${k?.namn ?? 'Anfallarna'} slog sönder ${st.k === 'altare' ? 'altaret' : 'gudabilden'} i ${troNamn(tr, s).toLowerCase()}s hus.`; rivStation(s, st, tx); kronikaBer(s, 'k_heligtKross', st.id, { anfall: k?.namn ?? 'anfallarna', vad: st.k === 'altare' ? 'altaret' : 'gudabilden', tro: liten(troNamn(tr, s)) }); }
+    for (const st of stationerOf(s).filter(q => q.tro === tr.id && (q.k === 'altare' || q.k === 'gudabild'))) { const vad = st.k === 'altare' ? 'altaret' : 'gudabilden', tx = `${k?.namn ?? 'Anfallarna'} slog sönder ${vad} i ${troNamn(tr, s).toLowerCase()}s hus.`; rivStation(s, st, tx); kronikaBer(s, 'k_heligtKross', st.id, { anfall: k?.namn ?? 'anfallarna', vad, tro: liten(troNamn(tr, s)) }); }
     for (const p of troende(s, tr)) p.troStyrka = Math.max(0, (p.troStyrka ?? 0) - RADER.skandad);
   }
   for (const h of s.heliga ?? []) if (!h.skandad) vanhelgaPlats(s, h);
