@@ -463,7 +463,8 @@ export function isKin(a: Person, b: Person) {
   return isParent(b, a) || isParent(a, b) ||
     (a.mother !== undefined && a.mother === b.mother) || (a.father !== undefined && a.father === b.father);
 }
-export function similarity(a: Person, b: Person) {
+// hur lika två är i personligheten: en av de tre delarna i likheten (similarity i relationer.ts)
+export function personLikhet(a: Person, b: Person) {
   let d = 0;
   for (const k of ['nyfikenhet', 'flit', 'empati', 'mod'] as Stat[]) d += Math.abs(a.pot[k] - b.pot[k]);
   return 1 - d / 40; // -0,9 (helt olika) till 1 (lika)

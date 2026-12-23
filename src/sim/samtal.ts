@@ -2,7 +2,7 @@ import { talaForSed } from './seder';
 import { fraktionSamtal } from './rost';
 import { personHand } from './personlogg';
 import { barnTill, upplev } from './uppvaxt';
-import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, franMitt, getRel, isKin, living, log, similarity, stat } from './folk';
+import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, franMitt, getRel, isKin, living, log, stat } from './folk';
 import { blocked, gridOf } from './byggnad';
 import { tileOf } from './mark';
 import { sittAt, stationAt } from './stationer';
@@ -16,7 +16,7 @@ import { askForGift } from './behov';
 import { ACTS } from './handlingar';
 import { balans } from './balans';
 import { trangselVid } from './trangsel';
-import { RELT, arArke, arBast, arMentor, arRivaler, minnsRel, minnsSamtal, skiljGrans } from './relationer';
+import { RELT, arArke, arBast, arMentor, arRivaler, minnsRel, minnsSamtal, similarity, skiljGrans } from './relationer';
 import { tankePa } from './teknik';
 import { lonTankbar } from './lon';
 import { AMNEN, BERATT, loggBer, samtalAmne, samtalBorjar } from './berattelser';
@@ -241,7 +241,7 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
 
   // hur samtalet går: kemi, likhet och empati, och hur charmig och vacker den andra är. Den med låg karisma och
   // skönhet blir lättare illa omtyckt.
-  let out = r.chem * SAMTAL.utKemi + similarity(a, b) * SAMTAL.utLikhet + (stat(a, 'empati', now) + stat(b, 'empati', now)) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (rnd(s, 'samtal', a) - 0.5) * SAMTAL.utBrus;
+  let out = r.chem * SAMTAL.utKemi + similarity(s, a, b) * SAMTAL.utLikhet + (stat(a, 'empati', now) + stat(b, 'empati', now)) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (rnd(s, 'samtal', a) - 0.5) * SAMTAL.utBrus;
   // charmen påverkar vänskapen, inte förälskelsen (den har egen dragning), och inte mellan par och släkt
   const like = a.partner === b.id || isKin(a, b) ? 0 : (vanCharm(b, now) - 8) / SAMTAL.charmDiv;
   if (isKin(a, b)) out += SAMTAL.slaktUt;

@@ -1,7 +1,7 @@
 import { honom } from './ord';
 import { personHand, personNara } from './personlogg';
 import { upplev } from './uppvaxt';
-import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, relKey } from './folk';
+import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, personLikhet, relKey } from './folk';
 import { DAY, HOUR, Person, Rel, SKILLS, SamtalPost, Skill, State } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
@@ -11,6 +11,10 @@ import { kronikaBer, loggBer } from './berattelser';
 import { FEST, nyRitual } from './kultlatt';
 import { dampning } from './rykten';
 import { tanke } from './tankar';
+import { SED_LIST, drar, vana } from './seder';
+import { sedOppen } from './styre';
+import { FRITID } from './val';
+import { TIMMINNEN } from './timminne';
 
 // ---------- balanstal (regel 8) ----------
 // Relationstyperna (steg 3.1.1, "Relationstyper" i designdokumentet). Relationen (op) går från -100 till 100; vän, nära vän,
@@ -60,7 +64,61 @@ export const RELT = balans('relationer', {
   bastArbete: 1.15, mentorArbete: 1.2, ovanArbete: 0.85,
   bastSitt: 0.6, // vid elden sätter man sig bredvid sin bästa vän med den här chansen
   ovanAvstand: 1.5, // och inte närmare en ovän än så här (rutor)
+  // likheten (similarity, steg 16.3.346): vikterna för personligheten, värderingarna och intressena i snittet
+  likPerson: 0.5, likVarde: 0.3, likIntresse: 0.2,
+  likTro: 0.5, // tron är så stor del av värderingarna, sederna resten
+  likYrke: 0.5, // yrket är så stor del av intressena, fritidens vanor resten
+  likFritid: 1, // den som har minst så här många timmar av vanor på fritiden har intressen att jämföra
 });
+
+// ---------- likheten (steg 16.3.346) ----------
+// Hur lika två är, ett vägt snitt av tre delar på samma skala, från LIK_OLIKA (skiljer sig i allt) till 1 (lika): personligheten
+// (folk.ts), värderingarna (hur nära deras egen dragning ligger i sederna byn har öppna, och om de har samma tro) och
+// intressena (yrket och vad fritiden går till). Det en av dem saknar, som ett barns yrke eller tro, räknas inte in
+const LIK_OLIKA = -0.9;
+const lik = (del: number) => LIK_OLIKA + (1 - LIK_OLIKA) * del; // del: 0 = helt olika, 1 = lika
+// snittet av delarna som finns
+function snitt(delar: readonly (readonly [vikt: number, v: number | undefined])[]) {
+  let v = 0, tot = 0;
+  for (const [w, x] of delar) if (x !== undefined) { v += w * x; tot += w; }
+  return tot > 0 ? v / tot : undefined;
+}
+function sedLikhet(s: State, a: Person, b: Person) {
+  const da = drar(s, a), db = drar(s, b);
+  let d = 0, n = 0;
+  for (const k of SED_LIST) if (sedOppen(s, k)) { d += Math.abs(clamp(da[k], -1, 1) - clamp(db[k], -1, 1)); n++; }
+  return n ? lik(1 - d / (2 * n)) : undefined;
+}
+// det man gör på fritiden: handlingarna i raderna i FRITID, utom sömnen
+let fritidActs: string[] | undefined;
+const fritidVanor = () => fritidActs ??= [...new Set(FRITID.flatMap(f => f.akt))].filter(k => !ACTS[k].sover);
+// så stor del av fritiden de lägger på samma vanor
+function fritidLikhet(a: Person, b: Person) {
+  const va = fritidVanor().map(k => vana(a, k)), vb = fritidVanor().map(k => vana(b, k));
+  const ta = va.reduce((x, y) => x + y, 0), tb = vb.reduce((x, y) => x + y, 0);
+  if (ta < RELT.likFritid || tb < RELT.likFritid) return undefined;
+  return lik(va.reduce((x, v, i) => x + Math.min(v / ta, vb[i] / tb), 0));
+}
+const samma = (x: string | number | undefined, y: string | number | undefined) => x === undefined || y === undefined ? undefined : lik(x === y ? 1 : 0);
+export function likhetNu(s: State, a: Person, b: Person) {
+  return snitt([
+    [RELT.likPerson, personLikhet(a, b)],
+    [RELT.likVarde, snitt([[1 - RELT.likTro, sedLikhet(s, a, b)], [RELT.likTro, samma(a.tro, b.tro)]])],
+    [RELT.likIntresse, snitt([[RELT.likYrke, samma(a.tag, b.tag)], [1 - RELT.likYrke, fritidLikhet(a, b)]])],
+  ])!;
+}
+// likheten i samtalen, räknad högst en gång per timme och par. Bara simuleringen frågar här: gränssnittet frågar likhetNu, så att
+// det spelaren tittar på aldrig avgör när talet räknas
+const likMinne = new WeakMap<State, { h: number; m: Map<string, number> }>();
+TIMMINNEN.likhet = { ut: s => { const c = likMinne.get(s); return c && { h: c.h, m: [...c.m] }; }, in: (s, v) => { const o = v as { h: number; m: [string, number][] }; likMinne.set(s, { h: o.h, m: new Map(o.m) }); } };
+export function similarity(s: State, a: Person, b: Person) {
+  const h = Math.floor(s.now / HOUR), k = relKey(a.id, b.id);
+  let c = likMinne.get(s);
+  if (c?.h !== h) likMinne.set(s, c = { h, m: new Map() });
+  let v = c.m.get(k);
+  if (v === undefined) c.m.set(k, v = likhetNu(s, a, b));
+  return v;
+}
 
 // ---------- registret ----------
 // en rad per relationstyp: om p och q har den (en relation kan ha flera), varför (texten när man trycker på symbolen) och

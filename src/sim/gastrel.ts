@@ -17,10 +17,11 @@
 // de som är i byn i listan märkta gäst; handlarens sida visar byborna under I byn). Balanstalen `GASTREL`. Scenarierna
 // `handlarrel` och `gastminne`.
 import { gasterNu, hemPerson, hp } from './gast';
-import type { Person, Rel, Stat, State } from './typer';
+import type { Person, Rel, State } from './typer';
 import { balans } from './balans';
 import { count, relKey, stat } from './folk';
 import { SAMTAL, vanCharm } from './samtal';
+import { likhetNu } from './relationer';
 import { clamp, hash3 } from './slump';
 import { gastNyckel } from './gastliv';
 import { KlanPerson, klanById, klanerOf } from './klaner';
@@ -42,7 +43,6 @@ export const GASTREL = balans('gastrel', {
 export interface GastRel { irr: number; n: number; lurad?: number; lurat?: number }
 
 const tal = (s: State, nyckel: number, n: number) => hash3(s.seed, nyckel, n, 0x6c8e9cf5, 23);
-const LIKHET: Stat[] = ['nyfikenhet', 'flit', 'empati', 'mod'];
 
 // personen i grannklanen som är handlaren (där affärerna sparas)
 export const handlarPerson = (s: State, h: Handlare): KlanPerson | undefined => hemPerson(s, hp(s, h));
@@ -62,10 +62,7 @@ export function affarRel(s: State, h: Handlare, p: Person): GastRel | undefined 
 export function gillar(s: State, h: Handlare, p: Person) {
   const r = gastRel(s, h, p);
   const now = s.now, g = hp(s, h); // handlarens egna egenskaper, de som står i personrutan (steg 12.1.83)
-  let d = 0;
-  for (const k of LIKHET) d += Math.abs(g.pot[k] - p.pot[k]);
-  const likhet = 1 - d / 40;
-  const ut = r.chem * SAMTAL.utKemi + likhet * SAMTAL.utLikhet + (stat(g, 'empati', now) + stat(p, 'empati', now)) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (vanCharm(p, now) - 8) / SAMTAL.charmDiv;
+  const ut = r.chem * SAMTAL.utKemi + likhetNu(s, g, p) * SAMTAL.utLikhet + (stat(g, 'empati', now) + stat(p, 'empati', now)) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (vanCharm(p, now) - 8) / SAMTAL.charmDiv;
   return clamp(ut * GASTREL.ut + r.op / 100 - (handlarPerson(s, h)?.rel?.[p.id]?.irr ?? 0), -1, 1);
 }
 // det handlaren kräver gånger det här: mindre för den hen gillar, mer för den hen inte gillar

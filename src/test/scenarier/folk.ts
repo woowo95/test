@@ -251,6 +251,59 @@ SCENARIER.flirtkarisma = {
   },
 };
 
+SCENARIER.likasinnade = {
+  text: 'Likheten räknar också värderingar och intressen (steg 16.3.346): av två par med samma kemi och samma egenskaper blir paret med samma tro, samma åsikter och samma yrke bättre vänner än paret som skiljer sig i allt tre. Värderingarna och intressena drar var för sig, skalan går från ungefär -0,9 till 1, det ett barn saknar räknas inte in, och likheten räknas om högst en gång per timme och par',
+  kor: () => {
+    const s = createState(3, START); klockan(s, 12);
+    const asikter = { arbete: 0.7, gemenskap: 0.7, barn: 0.7, nyfikenhet: 0.7, forsiktighet: 0.7 }; // sederna som är öppna från början
+    // sex par med samma egenskaper och samma kemi; det enda som skiljer är åsikterna, tron, yrket och fritiden
+    const ny = (sida: 1 | -1, varde: boolean, intresse: boolean, alder = 25) => {
+      const p = nyInvanare(s, 'm', alder); for (const k of SIM.STATS) p.pot[k] = 10;
+      p.andlig = 50; p.tro = p.tag = undefined; p.habit = {};
+      if (varde) { p.sedTal = { v: Object.fromEntries(Object.entries(asikter).map(([k, v]) => [k, v * sida])), t: s.now }; p.tro = sida > 0 ? 1 : 2; }
+      if (intresse) { p.tag = sida > 0 ? 'Jägare' : 'Odlare'; p.habit = sida > 0 ? { sport: 6, leka: 2, sova: 20 } : { lasa: 6, strand: 2, sova: 20 }; }
+      return p;
+    };
+    const par = (olika: boolean, varde = true, intresse = true) => [ny(1, varde, intresse), ny(olika ? -1 : 1, varde, intresse)] as const;
+    const lika = par(false), skilda = par(true), vLika = par(false, true, false), vSkilda = par(true, true, false), iLika = par(false, false, true), iSkilda = par(true, false, true);
+    const lik = ([a, b]: readonly [Person, Person], t = s) => SIM.likhetNu(t, a, b);
+    // samtalen: samma par i många kopior av byn, tjugo samtal i varje med tio minuter emellan, med samma slump för paren
+    const vanskap = ([a0, b0]: readonly [Person, Person]) => {
+      let sum = 0;
+      for (let i = 0; i < 40; i++) {
+        const t = SIM.cloneState(s), a = byId(t, a0.id)!, b = byId(t, b0.id)!, r = getRel(t, a, b);
+        r.chem = 0; r.op = 0; a.rngs = { samtal: i * 7919 }; b.rngs = { samtal: i * 104729 };
+        for (let n = 0; n < 20; n++) { for (const p of [a, b]) p.hunger = p.warm = p.health = p.rest = p.social = 1; t.now += 10 * SIM.MIN; SIM.converse(t, a, [b]); }
+        sum += r.op;
+      }
+      return sum / 40;
+    };
+    const [vanL, vanS, vanVL, vanVS, vanIL, vanIS] = [lika, skilda, vLika, vSkilda, iLika, iSkilda].map(vanskap);
+    // ytterligheterna och barnet
+    const [x, y] = par(true); for (const k of SIM.STATS) { x.pot[k] = 20; y.pot[k] = 1; }
+    for (const [p, v] of [[x, 5], [y, -5]] as const) p.sedTal = { v: Object.fromEntries(SIM.SED_LIST.map(k => [k, v])), t: s.now };
+    const barn = ny(1, false, false, 4), vuxen = ny(1, false, false); vuxen.tro = 1; vuxen.tag = 'Jägare'; vuxen.habit = { sport: 6 };
+    const likBarn = lik([barn, vuxen]); // samma egenskaper och samma dragning: bara det som finns hos båda, alltså helt lika
+    // en gång per timme och par: ett byte av tro märks först nästa timme, från båda hållen
+    const t = SIM.cloneState(s); t.now = Math.ceil(t.now / HOUR) * HOUR + 60 * SIM.SEC;
+    const [ta, tb] = lika.map(p => byId(t, p.id)!), f1 = SIM.similarity(t, ta, tb); tb.tro = 2;
+    const f2 = SIM.similarity(t, tb, ta), over = SIM.franOverlamning(SIM.overlamna(t)), f3 = SIM.similarity(over, byId(over, ta.id)!, byId(over, tb.id)!);
+    t.now += HOUR; const f4 = SIM.similarity(t, ta, tb);
+    // likheten i byn som lever av sig själv håller sig på skalan
+    const by = createState(6, START); kor(by, 12);
+    const v = living(by), alla = v.flatMap((p, i) => v.slice(i + 1).map(q => SIM.likhetNu(by, p, q)));
+    return [
+      [`paret som delar tro, åsikter och yrke blir bättre vänner än paret som skiljer sig i allt tre (${vanL.toFixed(1)} mot ${vanS.toFixed(1)}, likheten ${lik(lika).toFixed(2)} mot ${lik(skilda).toFixed(2)})`, vanL > vanS + 5],
+      [`samma åsikter och tro räcker (${vanVL.toFixed(1)} mot ${vanVS.toFixed(1)})`, vanVL > vanVS && lik(vLika) > lik(vSkilda)],
+      [`samma yrke och fritid räcker (${vanIL.toFixed(1)} mot ${vanIS.toFixed(1)})`, vanIL > vanIS && lik(iLika) > lik(iSkilda)],
+      [`skalan är som förut: ${lik([x, y]).toFixed(2)} för två som skiljer sig i allt, ${lik(lika).toFixed(2)} för två som är lika i allt`, Math.abs(lik([x, y]) + 0.9) < 1e-9 && Math.abs(lik(lika) - 1) < 1e-9],
+      [`ett barn utan tro, yrke och vanor är inte olik den vuxna för det (${likBarn.toFixed(2)})`, Math.abs(likBarn - 1) < 0.02],
+      [`likheten räknas en gång per timme och par (${f1.toFixed(2)}, ${f2.toFixed(2)}, i arbetaren ${f3.toFixed(2)}, nästa timme ${f4.toFixed(2)})`, f1 === f2 && f3 === f1 && f4 < f1],
+      [`i en by som lever av sig själv skiljer paren sig, på samma skala (${Math.min(...alla).toFixed(2)} till ${Math.max(...alla).toFixed(2)}, ${alla.length} par)`, alla.length > 0 && alla.every(q => q >= -0.9 && q <= 1) && Math.max(...alla) - Math.min(...alla) > 0.2],
+    ];
+  },
+};
+
 SCENARIER.samtalslogg = {
   text: 'Relationen minns samtalen som formade den (steg 16.3.344): efter många småprat, ett stort gräl och en försoning finns det första samtalet, grälet och försoningen kvar, resten är de som ändrade tycket mest, och listan är aldrig längre än taket. Ett tryck på relationen i relationsfliken visar dem i tidsordning med ämnets symbol och en pil upp eller ner. I en by som lever av sig själv får de som pratat med varandra sin lista',
   kor: () => {
