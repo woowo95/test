@@ -45,7 +45,7 @@ const sjukFeber = (p: Person) => p.sjuk?.st !== undefined ? foljd(p, p.sjuk.teck
 import { TORST, drickPlats } from './torst';
 import { getable, takeMaterial } from './behov';
 import { bedFor } from './bygg';
-import { freeNear, roomAt } from './byggnad';
+import { blocked, freeNear, roomAt } from './byggnad';
 import { tileOf } from './mark';
 import { fordonI } from './fordon';
 import { IS, isCm, naVattnet } from './is';
@@ -55,7 +55,7 @@ import { eldPlats } from './karta';
 import { antalPa, chance, clamp, pick, rnd } from './slump';
 import { BIN, kupor, retaBo } from './bin';
 import { kladVarme } from './utrustning';
-import { Act, DAY, HOUR, HOUR_S, MIN, Person, Skill, State, Task } from './typer';
+import { Act, DAY, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typer';
 import { balans } from './balans';
 import { GANG } from './gang';
 import { blodDroppar, blodas } from './blod';
@@ -67,7 +67,9 @@ import { notis } from './notiser';
 import { tingOf } from './agande';
 import { SAKER } from './saker';
 import { forlossBradska } from './forlossning';
-import { LARMROLL, hotKrok, nyttILarmet, tryggast, vagMedHot } from './roller';
+import { STRID } from './strid'; // bara inne i funktioner: strid.ts läser den här filen
+import { GA_TID } from './paborjat';
+import { LARMROLL, farligaFor, hotKrok, nyttILarmet, tryggast, vagMedHot } from './roller';
 import { smutsigPlats } from './smuts';
 import { kn, learnK } from './kunskap';
 import { fangeMal } from './rovare'; // fången bärs till fängelset (steg 11.12.6)
@@ -134,6 +136,7 @@ export const HALSA = balans('halsa', {
   vardSist: 1, // minuter för det som görs sist i vården, när behandlingarna är gjorda: sköljningen och att lyfta upp den som ska bäras (steg 15.1.104)
   vardR: 30, // man går för att vårda den som är högst så här många rutor bort ...
   vardBort: 10, // den som vårdar sig själv när rövarna är nära prövar också platserna så här många rutor bort åt alla håll (steg 15.1.60)
+  vantaMin: 5, // den som väntar på att faran ska gå från den skadade prövar så här ofta (minuter) om hen ännu väljer att vårda just den (steg 16.3.485)
   ropR: 45, ropTim: 1, // ... och den som ropat på hjälp den senaste timmen hörs så här långt (steg 9.5.16)
   skoljMin: 0.5, // minuter det tar att skölja händerna vid vattnet på vägen till den skadade (steg 16.3.104)
   hamtaMarg: 1.5, hotTim: 3, /* hotet på vägen till lagret (0–1) väger så många timmars omväg (steg B.48) */ // vårdaren hämtar förband på vägen bara om tiden kvar räcker till vägen gånger detta (steg 9.5.16)
@@ -1070,11 +1073,67 @@ export function vardRatt(s: State, p: Person, q: Person) {
   }
   return Math.max(0.1, x);
 }
+// faran vid den skadade (steg 16.3.485, Undsättningen): samma regel som för hjälparen i striden (raddaSteg och barSteg i strid.ts), för alla
+// farliga djur och fiender (FARLIGA i roller.ts). Den som vet om en fara inom STRID.vardNara rutor från den skadade väntar STRID.hjalpAvst
+// rutor från den, går fram när den är borta och bär den som ligger till väntplatsen innan såren läggs om. Den som är i samma rum som den
+// skadade har väggarna mellan sig och det som är utanför
+const avstTill = (l: { x: number; y: number }[], at: { x: number; y: number }) => l.reduce((d, f) => Math.min(d, Math.hypot(f.x - at.x, f.y - at.y)), Infinity);
+// väntplatsen: den närmaste p som är minst STRID.hjalpAvst från alla, prövad i ringar runt den fara som är närmast den skadade
+function vantPlats(s: State, p: Person, faror: { x: number; y: number }[], q: { x: number; y: number }) {
+  const f = faror.reduce((a, b) => avstTill([b], q) < avstTill([a], q) ? b : a), kant = Math.atan2(p.y - f.y, p.x - f.x);
+  for (let r = STRID.hjalpAvst; r <= STRID.hjalpAvst * 3; r += 0.5) {
+    let bast: { x: number; y: number } | undefined, bd = Infinity;
+    for (let i = 0; i < 24; i++) {
+      const v = kant + i * Math.PI / 12, at = { x: f.x + Math.cos(v) * (r + 1e-6), y: f.y + Math.sin(v) * (r + 1e-6) }, d = avstTill([p], at);
+      if (d < bd && inMap(at.x, at.y) && !blocked(s, at.x, at.y) && avstTill(faror, at) >= STRID.hjalpAvst) { bd = d; bast = at; }
+    }
+    if (bast) return bast;
+  }
+  return { x: p.x, y: p.y };
+}
+// ska p vänta med att gå fram till q? Sätter uppgiftens mål och skäl: väntplatsen, eller den skadade när faran är borta
+function avvakta(s: State, p: Person, q: Person, t: Task) {
+  if (!ACTS[t.act].avvaktar) return false;
+  const rum = roomAt(s, q.x, q.y), inne = !!rum && roomAt(s, p.x, p.y) === rum;
+  const faror = farligaFor(s, p, t.avvaktar).filter(f => !inne || roomAt(s, f.x, f.y) === rum), vid = faror.filter(f => avstTill([f], q) < STRID.vardNara);
+  if (!vid.length) {
+    if (t.avvaktar) { const f = freeNear(s, q.x, q.y); t.avvaktar = undefined; t.tx = f.x; t.ty = f.y; t.why = `Går fram till ${q.name}, faran är borta`; count(s, 'vardFramEfterFara'); }
+    return false;
+  }
+  if (!t.avvaktar) count(s, 'vardAvvaktar');
+  if (!t.avvaktar || avstTill(faror, { x: t.tx, y: t.ty }) < STRID.hjalpAvst) { t.vantplats = vantPlats(s, p, faror, q); t.tx = t.vantplats.x; t.ty = t.vantplats.y; }
+  t.avvaktar = [...new Set(vid.map(f => f.k))]; t.why = `Väntar på avstånd tills ${vid[0].namn} är borta från ${q.name}`;
+  return true;
+}
+// medan p vårdar eller väntar (MEDAN i steg.ts): kommer en fara nära den skadade eller väntplatsen går hen undan, och går den bort går hen fram
+export function vardMedan(s: State, p: Person, t: Task) {
+  const q = t.ref === p.id ? undefined : byId(s, t.ref);
+  if (!q) return;
+  const fore = !!t.avvaktar, { tx, ty } = t;
+  avvakta(s, p, q, t);
+  if (!!t.avvaktar !== fore || t.tx !== tx || t.ty !== ty) { t.phase = 'go'; t.until = s.now + GA_TID; }
+}
+// framme (START i steg.ts): vid väntplatsen väntar hen (ett farligt behov avbryter, nodAvbryter). Hos den skadade efter väntan lyfts den som inte
+// kan gå upp och bärs till väntplatsen, och annars börjar vården. Svarar med vårdens tid
+export function vardFramme(s: State, p: Person, t: Task) {
+  if (t.avvaktar) { t.until = s.now + HALSA.vantaMin * MIN; return undefined; }
+  const q = t.ref === p.id ? undefined : byId(s, t.ref);
+  if (t.vantplats && q && alive(q) && !q.gast && !kanGa(q) && Math.hypot(q.x - p.x, q.y - p.y) <= 2) {
+    const faror = farligaFor(s, p);
+    if (avstTill(faror, t.vantplats) < STRID.hjalpAvst) t.vantplats = vantPlats(s, p, faror, q);
+    lyft(s, p, q, t, t.vantplats, `Bärs undan av ${p.name}`, `Bär undan ${q.name}`);
+    count(s, 'vardBarUndan');
+    return undefined;
+  }
+  t.vantplats = undefined;
+  return vardTid(s, p, t) * MIN;
+}
 // på väg till personen task.ref, som kanske har flyttat sig (walk i steg.ts, foljer i ACTS). Den som gör det för sig själv
 // (vårdar sig själv) går till platsen hen valt
 export function vardMal(s: State, p: Person, tk: Task) {
   if (tk.ref === p.id) return;
   const q = byId(s, tk.ref);
+  if (q && avvakta(s, p, q, tk)) return;
   if (q && Math.hypot(q.x - tk.tx, q.y - tk.ty) > 1.5) { const f = freeNear(s, q.x, q.y); tk.tx = f.x; tk.ty = f.y; }
 }
 // klart (KLAR i steg.ts): såren trycks på, förband läggs och infekterade sår rengörs. Den som inte kan gå bärs sedan hem
@@ -1085,6 +1144,7 @@ export function vardOvning(s: State, p: Person, q: Person) {
   if (q !== p) livet(s, p, 'vardat');
 }
 export function vardKlar(s: State, p: Person, t: Task) {
+  if (t.avvaktar) { if (vardVal(s, p, false)?.ref === t.ref) t.until = s.now + HALSA.vantaMin * MIN; return; } // hen väntade bara, och väntar vidare om hen ännu väljer samma skadade
   const q = byId(s, t.ref);
   if (!q || !(paKartan(q) || gastLever(q)) || Math.hypot(q.x - p.x, q.y - p.y) > 2) return;
   const b = vardBehov(s, q, p);
@@ -1110,11 +1170,15 @@ export function vardKlar(s: State, p: Person, t: Task) {
 }
 // att bära hem den som inte kan gå: till sovplatsen, annars vid elden, och fången till fängelset. Den skadade följer med (barMed)
 function bara(s: State, p: Person, q: Person, t: Task) {
-  avbryt(s, q);
   const f = eldPlats(s), bed = bedFor(s, q), fm = q.fange ? fangeMal(s, q) : undefined, mal = fm ?? tryggast(s, p, [...(bed ? [bed] : []), ...(!bed || p.larm?.rovare ? [freeNear(s, f.x + 0.5, f.y + 1.6)] : [])])!; // när rövarna är här den av dem där hotet är minst (steg B.48)
-  q.task = { act: 'buren', phase: 'do', tx: q.x, ty: q.y, until: s.now + HALSA.buren * HOUR, carry: 0, ref: p.id, why: fm ? `Bärs till fängelset av ${p.name}` : `Bärs hem av ${p.name}` };
-  t.phase = 'back'; t.bar = q.id; t.tx = mal.x; t.ty = mal.y; t.why = fm ? `Bär ${q.name} till fängelset` : `Bär hem ${q.name}`;
+  lyft(s, p, q, t, mal, fm ? `Bärs till fängelset av ${p.name}` : `Bärs hem av ${p.name}`, fm ? `Bär ${q.name} till fängelset` : `Bär hem ${q.name}`);
   if (forstaGang(s, 'buren hem')) log(s, `${p.name} bar hem ${q.name}, som inte kunde gå.`, 'world', [p.id, q.id]);
+}
+// p lyfter upp q och bär hen till mal: hem, till fängelset eller undan en fara (steg 16.3.485)
+function lyft(s: State, p: Person, q: Person, t: Task, mal: { x: number; y: number }, bars: string, bar: string) {
+  avbryt(s, q);
+  q.task = { act: 'buren', phase: 'do', tx: q.x, ty: q.y, until: s.now + HALSA.buren * HOUR, carry: 0, ref: p.id, why: bars };
+  t.phase = 'back'; t.bar = q.id; t.tx = mal.x; t.ty = mal.y; t.why = bar;
 }
 // den som bärs följer med den som bär. false = bäraren bär inte längre någon (den skadade dog eller slutade vänta)
 export function barMed(s: State, p: Person, t: Task) {
@@ -1123,11 +1187,13 @@ export function barMed(s: State, p: Person, t: Task) {
   q.x = p.x; q.y = p.y;
   return true;
 }
-// framme med den som bars: hen läggs ner där
+// framme med den som bars: hen läggs ner där. Vid väntplatsen läggs såren sedan om (steg 16.3.485)
 export function lamnaAv(s: State, p: Person, t: Task) {
   const q = byId(s, t.bar);
   if (q && q.task?.act === 'buren' && q.task.ref === p.id) { q.x = p.x; q.y = p.y; q.task = undefined; }
-  t.bar = undefined; p.task = undefined;
+  t.bar = undefined;
+  if (q && t.vantplats) { t.vantplats = undefined; t.phase = 'do'; t.tx = p.x; t.ty = p.y; t.until = s.now + vardTid(s, p, t) * MIN; t.why = `Tar hand om ${gen(q.name)} sår`; return; }
+  p.task = undefined;
 }
 // den som bärs (MEDAN i steg.ts): slutar vänta om bäraren inte längre bär hen
 export function burenSteg(s: State, p: Person, t: Task) {

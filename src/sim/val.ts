@@ -108,7 +108,7 @@ import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap,
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
-import { MATERIALMAL, MATERIAL_LIST, Materialslag, arMaterial, materialBuffert, materialJag, tandBuffert, tandSlag, type Forradsmal, type Resurs } from './forradsmal';
+import { MATERIAL_LIST, Materialslag, arMaterial, materialBuffert, materialJag, tandBuffert, tandSlag, type Forradsmal, type Resurs } from './forradsmal';
 import { balans } from './balans';
 import { TRANGSEL, glesPlats } from './trangsel';
 export { TRANGSEL, glesPlats } from './trangsel';
@@ -775,7 +775,8 @@ export const FORBATTRA: readonly ForbRad[] = [
     const { s, p } = c; // också när förråden är fulla: byn arbetar vidare mot nästa teknik (steg 10.2.4)
     const ta = tekArbete(s, p, a => WORK.includes(a) && (ACTS[a].vid !== 'vatten' || vaderTillater(s, 'lugnt')));
     if (!ta) return undefined;
-    // gånger hur mycket byn vill ha mer av det arbetet ger (steg 16.1.101): ingen bär hem grenar långt över taket för teknikens skull
+    // gånger hur mycket byn vill ha mer av materialet arbetet ger (steg 16.1.101, 16.3.483): ingen bär hem grenar långt över taket för
+    // teknikens skull, men samlandet, jakten och fisket har hela värdet av det man kan lära sig, också när maten räcker länge
     const g = ACTS[ta.act].ger, kvar = varansKvar(s, p, ta.act, g ? pavagAv(s, p, g) : 0);
     return { sc: VAL.forbTek * kvar * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
   } },
@@ -1633,19 +1634,15 @@ export function materialVikt(s: State, p: Person, k: string, ute: number) {
   const ps = s.projektSaknar?.[k], projekt = ps && ps.n - ute >= 1 ? ps.b : 0;
   return FORRAD.behovTomt * Math.max(forrad, om * VAL.akutProjekt * projekt);
 }
-// hur mycket byn vill ha mer av maten (steg 16.1.101): fullt upp till bufferten, sedan det mjuka taket mot lyxtaket och vidare mot
-// noll. Samma kurva som bestWork väger maten med över bufferten (gånger FORRADSMAL.mat.min). Taket är byns del av lyxtaket (matTal),
-// aldrig större än matlagret rymmer (steg 16.3.90)
+// hur mycket byn vill ha mer av maten eller veden: fullt upp till bufferten, sedan det mjuka taket mot lyxtaket och vidare mot
+// noll (jagVikt, gånger radens min). Taket är byns del av lyxtaket, aldrig större än lagret rymmer (steg 16.3.90)
 const resursKvar = (k: Resurs, by: number, malBy: number, takBy: number) => { const M = FORRADSMAL[k]; return malBy <= 0 ? M.minMatt / M.min : by <= malBy ? 1 : mjuktTak(by, malBy, takBy, 1, M.minMatt / M.min); };
-const matKvar = (fdBy: number, malBy: number, takBy: number) => resursKvar('mat', fdBy, malBy, takBy);
-// hur mycket byn vill ha mer av det arbetet act ger (steg 16.1.101): ett material efter sitt tak (materialKvar), maten efter sitt
-// lyxtak (matKvar), annat fullt. Det andra redan bär hem (pavag) räknas med. Ett ställe för alla arbeten som väljs för något annat
-// än varan (tekniken), och för raderna i bestWork
+// hur mycket byn vill ha mer av materialet arbetet act ger (steg 16.1.101): efter sitt tak (materialKvar), för de material som har ett
+// (raderna i MATERIALMAL). Det andra redan bär hem (pavag) räknas med. Annat arbete, också det som ger mat, är fullt värt det man kan
+// lära sig av det (steg 16.3.483). Ett ställe för alla arbeten som väljs för något annat än varan (tekniken), och för raderna i bestWork
 export function varansKvar(s: State, p: Person, act: Act, pavag = 0) {
-  const d = ACTS[act];
-  if (d.ger && d.ger in MATERIALMAL) return materialKvar(s, p, d.ger as Materialslag, pavag);
-  if (d.behov === 'mat') { const { fdBy, malBy, takBy } = matTal(s, foodDays(s)); return matKvar(fdBy, malBy, takBy); }
-  return 1;
+  const k = ACTS[act].ger;
+  return k && arMaterial(k) ? materialKvar(s, p, k, pavag) : 1;
 }
 // det de andra redan bär hem av k (fylla_ och tekniken)
 const pavagAv = (s: State, p: Person, k: string) => living(s).reduce((n, q) => n + (q !== p && q.task?.hamtar === k ? q.task.items?.[k] ?? 0 : 0), 0);
@@ -1723,7 +1720,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     const onsk = rt ? onskan(p, matFangst(s, w, rt.tool), s.now) : 1;
     // tändmaterialet vägs efter det som fattas av det (wTand, steg 13.8.5), och arbetet efter det mest behövda av det och dess eget behov
     // det arbetet ger är ett material med ett tak (grenarna): behovet gånger det mjuka taket för materialet (materialKvar)
-    const takF = d.ger && d.ger in MATERIALMAL ? varansKvar(s, p, w) : 1;
+    const takF = varansKvar(s, p, w);
     const colEget = need * takF * (!d.resurs ? 1 : season * yieldF * onsk) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
     // det matarbetet ger utöver maten (steg 16.2.8): skinnet, benen, talgen och repet, var och en efter vad byn saknar av det,
     // mätt i samlandets portioner som yieldR mäter maten. Det andra redan hämtar räknas med (paVagAv)
