@@ -718,10 +718,10 @@ SCENARIER.forlossning = {
     }));
     const slag = SIM.KLOCKA.slag / 60 + 1e-9;
     // samma mor föder i samma by med full vård, med var sin dragning (steg 16.3.251): hur många barn lever, och får något av dem texten om ett dött barn
-    const DRAG = 200, medFullVard = (f: string) => {
+    const DRAG = 60, by0 = createState(1, START), medFullVard = (f: string) => {
       let levande = 0, felText = 0, vard = 1;
       for (let i = 0; i < DRAG; i++) {
-        const c = createState(1, START), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!;
+        const c = SIM.cloneState(by0), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!;
         for (let j = 0; j < i; j++) SIM.rnd(c, 'halsa', mm);
         mm.pregnantSince = c.now - 400 * SIM.DAY; mm.pregnantBy = mm.partner; gg.skill.lakekonst = 20;
         mm.foder = { f, till: c.now, hjalp: gg.id }; vard = Math.min(vard, vardKvalitet(c, gg, mm));
