@@ -156,7 +156,7 @@ const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act)
 const stridsAct = (g: KartStrid, k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : stridsArbete(g) ?? 'strid';
 const iStridsUppgift = (p: Person, g: KartStrid, k: Kampe) => p.task?.act === stridsAct(g, k) && p.task.ref === g.id;
 // skälet: den som slåss slåss med någon (stridSkal), den som drog sig undan ropar och står bakom vännerna, och hjälparen vid ett larm hjälper de fallna
-const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
+export const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
 const stridsWhy = (g: KartStrid, p: Person, k: Kampe) => !k.hjalp ? stridSkal(g, p) : ropade(g, k) ? `Ropar på sina vänner och står bakom dem (${g.orsak})` : `Hjälper de fallna (${g.orsak})`;
 // den som slåss lämnar det hen gjorde och får stridens uppgift: när striden börjar, när hen går in i den, när hen ropar på vänner och när
 // jakten blir en strid (steg 16.3.436). Skotten i bördan tas i handen (skottIHanden), eftersom kämpen räknar med dem, och resten släpps
@@ -596,6 +596,11 @@ export function lekSteg(s: State, p: Person, dtSec: number) {
   kartStridBorja(s, 'lek', [[p], [andra[Math.floor(rnd(s, 'strid', p) * andra.length)]]], 'när de lekte'); // handlingens namn säger redan att det är på lek (steg 16.1.98)
 }
 
+// slåss p bara mot djur? Den andra sidan i striden på kartan är djur och ingen människa (steg 16.3.405)
+export function slassMotDjur(s: State, p: Person) {
+  const g = kartStridAv(s, p), k = g?.st.kampar.find(q => q.pid === p.id), mot = k ? g!.st.kampar.filter(q => q.sida !== k.sida) : [];
+  return mot.length > 0 && mot.every(q => !!q.djur);
+}
 // djuret i en strid på kartan (steg 10.1.17): striden och kämpen, eller inget
 export function djurIKartStrid(s: State, art: string, id?: number) {
   for (const g of kartStrider(s)) { const d = g.djur?.find(q => q.art === art && (id === undefined || q.id === id)); if (d) return { g, k: g.st.kampar.find(k => k.id === d.k)! }; }

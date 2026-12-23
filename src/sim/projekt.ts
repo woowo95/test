@@ -11,7 +11,7 @@ import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
-import { amountOf, capacity } from './lager';
+import { amountOf, capacity, ownsAmount } from './lager';
 import { REDSKAPMAL, arMaterial, foretagBrist, hotNu, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, gruppOf, isTool } from './saker';
 import { iBorda } from './utrustning';
@@ -21,7 +21,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
-import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, tasTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -144,6 +144,9 @@ export interface ProjektDef {
   egen?(s: State, fam: readonly Person[], p?: Person): number; // hur mycket p och familjen saknar det (0 till 1, steg 6.1.16)
   kan(s: State, p: Person, f: ProjektFara): boolean;
   recept?(s: State, p: Person, f: ProjektFara): Recept | undefined; // receptet när bara materialet eller redskapet fattas (steg 6.2.19)
+  // materialet som går åt när p börjar nu, för de projekt med egen vars recept säger något annat (steg 16.3.452): redskapen görs också
+  // över byns buffert, och det som redan lagts ner i en påbörjad sak tas inte igen. Annars receptets material
+  tar?(s: State, p: Person): Record<string, number> | undefined;
   uppgift(s: State, p: Person): Uppgift | undefined;
   // det som görs vid en station (steg 12.1.212): handlingen som gör det, minuterna för en omgång och hur många omgångar som
   // saknas; slöjdbänkens kö (koKrok.vid) räknar omgångarna gånger minuterna
@@ -208,6 +211,7 @@ const redskap = (g: string): ProjektDef => {
     arbete: { act: g as Act, k, min: minOf(k) },
     kan: (s, p, f) => wantsTool(s, p, g, f.gras),
     recept: (s, p) => receptTill(s, p, g),
+    tar: (s, p) => tasTill(s, p, g),
     uppgift: (s, p) => { const m = makeTask(s, p, g); return { act: m.act, text: m.text, min: m.min, tool: m.tool }; },
   };
 };
@@ -229,6 +233,7 @@ const station = (k: StationSlag): ProjektDef => {
     arbete: { act: 'station', k, min: d.min },
     kan: (s, p) => kanBygga(s, p, k),
     recept: (s, p) => receptStation(s, p, k),
+    tar: (s, p) => { const av = receptStation(s, p, k)?.av, kvar = stationKvar(s, k, p)?.av; return av && kvar ? Object.fromEntries(Object.entries(av).map(([m, n]) => [m, Math.min(n, kvar[m] ?? 0)])) : av; }, // det som redan ligger vid bygget tas inte igen
     uppgift: (s, p) => { const sp = stationSpot(s, k, p); return sp ? { act: 'station', text: d.bygger, min: d.min, tool: k, spot: sp } : undefined; },
   };
 };
@@ -562,10 +567,12 @@ koKrok.vid = (s, k) => {
 // saknar, och det de påbörjade stationerna väntar på, steg 16.3.92), det som saknas av det när det byn har dragits av (n) och den största bristen bland projekten som behöver det (b,
 // byggena 1). Byn säljer inte det projekten behöver (bynOver i behov.ts), och det som saknas är värt mer för byn hos handlaren.
 // Byggenas del (bud) räknas för sig (steg 13.8.12): det husen saknar hämtas av bygget när det byggs och är ingen buffert i förrådet
-export interface ProjektSaknar { beh: number; n: number; b: number; bud?: number; v?: number } // v: den största vikten bland projekten som saknar materialet (steg 16.3.314)
+// v: den största vikten bland projekten som saknar materialet (steg 16.3.314). av: projekten som saknar det, med projektets id, hur
+// många det behöver och projektets värde för byn (projektVarde), till förlusten i materialForlust (steg 16.3.452); byggena och försöken har ingen rad
+export interface ProjektSaknar { beh: number; n: number; b: number; bud?: number; v?: number; av?: { k: string; n: number; v: number }[] }
 export function projektSaknarRakna(s: State) {
   const m: Record<string, ProjektSaknar> = {}, karl: Record<string, number> = {};
-  const lagg = (k: string, n: number, b: number, bud = false, v = 0) => { if (k === 'silver' || n < 1 || !grundvarde(k)) return; const x = m[k] ??= { beh: 0, n: 0, b: 0 }; if (bud) x.bud = (x.bud ?? 0) + n; else x.beh += n; x.b = Math.max(x.b, b); if (v > (x.v ?? 0)) x.v = v; };
+  const lagg = (k: string, n: number, b: number, bud = false, v = 0, pr?: { k: string; v: number }) => { if (k === 'silver' || n < 1 || !grundvarde(k)) return; const x = m[k] ??= { beh: 0, n: 0, b: 0 }; if (bud) x.bud = (x.bud ?? 0) + n; else x.beh += n; x.b = Math.max(x.b, b); if (v > (x.v ?? 0)) x.v = v; if (pr) (x.av ??= []).push({ k: pr.k, n, v: pr.v }); };
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), f = { kyla: false, gras: 0 };
   for (const k of PROJEKT_LIST) {
     const d = PROJEKT[k], b = d.recept || d.vantar || d.kar ? d.brist(s) : 0;
@@ -576,9 +583,10 @@ export function projektSaknarRakna(s: State) {
     if (d.recept) for (const p of vuxna) { const r = d.recept(s, p, f); if (r) { Object.assign(av, r.av); break; } }
     for (const [q, n] of Object.entries(d.vantar?.(s) ?? {})) av[q] = Math.max(av[q] ?? 0, n);
     const v = viktNu(s, d); // materialet ärver projektets vikt, som det ärver bristen (steg 16.3.314)
-    for (const [q, n] of Object.entries(av)) lagg(q, Math.ceil(n - 1e-9), b, false, v);
+    const pr = { k, v: vardeMed(s, d, b) };
+    for (const [q, n] of Object.entries(av)) lagg(q, Math.ceil(n - 1e-9), b, false, v, pr);
     const kar = d.kar?.(s)?.k; // behållaren som fattas (steg 16.3.209)
-    if (kar) { lagg(kar, 1, b, false, v); karl[kar] = (karl[kar] ?? 0) + 1; }
+    if (kar) { lagg(kar, 1, b, false, v, pr); karl[kar] = (karl[kar] ?? 0) + 1; }
   }
   for (const del of budgetNu(s)) {
     const B = BUDGET[del.id];
@@ -665,7 +673,33 @@ export function projektAkut(s: State, brist: Record<string, number>) {
   }
   return m;
 }
-export const projektVarde = (s: State, k: string) => { const d = PROJEKT[k]; return viktNu(s, d) * d.brist(s) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d)); };
+const vardeMed = (s: State, d: ProjektDef, brist: number) => viktNu(s, d) * brist / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d));
+export const projektVarde = (s: State, k: string) => vardeMed(s, PROJEKT[k], PROJEKT[k].brist(s));
+// ---------- det byns andra projekt förlorar när p tar byns material till ett eget projekt (steg 16.3.452) ----------
+// För varje material projektet k tar: från byn är det p och familjen inte själva har, över är byns del utom det de andra projekten som
+// saknar materialet behöver (projektSaknar.av, en gång i timmen), och resten tas från dem. De som är värda minst blir utan först, och
+// förlusten är deras värde gånger den andel av deras behov som tas. Den största förlusten bland materialen gäller, så att ett
+// projekt som mister två material räknas en gång. Projektet självt räknas aldrig bland de andra. Samma mått som projektVarde
+const bynsAv = (s: State, m: string) => ar_vatska(m) ? vatskaAv(s, m) : bynsDel(s, m); // vätskorna står i byns behållare
+export function materialForlust(s: State, k: string, fam: readonly Person[], p: Person) {
+  const d = PROJEKT[k], L = s.projektSaknar;
+  if (!L) return 0;
+  const tar = d.tar ? d.tar(s, p) : d.recept?.(s, p, { kyla: false, gras: 0 })?.av;
+  let storst = 0;
+  for (const [m, n] of Object.entries(tar ?? {})) {
+    const andra = L[m]?.av?.filter(r => r.k !== k);
+    if (!andra?.length) continue;
+    const franByn = Math.max(0, n - fam.reduce((a, q) => a + ownsAmount(s, q, m), 0));
+    let tas = franByn - Math.max(0, bynsAv(s, m) - andra.reduce((a, r) => a + r.n, 0)), forlust = 0;
+    for (const r of andra.sort((a, b) => a.v - b.v)) {
+      if (tas <= 1e-9) break;
+      const t = Math.min(tas, r.n);
+      forlust += r.v * t / r.n; tas -= t;
+    }
+    storst = Math.max(storst, forlust);
+  }
+  return storst;
+}
 // det projektet är värt för den som har familjen fam och omtanken om byn om: byns brist gånger omtanken och det egna (vad p och familjen saknar)
 // Byns brist kommer från timräkningen (arbetsTimme i val.ts, steg 6.2.21), så länge den finns
 // byns brist ur timmens räkning (val.ts), men räknas fram igen en gång när något byggts eller satts upp sedan dess (s.byggV), så
@@ -689,8 +723,10 @@ export function personVarde(s: State, k: string, fam: readonly Person[], om: num
   const d = PROJEKT[k], eg = Math.min(1, d.egen ? d.egen(s, fam, p) : 0), af = Math.min(1 - eg, p && s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0);
   // det de andra redan är på väg att göra räknas med (steg 12.1.53)
   const b = om ? Math.max(0, bristNu(s, k) - paVagDel(s, d, p)) : 0;
-  const v = (b * om ? viktNu(s, d) * b * om : 0) + (eg ? viktNu(s, d, fam.map(q => q.id)) * eg : 0) + (af ? viktNu(s, d, []) * af : 0);
-  return v / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p));
+  const kostar = Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p));
+  // det egna väger mindre när materialet tas från byns andra projekt (steg 16.3.452); byns del och affärens ändras inte
+  const eget = eg ? viktNu(s, d, fam.map(q => q.id)) * eg / kostar : 0, kvar = eget > 0 && p ? Math.max(0, eget - materialForlust(s, k, fam, p)) : eget;
+  return ((b * om ? viktNu(s, d) * b * om : 0) + (af ? viktNu(s, d, []) * af : 0)) / kostar + kvar;
 }
 // kostnaden för p (steg 13.9.8): arbetet räknas i p:s egna timmar, så den skicklige ser mer värde per timme i det hen är bra på
 // Ett påbörjat projekt kostar bara det som är kvar (steg 15.1.218): det som redan lagts ner är gjort, som den fällda stammen

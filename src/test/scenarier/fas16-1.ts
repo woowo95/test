@@ -2236,9 +2236,11 @@ SCENARIER.hyllautanplanka = {
     SIM.touch(s);
     for (let i = 0; i < 4 && !s.hyllPlan && !SIM.housesOf(s).some(q => !q.klar); i++) SIM.planBuild(s);
     const hp = s.hyllPlan, nyttFore = () => SIM.housesOf(s).some(q => !q.klar && q.fn === 'forrad');
+    const utanRovdjur = (q: SIM.State) => { q.vargar = []; q.bjornFalld = SIM.yearNo(q); }; // ingen björn och inga vargar: en björn dödade två av de fyra vuxna
+    utanRovdjur(s);
     let t = 0, plankaGjord = false, nytt = nyttFore();
     const hylla = () => SIM.stationerOf(s).find(q => q.k === 'hylla' && SIM.isKlar(q));
-    while (t < 240 && !hylla() && !nytt) { kor(s, 1); t++; plankaGjord ||= (s.stat?.['gjort_plankor'] ?? 0) > 0 || SIM.amountOf(s, 'plankor') > 0 || !!hylla(); nytt = nyttFore(); }
+    while (t < 240 && !hylla() && !nytt) { kor(s, 1, utanRovdjur); t++; plankaGjord ||= (s.stat?.['gjort_plankor'] ?? 0) > 0 || SIM.amountOf(s, 'plankor') > 0 || !!hylla(); nytt = nyttFore(); }
     return [
       [`utan planka planerar byggplanen en hylla i förrådshuset (${JSON.stringify(hp)})`, !!hp && SIM.inZone(z, hp.x, hp.y)],
       ['byn gör en planka', plankaGjord],
@@ -2336,6 +2338,70 @@ SCENARIER.agarhog = {
       [`skinnet som familjen äger läggs i en av familjens kistor`, iEnKista(skinn)],
       [`benen som två familjer äger ligger i byns lager (${r ? r.name : 'ingen annan familj'}; ${ben ? `${ben.x},${ben.y}` : 'inga'} då, ${benNu ? `${benNu.x},${benNu.y}` : 'inga'} nu)`, !!r && !!ben && SIM.isStored(s, ben.x, ben.y) && !iEnKista(ben) && (!benNu || !iEnKista(benNu))],
       [`lädret i byns lager bärs hem till en av familjens kistor (${h} timmar; bärlistan: ${fore?.why ?? 'inget'})`, !!kista2 && iEnKista(lader())],
+    ];
+  },
+};
+
+SCENARIER.fullkista = {
+  text: 'Steg 16.1.174 och 2.10.18: en kista full av redskap tar inte emot fler. Redskapet som inte ryms ligger kvar i byns lager och bärs inte fram och tillbaka, och när kistan får plats kommer det dit',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
+    const p = living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    const b = SIM.bedTile(s, p), rum = b !== undefined ? SIM.roomAt(s, b % SIM.W, Math.floor(b / SIM.W)) : undefined;
+    const fri = rum?.tiles.find(i => i !== b && !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)) && !living(s).some(x => SIM.bedTile(s, x) === i));
+    if (fri === undefined) return [['p sover i ett rum med en ledig ruta för kistan', false]];
+    const kista: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'kista', x: fri % SIM.W, y: Math.floor(fri / SIM.W), kvar: 0, inne: 1, ag: p.id };
+    SIM.stationerOf(s).push(kista); s.byggV = (s.byggV ?? 0) + 1;
+    // slagträn: ingen arbetar med dem, så att de ligger där de lagts. Kistan är full, och ett till ligger i lagret
+    const egna = Array.from({ length: SIM.STATION.kistaTing + 1 }, () => SIM.newTing(s, 'slagtra', 1, p.id));
+    SIM.placeTools(s); SIM.stepStationer(s); SIM.placeTools(s);
+    const iKistan = () => egna.filter(t => t.vid === kista.id).length, over = egna.find(t => t.vid === undefined);
+    const full = iKistan(), iLagret = !!over && over.x !== undefined && SIM.isStored(s, over.x, over.y!);
+    const forslag = SIM.haulJob(s)?.why ?? 'inget';
+    const sett = new Set<unknown>(); let tagna = 0;
+    kor(s, 4, () => { for (const q of living(s)) { const tk = q.task; if (tk?.act !== 'bara' || sett.has(tk)) continue; sett.add(tk); if (tk.why?.includes('ägarens kista')) tagna++; } });
+    const kvar = iKistan();
+    // ett av dem i kistan blir byns: då finns det plats för det som låg i lagret
+    const ut = egna.find(t => t.vid === kista.id); if (ut) ut.agare = SIM.BYN;
+    SIM.stepStationer(s); SIM.placeTools(s);
+    return [
+      [`kistan är full (${full} av ${SIM.STATION.kistaTing}), och slagträet som inte ryms ligger i byns lager`, full === SIM.STATION.kistaTing && iLagret],
+      [`ingen ska bära det till den fulla kistan (bärlistan: ${forslag})`, !forslag.includes('ägarens kista')],
+      [`det bärs inte fram och tillbaka (${tagna} gånger på fyra timmar), och kistan är full (${kvar})`, tagna === 0 && kvar <= SIM.STATION.kistaTing],
+      ['när kistan får plats kommer det dit', !!over && over.vid === kista.id],
+    ];
+  },
+};
+
+SCENARIER.fylltlager = {
+  text: 'Steg 10.2.44 och 12.1.190: lagret fylls medan bärlistan gäller. Kniven som ligger på marken ska bäras in när det finns plats, men inte när lagren och ringen runt dem har fyllts sedan listan räknades: då skulle den läggas tillbaka där den låg och lyftas igen, om och om igen. När det blir plats igen bärs den in',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s);
+    // kniven ligger alldeles utanför ringen runt lagret
+    const z0 = SIM.zonesOf(s)[0], ring = (z: SIM.Zone, x: number, y: number, r: number) => x >= z.x - r && x < z.x + z.w + r && y >= z.y - r && y < z.y + z.h + r;
+    let at: { x: number; y: number } | undefined;
+    for (let r = SIM.LAGER.bredvid + 1; r < 12 && !at; r++) for (let y = z0.y - r; y < z0.y + z0.h + r && !at; y++) for (let x = z0.x - r; x < z0.x + z0.w + r && !at; x++)
+      if (SIM.usable(s, x, y) && !SIM.isStored(s, x, y) && !SIM.nagotPa(s, x, y) && !SIM.zonesOf(s).some(z => ring(z, x, y, SIM.LAGER.bredvid))) at = { x, y };
+    if (!at) return [['en ledig ruta utanför lagret', false]];
+    const kniv = SIM.newTing(s, 'kniv', 1, SIM.BYN); kniv.x = at.x; kniv.y = at.y; SIM.changed(s);
+    for (const t of SIM.lying(s)) if (t !== kniv && !SIM.isStored(s, t.x!, t.y!)) t.x = t.y = undefined; // bara kniven ligger ute
+    SIM.placeTools(s);
+    const vill = () => { const h = SIM.haulJob(s); return !!h && Math.floor(h.x) === at!.x && Math.floor(h.y) === at!.y; };
+    const plats = vill();
+    // lagren och ringen fylls med sten inom samma timme: listan är densamma
+    const fyllt: { x: number; y: number }[] = [], r = SIM.LAGER.bredvid;
+    for (const z of SIM.zonesOf(s)) for (let y = z.y - r; y < z.y + z.h + r; y++) for (let x = z.x - r; x < z.x + z.w + r; x++)
+      if (!(x === at.x && y === at.y) && !SIM.nagotPa(s, x, y)) { SIM.stacksOf(s).push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x, y }); fyllt.push({ x, y }); }
+    SIM.changed(s);
+    const fullt = vill(), p = living(s)[0], t = { act: 'bara', phase: 'back', tx: at.x + 0.5, ty: at.y + 0.5, until: s.now, carry: 0, why: '', ting: [kniv.id] } as SIM.Task;
+    kniv.x = kniv.y = undefined; kniv.lass = p.id; // lyft
+    const b = SIM.backSpot(s, t), dit = Math.hypot(Math.floor(b.x) - at.x, Math.floor(b.y) - at.y);
+    kniv.lass = undefined; kniv.x = at.x; kniv.y = at.y;
+    s.stackar = SIM.stacksOf(s).filter(a => !fyllt.some(q => q.x === a.x && q.y === a.y)); SIM.changed(s);
+    return [
+      ['kniven på marken ska bäras in när det finns plats', plats],
+      [`när lagret har fyllts bärs den inte: den skulle hamna ${dit.toFixed(0)} rutor från där den låg`, !fullt && dit <= SIM.LAGER.barFullt],
+      ['när det finns plats igen ska den bäras in', vill()],
     ];
   },
 };

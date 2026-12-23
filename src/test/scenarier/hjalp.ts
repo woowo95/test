@@ -98,6 +98,8 @@ export const varldEfter = (minDygn: number, dygn: number): State => {
   if (!VARLDAR.has(k)) { const w = SIM.cloneState(testBy(minDygn)); w.now += dygn * DAY; SIM.varldSteg(w); VARLDAR.set(k, w); }
   return SIM.cloneState(VARLDAR.get(k)!);
 };
+// samma by med andra slumptal: byns och folkets följder flyttas n steg, så att samma läge kan prövas många gånger (n = 0 är byn som den är)
+export const annanSlump = (s: State, n: number): State => { for (const r of [s.rngs, ...s.people.map(p => p.rngs)]) if (r) for (const k of Object.keys(r) as SIM.Strom[]) r[k] = (r[k]! + n * 7919) | 0; return s; };
 export const kor = (s: State, timmar: number, varje?: (s: State) => void) => { for (let i = 0; i < timmar * STEG_TIM; i++) { step(s, BEAT); varje?.(s); } };
 // klockan h samma dag, i testernas tidszon (UTC, se utc.ts; ett scenario med env: STOCKHOLM får svensk tid)
 export const klockan = (s: State, h = 10) => { s.now = new Date(s.now).setHours(h, 0, 0, 0); };
@@ -235,7 +237,7 @@ export function byggKlart(s: State, h0?: SIM.Hus) {
   if (!h) return undefined;
   const bs = bitsOf(s).filter(b => b.hus === h.id && (!h.ut || b.b < 1)), p = living(s)[0];
   for (const i of SIM.kronaOver(s, h)) groundOf(s).trees[i] = 0; // träden vars krona når över huset fälls först (steg 9.2.49)
-  for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; if (SIM.MATERIAL[b.m]?.fot) { b.fot = 1; b.fm = undefined; } b.b = b === bs[bs.length - 1] ? 0.999 : 1; }
+  for (const b of bs) SIM.bitFardig(b, b === bs[bs.length - 1] ? 0.999 : 1);
   SIM.touch(s);
   SIM.workOn(s, p, bs[bs.length - 1], 3600);
   // låg en lagerplats i vägen (steg 8.1.15) är sakerna redan burna till den nya
