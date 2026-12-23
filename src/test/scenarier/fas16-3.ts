@@ -12816,7 +12816,7 @@ SCENARIER.djurvaror = {
     // en affär som sålt slut på varorna salt. vems = den som har fyra får eller en full bikupa, moget = de går att ta av nu
     const by = (slag: Slag, vems: 'ägaren' | 'grannen', moget = true, salt = VAROR[slag]) => {
       const { s, p, f, vux } = foretagBy(['affar']), granne = vux[0]!, ag = vems === 'ägaren' ? p.id : granne.id;
-      klockan(s, 10); setFood(s, 5000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500);
+      klockan(s, 10); setFood(s, 1000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 100); // så att det finns plats kvar i förrådet för det som skördas
       for (const k of ['ull', 'honung', 'bivax', 'ulltrad']) SIM.setAmount(s, k, 0);
       s.ting = s.ting!.filter(t => t.k !== 'vaxljus' && t.k !== 'talgljus');
       while (SIM.iIstiden(SIM.kalender(s).ai)) s.now += SIM.DAY;
