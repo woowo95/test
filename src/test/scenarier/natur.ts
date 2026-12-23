@@ -2644,7 +2644,7 @@ SCENARIER.harflykt = {
       n++;
       const o = SIM.jaktForlopp(f), grupp = djurOf(s, s.now, []).find(d => d.id === f.id)!.grupp;
       const vid = (u: number) => new Map(djurOf(s, f.t + u * SIM.SEC, []).filter(d => d.grupp === grupp).map(d => [d.id, d]));
-      const fore = vid(0), strax = vid(o.tFlock - 1), efter = vid(o.tFlock + 1);
+      const fore = vid(Math.min(0, o.tFlock - 1)), strax = vid(o.tFlock - 1), efter = vid(o.tFlock + 1);
       // flockens mitt strax innan haren flyr är densamma som utan flykten
       const mitt = (u: number) => grupperOf(s, f.t + u * SIM.SEC).find(g => g.id === grupp)!, fl = s.djurFlykt;
       const med = mitt(o.tFlock - 1); s.djurFlykt = undefined; const utan = mitt(o.tFlock - 1); s.djurFlykt = fl;
