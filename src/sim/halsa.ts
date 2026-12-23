@@ -415,10 +415,12 @@ export function tryckPa(w: Skada, id: number) { if (arStort(w)) w.tr = id; else 
 // trycker den med id fortfarande på p:s sår: den skadade själv medan hen vårdar sig eller ligger vaken i striden (tryckKrok), en
 // annan medan hen vårdar p inom 2 rutor
 import { tryckKrok } from './tryckkrok';
+// vårdar g just nu q (sig själv, om g är q)?
+export const vardarNu = (g: Person, q: Person) => g.task?.act === 'varda' && g.task.ref === q.id;
 export function trycker(s: State, p: Person, id: number) {
-  if (id === p.id) return p.task?.act === 'varda' && p.task.ref === p.id || tryckKrok.ligger(s, p);
+  if (id === p.id) return vardarNu(p, p) || tryckKrok.ligger(s, p);
   const g = byId(s, id);
-  return !!g && alive(g) && g.task?.act === 'varda' && g.task.ref === p.id && Math.hypot(g.x - p.x, g.y - p.y) <= 2;
+  return !!g && alive(g) && vardarNu(g, p) && Math.hypot(g.x - p.x, g.y - p.y) <= 2;
 }
 // den som hålls kvar på sin plats av sitt sår (steg 16.3.468): det blöder så att någon behöver trycka på det, och hen själv eller en
 // annan gör det. När blodet stannat går hen själv

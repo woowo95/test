@@ -36,7 +36,7 @@ import { clamp, rnd } from './slump';
 import { brunnFinns, brunnKrok, genomIsenVid, halMin, halVal, islagt, naVattnet, vakNabar } from './is';
 import { Act, GRANNAR4, H, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
-import { hallsAvSar, hemma, hinnerGa, kanGa, kanInteHamta, kroppLust, tidKvar, tillkalla, trycker, vardatSjuk } from './halsa';
+import { hallsAvSar, hemma, hinnerGa, kanGa, kanInteHamta, kroppLust, tidKvar, tillkalla, trycker, vardarNu, vardatSjuk } from './halsa';
 import { GANG } from './gang';
 import { hjalperFange } from './fangelse';
 import { RECEPTVATTEN, Ting, freeTools, harMed, ingenHar, ledigtSom, tingOf, toolsOf, vattenI, vattenIByn } from './agande';
@@ -405,7 +405,7 @@ const barsVatten = (s: State, g: Person, q: Person) => andraGor(s, 'vatten', g, 
 // såret, törsten är farligare än det (torstVarre), ingen annan bär vatten dit, och hen hinner till vattnet och tillbaka innan q
 // förblöder (hinnerGa; Hämta eller stanna). Raden vatten väljs då, och sedan vårdar hen igen
 export function vardarHamtar(s: State, g: Person, q: Person) {
-  if (g.task?.act !== 'varda' || g.task.ref !== q.id || q.task && DRICKA_ACTS.has(q.task.act)) return false; // q är inte på väg att dricka själv
+  if (!vardarNu(g, q) || q.task && DRICKA_ACTS.has(q.task.act)) return false; // q är inte på väg att dricka själv
   const trycks = trycker(s, q, q.id);
   if (!torstVarre(q, trycks) || barsVatten(s, g, q)) return false;
   const d = vattenVal(s, g);
