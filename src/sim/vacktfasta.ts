@@ -30,16 +30,17 @@ export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; 
   for (const kp of r.syn?.personer ?? []) if (kp.borta === undefined && !doda.has(kp.namn)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
   for (const fp of r.fasta) {
     if (fp.dor !== undefined && fp.dor <= t) continue;
-    const q = ut.find(x => x.namn === fp.namn);
+    const q = ut.find(x => x.namn === fp.namn && x.kon === fp.kon);
     if (q) q.fp = fp; // (hövdingen är radens ledare: egenskaperna ur nyckeln)
     else ut.push({ namn: fp.namn, kon: fp.kon, fodd: fp.fodd, roll: fp.roll, fp });
   }
   return ut;
 }
-// byggaren: de fasta först, så att folket fylls på runt dem (byggFolk i vackt.ts)
+// byggaren: de fasta först, så att folket fylls på runt dem (byggFolk i vackt.ts), och radens ledare allra först bland dem:
+// är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362)
 export function byggFasta(b: State, r: VarldRad) {
-  const f0 = eldPlats(b);
-  for (const q of fastaI(r, b.now).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
+  const f0 = eldPlats(b), led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
+  for (const q of fastaI(r, b.now).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
     let p: Person;
     if (q.kp?.kropp) {
       p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: b.nextId++, x: f0.x, y: f0.y } as Person);
