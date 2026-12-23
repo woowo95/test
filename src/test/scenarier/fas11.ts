@@ -890,7 +890,7 @@ SCENARIER.radrikedom = {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!, v = SIM.varldMark(s)!;
     const [fattig, rustad, nod] = vl.rader!.filter(r => SIM.lever(vl, r));
     for (const r of [fattig, rustad]) { r.tal.folk = Math.round(SIM.barkraft(v, r) * 0.8); r.tal.mat = SIM.forradTak(r); r.tal.rikedom = 0; r.tal.styrka = 0; }
-    rustad.tek = ['timmervagg', 'skold', 'flintspjut'];
+    fattig.tek = []; rustad.tek = ['timmervagg', 'skold', 'flintspjut']; // en by kan nivå 1 från början (steg 16.3.269): den fattiga saknar allt
     nod.tal.folk = Math.round(SIM.barkraft(v, nod) * 3); nod.tal.mat = 0; nod.tal.rikedom = Math.round(SIM.rikMal(nod)); const fore = nod.tal.rikedom;
     const tid = (dygn: number, fn?: () => void) => { for (let h = 0; h < dygn * 24; h++) { s.now += 3600e3; SIM.varldSteg(s); fn?.(); } };
     let aldrigFler = true;
@@ -5006,9 +5006,9 @@ SCENARIER.fangar = {
       s.seder.v.fejd = -1;
       if (fangelse) { const h = SIM.housesOf(s)[0]; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'tradorr'; SIM.touch(s); }
       const z = SIM.zoneOf(s)!, f = rovarGang(s, 1, { x: z.x + z.w / 2 + 10, y: z.y + z.h / 2 }, { anfaller: true });
-      for (const id of f.folk) { const r = s.people.find(q => q.id === id)!; r.pot.mod = 3; } // en rädd rövare: modet tar slut fort
+      for (const id of f.folk) { const r = s.people.find(q => q.id === id)!; r.pot.mod = 20; } // en modig rövare: en rädd drar sig undan före första slaget (steg 16.3.184), och här ska striden ha börjat
       let avsikt: string | undefined;
-      korTills(s, () => (s.stat?.fange_tagen ?? 0) > 0 || (s.stat?.kartStridSlut ?? 0) > 0 && !SIM.kartStrider(s).length && !(s.rovare?.folk.length), 6 * 3600, () => { for (const g of SIM.kartStrider(s)) if (g.efter?.typ === 'rovare') avsikt ??= g.st.avsikt; });
+      korTills(s, () => (s.stat?.fange_tagen ?? 0) > 0 || (s.stat?.kartStridSlut ?? 0) > 0 && !SIM.kartStrider(s).length && !(s.rovare?.folk.length), 6 * 3600, () => { for (const g of SIM.kartStrider(s)) if (g.efter?.typ === 'rovare') { avsikt ??= g.st.avsikt; if (g.st.logg.some(l => l.h === 'traff' || l.h === 'miss')) for (const k of g.st.kampar) if (f.folk.includes(k.pid!) && k.lage === 'strid') k.modNu = 0.001; } }); // och sedan tar modet slut
       return { s, avsikt };
     };
     const m = by(true), ms = m.s;

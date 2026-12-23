@@ -14,7 +14,7 @@ import { anvandsKant, skaffasKant } from '../../ui/skaffas';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ANSIKTSORD, drag, glomArv, rovarSkapad, skapad, skonNiva } from '../../ui/utseende';
-import { Koll, kor, klockan, uiLas, testBy, SCENARIER, utanWebblasare } from './hjalp';
+import { Koll, kor, klockan, uiLas, testBy, SCENARIER, utanWebblasare, utanFarder } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { hallIhopText } from '../../ui/radbryt';
 import { sak as sakFlik } from '../../ui/flikar/sak';
@@ -729,7 +729,9 @@ SCENARIER.vakt = {
   kor: () => {
     const s = createState(2, START), natter = new Map<number, Set<number>>(), aldrar: number[] = [];
     let over = 0, nattSlag = 0; // slagen på natten då fler står på posten än natten behöver
+    utanFarder(s);
     kor(s, 3 * 24, q => {
+      utanFarder(q); // inga anfall: rövarna har yxor sedan deras by kan nivå 1 (steg 16.3.269) och dödade tre av de vuxna, och då finns ingen kvar att pröva vakten med
       if (!isLight(q.now)) { nattSlag++; if (living(q).filter(p => p.task?.act === 'vakt').length > SIM.vaktBehov(q)) over++; }
       const natt = Math.floor((q.now - SIM.VAL.vaktByte * SIM.HOUR - q.founded) / SIM.DAY); // natten räknas från kl. 7 till kl. 7
       for (const p of living(q)) if (p.task?.act === 'vakt') {
