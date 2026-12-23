@@ -9630,6 +9630,7 @@ SCENARIER.jaktmal = {
 };
 
 SCENARIER.jakthem = {
+  lang: true,
   text: 'Steg 16.3.432: jägaren går hem med bytet som andra som samlat. Med ett byte i bördan jagar hen vidare om det finns plats och tid, och går annars hem: hen står aldrig stilla utan uppgift, och bytet ligger i förrådet när passet är slut. Pilarna och slungans stenar är inget byte: den som bara bär dem jagar',
   kor: () => {
     const iForradet = (s: SIM.State, k: string) => SIM.stacksOf(s).reduce((a, q) => a + (q.k === k && SIM.isStored(s, q.x, q.y) ? q.n : 0), 0), dt = 2;
@@ -9637,10 +9638,12 @@ SCENARIER.jakthem = {
     const SKOTT = 6, pass = (seed: number, timmar: number, redskap: string | undefined) => {
       const s = SIM.createState(seed, START); klockan(s, 9);
       const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q))!;
-      s.people = [p]; p.skill.jakt = 12; s.stackar = []; SIM.touch(s); tandEld(s); // tomma lager, så att bytet får plats
+      s.people = [p]; p.skill.jakt = 12; s.stackar = []; SIM.touch(s); s.vargar = []; s.bjornFalld = SIM.yearNo(s); tandEld(s); // tomma lager och inga rovdjur som jagar bort hen från bytet
       const m = SIM.bynsMitt(s), avst = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
       const hare = SIM.djurOf(s, s.now, []).sort((a, b) => avst(a, m) - avst(b, m)).find(d => smygPlats(s, d, 7)); if (!hare) return undefined;
-      const fore = iForradet(s, 'vilt'), fore2 = iForradet(s, 'fagel'), tk: SIM.Task = { ...jaktFran(s, p, redskap, hare), until: s.now + timmar * SIM.HOUR, why: 'test', dark: !SIM.isLight(s.now) };
+      const inne: Record<string, number> = { vilt: 0, fagel: 0 }; // det som lagts i förrådet; byn äter upp det genast, så att lagret inte blir fullt under ett långt pass
+      const atUpp = () => { for (const k in inne) { const n = iForradet(s, k); if (n > 0) { inne[k] += n; s.stackar = SIM.stacksOf(s).filter(q => q.k !== k || !SIM.isStored(s, q.x, q.y)); SIM.touch(s); } } };
+      const tk: SIM.Task = { ...jaktFran(s, p, redskap, hare), until: s.now + timmar * SIM.HOUR, why: 'test', dark: !SIM.isLight(s.now) };
       Object.assign(p, smygPlats(s, hare, 7)); p.task = tk;
       const skott = redskap && SIM.vapnetsAmmo(redskap); // skotten hen tog med sig ur förrådet (HAMTAS.jakt)
       if (skott) { SIM.put(s, skott, SKOTT); tk.ag = { [skott]: SIM.use(s, p, skott, SKOTT, true) }; tk.items = { [skott]: SKOTT }; }
@@ -9648,7 +9651,7 @@ SCENARIER.jakthem = {
       let still = 0, stillMest = 0, vilt = 0, fagel = 0, hem = 0, mest = 0, full = 0, fullMest = 0;
       for (let i = 0; i < (timmar + 1) * 3600 / dt && p.task === tk; i++) {
         Object.assign(p, { hunger: 0.9, rest: 0.9, torst: 0.9, social: 0.9, toa: 0.9, warm: 0.9, health: 1 });
-        const bar0 = tk.carry, fag0 = tk.items?.fagel ?? 0, x = p.x, y = p.y, fas = tk.phase, t0 = s.now; SIM.step(s, dt);
+        const bar0 = tk.carry, fag0 = tk.items?.fagel ?? 0, x = p.x, y = p.y, fas = tk.phase, t0 = s.now; SIM.step(s, dt); atUpp();
         if (p.task !== tk) break;
         if (tk.carry > bar0) { vilt += tk.carry - bar0; mest = Math.max(mest, tk.carry); }
         if ((tk.items?.fagel ?? 0) > fag0) fagel += (tk.items!.fagel ?? 0) - fag0;
@@ -9660,7 +9663,7 @@ SCENARIER.jakthem = {
         stillMest = Math.max(stillMest, still);
         full = bar && tk.phase === 'do' && SIM.fullBorda(s, p, tk) && !tk.kast && !tk.styckTill ? full + (s.now - t0) / SIM.SEC : 0; fullMest = Math.max(fullMest, full); // kvar på platsen utan plats för mer
       }
-      return { smog, tomhant, stillMest, vilt, fagel, hem, mest, fullMest, klar: p.task !== tk, fore, fore2, vilt1: iForradet(s, 'vilt'), fagel1: iForradet(s, 'fagel') };
+      return { smog, tomhant, stillMest, vilt, fagel, hem, mest, fullMest, klar: p.task !== tk, vilt1: inne.vilt, fagel1: inne.fagel };
     };
     type Pass = NonNullable<ReturnType<typeof pass>>;
     SIM.SLAGHINDER.push(() => SIM.KLOCKA.slag); // jägaren är ensam: korta slag, som när andra är nära, så att varje ögonblick syns
@@ -9691,7 +9694,7 @@ SCENARIER.jakthem = {
       [`skyttar med byten: ${bage.length} med båge (${visa(bage)}) och ${slunga.length} med slunga (${visa(slunga)}); de smyger på djur utan byte och går inte hem tomhänta (${skyttar.map(r => r.tomhant).join(', ')})`, bage.length >= 3 && slunga.length >= 3 && skyttar.every(r => r.smog && !r.tomhant && r.hem >= 1)],
       [`jägare med byten: ${sten.length} med stenar (${visa(sten)}) och ${spjut.length} med spjut (${visa(spjut)})`, sten.length >= 4 && spjut.length >= 4],
       [`med ett byte står hen aldrig stilla utan uppgift (som längst ${Math.round(Math.max(...samtliga.map(r => r.stillMest)))} sekunder)`, samtliga.every(r => r.stillMest <= SIM.KLOCKA.slag)],
-      [`bytet ligger i förrådet när passet är slut (${samtliga.map(r => `${r.vilt1 - r.fore}/${r.vilt}`).join(', ')} fällt vilt)`, samtliga.every(r => r.klar && r.vilt1 - r.fore === r.vilt && r.fagel1 - r.fore2 === r.fagel)],
+      [`bytet ligger i förrådet när passet är slut (${samtliga.map(r => `${r.vilt1}/${r.vilt}`).join(', ')} fällt vilt; faller haren i själva förrådet ligger den där innan hen tagit upp den)`, samtliga.every(r => r.klar && r.vilt1 >= r.vilt && r.fagel1 >= r.fagel)],
       [`finns det plats och tid jagar hen vidare med bytet i bördan (${fler.length} av ${sten.length} bar mer än en hare hem på en gång, högst ${Math.max(...sten.map(r => r.mest)) / SIM.KANIN})`, fler.length >= 1],
       [`den som inte har plats för en hare till går hem direkt (${samtliga.filter(r => r.mest).map(r => Math.round(r.fullMest)).join(', ')} sekunder kvar på platsen)`, samtliga.every(r => r.fullMest <= SIM.KLOCKA.slag)],
       [`med plats för en till jagar den utvilade vidare (${utvilad.join(', ')}), och den som är trött, törstig och hungrig (${trott.join(', ')}) eller har slut på passet (${sent.join(', ')}) går hem`, utvilad.filter(q => q === 'jagar').length >= 6 && ![...trott, ...sent].includes('jagar')],
