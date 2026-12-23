@@ -9,6 +9,7 @@ import { SCENARIER, annanSlump, byggKlart, byggare, klockan, kor, setMat, tandEl
 const nattBarn = (s: SIM.State) => SIM.living(s).filter(p => { const a = SIM.ageOf(p, s.now); return a >= SIM.ALDER.smabarn && a < SIM.ALDER.hjalper; });
 
 SCENARIER.barnnatt = {
+  lang: true,
   text: 'Steg 15.1.46: barnets natt kommer ur kroppen som de vuxnas: ett utvilat barn med fyllt umgänge går inte fram och tillbaka mellan sängen och elden (av 40 nätter får högst var tionde ha tre byten eller fler), ett trött barn sover, och barnets samtal har en längd som de vuxnas',
   kor: () => {
     const by = testBy(10, b => nattBarn(b).length > 0), barnen = nattBarn(by).length;

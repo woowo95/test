@@ -3055,9 +3055,9 @@ SCENARIER.anfallet = {
     const ok = SIM.skickaRovare(s, 2).ok, f = s.rovare!;
     const st = (k: string) => (s.stat?.[k] as number | undefined) ?? 0, fore = { ...s.stat };
     const ny = (k: string) => st(k) - ((fore[k] as number | undefined) ?? 0);
-    // ett prov var femte sekund: hur långt var och en gått sedan förra provet. På väg in och på väg hem ska gänget röra sig; på
+    // ett prov varannan sekund: hur långt var och en gått sedan förra provet. På väg in och på väg hem ska gänget röra sig; på
     // rastplatsen, vid förrådet och i striden får det stå, men den som står still i striden ska nå den hen slåss mot
-    const PROV = 5, RORT = 0.5, NARA = 1;
+    const PROV = 2, RORT = 0.5, NARA = 1;
     const vag = { in: { prov: 0, rorde: 0 }, hem: { prov: 0, rorde: 0 } }, still = { prov: 0, nara: 0, langst: 0 };
     const vagAv = () => f.gor === 'kommer' ? 'in' : f.gor === 'flyr' ? 'hem' : undefined;
     const platser = () => new Map(SIM.rovarna(s, f).map(r => [r.id, { x: r.x!, y: r.y! }]));
