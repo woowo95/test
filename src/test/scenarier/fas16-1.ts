@@ -1118,19 +1118,23 @@ SCENARIER.betalframme = {
 };
 
 SCENARIER.kandakrymper = {
-  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner',
+  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner. Steg 16.3.425: den som varit gäst och gått hem är hemma och kan försvinna som de andra',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     const r = vl.rader!.find(x => x.syn && SIM.lever(vl, x) && x.nr !== vl.huvud && x.syn.personer.length);
     if (!r) return [['en grannby med kända personer', false]];
     const k = r.syn!, mall = k.personer[0]!;
-    k.personer = Array.from({ length: 20 }, (_, i) => ({ ...mall, namn: `Känd${i}`, roll: i === 0 ? 'hovding' : 'jagare', fodd: s.now - (15 + i * 3) * SIM.DAY, borta: undefined, kropp: undefined }));
-    k.personer[1]!.borta = s.now; // i huvudbyn
+    k.personer = Array.from({ length: 20 }, (_, i) => ({ ...mall, namn: `Känd${i}`, roll: i === 0 ? 'hovding' : 'jagare', fodd: s.now - (15 + i * 3) * SIM.DAY, borta: i > 2 && i % 2 ? s.now - SIM.DAY : undefined, kropp: undefined })); // var annan har varit gäst och gått hem (gastHem)
+    const hemkomna = k.personer.filter(q => q.borta !== undefined).map(q => q.namn), z = SIM.zoneOf(s)!;
+    const gast = SIM.gastAv(s, rovarGang(s, 1, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: k.id }).folk[0]!)!; // Känd1 är gäst i huvudbyn
+    gast.name = k.personer[1]!.namn; gast.sex = k.personer[1]!.sex;
     (vl.farder ??= []).push({ id: (vl.nastaFard = (vl.nastaFard ?? 0) + 1), fran: r.nr, till: r.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, folk: ['Känd2'] } as SIM.RadFard); // på färd
     delete k.doda; k.folk = 20; r.tal.folk = 5;
     for (const f of SIM.EFTERSTEG) f(s, vl);
     const dd = (k as SIM.Klan).doda ?? [], doda = new Set(dd.map(d => d.namn)), kvar = SIM.fastaI(r, s.now).filter(p => p.kp);
+    const hemkomnaBorta = hemkomna.filter(n => doda.has(n)).length;
     return [
+      [`Känd1 är gäst i huvudbyn, och av de ${hemkomna.length} som gått hem därifrån försvann ${hemkomnaBorta}`, gast.gast?.klan === k.id && hemkomna.length === 9 && hemkomnaBorta > 0],
       [`av 20 kända visas ${kvar.length} när byn har ${r.tal.folk} invånare`, kvar.length <= 5],
       [`den i huvudbyn och den på färd finns kvar (${['Känd1', 'Känd2'].filter(n => doda.has(n)).length} försvann)`, !doda.has('Känd1') && !doda.has('Känd2')],
       [`de som försvann har en tid (${doda.size} st)`, dd.every(d => d.t > 0) && doda.size >= 13],
