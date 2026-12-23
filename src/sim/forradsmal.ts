@@ -194,6 +194,9 @@ export function foretagSaknar(s: State, ag: number, k: string) {
   const m = foretagMal(s, ag, k);
   return m > 0 ? Math.max(0, m - iHelaForradet(() => ownsId(s, ag, k)) - tingOf(s).filter(t => t.k === k && t.agare === ag).length) : 0;
 }
+// varorna ägaren har för lite av mot sina mål, och hur många k som fattas av viljan vill (byns mål) eller för den som ägaren ag
+export const foretagVaror = (s: State, ag: number) => Object.keys(saljKrok.salt(s, ag)).filter(k => foretagSaknar(s, ag, k) > 0);
+export const fattasAv = (s: State, ag: number, k: string, vill: number) => Math.max(vill - amountOf(s, k), foretagSaknar(s, ag, k));
 // hur stor del av ägarens samlade mål för slagen ks som fattas, i vikten per (0 till 1): det som bärs hem av slagen fyller målet
 // tillsammans, som ägarens egen mat (bestWork i val.ts, steg 16.3.239)
 export function varuBrist(s: State, ag: number, ks: readonly string[], per: (k: string) => number) {

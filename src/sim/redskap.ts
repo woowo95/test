@@ -1,4 +1,4 @@
-import { agareFor } from './tjanst';
+import { agareFor, arbetarAt } from './tjanst';
 import { gen } from './ord';
 import { KROPP, count, enTill, forstaGang, gjort, living, log } from './folk';
 import { harSak, hantSkill, knows } from './teknik';
@@ -9,10 +9,10 @@ import { Act, HOUR, State, Person } from './typer';
 import { ACTS, ACT_LIST, laggRedskap, redskapTal, toolRow } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf, iSlag, isFood, isTool, sakNamn } from './saker';
 import { NORMAL, kvOf, nyKvalitet } from './kvalitet';
-import { amountOf, gain, harTillHands, iBordan, put, timKvar, use } from './lager';
+import { amountOf, gain, harTillHands, iBordan, iRackhall, ownsId, put, timKvar, use } from './lager';
 import { getable, Recept, saknatAv, takeMaterial, takeRecipe, tillHands } from './behov';
 import { addDel } from './egendom';
-import { eldReserv, foretagBrist, villAv, villHaAv } from './forradsmal';
+import { eldReserv, fattasAv, foretagBrist, villAv, villHaAv } from './forradsmal';
 import { type Ting, addTool, freeTools, halvOf, ledigaRedskap, ledigtTing, nTools, ownsFree, slitTing, take, tingOf, wearTool } from './agande';
 import { RUS, hornKrok } from './rus';
 import { tanke } from './tankar';
@@ -87,7 +87,7 @@ export function wearUsed(s: State, p: Person, n: number) {
 // elden, eller tas från senor när vilt slaktas. Det är samma rep
 // oavsett material. Rep behövs till flintspjut och metspö.
 export const REP_TIMME = 60 / SAKER.rep!.skaffa!.min!; // rep per timme
-export const wantsRope = (s: State, p: Person) => knows(p, 'rep') && amountOf(s, 'rep') < villHaAv(s, 'rep') && getable(s, p, 'torrgras') >= REP.torrgras + eldReserv(s, 'torrgras'); // eldens del sparas (steg 10.2.7)en
+export const wantsRope = (s: State, p: Person) => knows(p, 'rep') && fattasAv(s, agareFor(p), 'rep', villHaAv(s, 'rep')) > 0 && getable(s, p, 'torrgras') >= REP.torrgras + eldReserv(s, 'torrgras'); // eldens del sparas (steg 10.2.7)en
 export function twineRope(s: State, p: Person, hours: number, vill: number = villHaAv(s, 'rep')) { // vill: så många rep byn vill ha (fler att byta med handlaren, steg 6.2.11)
   const f = fartVid(s, p, 'tvinna'), bank = f > 1; // vid slöjdbänken
   // höet hen har till hands: det hen hämtat och det som ligger inom räckhåll (steg 11.1.74). Är det slut är arbetet klart
@@ -220,13 +220,18 @@ export const SLAKT = DJUR.kanin.slakt; // det en kanin ger slaktad
 const knives = (s: State) => nTools(s, 'kniv');
 // så många djur av arten som finns i förrådet
 export const djurKvar = (s: State, art: Djurart) => amountOf(s, art.sak) / art.mat;
+// djuren p kan ta sig an: byns alla, eller i arbetet åt ett företag ägarens, när hen saknar en vara de ger (steg 16.3.239)
+export const slaktVaror = (art: Djurart) => [...Object.keys(art.slakt), ...Object.values(art.vinter ?? {})];
+export const djurFor = (s: State, p: Person, art: Djurart) => { const at = arbetarAt(p); return at === undefined ? djurKvar(s, art) : foretagBrist(s, at, slaktVaror(art)) > 0 ? ownsId(s, at, art.sak) / art.mat : 0; };
 // p kan slakta eller rensa arten: byn har stationen om det bara görs där (viltet och fisken vid slaktbänken), det finns
 // tillräckligt, en kniv som ingen annan slaktar med (om det behövs; hen kan kniven eller äger en köpt, steg 4.5.4.16), och ingen
 // annan gör det redan
-export const canProcess = (s: State, p: Person, art: Djurart) => kanGoras(s, art.act, p) && (!art.kniv || (knows(p, 'kniv') || tingOf(s).some(t => t.agare === p.id && iSlag(t.k, 'kniv'))) && freeTools(s, p, 'kniv') >= 1) && djurKvar(s, art) >= 1 / art.minDel && (ACTS[art.act]?.plats === 'station' ? !!stationFor(s, art.act, p) : enTill(s, art.act, p)); // en bänk rymmer sin arbetare (steg 10.2.5)
+export const canProcess = (s: State, p: Person, art: Djurart) => kanGoras(s, art.act, p) && (!art.kniv || (knows(p, 'kniv') || tingOf(s).some(t => t.agare === p.id && iSlag(t.k, 'kniv'))) && freeTools(s, p, 'kniv') >= 1) && djurFor(s, p, art) >= 1 / art.minDel && (ACTS[art.act]?.plats === 'station' ? !!stationFor(s, art.act, p) : enTill(s, art.act, p)); // en bänk rymmer sin arbetare (steg 10.2.5)
+// det p har till hands av djuret: i arbetet åt ett företag bara ägarens (getable i behov.ts), annars allt som ligger inom räckhåll
+export const djurTillHands = (s: State, p: Person, art: Djurart) => arbetarAt(p) === undefined ? harTillHands(s, p, art.sak) : iBordan(p, art.sak) + iRackhall(p.x, p.y, () => getable(s, p, art.sak) - iBordan(p, art.sak));
 // slakta eller rensa i hours timmar. Köttet, benet, skinnet och senorna är deras som ägde djuren, inte den som gör det
 export function bearbeta(s: State, p: Person, art: Djurart, hours: number) {
-  const n = Math.min(hours * art.timme * redskapTal(art.act, p.task?.tool).fart, harTillHands(s, p, art.sak) / art.mat); // det hen har till hands (steg 11.1.74); järnkniven tre gånger så fort (steg 12.2.6)
+  const n = Math.min(hours * art.timme * redskapTal(art.act, p.task?.tool).fart, djurTillHands(s, p, art) / art.mat); // det hen har till hands (steg 11.1.74); järnkniven tre gånger så fort (steg 12.2.6)
   if (n <= 0 || art.kniv && knives(s) < 1 || !kanGoras(s, art.act)) { if (p.task) p.task.until = s.now; return; }
   const vems = stycka(s, p, art, n);
   heligtBrutet(s, p, art.art); // det heliga djuret slaktas bara i nöd (steg 10.3.15)
@@ -247,7 +252,7 @@ export const kottAv = (p: Person, m0: number) => Math.max(1, Math.round(m0 * kot
 export const kottFaktor = (p: Person) => REDSKAP.kottMin + (REDSKAP.kottMax - REDSKAP.kottMin) * clamp(p.skill.jakt / REDSKAP.kottFull, 0, 1);
 // det som fångats delas upp: köttet och resten är deras som ägde fångsten
 function stycka(s: State, p: Person, art: Djurart, n: number) {
-  const vems = use(s, p, art.sak, n * art.mat);
+  const vems = use(s, p, art.sak, n * art.mat, false, arbetarAt(p));
   const vinter = art.vinter && iIstiden(ageIndex(s)) ? art.vinter : undefined; // haren är vit under istiden (steg 10.7.22)
   for (const [k, m0] of Object.entries(art.slakt)) { const m = k === art.kott ? kottAv(p, m0) : m0; put(s, vinter?.[k] ?? k, n * m, addDel({}, vems, m / art.mat)); }
   put(s, art.act === 'rensa' ? 'fiskrens' : 'slaktrens', n, addDel({}, vems, 1 / art.mat)); // slaktrensen (steg 9.7.5); fiskrensen blir agn (steg 9.8.7)

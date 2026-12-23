@@ -60,16 +60,16 @@ import { harReceptVatten, redskapIHanden, taReceptVatten, tidyTools } from './ag
 import { kvEffekt } from './kvalitet';
 import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
 import { needLadder, noticeTheft, stole, takeMaterial, getable, ataPortion, brukTimme } from './behov';
-import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, bordSlag, carryKind, fetchSpot, helaIBordan, isCarrying, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, harTillHands, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
+import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, bordSlag, carryKind, fetchSpot, helaIBordan, isCarrying, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
 import { FOOD, SAKER, bransleSlag, isFood, viktOf } from './saker';
-import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
+import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, djurTillHands, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
 import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, brandTand, vidEld, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, fireWant, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, brandTand, vidEld, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, fireWant, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -157,7 +157,7 @@ import { stepPynt } from './pynt';
 import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
 import { startStation, tillbehorDef, baraFramme, baraKlar, isarKlar, slappStation, stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
-import { forbrukTimme, forradAv, materialTak, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
+import { fattasAv, forbrukTimme, forradAv, materialTak, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
 import { notis } from './notiser';
 import { stepKrukor } from './kruka';
 import { ar_vatska, karRymmer, fyllLampa, fyllVatska, karSomBlirLedig, ledigFor, taVatskaFran, teFaktor, vatskaAv, type VatskaId } from './vatskor';
@@ -278,7 +278,7 @@ const MEDAN: Partial<Record<Act, Krok>> = {
   bygga: (s, p, t, dtSec) => buildStep(s, p, t, dtSec),
   runsten: (s, p, t) => runstenBorja(s, p, t), // stenarna tas när ristningen börjar (steg 10.6.1)
   gravvard: (s, p, t) => gravvardBorja(s, p, t), // materialet tas när arbetet börjar (steg 10.4.2)
-  tvinna: (s, p, _t, dtSec) => twineRope(s, p, dtSec / HOUR_S, villHaAv(s, 'rep') + handelsTill(s, 'rep')), // till bufferten plus handelsmålet (steg 10.5.13)
+  tvinna: (s, p, _t, dtSec) => twineRope(s, p, dtSec / HOUR_S, amountOf(s, 'rep') + fattasAv(s, agareFor(p), 'rep', villHaAv(s, 'rep') + handelsTill(s, 'rep'))), // till bufferten plus handelsmålet (steg 10.5.13)
   trana: (s, p, t, dtSec) => tranaSteg(s, p, t, dtSec), // träningen (trana.ts, steg 15.5.1)
   tanda: (s, p, t, dtSec) => {
     const f = eldById(s, t.ref); // lägerelden eller en lägereld till (task.ref, brasor.ts)
@@ -390,7 +390,7 @@ for (const k of TILLVERKA_LIST) { const d = TILLVERKA[k]; KLAR[d.act] = (s, p) =
 KLAR.vittja = (s, p, t) => { const m = mjardarOf(s).find(q => q.id === t.ref); if (m) vittja(s, p, m); }; // fällan är tömd när arbetet är klart (steg 16.3.227)
 // det heliga djuret slaktas inte, utom i svält (steg 10.3.15): finns bara det kvar är arbetet slut
 for (const art of DJURARTER) MEDAN[art.act] ??= (s, p, _t, dtSec) => {
-  const svalt = farorNu(s).svalt, a = forstRuttnar(s, DJURARTER.filter(q => q.act === art.act && harTillHands(s, p, q.sak) > 1e-9 && !heligtAvstar(s, p, q.art, svalt))); // det hen har till hands (steg 11.1.74)
+  const svalt = farorNu(s).svalt, a = forstRuttnar(s, DJURARTER.filter(q => q.act === art.act && djurTillHands(s, p, q) > 1e-9 && !heligtAvstar(s, p, q.art, svalt))); // det hen har till hands (steg 11.1.74)
   if (!a) { if (p.task) p.task.until = s.now; return; }
   bearbeta(s, p, a, dtSec / HOUR_S);
 };
@@ -1556,10 +1556,10 @@ const saker = (s: State, n: number, i: number, dag: number, v: number) => { cons
 // och det som gäller hela kartan hämtas en gång, och inga listor byggs. Samma antal som sakerPa
 // stenarna eller flintan på rutan: det som bara beror på byn (vad som letas efter och om det fattas) räknas en gång
 function sokLasare(s: State, tk: Task): (x: number, y: number) => number {
-  const v = rutVarde(s, tk), sten = letarNu(s, tk) === 'sten'; let fattas: boolean | undefined;
+  const v = rutVarde(s, tk), nu = letarNu(s, tk), sten = nu === 'sten';
   return (x, y) => {
     const i = y * W + x, w = v(x, y);
-    const n = sten ? Math.floor(w * RUNDA.stenSaker + 1e-9) : hash3(s.seed, i, 991) < w * RUNDA.flintTat && (fattas ??= letaFattas(s, 'flinta') > 0) ? 1 : 0; // rutans tal först: de flesta rutor har ingen flinta
+    const n = sten ? Math.floor(w * RUNDA.stenSaker + 1e-9) : hash3(s.seed, i, 991) < w * RUNDA.flintTat && nu ? 1 : 0; // rutans tal först: de flesta rutor har ingen flinta
     return Math.max(0, n - plockatPa(s, plockKey(tk, i)));
   };
 }

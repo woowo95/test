@@ -1,9 +1,9 @@
-import { agareFor, tjanstNu } from './tjanst';
+import { agareFor, arbetarAt, tjanstNu } from './tjanst';
 import { PAB, pabudGanger } from './styre';
 import { arVapen } from './lagervapen';
 import { bestamd, han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
-import { eldForst, narmasteEld, woodDays } from './eld';
+import { eldForst, letas, narmasteEld, woodDays } from './eld';
 import { STATIONSELD, eldKan, eldLockar } from './stationseld';
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
@@ -12,9 +12,9 @@ import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
-import { amountOf, capacity } from './lager';
-import { REDSKAPMAL, arMaterial, foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
-import { SAKER, gruppOf } from './saker';
+import { amountOf, capacity, ownsId } from './lager';
+import { REDSKAPMAL, arMaterial, fattasAv, foretagBrist, foretagSaknar, foretagVaror, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
+import { SAKER, gruppOf, isFood } from './saker';
 import { iBorda } from './utrustning';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
 import { coldOf, temperature } from './vader';
@@ -152,6 +152,7 @@ export interface ProjektDef {
   // det som står på spel (steg 15.1.165): värdet i silver av det som hänger på projektet (djuren som törstar, höet som fattas till
   // vintern). Projektet ärver det som vikt, gånger PROJEKT_TAL.spel, på samma väg som det ärver värde och brist av materialet
   spel?(s: State): number;
+  antal?: number; // så många av saken projektets kostnad ger (en utan fältet)
   vantar?(s: State): Record<string, number>; // det de påbörjade väntar på, vem som än bygger vidare (steg 16.3.92): projektets brist i projektSaknar, ingen buffert
   // det projektet ger till ett material med en buffert (steg 16.3.160): materialet k, handlingarna som ger det, hur mycket var och en
   // som gör det bär hem när hen är klar (en om per saknas) och det som ligger på väg utanför förrådet (ligger: de fällda stammarna,
@@ -264,7 +265,7 @@ const tillverk = (k: string): ProjektDef => {
   return {
     namn: SAKER[d.ger]?.namn ?? (ar_vatska(d.ger) ? VATSKOR[d.ger].namn : d.ger), vikt: PROJEKT_TAL.tillverka, arver: d.ger, // teet är bara en vätska (steg 9.5.8)
     brist: s => { const v = vill(s); return v > 0 ? clamp(1 - antal(s) / v, 0, 1) : 0; },
-    arbete: { act: d.act, min: d.min },
+    arbete: { act: d.act, min: d.min }, antal: d.n,
     ko: { act: d.act, min: d.min, saknas: s => Math.max(0, Math.ceil((vill(s) - antal(s)) / d.n - 1e-9)) }, // omgångar om n
     // det som kokas eller skärs till ett material med en buffert (salvan, tjäran, remsorna ...): en omgång om n är på väg för var och
     // en som gör en handling i TILLVERKA som ger samma material (remsorna av skinn och av lin, steg 16.3.160)
@@ -320,7 +321,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     brist: s => { const v = naverVill(s); return v > 0 ? clamp(1 - amountOf(s, 'naver') / v, 0, 1) : 0; },
     kostnad: () => grundvarde('naver'),
     arbete: { act: 'talja', k: 'naver', min: SAKER.naver!.skaffa!.min! },
-    kan: (s, p) => amountOf(s, 'naver') < Math.max(1, naverVill(s)) && !!naverVerktyg(s, p) && !saknatAv(s, p, SAKER.naver!.skaffa!.av!) && enTill(s, 'talja', p),
+    kan: (s, p) => fattasAv(s, agareFor(p), 'naver', Math.max(1, naverVill(s))) > 0 && !!naverVerktyg(s, p) && !saknatAv(s, p, SAKER.naver!.skaffa!.av!) && enTill(s, 'talja', p),
     recept: (s, p) => ({ av: SAKER.naver!.skaffa!.av!, ...(naverVerktyg(s, p) ? {} : { verktyg: Object.keys(SAKER.naver!.skaffa!.verktyg!)[0] }) }),
     uppgift: (s, p) => {
       const t = naverVerktyg(s, p);
@@ -377,9 +378,9 @@ export const PROJEKT: Record<string, ProjektDef> = {
   lera: {
     namn: 'Lera', vikt: PROJEKT_TAL.lera,
     brist: s => leraBrist(s),
-    kostnad: () => grundvarde('lera') * LERA.perTur,
+    kostnad: () => grundvarde('lera') * LERA.perTur, antal: LERA.perTur,
     ger: { k: 'lera', acts: ['lera'], per: (s, q) => leraTur(s, q.task!) }, // det turen ger (steg 16.3.160)
-    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && leraBrist(s) > 0 && !!leraPlats(s),
+    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && (leraBrist(s) > 0 || foretagSaknar(s, agareFor(p), 'lera') > 0) && !!leraPlats(s),
     uppgift: (s, p) => { const at = leraPlats(s); return at && { act: 'lera', text: 'Gräver lera vid stranden.', min: LERA.max, tool: freeTools(s, p, 'benspade') > 0 ? 'benspade' : undefined, spot: at }; },
   },
   // en station eller möbel som ska stå någon annanstans bärs dit, eller plockas isär om den är för tung (steg 16.1.159, stationer.ts):
@@ -647,13 +648,13 @@ export const bristNu = (s: State, k: string) => {
   if (a.bv !== (s.byggV ?? 0)) { a.bv = s.byggV ?? 0; a.brist = bristAlla(s); } // bv först: slöjdbänkens brist frågar efter bristNu under räkningen (koKrok.vid) och får då den förra
   return a.brist[k] ?? 0;
 };
-// det projektet k gör (redskapen i gruppen, det som tillverkas): ägarens förrådsmål för affären räknas som en egen brist (steg 15.1.97)
-const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? [TILLVERKA[k].ger] : []);
+// det projektet k gör (redskapen i gruppen, det som tillverkas, materialet det ger): ägarens förrådsmål för affären räknas som en egen brist (steg 15.1.97)
+const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? [TILLVERKA[k].ger] : PROJEKT[k].ger ? [PROJEKT[k].ger.k] : []);
 // I arbetet åt ett företag (tjanst.ts, steg 16.3.239) räknas bara det som fattas av ägarens varor,
 // gånger det varan är värd att sälja (inte byns nytta av den, som är noll när byn har nog)
 export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) {
   const d = PROJEKT[k], tj = p && tjanstNu(p);
-  if (tj) { const ks = projektGer(k); return Math.max(0, ...ks.map(grundvarde)) * foretagBrist(s, tj.ag, ks) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p)); }
+  if (tj) { const ks = projektGer(k); return Math.max(0, ...ks.map(grundvarde)) * (d.antal ?? 1) * foretagBrist(s, tj.ag, ks) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p)); }
   const e = Math.min(1, (d.egen ? d.egen(s, fam, p) : 0) + (p && s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0));
   // det de andra redan är på väg att göra räknas med (steg 12.1.53)
   const b = om ? Math.max(0, bristNu(s, k) - paVagDel(s, d, p)) : 0;
@@ -699,7 +700,9 @@ export function hamtas(m: string): { act: Act; leta?: true } | undefined {
 }
 // det som är på väg av materialet m från det arbetet act ger (steg 16.2.7): de andra levande som gör det just nu, vad de än hämtar,
 // och det fällda djuret ur som väntar på slakt, räknat i materialets enhet (steg 16.3.58: två fällda vilt är en hare och ett skinn)
-export const paVagAv = (s: State, p: Person, act: Act, ur: string, m: string) => living(s).reduce((n, q) => n + (q !== p && q.task?.act === act ? 1 : 0), 0) + Math.floor(amountOf(s, ur) * slaktPerSak(s, ur, m) + 1e-9);
+// I arbetet åt ett företag (tjanst.ts) räknas de andra som gör det åt samma ägare, och ägarens djur (steg 16.3.239)
+const liggerAv = (s: State, p: Person, ur: string) => { const at = arbetarAt(p); return at === undefined ? amountOf(s, ur) : ownsId(s, at, ur); };
+export const paVagAv = (s: State, p: Person, act: Act, ur: string, m: string) => living(s).reduce((n, q) => n + (q !== p && q.task?.act === act && (arbetarAt(p) === undefined || q.task.at === arbetarAt(p)) ? 1 : 0), 0) + Math.floor(liggerAv(s, p, ur) * slaktPerSak(s, ur, m) + 1e-9);
 // det som saknas ärver nivån och värdet (steg 6.2.19): ett redskap eller material som självt är ett projekt (yxan, kniven,
 // virket, repet) görs, och saknas något till det i sin tur går man ett steg till; ett material som hämtas blir sak
 export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): { u?: Uppgift; sak?: string } | undefined {
@@ -713,14 +716,14 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
   }
   const ka = KALLA[m];
   if (ka) { // skinnet är på väg (steg 12.1.123): det fällda djuret som ligger slaktas till skinn, och den som redan jagar efter det bär hem ett
-    const ligger = Math.floor(amountOf(s, ka.ur) + 1e-9);
+    const ligger = Math.floor(liggerAv(s, p, ka.ur) + 1e-9), at = arbetarAt(p);
     if (ligger > 0) { // det som behövs för att slakta fattas: stationen eller kniven ärver
       const art = DJURARTER.find(d => d.sak === ka.ur), st = stationSomFattas(s, art?.act ?? 'slakta') ?? (art?.kniv && freeTools(s, p, 'kniv') < 1 ? 'kniv' : undefined);
       if (st) return PROJEKT[st] && djup < 2 ? arv(s, p, st, f, djup + 1) : undefined;
     }
     // det som är på väg räknas i antal, som virket (steg 12.1.220): det som fattas minus ett per jägare som redan är ute, vad hen än
     // jagar efter (den som jagar efter mat bär också hem skinn och ben, steg 16.2.7), och djuret som väntar på slakt
-    if (Math.max(1, s.projektSaknar?.[m]?.n ?? 0) - paVagAv(s, p, ka.act, ka.ur, m) < 1) return undefined;
+    if (Math.max(1, at === undefined ? s.projektSaknar?.[m]?.n ?? 0 : foretagSaknar(s, at, m)) - paVagAv(s, p, ka.act, ka.ur, m) < 1) return undefined;
   }
   return hamtas(m) ? { sak: m } : undefined;
 }
@@ -743,6 +746,17 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) 
       continue;
     }
     const m = egen ? undefined : fattas(s, p, k, f), a = m ? arv(s, p, m, f) : undefined;
+    if (a) best = { k, varde: v, ...a };
+  }
+  // I arbetet åt ett företag också varorna inget projekt ger (steg 16.3.239): de hämtas med arbetet i varans egen rad (arv: skaffa.act i
+  // SAKER och KALLA, letandet bland stenarna). Priset är tiden att skaffa varan (varde.ts), så en timme är värd det som fattas av
+  // målet. Maten och bränslet skaffas på sina rader under Försörjning (egenMat och egenVed i val.ts)
+  const tj = tjanstNu(p);
+  if (tj && !egen) for (const k of foretagVaror(s, tj.ag)) {
+    if (isFood(k) || SAKER[k]?.bransle || PROJEKT_LIST.some(j => projektGer(j).includes(k))) continue;
+    const v = foretagBrist(s, tj.ag, [k]);
+    if (best && v <= best.varde) continue;
+    const a = letas(k) ? { sak: k } : arv(s, p, k, f);
     if (a) best = { k, varde: v, ...a };
   }
   return best;

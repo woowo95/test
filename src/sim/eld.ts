@@ -13,7 +13,7 @@ import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
 import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
-import { type Materialslag, type TandRoll, materialBuffert, overOchUnder, tandBuffert, tandRoll, tandSlag } from './forradsmal';
+import { type Materialslag, type TandRoll, foretagSaknar, materialBuffert, overOchUnder, tandBuffert, tandRoll, tandSlag } from './forradsmal';
 import { Behov, getable, isFamily, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
@@ -295,7 +295,10 @@ export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
   return st <= 0 && fl <= 0 ? undefined : st >= fl ? { k: 'sten', brist: st } : { k: 'flinta', brist: fl };
 }
 // det den som letar letar efter nu: det hen gick ut efter så länge det fattas, annars det andra om det fattas
-export const letarNu = (s: State, t: Task): LetaSak | undefined => t.sok && t.sok !== true && letaFattas(s, t.sok) > 0 ? t.sok : letaMest(s)?.k;
+// (i arbetet åt ett företag efter varan så länge den fattas i ägarens mål, med det hen redan bär, steg 16.3.239)
+export const letarNu = (s: State, t: Task): LetaSak | undefined => t.at !== undefined ? (t.sok && t.sok !== true && foretagSaknar(s, t.at, t.sok) > (t.items?.[t.sok] ?? 0) ? t.sok : undefined) : t.sok && t.sok !== true && letaFattas(s, t.sok) > 0 ? t.sok : letaMest(s)?.k;
+// letas saken bland stenarna? Då har den ett mål i ACTS.samla.mal med ett skäl för den som letar
+export const letas = (k: string): k is LetaSak => !!(ACTS.samla.mal as Record<string, { skal?: string } | undefined>)[k]?.skal;
 // vad stenarna ska till
 export const stenTill = (s: State) => ringenSaknas(s) ? ' till en eldring' : brasaStenMal(s) > 0 ? ' till en lägereld' : '';
 // skälet för den som letar efter k (steg 16.1.95): målets rad i ACTS.samla.mal och vad det ska till (till, annars stenarnas).

@@ -18,10 +18,11 @@ import { troOf } from './religion';
 import { addDel, kyrkaId, sumOf } from './egendom';
 import { SAKER, isTool } from './saker';
 import { iBorda } from './utrustning';
-import { DJURARTER, GORS, REP_TIMME, borjaTool, djurKvar, forstRuttnar, verktygFor } from './redskap';
+import { DJURARTER, GORS, REP_TIMME, borjaTool, djurFor, forstRuttnar, verktygFor } from './redskap';
 import { REST, RESTER, resterOver } from './rester';
 import { farorNu, heligtAvstar } from './kultlatt';
-import { villHaAv } from './forradsmal';
+import { fattasAv, villHaAv } from './forradsmal';
+import { agareFor } from './tjanst';
 import { handelsTill } from './handel';
 import { tandHamtas } from './eld';
 import { ritualMat } from './kult';
@@ -62,16 +63,16 @@ HAMTAS.farga = { av: fargaHamtas }; // växterna till färgbadet (farg.ts, steg 
 HAMTAS.dorr = { av: (_s, _p, tk) => DORRAR[tk.tool as DorrSlag]?.av };
 // att slakta och rensa (redskap.ts bearbeta): arten som ruttnar först, så mycket som hinns
 const djurHamtas: Hamtas = { av: (s, p, tk) => {
-  const svalt = farorNu(s).svalt, a = forstRuttnar(s, DJURARTER.filter(q => q.act === tk.act && djurKvar(s, q) > 0 && !heligtAvstar(s, p, q.art, svalt))); // det som ruttnar först (steg 13.8.13)
+  const svalt = farorNu(s).svalt, a = forstRuttnar(s, DJURARTER.filter(q => q.act === tk.act && djurFor(s, p, q) > 0 && !heligtAvstar(s, p, q.art, svalt))); // det som ruttnar först (steg 13.8.13)
   // hela djur: det som hinns, avrundat uppåt till ett helt djur (en del av ett djur går inte att slakta)
-  const n = a ? Math.ceil(Math.min((tk.until - s.now) / HOUR * a.timme * redskapTal(a.act, tk.tool).fart, djurKvar(s, a)) - 1e-9) * a.mat : 0; // järnkniven (steg 12.2.6)
+  const n = a ? Math.ceil(Math.min((tk.until - s.now) / HOUR * a.timme * redskapTal(a.act, tk.tool).fart, djurFor(s, p, a)) - 1e-9) * a.mat : 0; // järnkniven (steg 12.2.6)
   return n > 0 ? { [a!.sak]: n } : undefined;
 } };
 for (const a of DJURARTER) HAMTAS[a.act] ??= djurHamtas;
 // att bära resterna till sophögen eller komposten (rester.ts): så mycket som är över, upp till en börda
 HAMTAS.sopor = { av: s => { let kvar = Math.min(REST.bar, Math.floor(resterOver(s))); const av: Record<string, number> = {}; for (const k of RESTER) { const n = Math.min(kvar, Math.floor(amountOf(s, k))); if (n > 0) { av[k] = n; kvar -= n; } } return Object.keys(av).length ? av : undefined; }, byns: true };
 // att tvinna rep: höet till de rep hen hinner tvinna (redskap.ts twineRope), så många byn vill ha
-HAMTAS.tvinna = { av: (s, p, tk) => { const n = Math.min((tk.until - s.now) / HOUR * REP_TIMME * fartVid(s, p, 'tvinna'), villHaAv(s, 'rep') + handelsTill(s, 'rep') - amountOf(s, 'rep')), v = Math.ceil(n * SAKER.rep!.skaffa!.av!.torrgras! - 1e-9); return v > 0 ? { torrgras: v } : undefined; } };
+HAMTAS.tvinna = { av: (s, p, tk) => { const n = Math.min((tk.until - s.now) / HOUR * REP_TIMME * fartVid(s, p, 'tvinna'), fattasAv(s, agareFor(p), 'rep', villHaAv(s, 'rep') + handelsTill(s, 'rep'))), v = Math.ceil(n * SAKER.rep!.skaffa!.av!.torrgras! - 1e-9); return v > 0 ? { torrgras: v } : undefined; } };
 
 // matlagningen (matlagning.ts): råvarorna till rätten, stekhällen, degen, kokgropen, grillen och torkställningen
 const satt = (av: [string, number][]) => { const ut: Record<string, number> = {}; for (const [k, n] of av) ut[k] = (ut[k] ?? 0) + n; return ut; };
