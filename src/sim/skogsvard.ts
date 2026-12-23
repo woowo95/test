@@ -1,9 +1,9 @@
-import { HOUR, H, Person, State, Task, W } from './typer';
+import { HOUR, H, Person, SEC, State, Task, W } from './typer';
 import { balans } from './balans';
 import { groundOf, skuggad } from './mark';
 import { FOREST, HIGH, isSoil } from './vag';
 import { SKOG, fallTid, iFallRadien, nyStubbe, skaRojas, stamAv, stocks } from './skog';
-import { hash } from './karta';
+import { chansTid, hash3 } from './slump';
 import { vaderNu } from './vader';
 import { tornadoNu } from './tornado';
 import { bynsMitt, utanforByn } from './omrade';
@@ -30,7 +30,7 @@ export const SKOGSVARD = balans('skogsvard', {
   spade: 0.5, // ... och så här stor del av tiden med benspaden
   tanke: 1, // den som fäller ett träd långt bort tänker på skogsvården så här många gånger fällningstiden
   glad: 0.04, glatTim: 6, // den som satt en planta mår så här mycket bättre i så här många timmar
-  viltNara: 30, // vilt så här nära byns mitt (rutor) räknas som nära byn (steg 15.1.159)
+  viltNara: 20, // vilt högst så här många rutor utanför byns område räknas som nära byn (steg 15.1.159, 16.3.382)
 });
 
 // avståndet utanför byn till det närmaste träd som kan fällas (som treeSpot i skog.ts letar), Infinity om inget finns
@@ -138,17 +138,18 @@ export function plantaSatt(s: State, p: Person, t: Task) {
 // ---------- vindfällen (steg 6.5.5, "Skogen som byn sköter" i designdokumentet, stycket Vindfällen) ----------
 // När det blåser väldigt hårt utan en tornado (stormen under tornadon är tornado.ts) kan vuxna träd falla och bli liggande stammar
 // som ger lätt trä, med samma bild som ett träd fällt med yxa. Ju hårdare det blåser, desto större risk; under VINDFALL.fran
-// faller inga. Räknas en gång i timmen ur timmen och rutan (timsteget i steg.ts), så att levande läget och snabbläget blir lika
+// faller inga. Slumpen kommer ur tidpunkten och rutan och chansen ur tiden sedan sist (dt sekunder, TAKTER i steg.ts), så att det
+// blir lika många hur ofta det än räknas (steg 16.3.384), och levande läget och snabbläget blir lika
 export const VINDFALL = balans('vindfall', {
   fran: 0.8, // vinden (0–1, vader.ts) ska vara starkare än så här för att träd ska falla (det blåser så hårt ungefär 3 % av timmarna) ...
   chans: 0.0002, // ... och i den hårdaste vinden faller ett vuxet träd med den här chansen i timmen (mindre i svagare vind)
 });
-export function vindfallen(s: State) {
+export function vindfallen(s: State, dt = 3600) {
   const v = vaderNu(s).vind;
   if (v <= VINDFALL.fran || tornadoNu(s)) return;
-  const c = VINDFALL.chans * (v - VINDFALL.fran) / (1 - VINDFALL.fran), g = groundOf(s), tim = Math.floor(s.now / HOUR);
+  const c = chansTid(VINDFALL.chans * (v - VINDFALL.fran) / (1 - VINDFALL.fran), 3600, dt), g = groundOf(s), nu = Math.round(s.now / SEC);
   for (let i = 0; i < W * H; i++) {
-    if (g.trees[i] < FOREST || hash(s.seed + tim * 13 + 6505, i % W, Math.floor(i / W)) >= c) continue;
+    if (g.trees[i] < FOREST || hash3(s.seed + 6505, nu, i) >= c) continue;
     const x = i % W, y = Math.floor(i / W), stam = stamAv(g, i);
     g.trees[i] = 0;
     if (s.halvfallt) delete s.halvfallt[i];
@@ -168,4 +169,4 @@ export function skogFoljdTimme(s: State) {
   s.skogLangt = langt;
 }
 foljdKrok.skogNara = s => narmasteFall(s) < SKOGSVARD.langt;
-foljdKrok.viltNara = s => { const m = bynsMitt(s), nara = (g: { x: number; y: number }) => Math.hypot(g.x - m.x, g.y - m.y) <= SKOGSVARD.viltNara; return grupperOf(s).some(nara) || radjurGrupper(s).some(nara); };
+foljdKrok.viltNara = s => { const nara = (g: { x: number; y: number }) => utanforByn(s, g.x, g.y) <= SKOGSVARD.viltNara; return grupperOf(s).some(nara) || radjurGrupper(s).some(nara); };

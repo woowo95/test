@@ -282,11 +282,12 @@ export function profetSteg(s: State, p: Person, dtSec: number) {
 const levande = (s: State) => (s.tron ?? []).filter(t => t.slut === undefined);
 
 // ---------- flera religioner och tolerans (steg 8.5.11) ----------
-function vanhelga(s: State) {
+// raden vanhelgandet i TAKTER (steg 16.3.385). h: timmarna sedan sist (steg 16.3.384)
+export function vanhelga(s: State, h: number) {
   for (const tr of levande(s)) {
     if ((skalaV(tr, 'oppen') ?? 0) < KULT.slutenFran) continue;
     const annan = s.heliga?.find(h => h.tro !== tr.id && !h.skandad);
-    if (!annan || rnd(s, 'tro') >= KULT.vanhelgaChans) continue;
+    if (!annan || rnd(s, 'tro') >= chansTid(KULT.vanhelgaChans, 24, h)) continue;
     vanhelgaPlats(s, annan); count(s, 'vanhelgad');
     const t = `Några från ${troNamn(tr, s).toLowerCase()} vanhelgade ${HELIGA_PLATSER[annan.k].namn.toLowerCase()}.`;
     log(s, t, 'rel', []); kronikaBer(s, 'k_vanhelgad', tr.id, { tro: liten(troNamn(tr, s)), plats: liten(HELIGA_PLATSER[annan.k].namn) });
@@ -627,7 +628,6 @@ export function kultTimme(s: State) {
     if (budIn(tr, 'myrOffer') && !s.ritualKo?.some(r => r.k === 'myrOffer' && r.tro === tr.id) && (tr.myrOffer ?? -Infinity) + DAY <= s.now) { tr.myrOffer = s.now; nyRitual(s, 'myrOffer', { tro: tr.id }); } // en gång om dygnet (steg 12.1.5)
     if (pr && !s.ritual && !s.ritualKo?.some(r => r.k === 'leddBon' && r.tro === tr.id) && (tr.leddBon ?? 0) + KULT.leddDygn * DAY <= s.now) { tr.leddBon = s.now; nyRitual(s, 'leddBon', { tro: tr.id }); } // vid den heliga platsen, eller vid elden innan tron har en (steg 10.3.10)
   }
-  if (Math.floor(s.now / HOUR) % 24 === 0) vanhelga(s);
   if (s.fest && dagNr(s.now) > s.fest.dag) festSlut(s); // festdagen är slut
   ritualTimme(s);
 }

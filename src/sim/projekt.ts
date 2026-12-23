@@ -272,7 +272,7 @@ const tillverk = (k: string): ProjektDef => {
   // tjäran, salvan och limmet räknas i sina behållare och behöver en ledig som passar (steg 9.4.14, vatskor.ts)
   // det som sjuder eller syras i krukorna räknas med (steg 13.6.2)
   const antal = (s: State) => (ar_vatska(d.ger) ? vatskaAv(s, d.ger) : amountOf(s, d.ger)) + (d.sjud || d.syr ? tingOf(s).reduce((n, t) => n + (t.kok?.r === d.ger && !t.kok.klar ? t.kok.n : 0), 0) : 0),
-    ledig = (s: State) => !d.kruka || !!karSomBlirLedig(s, d.kruka, d.vatska?.v, d.vatska?.n) /* krukan till osten och det syrade (steg 12.4.7) */, kar = (s: State) => ledig(s) && (!ar_vatska(d.ger) || !!ledigFor(s, d.ger));
+    ledig = (s: State, p?: Person) => !d.kruka || !!karSomBlirLedig(s, d.kruka, d.vatska?.v, d.vatska?.n, p) /* krukan till osten och det syrade (steg 12.4.7) */, kar = (s: State, p?: Person) => ledig(s, p) && (!ar_vatska(d.ger) || !!ledigFor(s, d.ger, p));
   // så många byn vill ha: det som följer förbrukningen (salvan, tjäran, limmet, tvålen; MATERIALMAL, steg 10.2.12) efter den, det andra efter raden
   const vill = (s: State) => tillverkVill(s, d);
   // det som kokas vid en eld när byn inte har stationen: elden ska brinna arbetet och sjudandet ut (ELDARBETEN i eld.ts)
@@ -291,10 +291,10 @@ const tillverk = (k: string): ProjektDef => {
     // en som gör en handling i TILLVERKA som ger samma material (remsorna av skinn och av lin, steg 16.3.160)
     ger: arMaterial(d.ger) ? { k: d.ger, acts: gerActs(d.ger), per: (_s, q) => TILLVERKA_LIST.map(j => TILLVERKA[j]).find(e => e.act === q.task!.act && e.ger === d.ger)?.n ?? 0 } : undefined,
     kostnad: () => receptKostnad(d),
-    kan: (s, p) => kar(s) && utomKar(s, p),
+    kan: (s, p) => kar(s, p) && utomKar(s, p),
     // behållaren fattas när någon vuxen kan göra det nu så när som på den (steg 16.3.209)
     kar: karSlag === undefined ? undefined : s => !kar(s) && vill(s) > 0 && living(s).some(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen && utomKar(s, p)) ? karSlag : undefined,
-    recept: (s, p) => { const av = har(s, p) && ledig(s) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },
+    recept: (s, p) => { const av = har(s, p) && ledig(s, p) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },
     // i en station som går fortare (sländan i vävstolen, steg 7.7.9), med redskapet som ligger där
     uppgift: (s, p) => ({ act: d.act, text: d.text, min: tillverkMin(s, p, d), tool: d.verktyg && !verktygVid(s, d.act, d.verktyg) ? d.verktyg : undefined }),
   };

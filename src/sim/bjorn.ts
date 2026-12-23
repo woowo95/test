@@ -142,7 +142,7 @@ export function bjornSteg(s: State, dt = 0) {
     count(s, 'bjornmoten'); count(s, 'bjornmoteFolk', nya.length);
     const ropar = nya.filter(p => !larmNu(s, p, 'bjorn'));
     if (utanforByn(s, b.x, b.y) <= BJORNMOTE.larmNara && ropar.length) { ropaBjorn(s, 1 + ungar.length, ropar); count(s, 'bjorn larm'); } // den som ser björnen nära byn ropar (steg 12.1.142)
-    if (!s.bjornJakt?.jagare) s.bjornJakt = { ar, sedd: s.now, sag: nya[0].id, x: b.x, y: b.y, timme: s.bjornJakt?.timme }; // timmen behålls: chansen till jakt slås en gång i timmen, inte vid varje nytt möte (steg 12.1.59) // byn vet var björnen går (björnjakten, steg 6.6.6), och märket står där (steg 9.2.122)
+    if (!s.bjornJakt?.jagare) s.bjornJakt = { ar, sedd: s.now, sag: nya[0].id, x: b.x, y: b.y }; // byn vet var björnen går (björnjakten, steg 6.6.6), och märket står där (steg 9.2.122)
     const chans = (ungar.length ? BJORNMOTE.anfallUngar : BJORNMOTE.anfall) / (1 + BJORNMOTE.grupp * (nya.length - 1));
     if (rnd(s, 'bjorn') < chans) {
       const folk = living(s).filter(q => nya.includes(q) || ute(q) && nya.some(p => Math.hypot(q.x - p.x, q.y - p.y) <= BJORNMOTE.med));
@@ -159,8 +159,13 @@ export function bjornSteg(s: State, dt = 0) {
       log(s, `${p.name} kom nära en björn${ungar.length ? ' med ungar' : ''} och drog sig försiktigt undan.`, 'world', [p.id]);
     }
   }
-  const j = s.bjornJakt;
-  if (j && Math.floor(s.now / HOUR) !== j.timme) { j.timme = Math.floor(s.now / HOUR); jaktBeslut(s, b.x, b.y); }
+}
+// byns beslut om björnjakten, när byn vet var björnen går. Raden björnjakten i TAKTER säger hur ofta (steg 16.3.385), så
+// ett nytt möte ger ingen ny chans (steg 12.1.59). dt: sekunderna sedan sist
+export function bjornjaktTimme(s: State, dt: number) {
+  if (!s.bjornJakt || djurIKartStrid(s, 'bjorn')) return; // under striden på kartan tas inget beslut
+  const b = denVuxna(s);
+  if (b) jaktBeslut(s, b.x, b.y, dt);
 }
 
 // björnen tar grisar (steg 9.8.12 och 15.1.166): en gris som går lös nära björnen, utan någon vaken eller en vakthund bredvid,
@@ -182,7 +187,7 @@ const jaktPlats = jaktPlatsVid;
 
 // när byn vet var björnen går kallar den som såg den till björnjakt om hen vågar, annars ledaren eller den modigaste som
 // vågar. Jakten blir bara av när gruppen är stark nog mot björnen
-function jaktBeslut(s: State, bx: number, by: number) {
+function jaktBeslut(s: State, bx: number, by: number, dt: number) {
   const j = s.bjornJakt!;
   if (j.jagare || j.ar !== yearNo(s, s.now) || !isLight(s.now) || s.now - j.sedd > BJORNJAKT.vet * HOUR) return;
   const folk = living(s);
@@ -197,7 +202,7 @@ function jaktBeslut(s: State, bx: number, by: number) {
   const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / BJORNJAKT.matNog, 0, 1);
   const vill = jaktFoljer(s, kan, kallar, BJORNJAKT, 0, nod, 0, 'bjorn'); // ingen sed och inget gehör för den som kallar
   const kraft = kraftAv(vill);
-  if (kraft / BJORNJAKT.kraftBjorn * (1 + BJORNJAKT.nod * nod) < BJORNJAKT.kvot || rnd(s, 'bjorn') >= BJORNJAKT.chans) return;
+  if (kraft / BJORNJAKT.kraftBjorn * (1 + BJORNJAKT.nod * nod) < BJORNJAKT.kvot || !chansPer(s, BJORNJAKT.chans, 3600, dt, 'bjorn')) return;
   const sp = jaktPlats(s, bx, by);
   if (!sp) return;
   j.jagare = vill.map(q => q.id); j.kallare = kallar.id; j.kallTill = s.now + BJORNJAKT.kallMin * MIN; j.jaktTill = s.now + BJORNJAKT.tim * HOUR; j.samlas = undefined;

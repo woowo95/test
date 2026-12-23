@@ -6,7 +6,7 @@
 // egen brist, och behovet ärvs från det byn vill ha som kräver malm (arv i projekt.ts), som järnet
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// `malmPlats` (den rikaste malmrutan, närmast elden vid lika; ingen när myren är frusen, `myrFrusen`: isen ligger på
+// `malmPlats` (den rikaste malmrutan, närmast byns område vid lika; ingen när myren är frusen, `myrFrusen`: isen ligger på
 // sjön), handlingen `malm` (Gräver malm, spaden krävs) och `malmGravd` (KLAR i steg.ts: malmen läggs i en hög där den
 // grävdes). Pixelbilderna för fas 12 ligger i `src/ikonerjarn.ts` (platshållare, `laggTillJarn` sist i ikoner.ts).
 // Björns val ur bildstilen som byggts in i fas 12 (steg 12.6.1) läggs till av `src/ikonerfas12.ts` (`laggTillFas12`,
@@ -14,7 +14,7 @@
 // utseenden, grisen och kon åt fyra håll och vildsvinet (`kb_vildsvin_*`, djurBild).
 import { dropLoad } from './lager';
 import { richness, richnessFor, takeFrom } from './fynd';
-import { eldPlats } from './karta';
+import { utanforByn } from './omrade';
 import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, log } from './folk';
 import { Person, State, Task, W } from './typer';
@@ -29,25 +29,25 @@ import { laggTillProjekt } from './projekt';
 export const MALM = balans('malm', {
   perTur: 4, // så mycket malm en tur ger (två fulla händer) ...
   min: 6, // ... på så här många minuter (en tur att samla, efter arbetstiderna)
-  avstand: 0.01, // varje ruta från elden drar så mycket av platsens värde, så att den närmaste vinner vid lika rikedom
+  avstand: 0.01, // varje ruta utanför byns område (utanforByn) drar så mycket av platsens värde, så att den närmaste vinner vid lika rikedom
   minst: 1, // en ruta med mindre malm än så här är inte värd att gå till
 });
 export const SPADAR = ['benspade'] as const; // spadarna som malmen grävs med, den bästa först
 // är myren frusen: isen ligger på sjön (is.ts), och då är marken för hård att gräva i
 export const myrFrusen = (s: State) => isCm(s) > 0;
-// den rikaste malmrutan, och den närmaste vid lika. Bara myrens rutor prövas
+// den rikaste malmrutan, och den närmast byns område vid lika (steg 16.3.382). Bara myrens rutor prövas
 const MALMLAGER = ['malm'] as const;
 export const malmPlats = (s: State) => iPlatsMinne('malm', () => sokMalm(s));
 function sokMalm(s: State) {
   const a = myrOf(s.seed);
   if (!a || myrFrusen(s)) return undefined;
-  const e = eldPlats(s), rik = richnessFor(s, MALMLAGER);
+  const rik = richnessFor(s, MALMLAGER);
   let bast: { x: number; y: number } | undefined, bv = -Infinity;
   for (let i = 0; i < a.length; i++) {
     if (!a[i]) continue;
     const r = rik(0, i);
     if (r < MALM.minst) continue;
-    const x = i % W, y = Math.floor(i / W), v = r - Math.hypot(x - e.x, y - e.y) * MALM.avstand;
+    const x = i % W, y = Math.floor(i / W), v = r - utanforByn(s, x, y) * MALM.avstand;
     if (v > bv) { bv = v; bast = { x: x + 0.5, y: y + 0.5 }; }
   }
   return bast;

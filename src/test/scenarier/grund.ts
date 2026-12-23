@@ -2652,7 +2652,7 @@ SCENARIER.bjornjakt = {
       for (const q of living(s)) (q.tek ??= {}).kniv = 1;
       const b = SIM.bjornarOf(s).find(d => d.art === 'bjorn')!;
       s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: vuxna[0].id };
-      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { s.bjornJakt!.timme = undefined; SIM.bjornSteg(s); }
+      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { SIM.bjornjaktTimme(s, 3600); }
       const jagare = s.bjornJakt?.jagare?.length ?? 0;
       if (!jagare) return { s, jagare, b };
       for (let i = 0; i < 12 * 5 * 60 / 5 && (s.stat?.bjornstrid ?? 0) + (s.stat?.bjornjaktGick ?? 0) === 0; i++) step(s, BEAT);

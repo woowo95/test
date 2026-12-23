@@ -85,19 +85,38 @@ export function newTing(s: State, k: string, c: number, agare: number): Ting {
 // p gjorde ett redskap: det läggs i förrådet och är hens
 export function addTool(s: State, k: string, p: Person) { return newTing(s, k, 1, p.id); }
 
-// kan p ta tinget? Inte om någon bär det i bördan, arbetar med det eller har det på sig
+// q bär just det här tinget i sitt arbete: krukan som bärs till elden eller rummet (bar i ACTS), offret till myren (steg 12.1.240)
+// eller fängelsets kruka som töms (steg 16.1.155)
+const barTinget = (s: State, q: Person, t: Ting) => !!(q.task?.ref === t.id && ACTS[q.task.act].bar) || !!(s.ritual?.offer?.ting === t.id && s.ritual.barare === q.id) || t.fhus !== undefined && q.task?.act === 'tomma_latrin';
+// använder någon (utom p) tinget nu (steg 16.3.446)? Det ligger i ett lass, är på någon eller i ett bälte, eller i handen på en som
+// arbetar med det eller är borta från byn. Det som bara blivit kvar i någons hand är ledigt. Redskapen (usable) och kärlen till
+// vätskorna, maten och stationerna (tingLedigt) frågar båda här
+export function anvandsNu(s: State, t: Ting, p?: Person) {
+  const annan = (id?: number) => id !== undefined && id !== p?.id;
+  if (t.lass !== undefined || annan(t.bar) || annan(t.krok)) return true;
+  const q = annan(t.hos) ? byId(s, t.hos!) : undefined;
+  return !!q && (q.ute !== undefined || alive(q) && (iSlag(t.k, usesTool(q.task) ?? '') || barTinget(s, q, t))); // den som är borta har det med sig (steg 11.2.3)
+}
+// ett kärl är ledigt när ingen använder det. Den som tar det ur en annans hand (p) lånar det av ägaren, som ett redskap (lends)
+export const tingLedigt = (s: State, t: Ting, p?: Person) => !anvandsNu(s, t, p) && (t.hos === undefined || !p || t.hos === p.id || lends(s, t.agare, p));
+// kärlet tas ur handen det blivit kvar i och används: det ställs i förrådet (placeTools i lager.ts), som redskapen efter arbetet
+export const urHanden = (t: Ting) => { t.hos = undefined; };
+// var p går för att ta tinget t: hos den som har det i handen, annars till rutan det ligger på (undefined = det har ingen plats än)
+export const tingPlats = (s: State, t: Ting) => {
+  const q = t.hos === undefined ? undefined : byId(s, t.hos);
+  return q ? { x: q.x, y: q.y } : t.x === undefined || t.y === undefined ? undefined : { x: t.x + 0.5, y: t.y + 0.5 };
+};
+
+// kan p ta tinget? Inte om någon annan använder det
 function usable(s: State, p: Person, t: Ting) {
   if (t.ler !== undefined || t.vaxt || t.helig !== undefined) return false; // ett heligt ting står på altaret och används inte (steg 10.3.20), en ört växer i krukan (steg 9.7.16) // en lerkruka som torkar eller ska brännas är inte färdig (steg 9.4.11)
   if (t.inne && t.inne.n > 0 && t.inne.v !== 'vatten') return false; // ett kärl med något annat än vatten i (målarfärg, tjära, saft) bärs inte som ett tomt kärl
-  if (t.lass !== undefined || (t.bar !== undefined && t.bar !== p.id) || (t.krok !== undefined && t.krok !== p.id)) return false;
-  if (t.hos !== undefined && t.hos !== p.id) {
-    const q = byId(s, t.hos);
-    if (q && (q.ute !== undefined || alive(q) && iSlag(t.k, usesTool(q.task) ?? ''))) return false; // den som är borta har det med sig (steg 11.2.3)
-  }
-  return lends(s, t.agare, p);
+  return !anvandsNu(s, t, p) && lends(s, t.agare, p);
 }
-// i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat. Inom det: bäst skick
-const rank = (p: Person, t: Ting) => harMed(p, t) ? 0 : t.agare === p.id ? 1 : t.agare === BYN ? 2 : t.hos === undefined ? 3 : 4;
+// i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat (det som ligger före det i en annans hand). Redskapen
+// (ledigtTing) och kärlen som passar lika bra (forstAv: vätskorna, maten, stationerna och fängelset) tas i samma ordning
+export const rank = (p: Person | undefined, t: Ting) => p && harMed(p, t) ? 0 : p && t.agare === p.id ? 1 : t.agare === BYN ? 2 : t.hos === undefined ? 3 : 4;
+export const forstAv = (p: Person | undefined, ts: Ting[]): Ting | undefined => ts.sort((a, b) => rank(p, a) - rank(p, b) || a.id - b.id)[0];
 const freeOf = (s: State, p: Person, k: string) => toolsOf(s, k).filter(t => usable(s, p, t));
 // gravgodset (steg 13.1.4): den som saknar ett redskap och tar av andras tar det ur en grav, med samma stöld som annars
 // (grav.ts sätter kroken; n = hur många hen kan ta, ta = tar det bästa och ger tinget)
@@ -153,7 +172,7 @@ export function tidyTools(s: State) {
     if (t.hos === undefined) continue;
     const q = byId(s, t.hos);
     if (!q || !alive(q)) t.hos = undefined;
-    else if (usesTool(q.task) !== t.k && t.agare !== q.id && !(q.task && ACTS[q.task.act].vapen) && !(q.task?.ref === t.id && ACTS[q.task.act].bar) && !(s.ritual?.offer?.ting === t.id && s.ritual.barare === q.id) && !(t.fhus !== undefined && q.task?.act === 'tomma_latrin')) t.hos = undefined; // fängelsets kruka som töms (steg 16.1.155) // och den som bär offret till myren (steg 12.1.240) // vakten har byns vapen i handen hela natten (vakt.ts), och den som väntar på vargarna (varg.ts)
+    else if (usesTool(q.task) !== t.k && t.agare !== q.id && !(q.task && ACTS[q.task.act].vapen) && !barTinget(s, q, t)) t.hos = undefined; // vakten har byns vapen i handen hela natten (vakt.ts), och den som väntar på vargarna (varg.ts)
   }
 }
 // vad p äger

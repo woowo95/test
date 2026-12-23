@@ -761,6 +761,10 @@ SCENARIER.forradsmal = {
     setItems(s, { grenar: Math.ceil(tak) + 1 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
     const g0 = samlarTur(s, q.id).med;
     const g2 = samlarTur(s, q.id, { hamtar: 'grenar' }).med;
+    // spaden slits för rötterna och bären, inte för grenarna den som har den i handen plockar (slits i ACTS, steg 2.3.12)
+    const medSpade = SIM.cloneState(s); SIM.addTool(medSpade, 'benspade', q).hos = q.id;
+    const sg = samlarTur(medSpade, q.id, { hamtar: 'grenar', tool: 'benspade' }), sr = samlarTur(medSpade, q.id, { tool: 'benspade' });
+    const rotter = Object.values(sr.med).reduce((a, n) => a + n, 0) - (sr.med.grenar ?? 0) - (sr.med.torrgras ?? 0);
     // sten och flinta plockas bara av den som letar dem (steg 12.1.55)
     const sten = (g1.sten ?? 0) + (g2.sten ?? 0) + (g1.flinta ?? 0) + (g2.flinta ?? 0);
     // virket: ingen buffert av förbrukningen (steg 13.8.4), bara det projekten väntar på
@@ -776,6 +780,7 @@ SCENARIER.forradsmal = {
       [`taket är högre än bufferten, högst så mycket lagret rymmer (${tak.toFixed(1)})`, tak > bGren && tak <= SIM.FORRAD.materialMatt * bGren],
       [`under bufferten plockas grenar (${JSON.stringify(g1)}) och hö (${JSON.stringify(h1)}) i förbifarten, det som fattas och inte det andra`, (g1.grenar ?? 0) > 0 && !g1.torrgras && (h1.torrgras ?? 0) > 0 && !h1.grenar],
       [`över taket plockas inga grenar i förbifarten (${g0.grenar ?? 0}), men av den som hämtar dem (${g2.grenar ?? 0})`, !g0.grenar && (g2.grenar ?? 0) > 0],
+      [`spaden slits inte av ${sg.med.grenar ?? 0} grenar (skicket ${sg.skick.toFixed(2)}), men av ${rotter} bär och rötter (${sr.skick.toFixed(2)})`, (sg.med.grenar ?? 0) > 0 && sg.skick > 0.99 && rotter > 0 && sr.skick < 0.99],
       [`ingen sten eller flinta i det som hittas på rutan (${sten})`, sten === 0],
       [`virket har ingen buffert av förbrukningen (${bVirke0}), bara det projekten väntar på (${bVirke}), och då fattas det (${brist.toFixed(2)})`, bVirke0 < 4 / SIM.FORRAD.forbrukDygn * SIM.FORRAD.materialDygn && bVirke === 3 && brist === 1],
     ];

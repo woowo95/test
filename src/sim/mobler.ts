@@ -41,7 +41,7 @@ import { tileOf } from './mark';
 import { ACTS } from './handlingar';
 import { HOUR, Person, State } from './typer';
 import { TRANGSEL, sittTrangsel } from './trangsel';
-import { SATEN, STATION, STATIONER, iRummet, kanTek, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
+import { SATEN, STATION, STATIONER, iRummet, kanTek, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, skaBort, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
 import { satBrist, satPlats } from './stationfalt';
 
 // de enklare möblerna som möbeln k kan ersätta: färdiga, med en ägare vars familj har något över, p:s familj först, sedan det
@@ -283,7 +283,7 @@ export function fyrfatKol(s: State) {
   if (!fyrfaten(s).length || coldOf(temperature(s)) <= 0) return undefined;
   const sover = new Set<Rum>();
   for (const q of living(s)) { const i = sovPlats(s, q); const r = i !== undefined ? roomAt(s, i % W, Math.floor(i / W)) : undefined; if (r) sover.add(r); }
-  return fyrfaten(s).find(t => isKlar(t) && (t.eld?.ved ?? 0) < 1 && sover.has(roomAt(s, t.x, t.y)!));
+  return fyrfaten(s).find(t => isKlar(t) && !skaBort(t) && (t.eld?.ved ?? 0) < 1 && sover.has(roomAt(s, t.x, t.y)!));
 }
 moblerKrok.fyrfatKol = fyrfatKol;
 // möblernas brist i förrådsmålen (steg 16.3.157): sängen i stället för halmbädden (12.4.3), en vagga i varje rum där ett spädbarn

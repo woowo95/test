@@ -476,7 +476,7 @@ const HEL = 1e-6;
 export const helt = (n: number) => Math.floor(n + HEL);
 // v (helt) fördelat på delar i förhållande till hur stora de är; det som blir över går till den med störst rest, vid lika den
 // första. Ingen får mer än sin del när v inte är större än summan och delarna är hela
-function heltFordelat(delar: number[], v: number): number[] {
+export function heltFordelat(delar: number[], v: number): number[] {
   const sum = delar.reduce((x, y) => x + y, 0);
   if (!(sum > 0) || v <= 0) return delar.map(() => 0);
   const x = delar.map(d => d * v / sum), ut = x.map(q => helt(q));

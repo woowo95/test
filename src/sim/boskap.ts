@@ -27,6 +27,7 @@ import { HOST, iIstiden, isLight, kalender, VAR } from './tid';
 import { VINTER, hoAv, hoRacker } from './slatter';
 import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from './hage';
 import { farorNu } from './kult';
+import { kanHallas } from './djurflykt';
 import { heligtAvstar } from './kultlatt';
 import { fyllVatska, karRymmer, ledigFor, ledigaFor, KARARBETEN, slagFor } from './vatskor';
 import { djurDodat } from './seder';
@@ -156,7 +157,7 @@ export function klippVal(s: State, p: Person) {
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
     if (!tamArt(d.art).ull || (d.ull ?? 0) < 1 || !vuxen(s, d) || (d.agare !== undefined && d.agare !== p.id)) continue;
-    if (upptagen(s, p, 'klippa', d.id)) continue;
+    if (upptagen(s, p, 'klippa', d.id) || !kanHallas(s, d)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -177,11 +178,11 @@ const kanMjolkas = (d: Tamdjur, p: Person) => !!tamArt(d.art).mjolk && (d.mjolk 
 // En vuxen getahona som inte är hungrig får mjölk utom i istiden. En vuxen mjölkar henne i dagsljus när byn har en ledig kruka,
 // och mjölken blir en dryck i krukan (VATSKOR, vatskor.ts) som håller ett dygn. Kon kommer i fas 10, och då mjölkas också hon
 export function mjolkaVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !ledigFor(s, 'mjolk')) return undefined;
+  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !ledigFor(s, 'mjolk', p)) return undefined;
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
     if (!kanMjolkas(d, p)) continue;
-    if (upptagen(s, p, 'mjolka', d.id)) continue;
+    if (upptagen(s, p, 'mjolka', d.id) || !kanHallas(s, d)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -200,16 +201,16 @@ export function mjolkaKlar(s: State, p: Person, ref?: number) {
   const d = tamdjurOf(s).find(q => q.id === ref);
   if (!d || (d.mjolk ?? 0) < 1) return;
   const n = tamArt(d.art).mjolk! + (d.mjolkRest ?? 0);
-  const t = mjolkKar(s, n);
+  const t = mjolkKar(s, n, p);
   if (!t || !fyllVatska(s, 'mjolk', n, t)) return;
   d.mjolk = 0; d.mjolkRest = Math.max(0, n - karRymmer(t)) || undefined;
   ovaArbete(s, p, 'mjolka', BOSKAP.mjolkMin); gjort(s, p, 'mjolkat'); count(s, 'mjolkat');
   forstaGang(s, 'mjolkHaft'); // byn har haft mjölk (tekniken Ost, steg 12.4.7)
   if (forstaGang(s, 'mjolkatGet')) log(s, `${p.name} mjölkade byns första ${tamArt(d.art).ord[1]}.`, 'world', [p.id]);
 }
-const mjolkKar = (s: State, n: number) => {
-  const lediga = ledigaFor(s, 'mjolk');
-  return lediga.find(t => karRymmer(t) >= n) ?? lediga[lediga.length - 1];
+const mjolkKar = (s: State, n: number, p: Person) => {
+  const lediga = ledigaFor(s, 'mjolk', p), storst = Math.max(...lediga.map(karRymmer));
+  return lediga.find(t => karRymmer(t) >= Math.min(n, storst)); // den minsta som rymmer mjölken, annars den största, och bland lika stora den hen tar först (ledigaFor)
 };
 
 // ---------- slakten av tamdjuren (steg 9.8.7) ----------
@@ -305,7 +306,7 @@ export function avlivaVal(s: State, p: Person) {
   const svalt = farorNu(s).svalt, minst = new Map<string, Tamdjur | undefined>();
   for (const d of tamdjurOf(s)) {
     if (heligtAvstar(s, p, d.art, svalt)) continue; // det heliga djuret avlivas inte, utom i svält (steg 10.3.15)
-    if (upptagen(s, p, 'avliva', d.id)) continue;
+    if (upptagen(s, p, 'avliva', d.id) || !kanHallas(s, d)) continue;
     if (slaktOrsak(s, d, p, minst)) return d;
   }
   return undefined;

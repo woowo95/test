@@ -41,6 +41,8 @@ Kvar röda, och varför:
 - Björn sa ja i orkesterns chatt den 23 december kl. 16.13 till sex prov, och bara dem: marknadsliv, projekt (kylan), troutifran, klinplan och profetsyn får ändras, och hyllautanplanka får vara rött också när v548 publiceras, eftersom det hör till fasens Balans.
 - hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött med dagens slump. Sedan steg 16.3.452 väger den som tar byns material in vad byns andra projekt behöver det till. Provet kan ändå förbli rött, eftersom hyllan väger mindre än ett bälte (se Balansen nedan).
 
+Till fasens Balans, ur steg 16.3.417: svält, köld och svår sjukdom har nu chansen 0,5 per händelse (`foljdChans` i UPPLEVELSER) i stället för 0,3, som överflödet. Sederna rör sig därför lite oftare efter dem än förut, och trons skalor rör sig med samma chans. Se efter att byarnas seder inte dras för hårt åt ett håll av många svåra vintrar.
+
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
@@ -111,5 +113,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 - frotur: röd i 0 av 7 före och 3 av 7 efter. Fröna behövs och har en plats hela dagen, men ingen väljer turen inom scenariots tio timmar; redan före kom den ofta först efter sex timmar. Tiden går till samlande och fritid. Att saknad mat väger mer sedan 16.3.403 är en trolig orsak men är inte prövat.
 - runsten: röd i 2 av 6 före och 4 av 6 efter. För få följder för att avgöra, och orsaken är inte utredd.
 - tradplats (4 av 6 före, 2 av 6 efter) är lika slumpkänslig som förut. rutsaker är grön i sex av sex andra följder men gav 94,1 % mot kravet 95 % i den vanliga.
-- vardmod är rött på r163-hop2 sedan r163-relation slogs in; rättat där i f46ed8c1, som kommer med nästa ihopslagning.
 - turmal är rött sedan 22cbb533 (varld, tändmaterialet frågar förrådet mellan bördorna), också på varld: turen slutar efter en full börda när taket är nått, och provet läser av bördan efter att den lämnats. Provet säger att turen inte slutar när förrådet räcker. Väntar på besked om ändrat prov.
+
+## Fasens Balans: striderna blev kortare utan känd orsak
+
+- I mätningen med 60 strider gick kämparna ungefär 20 600 steg vid 650c60fd och 7 800 vid 8bc4d397, där grenarna r163-panel och r163-varld slogs ihop, och andelen vändningar steg från 8,1 till 9,1 %. Orsaken är inte utredd. Jämför de två committerna och avgör om de kortare striderna är rätt.

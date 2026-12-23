@@ -1411,7 +1411,7 @@ SCENARIER.bubbla = {
     // talet över den som förblöder har enheten. (interaktion.ts och manniskor.ts ritar med PIXI, så källan läses)
     const src61 = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
     const mobil61 = /\.hoverBox\.tryckt:not\(\[hidden\]\) \{ display: block;/.test(src61('template.html')) && /setTimeout\(\(\) => \{ box\.classList\.remove\('tryckt'\); \}, 3000\)/.test(src61('ui/interaktion.ts'))
-      && /PRATORD\[pratSort\(p, q\)\]/.test(src61('ui/interaktion.ts')) && src61('ui/manniskor.ts').includes('round(kvar * 60))} min`');
+      && /folkPa\(x, y, posOf\)/.test(src61('ui/interaktion.ts')) && /PRATORD\[x\.sort\]/.test(src61('ui/prat.ts')) && src61('ui/manniskor.ts').includes('round(kvar * 60))} min`');
     return [
       ['i mobilen syns texten om det man tryckt på i tre sekunder ovanför porträttraden, samtalet säger vad slags samtal det är, och talet över den som förblöder skrivs i min (steg 11.1.61)', mobil61],
       ['en symbol med förklaring ger texten, också när man tryckt på bilden i den', forklaringAv(el(bild))?.text === sym.attr.title],
@@ -1653,8 +1653,8 @@ export const allaGillar = (s: SIM.State, folk: SIM.Person[]) => { for (const q o
 function satLedare(s: SIM.State, l: SIM.Person, mer: Partial<NonNullable<SIM.State['styre']>> = {}): asserts s is SIM.State & { styre: NonNullable<SIM.State['styre']> } {
   s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: ['rang'], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1, pabud: {} as never, ...mer };
 }
-const medLedare = (seed = 6) => {
-  const s = createState(seed, START), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0];
+const medLedare = (seed = 6, start = START) => {
+  const s = createState(seed, start), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0];
   for (const p of v) { (p.tek ??= {}).ledarskap = 1; p.tek.lag = 1; }
   satLedare(s, l);
   return { s: s as SIM.State, v, l };
@@ -1936,8 +1936,8 @@ SCENARIER.sederfas8 = {
 
 // en by med en tro som har tyngd för bud av storleken `storlek` (steg 10.3.8): en gammal tro med ivriga troende, och fler vuxna
 // troende när byns egna inte räcker
-export const medTro = (seed = 6, storlek = 2) => {
-  const x = medLedare(seed), { s, v } = x;
+export const medTro = (seed = 6, storlek = 2, start = START) => {
+  const x = medLedare(seed, start), { s, v } = x;
   const tr: SIM.Tro = { id: 1, grundare: v[0].id, gnamn: v[0].name, t: s.now - SIM.TYNGD.alderDygn * SIM.DAY, ar: 1, k: 'drom', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: s.now, x: Math.floor(v[0].x), y: Math.floor(v[0].y), namn: 'Rösternas väg' };
   s.tron = [tr];
   if (storlek >= 2) tr.bud = [{ id: 'prast', t: s.now }]; // en tro som rymmer budet har en präst (steg 10.3.12)

@@ -9,9 +9,9 @@ import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat }
 import { clamp, rnd } from './slump';
 import { Del, addDel } from './egendom';
 import { amountOf, harTillHands, iHelaForradet, put, ruttnarForst, skickAv, use } from './lager';
-import { satKo } from './stationfalt';
+import { satKo, satSats } from './stationfalt';
 import { grundvarde } from './varde';
-import { STATION, Station, isKlar, kanGoras, stationFor, stationerOf, stationFull } from './stationer';
+import { STATION, Station, flyttArv, isKlar, kanGoras, skaBort, stationFor, stationerOf, stationFull } from './stationer';
 import { matPerDygn } from './ekonomi';
 import { ageIndex, kallTid } from './tid';
 import { KOTTSLAG, SAKER, isFood } from './saker';
@@ -20,7 +20,7 @@ import { loggBer } from './berattelser';
 import { balans } from './balans';
 import { SJUK, insjukna } from './sjukdom';
 import { INGREDIENSER, KATEGORIER, Kategori, Maltidsniva, RATT, RATT_HUVUD, RATT_HUVUD_LIST, RATT_SAKER, RattHuvud, grupperAv, hallerSteg, nivaAvGrupper, rattId, utsadeKrok } from './ratter';
-import { type Ting, tingOf, vattenI } from './agande';
+import { type Ting, forstAv, tingLedigt, tingOf, urHanden, vattenI } from './agande';
 import { temperature } from './vader';
 import { roofed } from './byggnad';
 import { getable, takeMaterial } from './behov';
@@ -202,8 +202,14 @@ export const ROK = balans('rokeri', {
   glad: 0.01, // tanken av att äta rökt mat (smakar lite bättre)
 });
 export const ROKAS = rattLista('rok');
-// så många dygn det som hänger (råvaran r) torkar på torkställningen: det som torkar fortare än köttet har en egen rad här (TORK)
-const TORK_TID: Record<string, 'maltDygn' | 'ortDygn'> = { maltkorn: 'maltDygn', rolleka: 'ortDygn' };
+// det som hänger (q.k) och skiljer sig från raderna i TORKAS och ROKAS har en rad här: dygn = så många dygn det torkar (nyckeln i
+// TORK, annars dygn). Det som bereds innan det hängs upp, som det blötta kornet, är ingen sak i saker.ts: ra = saken det är så
+// länge det inte torkat, och blir = det som tas ner när det torkat
+interface HangSort { dygn?: 'maltDygn' | 'ortDygn'; ra?: string; blir?: string }
+export const HANG_SORT: Readonly<Record<string, HangSort | undefined>> = {
+  maltkorn: { dygn: 'maltDygn', ra: 'korn', blir: 'malt' },
+  rolleka: { dygn: 'ortDygn' },
+};
 // ---------- de torkande stationerna (steg 16.3.145) ----------
 // Varje station där något hänger och torkar (eller röks) är en rad här, med stationens nyckel i STATIONER: rader = det som
 // hängs upp där och vad det blir, act = handlingen vid den, raknare = byns statistik för det som tagits ner, dygn = så många
@@ -211,7 +217,7 @@ const TORK_TID: Record<string, 'maltDygn' | 'ortDygn'> = { maltkorn: 'maltDygn',
 // rad i ELDSTATIONER räknas tiden bara medan dess eld brinner (q.rok, stepStationsEld), annars från när det hängdes upp (q.t)
 export interface TorkRad { rader: () => readonly { ra: string; blir: string }[]; act: Act; raknare: string; dygn: (r?: string) => number; regn: boolean }
 export const TORK_RAD: Record<string, TorkRad> = {
-  tork: { rader: () => TORKAS, act: 'torka', raknare: 'torkat', dygn: r => TORK[r && TORK_TID[r] || 'dygn'], regn: false },
+  tork: { rader: () => TORKAS, act: 'torka', raknare: 'torkat', dygn: r => TORK[r && HANG_SORT[r]?.dygn || 'dygn'], regn: false },
   rokeri: { rader: () => ROKAS, act: 'roka', raknare: 'rokt', dygn: () => ROK.dygn, regn: true }, // handlingen roka har inget krav på vädret
 };
 export type TorkSlag = 'tork' | 'rokeri';
@@ -252,14 +258,14 @@ function sparRader(): { satt: SparSatt; ra: string; blir: string; min: number; g
 }
 let sparRaderC: ReturnType<typeof sparRader> | undefined;
 // platsen på ställningarna (eller i rökerierna): det lediga och det som är klart att ta ner
-const rymdAv = (s: State, ts: Station[], k: TorkSlag) => { let n = 0; for (const t of ts) { n += TORK.rymd - hangtSumma(t); for (const q of t.tork ?? []) if (klar(s, q, k)) n += q.n; } return n; };
+const rymdAv = (s: State, ts: Station[], k: TorkSlag) => { let n = 0; for (const t of ts) if (!skaBort(t)) { n += TORK.rymd - hangtSumma(t); for (const q of t.tork ?? []) if (klar(s, q, k)) n += q.n; } return n; }; // (i en station som ska bort hängs inget nytt upp, steg 16.3.450)
 export function sparFordelning(s: State, utanRymd = false) {
   const rader = (sparRaderC ??= sparRader()), ut: Record<SparSatt, Record<string, number>> = { tork: {}, rokeri: {}, salt: {}, syra: {} };
   const alla = [...new Set(rader.map(r => r.ra))];
   let pool = ratOverAv(s, alla);
   if (pool < 1) return ut;
   const vet = (tek: string) => living(s).some(p => knows(p, tek));
-  const salt = amountOf(s, 'salt'), krukor = tingOf(s).filter(t => t.k === 'lerkruka_stor' && !t.vaxt && !t.kok && !t.inne && t.ler === undefined && t.hos === undefined && t.c > 0).length;
+  const salt = amountOf(s, 'salt'), krukor = tingOf(s).filter(t => t.k === 'lerkruka_stor' && !t.vaxt && !t.kok && !t.inne && t.ler === undefined && t.c > 0 && tingLedigt(s, t)).length;
   const rymd: Record<SparSatt, number> = {
     tork: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'tork'), 'tork'), rokeri: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'rokeri'), 'rokeri'),
     salt: vet('tork') ? Infinity : 0, syra: vet('syrning') ? krukor : 0, // syrningen: en kruka per recept
@@ -304,7 +310,7 @@ export const resMatBrist = (s: State) => Math.max(0, resMatVill(s) - hallbarMat(
 export function torkHamtas(s: State, tk: Task, k: TorkSlag = 'tork') {
   const ts = torkarna(s, k);
   if (!ts.length) return undefined;
-  let kan = (tk.until - s.now) / HOUR * TORK.timme, plats = ts.reduce((n, t) => n + TORK.rymd - hangtSumma(t), 0), over = ratOver(s, k);
+  let kan = (tk.until - s.now) / HOUR * TORK.timme, plats = ts.reduce((n, t) => skaBort(t) ? n : n + TORK.rymd - hangtSumma(t), 0), over = ratOver(s, k);
   const av: Record<string, number> = {};
   for (const r of TORK_RAD[k].rader()) { const n = Math.floor(Math.min(kan, plats, overAv(s, r.ra, over), amountOf(s, r.ra)) + 1e-9); if (n < 1) continue; av[r.ra] = n; kan -= n; plats -= n; if (!ejMat(r.ra)) over -= n; }
   return Object.keys(av).length ? av : undefined;
@@ -321,9 +327,9 @@ function torkVinter(s: State) {
 function torkArbete(s: State, k: TorkSlag = 'tork', utanRymd = false) {
   const ts = torkarna(s, k);
   if (!ts.length) return { ner: 0, upp: 0, fri: 0, over: 0 };
-  let ner = 0, fri = 0;
-  for (const t of ts) { fri += TORK.rymd - hangtSumma(t); for (const q of t.tork ?? []) if (klar(s, q, k)) ner += q.n; }
-  fri += ner;
+  let ner = 0;
+  for (const t of ts) for (const q of t.tork ?? []) if (klar(s, q, k)) ner += q.n;
+  const fri = rymdAv(s, ts, k);
   let over = ratOver(s, k, utanRymd);
   for (const r of TORK_RAD[k].rader()) if (ejMat(r.ra)) over += Math.floor(amountOf(s, r.ra) + 1e-9);
   const upp = over >= TORK.min ? Math.min(over, fri) : 0;
@@ -340,6 +346,19 @@ export function torkBrist(s: State) {
 // kön vid de torkande stationerna (KO, steg 16.3.159): det som är klart att ta ner och det råa som finns över, oavsett platsen,
 // i minuter efter hur mycket som hängs upp eller tas ner i timmen
 satKo(Object.fromEntries(Object.entries(TORK_RAD).map(([k, r]) => [r.act, (s: State) => { const a = torkArbete(s, k as TorkSlag, true); return (a.ner + (a.over >= TORK.min ? a.over : 0)) / TORK.timme * 60; }])));
+// det som hänger är en sats i sin station (SATSER, steg 16.3.450). Försvinner stationen ligger det på marken: det som torkat klart
+// som torkat, resten rått. Röker elden det behöver den brinna tills allt är klart
+const torktTill = (k: TorkSlag, ra: string) => HANG_SORT[ra]?.blir ?? TORK_RAD[k].rader().find(r => r.ra === ra)!.blir;
+const raAv = (k: string) => HANG_SORT[k]?.ra ?? k; // och saken det är innan det torkat
+satSats('tork', {
+  i: (_s, t) => !!t.tork?.length, bort: (_s, t) => { t.tork = []; },
+  eldTim: (s, t) => ELDSTATIONER[t.k] ? torkKvar(s, t, t.k as TorkSlag) : 0,
+  ut: (s, t) => {
+    const k = t.k as TorkSlag, ut: Record<string, { k: string; n: number; ag: Del }> = {};
+    for (const q of t.tork!) { const v = klar(s, q, k) ? torktTill(k, q.k) : raAv(q.k), u = ut[v] ??= { k: v, n: 0, ag: {} }; u.n += q.n; addDel(u.ag, q.ag ?? {}, 1); }
+    return Object.values(ut);
+  },
+});
 // p kan torka: byn har ställningen, något är klart att ta ner eller det finns rått över och plats, och ingen annan gör det
 export function kanTorka(s: State, p: Person, k: TorkSlag = 'tork') {
   const act = TORK_RAD[k].act;
@@ -349,6 +368,9 @@ export function kanTorka(s: State, p: Person, k: TorkSlag = 'tork') {
 }
 // så många timmar det tar innan allt som hänger i stationen t (av slaget k) har torkat eller röks klart (steg 10.2.85)
 const torkKvar = (s: State, t: Station, k: TorkSlag) => Math.max(0, ...(t.tork ?? []).map(q => (torkDygn(k, q.k) * DAY - tidAv(s, q, k)) / HOUR));
+// värdet av att få bort en ställning (eller ett rökeri) som ska flyttas och har något hängande: det tas ner för den saken också när
+// inget rått finns att rädda (steg 16.3.450)
+export const torkArv = (s: State, k: TorkSlag = 'tork') => torkarna(s, k).reduce((m, t) => t.tork?.length ? Math.max(m, flyttArv(t)) : m, 0);
 // hur länge ett pass vid ställningen varar
 export const torkTid = (s: State, k: TorkSlag = 'tork') => { const a = torkArbete(s, k); return Math.min(TORK.maxTim * HOUR, (a.ner + a.upp) / TORK.timme * HOUR + 5 * MIN); };
 
@@ -362,12 +384,13 @@ export function torka(s: State, p: Person, hours: number, k: TorkSlag = 'tork') 
     if (!klar(s, q, k)) { i++; continue; }
     const n = Math.min(q.n, kan), f = n / q.n, ag: Del = {};
     for (const o in q.ag) { const m = q.ag[o] * f; q.ag[o] -= m; const ag0 = byId(s, Number(o)); if (ag0 && alive(ag0)) ag[o] = m; }
-    put(s, q.k === 'maltkorn' ? 'malt' : RAD.find(r => r.ra === q.k)!.blir, n, ag);
+    put(s, torktTill(k, q.k), n, ag);
     q.n -= n; kan -= n; count(s, TORK_RAD[k].raknare, n);
     if (q.n <= 1e-6) h.splice(i, 1);
     if (k === 'tork' && forstaGang(s, 'torkForsta')) log(s, q.k === 'maltkorn' ? `${p.name} tog ner byns första torkade malt från torkställningen.` : q.k === 'ratlin' ? `${p.name} tog ner byns första rötade lin från torkställningen.` : `${p.name} tog ner byns första torkade ${RATTER.some(r => r.ra === q.k) ? SAKER[q.k]?.namn.endsWith('ött') ? 'kött' : 'fisk' : SAKER[q.k]?.namn.toLowerCase()} från torkställningen. Det håller länge i lagret.`, 'world', [p.id]);
   }
   for (const t of ts) {
+    if (skaBort(t)) continue; // (steg 16.3.450)
     const h = hangOf(t);
     let plats = TORK.rymd - hangtSumma(t);
     for (const r of RAD) {
@@ -412,7 +435,7 @@ const rattHuvudForst = (ks: string[]) => ks.reduce((a, b) => huvudPlats(b) < huv
 // Soppan och grytan kokas i vatten ur en behållare (KATEGORIER.vatten, steg 16.3.100): utan så mycket vatten i byn kokas den rätten
 // inte (utanVatten: det som skulle kokas om vattnet fanns, så att vattnet hämtas, receptVattenKrok nedan)
 export function kokRecept(s: State, p?: Person, utanVatten = false): KokRecept | undefined {
-  const t = ledigKruka(s, Infinity);
+  const t = ledigKruka(s, Infinity, p);
   for (let m = t ? KOKKARL[t.k].satser : 1; m >= 1; m--) { const r = kokReceptAv(s, p, m, utanVatten); if (r) return r; }
   return undefined;
 }
@@ -436,7 +459,7 @@ function kokReceptAv(s: State, p: Person | undefined, m: number, utanVatten: boo
     const kats = RATT_HUVUD[hh].kat as Kategori[], kat = grupperAv(andra).includes('starkelse') ? kats[0] : kats[kats.length - 1];
     const vatten = kokVatten(kat) * m;
     if (vatten > 0 && !utanVatten && !harReceptVatten(s, vatten)) continue;
-    const kar = ledigKruka(s, vatten); // kärlet rätten kokas i: tomt, eller med en del av rättens vatten i (kanKoka kräver det)
+    const kar = ledigKruka(s, vatten, p); // kärlet rätten kokas i: tomt, eller med en del av rättens vatten i (kanKoka kräver det)
     if (kar && KOKKARL[kar.k].satser < m) continue;
     // rättens hållbarhet är medelvärdet av ingrediensernas (steg 9.6.7): med torkad råvara håller den länge
     const haller = hallerMedel([[huvud, RATT.huvud], [andra, RATT.andra], ...(smak ? [[smak, RATT.smak] as [string, number]] : [])]);
@@ -450,11 +473,11 @@ export const hallerMedel = (ing: [string, number][]) => { let h = 0, n = 0; for 
 // kokkärlen, det som tar mest först (steg 12.5.5): järngrytan tar dubbel sats och spricker inte, den mellanstora lerkrukan en
 export const KOKKARL: Record<string, { satser: number }> = { jarngryta: { satser: 2 }, lerkruka_mellan: { satser: 1 } };
 const KOKKARL_LIST = Object.keys(KOKKARL);
-// ett kokkärl som är färdigt, inte bärs och inte står på elden, det som tar mest först. Det är tomt, eller har bara vatten i och
+// ett kokkärl som är färdigt, som ingen använder (tingLedigt i agande.ts, steg 16.3.446) och som inte står på elden, det som tar mest först. Det är tomt, eller har bara vatten i och
 // högst så mycket som rätten kokas i (vatten): krukan är också ett vattenkärl, och vattnet i den är det rätten kokas i, som tas ur
 // den först (kokaKlar), så att den är tom när råvarorna läggs i (steg 16.3.100)
 const kanKokaI = (t: Ting, vatten: number) => !t.inne || vattenI(t) === t.inne.n && t.inne.n <= vatten;
-export const ledigKruka = (s: State, vatten = 0) => { for (const k of KOKKARL_LIST) { const t = tingOf(s).find(t => t.k === k && t.ler === undefined && kanKokaI(t, vatten) && !t.kok && !t.vaxt && t.hos === undefined && t.c > 0); if (t) return t; } return undefined; };
+export const ledigKruka = (s: State, vatten = 0, p?: Person) => { for (const k of KOKKARL_LIST) { const t = forstAv(p, tingOf(s).filter(t => t.k === k && t.ler === undefined && kanKokaI(t, vatten) && !t.kok && !t.vaxt && t.c > 0 && tingLedigt(s, t, p))); if (t) return t; } return undefined; };
 // krukorna som står på elden
 export const kokarNu = (s: State) => tingOf(s).filter(t => t.kok && !t.kok.klar);
 // så mycket av k som syras eller sjuder i krukorna just nu
@@ -479,7 +502,7 @@ const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0)
 const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
 // p kan laga mat: kan krukan, elden brinner, en ledig kruka, något att koka, byn har för få rätter och ingen annan lagar mat
 // (utanVatten: skulle laga mat om vattnet fanns, steg 16.3.100)
-export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity) && ratterBehovs(s) && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten); };
+export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s, Infinity, p) && ratterBehovs(s) && enTill(s, 'koka_mat', p))) return false; const r = kokRecept(s, p, utanVatten); return !!r && !!ledigKruka(s, r.vatten, p); };
 // arbetena vid elden (ELDARBETEN i eld.ts): grillen står vid lägerelden, och krukan står i den närmaste elden som brinner tills
 // rätten kokat (den längsta tiden i krukan, soppan)
 ELDARBETEN.grilla = { eld: s => s.fire, tim: (s, p) => grillTid(s, p) / HOUR };
@@ -488,7 +511,7 @@ ELDARBETEN.koka_mat = { eld: (s, p) => narmasteEld(s, p), tim: () => (tillagMin(
 export const gropKvar = (s: State) => Math.max(0, festKrok.om(s) - KATEGORIER.grop.passiv * MIN) / HOUR;
 // förberedelsen är klar (KLAR i steg.ts): råvarorna tas, och rätten ställs på elden i krukan
 export function kokaKlar(s: State, p: Person) {
-  const r = kokRecept(s, p), t = r && ledigKruka(s, r.vatten), f = ELDARBETEN.koka_mat!.eld(s, p); // elden arbetet valde (steg 16.3.99)
+  const r = kokRecept(s, p), t = r && ledigKruka(s, r.vatten, p), f = ELDARBETEN.koka_mat!.eld(s, p); // elden arbetet valde (steg 16.3.99)
   if (!r || !t || !f?.lit) return;
   if (r.vatten > 0) taReceptVatten(s, r.vatten, t); // soppan och grytan: vattnet ur krukan rätten kokas i först och sedan ur de andra behållarna, som blir kvar tomma (steg 16.3.100)
   const ag: Record<string, number> = {};
@@ -496,6 +519,7 @@ export function kokaKlar(s: State, p: Person) {
   const alla = RATT.portioner * r.satser; // järngrytan ger dubbelt (steg 12.5.5)
   const n = oBrant(s, p, alla);
   count(s, 'brant', alla - n); if (r.satser > 1) count(s, 'kokat_' + t.k);
+  urHanden(t);
   t.kok = { r: r.id, n, kvar: KATEGORIER[r.kat].passiv * MIN, eld: f.id, ag, h: clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1), av: [r.huvud, r.andra, ...(r.smak ? [r.smak] : [])] };
   count(s, 'kokat'); gjort(s, p, 'kokat', 1);
   if (r.niva === 'fin') specialSats(s, p, r.id, [r.huvud, r.andra, ...(r.smak ? [r.smak] : [])], ageIndex(s)); // byns egen rätt (steg 10.7.29)
@@ -588,7 +612,7 @@ export const BAK = balans('bak', {
   dygn: 1, // byn bakar när bröden räcker kortare än så här många dygn av det byn äter (steg 10.2.11)
 });
 bakKrok.passivTim = () => KATEGORIER.brod.passiv / 60; // ugnens eld ska brinna medan degen gräddas (stationseld.ts)
-export const bakugnen = (s: State) => stationerOf(s).find(t => t.k === 'bakugn' && isKlar(t) && !t.deg);
+export const bakugnen = (s: State) => stationerOf(s).find(t => t.k === 'bakugn' && isKlar(t) && !t.deg && !skaBort(t));
 // bröden byn vill ha: det den äter på BAK.dygn (steg 10.2.11), och hur mycket som fattas av det, 0–1 (raden baka i FORBATTRA, val.ts, steg 16.3.88)
 export const brodMal = (s: State) => matPerDygn(s) * BAK.dygn;
 export const brodBrist = (s: State) => { const m = brodMal(s); return m > 0 ? Math.max(0, 1 - amountOf(s, 'brod') / m) : 0; };
@@ -607,6 +631,11 @@ export function bakaKlar(s: State, p: Person) {
   ovaMat(s, p, tillagMin('baka') / 60);
   if (forstaGang(s, 'bakForsta')) log(s, `${p.name} satte in byns första deg i bakugnen.`, 'world', [p.id]);
 }
+// degen är en sats i ugnen (SATSER, steg 16.3.450): försvinner ugnen ligger mjölet på marken, eller bröden om de hann bli klara
+satSats('deg', {
+  i: (_s, t) => !!t.deg, bort: (_s, t) => { t.deg = undefined; }, eldTim: (_s, t) => Math.max(0, t.deg!.kvar) / HOUR,
+  ut: (_s, t) => { const d = t.deg!; return [{ ...(d.kvar <= 0 ? { k: 'brod', n: d.n } : { k: 'mjol', n: BAK.mjol }), ag: d.ag }]; },
+});
 // en gång i timmen (steg.ts): degen i ugnen jäser och gräddas, och brödet läggs i förrådet
 export function stepBak(s: State) {
   for (const t of stationerOf(s)) {
@@ -629,7 +658,7 @@ export const GROP = balans('kokgrop', {
 });
 export const kokgropar = (s: State) => stationerOf(s).filter(t => t.k === 'kokgrop' && isKlar(t));
 // en tom grop som ingen annan redan arbetar vid (en station rymmer sina arbetare, stationFull i stationer.ts)
-export const tomGrop = (s: State, p?: Person) => kokgropar(s).find(t => !t.grop && !(p && stationFull(s, t, p)));
+export const tomGrop = (s: State, p?: Person) => kokgropar(s).find(t => !t.grop && !skaBort(t) && !(p && stationFull(s, t, p)));
 export interface FestRecept { id: string; av: [string, number][] }
 // festmåltiden som kan lagas av det p kan ta: huvudingrediensen med högst poäng, smaken och två råvaror ur nya grupper
 export function festRecept(s: State, p?: Person): FestRecept | undefined {
@@ -660,7 +689,7 @@ satKo({ gropa: s => festKrok.vantar(s, GROP.fore * DAY) && !kokgropar(s).some(t 
 export const kanGropa = (s: State, p: Person) => knows(p, 'kokgrop') && !!tomGrop(s, p) && festKrok.vantar(s, GROP.fore * DAY) && !kokgropar(s).some(t => t.grop) && enTill(s, 'gropa', p) && !!festRecept(s, p);
 // förberedelsen är klar (KLAR i steg.ts): råvarorna tas och satsen läggs i gropen
 export function gropKlar(s: State, p: Person, ref?: number) {
-  const t = kokgropar(s).find(q => q.id === ref && !q.grop) ?? tomGrop(s, p), r = festRecept(s, p);
+  const t = kokgropar(s).find(q => q.id === ref && !q.grop && !skaBort(q)) ?? tomGrop(s, p), r = festRecept(s, p);
   if (!t || !r) return;
   const ag: Record<string, number> = {};
   for (const [k, n] of r.av) addDel(ag, takeMaterial(s, p, k, n), 1);
@@ -681,6 +710,12 @@ function gropUpp(s: State, t: Station, at = 0) {
   count(s, 'ratter', g.n);
   t.grop = undefined;
 }
+// festmåltiden är en sats i gropen (SATSER, steg 16.3.450): försvinner gropen ligger råvarorna på marken (i receptets ordning:
+// huvudet, två andra och smaken), eller portionerna om den hann bli klar
+satSats('grop', {
+  i: (_s, t) => !!t.grop, bort: (_s, t) => { t.grop = undefined; },
+  ut: (_s, t) => { const g = t.grop!; return g.kvar <= 0 ? [{ k: g.r, n: g.n, ag: g.ag }] : (g.av ?? []).map((k, i) => ({ k, n: [RATT.huvud, RATT.andra, RATT.andra, RATT.smak][i] * GROP.ganger, ag: g.ag })); },
+});
 // med krukorna (stepKok): satsen bakas i gropen, och när den är klar och ingen ritual med mat väntar läggs den i förrådet
 function stepGrop(s: State, dt: number) {
   for (const t of kokgropar(s)) {

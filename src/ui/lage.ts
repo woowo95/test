@@ -1,4 +1,4 @@
-import { medVarld, kvarById, FyndId, Grupp, Person, Pile, State, Task, W, pilesOf, sparUppgift, tingOf, useMap } from '../sim';
+import { byId, medVarld, kvarById, FyndId, Grupp, Person, Pile, State, Task, W, pilesOf, sparUppgift, tingOf, useMap } from '../sim';
 import type { FlikId } from './panel';
 
 // det hela gränssnittet delar: byn som visas och vad spelaren har valt.
@@ -18,6 +18,8 @@ export const satRitaOm = (f: () => void) => { ritaOm = f; };
 // (den räknar den väckta byn, main.ts), sparas och räknas ikapp
 export let hem: State | undefined;
 export const huvud = () => hem ?? s;
+// besökaren p i den väckta byn b som den person hen är i huvudbyn (steg 16.3.390): familjen, porträttet och numret är hens hemma
+export const hemifran = (b: State, p: Person) => { const id = hem && b !== hem ? b.besokare?.[p.id] : undefined; return id === undefined ? undefined : byId(hem!, id); };
 export const vidVy: (() => void)[] = []; // (vyns rad överst, ui/vacktvy.ts)
 export function gaIn(b: State) {
   const h = huvud();

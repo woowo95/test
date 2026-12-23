@@ -2326,7 +2326,7 @@ SCENARIER.vakthund = {
 SCENARIER.djurfara = {
   text: 'Steg 9.8.12: djuren i fara. En hungrig vargflock söker upp ett får som står ute 22 rutor bort och tar det inom ett dygn (steg 15.1.134), men inte ett som står i fähuset; rövarna driver bort boskap i räden; den som svälter slaktar någon annans djur, och boskapsstölden är ett brott som byn kan stifta en lag mot',
   kor: () => {
-    const { nyttTamdjur, tamdjurOf, vargSteg, HOUR, SEC } = SIM;
+    const { nyttTamdjur, tamdjurOf, HOUR } = SIM;
     const varg = (inne: boolean) => {
       const s = createState(3, START); klockan(s, 11); s.kal = SIM.nyKalender(s.now, SIM.ISTID); // på dagen: flocken smyger inte till förrådet, den söker bytet
       const folk = SIM.living(s);
@@ -2339,7 +2339,7 @@ SCENARIER.djurfara = {
       const f: SIM.Vargflock = { id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: d.x, y: d.y + 22, mx: d.x, my: d.y + 22, gar: s.now + 48 * HOUR, hunger: 0.9, gor: 'stryker', sedd: s.now };
       (s.vargar ??= []).push(f);
       const t0 = s.now;
-      for (let i = 0; i < 24 * 360 && tamdjurOf(s).includes(d); i++) { s.now += 10 * SEC; if (inne) d.fahus = 1; vargSteg(s, 10); }
+      for (let i = 0; i < 24 * 360 && tamdjurOf(s).includes(d); i++) { if (inne) d.fahus = 1; SIM.taktRader(s, ['vargarnas timme', 'vargarna'], 10); }
       return { s, d, tid: (s.now - t0) / HOUR };
     };
     const ute = varg(false), inne = varg(true);

@@ -324,7 +324,7 @@ export interface Person {
   pabudBrott?: { k: string; t: number }; // det senaste påbud hen bröt mot (steg 15.4.17)
   straffad?: boolean; utanRost?: boolean; utanVard?: number; tjanst?: number; brottsling?: boolean; // straffen (steg 8.4.8): straffad, förlorad röst, utan vård till (steg 9.5.30), samhällstjänsten till, avrättad
   naring?: Record<import('./naring').Naring, number>; // näringsvärdena 0–1; mättnaden (hunger) är en sammanfattning av dem (steg 2.6.1, naring.ts)
-  bruk?: { t: number; k: [number, string][] }; // det personen saknar (raden i BRUK och saken), räknat timmen t (steg 13.9.9, behov.ts)
+  bruk?: { t: number; k: [number, string][]; las?: Record<number, number> }; // det personen saknar (raden i BRUK och saken), räknat timmen t (steg 13.9.9, behov.ts); las = hur mycket hen vill behålla sina skrifter, efter tingets id (steg 16.3.441)
   byteNej?: Record<number, number>; // den som sagt nej till ett byte, och till när man inte frågar hen igen (steg 10.2.102)
   langtan?: Partial<Record<import('./naring').Naring, { t: number; g: number }>>; // vad andra berättat att de längtar efter: till när man minns det (t) och hur stor bristen var, 0–1 (g) (steg 2.6.2, 16.3.403)
   habit: Record<string, number>; // timmar per aktivitet, bleknar med tiden (ger yrkestaggar)
@@ -542,7 +542,7 @@ export interface State {
   bjornNara?: { t: number; nu?: 1 }; // när björnen senast var så nära husen eller djuren att den är ett hot (BJORNMOTE.hotNara), och om den är det nu (steg 16.3.191, bjorn.ts)
   bjornHundT?: number; // när vakthunden sist lyssnade efter björnen (steg 15.1.137, bjorn.ts): en gång per minut i spelet
   // björnjakten (steg 6.6.6, bjorn.ts): när och av vem björnen senast sågs, jägarna och den som kallade, och året björnen fälldes
-  bjornJakt?: { ar: number; sedd: number; sag: number; x?: number; y?: number; timme?: number; jagare?: number[]; kallare?: number; kallTill?: number; jaktTill?: number; samlas?: number };
+  bjornJakt?: { ar: number; sedd: number; sag: number; x?: number; y?: number; jagare?: number[]; kallare?: number; kallTill?: number; jaktTill?: number; samlas?: number };
   bjornFalld?: number;
   banerForlust?: { t: number; av?: number }; // när fienden senast tog byns baner, och byn som tog det (steg 15.5.14, baner.ts)
   flagga?: import('./flagga').Flagga; // byns flagga som den vävdes på det senaste banret (steg 15.5.11–15.5.12, flagga.ts)

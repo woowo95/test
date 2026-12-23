@@ -1,6 +1,6 @@
 import { DAY, H, HOUR, Lardom, MIN, Person, Skill, State, Task, W } from './typer';
 import { SKRIFT } from './skriftTal';
-import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, relKey, stat } from './folk';
+import { ALDER, ageOf, alive, byId, count, familjOf, forstaGang, living, log, relKey, stat } from './folk';
 import { TEK, TEKTAL, knows, learn } from './teknik';
 import { getable, takeMaterial } from './behov';
 import { usable } from './lager';
@@ -31,6 +31,7 @@ import { satKo } from './stationfalt';
 import { O_BESOKT, O_KANT, O_RYKTE, kannerOrt, larOrt, ortensRad, platsText, radVid } from './ort';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { tanke } from './tankar';
+import { omtanke } from './omtanke';
 import { upplev } from './uppvaxt';
 import { BILDMOTIV, bildHandelser, bildText, bildstenarOm, stenMotiv, type BildMotivId } from './bildsten';
 
@@ -485,6 +486,15 @@ function basta(s: State, q: Person, t: Ting) {
   let b: { k: Skrift; n: number } | undefined;
   for (const k of t.skrift ? [t.skrift] : t.delar ?? []) { const n = lasNytta(s, q, k); if (n > 0 && (!b || n > b.n)) b = { k, n }; }
   return b;
+}
+// hur mycket p vill behålla skriften t, 0–1 (steg 16.3.441, BRUK_SKRIFT i behov.ts): nyttan för hen själv eller den vuxna i
+// familjen som har mest nytta av den, eller omtanken om byn gånger andelen av byns vuxna som har nytta av den, det största
+export function lasVarde(s: State, p: Person, t: Ting) {
+  if (!t.skrift && !t.delar?.length) return 0;
+  const vuxen = (q: Person) => ageOf(q, s.now) >= ALDER.vuxen, nytta = (q: Person) => basta(s, q, t)?.n ?? 0;
+  const by = living(s).filter(q => !q.gast && vuxen(q)), nara = [p, ...familjOf(s, p.id).filter(q => q !== p && vuxen(q))];
+  const andel = by.length ? by.filter(q => nytta(q) > 0).length / by.length : 0;
+  return clamp(Math.max(...nara.map(nytta), omtanke(s, p) * andel), 0, 1);
 }
 // rubriken och texten på bladet
 function skriv(s: State, p: Person, l: SkrivLust): { titel: string; text: string } {

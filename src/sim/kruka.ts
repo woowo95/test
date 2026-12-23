@@ -11,7 +11,7 @@ import { ELDARBETEN } from './eldarbeten';
 // Den slits mest i elden (iElden, steg 16.3.208).
 // Medan den torkar och bränns (t.ler: 0–1 torkar, 1–2 bränns) är den inte färdig och går inte att använda
 import { balans } from './balans';
-import { tingOf, Ting, ingenHar } from './agande';
+import { forstAv, tingLedigt, tingOf, tingPlats, Ting } from './agande';
 import { REDSKAPMAL, arMaterial, villAv, villHaAv } from './forradsmal';
 import { krukaHemma, pyntLust, pyntOf, sittAt, sovrum, stationAt } from './stationer';
 import { temperature, vaderNu } from './vader';
@@ -150,17 +150,17 @@ export function krukaMotEld(s: State, p: Person, tk: Task, k: Ting, why: string)
   return true;
 }
 // ägaren bär sin lediga lerkruka till rummet där hen sover, som pynt (steg 9.4.12), när hen inte har något pynt där (steg 10.11.17:
-// krukan flyttar sig inte själv). Efter arbetet ställs den tillbaka i förrådet som redskapen (placeTools), och sedan bärs den hit
+// krukan flyttar sig inte själv; den ägaren har kvar i handen efter ett arbete bär hen hem därifrån, steg 16.3.446). Efter arbetet ställs den tillbaka i förrådet som redskapen (placeTools), och sedan bärs den hit
 // igen. Raden krukaHem i FORBATTRA (val.ts) väger det efter lusten till pynt mot det andra man gör för att göra byn bättre; hen går till krukan, tar upp den
 // (KLAR i steg.ts), bär den till en fri ruta i rummet och ställer ner den där (LAMNA i steg.ts)
 const fri = (s: State, x: number, y: number) => !stationAt(s, x, y) && !sittAt(s, x, y) && !tingOf(s).some(t => t.x === x && t.y === y) && !(s.stackar ?? []).some(a => a.x === x && a.y === y) && !eldRutor(s).has(y * W + x); // inte i husets härd (steg B.54)
 const barsHem = (s: State, p: Person, t: Ting) => upptagen(s, p, 'krukaHem', t.id);
 export function krukaHemVal(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || pyntOf(s, p)) return undefined;
-  const rum = sovrum(s, p), k = rum && tingOf(s).find(t => t.k.startsWith('lerkruka_') && t.agare === p.id && t.ler === undefined && t.kok === undefined /* en rätt som lagas på elden flyttas inte */ && ingenHar(t) && t.krok === undefined && t.x !== undefined && t.y !== undefined && !barsHem(s, p, t));
-  if (!rum || !k) return undefined;
+  const rum = sovrum(s, p), k = rum && forstAv(p, tingOf(s).filter(t => t.k.startsWith('lerkruka_') && t.agare === p.id && t.ler === undefined && t.kok === undefined /* en rätt som lagas på elden flyttas inte */ && tingLedigt(s, t, p) && tingPlats(s, t) && !barsHem(s, p, t))), at = k && tingPlats(s, k);
+  if (!rum || !k || !at) return undefined;
   const i = rum.tiles.find(j => fri(s, j % W, Math.floor(j / W)));
-  return i === undefined ? undefined : { t: k, i };
+  return i === undefined ? undefined : { t: k, i, at }; // at = där krukan är, hos den som har den i handen eller på sin ruta
 }
 // framme vid krukan: hen tar upp den och bär den mot rummet
 export function krukaUpp(s: State, p: Person, tk: Task) {

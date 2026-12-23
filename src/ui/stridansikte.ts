@@ -1,7 +1,7 @@
 // ---------- ansiktet i striden (steg 10.2.95) ----------
 // Den som slåss, håller vakt, står emot med vapen eller går mot byn för att anfalla har ett argt eller allvarligt ansikte, aldrig
 // glatt eller ledset, och behåller det en stund efter striden (STRIDANSIKTE.minne) innan ansiktet följer humöret igen. Den som
-// flyr eller gömmer sig är rädd. Samma regel för byborna (utseende.ts) och rövarna (manniskor.ts, var och ens egen handling)
+// flyr eller gömmer sig är rädd. Samma regel för byborna och gästerna (kropp i utseende.ts), där gästens gor är hens egen handling
 import { ACTS, MIN, type Person, type State } from '../sim';
 import { ROVARHANDLINGAR } from '../sim/rovare';
 import { kartKampe } from './stridbild';

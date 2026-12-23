@@ -4,7 +4,7 @@
 // importerar inget, så att en fil som läses före stationer.ts kan sätta fälten: de väntar här tills raderna finns (stationRader,
 // som stationer.ts anropar när STATIONER är byggt).
 import type { Person, State } from './typer';
-import type { StationSlag } from './stationer';
+import type { Station, StationSlag } from './stationer';
 import type { OlyckaDef } from './halsa';
 
 // byns brist på en station av sorten k, 0 till 1: utanEgen = bara byns, utan dem som vill ha en egen (byBrist i forradsmal.ts).
@@ -35,3 +35,17 @@ export function stationRader(r: Rader) { rader = r; for (const [k, f] of vantar.
 export type Ko = (s: State) => number;
 export const KO: Record<string, Ko> = {};
 export function satKo(r: Record<string, Ko>) { for (const [a, f] of Object.entries(r)) { if (KO[a]) throw new Error(`kön: handlingen ${a} har redan en rad`); KO[a] = f; } }
+// ---------- satserna (steg 16.3.450) ----------
+// Det som ligger i en station och tar sin tid: satsen i bryggkaret, bränningen i milan, degen, festmåltiden i kokgropen, det som
+// hänger och torkar och elden som brinner. Varje system som lägger något i en station har en rad i SATSER, satt från sin fil
+// (satSats). Stationerna frågar raderna (harSats och satserna i stationer.ts): en station plockas inte isär och bärs inte bort
+// medan något ligger i den, och försvinner den ändå hamnar det som låg i den på marken
+export interface SatsVara { k: string; n: number; ag?: Record<string, number> } // ag = ägarnas delar (vikter: de räknas om till n)
+export interface Sats {
+  i: (s: State, t: Station) => boolean; // ligger något av det här i stationen t?
+  bort: (s: State, t: Station) => void; // det tas ur (stationen försvinner)
+  ut?: (s: State, t: Station) => SatsVara[]; // det som då hamnar på marken: råvarorna innan satsen är klar, annars det den gav. En vätska rinner ut, och en eld slocknar
+  eldTim?: (s: State, t: Station) => number; // så många timmar till stationens egen eld behöver brinna för satsen
+}
+export const SATSER: Record<string, Sats> = {};
+export function satSats(id: string, rad: Sats) { if (SATSER[id]) throw new Error(`satserna: ${id} har redan en rad`); SATSER[id] = rad; }

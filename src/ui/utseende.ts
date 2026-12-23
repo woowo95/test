@@ -3,11 +3,11 @@
 // födseln: ett barn ärver dem från mamman och pappan (barnAv), och de första i byn, nykomlingarna och personerna i byar
 // som sparats före porträtten får dem slumpade ur byns frö och personens nummer. Allt räknas ur numret och föräldrarna,
 // så att samma person alltid ser likadan ut och simuleringen inte märker något. Bara utseende.
-import { KROPPSDELAR, PROTESER, KVARLEVOR, FARGER, type FargId, gastTingOf, gastVapen, infStadium, blodSteg, ALDER, BERATT, BESK_ANSIKTE, KLADMATERIAL, KROPP, ageOf, blodSyns, byId, hash, isSick, kladAv, load, moodOf, utbrottNu, utrustning, tatDel } from '../sim';
+import { KROPPSDELAR, PROTESER, KVARLEVOR, FARGER, type FargId, GASTSORTER, type GastSortDef, gastVapen, infStadium, blodSteg, ALDER, BERATT, BESK_ANSIKTE, KLADMATERIAL, KROPP, ageOf, blodSyns, byId, hash, isSick, kladAv, load, moodOf, paSig, utbrottNu, utrustning, tatDel } from '../sim';
 import type { Kvarleva, Person, State } from '../sim';
 import { KARNA } from '../portrattkarna';
 import { stridAnsikte } from './stridansikte';
-import { s as visad, uppgiftVid } from './lage';
+import { hem, hemifran, s as visad, uppgiftVid } from './lage';
 
 // en person i karaktärsskaparens form (skapare.js): kön, ålder, en del per sort, färgerna, humöret och det man bär
 export interface Skapad {
@@ -37,6 +37,7 @@ export const glomArv = () => ARV.clear();
 // arvet: personens delar och färger (det som inte ändras under livet). Ett barn får dem från föräldrarna; den som saknar
 // föräldrar i byn får dem slumpade
 export function drag(s: State, p: Person, djup = 0): Skapad {
+  const hemma = hemifran(s, p); if (hemma) return drag(hem!, hemma, djup); // besökaren ser ut som hemma (steg 16.3.390)
   const k = s.seed + ':' + p.id;
   let d = ARV.get(k);
   if (!d) {
@@ -75,7 +76,7 @@ const SPJALPA: Record<string, string[]> = { ben: ['ben', 'fot'], arm: ['arm', 'h
 function kropp(s: State, p: Person, del: Record<string, string | null>) {
   const t = p.task, gor = t?.act;
   const m = moodOf(p, s.now);
-  const humor = gor === 'sova' && t?.phase === 'do' ? 'sover' : utbrottNu(s, p) ? 'arg' : stridAnsikte(s, p, gor) ?? (m > HUMORGRANS.glad ? 'glad' : m > HUMORGRANS.nojd ? 'nojd' : m > HUMORGRANS.lugn ? 'lugn' : 'ledsen'); // i striden argt eller allvarligt (steg 10.2.95)
+  const humor = gor === 'sova' && t?.phase === 'do' ? 'sover' : utbrottNu(s, p) ? 'arg' : stridAnsikte(s, p, p.gast?.gor ?? gor) ?? (m > HUMORGRANS.glad ? 'glad' : m > HUMORGRANS.nojd ? 'nojd' : m > HUMORGRANS.lugn ? 'lugn' : 'ledsen'); // i striden argt eller allvarligt (steg 10.2.95)
   const huvud = (p.skador ?? []).filter(w => w.d === 'huvud');
   const forband = huvud.some(w => w.f) ? ['forband-huvud'] : [];
   if (huvud.some(w => !w.f && (w.k === 'blamarke' || w.k === 'krossar'))) del.blamarke = 'blamarke-1';
@@ -91,16 +92,17 @@ function smabarnet(p: Person, u: Skapad) {
   u.del.frisyr = KARNA.radAv(KARNA.slumpFran(11 + hash(p.id, 54, 1) * SMABARN.frisyrer | 0), 'frisyr', 'barn', kon, 0);
 }
 export function skapad(s: State, p: Person): Skapad {
-  if (p.gast?.sort === 'rovare' || p.gast?.sort === 'fange') { const u = rovarSkapad(s, p, 'lugn'); return Object.assign(u, kropp(s, p, u.del)); } // rövaren ser ut som på kartan också i porträttet och som fånge (steg B.35)
-  const d = drag(s, p), alder = alderAv(ageOf(p, s.now));
+  const eget = egetUtseende(p), dr = p.gast?.drakt;
+  const d = eget ? gastDrag(s, p, eget) : drag(s, p), alder = alderAv(ageOf(p, s.now));
   const u: Skapad = alder !== 'barn' && d.anlag ? KARNA.somUng(d) : { ...d, del: { ...d.del } };
   u.alder = alder;
   if (ageOf(p, s.now) < SMABARN.ar) smabarnet(p, u);
   // ärren i ansiktet (steg 8.2.4): samma ärr hela livet, ur rader i PORTRATT; ögonlappen när ett öga är borta
   const arr = p.arr?.find(a => a.d === 'huvud' || a.d === 'kake' || a.d === 'ogaV' || a.d === 'ogaH');
-  u.del = { ...u.del, huvudbonad: null, arr: arr ? `arr-${arr.n}` : null, blamarke: null, redskap: null, tatPanna: tatDel(p, 'panna'), tatKind: tatDel(p, 'kind'), tatHals: tatDel(p, 'hals') }; // tatueringarna (steg 10.7.5)
+  u.del = { ...u.del, huvudbonad: dr?.bonad ? DRAKTBONAD[dr.bonad] : eget ? d.del.huvudbonad : null, arr: arr ? `arr-${arr.n}` : null, blamarke: null, redskap: null, tatPanna: tatDel(p, 'panna'), tatKind: tatDel(p, 'kind'), tatHals: tatDel(p, 'hals') }; // tatueringarna (steg 10.7.5)
   Object.assign(u, kropp(s, p, u.del));
-  utrustad(s, p, u);
+  utrustad(s, p, u, eget ? d.klader : undefined);
+  if (dr?.rovarskinn) u.klader.rock = 'rovarskinn';
   return u;
 }
 // kläderna och redskapet som i spelet (steg 5.2.3.5): plaggen personen har på sig (rocken med sitt material, skorna och
@@ -137,20 +139,24 @@ function klada(k: Klader, a: { plagg: string; mat: Mat }, farg?: string) {
   const m = farg && FARGER[farg as FargId] ? `farg-${FARGER[farg as FargId].ramp}` : KLADMATERIAL[a.mat].namn, rad = egetLager(a.plagg, a.mat), falt = rad?.bara ? undefined : PLAGG_FALT[a.plagg];
   if (falt) falt(k, m); else if (rad) k.lager = [...k.lager ?? [], [rad.id, m]];
 }
-function utrustad(s: State, p: Person, u: Skapad) {
+// egna = kläderna ur utseendet, för en gäst vars sort har ett eget (gastDrag): det hen bär läggs ovanpå dem
+function utrustad(s: State, p: Person, u: Skapad, egna?: Klader) {
   const t = s === visad ? uppgiftVid(p) : p.task, r = utrustning(s, p, !!t && load(t, s) > 0); // vid tiden som visas, som kartan (steg 6.1.1); en by som inte visas (texterna i testerna): nu
-  u.klader = { rock: null, skor: false, balte: false, axelrem: false, ryggsack: false, krokar: 0 };
+  u.klader = { rock: null, skor: false, balte: false, axelrem: false, ryggsack: false, krokar: 0, ...egna };
   // halssmycket är det halsband eller trons tecken som bärs, med materialets bild (steg 10.7.7); det slumpas inte längre
-  if (u.del.smycke && KARNA.DEL[u.del.smycke]?.plats === 'hals') u.del.smycke = null;
-  for (const pl of Object.values(r)) {
-    const a = pl.ting && kladAv(pl.ting.k);
+  if (!egna && u.del.smycke && KARNA.DEL[u.del.smycke]?.plats === 'hals') u.del.smycke = null;
+  // plaggen, i platsernas ordning; ett plagg under ett annat på samma plats (gästens rock under rustningen) syns där det övre inte ritas
+  const ytterst = Object.values(r).flatMap(pl => pl.ting ?? []);
+  for (const pl of [...paSig(s, p).filter(x => !ytterst.includes(x)), ...ytterst]) {
+    const a = kladAv(pl.k);
     if (!a) continue;
     if ((a.plagg === 'halsband' || a.plagg === 'tecken') && HALSSMYCKE[a.mat]) u.del.smycke = HALSSMYCKE[a.mat]!;
-    klada(u.klader, a, pl.ting!.farg);
+    klada(u.klader, a, pl.farg);
   }
   const h = r.hoger.ting ?? r.axel.ting ?? (r.krok.ting?.hos === p.id ? r.krok.ting : undefined); // det i handen, också när det hänger i bältet medan hen bär
-  u.del.redskap = (h && REDSKAP.get(h.k)) ?? null;
-  if (h && h === r.axel.ting && u.del.redskap) u.klader.axel = u.del.redskap; // det hänger i axelremmen, på ryggen
+  const vapen = gastVapen(s, p); // gästens vapen före det andra hen håller (facklan, gängets baner)
+  u.del.redskap = REDSKAP.get(vapen ?? h?.k ?? '') ?? null;
+  if (!vapen && h && h === r.axel.ting && u.del.redskap) u.klader.axel = u.del.redskap; // det hänger i axelremmen, på ryggen
   const buret = h && BURET_SAK.get(h.k); if (buret) u.klader.lager = [...u.klader.lager ?? [], [buret, null]];
   const pr = protesLager(p); if (pr.length) u.klader.lager = [...u.klader.lager ?? [], ...pr];
   u.klader.krokar = [r.krok.ting, r.krok2.ting].filter(t => t && t !== h).length; // redskapen som hänger i bältets krokar (steg 7.1.4)
@@ -179,45 +185,27 @@ export function ansiktsDel(s: State, p: Person): string | undefined {
 }
 BESK_ANSIKTE.del = ansiktsDel;
 
-// rövarna (steg 6.6.12): en figur ur skaparen som byborna, slumpad ur byns frö och rövarens namn, så att samma rövare alltid
-// ser likadan ut. Rövarens delar (märkta rövare i skaparen: luvan, duken och rocken av mörkt, slitet skinn) bärs bara av
-// rövarna, var och en med sin chans, och vargskinnsrocken likaså; byborna kan inte tillverka dem. Vapnet i handen när det
-// finns som del, humöret arg i striden och rädd på flykten
-// handlaren (steg 8.1.8): en person som kolonisterna, slumpad en gång ur namnet och byns frö
-// det gästen bär, på figuren och i porträttet (steg 10.1.8): plaggen och vapnet är saker (s.gastTing), ärren är personens, och
-// luvan, duken och den mörka skinnrocken är rövarnas dräkt (GASTUTRUSTNING i sim/gast.ts)
-function buren(s: State, r: Person, d: Skapad): Skapad {
-  const klader = { ...d.klader } as NonNullable<Skapad['klader']>, dr = r.gast?.drakt;
-  for (const t of gastTingOf(s, r)) {
-    if (t.bar !== r.id) continue;
-    const a = kladAv(t.k); if (!a) continue;
-    if (a.plagg !== 'axelrem' && a.plagg !== 'ryggsack') klada(klader, a, t.farg); // gästerna har ingen axelrem eller ryggsäck på figuren
-  }
-  if (dr?.rovarskinn) klader.rock = 'rovarskinn';
-  const arr = r.arr?.find(a => a.d === 'huvud');
-  return { ...d, klader, del: { ...d.del, huvudbonad: dr?.bonad === 'luva' ? 'bonad-9' : dr?.bonad === 'duk' ? 'bonad-10' : d.del.huvudbonad ?? null, arr: arr ? `arr-${arr.n}` : null, redskap: REDSKAP.get(gastVapen(s, r) ?? '') ?? null } };
-}
-// en gäst slumpad en gång ur byns frö, namnet och könet. Rövaren bär inget eget på huvudet eller halsen och inga egna kläder,
-// bara det hen har (buren); handlaren behåller det slumpade. Slaget står i minnets nyckel, inte i slumpen
+// gästerna (steg 16.3.395) ser ut som sin sort säger (utseende i GASTSORTER, sim/gast.ts). En sort med ett eget utseende slumpas en
+// gång ur byns frö, namnet och könet, så att samma person alltid ser likadan ut: 'kladd' behåller kläderna, hatten och smycket ur
+// slumpen, och 'bart' bär inget annat än sina ting och sin dräkt. De andra har personens egna drag. Resten är som för byborna (skapad)
+type EgetUtseende = NonNullable<GastSortDef['utseende']>;
+const egetUtseende = (p: Person): EgetUtseende | undefined => p.gast && (GASTSORTER[p.gast.sort] as GastSortDef).utseende;
 const GARV = new Map<string, Skapad>();
-function gastSkapad(s: State, slag: 'handlare' | 'rovare', namn: string, sex: 'm' | 'k'): Skapad {
-  const k = s.seed + ':' + namn + ':' + sex, nyckel = slag + ':' + k;
+function gastDrag(s: State, p: Person, eget: EgetUtseende): Skapad {
+  const k = s.seed + ':' + p.name + ':' + p.sex, nyckel = eget + ':' + k;
   let d = GARV.get(nyckel);
   if (!d) {
     let h = s.seed | 0;
     for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 0x01000193);
-    d = KARNA.slumpPerson(KARNA.slumpFran(h), { kon: sex === 'k' ? 'kvinna' : 'man', alder: 'vuxen' }) as Skapad;
-    d.sjuk = false; d.kyla = false; d.blod = 0; d.forband = [];
-    if (slag === 'rovare') { d.del.huvudbonad = null; d.del.smycke = null; d.klader = { rock: null, skor: false, balte: false }; }
+    d = KARNA.slumpPerson(KARNA.slumpFran(h), { kon: p.sex === 'k' ? 'kvinna' : 'man', alder: 'vuxen' }) as Skapad;
+    if (eget === 'bart') { d.del.huvudbonad = null; d.del.smycke = null; d.klader = { rock: null, skor: false, balte: false }; }
     if (GARV.size > 400) GARV.clear();
     GARV.set(nyckel, d);
   }
   return d;
 }
-export function handlarSkapad(s: State, namn: string, sex: 'm' | 'k', p?: Person): Skapad { // p = handlaren som person: då syns det hen bär
-  const d = gastSkapad(s, 'handlare', namn, sex);
-  return p ? buren(s, p, d) : d;
-}
+// dräkten som bara syns (GASTUTRUSTNING i sim/gast.ts): delen i PORTRATT för det på huvudet
+const DRAKTBONAD = { luva: 'bonad-9', duk: 'bonad-10' };
 // bilden av det som blivit kvar: den förlorade delen efter vad den används till (Björns val f8_kroppsdel): handen och armen, benet och
 // foten, och de andra
 export const kvarIkon = (q: Kvarleva) => { const d: { namn: string; handighet?: number; rorlighet?: number } | undefined = q.del && KROPPSDELAR[q.del]; return d?.handighet ? 'kroppsdel_hand' : d?.rorlighet ? 'kroppsdel_ben' : KVARLEVOR[q.k].ikon; };
@@ -228,12 +216,9 @@ export function dodSkapad(s: State, q: Kvarleva): Skapad | undefined {
   let d = KROPPAR.get(q);
   if (!d) {
     const p = byId(s, q.vem); if (!p) return;
-    const u = p.gast?.sort === 'handlare' ? handlarSkapad(s, p.name, p.sex, p) : skapad(s, p), klader = { ...u.klader };
+    const u = skapad(s, p), klader = { ...u.klader };
     for (const [k, farg] of q.klader ?? []) { const a = kladAv(k); if (a) klada(klader, a, farg); }
     KROPPAR.set(q, d = { ...u, klader });
   }
   return d;
-}
-export function rovarSkapad(s: State, r: Person, humor: string): Skapad {
-  return { ...buren(s, r, gastSkapad(s, 'rovare', r.name, r.sex)), humor, blod: blodSyns(r), ...blodSyns(r) ? { blodV: Math.floor(hash(r.id, 17, 3) * 997) } : {} };
 }

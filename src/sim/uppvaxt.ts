@@ -68,7 +68,7 @@ export const UPPV = balans('uppvaxt', {
 
 // ---------- upplevelserna (registret) ----------
 // text: raden i personrutan ({om} = vad eller vem det gällde), chans: att det fastnar när det händer (för det som prövas
-// varje timme: chansen per timme; följden i sederna, som händer en gång när det börjar, får då sin egen chans i foljdChans), e: vad det kan göra med egenskaperna, ett av alternativen slumpas, tidig: formar också
+// varje timme: chansen per timme; följden i sederna och trons skalor, som räknas en gång när det börjar, får då sin egen chans per händelse i foljdChans), e: vad det kan göra med egenskaperna, ett av alternativen slumpas, tidig: formar också
 // den som är yngre än UPPV.fran. vem (steg 4.1.1.2): om raden gäller barn, vuxna eller båda. Talen gäller ett barn; en vuxen
 // får chansen gånger UPPV.vuxenChans och effekten gånger UPPV.vuxenEffekt (minst 1). vuxenTal: talen gäller i stället en
 // vuxen, och ett barn får tre gånger chansen och dubbla effekten (raderna som kom med steg 4.1.1.2)
@@ -79,10 +79,10 @@ export const UPPV = balans('uppvaxt', {
 interface UpplevelseDef { ikon: string; /* symbolen i Sederna (steg 16.1.20): en ny upplevelse utan symbol är ett typfel */ nara?: () => readonly string[]; /* barnet är nära den som gör en av de här handlingarna (UPPV.smedjaNara, chansen per timme; steg 13.1.7, 15.3.1) */ lar?: Skill; /* färdigheten som blir lättare att lära (UPPV.lar, steg 13.1.7) */ foralder?: string; /* raden i UPPLEVELSER som föräldrarna är med om när det här börjar för deras barn (steg 16.3.318) */ rus?: number[]; /* utfallen på lusten till rus (steg 12.1.175) */ text: string; chans: number; foljdChans?: number; /* följdens chans per händelse, när chans gäller per timme (steg 16.3.319) */ e: Partial<Record<Stat, number>>[]; vem: 'barn' | 'vuxen' | 'bada'; tidig?: true; vuxenTal?: true; ande?: true; tung?: true; sed?: Partial<Record<Sed, number>>; kort?: string; band?: number; /* så mycket närmare kommer två som var med om samma motgång samtidigt (UPPV.bandDygn, steg 16.3.343) */ ihop?: string /* motgången i relationens text: "De har gått igenom en svält ihop" */ }
 export const UPPLEVELSER = {
   skadad: { ikon: 's_skarsar', text: 'Skadades svårt: {om}', chans: 0.6, e: [{ mod: -2 }, { uthallighet: 2 }, { mod: -1, uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, ande: true },
-  svalt: { ikon: 's_mat', text: 'Var nära att svälta ihjäl', band: 10, ihop: 'en svält', chans: 0.3, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true, foralder: 'barnSvalt' },
-  frys: { ikon: 's_kall', text: 'Var nära att frysa ihjäl', chans: 0.3, e: [{ flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 2 }, ande: true },
+  svalt: { ikon: 's_mat', text: 'Var nära att svälta ihjäl', band: 10, ihop: 'en svält', chans: 0.3, foljdChans: 0.5, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true, foralder: 'barnSvalt' },
+  frys: { ikon: 's_kall', text: 'Var nära att frysa ihjäl', chans: 0.3, foljdChans: 0.5, e: [{ flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 2 }, ande: true },
   svamp: { ikon: 'spindling', text: 'Blev förgiftad av svamp', chans: 0.6, e: [{ nyfikenhet: -2 }, { nyfikenhet: -1, minne: 1 }], vem: 'bada', sed: { nyfikenhet: -2, forsiktighet: 1 } },
-  sjuk: { ikon: 's_inf', text: 'Var svårt sjuk', chans: 0.05, e: [{ styrka: -1, empati: 2 }, { styrka: -2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
+  sjuk: { ikon: 's_inf', text: 'Var svårt sjuk', chans: 0.05, foljdChans: 0.5, e: [{ styrka: -1, empati: 2 }, { styrka: -2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
   foralder: { ikon: 's_dod', text: 'Miste sin {om}', kort: 'Miste en förälder', chans: 0.9, e: [{ empati: 2 }, { empati: -2 }, { flit: 2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
   syskon: { ikon: 's_dod', text: 'Miste {om}', chans: 0.7, e: [{ empati: 2 }, { karisma: -2 }], vem: 'bada', sed: { gemenskap: 1 }, kort: 'Miste någon nära', ande: true },
   sagDod: { ikon: 'dodkropp', text: 'Såg {om} dö', chans: 0.4, e: [{ mod: -2 }, { mod: -1, empati: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, kort: 'Såg någon dö' },
@@ -251,7 +251,7 @@ export function upplev(s: State, p: Person, k: UpplevelseTyp, om?: string, ggr =
   if (borjar) {
     if (arFoljd(k)) foljdHande(s, p, k, chansFor(d, vuxen, d.foljdChans)); // följderna minns (steg 15.1.123, seder.ts), med chansen per händelse (steg 16.3.319)
     bandIhop(s, p, k, d); // de som är med om samma motgång kommer varandra närmare, också om den inte fastnar (steg 16.3.343)
-    troUpplev(s, p, k, chansFor(d, vuxen)); // trons skalor rör sig efter det de troende varit med om, per händelse (steg 13.9.5, 15.1.124)
+    troUpplev(s, p, k, chansFor(d, vuxen, d.foljdChans)); // trons skalor rör sig efter det de troende varit med om, per händelse (steg 13.9.5, 15.1.124), med samma chans som följderna (steg 16.3.417)
   }
   if (d.vem === (vuxen ? 'barn' : 'vuxen') || (!vuxen && !d.tidig && ageOf(p, s.now) < UPPV.fran) || p.upp?.some(u => u.k === k && vuxenUpp(u) === vuxen)) return;
   if (rnd(s, 'uppvaxt', p) >= chansFor(d, vuxen)) return;
