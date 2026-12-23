@@ -7311,3 +7311,75 @@ SCENARIER.agarvaror = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.443: den som brygger äger det hen bryggt, vems krukan än är
+SCENARIER.egetol = {
+  text: 'Steg 16.3.443: den som brygger äger det hen bryggt och häller upp det i sin egen kruka först, sedan byns, sedan en hen får låna. Bryggaren får sina 8 öl i sin egen stora kruka, vilken kruka som än är äldst och vem som än häller upp. Med bara grannens krukor lediga är ölet ändå bryggarens och krukan grannens: bryggaren säljer det till en kund, men inte grannen. Krukan hos någon som är osams med bryggaren lånas inte. Den tomma krukan är ledig för sin ägare igen. Spriten går samma väg, ölet till högtiden är kyrkans, och det bryggaren hade i grannens kruka ärvs',
+  kor: () => {
+    const BYN = SIM.BYN;
+    type Vem = 'egen' | 'granne' | 'byn' | 'ovän';
+    // p äger en taverna och brygger av sitt eget malt. krukor = de lediga stora krukorna i byn, den äldsta först
+    const by = (krukor: Vem[], slag = 'lerkruka_stor') => {
+      const { s, p, f, vux } = foretagBy(['dryck']), g = vux[0]!, o = vux[1]!, kund = vux[2]!;
+      s.ting = s.ting!.filter(t => !SIM.arBehallare(t.k)); medVatten(s, 10);
+      for (const [q, op] of [[g, 40], [o, SIM.REL.osams - 20]] as const) { SIM.getRel(s, q, p).op = op; SIM.getRel(s, p, q).op = op; }
+      if (!SIM.karen(s).length) medBank(s, 'bryggkar');
+      const kar = SIM.karen(s)[0]!; s.stationer = s.stationer!.filter(t => t.k !== 'bryggkar' || t === kar); kar.sats = kar.bran = undefined; kar.brygt = 1; kar.inne = 1; SIM.touch(s);
+      for (const q of [p, g]) q.tro = undefined;
+      for (const [k, n] of Object.entries(SIM.BRYGD.ol!.av)) { SIM.setAmount(s, k, 0); SIM.laggIn(s, k, n, p.id); }
+      const agare = { egen: p.id, granne: g.id, byn: BYN, ovän: o.id }, ting = krukor.map(v => SIM.newTing(s, slag, 1, agare[v]));
+      return { s, p, g, o, f, kund, kar, ting };
+    };
+    type By = ReturnType<typeof by>;
+    // satsen läggs av p och jäser klart i karet
+    const brygd = (b: By) => { SIM.bryggKlar(b.s, b.p, b.kar.id); const lagd = b.kar.sats?.v; b.kar.brygt = 2; for (let i = 0; i < 100 && b.kar.sats && !b.kar.sats.klar; i++) SIM.stepBrygg(b.s, 3600); return lagd === 'ol' && !!b.kar.sats?.klar; };
+    const olAv = (b: By, ag: number) => SIM.karlAv(b.s, ag, 'ol').reduce((n, t) => n + t.inne!.n, 0);
+    // de fyllda krukorna i ordning, och vad var och en har
+    const upp = (krukor: Vem[], vem: 'p' | 'g' = 'p') => { const b = by(krukor), klar = brygd(b); SIM.bryggKlar(b.s, b[vem], b.kar.id); return { ...b, klar, i: b.ting.map(t => t.inne?.n ?? 0), hens: olAv(b, b.p.id), grannens: olAv(b, b.g.id), byns: olAv(b, BYN) }; };
+    const egna = ([['egen', 'granne', 'granne'], ['granne', 'egen', 'granne'], ['granne', 'byn', 'egen']] as Vem[][]).map(k => ({ k, u: upp(k) }));
+    const avGranne = upp(['granne', 'egen'], 'g'), byns = upp(['granne', 'byn']), lan = upp(['granne']), ov = upp(['ovän']);
+    const ovVal = SIM.bryggVal(ov.s, ov.p)?.act;
+    // försäljningen: kunden köper av bryggaren, men grannen har inget öl att sälja med samma taverna
+    const kop = (ag: number) => {
+      const { s, f, kund, ting } = lan; f.ag = ag; const n = ting[0]!.inne?.n ?? 0, at = SIM.byId(s, ag)!;
+      const finns = SIM.varorAv(s, f, 'dryck').includes('ol'), blev = SIM.kopVid(s, f, kund, { p: kund.id, v: 'dryck', k: 'ol', n: 1, t: s.now }, at);
+      return { finns, blev, tog: n - (ting[0]!.inne?.n ?? 0) };
+    };
+    const saljG = kop(lan.g.id), saljP = kop(lan.p.id);
+    const krukaG = lan.ting[0]!, varde = SIM.agtVarde(krukaG, lan.p.id), kv = krukaG.inne!.n;
+    // den tomma krukan är ledig för sin ägare, och det som hälls i den sedan är hens
+    SIM.taVatska(lan.s, 'ol', 99); const tom = !krukaG.inne && krukaG.agare === lan.g.id && SIM.ledigFor(lan.s, 'ol') === krukaG;
+    SIM.fyllVatska(lan.s, 'vin', 2, krukaG); const sedan = SIM.karlAv(lan.s, lan.g.id, 'vin').length === 1;
+    // arvet: ölet i grannens kruka går till bryggarens arvinge, och krukan är kvar hos grannen
+    const arv = upp(['granne']), arvingar = SIM.heirsOf(arv.s, arv.p).map(q => q.id); SIM.die(arv.s, arv.p, 'alderdom');
+    const arvt = arvingar.reduce((n, id) => n + olAv(arv, id), 0);
+    // spriten ur brännpannan
+    const sprit = (krukor: Vem[]) => { const b = by(krukor, 'lerkruka_liten'); b.kar.bran = { n: 1, kvar: 0, ag: b.p.id }; const val = SIM.bryggVal(b.s, b.p); SIM.bryggKlar(b.s, b.p, b.kar.id); return { b, val: val?.v, i: b.ting.map(t => t.inne?.n ?? 0), hens: SIM.karlAv(b.s, b.p.id, 'sprit').length }; };
+    const spEgen = sprit(['granne', 'egen']), spLan = sprit(['granne']);
+    // bränningen gör spriten till den som brände
+    const brann = (() => { const b = by(['egen']); b.kar.med = ['brannpanna']; SIM.fyllVatska(b.s, 'vin', 5, b.ting[0]); SIM.setAmount(b.s, 'ved', 20); b.s.now += 1; const v = SIM.vidStation(b.kar); b.p.x = v.x; b.p.y = v.y; SIM.eldaForst(b.s, b.p, { act: 'branna', phase: 'do', tx: b.p.x, ty: b.p.y, until: b.s.now + SIM.MIN, carry: 0, why: '', ref: b.kar.id } as SIM.Task); SIM.brannKlar(b.s, b.p, b.kar.id); return b.kar.bran?.ag === b.p.id; })();
+    // ölet till högtiden: bryggaren följer budet och häller upp i sin egen och i grannens kruka
+    const hogtid = (() => {
+      const { s, tr, v } = medTro(6, 4), vux = v.filter(q => ageOf(q, s.now) >= ALDER.vuxen), p = vux[0]!, g = vux[1]!;
+      tr.bud = (['hogtid', 'olHogtid'] as const).map(id => ({ id, t: s.now })); for (const q of v) q.troStyrka = 90;
+      s.ting = (s.ting ?? []).filter(t => !SIM.arBehallare(t.k)); SIM.getRel(s, g, p).op = 40;
+      medBank(s, 'bryggkar'); const kar = SIM.karen(s)[0]!, k = SIM.newTing(s, 'lerkruka_stor', 1, g.id);
+      kar.sats = { v: 'ol', n: 8, ag: p.id, jas: 0, dygn: 1, klar: 1 }; SIM.bryggKlar(s, p, kar.id);
+      return { kyrkans: SIM.olAntal(s, tr), krukan: k.agare === g.id, dricks: !!SIM.medVatska(s, 'ol') };
+    })();
+    return [
+      ...egna.map(({ k, u }) => [`krukorna är ${k.join(', ')} (den äldsta först): bryggaren får ${u.hens} öl i sin egen kruka (${u.i.join(', ')}), och grannen ${u.grannens}`, u.klar && u.hens === 8 && u.grannens === 0 && u.byns === 0 && u.i.every((n, i) => n === (k[i] === 'egen' ? 8 : 0))] as [string, boolean]),
+      [`ölet är bryggarens också när grannen häller upp det (${avGranne.hens}, grannen ${avGranne.grannens}) i bryggarens kruka (${avGranne.i.join(', ')})`, avGranne.hens === 8 && avGranne.grannens === 0 && avGranne.i[1] === 8],
+      [`utan en egen kruka tas byns före grannens (${byns.i.join(', ')}), och ölet är bryggarens (${byns.hens}, byns ${byns.byns})`, byns.i[0] === 0 && byns.i[1] === 8 && byns.hens === 8 && byns.byns === 0 && byns.ting[1]!.agare === BYN],
+      [`med bara grannens kruka är ölet bryggarens (${lan.hens}, grannen ${lan.grannens}) och krukan grannens`, lan.hens === 8 && lan.grannens === 0 && krukaG.agare === lan.g.id],
+      [`bryggaren kan sälja det (kunden köpte: ${saljP.blev ? 'ja' : 'nej'}, ${saljP.tog} ur krukan), men inte grannen (${saljG.finns || saljG.blev ? 'ja' : 'nej'}, ${saljG.tog})`, saljP.finns && saljP.blev && saljP.tog === 1 && !saljG.finns && !saljG.blev && saljG.tog === 0],
+      [`ölet är värt något för bryggaren (${varde.toFixed(2)} för ${kv}) och krukan för grannen`, varde > 0 && Math.abs(varde + SIM.agtVarde(krukaG, lan.g.id) - (varde + SIM.grundvarde('lerkruka_stor') * krukaG.c)) < 1e-9],
+      ['den tomma krukan är ledig och grannens, och det som hälls i den sedan är grannens', tom && sedan],
+      [`ingen kruka lånas av den som är osams med bryggaren (${ov.i.join(', ')}): satsen väntar i karet (${ov.kar.sats?.n ?? 0}, ${ovVal ?? 'inget'})`, ov.klar && ov.i[0] === 0 && ov.kar.sats?.n === 8 && ovVal !== 'tappa'],
+      [`när bryggaren dör ärver ${arvingar.length} arvingar ölet i grannens kruka (${arvt})`, arvingar.length > 0 && arvt === 8 && arv.ting[0]!.agare === arv.g.id],
+      [`spriten hälls upp i bryggarens egen lilla kruka före grannens (${spEgen.i.join(', ')}), och är hens också i grannens (${spLan.hens})`, spEgen.val === 'sprit' && spEgen.i[0] === 0 && spEgen.i[1] === 1 && spEgen.hens === 1 && spLan.i[0] === 1 && spLan.hens === 1 && spLan.b.ting[0]!.agare === spLan.b.g.id],
+      [`den som bränner äger spriten i pannan (${brann ? 'ja' : 'nej'})`, brann],
+      [`ölet till högtiden är kyrkans (${hogtid.kyrkans}), ingen annan dricker det, och krukan är grannens`, hogtid.kyrkans === 8 && hogtid.krukan && !hogtid.dricks],
+    ] as [string, boolean][];
+  },
+};

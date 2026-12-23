@@ -3,7 +3,7 @@
 // är rader i registret VATSKOR med färgen i paletten och de behållare den passar i. Salvan och benlimmet är inga vätskor men är
 // kladdiga och förvaras på samma sätt. Ett recept som ger något av dem behöver en ledig behållare som passar (tillverka.ts), och
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
-import { tingOf, Ting, ingenHar } from './agande';
+import { tingOf, Ting, ingenHar, innehallAv } from './agande';
 import { BYN } from './egendom';
 import { krukaAv } from './kruka';
 import { DAY, HOUR, MIN, Person, State } from './typer';
@@ -109,18 +109,20 @@ export const karRymmer = (t: Ting) => karRymmerAv(t.k);
 export const ledigaFor = (s: State, v: VatskaId) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && (VATSKOR[v].i as string[]).includes(t.k)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först
 export const ledigFor = (s: State, v: VatskaId) => ledigaFor(s, v)[0];
 // hur mycket av vätskan byn har, i alla behållare
-// kyrkans krukor (steg 10.3.23): ingen annan dricker ur dem
-const kyrkans = (t: Ting) => t.agare !== undefined && t.agare < 0;
+// det som är kyrkans (steg 10.3.23): ingen annan dricker det
+const kyrkans = (t: Ting) => innehallAv(t) < 0;
 export const vatskaAv = (s: State, v: VatskaId) => tingOf(s).reduce((n, t) => n + (t.inne?.v === v && !kyrkans(t) ? t.inne.n : 0), 0);
-// kärlen med minst en hel del av vätskan v som ag äger (utan ägare: byns) och som står någonstans: det ägaren kan sälja (kassa.ts, foretag.ts)
-export const karlAv = (s: State, ag: number, v: string): Ting[] => tingOf(s).filter(t => t.inne?.v === v && t.inne.n >= 1 && (t.agare ?? BYN) === ag && t.hos === undefined && t.bar === undefined);
+// kärlen med minst en hel del av vätskan v där vätskan är ag:s (innehallAv, steg 16.3.443; utan ägare: byns) och som står någonstans: det ägaren kan sälja (kassa.ts, foretag.ts)
+export const karlAv = (s: State, ag: number, v: string): Ting[] => tingOf(s).filter(t => t.inne?.v === v && t.inne.n >= 1 && (innehallAv(t) ?? BYN) === ag && t.hos === undefined && t.bar === undefined);
 // den första behållaren med vätskan v
 export const medVatska = (s: State, v: VatskaId) => tingOf(s).find(t => t.inne?.v === v && t.inne.n > 0 && !kyrkans(t));
-// n av vätskan v hälls i en ledig behållare (fylls till det den rymmer). Ger behållaren, eller undefined om ingen fanns
-export function fyllVatska(s: State, v: VatskaId, n: number, t = ledigFor(s, v)) {
+// n av vätskan v hälls i en ledig behållare (fylls till det den rymmer). Ger behållaren, eller undefined om ingen fanns.
+// ag = vems vätskan är (steg 16.3.443): krukan är kvar hos sin ägare. Utan ag är den krukans ägares
+export function fyllVatska(s: State, v: VatskaId, n: number, t = ledigFor(s, v), ag?: number) {
   if (!t || n <= 0) return undefined;
   t.inne = { v, n: Math.min(karRymmer(t), n), t: s.now }; // t = när den gjordes (saften håller två dygn)
-  if (kyrkans(t)) t.agare = BYN; // kyrkans tomma kruka som fylls igen blir byns (steg 10.3.23)
+  if (ag !== undefined) { if (ag !== t.agare) t.inne.ag = ag; }
+  else if (kyrkans(t)) t.agare = BYN; // kyrkans tomma kruka som fylls igen blir byns (steg 10.3.23)
   return t;
 }
 // n av vätskan v tas ur behållarna; en tömd behållare blir kvar där den stod. Ger hur mycket som togs

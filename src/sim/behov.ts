@@ -13,7 +13,7 @@ import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isP
 import { forsorjAlder } from './skatt';
 import { VARDRATT, kanGa, mindreMat } from './halsa';
 import { chance, clamp, pickViktat, rnd } from './slump';
-import { Ting, nTools, newTing, tingOf } from './agande';
+import { Ting, annansI, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
@@ -582,7 +582,7 @@ function spare(s: State, p: Person, k: string, tot = habitTotal(p)) {
   if (VATTENKARL.includes(k) && bynsKarl(s) <= karlBehov(s)) return; // byn behöver kärlen till djurens vatten (steg 15.1.198)
   const iHanden = usesTool(p.task) === k;
   let best: Ting | undefined;
-  for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && !(t.hos === p.id && iHanden) && t.bar === undefined && (!best || t.c > best.c)) best = t;
+  for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && !(t.hos === p.id && iHanden) && t.bar === undefined && !annansI(t) && (!best || t.c > best.c)) best = t;
   return best;
 }
 function give(t: Ting, g: Person, m: Person) {
@@ -963,7 +963,7 @@ function bynBuffert(s: State, b: Behov, ager = BARA_BYN) {
 // redskapen i gruppen g som byn har, och hur många den vill ha
 const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.halv === undefined);
 // byns egna redskap i gruppen som inte används eller är utlånade
-const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && t.halv === undefined && t.hos === undefined && t.bar === undefined && t.krok === undefined);
+const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && !annansI(t) && t.halv === undefined && t.hos === undefined && t.bar === undefined && t.krok === undefined);
 // de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
 const saknasCache = new WeakMap<State, { t: number; m: Map<string, number> }>();
 function saknarGrupp(s: State, g: string) {

@@ -38,7 +38,7 @@ import { avbryt } from './lager';
 import { INTRYCK, Intryck, IntryckTyp, asiktOm, beratta, intryckOm, kandVikt, paminn, scenVersion, handelse } from './rykten';
 import { prastOf } from './kult';
 import { ledareOf, legitimitet, pabud } from './styre';
-import { Ting, redskapSlitet, tingOf } from './agande';
+import { Ting, annansI, redskapSlitet, tingOf } from './agande';
 import { tingVarde } from './varde';
 import { predika, troende, troNamn, troOf } from './religion';
 import type { Tro } from './religion';
@@ -251,7 +251,7 @@ function budVal(s: State, p: Person, d: FramDef) {
 export function betalning(s: State, l: Person): Ting | undefined { // ledarens minst värda lediga sak (också tävlingens pris, steg 10.7.20)
   let best: Ting | undefined, bv = Infinity;
   for (const t of tingOf(s)) {
-    if (t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined || t.c < 1) continue;
+    if (t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined || t.c < 1 || annansI(t)) continue;
     const v = tingVarde(t);
     if (v > 0 && v < bv) { bv = v; best = t; }
   }

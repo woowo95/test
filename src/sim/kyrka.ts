@@ -14,7 +14,7 @@ import { ata } from './naring';
 import { ALDER, KROPP, type BudTillfalle, ageOf, byId, count, getRel, living, log, relKey, satBudTillfalle, stat } from './folk';
 import { INTRYCK, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from './rykten';
 import { FOOD, KOTTSLAG, maltidsNiva, sakNamn } from './saker';
-import { type Ting, tingOf } from './agande';
+import { type Ting, innehallAv, tingOf } from './agande';
 import { MASTERVERK, kvNamn } from './kvalitet';
 import { kronika } from './historik';
 import { SKRIFT } from './skriftTal';
@@ -707,12 +707,12 @@ FRAGOR.nyttBud = {
 }
 
 // ---------- de nya kraven och offren (steg 10.3.23) ----------
-// kyrkans öl: krukor med öl som tron äger. Ingen annan dricker ur dem (vatskor.ts)
-export const kyrkansOl = (s: State, tr: Tro) => tingOf(s).filter(t => t.agare === kyrkaId(tr.id) && t.inne?.v === 'ol' && t.inne.n > 0);
+// kyrkans öl: krukor med öl som är trons, vems krukan än är (steg 16.3.443). Ingen annan dricker ur dem (vatskor.ts)
+export const kyrkansOl = (s: State, tr: Tro) => tingOf(s).filter(t => t.inne?.v === 'ol' && innehallAv(t) === kyrkaId(tr.id) && t.inne.n > 0);
 // p dricker en öl ur kyrkans kruka t vid högtiden eller gravölet; den tomma krukan blir kvar
 function drickKyrkansOl(s: State, p: Person, t: Ting) { t.inne!.n -= 1; if (t.inne!.n <= 0) t.inne = undefined; drickAlkohol(s, p, 'ol', true); }
 export const olAntal = (s: State, tr: Tro) => kyrkansOl(s, tr).reduce((a, t) => a + Math.floor(t.inne!.n + 1e-9), 0);
-// tron som får ölet p tappar: p följer budet, och kyrkan har mindre öl än de vuxna troende (brygg.ts)
+// tron som får p:s öl när det hälls upp: p följer budet, och kyrkan har mindre öl än de vuxna troende (brygg.ts)
 export function olTillKyrkan(s: State, p: Person): Tro | undefined {
   const tr = troOf(s, p.tro);
   return tr && harBud(s, p, 'olHogtid') && olAntal(s, tr) < vuxnaTroende(s, tr).length ? tr : undefined;

@@ -20,6 +20,7 @@ import { DAY, HOUR, Person, State } from './typer';
 import { balans } from './balans';
 import { BYN } from './egendom';
 import { grundvarde } from './varde';
+import { annansI } from './agande';
 import { sakNamn } from './saker';
 import { ownMove, ownsAmount } from './lager';
 import { rnd } from './slump';
@@ -961,7 +962,7 @@ function doma(s: State, l: Person) {
 // böterna går till den drabbade ur den dömdes ägodelar (steg 8.4.7): det dyraste hen äger, en hel sak. Finns ingen drabbad
 // (ett bud som blivit lag) går de till byn
 function botes(s: State, q: Person, d: Person | undefined) {
-  const ag = (s.ting ?? []).filter(t => t.agare === q.id && t.bar === undefined && t.hos === undefined && t.lass === undefined);
+  const ag = (s.ting ?? []).filter(t => t.agare === q.id && !annansI(t) && t.bar === undefined && t.hos === undefined && t.lass === undefined);
   if (ag.length) { const t = ag.sort((a, b) => grundvarde(b.k) - grundvarde(a.k))[0]; t.agare = d?.id ?? BYN; count(s, 'boter'); log(s, `${q.name} gav ${sakNamn(t.k).toLowerCase()} till ${d?.name ?? 'byn'} i böter.`, 'rel', d ? [q.id, d.id] : [q.id]); return; }
   for (const k of ['grenar', 'ved', 'sten', 'flinta', 'rep']) if (ownsAmount(s, q, k) >= 1) { ownMove(s, k, Math.min(STR.bot, ownsAmount(s, q, k)), q.id, d?.id ?? BYN); count(s, 'boter'); return; }
 }

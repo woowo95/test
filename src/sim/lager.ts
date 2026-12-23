@@ -411,6 +411,7 @@ export function releaseOwner(s: State, id: number) {
   // redskapen och plaggen som blev kvar blir byns, och ingen bär eller håller dem längre (placeTools lägger dem i förrådet)
   for (const t of tingOf(s)) {
     if (t.agare === id) t.agare = BYN;
+    if (t.inne?.ag === id) t.inne.ag = BYN; // det hen hade i en annans kruka (steg 16.3.443)
     if (t.hos === id) t.hos = undefined;
     if (t.lass === id) t.lass = undefined;
     if (t.krok === id) t.krok = undefined;
