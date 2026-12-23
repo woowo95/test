@@ -100,7 +100,7 @@ export const PLAN = balans('byggplan', {
   rikExtra: 2, // den rika bygger så här många rutor större ...
   rikKvartil: 0.75, // den rika familjen jämförs med förmögenheten på den här platsen i byns ordning (0,75 = den övre kvartilen)
   rikGang: 1.5, // ... och är rik när familjen äger så här många gånger den övre kvartilen i byn
-  // att byta funktion och att riva (steg 16.3.82): det huset används till går förlorat, och kostar så här många gånger ett nytt hus
+  // att byta funktion och att riva (steg 16.3.82): det huset används till, eller behovet det fyller, går förlorat och kostar så här många gånger ett nytt hus
   // med lika många golvrutor (det försvinner nu och måste fås igen)
   forlust: 2,
   nyDygn: 2, // det som byggts eller byggts om rivs inte inom så här många dygn (år i spelet)
@@ -1235,27 +1235,41 @@ const bryggaA: AtgardDef = {
 };
 // ---------- att byta funktion och att riva (steg 16.3.82) ----------
 // Ett tomt hus byter funktion eller rivs (Byggplanen i designdokumentet) som åtgärder i registret, vägda med värde och kostnad som
-// de andra. Det som går förlorat är det huset används till nu (husAnvand i byggnader.ts), räknat som ett nytt hus med så många
-// golvrutor gånger PLAN.forlust; är huset byns enda av sitt slag för ett behov i BYGGNADER går hela huset förlorat, för behovet
-// kommer tillbaka när det är borta
-function forlorat(s: State, h: Hus) {
-  const ensam = !!fnOf(h).akut && !housesOf(s).some(q => q !== h && q.klar && fnId(q) === fnId(h));
-  const n = ensam ? husInne(h) : husAnvand(s, h);
-  return n > 0 ? husKostnadAv(n) * PLAN.forlust : 0;
-}
+// de andra.
 // stationerna i huset som inte får stå kvar med funktionen fn (rumPassar i stationer.ts: en bädd bara där man sover, inget annat än
 // förvaringen i ett lager); utan fn (huset rivs) ingen av dem. De bärs eller plockas isär (steg 16.1.160)
-function flyttKostnad(s: State, h: Hus, fn?: Fn) {
+function stationerUt(s: State, h: Hus, fn?: Fn): Station[] {
   const ny: Byggnad | undefined = fn && BYGGNADER[fn];
-  let k = 0;
-  for (const t of stationerOf(s)) {
+  return stationerOf(s).filter(t => {
     const d = stationDef(t.k), r = t.inne && isKlar(t) ? stationRum(s, t) : undefined;
-    if (!d || d.forvar || !r || r.hus !== h.id) continue;
+    if (!d || d.forvar || !r || r.hus !== h.id) return false;
     const kvar = h.rumFn?.[rumNyckel(r)] && !(BYGGNADER as Record<string, Byggnad>)[h.rumFn[rumNyckel(r)]]?.sover; // rummet har en egen funktion som blir kvar (rumFnKvar)
-    if (ny && (kvar || (d.sover ? !!ny.sover : !ny.lager))) continue;
-    k += receptKostnad(d) * PLAN.bytFlytt;
-  }
-  return k;
+    return !(ny && (kvar || (d.sover ? !!ny.sover : !ny.lager)));
+  });
+}
+const flyttKostnad = (s: State, h: Hus, fn?: Fn) => stationerUt(s, h, fn).reduce((k, t) => k + receptKostnad(stationDef(t.k)!) * PLAN.bytFlytt, 0);
+// golvrutorna behovet huset fyller skulle sakna utan huset (steg 16.3.469): husets rad i BYGGNADER (akut) tillfrågas om byn som den
+// blir när huset har funktionen fn, eller är rivet (utan fn), med stationerna som inte får stå kvar borta. Platsen som då saknas
+// räknas gånger hur akut det är. Ett behov som gäller en annan ägare eller ett annat hus fyller inte huset. Frågan ställs om en
+// kopia av byn med egna cacher, så att byn själv inte ändras
+export function behovUtanHus(s: State, h: Hus, fn?: Fn): number {
+  const akut = fnOf(h).akut;
+  if (!akut) return 0;
+  const ut = new Set(stationerUt(s, h, fn)), stationer = stationerOf(s).filter(t => !ut.has(t));
+  const utan: State = fn
+    ? { ...s, stationer, hus: housesOf(s).map(q => q === h ? { ...h, fn, rumFn: rumFnKvar(h) } : q) }
+    : { ...s, stationer, hus: housesOf(s).filter(q => q !== h), byggen: bitsOf(s).filter(q => q.hus !== h.id), lagren: zonesOf(s).filter(z => z.hus !== h.id) };
+  const a = akut(utan);
+  if (a.v <= 0 || a.hus !== undefined || (a.ag === undefined ? h.ag !== undefined : !familjOf(s, h.ag).some(q => q.id === a.ag))) return 0;
+  return rutorFor({ fn: fnId(h), a, sc: 0 }, a.plats) * a.v;
+}
+// det som går förlorat när huset byter funktion till fn, eller rivs (utan fn): det största av golvrutorna huset används till nu
+// (husAnvand i byggnader.ts) och golvrutorna behovet det fyller då skulle sakna, högst husets golv (steg 16.3.469). Så kostar det
+// lika mycket att ta ett hus byn behöver också när det nyss fått sin funktion och står tomt. Räknat som ett nytt hus med så många
+// golvrutor gånger PLAN.forlust
+function forlorat(s: State, h: Hus, fn?: Fn) {
+  const inne = husInne(h), anvand = husAnvand(s, h), n = anvand >= inne ? inne : Math.min(inne, Math.max(anvand, behovUtanHus(s, h, fn)));
+  return n > 0 ? husKostnadAv(n) * PLAN.forlust : 0;
 }
 // husen byggplanen får ändra: byns eller familjens (ag), färdiga och inte under ombyggnad, inte trons
 const andringsbart = (h: Hus, ag?: number) => !!h.klar && !h.ut && h.tro === undefined && h.flyttas === undefined && h.flyttFran === undefined && h.ag === ag;
@@ -1272,7 +1286,7 @@ const bytaFn: AtgardDef = {
       if (!andringsbart(h, b.a.ag) || fnId(h) === b.fn || ny.sover && fnOf(h).sover) continue;
       const plats = platsAv(b, husInne(h));
       if (plats <= 0) continue;
-      ut.push({ at: 'bytaFn', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, rum: [husRumPlan(h, b.fn, sover(b) ? plats : 0)], ritning: [], oppnas: [], kostnad: flyttKostnad(s, h, b.fn) + forlorat(s, h), varde: Math.min(1, plats / Math.max(1, want)), plats });
+      ut.push({ at: 'bytaFn', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, rum: [husRumPlan(h, b.fn, sover(b) ? plats : 0)], ritning: [], oppnas: [], kostnad: flyttKostnad(s, h, b.fn) + forlorat(s, h, b.fn), varde: Math.min(1, plats / Math.max(1, want)), plats });
     }
     return ut;
   },

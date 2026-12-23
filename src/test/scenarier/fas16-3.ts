@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.468).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.468 och 16.3.469).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6925,6 +6925,66 @@ SCENARIER.sarvatten = {
       [`när blodet stannat hämtar hen själv igen (${stannat}, ${stannatMat})`, stannat !== b.id && stannatMat !== b.id],
       [`av två som hålls kvar får den törstigaste vattnet först, fast hen är längre bort (${forst})`, forst === c.id],
       [`den som vårdar ger vatten ur kärlet hen har hos sig (törsten ${med.torst.toFixed(2)}), och det blir tomt men står kvar; utan vatten i kärlet blir det inget (${utan.torst.toFixed(2)})`, med.torst > 0.9 && med.tom && med.kvar && utan.torst < 0.35],
+    ];
+  },
+};
+
+SCENARIER.husbytefn = {
+  text: 'Steg 16.3.469: ett hus byter inte funktion fram och tillbaka. En by med två förrådshus, mer i förrådet än de rymmer, en full verkstad och en slöjdbänk som saknar plats inne: på fyra dygn (fyra år i spelet) byter inget hus funktion mer än en gång, och byn bygger eller bygger ut i stället. En ny verkstad som står tom kostar det behovet av verkstaden är värt att ta till förråd, inte noll. Ett förrådshus byn inte behöver, också byns enda, blir en verkstad i stället för att en ny byggs. Att fråga vad behovet saknar utan huset ändrar inte byn',
+  // sovsalen blir precis full, som i scenariot verkstad: då har slöjdbänken ingen plats i den
+  env: { BALANS: 'hus.sovFast=0' },
+  kor: () => {
+    const VAROR = ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin'];
+    // en by med en full sovsal, antal färdiga förrådshus och en slöjdbänk utan plats inne. Med verk står där också en liten verkstad,
+    // full av en snickarbänk, så att en ny verkstad inte är byns enda
+    const by = (antal: number, verk = false) => {
+      const s = SIM.createState(1, START); utanStartKlader(s); klockan(s); byggare(s);
+      SIM.planBuild(s); const A = byggKlart(s)!;
+      const rum = () => SIM.gridOf(s).rooms.find(r => r.hus === A.id && r.tiles.length)!;
+      for (let i = 0; SIM.sovKvar(s, rum()) >= SIM.HUS.sovPer && i < 20; i++) nyInvanare(s, i % 2 ? 'm' : 'k', 30);
+      while (SIM.homeless(s) > 0 && s.people.length > 2) s.people.pop();
+      for (const r of s.people) r.tek = { ...r.tek, flatarbank: 1, timmervagg: 1, yxa: 1, klyvplats: 1 };
+      const forrad: SIM.Hus[] = [], fritt = (j: number) => !housesOf(s).some(q => j % SIM.W >= q.x - 4 && j % SIM.W < q.x + q.w + 4 && Math.floor(j / SIM.W) >= q.y - 4 && Math.floor(j / SIM.W) < q.y + q.h + 4);
+      const nytt = (fn: SIM.Fn, plats: number) => { const n = housesOf(s).length, h = SIM.planeraHus(s, fn, { v: 1, plats }, fritt); if (h && housesOf(s).length > n) byggKlart(s, h); return h; };
+      if (verk) {
+        nytt('verkstad', 4); const p = SIM.stationSite(s, 'snickarbank')!;
+        SIM.stationerOf(s).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'snickarbank', x: p.x, y: p.y, ...(p.rot ? { rot: p.rot } : {}), kvar: 0, inne: 1 }); SIM.touch(s);
+      }
+      for (let i = 0; i < antal; i++) { const h = nytt('forrad', SIM.HUS.forradPlats); if (h) forrad.push(h); }
+      return { s, forrad };
+    };
+    // byggplanen varje timme, och det som planerats är byggt till nästa timme
+    const lev = (s: SIM.State, timmar: number) => {
+      const fn = new Map(housesOf(s).map(h => [h.id, SIM.fnId(h)])), byten = new Map<number, string[]>();
+      for (let t = 0; t < timmar; t++) {
+        s.now += HOUR; SIM.stepByggnader(s); SIM.stepByggplan(s); SIM.planBuild(s);
+        for (const h of housesOf(s)) { const f = SIM.fnId(h), f0 = fn.get(h.id); if (f0 && f0 !== f) byten.set(h.id, [...(byten.get(h.id) ?? [f0]), f]); fn.set(h.id, f); }
+        while (byggKlart(s)) { /* allt som är påbörjat blir färdigt */ }
+      }
+      return [...byten.values()];
+    };
+    // fulla förrådshus
+    const { s, forrad } = by(2, true);
+    for (const k of VAROR) SIM.put(s, k, 60);
+    SIM.stepByggnader(s);
+    const brist = SIM.BYGGNADER.forrad.akut(s), saknar = SIM.inneUtanPlats(s), ut0 = s.stat?.planerat_ut ?? 0, hus0 = housesOf(s).length, yta0 = housesOf(s).reduce((n, h) => n + SIM.husInne(h), 0);
+    // en nybliven verkstad, som står tom, mot förrådsbehovet: kostnaden att ta den tillbaka
+    const v = SIM.cloneState(s), V = housesOf(v).find(h => h.id === forrad[1]?.id)!;
+    SIM.bytFn(v, V, 'verkstad'); for (const a of SIM.stacksOf(v)) if (SIM.iHusRek(V, a.x, a.y)) a.n = 0; SIM.changed(v);
+    const fore = JSON.stringify(v), kvarBehov = SIM.behovUtanHus(v, V, 'forrad'), rivBehov = SIM.behovUtanHus(v, V), oandrad = JSON.stringify(v) === fore;
+    const tillbaka = SIM.BYGGATGARDER.bytaFn.foresla(v, { fn: 'forrad', a: SIM.BYGGNADER.forrad.akut(v), sc: 0 }, () => true).find(f => f.hus === V)?.kostnad ?? -1;
+    const byten = lev(s, 4 * 24), nyaHus = housesOf(s).length - hus0, utbyggt = (s.stat?.planerat_ut ?? 0) - ut0, yta = housesOf(s).reduce((n, h) => n + SIM.husInne(h), 0) - yta0;
+    // byns enda förrådshus, som den inte behöver
+    const o = by(1), O = o.forrad[0]!; o.s.stackar = []; SIM.changed(o.s);
+    const obehov = SIM.behovUtanHus(o.s, O, 'verkstad'), oSaknar = SIM.inneUtanPlats(o.s), oHus = housesOf(o.s).length;
+    const oByten = lev(o.s, 24);
+    return [
+      [`förrådshusen är fulla (${brist.plats} rutor saknas, akut ${brist.v.toFixed(2)}) och en station saknar plats inne (${saknar ?? 'ingen'})`, forrad.length === 2 && brist.v > 0 && !!saknar],
+      [`verkstaden är tom (${SIM.husAnvand(v, V)} rutor i bruk), men behovet den fyller skulle sakna ${kvarBehov.toFixed(1)} rutor om den blev förrådshus och ${rivBehov.toFixed(1)} om den revs, och det kostar (${tillbaka.toFixed(1)})`, SIM.husAnvand(v, V) === 0 && kvarBehov > 0 && rivBehov > 0 && tillbaka > 0],
+      ['byn är oförändrad av frågan', oandrad],
+      [`inget hus byter funktion mer än en gång på fyra dygn (${byten.map(b => b.join(' → ')).join('; ') || 'inga byten'})`, byten.every(b => b.length <= 2)],
+      [`byn bygger eller bygger ut i stället (${nyaHus} nya hus, ${utbyggt} utbyggnader, ${yta} golvrutor till)`, nyaHus + utbyggt > 0 && yta > 0],
+      [`en by med ett förrådshus den inte behöver (behovet saknar ${obehov.toFixed(1)} rutor utan det) och en station utan plats (${oSaknar ?? 'ingen'}) gör om det till verkstad (${oByten.map(b => b.join(' → ')).join('; ') || 'inga byten'}), inget nytt hus`, obehov === 0 && !!oSaknar && SIM.fnId(O) === 'verkstad' && housesOf(o.s).length === oHus && oByten.length === 1 && oByten[0]!.length === 2],
     ];
   },
 };
