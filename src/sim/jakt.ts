@@ -8,9 +8,9 @@ import { balans } from './balans';
 import { blodas } from './blod';
 import { blocked, freeNear } from './byggnad';
 import { Djur, FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, faglarFlygerBort, faglarOf, djurOf, dragOf, flockArtAv, flockOf, flockUt, gruppFlyr, halsaOf, satDjurHalsa, skrammande } from './djur';
-import { lamnaFallt, styckaFallt } from './styckning';
+import { lamnaFallt, rymsDjuret, styckaFallt } from './styckning';
 import { KartStrid, djurSpel, kartStridBorja, kartStrider, stridRaknas } from './kartstrid';
-import { carryKind, changed, minska, stacksOf } from './lager';
+import { carryKind, changed, isCarrying, minska, stacksOf } from './lager';
 import { EFTER, Efter, STRIDSLAG } from './efterstrid';
 import { alive, byId, count, forstaGang, gjort, log, ova, stat } from './folk';
 import { skada } from './halsa';
@@ -45,11 +45,12 @@ import { kn, learnK, useK } from './kunskap';
 // kan bli biten. Gruppen skräms av varje avgjort försök och är svårare att smyga på en stund. Stenen plockas från marken; den
 // träffar sämre och tappas oftast bort (KAST.stenBorta)
 //
-// UTFALL.jakt i steg.ts kör jaktSteg tills jägaren bär ett byte. Finns inget byte nära går jägaren i vanlig fart till den grupp
+// UTFALL.jakt i steg.ts kör jaktSteg. När bytet är taget väljer jägaren som samlaren (jaktKrok.hem, steg 16.3.432): hem när inget mer
+// ryms eller när det drar hem, och annars jagar hen vidare det som ryms bredvid bytet (rymsDjuret i styckning.ts). Finns inget byte nära går jägaren i vanlig fart till den grupp
 // inom JAKT.letaR rutor som hen helst jagar (bytet, steg 16.3.431), och ser hen ingen hen vill jaga letar hen: letaPlats väljer en ruta JAKT.letaMin–letaMax bort där
 // viltkartan är hög (tk.leta säger vilket). På vägen dit ser hen efter djur och är framme så fort ett är nära nog att smyga på
 // (jaktFramme, FRAMME i steg.ts), så att hen inte går rakt in i flocken. Räknas i statistiken (jaktForsok, jaktSmyg, jaktKast,
-// jaktSedd, jaktFangst, jaktSkadad, jaktBett, jaktLetar, jaktSoker). Balanstalen i blocket JAKT. Scenarierna smyg, jaktkast,
+// jaktSedd, jaktFangst, jaktSkadad, jaktBett, jaktLetar, jaktSoker). Balanstalen i blocket JAKT. Scenarierna smyg, jaktkast, jakthem,
 // kaninjakt, motvind och arbete
 export const JAKT = balans('jakt', {
   smygSek: 120, // ungefär så många sekunder räknar jägaren med att ett försök tar, när hen väger var hen ska leta (letaPlats)
@@ -160,7 +161,8 @@ export function valjAvstand(tror: number, jakt: number, nara: number, rack: numb
   return bast;
 }
 // jägarens väg (fylls i steg.ts): att gå mot uppgiftens mål som alla andra (walk), och om det finns en väg mellan två platser
-export const jaktKrok: { ga: (s: State, p: Person, tk: Task, left: number) => { used: number; framme: boolean }; vag: (s: State, a: P, b: P) => boolean } = { ga: (_s, _p, _tk, left) => ({ used: left, framme: false }), vag: () => true };
+// hem: går jägaren med ett byte hem nu (steg 16.3.432)?
+export const jaktKrok: { ga: (s: State, p: Person, tk: Task, left: number) => { used: number; framme: boolean }; vag: (s: State, a: P, b: P) => boolean; hem: (s: State, p: Person, tk: Task) => boolean } = { ga: (_s, _p, _tk, left) => ({ used: left, framme: false }), vag: () => true, hem: () => false };
 
 // ---------- djuret jägaren väljer ----------
 const djurRad = (art: string) => (DJUR as Record<string, { sak: string; mat: number }>)[art]; // vad det fällda djuret är i förrådet, och hur många
@@ -175,7 +177,9 @@ function villebrad(s: State, p: Person, tk: Task, R: number): Djur[] {
   const folk = skrammande(s).filter(q => q !== p), inom = (ut: number) => (gx: number, gy: number) => Math.hypot(gx - p.x, gy - p.y) < R + ut;
   const dj = [...djurOf(s, s.now, folk, inom(KANIN_UT)), ...faglarOf(s, s.now, folk, inom(FAGEL_UT)).filter(d => avst(d, p) < kaninR)];
   if (harKastvapen(p, tk)) for (const f of Object.values(FLOCKARTER)) dj.push(...flockOf(s, f, s.now, folk, inom(flockUt(f))));
-  return dj.filter(d => avst(d, p) < R && !jagas(s, d.id));
+  const ryms = new Map<string, boolean>(); // bara det hen har plats för bredvid det hen redan bär (steg 16.3.432)
+  const plats = (art: string) => { let r = ryms.get(art); if (r === undefined) { const rad = djurRad(art); ryms.set(art, r = rymsDjuret(s, p, tk, rad.sak, rad.mat)); } return r; };
+  return dj.filter(d => avst(d, p) < R && plats(d.art) && !jagas(s, d.id));
 }
 // jägaren väljer bytet med högst värde (steg 10.2.37): det fällda djurets grundvärde, mindre ju längre bort det är, av dem inom R
 // rutor (och artens jaktR) som det finns en väg till. Det heliga djuret jagas inte, utom i svält (steg 10.3.15). Samma fråga
@@ -450,29 +454,27 @@ function kastSteg(s: State, p: Person, tk: Task, left: number): number {
     return Math.max(tid, 1e-3);
   }
   const kvar = (kast.till - s.now) / SEC;
-  if (kvar > 1e-6 && !jaktBar(tk)) return Math.min(left, kvar); // står stilla och väntar
+  if (kvar > 1e-6 && !jaktKrok.hem(s, p, tk)) return Math.min(left, kvar); // står stilla och väntar, om hen inte går hem med det hen har
   tk.kast = undefined; tk.tx = p.x; tk.ty = p.y;
   return 0;
 }
-// jakten under dtSec sekunder fram till nu: försök efter försök tills jägaren bär ett byte, går vidare för att leta eller inte har
-// något att leta efter. Tiden går i den ordning det händer
+// jakten under dtSec sekunder fram till nu: försök efter försök tills jägaren går hem med bytet, går vidare för att leta eller inte har
+// något att leta efter (den som då bär ett byte går hem). Tiden går i den ordning det händer
 export function jaktSteg(s: State, p: Person, tk: Task, dtSec: number) {
   const slut = s.now;
   let left = dtSec;
   s.now = slut - left * SEC;
   if (tk.smyg && (tk.smyg.koll - s.now) / SEC < -1) tk.smyg = undefined; // jägaren gick ifrån försöket (något annat kom emellan): börja om
-  while (left > 1e-6 && p.task === tk && tk.phase === 'do' && (tk.kast || !jaktBar(tk))) {
+  while (left > 1e-6 && p.task === tk && tk.phase === 'do') {
     s.now = slut - left * SEC;
     if (tk.kast) left -= kastSteg(s, p, tk, left);
     else if (tk.smyg) left -= jaktSmyg(s, p, tk, left);
-    else if (jaktForsok(s, p, tk) < 0) break; // inget djur nära: hen går dit det finns djur eller letar vidare
+    else if (tk.styckTill && tk.styckTill > s.now) left -= Math.min(left, (tk.styckTill - s.now) / SEC); // styckar bytet
+    else if (jaktKrok.hem(s, p, tk)) break;
+    else if (jaktForsok(s, p, tk) < 0) { if (tk.phase === 'do' && isCarrying(tk)) tk.until = s.now; break; } // inget djur nära: hen går dit det finns djur eller letar vidare
   }
   s.now = slut;
 }
-// jägaren bär ett fällt rådjur eller en styckdel av det: då jagar hen inte mer på den turen
-export const jaktFallt = (tk: Task) => !!tk.items?.fagel || Object.values(FLOCKARTER).some(f => !!tk.items?.[f.sak] || !!tk.items?.[f.del]); // ett fällt rådjur, vildsvin eller en fågel: hen går hem med det
-export const jaktBar = (tk: Task) => !!tk.carry || jaktFallt(tk);
-
 // ---------- vildsvinet som vänder sig mot jägaren (steg 10.10.4) ----------
 // Vildsvinet flyr oftast, men det som märkt jägaren eller blivit skadat vänder sig ibland mot hen (anfall på artens rad i
 // FLOCKARTER, Byte.skygg). Då är det ingen jakt längre utan en strid som alla andra, mellan jägaren och djuret där de står, med

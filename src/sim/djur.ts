@@ -152,7 +152,7 @@ export function djurSteg(s: State, dtSec?: number) {
   for (const g of grupperOf(s)) {
     if (g.n <= 0 || (s.djurFlykt ?? []).some(f => f.g === g.id && s.now - f.t < KANINER.folkSek * SEC)) continue;
     let near: { x: number; y: number } | undefined, nd: number = KANINER.folkR;
-    for (const p of ppl) { if (p.task?.act === 'jakt' && !p.task.carry) continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < nd) { nd = d; near = p; } } // jägaren smyger (jakt.ts)
+    for (const p of ppl) { if (p.task?.act === 'jakt' && p.task.phase !== 'back') continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < nd) { nd = d; near = p; } } // jägaren smyger tills hen går hem (jakt.ts)
     if (!near) continue;
     const ux = nd > 1e-6 ? (g.x - near.x) / nd : 1, uy = nd > 1e-6 ? (g.y - near.y) / nd : 0;
     gruppFlyr(s, g.id, s.now, ux * KANINER.folkFly, uy * KANINER.folkFly, KANINER.folkSek);

@@ -214,6 +214,9 @@ export function bitarPerPortion(s: State, sak: string, ai: number): Record<strin
   for (const k in b) ut[k] = b[k] / F;
   return ut;
 }
+// så många av saken sak ett helt djur är: en hare är två fällt vilt. Det som inte är ett djur tas ett i taget
+const HELT_DJUR = new Map(DJURARTER.filter(d => d.art).map(d => [d.sak, d.mat]));
+export const heltDjur = (sak: string) => HELT_DJUR.get(sak) ?? 1;
 export const KANIN = DJUR.kanin.mat; // så mycket mat en kanin är, uppäten som den är: två fällt vilt (saker.ts)
 export const SLAKT = DJUR.kanin.slakt; // det en kanin ger slaktad
 const knives = (s: State) => nTools(s, 'kniv');

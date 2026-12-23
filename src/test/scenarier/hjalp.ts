@@ -186,7 +186,7 @@ export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void, vind
 export const jaktKlart = (s: State, p: Person, tk: Task) => {
   for (let i = 0; i < 2000 && p.task === tk && tk.kast; i++) {
     const k = tk.kast;
-    if (!k.hamta.length && (k.till <= s.now || SIM.jaktBar(tk))) { tk.kast = undefined; break; } // klart: nästa försök börjar inte
+    if (!k.hamta.length && (k.till <= s.now || SIM.isCarrying(tk))) { tk.kast = undefined; break; } // klart: nästa försök börjar inte
     const dt = k.hamta.length ? Math.min(0.5, k.plock ?? 0.5) : Math.min(5, (k.till - s.now) / SIM.SEC);
     s.now += dt * SIM.SEC; SIM.jaktSteg(s, p, tk, dt);
   }
