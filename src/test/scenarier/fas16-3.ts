@@ -9288,7 +9288,7 @@ SCENARIER.krukihand = {
       const b = by(), k2 = SIM.addTool(b.s, M, b.q) as SIM.Ting; if (byns) k2.agare = SIM.BYN;
       SIM.take(b.s, b.p, M); SIM.placeTools(b.s); vilar(b.s, b.p);
       const lika = b.k.hos === b.p.id && k2.x !== undefined, val = [SIM.ledigFor(b.s, 'saft', b.q), SIM.ledigKruka(b.s, 0, b.q), SIM.karSomBlirLedig(b.s, M, undefined, 0, b.q), SIM.ledigtTing(b.s, b.q, M)].map(t => t === k2);
-      const r = SIM.cloneState(b.s), rq = living(r).find(x => x.id === b.q.id)!, mat = SIM.tingOf(r); rq.x = r.fire.at ? r.fire.at.x + 1.5 : rq.x; tandEld(r); setMat(r, { kott: 20, kal: 20, rova: 20 }); SIM.kokaKlar(r, rq);
+      const r = SIM.cloneState(b.s), rq = living(r).find(x => x.id === b.q.id)!, mat = SIM.tingOf(r); tandEld(r); setMat(r, {}); SIM.setAmount(r, 'fisk', 4); SIM.setAmount(r, 'rotter', 4); medVatten(r); SIM.kokaKlar(r, rq);
       const kokt = mat.find(t => t.kok)?.id === k2.id && mat.find(t => t.id === b.k.id)?.hos === b.p.id;
       SIM.setAmount(b.s, 'bar', 40); const n = krossa(b.s, b.q);
       return { namn, lika, val, kokt, n, saft: k2.inne?.v === 'saft', kvar: b.k.hos === b.p.id && !b.k.inne };
@@ -9298,7 +9298,7 @@ SCENARIER.krukihand = {
     const h = by(6); medHus(h.s); h.p.task = h.q.task = undefined; SIM.take(h.s, h.p, M); mar(h.s);
     const iHanden = h.k.hos === h.p.id && h.k.x === undefined && !!SIM.sovrum(h.s, h.p), rad = SIM.forbattraKandidater(h.s, h.p).find(x => x.id === 'krukaHem'), hv = rad?.gor() as { act?: string; spot?: { x: number; y: number }; ref?: number; dur?: number } | undefined;
     const vidHen = !!hv?.spot && Math.hypot(hv.spot.x - h.p.x, hv.spot.y - h.p.y) < 0.1;
-    if (hv?.spot) h.p.task = { act: 'krukaHem', phase: 'go', tx: hv.spot.x, ty: hv.spot.y, until: h.s.now + HOUR, arbTid: SIM.KRUKA.upp * MIN, carry: 0, ref: hv.ref, why: '' } as SIM.Task;
+    if (hv?.spot) h.p.task = { act: 'krukaHem', phase: 'go', tx: hv.spot.x, ty: hv.spot.y, until: h.s.now + (hv.dur ?? 0), carry: 0, ref: hv.ref, why: '' } as SIM.Task;
     for (let i = 0; i < 1800 && (h.p.task as SIM.Task | undefined)?.act === 'krukaHem'; i++) { mar(h.s); vilar(h.s, h.q); SIM.step(h.s, SIM.KLOCKA.slag); }
     const hemma = SIM.krukaHemma(h.s, h.p) === h.k;
     return [
