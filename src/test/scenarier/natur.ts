@@ -58,7 +58,7 @@ SCENARIER.djur = {
     for (let i = 0; i < 6 * 3600 * 2 && !hem; i++) {
       if (j.task?.act !== 'jakt') j.task = { act: 'jakt', phase: 'go', tx: bx, ty: by, until: q.now + 3 * HOUR, carry: 0, why: 'prov', dark: false };
       step(q, 0.5);
-      if (j.task?.act === 'jakt' && j.task.phase === 'back') { if (Math.abs(j.task.carry - KANIN) < 1e-9 && !j.task.items) hem++; else if (j.task.carry > 0) annat++; }
+      if (j.task?.act === 'jakt' && j.task.phase === 'back') { if (j.task.carry > 0 && j.task.carry % KANIN < 1e-9 && !j.task.items) hem++; else if (j.task.carry > 0) annat++; }
     }
     }
     // utan kniv ingen slakt; med kniv blir en kanin kött, ben, skinn och senor (vid slaktbänken)
@@ -89,7 +89,7 @@ SCENARIER.djur = {
       [`kaninerna skuttar omkring (${flyttat} av ${dj.length} flyttade sig på en minut)`, flyttat > dj.length * 0.3],
       [`en kanin hoppar undan den som kommer nära (${avst.toFixed(1)} rutor bort)`, avst > 2],
       [`jakt utan redskap fångar hela kaniner (${kaniner} på ett dygn)`, kaniner >= 1 && hela],
-      [`kaninen bärs hem hel, en i taget (${hem} gång, ${annat} med annat)`, hem >= 1 && annat === 0],
+      [`kaninerna bärs hem hela, så många som ryms (steg 16.3.432; ${hem} gång, ${annat} med annat)`, hem >= 1 && annat === 0],
       ['utan kniv slaktas inget; kniven görs av en flinta och en gren och en flinta sparas till elden', utan && kniv && kan],
       [`en slaktad kanin ger mer kött än den uppätna, ${SLAKT.ben} ben och ett skinn`, slakt && SLAKT.kott > KANIN],
       [`det ett djur ger har ett recept av djuret i saker.ts, som ungefär stämmer med DJUR (${recept})`, receptOk],

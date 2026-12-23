@@ -166,7 +166,8 @@ SCENARIER.aktivitet = {
         const r = t?.phase === 'do' && !ACTS[t.act].runda ? ACTS[t.act].vandra?.r : undefined; // hur långt från platsen man rör sig (handlingar.ts); rundan (steg 4.5.6.1) går från ruta till ruta
         // matchen och striden har ingen fast plats: knuffen trycker tillbaka och matchen vandrar med spelarna (steg 15.1.68)
         const iMatch = t?.act === 'sport' || t?.act === 'strid';
-        if (t && r && !iMatch && Math.hypot(p.x - t.tx, p.y - t.ty) > r + 0.6) utanfor++;
+        // jägaren som smyger är på väg mot djuret, en vanlig gång på kartan (steg 16.3.400), och jagar flera på samma pass (steg 16.3.432)
+        if (t && r && !iMatch && !t.smyg && Math.hypot(p.x - t.tx, p.y - t.ty) > r + 0.6) utanfor++;
         if (t?.phase === 'do' && isWork(t.act)) arbete += BEAT / 3600;
       }
     }
