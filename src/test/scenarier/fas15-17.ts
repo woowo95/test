@@ -275,7 +275,7 @@ SCENARIER.jaktsamling = {
       const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.ageOf(q, s.now) < 50);
       for (const q of vuxna) { SIM.addTool(s, 'flintspjut', q).hos = q.id; SIM.addTool(s, 'kniv', q).hos = q.id; q.pot.mod = 18; q.pot.styrka = 16; }
       s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: vuxna[0]!.id };
-      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { s.bjornJakt!.timme = undefined; SIM.bjornSteg(s); }
+      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { SIM.bjornjaktTimme(s, 3600); }
       const kallar = s.bjornJakt?.kallare;
       if (kallar === undefined) continue;
       const r = forsta(s, 'bjorn', kallar, 5, () => (s.stat?.bjornjaktGick ?? 0) > 0);

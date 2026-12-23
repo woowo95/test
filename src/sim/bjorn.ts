@@ -129,8 +129,15 @@ export function bjornSteg(s: State, dt = 0) {
       log(s, `${p.name} kom nära en björn${ungar.length ? ' med ungar' : ''} och drog sig försiktigt undan.`, 'world', [p.id]);
     }
   }
-  const j = s.bjornJakt;
-  if (j && Math.floor(s.now / HOUR) !== j.timme) { j.timme = Math.floor(s.now / HOUR); jaktBeslut(s, b.x, b.y); }
+  // byns beslut om jakten tas en gång i timmen, med tiden sedan sist (steg 16.3.384): en timme när det togs förra timmen, annars (första
+  // gången, eller när björnen varit borta) bara slaget, som i TAKTER
+  const j = s.bjornJakt, tim = Math.floor(s.now / HOUR);
+  if (j && tim !== j.timme) { const dtJakt = j.timme === tim - 1 ? 3600 : dt; j.timme = tim; bjornjaktTimme(s, dtJakt); }
+}
+// byns beslut om björnjakten, när byn vet var björnen går. dt: sekunderna sedan sist
+export function bjornjaktTimme(s: State, dt: number) {
+  const b = denVuxna(s);
+  if (b && s.bjornJakt) jaktBeslut(s, b.x, b.y, dt);
 }
 
 // björnen tar grisar (steg 9.8.12 och 15.1.166): en gris som går lös nära björnen, utan någon vaken eller en vakthund bredvid,
@@ -152,7 +159,7 @@ const jaktPlats = jaktPlatsVid;
 
 // när byn vet var björnen går kallar den som såg den till björnjakt om hen vågar, annars ledaren eller den modigaste som
 // vågar. Jakten blir bara av när gruppen är stark nog mot björnen
-function jaktBeslut(s: State, bx: number, by: number) {
+function jaktBeslut(s: State, bx: number, by: number, dt: number) {
   const j = s.bjornJakt!;
   if (j.jagare || j.ar !== yearNo(s, s.now) || !isLight(s.now) || s.now - j.sedd > BJORNJAKT.vet * HOUR) return;
   const folk = living(s);
@@ -167,7 +174,7 @@ function jaktBeslut(s: State, bx: number, by: number) {
   const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / BJORNJAKT.matNog, 0, 1);
   const vill = jaktFoljer(s, kan, kallar, BJORNJAKT, 0, nod, 0, 'bjorn'); // ingen sed och inget gehör för den som kallar
   const kraft = kraftAv(vill);
-  if (kraft / BJORNJAKT.kraftBjorn * (1 + BJORNJAKT.nod * nod) < BJORNJAKT.kvot || rnd(s, 'bjorn') >= BJORNJAKT.chans) return;
+  if (kraft / BJORNJAKT.kraftBjorn * (1 + BJORNJAKT.nod * nod) < BJORNJAKT.kvot || !chansPer(s, BJORNJAKT.chans, 3600, dt, 'bjorn')) return;
   const sp = jaktPlats(s, bx, by);
   if (!sp) return;
   j.jagare = vill.map(q => q.id); j.kallare = kallar.id; j.kallTill = s.now + BJORNJAKT.kallMin * MIN; j.jaktTill = s.now + BJORNJAKT.tim * HOUR; j.samlas = undefined;
