@@ -8886,7 +8886,7 @@ SCENARIER.stridenstrid = {
       return svar;
     };
     // lägen där den som stod bakom förr började en egen strid när vännerna fallit, eller gick fram som kämpe och drog sig undan (steg 16.3.481)
-    const bakom = [[35, 3], [36, 3], [38, 2], [59, 3], [64, 3]].map(([seed, n]) => prov(seed, n));
+    const bakom = [[35, 3], [36, 3], [38, 2], [61, 2], [87, 2], [64, 3]].map(([seed, n]) => prov(seed, n));
     const en = ensam(24), ensamma = [en, ...[1, 2, 3, 4, 5, 6, 7, 8].map(ensam)].filter(x => x.finns), drog = ensamma.filter(x => x.drog);
     return [
       [`i läget där det blev 140 strider blir det en (${ett.strider} strider, ${ett.omstarter} omstarter)`, ett.strider === 1 && ett.omstarter === 0],
@@ -11663,7 +11663,8 @@ SCENARIER.ifarten = {
       if (folk.length < stallen.length) throw new Error('för få vuxna för provet');
       for (const q of lagda) if (slag === 'yxa') Object.assign(SIM.newTing(s, 'yxa', 1, SIM.BYN), q); else s.stackar!.push({ ...q, k: slag, n: 5, c: 1 } as NonNullable<SIM.State['stackar']>[number]);
       SIM.changed(s);
-      const finns = () => slag === 'yxa' ? SIM.tingOf(s).filter(t => t.k === 'yxa' && t.bar === undefined && t.hos === undefined).length : (s.stackar ?? []).filter(a => a.k === slag).reduce((a, q) => a + q.n, 0);
+      // yxan är borta ur byn när rövaren tagit den; den som en bybo tagit upp till sitt arbete finns kvar
+      const finns = () => slag === 'yxa' ? SIM.tingOf(s).filter(t => t.k === 'yxa').length : (s.stackar ?? []).filter(a => a.k === slag).reduce((a, q) => a + q.n, 0);
       const fore = finns(), act = { ingen: 'sova', sover: 'sova', gomd: 'gomma', kampe: SIM.ROLLACT.kampe, strid: 'strid', 'langt bort': SIM.ROLLACT.kampe }[vem];
       const st = vem === 'strid' ? SIM.kartStridBorja(s, 'skada', [folk.slice(0, stallen.length), []], 'prov', { typ: 'rovare', egen: true, flock: -1 }) : undefined;
       let mest = 0, flydde = false, tb = s.now; /* vägen läses fyra gånger i sekunden, också mellan slagen */ const spar: { x: number; y: number }[] = [];

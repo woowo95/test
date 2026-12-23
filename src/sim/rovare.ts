@@ -1490,7 +1490,6 @@ EFTER.rovare = (s, e, vinnare, strid) => {
     // striden är slut, så läget är ett annat: alla som var med väljer sin roll på nytt med samma vägning som före första slaget (larmVilja,
     // steg 16.3.429). Att den som fallit, flytt eller gett upp vill mindre skrivs i kartstrid.ts, för alla hot (lamnadeHotet, steg 16.3.372)
     p.larmRoll = undefined;
-    if (drog) p.gavSig = s.now;
     efterKampen(s, p, st, k, svara, vinnare === 0 ? 'drevBortRovare' : 'slogsRovare', vinnare === 0);
   }
   const sokt = f?.mal !== undefined ? st.kampar.find(k => k.pid === f.mal) : undefined; if (sokt) { f!.motte = true; if (sokt.lage === 'borta') f!.undan = true; } // (steg 16.3.376)
