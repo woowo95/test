@@ -2167,7 +2167,7 @@ SCENARIER.bok = {
     const medBok = SIM.cloneState(s), utanBok = SIM.cloneState(s);
     utanBok.ting = tingOf(utanBok).filter(t => t.k !== 'bok');
     const dodMed = doden(medBok, p.id), dodUtan = doden(utanBok, p.id);
-    const arvtagare = SIM.byId(medBok, q.id)!; arvtagare.tek = { ...(arvtagare.tek ?? {}), garvning: 1 }; runstenTimme(medBok); // nästa som lärt sig den ur boken dör också
+    const arvtagare = SIM.byId(medBok, q.id)!; arvtagare.tek = { garvning: 1 }; runstenTimme(medBok); // hen kan bara garvningen, så att inget utanför boken går förlorat med hen; nästa som lärt sig den ur boken dör också
     const dodIgen = doden(medBok, q.id);
     const dodRad = (d: typeof dodMed) => `${d.kvar ? 'står kvar i boken' : 'inget om boken'}, ${d.dog ? 'dog' : 'dog inte'}, ${d.forlorade} förlorade`;
     p.died = s.now; runstenTimme(s);
