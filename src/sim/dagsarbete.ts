@@ -51,7 +51,9 @@ export const DAGS = balans('dagsarbete', {
 // mal: det anställningen gäller (den skadade, eleven). till: den som får lönen när det inte är den anställda själv
 export interface Anst { av: number; arb: string; p: number; lon: number; verk: number; mal?: number; del?: string; t: number }
 // ett bud: av vill ha antal personer, en timmes vanligt verk är värt tim, och det finns högst timMax timmar att göra. tak: det av kan betala
-export interface LonBud { av: number; antal: number; tim: number; tak: number; timMax?: number; mal?: number; kan?(p: Person): boolean }
+// fler: de andra arbetena samma anställda gör i samma anställning, för den som kan dem (företagets varor, foretag.ts, steg 16.3.240)
+export interface LonArbete { tim: number; timMax?: number }
+export interface LonBud extends LonArbete { av: number; antal: number; tak: number; mal?: number; kan?(p: Person): boolean; fler?(p: Person): LonArbete[] }
 export interface Dagsverk {
   namn: string; sym: string;
   del?: string; // byns budgetdel
@@ -139,7 +141,17 @@ export function egetVarde(s: State, p: Person) {
 // det årets lön per timme är värd för p i valet: den del av lönen hen brukar få, och mer för den som är skyldig skatt, eftersom
 // silvret är mer värt för hen (samma faktor som i bytena, BRUK_SILVER i behov.ts, steg 16.3.237). Utan anställning är den 0
 export const lonVarde = (s: State, p: Person) => p.anst ? p.anst.w * (p.lonFick ?? 1) * skuldFaktor(s, p) : 0;
-interface Par { b: LonBud; arb: string; p: Person; varde: number; krav: number }
+interface Par { b: LonBud; arb: string; p: Person; h: number; varde: number; krav: number }
+// det p hinner av budets arbeten på h timmar, och vad det är värt för den som betalar: det som är mest värt per timme görs först,
+// och bara det som är värt mer än timmen kostar (steg 16.3.240)
+export function budVarde(b: LonBud, p: Person, h: number, kostar: number): { h: number; varde: number } {
+  let kvar = h, varde = 0;
+  for (const a of [b, ...b.fler?.(p) ?? []].sort((x, y) => y.tim - x.tim)) {
+    const n = a.tim > kostar ? Math.min(kvar, a.timMax ?? Infinity) : 0;
+    kvar -= n; varde += a.tim * n;
+  }
+  return { h: h - kvar, varde };
+}
 // byns och alla andras bud möter arbetarna: den anställning som ger mest över det arbetaren begär görs upp först. Den som är
 // skyldig skatt begär mindre silver för samma timme, eftersom varje silver är mer värt för hen (steg 16.3.237)
 export function anstallDygn(s: State) {
@@ -150,14 +162,13 @@ export function anstallDygn(s: State) {
     if (b.tak < 1) continue;
     for (const p of folk) {
       if (p.id === b.av || b.kan && !b.kan(p)) continue;
-      const h = Math.min(vantatVerk(p, arb), b.timMax ?? Infinity);
-      const varde = b.tim * h, krav = DAGSVERK[arb].ostort ? 0 : eget.get(p)! * h;
-      if (Math.floor(varde + 1e-9) >= 1 && varde > krav) par.push({ b, arb, p, varde, krav });
+      const kostar = DAGSVERK[arb].ostort ? 0 : eget.get(p)!, { h, varde } = budVarde(b, p, vantatVerk(p, arb), kostar), krav = kostar * h;
+      if (Math.floor(varde + 1e-9) >= 1 && varde > krav) par.push({ b, arb, p, h, varde, krav });
     }
   }
   par.sort((x, y) => (y.varde - y.krav) - (x.varde - x.krav) || x.p.id - y.p.id || x.b.av - y.b.av);
   const plats = new Map<LonBud, number>(), kvar = new Map<string, number>(), upptagen = new Set<Person>();
-  for (const { b, arb, p, varde, krav } of par) {
+  for (const { b, arb, p, h, varde, krav } of par) {
     if (upptagen.has(p) || (plats.get(b) ?? 0) >= b.antal) continue;
     const kassa = b.av === BYN ? 'del:' + DAGSVERK[arb].del : 'ag:' + b.av, tak = kvar.get(kassa) ?? b.tak;
     // det bästa andra budet hen har är också något hen kan få på annat håll
@@ -165,7 +176,7 @@ export function anstallDygn(s: State) {
     const lon = Math.min(tak, Math.floor(varde + 1e-9), Math.max(1, Math.round(Math.max(annat, (krav + varde) / 2))));
     if (lon < 1 || lon < krav - 1e-9) continue;
     s.anst.push({ av: b.av, arb, p: p.id, lon, verk: 0, mal: b.mal, del: b.av === BYN ? DAGSVERK[arb].del : undefined, t: s.now });
-    p.anst = { av: b.av, arb, mal: b.mal, w: lon / Math.max(1, Math.min(vantatVerk(p, arb), b.timMax ?? Infinity)) / ARBETE };
+    p.anst = { av: b.av, arb, mal: b.mal, w: lon / Math.max(1, h) / ARBETE };
     upptagen.add(p); plats.set(b, (plats.get(b) ?? 0) + 1); kvar.set(kassa, tak - lon);
     count(s, 'anstalld_' + arb);
     if (forstaGang(s, 'anstalld')) { const l = ledareOf(s), av = b.av > 0 ? byId(s, b.av)?.name : b.av === BYN ? l?.name ?? 'Byn' : 'Kyrkan'; log(s, `${av} anställde ${p.name} till ${DAGSVERK[arb].namn.toLowerCase()} i ett år, mot ${heltOrd(lon, true)} silver.`, 'world', [p.id]); }

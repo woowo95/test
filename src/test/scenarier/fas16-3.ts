@@ -7089,3 +7089,73 @@ SCENARIER.anstalldarbete = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.240: ägaren anställer för alla arbeten i företaget, också för varorna hen inte hinner göra
+SCENARIER.anstallvaror = {
+  text: 'Steg 16.3.240: en affär vars varor säljer slut och vars ägare inte hinner göra fler anställer någon som kan göra dem, utan att någon kund gått ur kön, och den anställda gör varor åt ägaren. En affär med fullt förråd anställer ingen. Timmen är värd varans pris delat med tiden att göra den. Serveringen anställer på samma sätt för maten som fattas och tavernan för drycken',
+  kor: () => {
+    const klar = (s: SIM.State) => { klockan(s, 9); for (const x of s.people) { x.anst = undefined; x.verk = undefined; } s.anst = []; };
+    // en affär som sålt korgar; har = så många korgar ägaren har kvar i förrådet, kan = någon utom ägaren kan göra dem
+    const affar = (har: number | 'alla', kan = true) => {
+      const { s, p, f, vux } = foretagBy(['affar']);
+      klar(s); setFood(s, 5000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500);
+      if (!SIM.stationerOf(s).some(t => t.k === 'slojdbank' && SIM.isKlar(t))) medBank(s, 'slojdbank');
+      for (const x of living(s)) { x.tek = { ...x.tek }; if (kan || x === p) x.tek.korg = 1; else delete x.tek.korg; }
+      s.ting = s.ting!.filter(t => t.k !== 'korg' || t.agare !== p.id);
+      f.saltVara = { korg: 12 }; f.lamnat = undefined; f.ko = [];
+      SIM.laggIn(s, 'hogras', 60, p.id);
+      const mal = SIM.foretagMal(s, p.id, 'korg');
+      for (let i = 0; i < (har === 'alla' ? mal : har); i++) SIM.newTing(s, 'korg', 1, p.id);
+      return { s, p, f, vux, mal };
+    };
+    const anstall = (b: { s: SIM.State; f: SIM.Foretag }) => { SIM.anstallDygn(b.s); return b.s.anst!.filter(a => a.arb === 'foretag' && a.mal === b.f.id); };
+    const B = affar(0), bud = SIM.DAGSVERK.foretag!.bud(B.s)[0], anst = anstall(B), a = anst[0], q = a && SIM.byId(B.s, a.p);
+    // timmen: priset på korgarna som fattas, delat med tiden att göra dem
+    const arb = q && bud?.fler?.(q)[0], pris = SIM.prisAv(B.s, B.f, 'affar', 'korg', SIM.saljPart(B.s, B.f)!, B.mal), tid = SIM.varuVerk(B.s, B.p, ['korg'], ['projekt'])[0]?.verk ?? 0;
+    // den anställda gör korgar åt ägaren, och timmarna räknas
+    let gjorda = 0;
+    if (q) utanHandelser(() => { q.omt = 0; for (let i = 0; i < 24 && !gjorda; i++) { for (const x of living(B.s)) x.hunger = x.rest = x.social = x.torst = x.toa = x.warm = 1; kor(B.s, 0.5, () => { if (q.task?.act === 'korg' && q.task.at === B.p.id && a.verk > 0) gjorda = Math.max(gjorda, B.s.ting!.filter(t => t.k === 'korg' && t.agare === B.p.id).length); }); } });
+    const full = affar('alla'), budFull = SIM.DAGSVERK.foretag!.bud(full.s).length, anstFull = anstall(full).length;
+    const okand = affar(0, false), anstOkand = anstall(okand).length;
+    // ju fler som finns kvar, desto färre timmar är det att göra
+    const halv = affar(Math.floor(B.mal / 2)), timmar = (b: typeof B) => SIM.DAGSVERK.foretag!.bud(b.s)[0]?.fler?.(b.vux[1]!)[0]?.timMax ?? 0, tHel = timmar(affar(0)), tHalv = timmar(halv);
+    // serveringen: maten som fattas mot målet, vilken rätt det än är
+    const servering = (portioner: number) => {
+      const b = foretagBy(['servering'], 60), { s, p, f } = b;
+      klar(s); setMat(s, {}); for (const [k, n] of Object.entries({ kott: 60, rotter: 60, rolleka: 10 })) { SIM.setAmount(s, k, 0); SIM.laggIn(s, k, n, p.id); }
+      SIM.setAmount(s, 'ved', 300); medVatten(s, 10); tandEld(s, 20); for (let i = 0; i < 3; i++) SIM.newTing(s, 'lerkruka_mellan', 1, SIM.BYN);
+      for (const x of living(s)) x.tek = { ...x.tek, kruka: 1 };
+      const ratter = SIM.RATT_SAKER.filter(k => SIM.VERKSAMHETER.servering!.slag!(k)), salt = ratter[0]!, annan = ratter[1]!;
+      f.saltVara = { [salt]: 10 }; f.lamnat = undefined;
+      if (portioner) SIM.laggIn(s, annan, portioner, p.id);
+      return anstall(b).length;
+    };
+    const matSlut = servering(0), matNog = servering(40);
+    // tavernans dryck: ölet i ägarens kärl räknas av
+    const dryck = (full2: boolean) => {
+      const b = foretagBy(['dryck'], 60), { s, p, f } = b;
+      klar(s); setFood(s, 5000); for (const x of living(s)) x.tek = { ...x.tek, ol: 1 };
+      for (const [k, n] of Object.entries(SIM.BRYGD.ol.av)) SIM.setAmount(s, k, Math.max(100, n)); medVatten(s, 10); medVatten(s, 10);
+      f.saltVara = { ol: 8 }; f.lamnat = undefined;
+      for (const t of s.ting!) if (t.inne?.v === 'ol') t.inne = undefined;
+      if (full2) for (let i = 0; i < 8; i++) SIM.newTing(s, 'lerkruka', 1, p.id).inne = { v: 'ol', n: 4, t: s.now };
+      return SIM.varorSomFattas(s, f).reduce((n, x) => n + x.n, 0);
+    };
+    const olSlut = dryck(false), olNog = dryck(true);
+    // en och samma anställda gör det som är mest värt först, och inget som är värt mindre än timmen kostar
+    const flera = SIM.budVarde({ av: 1, antal: 1, tak: 100, tim: 25, timMax: 1, fler: () => [{ tim: 5, timMax: 2 }, { tim: 0.2, timMax: 9 }] }, B.p, 4, 0.5);
+    const n1 = (n: number) => n.toFixed(2);
+    return [
+      [`korgarna har sålt slut (mål ${B.mal}) och ingen kund har gått ur kön: ägaren anställer en (${q?.name ?? 'ingen'}, ${a?.lon ?? 0} silver)`, B.mal > 0 && anst.length === 1 && a!.av === B.p.id && a!.lon >= 1],
+      [`timmen är värd priset (${pris} för ${B.mal}) delat med tiden att göra dem (${n1(tid * B.mal)} timmar): ${n1(arb?.tim ?? 0)}`, !!arb && tid > 0 && Math.abs(arb.tim * tid * B.mal - pris) < 1e-6 && Math.abs(arb.timMax! - tid * B.mal) < 1e-6],
+      [`lönen är högst det arbetet är värt (${a?.lon} av ${pris})`, !!a && a.lon <= pris],
+      [`den anställda gör korgar åt ägaren (${gjorda} klara, ${n1(a?.verk ?? 0)} timmar)`, gjorda > 0],
+      [`med fullt förråd görs inget bud (${budFull}) och ingen anställs (${anstFull})`, budFull === 0 && anstFull === 0],
+      [`den som inte kan göra varan anställs inte för den (${anstOkand})`, anstOkand === 0],
+      [`finns hälften kvar är det färre timmar att göra (${n1(tHalv)} mot ${n1(tHel)})`, tHalv > 0 && tHalv < tHel],
+      [`serveringen anställer när maten sålt slut (${matSlut}), men inte när ägaren har nog av en annan rätt (${matNog})`, matSlut === 1 && matNog === 0],
+      [`ölet fattas när det sålt slut (${olSlut}), men inte när det finns i ägarens kärl (${olNog})`, olSlut > 0 && olNog === 0],
+      [`det mest värda arbetet görs först, och inte det som är värt mindre än timmen kostar (${flera.h} timmar, värda ${flera.varde})`, flera.h === 3 && flera.varde === 35],
+    ] as [string, boolean][];
+  },
+};

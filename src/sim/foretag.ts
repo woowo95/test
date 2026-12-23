@@ -25,13 +25,13 @@ import { rusLust } from './rus';
 import { FOOD, maltidsNiva } from './saker';
 import { MALTIDSNIVA } from './ratter';
 import { ar_vatska, DRYCKER, dryckAv, karlAv, vatskaAv } from './vatskor';
-import { DAGSVERK, egetVarde, formaga } from './dagsarbete';
+import { DAGSVERK, egetVarde, formaga, type LonArbete } from './dagsarbete';
 import { rumTaggar } from './rum';
 import { foretagBord, iRummet, isKlar, stationerOf, stationRum, storlek } from './stationer';
 import { satPlats } from './stationfalt';
 import { RECEPT } from './recept';
-import { foretagMal, saljKrok } from './forradsmal';
-import { fardighetFor, gorKostnad, kanSkaffaVaror, varuOrd } from './foretagsvaror';
+import { foretagMal, foretagSaknar, saljKrok } from './forradsmal';
+import { fardighetFor, gorKostnad, kanSkaffaVaror, varuOrd, varuVerk } from './foretagsvaror';
 
 export const FORETAG = balans('foretag', {
   humor: 20, // en hel punkt bättre humör under en tanke är värd så många silver för kunden
@@ -339,13 +339,41 @@ export function oppna(s: State, f: Foretag): string[] {
 // det en kund ger utöver varan, efter det som sålts
 export const saltAv = (f: Foretag) => Object.values(f.salt ?? {}).reduce((a, b) => a + b, 0);
 export const kundVinst = (f: Foretag) => Math.max(0, saltAv(f) >= 0.5 ? (f.vinst ?? 0) / saltAv(f) : 1);
-// kunderna som gått utan att bli betjänade är det ägarens timmar inte räckte till: en timme till vid disken är värd det de hade gett.
+// så mycket företaget får i silver för n av varan k i verksamheten v (prisAv i kassa.ts, satt i steg.ts)
+export const varuprisKrok = { f: (_s: State, _f: Foretag, _v: string, _k: string, _n: number): number => 0 };
+// varorna som fattas i ägarens förrådsmål när lönerna görs upp (steg 16.3.240): det ägarens timmar inte räckte till att göra. Det som
+// serveras fyller målet tillsammans, vilken rätt eller dryck det än är, och varubordets varor fattas var för sig. ks = det som fyller
+// bristen, och n = så många. En vara som ägaren säljer i flera företag räknas i det första
+interface Varubrist { v: string; ks: readonly string[]; n: number }
+export function varorSomFattas(s: State, f: Foretag): Varubrist[] {
+  const verk = f.verk.filter(v => !VERKSAMHETER[v]?.egen), serverar = verk.filter(v => VERKSAMHETER[v]?.slag), forst = (k: string) => foretagOf(s).find(q => q.ag === f.ag && q.saltVara?.[k]) === f;
+  const salda = Object.keys(f.saltVara ?? {}).filter(k => forst(k) && foretagMal(s, f.ag, k) > 0), kvar = new Set(salda), ut: Varubrist[] = [];
+  for (const v of serverar) {
+    const V = VERKSAMHETER[v], ks = salda.filter(V.slag!);
+    for (const k of ks) kvar.delete(k);
+    if (ks.length) ut.push({ v, ks: (V.vatska ? DRYCKER : FOOD).filter(V.slag!), n: ks.reduce((n, k) => n + foretagMal(s, f.ag, k), 0) - saljKrok.servera(s, f.ag, ks[0]!).har });
+  }
+  const hylla = verk.find(v => VERKSAMHETER[v]?.hylla);
+  if (hylla) for (const k of kvar) ut.push({ v: hylla, ks: [k], n: foretagSaknar(s, f.ag, k) });
+  return ut.map(b => ({ ...b, n: Math.floor(b.n + 1e-9) })).filter(b => b.n >= 1);
+}
+// arbetet med varorna som fattas, för den q som kan göra dem: timmen är värd priset på det som fattas, delat med timmarna det tar
+function varuArbete(s: State, f: Foretag, brist: readonly Varubrist[], q: Person): LonArbete[] {
+  return brist.flatMap(({ v, ks, n }) => {
+    const satt = varuVerk(s, q, ks, VERKSAMHETER[v].arbeten).map(({ k, verk }) => ({ tim: varuprisKrok.f(s, f, v, k, n) / (n * verk), timMax: n * verk })).filter(a => a.tim > 0);
+    return satt.length ? [satt.reduce((a, b) => b.tim > a.tim ? b : a)] : [];
+  });
+}
+// Budet är de timmar i företagets arbeten som ägaren inte hann, för en och samma anställda. Vid disken är det kunderna som gått utan att
+// bli betjänade: en timme till där är värd det de hade gett. I varorna är det de som fattas (steg 16.3.240).
 // Taket är det ägaren kan betala med, silvret och det hen har över, som i resten av dagsarbetet (steg 15.1.27)
 DAGSVERK.foretag = { namn: 'Företaget', sym: '💰', gor: (_s, a, _p, tk) => tk?.at === a.av, // alla företagets arbeten, som valet gett den anställda åt ägaren (steg 16.3.239)
   tjanst: (s, mal) => { const f = foretagOf(s).find(q => q.id === mal); return f && { ag: f.ag, f: f.id, hus: f.hus, namn: f.namn, arbeten: [...new Set(f.verk.flatMap(v => VERKSAMHETER[v]?.arbeten ?? []))] }; },
   bud: s => foretagOf(s).flatMap(f => {
     const g = f.lamnat ?? 0, p = foretagare(s, f.ag);
-    return g > 0 && p && foretagRum(s, f).length ? [{ av: f.ag, antal: 1, tim: kundVinst(f) / FORETAG.timKund, tak: formaga(s, f.ag), timMax: g * FORETAG.timKund, mal: f.id, kan: (q: Person) => q.id !== p.id && !familjOf(s, p.id).includes(q) }] : [];
+    if (!p || !foretagRum(s, f).length) return [];
+    const brist = varorSomFattas(s, f);
+    return g > 0 || brist.length ? [{ av: f.ag, antal: 1, tim: kundVinst(f) / FORETAG.timKund, tak: formaga(s, f.ag), timMax: g * FORETAG.timKund, mal: f.id, fler: (q: Person) => varuArbete(s, f, brist, q), kan: (q: Person) => q.id !== p.id && !familjOf(s, p.id).includes(q) }] : [];
   }) };
 // ---------- varje timme och dygn (TAKTER) ----------
 export function foretagTimme(s: State) {

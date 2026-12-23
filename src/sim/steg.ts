@@ -122,7 +122,7 @@ import { stepDelning } from './delning';
 import { omtankeTimme } from './omtanke';
 import { lonOmtanke, lonRegister } from './lon';
 import { lonDygn, lonRakna } from './dagsarbete';
-import { foretagDygn, foretagTimme } from './foretag';
+import { foretagDygn, foretagTimme, varuprisKrok } from './foretag';
 import { foretagMarknad } from './stangning';
 import { marknadDygn, marknadKlar } from './marknad';
 import { marknadsgasterKommer, marknadsgastSteg } from './marknadsgast';
@@ -2127,7 +2127,7 @@ import { tjaraKlar } from './tjara';
 import { malaKlar } from './malning';
 import { prydaKlar } from './prydnad';
 import { stadaKlar } from './stada';
-import { betjanaKlar, kassaTakt, koaKlar } from './kassa';
+import { betjanaKlar, kassaTakt, koaKlar, prisAv, saljPart } from './kassa';
 import { stallaFramme, stallaKlar } from './affar';
 import { forvantanTanke, forvantanTimme, iTroshus } from './forvantan';
 import { angKlar, slaKlar, stepVinter, hamlaKlar } from './slatter';
@@ -2140,6 +2140,7 @@ import { bladUr } from './skrift';
 vardeKrok.ur = k => vatskaUr(k) ?? djurUr(k) ?? skrotUr(k) ?? bladUr(k); // det som har sitt recept i systemets egen fil: vätskorna (steg 15.1.34), det djuren och bina ger (steg 15.1.34 och 16.3.95), skrotet och bladet (steg 15.1.35)
 import { attGoraKrok } from './foretagsvaror';
 attGoraKrok.laga = rattSatten; attGoraKrok.brygg = bryggSatt; // rätterna och dryckerna ägaren till ett företag kan göra själv (steg 16.3.234)
+varuprisKrok.f = (s, f, v, k, n) => { const G = saljPart(s, f); return G ? prisAv(s, f, v, k, G, n) : 0; }; // det varorna som fattas skulle säljas för (steg 16.3.240)
 varaKrok.rymmer = k => karRymmer({ k } as Ting); // handlarens fulla kruka (steg 15.3.11)
 vardeKrok.inne = mognadVarde; // en mognad dryck är värd mer (steg 12.4.6): tunna.ts läses före varde.ts
 import { surnarSnart } from './vatskor';
