@@ -155,7 +155,7 @@ const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act 
 const stridsAct = (g: KartStrid, k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : stridsArbete(g) ?? 'strid';
 const iStridsUppgift = (p: Person, g: KartStrid, k: Kampe) => p.task?.act === stridsAct(g, k) && p.task.ref === g.id;
 // skälet: den som slåss slåss med någon (stridSkal), den som drog sig undan ropar och står bakom vännerna, och hjälparen vid ett larm hjälper de fallna
-const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
+export const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
 const stridsWhy = (g: KartStrid, p: Person, k: Kampe) => !k.hjalp ? stridSkal(g, p) : ropade(g, k) ? `Ropar på sina vänner och står bakom dem (${g.orsak})` : `Hjälper de fallna (${g.orsak})`;
 // larmet striden själv ropar (de som slåss ropar, steg 3.7.11), och som rollen hjälpare gäller när striden inte är mot ett hot med en rad i LARMHOT
 const STRIDLARM = 'slagsmål';

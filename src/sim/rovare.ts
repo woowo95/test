@@ -47,7 +47,7 @@ import { tingOf, type Ting } from './agande';
 import { isKlar, stationDef, stationerOf } from './stationer';
 import { viktOf } from './saker';
 import { LARMHOT, ROLLACT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok, type LarmRoll } from './roller';
-import { KartStrid, djurIKartStrid, kartStridAv, kartStridBorja, kartStridMed, kartStrider, narVarandra } from './kartstrid';
+import { KartStrid, djurIKartStrid, kartStridAv, kartStridBorja, kartStridMed, kartStrider, narVarandra, ropade } from './kartstrid';
 import { EFTER, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
 import { tanke } from './tankar';
 import { forlustFore, forlustEfter } from './tankelage';
@@ -1448,7 +1448,7 @@ EFTER.rovare = (s, e, vinnare, strid) => {
   }
   for (const { k, p } of bybor) {
     if (!p) continue;
-    if (stodKvar(k)) handelse(s, p, 'forsvarade'); // (steg 12.1.134) de som såg det minns också den som föll eller dog där hen stod (steg 16.3.225)
+    if (stodKvar(k) && !ropade(strid as KartStrid, k)) handelse(s, p, 'forsvarade'); // (steg 12.1.134) den som drog sig undan före första slaget (steg 16.3.184) stod inte kvar; de som såg det minns också den som föll eller dog där hen stod (steg 16.3.225)
     if (!alive(p)) continue;
     if (k.lage === 'flykt') handelse(s, p, 'sprang');
     if (f && k.lage === 'ger') svarTrohet(s, f, p); // heligt krig (steg 8.8.6)
