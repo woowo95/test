@@ -3,7 +3,7 @@ import { personHand } from './personlogg';
 import { TROSKEL } from './forradsmal';
 import { BERATT, delade, fyll, kronikaBer, larFalt, loggBer, personFalt } from './berattelser';
 import { kronika } from './historik';
-import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, stat, paKartan } from './folk';
+import { ALDER, BEDRIFT, ageOf, alive, byId, count, forstaGang, living, log, minnasFor, stat, paKartan } from './folk';
 import { rnd } from './slump';
 import { amountOf, harTillHands, iHelaForradet, use } from './lager';
 import { SAKER, isTool, type SakDef } from './saker';
@@ -369,6 +369,12 @@ export function haftSteg(s: State) {
   for (const k of HAFT ??= [...new Set(TEKNIK.flatMap(t => t.haft ?? []))]) if (!harHaft(s, k) && amountOf(s, k) > 0) count(s, k + 'Haft');
 }
 
+// hur stor bedriften är att göra byns första av något (steg 16.3.472): den högsta nivån bland teknikerna det kräver, eller
+// BEDRIFT.forst när det inte kräver någon
+export function tekStorlek(tek?: string | readonly string[]) {
+  const niva = (typeof tek === 'string' ? [tek] : tek ?? []).map(k => TEK[k]?.niva ?? 0);
+  return Math.max(0, ...niva) || BEDRIFT.forst;
+}
 // att kunna en teknik (steg 13.10.9): det som är lika för den som kommer på den, lär sig den eller förstår den av något som hänt
 function kunna(p: Person, t: Tek) {
   (p.tek ??= {})[t.id] = 1;
@@ -392,7 +398,7 @@ export function learn(s: State, p: Person, t: Tek, from?: Person, hur?: 'samtal'
   if (first) notis(s, 'teknik', `${p.name} kom på hur man kan ${goraUtan(t)}. ${t.effekt}`, [p.id]);
   tanke(p, 'komPa', s.now, { vad: goraUtan(t), v: TEKTAL.kommaPa, tid: TEKTAL.kommaPaTim * HOUR });
   handelse(s, p, 'pahittig', undefined, `hur man kan ${goraUtan(t)}`); // de som ser det minns hen som påhittig (steg 10.4.9)
-  if (first) { p.fame.push(`Uppfann ${t.namn.toLowerCase()}`); allaBarn(s, 'uppfinning', `lärde sig ${gora(t)}`); upplev(s, p, 'egenTeknik', `hur man kan ${goraUtan(t)}`); gudHandelse(s, 'hantverk', `konsten ${gora(t)}, som ${p.name} kom på`); }
+  if (first) { minnasFor(p, `Uppfann ${t.namn.toLowerCase()}`, t.niva); allaBarn(s, 'uppfinning', `lärde sig ${gora(t)}`); upplev(s, p, 'egenTeknik', `hur man kan ${goraUtan(t)}`); gudHandelse(s, 'hantverk', `konsten ${gora(t)}, som ${p.name} kom på`); }
 }
 // en teknik som byn kommer på av sig själv när något har hänt (kornet, ölet, mjödet och komposten): så länge ingen kan den förstår
 // alla som kan (kan) den, och första gången skrivs en rad för byn. Ingen har kommit på den själv, så ingen blir påhittig eller

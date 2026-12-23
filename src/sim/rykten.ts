@@ -619,9 +619,14 @@ function prydnadAnseende(s: State, om: number) {
   }
   return a * living(s).length;
 }
+// det byn minns av en död (steg 16.3.472): det hen gjorde, inte vardagsintrycken av hur hen levde den sista tiden. Samma villkor
+// när hen dör (rykteDod), i ryktbarheten och när minnet bleknar (glomRykten)
+const borta = (s: State, om: number) => { const q = byId(s, om); return !q || !alive(q); };
+const minnsOm = (k: IntryckTyp, dod: boolean) => !(dod && INTRYCK[k].vardag);
 export function ryktbarhet(s: State, om: number) {
   let r = 0, a = 0;
-  for (const q of living(s)) for (const e of q.intryck ?? []) if (e.om === om) { r += vikt(e); a += INTRYCK[e.k].tecken * vikt(e); }
+  const dod = borta(s, om);
+  for (const q of living(s)) for (const e of q.intryck ?? []) if (e.om === om && minnsOm(e.k, dod)) { r += vikt(e); a += INTRYCK[e.k].tecken * vikt(e); }
   a += prydnadAnseende(s, om);
   return { r, a };
 }
@@ -652,8 +657,8 @@ export function foralderRykte(s: State, p: Person, rykte: number) {
 }
 // de viktigaste intrycken av personen i byn (det samlade intrycket), starkast först
 export function samlatIntryck(s: State, om: number) {
-  const m = new Map<IntryckTyp, number>();
-  for (const q of living(s)) for (const e of q.intryck ?? []) if (e.om === om) m.set(e.k, (m.get(e.k) ?? 0) + vikt(e));
+  const m = new Map<IntryckTyp, number>(), dod = borta(s, om);
+  for (const q of living(s)) for (const e of q.intryck ?? []) if (e.om === om && minnsOm(e.k, dod)) m.set(e.k, (m.get(e.k) ?? 0) + vikt(e));
   return [...m].sort((a, b) => b[1] - a[1]);
 }
 // när någon dör: de som minns hen behåller de viktigaste händelserna, och byn minns hen som det hen var känd för
@@ -689,7 +694,8 @@ export function glomRykten(s: State, hours: number) {
     const tau = 24 * (RYKTE.glomDygn + stat(p, 'minne', s.now) / RYKTE.glomMinne);
     p.intryck = p.intryck.filter(e => {
       const q = byId(s, e.om), dod = !q || !alive(q);
-      if (INTRYCK[e.k].vardag) { if (dod) return false; return e.t >= s.now - hours * HOUR || styrka(e) >= RYKTE.glomGrans; } // det som ses nu glöms inte
+      if (!minnsOm(e.k, dod)) return false;
+      if (INTRYCK[e.k].vardag) return e.t >= s.now - hours * HOUR || styrka(e) >= RYKTE.glomGrans; // det som ses nu glöms inte
       let t = tau * ((e.bev?.[0] && HANDELSER[e.bev[0].h].vikt >= RYKTE.tungVikt) ? RYKTE.glomTung : 1);
       if (dod) t *= RYKTE.dodGlom + rOf(e.om) / RYKTE.dodRykte;
       if (dod && q && isKin(p, q)) t *= RYKTE.dodSlakt;

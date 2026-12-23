@@ -26,7 +26,7 @@
 import { balans } from './balans';
 import { PERSONLOGG, PLOGG, type PersonloggId, type PersonloggSlag, type PersonRad } from './personlogg';
 import { personHand } from './personlogg';
-import { ALDER, KROPP, REL, ageOf, alive, byId, count, isKin, isParent, living, log, namnSlut, relKey, stat, vuxnaOf } from './folk';
+import { ALDER, KROPP, REL, ageOf, alive, bedriftTal, byId, count, isKin, isParent, living, log, namnSlut, relKey, stat, vuxnaOf } from './folk';
 import { ACTS, Act, slagIkon } from './handlingar';
 import { TAGS } from './seder';
 import { kronika, tre } from './historik';
@@ -3246,12 +3246,21 @@ function skammen(p: Person) {
   return ut.slice(0, 2);
 }
 const titlar = (p: Person) => p.fame.filter(x => TITEL.test(x));
-const uppfann = (p: Person) => p.fame.filter(x => x.startsWith('Uppfann ')).map(x => goraNamn(x.slice(8))); // vad hen kom på: "odla" (ordlagret)
+const arUppfinning = (x: string) => x.startsWith('Uppfann ');
+const uppfannVad = (x: string) => goraNamn(x.slice(8)); // vad hen kom på: "odla" (ordlagret)
+const uppfann = (p: Person) => p.fame.filter(arUppfinning).map(uppfannVad);
 // det hen gjort (utan dubbletter); skadorna och att bli ökänd är inga bedrifter (steg 12.1.119)
 const SKADA_FAME = /^(Fick ett ärr|Förlorade |Blev ökänd)/;
 // färdigheten som ett ord efter "bättre på" och "kan mer om" (steg 12.1.121): "samlande" i stället för "samling"
 const SKILL_ORD: Partial<Record<Skill, string>> = { samla: 'att samla', ved: 'att hugga ved', narstrid: 'att slåss', traff: 'att träffa', odling: 'att odla', matlagning: 'att laga mat', berattande: 'att berätta' };
 export const bedrifter = (p: Person) => [...new Set(p.fame.filter(x => !FAME_EGEN.test(x) && !TITEL.test(x) && !SKADA_FAME.test(x)))];
+// de n största av det hen kom på och gjorde, tillsammans (steg 16.3.472): efter bedriftens tal, den senaste av två lika stora, i
+// den ordning de hände
+function storsta(p: Person, n: number) {
+  const gjort = new Set(bedrifter(p));
+  return [...new Set(p.fame.filter(x => arUppfinning(x) || gjort.has(x)))].map((x, i) => ({ x, i, tal: bedriftTal(p, x) }))
+    .sort((a, b) => b.tal - a.tal || b.i - a.i).slice(0, n).sort((a, b) => a.i - b.i).map(o => o.x);
+}
 // det kroppen bär efter livet, som en verbfras efter hen: "har två ärr i vänstra benet och förlorat fingrarna på vänster hand"
 export function skadorText(p: Person) {
   const arr = new Map<string, number>(), borta: string[] = [];
@@ -3267,7 +3276,7 @@ export function skadorText(p: Person) {
 // två bedrifter med samma verb säger verbet en gång: 'byggde byns första bord och byns första slaktbänk'
 const ihop = (l: string[]) => l.length === 2 && l[0].split(' ')[0] === l[1].split(' ')[0] ? `${l[0]} och ${l[1].split(' ').slice(1).join(' ')}` : och(l);
 // eftermälet (steg 6.7.4, m_eftermale): en död beskrivs i dåtid, först döden (e_dog), sedan vem hen var, grundandet, namnet
-// byn gav, det hen kom på eller gjorde och sist att byn minns hen. Det som bara passar en levande (smaken, vem hen litar
+// byn gav, det största hen kom på och gjorde (storsta) och sist att byn minns hen. Det som bara passar en levande (smaken, vem hen litar
 // på, utseendet när man möter hen) står inte med
 // dragen i beskrivningen och eftermälet (kodgenomgången, fynd 210): ett drag som syns står framför åldern, det bra först
 // ("modig men glömsk"), och två drag åt olika håll binds med men
@@ -3293,8 +3302,9 @@ function eftermale(s: State, p: Person) {
   const ut = [mening(b, 'e_dog', 40), mening(b, drag.length >= 2 ? 'e_drag2' : drag.length ? 'e_drag1' : 'e_drag0', 41)];
   if (p.grundare) ut.push(mening(b, 'besk_grundare', 10));
   if (f.binamn || f.yrke || f.rykte) ut.push(mening(b, 'e_rykte', 42));
-  if (uppfann(p).length) { f.vad = och(uppfann(p).slice(-3)); ut.push(mening(b, 'besk_uppfann', 14)); }
-  else if (bedrifter(p).length) { f.vad = ihop(bedrifter(p).slice(-2).map(liten)); ut.push(mening(b, 'besk_bedrift', 15)); }
+  const storst = storsta(p, 2), kom = storst.filter(arUppfinning), gjorde = storst.filter(x => !arUppfinning(x));
+  if (kom.length) { f.vad = och(kom.map(uppfannVad)); ut.push(mening(b, 'besk_uppfann', 14)); }
+  if (gjorde.length) { f.vad = ihop(gjorde.map(liten)); ut.push(mening(b, 'besk_bedrift', 15)); }
   { const m = varMed(s, p); if (m) { const u = [...p.upp ?? []].reverse().find(x => VAR_MED[x.k]); f.upp = u?.k; f.uppOm = u?.om; ut.push(personMall(b, m, 44)); } } // det hen var med om (steg 12.1.135)
   ut.push(mening(b, 'e_minns', 43));
   TEXTLYSS.f?.('beskrivning', -1, ut.join(' '), f);

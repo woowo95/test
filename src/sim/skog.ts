@@ -3,7 +3,7 @@ import { tingOf } from './agande';
 import { straken } from './strak';
 import { bynsMitt, utanforByn } from './omrade';
 import { freeTools, ledigtTing } from './agande';
-import { budTillfalle, count, forstaGang, gjort, living, log } from './folk';
+import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
 import { allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
 import { groundOf, isForest, tileOf } from './mark';
@@ -252,7 +252,7 @@ export function fellTree(s: State, p: Person, x: number, y: number) {
   s.fallda = (s.fallda ?? 0) + 1; gjort(s, p, 'trad'); naturTanke(s, 'tradFalldes');
   if (s.fallda === 1) {
     log(s, `${p.name} fällde byns första träd med flintyxan.`, 'world', [p.id]);
-    p.fame.push('Fällde byns första träd');
+    minnasFor(p, 'Fällde byns första träd', BEDRIFT.forst);
     tanke(p, 'falldeTrad', s.now, { v: SKOG.forstaTanke, tid: SKOG.forstaTankeTim * HOUR });
   }
   return k;

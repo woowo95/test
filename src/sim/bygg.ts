@@ -4,7 +4,7 @@ import { kvHaller, rullaKvalitet } from './kvalitet';
 import { omtankeOm } from './omtanke';
 import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
 import { upplev } from './uppvaxt';
-import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log } from './folk';
+import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log, minnasFor } from './folk';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
 import { bitAt, klarDirekt, vagBort, Bit, DORRAR, KLINA, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
@@ -12,7 +12,7 @@ import { groundOf, nyttVatten } from './mark';
 import { kunnighet } from './ekonomi';
 import { eldReserv } from './forradsmal';
 import { ARSTID, iIstiden } from './tid';
-import { knows } from './teknik';
+import { knows, tekStorlek } from './teknik';
 import { amountOf, changed, enPerRuta, ingetIElden, ownMove, ownsAmount, ownsId, put, use, zonesOf } from './lager';
 import { freeTools, nTools, tingOf } from './agande';
 import { getable, Recept, takeMaterial } from './behov';
@@ -477,7 +477,7 @@ export function finishDorr(s: State, p: Person, tk: Task) {
   if (!b || !Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n)) return;
   for (const [m, n] of Object.entries(d.av)) takeMaterial(s, p, m, n);
   b.dorr = k; touch(s);
-  if (forstaGang(s, 'dorr_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); p.fame.push(`Hängde byns första ${d.namn.toLowerCase()}`); }
+  if (forstaGang(s, 'dorr_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); minnasFor(p, `Hängde byns första ${d.namn.toLowerCase()}`, tekStorlek(d.tek)); }
 }
 // husets namn mitt i en mening ('långhuset', 'Stevids hus') och färdig eller färdigt efter genus (steg 4.5.1.4)
 // huset i krönikan: "Förrådshus 2" blir "det andra förrådshuset" (inga siffror i texten, steg 6.7.4), "Hydda 3" "den tredje hyddan"
