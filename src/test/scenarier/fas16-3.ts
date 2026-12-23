@@ -642,6 +642,7 @@ SCENARIER.stenfot = {
       [`den blir klar på ungefär 25 minuter för den vanlige, delat med kunnigheten (${min} minuter, väntat ${vantat.toFixed(0)})`, klar && Math.abs(min - vantat) <= 2],
       [`foten skyddar träet: väggen slits tre tiondelar så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.3) < 0.01],
       [`med Förutseende väljer byn stenfot utan tekniken Byggsten och utan något att köra sten på (${valUtan}, frakt ${SIM.stenFrakt(utan)})`, valUtan === 'stenfot' && SIM.stenFrakt(utan) === Infinity],
+      [`tekniken Byggsten går att komma på utan byggsten i byn (kräver ${JSON.stringify(SIM.materialOf(SIM.TEK.byggsten!))})`, SIM.amountOf(utan, 'byggsten') === 0 && SIM.hasMaterial(utan, SIM.TEK.byggsten!)],
       [`också med Byggsten, långt från berget (frakt ${frakt.toFixed(1)}), och fotens poäng är densamma (${valMed})`, frakt > 10 && frakt < Infinity && valMed === 'stenfot' && lika],
       [`en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke (${efter})`, !!hus && v.m === 'stenfot' && v.fot === 1 && SIM.bitItem(v) === 'virke' && SIM.needOf(v) === MATERIAL.stenfot.n],
       [`en by utan sten som planerat ett hus på stenfot (${plan.length} väggrutor) bär hem stenarna (${hem}) och lägger foten (${fotter} efter ${tim} timmar)`, paFot && hem >= 3 && fotter > 0],

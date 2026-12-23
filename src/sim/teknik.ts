@@ -335,13 +335,14 @@ export const recept = (id: string): { av: Record<string, number>; verktyg: strin
 // det som behövs för att komma igång med saken k i receptet till tekniken id (steg 16.3.169, Kunskapsträdet): en sak som
 // skaffas med tekniken själv (skaffa.tek) finns inte i byn innan någon kommit på den, så i stället räknas det den görs av
 // (skaffa.av), och för det som skördas det grödan sås med (fro i GRODOR), tills det är något som går att skaffa utan tekniken.
+// Det som bara är ett arbete i naturen (skaffa.act: byggstenen bryts ur berget, steg 16.3.404) kräver inget material i byn.
 // Linet görs av rått lin, som skördas av linet, som sås med linfrön: tekniken lin kräver linfröna
 export function igang(k: string, id: string, sett = new Set<string>()): string[] {
   const sk = SAKER[k]?.skaffa;
   if (sk?.tek !== id || sett.has(k)) return [k];
   sett.add(k);
   const fran = sk.av ? Object.keys(sk.av) : Object.values(GRODOR as Record<string, { sak: string; fro: string }>).filter(g => g.sak === k).map(g => g.fro);
-  return fran.length ? [...new Set(fran.flatMap(m => igang(m, id, sett)))] : [k];
+  return fran.length ? [...new Set(fran.flatMap(m => igang(m, id, sett)))] : sk.act ? [] : [k];
 }
 const MAT: Record<string, string[][]> = {};
 export const materialOf = (t: Tek) => MAT[t.id] ??= (r => {
