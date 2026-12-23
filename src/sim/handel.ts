@@ -667,7 +667,7 @@ export function visaFiltar(s: State, h: Handlare) {
 }
 
 // småprat med handlaren (steg 4.5.4.15): medan hen är i byn kan byborna som är nära småprata med hen, som med en bybo
-// (samtalen i steg.ts, bubblan i ui/manniskor.ts), också de som inte handlar. Ingen kunskap eller information byts och
+// (samtalen i steg.ts, bubblan ur ui/prat.ts), också de som inte handlar. Ingen kunskap eller information byts och
 // relationerna ändras inte: samtalet påverkar bara humöret (en tanke). Kunskap om världen kommer i steg 11.1.4
 export function pratMedHandlare(s: State, dtSec: number, events?: TalkEvent[]) {
   const h = s.handlare;

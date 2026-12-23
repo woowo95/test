@@ -211,13 +211,11 @@ export const GASTFRITID: readonly GastFriRad[] = [
 ];
 // de gästen kan samtala med: bybor och andra gäster nära (inom radien medan marknaden är öppen) som inte arbetar eller sover
 let friAkter: Set<string> | undefined;
-const fria = () => friAkter ??= new Set<string>([...FRITID.flatMap(f => f.akt), 'marknad', 'gastMarknad', 'gastSamtal', 'gastPromenad', 'gastVila', 'gastTitta', 'gastVantar']);
-// bybon är ledig nog för att en gäst ska tala med hen (bilden frågar samma regel, ui/prat.ts)
-export const ledigHosGast = (q: Person) => !!q.task && fria().has(q.task.act) && q.task.act !== 'sova';
 function ledigaNara(s: State, p: Person, m: Marknad, oppen: boolean) {
+  friAkter ??= new Set<string>([...FRITID.flatMap(f => f.akt), 'marknad', 'gastMarknad', 'gastSamtal', 'gastPromenad', 'gastVila', 'gastTitta', 'gastVantar']);
   const ref = oppen ? m : p, r = oppen ? MARKNAD.radie : GASTVARD.friSokR;
   return s.people.filter(q => q !== p && q.died === undefined && q.left === undefined && Math.hypot(q.x - ref.x, q.y - ref.y) <= r
-    && (q.gast ? q.gast.sort === 'torg' && (q.gast.fas === 'pratar' || q.gast.fas === 'vantar') && !q.gast.sover : ledigHosGast(q)));
+    && (q.gast ? q.gast.sort === 'torg' && (q.gast.fas === 'pratar' || q.gast.fas === 'vantar') && !q.gast.sover : !!q.task && friAkter!.has(q.task.act) && q.task.act !== 'sova'));
 }
 // det gästen har kvar att byta (0–1): varorna, silvret bland dem (steg 16.3.121), mot det hen kan bära
 const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) / 10);

@@ -1,7 +1,7 @@
 // samtalen i gränssnittet (steg 16.3.396, Tydligare gränssnitt: kartan och det runt om): vem som pratar med vem vid tiden som visas,
 // ett svar för alla som pratar, både byborna och gästerna. Pratbubblan (ui/manniskor.ts), rutan i hörnet (ui/interaktion.ts) och
 // personsidan (ui/flikar/person.ts) frågar samma pratNu. Ingen ritning här, så att scenariot gastprat prövar samma regler som bilden
-import { PRATAR_SEK, REL, SEC, alive, byId, gastLever, horHar, isSocial, kanPrata, ledigHosGast, living, relKey, type Person, type State, type TalkEvent } from '../sim';
+import { PRATAR_SEK, REL, SEC, alive, byId, gastLever, horHar, kanPrata, living, relKey, soverNu, type Person, type State, type TalkEvent } from '../sim';
 import { hasIcon } from '../ikoner';
 import { gaster } from './gaster';
 import { esc, prickar } from './hjalp';
@@ -33,9 +33,9 @@ export const pratSort = (p: Person, q: Person | undefined, r = q ? s.rels[relKey
 export const PRATORD: Record<ReturnType<typeof pratSort>, string> = { karlek: 'pratar kärleksfullt med', ovan: 'grälar med', van: 'pratar vänskapligt med', neutral: 'pratar med' };
 
 const lever = (p: Person) => p.gast ? gastLever(p) : alive(p);
-// är p kvar i samtalet med q? Gästen så länge hen är vaken. Bybon så länge hen gör något man pratar under (steg 2.3.7), och med en
-// gäst det som är ledigt nog för att gästen ska tala med hen (ledigHosGast i sim/gastvardag.ts)
-const kvarI = (s: State, p: Person, q: Person) => lever(p) && (p.gast ? !p.gast.sover : q.gast ? isSocial(p) || ledigHosGast(p) : kanPrata(s, p));
+// är p kvar i samtalet med q? Två bybor så länge de gör något man pratar under (kanPrata, steg 2.3.7). Gästen talar med den hen
+// valt också när bybon börjat arbeta (gastFritidSteg i sim/gastvardag.ts), så där räcker det att vara vaken
+const kvarI = (s: State, p: Person, q: Person) => lever(p) && (p.gast?.sover || p.task && soverNu(p, p.task) ? false : !!(p.gast || q.gast) || kanPrata(s, p));
 // ämnets symbol i 8 punkter (steg 9.2.10): en per ämne i AMNEN, vädret efter sin sort
 function amneIkon(x: { k: string; i?: string }) {
   const k = x.k === 'vader' ? 'amne_vader_' + (x.i?.replace('vader_', '') ?? 'klart') : 'amne_' + x.k;

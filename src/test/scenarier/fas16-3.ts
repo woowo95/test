@@ -7617,8 +7617,9 @@ SCENARIER.gastprat = {
     ut.push([`efter samtalet är bubblan och orden borta (${rad(syns)})`, !pratNu(gast) && !pratNu(bybo) && !ord.some(o => rad(syns).includes(o))]);
     gast.prat!.t = bybo.prat!.t = t0;
     // handlaren: händelsen säger vem som pratar, och bubblan och orden kommer på samma väg
-    const h = SIM.cloneState(s); setByn(h); SIM.handlarFram(h, (SIM.handlarKlan(h) ?? SIM.handlarKlan(h, true))!.klan.rad!);
-    for (let i = 0; i < 200 && h.handlare?.fas !== 'handlar'; i++) SIM.step(h, SIM.BEAT);
+    const h = SIM.cloneState(s); setByn(h); const hrad = vanligBy(h, k.rad!);
+    handlarenKommer(h, hrad, SIM.packaRad(SIM.radNr(h.varld!, hrad)!, () => 0.5, () => 100000));
+    for (let i = 0; i < 400 && h.handlare && h.handlare.fas !== 'handlar'; i++) { SIM.step(h, SIM.BEAT); utanVantan(h); }
     const H = SIM.hp(h, h.handlare!), p = vuxna(h)[0]!, he: SIM.TalkEvent[] = []; delete h.handlare!.affar;
     p.x = H.x + 1; p.y = H.y + 1; p.task = { act: 'samtal', phase: 'do', tx: p.x, ty: p.y, until: h.now + HOUR, carry: 0, why: '' } as SIM.Task;
     SIM.pratMedHandlare(h, SIM.HANDEL.pratSek * 2, he); ui.nu = h.now; const hans = he.filter(x => x.a === p.id); addTalks(hans, performance.now(), ui.nu);
@@ -7630,6 +7631,7 @@ SCENARIER.gastprat = {
     R[1]!.gast!.sover = 1; const sovande = pratNu(R[1]!); R[1]!.gast!.sover = undefined;
     ut.push(['den som somnat pratar inte', !sovande]);
     // två bybor: som förut, bara så länge de gör något man pratar under
+    delete h.kartStrider; // (den som slåss pratar inte)
     const [a, b] = vuxna(h).filter(q => q !== p) as [SIM.Person, SIM.Person], be: SIM.TalkEvent[] = [];
     for (const [i, q] of [a, b].entries()) { q.x = H.x - 6 - i; q.y = H.y; q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: h.now + HOUR, carry: 0, why: '' } as SIM.Task; }
     SIM.converse(h, a, [b], be); addTalks(be, performance.now(), ui.nu);
