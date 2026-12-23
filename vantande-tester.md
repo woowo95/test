@@ -105,3 +105,7 @@ Kvar från 16.1:
 ## Steg 16.3.79 Det stora porträttet i personens ruta är 128 punkter i mobilen (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
+
+Krav som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-yxprov):
+- vardmod (16.3.371): rövarna kommer från byar utan yxor och är inte blodtörstiga. I spelet har byarnas gäng yxor sedan 16.3.269, och då dör den fallne oftast innan någon hinner fram.
+- hamndstrid (16.3.376): de hämndlystna kommer från en by utan yxor, och provet kör 40 byar i stället för 20. Med yxor kommer 2 av 80 snabba undan, utan yxor 11 av 80.
