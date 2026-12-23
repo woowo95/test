@@ -2086,7 +2086,7 @@ SCENARIER.runsten = {
     klockan(s, 8); setFood(s, 400); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 3);
     for (const p of a.v) if (p.tek) delete p.tek.stenhuggarplats;
     for (const p of [w, annan]) (p.tek ??= {}).stenhuggarplats = 1; // bara de två kan hugga sten
-    annan.grundare = undefined; // grundaren minns alltid byns grundande (steg 16.3.265, scenariot bildstengrund); den här har inget att minnas
+    annan.grundare = w.grundare = undefined; // grundaren minns alltid byns grundande (steg 16.3.265, scenariot bildstengrund); den ena har inget att minnas, och den andra bara björnen
     gift(s, w, d);
     SIM.handelse(s, d, 'bjorndodare', undefined, undefined, w, 2);
     // den som inte såg något har ingen lust; den som såg björnen fällas vill resa en bildsten om den (steg 13.9.15)
