@@ -83,6 +83,8 @@ export const LJUSKALLOR = {
   uppsatt: { namn: 'Uppsatta facklor', kallor: s => (s.uppsatta ?? []).filter(u => u.tand).map(u => ({ x: u.x + 0.5, y: u.y + 0.5, r: FACKLA.r, rum: roomAt(s, u.x, u.y), fran: u })) }, // inne lyser den upp rummet (steg 9.2.11)
 } satisfies Record<string, Ljuskalla>;
 const KALLOR = Object.values(LJUSKALLOR) as Ljuskalla[];
+// allt som brinner eller glöder just nu
+export const ljuspunkter = (s: State): Ljuspunkt[] => KALLOR.flatMap(k => k.kallor(s));
 // hur långt en eld lyser just nu (steg 12.1.169): en som brinner efter hur het den är, glöden lite, en släckt inte alls.
 // Samma tal ger arbetsljuset här och skenet i bilden (ui/terrang.ts)
 export function eldRackvidd(s: State, f: Parameters<typeof fireHeat>[1]) {

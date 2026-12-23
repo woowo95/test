@@ -15,7 +15,7 @@ import { notis } from './notiser';
 import { Klan, klanById } from './klaner';
 import { rikedom } from './varde';
 import { Rovarflock, rovarnaKommer, rovarFlockar } from './rovare';
-import { gastAv } from './gast';
+import { gastAv, loggNamn } from './gast';
 import { vanhelgaPlats } from './kultlatt';
 import { andlighet, troNamn, troende } from './religion';
 import { rivStation, stationerOf } from './stationer';
@@ -26,9 +26,8 @@ import { SAKER, SAK_LIST } from './saker';
 import { tingOf } from './agande';
 import { heligtTingNamn } from './kyrka';
 import { grundvarde } from './varde';
-import { vaderNu } from './vader';
-import { Bit, bitsOf, dorrDef, gridOf, housesOf, klarDirekt, roomAt, touch } from './byggnad';
-import { tand } from './brand';
+import { Bit, bitsOf, dorrDef, gridOf, husById, housesOf, klarDirekt, roomAt, touch } from './byggnad';
+import { brinner, tand } from './brand';
 import { bynsNamn } from './bynamn';
 
 export const RADER = balans('rader', {
@@ -45,19 +44,22 @@ export const RADER = balans('rader', {
   krigiskFran: 70, // heligt krig: klanens tro står över så här åt Krigisk
   dorrMin: 20, dorrYxa: 8, dorrBom: 2, // så många minuter det tar att hugga sönder en stängd trädörr, med yxa, och gånger detta om den är bommad (steg 8.9.1)
   dorrNara: 1.8, // den som hugger står intill dörren, på rutan framför den eller snett framför: högst så här många rutor från den (steg 16.3.377)
-  tandaChans: 0.2, tandaInst: -60, // att tända ett hus (steg 8.9.3): chans och hur illa klanen ska tycka om byn
+  tandaPlundra: 0, tandaHeligt: 0.2, tandaHamnd: 0.4, // så mycket skälet lägger till viljan att tända ett hus (ROVARE.tandaBas, steg 16.3.378)
 });
 export type RadSkal = 'plundra' | 'hamnd' | 'heligt';
 const perPerson = (s: State) => rikedom(s) / Math.max(1, living(s).length);
 const klanPerPerson = (k: Klan) => k.resurser / Math.max(1, k.folk); // samma mått som byns: rikedom per person (steg 12.1.21)
 // skälen (registret). galler = skälet gäller för klanen (steg 8.8.2, 8.8.4, 8.8.6)
 // avsikt = vad gänget vill i striden (AVSIKTER i strid.ts, steg B.24), spel = vad som står på spel för det (STRIDSPEL, steg B.23)
-const SKAL: Record<RadSkal, { vikt(): number; galler(s: State, k: Klan): boolean; avsikt: Avsikt; spel?: Spel }> = {
-  plundra: { avsikt: 'kuva', spel: 'byte', vikt: () => RADER.viktPlundra, galler: (s, k) => klanPerPerson(k) < perPerson(s) / 2 },
-  hamnd: { avsikt: 'doda', vikt: () => RADER.viktHamnd, galler: (s, k) => !!k.doda?.some(d => { const m = byId(s, d.av); return m && alive(m); }) },
-  heligt: { avsikt: 'skada', spel: 'byte', vikt: () => RADER.viktHeligt, galler: (_s, k) => (k.krigisk ?? 0) > RADER.krigiskFran },
+// tanda = hur mycket skälet lägger till viljan att tända ett hus (steg 16.3.378): mest för den som vill döda, och ett skäl som vill utrota byn ska ha
+// det högsta av alla, så att också den lugna tänder
+const SKAL: Record<RadSkal, { vikt(): number; galler(s: State, k: Klan): boolean; avsikt: Avsikt; spel?: Spel; tanda: number }> = {
+  plundra: { avsikt: 'kuva', spel: 'byte', tanda: RADER.tandaPlundra, vikt: () => RADER.viktPlundra, galler: (s, k) => klanPerPerson(k) < perPerson(s) / 2 },
+  hamnd: { avsikt: 'doda', tanda: RADER.tandaHamnd, vikt: () => RADER.viktHamnd, galler: (s, k) => !!k.doda?.some(d => { const m = byId(s, d.av); return m && alive(m); }) },
+  heligt: { avsikt: 'skada', spel: 'byte', tanda: RADER.tandaHeligt, vikt: () => RADER.viktHeligt, galler: (_s, k) => (k.krigisk ?? 0) > RADER.krigiskFran },
 };
 export const skalGaller = (s: State, k: Klan, skal: RadSkal) => SKAL[skal].galler(s, k); // scenarierna
+export const skalTanda = (skal: RadSkal = 'plundra') => SKAL[skal].tanda; // (utan skäl plundrar gänget)
 export const skalIStriden = (skal: RadSkal = 'plundra') => ({ avsikt: SKAL[skal].avsikt, spel: SKAL[skal].spel }); // gängets avsikt och det som står på spel (steg B.23 och B.24); utan skäl plundrar det
 // en flock från klanen k kommer till byn (steg 11.6.20: världens plundring skickar den, byhandling.ts; scenarierna med tvingaSkal):
 // n anfallare, och skälet lottas bland dem som gäller för klanen (plundring när inget annat gäller)
@@ -268,15 +270,13 @@ export function huggDorr(s: State, f: Rovarflock, folk: Person[], b: Bit, dtSec 
   b.dorr = undefined; touch(s); count(s, 'dorr_sonder'); log(s, 'Anfallarna högg sönder en dörr.', 'world');
   return false;
 }
-// att tända ett hus (steg 8.9.3): det tar tid, går inte i regn och görs bara för att utrota byn eller av de blodtörstiga
-export function tandaHus(s: State, f: Rovarflock) {
-  const k = klanById(s, f.klan);
-  if (!k || k.inst > RADER.tandaInst || vaderNu(s).lage === 'regn' || f.tant || rnd(s, 'rovare') >= RADER.tandaChans) return;
-  const h = housesOf(s).find(q => q.klar);
-  if (!h) return;
-  f.tant = true; count(s, 'hus_tant');
-  log(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'world'); kronika(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'rovare');
-  tand(s, h.y * W + h.x, 'rovare' as never, 1);
+// anfallaren r tände byggbiten b (tandaSteg i rovare.ts, steg 16.3.378): väggen tar eld, och branden går sedan som andra bränder (brand.ts)
+export function tandHus(s: State, r: Person, b: Bit) {
+  const h = husById(s, b.hus), i = b.y * W + b.x;
+  tand(s, i, 'anfall', 0);
+  if (!h || !brinner(s, i)) return;
+  count(s, 'hus_tant');
+  log(s, `${loggNamn(r)} tände eld på ${husIMening(h.namn)}.`, 'world'); kronika(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'rovare');
 }
 export const storRad = (f: Rovarflock | undefined) => !!f?.rad && f.folk.length >= RADER.storStrid;
 // pågår en stor strid med någon av flockarna (steg 8.8.9): den stannar ikappräkningen

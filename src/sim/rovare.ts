@@ -15,7 +15,7 @@ import { klanHandelse } from './byrel';
 import { kantMot } from './grannbyar';
 import { LAGER, addTo, amountOf, iRackhall, iRackvidd, avbryt, carryKind, dropLoad, isCarrying, lagerVersion, zoneAt, zoneOf, zonesOf, type Zone } from './lager';
 import { hundSkaller, tamArt, tamStulen, tamUte } from './tamdjur';
-import { type Bit, bitAt, freeNear, gridOf, isWall, husById, roomAt } from './byggnad';
+import { type Bit, bitAt, bitsOf, freeNear, gridOf, isWall, husById, roomAt } from './byggnad';
 import { LARM, handelse, horLarm } from './rykten';
 import { SAKER, SAK_LIST } from './saker';
 import { vattenNu } from './sjo';
@@ -40,7 +40,7 @@ import { groundOf, isForest, tileOf } from './mark';
 import { findPath, markFart, type Ground } from './vag';
 import { GANG } from './gang';
 import { Grav, kvarlevor } from './kvarlevor';
-import { BYMITT, RADER, skalIStriden, borjaLeta, dorrMellan, dorrTider, hamndKlar, huggDorr, intillDorren, stangdaDorrar, iFarten, klanMinns, overtygelse, radSeger, svarTrohet, tandaHus } from './rader';
+import { BYMITT, RADER, skalIStriden, borjaLeta, dorrMellan, dorrTider, hamndKlar, huggDorr, intillDorren, stangdaDorrar, iFarten, klanMinns, overtygelse, radSeger, skalTanda, svarTrohet, tandHus } from './rader';
 import { bjornarOf } from './djur';
 import { bjornStrid } from './bjorn';
 import { tingOf, type Ting } from './agande';
@@ -56,6 +56,9 @@ import { kronikaBer } from './berattelser';
 import { glesPlats } from './trangsel';
 import { radNr, type VarldRad } from './radtal';
 import { ambeteStrid } from './styre';
+import { blodtorst } from './humor';
+import { brinner, kanTandas } from './brand';
+import { ljuspunkter } from './ljus';
 
 // ---------- rövarflocken (steg 4.4.5, Striden på kartan i designdokumentet) ----------
 // När världen skickar dem (radanfall.ts, steg 11.6.20) kommer ett gäng rövare: folk från en grannklan som inte
@@ -116,6 +119,10 @@ export const ROVARE = balans('rovare', {
   pliktPlus: 0.3, familjPlus: 0.05, smabarnMinus: 0.15, // lagen om stridsplikt, den som har partner eller barn i byn att försvara, och föräldern till ett litet barn (steg 10.1.13)
   gerUpp: 1.5, // ... och så många gånger mer när byn gett upp
   bar: 20, // så mycket väger det varje rövare som står kvar kan bära (steg 8.7.16)
+  // att tända ett hus (steg 16.3.378): viljan är blodtörsten (0 till 1) gånger tandaTorst plus räd-skälets tal (tanda i SKAL, rader.ts) minus tandaBas
+  tandaTorst: 5, tandaBas: 0.9, // ungefär var tionde rövare är så blodtörstig att det går före att gå mot förrådet eller ta ur det
+  tandaMin: [2, 4], // att få väggen att ta eld tar så många minuter (minst, högst)
+  tandaR: 4, tandaEld: 12, // huset hen står vid har en vägg inom så här många rutor, och elden att tända med finns inom så här många
   boskapR: 30, // varje rövare driver bort ett betesdjur som står ute inom så här många rutor (steg 9.8.12)
   styrka: [8, 14], mod: [8, 15], uthallighet: [9, 14], smidighet: [8, 14], skicklighet: [6, 11], // rövarnas kroppar (lägst, högst)
   testVanta: 4, // testläget: gänget rastar så här många minuter innan anfallet, i stället för lurMin, så att man hinner se livet på rastplatsen (steg 10.1.16 och 10.2.31); inget annat skiljer
@@ -150,7 +157,7 @@ export const rovarna = (s: State, f: { folk: number[] }): Person[] => f.folk.map
 const gr = (r: Person) => r.gast!;
 // x, y: mitten av gänget (steg 10.2.25), mx, my: målet. test: flocken kom från testläget och rastar kortare (steg 9.2.103).
 // anfall: flocken har setts i eller nära byn, och byn går mot den (steg 9.2.104). strider: hur många strider flocken varit i
-export interface Rovarflock { chans?: number; /* chansen att vinna som världen räknade med när flocken kom (steg 15.1.152) */ forlorat?: boolean; /* byn har förlorat mot flocken, räknat i ledarens framgång (steg 15.1.128) */ ingenMer?: number; /* så många hade larmet när alla på väg till raden var framme och inte räckte (steg B.47 och B.60) */ radMal?: { x: number; y: number }; /* målet raden väntar vid (steg B.33) */ ur?: number; /* numret på byn eller lägret som skickade flocken (steg B.70) */ fard?: number; hemN?: number; hemBar?: Record<string, number>; /* världens färd som skickade flocken, hur många som kommit hem och vad de bar (steg 11.6.20) */ rast?: { x: number; y: number }; vantat?: boolean; anfaller?: boolean; anfallT?: number; /* när det gick till anfall (steg B.13) */ kom?: number; frammeT?: number; /* när gänget kom, och när alla var framme vid rastplatsen, för mätningen (steg B.56) */ klar?: boolean; radKlar?: boolean; antal?: number; strider?: number; tagit?: Record<string, number>; gravTagit?: Record<string, number>; /* det som togs ur gravarna (steg 13.1.5) */ sx?: number; sy?: number; skal?: import('./rader').RadSkal; rad?: boolean; mal?: number; dorrar?: { bit: number; del: number; t: number }[]; /* dörrarna de hugger på: hur stor del som är avhuggen, räknat till t (steg 16.3.377) */ tant?: boolean; id: number; klan?: number; folk: number[]; x: number; y: number; mx: number; my: number; gor: 'kommer' | 'vantar' | 'slass' | 'flyr' | 'letar' | 'rotar'; /* det de flesta gör, för texterna (steg 10.2.30) */ letar?: number[]; /* platserna ingen letat igenom än i en hämnd */ motte?: boolean; undan?: boolean; /* den hämnden gäller har varit i strid med dem, och kom undan ur den (steg 16.3.376) */ till: number; sedd?: number; gissning?: number; test?: boolean; anfall?: boolean; bud?: { av: number; till: number; t: number } }
+export interface Rovarflock { chans?: number; /* chansen att vinna som världen räknade med när flocken kom (steg 15.1.152) */ forlorat?: boolean; /* byn har förlorat mot flocken, räknat i ledarens framgång (steg 15.1.128) */ ingenMer?: number; /* så många hade larmet när alla på väg till raden var framme och inte räckte (steg B.47 och B.60) */ radMal?: { x: number; y: number }; /* målet raden väntar vid (steg B.33) */ ur?: number; /* numret på byn eller lägret som skickade flocken (steg B.70) */ fard?: number; hemN?: number; hemBar?: Record<string, number>; /* världens färd som skickade flocken, hur många som kommit hem och vad de bar (steg 11.6.20) */ rast?: { x: number; y: number }; vantat?: boolean; anfaller?: boolean; anfallT?: number; /* när det gick till anfall (steg B.13) */ kom?: number; frammeT?: number; /* när gänget kom, och när alla var framme vid rastplatsen, för mätningen (steg B.56) */ klar?: boolean; radKlar?: boolean; antal?: number; strider?: number; tagit?: Record<string, number>; gravTagit?: Record<string, number>; /* det som togs ur gravarna (steg 13.1.5) */ sx?: number; sy?: number; skal?: import('./rader').RadSkal; rad?: boolean; mal?: number; dorrar?: { bit: number; del: number; t: number }[]; /* dörrarna de hugger på: hur stor del som är avhuggen, räknat till t (steg 16.3.377) */ id: number; klan?: number; folk: number[]; x: number; y: number; mx: number; my: number; gor: 'kommer' | 'vantar' | 'slass' | 'flyr' | 'letar' | 'rotar'; /* det de flesta gör, för texterna (steg 10.2.30) */ letar?: number[]; /* platserna ingen letat igenom än i en hämnd */ motte?: boolean; undan?: boolean; /* den hämnden gäller har varit i strid med dem, och kom undan ur den (steg 16.3.376) */ till: number; sedd?: number; gissning?: number; test?: boolean; anfall?: boolean; bud?: { av: number; till: number; t: number } }
 
 // för mätningen av striderna (npm run strid, steg B.56): varje gäng som kommer (läses aldrig av spelet)
 export const rovarProv: { kom?: (f: Rovarflock, s: State) => void } = {};
@@ -737,9 +744,10 @@ setRovarVal(rovarSkydd);
 //   - Plundringen: den som står vid en hög där ingen står emot tar på en gång så mycket hen bär av det mest värda inom räckhåll,
 //     som en bybo som hämtar (steg 15.1.65), och går sedan till nästa hög, eller bär hem det när hen bär så mycket hen orkar eller
 //     inget mer finns.
+//   - Elden (steg 16.3.378): den blodtörstiga kan tända huset hen står vid (tanda), när ingen står emot nära och det finns eld att tända med.
 //   - Dörrarna (steg 16.3.377): ligger målet bakom en stängd dörr går rövaren till dörren och hugger sönder den (hugg).
-export type RovarGor = 'tillRast' | 'rasta' | 'gaOmkring' | 'prata' | 'motMalet' | 'sla' | 'hota' | 'taBorda' | 'ta' | 'hugg' | 'leta' | 'baraHem' | 'fly';
-interface RCtx { dorr?: Bit; /* den stängda dörren på vägen till målet: då är mal dörren (steg 16.3.377) */ ev?: TalkEvent[]; s: State; f: Rovarflock; r: Person; folk: Person[]; dt: number; mal: { x: number; y: number }; fiende?: Person; ivagen?: Person; // fiende = den närmaste som står emot, ivagen = en vuxen som inte står emot men står i vägen
+export type RovarGor = 'tillRast' | 'rasta' | 'gaOmkring' | 'prata' | 'motMalet' | 'sla' | 'hota' | 'taBorda' | 'ta' | 'hugg' | 'tanda' | 'leta' | 'baraHem' | 'fly';
+interface RCtx { tand?: TandPlats; /* väggen hen kan tända nu (steg 16.3.378) */ dorr?: Bit; /* den stängda dörren på vägen till målet: då är mal dörren (steg 16.3.377) */ ev?: TalkEvent[]; s: State; f: Rovarflock; r: Person; folk: Person[]; dt: number; mal: { x: number; y: number }; fiende?: Person; ivagen?: Person; // fiende = den närmaste som står emot, ivagen = en vuxen som inte står emot men står i vägen
   sokt?: Person; over?: number; // den hämnden gäller, när hen är funnen, och för den som är över: så många fler är de än de som står emot (steg 16.3.376)
   hot: number; last: number; kvar: number; brus: (k: string) => number } // brus: rövarens slumptal för handlingen k, dragna en gång per val
 // den som står emot: väntar med vapen, håller vakt eller slåss
@@ -862,7 +870,7 @@ function hamndSteg(s: State, f: Rovarflock) {
   const m = byId(s, f.mal!), fria = rovarna(s, f).filter(r => !gr(r).flytt), lever = !!m && alive(m);
   if (lever ? !fria.length || !(f.undan || f.letar?.length === 0) || !f.undan && fria.some(r => funnen(s, f, r)) : !f.motte && !f.anfall) return; // en som dött innan de kom får de veta om först i byn
   hamndKlar(s, f, m, !!f.motte);
-  tandaHus(s, f); f.klar = true; f.letar = undefined;
+  f.klar = true; f.letar = undefined;
 }
 // dit rövaren går när flocken anfaller: den som letar i en hämnd till platsen hen letar på, annars den närmaste lagerplatsen med något i, annars förrådet
 function malFor(s: State, r: Person) {
@@ -900,6 +908,8 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; ansikte?: 'arg' |
   ta: { namn: 'Tar ur förrådet', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => c.f.anfaller && !c.dorr && !hamnas(c.f) && !c.fiende && !gr(c.r).nojd && (avst(c.r, c.mal) <= ROVARE.nara + 0.5 || vidTaPlats(c)) && !c.f.klar ? 1.2 : -1, gor: c => taSteg(c) },
   // hugger sönder den stängda dörren på vägen till målet, stående intill den (steg 16.3.377)
   hugg: { namn: 'Hugger sönder dörren', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => c.f.anfaller && !!c.dorr && !c.fiende && !gr(c.r).nojd && (avst(c.r, c.mal) <= ROVARE.nara + 0.5 || vidTaPlats(c)) && !c.f.klar ? 1.2 : -1, gor: c => huggSteg(c) },
+  // tänder huset hen står vid (steg 16.3.378): egen blodtörst och räd-skälet mot olusten. Den som blir anfallen börjar om från början
+  tanda: { namn: 'Tänder ett hus', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => { const v = tandaVilja(c); return v > 0 && c.f.anfaller && !c.fiende && !gr(c.r).flytt && (c.tand = tandaPlats(c)) ? v : -1; }, gor: c => tandaSteg(c) },
   // letar efter den hämnden gäller: de som är över, mer ju fler de är och mest den som inte har någon motståndare (steg 16.3.376)
   leta: { namn: 'Letar hus för hus', ansikte: 'arg', poang: c => c.over === undefined || c.sokt ? -1 : ROVARE.letaPoang + ROVARE.letaPer * c.over + (c.fiende ? 0 : ROVARE.letaFri), gor: c => letaSteg(c) },
   // bär hem bytet
@@ -997,11 +1007,12 @@ function slaSteg(c: RCtx) {
   count(s, 'rovarStridRop');
 }
 // plundringen (steg 10.1.15): en sak i taget ur lagerplatsen hen står vid, det med högst pris per vikt först
+const andraKvar = (c: RCtx) => rovarna(c.s, c.f).filter(o => o !== c.r && !gr(o).flytt);
+const tagenPlats = (c: RCtx, andra = andraKvar(c)) => (x: number, y: number) => andra.some(o => tileOf(o.x, o.y) === tileOf(x, y) || (harPlats(o) && gr(o).taVid && tileOf(gr(o).taVid!.x, gr(o).taVid!.y) === tileOf(x, y))) || personI(c.s, x, y);
 // var och en tar ur förrådet från sin egen plats bredvid det (steg B.49): den närmaste rutan intill målet där ingen annan står eller
 // ska stå. Svarar om hen är framme; går det inte att komma dit tar hen där hen står, om ingen annan står i rutan
 function paTaPlats(c: RCtx) {
-  const { s, f, r, mal } = c, g = gr(r), andra = rovarna(s, f).filter(o => o !== r && !gr(o).flytt);
-  const tagen = (x: number, y: number) => andra.some(o => tileOf(o.x, o.y) === tileOf(x, y) || (harPlats(o) && gr(o).taVid && tileOf(gr(o).taVid!.x, gr(o).taVid!.y) === tileOf(x, y))) || personI(s, x, y);
+  const { s, r, mal } = c, g = gr(r), andra = andraKvar(c), tagen = tagenPlats(c, andra);
   if (g.taVid && (Math.hypot(g.taVid.mx - mal.x, g.taVid.my - mal.y) > 0.5 || andra.some(o => tileOf(o.x, o.y) === tileOf(g.taVid!.x, g.taVid!.y)))) g.taVid = undefined;
   if (!g.taVid) {
     // rutorna intill målet, den närmaste hen själv först, och när de är tagna de lediga längre från målet, i tur och ordning (steg B.58)
@@ -1025,7 +1036,7 @@ const personI = (s: State, x: number, y: number) => living(s).some(q => !q.gast 
 function taSteg(c: RCtx) {
   const { s, f, r } = c, g = gr(r);
   // det heliga kriget (rader.ts): när flocken är framme och ingen står emot gör den det den kom för, en gång
-  if (f.skal && !f.radKlar) { f.radKlar = true; if (radSeger(s, f)) { tandaHus(s, f); f.klar = true; return; } }
+  if (f.skal && !f.radKlar) { f.radKlar = true; if (radSeger(s, f)) { f.klar = true; return; } }
   if (!paTaPlats(c)) return; // till sin egen plats vid förrådet (steg B.49)
   forlustFore(s, 'ran'); // förmögenheten när plundringen börjar (steg 12.1.131)
   forloradMot(s, f); // byn plundras: en förlust i ledarens framgång (steg 15.1.128)
@@ -1041,6 +1052,41 @@ function taSteg(c: RCtx) {
 }
 // rövaren går till sin plats intill dörren och hugger därifrån (steg 16.3.377). Får hen inte plats väntar hen bakom de andra
 function huggSteg(c: RCtx) { if (paTaPlats(c) && intillDorren(c.r, c.dorr!)) huggDorr(c.s, c.f, c.folk, c.dorr!, c.dt); }
+// ---------- att tända ett hus (steg 16.3.378, "Dörrar mot anfallare" i fliken Människan) ----------
+interface TandPlats { b: Bit; x: number; y: number }
+const tandaVilja = (c: RCtx) => ROVARE.tandaTorst * blodtorst(c.s, c.r) + skalTanda(c.f.skal) - ROVARE.tandaBas;
+// eld att tända med: gängets tända fackla eller något annat som brinner i närheten (ljuspunkter i ljus.ts), men inte facklan en bybo bär
+const eldAttTandaMed = (c: RCtx) => ljuspunkter(c.s).some(l => (l.bar === undefined || c.f.folk.includes(l.bar)) && avst(l, c.r) <= ROVARE.tandaEld);
+// väggen hen tänder och platsen intill den: den hen redan valt, annars den närmaste av huset hen står vid. Ett hus som redan brinner låter hen vara
+function tandaPlats(c: RCtx): TandPlats | undefined {
+  const { s, r } = c, g = gr(r), v = vaderNu(s);
+  if (v.nb > 0 && !v.sno || g.tandEj !== undefined && s.now - g.tandEj < ROVARE.vagSok * SEC || !eldAttTandaMed(c)) return undefined; // inte i regn
+  const nara = bitsOf(s).filter(b => b.hus !== undefined && b.k !== 'golv' && avst(rutMitt(b), r) <= ROVARE.tandaR + 1);
+  if (!nara.length) return undefined;
+  const brinnande = new Set(s.brand ? bitsOf(s).filter(b => b.hus !== undefined && brinner(s, tileOf(b.x, b.y))).map(b => b.hus) : []);
+  const gar = nara.filter(b => !brinnande.has(b.hus) && husById(s, b.hus)?.klar && kanTandas(s, b));
+  const vald = gar.find(b => b.id === g.tander?.bit); if (vald) return { b: vald, x: g.tander!.x, y: g.tander!.y };
+  const dorrar = hinderDorrar(s, r), tagen = tagenPlats(c);
+  for (const b of gar.sort((a, q) => avst(rutMitt(a), r) - avst(rutMitt(q), r))) {
+    const vid = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => rutMitt({ x: b.x + dx, y: b.y + dy })).filter(p => farSta(s, p.x, p.y, dorrar) && !tagen(p.x, p.y) && !dorrMellan(s, r, p)).sort((a, q) => avst(a, r) - avst(q, r))[0];
+    if (vid) return { b, ...vid };
+  }
+  return undefined;
+}
+// hen går fram till väggen och håller elden mot den tills den tar sig
+function tandaSteg(c: RCtx) {
+  const { s, r } = c, g = gr(r), { b, x, y } = c.tand!;
+  if (g.tander?.bit !== b.id) { g.tander = { bit: b.id, x, y }; g.taVid = { x, y, mx: x, my: y }; }
+  const t = g.tander;
+  if (avst(t, r) >= 0.3) {
+    const kvar = gaMot(s, r, x, y, c.dt, s.now - c.dt * SEC, egenFart(r));
+    if (kvar < 0) { g.tander = undefined; g.tandEj = s.now; } // ingen väg dit: hen prövar igen efter en stund
+    if (kvar < 0 || kvar >= 0.3) return;
+  }
+  t.kvar ??= (ROVARE.tandaMin[0] + rnd(s, 'rovare', r) * (ROVARE.tandaMin[1] - ROVARE.tandaMin[0])) * MIN;
+  if ((t.kvar -= c.dt * SEC) > 0) return;
+  tandHus(s, r, b); g.tander = undefined; g.taVid = undefined;
+}
 // nästa hög (steg 15.1.65): stacken eller det lediga redskapet utom räckhåll som rövaren vill ha och orkar bära, och som går att ta (det som
 // inte är gömt), med högst poäng: värdet av det hen orkar bära därifrån delat med avståndet och tiden att hugga sönder en stängd dörr (vinst,
 // steg 16.3.377). alla: också det inom räckhåll, för den som väljer på vägen dit
@@ -1093,7 +1139,7 @@ function taEn(s: State, f: Rovarflock, r: Person, iRack = false) {
   count(s, 'rovat');
   return true;
 }
-// flocken har tagit det den vill: en rad om det, boskapen drivs bort, kanske tänds ett hus, och sedan bär de hem
+// flocken har tagit det den vill: en rad om det, boskapen drivs bort, och sedan bär de hem
 export function taKlart(s: State, f: Rovarflock) {
   if (f.klar) return;
   f.klar = true;
@@ -1106,7 +1152,6 @@ export function taKlart(s: State, f: Rovarflock) {
   const vad = [...tog_.length ? [`tog ${och(tog_)} ur förrådet`] : [], ...grav_.length ? [`tog ${och(grav_)} ur gravarna`] : [], ...drev.length ? [`drev bort ${och(drev)} som stod ute`] : []].join(' och '); // djuren stod ute, inte i förrådet (steg 12.1.119)
   const text = tog ? `Rövare ${fran(s, f)} ${tyst ? 'smög in i byn osedda och ' : ''}${vad}.` : `Rövare ${fran(s, f)} kom till förrådet men hittade inget att ta.`;
   log(s, text, 'world'); if (tog) { notis(s, 'motgang', text); kronikaBer(s, 'k_rovare', Math.floor(s.now / HOUR), { fran: fran(s, f), vad, tyst }); allaBarn(s, 'rovarePlundring'); } // mallen (steg 12.1.135)
-  tandaHus(s, f); // (steg 8.9.3)
   forlustEfter(s, 'ran'); // (steg 12.1.131)
 }
 // hotet rövaren ser: de som står emot inom synhåll (KLOCKA.faraSyn), mot rövarna i flocken som är med (var och en räknad med sitt vapen)
@@ -1212,7 +1257,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
   hamndSteg(s, f); // (steg 16.3.376)
   const letar = overskott(s, f, folk), soker = hamnas(f) ? motstandet(s, fria, folk) : [];
   for (const r of fo) {
-    if (kartStridAv(s, r)) { gr(r).gor = 'sla'; gr(r).leta = undefined; gr(r).varStrid = true; continue; } // striden på kartan för hen
+    if (kartStridAv(s, r)) { gr(r).gor = 'sla'; gr(r).leta = undefined; gr(r).tander = undefined; gr(r).varStrid = true; continue; } // striden på kartan för hen
     const g = gr(r);
     if (g.varStrid && !g.flytt) { const st = flockStrid(s, f); if (!st || st.fri?.includes(r.id)) { if (st?.fri?.includes(r.id)) g.flytt = true; g.varStrid = undefined; } } // den som flytt ur striden flyr
     const narmast1 = (l: Person[]) => l.sort((a, b) => avst(a, r) - avst(b, r))[0];
@@ -1239,7 +1284,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
       if (p > bp) { bp = p; bast = k; }
     }
     const bytt = bast !== g.gor;
-    if (bytt) { g.gor = bast; g.leta = undefined; g.vx = undefined; g.vy = undefined; }
+    if (bytt) { g.gor = bast; g.leta = undefined; g.tander = undefined; g.vx = undefined; g.vy = undefined; }
     if (bytt || nytt) g.gorTill = s.now + mellan(s, ROVARE.rastSek) * SEC; // valet varar en stund, också när rövaren väljer samma igen
     ROVARHANDLINGAR[bast].gor(c);
     if (bast === 'sla') g.varStrid = true;
