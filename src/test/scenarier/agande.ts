@@ -3611,7 +3611,10 @@ SCENARIER.gastvardag = {
 SCENARIER.handlarenIgen = {
   text: 'Borta och tillbaka (steg 9.2.114, gast.ts): handlaren som går hem sparas hos sin klan som hela personen, och när samma handlare kommer igen är det samma person med minnena, det hen lärt sig, tankarna och relationerna. Hemma har hen åldrats och levt förenklat: skadorna har läkt och behoven är fyllda. En rövare som flyr hem sparas också',
   kor: () => {
-    const s = createState(6, START); rikBy(s);
+    const gar = (g: State) => { const x = g.handlare!; x.fas = 'gar'; x.framme = g.now; x.fran = { x: 0.5, y: 0.5, t: g.now }; x.mx = 0.5; x.my = 0.5; step(g, 5); };
+    // handlaren lever kvar hemma i tre dygn: krymper hens by kan hen dö som de andra där (kandaKrymper i rad.ts, steg 16.3.425), och det prövas inte här
+    const lever = (fro: number) => { const v = createState(fro, START); rikBy(v); SIM.skickaHandlare(v); const q = v.people.find(x => x.id === v.handlare?.id); if (!q) return false; gar(v); v.now += 3 * SIM.DAY; step(v, 5); return !SIM.klanById(v, q.gast!.klan)?.doda?.some(d => d.namn === q.name); };
+    const s = createState(Array.from({ length: 15 }, (_, i) => 6 + i).find(lever) ?? 6, START); rikBy(s);
     SIM.skickaHandlare(s);
     const h = s.handlare!, p = s.people.find(q => q.id === h.id)!, namn = p.name, klan = p.gast!.klan;
     // det hen varit med om i byn
@@ -3619,14 +3622,13 @@ SCENARIER.handlarenIgen = {
     p.thoughts.push({ text: 'Minns byn', v: 0.2, until: s.now + 400 * SIM.DAY }, { text: 'Bleknar', v: 0.1, until: s.now + SIM.HOUR });
     p.health = 0.6; p.hunger = 0.2; p.skador = [{ d: 'armV', k: Object.keys(SIM.SKADOR)[0] as SIM.SkadaTyp, g: 0.3, b: 0 }];
     const handel = p.skill.handel, fodd = p.born;
-    const gar = (g: State) => { const x = g.handlare!; x.fas = 'gar'; x.framme = g.now; x.fran = { x: 0.5, y: 0.5, t: g.now }; x.mx = 0.5; x.my = 0.5; step(g, 5); };
     gar(s);
     const kp = SIM.klanById(s, klan)?.personer.find(q => q.namn === namn);
     const sparad = !!kp?.kropp && kp.borta !== undefined && !s.people.some(q => q.name === namn && q.gast);
     // dagar senare kommer handlare tills det är samma igen
     s.now += 3 * SIM.DAY;
     let igen: Person | undefined;
-    for (let i = 0; i < 40 && !igen; i++) {
+    for (let i = 0; i < 150 && !igen; i++) {
       s.handlare = undefined; SIM.skickaHandlare(s);
       const q = s.people.find(x => x.id === s.handlare?.id);
       if (q?.name === namn && q.gast?.klan === klan) igen = q; else gar(s);
