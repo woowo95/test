@@ -123,7 +123,7 @@ export const UPPLEVELSER = {
   hedersnamn: { ikon: 'b_heder', text: 'Fick hedersnamnet {om}', chans: 0.5, e: [{ mod: 1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true },
   holdBarn: { ikon: 's_barn', text: 'Höll sina barn vid liv genom {om}', chans: 0.6, e: [{ flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1, arbete: 1 }, vuxenTal: true },
   flyttade: { ikon: 'i_vittberest', text: 'Flyttade till en ny by', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: 1 }], vem: 'bada', sed: { nyfikenhet: 1 }, vuxenTal: true },
-  barnFott: { ikon: 's_barn', text: 'Var med om en lycklig förlossning när {om} föddes', kort: 'Var med om en lycklig förlossning', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1 }, vuxenTal: true, ande: true },
+  barnFott: { ikon: 's_barn', text: 'Var med om en lycklig förlossning när {om} föddes', kort: 'Var med om en lycklig förlossning', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'bada', sed: { barn: 1 }, vuxenTal: true, ande: true },
   // en svår förlossning och sorgen när barnet dog (steg 16.3.253): utfallen som i raderna barnFott och sorjde
   svarForlossning: { ikon: 's_barn', text: 'Var med om en svår förlossning när {om} föddes', kort: 'Var med om en svår förlossning', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'bada', sed: { barn: 1 }, vuxenTal: true, ande: true },
   dodfott: { ikon: 's_dod', text: 'Sörjde {om}, som dog när det föddes', kort: 'Sörjde ett barn som dog när det föddes', chans: 0.5, e: [{ empati: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
@@ -295,7 +295,8 @@ export function uppvaxtForlossning(s: State, mor: Person, far: Person | undefine
   const k: UpplevelseTyp = !barn.length ? 'dodfott' : svar ? 'svarForlossning' : 'barnFott';
   const vad = !barn.length ? 'barn' : `${barn.length > 1 ? 'tvillingar' : barn[0].sex === 'k' ? 'dotter' : 'son'} ${och(barn.map(b => b.name))}`;
   const med = new Set([mor, far, hjalp, ...familjOf(s, mor.id)]);
-  for (const q of living(s)) if (med.has(q) && !barn.includes(q)) upplev(s, q, k, `${q === mor || q === far ? hans(q) : gen(mor.name)} ${vad}`);
+  const vems = (q: Person) => q !== mor && q !== far ? gen(mor.name) : barn.length ? hans(q) : 'sitt'; // "när hennes son Per föddes", men "sörjde sitt barn"
+  for (const q of living(s)) if (med.has(q) && !barn.includes(q)) upplev(s, q, k, `${vems(q)} ${vad}`);
 }
 
 // upplevelserna från vuxenlivet bleknar ett steg i taget och glöms till slut (steg 4.1.1.4); barndomen står kvar. u.b = stegen

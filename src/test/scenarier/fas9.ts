@@ -753,14 +753,15 @@ SCENARIER.forlossning = {
       for (const r of c.people) r.upp = [];
       birth(c, mm);
       const av = (r: SIM.Person) => (r.upp ?? []).filter(u => ['barnFott', 'svarForlossning', 'dodfott'].includes(u.k));
-      return { alla: [mm, far, sys, gg, granne].map(r => av(r).map(u => u.k).join('+') || '-'), text: [mm, gg].map(r => av(r).map(SIM.upplevelseText).join('; ')).join(' / '), lever: SIM.alive(mm) };
+      return { alla: [mm, far, sys, gg, granne].map(r => av(r).map(u => u.k).join('+') || '-'), text: [mm, far, sys, gg].map(r => av(r).map(SIM.upplevelseText).join('; ')).join(' / '), smasyskon: !!sys.upp?.some(u => u.k === 'syskonFodd'), lever: SIM.alive(mm) };
     })));
     const mGott = minnen('vanlig'), mDod = minnen('dodfott'), mSvar = ['lang', 'fel', 'blodning', 'tvillingar'].map(k => minnen(k)), mMor = minnen('vanlig', 100);
-    const alla = (r: { alla: string[] }, k: string, barnet = k) => r.alla.join() === [k, k, barnet, k, '-'].join(); // modern, fadern, syskonet, hjälparen och grannen
+    const alla = (r: { alla: string[] }, k: string) => r.alla.join() === [k, k, k, k, '-'].join(); // modern, fadern, syskonet, hjälparen och grannen
     return [
       [`efter ett dödfött barn har modern, familjen och hjälparen sorgens upplevelse, inte grannen (${mDod.alla.join(', ')}: ${mDod.text})`, alla(mDod, 'dodfott')],
+      [`föräldrarna sörjde sitt barn, och de andra moderns (${mDod.text})`, mDod.text.split(' / ').map(t => t.startsWith('Sörjde sitt barn,')).join() === 'true,true,false,false'],
       [`efter en lång förlossning, ett barn som låg fel, en blödning och tvillingar har de den svåra (${mSvar.map(r => r.alla.join(', ')).join('; ')}: ${mSvar.map(r => r.text).join('; ')})`, mSvar.every(r => alla(r, 'svarForlossning'))],
-      [`efter en vanlig har de vuxna den lyckliga (${mGott.alla.join(', ')}: ${mGott.text}), och syskonet har fått ett småsyskon`, alla(mGott, 'barnFott', '-')],
+      [`efter en vanlig har modern, familjen, också syskonet på 8 år, och hjälparen den lyckliga (${mGott.alla.join(', ')}: ${mGott.text}), och syskonet minns att det fick ett småsyskon`, alla(mGott, 'barnFott') && mGott.smasyskon],
       [`dör modern av en förlossning som såg vanlig ut minns de andra den som svår (${mMor.alla.slice(1).join(', ')})`, !mMor.lever && mMor.alla.slice(1).join() === 'svarForlossning,svarForlossning,svarForlossning,-'],
       [`med full vård (${dod.vard.toFixed(2)}) föds barnet i förloppet dödfött aldrig levande (${dod.levande} av ${DRAG}), och inget levande barn får texten om ett dött barn (${dod.felText + lagFel.felText})`, dod.vard === 1 && dod.levande === 0 && dod.felText + lagFel.felText === 0],
       [`samma vård räddar fortfarande de flesta barn som ligger fel (${lagFel.levande} av ${DRAG})`, lagFel.levande > DRAG * (1 - FORLOPP.fel.barn)],
