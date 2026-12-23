@@ -41,10 +41,12 @@ export const nyttILarmet = (s: State) => { s.larmV = (s.larmV ?? 0) + 1; };
 export function rollVid(s: State, p: Person, hot: string): LarmRoll {
   const r = LARMHOT[hot], v = s.larmV ?? 0, l = p.larmRoll;
   if (l && l.hot === hot && l.v === v && s.now - l.t < LARMROLL.giltig * HOUR) return l.roll;
-  const x = viljaKrok.vilja(s, p) - viljaKrok.flytt(s, p) + r.plus(s, p);
+  const egen = viljaKrok.vilja(s, p) - viljaKrok.flytt(s, p), x = egen + r.plus(s, p);
   let roll: LarmRoll = x >= r.kampe() ? 'kampe' : x >= r.hjalp() ? 'hjalpare' : 'gomd', vard: number | undefined;
   // den som annars gömmer sig kan ta mod till sig när en vän ligger utan hjälp (steg 16.3.371). Tillägget räknas bara mot hjälparens gräns
-  if (roll === 'gomd') { const m = vardModKrok.mod(s, p); if (x + m.plus >= r.hjalp()) { roll = 'hjalpare'; vard = m.vem; } }
+  // och hen går dit för att bära undan, inte för att slåss: att sidorna är ojämna (radens plus under noll) räknas inte emot det, annars
+  // skrämmer vännens fall mer än det drar, eftersom hen då också fattas i raden
+  if (roll === 'gomd') { const m = vardModKrok.mod(s, p); if (m.plus > 0 && Math.max(x, egen) + m.plus >= r.hjalp()) { roll = 'hjalpare'; vard = m.vem; } }
   p.larmRoll = { hot, roll, v, t: s.now, ...(vard !== undefined ? { vard } : {}) };
   return roll;
 }
