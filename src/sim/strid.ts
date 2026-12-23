@@ -249,6 +249,7 @@ export const STRID = balans('strid', {
 // händerna och djurens bett. kast = vapnet kan kastas (steg 3.7.7): räckvidden, skadan, hur många kast man har (skott) och om
 // det fastnar i såret; ett vapen som bara kastas när man har ett reservvapen (spjutet) har reserv. Pilbågen kommer i 9.4.1
 interface KastDef { ammo?: string; // ammunitionen; för pilarna är slagen raderna i PILSLAG (steg 13.4.2)
+  sjalv?: true; // vapnet är självt det som kastas, och man har flera med sig (stenarna, steg 16.3.366)
   pil?: true; rack: number; skada: number; skott: number; fastnar?: true; reserv?: true; slag?: Slag } // slag: vad kastet gör med kroppen, om det är ett annat än vapnets (pilen sticker, steg 12.1.58)
 interface VapenDef { hud?: number; /* hur mycket av slagets grad som spräcker huden: sårets blödning och storleken i blödningen gånger detta, 1 om inget står (steg 16.3.182) */ skarpa: number; namn: string; skada: number; takt: number; rack: number; slag: Slag; ord: string; tecken: string; kast?: KastDef; liten?: true; krok?: true } // krok = vapnet har ett skägg som griper skölden (krokhugget, steg 15.5.6): järn går att smida så, flinta inte
 export const VAPEN = {
@@ -265,7 +266,7 @@ export const VAPEN = {
   bage: { skarpa: 0.1, namn: 'Pilbågen', skada: 0.1, takt: 1.2, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🔱', kast: { rack: 12, skada: 0.4, skott: 12, ammo: 'pilar', pil: true, fastnar: true, slag: 'stick' } }, // steg 8.7.6; pilen sitter kvar i såret (steg 9.5.21)
   slunga: { skarpa: 0, namn: 'Slungan', skada: 0.08, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 10, skada: 0.3, skott: 12, ammo: 'sten' }, liten: true },
   benspade: { skarpa: 0.15, namn: 'Benspaden', skada: 0.28, takt: 1.4, rack: 1.3, slag: 'slag', ord: 'slår', tecken: '{sym_benspade}' },
-  sten: { skarpa: 0, namn: 'Stenen', skada: 0.25, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 8, skada: 0.22, skott: 3 } }, // tre stenar att kasta, sedan slår man med den sista
+  sten: { skarpa: 0, namn: 'Stenen', skada: 0.25, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 8, skada: 0.22, skott: 3, sjalv: true } }, // tre stenar att kasta, sedan slår man med den sista
   bett: { skarpa: 0.2, namn: 'Tänderna', skada: 0.1, takt: 0.8, rack: 0.7, slag: 'bett', ord: 'biter', tecken: '🦷' },
   vargbett: { skarpa: 0.4, namn: 'Vargens käftar', skada: 0.28, takt: 1.4, rack: 0.9, slag: 'bett', ord: 'biter', tecken: '🐺' }, // vargen biter hårt (steg 3.7.1)
   betar: { skarpa: 0.5, namn: 'Vildsvinets betar', skada: 0.3, takt: 1.3, rack: 0.9, slag: 'stick', ord: 'river upp', tecken: '🦷' }, // vildsvinet (steg 10.10.4)
@@ -489,7 +490,7 @@ export interface Kampe {
   runtP?: { x: number; y: number; mal?: number }; /* punkten på vägen runt dem som står i vägen */ overraskad?: number; /* den som inte sett sin anfallare komma (steg B.30): så många sekunder till innan hen märker det, om ingen slår henne eller honom först */ vant: number; platsV?: { m: number; i: number; x: number; y: number }; /* platsen vid målet m som hen går till (steg B.34), och var målet stod när hen valde den (steg 16.3.289) */ runtSida?: 1 | -1; /* åt det håll hen går runt någon (steg B.20) ... */ runtMot?: { x: number; y: number; mal?: number }; /* ... och dit hen var på väg när hen valde sidan (steg 16.3.289) */ oppning?: number; kastVant?: number; mal?: number; backar?: true; // sekunder till nästa slag, sedan väntan på en öppning hos den som står och slåss (STRID.glesare) och för nästa kast in i en närstrid, målet, och om hen backar undan för att hämta andan
   slag: number; traffar: number; gjort: number; // för rapporten: slag, träffar och summan av skadornas grad
   reserv?: Vapen; skott?: number; // steg 3.7.7: reservvapnet i bältet och kasten som är kvar
-  har?: number; // så många skott hen har med sig till sitt vapen (pilarna, stenarna, steg 15.1.69); utan talet de vapnet rymmer (kast.skott)
+  ammo?: Record<string, number>; // det hen har kvar att skjuta och kasta: pilarna (av slaget pil) och stenarna (steg 15.1.69 och 16.3.366). Kämpen i arenan utan person har inget tal: då gäller vapnets antal (skottTill)
   haller?: true; vantar?: true; ifatt?: true; vada?: number; // håller avståndet, väntar på fritt läge, blev ifattsprungen utan reserv, vådaträffar
   tung?: number; // steg 3.7.8: bördan (det hen bär genom vad hen orkar, 0–1) ...
   ligger?: number; bocker?: number; later?: number; // ... sekunder kvar på marken och kvar av att böja sig ner, den hen låter resa sig
@@ -506,7 +507,7 @@ export interface Kampe {
 export interface StridRad { t: number; h: Handelse; a?: number; b?: number; d?: Kroppsdel; k?: SkadaTyp; g?: number; v?: Vapen; kl?: string; kast?: 1; sl?: 1; l?: number }
 export interface Strid {
   avsikt: Avsikt; t: number; w: number; h: number; r: number; vind: number; dimma: number; // vind = blåsten 0–1 och dimma = dimman 0–1 (vädret)
-  halt: number; marken: { v: Vapen; x: number; y: number; av: number }[]; // halkan 0–1 och vapnen som tappats (steg 3.7.8)
+  halt: number; marken: { v: Vapen; x: number; y: number; av: number; kast?: number }[]; // halkan 0–1 och vapnen som tappats (steg 3.7.8), med kasten de har kvar (steg 16.3.366)
   banret?: { x: number; y: number; sida: 0 | 1 }[]; // banren som ligger på marken och vems de är (merkesmannen, steg 15.5.13)
   hinder?: Hinder[]; // väggarna på platsen (steg 3.7.20)
   kampar: Kampe[]; logg: StridRad[];
@@ -530,20 +531,29 @@ export function slump(st: Strid) {
 // kämpens rad i registret KAMPAR (steg 10.1.2): djur = sorten, och den som inget säger är en människa
 const sortAv = (k: { djur?: string }) => kampeSort(k.djur);
 const kampeAv = (k: Uppstallning['kampar'][number]): Kampe => ({
-  ...k, st: { ...k.st }, klader: [...k.klader], skador: [], blod: k.blod0 ?? 1, // den som redan blöder går in i striden med det blod hen har kvar
+  ...k, st: { ...k.st }, klader: [...k.klader], ...(k.ammo ? { ammo: { ...k.ammo } } : {}), skador: [], blod: k.blod0 ?? 1, // den som redan blöder går in i striden med det blod hen har kvar
   modNu: clamp(STRID.modStart + (k.st.mod / 20) * STRID.modMod + (k.st.torst ?? 0) * STRID.torst + (k.st.vana ?? 0) * VANA.mod /* den vane börjar med mer mod (steg 15.5.4) */, 0.05, 1), lage: 'strid', vant: 0, slag: 0, traffar: 0, gjort: 0,
 });
 // hur stort ett modfall blir för k (steg B.23): den vane tappar mindre (steg 15.5.4), den modiga mindre och den räddhågade mer (steg 9.2.116),
 // och den som har mycket på spel mindre (STRIDSPEL), och den berusade, som ser faran som mindre, mindre (kämpens fara, steg 16.3.185).
 // Samma för såren, vännerna som faller eller flyr och dem som ger upp
 const modFall = (k: Kampe) => (1 - VANA.fall * (k.st.vana ?? 0)) * clamp(1 + STRID.modFeg * (10 - k.st.mod) / 10, 1 - STRID.modFeg, 1 + STRID.modFeg) * (k.spel ? STRIDSPEL[k.spel].fall() : 1) * (k.fara ?? 1);
+// skotten (steg 16.3.366, Inga lagningar ovanpå): det vapnet v skjuter eller kastar, och så många skott kämpen k har till det. Skotten är de
+// man har med sig (Kampe.ammo), högst så många som vapnet rymmer (kast.skott); det som kastas helt (spjutet) och kämpen utan person har
+// de kast vapnet har kvar (kast, från marken). Samma för den som börjar striden, den som kommer till den och den som tar upp ett vapen
+const skottAv = (v: Vapen) => VAP[v].kast?.sjalv ? v : VAP[v].kast?.ammo;
+export function skottTill(k: Pick<Kampe, 'ammo'>, v: Vapen, kast?: number): number | undefined {
+  const kv = VAP[v].kast, am = skottAv(v);
+  if (!kv) return undefined;
+  return am && k.ammo ? Math.min(kv.skott, k.ammo[am] ?? 0) : kast ?? kv.skott;
+}
 export function nyStrid(u: Uppstallning, fro: number): Strid {
   const kampar: Kampe[] = u.kampar.map(kampeAv);
   const st: Strid = { avsikt: u.avsikt, t: 0, w: u.w, h: u.h, r: fro | 0, vind: u.vind ?? 0, dimma: u.dimma ?? 0, halt: u.halt ?? 0, marken: [], kampar, logg: [{ t: 0, h: 'borjar' }] };
   if (u.hinder?.length) st.hinder = u.hinder.map(o => ({ ...o }));
   if (u.karta) st.karta = true; // på kartans rutor (steg 10.1.4)
   if (!AVS[u.avsikt].vapen) for (const k of kampar) if (!sortAv(k).naturligt) { k.vapen = 'hand'; k.reserv = undefined; }
-  for (const k of kampar) { const kv = VAP[k.vapen].kast; if (kv) k.skott = k.har !== undefined ? Math.min(kv.skott, k.har) : kv.skott; }
+  for (const k of kampar) { const n = skottTill(k, k.vapen); if (n !== undefined) k.skott = n; }
   for (const k of kampar) k.vant = slump(st) * VAP[k.vapen].takt; // ingen slår exakt samtidigt (den första öppningen är när man möts)
   for (const k of kampar) if (k.ledare === 'fram' && sortAv(k).leder && !AVS[u.avsikt].lek) st.logg.push({ t: 0, h: 'leder', a: k.id });
   return st;
@@ -1097,6 +1107,7 @@ function kasta0(st: Strid, a: Kampe, b: Kampe) {
   const v = VAP[a.vapen], kv = v.kast!, d = dist(a, b) / kv.rack;
   slar(a);
   a.skott = (a.skott ?? 1) - 1;
+  const am = skottAv(a.vapen); if (am && a.ammo) a.ammo[am] = Math.max(0, (a.ammo[am] ?? 0) - 1); // skottet tas ur det hen har med sig (steg 16.3.366)
   const van = vanVid(st, a, b);
   const chans = chansMot(a, b, a.st.sikte ?? a.st.skicklighet) * (1 - STRID.langt * d) * (1 - STRID.vind * st.vind * d) * (1 - STRID.dimma * st.dimma * d);
   // skölden tar kast och pilar (steg 8.7.3), och ett träd, en vägg eller vattnet mellan dem är ett skydd: pilen träffar trädet hälften av gångerna (steg 8.7.7)
@@ -1114,7 +1125,7 @@ function kasta0(st: Strid, a: Kampe, b: Kampe) {
   if (kv.reserv || !a.skott) byt(st, a); // spjutet är kastat: till reservvapnet (stenarna: den sista slår man med)
 }
 function byt(st: Strid, a: Kampe) {
-  if (!VAP[a.vapen].kast?.reserv && a.skott === 0) { a.skott = undefined; return; } // den sista stenen har man kvar i handen
+  if (!VAP[a.vapen].kast?.reserv && a.skott === 0) return; // den sista stenen har man kvar i handen
   const ny = a.reserv ?? 'hand';
   a.reserv = undefined; a.skott = undefined; a.haller = undefined; a.vapen = ny; a.vant = Math.max(a.vant, STRID.byta);
   st.logg.push({ t: st.t, h: 'byter', a: a.id, v: ny });
@@ -1209,7 +1220,10 @@ function omkull(st: Strid, k: Kampe, av?: Kampe) {
 // vapnet hamnar på marken (händerna och betten tappar man inte)
 function tappa(st: Strid, k: Kampe) {
   if (sortAv(k).naturligt || k.vapen === 'hand') return; // ett djur tappar aldrig sina tänder eller käftar
-  st.marken.push({ v: k.vapen, x: clamp(k.x + slump(st) - 0.5, 0.3, st.w - 0.3), y: clamp(k.y + slump(st) - 0.5, 0.3, st.h - 0.3), av: k.id });
+  // vapnet minns kasten det har kvar (steg 16.3.366): den tappade stenen är en sten, och de andra har hen kvar
+  const sjalv = VAP[k.vapen].kast?.sjalv, kast = sjalv ? Math.min(1, k.ammo?.[k.vapen] ?? k.skott ?? 0) : k.skott;
+  if (sjalv && k.ammo) k.ammo[k.vapen] = (k.ammo[k.vapen] ?? 0) - kast!;
+  st.marken.push({ v: k.vapen, ...(kast !== undefined ? { kast } : {}), x: clamp(k.x + slump(st) - 0.5, 0.3, st.w - 0.3), y: clamp(k.y + slump(st) - 0.5, 0.3, st.h - 0.3), av: k.id });
   st.logg.push({ t: st.t, h: 'tappar', a: k.id, v: k.vapen });
   k.vapen = 'hand'; k.skott = undefined; k.haller = undefined;
 }
@@ -1256,7 +1270,8 @@ function plocka(st: Strid, k: Kampe) {
   st.marken.forEach((o, j) => { const d = Math.hypot(o.x - k.x, o.y - k.y); if (d <= bd) { bd = d; i = j; } });
   if (i < 0) return; // någon annan hann före
   const [o] = st.marken.splice(i, 1);
-  k.vapen = o.v; k.skott = VAP[o.v].kast?.skott;
+  if (k.ammo && VAP[o.v].kast?.sjalv) k.ammo[o.v] = (k.ammo[o.v] ?? 0) + (o.kast ?? 1); // en sten till att kasta (steg 16.3.366)
+  k.vapen = o.v; k.skott = skottTill(k, o.v, o.kast);
   st.logg.push({ t: st.t, h: 'plockar', a: k.id, b: o.av === k.id ? undefined : o.av, v: o.v });
 }
 
@@ -1534,9 +1549,9 @@ export function stridTillSlut(st: Strid, v?: StridVarld) { if (v) iVarlden(v, ()
 
 // en kämpe kommer till en strid som pågår
 export function laggTill(st: Strid, k: Uppstallning['kampar'][number]) {
-  const n = kampeAv(k), kv = VAP[n.vapen].kast;
+  const n = kampeAv(k);
   if (!AVS[st.avsikt].vapen && !sortAv(n).naturligt) { n.vapen = 'hand'; n.reserv = undefined; }
-  if (kv) n.skott = kv.skott;
+  const sk = skottTill(n, n.vapen); if (sk !== undefined) n.skott = sk; // bara de skott hen har med sig (steg 16.3.366)
   n.vant = slump(st) * VAP[n.vapen].takt;
   st.kampar.push(n); st.logg.push({ t: st.t, h: 'kommer', a: n.id });
 }
@@ -1699,9 +1714,10 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
   const skjuter = (v: Vapen) => !!VAP[v].kast && !VAP[v].kast!.reserv && bar.some(o => o !== v && VAP[o as Vapen]?.liten);
   const val = (v: Vapen) => (skjuter(v) ? 1 : 0) + Math.max(VAP[v].skada, VAP[v].kast && !VAP[v].kast!.reserv ? VAP[v].kast!.skada : 0) * (1 + STRID.tyckeVal * smakAv(p, 'v:' + v));
   const vapen = MANNISKOVAPEN.filter(v => bar.includes(v) && ammoHar(p, v)).sort((a, b) => val(b) - val(a))[0] ?? 'hand';
-  // så många skott hen har med sig: pilarna av det bästa slaget, slungans stenar och stenarna i handen (en gäst har sina egna)
-  const am = vapen === 'sten' ? 'sten' : vapnetsAmmo(vapen), pil = !p.gast && VAP[vapen].kast?.pil ? bastaBurna(p, 'pilar') : undefined;
-  const har = p.gast || !am ? undefined : vapen === 'sten' ? p.ammo?.sten?.n ?? 0 : burna(p, pil ?? am);
+  // det hen har med sig att skjuta och kasta, också till ett vapen hen tar upp i striden (steg 16.3.366): pilarna av det bästa slaget och
+  // stenarna. En gäst har sina egna till det vapen hen kom med
+  const pil = p.gast ? undefined : bastaBurna(p, 'pilar'), ammo: Record<string, number> = {};
+  for (const v of MANNISKOVAPEN) { const am = skottAv(v); if (am) ammo[am] = Math.max(ammo[am] ?? 0, burna(p, bastaBurna(p, am) ?? am), p.gast && bar.includes(v) ? VAP[v].kast!.skott : 0); }
   const res = (MANNISKOVAPEN.filter(v => v !== vapen && VAP[v].liten && bar.includes(v)) as Vapen[]).sort((a, b) => VAP[a].takt - VAP[b].takt)[0]; // den snabbaste (kniven)
   const reserv = res && (p.reservAlltid || (harBalte(s, p) && paSigVikt(s, p) + viktOf(res) <= capacity(s, p) * UTRUSTNING.kropp)) ? res : undefined;
   // vapnens kvalitet (steg 12.2.6): det bästa tinget av varje vapen hen har, och skadan gånger STRID.kvSkada efter kvaliteten
@@ -1715,7 +1731,7 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
     ...(Object.keys(kan).length ? { kan } : {}),
     ...(rusDov(p) < 1 ? { dov: rusDov(p) } : {}), // bärsärkagången (steg 15.6.6)
     ...(rusFara(p) < 1 ? { fara: rusFara(p) } : {}), // den berusade ser faran som mindre (steg 16.3.185)
-    emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, har, skoldJarn: bar.includes('jarnskold') && !TVA_HAND.has(vapen) && !banret ? true : undefined, skold: (bar.includes('skold') || bar.includes('jarnskold')) && !TVA_HAND.has(vapen) && !banret ? true : undefined, ...(banret ? { baner: sida } : {}), klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
+    emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, ammo, skoldJarn: bar.includes('jarnskold') && !TVA_HAND.has(vapen) && !banret ? true : undefined, skold: (bar.includes('skold') || bar.includes('jarnskold')) && !TVA_HAND.has(vapen) && !banret ? true : undefined, ...(banret ? { baner: sida } : {}), klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
     st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now) + rusMod(p), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p), vana: p.vana ?? 0 },
   };
 }
