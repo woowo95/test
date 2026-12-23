@@ -65,7 +65,7 @@ export const TRO = balans('tro', {
   namn: 3, // när så här många tror får tron ett namn, en symbol och en berättelse (steg 4.1.2.3)
   styrka: 60, // så stark är tron hos den som grundar den (0–100)
   bekrafta: 10, // ett nytt tecken gör tron så här mycket starkare hos den som redan tror
-  drom: 0.05, // chansen per timme man sover att drömma något man inte kan förklara (steg 16.3.172: en vuxen sover ungefär en timme på klockan per dygn, så ungefär en gång på 20 dygn); bara den mycket andliga tolkar det
+  drom: 0.012, // chansen per timme man sover att drömma något man inte kan förklara (steg 16.3.172: en vuxen sover ungefär fyra timmar på klockan per dygn sedan sömnbehovet kom, steg 16.1.140, så ungefär en gång på 20 dygn); bara den mycket andliga tolkar det
   samma: 24, // den som var med om samma sak inom så här många timmar efter att någon tolkade den delar den tron
   skalaSlump: 15, // så mycket (gånger gauss) en ny tros skalor skiljer sig från tecknets
   // tron sprids i samtal (steg 4.1.2.2)
