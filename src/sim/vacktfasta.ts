@@ -44,6 +44,7 @@ export function byggFasta(b: State, r: VarldRad) {
     if (q.kp?.kropp) {
       p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: b.nextId++, x: f0.x, y: f0.y } as Person);
       p.mother = undefined; p.father = undefined; p.partner = undefined; // släkten finns i den andra byn
+      for (const id in p.tek) if (!r.tek.includes(id)) delete p.tek[id]; // hen kan bara det byn kan: det raden tappat kommer inte tillbaka genom hen (steg 16.3.356)
       const at = freeNear(b, f0.x + 1, f0.y + 1); p.x = at.x; p.y = at.y;
     } else {
       p = newPerson(b, q.kon, q.fodd ?? b.now - VACKTFASTA.alder * DAY);

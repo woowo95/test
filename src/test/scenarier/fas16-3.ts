@@ -6691,3 +6691,37 @@ SCENARIER.vacktledare = {
     return ut;
   },
 };
+
+SCENARIER.vackttappad = {
+  lang: true,
+  text: 'Steg 16.3.356: en fast person med sparad kropp kan bara det byn kan (byggFasta i vacktfasta.ts). En person som kan krukor pratar med en besökare och sparas som fast. Raden tappar krukorna och byn väcks: hen är där med sina färdigheter, sina minnen och de tekniker raden har kvar, men ingen i byn kan krukor, och när byn somnat finns tekniken inte i raden. Tappar raden inget kan hen krukor också vid nästa besök',
+  kor: () => {
+    const ut: [string, boolean][] = [], tek = 'kruka';
+    for (const tappar of [true, false]) {
+      const { s, r } = somnaBy(true)!, namn = tappar ? 'raden tappar krukorna' : 'raden har kvar krukorna';
+      const vack = () => { const b = SIM.vackBy(s, r.nr)!; b.now = Math.max(b.now, s.now); return b; };
+      const med = (k: string): string[] => [...SIM.TEK[k].krav.flatMap(med), k];
+      r.tek = [...new Set([...r.tek, ...med(tek)])];
+      const kvar = r.tek.find(k => k !== tek && SIM.TEK[k])!; // en teknik raden har kvar
+      // första besöket: hen som kan båda teknikerna pratar med en besökare och blir fast
+      const b1 = vack(), mp = living(b1).find(p => p.fastRoll === undefined && ageOf(p, b1.now) >= ALDER.vuxen)!;
+      Object.assign(mp.tek ??= {}, { [tek]: 1, [kvar]: 1 });
+      mp.skill.matlagning = 13; // mer än byggKunskap kan ge
+      (mp.lardomar ??= []).push({ k: 'samla', a: 12, v: 3, c: 0.8, t: b1.now });
+      (b1.besokare ??= {})[-7] = vuxna(s)[0].id;
+      b1.rels[SIM.relKey(mp.id, -7)] = { chem: 0.5, op: 0.6, rom: 0, talks: 3, flags: 0 };
+      SIM.somna(s, b1);
+      const kropp = r.syn!.personer.find(q => q.namn === mp.name)?.kropp;
+      ut.push([`${namn}, före: ${mp.name} är fast och sparad med krukor och ${kvar}, och raden kan krukor`, !!kropp && SIM.knows(kropp as SIM.Person, tek) && SIM.knows(kropp as SIM.Person, kvar) && r.tek.includes(tek)]);
+      if (tappar) r.tek = r.tek.filter(k => k !== tek);
+      const b2 = vack(), hen = b2.people.find(p => p.name === mp.name && p.fastRoll !== undefined), kan = living(b2).filter(p => SIM.knows(p, tek)).length;
+      if (tappar) ut.push([`${namn}: ingen i byn kan dem när den väcks (${kan})`, kan === 0]);
+      else ut.push([`${namn}: hen kan dem när byn väcks`, !!hen && SIM.knows(hen, tek)]);
+      ut.push([`${namn}: hen kan fortfarande ${kvar} och har sina färdigheter och minnen kvar`, !!hen && SIM.knows(hen, kvar) && hen.skill.matlagning === 13 && (Object.keys(kropp!.skill) as SIM.Skill[]).every(k => hen.skill[k] >= kropp!.skill[k]) && !!hen.lardomar?.some(l => l.k === 'samla' && l.a === 12 && l.v === 3 && l.c === 0.8)]);
+      b2.now += HOUR;
+      SIM.somna(s, b2);
+      ut.push([`${namn}: när byn somnat ${tappar ? 'finns de inte' : 'finns de'} i raden, och ${kvar} finns kvar`, r.tek.includes(tek) === !tappar && r.tek.includes(kvar)]);
+    }
+    return ut;
+  },
+};
