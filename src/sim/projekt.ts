@@ -21,7 +21,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
-import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -192,13 +192,15 @@ const redskap = (g: string): ProjektDef => {
     namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: plaggVikt(g) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), ...(GORS[g].some(arVapen) ? { vapen: true as const, spel: vapenSpel(k) } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
     // under bufferten: hur stor del som saknas. Över den, upp till taket (steg 10.2.74): ett till är värt mindre ju närmare taket,
     // och det som kan ersättas av ett bättre är också värt något; vägs med poäng mot att fylla förråden
+    // fattas ett visst slag (vinet väntar på en stor kruka) väger det slagets brist, hur många andra slag byn än har (steg 16.3.445)
     brist: s => {
       const v = villAv(s, g), har = harAv(s, g);
       if (v <= 0) return 0;
-      if (har < v) return clamp((v - har) / v, 0, 1);
+      const slag = slagBristNu(s, g);
+      if (har < v) return Math.max(clamp((v - har) / v, 0, 1), slag);
       const tak = takAv(s, g); // taket gäller också det som ersätter ett sämre: det sämre finns kvar tills det slits ut
-      if (har >= tak) return 0;
-      return PROJEKT_TAL.overBuffert * Math.min(1, (tak > v ? (tak - har) / (tak - v) : 0) + utbytbara(s, g) / v);
+      if (har >= tak) return slag;
+      return Math.max(slag, PROJEKT_TAL.overBuffert * Math.min(1, (tak > v ? (tak - har) / (tak - v) : 0) + utbytbara(s, g) / v));
     },
     ko: { act: g as Act, get min() { return (RECEPT as Record<string, { min?: number } | undefined>)[g]?.min ?? 0; }, saknas: s => Math.max(0, Math.ceil(villAv(s, g) - harAv(s, g) - 1e-9)) },
     egen: (s, fam) => villAv(s, g) > 0 && !tingOf(s).some(t => t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0, // ingen i familjen äger ett

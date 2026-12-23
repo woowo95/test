@@ -301,6 +301,11 @@ function nalTill(s: State, p: Person, k: string) {
 }
 // det slag i en grupp som byn saknar just nu, när bristen gäller ett visst slag (fängelsets stora kruka, steg 16.1.155); sätts i steg.ts
 export const SLAGVILL: Record<string, (s: State) => string | undefined> = {};
+// hur mycket byn saknar av slaget k i en sådan grupp (0 till 1): gruppens brist, eller slagets när ett arbete väntar på just det
+// (steg 16.3.445). Projektet som gör redskapet väger den (redskap i projekt.ts); sätts i steg.ts
+export const SLAGBRIST: Record<string, (s: State, k: string) => number> = {};
+// bristen på det slag byn saknar i gruppen g, eller 0 när inget visst slag fattas
+export const slagBristNu = (s: State, g: string) => { const k = SLAGVILL[g]?.(s); return k ? SLAGBRIST[g]?.(s, k) ?? 0 : 0; };
 // slagen i gruppen g som p gör nu: det byn saknar när p kan tekniken till det, annars alla. Saknas materialet till det slaget hämtas
 // det (receptTill), och inget annat slag, som inte hjälper, görs i stället (steg 16.3.209)
 const slagNu = (s: State, p: Person, g: string) => { const v = SLAGVILL[g]?.(s), tek = v && SAKER[v]!.skaffa!.tek; return v && (!tek || knows(p, tek)) ? [v] : GORS[g]; };

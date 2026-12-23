@@ -121,16 +121,19 @@ export function krukaBrannaVal(s: State, p: Person) {
   const at = k && rutaVidEld(s, f, k.x!, k.y!);
   return k && at ? { t: k, at, f } : undefined;
 }
-// hur stor del byn saknar av slaget k till arbetena som väntar på en ledig kruka (steg 16.3.209), satt i vatskor.ts
-export const krukBrannKrok = { brist: (_s: State, _k: string) => 0 };
-// hur mycket byn saknar av den torra krukan: av gruppen den hör till (1 − de färdiga mot de byn vill ha, förrådsmålen, REDSKAPMAL) eller
-// av slaget, det största (en stor kruka fattas när vinet väntar på den, hur många små byn än har)
-export function krukaBrannBrist(s: State, t: Ting) {
-  const g = gruppOf(t.k), vill = REDSKAPMAL[g] ? villAv(s, g) : 0;
-  if (vill <= 0) return krukBrannKrok.brist(s, t.k);
-  const klara = tingOf(s).reduce((n, q) => n + (gruppOf(q.k) === g && q.ler === undefined ? 1 : 0), 0);
-  return Math.max(clamp(1 - klara / vill, 0, 1), krukBrannKrok.brist(s, t.k));
+// hur stor del byn saknar av slaget k till arbetena som väntar på en ledig kruka (steg 16.3.209), satt i vatskor.ts. klara: utan
+// krukorna som torkar och bränns
+export const krukSlagKrok = { brist: (_s: State, _k: string, _klara: boolean) => 0 };
+// hur mycket byn saknar av slaget k (0 till 1): av gruppen det hör till (1 − de som finns mot de byn vill ha, förrådsmålen, REDSKAPMAL)
+// eller av slaget, det största (en stor kruka fattas när vinet väntar på den, hur många små byn än har). Den som formar en kruka räknar
+// också dem som torkar och bränns, eftersom de är på väg (SLAGBRIST i redskap.ts, steg 16.3.445); den som bränner räknar bara de klara
+export function krukaBrist(s: State, k: string, klara: boolean) {
+  const g = gruppOf(k), vill = REDSKAPMAL[g] ? villAv(s, g) : 0, slag = krukSlagKrok.brist(s, k, klara);
+  if (vill <= 0) return slag;
+  const har = tingOf(s).reduce((n, q) => n + (gruppOf(q.k) === g && !(klara && q.ler !== undefined) ? 1 : 0), 0);
+  return Math.max(clamp(1 - har / vill, 0, 1), slag);
 }
+export const krukaBrannBrist = (s: State, t: Ting) => krukaBrist(s, t.k, true);
 // framme vid krukan: hen tar upp den och bär den mot elden
 export function krukaBrannUpp(s: State, p: Person, tk: Task) {
   const k = tingOf(s).find(t => t.id === tk.ref);
