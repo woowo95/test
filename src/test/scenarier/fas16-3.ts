@@ -9047,6 +9047,7 @@ SCENARIER.krukbehov = {
     const krukor = (s: SIM.State) => SIM.tingOf(s).filter(t => !!SIM.krukaAv(t.k));
     const pynt = (s: SIM.State) => Math.round(living(s).reduce((n, q) => n + (SIM.villPynt(s, q, 'kruka') ? SIM.pyntLust(s, q) : 0), 0));
     const tom = (s: SIM.State, k: string) => Object.assign(SIM.addTool(s, k, vuxna(s)[0]!), { hos: undefined }) as SIM.Ting;
+    const gjord = (t: SIM.Ting) => t.gjord !== undefined; // krukan gjordes i byn (toolDone); en inflyttad eller hemkommen kruka räknas inte som gjord
     // byn har en vuxen som kan göra krukor: dör eller flyttar hen tar en annan vuxen vid
     const kunnig = (s: SIM.State, tek: Record<string, number>) => { const v = vuxna(s).filter(q => !q.gast); if (v[0] && !v.some(q => q.tek?.kruka)) v[0].tek = { ...tek }; egenMat(s); };
     // byn har mat, och den vuxnes familj äger så mycket av den som bufferten säger, så att hen inte samlar åt sig själv i en by som har nog
@@ -9118,7 +9119,7 @@ SCENARIER.krukbehov = {
     const nogStora = krukor(m).filter(t => t.k === 'lerkruka_stor').length, sedan = SIM.krukSlag(m);
     krukSaknas(w);
     const vinBehov = w.krukBehov?.[0]?.slice(1), forut = new Set(krukor(w).map(t => t.id)); let vinTim = 0, forsta: string | undefined;
-    while (!w.stat?.tappat_vin && vinTim < 30) { kor(w, 1, () => { kunnig(w, { kruka: 1, bryggkar: 1 }); for (const t of krukor(w)) { t.ler = undefined; if (!forut.has(t.id)) forsta ??= t.k; } }); vinTim++; }
+    while (!w.stat?.tappat_vin && vinTim < 30) { kor(w, 1, () => { kunnig(w, { kruka: 1, bryggkar: 1 }); for (const t of krukor(w)) { t.ler = undefined; if (!forut.has(t.id) && gjord(t)) forsta ??= t.k; } }); vinTim++; }
     const iStor = krukor(w).filter(t => t.k === 'lerkruka_stor' && t.inne?.v === 'vin').reduce((n, t) => n + t.inne!.n, 0) + (w.stat?.drack_vin ?? 0);
     // med riktig torkning (ler rörs inte): krukan som fattas är formad men inte ledig än på ungefär ett dygn, och arbetet väntar på
     // den hela tiden. Den är på väg, så byn gör inga fler för det och målet stiger inte av krukorna som torkar
@@ -9131,7 +9132,7 @@ SCENARIER.krukbehov = {
       // behall: går en av krukorna byn hade från början sönder, eller flyttar någon med sin, får byn en likadan i stället, så att byn har de krukor provet säger
       const hade: Record<string, number> = {}; for (const t of krukor(b)) hade[t.k] = (hade[t.k] ?? 0) + 1;
       const bytUt = () => { for (const k in hade) for (let n = krukor(b).filter(t => t.k === k).length; n < hade[k]!; n++) id.add(tom(b, k).id); };
-      kor(b, tim, () => { torkar = Math.max(torkar, krukor(b).filter(t => t.ler !== undefined).length); varje(b); kunnig(b, tek); if (behall) bytUt(); for (const t of krukor(b)) if (!id.has(t.id)) { id.add(t.id); nya.push(t.k); } mest = Math.max(mest, krukaVill(b)); grund = Math.max(grund, krukGrund(b)); if (b.krukBehov !== minns) { minns = b.krukBehov; flest = Math.max(flest, vantarNu()); } tak = Math.max(tak, Math.ceil(krukGrund(b) * SIM.REDSKAP.tak), krukaVill(b)); });
+      kor(b, tim, () => { torkar = Math.max(torkar, krukor(b).filter(t => t.ler !== undefined).length); varje(b); kunnig(b, tek); if (behall) bytUt(); for (const t of krukor(b)) if (!id.has(t.id)) { id.add(t.id); if (gjord(t)) nya.push(t.k); } mest = Math.max(mest, krukaVill(b)); grund = Math.max(grund, krukGrund(b)); if (b.krukBehov !== minns) { minns = b.krukBehov; flest = Math.max(flest, vantarNu()); } tak = Math.max(tak, Math.ceil(krukGrund(b) * SIM.REDSKAP.tak), krukaVill(b)); });
       return { nya, vantar, lugnt: mest <= Math.max(antal0, grund) + flest, forst, slag, mest, tak, torkar, har: krukor(b).length };
     };
     const vinby = (fro: number, mellan: number) => {
