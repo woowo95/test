@@ -10841,7 +10841,7 @@ SCENARIER.hjalpslag = {
       SIM.uppdragFram(s, sl, s.now); SIM.besokIn(s, sl);
       SIM.useMap(b);
       for (const h of SIM.housesOf(b)) if (h.klar === undefined) h.klar = b.now;
-      for (const x of SIM.bitsOf(b)) { x.b = 1; x.mat = Math.max(x.mat, SIM.MATERIAL[x.m].n); }
+      for (const x of SIM.bitsOf(b)) { x.b = 1; x.mat = Math.max(x.mat, SIM.MATERIAL[x.m].n); SIM.groundOf(b).trees[x.y * SIM.W + x.x] = 0; } // där en vägg står finns inget träd, som när byn bygger själv
       for (const f of SIM.faltOf(b)) for (const r of SIM.rutorAv(f)) if (r.st === 'mogen') { r.st = 'vaxer'; r.v = 0.2; }
       SIM.useMap(s);
       return { s, b, sl, gaster: b.people.filter(x => x.gast?.hjalp) };

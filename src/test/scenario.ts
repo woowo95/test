@@ -16,6 +16,8 @@ import './scenarier/alla';
 import { LANG_S, SCENARIER } from './scenarier/hjalp';
 import { gangLangsam, gangVakt } from '../sim/gang';
 import { svavar, uttagVakt } from '../sim/lager';
+import { valVakt } from '../sim/val';
+import { valRaknare } from './valvakt';
 import { vacktLarm } from '../sim/vackt';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -63,16 +65,22 @@ async function korHar(namn: string) {
   // vakten för den väckta byn (steg 16.3.273): en by som byggts och inte stämmer med sin rad
   let vackt: string | undefined, nVackt = 0;
   vacktLarm.lyss = (typ, text) => { nVackt++; vackt ??= `${typ}: ${text}`; };
+  // vakten för den som väljer samma sak om och om igen (valvakt.ts)
+  let slinga: string | undefined, nSlinga = 0;
+  const raknare = valRaknare(text => { nSlinga++; slinga ??= text; });
+  valVakt.lyss = raknare.lyss;
   // gränssnittets läge börjar som i ett nytt spel: i en grupp lämnade ett scenario annars kvar en vald flik åt nästa (handlarrel
   // lämnade relationerna öppna, och handslag såg då inte bytena)
   Object.assign(ui, structuredClone(UI_START)); stangAllaHjalp(); // och inget är utfällt (gudar lämnade Övriga trosriktningar öppna, steg 12.1.113)
   const register0 = registerBild();
   const cpu0 = process.threadCpuUsage(), k = await sc.kor(); // ett scenario får vänta på något (sparbas: databasen)
-  gangVakt.lyss = undefined; uttagVakt.lyss = undefined; vacktLarm.lyss = undefined;
+  gangVakt.lyss = undefined; uttagVakt.lyss = undefined; vacktLarm.lyss = undefined; valVakt.lyss = undefined;
+  if (process.env.VALFLEST) console.log(`${namn}: flest val av samma sak på en timme ${raknare.flest()}`);
   // vakten för det som blir kvar (steg 12.1.113): ett register eller annat i simuleringen som scenariot ändrat och inte ställt tillbaka
   const andrat = registerAndrat(register0);
   if (andrat.length) k.push([`vakten: scenariot lämnar ${andrat.join(', ')} ändrat efter sig (ställ tillbaka det i en finally)`, false]);
   if (svav) k.push([`vakten: något svävar (${nSvav} ggr), första: ${svav}`, false]);
+  if (slinga) k.push([`vakten: någon väljer samma sak om och om igen (${nSlinga} ggr), första: ${slinga}`, false]);
   if (vackt) k.push([`vakten: en väckt by stämmer inte med sin rad (${nVackt} ggr), första: ${vackt}`, false]);
   if (langsam) k.push([`vakten: någon går mycket långsamt utan flera skäl (${nLangsam} ggr), första: ${langsam}`, false]);
   const ok = k.every(([, b]) => b);

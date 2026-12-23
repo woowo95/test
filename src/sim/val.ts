@@ -1250,7 +1250,14 @@ function omvagVikt({ s, p, v }: { s: State; p: Person; v: Val }) {
   return tid / (tid + om);
 }
 // den som väljer om medan hen bär en möbel (nöden, svimningen) ställer ner den först, som när hen avbryts (steg 16.1.159)
-export function chooseTask(s: State, p: Person) { if (p.task?.station) avbryt(s, p); iHelaForradet(() => valjTask(s, p)); } // valet ser hela förrådet (steg 11.1.74)
+export function chooseTask(s: State, p: Person) { // valet ser hela förrådet (steg 11.1.74)
+  const fore = p.task;
+  if (p.task?.station) avbryt(s, p);
+  iHelaForradet(() => valjTask(s, p));
+  valVakt.lyss?.(s, p, fore);
+}
+// vakten i testerna för den som väljer samma sak om och om igen (src/test/valvakt.ts). fore = uppgiften hen hade innan
+export const valVakt: { lyss?: (s: State, p: Person, fore: Task | undefined) => void } = {};
 function valjTask(s: State, p: Person) {
   if (fangeVal(s, p)) return; // den som sitter i fängelset (steg 11.12.1, fangelse.ts)
   if (p.svimmat) { p.task = { act: 'medvetslos', phase: 'do', tx: p.x, ty: p.y, until: s.now + 30 * MIN, carry: 0, dark: false, why: 'Har svimmat' }; return; } // kan inte göra något (steg 8.2.6)
