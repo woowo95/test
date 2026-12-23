@@ -374,18 +374,20 @@ SCENARIER.stationsvarde = {
     const led = by('ortkok', 'lakesalva', 'snickarbank', 'skold', 'bage'), rLed = rad(led, 'ortkok');
     const lim = SIM.cloneState(led); for (let i = 0; i < 2; i++) medVatska(lim, SIM.living(lim)[0]!, 'lerkruka_liten', 'benlim', 1); rakna(lim);
 
-    // 2. byn lever: en by med en plats för örtköket, eller ett påbörjat som blivit stående, och där alla har sina redskap och kläder
-    // (det som fattas är annars rockar och yxor, som går före). Örtköket byggs klart och limmet kokas
-    const lev = testBy(5, b => !SIM.harStation(b, 'ortkok') && (SIM.stationerOf(b).some(t => t.k === 'ortkok') || !!SIM.stationSite(b, 'ortkok')));
+    // 2. byn lever: en testby där örtköket står påbörjat eller har en plats, med material, vatten och kläder (det som fattas av dem går
+    // annars före). Örtköket byggs klart och limmet kokas
+    const lev = testBy(25, b => !SIM.harStation(b, 'ortkok') && (SIM.stationerOf(b).some(t => t.k === 'ortkok') || !!SIM.stationSite(b, 'ortkok')));
     const vux = SIM.living(lev).filter(p => !p.gast && SIM.ageOf(p, lev.now) >= SIM.ALDER.vuxen);
     for (const p of vux) p.tek = { ...p.tek, ortkok: 1, lakesalva: 1 };
-    for (const k of SIM.PROJEKT_LIST) if (SIM.GORS[k]) for (const p of vux) SIM.newTing(lev, SIM.GORS[k]![0]!, 1, p.id);
-    for (let i = 0; i < 3; i++) { SIM.addTool(lev, 'lerkruka_liten', vux[0]!).hos = undefined; medVatten(lev); }
-    fyll(lev); let tim = 0, stod = -1, kokt = -1, raknad = false;
+    for (const k of Object.keys(SIM.PLAGG)) if (SIM.GORS[k]) for (const p of vux) SIM.newTing(lev, SIM.GORS[k]![0]!, 1, p.id);
+    for (let i = 0; i < 3; i++) SIM.addTool(lev, 'lerkruka_liten', vux[0]!).hos = undefined;
+    let tim = 0, stod = -1, kokt = -1, raknad = false;
+    const limNu = () => SIM.vatskaAv(lev, 'benlim'), limFore = limNu();
     while (tim < 96 && kokt < 0) {
-      kor(lev, 1); tim++; fyll(lev); raknad ||= (lev.stationsVikt?.ortkok ?? 0) > 0;
+      fyll(lev); if (!SIM.harReceptVatten(lev)) medVatten(lev);
+      kor(lev, 1); tim++; raknad ||= (lev.stationsVikt?.ortkok ?? 0) > egen('ortkok');
       if (stod < 0 && SIM.harStation(lev, 'ortkok')) stod = tim;
-      if (SIM.vatskaAv(lev, 'benlim') >= 1) kokt = tim;
+      if (limNu() > limFore) kokt = tim;
     }
     const vStar = vikt(lev, 'ortkok'), kvarRad = rad(lev, 'ortkok').length;
 

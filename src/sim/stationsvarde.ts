@@ -11,6 +11,7 @@ import { DORRAR } from './byggnad';
 import { fargKrok } from './fargkrok';
 import { FALLOR } from './fisk';
 import { ALDER, ageOf, living } from './folk';
+import { ACTS } from './handlingar';
 import { amountOf } from './lager';
 import { GRODOR, faltOf } from './odling';
 import { PROJEKT, PROJEKT_LIST, viktNu, type ProjektDef } from './projekt';
@@ -66,7 +67,8 @@ export function stationsVantar(s: State): Record<string, StationsVantar[]> {
     if (d) return d.vrak ? [] : [{ tek: [...(d.tek.length ? [d.tek] : []), ...(d.kravTek ?? []).map(t => [t])], av: [...avAv(d.av), ...(d.verktyg ? [[[d.verktyg], 1] as const] : [])] }];
     const t = (TILLBEHOR as Record<string, { tek: readonly string[]; av: Record<string, number> }>)[k] ?? (DORRAR as Record<string, { tek: readonly string[]; av: Record<string, number> }>)[k];
     if (t) return [{ tek: [t.tek], av: avAv(t.av) }];
-    if (FALLOR[k]) return [{ tek: [[k]], av: [...avAv((RECEPT as Record<string, { av?: Record<string, number> }>)[k].av), ...(FALLOR[k].gravs ? [[['benspade'], 1] as const] : [])] }];
+    const krav = Object.entries(ACTS[k as Act]?.redskap ?? {}).filter(([, q]) => q!.kravs).map(([j]) => j); // redskapen arbetet inte går att göra utan
+    if (FALLOR[k]) return [{ tek: [[k]], av: [...avAv((RECEPT as Record<string, { av?: Record<string, number> }>)[k].av), ...(krav.length ? [[krav, 1] as const] : [])] }];
     const b = Object.values(BRANNINGAR).find(b => k in b.ut);
     if (b) return [{ tek: [[b.tek]], av: avAv(b.in) }];
     if (SAKER[k]?.skaffa?.av) return [sakSatt(k)];
@@ -95,7 +97,7 @@ export function stationsVantar(s: State): Record<string, StationsVantar[]> {
     if (gor.length) return gor.some(k => projektGar(k, utan, vag));
     // det ett djur ger: när det slaktas (djuret jagas eller finns i byn), eller medan det lever
     for (const d of DJURARTER) if ((d.slakt[m] || Object.values(d.vinter ?? {}).includes(m)) && platsFor(d.act, utan) && (kan(d.sak, 1, utan, vag) || Object.entries(TAMDJUR as Record<string, TamArt>).some(([a, t]) => t.slaktas === d.sak && tama(a)))) return true;
-    if (tamdjurOf(s).some(t => m === 'ull' && tamArt(t.art).ull || m === 'mjolk' && tamArt(t.art).mjolk)) return true;
+    if (tamdjurOf(s).some(t => (tamArt(t.art) as unknown as Record<string, unknown>)[m])) return true; // fältet på artens rad heter som saken (ullen, mjölken)
     if (!r || r.tek && !kanTeknik(r.tek)) return false;
     if (r.act) return !r.av || gar(sakSatt(m), utan, vag); // samlas, jagas, fiskas eller huggs
     // en gröda: den växer på ett fält, eller byn har eller får utsädet
