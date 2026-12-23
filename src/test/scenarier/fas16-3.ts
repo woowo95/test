@@ -6723,3 +6723,62 @@ SCENARIER.gaststrid = {
     ];
   },
 };
+SCENARIER.bildstengrund = {
+  lang: true,
+  text: 'Bildstenar om grundandet och högtiden (steg 16.3.265, BILDMOTIV i bildsten.ts och hogtid i UPPLEVELSER): i en by som är 20 dygn gammal (20 år i spelet) reser en grundare en bildsten om grundandet, en sten räcker för alla grundare, och när ingen grundare lever finns lusten inte kvar. En del av dem som var med när högtiden slutade minns den och kan resa en sten om den, tills lusten avtagit efter tre dygn. Rutan vid ett tryck säger vad stenarna visar',
+  kor: () => {
+    const utanMinnen = (s: SIM.State) => { for (const p of living(s)) { (p.tek ??= {}).stenhuggarplats = 1; p.bedrift = undefined; p.upp = []; p.intryck = []; p.sorg = undefined; } };
+    const grund = (s: SIM.State, p: SIM.Person) => SIM.bildHandelser(s, p, () => false).find(h => h.k === 'grundades');
+    const res = (s: SIM.State, p: SIM.Person) => {
+      const l = SIM.runstenLust(s, p), at = SIM.runstenPlats(s)!, n = SIM.runstenarOf(s).length;
+      SIM.setAmount(s, 'huggen_sten', 3); p.x = at.x + 0.5; p.y = at.y + 0.5;
+      if (l) SIM.runstenKlar(s, p, { act: 'runsten', phase: 'do', until: s.now, tool: l.slag, ref: l.om.id, tx: at.x + 0.5, ty: at.y + 0.5 } as SIM.Task);
+      return SIM.runstenarOf(s)[n];
+    };
+    // grundandet: byn är 20 dygn gammal
+    const s = SIM.createState(5, START); s.founded -= 20 * SIM.DAY; klockan(s, 9); setFood(s, 400); tandEld(s);
+    const g = vuxna(s), a = g[0]!, b = g[1]!, ny = nyInvanare(s, 'k', 30); utanMinnen(s);
+    const l = SIM.runstenLust(s, a), lNy = SIM.runstenLust(s, ny);
+    a.upp = [{ k: 'svalt', a: 30, e: {}, v: 1, t: s.now - 4 * SIM.DAY }]; const gammalSvalt = SIM.bildHandelser(s, a, () => false).some(h => h.k === 'svalt'); a.upp = [];
+    // byn lever vidare, och en grundare väljer själv att resa den
+    SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 3);
+    const arGrund = (r: SIM.Runsten) => r.motiv === 'byn' && r.ht === s.founded;
+    korTills(s, () => !!s.runstenar?.some(arGrund), 72 * 3600, () => { for (const p of living(s)) { p.bedrift = undefined; p.upp = []; p.intryck = []; } });
+    const sten = s.runstenar?.find(arGrund), efter = SIM.runstenLust(s, b);
+    // och sedan dör grundarna
+    const s2 = SIM.createState(5, START); s2.founded -= 20 * SIM.DAY; const arvinge = nyInvanare(s2, 'k', 30), sista = vuxna(s2).find(p => p.grundare)!;
+    for (const p of [...living(s2)]) if (p.grundare && p !== sista) SIM.die(s2, p, 'alderdom');
+    utanMinnen(s2);
+    const medEn = grund(s2, sista); SIM.die(s2, sista, 'alderdom'); utanMinnen(s2);
+    const kvar = SIM.BILDMOTIV.byn.kvar.grundades(s2, s2.founded), ingen = [arvinge, sista].some(p => grund(s2, p));
+
+    // högtiden: hälften är med när den slutar
+    const hog = (chans: number, seed: number) => {
+      const x = medTro(seed), h = x.s; klockan(h, 20);
+      for (const p of vuxna(h)) p.grundare = undefined;
+      utanMinnen(h);
+      const v = vuxna(h), med = v.slice(0, Math.ceil(v.length / 2)), at = SIM.eldPlats(h), namn = SIM.hogtidNamn(SIM.hogtidVarde(2, 'gille'));
+      const r = { k: 'hogtid', start: h.now - 3 * HOUR, slut: h.now, x: at.x, y: at.y, tro: x.tr.id, form: 'gille', namn } as SIM.Ritual;
+      for (const p of v) p.task = undefined;
+      h.ritual = r; for (const p of med) p.task = { act: 'ritual', phase: 'do', tx: at.x, ty: at.y, until: h.now, carry: 0, why: '' } as SIM.Task;
+      const rad = SIM.UPPLEVELSER.hogtid, c0 = rad.chans; rad.chans = chans; try { SIM.ritualTimme(h); } finally { rad.chans = c0; }
+      const minns = v.filter(p => p.upp?.some(u => u.k === 'hogtid'));
+      return { h, med, minns, namn };
+    };
+    const alla = hog(1, 5), p = alla.med[0]!, u = p.upp?.find(q => q.k === 'hogtid'), lh = SIM.runstenLust(alla.h, p), hsten = res(alla.h, p);
+    const q = alla.med[1]!; alla.h.runstenar = []; alla.h.now += 4 * SIM.DAY; const sen = SIM.bildHandelser(alla.h, q, () => false).some(o => o.k === 'hogtid');
+    let med = 0, minns = 0; for (let i = 1; i <= 40; i++) { const o = hog(SIM.UPPLEVELSER.hogtid.chans, i); med += o.med.length; minns += o.minns.length; }
+    return [
+      [`en grundare i en 20 år gammal by vill resa en sten om grundandet (${l?.motiv}, ${l?.k}, lusten ${l?.w.toFixed(2)})`, l?.motiv === 'byn' && l.k === 'grundades'],
+      ['den som inte grundade byn har ingen lust', lNy === undefined],
+      ['lusten efter en svält för fyra dygn sedan har tagit slut som förut', !gammalSvalt],
+      [`en grundare väljer att resa den (${sten?.av.namn}: "${sten?.text}")`, !!sten && !!SIM.byId(s, sten.av.id)?.grundare && /^Stenen visar .*lastad vagn/i.test(sten.text)],
+      [`en sten räcker: de andra grundarna vill inte resa en till (${efter?.k ?? 'ingen lust'})`, !!sten && efter?.k !== 'grundades'],
+      [`så länge en grundare lever finns lusten kvar (${medEn?.w.toFixed(2)}), och sedan inte (${kvar})`, !!medEn && kvar === 0 && !ingen],
+      [`de som var med vid högtiden minns den, och ingen annan (${alla.minns.length} av ${alla.med.length}, "${u && SIM.upplevelseText(u)}")`, alla.minns.length === alla.med.length && alla.minns.every(o => alla.med.includes(o)) && !!u && SIM.upplevelseText(u).includes(alla.namn)],
+      [`med radens egen chans fastnar den hos en del (${minns} av ${med})`, minns > 0 && minns < med / 3],
+      [`den som minns högtiden reser en sten om den (${lh?.motiv}, ${lh?.k}: "${hsten?.text}")`, lh?.motiv === 'helig' && lh.k === 'hogtid' && !!hsten && hsten.text.includes('en helig eld med folk runt omkring')],
+      ['efter fyra dygn är lusten efter högtiden borta', !sen],
+    ];
+  },
+};

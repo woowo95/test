@@ -496,6 +496,7 @@ export function hogtidSlut(s: State, tr: Tro, r: Ritual, med: Person[]) {
     else tanke(p, 'ingetOffra', s.now, { v: KULT.offerInget });
   });
   if (r.form !== 'fasta') hogtidOlKvade(s, tr, med); // ölet och kvädet (steg 10.3.23)
+  for (const p of med) upplev(s, p, 'hogtid', r.namn ?? 'högtiden'); // ett livsminne för en del av dem (steg 16.3.265)
 }
 // de som vann flest matcher under festen, högst tre
 function vinnare(v: Record<string, number>) {
