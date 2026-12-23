@@ -28,7 +28,7 @@ import { kronaOver } from './skog';
 import { changed, put } from './lager';
 import { ACTS } from './handlingar';
 import { TEK } from './teknik';
-import { clamp } from './slump';
+import { clamp, nyFoljd } from './slump';
 import { byPlats } from './landmarken';
 import { lasRad, lasVackt, radNr, type RadtalId, VarldRad } from './radtal';
 import { startSmak } from './rykten';
@@ -500,6 +500,7 @@ export function byggForrad(b: State, r: VarldRad) {
   const varor = radVaror({ ...r, varor: r.varor ? { ...r.varor } : undefined });
   const ovriga = VARUGRUPP_IDS.filter(g => g !== 'mat'), radSum = ovriga.reduce((a, g) => a + (varor[g] ?? 0), 0);
   const dra = (g: VarugruppId, budget: number, per: (k: string) => number, vikt: (l: string[], kvar: number) => (k: string) => number, drog?: (k: string, n: number) => void) => {
+    nyFoljd(b, 'vackt', g); // varje varugrupp för sig: har raden ändrats lite blir förråden nästan desamma, inte helt andra (steg 16.3.453)
     const l = (g === 'mat' ? matSorter(r) : sakerIGrupp(g).filter(k => VACKSAK(k, tek))).filter(k => per(k) > 0);
     while (l.length && budget > 0) { // varje varv tar något ur delen eller stryker en sort som inte ryms
       const w = vikt(l, budget), tot = l.reduce((a, k) => a + w(k), 0);
@@ -514,6 +515,7 @@ export function byggForrad(b: State, r: VarldRad) {
       drog?.(k, n);
     }
   };
+  iLagret(b); // fröna från fälten in i lagret innan de räknas: vid nästa väckning finns lagerplatserna redan, och förråden ska bli desamma (steg 16.3.453)
   const redan = SAK_LIST.filter(k => isFood(k)).reduce((a, k) => a + amountOf(b, k), 0); // fröna som är mat (fälten, steg 11.13.20)
   const sorter = new Map<string, number>();
   for (const k of matSorter(r)) sorter.set(matSort(k), (sorter.get(matSort(k)) ?? 0) + 1);
