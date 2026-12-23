@@ -100,3 +100,7 @@ Kvar från 16.1:
 ## Steg 16.3.79 Det stora porträttet i personens ruta är 128 punkter i mobilen (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
+
+## Fasens Balans: striderna blev kortare utan känd orsak
+
+- I mätningen med 60 strider gick kämparna ungefär 20 600 steg vid 650c60fd och 7 800 vid 8bc4d397, där grenarna r163-panel och r163-varld slogs ihop, och andelen vändningar steg från 8,1 till 9,1 %. Orsaken är inte utredd. Jämför de två committerna och avgör om de kortare striderna är rätt.

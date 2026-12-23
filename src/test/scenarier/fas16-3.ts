@@ -7271,7 +7271,7 @@ SCENARIER.varnatanke = {
       const g = SIM.grupperOf(s)[0]!;
       for (let i = 0; i < 60 && !(s.stat?.vargKanin || s.stat?.vargRadjur); i++) {
         s.vargar = [{ id: 1, vargar: [10_000_008], x: g.x, y: g.y, mx: g.x, my: g.y, gar: s.now + 48 * HOUR, hunger: 0.9, gor: 'stryker' }];
-        s.now += HOUR; SIM.vargSteg(s, 3600);
+        s.now += HOUR; SIM.vargTimme(s, 3600); // bytet tas i vargarnas timme (steg 16.3.385)
       }
       return !!(s.stat?.vargKanin || s.stat?.vargRadjur) && !!s.djurDoda?.length;
     });
@@ -10745,12 +10745,13 @@ SCENARIER.hjalpslag = {
     };
     type By = ReturnType<typeof byn>;
     // byn går tills besökarna arbetat timmarna, högst så länge sällskapet stannar. Ger timmarna per arbete
-    const arbeta = ({ s, gaster }: By) => {
+    const arbeta = ({ s, gaster }: By, varje?: () => void) => {
       const tim: Record<string, number> = {}, forra = gaster.map(() => 0);
       const summa = () => gaster.reduce((a, g) => a + (g.gast?.hjalpTim ?? 0), 0);
       for (let i = 0; i < SIM.UPPDRAGTAL.hjalpDygn * 24 * 30 && summa() < SIM.UPPDRAGTAL.hjalpTim * gaster.length; i++) {
         kor(s, 1 / 30); // två minuter i taget: arbetet hen har efteråt är det tiden gällde
         gaster.forEach((g, j) => { const n = g.gast?.hjalpTim ?? 0, a = g.gast?.arbete ?? 'inget'; tim[a] = (tim[a] ?? 0) + n - forra[j]!; forra[j] = n; });
+        varje?.();
       }
       return tim;
     };
@@ -10798,9 +10799,15 @@ SCENARIER.hjalpslag = {
       const v = byn(), b = v.b; SIM.useMap(b);
       const forst = v.gaster.map(g => { g.gast!.fas = 'pratar'; return SIM.hjalpVal(b, g); });
       SIM.useMap(v.s);
-      const t = arbeta(v), vakt = v.gaster.filter(g => g.task?.act === 'vakt').length;
+      // vakten räknas medan byn varken har bygge eller skörd: planerar någon ett hus senare på dagen går besökarna dit, för då behövs de mer där
+      let vakt = 0, alla = Infinity;
+      const t = arbeta(v, () => {
+        const n = v.gaster.filter(g => g.task?.act === 'vakt').length;
+        if (vakt || !n || v.gaster.some(g => g.gast?.arbete !== 'forsvar')) return;
+        SIM.useMap(b); vakt = n; alla = SIM.vaktBrist(b, living(b)[0]!); SIM.useMap(v.s);
+      });
       SIM.useMap(b);
-      const en = v.gaster[0]!, alla = SIM.vaktBrist(b, living(b)[0]!);
+      const en = v.gaster[0]!;
       ut.push([`utan bygge och skörd: båda vaktar (${forst.join(', ')}; timmar: ${visa(t)}), och byn behöver färre egna vakter (det fattas ${alla} av ${SIM.vaktBehov(b)})`, forst.every(x => x === 'forsvar') && (t.forsvar ?? 0) >= SIM.UPPDRAGTAL.hjalpTim && vakt > 0 && alla < SIM.vaktBehov(b)]);
       // rövare slåss med en bybo nära den som vaktar
       en.gast!.sover = undefined; en.gast!.arbete = 'forsvar'; en.rest = 1;
@@ -13571,5 +13578,36 @@ SCENARIER.tradrad = {
       ut.push([`på isen når de varandra och slåss (${med?.nar}, ${med?.slogs}), och utan is tar striden slut (${utan?.nar}, ${utan?.slut})`, !!med?.nar && med.slogs && !!utan && !utan.nar && !utan.slogs && utan.slut]);
     }
     return ut;
+  },
+};
+
+SCENARIER.fulltlager = {
+  text: 'Steg 6.2.21 och 12.1.190: ingen bär samma sak fram och tillbaka när lagret fyllts. Redskap ligger utspridda strax utanför byn, bärlistan räknas medan förrådet har plats, och sedan fylls varje ledig ruta i lagret och ringen runt det. Resten av timmen tar ingen upp redskapen, för de får ingen bättre plats: den som ska bära frågar igen om det lönar sig (lonarIn i lager.ts). Med plats i förrådet bärs de in',
+  kor: () => {
+    const prov = (fullt: boolean) => {
+      const s = SIM.createState(6, START); klockan(s, 10); setMat(s, { torkat: 60, bar: 40 }); tandEld(s);
+      s.now = Math.ceil(s.now / HOUR) * HOUR; // bärlistan gäller i en timme
+      const z = SIM.zonesOf(s)[0]!, ute: SIM.Ting[] = [];
+      // redskapen: på lediga rutor strax utanför ringen, där de inte räknas till förrådet
+      for (let r = SIM.LAGER.bredvid + 1; ute.length < 12 && r < 12; r++) for (let y = z.y - r; y < z.y + z.h + r && ute.length < 12; y++) for (let x = z.x - r; x < z.x + z.w + r && ute.length < 12; x++) {
+        if (!SIM.ledig(s, x, y) || SIM.isStored(s, x, y) || SIM.nagotPa(s, x, y) || (x + y) % 2) continue;
+        SIM.newTing(s, 'skara', 1, SIM.BYN); const t = SIM.tingOf(s).at(-1)!; t.x = x; t.y = y; ute.push(t);
+      }
+      SIM.changed(s);
+      const forst = SIM.haulJob(s); // listan räknas medan det finns plats
+      let fyllda = 0;
+      if (fullt) for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) if (SIM.isStored(s, x, y) && SIM.ledig(s, x, y) && !SIM.nagotPa(s, x, y)) { SIM.newTing(s, 'kniv', 1, SIM.BYN); const t = SIM.tingOf(s).at(-1)!; t.x = x; t.y = y; fyllda++; }
+      SIM.changed(s);
+      const plats = () => ute.map(t => t.lass !== undefined ? 'bärs' : `${t.x},${t.y}`), flytt = ute.map(() => 0); let forra = plats();
+      const t0 = s.now;
+      while (s.now < t0 + HOUR - 1000) { for (const q of living(s)) if (!q.task && q.id === vuxna(s)[0]!.id) { const j = SIM.haulJob(s); if (j) q.task = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now, carry: 0, why: j.why } as SIM.Task; } SIM.step(s, Math.min(SIM.nastaSteg(s), (t0 + HOUR - s.now) / 1000)); const nu = plats(); nu.forEach((p, i) => { if (p !== forra[i] && p === 'bärs') flytt[i]!++; }); forra = nu; }
+      return { forst, fyllda, antal: ute.length, mest: Math.max(...flytt), summa: flytt.reduce((a, b) => a + b, 0), inne: ute.filter(t => t.x === undefined || SIM.isStored(s, t.x, t.y!)).length };
+    };
+    const full = prov(true), rum = prov(false);
+    return [
+      [`redskapen ligger ute och listan vill bära in dem (${full.antal} redskap, ${full.forst?.why ?? 'inget'})`, full.antal === 12 && !!full.forst],
+      [`lagret är fullt (${full.fyllda} rutor fylldes): redskapen tas upp ${full.summa} gånger på en timme, samma redskap högst ${full.mest}`, full.fyllda > 0 && full.mest <= 1],
+      [`med plats bärs de in (${rum.inne} av ${rum.antal})`, rum.inne > 0 && rum.mest <= 1],
+    ];
   },
 };
