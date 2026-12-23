@@ -38,9 +38,9 @@ SCENARIER.stationsregel = {
   },
 };
 
-// växte upp vid smedjan (steg 13.1.7)
+// växte upp vid smedjan (steg 13.1.7 och 16.3.256)
 SCENARIER.smedbarn = {
-  text: 'Steg 13.1.7: ett barn som ofta är nära när det smids får upplevelsen Växte upp vid smedjan, som ger lite mer flit, och raden gör en färdighet lättare att lära (lar i UPPLEVELSER): hantverket, där smidet hör hemma',
+  text: 'Steg 13.1.7 och 16.3.256: ett barn som ofta är nära när det smids får upplevelsen Växte upp vid smedjan, som ger lite mer flit, och raden gör färdigheten som smidandet övar lättare att lära (lar i UPPLEVELSER): Smide, inte det allmänna hantverket',
   kor: () => {
     const s = SIM.createState(5, START);
     const barn = SIM.living(s).find(p => SIM.ageOf(p, s.now) >= SIM.UPPV.fran && SIM.ageOf(p, s.now) < SIM.ALDER.vuxen)
@@ -55,13 +55,15 @@ SCENARIER.smedbarn = {
     let timmar = 0;
     for (; timmar < 5000 && !barn.upp?.some(u => u.k === 'smedjan'); timmar++) { smid(); SIM.stepUppvaxt(s); }
     const u = barn.upp?.find(x => x.k === 'smedjan');
-    barn.skill.hantverk = barn.skill.samla = 0; SIM.ovning(barn, 'hantverk', 0.01); SIM.ovning(barn, 'samla', 0.01);
-    const hv = barn.skill.hantverk, sa = barn.skill.samla;
+    const ovas = SIM.kunnaSkill('smida'); // färdigheten som smidandet övar
+    const lart = (k: SIM.Skill) => { barn.skill[k] = 0; SIM.ovning(barn, k, 0.01); return barn.skill[k]; };
+    const sm = lart(ovas), hv = lart('hantverk'), sa = lart('samla');
     return [
       ['barnet får inget när ingen smider nära', langt],
       [`barnet nära den som smider fick upplevelsen efter ${timmar} timmar (${u ? SIM.upplevelseText(u) : 'ingen'})`, !!u],
       [`den ger flit (${JSON.stringify(u?.e ?? {})})`, (u?.e.flit ?? 0) > 0],
-      [`hantverket lärs ${(hv / sa).toFixed(2)} gånger så fort som samlandet`, Math.abs(hv / sa - SIM.UPPV.lar) < 1e-6],
+      [`smidandet övar ${SIM.SKILL_NAMES[ovas]}, som lärs ${(sm / sa).toFixed(2)} gånger så fort som samlandet`, ovas === 'smide' && Math.abs(sm / sa - SIM.UPPV.lar) < 1e-6],
+      [`hantverket lärs ${(hv / sa).toFixed(2)} gånger så fort som samlandet`, Math.abs(hv / sa - 1) < 1e-6],
     ];
   },
 };

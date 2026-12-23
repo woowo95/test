@@ -150,7 +150,7 @@ export const UPPLEVELSER = {
   foralderSop: { ikon: 'mjod', text: 'Såg {om} supa', kort: 'Såg en förälder supa', chans: 0.3, e: [{}], rus: [2, -2], vem: 'barn' }, // mer eller mindre lust till rus (steg 12.1.175), inga egenskaper
   fester: { ikon: 'a_gott', text: 'Växte upp med fester, sport och framträdanden', chans: 0.02, e: [{ karisma: 2 }, { karisma: 1, empati: 1 }], vem: 'barn', sed: { prat: 1, gemenskap: 1 } }, // vid varje framträdande, match och gästabud
   lasaBarn: { ikon: 'bok', text: 'Lärde sig läsa som barn', chans: 0.5, e: [{ intelligens: 1, minne: 1 }, { nyfikenhet: 2 }], vem: 'barn', sed: { nyfikenhet: 1 } },
-  smedjan: { ikon: 'smedja', text: 'Växte upp vid smedjan', chans: 0.004, e: [{ flit: 1 }, { flit: 1, uthallighet: 1 }], vem: 'barn', nara: () => STATIONER.smedja.gor, lar: 'hantverk', sed: { arbete: 1 } }, // en timme i taget nära den som smider (steg 13.1.7); smidet är hantverk
+  smedjan: { ikon: 'smedja', text: 'Växte upp vid smedjan', chans: 0.004, e: [{ flit: 1 }, { flit: 1, uthallighet: 1 }], vem: 'barn', nara: () => STATIONER.smedja.gor, lar: 'smide', sed: { arbete: 1 } }, // en timme i taget nära den som smider (steg 13.1.7)
   // barnet vid de andra hantverken (steg 15.3.1): som smedjan, en timme i taget nära den som arbetar
   milan: { ikon: 'kolmila', text: 'Växte upp vid kolmilan', chans: 0.004, e: [{ flit: 1 }, { flit: 1, uthallighet: 1 }], vem: 'barn', nara: () => STATIONER.kolmila.gor, lar: 'smide', sed: { arbete: 1 } }, // kolandet hör till smidet
   vaven: { ikon: 'vavstol', text: 'Växte upp vid vävstolen', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('vavning'), lar: 'vavning', sed: { arbete: 1 } },
