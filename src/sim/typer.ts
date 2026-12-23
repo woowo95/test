@@ -267,7 +267,7 @@ export interface Person {
   fastRoll?: string; // en fast person i en väckt by: rollen i raden eller förbindelsen (hovding, handlare, ledare, mott …), steg 11.13.13
   forr?: import('./vacktliv').ForrLiv; // livet före besöket hos en invånare i en väckt by: de döda föräldrarna och händelserna (steg 11.13.16, vacktliv.ts)
   ledde?: true; // har varit byns ledare (steg 10.4.2, de stora får en gravhög)
-  gavSig?: number; // när hen flydde eller gav upp i en strid med rövare (steg 10.1.14): hen ställer sig inte i vägen igen på en stund (rovarSkydd)
+  gavSig?: number; // när hen flydde eller gav upp i en strid mot ett hot i LARMHOT (steg 10.1.14 och 16.3.372): hen vill mindre slåss igen en stund (gavSigAvdrag)
   framme?: number; // räknad fram till den här tiden: under de korta stegen tar den som inte är inblandad i faran sitt arbete en minutbit i förväg (steg 10.1.4, slag i steg.ts)
   gast?: import('./gast').GastRad; smitta?: import('./sjukdom').SjukId; // en gäst: handlaren, en rövare eller en främling (steg 9.2.111, gast.ts); id är då negativt; smitta: sjukdomen en gäst bär utan att någon ser det (steg 9.5.5)
   dodKlan?: number; // grannklanen vars folk dödade hen i en strid (rösten om fred, steg 15.4.16)

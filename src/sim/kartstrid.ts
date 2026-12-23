@@ -331,6 +331,13 @@ export function provVarld(s: State | undefined, vaggar: ReadonlySet<number>): St
   return { vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || vaggar.has(Math.floor(y) * W + Math.floor(x)) || (!!s && blocked(s, x, y)) };
 }
 
+// den som fallit i, flytt ur eller gett upp i en strid mot ett hot i LARMHOT vill mindre slåss igen en stund (gavSigAvdrag) och väljer
+// sin roll vid larmet på nytt, vilket hotet än är (steg 12.1.82 och 16.3.372)
+function lamnadeHotet(s: State, g: KartStrid, p: Person) {
+  if (p.gast || !g.efter || !LARMHOT[g.efter.typ]) return;
+  p.gavSig = s.now; p.larmRoll = undefined;
+}
+
 // ---------- striden stegas med byn ----------
 export function kartStridSteg(s: State, dtSec: number) {
   if (!s.kartStrider?.length) return;
@@ -364,8 +371,8 @@ export function kartStridSteg(s: State, dtSec: number) {
         if (sport) continue; // brottaren har matchen som uppgift
         if (k.lage === 'ger' || k.lage === 'borta') { // har lämnat striden: väljer på nytt
           (g.fri ??= []).push(p.id);
-          if (g.efter?.typ === 'rovare' && !p.gast) { p.gavSig = s.now; p.larmRoll = undefined; }
-          if (p.gast && k.lage === 'ger') gastKrok.ger?.(s, p, st.avsikt); // gästen som gett upp för den som kuvar (steg 11.12.6, rovare.ts) // flydde eller gav upp för rövarna: gömmer sig sedan (rovarSkydd i rovare.ts)
+          lamnadeHotet(s, g, p);
+          if (p.gast && k.lage === 'ger') gastKrok.ger?.(s, p, st.avsikt); // gästen som gett upp för den som kuvar (steg 11.12.6, rovare.ts)
           if (iStridsUppgift(p, g, k)) p.task!.until = s.now;
         } else if (k.lage === 'nere' && (p.svimmat || g.svimmade?.includes(p.id) || p.task?.act === 'buren')) { // den som svimmat ligger kvar utanför striden också när hen vaknar, och den som bärs till vården bärs vidare (steg B.12)
           if (p.svimmat) { if (!g.svimmade?.includes(p.id)) (g.svimmade ??= []).push(p.id); if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } } // kroppen och hälsan avgör vad hen gör
@@ -418,6 +425,7 @@ function kartStridSlut(s: State, g: KartStrid) {
   const namn = (sd: 0 | 1) => lista(sidor[sd].map(loggNamn));
   const ids = [...sidor[0], ...sidor[1]].map(p => p.id);
   const skiljare = g.skild !== undefined ? byId(s, g.skild) : undefined;
+  for (const k of st.kampar) { const p = personAv(s, k); if (k.lage !== 'strid' && p && p.died === undefined && !g.fri?.includes(p.id)) lamnadeHotet(s, g, p); } // den som ännu flyr eller ligger när striden tar slut (den som redan lämnat den har valt på nytt)
   if (g.efter?.egen) { // den som började striden tar själv hand om följderna (rövarna)
     for (const k of st.kampar) { const p = personAv(s, k); if (p && p.died === undefined && (iStridsUppgift(p, g, k) || p.task?.act === 'vila' && g.svimmade?.includes(p.id))) p.task!.until = s.now; }
     avslutad(s, g, vinnare);

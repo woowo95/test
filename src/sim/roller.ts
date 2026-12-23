@@ -16,7 +16,8 @@ export const LARMROLL = balans("larmroll", { efter: 3 /* minuter som larmet blek
 // värdet (viljan att möta hotet) och vem som alls kan slåss (vuxenKan) sätts av rovare.ts, som de två hoten delar
 // modet att gå fram till en vän som ligger och blöder utan hjälp (steg 16.3.371, vardMod i kartstrid.ts): hur mycket, och till vem
 export const vardModKrok: { mod: (s: State, p: Person) => { plus: number; vem?: number } } = { mod: () => ({ plus: 0 }) };
-export const viljaKrok = { vilja: (_s: State, _p: Person) => 0, kan: (_s: State, _p: Person) => true };
+// flytt: så mycket mindre vill den som nyss flytt eller gett upp i en strid, vilket hotet än är (gavSigAvdrag, steg 16.3.372)
+export const viljaKrok = { vilja: (_s: State, _p: Person) => 0, kan: (_s: State, _p: Person) => true, flytt: (_s: State, _p: Person) => 0 };
 // hur stort hotet är från gänget p vet om (steg B.29, rovarHot i rovare.ts): 0 = inget, mot 1 när det är alldeles intill
 // vag: hotet på platsen (x, y) och på vägen dit (steg B.48); plats: bara på platsen, där ett hus dämpar faran (steg 15.1.58)
 export const hotKrok = { fara: (_s: State, _p: Person) => 0, vag: (_s: State, _p: Person, _x: number, _y: number) => 0, plats: (_s: State, _p: Person, _x: number, _y: number) => 0 };
@@ -32,7 +33,7 @@ export const nyttILarmet = (s: State) => { s.larmV = (s.larmV ?? 0) + 1; };
 export function rollVid(s: State, p: Person, hot: string): LarmRoll {
   const r = LARMHOT[hot], v = s.larmV ?? 0, l = p.larmRoll;
   if (l && l.hot === hot && l.v === v && s.now - l.t < LARMROLL.giltig * HOUR) return l.roll;
-  const x = viljaKrok.vilja(s, p) + r.plus(s, p);
+  const x = viljaKrok.vilja(s, p) - viljaKrok.flytt(s, p) + r.plus(s, p);
   let roll: LarmRoll = x >= r.kampe() ? 'kampe' : x >= r.hjalp() ? 'hjalpare' : 'gomd', vard: number | undefined;
   // den som annars gömmer sig kan ta mod till sig när en vän ligger utan hjälp (steg 16.3.371). Tillägget räknas bara mot hjälparens gräns
   if (roll === 'gomd') { const m = vardModKrok.mod(s, p); if (x + m.plus >= r.hjalp()) { roll = 'hjalpare'; vard = m.vem; } }

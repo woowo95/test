@@ -6843,3 +6843,87 @@ SCENARIER.vardmod = {
     ];
   },
 };
+
+SCENARIER.flyttroll = {
+  text: 'Steg 16.3.372: den som flytt väljer om sin roll mot alla hot. En bybo som flyr ur striden mot vargarna blir hjälpare eller gömmer sig och går inte ut igen direkt, och gör likadant mot rövare och björnen. Utan rädslan hade hen gått ut igen. Rädslan dras en gång och är borta efter två timmar i verkligheten (en månad i spelet), och den som flyr från ett gräl får den inte',
+  kor: () => {
+    const { LARMHOT, ROLLACT, rollVid } = SIM, KAMP = ['forsvar', 'strid', 'vargjakt', 'bjornjakt'];
+    type Hot = 'varg' | 'rovare' | 'bjorn';
+    // byn: den prövade och två starka vänner, alla vana att slåss, och hotet nära dem. Alla har larmet
+    const by = (hot: Hot) => {
+      const s = SIM.createState(1, START), e = SIM.eldPlats(s); klockan(s, 12);
+      const ny = (x: number) => { const p = nyInvanare(s, 'm', 28); Object.assign(p, SIM.freeNear(s, e.x + 0.5 + x, e.y + 3.5), { traits: [], uppv: undefined, tatuering: undefined }); p.pot = { ...p.pot, mod: 14, styrka: 14, uthallighet: 18 }; return p; };
+      const folk = [ny(-1), ny(0.5), ny(2)], p = folk[0]!;
+      s.people = folk; s.seder.v.fejd = s.seder.v.krig = 0;
+      const vid = SIM.freeNear(s, e.x - 3, e.y + 3.5);
+      let f: SIM.Vargflock | SIM.Rovarflock | undefined;
+      if (hot === 'rovare') { f = rovarGang(s, 2, vid); f.sedd = s.now; }
+      if (hot === 'varg') { s.vargar = [f = { id: 1, vargar: [10_000_008, 10_000_009], x: vid.x, y: vid.y, mx: vid.x, my: vid.y, hunger: 0.1, gor: 'stryker', t: s.now, kvar: s.now + 100 * HOUR, sedd: s.now } as unknown as SIM.Vargflock]; }
+      const larm = () => { for (const q of folk) q.larm = { [hot]: { t: s.now, vad: hot, storlek: 2, led: 0, varnat: 1, ...(hot === 'rovare' ? { om: [f!.id] } : {}) } }; };
+      larm();
+      return { s, p, folk, f, vid, larm };
+    };
+    // striden mot hotet: modet sviker hos den prövade medan vännerna slåss vidare, och sedan går byn i tjugo minuter med hotet kvar.
+    // radd: false = kontrollen, där rädslan tas bort så fort hen har den
+    const prov = (hot: Hot, radd: boolean) => {
+      const { s, p, folk, f, vid, larm } = by(hot);
+      const fore = rollVid(s, p, hot);
+      if (hot === 'varg') SIM.vargStrid(s, f as SIM.Vargflock, folk, 'skada', 'när vargarna anföll');
+      else if (hot === 'bjorn') SIM.bjornStrid(s, 99999, folk, false, 'skada');
+      else SIM.kartStridBorja(s, 'skada', [folk, SIM.rovarna(s, f as SIM.Rovarflock)], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f!.id });
+      const g = s.kartStrider![0]!, k = g.st.kampar.find(q => q.pid === p.id)!;
+      for (let i = 0; i < 3; i++) SIM.step(s, BEAT);
+      k.modNu = -5;
+      const lage = new Set<string>(), gjorde = new Set<string>(); let nyss: number | undefined, t0: number | undefined, roll: string | undefined;
+      for (let i = 0; i < 20000 && (t0 === undefined || s.now - t0 < 20 * SIM.MIN); i++) {
+        SIM.step(s, Math.min(5, SIM.nastaSteg(s))); lage.add(k.lage);
+        if (p.died !== undefined) break;
+        for (const q of folk) Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9 });
+        if (t0 === undefined) { if (p.gavSig !== undefined || g.st.slut) { t0 = s.now; nyss = p.gavSig; } else if (s.now - g.t0 > HOUR) break; }
+        // flocken står kvar nära byn, som i scenariot vargskydd
+        if (hot === 'varg' && !s.kartStrider?.length) { Object.assign(f!, { x: vid.x - 6, y: vid.y, mx: vid.x - 6, my: vid.y, gor: 'stryker', sedd: s.now, hunger: 0.1 }); if (!s.vargar?.includes(f as SIM.Vargflock)) s.vargar = [f as SIM.Vargflock]; larm(); }
+        if (!radd) p.gavSig = undefined;
+        if (t0 === undefined || g.fri?.includes(p.id) !== true && !g.st.slut) continue;
+        const act = p.task?.act;
+        if (act && !(act === 'strid' && s.kartStrider?.includes(g)) && s.now - t0 > 30 * SIM.SEC) gjorde.add(act);
+        if (p.larmRoll) roll = p.larmRoll.roll;
+      }
+      return { s, p, fore, flydde: lage.has('flykt') || lage.has('ger'), nyss, gjorde: [...gjorde], roll };
+    };
+    const slagen = (['varg', 'rovare'] as const).map(hot => ({ hot, radd: prov(hot, true), utan: prov(hot, false) }));
+    const ut = (l: string[]) => l.some(a => KAMP.includes(a)), skydd = (l: string[]) => l.some(a => a === ROLLACT.gomd || a === ROLLACT.hjalpare);
+    // björnen: striden mot den ger rädslan när den har en rad i registret (har den ingen än får den vargarnas här)
+    const harRad = !!LARMHOT.bjorn; if (!harRad) LARMHOT.bjorn = { ...LARMHOT.varg!, namn: 'Björnen' };
+    let bjorn: ReturnType<typeof prov>, bjornRoll: string, avtar: { hot: string; r: string[] }[];
+    try {
+      bjorn = prov('bjorn', true); bjornRoll = (() => { bjorn.p.larmRoll = undefined; return rollVid(bjorn.s, bjorn.p, 'bjorn'); })();
+      // rädslan avtar och dras en gång mot varje hot i registret: viljan ligger 0,2 över kämpens gräns, så hen är kämpe igen när mindre
+      // än 0,2 av rädslan är kvar. Vore den dragen två gånger hade hen inte varit det förrän hälften så mycket var kvar
+      avtar = Object.keys(LARMHOT).map(hot => {
+        const { s, p } = by(hot as Hot), rad = LARMHOT[hot]!, vilja = () => SIM.rovarVilja(s, p) + rad.plus(s, p);
+        let bast = 0, bd = Infinity; for (let m = 0; m <= 20; m += 0.05) { p.pot.mod = m; const d = Math.abs(vilja() - rad.kampe() - 0.2); if (d < bd) { bd = d; bast = m; } } p.pot.mod = bast;
+        const vid = (kvar?: number) => { p.larmRoll = undefined; p.gavSig = kvar === undefined ? undefined : s.now - (1 - kvar / SIM.ROVARE.gavSig) * SIM.ROVARE.gavSigTim * HOUR; return rollVid(s, p, hot); };
+        return { hot, r: [vid(), vid(1), vid(0.25), vid(0.15), vid(0)] };
+      });
+    } finally { if (!harRad) delete LARMHOT.bjorn; }
+    // ett gräl är inget hot i registret: den som flyr ur det får ingen rädsla mot vargarna
+    const gral = (() => {
+      const { s, p, folk } = by('varg'); s.vargar = undefined;
+      const g = SIM.kartStridBorja(s, 'slagsmal', [[p], [folk[1]!]], 'efter ett gräl'), k = g.st.kampar.find(q => q.pid === p.id)!;
+      for (let i = 0; i < 3; i++) SIM.step(s, BEAT);
+      k.modNu = -5; const lage = new Set<string>();
+      for (let i = 0; i < 400 && !g.st.slut; i++) { SIM.step(s, BEAT); lage.add(k.lage); }
+      return { flydde: lage.has('flykt') || lage.has('ger'), gavSig: p.gavSig };
+    })();
+    return [
+      ...slagen.flatMap(({ hot, radd, utan }): [string, boolean][] => [
+        [`${hot}: hen är kämpe före striden (${radd.fore}), flyr ur den och vill mindre slåss (${radd.nyss !== undefined ? 'ja' : 'nej'})`, radd.fore === 'kampe' && radd.flydde && radd.nyss !== undefined],
+        [`${hot}: efteråt blir hen ${radd.roll} (${radd.gjorde.join(', ')}) och går inte ut igen på tjugo minuter (fem dygn i spelet)`, skydd(radd.gjorde) && !ut(radd.gjorde) && radd.roll !== undefined && radd.roll !== 'kampe'],
+        [`${hot}: utan rädslan går hen ut igen (${utan.roll}: ${utan.gjorde.join(', ')})`, utan.flydde && utan.roll === 'kampe' && ut(utan.gjorde)],
+      ]),
+      [`björnen: den som flyr ur striden vill mindre slåss och blir inte kämpe igen (${bjorn.fore} före, ${bjornRoll} efter)`, bjorn.fore === 'kampe' && bjorn.flydde && bjorn.nyss !== undefined && bjornRoll !== 'kampe'],
+      ...avtar.map(({ hot, r }): [string, boolean] => [`${hot}: rädslan avtar och dras en gång (${r.join(', ')} när hen inte flytt, just har flytt, och när en fjärdedel, 15 procent och inget av rädslan är kvar)`, r[0] === 'kampe' && r[1] === 'gomd' && r[2] !== 'kampe' && r[3] === 'kampe' && r[4] === 'kampe']),
+      [`den som flyr från ett gräl får ingen rädsla mot hoten`, gral.flydde && gral.gavSig === undefined],
+    ];
+  },
+};
