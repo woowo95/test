@@ -9,7 +9,7 @@ import { balans } from './balans';
 import { DAY, HOUR, type Person, type State } from './typer';
 import { type Ting, allaTing, halvOf, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
-import { flaggaNu, flaggText, flaggVaxter, flaggVaxterFinns, radFlagga } from './flagga';
+import { flaggaNu, flaggText, flaggVal, flaggVaxter, flaggVaxterFinns, radFlagga } from './flagga';
 import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
@@ -25,7 +25,7 @@ import { AVSIKTER } from './strid';
 import { BYSORTER } from './radtal';
 import { ledareOf } from './styre';
 import { anseende, handelse } from './rykten';
-import { GJORD } from './redskap';
+import { BORJAD, GJORD } from './redskap';
 import { hotNu } from './forradsmal';
 import { laggTillProjekt, PROJEKT } from './projekt';
 import { grundvarde } from './varde';
@@ -50,19 +50,22 @@ const forlustNu = (s: State) => s.banerForlust ? Math.exp(-(s.now - s.banerForlu
 // byns baner
 export const banerOf = (s: State): Ting[] => tingOf(s).filter(t => t.k === 'baner');
 
+// flaggans färger väljs när vävningen börjar, bland färgerna byn kan få då (steg 16.3.420), och följer med det påbörjade: ett nytt
+// växtslag i byn medan banret vävs byter inte färgerna som banret väntade på
+BORJAD.baner = (s: State, _p: Person, t: Ting) => { t.fargMal = flaggVal(s); };
 // banret är vävt: det får flaggan som den ser ut nu, och blir byns
-// banret vävs ofärgat (steg 16.1.83): färgerna i flaggan som den ser ut nu väntar på var sitt bad vid örtköket (fargMal, farg.ts)
-GJORD.baner = (s: State, p: Person, t: Ting) => {
-  const plan = flaggaNu(s), fl = { ...plan }; delete fl.f1; delete fl.f2;
+// banret vävs ofärgat (steg 16.1.83): färgerna i flaggan (de valda, flaggaNu) väntar på var sitt bad vid örtköket (fargMal, farg.ts)
+GJORD.baner = (s: State, p: Person, t: Ting, halv?: Ting) => {
+  const plan = flaggaNu(s, halv?.fargMal), fl = { ...plan }; delete fl.f1; delete fl.f2;
   const mal = [plan.f1, plan.f2].filter((f): f is NonNullable<typeof f> => !!f);
   t.flagga = fl; t.agare = BYN; s.flagga = fl; if (mal.length) t.fargMal = mal;
   if (forstaGang(s, 'forstaBaner')) log(s, `Banret bär byns flagga: ${flaggText(fl).toLowerCase()}.`, 'world', [p.id]);
 };
 // projektet: som de andra redskapen, med en egen vikt och det som står på spel. Banret är byns: ingen familj saknar ett eget
 // (egen), så det görs för byns skull och inte som pyssel på fritiden
-// Färgerna i flaggan är material som banret behöver (steg 16.3.42): växterna till färgerna byn kan få (flaggVaxter i flagga.ts) står
+// Färgerna i flaggan är material som banret behöver (steg 16.3.42): växterna till de valda färgerna (flaggVaxter i flagga.ts) står
 // i receptet bredvid yllet och virket, så att projektet saknar dem (projektSaknar) och byn skördar eller samlar dem som annat
-// material, och banret vävs när de finns i förrådet. Vävningen tar dem inte: flaggFarger räknar dem när banret vävs, och baden vid
+// material, och banret vävs när de finns i förrådet. Vävningen tar dem inte: baden vid
 // örtköket tar dem (farg.ts). Ett påbörjat baner vävs färdigt
 if (PROJEKT.baner) {
   const bas = PROJEKT.baner;

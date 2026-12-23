@@ -388,10 +388,12 @@ export function makeTask(s: State, p: Person, g: string) {
 // vid slaktbänken om knivplatsen där står tom, och blir byns, och en bensyl likadant vid slöjdbänken (stationer.ts). Ett
 // plagg (och en vattensäck) sys med bänkens bensyl, och den slits för varje (REDSKAP.bensylSlits)
 // det som händer med en sak när den är gjord, en rad per sak som har något eget (banret får byns flagga och blir byns, steg 15.5.12)
-export const GJORD: Record<string, (s: State, p: Person, t: Ting) => void> = {};
-export function toolDone(s: State, p: Person, k: string) {
+// halv är det påbörjade som blev klart; BORJAD är detsamma när arbetet börjar, med det påbörjade (banrets färger väljs, steg 16.3.420)
+export const GJORD: Record<string, (s: State, p: Person, t: Ting, halv?: Ting) => void> = {};
+export const BORJAD: Record<string, (s: State, p: Person, halv: Ting) => void> = {};
+export function toolDone(s: State, p: Person, k: string, halv?: Ting) {
   const t = addTool(s, k, p); t.av = p.id; t.gjord = s.now; // vem som gjorde det och när (inforutan, steg 2.3.5)
-  GJORD[k]?.(s, p, t);
+  GJORD[k]?.(s, p, t, halv);
   if (krukaAv(k) || SAKER[k]?.skaffa?.av?.lera) krukaFormad(t); // det som formas av lera ska torka och brännas (steg 9.4.11, kruka.ts): lerkrukan och oljelampan (steg 12.4.2)
   nyKvalitet(s, p, t, (p.task ? kvVid(s, p, p.task.act) : 0) + knivKv(s, p, k) + nalKv(s, p, k), sakNamn(k).toLowerCase(), p.task ? hantSkill(p, p.task) : undefined, p.task ? kunnaVikt(p.task.act, k) : 1); // med handlingens färdighet (steg 13.9.7), som betyder mer ju högre sakens nivå (steg 13.9.8) // hur bra det blev (kvalitet.ts), och bättre med järnkniven (steg 12.2.6)
   nyttVid(s, t); gjort(s, p, 'gjort');

@@ -1623,7 +1623,7 @@ const kanTragolv = (s: State) => living(s).some(p => knows(p, MATERIAL.tra.tek!)
 const golvNu = (s: State) => (s.byplan?.golv ?? 'tra') === 'tra' && kanTragolv(s) ? 'tra' : 'jord';
 // ledarens egenskap drar åt sitt håll från skalans mitt (EGENSKAP.mitt), −1 till 1 (steg 12.1.110)
 export function byplanNu(s: State): Byplan {
-  const led = ledareOf(s), v = s.seder?.v ?? ({} as Record<string, number>), egen = (k: 'empati' | 'nyfikenhet') => led ? (led.pot[k] - EGENSKAP.mitt) / EGENSKAP.mitt : 0;
+  const led = ledareOf(s), v: Partial<State['seder']['v']> = s.seder?.v ?? {}, egen = (k: 'empati' | 'nyfikenhet') => led ? (led.pot[k] - EGENSKAP.mitt) / EGENSKAP.mitt : 0;
   const tat = clamp((v.gemenskap ?? 0) * PLAN.tatSed + egen('empati') * PLAN.tatLedare, -1, 1);
   const form = (v.nyfikenhet ?? 0) + egen('nyfikenhet') > PLAN.raderFran ? 'rader' as const : 'ring' as const;
   const golv = (v.forsiktighet ?? 0) < PLAN.jordFran ? 'jord' as const : 'tra' as const;

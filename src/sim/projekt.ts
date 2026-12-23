@@ -12,7 +12,7 @@ import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
 import { amountOf, capacity } from './lager';
-import { REDSKAPMAL, arMaterial, foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
+import { REDSKAPMAL, arMaterial, foretagBrist, hotNu, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, gruppOf, isTool } from './saker';
 import { iBorda } from './utrustning';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
@@ -112,6 +112,7 @@ export const PROJEKT_TAL = balans('projekt', {
   falt: 1, // ... arbetet på fälten när ett fält har arbete att göra, eller någon som kan odla har frön men inget fält (steg 2.10.3)
   minKostnad: 0.25, // kostnaden räknas aldrig under så här många arbetstimmar
   spel: 0.05, // det som står på spel (spel i ProjektDef, steg 15.1.165) väger så här mycket per silver
+  vapenHot: 20, // det som står på spel med ett vapen vid fullt hot, i silver (vapenSpel, steg 16.3.419): gånger spel väger det då som en rustning
   tidVarde: 0.4, // ett redskap väger så här mycket per arbetstimme om dygnet som det sparar (redskapVikt, steg 16.3.314)
 });
 // vikten för projektet k i PROJEKT_TAL, eller annars om det inte har en egen rad
@@ -176,6 +177,10 @@ const NAMN: Record<string, string> = { kniv: 'Kniv', yxa: 'Yxa', spjut: 'Spjut',
 // vikten: ett plagg som värmer väger efter hur mycket det värmer, mätt mot rocken (steg B.72): barnens dräkt, som klär både
 // kroppen och benen, väger mer än mössan och snöskorna. Det andra efter sin rad i PROJEKT_TAL
 const plaggVikt = (g: string) => { const pl = (PLAGG as Record<string, { varme?: number } | undefined>)[g]; return pl?.varme ? PROJEKT_TAL.rock * pl.varme / PLAGG.rock.varme : viktAv(g, 1); };
+// det som står på spel med vapnet k, i silver (steg 16.3.419): värdet växer med hotet mot byn (hotNu), utöver den tid det sparar i
+// ett arbete, så att en hotad by vill ha vapen också när den inte jagar. Det är byn som står på spel och inte vapnet, så värdet är
+// lika för alla vapen, och det som kostar minst arbete görs först. undefined för det som inget vapen är
+export const vapenSpel = (k: string) => arVapen(k) ? (s: State) => PROJEKT_TAL.vapenHot * hotNu(s) : undefined;
 const redskap = (g: string): ProjektDef => {
   const k = GORS[g].reduce((a, b) => grundvarde(b) < grundvarde(a) ? b : a); // det billigaste slaget räknas i kostnaden
   return {
@@ -183,7 +188,7 @@ const redskap = (g: string): ProjektDef => {
     // en grupp där allt används i ett arbete (ACTS.redskap) väger den tid det sparar (steg 16.3.314); en grupp med saker som också
     // är något annat (lerkrukorna är pynt och kärl, facklan ljus) väger sin rad i PROJEKT_TAL
     sparar: !(g in PROJEKT_TAL) && GORS[g].every(j => actsOf(j).length) ? GORS[g] : undefined,
-    namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: plaggVikt(g) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), ...(GORS[g].some(arVapen) ? { vapen: true as const } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
+    namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: plaggVikt(g) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), ...(GORS[g].some(arVapen) ? { vapen: true as const, spel: vapenSpel(k) } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
     // under bufferten: hur stor del som saknas. Över den, upp till taket (steg 10.2.74): ett till är värt mindre ju närmare taket,
     // och det som kan ersättas av ett bättre är också värt något; vägs med poäng mot att fylla förråden
     brist: s => {

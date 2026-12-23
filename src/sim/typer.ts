@@ -258,7 +258,7 @@ export interface Person {
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): timmar tränade, timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
-  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts)
+  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); vard = den fallne hen tog mod till sig för (steg 16.3.371)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
   stod?: string; // stödet hen bär för ett sår, en rad i PROTESER med skador (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111, protes.ts)
   forbandMed?: number; ropT?: number; // remsorna i bältet och när hen senast ropade på hjälp (steg 9.5.16, halsa.ts)
@@ -279,7 +279,7 @@ export interface Person {
   fastRoll?: string; // en fast person i en väckt by: rollen i raden eller förbindelsen (hovding, handlare, ledare, mott …), steg 11.13.13
   forr?: import('./vacktliv').ForrLiv; // livet före besöket hos en invånare i en väckt by: de döda föräldrarna och händelserna (steg 11.13.16, vacktliv.ts)
   ledde?: true; // har varit byns ledare (steg 10.4.2, de stora får en gravhög)
-  gavSig?: number; // när hen flydde eller gav upp i en strid med rövare (steg 10.1.14): hen ställer sig inte i vägen igen på en stund (rovarSkydd)
+  gavSig?: number; // när hen flydde eller gav upp i en strid mot ett hot i LARMHOT (steg 10.1.14 och 16.3.372): hen vill mindre slåss igen en stund (gavSigAvdrag)
   framme?: number; // räknad fram till den här tiden: under de korta stegen tar den som inte är inblandad i faran sitt arbete en minutbit i förväg (steg 10.1.4, slag i steg.ts)
   gast?: import('./gast').GastRad; smitta?: import('./sjukdom').SjukId; // en gäst: handlaren, en rövare eller en främling (steg 9.2.111, gast.ts); id är då negativt; smitta: sjukdomen en gäst bär utan att någon ser det (steg 9.5.5)
   dodKlan?: number; // grannklanen vars folk dödade hen i en strid (rösten om fred, steg 15.4.16)
@@ -561,7 +561,7 @@ export interface State {
   rumPlus?: Record<string, string[]>; // rummens plus per rum (nyckeln är rummets minsta ruta), räknade vid timmens början (rum.ts, steg 12.1.210)
   takter?: Record<string, number>; // när varje rad i TAKTER räknades sist (steg 10.2.14, steg.ts)
   bjornUndan?: { fran: number; till: number; x0: number; y0: number; x1: number; y1: number }; // björnen går bort efter en strid (steg 9.2.30)
-  larmV?: number; // ökar när något händer i ett larm (någon skadas eller dör), så att rollerna väljs om (steg 9.5.19, roller.ts)
+  larmV?: number; // ökar när något händer i ett larm (någon skadas, faller eller dör), så att rollerna väljs om (steg 9.5.19, roller.ts)
   utanPlats?: { v: number; f?: number; t: number }; // det som legat på marken utan plats i lagret och tar skada där, ett medel över de senaste dygnen: v högar och f grundvärde förlorat per timme (steg 12.1.18 och 16.3.123, lager.ts)
   plockat?: Record<string, { n: number; t: number }>; // det som plockats av grenar och stenar på en ruta och när (steg 9.2.53, steg.ts); det växer tillbaka
   testTorr?: 1; // testläget: marken är torkad helt (steg 9.2.24, brand.ts); bara i kopian av byn

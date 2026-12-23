@@ -17,7 +17,7 @@ import { skada } from './halsa';
 import { groundOf, markslag, tileOf } from './mark';
 import { DJUR } from './redskap';
 import { avst, clamp, rnd } from './slump';
-import { KAST, SLAGSMAL, STRID, VAPEN, Vapen, StridRad, Uppstallning, ammoHar, bastaBurna, burna, chansMot, djurKampe, efterKampen, nyStrid, personKampe, vadretIStriden, vapnetsAmmo } from './strid';
+import { KAST, SLAGSMAL, STRID, VAPEN, Vapen, StridRad, Uppstallning, ammoHar, bastaBurna, chansMot, djurKampe, efterKampen, nyStrid, personKampe, vadretIStriden, vapnetsAmmo } from './strid';
 import { isLight } from './tid';
 import { H, HOUR, Jaktkast, Person, Smyg, SEC, State, T, Task, W, inMap } from './typer';
 import { getMap, hash } from './karta';
@@ -227,7 +227,7 @@ const iNarheten = (v: Vapen): Vapen => vapenRad(v).kast?.mark ? 'hand' : v; // m
 function jagarKampe(s: State, p: Person, v: Vapen) {
   const k = personKampe(s, p, 1, 0, p.x, p.y), am = vapnetsAmmo(v), pil = am && bastaBurna(p, am);
   const kv = toolsOf(s, v).some(t => t.hos === p.id) ? k.kv : undefined; // vapnets kvalitet, när det är det hen håller i
-  return { ...k, vapen: v, reserv: (k.vapen !== v ? k.vapen : k.reserv ?? 'hand') as Vapen, kv, pil: pil || undefined, har: am ? (pil ? burna(p, pil) : 0) : vapenRad(v).kast?.mark ? 1 : undefined, skold: undefined, skoldJarn: undefined, ledare: undefined };
+  return { ...k, vapen: v, reserv: (k.vapen !== v ? k.vapen : k.reserv ?? 'hand') as Vapen, kv, pil: pil || undefined, ammo: vapenRad(v).kast?.mark ? { ...k.ammo, [v]: 1 } : k.ammo, skold: undefined, skoldJarn: undefined, ledare: undefined };
 }
 function bytesKampe(s: State, m: Djur, kast: boolean, v: Vapen): Uppstallning['kampar'][number] {
   const drag = dragOf(m.art, m.id), tal = byteTal(m), k = djurKampe(m.art, 2, 1, m.x, m.y);
@@ -413,7 +413,7 @@ function jaktSlut(s: State, g: KartStrid) {
 }
 STRIDSLAG.jakt = {
   arbete: 'jakt', orsak: 'jakt', text: 'av ett kast på jakten', // den som stod i vägen
-  kampe: (s, p, e) => { const k = jagarKampe(s, p, String(e.v) as Vapen); return { vapen: k.vapen, reserv: k.reserv, kv: k.kv, pil: k.pil, har: k.har, skold: undefined, skoldJarn: undefined, ledare: undefined }; },
+  kampe: (s, p, e) => { const k = jagarKampe(s, p, String(e.v) as Vapen); return { vapen: k.vapen, reserv: k.reserv, kv: k.kv, pil: k.pil, ammo: k.ammo, skold: undefined, skoldJarn: undefined, ledare: undefined }; },
   rad: (s, g, r) => jaktRad(s, g as KartStrid, r),
 };
 EFTER.jakt = (s, _e, _v, g) => jaktSlut(s, g as KartStrid);

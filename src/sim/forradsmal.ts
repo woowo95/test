@@ -380,7 +380,7 @@ export const forradAv = (s: State, k: string) => amountOf(s, k);
 // eller som pyssel på fritiden. En ny grupp är en ny rad här.
 const vuxna = (s: State, fran: number) => { let n = 0; for (const p of living(s)) if (ageOf(p, s.now) >= fran) n++; return n; };
 const perVuxna = (s: State, per: number, fran: number = ALDER.vuxen) => Math.max(1, Math.floor(vuxna(s, fran) / per)); // minst ett att arbeta med
-// ett spjut per tre vuxna, när någon väl har börjat fiska eller jaga
+// spjuten till arbetet: ett per tre vuxna, när någon väl har börjat fiska eller jaga
 const spjutVill = (s: State) => (s.stat?.fiskeForsok ?? 0) > 0 || (s.stat?.prod_jakt ?? 0) > 0 ? perVuxna(s, VILLTAL.spjutPerVuxna) : 0;
 // flintan till redskapen byn vill ha och saknar (redskap.ts, satt där så att filerna inte importerar varandra)
 virkeKrok.mal = s => materialBuffert(s, 'virke'); // stammen blir virke eller ved (skog.ts, steg 13.10.26)
@@ -412,8 +412,8 @@ export const MINNESMAL: Record<string, (s: State) => number> = {
   lerkruka: s => Math.max(0, behovVill(s.krukBehov, s.now) - krukGrund(s)),
 };
 export const REDSKAPMAL: Record<string, (s: State) => number> = {
-  spjut: spjutVill,
-  metspo: spjutVill, // ett metspö per spjut
+  spjut: s => Math.max(spjutVill(s), vapenVill(s, 0, VILLTAL.rustHot)), // det största av det arbetet behöver och det hotet kräver (steg 16.3.419): i fred räcker spjuten till jakten och fisket
+  metspo: spjutVill, // ett metspö per spjut till jakten och fisket
   nat: s => Math.ceil(spjutVill(s) / 3), // ett nät på tre fiskare (steg 9.6.16)
   korg: s => perVuxna(s, VILLTAL.korgPerVuxna),
   nal: s => ((s.stat?.storaSar ?? 0) + (s.stat?.vard ?? 0) > 0 || living(s).some(p => !!p.tatV?.length) || living(s).some(p => knows(p, 'smedja')) && harStation(s, 'flatarbank') ? 1 : 0) + (living(s).some(p => knows(p, 'vavstol')) ? tommaPlatser(s, 'nal') : 0), // en bennål när byn haft ett stort sår eller någon vårdat (steg 15.1.195) eller vill ha ett märke (tatuering.ts, steg 10.7.5), och en järnnål när någon kan smida och byn syr vid slöjdbänken (steg 12.5.3)
@@ -446,7 +446,7 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   hatt: s => living(s).length, // en svalkande hatt var (steg 12.1.34)
   kappa: s => ullPlagg(s) ? living(s).length : 0, sjal: s => ullPlagg(s) ? living(s).length : 0, // ullens plagg (steg 9.8.15), när ullen finns eller fåren ger den (steg 12.1.20)
   balte: s => living(s).length, // ett per person (steg 2.3.3)
-  axelrem: spjutVill, // en per spjut (steg 7.1.2)
+  axelrem: spjutVill, // en per spjut till jakten och fisket (steg 7.1.2)
   barsele: s => living(s).filter(c => c.mother !== undefined && ageOf(c, s.now) < TORST.ammaAr && living(s).some(m => m.id === c.mother)).length, // en per mor med ett spädbarn (steg 13.2.3)
   ryggsack: s => perVuxna(s, VILLTAL.korgPerVuxna), // lika många som korgarna, till dem som samlar (steg 7.1.3)
   rustning: s => vapenVill(s, VILLTAL.rustBas, VILLTAL.rustHot), hjalm: s => vapenVill(s, VILLTAL.rustBas, VILLTAL.rustHot), skold: s => vapenVill(s, VILLTAL.rustBas, VILLTAL.rustHot), bage: s => vapenVill(s, VILLTAL.bageBas, VILLTAL.bageHot), slunga: s => vapenVill(s, VILLTAL.bageBas, VILLTAL.bageHot), horn: () => 1, dryckeshorn: s => Math.ceil(living(s).filter(p => (p.supit ?? 0) > 0).length / VILLTAL.hornPerDrickare), // vapnen och rustningen efter de vuxna och hoten (steg 10.2.75); // vapnen och rustningen (system 8.7)

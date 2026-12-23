@@ -30,7 +30,7 @@ import { GANG } from './gang';
 import { blocked, freeNear } from './byggnad';
 import { ALDER, REL, ageOf, alive, byId, count, gjort, isParent, living, log, relKey, stat, paKartan } from './folk';
 import { tanke } from './tankar';
-import { HALSA, KROPPSDELAR, forlora, kanGa, skada, tryckPa } from './halsa';
+import { HALSA, KROPPSDELAR, blodning, forlora, kanGa, kanVarda, skada, tryckPa, utanVard, vardBehov, vardas } from './halsa';
 import { tryckKrok } from './tryckkrok';
 import { blodas } from './blod';
 import { blodtorst, kanGaFram } from './humor';
@@ -41,14 +41,14 @@ import { eldPlats } from './karta';
 import { avbryt } from './lager';
 import { DODSORSAKER, die, type Dodsorsak } from './liv';
 import { lista, och } from './ord';
-import { handelse, larma } from './rykten';
+import { handelse, larma, vittnen } from './rykten';
 import { clamp, rnd } from './slump';
 import { halsaOf } from './djur';
 import { groundOf, tileOf } from './mark';
 import { FOREST } from './vag';
 import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iStrid, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, kampeUtanfor, kastLandar, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
 import { ledareOf, pabudBrott, pabudPoang } from './styre';
-import { LARMHOT, ROLLACT, larmRollNu, taRoll } from './roller';
+import { LARMHOT, ROLLACT, larmRollNu, nyttILarmet, taRoll, vardModKrok } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
 import { upplev } from './uppvaxt';
 import { husPlats, kanterna } from './varg';
@@ -173,12 +173,11 @@ export function stridSkal(g: KartStrid, p: Person): string {
 }
 // Överraskningen (steg B.30, "Mötet" i fliken Människan): den som blir anfallen mitt i något annat (arbetet, maten, samtalet), eller som
 // inte visste om gänget förrän nu, har inte sett sin anfallare komma. Den som håller ögonen öppna (vaksam i ACTS) och den som
-// själv går in i striden har det (steg B.52). Lika för alla: en rövare på rastplatsen eller vid bytet kan också överraskas
-const UPPTAGEN = new Set<string>(['rasta', 'gaOmkring', 'prata', 'ta']);
+// själv går in i striden har det (steg B.52). Lika för alla: en rövare på rastplatsen eller vid bytet kan också överraskas (upptagen i ROVARHANDLINGAR)
 function overraskad(s: State, p: Person, efter: Efter | undefined): { overraskad?: number } {
   if (!efter?.egen) return {};
   const tk = p.task, l = p.larm?.rovare;
-  const ja = p.gast ? UPPTAGEN.has(p.gast.gor ?? '') : !(tk && ACTS[tk.act].vaksam) && (tk?.phase === 'do' || efter.typ === 'rovare' && (!l || s.now - l.t < STRID.overraskSek * SEC));
+  const ja = p.gast ? !!gastKrok.upptagen?.(p) : !(tk && ACTS[tk.act].vaksam) && (tk?.phase === 'do' || efter.typ === 'rovare' && (!l || s.now - l.t < STRID.overraskSek * SEC));
   if (ja) count(s, 'overraskad');
   return ja ? { overraskad: STRID.overraskSek } : {};
 }
@@ -201,6 +200,7 @@ export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Perso
   foljet(s, kampar);
   const st = nyStrid({ avsikt, w: W, h: H, ...vadretIStriden(s), kampar }, Math.floor(rnd(s, 'strid') * 2147483647));
   st.karta = true;
+  for (const k of st.kampar) ligger(s, st, k);
   const g: KartStrid = { id: s.kartStridNr = (s.kartStridNr ?? 0) + 1, st, orsak, t0: s.now, rest: 0, ...(efter ? { efter } : {}) };
   if (djur.length) { const n0 = kampar.length - djur.length; g.djur = djur.map((d, j) => ({ k: n0 + j + 1, art: d.art, id: d.id })); djur.forEach((d, j) => { if (d.blod !== undefined) st.kampar[n0 + j].blod = d.blod; }); }
   (s.kartStrider ??= []).push(g);
@@ -211,13 +211,18 @@ export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Perso
   return g;
 }
 
+// den som är avsvimmad när striden når hen ligger från början (steg 16.3.376)
+function ligger(s: State, st: Strid, k: Kampe) { if (personAv(s, k)?.svimmat) { k.lage = 'nere'; k.fallT = st.t; } }
+
 // en till ger sig in i en strid som pågår, där hen står (steg 10.1.14): den som kommer till när sidorna möts
 // hjalp = en hjälpare: slåss inte, väntar på avstånd och bär undan de fallna (steg 12.1.87)
-export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hjalp?: true) {
+// anfallen = striden kommer till hen: hen kan bli överraskad som den som anfalls när striden börjar (steg 16.3.376)
+export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hjalp?: true, anfallen?: true) {
   if (g.st.slut || g.st.kampar.some(k => k.pid === p.id && !g.fri?.includes(p.id))) return;
   if (g.fri?.includes(p.id)) return; // den som lämnat striden går inte in i den igen
   const id = Math.max(0, ...g.st.kampar.map(k => k.id)) + 1;
-  laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}) });
+  laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}), ...(anfallen ? overraskad(s, p, g.efter) : {}) });
+  ligger(s, g.st, g.st.kampar[g.st.kampar.length - 1]);
   if (g.efter && !hjalp) MED[g.efter.typ]?.(s, g.efter, g.st.kampar[g.st.kampar.length - 1], p); // det stridens slag ger den som kommer senare (steg 12.1.58)
   avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k));
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');
@@ -234,6 +239,34 @@ function hjalparnaMed(s: State, g: KartStrid) {
     if (kamp.some(k => Math.hypot(k.x - p.x, k.y - p.y) <= KARTSTRID.hjalpMed)) kartStridMed(s, g, p, 0, true);
   }
 }
+
+// ---------- den gömde tar mod till sig (steg 16.3.371, Tre roller vid larm) ----------
+// bandet från p till q, 0–1: familjen och den bästa vännen 1, annars efter relationen
+const bandTill = (s: State, p: Person, q: Person) => isFamily(p, q) ? 1 : clamp((s.rels[relKey(p.id, q.id)]?.op ?? 0) / 100, 0, 1);
+// q ligger på marken: föll i en strid, har svimmat eller kan inte gå
+const liggerNere = (s: State, q: Person) => !!q.svimmat || !kanGa(q) || tryckKrok.ligger(s, q);
+// någon annan än p hjälper redan q eller är på väg dit: vårdar, bär eller trycker, går till hen i striden, står där som hjälpare och
+// är ledig, eller har nyss tagit mod till sig för hens skull
+function farHjalp(s: State, q: Person, p: Person) {
+  if (vardas(s, q, p) || q.skador?.some(w => w.tr !== undefined && w.tr !== q.id && w.tr !== p.id)) return true;
+  if (living(s).some(o => o !== p && o !== q && !o.svimmat && kanGa(o) && o.larmRoll?.vard === q.id && larmRollNu(s, o))) return true;
+  const g = kartStridAv(s, q), kq = g?.st.kampar.find(k => k.pid === q.id);
+  return !!g && !!kq && g.st.kampar.some(k => k !== kq && k.pid !== p.id && k.sida === kq.sida && k.lage === 'strid' && (k.bar ?? k.raddar ?? (k.hjalp ? kq.id : undefined)) === kq.id);
+}
+// tillägget till viljan: empatin gånger bandet till den fallne (båda 0–1) gånger STRID.vardMod, för den p helst går till av dem hen ser
+// ligga och blöda utan hjälp. Utan band får hen inget, hur mycket empati hen än har (det gäller en vän), och inte heller den som inte
+// kan vårda. Viljan med tillägget jämförs med hjälparens gräns i rollVid (roller.ts)
+export function vardMod(s: State, p: Person): { plus: number; vem?: number } {
+  let bast: { plus: number; vem?: number } = { plus: 0 };
+  if (p.gast || !kanVarda(s, p)) return bast;
+  for (const q of living(s)) {
+    if (q === p || q.gast || !q.skador?.length || !liggerNere(s, q) || blodning(q) <= 0 || utanVard(s, q) || !vardBehov(s, q, p)?.blod) continue;
+    const plus = STRID.vardMod * stat(p, 'empati', s.now) / 20 * bandTill(s, p, q);
+    if (plus > bast.plus && vittnen(s, q).includes(p) && !farHjalp(s, q, p)) bast = { plus, vem: q.id };
+  }
+  return bast;
+}
+vardModKrok.mod = vardMod;
 
 // ---------- ropet på vänner (steg 16.3.184, Mod, hot och att ge upp) ----------
 // Den som drog sig undan före första slaget ropar på vänner. Ropet hörs som ropet på hjälp i vården: inom HALSA.ropR rutor, av den
@@ -310,6 +343,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
     // den som dör i striden är död direkt
     fall: (k, h) => {
       const p = personAv(s, k);
+      if (h === 'nere' && p && !p.gast) nyttILarmet(s); // en bybo som faller: rollerna vid larmet väljs om (steg 16.3.371)
       if (h !== 'dod' || !p || p.died !== undefined) return;
       const hit = [...g.st.logg].reverse().find(q => (q.h === 'traff' || q.h === 'hugg') && q.b === k.id), av = hit ? personAv(s, g.st.kampar.find(o => o.id === hit.a)!) : undefined;
       if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) gastKrok.dog?.(s, p, DODSORSAKER[(g.efter && STRIDSLAG[g.efter.typ]?.orsak || 'drap') as Dodsorsak].text); return; } // en gäst (rövaren): kroken i rovare.ts, och en annan gäst dör av det striden gällde (steg 16.3.359)
@@ -326,6 +360,13 @@ function varldAv(s: State, g: KartStrid): StridVarld {
 // egna väggar som rutor (rutans index). Inget sätts på någon person: de som är med i arenan påverkas inte
 export function provVarld(s: State | undefined, vaggar: ReadonlySet<number>): StridVarld {
   return { vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || vaggar.has(Math.floor(y) * W + Math.floor(x)) || (!!s && blocked(s, x, y)) };
+}
+
+// den som fallit i, flytt ur eller gett upp i en strid mot ett hot i LARMHOT vill mindre slåss igen en stund (gavSigAvdrag) och väljer
+// sin roll vid larmet på nytt, vilket hotet än är (steg 12.1.82 och 16.3.372)
+function lamnadeHotet(s: State, g: KartStrid, p: Person) {
+  if (p.gast || !g.efter || !LARMHOT[g.efter.typ]) return;
+  p.gavSig = s.now; p.larmRoll = undefined;
 }
 
 // ---------- striden stegas med byn ----------
@@ -362,8 +403,8 @@ export function kartStridSteg(s: State, dtSec: number) {
         if (sport) continue; // brottaren har matchen som uppgift
         if (k.lage === 'ger' || k.lage === 'borta') { // har lämnat striden: väljer på nytt
           (g.fri ??= []).push(p.id);
-          if (g.efter?.typ === 'rovare' && !p.gast) { p.gavSig = s.now; p.larmRoll = undefined; }
-          if (p.gast && k.lage === 'ger') gastKrok.ger?.(s, p, st.avsikt); // gästen som gett upp för den som kuvar (steg 11.12.6, rovare.ts) // flydde eller gav upp för rövarna: gömmer sig sedan (rovarSkydd i rovare.ts)
+          lamnadeHotet(s, g, p);
+          if (p.gast && k.lage === 'ger') gastKrok.ger?.(s, p, st.avsikt); // gästen som gett upp för den som kuvar (steg 11.12.6, rovare.ts)
           if (iStridsUppgift(p, g, k)) p.task!.until = s.now;
         } else if (k.lage === 'nere' && (p.svimmat || g.svimmade?.includes(p.id) || p.task?.act === 'buren')) { // den som svimmat ligger kvar utanför striden också när hen vaknar, och den som bärs till vården bärs vidare (steg B.12)
           if (p.svimmat) { if (!g.svimmade?.includes(p.id)) (g.svimmade ??= []).push(p.id); if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } } // kroppen och hälsan avgör vad hen gör
@@ -416,6 +457,7 @@ function kartStridSlut(s: State, g: KartStrid) {
   const namn = (sd: 0 | 1) => lista(sidor[sd].map(loggNamn));
   const ids = [...sidor[0], ...sidor[1]].map(p => p.id);
   const skiljare = g.skild !== undefined ? byId(s, g.skild) : undefined;
+  for (const k of st.kampar) { const p = personAv(s, k); if (k.lage !== 'strid' && p && p.died === undefined && !g.fri?.includes(p.id)) lamnadeHotet(s, g, p); } // den som ännu flyr eller ligger när striden tar slut (den som redan lämnat den har valt på nytt)
   if (g.efter?.egen) { // den som började striden tar själv hand om följderna (rövarna)
     if (stridsArbete(g)) s.kartStrider = s.kartStrider!.filter(x => x !== g); // jakten: jägaren går vidare med sitt (steg 16.3.401)
     else {
@@ -461,7 +503,7 @@ export function narStridVal(s: State, p: Person): { act: Act; why: string; spot:
     if (!v) {
       if (d > KARTSTRID.ser) continue;
       const a = ageOf(p, s.now), folk = st.kampar.map(k => personAv(s, k)).filter((q): q is Person => !!q && alive(q));
-      const band = Math.max(0, ...folk.map(q => isFamily(p, q) ? 1 : clamp((s.rels[relKey(p.id, q.id)]?.op ?? 0) / 100, 0, 1)));
+      const band = Math.max(0, ...folk.map(q => bandTill(s, p, q)));
       const torst = Math.max(0, ...folk.map(q => blodtorst(s, q)));
       const brus = () => rnd(s, 'strid', p) * KARTSTRID.brus;
       const skilja = a < ALDER.vuxen ? -Infinity : KARTSTRID.skiljaBas + KARTSTRID.skiljaEmpati * (stat(p, 'empati', s.now) - 10) / 10 + KARTSTRID.skiljaMod * (stat(p, 'mod', s.now) - 10) / 10

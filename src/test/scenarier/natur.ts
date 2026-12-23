@@ -2388,6 +2388,44 @@ SCENARIER.kallar = {
   },
 };
 
+SCENARIER.vargsed = {
+  text: 'Steg 16.3.416: seden Fred – Krig påverkar vem som följer med på vargjakt. Med samma flock, samma människor och samma slump följer fler med i en by som dras mot Krig än i en by som dras mot Fred, och de som följer går till jakten',
+  kor: () => {
+    // tre byar i istiden med en ensam varg som någon modig just sett; alla vuxna har sitt eget mod och ett spjut
+    const by = (fro: number) => {
+      const s = createState(fro, START); s.kal = nyKalender(s.now, 0); klockan(s, 10); tandEld(s);
+      for (const [x, a] of [['m', 30], ['k', 28], ['m', 35], ['k', 24], ['m', 40]] as const) nyInvanare(s, x, a);
+      setMat(s, { vilt: 60, bar: 60 });
+      const vuxna = living(s).filter(q => ageOf(q, s.now) >= 18 && ageOf(q, s.now) < 55);
+      for (const q of vuxna) { const t = SIM.addTool(s, 'flintspjut', q); t.hos = q.id; }
+      vuxna[3].pot.mod = 16;
+      const c = bynsMitt(s); s.vargNr = 0;
+      nyFlock(s, 1, c.x + 14, c.y, 0.5, { sedd: s.now, sag: vuxna[3].id });
+      return s;
+    };
+    const byar = [1, 2, 3].map(by), varv = 5;
+    // var by jagar varv gånger från samma läge, med nya slumptal för var gång men samma för alla sederna
+    const jakter = (krig: number) => {
+      let n = 0, foljer = 0, gick = 0;
+      for (const b of byar) for (let i = 0; i < varv; i++) {
+        const s = cloneState(b), f = s.vargar![0]; s.seder.v.krig = krig;
+        for (const q of [undefined, ...living(s)]) for (let j = 0; j < i; j++) SIM.rnd(s, 'varg', q);
+        for (let j = 0; j < 40 && !f.jagare; j++) SIM.jaktBeslut(s, f, living(s));
+        if (!f.jagare) continue;
+        const jag = f.jagare.slice(); n++; foljer += jag.length - 1;
+        step(s, 10); gick += jag.filter(id => SIM.byId(s, id)?.task?.act === 'vargjakt').length - 1;
+      }
+      return { n, foljer: foljer / Math.max(1, n), gick: gick / Math.max(1, n) };
+    };
+    const krig = jakter(1), mitt = jakter(0), fred = jakter(-1), alla = byar.length * varv, tal = (x: number) => x.toFixed(1);
+    return [
+      [`jakten blir av i alla byar, också där seden drar åt Fred (${krig.n}, ${mitt.n} och ${fred.n} av ${alla} vid Krig, mitt emellan och Fred)`, krig.n === alla && mitt.n === alla && fred.n === alla],
+      [`fler följer med i byn som dras mot Krig (${tal(krig.foljer)} per jakt) än mitt emellan (${tal(mitt.foljer)}), och färre i byn som dras mot Fred (${tal(fred.foljer)})`, krig.foljer > mitt.foljer && mitt.foljer > fred.foljer],
+      [`efter tio sekunder är fler som följde med på väg till jakten vid Krig (${tal(krig.gick)}) än mitt emellan (${tal(mitt.gick)}) och vid Fred (${tal(fred.gick)})`, krig.gick > mitt.gick && mitt.gick > fred.gick],
+    ];
+  },
+};
+
 SCENARIER.patrull = {
   text: 'Vakten patrullerar (steg 3.7.4): nattens vakt går runt byn hela tiden, stannar kort vid elden ibland och har sitt eget eller byns bästa vapen i handen, aldrig någon annans',
   kor: () => {

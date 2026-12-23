@@ -69,7 +69,7 @@ import { knows } from './teknik';
 import { kunnaVikt } from './kunna';
 import { isKlar, kvVid, nyttVid, stationerOf, vidStation } from './stationer';
 import { eldKan } from './stationseld';
-import { laggTillProjekt } from './projekt';
+import { laggTillProjekt, vapenSpel } from './projekt';
 import { villAv } from './forradsmal';
 import { satKo } from './stationfalt';
 import { amountOf } from './lager';
@@ -139,6 +139,7 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
 // ett projekt per järnsak (projekt.ts): vid städet i smedjan
 laggTillProjekt(Object.fromEntries(Object.entries(JARNSAKER).map(([k, d]) => [k, {
   namn: SAKER[k]!.namn, vikt: JARNSAK.ersatt, sparar: actsOf(k).length ? [k] : undefined, // ett järnredskap i ett arbete väger den tid det sparar (redskapVikt, steg 16.3.314)
+  spel: vapenSpel(k), // ... och ett järnvapen det som står på spel (steg 16.3.419)
   brist: (s: State) => jarnBrist(s, k),
   kostnad: () => grundvarde(k),
   kan: (s: State, p: Person) => kanSmida(s, p, k),

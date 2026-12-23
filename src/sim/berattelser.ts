@@ -2930,7 +2930,8 @@ const MDEF = {
   ],
   k_husTant: [
     'Anfallarna tände eld på {hus}.',
-    '{Hus} började brinna. Det var folk från {by} som hade tänt på.',
+    { t: '{Hus} började brinna. Det var folk från {by} som hade tänt på.', om: f => !!f.by },
+    '{Hus} brann. Elden hade anfallarna själva burit dit.',
   ],
   k_banerTaget: [
     '{Fiende} tog byns baner.',

@@ -144,10 +144,10 @@ export const BRAND = balans('brand', {
 
 // en brinnande ruta: rutan, timmar den brunnit, timmar den kan brinna, hur långt den släckts (1 = släckt)
 export type BrandRuta = [number, number, number, number];
-// branden som pågår: när och var den började (kalla = gnistor eller blixten), rutorna som brinner och de som brunnit klart,
+// branden som pågår: när och var den började (kalla = gnistor, blixten eller en anfallare), rutorna som brinner och de som brunnit klart,
 // hur många rutor som tagit eld, och vad den gjort
 // brann = det av trä som brunnit upp (golv, dörrar, stationer, möbler och redskap), namnet och hur många (steg 6.4.3)
-export interface Brand { husFolk?: number[]; slackare?: number[]; /* de som bodde i husen som brann och de som släckte (steg 12.1.131) */ brann_p?: number[]; t: number; x: number; y: number; kalla: 'gnista' | 'blixt'; r: BrandRuta[]; ut: number[]; n: number; trad: number; vagg: number; saker: number; skadade: number; slackt: number; hot?: 1; sagd?: 1; brann?: Record<string, number> }
+export interface Brand { husFolk?: number[]; slackare?: number[]; /* de som bodde i husen som brann och de som släckte (steg 12.1.131) */ brann_p?: number[]; t: number; x: number; y: number; kalla: 'gnista' | 'blixt' | 'anfall'; r: BrandRuta[]; ut: number[]; n: number; trad: number; vagg: number; saker: number; skadade: number; slackt: number; hot?: 1; sagd?: 1; brann?: Record<string, number> }
 
 // ett tal mellan 0 och 1 ur byns frö, tiden (i steg), en ruta eller person och ett salt (hash3 i slump.ts, drar inget ur
 // slumpföljderna)
@@ -261,7 +261,10 @@ export function brandLjus(s: State): readonly number[] {
 // rutorna som brinner just nu (gränssnittet ritar lågorna)
 export const brinnande = (s: State): readonly BrandRuta[] => s.brand?.r ?? [];
 
+// går byggbiten b att tända: den är av något som brinner, och brinner inte och har inte brunnit i branden som pågår (steg 16.3.378)
+export const kanTandas = (s: State, b: Bit) => !!bitBrinner(b) && !(s.brand && kartaOf(s.brand)[b.y * W + b.x]);
 // ruta i tar eld (om den kan; u = talet som ska vara under antändningen): en ny brand eller en ruta till i den som pågår. Scenariot brand tänder också
+const SPRIDS: Record<Brand['kalla'], string> = { blixt: 'Blixten tände skogen. Det brinner!', gnista: 'Gnistor från elden tände marken. Det brinner!', anfall: 'Elden som anfallarna tände sprider sig. Det brinner!' };
 export function tand(s: State, i: number, kalla: Brand['kalla'], u: number, bransle = bransleAv(s), fran?: number) {
   const fu = bransle(i, fran);
   if (!fu || u >= fu[0]) return;
@@ -272,7 +275,7 @@ export function tand(s: State, i: number, kalla: Brand['kalla'], u: number, bran
   k[i] = 1; b.r.push([i, 0, fu[1], 0]); b.n++; count(s, 'brand ruta');
   if (!b.sagd && b.n >= BRAND.sagd) {
     b.sagd = 1;
-    log(s, b.kalla === 'blixt' ? 'Blixten tände skogen. Det brinner!' : 'Gnistor från elden tände marken. Det brinner!', 'world');
+    log(s, SPRIDS[b.kalla], 'world');
   }
 }
 

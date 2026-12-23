@@ -62,7 +62,7 @@ import { glesPlats } from './trangsel';
 // Ur den långa kodkartan (steg 16.1.47):
 // Scenariot `vargskydd`. Den som såg flocken först (`Vargflock.sag`, sätts i `ses`), annars ledaren, annars den
 // modigaste kallar till vargjakt i dagsljus (`jaktBeslut`), var och en bara om hen vågar (steg 3.10.20): vem som följer
-// beror på mod, tycke för den som kallar, seden om strid, nöden och slumpen, och på gehöret för den som kallar (byns
+// beror på mod, tycke för den som kallar, seden Fred – Krig, nöden och slumpen, och på gehöret för den som kallar (byns
 // anseende för hen, karisman, vargdödare, ledare; `VARG.foljAns`/`foljKar`/`foljDrap`/`foljLed`; scenariot `kallar`),
 // och jakten blir av när styrkan (vapnen och antalet) räcker mot flocken. `vargStrid` räknar striden med stridens regler
 // (strid.ts, `vargbett` i VAPEN, `strid` för varg i DJUR): ledarvargen går främst, flocken flyr när en varg är svårt
@@ -114,7 +114,7 @@ export const VARG = balans('varg', {
   nod: 1, // ... byns hunger: 1 − maten per person / matNog
   matNog: 8,
   jaktChans: 0.5, // ... och då med den här chansen i timmen (i dagsljus)
-  foljMod: 1, foljTycke: 1, foljSed: 0.5, foljNod: 0.5, foljSlump: 0.4, // den som följer med: modet, tycket för den som kallar, seden om strid, byns hunger och slump ...
+  foljMod: 1, foljTycke: 1, foljSed: 0.5, foljNod: 0.5, foljSlump: 0.4, // den som följer med: modet, tycket för den som kallar, seden Fred – Krig, byns hunger och slump ...
   // ... och gehöret för den som kallar (steg 3.10.20): byns anseende för hen (per invånare, -1 till 1), karisman från mitten,
   // vargdödare och ledare
   foljAns: 0.5, foljKar: 0.3, foljDrap: 0.3, foljLed: 0.3,
@@ -610,7 +610,7 @@ export function jaktBeslut(s: State, f: Vargflock, folk: Person[]) {
   if (!kallar) return;
   const gehor = VARG.foljAns * clamp(anseende(s, kallar.id).a / Math.max(1, folk.length), -1, 1) + VARG.foljKar * franMitt(kallar, 'karisma', s.now)
     + (kallar.liv?.vargar ? VARG.foljDrap : 0) + (kallar === led ? VARG.foljLed : 0);
-  const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / VARG.matNog, 0, 1), sed = (s.seder.v as Record<string, number>).strid ?? 0;
+  const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / VARG.matNog, 0, 1), sed = s.seder.v.krig ?? 0; // Krig drar fler med, Fred färre (steg 16.3.416)
   const vill = jaktFoljer(s, kan, kallar, VARG, VARG.foljSed * sed, nod, gehor, 'varg');
   const kraft = vill.reduce((a, q) => a + VARG.kraftBas + VARG.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
   const kvot = kraft / (f.vargar.length * VARG.kraftVarg) * (1 + VARG.nod * nod) * (VARG.kallarBas + VARG.kallarMod * stat(kallar, 'mod', s.now) / 20);
