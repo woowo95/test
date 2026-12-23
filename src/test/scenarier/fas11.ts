@@ -5539,6 +5539,7 @@ SCENARIER.vacktrel = {
   },
 };
 SCENARIER.vackttro = {
+  lang: true,
   text: 'Tron, sederna och styret i den väckta byn (steg 11.13.19, vacktro.ts): byn har radens tro med namnet, läggningen och andelen troende (de mest andliga), en gud och en berättelse, den näst största tron bland resten, de heliga platserna ur minnet hör till den största tron, och radens ledare (samma namn och kön) leder byn med en titel, utan rader i loggen, både i en by i huvudbyns förbindelse och i en utan (steg 16.3.362). Är de fasta fler än radens folk har byn ändå sin ledare, och radens antal',
   kor: () => {
     // en levande by i världen med en ledare, som uppfyller kravet
