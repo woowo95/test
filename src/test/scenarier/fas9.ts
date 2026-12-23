@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { froPlock, rovarGang, medVatska, SCENARIER, kor, klockan, korTills, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten } from './hjalp';
+import { froPlock, rovarGang, medVatska, SCENARIER, kor, klockan, korTills, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten, medTal, nyInvanare } from './hjalp';
 import { falt as faltFlik } from '../../ui/flikar/falt';
 import { setByn, ui } from '../../ui/lage';
 
@@ -688,7 +688,7 @@ SCENARIER.benbrott = {
 };
 
 SCENARIER.forlossning = {
-  text: 'Steg 9.5.29: förlossningen. Födseln tar tid: modern lägger sig, förloppet dras ur registret FORLOPP, den som väljer att hjälpa kommer (en rad i vårdregistret, steg 12.1.82), och hjälparens vård (Läkekonst, egna barn, rena händer, värme, kokt vatten och remsor) sänker riskerna; hjälparen övar Läkekonst av det (steg 16.3.252); texten om förloppet står i notisen',
+  text: 'Steg 9.5.29: förlossningen. Födseln tar tid: modern lägger sig, förloppet dras ur registret FORLOPP, den som väljer att hjälpa kommer (en rad i vårdregistret, steg 12.1.82), och hjälparens vård (Läkekonst, egna barn, rena händer, värme, kokt vatten och remsor) sänker riskerna; hjälparen övar Läkekonst av det (steg 16.3.252); modern, familjen och hjälparen minns den som en lycklig, en svår eller sorgen efter barnet (steg 16.3.253); texten om förloppet står i notisen',
   kor: () => {
     const { borjaForlossning, birth, forlossRisk, vardKvalitet, FORLOPP, FORLOPP_LIST } = SIM;
     const s = createState(1, START), m = SIM.living(s).find(r => r.sex === 'k' && SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
@@ -743,7 +743,25 @@ SCENARIER.forlossning = {
       return { levande, felText, vard };
     };
     const dod = medFullVard('dodfott'), lagFel = medFullVard('fel');
+    // upplevelsen efteråt (steg 16.3.253): samma mor och hjälpare, med fadern och ett äldre syskon i familjen och en granne som inte var med, i var
+    // sitt förlopp. Allt fastnar, och bara barnets egen risk står kvar (ett dödfött barn dör, de andra lever), så att det är förloppet som prövas
+    const minnen = (f: string, morRisk = 0) => medTal(SIM.UPPLEVELSER, 'chans', 3, () => medTal(FORLOPP, 'mor', morRisk, () => medTal(FORLOPP, 'barn', v => v < 1 ? 0 : v, () => {
+      const c = createState(1, START), mm = c.people.find(r => r.id === m.id)!, gg = c.people.find(r => r.id === g.id)!;
+      const far = nyInvanare(c, 'm', 30), sys = nyInvanare(c, 'k', 8), granne = nyInvanare(c, 'k', 30); sys.mother = mm.id; sys.father = far.id;
+      mm.pregnantSince = c.now - 400 * SIM.DAY; mm.pregnantBy = far.id; mm.foder = { f, till: c.now, hjalp: gg.id };
+      gg.x = mm.x + 1; gg.y = mm.y; gg.task = { act: 'forlossa', phase: 'do', tx: gg.x, ty: gg.y, until: c.now, carry: 0, ref: mm.id, why: '' };
+      for (const r of c.people) r.upp = [];
+      birth(c, mm);
+      const av = (r: SIM.Person) => (r.upp ?? []).filter(u => ['barnFott', 'svarForlossning', 'dodfott'].includes(u.k));
+      return { alla: [mm, far, sys, gg, granne].map(r => av(r).map(u => u.k).join('+') || '-'), text: [mm, gg].map(r => av(r).map(SIM.upplevelseText).join('; ')).join(' / '), lever: SIM.alive(mm) };
+    })));
+    const mGott = minnen('vanlig'), mDod = minnen('dodfott'), mSvar = ['lang', 'fel', 'blodning', 'tvillingar'].map(k => minnen(k)), mMor = minnen('vanlig', 100);
+    const alla = (r: { alla: string[] }, k: string, barnet = k) => r.alla.join() === [k, k, barnet, k, '-'].join(); // modern, fadern, syskonet, hjälparen och grannen
     return [
+      [`efter ett dödfött barn har modern, familjen och hjälparen sorgens upplevelse, inte grannen (${mDod.alla.join(', ')}: ${mDod.text})`, alla(mDod, 'dodfott')],
+      [`efter en lång förlossning, ett barn som låg fel, en blödning och tvillingar har de den svåra (${mSvar.map(r => r.alla.join(', ')).join('; ')}: ${mSvar.map(r => r.text).join('; ')})`, mSvar.every(r => alla(r, 'svarForlossning'))],
+      [`efter en vanlig har de vuxna den lyckliga (${mGott.alla.join(', ')}: ${mGott.text}), och syskonet har fått ett småsyskon`, alla(mGott, 'barnFott', '-')],
+      [`dör modern av en förlossning som såg vanlig ut minns de andra den som svår (${mMor.alla.slice(1).join(', ')})`, !mMor.lever && mMor.alla.slice(1).join() === 'svarForlossning,svarForlossning,svarForlossning,-'],
       [`med full vård (${dod.vard.toFixed(2)}) föds barnet i förloppet dödfött aldrig levande (${dod.levande} av ${DRAG}), och inget levande barn får texten om ett dött barn (${dod.felText + lagFel.felText})`, dod.vard === 1 && dod.levande === 0 && dod.felText + lagFel.felText === 0],
       [`samma vård räddar fortfarande de flesta barn som ligger fel (${lagFel.levande} av ${DRAG})`, lagFel.levande > DRAG * (1 - FORLOPP.fel.barn)],
       [`förloppen är rader med sannolikheter som blir 1 (${FORLOPP_LIST.join(', ')})`, Math.abs(summa - 1) < 1e-9],

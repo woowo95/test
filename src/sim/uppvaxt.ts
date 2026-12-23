@@ -1,7 +1,7 @@
 import { foljdKrok } from './foljdkrok';
 import { gen } from './ord';
-import { liten, talOrd } from './ord';
-import { KROPP, ageOf, alive, count, isParent, isSick, livet, living, log, paKartan } from './folk';
+import { hans, liten, och, talOrd } from './ord';
+import { KROPP, ageOf, alive, count, familjOf, isParent, isSick, livet, living, log, paKartan } from './folk';
 import { pick, rnd } from './slump';
 import { DAY, Person, STATS, Stat, State, Upplevelse } from './typer';
 import { roomAt } from './byggnad';
@@ -123,7 +123,10 @@ export const UPPLEVELSER = {
   hedersnamn: { ikon: 'b_heder', text: 'Fick hedersnamnet {om}', chans: 0.5, e: [{ mod: 1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true },
   holdBarn: { ikon: 's_barn', text: 'Höll sina barn vid liv genom {om}', chans: 0.6, e: [{ flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1, arbete: 1 }, vuxenTal: true },
   flyttade: { ikon: 'i_vittberest', text: 'Flyttade till en ny by', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: 1 }], vem: 'bada', sed: { nyfikenhet: 1 }, vuxenTal: true },
-  barnFott: { ikon: 's_barn', text: 'Fick ett barn, {om}', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1 }, vuxenTal: true, ande: true },
+  barnFott: { ikon: 's_barn', text: 'Var med om en lycklig förlossning när {om} föddes', kort: 'Var med om en lycklig förlossning', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1 }, vuxenTal: true, ande: true },
+  // en svår förlossning och sorgen när barnet dog (steg 16.3.253): utfallen som i raderna barnFott och sorjde
+  svarForlossning: { ikon: 's_barn', text: 'Var med om en svår förlossning när {om} föddes', kort: 'Var med om en svår förlossning', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'bada', sed: { barn: 1 }, vuxenTal: true, ande: true },
+  dodfott: { ikon: 's_dod', text: 'Sörjde {om}, som dog när det föddes', kort: 'Sörjde ett barn som dog när det föddes', chans: 0.5, e: [{ empati: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
   gammal: { ikon: 'i_legend', text: 'Blev gammal och såg alla jämnåriga dö', chans: 0.6, e: [{ empati: 1 }], vem: 'vuxen', sed: { nyfikenhet: -1 }, vuxenTal: true, ande: true },
   // det oförklarliga (steg 4.1.2.1, TECKEN i religion.ts): om = vad det var
   bonHjalpte: { ikon: 'a_be', text: 'Fick svar på en bön i nöd', chans: 0.5, e: [{ mod: 1 }, { empati: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true }, // steg 8.5.4
@@ -281,10 +284,18 @@ export function drabbadHus(s: State, h: { ag?: number } | undefined, om: string)
   if (h?.ag === undefined) return;
   for (const q of living(s)) if (q.id === h.ag || q.partner === h.ag) upplev(s, q, 'drabbad', om);
 }
-// ett nytt barn: de äldre syskonen får ett småsyskon, och föräldrarna har fått ett barn (steg 4.1.1.3)
+// ett nytt barn: de äldre syskonen får ett småsyskon
 export function uppvaxtFodd(s: State, ch: Person) {
-  for (const q of living(s)) if (q.id === ch.mother || q.id === ch.father) upplev(s, q, 'barnFott', ch.name);
   for (const q of living(s)) if (q !== ch && q.mother !== undefined && q.mother === ch.mother && ageOf(q, s.now) >= UPPV.syskonFran) upplev(s, q, 'syskonFodd', ch.name);
+}
+
+// en förlossning är över (steg 16.3.253, Förlossningen: Efteråt): modern, fadern, familjen och den som hjälpte minns den, en upplevelse
+// var. barn = de som föddes levande: inget ger sorgen, annars den svåra (svar) eller den lyckliga. om säger vems barn det är
+export function uppvaxtForlossning(s: State, mor: Person, far: Person | undefined, hjalp: Person | undefined, barn: Person[], svar: boolean) {
+  const k: UpplevelseTyp = !barn.length ? 'dodfott' : svar ? 'svarForlossning' : 'barnFott';
+  const vad = !barn.length ? 'barn' : `${barn.length > 1 ? 'tvillingar' : barn[0].sex === 'k' ? 'dotter' : 'son'} ${och(barn.map(b => b.name))}`;
+  const med = new Set([mor, far, hjalp, ...familjOf(s, mor.id)]);
+  for (const q of living(s)) if (med.has(q) && !barn.includes(q)) upplev(s, q, k, `${q === mor || q === far ? hans(q) : gen(mor.name)} ${vad}`);
 }
 
 // upplevelserna från vuxenlivet bleknar ett steg i taget och glöms till slut (steg 4.1.1.4); barndomen står kvar. u.b = stegen
