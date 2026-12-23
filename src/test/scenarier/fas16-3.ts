@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, samlarTur, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -3307,10 +3307,10 @@ SCENARIER.grenmal = {
 };
 
 SCENARIER.tandrad = {
-  text: 'Steg 16.3.124: tändmaterialet är raderna med fältet tand i förrådsmålen (MATERIALMAL: grenarna fyller pinnarna, höet det som tar eld), och listan tandSlag byggs ur fältet. Valet, tändningen och påfyllningen läser listan i stället för namnen. Ett nytt tändmaterial med fältet och ingen annan ändring vägs i valet när det fattas och används vid tändningen när höet saknas',
+  text: 'Steg 16.3.124: tändmaterialet är raderna med fältet tand i förrådsmålen (MATERIALMAL: grenarna fyller pinnarna, höet det som tar eld), och listan tandSlag byggs ur fältet. Valet, tändningen och påfyllningen läser listan i stället för namnen. Ett nytt tändmaterial med fältet och ingen annan ändring vägs i valet när det fattas och används vid tändningen när höet saknas. Steg 16.3.204: var tändmaterialet finns på rutan, antalet på en full ruta och återväxten är fält på samma rad, så det nya plockas av insamlarna, både den som gått ut efter tändmaterial och den som tar det i förbifarten, och räknas för sig, inte som kvistar',
   kor: () => {
     const lista = [...SIM.tandSlag()];
-    const MM = SIM.MATERIALMAL as unknown as Record<string, { min: (s: SIM.State) => number; buffert?: boolean; tand?: 'grass' | 'sticks' }>;
+    const MM = SIM.MATERIALMAL as unknown as Record<string, { min: (s: SIM.State) => number; buffert?: boolean; tand?: 'grass' | 'sticks'; finns?: 'gras' | 'mark'; saker?: number; ater?: number }>;
     const SK = SIM.SAKER as Record<string, SIM.SakDef | undefined>, LIST = SIM.SAK_LIST as string[];
     // valet: en by med mycket hö, grenar, ved och mat; hur många vuxna går ut efter tändmaterial?
     const valet = (nytt: number) => {
@@ -3336,9 +3336,28 @@ SCENARIER.tandrad = {
       if (kan) SIM.tryLight(s, p);
       return { kan, nytt: MM.provtand ? SIM.amountOf(s, 'provtand') : 0, ho: SIM.amountOf(s, 'torrgras'), gras: ig?.grass ?? 0 };
     };
+    // insamlarna (steg 16.3.204): en som går ut efter tändmaterial och en som samlar bär, i en by som bara saknar det nya
+    const turen = (extra: Partial<SIM.Task>) => {
+      const s = SIM.createState(4, START); klockan(s, 10); setFood(s, 400); tandEld(s);
+      for (const k of ['ved', 'grenar', 'torrgras']) SIM.setAmount(s, k, 400);
+      return samlarTur(s, vuxna(s)[0].id, extra).med;
+    };
+    // rutan: det nya och kvistarna räknas och plockas var för sig, och det nya växer tillbaka i sin egen takt
+    const rutan = () => {
+      const s = SIM.createState(4, START), nytt = 'provtand' as SIM.Tand;
+      let x = 0, y = 0;
+      for (let i = 0; i < SIM.W * SIM.H; i++) if (SIM.tandPaRutan(s, 'grenar', i % SIM.W, Math.floor(i / SIM.W)) === SIM.MATERIALMAL.grenar.saker) { x = i % SIM.W; y = Math.floor(i / SIM.W); break; }
+      const n = (k: SIM.Tand) => SIM.tandPaRutan(s, k, x, y), orord = { ny: n(nytt), kvist: n('grenar') };
+      SIM.tandPlocka(s, nytt, x, y); SIM.tandPlocka(s, nytt, x, y);
+      const plockat = { ny: n(nytt), kvist: n('grenar') };
+      SIM.tandPlocka(s, 'grenar', x, y);
+      const kvist = { ny: n(nytt), kvist: n('grenar') };
+      s.now += SIM.DAY / 2; // ett halvt dygn (ett halvt år i spelet): en av de två har vuxit tillbaka, och kvisten
+      return { orord, plockat, kvist, sedan: { ny: n(nytt), kvist: n('grenar') } };
+    };
     const fore = { val: valet(0), tand: tandning(10, 0) };
-    // ett nytt tändmaterial: en rad i förrådsmålen med fältet tand (det som tar eld) och en rad i SAKER, ingen annan ändring
-    MM.provtand = { min: () => 4, buffert: true, tand: 'grass' };
+    // ett nytt tändmaterial: en rad i förrådsmålen med fältet tand (det som tar eld) och var det finns, och en rad i SAKER, ingen annan ändring
+    MM.provtand = { min: () => 4, buffert: true, tand: 'grass', finns: 'mark', saker: 3, ater: 2 };
     SK.provtand = { namn: 'Provtände', vikt: 0.3, stack: 20, mapp: 'Bränsle' };
     LIST.push('provtand');
     SIM.lagerPabud(); // påbudets tal för den nya raden, som när alla filer är lästa (val.ts)
@@ -3346,6 +3365,7 @@ SCENARIER.tandrad = {
       const ny = [...SIM.tandSlag()] as string[];
       const saknas = valet(0), finns = valet(50);
       const utanHo = tandning(10, 0), medHo = tandning(10, 10);
+      const r = rutan(), tur = turen({ tandmat: true }), forbi = turen({}), N = MM.provtand.saker!, K = SIM.MATERIALMAL.grenar.saker;
       return [
         [`listan byggs ur fältet: ${lista.join(', ')} (höet tar eld, grenarna är pinnarna)`, lista.length === 2 && SIM.tandRoll('grenar') === 'sticks' && SIM.tandRoll('torrgras') === 'grass' && SIM.arTand('grenar') && SIM.arTand('torrgras') && !SIM.arTand('ved')],
         [`före raden: med mycket hö och grenar går ingen efter tändmaterial (${fore.val.n} av ${fore.val.alla} vuxna), och utan hö går elden inte att tända (${fore.tand.kan ? 'ja' : 'nej'})`, fore.val.n === 0 && !fore.val.kort && !fore.tand.kan],
@@ -3354,6 +3374,11 @@ SCENARIER.tandrad = {
         [`valet: med 50 av det går ingen (${finns.n} av ${finns.alla})`, !finns.kort && finns.n === 0],
         [`tändningen: utan hö tänds elden med det nya (${utanHo.kan ? 'går' : 'går inte'}), och ett försök tar ${10 - utanHo.nytt} av det (tänddonet tar ${utanHo.gras})`, utanHo.kan && utanHo.gras > 0 && 10 - utanHo.nytt === utanHo.gras && utanHo.ho === 0],
         [`tändningen: med hö tas höet först, i listans ordning (${10 - medHo.ho} hö, ${10 - medHo.nytt} av det nya)`, medHo.kan && 10 - medHo.ho === medHo.gras && medHo.nytt === 10],
+        [`rutan: det nya har sitt eget antal (${r.orord.ny} av ${N}) bredvid kvistarna (${r.orord.kvist})`, r.orord.ny === N && r.orord.kvist === K],
+        [`rutan: två plockade av det nya tas inte från kvistarna (${r.plockat.ny} och ${r.plockat.kvist} kvar), och en kvist tas inte från det nya (${r.kvist.ny} och ${r.kvist.kvist})`, r.plockat.ny === N - 2 && r.plockat.kvist === K && r.kvist.ny === N - 2 && r.kvist.kvist === K - 1],
+        [`rutan: det nya växer tillbaka i sin egen takt, en på ett halvt dygn (${r.sedan.ny}), och kvistarna i sin (${r.sedan.kvist})`, r.sedan.ny === N - 1 && r.sedan.kvist === K],
+        [`den som går ut efter tändmaterial kommer hem med det nya (${JSON.stringify(tur)})`, (tur.provtand ?? 0) > 0],
+        [`den som samlar bär tar med det nya, som fattas, i förbifarten (${JSON.stringify(forbi)}), men inte höet och grenarna, som räcker`, (forbi.provtand ?? 0) > 0 && !forbi.grenar && !forbi.torrgras],
       ] as [string, boolean][];
     } finally {
       delete MM.provtand; delete SK.provtand; LIST.splice(LIST.indexOf('provtand'), 1);

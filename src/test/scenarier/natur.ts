@@ -6,7 +6,7 @@ import { FOREST, isSoil } from '../../sim/vag';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { sjo as sjoFlik } from '../../ui/flikar/sjo';
 import { setByn, ui } from '../../ui/lage';
-import { korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat } from './hjalp';
+import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat } from './hjalp';
 
 // en vargflock med n vargar som stryker omkring vid (x, y) med hungern hunger, med nästa nummer i byn och det som står i mer
 const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
@@ -1659,20 +1659,19 @@ SCENARIER.odling = {
     const p = living(s).find(q => ageOf(q, s.now) >= 18)!, plats = (i: number) => ({ act: 'samla', tx: i % W + 0.5, ty: Math.floor(i / W) + 0.5 } as unknown as SIM.Task);
     const tk = plats(rovI), summa = (ut: Record<string, number>, ks: string[]) => ks.reduce((a, k) => a + (ut[k] ?? 0), 0);
     SIM.laggIn(s, 'rovfron', 1, p.id); // familjen har ett rovfrö: det är rovan den vill odla, så att byn saknar rovfrön (familjSort, utsädet per sort)
-    const fore = fyndAt(s, 'vildrova', rovI), ut: Record<string, number> = {};
-    for (let i = 0; i < 60; i++) for (const [k, n] of Object.entries(SIM.froFynd(s, p, tk, 60))) ut[k] = (ut[k] ?? 0) + n;
-    const efter = fyndAt(s, 'vildrova', rovI), vild = s.stat?.vildgrodor ?? 0, fron = summa(ut, ['rovfron', 'artfron']) + (ut.lok ?? 0) / (1 + SIM.ODLING.vildMat), rot = ut.rotter ?? 0;
-    const art = artI >= 0 ? SIM.froFynd(s, p, plats(artI), 3600) : {};
+    const fore = fyndAt(s, 'vildrova', rovI), ut = froPlock(s, p, tk, 60);
+    const efter = fyndAt(s, 'vildrova', rovI), vild = s.stat?.vildgrodor ?? 0, fron = summa(ut, ['rovfron', 'artfron']), rot = ut.rotter ?? 0;
+    const art = artI >= 0 ? froPlock(s, p, plats(artI), 60) : {};
     // byn vill ha frön till ett minsta fält för varje familj som kan odla och saknar fält (steg 3.10.23.3; innan någon kan odla
     // alla familjer). När byn har nog tar man inga fler, men plockandet räknas och man tänker på odling
     // utsädet (steg 10.2.32) räknas per sort, och bristen är den största över sorterna (steg 15.1.210)
     const fam = SIM.fronFamiljer(s), sorter = SIM.FALTFRO.filter(k => SIM.utsade(s, k) > 0), vill = sorter.reduce((a, k) => a + SIM.utsade(s, k), 0);
     for (const k of sorter) setAmount(s, k, SIM.utsade(s, k));
     if (sorter[0]) setAmount(s, sorter[0], SIM.utsade(s, sorter[0]) - 1);
-    const fattas = summa(SIM.froFynd(s, p, tk, 600), ['rovfron', 'artfron']) > 0;
+    const fattas = summa(froPlock(s, p, tk, 60), ['rovfron', 'artfron']) > 0;
     for (const k of sorter) setAmount(s, k, SIM.utsade(s, k));
     p.tek = {};
-    const vild0 = s.stat?.vildgrodor ?? 0, nog = Object.keys(SIM.froFynd(s, p, tk, 3600)).filter(k => k !== 'lok' && k !== 'notter').length /* maten (löken och nötterna) tas efter matbristen */, raknat = (s.stat?.vildgrodor ?? 0) > vild0, tankt = (p.tek?.odling ?? 0) > 0;
+    const vild0 = s.stat?.vildgrodor ?? 0, nog = Object.keys(froPlock(s, p, tk, 60)).filter(k => k !== 'lok' && k !== 'notter').length /* maten (löken och nötterna) tas efter matbristen */, raknat = (s.stat?.vildgrodor ?? 0) > vild0, tankt = (p.tek?.odling ?? 0) > 0;
     // tekniken: vanligt samlande ger ingen tanke på odling, bara plockandet, och ju fler frön byn plockat, desto fortare
     const tek = SIM.TEK.odling, tank = (stat: number, plocka: boolean) => {
       const t = createState(7, START), q = living(t).find(r => ageOf(r, t.now) >= 18)!;
@@ -1687,8 +1686,8 @@ SCENARIER.odling = {
       [`inga vilda grödor närmare lägret än ${FANGST.vildIn} rutor (${naraByn.toFixed(3)})`, naraByn === 0],
       [`där marken runt omkring är nött av folk växer de knappt (${orord.toFixed(2)} → ${nott.toFixed(2)})`, orord > 0 && nott < orord * 0.3],
       [`i istiden växer inga vilda grödor (${iIstid.toFixed(3)})`, iIstid === 0],
-      [`en timmes samlande på en rik rovruta ger rovfrön (${(ut.rovfron ?? 0).toFixed(1)}) och tömmer platsen lite (${fore.toFixed(2)} → ${efter.toFixed(2)})`, (ut.rovfron ?? 0) > 0.5 && efter < fore],
-      [`och lite mat: små rötter (${rot.toFixed(2)}), ${SIM.ODLING.vildMat} per frö`, rot > 0 && Math.abs(rot - (ut.rovfron ?? 0) * SIM.ODLING.vildMat) < 1e-9],
+      [`60 plock på en rik rovruta ger hela rovfrön (${ut.rovfron ?? 0}) och tömmer platsen lite (${fore.toFixed(2)} → ${efter.toFixed(2)})`, (ut.rovfron ?? 0) > 0 && Number.isInteger(ut.rovfron) && efter < fore],
+      [`och lite mat: små rötter (${rot}), med chansen ${SIM.ODLING.vildMat} per frö`, rot > 0 && rot < (ut.rovfron ?? 0)],
       [`på de vilda ärterna blir det ärtfrön (${(art.artfron ?? 0).toFixed(1)}) och ärtor (${(art.arter ?? 0).toFixed(2)})`, (art.artfron ?? 0) > (art.rovfron ?? 0) && (art.arter ?? 0) > 0],
       [`byn räknar allt som plockats av de vilda grödorna, också det av sorterna som inte fattas och lämnas (${vild.toFixed(1)}, ${fron.toFixed(1)} togs med)`, vild >= fron - 1e-9 && fron > 0],
       [`byn plockar frön till ett minsta fält för var och en av familjerna (${fam}): med ${vill - 1} frön tar man fler, med ${vill} inga (${nog}), men plockandet räknas och ger tankar på odling`, fam > 0 && fattas && nog === 0 && raknat && tankt],

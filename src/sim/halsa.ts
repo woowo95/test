@@ -1072,6 +1072,12 @@ export function vardMal(s: State, p: Person, tk: Task) {
   if (q && Math.hypot(q.x - tk.tx, q.y - tk.ty) > 1.5) { const f = freeNear(s, q.x, q.y); tk.tx = f.x; tk.ty = f.y; }
 }
 // klart (KLAR i steg.ts): såren trycks på, förband läggs och infekterade sår rengörs. Den som inte kan gå bärs sedan hem
+// övningen av att ha vårdat q: läkekonsten växer när man vårdar (steg 9.5.7), och den som vårdat en annan har det i sitt liv.
+// Efter behandlingarna (vardKlar) och när barnet fötts, för den som hjälpte (birth i liv.ts, steg 16.3.252)
+export function vardOvning(s: State, p: Person, q: Person) {
+  ova(s, p, 'lakekonst', HALSA.lakeOvning); gjort(s, p, 'vardat');
+  if (q !== p) livet(s, p, 'vardat');
+}
 export function vardKlar(s: State, p: Person, t: Task) {
   const q = byId(s, t.ref);
   if (!q || !(paKartan(q) || gastLever(q)) || Math.hypot(q.x - p.x, q.y - p.y) > 2) return;
@@ -1082,7 +1088,7 @@ export function vardKlar(s: State, p: Person, t: Task) {
   if (x) {
     (t.vg ??= []).push(vardNyckel(q, x));
     const v = VARD[x.k];
-    if (x.k === 'forlossa') { v.gor(s, p, q, undefined as unknown as Skada); Object.assign(t, { act: 'forlossa', phase: 'do', until: q.foder!.till, why: `Hjälper ${q.name} att föda` }); return; } // hjälparen stannar hos modern tills barnet kommit (steg 12.1.82)
+    if (x.k === 'forlossa') { v.gor(s, p, q, undefined as unknown as Skada); Object.assign(t, { act: 'forlossa', phase: 'do', until: q.foder!.till, why: `Hjälper ${q.name} att föda` }); return; } // hjälparen stannar hos modern tills barnet kommit (steg 12.1.82), och övningen kommer då (birth i liv.ts)
     if (x.w) vardGor(s, p, q, x.w, x.k); else v.gor(s, p, q, undefined as unknown as Skada); // behandlingen kan gå fel (steg 15.1.110)
     const n = vardTur(s, q, p, t);
     if (n || (q.skador ?? []).some(w => w.inf !== undefined && w.inf < HALSA.kallbrand)) { t.until = s.now + (n ? VARD[n.k].tid : HALSA.vardSist) * MIN; return; }
@@ -1090,10 +1096,10 @@ export function vardKlar(s: State, p: Person, t: Task) {
   // listan är tom: sköljningen av alla infekterade sår, också det som redan är rent (det hålls rent längre), övningen och tankarna
   for (const w of q.skador ?? []) if (w.inf !== undefined && w.inf < HALSA.kallbrand) VARD.skolja.gor(s, p, q, w);
   count(s, 'vard');
-  ova(s, p, 'lakekonst', HALSA.lakeOvning); gjort(s, p, 'vardat'); // läkekonsten växer när man vårdar (steg 9.5.7)
+  vardOvning(s, p, q);
   if (q !== p && q.health < UPPV.naraHalsa) { upplev(s, p, 'raddade', q.name); upplev(s, q, 'raddad', p.name); } // nära döden (steg 4.1.1.2)
   vardatSjuk(s, p, q);
-  if (q !== p) { count(s, 'vard av andra'); livet(s, p, 'vardat'); tanke(q, 'togHandOm', s.now, { namn: p.name }); q.vardadAv = { id: p.id, t: s.now }; } // den som vårdade (steg 12.1.134)
+  if (q !== p) { count(s, 'vard av andra'); tanke(q, 'togHandOm', s.now, { namn: p.name }); q.vardadAv = { id: p.id, t: s.now }; } // den som vårdade (steg 12.1.134)
   if (b.bara) bara(s, p, q, t);
 }
 // att bära hem den som inte kan gå: till sovplatsen, annars vid elden, och fången till fängelset. Den skadade följer med (barMed)

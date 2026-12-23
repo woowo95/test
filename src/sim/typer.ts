@@ -188,7 +188,7 @@ export interface Task {
   rikt?: number; // promenaden: riktningen man går åt (radianer, steg 9.2.84); nästa punkt väljs ungefär åt samma håll
   stanna?: boolean; // vårdaren hinner inte hämta förband utan går direkt och trycker (steg 9.5.16)
   hopp?: boolean; plock?: number; sett?: number[]; // rundan (steg 4.5.6.1, steg.ts): på väg till nästa ruta, sekunder kvar av stoppet, rutorna man nyss plockat på
-  letat?: number; // på rundan (steg 9.2.55): sekunder som gåtts sedan förra plocket; det man hittar under tiden (ägg, mossa, hö) räknas på dem
+  bredvid?: true; // samlaren har just plockat en sak av det hen letar efter och får ta med en vild ört eller en sak tändmaterial från samma ruta (steg 16.3.261, bredvidPa i steg.ts)
   pk?: string; // nyckeln som vägen gäller för: målet och byggversionen. Ändras den räknas vägen om
   station?: import('./stationer').Station; stationVikt?: number; // möbeln som bärs och vad den väger (baraStation, steg 16.1.159)
   ref?: number; // det arbetet gäller: stammen som huggs, biten som byggs eller huset som ett träd fälls för

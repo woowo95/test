@@ -5,12 +5,11 @@ import { stubbeOn } from './stubbar';
 import { tabortBuske } from './buskar';
 import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent } from './folk';
-import { FYND, richness, takeFrom } from './fynd';
+import { FYND, richness, rikNu, takeFrom } from './fynd';
 import { kunnighet } from './ekonomi';
-import { SNABBARE } from './handlingar';
 import { DAY, H, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
-import { chansTid, clamp } from './slump';
+import { chansTid, clamp, rnd } from './slump';
 import { getMap, hash } from './karta';
 import { groundOf } from './mark';
 import { FOREST, VAG } from './vag';
@@ -81,10 +80,11 @@ import { BIN, pollinerad } from './bin';
 export const ODLING = balans('odling', {
   villPer: 6, // byn vill ha så mycket av en gröda per invånare; mindre gör grödan mer värd att så (grodorNu)
   projektVikt: 1, // en gröda vars skörd projekten saknar (också längre fram i kedjan: rått lin, lin, tråd, lintyg) är värd 1 + så här mycket gånger den bristen att så (steg 12.1.20)
-  froTakt: 6, // frön per arbetstimme på en mycket rik plats (gånger kunnigheten och SNABBARE; 3 före balansen av fas 2, steg 2.12.2)
+  froPlock: 0.75, // chansen per plock att hitta ett frö på en mycket rik plats, gånger kunnigheten (steg 16.3.262)
+  froTank: 200, // så många sekunders tankar på odling ger varje plock där vilda grödor växer (steg 2.10.11)
   froUttag: 0.1, // varje frö tar så här mycket ur platsen
-  froLeta: 0.3, // man går till de vilda grödorna för att plocka frön (raden fron i val.ts), om någon ruta har så här mycket (steg 2.10.11)
-  vildMat: 0.25, // mat per plockat frö (VILDA mat, steg 3.10.23.8), bara när fröna tas med: mindre per timme än bären
+  froLeta: 0.3, // man går till en ruta och plockar vilda frön där (raden fron i val.ts) när en gröda vars frön fattas växer minst så här rikt, räknat mot den rikaste orörda rutan i den här årstiden (steg 2.10.11, 16.3.262)
+  vildMat: 0.25, // chansen att lite mat följer med ett plockat frö (VILDA mat, steg 3.10.23.8), bara när fröna tas med: mindre än bären
   // fälten (steg 2.10.3, 2.10.13, 3.10.23)
   rutorPerMun: 5, // (äldre) rutor per person; sedan steg 9.7.1 räknas fältets storlek ur förrådsmålen (faltBehov)
   faltForrad: 3.5, // fältet ska ge så här många gånger familjens förrådsmål för mat per skörd (steg 9.7.1) ...
@@ -914,57 +914,57 @@ export function froBrist(s: State, bar?: Partial<Record<string, number>>) {
 }
 
 // var man plockar vilda frön med flit (val.ts, steg 2.10.11): den rikaste rutan med vilda grödor inom en halv dags gång,
-// och närmare är bättre. Ingen när byn har nog frön eller inget växer. Samma plats för alla under timmen (regel 4)
+// och närmare är bättre. Ingen när byn har nog frön eller inget växer. Platsen räknas en gång i timmen och är samma för alla
+// (regel 4), tills den är tömd: då väljs en ny (steg 16.3.262), så att nästa som går inte kommer till en tom ruta
 const vildCache = new WeakMap<State, { key: number; at?: { x: number; y: number } }>();
 export function vildFronPlats(s: State) {
   if (vildBrist(s) <= 0) return undefined;
   const key = Math.floor(s.now / HOUR), c = vildCache.get(s);
-  if (c && c.key === key) return c.at;
-  const mid = bynsMitt(s), fattas = new Map(VILDA_IDS.map(k => [k, froFattas(s, GRODOR[VILDA[k].groda].fro)])), vb = Math.max(...fattas.values());
+  if (c && c.key === key && (!c.at || vildaFronVaxer(s, c.at.x, c.at.y))) return c.at;
+  const mid = bynsMitt(s), fattas = new Map(VILDA_IDS.map(k => [k, froFattas(s, GRODOR[VILDA[k].groda].fro)]));
   let at: { x: number; y: number } | undefined, bs = 0;
   for (let y = Math.max(0, Math.floor(mid.y - PLATS.dagY)); y < Math.min(H, mid.y + PLATS.dagY); y++) for (let x = Math.max(0, Math.floor(mid.x - PLATS.dagX)); x < Math.min(W, mid.x + PLATS.dagX); x++) {
     let r = 0;
     for (const k of VILDA_IDS) if (fattas.get(k)! > 0) r += richness(s, k, x + 0.5, y + 0.5) * fattas.get(k)!; // platsen efter bristen: de grödor vars frön fattas, mer ju mer som fattas
-    if (r < ODLING.froLeta * vb) continue;
+    if (r <= 0) continue;
     const sc = r / (1 + utanforByn(s, x, y) / ODLING.vildAvst);
-    if (sc > bs) { bs = sc; at = { x: x + 0.5, y: y + 0.5 }; }
+    if (sc > bs && vildaFronVaxer(s, x, y)) { bs = sc; at = { x: x + 0.5, y: y + 0.5 }; }
   }
   vildCache.set(s, { key, at });
   return at;
 }
 
-// turens mål för den som plockar vilda frön (rundMal i steg.ts): fröna de vilda grödorna ger, och hur rikt de grödor vars frön
-// fattas växer på rutan, räknat mot toppen (som vildFronPlats). Rundan går från ruta till ruta där det är rikt nog (RUNDA.malRik)
+// turens mål för den som plockar vilda frön (rundMal i rundmal.ts): fröna de vilda grödorna ger, och om någon av de grödor vars frön
+// fattas växer rikt nog på rutan (ODLING.froLeta). Samma fråga för platsen turen går till (vildFronPlats) och för rutorna på rundan (malHar)
 export const vildaFro = () => [...new Set(VILDA_IDS.map(k => GRODOR[VILDA[k].groda].fro))];
-export function vildFronRik(s: State, x: number, y: number, bar?: Partial<Record<string, number>>) {
-  let r = 0;
-  for (const k of VILDA_IDS) if (froFattas(s, GRODOR[VILDA[k].groda].fro, bar) > 0) r = Math.max(r, richness(s, k, x + 0.5, y + 0.5) / FYND[k].topp);
-  return r;
-}
-// medan man samlar (UTFALL samla i steg.ts): frön från de vilda grödorna där man står, var och en till sin gröda, och lite mat
-// (ODLING.vildMat per frö), och platsen töms lite. Den som plockar tänker på odling (steg 2.10.11). När byn har nog plockar man
+export const vildaFronVaxer = (s: State, x: number, y: number, bar?: Partial<Record<string, number>>) =>
+  VILDA_IDS.some(k => rikNu(s, k, Math.floor(x) + 0.5, Math.floor(y) + 0.5) >= ODLING.froLeta && froFattas(s, GRODOR[VILDA[k].groda].fro, bar) > 0);
+// ett plock medan man samlar (UTFALL samla i steg.ts, steg 16.3.262): varje vild gröda där man står ger ett frö till sin gröda med
+// en chans (ODLING.froPlock gånger hur rikt den växer och kunnigheten), och ibland lite mat (ODLING.vildMat), och platsen töms lite. Den som plockar tänker på odling (steg 2.10.11). När byn har nog plockar man
 // och tänker ändå, men tar inte med sig fler och lämnar platsen. Svaret är det man tar med sig: frön och mat per sak
-export function froFynd(s: State, p: Person, tk: Task, dtSec: number) {
+export function froFynd(s: State, p: Person, tk: Task) {
   const ta = vildBrist(s, tk.items) > 0;
   let brist: boolean | undefined; // nötterna tas med när maten i förrådet räcker kortare än bufferten (steg 10.2.43); räknas först när det frågas
   const matBrist = () => brist ??= foodDays(s) < buffert(s, 'mat');
-  const sk = kunnighet(p.skill.samla) * SNABBARE * dtSec / HOUR_S, ut: Record<string, number> = {};
-  let n = 0;
+  const sk = kunnighet(p.skill.samla) * ODLING.froPlock, ut: Record<string, number> = {};
+  let vaxer = false, n = 0;
   for (const k of VILDA_IDS) {
     const r = richness(s, k, tk.tx, tk.ty);
     if (r <= 0) continue;
-    const g = ODLING.froTakt * r / FYND[k].topp * sk;
-    n += g;
+    vaxer = true;
+    if (rnd(s, 'arbete', p) >= sk * r / FYND[k].topp) continue; // inget frö i det här plocket
+    n++;
     const v = VILDA[k], fro = GRODOR[v.groda].fro;
     // fröna tas med per sort, så länge den sorten fattas i utsädet (froFattas); de andra lämnas (granskaren efter 16.3)
     if (!(froFattas(s, fro, tk.items) > 0) && !((VILDA[k] as { mat_?: true }).mat_ && matBrist())) continue; // nötterna är mat och plockas efter matbristen
-    takeFrom(s, k, tk.tx, tk.ty, g * ODLING.froUttag);
-    ut[fro] = (ut[fro] ?? 0) + g; ut[v.mat] = (ut[v.mat] ?? 0) + g * ODLING.vildMat;
+    takeFrom(s, k, tk.tx, tk.ty, ODLING.froUttag);
+    ut[fro] = (ut[fro] ?? 0) + 1;
+    if (rnd(s, 'arbete', p) < ODLING.vildMat) ut[v.mat] = (ut[v.mat] ?? 0) + 1;
   }
-  if (n <= 0) return ut;
-  count(s, 'vildgrodor', n);
-  tankePa(s, p, 'odling', dtSec);
-  if (ta && forstaGang(s, 'froForst')) log(s, `${p.name} tog med sig frön från de vilda grödorna. De går inte att äta.`, 'world', [p.id]);
+  if (!vaxer) return ut;
+  if (n) count(s, 'vildgrodor', n);
+  tankePa(s, p, 'odling', ODLING.froTank);
+  if (ta && n && forstaGang(s, 'froForst')) log(s, `${p.name} tog med sig frön från de vilda grödorna. De går inte att äta.`, 'world', [p.id]);
   return ut;
 }
 import { TEK, upptack } from './teknik';
