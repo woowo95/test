@@ -1,7 +1,7 @@
 // Scenarier. Behov och val: behov, ved, aktivitet och fritid.
 import { halsaKort } from '../../ui/flikar/person';
 import { setByn } from '../../ui/lage';
-import { Person, createState, getRel, step, living, temperature, nyKalender, amountOf, bordPlats, bordSlag, ryms, isLight, T, FOOD, ageOf, getMap, HOUR, W, tileOf, stat, bynsMitt, gain, takeFuel, ownsAmount, addTo, setAmount, needLadder, MAT, ownFor, takeMaterial, getable, fuelFor, DELA, spar, isWork, ACTS, groundOf, varmeDelar, nyVarme, varmeRaknas, addTool, chooseTask, iSkugga, KROPP, spotFor, shoreOf, torstDelar, drickPlats, areaOf, halsaLage, describe, halsaSteg, skada, blodning, halsa, rorlighet, workRate, OLYCKOR, Act, GANG, HALSA, kanGa, kroppFaktor, hemma, skadeLista, skadeText, delSkada, FORMAGOR, smarta, handighet, NARINGAR, NARING, naringOf, naringNu, naringSjunker, mattnad, sjunker, bristGrad, bristSteg, berattaBrist, onskan, matOrdning, takeFood, vilaTim, skorbjugg, NARINGBAL, DODSORSAKER, converse, Naring, STATIONER, TEKNIK, tingOf, vaderNu, type Task } from '../../sim';
+import { Person, createState, getRel, step, living, temperature, nyKalender, amountOf, bordPlats, bordSlag, ryms, isLight, T, FOOD, ageOf, getMap, HOUR, W, tileOf, stat, bynsMitt, gain, takeFuel, ownsAmount, addTo, setAmount, needLadder, MAT, ownFor, takeMaterial, getable, fuelFor, DELA, spar, isWork, ACTS, groundOf, varmeDelar, nyVarme, varmeRaknas, addTool, chooseTask, iSkugga, KROPP, spotFor, shoreOf, torstDelar, drickPlats, areaOf, halsaLage, describe, halsaSteg, skada, blodning, halsa, rorlighet, workRate, OLYCKOR, Act, GANG, HALSA, kanGa, kroppFaktor, hemma, skadeLista, skadeText, delSkada, FORMAGOR, smarta, handighet, NARINGAR, NARING, naringOf, naringNu, naringSjunker, mattnad, sjunker, bristGrad, bristSteg, berattaBrist, onskan, matFangst, matOrdning, takeFood, vilaTim, skorbjugg, NARINGBAL, DODSORSAKER, converse, Naring, STATIONER, TEKNIK, tingOf, vaderNu, type Task } from '../../sim';
 import { medvetande } from '../../sim/halsa';
 import { BIN } from '../../sim/bin';
 import { cloneState, stepIs, stepVader, isCm, vattenGrader, halVal, halMin, drickVal, iIstiden, ageIndex, tidyTools, vilaHellre } from '../../sim';
@@ -1004,10 +1004,10 @@ SCENARIER.brist = {
     const tar = takeFood(s, 0.3, p).per, tarBar = (tar.bar ?? 0) >= 0.3 - 1e-9;
     // man berättar om det, och den som vet hämtar hellre det
     satt(p, 'vitamin'); satt(q); q.langtan = undefined;
-    const fore = onskan(q, 'samla', s.now) === 1;
+    const fore = onskan(q, matFangst(s, 'samla'), s.now) === 1;
     berattaBrist(p, q, s.now);
-    const minns = ((q as Person).langtan?.vitamin?.t ?? 0) > s.now, samla = onskan(q, 'samla', s.now), jakt = onskan(q, 'jakt', s.now);
-    const hellre = samla > jakt && samla > 1 && onskan(q, 'ved', s.now) === 1;
+    const minns = ((q as Person).langtan?.vitamin?.t ?? 0) > s.now, samla = onskan(q, matFangst(s, 'samla'), s.now), jakt = onskan(q, matFangst(s, 'jakt'), s.now);
+    const hellre = samla > jakt && samla > 1 && onskan(q, matFangst(s, 'ved'), s.now) === 1;
     q.langtan = undefined; let hort = false;
     for (let i = 0; i < 20 && !hort; i++) { converse(s, p, [q]); hort = ((q as Person).langtan?.vitamin?.t ?? 0) > s.now; }
     const glomt = (() => { satt(q); bristSteg(q, s.now + (NARINGBAL.minns + 1) * HOUR); return (q as Person).langtan === undefined; })();

@@ -3,7 +3,8 @@
 // burit hem per timme i arbetet, med vägen dit och hem för varje börda räknad, för varje arbete och redskap för sig. Innan byn
 // har sett något väger startvärdet (portionerna med händerna, gånger redskapets ger) som MATTIMME.tim timmars arbete, och det
 // byn sett bleknar med arbetstimmarna, så att en ny plats eller ett nytt redskap syns. Raden är arbetets timme delad med
-// samlandets med händerna. Samlandet, fisket och jakten räknas på samma sätt
+// samlandets med händerna. Samlandet, fisket och jakten räknas på samma sätt. Medlet minns också vilken mat portionerna var, så
+// att den som saknar något i kroppen väger arbetet efter all mat det ger (matFangst, onskan i naring.ts, steg 16.3.403)
 import { type Act, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
 import { living } from './folk';
@@ -17,24 +18,28 @@ export const MATTIMME = balans('mattimme', {
   fiske: 0.5, // ... fiskar med händerna (ungefär 1,5 fiskar i timmen, med vägen hem) ...
   jakt: 2, // ... och jagar med händerna; ett redskap ger startvärdet gånger redskapGer
   tim: 6, // startvärdet väger som så här många timmars arbete
+  glomd: 0.01, // färre portioner än så av ett matslag i medlet är glömt
   minns: 100, // det byn sett bleknar: hälften är kvar efter så här många arbetstimmar i arbetet (räknat över hela byn)
 });
 // arbetet är en tur efter mat: ett arbete med matens behov och en plats, som inte letar sten, tändmaterial, frön eller material
 export const matTur = (tk: Task) => ACTS[tk.act]?.behov === 'mat' && !!ACTS[tk.act]?.resurs && !tk.sok && !tk.tandmat && !tk.fron && !tk.hamtar;
 // nyckeln för arbetet och redskapet: 'fiske' med händerna, 'fiske:metspo' med metspöet
 const nyckel = (act: Act, tool?: string) => tool && ACTS[act]?.redskap?.[tool] ? `${act}:${tool}` : act;
-// hur många portioner ett av slaget k blir: maten själv en, ett fällt djur det slakten ger av mat
+// maten ett av slaget k blir, i portioner per matslag: maten själv en, ett fällt djur det slakten ger av mat
 let djurMap: Map<string, Djurart> | undefined;
-export function portioner(k: string) {
+export function matAv(k: string): Record<string, number> {
   const dj = (djurMap ??= new Map(Object.values(DJUR as Record<string, Djurart>).map(d => [d.sak, d]))).get(k);
-  if (dj) { let n = 0; for (const j in dj.slakt) if (isFood(j)) n += dj.slakt[j]; return n / dj.mat; }
-  return isFood(k) && SAKER[k] ? 1 : 0;
+  if (dj) { const av: Record<string, number> = {}; for (const j in dj.slakt) if (isFood(j)) av[j] = dj.slakt[j] / dj.mat; return av; }
+  return isFood(k) && SAKER[k] ? { [k]: 1 } : {};
 }
+const summa = (av: Record<string, number>) => { let n = 0; for (const k in av) n += av[k]; return n; };
+export const portioner = (k: string) => summa(matAv(k));
+const lagg = (till: Record<string, number>, av: Record<string, number>, ganger: number) => { for (const k in av) till[k] = (till[k] ?? 0) + av[k] * ganger; };
 // bördan t lämnas i förrådet (storeLoad i lager.ts): portionerna läggs till det arbetet burit hem sedan förra timmen
 export function matHem(s: State, t: Task, all: Record<string, number>) {
   if (!matTur(t)) return;
-  let n = 0; for (const k in all) n += all[k] * portioner(k);
-  if (n > 0) { const k = nyckel(t.act, t.tool); (s.matHem ??= {})[k] = (s.matHem[k] ?? 0) + n; }
+  const av: Record<string, number> = {}; for (const k in all) if (all[k] > 0) lagg(av, matAv(k), all[k]);
+  if (summa(av) > 0) lagg((s.matHem ??= {})[nyckel(t.act, t.tool)] ??= {}, av, 1);
 }
 // en gång i timmen (TAKTER): portionerna och timmarna (de som är ute efter mat nu, gånger tiden sedan sist) läggs till medlet
 export function matTimme(s: State, dtSec: number) {
@@ -42,7 +47,10 @@ export function matTimme(s: State, dtSec: number) {
   for (const p of living(s)) if (p.task && matTur(p.task)) { const k = nyckel(p.task.act, p.task.tool); tim[k] = (tim[k] ?? 0) + h; }
   for (const k of new Set([...Object.keys(tim), ...Object.keys(s.matHem ?? {})])) {
     const m = (s.matTimmar ??= {})[k] ??= { n: 0, h: 0 }, kvar = Math.pow(0.5, (tim[k] ?? 0) / MATTIMME.minns);
-    m.n = m.n * kvar + (s.matHem?.[k] ?? 0); m.h = m.h * kvar + (tim[k] ?? 0);
+    const hem = s.matHem?.[k] ?? {}, av = m.av ??= {};
+    m.n = m.n * kvar + summa(hem); m.h = m.h * kvar + (tim[k] ?? 0);
+    for (const j in av) if ((av[j] *= kvar) < MATTIMME.glomd) delete av[j];
+    lagg(av, hem, 1);
   }
   s.matHem = undefined;
 }
@@ -62,6 +70,14 @@ const start = (act: Act, tool?: string) => ((MATTIMME as Record<string, number>)
 export function perTimme(s: State, act: Act, tool?: string) {
   const t = tool && ACTS[act]?.redskap?.[tool] ? tool : undefined, m = s.matTimmar?.[nyckel(act, t)];
   return ((m?.n ?? 0) + start(act, t) * MATTIMME.tim) / ((m?.h ?? 0) + MATTIMME.tim);
+}
+// maten arbetet act ger med redskapet tool, och hur stor del av portionerna varje slag är (summan är 1): startvärdet (fangst i
+// ACTS, annars det arbetet är till för) och det byn burit hem, vägda som i perTimme. Tomt för ett arbete som inte ger mat
+export function matFangst(s: State, act: Act, tool?: string): Record<string, number> {
+  const d = ACTS[act], forst = d.fangst ?? (d.ger && isFood(d.ger) ? { [d.ger]: 1 } : {}), t = tool && d.redskap?.[tool] ? tool : undefined;
+  const ut: Record<string, number> = {}; lagg(ut, forst, start(act, t) * MATTIMME.tim); lagg(ut, s.matTimmar?.[nyckel(act, t)]?.av ?? {}, 1);
+  const n = summa(ut); if (n > 0) for (const k in ut) ut[k] /= n;
+  return ut;
 }
 // raden i valet (yieldR, steg 15.1.212): arbetets timme med redskapet p tar (andel = hur säkert hen får det), delad med samlandets med händerna
 export function matKvot(s: State, _p: Person, act: Act, tool?: string, andel = 1) {

@@ -6454,7 +6454,7 @@ SCENARIER.forlossningkropp = {
 };
 
 SCENARIER.bristmat = {
-  text: 'Steg 16.3.403: det kroppen saknar väger tungt. Den som bara ätit bär och saknar protein väljer fisket före bären, och den som ätit sig mätt på protein väljer bären igen. Maten är värd mer efter hur stor bristen är, också när man hört om den av någon annan',
+  text: 'Steg 16.3.403: det kroppen saknar väger tungt. Den som bara ätit bär och saknar protein väljer fisket före bären, och den som ätit sig mätt på protein väljer bären igen. Maten är värd mer efter hur stor bristen är, också när man hört om den av någon annan. All mat arbetet ger räknas (också rötterna och svampen för den som samlar), och kocken lagar hellre den råvara som har det hen själv eller någon hen pratat med saknar',
   kor: () => {
     const s = SIM.createState(4, START); klockan(s, 9); tandEld(s); setMat(s, { bar: 5 }); SIM.setAmount(s, 'ved', 200); tandOchFlinta(s); // bara maten fattas
     const p = vuxna(s)[0]!, q = vuxna(s)[1]!, B = SIM.NARINGBAL;
@@ -6470,28 +6470,55 @@ SCENARIER.bristmat = {
     const text = (n: Record<string, number>) => Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ');
     p.naring = { energi: 0.9, protein: 0.9, fett: 0.9, vitamin: 0.9, mineral: 0.9 }; p.hunger = SIM.mattnad(p.naring);
     lev('bar', 6);
-    const brist = SIM.bristGrad(p, 'protein'), saknar = val(), fisk1 = SIM.onskan(p, 'fiske', s.now), bar1 = SIM.onskan(p, 'samla', s.now);
+    const brist = SIM.bristGrad(p, 'protein'), saknar = val(), fisk1 = SIM.onskan(p, SIM.matFangst(s, 'fiske'), s.now), bar1 = SIM.onskan(p, SIM.matFangst(s, 'samla'), s.now);
     lev('fisk', 1);
     const matt = SIM.bristGrad(p, 'protein'), fylld = val();
     // efter hur stor bristen är: halva bristen ger halva påslaget, och den som hört om den väger den lika
     const satt = (r: SIM.Person, v: number) => { r.naring = { energi: 0.9, protein: v, fett: 0.9, vitamin: 0.9, mineral: 0.9 }; r.hunger = SIM.mattnad(r.naring); };
-    const extra = (r: SIM.Person) => SIM.onskan(r, 'fiske', s.now) - 1;
+    const extra = (r: SIM.Person) => SIM.onskan(r, SIM.matFangst(s, 'fiske'), s.now) - 1;
     satt(q, 0.9); q.langtan = undefined; const inget = extra(q);
     satt(p, 0); const full = extra(p); satt(p, B.brist / 2); const halv = extra(p);
     SIM.berattaBrist(p, q, s.now); const hortHalv = extra(q);
     satt(p, 0); SIM.berattaBrist(p, q, s.now); const hortFull = extra(q);
     satt(p, B.brist / 2); SIM.berattaBrist(p, q, s.now); const kvar = extra(q);
+    // all mat räknas: samlandet vägs efter allt samlarna bär hem. En by som burit hem rötter och svamp i stället för bär väger samlandet
+    // högre för den som saknar energi eller mineraler, och lägre för den som saknar vitaminer
+    const utan = (r: SIM.Person, x: SIM.Naring) => { r.langtan = undefined; r.naring = { energi: 0.9, protein: 0.9, fett: 0.9, vitamin: 0.9, mineral: 0.9, [x]: 0 }; r.hunger = SIM.mattnad(r.naring); };
+    const burit = (all: Record<string, number>) => { const c = SIM.cloneState(s); c.matHem = c.matTimmar = undefined; SIM.matHem(c, { act: 'samla' } as SIM.Task, all); SIM.matTimme(c, 0); return c; };
+    const bara = burit({ bar: 2000 }), mest = burit({ rotter: 1500, svamp: 300, bar: 200 }), agg = burit({ bar: 1980, agg: 20 }), ny = burit({});
+    const samla = (c: SIM.State, x: SIM.Naring) => { utan(q, x); return SIM.onskan(q, SIM.matFangst(c, 'samla'), c.now); };
+    const energi = [samla(bara, 'energi'), samla(mest, 'energi')], mineral = [samla(bara, 'mineral'), samla(mest, 'mineral')], vitamin = [samla(bara, 'vitamin'), samla(mest, 'vitamin')];
+    const nyMin = samla(ny, 'mineral'), aggSam = samla(agg, 'protein'), aggFisk = SIM.onskan(q, SIM.matFangst(agg, 'fiske'), s.now);
+    // kocken: mest svamp i förrådet, rötter och lite fisk. Den som är mätt lagar svampen, den som saknar protein eller hört om det lagar fisken;
+    // på spettet väljer den som saknar fett köttet före lite mer fisk
+    const k = SIM.cloneState(s), kock = vuxna(k)[0]!, van = vuxna(k)[1]!; medVatten(k); setMat(k, { svamp: 24, rotter: 12, fisk: 14 });
+    const lagar = () => { const r = SIM.kokRecept(k, kock); return r ? `${r.huvud} och ${r.andra}` : 'inget'; };
+    const satsa = (r: SIM.Person, x?: SIM.Naring) => { utan(r, x ?? 'energi'); if (!x) r.naring!.energi = 0.9; r.hunger = SIM.mattnad(r.naring!); };
+    const ravara = (x: string) => SIM.ravaraPoang(k, kock, x);
+    satsa(kock); const lagMatt = lagar(), pMatt = ravara('fisk');
+    satsa(kock, 'protein'); const lagSaknar = lagar(), pSaknar = ravara('fisk');
+    satsa(kock); satsa(van, 'protein'); SIM.berattaBrist(van, kock, k.now); const lagHort = lagar(), pHort = ravara('fisk');
+    satsa(kock); setMat(k, { fisk: 14, svinkott: 10 }); const grillMatt = SIM.grillVara(k, kock)?.ra;
+    satsa(kock, 'fett'); const grillFett = SIM.grillVara(k, kock)?.ra;
     // en sparad by från före steget minns bara till när: det räknas som en full brist
     const g = SIM.cloneState(s); g.v = 83; (SIM.living(g).find(r => r.id === q.id)! as unknown as { langtan: Record<string, number> }).langtan = { protein: s.now + HOUR };
     SIM.migrate(g); const gammal = extra(SIM.living(g).find(r => r.id === q.id)!);
     const lika = (a: number, b: number) => Math.abs(a - b) < 1e-9, n = (r: Record<string, number>, k: string) => r[k] ?? 0;
     return [
       [`den som bara ätit bär i sex dygn saknar protein (bristen ${brist.toFixed(2)})`, brist > 0.8],
-      [`och väljer fisket före bären (${text(saknar)}; fisken är värd ${fisk1.toFixed(1)} gånger, bären ${bar1.toFixed(1)})`, n(saknar, 'fiske') > n(saknar, 'samla')],
+      [`och väljer fisket före bären (${text(saknar)}; fisken är värd ${fisk1.toFixed(1)} gånger, samlandet ${bar1.toFixed(1)})`, n(saknar, 'fiske') > n(saknar, 'samla')],
       [`den som ätit sig mätt på protein (bristen ${matt.toFixed(2)}) väljer bären igen (${text(fylld)})`, matt === 0 && n(fylld, 'samla') > n(fylld, 'fiske')],
       [`full brist gör fisken värd ${(1 + full).toFixed(1)} gånger så mycket, halv brist ${(1 + halv).toFixed(1)}`, full > 3 && full <= 5 && lika(halv, full / 2)],
       [`den som inte hört något väger inget extra, den som hört om en halv brist ${(1 + hortHalv).toFixed(1)}, om en full ${(1 + hortFull).toFixed(1)}`, inget === 0 && lika(hortHalv, halv) && lika(hortFull, full)],
       ['den större bristen man hört om glöms inte för en mindre', lika(kvar, full)],
+      [`den som saknar energi väger samlandet efter rötterna också (${energi[1].toFixed(2)} gånger mot ${energi[0].toFixed(2)} där bara bär burits hem), och den som saknar mineraler efter rötterna och svampen (${mineral[1].toFixed(2)} mot ${mineral[0].toFixed(2)})`, energi[1] > energi[0] + 0.3 && mineral[1] > mineral[0] + 0.3],
+      [`den som saknar vitaminer väger samlandet högre där det mest ger bär (${vitamin[0].toFixed(2)} mot ${vitamin[1].toFixed(2)})`, vitamin[0] > vitamin[1]],
+      [`i en ny by som inget burit hem räknas rötterna också (${nyMin.toFixed(2)} gånger för mineralerna)`, nyMin > mineral[0]],
+      [`några ägg bland bären gör inte samlandet till proteinmat (${aggSam.toFixed(2)} gånger mot fiskets ${aggFisk.toFixed(2)})`, aggFisk > 2 * aggSam],
+      [`den mätta kocken lagar det byn har mest av (${lagMatt}), den som saknar protein lagar fisken (${lagSaknar})`, !lagMatt.includes('fisk') && lagSaknar.startsWith('fisk')],
+      [`också kocken som hört att en annan saknar protein lagar fisken (${lagHort})`, lagHort.startsWith('fisk')],
+      [`fisken är värd ${(pSaknar / pMatt).toFixed(1)} gånger så mycket att laga, lika mycket som att hämta (${(1 + full).toFixed(1)})`, pMatt > 0 && lika(pSaknar / pMatt, pHort / pMatt) && pSaknar / pMatt > 4 && pSaknar / pMatt <= 6 + 1e-9],
+      [`vid grillen tar den mätta det som finns mest av (${grillMatt}), och den som saknar fett fläsket (${grillFett})`, grillMatt === 'fisk' && grillFett === 'svinkott'],
       ['det en äldre sparad by minns räknas som en full brist', lika(gammal, full)],
     ];
   },

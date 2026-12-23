@@ -12,9 +12,8 @@
 // bristen gör är faktorer som de andra systemen läser: `trottFaktor` (vilan, `vilaTim` i steg.ts), `frysFaktor` (kylan i
 // varmeDelar), `styrkaFaktor` och `yrselFaktor` (händigheten och rörligheten i halsa.ts), `lakFaktor` (läkningen) och
 // `skorbjugg` (hälsan i healthStep, dödsorsaken `skorbjugg`). Scenarierna `naring` och `brist`
-import { Act, HOUR, Person } from './typer';
-import { ACTS } from './handlingar';
-import { FOOD, SAKER, isFood } from './saker';
+import { HOUR, Person } from './typer';
+import { FOOD, SAKER } from './saker';
 import { clamp } from './slump';
 import { balans } from './balans';
 
@@ -39,7 +38,7 @@ export const NARINGBAL = balans('naring', {
   gravid: 0.3, // alla värden under graviditeten och amningen
   ammaTim: 24, // timmar efter födseln som modern ammar (ett barn under 1 år, Bärselen)
   minns: 24, // timmar man minns att någon längtar efter något
-  onskan: 5, // så mycket mer värt det är att hämta mat som har det man själv eller någon man pratat med saknar, när bristen är full (steg 16.3.403)
+  onskan: 5, // så mycket mer värt det är att hämta och laga mat som har det man själv eller någon man pratat med saknar, när bristen är full (steg 16.3.403)
   tanke: 0.06, // humöret för den som längtar efter något
 });
 
@@ -149,18 +148,19 @@ export function berattaBrist(a: Person, b: Person, now: number) {
 }
 // hur stor brist på k p har hört om och minns (0 = ingen)
 const hortBrist = (p: Person, k: Naring, now: number) => { const l = p.langtan?.[k]; return l && l.t > now ? l.g : 0; };
-// hur mycket mer värt det är för p att göra arbetet act (samla, jakt, fiske: bestWork i val.ts) för att maten det ger har det
-// som p själv eller någon p pratat med saknar: 1 + NARINGBAL.onskan × bristens grad × hur mycket maten har av det mot den mat som
-// har mest. 1 = inget särskilt. Maten är den arbetet är till för (ger i ACTS: bären, viltet, fisken), inte det man någon gång
-// hittar på vägen (ägg, nötter), så att den som saknar protein inte väger bären som ägg (steg 16.3.403)
-const basta = (x: Naring) => Math.max(...FOOD.map(k => naringI(k)[x]));
-export function onskan(p: Person, act: Act, now: number) {
-  const mat = ACTS[act].ger;
-  if (!mat || !isFood(mat)) return 1;
+// hur mycket mer värd maten är för p att hämta eller laga för att den har det som p själv eller någon p pratat med saknar:
+// 1 + NARINGBAL.onskan × bristens grad × hur mycket maten har av det mot den mat som har mest. 1 = inget särskilt. mat är maten
+// det gäller och hur stor del varje slag är: det ett arbete ger (matFangst i mattimme.ts, bestWork i val.ts) eller en enda råvara
+// (ravaraPoang i matlagning.ts). Det man sällan hittar (äggen) väger därför lite, och det man mest får väger mest (steg 16.3.403)
+let mest: { n: number; v: Record<Naring, number> } | undefined;
+const basta = (x: Naring) => (mest?.n === FOOD.length ? mest : mest = { n: FOOD.length, v: Object.fromEntries(NARINGAR.map(y => [y, Math.max(...FOOD.map(k => naringI(k)[y]))])) as Record<Naring, number> }).v[x];
+export function onskan(p: Person, mat: Readonly<Record<string, number>>, now: number) {
   let v = 0;
   for (const x of NARINGAR) {
     const vill = Math.max(bristGrad(p, x), hortBrist(p, x, now));
-    if (vill > 0) v = Math.max(v, vill * naringI(mat)[x] / basta(x));
+    if (vill <= 0) continue;
+    let del = 0; for (const k in mat) del += mat[k] * naringI(k)[x];
+    v = Math.max(v, vill * del / basta(x));
   }
   return 1 + NARINGBAL.onskan * v;
 }

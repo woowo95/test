@@ -375,7 +375,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [83, 'kroppen har ett sömnbehov vid sidan av vilan (steg 16.1.140): alla i en sparad by börjar utsövda, som i en ny by', s => {
     for (const p of s.people) p.somn ??= 1;
   }],
-  [84, 'det man hört att någon längtar efter har bristens grad (steg 16.3.403): det en sparad by minns räknas som en full brist, som förut', s => {
+  [84, 'det man hört att någon längtar efter har bristens grad (steg 16.3.403): det en sparad by minns räknas som en full brist, som förut. Maten som burits hem den senaste timmen har sitt slag: det arbetet är till för', s => {
+    const hem = s.matHem as Record<string, number | Record<string, number>> | undefined;
+    if (hem) for (const k in hem) { const n = hem[k], ger = ACTS[k.split(':')[0] as Act]?.ger; if (typeof n === 'number') hem[k] = ger ? { [ger]: n } : {}; }
     for (const p of s.people) { const l = p.langtan as Record<string, number | { t: number; g: number }> | undefined; if (l) for (const k in l) { const v = l[k]; if (typeof v === 'number') l[k] = { t: v, g: 1 }; } }
   }],
 ];
