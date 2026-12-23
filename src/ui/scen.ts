@@ -3,6 +3,7 @@ import '@pixi/unsafe-eval';
 import { H, W, clamp, eldPlats } from '../sim';
 import { hasIcon, iconCanvas } from '../ikoner';
 import { $ } from './hjalp';
+import { radZ } from './hogram';
 import { ikonTopp, ikonUtanSkugga } from './skugga';
 import { s } from './lage';
 
@@ -57,12 +58,13 @@ app.stage.addChild(world);
 export class Ikoner {
   private n = 0;
   private bilder: PIXI.Sprite[] = []; // egna bilder, så att lagret kan dela med annat (figurLayer)
-  fot?: number; // ordningen i ett lager som sorteras för det som läggs till nu, i den ordning det läggs till; utan den bildens nederkant
+  fot?: number; // ordningen i ett lager som sorteras för det som läggs till nu, i den ordning det läggs till (radZ); utan den bildens nederkant
+  z?: number; // den exakta platsen i lagret för nästa bild (högarna, HogOrdning), före fot
   // skugga: bilderna kastar en skugga på marken (steg 5.1.8, ui/skugga.ts): den ritade halvgenomskinliga skuggan tas ur bilden
   // och läggs i skuggbilden, där marken blir ett steg mörkare i paletten. rorlig: bilderna flyttar sig ofta (djuren, rövarbytet),
   // och deras skuggor ligger i skuggbildens lilla rörliga del, så att den fasta delen inte ritas om när de går (steg 12.1.182)
   constructor(readonly layer: PIXI.Container, readonly skugga = false, readonly rorlig = false) {}
-  start() { this.n = 0; this.fot = undefined; }
+  start() { this.n = 0; this.fot = this.z = undefined; }
   // bilderna som ritas i den här bildrutan
   *ritade() { for (let i = 0; i < this.n; i++) yield this.bilder[i]!; }
   // hojd: bara bildens översta rader (steg 16.3.438). x, y = bildens övre vänstra hörn. Ingen bild vrids: det som står vridet har en egen bild (steg 3.10.7)
@@ -72,7 +74,7 @@ export class Ikoner {
     if (!sp) { sp = new PIXI.Sprite(); this.bilder.push(sp); this.layer.addChild(sp); }
     sp.texture = hojd === undefined ? ikonUtanSkugga(k) : ikonTopp(k, hojd); sp.scale.set(sc); // den halvgenomskinliga skuggan i bilden ritas aldrig som den är (steg 5.5.1): i ett lager med skugga blir den skuggbild, annars tas den bort
     const ss = sp as PIXI.Sprite & { skuggIkon?: string; skuggRor?: boolean }; ss.skuggIkon = this.skugga ? k : undefined; ss.skuggRor = this.rorlig; sp.tint = tint; sp.visible = true;
-    sp.position.set(x, y); sp.zIndex = this.fot === undefined ? y + iconCanvas(k).height * sc : this.fot + this.n * 1e-5; // bildens nederkant, i ett lager som sorteras
+    sp.position.set(x, y); sp.zIndex = this.z ?? (this.fot === undefined ? y + iconCanvas(k).height * sc : radZ(this.fot, this.n)); // bildens nederkant, i ett lager som sorteras
   }
   end() { for (let i = this.n; i < this.bilder.length; i++) this.bilder[i].visible = false; }
 }

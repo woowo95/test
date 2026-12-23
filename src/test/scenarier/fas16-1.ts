@@ -10,7 +10,7 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst, ovanforArket } from '../../ui/rulla';
-import { type HogRam, OVER, RUTA, VARIANTER, hogFot, hogRam, personFot, skymdFran } from '../../ui/hogram';
+import { type HogRam, HogOrdning, OVER, RUTA, VARIANTER, hogFot, hogRam, personFot, radZ, skymdFran } from '../../ui/hogram';
 import { KARTBILDER } from '../../kartbilder';
 import { PAL, PIX, iRutan } from '../../ikoner';
 import { Container } from '@pixi/display';
@@ -2062,7 +2062,7 @@ const STORA_HOGAR: [string, number, string, number, number][] = [
   ['rustning_lader', 1, 'rustning_lader', 19, 12], ['slunga', 1, 'slunga', 17, 11], ['varg', 1, 'varg', 22, 10], ['radjur', 1, 'radjur', 31, 15], ['bjorn', 1, 'bjorn', 48, 23],
 ];
 SCENARIER.hogruta = {
-  text: 'Steg 16.1.167, 16.3.411 och 16.3.438: högen står med foten i sin ruta. För varje sak med kartbild ritas en, några och en full stack i full storlek, aldrig förminskad, och en hög av flera bilder är inte bredare än rutan. De stora bilderna sticker upp över rutan. Den som står i högens ruta eller söder om den syns framför högen, den som står norr om den skyms, och en möbel söder om högen ligger framför den',
+  text: 'Steg 16.1.167, 16.3.411 och 16.3.438: högen står med foten i sin ruta. För varje sak med kartbild ritas en, några och en full stack i full storlek, aldrig förminskad, och en hög av flera bilder är inte bredare än rutan. De stora bilderna sticker upp över rutan. Den som står i högens ruta eller söder om den syns framför högen, den som står norr om den skyms, och en möbel söder om högen ligger framför den. Det som ritas av kod på en hög (vätskan i krukan, skickets stapel) ligger ovanpå högens bilder också när byn har flera hundra högar',
   kor: () => {
     const fel: string[] = [];
     let n = 0;
@@ -2092,6 +2092,21 @@ SCENARIER.hogruta = {
     const Y = 10, ordning = (y: number, r: number) => { const lag = new Container(); const a = new Container(), h = new Container(); lag.sortableChildren = true; a.zIndex = personFot(y, r); h.zIndex = hogFot(Y); lag.addChild(a, h); lag.sortChildren(); return lag.children.indexOf(a) > lag.children.indexOf(h); };
     const framfor = [5, 3.8, 2.8].every(r => ordning(Y + 0.5, r) && ordning(Y + 1.5, r) && ordning(Y + 1, r)), bakom = [5, 3.8, 2.8].every(r => !ordning(Y - 0.5, r) && !ordning(Y - 1.5, r));
     const soder = hogFot(Y + 1) > hogFot(Y);
+    // ordningen i en hög när kartan är full: varje ruta på raden har en full hög på sex bilder, och sist ritas en kruka mitt på raden med
+    // sin vätska och skickets stapel. Lagret sorteras två gånger, som bildruta efter bildruta med samma bilder
+    const lager = new Container(), hogO = new HogOrdning(), W = SIM.KARTA.bredd, KX = W >> 1, bitar: { c: Container; x: number; y: number; vad: string }[] = [];
+    lager.sortableChildren = true;
+    const rita = (y: number) => {
+      let i = 0; hogO.start();
+      const ny = (x: number, y: number, vad: string, skikt: 'bild' | 'kod' | 'marke') => { const b = bitar[i] ??= { c: lager.addChild(new Container()), x, y, vad }; i++; Object.assign(b, { x, y, vad }); b.c.zIndex = hogO.ta(x, y, skikt); };
+      for (const r of [y - 1, y]) for (let x = 0; x < W; x++) if (r !== y || x !== KX) for (let q = 0; q < 6; q++) ny(x, r, 'hög', 'bild');
+      ny(KX, y, 'kruka', 'bild'); ny(KX, y, 'vätska', 'kod'); ny(KX, y, 'glans', 'kod'); ny(KX, y, 'skick', 'marke');
+      lager.sortChildren();
+      return [...bitar].sort((a, b) => lager.children.indexOf(a.c) - lager.children.indexOf(b.c));
+    };
+    rita(Y + 3); const ritat = rita(Y), paKrukan = ritat.filter(q => q.x === KX && q.y === Y).map(q => q.vad).join(', ');
+    const rader = ritat.every((q, i) => !i || q.y > ritat[i - 1]!.y || q.y === ritat[i - 1]!.y && q.x >= ritat[i - 1]!.x), langst = Math.max(...bitar.map(q => q.c.zIndex));
+    const iRaden = [1, 2, 100, 20000].map(n => radZ(Y * RUTA, n)), radOk = iRaden.every((z, i) => z > (iRaden[i - 1] ?? Y * RUTA) && z < Y * RUTA + 1); // möblerna och stationerna i pileLayer
     // en möbel som är en ruta bred och 26 punkter hög, på raden rad: söder om högen ligger den framför från sin överkant, norr om den bakom
     const kr = { x: 5 * RUTA + korn.x, y: Y * RUTA + korn.y, w: korn.w, h: korn.h }, mobel = (rad: number, x = 5) => skymdFran(kr, Y, [{ x: x * RUTA, y: rad * RUTA - 26, w: RUTA, h: 26, rad }]);
     return [
@@ -2102,6 +2117,9 @@ SCENARIER.hogruta = {
       [`kontrollen larmar för ${larm.map(q => q[0]).join(', ')}${stumma.length ? '; larmar inte: ' + stumma.join(', ') : ''}`, !stumma.length],
       ['den som står i högens ruta eller söder om den ritas efter högen, och den som står norr om den före', framfor && bakom],
       ['en hög längre söderut ritas efter en längre norrut', soder],
+      [`med ${bitar.length} bilder på högarna ritas krukans delar i ordning (${paKrukan}), och högarna rad för rad från väster till öster`, bitar.length > 2000 && paKrukan === 'kruka, vätska, glans, skick' && rader],
+      ['den som står i rutan ritas efter allt på högarna på raden, hur bred kartan än är', [5, 3.8, 2.8].every(r => personFot(Y + 0.5, r) > langst)],
+      ['möblerna och stationerna på en rad ritas i den ordning de läggs till och aldrig in på nästa rad', radOk],
       [`en möbel söder om högen ligger framför den från sin överkant (${mobel(Y + 2)}), en på samma rad också, och en norr om den eller vid sidan inte`, mobel(Y + 2) === (Y + 2) * RUTA - 26 && mobel(Y + 1) < Infinity && mobel(Y) === Infinity && mobel(Y + 2, 9) === Infinity],
     ];
   },

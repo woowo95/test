@@ -50,6 +50,24 @@ export function hogRam(k: string, f: number, ensam = false, bild = k): HogRam | 
 // eller söder om den ritas framför, den som står norr om den bakom
 export const personFot = (y: number, r: number) => y * RUTA + r * 0.9; // y i rutor (rutans mitt är + 0,5), r: halva kroppen i punkter (5 för en vuxen)
 export const hogFot = (y: number) => y * RUTA + 4; // framför den som står norr om rutan y, bakom den som står i den
+// Allt som ritas på samma fot får sin plats som en del av ett steg: del(n) växer med n men når aldrig 1, så att ordningen håller hur många
+// bilder kartan än har. Bilderna på en rad i pileLayer delar en punkt (radZ), högarna på en rad ligger från väster till öster med
+// HOG_STEG per ruta (en hel rad ryms framför den som står i rutan), och i en hög ligger bilderna underst, sedan det som ritas av kod
+// (vätskan, växten, glansen, framstegscirkeln) och överst märkena (skicket, skylten, markeringen)
+const del = (n: number) => n / (n + 1);
+export const radZ = (fot: number, n: number) => fot + del(n); // den n:te bilden på en rad
+export const HOG_STEG = 1e-3;
+const SKIKT = { bild: 0, kod: 1, marke: 2 } as const, SKIKTEN = Object.keys(SKIKT).length;
+export class HogOrdning {
+  private antal = new Map<string, number>(); // ritat i bildrutan, per ruta
+  start() { this.antal.clear(); }
+  // platsen för nästa sak på högen i rutan (x, y)
+  ta(x: number, y: number, skikt: keyof typeof SKIKT) {
+    const k = `${x},${y}`, n = (this.antal.get(k) ?? 0) + 1;
+    this.antal.set(k, n);
+    return hogFot(y) + (x + (SKIKT[skikt] + del(n)) / SKIKTEN) * HOG_STEG;
+  }
+}
 // Möblerna, stationerna, dörrarna och de uppsatta facklorna ligger i pileLayer under folket, efter sin nedersta rad. framfor = bilderna där och
 // raden de står på (rad: nederkanten i rutor). Den del av högen på rutan y som en sådan bild på samma rad eller längre söderut
 // når upp över ligger bakom den: allt under svarets y-värde (världens punkter); Infinity när inget står framför

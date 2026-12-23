@@ -4,7 +4,7 @@ import { iVaggan } from './stalle';
 import { hangBild, hasIcon, iconCanvas, kartbild, kartbildEnsam } from '../ikoner';
 import type { HangSlag } from '../ikonervridna';
 import { KARTBILDER } from '../kartbilder';
-import { type Framfor, type HogRam, hogBild, hogFot, hogRam, skymdFran } from './hogram';
+import { type Framfor, type HogRam, HogOrdning, hogBild, hogRam, skymdFran } from './hogram';
 import { STUBBILDER } from '../stubbilder';
 import { ritaHus } from './husbild';
 import { dodTex } from './folkbild';
@@ -44,8 +44,7 @@ const hogGrafer = {
   },
   end() { for (let i = this.n; i < this.bilder.length; i++) this.bilder[i]!.visible = false; },
 };
-// högarnas ordning på samma rad: från väster till öster, och det av kod ovanpå bilderna
-const hogZ = (x: number, y: number) => hogFot(y) + x * 1e-3, PA_HOGEN = 5e-4;
+const hogOrdning = new HogOrdning(); // var i folkets lager varje bild och varje del av kod på en hög ligger
 // raden något i pileLayer står på (rutan under den), som ordningen där
 const rad = (y: number) => { pileIcons.fot = y * TS; };
 // möblerna och stationerna som ritats i bildrutan, per kolumn av rutor, så att varje hög bara jämförs med dem nära den
@@ -62,9 +61,9 @@ function hogDel(px: number, py: number, k: string, x: number, y: number) {
   const c = iconCanvas(k), w = c.width, h = c.height;
   let fran = Infinity;
   for (let q = Math.floor(x / TS); q * TS < x + w; q++) { const l = framfor.get(q); if (l) fran = Math.min(fran, skymdFran({ x, y, w, h }, py, l)); }
-  if (fran === Infinity) { hogIkoner.fot = hogZ(px, py); hogIkoner.add(k, x, y, 1); return; }
+  if (fran === Infinity) { hogIkoner.z = hogOrdning.ta(px, py, 'bild'); hogIkoner.add(k, x, y, 1); return; }
   pileIcons.fot = (py + 1) * TS - 1; pileIcons.add(k, x, y, 1); // bakom det som står på samma rad
-  if (fran > y) { hogToppar.fot = hogZ(px, py); hogToppar.add(k, x, y, 1, undefined, Math.min(h, Math.ceil(fran - y))); }
+  if (fran > y) { hogToppar.z = hogOrdning.ta(px, py, 'bild'); hogToppar.add(k, x, y, 1, undefined, Math.min(h, Math.ceil(fran - y))); }
 }
 // de döda på marken (steg 16.3.413): personens egen figur, mitt på rutan och under dem som går förbi
 const kroppar = {
@@ -102,7 +101,7 @@ export function sakVid(ik: Ikoner, k: string, x: number, y: number) {
 function ritaHog(r: HogRam, x: number, y: number) { for (const [dx, dy] of r.pos) hogDel(x, y, 'kb_' + r.bild, x * TS + dx, y * TS + dy); }
 function drawPile(pl: Pile, t: number) {
   const x0 = pl.x * TS, y0 = pl.y * TS, f = Math.min(1, pl.n / pl.max);
-  const g = () => hogGrafer.ta(hogZ(pl.x, pl.y) + PA_HOGEN), lagg = (k: string, x: number, y: number) => hogDel(pl.x, pl.y, k, x, y);
+  const g = () => hogGrafer.ta(hogOrdning.ta(pl.x, pl.y, 'kod')), lagg = (k: string, x: number, y: number) => hogDel(pl.x, pl.y, k, x, y);
   const hogGlans = () => { if ((pl.q ?? 0) >= MASTERVERK && glansNu(t, pl.id ?? 0)) glans(x0 + 12, y0 + 3, t, pl.id ?? 0, pl.q === PERFEKT, g()); }; // mästerverkets glans
   // ikoner: ju fullare stacken är desto fler, redskap som en större bild
   // en ensam symbol ritas i sina egna punkter mitt i rutan (steg 5.5.5): 8 punkter mitt över stapeln, 16 punkter över hela rutan
@@ -301,14 +300,14 @@ export function drawStructures(t: number) {
   const vaggade = new Set(!stationerOf(s).some(b => stationDef(b.k)?.vagga) ? [] : living(s).filter(p => ageOf(p, s.now) < ALDER.smabarn).map(p => { const tk = uppgiftVid(p); return iVaggan(s, p.x, p.y, !!tk && soverNu(p, tk))?.id; }));
   tingIdn = new Map(); tingVid = new Map();
   for (const k of tingOf(s)) { tingIdn.set(k.id, k); if (k.vid !== undefined && k.hos === undefined && k.lass === undefined && !tingVid.has(k.vid)) tingVid.set(k.vid, k); }
-  structG.clear(); overG.clear(); hogGrafer.start();
+  structG.clear(); overG.clear(); hogGrafer.start(); hogOrdning.start();
   // lagerplatsen: en svag färgton under rutorna (steg 6.8.9), en ram runt dem och en stack per ruta
   zonesOf(s).forEach((z, i) => {
     const on = tab === 'lager' && ui.lagerNr === i;
     structG.beginTextureFill({ texture: lagerMark(z.w, z.h), matrix: new PIXI.Matrix().translate(z.x * TS, z.y * TS) }).drawRect(z.x * TS, z.y * TS, z.w * TS, z.h * TS).endFill();
     if (on) structG.lineStyle(1, 0xdad0bb).drawRect(z.x * TS + 0.5, z.y * TS + 0.5, z.w * TS - 1, z.h * TS - 1).lineStyle(0); // bara den valda platsen får en hel ram
     const sk = lagerSkylt(s, z); // skylten (steg 16.1.170): platshållare, en stolpe med en bräda i sortens färg, tills bilden är vald
-    if (sk) { const X = sk.x * TS, Y = sk.y * TS; hogGrafer.ta(hogZ(sk.x, sk.y) + 2 * PA_HOGEN).beginFill(0x6b4a2b).drawRect(X + 7, Y + 6, 2, 9).endFill().beginFill(SKYLT_FARG[z.slag!] ?? 0x9a7b4f).drawRect(X + 3, Y + 2, 10, 6).endFill(); }
+    if (sk) { const X = sk.x * TS, Y = sk.y * TS; hogGrafer.ta(hogOrdning.ta(sk.x, sk.y, 'marke')).beginFill(0x6b4a2b).drawRect(X + 7, Y + 6, 2, 9).endFill().beginFill(SKYLT_FARG[z.slag!] ?? 0x9a7b4f).drawRect(X + 3, Y + 2, 10, 6).endFill(); }
   });
   drawBuild();
   pileIcons.start(); rokIkoner.start(); mattIkoner.start(); hogIkoner.start(); hogToppar.start();
@@ -398,7 +397,7 @@ export function drawStructures(t: number) {
   rokIkoner.end(); mattIkoner.end(); hogIkoner.end(); hogToppar.end();
   // skickets stapel (steg 16.1.145): bara under högen som musen är över eller som är vald, så att förrådsgården inte blir ett
   // rutnät av staplar. Skicket står som förut i rutan i hörnet
-  const stapel = (x: number, y: number) => { for (const pl of piles()) if (pl.x === x && pl.y === y && !forvarAt(s, pl.x, pl.y)?.stangd) { const c = condOf(pl), x0 = pl.x * TS, y0 = pl.y * TS; hogGrafer.ta(hogZ(x, y) + 2 * PA_HOGEN).beginFill(0x24201d).drawRect(x0 + 2, y0 + 13.5, 12, 2).endFill().beginFill(condCol(c)).drawRect(x0 + 2, y0 + 13.5, 12 * clamp(c, 0, 1), 2).endFill(); } };
+  const stapel = (x: number, y: number) => { for (const pl of piles()) if (pl.x === x && pl.y === y && !forvarAt(s, pl.x, pl.y)?.stangd) { const c = condOf(pl), x0 = pl.x * TS, y0 = pl.y * TS; hogGrafer.ta(hogOrdning.ta(x, y, 'marke')).beginFill(0x24201d).drawRect(x0 + 2, y0 + 13.5, 12, 2).endFill().beginFill(condCol(c)).drawRect(x0 + 2, y0 + 13.5, 12 * clamp(c, 0, 1), 2).endFill(); } };
   if (ui.musAt) stapel(ui.musAt.x, ui.musAt.y);
   if (tab === 'hog' && (!ui.musAt || ui.musAt.x !== ui.hogAt.x || ui.musAt.y !== ui.hogAt.y)) stapel(ui.hogAt.x, ui.hogAt.y);
   // markerad hög utanför lagret: vit kant runt rutan, som lagerplatsen får
@@ -406,7 +405,7 @@ export function drawStructures(t: number) {
   if (tab === 'hog' && outPilesAt(h.x, h.y).length) structG.lineStyle(1, 0xffffff, 0.9).drawRoundedRect(h.x * TS + 0.5, h.y * TS + 0.5, TS - 1, TS - 1, 3).lineStyle(0);
   // markerad sak (steg 3.10.4): rutan den ligger på eller stationen den står vid; den som bär den får kanten i manniskor.ts
   const sv = tab === 'sak' ? sakVar() : undefined, sst = sv && 'station' in sv ? stationById(s, sv.station) : undefined;
-  if (sv && 'x' in sv) hogGrafer.ta(hogZ(sv.x, sv.y) + 2 * PA_HOGEN).lineStyle(1, 0xffffff, 0.9).drawRoundedRect(sv.x * TS + 0.5, sv.y * TS + 0.5, TS - 1, TS - 1, 3).lineStyle(0);
+  if (sv && 'x' in sv) hogGrafer.ta(hogOrdning.ta(sv.x, sv.y, 'marke')).lineStyle(1, 0xffffff, 0.9).drawRoundedRect(sv.x * TS + 0.5, sv.y * TS + 0.5, TS - 1, TS - 1, 3).lineStyle(0);
   // det som är valt i panelen: vit kant runt huset, sjön, fältet eller stationen (steg 2.3.7)
   if (tab === 'hus') kant(bitsOf(s).filter(b => b.hus === ui.husId).map(b => b.y * W + b.x));
   if (tab === 'sjo') kant(sjoarna(s.seed).rutor[ui.sjoNr] ?? []);
