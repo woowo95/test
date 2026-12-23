@@ -74,7 +74,7 @@ export const VACKT = balans('vackt', {
 // en byggare lägger en del av byn på plats: b = den väckta byn, s = huvudbyn, r = raden
 export interface Byggare { namn: string; bygg: (b: State, s: State, r: VarldRad) => void }
 export const BYGGARE: Byggare[] = [
-  { namn: 'de fasta', bygg: (b, _s, r) => byggFasta(b, r) }, // de huvudbyn känner och radens fasta personer först (steg 11.13.13)
+  { namn: 'de fasta', bygg: (b, s, r) => byggFasta(b, s, r) }, // de huvudbyn känner och radens fasta personer först (steg 11.13.13)
   { namn: 'folket', bygg: (b, _s, r) => byggFolk(b, r) }, // radens antal, med åldrar, kön och släkt
   { namn: 'kunskapen', bygg: (b, _s, r) => byggKunskap(b, r) }, // radens tekniker spridda på folket (steg 11.13.4)
   { namn: 'platserna', bygg: (b, _s, r) => byggPlatser(b, r) }, // det byn vet om platserna i världen, spritt på de vuxna (steg 11.13.15)

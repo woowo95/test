@@ -215,6 +215,12 @@ export function gastHem(s: State, p: Person) {
   kp.kropp = kropp as KlanPerson['kropp']; kp.borta = s.now; kp.fodd ??= p.born;
   count(s, 'gast hem');
 }
+// livet hemma, förenklat: också för den som finns i sin egen by när den väcks (byggFasta i vacktfasta.ts, steg 16.3.433)
+export function hemmaLiv(p: Person, t: number) {
+  Object.assign(p, { health: 1, blod: 1, hunger: Math.max(p.hunger, 0.8), rest: 0.9, somn: 1, warm: 1, torst: 1, toa: 0.8 });
+  for (const f of ['blot', 'sjuk', 'skador', 'svimmat', 'brinner', 'sickWhy', 'poisonUntil', 'sorg'] as const) p[f] = undefined;
+  p.thoughts = p.thoughts.filter(q => q.until > t);
+}
 // gästen kommer igen (handel.ts, rovare.ts): den nya gästen blir den sparade personen, med besökets id, plats och gästrad
 // gästen har varit här förut: hens kropp är sparad hos klanen (steg 15.1.160)
 export const gastIgen = (s: State, p: Person) => !!klanById(s, p.gast?.klan)?.personer.some(q => q.namn === p.name && q.sex === p.sex && q.kropp);
@@ -224,10 +230,7 @@ export function gastTillbaka(s: State, p: Person) {
   const { id, x, y, gast, fran } = p;
   Object.assign(p, JSON.parse(JSON.stringify(kp.kropp)), { id, x, y, gast });
   if (fran !== undefined) p.fran = fran;
-  // livet hemma, förenklat
-  Object.assign(p, { health: 1, blod: 1, hunger: Math.max(p.hunger, 0.8), rest: 0.9, somn: 1, warm: 1, torst: 1, toa: 0.8 });
-  for (const f of ['blot', 'sjuk', 'skador', 'svimmat', 'brinner', 'sickWhy', 'poisonUntil', 'sorg'] as const) p[f] = undefined;
-  p.thoughts = p.thoughts.filter(t => t.until > s.now);
+  hemmaLiv(p, s.now);
   delete kp.kropp; delete kp.borta;
   count(s, 'gast igen');
   return true;

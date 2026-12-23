@@ -20,7 +20,7 @@ import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
 import { hagarOf, nyHage } from './hage';
 import { changed, fastZon } from './lager';
 import { groundOf } from './mark';
-import { nyaFasta } from './vacktfasta';
+import { fastaI, nyaFasta } from './vacktfasta';
 
 export interface VacktMinne {
   t: number;
@@ -70,7 +70,7 @@ function skrivLedare(s: State, b: State, vl: NonNullable<State['varld']>, r: Var
   const p = nu.ledare === fore.ledare ? undefined : b.people.find(q => q.id === nu.ledare);
   if (!p) return;
   const lever = (namn: string, kon: 'm' | 'k') => b.people.some(q => alive(q) && q.fastRoll !== undefined && q.name === namn && q.sex === kon)
-    || !!r.syn?.personer.some(q => q.borta !== undefined && q.namn === namn && q.sex === kon)
+    || fastaI(r, b.now).some(q => q.namn === namn && q.kon === kon) // (den som inte byggdes in i byn; de döda är redan borta, nyaFasta)
     || !!r.syn && iHuvudbyn(s, r.syn, namn, kon); // (gäst i huvudbyn)
   nyLedareUrBy(vl, r, p, b.now, clamp(b.styre?.sedan ?? b.now, b.vackFran ?? b.now, b.now), l => lever(l.namn, l.kon));
 }

@@ -5,7 +5,8 @@
 // nyckel (fastEgenskaper). Den som är borta (i huvudbyn som gäst) eller död är inte där. När bybor från huvudbyn kommer på
 // besök har de sina relationer med de fasta (KlanPerson.rel, gastrel.ts), och när de går hem följer det som hänt med tillbaka
 import type { GastRel } from './gastrel';
-import { iHuvudbyn, type KlanPerson } from './klaner';
+import { hemmaLiv } from './gast';
+import { dodI, hemmaI, iHuvudbyn, type KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
 import { alive, newPerson, nyPerson, relKey } from './folk';
@@ -17,19 +18,19 @@ import { balans } from './balans';
 const VACKTFASTA = balans('vacktfasta', {
   alder: 35, // år i spelet, för den som saknar födelsedag
 });
-// de fasta i raden: personerna i förbindelsen, sedan radens fasta som inte redan finns där
 // egenskaperna (1–20) hos den som leder: färdens första i färdfolket, eller byns ledare när ingen namnges (handelslägret,
 // steg 16.1.114), bland de fasta i byn r vid tiden t
 export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r)?.namn : undefined) {
   const l = r && namn !== undefined ? fastaI(r, t).find(p => p.namn === namn) : undefined;
   return l?.fp ? fastEgenskaper(l.fp) : undefined;
 }
+// de fasta i raden som lever (dodI i klaner.ts), hemma eller inte: personerna i förbindelsen, sedan radens fasta som inte redan finns där
 export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; fodd?: number; roll: string; kp?: KlanPerson; fp?: FastPerson }[] {
   const ut: ReturnType<typeof fastaI> = [];
-  const doda = new Set((r.syn?.doda ?? []).map(d => d.namn));
-  for (const kp of r.syn?.personer ?? []) if (kp.borta === undefined && !doda.has(kp.namn)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
+  const dod = dodI(r.syn, r.fasta, t);
+  for (const kp of r.syn?.personer ?? []) if (!dod(kp)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
   for (const fp of r.fasta) {
-    if (fp.dor !== undefined && fp.dor <= t) continue;
+    if (dod({ namn: fp.namn, sex: fp.kon })) continue;
     const q = ut.find(x => x.namn === fp.namn && x.kon === fp.kon);
     if (q) q.fp = fp; // (hövdingen är radens ledare: egenskaperna ur nyckeln)
     else ut.push({ namn: fp.namn, kon: fp.kon, fodd: fp.fodd, roll: fp.roll, fp });
@@ -37,14 +38,18 @@ export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; 
   return ut;
 }
 // byggaren: de fasta först, så att folket fylls på runt dem (byggFolk i vackt.ts), och radens ledare allra först bland dem:
-// är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362)
-export function byggFasta(b: State, r: VarldRad) {
+// är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362). Den som är gäst i huvudbyn (s) eller på färd är inte
+// hemma och byggs inte in (hemmaI i klaner.ts, steg 16.3.433)
+export function byggFasta(b: State, s: State, r: VarldRad) {
+  const hemma = hemmaI(s, r.nr, r.syn);
   const f0 = eldPlats(b), led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
-  for (const q of fastaI(r, b.now).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
+  for (const q of fastaI(r, b.now).filter(q => hemma({ namn: q.namn, sex: q.kon })).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
     let p: Person;
     if (q.kp?.kropp) {
       p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: b.nextId++, x: f0.x, y: f0.y } as Person);
       p.mother = undefined; p.father = undefined; p.partner = undefined; // släkten finns i den andra byn
+      p.fran = undefined; // hen är hemma
+      hemmaLiv(p, b.now); // såren och sjukdomen från besöket har gått över, som när gästen kommer igen
       for (const id in p.tek) if (!r.tek.includes(id)) delete p.tek[id]; // hen kan bara det byn kan: det raden tappat kommer inte tillbaka genom hen (steg 16.3.356)
       const at = freeNear(b, f0.x + 1, f0.y + 1); p.x = at.x; p.y = at.y;
     } else {
