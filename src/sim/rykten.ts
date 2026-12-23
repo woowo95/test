@@ -496,9 +496,14 @@ export function skvaller(s: State, a: Person, b: Person, r: Rel, berattelse: boo
   const val = a.intryck.filter(e => e.om !== b.id && angar(s, b, e.om, e.k) && !(INTRYCK[e.k].tecken < 0 && (skyddar(s, a, e.om) || dodTiger(s, a, e.om))));
   if (!val.length) return;
   const e = pickViktat(s, val, val.map(x => styrka(x) * (INTRYCK[x.k].tecken < 0 ? RYKTE.delaNeg : 1) * tystFaktor(s, a, x.om) * kandVikt(s, x.om)), 'rykte', a); // påbudet om tystnad (steg 10.4.10)
+  berattaMinne(s, a, b, e, r);
+}
+// a berättar om e för b, i ett samtal eller som präst (prastMinns): handlar det om en död påminns den som redan minns hen,
+// med de händelser a själv bär (steg 16.3.347 och 16.3.423). Den som inte mindes får bara berättelsen
+function berattaMinne(s: State, a: Person, b: Person, e: Intryck, r: Rel) {
   const mindes = !!intryckOm(b, e.om);
   beratta(s, a, b, e, r);
-  if (mindes) paminn(s, b, e.om, e.bev); // ett samtal om en död påminner den som redan minns hen (steg 16.3.347)
+  if (mindes) paminn(s, b, e.om, e.bev);
 }
 // a berättar om intrycket e för b: b blir mindre säker, och a överdriver efter vad hen tycker om personen
 // gärningen som a berättar den: överdriften efter vad a tycker om personen, plus slumpen, båda gånger g (formens tal på en scen,
@@ -760,7 +765,7 @@ export function prastMinns(s: State, pr: Person, med: Person[]) {
   const val = (pr.intryck ?? []).filter(e => { const q = byId(s, e.om); return e.om !== pr.id && (!q || !alive(q)) && !(tiger && INTRYCK[e.k].tecken < 0); });
   if (!val.length) return;
   const e = pickViktat(s, val, val.map(x => styrka(x) * (INTRYCK[x.k].tecken < 0 ? RYKTE.delaNeg : 1) * tystFaktor(s, pr, x.om) * kandVikt(s, x.om)), 'rykte', pr); // samma vikter som skvallret
-  for (const q of med) if (q !== pr && q.id !== e.om) beratta(s, pr, q, e, getRel(s, pr, q));
+  for (const q of med) if (q !== pr && q.id !== e.om) berattaMinne(s, pr, q, e, getRel(s, pr, q));
   count(s, INTRYCK[e.k].tecken < 0 ? 'prastVarnar' : 'prastMinns');
 }
 // en påminnelse om en död (steg 10.4.8): minnet bleknar långsammare en tid (RYKTE.paminnGlom). Gravtexten, runstenen och boken använder den med 10.6.15
@@ -770,7 +775,7 @@ export function lasIntryck(s: State, q: Person, om: { id: number; namn: string }
   intryck(s, q, { id: om.id, name: om.namn }, d.i, d.vikt * del, RYKTE.sjalvSaker, { ...b, sett: undefined } as Bevis, src, 1, false, !!d.prestation);
 }
 // Minnets detaljer (steg 10.6.15): påminnelsen höjer också säkerheten med en del av det som fattas (RYKTE.paminn), mer ju längre sedan förra påminnelsen,
-// och lägger tillbaka en händelse som påminnelsen själv bär (bev: runstenens, bokens, gravtextens, kvädets, samtalets) när minnet är starkt
+// och lägger tillbaka en händelse som påminnelsen själv bär (bev: runstenens, bokens, gravtextens, kvädets, samtalets, prästens) när minnet är starkt
 // nog att rymma den. En händelse som p själv ska ha varit med om men vet är påhittad kommer inte tillbaka
 export function paminn(s: State, p: Person, vem: number, bev?: Bevis[]) {
   const q = byId(s, vem);

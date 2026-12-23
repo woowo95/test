@@ -4139,6 +4139,46 @@ SCENARIER.paminnelse = {
   },
 };
 
+SCENARIER.prastpaminner = {
+  text: 'Steg 16.3.423: prästens berättelse påminner om den döda. Den som minns en död och är med när prästen berättar om hen efter en ledd bön eller en högtid minns säkrare efteråt, får tillbaka en händelse som prästen minns och har minnet kvar längre. Den som minns lika mycket men inte var med påminns inte, den som inte mindes får bara berättelsen, och tiger prästen påminns ingen',
+  kor: () => {
+    const { s, v, tr } = medTro(6, 2), D = 9001; // en död som inte längre finns i folket
+    const b = (h: string, t: number) => ({ h, t: s.now - t * SIM.HOUR, sett: true }) as SIM.Bevis;
+    const ny = (c: number, h: string, t: number): SIM.Intryck => ({ om: D, namn: 'Ulv', k: 'valdsam', v: 0.75, c, t: s.now, bev: [b(h, t)] });
+    const nara = (y: number, z: number) => Math.abs(y - z) < 1e-9;
+    SIM.kultTimme(s); const pr = SIM.prastOf(s, tr)!, [w, u, x] = v.filter(p => p !== pr);
+    // w och u minns den döda lika mycket och x inte alls; w och x är med på ritualen, u är någon annanstans
+    const ritual = (k: 'leddBon' | 'hogtid') => {
+      for (const p of v) { p.intryck = []; p.paminnd = undefined; p.task = undefined; }
+      pr.intryck = [ny(1, 'drap', 3)]; w.intryck = [ny(0.5, 'sla', 4)]; u.intryck = [ny(0.5, 'sla', 4)];
+      for (const q of [pr, w, x]) q.task = { act: 'ritual', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+      s.ritual = { k, tro: tr.id, start: s.now - SIM.HOUR, slut: s.now, x: pr.x, y: pr.y }; SIM.ritualTimme(s);
+      const om = (p: Person) => SIM.intryckOm(p, D, 'valdsam');
+      return { w: om(w), u: om(u), x: om(x), prast: om(pr)!, wC: om(w)?.c ?? 0, uC: om(u)?.c ?? 0, xC: om(x)?.c ?? 0, xPamind: x.paminnd?.[D] !== undefined, wBev: (om(w)?.bev ?? []).map(y => y.h), uBev: (om(u)?.bev ?? []).map(y => y.h) };
+    };
+    const tror = SIM.troPa(s, x, pr) * SIM.RYKTE.led, hog = ritual('hogtid'), bon = ritual('leddBon');
+    // hur många dygn var och en har minnet kvar efter bönen
+    const nu = s.now, kvar = { w: 0, u: 0 };
+    for (let n = 1; n < 2000 && (w.intryck?.includes(bon.w!) || u.intryck?.includes(bon.u!)); n++) {
+      s.now += SIM.DAY; SIM.glomRykten(s, 24);
+      if (w.intryck?.includes(bon.w!)) kvar.w = n;
+      if (u.intryck?.includes(bon.u!)) kvar.u = n;
+    }
+    s.now = nu;
+    tr.bud = [...(tr.bud ?? []), { id: 'deDoda', t: s.now }]; const tyst = ritual('leddBon');
+    return [
+      [`den som minns den döda och hör prästen efter bönen minns säkrare (0,5 blir ${bon.wC.toFixed(3)}), lika mycket som av ett samtal`, nara(bon.wC, 0.6)],
+      [`så är det också efter en högtid (0,5 blir ${hog.wC.toFixed(3)})`, nara(hog.wC, 0.6)],
+      [`den som inte var med minns inte säkrare (${bon.uC.toFixed(3)} och ${hog.uC.toFixed(3)}) och får inget tillbaka (${bon.uBev.join(', ')})`, nara(bon.uC, 0.5) && nara(hog.uC, 0.5) && bon.uBev.join() === 'sla'],
+      [`den som var med får tillbaka en händelse som prästen minns (${bon.wBev.join(', ')})`, bon.wBev.length === 2 && bon.wBev.includes('drap')],
+      [`den som var med har minnet kvar längre (${kvar.w} mot ${kvar.u} dygn)`, kvar.w > kvar.u && kvar.u > 0],
+      [`den som inte mindes får bara berättelsen (säkerheten ${bon.xC.toFixed(3)}, väntat ${tror.toFixed(3)})`, bon.xC > 0 && nara(bon.xC, tror) && !bon.xPamind],
+      [`prästens eget minne är som det var (${bon.prast.c.toFixed(3)})`, nara(bon.prast.c, 1)],
+      [`tiger prästen om de döda påminns ingen (${tyst.wC.toFixed(3)})`, nara(tyst.wC, 0.5) && !tyst.x],
+    ];
+  },
+};
+
 SCENARIER.barnminne = {
   text: 'Steg 16.3.349: det man hört som barn sitter kvar längre. Ett barn och en vuxen med samma minnesförmåga hör samma berättelse om en död, och efter tio dygn (tio år i spelet) minns barnet den säkrare och har den kvar längre, också sedan hen blivit vuxen och hört den igen. Det gäller också berättelser om levande, men inte det en vuxen hört eller det barnet såg själv',
   kor: () => {
