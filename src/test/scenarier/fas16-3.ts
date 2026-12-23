@@ -7417,7 +7417,7 @@ SCENARIER.regnmorker = {
         for (const vy of vyer) for (const d of fallNu(v, nu, 1280, 800, vy)) {
           const wx = (d.x - vy.x) / vy.skala, wy = (d.y - vy.y) / vy.skala, k = filtretsSteg(wx, wy, fran, kartan, del);
           droppar++; steg.add(d.steg);
-          if (d.steg !== k) fel.push(`${d.steg} mot ${k} efter ${del}`);
+          if (d.steg !== k) fel.push(`${d.steg} mot ${k} efter ${del} vid ${wx.toFixed(1)}, ${wy.toFixed(1)}`);
         }
         return steg;
       };
@@ -7430,6 +7430,7 @@ SCENARIER.regnmorker = {
       ut.push([`${namn}: halvvägs har svepet kommit från öster (väst ${morkerPa(8, 300)}, öst ${morkerPa(SIM.W * 16 - 8, 300)})`, morkerPa(8, 300) === klockan && morkerPa(SIM.W * 16 - 8, 300) === kartan]);
       sattMorker(kartan, start += 2 * MINUT);
     }
+    ut.push(['filtret får samma svep och kartans bredd i byn som visas', /u\.uFran = svep\.fran; u\.uTill = svep\.till; u\.uSvep = svep\.del; u\.uKart = kartBredd\(\);/.test(readFileSync(new URL('../../ui/natt.ts', import.meta.url), 'utf8'))]);
     // bilden (vaderbild.ts ritar med PIXI, så källan läses): färgen kommer ur droppens steg, och kartans läge på skärmen skickas med
     const kod = readFileSync(new URL('../../ui/vaderbild.ts', import.meta.url), 'utf8');
     ut.push(['bilden ritar varje droppe med sitt steg och räknar inget eget mörker', /fallNu\(v, ms, w, h, \{ x: world\.position\.x, y: world\.position\.y, skala: world\.scale\.x \}\)/.test(kod) && /rasterSteg\(hex, steg, 0, 0\)/.test(kod) && /if \(f\.steg === steg\) form/.test(kod) && !/morkerSteg|lightLevel/.test(kod)]);

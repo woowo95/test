@@ -20,8 +20,9 @@ import { MORKER, W, hourOf, lightLevel } from '../sim';
 import { platt } from './pixel';
 import { SKUGGA, skrivsOm } from './eldskugga';
 
-const RAND = 0.03, KART = W * 16, SVEP_MS = 60000, SVEP_X = 0.85, SVEP_Y = 0.15; // randens bredd som del av kartan, kartans bredd i världens punkter, svepets tid och hur mycket svepet följer kartans bredd och höjd
+const RAND = 0.03, SVEP_MS = 60000, SVEP_X = 0.85, SVEP_Y = 0.15; // randens bredd som del av kartan, svepets tid och hur mycket svepet följer kartans bredd och höjd
 
+const kartBredd = () => W * 16; // kartans bredd i världens punkter; W följer byn som visas, så den frågas varje gång
 const MAX_FOLK = 64; // MAX_ELDAR (16) och urvalet av ljuskällorna står i ui/ljusvy.ts (steg 16.1.13)
 const SKEN_BORJAR = 1 / 3; // skenet börjar tona ut så här långt ut, som del av räckvidden (steg 12.1.172)
 const SKUGGA_LJUS = '0.45'; // så mycket ljus skuggan tar (ljuset gånger 3,3 är stegen mörker: ungefär ett och ett halvt steg)
@@ -123,7 +124,7 @@ const medDjup = (fs: readonly string[], k: number) => { const f = platt(fs), d =
 export const nattPalett = () => ({ uPal: medDjup(FARGER, 0), uM1: medDjup(MORKARE[1]!, 1), uM2: medDjup(MORKARE[2]!, 2) });
 const nattFilter = () => filter ??= new PIXI.Filter(undefined, NATT_FRAG, {
   ...nattPalett(), uAntalEldar: 0, uAntalFolk: 0,
-  uFran: 0, uTill: 0, uSvep: 1, uPos: new Float32Array(2), uSkala: 1, uEld: new Float32Array(MAX_ELDAR * 4), uSkugga: skuggTex ??= PIXI.Texture.fromBuffer(skuggData, SKUGGA.hall, MAX_ELDAR, { scaleMode: PIXI.SCALE_MODES.NEAREST, mipmap: PIXI.MIPMAP_MODES.OFF }), uHarSkugga: new Float32Array(MAX_ELDAR), uBorjar: 0.27, uFolk: new Float32Array(MAX_FOLK * 3), uKart: KART, uRand: RAND,
+  uFran: 0, uTill: 0, uSvep: 1, uPos: new Float32Array(2), uSkala: 1, uEld: new Float32Array(MAX_ELDAR * 4), uSkugga: skuggTex ??= PIXI.Texture.fromBuffer(skuggData, SKUGGA.hall, MAX_ELDAR, { scaleMode: PIXI.SCALE_MODES.NEAREST, mipmap: PIXI.MIPMAP_MODES.OFF }), uHarSkugga: new Float32Array(MAX_ELDAR), uBorjar: 0.27, uFolk: new Float32Array(MAX_FOLK * 3), uKart: 0, uRand: RAND,
 });
 
 // mörkret m (0 dag, 1 skymning, 2 natt, 3 djup natt, och tal emellan) och eldarna (x och y i världens punkter, hur långt ljuset
@@ -153,14 +154,14 @@ export function sattMorker(m: number, nu: number) {
 // hur mörk kartan är just nu på en plats (världens punkter), i hela steg och med svepet (steg 16.3.393): samma räkning som filtrets bas
 // och sb (NATT_FRAG), utan eldarnas ljus. Regnet och snön frågar den (ui/nederbord.ts)
 export function morkerPa(x: number, y: number) {
-  const u = 1 - (x * SVEP_X + y * SVEP_Y) / KART;
+  const u = 1 - (x * SVEP_X + y * SVEP_Y) / kartBredd();
   return heltSteg(svep.fran + (svep.till - svep.fran) * Math.max(0, Math.min(1, (svep.del * (1 + RAND) - u) / RAND)), Math.floor(x), Math.floor(y));
 }
 export function stallNatt(lager: PIXI.Container, varld: PIXI.Container, m: number, eldar: { x: number; y: number; r: number; k: number }[], folk: { x: number; y: number; r: number }[] = [], skuggor?: { rader: Uint8Array[]; ny: boolean }) {
   if (!sattMorker(m, performance.now())) { if (lager.filters) lager.filters = null; return; }
   if (!lager.filters) lager.filters = [nattFilter()];
   const u = nattFilter().uniforms;
-  u.uFran = svep.fran; u.uTill = svep.till; u.uSvep = svep.del; u.uPos[0] = varld.position.x; u.uPos[1] = varld.position.y; u.uSkala = varld.scale.x;
+  u.uFran = svep.fran; u.uTill = svep.till; u.uSvep = svep.del; u.uKart = kartBredd(); u.uPos[0] = varld.position.x; u.uPos[1] = varld.position.y; u.uSkala = varld.scale.x;
   const e = u.uEld as Float32Array; e.fill(0);
   eldar.slice(0, MAX_ELDAR).forEach((f, i) => e.set([f.x, f.y, f.r, f.k], i * 4));
   u.uAntalEldar = Math.min(eldar.length, MAX_ELDAR);
