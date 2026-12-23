@@ -6795,8 +6795,8 @@ SCENARIER.hjalpslag = {
     const arbeta = ({ s, gaster }: By) => {
       const tim: Record<string, number> = {}, forra = gaster.map(() => 0);
       const summa = () => gaster.reduce((a, g) => a + (g.gast?.hjalpTim ?? 0), 0);
-      for (let i = 0; i < SIM.UPPDRAGTAL.hjalpDygn * 24 * 4 && summa() < SIM.UPPDRAGTAL.hjalpTim * gaster.length; i++) {
-        kor(s, 0.25);
+      for (let i = 0; i < SIM.UPPDRAGTAL.hjalpDygn * 24 * 30 && summa() < SIM.UPPDRAGTAL.hjalpTim * gaster.length; i++) {
+        kor(s, 1 / 30); // två minuter i taget: arbetet hen har efteråt är det tiden gällde
         gaster.forEach((g, j) => { const n = g.gast?.hjalpTim ?? 0, a = g.gast?.arbete ?? 'inget'; tim[a] = (tim[a] ?? 0) + n - forra[j]!; forra[j] = n; });
       }
       return tim;
@@ -6837,7 +6837,7 @@ SCENARIER.hjalpslag = {
       ut.push([`mogna fält: skörden ligger hos ägaren (${h1[0] - h0[0]} av ${h1[2] - h0[2]} ${g.sak}), inte hos besökaren (${h1[1] - h0[1]})`, h1[2] > h0[2] && h1[0] - h0[0] === h1[2] - h0[2] && h1[1] === h0[1]]);
       SIM.useMap(v.s);
       const t = arbeta(v);
-      ut.push([`mogna fält: båda väljer skörden först (${forst.join(', ')}; timmar: ${visa(t)})`, forst.every(x => x === 'skord') && (t.skord ?? 0) > 0]);
+      ut.push([`mogna fält: båda väljer skörden först (${forst.join(', ')}; timmar: ${visa(t)}) och skördar (${v.gaster.map(x => x.gjort?.n.odlat ?? 0).join(' och ')} rutor)`, forst.every(x => x === 'skord') && (t.skord ?? 0) > 0 && v.gaster.every(x => (x.gjort?.n.odlat ?? 0) > 0)]);
       ut.push([`mogna fält: fältet är skördat (${mogna} mogna rutor → ${SIM.rutorAv(f).filter(r => r.st === 'mogen').length})`, mogna > 0 && SIM.rutorAv(f).every(r => r.st !== 'mogen')]);
       slut('mogna fält', v);
     }
