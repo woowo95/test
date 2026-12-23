@@ -6942,6 +6942,7 @@ SCENARIER.anstalldarbete = {
         klockan(s, 9); for (const x of living(s)) x.task = undefined; s.delning = { andel: 1 }; s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined;
         const t = valj(s, q, undefined, 200); if (!t) break;
         if (tur(t)) { turer++; why ??= t.why; }
+        s.delning = { andel: 0 }; // byn tar ingen del av det som bärs hem och görs medan hen arbetar (delningen prövas för sig)
         korTills(s, () => gjord || q.task?.at !== p.id, 2 * 3600, () => { const a = q.task?.at === p.id ? q.task.act : undefined; if (a && ordning.at(-1) !== a) ordning.push(a); mest = Math.max(mest, SIM.ownsId(s, p.id, h) - p0); if (ur) led = Math.max(led, SIM.ownsId(s, p.id, m) - m0); gjord ||= fick(); });
       } });
       return { turer, why, mest, led, ordning, q: SIM.ownsId(s, q.id, h) - q0 + (ur ? SIM.ownsId(s, q.id, m) - qm0 : 0), gjord, nog: n0 >= vill };
