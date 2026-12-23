@@ -76,11 +76,11 @@ import { vapenKrok } from './vapenkrok';
 import { handelse, smaka, smakAv, vittnen } from './rykten';
 import { upplev } from './uppvaxt';
 import { GRANNAR4, HOUR, T } from './typer';
-import { UTRUSTNING, harBalte, paSig, paSigVikt } from './utrustning';
+import { UTRUSTNING, handerMed, harBalte, paSig, paSigVikt } from './utrustning';
 import { PLAGG, kladAv } from './klader';
 import { amountOf, laggPaRutan } from './lager';
 import { BYN } from './egendom';
-import { capacity, enPerRuta, ingetIElden } from './lager';
+import { capacity, enPerRuta, handKraft, handOrkar, ingetIElden } from './lager';
 import { snoPaMarken, vaderNu } from './vader';
 import { viktOf } from './saker';
 import { allaTing, ownedBy, toolsOf, wearTool } from './agande';
@@ -356,7 +356,7 @@ export function stridsvardeAv(k: SvKampe): number {
 // personens stridsvärde med det hen bär; vapen = med det vapnet i stället (det hen kan ta)
 export function stridsvarde(s: State, p: Person, vapen?: Vapen): number {
   const k = personKampe(s, p, 0, 0, 0, 0);
-  return stridsvardeAv(vapen ? { ...k, vapen, kv: undefined } : k);
+  return stridsvardeAv(vapen ? { ...k, vapen, kv: undefined, ...(skoldMed(k, vapen) ? {} : UTAN_SKOLD) } : k);
 }
 
 // ---------- avsikten (registret) ----------
@@ -474,6 +474,7 @@ export interface Kampe {
   backaP?: { x: number; y: number; ser: string }; // platsen den som backar går till, och vilka som stod i striden när hen valde den (backaPlats, steg 16.3.187)
   bar?: number; // hjälparen bär den fallne med detta id till väntplatsen: går långsammare och kan inte värja sig (steg 12.1.87)
   jagar?: number; // hämnden riktar sig mot just den personen: helst hen (STRID.jagad), och hen kan inte dra sig undan från den som jagar (steg 8.8.5 och 16.3.376)
+  hand?: number; // så många kilo en hand orkar (handOrkar): om vapnet lämnar den andra handen fri för skölden (skoldMed, steg 16.3.369)
   skold?: boolean; // håller en sköld (steg 8.7.3)
   skoldJarn?: true; // ... och den är av järn (steg 12.2.8)
   skoldNere?: number; // sekunder kvar som skölden är nerdragen av ett krokhugg och inte tar något (steg 15.5.6)
@@ -1276,7 +1277,7 @@ function banerSteg(st: Strid, k: Kampe, dt: number): boolean {
   if (!g) return false;
   if (gd > 0.6) { ga(st, k, g.x, g.y, farten(k) * dt); return true; }
   st.banret.splice(st.banret.indexOf(g), 1);
-  k.baner = g.sida; k.skold = undefined; k.skoldJarn = undefined; // banret i ena handen
+  k.baner = g.sida; Object.assign(k, UTAN_SKOLD); // banret i ena handen
   if (g.sida === k.sida) { for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu += MODTAL.banerFaller; st.logg.push({ t: st.t, h: 'banerUpp', a: k.id }); }
   else st.logg.push({ t: st.t, h: 'banerTas', a: k.id });
   return true;
@@ -1288,6 +1289,7 @@ function plocka(st: Strid, k: Kampe) {
   const [o] = st.marken.splice(i, 1);
   if (k.ammo && VAP[o.v].kast?.sjalv) k.ammo[o.v] = (k.ammo[o.v] ?? 0) + (o.kast ?? 1); // en sten till att kasta (steg 16.3.366)
   k.vapen = o.v; k.skott = skottTill(k, o.v, o.kast);
+  if (!skoldMed(k, o.v)) Object.assign(k, UTAN_SKOLD); // vapnet tar båda händerna
   st.logg.push({ t: st.t, h: 'plockar', a: k.id, b: o.av === k.id ? undefined : o.av, v: o.v });
 }
 
@@ -1718,7 +1720,10 @@ export function taBurna(p: Person, k: string, n: number): Record<number, number>
 }
 // byns hersir (steg 15.4.2, 15.5.10): bara byns, eftersom rövarna och gästerna inte har någon
 export const arHersir = (s: State, p: Person) => !p.gast && s.styre?.ministrar?.hersir === p.id;
-export const TVA_HAND = new Set<string>(['flintspjut', 'fiskespjut', 'bage', 'jarnspjut']); // med båda händerna: ingen sköld
+// skölden följer händerna (steg 16.3.369): kan den som har kroppen k ha en sköld till vapnet v? Tar vapnet en hand (handerMed: vikten mot
+// vad handen orkar, eller låst i SAKER som bågen) bärs skölden i den andra. Den som inte är en person har handen av sin styrka
+export const skoldMed = (k: Pick<Kampe, 'st' | 'hand'>, v: Vapen) => handerMed(v, k.hand ?? handKraft(k.st.styrka)) === 1;
+const UTAN_SKOLD = { skold: undefined, skoldJarn: undefined };
 // kläderna skyddar bara den som har dem på sig, också rustningen och hjälmen (steg 8.7.8)
 export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: number, y: number): Uppstallning['kampar'][number] {
   // det hen bär, äger och har i handen (man tar med sina saker), men inte det hen äger som någon annan har på sig, i handen
@@ -1744,11 +1749,12 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
   const kan: Record<string, number> = {}; for (const id of SVARA_SLAG) if (kn(p, id) > 0) kan[id] = kn(p, id); // de svåra slagen (steg 15.5.6)
   // banret hen bär för sin sida (merkesmannen, steg 15.5.13): i ena handen, så skölden blir kvar. Ett baner byn tagit är ett byte
   const banret = [...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)].some(t => t.k === 'baner' && (t.trofe === undefined || !!p.gast && t.agare === p.id)); // gängets eget baner bär sin bys nummer (baner.ts)
+  const hand = handOrkar(s, p), skoldFri = !banret && handerMed(vapen, hand) === 1; // den andra handen är fri för skölden (skoldMed)
   return {
     ...(Object.keys(kan).length ? { kan } : {}),
     ...(rusDov(p) < 1 ? { dov: rusDov(p) } : {}), // bärsärkagången (steg 15.6.6)
     ...(rusFara(p) < 1 ? { fara: rusFara(p) } : {}), // den berusade ser faran som mindre (steg 16.3.185)
-    emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, ammo, skoldJarn: bar.includes('jarnskold') && !TVA_HAND.has(vapen) && !banret ? true : undefined, skold: (bar.includes('skold') || bar.includes('jarnskold')) && !TVA_HAND.has(vapen) && !banret ? true : undefined, ...(banret ? { baner: sida } : {}), klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
+    emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, ammo, hand, skoldJarn: skoldFri && bar.includes('jarnskold') ? true : undefined, skold: skoldFri && (bar.includes('skold') || bar.includes('jarnskold')) ? true : undefined, ...(banret ? { baner: sida } : {}), klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
     st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now) + rusMod(p), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p), vana: p.vana ?? 0 },
   };
 }

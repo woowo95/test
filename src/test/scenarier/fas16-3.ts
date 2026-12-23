@@ -7186,3 +7186,67 @@ SCENARIER.ifarten = {
     ];
   },
 };
+
+SCENARIER.spjutskold = {
+  text: 'Steg 16.3.369: skölden följer händerna. En stark bybo med spjut och sköld blockerar slag, och en vanlig vuxen kan ha båda. En mycket svag med samma saker behöver båda händerna till spjutet, och bågen tar alltid båda: för dem är striden densamma slag för slag med och utan sköld. Den som tar upp en båge i striden släpper skölden. Gänget från en by med järnspjut och sköldar bär båda, utom den som är för svag, och skyttarna har ingen sköld',
+  kor: () => {
+    // gammal, sjuk och utan muskler: en hand orkar knappt två och ett halvt kilo
+    const svagKropp = (s: SIM.State, p: SIM.Person) => { p.pot = { ...p.pot, styrka: 1 }; p.born = s.now - 80 * SIM.DAY; p.sjuk = { k: 'forkylning', t0: s.now, tecken: s.now, grad: 0.3, mot: 0, r: 0.5 }; };
+    // p med vapnet (och en sköld) och inget annat, som kämpe
+    const bybo = (vapen: string, kropp: 'stark' | 'vanlig' | 'svag', skold: boolean) => {
+      const s = SIM.createState(1, START), p = vuxna(s)[0]!;
+      s.ting = SIM.tingOf(s).filter(t => t.agare !== p.id && t.hos !== p.id && t.bar !== p.id);
+      if (kropp === 'svag') svagKropp(s, p); else p.pot = { ...p.pot, styrka: { stark: 18, vanlig: 10 }[kropp] };
+      SIM.addTool(s, vapen, p); if (skold) SIM.addTool(s, 'skold', p);
+      if (vapen === 'bage') p.ammo = { pilar: { n: 8, ag: { [p.id]: 8 } } };
+      return { hander: SIM.handerFor(s, p, vapen), k: SIM.personKampe(s, p, 1, 0, 9, 7) };
+    };
+    // fyrtio strider mot en med kniv: loggen, och hur stor del av slagen mot bybon, utom missarna, som hen tog emot med skölden eller vapnet
+    const prova = (vapen: string, kropp: 'stark' | 'vanlig' | 'svag') => {
+      const strider = (skold: boolean, anda = false) => { // anda = skölden sätts på kämpen ändå, så att det syns att den hade gjort skillnad
+        const { hander, k } = bybo(vapen, kropp, skold); if (anda) k.skold = true;
+        const mot: SIM.Uppstallning['kampar'][number] = { id: 2, namn: 'Mot', sida: 1, st: { styrka: 10, uthallighet: 10, mod: 20, smidighet: 10, skicklighet: 10 }, vapen: 'kniv', klader: [], fart: 1, x: 11, y: 7 };
+        const loggar = Array.from({ length: 40 }, (_, i) => SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [k, mot] }, i * 7919 + 5)).logg);
+        const tog = loggar.flat().filter(r => r.a === 1 && r.h === 'parera').length, traff = loggar.flat().filter(r => r.a === 2 && r.h === 'traff').length;
+        return { hander, k, text: JSON.stringify(loggar), del: tog / Math.max(1, tog + traff) };
+      };
+      const med = strider(true), utan = strider(false), anda = strider(false, true);
+      return { vapen: med.k.vapen, hander: med.hander, skold: !!med.k.skold, lika: med.text === utan.text && anda.text !== utan.text, anda: anda.del, med: med.del, utan: utan.del };
+    };
+    const stark = prova('jarnspjut', 'stark'), svag = prova('jarnspjut', 'svag'), bage = prova('bage', 'stark'), vanlig = (['fiskespjut', 'flintspjut', 'jarnspjut'] as const).map(v => bybo(v, 'vanlig', true).k);
+    const visa = (r: ReturnType<typeof prova>) => `${r.vapen}, ${r.hander === 1 ? 'en hand' : 'båda händerna'}, tar emot ${Math.round(r.med * 100)} % med skölden och ${Math.round(r.utan * 100)} % utan; kunde hen hålla den ändå ${Math.round(r.anda * 100)} %`;
+    // den som står utan vapen med en sköld och tar upp det som ligger på marken
+    const tarUpp = (v: SIM.Vapen) => {
+      const { k } = bybo('jarnspjut', 'stark', true);
+      const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [{ ...k, vapen: 'hand' }, { ...k, id: 2, sida: 1, x: 18, y: 7 }] }, 5);
+      st.marken.push({ v, x: 9, y: 7, av: 2 });
+      while (!st.slut && !st.logg.some(r => r.h === 'plockar' && r.a === 1)) SIM.stridSteg(st);
+      return { vapen: st.kampar[0]!.vapen, skold: !!st.kampar[0]!.skold };
+    };
+    const tarBage = tarUpp('bage'), tarSpjut = tarUpp('flintspjut');
+    // gänget från en by där järnspjutet är det bästa vapnet (skadan höjs här, annars väljer byn yxan eller svärdet); en av dem är svag
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!, r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by')!;
+    Object.assign(r, { tek: SIM.TEKNIK.map(t => t.id) }); Object.assign(r.tal, { folk: 200, styrka: 150, kraft: 0, rikedom: 200 * 600 });
+    const V = SIM.VAPEN.jarnspjut as { skada: number }, skada = V.skada; V.skada = 0.9;
+    const { u, fore, efter, matt, hander } = (() => {
+      try {
+        const u = SIM.radUtrustning(r), f = SIM.radKommer(s, r.syn, 6, undefined, undefined, r), gang = SIM.rovarna(s, f);
+        const rusta = () => { SIM.bevapnaBy(s, r, gang); return gang.map(p => ({ p, ting: SIM.gastTingOf(s, p).map(t => t.k), k: SIM.personKampe(s, p, 1, 1, 0, 0) })); };
+        const fore = rusta(), matt = fore.find(g => g.k.vapen === u.vapen)!.p; svagKropp(s, matt);
+        return { u, fore, efter: rusta(), matt, hander: SIM.handerFor(s, matt, u.vapen) };
+      } finally { V.skada = skada; }
+    })();
+    const skold = (g: (typeof fore)[number]) => g.ting.some(k => k === 'skold' || k === 'jarnskold') && !!g.k.skold, spjut = fore.filter(g => g.k.vapen === u.vapen), skyttar = fore.filter(g => g.ting.includes('bage'));
+    const svagaste = efter.find(g => g.p === matt)!, andra = efter.filter(g => g.p !== matt && g.k.vapen === u.vapen);
+    return [
+      [`den starka har spjutet i ena handen och skölden i den andra och blockerar slag (${visa(stark)})`, stark.vapen === 'jarnspjut' && stark.hander === 1 && stark.skold && stark.med > stark.utan + 0.1],
+      [`en vanlig vuxen kan ha spjut och sköld (${vanlig.map(k => `${k.vapen}: ${k.skold ? 'ja' : 'nej'}`).join(', ')})`, vanlig.every(k => /spjut/.test(k.vapen) && !!k.skold)],
+      [`den mycket svaga behöver båda händerna till samma spjut, och skölden gör ingen skillnad (${visa(svag)})`, svag.vapen === 'jarnspjut' && svag.hander === 2 && !svag.skold && svag.lika],
+      [`bågen tar båda händerna också för den starka, och skölden gör ingen skillnad (${visa(bage)})`, bage.vapen === 'bage' && bage.hander === 2 && !bage.skold && bage.lika],
+      [`den som tar upp en båge i striden släpper skölden (${tarBage.vapen}, sköld: ${tarBage.skold ? 'ja' : 'nej'}), men inte den som tar upp ett spjut (${tarSpjut.vapen}, sköld: ${tarSpjut.skold ? 'ja' : 'nej'})`, tarBage.vapen === 'bage' && !tarBage.skold && tarSpjut.vapen === 'flintspjut' && tarSpjut.skold],
+      [`en by med järnspjut räknar med spjut och sköld (${u.vapen}, sköld: ${u.skold ? 'ja' : 'nej'}), och de i gänget som har spjutet har skölden (${spjut.filter(skold).length} av ${spjut.length})`, u.vapen === 'jarnspjut' && !!u.skold && spjut.length > 1 && spjut.every(skold)],
+      [`skyttarna i gänget har ingen sköld (${skyttar.length} med båge)`, skyttar.length > 0 && skyttar.every(g => !g.ting.includes('skold') && !g.ting.includes('jarnskold') && !g.k.skold)],
+      [`den som är för svag i gänget (${hander} händer till spjutet) får ingen sköld, men de andra (${andra.filter(skold).length} av ${andra.length})`, svagaste.k.vapen === 'jarnspjut' && hander === 2 && !svagaste.ting.includes('skold') && !svagaste.ting.includes('jarnskold') && !svagaste.k.skold && andra.length > 0 && andra.every(skold)],
+    ];
+  },
+};

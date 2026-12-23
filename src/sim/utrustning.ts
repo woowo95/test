@@ -86,10 +86,12 @@ export const PLATS_LIST = Object.keys(DEF) as Plats[];
 
 // hur många händer p behöver för en sak av slaget k: låst i registret, annars en om hen orkar det med en hand, två om
 // hen orkar det med båda, och 0 om den är för tung
-export function handerFor(s: State, p: Person, k: string): 0 | 1 | 2 {
+export const handerFor = (s: State, p: Person, k: string) => handerMed(k, handOrkar(s, p));
+// ... och för den vars ena hand orkar h kilo (kämpen i striden, steg 16.3.369)
+export function handerMed(k: string, h: number): 0 | 1 | 2 {
   const d = SAKER[k];
   if (d?.hander) return d.hander;
-  const b = viktOf(k), h = handOrkar(s, p);
+  const b = viktOf(k);
   return b <= h ? 1 : b <= 2 * h ? 2 : 0;
 }
 // redskapet i handen och hur många händer det tar (för tungt = båda)

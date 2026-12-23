@@ -1566,10 +1566,11 @@ export function homeKind(t: Task) {
   return Object.keys(t.items).sort((a, b) => t.items![b] - t.items![a])[0] ?? carryKind(t.act);
 }
 // hur mycket en hand orkar, i kilo (steg 6.1.8 och 16.3.295): en normalstark vuxen 10 kg, barn, gamla och sjuka mindre. Hur bördan delas
-// på händerna står i utrustning.ts
+// på händerna står i utrustning.ts. handKraft = samma för en frisk vuxen med så stor styrka (den som inte är en person: världens byar, arenan)
+export const handKraft = (styrka: number) => LAGER.handBas + styrka / LAGER.handStyrka;
 export function handOrkar(s: State, p: Person) {
   const a = ageOf(p, s.now);
-  return (LAGER.handBas + stat(p, 'styrka', s.now) / LAGER.handStyrka) * (a < LAGER.barBarn ? LAGER.barBarnDel : a < LAGER.barUng ? LAGER.barUngDel : a > ALDER.gammal ? LAGER.barGammal : 1)
+  return handKraft(stat(p, 'styrka', s.now)) * (a < LAGER.barBarn ? LAGER.barBarnDel : a < LAGER.barUng ? LAGER.barUngDel : a > ALDER.gammal ? LAGER.barGammal : 1)
     * (isSick(p, s.now) ? LAGER.barSjuk : 1);
 }
 // hur mycket en person orkar med båda händerna, i kilo
