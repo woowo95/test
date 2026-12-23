@@ -2,6 +2,7 @@ import { Person, State } from './typer';
 import { balans } from './balans';
 import { clamp, pick, pickViktat, rnd } from './slump';
 import { makeName } from './folk';
+import { laggIKo } from './varldslag';
 
 // ---------- grannbyarnas förbindelse med byn (steg 4.4.3; från steg 11.2.15 världens byar) ----------
 // Byn är inte ensam i världen. Grannarna är världens byar i huvudbyns grannät (grannbyar.ts): varje sådan rad i världen bär
@@ -86,7 +87,7 @@ export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u:
   return v ? v[Math.min(v.length - 1, Math.floor(u * v.length))] : null;
 }
 // de kända som lever: utom dem som inte längre finns i byn (steg 16.1.122)
-const kandaKvar = (k: Klan) => { const doda = new Set((k.doda ?? []).map(d => d.namn)); return k.personer.filter(q => !doda.has(q.namn)); };
+export const kandaKvar = (k: Klan) => { const doda = new Set((k.doda ?? []).map(d => d.namn)); return k.personer.filter(q => !doda.has(q.namn)); };
 const sammaGast = (k: Klan, q: KlanPerson) => (p: Person) => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex;
 // så många från byn huvudbyn känner: de sparade, och gästerna som är här för första gången (de sparas när de går hem, gastHem)
 const kandaFran = (s: State, k: Klan) => kandaKvar(k).length + s.people.filter(p => p.gast?.klan === k.id && p.died === undefined && !k.personer.some(q => sammaGast(k, q)(p))).length;
@@ -96,6 +97,27 @@ export const iHuvudbyn = (s: State, k: Klan): string[] => s.people.flatMap(p => 
 export function kandaHemma(s: State, k: Klan): KlanPerson[] {
   const fard = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === k.rad ? f.folk ?? [] : []));
   return kandaKvar(k).filter(q => !fard.has(q.namn) && !s.people.some(sammaGast(k, q)));
+}
+// gästen p dog i huvudbyn och är död också i sin hemby (steg 16.3.426): hen skrivs in bland byns döda, en gång per person, med
+// den som dödade hen (av = en bybos id), så att fastaI och kandIgen hoppar över hen. Är hen en av radens fasta personer är det
+// dödsdagen där också, och ledde hen byn kommer bytet nu (KOHANDELSER.ledare i radperson.ts)
+export function dodHemma(s: State, p: Person, av?: number) {
+  const k = klanById(s, p.gast?.klan), vl = s.varld;
+  if (!k) return;
+  const d = k.doda?.find(q => q.namn === p.name);
+  if (!d) (k.doda ??= []).push({ namn: p.name, av: av ?? -1, t: s.now });
+  else if (av !== undefined) { d.av = av; d.t = s.now; }
+  const r = vl?.rader?.find(x => x.nr === k.rad), f = r?.fasta.find(q => q.namn === p.name && q.kon === p.sex);
+  if (!vl || !r || !f || f.dor !== undefined && f.dor <= s.now) return;
+  f.dor = s.now;
+  if (r.ledare !== undefined && r.fasta[r.ledare] === f && f.nyckel !== undefined) laggIKo(vl, s.now, 'ledare', { sak: r.nr, data: { nyckel: f.nyckel } });
+}
+// hämnden mot av är tagen: byn glömmer dem hen dödade, och de finns inte heller kvar bland de kända
+export function glomDoda(k: Klan, av: number | undefined) {
+  const bort = new Set((k.doda ?? []).filter(d => d.av === av).map(d => d.namn));
+  if (!bort.size) return;
+  k.doda = k.doda!.filter(d => d.av !== av);
+  k.personer = k.personer.filter(q => !bort.has(q.namn));
 }
 // förbindelserna med världens byar, i radernas ordning (räknas om när en rad läggs till eller går under); en ruin har ingen
 const lista = new WeakMap<object, { n: number; k: Klan[] }>();

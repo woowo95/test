@@ -58,7 +58,7 @@ import { sumOf } from './egendom';
 import { kanterna } from './varg';
 import { kantMot } from './grannbyar';
 import { larPris, MINNE, trorPris } from './minne';
-import { KLAN, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
+import { KLAN, dodHemma, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
 const gruppAvKrok = (k: string) => prisKrok.grupp(k);
 import { BYREL, klanHandelse } from './byrel';
 import { pabud } from './styre';
@@ -513,6 +513,7 @@ export function handlarTornado(s: State, h: Handlare, dod: boolean, del: number,
     handlarBorta(s, h);
     packaIhop(s, h);
     const P = hp(s, h);
+    dodHemma(s, P); // död också för sin hemby (steg 16.3.426)
     gastGar(s, h.id); // hen och packningen är borta (steg 9.2.111)
     s.handlare = undefined;
     count(s, 'handlareDogTornado'); log(s, `Handlaren ${P.name} från ${P.gast!.hem!} dog i tornadon.`, 'world');

@@ -41,6 +41,7 @@ import { tanke } from './tankar';
 import { gastKrok } from './efterstrid';
 import { byHandelse } from './byrel';
 import { gastHemRad, hemRad } from './ort';
+import { dodHemma } from './klaner';
 
 export const GASTVARD = balans('gastvard', {
   matsack: 6, // portionerna i packningen när gästen kommer
@@ -172,6 +173,7 @@ export function gastDor(s: State, p: Person, orsak: string, av?: Person) {
   p.died = s.now; p.cause = orsak; p.task = undefined;
   gastTingBort(s, p, true); // det hen ägde ligger kvar där hen dog och blir byns
   count(s, 'gaster doda');
+  dodHemma(s, p, av && !av.gast ? av.id : undefined); // hen är död också för sin hemby (steg 16.3.426)
   nyKvarleva(s, 'framling', p, p.name); // en egen rad i KVARLEVOR (steg 10.4.13)
   if (p.gast!.sort === 'handlare' && s.handlare?.id === p.id) handlarenDog(s, s.handlare);
   for (const f of rovarFlockar(s)) if (f) f.folk = f.folk.filter(id => id !== p.id);

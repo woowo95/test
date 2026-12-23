@@ -13,7 +13,7 @@ import { chance, clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, paKartan } from './folk';
 import { kronika } from './historik';
 import { notis } from './notiser';
-import { Klan, klanById } from './klaner';
+import { Klan, dodHemma, glomDoda, klanById } from './klaner';
 import { dodVikt } from './byrel';
 import { rikedom } from './varde';
 import { Rovarflock, rovarnaKommer, rovarFlockar } from './rovare';
@@ -101,8 +101,8 @@ export function klanMinns(s: State, f: Rovarflock, r: Person, av: number | undef
   const k = klanById(s, f.klan);
   if (!k) return;
   k.styrka = Math.max(0, k.styrka - 1); k.folk = Math.max(1, k.folk - 1);
-  if (av !== undefined) (k.doda ??= []).push({ namn: r.name, av, t: s.now });
-  if (f.mal !== undefined) { const m = byId(s, f.mal); if (!m || !alive(m)) k.doda = k.doda?.filter(q => q.av !== f.mal); }
+  dodHemma(s, r, av);
+  if (f.mal !== undefined) { const m = byId(s, f.mal); if (!m || !alive(m)) glomDoda(k, f.mal); }
 }
 // flocken vann (steg 8.8.2, 8.8.5, 8.8.7): plundringen tar så mycket de bär, hämnden och det heliga kriget högst två saker per anfallare
 export function radSeger(s: State, f: Rovarflock): boolean {
@@ -127,7 +127,7 @@ export function hamndKlar(s: State, f: Rovarflock, m: Person | undefined, hittad
   const k = klanById(s, f.klan);
   if (m && alive(m) && hittad) { count(s, 'hamnd_doda'); log(s, `${gastAv(s, f.folk[0] ?? 0)?.name ?? 'Anfallarna'} hittade ${m.name} och hämnades.`, 'world', [m.id]); die(s, m, 'rovare'); }
   else if (m && alive(m)) { count(s, 'hamnd_miste'); log(s, `${gastAv(s, f.folk[0] ?? 0)?.name ?? 'Anfallarna'} hittade inte ${m.name} och gav sig av.`, 'world', [m.id]); }
-  if (k && (!m || !alive(m))) k.doda = k.doda?.filter(q => q.av !== f.mal); // klanen glömmer den döde när hämnden är tagen
+  if (k && (!m || !alive(m))) glomDoda(k, f.mal); // klanen glömmer den döde när hämnden är tagen
   taMedSaker(s, f, m);
 }
 function taMedSaker(s: State, f: Rovarflock, m?: Person, tagna?: Map<number, number>) {

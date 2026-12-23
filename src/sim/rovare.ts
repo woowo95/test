@@ -10,7 +10,7 @@ import { isParent, ALDER, ageOf, alive, byId, count, isSick, living, log, makeNa
 import { halsa, horsel, kanGa, vuxenKan } from './halsa';
 import { kronika } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
-import { Klan, kandIgen, klanById, klanerOf } from './klaner';
+import { Klan, dodHemma, kandIgen, klanById, klanerOf } from './klaner';
 import { klanHandelse } from './byrel';
 import { kantMot } from './grannbyar';
 import { LAGER, addTo, amountOf, iRackhall, iRackvidd, avbryt, carryKind, dropLoad, isCarrying, lagerVersion, zoneAt, zoneOf, zonesOf, type Zone } from './lager';
@@ -1323,7 +1323,7 @@ export function rovarTornado(s: State, f: Rovarflock, zon: number, dod: number, 
   const fore = f.folk.length;
   f.folk = f.folk.filter((id, j) => {
     const q = gastAv(s, id); if (!q) return false;
-    if (zon === 0 || r(j, 1) < dod) { tappar(s, q); gastGar(s, id); count(s, 'rovarDoda'); count(s, 'tornado dod'); return false; }
+    if (zon === 0 || r(j, 1) < dod) { tappar(s, q); dodHemma(s, q); gastGar(s, id); count(s, 'rovarDoda'); count(s, 'tornado dod'); return false; }
     if (r(j, 2) < skadas) q.blod = Math.max(0.05, q.blod - (grad[0] + r(j, 3) * (grad[1] - grad[0])));
     return true;
   });

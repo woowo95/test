@@ -8137,6 +8137,69 @@ SCENARIER.fardgast = {
   },
 };
 
+SCENARIER.gastdod = {
+  text: 'Steg 16.3.426: en känd gäst som dör i huvudbyn är död också för sin hemby (Grannbyns folk). En känd gäst som dör av sjukdom eller i en brand skrivs in bland hembyns döda en gång, och kommer varken tillbaka som gäst eller går på hembyns färder när kroppen är borta. Går samma gäst hem frisk kommer hen igen. En rövare som faller i strid och en fånge som avrättas skrivs in en gång var, med den som dödade, och är borta också när hämnden är tagen. Är gästen sin bys ledare får byn en ny',
+  kor: () => {
+    const fodd0 = 30 * SIM.DAY;
+    // en grannby där huvudbyn känner alla: ledaren, Gästen och tre till. Nästa gäst därifrån är alltså någon av dem
+    const ny = () => {
+      const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
+      const r = vl.rader!.find(x => x.syn && x.nr !== vl.huvud && SIM.lever(vl, x) && SIM.BYSORTER[x.sort].ledare && SIM.radLedare(x) && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud))!;
+      const k = r.syn!, led = SIM.radLedare(r)!, p = (namn: string, roll: string): SIM.KlanPerson => ({ namn, sex: 'm', roll, fodd: s.now - fodd0 });
+      k.personer = [...k.personer.filter(q => q.namn === led.namn), p('Gästen', 'torg'), p('Hemma', 'jagare'), p('Granne', 'jagare'), p('Moster', 'jagare')];
+      delete k.doda; r.fasta = [led, { namn: 'Gästen', kon: 'm', fodd: s.now - fodd0, roll: 'mott' }]; r.ledare = 0; r.tal.folk = k.folk = k.personer.length; // också en av radens fasta
+      return { s, vl, r, k, led };
+    };
+    type By = ReturnType<typeof ny>;
+    const marknad = (b: By) => { const c = SIM.bynsMitt(b.s); return SIM.nyMarknadsgast(b.s, b.k, { x: c.x, y: c.y, t: b.s.now, slut: b.s.now + SIM.DAY, lust: {}, byten: 0 }); };
+    const rovare = (b: By, namn = 'Gästen') => { const z = SIM.zoneOf(b.s)!, f = rovarGang(b.s, 1, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: b.k.id }), p = SIM.gastAv(b.s, f.folk[0]!)!; p.name = namn; p.sex = 'm'; return { f, p }; };
+    // kroppen är borta: kommer hen igen bland trettio gäster, och går hen på hembyns färder?
+    const sen = (b: By, namn = 'Gästen') => {
+      b.s.people = b.s.people.filter(p => !p.gast); b.s.rovare = undefined; b.s.rovareFler = undefined;
+      let gast = 0, fard = 0;
+      for (let i = 0; i < 30; i++) {
+        const c = SIM.cloneState(b.s), l = c.varld!, r = SIM.radNr(l, b.r.nr)!; c.gastNr = (c.gastNr ?? 0) + i;
+        const m = marknad({ s: c, vl: l, r, k: r.syn!, led: b.led }); if (m?.name === namn) gast++;
+        c.people = c.people.filter(p => !p.gast); l.farder = [];
+        const f = { id: 990300 + i, fran: r.nr, till: l.huvud!, g: 'mat', n: 0, t0: c.now, t1: c.now + SIM.DAY, anfall: 4 } as SIM.RadFard; SIM.namnFolk(c, l, f, 4); if (f.folk!.includes(namn)) fard++;
+      }
+      return { gast, fard, fast: SIM.fastaI(b.r, b.s.now).some(p => p.namn === namn) };
+    };
+    const doda = (b: By, namn = 'Gästen') => (b.k.doda ?? []).filter(d => d.namn === namn);
+    const borta = (x: ReturnType<typeof sen>) => !x.gast && !x.fard && !x.fast, vis = (x: ReturnType<typeof sen>) => `gäst ${x.gast} av 30, på färd ${x.fard} av 30`;
+    // sjukdomen tar gästen medan byn går
+    const a = ny(), ga = marknad(a)!, kom = ga.name === 'Gästen';
+    SIM.insjukna(a.s, ga, 'lunginflammation'); ga.sjuk!.tecken = a.s.now; ga.sjuk!.grad = 0.9999;
+    korTills(a.s, () => ga.died !== undefined, 3600);
+    const da = doda(a), ea = sen(a);
+    // samma gäst går hem frisk
+    const h = ny(), gh = marknad(h)!; SIM.gastGar(h.s, gh.id, true); const eh = sen(h);
+    const e = ny(), ge = marknad(e)!; SIM.die(e.s, ge, 'brand'); const de = doda(e), ee = sen(e);
+    // rövaren som en bybo dödar i strid
+    const f = ny(), rf = rovare(f), av = vuxna(f.s)[0]!;
+    SIM.gastKrok.dod!(f.s, rf.p, av);
+    const df = doda(f).map(d => ({ ...d })), ef = sen(f), hamnd = SIM.skalGaller(f.s, f.k, 'hamnd'), minns = SIM.klanDodade(f.s, f.k, f.s.now);
+    const hf = rovarGang(f.s, 1, undefined, { klan: f.k.id }); hf.skal = 'hamnd'; hf.mal = av.id; SIM.hamndKlar(f.s, hf, av, true); // hämnden är tagen
+    const glomd = !SIM.skalGaller(f.s, f.k, 'hamnd') && av.died !== undefined; f.k.folk = f.r.tal.folk = f.k.personer.length; const efter = sen(f);
+    // fången som ledaren låter döda
+    const x = ny(), rx = rovare(x); x.s.styre = { ...x.s.styre!, ledare: vuxna(x.s)[0]!.id }; SIM.geUpp(x.s, rx.p); SIM.FANGERADER.dodas.gor(x.s, rx.p);
+    const dx = doda(x), ex = sen(x);
+    // ledaren dör som gäst
+    const l = ny(), namnL = l.led.namn, gl = marknad(l)!; gl.name = namnL; gl.sex = l.led.kon; SIM.gastDor(l.s, gl, 'av sjukdom'); l.s.now += 1; SIM.varldSteg(l.s);
+    const nyL = SIM.radLedare(l.r)?.namn, el = sen(l, namnL);
+    return [
+      [`${ga.name} kommer som gäst och dör (${ga.cause}), och står ${da.length} gång bland hembyns döda`, kom && ga.cause === 'av sjukdom' && da.length === 1 && da[0]!.av === -1],
+      [`när kroppen är borta är hen borta: ${vis(ea)}`, borta(ea)],
+      [`går hen i stället hem frisk kommer hen igen: ${vis(eh)}`, !doda(h).length && eh.gast > 0 && eh.fard > 0 && eh.fast],
+      [`gästen som dör i en brand (${de.length} gång): ${vis(ee)}`, de.length === 1 && borta(ee)],
+      [`rövaren som ${av.name} dödar i strid (${df.length} gång): ${vis(ef)}`, df.length === 1 && df[0]!.av === av.id && hamnd && minns > 0 && borta(ef)],
+      [`och när hämnden är tagen är rövaren fortfarande död: ${vis(efter)}`, glomd && borta(efter)],
+      [`fången som avrättas (${dx.length} gång, av ledaren): ${vis(ex)}`, rx.p.died !== undefined && dx.length === 1 && dx[0]!.av === x.s.styre!.ledare && borta(ex)],
+      [`ledaren ${namnL} dör som gäst, och byn leds av ${nyL}`, !!nyL && nyL !== namnL && borta(el)],
+    ];
+  },
+};
+
 SCENARIER.sandebudgava = {
   text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',
   kor: () => {

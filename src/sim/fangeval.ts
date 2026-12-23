@@ -7,7 +7,7 @@
 // sjunker, och den minns det. Bara fångar som byn tagit i strid (gästerna av sorten fange) ingår
 import { balans } from './balans';
 import { ALDER, ageOf, count, log } from './folk';
-import { klanById, type Klan } from './klaner';
+import { dodHemma, klanById, type Klan } from './klaner';
 import { BYLAGEN, byLage, klanHandelse } from './byrel';
 import { gruppAv, radVaror, radRikedomUr, radTar, VARUGRUPP_IDS } from './priser';
 import { SAKER } from './saker';
@@ -92,7 +92,7 @@ export const FANGERADER = {
   } },
   dodas: { namn: 'Dödas', tecken: '⚔️', lage: 1, bas: -0.3, kan: () => true, gor: (s, p) => {
     const h = hemby(s, p), l = ledarenNu(s);
-    if (h) { klanHandelse(s.varld, h.k, 'avrattad'); if (l) (h.k.doda ??= []).push({ namn: p.name, av: l.id, t: s.now }); }
+    if (h) { klanHandelse(s.varld, h.k, 'avrattad'); dodHemma(s, p, l?.id); }
     p.fange = undefined; count(s, 'fange_dodad');
     skriv(s, p, `${ledarText(s)} lät döda fången ${p.name}.`);
     gastDor(s, p, 'som fånge');

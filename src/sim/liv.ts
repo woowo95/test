@@ -25,7 +25,7 @@ import { RELT } from './relationer';
 import { rykteDod, startSmak, handelse } from './rykten';
 import { tecken, GudOmr, gudHandelse, inflyttadTro } from './religion';
 import { TEK, TEKNIK, knows, kunskapDod } from './teknik';
-import { KLAN, kandIgen, klanById, klanerOf, narhet, type Klan } from './klaner';
+import { KLAN, dodHemma, kandIgen, klanById, klanerOf, narhet, type Klan } from './klaner';
 import { radKrok, type FlyttDelar, type VarldRad } from './radtal';
 import { BYREL, byHandelse, gavaRel, klanHandelse } from './byrel';
 import { kantMot, utbrytning } from './grannbyar';
@@ -181,6 +181,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   if (p.vardadAv && s.now - p.vardadAv.t <= HALSA.botDygn * DAY && (p.sjuk || p.skador?.length)) { const v = byId(s, p.vardadAv.id); if (v && alive(v)) { handelse(s, v, 'vardDog', p); if (s.styre?.ministrar?.lakekunnig === v.id) ambete(s, 'lakekunnig', 'vardDodde', vittnen(s, v, p), p); } } // dog i någons vård (steg 12.1.134), och den läkekunniges ämbete (steg 15.4.9)
   if (orsak === 'svalt' && !p.gast) ambete(s, 'forvaltare', 'svalt', living(s), p); // förrådet är byns: alla vuxna får veta (steg 15.4.9)
   if (p.gast?.sort === 'handlare' && s.handlare?.id === p.id) handlarenDog(s, s.handlare); // handlaren som dör (i en brand, ett slagsmål) avslutar besöket, som i gastDor
+  if (p.gast) dodHemma(s, p); // och är död också för sin hemby, som i gastDor (steg 16.3.426)
   raddAkt(s, p, akt); // de som såg det blir rädda för det hen gjorde (steg 8.4.10)
   if (p.gjort) p.gjort.t = {}; // de döda gör inget mer det senaste dygnet (steg 3.10.6)
   const a = Math.floor(ageOf(p, s.now));

@@ -30,7 +30,7 @@ import { hash3 } from './slump';
 import { byPlats, kandPlats, LANDMARKEN, LandmarkDef, varldPlatsNr, type VarldPlats } from './landmarken';
 import { VARLD } from './varldmark';
 import { varldMark, type Varlden } from './varlden';
-import { instText, KLAN_ROLLER, klanById } from './klaner';
+import { instText, kandaKvar, KLAN_ROLLER, klanById } from './klaner';
 import { DAY, Lardom, Person, Rel, State } from './typer';
 import { Ting, tingOf } from './agande';
 import type { Skrift } from './skrift';
@@ -501,7 +501,7 @@ export function byFlikar(s: State, nr: number, tekNamn: (id: string) => string =
   const folk: ByFolk[] = [], sedda = new Set<string>();
   const med = (namn: string, roll: string, id?: number) => { if (sedda.has(namn)) return; sedda.add(namn); folk.push({ namn, roll, ...(id !== undefined && byId(s, id) ? { id } : {}) }); };
   r.fasta.forEach((f, i) => { if (f.dor === undefined || f.roll === 'fard' && f.dor > s.now) med(f.namn, i === r.ledare ? 'Ledare' : FOLKROLL[f.roll] ?? f.roll, f.id); });
-  for (const p of ruta.egen ? [] : r.syn?.personer ?? []) if (p.borta === undefined) med(p.namn, KLAN_ROLLER[p.roll]?.namn ?? p.roll, p.id);
+  for (const p of ruta.egen || !r.syn ? [] : kandaKvar(r.syn)) if (p.borta === undefined) med(p.namn, KLAN_ROLLER[p.roll]?.namn ?? p.roll, p.id);
   ut.folket = folk;
   ut.tek = r.tek.map(tekNamn);
   if (r.tro) ut.tro = { namn: r.tro.namn, andel: Math.round(r.tro.andel * 100) };
