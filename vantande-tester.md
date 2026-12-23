@@ -40,6 +40,13 @@ Kvar röda, och varför:
 - hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 
+- klinplan: provet beror på vad byn väljer att bygga först (grönt i en av sex slumpföljder, både före och efter sömnen i 16.1.140). Byn i provet ställs upp så att den redan har det andra, kravet är kvar. Görs efter steg 16.3.407.
+- hyllautanplanka: en björn dödade två av fyra vuxna i provets by. Djuren tas bort ur provet, kravet är kvar. Görs efter steg 16.3.407.
+- hovarde: provet skrivs om i steg 16.3.406.
+
+Till fasens Balans, ur mätningen av hyllautanplanka:
+- De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
+
 Kvar från 16.1:
 - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
 - Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
