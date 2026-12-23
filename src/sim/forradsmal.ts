@@ -361,10 +361,10 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
     jag: mayTake(s, p, k) + living(s).reduce((m, q) => q !== p && isFamily(q, p) ? m + ownsAmount(s, q, k) : m, 0), bJag: b / n,
   }));
 }
-// är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Det som är över taket bärs inte in och räknas inte till förrådet
-// (lager.ts). Ett slag har ett mål: ett material sitt tak (materialTak, också grenarna, som brinner men räknas som material och inte
-// också som ved, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det
-// som saknar förrådsmål har inget tak. Samma fråga för alla saker
+// är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Ett material har sitt eget tak (materialTak, också
+// grenarna, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det som saknar förrådsmål har inget tak. Samma fråga
+// för alla saker. Det som är över taket bärs inte in och räknas inte till förrådet, utom materialet som också är en resurs: grenarna är
+// bränsle och bärs in över sitt eget tak så länge veden är under sitt (villHaIn, steg 16.3.480)
 export function overTaket(s: State, k: string) {
   if (k in MATERIALMAL) return overTak(s, k as Materialslag);
   if (bransleOf(k) > 0) return woodDays(s) >= lyxtak(s, 'ved'); // bränslet som inte är tändmaterial (ved och torv, steg 16.3.122)

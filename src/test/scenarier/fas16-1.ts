@@ -804,7 +804,7 @@ SCENARIER.tekgrenar = {
     const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = 1; q.tek.balte = 0.9; } // bältet är närmast
     SIM.setAmount(s, 'rep', 5);
-    egenVedDel(s); // familjerna har sin ved (bufferten per jag, steg 16.3.91)
+    SIM.iForradet(() => egenVedDel(s)); // familjerna har sin ved i förrådet, där den räknas, fast byns ved är över taket (bufferten per jag, steg 16.3.91): annars går de ut efter egna grenar
     SIM.arbetsTimme(s);
     const tak = SIM.materialTak(s, 'grenar');
     const rad = (n: number) => { SIM.setAmount(s, 'grenar', n); s.arbBehov = undefined; SIM.arbetsTimme(s); return SIM.forbattraKandidater(s, vuxna[0]).find(k => k.id === 'tekArbete')?.sc ?? 0; };
