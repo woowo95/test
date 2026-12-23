@@ -7057,10 +7057,10 @@ SCENARIER.dorrvag = {
 };
 
 SCENARIER.tandahus = {
-  text: 'Steg 16.3.378: att tända ett hus är en handling som rövaren väljer. Den blodtörstiga tänder det hus hen står närmast efter två till fyra minuter intill väggen, och huset brinner. Den lugna gör det inte, också från en klan som avskyr byn, ingen gör det i regn eller utan eld, och den som blir anfallen avbryts. Hämnden gör viljan större än plundringen',
+  text: 'Steg 16.3.378: att tända ett hus är en handling som rövaren väljer. Den blodtörstiga tänder det hus hen står närmast efter två till fyra minuter intill väggen, och huset brinner. Den lugna gör det inte, också från en klan som avskyr byn, ingen gör det i regn eller utan eld, och den som blir anfallen avbryts. I en riktig hämndräd tänder samma blodtörst lättare än i en plundring, också för den som annars letar hus för hus, och den lugna letar vidare',
   kor: () => {
     const LUGN = { aggression: 5, empati: 15 }, VILD = { aggression: 20, empati: 2 }, MITT = { aggression: 18, empati: 8 }, STILLA = { act: 'sova', phase: 'do', carry: 0, why: 'prov' };
-    const prov = (pot: { aggression: number; empati: number }, opt: { natt?: true; regn?: true; utanEld?: true; anfall?: true; skal?: SIM.RadSkal } = {}) => {
+    const prov = (pot: { aggression: number; empati: number }, opt: { natt?: true; regn?: true; utanEld?: true; anfall?: true; skal?: SIM.RadSkal; antal?: number } = {}) => {
       const s = SIM.createState(6, START); klockan(s, opt.natt ? 23 : 11);
       const nb = [0, 0.25, 0.5, 0.75, 1].map(h => h * HOUR), vatt = (t: number) => { const v = SIM.vaderNu(s, t); return v.nb > 0.1 && !v.sno; }, torrt = (t: number) => SIM.vaderNu(s, t).nb === 0;
       while (!nb.every(h => (opt.regn ? vatt : torrt)(s.now + h))) s.now += opt.regn ? HOUR : 24 * HOUR; // en timme med regn, eller utan
@@ -7073,14 +7073,17 @@ SCENARIER.tandahus = {
       s.stackar.push({ x: x + 2, y: y + 9, k: 'flinta', n: 40, c: 1 } as NonNullable<SIM.State['stackar']>[number]); SIM.changed(s);
       const folk = SIM.living(s).filter(p => !p.gast), forsvar = folk.find(p => SIM.ageOf(p, s.now) >= 18 && SIM.kanGa(p))!;
       folk.forEach((p, i) => Object.assign(p, SIM.freeNear(s, e.x - 12 + (i % 6), e.y + 14 + Math.floor(i / 6)), { larm: undefined }));
-      const f = rovarGang(s, 1, SIM.freeNear(s, x + 1, y + 5), { anfaller: true }), r = SIM.rovarna(s, f)[0]!; if (opt.skal) f.skal = opt.skal;
-      Object.assign(r.pot, pot, { mod: 14, styrka: 14 }); const torst = SIM.blodtorst(s, r);
+      const vid = SIM.freeNear(s, x + 1, y + 5), n = opt.antal ?? 1;
+      // med ett skäl är det en räd från en klan som har en död att hämnas, så att hämnden söker den som dödade
+      const rad = () => { const k = SIM.nyGrannby(s, 8, -40); k.styrka = 12; (k.doda ??= []).push({ namn: 'Bror', av: forsvar.id, t: s.now }); const q = SIM.radKommer(s, k, n, opt.skal); SIM.stallUpp(s, q, vid.x, vid.y); q.rast = vid; q.vantat = q.anfaller = true; return q; };
+      const f = opt.skal ? rad() : rovarGang(s, n, vid, { anfaller: true }), r = SIM.rovarna(s, f)[0]!, soker = f.mal === forsvar.id;
+      for (const q of SIM.rovarna(s, f)) Object.assign(q.pot, pot, { mod: 14, styrka: 14 }); const torst = SIM.blodtorst(s, r);
       const husBrinner = (h: SIM.Hus) => bitsOf(s).some(b => b.hus === h.id && SIM.brinner(s, b.y * SIM.W + b.x));
-      const t0 = s.now; let start: number | undefined, tant: number | undefined, avst = 0, forst: string | undefined, slog = false, kvarEfter: number | undefined, valde = 0;
+      const t0 = s.now; let start: number | undefined, tant: number | undefined, avst = 0, forst: string | undefined, slog = false, kvarEfter: number | undefined, valde = 0, letade = 0;
       for (let i = 0; i < 1500 && f.folk.length && tant === undefined; i++) {
         if (!slog) for (const p of folk) { p.larmRoll = undefined; p.task = { ...STILLA, tx: p.x, ty: p.y, until: s.now + HOUR } as SIM.Task; }
         SIM.step(s, Math.min(1, SIM.nastaSteg(s)));
-        if (r.gast!.gor === 'tanda') valde++;
+        const gor = SIM.rovarna(s, f).map(q => q.gast!.gor); if (gor.includes('tanda')) valde++; if (gor.includes('leta')) letade++;
         const t = r.gast!.tander;
         if (t?.kvar !== undefined) { start ??= s.now; const b = SIM.bitById(s, t.bit)!; avst = Math.max(avst, Math.hypot(b.x + 0.5 - r.x, b.y + 0.5 - r.y)); }
         if (opt.anfall && !slog && start !== undefined && s.now - start > 60 * SIM.SEC) { slog = true; Object.assign(forsvar, { x: r.x + 0.8, y: r.y, task: undefined }); SIM.kartStridBorja(s, 'skada', [[forsvar], [r]], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id }); }
@@ -7089,10 +7092,11 @@ SCENARIER.tandahus = {
         if (slog && s.now - start! > 5 * 60 * SIM.SEC) break;
       }
       const brann = tant !== undefined ? s.brand?.kalla : undefined;
-      return { torst, valde, forst, avst, kvarEfter, slog, brann, minuter: tant !== undefined && start !== undefined ? (tant - start) / 60 / SIM.SEC : undefined, efter: tant !== undefined ? (tant - t0) / 60 / SIM.SEC : undefined, n: s.stat?.hus_tant ?? 0, tog: f.tagit?.flinta ?? 0, logg: s.log.filter(l => l.text.includes('tände eld på')).map(l => l.text) };
+      return { torst, soker, letade, valde, forst, avst, kvarEfter, slog, brann, minuter: tant !== undefined && start !== undefined ? (tant - start) / 60 / SIM.SEC : undefined, efter: tant !== undefined ? (tant - t0) / 60 / SIM.SEC : undefined, n: s.stat?.hus_tant ?? 0, tog: f.tagit?.flinta ?? 0, logg: s.log.filter(l => l.text.includes('tände eld på')).map(l => l.text) };
     };
     const vild = prov(VILD), lugn = prov(LUGN), regn = prov(VILD, { regn: true }), utan = prov(VILD, { utanEld: true }), natt = prov(VILD, { utanEld: true, natt: true }), slagen = prov(VILD, { anfall: true });
-    const plundra = prov(MITT, { skal: 'plundra' }), hamnd = prov(MITT, { skal: 'hamnd' });
+    const plundra = prov(MITT, { skal: 'plundra' }), hamnd = prov(MITT, { skal: 'hamnd' }), hamndGang = prov(MITT, { skal: 'hamnd', antal: 6 }), hamndLugn = prov(LUGN, { skal: 'hamnd' }), hamndRegn = prov(MITT, { skal: 'hamnd', regn: true });
+    const torsten = [8, 6].map(empati => ({ aggression: 20, empati })).map(pot => ({ p: prov(pot, { skal: 'plundra' }), h: prov(pot, { skal: 'hamnd' }) }));
     return [
       [`den blodtörstiga (${vild.torst.toFixed(2)}) tänder huset hen står närmast (${vild.forst}) efter ${vild.minuter?.toFixed(1)} minuter vid väggen: "${vild.logg[0]}"`, vild.forst === 'Nära' && vild.minuter! >= 1.9 && vild.minuter! <= 4.1 && vild.n === 1 && vild.brann === 'anfall'],
       [`och står intill väggen medan hen tänder (${vild.avst.toFixed(1)} rutor från den)`, vild.avst > 0 && vild.avst <= 1.4],
@@ -7100,7 +7104,11 @@ SCENARIER.tandahus = {
       [`ingen tänder i regn, och då plundrar också den blodtörstiga (${regn.tog} flintor)`, regn.n === 0 && regn.valde === 0 && regn.tog > 0],
       [`ingen tänder utan eld (${utan.n}), men på natten räcker gängets fackla (${natt.n}, ${natt.forst})`, utan.n === 0 && utan.valde === 0 && natt.n === 1],
       [`den som blir anfallen medan hen tänder avbryts: elden hen höll på med är borta (${slagen.kvarEfter}) och inget hus brinner (${slagen.n})`, slagen.slog && slagen.kvarEfter === -1 && slagen.n === 0],
-      [`med samma blodtörst (${hamnd.torst.toFixed(2)}) tänder den som är där för att hämnas (${hamnd.n}) men inte den som plundrar (${plundra.n})`, hamnd.n === 1 && plundra.n === 0],
+      [`den som hämnas söker den som dödade, och utan eldväder letar hen hus för hus (${hamndRegn.letade} steg, ${hamndRegn.n} hus tända)`, hamnd.soker && !plundra.soker && hamndRegn.letade > 0 && hamndRegn.n === 0],
+      [`med samma blodtörst (${hamnd.torst.toFixed(2)}) tänder hämnaren huset i stället för att leta (${hamnd.n}), men den som plundrar gör det inte (${plundra.n})`, hamnd.n === 1 && plundra.n === 0 && plundra.valde === 0],
+      [`också när sex hämnas och letandet väger tyngre (${hamndGang.n})`, hamndGang.soker && hamndGang.n === 1],
+      [`den som tänder i en plundring gör det också i en hämnd (blodtörst ${torsten.map(q => `${q.p.torst.toFixed(2)}: ${q.p.n} och ${q.h.n}`).join(', ')})`, torsten.every(q => q.h.soker && q.p.n === 1 && q.h.n === 1)],
+      [`den lugna tänder inget i hämnden heller, utan letar (${hamndLugn.letade} steg)`, hamndLugn.n === 0 && hamndLugn.valde === 0 && hamndLugn.letade > 0],
     ];
   },
 };

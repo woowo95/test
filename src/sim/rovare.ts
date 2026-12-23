@@ -109,6 +109,7 @@ export const ROVARE = balans('rovare', {
   slaIvagen: 0.5, hotaPoang: 0.6, taBordaPoang: 0.8, // ... och den som inte står emot men är så nära: den aggressiva slår (gånger aggressionen / 10), den modiga hotar (gånger modet / 10), och den som har plats tar det hen bär (steg 10.2.26)
   slaOvetande: 0.5, // ... och så mycket mer mot den som inte vet om gänget: hen kan överraskas (steg B.57)
   sokt: 1, // ... och så mycket mer mot den hämnden gäller (steg 16.3.376)
+  taPoang: 1.2, // att ta ur förrådet, och att hugga sönder dörren dit
   letaPoang: 1.6, letaPer: 0.1, letaFri: 0.5, // att leta hus för hus i en hämnd, för dem som är över: grunden, per anfallare fler än de som står emot, och för den som inte har någon motståndare nära (steg 16.3.376)
   slaMod: 0.5, slaHot: 0.6, // viljan att slå: per tio steg mod över 10, och minus detta per gång fler som står emot än de själva
   flyBlod: 2.5, flyHot: 0.2, flyDoda: 0.4, // viljan att fly: blodet hen förlorat, övermakten hen ser (mindre för den modiga) och delen av flocken som är borta
@@ -119,7 +120,7 @@ export const ROVARE = balans('rovare', {
   pliktPlus: 0.3, familjPlus: 0.05, smabarnMinus: 0.15, // lagen om stridsplikt, den som har partner eller barn i byn att försvara, och föräldern till ett litet barn (steg 10.1.13)
   gerUpp: 1.5, // ... och så många gånger mer när byn gett upp
   bar: 20, // så mycket väger det varje rövare som står kvar kan bära (steg 8.7.16)
-  // att tända ett hus (steg 16.3.378): viljan är blodtörsten (0 till 1) gånger tandaTorst plus räd-skälets tal (tanda i SKAL, rader.ts) minus tandaBas
+  // att tända ett hus (steg 16.3.378): viljan är blodtörsten (0 till 1) gånger tandaTorst plus räd-skälets tal (tanda i SKAL, rader.ts) minus tandaBas, vägd mot ärendet hen har (taPoang eller letandet)
   tandaTorst: 5, tandaBas: 0.9, // ungefär var tionde rövare är så blodtörstig att det går före att gå mot förrådet eller ta ur det
   tandaMin: [2, 4], // att få väggen att ta eld tar så många minuter (minst, högst)
   tandaR: 4, tandaEld: 12, // huset hen står vid har en vägg inom så här många rutor, och elden att tända med finns inom så här många
@@ -905,13 +906,13 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; ansikte?: 'arg' |
   hota: { namn: 'Hotar', ansikte: 'arg', poang: c => c.ivagen && !c.fiende ? ROVARE.hotaPoang * stat(c.r, 'mod', c.s.now) / 10 + c.brus('hota') * ROVARE.valBrus : -1, gor: c => motet(c, false) },
   taBorda: { namn: 'Tar det hen bär', ansikte: 'arg', poang: c => c.ivagen && !c.fiende && !!c.ivagen.task && isCarrying(c.ivagen.task) ? ROVARE.taBordaPoang * (1 - c.last / ROVARE.bar) + c.brus('taBorda') * ROVARE.valBrus : -1, gor: c => motet(c, true) },
   // tar ur förrådet när ingen står emot i närheten
-  ta: { namn: 'Tar ur förrådet', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => c.f.anfaller && !c.dorr && !hamnas(c.f) && !c.fiende && !gr(c.r).nojd && (avst(c.r, c.mal) <= ROVARE.nara + 0.5 || vidTaPlats(c)) && !c.f.klar ? 1.2 : -1, gor: c => taSteg(c) },
+  ta: { namn: 'Tar ur förrådet', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => c.f.anfaller && !c.dorr && !hamnas(c.f) && !c.fiende && !gr(c.r).nojd && (avst(c.r, c.mal) <= ROVARE.nara + 0.5 || vidTaPlats(c)) && !c.f.klar ? ROVARE.taPoang : -1, gor: c => taSteg(c) },
   // hugger sönder den stängda dörren på vägen till målet, stående intill den (steg 16.3.377)
-  hugg: { namn: 'Hugger sönder dörren', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => c.f.anfaller && !!c.dorr && !c.fiende && !gr(c.r).nojd && (avst(c.r, c.mal) <= ROVARE.nara + 0.5 || vidTaPlats(c)) && !c.f.klar ? 1.2 : -1, gor: c => huggSteg(c) },
+  hugg: { namn: 'Hugger sönder dörren', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => c.f.anfaller && !!c.dorr && !c.fiende && !gr(c.r).nojd && (avst(c.r, c.mal) <= ROVARE.nara + 0.5 || vidTaPlats(c)) && !c.f.klar ? ROVARE.taPoang : -1, gor: c => huggSteg(c) },
   // tänder huset hen står vid (steg 16.3.378): egen blodtörst och räd-skälet mot olusten. Den som blir anfallen börjar om från början
-  tanda: { namn: 'Tänder ett hus', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => { const v = tandaVilja(c); return v > 0 && c.f.anfaller && !c.fiende && !gr(c.r).flytt && (c.tand = tandaPlats(c)) ? v : -1; }, gor: c => tandaSteg(c) },
+  tanda: { namn: 'Tänder ett hus', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => { const v = tandaVilja(c); return v > 0 && c.f.anfaller && !c.fiende && !gr(c.r).flytt && (c.tand = tandaPlats(c)) ? v + Math.max(0, letaPoang(c) - ROVARE.taPoang) : -1; }, gor: c => tandaSteg(c) },
   // letar efter den hämnden gäller: de som är över, mer ju fler de är och mest den som inte har någon motståndare (steg 16.3.376)
-  leta: { namn: 'Letar hus för hus', ansikte: 'arg', poang: c => c.over === undefined || c.sokt ? -1 : ROVARE.letaPoang + ROVARE.letaPer * c.over + (c.fiende ? 0 : ROVARE.letaFri), gor: c => letaSteg(c) },
+  leta: { namn: 'Letar hus för hus', ansikte: 'arg', poang: c => letaPoang(c), gor: c => letaSteg(c) },
   // bär hem bytet
   // bär hem bytet: när hen tagit det hen orkar eller inget mer finns (nojd), när flocken är klar, eller när någon står emot och hen redan bär något
   baraHem: { namn: 'Bär hem bytet', ansikte: 'radd', poang: c => gr(c.r).nojd || c.f.klar || (c.last > 0 && !!c.fiende) ? 2 : -1, gor: c => hemat(c) },
@@ -1054,6 +1055,10 @@ function taSteg(c: RCtx) {
 function huggSteg(c: RCtx) { if (paTaPlats(c) && intillDorren(c.r, c.dorr!)) huggDorr(c.s, c.f, c.folk, c.dorr!, c.dt); }
 // ---------- att tända ett hus (steg 16.3.378, "Dörrar mot anfallare" i fliken Människan) ----------
 interface TandPlats { b: Bit; x: number; y: number }
+// att leta hus för hus: den som är över letar, mer ju fler de är och mest den som inte har någon motståndare nära (steg 16.3.376)
+const letaPoang = (c: RCtx) => c.over === undefined || c.sokt ? -1 : ROVARE.letaPoang + ROVARE.letaPer * c.over + (c.fiende ? 0 : ROVARE.letaFri);
+// viljan att tända ett hus. Den vägs mot det hen är där för: talen gäller mot att ta ur förrådet (taPoang), och för den som letar, som väger tyngre,
+// läggs skillnaden till i poängen. Samma blodtörst räcker då lika långt vad ärendet än är, och räd-skälet avgör resten
 const tandaVilja = (c: RCtx) => ROVARE.tandaTorst * blodtorst(c.s, c.r) + skalTanda(c.f.skal) - ROVARE.tandaBas;
 // eld att tända med: gängets tända fackla eller något annat som brinner i närheten (ljuspunkter i ljus.ts), men inte facklan en bybo bär
 const eldAttTandaMed = (c: RCtx) => ljuspunkter(c.s).some(l => (l.bar === undefined || c.f.folk.includes(l.bar)) && avst(l, c.r) <= ROVARE.tandaEld);
