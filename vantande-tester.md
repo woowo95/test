@@ -112,3 +112,7 @@ Kvar från 16.1:
 Krav som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-yxprov):
 - vardmod (16.3.371): rövarna kommer från byar utan yxor och är inte blodtörstiga. I spelet har byarnas gäng yxor sedan 16.3.269, och då dör den fallne oftast innan någon hinner fram.
 - hamndstrid (16.3.376): de hämndlystna kommer från en by utan yxor, och provet kör 40 byar i stället för 20. Med yxor kommer 2 av 80 snabba undan, utan yxor 11 av 80.
+
+## Fasens Balans: striderna blev kortare utan känd orsak
+
+- I mätningen med 60 strider gick kämparna ungefär 20 600 steg vid 650c60fd och 7 800 vid 8bc4d397, där grenarna r163-panel och r163-varld slogs ihop, och andelen vändningar steg från 8,1 till 9,1 %. Orsaken är inte utredd. Jämför de två committerna och avgör om de kortare striderna är rätt.

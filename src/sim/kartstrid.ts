@@ -27,7 +27,7 @@ import { balans } from './balans';
 import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { KLOCKA, SLAGHINDER, nasTid } from './klocka';
 import { GANG } from './gang';
-import { blocked, freeNear } from './byggnad';
+import { blocked, freeNear, isWall } from './byggnad';
 import { ALDER, REL, ageOf, alive, byId, count, gjort, isParent, living, log, relKey, stat, paKartan } from './folk';
 import { tanke } from './tankar';
 import { HALSA, KROPPSDELAR, blodning, forlora, kanGa, kanVarda, skada, tryckPa, utanVard, vardBehov, vardas } from './halsa';
@@ -48,7 +48,7 @@ import { clamp, rnd } from './slump';
 import { halsaOf } from './djur';
 import { groundOf, tileOf } from './mark';
 import { FOREST } from './vag';
-import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iStrid, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, kampeUtanfor, kastLandar, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
+import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iStrid, iVarlden, nas, nyStrid, personKampe, skilj, slagen, harSlagits, kampeUtanfor, kastLandar, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
 import { ledareOf, pabudBrott, pabudPoang } from './styre';
 import { FARLIGA, LARMHOT, ROLLACT, larmRollNu, nyttILarmet, taRoll, vardModKrok } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
@@ -302,6 +302,13 @@ export function forsvarSpel(s: State, p: Person, annars?: Spel): { spel?: Spel }
 export function djurSpel(s: State, p: Person): { spel?: Spel } { return forsvarSpel(s, p); }
 
 // ---------- världen striden frågar ----------
+// en ruta man inte går på i striden: en vägg eller vattnet, men isen bär som när man går (isKost i is.ts, satt i steg.ts så att filerna inte
+// importerar varandra i cirkel; steg 12.1.209 och 16.3.477)
+export const isKrok: { bar?: (s: State) => boolean } = {};
+const stangdRuta = (s: State, x: number, y: number) => blocked(s, x, y) && (isWall(s, x, y) || !isKrok.bar?.(s));
+// når två varandra, eller står väggar och vatten i vägen åt alla håll? En strid börjar bara mellan dem som når varandra: samma prövning som
+// kämparna gör när de väljer mål (nas i strid.ts, steg 16.3.477)
+export const narVarandra = (s: State, a: { x: number; y: number }, b: { x: number; y: number }) => iVarlden({ vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || stangdRuta(s, x, y) }, () => nas({ karta: true, w: W, h: H } as Strid, a, b));
 function varldAv(s: State, g: KartStrid): StridVarld {
   const lek = lekAv(g.st.avsikt), sport = sportAv(g.st.avsikt);
   // väggarna och vattnet per ruta, en gång per slag: vägen runt hindren frågar samma rutor många gånger (steg 10.2.101). Inget
@@ -323,7 +330,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
     },
     landar: (a, v, x, y, d) => { const p = personAv(s, a); return p && kastLandar(s, p, v, x, y, d); },
     ropar: k => ropaPaVanner(s, g, k),
-    vagg: (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return true; const i = Math.floor(y) * W + Math.floor(x); let v = minne.get(i); if (v === undefined) minne.set(i, v = blocked(s, x, y)); return v; },
+    vagg: (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return true; const i = Math.floor(y) * W + Math.floor(x); let v = minne.get(i); if (v === undefined) minne.set(i, v = stangdRuta(s, x, y)); return v; },
     // såret sitter på personen när slaget träffar
     skada: (k, w, av) => {
       const p = personAv(s, k);
