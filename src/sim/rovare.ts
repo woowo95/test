@@ -476,7 +476,7 @@ function varnaSteg(s: State, folk: Person[]) {
 const iByn = (s: State, f: Rovarflock) => Math.min(...rovarna(s, f).map(r => utanforByn(s, r.x, r.y))) < ROVARE.anfallUt;
 
 // den som väntar med vapen (mot rövarna eller vargarna)
-const forsvarar = (q: Person) => q.task?.act === ROLLACT.kampe;
+export const forsvarar = (q: Person) => q.task?.act === ROLLACT.kampe;
 // uppgiften gäller rövarna (hotet på uppgiften), och den som har rollen roll mot dem (steg 16.3.128)
 const motRovarna = (t?: Task) => t?.hot === 'rovare';
 const iRollen = (q: Person, roll: LarmRoll) => q.task?.act === ROLLACT[roll] && motRovarna(q.task);
@@ -963,7 +963,7 @@ function hemat(c: RCtx) {
     for (const k of [kantMot(s, f.klan), ...kanterna(r.x, r.y)]) { if (!k) continue; kvar = ga(c, k); if (kvar >= 0) { g.ut = k; g.utT = undefined; break; } }
     if (kvar < 0) return;
   }
-  if (f.rad) iFarten(s, r, c.dt); // saker i farten (steg 8.8.3)
+  iFarten(s, f, r, c.dt); // saker i farten (steg 8.8.3 och 16.3.379)
   if (kvar >= 0.5) return;
   f.folk = f.folk.filter(id => id !== r.id);
   if (f.fard !== undefined) { f.hemN = (f.hemN ?? 0) + 1; for (const [k, n] of Object.entries(g.bar ?? {})) (f.hemBar ??= {})[k] = (f.hemBar[k] ?? 0) + n; } // det hen bär kommer till byn som skickade flocken
@@ -1104,11 +1104,13 @@ function nastaHog(s: State, r: Person, alla = false): { x: number; y: number; p:
     const p = vinst(grundvarde(k) * Math.min(n, Math.floor(kvar / Math.max(0.1, viktOf(k)))), d, tid(at)); if (p > (bast?.p ?? 0)) bast = { x, y, p };
   };
   for (const a of s.stackar ?? []) if (a.n >= 1 && !SAKER[a.k]?.redskap && vill(a.k) && iRackhall(a.x + 0.5, a.y + 0.5, () => amountOf(s, a.k)) >= 1) prova(a.x, a.y, a.k, Math.floor(a.n)); // det som går att ta där
-  for (const t of tingOf(s)) if (t.x !== undefined && t.y !== undefined && t.bar === undefined && t.hos === undefined && t.lass === undefined && vill(t.k)) prova(t.x, t.y, t.k, 1);
+  for (const t of tingOf(s)) if (framme(t) && vill(t.k)) prova(t.x, t.y, t.k, 1);
   return bast;
 }
+// ett ledigt redskap som ligger framme: ingen bär det, har det hos sig eller fraktar det
+export const framme = (t: Ting): t is Ting & { x: number; y: number } => t.x !== undefined && t.y !== undefined && t.bar === undefined && t.hos === undefined && t.lass === undefined;
 // ligger något kvar på rutan?
-const hogKvar = (s: State, h: { x: number; y: number }) => (s.stackar ?? []).some(a => a.n >= 1 && tileOf(a.x + 0.5, a.y + 0.5) === tileOf(h.x, h.y)) || tingOf(s).some(t => t.x !== undefined && t.y !== undefined && t.bar === undefined && t.hos === undefined && t.lass === undefined && tileOf(t.x + 0.5, t.y + 0.5) === tileOf(h.x, h.y));
+const hogKvar = (s: State, h: { x: number; y: number }) => (s.stackar ?? []).some(a => a.n >= 1 && tileOf(a.x + 0.5, a.y + 0.5) === tileOf(h.x, h.y)) || tingOf(s).some(t => framme(t) && tileOf(t.x + 0.5, t.y + 0.5) === tileOf(h.x, h.y));
 // rövaren tar en sak: det dyraste per vikt som hen orkar bära, redskapen inräknade (steg 8.7.16). Svarar om något togs
 // en stulen karta (steg 11.7.5): rövaren lär sig platserna på den
 export function stulenKarta(s: State, r: Person, t: Ting) { for (const x of t.skrift?.platser ?? []) larOrt(s, r, x.nr, x.v, SKRIFT.kartaC, { t: x.t }); }
@@ -1118,9 +1120,10 @@ export const ROVAT: Record<string, (s: State, f: Rovarflock, t: Ting, r: Person)
 // ett ting som en rövare har som gästting och som byn får tillbaka när rövaren faller eller ger upp, en rad per slag (steg 16.1.80)
 export const ATERTAGET: Record<string, (s: State, t: Ting, r: Person) => void> = {};
 const aterTar = (s: State, r: Person) => { for (const t of gastTingOf(s, r)) ATERTAGET[t.k]?.(s, t, r); };
-// rövaren r i flocken f tar tinget t ur byn (det byte hen bär hem), som i taEn
+// rövaren r i flocken f tar tinget t ur byn (det byte hen bär hem): ur förrådet (taEn), i farten (iFarten) eller banret i en strid
 export function rovarTarTing(s: State, f: Rovarflock, r: Person, t: Ting) {
   s.ting = tingOf(s).filter(q => q !== t);
+  kartaBorta(s, t); stulenKarta(s, r, t);
   (f.tagit ??= {})[t.k] = (f.tagit[t.k] ?? 0) + 1;
   count(s, 'rovat'); if (!ROVAT[t.k]?.(s, f, t, r)) (gr(r).bar ??= {})[t.k] = (gr(r).bar![t.k] ?? 0) + 1;
 }
@@ -1135,11 +1138,11 @@ function taEn(s: State, f: Rovarflock, r: Person, iRack = false) {
   const k = SAK_LIST.filter(q => vikt + viktOf(q) <= bar && (grav ? iGrav(q) : iLast(q) || (SAKER[q]!.redskap ? !!fritt(q) : amountOf(s, q) >= 1))).sort((a, b) => grundvarde(b) / Math.max(0.1, viktOf(b)) - grundvarde(a) / Math.max(0.1, viktOf(a)))[0];
   if (!k) return false;
   const iByn = !grav && !iLast(k); // inte ur graven eller lasten
+  if (iByn && SAKER[k]!.redskap) { rovarTarTing(s, f, r, fritt(k)!); return true; }
   if (grav) { const a = grav.saker!.find(x => x.k === k && x.n >= 1)!; a.n -= 1; grav.saker = grav.saker!.filter(x => x.n >= 1); if (!grav.saker.length) grav.saker = undefined; (f.gravTagit ??= {})[k] = (f.gravTagit[k] ?? 0) + 1; count(s, 'rovarGrav'); }
   else if (iLast(k)) { const w = vidH!.varor.find(x => x.k === k && x.n >= 1)!; w.n -= 1; vidH!.varor = vidH!.varor.filter(x => x.n >= 1); count(s, 'rovatHandlare'); }
-  let eget = false; // rövaren behåller tinget som sitt eget (ROVAT, steg 16.1.80)
-  if (iByn) { if (SAKER[k]!.redskap) { const t = fritt(k)!; s.ting = s.ting!.filter(q => q !== t); kartaBorta(s, t); stulenKarta(s, r, t); eget = !!ROVAT[k]?.(s, f, t, r); } else addTo(s, k, -1); }
-  if (!eget) (gr(r).bar ??= {})[k] = (gr(r).bar![k] ?? 0) + 1;
+  if (iByn) addTo(s, k, -1);
+  (gr(r).bar ??= {})[k] = (gr(r).bar![k] ?? 0) + 1;
   if (!grav) (f.tagit ??= {})[k] = (f.tagit[k] ?? 0) + 1;
   count(s, 'rovat');
   return true;

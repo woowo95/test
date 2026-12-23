@@ -9,20 +9,22 @@ import { MIN, Person, SEC, State, W } from './typer';
 import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
-import { ALDER, ageOf, alive, byId, count, isKin, living, log } from './folk';
+import { alive, byId, count, isKin, living, log } from './folk';
 import { kronika } from './historik';
 import { notis } from './notiser';
 import { Klan, klanById } from './klaner';
 import { rikedom } from './varde';
-import { Rovarflock, rovarnaKommer, rovarFlockar } from './rovare';
+import { ROVARE, Rovarflock, forsvarar, framme, rovarnaKommer, rovarFlockar, rovarTarTing } from './rovare';
 import { gastAv, loggNamn } from './gast';
 import { vanhelgaPlats } from './kultlatt';
 import { andlighet, troNamn, troende } from './religion';
 import { rivStation, stationerOf } from './stationer';
 import { LARM, larma } from './rykten';
 import { horsel } from './halsa';
-import { amountOf, addTo, ownsAmount } from './lager';
-import { SAKER, SAK_LIST } from './saker';
+import { amountOf, addTo, iRackhall, ownsAmount } from './lager';
+import { SAKER, SAK_LIST, viktOf } from './saker';
+import { vaken } from './handlingar';
+import { kartStridAv } from './kartstrid';
 import { tingOf } from './agande';
 import { heligtTingNamn } from './kyrka';
 import { grundvarde } from './varde';
@@ -34,6 +36,7 @@ export const RADER = balans('rader', {
   per: 150, // scenariernas räd: en anfallare för varje så här mycket i rikedom
   viktPlundra: 1, viktHamnd: 0.2, viktHeligt: 0.1, // skälet lottas med vikter
   ifarten: 0.7, // chansen per sekund att den som flyr griper en sak hen passerar (steg 10.2.15: per tid, inte per steg)
+  ifartenNara: 1, ifartenFri: 2, // ... när den ligger högst så här många rutor bort, och ingen som står emot är så här nära den (steg 16.3.379)
   anhorig: 0.7, // chansen att en till tre av anfallarna i en hämndräd är anhöriga till den döde
   hamndSaker: 2, // bytet i hämnd och heligt krig, saker per anfallare
   hittaNara: 3, // hämnden: så nära (rutor) måste en anfallare komma för att hitta den de söker när hen gömt sig ute (steg 8.8.5 och 16.3.376)
@@ -172,11 +175,21 @@ export function svarTrohet(s: State, f: Rovarflock, p: Person) {
 }
 // övertygelsen (steg 8.8.8): i ett heligt krig håller andligheten och trons styrka emot, så att den mest övertygade hellre faller än svär
 export const overtygelse = (s: State, f: Rovarflock, p: Person) => f.skal !== 'heligt' ? 0 : RADER.overtygelse * andlighet(s, p) / 100 * (p.troStyrka ?? 0) / 100;
-// saker i farten (steg 8.8.3): den som flyr griper en sak hen passerar om ingen försvarare är nära
-export function iFarten(s: State, r: Person, dtSec: number) {
-  if (r.gast!.bar || !chance(s, RADER.ifarten, dtSec, 'rovare')) return;
-  const a = (s.stackar ?? []).find(q => Math.hypot(q.x - r.x, q.y - r.y) <= 1 && q.n >= 1 && !dorrMellan(s, r, { x: q.x + 0.5, y: q.y + 0.5 }) && !living(s).some(p => ageOf(p, s.now) >= ALDER.vuxen && Math.hypot(p.x - q.x, p.y - q.y) <= 2));
-  if (a) { addTo(s, a.k, -1); r.gast!.bar = { [a.k]: 1 }; count(s, 'ifarten'); }
+// saker i farten (steg 8.8.3 och 16.3.379): den som flyr med tomma händer griper en sak hen passerar, den mest värda av det som ligger framme, om ingen
+// som står emot är nära saken: någon vaken som är kämpe eller med i en strid. Den som sover, gömmer sig eller ligger skadad hindrar inget
+const hindrar = (s: State, q: Person) => alive(q) && vaken(q) && (forsvarar(q) || !!kartStridAv(s, q)?.st.kampar.some(k => k.pid === q.id && k.lage === 'strid'));
+export function iFarten(s: State, f: Rovarflock, r: Person, dtSec: number) {
+  const g = r.gast!;
+  if (g.grep || g.bar || !chance(s, RADER.ifarten, dtSec, 'rovare')) return;
+  const nas = (a: { k: string; x: number; y: number }) => { const x = a.x + 0.5, y = a.y + 0.5; return Math.hypot(x - r.x, y - r.y) <= RADER.ifartenNara && grundvarde(a.k) > 0 && viktOf(a.k) <= ROVARE.bar && !dorrMellan(s, r, { x, y }); };
+  const hogar = (s.stackar ?? []).filter(a => a.n >= 1 && !SAKER[a.k]?.redskap && nas(a) && iRackhall(r.x, r.y, () => amountOf(s, a.k), b => b === a) >= 1), ting = tingOf(s).filter(framme).filter(nas);
+  if (!hogar.length && !ting.length) return;
+  const emot = living(s).filter(q => !q.gast && hindrar(s, q)), fri = (a: { x: number; y: number }) => !emot.some(q => Math.hypot(q.x - a.x - 0.5, q.y - a.y - 0.5) <= RADER.ifartenFri);
+  const bast = <A extends { k: string; x: number; y: number }>(l: A[]) => l.filter(fri).sort((a, b) => grundvarde(b.k) - grundvarde(a.k))[0], a = bast(hogar), t = bast(ting);
+  if (!a && !t) return;
+  if (t && (!a || grundvarde(t.k) > grundvarde(a.k))) rovarTarTing(s, f, r, t);
+  else { iRackhall(r.x, r.y, () => addTo(s, a!.k, -1), b => b === a); g.bar = { [a!.k]: 1 }; (f.tagit ??= {})[a!.k] = (f.tagit[a!.k] ?? 0) + 1; }
+  g.grep = 1; count(s, 'ifarten');
 }
 // ---------- dörrarna mot anfallare (system 8.9) ----------
 // En stängd dörr (stanger i DORRAR) är ett hinder för den som anfaller (steg 16.3.377): det som ligger bakom den nås först när dörren är
