@@ -168,3 +168,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.507 Läderrustningen och läderhjälmen
 
 - `npm run strid` (steget ber om den, ungefär en timme): läderrustningen tar 50 procent av vasst och 33 av trubbigt i stället för 70 och 46, så striderna där någon bär den blir farligare. `koll` och `likhet` tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.508 Det hungriga barnet går ur bärselen
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
