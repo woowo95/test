@@ -18222,7 +18222,7 @@ SCENARIER.flodforrad = {
 };
 
 SCENARIER.vandplats = {
-  text: 'Steg 16.3.551: det som burits till ett arbete ligger kvar där tills arbetet tar det (Hämtningen i fliken Bygga, odla och äta). Platsen har ett lager två rutor bort och arbetet behöver mer än en börda: hen hämtar i flera vändor, inget tas två gånger och arbetet börjar. Den som bär in saker rör inte det arbetet behöver medan det pågår, också när det ligger i lagret eller ringen, men bär andra slag och det som blev över efteråt. En hög på minst fem bördor djur blir helt slaktad. Samma sak med en bänk som byggs och en släde som görs',
+  text: 'Steg 16.3.551: det som burits till ett arbete ligger kvar där tills arbetet tar det (Hämtningen i fliken Bygga, odla och äta). Platsen har ett lager två rutor bort och arbetet behöver mer än en börda: hen hämtar i flera vändor, inget tas två gånger och arbetet börjar. Den som bär in saker rör inte det arbetet behöver medan det pågår, också när det ligger i lagret eller ringen, men bär andra slag och det som blev över efteråt. En hög på minst fem bördor djur blir helt slaktad. Samma sak med en kokgrop som byggs och en släde som görs',
   kor: () => {
     const ut: Koll[] = [];
     type Plats = { x: number; y: number };
@@ -18240,16 +18240,20 @@ SCENARIER.vandplats = {
       for (let i = 0; i < 61 * 61; i++) {
         b.x = x0; b.y = y0; const at = spiral[i]!; b.x += at.x; b.y += at.y; SIM.touch(s);
         const vid = SIM.vidStation(b), X = Math.floor(vid.x), Y = Math.floor(vid.y);
-        const kring = [-3, -2, -1, 0, 1, 2].flatMap(dy => [-2, -1, 0, 1].map(dx => ({ x: X + dx, y: Y + dy }))).filter(q => !SIM.stationAt(s, q.x, q.y) && !SIM.sittAt(s, q.x, q.y));
-        const rutor = Array.from({ length: w * h }, (_, n) => ({ x: X + 2 + n % w, y: Y - 1 + Math.floor(n / w) }));
+        const kring = [-3, -2, -1, 0, 1, 2].flatMap(dy => [-1, 0, 1, 2].map(dx => ({ x: X + dx, y: Y + dy }))).filter(q => !SIM.stationAt(s, q.x, q.y) && !SIM.sittAt(s, q.x, q.y));
+        const rutor = Array.from({ length: w * h }, (_, n) => ({ x: X - 2 - n % w, y: Y - 1 + Math.floor(n / w) }));
         if (!kring.every(fri) || !rutor.every(fri)) continue;
-        s.lagren = [{ ...SIM.zonesOf(s)[0]!, x: X + 2, y: Y - 1, w, h }]; SIM.touch(s); SIM.changed(s);
+        s.lagren = [{ ...SIM.zonesOf(s)[0]!, x: X - 1 - w, y: Y - 1, w, h }]; SIM.touch(s); SIM.changed(s);
         const langt = (q: Plats) => Math.hypot(q.x + 0.5 - vid.x, q.y + 0.5 - vid.y);
-        return { vid, rutor: rutor.filter(q => !SIM.iRackvidd(vid, q)).sort((q, r) => langt(q) - langt(r)) };
+        const ute = rutor.filter(q => !SIM.iRackvidd(vid, q)).sort((q, r) => langt(q) - langt(r)), isar = (q: Plats, r: Plats) => Math.hypot(q.x - r.x, q.y - r.y) >= 2;
+        const nara = [ute[0]!, ute.find(q => isar(q, ute[0]!))!];
+        return { vid, rutor: [...nara, ...ute.filter(q => nara.every(r => isar(q, r)))] }; // de två närmaste högarna har inget annat så nära som det som burits till platsen
       }
       throw new Error('ingen plats för lagret');
     };
-    const lagg = (s: SIM.State, k: string, n: number, rutor: Plats[]) => { while (n > 0) { const q = rutor.shift()!, v = Math.min(n, SIM.rymdPa(s, q.x, q.y, k)); s.stackar!.push({ k, n: v, c: 1, x: q.x, y: q.y }); n -= v; } SIM.changed(s); };
+    // högarnas storlek (den sista gäller resten): en hög nära platsen tar slut mitt i en börda, så att det som redan burits till platsen är
+    // det närmaste från stacken
+    const lagg = (s: SIM.State, k: string, n: number, rutor: Plats[], hogar: number[]) => { let i = 0; while (n > 0) { const q = rutor.shift()!, v = Math.min(n, hogar[Math.min(i++, hogar.length - 1)]!, SIM.rymdPa(s, q.x, q.y, k)); s.stackar!.push({ k, n: v, c: 1, x: q.x, y: q.y }); n -= v; } SIM.changed(s); };
     const fyll = (q: SIM.Person, arbetar: boolean) => Object.assign(q, { rest: arbetar ? 1 : 0.5, toa: 1, hunger: 1, torst: 1, warm: 1, social: 1 }); // de som vilar är lite trötta, så att de vilar vidare
     // p gör arbetet tills det är slut, och bar bär in det haulJob säger hela tiden. Bärlistan räknas om varje steg (touch), så att det som
     // just lagts vid platsen genast kan väljas
@@ -18284,9 +18288,9 @@ SCENARIER.vandplats = {
 
     const slakt = (n: number, avbryts?: number) => {
       const { s, p, bar } = grund(), b = medBank(s); s.ting = []; SIM.newTing(s, 'kniv', 1, p.id).hos = p.id;
-      const { vid, rutor } = lagerVid(s, b), k = SIM.DJUR.kanin.sak, mat = SIM.DJUR.kanin.mat; lagg(s, k, n * mat, rutor);
+      const { vid, rutor } = lagerVid(s, b), k = SIM.DJUR.kanin.sak, mat = SIM.DJUR.kanin.mat; lagg(s, k, n * mat, rutor, [7]);
       // ett annat slag vid bänken, utanför lagret, som ska in
-      const ring = [-1, 0, 1, -2, 2].flatMap(dy => [-1, 0, 1].map(dx => ({ x: Math.floor(vid.x) + dx, y: Math.floor(vid.y) + dy }))).find(q => SIM.iRackvidd(vid, q) && SIM.isStored(s, q.x, q.y) && SIM.zoneAt(s, q.x, q.y) < 0 && SIM.usable(s, q.x, q.y) && !SIM.sittAt(s, q.x, q.y))!;
+      const ring = [-1, 0, 1, -2, 2].flatMap(dy => [0, -1, 1].map(dx => ({ x: Math.floor(vid.x) + dx, y: Math.floor(vid.y) + dy }))).find(q => SIM.iRackvidd(vid, q) && SIM.isStored(s, q.x, q.y) && SIM.zoneAt(s, q.x, q.y) < 0 && SIM.usable(s, q.x, q.y) && !SIM.sittAt(s, q.x, q.y))!;
       s.stackar!.push({ k: 'bar', n: 5, c: 1, x: ring.x, y: ring.y }); SIM.changed(s);
       const antal: number[] = []; let langst = 0, sen = 0, annatIn = false; const borda = Math.floor(SIM.iBorda(k, SIM.capacity(s, p), 0)), kott0 = SIM.amountOf(s, 'kott'), slaktat0 = s.stat?.[SIM.DJUR.kanin.stat] ?? 0;
       const tk = uppgift(s, 'slakta', vid, 5), alla = () => (s.stackar ?? []).filter(a => a.k === k).reduce((m, a) => m + a.n, 0) + living(s).reduce((m, q) => m + (q.task?.items?.[k] ?? 0), 0);
@@ -18305,16 +18309,17 @@ SCENARIER.vandplats = {
       barIn(v.s, v.bar, 6);
       ut.push([`det som blev över när arbetet avbröts (${v.kvar} kvar, ${fore} vid bänken utanför lagerplatsen) bärs in efteråt (${ute()} kvar där), och hen rörde det inte under arbetet (${v.r.rort} bortburna)`, v.r.borjade && fore > 0 && ute() === 0 && v.r.rort === 0]);
     }
-    { // ett bygge: en slaktbänk som ska byggas, av mer virke än en börda
-      const { s, p, bar } = grund(), t = medBank(s), d = SIM.stationDef('slaktbank')!; t.kvar = d.min * SIM.MIN; t.utanMat = 1; SIM.touch(s);
+    { // ett bygge: en kokgrop som ska byggas, av mer sten än en börda för den som är svag
+      const { s, p, bar } = grund(), t = medBank(s, 'kokgrop'), d = SIM.stationDef('kokgrop')!; p.pot.styrka = 1; p.tek = { ...p.tek, kokgrop: 1 }; t.kvar = d.min * SIM.MIN; t.utanMat = 1; SIM.touch(s);
       const av = d.av as Record<string, number>, { vid, rutor } = lagerVid(s, t), fanns = Object.fromEntries(Object.entries(av).map(([k, n]) => [k, n * 2]));
-      for (const [k, n] of Object.entries(fanns)) lagg(s, k, n, rutor);
-      const r = arbeta(s, p, bar, uppgift(s, 'station', vid, 6, 'slaktbank'), Object.keys(av));
-      ut.push([`bänken byggs av ${JSON.stringify(av)} i ${r.vandor} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 2 && r.borjade && SIM.isKlar(t) && enGang(r, av) && r.rort === 0 && Object.entries(fanns).every(([k, n]) => SIM.amountOf(s, k) === n - av[k]!)]);
+      for (const [k, n] of Object.entries(fanns)) lagg(s, k, n, rutor, [6, 10]);
+      const r = arbeta(s, p, bar, uppgift(s, 'station', vid, 6, 'kokgrop'), Object.keys(av));
+      ut.push([`gropen byggs av ${JSON.stringify(av)} i ${r.vandor} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 2 && r.borjade && SIM.isKlar(t) && enGang(r, av) && r.rort === 0 && Object.entries(fanns).every(([k, n]) => SIM.amountOf(s, k) === n - av[k]!)]);
     }
     { // ett hantverk: en släde av mer virke än en börda
-      const { s, p, bar } = grund(), b = medBank(s), av = SIM.SAKER.slade!.skaffa!.av!, { vid, rutor } = lagerVid(s, b), fanns = Object.fromEntries(Object.entries(av).map(([k, n]) => [k, n * 2]));
-      for (const [k, n] of Object.entries(fanns)) lagg(s, k, n, rutor);
+      const { s, p, bar } = grund(); p.pot.styrka = 25; // starkare än någon är: hen orkar två virken åt gången, så att en hög kan ta slut mitt i en börda
+      const b = medBank(s), av = SIM.SAKER.slade!.skaffa!.av!, { vid, rutor } = lagerVid(s, b), fanns = Object.fromEntries(Object.entries(av).map(([k, n]) => [k, n * 2]));
+      for (const [k, n] of Object.entries(fanns)) lagg(s, k, n, rutor, [2, 1]);
       const r = arbeta(s, p, bar, uppgift(s, 'slade' as SIM.Act, vid, 6, 'slade'), Object.keys(av));
       ut.push([`släden görs av ${JSON.stringify(av)} i ${r.vandor} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 2 && r.borjade && SIM.toolsOf(s, 'slade').length === 1 && enGang(r, av) && r.rort === 0]);
     }
