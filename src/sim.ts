@@ -156,6 +156,7 @@ export * from './sim/projekt';
 export * from './sim/gargora';
 export * from './sim/arbetsvantan';
 export * from './sim/stationsvarde';
+export * from './sim/teknikvarde';
 export * from './sim/agande';
 export * from './sim/utrustning';
 export * from './sim/egendom';

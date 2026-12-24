@@ -1,6 +1,7 @@
 // Vad byn kan göra och skaffa just nu (steg 16.3.456 och 16.3.458): sätten att göra varje projekt, läst ur registret det hör till
 // (receptet, tekniken, redskapet, behållarna och stationen), och om någon vuxen kan och allt finns eller går att skaffa med ett
-// arbete eller ett projekt som någon kan. Det som väntar på en station (stationsvarde.ts) och på ett redskap (arbetsvantan.ts) frågar här
+// arbete eller ett projekt som någon kan. Det som väntar på en station (stationsvarde.ts), på ett redskap (arbetsvantan.ts) och på en
+// teknik (teknikvarde.ts) frågar här
 import { nTools } from './agande';
 import { BRANNINGAR } from './brann';
 import { DORRAR } from './byggnad';
@@ -50,21 +51,23 @@ export const minne = <T>(f: (k: string) => T) => { const m = new Map<string, T>(
 // vad byn kan göra och skaffa just nu. Svaren gäller medan byn är som den är: en gång per räkning
 export type GarAttGora = ReturnType<typeof garAttGora>;
 // Frågorna kan ställas som om något vore annorlunda (om): utan stationen, med redskapen finns, eller utan att kravet på något av
-// redskapen saknas går att uppfylla (steg 16.3.458). id = ett eget namn för det som antas, så att svaren sparas var för sig
-export interface Om { id: string; station?: string; finns?: readonly string[]; saknas?: readonly string[] }
+// redskapen saknas går att uppfylla (steg 16.3.458), eller som om någon vuxen kunde tekniken tek (steg 16.3.552). id = ett eget namn för
+// det som antas, så att svaren sparas var för sig
+export interface Om { id: string; station?: string; finns?: readonly string[]; saknas?: readonly string[]; tek?: string }
 export const utanStation = (k: string): Om => ({ id: k, station: k });
 // redskapen i en rad som kräver något av sakerna ms. Kravet är samma när redskapen är samma
 export const redskapI = (ms: readonly string[]) => ms.filter(m => SAKER[m]?.redskap);
 const sammaKrav = (ms: readonly string[], ks: readonly string[]) => { const r = redskapI(ms); return r.length === ks.length && r.every(k => ks.includes(k)); };
 export function garAttGora(s: State) {
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), fara = { kyla: false, gras: 0 };
-  const kanTeknik = minne(t => vuxna.some(p => knows(p, t)));
+  const kanNagon = minne(t => vuxna.some(p => knows(p, t))), kanTeknik = (t: string, om?: Om) => om?.tek === t || kanNagon(t);
   const har = minne(m => ar_vatska(m) ? vatskaAv(s, m) : SAKER[m]?.redskap ? nTools(s, m) : amountOf(s, m));
   // act går att göra: ingen station krävs, byn har en färdig, eller någon kan bygga den (och frågan gäller inte att den fattas). När
   // frågan gäller ett redskap räknas också det stationen byggs med (kolmilan med spaden)
   const klar = minne(a => stationerOf(s).some(t => isKlar(t) && !!stationDef(t.k)?.gor.includes(a as Act)));
-  const kanByggas = minne(k => vuxna.some(p => kanTek(p, stationDef(k)!)));
-  const platsFor = (a: string | undefined, om?: Om, vag: readonly string[] = []) => { const k = a === undefined ? undefined : BARA.get(a), v = om && !om.station && k && (STATIONER[k] as StationDef).verktyg; return !k || klar(a!) || k !== om?.station && kanByggas(k) && (!v || alla([[[v], 1]], om, vag)); };
+  const byggs = minne(k => vuxna.some(p => kanTek(p, stationDef(k)!)));
+  const kanByggas = (k: string, om?: Om) => { const t = om?.tek; if (byggs(k) || !t) return byggs(k); const d = stationDef(k)! as StationDef; return (d.tek.includes(t) || !!d.kravTek?.includes(t)) && vuxna.some(p => kanTek({ ...p, tek: { ...p.tek, [t]: 1 } }, d)); };
+  const platsFor = (a: string | undefined, om?: Om, vag: readonly string[] = []) => { const k = a === undefined ? undefined : BARA.get(a), v = om && !om.station && k && (STATIONER[k] as StationDef).verktyg; return !k || klar(a!) || k !== om?.station && kanByggas(k, om) && (!v || alla([[[v], 1]], om, vag)); };
   // sätten att göra projektet k, ur registret det hör till; annars ur projektets eget recept. Tomt när det inte har något
   const satten = minne((k): Satt[] => {
     const T = TILLVERKA[k];
@@ -105,7 +108,7 @@ export function garAttGora(s: State) {
     const slag = [...new Set(rader.flat())];
     return alla(rader.map(ks => [ks, 1] as const), om, vag) && (rader.length < 2 || slag.reduce((n, k) => n + har(k), 0) >= rader.length || slag.some(k => kan(k, Infinity, om, vag)));
   };
-  const gar = (q: Satt, om?: Om, vag: readonly string[] = []) => q.tek.every(ts => ts.some(kanTeknik)) && alla(q.av, om, vag) && karlGar(q.karl ?? [], om, vag);
+  const gar = (q: Satt, om?: Om, vag: readonly string[] = []) => q.tek.every(ts => ts.some(t => kanTeknik(t, om))) && alla(q.av, om, vag) && karlGar(q.karl ?? [], om, vag);
   const projektGar = (k: string, om?: Om, vag: readonly string[] = []) => { const a = actAv(k); return platsFor(a, om, vag) && alla(redskapTill(a), om, vag) && satten(k).some(q => gar(q, om, vag)); };
   // ett projekt utan recept (malmen, virket, röjningen): uppgiften säger handlingen och platsen när det finns något att göra, och
   // handlingen kan kräva ett redskap
@@ -121,7 +124,7 @@ export function garAttGora(s: State) {
     // det ett djur ger: när det slaktas (djuret jagas eller finns i byn), eller medan det lever
     for (const d of DJURARTER) if ((d.slakt[m] || Object.values(d.vinter ?? {}).includes(m)) && platsFor(d.act, om, vag) && alla(redskapTill(d.act), om, vag) && (kan(d.sak, 1, om, vag) || Object.entries(TAMDJUR as Record<string, TamArt>).some(([a, t]) => t.slaktas === d.sak && tama(a)))) return true;
     if (tamdjurOf(s).some(t => (tamArt(t.art) as unknown as Record<string, unknown>)[m])) return true; // fältet på artens rad heter som saken (ullen, mjölken)
-    if (!r || r.tek && !kanTeknik(r.tek)) return false;
+    if (!r || r.tek && !kanTeknik(r.tek, om)) return false;
     if (r.act) return alla(redskapTill(r.act), om, vag) && (!r.av || gar(sakSatt(m), om, vag)); // samlas, jagas, fiskas eller huggs
     // en gröda: den växer på ett fält, eller byn har eller får utsädet
     const G = Object.entries(GRODOR).filter(([, q]) => q.sak === m || q.fro === m);
@@ -130,7 +133,7 @@ export function garAttGora(s: State) {
     if (PROJEKT[m] && !PROJEKT[m].recept) return uppgiftGar(m, om, vag);
     return r.av ? gar(sakSatt(m), om, vag) : r.tid !== undefined;
   }
-  return { klar, kanByggas, satten, kan, projektGar, uppgiftGar };
+  return { klar, kanByggas, satten, kan, projektGar, uppgiftGar, kanTeknik };
 }
 // det projektet är värt för den som väntar på något: vikten utan det den ärver (det som väntar på det räknas självt) gånger bristen
 export const vantarVarde = (s: State) => minne(k => { const d = PROJEKT[k], b = d.station ? stationBrist(s, d.arbete!.k as StationSlag, true) : d.brist(s); return b > 0 ? viktNu(s, d, undefined, true) * b : 0; });

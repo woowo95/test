@@ -556,15 +556,17 @@ export function forsokKlar(s: State, p: Person, tk: Task) {
   count(s, 'forsok'); count(s, 'forsok_' + t.id);
 }
 
-// Förbättra är aldrig tom (steg 6.1.18): det arbete där p kan komma på en öppen teknik (kraven kan hen, materialet finns), den
-// hen kommit längst mot. Bara arbete som ok godtar (det vanliga arbetet i val.ts); inte tekniker med ett eget tillfälle (nar)
+// Förbättra är aldrig tom (steg 6.1.18): det arbete där p kan komma på en öppen teknik (kraven kan hen, materialet finns), den som är
+// värd mest för byn (varde, steg 16.3.552), och av lika värda den hen kommit längst mot. Bara arbete som ok godtar (det vanliga arbetet i val.ts); inte tekniker med ett eget tillfälle (nar)
 // eller som bara kommer av försök
-export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean): { act: Act; t: Tek } | undefined {
-  let bast: { act: Act; t: Tek } | undefined;
+export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean, varde: (t: Tek) => number = () => 0): { act: Act; t: Tek; v: number } | undefined {
+  let bast: { act: Act; t: Tek; v: number } | undefined;
   for (const t of TEKNIK) {
     if (!tidSatt(t) || !canThink(p, t) || !hasMaterial(s, t) || !oppen(s, t)) continue;
     const act = tidOmr(t).find(ok);
-    if (act && (!bast || (p.tek?.[t.id] ?? 0) > (p.tek?.[bast.t.id] ?? 0))) bast = { act, t };
+    if (!act) continue;
+    const v = varde(t);
+    if (!bast || v > bast.v || v === bast.v && (p.tek?.[t.id] ?? 0) > (p.tek?.[bast.t.id] ?? 0)) bast = { act, t, v };
   }
   return bast;
 }

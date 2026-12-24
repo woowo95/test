@@ -715,7 +715,8 @@ export function projektAkut(s: State, brist: Record<string, number>) {
   }
   return m;
 }
-const vardeMed = (s: State, d: ProjektDef, brist: number) => viktNu(s, d) * brist / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d));
+// till = arbetstimmar som behövs innan projektet går att göra (att komma på tekniken, teknikvarde.ts, steg 16.3.552): de hör till det det kostar
+export const vardeMed = (s: State, d: ProjektDef, brist: number, till = 0) => viktNu(s, d) * brist / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d) + till * ARBETE);
 export const projektVarde = (s: State, k: string) => vardeMed(s, PROJEKT[k], PROJEKT[k].brist(s));
 // ---------- det byns andra projekt förlorar när p tar byns material till ett eget projekt (steg 16.3.452) ----------
 // För varje material projektet k tar: från byn är det p och familjen inte själva har, över är byns del utom det de andra projekten som

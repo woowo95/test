@@ -215,7 +215,7 @@ export const VAL = balans('val', {
   forbFritid: 0.04, // ... och fritiden, som vinner när förråden är nära eller över taket (det mjuka taket, steg 10.2.4)
   forbProjekt: 1, // projektet: gånger dess värde ur bastaProjekt, så att ett projekt värt 0,5 väger som underhållet (steg 16.3.448)
   forbHus: 0.45, // att bygga ut och bygga om det Byggplanen föreslagit (steg 16.3.448)
-  forbForsok: 0.1, forbTek: 0.5, forbHandel: 0.4, forbUnderhall: 0.45, forbLara: 0.35, forbFylla: 0.2, forbTatu: 0.3, forbFarg: 0.3, forbTjara: 0.3, forbStada: 1, forbBrygga: 0.4, forbDjur: 0.4, forbFalt: 0.45, forbKol: 0.45, forbOrt: 0.3, forbPynt: 0.3, forbSopor: 0.3, forbBaka: 0.45, forbHo: 0.3, // det som förut prövades före de vägda raderna (steg 16.3.88): gånger det de ger (kolet, örten, pyntet, smutsen, brödet, höet; forbKol väger också lerkrukan som bärs till elden, steg 16.3.294) // forbBrygga, forbDjur (hamlingen; ullen är ett moget arbete, steg 15.1.146) och forbFalt (staketet, fågelskrämman): steg 13.8.7; forbFarg: färgbadet (steg 13.3.2), forbTjara: tjäran (steg 13.5.1)
+  forbForsok: 0.1, forbTek: 1, forbHandel: 0.4, forbUnderhall: 0.45, forbLara: 0.35, forbFylla: 0.2, forbTatu: 0.3, forbFarg: 0.3, forbTjara: 0.3, forbStada: 1, forbBrygga: 0.4, forbDjur: 0.4, forbFalt: 0.45, forbKol: 0.45, forbOrt: 0.3, forbPynt: 0.3, forbSopor: 0.3, forbBaka: 0.45, forbHo: 0.3, // det som förut prövades före de vägda raderna (steg 16.3.88): gånger det de ger (kolet, örten, pyntet, smutsen, brödet, höet; forbKol väger också lerkrukan som bärs till elden, steg 16.3.294) // forbBrygga, forbDjur (hamlingen; ullen är ett moget arbete, steg 15.1.146) och forbFalt (staketet, fågelskrämman): steg 13.8.7; forbFarg: färgbadet (steg 13.3.2), forbTjara: tjäran (steg 13.5.1)
   // handarbetet på fritiden (craft, steg 10.2.3): viltet och fisken som ruttnar, torka, grilla, gå i lära, pröva sig fram (gånger
   // nyfikenheten och sedvanan) och pyssla med ett eget projekt
   hantSlakt: 1, hantRensa: 0.9, hantTorka: 0.6, hantGrilla: 0.5, hantLara: 0.4, hantForsok: 0.5, hantProjekt: 0.3,
@@ -657,7 +657,8 @@ export function arbetsTimme(s: State) {
   let bygg = 0;
   for (const id of rutor.keys()) { const h = husById(s, id); if (h) bygg = Math.max(bygg, clamp(fnOf(h).akut?.(s).v ?? 0, 0, 1)); }
   const vantar = r3(FORRAD.behovTomt * Math.max(VAL.akutProjekt * Math.max(projektAkut(s, brist), letaMest(s)?.brist ?? 0, froBrist(s), kolB), bygg));
-  s.arbBehov = { arb, mal, brist, bv: s.byggV ?? 0, vantar };
+  // och vad de tekniker byn kan komma på i arbetet är värda (steg 16.3.552)
+  s.arbBehov = { arb, mal, brist, bv: s.byggV ?? 0, vantar, tek: teknikVarden(s, brist) };
 }
 // raderna som har arbetare (steg 6.1.13). Maten är flera arbeten (samla, jaga, fiska, fältet) som delar på samma arbetare
 type ArbRad = 'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron';
@@ -778,15 +779,15 @@ export const FORBATTRA: readonly ForbRad[] = [
     const fv = forsokVal(c.s, c.p); if (!fv) return undefined;
     return { sc: VAL.forbForsok * ch / TEKTAL.forsokChans * brus(c), gor: () => { set(c.v, 'forsok', `Byn har det den behöver. Prövar sig fram till ${TEK[fv.id].namn.toLowerCase()}.`); c.v.tool = fv.id; c.v.dur = fv.min * MIN; if (fv.spot) c.v.spot = fv.spot; } };
   } },
-  // arbetet där en teknik kan komma
+  // arbetet där en teknik kan komma: värt det tekniken ger byn, på samma skala som projekten (teknikVarden, steg 16.3.552), och minst som att pröva sig fram
   { id: 'tekArbete', kand: c => {
     const { s, p } = c; // också när förråden är fulla: byn arbetar vidare mot nästa teknik (steg 10.2.4)
-    const ta = tekArbete(s, p, a => WORK.includes(a) && (ACTS[a].vid !== 'vatten' || vaderTillater(s, 'lugnt')));
+    const ta = tekArbete(s, p, a => WORK.includes(a) && (ACTS[a].vid !== 'vatten' || vaderTillater(s, 'lugnt')), t => Math.max(VAL.forbForsok, arbBehov(s).tek?.[t.id] ?? 0));
     if (!ta) return undefined;
     // gånger hur mycket byn vill ha mer av materialet arbetet ger (steg 16.1.101, 16.3.483): ingen bär hem grenar långt över taket för
     // teknikens skull, men samlandet, jakten och fisket har hela värdet av det man kan lära sig, också när maten räcker länge
     const g = ACTS[ta.act].ger, kvar = varansKvar(s, p, ta.act, g ? pavagAv(s, p, g) : 0);
-    return { sc: VAL.forbTek * kvar * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
+    return { sc: VAL.forbTek * ta.v * kvar * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
   } },
   // varor att byta med handlaren (steg 10.5.13)
   { id: 'handelVara', kand: c => { const h = handlarVaraVal(c.s, c.p); if (!h) return undefined; return { sc: VAL.forbHandel * c.s.handelsMal!.kvar * brus(c), gor: () => h(c.v) }; } }, // vägd efter den del av silvret som är kvar att fylla
@@ -815,7 +816,7 @@ export const FORBATTRA: readonly ForbRad[] = [
   // bryggningen, ullen, hamlingen, staketet och fågelskrämman (steg 13.8.7) vägs med poäng mot de andra raderna på Förbättra
   { id: 'brygga', inne: true, natt: true, kand: c => { if (c.a < ALDER.vuxen) return undefined; const { s, p, v } = c; const b = bryggVal(s, p); if (!b) return undefined; return { act: b.act, sc: VAL.forbBrygga * bryggBrist(s, b, p) * brus(c), gor: () => { if (b.at !== undefined) v.at = b.at; projektVal(v, { act: b.act, text: b.act === 'tappa' ? (b.v === 'sprit' ? 'Häller upp spriten ur brännpannan i en lerkruka.' : 'Silar satsen och häller upp den i lerkrukor.') : b.act === 'branna' ? 'Häller vin eller öl i brännpannan och eldar under den.' : b.act === 'malta' ? 'Blöter korn och hänger upp det på torkställningen till malt.' : BRYGD[b.v].gor, min: b.act === 'tappa' ? BRYGG.tappMin : b.act === 'branna' ? BRYGG.brannMin : b.act === 'malta' ? BRYGG.maltMin : BRYGG.prepMin, spot: vidStation(b.kar), ref: b.kar.id }, b.act === 'tappa' ? 'Satsen i bryggkaret har jäst klart' : b.at !== undefined ? 'Kunderna vill ha mer att dricka' : 'Byn vill ha mer att dricka'); } }; } }, // steg 9.6.12–9.6.13
   { id: 'hamla', kand: c => { const { s, p, v } = c; const i = hamlaVal(s, p); if (i === undefined) return undefined; const ny = !hamlatPa(s, i); return { sc: VAL.forbDjur * brus(c), gor: () => { projektVal(v, { act: 'hamla', text: ny ? 'Kapar grenarna på en björk, så att den skjuter nya skott med löv åt djuren.' : 'Skär skotten med lövet på den hamlade björken till lövkärvar.', min: VINTER.hamlaMin / kunnaFart(s, p, 'hamla'), spot: { x: i % W + 0.5, y: Math.floor(i / W) + 1.2 }, ref: i }, ny ? 'Höet räcker inte åt djuren' : 'Den hamlade björken har nya skott'); } }; } }, // lövtäkten (steg 9.8.16)
-  { id: 'staket', kand: c => { if (c.a < ALDER.vuxen) return undefined; const { s, p, v } = c; const st = staketVal(s, p); if (!st || !enTillDar(s, 'staket', p, t => t.ref === st.i, st.i)) return undefined; /* två kan hjälpas åt (steg 10.11.8) */ return { sc: VAL.forbFalt * brus(c), gor: () => { projektVal(v, { act: 'staket', text: 'Sätter staket runt fältet, så att hararna inte kommer åt grödan.', min: STAKET.min / kunnaFart(s, p, 'staket'), spot: { x: st.i % W + 0.5, y: Math.floor(st.i / W) + 0.5 }, ref: st.i }, 'Fältet saknar staket'); } }; } }, // steg 9.7.10
+  { id: 'staket', kand: c => { if (c.a < ALDER.vuxen) return undefined; const { s, p, v } = c; const st = staketVal(s, p); if (!st || !enTillDar(s, 'staket', p, t => t.ref === st.i, st.i)) return undefined; /* två kan hjälpas åt (steg 10.11.8) */ return { sc: VAL.forbProjekt * staketVarde(s, st.f) * brus(c), gor: () => { projektVal(v, { act: 'staket', text: 'Sätter staket runt fältet, så att hararna inte kommer åt grödan.', min: STAKET.min / kunnaFart(s, p, 'staket'), spot: { x: st.i % W + 0.5, y: Math.floor(st.i / W) + 0.5 }, ref: st.i }, 'Fältet saknar staket'); } }; } }, // steg 9.7.10
   { id: 'skramma', kand: c => { if (c.a < ALDER.vuxen) return undefined; const { s, p, v } = c; const f = skrammaVal(s, p); if (!f || !enTill(s, 'skramma', p)) return undefined; return { sc: VAL.forbFalt * brus(c), gor: () => { projektVal(v, { act: 'skramma', text: 'Sätter upp en fågelskrämma av grenar och hö på fältet.', min: RECEPT.fagelskramma.min / kunnaFart(s, p, 'skramma'), spot: { x: f.x + 0.5, y: f.y + 0.5 }, ref: f.id }, 'Fåglarna tar fröna på fältet'); } }; } }, // steg 9.7.11
   { id: 'lara', kand: c => { const lv = laraVal(c.s, c.p); if (!lv) return undefined; return { sc: VAL.forbLara * brus(c), gor: () => { set(c.v, 'lara', `Byn har det den behöver. Går i lära hos ${lv.m.name}.`); c.v.spot = lv.spot; c.v.dur = lv.min * MIN; } }; } },
   // det som förut prövades före de vägda raderna (steg 16.3.88, Förbättra är aldrig tom): var och en väger det den ger
@@ -2319,6 +2320,7 @@ import { INGREDIENSER, forstaDel } from './ratter';
 import { BRYGD, BRYGG, bryggBrist, bryggVal } from './brygg';
 import { REST, tomLatrinMin, komposten, latrinAttTomma, resterFor, resterOver, sophog } from './rester';
 import { STAKET, skrammaVal, staketVal } from './odling';
+import { staketVarde, teknikVarden } from './teknikvarde';
 import { TAM, mataVal, svaltKvar, tamArt, tamEg } from './tamdjur';
 import { HAGE, vallaVal } from './hage';
 import { VINTER, hamlaVal, hamlatPa, slaVal, slatterKvar } from './slatter';

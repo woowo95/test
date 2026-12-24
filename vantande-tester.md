@@ -243,3 +243,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.517 Djurfiltret visar alla vilda djur
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
+
+## Steg 16.3.552 Arbetet där en teknik kan komma är värt det tekniken ger (ändrar byarna)
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Mät också i åtta byar i 35 dygn (35 år i spelet, fem veckor i verkligheten) före och efter: projektens och lärandets del av de vuxnas vakna tid, stationerna, teknikerna och när byn kom på dem, och invånarna. Blir teknikerna tydligt långsammare ställs det i fasens Balans. Spelet ska inte vara oförändrat, så `npm run samma` ger skillnader.
