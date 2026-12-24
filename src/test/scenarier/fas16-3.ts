@@ -15607,6 +15607,31 @@ SCENARIER.skymningsbete = {
       }
     }
     koll.push([`rådjuret som jagas på dagen springer till platsen där det sedan vilar (${jagade} jakter, som mest ${f1(langstFel)} rutor ifrån), bort från jägaren (${jagade - mot} av ${jagade})`, jagade >= 10 && langstFel < 0.5 && !mot]);
+    // djuret trängt i kartans hörn: gruppen står redan så långt ut den kommer, med jägaren inåt land. Flyktens plats är ett riktigt tal,
+    // striden tar slut, och där det är land längs kanten springer djuret ut ur hörnet i stället för att stå kvar
+    const { H } = SIM, horn = { jakter: 0, galna: 0, torra: 0, kvar: 0, slut: 0, fore: 0, efter: 0, kort: Infinity, arter: new Set<string>() };
+    for (const seed of [1, 2, 3, 4, 5, 6]) for (const [hx, hy] of [[1, 1], [W - 1, 1], [1, H - 1], [W - 1, H - 1]] as const) for (const art of ['kanin', 'radjur', 'vildsvin'] as const) {
+      const s = SIM.createState(seed, START); s.now = SIM.dygnStart(s.now) + 12 * HOUR;
+      const p = vuxna(s)[0]!, f = art === 'kanin' ? undefined : FLOCKARTER[art]!, grupper = () => f ? SIM.flockGrupper(s, f) : SIM.grupperOf(s), gr = grupper().find(q => q.n > 0); if (!gr) continue;
+      const djur = () => (f ? SIM.flockOf(s, f, s.now, []) : SIM.djurOf(s, s.now, [])).filter(d => d.grupp === gr.id);
+      const tk = jaktFran(s, p, 'flintspjut', djur()[0]!, { djurFlykt: [{ g: gr.id, t: s.now - MIN, dx: hx - gr.x, dy: hy - gr.y }] });
+      const mal = djur().sort((a, b) => avst(a, { x: hx, y: hy }) - avst(b, { x: hx, y: hy }))[0]!; if (avst(mal, { x: hx, y: hy }) > 8) continue; // vatten i hörnet: djuret står på närmaste land
+      Object.assign(tk, { tx: mal.x, ty: mal.y });
+      const at = smygPlats(s, mal, 6, Math.atan2(H / 2 - hy, W / 2 - hx)); if (!at) continue;
+      Object.assign(p, at);
+      let b: SIM.Kampe | undefined, a: SIM.Kampe | undefined; const r = smygTill(s, p, tk, undefined, undefined, g => { [a, b] = g.st.kampar; });
+      if (!r || r.anfall || r.ut === 'fangad' || !b?.fly) continue;
+      horn.jakter++; horn.arter.add(art);
+      if (![b.fly, ...(b.flyAndra ?? []), ...r.fly].every(q => Number.isFinite(q.x) && Number.isFinite(q.y))) horn.galna++;
+      if (b.lage === 'borta') horn.slut++;
+      const nu = djur().find(d => d.id === r.id), vt = SIM.vattenNu(s);
+      if (nu && !vt.some((v, i) => v === SIM.T.Vatten && avst({ x: i % W, y: Math.floor(i / W) }, { x: hx, y: hy }) < 12)) {
+        const gick = avst(nu, r); horn.torra++; horn.kort = Math.min(horn.kort, gick); if (gick < 1) horn.kvar++; horn.fore += avst(r, a!); horn.efter += avst(nu, a!);
+      }
+      jaktKlart(s, p, tk); p.task = undefined;
+    }
+    koll.push([`djuret som jagas i kartans hörn springer till en riktig plats (${horn.galna} av ${horn.jakter} jakter med en plats som inte är ett tal, ${horn.arter.size} arter) och jakten tar slut (${horn.slut} av ${horn.jakter})`, horn.jakter >= 10 && horn.arter.size >= 2 && !horn.galna && horn.slut === horn.jakter]);
+    koll.push([`utan vatten i hörnet springer det ut längs kanten (${horn.kvar} av ${horn.torra} stod kvar, minst ${f1(horn.kort)} rutor därifrån), bort från jägaren (från ${f1(horn.fore / horn.torra)} till ${f1(horn.efter / horn.torra)} rutor i snitt)`, horn.torra >= 10 && !horn.kvar && horn.efter > horn.fore * 1.2]);
     // gropen grävs där djuren håller till under dygnet, inte bara där de betar en stund
     let gropar = 0, minst = Infinity;
     for (let seed = 1; seed <= 12; seed++) {

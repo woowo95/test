@@ -345,9 +345,9 @@ function angrepp(s: State, p: Person, tk: Task, sm: Smyg, m: Djur, sett: boolean
 }
 // jägarens kast så länge hen är kvar i sin jakt, annars inget
 const kastAv = (s: State, g: KartStrid): { p: Person; tk: Task; kast: Jaktkast } | undefined => { const p = byId(s, Number(g.efter!.p)), tk = p?.task, kast = tk?.kast; return p && tk && kast?.strid === g.id ? { p, tk, kast } : undefined; };
-// så långt djuret kan springa rakt åt hållet (dx, dy): till dess något är i vägen
+// så långt djuret kan springa rakt åt hållet (dx, dy): till dess något är i vägen. En sträcka på noll är platsen där det står
 function springerTill(s: State, fran: P, dx: number, dy: number): P {
-  const n = Math.ceil(Math.hypot(dx, dy) / 0.25), vid = (i: number) => ({ x: fran.x + dx * i / n, y: fran.y + dy * i / n });
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25)), vid = (i: number) => ({ x: fran.x + dx * i / n, y: fran.y + dy * i / n });
   let i = 0;
   while (i < n) { const q = vid(i + 1); if (!inMap(Math.floor(q.x), Math.floor(q.y)) || blocked(s, q.x, q.y)) break; i++; }
   return i ? vid(i) : vid(n);
