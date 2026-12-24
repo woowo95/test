@@ -5,7 +5,8 @@ import { BERATT, delade, fyll, kronikaBer, larFalt, loggBer, personFalt } from '
 import { kronika } from './historik';
 import { ALDER, BEDRIFT, ageOf, alive, byId, count, forstaGang, living, log, minnasFor, stat, paKartan } from './folk';
 import { rnd } from './slump';
-import { amountOf, harTillHands, iHelaForradet, use } from './lager';
+import { amountOf, iHelaForradet } from './lager';
+import { getable, getableHar, takeMaterial } from './behov';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
@@ -481,7 +482,7 @@ const stationForsok = (s: State, t: Tek) => stationerOf(s).find(q => t.forsok!.v
 // det i receptet som går åt i ett försök: sakerna, inte verktygen, räknat som det som behövs för att komma igång (igang)
 const forbrukas = (t: Tek) => [...new Set(Object.keys(recept(t.id)?.av ?? {}).flatMap(k => igang(k, t.id)))].filter(k => !isTool(k));
 const kanForsoka = (s: State, p: Person, t: Tek) => !!t.forsok && !tillfalle(t) && ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && hasMaterial(s, t) && oppen(s, t)
-  && p.skill[t.forsok.skill] >= TEKTAL.forsokSkill && (r => !r.length || r.some(k => amountOf(s, k) >= 1))(forbrukas(t)) && (!t.forsok.vid.length || !!stationForsok(s, t));
+  && p.skill[t.forsok.skill] >= TEKTAL.forsokSkill && (r => !r.length || r.some(k => getable(s, p, k) >= 1))(forbrukas(t)) && (!t.forsok.vid.length || !!stationForsok(s, t));
 // försöken som väntar på materialet (steg 15.1.216): tekniker som någon i byn kunde pröva (canThink, oppen och färdigheten) men där
 // materialet saknas (hasMaterial). Det som går åt räknas som projektens brist (projektSaknarRakna i projekt.ts), med försökets
 // värde: den nyfiknaste som kunde pröva, som i valet (forsokChans), högst 1
@@ -509,7 +510,7 @@ export function forsokVal(s: State, p: Person): { id: string; spot?: { x: number
   return { id: bast.id, spot: st && vidStation(st), min: TEKTAL.forsokMin };
 }
 // det som hämtas till försöket (HAMTAS, hamtning.ts): en av det som går åt, det byn har mest av
-export const forsokHamtas = (s: State, tk: Task) => { const t = tk.tool ? TEK[tk.tool] : undefined, k = t?.forsok ? forbrukas(t).filter(q => amountOf(s, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0] : undefined; return k ? { [k]: 1 } : undefined; };
+export const forsokHamtas = (s: State, p: Person, tk: Task) => { const t = tk.tool ? TEK[tk.tool] : undefined, k = t?.forsok ? forbrukas(t).filter(q => getable(s, p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0] : undefined; return k ? { [k]: 1 } : undefined; };
 export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
   if (!t?.forsok) return;
@@ -521,8 +522,8 @@ export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
 export function forsokKlar(s: State, p: Person, tk: Task) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
   if (!t?.forsok) return;
-  const kan = forbrukas(t).filter(k => harTillHands(s, p, k) >= 1); // det hen bär dit och det som ligger inom räckhåll (steg 11.1.74)
-  if (kan.length) use(s, p, kan[Math.floor(rnd(s, 'kunskap', p) * kan.length)], 1); // materialet går åt, och inget blir kvar (latrinen tar inget: en grop som grävs igen)
+  const kan = forbrukas(t).filter(k => getableHar(s, p, k) >= 1); // det hen bär dit och det hen kan få inom räckhåll (steg 11.1.74, 16.3.497)
+  if (kan.length) takeMaterial(s, p, kan[Math.floor(rnd(s, 'kunskap', p) * kan.length)], 1); // materialet går åt, och inget blir kvar (latrinen tar inget: en grop som grävs igen)
   count(s, 'forsok'); count(s, 'forsok_' + t.id);
 }
 

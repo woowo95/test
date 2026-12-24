@@ -80,7 +80,8 @@ import { GRANNAR4, HOUR, T } from './typer';
 import { ACTS, utbyteKrok } from './handlingar';
 import { UTRUSTNING, handerMed, harBalte, paSig, paSigVikt } from './utrustning';
 import { PLAGG, kladAv } from './klader';
-import { amountOf, laggPaRutan } from './lager';
+import { laggPaRutan } from './lager';
+import { getable } from './behov';
 import { BYN } from './egendom';
 import { capacity, enPerRuta, handKraft, handOrkar, ingetIElden } from './lager';
 import { snoPaMarken, vaderNu } from './vader';
@@ -1969,7 +1970,7 @@ export const burna = (p: Person, k: string) => (p.ammo?.[k]?.n ?? 0) + Math.floo
 const ammoSlag = (am: string) => am === 'pilar' ? Object.keys(PILSLAG) : [am];
 const bastaSlag = (har: (k: string) => number, am: string) => ammoSlag(am).filter(k => har(k) >= 1).sort((a, b) => (PILSLAG[b]?.() ?? 0) - (PILSLAG[a]?.() ?? 0))[0];
 export const bastaBurna = (p: Person, am: string) => bastaSlag(k => burna(p, k), am);
-export const bastaIForradet = (s: State, am: string) => bastaSlag(k => amountOf(s, k), am);
+export const bastaIForradet = (s: State, p: Person, am: string) => bastaSlag(k => getable(s, p, k), am); // det p kan få (steg 16.3.497)
 // skotten som handlingens redskap skjuter (redskap i ACTS): pilarna och slungans stenar på jakten. De är med för att användas
 const SKOTT = new Map<Act, Set<string>>();
 export function handlingensSkott(act: Act): Set<string> {
@@ -1984,7 +1985,7 @@ export const vapnetsAmmo = (v: string) => (VAP as Record<string, { kast?: { ammo
 // bågen utan pilar och slungan utan stenar skjuter inte (steg 8.7.6): har p med sig det vapnet skjuter med? En gäst har sina egna
 export const ammoHar = (p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am); };
 // ... eller finns det att hämta i förrådet (valet av redskap på jakten, steg 15.1.133)
-export const ammoFinns = (s: State, p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am) || !!bastaIForradet(s, am); };
+export const ammoFinns = (s: State, p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am) || !!bastaIForradet(s, p, am); };
 // n av slaget k tas ur det p har med sig, ur handen först och sedan ur bördan; svarar med ägarna (bördans utan ägare är byns)
 export function taBurna(p: Person, k: string, n: number): Record<number, number> {
   const ut: Record<number, number> = {};

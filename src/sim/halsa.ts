@@ -37,7 +37,7 @@ import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { STATION_LIST, stationDef, stationVid } from './stationer'; // bara inne i funktioner
 import { satOlycka } from './stationfalt';
 import { ALDER, KROPP, ageOf, alive, byId, count, forstaGang, franMitt, gjort, isParent, livet, living, log, ova, raddAkt, paKartan, upptagen } from './folk';
-import { amountOf, avbryt, fetchSpot } from './lager';
+import { avbryt, fetchSpot } from './lager';
 import { fearPlace } from './minne';
 import { SJUK, SJUKDOMAR, foljd, isSick, ligger, naringMot } from './sjukdom';
 // febern av en sjukdom: medvetandet utan klockan (sjukdomen vet när tecknen kommit, st)
@@ -895,8 +895,8 @@ export function vardHamtas(s: State, g: Person, t: Task) {
     if (!v.krav(s, q, w, g)) continue;
     if (!v.nagot) { for (const [m, n] of Object.entries(v.material ?? {})) av[m] = (av[m] ?? 0) + n; continue; }
     if (v.balte && (g.forbandMed ?? 0) > 0) continue;
-    for (const m of v.nagot) if (amountOf(s, m) >= (av[m] ?? 0) + 1) av[m] = (av[m] ?? 0) + 1; // mossan under remsan (steg 12.1.6)
-    if (kn(g, 'renahander') >= 0.5 && !av.tval && amountOf(s, 'tval') >= 1) av.tval = 1; // tvålen till händerna (steg 12.4.12)
+    for (const m of v.nagot) if (getable(s, g, m) >= (av[m] ?? 0) + 1) av[m] = (av[m] ?? 0) + 1; // mossan under remsan (steg 12.1.6)
+    if (kn(g, 'renahander') >= 0.5 && !av.tval && getable(s, g, 'tval') >= 1) av.tval = 1; // tvålen till händerna (steg 12.4.12)
   }
   // materialet till det som gäller hela människan: tvålen till tvätten mot smittan (steg 13.10.18)
   for (const v of Object.values(VARD)) if (v.hel && v.material && v.krav(s, q, undefined as unknown as Skada, g)) for (const [m, n] of Object.entries(v.material)) av[m] = (av[m] ?? 0) + n;
