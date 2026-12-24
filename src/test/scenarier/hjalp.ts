@@ -545,3 +545,11 @@ export function valjIProvet(s: State, p: Person) {
   p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: 'Väljer i provet', dark: !isLight(s.now) };
   SIM.chooseTask(s, p);
 }
+
+// p tömmer fällan m och bär hem fångsten, i så många turer som behövs (steg 16.3.516)
+export function vittjaHem(s: SIM.State, p: SIM.Person, m: SIM.Mjarde) {
+  for (let i = 0; i < SIM.MJARDE.max && m.n > 0; i++) {
+    const t: SIM.Task = { act: 'vittja', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', ref: m.id };
+    SIM.vittja(s, p, m, t); SIM.storeLoad(s, t, undefined, undefined, p.id);
+  }
+}

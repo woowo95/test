@@ -42,9 +42,10 @@ import { HOUR, Person, State, Task } from './typer';
 import { KLAD_SLAG, SAKER, gruppOf, stackOf, viktOf } from './saker';
 import { heldBy, iKroken, Ting, allaTing, redskapSlitet, tingOf } from './agande';
 import { kvEffekt, kvHaller } from './kvalitet';
-import { ACTS } from './handlingar';
+import { ACTS, vaken } from './handlingar';
+import { kanGa } from './halsa'; // bara inne i funktioner: halsa.ts läser den här filen
 import { BYN, lends } from './egendom';
-import { ALDER, ageOf, count, living } from './folk';
+import { ALDER, ageOf, byId, count, living, paKartan, upptagen } from './folk';
 import { spadbarnAv } from './barsele';
 import { heltDjur } from './redskap';
 import { snoPaMarken, temperature } from './vader';
@@ -317,16 +318,17 @@ export function doljISno(s: State, p: Person) {
 }
 // i vilken ordning p tar ett plagg: sitt eget, byns, ett lånat. Inom det: bäst skick, och sedan det första bland tingen
 const rang = (p: Person, t: Ting) => t.agare === p.id ? 0 : t.agare === BYN ? 1 : 2;
-// varje timme: den som saknar ett plagg på en plats tar på sig ett som är fritt (ingen har det på sig, i handen eller i
-// bördan), och som hen får ta
-const arMantel = (k: string) => kladAv(k)?.plagg === 'mantel';
+// plagget tillhör byn och följer ett ämbete (fältet ambete i PLAGG, steg 16.3.512)
+const arAmbete = (k: string) => !!SAKER[k]?.klad?.ambete;
 // vem plagget passar (fältet for i PLAGG, steg 16.3.155): en rad per sort, och utan fältet passar plagget alla. Prästens
-// dräkt och masken prästen, tecknet den som tror, barnkläderna barnen och de vuxnas rock och byxor de som vuxit ur dem (steg 13.2.4)
+// dräkt och masken prästen, tecknet den som tror, barnkläderna barnen och de vuxnas rock och byxor de som vuxit ur dem (steg 13.2.4),
+// manteln den som leder byn (steg 16.3.512)
 export const PASSAR: Record<PlaggFor, (s: State, p: Person) => boolean> = {
   prast: (s, p) => arPrast(s, p),
   tro: (_s, p) => p.tro !== undefined,
   barn: (s, p) => ageOf(p, s.now) < ALDER.barnklad,
   vuxen: (s, p) => ageOf(p, s.now) >= ALDER.barnklad,
+  ledare: (s, p) => s.styre?.ledare === p.id,
 };
 export const kladFor = (s: State, p: Person, k: string) => { const f = SAKER[k]?.klad?.for; return !f || PASSAR[f](s, p); };
 // platserna på kroppen som plagget täcker (barnkläderna både kroppen och benen, steg 13.2.4)
@@ -353,26 +355,31 @@ function vuxitUr(s: State, p: Person, k: string) {
   syskon.sort((a, b) => ageOf(a, s.now) - ageOf(b, s.now));
   return syskon[0]?.id ?? BYN;
 }
+// varje timme: den som saknar ett plagg på en plats tar på sig ett som är fritt (ingen har det på sig, i handen eller i
+// bördan), och som hen får ta
 export function stepKlader(s: State) {
   if (!tingOf(s).some(t => SAKER[t.k]?.klad)) return;
   const temp = temperature(s), kyla = farorNu(s).kyla;
-  const ledare = s.styre?.ledare;
+  const ambeten = tingOf(s).filter(t => arAmbete(t.k)); // ämbetenas plagg, i tingens ordning
   // plaggen per slag, i tingens ordning, en gång per timme (om de är fria frågas när de väljs: det någon tar av sig blir fritt)
   const avSlag = new Map<string, Ting[]>();
   for (const t of tingOf(s)) if (SAKER[t.k]?.klad) { let l = avSlag.get(t.k); if (!l) avSlag.set(t.k, l = []); l.push(t); }
   for (const p of living(s)) {
-    // ledarens mantel (steg 8.3.14): den tillhör byn och följer ämbetet. Ledaren byter till den; den som inte längre leder tappar den
-    for (const t of paSig(s, p)) if (arMantel(t.k) && p.id !== ledare) t.bar = undefined;
-    // ... utom när hen har en rustning på sig där manteln sitter (arRustning i klader.ts, steg 16.3.147): den tas inte av för manteln
-    if (p.id === ledare && !paSig(s, p).some(t => arMantel(t.k))) {
-      const m = tingOf(s).find(t => arMantel(t.k) && t.bar === undefined && t.hos === undefined && t.lass === undefined && !t.halv && t.helig === undefined);
-      const rustad = !!m && paSig(s, p).some(t => arRustning(t.k) && kladPlatser(t.k).some(q => kladPlatser(m.k).includes(q)));
-      if (m && !rustad) { for (const t of paSig(s, p)) if (SAKER[t.k]!.klad!.plats === 'yttre') t.bar = undefined; m.bar = p.id; m.x = m.y = m.vid = undefined; }
+    // ämbetets plagg (fältet ambete, steg 16.3.512; ledarens mantel, steg 8.3.14): det tillhör byn och följer ämbetet. Den som har
+    // ämbetet (den plagget passar) byter till det; den som inte längre har det tappar det
+    for (const m of ambeten) if (m.bar === p.id && !kladFor(s, p, m.k)) m.bar = undefined;
+    // ... utom när hen redan har ett ämbetsplagg där, eller en rustning (arRustning i klader.ts, steg 16.3.147): den tas inte av
+    for (const m of ambeten) {
+      if (m.bar !== undefined || m.hos !== undefined || m.lass !== undefined || m.halv || m.helig !== undefined || !kladFor(s, p, m.k)) continue;
+      const dar = paSig(s, p).filter(t => kladPlatser(t.k).some(q => kladPlatser(m.k).includes(q)));
+      if (dar.some(t => arAmbete(t.k) || arRustning(t.k))) continue;
+      for (const t of dar) t.bar = undefined;
+      m.bar = p.id; m.x = m.y = m.vid = undefined;
     }
     // klädseln efter värmen (steg 12.1.149): det plagg som har lägst poäng under −valByte tas av, ett i taget, så att de varmaste
     // åker av först när det blir varmt och de svala först när det blir kallt
     { let av: Ting | undefined, ap = -KLADER.valByte;
-      for (const t of paSig(s, p)) { if (arMantel(t.k) && p.id === ledare) continue; const v = plaggPoang(s, p, t.k, t, temp); if (v < ap) { av = t; ap = v; } }
+      for (const t of paSig(s, p)) { if (arAmbete(t.k)) continue; const v = plaggPoang(s, p, t.k, t, temp); if (v < ap) { av = t; ap = v; } }
       if (av) { av.bar = undefined; count(s, SAKER[av.k]!.klad!.varme > 0 ? 'plaggAvVarme' : 'plaggAvKyla'); } }
     for (const t of paSig(s, p)) if (heligtAvstar(s, p, kladArt(t.k), kyla)) { t.bar = undefined; count(s, 'heligtPlaggAv'); } // plagget tas av och ligger kvar
     // det som inte passar tas av: barnet som fyllt 10 lämnar barnkläderna åt ett yngre syskon eller byn (steg 13.2.4)
@@ -386,9 +393,9 @@ export function stepKlader(s: State) {
     // plagg med högre poäng än det som sitter där (snöskorna i snön, skorna när snön är borta, steg 13.2.5)
     const slag: { k: string; v: number }[] = [];
     for (const k of KLAD_SLAG) {
-      if (!avSlag.has(k) || arMantel(k) || !kladFor(s, p, k) || heligtAvstar(s, p, kladArt(k), kyla)) continue;
+      if (!avSlag.has(k) || arAmbete(k) || !kladFor(s, p, k) || heligtAvstar(s, p, kladArt(k), kyla)) continue;
       const nu = under(k);
-      if (nu.some(t => t.k === k || (arMantel(t.k) && p.id === ledare))) continue;
+      if (nu.some(t => t.k === k || arAmbete(t.k))) continue;
       const v = plaggPoang(s, p, k, undefined, temp, nu) - nu.reduce((a, t) => a + plaggPoang(s, p, t.k, t, temp), 0);
       if (v > KLADER.valByte) slag.push({ k, v }); // klädseln efter värmen (steg 12.1.149)
     }
@@ -417,7 +424,7 @@ export function varmarePlagg(s: State, p: Person): { t: Ting; nu?: Ting }[] {
   const pa = paSig(s, p), ut = new Map<string, { t: Ting; nu?: Ting }>();
   for (const t of tingOf(s)) {
     const pl = SAKER[t.k]?.klad?.plats;
-    if (!pl || t.x === undefined || t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || arMantel(t.k) || !kladFor(s, p, t.k) || heligtFor(s, p, kladArt(t.k)) && !farorNu(s).kyla || !lends(s, t.agare, p)) continue;
+    if (!pl || t.x === undefined || t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || arAmbete(t.k) || !kladFor(s, p, t.k) || heligtFor(s, p, kladArt(t.k)) && !farorNu(s).kyla || !lends(s, t.agare, p)) continue;
     const nu = pa.find(q => SAKER[q.k]!.klad!.plats === pl), b = ut.get(pl);
     if (kladSkydd(t.k, t) > (nu ? kladSkydd(nu.k, nu) : 0) && (!b || kladSkydd(t.k, t) > kladSkydd(b.t.k, b.t))) ut.set(pl, { t, nu });
   }
@@ -438,19 +445,30 @@ export function klaAvKlar(s: State, p: Person, tk: Task) {
 }
 // byta om inför strid (steg 8.7.8): när larmet går hämtar var och en den bästa rustningen hen har tillgång till, en i taget, så
 // länge den skyddar mer än det hen har på sig där. Vad som är en rustning avgör arRustning (klader.ts, steg 16.3.147): läder-
-// rustningen och hjälmen, järnhjälmen och ringbrynjan. Vid en överraskning hinner man inte
-export function rustaVal(s: State, p: Person) {
+// rustningen och hjälmen, järnhjälmen och ringbrynjan. Hen får ta sin egen, familjens och byns, och den som ägaren lånar ut (lends),
+// som när kläderna väljs i vardagen (steg 16.3.500), men inte den som någon annan redan är på väg till (upptagen). Ägaren går
+// först: en rustning som ägaren har nytta av vid larmet och själv kan hämta tar ingen annan (behoverSjalv; Byta om inför strid i
+// fliken Människan). Vid en överraskning hinner man inte
+// den som kan hämta en rustning nu: har fått larmet, är i byn och på fri fot, kan gå och har inte striden inpå sig
+const kanRusta = (s: State, p: Person) => {
+  if (!paKartan(p) || p.fange || !kanGa(p) || p.task?.act === 'strid') return false;
   const t0 = Math.max(-Infinity, ...Object.values(p.larm ?? {}).map(l => l?.t ?? -Infinity)); // det senaste larmet, av vilken sort som helst
-  if (s.now - t0 > HOUR || p.task?.act === 'strid' || rovarFlockar(s).some(f => f && Math.hypot(f.x - p.x, f.y - p.y) < 6)) return undefined;
-  const pa = paSig(s, p), harSkydd = (k: string) => pa.filter(q => kladPlatser(q.k).some(x => kladPlatser(k).includes(x))).reduce((a, q) => a + skyddSumma(q.k), 0);
+  return s.now - t0 <= HOUR && !rovarFlockar(s).some(f => f && Math.hypot(f.x - p.x, f.y - p.y) < 6);
+};
+// så mycket mer rustningen k skyddar än det p har på sig på samma platser
+const rustVinst = (s: State, p: Person, k: string) => skyddSumma(k) - paSig(s, p).filter(q => kladPlatser(q.k).some(x => kladPlatser(k).includes(x))).reduce((a, q) => a + skyddSumma(q.k), 0);
+// ägaren g ska själv ha rustningen k: hen är vaken, kan hämta den och skyddas bättre av den än av det hen har på sig
+const behoverSjalv = (s: State, g: Person | undefined, k: string) => !!g && vaken(g) && kanRusta(s, g) && kladFor(s, g, k) && rustVinst(s, g, k) > 1e-9;
+export function rustaVal(s: State, p: Person) {
+  if (!kanRusta(s, p)) return undefined;
   let t: Ting | undefined, bast = 0, nara = Infinity;
   for (const q of s.ting ?? []) {
-    if (q.x === undefined || q.helig !== undefined || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || !arRustning(q.k) || !kladFor(s, p, q.k)) continue;
-    if (!(q.agare === p.id || q.agare === undefined || q.agare < 0)) continue;
-    const v = skyddSumma(q.k) - harSkydd(q.k), d = Math.hypot(q.x + 0.5 - p.x, q.y! + 0.5 - p.y);
+    if (q.x === undefined || q.helig !== undefined || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || q.halv || !arRustning(q.k) || !kladFor(s, p, q.k)) continue;
+    if (!lends(s, q.agare, p) || upptagen(s, p, 'rusta', q.id) || q.agare !== p.id && behoverSjalv(s, byId(s, q.agare), q.k)) continue;
+    const v = rustVinst(s, p, q.k), d = Math.hypot(q.x + 0.5 - p.x, q.y! + 0.5 - p.y);
     if (v > bast + 1e-9 || (v > 0 && Math.abs(v - bast) <= 1e-9 && d < nara)) { t = q; bast = v; nara = d; }
   }
-  return t ? { spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id, why: 'Hämtar sin rustning inför striden' } : undefined;
+  return t ? { spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id, why: `Hämtar ${t.agare === p.id ? 'sin' : t.agare === BYN ? 'byns' : 'en lånad'} rustning inför striden` } : undefined;
 }
 // p tar på sig rustningen och tar av det hen hade på samma plats, som när ett plagg tas på (klaPaKlar)
 export function rustaKlar(s: State, p: Person, t: Task) {

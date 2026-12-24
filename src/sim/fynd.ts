@@ -25,6 +25,7 @@ import { tecken } from './religion';
 import { insjukna } from './sjukdom';
 import { NARA } from './nara';
 import { vildboKrok } from './vildbo';
+import type { Djur } from './djur';
 export { vildboKrok } from './vildbo';
 
 // ---------- balanstal (regel 8) ----------
@@ -64,7 +65,7 @@ export const FANGST = balans('fangst', {
   giftHalsa: 0.25, // ... och tar så här mycket hälsa
   giftTanke: -0.3, giftTankeDygn: 0.5, // tanken efter förgiftningen och hur länge den varar (dygn)
   bolmortR: 20, // bolmörten växer inte längre än så här många rutor från byns område (utanforByn, steg 15.6.2)
-  giftLar: 0.4, giftKand: 0.75, // hur mycket den förgiftade lär sig om svamp, och kunskapen över vilken hen kan skilja kantarellen från spindlingen
+  giftLar: 0.4, giftKand: 0.75, // hur mycket den förgiftade lär sig om svamp, och kunskapen över vilken hen kan skilja kantarellen från giftsvampen
 });
 
 // ---------- fynd: mat och saker finns på olika platser ----------
@@ -119,6 +120,7 @@ interface FyndDef {
   // fyndet räknas inte i platsens rikedom för den som samlar (lagren), men ligger på rutan som saker att plocka (lagrenPa):
   // svampen och honungen i vildbona
   utanRikedom?: true;
+  vilt?: Djur['art']; // lagret visar var den vilda arten trivs (steg 16.3.517)
   regn?: true; // platsen fylls bara på när det regnar, mer ju mer det regnar, och vattnet i en översvämning lämnar det där det står (leran, steg 9.4.10)
 }
 const SVAMP_SEASON = [0, 0.15, 0.8, 1.5];
@@ -126,6 +128,13 @@ const SVAMP_UTTAG: Uttag = { full: 2.5, reach: 1, regrow: [1 / 1200, 1 / 450, 1 
 const SVAMP_SAKER = 0.07; // svampar på en full ruta (steg 9.2.53)
 const ORT_SAKER = 3; // knippen av en vild ört på en full ruta (steg 16.3.262): den växer i små fläckar, och där står den tätt
 const land = (s: State, i: number) => isSoil(groundOf(s).tiles[i]);
+// var de vilda djuren trivs (steg 16.3.517): hur troligt det är att arten dyker upp på rutan, 0 till 1, räknat med samma fråga som
+// väljer artens plats. Den som äger arten (djur.ts, varg.ts) sätter sin fråga här, som setNarvaro, eftersom fynd.ts inte kan importera
+// dem. I vattnet står inget landdjur, så där är värdet 0. Inget tas ur lagret när ett djur fälls: det sköter beståndet (viltSteg)
+type ViltPlats = (s: State, i: number) => number;
+const viltPlatser: Partial<Record<Djur['art'], ViltPlats>> = {};
+export function setViltPlats(art: Djur['art'], fn: ViltPlats) { viltPlatser[art] = fn; }
+const viltLager = (art: Djur['art']) => ({ vilt: art, grupp: 'djur' as const, topp: 1, bas: (s: State, i: number) => iVattnetNu(s, i) ? 0 : viltPlatser[art]?.(s, i) ?? 0 });
 // hur väl varje slags mark passar lagret (gånger resten av värdet)
 const BAR_PASSAR: Record<Markslag, number> = { skog: 0.8, ung: 1, buske: 1, hog: 1, kort: 0, bar: 0 };
 const JAKT_PASSAR: Record<Markslag, number> = { skog: 0.85, ung: 0.9, buske: 1.25, hog: 1, // kaninerna trivs bäst i buskarna (steg 6.5.3)
@@ -160,11 +169,17 @@ const DEF = {
   },
   // kaniner trivs bäst i gräs, högt eller lågt, men finns också i skogen. Glest över stora områden som vandrar
   jakt: {
-    namn: 'Harar', grupp: 'djur', ikon: 'kanin', farg: 0xc89a60, topp: 1.4 * FANGST.jaktFaktor,
+    namn: 'Harar', grupp: 'djur', vilt: 'kanin', ikon: 'kanin', farg: 0xc89a60, topp: 1.4 * FANGST.jaktFaktor,
     monster: { salt: 73, skala: 7, period: 7, troskel: 0.25 },
     bas(s, i, m) { return jaktBas(groundOf(s), skyggOf(s), i, m); },
     uttag: { full: 6, reach: 3, regrow: [1 / 800, 1 / 480, 1 / 480, 1 / 600] },
   },
+  // de andra vilda arterna (steg 16.3.517): raden säger bara hur lagret ser ut, och värdet är frågan i viltPlatser
+  radjur: { ...viltLager('radjur'), namn: 'Rådjur', ikon: 'radjur', farg: 0xe0662e },
+  vildsvin: { ...viltLager('vildsvin'), namn: 'Vildsvin', ikon: 'vildsvin', farg: 0x7a3f9a },
+  fagel: { ...viltLager('fagel'), namn: 'Fåglar', ikon: 'fagel', farg: 0x3fbf8f },
+  bjorn: { ...viltLager('bjorn'), namn: 'Björn', ikon: 'bjorn', farg: 0x8a2f2f },
+  varg: { ...viltLager('varg'), namn: 'Vargar', ikon: 'varg', farg: 0x39424f },
   // fisken har sina favoritplatser i vattnet. Man fiskar från stranden och når ett par rutor ut
   fiske: {
     namn: 'Abborre', grupp: 'djur', ikon: 'abborre', farg: 0x2f7fd0, topp: 1.6, vatten: 2,
@@ -181,9 +196,10 @@ const DEF = {
     bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? 0.9 * m : 0,
     uttag: SVAMP_UTTAG, saker: SVAMP_SAKER, samlas: 'samla', utanRikedom: true,
   },
-  // den giftiga orangea spindlingen liknar kantarellen. Den har egna områden som kan gå in i kantarellens
-  spindling: {
-    namn: 'Orange spindling (giftig)', grupp: 'vaxter', ikon: 'spindling', farg: 0xff2d6f, topp: 0.8, arstid: SVAMP_SEASON, torka: 0.1,
+  // giftsvampen liknar kantarellen och växer bland den: den har egna områden som kan gå in i kantarellens. Den som inte känner
+  // igen den får med den av misstag; den som gör det kan ta med den till ruset (svampPlock, steg 16.3.466)
+  giftsvamp: {
+    namn: 'Giftsvamp', grupp: 'vaxter', ikon: 'giftsvamp', farg: 0xff2d6f, topp: 0.8, arstid: SVAMP_SEASON, torka: 0.1,
     monster: { salt: 89, skala: 8, period: 28, troskel: 0.685, gles: 0.35 }, // som kantarellen, hälften så många rutor (0,55 före steg 3.10.23.7)
     bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? 0.9 * m : 0,
     uttag: SVAMP_UTTAG, saker: SVAMP_SAKER, samlas: 'samla', utanRikedom: true,
@@ -292,15 +308,6 @@ const DEF = {
     namn: 'Mossa', grupp: 'vaxter', ikon: 'mossa', farg: 0x6f8f3a, topp: 4,
     bas: (s, i) => paMyr(s, i) ? 4 : 0,
     uttag: { full: 4, reach: 0, regrow: [0, 1 / 480, 1 / 480, 1 / 480] },
-  },
-  // flugsvampen (steg 15.6.1, Mat, matlagning och dryck: Rus och syner): i skogen på hösten, glest i fläckar som vandrar som
-  // kantarellens. Den är giftig rå och torkas på torkställningen till ett rusmedel (syner.ts), och plockas på samlarrundan när
-  // byn vill ha den (VILDA_ORTER i steg.ts)
-  flugsvamp: {
-    namn: 'Flugsvamp', grupp: 'vaxter', ikon: 'flugsvamp', farg: 0xa14808, topp: 1, arstid: [0, 0, 0.3, 1.2], torka: 0.2,
-    monster: { salt: 131, skala: 6, period: 28, troskel: 0.7, gles: 0.3 },
-    bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? m * orortOf(s)[i] : 0,
-    uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] }, saker: ORT_SAKER,
   },
   // bolmörten (steg 15.6.2, syner.ts): ett ogräs på öppen mark nära husen, där marken är trampad och gödd, på sommaren och
   // hösten. Mönstret ger fläckarna, och den växer lika mycket överallt inom FANGST.bolmortR från byns område; den plockas på
@@ -521,6 +528,12 @@ function aktivOf(s: State, k: string) {
 }
 export const aktivaRutor = (s: State, k: string) => aktivOf(s, k).lista; // för scenariot andrade
 export function tagits(s: State, k: string, i: number) { const a = aktivOf(s, k); if (!a.med[i]) { a.med[i] = 1; a.lista.push(i); } }
+// ett lager som tagits bort ur registret (steg 16.3.466) tas bort ur sparfilen: platserna sparas i registrets ordning, så lagren
+// efter det flyttas fram till sin plats. j = platsen lagret hade
+export function utanLager(s: State, j: number) {
+  const bin = fyndBin(s), n = W * H;
+  if (bin.length > j * n) s.fynd = btoa(bin.slice(0, j * n) + bin.slice((j + 1) * n));
+}
 // I sparfilen: en byte per ruta och slag (0–255), där en följd av orörda rutor (0) skrivs som 0 och hur många (1–255),
 // eftersom det mesta av kartan är orört (sedan kartan blev 120 × 120, steg 2.10.9). Det packade börjar med ~; en äldre
 // sparfil utan ~ har en byte per ruta rakt av
@@ -584,6 +597,9 @@ export function fyndAt(s: State, k: Lager, i: number) {
   for (const j of lagren(k)) { const t = d[j]; v += vaxerUte(s, j, i) * (t ? 1 - t[i] : 1); }
   return v;
 }
+// gruppens lager på rutan just nu, vart och ett som del av en mycket rik ruta (0 till 1): rutan i hörnet när filtret är på
+export const lagerPaRutan = (s: State, grupp: Grupp, i: number) => FYND_IDS.filter(k => FYND[k].grupp === grupp)
+  .map(k => ({ k, del: Math.min(1, fyndAt(s, k, i) / FYND[k].topp) })).filter(q => q.del > 0);
 // rutorna runt en ruta ut till r rutor och deras vikt efter avståndet (0 längst ut), i ordningen dy yttre, dx inre,
 // och summan av vikterna. Det beror bara på r och räknas en gång
 interface Karna { v: { dx: number; dy: number; w: number }[]; sum: number }
@@ -781,17 +797,24 @@ export function flintSpot(s: State, q: Person, area?: (x: number, y: number) => 
 }
 
 // ---------- svamp ----------
-// Kantarellen är god. Den orangea spindlingen liknar den men är giftig. Den som blir förgiftad lär sig skilja dem åt
+// Kantarellen är god. Giftsvampen liknar den men är giftig. Den som blir förgiftad lär sig skilja dem åt
 // och kan sedan lära andra (kunskap.ts, minne.ts).
-const GIFT = 'giftsvamp'; // giftig svamp som av misstag hamnat i förrådet (syns inte för invånarna)
-// Kantarellen och spindlingen har var sitt lager, så de växer på olika ställen.
-// en svamp plockad på rundan (steg 9.2.53–9.2.55): kantarellen är mat, och den giftiga spindlingen låter den stå som känner igen
-// den; annars läggs den i bördan som giftsvamp (som förr i forageItems). Svarar med det som hamnar i bördan
-export function svampPlock(s: State, p: Person, slag: 'kantarell' | 'spindling'): Record<string, number> {
+const GIFT = 'svampgift'; // giftsvampen som av misstag hamnat bland svampen i förrådet (syns inte för invånarna)
+// Kantarellen och giftsvampen har var sitt lager, så de växer på olika ställen.
+// en svamp plockad på rundan (steg 9.2.53–9.2.55): kantarellen är mat. Den som känner igen giftsvampen tar med den som giftsvamp
+// när byn vill ha den till ruset (vill), och låter den annars stå (steg 16.3.466). Den som inte känner igen den tar den för en
+// kantarell, och då ligger den gömd bland svampen (svampgift), utom när turen gäller giftsvampen (mal): då är kantarellen inte det
+// hen letar efter. Svarar med det som hamnar i bördan. giftsvampKand räknar varje giftsvamp någon känt igen
+export function svampPlock(s: State, p: Person, slag: 'kantarell' | 'giftsvamp', vill = false, mal = false): Record<string, number> {
   if (slag === 'kantarell') { if (forstaGang(s, 'svamp')) log(s, `${p.name} hittade kantareller i skogen.`, 'world', [p.id]); return { svamp: 1 }; }
   const sure = clamp(kn(p, 'svamp') + p.skill.samla / FANGST.kandSkill + stat(p, 'intelligens', s.now) / FANGST.kandInt, 0, FANGST.kandMax);
-  if (rnd(s, 'arbete', p) < sure) { count(s, 'giftsvampKand'); useK(p, 'svamp', s.now); return {}; }
-  count(s, GIFT);
+  if (rnd(s, 'arbete', p) < sure) {
+    count(s, 'giftsvampKand'); useK(p, 'svamp', s.now);
+    if (!vill) return {};
+    count(s, 'samlat_giftsvamp'); return { giftsvamp: 1 };
+  }
+  if (mal) return {};
+  count(s, 'giftsvamp');
   return { svamp: 1, [GIFT]: 1 };
 }
 // när någon äter: finns giftig svamp i förrådet kan hen få i sig den
@@ -812,7 +835,7 @@ export function eatPoison(s: State, p: Person) {
   if ((s.stat!.forgiftad ?? 0) <= 1) {
     log(s, 'Byn misstänker att en av svamparna är giftig.', 'world');
   }
-  if (before < FANGST.giftKand && v >= FANGST.giftKand) log(s, `${p.name} har lärt sig skilja kantarellen från den giftiga orangea spindlingen.`, 'skill', [p.id]);
+  if (before < FANGST.giftKand && v >= FANGST.giftKand) log(s, `${p.name} har lärt sig skilja kantarellen från giftsvampen.`, 'skill', [p.id]);
   // det hen nu vet: den giftiga svampen sorteras bort ur förrådet, och då är den inte längre svamp att äta
   const bort = Math.floor(amountOf(s, GIFT) * v); // hela svampar (regeln om hela resurser)
   if (bort >= 1) { addTo(s, GIFT, -bort); addTo(s, 'svamp', -Math.min(Math.floor(amountOf(s, 'svamp')), bort)); }

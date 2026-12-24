@@ -19,11 +19,12 @@ import { DAY, STATS, Stat, State } from './typer';
 import { Varlden } from './varlden';
 import { byPlats } from './landmarken';
 import { kannerOrt } from './ort';
+import { bynsSallskap } from './resa';
 
 export const SANDEBUD = balans('sandebud', {
   giltig: 3, // så många dygn (år i spelet) väntar budet på någon som bär det
 });
-const sandebudUte = (vl: Varlden) => !!vl.sallskap?.some(sl => sl.skal === 'sandebud' && sl.skede !== 'hemma' && sl.skede !== 'forsvunnet');
+const sandebudUte = (s: State) => !!bynsSallskap(s)?.some(sl => sl.skal === 'sandebud' && sl.skede !== 'hemma' && sl.skede !== 'forsvunnet');
 // det huvudbyn vill sända i perioden n: givaren, grannen och tonen med högst poäng (med slumpens lilla del), eller inget
 export function huvudBudVal(s: State, vl: Varlden, n: number): { av: Budgivare; mot: number; ton: BeskedTon; p: number } | undefined {
   const h = vl.huvud === undefined ? undefined : radNr(vl, vl.huvud);
@@ -48,7 +49,7 @@ export function huvudBud(s: State, vl: Varlden, n: number) {
   const t = periodSlut(vl, 'dygn', n);
   if (vl.bud && t - vl.bud.t < SANDEBUD.giltig * DAY) return;
   vl.bud = undefined;
-  if (sandebudUte(vl)) return;
+  if (sandebudUte(s)) return;
   const v = huvudBudVal(s, vl, n);
   if (!v) return;
   vl.bud = { mot: v.mot, ton: v.ton, av: v.av, t };

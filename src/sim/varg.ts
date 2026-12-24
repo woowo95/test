@@ -21,7 +21,8 @@ import { Act, larmAvbryter, motFara, spanar, synhallAv, vaken } from './handling
 import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
-import { findPath } from './vag';
+import { setViltPlats } from './fynd';
+import { FOREST, findPath } from './vag';
 import { addTo, amountOf, avbryt, foodOf, zoneOf } from './lager';
 import { anseende, handelse, horLarm, larma, larmNu } from './rykten';
 import { KOTTSLAG, SAKER, sakNamn, viktOf } from './saker';
@@ -232,16 +233,20 @@ function nyttMal(s: State, f: Vargflock, bort?: { x: number; y: number }) {
   f.mx = bx; f.my = by;
 }
 
+// var vargarna håller till (steg 16.3.517, lagret i värmekartan, fynd.ts): under istiden på kartans kant, där flocken kommer in på
+// land (samma fråga i kommer), och i skogen längre bort från byn än det som räknas som nära (VARG.naraByn)
+const vargtid = (s: State) => iIstiden(ageIndex(s));
+const vargKant = (s: State, i: number) => { const x = i % W, y = Math.floor(i / W); return (x === 0 || y === 0 || x === W - 1 || y === H - 1) && getMap(s.seed).tiles[i] !== T.Vatten; };
+setViltPlats('varg', (s, i) => vargtid(s) && (vargKant(s, i) || groundOf(s).trees[i] >= FOREST && utanforByn(s, i % W, Math.floor(i / W)) >= VARG.naraByn) ? 1 : 0);
 // en flock kommer in från kanten under istiden, oftare och hungrigare i en hård vinter (steg 3.8.1, motgang.ts). dt: sekunderna sedan sist
 function kommer(s: State, dt: number) {
   const hv = hardVinter(s);
-  if (flockarna(s).length || !iIstiden(ageIndex(s)) || !chansPer(s, VARG.kommer * (1 + (MOTGANG.hardVarg - 1) * hv), 3600, dt, 'varg')) return;
-  const m = getMap(s.seed);
+  if (flockarna(s).length || !vargtid(s) || !chansPer(s, VARG.kommer * (1 + (MOTGANG.hardVarg - 1) * hv), 3600, dt, 'varg')) return;
   let x = 0, y = 0;
   for (let i = 0; i < 20; i++) {
     const sida = Math.floor(rnd(s, 'varg') * 4), l = rnd(s, 'varg');
     x = sida === 0 ? 0.5 : sida === 1 ? W - 0.5 : l * W; y = sida === 2 ? 0.5 : sida === 3 ? H - 0.5 : l * H;
-    if (m.tiles[Math.floor(y) * W + Math.floor(x)] !== T.Vatten) break;
+    if (vargKant(s, Math.floor(y) * W + Math.floor(x))) break;
   }
   const n = rnd(s, 'varg') < VARG.ensam ? 1 : 2 + Math.floor(rnd(s, 'varg') * (VARG.flockMax - 1));
   const nr = s.vargNr = (s.vargNr ?? 0) + 1;

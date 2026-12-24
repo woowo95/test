@@ -154,7 +154,8 @@ SCENARIER.foretag = {
     for (const q of vux) SIM.laggIn(s, 'silver', 200, q.id);
     const med = SIM.startPoang(s, p.id, ['servering']), b = SIM.bastaStart(s);
     const hi = SIM.efterfragan(s, 'servering', p.id);
-    const f = SIM.starta(s, p.id, ['servering']), kvar = SIM.efterfragan(s, 'servering', arvinge.id);
+    const f = SIM.starta(s, p.id, ['servering']); SIM.laggIn(s, fin, 20, arvinge.id); // arvingen har också mat att sälja (steg 16.3.234)
+    const kvar = SIM.efterfragan(s, 'servering', arvinge.id);
     const a = SIM.foretagKrok.akut(s), bygger = SIM.BYGGNADER.naringshus.akut!(s);
     // huset: ett som är klart och blir ägarens
     const h = SIM.housesOf(s).find(x => x.klar && x.tro === undefined && x.fn !== 'naringshus' && SIM.gridOf(s).rooms.some(r => r.hus === x.id && r.tiles.length > 5))!;
@@ -593,7 +594,7 @@ SCENARIER.stanga = {
     if (k) { k.x = p.x; k.y = p.y; k.task = p.task = undefined; }
     const silv0 = SIM.formogenheter(s).egen.get(p.id) ?? 0;
     // en annan som kunde köpa, och vad hen skulle ge före försäljningen (steg 15.1.21)
-    const annan = SIM.living(s).find(q => !q.gast && q !== k && q !== p && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !SIM.foretagOf(s).some(x => x.ag === q.id)), forut = annan ? SIM.foretagHogst(s, f, annan.id) : 0;
+    const annan = SIM.living(s).find(q => !q.gast && q !== k && q !== p && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !SIM.foretagOf(s).some(x => x.ag === q.id) && SIM.foretagHogst(s, f, q.id) > 0), forut = annan ? SIM.foretagHogst(s, f, annan.id) : 0;
     delete s.foretagLart;
     SIM.iHelaForradet(() => { SIM.foretagMarknad(s); });
     const silv1 = SIM.formogenheter(s).egen.get(p.id) ?? 0;

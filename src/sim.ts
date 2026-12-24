@@ -301,3 +301,4 @@ export * from './sim/tunna';
 export * from './sim/kunna';
 export * from './sim/flagga';
 export * from './sim/baner';
+export * from './sim/tjanst';

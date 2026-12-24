@@ -106,7 +106,7 @@ export const MATDEL = balans('matdelar', {
 export interface MatDel { text: string; min: number }
 export const TILLAGNING = {
   grilla: { namn: 'Grilla', act: 'grilla', behover: 'Grillställningen och elden', tek: 'grill', kategorier: ['grillat'], gor: 'En råvara i taget över elden. Rätten blir enkel' },
-  baka: { namn: 'Baka', act: 'baka', behover: 'Bakugnen, mjöl och vatten', tek: 'bakugn', kategorier: ['brod'], gor: 'Degen jäser och gräddas i ugnen utan bagaren. Brödet håller sex dygn',
+  baka: { namn: 'Baka', act: 'baka', behover: 'Bakugnen, mjöl och vatten', tek: 'bakugn', kategorier: ['brod'], gor: 'Degen jäser och gräddas i ugnen utan bagaren. Brödet håller sex år',
     delar: [{ text: 'Blandar mjöl och vatten till en deg.', min: MATDEL.forbered }, { text: 'Formar degen och sätter in den i bakugnen.', min: MATDEL.tillaga }] }, // steg 9.6.23
   steka: { namn: 'Steka', act: 'steka', behover: 'Stekhällen på härden, och talg', tek: 'stekhall', kategorier: ['stek'], gor: 'Kött eller fisk med talg på den heta stenen. Steken smakar bättre',
     delar: [{ text: 'Skär köttet eller fisken och tar fram talgen.', min: MATDEL.forbered }, { text: 'Steker kött eller fisk i talg på stekhällen.', min: MATDEL.tillaga }] }, // steg 9.6.21

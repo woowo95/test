@@ -103,7 +103,7 @@ export const MINNE = balans('minne', {
 });
 
 // Kunskap och lärdomar.
-// Kunskap är det en person kan, till exempel att skilja kantarellen från spindlingen. Den är alltid rätt och glöms
+// Kunskap är det en person kan, till exempel att skilja kantarellen från giftsvampen. Den är alltid rätt och glöms
 // bara långsamt om den inte används. Lärdomar är det en person tror om världen: var det finns mat och flinta och
 // var det är farligt. De kan vara inaktuella, överdrivna eller helt fel, och de bleknar fort om ingen berättar om dem.
 // Båda sprids i samtal, och den som berättar stärker sitt eget minne. Egenskapen Minne avgör hur fort det glöms.

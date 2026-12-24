@@ -81,7 +81,7 @@ export const UPPLEVELSER = {
   skadad: { ikon: 's_skarsar', text: 'Skadades svårt: {om}', chans: 0.6, e: [{ mod: -2 }, { uthallighet: 2 }, { mod: -1, uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, ande: true },
   svalt: { ikon: 's_mat', text: 'Var nära att svälta ihjäl', band: 10, ihop: 'en svält', chans: 0.3, foljdChans: 0.5, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true, foralder: 'barnSvalt' },
   frys: { ikon: 's_kall', text: 'Var nära att frysa ihjäl', chans: 0.3, foljdChans: 0.5, e: [{ flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 2 }, ande: true },
-  svamp: { ikon: 'spindling', text: 'Blev förgiftad av svamp', chans: 0.6, e: [{ nyfikenhet: -2 }, { nyfikenhet: -1, minne: 1 }], vem: 'bada', sed: { nyfikenhet: -2, forsiktighet: 1 } },
+  svamp: { ikon: 'giftsvamp', text: 'Blev förgiftad av svamp', chans: 0.6, e: [{ nyfikenhet: -2 }, { nyfikenhet: -1, minne: 1 }], vem: 'bada', sed: { nyfikenhet: -2, forsiktighet: 1 } },
   sjuk: { ikon: 's_inf', text: 'Var svårt sjuk', chans: 0.05, foljdChans: 0.5, e: [{ styrka: -1, empati: 2 }, { styrka: -2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
   foralder: { ikon: 's_dod', text: 'Miste sin {om}', kort: 'Miste en förälder', chans: 0.9, e: [{ empati: 2 }, { empati: -2 }, { flit: 2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
   syskon: { ikon: 's_dod', text: 'Miste {om}', chans: 0.7, e: [{ empati: 2 }, { karisma: -2 }], vem: 'bada', sed: { gemenskap: 1 }, kort: 'Miste någon nära', ande: true },
@@ -110,6 +110,9 @@ export const UPPLEVELSER = {
   barnDod: { ikon: 's_dod', text: 'Miste {om}', kort: 'Miste ett barn', chans: 0.9, e: [{ empati: 1 }, { empati: -1 }, { flit: -1 }, { mod: -1 }], vem: 'vuxen', sed: { barn: 2 }, vuxenTal: true, ande: true, tung: true },
   ledFramgang: { ikon: 'ledarskap', text: 'Ledde byn till framgång', chans: 0.7, e: [{ karisma: 1 }, { mod: 1 }, { empati: -1 }], vem: 'vuxen', sed: { rang: 2 }, vuxenTal: true },
   ledFordarv: { ikon: 'b_skam', text: 'Ledde byn i fördärvet', chans: 0.7, e: [{ mod: -1 }, { empati: 1 }, { karisma: -1 }], vem: 'vuxen', sed: { rang: -2 }, vuxenTal: true, ande: true },
+  // makten (steg 16.3.502, rost.ts): den som blev av med ledarskapet mot sin vilja, och den som ledde sidan som vann striden om det
+  stortad: { ikon: 'stortad', text: 'Störtades som ledare', chans: 0.7, e: [{ aggression: 1 }, { flit: 1 }], vem: 'vuxen', vuxenTal: true },
+  vannMakten: { ikon: 'vannMakten', text: 'Vann striden om ledarskapet', chans: 0.7, e: [{ mod: 1 }, { karisma: 1 }], vem: 'vuxen', vuxenTal: true },
   drabbad: { ikon: 'l_fara', text: 'Drabbades själv av {om}', chans: 0.5, e: [{ uthallighet: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
   vargbett: { ikon: 'varg', text: 'Överlevde ett vargbett', chans: 0.5, e: [{ mod: -1 }, { uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
   fallde: { ikon: 'yxa', text: 'Fällde en varg', chans: 0.5, e: [{ mod: 1 }, { aggression: 1 }], vem: 'bada', sed: { forsiktighet: -1 }, vuxenTal: true },
@@ -128,12 +131,12 @@ export const UPPLEVELSER = {
   barnFott: { ikon: 's_barn', text: 'Var med om en lycklig förlossning när {om} föddes', kort: 'Var med om en lycklig förlossning', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'bada', sed: { barn: 1 }, vuxenTal: true, ande: true },
   // en svår förlossning och sorgen när barnet dog (steg 16.3.253): utfallen som i raderna barnFott och sorjde
   svarForlossning: { ikon: 's_barn', text: 'Var med om en svår förlossning när {om} föddes', kort: 'Var med om en svår förlossning', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'bada', sed: { barn: 1 }, vuxenTal: true, ande: true },
-  dodfott: { ikon: 's_dod', text: 'Sörjde {om}, som dog när det föddes', kort: 'Sörjde ett barn som dog när det föddes', chans: 0.5, e: [{ empati: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
+  dodfott: { ikon: 's_dod', text: 'Sörjde {om}, som dog vid födseln', kort: 'Sörjde ett barn som dog när det föddes', chans: 0.5, e: [{ empati: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
   gammal: { ikon: 'i_legend', text: 'Blev gammal och såg alla jämnåriga dö', chans: 0.6, e: [{ empati: 1 }], vem: 'vuxen', sed: { nyfikenhet: -1 }, vuxenTal: true, ande: true },
   // det oförklarliga (steg 4.1.2.1, TECKEN i religion.ts): om = vad det var
   bonHjalpte: { ikon: 'a_be', text: 'Fick svar på en bön i nöd', chans: 0.5, e: [{ mod: 1 }, { empati: 1 }], vem: 'bada', sed: { forsiktighet: 1, andlig: 2 }, vuxenTal: true, ande: true }, // steg 8.5.4; mot Andlig (steg 16.3.318)
   bonInte: { ikon: 'a_be', text: 'Fick inget svar på en bön i nöd', chans: 0.5, e: [{ mod: -1 }, { nyfikenhet: 1 }], vem: 'bada', sed: { nyfikenhet: 1, andlig: -2 }, vuxenTal: true, ande: true }, // mot Världslig
-  syn: { ikon: 'flugsvamp', text: 'Såg en syn i ruset av {om}', kort: 'Såg en syn i ruset', chans: 0.8, e: [{ nyfikenhet: 1 }, { mod: 1 }, { minne: 1 }], vem: 'bada', vuxenTal: true, ande: true, tung: true, sed: { rus: -1 } }, // och drar åt Fri (steg 15.6.5)
+  syn: { ikon: 'giftsvamp', text: 'Såg en syn i ruset av {om}', kort: 'Såg en syn i ruset', chans: 0.8, e: [{ nyfikenhet: 1 }, { mod: 1 }, { minne: 1 }], vem: 'bada', vuxenTal: true, ande: true, tung: true, sed: { rus: -1 } }, // och drar åt Fri (steg 15.6.5)
   sagBeroende: { ikon: 'mjod', text: 'Såg {om} bli beroende', kort: 'Såg någon bli beroende', chans: 0.5, e: [{ flit: 1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, sed: { rus: 2 } }, // beroendet (steg 15.6.5, syner.ts): drar åt Sträng // synernas rus (steg 15.6.3, syner.ts): minns som en stor händelse
   tecken: { ikon: 'tro_blixt', text: 'Var med om något oförklarligt, {om}', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: -1 }, { minne: 1 }], vem: 'bada', sed: { forsiktighet: 1, nyfikenhet: -1 }, vuxenTal: true, ande: true },
   hogtid: { ikon: 'a_be', text: 'Var med när de troende höll {om}', kort: 'Var med vid en högtid', chans: 0.1, e: [{ empati: 1 }, { karisma: 1 }], vem: 'bada', sed: { gemenskap: 1 }, vuxenTal: true, ande: true }, // när högtiden slutar (steg 16.3.265, hogtidSlut i kult.ts): högtider är vanliga, så den fastnar sällan
@@ -320,13 +323,15 @@ export function uppvaxtFodd(s: State, ch: Person) {
 }
 
 // en förlossning är över (steg 16.3.253, Förlossningen: Efteråt): modern, fadern, familjen och den som hjälpte minns den, en upplevelse
-// var. barn = de som föddes levande: inget ger sorgen, annars den svåra (svar) eller den lyckliga. om säger vems barn det är
-export function uppvaxtForlossning(s: State, mor: Person, far: Person | undefined, hjalp: Person | undefined, barn: Person[], svar: boolean) {
-  const k: UpplevelseTyp = !barn.length ? 'dodfott' : svar ? 'svarForlossning' : 'barnFott';
-  const vad = !barn.length ? 'barn' : `${barn.length > 1 ? 'tvillingar' : barn[0].sex === 'k' ? 'dotter' : 'son'} ${och(barn.map(b => b.name))}`;
+// var. barn = de som föddes levande: de ger den svåra (svar) eller den lyckliga. doda = så många som dog: de ger sorgen, också när en
+// tvilling lever (steg 16.3.509). om säger vems barn det är
+export function uppvaxtForlossning(s: State, mor: Person, far: Person | undefined, hjalp: Person | undefined, barn: Person[], svar: boolean, doda = 0) {
   const med = new Set([mor, far, hjalp, ...familjOf(s, mor.id)]);
-  const vems = (q: Person) => q !== mor && q !== far ? gen(mor.name) : barn.length ? hans(q) : 'sitt'; // "när hennes son Per föddes", men "sörjde sitt barn"
-  for (const q of living(s)) if (med.has(q) && !barn.includes(q)) upplev(s, q, k, `${vems(q)} ${vad}`);
+  const minns = (k: UpplevelseTyp, vad: string, eget: (q: Person) => string) => {
+    for (const q of living(s)) if (med.has(q) && !barn.includes(q)) upplev(s, q, k, `${q !== mor && q !== far ? gen(mor.name) : eget(q)} ${vad}`);
+  };
+  if (barn.length) minns(svar ? 'svarForlossning' : 'barnFott', `${barn.length > 1 ? 'tvillingar' : barn[0].sex === 'k' ? 'dotter' : 'son'} ${och(barn.map(b => b.name))}`, hans); // "när hennes son Per föddes" ...
+  if (doda) minns('dodfott', doda > 1 ? 'tvillingar' : 'barn', () => doda > 1 ? 'sina' : 'sitt'); // ... men "sörjde sitt barn", också när tvillingen lever (steg 16.3.509)
 }
 
 // upplevelserna från vuxenlivet bleknar ett steg i taget och glöms till slut (steg 4.1.1.4); barndomen står kvar. u.b = stegen
@@ -347,6 +352,13 @@ function blekna(s: State, p: Person) {
   if (kvar.length < p.upp!.length) count(s, 'upp_glomd', p.upp!.length - kvar.length);
   p.upp = kvar;
   raknaPot(p);
+}
+// hur stor del av upplevelsen som är kvar (0–1, steg 16.3.527): stegen kvar tills blekna glömmer den, av dem och stegen den redan
+// bleknat. Barndomen står kvar helt. Sederna drar med den delen (seder.ts)
+export function uppKvar(u: Upplevelse) {
+  if (!vuxenUpp(u) || !u.b) return 1;
+  const kvar = Math.max(Math.ceil(Math.abs(u.n ?? 0) / UPPV.bleknaAnde), ...Object.values(u.e).map(v => Math.abs(v ?? 0)));
+  return kvar / (kvar + u.b);
 }
 // en gång i timmen (steg.ts, utan att ändra någon annans slump): nära svält eller köld, svårt sjuk, lek och trygghet
 // det man kan vara nära att dö av: nära svält, köld och svårt sjuk

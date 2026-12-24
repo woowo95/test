@@ -5,6 +5,7 @@ import { SCENARIER, klockan, kor, naraGranne, setMat, tandEld, tandOchFlinta, te
 import { bynNu, RIM } from '../rimligt';
 import { forLangtArbete, tidSlagAv } from '../../sim/tider';
 import { foretagBy } from './fas14';
+import { rackerTid } from '../../sim/ord';
 
 SCENARIER.matskal = {
   text: 'Steg 15.1.1: skälet för maten säger byns egen del av maten, det tal som avgjorde valet, och vakten för skälet mäter samma tal. När familjerna äger mat säger skälet att resten är deras',
@@ -22,7 +23,7 @@ SCENARIER.matskal = {
     const fd = SIM.foodDays(s), { fdBy } = SIM.matTal(s, fd), text = skal[0] ?? '(inget)';
     return [
       [`någon samlar för att byn behöver mat (${text})`, skal.length > 0],
-      [`skälet säger byns egen mat, ${SIM.dygn(fdBy)}, och inte hela förrådets ${SIM.dygn(fd)}`, text.includes(`byns mat räcker ${SIM.dygn(fdBy)}`) && fdBy < fd - 0.5],
+      [`skälet säger byns egen mat, ${rackerTid(fdBy)}, och inte hela förrådets ${rackerTid(fd)}`, text.includes(`byns mat räcker ${rackerTid(fdBy)}`) && fdBy < fd - 0.5],
       ['skälet säger att resten är familjernas', text.includes('resten är familjernas')],
       [`vakten för skälet mäter samma tal (byns mat ${SIM.kortTal(bynNu(s).mat)} av målet)`, bynNu(s).mat < RIM.marg],
     ];
@@ -134,7 +135,7 @@ SCENARIER.gruvslut = {
     const fran = gruvor().length, fore = new Set(gruvor().map(q => q.nr));
     (g.inne ??= {}).silver = 3; // en gruva med lite silver kvar
     const [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.ageOf(q, s.now) < 50 && SIM.kanGa(q));
-    const sl = SIM.nyttSallskap(s, a!, g.nr, 'hamta')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, g.nr, 'hamta')!; SIM.foljMed(s, sl, b!);
     sl.nere = 2; sl.pack = { brod: 10 }; sl.skede = 'framme'; sl.framme = s.now; sl.behov = { matt: 1, vatska: 1, ork: 1, fulla: 0, foder: 0 };
     for (let h = 0; h < 48 && sl.skede === 'framme'; h++) { s.now += SIM.HOUR; SIM.resaBehov(s, SIM.HOUR); }
     const ny = gruvor().find(q => !fore.has(q.nr));
@@ -222,6 +223,7 @@ SCENARIER.gastefterfragan = {
     // servering: ett öppet företag som inget sålt tar ingen efterfrågan, ett som sålt drar av det
     const ag2 = SIM.living(s).find(q => !q.gast && q !== p && !SIM.familjOf(s, p.id).includes(q) && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
     const ef = (v: string) => SIM.efterfragan(s, v, ag2.id);
+    SIM.laggIn(s, SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!, 100, ag2.id); // den som skulle starta har mat att sälja (steg 16.3.234)
     f.salt = undefined; const inget = ef('servering').kunder;
     s.foretag = []; const utan = ef('servering').kunder; s.foretag = [f];
     f.salt = { servering: 0.5 }; const salt = ef('servering').kunder;

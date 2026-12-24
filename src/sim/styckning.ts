@@ -12,6 +12,7 @@
 // (`dropLoad`), som bärs in senare och kan tas av vargar eller ruttna. `lamnaFallt` lägger fällda djur som ingen bar som
 // en hög. En ny art som styckas: `del` och `skinn` på artens rad, en sak för delen och en rad för delen i DJUR.
 // Scenariot `styckning`.
+import { agareFor } from './tjanst';
 import { balans } from './balans';
 import { nTools } from './agande';
 import { count } from './folk';
@@ -67,7 +68,7 @@ export function styckaFallt(s: State, p: Person, t: Task, k: string): number {
   const hog: Record<string, number> = {};
   if (kvar > 0) hog[art.del] = kvar;
   for (const [sk, m] of Object.entries(art.skinn ?? {})) hog[sk] = m;
-  if (Object.keys(hog).length) dropLoad(s, { act: t.act, phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, items: hog }, p.x, p.y, p.id);
+  if (Object.keys(hog).length) dropLoad(s, { act: t.act, phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, items: hog }, p.x, p.y, agareFor(p));
   count(s, 'styckat');
   count(s, 'styckdelar', delar);
   return kvar;

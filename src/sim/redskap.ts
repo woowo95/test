@@ -1,3 +1,4 @@
+import { agareFor, arbetarAt } from './tjanst';
 import { gen } from './ord';
 import { KROPP, count, enTill, forstaGang, gjort, living, log, minnasFor, vuxnaOf } from './folk';
 import { harSak, hantSkill, knows, tekStorlek } from './teknik';
@@ -10,8 +11,8 @@ import { SAKER, SAK_LIST, gruppOf, iSlag, isFood, isTool, sakNamn } from './sake
 import { NORMAL, kvOf, nyKvalitet } from './kvalitet';
 import { amountOf, farTa, farTaHand, farTaUr, gain, iBordan, put, timKvar, use } from './lager';
 import { getable, Recept, saknatAv, takeMaterial, takeRecipe, tillHands } from './behov';
-import { addDel } from './egendom';
-import { MINNESMAL, eldReserv, foretagBrist, villAv, villHaAv } from './forradsmal';
+import { BYN, addDel } from './egendom';
+import { MINNESMAL, eldReserv, fattasAv, foretagBrist, foretagSaknar, villAv, villHaAv } from './forradsmal';
 import { type Ting, addTool, freeTools, halvOf, ledigaRedskap, ledigtTing, nTools, ownsFree, slitTing, take, tingOf, wearTool } from './agande';
 import { RUS, hornKrok } from './rus';
 import { tanke } from './tankar';
@@ -25,7 +26,7 @@ import { utanDorr } from './bygg';
 import { balans } from './balans';
 import { fartVid, kvVid, kanGoras, nyttVid, redskapVid, saknasVid, slitRedskap, slitVid, stationFor } from './stationer';
 import { smutsa } from './smuts';
-import { krukaAv, krukaFormad } from './kruka';
+import { formasAvLera, krukaFormad } from './kruka';
 import { LJUSGRUPP, LJUSSORTER } from './ljus';
 import { SAK_ART, heligtBrutet } from './kultlatt';
 import { nyttVarubruk } from './varubruk';
@@ -87,7 +88,10 @@ export function wearUsed(s: State, p: Person, n: number) {
 // elden, eller tas från senor när vilt slaktas. Det är samma rep
 // oavsett material. Rep behövs till flintspjut och metspö.
 export const REP_TIMME = 60 / SAKER.rep!.skaffa!.min!; // rep per timme
-export const wantsRope = (s: State, p: Person) => knows(p, 'rep') && amountOf(s, 'rep') < villHaAv(s, 'rep') && getable(s, p, 'torrgras') >= REP.torrgras + eldReserv(s, 'torrgras'); // eldens del sparas (steg 10.2.7)en
+// receptet när repet fattas byn eller den p arbetar åt, och p kan tekniken; eldens del av höet sparas (steg 10.2.7). Fattas höet
+// hämtas det genom arv (projekt.ts), som till allt annat material (steg 16.3.239)
+export const receptRep = (s: State, p: Person): Recept | undefined => { const r = SAKER.rep!.skaffa!; return (!r.tek || knows(p, r.tek)) && fattasAv(s, agareFor(p), 'rep', villHaAv(s, 'rep')) > 0 ? { av: r.av!, spar: m => eldReserv(s, m) } : undefined; };
+export const wantsRope = (s: State, p: Person) => { const r = receptRep(s, p); return !!r && !saknatAv(s, p, r.av, r.spar); };
 export function twineRope(s: State, p: Person, hours: number, vill: number = villHaAv(s, 'rep')) { // vill: så många rep byn vill ha (fler att byta med handlaren, steg 6.2.11)
   const f = fartVid(s, p, 'tvinna'), bank = f > 1; // vid slöjdbänken
   // höet hen har till hands: det hen hämtat och det som ligger inom räckhåll (steg 11.1.74). Är det slut är arbetet klart
@@ -223,8 +227,10 @@ export const heltDjur = (sak: string) => HELT_DJUR.get(sak) ?? 1;
 export const KANIN = DJUR.kanin.mat; // så mycket mat en kanin är, uppäten som den är: två fällt vilt (saker.ts)
 export const SLAKT = DJUR.kanin.slakt; // det en kanin ger slaktad
 const knives = (s: State) => nTools(s, 'kniv');
-// så många djur av arten som finns i förrådet, eller som p får ta (farTa, steg 16.3.497)
-export const djurKvar = (s: State, art: Djurart, p?: Person) => (p ? farTa(s, p, art.sak) : amountOf(s, art.sak)) / art.mat;
+// så många djur av arten som finns i förrådet, eller som p får ta (farTa, steg 16.3.497): byns, sitt eget och familjens, eller i arbetet åt
+// ett företag ägarens, när hen saknar en vara djuret ger (steg 16.3.239)
+export const slaktVaror = (art: Djurart) => [...Object.keys(art.slakt), ...Object.values(art.vinter ?? {})];
+export const djurKvar = (s: State, art: Djurart, p?: Person) => { const at = p && arbetarAt(p); return at !== undefined && !(foretagBrist(s, at, slaktVaror(art)) > 0) ? 0 : (p ? farTa(s, p, art.sak) : amountOf(s, art.sak)) / art.mat; };
 // p kan slakta eller rensa arten: byn har stationen om det bara görs där (viltet och fisken vid slaktbänken), det finns
 // tillräckligt som p får ta, en kniv som ingen annan slaktar med (om det behövs; hen kan kniven eller äger en köpt, steg 4.5.4.16), och ingen
 // annan gör det redan
@@ -252,7 +258,7 @@ export const kottAv = (p: Person, m0: number) => Math.max(1, Math.round(m0 * kot
 export const kottFaktor = (p: Person) => REDSKAP.kottMin + (REDSKAP.kottMax - REDSKAP.kottMin) * clamp(p.skill.jakt / REDSKAP.kottFull, 0, 1);
 // det som fångats delas upp: köttet och resten är deras som ägde fångsten
 function stycka(s: State, p: Person, art: Djurart, n: number) {
-  const vems = use(s, p, art.sak, n * art.mat);
+  const vems = use(s, p, art.sak, n * art.mat, false, arbetarAt(p));
   const vinter = art.vinter && iIstiden(ageIndex(s)) ? art.vinter : undefined; // haren är vit under istiden (steg 10.7.22)
   for (const [k, m0] of Object.entries(art.slakt)) { const m = k === art.kott ? kottAv(p, m0) : m0; put(s, vinter?.[k] ?? k, n * m, addDel({}, vems, m / art.mat)); }
   put(s, art.act === 'rensa' ? 'fiskrens' : 'slaktrens', n, addDel({}, vems, 1 / art.mat)); // slaktrensen (steg 9.7.5); fiskrensen blir agn (steg 9.8.7)
@@ -311,9 +317,14 @@ export const SLAGVILL: Record<string, (s: State) => string | undefined> = {};
 export const SLAGBRIST: Record<string, (s: State, k: string) => number> = {};
 // bristen på det slag byn saknar i gruppen g, eller 0 när inget visst slag fattas
 export const slagBristNu = (s: State, g: string) => { const k = SLAGVILL[g]?.(s); return k ? SLAGBRIST[g]?.(s, k) ?? 0 : 0; };
-// slagen i gruppen g som p gör nu: det byn saknar när p kan tekniken till det, annars alla. Saknas materialet till det slaget hämtas
+// slagen i gruppen g som p gör nu: i arbetet åt ett företag, eller när byn har nog, de slag som fattas i ägarens affär (steg 16.3.239), annars alla
+const saljSlag = (s: State, p: Person, g: string): string[] => {
+  const ks = GORS[g], salda = s.foretag?.length ? ks.filter(k => foretagSaknar(s, agareFor(p), k) > 0) : [];
+  return salda.length && (arbetarAt(p) !== undefined || harAv(s, g) >= villAv(s, g)) ? salda : ks;
+};
+// slagen i gruppen g som p gör nu: det byn saknar när p kan tekniken till det, annars det som fattas i ägarens affär eller alla (saljSlag). Saknas materialet till det slaget hämtas
 // det (receptTill), och inget annat slag, som inte hjälper, görs i stället (steg 16.3.209)
-const slagNu = (s: State, p: Person, g: string) => { const v = SLAGVILL[g]?.(s), tek = v && SAKER[v]!.skaffa!.tek; return v && (!tek || knows(p, tek)) ? [v] : GORS[g]; };
+const slagNu = (s: State, p: Person, g: string) => { const v = arbetarAt(p) === undefined ? SLAGVILL[g]?.(s) : undefined, tek = v && SAKER[v]!.skaffa!.tek; return v && (!tek || knows(p, tek)) ? [v] : saljSlag(s, p, g); };
 // det slag i gruppen g som p gör: det hen redan har påbörjat, annars det bästa hen kan göra (ett plagg: det material hen
 // väljer, materialVal), annars det enklaste, bland slagen som behövs nu (slagNu)
 export const kindFor = (s: State, p: Person, g: string) => {
@@ -363,9 +374,9 @@ export function handelTask(s: State, p: Person, k: string) {
 // annan gör ett. spar = hö som ska sparas till värmen (ett recept med hö görs bara när byn har så mycket). Det som bara
 // görs vid en station (korgen vid slöjdbänken, stationer.ts) görs inte förrän byn har den
 export const wantsTool = (s: State, p: Person, g: string, spar = 0) => {
-  const ks = GORS[g];
-  return kanGoras(s, g as Act, p) && (!!halvOf(s, p, ks) || slagNu(s, p, g).some(k => canMake(s, p, k) && (!av(k).torrgras || amountOf(s, 'torrgras') >= spar)))
-    && (harAv(s, g) < takAv(s, g) && villAv(s, g) > 0 || foretagBrist(s, p.id, ks) > 0) && enTill(s, g as Act, p); // också över bufferten, upp till taket (steg 10.2.74), och det ägarens affär säljer (steg 15.1.97)
+  const ks = saljSlag(s, p, g);
+  return kanGoras(s, g as Act, p) && (!!halvOf(s, p, GORS[g]) || slagNu(s, p, g).some(k => canMake(s, p, k) && (!av(k).torrgras || amountOf(s, 'torrgras') >= spar)))
+    && (harAv(s, g) < takAv(s, g) && villAv(s, g) > 0 || foretagBrist(s, agareFor(p), ks) > 0) && enTill(s, g as Act, p); // också över bufferten, upp till taket (steg 10.2.74), och det ägarens affär säljer (steg 15.1.97)
 };
 // underhållet (steg 6.2.12, nivån Förbättra i val.ts): en grupp där byn har så många den vill, men några av dem är slitna
 // (REDSKAP.slitet) så att de hela är färre än byn vill ha. Inget lagas: ett nytt görs medan det gamla håller, och det gamla
@@ -382,13 +393,13 @@ export function underhallGrupp(s: State, p: Person) {
 }
 // slagen i gruppen g som p kan göra om materialet finns: tekniken och verktyget (byns) finns
 const kanSlag = (s: State, p: Person, g: string) => slagNu(s, p, g).filter(k => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, p, k)); });
-// byn vill ha fler av gruppen g, och p kan börja på ett där det görs. vid = redskapet som saknas vid stationen
+// byn vill ha fler av gruppen g, eller det fattas i ägarens affär (som wantsTool), och p kan börja på ett där det görs. vid = redskapet som saknas vid stationen
 function villGora(s: State, p: Person, g: string): { vid?: string } | undefined {
   // saknas bara redskapet vid stationen (bensylen vid slöjdbänken) fattas det som ett verktyg, så att det görs (fattas i projekt.ts)
   const kan = kanGoras(s, g as Act, p), vid = kan ? undefined : saknasVid(s, g as Act, p);
-  return !kan && !vid || harAv(s, g) >= villAv(s, g) || !enTill(s, g as Act, p) || halvOf(s, p, GORS[g]) ? undefined : { vid };
+  return !kan && !vid || harAv(s, g) >= villAv(s, g) && foretagBrist(s, agareFor(p), saljSlag(s, p, g)) <= 0 || !enTill(s, g as Act, p) || halvOf(s, p, GORS[g]) ? undefined : { vid };
 }
-// materialet p saknar till ett redskap i gruppen g som byn vill ha fler av: p kan tekniken och har verktyget till det första
+// materialet p saknar till ett redskap i gruppen g som byn vill ha fler av, eller som fattas i ägarens affär (som wantsTool): p kan tekniken och har verktyget till det första
 // slaget hen kan göra, men inte materialet (projekt.ts, steg 6.1.17). undefined när p kan göra det, eller inte kan alls
 export function receptTill(s: State, p: Person, g: string): Recept | undefined {
   const vill = villGora(s, p, g), vid = vill?.vid;
@@ -433,7 +444,7 @@ export function makeTask(s: State, p: Person, g: string) {
   return { act: g as Act, text: SAKER[k]!.gors!.text.replace('{verktyg}', ordFor(s, p, k)), min: minOf(k), tool: GORS[g].length > 1 ? k : undefined };
 }
 // redskapet k är klart (materialet togs när arbetet började, paborjat.ts). Första gången står det i loggen. En kniv läggs
-// vid slaktbänken om knivplatsen där står tom, och blir byns, och en bensyl likadant vid slöjdbänken (stationer.ts). Ett
+// vid slaktbänken om knivplatsen där står tom, och blir byns, och en bensyl likadant vid slöjdbänken (stationer.ts), utom det som görs åt ett företag (tjanst.ts). Ett
 // plagg (och en vattensäck) sys med bänkens bensyl, och den slits för varje (REDSKAP.bensylSlits)
 // det som händer med en sak när den är gjord, en rad per sak som har något eget (banret får byns flagga och blir byns, steg 15.5.12)
 // halv är det påbörjade som blev klart; BORJAD är detsamma när arbetet börjar, med det påbörjade (banrets färger väljs, steg 16.3.420)
@@ -441,10 +452,11 @@ export const GJORD: Record<string, (s: State, p: Person, t: Ting, halv?: Ting) =
 export const BORJAD: Record<string, (s: State, p: Person, halv: Ting) => void> = {};
 export function toolDone(s: State, p: Person, k: string, halv?: Ting) {
   const t = addTool(s, k, p); t.av = p.id; t.gjord = s.now; // vem som gjorde det och när (inforutan, steg 2.3.5)
+  if (SAKER[k]!.klad?.ambete) t.agare = BYN; // ämbetets plagg görs åt byn och tillhör den (steg 16.3.512)
   GJORD[k]?.(s, p, t, halv);
-  if (krukaAv(k) || SAKER[k]?.skaffa?.av?.lera) krukaFormad(t); // det som formas av lera ska torka och brännas (steg 9.4.11, kruka.ts): lerkrukan och oljelampan (steg 12.4.2)
+  if (formasAvLera(k)) krukaFormad(t); // det som formas av lera ska torka och brännas (steg 9.4.11, kruka.ts): lerkrukan och oljelampan (steg 12.4.2)
   nyKvalitet(s, p, t, (p.task ? kvVid(s, p, p.task.act) : 0) + knivKv(s, p, k) + nalKv(s, p, k), sakNamn(k).toLowerCase(), p.task ? hantSkill(p, p.task) : undefined, p.task ? kunnaVikt(p.task.act, k) : 1); // med handlingens färdighet (steg 13.9.7), som betyder mer ju högre sakens nivå (steg 13.9.8) // hur bra det blev (kvalitet.ts), och bättre med järnkniven (steg 12.2.6)
-  nyttVid(s, t); gjort(s, p, 'gjort');
+  if (arbetarAt(p) === undefined) nyttVid(s, t); gjort(s, p, 'gjort'); // det som görs åt ett företag är ägarens och tas inte av byn (steg 16.3.239)
   slitVid(s, gruppOf(k) as Act, REDSKAP.bensylSlits); // det som kräver bänkens redskap (plaggen och vattensäcken), efter arbetet och inte saken
   if (syddMedNal(k)) { const n = nalTill(s, p, k); if (n && n !== 'jarnnal') slitRedskap(s, n, REDSKAP.bensylSlits); } // bänkens bennål slits av tyget (steg 13.3.4); järnnålen slits i slitNal
   // verktyget kan ha gått sönder under arbetet: då nämns det inte ("täljde byns första träspjut med .", steg 12.1.229)

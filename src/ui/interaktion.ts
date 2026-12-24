@@ -1,7 +1,7 @@
 import { stOrd, stor } from '../sim/ord';
 import * as PIXI from 'pixi.js';
 import { bordighet, fuktAv, husVisas, rutorAv, lagerIMening } from '../sim';
-import { viktAv, mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt, nyttSlag, lagerSkylt } from '../sim';
+import { viktAv, mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt, nyttSlag, lagerSkylt, FYND, GRUPPER, lagerPaRutan } from '../sim';
 import { iconImg, tecknet } from '../ikoner';
 import { $, esc, fmtN } from './hjalp';
 import { outPilesAt, piles, s, ui } from './lage';
@@ -231,7 +231,7 @@ satVisaPlats((x, y, zoom = 2.4) => { stopFollow(); cam.zoom = Math.max(cam.zoom,
 $('zHome').addEventListener('click', () => { stopFollow(); cam.zoom = 2.4; const f = bynsMitt(s); cam.x = f.x * TS; cam.y = f.y * TS; layout(); });
 
 // ---------- rutan i hörnet: vad som finns under musen ----------
-// bara underlaget och det som står där; vad som växer och lever på platsen finns i värmekartorna
+// bara underlaget och det som står där; är ett filter på visas också dess lager på rutan (steg 16.3.517)
 const stackTxt = (p: Pile) => `${sakNamn(p.k)} ${p.max === 1 ? '' : `${fmtN(p.n)} st, `}skick ${Math.round(condOf(p) * 100)} %`;
 // huset på rutan: en vägg eller ett golv i det, eller rummet under dess tak
 const sjoAt = (x: number, y: number) => inMap(x, y) ? sjoarna(s.seed).id[y * W + x] : -1;
@@ -284,6 +284,8 @@ function showHover(gx: number, gy: number) {
     const d = dorrDef(bit.dorr); // en dörr i öppningen (byggnad.ts)
     rows.push(`${iconImg(d?.ikon ?? M.ikon ?? '', 12)} <b>${esc(d?.namn ?? M.namn)}</b>${hus ? ` i ${esc(husVisas(s, hus).toLowerCase())}` : ''}${st ? ' · ' + st : ''}${d ? ` · håller värmen ${Math.round(d.tat * 100)} %` : ''}`);
   }
+  // filtrets lager på rutan: hur mycket som finns, och hur bra marken är för ett vilt djur, mot en mycket rik ruta
+  if (ui.filter) rows.push(`<b>${esc(GRUPPER[ui.filter].namn)}</b> · ${lagerPaRutan(s, ui.filter, i).map(q => `${iconImg(FYND[q.k].ikon, 12)} ${esc(FYND[q.k].namn)} ${Math.ceil(q.del * 100)} %`).join(' · ') || 'inget här'}`);
   const rum = roomAt(s, x, y);
   if (rum) {
     const hus = husById(s, rum.hus), n = sovplatser(s, rum), fns = rumVisas(s, rum).map(f => tecknet(f.ikon, f.ikon, 12)).join(''); // rummets taggar (RUMSTYPER i rum.ts)

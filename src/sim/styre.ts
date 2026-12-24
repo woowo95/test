@@ -20,6 +20,7 @@ import { DAY, HOUR, Person, State } from './typer';
 import { balans } from './balans';
 import { BYN } from './egendom';
 import { grundvarde } from './varde';
+import { annansI } from './agande';
 import { sakNamn } from './saker';
 import { ownMove, ownsAmount } from './lager';
 import { rnd } from './slump';
@@ -239,8 +240,8 @@ export interface PabudDef { namn: string; text: string; sed?: Sed; grupp?: strin
   radFaktor?: (s: State, p: Person, r: PabudRad) => number } // ett påbud som verkar på alla rader av ett slag (helgdagen på arbetet och fritiden, steg 15.4.4)
 export interface PabudRad { id: string; niva: number; vila?: true } // grans: påbudet flyttar en gräns (ransoneringen och fastan flyttar mättnaden man äter vid) i stället för poängen // Påbud som säger inte (steg 15.4.3): raderna påbudet säger inte om, och styrkan vid talet v (0 till 1)
 const PDEF = {
-  matlager: { grupp: 'forrad', kostnad: 1, namn: 'Mat', text: 'Hur många dygn mat byn ska ha i förrådet innan den slappnar av', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, fram: ['ledaren', 'forvaltare'], verkan: { ivardet: true, text: 'Dygnen mat som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('mat', pabud(s, 'matlager')) } },
-  vedlager: { grupp: 'forrad', kostnad: 1, namn: 'Ved', text: 'Hur många dygn ved byn ska ha i förrådet', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { ivardet: true, text: 'Dygnen ved som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('ved', pabud(s, 'vedlager')) } },
+  matlager: { grupp: 'forrad', kostnad: 1, namn: 'Mat', text: 'Hur många år maten i förrådet ska räcka innan byn slappnar av', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, fram: ['ledaren', 'forvaltare'], verkan: { ivardet: true, text: 'Åren som byn vill att maten ska räcka', tal: (s: State): number => onskatDygn('mat', pabud(s, 'matlager')) } },
+  vedlager: { grupp: 'forrad', kostnad: 1, namn: 'Ved', text: 'Hur många år veden i förrådet ska räcka', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { ivardet: true, text: 'Åren som byn vill att veden ska räcka', tal: (s: State): number => onskatDygn('ved', pabud(s, 'vedlager')) } },
   torkat: { grupp: 'forrad', namn: 'Torkat', text: 'Hur mycket av köttet och fisken som torkas på torkställningen', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Hur mycket av köttet och fisken som torkas', tal: (s: State): number => torkAndelKrok.f(pabud(s, 'torkat')) } },
   vinter: { grupp: 'forrad', namn: 'Inför vintern', text: 'Hur många fler som arbetar med maten och veden', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Gånger så många arbetar med maten och veden', tal: (s: State): number => 1 + PAB.hander * Math.max(0, pabud(s, 'vinter')) } },
   // arbetsordningen (steg 6.1.19, val.ts): ett påbud kan flytta en rad en nivå upp
@@ -326,8 +327,8 @@ const PDEF = {
   gaster: { grupper: { ensam: 1, drabbad: -1 }, namn: 'Gäster och främlingar', text: 'Hur gärna byn tar emot främlingar', lagen: ['Inte in', 'Försiktigt', 'Som byn vill', 'Välkomna'], fram: ['talsman'], hall: -1,
     brist: (s: State): number => gastIntryck(s), forbjuder: { rader: ['framlingIn'] }, // gånger poängen hos den som talat med främlingen (steg 16.1.77)
     verkan: { text: 'Läggs till viljan att ta emot en främling', tal: (s: State): number => PAB.gasterIn * pabud(s, 'gaster') } },
-  // rusmedlen (steg 15.6.5, syner.ts): en sträng ledare säger inte om flugsvampen och bolmörten (raden rusmedel i FRITID); synriten är fri
-  rus: { grupper: { beroende: -1 }, namn: 'Rusmedel', text: 'Om man får ta flugsvamp och bolmört', min: 0, lagen: ['Fritt', 'Helst inte', 'Förbjudet'], fram: ['ledaren'], allvar: 0.5, kostnad: 1, hav: 'Häv förbudet mot rusmedel',
+  // rusmedlen (steg 15.6.5, syner.ts): en sträng ledare säger inte om giftsvampen och bolmörten (raden rusmedel i FRITID); synriten är fri
+  rus: { grupper: { beroende: -1 }, namn: 'Rusmedel', text: 'Om man får ta giftsvamp och bolmört', min: 0, lagen: ['Fritt', 'Helst inte', 'Förbjudet'], fram: ['ledaren'], allvar: 0.5, kostnad: 1, hav: 'Häv förbudet mot rusmedel',
     asikt: (s, l) => clamp(drarSed(s, l, 'rus'), 0, 1), kan: (s: State): boolean => sedOppen(s, 'rus'), forbjuder: { rader: ['rusmedel'] },
     verkan: { text: 'Lusten att ta ett rusmedel för den som lyder helt, av den vanliga', hall: -1, tal: (s: State): number => 1 - PAB.lyder * pabud(s, 'rus') } },
   // hånet (steg 4.3.2.3, framtradande.ts): en ledare med låg empati förbjuder att man hånar hen när man uppträder
@@ -960,7 +961,7 @@ function doma(s: State, l: Person) {
 // böterna går till den drabbade ur den dömdes ägodelar (steg 8.4.7): det dyraste hen äger, en hel sak. Finns ingen drabbad
 // (ett bud som blivit lag) går de till byn
 function botes(s: State, q: Person, d: Person | undefined) {
-  const ag = (s.ting ?? []).filter(t => t.agare === q.id && t.bar === undefined && t.hos === undefined && t.lass === undefined);
+  const ag = (s.ting ?? []).filter(t => t.agare === q.id && !annansI(t) && t.bar === undefined && t.hos === undefined && t.lass === undefined);
   if (ag.length) { const t = ag.sort((a, b) => grundvarde(b.k) - grundvarde(a.k))[0]; t.agare = d?.id ?? BYN; count(s, 'boter'); log(s, `${q.name} gav ${sakNamn(t.k).toLowerCase()} till ${d?.name ?? 'byn'} i böter.`, 'rel', d ? [q.id, d.id] : [q.id]); return; }
   for (const k of ['grenar', 'ved', 'sten', 'flinta', 'rep']) if (ownsAmount(s, q, k) >= 1) { ownMove(s, k, Math.min(STR.bot, ownsAmount(s, q, k)), q.id, d?.id ?? BYN); count(s, 'boter'); return; }
 }
@@ -1036,7 +1037,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   // de andra skalorna låses upp när det de styr finns i byn (steg 8.4.11–8.4.13)
   if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarStrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
   if (!s.styre!.oppna.includes('natur') && (s.fallda ?? 0) > 0) oppnaSed(s, 'natur');
-  if (!s.styre!.oppna.includes('rus') && ((s.stat?.rus_flugsvamp ?? 0) + (s.stat?.rus_bolmort ?? 0)) > 0) oppnaSed(s, 'rus'); // det första rusmedlet (steg 15.6.5)
+  if (!s.styre!.oppna.includes('rus') && ((s.stat?.rus_giftsvamp ?? 0) + (s.stat?.rus_bolmort ?? 0)) > 0) oppnaSed(s, 'rus'); // det första rusmedlet (steg 15.6.5)
   s.styre!.lyder = byLyder(s); // hur väl byn lyder påbuden (Påbud som säger inte, steg 15.4.3)
   s.styre!.andel = andelNu(s); // påbudens andel (steg 16.1.78)
   fastaTro(s);

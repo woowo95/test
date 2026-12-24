@@ -1,7 +1,7 @@
 import { DAY, H, HOUR, Lardom, MIN, Person, Skill, State, Task, W } from './typer';
 import { SKRIFT } from './skriftTal';
 import { ALDER, ageOf, alive, byId, count, familjOf, forstaGang, living, log, relKey, stat } from './folk';
-import { TEK, TEKTAL, knows, learn } from './teknik';
+import { TEK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { getable, takeMaterial } from './behov';
 import { usable } from './lager';
 import { bitAt, roomAt } from './byggnad';
@@ -46,14 +46,15 @@ export type SkriftSlag = 'minne' | 'handelse' | 'helig' | 'lardom' | 'poesi' | '
 export type SkriftStadium = 'sten' | 'pergament' | 'bok';
 // skill = färdigheten som gör att man skriver slaget oftare (steg 10.6.5)
 // min = minuterna att skriva det för hand (SKRIFT.skrivMin om inget anges), ikon = symbolen i listan över skrifterna
-export const SKRIFTER: Record<SkriftSlag, { namn: string; stadier: SkriftStadium[]; skill: Skill; min?: number; ikon?: string }> = {
+// las = minuterna i ett läspass som längst (SKRIFT.lasMin om inget anges)
+export const SKRIFTER: Record<SkriftSlag, { namn: string; stadier: SkriftStadium[]; skill: Skill; min?: number; las?: number; ikon?: string }> = {
   minne: { namn: 'Minne', stadier: ['sten', 'pergament', 'bok'], skill: 'berattande' }, // en död, ur ristarens minne av hen
   handelse: { namn: 'Händelse', stadier: ['sten', 'pergament', 'bok'], skill: 'berattande' }, // en bedrift som ristaren minns
   helig: { namn: 'Heligt', stadier: ['sten', 'bok'], skill: 'skaldskap' }, // trons heliga kväden, som prästen eller lärjungen kan utantill (steg 10.6.2)
   lardom: { namn: 'Lärdom', stadier: ['pergament', 'bok'], skill: 'berattande' }, // priser, platser och faror (steg 10.6.5)
   poesi: { namn: 'Poesi', stadier: ['sten', 'pergament', 'bok'], skill: 'skaldskap' }, // skaldens kväde om någon
   berattelse: { namn: 'Berättelse', stadier: ['pergament', 'bok'], skill: 'berattande' }, // en historia om någon skrivaren minns
-  kunskap: { namn: 'Kunskap', stadier: ['bok'], skill: 'berattande' }, // en handbok om en teknik (steg 10.6.6)
+  kunskap: { namn: 'Kunskap', stadier: ['bok'], skill: 'berattande', las: SKRIFT.lasBokMin }, // en handbok om en teknik (steg 10.6.6)
   lag: { namn: 'Lag', stadier: ['sten', 'pergament', 'bok'], skill: 'berattande' }, // en lag med sitt straff, så att byn klarar fler (steg 10.6.10)
   karta: { namn: 'Karta', stadier: ['pergament', 'bok'], skill: 'berattande', min: 4, ikon: 'karta' }, // platser i världen som ritaren känner (steg 11.7.1)
   byn: { namn: 'Om en by', stadier: ['bok'], skill: 'berattande', min: 4 }, // en by som skrivaren bott i eller besökt, med uppgifterna från den tiden (steg 11.7.7)
@@ -228,20 +229,22 @@ export function runstenKlar(s: State, p: Person, t: Task) {
 }
 
 // ---------- att läsa stenen ----------
-// en gång i timmen (TAKTER): om varje tro har en helig skrift, och den som är vaken nära en sten läser den och får intrycket i andra hand, med ristaren som källa;
+// en gång i timmen (TAKTER): om varje tro har en helig skrift, och den som är vaken, gammal nog och nära en sten läser den och får intrycket i andra hand, med ristaren som källa;
 // en sten efter en död påminner om hen, så att minnet bleknar långsammare (paminn)
 export function runstenTimme(s: State) {
   skriftBorta(s);
   for (const tr of s.tron ?? []) { const har = heligaStenar(s, tr).length > 0 || bockerna(s).some(b => b.delar?.some(k => k.slag === 'helig' && k.tro === tr.id)); if (har) tr.skrift = true; else delete tr.skrift; } // om tron har en helig skrift (steg 10.6.3): en helig sten eller de heliga kvädena i en bok (steg 12.1.61)
   // handböckerna (steg 10.6.6): när den sista som kunde en teknik är borta säger krönikan att konsten står kvar i boken
   for (const b of bockerna(s)) for (const k of b.delar ?? []) {
-    if (!k.tek || k.ensam || living(s).some(q => !q.gast && knows(q, k.tek!))) continue;
+    if (!k.tek) continue;
+    if (living(s).some(q => !q.gast && knows(q, k.tek!))) { delete k.ensam; continue; } // någon har lärt sig den ur boken: dör också hen skrivs raden igen (steg 16.3.230)
+    if (k.ensam) continue;
     k.ensam = true;
     const rad = `Ingen i byn kan längre ${goraUtan(TEK[k.tek]!)}, men konsten står kvar i ${gen(k.av.namn)} bok.`;
     log(s, rad, 'skill', [k.av.id]); kronikaBer(s, 'k_konstIBok', b.id, { konst: goraUtan(TEK[k.tek]!), av: k.av.namn });
   }
   if (!s.runstenar?.length) return;
-  const folk = living(s).filter(q => q.task?.act !== 'sova');
+  const folk = living(s).filter(q => q.task?.act !== 'sova' && ageOf(q, s.now) >= ALDER.lar); // de vakna som är gamla nog att lära sig (steg 16.3.231)
   for (const r of s.runstenar) for (const q of folk) {
     if (Math.hypot(q.x - r.x - 0.5, q.y - r.y - 0.5) > SKRIFT.las) continue;
     for (const b of r.bev ?? []) lasIntryck(s, q, r.om, b, r.av.id, SKRIFT.lasVikt);
@@ -467,6 +470,14 @@ export function lasNytta(s: State, q: Person, k: Skrift) {
   if (!b || !k.om || kanBev(q, k.om.id, b)) return 0;
   return SKRIFT.lasHandelse * HANDELSER[b.h].vikt + (k.slag === 'poesi' || k.slag === 'berattelse' ? SKRIFT.lasGladje : 0);
 }
+// så stor del av en teknik en timmes läsning i handboken ger q (steg 16.3.228): som lärlingens timme hos mästaren
+// (arbetaBredvid i teknik.ts), delat med SKRIFT.bokLangsam
+export const bokTakt = (s: State, q: Person) => larTakt(s, q) / (TEKTAL.larlingTim * SKRIFT.bokLangsam);
+// så länge q läser i skriften i ett pass: slagets tid, och i en handbok inte längre än det som är kvar att lära ur den
+export function lasTid(s: State, q: Person, k: Skrift) {
+  const max = (SKRIFTER[k.slag].las ?? SKRIFT.lasMin) * MIN;
+  return k.tek ? Math.min(max, Math.ceil((narAv(k) - (q.tek?.[k.tek] ?? 0)) / bokTakt(s, q) * HOUR)) : max;
+}
 // läsvikten i valet av fritid: den högsta nyttan bland bladen q kommer åt, gånger ljuset där bladet ligger
 export function lasVal(s: State, q: Person) {
   if (q.gast || ageOf(q, s.now) < ALDER.vuxen) return undefined;
@@ -479,7 +490,7 @@ export function lasVal(s: State, q: Person) {
     if (ljus >= SKRIFT.ljusMin && (!best || w > best.w)) best = { w, t, spot: at };
   }
   const k = best && basta(s, q, best.t)!.k;
-  return best && k && { w: best.w, ref: best.t.id, spot: best.spot, why: `Vill läsa ${k.titel.charAt(0).toLowerCase() + k.titel.slice(1)}${best.t.delar ? ' i boken' : ''}` };
+  return best && k && { w: best.w, ref: best.t.id, spot: best.spot, dur: lasTid(s, q, k), why: `Vill läsa ${k.titel.charAt(0).toLowerCase() + k.titel.slice(1)}${best.t.delar ? ' i boken' : ''}` };
 }
 // den skrift på bladet eller i boken som är mest till nytta för q
 function basta(s: State, q: Person, t: Ting) {
@@ -554,10 +565,10 @@ export function lasKlar(s: State, q: Person, t: Task) {
   if (!k || !at || skrivLjus(s, at.x, at.y) < SKRIFT.ljusMin) return;
   upplev(s, q, 'lasaBarn'); // barnet som läser (steg 12.1.133)
   const nar = narAv(k);
-  if (k.tek) { // handboken: tekniken lärs utan lärare, långsammare än av en mästare, och ur en dålig bara en del av vägen
-    const tk = TEK[k.tek]!, d = SKRIFT.bokLar * (TEKTAL.larBas + stat(q, 'intelligens', s.now) / 20);
+  if (k.tek) { // handboken: tekniken lärs utan lärare efter tiden passet tog, långsammare än av en mästare, och ur en dålig bara en del av vägen
+    const tk = TEK[k.tek]!, d = (t.until - (t.borjat ?? t.until)) / HOUR * bokTakt(s, q);
     q.tek ??= {}; q.tek[tk.id] = Math.max(q.tek[tk.id] ?? 0, Math.min(nar, (q.tek[tk.id] ?? 0) + d));
-    if (q.tek[tk.id]! >= 1) { q.tek[tk.id] = 0; learn(s, q, tk, s.people.find(x => x.id === k.av.id), 'bok'); log(s, `${q.name} lärde sig ${tk.namn.toLowerCase()} ur ${gen(k.av.namn)} bok.`, 'skill', [q.id]); count(s, 'bokLart'); }
+    if (q.tek[tk.id]! >= 1 - 1e-9) { q.tek[tk.id] = 0; learn(s, q, tk, s.people.find(x => x.id === k.av.id), 'bok'); log(s, `${q.name} lärde sig ${tk.namn.toLowerCase()} ur ${gen(k.av.namn)} bok.`, 'skill', [q.id]); count(s, 'bokLart'); }
   }
   if (k.tro !== undefined) tanke(q, 'lasteHeliga', s.now, { v: SKRIFT.heligTanke, tid: SKRIFT.heligTim * HOUR });
   if (k.lar) lasLardom(s, q, { ...k.lar, c: k.lar.c * nar }, k.av.id);

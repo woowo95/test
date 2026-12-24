@@ -5,7 +5,7 @@ import { materialBuffert } from '../../sim/forradsmal';
 import { BEAT, START } from '../kor';
 import { tekInfo } from '../../ui/flikar/teknik';
 import { setByn } from '../../ui/lage';
-import { setItems, setMat, setFood, samlarTur, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
+import { setItems, setMat, setFood, samlarTur, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel, valjIProvet } from './hjalp';
 
 SCENARIER.stenring = {
   lang: true,
@@ -35,8 +35,8 @@ SCENARIER.stenring = {
       setItems(f, { flinta, torrgras: 20, grenar: 20 }); setAmount(f, 'ved', 300); matNu(f, mat); f.arbBehov = undefined; let n = 0, samla = 0; // behoven räknas om (en gång i timmen i spelet, steg 6.2.21)
       for (let i = 0; i < 300; i++) {
         const p = living(f).filter(q => ageOf(q, f.now) >= ALDER.vuxen)[i % 4];
-        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
-        chooseTask(f, p); if (p.task?.sok) n++; if (p.task?.act === 'samla') samla++;
+        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1 });
+        valjIProvet(f, p); if (p.task?.sok) n++; if (p.task?.act === 'samla') samla++;
       }
       return `${n} av ${samla}`;
     };
@@ -48,8 +48,8 @@ SCENARIER.stenring = {
     const fm = SIM.vidStation(medBank(f, 'flatarbank'));
     for (let i = 0; i < 300; i++) {
       const p = living(f).filter(q => ageOf(q, f.now) >= ALDER.vuxen)[i % 4];
-      Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
-      chooseTask(f, p);
+      Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1 });
+      valjIProvet(f, p);
       if (p.task?.act === 'korg') { korgar++; if (p.task.sok || p.task.tandmat || Math.hypot(p.task.tx - fm.x, p.task.ty - fm.y) > 1.5) korgFel++; }
       p.task = undefined;
     }
@@ -63,8 +63,8 @@ SCENARIER.stenring = {
       for (let i = 0; i < 300; i++) {
         const p = andra[i % andra.length];
         l0.task = redan ? { act: 'samla', phase: 'do', tx: l0.x, ty: l0.y, until: f.now + HOUR, carry: 0, why: 'Samlar.', dark: false, sok: true } : undefined;
-        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
-        chooseTask(f, p); if (p.task?.sok) n++; p.task = undefined;
+        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1 });
+        valjIProvet(f, p); if (p.task?.sok) n++; p.task = undefined;
       }
       return n;
     };
@@ -623,6 +623,7 @@ SCENARIER.kista = {
     const q = living(s).find(r => r !== p && !SIM.tingOf(s).some(t => SIM.iSlag(t.k, 'yxa') && t.agare === r.id)) ?? q0;
     const yxa = egna[0]; yxa.vid = k?.id; yxa.x = k?.x; yxa.y = k?.y; yxa.hos = undefined;
     const iKistan0 = new Set(SIM.tingOf(s).filter(t => t.agare === p.id && iKistan(t)).map(t => t.id)); // p kan ha två yxor i kistan: q tar någon av dem
+    s.ting = SIM.tingOf(s).filter(t => !SIM.iSlag(t.k, 'yxa') || t.agare === p.id); // bara p:s yxor går att låna: p kan ha bytt bort en, och den nya ägarens tas annars
     const tagen = take(s, q, 'yxa'), tog = !!tagen && iKistan0.has(tagen.id);
     q.task = undefined; tidyTools(s); placeTools(s);
     const tillbaka = !!tagen && iKistan(tagen);

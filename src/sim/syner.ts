@@ -1,8 +1,8 @@
 // Rus och syner (steg 15.6.1–15.6.7, Mat, matlagning och dryck: Rus och syner). Utöver alkoholen (rus.ts) finns två starkare
-// rusmedel ur naturen, en rad var i registret RUSMEDEL: flugsvampen, som växer i skogen på hösten (lagret flugsvamp i FYND) och
+// rusmedel ur naturen, en rad var i registret RUSMEDEL: giftsvampen, som växer bland svampen i skogen (lagret giftsvamp i FYND) och
 // torkas på torkställningen, och bolmörten. Den som tar ett rusmedel får synernas rus (p.syn), ett tillstånd i hälsosystemet som
-// sänker förmågorna (rusFaktor i rus.ts) och går över med tiden (raden syner i TAKTER). Rå är flugsvampen giftig; torkad blir den
-// mindre giftig. Hur man gör den ofarlig är en lärdom (kunskapen flugsvamp), som den förgiftade lär sig och som sprids i samtalen,
+// sänker förmågorna (rusFaktor i rus.ts) och går över med tiden (raden syner i TAKTER). Rå är giftsvampen giftig; torkad blir den
+// mindre giftig. Hur man gör den ofarlig är en lärdom (kunskapen giftsvamp), som den förgiftade lär sig och som sprids i samtalen,
 // och den som inte kan det eller tar för mycket blir förgiftad (svampförgiftningen i sjukdom.ts).
 //
 // Ur den långa kodkartan (steg 16.1.47):
@@ -17,12 +17,13 @@
 // Bärsärkagången (steg 15.6.6): den som har synernas rus i striden är modigare (`rusMod` i kämpens mod, strid.ts) och
 // känner mindre smärta (`rusDov`, kämpens `dov` i `smartaAv`) men slår sämre (`rusTraff`, `rusSmid`), och den som
 // träffade får händelsen barsarkagang med intrycket bärsärk (efterStrid). Beroendet och abstinensen (steg 15.6.7):
-// registret `BEROENDE` (alkoholen, bolmörten och flugsvampen: hur lätt en dos ger beroende), blocket `BER`, `dos` (varje
+// registret `BEROENDE` (alkoholen, bolmörten och giftsvampen: hur lätt en dos ger beroende), blocket `BER`, `dos` (varje
 // dos, också alkoholen i `drickAlkohol`), `p.ber` och `p.abst`, och raden beroendet i TAKTER (`beroendeSteg`: beroendet
 // går över, och den beroende utan får abstinens: tanken, `rusFaktor` och hälsan). Den beroende längtar mer (`rusLust` i
 // rus.ts). På kvällen tar den som vill ett rusmedel (raden rusmedel i FRITID, val.ts, och handlingen rusa:
-// `rusmedelVal`, `rusmedelVikt` och `rusmedelPlats`, vid stacken eller krukan). Flugsvampen är ett lager i FYND, plockas
-// på samlarrundan på hösten (VILDA_ORTER i steg.ts) och torkas på torkställningen (RAVAROR i matlagning.ts). Bolmörten
+// `rusmedelVal`, `rusmedelVikt` och `rusmedelPlats`, vid stacken eller krukan). Giftsvampen är ett lager i FYND, och
+// den som känner igen den på samlarrundan tar med den när byn vill ha den (steg 16.3.466, `svampPlock` i fynd.ts, VILDA_ORTER i
+// rundmal.ts) och torkar den på torkställningen (RAVAROR i matlagning.ts). Bolmörten
 // (steg 15.6.2) är ett lager i FYND nära byn (`FANGST.bolmortR` från området), plockas på samlarrundan på sommaren och hösten,
 // odlas i krukan (GRODOR), kokas i örtköket till bolmörtsdryck (TILLVERKA koka_bolmort, VATSKOR) och bryggs i ölet
 // (BRYGD bolmortsol, VATSKOR med `syn`, som `drickAlkohol` i rus.ts lägger till synerna). Scenarierna i fas15-48.ts.
@@ -49,6 +50,7 @@ export const SYN = balans('syner', {
   fart: 0.5, // gången och händigheten sjunker så här mycket per helt rus (rusFaktor i rus.ts) ...
   smid: 6, traff: 4, // ... och smidigheten och skickligheten i striden så här många poäng per helt rus, som alkoholen (en dos ger mer rus än en dryck; bärsärken slår sämre, steg 15.6.6)
   fara: 0.8, // ... och fiendernas styrka och modfallen ser så här mycket mindre ut per helt rus när hen väger striden, som alkoholen (rusFara i rus.ts, steg 16.3.185)
+  prat: 0.3, // ... och samtalen och lusten att umgås 1 + detta × ruset gånger större, mindre än av alkoholen (rusPrat i rus.ts, steg 16.3.510)
   max: 2, // ruset blir aldrig större än så här
   // giftet (steg 15.6.1): chansen att bli förgiftad av en dos
   torrGift: 0.3, // den torkade, för den som inte kan göra den ofarlig (kunskapen 0) ...
@@ -96,7 +98,7 @@ export const BER = balans('beroende', {
 export const BEROENDE = {
   alkohol: { namn: 'alkohol', latt: 0.25 },
   bolmort: { namn: 'bolmört', latt: 0.25 },
-  flugsvamp: { namn: 'flugsvamp', latt: 0.01 },
+  giftsvamp: { namn: 'giftsvamp', latt: 0.01 },
 } satisfies Record<string, { namn: string; latt: number }>;
 export type BeroendeId = keyof typeof BEROENDE;
 
@@ -107,7 +109,7 @@ export type BeroendeId = keyof typeof BEROENDE;
 // mal = förrådsmålet som följer förbrukningen
 export interface Rusmedel { tecken: TeckenTyp; /* tecknet en syn kan vara (religion.ts) */ namn: string; bf: string; saker?: readonly string[]; vatska?: VatskaId; syn: number; kunskap?: string; gift?: number; sjuk: SjukId; mal: string }
 export const RUSMEDEL = {
-  flugsvamp: { tecken: 'svampsyn', namn: 'Flugsvamp', bf: 'flugsvamp', saker: ['torrflugsvamp'], syn: 0.6, kunskap: 'flugsvamp', sjuk: 'svampforgiftning', mal: 'flugsvamp' },
+  giftsvamp: { tecken: 'svampsyn', namn: 'Giftsvamp', bf: 'giftsvamp', saker: ['torrgiftsvamp'], syn: 0.6, kunskap: 'giftsvamp', sjuk: 'svampforgiftning', mal: 'giftsvamp' },
   // bolmörten (steg 15.6.2): kraftiga syner, och farlig i för stor mängd (SYN.forMycket)
   bolmort: { tecken: 'bolmortsyn', namn: 'Bolmörtsdryck', bf: 'bolmört', vatska: 'bolmortsdryck', syn: 0.9, gift: 0.03, sjuk: 'bolmortforgiftning', mal: 'bolmortsdryck' },
 } satisfies Record<string, Rusmedel>;
@@ -189,7 +191,7 @@ function forgiftad(s: State, p: Person, r: Rusmedel) {
 export function synerSteg(s: State, dtSec: number) {
   const h = dtSec / HOUR_S;
   for (const p of living(s)) if (p.syn) {
-    const r = RUSMEDEL[(p.synK ?? 'flugsvamp') as RusmedelId] as Rusmedel;
+    const r = RUSMEDEL[(p.synK ?? 'giftsvamp') as RusmedelId] as Rusmedel;
     if (chance(s, SYN.synTim * p.syn / HOUR_S, dtSec, 'tro', p)) {
       count(s, 'synSedd'); upplev(s, p, 'syn', r.bf);
       if (rnd(s, 'tro', p) < SYN.teckenAndel) tecken(s, p, r.tecken);

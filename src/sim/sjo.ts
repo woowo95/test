@@ -149,8 +149,9 @@ function vattenOf(s: State) {
     const { land } = djupOf(s.seed);
     for (let i = 0; i < W * H; i++) if (m[i] !== T.Vatten && m[i] !== T.Sten && land[i] <= fl) tiles[i] = T.Vatten;
   }
-  // bryggorna (steg 7.3.9): rutan går att gå och stå på, och den räknas som strand, så att man fiskar och dricker där
-  if (br) {
+  // bryggorna (steg 7.3.9): rutan går att gå och stå på, och den räknas som strand, så att man fiskar och dricker där. Vid en
+  // översvämning står bryggan under vattnet som stranden den börjar vid, och är vatten tills det sjunkit undan (steg 16.3.513)
+  if (br && !fl) {
     if (tiles === m) tiles = m.slice();
     for (const b of s.byggen ?? []) if (arBrygga(b) && b.b >= 1) tiles[b.y * W + b.x] = T.Lera;
   }

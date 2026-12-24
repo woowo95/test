@@ -28,7 +28,7 @@ const narstaende = (p: Person, q: Person) => p.partner === q.id || q.partner ===
 // den anhöriga hemma som utlyser: den som har mest över
 function anhorig(s: State, sl: Sallskap): Person | undefined {
   const medl = sl.medl.map(id => s.people.find(q => q.id === id)).filter(Boolean) as Person[];
-  const kan = living(s).filter(p => !p.gast && !sl.medl.includes(p.id) && !sallskapFor(s.varld, p.id) && medl.some(q => narstaende(p, q)));
+  const kan = living(s).filter(p => !p.gast && !sl.medl.includes(p.id) && !sallskapFor(s, p.id) && medl.some(q => narstaende(p, q)));
   return kan.sort((a, b) => overVarde(s, b) - overVarde(s, a) || a.id - b.id)[0];
 }
 const vilseFor = (s: State, id: number) => uppdragen(s.varld!).find(u => u.k === 'vilsegang' && u.om === id);

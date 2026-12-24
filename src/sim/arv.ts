@@ -14,13 +14,13 @@ import { antal, iMening, slaktOrd } from './ord';
 // Ur den långa kodkartan (steg 16.1.47):
 // Delningen efter rikedom och arvingarnas behov gäller inte.
 import { husNytt } from './byggnad';
-import { tingOf, type Ting } from './agande';
+import { annansI, iAndras, innehallKrok, tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
 import { count, isKin, isParent, living, log } from './folk';
 import { kronikaBer } from './historik';
 import { capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
 import { SAKER, sakNamn, tingNamn, viktOf } from './saker';
-import { grundvarde, husVarde, tingVarde, varuVarde } from './varde';
+import { agtVarde, grundvarde, husVarde, tingVarde, varuVarde } from './varde';
 import { housesOf } from './byggnad';
 import { husNamn } from './byggnader';
 import { Person, State } from './typer';
@@ -62,8 +62,11 @@ export function inherit(s: State, p: Person) {
     husNytt(s, h, 'ag', `Nyss ärvt av ${arvinge.name}.`);
     if (h.namn === husNamn(p.name)) h.namn = husNamn(arvinge.name);
   }
-  const tools = tingOf(s).filter(t => t.agare === p.id).sort((a, b) => tingVarde(b) - tingVarde(a) || a.id - b.id);
-  for (const t of tools) ge(tingNamn(t).toLowerCase(), tingVarde(t), id => { t.agare = id; }, tingNamn(t) === sakNamn(t.k) ? t.k : undefined); // vanliga saker räknas ihop per slag
+  const tools = tingOf(s).filter(t => t.agare === p.id).sort((a, b) => agtVarde(b, p.id) - agtVarde(a, p.id) || a.id - b.id);
+  for (const t of tools) ge(tingNamn(t).toLowerCase(), agtVarde(t, p.id), id => { t.agare = id; }, tingNamn(t) === sakNamn(t.k) ? t.k : undefined); // vanliga saker räknas ihop per slag
+  // det hen hade i andras krukor (steg 16.3.443) ärvs för sig, och krukan är kvar hos sin ägare
+  const drycker = iAndras(s, p.id);
+  for (const t of drycker) ge(`${t.inne!.n} ${innehallKrok.namn(t.inne!.v)}`, agtVarde(t, p.id), id => { t.inne!.ag = id; });
   // djuren (steg 9.8.1) ärvs som redskapen, ett i taget till den som hittills fått minst. Det trogna djuret (fältet lojal, hunden) ärvs inte: det går till den som matat det mest (steg 9.8.3 och 16.3.141, tamdjur.ts)
   for (const d of tamdjurOf(s).filter(d => d.agare === p.id && !tamArt(d.art).lojal).sort((a, b) => a.id - b.id)) ge(`${tamArt(d.art).ord[0]} ${tamArt(d.art).ord[1]}`, tamVarde(d.art), id => { d.agare = id; });
   // bikupan (steg 10.10.16) ärvs som djuren, en kupa i taget till den som hittills fått minst
@@ -94,7 +97,7 @@ export function inherit(s: State, p: Person) {
     const text = `${h.name} ärvde ${lista(fick[i])} efter ${p.name}.`;
     log(s, text, 'death', [h.id, p.id]); kronikaBer(s, 'k_arv', h.id, { arvinge: h.name, arv: arvKort(fick[i], varde[i]), dod: p.name, rel: h.partner === p.id || p.partner === h.id ? (p.sex === 'k' ? 'hustru' : 'man') : slaktOrd(h, p) });
   });
-  if (tools.length || hus.length || Object.keys(eget).length) count(s, 'arv'); // bara när något gick till en arvinge
+  if (tools.length || drycker.length || hus.length || Object.keys(eget).length) count(s, 'arv'); // bara när något gick till en arvinge
 }
 
 // p flyttar: hen tar med sig det mest värda för vikten av sitt eget, så mycket hen orkar bära (redskapen efter vad de
@@ -108,7 +111,7 @@ export function packUp(s: State, p: Person): Packat {
   let kvar = capacity(s, p);
   const eget = ownedAll(s, p.id);
   const saker = [
-    ...tingOf(s).filter(t => t.agare === p.id).map(t => ({ k: t.k, ting: t.id, n: 1, per: tingVarde(t) / viktOf(t.k), bord: viktOf(t.k) })),
+    ...tingOf(s).filter(t => t.agare === p.id && !annansI(t)).map(t => ({ k: t.k, ting: t.id, n: 1, per: tingVarde(t) / viktOf(t.k), bord: viktOf(t.k) })),
     ...Object.keys(eget).map(k => ({ k, ting: undefined, n: eget[k], per: grundvarde(k) / viktOf(k), bord: viktOf(k) })),
   ].sort((a, b) => b.per - a.per || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)); // inte localeCompare: ordningen får inte bero på språket
   for (const x of saker) {
