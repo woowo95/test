@@ -12300,21 +12300,22 @@ SCENARIER.vacktresa = {
         vantar = living(som).filter(q => !q.gast && sl.medl.includes(q.id) && SIM.sallskapFor(som, q.id)).length;
         SIM.useMap(s);
       }
-      kor(s, 48, () => {
+      // två dygn med den väckta byn; utan den räcker det att sällskapet hunnit hem
+      for (let i = 0; i < 48 && (b || sl.skede !== 'hemma'); i++) kor(s, 1, () => {
         notera(); seI();
         if (!b || s.now < sen) return;
         sen = s.now + 2 * HOUR; SIM.useMap(b);
         for (const q of vuxna(b)) { matt.prov++; if (SIM.resaPlan(b, q, 99, 99)) matt.resor++; }
         SIM.useMap(s);
       });
-      return { s, vl, b, sl, gang, matt, somHuvudby, vantar, granne, led, nya: (vl.nastaSallskap ?? 0) - nya0, hemma: (s.stat?.['resa samlas'] ?? 0) - hemma0 };
+      return { s, vl, b, sl, antal: vl.nastaSallskap, gang, matt, somHuvudby, vantar, granne, led, nya: (vl.nastaSallskap ?? 0) - nya0, hemma: (s.stat?.['resa samlas'] ?? 0) - hemma0 };
     };
     const utan = spela(false), med = spela(true), b = med.b!, m = med.matt;
     ut.push([`${med.sl.medl.length} i huvudbyn samlas till en resa, och ${m.par} i den väckta byn ${med.granne.namn} har samma nummer (som huvudby hade ${med.vantar} av dem varit med i sällskapet)`, m.par >= 1 && med.vantar >= 1]);
     ut.push([`ingen av dem har resan att välja (${m.val} gånger), och ingen i den väckta byn får uppgiften att resa på två dygn (${[...new Set(m.uppg)].slice(0, 3).join(', ') || 'aldrig'})`, !m.val && !m.uppg.length]);
     ut.push([`ingen vuxen i den väckta byn har en resa att samla till (${m.resor} av ${m.prov} frågor; som huvudby hade ${med.somHuvudby} haft det)`, m.prov > 0 && !m.resor && med.somHuvudby > 0]);
     ut.push([`inget sällskap kom från den väckta byn (${med.nya} nya i världen, ${med.hemma} av dem från huvudbyn)`, med.nya === med.hemma && !b.stat?.['resa samlas']]);
-    ut.push([`och den kan inte bilda ett (${vuxna(b).length} vuxna provade)`, vuxna(b).every(q => !SIM.nyttSallskap(b, q, med.sl.mal, 'handel')) && (med.vl.nastaSallskap ?? 0) === (utan.vl.nastaSallskap ?? 0)]);
+    ut.push([`och den kan inte bilda ett (${vuxna(b).length} vuxna provade)`, vuxna(b).every(q => !SIM.nyttSallskap(b, q, med.sl.mal, 'handel')) && med.vl.nastaSallskap === med.antal]);
     ut.push([`huvudbyns sällskap samlas, går och kommer fram (timmar: ${med.gang.join(', ')}) som när ingen by är väckt (${utan.gang.join(', ')})`, med.gang.some(g => g.startsWith('framme')) && med.gang.join() === utan.gang.join() && med.sl.medl.join() === utan.sl.medl.join()]);
     const lika = living(b).find(q => !q.gast && SIM.byId(med.s, q.id))!, av = { k: 'person', person: lika.id } as SIM.Utlysare;
     ut.push([`den som utlyst ett uppdrag heter ${SIM.utlysarNamn(med.s, med.vl, av)} i huvudbyn, och i den väckta byn står det "${SIM.utlysarNamn(b, med.vl, av)}" (där har ${lika.name} samma nummer)`, SIM.utlysarNamn(med.s, med.vl, av) === SIM.byId(med.s, lika.id)!.name && !SIM.utlysarNamn(b, med.vl, av).includes(lika.name)]);
@@ -15319,6 +15320,15 @@ SCENARIER.andrasfisk = {
         SIM.put(s, byns, 6, { [agare.id]: 6 }); rutt(s, byns, 2); const v = valj(s, p); pass(s, p, act);
         ut.push([`partnerns görs, och det som blir är partnerns (${JSON.stringify(v)}; ${av(s, agare, ger)} ${ger} är partnerns, ${av(s, p, ger)} hens)`, (v[act] ?? 0) === 40 && av(s, agare, byns) === 0 && av(s, agare, ger) > 0 && av(s, p, ger) === 0]);
       }
+    }
+    { // den andras kött ligger på marken intill grillen, utanför lagret: det är den andras också för den som väljer vad som ska hämtas dit
+      const { s, p, agare } = grund(); medBank(s, 'grill'); tandEld(s); p.pot.empati = 20;
+      SIM.put(s, 'fisk', 6); p.task = undefined; fyll(p);
+      const g = SIM.stationerOf(s).find(t => t.k === 'grill')!; p.x = g.x + 1.5; p.y = g.y + 1.5;
+      const at = [2, 1, 0, -1].flatMap(dy => [0, 1, 2, -1].map(dx => ({ x: g.x + dx, y: g.y + dy }))).find(q => !SIM.isStored(s, q.x, q.y) && SIM.iRackvidd(p, q) && !(s.stackar ?? []).some(a => a.x === q.x && a.y === q.y))!;
+      (s.stackar ??= []).push({ k: 'kott', n: 9, c: 1, x: at.x, y: at.y, ag: { [agare.id]: 9 } }); SIM.changed(s);
+      const vid = SIM.iHelaForradet(() => [SIM.amountOf(s, 'kott'), SIM.farTa(s, p, 'kott'), SIM.farTa(s, agare, 'kott')], p), n = pass(s, p, 'grilla');
+      ut.push([`den andras kött intill grillen (${vid[0]}, varav hen får ta ${vid[1]} och ägaren ${vid[2]}): hen hämtar byns fisk och grillar den (${SIM.amountOf(s, 'fisk')} av 6 kvar, valt ${n} gånger), och köttet ligger kvar`, vid.join() === '9,0,9' && SIM.amountOf(s, 'fisk') < 6 && n >= 1 && n <= 5 && (s.stackar ?? []).filter(a => a.k === 'kott').reduce((m, a) => m + (a.ag?.[agare.id] ?? 0), 0) === 9]);
     }
     // de andra raderna i HAMTAS där saken förblir ägarens
     const { s, p, agare } = grund(); medBank(s, 'grill'); medBank(s, 'tork'); tandEld(s);
