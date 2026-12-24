@@ -15783,12 +15783,12 @@ SCENARIER.ambetsplagg = {
     S.provkrona = { ...S.mossa_kaninskinn!, namn: 'Krona', grupp: 'provkrona', klad: { plats: 'huvud', varme: -0.1, dygn: 10, for: 'ledare', ambete: true } };
     kl.push('provkrona');
     const krona = S.provkrona!.klad!;
-    // en by på vintern där de tre första vuxna har plagget eget på platsen (mössan, rocken), och ämbetets plagg k ligger fritt i byn.
+    // en by där alla som plagget eget passar har ett på platsen (mössan, rocken; ingen behöver låna ledarens), och ämbetets plagg k ligger fritt i byn.
     // Den andra är ledare, så att den första får välja kläder före hen
     const by = (k: string, eget: string) => {
       const s = SIM.createState(3, START), v = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), l = v[1]!, plats = S[k]!.klad!.plats;
       s.ting = SIM.tingOf(s).filter(t => S[t.k]?.klad?.plats !== plats);
-      const egna = [v[0]!, l, v[2]!].map(p => { const t = SIM.newTing(s, eget, 1, p.id); t.bar = p.id; t.x = t.y = undefined; return t; });
+      const egna = SIM.living(s).filter(p => SIM.kladFor(s, p, eget)).map(p => { const t = SIM.newTing(s, eget, 1, p.id); t.bar = p.id; t.x = t.y = undefined; return t; });
       satLedare(s, l);
       const t = SIM.newTing(s, k, 1, SIM.BYN); t.x = Math.floor(v[0]!.x); t.y = Math.floor(v[0]!.y);
       return { s, v, l, t, egna, plats };
@@ -15798,7 +15798,7 @@ SCENARIER.ambetsplagg = {
     const foljd = (k: string, eget: string) => {
       const b = by(k, eget), { s, v, l, t } = b, nasta = v[2]!;
       SIM.stepKlader(s); SIM.stepKlader(s);
-      const ledaren = t.bar === l.id && pa(b, l).length === 1, av = b.egna[1]!.bar === undefined;
+      const ledaren = t.bar === l.id && pa(b, l).length === 1, av = b.egna.find(q => q.agare === b.l.id)!.bar === undefined;
       const andra = SIM.living(s).every(p => p === l || !pa(b, p).includes(t));
       SIM.slutarStyre(s, 'avsattes'); SIM.stepKlader(s);
       const tappat = t.bar === undefined, igen = pa(b, l).some(q => q.k === eget);
@@ -15809,7 +15809,7 @@ SCENARIER.ambetsplagg = {
     const ord = (x: ReturnType<typeof foljd>) => Object.entries(x).filter(([, v]) => !v).map(([n]) => n).join(', ') || 'allt stämmer';
     const radRustning = (k: string, rust: string) => { // ledaren har en rustning på platsen
       const b = by(k, rust); SIM.stepKlader(b.s);
-      return b.t.bar === undefined && b.egna[1]!.bar === b.l.id;
+      return b.t.bar === undefined && b.egna.find(q => q.agare === b.l.id)!.bar === b.l.id;
     };
     // den som fryser utan något på platsen: får hen hämta plagget för att bli varm (varmarePlagg)?
     const hamtar = (k: string) => { const b = by(k, 'mossa_kaninskinn'); b.s.ting = SIM.tingOf(b.s).filter(t => !S[t.k]?.klad || t === b.t); return [b.v[0]!, b.l].some(p => SIM.varmarePlagg(b.s, p).some(x => x.t === b.t)); };
