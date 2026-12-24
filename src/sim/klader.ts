@@ -137,7 +137,7 @@ const PLAGG_DEF = {
   // materialets, som för halmen är under noll)
   hatt: { namn: 'Hatt', ord: 'en hatt', plats: 'huvud', mangd: RECEPT.hatt.mangd, varme: 0.15, dygn: 3, vikt: 0.2, tek: 'korg', min: RECEPT.hatt.min, slag: ['halm'],
     forsta: '{namn} flätade byns första {plagg}. Den skuggar huvudet i värmen.' },
-  ryggsack: { namn: 'Ryggsäck', ord: 'en ryggsäck', plats: 'rygg', mangd: RECEPT.ryggsack.mangd, med: RECEPT.ryggsack.av, varme: 0, dygn: 10, vikt: 1, tek: 'ryggsack', min: RECEPT.ryggsack.min, slag: ['skinn', 'lader'], rygg: 20, ersatter: 'korg',
+  ryggsack: { namn: 'Ryggsäck', ord: 'en ryggsäck', plats: 'rygg', mangd: RECEPT.ryggsack.mangd, med: RECEPT.ryggsack.av, varme: 0, dygn: 10, vikt: 2, tek: 'ryggsack', min: RECEPT.ryggsack.min, slag: ['skinn', 'lader'], rygg: 20, ersatter: 'korg',
     forsta: '{namn} sydde byns första {plagg}. Den som samlar plockar rakt ner i den och bär dubbelt så mycket.' }, // steg 7.1.3
   // bärselen (steg 13.2.3): modern bär sitt spädbarn i den till arbetet och kan amma det där (barsele.ts)
   barsele: { namn: 'Bärsele', ord: 'en bärsele', plats: 'brost', mangd: RECEPT.barsele.mangd, med: RECEPT.barsele.av, varme: 0, dygn: 10, vikt: 0.5, tek: 'skinnklader', min: RECEPT.barsele.min, slag: ['skinn', 'lader'], sele: true,

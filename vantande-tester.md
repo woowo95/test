@@ -156,3 +156,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
 - Till fasens Balans: om teet räcker till de sjuka när det också dricks mot törsten (`DRYCK.teVarde` 0,65 och målet `vill: 2` i `koka_te`).
+
+## Steg 16.3.505 Ryggsäcken väger 2
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
