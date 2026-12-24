@@ -878,7 +878,8 @@ function budNu(s: State, h: Handlare, a: Affar, M: Part) {
     }
     a.kop = b.betal.filter(w => w.n >= 1);
     if (!a.kop.length) return false;
-    if (farFor(a.kop, M) >= gerFor(a.bud, M) - 1e-9) return true;
+    // lönar det sig för kunden? Ett pris i bara silver är avrundat till hela silver och får vara upp till ett halvt för lågt
+    if (farFor(a.kop, M) >= gerFor(a.bud, M) - (a.kop.every(w => arPengar(w.k)) ? 0.5 : 1e-9)) return true;
     // silvret räcker inte, och de varor handlaren ger i stället har kunden mindre nytta av än det hen säljer: hen säljer mindre (steg 16.3.459)
     const sist = a.bud[a.bud.length - 1];
     if (!sist.t && sist.n > 1) sist.n = Math.floor(sist.n / 2); else a.bud.pop();
