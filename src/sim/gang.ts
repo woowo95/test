@@ -21,7 +21,7 @@ import { kanGa, rorlighetSkador } from './halsa';
 import { yrselFaktor } from './naring';
 import { groundOf, tileOf } from './mark';
 import { BAR, FOREST, Ground, HIGH, VAG, isSoil, markFart, myrBroms, speedAt } from './vag';
-import { Person, State, W } from './typer';
+import { Act, Person, State, W } from './typer';
 import { SAKER } from './saker';
 import { tingOf } from './agande';
 import { leraPaMarken, snoPaMarken } from './vader';
@@ -80,6 +80,9 @@ function barVader(s: State, i: number, snoF: number, lera: number) {
   const g = groundOf(s), sno = snoF < 1 ? 1 - (1 - snoF) * (1 - snoSmalt(s, x, y)) : 1;
   return lera > 0 && isSoil(g.tiles[i]) && g.cover[i] < BAR ? sno * (1 - GANG.leraBroms * lera) : sno;
 }
+// kan p gå dit uppgiften v går (steg 16.3.494): samma väg som gången söker (walk i steg.ts, satt där), så att valet inte säger ja till
+// en plats som gången avbryter
+export const gangKrok: { nar: (s: State, p: Person, v: { act: Act; ref?: number; site?: { x: number; y: number } }, till: { x: number; y: number }) => boolean } = { nar: () => true };
 // farten på rutan i av vägen och vädret (steg 16.3.23 och 16.3.52): på en färdig väg GANG.vagFart, där varken snön eller leran
 // bromsar; annars snön och leran på den bara marken (barVader)
 export const vaderFart = (s: State, i: number, snoF: number, lera: number) => groundOf(s).vag?.[i] ? GANG.vagFart : barVader(s, i, snoF, lera);

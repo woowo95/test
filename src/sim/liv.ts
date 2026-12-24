@@ -45,7 +45,7 @@ import { larmAvbryter, vaken } from './handlingar';
 import { gravgava, tvivla } from './kultlatt';
 import { barSmitta, insjukna } from './sjukdom';
 import { nyttILarmet } from './roller';
-import { forlossKropp, forlossRisk, hjalparen } from './forlossning';
+import { forlossBlod, forlossKropp, forlossRisk, hjalparen } from './forlossning';
 import { tanke, tankeText } from './tankar';
 import { HALSA, OLYCKOR_LAGE, narOm, sarDod, sarOrsak, vardOvning } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
@@ -136,7 +136,7 @@ const DOD = {
   olycka: { text: 'i en olycka', efter: 'efter en olycka', sar: true },
   gungfly: { text: 'i gungflyet', gud: 'sjon', sorg: true, efter: 'efter fallet i gungflyet', sar: true }, // myren (OLYCKOR MYR i halsa.ts, steg 16.1.149)
   drunkning: { text: 'under isen', gud: 'vintern', sorg: true, efter: 'efter fallet genom isen' }, // genom isen (OLYCKOR_LAGE i halsa.ts, steg 12.1.141)
-  barnsang: { text: 'i barnsäng', gud: 'atten' },
+  barnsang: { text: 'i barnsäng', gud: 'atten', efter: 'i barnsäng' }, // efter: av blodförlust i barnsäng (forlossBlod, steg 16.3.503)
   varg: { text: 'av vargar', gud: 'jakt', kampe: true, sorg: true, efter: 'efter vargarnas bett' }, // steg 3.7.1 (varg.ts)
   bjorn: { text: 'av en björn', gud: 'jakt', kampe: true, sorg: true, efter: 'efter björnens anfall' }, // steg 6.6.5 (bjorn.ts)
   tornado: { text: 'i en tornado', gud: 'aska', efter: 'efter tornadon' }, // steg 3.8.4 (tornado.ts)
@@ -239,6 +239,7 @@ export function birth(s: State, mother: Person) {
     count(s, 'dodfodda'); log(s, `${gen(mother.name)} barn dog när det föddes. ${risk.f.text}`, 'death', [mother.id]); notis(s, 'dodfodd', `${gen(mother.name)} barn dog när det föddes. ${risk.f.text}`, [mother.id]);
     tanke(mother, 'forloradeBarnet', s.now); uppvaxtForlossning(s, mother, father, hjalp, [], !!risk.f.svar);
     if (rnd(s, 'halsa', mother) < risk.mor) die(s, mother, 'barnsang');
+    forlossBlod(s, mother, risk.f); // blödningen efter födseln (steg 16.3.503)
     return;
   }
   const ch = newPerson(s, rnd(s, 'folk') < 0.5 ? 'm' : 'k', s.now, mother, father);
@@ -262,6 +263,7 @@ export function birth(s: State, mother: Person) {
   const tv = s.people.filter(q => q.mother === mother.id && q.born === s.now && alive(q));
   uppvaxtForlossning(s, mother, father, hjalp, tv, !!risk.f.svar || morDor); // de som var med minns den; det gick inte väl om modern dog (steg 16.3.253)
   if (morDor) die(s, mother, 'barnsang');
+  forlossBlod(s, mother, risk.f); // blödningen efter födseln (steg 16.3.503)
   if (tv.length >= 2) for (const q of [mother, father]) if (q) tecken(s, q, 'tvillingar', tv.map(b => b.name).join(' och ')); // tvillingar som föds levande (steg 10.3.7)
 }
 

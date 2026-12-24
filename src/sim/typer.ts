@@ -208,6 +208,7 @@ export interface Task {
   ref?: number; // det arbetet gäller: stammen som huggs, biten som byggs eller huset som ett träd fälls för
   koll?: number; // sekunder arbetade sedan platsen senast bedömdes (fisket: är stranden utfiskad?), så att bedömningen inte följer stegens längd
   prog?: number; // fiske: sekunder arbete mot nästa försök
+  torkArb?: number; // torka och röka: arbetet mot nästa hela sak som hängs upp eller tas ner, som del av den (steg 16.3.534, torka i matlagning.ts)
   styckTill?: number; // styckningen av ett fällt djur pågår till dess (styckning.ts, steg 6.6.2)
   smyg?: Smyg; // jakten: djuret hen smyger mot (jakt.ts, steg 16.3.400)
   kast?: Jaktkast; // jakten: kastet, sticket eller greppet, och det hen hämtar efteråt (jakt.ts, steg 16.3.401)
@@ -549,7 +550,7 @@ export interface State {
   senasteBrott?: Partial<Record<import('./rykten').HandelseTyp, import('./lagar').LagHandelse>>; // det senaste av varje slag av dålig gärning, som lagen som kommer ur det minns (steg 16.3.326, rykten.ts)
   styre?: import('./styre').Styre; // ledaren, påbuden, straffen och vågskålarna (steg 3.5, styre.ts)
   djurHalsa?: import('./djur').DjurHalsa[]; djurDoda?: { id: number; t: number }[]; // skadade och dödade djur (steg 3.7.13, djur.ts)
-  vilt?: Record<string, { b: number; n?: Record<number, number> }>; // flockarternas bestånd kring byn (1 = som när byn grundades) och storleken på de flockar som syns nu, efter flockens id (steg 15.1.169, djur.ts)
+  vilt?: Record<string, { b: number; n?: Record<number, number> }>; // viltets bestånd kring byn per art (VILDARTER) (1 = som när byn grundades) och storleken på de flockar som syns nu, efter flockens id (steg 15.1.169, djur.ts)
   bjornMott?: { ar: number; ids: number[] }; // de som mött björnen i år (steg 6.6.5, bjorn.ts): var och en en gång per år
   bjornNara?: { t: number; nu?: 1 }; // när björnen senast var så nära husen eller djuren att den är ett hot (BJORNMOTE.hotNara), och om den är det nu (steg 16.3.191, bjorn.ts)
   bjornHundT?: number; // när vakthunden sist lyssnade efter björnen (steg 15.1.137, bjorn.ts): en gång per minut i spelet

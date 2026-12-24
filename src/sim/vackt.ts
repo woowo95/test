@@ -299,8 +299,9 @@ export function byggFardigt(b: State, h: Hus) {
   if (!p || !bitsOf(b).some(q => q.hus === h.id)) return;
   const g = groundOf(b);
   for (const i of kronaOver(b, helt)) g.trees[i] = 0;
-  for (const i of husRutor(helt)) g.trees[i] = 0;
-  b.stubbar = b.stubbar?.filter(k => !iHusRek(helt, k.x, k.y));
+  const rutor = new Set([...husRutor(helt), ...bitsOf(b).filter(q => q.hus === h.id).map(q => q.y * W + q.x)]); // också delarna utanför husets rektanglar (ett minne från före rektanglarna)
+  for (const i of rutor) g.trees[i] = 0;
+  b.stubbar = b.stubbar?.filter(k => !rutor.has(k.y * W + k.x));
   for (let bs = bitsOf(b).filter(q => q.hus === h.id); bs.length; bs = bitsOf(b).filter(q => q.hus === h.id && q.b < 1)) {
     for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
     for (const q of bs) if (h.ut?.oppnas.some(([x, y]) => q.x === x && q.y === y)) q.mat = 0;

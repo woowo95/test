@@ -302,7 +302,8 @@ SCENARIER.funktion = {
     const kom = () => { for (const g of gaster) g.left = undefined; }, gar = () => { for (const g of gaster) g.left = s.now; };
     s.people.push(...gaster);
     const byggaUtForesla = SIM.BYGGATGARDER.byggaUt.foresla; SIM.BYGGATGARDER.byggaUt.foresla = () => []; // här prövas ett nytt hus, inte en utbyggnad (sätts tillbaka före svaret)
-    const nyttHus = () => { s.byggSok = undefined; planBuild(s); return byggKlart(s)!; };
+    // ... och inte ett hus som får en ny funktion (samlingshuset blir annars långhuset när gästerna kommer)
+    const nyttHus = () => { const A = SIM.BYGGATGARDER.bytaFn, foresla = A.foresla; A.foresla = () => []; try { s.byggSok = undefined; planBuild(s); return byggKlart(s)!; } finally { A.foresla = foresla; } };
     const B = nyttHus();
     gar(); s.ruttet = undefined;
     stepByggnader(s); s.now += DAY + HOUR; stepByggnader(s);
@@ -312,7 +313,8 @@ SCENARIER.funktion = {
     // en sovsal till som ingen behöver rivs när den stått i två dygn, och en del av timret kommer tillbaka
     kom(); const C = nyttHus(); gar();
     const ved0 = amountOf(s, 'virke'); // timret är virke (steg 10.2.70)
-    stepByggnader(s); s.now += (SIM.PLAN.nyDygn * 24 + 1) * HOUR; stepByggnader(s); SIM.planForbattra(s);
+    stepByggnader(s); s.now += (SIM.PLAN.nyDygn * 24 + 1) * HOUR; stepByggnader(s);
+    B.tom = undefined; SIM.planForbattra(s); // samlingshuset används: annars är det lika tomt som sovsalen, och byn river ett av dem
     const virkeEfter = amountOf(s, 'virke'), rivet = !housesOf(s).includes(C) && (s.stat?.rivet ?? 0) === 1 && virkeEfter > ved0 && !bitsOf(s).some(b => b.hus === C.id);
     s.now = ageStart(s, 0) + 3 * HOUR; s.fire.lit = false; s.fire.fuel = 0; // i istiden
     const iB = (sp: { x: number; y: number }) => sp.x >= B.x && sp.x < B.x + B.w && sp.y >= B.y && sp.y < B.y + B.h && roofed(s, sp.x, sp.y);
@@ -323,6 +325,7 @@ SCENARIER.funktion = {
     const sal = samlingRum(s)!, frys = living(s)[1], varmInne = ['samling', 'badd'].includes(varmeSatt(s, frys).satt[0]?.satt ?? ''), samtalInne = varmareInne(s, sal, 0.02);
     s.fire.lit = false; s.fire.fuel = 0;
     // en sovsal till står tom, och förrådet fyller fler rutor än förrådshusen rymmer (steg 10.2.67): den blir ett förrådshus
+    SIM.rivTomt(s, B); // samlingshuset har gjort sitt: det står lika tomt och skulle lika gärna bli förrådshuset
     kom(); const D = nyttHus(); gar();
     for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) put(s, k, 60);
     stepByggnader(s); SIM.stepBehov(s); s.now += (SIM.PLAN.behovTim + 1) * HOUR; stepByggnader(s); SIM.stepBehov(s);

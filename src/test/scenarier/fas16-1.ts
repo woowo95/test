@@ -477,7 +477,7 @@ SCENARIER.ratthallbar = {
     return [
       [`två bärgrötar säger hur länge de håller (${ha}; ${hb}), och en vanlig sak har inget (${SIM.hallerOrd('ved')})`, ha === 'håller 3 år' && hb === 'håller 6 år' && SIM.hallerOrd('ved') === undefined],
       ['förrådets lista skriver hållbarheten efter namnet', /hallerOrd\(q\.k\)/.test(forrad)],
-      [`bärgröten och rotgröten har olika färg på innehållet (${PAL[a]?.X} och ${PAL[c]?.X})`, !!PAL[a]?.X && PAL[a].X !== PAL[c]?.X],
+      [`bärgröten och rotgröten har olika färg på innehållet (${PAL[a]?.R} och ${PAL[c]?.R})`, !!PAL[a]?.R && PAL[a].R !== PAL[c]?.R],
     ];
   },
 };
