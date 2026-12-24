@@ -42,9 +42,10 @@ import { HOUR, Person, State, Task } from './typer';
 import { KLAD_SLAG, SAKER, gruppOf, stackOf, viktOf } from './saker';
 import { heldBy, iKroken, Ting, allaTing, redskapSlitet, tingOf } from './agande';
 import { kvEffekt, kvHaller } from './kvalitet';
-import { ACTS } from './handlingar';
+import { ACTS, vaken } from './handlingar';
+import { kanGa } from './halsa'; // bara inne i funktioner: halsa.ts läser den här filen
 import { BYN, lends } from './egendom';
-import { ALDER, ageOf, alive, byId, count, living, upptagen } from './folk';
+import { ALDER, ageOf, byId, count, living, paKartan, upptagen } from './folk';
 import { spadbarnAv } from './barsele';
 import { heltDjur } from './redskap';
 import { snoPaMarken, temperature } from './vader';
@@ -439,16 +440,19 @@ export function klaAvKlar(s: State, p: Person, tk: Task) {
 // byta om inför strid (steg 8.7.8): när larmet går hämtar var och en den bästa rustningen hen har tillgång till, en i taget, så
 // länge den skyddar mer än det hen har på sig där. Vad som är en rustning avgör arRustning (klader.ts, steg 16.3.147): läder-
 // rustningen och hjälmen, järnhjälmen och ringbrynjan. Hen får ta sin egen, familjens och byns, och den som ägaren lånar ut (lends),
-// som när kläderna väljs i vardagen (steg 16.3.500), men inte den som någon annan redan är på väg till (upptagen), och inte
-// den som ägaren själv kan rusta sig med vid larmet: som med redskapen lånar man inte ut det man själv ska ha. Vid en
-// överraskning hinner man inte
+// som när kläderna väljs i vardagen (steg 16.3.500), men inte den som någon annan redan är på väg till (upptagen). Ägaren går
+// först: en rustning som ägaren har nytta av vid larmet och själv kan hämta tar ingen annan (behoverSjalv; Byta om inför strid i
+// fliken Människan). Vid en överraskning hinner man inte
+// den som kan hämta en rustning nu: har fått larmet, är i byn och på fri fot, kan gå och har inte striden inpå sig
 const kanRusta = (s: State, p: Person) => {
+  if (!paKartan(p) || p.fange || !kanGa(p) || p.task?.act === 'strid') return false;
   const t0 = Math.max(-Infinity, ...Object.values(p.larm ?? {}).map(l => l?.t ?? -Infinity)); // det senaste larmet, av vilken sort som helst
-  return s.now - t0 <= HOUR && p.task?.act !== 'strid' && !rovarFlockar(s).some(f => f && Math.hypot(f.x - p.x, f.y - p.y) < 6);
+  return s.now - t0 <= HOUR && !rovarFlockar(s).some(f => f && Math.hypot(f.x - p.x, f.y - p.y) < 6);
 };
 // så mycket mer rustningen k skyddar än det p har på sig på samma platser
 const rustVinst = (s: State, p: Person, k: string) => skyddSumma(k) - paSig(s, p).filter(q => kladPlatser(q.k).some(x => kladPlatser(k).includes(x))).reduce((a, q) => a + skyddSumma(q.k), 0);
-const behoverSjalv = (s: State, g: Person | undefined, k: string) => !!g && alive(g) && kanRusta(s, g) && kladFor(s, g, k) && rustVinst(s, g, k) > 1e-9;
+// ägaren g ska själv ha rustningen k: hen är vaken, kan hämta den och skyddas bättre av den än av det hen har på sig
+const behoverSjalv = (s: State, g: Person | undefined, k: string) => !!g && vaken(g) && kanRusta(s, g) && kladFor(s, g, k) && rustVinst(s, g, k) > 1e-9;
 export function rustaVal(s: State, p: Person) {
   if (!kanRusta(s, p)) return undefined;
   let t: Ting | undefined, bast = 0, nara = Infinity;
