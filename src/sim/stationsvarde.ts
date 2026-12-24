@@ -1,8 +1,9 @@
 // En station är värd det som bara går att göra vid den (steg 16.3.456, Hur akut byn behöver arbete i fliken Människan).
 // Medan byn inte har någon färdig station av sorten är dess vikt i projekten det största av den egna vikten och summan av
 // vikten × bristen för de projekt som väntar på den (arvdVikt i projekt.ts läser s.stationsVikt). Summan räknas en gång i
-// timmen (projektens brist i TAKTER) och har två led: projekten vars arbete bara görs där (bara i STATIONER), och projekten
-// som behöver något byn bara kan få genom dem (benlimmet från örtköket till pilbågen). Allt läses ur registren: receptet,
+// timmen (projektens brist i TAKTER) och har tre led: projekten vars arbete bara görs där (bara i STATIONER), och projekten
+// som behöver något byn bara kan få genom dem (benlimmet från örtköket till pilbågen), och teknikerna som någon kunde pröva fram om
+// stationen stod där (forsokUtanPlats i teknik.ts, steg 16.3.486), var och en med stationens egen vikt gånger försökets värde. Allt läses ur registren: receptet,
 // tekniken och stationen för det projektet gör. Ett projekt räknas bara när det går att göra när stationen väl står: någon
 // vuxen kan tekniken, och varje material, redskapet arbetet kräver och behållarna till vattnet och till det som kokas finns i byn
 // eller går att skaffa med ett arbete eller ett projekt som någon kan.
@@ -15,9 +16,12 @@ import { BRANNINGAR } from './brann';
 import { stenensVarde } from './byggplan';
 import { DORRAR } from './byggnad';
 import { stenFordon } from './byggsten';
+import { foodDays } from './ekonomi';
+import { woodDays } from './eld';
 import { fargKrok } from './fargkrok';
 import { FALLOR } from './fisk';
 import { ALDER, ageOf, living } from './folk';
+import { stationBrist } from './forradsmal';
 import { ACTS } from './handlingar';
 import { amountOf } from './lager';
 import { GRODOR, faltOf } from './odling';
@@ -27,7 +31,7 @@ import { DJURARTER, GORS } from './redskap';
 import { SAKER, gruppOf } from './saker';
 import { STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, harStation, isKlar, kanTek, stationDef, stationerOf } from './stationer';
 import { TAMDJUR, TamArt, tamArt, tamdjurOf } from './tamdjur';
-import { knows } from './teknik';
+import { forsokUtanPlats, knows } from './teknik';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { Act, State } from './typer';
 import { ar_vatska, karFor, vatskaAv, receptKarl } from './vatskor';
@@ -142,26 +146,26 @@ function garAttGora(s: State) {
   }
   return { klar, kanByggas, satten, kan, projektGar };
 }
-// projekten som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet
-export interface StationsVantar { k: string; v: number; led: 1 | 2 }
+// det som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet (i led 3 teknikens id)
+export interface StationsVantar { k: string; v: number; led: 1 | 2 | 3 }
 export function stationsVantar(s: State, G = garAttGora(s)): Record<string, StationsVantar[]> {
   const { klar, kanByggas, satten, kan, projektGar } = G;
   // projektets vikt utan det den ärver (det som väntar på det räknas självt) gånger bristen, och om det alls går att göra
-  const varde = minne(k => { const d: ProjektDef = PROJEKT[k], b = d.brist(s); return b > 0 ? viktNu(s, d, undefined, true) * b : 0; });
+  const varde = minne(k => { const d: ProjektDef = PROJEKT[k], b = d.station ? stationBrist(s, d.arbete!.k as StationSlag, true) : d.brist(s); return b > 0 ? viktNu(s, d, undefined, true) * b : 0; });
   const garAlls = minne(k => projektGar(k));
-  const ut: Record<string, StationsVantar[]> = {};
+  const ut: Record<string, StationsVantar[]> = {}, forsok = forsokUtanPlats(s, foodDays(s), woodDays(s), m => kan(m, 1));
   for (const st of STATION_LIST) {
-    const bara = (STATIONER[st] as StationDef).bara;
-    if (!bara || harStation(s, st) || !kanByggas(st)) continue;
+    const provas = forsok.filter(f => f.vid.includes(st));
+    if (!(STATIONER[st] as StationDef).bara && !provas.length || harStation(s, st) || !kanByggas(st)) continue;
     const har1 = PROJEKT_LIST.filter(k => { const a = actAv(k); return a !== undefined && BARA.get(a) === st && !klar(a) && garAlls(k); });
-    if (!har1.length) continue;
     // det byn bara kan få genom dem, och projekten som behöver något av det: varje sätt att göra dem går förbi stationen
     const nytt = new Set(har1.flatMap(k => [gerAv(k), ...(GORS[k] ?? [])]).filter(m => SAKER[m] || ar_vatska(m)));
-    const nasta = PROJEKT_LIST.filter(k => k !== st && !har1.includes(k) && satten(k).some(q => q.av.some(([ms, n]) => ms.some(m => nytt.has(m) && !kan(m, n, st)))) && varde(k) > 0 && garAlls(k) && !projektGar(k, st));
+    const nasta = !nytt.size ? [] : PROJEKT_LIST.filter(k => k !== st && !har1.includes(k) && satten(k).some(q => q.av.some(([ms, n]) => ms.some(m => nytt.has(m) && !kan(m, n, st)))) && varde(k) > 0 && garAlls(k) && !projektGar(k, st));
     // en rad per brist, så att lädret av nio sorters hudar räknas en gång
     const per = new Map<string, StationsVantar>();
     for (const k of [...har1, ...nasta]) { const v = varde(k), g = gerAv(k); if (v > (per.get(g)?.v ?? 0)) per.set(g, { k, v, led: har1.includes(k) ? 1 : 2 }); }
-    if (per.size) ut[st] = [...per.values()];
+    const rader = [...per.values(), ...provas.map(f => ({ k: f.id, v: PROJEKT[st].vikt * f.b, led: 3 as const }))];
+    if (rader.length) ut[st] = rader;
   }
   return ut;
 }

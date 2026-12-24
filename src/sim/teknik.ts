@@ -472,18 +472,34 @@ export function framsteg(s: State, p: Person, t: Tek, andel: number) {
 const stationForsok = (s: State, t: Tek) => stationerOf(s).find(q => t.forsok!.vid.includes(q.k) && isKlar(q) && framFri(s, q));
 // det i receptet som går åt i ett försök: sakerna, inte verktygen, räknat som det som behövs för att komma igång (igang)
 const forbrukas = (t: Tek) => [...new Set(Object.keys(recept(t.id)?.av ?? {}).flatMap(k => igang(k, t.id)))].filter(k => !isTool(k));
-const kanForsoka = (s: State, p: Person, t: Tek) => !!t.forsok && !tillfalle(t) && ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && hasMaterial(s, t) && oppen(s, t)
-  && p.skill[t.forsok.skill] >= TEKTAL.forsokSkill && (r => !r.length || r.some(k => amountOf(s, k) >= 1))(forbrukas(t)) && (!t.forsok.vid.length || !!stationForsok(s, t));
+// tekniken går att komma på med försök just nu: den har en försöksplats, inget tillfälle, och är öppen
+const provbar = (s: State, t: Tek): t is Tek & { forsok: NonNullable<Tek['forsok']> } => !!t.forsok && !tillfalle(t) && oppen(s, t);
+// p är gammal nog, kan kraven men inte tekniken, och är skicklig nog
+const duger = (s: State, p: Person, t: Tek) => ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && p.skill[t.forsok!.skill] >= TEKTAL.forsokSkill;
+// försökets värde för byn, 0 till 1: den nyfiknaste som kunde pröva, som i valet (forsokChans)
+const forsokVarde = (s: State, t: Tek, matDygn: number, vedDygn: number) => Math.min(1, living(s).reduce((b, p) => !p.gast && duger(s, p, t) ? Math.max(b, forsokChans(s, p, matDygn, vedDygn) / TEKTAL.forsokChans) : b, 0));
+const kanForsoka = (s: State, p: Person, t: Tek) => provbar(s, t) && duger(s, p, t) && hasMaterial(s, t) && (r => !r.length || r.some(k => amountOf(s, k) >= 1))(forbrukas(t)) && (!t.forsok.vid.length || !!stationForsok(s, t));
 // försöken som väntar på materialet (steg 15.1.216): tekniker som någon i byn kunde pröva (canThink, oppen och färdigheten) men där
 // materialet saknas (hasMaterial). Det som går åt räknas som projektens brist (projektSaknarRakna i projekt.ts), med försökets
-// värde: den nyfiknaste som kunde pröva, som i valet (forsokChans), högst 1
+// värde (forsokVarde)
 export function forsokSaknar(s: State, matDygn: number, vedDygn: number): { k: string[]; b: number }[] {
   const ut: { k: string[]; b: number }[] = [];
   for (const t of TEKNIK) {
-    if (!t.forsok || tillfalle(t) || !oppen(s, t) || hasMaterial(s, t)) continue;
-    let b = 0;
-    for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && p.skill[t.forsok.skill] >= TEKTAL.forsokSkill) b = Math.max(b, forsokChans(s, p, matDygn, vedDygn) / TEKTAL.forsokChans);
-    if (b > 0) ut.push({ k: forbrukas(t), b: Math.min(1, b) });
+    if (!provbar(s, t) || hasMaterial(s, t)) continue;
+    const b = forsokVarde(s, t, matDygn, vedDygn);
+    if (b > 0) ut.push({ k: forbrukas(t), b });
+  }
+  return ut;
+}
+// försöken som väntar på en plats (steg 16.3.486): tekniker som ingen i byn kan men någon kunde pröva fram om en station av en av
+// sorterna vid stod där. Materialet finns eller går att skaffa (kan, samma fråga som för projekten i stationsvarde.ts). En som kan prövas utan station eller vid en station byn redan har väntar inte.
+// Med ett annat sätt på raden (upptack) kan byn komma på den ändå, och den räknas till hälften
+export function forsokUtanPlats(s: State, matDygn: number, vedDygn: number, kan: (m: string) => boolean): { id: string; vid: readonly string[]; b: number }[] {
+  const ut: { id: string; vid: readonly string[]; b: number }[] = [], byar = living(s).filter(p => !p.gast), har = new Set(stationerOf(s).filter(isKlar).map(q => q.k as string));
+  for (const t of TEKNIK) {
+    if (!provbar(s, t) || !t.forsok.vid.length || t.forsok.vid.some(k => har.has(k)) || byar.some(p => knows(p, t.id))) continue;
+    const b = forsokVarde(s, t, matDygn, vedDygn);
+    if (b > 0 && materialOf(t).every(g => g.some(kan))) ut.push({ id: t.id, vid: t.forsok.vid, b: t.upptack.length ? b / 2 : b });
   }
   return ut;
 }

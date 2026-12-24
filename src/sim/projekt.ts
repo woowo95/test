@@ -617,6 +617,9 @@ export const redskapVikter = (s: State) => { for (const k of PROJEKT_LIST) { con
 // bristen (projektSaknar, en gång i timmen): ett tyg väger som plagget eller mattan som väntar på det när förrådet inte räcker
 // En station byn saknar väger minst det som bara går att göra vid den (s.stationsVikt, stationsvarde.ts, steg 16.3.456), tills en står färdig
 const arvdVikt = (s: State, d: ProjektDef) => { const v = d.station && s.stationsVikt?.[d.arbete!.k!]; if (v && v > d.vikt && !harStation(s, d.arbete!.k!)) return v; const x = d.arver ? s.projektSaknar?.[d.arver] : undefined; return x && x.n > 0 ? Math.max(d.vikt, x.v ?? 0) : d.vikt; };
+// Väntan räknas en gång (steg 16.3.486): summan har redan bristen i sig, så den gångras inte med stationens egen brist. Vikten gånger
+// bristen blir det största av summan och stationens egen vikt gånger dess egen brist
+koKrok.vantar = (s, k) => { const v = s.stationsVikt?.[k]; return v && !harStation(s, k) ? Math.min(1, v / PROJEKT[k].vikt) : 0; };
 // Ett fordon byn saknar väger också det som bara det kan köra (s.fordonsVarde, stationsvarde.ts, steg 16.3.457): stenen är byns, så
 // familjens egen brist (fam) räknar den inte en gång till
 const fordonsTillagg = (s: State, d: ProjektDef, fam?: readonly number[]) => (!fam && d.ko && s.fordonsVarde?.[d.ko.act]) || 0;

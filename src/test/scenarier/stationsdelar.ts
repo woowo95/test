@@ -340,23 +340,23 @@ SCENARIER.delarisar = {
 };
 
 // ---------- en station är värd det som bara går att göra vid den (steg 16.3.456, stationsvarde.ts) ----------
+const GRUND = ['kniv', 'yxa', 'rep', 'kruka', 'korg', 'flatarbank', 'slaktbank'];
+// byn: ett hus, elden, mat och material, och de vuxna kan bara GRUND och tek
+const by = (...tek: string[]) => {
+  const s = createState(6, START); klockan(s, 8); medHus(s); tandEld(s);
+  for (const p of SIM.living(s)) p.tek = Object.fromEntries([...GRUND, ...tek].map(t => [t, 1]));
+  medBank(s, 'slaktbank'); medBank(s, 'flatarbank'); SIM.addTool(s, 'yxa', SIM.living(s)[0]!); SIM.addTool(s, 'kniv', SIM.living(s)[0]!);
+  for (let i = 0; i < 3; i++) { SIM.addTool(s, 'lerkruka_liten', SIM.living(s)[0]!).hos = undefined; medVatten(s); }
+  s.arbTim = { jakt: 4 }; // byn jagar, så att pilbågen sparar tid (redskapVikt)
+  fyll(s); rakna(s);
+  return s;
+};
+const fyll = (s: SIM.State) => { setFood(s, 400); for (const [k, n] of Object.entries({ ved: 60, grenar: 60, torrgras: 40, sten: 20, virke: 12, ben: 20, talg: 10, rep: 6, skinn: 10, flinta: 6 })) if (SIM.amountOf(s, k) < n / 2) SIM.setAmount(s, k, n); };
+const rakna = (s: SIM.State) => { s.arbBehov = undefined; SIM.stationsVardenRakna(s); };
 SCENARIER.stationsvarde = {
   lang: true,
   text: 'Steg 16.3.456: medan byn inte har någon färdig station av en sort väger den minst summan av vikten × bristen för de projekt som bara går att göra där och som någon vuxen kan, och de som behöver något byn bara kan få därifrån (s.stationsVikt, räknat en gång i timmen med projektens brist). En by som kan salvan, benlimmet och tjäran men saknar örtkök värderar örtköket högre än samma by där ingen kan något av dem, bygger det klart och kokar limmet där, och när det står är vikten den vanliga. Två lika byar där bara den ena kan kälken, pilbågen och skölden värderar snickarbänken olika. Örtköket byggs klart tidigare än i samma by där det som väntar inte räknas. Det vars material, redskap eller behållare byn varken har eller kan skaffa ger ingen vikt. Ett projekt räknas en gång per station också när flera led leder till det, och en kedja som leder tillbaka till stationen räknas en gång och tar slut',
   kor: () => {
-    const GRUND = ['kniv', 'yxa', 'rep', 'kruka', 'korg', 'flatarbank', 'slaktbank'];
-    // byn: ett hus, elden, mat och material, och de vuxna kan bara GRUND och tek
-    const by = (...tek: string[]) => {
-      const s = createState(6, START); klockan(s, 8); medHus(s); tandEld(s);
-      for (const p of SIM.living(s)) p.tek = Object.fromEntries([...GRUND, ...tek].map(t => [t, 1]));
-      medBank(s, 'slaktbank'); medBank(s, 'flatarbank'); SIM.addTool(s, 'yxa', SIM.living(s)[0]!); SIM.addTool(s, 'kniv', SIM.living(s)[0]!);
-      for (let i = 0; i < 3; i++) { SIM.addTool(s, 'lerkruka_liten', SIM.living(s)[0]!).hos = undefined; medVatten(s); }
-      s.arbTim = { jakt: 4 }; // byn jagar, så att pilbågen sparar tid (redskapVikt)
-      fyll(s); rakna(s);
-      return s;
-    };
-    const fyll = (s: SIM.State) => { setFood(s, 400); for (const [k, n] of Object.entries({ ved: 60, grenar: 60, torrgras: 40, sten: 20, virke: 12, ben: 20, talg: 10, rep: 6, skinn: 10, flinta: 6 })) if (SIM.amountOf(s, k) < n / 2) SIM.setAmount(s, k, n); };
-    const rakna = (s: SIM.State) => { s.arbBehov = undefined; SIM.stationsVardenRakna(s); };
     const vikt = (s: SIM.State, k: string) => SIM.viktNu(s, SIM.PROJEKT[k]!);
     const egen = (k: string) => SIM.PROJEKT[k]!.vikt;
     const rad = (s: SIM.State, k: string) => SIM.stationsVantar(s)[k] ?? [];
@@ -448,6 +448,85 @@ SCENARIER.stationsvarde = {
       [`ett projekt som flera led leder till räknas en gång (${visa(vagar)})`, antal(vagar, 'koka_tval') === 1 && antal(vagar, 'skold') === 1 && new Set(vagar.map(q => q.k)).size === vagar.length && Math.abs(summa(vagar) - summa(rLed) - vagar.find(q => q.k === 'koka_tval')!.v) < 0.01],
       [`två saker som behöver varandra ger ingen vikt, och räkningen tar slut (${visa(rund)})`, !rund.some(q => ['koka_lim', 'koka_tval', 'skold', 'bage'].includes(q.k)) && antal(rund, 'koka_salva') === 1],
       [`stationen räknas inte i sin egen summa när den själv behöver det den ger (${visa(egenKedja)})`, antal(egenKedja, 'klyva_plank') === 1 && antal(egenKedja, 'snickarbank') === 1 && !egenKedja.some(q => q.k === 'klyvplats')],
+    ];
+  },
+};
+
+// ---------- en station är också värd teknikerna som kan prövas fram vid den (steg 16.3.486, forsokUtanPlats i teknik.ts) ----------
+SCENARIER.stationsforsok = {
+  lang: true,
+  text: 'Steg 16.3.486: en station byn saknar är också värd de tekniker som någon kunde pröva fram om den stod där, var och en med stationens egen vikt, till hälften när tekniken kan läras på annat sätt. Två lika byar där bara den ena har någon som kunde pröva bågen värderar snickarbänken olika. En teknik som någon redan kan, som kan prövas vid en annan station i byn, vars material inte går att skaffa eller som byn inte har överskott till ger inget. Väntan räknas en gång: bänkens vikt gånger bristen är summan, eller dess egen vikt gånger dess egen brist när den är större. När bänken står väger den som vanligt. I en by som lever byggs bänken tidigare än i samma by där det som väntar inte räknas, och där prövar någon sig fram till en av teknikerna. En hungrig by samlar mat före bänken',
+  kor: () => {
+    const BANK = 'snickarbank', d = SIM.PROJEKT[BANK]!;
+    const rad = (s: SIM.State, k = BANK) => (SIM.stationsVantar(s)[k] ?? []).filter(q => q.led === 3);
+    const har = (s: SIM.State, tek: string, k = BANK) => rad(s, k).find(q => q.k === tek)?.v ?? 0;
+    const varde = (s: SIM.State, k = BANK) => SIM.viktNu(s, SIM.PROJEKT[k]!) * SIM.PROJEKT[k]!.brist(s);
+    const visa = (r: SIM.StationsVantar[]) => r.map(q => `${q.k} ${q.v.toFixed(2)}`).join(', ') || 'inget';
+    // alla kan bänken, är medelnyfikna och skickliga, men bara en kan det som bågen kräver: skicklig (hant 6) kunde hen pröva den
+    const med = (hant: number, andra?: (s: SIM.State) => void) => {
+      const s = by(BANK), [a, ...rest] = SIM.living(s);
+      for (const p of [a!, ...rest]) { p.skill.hantverk = 6; p.pot.nyfikenhet = 16; }
+      if (s.seder) s.seder.v.nyfikenhet = 0;
+      a!.tek!.ortkok = 1; a!.skill.hantverk = hant;
+      andra?.(s); rakna(s); return s;
+    };
+    const kan = med(6), utan = med(0), summa = (s: SIM.State) => (SIM.stationsVantar(s)[BANK] ?? []).reduce((x, q) => x + q.v, 0);
+    // hela värdet när försöket är enda sättet: raden ändras bara här
+    const bage = SIM.TEK.bage!, satt = bage.upptack; let hel = 0;
+    bage.upptack = []; try { hel = har(kan, 'bage'); } finally { bage.upptack = satt; }
+    const redan = med(6, s => { SIM.living(s)[1]!.tek!.bage = 1; });
+    const utanMtrl = med(6, s => { for (const p of SIM.living(s)) { delete p.tek!.rep; } SIM.setAmount(s, 'rep', 0); }), hungrig = med(6, s => setFood(s, 0));
+    // teet kan prövas vid örtköket och vid slöjdbänken: med slöjdbänken i byn väntar det inte på örtköket
+    const medSlojd = med(6), utanSlojd = med(6, s => { s.stationer = SIM.stationerOf(s).filter(t => t.k !== 'flatarbank'); });
+    // väntan räknas en gång: bänkens egen brist (kön) ändras, men inte summan
+    const medKo = (min: number, f: () => number) => { const v = SIM.koKrok.vid; SIM.koKrok.vid = () => min; try { return f(); } finally { SIM.koKrok.vid = v; } };
+    const kort = medKo(1, () => varde(kan)), lang = medKo(1000, () => varde(kan)), oskicklig = med(0, s => { for (const p of SIM.living(s)) p.skill.hantverk = 0; }), egen = medKo(1000, () => varde(oskicklig)), egenKort = medKo(6, () => varde(oskicklig));
+    const enda = med(6); enda.stationsVikt = { [BANK]: d.vikt / 2 };
+    const storreEgen = medKo(1000, () => varde(enda)), mindreEgen = medKo(1, () => varde(enda));
+    const star = SIM.cloneState(kan); medBank(star, BANK); rakna(star);
+
+    // byn lever: samma by tre gånger, som den är, utan det som väntar på bänken, och hungrig. Alla har kläder och materialet finns
+    // (det som fattas av dem går annars före)
+    const lev = testBy(30, b => !SIM.stationerOf(b).some(t => t.k === BANK) && SIM.living(b).some(p => SIM.kanTek(p, SIM.stationDef(BANK)!)) && !!SIM.stationSite(b, BANK));
+    const tek = SIM.TEKNIK.filter(t => t.forsok?.vid.includes(BANK)).map(t => t.id), provat = (s: SIM.State) => tek.reduce((n, k) => n + (s.stat?.['forsok_' + k] ?? 0), 0);
+    for (const k of Object.keys(SIM.PLAGG)) if (SIM.GORS[k]) for (const p of SIM.living(lev)) if (!p.gast && SIM.ageOf(p, lev.now) >= SIM.ALDER.vuxen) SIM.newTing(lev, SIM.GORS[k]![0]!, 1, p.id);
+    const mata: readonly string[] = ['samla', 'jakt', 'fiske'];
+    const levNed = (s: SIM.State, tim: number, varje?: (b: SIM.State) => void, matt = true, vantaForsok = false) => {
+      let borjad = -1, stod = -1, forsok = -1, mat = -1;
+      const fore = provat(s);
+      for (let h = 0; h < tim && (stod < 0 || vantaForsok && forsok < 0); h++) {
+        if (matt) { fyll(s); for (const [k, n] of [['plankor', 12], ['lader', 6]] as const) if (SIM.amountOf(s, k) < n / 2) SIM.setAmount(s, k, n); }
+        const nu = h + 1;
+        kor(s, 1, b => {
+          varje?.(b);
+          if (mat < 0 && SIM.living(b).some(p => p.task && mata.includes(p.task.act))) mat = nu;
+          if (borjad < 0 && SIM.stationerOf(b).some(t => t.k === BANK)) borjad = nu;
+          if (stod < 0 && SIM.harStation(b, BANK)) stod = nu;
+        });
+        if (stod >= 0 && forsok < 0 && provat(s) > fore) forsok = h + 1;
+      }
+      return { borjad, stod, forsok, mat };
+    };
+    const svag = SIM.cloneState(lev), svalt = SIM.cloneState(lev);
+    const A = levNed(lev, 96, undefined, true, true), lika = Math.max(24, A.stod), B = levNed(svag, lika, b => { b.stationsVikt = undefined; });
+    setFood(svalt, 0); const C = levNed(svalt, lika, undefined, false);
+    const sen = (h: number) => h < 0 ? 'mer än så' : `${h}`;
+
+    return [
+      [`byn med någon som kunde pröva bågen räknar den (${visa(rad(kan))}) och den andra inte (${visa(rad(utan))})`, har(kan, 'bage') > 0 && har(utan, 'bage') === 0 && har(utan, 'slade') > 0],
+      [`och värderar bänken högre (${varde(kan).toFixed(2)} mot ${varde(utan).toFixed(2)})`, SIM.projektVarde(kan, BANK) > SIM.projektVarde(utan, BANK)],
+      [`bågen kan också läras av jakt och väger hälften (${har(kan, 'bage').toFixed(2)}); med försöket som enda sätt väger den som bänken (${hel.toFixed(2)} av ${d.vikt})`, Math.abs(hel - d.vikt) < 1e-6 && Math.abs(har(kan, 'bage') - hel / 2) < 1e-6],
+      [`en teknik som någon redan kan ger inget (${visa(rad(redan))})`, har(redan, 'bage') === 0],
+      [`utan rep, och utan någon som kan göra ett, ger bågen inget (${visa(rad(utanMtrl))})`, har(utanMtrl, 'bage') === 0 && har(utanMtrl, 'slade') === 0],
+      [`utan överskott av mat ger försöken inget (${visa(rad(hungrig))})`, rad(hungrig).length === 0],
+      [`teet som kan prövas vid slöjdbänken ger inget åt örtköket medan den står (${visa(rad(medSlojd, 'ortkok'))}), men utan den gör det det (${visa(rad(utanSlojd, 'ortkok'))})`, har(medSlojd, 'orte', 'ortkok') === 0 && har(utanSlojd, 'orte', 'ortkok') > 0 && har(utanSlojd, 'orte', 'flatarbank') > 0],
+      [`väntan räknas en gång: summan ${summa(kan).toFixed(2)} gäller med kort kö (${kort.toFixed(2)}) och lång (${lang.toFixed(2)})`, Math.abs(kort - summa(kan)) < 0.01 && Math.abs(lang - summa(kan)) < 0.01],
+      [`är bänkens egen vikt gånger bristen större gäller den (${storreEgen.toFixed(2)} mot ${mindreEgen.toFixed(2)} med kort kö)`, Math.abs(storreEgen - d.vikt) < 1e-6 && Math.abs(mindreEgen - d.vikt / 2) < 1e-6],
+      [`utan något som väntar är värdet som förut, vikten gånger bristen (${egen.toFixed(2)} och ${egenKort.toFixed(2)})`, summa(oskicklig) === 0 && Math.abs(egen - d.vikt) < 1e-6 && Math.abs(egenKort - d.vikt * 6 / SIM.STATION.forstaHinner) < 1e-6],
+      [`när bänken står gäller kön (${varde(star).toFixed(2)})`, SIM.viktNu(star, d) === d.vikt && !SIM.stationsVantar(star)[BANK] && Math.abs(d.brist(star) - SIM.stationBrist(star, BANK, true)) < 1e-9],
+      [`i byn som lever står bänken efter ${sen(A.stod)} timmar, och utan det som väntar efter ${sen(B.stod)} (av ${lika})`, A.stod > 0 && (B.stod < 0 || A.stod < B.stod)],
+      [`och någon prövar sig fram till en av teknikerna där (efter ${sen(A.forsok)} timmar)`, A.forsok >= A.stod && A.stod > 0],
+      [`en hungrig by samlar mat (efter ${sen(C.mat)} timmar) före bänken (påbörjad efter ${sen(C.borjad)}, mot ${sen(A.borjad)} i den mätta)`, C.mat > 0 && (C.borjad < 0 || C.mat < C.borjad && C.borjad > A.borjad)],
     ];
   },
 };
