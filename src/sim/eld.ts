@@ -19,7 +19,7 @@ import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
 import { MOTGANG } from './motgang';
 import { isWall, roomAt } from './byggnad';
 import { ligger } from './sjukdom';
-import { ALDER, KROPP, ageOf, alive, count, forstaGang, gjort, living, log, stat, upptagen } from './folk';
+import { ALDER, BEDRIFT, KROPP, ageOf, alive, count, forstaGang, gjort, living, log, minnasFor, stat, upptagen } from './folk';
 import { allaTing, nTools, wearTool } from './agande';
 import { kroppFart } from './gang';
 import { SAKER, bransleOf, bransleSlag, branslePer } from './saker';
@@ -362,7 +362,7 @@ function lightFire(s: State, p: Person, f: Fire, brand?: string) {
   else log(s, `${p.name} lyckades tända ${eldOrd(s, f)}${onCoal ? ' på den gamla kolhögen' : ''}${f.tries > 1 ? ` efter ${tal(f.tries, true)} försök` : ''}.`, 'world', [p.id]);
   tanke(p, 'tandeElden', s.now, { v: ELD.tandGlad, tid: ELD.tandGladDygn * DAY });
   if (f !== s.fire) count(s, 'brasaTand'); // en lägereld till (brasor.ts)
-  if (f === s.fire && f.lightings === 1) { p.fame.push('Tände byns första eld'); allaBarn(s, 'uppfinning', 'tände sin första eld'); kronikaBer(s, 'k_forstaEld', p.id, { ...personFalt(p), forsok: tal(f.tries), forsokN: f.tries, ring: !!f.ring, antal: tal(living(s).length), antalN: living(s).length }); } // försöken, ringen och hur liten byn var (steg 15.1.115)
+  if (f === s.fire && f.lightings === 1) { minnasFor(p, 'Tände byns första eld', BEDRIFT.eld); allaBarn(s, 'uppfinning', 'tände sin första eld'); kronikaBer(s, 'k_forstaEld', p.id, { ...personFalt(p), forsok: tal(f.tries), forsokN: f.tries, ring: !!f.ring, antal: tal(living(s).length), antalN: living(s).length }); } // försöken, ringen och hur liten byn var (steg 15.1.115)
   f.tries = 0;
 }
 // chansen för ett försök med byns bästa tänddon. Eldandet är ingen egen färdighet (steg 3.10.8): chansen räknas ur hantverket.

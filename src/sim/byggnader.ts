@@ -1,5 +1,5 @@
 import { PAB, pabudGanger } from './styre';
-import { antal, bestamd, iMening, stor, husIMening } from './ord';
+import { antal, bestamd, bojd, iMening, stor, husIMening } from './ord';
 import { fangelseAkut } from './fangelse';
 import { husNytt } from './byggnad';
 import { ALDER, KROPP, ageOf, alive, byId, count, familjOf, living, log } from './folk';
@@ -667,7 +667,7 @@ export function bytFn(s: State, h: Hus, fn: Fn) {
   h.namn = nyttNamn(s, h, fn, { v: 0, plats: 0, ag: h.ag });
   husetsLager(s, h);
   touch(s); count(s, 'bytt_' + fn);
-  log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronikaBer(s, 'k_nyFunktion', h.id, { fore: husIMening(fore), hus: husIMening(h.namn) });
+  log(s, `${stor(husIMening(fore))} blev ${husIMening(h.namn)}.`, 'world'); kronikaBer(s, 'k_nyFunktion', h.id, { fore: husIMening(fore), hus: husIMening(h.namn) });
   husKlar(s, h);
 }
 // byns hus h rivs, och HUS.rivTillbaka av träet kommer tillbaka till byn
@@ -741,7 +741,7 @@ export function husKlar(s: State, h: Hus) {
   if (sort) satSort(s, z, sort);
   changed(s);
   enPerRuta(s);
-  log(s, `${stor(iMening(h.namn))} är färdigt. Där ruttnar och slits maten mindre.`, 'world');
+  log(s, `${stor(iMening(h.namn))} är ${bojd('färdig', h.namn)}. Där ruttnar och slits maten mindre.`, 'world');
 }
 // den som vill ligga i en sjukbädd (steg 12.4.10), satt i mobler.ts (som läses efter den här filen)
 export const sjukKrok = { vill: (_s: State, _p: Person) => false, behov: (_s: State, _p: Person) => 0, stuga: (_s: State, _r: Rum) => false };

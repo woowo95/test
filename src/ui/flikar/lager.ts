@@ -1,5 +1,6 @@
 import { num } from '../../sim';
-import { LAGER, LAGERSORT, condOf, lagerHinder, living, sakNamn, zonesOf } from '../../sim';
+import { LAGER, LAGERSORT, condOf, lagerHinder, lagerIMening, living, sakNamn, zonesOf } from '../../sim';
+import { stor } from '../../sim/ord';
 import { carryTxt, esc, hallCirkel, hjalpKnapp, hjalpText, kvOrdning, kvRubrik, pLink, pileTxt } from '../hjalp';
 import { outPilesAt, piles, s, ui, uppgiftVid } from '../lage';
 import type { Flik } from '../panel';
@@ -26,7 +27,7 @@ export const lager: Flik = {
     const what = z.slag ? LAGERSORT[z.slag].om + ' ' : 'Här läggs allt. '; // lagrens sorter (steg 16.1.168)
     const vaxer = z.hus !== undefined ? 'Golvet i ett förrådshus: det växer inte och krymper inte.' : 'Byn gör lagerplatsen större när den blir full och mindre när den står tom.';
     return `
-    <div class="phead"><div><h2 class="rutrub" data-passa="12">${esc(z.namn ?? 'Lagret')}</h2></div>${hjalpKnapp('lager', 'Hur fungerar lagret?')}</div>
+    <div class="phead"><div><h2 class="rutrub" data-passa="12">${esc(stor(lagerIMening(z)))}</h2></div>${hjalpKnapp('lager', 'Hur fungerar lagret?')}</div>
     ${hjalpText('lager', `<p class="muted small">${what}${vaxer}${zs.length > 1 ? ` Lagerplats ${nr} av ${zs.length}.` : ''}</p>`)}
     ${kvRubrik('Stackar')}${ps.length ? `<dl class="kv stk">${ps.map(p => `<dt class="tryck${frystAttr(p.k)}" ${sakAttr(p)}>${pileTxt(p)}</dt><dd>${hallCirkel(condOf(p))}</dd>`).join('')}</dl>` : '<p class="muted">Lagret är tomt.</p>'}
     <h3>På väg med saker</h3>${barare.length ? `<ul class="rels">${barare.map(p => `<li>${pLink(p)}<span></span><span></span><span class="muted">${esc(carryTxt(p))}</span></li>`).join('')}</ul>` : '<p class="muted">Ingen bär något just nu.</p>'}

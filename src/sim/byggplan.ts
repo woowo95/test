@@ -17,7 +17,7 @@ import { delaMark, groundOf } from './mark';
 import { delaUttag } from './fynd';
 import { PLATS, rektAvstand } from './plats';
 import { STATIONER, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen, harSats, nagonArbetar } from './stationer';
-import { arFlertal, artikel, heltOrd, stor, tal, husIMening } from './ord';
+import { heltOrd, stor, tal, husIMening, bojd } from './ord';
 import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanForlustNu, utanPlatsSkadas, amountOf, changed, flyttaLager, inZone, lagerNy, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
 import { tingOf } from './agande';
@@ -1039,11 +1039,11 @@ export function rivOmTomt(s: State) {
     if (folk.length && folk.some(q => sovHus(s, q) === h.id)) { h.tom = undefined; continue; }
     if (h.tom === undefined || villKopa(s, h)) { h.tom = s.now; continue; } // till salu: tiden räknas från då ingen längre ville köpa
     if (s.now - h.tom < PLAN.rivDygn * rivTid(s) * DAY) continue; // Riv det förfallna (steg 15.4.7)
-    const mat = tramat(bitsOf(s).filter(b => b.hus === h.id)), namn = h.namn;
+    const mat = tramat(bitsOf(s).filter(b => b.hus === h.id)), namn = stor(husIMening(h.namn));
     s.byggen = bitsOf(s).filter(b => b.hus !== h.id); s.hus = housesOf(s).filter(q => q !== h);
     const ved = tillbaka(s, h, mat); // till ägaren: virket och veden (steg 10.2.70)
     touch(s); changed(s); count(s, 'rivet');
-    log(s, `${namn} stod tomt och revs. ${stor(heltOrd(ved))} trä gick till ägaren.`, 'world'); kronikaBer(s, 'k_rivet', h.id, { hus: husIMening(namn), eget: true });
+    log(s, `${namn} stod ${bojd('tom', namn)} och revs. ${stor(heltOrd(ved))} trä gick till ägaren.`, 'world'); kronikaBer(s, 'k_rivet', h.id, { hus: husIMening(namn), eget: true });
     return;
   }
 }
@@ -1616,7 +1616,7 @@ function bygg(s: State, f: Forslag, u: ByggBehov, by: Person) {
 // namn (steg 15.1.41). iText = som husIText ("i Ufasts hus"), annars som husIMening
 function husFor(by: Person, h: Hus, iText = false) {
   const sort = h.ag === by.id ? [`${by.name}s `, `${by.name} `].find(f => h.namn.startsWith(f) && !h.namn.slice(f.length).includes(' ')) : undefined;
-  if (sort) { const ord = h.namn.slice(sort.length).toLowerCase(); return `${arFlertal(ord) ? 'sina' : artikel(ord) === 'ett' ? 'sitt' : 'sin'} ${ord}`; }
+  if (sort) return `${bojd('sin', h.namn)} ${h.namn.slice(sort.length).toLowerCase()}`;
   return iText ? husIText(h) : husIMening(h.namn);
 }
 // en utbyggnad: den nya delen blir bitar i huset, och den gamla väggen öppnas när den är klar (slutUt i bygg.ts)

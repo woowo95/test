@@ -1,6 +1,6 @@
 import { gen } from './ord';
-import { KROPP, count, enTill, forstaGang, gjort, living, log } from './folk';
-import { harSak, hantSkill, knows } from './teknik';
+import { KROPP, count, enTill, forstaGang, gjort, living, log, minnasFor } from './folk';
+import { harSak, hantSkill, knows, tekStorlek } from './teknik';
 import { NARA } from './nara';
 import { kunnaVikt } from './kunna';
 import { clamp, rnd } from './slump';
@@ -416,7 +416,7 @@ export function toolDone(s: State, p: Person, k: string, halv?: Ting) {
   const g = SAKER[k]!.gors!, v = ordFor(s, k), text = (t: string) => t.replace('{namn}', p.name).replace(v ? '{verktyg}' : / med \{verktyg\}/, v);
   if (forstaGang(s, g.stat)) {
     log(s, text(g.forsta), 'world', [p.id]);
-    if (g.fame) p.fame.push(g.fame);
+    if (g.fame) minnasFor(p, g.fame, tekStorlek(SAKER[k]!.skaffa?.tek));
   } else if (g.igen) log(s, text(g.igen), 'world', [p.id]);
 }
 // ett redskap görs på en gång (i testerna)
