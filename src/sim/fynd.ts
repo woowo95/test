@@ -657,8 +657,9 @@ export function sakerFor(s: State, k: Lager, orord = false): (i: number) => numb
     return sum;
   };
 }
-// den del av dygnets saker som ligger kvar på rutorna (steg 16.3.539): nu av orörda. Ligger inget där finns inget kvar
-export const kvarDel = (nu: number, ororda: number) => ororda > 0 ? Math.min(1, nu / ororda) : 0;
+// den del av dygnets saker som ligger kvar på rutorna man ser (steg 16.3.539): nu av orörda. Låg ingen sak där i dag säger de inget om
+// vad som är kvar, och då är det 1: platsen är värd sin rikedom, aldrig räknad som tom
+export const kvarDel = (nu: number, ororda: number) => ororda > 0 ? Math.min(1, nu / ororda) : 1;
 // richness för en handling som tar ur flera lager (bär och rötter), och lagrens egna värden (r, samma ordning som lagren),
 // så att takeFrom kan dela uttaget utan att räkna om dem. Summan är exakt den richness ger när inget lager har djur
 // eller vatten; annars räknas den som vanligt och r saknas
@@ -725,10 +726,11 @@ export function growFynd(s: State, hours: number, season: number, vaxt = 1, regn
     L.length = w;
   }
 }
-// hur mycket de bästa platserna inom räckhåll ger just nu (snitt av de tio bästa), räknas om en gång i timmen. Det som plockas som hela
-// saker är värt det som växer gånger den del av dygnets saker som ligger kvar inom en halv dags gång (dagX × dagY, steg 16.3.539): det som växer och det som låg
-// där i dag räknas en gång i timmen, och det som ligger kvar när något tagits (uttagNr)
-interface Nara { v: number; kvar: number; nr: number; rutor?: { i: number; v: number; d: number }[]; ororda: number }
+// hur mycket de bästa platserna inom synhåll från byn ger just nu (snitt av de tio bästa), räknas om en gång i timmen. Det som plockas
+// som hela saker är värt det som växer gånger den del av dygnets saker som ligger kvar på de rutorna (steg 16.3.539): från byn vet man
+// bara det som syns därifrån (FANGST.syn). Det som växer och det som låg där i dag räknas en gång i timmen, och det som ligger kvar när
+// något tagits (uttagNr)
+interface Nara { v: number; kvar: number; nr: number; rutor: { i: number; v: number; d: number }[]; ororda: number }
 const prospects = fragMinne<{ hr: number; v: Partial<Record<string, Nara>> }>();
 const snittTopp = (top: number[]) => { top.sort((a, b) => b - a); const n = Math.min(PLATS.toppProspekt, top.length); return n ? top.slice(0, n).reduce((a, b) => a + b, 0) / n : 0; };
 function narOmr(s: State, k: Kind): Nara {
@@ -738,25 +740,24 @@ function narOmr(s: State, k: Kind): Nara {
   let q = c.v[k];
   if (!q) {
     const f = bynsMitt(s), lager = bynsAvstand(s), ororda = somSaker(k) ? sakerFor(s, k, true) : undefined, top: number[] = [];
-    q = c.v[k] = { v: 0, kvar: 1, nr: -1, ororda: 0, rutor: ororda && [] };
+    q = c.v[k] = { v: 0, kvar: 1, nr: -1, ororda: 0, rutor: [] };
     for (let y = Math.max(0, f.y - PLATS.dagY); y < Math.min(H, f.y + PLATS.dagY + 1); y++) for (let x = Math.max(0, f.x - PLATS.dagX); x < Math.min(W, f.x + PLATS.dagX + 1); x++) {
       const i = y * W + x, d = lager.at(i);
-      if (ororda) { q.ororda += ororda(i); q.rutor!.push({ i, v: 0, d }); }
       if (d > FANGST.syn) continue;
-      const w = ororda ? vaxerAt(s, k, i) : richness(s, k, x + 0.5, y + 0.5), v = w - d * PLATS.avstandPris;
-      if (ororda) q.rutor![q.rutor!.length - 1].v = w;
+      const v = richness(s, k, x + 0.5, y + 0.5) - d * PLATS.avstandPris;
+      if (ororda) { q.ororda += ororda(i); q.rutor.push({ i, v: vaxerAt(s, k, i), d }); }
       if (v > 0) top.push(v);
     }
     q.v = snittTopp(top);
   }
-  if (q.rutor && q.nr !== nr) {
+  if (q.ororda > 0 && q.nr !== nr) {
     const saker = sakerFor(s, k), kvar = q.kvar = kvarDel(q.rutor.reduce((a, r) => a + saker(r.i), 0), q.ororda);
     q.nr = nr; q.v = snittTopp(q.rutor.map(r => r.v * kvar - r.d * PLATS.avstandPris).filter(v => v > 0));
   }
   return q;
 }
 export const prospect = (s: State, k: Kind) => narOmr(s, k).v;
-// ... och den del av dygnets saker som ligger kvar där, 1 för det som inte ligger som saker (djuren och fisken)
+// ... och den del av dygnets saker som ligger kvar där, 1 när ingen låg där och för det som inte ligger som saker (djuren och fisken)
 export const naraKvar = (s: State, k: Kind) => narOmr(s, k).kvar;
 
 // ---------- nära byn (steg 10.2.40) ----------

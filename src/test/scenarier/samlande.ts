@@ -415,7 +415,7 @@ export function korTillsSlut(s: State, tim: number, varje: (min: number) => void
   for (const till = s.now + tim * SIM.HOUR; s.now < till;) { const f = s.now; step(s, Math.min(5, SIM.nastaSteg(s))); varje((s.now - f) / SIM.MIN); }
 }
 SCENARIER.bartomt = {
-  text: 'Steg 16.3.539: samlaren vet när bären är slut. På spelets karta med 50 invånare och maten på hälften av bufferten gör folk annat när färre än 20 saker ligger kvar (bartombyar mäter de tomma turerna); ett dygn senare, när det vuxit, samlar de igen. En orörd trakt är värd lika mycket som förut, den som väljer räknar med de andra',
+  text: 'Steg 16.3.539: samlaren vet när bären är slut. På spelets karta med 50 invånare och maten på hälften av bufferten gör folk annat när färre än 20 saker ligger kvar (bartombyar mäter de tomma turerna); ett dygn senare, när det vuxit, samlar de igen. En orörd trakt är värd lika mycket som förut, den som väljer räknar med de andra. Den som inte sett eller hört om ett tömt snår går dit, den som sett det gör det inte',
   env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, lang: true, // spelets karta: på testernas mindre karta ligger färre saker
   kor: () => {
     const ut: [string, boolean][] = [];
@@ -423,11 +423,10 @@ SCENARIER.bartomt = {
     {
       let rutor = 0, fel = 0, nara = 0, naraFel = 0;
       for (const fro of [1, 2, 3, 4]) {
-        const s = byMedMat(fro, 40, 0.5), v = SIM.platsVarde(s, 'samla'), finns = SIM.sakerFor(s, 'samla'), p = living(s)[0]!;
+        const s = byMedMat(fro, 40, 0.5), p = living(s)[0]!, v = SIM.platsVarde(s, p, 'samla');
         for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) {
           const rik = SIM.richness(s, 'samla', x + 0.5, y + 0.5);
-          let har = false; for (let dy = -SIM.AREA; dy <= SIM.AREA; dy++) for (let dx = -SIM.AREA; dx <= SIM.AREA; dx++) har ||= inMap(x + dx, y + dy) && finns(SIM.tileOf(x + dx, y + dy)) > 0;
-          if (rik > 0 && har) { rutor++; if (Math.abs(v(x + 0.5, y + 0.5) - rik) > 1e-9) fel++; }
+          if (rik > 0) { rutor++; if (Math.abs(v(x + 0.5, y + 0.5) - rik) > 1e-9) fel++; }
         }
         // nära byn: snittet av de bästa rutorna, som före steget
         const m = bynsMitt(s), lager = SIM.bynsAvstand(s), top: number[] = [];
@@ -436,9 +435,9 @@ SCENARIER.bartomt = {
           if (d <= SIM.FANGST.syn && q > 0) top.push(q);
         }
         top.sort((a, b) => b - a); const n = Math.min(SIM.PLATS.toppProspekt, top.length), snitt = n ? top.slice(0, n).reduce((a, b) => a + b, 0) / n : 0;
-        if (SIM.naraKvar(s, 'samla') > 0) { nara++; if (Math.abs(SIM.prospect(s, 'samla') - snitt) > 1e-9 || SIM.kvarFor(s, p, 'samla') !== 1) naraFel++; }
+        nara++; if (Math.abs(SIM.prospect(s, 'samla') - snitt) > 1e-9 || SIM.kvarFor(s, p, 'samla') !== 1) naraFel++;
       }
-      ut.push([`en orörd trakt är värd lika mycket som före steget (${fel} av ${rutor} rutor och ${naraFel} av ${nara} byars närområde skiljer)`, rutor > 100 && fel === 0 && nara >= 3 && naraFel === 0]);
+      ut.push([`en orörd trakt är värd lika mycket som före steget, också där ingen sak låg den dagen (${fel} av ${rutor} rutor och ${naraFel} av ${nara} byars närområde skiljer)`, rutor > 100 && fel === 0 && nara === 4 && naraFel === 0]);
     }
     // nio tömda trakter utanför byn: den som själv plockat dem tomma och den som funnit dem så tror mindre på resten än den som inte sett
     // något, och tron stiger igen när det vuxit (samma person med tre minnen, så att nyfikenheten är lika)
@@ -469,6 +468,39 @@ SCENARIER.bartomt = {
       }
       ut.push([`den som själv tömt nio trakter, och den som funnit dem tömda, tror mindre på resten än den som inget sett (inget sett/tömt/funnit: ${text.join('; ')})`, lagre === n]);
       ut.push(['och tron stiger igen när det vuxit', stiger === n]);
+    }
+    // var och en har sitt eget minne: varje ruta bortom synhåll (från byn och från henne själv) töms i en kopia av byn. För den som inte sett
+    // eller hört om det är allt som i den orörda byn, och hen går till de tömda snåren. Sedan är snåren i synhåll plockade, och snåret längre
+    // bort som hen oftast går till då: den som varit där, eller hört om det, tror mindre om resten, och den som varit där går inte dit igen (en hörsaga är hen inte säker på)
+    {
+      let lika = 0, sjunker = 0, nara = 0, n = 0; const text: string[] = [];
+      for (const fro of [1, 2, 3, 4]) {
+        const s0 = byMedMat(fro, 14, 0.5), hon = living(s0)[0]!, lager = SIM.bynsAvstand(s0), m = bynsMitt(s0); Object.assign(hon, { x: m.x + 0.5, y: m.y + 0.5, lardomar: [] });
+        const bort = Array.from({ length: W * H }, (_, i) => lager.at(i) > SIM.FANGST.syn && !SIM.sees(s0, hon, i % W, Math.floor(i / W)));
+        const by = (tom: (i: number) => boolean) => { const s = SIM.cloneState(s0), d = takenOf(s); for (let i = 0; i < W * H; i++) if (tom(i)) for (const j of SIM.lagrenPa('samla')) if (d[j]) { d[j]![i] = 1; SIM.tagits(s, j, i); } return { s, p: living(s).find(q => q.id === hon.id)! }; };
+        // hundra val av den första platsen, och vad hen vet och tror: det som syns från byn, det bästa längre bort och tron på varje ruta
+        const val = ({ s, p }: { s: State; p: Person }) => Array.from({ length: 100 }, (_, k) => { p.rngs = { ...p.rngs, val: Math.imul(k + 1, 0x9e3779b1) | 0 }; const q = SIM.spotFor(s, 'samla', p); return SIM.tileOf(q.x, q.y); });
+        const vet = (b: { s: State; p: Person }) => {
+          const { s, p } = b, tror = SIM.trorOm(s, p, 'samla'), osedda = SIM.trorOm(s, p, 'samla', 'osedda'); let sum = 0, tO = 0;
+          for (let i = 0; i < W * H; i++) { sum += tror(i % W, Math.floor(i / W)); if (bort[i]) tO += osedda(i % W, Math.floor(i / W)); }
+          return { nara: SIM.prospect(s, 'samla'), del: SIM.naraKvar(s, 'samla'), kvar: SIM.kvarFor(s, p, 'samla'), bast: SIM.bestKnown(s, p, 'samla'), sum, tO, mal: val(b) };
+        };
+        // vad hen ser där hen står säger inget om snåren hen inte ser
+        const ser = ({ s, p }: { s: State; p: Person }) => { SIM.observe(s, p, 'samla', p.x, p.y); const v = p.lardomar![0]!.v; p.lardomar = []; return v; };
+        const ororda = by(() => false), tomda = by(i => bort[i]!), a = vet(ororda), b = vet(tomda), dit = b.mal.filter(i => bort[i]).length;
+        if (JSON.stringify(a) === JSON.stringify(b) && ser(ororda) === ser(tomda) && dit > 0) lika++;
+        // snåren i synhåll plockade: det vet alla
+        const runt = by(i => !bort[i]), c = vet(runt); if (a.del === 1 && (c.del === 0 ? c.nara === 0 : c.nara <= a.nara)) nara++;
+        const langt = c.mal.filter(i => bort[i]), ggr = (i: number) => langt.filter(j => j === i).length, oftast = langt.reduce((x, y) => ggr(y) > ggr(x) ? y : x, langt[0]!), ox = oftast % W, oy = Math.floor(oftast / W);
+        const plockat = by(i => !bort[i] || Math.hypot(i % W - ox, Math.floor(i / W) - oy) <= 12), till = (l: number[]) => l.filter(i => areaOf(i % W, Math.floor(i / W)) === areaOf(ox, oy)).length;
+        const ovetande = vet(plockat); SIM.observe(plockat.s, plockat.p, 'samla', ox + 0.5, oy + 0.5);
+        const varit = vet(plockat); plockat.p.lardomar = plockat.p.lardomar!.map(l => ({ ...l, src: living(plockat.s)[1]!.id, led: 1, c: l.c * 0.8 })); const hort = vet(plockat);
+        if (JSON.stringify(ovetande) === JSON.stringify(c) && till(ovetande.mal) > 0 && [varit, hort].every(q => q.bast <= ovetande.bast && q.sum < ovetande.sum && q.tO < ovetande.tO) && till(varit.mal) <= till(ovetande.mal) / 4) sjunker++;
+        n++; text.push(`by ${fro}: bästa ${[ovetande, varit, hort].map(q => q.bast.toFixed(2)).join('/')}, dit ${[ovetande, varit, hort].map(q => till(q.mal)).join('/')}`);
+      }
+      ut.push([`den som inte sett eller hört om de tömda snåren vet och tror samma sak och går dit som i en orörd by (${lika} av ${n} byar)`, lika === n]);
+      ut.push([`den som varit där eller hört om det tror mindre om resten, och den som varit där går inte dit igen (${sjunker} av ${n} byar; ovetande/varit där/hört av hundra val: ${text.join('; ')})`, sjunker === n]);
+      ut.push([`och när snåren i synhåll från byn är plockade syns det därifrån (${nara} av ${n} byar)`, nara === n]);
     }
     // 40 väljer samtidigt: flest till samma snår (inom synvidden av varandra), när var och en räknar med dem som redan är på väg och när
     // ingen syns för de andra, som före steget

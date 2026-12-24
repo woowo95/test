@@ -5,14 +5,14 @@ import { PLATS } from './plats';
 import { byId, count, forstaGang, gjort, isParent, living, log, stat } from './folk';
 import { delade, larFalt, loggBer } from './berattelser';
 import { teach } from './teknik';
-import { FANGST, FYND, type FyndId, Kind, type Lager, lagren, kvarDel, naraKvar, prospect, regrowOf, richness, sakerFor, somSaker, shoreOf, standAt, stoneDist, synsFor, synsOf, toppOf, uttagNr, vaxerAt } from './fynd';
+import { FANGST, FYND, type FyndId, Kind, type Lager, lagren, kvarDel, naraKvar, prospect, regrowOf, richness, sakerFor, somSaker, shoreOf, standAt, stoneDist, synsFor, synsOf, toppOf, vaxerAt } from './fynd';
 import type { Act } from './handlingar';
 import { getMap } from './karta';
 import { groundOf, tileOf } from './mark';
 import { KUNSKAPER, kn, learnK } from './kunskap';
 import { clamp, clampI, pickViktat, rnd } from './slump';
 import { ageIndex, lightLevel } from './tid';
-import { DAY, H, HOUR, HOUR_S, Lardom, Person, Rel, State, T, Task, W, egen, fragMinne, tvaDelar, visning } from './typer';
+import { DAY, H, HOUR, HOUR_S, Lardom, Person, Rel, State, T, Task, W, egen, tvaDelar, visning } from './typer';
 import { IS, isTunnhet, islagt } from './is';
 import { FOREST } from './vag';
 import { balans } from './balans';
@@ -117,7 +117,7 @@ export const areaCenter = (a: number) => ({ x: Math.min(W, (a % aw()) * AREA + A
 
 // hur mycket ett område ger, så som man ser det när man går runt där: snittet av de fem bästa rutorna.
 // 'nu' är det som finns kvar, 'vaxer' var det växer (buskar och spår syns även när det är plockat) och 'syns'
-// vad marken ser ut att kunna ge för den som inte varit där, och 'saker' hur många saker som låg där i dag innan någon plockade. Sparas en timme i taget (av gränssnittet i en egen del, typer.ts).
+// vad marken ser ut att kunna ge för den som inte varit där. Sparas en timme i taget (av gränssnittet i en egen del, typer.ts).
 // lärdomarnas slag (registret): vad = ordet i lärdomens text (describe), inga = texten när inget växer där längre, namn = ordet
 // i listor (sammanställningen efter ikappräkningen). fynd = ett fynd som växer och plockas (Kind i fynd.ts): det ses runt den som
 // arbetar (serOmFinns: bara där det finns något), växer tillbaka i minnet och kan visa sig sämre än man trott.
@@ -152,7 +152,7 @@ export const LARDOMAR: Record<LKind, LardomDef> = LDEF;
 export const lardomMax = (k: LKind) => LARDOMAR[k].max?.() ?? MINNE.vMax;
 const LKINDS = Object.keys(LDEF) as LKind[];
 const arFynd = (k: LKind): k is Kind => !!LARDOMAR[k].fynd;
-const MODES = ['nu', 'vaxer', 'syns', 'saker'] as const;
+const MODES = ['nu', 'vaxer', 'syns'] as const;
 type Mode = typeof MODES[number];
 const LK_I = Object.fromEntries(LKINDS.map((k, i) => [k, i])) as Record<LKind, number>;
 const MODE_I = Object.fromEntries(MODES.map((m, i) => [m, i])) as Record<Mode, number>;
@@ -182,7 +182,6 @@ function areaCalc(s: State, k: LKind, a: number, mode: Mode) {
   if (LARDOMAR[k].utanVarde) return 0;
   if (k === 'vatten') { const sh = shoreOf(s.seed); let v = 0, n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (sh[y * W + x]) { v += vattenSmuts(s, y * W + x); n++; } return n ? v / n : 0; } // snittet längs stranden, med toa-smutsen (steg 2.7.2)
   if (!arFynd(k)) return 0; // (det som är kvar är fynden, som har ett värde i rutorna)
-  if (mode === 'saker') return sakerIOmr(s, k, a, true);
   const fn = mode === 'nu' ? undefined : mode === 'vaxer' ? (i: number) => vaxerAt(s, k, i) : (i: number) => synsOf(s, k, i);
   nTopp = 0;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) iTopp(fn ? standAt(s, k, x, y, fn) : richness(s, k, x + 0.5, y + 0.5));
@@ -192,42 +191,39 @@ function areaCalc(s: State, k: LKind, a: number, mode: Mode) {
 }
 
 // det som plockas som hela saker (somSaker i fynd.ts) är värt det som växer gånger den del av dygnets saker som ligger kvar i trakten
-// (steg 16.3.539): området och de åtta runt det, ungefär så långt man ser (siktOppet), för i ett enda område ligger ofta ingen sak alls
-// (utan saker finns inget att plocka, och trakten är tom för den som kommer dit).
-// Räknat när någon frågar: den som ser det ser det som det är. Djuren och fisken har sitt bestånd i rikedomen
-const omrSaker = fragMinne<{ nr: number; hr: number; v: Map<number, number> }>();
-function sakerIOmr(s: State, k: Kind, a: number, orord = false) {
-  const nr = orord ? -1 : uttagNr(s), hr = Math.floor(s.now / HOUR), key = a * 4 + LK_I[k];
-  let c = orord ? undefined : omrSaker.get(s);
-  if (!orord && (!c || c.nr !== nr || c.hr !== hr)) omrSaker.set(s, c = { nr, hr, v: new Map() });
-  let n = c?.v.get(key);
-  if (n !== undefined) return n;
-  const x0 = (a % aw()) * AREA, y0 = Math.floor(a / aw()) * AREA, x1 = Math.min(W, x0 + AREA), y1 = Math.min(H, y0 + AREA), f = sakerFor(s, k, orord);
-  n = 0;
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) n += f(y * W + x);
-  c?.v.set(key, n);
-  return n;
-}
-function omrKvar(s: State, k: Kind, a: number) {
-  const ax = a % aw(), ay = Math.floor(a / aw());
-  let nu = 0, o = 0;
-  for (let y = Math.max(0, ay - 1); y <= Math.min(ah() - 1, ay + 1); y++) for (let x = Math.max(0, ax - 1); x <= Math.min(aw() - 1, ax + 1); x++) {
-    const i = y * aw() + x, v = areaValue(s, k, i, 'saker');
-    if (v > 0) { o += v; nu += sakerIOmr(s, k, i); }
+// (steg 16.3.539): området och de åtta runt det, för i ett enda område ligger ofta ingen sak alls, och bara rutorna man ser från (x, y),
+// sikt rutor bort: snår hen inte ser vet hen inget om. Undefined när ingen sak låg där i dag: då säger trakten inget om vad som är kvar,
+// och platsen är värd sin rikedom. Djuren och fisken har sitt bestånd i rikedomen
+function sakerSedda(s: State, k: Kind, x: number, y: number, sikt: number): (a: number) => number | undefined {
+  const per = new Map<number, { nu: number; o: number }>(), nu = sakerFor(s, k), ororda = sakerFor(s, k, true);
+  for (let ty = Math.max(0, Math.floor(y - sikt)); ty <= Math.min(H - 1, y + sikt); ty++) for (let tx = Math.max(0, Math.floor(x - sikt)); tx <= Math.min(W - 1, x + sikt); tx++) {
+    const i = ty * W + tx, o = Math.hypot(tx + 0.5 - x, ty + 0.5 - y) <= sikt ? ororda(i) : 0;
+    if (!(o > 0)) continue;
+    const a = areaOf(tx, ty), q = per.get(a) ?? { nu: 0, o: 0 };
+    q.o += o; q.nu += nu(i); per.set(a, q);
   }
-  return kvarDel(nu, o);
+  return a => {
+    const ax = a % aw(), ay = Math.floor(a / aw());
+    let n = 0, o = 0;
+    for (const [b, q] of per) if (Math.abs(b % aw() - ax) <= 1 && Math.abs(Math.floor(b / aw()) - ay) <= 1) { n += q.nu; o += q.o; }
+    return o > 0 ? kvarDel(n, o) : undefined;
+  };
 }
-const areaNu = (s: State, k: LKind, a: number) => arFynd(k) && somSaker(k) ? areaValue(s, k, a, 'vaxer') * omrKvar(s, k, a) : areaValue(s, k, a);
-// vad en ruta är värd som den är nu för den som ser den, för den som frågar om många rutor utan att något ändras emellan
-export function platsVarde(s: State, k: Kind): (x: number, y: number) => number {
+// vad området är värt som det är nu för den som står på (x, y)
+function areaNu(s: State, k: LKind, a: number, x: number, y: number) {
+  const kvar = arFynd(k) && somSaker(k) ? sakerSedda(s, k, x, y, siktVid(s, x, y))(a) : undefined;
+  return kvar === undefined ? areaValue(s, k, a) : areaValue(s, k, a, 'vaxer') * kvar;
+}
+// vad en ruta p ser är värd som den är nu, för den som frågar om många rutor utan att något ändras emellan
+export function platsVarde(s: State, p: Person, k: Kind): (x: number, y: number) => number {
   if (!somSaker(k)) return (x, y) => richness(s, k, x, y);
-  const kvar = new Map<number, number>();
+  const per = new Map<number, number | undefined>();
+  let sedda: ReturnType<typeof sakerSedda> | undefined;
   return (x, y) => {
-    const v = vaxerAt(s, k, tileOf(x, y)), a = areaOf(x, y);
-    if (!(v > 0)) return 0;
-    let d = kvar.get(a);
-    if (d === undefined) kvar.set(a, d = omrKvar(s, k, a));
-    return v * d;
+    const v = richness(s, k, x, y), a = areaOf(x, y);
+    if (!per.has(a)) per.set(a, (sedda ??= sakerSedda(s, k, p.x, p.y, sightOf(s, p)))(a));
+    const kvar = per.get(a);
+    return kvar === undefined ? v : vaxerAt(s, k, tileOf(x, y)) * kvar;
   };
 }
 
@@ -261,7 +257,7 @@ const relOf = (k: LKind, v: number) => arFynd(k) ? v / (toppOf(k) * MINNE.rik) :
 // Man ser också om det växer där (buskar, svampmark, spår), så att man vet om platsen är plockad eller död.
 // Var platsen mycket sämre än man trott rättas lärdomen, och det blir en nyhet som gärna berättas vidare.
 export function observe(s: State, p: Person, k: LKind, x: number, y: number, c = 1) {
-  const a = areaOf(x, y), v = areaNu(s, k, a), g = arFynd(k) ? areaValue(s, k, a, 'vaxer') : undefined;
+  const a = areaOf(x, y), v = areaNu(s, k, a, x, y), g = arFynd(k) ? areaValue(s, k, a, 'vaxer') : undefined;
   const l = findL(p, k, a);
   if (l) {
     const fel = arFynd(k) && relOf(k, Math.min(MINNE.vMax, hoped(s, l))) - relOf(k, v) > MINNE.felGrans;
@@ -298,16 +294,18 @@ export function lookAround(s: State, p: Person, x: number, y: number) {
 // men inte hur mycket andra redan tagit där: då gäller minnet, och utan minne en gissning efter hur marken ser ut.
 // Den nyfikne tror mer på det okända, och det hen själv sett säger också något om det hen inte sett (egetKvar)
 const trustUnknown = (s: State, p: Person, k: Lager) => (MINNE.okantBas + stat(p, 'nyfikenhet', s.now) / MINNE.okantNyfiken) * egetKvar(s, p, k);
-// hur stor del av sakerna hen tror ligger kvar där hen inte varit (steg 16.3.539): hens egna lärdomar av slaget (inte det hen hört), det de
-// har kvar nu (hoped, som växer tillbaka i minnet) delat med vad som växer där (g), vägda med säkerheten så att det färskaste väger mest,
-// tillsammans med det hen ser från byn (naraKvar) och ett orört område till godo. Den som hittat nio tömda platser, eller själv tömt dem,
+// hur stor del av sakerna hen tror ligger kvar där hen inte varit (steg 16.3.539): hens lärdomar av slaget, det de har
+// kvar nu (hoped, som växer tillbaka i minnet) delat med vad som växer där (g), vägda med säkerheten så att det färskaste väger mest, och
+// det hen hört också med tilliten till den som berättade (litarPa), tillsammans med det som syns från byn (naraKvar) och ett orört område till godo. Den som hittat nio tömda platser, eller själv tömt dem,
 // tror mindre på den tionde. 1 för djuren och fisken, som inte ligger som saker
 function egetKvar(s: State, p: Person, k: Lager) {
   if (!somSaker(k)) return 1;
   let kvar = 1 + naraKvar(s, k as Kind), n = 2;
-  for (const l of p.lardomar ?? []) if (l.k === k && l.src === undefined && l.g) { n += l.c; kvar += l.c * hoped(s, l) / l.g; }
+  for (const l of p.lardomar ?? []) if (l.k === k && l.g) { const c = l.c * litarPa(p, l.src); n += c; kvar += c * minnsKvar(s, l); }
   return kvar / n;
 }
+// den del av det som växer i lärdomens område som hen tror är kvar nu
+const minnsKvar = (s: State, l: Lardom) => Math.min(1, hoped(s, l) / l.g!);
 // En plats man minns som plockad tror man har vuxit tillbaka efter en tid; en plats där inget växer längre blir inte bättre.
 export function hoped(s: State, l: Lardom) {
   if (l.g === undefined || l.g <= l.v || !arFynd(l.k)) return l.v;
@@ -365,7 +363,7 @@ export function trorOm(s: State, p: Person, k: Lager, lage?: 'osedda'): (x: numb
   if (!kind) return (x: number, y: number) => richness(s, k, x + 0.5, y + 0.5) - fear(s, p, areaOf(x, y));
   // utan lage (jägaren som letar, letaPlats i jakt.ts): det hen ser som det är, som i perceive, och resten som osedda nedan,
   // som ger samma tal men räknar lärdomen och områdets värde en gång per område
-  if (!lage) { const os = trorOm(s, p, k, 'osedda'), nu = platsVarde(s, kind); return (x: number, y: number) => sees(s, p, x, y, sight) ? nu(x + 0.5, y + 0.5) - fear(s, p, areaOf(x, y)) : os(x, y); }
+  if (!lage) { const os = trorOm(s, p, k, 'osedda'), nu = platsVarde(s, p, kind); return (x: number, y: number) => sees(s, p, x, y, sight) ? nu(x + 0.5, y + 0.5) - fear(s, p, areaOf(x, y)) : os(x, y); }
   // per område: a = det lärdomen hoppas på gånger säkerheten, den = områdets värde (minst synsMin), b = 1 − säkerheten (utan lärdom: l falskt)
   type Omr = { l: boolean; a: number; den: number; b: number; fear: number };
   const omr = new Map<number, Omr>(), land = !FYND[lagren(kind)[0]].vatten;
@@ -384,10 +382,11 @@ export function trorOm(s: State, p: Person, k: Lager, lage?: 'osedda'): (x: numb
 }
 // det man ser: rutorna runt där man står just nu.
 // Synvidden beror på var man står: kort i skogen, längre i öppen terräng, och kortare i mörker
-export function sightOf(s: State, p: Person) {
-  const base = groundOf(s).trees[tileOf(p.x, p.y)] >= FOREST ? MINNE.siktSkog : MINNE.siktOppet;
+function siktVid(s: State, x: number, y: number) {
+  const base = groundOf(s).trees[tileOf(x, y)] >= FOREST ? MINNE.siktSkog : MINNE.siktOppet;
   return base * (MINNE.siktMork + MINNE.siktLjus * lightLevel(s.now));
 }
+export const sightOf = (s: State, p: Person) => siktVid(s, p.x, p.y);
 // sight kan räknas ut i förväg när samma person frågas om många rutor
 export const sees = (s: State, p: Person, x: number, y: number, sight = sightOf(s, p)) => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) <= sight;
 // det bästa personen tror finns utanför närområdet, inom en halv dags gång
@@ -457,7 +456,7 @@ export interface Tur { borda: number; fart: number }
 // (turPerTimme). Väl framme ser hen sig omkring och går till den bästa rutan i närheten.
 export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: number; d: number; ruta?: FyndId }[], tur?: Tur) {
   let best: { x: number; y: number; d: number; ruta?: FyndId } | undefined, bs = -1e9;
-  const sight = sightOf(s, p), u = trustUnknown(s, p, k), syns = (i: number) => synsOf(s, k, i), nu = platsVarde(s, k);
+  const sight = sightOf(s, p), u = trustUnknown(s, p, k), syns = (i: number) => synsOf(s, k, i), nu = platsVarde(s, p, k);
   // samlaren: en plats är mindre värd för varje bybo som redan är där eller på väg dit, som när nästa mål väljs (andraVid, steg 16.3.539),
   // både när turen vägs och när hen väljer rutan där
   const andra = tur && andraVid(s, p, k), del = (x: number, y: number) => 1 + (andra ? andra(x, y) : 0);
@@ -488,8 +487,10 @@ export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: nu
   const tiles = vattenNu(s), shore = strandNu(s); // vattnet som det är nu (torkan, steg 3.8.2)
   const paIsen = k === 'fiske' && islagt(s), isRisk = paIsen ? IS.tunnRadsla * isTunnhet(s) : 0; // ute på isen (steg 12.1.209)
   const smuts = (x: number, y: number) => k === 'samla' ? smutsAvdrag(s, x, y) : 0; // toa-smutsen som en längre väg (steg 10.11.14)
-  // det som växer syns på håll, men hur mycket andra tagit ur ett snår vet hen inte förrän hen är där (steg 16.3.539)
-  const ger = somSaker(k) ? (x: number, y: number) => vaxerAt(s, k, y * W + x) : (x: number, y: number) => nu(x + 0.5, y + 0.5);
+  // det som växer syns på håll, men hur mycket andra tagit ur ett snår vet hen bara om hen ser det härifrån eller har varit där eller
+  // hört om det (steg 16.3.539)
+  const minns = (a: number) => { const l = findL(p, k, a); return l?.g ? 1 - l.c * litarPa(p, l.src) * (1 - minnsKvar(s, l)) : 1; };
+  const ger = somSaker(k) ? (x: number, y: number) => sees(s, p, x, y, sight) ? nu(x + 0.5, y + 0.5) : vaxerAt(s, k, y * W + x) * minns(areaOf(x, y)) : (x: number, y: number) => nu(x + 0.5, y + 0.5);
   let r = best, rs = ger(best.x, best.y) / del(best.x, best.y) - smuts(best.x, best.y) * MINNE.sokPris - (paIsen && tiles[best.y * W + best.x] === T.Vatten ? isRisk : 0);
   for (let y = y0; y < Math.min(H, best.y + MINNE.sokR + 1); y++) for (let x = x0; x < Math.min(W, best.x + MINNE.sokR + 1); x++) {
     const i = y * W + x; // bara land, och för fiske bara stranden
@@ -659,7 +660,7 @@ export function describe(s: State, l: Lardom) {
   if (l.k === 'flod') wrong = ''; // det man varit med om stämmer
   else if (l.k === 'fara') wrong = 'platsen är inte farligare än andra' + (l.v > 0.95 ? ', och rädslan har vuxit när den berättats' : '');
   else {
-    const real = areaNu(s, l.k, l.a);
+    const c = areaCenter(l.a), real = areaNu(s, l.k, l.a, c.x, c.y);
     if (l.k === 'flinta') { if (real < 0.5) wrong = 'fel, där finns ingen flinta'; }
     else if (l.k === 'vatten') { if (Math.abs(l.v - real) > 0.3) wrong = l.v > real ? 'vattnet är renare än så' : 'vattnet är smutsigare än så'; }
     else if (rel(l.v) > rel(real) + 0.25) wrong = l.src === undefined && !l.led ? 'stämmer inte längre' : 'överdrivet eller inaktuellt';
