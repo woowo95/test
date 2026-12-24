@@ -415,7 +415,8 @@ export interface Upplevelse { rus?: number; /* plus eller minus på lusten till 
 // Slagen står i registret LARDOMAR i minne.ts
 // ny: när någon kom dit och såg att platsen var sämre än man trott (växterna har flyttat eller den är tömd).
 // Det är en nyhet som gärna berättas vidare i ett par dygn.
-export interface Lardom { k: import('./minne').LKind; a: number; sl?: string; v: number; g?: number; c: number; t: number; src?: number; led?: number; om?: string; ny?: number }
+// kvar: hur stor del av sakerna i trakten som låg kvar när hen kom dit (sett i minne.ts, steg 16.3.539).
+export interface Lardom { k: import('./minne').LKind; a: number; sl?: string; v: number; g?: number; c: number; t: number; src?: number; led?: number; om?: string; ny?: number; kvar?: number }
 
 // flags: 1 = nära vänner loggat, 2 = ovänner loggat, 4 = rivaler loggat, 8 = bästa vänner loggat (relationer.ts).
 // par: när de blev ett par, gift: när de gifte sig, lart: hur många gånger den äldre lärt den yngre något (steg 3.1.1)

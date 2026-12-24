@@ -529,16 +529,13 @@ export function forsokKlar(s: State, p: Person, tk: Task) {
 
 // Förbättra är aldrig tom (steg 6.1.18): det arbete där p kan komma på en öppen teknik (kraven kan hen, materialet finns), den
 // hen kommit längst mot. Bara arbete som ok godtar (det vanliga arbetet i val.ts); inte tekniker med ett eget tillfälle (nar)
-// eller som bara kommer av försök. finns: hur mycket arbetet har kvar att göra där det görs, 0–1 (kvarFor i minne.ts, steg 16.3.539): finns
-// hälften kvar tar det dubbelt så lång tid att lära sig det som fattas, så av två tekniker väljs den som är närmast i tid
-export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean, finns: (a: Act) => number = () => 1): { act: Act; t: Tek } | undefined {
-  let bast: { act: Act; t: Tek } | undefined, bn = 0;
+// eller som bara kommer av försök
+export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean): { act: Act; t: Tek } | undefined {
+  let bast: { act: Act; t: Tek } | undefined;
   for (const t of TEKNIK) {
     if (!tidSatt(t) || !canThink(p, t) || !hasMaterial(s, t) || !oppen(s, t)) continue;
     const act = tidOmr(t).find(ok);
-    if (!act) continue;
-    const nara = finns(act) / Math.max(1e-9, 1 - (p.tek?.[t.id] ?? 0));
-    if (!bast || nara > bn) { bast = { act, t }; bn = nara; }
+    if (act && (!bast || (p.tek?.[t.id] ?? 0) > (p.tek?.[bast.t.id] ?? 0))) bast = { act, t };
   }
   return bast;
 }

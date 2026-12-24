@@ -671,8 +671,9 @@ export function richnessDelar(s: State, k: Lager, x: number, y: number): { rich:
 // hur många gånger byn tagit ur kartan: gränssnittet ritar om den när det ändrats (simuleringen läser det aldrig)
 const plock = new WeakMap<State, number>();
 export const plockOf = (s: State) => plock.get(s) ?? 0;
-const uttagNr = new WeakMap<State, number>(); // en siffra som ändras när uttaget gör det (också när det växer tillbaka): nyckeln för det som räknas ur sakerna som ligger kvar (prospect)
-const nyttUttag = (s: State) => { uttagNr.set(s, (uttagNr.get(s) ?? 0) + 1); };
+const uttagen = new WeakMap<State, number>(); // en siffra som ändras när uttaget gör det (också när det växer tillbaka): nyckeln för det som räknas ur sakerna som ligger kvar (prospect)
+const nyttUttag = (s: State) => { uttagen.set(s, uttagNr(s) + 1); };
+export const uttagNr = (s: State) => uttagen.get(s) ?? 0;
 // ta ur en plats: mest ur rutan, lite ur grannarna. Fisk tas ur vattnet framför stranden.
 // Tar man ur flera lager (bär och rötter) delas uttaget efter hur mycket av vart och ett som finns där (fore = de värdena,
 // från richnessDelar, om de redan är räknade)
@@ -725,13 +726,13 @@ export function growFynd(s: State, hours: number, season: number, vaxt = 1, regn
   }
 }
 // hur mycket de bästa platserna inom räckhåll ger just nu (snitt av de tio bästa), räknas om en gång i timmen. Det som plockas som hela
-// saker är värt det som växer gånger den del av dygnets saker som ligger kvar i närområdet (steg 16.3.539): det som växer och det som låg
+// saker är värt det som växer gånger den del av dygnets saker som ligger kvar inom en halv dags gång (dagX × dagY, steg 16.3.539): det som växer och det som låg
 // där i dag räknas en gång i timmen, och det som ligger kvar när något tagits (uttagNr)
 interface Nara { v: number; kvar: number; nr: number; rutor?: { i: number; v: number; d: number }[]; ororda: number }
 const prospects = fragMinne<{ hr: number; v: Partial<Record<string, Nara>> }>();
 const snittTopp = (top: number[]) => { top.sort((a, b) => b - a); const n = Math.min(PLATS.toppProspekt, top.length); return n ? top.slice(0, n).reduce((a, b) => a + b, 0) / n : 0; };
 function narOmr(s: State, k: Kind): Nara {
-  const hr = Math.floor(s.now / HOUR), nr = uttagNr.get(s) ?? 0;
+  const hr = Math.floor(s.now / HOUR), nr = uttagNr(s);
   let c = prospects.get(s);
   if (!c || c.hr !== hr) { c = { hr, v: {} }; prospects.set(s, c); }
   let q = c.v[k];
@@ -740,9 +741,10 @@ function narOmr(s: State, k: Kind): Nara {
     q = c.v[k] = { v: 0, kvar: 1, nr: -1, ororda: 0, rutor: ororda && [] };
     for (let y = Math.max(0, f.y - PLATS.dagY); y < Math.min(H, f.y + PLATS.dagY + 1); y++) for (let x = Math.max(0, f.x - PLATS.dagX); x < Math.min(W, f.x + PLATS.dagX + 1); x++) {
       const i = y * W + x, d = lager.at(i);
+      if (ororda) { q.ororda += ororda(i); q.rutor!.push({ i, v: 0, d }); }
       if (d > FANGST.syn) continue;
       const w = ororda ? vaxerAt(s, k, i) : richness(s, k, x + 0.5, y + 0.5), v = w - d * PLATS.avstandPris;
-      if (ororda) { q.ororda += ororda(i); q.rutor!.push({ i, v: w, d }); }
+      if (ororda) q.rutor![q.rutor!.length - 1].v = w;
       if (v > 0) top.push(v);
     }
     q.v = snittTopp(top);
