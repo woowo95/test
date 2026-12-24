@@ -366,8 +366,6 @@ SCENARIER.banerfarger = {
   kor: () => {
     const VAXT: Record<string, [string, number]> = { gult: ['rolleka', 2], rott: ['mara', 2], blatt: ['vejde', 2], lila: ['bar', 4] };
     const { s, f } = vejdeBy(), vaxter = Object.values(VAXT).map(v => v[0]);
-    // högt gräs på ängarna, där måran växer
-    const g = SIM.groundOf(s); for (let i = 0; i < g.cover.length; i++) if (SIM.markslag(g, i) === 'kort') g.cover[i] = 1;
     const vilda = (t: SIM.State) => { // rölleka, måra och bär växer nära byn; nävern är plockad
       for (const k of ['rolleka', 'mara', 'bar'] as const) (SIM.takenOf(t) as Record<string, Float32Array>)[k]?.fill(0);
       if ('naver' in SIM.FYND) (SIM.takenOf(t) as Record<string, Float32Array>).naver?.fill(1);
@@ -407,7 +405,8 @@ SCENARIER.banerfarger = {
       h.stackar = (h.stackar ?? []).filter(x => x.x !== q.x || x.y !== q.y);
       for (const x of SIM.tingOf(h)) if (x.x === q.x && x.y === q.y) { x.x = p.x; x.y = p.y; }
     }
-    for (const x of valda) SIM.setAmount(h, VAXT[x][0], VAXT[x][1]);
+    // växterna till baden är byns egna: en bybo kan ha skördat vejde på sitt fält medan banret vävdes, och den får ingen annan ta
+    for (const x of valda) { SIM.setAmount(h, VAXT[x][0], 0); SIM.setAmount(h, VAXT[x][0], VAXT[x][1]); }
     const bad = b ? badaBanret(h, p, ort, sack) : [];
     const lika = (x: readonly (string | undefined)[], y: readonly string[]) => x.length === y.length && y.every((q, i) => x[i] === q);
     return [

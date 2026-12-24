@@ -7,7 +7,7 @@ import { BIN } from '../../sim/bin';
 import { cloneState, stepIs, stepVader, isCm, vattenGrader, halVal, halMin, drickVal, iIstiden, ageIndex, tidyTools, vilaHellre } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
-import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten, medBank } from './hjalp';
+import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten, medBank, valjIProvet } from './hjalp';
 
 SCENARIER.behov = {
   text: 'Behovsstegen: den som behöver något tar sitt eget, sedan byns, ber sedan någon i närheten om det, och stjäl först när hen håller på att dö. Hög empati stjäl aldrig, man stjäl helst av den man inte tycker om, och den bestulne märker det.',
@@ -508,6 +508,21 @@ SCENARIER.torst = {
     { const sp = SIM.drickPlats(is, q); if (sp) { q.x = sp.x; q.y = sp.y; } } // vid vattnet: långt bort äter man hellre snö (steg 9.6.18)
     chooseTask(is, q);
     const isen = q.task!.act === 'dricka' && /isen/.test(q.task!.why ?? '');
+    // den som håller på att stilla ett behov dras inte med när någon samlar till en match; de andra får frågan
+    const fragade = (behov: boolean) => {
+      let n = 0;
+      for (let fro = 1; fro <= 6; fro++) {
+        const m = createState(fro, START); m.kal = nyKalender(m.now, 2); klockan(m, 10); setFood(m, 200); setAmount(m, 'ved', 100);
+        const [ropar, ...andra] = living(m).filter(x => ageOf(x, m.now) >= 18);
+        for (const x of andra) {
+          Object.assign(x, { x: ropar.x, y: ropar.y, rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: behov ? 0.3 : 1, task: undefined });
+          if (behov) chooseTask(m, x); else x.task = { act: 'promenad', phase: 'do', tx: x.x, ty: x.y, until: m.now + HOUR, carry: 0, why: '' };
+        }
+        SIM.sportVal(m, ropar); n += m.sport?.lista?.length ?? 0;
+      }
+      return n;
+    };
+    const medBehov = fragade(true), utanBehov = fragade(false);
     // två dygn (två år i spelet) i tre byar: alla dricker, ingen törstar ihjäl, och lärdomarna om vattnet sprids
     let drickor = 0, magont = 0, dog = 0, hort = 0, maxTorstiga = 0;
     for (const seed of [5, 6, 7, 8]) {
@@ -525,6 +540,7 @@ SCENARIER.torst = {
       ['i istiden smälts snö vid elden, i en lerkruka', sno && utanKruka],
       [`snön ligger i krukan vid elden medan den smälter, den törstige dricker och vatten blir kvar i krukan (snö i krukan ${snoIKruka}, drack ${snoDrack}, kvar ${kvarN})`, snoIKruka && snoDrack && kvar],
       ['i istiden utan eld hugger man upp isen och dricker', isen],
+      [`när någon samlar till en match följer ${utanBehov} av dem som går omkring med, och ${medBehov} av dem som är på väg att dricka`, medBehov === 0 && utanBehov > 0],
       [`på två dygn i fyra byar: ${drickor} gånger drack man, ${magont} fick ont i magen, ${hort} lärdomar om vattnet hade man hört av andra, ${dog} törstade ihjäl (som mest ${maxTorstiga} uttorkade samtidigt)`, drickor > 50 && dog === 0 && hort > 0],
     ];
   },
@@ -1147,7 +1163,7 @@ SCENARIER.gorjustnu = {
 SCENARIER.arbetare = {
   text: 'Arbetarna (steg 6.1.13, "Arbetsordningen" i designdokumentet): varje rad har ett antal arbetare, minst en, räknat en gång i timmen: maten efter det som fattas, tändmaterialet och letandet per invånare, bygget och kolet efter platserna. Taket är mjukt: när raden har sina arbetare väger den en tredjedel, och färre väljer den',
   kor: () => {
-    const { arbetsTimme, chooseTask, ALDER } = SIM;
+    const { arbetsTimme, ALDER } = SIM;
     // byn delar all mat, så att familjernas egen mat (en egen rad, bufferten per jag, steg 6.2.20) inte blandas in
     const by = (mat: number) => { const s = createState(6, START); klockan(s, 11); tandEld(s); setAmount(s, 'ved', 100); tandOchFlinta(s); setMat(s, { torrkott: mat }); s.delning = { andel: 1 }; arbetsTimme(s); return s; };
     const tom = by(3), rik = by(600);
@@ -1160,8 +1176,8 @@ SCENARIER.arbetare = {
       let n = 0, alla = 0;
       for (let i = 0; i < 400; i++) {
         for (const q of andra) q.task = upptagna.includes(q) ? { act: 'samla', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: 'Samlar.', dark: false } : { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: 'Vilar.', dark: false };
-        Object.assign(p0, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1, task: undefined });
-        chooseTask(s, p0); alla++; if (['samla', 'jakt', 'fiske'].includes(p0.task!.act) && !p0.task!.sok && !p0.task!.tandmat) n++;
+        Object.assign(p0, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 });
+        valjIProvet(s, p0); alla++; if (['samla', 'jakt', 'fiske'].includes(p0.task!.act) && !p0.task!.sok && !p0.task!.tandmat) n++;
         p0.task = undefined;
       }
       return n / (alla || 1);

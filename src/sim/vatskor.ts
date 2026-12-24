@@ -5,7 +5,7 @@
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
 import { forstAv, rank, tingOf, Ting, ingenHar, innehallAv, innehallKrok, tingLedigt, urHanden } from './agande';
 import { BYN } from './egendom';
-import { krukBrannKrok, krukaAv, krukaMotEld, krukorFran, rutaVidEld, slappKruka, vatskaVidEld, vidBrinnande } from './kruka';
+import { krukSlagKrok, krukaAv, krukaMotEld, krukorFran, rutaVidEld, slappKruka, vatskaVidEld, vidBrinnande } from './kruka';
 import { DAY, HOUR, KrukBehov, Person, SEC, State, Task } from './typer';
 import { balans } from './balans';
 import { ALDER, KROPP, ageOf, count, forstaGang, living, log, upptagen } from './folk';
@@ -368,7 +368,7 @@ function krukVantas(s: State) {
   }
   return fattas;
 }
-const krukorAv = (s: State, k: string, klara = false) => tingOf(s).reduce((n, t) => n + (t.k === k && !(klara && t.ler !== undefined) ? 1 : 0), 0);
+const krukorAv = (s: State, k: string, raknas?: (t: Ting) => boolean) => tingOf(s).reduce((n, t) => n + (t.k === k && (!raknas || raknas(t)) ? 1 : 0), 0);
 // byn minns behovet när ett arbete inte hittar någon ledig kruka, som facklorna (facklaSaknas i ljus.ts): så många krukor som byn då
 // behövde, de den har (eller vill ha i alla fall, krukGrund) och de som fattas, och så många av varje slag. Är nog många på väg fattas
 // ingen: behovet är då det det var, inte större för att krukorna blivit fler, och byn minns det tills arbetet fått sin kruka. Räknas
@@ -384,16 +384,18 @@ export function krukSaknas(s: State) {
   s.krukBehov = [...gamla.filter(b => b[0] > s.now - DAY && !nya.some(q => q[2] === b[2] && q[1] >= b[1] && q[3] >= b[3])), ...nya];
   if (n) count(s, 'krukaSaknad', n);
 }
-// hur stor del av krukorna av slaget k byn saknar av dem arbetena behövde det senaste dygnet: utan dem som torkar och bränns (klara),
-// för den som bränner en, eller med dem (n: antalet)
-const slagBrist = (s: State, k: string, klara: boolean) => { let n = 0; for (const b of s.krukBehov ?? []) if (b[2] === k && b[0] > s.now - DAY) n = Math.max(n, b[3]); const d = n - krukorAv(s, k, klara); return d > 0 ? { n: d, del: d / n } : { n: 0, del: 0 }; };
-krukBrannKrok.brist = (s, k) => slagBrist(s, k, true).del;
-// slaget byn saknar (SLAGVILL i redskap.ts): det som byn har längst kvar till det antal arbetena behövde det senaste dygnet, också med
-// krukorna som torkar och bränns, och annars det som vätskorna byn vill ha i förrådet har för få av
+// hur stor del av krukorna av slaget k byn saknar av dem arbetena behövde det senaste dygnet: bara de som raknas godtar,
+// för den som bränner en (de färdiga och de som är på väg till elden), eller alla, också de som torkar (n: antalet)
+const slagBrist = (s: State, k: string, raknas?: (t: Ting) => boolean) => { let n = 0; for (const b of s.krukBehov ?? []) if (b[2] === k && b[0] > s.now - DAY) n = Math.max(n, b[3]); const d = n - krukorAv(s, k, raknas); return d > 0 ? { n: d, del: d / n } : { n: 0, del: 0 }; };
+krukSlagKrok.brist = (s, k, raknas) => slagBrist(s, k, raknas).del;
+// slaget byn saknar (SLAGVILL i redskap.ts): det som har störst brist, samma brist som den som formar och den som bränner krukan väger
+// (krukaBrist i kruka.ts, steg 16.3.445), och av två lika det som flest fattas av, eller det som står först i behoven: det äldsta, eller
+// det vars arbete passar i minst antal slag (krukVantas). Krukorna som torkar och bränns räknas med. Annars det som vätskorna byn
+// vill ha i förrådet har för få av
 export function krukSlag(s: State) {
-  const brist: Record<string, number> = {};
-  for (const [, , k] of s.krukBehov ?? []) { const d = slagBrist(s, k, false).n; if (d > 0) brist[k] = d; }
-  return flestAv(brist) ?? vatskeSlag(s);
+  const n: Record<string, number> = {}, del: Record<string, number> = {};
+  for (const [, , k] of s.krukBehov ?? []) { const d = slagBrist(s, k); if (d.n > 0) { n[k] = d.n; del[k] = d.del; } }
+  return Object.keys(n).sort((a, b) => del[b] - del[a] || n[b] - n[a])[0] ?? vatskeSlag(s);
 }
 // ---------- osten (steg 12.4.7) ----------
 // mjölken som annars skulle surna: den del av en vätska med hållbarhet som stått mer än OSTEN.surnar av sin tid

@@ -10,7 +10,7 @@
 // bara med myr.
 import { amountOf, dropLoad } from './lager';
 import { richness, richnessFor, takeFrom } from './fynd';
-import { eldPlats } from './karta';
+import { utanforByn } from './omrade';
 import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, log } from './folk';
 import { Person, State, Task, W } from './typer';
@@ -25,22 +25,22 @@ import { agareFor } from './tjanst';
 export const MOSSA = balans('mossa', {
   perTur: 10, // högst så mycket mossa en tur ger ...
   min: 5, // ... på så här många minuter (en tur att samla, efter arbetstiderna)
-  avstand: 0.01, // varje ruta från elden drar så mycket av platsens värde, så att den närmaste vinner vid lika rikedom
+  avstand: 0.01, // varje ruta utanför byns område (utanforByn) drar så mycket av platsens värde, så att den närmaste vinner vid lika rikedom
   minst: 1, // en ruta med mindre mossa än så här är inte värd att gå till
 });
 const LAGER = ['mossa'] as const;
-// den rikaste mossrutan, och den närmaste vid lika. Bara myrens rutor prövas
+// den rikaste mossrutan, och den närmast byns område vid lika (steg 16.3.382). Bara myrens rutor prövas
 export const mossaPlats = (s: State) => iPlatsMinne('mossa', () => sok(s));
 function sok(s: State) {
   const a = myrOf(s.seed);
   if (!a) return undefined;
-  const e = eldPlats(s), rik = richnessFor(s, LAGER);
+  const rik = richnessFor(s, LAGER);
   let bast: { x: number; y: number } | undefined, bv = -Infinity;
   for (let i = 0; i < a.length; i++) {
     if (!a[i]) continue;
     const r = rik(0, i);
     if (r < MOSSA.minst) continue;
-    const x = i % W, y = Math.floor(i / W), v = r - Math.hypot(x - e.x, y - e.y) * MOSSA.avstand;
+    const x = i % W, y = Math.floor(i / W), v = r - utanforByn(s, x, y) * MOSSA.avstand;
     if (v > bv) { bv = v; bast = { x: x + 0.5, y: y + 0.5 }; }
   }
   return bast;

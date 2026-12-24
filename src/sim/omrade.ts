@@ -19,7 +19,7 @@ import { rnd } from './slump';
 import { eldPlats, eldensRutor } from './karta';
 import { zonesOf } from './lager';
 import { Rekt, ledig, stationDef, stationerOf, storlekAv } from './stationer';
-import { H, Person, State, W, inMap } from './typer';
+import { H, Person, State, W, inMap, fragMinne } from './typer';
 
 export const OMRADE = balans('omrade', {
   kant: 2, // så många rutor runt det byn omsluter hör till området
@@ -61,7 +61,7 @@ const nyckelAv = (s: State) => {
 };
 // Frågorna ställs tusentals gånger per slag: inom samma slag, utan att något byggts, räknas nyckeln inte om. En lagerplats som växer
 // under slaget räknas in i nästa slag
-const senast = new WeakMap<State, { now: number; v: number; h: number; z: number; o: Omrade }>();
+const senast = fragMinne<{ now: number; v: number; h: number; z: number; o: Omrade }>();
 export function omrade(s: State): Omrade {
   const m = senast.get(s), v = s.byggV ?? 0, h = housesOf(s).length, z = zonesOf(s).length;
   if (m && m.now === s.now && m.v === v && m.h === h && m.z === z) return m.o;

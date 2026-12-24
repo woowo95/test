@@ -16,6 +16,7 @@ import { DAY, HOUR_S, State, inMap } from './typer';
 import { blocked } from './byggnad';
 import { iIstiden, isLight, kalender } from './tid';
 import { bynsMitt } from './omrade';
+import { halls } from './hage';
 import { Tamdjur, nyttTamdjur, tamArt, tamdjurOf } from './tamdjur';
 
 export const HONS = balans('hons', {
@@ -45,7 +46,7 @@ export function honsStrovar(s: State, dt: number) {
   if (!isLight(s.now)) return;
   const m = bynsMitt(s), c = 1 - Math.exp(-HONS.strova * dt / HOUR_S);
   for (const d of tamdjurOf(s)) {
-    if (!tamArt(d.art).sjalv || d.fahus !== undefined) continue;
+    if (!tamArt(d.art).sjalv || d.fahus !== undefined || halls(s, d)) continue; // hon står still medan någon arbetar med henne (steg 16.3.449)
     if (rnd(s, 'tamdjur') >= c) continue;
     const v = rnd(s, 'tamdjur') * Math.PI * 2, r = HONS.strovR * (0.4 + 0.6 * rnd(s, 'tamdjur'));
     let x = r3(d.x) + Math.cos(v) * r, y = r3(d.y) + Math.sin(v) * r;

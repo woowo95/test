@@ -1,4 +1,4 @@
-import { type Brist, type PlatsRegel, stationRader } from './stationfalt';
+import { type Brist, type PlatsRegel, SATSER, type SatsVara, stationRader } from './stationfalt';
 import type { OlyckaDef } from './halsa';
 import { sittTrangsel } from './trangsel';
 import { bestamd, husIMening } from './ord';
@@ -6,10 +6,10 @@ import { kronikaBer, personFalt } from './berattelser';
 import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { RECEPT, type ReceptRad } from './recept';
 import { clamp, hash3 } from './slump';
-import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
+import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
 import { eldPlats, eldensRutor, getMap } from './karta';
-import { knows } from './teknik';
-import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, upptagen } from './folk';
+import { knows, tekStorlek } from './teknik';
+import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, minnasFor, upptagen } from './folk';
 import { han, hans, sinOrd, stor } from './ord';
 import { getable, isFamily, Recept, takeMaterial } from './behov';
 import { byBrist, eldReserv, materialBuffert, stationBrist } from './forradsmal';
@@ -17,7 +17,7 @@ import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, inge
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
-import { agarFamilj, capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
+import { agarFamilj, capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, heltFordelat, laggPaRutan, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
 import { PLATS } from './plats';
 import { balans } from './balans';
 import { Hus, Rum, bitAt, blocked, freeNear, gridOf, housesOf, husById, roofed, roomAt, touch } from './byggnad';
@@ -257,7 +257,7 @@ export const STATIONER = {
   },
   // stationerna i nivå 2 (steg 7.5.1)
   stenhuggarplats: {
-    namn: 'Stenhuggarplats', ikon: 'stenhuggarplats', w: 3, h: 2, tek: ['stenhuggarplats'], av: RECEPT.stenhuggarplats.av, min: RECEPT.stenhuggarplats.min, gor: ['hugga_sten'], bara: ['hugga_sten'],
+    namn: 'Stenhuggarplats', ikon: 'stenhuggarplats', w: 4, h: 3, tek: ['stenhuggarplats'], av: RECEPT.stenhuggarplats.av, min: RECEPT.stenhuggarplats.min, gor: ['hugga_sten'], bara: ['hugga_sten'],
     bygger: 'Bygger en stenhuggarplats.', forsta: '{namn} byggde byns första stenhuggarplats.',
   },
   klyvplats: {
@@ -580,7 +580,9 @@ export const viktAv = (t: { k: string }) => (STATIONER as Record<string, Station
 // med = tillbehören som ligger i den (TILLBEHOR, t.ex. skinnfällen i bädden), fyllt = hur full latrinen är (0–1, smuts.ts)
 // tork = det som hänger på torkställningen (matlagning.ts): råvaran, hur mycket, när det hängdes upp och vems det är
 // ag = ägaren till en kista i sovrummet (steg 2.10.18)
-export interface Station { flytt?: { x: number; y: number; rot?: 1; inne?: 1; skal: FlyttSkal; vinst?: number }; isar?: FlyttSkal; isarVinst?: number; /* målen: bäras dit eller plockas isär, och varför (FLYTTSKAL, steg 16.1.159) */ utanMat?: 1; /* påbörjad när hämtningen började: materialet tas när det är framme (steg 15.1.43) */ farg?: string; /* den färgade mattans färg (steg 13.3.3, farg.ts) */ sate?: string[]; /* det som står på bordets platser, i bordPlatser-ordning (pallen och stolen, steg 12.4.4) */ vatten?: number; regn?: number; /* vattnet i vattenhon och regnet mot nästa hela vatten (steg 10.10.30) */ bi?: number; /* bisamhället i kupan: honungen i kakor (steg 10.10.17) */ skattat?: number; /* skattade kakor mot nästa bivax (steg 10.10.20) */ skattare?: number; /* den som skattade sist (steg 10.10.21) */ grop?: { r: string; n: number; kvar: number; ag: Record<string, number>; h?: number; av?: string[] /* råvarorna (steg 16.3.101) */ }; /* festmåltiden i kokgropen (steg 10.7.28) */ tro?: number; kompost?: { rest: number; mogna: number }; deg?: { n: number; kvar: number; ag: Record<string, number> }; sats?: { v: import('./vatskor').VatskaId; n: number; ag?: number; /* vems satsen är: den som bryggde eller den hen arbetade åt (steg 16.3.239 och 16.3.443); utan ag byns (en äldre sparad by) */ kund?: 1; /* bryggd i arbetet åt ett företag, till kunderna: det ges inte till kyrkan, vem som än häller upp */ jas: number; dygn: number; klar?: 1; sur?: 1 }; bran?: { n: number; kvar: number; ag?: number /* vems spriten blir, som satsens */ }; /* bran = det som bränns i brännpannan: så mycket sprit och tiden kvar (steg 10.7.26) */ brygt?: number; brukat?: number; brukatT?: number; delar?: { x: number; y: number; rot?: 1; kvar?: number; mat?: 1 }[]; id: number; k: string; x: number; y: number; kvar: number; vem?: number[]; klar?: number; rot?: 1; inne?: 1; med?: string[]; fyllt?: number; anv?: number; /* anv = senaste besöket i latrinen (steg 11.1.71) */ q?: number; ber?: import('./berattelser').SakMinne; tork?: { k: string; n: number; t: number; ag?: Record<string, number>; rok?: number }[]; ag?: number; eld?: { ved: number; lit?: 1; glod?: number } } // rok: ms det rökts (steg 10.2.85); eld: stationens egen eld (stationseld.ts)
+// matt = måtten den byggdes med (som i registret, ovriden) när sorten har vuxit sedan dess och den inte fick plats att växa där den står
+// (vaxStationer, steg 16.3.467): den står kvar på sina rutor tills den burits undan eller plockats isär
+export interface Station { matt?: { w: number; h: number }; flytt?: { x: number; y: number; rot?: 1; inne?: 1; skal: FlyttSkal; vinst?: number }; isar?: FlyttSkal; isarVinst?: number; /* målen: bäras dit eller plockas isär, och varför (FLYTTSKAL, steg 16.1.159) */ utanMat?: 1; /* påbörjad när hämtningen började: materialet tas när det är framme (steg 15.1.43) */ farg?: string; /* den färgade mattans färg (steg 13.3.3, farg.ts) */ sate?: string[]; /* det som står på bordets platser, i bordPlatser-ordning (pallen och stolen, steg 12.4.4) */ vatten?: number; regn?: number; /* vattnet i vattenhon och regnet mot nästa hela vatten (steg 10.10.30) */ bi?: number; /* bisamhället i kupan: honungen i kakor (steg 10.10.17) */ skattat?: number; /* skattade kakor mot nästa bivax (steg 10.10.20) */ skattare?: number; /* den som skattade sist (steg 10.10.21) */ grop?: { r: string; n: number; kvar: number; ag: Record<string, number>; h?: number; av?: string[] /* råvarorna (steg 16.3.101) */ }; /* festmåltiden i kokgropen (steg 10.7.28) */ tro?: number; kompost?: { rest: number; mogna: number }; deg?: { n: number; kvar: number; ag: Record<string, number> }; sats?: { v: import('./vatskor').VatskaId; n: number; ag?: number; /* vems satsen är: den som bryggde eller den hen arbetade åt (steg 16.3.239 och 16.3.443); utan ag byns (en äldre sparad by) */ kund?: 1; /* bryggd i arbetet åt ett företag, till kunderna: det ges inte till kyrkan, vem som än häller upp */ jas: number; dygn: number; klar?: 1; sur?: 1 }; bran?: { n: number; kvar: number; ag?: number /* vems spriten blir, som satsens */ }; /* bran = det som bränns i brännpannan: så mycket sprit och tiden kvar (steg 10.7.26) */ brygt?: number; brukat?: number; brukatT?: number; delar?: { x: number; y: number; rot?: 1; kvar?: number; mat?: 1 }[]; id: number; k: string; x: number; y: number; kvar: number; vem?: number[]; klar?: number; rot?: 1; inne?: 1; med?: string[]; fyllt?: number; anv?: number; /* anv = senaste besöket i latrinen (steg 11.1.71) */ q?: number; ber?: import('./berattelser').SakMinne; tork?: { k: string; n: number; t: number; ag?: Record<string, number>; rok?: number }[]; ag?: number; eld?: { ved: number; lit?: 1; glod?: number } } // rok: ms det rökts (steg 10.2.85); eld: stationens egen eld (stationseld.ts)
 const NONE: Station[] = [];
 export const stationerOf = (s: State) => s.stationer ?? NONE;
 // finns det en möbel bara för slaget k (bokhyllan för blad och böcker, steg 10.6.16)?
@@ -642,13 +644,14 @@ export const stationKlar = (t: Station) => { const d = stationDef(t.k); return M
 // rutorna stationen tar (bredd och djup i registret, bytta när den står vriden; en okänd sort tar en ruta)
 // En station med delar (steg 9.4.1) tar så mycket som delarna i en rad, bredvid varandra, när den byggs; står delarna sedan
 // var för sig är storleken rutan runt dem alla (storlekAv), och t.x, t.y dess hörn uppe till vänster
+const vand = (m: { w: number; h: number }, rot?: unknown) => rot ? { w: m.h, h: m.w } : { w: m.w, h: m.h };
 export const storlek = (k: string, rot?: unknown) => {
   const d = stationDef(k);
   if (d?.delar) { const w = d.delar.reduce((n, q) => n + q.w, 0), h = Math.max(...d.delar.map(q => q.h)); return rot ? { w: h, h: w } : { w, h }; }
-  const w = d?.w ?? 1, h = d?.h ?? 1; return rot ? { w: h, h: w } : { w, h };
+  return vand({ w: d?.w ?? 1, h: d?.h ?? 1 }, rot);
 };
-export const storlekAv = (t: { k: string; rot?: unknown; delar?: Station['delar'] }) => {
-  if (!t.delar?.length) return storlek(t.k, t.rot);
+export const storlekAv = (t: { k: string; rot?: unknown; delar?: Station['delar']; matt?: Station['matt'] }) => {
+  if (!t.delar?.length) return t.matt ? vand(t.matt, t.rot) : storlek(t.k, t.rot);
   const r = delarAv(t as Station);
   return { w: Math.max(...r.map(q => q.x + q.w)) - Math.min(...r.map(q => q.x)), h: Math.max(...r.map(q => q.y + q.h)) - Math.min(...r.map(q => q.y)) };
 };
@@ -658,7 +661,7 @@ export const storlekAv = (t: { k: string; rot?: unknown; delar?: Station['delar'
 interface DelRuta { i: number; x: number; y: number; w: number; h: number; rot?: 1; del?: StationDel }
 export function delarAv(t: Station): DelRuta[] {
   const d = stationDef(t.k);
-  if (!d?.delar || !t.delar?.length) { const { w, h } = storlek(t.k, t.rot); return [{ i: 0, x: t.x, y: t.y, w, h, rot: t.rot }]; }
+  if (!d?.delar || !t.delar?.length) { const { w, h } = storlekAv({ k: t.k, rot: t.rot, matt: t.matt }); return [{ i: 0, x: t.x, y: t.y, w, h, rot: t.rot }]; }
   return d.delar.map((del, i) => { const at = t.delar![i] ?? { x: t.x, y: t.y }, w = at.rot ? del.h : del.w, h = at.rot ? del.w : del.h; return { i, x: at.x, y: at.y, w, h, rot: at.rot, del }; });
 }
 // delarna i en rad från (x, y), som stationen byggs (åt höger, eller nedåt när den står vriden: då är delens bredd dess djup)
@@ -757,7 +760,17 @@ export function mattaAt(s: State, x: number, y: number) {
 // är rutan en plats vid ett bord (en stubbe)?
 export const sittAt = (s: State, x: number, y: number) => !!s.stationer?.length && x >= 0 && y >= 0 && x < W && stationRutor(s).sitt.has(Math.floor(y) * W + Math.floor(x));
 // den färdiga station där handlingen görs, om byn har en. Med p: bara en station där det finns plats åt p (steg 4.5.3.6)
-export const stationFor = (s: State, act: Act, p?: Person) => stationerOf(s).find(t => isKlar(t) && helStation(s, t) && stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !stationFull(s, t, p))); // bara en hel station (steg 9.4.2)
+// Finns flera går hen till den där satsen väntar på att elden tänds igen, och sist till en som ska bort (steg 16.3.450)
+export function stationFor(s: State, act: Act, p?: Person) {
+  const kan = (t: Station) => isKlar(t) && helStation(s, t) && !!stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !stationFull(s, t, p)); // bara en hel station (steg 9.4.2)
+  let b: Station | undefined, br = Infinity;
+  for (const t of stationerOf(s)) {
+    if (!stationDef(t.k)?.gor.includes(act)) continue;
+    const r = !t.eld?.lit && satsEld(s, t) > 0 ? 0 : skaBort(t) ? 2 : 1;
+    if (r < br && kan(t)) { b = t; br = r; if (!r) break; }
+  }
+  return b;
+}
 // hur många som kan arbeta vid stationen samtidigt (steg 4.5.3.6): registrets `samtidigt`, annars en vid en arbetsstation
 // (arbetsbänkarna) och hur många som helst vid de andra
 const samtidigt = (d?: StationDef) => d?.samtidigt ?? (arbetar(d) ? 1 : Infinity);
@@ -779,6 +792,29 @@ export function trangtVidStation(s: State): string | undefined {
     if (n > samtidigt(d)) return `${d?.namn ?? t.k} vid ${t.x},${t.y}: ${n} arbetar, plats för ${samtidigt(d)}`;
   }
   return undefined;
+}
+// arbetar någon annan än p vid stationen t, eller är på väg dit för att arbeta? (dar: bara den som står där och arbetar)
+export const nagonArbetar = (s: State, t: Station, p?: Person, dar = false) => living(s).some(q => q !== p && (!dar || q.task?.phase === 'do') && arbetarVid(t, q));
+// ---------- det som ligger i stationen (steg 16.3.450, registret SATSER i stationfalt.ts) ----------
+const SATSRADER = () => Object.values(SATSER);
+export const harSats = (s: State, t: Station) => SATSRADER().some(r => r.i(s, t));
+// så många timmar till stationens egen eld behöver brinna för det som ligger i den (degen, spriten, det som röks)
+export const satsEld = (s: State, t: Station) => SATSRADER().reduce((m, r) => r.eldTim && r.i(s, t) ? Math.max(m, r.eldTim(s, t)) : m, 0);
+// stationen t ska bäras undan eller plockas isär: då läggs ingen ny sats i den, så att väntan på den som ligger där tar slut
+export const skaBort = (t: Station) => !!t.flytt || !!t.isar;
+// stationen t finns inte längre: det som låg i den hamnar på marken där man stod och arbetade vid den, i hela saker. Brann
+// stationen upp (brann) är bara det kvar som inte brinner
+function satsUt(s: State, t: Station, brann = false) {
+  const ut: SatsVara[] = [];
+  for (const r of SATSRADER()) if (r.i(s, t)) { ut.push(...r.ut?.(s, t) ?? []); r.bort(s, t); count(s, 'satsUt'); }
+  const at = vidStation(t);
+  for (const v of ut) {
+    if (brann && !SAKER[v.k]?.brinnerInte) continue;
+    const n = Math.floor(v.n + 1e-9), ags = Object.keys(v.ag ?? {}).filter(o => { const q = byId(s, Number(o)); return !!q && alive(q); }), tot = Object.values(v.ag ?? {}).reduce((a, b) => a + b, 0) || 1;
+    const del = heltFordelat([...ags.map(o => v.ag![o]!), Math.max(0, tot - ags.reduce((a, o) => a + v.ag![o]!, 0))], n); // den sista delen är byns
+    const ag: Record<string, number> = {}; ags.forEach((o, i) => { if (del[i]! > 0) ag[o] = del[i]!; });
+    laggPaRutan(s, v.k, n, at.x, at.y, ag);
+  }
 }
 export const stationFull = (s: State, t: Station, p?: Person) => living(s).filter(q => q !== p && arbetarVid(t, q)).length >= samtidigt(stationDef(t.k));
 // rutorna framför en arbetsstation (steg 3.6.6): där står den som arbetar, och där får inget annat stå än sittplatsen.
@@ -1014,7 +1050,7 @@ export function gangFri(s: State, rutor: { x: number; y: number }[]) {
 // Platsen räknas en gång i timmen per slag (steg 6.2.21) och när något byggs eller området ändras; ligger något på den
 // sedan dess (en stack, ett redskap), söks den om. Alla som undrar om stationen går att bygga (kanBygga, för varje person
 // i valet) får samma svar utan att söka
-const uteCache = new WeakMap<State, { key: string; m: Map<string, { x: number; y: number; rot?: 1 } | undefined> }>();
+const uteCache = fragMinne<{ key: string; m: Map<string, { x: number; y: number; rot?: 1 } | undefined> }>();
 // (platsen i byns utkant, sokUtkant, sparas på samma sätt)
 function siteUte(s: State, k: string, sok: (s: State, k: string) => { x: number; y: number; rot?: 1 } | undefined = sokUte, q = k) {
   const key = `${Math.floor(s.now / HOUR)}:${s.byggV ?? 0}:${omrade(s).key}`;
@@ -1030,8 +1066,9 @@ function siteUte(s: State, k: string, sok: (s: State, k: string) => { x: number;
   c.m.set(q, at);
   return at;
 }
-function sokUte(s: State, k: string) {
-  const o = omrade(s), upp = upptagna(s);
+// får en station av sorten k stå ute med hörnet på (x, y)? Svaret är hur många väggrutor den står mot, eller undefined om den inte får
+// stå där. Platsen för en ny station (sokUte) och den som växer (vaxStationer) frågar samma funktion. upp = upptagna(s)
+function staUte(s: State, k: string, upp: Set<number>) {
   // ledig för en ruta beror bara på rutan under sökningen: den sparas första gången den frågas (steg 9.1.6)
   const ledigt = new Map<number, boolean>(), lediga = (x: number, y: number) => {
     if (!inMap(x, y)) return ledig(s, x, y, upp);
@@ -1046,24 +1083,33 @@ function sokUte(s: State, k: string) {
     if (!hogar) { hogar = new Set(); for (const q of s.stackar ?? []) if (Number.isInteger(q.x) && Number.isInteger(q.y) && !iLagret(s, q.x, q.y)) hogar.add(q.y * W + q.x); }
     return hogar;
   };
+  return (x: number, y: number, rot?: unknown): number | undefined => {
+    const { w, h } = storlek(k, rot);
+    let fri = true;
+    for (let j = 0; j < h && fri; j++) for (let i = 0; i < w && fri; i++) fri = lediga(x + i, y + j);
+    if (fri && stationDef(k)?.platser) fri = bordPlatser({ k, x, y, rot }).every(q => lediga(q.x, q.y)); // stubbarna runt bordet
+    const rutor = fri ? [...rutorAv(x, y, w, h), ...(stationDef(k)?.platser ? bordPlatser({ k, x, y, rot }) : [])] : []; // stationens rutor och bordets platser, en gång för båda frågorna
+    if (fri) fri = friRunt(s, rutor, true, runtMinne); // plats för en stig runt (steg 2.10.8)
+    for (let i = 0; i < w && fri; i++) fri = !gridOf(s).at.has((y + h) * W + x + i) && !stationAt(s, x + i, y + h) && !hogUte().has((y + h) * W + x + i); // man står framför den, inte i en vägg, en annan station eller på en hög
+    if (fri) fri = gangFri(s, rutor);
+    if (fri && arbetar(stationDef(k))) fri = framLand(s, x, y, w, h); // och inte i vattnet (steg 4.5.4.3)
+    if (!fri) return undefined;
+    // helst mot en vägg, men inte vid en öppning där man går in (Björn efter v101)
+    let vagg = 0;
+    runtOm(s, x, y, w, h, k => { if (k === 'vagg') vagg++; else if (k === 'oppning') fri = false; });
+    return fri ? vagg : undefined;
+  };
+}
+function sokUte(s: State, k: string) {
+  const o = omrade(s), upp = upptagna(s);
+  const far = staUte(s, k, upp);
   let best: { x: number; y: number; rot?: 1 } | undefined, bs = Infinity;
   for (const rot of [0, 1] as const) {
     const { w, h } = storlek(k, rot), R = Math.ceil(STATION.avstand) + 2 + Math.max(w, h);
     if (rot && w === h && !stationDef(k)?.platser) continue; // lika bred som djup: vriden ger samma rutor med sämre poäng (bordets platser vrids däremot)
     for (let y = o.y0 - R; y <= o.y1 + R; y++) for (let x = o.x0 - R; x <= o.x1 + R; x++) {
-      let fri = true;
-      for (let j = 0; j < h && fri; j++) for (let i = 0; i < w && fri; i++) fri = lediga(x + i, y + j);
-      if (fri && stationDef(k)?.platser) fri = bordPlatser({ k, x, y, rot }).every(q => lediga(q.x, q.y)); // stubbarna runt bordet
-      const rutor = fri ? [...rutorAv(x, y, w, h), ...(stationDef(k)?.platser ? bordPlatser({ k, x, y, rot }) : [])] : []; // stationens rutor och bordets platser, en gång för båda frågorna
-      if (fri) fri = friRunt(s, rutor, true, runtMinne); // plats för en stig runt (steg 2.10.8)
-      for (let i = 0; i < w && fri; i++) fri = !gridOf(s).at.has((y + h) * W + x + i) && !stationAt(s, x + i, y + h) && !hogUte().has((y + h) * W + x + i); // man står framför den, inte i en vägg, en annan station eller på en hög
-      if (fri) fri = gangFri(s, rutor);
-      if (fri && arbetar(stationDef(k))) fri = framLand(s, x, y, w, h); // och inte i vattnet (steg 4.5.4.3)
-      if (!fri) continue;
-      // helst mot en vägg, men inte vid en öppning där man går in (Björn efter v101)
-      let vagg = 0;
-      runtOm(s, x, y, w, h, k => { if (k === 'vagg') vagg++; else if (k === 'oppning') fri = false; });
-      if (!fri) continue;
+      const vagg = far(x, y, rot);
+      if (vagg === undefined) continue;
       const sc = Math.abs(tillHoljet(s, x + (w - 1) / 2, y + (h - 1) / 2) - STATION.avstand) + rot * STATION.vriden - vagg * STATION.uteVagg;
       if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
     }
@@ -1076,7 +1122,7 @@ const eldPa = (s: State, x: number, y: number) => (s.eldar ?? []).some(f => elde
 // rutorna som en station är på väg att bäras till (t.flytt, steg 16.1.160): de är inte lediga för en annan. Räknas om när
 // klockan går eller ett mål sätts eller tas bort (malV)
 let malV = 0;
-const MALRUTOR = new WeakMap<State, { k: string; r: Set<number> }>();
+const MALRUTOR = fragMinne<{ k: string; r: Set<number> }>();
 function malRutor(s: State) {
   const k = `${s.now}:${malV}`, c = MALRUTOR.get(s);
   if (c?.k === k) return c.r;
@@ -1245,7 +1291,7 @@ export const villPynt = (s: State, p: Person, k: string) => ageOf(p, s.now) >= A
 // i ett färdigt hus där p får bygga (familjens och byns hus) som är mest enklare än de som är där väntat sig (finBrist, steg 16.3.2)
 // gånger hur mycket det angår p (rumAngar), utan en halvvävd matta och med plats för en
 const halvMattaI = (s: State, r: Rum) => { const set = new Set(r.tiles); return stationerOf(s).some(t => !isKlar(t) && !!stationDef(t.k)?.golv && stationIRum(t, set)); };
-const mattaRumCache = new WeakMap<State, { now: number; v: number; m: Map<number, Rum | undefined> }>();
+const mattaRumCache = fragMinne<{ now: number; v: number; m: Map<number, Rum | undefined> }>();
 export function mattaRum(s: State, p: Person): Rum | undefined {
   const f = foretagBord.finare(s, p)?.r;
   if (f) return f;
@@ -1275,7 +1321,7 @@ function tygHar(s: State, t: string) {
   const av = Object.entries((RECEPT as Record<string, ReceptRad>)[t]?.av ?? {});
   return amountOf(s, t) + (av.length ? Math.min(...av.map(([m, a]) => amountOf(s, m) / a)) : 0);
 }
-const mattaCache = new WeakMap<State, { now: number; v: number; m: Map<number, string | undefined> }>();
+const mattaCache = fragMinne<{ now: number; v: number; m: Map<number, string | undefined> }>();
 export function mattaVal(s: State, p: Person): string | undefined {
   let c = mattaCache.get(s);
   if (!c || c.now !== s.now || c.v !== (s.byggV ?? 0)) { c = { now: s.now, v: s.byggV ?? 0, m: new Map() }; mattaCache.set(s, c); }
@@ -1449,7 +1495,6 @@ function utanLager(s: State) {
   const borta = fv.filter(t => zoneAt(s, t.x, t.y) < 0 && !stationDef(t.k)?.hird /* hirdhusets ställ står utan lagerplats (steg 15.5.2) */ || (!s.flod && (stanger(t) || utom(t))) || iVag(t));
   if (!borta.length) return;
   s.stationer = stationerOf(s).filter(t => !borta.includes(t));
-  s.byggV = (s.byggV ?? 0) + 1;
   tomt(s, borta);
   for (const t of borta) { const d = stationDef(t.k)!, [best, den] = bestamd(d.namn, d.ett); log(s, `${stor(best)} togs isär ${zoneAt(s, t.x, t.y) < 0 ? 'när lagret flyttades' : utom(t) ? `eftersom ingen kom åt ${den}` : iVag(t) ? `eftersom ${den} stod där man arbetar vid en bänk` : `eftersom ${den} stängde in en del av lagret`}.`, 'world'); }
 }
@@ -1642,18 +1687,18 @@ export function finishStation(s: State, p: Person, tk: Task) {
   const d = stationDef(t.k)!;
   if (d.hard) { // härden är lagd: den blir en eld inne i huset (steg 7.5.3)
     nyEld(s, t, true);
-    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); p.fame.push('Lade byns första härd'); }
+    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); minnasFor(p, 'Lade byns första härd', tekStorlek(d.tek)); }
     return;
   }
   if (d.brasa) { // ringen till en lägereld till är lagd: den blir en lägereld (brasor.ts)
     nyEld(s, t);
-    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); p.fame.push('Lade byns andra lägereld'); }
+    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); minnasFor(p, 'Lade byns andra lägereld', tekStorlek(d.tek)); }
     return;
   }
   if (d.sover) { touch(s); agaBadd(s, t); } // en ny sovplats: var man sover räknas om, och den som sover där äger bädden
   if (d.mobel) nyKvalitet(s, p, t, 0, d.namn.toLowerCase(), 'hantverk', kunnaVikt('station', t.k)); // efter nivån (steg 13.9.8); möblerna har kvalitet, stationerna inte (kvalitet.ts)
   if (d.verktyg && wearTool(s, p, d.verktyg, STATION.latrinSpade)) { const tr = SAKER[d.verktyg]?.trasig; if (tr) count(s, tr.stat); } // benspaden slits för varje grop
-  if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); p.fame.push(`Byggde byns första ${forstaForm(d.namn)}`); }
+  if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); minnasFor(p, `Byggde byns första ${forstaForm(d.namn)}`, tekStorlek(d.tek)); }
   if (t.k === 'smedja' && forstaGang(s, 'forstaSmedja')) kronikaBer(s, 'k_forstaSmedja', p.id, personFalt(p)); // (steg 13.1.8)
   ingetIElden(s); // en station med eld: det som låg där flyttas (steg 12.1.153)
   fyllPlatser(s);
@@ -1719,7 +1764,7 @@ export function bordVid(s: State, p: { x: number; y: number }) {
 // rummen i företagens hus som vill ha bord, och åt hur många (foretag.ts sätter kroken)
 export const foretagBord: { rum: (s: State) => { r: Rum; folk: number }[]; diskRum: (s: State) => Rum | undefined; diskEgen: (s: State, fam: readonly Person[]) => number; varuEgen: (s: State, fam: readonly Person[]) => number; varuRum: (s: State) => Rum | undefined; finare: (s: State, p: Person) => { r: Rum; lust: number } | undefined; baddRum: (s: State) => Rum | undefined; baddBrist: (s: State) => number; baddEgen: (s: State, fam: readonly Person[]) => number; krubbaRum: (s: State) => Rum[]; krubbaBrist: (s: State) => number; krubbaEgen: (s: State, fam: readonly Person[]) => number } = { baddRum: () => undefined, baddBrist: () => 0, baddEgen: () => 0, krubbaEgen: () => 0, krubbaRum: () => [], krubbaBrist: () => 0, finare: () => undefined, rum: () => [], diskRum: () => undefined, diskEgen: () => 0, varuEgen: () => 0, varuRum: () => undefined,  };
 interface BordStalle { r?: Rum; folk: number; har: number }
-const bordCache = new WeakMap<State, { key: string; m: Map<string, { r?: Rum; fyller: number } | undefined> }>();
+const bordCache = fragMinne<{ key: string; m: Map<string, { r?: Rum; fyller: number } | undefined> }>();
 function bordStallen(s: State): BordStalle[] {
   const n = living(s).length, alla = allaPlatser(s), ut: BordStalle[] = [];
   for (const r of new Set([samlingRum(s), langhusRum(s)])) if (r) ut.push({ r, folk: n, har: alla });
@@ -1844,7 +1889,7 @@ export function finishTillbehor(s: State, p: Person, tk: Task) {
   if (kar) s.ting = tingOf(s).filter(q => q !== kar); // krukan blir pannan
   (t.med ??= []).push(k);
   // byns statistik räknar dem (tillbehor_ + sorten), och den första står i loggen
-  if (forstaGang(s, 'tillbehor_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); p.fame.push(`Gjorde byns första ${d.namn.toLowerCase()}`); }
+  if (forstaGang(s, 'tillbehor_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); minnasFor(p, `Gjorde byns första ${d.namn.toLowerCase()}`, tekStorlek(d.tek)); }
 }
 // så mycket mindre kyla p får av tillbehören i möbeln hen sover i (0 = ingen skillnad), rum = rummet hen är i
 export function tillbehorVarme(s: State, p: Person, rum: unknown) {
@@ -1983,22 +2028,25 @@ function flytta(s: State, t: Station, at: { x: number; y: number; rot?: 1; inne?
   s.byggV = (s.byggV ?? 0) + 1; // stationen står på ett nytt ställe: vägarna och platserna räknas om
 }
 // stationerna som tagits bort: det som låg i dem (en kista, ett redskapsställ, stationens kniv) får en ny plats var, ett på
-// varje ruta, av placeTools i slutet av steget, så att inte flera saker blir liggande på samma ruta (vakten i kor.ts)
-function tomt(s: State, borta: Station[]) {
+// varje ruta, av placeTools i slutet av steget, så att inte flera saker blir liggande på samma ruta (vakten i kor.ts). Satserna
+// i dem hamnar på marken (satsUt, steg 16.3.450)
+function tomt(s: State, borta: Station[], brann = false) {
+  s.byggV = (s.byggV ?? 0) + 1; // rutorna där de stod är fria
+  for (const t of borta) satsUt(s, t, brann);
   for (const k of tingOf(s)) if (borta.some(t => t.id === k.vid)) { k.vid = undefined; if (k.hos === undefined && k.lass === undefined) k.x = k.y = undefined; }
   for (const t of borta) if (stationDef(t.k)?.forvar?.redskap) stallBorta(s, t.x, t.y);
 }
-// stationen t tas bort (också när den brunnit upp, brand.ts)
-export function taBort(s: State, t: Station) {
+// stationen t tas bort. brann = den har brunnit upp (brand.ts), och det som låg i den också
+export function taBort(s: State, t: Station, brann = false) {
   if (t.k === 'bikupa' && (t.bi ?? 0) > 0) retaBo(s, 'kupa', t.x + 0.5, t.y + 0.5, 0, undefined, Math.min(1, t.bi! / BIN.rymmer)); // kupan som välts, rivs eller blåser sönder (steg 10.10.27)
   s.stationer = stationerOf(s).filter(q => q !== t);
-  tomt(s, [t]);
+  tomt(s, [t], brann);
   touch(s);
 }
 // En möbel eller station som står framför en arbetsstation (på rutan där man står och arbetar), i ett hus ingång eller så att
 // golvet i huset inte nås från dörren (steg 12.1.36), flyttas till en plats där den får stå, en i timmen och när ingen står på
 // den eller arbetar vid den. Får den ingen plats tas den isär. Förvaringen flyttas bara ur ingången (den tas annars isär i
-// utanLager), och grillen och brasorna står vid sin eld. Det händer i byar som sparades innan rutan framför hölls fri (3.6.6)
+// utanLager), och grillen och brasorna står vid sin eld. Den som inte fick plats att växa där den står (matt) flyttas likadant. Det händer i byar som sparades innan rutan framför hölls fri (3.6.6)
 // och golvet i husen hölls fritt
 const iIngangen = (s: State, t: Station) => { const { w, h } = storlekAv(t); return t.inne && iIngang(s, t.x, t.y, w, h); };
 // stänger t in en del av golvet: rummet nås inte med den men utan den
@@ -2016,8 +2064,8 @@ function iVagen(s: State) {
     const d = stationDef(t.k);
     if (!d || !isKlar(t) || t.flytt || t.isar || d.eld || d.brasa || d.forvar && !iIngangen(s, t)) return false; // ett mål som redan finns står kvar (steg 16.1.159)
     const { w, h } = storlekAv(t), rutor = rutorAv(t.x, t.y, w, h);
-    if (!rutor.some(q => fram.has(q.y * W + q.x)) && !iIngangen(s, t) && !(arbetar(d) && !framLand(s, t.x, t.y, w, h)) && !(t.inne && stangerGolv(s, t)) && !iForetag(s, t) && !utanforForetag(s, t)) return false;
-    return !living(s).some(q => arbetarVid(t, q)) && !living(s).some(p => rutor.some(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)));
+    if (!rutor.some(q => fram.has(q.y * W + q.x)) && !iIngangen(s, t) && !(arbetar(d) && !framLand(s, t.x, t.y, w, h)) && !(t.inne && stangerGolv(s, t)) && !iForetag(s, t) && !utanforForetag(s, t) && !t.matt) return false;
+    return !nagonArbetar(s, t) && !living(s).some(p => rutor.some(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)));
   });
   if (!t) return;
   const at = utan(s, t, () => stationSite(s, t.k, byId(s, t.ag)));
@@ -2060,6 +2108,29 @@ export function stationFlyttTimme(s: State) {
   const t = bast && stationById(s, bast.id);
   if (t && bast) stationMal(s, t, { x: bast.x, y: bast.y, ...(bast.rot ? { rot: 1 as const } : {}) }, 'narmare', bast.vinst);
 }
+// ---------- en sort som vuxit (steg 16.3.467) ----------
+// Sorten k har fått större mått i registret än forr, som stationerna i en sparad by byggdes med. Den som får stå i sin nya storlek runt
+// rutorna den redan har (staUte ute, som en ny station; inne på ledigt golv som nås från dörren) växer där, helst med samma rutor framför
+// sig, så att den som arbetar där står kvar. Den andra behåller sina gamla mått (matt) tills den flyttas som det som står i vägen (iVagen)
+export function vaxStationer(s: State, k: string, forr: { w: number; h: number }) {
+  const alla = stationerOf(s).filter(t => t.k === k && !t.delar?.length);
+  for (const t of alla) t.matt = { ...forr };
+  s.byggV = (s.byggV ?? 0) + 1;
+  for (const t of alla) {
+    const g = storlekAv(t), n = storlek(k, t.rot);
+    const at = utan(s, t, () => {
+      const egna = new Set(rutorAv(t.x, t.y, g.w, g.h).map(q => q.y * W + q.x)), upp = upptagna(s); // redskapen som hör till den ligger på dess egna rutor
+      for (const i of egna) upp.delete(i);
+      const ute = staUte(s, k, upp), r = t.inne ? roomAt(s, t.x, t.y) : undefined, rum = r && new Set(r.tiles);
+      const inne = (x: number, y: number) => !!r && !!rum && rutorAv(x, y, n.w, n.h + 1).every(q => egna.has(q.y * W + q.x) || golvFri(s, rum, q.x, q.y)) && !iIngang(s, x, y, n.w, n.h) && golvNas(s, r, rutorAv(x, y, n.w, n.h).map(q => q.y * W + q.x));
+      for (let y = t.y + g.h - n.h; y <= t.y; y++) for (let x = t.x + g.w - n.w; x <= t.x; x++) if (t.inne ? inne(x, y) : ute(x, y, t.rot) !== undefined) return { x, y };
+      return undefined;
+    });
+    if (!at) continue;
+    delete t.matt;
+    flytta(s, t, { ...at, rot: t.rot, inne: t.inne });
+  }
+}
 // ---------- flytten (steg 16.1.159) ----------
 // Ingen station eller möbel flyttas av sig själv. Systemen som vill ha den någon annanstans sätter ett mål på den: t.flytt (bäras
 // dit) när den starkaste levande vuxna orkar dess vikt (viktAv och capacity), annars t.isar (plockas isär). Projektet flytta
@@ -2090,25 +2161,27 @@ export const flyttUrVagen = (s: State, t: Station) => stationMal(s, t, utan(s, t
 // värdet av ett mål (0 till 1); malVarde = värdet av stationens mål, att bäras eller plockas isär
 export const flyttVarde = (m: { skal: FlyttSkal; vinst?: number }) => m.skal === 'narmare' ? Math.min(1, (m.vinst ?? 0) / STATION.flyttFull) : FLYTTSKAL[m.skal].varde;
 const malVarde = (t: Station) => t.flytt ? flyttVarde(t.flytt) : t.isar ? flyttVarde({ skal: t.isar, vinst: t.isarVinst }) : 0;
+// den som vill ha bort stationen t vill att den töms först: tömningen ärver värdet av flytten (0 när den står kvar; steg 16.3.450)
+export const flyttArv = (t: Station) => malVarde(t);
 const tagen = (s: State, t: Station, p?: Person) => upptagen(s, p, ['baraStation', 'taIsar'], q => q.ref === t.id || q.station?.id === t.id);
 // det p kan göra: det mål som är värt mest, som ingen annan redan tagit och som p orkar bära
 export function flyttJobb(s: State, p: Person) {
   let b: { t: Station; isar: boolean; v: number } | undefined;
   const orkar = capacity(s, p);
   for (const t of stationerOf(s)) {
-    if (!t.flytt && !t.isar || !isKlar(t) || tagen(s, t, p) || living(s).some(q => q !== p && arbetarVid(t, q))) continue;
+    if (!t.flytt && !t.isar || !isKlar(t) || tagen(s, t, p) || nagonArbetar(s, t, p)) continue;
     if (t.flytt && viktAv(t) > orkar) continue;
-    if (vantar(t)) continue;
+    if (vantar(s, t)) continue;
     const v = malVarde(t);
     if (!b || v > b.v) b = { t, isar: !t.flytt, v };
   }
   return b;
 }
-// en station som ska plockas isär väntar tills det som jäser eller bränns i den är klart: satsen tappas och bränningen
-// hälls upp först (steg 16.1.161)
-const vantar = (t: Station) => !!t.isar && (!!t.sats || !!t.bran);
+// en station som ska plockas isär eller bäras väntar tills det som ligger i den är klart och uttaget och elden i den har slocknat
+// (SATSER, steg 16.3.450)
+const vantar = (s: State, t: Station) => skaBort(t) && harSats(s, t);
 // det mest värda målet som inte väntar: projektets brist och kostnad räknas på den (PROJEKT.flytta)
-export const flyttStorst = (s: State) => { let b: Station | undefined, bv = 0; for (const t of stationerOf(s)) { if (vantar(t) || !isKlar(t)) continue; const v = malVarde(t); if (v > bv) { bv = v; b = t; } } return b; };
+export const flyttStorst = (s: State) => { let b: Station | undefined, bv = 0; for (const t of stationerOf(s)) { if (vantar(s, t) || !isKlar(t)) continue; const v = malVarde(t); if (v > bv) { bv = v; b = t; } } return b; };
 // byns brist: det mest värda målet
 export const flyttBrist = (s: State) => { const t = flyttStorst(s); return t ? malVarde(t) : 0; };
 // framme vid stationen och lyftet är klart (KLAR för baraStation): det som ligger i den läggs på rutan, och den står inte längre på
@@ -2116,10 +2189,13 @@ export const flyttBrist = (s: State) => { const t = flyttStorst(s); return t ? m
 export function baraKlar(s: State, p: Person, tk: Task) {
   if (tk.station) { stallNer(s, p, tk); return; }
   const t = stationById(s, tk.ref);
-  if (!t?.flytt || !isKlar(t) || viktAv(t) > capacity(s, p)) { tk.until = s.now; return; }
+  if (!t?.flytt || !isKlar(t) || viktAv(t) > capacity(s, p) || vantar(s, t) || nagonArbetar(s, t, p, true)) { // något har lagts i den under tiden, eller någon arbetar där (steg 16.3.450)
+    tk.until = s.now; return;
+  }
   const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const);
   taBort(s, t);
   for (const [k, x, y] of kvar) { k.x = x; k.y = y; }
+  delete t.matt; // den ställs ner i sin nya storlek (steg 16.3.467)
   tk.station = t; tk.stationVikt = viktAv(t);
   const { w, h } = storlek(t.k, t.flytt.rot);
   const mal = freeNear(s, t.flytt.x + w / 2, t.flytt.y + h + 0.3); // framför målet, eller närmaste ruta där man kan stå
@@ -2168,7 +2244,7 @@ export function slappStation(s: State, p: Person, t: Station) {
 // isärtagningen är klar (KLAR för taIsar): som rivStation, hälften av materialet kommer tillbaka
 export function isarKlar(s: State, p: Person, tk: Task) {
   const t = stationById(s, tk.ref);
-  if (!t?.isar) return;
+  if (!t?.isar || vantar(s, t) || nagonArbetar(s, t, p, true)) return; // något har lagts i den under tiden, eller någon arbetar där (steg 16.3.450)
   const d = stationDef(t.k)!, h = husById(s, stationRum(s, t)?.hus ?? -1), skal = FLYTTSKAL[t.isar];
   // tillbehören (brännpannan på bryggkaret, steg 16.1.161) lyfts av och ställs i förrådet: krukan och materialet
   for (const k of t.med ?? []) { const td = tillbehorDef(k); if (!td) continue; if (td.kar) newTing(s, td.kar, 1, t.ag ?? 0); for (const [m, n] of Object.entries(td.av)) put(s, m, n); }
@@ -2311,7 +2387,7 @@ export function rivScenen(s: State, text: string) { const t = stationerOf(s).fin
 function barIn(s: State) {
   for (const t of s.stationer ?? []) {
     const d = stationDef(t.k);
-    if (!d?.inne || t.inne || !isKlar(t) || t.flytt || t.isar || living(s).some(q => arbetarVid(t, q))) continue;
+    if (!d?.inne || t.inne || !isKlar(t) || t.flytt || t.isar || nagonArbetar(s, t)) continue;
     const at = siteInne(s, t.k);
     if (!at) continue;
     stationMal(s, t, { ...at, inne: 1 }, 'inne'); // någon bär in den, eller plockar isär den om den är för tung (steg 16.1.159)

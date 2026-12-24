@@ -1,5 +1,6 @@
 // Scenarier. Djur och natur: djur, abborre, sjön, kaniner, rötter, värmekartor och naturen.
 import { FANGST, createState, canProcess, makeTool, step, living, cloneState, ageStart, nyKalender, pilesOf, amountOf, STACK, isLight, T, ageOf, groundOf, getMap, DAY, HOUR, W, State, tileOf, findL, areaOf, describe, utanforByn, bynsMitt, FYND, FYND_IDS, GRUPPER, fyndAt, takeFrom, packFynd, growFynd, H, vaxerAt, richness, observe, hoped, Lager, skyggOf, grupperOf, KANINER, share, djurOf, KANIN, SLAKT, DJUR, DJURARTER, gain, ownsAmount, setAmount, matGott, barnMat, hungerFlytt, regulate, kroppensMat, foodDays, SAMTALSSLAG, SAKER, materialOf, balansTal, fullBorda } from '../../sim';
+import { valVakt } from '../../sim/val';
 import * as SIM from '../../sim';
 const { RT, STATION } = SIM;
 import { FOREST, isSoil } from '../../sim/vag';
@@ -900,7 +901,10 @@ SCENARIER.ivagen = {
     const iIngang0 = iIngang(b2);
     for (const p of living(s)) { p.x = 1.5; p.y = 1.5; } // ingen står på bäddarna
     let varfor = 0;
-    stepStationer(s); kor(s, 6, () => { for (const p of living(s)) if (p.task?.why && /stod i vägen/.test(p.task.why)) varfor++; }); // någon bär möblerna dit de får stå, eller plockar isär dem, och uppgiften säger varför (steg 16.1.159)
+    // uppgiften läses när den väljs (valVakt): skälet står bara medan hen går fram, och den stunden kan rymmas i ett steg
+    const lyss = valVakt.lyss;
+    valVakt.lyss = (b, p, fore) => { lyss?.(b, p, fore); if (b === s && p.task !== fore && /stod i vägen/.test(p.task?.why ?? '')) varfor++; };
+    stepStationer(s); try { kor(s, 6); } finally { valVakt.lyss = lyss; } // någon bär möblerna dit de får stå, eller plockar isär dem, och uppgiften säger varför (steg 16.1.159)
     const kvar1 = stationerOf(s).find(t => t.id === b1.id), kvar2 = stationerOf(s).find(t => t.id === b2.id);
     // testläget: flytta slaktbänken till en ledig plats, inte ut i vattnet, och ta bort den
     const q = cloneState(s), bq = q.stationer!.find(t => t.id === bank.id)!, m = getMap(q.seed), f = SIM.eldPlats(q);
@@ -919,7 +923,7 @@ SCENARIER.ivagen = {
       [`ett bord framför slaktbänken gör att bänken inte går att använda`, blockerad],
       [`bordet framför bänken flyttas (${kvar1 ? `till ${kvar1.x}, ${kvar1.y}${kvar1.inne ? ', inne' : ''}` : 'togs isär'}), och bänken går att använda`, (!kvar1 || !iVag(kvar1)) && framFri(s, bank)],
       [`bädden i ingången flyttas (${iIngang0 ? 'stod i ingången' : 'stod inte där'}; ${kvar2 ? `nu ${kvar2.x}, ${kvar2.y}` : 'togs isär'})`, iIngang0 && (!kvar2 || !iIngang(kvar2))],
-      [`uppgiften säger varför (Bär … eftersom den stod i vägen i ${varfor} slag, statistiken ${s.stat?.['station i vägen'] ?? 0})`, varfor > 0 && (s.stat?.['station i vägen'] ?? 0) >= 2],
+      [`uppgiften säger varför (Bär … eftersom den stod i vägen vid ${varfor} val, statistiken ${s.stat?.['station i vägen'] ?? 0})`, varfor > 0 && (s.stat?.['station i vägen'] ?? 0) >= 2],
       [`nya bäddar läggs aldrig i ingången eller framför en station (${baddar.length} bäddar)`, baddar.length >= 2 && baddar.every(t => !iIngang(t) && rutor(t).every(r => !framfor(bank).some(q => q.x === r.x && q.y === r.y)))],
       [`testläget: slaktbänken (${bw} rutor bred) går inte att flytta ut i vattnet men till en ledig plats${flyttad ? ` (${flyttad.x}, ${flyttad.y})` : ''}`, iVattnet && dar],
       ['testläget: slaktbänken går att ta bort', borta],
@@ -1148,6 +1152,7 @@ SCENARIER.utkant = {
 
 SCENARIER.latriner = {
   lang: true,
+  env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 6 dödar den annars tre av de vuxna de första dygnen, och 15 invånare vill bara ha två latriner
   text: 'Latrinerna efter antalet (steg 13.8.17): byn vill ha en latrin per åtta invånare, avrundat uppåt, i stället för att väntan i kön räknas. Den som kommer till en upptagen latrin väntar eller går till en annan, och en latrin som inte använts på länge växer igen. En by med 18 invånare har 3 latriner när de projekt som gick före latrinen är byggda (steg 16.1.124), inom 15 dygn (15 år i spelet)',
   kor: () => {
     // scenariot ställer själv upp byn (steg 16.3.190): en ny by (fröet 6) med elden tänd, och nya vuxna tills den har 18 invånare
@@ -1636,11 +1641,11 @@ SCENARIER.odling = {
     const s = createState(7, START);
     s.kal = nyKalender(s.now, 3); klockan(s);
     const g = groundOf(s), host = SIM.ageIndex(s);
-    // var de växer: rovan bara i högt gräs och ärterna bara i ungskogen
+    // var de växer: rovan bara på ängarna (högt och kort gräs, steg 16.3.490) och ärterna bara i skogsbrynet
     let rova = 0, arter = 0, fel = 0, rovI = -1, artI = -1;
     for (let i = 0; i < W * H; i++) {
       const k = vaxerAt(s, 'vildrova', i), a = vaxerAt(s, 'arter', i);
-      if (k > 0) { rova++; if (SIM.markslag(g, i) !== 'hog') fel++; if (rovI < 0 || k > vaxerAt(s, 'vildrova', rovI)) rovI = i; }
+      if (k > 0) { rova++; if (!['hog', 'kort'].includes(SIM.markslag(g, i))) fel++; if (rovI < 0 || k > vaxerAt(s, 'vildrova', rovI)) rovI = i; }
       const sk = (j: number) => j >= 0 && j < W * H && g.trees[j] >= FOREST;
       if (a > 0) { arter++; if (SIM.markslag(g, i) === 'skog' || !(sk(i - 1) || sk(i + 1) || sk(i - W) || sk(i + W))) fel++; if (artI < 0 || a > vaxerAt(s, 'arter', artI)) artI = i; }
     }
@@ -1682,7 +1687,7 @@ SCENARIER.odling = {
     const samlar = tank(400, false), lite = tank(0, true), mycket = tank(400, true);
     return [
       [`på hösten växer vild rova (${rova} rutor) och vilda ärter (${arter} rutor) (tidsålder ${host})`, host === 3 && rova > 0 && arter > 0],
-      [`rovan bara i högt gräs och ärterna bara i skogsbrynet (${fel} fel)`, fel === 0],
+      [`rovan bara på ängarna (högt och kort gräs) och ärterna bara i skogsbrynet (${fel} fel)`, fel === 0],
       [`inga vilda grödor närmare lägret än ${FANGST.vildIn} rutor (${naraByn.toFixed(3)})`, naraByn === 0],
       [`där marken runt omkring är nött av folk växer de knappt (${orord.toFixed(2)} → ${nott.toFixed(2)})`, orord > 0 && nott < orord * 0.3],
       [`i istiden växer inga vilda grödor (${iIstid.toFixed(3)})`, iIstid === 0],

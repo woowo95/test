@@ -6,7 +6,7 @@ import { gen } from './ord';
 // gör: det törstiga går till närmaste strandruta (strandMal) och dricker när det är framme (steg 16.3.117). Ett djur som inte får vatten ger ingen mjölk (boskap.ts) och dör efter
 // TAM.torstDod timmar gånger sin tålighet. Att fylla hon är ett arbete bredvid fodringen (hoVal, raden fyllaHo i val.ts)
 import { TAM, Tamdjur, tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
-import { Hage, hageById, malHage, nedbetad } from './hage';
+import { Hage, hageById, halls, malHage, nedbetad } from './hage';
 import { HO, hageVidVatten, hoFyll, hoI, hoarOf } from './vattenho';
 import { snoPaMarken } from './vader';
 import { TORST, drickPlats, hoKrok, vattenKarl } from './torst';
@@ -48,9 +48,10 @@ export function djurTorstSteg(s: State, dt: number) {
     if (!dricker(d)) continue; // det djur som dricker så lite att det inte räknas blir inte törstigt (hönan, steg 16.3.60)
     d.torst = Math.min(1, (d.torst ?? 0) + dt / HOUR_S / TAM.torstTim);
     if (d.torst < 1) continue;
-    const h = hageById(s, d.hage), rad = DJURVATTEN.find(r => r.dricka(s, d, h));
+    const h = hageById(s, d.hage), still = halls(s, d); // det djur någon arbetar med dricker först efteråt (steg 16.3.449)
+    const rad = still ? undefined : DJURVATTEN.find(r => r.dricka(s, d, h));
     if (rad) { d.torst = 0; d.torstTim = undefined; if (h === undefined && !d.mal?.slag) d.mal = undefined; count(s, 'djurDrack_' + rad.namn); continue; }
-    if (tillVattnet(d) && !d.mal) d.mal = strandMal(s, d); // det lösa djuret går till vattnet (betesdjurSteg flyttar det)
+    if (!still && tillVattnet(d) && !d.mal) d.mal = strandMal(s, d); // det lösa djuret går till vattnet (betesdjurSteg flyttar det)
     d.torstTim = (d.torstTim ?? 0) + dt / HOUR_S;
     if (d.torstTim >= TAM.torstDod * tamEg(d).talighet) {
       const q = d.agare !== undefined ? byId(s, d.agare) : undefined;

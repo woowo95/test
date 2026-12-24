@@ -277,7 +277,7 @@ SCENARIER.salva = {
 };
 
 SCENARIER.protes = {
-  text: 'Steg 9.5.11: proteserna. Kryckan, träbenet och kroken görs bara vid snickarbänken och ögonlappen för hand eller vid slöjdbänken. Den som förlorat ett ben får ett träben och går igen ungefär hälften så bra, den som förlorat en hand får en krok och en del av greppet, och ögonlappen är bara utseende. En vårdare sätter protesen på, och den som behöver den mest får den först (steg 10.11.19)',
+  text: 'Steg 9.5.11: proteserna. Kryckan, träbenet och kroken görs bara vid snickarbänken och ögonlappen för hand eller vid slöjdbänken. Den som förlorat ett ben får ett träben och går igen ungefär hälften så bra, den som förlorat en hand får en krok och en del av greppet, och ögonlappen är bara utseende. En vårdare sätter protesen på, och den som behöver den mest får den först (steg 10.11.19). Steg 16.3.501: den som mist ett helt ben kravlar utan protes, går en sträcka i byn med ungefär hälften av sin vanliga gångfart med träbenet på, och kravlar igen när träbenet slitits ut',
   kor: () => {
     const { RECEPT: R, addTool, rorlighet, handighet, syn, forlora, protesVill, STATIONER, vardVal } = SIM;
     const s = createState(1, START), [p, q, g] = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
@@ -300,6 +300,27 @@ SCENARIER.protes = {
     const c = createState(1, START), [a, b, v] = SIM.living(c).filter(r => SIM.ageOf(r, c.now) >= SIM.ALDER.vuxen);
     forlora(c, a, 'fotV', 'höggs av'); forlora(c, b, 'fotV', 'höggs av'); forlora(c, b, 'fotH', 'höggs av'); a.skador = undefined; b.skador = undefined;
     addTool(c, 'traben', v).agare = 0;
+    // gången mätt i byn (steg 16.3.501): samma person går samma sträcka hel, utan ena benet, med träbenet och när träbenet slitits ut
+    const gang = createState(3, START), id = SIM.living(gang).find(r => SIM.ageOf(r, gang.now) >= SIM.ALDER.vuxen && SIM.kanGa(r))!.id;
+    const jag = (x: SIM.State) => SIM.byId(x, id)!, bort = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => ({ x: jag(gang).x + 14 * x, y: jag(gang).y + 14 * y })).find(m => SIM.inMap(m.x, m.y) && !SIM.blocked(gang, m.x, m.y))!;
+    const rutor = (x0: SIM.State) => { // rutor hen kommer på ungefär 8 sekunder mot samma mål, utan att hinna fram
+      const x = SIM.cloneState(x0), r = jag(x); let n = 0, px = r.x, py = r.y;
+      r.task = { act: 'bara', phase: 'go', tx: bort.x, ty: bort.y, until: x.now + SIM.HOUR, carry: 0, why: 'prov', dark: false };
+      for (const slut = x.now + 8 * SIM.SEC; x.now < slut;) { SIM.step(x, SIM.BEAT); n += Math.hypot(r.x - px, r.y - py); px = r.x; py = r.y; }
+      return n;
+    };
+    const helG = rutor(gang), j = jag(gang), lakare = SIM.living(gang).find(r => r !== j && SIM.kanVarda(gang, r))!;
+    forlora(gang, j, 'benV', 'höggs av'); j.skador = undefined;
+    const kanUtan = SIM.kanGa(j), utanG = rutor(gang);
+    addTool(gang, 'traben', lakare).agare = 0; vardPa(gang, lakare, j, false);
+    const kanMed = SIM.kanGa(j), medG = rutor(gang), sliten = SIM.cloneState(gang), sj = jag(sliten);
+    SIM.tingOf(sliten).find(t => t.pa === id)!.c = 1e-7; // träbenet är nästan utslitet, och det vanliga slitaget tar resten
+    for (const slut = sliten.now + 2 * SIM.HOUR; sliten.now < slut && sj.protes;) SIM.step(sliten, SIM.BEAT);
+    const borta = !SIM.tingOf(sliten).some(t => t.pa === id), kanSliten = SIM.kanGa(sj), slitenF = SIM.kroppFaktor(sj, sliten.now), medF = SIM.kroppFaktor(j, gang.now);
+    // den som mist foten och har träben, och sedan mister hela benet: träbenet lossnar, är kvar som hens och sätts på det som är kvar
+    const e = createState(1, START), [f, fv] = SIM.living(e).filter(r => SIM.ageOf(r, e.now) >= SIM.ALDER.vuxen);
+    forlora(e, f, 'fotV', 'höggs av'); f.skador = undefined; addTool(e, 'traben', fv).agare = 0; vardPa(e, fv, f); const paFoten = f.protes?.fotV === 'traben';
+    forlora(e, f, 'benV', 'höggs av'); f.skador = undefined; const loss = !f.protes && !SIM.kanGa(f); vardPa(e, fv, f); const paBenet = f.protes?.benV === 'traben' && SIM.kanGa(f);
     const forA = SIM.vardBehov(c, a, v)?.protes, forB = SIM.vardBehov(c, b, v)?.protes;
     return [
       [`protesen sätter sig inte själv, en vårdare väljer att sätta den på (${val?.why ?? 'inget'})`, sjalv && val?.ref === p.id && /protes/.test(val.why)],
@@ -307,6 +328,10 @@ SCENARIER.protes = {
       [`kryckan, träbenet och kroken görs bara vid snickarbänken, ögonlappen för hand och fortare vid slöjdbänken`, bank],
       [`byn vill ha ett träben åt den som förlorat ett ben (${vill})`, vill === 1],
       [`med träbenet går hen igen ungefär hälften så bra (hel ${hel.toFixed(2)}, utan ${utan.toFixed(2)}, med ${med.toFixed(2)})`, med > utan && med < hel && p.protes?.benV === 'traben'],
+      [`den som mist ett helt ben kravlar utan protes (${utanG.toFixed(1)} rutor mot ${helG.toFixed(1)} som hel)`, !kanUtan && utanG > 0 && utanG < 0.4 * helG],
+      [`med träbenet går hen med ungefär hälften av sin vanliga gångfart (${medG.toFixed(1)} rutor, ${(medG / helG).toFixed(2)})`, kanMed && medG >= 0.4 * helG && medG <= 0.6 * helG],
+      [`när träbenet slitits ut kravlar hen igen (${medF.toFixed(2)} → ${slitenF.toFixed(2)} av en frisk vuxens fart)`, borta && !kanSliten && slitenF < medF],
+      [`mister hen hela benet lossnar träbenet från foten och sätts på det som är kvar (${paFoten ? 'på foten' : '-'}, ${loss ? 'loss' : 'kvar'}, ${paBenet ? 'på benet' : '-'})`, paFoten && loss && paBenet],
       [`kroken ger tillbaka en del av greppet (${h0.toFixed(2)} → ${hUtan.toFixed(2)} → ${hMed.toFixed(2)})`, hMed > hUtan && hMed < h0 && q.protes?.handH === 'krok'],
       [`ögonlappen är bara utseende (synen ${s0.toFixed(2)} → ${sUtan.toFixed(2)}, med lappen ${syn(p).toFixed(2)})`, p.protes?.ogaV === 'ogonlapp' && syn(p) === sUtan],
     ];
@@ -1704,13 +1729,13 @@ SCENARIER.rollekavild = {
     const s = createState(1, START); s.kal = SIM.nyKalender(s.now, 2);
     let rutor = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (richness(s, 'rolleka', i % SIM.W, Math.floor(i / SIM.W)) > 0.25) rutor++;
     s.kal = SIM.nyKalender(s.now, 0); let istid = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (richness(s, 'rolleka', i % SIM.W, Math.floor(i / SIM.W)) > 0) istid++;
-    const b = createState(3, START); b.kal = SIM.nyKalender(b.now, 2);
-    for (let i = 0; i < 24 * 12 * 6; i++) step(b, 300);
+    // röllekan tas i förbifarten, så antalet i en enda by är slump (0–17 på sex dygn): fyra byar räknas ihop (steg 16.3.490)
+    const plockat = [3, 4, 5, 6].map(seed => { const b = createState(seed, START); b.kal = SIM.nyKalender(b.now, 2); for (let i = 0; i < 24 * 12 * 6; i++) step(b, 300); return b.stat?.samlat_rolleka ?? 0; });
     return [
       [`röllekan är ett lager på kartan (${FYND.rolleka.namn}) och växer på ${rutor} rutor på sommaren`, rutor > 50],
       [`under istiden växer den inte (${istid} rutor)`, istid === 0],
       // det som plockats räknas, inte det som ligger i förrådet: rövarna kan ha tagit det, eller byn använt det
-      [`den som samlar plockar den (${(b.stat?.samlat_rolleka ?? 0).toFixed(1)} plockade på sex dygn)`, (b.stat?.samlat_rolleka ?? 0) >= 1],
+      [`den som samlar plockar den (${plockat.join(', ')} plockade på sex dygn i var sin by, minst en per by i snitt)`, plockat.reduce((a, n) => a + n, 0) >= plockat.length],
     ];
   },
 };
@@ -2137,7 +2162,7 @@ SCENARIER.ko = {
     const v1 = mjolkaVal(s, p); if (v1) mjolkaKlar(s, p, v1.id);
     const nMellan = mellan.inne?.n ?? 0, iMellan = nMellan === 4 && !liten.inne && !stor.inne;
     // bara en liten kruka ledig: hon ger det som ryms, resten stannar i henne
-    mellan.inne = undefined; stor.hos = p.id; mellan.hos = p.id;
+    for (const k of [mellan, stor]) k.inne = { v: 'saft', n: SIM.karRymmer(k) }; // de större är fulla av saft: en kruka som bara blivit kvar i en hand är ledig (steg 16.3.446)
     ko!.mjolk = 1;
     const v2 = mjolkaVal(s, p); if (v2) mjolkaKlar(s, p, v2.id);
     const rest = ko!.mjolkRest ?? 0, iLiten = liten.inne?.n ?? 0;
@@ -2326,7 +2351,7 @@ SCENARIER.vakthund = {
 SCENARIER.djurfara = {
   text: 'Steg 9.8.12: djuren i fara. En hungrig vargflock söker upp ett får som står ute 22 rutor bort och tar det inom ett dygn (steg 15.1.134), men inte ett som står i fähuset; rövarna driver bort boskap i räden; den som svälter slaktar någon annans djur, och boskapsstölden är ett brott som byn kan stifta en lag mot',
   kor: () => {
-    const { nyttTamdjur, tamdjurOf, vargSteg, HOUR, SEC } = SIM;
+    const { nyttTamdjur, tamdjurOf, HOUR } = SIM;
     const varg = (inne: boolean) => {
       const s = createState(3, START); klockan(s, 11); s.kal = SIM.nyKalender(s.now, SIM.ISTID); // på dagen: flocken smyger inte till förrådet, den söker bytet
       const folk = SIM.living(s);
@@ -2339,7 +2364,7 @@ SCENARIER.djurfara = {
       const f: SIM.Vargflock = { id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: d.x, y: d.y + 22, mx: d.x, my: d.y + 22, gar: s.now + 48 * HOUR, hunger: 0.9, gor: 'stryker', sedd: s.now };
       (s.vargar ??= []).push(f);
       const t0 = s.now;
-      for (let i = 0; i < 24 * 360 && tamdjurOf(s).includes(d); i++) { s.now += 10 * SEC; if (inne) d.fahus = 1; vargSteg(s, 10); }
+      for (let i = 0; i < 24 * 360 && tamdjurOf(s).includes(d); i++) { if (inne) d.fahus = 1; SIM.taktRader(s, ['vargarnas timme', 'vargarna'], 10); }
       return { s, d, tid: (s.now - t0) / HOUR };
     };
     const ute = varg(false), inne = varg(true);

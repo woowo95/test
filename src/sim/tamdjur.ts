@@ -30,6 +30,7 @@ import { tanke } from './tankar';
 import { handelse } from './rykten';
 import { kronikaBer } from './berattelser';
 import { varpa } from './hons';
+import { halls } from './hage';
 import { grundvarde } from './varde';
 import type { MarkId } from './varldmark';
 import { BYN } from './egendom';
@@ -279,6 +280,7 @@ export function stepHund(s: State, d: Tamdjur, tim = 1) {
     } else hundRymmer(s, d, `${p.name} tog inte hand om sin ${ord[1]}.`);
     return;
   }
+  if (halls(s, d)) return; // någon arbetar med den och håller den på plats (steg 16.3.449)
   if (tillVattnet(d)) return; // den törstiga hunden går till vattnet (djurTorstSteg) i stället för att följa ägaren eller vakta
   // var hunden står avgörs av en poäng (steg 15.1.226): att följa ägaren väger lojaliteten, och att stanna vid djuren väger faran för
   // det djur som är i störst fara (hundFara). En vakthund som väger faran högre ställer sig vid djuret

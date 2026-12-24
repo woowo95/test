@@ -17,7 +17,7 @@ import { kroppFart } from './gang';
 import { roomAt } from './byggnad';
 import { ACTS, vaken } from './handlingar';
 import { lightLevel } from './tid';
-import { DAY, HOUR, Person, SEC, State, TalgLjus, Task, Uppsatt, W } from './typer';
+import { DAY, HOUR, Person, SEC, State, TalgLjus, Task, Uppsatt, W, fragMinne } from './typer';
 import { ledigRuta } from './lager';
 import { isKlar, ledig, sittAt, stationById, stationDef, stationRutor, stationerOf } from './stationer';
 import { omrade } from './omrade';
@@ -303,8 +303,10 @@ const vaggIntill = (s: State, x: number, y: number) => [[0, -1], [-1, 0], [1, 0]
 // de facklor byn behöver för ljus över hela sitt område (steg 9.2.11 och 16.1.142): ingen ruta i byns område ska ligga längre
 // än FACKLA.r × 1,5 från en eld eller en uppsatt fackla. Facklorna läggs en i taget på den mörkaste rutan (längst från ljuset,
 // där en fackla kan stå: vid en vägg inne, på en ledig ruta ute) tills ingen är kvar. Platserna i den ordningen; den första
-// sätts upp först (morkStalle), och antalet är förrådets mål (forradsmal.ts). Räknas en gång i timmen (behoven frågas ofta)
-const morktMinne = new WeakMap<State, { t: number; p: { x: number; y: number }[] }>();
+// sätts upp först (morkStalle), och antalet är förrådets mål (forradsmal.ts). Klockan räknar dem vid timmens början (morktTimme, en rad i
+// TAKTER) och när en fackla satts upp, så att den som frågar aldrig avgör när (steg 16.3.492)
+const morktMinne = fragMinne<{ t: number; p: { x: number; y: number }[] }>();
+export const morktTimme = (s: State) => { morktMinne.delete(s); morkaPlatser(s); };
 export function morkaPlatser(s: State) {
   const t = Math.floor(s.now / HOUR), c = morktMinne.get(s);
   if (c && c.t === t) return c.p;
@@ -340,7 +342,7 @@ export function finishUppsatt(s: State, p: Person, tk: { tx: number; ty: number 
   s.ting = tingOf(s).filter(q => q !== t);
   const v = [[0, -1], [-1, 0], [1, 0], [0, 1]].find(([dx, dy]) => isWall(s, x + dx, y + dy));
   (s.uppsatta ??= []).push({ x, y, c: t.c, ...(v ? { vx: v[0], vy: v[1] } : {}) });
-  count(s, 'facklorUppsatta'); morktMinne.delete(s);
+  count(s, 'facklorUppsatta'); morktTimme(s);
   if (forstaGang(s, 'uppsattForsta')) log(s, `${p.name} satte upp en fackla ${v ? 'på väggen' : 'i marken'}, där byn ofta går i mörkret.`, 'world', [p.id]);
 }
 

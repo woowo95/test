@@ -2377,7 +2377,7 @@ SCENARIER.styckning = {
     const tSvag = bar(svag), kvarSvag = SIM.styckaFallt(s, svag, tSvag, 'varg'), delar = Math.ceil(SIM.viktOf('varg') / SIM.viktOf('vargdel') - 1e-9);
     const hog = hogar();
     // delarna slaktas vid bänken
-    setMat(s, {}); setAmount(s, 'vargkott', 0); setAmount(s, 'vargdel', 2);
+    setMat(s, {}); setAmount(s, 'vargkott', 0); s.stackar = SIM.stacksOf(s).filter(q => q.k !== 'vargdel'); SIM.changed(s); setAmount(s, 'vargdel', 2); // båda i förrådet: ingen kvar i högen där vargen föll
     bearbetaVid(s, svag, SIM.DJUR.vargdel, 2);
     const kott = amountOf(s, 'vargkott');
     return [
@@ -2652,7 +2652,7 @@ SCENARIER.bjornjakt = {
       for (const q of living(s)) (q.tek ??= {}).kniv = 1;
       const b = SIM.bjornarOf(s).find(d => d.art === 'bjorn')!;
       s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: vuxna[0].id };
-      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { s.bjornJakt!.timme = undefined; SIM.bjornSteg(s); }
+      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { SIM.bjornjaktTimme(s, 3600); }
       const jagare = s.bjornJakt?.jagare?.length ?? 0;
       if (!jagare) return { s, jagare, b };
       for (let i = 0; i < 12 * 5 * 60 / 5 && (s.stat?.bjornstrid ?? 0) + (s.stat?.bjornjaktGick ?? 0) === 0; i++) step(s, BEAT);

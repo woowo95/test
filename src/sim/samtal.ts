@@ -195,11 +195,6 @@ export function vaggMellan(s: State, a: { x: number; y: number }, b: { x: number
 }
 // två som kan höra varandra: nära (SAMTAL.radie) och utan vägg emellan
 export const horHar = (s: State, a: Person, b: Person) => Math.hypot(b.x - a.x, b.y - a.y) < SAMTAL.radie && !vaggMellan(s, a, b);
-// den som p pratar med just nu: båda gör något socialt, står nära och samtalet är färskt (bara för gränssnittet)
-export function pratarMed(s: State, p: Person) {
-  const m = p.prat?.m, q = m !== undefined ? s.people.find(x => x.id === m) : undefined;
-  return q && alive(q) && kanPrata(s, p) && kanPrata(s, q) && horHar(s, p, q) && s.now - p.prat!.t < PRATAR_SEK * SEC ? q : undefined;
-}
 export interface TalkEvent { a: number; b: number; kind: Samtalsslag; good: boolean; t: number; i?: string } // i: ämnets symbol (steg 3.9.5)
 // ger den andra om samtalet blev ett gräl (steg 3.7.2: gräl kan bli slagsmål, strid.ts)
 // chansen att a tar första steget mot att bli sams med b i det här samtalet (steg 16.1.180–16.1.181): 0 om de inte är osams, om

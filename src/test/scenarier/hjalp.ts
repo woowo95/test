@@ -5,7 +5,7 @@
 // Registret `SCENARIER` (ett scenario per system) och hjälparna som flera grupper använder (`kor`, `klockan`, `tandEld`,
 // `tomtForrad`, `treVuxna`, `byggare`, `bastaJaktruta`, `rikBy`, `valjer`, `nyInvanare`). En hjälpare som bara en grupp
 // använder står i gruppens fil
-import { Person, Act, ownedBy, tidyTools, heldBy, isTool, step, living, temperature, ageIndex, kalender, yearNo, pilesOf, amountOf, capacity, load, isLight, T, condOf, FOOD, zonesOf, ageOf, groundOf, getMap, DAY, HOUR, W, State, skogAndel, takenOf, Kind, describe, stat, utanforByn, bynsMitt, TEKNIK, knows, bitsOf, housesOf, gridOf, roomAt, insulation, FYND_IDS, angOf, fyndAt, H, vaxerAt, richness, djurOf, ownedStock, ownedSum, setAmount, setStock, foodOf, isFood, STACK_ORDER, rikedomDelar, grundvarde, tingOf, komOf, fnOf, Task, barnMat, hungerFlytt, FOLDERS, STATS, ACTS, coverOf, lightLevel, timeLabel, hearthOf, igniterOf, fireWant, fireHeat, heatRadius, emberOn, zoneAt, bitAt, husById, isSick, isSocial, moodOf, duty, habitTotal, habitShare, childrenOf, homeKind, taskName, carryKind, influence, hasMaterial, wornOf, relKey, sakNamn, tingNamn, visning } from '../../sim';
+import { Person, Act, ownedBy, tidyTools, heldBy, isTool, step, living, temperature, ageIndex, kalender, yearNo, pilesOf, amountOf, capacity, load, isLight, T, condOf, FOOD, zonesOf, ageOf, groundOf, getMap, DAY, HOUR, W, State, skogAndel, takenOf, Kind, describe, stat, utanforByn, bynsMitt, TEKNIK, knows, bitsOf, housesOf, gridOf, roomAt, insulation, FYND_IDS, angOf, fyndAt, H, vaxerAt, richness, djurOf, ownedStock, ownedSum, setAmount, setStock, foodOf, isFood, STACK_ORDER, rikedomDelar, grundvarde, tingOf, komOf, fnOf, Task, barnMat, hungerFlytt, FOLDERS, STATS, ACTS, coverOf, lightLevel, timeLabel, hearthOf, igniterOf, fireWant, fireHeat, heatRadius, emberOn, zoneAt, bitAt, husById, isSick, isSocial, moodOf, duty, habitTotal, habitShare, childrenOf, homeKind, taskName, carryKind, influence, hasMaterial, wornOf, relKey, sakNamn, tingNamn } from '../../sim';
 import * as SIM from '../../sim';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +37,7 @@ export function hamtatSomISpelet(s: State, p: Person, tk: Task = p.task!) {
   const fran = h.fran?.(s, p, tk); p.task = tk;
   for (const [k, n] of Object.entries(av)) {
     const [fk, nf] = typeof fran === 'object' ? fran[k] ?? [undefined, 0] : [fran, fran === undefined ? 0 : n], d1 = fk !== undefined && nf > 0 ? SIM.use(s, p, k, Math.min(n, nf), true, fk) : {}, n1 = Object.values(d1).reduce((a, b) => a + b, 0);
-    const d2 = n - n1 > 1e-9 && (typeof fran === 'object' || fk === undefined) ? SIM.takeMaterial(s, p, k, n - n1, h.byns ?? false) : {}, d: Record<number, number> = { ...d1 }; for (const [o, v] of Object.entries(d2)) d[+o] = (d[+o] ?? 0) + v;
+    const d2 = n - n1 > 1e-9 && (typeof fran === 'object' || fk === undefined) ? h.fri ? SIM.takeFri(s, p, k, n - n1, h.byns ?? false) : SIM.takeMaterial(s, p, k, n - n1, h.byns ?? false) : {}, d: Record<number, number> = { ...d1 }; for (const [o, v] of Object.entries(d2)) d[+o] = (d[+o] ?? 0) + v;
     const g = Object.values(d).reduce((a, b) => a + b, 0);
     if (g <= 0) continue; (tk.items ??= {})[k] = (tk.items[k] ?? 0) + g; const ag = ((tk.ag ??= {})[k] ??= {}); for (const [o, v] of Object.entries(d)) ag[+o] = (ag[+o] ?? 0) + v;
   }
@@ -129,7 +129,7 @@ export function samlarTur(s0: State, id: number, extra: Partial<SIM.Task> = {}, 
     if (tid('plock') === pl) underGang += Math.max(0, antal() - n);
     full ||= SIM.fullBorda(s, p, t);
   }
-  return { med: antalPer(), plock: tid('plock') - p0, gang: tid('gang') - g0, underGang, full };
+  return { med: antalPer(), plock: tid('plock') - p0, gang: tid('gang') - g0, underGang, full, skick: SIM.tingOf(s).find(q => q.hos === id && q.k === extra.tool)?.c ?? 0 }; // skick = redskapet i handen (extra.tool) efter turen, 0 = det gick sönder
 }
 // det n plock ger av de vilda grödorna där p samlar (froFynd, steg 16.3.262), räknat per sak
 export const froPlock = (s: State, p: Person, tk: SIM.Task, n: number) => { const ut: Record<string, number> = {}; for (let i = 0; i < n; i++) for (const [k, v] of Object.entries(SIM.froFynd(s, p, tk))) ut[k] = (ut[k] ?? 0) + v; return ut; };
@@ -188,7 +188,7 @@ export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void, vind
 export const jaktKlart = (s: State, p: Person, tk: Task) => {
   for (let i = 0; i < 2000 && p.task === tk && tk.kast; i++) {
     const k = tk.kast;
-    if (!k.hamta.length && (k.till <= s.now || SIM.isCarrying(tk))) { tk.kast = undefined; break; } // klart: nästa försök börjar inte
+    if (!k.hamta.length && (k.till <= s.now || SIM.harUtbyte(tk))) { tk.kast = undefined; break; } // klart: nästa försök börjar inte
     const dt = k.hamta.length ? Math.min(0.5, k.plock ?? 0.5) : Math.min(5, (k.till - s.now) / SIM.SEC);
     s.now += dt * SIM.SEC; SIM.jaktSteg(s, p, tk, dt);
   }
@@ -314,12 +314,8 @@ export function uttag(s: State, k: Kind, min: number, max: number) {
 
 // det gränssnittet läser ur byn (ui/ och main.ts), med de argument det ger: kartan, förrådet, varje person och varje flik.
 // t är tiden som visas (ui.nu), lite före byns tid. Det som bara går med en skärm (pixi, sidan) är inte med. Som i
-// webbläsaren läser gränssnittet i visningsläget (visning i typer.ts)
+// webbläsaren frågar gränssnittet byn utan att vara klockan (visning i typer.ts)
 export function uiLas(s: State, t: number) {
-  visning.pa = true;
-  try { uiLasNu(s, t); } finally { visning.pa = false; }
-}
-function uiLasNu(s: State, t: number) {
   kalender(s, t); yearNo(s, t); temperature(s, t); isLight(t); lightLevel(t); timeLabel(s, t); ageIndex(s); rikedomDelar(s);
   // kartan: filtret, växterna, djuren, marken och elden
   for (const k of FYND_IDS) for (let i = 0; i < W * H; i++) { vaxerAt(s, k, i); fyndAt(s, k, i); }
@@ -364,6 +360,30 @@ function uiLasNu(s: State, t: number) {
 }
 
 
+// det ett mätskript frågar byn om (steg 16.3.492): värdet och bristen av alla projekt, vad personerna får ut av dem, matens och vedens
+// dygn, målen och buffertarna i förrådet, och det som annars räknas en gång i timmen eller dygnet av den som frågar först.
+// En fråga ändrar aldrig byn. (forbattraKandidater är ingen fråga: den kastar personens tärning, som valet självt.) Ger summan av talen
+export function fragaByn(s: State): number {
+  const vuxna = living(s).filter(p => ageOf(p, s.now) >= SIM.ALDER.vuxen), p = vuxna[0];
+  let sum = 0;
+  const tal = (v: unknown) => { sum += typeof v === 'number' && Number.isFinite(v) ? v : v ? 1 : 0; };
+  for (const r of SIM.projekt(s)) tal(r.varde);
+  for (const k of SIM.PROJEKT_LIST) { tal(SIM.projektVarde(s, k)); tal(SIM.bristNu(s, k)); if (p) tal(SIM.personVarde(s, k, SIM.familjOf(s, p.id), 1, p)); }
+  tal(SIM.foodDays(s)); tal(SIM.woodDays(s));
+  for (const k of Object.keys(SIM.FORRADSMAL) as SIM.Resurs[]) { tal(SIM.buffert(s, k)); tal(SIM.platsDygn(s, k)); }
+  for (const k of SIM.MATERIAL_LIST) { tal(SIM.materialBuffert(s, k)); tal(SIM.materialTak(s, k)); }
+  for (const g of Object.keys(SIM.REDSKAPMAL)) tal(SIM.REDSKAPMAL[g]!(s));
+  tal(SIM.morkaPlatser(s).length); tal(SIM.fronFamiljer(s)); tal(SIM.vildFronPlats(s)?.x); tal(SIM.faltSite(s, 6, 24)?.x); tal(SIM.blommaVill(s)); tal(SIM.vikter(s).length);
+  for (const v of SIM.handelslust(s).values()) tal(v);
+  for (const r of gridOf(s).rooms) tal(SIM.rumTaggar(s, r).size);
+  for (const k of ['samla', 'jakt', 'fiske'] as Kind[]) tal(SIM.prospect(s, k));
+  for (const q of vuxna) {
+    tal(SIM.familjSort(s, q)); tal(SIM.faltUppgift(s, q)); tal(SIM.resaPlan(s, q, SIM.foodDays(s), SIM.woodDays(s))?.sc);
+    for (const x of vuxna) if (x !== q) tal(SIM.similarity(s, q, x));
+    tal(SIM.saknarNu(s, q).length); // det hen saknar, också för den som klockan inte räknat än
+  }
+  return sum;
+}
 // lang: tar LANG_S sekunder eller mer (processorns tid, som scenariot skriver ut). Den snabba kollen (npm run snabbkoll) hoppar
 // över dem om de inte nämns, och ett scenario utan lang som tar längre skriver en VARNING.
 // env: scenariot körs i en egen process med den miljön, t.ex. Björns tidszon för det som beror på klockslag
@@ -519,3 +539,9 @@ export function medTroshus(s: State, tr: SIM.Tro, altare = true) {
 export const tvaVarianter = (v: readonly unknown[]) => v.length >= 2;
 // gör två invånare till ett par (bara partnern, inga känslor), och svarar med vilka ett bröllop mellan dem gäller
 export const brudpar = (a: Person, b: Person) => { a.partner = b.id; b.partner = a.id; return [a.id, b.id]; };
+// låter p välja på nytt för provets skull, om och om igen vid samma tid: uppgiften hen har är provets (klar nu) och inte en som spelet
+// avslutade, så att vakten mot upprepade val (valvakt.ts) inte räknar provets egna val
+export function valjIProvet(s: State, p: Person) {
+  p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: 'Väljer i provet', dark: !isLight(s.now) };
+  SIM.chooseTask(s, p);
+}

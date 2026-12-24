@@ -2,7 +2,7 @@ import { honom } from './ord';
 import { personHand, personNara } from './personlogg';
 import { upplev } from './uppvaxt';
 import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, personLikhet, relKey } from './folk';
-import { Act, DAY, HOUR, Person, Rel, SKILLS, SamtalPost, Skill, State } from './typer';
+import { Act, DAY, HOUR, Person, Rel, SKILLS, SamtalPost, Skill, State, fragMinne } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ACTS } from './handlingar';
@@ -110,7 +110,7 @@ export function likhetNu(s: State, a: Person, b: Person) {
 }
 // likheten i samtalen, räknad högst en gång per timme och par. Bara simuleringen frågar här: gränssnittet frågar likhetNu, så att
 // det spelaren tittar på aldrig avgör när talet räknas
-const likMinne = new WeakMap<State, { h: number; m: Map<string, number> }>();
+const likMinne = fragMinne<{ h: number; m: Map<string, number> }>();
 TIMMINNEN.likhet = { ut: s => { const c = likMinne.get(s); return c && { h: c.h, m: [...c.m] }; }, in: (s, v) => { const o = v as { h: number; m: [string, number][] }; likMinne.set(s, { h: o.h, m: new Map(o.m) }); } };
 export function similarity(s: State, a: Person, b: Person) {
   const h = Math.floor(s.now / HOUR), k = relKey(a.id, b.id);

@@ -51,6 +51,7 @@ import { SAKER } from './saker';
 import { balans } from './balans';
 import { notis } from './notiser';
 import { DAY, HOUR, HOUR_S, MIN, Person, SKILLS, SKILL_NAMES, Skill, State, Task, W, inMap } from './typer';
+import { gangKrok } from './gang';
 import { TEK, TEKNIK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
@@ -370,7 +371,7 @@ export function framVikt(s: State, p: Person) {
 }
 export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; dur: number; ref: number; tool: string; spot?: { x: number; y: number } } | undefined {
   if (!framVikt(s, p)) return undefined;
-  const sc = scenen(s), inst = sc ? instrumentVid(s, sc) : [];
+  const sc0 = scenen(s), sc = sc0 && gangKrok.nar(s, p, { act: 'upptrada' }, vidStation(sc0)) ? sc0 : undefined, inst = sc ? instrumentVid(s, sc) : []; // en scen hen inte når är ingen scen för hen (steg 16.3.494)
   const lar = FRAMTRADANDEN.some(d => d.larAmne && racker(p, d)) ? forelasAmne(s, p) : undefined, former = kan(p, inst, lar);
   if (!former.length) return undefined;
   const d = former[Math.floor(rnd(s, 'fram', p) * former.length)], i = d.instrument ? instrumentFor(d, inst) : undefined;
@@ -384,7 +385,7 @@ export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; du
   const fyll = (x: string) => x.replace('{namn}', p.name).replace('{hen}', p.sex === 'k' ? 'hon' : 'han').replace('{amne}', amne).replace('{inst}', i ? INSTRUMENT[i].ord : '');
   const text = fyll(d.text);
   // vid kallelsen avgör var och en som är gammal nog att hjälpa till, en gång, om hen vill lyssna
-  let lista = living(s).filter(q => q !== p && !q.gast && ageOf(q, s.now) >= ALDER.hjalper && rnd(s, 'fram', q) < FRAM.med * (1 + FRAM.medTycke * getRel(s, q, p).op / 100)).map(q => q.id);
+  let lista = living(s).filter(q => q !== p && !q.gast && ageOf(q, s.now) >= ALDER.hjalper && rnd(s, 'fram', q) < FRAM.med * (1 + FRAM.medTycke * getRel(s, q, p).op / 100) && gangKrok.nar(s, q, { act: 'lyssna' }, sc ? vidStation(sc) : p)).map(q => q.id); // och har en väg dit (steg 16.3.494)
   const grupp = gruppVal(s, d, lista, sc, i);
   if (grupp.length) lista = lista.filter(id => !grupp.some(g => g.id === id));
   s.fram = { ...(d.larAmne && lar ? { lar } : {}), k: d.id, p: p.id, start, borjar, lista, slut, publik: [], ...(grupp.length ? { grupp } : {}), text, da: fyll(d.da), amne, inst: i, scen: sc?.id, ...(bud ? { bud: bud.k, om: bud.om, ...((n => n ? { omNamn: n } : {})(('omNamn' in bud ? bud.omNamn as string | undefined : undefined) ?? (bud.om !== undefined ? byId(s, bud.om)?.name : undefined))), ik: bud.ik, ...('gud' in bud && bud.gud !== undefined ? { gud: bud.gud } : {}), ...('betalt' in bud ? { betalt: bud.betalt as string } : {}), ...('kyrka' in bud ? { kyrka: bud.kyrka as string } : {}), ...('best' in bud && bud.best !== undefined ? { best: bud.best as number } : {}) } : {}) };

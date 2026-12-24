@@ -5,7 +5,7 @@ import { materialBuffert } from '../../sim/forradsmal';
 import { BEAT, START } from '../kor';
 import { tekInfo } from '../../ui/flikar/teknik';
 import { setByn } from '../../ui/lage';
-import { setItems, setMat, setFood, samlarTur, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
+import { setItems, setMat, setFood, samlarTur, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel, valjIProvet } from './hjalp';
 
 SCENARIER.stenring = {
   lang: true,
@@ -35,8 +35,8 @@ SCENARIER.stenring = {
       setItems(f, { flinta, torrgras: 20, grenar: 20 }); setAmount(f, 'ved', 300); matNu(f, mat); f.arbBehov = undefined; let n = 0, samla = 0; // behoven räknas om (en gång i timmen i spelet, steg 6.2.21)
       for (let i = 0; i < 300; i++) {
         const p = living(f).filter(q => ageOf(q, f.now) >= ALDER.vuxen)[i % 4];
-        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
-        chooseTask(f, p); if (p.task?.sok) n++; if (p.task?.act === 'samla') samla++;
+        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1 });
+        valjIProvet(f, p); if (p.task?.sok) n++; if (p.task?.act === 'samla') samla++;
       }
       return `${n} av ${samla}`;
     };
@@ -48,8 +48,8 @@ SCENARIER.stenring = {
     const fm = SIM.vidStation(medBank(f, 'flatarbank'));
     for (let i = 0; i < 300; i++) {
       const p = living(f).filter(q => ageOf(q, f.now) >= ALDER.vuxen)[i % 4];
-      Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
-      chooseTask(f, p);
+      Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1 });
+      valjIProvet(f, p);
       if (p.task?.act === 'korg') { korgar++; if (p.task.sok || p.task.tandmat || Math.hypot(p.task.tx - fm.x, p.task.ty - fm.y) > 1.5) korgFel++; }
       p.task = undefined;
     }
@@ -63,8 +63,8 @@ SCENARIER.stenring = {
       for (let i = 0; i < 300; i++) {
         const p = andra[i % andra.length];
         l0.task = redan ? { act: 'samla', phase: 'do', tx: l0.x, ty: l0.y, until: f.now + HOUR, carry: 0, why: 'Samlar.', dark: false, sok: true } : undefined;
-        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
-        chooseTask(f, p); if (p.task?.sok) n++; p.task = undefined;
+        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1 });
+        valjIProvet(f, p); if (p.task?.sok) n++; p.task = undefined;
       }
       return n;
     };
@@ -761,6 +761,10 @@ SCENARIER.forradsmal = {
     setItems(s, { grenar: Math.ceil(tak) + 1 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
     const g0 = samlarTur(s, q.id).med;
     const g2 = samlarTur(s, q.id, { hamtar: 'grenar' }).med;
+    // spaden slits för rötterna och bären, inte för grenarna den som har den i handen plockar (slits i ACTS, steg 2.3.12)
+    const medSpade = SIM.cloneState(s); SIM.addTool(medSpade, 'benspade', q).hos = q.id;
+    const sg = samlarTur(medSpade, q.id, { hamtar: 'grenar', tool: 'benspade' }), sr = samlarTur(medSpade, q.id, { tool: 'benspade' });
+    const rotter = Object.values(sr.med).reduce((a, n) => a + n, 0) - (sr.med.grenar ?? 0) - (sr.med.torrgras ?? 0);
     // sten och flinta plockas bara av den som letar dem (steg 12.1.55)
     const sten = (g1.sten ?? 0) + (g2.sten ?? 0) + (g1.flinta ?? 0) + (g2.flinta ?? 0);
     // virket: ingen buffert av förbrukningen (steg 13.8.4), bara det projekten väntar på
@@ -776,6 +780,7 @@ SCENARIER.forradsmal = {
       [`taket är högre än bufferten, högst så mycket lagret rymmer (${tak.toFixed(1)})`, tak > bGren && tak <= SIM.FORRAD.materialMatt * bGren],
       [`under bufferten plockas grenar (${JSON.stringify(g1)}) och hö (${JSON.stringify(h1)}) i förbifarten, det som fattas och inte det andra`, (g1.grenar ?? 0) > 0 && !g1.torrgras && (h1.torrgras ?? 0) > 0 && !h1.grenar],
       [`över taket plockas inga grenar i förbifarten (${g0.grenar ?? 0}), men av den som hämtar dem (${g2.grenar ?? 0})`, !g0.grenar && (g2.grenar ?? 0) > 0],
+      [`spaden slits inte av ${sg.med.grenar ?? 0} grenar (skicket ${sg.skick.toFixed(2)}), men av ${rotter} bär och rötter (${sr.skick.toFixed(2)})`, (sg.med.grenar ?? 0) > 0 && sg.skick > 0.99 && rotter > 0 && sr.skick < 0.99],
       [`ingen sten eller flinta i det som hittas på rutan (${sten})`, sten === 0],
       [`virket har ingen buffert av förbrukningen (${bVirke0}), bara det projekten väntar på (${bVirke}), och då fattas det (${brist.toFixed(2)})`, bVirke0 < 4 / SIM.FORRAD.forbrukDygn * SIM.FORRAD.materialDygn && bVirke === 3 && brist === 1],
     ];

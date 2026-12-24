@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
-import { delarAv, delarIRad, rivStation, stationAt, stationDef } from './stationer';
+import { delarAv, delarIRad, rivStation, stationAt, stationDef, vaxStationer } from './stationer';
 import { nyaGrannbyar } from './grannbyar';
 import { gastBar, gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
 import { gastNyckel } from './gastliv';
@@ -96,8 +96,8 @@ export const ALDSTA_SPARNING = 24; // uppgraderingen i v378
 export class ForGammalBy extends Error {
   constructor(public v: number) { super(`Byn är sparad i en för gammal version av spelet (sparversion ${v}, före v378) och går inte att öppna.`); this.name = 'ForGammalBy'; }
 }
-const SVAMP_V = 92; // uppgraderingen som gör två sorters svamp av tre (steg 16.3.466)
-const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
+const SVAMP_V = 95; // uppgraderingen som gör två sorters svamp av tre (steg 16.3.466)
+export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [25, 'v510: de nya vågskålarna (steg 8.3.4 och 8.3.5) börjar på noll', s => { s.seder.v.fortjanst ??= 0; s.seder.v.fejd ??= 0; s.seder.v.krig ??= 0; s.seder.v.natur ??= 0; s.seder.v.andlig ??= 0; }],
   [26, 'v513: färdigheten Läkekonst (steg 9.5.7) börjar på noll', s => { for (const p of s.people) p.skill.lakekonst ??= 0; }],
   [27, 'v518: handlaren är en person bland folket (steg 9.2.111, gast.ts): namnet, hemmet, klanen, platsen och färdigheten flyttar till personen', s => {
@@ -424,10 +424,25 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   }],
   [90, 'buskarna röjs (steg 16.3.202): de som stod kvar under stationerna och lägereldarna i en äldre by är borta', s => utanBuskar(s)],
   [91, 'jaktens kast avgörs på kartan (steg 16.3.401): ett försök som pågick börjar om', s => { for (const p of s.people) if (p.task) delete (p.task as { jf?: unknown }).jf; }],
+  [92, 'björnjakten har sin egen rad i TAKTER (steg 16.3.385): timmen då byn senast tog beslutet (bjornJakt.timme) tas bort', s => { delete (s.bjornJakt as { timme?: number } | undefined)?.timme; }],
+  [93, 'stenhuggarplatsen är 4 × 3 rutor (steg 16.3.467): en i en sparad by (3 × 2) växer där den står om det finns plats, och flyttas annars som det som står i vägen', s => {
+    vaxStationer(s, 'stenhuggarplats', { w: 3, h: 2 });
+  }],
+  [94, 'lagrens namn står i obestämd form (steg 16.3.473): Vedlagret 2 heter Vedlager 2, i byn och i det världens byar minns från förra besöket', s => {
+    const NYTT: Record<string, string> = { Matförrådet: 'Matförråd', Vedlagret: 'Vedlager', Materiallagret: 'Materiallager', Redskapsförrådet: 'Redskapsförråd', Utlagret: 'Utlager' };
+    for (const z of [...s.lagren ?? [], ...(s.varld?.rader ?? []).flatMap(r => r.minne?.lager ?? [])]) { const [ord, nr] = (z.namn ?? '').split(' '); if (z.slag && NYTT[ord!]) z.namn = nr ? `${NYTT[ord!]} ${nr}` : NYTT[ord!]; }
+  }],
   [SVAMP_V, 'spelet har två sorters svamp (steg 16.3.466): flugsvampen blir giftsvamp överallt i byn, lika många och med samma ägare, och kunskapen om den blir den om giftsvampen. Giftsvampen som låg gömd bland svampen i bördorna heter svampgift. Platserna i skogen tas bort före uppgraderingarna (utanLager)', s => {
     const gomd = (o: Record<string, unknown> | undefined) => { if (o && 'giftsvamp' in o) { o.svampgift = o.giftsvamp; delete o.giftsvamp; } };
     for (const o of [s.forbruk, ...Object.values(s.actForbruk ?? {}), ...Object.values(s.delar ?? {}), ...s.people.flatMap(p => [p.task?.items, p.task?.cond, p.task?.ag])]) gomd(o as Record<string, unknown> | undefined);
     bytOrd(s, new Set());
+  }],
+  [101, 'texterna skriver spelets tid (steg 16.3.533): det som redan står i loggen, notiserna, krönikan och skälen säger år i stället för dygn', s => {
+    const ar = (t: string) => t.replace(/\bdygn\b/g, 'år');
+    for (const l of s.log) l.text = ar(l.text);
+    for (const n of s.notiser?.lista ?? []) n.rader = n.rader.map(ar);
+    for (const k of s.hist?.kronika ?? []) k[1] = ar(k[1]);
+    for (const p of s.people) if (p.task?.why) p.task.why = ar(p.task.why);
   }],
 ];
 const SVAMP_ORD = (t: string) => t.replace(/flugsvamp/g, 'giftsvamp').replace(/Flugsvamp/g, 'Giftsvamp');

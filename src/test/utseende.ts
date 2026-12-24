@@ -25,14 +25,15 @@ import { FORM, FORMVAKTER, FORM_MATA, type FormLarm } from './formvakter';
 process.env.TZ = 'Europe/Stockholm'; // klockslagen i byn och i webbläsaren är svensk tid
 const MAPP = resolve(process.argv[2] ?? 'utseende'), BY = Number(process.argv[3] ?? 3);
 const SIDA = 'file://' + resolve('samhallssimulatorn.html');
-// tidsåldern (0 istid, 2 sommar) och klockslaget i timmar: dagen, skymningen (18.5–19.5), natten och mitt i natten
+// tidsåldern (0 istid, 2 sommar) och klockslaget i timmar: dagen, skymningen (18.5–19.5), natten (två steg) och mitt i
+// natten (tre steg, 22–04)
 const FALL = [
   { namn: 'dag', ai: 2, h: 12 },
   { namn: 'skymning', ai: 2, h: 19 },
-  { namn: 'natt', ai: 2, h: 22 },
+  { namn: 'natt', ai: 2, h: 21 },
   { namn: 'mitt-i-natten', ai: 2, h: 1 },
   { namn: 'istid', ai: 0, h: 12 },
-  { namn: 'istid-natt', ai: 0, h: 22 },
+  { namn: 'istid-natt', ai: 0, h: 21 },
   { namn: 'natt-rovare', ai: 2, h: 22, rovare: true }, // ett rövargäng med fackla nära byn på natten (steg 10.2.99): ljuset kring alla människor
   { namn: 'inzoomning', ai: 0, h: 12, zoom: 20 }, // kartan så långt inzoomad det går, i istiden med snön (steg 10.2.56): allt ska vara skarpa hela punkter
 ];

@@ -1,0 +1,42 @@
+{
+ "id": "korn_manga",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f9_korn_stack, steg 16.3.438)",
+ "w": 30,
+ "h": 24,
+ "rader": [
+  ".............ab.a.............",
+  "............acbabd............",
+  "...........acbcbdba...........",
+  "...........abcbdbda...........",
+  "..........abcbdbdbda..........",
+  "........ab.abdbdbdab.a........",
+  ".......acbabdbdbdacbabd.......",
+  "......acbcbdbaeeacbcbdba......",
+  "......abcbdbdadbabcbdbda......",
+  ".....abcbdbdbdaabcbdbdbda.....",
+  "...ab.abdbdbdabdabdbdbdab.a...",
+  "..acbabdbdbdacbabdbdbdacbabd..",
+  ".acbcbdbaeeacbcbdbaeeacbcbdba.",
+  ".abcbdbdadbabcbdbdadbabcbdbda.",
+  "abcbdbdbdaabcbdbdbdaabcbdbdbda",
+  ".abdbdbdabdabdbdbdabdabdbdbda.",
+  "..abdbdaddbdabdbdaddbdabdbda..",
+  "..fgeeefddddfgeeefddddfgeeef..",
+  "..abdbdaaaaaabdbdaaaaaabdbda..",
+  "..abdbda....abdbda....abdbda..",
+  ".abdbddda..abdbddda..abdbddda.",
+  ".abddbdda..abddbdda..abddbdda.",
+  "adbddddddaadbddddddaadbdddddda",
+  ".aaaaaaaa..aaaaaaaa..aaaaaaaa."
+ ],
+ "pal": {
+  "a": "#694902",
+  "b": "#b2921b",
+  "c": "#d8b25f",
+  "d": "#906f0f",
+  "e": "#5e3c24",
+  "f": "#3f2415",
+  "g": "#7d5b40"
+ }
+}

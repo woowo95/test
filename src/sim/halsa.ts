@@ -1,5 +1,5 @@
 import { rivalFlit } from './ekonomi'; // bara inne i funktioner: ekonomi.ts läser den här filen
-import { PROTESER, protesFor, protesPa, stodFel } from './protes'; // bara inne i funktioner: protes.ts läser den här filen
+import { PROTESER, protesFor, protesPa, stodFel, protesAv } from './protes'; // bara inne i funktioner: protes.ts läser den här filen
 import { gasterNu, gastLever, loggNamn } from './gast';
 import { han, honom, spelTid } from './ord';
 import { personHand } from './personlogg';
@@ -37,7 +37,7 @@ import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { STATION_LIST, stationDef, stationVid } from './stationer'; // bara inne i funktioner
 import { satOlycka } from './stationfalt';
 import { ALDER, KROPP, ageOf, alive, byId, count, forstaGang, franMitt, gjort, isParent, livet, living, log, ova, raddAkt, paKartan, upptagen } from './folk';
-import { amountOf, avbryt, fetchSpot } from './lager';
+import { avbryt, fetchSpot } from './lager';
 import { fearPlace } from './minne';
 import { SJUK, SJUKDOMAR, foljd, isSick, ligger, naringMot } from './sjukdom';
 // febern av en sjukdom: medvetandet utan klockan (sjukdomen vet när tecknen kommit, st)
@@ -352,8 +352,9 @@ export const rorlighetSkador = (p: Person) => forlust(p, 'rorlighet');
 export const rorlighet = (p: Person) => forlust(p, 'rorlighet') * yrselFaktor(p) * (1 - HALSA.ontGang * smarta(p)) * rusFaktor(p); // och ruset (steg 9.6.14) // smärtan drar också ner gången (steg 9.5.12)
 // den som har ett ben eller en fot som är för skadad kan inte gå, utan kravlar (steg 2.5.2)
 export const GADELAR: readonly Kroppsdel[] = [...BEN, ...FOTTER]; // delarna man går med
-// ett förlorat ben eller en fot: man går ändå, sämre, så länge det andra benet och den andra foten håller. Den som svimmat går inte
-export const kanGa = (p: Person) => !p.svimmat && blodSteg(p) < 3 && (!harFel(p) || !GADELAR.some(d => !p.saknas?.includes(d) && delFel(p, d) >= HALSA.krypFel)) && (p.saknas?.filter(d => GADELAR.includes(d)).length ?? 0) < 2;
+// ett förlorat ben eller en fot: man går ändå, sämre, så länge högst en gådel saknas utan protes (träbenet eller kryckan räknas som
+// delen, steg 16.3.501) och de andra håller. Den som svimmat går inte
+export const kanGa = (p: Person) => !p.svimmat && blodSteg(p) < 3 && (!harFel(p) || !GADELAR.some(d => !p.saknas?.includes(d) && delFel(p, d) >= HALSA.krypFel)) && (p.saknas?.filter(d => GADELAR.includes(d) && !p.protes?.[d]).length ?? 0) < 2;
 // vem som kan slåss (steg 15.1.180): i åldern för vakten, frisk nog och kan gå. vuxenKan räknar inte sjukdomen (den sjuka kan slåss
 // mot rövarna men vill mindre, ROVARE.sjuk i rovarVilja), kanSlass gör det
 // (funktioner, inte konstanter: rovare.ts läser vuxenKan när filerna läses, i importringen)
@@ -416,15 +417,24 @@ export function tryckPa(w: Skada, id: number) { if (arStort(w)) w.tr = id; else 
 // trycker den med id fortfarande på p:s sår: den skadade själv medan hen vårdar sig eller ligger vaken i striden (tryckKrok), en
 // annan medan hen vårdar p inom 2 rutor
 import { tryckKrok } from './tryckkrok';
-function trycker(s: State, p: Person, id: number) {
-  if (id === p.id) return p.task?.act === 'varda' && p.task.ref === p.id || tryckKrok.ligger(s, p);
+// vårdar g just nu q (sig själv, om g är q)?
+export const vardarNu = (g: Person, q: Person) => g.task?.act === 'varda' && g.task.ref === q.id;
+export function trycker(s: State, p: Person, id: number) {
+  if (id === p.id) return vardarNu(p, p) || tryckKrok.ligger(s, p);
   const g = byId(s, id);
-  return !!g && alive(g) && g.task?.act === 'varda' && g.task.ref === p.id && Math.hypot(g.x - p.x, g.y - p.y) <= 2;
+  return !!g && alive(g) && vardarNu(g, p) && Math.hypot(g.x - p.x, g.y - p.y) <= 2;
 }
+// den som hålls kvar på sin plats av sitt sår (steg 16.3.468): det blöder så att någon behöver trycka på det, och hen själv eller en
+// annan gör det. När blodet stannat går hen själv
+export const hallsAvSar = (s: State, p: Person) => (p.skador ?? []).some(w => stor(w) && w.b > 0 && (trycker(s, p, p.id) || w.tr !== undefined && trycker(s, p, w.tr)));
+// den som inte kan hämta själv och får vatten och mat buret till sig (vattenVal i torst.ts, matTillFange i fangelse.ts): den som inte
+// kan gå eller föder, när hen är hemma (annars bärs hen hem), och den som hålls kvar av sitt sår, där hen är
+export const kanInteHamta = (s: State, p: Person) => (!kanGa(p) || !!p.foder) && hemma(s, p) || hallsAvSar(s, p);
 // efter graden när såret kom (g0, steg 15.1.103): ett stort sår som läker blir inte medelstort och levrar sig inte
 export const sarStorlek = (w: Skada) => (g => g < HALSA.vardFel ? 'litet' : g < HALSA.storSar ? 'medelstort' : 'stort')(blodGrad(w));
 // timmar tills hen förblöder med den blödning hen har nu (Infinity när ingen blöder). Räknas varje slag (kortet och notisen)
-export function tidKvar(p: Person) { const b = blodning(p); return b > 0 ? Math.max(0, ((p.blod ?? 1) - HALSA.blodDod) / b) : Infinity; }
+// tryckt = false: som om ingen tryckte, för den som väger att lämna såret (torstVarre i torst.ts, steg 16.3.468)
+export function tidKvar(p: Person, tryckt = true) { const b = blodning(p, tryckt); return b > 0 ? Math.max(0, ((p.blod ?? 1) - HALSA.blodDod) / b) : Infinity; }
 // blodet som syns på personen (steg B.67): 0 = inget, 1 = en strimma när ett sår blöder, 2 = på ansiktet och kläderna hos den som
 // är blek, 3 = genomblodig när hen inte orkar slåss
 export const blodSyns = (p: Person) => blodSteg(p) >= 1 ? Math.min(3, blodSteg(p) + 1) : blodning(p) > 0 ? 1 : 0;
@@ -441,9 +451,9 @@ export function sarDod(p: Person, satt: Dodsorsak, direkt = false): Skada | unde
   const mest = (f: (w: Skada) => number) => sar.reduce((a, w) => f(w) > f(a) ? w : a);
   return satt === 'kallbrand' ? mest(x => x.inf ?? -1) : sar.some(x => sarBlod(x) > 0) ? mest(sarBlod) : mest(x => x.g);
 }
-export function blodning(p: Person) {
+export function blodning(p: Person, tryckt = true) {
   let v = 0;
-  for (const w of p.skador ?? []) v += (w.tr !== undefined ? HALSA.tryck : 1) * (arStort(w) && !w.sydd && w.av === undefined && !w.fg ? HALSA.forbandStor[w.f ?? 0]! : 1) * HALSA.blodTim * sarBlod(w); // pluggat av vapnet, mer när det dragits ut (steg 9.5.21); trycket och förbandet minskar flödet ur ett stort sår (steg 15.1.101–15.1.102)
+  for (const w of p.skador ?? []) v += (tryckt && w.tr !== undefined ? HALSA.tryck : 1) * (arStort(w) && !w.sydd && w.av === undefined && !w.fg ? HALSA.forbandStor[w.f ?? 0]! : 1) * HALSA.blodTim * sarBlod(w); // pluggat av vapnet, mer när det dragits ut (steg 9.5.21); trycket och förbandet minskar flödet ur ett stort sår (steg 15.1.101–15.1.102)
   return v;
 }
 // hälsan som visas och som valet läser: den gamla hälsan (svält, kyla, törst, sjukdom), blodet och smärtan
@@ -464,7 +474,7 @@ export function skadeLista(p: Person, now: number): SkadeRad[] {
   const fast = (d: Kroppsdel, namn: string, tecken: string, gar: string): SkadeRad => ({ d, tecken, ikon: 's_' + tecken, namn, grad: 'bestående', bloder: false, gjort: [], vard: [], gar, battre: false });
   return [...(p.saknas ?? []).map(d => fast(d, `Saknar ${DEL[d].i}`, '🦴', 'kommer inte tillbaka')), ...(p.men ?? []).map(m => fast(m.d, `${MEN_NAMN(m)} (${DEL[m.d].i})`, '🩹', 'läkte fel, blir inte bättre')), ...(p.skador ?? []).map(w => {
     const sk = SKADA[w.k], ren = (w.ren ?? 0) > now, kall = (w.inf ?? 0) >= HALSA.kallbrand;
-    const gar = w.inf === undefined ? `läker, ungefär ${Math.ceil(w.g * sk.lakTim / lak)} timmar kvar` : kall ? 'kallbrand, blir sämre' : ren ? `${INFSTADIER[infStadium(w)].toLowerCase()}, rengjort, blir bättre` : `${INFSTADIER[infStadium(w)].toLowerCase()}, blir sämre`; // infektionens stadium (steg 9.5.24)
+    const gar = w.inf === undefined ? `läker, ungefär ${spelTid(w.g * sk.lakTim / lak * HOUR)} kvar` : kall ? 'kallbrand, blir sämre' : ren ? `${INFSTADIER[infStadium(w)].toLowerCase()}, rengjort, blir bättre` : `${INFSTADIER[infStadium(w)].toLowerCase()}, blir sämre`; // infektionens stadium (steg 9.5.24)
     return {
       d: w.d, tecken: w.inf === undefined ? sk.tecken : kall ? '☠️' : '🦠', ikon: 's_' + (w.inf === undefined ? w.k : kall ? 'kall' : 'inf'), namn: w.k === 'bistick' ? `${Math.max(1, Math.round((w.n ?? 1) * w.g))} bistick i ${DEL[w.d].i}` : `${sk.namn} i ${DEL[w.d].i}`,
       grad: w.g >= HALSA.radd ? 'mycket svårt' : w.g >= HALSA.avbryt ? 'svårt' : 'lätt', bloder: w.b > 0 && oppet(w),
@@ -508,7 +518,7 @@ export const FORMAGOR = {
   horsel: { namn: 'Hörsel', tecken: '👂', varde: horsel, delar: p => delarAv(p, 'horsel'), gor: 'Samtalen, att höra fara, skaldskapet och karisman.' },
   tal: { namn: 'Tal', tecken: '💬', varde: tal, delar: p => delarAv(p, 'tal'), gor: 'Samtalen, att berätta och att övertyga, skaldskapet och karisman.' },
   medvetande: { namn: 'Medvetande', tecken: '🧠', varde: medvetande, delar: medDelar, gor: `Är det lågt går arbetet långsammare och sämre. Under ${Math.round(HALSA.svimma * 100)} % svimmar man, faller ihop där man är och måste bäras hem.` },
-  blod: { namn: 'Blod', tecken: '🩸', varde: p => p.blod ?? 1, delar: p => blodning(p) > 0 ? [{ namn: 'Blöder i timmen', v: -blodning(p) }] : [], gor: `Hälsan. Under ${Math.round(HALSA.blodDod * 100)} % förblöder man. Blodet kommer tillbaka på ${HALSA.blodTillbaka} timmar för den som inte blöder och är mätt och otörstig.` },
+  blod: { namn: 'Blod', tecken: '🩸', varde: p => p.blod ?? 1, delar: p => blodning(p) > 0 ? [{ namn: 'Blöder i timmen', v: -blodning(p) }] : [], get gor() { return `Hälsan. Under ${Math.round(HALSA.blodDod * 100)} % förblöder man. Blodet kommer tillbaka på ${spelTid(HALSA.blodTillbaka * HOUR)} för den som inte blöder och är mätt och otörstig.`; } },
   smarta: { namn: 'Smärta', tecken: '😣', ont: true, varde: smarta, delar: p => [...(p.skador ?? []).map(w => ({ namn: `${SKADA[w.k].namn}${(w.n ?? 1) > 1 ? ` (${w.n})` : ''} i ${DEL[w.d].i}`, v: -sarSmarta(w) })), ...(p.men ?? []).filter(m => m.ont > 0).map(m => ({ namn: `Läkt fel i ${DEL[m.d].i}`, v: -m.ont }))], gor: 'Hälsan och humöret. Den som har mycket ont vilar hellre än arbetar.' }, // bistickens antal och den kroniska smärtan (steg 12.1.57)
 } satisfies Record<string, FormagaDef>;
 
@@ -576,6 +586,7 @@ export function forlora(s: State, p: Person, d: Kroppsdel, hur: string) {
   if (p.saknas?.includes(d)) return;
   const delar = [d, ...PA_DELEN[d] ?? []];
   for (const q of delar) if (!p.saknas?.includes(q)) (p.saknas ??= []).push(q);
+  protesAv(s, p, delar); // protesen på en del som satt på den
   p.skador = p.skador?.filter(w => !delar.includes(w.d));
   p.men = p.men?.filter(m => !delar.includes(m.d));
   // stumpen blöder och gör ont på delen ovanför
@@ -887,8 +898,8 @@ export function vardHamtas(s: State, g: Person, t: Task) {
     if (!v.krav(s, q, w, g)) continue;
     if (!v.nagot) { for (const [m, n] of Object.entries(v.material ?? {})) av[m] = (av[m] ?? 0) + n; continue; }
     if (v.balte && (g.forbandMed ?? 0) > 0) continue;
-    for (const m of v.nagot) if (amountOf(s, m) >= (av[m] ?? 0) + 1) av[m] = (av[m] ?? 0) + 1; // mossan under remsan (steg 12.1.6)
-    if (kn(g, 'renahander') >= 0.5 && !av.tval && amountOf(s, 'tval') >= 1) av.tval = 1; // tvålen till händerna (steg 12.4.12)
+    for (const m of v.nagot) if (getable(s, g, m) >= (av[m] ?? 0) + 1) av[m] = (av[m] ?? 0) + 1; // mossan under remsan (steg 12.1.6)
+    if (kn(g, 'renahander') >= 0.5 && !av.tval && getable(s, g, 'tval') >= 1) av.tval = 1; // tvålen till händerna (steg 12.4.12)
   }
   // materialet till det som gäller hela människan: tvålen till tvätten mot smittan (steg 13.10.18)
   for (const v of Object.values(VARD)) if (v.hel && v.material && v.krav(s, q, undefined as unknown as Skada, g)) for (const [m, n] of Object.entries(v.material)) av[m] = (av[m] ?? 0) + n;
@@ -913,7 +924,7 @@ function vardSmuts(s: State, g: Person, q: Person, w: Skada) {
   if (q.ute === undefined && smutsigPlats(s, q.x, q.y)) w.pl = 1;
 }
 // att skölja händerna (steg 9.5.24, 16.3.104): den som ska vårda, kan Rena händer och har smutsiga händer går om vattnet på vägen,
-// ett kort moment (HALSA.skoljMin), när det hinns: inte när vården brådskar (bradska: den skadade förblöder inom HALSA.kortTim, som
+// ett kort moment (HALSA.skoljMin), när det hinns (hinnerGa): inte när vården brådskar (bradska: den skadade förblöder inom HALSA.kortTim, som
 // notisen säger, eller modern föder), och omvägen och momentet gånger HALSA.hamtaMarg ska rymmas i tiden den skadade har kvar
 // (tidKvar), som när förbandet hämtas på vägen (stannaHos). Den som stannar och trycker hinner inte.
 // Vattnet är det närmaste stället att dricka på (drickPlats i torst.ts, genom isen bara med ett hål). Vägen dit är en sträcka i
@@ -923,7 +934,7 @@ export function skoljForst(s: State, g: Person, tk: Task) {
   const q = byId(s, tk.ref), v = q && naVattnet(s, g) ? drickPlats(s, g) : undefined;
   if (!q || !v) return;
   const omvag = (Math.hypot(v.x - g.x, v.y - g.y) + Math.hypot(tk.tx - v.x, tk.ty - v.y) - Math.hypot(tk.tx - g.x, tk.ty - g.y)) / GANG.fart / 3600 + HALSA.skoljMin * MIN / HOUR;
-  if (bradska(q) < 1 || tidKvar(q) < omvag * HALSA.hamtaMarg) { count(s, 'skoljHinnsInte'); return; }
+  if (!hinnerGa(q, omvag)) { count(s, 'skoljHinnsInte'); return; }
   tk.site = { x: tk.tx, y: tk.ty }; tk.tx = v.x; tk.ty = v.y; tk.hamta = {}; tk.skolj = 1;
 }
 // framme vid vattnet (hamtat i hamtning.ts): händerna sköljs medan hen står där (Task.stilla), och sedan går hen till den skadade
@@ -977,6 +988,9 @@ export function vardBehov(s: State, q: Person, g: Person) {
 }
 // den med kortast tid kvar till förblödning vårdas först (steg 9.5.18): avståndet räknas så här mycket kortare
 const bradska = (q: Person) => Math.min(Math.max(0.1, Math.min(1, tidKvar(q) / HALSA.kortTim)), q.foder?.hjalp === undefined && q.foder ? forlossBradska(q) : 1); // och modern som föder (steg 12.1.82)
+// hinner den som vårdar q gå ett ärende som tar så många timmar (händerna vid vattnet, vattnet åt q)? Inte när q förblöder snart.
+// trycks = false: ingen trycker på såret medan hen är borta
+export const hinnerGa = (q: Person, tim: number, trycks = true) => bradska(q) >= 1 && tidKvar(q, trycks) >= tim * HALSA.hamtaMarg;
 export const vardas = (s: State, q: Person, g: Person) => upptagen(s, g, 'varda', (t, o) => o !== q && t.ref === q.id); // den som trycker på sitt eget sår stänger inte ute hjälpen (steg 15.1.104)
 // hinner eller vågar g inte gå om lagret efter ett förband åt q? Hotet på vägen dit gör omvägen längre (steg B.48)
 export const forbandHot = (s: State, g: Person) => { const l = g.larm?.rovare ? fetchSpot(s, 'remsa') ?? fetchSpot(s, 'mossa') : undefined; return l ? hotKrok.vag(s, g, l.x, l.y) : 0; };
@@ -1032,10 +1046,17 @@ export function vardVal(s: State, p: Person, sjalv: boolean): { spot: { x: numbe
 // slåss, bärs, släcker en eld, går undan eller gömmer sig
 export function ropaPaHjalp(s: State, q: Person) {
   q.ropT = s.now;
+  if (tillkalla(s, q, p => vardVal(s, p, false)?.ref === q.id)) count(s, 'ropet hördes');
+}
+// den närmaste vakna som hör ropet från q, kan gå fram dit och vill komma (vill) avbryter det hen gör och väljer om: den som vårdar q,
+// eller den som hämtar vatten åt hen (vardVatten i torst.ts, steg 16.3.491)
+export function tillkalla(s: State, q: Person, vill: (p: Person) => boolean): Person | undefined {
   const nara = (p: Person) => Math.hypot(p.x - q.x, p.y - q.y);
   const nar = kanGaFram(s, q); // den som är inlåst eller inte kan gå fram till den som ropar tar inte emot ropet: det går till nästa (humor.ts)
   const hor = living(s).filter(p => p !== q && p.task && vaken(p) && larmAvbryter(p.task.act, 'rop') && nara(p) < HALSA.ropR).sort((a, b) => nara(a) - nara(b));
-  for (const p of hor) if (nar(p) && vardVal(s, p, false)?.ref === q.id) { avbryt(s, p); count(s, 'ropet hördes'); return; }
+  const p = hor.find(o => nar(o) && vill(o));
+  if (p) avbryt(s, p);
+  return p;
 }
 // rätten till vård (steg 9.5.9, "Rätt till vård" i designdokumentet): hur mycket före de andra p vårdar q, efter sederna och
 // styret. Vid Sammanhållning vårdas alla lika; vid Självförsörjning vårdar släkten sina egna; vid Envälde går ledaren och hens
@@ -1095,7 +1116,7 @@ function vantPlats(s: State, p: Person, faror: { x: number; y: number }[], q: { 
 function avvakta(s: State, p: Person, q: Person, t: Task) {
   if (!ACTS[t.act].avvaktar) return false;
   const rum = roomAt(s, q.x, q.y), inne = !!rum && roomAt(s, p.x, p.y) === rum;
-  const faror = farligaFor(s, p, t.avvaktar).filter(f => !inne || roomAt(s, f.x, f.y) === rum), vid = faror.filter(f => avstTill([f], q) < STRID.vardNara);
+  const faror = farligaFor(s, p, t.avvaktar).filter(f => !inne || roomAt(s, f.x, f.y) === rum), vid = faror.filter(f => avstTill([f], q) < STRID.vardNara || !!f.mot?.includes(q.id)); // den som ännu slåss eller jagas har faran hos sig, hur långt bort den än är just nu: i striden hjälps bara den som fallit
   if (!vid.length) {
     if (t.avvaktar) { const f = freeNear(s, q.x, q.y); t.avvaktar = undefined; t.tx = f.x; t.ty = f.y; t.why = `Går fram till ${q.name}, faran är borta`; count(s, 'vardFramEfterFara'); }
     return false;
@@ -1109,6 +1130,7 @@ function avvakta(s: State, p: Person, q: Person, t: Task) {
 export function vardMedan(s: State, p: Person, t: Task) {
   const q = t.ref === p.id ? undefined : byId(s, t.ref);
   if (!q) return;
+  if (t.avvaktar && !paKartan(q) && !gastLever(q)) { t.avvaktar = undefined; t.why = `Hann inte fram till ${q.name}`; t.until = s.now; return; } // den hen väntar på att få vårda har dött eller lämnat byn
   const fore = !!t.avvaktar, { tx, ty } = t;
   avvakta(s, p, q, t);
   if (!!t.avvaktar !== fore || t.tx !== tx || t.ty !== ty) { t.phase = 'go'; t.until = s.now + GA_TID; }

@@ -1,12 +1,12 @@
-import { stOrd } from '../sim/ord';
+import { stOrd, stor } from '../sim/ord';
 import * as PIXI from 'pixi.js';
-import { bordighet, fuktAv, husVisas, rutorAv } from '../sim';
-import { viktAv, mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt , nyttSlag, pratarMed, lagerSkylt } from '../sim';
-import { gorText } from './jakt';
+import { bordighet, fuktAv, husVisas, rutorAv, lagerIMening } from '../sim';
+import { viktAv, mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt, nyttSlag, lagerSkylt } from '../sim';
 import { iconImg, tecknet } from '../ikoner';
-import { $, esc, fmtN, prickar } from './hjalp';
-import { outPilesAt, piles, s, ui, uppgiftVid } from './lage';
-import { PRATORD, posOf, pratSort } from './manniskor';
+import { $, esc, fmtN } from './hjalp';
+import { outPilesAt, piles, s, ui } from './lage';
+import { posOf } from './manniskor';
+import { folkPa } from './prat';
 import { iBruk } from './ibruk';
 import { djurSynliga } from './vaxter';
 import { gaster } from './gaster';
@@ -249,7 +249,7 @@ function showHover(gx: number, gy: number) {
   const zi = zoneAt(s, x, y);
   if (zi >= 0) {
     const pl = piles().find(q => q.x === x && q.y === y);
-    rows.push(`<b>${esc(zonesOf(s)[zi].namn ?? 'Lagret')}</b> · ${pl ? stackTxt(pl) : 'tom ruta'}`);
+    rows.push(`<b>${esc(stor(lagerIMening(zonesOf(s)[zi])))}</b> · ${pl ? stackTxt(pl) : 'tom ruta'}`);
     const sk = lagerSkylt(s, zonesOf(s)[zi]); if (sk && sk.x === x && sk.y === y) rows.push(`${sk.ikon} ${esc(sk.text)}`); // skylten (steg 16.1.170)
   }
   const ute = outPilesAt(x, y);
@@ -289,10 +289,8 @@ function showHover(gx: number, gy: number) {
     const hus = husById(s, rum.hus), n = sovplatser(s, rum), fns = rumVisas(s, rum).map(f => tecknet(f.ikon, f.ikon, 12)).join(''); // rummets taggar (RUMSTYPER i rum.ts)
     rows.push(`Under tak${hus ? ` (${esc(husVisas(s, hus))})` : ''}${fns ? ' ' + fns : ''} · ${n ? `${stOrd(n, 'sovplats', 'sovplatser')} · ` : ''}håller värmen ${Math.round(insulation(s, rum) * 100)} %`);
   }
-  const here = living(s).filter(p => { const o = posOf(p); return Math.floor(o.x) === x && Math.floor(o.y) === y; });
-  // den som pratar (steg 11.1.61): vad slags samtal det är, så att pratbubblans färg får ett ord
-  const prat = (p: Person) => { const q = pratarMed(s, p); return q ? `, ${PRATORD[pratSort(p, q)]} ${esc(q.name)}` : ''; };
-  if (here.length) rows.push(here.map(p => `${esc(p.name)}${prickar(p, true)} (${(t => t ? gorText(p, t).toLowerCase() : 'vilar')(uppgiftVid(p))}${prat(p)})`).join(', '));
+  const folk = folkPa(x, y, posOf); // byborna och gästerna: vad de gör och vem de pratar med (ui/prat.ts, steg 16.3.396)
+  if (folk) rows.push(folk);
   box.innerHTML = rows.map(r => `<p>${r}</p>`).join('');
   box.hidden = false;
 }

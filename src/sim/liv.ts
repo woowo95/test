@@ -31,6 +31,7 @@ import { radKrok, type FlyttDelar, type VarldRad } from './radtal';
 import { BYREL, byHandelse, gavaRel, klanHandelse } from './byrel';
 import { kantMot, utbrytning } from './grannbyar';
 import { handlarenDog, prisIPrat } from './handel';
+import type { TalkEvent } from './samtal';
 import { gaMot } from './rovare';
 import { kanterna } from './varg';
 import { eldPlats, getMap } from './karta';
@@ -378,8 +379,10 @@ function kanten(s: State, x: number, y: number) {
   return kanterna(x, y).find(k => m.tiles[Math.floor(k.y) * W + Math.floor(k.x)] !== T.Vatten) ?? kanterna(x, y)[0];
 }
 export const ledarenNu = (s: State) => { const lid = s.styre?.ledare, l = lid === undefined ? undefined : byId(s, lid); return l && alive(l) ? l : undefined; };
+// samtalet under mötet: gastMote i gastvardag.ts, som steg.ts sätter (den kan inte importeras hit: cirkeln)
+export const moteKrok: { samtala?: (s: State, p: Person, mott: Person | undefined, dtSec: number, events?: TalkEvent[], nu?: boolean) => void } = {};
 // främlingarna går, pratar och går igen (steg.ts, varje slag)
-export function framlingSteg(s: State, dtSec: number) {
+export function framlingSteg(s: State, dtSec: number, events?: TalkEvent[]) {
   const t0 = s.now - dtSec * SEC;
   for (const p of s.people.filter(q => q.gast && (GASTSORTER[q.gast.sort] as GastSortDef).efter && q.died === undefined && q.left === undefined)) { // främlingar och sändebud (GASTSORTER.efter)
     const g = p.gast!;
@@ -390,9 +393,11 @@ export function framlingSteg(s: State, dtSec: number) {
         g.fas = 'pratar'; g.till = s.now + KLAN.framlingPrat * MIN; g.path = undefined; g.pk = undefined;
         log(s, `${p.name} från ${klanById(s, g.klan)?.namn ?? 'en grannklan'} pratar med ${l ? l.name : 'byn'}.`, 'move', [p.id, ...(l ? [l.id] : [])]);
         if (l) { g.prat = l.id; const pratTanke = (GASTSORTER[g.sort] as GastSortDef).prat; if (pratTanke) tanke(l, pratTanke, s.now); prisIPrat(s, l, p); horOmGast(s, l, p, 1); } // främlingen berättar vad något kostar (steg 10.5.15) och var hen kommer ifrån (steg 11.4.2)
+        moteKrok.samtala?.(s, p, l, dtSec, events, true); // och de samtalar, som två bybor (steg 16.3.451)
       }
     } else if (g.fas === 'pratar') {
       if (s.now >= (g.till ?? 0)) { if ((GASTSORTER[g.sort] as GastSortDef).efter === 'besked') beskedVerkar(s, p); else framlingBeslut(s, p); }
+      else { const m = byId(s, g.prat); moteKrok.samtala?.(s, p, m && alive(m) ? m : ledarenNu(s), dtSec, events); }
     } else if (g.fas === 'gar') {
       const ut = kantMot(s, g.klan) ?? kanten(s, p.x, p.y), kvar = gaMot(s, p, ut.x, ut.y, dtSec, t0); // hem mot grannbyn (steg 11.2.22)
       if (kvar >= 0 && kvar < 0.5 || kvar < 0) gastGar(s, p.id, true);

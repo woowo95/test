@@ -5,7 +5,7 @@
 // går till företaget, köper vid disken som en bybo (kassa.ts), äter vid bordet, köper mer så länge något lockar och går hem. Det
 // hen köpt kommer till hembyns rad och silvret ur den. Hur hen blev bemött (omdömet) ändrar relationen, mest för den med ämbete
 import type { Person, State } from './typer';
-import { DAY, HOUR, HOUR_S, MIN, SEC, W } from './typer';
+import { DAY, HOUR, HOUR_S, MIN, SEC, W, fragMinne } from './typer';
 import { balans } from './balans';
 import { clamp, hash3 } from './slump';
 import { ALDER, count, log, makeName } from './folk';
@@ -22,6 +22,7 @@ import { foretagOf, gastFlode, oppna, VERKSAMHETER, type Foretag } from './foret
 import { FRYKTE, ryktetI, omdomeAv } from './foretagsrykte';
 import { FORVANTAN } from './forvantan';
 import { gastSallskap } from './gastvardag';
+import type { TalkEvent } from './samtal';
 import { radOverskott, radPaslag, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
@@ -75,7 +76,7 @@ export function lockar(f: Foretag, k: Klan): number {
 const gastSilver = (r: VarldRad | undefined, rang: Rang) => { const hem = Math.floor((r?.tal.silver ?? 0) / Math.max(1, r?.tal.folk ?? 1) * rang.silver); return Math.min(r ? Math.floor(r.tal.silver) : rang.minst, Math.max(rang.minst, hem)); };
 // det en vanlig gäst från grannbyn k kan betala med (steg 15.1.13): silvret och värdet av varorna hen packar ur hembyns överskott,
 // som när hen kommer (nyForetagsgast). Räknas en gång i timmen per by
-const pungMinne = new WeakMap<Klan, { t: number; v: number }>();
+const pungMinne = fragMinne<{ t: number; v: number }, Klan>();
 export function gastPung(s: State, k: Klan): number {
   const tim = Math.floor(s.now / HOUR), m = pungMinne.get(k);
   if (m && m.t === tim) return m.v;
@@ -178,7 +179,7 @@ const gaHem = (p: Person, s?: State, f?: Foretag) => {
   if (s && f && g.fas === 'pratar' && g.riddjur) { for (const o of omdome) o(s, p, f); count(s, 'riddjurUtanFoder'); }
   g.fas = 'gar'; g.gor = undefined; g.path = undefined; g.pk = undefined; p.task = undefined;
 };
-export function foretagsgastSteg(s: State, dtSec: number) {
+export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) {
   const t0 = s.now - dtSec * SEC;
   for (const p of s.people.filter(q => q.gast?.sort === 'kund' && gastLever(q))) {
     const g = p.gast!, f = foretagOf(s).find(q => q.id === g.mal), disk = f && oppna(s, f).length ? diskarAv(s, f)[0] : undefined;
@@ -189,7 +190,7 @@ export function foretagsgastSteg(s: State, dtSec: number) {
       else if (kvar < FGAST.nara) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; }
     } else if (g.fas === 'pratar') {
       if (g.sover) continue;
-      gastSallskap(s, p, dtSec); // i kön och vid bordet pratar man (steg 16.3.241)
+      gastSallskap(s, p, dtSec, events); // i kön och vid bordet pratar man (steg 16.3.241)
       if (g.gor === 'ko') {
         const r = f!.ko?.find(q => q.p === p.id);
         if (!r) g.gor = undefined; // kön tömdes utan att hen fick något

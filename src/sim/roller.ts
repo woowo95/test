@@ -13,6 +13,7 @@ export const ROLLACT: Record<LarmRoll, Act> = { kampe: 'forsvar', hjalpare: 'lar
 export interface LarmHot {
   namn: string; ord: string; // ord: hotet först i skälet ("Vargar är nära")
   plus: (s: State, p: Person) => number; kampe: () => number; hjalp: () => number;
+  vet?: (s: State, p: Person) => number; // hur många p vet att hotet är: ser hen att de är fler eller färre än hen trodde väljs rollen om (steg 16.3.481)
   nara: (s: State, p: Person, l: Larm) => boolean; // hotet i larmet finns kvar (steg B.59)
   // ett hot som ropas innan det är så nära att det ger roller (steg 16.3.191): när det senast var nära, som minuterna efter hotet räknas
   // från i stället för från ropet, och så många timmar den som hört ropet minns det, så att hen tar sin roll om hotet kommer nära senare
@@ -39,19 +40,21 @@ export function tryggast<T extends { x: number; y: number }>(s: State, p: Person
 // de farliga på kartan (steg 16.3.485, Undsättningen): en rad per sorts fara, som systemets egen fil fyller i. Raden svarar med var de är
 // som p vet om nu: hen ser dem, eller har hört larmet eller fått det berättat, eller minns att hen nyss sett dem (minns). En ny fara är
 // en ny rad
-export interface Farlig { x: number; y: number; namn: string /* i bestämd form, till skälet: "björnen" */ }
+export interface Farlig { x: number; y: number; namn: string /* i bestämd form, till skälet: "björnen" */; mot?: number[] /* de den slåss med eller jagar nu (id) */ }
 export const FARLIGA: Record<string, (s: State, p: Person, minns: boolean) => Farlig[]> = {};
 export const farligaFor = (s: State, p: Person, minns: string[] = []) => Object.keys(FARLIGA).flatMap(k => FARLIGA[k](s, p, minns.includes(k)).map(f => ({ ...f, k })));
 // något har hänt (någon skadades, föll eller dog): rollerna väljs om nästa gång de frågas
 export const nyttILarmet = (s: State) => { s.larmV = (s.larmV ?? 0) + 1; };
 export function rollVid(s: State, p: Person, hot: string): LarmRoll {
-  const r = LARMHOT[hot], v = s.larmV ?? 0, l = p.larmRoll;
-  if (l && l.hot === hot && l.v === v && s.now - l.t < LARMROLL.giltig * HOUR) return l.roll;
-  const x = viljaKrok.vilja(s, p) - viljaKrok.flytt(s, p) + r.plus(s, p);
+  const r = LARMHOT[hot], v = s.larmV ?? 0, l = p.larmRoll, n = r.vet?.(s, p);
+  if (l && l.hot === hot && l.v === v && l.n === n && s.now - l.t < LARMROLL.giltig * HOUR) return l.roll;
+  const egen = viljaKrok.vilja(s, p) - viljaKrok.flytt(s, p), x = egen + r.plus(s, p);
   let roll: LarmRoll = x >= r.kampe() ? 'kampe' : x >= r.hjalp() ? 'hjalpare' : 'gomd', vard: number | undefined;
   // den som annars gömmer sig kan ta mod till sig när en vän ligger utan hjälp (steg 16.3.371). Tillägget räknas bara mot hjälparens gräns
-  if (roll === 'gomd') { const m = vardModKrok.mod(s, p); if (x + m.plus >= r.hjalp()) { roll = 'hjalpare'; vard = m.vem; } }
-  p.larmRoll = { hot, roll, v, t: s.now, ...(vard !== undefined ? { vard } : {}) };
+  // och hen går dit för att bära undan, inte för att slåss: att sidorna är ojämna (radens plus under noll) räknas inte emot det, annars
+  // skrämmer vännens fall mer än det drar, eftersom hen då också fattas i raden
+  if (roll === 'gomd') { const m = vardModKrok.mod(s, p); if (m.plus > 0 && Math.max(x, egen) + m.plus >= r.hjalp()) { roll = 'hjalpare'; vard = m.vem; } }
+  p.larmRoll = { hot, roll, v, t: s.now, ...(n !== undefined ? { n } : {}), ...(vard !== undefined ? { vard } : {}) };
   return roll;
 }
 // Hur länge ett larm varar (steg B.59): så länge hotet finns (hotets rad i LARMHOT), och några minuter till. En enda regel för alla hot, så att
@@ -68,7 +71,8 @@ export function larmBleknar(s: State, folk: Person[], hot: string) { for (const 
 // vänner blir hjälpare, som vid ett larm. hot = larmet rollen gäller (hotets rad i LARMHOT, eller larmet striden själv ropade).
 // Svarar med handlingen för rollen
 export function taRoll(s: State, p: Person, hot: string, roll: LarmRoll): Act {
-  p.larmRoll = { hot, roll, v: s.larmV ?? 0, t: s.now };
+  const n = LARMHOT[hot]?.vet?.(s, p);
+  p.larmRoll = { hot, roll, v: s.larmV ?? 0, t: s.now, ...(n !== undefined ? { n } : {}) };
   return ROLLACT[roll];
 }
 // rollen p har i ett larm som pågår nu (för kortet), annars undefined

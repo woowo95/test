@@ -1,10 +1,9 @@
-import { arFlertal } from './foretagsvaror';
 import { husNytt } from './byggnad';
 import { kvHaller, rullaKvalitet } from './kvalitet';
 import { omtankeOm } from './omtanke';
-import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
+import { bojd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
 import { upplev } from './uppvaxt';
-import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log } from './folk';
+import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log, minnasFor } from './folk';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
 import { bitAt, klarDirekt, vagBort, Bit, DORRAR, KLINA, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
@@ -12,7 +11,7 @@ import { groundOf, nyttVatten } from './mark';
 import { kunnighet, rivalFlit } from './ekonomi';
 import { eldReserv } from './forradsmal';
 import { ARSTID, iIstiden } from './tid';
-import { knows } from './teknik';
+import { knows, tekStorlek } from './teknik';
 import { amountOf, changed, enPerRuta, ingetIElden, ownMove, ownsAmount, ownsId, put, use, zonesOf } from './lager';
 import { freeTools, nTools, tingOf } from './agande';
 import { getable, Recept, takeMaterial } from './behov';
@@ -22,7 +21,7 @@ import { fellingTiles, kronaOver } from './skog';
 import { stubbeOn } from './stubbar';
 import { arBuske } from './buskar';
 import { FOREST } from './vag';
-import { husIText, HUS, bedTile, familjOf, flyttRumFn, fnOf, husKlar, husSovPersoner } from './byggnader';
+import { HUS, bedTile, familjOf, flyttRumFn, fnOf, husKlar, husSovPersoner } from './byggnader';
 import { GRANNAR4, HOUR_S, Person, State, Task, W, inMap } from './typer';
 import { iVattnetNu } from './sjo';
 import { FLOD } from './flod';
@@ -31,7 +30,7 @@ import { varnaVikt } from './seder';
 import { vidElden } from './eldflytt';
 import { notis } from './notiser';
 import { tjarFaktor } from './tjarlatt';
-import { stationAt } from './stationer';
+import { framfor, skaBort, stationAt, stationerOf } from './stationer';
 import { ambete } from './styre';
 import { vittnen } from './rykten';
 
@@ -139,6 +138,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
       if (b && h && !h.klar && !hugger.has(k.id)) return { bit: b, repair: false, need: 0, missing: false, hugg: k.id };
     }
   }
+  const fram = new Set(stationerOf(s).filter(skaBort).flatMap(framfor).map(q => q.y * W + q.x)); // där man står för att tömma en station som ska bort (steg 16.3.450)
   let best: Job | undefined, bs = Infinity;
   const omMinne = new Map<number | undefined, number>();
   for (const b of bitsOf(s)) {
@@ -147,7 +147,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (lagerIVagen(s, b)) continue; // sakerna i den gamla lagerplatsen bärs ut först (steg 8.1.15)
     if (s.flod && iVattnetNu(s, b.y * W + b.x)) continue; // där vattnet står byggs och lagas inget förrän det sjunkit undan (flod.ts)
     if (taken.has(b.id) || b.k === 'oppning' || !bitFri(s, b)) continue;
-    { const st = stationAt(s, b.x, b.y); if (st && (st.flytt || st.isar)) continue; } // en station som ska bäras undan står kvar på rutan (steg 16.1.159)
+    { const st = stationAt(s, b.x, b.y); if (st && skaBort(st) || b.b < 1 && fram.has(b.y * W + b.x)) continue; } // en station som ska bäras undan står kvar på rutan (steg 16.1.159), och rutan framför den är fri tills den är borta
     const M = MATERIAL[b.m], repair = b.b >= 1, kli = klinas(b), item = bitItem(b);
     if (repair && b.c >= BYGG.laga && !kli) continue;
     if (M.tek && !knows(p, M.tek)) continue;
@@ -312,7 +312,7 @@ export function husKlart(s: State, h: Hus, p: Person, utanByggare = false) {
     const hf = husFalt(h.namn);
     if (fnOf(h).sover) log(s, `${stor(hf.hus)} är ${hf.klart}. Nu kan ${tal(sova)} sova under tak.`, 'world', [p.id]); // golvrutorna räknas om till personer (steg 12.1.119)
     notis(s, 'hus', berattelse(s, 'n_hus', h.id, { namn: p.name, ...hf, utan: utanByggare, sova: fnOf(h).sover ? tal(sova) : undefined }), [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) }); // notisens mall (steg 15.2.13)
-    if (h.tro !== undefined && h.fn !== 'naringshus') kronikaBer(s, 'k_tro', h.id, { huset: true, hus: husFalt(h.namn).hus }); // trons hus (steg 12.1.135)
+    if (h.tro !== undefined && h.fn !== 'naringshus') kronikaBer(s, 'k_tro', h.id, { huset: true, ...hf }); // trons hus (steg 12.1.135)
     else { const hf = husFalt(h.namn), med = (h.byggare ?? []).filter(id => id !== p.id).map(id => byId(s, id)?.name).filter((x): x is string => !!x); kronikaBer(s, 'k_husKlar', h.id, { ...personFalt(p), ...hf, sova: fnOf(h).sover ? tal(sova) : undefined, byggare: med.length ? och(med) : undefined, forsta: (s.hus ?? []).filter(q => q.klar !== undefined && q.fn !== 'naringshus').length === 1, hus2: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hans(p)} `), hus3: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hf.sin} `) }); } husKlar(s, h); // hus3: när ägaren är subjektet ("gjorde klart sitt hus")
     if ((h.byggare?.length ?? 0) > 1) for (const q of living(s)) if (h.byggare!.includes(q.id)) upplev(s, q, 'byggdeHus', husFalt(h.namn).hus); // de byggde tillsammans (steg 4.5.4.9)
     h.byggare = undefined;
@@ -347,7 +347,7 @@ function flyttKlar(s: State, h: Hus) {
   touch(s);
   const ved = rivHus(s, g);
   count(s, 'husFlyttat');
-  log(s, `${stor(iMening(h.namn))} står klart närmare byns mitt, och ${husIText(g)} som skadades revs.${ved ? ` ${ved} trä kom tillbaka.` : ''}`, 'world');
+  log(s, `${stor(iMening(h.namn))} står ${bojd('klar', h.namn)} närmare byns mitt, och ${husIMening(g.namn)} som skadades revs.${ved ? ` ${ved} trä kom tillbaka.` : ''}`, 'world');
 }
 // material som inte längre finns i huset (en vägg som rasat eller rivits) räknas inte till det
 function glomKom(h: Hus, k: string, n: number) {
@@ -391,7 +391,7 @@ function slutUt(s: State, h: Hus, p: Person) {
   if (fnOf(h).lager) for (const z of zonesOf(s)) if (z.hus === h.id) { const r = h.rek[0]; z.x = r.x + 1; z.y = r.y + 1; z.w = r.w - 2; z.h = r.h - 2; changed(s); } // förrådshusets lagerplats är dess enda rektangel
   if (fnOf(h).lager) enPerRuta(s); // det som låg på marken där huset växte blir en sak per ruta i lagret
   count(s, 'utbyggt'); touch(s); husNytt(s, h, 'ut', 'Nyss utbyggt.');
-  log(s, `${stor(iMening(h.namn))} är utbyggt.`, 'world', [p.id]);
+  log(s, `${stor(iMening(h.namn))} är ${bojd('utbyggd', h.namn)}.`, 'world', [p.id]);
 }
 // en vägg som just blivit klar: den som står där kliver åt sidan, och det som ligger där (stackar och redskap) flyttas
 function clearTile(s: State, b: Bit) {
@@ -481,17 +481,9 @@ export function finishDorr(s: State, p: Person, tk: Task) {
   if (!b || !Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n)) return;
   for (const [m, n] of Object.entries(d.av)) takeMaterial(s, p, m, n);
   b.dorr = k; touch(s);
-  if (forstaGang(s, 'dorr_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); p.fame.push(`Hängde byns första ${d.namn.toLowerCase()}`); }
+  if (forstaGang(s, 'dorr_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); minnasFor(p, `Hängde byns första ${d.namn.toLowerCase()}`, tekStorlek(d.tek)); }
 }
 // husets namn mitt i en mening ('långhuset', 'Stevids hus') och färdig eller färdigt efter genus (steg 4.5.1.4)
 // huset i krönikan: "Förrådshus 2" blir "det andra förrådshuset" (inga siffror i texten, steg 6.7.4), "Hydda 3" "den tredje hyddan"
-const husBojning = (g: 'en' | 'ett' | 'fler') => g === 'fler' ? { klart: 'färdiga', det: 'dem', sin: 'sina' } : g === 'ett' ? { klart: 'färdigt', det: 'det', sin: 'sitt' } : { klart: 'färdig', det: 'den', sin: 'sin' };
-export function husFalt(namn: string) {
-  const m = namn.match(/^(\S+) (\d+)$/);
-  if (m) {
-    const ett = bestamd(m[1])[1] === 'det';
-    return { hus: iMening(namn), ...husBojning(ett ? 'ett' : 'en') };
-  }
-  // företagets hus heter efter ägaren (steg 14.1.5); är namnets sista ord en plural ("Rages vattensäckar") böjs orden därefter (steg 16.1.25)
-  return { hus: / hus$/.test(namn) ? namn : husIMening(namn), ...husBojning(arFlertal(namn.split(' ').pop()!) ? 'fler' : /(et|hus)$/.test(namn) ? 'ett' : 'en') };
-}
+// orden böjs efter namnet (bojd i ord.ts): ett företags hus heter efter ägaren (steg 14.1.5) och kan vara flera ("Rages vattensäckar", steg 16.1.25)
+export const husFalt = (namn: string) => ({ hus: / hus$/.test(namn) ? namn : husIMening(namn), klart: bojd('färdig', namn), det: bojd('den', namn), sin: bojd('sin', namn) });

@@ -1,8 +1,8 @@
-import { egAndel, portrattAv, pr, rad, tamMattnadRad, vildPortratt } from '../djurskala';
+import { egAndel, portrattAv, pr, rad, tamBild, tamMattnadRad, vildPortratt } from '../djurskala';
 import { DAY, HONS, HOUR, INDIVID, byId, tamArt, fahusOf, hageById, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
 import { iconImg } from '../../ikoner';
 import { esc, pLink } from '../hjalp';
-import { arTamt, djurSynliga, tamBild } from '../vaxter';
+import { arTamt, djurSynliga } from '../vaxter';
 import { s, ui } from '../lage';
 import type { Flik } from '../panel';
 

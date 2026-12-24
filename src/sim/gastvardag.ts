@@ -20,14 +20,14 @@ import { freeNear } from './byggnad';
 import { platsIByn } from './omrade';
 import { vilPlats } from './mobler';
 import { eldPlats } from './karta';
-import { converse, horHar, kanPrata, SAMTAL } from './samtal';
+import { converse, horHar, kanPrata, SAMTAL, type TalkEvent } from './samtal';
 import { FRITID } from './val';
 import { SPORT_AV } from './sport';
 import { framOppen } from './framtradande';
 import { festNu } from './kultlatt';
 import { byId } from './folk';
 import { ACTS } from './handlingar';
-import { KROPP, ageOf, count, log } from './folk';
+import { ALDER, KROPP, ageOf, count, living, log } from './folk';
 import { kartStridAv } from './kartstrid';
 import { ata, naringSjunker } from './naring';
 import { TORST, gastSackKrok, torstSteg } from './torst';
@@ -108,6 +108,10 @@ function gastAkt(s: State, p: Person): Act {
   if (g.sort === 'framling' || g.sort === 'besok' || g.sort === 'kund') return g.fas === 'pratar' ? 'gastVantar' : g.fas === 'gar' ? 'gaHem' : 'gastKommer';
   return 'gastKommer';
 }
+// detsamma för dem som gastVardag styr; fången har sin egen uppgift (fangeSteg i rovare.ts, steg 11.12.6), och den som slåss för
+// byn styrs av striden. Bilden frågar den här
+// (gastUppgift i ui/stalle.ts, steg 16.3.394), för p.task sätts bara i gästernas takt
+export const gastHandling = (s: State, p: Person): Act | undefined => p.gast!.sort === 'fange' || p.gast!.akt && kartStridAv(s, p) ? undefined : gastAkt(s, p);
 function satt(s: State, p: Person, act: Act) {
   if (!kanGora(p, act)) return;
   if (p.task?.act === act) { p.task.tx = p.x; p.task.ty = p.y; return; }
@@ -164,7 +168,7 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     const sjukDod = sjukSteg(s, p, dtSec, !!g.sover, false);
     if (!p.sjuk && chance(s, forkylning(ageIndex(s)), dtSec, 'halsa', p)) insjukna(s, p, 'forkylning');
     if (sjukDod || p.health <= 0) { gastDor(s, p, sjukDod ? 'av sjukdom' : p.hunger <= 0 ? 'av svält' : p.torst <= 0 && p.warm >= KROPP.frysdod ? 'av törst' : 'av kyla'); continue; }
-    if (g.sort !== 'fange' && !(g.akt && kartStridAv(s, p))) satt(s, p, gastAkt(s, p)); // fången styrs av fangeSteg i rovare.ts (steg 11.12.6), och den som slåss för byn av striden
+    const akt = gastHandling(s, p); if (akt) satt(s, p, akt);
   }
 }
 
@@ -228,21 +232,29 @@ function ledigaNara(s: State, p: Person, ref: { x: number; y: number }, r: numbe
     && (q.gast ? q.gast.sort === 'torg' && (q.gast.fas === 'pratar' || q.gast.fas === 'vantar') && !q.gast.sover : !!q.task && friAkter!.has(q.task.act) && q.task.act !== 'sova'));
 }
 // gästen p samtalar med q, som står hos hen, ungefär en gång på GASTVARD.pratSek sekunder: samma samtal som byborna har
-function gastSamtalar(s: State, p: Person, q: () => Person | undefined, dtSec: number) {
+function gastSamtalar(s: State, p: Person, q: () => Person | undefined, dtSec: number, events?: TalkEvent[]) {
   if (rnd(s, 'samtal', p) >= dtSec / GASTVARD.pratSek) return;
   const med = q();
-  if (med) { converse(s, p, [med]); count(s, 'gastSamtal'); }
+  if (med) { converse(s, p, [med], events); count(s, 'gastSamtal'); }
 }
 // gästen som gör något där man pratar (social i ACTS: väntar vid disken, sitter vid bordet) samtalar med någon ledig som hör hen,
 // som byborna gör där (samtalen i steg.ts, steg 16.3.241)
-export function gastSallskap(s: State, p: Person, dtSec: number) {
+export function gastSallskap(s: State, p: Person, dtSec: number, events?: TalkEvent[]) {
   if (!kanPrata(s, p)) return;
-  gastSamtalar(s, p, () => { const v = ledigaNara(s, p, p, SAMTAL.radie).filter(q => horHar(s, p, q)); return v[Math.floor(rnd(s, 'samtal', p) * v.length)]; }, dtSec);
+  gastSamtalar(s, p, () => { const v = ledigaNara(s, p, p, SAMTAL.radie).filter(q => horHar(s, p, q)); return v[Math.floor(rnd(s, 'samtal', p) * v.length)]; }, dtSec, events);
+}
+// mötet (steg 16.3.451): gästen som kommit för att tala med byn (efter i GASTSORTER, framlingSteg i liv.ts) samtalar med mott, den som tar
+// emot hen, så länge mott kan prata och hör hen, som i alla samtal. Saknas mott talar gästen med den vuxna som står närmast av dem
+// som kan prata och hör hen. Gästen själv gör inget annat än att tala. nu: samtalet när hen kommer fram, annars i takten ovan
+export function gastMote(s: State, p: Person, mott: Person | undefined, dtSec: number, events?: TalkEvent[], nu = false) {
+  const hor = (q: Person) => kanPrata(s, q) && horHar(s, p, q), bort = (q: Person) => Math.hypot(q.x - p.x, q.y - p.y);
+  gastSamtalar(s, p, () => mott ? hor(mott) ? mott : undefined
+    : living(s).filter(q => ageOf(q, s.now) >= ALDER.vuxen && hor(q)).reduce<Person | undefined>((a, q) => a && bort(a) <= bort(q) ? a : q, undefined), nu ? GASTVARD.pratSek : dtSec, events);
 }
 // det gästen har kvar att byta (0–1): varorna, silvret bland dem (steg 16.3.121), mot det hen kan bära
 const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) / 10);
 // ett slag för en marknadsgäst som är framme (marknadsgastSteg): välj när valet är slut eller något nytt syns, gå dit och samtala
-export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, dtSec: number, t0: number) {
+export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, dtSec: number, t0: number, events?: TalkEvent[]) {
   const g = p.gast!;
   if (g.sover) return;
   const med = g.fri?.med !== undefined ? s.people.find(q => q.id === g.fri!.med) : undefined;
@@ -265,7 +277,7 @@ export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, 
   const f = g.fri, q = f.med !== undefined ? s.people.find(x => x.id === f.med) : undefined;
   if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära
     if (Math.hypot(q.x - p.x, q.y - p.y) > GASTVARD.friNara) { if (gaMot(s, p, q.x + 0.8, q.y, dtSec, t0) < 0) f.till = s.now; return; }
-    gastSamtalar(s, p, () => q, dtSec);
+    gastSamtalar(s, p, () => q, dtSec, events);
     return;
   }
   if (Math.hypot(f.x - p.x, f.y - p.y) > 0.3 && gaMot(s, p, f.x, f.y, dtSec, t0) < 0) f.till = s.now; // ingen väg dit: hen väljer om

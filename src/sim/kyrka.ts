@@ -258,16 +258,16 @@ export const BUD = {
   valsigna: { namn: 'Bröllopet välsignas', sort: 'krav', storlek: 1, text: 'Paret vigs vid den heliga platsen', nu: (s, tr) => (tr.brollop ?? -Infinity) + KYRKA.tillfalle * DAY > s.now,
     om: (s, tr) => `När två i tron gifter sig. Byns fest hålls ${helig(s, tr) ? 'vid den heliga platsen' : 'vid elden'}, prästen leder, och de troende får tro. Maten är byns, som vid alla bröllop.` },
   dop: { namn: 'Dopet', sort: 'krav', storlek: 1, ritual: 'dop', text: 'Barnet välsignas när det fötts', nu: (s, tr) => (tr.fodd ?? -Infinity) + KYRKA.tillfalle * DAY > s.now,
-    om: (s, tr) => `När ett barn föds och moderns tro, annars faderns, har budet. Byn samlas i en timme ${helig(s, tr) ? 'vid den heliga platsen' : 'vid elden'}. Inget går åt.` },
+    om: (s, tr) => `När ett barn föds och moderns tro, annars faderns, har budet. Byn samlas i ${spelTid(RITUALER.dop.tim * HOUR)} ${helig(s, tr) ? 'vid den heliga platsen' : 'vid elden'}. Inget går åt.` },
   vuxen: { namn: 'Vuxenblivandet', sort: 'krav', storlek: 1, ritual: 'vuxen', text: 'Den unga välsignas när hen blir vuxen', nu: (s, tr) => (tr.vuxen ?? -Infinity) + KYRKA.tillfalle * DAY > s.now,
-    om: (s, tr) => `När någon fyller ${ALDER.vuxen} år och hens tro, annars moderns, annars faderns, har budet. Byn samlas i en timme ${helig(s, tr) ? 'vid den heliga platsen' : 'vid elden'}. Inget går åt.` },
+    om: (s, tr) => `När någon fyller ${ALDER.vuxen} år och hens tro, annars moderns, annars faderns, har budet. Byn samlas i ${spelTid(RITUALER.vuxen.tim * HOUR)} ${helig(s, tr) ? 'vid den heliga platsen' : 'vid elden'}. Inget går åt.` },
   myrOffer: { namn: 'Offer i myren', sort: 'offer', storlek: 2, skala: 'natur', sida: 0, ritual: 'myrOffer', text: 'Det mest värda kyrkan äger sänks i myren', finns: s => harMyr(s),
     om: () => `En gång om året samlas de troende under ${spelTid(RITUALER.myrOffer.tim * HOUR)} vid myrens kant närmast byn och sänker det mest värda vapnet, smycket eller maten som kyrkan äger. Saken är borta för gott, och ju mer den var värd, desto mer stärks tron. Äger kyrkan inget sådant hålls inget offer.` },
   // rusmedlet är heligt (steg 15.6.4, syner.ts): prästen, völvan i en tro utan präster, tar svampen eller bolmörten i synriten
   // för att se det som kommer. Budet Inget rus förbjuder det: tron har högst ett av dem
   synrit: { namn: 'Rusmedlet är heligt', sort: 'krav', storlek: 2, skala: 'fest', sida: 0, grupp: 'rus', ritual: 'synrit', text: 'Prästen tar svampen eller bolmörten för att se det som kommer',
     finns: s => RUSMEDEL_IDS.some(id => harRusmedelBy(s, id)),
-    om: () => `Var ${SYN.ritDygn}:e dygn samlas de troende under ${spelTid(RITUALER.synrit.tim * HOUR)} vid den heliga platsen, och prästen, eller den mest andliga om tron inte har någon, tar giftsvamp eller bolmörtsdryck ur byns förråd. Den som tar det kan se en motgång som kommer, och synen kan bli ett tecken. Finns inget rusmedel hålls ingen rit.` },
+    om: () => `En gång på ${spelTid(SYN.ritDygn * DAY)} samlas de troende under ${spelTid(RITUALER.synrit.tim * HOUR)} vid den heliga platsen, och prästen, eller den mest andliga om tron inte har någon, tar giftsvamp eller bolmörtsdryck ur byns förråd. Den som tar det kan se en motgång som kommer, och synen kan bli ett tecken. Finns inget rusmedel hålls ingen rit.` },
   manniskooffer: { namn: 'Människooffer', sort: 'offer', storlek: 4, skala: 'krig', sida: 1, text: 'Tron kräver det yttersta' },
 } satisfies Record<string, BudDef>;
 export type BudId = keyof typeof BUD;
@@ -634,7 +634,7 @@ export function kyrkaTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
 // kyrkans dygn (raden kyrkans dygn i TAKTER, kl. KYRKA_TIMME; klockslaget frågas när raden räknas direkt efter en laddning)
 export const KYRKA_TIMME = 12;
 export function kyrkaDygn(s: State) {
-  if (Math.floor(s.now / HOUR) % 24 === KYRKA_TIMME) { skattDygn(s); helgonDygn(s); kvadeDygn(s); valsignaDygn(s); budDygn(s); }
+  if (Math.floor(hourOf(s.now)) === KYRKA_TIMME) { skattDygn(s); helgonDygn(s); kvadeDygn(s); valsignaDygn(s); budDygn(s); }
 }
 // varje timme, efter kyrkans dygn
 export function andligTimme(s: State) {
@@ -787,7 +787,7 @@ export function valkomnaHandlare(s: State, h: Handlare) {
   if (iRackhall(P.x, P.y, () => MAT.anvand(s, P)) > 0) count(s, 'handlare_valkommen');
 }
 import { specialHuvud } from './special';
-import { dagNr } from './tid';
+import { dagNr, hourOf } from './tid';
 import { tanke } from './tankar';
 import { motgangNu } from './motgang';
 import { RUSMEDEL_IDS, SYN, harRusmedelBy } from './syner';

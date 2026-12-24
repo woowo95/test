@@ -86,7 +86,7 @@ SCENARIER.hundvarg = {
       const f: SIM.Vargflock = { id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: d.x + 10, y: d.y, mx: d.x + 10, my: d.y, gar: s.now + 48 * SIM.HOUR, hunger: 0.9, gor: 'stryker', sedd: s.now };
       (s.vargar ??= []).push(f);
       let i = 0, valde = 0; // så många slag flockens mål var fåret (steg 15.1.201)
-      for (; i < 1500 && SIM.tamdjurOf(s).includes(d); i++) { s.now += 10 * SIM.SEC; SIM.vargSteg(s, 10); if (Math.hypot(f.mx - d.x, f.my - d.y) < 0.01 || f.tam === d.id) valde++; }
+      for (; i < 1500 && SIM.tamdjurOf(s).includes(d); i++) { SIM.taktRader(s, ['vargarnas timme', 'vargarna'], 10); if (Math.hypot(f.mx - d.x, f.my - d.y) < 0.01 || f.tam === d.id) valde++; }
       return { tagen: !SIM.tamdjurOf(s).includes(d), min: Math.round(i / 6), valde };
     };
     const utan = varg(undefined), med = varg(0.9), olojal = varg(0.3);
@@ -275,7 +275,7 @@ SCENARIER.jaktsamling = {
       const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.ageOf(q, s.now) < 50);
       for (const q of vuxna) { SIM.addTool(s, 'flintspjut', q).hos = q.id; SIM.addTool(s, 'kniv', q).hos = q.id; q.pot.mod = 18; q.pot.styrka = 16; }
       s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: vuxna[0]!.id };
-      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { s.bjornJakt!.timme = undefined; SIM.bjornSteg(s); }
+      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { SIM.bjornjaktTimme(s, 3600); }
       const kallar = s.bjornJakt?.kallare;
       if (kallar === undefined) continue;
       const r = forsta(s, 'bjorn', kallar, 5, () => (s.stat?.bjornjaktGick ?? 0) > 0);

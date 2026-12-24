@@ -16,9 +16,10 @@ import { agareFor } from './tjanst';
 import { balans } from './balans';
 import { nTools } from './agande';
 import { count } from './folk';
-import { bordSlag, dropLoad, isCarrying } from './lager';
+import { bordSlag, dropLoad } from './lager';
 import { DJUR, Djurart } from './redskap';
 import { SAKER, viktOf } from './saker';
+import { harUtbyte, handlingensSkott } from './strid';
 import { knows } from './teknik';
 import { MIN, Person, State, Task } from './typer';
 import { bordPlats, bordaAv, rymsPaTuren } from './utrustning';
@@ -33,10 +34,10 @@ const artAv = (k: string): Djurart | undefined => Object.values(DJUR).find(a => 
 // kan p stycka ett djur av arten: arten styckas, hen kan kniven och byn har en
 const kanStycka = (s: State, p: Person, art: Djurart) => !!art.del && knows(p, 'kniv') && nTools(s, 'kniv') >= 1;
 
-// ryms ett fällt djur (n av saken k) i bördan på turen t, helt eller en styckdel av det (steg 16.3.432)? Den som inget bär får alltid
-// med sig det: tar hen inte hela, tar hen en del, eller bär det ändå
+// ryms ett fällt djur (n av saken k) i bördan på turen t, helt eller en styckdel av det (steg 16.3.432)? Den som inget byte har får alltid
+// med sig det, också med skotten i händerna: tar hen inte hela, tar hen en del, eller bär det ändå
 export function rymsDjuret(s: State, p: Person, t: Task, k: string, n: number): boolean {
-  if (!isCarrying(t)) return true;
+  if (!harUtbyte(t)) return true;
   const b = bordSlag(t), ny = rymsPaTuren(s, p, t), till = (q: string, m: number) => ny({ ...b, [q]: (b[q] ?? 0) + m * viktOf(q) }), art = artAv(k);
   return till(k, n) || !!art?.del && kanStycka(s, p, art) && till(art.del, 1);
 }
@@ -47,13 +48,14 @@ export function rymsDjuret(s: State, p: Person, t: Task, k: string, n: number): 
 export function styckaFallt(s: State, p: Person, t: Task, k: string): number {
   const art = artAv(k);
   if (!art || !art.del) return 0;
-  // det andra hen redan bär (steg 16.3.432): djuret eller delarna ska rymmas bredvid det
+  // det andra hen redan bär (steg 16.3.432): djuret eller delarna ska rymmas bredvid det, när hen redan har ett byte. Den första
+  // fällda räknas efter vad händerna orkar, som skotten inte tar något av
   const andra = bordSlag(t), har = (andra[k] ?? 0) - viktOf(k); if (har > 1e-9) andra[k] = har; else delete andra[k];
-  const ovan = Object.keys(andra).length > 0, ny = rymsPaTuren(s, p, t), del = art.del, delMed = (n: number) => ny({ ...andra, [del]: (andra[del] ?? 0) + n * viktOf(del) });
+  const skott = handlingensSkott(t.act), ovan = Object.keys(andra).some(q => !skott.has(q)), ny = rymsPaTuren(s, p, t), del = art.del, delMed = (n: number) => ny({ ...andra, [del]: (andra[del] ?? 0) + n * viktOf(del) });
   if ((ovan ? ny(bordSlag(t)) : viktOf(k) <= bordPlats(s, p) + 1e-9) || !kanStycka(s, p, art)) return 0;
   const dv = viktOf(art.del), delar = Math.max(1, Math.ceil(viktOf(k) / dv - 1e-9));
-  let bar = SAKER[art.del]?.lyft ? 1 : Math.max(1, Math.min(delar, Math.floor(bordaAv(s, p, art.del) + 1e-9)));
-  while (ovan && bar > 1 && !delMed(bar)) bar--; // det som lyfts med båda händerna bärs ett i taget
+  let bar = SAKER[art.del]?.lyft ? 1 : Math.max(1, Math.min(delar, Math.floor(bordaAv(s, p, art.del) + 1e-9))); // det som lyfts med båda händerna bärs ett i taget
+  while (ovan && bar > 1 && !delMed(bar)) bar--;
   // djuret ligger i bördan (carry) eller bland sakerna (rådjuret från jakten, steg 6.6.2)
   const items = { ...(t.items ?? {}) };
   if (items[k]) { items[k]--; if (!items[k]) delete items[k]; } else t.carry = 0;

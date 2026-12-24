@@ -28,67 +28,6 @@
   "S": "#61767a",
   "T": "#8a9c9e"
  },
- "versioner": [
-  {
-   "ide": "Skäggyxa: huvudet är smalt där det sitter på skaftet och drar ner i ett långt skägg längs skaftet, så att eggen blir lång och böjd som en halvmåne, ljus längs kanten.",
-   "rader": [
-    "......QQQ...",
-    ".....QSSTQQ.",
-    ".....QSSSTTQ",
-    ".....EGSSTTQ",
-    "....EGHSSSTQ",
-    "....EHEQSSTQ",
-    "...EHGEQSSTQ",
-    "...EGE.QSTTQ",
-    "..EGHE.QSTTQ",
-    "..EHE..QTTQ.",
-    ".EHGE...QQ..",
-    ".EGE........",
-    "EGHE........",
-    "EHE........."
-   ],
-   "om": "Ritad för hand ur former, bredvid flintyxan i samma vinkel."
-  },
-  {
-   "ide": "Bredyxa: ett brett, tunt blad som vidgar sig uppåt och nedåt som en solfjäder från en kort smal hals vid skaftet; eggen är rak och lång och ljus.",
-   "rader": [
-    ".........QSQ..",
-    "......Q.QSSTQ.",
-    ".....QRQRSSTQ.",
-    ".....QRRRSSTQ.",
-    "....EGHRRSSTQ.",
-    "....EHQRRSSTTQ",
-    "...EHGEQRSSTTQ",
-    "...EGE..QSSTTQ",
-    "..EGHE...QSTQ.",
-    "..EHE.....QQ..",
-    ".EHGE.........",
-    ".EGE..........",
-    "EGHE..........",
-    "EHE..........."
-   ],
-   "om": "Ritad för hand ur former, bredvid flintyxan i samma vinkel."
-  },
-  {
-   "ide": "Klyvyxa: ett tjockt kilformat järnhuvud tvärs över skaftets topp, med en fyrkantig trubbig nacke på vänstra sidan att slå med och en kort rak egg till höger; skaftet är kortare och grövre.",
-   "rader": [
-    ".....QQQ.QQ.",
-    "....QRRRQSTQ",
-    "...QRRRRSSTQ",
-    "...QRRRRSSTQ",
-    "...QRRRRSSTT",
-    "....QHRRSSTT",
-    "...EHGQQQQQQ",
-    "..EHGHE.....",
-    "..EGHE......",
-    ".EGHGE......",
-    ".EHGE.......",
-    "EHGE........",
-    "EGHE........"
-   ],
-   "om": "Ritad för hand ur former, bredvid flintyxan i samma vinkel."
-  }
- ],
  "forra": {
   "ritad": 5,
   "rader": [

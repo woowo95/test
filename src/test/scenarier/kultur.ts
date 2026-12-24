@@ -978,7 +978,8 @@ function matta(): [string, boolean][] {
   // den stora och den runda mattan gör rummet finare än den lilla (pyntets del av finheten, rum.ts)
   const finare = (k: string) => {
     const x = SIM.cloneState(s), st = stationerOf(x).find(z => z.id === t!.id)!;
-    st.k = k; st.q = 2; for (const z of stationerOf(x)) if (z !== st && stationDef(z.k)?.pynt && SIM.stationRum(x, z) === SIM.stationRum(x, st)) z.q = 0;
+    st.k = k; st.q = 2; const rum = SIM.stationRum(x, st); // bara den mattan: hinner fler vävas till rummet är pyntet redan fullt (FINHET.pyntFull)
+    x.stationer = x.stationer!.filter(z => z === st || !stationDef(z.k)?.pynt || SIM.stationRum(x, z) !== rum);
     x.ting = (x.ting ?? []).filter(z => !z.k.startsWith('lerkruka_'));
     return SIM.finhetDelar(x, SIM.stationRum(x, st)!).tal;
   };
@@ -1432,7 +1433,7 @@ SCENARIER.bubbla = {
     // talet över den som förblöder har enheten. (interaktion.ts och manniskor.ts ritar med PIXI, så källan läses)
     const src61 = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
     const mobil61 = /\.hoverBox\.tryckt:not\(\[hidden\]\) \{ display: block;/.test(src61('template.html')) && /setTimeout\(\(\) => \{ box\.classList\.remove\('tryckt'\); \}, 3000\)/.test(src61('ui/interaktion.ts'))
-      && /PRATORD\[pratSort\(p, q\)\]/.test(src61('ui/interaktion.ts')) && src61('ui/manniskor.ts').includes('round(kvar * 60))} min`');
+      && /folkPa\(x, y, posOf\)/.test(src61('ui/interaktion.ts')) && /PRATORD\[x\.sort\]/.test(src61('ui/prat.ts')) && src61('ui/manniskor.ts').includes('round(kvar * 60))} min`');
     return [
       ['i mobilen syns texten om det man tryckt på i tre sekunder ovanför porträttraden, samtalet säger vad slags samtal det är, och talet över den som förblöder skrivs i min (steg 11.1.61)', mobil61],
       ['en symbol med förklaring ger texten, också när man tryckt på bilden i den', forklaringAv(el(bild))?.text === sym.attr.title],
@@ -1478,7 +1479,7 @@ SCENARIER.pilar = {
   },
 };
 SCENARIER.tidsord = {
-  text: 'Steg 11.1.4–11.1.5: tiden skrivs på ett sätt i hela gränssnittet, och året och tidsstaven i sidhuvudet har samma förklaring med kopplingen till den riktiga klockan: långa spann i år och tidsåldrar, datum som "År 12, vårtid", och "tryck" i stället för "klicka". Ingen text i gränssnittets kod eller i panelerna i en testby innehåller "dygn", "säsong" eller "klicka". Steg 12.1.120: varje tidsspann skrivs i spelets tid i hela ord (spelTid i ordlagret), och begravningsbudens tid kommer ur koden',
+  text: 'Steg 11.1.4–11.1.5: tiden skrivs på ett sätt i hela gränssnittet, och året och tidsstaven i sidhuvudet har samma förklaring med kopplingen till den riktiga klockan: långa spann i år och tidsåldrar, datum som "År 12, vårtid", och "tryck" i stället för "klicka". Ingen text i gränssnittets kod eller i panelerna i en testby innehåller "dygn", "säsong" eller "klicka". Steg 12.1.120: varje tidsspann skrivs i spelets tid i hela ord (spelTid i ordlagret), och begravningsbudens tid kommer ur koden. Steg 16.3.533: inte heller simuleringens texter som spelaren läser (registrens namn, text, effekt och skäl, och det koden skriver) säger dygn, och tiden i dem är den som systemet räknar med',
   kor: () => {
     utanWebblasare();
     const ord = /dygn|säsong|klicka/i;
@@ -1512,6 +1513,23 @@ SCENARIER.tidsord = {
     for (const f of filer) for (const txt of strangar(readFileSync(f, 'utf8'))) {
       if (ord.test(txt.replace(/ett dygn i verkligheten/g, '')) && !/^[\w.$\[\]-]*$/.test(txt)) fel.push(`${f.split('/ui/')[1]}: ${txt.match(/[^.]{0,30}(dygn|säsong|klicka)[^.]{0,20}/i)?.[0]}`);
     }
+    // simuleringens texter (steg 16.3.533): registren och det koden skriver. Raderna som bara programmeraren läser räknas inte:
+    // namnen på takterna, slumpens följder och periodernas rader, uppgraderingarnas anteckningar och när en tanke kommer
+    const internt = new Set<string>([...SIM.TAKTER.map(t => t.namn), ...Object.values(SIM.STROMMAR), ...SIM.PERIODRADER.map(r => r.namn), ...SIM.UPPGRADERINGAR.map(u => u[1]), ...Object.values(SIM.TANKAR).map(t => t.nar)]);
+    const dygnI = (txt: string) => /dygn/i.test(txt) && !/^[\w.$\[\]-]*$/.test(txt) && !internt.has(txt);
+    filer.length = 0; las(new URL('../../sim/', import.meta.url));
+    const simFel: string[] = []; let simStr = 0;
+    for (const f of filer) for (const txt of strangar(readFileSync(f, 'utf8'))) { simStr++; if (dygnI(txt)) simFel.push(`${f.split('/sim/')[1]}: ${txt.match(/[^.]{0,30}dygn[^.]{0,20}/i)?.[0]}`); }
+    // samma fråga till registren som de är när spelet kör: varje text i en rad, också den som räknas fram när den läses
+    const regFel: string[] = [], sedda = new Set<unknown>(); let regText = 0;
+    const lasReg = (v: unknown, vag: string) => {
+      if (typeof v === 'string') { if (/ /.test(v)) regText++; if (dygnI(v)) regFel.push(`${vag}: ${v.slice(0, 60)}`); return; }
+      if (!v || typeof v !== 'object' || sedda.has(v)) return;
+      sedda.add(v);
+      if (Array.isArray(v)) v.forEach((x, i) => lasReg(x, `${vag}.${i}`));
+      else if (Object.getPrototypeOf(v) === Object.prototype) for (const k of Object.keys(v)) lasReg((v as Record<string, unknown>)[k], `${vag}.${k}`);
+    };
+    for (const [k, v] of Object.entries(SIM)) lasReg(v, k);
     // panelerna i en testby
     const s = testBy(40); setByn(s);
     const sidor = [sederFlik.html(), styreFlik.html(), kronikaFlik.html()];
@@ -1526,7 +1544,10 @@ SCENARIER.tidsord = {
       [`året och tidsstaven har samma förklaring: ett år är ett dygn och en tidsålder en vecka, med dagen och klockan ("${forkl.replace(/\n/g, ' ')}")`, samma && /Ett år i spelet är ett dygn i verkligheten, och en tidsålder är en vecka/.test(forkl) && forkl.includes(`dag ${k.dag} av ${k.av}`) && /kl\. \d\d:\d\d/.test(forkl) && forkl.startsWith(SIM.timeLabel(s, s.now))],
       [`ingen sträng i gränssnittets kod säger dygn, säsong eller klicka${fel.length ? `: ${fel.slice(0, 3).join('; ')}` : ''}`, !fel.length],
       [`panelerna i en testby säger inte dygn, säsong eller klicka${iPanel ? `: ${iPanel}` : ''}`, !iPanel],
-      ...spelTidFall(),
+      [`ingen text i simuleringens kod säger dygn (${simStr} strängar)${simFel.length ? `: ${simFel.slice(0, 3).join('; ')}` : ''}`, simStr > 5000 && !simFel.length],
+      [`inget register har en text med dygn (${regText} texter)${regFel.length ? `: ${regFel.slice(0, 3).join('; ')}` : ''}`, regText > 2000 && !regFel.length],
+      ['vakten ser en text med dygn, också i en mall, men inte ett namn i koden', strangar("const a = { effekt: 'värmer i ett dygn' }, b = `räcker ${n} dygn`, c = 'dygn'; // två dygn").filter(dygnI).length === 2],
+      ...spelTidFall(), ...registerTid(s), ...sparadTid(),
     ];
   },
 };
@@ -1538,6 +1559,28 @@ function spelTidFall(): [string, boolean][] {
   return [
     [`spelets tid i hela ord: ${ex.join(', ')}`, ex.join() === 'sex timmar,två månader,ett år,två år,en tidsålder,fyra dagar' && ex.every(t => !/\d|,\d/.test(t))],
     [`begravningsbudens tid stämmer med koden (${balTid}, ${vattenTid})`, bal.includes(balTid) && vatten.includes(vattenTid) && !/en timme|halv timme/.test(bal + vatten)],
+  ];
+}
+// en sparad by med de gamla orden säger år när den öppnas (steg 16.3.533)
+function sparadTid(): [string, boolean][] {
+  const s = SIM.createState(7, START), p = SIM.living(s)[0]!;
+  SIM.log(s, 'Fatet värmer i ett dygn.', 'skill', [p.id]); s.v = 94;
+  const m = SIM.migrate(s), t = m.log[m.log.length - 1]!.text;
+  return [[`det som redan står i en sparad by skrivs om när den öppnas ("${t}")`, t === 'Fatet värmer i ett år.' && !m.log.some(l => /\bdygn\b/.test(l.text))]];
+}
+// tiden i registrens texter är den som systemen räknar med (steg 16.3.533)
+function registerTid(s: SIM.State): [string, boolean][] {
+  const T = (tim: number) => O.spelTid(tim * SIM.HOUR), tro = { id: -1 } as unknown as Parameters<typeof SIM.BUD.dop.om>[1];
+  const fat = T(SIM.STATION.fyrfatKol * SIM.STATION.fyrfatTim), lampa = T(SIM.LJUS.oljaTim), effekt = (id: string) => SIM.TEKNIK.find(t => t.id === id)!.effekt;
+  const synrit = SIM.BUD.synrit.om(), dop = SIM.BUD.dop.om(s, tro);
+  const brod = `håller ${O.talOrd(SIM.SAKER.brod?.haller ?? 0, true)} år`;
+  // skälet i valet: förrådet räcker så länge som det räcker, i spelets tid
+  const racker = [0, 0.25, 1, 2.4, 14].map(O.rackerTid);
+  return [
+    [`fyrfatet värmer så länge som dess kol räcker (${fat}), och lampan brinner så länge som en brännolja (${lampa})`, effekt('fyrfat').includes(fat) && effekt('oljelampa').includes(lampa)],
+    [`budens tid kommer ur koden: synriten en gång på ${O.spelTid(SIM.SYN.ritDygn * SIM.DAY)}, dopet i ${T(SIM.RITUALER.dop.tim)}`, synrit.includes(`En gång på ${O.spelTid(SIM.SYN.ritDygn * SIM.DAY)}`) && dop.includes(T(SIM.RITUALER.dop.tim))],
+    [`brödet i matlagningens text ${brod}, som sakens rad säger`, SIM.TILLAGNING.baka.gor.includes(brod)],
+    [`hur länge förrådet räcker skrivs i spelets tid: ${racker.join(', ')}`, racker.join() === 'ingen tid alls,tre månader,ett år,två år,två tidsåldrar'],
   ];
 }
 SCENARIER.forradsflik = {
@@ -1674,8 +1717,8 @@ export const allaGillar = (s: SIM.State, folk: SIM.Person[]) => { for (const q o
 function satLedare(s: SIM.State, l: SIM.Person, mer: Partial<NonNullable<SIM.State['styre']>> = {}): asserts s is SIM.State & { styre: NonNullable<SIM.State['styre']> } {
   s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: ['rang'], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1, pabud: {} as never, ...mer };
 }
-const medLedare = (seed = 6) => {
-  const s = createState(seed, START), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0];
+const medLedare = (seed = 6, start = START) => {
+  const s = createState(seed, start), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0];
   for (const p of v) { (p.tek ??= {}).ledarskap = 1; p.tek.lag = 1; }
   satLedare(s, l);
   return { s: s as SIM.State, v, l };
@@ -1957,8 +2000,8 @@ SCENARIER.sederfas8 = {
 
 // en by med en tro som har tyngd för bud av storleken `storlek` (steg 10.3.8): en gammal tro med ivriga troende, och fler vuxna
 // troende när byns egna inte räcker
-export const medTro = (seed = 6, storlek = 2) => {
-  const x = medLedare(seed), { s, v } = x;
+export const medTro = (seed = 6, storlek = 2, start = START) => {
+  const x = medLedare(seed, start), { s, v } = x;
   const tr: SIM.Tro = { id: 1, grundare: v[0].id, gnamn: v[0].name, t: s.now - SIM.TYNGD.alderDygn * SIM.DAY, ar: 1, k: 'drom', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: s.now, x: Math.floor(v[0].x), y: Math.floor(v[0].y), namn: 'Rösternas väg' };
   s.tron = [tr];
   if (storlek >= 2) tr.bud = [{ id: 'prast', t: s.now }]; // en tro som rymmer budet har en präst (steg 10.3.12)
@@ -2107,7 +2150,7 @@ SCENARIER.runsten = {
     klockan(s, 8); setFood(s, 400); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 3);
     for (const p of a.v) if (p.tek) delete p.tek.stenhuggarplats;
     for (const p of [w, annan]) (p.tek ??= {}).stenhuggarplats = 1; // bara de två kan hugga sten
-    annan.grundare = undefined; // grundaren minns alltid byns grundande (steg 16.3.265, scenariot bildstengrund); den här har inget att minnas
+    annan.grundare = w.grundare = undefined; // grundaren minns alltid byns grundande (steg 16.3.265, scenariot bildstengrund); den ena har inget att minnas, och den andra bara björnen
     gift(s, w, d);
     SIM.handelse(s, d, 'bjorndodare', undefined, undefined, w, 2);
     // den som inte såg något har ingen lust; den som såg björnen fällas vill resa en bildsten om den (steg 13.9.15)

@@ -1,6 +1,6 @@
 // ---------- den väckta byn somnar (steg 11.13.12, Flera samhällen: Den väckta byn i tal) ----------
 // Medan byn är väckt är byn sanningen: radens egna regler (maten, födda och döda, kunskapen och tron i rad.ts) står still för
-// raden (r.vaken), medan det världen gör mot byn (anfall, handel, gåvor) fortsätter att ändra raden. När byn somnar läggs det
+// raden (r.vaken) från det att den börjar byggas, medan det världen gör mot byn (anfall, handel, gåvor) fortsätter att ändra raden. När byn somnar läggs det
 // byn själv ändrat sedan den byggts (talen i byn nu mot talen när den var byggd, lasRad) till raden, så att båda delarna finns kvar, och
 // teknikerna, tron och ledaren likadant (lasVackt, steg 16.3.353): det byn lärt sig, glömt, börjat tro på och den som leder
 // skrivs till raden, och det byn inte ändrat rörs inte. Tillgången per varugrupp räknas om ur rikedomen (radVaror). Sist sparas en minnesbild:
@@ -20,7 +20,7 @@ import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
 import { hagarOf, nyHage } from './hage';
 import { changed, fastZon } from './lager';
 import { groundOf } from './mark';
-import { nyaFasta } from './vacktfasta';
+import { fastaI, nyaFasta } from './vacktfasta';
 
 // en gemensam station som står färdig (steg 16.3.453): platsen och vridningen, om den står inne, delarnas platser och kvaliteten
 export interface MinnesStation { k: string; x: number; y: number; rot?: 1; inne?: 1; delar?: { x: number; y: number; rot?: 1 }[]; q?: number }
@@ -74,6 +74,7 @@ function skrivLedare(s: State, b: State, vl: NonNullable<State['varld']>, r: Var
   const p = nu.ledare === fore.ledare ? undefined : b.people.find(q => q.id === nu.ledare);
   if (!p) return;
   const lever = (namn: string, kon: 'm' | 'k') => b.people.some(q => alive(q) && q.fastRoll !== undefined && q.name === namn && q.sex === kon)
+    || fastaI(r, b.now).some(q => q.namn === namn && q.kon === kon) // (den som inte byggdes in i byn; de döda är redan borta, nyaFasta)
     || !!r.syn && gastHos(s, r.syn, { namn, sex: kon }); // (eller är gäst i huvudbyn)
   nyLedareUrBy(vl, r, p, b.now, clamp(b.styre?.sedan ?? b.now, b.vackFran ?? b.now, b.now), l => lever(l.namn, l.kon));
 }
@@ -82,7 +83,9 @@ export const stationsKrok: { staende: (b: State) => MinnesStation[] } = { staend
 // byn somnar: det byn ändrat läggs till raden, och minnesbilden sparas
 export function somna(s: State, b: State) {
   const vl = s.varld, r = vl && b.vackt !== undefined ? radNr(vl, b.vackt) : undefined;
-  if (!r || b.vackI !== undefined) return; // en by som inte byggts färdigt har inte ändrat något
+  if (!r) return;
+  // en by som inte byggts färdigt har inte ändrat något: raden lever vidare efter sina regler, med samma ledare (steg 16.3.434)
+  if (b.vackI !== undefined) { delete r.vaken; nyDodsdag(vl!, r, s.now); return; }
   useMap(b);
   const nu = lasVackt(b), fore = b.vackFore;
   for (const k of RADTAL_IDS) r.tal[k] = Math.max(0, Math.round((r.tal[k] ?? 0) + nu[k]! - (fore?.[k] ?? nu[k]!)));

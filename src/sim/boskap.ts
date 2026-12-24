@@ -28,6 +28,7 @@ import { HOST, iIstiden, isLight, kalender, VAR } from './tid';
 import { VINTER, hoAv, hoRacker } from './slatter';
 import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from './hage';
 import { farorNu } from './kult';
+import { kanHallas } from './djurflykt';
 import { heligtAvstar } from './kultlatt';
 import { fyllVatska, karRymmer, ledigFor, ledigaFor, KARARBETEN, slagFor } from './vatskor';
 import { djurDodat } from './seder';
@@ -191,7 +192,7 @@ export function mjolkaVal(s: State, p: Person) {
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
     if (!kanMjolkas(d, p)) continue;
-    if (upptagen(s, p, 'mjolka', d.id)) continue;
+    if (upptagen(s, p, 'mjolka', d.id) || !kanHallas(s, d)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -315,7 +316,7 @@ export function avlivaVal(s: State, p: Person) {
   const svalt = farorNu(s).svalt, minst = new Map<string, Tamdjur | undefined>();
   for (const d of tamdjurOf(s)) {
     if (heligtAvstar(s, p, d.art, svalt)) continue; // det heliga djuret avlivas inte, utom i svält (steg 10.3.15)
-    if (upptagen(s, p, 'avliva', d.id)) continue;
+    if (upptagen(s, p, 'avliva', d.id) || !kanHallas(s, d)) continue;
     if (slaktOrsak(s, d, p, minst)) return d;
   }
   return undefined;

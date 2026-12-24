@@ -9,9 +9,11 @@
 import { KLADER_AV } from './sim/klader';
 import { RATT_SAKER, rattInfo } from './sim/ratter';
 import { KARTBILDER } from './kartbilder';
+import { DJUR_HALL, djuretsHall, type DjurHall } from './djurhall';
+export { DJUR_HALL, type DjurHall };
 import { STUBBILDER } from './stubbilder';
 import { ANIMBILDER } from './animbilder';
-import { DJURBILDER, type Hall } from './djurbilder';
+import { DJURBILDER } from './djurbilder';
 import { farg, PALETT } from './palett';
 
 // slagen av arbete ritas ljust i en färg (vattnet blått)
@@ -127,7 +129,7 @@ export const PAL: Record<string, Record<string, string>> = {
   a_odla: AKT,
   a_jaga: AKT,
   a_smyga: AKT,
-  a_vakt: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415' }, // platshållare (steg 16.1.31)
+  a_vakt: { w: '#dad0bb', Y: '#d8b25f', o: '#24201d', k: '#2f261d' },
   a_prata: AKT, a_toa: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415', B: '#5e3c24', c: '#7d5b40' },
   a_sikta: AKT,
   kanin_larm: { k: '#24201d', y: '#d8b25f' },
@@ -2088,16 +2090,21 @@ export const PIX: Record<string, string[]> = {
     '........',
   ],
   // pratbubblan (steg 3.10.3, platshållare): bubblan med tre prickar och spetsen nere till vänster
-  // vakten (steg 16.1.31, platshållare): ett öga, så att man ser vem som vaktar också i mörkret; tre versioner i bildstilens VAL
+  // vakten (Björns val f16_vakt version 3): månskäran över ett öppet öga, den som är vaken medan byn sover
   a_vakt: [
-    '........',
-    '..wwww..',
-    '.w....w.',
-    'w..bb..w',
-    'w..bb..w',
-    '.w....w.',
-    '..wwww..',
-    '........',
+    '.......YYY..',
+    '........YYY.',
+    '.........YY.',
+    '.........YY.',
+    '........YYY.',
+    '.......YYY..',
+    '............',
+    '...oooooo...',
+    '.oowwwwwwoo.',
+    'owwwwkkwwwwo',
+    'owwwwkkwwwwo',
+    '.oowwwwwwoo.',
+    '...oooooo...',
   ],
   a_prata: [ // (Björn valde version 1 efter v245, steg 4.5.2)
     '.wwwww..',
@@ -3694,11 +3701,18 @@ PIX.rokfisk = PIX.torrfisk; PAL.rokfisk = PAL.torrfisk; PIX.rokkott = PIX.torrko
 // innehållet i säcken, krukan eller grytan i huvudingrediensens färg (steg 16.1.41, platshållare tills Björn valt i bildstilen):
 // symbolens färgtecken för innehållet, ljust (0) och mörkt (1), och huvudingrediensens två färger ur paletten
 const RATT_INNEHALL: Record<string, Record<string, 0 | 1>> = { soppa: { L: 0, K: 1 }, grot: { X: 0, W: 1 }, gryta: { G: 0, F: 1 } };
-const HUVUD_FARG: Record<string, [string, string]> = { kott: ['#a14808', '#742a01'], fisk: ['#8a9c9e', '#61767a'], rot: ['#d8b25f', '#b2921b'], svamp: ['#987e62', '#7d5b40'], bar: ['#742a01', '#3f2415'], sad: ['#dad0bb', '#bdb39b'] };
+// gröten är en skål (Björns val f16_ratt version 3): ytan i huvudingrediensens färg med en ljusare rand mot kanten, och ångan ovanför
+const GROTSKAL = { rader: [
+  '................', '................', '................', '................', '................',
+  '......w..w......', '.....w..w.......', '..oJJJJJJJJJJo..', '.oRrrrrrrrrrrRo.', '.ojjjjjjjjjjjjo.', '..ojjjjjjjjjjo..', '...ojjjjjjjjo...', '....oojjjjoo....', '......oooo......',
+  '................', '................',
+], pal: { o: '#24201d', J: '#7d5b40', j: '#5e3c24', w: '#dad0bb' } };
+const HUVUD_FARG: Record<string, [string, string]> = { kott: ['#a14808', '#742a01'], fisk: ['#8a9c9e', '#61767a'], rot: ['#d8b25f', '#b2921b'], svamp: ['#987e62', '#7d5b40'], bar: ['#bd753e', '#a14808'], sad: ['#dad0bb', '#bdb39b'] };
 for (const k of RATT_SAKER) {
   const { huvud: h, kat } = rattInfo(k)!, f = ({ kott: 'grillkott', fisk: 'grillfisk', rot: 'rotter', svamp: 'svamp', bar: 'bar', sad: 'artfron' } as Record<string, string>)[h]; const sym = KARTBILDER['sym_' + kat];
   PIX[k] = sym ? sym.rader : PIX[f]; PAL[k] = sym ? sym.pal : PAL[f];
   const inn = sym && RATT_INNEHALL[kat], fg = HUVUD_FARG[h];
+  if (kat === 'grot' && fg) { PIX[k] = GROTSKAL.rader; PAL[k] = { ...GROTSKAL.pal, R: fg[0], r: fg[1] }; continue; }
   if (inn && fg) PAL[k] = { ...PAL[k], ...Object.fromEntries(Object.entries(inn).map(([c, i]) => [c, fg[i]])) };
 } // rätterna (steg 9.6.3): gruppens symbol ur Björns val (soppa, gröt och gryta, steg 10.11.1), annars en platshållare efter huvudingrediensen
 // kunskaperna i pratbubblan (steg 9.9.3): platshållare ur befintliga symboler tills de ritats
@@ -4018,13 +4032,11 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
     ['appelplanta', 'appeltrad'], ['far', 'tam_far_1'], ['get', 'tam_get_1'], ['levfar', 'tam_far_1'], ['levget', 'tam_get_1'],
     ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
     ['leksak', 'trafigur'], // leksaken är en träfigur eller en halmdocka (KARTNAMN och hogBild)
-    ['lin', 'lin_hel'], ['salva', 'salva_hel'], ['horn', 'horn_hel'], ['surfisk', 'surfisk_hel'], ['torrsvamp', 'torrsvamp_hel'], ['torrappel', 'torrappel_hel'], ['torrrolleka', 'torrrolleka_hel'], // större än rutan (steg 16.3.411 och 16.3.412): bara symbolen, tills de ritats om så att en hög ryms
   ];
   for (const [k, id] of LISTA) { const b = KARTBILDER[id]; if (b) { PIX[k] = iRutan(b); PAL[k] = b.pal; } }
   // de som ritas i sin egen storlek: lerkrukorna (i förrådet, kruka.ts), bisymbolen på fältet och krönikans strid (24 punkter)
   for (const [k, id] of [['lerkruka_liten', 'lerkruka_liten'], ['lerkruka_mellan', 'lerkruka_mellan'], ['lerkruka_stor', 'lerkruka_stor'], ['bisymbol', 'sym_bi'], ['kk_strid', 'sym_kk_strid']]) { const b = KARTBILDER[id]; if (b) { PIX[k] = b.rader; PAL[k] = b.pal; } }
-  // vridna och speglade bilder (steg 11.14.1): vattenhon står lodrätt, kälken och släden dras åt alla fyra håll, molnet av bin och
-  // de tama djuren västerut
+  // vridna och speglade bilder (steg 11.14.1): vattenhon står lodrätt, kälken och släden dras åt alla fyra håll och molnet av bin
   const spegla = (r: string[]) => r.map(x => [...x].reverse().join(''));
   const vand = (r: string[]) => [...r].reverse();
   const medsols = (r: string[]) => Array.from({ length: r[0].length }, (_, y) => Array.from({ length: r.length }, (_, x) => r[r.length - 1 - x][y]).join(''));
@@ -4044,51 +4056,47 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
   const sv = KARTBILDER.stenvag;
   if (sv) for (let q = 0; q < 4; q++) lagg('kb_stenvag_' + q, sv.rader.slice((q >> 1) * 16, (q >> 1) * 16 + 16).map(r => r.slice((q & 1) * 16, (q & 1) * 16 + 16)), sv.pal);
   const moln = KARTBILDER.biarg_moln; if (moln) lagg('kb_biarg_moln_v', spegla(moln.rader), moln.pal);
-  const hons = KARTBILDER.hons; if (hons) lagg('kb_hons_vast', spegla(hons.rader), hons.pal);
+  const hons = KARTBILDER.hons;
   // en höna i varje bild (steg 16.3.60, platshållare tills Björn sagt ja i bildstilen): de två hönorna i bilden ovan var för sig, utan gräset.
-  // Den ljusa (1) tittar västerut och den bruna (2) österut; framåt syns de från sidan och bakåt västerut
-  if (hons) for (const [v, a, b, y0, y1, vast] of [[1, 0, 12, 2, 13, true], [2, 12, 24, 0, 14, false]] as const) {
-    const r = hons.rader.slice(y0, y1).map(x => x.slice(a, b).replace(/[PXO]/g, '.')), sida = vast ? spegla(r) : r, ut = vast ? r : spegla(r);
-    lagg(`kb_tam_hona_${v}_sida`, sida, hons.pal); lagg(`kb_tam_hona_${v}_fram`, sida, hons.pal); lagg(`kb_tam_hona_${v}_vast`, ut, hons.pal); lagg(`kb_tam_hona_${v}_bak`, ut, hons.pal);
-  }
+  // Den ljusa (1) är ritad västerut och den bruna (2) österut
+  const laggDjur = (bas: string, hall: ReturnType<typeof djuretsHall<{ rader: string[]; pal: Record<string, string> }>>) => { for (const h of DJUR_HALL) lagg(`kb_${bas}_${h}`, hall[h].rader, hall[h].pal); };
+  if (hons) for (const [v, a, b, y0, y1, vand] of [[1, 0, 12, 2, 13, 'vast'], [2, 12, 24, 0, 14, 'ost']] as const)
+    laggDjur(`tam_hona_${v}`, djuretsHall(vand, { rader: hons.rader.slice(y0, y1).map(x => x.slice(a, b).replace(/[PXO]/g, '.')), pal: hons.pal }));
   const stolS = KARTBILDER.stol_sida; if (stolS) lagg('kb_stol_vast', spegla(stolS.rader), stolS.pal); // stolen från andra sidan (steg 13.7.7)
-  // de tama djuren: hunden och valpen från tre håll, fåret och geten bara från sidan (framåt och bakåt syns de från sidan)
-  for (let v = 1; v <= 3; v++) {
-    for (const a of ['hund', 'valp']) { const sida = KARTBILDER[`tam_${a}_${v}_sida`]; if (!sida) continue; lagg(`kb_tam_${a}_${v}_vast`, spegla(sida.rader), sida.pal); }
-    for (const a of ['far', 'get']) { const b = KARTBILDER[`tam_${a}_${v}`]; if (!b) continue; lagg(`kb_tam_${a}_${v}_sida`, b.rader, b.pal); lagg(`kb_tam_${a}_${v}_fram`, b.rader, b.pal); lagg(`kb_tam_${a}_${v}_vast`, spegla(b.rader), b.pal); lagg(`kb_tam_${a}_${v}_bak`, spegla(b.rader), b.pal); }
-  }
+  // de tama djuren och vildsvinet, i alla utseenden: en rad med vand (hållet bilden är ritad åt) blir kb_<bild>_<håll>. Hunden och
+  // valpen är ritade framifrån och bakifrån också; de andra syns från sidan åt alla håll (tamBild i ui/djurskala.ts, djurBild)
+  for (const [id, b] of Object.entries(KARTBILDER)) if (b.vand) { const bas = id.replace(/_sida$/, ''); laggDjur(bas, djuretsHall(b.vand, b, KARTBILDER[bas + '_fram'], KARTBILDER[bas + '_bak'])); }
 }
 // djuren på kartan (steg 5.1.11, ritade i bildstilen i 5.2.4.6): varje art har en eller flera ritningar (vargen en, haren två)
-// och fyra pälsar, och varje ritning tre håll; västerut är sidan speglad. Bilden heter djur_<art>_<ritning>_<päls>_<håll>,
+// och fyra pälsar, och varje ritning tre håll; ritningen säger åt vilket håll den är ritad och djuretsHall speglar den. Bilden heter djur_<art>_<ritning>_<päls>_<håll>,
 // där hållet är sida, vast, fram eller bak. Vilken ritning och päls ett djur har räknas ur dess id (djurBild); vilken
 // bild ett vilt djur ritas med frågas av vildBild (ui/djurskala.ts)
-export const DJUR_HALL = ['sida', 'vast', 'fram', 'bak'] as const;
-export type DjurHall = typeof DJUR_HALL[number];
+const laggRitning = (bas: string, r: (typeof DJURBILDER.ritningar)['varg'][number], pal: Record<string, string>) => {
+  const hall = djuretsHall(r.vand, { rader: r.sida }, { rader: r.fram }, { rader: r.bak });
+  for (const h of DJUR_HALL) { PIX[`${bas}_${h}`] = hall[h].rader; PAL[`${bas}_${h}`] = pal; }
+};
 for (const art of ['varg', 'kanin', 'radjur', 'fagel', 'bjorn', 'bjornunge'] as const) DJURBILDER.ritningar[art].forEach((r, v) => DJURBILDER.pals[art].forEach((pals, p) => {
   if (art === 'fagel' && v !== p) return; // varje fågel har sin egen palett (steg 6.6.3)
   const pal: Record<string, string> = {};
   for (const [ch, [ramp, ton]] of Object.entries({ ...DJURBILDER.fast, ...pals })) pal[ch] = farg(ramp, ton);
-  for (const h of DJUR_HALL) {
-    const k = `djur_${art}_${v}_${p}_${h}`, rader = r[(h === 'vast' ? 'sida' : h) as Hall];
-    PIX[k] = h === 'vast' ? rader.map(rad => [...rad].reverse().join('')) : rader; PAL[k] = pal;
-  }
+  laggRitning(`djur_${art}_${v}_${p}`, r, pal);
 }));
 // haren i vinterpäls (steg 10.7.22, platshållare): under istiden är alla harar vita, i varje ritning
 const VIT_PALS: Record<string, [string, 0 | 1 | 2 | 3]> = { o: ['ben', 0], d: ['ben', 2], m: ['ben', 3], l: ['ben', 3], c: ['ben', 2], b: ['ben', 3] };
 DJURBILDER.ritningar.kanin.forEach((r, v) => {
   const pal: Record<string, string> = {};
   for (const [ch, [ramp, ton]] of Object.entries({ ...DJURBILDER.fast, ...VIT_PALS })) pal[ch] = farg(ramp, ton);
-  for (const h of DJUR_HALL) { const k = `djur_kanin_${v}_vit_${h}`, rader = r[(h === 'vast' ? 'sida' : h) as Hall]; PIX[k] = h === 'vast' ? rader.map(rad => [...rad].reverse().join('')) : rader; PAL[k] = pal; }
+  laggRitning(`djur_kanin_${v}_vit`, r, pal);
 });
 // vildsvinet (steg 10.10.4, platshållare tills Björn valt i bildstilen): björnungens låga, tunga kropp i grå och mörkbrun borst
 const VS_PALS: Record<string, [string, 0 | 1 | 2 | 3]>[] = [
-  { k: ['kol', 0], s: ['kol', 1], l: ['kol', 0], m: ['kol', 2], r: ['jord', 0], t: ['jord', 1], V: ['ben', 1] },
-  { k: ['kol', 0], s: ['jord', 0], l: ['kol', 0], m: ['jord', 1], r: ['kol', 1], t: ['jord', 1], V: ['ben', 1] },
+  { E: ['kol', 0], K: ['kol', 0], F: ['kol', 1], G: ['kol', 1], H: ['kol', 2], M: ['jord', 1], p: ['ben', 1] },
+  { E: ['kol', 0], K: ['kol', 0], F: ['kol', 1], G: ['jord', 0], H: ['jord', 1], M: ['jord', 1], p: ['ben', 1] },
 ];
 VS_PALS.forEach((pals, pi) => {
   const r = DJURBILDER.ritningar.bjornunge[0], pal: Record<string, string> = {};
   for (const [ch, [ramp, ton]] of Object.entries({ ...DJURBILDER.fast, ...pals })) pal[ch] = farg(ramp, ton);
-  for (const h of DJUR_HALL) { const k = `djur_vildsvin_0_${pi}_${h}`, rader = r[(h === 'vast' ? 'sida' : h) as Hall]; PIX[k] = h === 'vast' ? rader.map(rad => [...rad].reverse().join('')) : rader; PAL[k] = pal; }
+  laggRitning(`djur_vildsvin_0_${pi}`, r, pal);
 });
 PIX.vildsvin = PIX.djur_vildsvin_0_0_sida; PAL.vildsvin = PAL.djur_vildsvin_0_0_sida; // det fällda vildsvinet och djuret i texterna
 PIX.gris = PIX.vildsvin; PAL.gris = PAL.vildsvin; PIX.kulting = PIX.vildsvin; PAL.kulting = PAL.vildsvin; PIX.slaktgris = PIX.vildsvin; PAL.slaktgris = PAL.vildsvin; // platshållare (steg 10.10.13)
@@ -4102,7 +4110,7 @@ const idTal = (id: number, salt: number) => { let h = Math.imul(id ^ salt, 26544
 // fågeln (steg 6.6.3): utseendet (orre, ripa, skogsduva) kommer från platsen, inte från id:t
 export const fagelBild = (u: number, hall: DjurHall) => `djur_fagel_${u}_${u}_${hall}`;
 export function djurBild(art: 'varg' | 'kanin' | 'radjur' | 'vildsvin' | 'bjorn' | 'bjornunge', id: number, hall: DjurHall, vit = false) {
-  if (art === 'vildsvin') { const k = `kb_vild_vildsvin_${1 + idTal(id, 0x9e37) % 3}_${hall}`; return PIX[k] ? k : `djur_vildsvin_0_${idTal(id, 0x9e37) % VS_PALS.length}_${hall}`; } // Björns val (steg 12.6.1), annars platshållaren
+  if (art === 'vildsvin') { const k = `kb_vildsvin_${1 + idTal(id, 0x9e37) % 3}_${hall}`; return PIX[k] ? k : `djur_vildsvin_0_${idTal(id, 0x9e37) % VS_PALS.length}_${hall}`; } // Björns val (steg 12.6.1), annars platshållaren
   const v = idTal(id, 0x51a7) % DJURBILDER.ritningar[art].length, p = idTal(id, 0x9e37) % DJURBILDER.pals[art].length;
   return `djur_${art}_${v}_${vit && art === 'kanin' ? 'vit' : p}_${hall}`;
 }
@@ -4226,27 +4234,6 @@ PIX.torrgiftsvamp = [
   '................',
   '................',
 ];
-// bolmörten (steg 15.6.2, platshållare i bildstilens palett, 16 punkter): en grågrön planta med bleka blommor med mörka ådror
-PAL.bolmort = { o: '#24201d', g: '#647025', G: '#898b4c', y: '#d8b25f', p: '#742a01', z: 'rgba(36,32,29,.30)' };
-PIX.bolmort = [
-  '................',
-  '......oyyo......',
-  '.....oypyyo.....',
-  '..oyyooyyo......',
-  '.oyppyoGgo.oyyo.',
-  '.oyyyo.oGooypyo.',
-  '..ooo.oGGgooyyo.',
-  '.....oGgGGo.oo..',
-  '..oGGoogGo......',
-  '.oGgGGoGgooGGo..',
-  '..ooGGoGgoGgGGo.',
-  '....oooGgoGGoo..',
-  '.......Ggoo.....',
-  '.......GgO......'.replace('O', 'o'),
-  '.....zzoozz.....',
-  '................',
-];
-
 // det som nyss hänt i byn, raden i Seder (steg 16.3.324, platshållare tills Björn valt i bildstilen): ett timglas där sanden nyss börjat rinna
 PIX.sym_nyss = ['................', '...kkkkkkkkkk...', '...kjjjjjjjjk...', '....kwyyyywk....', '....kyyyyyyk....', '....kyyyyyyk....', '.....kyyyyk.....', '......kyyk......', '......kwyk......', '.....kwywwk.....', '....kwwywwwk....', '....kwwywwwk....', '....kwyyywwk....', '...kjjjjjjjjk...', '...kkkkkkkkkk...', '................'];
 PAL.sym_nyss = { k: '#24201d', j: '#7d5b40', w: '#dad0bb', y: '#d8b25f' };

@@ -352,6 +352,16 @@ export function egenskaperUr(r: () => number): Record<Stat, number> {
 }
 export const namnUr = (sex: 'm' | 'k', r: () => number) => { const p = <X>(l: X[]) => l[Math.floor(r() * l.length)]; return stor(foga(p(N1), r() < 0.7 ? p(N2) : '', p(sex === 'k' ? NK : NM))); };
 
+// Hur stor en bedrift är (steg 16.3.472): nivån på tekniken bakom (tekStorlek i teknik.ts), och för det första av något utan
+// teknik talet här. Eftermälet nämner de största (eftermale i berattelser.ts)
+export const BEDRIFT = balans('bedrift', {
+  eld: 5, // byns första eld
+  forst: 2, // det första av något annat som inte har någon teknik (trädet, fältet, skörden)
+  utan: 1, // en bedrift som inte fått något tal, också i äldre sparfiler
+});
+// p blir ihågkommen för text, och talet sparas med bedriften
+export function minnasFor(p: Person, text: string, tal: number) { p.fame.push(text); (p.fameTal ??= {})[text] = tal; }
+export const bedriftTal = (p: Person, text: string) => p.fameTal?.[text] ?? BEDRIFT.utan;
 // Personen i en fast form (prestanda, nr 781): alla nycklar i Person-typen, också de valfria, i en fast ordning. Varje person
 // skapas genom nyPerson, så att alla har samma dolda klass i V8 och läsningarna av personfälten inte blir megamorfa. Ett
 // valfritt fält tas bort med p.f = undefined, aldrig med delete (som gör om personen till en ordbok). Ett nytt fält i
@@ -374,7 +384,7 @@ export const MALL: Record<keyof Person, undefined> = {
   immun: undefined, sickWhy: undefined, poisonUntil: undefined, forgiftadT: undefined, stulet: undefined, pregnantSince: undefined, pregnantBy: undefined,
   lastBirth: undefined, fiske: undefined, gjort: undefined, tek: undefined, byten: undefined, hopp: undefined,
   lar: undefined, halvminne: undefined, kunskap: undefined, lardomar: undefined, horTillit: undefined, ortBorta: undefined, raddAkt: undefined, thoughts: undefined, drom: undefined, vardadAv: undefined, x: undefined,
-  y: undefined, task: undefined, fame: undefined, hand: undefined, sportVinst: undefined, kallad: undefined, hue: undefined, tag: undefined,
+  y: undefined, task: undefined, fame: undefined, fameTal: undefined, hand: undefined, sportVinst: undefined, kallad: undefined, hue: undefined, tag: undefined,
   bast: undefined, arke: undefined, rivaler: undefined, rivalom: undefined, mentor: undefined, mentorSk: undefined, upp: undefined,
   anlag: undefined, andlig: undefined, tro: undefined, troStyrka: undefined, svartSjuk: undefined, prat: undefined, binamn: undefined,
   varsel: undefined, forv: undefined, finForv: undefined, omd: undefined, utb: undefined, ubr: undefined, angr: undefined, lekt: undefined, morkT: undefined, larm: undefined,
@@ -440,9 +450,9 @@ export function relKopia(r: Rel, byt = false): Rel {
   if (byt && q.minns?.fortal) q.minns.fortal = [q.minns.fortal[1], q.minns.fortal[0]];
   return q;
 }
-// p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med
+// p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med, också den som är hens partner
 export function relByterId(s: State, fran: number, p: Person) {
-  for (const q of s.people) { const k = relKey(fran, q.id), r = s.rels[k]; if (r && q !== p) { delete s.rels[k]; s.rels[relKey(p.id, q.id)] = relKopia(r, (fran < q.id) !== (p.id < q.id)); } }
+  for (const q of s.people) { if (q.partner === fran) q.partner = p.id; const k = relKey(fran, q.id), r = s.rels[k]; if (r && q !== p) { delete s.rels[k]; s.rels[relKey(p.id, q.id)] = relKopia(r, (fran < q.id) !== (p.id < q.id)); } }
 }
 // p är förälder till c, och p:s barn bland alla i byn (också döda och bortflyttade)
 export const isParent = (p: Person, c: Person) => c.mother === p.id || c.father === p.id;

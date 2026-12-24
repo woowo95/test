@@ -6,7 +6,7 @@ import { SKRIFT } from './skriftTal';
 import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
-import { State, Person, HOUR, DAY, MIN } from './typer';
+import { State, Person, HOUR, DAY, MIN, fragMinne } from './typer';
 import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, pengarSlag, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
@@ -18,7 +18,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
-import { amountOf, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { amountOf, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -453,6 +453,10 @@ export const vatskaMaterial = { ar: (_k: string) => false, har: (_s: State, _k: 
 export const getable = (s: State, p: Person, k: string): number => ERSATT[k] ? ERSATT[k].reduce((n, q) => n + getable1(s, p, q), getable1(s, p, k)) : getable1(s, p, k);
 // den som arbetar åt ett företag tar bara av det ägaren äger (tjanst.ts, steg 16.3.239), så att det som görs av det är ägarens
 const getable1 = (s: State, p: Person, k: string) => vatskaMaterial.ar(k) ? vatskaMaterial.har(s, k) : arbetarAt(p) !== undefined ? ownsId(s, arbetarAt(p)!, k) + iBordan(p, k) : (aldrigStjal(s, p) ? mayTake(s, p, k) : amountOf(s, k) - kyrkornas(s, k)) + iBordan(p, k); // med det hen bär till arbetet (steg 11.1.74)
+// det p kan få i hela förrådet (när arbetet väljs mitt i ett annat, där bara det inom räckhåll räknas) och där hen står: valet
+// av arbetet, dess tid och arbetet framme frågar samma sak som hämtningen (steg 16.3.497)
+export const getableHela = (s: State, p: Person, k: string) => iHelaForradet(() => getable(s, p, k));
+export const getableHar = (s: State, p: Person, k: string) => iRackhall(p.x, p.y, () => getable(s, p, k));
 // det p har till hands till sitt arbete av slaget k (steg 11.1.74): det hen bär dit och det som ligger inom räckhåll, utom det
 // som sparas (till elden)
 export const tillHands = (s: State, p: Person, k: string) => iBordan(p, k) + Math.max(0, iRackhall(p.x, p.y, () => getable(s, p, k) - iBordan(p, k)) - eldReserv(s, k));
@@ -524,6 +528,14 @@ function takeMaterial1(s: State, p: Person, k: string, n: number, common = false
     for (const o in d) { const q = +o === BYN || +o === p.id ? undefined : byId(s, +o); if (q) stole(s, p, q, k, d[o], true); }
     addDel(ag, d); not('stold', d);
   }
+  return ag;
+}
+
+// det p får ta utan att be om det (farTa i lager.ts), högst n: till ett arbete där saken förblir ägarens (Hamtas.fri i hamtning.ts,
+// steg 16.3.497). Ingen ber om det, byter till sig det eller tar det av andra: den vars det är gör arbetet själv
+export function takeFri(s: State, p: Person, k: string, n: number, common = false, ut?: Uttag): Del {
+  const ag = use(s, p, k, Math.min(n, farTa(s, p, k)), common, arbetarAt(p), ut); // i arbetet åt ett företag ägarens (steg 16.3.239)
+  if ((ag[p.id] ?? 0) > 1e-9) noticeTheft(s, p, k);
   return ag;
 }
 
@@ -752,7 +764,7 @@ export const BRUK_BEHALLARE: BrukRad = {
 };
 // skrifterna (steg 16.3.441, skrift.ts): den som äger ett blad eller en bok behåller den så länge hen själv, familjen eller, efter
 // omtanken om byn, de andra har nytta av att läsa den (lasVarde minst SKRIFT.behall). Ingen saknar en skrift i ett byte: alla i
-// byn läser den var den än ligger. Talet räknas med bruket varje timme (brukRakna); den skrift hen fått sedan dess räknas direkt
+// byn läser den var den än ligger. Talet räknas med bruket varje timme (brukTimme); den skrift hen fått sedan dess räknas direkt
 const lasNu = (s: State, p: Person, t: Ting) => (brukFarskt(s, p) ? p.bruk!.las?.[t.id] : undefined) ?? ovrigtKrok.lasVarde(s, p, t);
 const skrifterAv = (s: State, p: Person) => tingOf(s).filter(t => t.agare === p.id && !!SAKER[t.k]?.skrift);
 export const BRUK_SKRIFT: BrukRad = {
@@ -802,14 +814,17 @@ function brukRad(k: string): BrukRad {
 // vakten för skickligheten (steg 13.9.10): varje sak har sin rad i BRUK, och det som går åt i ett recept är ett material, ett
 // redskap, ett plagg, mat eller ved, aldrig det övriga som ingen saknar. Larmar i npm test och npm run balans (kor.ts)
 export const utanBruk = (ravara = brukKrok.ravara) => Object.keys(SAKER).filter(k => !brukAv(k) || ravara(k) && brukAv(k) === BRUK_OVRIGT).map(k => `${k}: går åt i ett recept men har ingen rad i BRUK`);
-// det p saknar, räknat en gång i timmen (raden bruket i TAKTER); den som inte räknats den här timmen räknas när hen frågas
-export function brukTimme(s: State) { for (const p of living(s)) if (!p.gast) brukRakna(s, p); }
+// det p saknar räknas och sparas (p.bruk) bara av klockan (steg 16.3.492): en gång i timmen (brukTimme, raden bruket i TAKTER). Den som
+// frågar om någon som klockan inte räknat än (en nyinflyttad, en gäst) får svaret för läget nu utan att det sparas, som bristNu (projekt.ts)
+export function brukTimme(s: State) { for (const p of living(s)) if (!p.gast) brukSpara(s, p); }
 function brukRakna(s: State, p: Person) {
   const ut: [number, string][] = [];
   BRUK.forEach((r, i) => { for (const k of r.kandidater(s, p)) if (r.saknar(s, p, k) > 0) ut.push([i, k]); });
-  const skr = skrifterAv(s, p);
-  p.bruk = { t: Math.floor(s.now / HOUR), k: ut, ...(skr.length ? { las: Object.fromEntries(skr.map(t => [t.id, ovrigtKrok.lasVarde(s, p, t)])) } : {}) };
   return ut;
+}
+function brukSpara(s: State, p: Person) {
+  const ut = brukRakna(s, p), skr = skrifterAv(s, p);
+  p.bruk = { t: Math.floor(s.now / HOUR), k: ut, ...(skr.length ? { las: Object.fromEntries(skr.map(t => [t.id, ovrigtKrok.lasVarde(s, p, t)])) } : {}) };
 }
 export const saknarNu = (s: State, p: Person) => saknarLista(s, p).map(e => e[1]);
 const brukFarskt = (s: State, p: Person) => !!p.bruk && p.bruk.t >= Math.floor(s.now / HOUR) - 1;
@@ -982,7 +997,7 @@ const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) ===
 // byns egna redskap i gruppen som inte används eller är utlånade
 const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(t) && t.krok === undefined);
 // de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
-const saknasCache = new WeakMap<State, { t: number; m: Map<string, number> }>();
+const saknasCache = fragMinne<{ t: number; m: Map<string, number> }>();
 function saknarGrupp(s: State, g: string) {
   const t = Math.floor(s.now / HOUR); let c = saknasCache.get(s);
   if (!c || c.t !== t) {

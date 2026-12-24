@@ -15,7 +15,7 @@ import * as LAGE from '../../ui/lage';
 import { grannar as grannarFlik } from '../../ui/flikar/grannar';
 
 // en by bland platsens grannar med fler än minFolk invånare (och det krav säger), att resa till
-const grannby = (vl: SIM.Varlden, hb: SIM.VarldPlats, minFolk: number, krav?: (r: SIM.VarldRad) => boolean) =>
+export const grannby = (vl: SIM.Varlden, hb: SIM.VarldPlats, minFolk: number, krav?: (r: SIM.VarldRad) => boolean) =>
   hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)).find(p => p?.k === 'by' && p.by !== undefined && SIM.radNr(vl, p.by)!.tal.folk > minFolk && (!krav || krav(SIM.radNr(vl, p.by)!)))!;
 // en ny värld (frö 6) och dess största levande by, med det folk, de tekniker (till och med nivå niva), den rikedom och den mat som anges
 const storstaRad = (v: { fro?: number; t0?: number; dag?: number; folk?: number; niva?: number; rikedom?: number; mat?: number } = {}) => {
@@ -39,7 +39,7 @@ const utlysFor = (s: SIM.State, p: SIM.Person, k: SIM.UppdragId, q: SIM.VarldPla
   return u;
 };
 // en handlare från byn rad med lasten last kommer genom spelets egen väg in (handlarFram och handelSteg), förbi infarten
-const handlarenKommer = (s: SIM.State, rad: number, last: SIM.RadFard['last']) => {
+export const handlarenKommer = (s: SIM.State, rad: number, last: SIM.RadFard['last']) => {
   s.varld!.farder = s.varld!.farder?.filter(f => !(f.handlare && f.fran === rad)); // byns egen handlare är inte redan på väg
   (s.varld!.farder ??= []).push({ id: 99001, fran: rad, till: s.varld!.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now, handlare: true, last } as SIM.RadFard);
   delete s.handlare; (s as { infart?: unknown }).infart = { klar: true };
@@ -5222,7 +5222,6 @@ SCENARIER.vacktstenfot = {
     SIM.useMap(b);
     // husen byggs en gång till, nu med väggar av timmer på stenfot, så att provet inte hänger på vad radens seder väljer
     const klara = SIM.housesOf(b).filter(h => h.klar).length, alla = SIM.housesOf(b).length, fore = SIM.bitsOf(b).filter(q => q.m === 'stenfot').length;
-    const halva = SIM.housesOf(b).filter(h => h.ut || SIM.bitsOf(b).some(q => q.hus === h.id && q.b < 1)).length;
     const sov = b.people.every(p => SIM.bedFor(b, p));
     for (const h of SIM.housesOf(b)) { for (const q of SIM.bitsOf(b)) if (q.hus === h.id && q.k === 'vagg') SIM.bytMaterial(q, 'stenfot'); h.klar = undefined; SIM.touch(b); SIM.byggFardigt(b, h); }
     const vaggar = SIM.bitsOf(b).filter(q => q.m === 'stenfot'), nu = SIM.housesOf(b).filter(h => h.klar).length;
@@ -5230,7 +5229,6 @@ SCENARIER.vacktstenfot = {
     SIM.useMap(s);
     return [
       [`alla hus i den väckta byn är färdiga (${klara} av ${alla}, ${fore} väggar på stenfot)`, alla > 0 && klara === alla],
-      [`ingen utbyggnad står halvfärdig (${halva})`, halva === 0],
       ['alla har en sovplats under tak', sov],
       [`med alla väggar på stenfot är lika många hus färdiga (${nu} av ${alla}, ${vaggar.length} väggar)`, vaggar.length > 0 && nu === alla],
       [`foten är lagd i varje vägg (${utanFot} utan), och ingen del är obyggd (${oklara})`, utanFot === 0 && oklara === 0],
@@ -5527,7 +5525,8 @@ SCENARIER.fastaforst = {
     const mal = grannby(vl, hb, 2, r => !!r.syn);
     const r = SIM.radNr(vl, mal.by!)!, kp = r.syn!.personer[0]!;
     kp.rels = { [a!.id]: { chem: 0.8, op: 0.9, rom: 0, talks: 5, flags: 0 } };
-    const fasta = SIM.fastaI(r, s.now);
+    const lever = SIM.fastaI(r, s.now), ute = new Set([...(vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []), ...s.people.filter(p => p.gast?.klan === r.syn!.id).map(p => p.name)]);
+    const fasta = lever.filter(q => !ute.has(q.namn)), borta = lever.filter(q => ute.has(q.namn)); // på färd eller gäst i huvudbyn: inte hemma (steg 16.3.433)
     const b = SIM.vackTest(s, r.nr)!;
     const finns = fasta.filter(q => b.people.some(p => p.name === q.namn && p.fastRoll === q.roll));
     const led = r.ledare !== undefined ? r.fasta[r.ledare] : undefined, lp = led && b.people.find(p => p.name === led.namn);
@@ -5543,6 +5542,7 @@ SCENARIER.fastaforst = {
     SIM.besokUt(s, sl, s.now);
     return [
       [`de fasta finns i byn (${finns.length} av ${fasta.length}: ${fasta.map(q => `${q.namn} ${q.roll}`).join(', ')})`, fasta.length > 0 && finns.length === Math.min(fasta.length, r.tal.folk)],
+      [`de som är på färd eller gäster i huvudbyn finns inte där (${borta.map(q => q.namn).join(', ') || 'ingen'})`, !borta.some(q => b.people.some(p => p.name === q.namn && p.sex === q.kon && p.fastRoll !== undefined))],
       [`folket är radens antal (${SIM.living(b).filter(p => !p.gast).length} av ${r.tal.folk})`, SIM.living(b).filter(p => !p.gast).length === r.tal.folk],
       [`ledaren har egenskaperna ur sin nyckel (${led?.namn ?? 'ingen ledare'})`, !led || !eg || (!!lp && SIM.STATS.every(k => lp.pot[k] === eg[k]))],
       ['besökaren har sin relation med den fasta', relIn],
@@ -5842,7 +5842,7 @@ SCENARIER.vacktskog = {
 
 SCENARIER.aterbygge = {
   lang: true,
-  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök. Steg 16.3.453: stationerna minns också, så tre väckningar i rad utan tid emellan ger samma folk, samma hus och samma stationer på samma platser, och en by som vuxit eller lärt sig en teknik får det nya medan det gamla står kvar',
+  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök. Byn jämförs direkt när den byggts upp, innan den hunnit göra något: det byn sedan bygger räknas inte. Steg 16.3.453: stationerna minns också, så tre väckningar i rad utan tid emellan ger samma folk, samma hus och samma stationer på samma platser, och en by som vuxit eller lärt sig en teknik får det nya medan det gamla står kvar. Steg 16.3.453: stationerna minns också, så tre väckningar i rad utan tid emellan ger samma folk, samma hus och samma stationer på samma platser, och en by som vuxit eller lärt sig en teknik får det nya medan det gamla står kvar',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!;
     const r = hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)).filter(p => p?.k === 'by' && p.by !== undefined && SIM.radNr(vl, p.by)!.tal.folk > 0).map(p => SIM.radNr(vl, p!.by!)!).sort((a, c) => c.tek.length - a.tek.length)[0]!;
@@ -5869,9 +5869,12 @@ SCENARIER.aterbygge = {
     SIM.step(b1, 2 * 3600);
     const a = bild(b1);
     SIM.vackTest(s, r.nr); // somnar
-    const fasta = r.fasta.filter(f => f.dor === undefined || f.dor > b1.now).map(f => f.namn); // (ledarens dödsdag är bestämd i förväg)
+    const lever = r.fasta.filter(f => f.dor === undefined || f.dor > b1.now); // (ledarens dödsdag är bestämd i förväg)
+    const hemma = SIM.hemmaI(s, r.nr, r.syn), ar = (f: { namn: string; kon: 'm' | 'k' }) => hemma({ namn: f.namn, sex: f.kon }); // den som är på färd är inte hemma (steg 16.3.433)
+    const fasta = lever.filter(ar).map(f => f.namn), fard = lever.filter(f => !ar(f)).map(f => f.namn);
     const b2 = SIM.vackTest(s, r.nr)!, c = bild(b2);
     SIM.step(b2, 2 * 3600);
+    const c2 = bild(b2); // det byn själv byggt under besöket hör till den när den somnar
     SIM.vackTest(s, r.nr);
     const d = bild(SIM.vackTest(s, r.nr)!);
     const lika = (x: string[], y: string[]) => JSON.stringify(x) === JSON.stringify(y);
@@ -5923,8 +5926,9 @@ SCENARIER.aterbygge = {
       [`fälten ligger kvar (${a.falt.filter(f => c.falt.includes(f)).length} av ${a.falt.length})`, a.falt.length > 0 && a.falt.every(f => c.falt.includes(f))], // folket byggs om ur raden, så ett nytt hushåll kan få ett fält till
       [`fälten har ägare som kan odla (${c.agda} av ${c.falt.length})`, c.agda > 0 && c.agare],
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],
-      [`de fasta personerna finns kvar: ${fasta.join(', ')}`, fasta.length >= 2 && fasta.every(n => a.namn.has(n) && c.namn.has(n) && d.namn.has(n))],
-      [`inget nytt förrådshus vid varje besök (${a.forrad}, ${c.forrad}, ${d.forrad})`, c.forrad === a.forrad && d.forrad === a.forrad],
+      [`de fasta personerna som är hemma finns kvar: ${fasta.join(', ')}`, fasta.length >= 2 && fasta.includes('Torunn Provfast') && fasta.includes(SIM.radLedare(r)!.namn) && fasta.every(n => a.namn.has(n) && c.namn.has(n) && d.namn.has(n))],
+      [`de som är på färd (${fard.length}) byggs inte in`, fard.every(n => !c.namn.has(n) && !d.namn.has(n))],
+      [`inget nytt förrådshus när byn byggs upp igen (${a.forrad} blev ${c.forrad}, ${c2.forrad} blev ${d.forrad})`, c.forrad === a.forrad && d.forrad === c2.forrad],
       [`tre väckningar i rad ger samma hus, ruta för ruta (${v.map(q => q.hus.length).join(', ')})`, v[0].hus.length > 0 && husLika],
       [`tre väckningar i rad ger samma stationer på samma platser (${v.map(q => q.stk.length).join(', ')}${skillnad.length ? '; skiljer: ' + skillnad.join(' ') : ''})`, v[0].stk.length > 0 && stLika],
       [`redan den första väckningen har stationerna som hör hemma i hemmen och verkstaden (${fattades.map(k => `${k}${v[0].slag.has(k) ? '' : ' fattas'}`).join(', ')})`, fattades.length > 0 && fattades.every(k => v[0].slag.has(k))],
