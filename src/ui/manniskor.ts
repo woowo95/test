@@ -4,8 +4,7 @@ import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, SEC, ageOf, paKartan, bor
 // bilden f (0–3): ljus kärna, gul mitt och röd spets, en tunga vid sidan som byter sida, och ibland en lös flamma överst
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// Symbolen över huvudet och det som bärs ritas lika stort oavsett om bilden är 8 eller 16 punkter (skalan delas med
-// `iconCanvas(k).width`, steg 3.10.13), liksom sakerna i stationerna i ui/foremal.ts (`atta`). Den som är vaken men inte
+// Det som bärs ritas i sin naturliga storlek (ui/sakbild.ts, steg 16.3.488), liksom sakerna i stationerna och på filtarna. Den som är vaken men inte
 // kan gå ritas liggande (steg 3.7.19). Den som äter vid bordet har maten (`tk.mal`, satt i eat i behov.ts) i handen och
 // på bordet framför sig
 const BRAND_TAKT = 140, HOJD = [0, 2, 1, -1], SVAJ = [0, 1, 0, -1];
@@ -38,7 +37,8 @@ import { jaktMark } from './jakt';
 import { kartKampe, slagAv } from './stridbild';
 import { slag } from './animation';
 import { type BildSteg, type FigurLage, bildSteg, figurLage, garNu, iVaggan } from './stalle';
-import { hasIcon, iconCanvas, kartbild, ljusSymbol } from '../ikoner';
+import { hasIcon, iconCanvas, ljusSymbol } from '../ikoner';
+import { iHanden, sakVid } from './sakbild';
 
 // människorna på kartan: kroppen, det de bär, pratbubblor, symbolen för vad de gör och namnet
 // var personen syns vid tiden som visas: längs vägen hen gick under slaget (spar i steg.ts). På platsen rör man sig lite
@@ -135,7 +135,7 @@ function ritaSport(t: number) {
   const mx = m.x * TS, my = m.y * TS;
   if (rita === 'mal') { // målet, och det som kastas eller skjuts mot det i tur och ordning (bild.skott)
     const mal = kastMal(m), ax = mal.x * TS, ay = mal.y * TS;
-    markIcons.add('mal', ax - 4, ay - 6, 8 / iconCanvas('mal').width);
+    sakVid(markIcons, 'mal', ax, ay - 2);
     if (!m.spelat || !med.length) return;
     med.sort((a, b) => a.y - b.y);
     const pil = d.bild.skott === 'pil', P = pil ? 1.8 : 2.2, n = Math.floor(k / P), f = k / P - n, v = med[n % med.length], miss = hash(n + m.start % 97) < 0.4;
@@ -286,11 +286,6 @@ function pratRuta(id: number, bob: number, kind: string | undefined, rel: Prat['
   markIcons.add(k, x - 4, top - 4.5 + bob, 1, ljusSymbol(k) ? PRAT_KANT : 0xffffff);
 }
 const markIcons = new Ikoner(symbolLayer);
-// en sak med mitten i (cx, cy): kartbilden i sin naturliga storlek, annars den gamla bilden storlek punkter stor
-function bar(k: string, cx: number, cy: number, storlek: number) {
-  const kb = kartbild(k), c = iconCanvas(kb ?? k), sc = kb ? 1 : storlek / (c.width || 8);
-  markIcons.add(kb ?? k, Math.round(cx - c.width * sc / 2), Math.round(cy - c.height * sc / 2), sc);
-}
 // namnet över den valda och den under musen. Två texter som återanvänds: att skapa en text varje bildruta är dyrt
 // Pixelify Sans som brödtexten (steg 5.3.2.3), i panelens ljusa och mörka färg; när typsnittet laddats ritas namnen om med det
 const NAMNFONT = '"Pixelify Sans", system-ui, sans-serif';
@@ -387,7 +382,7 @@ function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
     if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(g.id); figurFot.set(g.id, { x: ram.x, y: iS ? ram.botten : Math.round(sp.zIndex) });
     const byte = !ligger ? Object.entries(g.p.gast?.bar ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
-    if (byte) bytesIkoner.add(byte, Math.round(sp.position.x + w - 4), Math.round(sp.position.y + h / 2 - 2), 1);
+    if (byte) sakVid(bytesIkoner, byte, sp.position.x + w + 4, sp.position.y + h / 2 + 6);
   }
   bytesIkoner.end();
 }
@@ -477,10 +472,9 @@ export function drawPeople(t: number) {
       // i famnen (steg 6.8.3): figurens hand i armläget bära, räknat från figuren, så att saken följer den mjukt
       const ih = bordaIHander(s, p, tk, utrustning(s, p, true)), sv = rikt === 'vast' ? -1 : 1, fh = !liggBild && figurHand(sp.texture);
       const fx = fh ? sp.position.x + fh[0] + 0.5 : x, fy = fh ? sp.position.y + fh[1] + 0.5 : y - r * 0.4;
-      const bs = tk?.act === 'baraStation' ? tk.station : undefined, bsIk = bs && stationDef(bs.k)?.ikon; // en buren möbel (steg 16.1.159): dess ikon, mindre, framför hen
-      if (bsIk && hasIcon(bsIk)) { const c = iconCanvas(bsIk), sc = 7 / (c.width || 8); markIcons.add(bsIk, Math.round(fx - c.width * sc / 2), Math.round(fy - c.height * sc / 2 + 1), sc); }
-      else if (ih.hoger && ih.vanster && ih.hoger.k !== ih.vanster.k) { bar(ih.hoger.k, fx + 2.5 * sv, fy, 4.8); bar(ih.vanster.k, fx - 2.5 * sv, fy, 4.8); }
-      else bar(ih.hoger?.k ?? ih.vanster?.k ?? homeKind(tk), fx, fy, 4.8);
+      const bs = tk?.act === 'baraStation' ? tk.station : undefined, bsIk = bs && stationDef(bs.k)?.ikon; // en buren möbel (steg 16.1.159): dess ikon framför hen
+      if (bsIk && hasIcon(bsIk)) { const c = iconCanvas(bsIk); markIcons.add(bsIk, Math.round(fx - c.width / 2), Math.round(fy - c.height / 2 + 1), 1); }
+      else iHanden(markIcons, ih.hoger?.k ?? (ih.vanster ? undefined : homeKind(tk)), ih.vanster?.k, fx, fy, sv);
     }
     // fordonet (steg 10.10.2–10.10.3; Björns val, steg 11.14.1): kälken eller släden efter den som drar, vänd åt det håll hen går.
     // Bilderna är vridna och speglade i ikoner.ts (kb_kalke_sida, _vast, _fram och _bak)
@@ -494,8 +488,8 @@ export function drawPeople(t: number) {
     if (mal && bord) { // den som äter vid bordet har maten i händerna och framför sig på bordet (steg 3.10.3)
       const { w, h } = storlekAv(bord), dx = (bord.x + w / 2) * TS - x, dy = (bord.y + h / 2) * TS - y, d = Math.hypot(dx, dy) || 1, f = Math.min(1, TS * 0.7 / d);
       const fh = figurHand(sp.texture);
-      bar(mal, fh ? sp.position.x + fh[0] + 0.5 : x + r - 0.1, fh ? sp.position.y + fh[1] + 0.5 : y - r * 0.4, 4.8);
-      bar(mal, x + dx * f, y + dy * f, 4.8);
+      sakVid(markIcons, mal, fh ? sp.position.x + fh[0] + 0.5 : x + r - 0.1, fh ? sp.position.y + fh[1] + 0.5 : y - r * 0.4);
+      sakVid(markIcons, mal, x + dx * f, y + dy * f);
     }
   }
   symbolRutor.length = 0; symbolTopp.clear(); // bildens symboler och bubblor räknas från början

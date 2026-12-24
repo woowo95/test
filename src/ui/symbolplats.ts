@@ -9,7 +9,7 @@ import { vidNyBy } from './lage';
 export const SYMBOL_LUFT = 3; // så många av världens punkter mellan figurens översta punkt och symbolens nederkant
 export const GUPP = 0.6; // så långt upp och ner symbolen gungar
 // symbolernas storlek i världens punkter, med kanten; bubblan med sin spets ner mot den som pratar
-export const SYMBOLER = { arbete: { w: 10, h: 10 }, prat: { w: 12, h: 16 }, handslag: { w: 10, h: 10 } };
+export const SYMBOLER = { arbete: { w: 10, h: 10 }, prat: { w: 12, h: 16 }, handslag: { w: 16, h: 16 } };
 export type Symbol = keyof typeof SYMBOLER;
 export type Ruta = { x: number; y: number; w: number; h: number };
 

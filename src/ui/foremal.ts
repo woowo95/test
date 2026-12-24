@@ -5,6 +5,7 @@ import { hangBild, hasIcon, iconCanvas, kartbild, kartbildEnsam } from '../ikone
 import type { HangSlag } from '../ikonervridna';
 import { KARTBILDER } from '../kartbilder';
 import { type Framfor, type HogRam, HogOrdning, hogBild, hogRam, skymdFran } from './hogram';
+import { paStation } from './sakbild';
 import { STUBBILDER } from '../stubbilder';
 import { ritaHus } from './husbild';
 import { dodTex } from './folkbild';
@@ -86,17 +87,6 @@ const condCol = (c: number) => c >= 0.5 ? 0x647025 : c >= 0.25 ? 0xb2921b : 0xa1
 // var ikonerna ligger i rutan, bakersta först
 const PILE_LAYOUT = [[[4, 5]], [[1, 5], [7, 5]], [[4, 1], [1, 5], [7, 5]], [[2, 0], [6, 1], [0, 5], [8, 5]]];
 // en stack: ju fullare desto fler saker i högen
-// en sak i en station och ett redskap ritas 8 punkter stort, hur stor bilden än är (8 eller 16 punkter, steg 3.10.13)
-const atta = (k: string) => 8 / (iconCanvas(k).width || 8);
-// en sak med en kartbild ur bildstilen (kartbilder.ts) ritas i sin naturliga storlek, aldrig förstorad eller förminskad
-// (steg 5.1.2.1): på högen, i stationen, på marken och när den bärs. sakVid ritar den med mitten där den gamla bilden på
-// 8 punkter hade sin mitt (x, y = den gamla bildens övre vänstra hörn)
-export function sakVid(ik: Ikoner, k: string, x: number, y: number) {
-  const kb = kartbild(k);
-  if (!kb) { ik.add(k, x, y, atta(k)); return; }
-  const b = iconCanvas(kb);
-  ik.add(kb, Math.round(x + 4 - b.width / 2), Math.round(y + 4 - b.height / 2), 1);
-}
 // högen med kartbilder: en till fyra efter hur full den är, lite förskjutna, den bakersta först (som korten i bildstilen)
 // högen ritas efter sin ram (hogRam i hogram.ts, steg 16.1.167 och 16.3.438): med foten i rutan och i full storlek
 function ritaHog(r: HogRam, x: number, y: number) { for (const [dx, dy] of r.pos) hogDel(x, y, 'kb_' + r.bild, x * TS + dx, y * TS + dy); }
@@ -349,18 +339,18 @@ export function drawStructures(t: number) {
     // stationens läge (steg 10.10.30, 12.6.1): vattenhon utan vatten, bikupan med ett samhälle, bryggkaret med sin dryck, vaggan utan barn och fyrfatet som brinner
     const lage = st.k === 'vattenho' && !((st.vatten ?? 0) > 0) ? '_tom' : st.k === 'bikupa' && st.bi !== undefined ? '_bin' : st.k === 'bryggkar' && st.sats ? (kb && hasIcon(`kb_${kb}_${st.sats.v}`) ? '_' + st.sats.v : '_jas') : d?.vagga && !vaggade.has(st.id) ? '_tom' : st.k === 'fyrfat' && stationBrinner(st) ? '_eld' + ['', '_1', '_2', '_3'][animBild('eld')] : ''; // dryckens färg fyller karet, och fyrfatets lågor fladdrar som lägereldens (Björns val, steg 16.3.410)
     const tom = lage && kb && hasIcon('kb_' + kb + lage) ? lage : '';
-    const ik = kb ? 'kb_' + kb + tom : (d?.ikon ?? 'slaktbank') + '_karta' + v, sk = kb ? 1 : iconCanvas(ik).width > 8 * bw ? 1 : 2, upp = iconCanvas(ik).height * sk - bh * TS; // sk: 16 punkter per ruta (steg 4.3.2.2) eller 8 som förut
+    const ik = kb ? 'kb_' + kb + tom : (d?.ikon ?? 'slaktbank') + '_karta' + v, punkt = kb ? 1 : iconCanvas(ik).width > 8 * bw ? 1 : 2, upp = iconCanvas(ik).height * punkt - bh * TS; // punkt, bildens skala: 16 punkter per ruta (steg 4.3.2.2) eller 8 som förut
     const x0 = st.x * TS + (kb ? Math.round((w - iconCanvas(ik).width) / 2) : 0);
     // bildens övre vänstra hörn: bildstilens bild mitt över rutorna och med foten på den nedersta. Inne går den aldrig genom väggen
     // (steg 9.2.41): står det en vägg bakom (ovanför) ritas bilden innanför väggens kant, och då längre ner i rummet
-    const vaggOvan = !!st.inne && bitAt(s, st.x, st.y - 1)?.k === 'vagg', y0 = d?.hard || v && upp < 0 && iconCanvas(ik).width * sk < w ? st.y * TS - (upp >> 1) /* härden ligger i golvet, mitt på sina rutor (hardBild), och en stående bild som är mindre än rutorna åt båda hållen står också mitt på dem (steg 16.3.467) */ : vaggOvan ? Math.max(st.y * TS - upp, st.y * TS - VAGG_KANT) : st.y * TS - upp;
-    pileIcons.add(isKlar(st) ? smutsIkon(ik, smutsGrad(s.now, st.klar)) : ik, x0, y0, sk); // en station i bruk blir smutsigare (steg 5.1.7.3)
+    const vaggOvan = !!st.inne && bitAt(s, st.x, st.y - 1)?.k === 'vagg', y0 = d?.hard || v && upp < 0 && iconCanvas(ik).width * punkt < w ? st.y * TS - (upp >> 1) /* härden ligger i golvet, mitt på sina rutor (hardBild), och en stående bild som är mindre än rutorna åt båda hållen står också mitt på dem (steg 16.3.467) */ : vaggOvan ? Math.max(st.y * TS - upp, st.y * TS - VAGG_KANT) : st.y * TS - upp;
+    pileIcons.add(isKlar(st) ? smutsIkon(ik, smutsGrad(s.now, st.klar)) : ik, x0, y0, punkt); // en station i bruk blir smutsigare (steg 5.1.7.3)
     if (!isKlar(st)) { framsteg(st.x * TS + w / 2, y0 + 3, stationKlar(st)); continue; }
     if (st.k === 'vattenho' && !kb && (st.vatten ?? 0) > 0) { const f = Math.min(1, st.vatten! / HO.rymmer); overG.beginFill(VATSKOR.vatten.farg).drawRect(st.x * TS + 3, y0 + 8 + Math.round(2 * (1 - f)), 10, 1 + Math.round(f)).endFill(); } // vattnet i hon, efter hur fylld den är (steg 10.10.30); bildstilens ho har vattnet i bilden
     if (st.fyllt && st.fyllt > 0.1 && upp <= 0) { const f = clamp(st.fyllt, 0, 1); overG.beginFill(0x2f261d).drawEllipse(st.x * TS + TS / 2, st.y * TS + TS / 2 + 1, 5 * f, 4 * f).endFill(); } // latrinen mörknar när den fylls (smuts.ts); utedassets grop ligger under huset och syns inte
     if ((st.q ?? 0) >= MASTERVERK) glans(st.x * TS + w - 3, st.y * TS + 3, t, st.id, st.q === PERFEKT);
     // stubbarna (Björn valde den korta stocken efter v89) är en ruta stora: framför bänken och runt bordet
-    if (d?.sitt) { rad(botten + 1); pileIcons.add(SITT, st.x * TS + w / 2 - TS / 2, (st.y + bh) * TS, TS / iconCanvas(SITT).width); }
+    if (d?.sitt) { rad(botten + 1); pileIcons.add(SITT, st.x * TS + w / 2 - TS / 2, (st.y + bh) * TS, 1); }
     { // pallen och stolen i stubbens ställe (steg 12.4.4). Stolen vänder sig mot bordet (steg 13.7.7): framifrån norr om bordet,
       // bakifrån söder om det och från sidan till vänster och höger, så att ryggstödet står bort från bordet
       const pl = bordPlatser(st), { w: bw, h: bh } = storlekAv(st);
@@ -372,12 +362,12 @@ export function drawStructures(t: number) {
     if (st.tork?.length) hangande(st, x0, y0);
     if (st.k === 'fyrfat' && stationBrinner(st)) rokIkoner.add(rokBild(undefined, st.x + st.y), x0 + (iconCanvas(ik).width >> 1) - ANIMTAKT.rok.x, y0 + 6 - ANIMTAKT.rok.y, 1); // röken över fyrfatet; lågorna är i bilden (_eld)
     const yta = (v ? YTA[st.k]?.v : YTA[st.k]) ?? { x: 2, y: 2 };
-    (iBruk(st, folk)?.saker ?? []).slice(0, 3).forEach((k, i) => sakVid(pileIcons, k, x0 + yta.x + (v ? 0 : i * 6), y0 + yta.y + (v ? i * 7 : 0))); // sida vid sida, i den stående under varandra
+    paStation(pileIcons, iBruk(st, folk)?.saker ?? [], x0 + yta.x, y0 + yta.y, !!v);
     const vid = yta.vid && tingVid.get(st.id);
-    if (vid) sakVid(pileIcons, vid.k, x0 + yta.vid!.x, y0 + yta.vid!.y);
+    if (vid) paStation(pileIcons, [vid.k], x0 + yta.vid!.x, y0 + yta.vid!.y, false);
   }
   // dörrarna i öppningarna (DORRAR i byggnad.ts): den stående bilden (_v) när väggen går uppåt (en vägg ovanför öppningen)
-  for (const b of bitsOf(s)) if (b.dorr) { const ik = dorrDef(b.dorr)?.ikon, v = bitAt(s, b.x, b.y - 1)?.k === 'vagg' ? '_v' : '', k = hasIcon('kb_' + ik + v) ? 'kb_' + ik + v : ik + '_karta' + v; rad(b.y + 1); pileIcons.add(k, b.x * TS, b.y * TS, TS / iconCanvas(k).width); } // bildstilens dörr (skinndörren, steg 5.1.2.3) eller den som redan hade 16 punkter
+  for (const b of bitsOf(s)) if (b.dorr) { const ik = dorrDef(b.dorr)?.ikon, v = bitAt(s, b.x, b.y - 1)?.k === 'vagg' ? '_v' : '', k = hasIcon('kb_' + ik + v) ? 'kb_' + ik + v : ik + '_karta' + v; rad(b.y + 1); pileIcons.add(k, b.x * TS, b.y * TS, iconCanvas(k).width < TS ? 2 : 1); } // bildstilens dörr (skinndörren, steg 5.1.2.3) eller den som redan hade 16 punkter
   // de uppsatta facklorna (steg 6.3.7, ljus.ts; i människornas skala, steg 9.2.98): med foten i rutan, mot väggen när de sitter på en, den tända med lågan
   for (const u of s.uppsatta ?? []) {
     const vagg = u.vx !== undefined, k = (vagg ? 'kb_uppsatt_vagg' : 'uppsatt_mark') + (u.tand ? '_tand' : ''), c = iconCanvas(k); // på väggen sitter den i en hållare (steg 9.2.11)

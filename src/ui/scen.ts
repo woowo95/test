@@ -68,7 +68,8 @@ export class Ikoner {
   // bilderna som ritas i den här bildrutan
   *ritade() { for (let i = 0; i < this.n; i++) yield this.bilder[i]!; }
   // hojd: bara bildens översta rader (steg 16.3.438). x, y = bildens övre vänstra hörn. Ingen bild vrids: det som står vridet har en egen bild (steg 3.10.7)
-  add(k: string, x: number, y: number, sc: number, tint = 0xffffff, hojd?: number) {
+  // sc: bara hela skalor, 1 eller 2 för de bilder som är ritade med 8 punkter per ruta (steg 16.3.488)
+  add(k: string, x: number, y: number, sc: 1 | 2, tint = 0xffffff, hojd?: number) {
     if (!hasIcon(k)) return;
     let sp = this.bilder[this.n++];
     if (!sp) { sp = new PIXI.Sprite(); this.bilder.push(sp); this.layer.addChild(sp); }
