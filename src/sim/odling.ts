@@ -59,7 +59,7 @@ import { BIN, pollinerad } from './bin';
 // äppelträd, hassel), staketet (`s.staket`, STAKET), skadedjuren och fågelskrämman (`s.skramma`, SKADEDJUR) och
 // växtsjukdomen (VAXTSJUK) står här; örterna i krukor i kruka.ts (`stepOrtKrukor`). Scenarierna `rutan`, `jord`, `fukt`,
 // `vattning`, `odlare`, `grodor`, `flerarig`, `staket`, `skadedjur`, `vaxtsjuk`, `trad`, `rollekavild`, `ortkruka`. De
-// vilda grödorna är lagren `vildrova` (vild rova, fläckar i högt gräs; hette `vildkorn` före steg 3.10.23.8, lagren
+// vilda grödorna är lagren `vildrova` (vild rova, fläckar på ängarna, i högt och kort gräs; hette `vildkorn` före steg 3.10.23.8, lagren
 // sparas efter plats i `UTTAG_IDS`) och `arter` (vilda ärter i skogsbrynet: gräs eller ungskog intill skog,
 // `intillSkog`) i FYND i fynd.ts. Registret `VILDA` säger vilken gröda i `GRODOR` var och en ger frön till (`rovfron`
 // eller `artfron`, `GRODOR[g].fro`) och maten man får (`rotter` och `arter`); inget i istiden. Statistiken `vildgrodor`
