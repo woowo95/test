@@ -11768,6 +11768,109 @@ SCENARIER.eldslackt = {
   },
 };
 
+// ett gäng 24 rutor från förrådet i en by på fjorton, som byn sett och varnat för. mod = modet hos alla i byn
+function larmBy(n: number, mod?: number) {
+  const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); for (const c of SIM.klanerOf(s)) c.inst = -60;
+  const m = SIM.malet(s), f = rovarGang(s, n, SIM.freeNear(s, m.x + 24, m.y)); s.rovareFler = undefined; s.rovare = f; Object.assign(f, { sedd: s.now, gissning: n });
+  const folk = living(s).filter(p => !p.gast), kan = folk.filter(p => SIM.vuxenKan(s, p)), rov = SIM.rovarna(s, f), at = rov.map(r => ({ x: r.x, y: r.y }));
+  for (const p of folk) { Object.assign(p, { sjuk: undefined, skador: undefined, larmRoll: undefined, torst: 1, hunger: 1, larm: { rovare: { t: s.now, vad: 'rovare', storlek: n, led: 0, varnat: 1, om: [f.id] } } }); if (mod !== undefined) p.pot.mod = mod; }
+  // gänget står kvar där det är: varken rastar vidare, anfaller eller går hem
+  const sta = () => { rov.forEach((r, i) => { if (f.folk.includes(r.id) && !SIM.flockStrid(s, f)) Object.assign(r, at[i]); }); f.vantat = true; f.till = s.now + 100 * HOUR; f.anfaller = false; };
+  sta();
+  return { s, f, folk, kan, rov, at, sta };
+}
+SCENARIER.torstlarm = {
+  lang: true,
+  text: 'Steg 16.3.531: hotet väger så mycket som gänget är starkt, och en törst som dödar väger mot det. En by gömmer sig för en ensam rövare som stannar kvar, och de törstiga dricker och ingen dör av törst. När fem av sex rövare är borta väljs rollerna om, och de som vågar möter den sista. Ett starkt gäng gömmer man sig för lika mycket som förut. Den törstige tar vattnet som är säkrast att nå. Vargen och branden vägs på samma sätt mot en törst som tär på hälsan',
+  kor: () => {
+    const VATTEN = ['dricka', 'dryck', 'smalta', 'ata_sno'], rad = SIM.LARMHOT.rovare!;
+    const valj = (s: SIM.State, p: SIM.Person) => { p.task = undefined; SIM.chooseTask(s, p); return (p.task as SIM.Task | undefined)?.act ?? ''; };
+    // rövarna rastar bara: de står kvar, och striden börjar när en bybo möter dem
+    const poang = Object.fromEntries(Object.entries(SIM.ROVARHANDLINGAR).map(([k, h]) => [k, h.poang])), rastar = () => { for (const [k, h] of Object.entries(SIM.ROVARHANDLINGAR)) h.poang = () => k === 'rasta' ? 99 : -1; };
+    const igen = () => { for (const [k, h] of Object.entries(SIM.ROVARHANDLINGAR)) h.poang = poang[k]!; };
+
+    // 1. ingen vågar möta den ensamma rövaren, som står vid byns gräns längst från vattnet i fyra timmar. Hälften har redan törstat länge
+    const lang = (() => {
+      const { s, f, folk, at, sta } = larmBy(1, 0.1), m = SIM.malet(s), w = SIM.drickPlats(s, folk[0]!)!; let bd = 0;
+      for (let v = 0; v < 24; v++) for (let d = 3; d < 60; d++) {
+        const x = Math.floor(m.x + Math.cos(v * Math.PI / 12) * d) + 0.5, y = Math.floor(m.y + Math.sin(v * Math.PI / 12) * d) + 0.5; if (SIM.utanforByn(s, x, y) < 3) continue;
+        const fri = SIM.freeNear(s, x, y), e = Math.hypot(fri.x - w.x, fri.y - w.y); if (Math.hypot(fri.x - x, fri.y - y) < 1 && e > bd) { bd = e; at[0] = fri; } break;
+      }
+      folk.forEach((p, i) => { p.torst = i % 2 ? 0 : 0.02; p.health = i % 2 ? 0.6 : 1; });
+      const druckit = new Set<number>(), gomt = new Set<number>(), t0 = s.now; let minst = 1, strid = false;
+      rastar();
+      try {
+        while (s.now - t0 < 4 * HOUR) {
+          sta(); for (const p of folk) p.gavSig = s.now; // alla har nyss gett upp
+          const fore = new Map(folk.map(p => [p.id, p.torst])); SIM.step(s, 60);
+          if (SIM.flockStrid(s, f)) strid = true;
+          for (const p of folk) if (SIM.alive(p)) { if (p.torst > fore.get(p.id)! + 0.2) druckit.add(p.id); if (p.task?.act === 'gomma') gomt.add(p.id); minst = Math.min(minst, p.health); }
+        }
+      } finally { igen(); }
+      return { folk: folk.length, kvar: f.folk.length, druckit: druckit.size, gomt: gomt.size, minst, strid, doda: folk.filter(p => !SIM.alive(p)).length };
+    })();
+
+    // 2. sex rövare står i byn inom synhåll för dem som gömt sig, och fem av dem försvinner
+    const sex = (() => {
+      const { s, f, kan, rov, at, sta } = larmBy(6, 3);
+      rastar();
+      try {
+        for (let i = 0; i < 8; i++) { sta(); SIM.step(s, 1); }
+        const mitt = { x: kan.reduce((a, p) => a + p.x, 0) / kan.length, y: kan.reduce((a, p) => a + p.y, 0) / kan.length }, l = Math.hypot(at[0]!.x - mitt.x, at[0]!.y - mitt.y);
+        at.forEach((a, i) => { at[i] = SIM.freeNear(s, mitt.x + (a.x - mitt.x) / l * 9, mitt.y + (a.y - mitt.y) / l * 9); });
+        for (let i = 0; i < 20; i++) { sta(); SIM.step(s, 1); }
+        const roller = () => kan.map(p => p.larmRoll?.roll ?? '-'), fore = roller(), stridFore = !!SIM.flockStrid(s, f);
+        for (const r of rov.slice(1)) r.gast!.flytt = true;
+        f.folk = [rov[0]!.id]; sta(); SIM.step(s, 1);
+        const efter = roller(), gor = kan.map(p => p.task?.act ?? '-'), t0 = s.now; let strid: number | undefined;
+        while (s.now - t0 < 5 * SIM.MIN && strid === undefined) { sta(); SIM.step(s, 1); if (SIM.flockStrid(s, f)) strid = (s.now - t0) / SIM.SEC; }
+        return { fore, stridFore, efter, gor, strid };
+      } finally { igen(); }
+    })();
+
+    // 3. samma by och en, sex eller tjugo rövare: hur mycket hotet väger, för dem som kan slåss och för barnen, och vad en törstig vuxen väljer
+    const vag = (n: number, torst: number, health = 1) => {
+      const { s, folk, kan } = larmBy(n), p = kan[2]!; Object.assign(p, { torst, health });
+      return { andel: (q => q.map(x => rad.fara(s, x) / SIM.rovarHot(s, x)))(folk), hot: rad.fara(s, p), nara: SIM.rovarHot(s, p), act: valj(s, p) };
+    };
+    const en = vag(1, 0.1), tjugo = vag(20, 0.1), tjugoDor = vag(20, 0, 0.2), storst = (a: number[]) => Math.max(...a);
+
+    // 4. vattnet: för var och en i byn står en rövare vid stranden som ligger närmast
+    const vatten = (() => {
+      const { s, folk, rov } = larmBy(1), r = rov[0]!;
+      return folk.map(p => {
+        const larm = p.larm; p.larm = undefined; const narmast = SIM.drickPlats(s, p)!; p.larm = larm; Object.assign(r, SIM.freeNear(s, narmast.x, narmast.y));
+        const sakrast = SIM.drickPlats(s, p)!, hot = (a: { x: number; y: number }) => SIM.hotKrok.vag(s, p, a.x, a.y);
+        return { mindre: hot(sakrast) < hot(narmast), bort: Math.hypot(sakrast.x - r.x, sakrast.y - r.y) };
+      });
+    })();
+
+    // 5. vargarna vid byn, och en eld i gräset: den som törsten tär på väger dem mot törsten, den som bara är törstig gör som förut
+    const varg = (n: number, torst: number, health = 1) => {
+      const { s, folk, kan } = larmBy(1), p = kan[2]!, v = SIM.freeNear(s, SIM.malet(s).x + 14, SIM.malet(s).y); s.rovare = undefined;
+      s.vargar = [{ id: 1, vargar: Array.from({ length: n }, (_, j) => SIM.VARG_ID + 8 + j), x: v.x, y: v.y, mx: v.x, my: v.y, gar: s.now + 48 * HOUR, hunger: 0.3, gor: 'stryker', sedd: s.now }];
+      for (const q of folk) q.larm = { varg: { t: s.now, vad: 'varg', storlek: n, led: 0 } }; Object.assign(p, { torst, health });
+      return valj(s, p);
+    };
+    const brand = (rutor: number, torst: number, health = 1) => {
+      const { s, folk, kan } = larmBy(1), p = kan[2]!; s.rovare = undefined;
+      const i = Math.floor(p.y) * SIM.W + Math.floor(p.x) + rutor; s.brand = { t: s.now, x: i % SIM.W, y: Math.floor(i / SIM.W), kalla: 'gnista', r: [[i, s.now, s.now + HOUR, 0]], ut: [], n: 1, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0, hot: 1 } as unknown as NonNullable<SIM.State['brand']>;
+      for (const q of folk) q.larm = { brand: { t: s.now, vad: 'brand', storlek: 1, led: 0 } }; Object.assign(p, { torst, health });
+      return valj(s, p);
+    };
+    const v1 = varg(1, 0.1), v1t = varg(1, 0), v6t = varg(6, 0), v6d = varg(6, 0, 0.2), b = brand(8, 0.1), bt = brand(8, 0), bn = brand(1, 0), REDO = Object.values(SIM.ROLLACT) as string[];
+    return [
+      [`byn gömmer sig för en ensam rövare som står kvar i fyra timmar (${lang.gomt} av ${lang.folk} gömde sig, ${lang.strid ? 'strid' : 'ingen strid'}), och alla får dricka (${lang.druckit}) och ingen dör (${lang.doda} döda, hälsan som minst ${lang.minst.toFixed(2)})`, lang.kvar === 1 && !lang.strid && lang.gomt === lang.folk && lang.druckit === lang.folk && lang.doda === 0],
+      [`när fem av sex rövare är borta väljs rollerna om genast (${sex.fore.join(', ')} blir ${sex.efter.join(', ')}: ${sex.gor.join(', ')}), och de som vågar möter den sista (efter ${sex.strid?.toFixed(0) ?? '-'} sekunder)`, !sex.stridFore && sex.fore.every(r => r === 'gomd') && sex.efter.includes('kampe') && sex.strid !== undefined],
+      [`en ensam rövare väger lite mot en by som kan stå emot, också för barnen (högst ${storst(en.andel).toFixed(2)} gånger närheten), och den törstige dricker (${en.act})`, storst(en.andel) < 0.5 && VATTEN.includes(en.act)],
+      [`ett starkt gäng väger som förut (${tjugo.hot.toFixed(3)} av ${tjugo.nara.toFixed(3)}), och den törstige gömmer sig (${tjugo.act}) tills törsten har tagit det mesta av hälsan (${tjugoDor.act})`, tjugo.andel.every(x => x === 1) && REDO.includes(tjugo.act) && VATTEN.includes(tjugoDor.act)],
+      [`de törstiga går inte till stranden där rövaren står utan dit hotet på vägen är mindre (${vatten.filter(v => v.mindre).length} av ${vatten.length}), och den som har ett annat vatten går dit (${storst(vatten.map(v => v.bort)).toFixed(0)} rutor från rövaren)`, vatten.every(v => v.mindre) && storst(vatten.map(v => v.bort)) > 20],
+      [`en varg: den som bara är törstig gör sig redo som förut (${v1}), den som törsten tär på dricker (${v1t}); sex vargar väntar hen in (${v6t}) tills hen är nära döden (${v6d})`, REDO.includes(v1) && VATTEN.includes(v1t) && REDO.includes(v6t) && VATTEN.includes(v6d)],
+      [`en eld åtta rutor bort: den som bara är törstig släcker som förut (${b}), den som törsten tär på dricker (${bt}), men är elden alldeles intill går den före (${bn})`, b === 'slacka' && VATTEN.includes(bt) && ['slacka', 'flyEld'].includes(bn)],
+    ];
+  },
+};
+
 SCENARIER.ifarten = {
   text: 'Steg 16.3.379: saker i farten hindras bara av försvarare. En rövare som flyr med tomma händer griper en yxa som ligger framme bredvid en bybo som sover eller gömmer sig, men inte bredvid en vaken kämpe eller någon som är med i en strid. Hen tar aldrig två saker, yxan är borta ur byn, och en hög hindras på samma sätt. Den som går hem utan att fly, nöjd eller för att flocken är klar, tar inget på vägen. Chansen är ungefär hälften för varje sekund, hur tiden än delas',
   lang: true,
