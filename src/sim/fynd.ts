@@ -14,7 +14,7 @@ import { kn, learnK, useK } from './kunskap';
 import { ageIndex } from './tid';
 import { underBuffert } from './forradsmal';
 import { LAGER, addTo, amountOf, foodOf } from './lager';
-import { DAY, H, HOUR, OX, OY, Person, State, T, W, egen, inMap, mapKey, tvaDelar, visning } from './typer';
+import { DAY, H, HOUR, OX, OY, Person, State, T, W, egen, inMap, mapKey, tvaDelar, visning, fragMinne } from './typer';
 import { FOREST, Ground, HIGH, VAG, isSoil } from './vag';
 import { ACTS, RedskapDef, SNABBARE } from './handlingar';
 import { balans } from './balans';
@@ -705,7 +705,7 @@ export function growFynd(s: State, hours: number, season: number, vaxt = 1, regn
   }
 }
 // hur mycket de bästa platserna inom räckhåll ger just nu (snitt av de tio bästa), räknas om en gång i timmen
-const prospects = new WeakMap<State, { hr: number; v: Partial<Record<string, number>> }>();
+const prospects = fragMinne<{ hr: number; v: Partial<Record<string, number>> }>();
 export function prospect(s: State, k: Kind) {
   const hr = Math.floor(s.now / HOUR);
   let c = prospects.get(s);

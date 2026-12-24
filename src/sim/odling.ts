@@ -7,7 +7,7 @@ import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent } from './folk';
 import { FYND, richness, takeFrom, rikNu } from './fynd';
 import { kunnighet, rivalFlit } from './ekonomi';
-import { DAY, H, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
+import { DAY, H, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
 import { balans } from './balans';
 import { chansTid, clamp, rnd } from './slump';
 import { getMap, hash } from './karta';
@@ -385,7 +385,7 @@ export function rutaFri(s: State, g: Grans, x: number, y: number, yxa = nTools(s
 // utanför byns område och så nära det som det går (utanforByn), lite ungskog och få buskar. Samma plats varje gång (ingen slump). Sparas per by
 // och timme (regel 4), ett svar för varje fråga (steg 15.1.230): fälten frågar med olika bredd och storlek, hagen med vatten och
 // ängen utan stråk, så de knuffar inte ut varandra. Allt töms när timmen eller byggV ändras
-const siteCache = new WeakMap<State, { tim: number; bv: number; m: Map<string, { x: number; y: number } | undefined> }>();
+const siteCache = fragMinne<{ tim: number; bv: number; m: Map<string, { x: number; y: number } | undefined> }>();
 // vatten: hagens plats (steg 15.1.144), som kostar 1 + vatten × avståndet till vattnet / sidan gånger mer
 // busk: vad en buske på platsen kostar. Hagen och ängen röjs inte (buskarna står kvar, och i hagen är de bete), så de frågar med 0
 export function faltSite(s: State, w: number, n: number, utanStrak = false, vatten = 0, busk = ODLING.buskKost) {
@@ -497,7 +497,7 @@ export function faltTillUppgift(s: State, p: Person): FaltUppgift | undefined {
   return nyttFaltUppgift(s, p);
 }
 // de andra i byn som saknar mat och kan betala för den: hur stor del av de vuxna utanför familjen, räknat en gång i timmen
-const KOPARE = new WeakMap<State, { t: number; ids: Set<number>; vuxna: number[] }>();
+const KOPARE = fragMinne<{ t: number; ids: Set<number>; vuxna: number[] }>();
 function matKopare(s: State) {
   const t = Math.floor(s.now / HOUR);
   let k = KOPARE.get(s);
@@ -882,7 +882,7 @@ export const FROSORTER = [...new Set(Object.values(GRODOR).map(g => g.fro))];
 
 // hur många familjer byn plockar vilda frön åt (steg 3.10.23.3): de som kan odla och saknar fält. Innan någon i byn kan odla
 // räknas alla familjer med en vuxen, så att plockandet ger tankar på odling. En gång i timmen (regel 4)
-const famCache = new WeakMap<State, { key: number; n: number }>();
+const famCache = fragMinne<{ key: number; n: number }>();
 export function fronFamiljer(s: State) {
   const key = Math.floor(s.now / HOUR), c = famCache.get(s);
   if (c && c.key === key) return c.n;
@@ -902,7 +902,7 @@ const FALTFRO_SET = new Set(FALTFRO);
 const VILD_GRODOR = new Set<string>(Object.values(VILDA).map(v => v.groda));
 // familjens sort (steg 15.1.210): den sort i grodorNu som familjen äger flest frön av, annars den som växer vilt. En gång i timmen
 // per person (regel 4)
-const sortCache = new WeakMap<State, { key: number; gr: GrodaSlag[]; m: Map<number, string | undefined> }>();
+const sortCache = fragMinne<{ key: number; gr: GrodaSlag[]; m: Map<number, string | undefined> }>();
 export function familjSort(s: State, p: Person): string | undefined {
   const key = Math.floor(s.now / HOUR);
   let c = sortCache.get(s);
@@ -931,7 +931,7 @@ export function utsadeBehall(s: State, p: Person, k: string) {
   return Math.max(0, Math.ceil(rutor * ODLING.froPerRuta - andra), Math.ceil(byns - 1e-9));
 }
 // familjerna utan fält per sort (som fronFamiljer), en gång i timmen
-const famSortCache = new WeakMap<State, { key: number; m: Map<string, number> }>();
+const famSortCache = fragMinne<{ key: number; m: Map<string, number> }>();
 function famUtanFalt(s: State) {
   const key = Math.floor(s.now / HOUR), c = famSortCache.get(s);
   if (c && c.key === key) return c.m;
@@ -973,7 +973,7 @@ export function froBrist(s: State, bar?: Partial<Record<string, number>>) {
 // var man plockar vilda frön med flit (val.ts, steg 2.10.11): den rikaste rutan med vilda grödor inom en halv dags gång,
 // och närmare är bättre. Ingen när byn har nog frön eller inget växer. Platsen räknas en gång i timmen och är samma för alla
 // (regel 4), tills den är tömd: då väljs en ny (steg 16.3.262), så att nästa som går inte kommer till en tom ruta
-const vildCache = new WeakMap<State, { key: number; at?: { x: number; y: number } }>();
+const vildCache = fragMinne<{ key: number; at?: { x: number; y: number } }>();
 export function vildFronPlats(s: State) {
   if (vildBrist(s) <= 0) return undefined;
   const key = Math.floor(s.now / HOUR), c = vildCache.get(s);

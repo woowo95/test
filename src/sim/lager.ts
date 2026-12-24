@@ -18,7 +18,7 @@ import { ATA, isFamily } from './behov';
 import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
-import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
+import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne } from './typer';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
@@ -1334,7 +1334,7 @@ export function wearStore(s: State, dtSec: number) {
 // Lösa saker och högar på marken (inte i en hylla, kista eller ett ställ) går att gå över, men långsamt (GANG.fartSaker i
 // gang.ts), så att folk hellre går runt. Rutorna räknas om en gång i timmen, i början av steget (steg.ts), så att alla lägen
 // räknar likadant
-const golvCache = new WeakMap<State, { h: number; g: object }>();
+const golvCache = fragMinne<{ h: number; g: object }>();
 TIMMINNEN.golv = { ut: s => { const c = golvCache.get(s), g = groundOf(s); return c && c.g === g && g.lost ? { h: c.h, l: binUt(g.lost) } : undefined; }, in: (s, v) => { const o = v as { h: number; l: string }, g = groundOf(s); g.lost = binIn(o.l, Uint8Array); golvCache.set(s, { h: o.h, g }); } }; // (steg 12.1.248)
 export function sakerPaGolvet(s: State) {
   const h = Math.floor(s.now / HOUR), g = groundOf(s), c = golvCache.get(s);
@@ -1827,7 +1827,7 @@ export function haulJob(s: State, near?: number, baraMat = false) {
 // lista; haulJob tar bort det som någon redan är på väg till och det som burits sedan dess
 interface Bara { x: number; y: number; k: string; d: number; sc: number; why: string; min?: number; ute?: true; hem?: true } // min: det flyttas till en lagerplats med högre prioritet än så (−Infinity: vilken som helst)
 // sorterad: samma lista i poängens ordning (stabilt, så att lika poäng står i listans ordning), om ingen poäng är NaN
-const barCache = new WeakMap<State, { key: string; l: Bara[]; sorterad?: Bara[] }>();
+const barCache = fragMinne<{ key: string; l: Bara[]; sorterad?: Bara[] }>();
 // bärlistan i överlämningen (steg 12.1.248, timminne.ts): den räknades när den först frågades i timmen, och arbetaren som börjar
 // mitt i timmen ska bära efter samma lista som sidan. Poängen kan vara oändlig, som JSON inte rymmer: den skrivs som text
 const talUt = (v: number) => Number.isFinite(v) ? v : String(v), talIn = (v: number | string) => typeof v === 'string' ? Number(v) : v;

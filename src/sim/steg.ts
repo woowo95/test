@@ -68,7 +68,7 @@ import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi'
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom, helaSaker } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, fireWant, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -91,11 +91,11 @@ import { chance, clamp, hash3, r3, rnd } from './slump';
 import { VAR, ageIndex, hourOf, isLight, klSlaget } from './tid';
 import { ACTS, redskapTal, toolRow, vaken } from './handlingar';
 import { kunnaVikt } from './kunna';
-import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
+import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4, fragMinne } from './typer';
 import { FOREST, findPath, wear } from './vag';
 import { barKropp, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
 import { nyttaLagg } from './vagnytta';
-import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
+import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor, morktTimme } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
 import { vargSteg, vargTimme, vargTornado, vargjaktSteg } from './varg';
@@ -104,7 +104,7 @@ import { resaSteg, resaBehov, ridBredvid } from './resa';
 import { rovarPrat, rovarSteg, rovarTornado, rovarFlockar } from './rovare';
 import { radNr, skrivHuvudRad } from './radtal';
 import { varldSteg } from './varldslag';
-import { arbTimTimme, projektSaknarRakna, redskapVikter, tillverkMin } from './projekt';
+import { arbTimTimme, bristEfterBygge, projektSaknarRakna, redskapVikter, tillverkMin } from './projekt';
 import { handelSteg, handlarVantarTimme, handlaKlar, handelsMalRakna, handelsTill, handlarPlats, handlarTornado, pratMedHandlare, varaKrok } from './handel';
 import { vaktSteg } from './vakt';
 import { jaktFramme, jaktKrok, jaktSteg } from './jakt';
@@ -572,6 +572,7 @@ export const TAKTER: Takt[] = [
   { namn: 'kartan', sek: 0, fn: s => { gridOf(s); stationRutor(s); sakerPaGolvet(s); angMark(s); } }, // väggarna och rummen, hyllorna och sakerna på golvet (steg 2.3.6), så att vägsökningen vet var de står
   { namn: 'rummens plus', sek: 3600, fn: s => rumPlusTimme(s) }, // det som passar bra ihop i rummen, räknat vid timmens början (rum.ts, steg 12.1.210)
   { namn: 'rummens finhet', sek: 3600, fas: 0.02, fn: (s, dt) => { finhetTimme(s); forvantanTimme(s, dt); } }, // steg 14.1.1, 14.1.3 och 16.3.2
+  { namn: 'de mörka platserna', sek: 3600, fn: s => morktTimme(s) }, // där byn behöver en fackla, före det som frågar efter dem i timmen (ljus.ts, steg 16.3.492)
   { namn: 'tidsåldern', sek: 60, fn: (s, _dt, c) => { if (c.ai !== s.lastAgeIdx) { s.lastAgeIdx = c.ai; log(s, AGES_BORJAR[c.ai], 'world'); } } },
   { namn: 'kaninerna', sek: 10, fn: (s, dt) => djurSteg(s, dt) }, // kaningrupperna väljer plats när deras tid börjar
   { namn: 'viltet', sek: 600, fn: (s, dt) => viltSteg(s, dt) }, // rådjurens och vildsvinens bestånd växer, och flockarna får sin storlek (djur.ts, steg 15.1.169)
@@ -737,6 +738,7 @@ export const TAKTER: Takt[] = [
   } },
   // förlossningen tar några minuter (FORLOPP), så barnet kommer i det slag då tiden är ute, före det var och en gör (steg 16.3.250)
   { namn: 'förlossningarna', sek: 0, fn: (s, _dt, c) => { for (const p of c.ppl) if (alive(p) && forlossKlar(s, p)) birth(s, p); } },
+  { namn: 'bristen efter ett bygge', sek: 0, fn: s => bristEfterBygge(s) }, // projektens brist räknas om när något byggts eller en sten brutits sedan sist, före valen (projekt.ts, steg 16.3.492)
   // det var och en gör: alla en bit i taget, sida vid sida. Den som står still vid ett arbete räknas inte förrän arbetet är
   // klart, KLOCKA.arbetsBit sekunder gått eller något nytt händer (vantar, steg 10.2.21); då räknas hela tiden på en gång
   { namn: 'aktiviteterna', sek: 0, fn: (s, dt, c) => {
@@ -843,7 +845,8 @@ function taktDt(s: State, t: Takt, i: number, now: number, dtSec: number) {
 }
 // raderna i TAKTER med de här namnen, räknade som slaget räknar dem (taktDt), utan resten av slaget: för mätverktygen som bara
 // kör en del av byn (npm run radhandel kör handlarnas rader, steg 15.1.83). Spelet anropar den aldrig
-export function taktRader(s: State, namn: readonly string[], dtSec: number) {
+export function taktRader(s: State, namn: readonly string[], dtSec: number) { simulera(() => taktRaderNu(s, namn, dtSec)); } // klockan räknar, inte en fråga (typer.ts)
+function taktRaderNu(s: State, namn: readonly string[], dtSec: number) {
   s.now += dtSec * SEC;
   const c: Slag = { dt: dtSec, t0: s.now - dtSec * SEC, now: s.now, ai: ageIndex(s), ppl: [], social: [] };
   TAKTER.forEach((t, i) => { if (!namn.includes(t.namn)) return; const dt = taktDt(s, t, i, s.now, dtSec); if (dt !== undefined) t.fn(s, dt, c); });
@@ -1130,7 +1133,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
 // var och en går lite vid sidan av, så att de inte täcker varandra
 const sida = (p: Person, f: number) => (((p.id * 37) % 7) - 3) * f / 3;
 // vägarna mellan två rutor sparas en stund: stigarna ändras långsamt, så de räknas om var fjärde timme och när något byggs
-const vagar = new WeakMap<State, { key: string; m: Map<number, number[] | null> }>();
+const vagar = fragMinne<{ key: string; m: Map<number, number[] | null> }>();
 // vägarna som räknats under de fyra timmarna följer med till arbetaren, så att den går samma väg som sidan hade gått (steg 12.1.248)
 TIMMINNEN.vagar = { ut: s => { const c = vagar.get(s); return c && { key: c.key, m: [...c.m] }; }, in: (s, v) => { const o = v as { key: string; m: [number, number[] | null][] }; vagar.set(s, { key: o.key, m: new Map(o.m) }); } };
 function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: number, x1: number, y1: number) {
@@ -1316,7 +1319,8 @@ function arrive(s: State, p: Person, tk: Task) {
       // stacken här har tömts sedan hen valde den: till nästa stack där hen får ta, som när en hög väljs (fetchSpot)
       const dit = bransle < 1 && e && fuelFor(s, p, fran) >= 1 ? narmasteMed(s, p, [...bransleSlag()], undefined, (x, y) => iRackhall(x, y, () => fuelFor(s, p, fran)) >= 1) : undefined;
       if (dit) { tk.tx = dit.x; tk.ty = dit.y; return; }
-      const n = !e || e.fuel >= fireWant(s, e) ? 0 : Math.max(Math.min(1, bransle), Math.floor(Math.min(fireWant(s, e) - e.fuel, iBorda('ved', capacity(s, p)), bransle)));
+      const vill = e ? onskanPa(s, p, e).v : 0; // samma önskan som valet frågar (steg 16.3.489)
+      const n = !e || e.fuel >= vill ? 0 : Math.max(Math.min(1, bransle), Math.floor(Math.min(vill - e.fuel, iBorda('ved', capacity(s, p)), bransle)));
       if (n <= 0 || !e) p.task = undefined;
       else {
         const at = eldXY(s, e);

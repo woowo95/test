@@ -10,6 +10,7 @@ import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
+import { valVakt } from '../../sim/val';
 import { jaktPlatsVid } from '../../sim/rovdjursjakt';
 import { START as VID_START } from '../../sim/paborjat';
 import { lasBy } from '../delby';
@@ -10928,7 +10929,7 @@ SCENARIER.hjalpslag = {
       SIM.uppdragFram(s, sl, s.now); SIM.besokIn(s, sl);
       SIM.useMap(b);
       for (const h of SIM.housesOf(b)) if (h.klar === undefined) h.klar = b.now;
-      for (const x of SIM.bitsOf(b)) { x.b = 1; x.mat = Math.max(x.mat, SIM.MATERIAL[x.m].n); }
+      for (const x of SIM.bitsOf(b)) { x.b = 1; x.mat = Math.max(x.mat, SIM.MATERIAL[x.m].n); SIM.groundOf(b).trees[x.y * SIM.W + x.x] = 0; } // där en vägg står finns inget träd, som när byn bygger själv
       for (const f of SIM.faltOf(b)) for (const r of SIM.rutorAv(f)) if (r.st === 'mogen') { r.st = 'vaxer'; r.v = 0.2; }
       SIM.useMap(s);
       return { s, b, sl, gaster: b.people.filter(x => x.gast?.hjalp) };
@@ -14855,5 +14856,66 @@ SCENARIER.helskala = {
     const filer = readdirSync(mapp).filter(f => f.endsWith('.ts')).map(f => [f, skalorI(kalla(f))] as const).filter(q => q[1].length), fel = filer.flatMap(([f, l]) => l.filter(x => !['1', '2', 'FILT_SKALA'].includes(x)).map(x => `${f}: ${x}`));
     ut.push([`kartans lager får bara hela skalor (${filer.reduce((a, q) => a + q[1].length, 0)} bilder i ${filer.length} filer; fel: ${fel.join('; ') || 'inga'})`, filer.length >= 4 && !fel.length]);
     return ut;
+  },
+};
+
+SCENARIER.nattved = {
+  text: 'Steg 16.3.489: den som fryser och går efter ved får lägga den på elden. Alla sover en natt, elden glöder utan ved och veden finns; den sparade önskan på elden är noll. En vaknar och fryser, väljer att lägga på ved, tar den vid första försöket, och elden brinner upp igen. Vill ingen ha elden tas ingen ved. Det gäller också en eld som inte är hens egen och som ligger längre från veden än den som sitter vid den: den som går efter ved till en eld är på väg dit. Valet att tända och kolet ur en utbrunnen eld frågar samma önskan (onskanPa i eld.ts)',
+  kor: () => {
+    const prov = (warm: number, glod: boolean) => {
+      const s = SIM.createState(3, START); klockan(s, 1);
+      for (let i = 0; i < 24 * 30 && (SIM.isLight(s.now) || SIM.coldOf(SIM.temperature(s)) > 0); i++) s.now += HOUR; // en natt utan kyla: bara den egna kölden räknas
+      SIM.setAmount(s, 'ved', 40); setItems(s, { torrgras: 20, grenar: 20, flinta: 2, ved: 40 }); setMat(s, { torkat: 60, bar: 40 }); // (veden ligger längre från elden än den som sitter vid den, ELD.vidR)
+      Object.assign(s.fire, { lit: false, fuel: 0, ring: true, lightings: 1, emberUntil: glod ? s.now + SIM.ELD.glodTim * HOUR : undefined });
+      for (const q of living(s)) Object.assign(q, { warm: 1, task: { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 6 * HOUR, carry: 0, why: 'prov', dark: true } });
+      // önskan räknas av spelets eget steg medan alla sover, och hen vaknar just efter: nästa gång den räknas är hen redan vid veden
+      s.fire.want = 99; for (let i = 0; i < 20 && s.fire.want === 99; i++) SIM.step(s, SIM.nastaSteg(s)); const sparad = s.fire.want ?? 0;
+      const p = vuxna(s)[0]!; vidStack(s, p, 'ved'); // hen vaknar intill veden, innan önskan på elden räknats om
+      Object.assign(p, { warm, task: undefined, food: 1, energy: 1 });
+      return { s, p, sparad };
+    };
+    const { s, p, sparad } = prov(0.3, true), ved0 = SIM.fuelStock(s);
+    // det spelet självt väljer, och det som händer med valet: varje gång hen väljer elda räknas (valVakt), och veden som läggs på
+    const lyss = valVakt.lyss, t0 = s.now, fyll = () => s.fire.log.filter(r => r.k === 'fyll' && r.t >= t0 && r.id === p.id);
+    let val = 0, valde: SIM.Act | undefined;
+    valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); if (b === s && q === p && !s.fire.lit) { valde ??= q.task?.act; if (q.task?.act === 'elda') val++; } };
+    try { SIM.chooseTask(s, p); while (s.now < t0 + HOUR && !s.fire.lit) SIM.step(s, SIM.nastaSteg(s)); } finally { valVakt.lyss = lyss; }
+    const bar = fyll()[0]?.n ?? 0;
+    const brinner = s.fire.lit, tid = (s.now - t0) / SIM.MIN, fuel = s.fire.fuel;
+    // en annan lägereld än hens egen: den första är död, och den andra glöder längre från närmaste ved än den som sitter vid den
+    const a = prov(0.3, false), at = { x: Math.floor(SIM.eldXY(a.s, a.s.fire).x + 14), y: Math.floor(SIM.eldXY(a.s, a.s.fire).y) };
+    const andra = Object.assign(SIM.newFire(), { id: 901, at, ring: true, lightings: 1, folk: [], emberUntil: a.s.now + SIM.ELD.glodTim * HOUR }) as SIM.Fire;
+    a.s.eldar = [andra]; Object.assign(a.p, { x: at.x + 1.5, y: at.y + 1.5 }); SIM.touch(a.s);
+    const bort = Math.hypot(SIM.fetchSpot(a.s, 'ved', a.p).x - at.x - 0.5, SIM.fetchSpot(a.s, 'ved', a.p).y - at.y - 0.5), hemma = SIM.hemEld(a.s, a.p) === andra, a0 = a.s.now;
+    SIM.chooseTask(a.s, a.p); const aVal = a.p.task?.act, aRef = a.p.task?.ref; let aTog = 0, aByte = false, raknas = false;
+    while (a.s.now < a0 + HOUR && !andra.lit) {
+      SIM.step(a.s, SIM.nastaSteg(a.s)); const t = a.p.task;
+      if (t?.act === 'elda' && t.phase === 'go' && Math.hypot(a.p.x - at.x - 0.5, a.p.y - at.y - 0.5) > SIM.ELD.vidR && andra.wantBy === a.p.id) raknas = true; // stepFire räknar hen medan hen går efter veden
+      if (t?.act === 'elda') aTog = Math.max(aTog, t.carry); else if (!andra.lit) aByte = true;
+    }
+    const aTid = (a.s.now - a0) / SIM.MIN;
+    // ingen vill ha elden: den som ändå står vid veden för elden tar ingen
+    const n = prov(1, true), nu0 = SIM.fuelStock(n.s);
+    n.p.task = { act: 'elda', phase: 'go', tx: n.p.x, ty: n.p.y, until: n.s.now + HOUR, carry: 0, why: 'prov', dark: true };
+    const vill = SIM.onskanPa(n.s, n.p, n.s.fire).v, valjer = !!SIM.eldaVal(n.s, n.p);
+    let tog = 0; for (let i = 0; i < 60; i++) { SIM.step(n.s, 1); if (n.p.task?.act === 'elda') tog = Math.max(tog, n.p.task.carry); }
+    // elden är helt slocknad: den som vaknar och fryser väljer att tända den genast, och den som är varm gör det inte
+    const k = prov(0.3, false), tander = !!SIM.tandaVal(k.s, k.p), v = prov(1, false), varm = !!SIM.tandaVal(v.s, v.p);
+    // kolet i den utbrunna elden: den som är varm får ta det, den som fryser och vill ha elden igen låter det ligga
+    const kol = (o: { s: SIM.State; p: SIM.Person }) => { o.s.fire.ash = 3; o.s.fire.ashUntil = o.s.now + SIM.DAY; return SIM.ARBETEN.find(r => r.id === 'kol')!.poang!({ s: o.s, p: o.p, a: SIM.ageOf(o.p, o.s.now) } as never) as number; };
+    const branning = SIM.kolKrok.branning; SIM.kolKrok.branning = () => 5; // byn behöver kol
+    let kolKall = 0, kolVarm = 0; try { kolKall = kol(k); kolVarm = kol(v); } finally { SIM.kolKrok.branning = branning; }
+    return [
+      [`alla sover: den sparade önskan på elden är ${sparad}`, sparad === 0 && k.sparad === 0],
+      [`den som vaknar och fryser väljer att lägga ved på elden (${valde})`, valde === 'elda'],
+      [`hen tar ved vid första försöket (valde elda ${val} gång, ${bar} ved)`, bar >= 1 && val === 1],
+      [`veden hamnar på elden, som brinner upp igen (efter ${tid.toFixed(1)} min, ${fuel.toFixed(1)} ved på elden, ${(ved0 - SIM.fuelStock(s)).toFixed(1)} ur förrådet)`, brinner && fuel >= 1 && ved0 - SIM.fuelStock(s) >= 1 - 1e-9],
+      [`den som fryser vid en eld som inte är hens egen, ${bort.toFixed(1)} rutor från veden, väljer att lägga ved på den (${aVal})`, !hemma && bort > SIM.ELD.vidR && a.sparad === 0 && aVal === 'elda' && aRef === andra.id],
+      ['och räknas som på väg till den medan hen går efter veden, så att elden har en önskan', raknas],
+      [`hen tar ved vid första försöket (${aTog}) och elden brinner (efter ${aTid.toFixed(1)} min)`, aTog >= 1 && !aByte && andra.lit && andra.fuel >= 1],
+      [`vill ingen ha elden (${vill.toFixed(2)}) väljer ingen det och ingen ved tas (${tog})`, vill === 0 && !valjer && tog === 0 && Math.abs(SIM.fuelStock(n.s) - nu0) < 1e-6],
+      ['är elden slocknad väljer den som vaknar och fryser att tända den, och den som är varm gör det inte', tander && !varm],
+      [`kolet i den utbrunna elden tas av den som är varm (${kolVarm.toFixed(2)}), inte av den som fryser och vill ha elden (${kolKall.toFixed(2)})`, kolVarm > 0 && kolKall === 0],
+    ];
   },
 };

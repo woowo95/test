@@ -5,7 +5,7 @@
 // går till företaget, köper vid disken som en bybo (kassa.ts), äter vid bordet, köper mer så länge något lockar och går hem. Det
 // hen köpt kommer till hembyns rad och silvret ur den. Hur hen blev bemött (omdömet) ändrar relationen, mest för den med ämbete
 import type { Person, State } from './typer';
-import { DAY, HOUR, HOUR_S, MIN, SEC, W } from './typer';
+import { DAY, HOUR, HOUR_S, MIN, SEC, W, fragMinne } from './typer';
 import { balans } from './balans';
 import { clamp, hash3 } from './slump';
 import { ALDER, count, log, makeName } from './folk';
@@ -76,7 +76,7 @@ export function lockar(f: Foretag, k: Klan): number {
 const gastSilver = (r: VarldRad | undefined, rang: Rang) => { const hem = Math.floor((r?.tal.silver ?? 0) / Math.max(1, r?.tal.folk ?? 1) * rang.silver); return Math.min(r ? Math.floor(r.tal.silver) : rang.minst, Math.max(rang.minst, hem)); };
 // det en vanlig gäst från grannbyn k kan betala med (steg 15.1.13): silvret och värdet av varorna hen packar ur hembyns överskott,
 // som när hen kommer (nyForetagsgast). Räknas en gång i timmen per by
-const pungMinne = new WeakMap<Klan, { t: number; v: number }>();
+const pungMinne = fragMinne<{ t: number; v: number }, Klan>();
 export function gastPung(s: State, k: Klan): number {
   const tim = Math.floor(s.now / HOUR), m = pungMinne.get(k);
   if (m && m.t === tim) return m.v;

@@ -17,7 +17,7 @@ import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, gjort, living, log, upptagen } from './folk';
 import { getable } from './behov';
 import { amountOf, gain } from './lager';
-import { DAY, H, HOUR, Person, State, T, W } from './typer';
+import { DAY, H, HOUR, Person, State, T, W, fragMinne } from './typer';
 import { stadium, tradArt } from './trad';
 import { utanforByn } from './omrade';
 import { heligRuta } from './kultlatt';
@@ -240,7 +240,7 @@ export function hamlaVal(s: State, p: Person): number | undefined {
 }
 // björken som hamlas härnäst: den närmaste vuxna björken nära byn. Samma för alla under timmen (regel 4), så att inte varje vuxen
 // söker igenom hela kartan i sitt val
-const bjorkCache = new WeakMap<State, { key: string; i?: number }>();
+const bjorkCache = fragMinne<{ key: string; i?: number }>();
 function nyBjork(s: State): number | undefined {
   const key = `${Math.floor(s.now / HOUR)}|${hamladeOf(s).length}`, c = bjorkCache.get(s);
   if (c && c.key === key) return c.i;
