@@ -277,7 +277,8 @@ SCENARIER.banerkarta = {
     const flagga = (r: typeof a) => !!r.tr?.flagga && SIM.flaggNyckel(r.tr.flagga) === SIM.flaggNyckel(SIM.radFlagga(r.vl, r.rad));
     // en by sparad innan rättningen (sparversion 84), med ett baner på kämpens plats
     const g0 = SIM.createState(3, Date.UTC(2026, 0, 1)), g1 = SIM.newTing(g0, 'baner', 1, SIM.BYN); g1.hos = undefined; g1.x = 157.63; g1.y = 112.41; g0.v = 84;
-    const g2 = JSON.parse(JSON.stringify(g0)) as SIM.State; SIM.migrate(g2); const gammalt = g2.ting!.find(q => q.id === g1.id)!;
+    (g0.gastTing ??= []).push({ ...g1, id: g1.id + 1, x: 90.27, y: 80.9 }); // och gängets, som blir byns när byn vinner
+    const g2 = JSON.parse(JSON.stringify(g0)) as SIM.State; SIM.migrate(g2); const gammalt = g2.ting!.find(q => q.id === g1.id)!, gangets = g2.gastTing!.find(q => q.id === g1.id + 1)!;
     return [
       [`gängets bärare har banret i handen från början (${a.bar?.name ?? 'ingen'}), och det är inget vapen (${a.vapen0 ?? 'inget'})`, !!a.bar && a.vapen0 !== 'baner'],
       ['banret är kvar i handen när vapnet byts', a.kvar],
@@ -285,7 +286,7 @@ SCENARIER.banerkarta = {
       [`ett baner som ligger kvar när byn vunnit blir en trofé (${b.tr?.flagga ? SIM.flaggText(b.tr.flagga) : 'ingen'})`, !!b.tr && b.tr.trofe === b.rad.nr && flagga(b)],
       ['inget ofärgat baner blir kvar som byns', !a.ofargad && !b.ofargad],
       [`det ligger på en hel ruta (${b.tr?.x}, ${b.tr?.y})`, Number.isInteger(b.tr?.x) && Number.isInteger(b.tr?.y)],
-      [`ett baner med decimaler i en sparad by laddas på en hel ruta (${gammalt.x}, ${gammalt.y})`, gammalt.x === 157 && gammalt.y === 112],
+      [`ett baner med decimaler i en sparad by laddas på en hel ruta (${gammalt.x}, ${gammalt.y}), också gängets (${gangets.x}, ${gangets.y})`, gammalt.x === 157 && gammalt.y === 112 && gangets.x === 90 && gangets.y === 80],
     ];
   },
 };

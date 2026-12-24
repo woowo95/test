@@ -381,7 +381,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const l = p.langtan as Record<string, number | { t: number; g: number }> | undefined; if (l) for (const k in l) { const v = l[k]; if (typeof v === 'number') l[k] = { t: v, g: 1 }; } }
   }],
   [85, 'sakerna på marken ligger på hela rutor: ett baner som föll i en strid låg kvar på kämpens plats med decimaler (steg 16.1.79), och den som skulle bära in det hittade inget där', s => {
-    for (const q of s.ting ?? []) if (q.x !== undefined && q.y !== undefined) { q.x = Math.floor(q.x); q.y = Math.floor(q.y); }
+    for (const q of [...s.ting ?? [], ...s.gastTing ?? []]) if (q.x !== undefined && q.y !== undefined) { q.x = Math.floor(q.x); q.y = Math.floor(q.y); }
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
