@@ -18,7 +18,7 @@ import { temperature, vaderNu } from './vader';
 import { ALDER, ageOf, count, forstaGang, living, log, ova, upptagen } from './folk';
 import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
-import { Act, Fire, HOUR, Person, State, Task, W, inMap } from './typer';
+import { Act, Fire, HOUR, Person, State, Task, W, inMap, fragMinne } from './typer';
 import { BYN } from './egendom';
 import { gruppOf, karRymmerAv } from './saker';
 
@@ -249,7 +249,7 @@ const krukVal = (s: State, p: Person, finns: (g: GrodaSlag) => boolean) => {
   return bast;
 };
 // hur många blommor byn vill ha: en per ledig kruka vars ägare hellre vill ha en blomma än en ört. Räknas en gång i timmen
-const villCache = new WeakMap<State, { h: number; n: number }>();
+const villCache = fragMinne<{ h: number; n: number }>();
 TIMMINNEN.blomVill = { ut: s => villCache.get(s), in: (s, v) => { villCache.set(s, v as { h: number; n: number }); } }; // (steg 12.1.248)
 export function blommaVill(s: State) {
   const h = Math.floor(s.now / HOUR), c = villCache.get(s);

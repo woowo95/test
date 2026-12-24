@@ -36,7 +36,7 @@
 import { balans } from './balans';
 import { TIMMINNEN } from './timminne';
 import { LandmarkId } from './landmarken';
-import { H, HOUR, Person, State, Task, W } from './typer';
+import { H, HOUR, Person, State, Task, W, fragMinne } from './typer';
 import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { temperature, vaderNu, vantadRegn, vantadTemp } from './vader';
 import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, stat, log, ova } from './folk';
@@ -1658,7 +1658,7 @@ function rutorDit(s: State, fran: { x: number; y: number }, till: { x: number; y
 // ledens fara per dygn på vägen från hemmet till en plats (steg 16.3.266, Lederna i tal): risken för vägens händelser som kan skada
 // en resenär (skadar i VAGHANDELSER), räknad på vägens rutor (vagForlustLangs): högre på obanad mark och nära ett rövarläger.
 // Den räknas en gång i timmen per plats och är densamma för alla som väger resan
-const ledFaraMinne = new WeakMap<State, { h: number; m: Map<number, number> }>();
+const ledFaraMinne = fragMinne<{ h: number; m: Map<number, number> }>();
 TIMMINNEN.ledFara = { ut: s => { const e = ledFaraMinne.get(s); return e && { h: e.h, m: [...e.m] }; }, in: (s, v) => { const o = v as { h: number; m: [number, number][] }; ledFaraMinne.set(s, { h: o.h, m: new Map(o.m) }); } };
 function ledFara(s: State, hem: VarldPlats, mal: VarldPlats) {
   const h = Math.floor(s.now / (RESA.poangTim * HOUR));
@@ -1672,7 +1672,7 @@ export interface ResPlan { mal: number; namn: string; skal: ResmalId; uppdrag?: 
 // resans poäng för varje plats räknas en gång per RESA.poangTim timmar och person (steg 12.1.11): målen med poängen utan byns
 // förråd, som bara är en faktor. En resenär väljer alltså på poäng som kan vara en timme gammal (sex minuter i verkligheten)
 interface ResMal extends Omit<ResPlan, 'sc'> { bas: number; d: number } // d: dygnen utan avrundning
-const resMalMinne = new WeakMap<State, Map<number, { h: number; l: ResMal[] }>>();
+const resMalMinne = fragMinne<Map<number, { h: number; l: ResMal[] }>>();
 TIMMINNEN.resMal = { ut: s => { const m = resMalMinne.get(s); return m?.size ? [...m] : undefined; }, in: (s, v) => { resMalMinne.set(s, new Map(v as [number, { h: number; l: ResMal[] }][])); } }; // (steg 12.1.248)
 // den resa personen helst skulle samla till och dess poäng (utan bruset); fd och wd är dygnen byns mat och ved räcker
 export function resaPlan(s: State, p: Person, fd: number, wd: number): ResPlan | undefined {
@@ -1699,7 +1699,7 @@ function matUtan(s: State, mat: number) {
   for (const x of l) for (let m = x.n; m > 0 && i < mat && x.d > i / matPerResenar(); m--) i++;
   return mat - i;
 }
-const hallerMinne = new WeakMap<State, { t: number; l: { d: number; n: number }[] }>();
+const hallerMinne = fragMinne<{ t: number; l: { d: number; n: number }[] }>();
 function matHaller(s: State) {
   let e = hallerMinne.get(s);
   if (e?.t !== s.now) hallerMinne.set(s, e = { t: s.now, l: FOOD.map(k => ({ d: hallerDygn(s, k), n: Math.floor(amountOf(s, k) + 1e-9) })).filter(x => x.n > 0).sort((a, b) => a.d - b.d) });
