@@ -281,6 +281,7 @@ SCENARIER.banerkarta = {
       [`en bybo tar upp det: byn har en trofé med gängets flagga från ${a.rad.namn} (${a.tr?.flagga ? SIM.flaggText(a.tr.flagga) : 'ingen'})`, !!a.tr && a.tr.trofe === a.rad.nr && flagga(a) && a.tr.hos === a.p.id],
       [`ett baner som ligger kvar när byn vunnit blir en trofé (${b.tr?.flagga ? SIM.flaggText(b.tr.flagga) : 'ingen'})`, !!b.tr && b.tr.trofe === b.rad.nr && flagga(b)],
       ['inget ofärgat baner blir kvar som byns', !a.ofargad && !b.ofargad],
+      [`det ligger på en hel ruta (${b.tr?.x}, ${b.tr?.y})`, Number.isInteger(b.tr?.x) && Number.isInteger(b.tr?.y)],
     ];
   },
 };
