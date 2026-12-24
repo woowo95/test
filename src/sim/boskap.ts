@@ -159,7 +159,7 @@ const ullDjur = (s: State, ag: number | readonly number[]) => agda(s, ag).filter
 // djuren p får och kan klippa nu, i dagsljus
 const klippbara = (s: State, p: Person) => {
   if (ageOf(p, s.now) < ALDER.vuxen || iIstiden(kalender(s).ai)) return []; // i istiden behöver fåret ullen
-  const l = ullDjur(s, tarAv(p)).filter(d => (d.ull ?? 0) >= 1 && !upptagen(s, p, 'klippa', d.id));
+  const l = ullDjur(s, tarAv(p)).filter(d => (d.ull ?? 0) >= 1 && !upptagen(s, p, 'klippa', d.id) && kanHallas(s, d)); // inte ett djur som är skrämt eller leds (steg 16.3.449)
   return l.length && klippRedskap(s, p) ? l : [];
 };
 // En vuxen med kniv eller ullsax klipper ett får vars ull vuxit ut, i dagsljus och utom i istiden; ullen blir fårets ägares (eller byns).

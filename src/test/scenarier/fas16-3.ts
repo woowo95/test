@@ -4271,7 +4271,7 @@ SCENARIER.karrad = {
     const fore = SIM.vattenSak();
     // en ny behållare: bara en rad i SAKER med fälten kar och klunkar, och raden i VATSKOR.vatten.i
     SK.lagel = { namn: 'Lägel', skaffa: { av: { virke: 1, rep: 1 }, min: 5, tek: 'tunna' }, vikt: 2, klunkar: 12, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, kar: { rymmer: 3, den: 'lägeln', en: 'lägeln' } };
-    LIST.push('lagel'); VI.push('lagel');
+    SIM.passarI('vatten');LIST.push('lagel'); VI.push('lagel'); SIM.passande.delete('vatten'); // listan kan vara räknad av ett annat prov i samma körning
     try {
       // fylls, töms och blir kvar: en by där lägeln är den enda behållaren
       const s = SIM.createState(3, START), p = vuxna(s)[0]!;
@@ -4323,7 +4323,7 @@ SCENARIER.karrad = {
         [`vattnet räcker lika långt: ${klunkar(lag)} klunkar i läglarna mot ${klunkar(sack)} i säckarna, i färre läglar (${lag.pb?.vatten} mot ${sack.pb?.vatten})`, klunkar(lag) >= klunkar(sack) - SIM.klunkarAv('lagel') && (lag.pb?.vatten ?? 0) <= (sack.pb?.vatten ?? 0)],
         [`full lägel i packningen ger sina klunkar (${SIM.fullaKlunkar({ lagel: 2, vattensack: 1 })}), sällskapet säljer den inte, och en by i världen packar den när den kan göra den`, SIM.fullaKlunkar({ lagel: 2, vattensack: 1 }) === 32 && !SIM.saljbar('lagel') && SIM.vattenSakFor(['vattensack']) === 'vattensack' && SIM.vattenSakFor(['vattensack', 'tunna']) === 'lagel'],
       ] as [string, boolean][];
-    } finally { delete SK.lagel; LIST.splice(LIST.indexOf('lagel'), 1); VI.splice(VI.indexOf('lagel'), 1); }
+    } finally { delete SK.lagel; LIST.splice(LIST.indexOf('lagel'), 1); VI.splice(VI.indexOf('lagel'), 1); SIM.passande.delete('vatten'); }
   },
 };
 
@@ -15211,7 +15211,8 @@ function skalorI(kalla: string): string[] {
 SCENARIER.helskala = {
   text: 'Steg 16.3.488: varje sak i SAKER ritas i skala 1 i en station, i handen, på en filt, i luften och över en överlämning, med sin kartbild om den har en och annars sin egen bild, och med mitten där den ska vara. På en filt håller sig sakerna inom filtens sidor, den främre över den bakre, och en full filt visar så många slag som får plats. Kartans lager får bara hela skalor',
   kor: () => {
-    const alla = Object.keys(SIM.SAKER), ritat: { k: string; x: number; y: number; sc: number }[] = [];
+    // (det som ligger gömt i en annan stack, giftsvampen bland svampen, ritas aldrig: fältet i på raden)
+    const alla = Object.keys(SIM.SAKER).filter(k => !(SIM.SAKER as Record<string, SIM.SakDef | undefined>)[k]!.i), ritat: { k: string; x: number; y: number; sc: number }[] = [];
     const ik: Ritare = { add: (k, x, y, sc) => { ritat.push({ k, x, y, sc }); } }, rita = (f: () => void) => { ritat.length = 0; f(); return [...ritat]; };
     const A = { x: 100, y: 200 }, B = { x: 140, y: 180 };
     // var saken ritas, och var mitten ska vara (utan den på filten, som prövas för sig)
