@@ -14743,7 +14743,9 @@ SCENARIER.helskala = {
         const v = Array.from({ length: n }, (_, i) => ryms[(j * 131 + i * 37 * (j + 1)) % ryms.length]!), slag = new Set(v.map(sakIkon)).size, r = rita(() => paFilten(ik, v, filt, A.x, A.y)), agare = new Map<string, number>();
         r.forEach((q, i) => {
           if (q.sc !== 1) skala++;
-          for (const [dx, dy] of formAv(q.k).p) {
+          const { px, py } = formAv(q.k);
+          for (const [j, dx] of px.entries()) {
+            const dy = py[j]!;
             const x = q.x + formAv(q.k).x + dx - A.x - Y.x, y = q.y + formAv(q.k).y + dy - A.y - Y.y;
             if (x < 0 || y < 0 || x >= Y.w || y >= Y.h) ute++;
             agare.set(`${x},${y}`, i);
@@ -14752,7 +14754,7 @@ SCENARIER.helskala = {
         const fot = (q: { k: string; y: number }) => q.y + formAv(q.k).y + formAv(q.k).h;
         if (r.some((q, i) => i > 0 && fot(q) < fot(r[i - 1]!))) bak++;
         const syns = r.map(() => 0); for (const i of agare.values()) syns[i]!++;
-        if (r.some((q, i) => syns[i]! < formAv(q.k).p.length * FILT_SYNS)) dolda++;
+        if (r.some((q, i) => syns[i]! < formAv(q.k).px.length * FILT_SYNS)) dolda++;
         const g = gickIn(v); if (g.length) till.push(`${n} varor: ${g.join(' ')}`);
         if (r.length < Math.min(n, 2)) fa++;
         if (n === 20) { n20++; antal.push(new Set(r.map(q => q.k)).size); if (r.length < slag) full++; }
