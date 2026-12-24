@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527 och 16.3.535).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528 och 16.3.535).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17719,5 +17719,50 @@ SCENARIER.sedblekna = {
         [`raderna i fliken Seder summerar till byns mål hela tiden (störst skillnad ${Math.max(...m.map(x => x.skillnad)).toExponential(1)}), och den vuxna finns i raden tills upplevelsen är glömd`, m.every(x => x.skillnad < 1e-9) && m.map(x => x.iRaden).join() === 'true,true,true,true,false,false'],
       ] as [string, boolean][];
     });
+  },
+};
+
+SCENARIER.vanamal = {
+  text: 'Steg 16.3.528: vanan gäller målet, inte metoden. Av lika personer med lika många timmar har den som fällt och huggit, den som grävt torv och den som samlat grenar lika stor lust till ved, den som fiskat mindre, och den som klyvt virke ingen vana vid ved. I samma lägen väljer den vana ved lika ofta vilket sätt hen än brukar, oftare än fiskaren och klyvaren, och skälet säger Brukar göra det; sättet väljs efter vad det ger. Yrkestaggen och timmarna räknas fortfarande per handling',
+  kor: () => {
+    const { ACTS, ACT_LIST } = SIM, T = 20;
+    const VANOR: Record<string, [SIM.Act, number][]> = { yxa: [['falla', T / 2], ['hugga', T / 2]], grenar: [['ved', T]], torv: [['torv', T]], fiske: [['fiske', T]], virke: [['klyva', T]], ingen: [['promenad', T]] };
+    const namn = Object.keys(VANOR);
+    const vanj = (p: SIM.Person, k: string) => { p.habit = {}; for (const [a, h] of VANOR[k]!) SIM.addHabit(p, a, 1, h); };
+    const lika = (x: number, y: number) => Math.abs(x - y) < 1e-9;
+    // samma person med var och en av vanorna: bara vanan skiljer
+    const s = SIM.createState(9, START), p = nyInvanare(s, 'm', 30);
+    const lust = (k: string, w: SIM.Act) => { vanj(p, k); return SIM.arbetsLust(s, p, w); };
+    const ved = Object.fromEntries(namn.map(k => [k, lust(k, 'ved')])), fiske = lust('fiske', 'fiske'), utan = lust('ingen', 'fiske');
+    // valen: samma by, samma stund och samma slump, en gång med varje vana
+    const antal: Record<string, number> = {}, brukar: Record<string, number> = {}, satt: Record<string, Set<string>> = {};
+    for (const k of namn) { antal[k] = brukar[k] = 0; satt[k] = new Set(); }
+    for (let fro = 1; fro <= 8; fro++) for (const tim of [9, 11, 14, 16]) {
+      const g = SIM.createState(fro, START); klockan(g, tim);
+      const q0 = nyInvanare(g, 'm', 30); q0.hunger = q0.rest = q0.social = q0.warm = q0.torst = q0.toa = 1; q0.task = undefined;
+      if (fro % 2) SIM.addTool(g, 'yxa', q0); // hälften av lägena har en yxa, så att båda sätten finns
+      for (const k of namn) {
+        const b = SIM.cloneState(g), q = b.people.find(x => x.id === q0.id)!;
+        vanj(q, k); SIM.chooseTask(b, q);
+        const t = q.task as SIM.Task | undefined;
+        if (t && ACTS[t.act].vanaMal === 'ved' || t?.act === 'ved') { antal[k]!++; satt[k]!.add(t!.act); }
+        if (t?.act === 'ved' && t.why?.includes('Brukar göra det')) brukar[k]!++;
+      }
+    }
+    const v = (k: string) => `${k} ${antal[k]} (${[...satt[k]!].join(', ')}; Brukar göra det ${brukar[k]})`;
+    vanj(p, 'yxa');
+    const total = SIM.habitTotal(p), mal = (a: SIM.Act) => [...SIM.sammaMal(a)].sort().join();
+    return [
+      [`den som fällt och huggit, den som grävt torv och den som samlat grenar har lika stor lust till ved (${ved.yxa!.toFixed(2)}, ${ved.torv!.toFixed(2)}, ${ved.grenar!.toFixed(2)})`, lika(ved.yxa!, ved.grenar!) && lika(ved.torv!, ved.grenar!)],
+      [`den som fiskat har mindre lust till ved (${ved.fiske!.toFixed(2)}) men mer till fiske (${fiske.toFixed(2)} mot ${utan.toFixed(2)})`, ved.fiske! < ved.yxa! && fiske > utan],
+      [`den som bara klyvt virke har ingen vana vid ved (${ved.virke!.toFixed(2)}, utan vana ${ved.ingen!.toFixed(2)})`, lika(ved.virke!, ved.ingen!)],
+      [`målet ved har handlingarna ${mal('ved')}, och en handling utan fältet är sitt eget mål`, mal('ved') === 'falla,hugga,torv,ved' && mal('hugga') === mal('ved') && ACT_LIST.every(a => SIM.sammaMal(a).includes(a) && (ACTS[a].vanaMal !== undefined || a === 'ved' || SIM.sammaMal(a).length === 1))],
+      [`i samma lägen väljer den vana ved lika ofta vilket sätt hen än brukar (av ${8 * 4} val: ${namn.map(v).join('; ')})`, antal.yxa === antal.grenar && antal.torv === antal.grenar],
+      ['och oftare än den som fiskat, klyvt virke eller saknar vana', ['fiske', 'virke', 'ingen'].every(k => antal[k]! < antal.yxa!)],
+      ['skälet säger Brukar göra det lika ofta för alla tre, och aldrig för de andra', brukar.yxa! > 0 && brukar.yxa === brukar.grenar && brukar.torv === brukar.grenar && !brukar.fiske && !brukar.virke && !brukar.ingen],
+      ['sättet väljs efter vad det ger och inte efter vanan: samma sätt för alla tre, både grenar och yxa', [...satt.yxa!].sort().join() === [...satt.grenar!].sort().join() && satt.yxa!.has('ved') && satt.yxa!.size > 1],
+      [`timmarna räknas per handling: hälften fälla, hälften hugga och inget samla grenar (${SIM.habitShare(p, ['falla'])}, ${SIM.habitShare(p, ['hugga'])}, ${SIM.habitShare(p, ['ved'])})`, total === T && SIM.habitShare(p, ['falla']) === 0.5 && SIM.habitShare(p, ['hugga']) === 0.5 && SIM.habitShare(p, ['ved']) === 0],
+      ['och Trähuggare är fortfarande fälla, hugga, klyva och samla grenar, inte torv', ['falla', 'hugga', 'klyva', 'ved'].every(a => SIM.harYrke(a as SIM.Act, 'Trähuggare')) && !SIM.harYrke('torv', 'Trähuggare')],
+    ] as [string, boolean][];
   },
 };

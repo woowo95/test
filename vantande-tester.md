@@ -209,3 +209,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.527 Vuxnas upplevelser bleknar också i sederna (ändrar byarna)
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Spelet ska inte vara oförändrat från det första dygn då en vuxens upplevelse bleknat ett steg utan att glömmas (15 dygn, 15 år i spelet, drygt två veckor i verkligheten), så `npm run samma` ger skillnader därefter.
+
+## Steg 16.3.528 Vanan gäller målet, inte metoden (ändrar byarna)
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Spelet ska inte vara oförändrat från den första gången någon fällt, huggit eller grävt torv, så `npm run samma` ger skillnader därefter.
