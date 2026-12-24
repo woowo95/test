@@ -17106,7 +17106,8 @@ SCENARIER.projektvag = {
         klockan(s, 10); p.task = undefined; pigg(p); s.delning = { andel: 1 }; s.arbBehov = undefined; s.handelsMal = undefined; SIM.chooseTask(s, p); // varorna till handlaren är gjorda
         const t = p.task as SIM.Task | undefined, x = slag(t); if (x === 'annat') continue;
         if (foljd.at(-1) !== x) foljd.push(x);
-        kor(s, 2, () => { if (p.task !== t) return; for (const q of living(s)) { pigg(q); if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, dark: false, why: '' } as SIM.Task; } });
+        // också det hen väljer när det första är klart räknas: yxan och bänken kan hinnas med på samma två timmar
+        kor(s, 2, () => { if (p.task !== t) { const y = slag(p.task); if (y !== 'annat' && foljd.at(-1) !== y) foljd.push(y); return; } for (const q of living(s)) { pigg(q); if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, dark: false, why: '' } as SIM.Task; } });
       }
       bank = harBank(s); nya = SIM.tingOf(s).filter(t => t.k === 'yxa').length - yxor;
       stort = by(STORT); sv = valj(stort);
