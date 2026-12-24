@@ -5068,6 +5068,7 @@ SCENARIER.mogen = {
       SIM.setAmount(s, 'flinta', SIM.materialBuffert(s, 'flinta') - 1);
       for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); // utsädet räcker: annars går hen efter vilda frön (steg 16.3.262)
       SIM.setAmount(s, 'rolleka', 0); if (full) SIM.put(s, 'rolleka', 10, { [p.id]: 10 });
+      SIM.arbetsTimme(s); // klockan räknar vad byn behöver före valen (steg 16.3.492)
       const c = { s, p, v: { act: 'vila', why: '', dur: 0 }, a: ageOf(p, s.now), lazy: 0, light: true } as never;
       const sc = (id: string) => SIM.ARBETEN.find(r => r.id === id)!.poang!(c);
       const ort = sc('ortPlocka'), leta = sc('leta'), behov = SIM.behovAv(s, p, 'rolleka');
