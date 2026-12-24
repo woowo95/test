@@ -149,3 +149,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas: fågelflockarnas storlek följer beståndet i `s.vilt.fagel`, som är 1 i en gammal by). För långa för molnet; scenariot `fagelbestand` är grönt.
 - Balansen: fågelbeståndet växer med `FAGEL.vaxer` 0,5 och `FAGEL.invandrar` 0,1 om dygnet, mellan rådjuret (0,1 och 0,02) och haren (1 och 0,1). Se i fasens Balans hur många fåglar byarna fäller och om flockarna hinner växa till sig.
+
+## Steg 16.3.516 Fångstgropen fångar de stora djur som går där
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med fällor: gropen tar också vildsvin, och fångsten ur alla fällor bärs hem av den som vittjar i stället för att ligga i förrådet direkt). Inget sparat fält ändras. För långa för molnet; scenariot `gropvilt` är grönt.
+- Balansen: chansen `MJARDE.gropFangst` 0,05 per timme är densamma för ett vildsvin som för ett rådjur, och turerna hem med fångsten ur fällorna tar tid som de inte tog förut. Se i fasens Balans hur ofta fällorna vittjas och hur mycket vildsvin groparna ger.

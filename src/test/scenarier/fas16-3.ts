@@ -39,7 +39,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, harHamtat } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, harHamtat, vittjaHem } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -4672,7 +4672,7 @@ SCENARIER.kopjamfor = {
     const c = SIM.cloneState(s), cw = vuxna(c)[2]!;
     c.samlaGer = undefined; c.hemburet = undefined;
     const m = { id: 1, k: 'mjarde', x: Math.floor(cw.x), y: Math.floor(cw.y), ag: cw.id, fisk: { abborre: 3 }, n: 3 } as SIM.Mjarde; SIM.mjardarOf(c).push(m);
-    cw.task = uppg('vittja', cw); SIM.vittja(c, cw, m); SIM.samlaTimme(c, 3600);
+    cw.task = uppg('vittja', cw); vittjaHem(c, cw, m); SIM.samlaTimme(c, 3600);
     const mjarde = SIM.samlaPerTimme(c, 'mat');
     const f = (x?: number) => (x ?? 0).toFixed(4);
     const samlar = (id: 'mat' | 'ved'): readonly string[] => (SIM as unknown as { samlar?: (id: 'mat' | 'ved') => readonly string[] }).samlar?.(id) ?? []; // (finns inte i den gamla koden)
@@ -15320,7 +15320,7 @@ SCENARIER.falldjur = {
     const full0 = SIM.timTillFull(H1.s, sn), harar = prova(H1.s, sn, 'kanin', SIM.djurOf, 6000, 3), enHare = 1 / (MJARDE.snaraFangst);
     const kvarHar = nara(SIM.djurOf(H1.s), H1.at).length, takt = [H1.n, kvarHar], full1 = SIM.timTillFull(H1.s, Object.assign({}, sn, { c: 1, n: 0 }));
     const ettDjur = 1 / (SIM.kaningrupper(H1.s) * (SIM.KANINER.storlek[0]! + SIM.KANINER.storlek[1]!) / 2);
-    SIM.vittja(H1.s, pH, sn); const hem = SIM.amountOf(H1.s, 'vilt');
+    vittjaHem(H1.s, pH, sn); const hem = SIM.amountOf(H1.s, 'vilt');
     // fåglarna: bara fåglar, som är borta ur flocken
     const fa = SIM.sattVid(F1.s, vuxna(F1.s)[0]!, 'snara', F1.at.x, F1.at.y), faglar = prova(F1.s, fa, 'fagel', SIM.faglarOf, 6000, 2);
     // där inget djur går fångar varken snaran eller buren något, hur rikt viltet än är i kartan
@@ -15358,6 +15358,69 @@ SCENARIER.falldjur = {
       [`när vildsvinen går inom räckhåll sätts den ut utanför byn där de går (${svinVid} vildsvin nära)`, !!bur && svinVid > 0 && avBy],
       [`buren där fångar en kulting (${rad(kult)}), och vildsvinen blir färre (${f0} och sedan ${f1})`, kult.length === 1 && kult[0]!.k === 'kulting' && kult[0]!.n === 1 && kult[0]!.grupp === 1 && f1 === f0 - 1 && kult[0]!.bestand > 0],
     ] as Koll[];
+  },
+};
+
+SCENARIER.gropvilt = {
+  lang: true,
+  text: 'Steg 16.3.516: fångstgropen fångar de stora djur som går där. En grop där bara vildsvin går grävs där och fångar ett vildsvin, en vid rådjuren ett rådjur, och det närmaste djuret av arten är borta ur sin flock och beståndet blir ett djur mindre. Där bara harar går fångar den inget. Den som vittjar bär hem djuret som jägaren det fällda: det som är för tungt styckas vid gropen med kniven, delarna som ryms bärs hem till fots och resten ligger kvar som en hög där, och den som orkar bär djuret helt. Det som inte ryms i bördan är kvar i gropen till nästa tur',
+  kor: () => {
+    const { MJARDE, FLOCKARTER, DJUR, SAKER, MIN } = SIM, avst = (a: { x: number; y: number }, x: number, y: number) => Math.hypot(a.x - x - 0.5, a.y - y - 0.5);
+    const arter = ['vildsvin', 'radjur'] as const, andra = { vildsvin: 'radjur', radjur: 'vildsvin' } as const;
+    const djur = (s: SIM.State, art: string) => SIM.flockOf(s, FLOCKARTER[art]!), nara = (s: SIM.State, art: string, x: number, y: number) => djur(s, art).filter(d => avst(d, x, y) <= MJARDE.viltR);
+    const ettDjur = (art: string) => { const f = FLOCKARTER[art]!.tal; return 1 / (f.grupper * (f.storlek[0]! + f.storlek[1]!) / 2); };
+    const fanga = (s: SIM.State, m: SIM.Mjarde) => { for (let h = 0; h < 6000 && !m.n; h++) SIM.stepMjardar(s, 3600); };
+    const koll: Koll[] = [];
+    // arten ensam vid gropen: den som gräver står 14 rutor från flocken, och platsen är den spelet väljer
+    const prov = (art: typeof arter[number]) => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const s = SIM.createState(seed, START); klockan(s, 10); s.mjardar = [];
+        const p = vuxna(s)[0]!, g = SIM.flockGrupper(s, FLOCKARTER[art]!)[0]; if (!g) continue;
+        p.x = Math.min(SIM.W - 2, Math.max(1, g.x + (g.x > SIM.W / 2 ? -14 : 14))); p.y = g.y;
+        const at = SIM.fallPlats(s, p, 'grop'); if (!at || !nara(s, art, at.x, at.y).length || SIM.flockGrupper(s, FLOCKARTER[andra[art]]!).some(q => avst(q, at.x, at.y) < 25)) continue;
+        return { s, p, at };
+      }
+      return undefined;
+    };
+    for (const art of arter) {
+      const P = prov(art);
+      if (!P) { koll.push([`en by där bara ${FLOCKARTER[art]!.namn} går nära den plats som väljs för gropen`, false]); continue; }
+      const { s, p, at } = P, m = SIM.sattVid(s, p, 'grop', at.x, at.y), fore = djur(s, art), b0 = SIM.viltBestand(s, art), a0 = djur(s, andra[art]).length;
+      const forst = [...fore].sort((a, b) => avst(a, at.x, at.y) - avst(b, at.x, at.y))[0]!, n0 = nara(s, art, at.x, at.y).length, tim = SIM.timTillFull(s, m);
+      fanga(s, m);
+      const efter = djur(s, art), b1 = SIM.viltBestand(s, art);
+      koll.push([`gropen grävs där ${n0} ${FLOCKARTER[art]!.namn} går, utanför byn, och fångar ett ${FLOCKARTER[art]!.namn} (${JSON.stringify(m.fisk)}); chansen följer hur många de är (full om ${tim.toFixed(0)} timmar)`,
+        !SIM.iByn(s, at.x, at.y) && m.n === 1 && Object.keys(m.fisk).join() === DJUR[art].sak && m.fisk[DJUR[art].sak] === 1 && Math.abs(tim - MJARDE.max / (MJARDE.gropFangst * n0)) < 1e-6]);
+      koll.push([`det närmaste är borta ur flocken (${fore.length} och sedan ${efter.length}), och beståndet är ${((b0 - b1) / ettDjur(art)).toFixed(2)} djur mindre; ${FLOCKARTER[andra[art]]!.namn} är lika många`,
+        efter.length === fore.length - 1 && !efter.some(d => d.id === forst.id) && Math.abs(b0 - b1 - ettDjur(art)) < 1e-9 && djur(s, andra[art]).length === a0]);
+    }
+    // där bara harar går fångar gropen inget
+    const hs = SIM.createState(1, START); klockan(hs, 10); hs.mjardar = [];
+    const hg = SIM.grupperOf(hs).find(g => arter.every(a => !nara(hs, a, Math.floor(g.x), Math.floor(g.y)).length));
+    const hm = hg && SIM.sattVid(hs, vuxna(hs)[0]!, 'grop', Math.floor(hg.x), Math.floor(hg.y)); for (let h = 0; h < 6000; h++) SIM.stepMjardar(hs, 3600);
+    koll.push([`en grop bland harar fångar inget på 6 000 timmar (${hm?.n})`, hm?.n === 0]);
+    // hem med djuret, som spelet gör det: den som är framme vid gropen vittjar den och går hem med bördan
+    const hem = (art: typeof arter[number], stark: boolean, antal = 1) => {
+      const s = SIM.createState(1, START); klockan(s, 10); s.mjardar = [];
+      const p = vuxna(s)[0]!, k = DJUR[art].sak, del = DJUR[art].del, f = SIM.eldXY(s, s.fire); p.tek = { ...p.tek, kniv: 1 }; SIM.addTool(s, 'kniv', p);
+      p.pot.styrka = stark ? 40 : 4;
+      let at = { x: 0, y: 0 }; for (let d = 14; d < 40; d++) { const x = Math.floor(f.x) + d, y = Math.floor(f.y); if (SIM.usable(s, x, y) && !SIM.isStored(s, x, y) && !SIM.iByn(s, x, y)) { at = { x, y }; break; } }
+      const m = SIM.sattVid(s, p, 'grop', at.x, at.y); m.fisk = { [k]: antal }; m.n = antal;
+      p.x = at.x + 0.5; p.y = at.y + 0.5; p.hunger = p.torst = p.rest = p.somn = 1;
+      const t0 = s.now, t: SIM.Task = { act: 'vittja', phase: 'do', tx: p.x, ty: p.y, until: s.now + 5 * MIN, carry: 0, why: '', ref: m.id }; p.task = t;
+      let vid = 0, borda = '', iForrad = 0, tomt = false;
+      for (let i = 0; i < 3600 && p.task === t; i++) { SIM.step(s, 2); if (t.items && !borda) { borda = JSON.stringify(t.items); iForrad = SIM.amountOf(s, k) + SIM.amountOf(s, del); tomt = m.n === antal - 1; } if (t.phase === 'do') vid = s.now - t0; }
+      return { s, k, del, borda, iForrad, tomt, kvar: m.n, bytt: p.task === t, vid: vid / MIN, hel: SIM.amountOf(s, k), delar: SIM.amountOf(s, del), hog: SIM.paMarken(s, del), skinn: Object.keys(DJUR[art].skinn).reduce((n, q) => n + SIM.paMarken(s, q), 0) };
+    };
+    for (const art of arter) {
+      const h = hem(art, false), alla = Math.ceil(SIM.viktOf(h.k) / SIM.viktOf(h.del));
+      koll.push([`den som inte orkar bära ${SAKER[h.k]!.namn.toLowerCase()} (${SIM.viktOf(h.k)} kilo) styckar det vid gropen (${h.vid.toFixed(1)} minuter), bär ${h.borda} (${h.iForrad} i förrådet tills hen är hemma) och lägger det i förrådet (${h.delar}); ${h.hog} delar och ${h.skinn} skinn ligger kvar`,
+        !h.bytt && h.kvar === 0 && h.iForrad === 0 && h.hel === 0 && h.delar >= 1 && h.delar + h.hog === alla && h.hog >= 1 && h.skinn > 0 && h.vid >= alla * SIM.STYCK.minPerDel - 0.1]);
+    }
+    const st = hem('radjur', true), tva = hem('vildsvin', false, 2);
+    koll.push([`den starka bär rådjuret helt (${st.borda}; ${st.hel} i förrådet, ${st.delar} delar)`, !st.bytt && st.iForrad === 0 && st.hel === 1 && st.delar === 0 && st.hog === 0]);
+    koll.push([`med två vildsvin i gropen tar den som vittjar det ena, och det andra är kvar i gropen (${tva.kvar})`, tva.tomt && tva.kvar === 1 && tva.delar >= 1]);
+    return koll;
   },
 };
 

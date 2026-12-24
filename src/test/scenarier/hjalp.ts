@@ -539,3 +539,10 @@ export function medTroshus(s: State, tr: SIM.Tro, altare = true) {
 export const tvaVarianter = (v: readonly unknown[]) => v.length >= 2;
 // gör två invånare till ett par (bara partnern, inga känslor), och svarar med vilka ett bröllop mellan dem gäller
 export const brudpar = (a: Person, b: Person) => { a.partner = b.id; b.partner = a.id; return [a.id, b.id]; };
+// p tömmer fällan m och bär hem fångsten, i så många turer som behövs (steg 16.3.516)
+export function vittjaHem(s: SIM.State, p: SIM.Person, m: SIM.Mjarde) {
+  for (let i = 0; i < SIM.MJARDE.max && m.n > 0; i++) {
+    const t: SIM.Task = { act: 'vittja', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', ref: m.id };
+    SIM.vittja(s, p, m, t); SIM.storeLoad(s, t, undefined, undefined, p.id);
+  }
+}

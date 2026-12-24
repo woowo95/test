@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as SIM from '../../sim';
 import { husPa } from './byggnader';
-import { tvaVarianter, samlarTur, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
+import { tvaVarianter, samlarTur, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel, vittjaHem } from './hjalp';
 import { GRAFER, grafHtml } from '../../ui/graf';
 import { setByn } from '../../ui/lage';
 import { lasBy } from '../delby';
@@ -737,31 +737,33 @@ SCENARIER.gropplats = {
   text: 'Fångstgropen grävs nära rådjurens väg och fångar där rådjuren går förbi, inte där det bara finns harar (steg 13.4.3)',
   kor: () => {
     const s = SIM.createState(1, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
-    const gs = SIM.radjurGrupper(s), R = SIM.MJARDE.sattUtR + SIM.RADJUR.vagR + 2;
+    // gropen fångar alla stora djur (steg 16.3.516): platserna utan djur ligger långt från alla arter på dess rad
+    const stora = () => SIM.FALLOR.grop.arter!.flatMap(a => SIM.flockGrupper(s, SIM.FLOCKARTER[a]!)), radjurNara = (x: number, y: number) => SIM.viltNara(s, ['radjur'], x, y, SIM.MJARDE.viltR).length;
+    const gs = stora(), R = SIM.MJARDE.sattUtR + SIM.MJARDE.viltR + 2;
     let langt: { x: number; y: number } | undefined;
     for (let y = 2; y < SIM.H - 2 && !langt; y += 4) for (let x = 2; x < SIM.W - 2; x += 4) if (gs.every(g => Math.hypot(g.x - x, g.y - y) > R)) { langt = { x, y }; break; }
     const utan = !!langt && !SIM.fallPlats(s, langt, 'grop');
     const g0 = SIM.radjurGrupper(s)[0]!; p.x = g0.x + 12; p.y = g0.y; // den som gräver är en bit från en rådjursgrupp
-    const at = SIM.fallPlats(s, p, 'grop')!, vag0 = SIM.radjurNara(s, at.x, at.y);
+    const at = SIM.fallPlats(s, p, 'grop')!, vag0 = radjurNara(at.x, at.y);
     // en ruta med harar men utan rådjur: den med mest vilt i viltkartan av dem som ligger långt från rådjurens väg
     let hare: { x: number; y: number } | undefined, hv = 0;
     for (let y = 2; y < SIM.H - 2; y++) for (let x = 2; x < SIM.W - 2; x++) {
-      if (SIM.iByn(s, x, y) || SIM.radjurGrupper(s).some(g => Math.hypot(g.x - x, g.y - y) < 60)) continue; // långt från rådjuren
+      if (SIM.iByn(s, x, y) || stora().some(g => Math.hypot(g.x - x, g.y - y) < 60)) continue; // långt från de stora djuren
       const v = SIM.richness(s, 'jakt', x, y); if (v > hv) { hv = v; hare = { x, y }; }
     }
     s.mjardar = [];
     const vid = SIM.sattVid(s, p, 'grop', at.x, at.y), harar = SIM.sattVid(s, p, 'grop', hare!.x, hare!.y);
     let nara = 0; const fangst = new Map<SIM.Mjarde, number>();
     for (let h = 0; h < 60; h++) { // samma stund prövad många timmar, medan rådjuren står kvar
-      nara += SIM.radjurNara(s, at.x, at.y); SIM.stepMjardar(s, 3600);
+      nara += radjurNara(at.x, at.y); SIM.stepMjardar(s, 3600);
       for (const m of s.mjardar) { fangst.set(m, (fangst.get(m) ?? 0) + m.n); m.fisk = {}; m.n = 0; } // vittjas varje timme
     }
     const fVid = fangst.get(vid) ?? 0, fHarar = fangst.get(harar) ?? 0;
     return [
-      ['utan rådjur inom räckhåll grävs ingen grop', utan],
+      ['utan stora djur inom räckhåll grävs ingen grop', utan],
       [`gropen grävs där rådjuren går (${vag0} rådjur nära, ${Math.round(Math.hypot(at.x - p.x, at.y - p.y))} rutor bort)`, vag0 > 0],
       [`rådjur stod nära gropen ${nara} gånger (en gång per timme och rådjur)`, nara > 0],
-      [`det fångade rådjuret är borta ur flocken (${SIM.radjurNara(s, at.x, at.y)} kvar nära av ${vag0})`, fVid === 0 || (s.djurDoda?.length ?? 0) >= fVid],
+      [`det fångade rådjuret är borta ur flocken (${radjurNara(at.x, at.y)} kvar nära av ${vag0})`, fVid === 0 || (s.djurDoda?.length ?? 0) >= fVid],
       [`gropen på rådjurens väg fångade ${fVid} rådjur, den bland hararna ${fHarar}`, fVid > 0 && fHarar === 0],
     ];
   },
@@ -2866,7 +2868,7 @@ SCENARIER.fallvittj = {
     f.fangst = n0;
     const fangst = Object.values(m.fisk).reduce((a, b) => a + b, 0), djur = m.n, kvar = s.mjardar.includes(m), full = SIM.timTillFull(s, m) === 0;
     const vilt0 = SIM.amountOf(s, 'vilt') + SIM.amountOf(s, 'fagel');
-    SIM.vittja(s, p, m);
+    vittjaHem(s, p, m);
     const fick = SIM.amountOf(s, 'vilt') + SIM.amountOf(s, 'fagel') - vilt0, borta = !s.mjardar.includes(m);
     // en snara med en enda hare i vittjas
     const m2 = SIM.sattUt(s, p, 'snara')!; m2.fisk = { vilt: 1 }; m2.n = 1;
