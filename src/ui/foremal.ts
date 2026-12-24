@@ -83,6 +83,9 @@ const rokIkoner = new Ikoner(rokLayer); // gnistorna och röken över elden (ste
 // skicket som färg: grönt, gult, rött
 // en färg i talform till närmaste färg i paletten
 const palTal = (c: number) => fargTal(narmast('#' + c.toString(16).padStart(6, '0')));
+// vätskans färg i en behållare och i hon, som närmaste färg i paletten, räknad en gång per vätska
+const vatskTal = new Map<string, number>();
+const vatskFarg = (v: keyof typeof VATSKOR) => { let t = vatskTal.get(v); if (t === undefined) vatskTal.set(v, t = palTal(VATSKOR[v].farg)); return t; };
 const condCol = (c: number) => c >= 0.5 ? 0x647025 : c >= 0.25 ? 0xb2921b : 0xa14808; // oliv, senap och rost ur paletten
 // var ikonerna ligger i rutan, bakersta först
 const PILE_LAYOUT = [[[4, 5]], [[1, 5], [7, 5]], [[4, 1], [1, 5], [7, 5]], [[2, 0], [6, 1], [0, 5], [8, 5]]];
@@ -99,7 +102,7 @@ function drawPile(pl: Pile, t: number) {
   // en behållare med något i (steg 9.4.14, platshållare tills Björn valt i bildstilen): en yta i vätskans färg
   const ting = pl.id !== undefined ? tingIdn.get(pl.id) : undefined, inne = ting?.inne;
   // ytan där vätskan syns (steg 9.4.14; Björns val, steg 11.14.1): innanför kanten överst i lerkrukan och näveraskan, i världspixlar från rutan
-  const yta = () => { if (!inne) return; const r = YTA_BEH[pl.k] ?? [6, 4, 4, 2]; g().beginFill(inne.f && FARGER[inne.f as FargId] ? fargTal(farg(FARGER[inne.f as FargId].ramp, 2)) : VATSKOR[inne.v].farg).drawRect(x0 + r[0], y0 + r[1], r[2], r[3]).endFill(); };
+  const yta = () => { if (!inne) return; const r = YTA_BEH[pl.k] ?? [6, 4, 4, 2]; g().beginFill(inne.f && FARGER[inne.f as FargId] ? fargTal(farg(FARGER[inne.f as FargId].ramp, 2)) : vatskFarg(inne.v)).drawRect(x0 + r[0], y0 + r[1], r[2], r[3]).endFill(); };
   const ensam = (k: string) => { const w = iconCanvas(k).width || 8; if (w > 8) lagg(k, x0, y0 - 3); else lagg(k, x0 + 4, y0 + 3); yta(); };
   if (pl.gor) { ensam(pl.gor); framsteg(x0 + 12.5, y0 + 1.5, pl.klar ?? 0, g()); return; } // påbörjat: framstegscirkeln i hörnet
   // lerkrukan (steg 10.7.2): ett av tre utseenden efter krukan själv, och växten i den
@@ -283,7 +286,7 @@ function lagerMark(w: number, h: number) {
 }
 const VAGG_KANT = 4; // så många punkter av en vägg bakom en station inne som bilden får täcka (steg 9.2.41)
 // tingen efter id och det som står vid en station (inte i någons hand eller lass), räknat en gång per bildruta (kodgenomgången 405)
-const SKYLT_FARG: Record<string, number> = { mat: 0xb0603a, bransle: 0x8a5a2b, material: 0x8c8a80, redskap: 0x5f6a72, utlager: 0x6e5a8a }; // platshållarens bräda per sort (steg 16.1.170)
+const SKYLT_FARG: Record<string, number> = { mat: 0xbd753e, bransle: 0x7d5b40, material: 0xa0947d, redskap: 0x61767a, utlager: 0x7b5b89 }; // platshållarens bräda per sort, i palettens färger (steg 16.1.170)
 let tingIdn = new Map<number, Ting>(), tingVid = new Map<number, Ting>();
 export function drawStructures(t: number) {
   const tab = ui.tab, folk = arbetandeNu(); // den som arbetar vid stationerna, en gång per bildruta (kodgenomgången 414)
@@ -298,7 +301,7 @@ export function drawStructures(t: number) {
     structG.beginTextureFill({ texture: lagerMark(z.w, z.h), matrix: new PIXI.Matrix().translate(z.x * TS, z.y * TS) }).drawRect(z.x * TS, z.y * TS, z.w * TS, z.h * TS).endFill();
     if (on) structG.lineStyle(1, 0xdad0bb).drawRect(z.x * TS + 0.5, z.y * TS + 0.5, z.w * TS - 1, z.h * TS - 1).lineStyle(0); // bara den valda platsen får en hel ram
     const sk = lagerSkylt(s, z); // skylten (steg 16.1.170): platshållare, en stolpe med en bräda i sortens färg, tills bilden är vald
-    if (sk) { const X = sk.x * TS, Y = sk.y * TS; hogGrafer.ta(hogOrdning.ta(sk.x, sk.y, 'marke')).beginFill(0x6b4a2b).drawRect(X + 7, Y + 6, 2, 9).endFill().beginFill(SKYLT_FARG[z.slag!] ?? 0x9a7b4f).drawRect(X + 3, Y + 2, 10, 6).endFill(); }
+    if (sk) { const X = sk.x * TS, Y = sk.y * TS; hogGrafer.ta(hogOrdning.ta(sk.x, sk.y, 'marke')).beginFill(0x5e3c24).drawRect(X + 7, Y + 6, 2, 9).endFill().beginFill(SKYLT_FARG[z.slag!] ?? 0x987e62).drawRect(X + 3, Y + 2, 10, 6).endFill(); }
   });
   drawBuild();
   pileIcons.start(); rokIkoner.start(); mattIkoner.start(); hogIkoner.start(); hogToppar.start();
@@ -346,7 +349,7 @@ export function drawStructures(t: number) {
     const vaggOvan = !!st.inne && bitAt(s, st.x, st.y - 1)?.k === 'vagg', y0 = d?.hard || v && upp < 0 && iconCanvas(ik).width * punkt < w ? st.y * TS - (upp >> 1) /* härden ligger i golvet, mitt på sina rutor (hardBild), och en stående bild som är mindre än rutorna åt båda hållen står också mitt på dem (steg 16.3.467) */ : vaggOvan ? Math.max(st.y * TS - upp, st.y * TS - VAGG_KANT) : st.y * TS - upp;
     pileIcons.add(isKlar(st) ? smutsIkon(ik, smutsGrad(s.now, st.klar)) : ik, x0, y0, punkt); // en station i bruk blir smutsigare (steg 5.1.7.3)
     if (!isKlar(st)) { framsteg(st.x * TS + w / 2, y0 + 3, stationKlar(st)); continue; }
-    if (st.k === 'vattenho' && !kb && (st.vatten ?? 0) > 0) { const f = Math.min(1, st.vatten! / HO.rymmer); overG.beginFill(VATSKOR.vatten.farg).drawRect(st.x * TS + 3, y0 + 8 + Math.round(2 * (1 - f)), 10, 1 + Math.round(f)).endFill(); } // vattnet i hon, efter hur fylld den är (steg 10.10.30); bildstilens ho har vattnet i bilden
+    if (st.k === 'vattenho' && !kb && (st.vatten ?? 0) > 0) { const f = Math.min(1, st.vatten! / HO.rymmer); overG.beginFill(vatskFarg('vatten')).drawRect(st.x * TS + 3, y0 + 8 + Math.round(2 * (1 - f)), 10, 1 + Math.round(f)).endFill(); } // vattnet i hon, efter hur fylld den är (steg 10.10.30); bildstilens ho har vattnet i bilden
     if (st.fyllt && st.fyllt > 0.1 && upp <= 0) { const f = clamp(st.fyllt, 0, 1); overG.beginFill(0x2f261d).drawEllipse(st.x * TS + TS / 2, st.y * TS + TS / 2 + 1, 5 * f, 4 * f).endFill(); } // latrinen mörknar när den fylls (smuts.ts); utedassets grop ligger under huset och syns inte
     if ((st.q ?? 0) >= MASTERVERK) glans(st.x * TS + w - 3, st.y * TS + 3, t, st.id, st.q === PERFEKT);
     // stubbarna (Björn valde den korta stocken efter v89) är en ruta stora: framför bänken och runt bordet
