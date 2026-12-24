@@ -7113,3 +7113,29 @@ SCENARIER.nattved = {
     ];
   },
 };
+
+SCENARIER.krukastar = {
+  lang: true,
+  text: 'Steg 16.3.294: krukan som bränns vid elden bärs inte in i förrådet förrän den är klar (branns i kruka.ts, haulJob i lager.ts). Elden brinner och byn lever som vanligt: krukan står kvar på sin ruta tills den är bränd, och sedan bärs den in',
+  kor: () => {
+    const ut: { flyttad: number; brand: boolean; job: boolean; efter: boolean }[] = [];
+    for (let i = 1; i <= 4; i++) {
+      const s = SIM.createState(i, START); klockan(s, 9); setFood(s, 300); tandEld(s); s.fire.fuel = 1000;
+      const p = vuxna(s)[0]!, e = SIM.eldXY(s, s.fire), k = SIM.addTool(s, 'lerkruka_mellan', p);
+      const at = SIM.GRANNAR4.map(([dx, dy]) => ({ x: e.x + dx, y: e.y + dy })).find(a => !SIM.blocked(s, a.x + 0.5, a.y + 0.5) && !SIM.stacksOf(s).some(q => q.x === a.x && q.y === a.y))!;
+      Object.assign(k, { ler: 1, q: 5, hos: undefined, vid: undefined, x: at.x, y: at.y }); SIM.touch(s); // kvalitet 5 spricker aldrig
+      const har = () => { const j = SIM.haulJob(s); return !!j && Math.floor(j.x) === at.x && Math.floor(j.y) === at.y && j.k === k.k; };
+      const job = har(); let flyttad = 0;
+      kor(s, SIM.KRUKA.brannTim + 2, b => { b.fire.lit = true; b.fire.fuel = Math.max(b.fire.fuel, 50); if (k.ler !== undefined && (k.x !== at.x || k.y !== at.y)) flyttad++; });
+      const brand = k.ler === undefined;
+      const borta = () => k.x !== at.x || k.y !== at.y; korTills(s, borta, 24 * 3600);
+      ut.push({ flyttad, brand, job, efter: brand && borta() });
+    }
+    return [
+      [`krukan som bränns är inget att bära in (${ut.filter(u => u.job).length} av ${ut.length} byar vill bära den)`, ut.every(u => !u.job)],
+      [`den står kvar vid elden tills den är klar (flyttad i ${ut.filter(u => u.flyttad).length} av ${ut.length} byar)`, ut.every(u => !u.flyttad)],
+      [`och är bränd efter ${SIM.KRUKA.brannTim} timmar (${ut.filter(u => u.brand).length} av ${ut.length})`, ut.every(u => u.brand)],
+      [`den färdiga krukan bärs sedan bort från elden inom ett dygn (${ut.filter(u => u.efter).length} av ${ut.length})`, ut.every(u => u.efter)],
+    ];
+  },
+};
