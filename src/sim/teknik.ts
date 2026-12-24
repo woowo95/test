@@ -529,7 +529,10 @@ export function forsokUtanPlats(s: State, matDygn: number, vedDygn: number, kan:
 // byn har ett överskott av mat och ved (matDygn, vedDygn); farorna avgörs i valet (val.ts), där de går före
 // överskottet (steg 10.2.43): 0 utan mat och ved, 1 när maten räcker TROSKEL.forsokMat dygn och veden TROSKEL.forsokVed, däremellan efter det som räcker kortast
 export const overskott = (matDygn: number, vedDygn: number, mat = TROSKEL.forsokMat, ved = TROSKEL.forsokVed) => Math.max(0, Math.min(1, matDygn / mat, vedDygn / ved));
-export const forsokChans = (s: State, p: Person, matDygn: number, vedDygn: number) => overskott(matDygn, vedDygn) * TEKTAL.forsokChans * Math.max(0, 1 + (s.seder?.v.nyfikenhet ?? 0) * TEKTAL.forsokSed) * stat(p, 'nyfikenhet', s.now) / 10;
+export const forsokChans = (s: State, p: Person, matDygn: number, vedDygn: number) => overskott(matDygn, vedDygn) * TEKTAL.forsokChans * provaLust(s, p);
+// hur gärna p prövar något nytt: 1 för en medelmåttigt nyfiken i en by utan sed åt något håll. Arbetet mot en teknik som inte ger byn
+// något den saknar väger lika (tekArbete i val.ts, steg 16.3.552), men utan överskottet
+export const provaLust = (s: State, p: Person) => Math.max(0, 1 + (s.seder?.v.nyfikenhet ?? 0) * TEKTAL.forsokSed) * stat(p, 'nyfikenhet', s.now) / 10;
 // vad p kan pröva sig fram till nu, och var: den teknik hen kommit längst mot (så att försöken samlas på en sak)
 export function forsokVal(s: State, p: Person): { id: string; spot?: { x: number; y: number }; min: number } | undefined {
   let bast: Tek | undefined;

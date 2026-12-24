@@ -17229,13 +17229,16 @@ SCENARIER.teknikvarde = {
       for (const k of SIM.PROJEKT_LIST) { PR[k]!.brist = () => saknar[k] ?? 0; PR[k]!.egen = undefined; }
       const s = by();
       om(s, { [LITET]: 1 }); PR[LITET]!.vikt = 1; PR[LITET]!.vikt = LITEN / litet(s); PR[T]!.vikt = 3;
-      const lite = litet(s), inget = rad(s), vInget = valj(om(s, { [LITET]: 1 }));
+      const lust = SIM.provaLust(s, vuxna(s)[0]!), lite = litet(s), inget = rad(s), vInget = valj(om(s, { [LITET]: 1 }));
       om(s, { [LITET]: 1, [T]: 1 }); const mycket = rad(s), vMycket = valj(s);
       vuxna(s)[1]!.tek![T] = 1; om(s, { [LITET]: 1, [T]: 1 }); const kand = rad(s); delete vuxna(s)[1]!.tek![T];
       ut.push([`tekniken som öppnar något byn saknar mycket väger mer än ett litet projekt (${mycket.toFixed(2)} mot ${lite.toFixed(2)})`, lite > 0.1 && mycket > 1.5 * lite]);
-      ut.push([`och tekniken som inte öppnar något byn saknar väger mindre (${inget.toFixed(2)}), som att pröva sig fram (${SIM.VAL.forbForsok})`, inget > 0 && inget < lite && Math.abs(inget - SIM.VAL.forbForsok) < 0.02]);
+      ut.push([`och tekniken som inte öppnar något byn saknar väger mindre (${inget.toFixed(2)}), som att pröva sig fram (${SIM.VAL.forbForsok} gånger lusten att pröva nytt, ${lust.toFixed(2)})`, inget > 0 && inget < lite && Math.abs(inget - SIM.VAL.forbForsok * lust) < 0.02]);
       ut.push([`av 60 val blir arbetet för tekniken oftare gjort än projektet när byn saknar det tekniken öppnar (${JSON.stringify(vMycket)}) och mer sällan när den inte gör det (${JSON.stringify(vInget)})`, vMycket.teknik > vMycket.projekt && vInget.projekt > vInget.teknik && vInget.teknik < vMycket.teknik]);
       ut.push([`kan en annan vuxen redan tekniken öppnar den inget nytt (${kand.toFixed(2)})`, kand > 0 && kand < lite]);
+      // byn behöver en som kan: är en annan redan ute och arbetar för tekniken är den inte värd mer för nästa
+      om(s, { [LITET]: 1, [T]: 1 }); const andra = vuxna(s)[1]!; andra.task = { act: 'jakt', phase: 'do', tx: andra.x, ty: andra.y, until: s.now + SIM.HOUR, carry: 0, tekMal: T } as SIM.Task; const redan = rad(s); andra.task = undefined;
+      ut.push([`är en annan redan ute för tekniken väger den som när den inget öppnar (${redan.toFixed(2)})`, redan > 0 && redan < lite]);
       // två tekniker: hen har kommit längre mot snaran, som byn inte saknar, än mot slaktbänken
       const tva = by([T, 'snara']); for (const g of SIM.materialOf(SIM.TEK.snara!)) SIM.setAmount(tva, g[0]!, 10); vuxna(tva)[0]!.tek!.snara = 0.8; om(tva, { [T]: 1 });
       const vald = () => { const v = SIM.forbattraKandidater(tva, vuxna(tva)[0]!).find(k => k.id === 'tekArbete')?.gor(); return v?.why ?? ''; }, medBrist = vald(); om(tva, {}); const utanBrist = vald();

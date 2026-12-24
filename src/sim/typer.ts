@@ -178,6 +178,7 @@ export interface Task {
   blotVed?: number; // så stor del av veden som bärs som är blöt (steg 7.3.4)
   tog?: Record<string, { n: number; ag: Record<string, number> }>; // bränslet som bärs till elden per sort och vems det var (steg 12.1.215, eld.ts)
   act: Act; // handlingen (handlingar.ts)
+  tekMal?: string; // arbetet görs för att komma på den här tekniken (tekArbete i val.ts, steg 16.3.552)
   brand?: 'hamta' | 'bar'; kalla?: number; // tända: på väg efter en brand till elden kalla (-1 = lägerelden), eller bär den till eldstaden (steg 10.6.12)
   phase: 'go' | 'do' | 'back'; // på väg dit, arbetar där, på väg hem med det som bärs
   tx: number; ty: number; // platsen man går till och arbetar på
