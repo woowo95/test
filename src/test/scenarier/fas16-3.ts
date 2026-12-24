@@ -5312,6 +5312,60 @@ SCENARIER.stubbhus = {
   },
 };
 
+// steg 16.3.540: stubben under ett hus väger den del av huset som den är
+SCENARIER.stubbdel = {
+  text: 'Steg 16.3.540: stubben under ett hus väger den del av huset som den är. Arbetet som återstår i huset (husArbete i husarbete.ts) är bitarna som inte är klara, med sin fot, och stubbarna och träden under dem, med det som redan är gjort borträknat. Under ett hus med många stubbar och mycket kvar att bygga väger varje stubbe sin egen tid av det arbetet, under samma hus med bara en stubbe kvar väger den 1, och en stubbe under en väg väger 1 som förut. Huset med de många stubbarna blir klart',
+  lang: true,
+  kor: () => {
+    const s = utanFarder(SIM.cloneState(testBy(20))), W = SIM.W; klockan(s, 8);
+    let h = housesOf(s).find(q => !q.klar);
+    if (!h) { byggare(s); s.byggSok = undefined; SIM.planBuild(s); h = housesOf(s).find(q => !q.klar); }
+    if (!h) return [['ett hus är planerat', false]];
+    const id = h.id, husBitar = (b: SIM.State) => bitsOf(b).filter(q => q.hus === id), nr = (q: { x: number; y: number }) => q.y * W + q.x;
+    const g = SIM.groundOf(s);
+    for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
+    for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) { g.trees[y * W + x] = 0; if (g.buske) g.buske[y * W + x] = 0; }
+    s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h!, Math.floor(k.x), Math.floor(k.y)));
+    const bs = husBitar(s).filter(b => b.k !== 'oppning');
+    for (const b of bs) { b.b = 0; b.mat = 0; b.fot = b.fm = undefined; }
+    // en stubbe på varannan ruta, ett halvt fällt träd på en av de andra och ett golv som är halvvägs
+    const under = bs.filter((_, i) => i % 2 === 0), andra = bs.filter((_, i) => i % 2 === 1), trad = andra[0]!, halv = andra.find(b => b.k === 'golv' && b !== trad);
+    if (under.length < 5 || !halv) return [[`huset har plats för många stubbar (${under.length})`, false]];
+    s.stubbar = under.map(b => ({ x: b.x, y: b.y, t: s.now, v: 1 }));
+    g.trees[nr(trad)] = 1; (s.halvfallt ??= {})[nr(trad)] = SIM.fallTid(s, nr(trad)) / 2; halv.b = 0.5;
+    SIM.touch(s); SIM.gridOf(s);
+    // facit räknat för sig, i minuter: bitarna och deras fot, stubbarna för hand och halva trädet
+    const bitMin = (b: SIM.Bit) => (SIM.MATERIAL[b.m]!.tim * 60 + (SIM.MATERIAL[b.m]!.fot?.min ?? 0)) * (1 - b.b);
+    const allt = bs.reduce((a, b) => a + bitMin(b), 0) + under.length * SIM.SKOG.stubbeMin + SIM.fallTid(s, nr(trad)) / 2 / SIM.MIN;
+    const kvar = SIM.husArbete(s).get(id)! / SIM.MIN, hinder = SIM.stubbHinder(s), vikt = new Map(hinder.map(q => [nr(q.k), q.b]));
+    const fel = under.filter(b => Math.abs((vikt.get(nr(b)) ?? -1) - SIM.SKOG.stubbeMin / (allt - bitMin(b))) > 1e-6), brist = SIM.stubbBrist(s);
+    // samma hus där allt annat är klart och bara en stubbe är kvar
+    const e = SIM.cloneState(s), sista = under[0]!; SIM.groundOf(e).trees[nr(trad)] = 0;
+    for (const b of husBitar(e)) if (b.id !== sista.id) SIM.bitFardig(b);
+    e.stubbar = [{ x: sista.x, y: sista.y, t: e.now, v: 1 }]; SIM.touch(e); SIM.gridOf(e);
+    const ensam = SIM.stubbBrist(e);
+    // en stubbe där en väg ska byggas: ingen del av ett hus
+    const v = SIM.cloneState(s), f = SIM.eldPlats(v), gv = SIM.groundOf(v), vagen = Array.from({ length: 41 * 41 }, (_, k) => ({ x: f.x - 20 + k % 41, y: f.y - 20 + Math.floor(k / 41) })).find(q => SIM.inMap(q.x, q.y) && !gv.built?.[nr(q)] && SIM.usable(v, q.x, q.y));
+    if (vagen) { SIM.nyBit(v, vagen.x, vagen.y, 'stockvag'); v.stubbar = [{ ...vagen, t: v.now, v: 1 }]; SIM.touch(v); SIM.gridOf(v); }
+    const vag = vagen ? SIM.stubbBrist(v) : -1;
+    // byn bygger huset med de många stubbarna: materialet finns
+    byggare(s); setFood(s, 5000);
+    const saknas: Record<string, number> = {};
+    for (const b of bs) for (const [k, n] of SIM.bitSaknar(b)) saknas[k] = (saknas[k] ?? 0) + n;
+    for (const k in saknas) SIM.setAmount(s, k, SIM.amountOf(s, k) + saknas[k]! + 20);
+    for (const p of vuxna(s).slice(0, 3)) SIM.addTool(s, 'yxa', p);
+    const fore = s.stat?.stubbarGravda ?? 0, hus = housesOf(s).find(q => q.id === id)!;
+    const t = korTills(s, () => hus.klar !== undefined, 20 * 24 * 3600), gravda = (s.stat?.stubbarGravda ?? 0) - fore;
+    return [
+      [`arbetet som återstår i huset är bitarna, foten, stubbarna och trädet utan det som är gjort (${kvar.toFixed(1)} minuter, väntat ${allt.toFixed(1)})`, Math.abs(kvar - allt) < 0.01],
+      [`var och en av ${under.length} stubbar under ett hus med ${bs.length} obyggda rutor väger sin egen tid av det arbetet (${brist.toFixed(4)} den tyngsta, ${fel.length} fel)`, fel.length === 0 && brist < 1 / under.length],
+      [`den enda stubben under samma hus där allt annat är klart väger 1 (${ensam})`, ensam === 1],
+      [`en stubbe under en väg väger 1 som förut (${vag})`, vag === 1],
+      [`huset med de många stubbarna blir klart (${hus.klar !== undefined ? `efter ${(t / 3600).toFixed(1)} timmar` : 'inte klart på 20 dygn'}, ${gravda} stubbar grävda)`, hus.klar !== undefined && gravda > 0],
+    ];
+  },
+};
+
 // steg 16.3.172: drömmen som tecken räknas per tid man sover, inte per timme på klockan
 SCENARIER.dromtecken = {
   text: 'Steg 16.3.172: chansen att drömma något man inte kan förklara (TRO.drom) räknas per tid man sover. En testby med minst tio vuxna körs fyra dygn (fyra år i spelet): de vuxna sover, en vuxen drömmer med den tiden ett tecken ungefär en gång på 20 dygn (mellan var 10:e och var 40:e), och drömmen ger tecken i byn genom spelets steg. Bland 20 vuxna som sover så länge under 20 dygn (20 år i spelet) ger drömmen tecken, ungefär ett var, och 20 vakna lika länge ger inga',
