@@ -123,6 +123,7 @@ Kvar från 16.1:
   - verkstadshylla: röd i den vanliga och 1 av 4 andra, grön i alla före.
   - tradorr: röd i alla fem följder, före i 2 av 4 andra. Vargarna vid den stängda dörren.
   - utlager: röd i den vanliga och 3 av 5 andra. stalle: röd i den vanliga och 1 av 5 andra (en som samtalar går i bilden). Slumpföljderna är inte körda före.
+  - flagga: röd efter r163-kunskap, grön före: byn skördar vejden men väver inget baner inom 72 timmar. Vaktens larm i provet är borta sedan eae8972b.
   - brinner och forsonsed: slump, röda i den vanliga följden men gröna i fyra andra. Före var de röda i den vanliga, och forsonsed dessutom i 1 av 4 andra.
 - kravsredskap: slumpkänsligt redan på r163-prov (585c3728). Byn gräver inte alltid gropen, eller gör inte spaden, inom 96 timmar (fyra dygn, fyra år i spelet): röd i 2 av 4 andra slumpföljder där, och i den vanliga och 1 av 4 andra på r163-hop2. De andra raderna är gröna. Provchatten tar det.
 - strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.540 på r163-prov.
