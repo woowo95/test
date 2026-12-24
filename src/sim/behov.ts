@@ -450,6 +450,10 @@ export const vatskaMaterial = { ar: (_k: string) => false, har: (_s: State, _k: 
 // Det som kan användas i stället (ERSATT i saker.ts, den torkade röllekan, steg 13.6.1) räknas med
 export const getable = (s: State, p: Person, k: string): number => ERSATT[k] ? ERSATT[k].reduce((n, q) => n + getable1(s, p, q), getable1(s, p, k)) : getable1(s, p, k);
 const getable1 = (s: State, p: Person, k: string) => vatskaMaterial.ar(k) ? vatskaMaterial.har(s, k) : (aldrigStjal(s, p) ? mayTake(s, p, k) : amountOf(s, k) - kyrkornas(s, k)) + iBordan(p, k); // med det hen bär till arbetet (steg 11.1.74)
+// det p kan få i hela förrådet (när arbetet väljs mitt i ett annat, där bara det inom räckhåll räknas) och där hen står: valet
+// av arbetet, dess tid och arbetet framme frågar samma sak som hämtningen (steg 16.3.497)
+export const getableHela = (s: State, p: Person, k: string) => iHelaForradet(() => getable(s, p, k));
+export const getableHar = (s: State, p: Person, k: string) => iRackhall(p.x, p.y, () => getable(s, p, k));
 // det p har till hands till sitt arbete av slaget k (steg 11.1.74): det hen bär dit och det som ligger inom räckhåll, utom det
 // som sparas (till elden)
 export const tillHands = (s: State, p: Person, k: string) => iBordan(p, k) + Math.max(0, iRackhall(p.x, p.y, () => getable(s, p, k) - iBordan(p, k)) - eldReserv(s, k));

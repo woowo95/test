@@ -5,8 +5,8 @@ import { BERATT, delade, fyll, kronikaBer, larFalt, loggBer, personFalt } from '
 import { kronika } from './historik';
 import { ALDER, BEDRIFT, ageOf, alive, byId, count, forstaGang, living, log, minnasFor, stat, paKartan } from './folk';
 import { rnd } from './slump';
-import { amountOf, iHelaForradet, iRackhall } from './lager';
-import { getable, takeMaterial } from './behov';
+import { amountOf, iHelaForradet } from './lager';
+import { getable, getableHar, takeMaterial } from './behov';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
@@ -521,7 +521,7 @@ export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
 export function forsokKlar(s: State, p: Person, tk: Task) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
   if (!t?.forsok) return;
-  const kan = forbrukas(t).filter(k => iRackhall(p.x, p.y, () => getable(s, p, k)) >= 1); // det hen bär dit och det hen kan få inom räckhåll (steg 11.1.74, 16.3.497)
+  const kan = forbrukas(t).filter(k => getableHar(s, p, k) >= 1); // det hen bär dit och det hen kan få inom räckhåll (steg 11.1.74, 16.3.497)
   if (kan.length) takeMaterial(s, p, kan[Math.floor(rnd(s, 'kunskap', p) * kan.length)], 1); // materialet går åt, och inget blir kvar (latrinen tar inget: en grop som grävs igen)
   count(s, 'forsok'); count(s, 'forsok_' + t.id);
 }

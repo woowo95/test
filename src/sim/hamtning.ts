@@ -98,7 +98,7 @@ HAMTAS.mata = { av: (s, p, tk) => { const d = tamdjurOf(s).find(q => q.id === tk
 // försöket mot en teknik (teknik.ts), gravarna (grav.ts), runstenen och pergamentet (skrift.ts)
 HAMTAS.forsok = { av: (s, p, tk) => forsokHamtas(s, p, tk) };
 HAMTAS.gravvard = { av: (s, _p, tk) => gravvardHamtas(s, tk), byns: true };
-HAMTAS.grava = { av: (s, _p, tk) => gravaHamtas(s, tk), byns: true };
+HAMTAS.grava = { av: gravaHamtas, byns: true };
 HAMTAS.gravbesok = { av: (s, p, tk) => gravbesokHamtas(s, p, tk), byns: true };
 HAMTAS.runsten = { av: () => ({ huggen_sten: SKRIFT.stenar }), byns: true };
 HAMTAS.skriva = { av: () => ({ pergament: 1 }), byns: true };
