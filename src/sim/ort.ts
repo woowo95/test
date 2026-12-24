@@ -31,7 +31,7 @@ import { byPlats, kandPlats, LANDMARKEN, LandmarkDef, varldPlatsNr, type VarldPl
 import { VARLD } from './varldmark';
 import { varldMark, type Varlden } from './varlden';
 import { hemmaI, instText, kandaHemma, KLAN_ROLLER, klanById } from './klaner';
-import { DAY, Lardom, Person, Rel, State } from './typer';
+import { arHuvudby, DAY, Lardom, Person, Rel, State } from './typer';
 import { Ting, tingOf } from './agande';
 import type { Skrift } from './skrift';
 import { yearNo } from './tid';
@@ -232,7 +232,7 @@ export function raknaBynVet(s: State) {
   // en minnesplats som ingen längre minns, inte heller den som är ute eller en karta, glöms också av världen (steg 12.1.146);
   // bara huvudbyn rensar dem, eftersom det är dess minne (steg 12.1.245)
   const vl = s.varld;
-  if (s.vackt === undefined && s.vacktPlats === undefined && vl?.minnesplatser?.length) { vl.minnesplatser = vl.minnesplatser.filter(q => minns(s, q.nr)); if (!vl.minnesplatser.length) delete vl.minnesplatser; }
+  if (arHuvudby(s) && vl?.minnesplatser?.length) { vl.minnesplatser = vl.minnesplatser.filter(q => minns(s, q.nr)); if (!vl.minnesplatser.length) delete vl.minnesplatser; }
 }
 // ---------- platser som tas bort ur världen (steg 12.1.146, Flera samhällen: Raden i tal) ----------
 // När en plats tas bort ur världen (ett handelsläger som brutits upp, en utpost som övergetts) vet byn inget om det förrän någon

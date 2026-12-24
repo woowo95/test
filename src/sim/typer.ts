@@ -36,6 +36,8 @@ export const receptNu = () => RECEPT; // kartreceptet för en liten karta (steg 
 type KartAgare = { W?: number; H?: number; kart?: Kart; varldmark?: string; recept?: string };
 let KART_AV: KartAgare = {};
 export const kartAv = () => KART_AV; // byn vars karta gäller nu (useMap), så att den kan väljas igen efteråt
+// huvudbyn, och inte en väckt by eller en väckt plats, som går i samma värld (s.varld) men räknar varken världen eller huvudbyns sällskap
+export const arHuvudby = (s: State) => s.vackt === undefined && s.vacktPlats === undefined;
 export function useMap(s: KartAgare) {
   KART_AV = s;
   W = s.W ?? 64; H = s.H ?? 40; MARK = s.varldmark; RECEPT = s.recept;

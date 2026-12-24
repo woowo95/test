@@ -134,7 +134,7 @@ SCENARIER.gruvslut = {
     const fran = gruvor().length, fore = new Set(gruvor().map(q => q.nr));
     (g.inne ??= {}).silver = 3; // en gruva med lite silver kvar
     const [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.ageOf(q, s.now) < 50 && SIM.kanGa(q));
-    const sl = SIM.nyttSallskap(s, a!, g.nr, 'hamta')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, g.nr, 'hamta')!; SIM.foljMed(s, sl, b!);
     sl.nere = 2; sl.pack = { brod: 10 }; sl.skede = 'framme'; sl.framme = s.now; sl.behov = { matt: 1, vatska: 1, ork: 1, fulla: 0, foder: 0 };
     for (let h = 0; h < 48 && sl.skede === 'framme'; h++) { s.now += SIM.HOUR; SIM.resaBehov(s, SIM.HOUR); }
     const ny = gruvor().find(q => !fore.has(q.nr));

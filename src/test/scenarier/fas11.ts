@@ -1695,7 +1695,7 @@ SCENARIER.gastort = {
       const langt = vl.platser!.find(q => q.nr !== hb.nr && q.nr !== mal.nr && !hb.grannar!.some(g => g.nr === q.nr))!.nr;
       SIM.larOrt(h, par[1]!, hb.nr, SIM.O_RYKTE, 0.5, { t: h.now - 5 * SIM.DAY, src: par[0]!.id });
       SIM.larOrt(h, par[1]!, langt, SIM.O_KANT, 0.8);
-      const sl = SIM.nyttSallskap(h, par[0]!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, par[1]!);
+      const sl = SIM.nyttSallskap(h, par[0]!, mal.nr, 'handel')!; SIM.foljMed(s, sl, par[1]!);
       sl.pack = {}; sl.skede = 'framme'; sl.framme = h.now;
       for (const p of par) SIM.gaBort(h, p);
       SIM.besokIn(h, sl);
@@ -1832,7 +1832,7 @@ SCENARIER.sallskap = {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
     const hb = SIM.byPlats(vl, vl.huvud!)!, mal = hb.grannar![0]!.nr;
     const sl = SIM.nyttSallskap(s, a!, mal, 'handel')!, igen = SIM.nyttSallskap(s, a!, mal, 'se');
-    const med = SIM.foljMed(vl, sl, b!), tva = SIM.foljMed(vl, sl, b!);
+    const med = SIM.foljMed(s, sl, b!), tva = SIM.foljMed(s, sl, b!);
     SIM.djurMed(sl, 7);
     const kopia = JSON.parse(JSON.stringify(s)) as SIM.State, k = kopia.varld!.sallskap!.find(x => x.id === sl.id)!; // testbyn kan redan ha ett sällskap ute
     return [
@@ -1841,7 +1841,7 @@ SCENARIER.sallskap = {
       ['ledaren kan inte leda två sällskap', !igen],
       ['en till följer med, men bara en gång', med && !tva && sl.medl.length === 2],
       ['ett djur följer med', sl.djur.includes(7)],
-      ['sällskapet sparas med världen', k.id === sl.id && k.medl.join() === sl.medl.join() && SIM.sallskapFor(kopia.varld, b!.id)?.id === sl.id],
+      ['sällskapet sparas med världen', k.id === sl.id && k.medl.join() === sl.medl.join() && SIM.sallskapFor(kopia, b!.id)?.id === sl.id],
       [`blocket RESA har tiden att samla (${SIM.RESA.samlaSek} s)`, SIM.RESA.samlaSek > 0],
     ];
   },
@@ -1851,7 +1851,7 @@ SCENARIER.packning = {
   kor: () => {
     const s = SIM.cloneState(testBy(3, naraGranne)), vl = s.varld!, [a, b, c] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
     const hb = SIM.byPlats(vl, vl.huvud!)!, mal = hb.grannar![0]!.nr;
-    const sl = SIM.nyttSallskap(s, a!, mal, 'handel')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, mal, 'handel')!; SIM.foljMed(s, sl, b!);
     const pot = { ...a!.pot };
     a!.pot.mod = 18; a!.pot.flit = 3; const slarv = SIM.packbehov(s, sl)!;
     a!.pot.mod = 3; a!.pot.flit = 18; const fors = SIM.packbehov(s, sl)!;
@@ -1880,7 +1880,7 @@ SCENARIER.insatser = {
   text: 'Boken över insatserna (steg 11.5.4, satsa i resa.ts): vem som satsat vad i sällskapet (egna saker, byns förråd, en annans djur) i hela saker med värde, och ägaren behöver inte följa med',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, [a, b, c] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
-    const hb = SIM.byPlats(vl, vl.huvud!)!, sl = SIM.nyttSallskap(s, a!, hb.grannar![0]!.nr, 'handel')!; SIM.foljMed(vl, sl, b!);
+    const hb = SIM.byPlats(vl, vl.huvud!)!, sl = SIM.nyttSallskap(s, a!, hb.grannar![0]!.nr, 'handel')!; SIM.foljMed(s, sl, b!);
     const egen = SIM.satsa(sl, a!.id, 'skinn', 20), by = SIM.satsa(sl, 'by', 'brod', 24.7), igen = SIM.satsa(sl, a!.id, 'skinn', 5), noll = SIM.satsa(sl, 'by', 'brod', 0.4);
     // en annans häst: c följer inte med
     const hast: SIM.Tamdjur = { id: SIM.TAM_ID0 + 99999, art: 'hast', born: s.now - 5 * SIM.DAY, hunger: 0, agare: c!.id, x: 1, y: 1 };
@@ -1904,7 +1904,7 @@ SCENARIER.packskede = {
     // två som kan gå och inte väntar barn (den som föder när packningen börjar kommer inte till samlingsplatsen)
     const vl = s.varld!, [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.kanGa(q) && q.pregnantSince === undefined);
     const hb = SIM.byPlats(vl, vl.huvud!)!, mal = hb.grannar![0]!.nr;
-    const sl = SIM.nyttSallskap(s, a!, mal, 'handel')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, mal, 'handel')!; SIM.foljMed(s, sl, b!);
     const hast: SIM.Tamdjur = { id: SIM.TAM_ID0 + 99999, art: 'hast', born: s.now - 5 * SIM.DAY, hunger: 0, agare: a!.id, x: a!.x, y: a!.y };
     s.tamdjur!.push(hast); SIM.satsaDjur(s, sl, hast.id);
     SIM.setAmount(s, 'brod', 40);
@@ -1946,7 +1946,7 @@ SCENARIER.vagbehov = {
     for (let i = 0; i < v.w * v.h && torr === undefined; i++) { const m = SIM.VARLDMARK[SIM.MARK_IDS[v.mark[i]]]; if (!m.bete && !m.vatten && !v.flod[i]) torr = i; }
     const ny = (t: number, pack: Record<string, number>, ruta?: number) => {
       const s = SIM.cloneState(s0); s.now = t;
-      const sl = SIM.nyttSallskap(s, s.people.find(q => q.id === a!.id)!, mal, 'handel')!; SIM.foljMed(s.varld!, sl, s.people.find(q => q.id === b!.id)!);
+      const sl = SIM.nyttSallskap(s, s.people.find(q => q.id === a!.id)!, mal, 'handel')!; SIM.foljMed(s, sl, s.people.find(q => q.id === b!.id)!);
       sl.pack = { ...pack }; sl.skede = 'ute'; sl.ruta = ruta;
       return { s, sl };
     };
@@ -1989,7 +1989,7 @@ SCENARIER.resfart = {
     const ny = (ids: number[], stig = false) => {
       const s = SIM.cloneState(s0); s.now = dag0;
       const folk = ids.map(id => s.people.find(q => q.id === id)!);
-      const sl = SIM.nyttSallskap(s, folk[0]!, mal, 'handel')!; for (const p of folk.slice(1)) SIM.foljMed(s.varld!, sl, p);
+      const sl = SIM.nyttSallskap(s, folk[0]!, mal, 'handel')!; for (const p of folk.slice(1)) SIM.foljMed(s, sl, p);
       sl.ut = { samla: { x: 1, y: 1 }, kant: { x: 1, y: 1 } };
       for (const p of folk) SIM.gaBort(s, p);
       const hem = SIM.byPlats(s.varld!, sl.by)!, v = SIM.varldMark(s)!;
@@ -2033,7 +2033,7 @@ SCENARIER.radbesok = {
     const mal = grannby(vl, hb, 0);
     const r = SIM.radNr(vl, mal.by)!;
     r.tal.silver = 60; r.tal.mat = Math.max(r.tal.mat, 100); // en granne med silver och mat
-    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'handel')!; SIM.foljMed(s, sl, b!);
     sl.pack = { skinn: 12, brod: 1 }; sl.skede = 'framme';
     const fore = { ...r.tal }, inst0 = r.syn?.inst ?? 0, mott0 = r.fasta.filter(f => f.roll === 'mott').length;
     SIM.radBesok(s, sl, s.now);
@@ -2063,7 +2063,7 @@ SCENARIER.andelar = {
     const delat = a.byte.reduce((t, b) => t + b[2] * varde(b[1]), 0);
     // i en by: hemkomsten lägger insatserna och bytet i förrådet hos ägarna
     const s = SIM.cloneState(testBy(3)), [p, q] = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= 18), vl = s.varld!;
-    const sl = SIM.nyttSallskap(s, p!, SIM.byPlats(vl, vl.huvud!)!.grannar![0]!.nr, 'handel')!; SIM.foljMed(vl, sl, q!);
+    const sl = SIM.nyttSallskap(s, p!, SIM.byPlats(vl, vl.huvud!)!.grannar![0]!.nr, 'handel')!; SIM.foljMed(s, sl, q!);
     sl.insatser = [{ agare: 'by', sak: 'brod', n: 10, varde: 10 }]; sl.pack = { brod: 4, silver: 30 };
     const silver0 = SIM.amountOf(s, 'silver'), brod0 = SIM.amountOf(s, 'brod');
     SIM.hemkomst(s, sl, s.now);
@@ -2168,7 +2168,7 @@ SCENARIER.kallelse = {
     korTills(s1, () => sl1.skede !== 'samlas' || !s1.varld!.sallskap!.includes(sl1), 2 * 3600);
     // en som sover länge kommer inte inom en timme: sällskapet går utan hen
     const s3 = SIM.cloneState(s0), led3 = s3.people.find(q => q.id === vuxna[0]!.id)!, b3 = s3.people.find(q => q.id === vuxna[1]!.id)!;
-    const sl3 = SIM.samlaResa(s3, led3, plan(0.01))!; SIM.foljMed(s3.varld!, sl3, b3);
+    const sl3 = SIM.samlaResa(s3, led3, plan(0.01))!; SIM.foljMed(s3, sl3, b3);
     b3.rest = 0.05; b3.task = { act: 'sova', phase: 'do', tx: b3.x, ty: b3.y, until: s3.now + 3 * SIM.HOUR, carry: 0, dark: false, why: 'Sover' }; // trött, så att hen sover länge
     korTills(s3, () => sl3.skede !== 'samlas' || !s3.varld!.sallskap!.includes(sl3), 2 * 3600);
     // kraften räcker inte: resan ställs in
@@ -2179,7 +2179,7 @@ SCENARIER.kallelse = {
       [`en farlig resa: sällskapet blir ${sl1.medl.length}, kraften ${kraft1.toFixed(2)} mot kravet ${sl1.krav}`, sl1.medl.length > 1 && kraft1 >= sl1.krav! && utanSista < sl1.krav!],
       [`en ofarlig resa går ledaren ensam (${sl2.medl.length})`, sl2.medl.length === 1],
       [`resenärerna gick till samlingsplatsen och sällskapet packar (${sl1.skede})`, sl1.skede !== 'samlas' && s1.varld!.sallskap!.includes(sl1)],
-      [`den som sov kom inte inom en timme och är inte med (${sl3.skede}, ${sl3.medl.length} med)`, sl3.skede !== 'samlas' && !sl3.medl.includes(b3.id) && SIM.sallskapFor(s3.varld, b3.id) === undefined],
+      [`den som sov kom inte inom en timme och är inte med (${sl3.skede}, ${sl3.medl.length} med)`, sl3.skede !== 'samlas' && !sl3.medl.includes(b3.id) && SIM.sallskapFor(s3, b3.id) === undefined],
       [`när kraften inte räcker ställs resan in (${s4.stat?.['resa inställd'] ?? 0})`, !s4.varld!.sallskap!.includes(sl4) && (s4.stat?.['resa inställd'] ?? 0) >= 1],
     ];
   },
@@ -2200,12 +2200,12 @@ SCENARIER.sallskapfast = {
     // 1. ledaren kommer aldrig: den andra tar över och sällskapet packar
     const s1 = SIM.cloneState(s0), a1 = s1.people.find(q => q.id === vuxna[0]!.id)!, b1 = s1.people.find(q => q.id === vuxna[1]!.id)!;
     a1.task = b1.task = undefined; // ledaren väljer att samla när hen är ledig, och den som följer med lämnar det hen gjorde
-    const sl1 = SIM.samlaResa(s1, a1, plan)!; SIM.foljMed(s1.varld!, sl1, b1);
+    const sl1 = SIM.samlaResa(s1, a1, plan)!; SIM.foljMed(s1, sl1, b1);
     korTills(s1, () => sl1.skede !== 'samlas' || !s1.varld!.sallskap!.includes(sl1), 3 * 3600, sover(s1, a1));
     // 2. en kommer aldrig medan sällskapet packar: sällskapet går utan hen
     const s2 = SIM.cloneState(s0), a2 = s2.people.find(q => q.id === vuxna[0]!.id)!, b2 = s2.people.find(q => q.id === vuxna[1]!.id)!;
     a2.task = b2.task = undefined; // ledaren väljer att samla när hen är ledig, och den som följer med lämnar det hen gjorde
-    const sl2 = SIM.samlaResa(s2, a2, plan)!; SIM.foljMed(s2.varld!, sl2, b2);
+    const sl2 = SIM.samlaResa(s2, a2, plan)!; SIM.foljMed(s2, sl2, b2);
     korTills(s2, () => sl2.skede !== 'samlas', 3 * 3600);
     const packade2 = sl2.skede === 'packar';
     if (packade2) { sl2.vid = sl2.vid!.filter(id => id !== b2.id); }
@@ -2215,7 +2215,7 @@ SCENARIER.sallskapfast = {
     a3.task = b3.task = undefined; // ledaren väljer att samla när hen är ledig, och den som följer med lämnar det hen gjorde
     const sl3 = SIM.samlaResa(s3, a3, plan)!;
     for (const id of sl3.medl) { const q = s3.people.find(x => x.id === id); if (q && q !== a3 && q.task?.act === 'resa') q.task = undefined; } // bara ledaren och den som aldrig kommer (en tyngre packning kallar fler att bära, steg 15.1.88)
-    sl3.medl = [a3.id]; SIM.foljMed(s3.varld!, sl3, b3);
+    sl3.medl = [a3.id]; SIM.foljMed(s3, sl3, b3);
     korTills(s3, () => Object.keys(sl3.pack).length > 0 || !s3.varld!.sallskap!.includes(sl3), 4 * 3600, sover(s3, b3));
     const packat3 = Object.values(sl3.pack).reduce((a, n) => a + n, 0);
     if (packat3 > 0) SIM.die(s3, a3, 'jakt');
@@ -2237,7 +2237,7 @@ SCENARIER.sallskapkarta = {
     const [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 20 && SIM.ageOf(q, s.now) < 50 && SIM.personFart(s, q) === 1);
     const hb = SIM.byPlats(vl, vl.huvud!)!, malP = vl.platser!.find(p => p.nr === hb.grannar![0]!.nr)!;
     s.now = Math.floor(s.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * SIM.HOUR;
-    const sl = SIM.nyttSallskap(s, a!, malP.nr, 'handel')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, malP.nr, 'handel')!; SIM.foljMed(s, sl, b!);
     sl.ut = { samla: { x: 1, y: 1 }, kant: { x: 1, y: 1 } };
     for (const p of [a!, b!]) SIM.gaBort(s, p);
     sl.skede = 'ute'; sl.ruta = hb.y * v.w + hb.x; sl.pack = { brod: 12, skinn: 5 };
@@ -2271,7 +2271,7 @@ SCENARIER.redogorelse = {
     const hb = SIM.byPlats(vl, vl.huvud!)!;
     const mal = grannby(vl, hb, 0);
     const rad = SIM.radNr(vl, vl.huvud)!; rad.besokt = (rad.besokt ?? []).filter(n => n !== mal.nr);
-    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'handel')!; SIM.foljMed(s, sl, b!);
     sl.pack = { skinn: 6 }; sl.insatser = [{ agare: a!.id, sak: 'skinn', n: 6, varde: 18 }]; sl.skede = 'framme';
     const resaRader = () => s.log.filter(l => l.resa === sl.id).length;
     const notis00 = (s.notiser?.lista ?? []).filter(n => n.id === 'resa').reduce((t, n) => t + n.n, 0); // testbyn kan ha notiser om andra resor
@@ -2307,7 +2307,7 @@ SCENARIER.vaghandelser = {
     const mal = SIM.byPlats(vl0, vl0.huvud!)!.grannar![0]!.nr;
     const ny = () => {
       const s = SIM.cloneState(s0), p = s.people.find(q => q.id === a!.id)!, q = s.people.find(x => x.id === b!.id)!;
-      const sl = SIM.nyttSallskap(s, p, mal, 'handel')!; SIM.foljMed(s.varld!, sl, q);
+      const sl = SIM.nyttSallskap(s, p, mal, 'handel')!; SIM.foljMed(s, sl, q);
       sl.skede = 'ute'; sl.pack = { skinn: 5000, rep: 5000 };
       return { s, sl, p, q };
     };
@@ -2385,7 +2385,7 @@ SCENARIER.matslut = {
       const mal = o.mal ?? mal0;
       const s = SIM.cloneState(s0); s.now = t;
       const p = s.people.find(q => q.id === a!.id)!, q = s.people.find(x => x.id === b!.id)!;
-      const sl = SIM.nyttSallskap(s, p, mal.nr, 'handel')!; SIM.foljMed(s.varld!, sl, q);
+      const sl = SIM.nyttSallskap(s, p, mal.nr, 'handel')!; SIM.foljMed(s, sl, q);
       for (const x of [p, q]) SIM.gaBort(s, x);
       const fs = o.far ? 'packdjur' as const : 'fots' as const, v = SIM.varldMark(s)!, h = hb.y * v.w + hb.x, m = mal.y * v.w + mal.x;
       const vag = o.hemat ? SIM.vagMellan(s.varld!, v, m, h, fs, s.now)! : SIM.vagMellan(s.varld!, v, h, m, fs, s.now)!;
@@ -2438,7 +2438,7 @@ SCENARIER.vagsjuk = {
     const hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = hb.grannar![0]!.nr;
     const ny = (pack: Record<string, number>) => {
       const s = SIM.cloneState(s0), p = s.people.find(q => q.id === a!.id)!, q = s.people.find(x => x.id === b!.id)!;
-      const sl = SIM.nyttSallskap(s, p, mal, 'handel')!; SIM.foljMed(s.varld!, sl, q);
+      const sl = SIM.nyttSallskap(s, p, mal, 'handel')!; SIM.foljMed(s, sl, q);
       for (const x of [p, q]) { SIM.gaBort(s, x); x.skador = undefined; x.sjuk = undefined; x.blod = 1; }
       sl.skede = 'framme'; sl.framme = s.now; sl.pack = { brod: 50, vattensack: 4, ...pack }; sl.behov = { matt: 1, vatska: 1, ork: 1, fulla: 4, foder: 0 };
       const v = SIM.varldMark(s)!; sl.ruta = hb.y * v.w + hb.x;
@@ -2494,7 +2494,7 @@ SCENARIER.utvagar = {
     const mal = langstaMal(s0, hb, p => (SIM.vagDygn(s0, hb.y * w0.w + hb.x, p.y * w0.w + p.x)?.dygn ?? Infinity) <= 3);
     const ny = (antal: number, o: { hast?: boolean; pack?: Record<string, number> } = {}) => {
       const s = SIM.cloneState(s0), folk = vuxna.slice(0, antal).map(q => s.people.find(x => x.id === q.id)!);
-      const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s.varld!, sl, q);
+      const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s, sl, q);
       for (const x of folk) { SIM.gaBort(s, x); x.skador = undefined; x.sjuk = undefined; x.blod = 1; }
       const v = SIM.varldMark(s)!, vag = SIM.vagMellan(s.varld!, v, hb.y * v.w + hb.x, mal.y * v.w + mal.x, 'fots', s.now)!;
       sl.skede = 'ute'; sl.vag = { fran: vag.fran, till: vag.till, steg: vag.steg };
@@ -2572,7 +2572,7 @@ SCENARIER.gomma = {
     const mal = hb.grannar!.map(g => SIM.varldPlatsNr(vl0, g.nr)!).filter(p => p && SIM.vagMellan(vl0, v0, hb.y * v0.w + hb.x, p.y * v0.w + p.x, 'fots', s0.now)).sort((x, y) => Math.hypot(y.x - hb.x, y.y - hb.y) - Math.hypot(x.x - hb.x, x.y - hb.y))[0]!;
     // ett sällskap på väg med en tung last av yxor, som släpper en del vid vägen
     const s = SIM.cloneState(s0), folk = vuxna.slice(0, 2).map(q => s.people.find(x => x.id === q.id)!);
-    const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; SIM.foljMed(s.varld!, sl, folk[1]!);
+    const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; SIM.foljMed(s, sl, folk[1]!);
     for (const x of folk) { SIM.gaBort(s, x); x.skador = undefined; x.sjuk = undefined; x.blod = 1; }
     const v = SIM.varldMark(s)!, vag = SIM.vagMellan(s.varld!, v, hb.y * v.w + hb.x, mal.y * v.w + mal.x, 'fots', s.now)!;
     sl.skede = 'ute'; sl.vag = { fran: vag.fran, till: vag.till, steg: vag.steg };
@@ -2589,7 +2589,7 @@ SCENARIER.gomma = {
     const s2 = SIM.cloneState(s), f2 = vuxna.slice(2, 4).length === 2 ? vuxna.slice(2, 4) : vuxna.slice(0, 2), led2 = s2.people.find(q => q.id === f2[0]!.id)!;
     if (g) SIM.saGomma(s2, led2, g.nr, s2.now);
     const sl2 = g ? SIM.nyttSallskap(s2, led2, g.nr, 'uppdrag') : undefined;
-    if (sl2) { for (const id of [f2[1]!.id]) SIM.foljMed(s2.varld!, sl2, s2.people.find(q => q.id === id)!); sl2.uppdrag = SIM.fyndId(g!.nr); for (const id of sl2.medl) SIM.gaBort(s2, s2.people.find(q => q.id === id)!); sl2.pack = {}; SIM.uppdragFram(s2, sl2, s2.now); }
+    if (sl2) { for (const id of [f2[1]!.id]) SIM.foljMed(s2, sl2, s2.people.find(q => q.id === id)!); sl2.uppdrag = SIM.fyndId(g!.nr); for (const id of sl2.medl) SIM.gaBort(s2, s2.people.find(q => q.id === id)!); sl2.pack = {}; SIM.uppdragFram(s2, sl2, s2.now); }
     const g2 = g && SIM.varldPlatsNr(s2.varld!, g.nr);
     // en resa till, när gömman är tom (en ny vuxen leder den när alla byns vuxna redan är med i sällskapen, steg 12.1.112)
     const s3 = s2 && sl2 ? SIM.cloneState(s2) : undefined, led3 = s3 && (SIM.living(s3).find(q => SIM.ageOf(q, s3.now) >= 18 && !(s3.varld!.sallskap ?? []).some(x => x.medl.includes(q.id))) ?? nyInvanare(s3, 'm', 30)), sl3 = s3 && g && led3 ? SIM.nyttSallskap(s3, led3, g.nr, 'uppdrag') : undefined; // en annan, som inte redan är på väg
@@ -2615,7 +2615,7 @@ SCENARIER.forsvunnen = {
     const hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = hb.grannar![0]!.nr;
     const ny = (antal: number) => {
       const s = SIM.cloneState(s0), folk = vuxna.slice(0, antal).map(q => s.people.find(x => x.id === q.id)!);
-      const sl = SIM.nyttSallskap(s, folk[0]!, mal, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s.varld!, sl, q);
+      const sl = SIM.nyttSallskap(s, folk[0]!, mal, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s, sl, q);
       for (const x of folk) { SIM.gaBort(s, x); x.skador = undefined; x.sjuk = undefined; x.blod = 1; }
       sl.skede = 'framme'; sl.framme = s.now; sl.pack = { brod: 50, vattensack: 4 }; sl.behov = { matt: 1, vatska: 1, ork: 1, fulla: 4, foder: 0 };
       const v = SIM.varldMark(s)!; sl.ruta = hb.y * v.w + hb.x;
@@ -3464,7 +3464,7 @@ SCENARIER.vagran = {
     // ett sällskap på väg, och ett läger nära
     const folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= 20 && SIM.ageOf(p, s.now) < 50).slice(0, 3);
     const mal = SIM.byPlats(vl, vl.huvud!)!.grannar![0]!.nr;
-    const sl = SIM.nyttSallskap(s, folk[0]!, mal, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(vl, sl, q);
+    const sl = SIM.nyttSallskap(s, folk[0]!, mal, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s, sl, q);
     const hp = SIM.byPlats(vl, vl.huvud!)!;
     sl.skede = 'ute'; sl.ruta = hp.y * w + hp.x;
     const fore = SIM.vagRisk(s, sl, 'ran');
@@ -4511,7 +4511,7 @@ SCENARIER.silvergruva = {
       const s2 = SIM.cloneState(s); vattna(s2);
       { const gq = s2.varld!.platser!.find(q => q.nr === g!.nr)!; (gq.inne ??= {}).silver = SIM.SILVER.innehall; } // gruvan är orörd: i testbyns värld har grannbyarna brutit den nästan tom (steg 15.1.28)
       const sl = SIM.nyttSallskap(s2, s2.people.find(q => q.id === a!.id)!, g!.nr, 'hamta')!;
-      SIM.foljMed(s2.varld!, sl, s2.people.find(q => q.id === b!.id)!);
+      SIM.foljMed(s2, sl, s2.people.find(q => q.id === b!.id)!);
       sl.nere = SIM.gruvPlanFor(s2, sl)?.nere;
       const plan = (sl.nere ?? 0) * 24;
       const pb = SIM.packbehov(s2, sl)!;
@@ -4566,7 +4566,7 @@ SCENARIER.talt = {
     const mal = [...hb.grannar!].sort((a, b) => dit(a.nr) - dit(b.nr))[0]!.nr;
     const vuxna = gaende(s).slice(0, 5);
     const sl = SIM.nyttSallskap(s, vuxna[0]!, mal, 'handel')!;
-    for (const q of vuxna.slice(1)) SIM.foljMed(vl, sl, q);
+    for (const q of vuxna.slice(1)) SIM.foljMed(s, sl, q);
     // en kall natt
     let natt = 0;
     for (let d = 1; d < 60 && !natt; d++) { const t = (Math.floor(s.now / SIM.DAY) + d) * SIM.DAY + 3 * SIM.HOUR; if (SIM.temperature(s, t) < SIM.RESA.koldFran - 6) natt = t; }
@@ -4695,7 +4695,7 @@ SCENARIER.ridning = {
       SIM.setAmount(s, 'ridsadel', o.rid ?? 0); SIM.setAmount(s, 'packsadel', o.pack ?? 0); SIM.setAmount(s, 'skinn', 300); SIM.setAmount(s, 'brod', 60);
       const folk = vuxna.slice(0, o.folk ?? 1).map(id => s.people.find(q => q.id === id)!);
       const sl = SIM.nyttSallskap(s, folk[0]!, mal, 'handel')!;
-      for (const q of folk.slice(1)) SIM.foljMed(s.varld!, sl, q);
+      for (const q of folk.slice(1)) SIM.foljMed(s, sl, q);
       if (o.skinn) sl.varor = [['skinn', o.skinn]];
       return { s, sl, folk, djur };
     };
@@ -5352,7 +5352,7 @@ SCENARIER.vacktgast = {
     const hb = SIM.byPlats(vl, vl.huvud!)!;
     const mal = grannby(vl, hb, 0);
     const bv = SIM.vackTest(s, mal.by!)!;
-    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'handel')!; SIM.foljMed(s, sl, b!);
     const kost = SIM.FOOD.filter(k => SIM.SAKER[k]?.haller).sort((x, y) => (SIM.SAKER[y]!.haller ?? 0) - (SIM.SAKER[x]!.haller ?? 0))[0]!;
     sl.pack = { [kost]: 9 }; sl.skede = 'framme'; sl.framme = s.now;
     SIM.gaBort(s, a!); SIM.gaBort(s, b!);
@@ -5900,7 +5900,7 @@ SCENARIER.hjalpplats = {
     const r = SIM.radNr(vl, mal.by!)!;
     const bv = SIM.vackTest(s, mal.by!)!;
     const u = SIM.utlys(vl, 'hjalp', mal.nr, { k: 'styre', rad: r.nr }, { silver: 4 }, s.now)!;
-    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'uppdrag')!; SIM.foljMed(vl, sl, b!);
+    const sl = SIM.nyttSallskap(s, a!, mal.nr, 'uppdrag')!; SIM.foljMed(s, sl, b!);
     sl.uppdrag = u.id; sl.hjalp = 1;
     const kost = SIM.FOOD.filter(k => SIM.SAKER[k]?.haller).sort((x, y) => (SIM.SAKER[y]!.haller ?? 0) - (SIM.SAKER[x]!.haller ?? 0))[0]!;
     sl.pack = { [kost]: 20 }; sl.skede = 'framme'; sl.framme = s.now;
@@ -6060,7 +6060,7 @@ SCENARIER.vaktatting = {
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!;
     const L = SIM.nyttLager(s, vl, r, 10, s.now)!, lp = SIM.byPlats(vl, L.nr)!;
     L.tal.rikedom = Math.round(r.tal.rikedom / Math.max(1, r.tal.folk) * L.tal.folk); // ett läger som funnits en tid och har vapen, som i vagran: ett nygrundat förlorar rånen
-    const sl = SIM.nyttSallskap(s, folk[0]!, lp.nr, 'uppdrag')!; for (const q of folk.slice(1)) SIM.foljMed(vl, sl, q);
+    const sl = SIM.nyttSallskap(s, folk[0]!, lp.nr, 'uppdrag')!; for (const q of folk.slice(1)) SIM.foljMed(s, sl, q);
     sl.skede = 'ute'; sl.ruta = lp.y * w + lp.x;
     // rånet på vägen: det värdefulla går till lägrets stulna saker, resten till varorna
     sl.pack = { tunika_ylle: 1, skinn: 4 };
@@ -6119,7 +6119,7 @@ SCENARIER.gravplats = {
     const resa = (st: SIM.State) => {
       st.varld!.sallskap = [];
       const f = folk.map(p => st.people.find(x => x.id === p.id)!);
-      const sl = SIM.nyttSallskap(st, f[0]!, q.nr, 'uppdrag')!; for (const x of f.slice(1)) SIM.foljMed(st.varld!, sl, x);
+      const sl = SIM.nyttSallskap(st, f[0]!, q.nr, 'uppdrag')!; for (const x of f.slice(1)) SIM.foljMed(st, sl, x);
       sl.skede = 'ute';
       return { sl, led: f[0]!, andra: f.slice(1) };
     };
@@ -6265,7 +6265,7 @@ function ranatSallskap(ins: boolean) {
   const r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!;
   const L = SIM.nyttLager(s, vl, r, 10, s.now)!, lp = SIM.byPlats(vl, L.nr)!;
   L.tal.rikedom = Math.round(r.tal.rikedom / Math.max(1, r.tal.folk) * L.tal.folk); // ett läger som funnits en tid: rövarna är lika rika var och en som byn de kommer från och har vapen (ett nygrundat läger har inget, slåss med händerna och förlorar)
-  const sl = SIM.nyttSallskap(s, folk[0]!, lp.nr, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(vl, sl, q);
+  const sl = SIM.nyttSallskap(s, folk[0]!, lp.nr, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s, sl, q);
   sl.skede = 'ute'; sl.ruta = lp.y * w + lp.x; sl.pack = { tunika_ylle: 1 };
   if (ins) sl.insatser.push({ agare: folk[1]!.id, sak: 'tunika_ylle', n: 1, varde: SIM.grundvarde('tunika_ylle') });
   SIM.put(s, 'silver', 40, { [folk[1]!.id]: 40 });
@@ -6281,7 +6281,7 @@ SCENARIER.utlysa = {
     const u = SIM.uppdragen(vl).find(x => x.k === 'vaktat' && x.av.person === a.id), efter = SIM.ownedStock(s, a).silver ?? 0;
     const vet = !!a.lardomar?.some(l => l.k === 'uppdrag' && l.a === u?.id), belon = u?.belon.silver ?? 0;
     // den som köper tillbaka det stulna får belöningen
-    const rik = SIM.cloneState(s), slr = SIM.nyttSallskap(rik, SIM.living(rik).find(p => !p.gast && SIM.ageOf(p, rik.now) >= 20 && !SIM.sallskapFor(rik.varld, p.id))!, lp.nr, 'uppdrag');
+    const rik = SIM.cloneState(s), slr = SIM.nyttSallskap(rik, SIM.living(rik).find(p => !p.gast && SIM.ageOf(p, rik.now) >= 20 && !SIM.sallskapFor(rik, p.id))!, lp.nr, 'uppdrag');
     let fick = 0, kvar = true;
     if (slr && u) {
       slr.skede = 'framme'; slr.ruta = sl.ruta; slr.pack = { silver: Math.ceil(SIM.stulVarde(SIM.radNr(rik.varld!, L.nr)!) * SIM.VAKTAT.pris) + 5 }; slr.uppdrag = u.id;
@@ -6392,7 +6392,7 @@ SCENARIER.resfel = {
   kor: () => {
     // ett sällskap på tre framme vid målet, där en dött på vägen: en måltid tar två portioner, inte tre
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, [a, b, c] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
-    const hb = SIM.byPlats(vl, vl.huvud!)!, sl = SIM.nyttSallskap(s, a!, hb.grannar![0]!.nr, 'handel')!; SIM.foljMed(vl, sl, b!); SIM.foljMed(vl, sl, c!);
+    const hb = SIM.byPlats(vl, vl.huvud!)!, sl = SIM.nyttSallskap(s, a!, hb.grannar![0]!.nr, 'handel')!; SIM.foljMed(s, sl, b!); SIM.foljMed(s, sl, c!);
     sl.skede = 'framme'; sl.framme = s.now; sl.pack = { torrmort: 20 }; sl.behov = { matt: SIM.KROPP.hungrig - 0.01, vatska: 1, ork: 1, fulla: 0, foder: 0 };
     SIM.dorPaVagen(s, sl, c!, 'svalt', s.now);
     s.now += 600 * SIM.SEC; SIM.resaBehov(s, 600 * SIM.SEC);
