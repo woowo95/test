@@ -21,7 +21,7 @@ import { knows } from './teknik';
 import { klanerOf } from './klaner';
 import { klanHandelse } from './byrel';
 import type { HandelseTyp } from './rykten';
-import { amountOf, iHelaForradet, ownedStock } from './lager';
+import { alltIByn, iHelaForradet, ownedStock } from './lager';
 import { DODSORSAKER } from './liv';
 import type { Dodsorsak } from './liv';
 import { FOOD } from './saker';
@@ -101,7 +101,7 @@ function rikPaMat(s: State, p: Person) { return iHelaForradet(() => rikPaMatHela
 function rikPaMatHela(s: State, p: Person) {
   const egen = ownedStock(s, p), n = Math.max(1, living(s).length);
   let m = 0, alla = 0;
-  for (const k of FOOD) { m += egen[k] ?? 0; alla += amountOf(s, k); }
+  for (const k of FOOD) { m += egen[k] ?? 0; alla += alltIByn(s, k); }
   return m > 0 && m * n > alla * LAG.rikAndel;
 }
 export const LAGAR: Record<string, LagDef> = {

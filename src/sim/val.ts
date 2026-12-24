@@ -88,7 +88,7 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 // hur många av saken k p bär i händerna på en tur (det tunga: så många som ryms, steg 10.10.2)
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
-import { allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf } from './lager';
+import { garAttNa, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf } from './lager';
 import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
 import { arBrygga, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
@@ -1515,7 +1515,7 @@ function bygg(c: Ctx, job = dag(c).job!) {
   // det själv, och saknas något till det går man ett steg till (arv). Det som redan ligger i högarna vid berget körs hem (raden
   // bara) i stället för att fler bryts
   if (PROJEKT[it]) {
-    const hog = (c.s.stackar ?? []).filter(q => q.k === it).reduce((a, q) => a + q.n, 0);
+    const hog = (c.s.stackar ?? []).filter(q => q.k === it && garAttNa(c.s, q.x, q.y)).reduce((a, q) => a + q.n, 0);
     if (hog >= job.need) return false;
     const u = arv(c.s, c.p, it, faror(c))?.u;
     if (!u) return false;

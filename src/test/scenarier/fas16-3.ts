@@ -16209,3 +16209,82 @@ SCENARIER.tranglager = {
     return rader;
   },
 };
+
+SCENARIER.flodforrad = {
+  text: 'Steg 16.3.537: det som ligger under vattnet räknas inte som något man kan ta (Översvämningen i fliken Världen). En by vars enda flinta ligger i en översvämning säger att elden inte går att tända, ingen börjar tända den, och någon letar flinta eller värmer sig på annat sätt. Samma sak för maten, ett material till ett recept, ett redskap på marken och det som vattnet stänger av. Vad var och en äger och vad det är värt är detsamma, och när vattnet sjunkit undan går allt att ta igen',
+  kor: () => {
+    const ut: Koll[] = [], b = flodBy();
+    if (!b) return [['en by med en översvämning på våren', false]];
+    // till vattnet står två rutor upp på land; alla är friska och mätta, och elden är släckt
+    for (let h = 0; h < 72 && (b.flod?.niva ?? 0) < 2; h++) kor(b, 1);
+    ut.push([`vattnet står ${b.flod?.niva ?? 0} rutor upp på land`, (b.flod?.niva ?? 0) >= 2]);
+    const { land } = SIM.djupOf(b.seed), g = SIM.getMap(b.seed).tiles, W = SIM.W, mitt = SIM.bynsMitt(b);
+    const fri = (s: SIM.State, x: number, y: number) => x > 1 && y > 1 && x < W - 2 && y < W - 2 && g[y * W + x] !== SIM.T.Sten && g[y * W + x] !== SIM.T.Vatten && !SIM.stationAt(s, x, y) && !SIM.bitAt(s, x, y) && !SIM.nagotPa(s, x, y);
+    const nara = (s: SIM.State, ok: (i: number) => boolean) => { let r: { x: number; y: number } | undefined, bd = Infinity; for (let i = 0; i < W * W; i++) { const x = i % W, y = Math.floor(i / W), d = Math.hypot(x - mitt.x, y - mitt.y); if (d < bd && ok(i) && fri(s, x, y)) { bd = d; r = { x, y }; } } return r!; };
+    const grund = () => {
+      const s = SIM.cloneState(b);
+      s.fire.lit = false; s.fire.fuel = 0; s.fire.ring = true; s.eldar = [];
+      s.stackar = []; SIM.changed(s);
+      for (const p of living(s)) { Object.assign(p, { health: 1, sjuk: undefined, skador: [], hunger: 1, torst: 1, rest: 1, toa: 1, social: 1 }); p.task = undefined; }
+      SIM.setStock(s, { ved: 60, grenar: 60, torrgras: 60, sten: 40, torrkott: 80 });
+      s.ting = SIM.tingOf(s).filter(t => !['flinta', 'bagborr', 'eldstal'].includes(t.k));
+      // en lagerplats vid stranden, två rutor bred, där vattnet nu står
+      const u = nara(s, i => land[i] === 1);
+      s.lagren = [...SIM.zonesOf(s), { x: u.x, y: u.y, w: 1, h: 1 }]; SIM.touch(s); SIM.changed(s);
+      return { s, u, p: vuxna(s)[0], q: vuxna(s)[1] };
+    };
+    const lagg = (s: SIM.State, k: string, n: number, at: { x: number; y: number }, ag?: Record<number, number>) => { s.stackar!.push({ k, n, c: 1, x: at.x, y: at.y, ...(ag ? { ag: { ...ag } } : {}) }); SIM.changed(s); };
+    // vattnet har sjunkit undan: ingen stack ändras, bara vattnet
+    const torrt = (s: SIM.State) => { delete s.flod; delete s.flodHot; delete s.flodBlot; SIM.touch(s); };
+
+    { // flintan: elden går inte att tända
+      const { s, u, p } = grund();
+      lagg(s, 'flinta', 3, u, { [p.id]: 2 });
+      const f0 = SIM.formogenheter(s).egen.get(p.id), v0 = SIM.wornOf(s, 'flinta'), a0 = SIM.ownedStock(s, p).flinta;
+      ut.push([`byns enda flinta ligger under vatten: ${SIM.amountOf(s, 'flinta')} går att ta, ${SIM.getable(s, p, 'flinta')} för ägaren, och slaget ${SIM.slagFinns(s, 'flinta') ? 'finns' : 'finns inte'} att ta`, SIM.amountOf(s, 'flinta') === 0 && SIM.getable(s, p, 'flinta') === 0 && !SIM.slagFinns(s, 'flinta')]);
+      ut.push(['elden går inte att tända, varken för byn eller för den som äger flintan', !SIM.canLight(s) && !SIM.canLight(s, p)]);
+      ut.push([`också den som står vid vattnet når den inte (${SIM.iRackhall(u.x + 0.5, u.y + 0.5, () => SIM.getable(s, p, 'flinta'))})`, SIM.iRackhall(u.x + 0.5, u.y + 0.5, () => SIM.getable(s, p, 'flinta')) === 0]);
+      ut.push([`bristen syns: byn saknar ${SIM.letaFattas(s, 'flinta')} flinta och letar efter ${SIM.letaMest(s)?.k}`, SIM.letaFattas(s, 'flinta') > 0 && SIM.letaMest(s)?.k === 'flinta']);
+      ut.push([`ägaren äger fortfarande sina ${a0}, och hela byns flinta är ${SIM.alltIByn(s, 'flinta')}`, a0 === 2 && SIM.alltIByn(s, 'flinta') === 3]);
+      const s2 = SIM.cloneState(s); torrt(s2); const p2 = vuxna(s2)[0];
+      ut.push([`förmögenheten och värdet är desamma under vattnet som när det sjunkit (${f0?.toFixed(2)} och ${SIM.formogenheter(s2).egen.get(p2.id)?.toFixed(2)}; ${v0.toFixed(2)} och ${SIM.wornOf(s2, 'flinta').toFixed(2)})`, Math.abs((f0 ?? 0) - (SIM.formogenheter(s2).egen.get(p2.id) ?? 0)) < 1e-6 && v0 > 0 && v0 === SIM.wornOf(s2, 'flinta')]);
+      ut.push([`när vattnet sjunkit räknas flintan igen och elden går att tända (${SIM.amountOf(s2, 'flinta')} flinta)`, SIM.amountOf(s2, 'flinta') === 3 && SIM.canLight(s2) && SIM.canLight(s2, p2)]);
+      // byn lever i sex timmar: vad de väljer
+      const val: Record<string, number> = {}, fore = new Map<number, SIM.Task | undefined>(); let leta = 0, tand = 0;
+      const lev = (w: SIM.State, tim: number) => { for (const k in val) delete val[k]; leta = tand = 0; fore.clear(); kor(w, tim, x => { for (const q of living(x)) if (q.task && q.task !== fore.get(q.id)) { fore.set(q.id, q.task); val[q.task.act] = (val[q.task.act] ?? 0) + 1; if (q.task.act === 'tanda') tand++; if (q.task.sok) leta++; } }); };
+      const kallt = SIM.cloneState(s); for (const q of living(kallt)) q.warm = 0.25;
+      lev(kallt, 6);
+      const varmer = Object.keys(val).filter(k => ['varma', 'klaPa'].includes(k)).reduce((n, k) => n + val[k], 0);
+      ut.push([`sex timmar med en släckt eld: ingen börjar tända den (${tand} gånger), och vattnet står kvar (${kallt.flod?.niva ?? 0} rutor)`, tand === 0 && !!kallt.flod]);
+      ut.push([`någon letar flinta eller värmer sig på annat sätt (${leta} letar, ${varmer} värmer sig; ${JSON.stringify(val)})`, leta + varmer > 0]);
+      ut.push([`ingen väljer samma sak om och om igen (högst ${Math.max(...Object.values(val))} val av ett slag på ${living(kallt).length} personer)`, Math.max(...Object.values(val)) <= living(kallt).length * 6 * 3]);
+    }
+    { // maten: den som är hungrig väljer inte det som ligger under vatten
+      const { s, u, p, q } = grund(); SIM.setAmount(s, 'torrkott', 0); setMat(s, {}); lagg(s, 'torrkott', 12, u, { [q.id]: 4 });
+      ut.push([`maten under vatten: ${SIM.farTa(s, p, 'torrkott')} går att äta, byn har mat i ${SIM.foodDays(s).toFixed(1)} dygn, och ingen mat väljs (${SIM.forstaMat(s, p) ?? 'ingen'})`, SIM.farTa(s, p, 'torrkott') === 0 && SIM.foodDays(s) === 0 && SIM.forstaMat(s, p) === undefined]);
+      const fick = SIM.iHelaForradet(() => SIM.takeFood(s, 1, p));
+      ut.push([`ingen kan äta av den (${fick.n}), och ägaren äger sina ${SIM.ownedStock(s, q).torrkott}`, fick.n === 0 && SIM.alltIByn(s, 'torrkott') === 12 && SIM.ownedStock(s, q).torrkott === 4]);
+      torrt(s); ut.push([`när vattnet sjunkit går den att äta (${SIM.farTa(s, p, 'torrkott')} för den som inget äger, ${SIM.forstaMat(s, p) ?? 'ingen'})`, SIM.farTa(s, p, 'torrkott') === 8 && SIM.forstaMat(s, p) === 'torrkott']);
+    }
+    { // ett material till ett recept: kniven görs av flinta, och redskapet som ligger på marken
+      const { s, u, p, q } = grund(); p.tek = { ...p.tek, kniv: 1 }; s.ting = SIM.tingOf(s).filter(t => !SIM.iSlag(t.k, 'kniv'));
+      const av = SIM.SAKER.kniv!.skaffa!.av!; for (const k in av) { SIM.setAmount(s, k, 0); lagg(s, k, av[k] + 20, u); }
+      const kan = SIM.canMake(s, p, 'kniv'); 
+      const v = SIM.cloneState(s); torrt(v); const kan2 = SIM.canMake(v, vuxna(v)[0], 'kniv');
+      ut.push([`receptets material under vatten (${JSON.stringify(av)}): kniven går ${kan ? '' : 'inte '}att göra, och när vattnet sjunkit går den ${kan2 ? '' : 'inte '}att göra`, !kan && kan2]);
+      const t = SIM.newTing(s, 'kniv', 1, q.id); t.x = u.x; t.y = u.y;
+      const n = SIM.freeTools(s, q, 'kniv'), m = SIM.nTools(s, 'kniv'), eget = SIM.ownedBy(s, q).includes(t);
+      torrt(s);
+      ut.push([`kniven som ligger under vatten tar ingen (${n} lediga, ${m} i byn), ägaren äger den, och efteråt går den att ta (${SIM.freeTools(s, q, 'kniv')})`, n === 0 && m === 0 && eget && SIM.freeTools(s, q, 'kniv') === 1]);
+    }
+    { // det som vattnet stänger av: en torr ruta med väggar åt land och öppet mot vattnet
+      const { s, p } = grund(), vatt = (i: number) => SIM.iVattnetNu(s, i);
+      const at = nara(s, i => land[i] === b.flod!.niva + 1 && [-1, 0, 1].every(dy => [-1, 0, 1].every(dx => { const j = i + dy * W + dx; return vatt(j) || fri(s, j % W, Math.floor(j / W)); })));
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !vatt((at.y + dy) * W + at.x + dx)) SIM.bitsOf(s).push({ id: s.nextBit = (s.nextBit ?? 0) + 1, x: at.x + dx, y: at.y + dy, k: SIM.MATERIAL.timmer.k, m: 'timmer', b: 1, mat: SIM.MATERIAL.timmer.n, c: 1 });
+      s.lagren = [...SIM.zonesOf(s), { x: at.x, y: at.y, w: 1, h: 1 }]; SIM.touch(s); lagg(s, 'flinta', 2, at);
+      const torr = !vatt(at.y * W + at.x), n = SIM.getable(s, p, 'flinta'); torrt(s);
+      ut.push([`det som ligger torrt men bakom vattnet går inte att ta (${n}), och efteråt går det (${SIM.getable(s, p, 'flinta')})`, torr && n === 0 && SIM.getable(s, p, 'flinta') === 2]);
+    }
+    return ut;
+  },
+};

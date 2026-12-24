@@ -125,9 +125,9 @@ export const ledigFor = (s: State, v: VatskaId, p?: Person) => ledigaFor(s, v, p
 // hur mycket av vätskan byn har, i alla behållare
 // kyrkans krukor (steg 10.3.23): ingen annan dricker ur dem
 const kyrkans = (t: Ting) => t.agare !== undefined && t.agare < 0;
-export const vatskaAv = (s: State, v: VatskaId) => tingOf(s).reduce((n, t) => n + (t.inne?.v === v && !kyrkans(t) ? t.inne.n : 0), 0);
+export const vatskaAv = (s: State, v: VatskaId) => tingOf(s).reduce((n, t) => n + (t.inne?.v === v && !kyrkans(t) && tingNas(s, t) ? t.inne.n : 0), 0); // det som går att ta: inte under vattnet
 // den första behållaren med vätskan v
-export const medVatska = (s: State, v: VatskaId) => tingOf(s).find(t => t.inne?.v === v && t.inne.n > 0 && !kyrkans(t));
+export const medVatska = (s: State, v: VatskaId) => tingOf(s).find(t => t.inne?.v === v && t.inne.n > 0 && !kyrkans(t) && tingNas(s, t));
 // n av vätskan v hälls i en ledig behållare (fylls till det den rymmer). Ger behållaren, eller undefined om ingen fanns
 export function fyllVatska(s: State, v: VatskaId, n: number, t = ledigFor(s, v)) {
   if (!t || n <= 0) return undefined;
@@ -280,7 +280,7 @@ export function snoFram(s: State, p: Person, tk: Task) {
 }
 import { TORST, drick, dryckKrok as torstDryck, nasTill, karKrok, villSmalta } from './torst';
 import { ELDARBETEN } from './eldarbeten';
-import { ledigRuta } from './lager';
+import { tingNas, ledigRuta } from './lager';
 karKrok.rymmer = karRymmer; // kärlet vattnet hämtas i till recepten fylls upp till det det rymmer (steg 16.3.100)
 import { mattnad, naringOf } from './naring';
 // vinet och ölet för berusningen (rus.ts, steg 9.6.14)

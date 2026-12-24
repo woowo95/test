@@ -12,7 +12,7 @@ import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
-import { amountOf, capacity, ownsAmount } from './lager';
+import { garAttNa, amountOf, capacity, ownsAmount } from './lager';
 import { REDSKAPMAL, arMaterial, foretagBrist, hotNu, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, gruppOf, isTool } from './saker';
 import { iBorda } from './utrustning';
@@ -408,7 +408,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
   // byggstenen (steg 10.10.5, byggsten.ts): bryts vid berget när Byggplanen planerat något av sten; det som ligger i högarna där räknas med
   byggsten: {
     namn: 'Byggsten', vikt: PROJEKT_TAL.byggsten,
-    brist: s => { const n = materialBuffert(s, 'byggsten'); return n > 0 ? clamp(1 - (amountOf(s, 'byggsten') + (s.stackar ?? []).filter(q => q.k === 'byggsten').reduce((a, q) => a + q.n, 0)) / n, 0, 1) : 0; },
+    brist: s => { const n = materialBuffert(s, 'byggsten'); return n > 0 ? clamp(1 - (amountOf(s, 'byggsten') + (s.stackar ?? []).filter(q => q.k === 'byggsten' && garAttNa(s, q.x, q.y)).reduce((a, q) => a + q.n, 0)) / n, 0, 1) : 0; },
     kostnad: () => grundvarde('byggsten'),
     ger: { k: 'byggsten', acts: ['bryta'] }, // en sten per tur (stenBruten), steg 16.3.160
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && knows(p, 'byggsten') && !!bergPlats(s),

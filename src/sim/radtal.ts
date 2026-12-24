@@ -10,7 +10,7 @@ import { LandmarkId } from './landmarken';
 import { skalaV, troNamn, troOf } from './religion';
 import { ledareOf } from './styre';
 import { knows, TEK, TEKNIK } from './teknik';
-import { amountOf, foodOf } from './lager';
+import { avenUnderVattnet, alltIByn, foodOf } from './lager';
 import { vuxenKan } from './halsa';
 import { stridsvarde } from './strid';
 import { Person, State } from './typer';
@@ -19,9 +19,9 @@ import { rikedom, rikedomDelar, varorPerGrupp } from './varde';
 export interface RadtalDef { namn: string; las: (s: State) => number }
 export const RADTAL = {
   folk: { namn: 'Folk', las: s => s.people.filter(alive).length },
-  mat: { namn: 'Mat (portioner)', las: s => Math.floor(foodOf(s)) },
+  mat: { namn: 'Mat (portioner)', las: s => Math.floor(avenUnderVattnet(() => foodOf(s))) },
   rikedom: { namn: 'Rikedom', las: s => Math.round(rikedom(s)) },
-  silver: { namn: 'Silver', las: s => Math.floor(amountOf(s, 'silver')) },
+  silver: { namn: 'Silver', las: s => Math.floor(alltIByn(s, 'silver')) },
   styrka: { namn: 'Styrka', las: s => living(s).filter(p => vuxenKan(s, p)).length },
   kraft: { namn: 'Stridsvärde', las: s => Math.round(living(s).filter(p => vuxenKan(s, p)).reduce((a, p) => a + stridsvarde(s, p), 0)) }, // de vuxnas stridsvärden med det de bär (steg 15.1.152)
 } as const satisfies Record<string, RadtalDef>;

@@ -49,7 +49,7 @@ import { ALDER, ageOf, byId, count, living, paKartan, upptagen } from './folk';
 import { spadbarnAv } from './barsele';
 import { heltDjur } from './redskap';
 import { snoPaMarken, temperature } from './vader';
-import { bordSlag, carryKind, handOrkar } from './lager';
+import { tingNas, bordSlag, carryKind, handOrkar } from './lager';
 import { balans } from './balans';
 import { SAK_ART, arPrast, heligtAvstar, heligtBrutet, heligtFor } from './kultlatt';
 import { farorNu } from './kult';
@@ -366,7 +366,7 @@ export function stepKlader(s: State) {
     for (const t of paSig(s, p)) if (arMantel(t.k) && p.id !== ledare) t.bar = undefined;
     // ... utom när hen har en rustning på sig där manteln sitter (arRustning i klader.ts, steg 16.3.147): den tas inte av för manteln
     if (p.id === ledare && !paSig(s, p).some(t => arMantel(t.k))) {
-      const m = tingOf(s).find(t => arMantel(t.k) && t.bar === undefined && t.hos === undefined && t.lass === undefined && !t.halv && t.helig === undefined);
+      const m = tingOf(s).find(t => arMantel(t.k) && t.bar === undefined && t.hos === undefined && t.lass === undefined && !t.halv && t.helig === undefined && tingNas(s, t));
       const rustad = !!m && paSig(s, p).some(t => arRustning(t.k) && kladPlatser(t.k).some(q => kladPlatser(m.k).includes(q)));
       if (m && !rustad) { for (const t of paSig(s, p)) if (SAKER[t.k]!.klad!.plats === 'yttre') t.bar = undefined; m.bar = p.id; m.x = m.y = m.vid = undefined; }
     }
@@ -418,7 +418,7 @@ export function varmarePlagg(s: State, p: Person): { t: Ting; nu?: Ting }[] {
   const pa = paSig(s, p), ut = new Map<string, { t: Ting; nu?: Ting }>();
   for (const t of tingOf(s)) {
     const pl = SAKER[t.k]?.klad?.plats;
-    if (!pl || t.x === undefined || t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || arMantel(t.k) || !kladFor(s, p, t.k) || heligtFor(s, p, kladArt(t.k)) && !farorNu(s).kyla || !lends(s, t.agare, p)) continue;
+    if (!pl || t.x === undefined || t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || arMantel(t.k) || !kladFor(s, p, t.k) || !tingNas(s, t) || heligtFor(s, p, kladArt(t.k)) && !farorNu(s).kyla || !lends(s, t.agare, p)) continue;
     const nu = pa.find(q => SAKER[q.k]!.klad!.plats === pl), b = ut.get(pl);
     if (kladSkydd(t.k, t) > (nu ? kladSkydd(nu.k, nu) : 0) && (!b || kladSkydd(t.k, t) > kladSkydd(b.t.k, b.t))) ut.set(pl, { t, nu });
   }
@@ -457,7 +457,7 @@ export function rustaVal(s: State, p: Person) {
   if (!kanRusta(s, p)) return undefined;
   let t: Ting | undefined, bast = 0, nara = Infinity;
   for (const q of s.ting ?? []) {
-    if (q.x === undefined || q.helig !== undefined || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || q.halv || !arRustning(q.k) || !kladFor(s, p, q.k)) continue;
+    if (q.x === undefined || q.helig !== undefined || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || q.halv || !arRustning(q.k) || !kladFor(s, p, q.k) || !tingNas(s, q)) continue;
     if (!lends(s, q.agare, p) || upptagen(s, p, 'rusta', q.id) || q.agare !== p.id && behoverSjalv(s, byId(s, q.agare), q.k)) continue;
     const v = rustVinst(s, p, q.k), d = Math.hypot(q.x + 0.5 - p.x, q.y! + 0.5 - p.y);
     if (v > bast + 1e-9 || (v > 0 && Math.abs(v - bast) <= 1e-9 && d < nara)) { t = q; bast = v; nara = d; }

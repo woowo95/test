@@ -42,7 +42,7 @@ import { rivalFlit } from './ekonomi';
 import { grundvarde, VARDE } from './varde';
 import { SAKER, arPengar, pengarSlag, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
-import { amountOf } from './lager';
+import { garAttNa, amountOf } from './lager';
 import { arMaterial, villHaAv } from './forradsmal';
 import { ARBETE } from './varde';
 import { type Behov, DELA, bynKopAntal, kopValt, forByn, villGrupp, behovAv, betalVaror, betalaAv, bynPart, genomfor, luraI, personPart } from './behov';
@@ -611,7 +611,7 @@ function gaTill(s: State, h: Handlare) {
 function matHog(s: State, x: number, y: number) {
   let best: { x: number; y: number } | undefined, bd = Infinity;
   for (const a of stacksOf(s)) {
-    if (!isFood(a.k) || a.n < 1) continue;
+    if (!isFood(a.k) || a.n < 1 || !garAttNa(s, a.x, a.y)) continue;
     const d = Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y);
     if (d < bd) { bd = d; best = { x: a.x + 0.5, y: a.y + 0.5 }; }
   }
@@ -916,7 +916,7 @@ function hamtaVid(s: State, p: Person, byn: boolean, w: Vara, fran: { x: number;
   if (w.t) return w.t.hos === p.id || w.t.x === undefined || w.t.y === undefined ? undefined : { x: w.t.x + 0.5, y: w.t.y + 0.5 };
   let b: { x: number; y: number } | undefined, bd = Infinity;
   for (const a of stacksOf(s)) {
-    if (a.k !== w.k || (byn ? a.n - sumOf(a.ag) : a.ag?.[p.id] ?? 0) < 0.5) continue;
+    if (a.k !== w.k || (byn ? a.n - sumOf(a.ag) : a.ag?.[p.id] ?? 0) < 0.5 || !garAttNa(s, a.x, a.y)) continue;
     const d = Math.hypot(a.x + 0.5 - fran.x, a.y + 0.5 - fran.y);
     if (d < bd) { bd = d; b = { x: a.x + 0.5, y: a.y + 0.5 }; }
   }

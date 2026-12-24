@@ -18,7 +18,7 @@ import { tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
 import { count, isKin, isParent, living, log } from './folk';
 import { kronikaBer } from './historik';
-import { capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
+import { tingNas, ownedNar, capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
 import { SAKER, sakNamn, tingNamn, viktOf } from './saker';
 import { grundvarde, husVarde, tingVarde, varuVarde } from './varde';
 import { housesOf } from './byggnad';
@@ -102,13 +102,14 @@ export function inherit(s: State, p: Person) {
 // så att det följer med dit hen flyttar; tingen själva hålls i PACKADE_TING, så att de kan läggas tillbaka (laggTillbaka)
 export type Packat = Record<string, number>;
 const PACKADE_TING = new WeakMap<Packat, Ting[]>();
+// Det som ligger i en översvämning eller bakom den kan hen inte ta med sig (garAttNa i lager.ts)
 export function packUp(s: State, p: Person): Packat {
   const ut: Packat = {}, ting: Ting[] = [];
   PACKADE_TING.set(ut, ting);
   let kvar = capacity(s, p);
-  const eget = ownedAll(s, p.id);
+  const eget = ownedNar(s, p.id);
   const saker = [
-    ...tingOf(s).filter(t => t.agare === p.id).map(t => ({ k: t.k, ting: t.id, n: 1, per: tingVarde(t) / viktOf(t.k), bord: viktOf(t.k) })),
+    ...tingOf(s).filter(t => t.agare === p.id && tingNas(s, t)).map(t => ({ k: t.k, ting: t.id, n: 1, per: tingVarde(t) / viktOf(t.k), bord: viktOf(t.k) })),
     ...Object.keys(eget).map(k => ({ k, ting: undefined, n: eget[k], per: grundvarde(k) / viktOf(k), bord: viktOf(k) })),
   ].sort((a, b) => b.per - a.per || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)); // inte localeCompare: ordningen får inte bero på språket
   for (const x of saker) {

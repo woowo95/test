@@ -5,6 +5,7 @@
 // vem som behöver en, och vem som får den först när en vårdare sätter den på (steg 10.11.19). En protes med skador är också ett stöd
 // för ett sår på sina delar (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111): den bärs då så länge såret finns (p.stod)
 import { tingOf, type Ting, ingenHar } from './agande';
+import { tingNas } from './lager';
 import { living } from './folk';
 import { HALSA, type Kroppsdel, PA_DELEN, type Skada, type SkadaTyp } from './halsa';
 import { count } from './folk';
@@ -38,7 +39,7 @@ export const stodFel = (p: Person, w: Skada) => { const r = p.stod ? PROTESER[p.
 export const protesVill = (s: State, k: string) => living(s).reduce((n, p) => n + (PROTESER[k].skador ? stodBehov(p, k) : utan(p, k).length), 0);
 // en protes av slaget k som ingen har på sig eller bär, och som ägaren får ta: i byns förråd eller hens egen
 const fri = (t: Ting, k: string, agare: (a: number) => boolean) => t.k === k && t.pa === undefined && ingenHar(t) && agare(t.agare);
-const ledig = (s: State, q: Person, k: string) => tingOf(s).filter(t => fri(t, k, a => a === 0 || a === q.id));
+const ledig = (s: State, q: Person, k: string) => tingOf(s).filter(t => fri(t, k, a => a === 0 || a === q.id) && tingNas(s, t));
 // hur mycket q behöver en protes av slaget k: de förlorade delarna den passar, och stödet till ett sår (kryckan till ett brutet ben)
 const behov = (q: Person, k: string) => utan(q, k).length + stodBehov(q, k);
 // den protes q ska få (steg 10.11.19): en ledig av ett slag hen behöver, när den som behöver den mest får den först. De som behöver

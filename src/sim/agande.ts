@@ -24,6 +24,7 @@ import { kvHaller } from './kvalitet';
 // om av `toolsFromItems` (redskapen i `s.items` blir ting, före stackarna i varld.ts) och `migrateTools`. Visas under
 // Utrustning i personfliken
 import { BYN, lends } from './egendom';
+import { tingNas } from './lager';
 import { tjarFaktor } from './tjarlatt';
 // halv = ett påbörjat redskap (paborjat.ts): vad det ska bli, materialet som tagits till det, hur länge arbetet har kvar och vem som började
 interface Halv { gor: string; av: Record<string, number>; kvar: number; ag: number }
@@ -46,11 +47,11 @@ export const toolsOf = (s: State, k: string) => tingOf(s).filter(t => iSlag(t.k,
 const harVatten = (t: Ting) => t.inne?.v === 'vatten' && t.inne.n > 0;
 // så mycket vatten som står i kärlet t (0 utan vatten, eller med något annat i), steg 16.3.100
 export const vattenI = (t: Ting) => harVatten(t) ? t.inne!.n : 0;
-export const fylldSack = (s: State) => tingOf(s).find(harVatten); // en behållare med vatten i (steg 9.4.14)
+export const fylldSack = (s: State) => tingOf(s).find(t => harVatten(t) && tingNas(s, t)); // en behållare med vatten i (steg 9.4.14)
 // vattnet ett recept tar (steg 12.1.251): en fast mängd, så mycket som en vattensäck rymmer, ur byns behållare (inte kyrkans); det
 // som blir över står kvar i behållaren, så en tunna regnvatten räcker till många recept
 export const RECEPTVATTEN = 1;
-const vattenKar = (s: State) => tingOf(s).filter(t => harVatten(t) && !(t.agare !== undefined && t.agare < 0));
+const vattenKar = (s: State) => tingOf(s).filter(t => harVatten(t) && tingNas(s, t) && !(t.agare !== undefined && t.agare < 0));
 // vattnet i byns behållare, och om det räcker till ett recept som tar n (soppan och grytan tar efter kategorin, steg 16.3.100)
 export const vattenIByn = (s: State) => vattenKar(s).reduce((a, t) => a + t.inne!.n, 0);
 export const harReceptVatten = (s: State, n = RECEPTVATTEN) => vattenIByn(s) >= n;
@@ -61,9 +62,10 @@ export function taReceptVatten(s: State, n = RECEPTVATTEN, forst?: Ting) {
   for (const t of vattenKar(s).sort((a, b) => (a === forst ? 0 : 1) - (b === forst ? 0 : 1))) { const d = Math.min(kvar, t.inne!.n); t.inne!.n -= d; kvar -= d; if (t.inne!.n <= 0) t.inne = undefined; if (kvar <= 0) break; }
   return true;
 }
-export const nTools = (s: State, k: string) => tingOf(s).reduce((n, t) => n + (iSlag(t.k, k) ? 1 : 0), 0);
+// så många redskap av slaget k som går att ta: inte de som ligger i en översvämning eller bakom den (tingNas i lager.ts)
+export const nTools = (s: State, k: string) => tingOf(s).reduce((n, t) => n + (iSlag(t.k, k) && tingNas(s, t) ? 1 : 0), 0);
 // det redskap av slagen ks som p har påbörjat (paborjat.ts)
-export const halvOf = (s: State, p: Person, ks: readonly string[]) => tingOf(s).find(t => t.halv?.ag === p.id && ks.includes(t.halv.gor));
+export const halvOf = (s: State, p: Person, ks: readonly string[]) => tingOf(s).find(t => t.halv?.ag === p.id && ks.includes(t.halv.gor) && tingNas(s, t));
 export const heldBy = (s: State, p: Person) => allaTing(s).find(t => t.hos === p.id);
 // redskapen som hänger i p:s bälte medan hen arbetar med ett annat (steg 7.1.1)
 export const iKroken = (s: State, p: Person) => tingOf(s).filter(t => t.krok === p.id);
@@ -97,8 +99,8 @@ export function anvandsNu(s: State, t: Ting, p?: Person) {
   const q = annan(t.hos) ? byId(s, t.hos!) : undefined;
   return !!q && (q.ute !== undefined || alive(q) && (iSlag(t.k, usesTool(q.task) ?? '') || barTinget(s, q, t))); // den som är borta har det med sig (steg 11.2.3)
 }
-// ett kärl är ledigt när ingen använder det. Den som tar det ur en annans hand (p) lånar det av ägaren, som ett redskap (lends)
-export const tingLedigt = (s: State, t: Ting, p?: Person) => !anvandsNu(s, t, p) && (t.hos === undefined || !p || t.hos === p.id || lends(s, t.agare, p));
+// ett kärl är ledigt när ingen använder det och det går att nå (tingNas i lager.ts: inte i en översvämning). Den som tar det ur en annans hand (p) lånar det av ägaren, som ett redskap (lends)
+export const tingLedigt = (s: State, t: Ting, p?: Person) => !anvandsNu(s, t, p) && tingNas(s, t) && (t.hos === undefined || !p || t.hos === p.id || lends(s, t.agare, p));
 // kärlet tas ur handen det blivit kvar i och används: det ställs i förrådet (placeTools i lager.ts), som redskapen efter arbetet
 export const urHanden = (t: Ting) => { t.hos = undefined; };
 // var p går för att ta tinget t: hos den som har det i handen, annars till rutan det ligger på (undefined = det har ingen plats än)
@@ -107,11 +109,11 @@ export const tingPlats = (s: State, t: Ting) => {
   return q ? { x: q.x, y: q.y } : t.x === undefined || t.y === undefined ? undefined : { x: t.x + 0.5, y: t.y + 0.5 };
 };
 
-// kan p ta tinget? Inte om någon annan använder det
+// kan p ta tinget? Inte om någon annan använder det, eller om det ligger i en översvämning eller bakom den (tingNas i lager.ts)
 function usable(s: State, p: Person, t: Ting) {
   if (t.ler !== undefined || t.vaxt || t.helig !== undefined) return false; // ett heligt ting står på altaret och används inte (steg 10.3.20), en ört växer i krukan (steg 9.7.16) // en lerkruka som torkar eller ska brännas är inte färdig (steg 9.4.11)
   if (t.inne && t.inne.n > 0 && t.inne.v !== 'vatten') return false; // ett kärl med något annat än vatten i (målarfärg, tjära, saft) bärs inte som ett tomt kärl
-  return !anvandsNu(s, t, p) && lends(s, t.agare, p);
+  return !anvandsNu(s, t, p) && tingNas(s, t) && lends(s, t.agare, p);
 }
 // i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat (det som ligger före det i en annans hand). Redskapen
 // (ledigtTing) och kärlen som passar lika bra (forstAv: vätskorna, maten, stationerna och fängelset) tas i samma ordning

@@ -9,7 +9,7 @@ import { count, familjOf, hushall, living } from './folk';
 import { brukAv, MAT, ownFor, saknarNu } from './behov';
 import { VED } from './eld';
 import { FORETAG, foretagare, foretagOf, foretagRum, type Foretag } from './foretag';
-import { arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, besokLager, stallPaRutan, iHelaForradet } from './lager';
+import { tingNas, garAttNa, arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, besokLager, stallPaRutan, iHelaForradet } from './lager';
 import { betjanar, diskarAv, prisAv, saljPart } from './kassa';
 import { foretagBord, isKlar, type Station, stationDef, stationerOf, stationRum } from './stationer';
 import { satBrist } from './stationfalt';
@@ -115,9 +115,9 @@ export function attStalla(s: State, f: Foretag, utanRuta = false, p?: Person): (
   const vantar: (HyllVara & { tal: (rum: number) => number })[] = [];
   for (const w of G.over([])) {
     if (arPengar(w.k) || w.n < 1) continue;
-    if (w.t) { const t = lying(s).find(q => q.k === w.k && q.agare === f.ag && !r.has(q.y! * W + q.x!)); if (t) vantar.push({ k: w.k, n: 1, x: t.x!, y: t.y!, t, tal: () => 1 }); continue; }
+    if (w.t) { const t = lying(s).find(q => q.k === w.k && q.agare === f.ag && tingNas(s, q) && !r.has(q.y! * W + q.x!)); if (t) vantar.push({ k: w.k, n: 1, x: t.x!, y: t.y!, t, tal: () => 1 }); continue; }
     if (isTool(w.k)) continue;
-    const a = stacksOf(s).find(q => q.k === w.k && !r.has(q.y * W + q.x) && !tas.has(q.y * W + q.x) && arAgd(q, f.ag) >= 1);
+    const a = stacksOf(s).find(q => q.k === w.k && !r.has(q.y * W + q.x) && !tas.has(q.y * W + q.x) && arAgd(q, f.ag) >= 1 && garAttNa(s, q.x, q.y));
     if (!a) continue;
     const n0 = Math.min(Math.floor(w.n + 1e-9), Math.floor(arAgd(a, f.ag) + 1e-9));
     vantar.push({ k: w.k, n: n0, x: a.x, y: a.y, tal: rum => { const n = Math.min(n0, Math.floor(rum + 1e-9)); if (!rym) return n; let b = 0; while (b < n && rym({ [w.k]: (b + 1) * viktOf(w.k) })) b++; return b; } });
