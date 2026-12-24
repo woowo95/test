@@ -2164,7 +2164,8 @@ SCENARIER.turmal = {
     const b = SIM.createState(4, START); klockan(b, 10); setFood(b, 400); tandEld(b); SIM.setAmount(b, 'ved', 300); SIM.arbetsTimme(b);
     const vem = SIM.living(b).find(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen)!.id, sum = (m: Record<string, number>) => Object.values(m).reduce((a, n) => a + n, 0);
     for (const [namn, extra, gods] of [['kvistarna', { hamtar: 'grenar' }, ['grenar']], ['höet', { hamtar: 'torrgras' }, ['torrgras']], ['tändmaterialet', { tandmat: true }, ['grenar', 'torrgras']]] as const) {
-      const t = samlarTur(b, vem, extra as Partial<SIM.Task>), n = sum(t.med);
+      const c = SIM.cloneState(b); if ('tandmat' in extra) for (const k of gods) SIM.setAmount(c, k, 0); // båda fattas: den som hämtar tändmaterial tar bara det som fattas (provet turtak)
+      const t = samlarTur(c, vem, extra as Partial<SIM.Task>), n = sum(t.med);
       ut.push([`den som hämtar ${namn} kommer hem med händerna fulla (${JSON.stringify(t.med)})`, t.full && gods.every(k => (t.med[k] ?? 0) > 0) && n === gods.reduce((a, k) => a + (t.med[k] ?? 0), 0)]);
       ut.push([`${namn}: varje sak kommer efter ett plock (${n} saker, ${t.plock.toFixed(1)} sekunders plockande), och inget läggs i bördan under gången (${t.underGang} saker på ${t.gang.toFixed(0)} sekunder)`, n > 0 && Math.abs(t.plock - n * SIM.RUNDA.plock) < SIM.RUNDA.plock && t.underGang === 0]);
     }
