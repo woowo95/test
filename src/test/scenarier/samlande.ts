@@ -441,6 +441,36 @@ SCENARIER.bartomt = {
       }
       ut.push([`en orörd trakt är värd lika mycket som före steget (${fel} av ${rutor} rutor och ${naraFel} av ${nara} byars närområde skiljer)`, rutor > 100 && fel === 0 && nara >= 3 && naraFel === 0]);
     }
+    // nio tömda trakter utanför byn: den som själv plockat dem tomma och den som funnit dem så tror mindre på resten än den som inte sett
+    // något, och tron stiger igen när det vuxit (samma person med tre minnen, så att nyfikenheten är lika)
+    {
+      let lagre = 0, stiger = 0, n = 0; const text: string[] = [];
+      for (const fro of [1, 2]) {
+        const s = byMedMat(fro, 14, 0.5), p = living(s)[0]!, m = bynsMitt(s), finns = SIM.sakerFor(s, 'samla');
+        const saker = new Map<number, number[]>();
+        for (let i = 0; i < W * H; i++) if (finns(i) > 0) { const a = areaOf(i % W, Math.floor(i / W)); saker.set(a, [...(saker.get(a) ?? []), i]); }
+        const langt = [...saker].map(([a, l]) => ({ a, l, x: l[0]! % W, y: Math.floor(l[0]! / W) })).filter(o => SIM.utanforByn(s, o.x, o.y) > SIM.FANGST.syn);
+        langt.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y));
+        const nio = langt.slice(0, 9), nya = langt.filter(o => !nio.some(q => Math.abs(q.x - o.x) <= 2 * SIM.AREA && Math.abs(q.y - o.y) <= 2 * SIM.AREA)), tionde = nya[0]!;
+        const bast = (l: SIM.Lardom[]) => { p.lardomar = l; return SIM.bestKnown(s, p, 'samla'); }; // det bästa hen tror finns bortom närområdet
+        const tron = (l: SIM.Lardom[]) => { p.lardomar = l; return SIM.trorOm(s, p, 'samla', 'osedda')(tionde.x, tionde.y); }; // tron på en trakt hen inget vet om
+        // allt i trakten tas: området och de åtta runt det, det man ser
+        const tom = () => { SIM.takeFrom(s, 'samla', nio[0]!.x + 0.5, nio[0]!.y + 0.5, 0.01); const A = SIM.AREA, d = takenOf(s); for (const o of nio) for (let y = (Math.floor(o.y / A) - 1) * A; y < (Math.floor(o.y / A) + 2) * A; y++) for (let x = (Math.floor(o.x / A) - 1) * A; x < (Math.floor(o.x / A) + 2) * A; x++) if (inMap(x, y)) for (const j of SIM.lagrenPa('samla')) if (d[j]) { d[j]![y * W + x] = 1; SIM.tagits(s, j, y * W + x); } };
+        // hen kommer till de orörda trakterna, plockar dem tomma och ser att inget är kvar
+        p.lardomar = []; for (const o of nio) SIM.observe(s, p, 'samla', o.x + 0.5, o.y + 0.5);
+        tom(); for (const o of nio) SIM.plockad(s, p, 'samla', o.x + 0.5, o.y + 0.5);
+        const sjalv = p.lardomar!;
+        p.lardomar = []; for (const o of nio) SIM.observe(s, p, 'samla', o.x + 0.5, o.y + 0.5);
+        const funnit = p.lardomar!, bk = [bast([]), bast(sjalv), bast(funnit)] as const, fore = [tron([]), tron(sjalv), tron(funnit)] as const;
+        s.now += 3 * SIM.DAY; SIM.growFynd(s, 72, SIM.ageIndex(s));
+        const efter = [tron([]), tron(sjalv), tron(funnit)] as const;
+        n++; if (nio.length === 9 && bk[1] < bk[0] && bk[2] < bk[0] && fore[1] < fore[0] / 2 && fore[2] < fore[0] / 2) lagre++;
+        if (efter[1] / efter[0] > fore[1] / fore[0] && efter[2] / efter[0] > fore[2] / fore[0]) stiger++;
+        text.push(`by ${fro}: bästa ${bk.map(v => v.toFixed(2)).join('/')}, den tionde ${fore.map(v => v.toFixed(3)).join('/')}, tre dygn senare ${efter.map(v => v.toFixed(3)).join('/')}`);
+      }
+      ut.push([`den som själv tömt nio trakter, och den som funnit dem tömda, tror mindre på resten än den som inget sett (inget sett/tömt/funnit: ${text.join('; ')})`, lagre === n]);
+      ut.push(['och tron stiger igen när det vuxit', stiger === n]);
+    }
     // 40 väljer samtidigt: flest till samma snår (inom synvidden av varandra), när var och en räknar med dem som redan är på väg och när
     // ingen syns för de andra, som före steget
     {
@@ -458,10 +488,10 @@ SCENARIER.bartomt = {
     }
     // 50 invånare: bären tar slut
     {
-      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), a = foljTurer(s, 2.5), kvar = allaSaker(s);
+      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), a = foljTurer(s, 4), kvar = allaSaker(s);
       const arbeten = new Set(['odla', 'bygga', 'hantverk']); // och allt som är ett arbete med sin egen färdighet (fisket, jakten, veden)
       const annat = Object.entries(a.gor).filter(([k]) => { const d = SIM.ACTS[k as SIM.Act]; return k !== 'samla' && !!d && (!!d.arbete || arbeten.has(d.slag ?? '')); }).sort((x, y) => y[1] - x[1]);
-      ut.push([`sakerna tar slut (${start} från början, ${kvar} efter två och en halv timme)`, start > 100 && kvar < 20 && a.arbete > 0]);
+      ut.push([`sakerna tar slut (${start} från början, ${kvar} efter fyra timmar)`, start > 100 && kvar < 20 && a.arbete > 0]);
       ut.push([`då går ${(100 * a.tomt / Math.max(1, a.arbete)).toFixed(1)} % av arbetstiden till tomma turer`, a.arbete > 0 && a.tomt <= a.arbete / 10]);
       ut.push([`och folk gör annat arbete (${annat.slice(0, 5).map(([k, m]) => `${k} ${m.toFixed(0)} min`).join(', ')})`, annat.reduce((n, [, m]) => n + m, 0) >= 60]);
       // ett dygn senare: det som plockats växer åter i takt med klockan, och maten är på hälften igen
