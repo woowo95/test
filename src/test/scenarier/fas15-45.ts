@@ -47,6 +47,9 @@ SCENARIER.ovning = {
     // samma människor före och efter, också de som gått iväg från kartan (en resa)
     const folk = SIM.living(b), ns0 = folk.reduce((a, r) => a + r.skill.narstrid, 0);
     const tranade = new Set<number>(); let vidPlatser = 0;
+    // valet frågar samma sak som passet: den som är så trött att passet skulle ta slut direkt väljer inte att träna, men den som är lite piggare gör det
+    const traningsval = (rest: number) => SIM.living(b).filter(x => SIM.ageOf(x, b.now) >= SIM.ALDER.vuxen).map(x => { const c = SIM.cloneState(b), p = SIM.byId(c, x.id)!; SIM.arbetsTimme(c); p.rest = rest; return SIM.ARBETEN.find(r => r.id === 'trana')!.poang!({ s: c, p, v: { act: 'vila', why: '', dur: 0 }, a: SIM.ageOf(p, c.now), lazy: 0, light: true }); }).reduce((m, v) => Math.max(m, v), 0);
+    const trottVal = traningsval(SIM.TRANA.trott), piggVal = traningsval(SIM.TRANA.trott + 0.05);
     kor(b, 8, x => { const n = SIM.living(x).filter(r => r.task?.act === 'trana' && r.task.phase === 'do'); for (const r of n) tranade.add(r.id); vidPlatser = Math.max(vidPlatser, n.length); });
     const tim = b.stat?.tranaTim ?? 0, ns1 = folk.filter(r => SIM.alive(r)).reduce((a, r) => a + r.skill.narstrid, 0);
     return [
@@ -60,6 +63,7 @@ SCENARIER.ovning = {
       [`slaktbänken ger ett slakteri och en arbetsbänk som förut (${iSlakt.slakt}, ${iSlakt.arbete})`, iSlakt.slakt === 1 && iSlakt.arbete === 1],
       [`lusten att träna är större med Fejd (${lustFred.toFixed(2)} → ${lustFejd.toFixed(2)})`, lustFejd > lustFred + 0.25],
       [`med Fejd och en docka tränar flera (${tranade.size}, högst ${vidPlatser} samtidigt)`, tranade.size >= 2],
+      [`den som är för trött för ett pass väljer inte att träna (poängen är ${trottVal.toFixed(2)}, och ${piggVal.toFixed(2)} för den som orkar)`, trottVal === 0 && piggVal > 0],
       [`i spelet tränar byn och närstriden växer (${tim.toFixed(1)} timmar, ${ns0.toFixed(1)} → ${ns1.toFixed(1)})`, tim > 0.5 && ns1 > ns0],
     ];
   },

@@ -330,7 +330,8 @@ function agOf(s: State, k: string) {
     for (const a of c.lagrade) if (a.ag) { let d = c.ag.get(a.k); if (!d) c.ag.set(a.k, d = {}); addDel(d, a.ag); }
     c.agKlar = true;
   }
-  return c.ag.get(k);
+  // det som ligger vid arbetet räknas i mängden (amountOf), och då med sina ägare: annars såg en annans kött intill grillen ut som byns
+  return vidPlats ? vidArbetetsAgare(s, k, c.ag.get(k)) : c.ag.get(k);
 }
 // hur mycket byn har av ett slag. Redskapen räknas på tingen (agande.ts)
 export function amountOf(s: State, k: string) {
@@ -931,7 +932,14 @@ export function slagFinns(s: State, k: string) {
 // (vid: platsen för arbetet, där det som burits dit i flera vändor ligger utanför lagret: det räknas med, hamtning.ts)
 let vidPlats: { x: number; y: number } | undefined;
 export function iHelaForradet<T>(f: () => T, vid?: { x: number; y: number }): T { const f0 = nara, v0 = vidPlats; nara = undefined; vidPlats = vid; try { return f(); } finally { nara = f0; vidPlats = v0; } }
-const vidArbetet = (s: State, k: string) => { let n = 0; const g = lagerRutor(s); for (const a of stackarAv(s, k)) if (!lagradI(s, g, a.x, a.y) && iRackvidd(vidPlats!, a)) n += a.n; return n; };
+const vidArbetetStackar = (s: State, k: string) => { const g = lagerRutor(s); return stackarAv(s, k).filter(a => !lagradI(s, g, a.x, a.y) && iRackvidd(vidPlats!, a)); };
+const vidArbetet = (s: State, k: string) => { let n = 0; for (const a of vidArbetetStackar(s, k)) n += a.n; return n; };
+// ägarnas delar i lagret (ag) och vid arbetet
+function vidArbetetsAgare(s: State, k: string, ag: Del | undefined) {
+  let d: Del | undefined;
+  for (const a of vidArbetetStackar(s, k)) if (a.ag) addDel(d ??= { ...ag }, a.ag);
+  return d ?? ag;
+}
 const nas = (a: Stack) => !nara || iRackvidd(nara, a) && (!nara.ok || nara.ok(a));
 export const iRackvidd = (p: { x: number; y: number }, a: { x: number; y: number }) => Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) <= LAGER.rackvidd;
 // det blöta av det amountOf räknar av slaget k där frågan ställs: inom räckhåll stackarna där, annars de i förrådet (och vid

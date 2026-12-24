@@ -1,5 +1,5 @@
 import { HIRD, hirdMatKrok } from './hird';
-import { TRANA, tranaFull, tranaLust, tranaPass, tranaStationer, tranaVal } from './trana';
+import { orkarTrana, TRANA, tranaFull, tranaLust, tranaPass, tranaStationer, tranaVal } from './trana';
 import { FANG, besokVal, fangar, fangeVal, fangvaktFull, fangvaktPlats, fangvaktPoang, matTillFange, stoppaVal } from './fangelse';
 import { kunnaFart } from './kunna';
 import { taVapen, vaktKrok, vapenForst } from './vakt';
@@ -1176,7 +1176,7 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const at = fangvaktPlats(c.s); if (!at) return false; set(c.v, 'fangvakt', 'Vaktar fängelset'); c.v.spot = at; c.v.dur = FANG.vaktPass * MIN; taVapen(c.s, c.p); return true; } },
   // träningen (steg 15.5.1, trana.ts): vid träningsdockan eller bågmålet, med poäng av hotet, seden Fejd och påbudet Mönstring.
   // Hur många som tränar följer platserna vid stationerna (full), med samma mjuka tak som annat arbete
-  { id: 'trana', niva: 6, ute: true, minAlder: ALDER.vuxen, poang: c => dag(c).works && kanGa(c.p) && tranaStationer(c.s).length ? TRANA.vikt * tranaLust(c.s) * (c.p.hird ? 1 + HIRD.plikt : 1) : 0, // hirdmannens plikt (steg 15.5.5)
+  { id: 'trana', niva: 6, ute: true, minAlder: ALDER.vuxen, poang: c => dag(c).works && kanGa(c.p) && orkarTrana(c.p) && tranaStationer(c.s).length ? TRANA.vikt * tranaLust(c.s) * (c.p.hird ? 1 + HIRD.plikt : 1) : 0, // hirdmannens plikt (steg 15.5.5)
     full: c => tranaFull(c.s, c.p),
     prova: c => { const t = tranaVal(c.s, c.p); if (!t) return false; set(c.v, 'trana', t.sk === 'traff' ? 'Tränar träffsäkerhet vid bågmålet' : 'Tränar närstrid vid dockan'); c.v.spot = t.spot; c.v.dur = tranaPass(c.s, c.p); c.v.ref = t.t.id; if (t.sk === 'traff') c.v.tool = 'bage'; else taVapen(c.s, c.p); return true; } },
   // 7 Tak: att bygga åt den som saknar sovplats och laga det som är slitet. När bygget har sina arbetare går man vidare

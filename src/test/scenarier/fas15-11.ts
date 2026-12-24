@@ -24,7 +24,7 @@ export function flyttFramNu(s: SIM.State, vl: SIM.Varlden) {
 export function paVagen(s0: SIM.State, ids: number[], mal: number, skal: SIM.ResmalId = 'handel') {
   const s = SIM.cloneState(s0); s.now = Math.floor(s0.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * SIM.HOUR;
   const folk = ids.map(id => s.people.find(q => q.id === id)!);
-  const sl = SIM.nyttSallskap(s, folk[0]!, mal, skal)!; for (const p of folk.slice(1)) SIM.foljMed(s.varld!, sl, p);
+  const sl = SIM.nyttSallskap(s, folk[0]!, mal, skal)!; for (const p of folk.slice(1)) SIM.foljMed(s, sl, p);
   sl.ut = { samla: { x: 1, y: 1 }, kant: { x: 1, y: 1 } };
   for (const p of folk) SIM.gaBort(s, p);
   const hem = SIM.byPlats(s.varld!, sl.by)!, v = SIM.varldMark(s)!, q = s.varld!.platser!.find(p => p.nr === mal)!;
