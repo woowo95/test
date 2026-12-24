@@ -449,10 +449,10 @@ SCENARIER.varmekarta = {
     const land = (i: number) => isSoil(g.tiles[i]), skog = (i: number) => land(i) && g.trees[i] >= FOREST;
     vid(0); const kIstid = summa('kantarell');
     vid(3); const kHost = summa('kantarell'), bHost = summa('bar');
-    // svamp bara i skogen; kantarell och spindling har egna områden som ibland går in i varandra
+    // svamp bara i skogen; kantarell och giftsvamp har egna områden som ibland går in i varandra
     let svampUtanfor = 0, bada = 0, baraK = 0;
     for (let i = 0; i < W * H; i++) {
-      const k = fyndAt(s, 'kantarell', i), sp = fyndAt(s, 'spindling', i);
+      const k = fyndAt(s, 'kantarell', i), sp = fyndAt(s, 'giftsvamp', i);
       if (!skog(i) && k + sp > 0) svampUtanfor++;
       if (k > 0.05 && sp > 0.05) bada++; else if (k > 0.05) baraK++;
     }
@@ -534,7 +534,7 @@ SCENARIER.varmekarta = {
       ['varje lager hör till en grupp i filtret', FYND_IDS.every(k => GRUPPER[FYND[k].grupp] && FYND[k].topp > 0)],
       [`ingen svamp i istiden (${kIstid.toFixed(1)}), en del på hösten (${kHost.toFixed(0)})`, kIstid === 0 && kHost > 20],
       [`svamp bara i skogen (${svampUtanfor} rutor utanför)`, svampUtanfor === 0],
-      [`kantarell och spindling växer ibland ihop (${bada} rutor) och ibland var för sig (${baraK} bara kantarell)`, bada > 0 && baraK > bada * 0.2],
+      [`kantarell och giftsvamp växer ibland ihop (${bada} rutor) och ibland var för sig (${baraK} bara kantarell)`, bada > 0 && baraK > bada * 0.2],
       [`bärbuskar i små snår (${Math.round(buskar / jord * 100)} % av marken), bär och rötter finns (${bHost.toFixed(0)})`, buskar > 0 && buskar / jord < 0.2 && bHost > 100],
       // sedan steg 3.10.23.7 på ungefär hälften så många rutor som förut, då nästan överallt
       [`rötter glest på ungefär hälften av marken (${Math.round(rotLand / jord * 100)} %, ${Math.round(rotRik / jord * 100)} % rik), kvar på vintern (${rotVinter.toFixed(0)}) när bären är borta (${barVinter.toFixed(0)})`, rotLand / jord > 0.35 && rotLand / jord < 0.75 && rotRik / jord < 0.3 && rotVinter > 20 && barVinter < 1],

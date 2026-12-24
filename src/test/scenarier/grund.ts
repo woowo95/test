@@ -568,7 +568,7 @@ SCENARIER.knapphet = {
   },
 };
 
-// vår, sommar och höst i två byar: kantareller plockas, och giftsvamp kommer med i korgen eller känns igen och lämnas. I en by är
+// vår, sommar och höst i två byar: kantareller plockas, och giftsvamp kommer med i korgen eller känns igen. I en by är
 // det mycket slump, och sedan steg 2.3.9 är svampen ovanligare
 const svampByar = (fron: number[]) => {
   const byar = fron.map(f => { const b = createState(f, START); kor(b, 21 * 24); return b; });
@@ -577,28 +577,28 @@ const svampByar = (fron: number[]) => {
 };
 const svampKoll = (v: ReturnType<typeof svampByar>): Koll[] => [
   [`kantareller plockade i två byar (${v.svamp}, minst 5: hur många beror mycket på slumpen)`, v.svamp >= 5],
-  [`giftsvamp med i korgen (${v.st.giftsvamp}) eller känd och lämnad (${v.st.giftsvampKand})`, v.st.giftsvamp + v.st.giftsvampKand > 0],
+  [`giftsvamp med i korgen (${v.st.giftsvamp}) eller känd (${v.st.giftsvampKand})`, v.st.giftsvamp + v.st.giftsvampKand > 0],
   ['byarna lever', v.byar.every(b => living(b).length > 0)]];
 
 SCENARIER.svamp = {
   lang: true,
-  text: 'På hösten plockas kantareller, men ibland följer en giftig orange spindling med; den som förgiftas lär sig skilja dem åt och lär andra',
+  text: 'På hösten plockas kantareller, men ibland följer en giftsvamp med; den som förgiftas lär sig skilja dem åt och lär andra',
   kor: () => {
     const v = svampByar([16, 17]), sum = v.sum;
     // förgiftning prövas direkt: i de två byarna blir sällan någon förgiftad. Mycket gift i lite mat, så att det händer snart
     const g = createState(18, START), p = living(g)[0]!, kn0 = kn(p, 'svamp');
-    setMat(g, { bar: 2 }); setAmount(g, 'giftsvamp', 10);
+    setMat(g, { bar: 2 }); setAmount(g, 'svampgift', 10);
     for (let i = 0; i < 50 && !g.stat?.forgiftad; i++) eatPoison(g, p);
-    const kn1 = kn(p, 'svamp'), gift = amountOf(g, 'giftsvamp');
+    const kn1 = kn(p, 'svamp'), gift = amountOf(g, 'svampgift');
     // en ensam giftsvamp som förfallit ett slag kan också förgifta (natur-26)
     const e = createState(19, START), q = living(e)[0]!;
-    setMat(e, { svamp: 1 }); setAmount(e, 'giftsvamp', 0.9997);
+    setMat(e, { svamp: 1 }); setAmount(e, 'svampgift', 0.9997);
     for (let i = 0; i < 200 && !e.stat?.forgiftad; i++) eatPoison(e, q);
     // giften som sorteras bort är inte heller svamp att äta (natur-46)
     const f = createState(20, START), r = living(f)[0]!;
-    setMat(f, { svamp: 12 }); setAmount(f, 'giftsvamp', 10);
+    setMat(f, { svamp: 12 }); setAmount(f, 'svampgift', 10);
     for (let i = 0; i < 50 && !f.stat?.forgiftad; i++) eatPoison(f, r);
-    const fGift = amountOf(f, 'giftsvamp'), fSvamp = amountOf(f, 'svamp');
+    const fGift = amountOf(f, 'svampgift'), fSvamp = amountOf(f, 'svamp');
     // syner bara av förgiftningen (steg 12.1.63): många måltider utan giftsvamp ger inga
     const h = createState(21, START), hp = living(h)[0]!; setMat(h, { svamp: 12 });
     for (let i = 0; i < 50; i++) eatPoison(h, hp);

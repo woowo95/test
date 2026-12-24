@@ -228,7 +228,7 @@ export function passaVikt(s: State, b: Branning, n: { fran: number; till: number
   const miss = Object.values(BRANNINGAR[b.b].miss).reduce((x, y) => x + y, 0);
   return fonsterVikt(s.now, { spel: miss, fran: n.fran, till: n.till });
 }
-export const passaUppgift = (v: NonNullable<ReturnType<typeof passaVal>>) => ({ act: 'passa' as const, text: v.d.tillsyn_text, min: BRANN.tillsynMin, spot: vidStation(v.t), ref: v.t.id });
+export const passaUppgift = (s: State, p: Person, v: NonNullable<ReturnType<typeof passaVal>>) => ({ act: 'passa' as const, text: v.d.tillsyn_text, min: BRANN.tillsynMin / kunnaFart(s, p, 'passa'), spot: vidStation(v.t), ref: v.t.id });
 // tillsynen är gjord (KLAR i steg.ts): den räknas, om den inte hann bli missad medan den gjordes
 export function passaKlar(s: State, p: Person, tk: Task) {
   const b = branningarOf(s).find(x => x.st === tk.ref), n = b && tillsynNu(s, b);
@@ -285,3 +285,4 @@ laggTillProjekt({
   },
 });
 import { kanSmidaOm, omsmidUppgift } from './jarnsaker';
+import { kunnaFart } from './kunna';

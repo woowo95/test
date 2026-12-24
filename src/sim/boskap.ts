@@ -13,7 +13,8 @@ import { gen, sinOrd } from './ord';
 // saken i fältet slaktas på artens rad i TAMDJUR) och slaktas vid slaktbänken. Scenarierna `boskap`, `tamslakt`, `slaktrad`, `hundslakt`, `mjolk`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
-import { spand } from './agande';
+import { ledigaRedskap, spand } from './agande';
+import { freeOfKinds } from './redskap';
 import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, upptagen, alive } from './folk';
 import { brukAv, desperatMat, getable, levKrok } from './behov';
 import { BYN } from './egendom';
@@ -31,7 +32,7 @@ import { kanHallas } from './djurflykt';
 import { heligtAvstar } from './kultlatt';
 import { fyllVatska, karRymmer, ledigFor, ledigaFor, KARARBETEN, slagFor } from './vatskor';
 import { djurDodat } from './seder';
-import { GAMMAL_FRAN, HUND, TAM, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
+import { GAMMAL_FRAN, HUND, TAM, TAMDJUR, TamArtId, Tamdjur, agda, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf, tarAv } from './tamdjur';
 
 export const BOSKAP = balans('boskap', {
   fodd: 1 / 60, // chansen i timmen på våren att en vuxen hona som inte är hungrig får ett ungt (ungefär ett vart tredje dygn)
@@ -71,7 +72,7 @@ export const villBetesdjur = (s: State) => (Object.keys(TAMDJUR) as TamArtId[]).
 // det djuret av den levande varan k ger som en person kan sakna (steg 15.1.164): ullen. Mjölken är byns i krukorna (steg 15.2.9)
 const gerAv = (k: string): readonly string[] => { const a = LEVANDE[k] && tamArt(LEVANDE[k]); return a?.ull ? ['ull'] : []; };
 // så många djur av varans art p äger, och varan hen äger (som blir ett djur)
-const egnaDjur = (s: State, p: Person, k: string) => ownsAmount(s, p, k) + (LEVANDE[k] ? tamdjurOf(s).filter(d => d.art === LEVANDE[k] && d.agare === p.id).length : 0);
+const egnaDjur = (s: State, p: Person, k: string) => ownsAmount(s, p, k) + (LEVANDE[k] ? agda(s, p.id, LEVANDE[k]).length : 0);
 const LEV_LIST = Object.keys(LEVANDE);
 // djuret ägaren ag (en bybo eller BYN) har över av den levande varan k (steg 15.1.164): samma regel som djurhandeln säljer efter
 // (tillSalu: ett par behålls). En bybo som inte behöver det djuret ger har också ett ensamt vuxet djur över, det äldsta
@@ -82,7 +83,7 @@ function djurOver(s: State, ag: number, k: string) {
   if (d || ag === BYN) return d?.id;
   const p = byId(s, ag);
   if (!p || gerAv(k).some(q => brukAv(q).saknar(s, p, q) > 0 || brukAv(q).behall(s, p, q) > 0)) return undefined;
-  return tamdjurOf(s).filter(q => q.art === art && q.agare === ag && tamAlder(s, q) >= tamArt(art).vuxen).sort((a, b) => a.born - b.born || a.id - b.id)[0]?.id;
+  return agda(s, ag, art).filter(q => tamAlder(s, q) >= tamArt(art).vuxen).sort((a, b) => a.born - b.born || a.id - b.id)[0]?.id;
 }
 // djuret får en ny ägare (BYN: byn) där det står, och glömmer vem som matat det
 function djurFlytt(s: State, id: number, till: number) {
@@ -151,13 +152,22 @@ function foda(s: State, dt: number) {
 }
 
 // ---------- att klippa fåren ----------
-// En vuxen med kniv eller ullsax klipper ett får vars ull vuxit ut, i dagsljus och utom i istiden; ullen blir fårets ägares (eller byns)
+// redskapet p klipper med: en ledig ullsax (steg 12.5.2), annars en ledig kniv, sin egen, byns eller en lånad, i arbetet åt ett företag ägarens
+const klippRedskap = (s: State, p: Person) => freeOfKinds(s, p, ['ullsax']) ?? (ledigaRedskap(s, p, 'kniv') > 0 ? 'kniv' : undefined);
+// de vuxna djuren av ägaren ag (eller ägarna) som ger ull
+const ullDjur = (s: State, ag: number | readonly number[]) => agda(s, ag).filter(d => tamArt(d.art).ull && vuxen(s, d));
+// djuren p får och kan klippa nu, i dagsljus
+const klippbara = (s: State, p: Person) => {
+  if (ageOf(p, s.now) < ALDER.vuxen || iIstiden(kalender(s).ai)) return []; // i istiden behöver fåret ullen
+  const l = ullDjur(s, tarAv(p)).filter(d => (d.ull ?? 0) >= 1 && !upptagen(s, p, 'klippa', d.id));
+  return l.length && klippRedskap(s, p) ? l : [];
+};
+// En vuxen med kniv eller ullsax klipper ett får vars ull vuxit ut, i dagsljus och utom i istiden; ullen blir fårets ägares (eller byns).
+// Hen klipper sina egna och byns djur, och i arbetet åt ett företag bara ägarens (tarAv i tamdjur.ts, steg 16.3.447)
 export function klippVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen || getable(s, p, 'kniv') < 1 && getable(s, p, 'ullsax') <= 0 /* ullsaxen (steg 12.5.2) */ || !isLight(s.now) || iIstiden(kalender(s).ai)) return undefined; // i istiden behöver fåret ullen
+  if (!isLight(s.now)) return undefined;
   let b: Tamdjur | undefined, bd = 40;
-  for (const d of tamdjurOf(s)) {
-    if (!tamArt(d.art).ull || (d.ull ?? 0) < 1 || !vuxen(s, d) || (d.agare !== undefined && d.agare !== p.id)) continue;
-    if (upptagen(s, p, 'klippa', d.id) || !kanHallas(s, d)) continue;
+  for (const d of klippbara(s, p)) {
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -341,8 +351,29 @@ export const AV_DJUREN: Record<string, () => AvDjur | undefined> = {
   mjolk: () => tamGang('mjolk', BOSKAP.mjolkMin, 1 / BOSKAP.mjolkTim), // mjölkningen (mjolkaKlar) och mjölken som fylls på BOSKAP.mjolkTim
   // skattningen (skattaKlar) av det som ligger över vinterhonungen i en full kupa, ett vax per BIN.vaxPer kakor. Kupan fylls av det
   // bina samlar vid fullt drag minus det de äter (BIN.honungTim − BIN.aterTim), och under tiden äter bina av honungen (BIN.aterTim)
-  bivax: () => { const fyll = BIN.rymmer - BIN.vinter; return { ger: fyll / BIN.vaxPer, skord: BIN.skattaMin, tim: fyll / (BIN.honungTim - BIN.aterTim), skotsel: { min: 0, av: { honung: BIN.aterTim } } }; },
+  bivax: () => { const fyll = kupansFyll(); return { ger: fyll / BIN.vaxPer, skord: BIN.skattaMin, tim: fyll / (BIN.honungTim - BIN.aterTim), skotsel: { min: 0, av: { honung: BIN.aterTim } } }; },
 };
+// ---------- det mogna man tar av sina djur och kupor (steg 16.3.447, Ekonomi och handel: Företagen, De anställda) ----------
+// En rad per handling: raden i ARBETEN (rad), vad en gång ger i vanliga fall (ger), minuterna (min), om ägaren ag har ett vuxet djur
+// eller en bebodd kupa som ger det (har), och så många hela p kan ta nu av dem hen får ta av (nu: tarAv i tamdjur.ts, i arbetet åt
+// ett företag ägarens). Ur raderna vet företagen vem som kan sälja varan och hur mycket en anställd hinner ge (sattFor i
+// foretagsvaror.ts), och valet vad arbetet är värt för ägaren (mogen i val.ts). Mjölken är byns och har ingen rad
+export interface Djurskord { act: Act; rad: string; ger: () => Record<string, number>; min: () => number; har: (s: State, ag: number) => boolean; nu: (s: State, p: Person) => Record<string, number> }
+const kupansFyll = () => BIN.rymmer - BIN.vinter; // det som ligger över vinterhonungen i en full kupa
+export const DJURSKORD = {
+  klippa: {
+    act: 'klippa', rad: 'klippa', min: () => BOSKAP.klippMin,
+    ger: () => { const n = Object.values(TAMDJUR).flatMap((a: TamArt) => a.ull ? [a.ull] : []); return { ull: n.reduce((a, b) => a + b, 0) / Math.max(1, n.length) }; }, // medlet av arterna som ger ull
+    har: (s, ag) => ullDjur(s, ag).length > 0,
+    nu: (s, p) => ({ ull: klippbara(s, p).reduce((n, d) => n + tamArt(d.art).ull!, 0) }),
+  },
+  skatta: {
+    act: 'skatta', rad: 'skatta', min: () => BIN.skattaMin,
+    ger: () => ({ honung: kupansFyll(), bivax: kupansFyll() / BIN.vaxPer }),
+    har: (s, ag) => agdaKupor(s, ag).length > 0,
+    nu: (s, p) => skattbara(s, p).reduce((u, t) => { const n = attTa(t, p); return { honung: u.honung + n, bivax: u.bivax + Math.floor(((t.skattat ?? 0) + n) / BIN.vaxPer) }; }, { honung: 0, bivax: 0 }),
+  },
+} satisfies Record<string, Djurskord>;
 // alla tamdjur som ger saken (varje art i TAMDJUR med fältet, steg 16.3.118), tillsammans: för varje art räknas arbetet och fodret
 // per sak (skörden och skötseln under växttiden delat på det en gång ger, det som står på artens rad), och raden är medelvärdet av
 // arterna per en sak (ger 1). Grundvärdet är då fast och detsamma i alla byar, vilka djur de än har. Skötseln är matningen,
@@ -366,6 +397,8 @@ export function djurUr(k: string): Ur | undefined {
   for (const j in g.skotsel.av) av[j] = g.skotsel.av[j]! * g.tim;
   return { av, min: g.skord + g.skotsel.min * g.tim, ger: g.ger };
 }
-import { BIN } from './bin';
+import { BIN, agdaKupor, attTa, skattbara } from './bin';
+import type { TamArt } from './tamdjur';
+import type { Act } from './typer';
 import type { Ur } from './varde';
 import { grundvarde } from './varde';

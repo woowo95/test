@@ -62,6 +62,7 @@ import { blodDroppar, blodas } from './blod';
 import { lakFaktor, styrkaFaktor, yrselFaktor } from './naring';
 import { DODSORSAKER, type Dodsorsak } from './liv'; // bara inne i funktioner: liv.ts läser den här filen
 import { ambete, ledareOf, vardGrupp } from './styre';
+import { lonVarde } from './dagsarbete'; // bara inne i funktioner: dagsarbete.ts läser den här filen
 import { notis } from './notiser';
 import { tingOf } from './agande';
 import { SAKER } from './saker';
@@ -1099,7 +1100,7 @@ export function vardRatt(s: State, p: Person, q: Person) {
   if (g < 0) x *= slakt(p, q) ? 1 + -g * (VARDRATT.slakt - 1) : 1 - -g * (1 - VARDRATT.frammande);
   if (r > 0 && l && (q === l || slakt(l, q))) x *= 1 + r * (VARDRATT.ledare - 1);
   if (b > 0 && ageOf(q, s.now) < ALDER.vuxen) x *= 1 + b * (VARDRATT.barn - 1);
-  if (p.anst?.arb === 'vard' && p.anst.mal === q.id) x *= 1 + p.anst.w; // den man är anställd att vårda (steg 14.1.4)
+  if (p.anst?.arb === 'vard' && p.anst.mal === q.id) x *= 1 + lonVarde(s, p); // den man är anställd att vårda (steg 14.1.4)
   // Vårdordningen och Sjuka gäster (steg 15.4.6): gruppens tal, utöver det sederna ger
   if (s.styre) {
     if (ageOf(q, s.now) < ALDER.vuxen) x *= vardGrupp(s, 'vard_barn');

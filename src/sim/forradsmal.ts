@@ -33,6 +33,7 @@
 // `forsokVed`). Inga sådana tal står i andra filer. Ett redskap görs bara som projekt (`projektNu` i projekt.ts): i
 // arbetet som behöver det (withTools och yxan till veden i val.ts; `axeTask` i skog.ts fäller och hugger bara), i ett
 // pass till (`nastaRedskap`), på Förbättra och underhållet, och som pyssel på fritiden (craft).
+import { paVagAt } from './tjanst';
 import { ageIndex, kallTid } from './tid';
 import { coldOf, temperature } from './vader';
 import { clamp, r3 } from './slump';
@@ -45,7 +46,7 @@ import { balans } from './balans';
 import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
 import { foodDays, foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
-import { ERSATT, SAKER, bransleOf, isFood } from './saker';
+import { ERSATT, SAKER, bransleOf, gruppOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { stockLager, virkeKrok } from './skog';
 import { type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
@@ -59,7 +60,8 @@ import { harMyr } from './myr';
 import { sportFor } from './sport';
 import { foretagBord, STATION, STATIONER, StationDef, StationSlag, harStation, isKlar, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
 import { satBrist } from './stationfalt';
-import { nTools, tingOf } from './agande';
+import { finnsLedigtAt, nTools, tingOf } from './agande';
+import { ACTS, type Act } from './handlingar';
 import { brasaBrist, brasaStenMal } from './brasor';
 import { BYGGNADER, fahusUtanKrubba, fnId, langhusRum, sovplatser, utanBadd } from './byggnader';
 import { fahusHus } from './slatter';
@@ -187,17 +189,65 @@ export const platsNu = (s: State, k: Resurs) => resursRymmer(s, k, slagPaRutan(s
 
 // ---------- företagens varor (steg 15.1.97) ----------
 // Det ett företag sålt av varje vara blir ägarens eget förrådsmål för varan, räknat ur försäljningen som byns mål räknas ur
-// förbrukningen: det sålt per dygn gånger materialDygn. Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
-// En vara som aldrig säljer får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
-export const saljKrok = { salt: (_s: State, _ag: number): Record<string, number> => ({}) };
-export function foretagMal(s: State, ag: number, k: string) { const n = saljKrok.salt(s, ag)[k] ?? 0; return n > 0 ? Math.ceil(n * FORRAD.materialDygn - 1e-9) : 0; }
-// så mycket av målet som fattas: det ägaren har av varan (högarna och tingen) räknas av
-export function foretagSaknar(s: State, ag: number, k: string) {
-  const m = foretagMal(s, ag, k);
-  return m > 0 ? Math.max(0, m - iHelaForradet(() => ownsId(s, ag, k)) - tingOf(s).filter(t => t.k === k && t.agare === ag).length) : 0;
+// förbrukningen: det sålt per dygn gånger materialDygn, till närmaste hela sak (steg 16.3.235). Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
+// En vara som aldrig säljer, eller som slutat sälja, får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
+export const saljKrok = {
+  salt: (_s: State, _ag: number): Record<string, number> => ({}),
+  // det ägaren har att servera av samma verksamhet som varan k, med det som är på väg (PA_VAG), och så mycket kunderna väntas köpa på ett dygn (steg 16.3.239)
+  servera: (_s: State, _ag: number, _k: string): { har: number; vill: number } => ({ har: 0, vill: 0 }),
+};
+export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
+// det ägaren har av slaget k: högarna, tingen och det som är på väg (PA_VAG i tjanst.ts, steg 16.3.240)
+const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag ? 1 : 0), 0) + (paVagAt(s, ag)[k] ?? 0);
+// Materialet till varorna (steg 16.3.239): det som fattas av en vara görs av materialet i dess recept (skaffa i SAKER, annars raden i
+// TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
+// Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn
+// har ett ledigt, och då materialet till redskapet (yxan till virket, och flintan till yxan)
+const kravs = (act?: string) => { const r = act ? ACTS[act as Act]?.redskap : undefined; return r && Object.keys(r).find(q => r[q]!.kravs && gruppOf(q) === q); };
+const receptFor = (k: string): { av: Record<string, number>; ger: number; verktyg?: string } | undefined => {
+  const r = SAKER[k]?.skaffa, t = r?.av ? undefined : Object.values(TILLVERKA).find(d => d.ger === k), verktyg = t?.verktyg ?? kravs(t?.act ?? r?.act);
+  return r?.av ? { av: r.av, ger: r.ger ?? 1, verktyg } : t?.av ? { av: t.av, ger: t.n, verktyg } : verktyg ? { av: {}, ger: 1, verktyg } : undefined;
+};
+const GORS_AV = new Map<string, Set<string>>();
+function gorsAv(k: string): Set<string> {
+  let v = GORS_AV.get(k);
+  if (!v) { v = new Set(); const ko = [k]; for (const q of ko) { const r = receptFor(q); for (const m of [...Object.keys(r?.av ?? {}), ...(r?.verktyg ? [r.verktyg] : [])]) if (!v.has(m)) { v.add(m); ko.push(m); } } GORS_AV.set(k, v); }
+  return v;
 }
-// hur stor del av målet som fattas för det bästa av ks (0 till 1): projektets egen brist hos ägaren
-export const foretagBrist = (s: State, ag: number, ks: readonly string[]) => ks.reduce((b, k) => { const m = foretagMal(s, ag, k); return m > 0 ? Math.max(b, foretagSaknar(s, ag, k) / m) : b; }, 0);
+// så mycket av k som går åt till n av g, när det ägaren redan har av det mellan dem (repet) räknats av
+function gorsAvAntal(s: State, ag: number, g: string, n: number, k: string, vag: readonly string[] = []): number {
+  const r = receptFor(g);
+  if (!r || n <= 0 || vag.includes(g)) return 0;
+  const ggr = Math.ceil(n / r.ger - 1e-9);
+  let b = 0;
+  for (const m in r.av) { const v = r.av[m]! * ggr; if (m === k) b += v; else if (gorsAv(m).has(k)) b += gorsAvAntal(s, ag, m, v + eldReserv(s, m) - agarensAv(s, ag, m), k, [...vag, g]); }
+  const w = r.verktyg; // redskapet räcker till alla
+  if (w && (w === k || gorsAv(w).has(k)) && !finnsLedigtAt(s, ag, w)) b += w === k ? 1 : gorsAvAntal(s, ag, w, 1 - agarensAv(s, ag, w), k, [...vag, g]);
+  return b;
+}
+// så mycket ägaren vill ha av k: målet för varan, och materialet till de varor som fattas (med eldens del, som receptet lämnar kvar)
+function foretagBehov(s: State, ag: number, k: string) {
+  let b = 0;
+  for (const g in saljKrok.salt(s, ag)) if (gorsAv(g).has(k)) b += gorsAvAntal(s, ag, g, foretagMal(s, ag, g) - agarensAv(s, ag, g), k);
+  return foretagMal(s, ag, k) + (b > 0 ? b + eldReserv(s, k) : 0);
+}
+// så mycket som fattas ägaren av varan k, eller av k som material till varorna: det ägaren har räknas av
+export function foretagSaknar(s: State, ag: number, k: string) {
+  const m = foretagBehov(s, ag, k);
+  return m > 0 ? Math.max(0, m - agarensAv(s, ag, k)) : 0;
+}
+// varorna ägaren har för lite av mot sina mål, och hur många k som fattas av viljan vill (byns mål) eller för den som ägaren ag
+export const foretagVaror = (s: State, ag: number) => Object.keys(saljKrok.salt(s, ag)).filter(k => foretagSaknar(s, ag, k) > 0);
+export const fattasAv = (s: State, ag: number, k: string, vill: number) => Math.max(vill - amountOf(s, k), foretagSaknar(s, ag, k));
+// hur stor del av ägarens samlade mål för slagen ks som fattas, i vikten per (0 till 1): det som bärs hem av slagen fyller målet
+// tillsammans, som ägarens egen mat (bestWork i val.ts, steg 16.3.239)
+export function varuBrist(s: State, ag: number, ks: readonly string[], per: (k: string) => number) {
+  let mal = 0, har = 0;
+  for (const k of ks) { mal += foretagMal(s, ag, k) * per(k); har += ownsId(s, ag, k) * per(k); }
+  return mal > 0 ? clamp(1 - har / mal, 0, 1) : 0;
+}
+// hur stor del av det ägaren vill ha (varan, eller materialet till varorna) som fattas för det bästa av ks (0 till 1): projektets egen brist hos ägaren
+export const foretagBrist = (s: State, ag: number, ks: readonly string[]) => ks.reduce((b, k) => { const m = foretagBehov(s, ag, k); return m > 0 ? Math.max(b, foretagSaknar(s, ag, k) / m) : b; }, 0);
 
 // ---------- materialen (steg 6.2.14) ----------
 interface Malrad {
@@ -234,7 +284,7 @@ export const MATERIALMAL = {
   mara: { min: s => fargVill(s, 'mara') }, vejde: { min: s => fargVill(s, 'vejde') }, krapp: { min: s => fargVill(s, 'krapp') },
   // bolmörten, drycken av den och ölet med den (steg 15.6.2): när någon kan koka den i örtköket, som färgväxterna när någon kan färga
   bolmort: { min: s => bolmortVill(s, 2), buffert: true }, bolmortsdryck: { min: s => bolmortVill(s, 1, ['ortkok']), buffert: true }, bolmortsol: { min: s => bolmortVill(s, 1, ['ol']), buffert: true },
-  flugsvamp: { min: () => 1, buffert: true }, // flugsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i steg.ts)
+  giftsvamp: { min: () => 1, buffert: true }, // giftsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i rundmal.ts)
   lera: { min: s => byggVantar(s, 'lera') }, // leran till krukorna är det krukans projekt saknar (projektSaknar, steg 13.8.12); leran till väggarna som klinas (steg 16.3.11)
   // steg 10.2.12: det som görs och tas av förrådet följer också förbrukningen; minst en (en att börja med, innan något använts)
   rep: { min: () => 0 }, // repet görs när ett projekt behöver det (steg 13.8.4)

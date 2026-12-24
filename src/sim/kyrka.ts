@@ -14,7 +14,7 @@ import { ata } from './naring';
 import { ALDER, KROPP, type BudTillfalle, ageOf, byId, count, getRel, living, log, relKey, satBudTillfalle, stat } from './folk';
 import { INTRYCK, type IntryckTyp, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from './rykten';
 import { FOOD, KOTTSLAG, maltidsNiva, sakNamn } from './saker';
-import { type Ting, tingOf } from './agande';
+import { type Ting, innehallAv, tingOf } from './agande';
 import { MASTERVERK, kvNamn } from './kvalitet';
 import { kronikaBer } from './historik';
 import { bedriftRad } from './berattelser';
@@ -138,7 +138,7 @@ export const BUD = {
   kottHelg: { namn: 'Inget kött på heliga dagar', sort: 'forbud', storlek: 2, skala: 'fest', sida: 1, text: 'Inget kött på den heliga dagen', mat: () => ['kott'], dag: true }, // ätandet, inte slakten (steg 10.3.16)
   // de nya förbuden (steg 10.3.22). Bud med dag gäller bara den heliga dagen (heligDag)
   ingetRus: { namn: 'Inget rus', sort: 'forbud', storlek: 3, skala: 'fest', sida: 1, grupp: 'rus', text: 'De troende dricker inget som ger rus',
-    om: () => 'De som följer budet tar inte öl, vin, mjöd eller sprit till kvällen eller mot törsten, inte flugsvamp eller bolmört, och den som super sig full bryter budet.' }, // rus.ts och syner.ts frågar
+    om: () => 'De som följer budet tar inte öl, vin, mjöd eller sprit till kvällen eller mot törsten, inte giftsvamp eller bolmört, och den som super sig full bryter budet.' }, // rus.ts och syner.ts frågar
   djurVilar: { namn: 'Djuren vilar på den heliga dagen', sort: 'forbud', storlek: 2, skala: 'natur', sida: 0, text: 'Ingen slaktar eller klipper djuren på den heliga dagen', acts: ['avliva', 'klippa'], dag: true },
   ingenHandel: { namn: 'Inte handla med främlingar', sort: 'forbud', storlek: 3, skala: 'oppen', sida: 1, text: 'Man handlar inte med främlingar', acts: ['handla', 'koa'] }, // gåvorna går som förut
   ingenStrid: { namn: 'Ingen strid på heliga dagar', sort: 'forbud', storlek: 3, skala: 'krig', sida: 0, text: 'Ingen börjar slåss på den heliga dagen', dag: true,
@@ -267,7 +267,7 @@ export const BUD = {
   // för att se det som kommer. Budet Inget rus förbjuder det: tron har högst ett av dem
   synrit: { namn: 'Rusmedlet är heligt', sort: 'krav', storlek: 2, skala: 'fest', sida: 0, grupp: 'rus', ritual: 'synrit', text: 'Prästen tar svampen eller bolmörten för att se det som kommer',
     finns: s => RUSMEDEL_IDS.some(id => harRusmedelBy(s, id)),
-    om: () => `En gång på ${spelTid(SYN.ritDygn * DAY)} samlas de troende under ${spelTid(RITUALER.synrit.tim * HOUR)} vid den heliga platsen, och prästen, eller den mest andliga om tron inte har någon, tar flugsvamp eller bolmörtsdryck ur byns förråd. Den som tar det kan se en motgång som kommer, och synen kan bli ett tecken. Finns inget rusmedel hålls ingen rit.` },
+    om: () => `En gång på ${spelTid(SYN.ritDygn * DAY)} samlas de troende under ${spelTid(RITUALER.synrit.tim * HOUR)} vid den heliga platsen, och prästen, eller den mest andliga om tron inte har någon, tar giftsvamp eller bolmörtsdryck ur byns förråd. Den som tar det kan se en motgång som kommer, och synen kan bli ett tecken. Finns inget rusmedel hålls ingen rit.` },
   manniskooffer: { namn: 'Människooffer', sort: 'offer', storlek: 4, skala: 'krig', sida: 1, text: 'Tron kräver det yttersta' },
 } satisfies Record<string, BudDef>;
 export type BudId = keyof typeof BUD;
@@ -713,12 +713,12 @@ FRAGOR.nyttBud = {
 }
 
 // ---------- de nya kraven och offren (steg 10.3.23) ----------
-// kyrkans öl: krukor med öl som tron äger. Ingen annan dricker ur dem (vatskor.ts)
-export const kyrkansOl = (s: State, tr: Tro) => tingOf(s).filter(t => t.agare === kyrkaId(tr.id) && t.inne?.v === 'ol' && t.inne.n > 0);
+// kyrkans öl: krukor med öl som är trons, vems krukan än är (steg 16.3.443). Ingen annan dricker ur dem (vatskor.ts)
+export const kyrkansOl = (s: State, tr: Tro) => tingOf(s).filter(t => t.inne?.v === 'ol' && innehallAv(t) === kyrkaId(tr.id) && t.inne.n > 0);
 // p dricker en öl ur kyrkans kruka t vid högtiden eller gravölet; den tomma krukan blir kvar
 function drickKyrkansOl(s: State, p: Person, t: Ting) { t.inne!.n -= 1; if (t.inne!.n <= 0) t.inne = undefined; drickAlkohol(s, p, 'ol', true); }
 export const olAntal = (s: State, tr: Tro) => kyrkansOl(s, tr).reduce((a, t) => a + Math.floor(t.inne!.n + 1e-9), 0);
-// tron som får ölet p tappar: p följer budet, och kyrkan har mindre öl än de vuxna troende (brygg.ts)
+// tron som får p:s öl när det hälls upp: p följer budet, och kyrkan har mindre öl än de vuxna troende (brygg.ts)
 export function olTillKyrkan(s: State, p: Person): Tro | undefined {
   const tr = troOf(s, p.tro);
   return tr && harBud(s, p, 'olHogtid') && olAntal(s, tr) < vuxnaTroende(s, tr).length ? tr : undefined;

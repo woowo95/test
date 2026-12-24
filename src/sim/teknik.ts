@@ -51,7 +51,7 @@ import { vinKrok } from './ratter';
 // steg.ts) ger nivå 3 till den som arbetar med samma sak nära någon som kan (`bredvidAvst`, `bredvidTim`), och nivå 4–5
 // bara till lärlingen (`p.lar = { av, tek }`) i hens arbete med det tekniken hör till medan mästaren lever
 // (`larlingTim`). `kunskapDod` (die i liv.ts) gör lärlingens framsteg till ett halvminne (`p.halvminne`) och skriver i
-// krönikan (slaget `forlust`) det som ingen annan kan. Teknikträdet visar en röd siffra och en varning när bara en kan
+// krönikan (slaget `forlust`) det som ingen annan kan och ingen handbok i byn rymmer. Teknikträdet visar en röd siffra och en varning när bara en kan
 // något. Scenarierna i src/test/scenarier/mastare.ts: `forsok`, `forsoklust`, `episk`, `doltrad`, `mastartitel`,
 // `nivaprat`, `bredvid`, `larling`, `forlust`
 // antal (steg 16.2.10): när byns statistik stat vuxit med antal medan tekniken är öppen kommer en medelmåttig på den; text är det
@@ -569,6 +569,10 @@ export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean): { act: 
   return bast;
 }
 
+// hur fort p lär sig av någon annan eller ur en bok: larBas + intelligens / 20. Samma tal i samtalet, bredvid, som lärling, på
+// föreläsningen (framtradande.ts) och ur handboken (skrift.ts)
+export const larTakt = (s: State, p: Person) => TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20;
+
 // i samtal lär den som kan något ut det, och den som lyssnar lär sig fortare ju intelligentare hen är
 export function teach(s: State, a: Person, b: Person, slag: SamtalDef, mer = 1) { // mer: mentorn lär ut mer (relationer.ts)
   if (!a.tek || ageOf(b, s.now) < ALDER.lar) return;
@@ -578,7 +582,7 @@ export function teach(s: State, a: Person, b: Person, slag: SamtalDef, mer = 1) 
     lartUt(s, a, b);
     delade('teknik', t.id, goraUtan(t)); // vad man gör med tekniken: "göra flintspjut", "stifta lagar" (steg 12.1.118) // samtalets ämne (steg 3.9.5)
     b.tek ??= {};
-    const d = Math.min(1 - (b.tek[t.id] ?? 0), TEKTAL.larFramsteg * (TEKTAL.larBas + stat(b, 'intelligens', s.now) / 20));
+    const d = Math.min(1 - (b.tek[t.id] ?? 0), TEKTAL.larFramsteg * larTakt(s, b));
     b.tek[t.id] = (b.tek[t.id] ?? 0) + d; count(s, 'tekLart', d);
     if (b.tek[t.id] >= 1) learn(s, b, t, a, 'samtal');
   }
@@ -607,7 +611,7 @@ export function arbetaBredvid(s: State, p: Person, tk: Task, dtSec: number) {
       : s.people.find(q => q !== p && paKartan(q) && knows(q, t.id) && arbetarMed(q, t) && nara(p, q));
     if (!vid) continue;
     p.tek ??= {};
-    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S * rivalFlit(p, tk.act) / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * (TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20));
+    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S * rivalFlit(p, tk.act) / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * larTakt(s, p));
     p.tek[t.id] = (p.tek[t.id] ?? 0) + d; count(s, mastare ? 'tekLarling' : 'tekBredvid', d);
     if (p.tek[t.id] >= 1) { learn(s, p, t, vid, mastare ? 'larling' : 'bredvid'); if (mastare) count(s, 'larlingKlar'); }
   }
@@ -658,13 +662,16 @@ function halvminne(s: State, p: Person) {
   const id = p.lar!.tek; p.lar = undefined;
   if ((p.tek?.[id] ?? 0) > 0) { (p.halvminne ??= []).includes(id) || p.halvminne.push(id); count(s, 'halvminne'); }
 }
-// när någon dör (die i liv.ts): lärlingen får ett halvminne, och det som ingen annan i byn kan nu skrivs i krönikan som förlorat
+// står tekniken i en handbok i byn (skrift.ts, steg 16.3.230)?
+const iHandbok = (s: State, id: string) => tingOf(s).some(t => t.delar?.some(k => k.tek === id));
+// när någon dör (die i liv.ts): lärlingen får ett halvminne, och det som ingen annan i byn kan nu skrivs i krönikan som förlorat.
+// Det som står i en handbok är inte förlorat: om det skriver runstenTimme (skrift.ts) att konsten står kvar i boken
 export function kunskapDod(s: State, p: Person) {
   const ppl = living(s);
-  const larling = ppl.filter(q => q.lar?.av === p.id), borta = TEKNIK.filter(t => knows(p, t.id) && !ppl.some(q => knows(q, t.id)));
+  const larling = ppl.filter(q => q.lar?.av === p.id), borta = TEKNIK.filter(t => knows(p, t.id) && !ppl.some(q => knows(q, t.id)) && !iHandbok(s, t.id));
   const halv = larling.filter(q => borta.some(t => t.id === q.lar!.tek) && (q.tek?.[q.lar!.tek] ?? 0) > 0);
   for (const q of larling) halvminne(s, q);
-  if (!ppl.length || !borta.length) return; // byn dör ut, eller någon annan kan det
+  if (!ppl.length || !borta.length) return; // byn dör ut, eller någon annan eller en handbok kan det
   count(s, 'tekForlorad', borta.length);
   const konst = och(borta.map(t => gora(t))); // "att odla och att leda byn"
   kronikaBer(s, 'k_konstDog', p.id, { ...personFalt(p), ord: borta.length > 1 ? 'konsterna' : 'konsten', konst, halv: halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och mindes det bara till hälften.` : '' });

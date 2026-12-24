@@ -5,6 +5,7 @@
 // (vargarna, varg.ts). Funktionerna som rör en eld tar den som sista argument med den första som standard (`canLight`,
 // `tryLight`, `addFuel`, `takeCoal`, `fireHeat`, `heatRadius`, `emberOn`, `eldFaktor`). Att flytta elden är raden
 // `flyttaeld` (`flyttaEldVal` i eldflytt.ts).
+import { iTjanst } from './tjanst';
 import { antal, gen, spelTid } from './ord';
 import { stationsVarme } from './stationseld';
 import { han } from './ord';
@@ -12,7 +13,7 @@ import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
 import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
-import { type Materialslag, type TandRoll, materialBuffert, tandBuffert, tandRad, tandRoll, tandSlag } from './forradsmal';
+import { type Materialslag, type TandRoll, foretagSaknar, materialBuffert, tandBuffert, tandRad, tandRoll, tandSlag } from './forradsmal';
 import { Behov, getable, isFamily, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
@@ -293,7 +294,10 @@ export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
   return st <= 0 && fl <= 0 ? undefined : st >= fl ? { k: 'sten', brist: st } : { k: 'flinta', brist: fl };
 }
 // det den som letar letar efter nu: det hen gick ut efter så länge det fattas, annars det andra om det fattas
-export const letarNu = (s: State, t: Task): LetaSak | undefined => t.sok && t.sok !== true && letaFattas(s, t.sok) > 0 ? t.sok : letaMest(s)?.k;
+// (i arbetet åt ett företag så länge varan, eller materialet till varorna, fattas ägaren, med det hen redan bär, steg 16.3.239)
+export const letarNu = (s: State, t: Task): LetaSak | undefined => t.at !== undefined ? (t.sok && t.sok !== true && foretagSaknar(s, t.at, t.sok) > (t.items?.[t.sok] ?? 0) ? t.sok : undefined) : t.sok && t.sok !== true && letaFattas(s, t.sok) > 0 ? t.sok : letaMest(s)?.k;
+// letas saken bland stenarna? Då har den ett mål i ACTS.samla.mal med ett skäl för den som letar
+export const letas = (k: string): k is LetaSak => !!(ACTS.samla.mal as Record<string, { skal?: string } | undefined>)[k]?.skal;
 // vad stenarna ska till
 export const stenTill = (s: State) => ringenSaknas(s) ? ' till en eldring' : brasaStenMal(s) > 0 ? ' till en lägereld' : byggVantar(s, 'sten') > 0 ? ' till en stenfot' : '';
 // skälet för den som letar efter k (steg 16.1.95): målets rad i ACTS.samla.mal och vad det ska till (till, annars stenarnas).
@@ -622,8 +626,10 @@ const avstandTill = (s: State, p: Person, f: Fire) => { const e = eldXY(s, f); r
 export const arbeteBransle = (s: State, p: Person, act: Act, f: Fire) => { const e = ELDARBETEN[act]; return e ? Math.min(hearthOf(f).maxFuel, brinnTakt(s, f) * e.tim(s, p)) : 0; };
 // det p gör först för arbetet act: tänder elden eller lägger på ved så att den brinner arbetet ut. Inget när elden redan brinner
 // nog, när någon annan redan tänder den eller lägger på, eller när p inte kan (ok säger då om arbetet ändå kan göras: elden brinner).
+// Elden tänds och matas som ens eget arbete, också när arbetet vid den görs åt ett företag (tjanst.ts, steg 16.3.239).
 // tid = så många sekunder det väntas ta: vägen, och försöken med tänddonet (steg 16.3.491)
-export function eldForst(s: State, p: Person, act: Act): { ok: boolean; tid?: number; gor?: { act: 'tanda' | 'elda'; spot: { x: number; y: number }; dur: number; ref?: number; why: string; brand?: 'hamta' | 'bar'; kalla?: number } } {
+export const eldForst = (s: State, p: Person, act: Act) => iTjanst(p, undefined, () => eldForstNu(s, p, act));
+function eldForstNu(s: State, p: Person, act: Act): { ok: boolean; tid?: number; gor?: { act: 'tanda' | 'elda'; spot: { x: number; y: number }; dur: number; ref?: number; why: string; brand?: 'hamta' | 'bar'; kalla?: number } } {
   const e = ELDARBETEN[act], f = e?.eld(s, p);
   if (!e || !f) return { ok: true }; // ingen eld behövs (vid stationen har arbetet sin egen)
   if (eldIVatten(s, f)) return { ok: false };
