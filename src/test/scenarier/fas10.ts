@@ -53,7 +53,6 @@ SCENARIER.kalke = {
       const m = SIM.bynsMitt(b), pl = landVid(b, 8);
       b.stackar = (b.stackar ?? []).filter(q => q.k !== 'virke');
       b.stackar.push({ k: 'virke', n: 6, c: 1, x: pl.x, y: pl.y }); SIM.touch(b);
-      b.styre = { historia: [], oppna: [], sedan: b.now, titel: '', satt: 0, pabud: { lager_virke: 5 }, lagar: [], ledare: living(b).find(q => ageOf(q, b.now) >= ALDER.vuxen)!.id } as unknown as SIM.State['styre']; // byn vill ha hela högen: det som är över taket bärs inte in (steg 15.1.45)
       if (medKalke) { fordon(b, 'kalke', m); }
       let tim = 0;
       const kvar = () => (b.stackar ?? []).some(q => q.k === 'virke' && q.x === pl.x && q.y === pl.y);
@@ -61,7 +60,9 @@ SCENARIER.kalke = {
       const turer = b.stat?.fordonTur ?? 0, saker = b.stat?.fordonSaker ?? 0;
       return { tim: kvar() ? Infinity : tim, turer, perTur: turer ? saker / turer : 0 };
     };
-    const snoK = hamta(1, true), barK = hamta(0, true), snoH = hamta(1, false);
+    // byn vill ha hela högen: över förrådets tak bärs inget in (steg 15.1.45), och utan ett bygge vill byn bara ha ett par virken
+    const virke: { min: (s: SIM.State) => number } = SIM.MATERIALMAL.virke, min0 = virke.min; virke.min = () => 12;
+    let snoK, barK, snoH; try { snoK = hamta(1, true); barK = hamta(0, true); snoH = hamta(1, false); } finally { virke.min = min0; }
     return [
       [`kälken går i full fart på snö (${faSno.toFixed(2)}) och ${faBar.toFixed(2)} av farten på barmark`, Math.abs(faSno - 1) < 1e-9 && Math.abs(faBar - SIM.FORDON_TAL.kalkeBar) < 1e-9],
       [`kälken rymmer tre virken (${tar}), och bara det som lyfts med båda händerna`, tar === 3 && lass],
