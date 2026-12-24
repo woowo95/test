@@ -108,7 +108,7 @@ export function ageStart(s: State, ai: number) {
 // klockslaget i timmar (lokal tid). Det frågas efter samma tidpunkt många gånger i varje steg, så det sparas
 let memoT = NaN, memoH = 0;
 export function hourOf(t: number) {
-  if (t !== memoT) { const d = new Date(t); memoT = t; memoH = d.getHours() + d.getMinutes() / 60; }
+  if (t !== memoT) { const d = new Date(t); memoT = t; memoH = d.getHours() + (d.getMinutes() + (d.getSeconds() + d.getMilliseconds() / 1000) / 60) / 60; } // med sekunderna: det som ska sluta ett klockslag (nattens vakt, matchen, marknaden) slutar då och inte upp till en minut senare
   return memoH;
 }
 // dagen är ljus från DAG_BORJAR till DAG_SLUTAR (klockslag); sporten slutar när det blir mörkt (sport.ts)
