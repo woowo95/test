@@ -60,7 +60,9 @@ SCENARIER.kalke = {
       const turer = b.stat?.fordonTur ?? 0, saker = b.stat?.fordonSaker ?? 0;
       return { tim: kvar() ? Infinity : tim, turer, perTur: turer ? saker / turer : 0 };
     };
-    const snoK = hamta(1, true), barK = hamta(0, true), snoH = hamta(1, false);
+    // byn vill ha hela högen: över förrådets tak bärs inget in (steg 15.1.45), och utan ett bygge vill byn bara ha ett par virken
+    const virke: { min: (s: SIM.State) => number } = SIM.MATERIALMAL.virke, min0 = virke.min; virke.min = () => 12;
+    let snoK, barK, snoH; try { snoK = hamta(1, true); barK = hamta(0, true); snoH = hamta(1, false); } finally { virke.min = min0; }
     return [
       [`kälken går i full fart på snö (${faSno.toFixed(2)}) och ${faBar.toFixed(2)} av farten på barmark`, Math.abs(faSno - 1) < 1e-9 && Math.abs(faBar - SIM.FORDON_TAL.kalkeBar) < 1e-9],
       [`kälken rymmer tre virken (${tar}), och bara det som lyfts med båda händerna`, tar === 3 && lass],
