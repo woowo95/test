@@ -1244,10 +1244,14 @@ SCENARIER.sistasak = {
   text: 'Den sista av en sak är värd mer (steg 12.1.188): byns värde av det den ger bort stiger ju färre den har kvar, och den sista är värd mest. Byn säljer inte det den nyss köpt till samma pris, och den sista saken säljs först när handlaren betalar riktigt bra; av det byn har gott om säljs till vanligt pris. Av flera redskap i en grupp värderas vart och ett efter sitt ordningstal (steg 12.1.201), i byns affär med handlaren',
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 10);
+    // en i byn uppträder i sitt arbete och har inget att spela på: hen vill ha ett instrument (BRUK_INSTRUMENT), och utan en scen har byn inget
+    // eget mål för dem (REDSKAPMAL)
+    const tro = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    tro.habit = { upptrada: 10 }; tro.skill.skaldskap = 10;
     const x = SIM.eldPlats(s).x, y = SIM.eldPlats(s).y, M = SIM.bynPart(s, x, y);
-    // ett material utan buffert (rep, salt …): med en enda i förrådet bjuder byn ut den
-    const k = ['flinta', 'salt', 'rep', 'korg'].find(q => { if (!SIM.SAKER[q]) return false; SIM.setAmount(s, q, 1); const ok = (M.over(['silver']).find(w => w.k === q)?.n ?? 0) === 1; SIM.setAmount(s, q, 0); return ok; });
-    if (!k) return [['ett material utan buffert finns att pröva', false]];
+    // ett material som något i byn behöver (steg 16.3.459: bara det är en brist) och saknar
+    const k = ['flinta', 'bar', 'artfron'].find(q => { if (!SIM.SAKER[q]) return false; SIM.setAmount(s, q, 0); return M.varde(q) === SIM.DELA.saknar; });
+    if (!k) return [['ett material som byn behöver finns att pröva', false]];
     // en handlare som betalar pris gånger grundvärdet och har silver
     const handlare = (pris: number): SIM.Part => ({ id: -99, namn: 'Handlaren', x, y, varde: q => q === 'silver' ? 1 : pris, over: () => [{ k: 'silver', n: 200 }], lamna: w => w, ta: () => {} });
     const salj = (pris: number) => SIM.bytaMed(s, handlare(pris), M, [{ k, n: 1 }], { behov: pris, minst: 1, fara: 0, typ: 'byn', utom: [k] }); // handlaren köper: värt pris gånger grundvärdet för hen
@@ -1262,10 +1266,10 @@ SCENARIER.sistasak = {
     SIM.setAmount(s, k, 30);
     const over = M.kvar!(k, 1), vanligt = salj(1);
     // redskapen (steg 12.1.201) går den väg spelet går: en handlare på plats och byns affär (saljaAv). Två redskap ur en grupp
-    // vars mål är noll: det första säljs till vanligt pris, det sista är värt DELA.saknar och blir kvar
+    // vars mål är noll men som någon i byn vill ha en av, värda minst ett helt silver också när byn har gott om dem: det första säljs till vanligt pris, det sista är värt DELA.saknar och blir kvar
     SIM.skickaHandlare(s);
-    const h = s.handlare, tro = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
-    const r = SIM.SAK_LIST.find(q => SIM.isTool(q) && SIM.grundvarde(q) >= 2 && (SIM.REDSKAPMAL[SIM.gruppOf(q)]?.(s) ?? 0) === 0 && SIM.viktOf(q) <= 1 && !SIM.tingOf(s).some(t => SIM.gruppOf(t.k) === SIM.gruppOf(q)));
+    const h = s.handlare;
+    const r = SIM.SAK_LIST.find(q => SIM.isTool(q) && SIM.grundvarde(q) * (1 - SIM.HANDEL.vinst) >= 1 && (SIM.REDSKAPMAL[SIM.gruppOf(q)]?.(s) ?? 0) === 0 && M.varde(q) === SIM.DELA.saknar && SIM.viktOf(q) <= 1 && !SIM.tingOf(s).some(t => SIM.gruppOf(t.k) === SIM.gruppOf(q)));
     let rSalda = -1, rNr = '', rSista = 0;
     if (h && r) {
       for (let i = 0; i < 2; i++) SIM.newTing(s, r, 1, SIM.BYN);
