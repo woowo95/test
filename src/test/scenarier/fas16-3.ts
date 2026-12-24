@@ -8829,7 +8829,7 @@ SCENARIER.bildstengrund = {
 };
 SCENARIER.stridenstrid = {
   lang: true,
-  text: 'Steg 16.3.429: en strid med rövare är en strid tills den är slut (Mod, hot och att ge upp). Larmets rollval och vägningen före första slaget väger samma saker med samma tal: styrkan hos dem som står med eller når fram, modet och det som står på spel. I läget där det blev 140 strider och i 48 prov med 2 eller 3 rövare räknas högst en strid för varje gång motståndare möts. Den svagare drar sig fortfarande undan, och rollen följer läget: hen blir inte kämpe i samma läge, men när vännerna når fram eller gänget blivit mindre',
+  text: 'Steg 16.3.429 och 16.3.481: en strid med rövare är en strid tills den är slut (Mod, hot och att ge upp), och den som står bakom börjar inte en egen. Larmets rollval och vägningen före första slaget väger samma saker med samma tal: styrkan hos dem som står med eller når fram, modet och det som står på spel. I läget där det blev 140 strider och i 48 prov med 2 eller 3 rövare räknas högst en strid för varje gång motståndare möts. Den svagare drar sig fortfarande undan, och rollen följer läget: hen blir inte kämpe i samma läge, men när vännerna når fram eller gänget blivit mindre',
   kor: () => {
     const TID = 10 * SIM.MIN;
     // ett gäng anfaller en ny by, tills gänget är borta eller tiden är slut. Ett möte mellan en bybo och gänget varar från deras första strid
@@ -8895,15 +8895,60 @@ SCENARIER.stridenstrid = {
       svar.strider = u.strider; svar.omstarter = u.omstarter;
       return svar;
     };
+    // lägen där den som stod bakom förr började en egen strid när vännerna fallit, eller gick fram som kämpe och drog sig undan (steg 16.3.481)
+    const bakom = [[35, 3], [36, 3], [38, 2], [59, 3], [64, 3]].map(([seed, n]) => prov(seed, n));
     const en = ensam(24), ensamma = [en, ...[1, 2, 3, 4, 5, 6, 7, 8].map(ensam)].filter(x => x.finns), drog = ensamma.filter(x => x.drog);
     return [
       [`i läget där det blev 140 strider blir det en (${ett.strider} strider, ${ett.omstarter} omstarter)`, ett.strider === 1 && ett.omstarter === 0],
       [`i ${alla.length} prov blir det ${sum('strider')} strider, högst ${flest} i ett prov, och ingen är en omstart av ett möte som pågår (${sum('omstarter')})`, sum('strider') >= 24 && sum('omstarter') === 0],
       [`ingen växlar tillbaka från att hjälpa till att slåss i samma strid (${sum('byten')}), och ingen som larmet gjort till kämpe drar sig undan före första slaget (${sum('kampeDrog')})`, sum('byten') === 0 && sum('kampeDrog') === 0],
+      [`den som stod bakom börjar ingen egen strid när vännerna fallit, och ingen kämpe drar sig undan före första slaget (${bakom.map(u => `${u.strider} strider, ${u.omstarter} omstarter, ${u.kampeDrog} drog sig undan`).join('; ')})`, bakom.every(u => u.strider > 0 && u.omstarter === 0 && u.kampeDrog === 0)],
       [`den svagare drar sig fortfarande undan före första slaget, den ensamma i samma läge (${en.drog ? 'ja' : 'nej'}), ${drog.length} av ${ensamma.length} ensamma och ${sum('drog')} i proven, och slår inte`, en.drog && drog.length >= 5 && drog.length === ensamma.length && drog.every(x => !x.slog) && sum('drogSlog') === 0],
       [`det blir ingen ny strid i samma möte för den som drog sig undan (${drog.map(x => `${x.strider}/${x.omstarter}`).join(', ')})`, drog.every(x => x.omstarter === 0)],
       [`rollen följer läget: ingen som drog sig undan blir kämpe i samma läge (${drog.map(x => x.samma).join(', ')}), inte heller med vännerna långt bort (${drog.map(x => x.borta).join(', ')})`, drog.length > 0 && drog.every(x => x.samma !== 'kampe' && x.borta !== 'kampe')],
       [`men hen blir det när vännerna står intill (${drog.map(x => x.intill).join(', ')}) eller en enda rövare är kvar som hen vågar möta (${drog.map(x => `${x.farre}, ${x.vagar}`).join('; ')}), och ingen tid spärrar det`, drog.every(x => x.intill === 'kampe' && (x.farre === 'kampe') === (x.vagar === 'vågar') && !x.spann) && drog.filter(x => x.farre === 'kampe').length >= 3],
+    ];
+  },
+};
+
+SCENARIER.intillslag = {
+  text: 'Steg 16.3.477: den som står intill sin fiende slår. I 400 strider där två med yxa möter en björn blir ingen stående strax utanför yxans räckvidd, på väg till en plats hen inte når, i mer än en halv minut. Och den som har ett baner nära sig under en fallen vän, som hen inte kommer fram till, slår fienden intill i stället för att stå still',
+  kor: () => {
+    const N = 400, INTILL = 1.6 /* rutor: strax utanför yxans räckvidd */, st0 = { styrka: 13.7, uthallighet: 13.4, mod: 13.8, smidighet: 9, skicklighet: 8.3, sikte: 8.3 };
+    const m = (id: number, x: number, y: number) => ({ id, namn: 'R' + id, sida: 0 as const, emp: 16.8, st: st0, vapen: 'yxa' as const, klader: [], fart: 1, blod: id === 2 ? 0.75 : 0.9, x, y });
+    let over = 0, langst = 0, slagen = 0;
+    for (let i = 0; i < N; i++) {
+      const g = SIM.nyStrid({ avsikt: 'skada', w: 40, h: 40, kampar: [m(1, 18, 20), m(2, 18, 23), SIM.djurKampe('bjorn', 3, 1, 25, 21)] } as unknown as Parameters<typeof SIM.nyStrid>[0], i * 7919 + 5);
+      const slag = new Map<number, number>(), sedan = new Map<number, number>(), bjorn = g.kampar.find(k => k.djur)!; let l = 0, sett = 0;
+      for (let t = 0; t < 20000 && !g.slut; t++) {
+        SIM.stridSteg(g);
+        for (; sett < g.logg.length; sett++) { const r = g.logg[sett]; if (['traff', 'miss', 'hugg'].includes(r.h) && r.a !== undefined) { slag.set(r.a, r.t); if (r.a !== bjorn.id) slagen++; } if (['parera', 'duck', 'block'].includes(r.h) && r.b !== undefined) slag.set(r.b, r.t); }
+        for (const k of g.kampar) {
+          if (k === bjorn) continue;
+          if (k.lage !== 'strid' || bjorn.lage !== 'strid' || Math.hypot(k.x - bjorn.x, k.y - bjorn.y) > INTILL) { sedan.delete(k.id); continue; }
+          if (!sedan.has(k.id)) sedan.set(k.id, g.t);
+          l = Math.max(l, g.t - Math.max(sedan.get(k.id)!, slag.get(k.id) ?? 0));
+        }
+      }
+      if (l > 30) over++; langst = Math.max(langst, l);
+    }
+    // merkesmannen har fallit och ligger på banret, och björnen står intill den som är kvar. Banret går inte att nå fram till för den fallne
+    // som ligger på det: hen slår björnen i stället för att stå kvar på väg dit
+    const berg = ['..........', 'X.........', 'XXX.......', 'XXXX......', 'XXXX......', 'XXXX......', 'XXXX......', 'XXX...XX..', 'X.....XXX.'];
+    const vagg = (x: number, y: number) => x < 0 || y < 0 || x >= 40 || y >= 40 || berg[Math.floor(y) - 12]?.[Math.floor(x) - 10] === 'X';
+    const fallen = Array.from({ length: 40 }, (_, i) => {
+      const g = SIM.nyStrid({ karta: true, avsikt: 'skada', w: 40, h: 40, kampar: [m(1, 14.168, 16.713), m(2, 15.084, 15.664), SIM.djurKampe('bjorn', 3, 1, 14.871, 15.983)] } as unknown as Parameters<typeof SIM.nyStrid>[0], i * 7919 + 5);
+      const van = g.kampar.find(k => k.id === 2)!, k1 = g.kampar.find(k => k.id === 1)!; van.lage = 'nere'; van.mal = undefined; g.banret = [{ x: van.x, y: van.y, sida: 0 }];
+      Object.assign(k1, { mal: 3, platsV: { m: 3, i: 15, x: 15.784, y: 16.364 }, runtSida: -1, runtMot: { x: 15.084, y: 15.664, mal: 3 } });
+      let forst: number | undefined;
+      SIM.iVarlden({ vagg }, () => { for (let t = 0, sett = 0; t < 20000 && !g.slut && forst === undefined && g.t < 60 && k1.lage === 'strid'; t++) { SIM.stridSteg(g); for (; sett < g.logg.length; sett++) { const r = g.logg[sett]; if (r.a === 1 && ['traff', 'miss', 'hugg'].includes(r.h)) forst ??= r.t; } } });
+      return { forst, kvar: k1.lage === 'strid' };
+    });
+    const sena = fallen.filter(x => x.kvar && (x.forst ?? 99) > 30).length;
+    return [
+      [`den som är nära ett baner under en fallen vän slår björnen intill sig inom en halv minut (${fallen.filter(x => (x.forst ?? 99) <= 30).length} av ${fallen.length}, ${sena} står still)`, sena === 0 && fallen.filter(x => (x.forst ?? 99) <= 30).length >= fallen.length * 3 / 4],
+      [`de med yxa slår björnen (${slagen} slag i ${N} strider)`, slagen > 2 * N],
+      [`ingen står intill björnen i mer än en halv minut utan att slå (${over} av ${N} strider, längst ${langst.toFixed(0)} s)`, over === 0],
     ];
   },
 };
@@ -14379,7 +14424,7 @@ SCENARIER.tradrad = {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) SIM.bitsOf(s).push({ id: s.nextBit!++, x: Math.floor(at.x) + dx, y: Math.floor(at.y) + dy, k: 'vagg', m: 'timmer', b: 1, mat: 10, c: 1 });
       SIM.touch(s); sover();
       const f = rovarGang(s, 2, { x: at.x + 5, y: at.y }, { anfaller: true }); s.rovareFler = undefined; s.rovare = f; f.sedd = s.now; f.anfallT = s.now;
-      p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } }; p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now };
+      p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } }; SIM.taRoll(s, p, 'rovare', 'kampe');
       const nar = SIM.rovarna(s, f).some(r => SIM.narVarandra(s, p, r));
       const g = SIM.kartStridBorja(s, 'skada', [[p], SIM.rovarna(s, f)], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
       const tog = korTills(s, () => !s.kartStrider?.length, 1300, sover), nr0 = s.kartStridNr ?? 0, bort0 = SIM.rovarna(s, f).map(r => ({ id: r.id, x: r.x, y: r.y }));

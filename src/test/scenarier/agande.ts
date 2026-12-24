@@ -2956,7 +2956,7 @@ SCENARIER.rovarflyr = {
       q.born = s.now - (SIM.ALDER.gammal + 5) * SIM.DAY;
       q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } };
       q.task = { act: 'gomma', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0 };
-      q.larmRoll = { hot: 'rovare', roll: 'gomd', v: s.larmV ?? 0, t: s.now }; // hen har valt att gömma sig
+      SIM.taRoll(s, q, 'rovare', 'gomd'); // hen har valt att gömma sig
       gomda++;
       // gänget går förbi utanför: på den närmaste fria rutan utanför rummet, minst två rutor bort (steg 15.1.58: väggarna dämpar
       // bara faran från den som inte är i samma rum)
