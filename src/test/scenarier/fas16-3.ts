@@ -17228,7 +17228,7 @@ SCENARIER.teknikvarde = {
     try {
       for (const k of SIM.PROJEKT_LIST) { PR[k]!.brist = () => saknar[k] ?? 0; PR[k]!.egen = undefined; }
       const s = by();
-      om(s, { [LITET]: 1 }); PR[LITET]!.vikt = 1; PR[LITET]!.vikt = LITEN / litet(s); PR[T]!.vikt = 3;
+      om(s, { [LITET]: 1 }); PR[LITET]!.vikt = 1; PR[LITET]!.vikt = LITEN / litet(s); PR[T]!.vikt = 7; /* ungefär det som väntar på bänken i en riktig by (testBy(10): 7,2) */
       const lust = SIM.provaLust(s, vuxna(s)[0]!), lite = litet(s), inget = rad(s), vInget = valj(om(s, { [LITET]: 1 }));
       om(s, { [LITET]: 1, [T]: 1 }); const mycket = rad(s), vMycket = valj(s);
       vuxna(s)[1]!.tek![T] = 1; om(s, { [LITET]: 1, [T]: 1 }); const kand = rad(s); delete vuxna(s)[1]!.tek![T];
