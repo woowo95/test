@@ -21,6 +21,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
+import { nyttVarubruk } from './varubruk';
 import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, tasTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
@@ -265,6 +266,8 @@ const tillverk = (k: string): ProjektDef => {
   // det som kokas vid en eld när byn inte har stationen: elden ska brinna arbetet och sjudandet ut (ELDARBETEN i eld.ts)
   if (d.eld) ELDARBETEN[d.act] = { eld: (s, p) => stationFor(s, d.act) ? undefined : narmasteEld(s, p), tim: () => (d.min + (d.sjud ?? 0)) / 60 };
   const har = (s: State, p: Person) => knows(p, d.tek) && kanGoras(s, d.act, p) && eldForst(s, p, d.act).ok && eldKan(s, p, stationFor(s, d.act, p)) /* örtkökets eld (steg 10.2.85) */ && (!d.vatten || harReceptVatten(s)) && (!d.vatska || vatskaAv(s, d.vatska.v as VatskaId) >= d.vatska.n) && (!d.kruka || !!karSomBlirLedig(s, d.kruka, d.vatska?.v, d.vatska?.n)) /* mjölken och krukan till osten (steg 12.4.7) */ && (!d.verktyg || freeTools(s, p, d.verktyg) > 0 || verktygVid(s, d.act, d.verktyg));
+  const { eller } = d; // när inget av materialen som duger lika bra finns har byn bruk för vart och ett (steg 16.3.459), som slagen i redskap.ts
+  if (eller) for (const q of eller.av) nyttVarubruk(q, s => antal(s) < vill(s) && eller.av.every(x => amountOf(s, x) < eller.n) && living(s).some(p => har(s, p)) ? eller.n : 0);
   return {
     namn: SAKER[d.ger]?.namn ?? (ar_vatska(d.ger) ? VATSKOR[d.ger].namn : d.ger), vikt: PROJEKT_TAL.tillverka, arver: d.ger, // teet är bara en vätska (steg 9.5.8)
     brist: s => { const v = vill(s); return v > 0 ? clamp(1 - antal(s) / v, 0, 1) : 0; },

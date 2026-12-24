@@ -24,6 +24,7 @@ import { notis } from './notiser';
 import { TEKNAMN, gora, goraUtan, lista, och } from './ord';
 import { handelse } from './rykten';
 import { tanke } from './tankar';
+import { BRYGG } from './brygg';
 
 // ---------- teknik ----------
 // Ingen föds med kunskapen om hur man gör en yxa. Den som arbetar med något kommer så småningom på hur det kan göras
@@ -53,7 +54,7 @@ import { tanke } from './tankar';
 // `nivaprat`, `bredvid`, `larling`, `forlust`
 // antal (steg 16.2.10): när byns statistik stat vuxit med antal medan tekniken är öppen kommer en medelmåttig på den; text är det
 // byn gjort, med {n} för antalet
-export type Upptack = { slag: 'tid'; omr?: Act[] } | { slag: 'tillfalle'; nar: string; av?: readonly string[] } /* av = sakerna tillfället väntar på (steg 16.3.459) */ | { slag: 'antal'; stat: string; antal: number; text: string };
+export type Upptack = { slag: 'tid'; omr?: Act[] } | { slag: 'tillfalle'; nar: string; av?: readonly string[]; nu?: (s: State) => boolean } /* av = sakerna tillfället väntar på, nu = det andra som måste ha hänt (steg 16.3.459) */ | { slag: 'antal'; stat: string; antal: number; text: string };
 export interface Tek {
   id: string; namn: string; text: string; effekt: string;
   omr: Act[]; // arbete där man kommer på den
@@ -120,9 +121,9 @@ export const TEKNIK: Tek[] = [
   { id: 'skrivpulpet', namn: 'Skrivpulpet', text: 'En lutande skiva av plankor att skriva vid, med en pall framför.', effekt: 'Vid pulpeten skrivs ett blad eller en del i en bok fortare och bättre än för hand vid elden.', omr: ['hantverk'], krav: ['pergament', 'snickarbank'], niva: 5, tid: 3, upptack: [{ slag: 'tid', omr: ['skriva', 'gora_pergament'] }], forsok: { vid: ['snickarbank'], skill: 'hantverk', vad: 'hur en skrivpulpet fogas' }, episk: '{namn} fogade en skrivpulpet att skriva vid.' }, // steg 10.6.11; tid i att skriva och göra pergament (16.3.315)
   { id: 'pergament', namn: 'Pergament och bläck', text: 'Skinnet skrapas tunt och spänns; sot av kol gnids med vatten.', effekt: 'Vid garvningsställningen blir ett skinn till fyra blad pergament, och kol och vatten blir bläck i en liten lerkruka.', omr: ['hantverk'], krav: ['garvning', 'stenhuggarplats'], niva: 4, tid: 6, upptack: [{ slag: 'tid', omr: ['garva', 'slakta'] }], forsok: { vid: ['garvning'], skill: 'hantverk', vad: 'hur skinn blir till pergament' }, episk: '{namn} kom på hur skinnet blir till blad att skriva på.' }, // steg 10.6.4
   { id: 'bryggkar', namn: 'Vin', text: 'Krossade bär med vatten som får stå och jäsa i ett kar, tills det blivit vin.', effekt: 'Byn bygger ett bryggkar och gör vin, som står i stora lerkrukor och blir bättre med tiden.', omr: ['koka_mat', 'grilla'], krav: ['kruka'], niva: 4, tid: 6, upptack: [{ slag: 'tid', omr: ['krossa_saft', 'samla'] }], forsok: { vid: ['grill'], skill: 'matlagning', vad: 'hur bär blir vin' }, episk: 'Bären i krukan hade börjat bubbla. {namn} smakade och förstod att det blivit något nytt.' }, // steg 9.6.12
-  { id: 'ol', namn: 'Öl', text: 'Korn som blöts, gror och torkas till malt, och jäser med vatten och rölleka i bryggkaret.', effekt: 'Byn gör öl, som står i stora lerkrukor.', omr: ['brygga'], krav: ['bryggkar', 'sadesodling'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har korn och har gjort vin', av: ['korn'] }], episk: 'Kornet hade grott, torkat och jäst. {namn} smakade det första ölet.' }, // steg 9.6.13
+  { id: 'ol', namn: 'Öl', text: 'Korn som blöts, gror och torkas till malt, och jäser med vatten och rölleka i bryggkaret.', effekt: 'Byn gör öl, som står i stora lerkrukor.', omr: ['brygga'], krav: ['bryggkar', 'sadesodling'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har korn och har gjort vin', av: ['korn'], nu: s => (s.stat?.brygt_vin ?? 0) >= BRYGG.olVin }], episk: 'Kornet hade grott, torkat och jäst. {namn} smakade det första ölet.' }, // steg 9.6.13
   { id: 'sprit', namn: 'Sprit', text: 'Vin eller öl som kokas i en panna med lock, så att det starka stiger upp och samlas i röret.', effekt: 'Byn bygger en brännpanna på bryggkaret och bränner sprit av vin och öl, den starkaste drycken.', omr: ['brygga'], krav: ['ol'], niva: 6, tid: 12, upptack: [{ slag: 'antal', stat: 'brygt_ol', antal: 12, text: 'bryggt öl {n} gånger' }], forsok: { vid: ['bryggkar'], skill: 'matlagning', vad: 'hur vinet blir starkare' }, episk: 'Det droppade ur röret, klart som vatten. {namn} smakade och kände det bränna.' }, // steg 10.7.26
-  { id: 'mjod', namn: 'Mjöd', text: 'Honungskakor som löses i vatten och får jäsa i bryggkaret, tills det blivit mjöd.', effekt: 'Byn gör mjöd av honung, som står i stora lerkrukor och håller länge.', omr: ['brygga'], krav: ['bryggkar'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har honung och har gjort vin två gånger', av: ['honung'] }], episk: 'Honungen hade jäst i karet. {namn} smakade det första mjödet.' }, // steg 10.7.25
+  { id: 'mjod', namn: 'Mjöd', text: 'Honungskakor som löses i vatten och får jäsa i bryggkaret, tills det blivit mjöd.', effekt: 'Byn gör mjöd av honung, som står i stora lerkrukor och håller länge.', omr: ['brygga'], krav: ['bryggkar'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har honung och har gjort vin två gånger', av: ['honung'], nu: s => (s.stat?.brygt_vin ?? 0) >= BRYGG.mjodVin }], episk: 'Honungen hade jäst i karet. {namn} smakade det första mjödet.' }, // steg 10.7.25
   { id: 'sadesodling', rad: {barkraft:0.3}, namn: 'Sädesodling', text: 'Korn från handlarna som sås på fältet, och en del av skörden sparas till nästa sådd.', effekt: 'Byn kan odla korn.', omr: ['odla'], krav: ['odling'], niva: 2, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn får sitt första korn av handlarna', av: ['korn'] }] }, // steg 9.6.11
   { id: 'lin', namn: 'Lin', text: 'Linfrön som sås på fälten, och skörden rötas innan den kan spinnas.', effekt: 'Byn kan odla lin.', omr: ['odla'], krav: ['odling'], niva: 2, tid: 6, upptack: [{ slag: 'tid', omr: ['odla', 'samla'] }] },
   { id: 'slanda', namn: 'Slända', text: 'En pinne med en tyngd som snurrar linet till tråd.', effekt: 'Med sländan spinner man lintråd var som helst.', omr: ['hantverk'], krav: ['lin'], niva: 3, tid: 6, upptack: [{ slag: 'tid' }] },
@@ -407,6 +408,8 @@ export function upptack(s: State, t: Tek, kan: (p: Person) => boolean, forsta: s
 // sätten (steg 16.2.9): tid-sättet och tillfället i raden, och handlingarna tid-sättet räknar (dess omr, annars radens)
 export const tidSatt = (t: Tek) => t.upptack.find((u): u is Extract<Upptack, { slag: 'tid' }> => u.slag === 'tid');
 export const tillfalle = (t: Tek) => t.upptack.find((u): u is Extract<Upptack, { slag: 'tillfalle' }> => u.slag === 'tillfalle');
+// tillfället när det bara väntar på sakerna i av: det andra (nu) har hänt. Systemet som ger tekniken (brygg.ts) och forsokSaknar läser samma villkor
+export const tillfalleNu = (s: State, t: Tek) => { const u = tillfalle(t); return u && (!u.nu || u.nu(s)) ? u : undefined; };
 const tidOmr = (t: Tek) => tidSatt(t)?.omr ?? t.omr;
 // antalet (steg 16.2.10, raden upptäckterna i TAKTER): varje timme läses varje stat som ett antal-sätt nämner och jämförs med
 // värdet förra timmen (s.tekAntal). Första gången sparas bara värdet, så det byn gjort förut räknas inte. Är ökningen d över noll
@@ -490,7 +493,9 @@ export function forsokSaknar(s: State, matDygn: number, vedDygn: number): { k: s
   const lagg = (k: string, n: number, prov: number, b: number) => { const r = ut.get(k) ?? { k, n: 0, b: 0, prov: 0 }; r.prov += prov; r.n = Math.max(r.n, n, r.prov); r.b = Math.max(r.b, b); ut.set(k, r); };
   for (const t of TEKNIK) {
     if (!oppen(s, t)) continue;
-    const till = tillfalle(t)?.av?.filter(k => !harSak(s, k)) ?? [], utan = !hasMaterial(s, t);
+    const nu = tillfalleNu(s, t);
+    if (!nu && tillfalle(t) && t.upptack.length < 2) continue; // tillfället är enda sättet, och det kommer inte än vad byn än skaffar
+    const till = nu?.av?.filter(k => !harSak(s, k)) ?? [], utan = !hasMaterial(s, t);
     if (!utan && !till.length) continue;
     const b = forsokVarde(s, t, matDygn, vedDygn, kundeKomma);
     if (b <= 0) continue;

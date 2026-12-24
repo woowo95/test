@@ -1000,9 +1000,9 @@ function bynSteg(s: State, k: string): StyckVarde {
     const g = gruppOf(k), har = iGruppen(s, g).length, vill = villGrupp(s, g), fria = byFria(s, g).length, saknar = saknarGrupp(s, g), behovs = vill > 0 || saknarGrupp(s, g, true) > 0;
     return { id: `grupp:${g}`, per: 1, en: (n, andra = 0) => steg(behovs && har + n + andra < 1, har + n + andra < vill || fria + n + andra < saknar) };
   }
-  if (arLevande(k)) { const har = levAntal(s, k), m = levMal(s, k); return { id: k, per: 1, en: n => steg(har + n < m.behover - 2e-6, har + n < m.buf) }; } // djuren i byn räknas (steg 15.1.143)
+  if (arLevande(k)) { const har = levAntal(s, k), m = levMal(s, k); return { id: k, per: 1, en: (n, andra = 0) => steg(har + n + andra < m.behover - 2e-6, har + n + andra < m.buf) }; } // djuren i byn räknas (steg 15.1.143)
   const har = amountOf(s, k), vill = behalla(s, k), en = (n: number) => steg(vill > 0 && har + n < 1 - 2e-6, har + n < vill), b = behovMed(k);
-  if (!b) return { id: k, per: 1, en };
+  if (!b) return { id: k, per: 1, en: (n, andra = 0) => en(n + andra) };
   const { har: nod, behover } = bynNod(s, b), { har: byns, buf } = bynBuffert(s, b), per = perOf(b, k);
   return { id: b.id, per, en: (n, andra = 0) => Math.max(en(n), steg(nod + n * per + andra < behover, byns + n * per + andra < buf)) };
 }
