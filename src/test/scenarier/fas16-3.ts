@@ -10391,7 +10391,8 @@ SCENARIER.bolmortomrade = {
     p.task = { act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: u.now + 3 * HOUR, carry: 0, why: '', tandmat: true, dark: false } as SIM.Task;
     const ut0 = utanforByn(u, x0, y0), spar = [{ x: p.x, y: p.y }];
     // tills hen är framme vid husen (inne i byn är alla rutor lika nära)
-    for (let k = 0; k < 400 && p.task?.tandmat && p.task.phase === 'do' && !SIM.iByn(u, p.x, p.y); k++) { SIM.step(u, BEAT); if (p.task?.tandmat && p.task.phase === 'do') spar.push({ x: p.x, y: p.y }); }
+    // (tio sekunder i taget: turen är slut när tändmaterialet räcker, och en börda plockas på ett par minuter, provet turtak)
+    for (let k = 0; k < 400 * BEAT / 10 && p.task?.tandmat && p.task.phase === 'do' && !SIM.iByn(u, p.x, p.y); k++) { SIM.step(u, 10); if (p.task?.tandmat && p.task.phase === 'do') spar.push({ x: p.x, y: p.y }); }
     const sist = spar[spar.length - 1], ut1 = utanforByn(u, Math.floor(sist.x), Math.floor(sist.y)), motHus = sist.y - spar[0].y, motMitt = (spar[0].x - sist.x) * d;
     const r1 = (v: number) => v.toFixed(1);
     return [
