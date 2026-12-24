@@ -368,6 +368,14 @@ export function kanTorka(s: State, p: Person, k: TorkSlag = 'tork') {
   const a = torkArbete(s, k, false, p);
   return a.ner > 1e-6 || a.upp >= TORK.min || !!ELDSTATIONER[k] && rokVed(s, p, k, t => torkKvar(s, t, k));
 }
+// det som torkat eller rökts klart och väntar på att p tar ner det (steg 16.3.496): sakerna det blir i lagret. Tomt när inget är
+// klart eller p inte kan arbeta där (raderna taNer i val.ts)
+export function torktKlart(s: State, p: Person, k: TorkSlag = 'tork') {
+  const ut = new Set<string>();
+  for (const t of torkarna(s, k)) for (const q of t.tork ?? []) if (q.n > 1e-6 && klar(s, q, k)) ut.add(torktTill(k, q.k));
+  const act = TORK_RAD[k].act;
+  return ut.size && kanGoras(s, act, p) && stationFor(s, act, p) ? [...ut] : [];
+}
 // så många timmar det tar innan allt som hänger i stationen t (av slaget k) har torkat eller röks klart (steg 10.2.85)
 const torkKvar = (s: State, t: Station, k: TorkSlag) => Math.max(0, ...(t.tork ?? []).map(q => (torkDygn(k, q.k) * DAY - tidAv(s, q, k)) / HOUR));
 // värdet av att få bort en ställning (eller ett rökeri) som ska flyttas och har något hängande: det tas ner för den saken också när

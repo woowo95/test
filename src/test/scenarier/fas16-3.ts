@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483 och 16.3.497).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496 och 16.3.497).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9454,8 +9454,8 @@ SCENARIER.krukbehov = {
     const behovs = SIM.krukaBrannBrist(br, torr); torr.ler = undefined; const extra = tom(br, 'lerkruka_mellan'); extra.ler = 1; const onodig = SIM.krukaBrannBrist(br, extra);
     // den som formar väger likadant (steg 16.3.445): hela slaget fattas tills en stor är formad, och den som torkar är på väg
     const formBrist = (b: SIM.State) => SIM.PROJEKT.lerkruka!.brist(b), fb = vinby(4, 18); krukSaknas(fb);
-    const gruppen = 1 - krukor(fb).length / krukaVill(fb), formas = formBrist(fb), branns = SIM.krukaBrist(fb, 'lerkruka_stor', true);
-    tom(fb, 'lerkruka_stor').ler = 0; const formad = formBrist(fb), obrand = SIM.krukaBrist(fb, 'lerkruka_stor', true);
+    const gruppen = 1 - krukor(fb).length / krukaVill(fb), formas = formBrist(fb), branns = SIM.krukaBrist(fb, 'lerkruka_stor', t => t.ler === undefined);
+    tom(fb, 'lerkruka_stor').ler = 0; const formad = formBrist(fb), obrand = SIM.krukaBrist(fb, 'lerkruka_stor', t => t.ler === undefined);
     // med nog av alla slag, upp till taket, görs inga krukor alls på samma tid
     const nog = [4, 11].map(fro => { const b = vinby(fro, 6); for (const k of ['lerkruka_liten', 'lerkruka_stor', 'lerkruka_stor']) for (let i = 0; i < 6; i++) tom(b, k); const brist = formBrist(b); return { fro, brist, ...torka(b, 26, undefined, undefined, true) }; });
     // på natten är det mest värda projektet ett som går att göra då: det som ligger utanför byn står inte i vägen för krukan
@@ -15341,5 +15341,112 @@ SCENARIER.andrasfisk = {
     ut.push([`byns packas och hämtas (${JSON.stringify(p2)}), och den som kan ta av andra packar deras (${p4.mat})`, p2.ok && p2.behov > 0 && p2.mat === p2.behov && p2.varor === 3 && p2.plan && (p2.a.torrkott ?? 0) > 0 && (p2.b.torrkott ?? 0) > 0 && p4.mat === p4.behov]);
     ut.push([`det en av resenärerna äger packas, och hen hämtar det själv (${JSON.stringify(p3)})`, p3.mat === p3.behov && !p3.a.torrkott && (p3.b.torrkott ?? 0) > 0]);
     return ut;
+  },
+};
+
+SCENARIER.krukastar = {
+  lang: true,
+  text: 'Steg 16.3.294: krukan som bränns vid elden bärs inte in i förrådet förrän den är klar (branns i kruka.ts, haulJob i lager.ts). Elden brinner och byn lever som vanligt: krukan står kvar på sin ruta tills den är bränd, och sedan bärs den in',
+  kor: () => {
+    const ut: { flyttad: number; brand: boolean; job: boolean; efter: boolean }[] = [];
+    for (let i = 1; i <= 4; i++) {
+      const s = SIM.createState(i, START); klockan(s, 9); setFood(s, 300); tandEld(s); s.fire.fuel = 1000;
+      const p = vuxna(s)[0]!, e = SIM.eldXY(s, s.fire), k = SIM.addTool(s, 'lerkruka_mellan', p);
+      const at = SIM.GRANNAR4.map(([dx, dy]) => ({ x: e.x + dx, y: e.y + dy })).find(a => !SIM.blocked(s, a.x + 0.5, a.y + 0.5) && !SIM.stacksOf(s).some(q => q.x === a.x && q.y === a.y))!;
+      Object.assign(k, { ler: 1, q: 5, hos: undefined, vid: undefined, x: at.x, y: at.y }); SIM.touch(s); // kvalitet 5 spricker aldrig
+      const har = () => { const j = SIM.haulJob(s); return !!j && Math.floor(j.x) === at.x && Math.floor(j.y) === at.y && j.k === k.k; };
+      const job = har(); let flyttad = 0;
+      kor(s, SIM.KRUKA.brannTim + 2, b => { b.fire.lit = true; b.fire.fuel = Math.max(b.fire.fuel, 50); if (k.ler !== undefined && (k.x !== at.x || k.y !== at.y)) flyttad++; });
+      const brand = k.ler === undefined;
+      const borta = () => k.x !== at.x || k.y !== at.y; korTills(s, borta, 24 * 3600);
+      ut.push({ flyttad, brand, job, efter: brand && borta() });
+    }
+    return [
+      [`krukan som bränns är inget att bära in (${ut.filter(u => u.job).length} av ${ut.length} byar vill bära den)`, ut.every(u => !u.job)],
+      [`den står kvar vid elden tills den är klar (flyttad i ${ut.filter(u => u.flyttad).length} av ${ut.length} byar)`, ut.every(u => !u.flyttad)],
+      [`och är bränd efter ${SIM.KRUKA.brannTim} timmar (${ut.filter(u => u.brand).length} av ${ut.length})`, ut.every(u => u.brand)],
+      [`den färdiga krukan bärs sedan bort från elden inom ett dygn (${ut.filter(u => u.efter).length} av ${ut.length})`, ut.every(u => u.efter)],
+    ];
+  },
+};
+
+// steg 16.3.496: det sista ledet i ett projekt (sista i ProjektDef, projekt.ts) och i torkningen (taNer i val.ts)
+SCENARIER.torrkruka = {
+  lang: true,
+  text: 'Steg 16.3.496: den torra krukan är värd lika mycket som en ny. En by som saknar en kruka och har en torr bär den till elden inom tre timmar när någon är ledig och elden brinner, och börjar ingen andra under tiden, fast leran räcker. En by som saknar en och har två torra bränner den ena och låter den andra stå. En by som har nog med krukor låter den stå. Bristen och värdet är desamma som en ny kruka skulle ha haft, och det kostar bara tiden som är kvar. Oljelampan, som också formas av lera, går samma väg. Det som rökts eller torkat klart tas ner också när inget rått finns kvar att hänga upp, och väntar inte på en ledig stund',
+  kor: () => {
+    const krukor = (s: SIM.State) => SIM.tingOf(s).filter(t => !!SIM.krukaAv(t.k));
+    // en by som inget annat fattas för dagen, där en vuxen kan göra krukor och har lera, med så många färdiga krukor att det fattas fattas
+    const by = (fro: number, fattas: number) => {
+      const s = SIM.createState(fro, START); klockan(s, 9); medHus(s); setMat(s, { torkat: 200, bar: 60 }); tandOchFlinta(s); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'lera', 40); tandEld(s, 20);
+      for (const q of living(s)) { q.tek = {}; SIM.put(s, 'torkat', 20, { [q.id]: 20 }); SIM.put(s, 'ved', 20, { [q.id]: 20 }); } // också egen mat och ved, så att folk är lediga
+      const p = vuxna(s)[0]!, e = SIM.eldXY(s, s.fire); p.tek = { kruka: 1 };
+      const vill = SIM.krukaVill(s);
+      for (let i = 0; i < vill - fattas; i++) Object.assign(SIM.addTool(s, 'lerkruka_mellan', p), { ler: undefined, hos: undefined });
+      SIM.placeTools(s);
+      const k = SIM.addTool(s, 'lerkruka_mellan', p); Object.assign(k, { ler: 1, q: 5, agare: SIM.BYN, hos: undefined, x: undefined, y: undefined }); SIM.placeTools(s); SIM.touch(s); // byns, så att den som är ledig kan bära den
+      return { s, p, k, e, vill };
+    };
+    const lev = (b: ReturnType<typeof by>, tim: number) => {
+      const { s, k, e } = b, forut = new Set(krukor(s).map(t => t.id)); let bars = Infinity, nya = 0;
+      const n = Math.round(tim * STEG_TIM);
+      for (let i = 0; i < n && bars === Infinity; i++) {
+        SIM.step(s, BEAT); s.fire.lit = true; s.fire.fuel = Math.max(s.fire.fuel, 20);
+        if (krukor(s).some(t => !forut.has(t.id)) || living(s).some(q => q.task?.act === 'lerkruka')) nya++;
+        if (k.hos !== undefined || Math.hypot(k.x! - e.x, k.y! - e.y) <= SIM.KRUKA.nara) bars = (i + 1) / STEG_TIM;
+      }
+      return { bars, nya };
+    };
+    const fron = [1, 2, 3, 4, 5, 6];
+    const saknar = fron.map(f => lev(by(f, 1), 3)), nog = fron.map(f => lev(by(f, 0), 3));
+    const tid = (x: number) => x === Infinity ? 'inte' : `${x.toFixed(1)} h`;
+    // en by som saknar en och har två torra: den första täcker bristen medan den bärs och bränns, så den andra står kvar tills den är färdig
+    const tva = fron.map(f => {
+      const b = by(f, 1), { s, k, e } = b, k2 = SIM.addTool(s, 'lerkruka_mellan', b.p); Object.assign(k2, { ler: 1, q: 5, agare: SIM.BYN, hos: undefined, x: undefined, y: undefined }); SIM.placeTools(s); SIM.touch(s);
+      const vid = (t: typeof k) => t.hos !== undefined || Math.hypot(t.x! - e.x, t.y! - e.y) <= SIM.KRUKA.nara; let bada = false;
+      const tim = korTills(s, () => k.ler === undefined || k2.ler === undefined, 8 * 3600, () => { s.fire.lit = true; s.fire.fuel = Math.max(s.fire.fuel, 20); if (vid(k) && vid(k2)) bada = true; }) / 3600;
+      const rest = k.ler === undefined ? k2 : k, brand = k.ler === undefined || k2.ler === undefined;
+      return { tim, brand, bada, star: rest.ler === 1 && !vid(rest) };
+    });
+    // slaget som arbetena väntar på räknas likadant: en stor kruka fattas, och den som står vid elden täcker den
+    const sl = by(1, 0), torra = [sl.k, SIM.addTool(sl.s, 'lerkruka_stor', sl.p), SIM.addTool(sl.s, 'lerkruka_stor', sl.p)] as const;
+    for (const t of torra.slice(1)) Object.assign(t, { ler: 1, agare: SIM.BYN, hos: undefined }); SIM.placeTools(sl.s);
+    sl.s.krukBehov = [[sl.s.now, 0, 'lerkruka_stor', 1]];
+    const slagFore = SIM.krukaBrannBrist(sl.s, torra[1], sl.p), rutan = SIM.rutaVidEld(sl.s, sl.s.fire, torra[2].x!, torra[2].y!)!;
+    Object.assign(torra[2], { x: rutan.x, y: rutan.y }); const slagEfter = SIM.krukaBrannBrist(sl.s, torra[1], sl.p);
+    // projektet väljer den torra krukan före en ny, och en kruka byn inte saknar är inget projekt
+    const v1 = by(1, 1), v0 = by(1, 0), fara = { kyla: false, gras: 0 }, fam = SIM.familjOf(v1.s, v1.p.id);
+    const l1 = SIM.PROJEKT.lerkruka!.sista!(v1.s, v1.p, fam), l0 = SIM.PROJEKT.lerkruka!.sista!(v0.s, v0.p, SIM.familjOf(v0.s, v0.p.id));
+    const somNy = SIM.cloneState(v1.s); somNy.ting = SIM.tingOf(somNy).filter(t => t.id !== v1.k.id); const nyBrist = SIM.PROJEKT.lerkruka!.brist(somNy);
+    // oljelampan: en torr lampa som byn saknar är projektets sista led på samma väg
+    const o = by(1, 0), lampa = SIM.addTool(o.s, 'oljelampa', o.p); Object.assign(lampa, { ler: 1, hos: undefined }); SIM.placeTools(o.s);
+    const lo = SIM.PROJEKT.oljelampa!.sista!(o.s, o.p, SIM.familjOf(o.s, o.p.id));
+    // torkningens sista led: det som torkat eller rökts klart, inget rått att hänga upp, och en by med mat och material till annat arbete.
+    // utan: som före steget, när det klara inte vägdes mot det andra arbetet (raderna taNer i val.ts är värda noll)
+    const taNer = SIM.ARBETEN.filter(r => r.id.startsWith('taNer_')), poang = taNer.map(r => r.poang);
+    const ner = (f: number, bank: 'tork' | 'rokeri', ra: string[], utan = false) => {
+      const s = SIM.createState(f, START); klockan(s, 9); setMat(s, { torkat: 200, bar: 60 }); tandOchFlinta(s);
+      for (const k of ['ved', 'virke', 'sten', 'lera', 'skinn', 'rep', 'gras']) SIM.setAmount(s, k, 80);
+      tandEld(s, 20);
+      const t = medBank(s, bank), lange = 30 * SIM.DAY; t.tork = ra.map(k => ({ k, n: 4, t: s.now - lange, rok: lange, ag: {} }));
+      try {
+        if (utan) for (const r of taNer) r.poang = () => 0;
+        return korTills(s, () => !t.tork!.some(q => ra.includes(q.k)), 12 * 3600, () => { s.fire.lit = true; s.fire.fuel = Math.max(s.fire.fuel, 10); }) / 3600;
+      } finally { taNer.forEach((r, i) => { r.poang = poang[i]; }); }
+    };
+    const rokt = fron.map(f => ner(f, 'rokeri', ['kott', 'fisk'])), torrt = fron.map(f => ner(f, 'tork', ['maltkorn', 'ratlin'])), torrtUtan = fron.map(f => ner(f, 'tork', ['maltkorn', 'ratlin'], true));
+    const summa = (x: number[]) => x.reduce((n, y) => n + y, 0), timmar = (x: number[]) => x.map(y => y.toFixed(1)).join(', ');
+    return [
+      [`en by som saknar en kruka och har en torr bär den till elden inom tre timmar (${saknar.map(x => tid(x.bars)).join(', ')})`, saknar.every(x => x.bars <= 3)],
+      [`och ingen andra börjas under tiden (${saknar.map(x => x.nya).join(', ')})`, saknar.every(x => !x.nya)],
+      [`en by som har nog med krukor låter den stå (${nog.map(x => tid(x.bars)).join(', ')})`, nog.every(x => x.bars === Infinity)],
+      [`en by som saknar en och har två torra bränner en och låter den andra stå (${tva.map(x => `${x.brand ? 'bränd efter ' + x.tim.toFixed(1) + ' h' : 'ingen bränd'}${x.bada ? ', båda bars' : ''}`).join('; ')})`, tva.every(x => x.brand && !x.bada && x.star)],
+      [`den som redan bränns täcker också bristen på slaget ett arbete väntar på (${slagFore} mot ${slagEfter})`, slagFore === 1 && slagEfter === 0],
+      [`den torra krukan har samma brist som en ny skulle ha haft (${l1?.brist.toFixed(2)} mot ${nyBrist.toFixed(2)}), och ingen där krukorna räcker (${l0?.brist})`, !!l1 && Math.abs(l1.brist - nyBrist) < 1e-9 && l1.brist > 0 && l0?.brist === 0 && !l0.egen],
+      [`krukmakaren väljer den före allt nytt (${SIM.bastaProjekt(v1.s, v1.p, fara)?.u?.act}), och inte där krukorna räcker (${SIM.bastaProjekt(v0.s, v0.p, fara)?.u?.act ?? 'inget'})`, SIM.bastaProjekt(v1.s, v1.p, fara)?.u?.act === 'krukaBranna' && SIM.bastaProjekt(v0.s, v0.p, fara)?.u?.act !== 'krukaBranna'],
+      [`den torra oljelampan går samma väg (${lo?.u.ref === lampa.id})`, lo?.u.act === 'krukaBranna' && lo.u.ref === lampa.id],
+      [`köttet och fisken som rökts klart tas ner inom sex timmar fast inget rått väntar och byn har annat arbete (${timmar(rokt)} h)`, rokt.every(x => x <= 6)],
+      [`maltet och linet som torkat klart vägs mot det andra arbetet och tas ner tidigare än när det väntade på en ledig stund (${timmar(torrt)} h mot ${timmar(torrtUtan)} h)`, summa(torrt) < summa(torrtUtan)],
+    ] as [string, boolean][];
   },
 };
