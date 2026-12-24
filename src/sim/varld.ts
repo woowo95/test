@@ -8,6 +8,7 @@ import { gastNyckel } from './gastliv';
 import { stepDelning } from './delning';
 import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
 import { kyrkaId } from './egendom';
+import { helaHangande } from './matlagning';
 import { newTing } from './agande';
 import { BYN } from './egendom';
 import { isTool } from './saker';
@@ -437,6 +438,7 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const k of s.hist?.kronika ?? []) k[1] = ar(k[1]);
     for (const p of s.people) if (p.task?.why) p.task.why = ar(p.task.why);
   }],
+  [102, 'det som hänger och torkar eller röks är hela saker (steg 16.3.534): delarna av samma sak i samma station läggs ihop, och resten blir påbörjad hos ägarna som i förrådet', s => helaHangande(s)],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)
