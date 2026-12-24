@@ -539,3 +539,9 @@ export function medTroshus(s: State, tr: SIM.Tro, altare = true) {
 export const tvaVarianter = (v: readonly unknown[]) => v.length >= 2;
 // gör två invånare till ett par (bara partnern, inga känslor), och svarar med vilka ett bröllop mellan dem gäller
 export const brudpar = (a: Person, b: Person) => { a.partner = b.id; b.partner = a.id; return [a.id, b.id]; };
+// låter p välja på nytt för provets skull, om och om igen vid samma tid: uppgiften hen har är provets (klar nu) och inte en som spelet
+// avslutade, så att vakten mot upprepade val (valvakt.ts) inte räknar provets egna val
+export function valjIProvet(s: State, p: Person) {
+  p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: 'Väljer i provet', dark: !isLight(s.now) };
+  SIM.chooseTask(s, p);
+}
