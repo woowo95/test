@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.483).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.479, 16.3.483 och 16.3.489).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
+import { valVakt } from '../../sim/val';
 import { START as VID_START } from '../../sim/paborjat';
 import { teknikUtanStart } from '../ihaligt';
 import { provAv } from '../teknik';
@@ -5460,23 +5461,27 @@ SCENARIER.silverkassa = {
   },
 };
 
+// en by där p är arg på q, som står 8 rutor bort utomhus, och har utbrottet k på väg (scenarierna utbrottgang och tomd)
+const argPaVag = (k: SIM.Utbrott) => {
+  const s = SIM.createState(6, START); klockan(s, 10); medHus(s); setFood(s, 60); tandEld(s); SIM.setAmount(s, 'ved', 40);
+  const h = SIM.housesOf(s)[0]!; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'lasdorr'; SIM.touch(s);
+  const p = nyInvanare(s, 'm', 30), q = nyInvanare(s, 'm', 30);
+  // två lediga rutor 8 rutor isär utomhus, utanför fängelset
+  const c = SIM.utanforDorr(s, h)!, fri = (x: number, y: number) => SIM.ledig(s, x, y) && !SIM.roomAt(s, x, y);
+  let pl: { x: number; y: number } | undefined;
+  for (let r = 3; r < 30 && !pl; r++) for (let a = 0; a < 16 && !pl; a++) { const x = Math.floor(c.x + r * Math.cos(a * Math.PI / 8)), y = Math.floor(c.y + r * Math.sin(a * Math.PI / 8)); if (fri(x, y) && fri(x + 8, y)) pl = { x, y }; }
+  p.x = pl!.x + 0.5; p.y = pl!.y + 0.5; q.x = p.x + 8; q.y = p.y;
+  SIM.getRel(s, p, q).op = -60; // hämnden: den arge tar den hen är arg på (utbMal)
+  for (const o of living(s)) if (o !== p && o !== q) { o.x = 1.5; o.y = 1.5; }
+  p.hunger = p.rest = p.torst = p.warm = 0.95; p.ubr = { k, t: s.now };
+  // den andra sätts i det låsta fängelset, dit den arge inte kan gå fram
+  const sparra = () => { SIM.satt(s, q, h, 'Dömd i scenariot', s.now + 5 * SIM.DAY); const fp = SIM.fangePlats(s, q)!; q.x = fp.x; q.y = fp.y; };
+  return { s, p, q, sparra };
+};
 SCENARIER.utbrottgang = {
   text: 'Steg 16.3.186: den arge går fram innan slaget. Slaget i ett utbrott landar först när den arge har gått fram till den hen slår (inom HUMOR.naAvst), och den som inte går att nå blir inte slagen (som i 16.3.179). En arg bybo väljer att slå en annan 8 rutor bort: i valet blir ingen slagen, hen går dit och slår där. Sätts den andra i ett låst fängelse medan den arge är på väg, blir hen inte slagen alls',
   kor: () => {
-    const by = () => {
-      const s = SIM.createState(6, START); klockan(s, 10); medHus(s); setFood(s, 60); tandEld(s); SIM.setAmount(s, 'ved', 40);
-      const h = SIM.housesOf(s)[0]!; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'lasdorr'; SIM.touch(s);
-      const p = nyInvanare(s, 'm', 30), q = nyInvanare(s, 'm', 30);
-      // två lediga rutor 8 rutor isär utomhus, utanför fängelset
-      const c = SIM.utanforDorr(s, h)!, fri = (x: number, y: number) => SIM.ledig(s, x, y) && !SIM.roomAt(s, x, y);
-      let pl: { x: number; y: number } | undefined;
-      for (let r = 3; r < 30 && !pl; r++) for (let a = 0; a < 16 && !pl; a++) { const x = Math.floor(c.x + r * Math.cos(a * Math.PI / 8)), y = Math.floor(c.y + r * Math.sin(a * Math.PI / 8)); if (fri(x, y) && fri(x + 8, y)) pl = { x, y }; }
-      p.x = pl!.x + 0.5; p.y = pl!.y + 0.5; q.x = p.x + 8; q.y = p.y;
-      SIM.getRel(s, p, q).op = -60; // hämnden: den arge tar den hen är arg på (utbMal)
-      for (const o of living(s)) if (o !== p && o !== q) { o.x = 1.5; o.y = 1.5; }
-      p.hunger = p.rest = p.torst = p.warm = 0.95; p.ubr = { k: 'sla', t: s.now };
-      return { s, h, p, q };
-    };
+    const by = () => argPaVag('sla');
     // när den arge kommer fram (raden i START): hur långt bort den andra stod, och om slaget redan landat eller landar nu
     const framme: { d: number; fore: boolean; efter: boolean }[] = [], start = VID_START.sla!;
     const slagen = (s: SIM.State, p: SIM.Person, q: SIM.Person, op0: number) => SIM.getRel(s, p, q).op <= op0 - SIM.UTBROTT.sla.vald.op / 2; // slaget sänker relationen med vald.op (relationerna glider lite under tiden)
@@ -5492,8 +5497,7 @@ SCENARIER.utbrottgang = {
     const b = by(), bop0 = SIM.getRel(b.s, b.p, b.q).op;
     SIM.chooseTask(b.s, b.p);
     const bvalt = b.p.task?.act === 'sla' && b.p.task.ref === b.q.id;
-    SIM.satt(b.s, b.q, b.h, 'Dömd i scenariot', b.s.now + 5 * SIM.DAY);
-    const fp = SIM.fangePlats(b.s, b.q)!; b.q.x = fp.x; b.q.y = fp.y;
+    b.sparra();
     let bSlagen = false;
     kor(b.s, 2, () => { if (slagen(b.s, b.p, b.q, bop0) || (b.q.skador?.length ?? 0) > 0) bSlagen = true; });
     return [
@@ -6949,6 +6953,221 @@ SCENARIER.larmatt = {
       [`att fylla på maten väger mindre i den mätta byn (${fMatt.toFixed(3)} mot ${fLagom.toFixed(3)})`, fMatt < 0.5 * fLagom],
       [`de ${vuxna(matt).length} vuxna går ändå ut och jagar, samlar eller fiskar för teknikens skull, minst en arbetssträcka var (${JSON.stringify(turer)})`, n >= vuxna(matt).length],
       [`och kommer närmare den (${fram0.toFixed(2)} → ${langst().toFixed(2)})`, langst() > fram0],
+    ];
+  },
+};
+
+SCENARIER.tomd = {
+  text: 'Steg 16.3.479: ett allvarligt utbrott tömmer ilskan. Lättnaden växer med graden: gråten lättar lite och kort, en misshandel mycket och i flera dygn, och medan den varar är risken för ett nytt utbrott lägre i samma mån. Den som mår som sämst och just misshandlat någon får inget nytt allvarligt utbrott samma dygn, men kan få det igen några dygn senare om hen fortfarande mår lika dåligt. Dråpet kräver mycket låg empati, mycket lågt humör, många utbrott och en ärkefiende nära, allt på en gång',
+  lang: true,
+  kor: () => {
+    const UTB = SIM.UTBROTT as Record<string, { grad: number }>, slag = Object.keys(UTB) as SIM.Utbrott[];
+    // den som mår som sämst, utan behov som går före
+    const usel = (s: SIM.State, p: SIM.Person) => { SIM.think(p, 'Mår uselt', -2, s.now, SIM.DAY); p.hunger = p.rest = p.torst = p.warm = 0.9; p.social = 0.5; p.toa = 1; };
+    const by = (seed: number, medFler = false) => {
+      const s = SIM.createState(seed, START); klockan(s, 10); setFood(s, 300); tandEld(s); SIM.setAmount(s, 'ved', 200);
+      const p = nyInvanare(s, 'm', 30), q = nyInvanare(s, 'm', 30); if (medFler) nyInvanare(s, 'k', 30);
+      p.pot.empati = 10; p.pot.aggression = 10; q.x = p.x + 1; q.y = p.y; SIM.getRel(s, p, q).op = -60;
+      return { s, p, q };
+    };
+    // har p slagit q? Den slagne har fått nya skador eller relationen har sjunkit av slaget, och ingen har kommit undan
+    const matSlag = (s: SIM.State, p: SIM.Person, q: SIM.Person, k: SIM.Utbrott) => {
+      const op0 = SIM.getRel(s, p, q).op, sar0 = q.skador?.length ?? 0, undan0 = s.stat?.utb_undan ?? 0, op = (SIM.UTBROTT[k] as { vald?: { op: number } }).vald?.op ?? 0;
+      return () => (s.stat?.utb_undan ?? 0) === undan0 && ((q.skador?.length ?? 0) > sar0 || SIM.getRel(s, p, q).op <= op0 - op / 2);
+    };
+    // utbrottet k i spelet: hen går fram och det landar. Kommer den andra undan, eller drar någon in den arge i en lek på vägen, försöker hen igen efteråt
+    const brister = (s: SIM.State, p: SIM.Person, k: SIM.Utbrott) => {
+      for (let i = 0; i < 4; i++) {
+        usel(s, p); p.ubr = { k, t: s.now }; p.task = undefined; SIM.chooseTask(s, p);
+        const tk = p.task as SIM.Task | undefined, q = tk?.tool === k ? s.people.find(x => x.id === tk.ref) : undefined;
+        const landat = q && matSlag(s, p, q, k); korTills(s, () => p.task !== tk, 2 * 3600); // en brottning hen dragits in i går färdigt först
+        if (landat?.()) return true;
+      }
+      return false;
+    };
+    // lättnaden per slag: humöret och risken direkt efter mot utan den, och hur länge den varar
+    const per = slag.map(k => {
+      const { s, p, q } = by(6); usel(s, p); SIM.think(p, 'Mår uselt', -0.5, s.now, SIM.DAY); // under gränsen, men inte på botten, så att lättnaden syns i humöret
+      SIM.utbrottBorjar(s, p, k, 'mal' in UTB[k] ? q : undefined); // det som går ut över någon lättar när det landar, det andra när det är över
+      SIM.utbrottKlar(s, p, { act: 'tjura', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, tool: k } as SIM.Task);
+      const l = SIM.lattnadNu(p, s.now), t = p.thoughts.find(x => x.k === 'fickUr'), m1 = SIM.moodOf(p, s.now), r1 = SIM.utbrottChans(s, p);
+      const med = p.thoughts; p.thoughts = med.filter(x => x !== t); // samma stund utan lättnaden
+      const m0 = SIM.moodOf(p, s.now), r0 = SIM.utbrottChans(s, p); p.thoughts = med;
+      return { k, grad: UTB[k].grad, l, dygn: t ? (t.until - s.now) / SIM.DAY : 0, m0, m1, r0, r1, man: SIM.utbrottChans(s, p, m0) / r0 };
+    });
+    const vaxer = per.every(a => per.every(b => a.grad >= b.grad || (a.l <= b.l && a.dygn < b.dygn)));
+    const grat = per.find(x => x.k === 'grata')!, miss = per.find(x => x.k === 'misshandel')!;
+    // en lindrigare lättnad tar inte bort en större
+    const m = by(6); usel(m.s, m.p); SIM.utbrottBorjar(m.s, m.p, 'misshandel', m.q); const fore = SIM.lattnadNu(m.p, m.s.now); SIM.utbrottBorjar(m.s, m.p, 'elak', m.q);
+    const kvar = SIM.lattnadNu(m.p, m.s.now);
+    // den andra kommer undan medan den arge är på väg (låst fängelse), mot samma by där slaget landar
+    const forsok = (undan: boolean) => {
+      const { s, p, q, sparra } = argPaVag('misshandel'); usel(s, p); SIM.chooseTask(s, p);
+      const tk = p.task, valt = tk?.tool === 'misshandel' && tk.ref === q.id && tk.phase === 'go', landat = matSlag(s, p, q, 'misshandel');
+      if (undan) sparra();
+      korTills(s, () => p.task !== tk, 2 * 3600);
+      const l = SIM.lattnadNu(p, s.now), risk = SIM.utbrottChans(s, p, 0);
+      p.thoughts = p.thoughts.filter(x => x.k !== 'fickUr');
+      return { valt, slut: p.task !== tk, landat: landat(), undan: s.stat?.utb_undan ?? 0, l, risk, utanL: SIM.utbrottChans(s, p, 0) };
+    };
+    const bort = forsok(true), traff = forsok(false);
+    // i spelet: tio byar, den som mår som sämst har just misshandlat någon. När får hen nästa allvarliga utbrott (grad 3 eller mer, eller lämnar byn)?
+    const nasta: number[] = []; let landade = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { s, p } = by(seed, true); usel(s, p);
+      if (brister(s, p, 'misshandel') && SIM.lattnadNu(p, s.now) > 0) landade++;
+      const t0 = s.now; let ny = Infinity;
+      for (let h = 0; h < 8 * 24 && ny === Infinity; h++) {
+        s.now += HOUR; usel(s, p); p.task = undefined;
+        SIM.utbrottRisk(s, p, SIM.isLight(s.now));
+        const k = p.ubr?.k; p.ubr = undefined;
+        if (!living(s).includes(p) || (k && UTB[k].grad >= 3)) ny = (s.now - t0) / SIM.DAY;
+        else if (k) SIM.utbrottKlar(s, p, { act: 'tjura', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, tool: k } as SIM.Task); // ett lindrigt utbrott på vägen
+      }
+      nasta.push(ny);
+    }
+    // hela spelet i fyra dygn, med samma dåliga humör: byn går som vanligt
+    const g = by(6, true); usel(g.s, g.p); const gOk = brister(g.s, g.p, 'misshandel'), g0 = g.s.now, allv: number[] = [];
+    let gTk: SIM.Task | undefined;
+    kor(g.s, 4 * 24, () => { usel(g.s, g.p); const t = g.p.task; if (t && t !== gTk && t.tool && UTB[t.tool]?.grad >= 3) allv.push((g.s.now - g0) / SIM.DAY); gTk = t; });
+    // dråpet: allt på en gång, annars misshandel
+    const drap = (fel?: 'empati' | 'humor' | 'utb' | 'arke') => {
+      const { s, p, q } = by(6); if (fel !== 'humor') usel(s, p); p.hunger = p.rest = p.torst = p.warm = 0.9;
+      p.pot.aggression = 20; p.pot.empati = fel === 'empati' ? 5 : 1; p.utb = fel === 'utb' ? 2 : 4; /* ganska låg empati och ett par utbrott räcker inte */ p.arke = fel === 'arke' ? undefined : q.id; p.ubr = { k: 'drap', t: s.now };
+      return SIM.utbrottNu(s, p)?.k;
+    };
+    const allt = drap(), utan = (['empati', 'humor', 'utb', 'arke'] as const).map(f => [f, drap(f)] as const);
+    const v = (n: number) => n === Infinity ? 'aldrig' : n.toFixed(1);
+    return [
+      [`lättnaden växer med graden: ${per.map(x => `${x.k} (${x.grad}) ${x.l.toFixed(2)} i ${x.dygn} dygn`).join(', ')}`, vaxer && per.every(x => x.l > 0)],
+      [`gråten lättar humöret ${(grat.m1 - grat.m0).toFixed(3)} i ${(grat.dygn * 24).toFixed(0)} timmar, misshandeln ${(miss.m1 - miss.m0).toFixed(3)} i ${miss.dygn} dygn`, grat.m1 > grat.m0 && miss.m1 - miss.m0 > 2 * (grat.m1 - grat.m0) && grat.dygn < 1 && miss.dygn >= 2],
+      ['medan lättnaden varar är risken för ett nytt utbrott lägre i samma mån, i varje slag', per.every(x => Math.abs(x.man - (1 - x.l)) < 1e-9 && x.r1 < x.r0)],
+      [`en lindrigare lättnad tar inte bort en större (${fore.toFixed(2)} → ${kvar.toFixed(2)})`, fore > 0 && kvar === fore],
+      [`den som kommer undan medan den arge är på väg tömmer ingen ilska (${bort.undan} gång undan, lättnad ${bort.l.toFixed(2)}, risken i timmen ${bort.risk.toFixed(2)} mot ${bort.utanL.toFixed(2)} utan lättnad); landar slaget är den tömd (lättnad ${traff.l.toFixed(2)}, risken ${traff.risk.toFixed(2)} mot ${traff.utanL.toFixed(2)})`,
+        bort.valt && bort.slut && !bort.landat && bort.undan === 1 && bort.l === 0 && bort.risk > 0 && bort.risk === bort.utanL && traff.valt && traff.landat && traff.l > 0 && traff.risk < traff.utanL],
+      [`misshandeln landade och lättade i ${landade} av 10 byar, och nästa allvarliga utbrott kom efter ${nasta.map(v).join(', ')} dygn: ingen samma dygn`, landade === 10 && nasta.every(n => n > 1)],
+      [`de flesta får det igen inom åtta dygn (${nasta.filter(n => n < Infinity).length} av 10)`, nasta.filter(n => n < Infinity).length >= 8],
+      [`i hela spelet kommer inget allvarligt utbrott det första dygnet (de kom efter ${allv.map(v).join(', ') || 'inga'} dygn av fyra)`, gOk && allv.every(n => n > 1)],
+      [`dråp när allt finns på en gång (${allt}), annars misshandel (utan ${utan.map(([f, k]) => `${f}: ${k}`).join(', ')})`, allt === 'drap' && utan.every(([, k]) => k === 'misshandel')],
+    ] as Koll[];
+  },
+};
+
+SCENARIER.nattved = {
+  text: 'Steg 16.3.489: den som fryser och går efter ved får lägga den på elden. Alla sover en natt, elden glöder utan ved och veden finns; den sparade önskan på elden är noll. En vaknar och fryser, väljer att lägga på ved, tar den vid första försöket, och elden brinner upp igen. Vill ingen ha elden tas ingen ved. Det gäller också en eld som inte är hens egen och som ligger längre från veden än den som sitter vid den: den som går efter ved till en eld är på väg dit. Valet att tända och kolet ur en utbrunnen eld frågar samma önskan (onskanPa i eld.ts)',
+  kor: () => {
+    const prov = (warm: number, glod: boolean) => {
+      const s = SIM.createState(3, START); klockan(s, 1);
+      for (let i = 0; i < 24 * 30 && (SIM.isLight(s.now) || SIM.coldOf(SIM.temperature(s)) > 0); i++) s.now += HOUR; // en natt utan kyla: bara den egna kölden räknas
+      SIM.setAmount(s, 'ved', 40); setItems(s, { torrgras: 20, grenar: 20, flinta: 2, ved: 40 }); setMat(s, { torkat: 60, bar: 40 }); // (veden ligger längre från elden än den som sitter vid den, ELD.vidR)
+      Object.assign(s.fire, { lit: false, fuel: 0, ring: true, lightings: 1, emberUntil: glod ? s.now + SIM.ELD.glodTim * HOUR : undefined });
+      for (const q of living(s)) Object.assign(q, { warm: 1, task: { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 6 * HOUR, carry: 0, why: 'prov', dark: true } });
+      // önskan räknas av spelets eget steg medan alla sover, och hen vaknar just efter: nästa gång den räknas är hen redan vid veden
+      s.fire.want = 99; for (let i = 0; i < 20 && s.fire.want === 99; i++) SIM.step(s, SIM.nastaSteg(s)); const sparad = s.fire.want ?? 0;
+      const p = vuxna(s)[0]!; vidStack(s, p, 'ved'); // hen vaknar intill veden, innan önskan på elden räknats om
+      Object.assign(p, { warm, task: undefined, food: 1, energy: 1 });
+      return { s, p, sparad };
+    };
+    const { s, p, sparad } = prov(0.3, true), ved0 = SIM.fuelStock(s);
+    // det spelet självt väljer, och det som händer med valet: varje gång hen väljer elda räknas (valVakt), och veden som läggs på
+    const lyss = valVakt.lyss, t0 = s.now, fyll = () => s.fire.log.filter(r => r.k === 'fyll' && r.t >= t0 && r.id === p.id);
+    let val = 0, valde: SIM.Act | undefined;
+    valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); if (b === s && q === p && !s.fire.lit) { valde ??= q.task?.act; if (q.task?.act === 'elda') val++; } };
+    try { SIM.chooseTask(s, p); while (s.now < t0 + HOUR && !s.fire.lit) SIM.step(s, SIM.nastaSteg(s)); } finally { valVakt.lyss = lyss; }
+    const bar = fyll()[0]?.n ?? 0;
+    const brinner = s.fire.lit, tid = (s.now - t0) / SIM.MIN, fuel = s.fire.fuel;
+    // en annan lägereld än hens egen: den första är död, och den andra glöder längre från närmaste ved än den som sitter vid den
+    const a = prov(0.3, false), at = { x: Math.floor(SIM.eldXY(a.s, a.s.fire).x + 14), y: Math.floor(SIM.eldXY(a.s, a.s.fire).y) };
+    const andra = Object.assign(SIM.newFire(), { id: 901, at, ring: true, lightings: 1, folk: [], emberUntil: a.s.now + SIM.ELD.glodTim * HOUR }) as SIM.Fire;
+    a.s.eldar = [andra]; Object.assign(a.p, { x: at.x + 1.5, y: at.y + 1.5 }); SIM.touch(a.s);
+    const bort = Math.hypot(SIM.fetchSpot(a.s, 'ved', a.p).x - at.x - 0.5, SIM.fetchSpot(a.s, 'ved', a.p).y - at.y - 0.5), hemma = SIM.hemEld(a.s, a.p) === andra, a0 = a.s.now;
+    SIM.chooseTask(a.s, a.p); const aVal = a.p.task?.act, aRef = a.p.task?.ref; let aTog = 0, aByte = false, raknas = false;
+    while (a.s.now < a0 + HOUR && !andra.lit) {
+      SIM.step(a.s, SIM.nastaSteg(a.s)); const t = a.p.task;
+      if (t?.act === 'elda' && t.phase === 'go' && Math.hypot(a.p.x - at.x - 0.5, a.p.y - at.y - 0.5) > SIM.ELD.vidR && andra.wantBy === a.p.id) raknas = true; // stepFire räknar hen medan hen går efter veden
+      if (t?.act === 'elda') aTog = Math.max(aTog, t.carry); else if (!andra.lit) aByte = true;
+    }
+    const aTid = (a.s.now - a0) / SIM.MIN;
+    // ingen vill ha elden: den som ändå står vid veden för elden tar ingen
+    const n = prov(1, true), nu0 = SIM.fuelStock(n.s);
+    n.p.task = { act: 'elda', phase: 'go', tx: n.p.x, ty: n.p.y, until: n.s.now + HOUR, carry: 0, why: 'prov', dark: true };
+    const vill = SIM.onskanPa(n.s, n.p, n.s.fire).v, valjer = !!SIM.eldaVal(n.s, n.p);
+    let tog = 0; for (let i = 0; i < 60; i++) { SIM.step(n.s, 1); if (n.p.task?.act === 'elda') tog = Math.max(tog, n.p.task.carry); }
+    // elden är helt slocknad: den som vaknar och fryser väljer att tända den genast, och den som är varm gör det inte
+    const k = prov(0.3, false), tander = !!SIM.tandaVal(k.s, k.p), v = prov(1, false), varm = !!SIM.tandaVal(v.s, v.p);
+    // kolet i den utbrunna elden: den som är varm får ta det, den som fryser och vill ha elden igen låter det ligga
+    const kol = (o: { s: SIM.State; p: SIM.Person }) => { o.s.fire.ash = 3; o.s.fire.ashUntil = o.s.now + SIM.DAY; return SIM.ARBETEN.find(r => r.id === 'kol')!.poang!({ s: o.s, p: o.p, a: SIM.ageOf(o.p, o.s.now) } as never) as number; };
+    const branning = SIM.kolKrok.branning; SIM.kolKrok.branning = () => 5; // byn behöver kol
+    let kolKall = 0, kolVarm = 0; try { kolKall = kol(k); kolVarm = kol(v); } finally { SIM.kolKrok.branning = branning; }
+    return [
+      [`alla sover: den sparade önskan på elden är ${sparad}`, sparad === 0 && k.sparad === 0],
+      [`den som vaknar och fryser väljer att lägga ved på elden (${valde})`, valde === 'elda'],
+      [`hen tar ved vid första försöket (valde elda ${val} gång, ${bar} ved)`, bar >= 1 && val === 1],
+      [`veden hamnar på elden, som brinner upp igen (efter ${tid.toFixed(1)} min, ${fuel.toFixed(1)} ved på elden, ${(ved0 - SIM.fuelStock(s)).toFixed(1)} ur förrådet)`, brinner && fuel >= 1 && ved0 - SIM.fuelStock(s) >= 1 - 1e-9],
+      [`den som fryser vid en eld som inte är hens egen, ${bort.toFixed(1)} rutor från veden, väljer att lägga ved på den (${aVal})`, !hemma && bort > SIM.ELD.vidR && a.sparad === 0 && aVal === 'elda' && aRef === andra.id],
+      ['och räknas som på väg till den medan hen går efter veden, så att elden har en önskan', raknas],
+      [`hen tar ved vid första försöket (${aTog}) och elden brinner (efter ${aTid.toFixed(1)} min)`, aTog >= 1 && !aByte && andra.lit && andra.fuel >= 1],
+      [`vill ingen ha elden (${vill.toFixed(2)}) väljer ingen det och ingen ved tas (${tog})`, vill === 0 && !valjer && tog === 0 && Math.abs(SIM.fuelStock(n.s) - nu0) < 1e-6],
+      ['är elden slocknad väljer den som vaknar och fryser att tända den, och den som är varm gör det inte', tander && !varm],
+      [`kolet i den utbrunna elden tas av den som är varm (${kolVarm.toFixed(2)}), inte av den som fryser och vill ha elden (${kolKall.toFixed(2)})`, kolVarm > 0 && kolKall === 0],
+    ];
+  },
+};
+
+SCENARIER.krukastar = {
+  lang: true,
+  text: 'Steg 16.3.294: krukan som bränns vid elden bärs inte in i förrådet förrän den är klar (branns i kruka.ts, haulJob i lager.ts). Elden brinner och byn lever som vanligt: krukan står kvar på sin ruta tills den är bränd, och sedan bärs den in',
+  kor: () => {
+    const ut: { flyttad: number; brand: boolean; job: boolean; efter: boolean }[] = [];
+    for (let i = 1; i <= 4; i++) {
+      const s = SIM.createState(i, START); klockan(s, 9); setFood(s, 300); tandEld(s); s.fire.fuel = 1000;
+      const p = vuxna(s)[0]!, e = SIM.eldXY(s, s.fire), k = SIM.addTool(s, 'lerkruka_mellan', p);
+      const at = SIM.GRANNAR4.map(([dx, dy]) => ({ x: e.x + dx, y: e.y + dy })).find(a => !SIM.blocked(s, a.x + 0.5, a.y + 0.5) && !SIM.stacksOf(s).some(q => q.x === a.x && q.y === a.y))!;
+      Object.assign(k, { ler: 1, q: 5, hos: undefined, vid: undefined, x: at.x, y: at.y }); SIM.touch(s); // kvalitet 5 spricker aldrig
+      const har = () => { const j = SIM.haulJob(s); return !!j && Math.floor(j.x) === at.x && Math.floor(j.y) === at.y && j.k === k.k; };
+      const job = har(); let flyttad = 0;
+      kor(s, SIM.KRUKA.brannTim + 2, b => { b.fire.lit = true; b.fire.fuel = Math.max(b.fire.fuel, 50); if (k.ler !== undefined && (k.x !== at.x || k.y !== at.y)) flyttad++; });
+      const brand = k.ler === undefined;
+      const borta = () => k.x !== at.x || k.y !== at.y; korTills(s, borta, 24 * 3600);
+      ut.push({ flyttad, brand, job, efter: brand && borta() });
+    }
+    return [
+      [`krukan som bränns är inget att bära in (${ut.filter(u => u.job).length} av ${ut.length} byar vill bära den)`, ut.every(u => !u.job)],
+      [`den står kvar vid elden tills den är klar (flyttad i ${ut.filter(u => u.flyttad).length} av ${ut.length} byar)`, ut.every(u => !u.flyttad)],
+      [`och är bränd efter ${SIM.KRUKA.brannTim} timmar (${ut.filter(u => u.brand).length} av ${ut.length})`, ut.every(u => u.brand)],
+      [`den färdiga krukan bärs sedan bort från elden inom ett dygn (${ut.filter(u => u.efter).length} av ${ut.length})`, ut.every(u => u.efter)],
+    ];
+  },
+};
+
+SCENARIER.fulltlager = {
+  text: 'Steg 6.2.21 och 12.1.190: ingen bär samma sak fram och tillbaka när lagret fyllts. Redskap ligger utspridda strax utanför byn, bärlistan räknas medan förrådet har plats, och sedan fylls varje ledig ruta i lagret och ringen runt det. Resten av timmen tar ingen upp redskapen, för de får ingen bättre plats: den som ska bära frågar igen om det lönar sig (lonarIn i lager.ts). Med plats i förrådet bärs de in',
+  kor: () => {
+    const prov = (fullt: boolean, seed = 6) => {
+      const s = SIM.createState(seed, START); klockan(s, 10); setMat(s, { torkat: 60, bar: 40 }); tandEld(s);
+      s.now = Math.ceil(s.now / HOUR) * HOUR; // bärlistan gäller i en timme
+      const z = SIM.zonesOf(s)[0]!, ute: SIM.Ting[] = [];
+      // redskapen: på lediga rutor strax utanför ringen, där de inte räknas till förrådet
+      for (let r = SIM.LAGER.bredvid + 1; ute.length < 12 && r < 12; r++) for (let y = z.y - r; y < z.y + z.h + r && ute.length < 12; y++) for (let x = z.x - r; x < z.x + z.w + r && ute.length < 12; x++) {
+        if (!SIM.ledig(s, x, y) || SIM.isStored(s, x, y) || SIM.nagotPa(s, x, y) || (x + y) % 2) continue;
+        SIM.newTing(s, 'skara', 1, SIM.BYN); const t = SIM.tingOf(s).at(-1)!; t.x = x; t.y = y; ute.push(t);
+      }
+      SIM.changed(s);
+      const forst = SIM.haulJob(s); // listan räknas medan det finns plats
+      let fyllda = 0;
+      if (fullt) for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) if (SIM.isStored(s, x, y) && SIM.ledig(s, x, y) && !SIM.nagotPa(s, x, y)) { SIM.newTing(s, 'kniv', 1, SIM.BYN); const t = SIM.tingOf(s).at(-1)!; t.x = x; t.y = y; fyllda++; }
+      SIM.changed(s);
+      const plats = () => ute.map(t => t.lass !== undefined ? 'bärs' : `${t.x},${t.y}`), flytt = ute.map(() => 0); let forra = plats();
+      const t0 = s.now;
+      while (s.now < t0 + HOUR - 1000) { for (const q of living(s)) if (!q.task && q.id === vuxna(s)[0]!.id) { const j = SIM.haulJob(s); if (j) q.task = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now, carry: 0, why: j.why } as SIM.Task; } SIM.step(s, Math.min(SIM.nastaSteg(s), (t0 + HOUR - s.now) / 1000)); const nu = plats(); nu.forEach((p, i) => { if (p !== forra[i] && p === 'bärs') flytt[i]!++; }); forra = nu; }
+      return { forst, fyllda, antal: ute.length, mest: Math.max(...flytt), summa: flytt.reduce((a, b) => a + b, 0), inne: ute.filter(t => t.x === undefined || SIM.isStored(s, t.x, t.y!)).length };
+    };
+    const full = prov(true), rum = prov(false), full2 = prov(true, 2); // i by 2 räknades sakens egen ruta som ledig plats
+    return [
+      [`redskapen ligger ute och listan vill bära in dem (${full.antal} redskap, ${full.forst?.why ?? 'inget'})`, full.antal === 12 && !!full.forst],
+      [`lagret är fullt (${full.fyllda} rutor fylldes): redskapen tas upp ${full.summa} gånger på en timme, samma redskap högst ${full.mest}`, full.fyllda > 0 && full.mest <= 1],
+      [`också i by 2 (${full2.summa} gånger, samma redskap högst ${full2.mest})`, full2.fyllda > 0 && full2.mest <= 1],
+      [`med plats bärs de in (${rum.inne} av ${rum.antal})`, rum.inne > 0 && rum.mest <= 1],
     ];
   },
 };
