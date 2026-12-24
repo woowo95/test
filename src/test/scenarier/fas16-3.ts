@@ -15975,12 +15975,13 @@ SCENARIER.andrasfisk = {
     // stackarna av k är dåliga om tim timmar
     const rutt = (s: SIM.State, k: string, tim: number) => { const t = SIM.timKvar(s, a => a.k === k); for (const a of s.stackar ?? []) if (a.k === k) a.c *= tim / t; };
     // hen gör sitt pass (bara hen väljer: de andra sitter still), och hur många gånger hen väljer det på vägen
-    const pass = (s: SIM.State, p: SIM.Person, act: SIM.Act) => {
+    const pass = (s: SIM.State, p: SIM.Person, act: SIM.Act, varje?: () => void) => {
       let n = 0, fore: SIM.Task | undefined; const slut = s.now + 1.5 * HOUR;
       p.task = undefined; fyll(p);
       while (s.now < slut) {
         for (const q of living(s)) if (q !== p) { fyll(q); q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0, why: '', dark: false } as SIM.Task; }
         fyll(p); SIM.step(s, 60);
+        varje?.();
         const t = p.task as SIM.Task | undefined;
         if (t !== fore && t?.act === act) n++;
         fore = t;
@@ -15999,8 +16000,11 @@ SCENARIER.andrasfisk = {
       { // också byns, och den andras ruttnar först
         const { s, p, agare } = grund(); SIM.put(s, andras, 6, { [agare.id]: 6 }); SIM.put(s, byns, 6); rutt(s, andras, 3); rutt(s, byns, 8);
         p.pot.empati = 20;
-        const v = valj(s, p), n = pass(s, p, act);
-        ut.push([`också byns: hen gör den, fast den andras ruttnar först (${JSON.stringify(v)}; ${SIM.amountOf(s, byns)} av byns 6 kvar, ${SIM.amountOf(s, ger)} ${ger}, valt ${n} gånger)`, (v[act] ?? 0) === 40 && SIM.amountOf(s, byns) < 1 && SIM.amountOf(s, ger) > 0 && n >= 1 && n <= 5]);
+        // byns sex räknas var de än ligger (i förrådet, vid arbetet eller i händerna), när de är som minst: efter arbetet kan hen jaga och bära hem nya
+        const kvar = () => s.stackar!.reduce((m, a) => m + (a.k === byns ? a.n : 0), 0) + living(s).reduce((m, q) => m + ((q.task as SIM.Task | undefined)?.items?.[byns] ?? 0), 0);
+        let minst = kvar();
+        const v = valj(s, p), n = pass(s, p, act, () => { minst = Math.min(minst, kvar()); });
+        ut.push([`också byns: hen gör den, fast den andras ruttnar först (${JSON.stringify(v)}; som minst ${minst} av byns 6 kvar, ${SIM.amountOf(s, ger)} ${ger}, valt ${n} gånger)`, (v[act] ?? 0) === 40 && minst < 1 && SIM.amountOf(s, ger) > 0 && n >= 1 && n <= 5]);
         ut.push([`den andras ligger kvar, och ingen har stulit (${av(s, agare, andras)} av 6)`, av(s, agare, andras) === 6 && !agare.stulet?.length]);
       }
       { // samma slag i samma hög: passet tar bara så mycket som är byns
