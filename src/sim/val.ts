@@ -1708,8 +1708,9 @@ export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.
 export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number, extraFam = 0) {
   const R: Forradsmal = FORRADSMAL[k], delas = s.delning?.andel ?? 1, b = buffert(s, k, mer);
   const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;
-  // byns del av det de andra har på väg in räknas med, så att två inte går efter samma brist (steg 16.3.480)
-  const harBy = by + pavagDygn(s, p, k) * delas;
+  // över bufferten räknas byns del av det de andra har på väg in med, så att två inte fyller samma plats (steg 16.3.480). Under den är det
+  // arbetarna som räknas (arbetsTimme, steg 6.1.13: så många som behövs för det som fattas): det som är på väg mättar och värmer ingen än
+  const harBy = by < malBy ? by : by + pavagDygn(s, p, k) * delas;
   const under = (x: number, mal: number) => clamp(FORRAD.behovTomt - x / mal * (FORRAD.behovTomt - R.min), R.min, FORRAD.behovMax);
   const wBy = (malBy > 0 && harBy < malBy ? under(harBy, malBy) : R.min * resursKvar(k, harBy, malBy, takBy)) * omtanke(s, p);
   // gränsen i hela saker (steg 16.3.408): per är familjens del av det byn gör av med på ett dygn. Delar byn nästan allt är gränsen
