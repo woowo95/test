@@ -827,7 +827,7 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
   const { x, y, k } = a;
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
-    if (ute && overTaket(s, k)) return undefined;
+    if (ute && !villHaIn(s, k)) return undefined;
     const hem = a.ag && hemSpot(s, k, a.ag, a.n, occ);
     if (hem) return hem;
     const z = zonesOf(s)[zoneAt(s, x, y)];
