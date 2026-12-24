@@ -1164,6 +1164,36 @@ SCENARIER.oversvamning = {
   },
 };
 
+// träden, buskarna och stubbarna under en översvämning (steg 3.8.3): den som gick till ett träd under vattnet kunde inte stå där och
+// fällde i stället luft på närmaste torra ruta, om och om igen så länge vattnet stod kvar
+SCENARIER.tradvatten = {
+  text: 'Steg 3.8.3: där vattnet står i en översvämning går inget att fälla, röja eller gräva. Ett träd, en buske och en stubbe på en landruta under vattnet väljs inte, och när vattnet sjunkit undan väljs de igen',
+  kor: () => {
+    const ut: [string, boolean][] = [], NAMN = ['trädet som fälls', 'trädet som röjs', 'busken som röjs', 'stubben som grävs'];
+    for (const seed of [4, 5]) {
+      const s = createState(seed, START); klockan(s); tandEld(s); medHus(s);
+      s.flod = { niva: 3, hogst: 3 }; SIM.nyttVatten(s); SIM.touch(s);
+      // landrutan under vattnet närmast byn
+      const m = SIM.bynsMitt(s), land = SIM.djupOf(s.seed).land, i = [...Array(W * SIM.H).keys()].filter(j => land[j] && SIM.iVattnetNu(s, j)).sort((a, b) => Math.hypot(a % W - m.x, Math.floor(a / W) - m.y) - Math.hypot(b % W - m.x, Math.floor(b / W) - m.y))[0]!;
+      const x = i % W, y = Math.floor(i / W), vuxen = living(s).find(p => SIM.ageOf(p, s.now) >= 18)!, pa = (o?: { x: number; y: number }) => !!o && Math.floor(o.y) * W + Math.floor(o.x) === i;
+      // byn har bara det som prövas att välja på: rutan är en lagerplats som ska röjas, och för stubben en golvruta som ska byggas
+      const val = (vad: 'trad' | 'buske' | 'stubbe') => {
+        const c = cloneState(s), g = groundOf(c);
+        for (let j = 0; j < W * SIM.H; j++) { if (g.built?.[j]) g.trees[j] = 0; if (g.buske) g.buske[j] = 0; }
+        g.trees[i] = vad === 'trad' ? 1 : 0; if (vad === 'buske') g.buske![i] = SIM.BUSKE + 0.1;
+        c.halvfallt = vad === 'trad' ? { [i]: 1 } : {}; c.lagren = [{ x, y, w: 1, h: 1, rojs: 1 } as never]; c.stubbar = [];
+        if (vad === 'stubbe') { c.stubbar.push({ x, y, t: c.now, v: 1 }); SIM.bitsOf(c).push({ id: c.nextBit = (c.nextBit ?? 0) + 1, x, y, k: 'golv', m: 'jord', b: 0, mat: 0, c: 1 } as SIM.Bit); }
+        SIM.touch(c);
+        const nu = () => vad === 'trad' ? [pa(SIM.treeSpot(c, new Set(), vuxen)), pa(SIM.rojSpot(c, vuxen))] : [pa(vad === 'buske' ? SIM.slySpot(c, vuxen) : SIM.stubbeSpot(c, vuxen))];
+        const vatt = nu(); delete c.flod; SIM.nyttVatten(c); SIM.touch(c);
+        return { vatt, torrt: nu() };
+      }, fall = [val('trad'), val('buske'), val('stubbe')], vatt = fall.flatMap(f => f.vatt), torrt = fall.flatMap(f => f.torrt), lista = (v: boolean[]) => NAMN.filter((_, n) => v[n]).join(', ') || 'inget';
+      ut.push([`by ${seed}: under vattnet väljs inget (${lista(vatt)})`, !vatt.some(Boolean)], [`by ${seed}: när vattnet är borta väljs alla fyra (${lista(torrt)})`, torrt.length === 4 && torrt.every(Boolean)]);
+    }
+    return ut;
+  },
+};
+
 SCENARIER.flodrest = {
   lang: true,
   env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 6 dödar den annars de flesta vuxna första dygnet, och här prövas vad de gör när vattnet stiger

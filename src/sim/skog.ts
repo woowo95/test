@@ -1,3 +1,4 @@
+import { iVattnetNu } from './sjo';
 import { NARA } from './nara';
 import { tingOf } from './agande';
 import { straken } from './strak';
@@ -71,6 +72,8 @@ export function kronaOver(s: State, h: { x: number; y: number; w: number; h: num
   }
   return ut;
 }
+// där vattnet står i en översvämning går inget att fälla, röja eller gräva förrän det sjunkit undan, som bygget (buildJob i bygg.ts)
+const underVatten = (s: State, i: number) => !!s.flod && iVattnetNu(s, i);
 // där träd ska fällas: lagerplatser och fält som röjs, stationer ute, runt husen och gångstråken. Platserna (en lista med rutor
 // per lagerplats, fält, station, hus och stråk) är alla rutor som ska vara fria från träd, med eller utan träd
 function rojPlatser(s: State) {
@@ -97,7 +100,7 @@ export const rojBrist = (s: State) => { const g = groundOf(s); let b = 0; for (c
 // Träden i gångstråken fälls först (steg 9.2.35): de står där folk går varje dag
 export function rojSpot(s: State, p: Person) {
   const taken = fellingTiles(s, p), strak = straken(s).ruta; let best = -1, bd = Infinity;
-  for (const i of skaRojas(s)) { const d = utanforByn(s, i % W, Math.floor(i / W)) - (strak[i] ? 1000 : 0); if (!taken.has(i) && d < bd) { bd = d; best = i; } }
+  for (const i of skaRojas(s)) { const d = utanforByn(s, i % W, Math.floor(i / W)) - (strak[i] ? 1000 : 0); if (!taken.has(i) && d < bd && !underVatten(s, i)) { bd = d; best = i; } }
   return best < 0 ? undefined : { x: (best % W) + 0.5, y: Math.floor(best / W) + 0.5, i: best };
 }
 // slyet i gångstråken (steg 13.8.16): en buske, en planta eller ett ungträd som står i ett stråk röjs av projektet Röjning som träden
@@ -107,7 +110,7 @@ export function slySpot(s: State, p: Person) {
   const g = groundOf(s), st = straken(s), taken = new Set(living(s).filter(q => q !== p && q.task?.act === 'rojaSly').map(q => tileOf(q.task!.tx, q.task!.ty)));
   let best = -1, bd = Infinity;
   for (const v of st.vagar) for (const i of v.rutor) {
-    if (!arSly(g, i) || taken.has(i)) continue;
+    if (!arSly(g, i) || taken.has(i) || underVatten(s, i)) continue;
     const d = utanforByn(s, i % W, Math.floor(i / W)) - (st.ruta[i] === 2 ? 1000 : 0);
     if (d < bd) { bd = d; best = i; }
   }
@@ -135,19 +138,19 @@ export function treeSpot(s: State, taken: Set<number>, p: Person): { x: number; 
   // först träden där ett hus ska stå: de måste bort ändå, och stockarna blir husets väggar. Sedan träden på en lagerplats
   // och ett fält som röjs (steg 3.6.9): där fälls de först, och de blir trä
   let site = -1, sd = Infinity;
-  const prova = (i: number) => { if (g.trees[i] >= FOREST && !taken.has(i)) { const d = utanforByn(s, i % W, Math.floor(i / W)); if (d < sd) { sd = d; site = i; } } };
+  const prova = (i: number) => { if (g.trees[i] >= FOREST && !taken.has(i) && !underVatten(s, i)) { const d = utanforByn(s, i % W, Math.floor(i / W)); if (d < sd) { sd = d; site = i; } } };
   if (g.built) for (let i = 0; i < W * H; i++) if (g.built[i]) prova(i);
   if (site < 0) for (const i of skaRojas(s)) prova(i);
   if (site >= 0) return { x: (site % W) + 0.5, y: Math.floor(site / W) + 0.5 };
   // sedan ett träd som någon har börjat fälla (paborjat.ts): det närmaste
   let half = -1, hd = Infinity;
-  for (const k in s.halvfallt ?? {}) { const i = +k, d = utanforByn(s, i % W, Math.floor(i / W)); if (isForest(s, i) && !taken.has(i) && d < hd) { hd = d; half = i; } }
+  for (const k in s.halvfallt ?? {}) { const i = +k, d = utanforByn(s, i % W, Math.floor(i / W)); if (isForest(s, i) && !taken.has(i) && d < hd && !underVatten(s, i)) { hd = d; half = i; } }
   if (half >= 0) return { x: (half % W) + 0.5, y: Math.floor(half / W) + 0.5 };
   const c: { i: number; d: number }[] = [], skogsfred = lagGaller(s, 'skogsfred'), lund = !!s.heliga?.length && budTillfalle(s, 'falla', p);
   for (let y = Math.max(0, f.y - SKOG.sokR); y < Math.min(H, f.y + SKOG.sokR + 1); y++) for (let x = Math.max(0, f.x - SKOG.sokR); x < Math.min(W, f.x + SKOG.sokR + 1); x++) {
     if (!iFallRadien(f, x, y)) continue;
     const i = y * W + x;
-    if (g.trees[i] < SKOG.tradMin || taken.has(i) || s.hamlade?.some(h => h.i === i)) continue; // det hamlade trädet fälls inte (steg 9.8.16)
+    if (g.trees[i] < SKOG.tradMin || taken.has(i) || underVatten(s, i) || s.hamlade?.some(h => h.i === i)) continue; // det hamlade trädet fälls inte (steg 9.8.16)
     if (skogsfred && utanforByn(s, x, y) <= LAG_SKOG) continue; // lagen om skogen (steg 8.4.1)
     if (s.heliga?.length && (heligRuta(s, x, y) || lund && s.heliga.some(h => h.tro === p.tro && !h.skandad && Math.hypot(h.x - x, h.y - y) <= LUND_R))) continue; // den heliga platsen fälls inte (steg 8.5.5), och inte lunden runt den om budet säger så (steg 8.6.6)
     c.push({ i, d: utanforByn(s, x, y) });
@@ -304,7 +307,7 @@ export function stubbBrist(s: State) {
 export function stubbeSpot(s: State, p: Person) {
   const tagen = new Set(living(s).filter(q => q !== p && q.task?.act === 'stubbe').map(q => q.task!.ref));
   let best: { x: number; y: number } | undefined, bd = Infinity;
-  for (const { k, b } of stubbHinder(s)) { const i = k.y * W + k.x; if (b <= 0 || tagen.has(i)) continue; const d = utanforByn(s, k.x, k.y) / b; if (d < bd) { bd = d; best = k; } }
+  for (const { k, b } of stubbHinder(s)) { const i = k.y * W + k.x; if (b <= 0 || tagen.has(i) || underVatten(s, i)) continue; const d = utanforByn(s, k.x, k.y) / b; if (d < bd) { bd = d; best = k; } }
   return best;
 }
 // uppgiften: gräva bort stubben, fortare med benspaden
