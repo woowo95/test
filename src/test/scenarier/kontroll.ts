@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // Scenarier. Kontroller av hela spelet: gränssnittet läser utan att ändra, ikoner, vakter och det som aldrig händer.
-import { Person, createState, roomAt, step, living, serializeParts, serialize, isLight, ageOf, TEKNIK, FYND, FYND_IDS, GRUPPER, DJUR, tingOf, SEC, MATERIAL, ACTS, SAKER, slagIkon } from '../../sim';
+import { Person, createState, roomAt, step, living, serializeParts, serialize, isLight, ageOf, TEKNIK, FYND, FYND_IDS, GRUPPER, DJUR, tingOf, SEC, HOUR, MATERIAL, ACTS, SAKER, slagIkon } from '../../sim';
 import * as SIM from '../../sim';
 import { hasIcon, PAL } from '../../ikoner';
 import { FARGER, MORKARE, PALETT, iPaletten, kornPa, rasterSteg } from '../../palett';
@@ -298,6 +298,26 @@ SCENARIER.fraganlaser = {
       [`ingen fråga ändrade sparfilen (${andrat} av ${n})`, andrat === 0],
       [sa === sb ? `byarna är lika tecken för tecken efter ${DYGN} dygn (${DYGN} år i spelet)` : `byarna skiljer sig${olikEfter > 0 ? ` efter ${olikEfter} timmar` : ''}: …${sa.slice(Math.max(0, d - 60), d + 40)}… mot …${sb.slice(Math.max(0, d - 60), d + 40)}…`, sa === sb],
     );
+    // en vuxen flyttar in mitt i timmen i två likadana byar. Klockan har inte räknat vad hen saknar än: den som frågar får det för läget nu,
+    // inget sparas, och klockan sparar det när nästa timme börjar
+    {
+      const x = SIM.cloneState(testBy(1)), tim = () => Math.floor(x.now / HOUR), t0 = tim();
+      while (tim() === t0 || x.now % HOUR < HOUR / 2) step(x, SLAG);
+      const y = SIM.cloneState(x), [nx, ny] = [x, y].map(s => SIM.simulera(() => SIM.immigrate(s, true))!);
+      step(x, SLAG); step(y, SLAG);
+      const lika0 = serialize(x) === serialize(y), fore = serialize(x), sum = SIM.saknarNu(x, nx).length; SIM.handelslust(x); fragaByn(x);
+      const efter = serialize(x); serialize(y);
+      const nasta = tim() + 1, sparad = !!nx.bruk;
+      while (x.now + SLAG * SEC < nasta * HOUR) { step(x, SLAG); step(y, SLAG); }
+      const lika1 = serialize(x) === serialize(y);
+      while (tim() < nasta || x.now % HOUR < 60 * SEC) { step(x, SLAG); step(y, SLAG); }
+      rader.push(
+        [`en vuxen (${nx.name}) flyttade in mitt i timmen i två likadana byar, och klockan har inte räknat vad hen saknar`, lika0 && !ny.bruk && living(x).includes(nx)],
+        [`den som frågar vad hen saknar (${sum} saker) och vad en marknad vore värd ändrar inte sparfilen`, efter === fore && !sparad],
+        ['byarna är lika tecken för tecken i slutet av timmen', lika1],
+        ['klockan räknar vad hen saknar när nästa timme börjar, och byarna är lika', nx.bruk?.t === nasta && serialize(x) === serialize(y)],
+      );
+    }
     // en station byn saknar står färdig mitt i timmen. Den som frågar ser det genast, inget sparas, och klockan sparar det i nästa slag
     const s = SIM.cloneState(testBy(1)); step(s, 60);
     const saknas = Object.keys(SIM.STATIONER).filter(k => SIM.PROJEKT[k] && SIM.bristNu(s, k) > 0), prov = saknas.flatMap(k => {
