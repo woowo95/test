@@ -117,7 +117,10 @@ SCENARIER.agande = {
     kor(v, 3 * 24, q => { if (living(q).some(p => heldBy(q, p) && !usesTool(p.task))) ihand++; });
     const ts = v.ting ?? [], egna = ts.filter(t => t.agare !== BYN).length;
     const summa = (v.ting ?? []).every(t => [t.hos, t.lass, t.x].filter(q => q !== undefined).length <= 1) && !(v.stackar ?? []).some(a => isTool(a.k));
-    const stackar = pilesOf(v).filter(p => isTool(p.k) && p.stored).length, iforradet = ts.filter(t => t.hos === undefined && t.lass === undefined && (t.x === undefined || isStored(v, t.x, t.y!))).length;
+    // i förrådet ligger det som ingen har i handen, i bältet, på sig eller i en börda och som inte hör till en station. Rutorna räknas
+    // en gång var; bara i ett ställ står flera redskap på samma ruta
+    const stackar = new Set(pilesOf(v).filter(p => isTool(p.k) && p.stored).map(p => SIM.forvarAt(v, p.x, p.y)?.redskap ? `ting ${p.id}` : `${p.x},${p.y}`)).size;
+    const iforradet = ts.filter(t => [t.hos, t.krok, t.bar, t.lass, t.vid].every(q => q === undefined) && (t.x === undefined || isStored(v, t.x, t.y!))).length;
     return [
       ['yxan som fanns före ägandet är byns', yxaByns],
       ['den som gör spjutet äger det', gjorda],
