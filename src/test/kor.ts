@@ -132,6 +132,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
     atergrundad: s.stat?.atergrundad ?? 0,
     invandrade: s.stat?.invandrade ?? 0,
     utvandrade: s.stat?.utvandrade ?? 0,
+    giftUt: s.stat?.giftUt ?? 0,
     fodda: st.fodda ?? 0,
     doda: st.doda ?? 0,
     svalt: st['dog av svält'] ?? 0,
