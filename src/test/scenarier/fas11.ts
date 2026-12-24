@@ -5940,7 +5940,7 @@ SCENARIER.aterbygge = {
     const varlden: { text: string; rad0: SIM.VarldRad['tal']; rad: SIM.VarldRad['tal']; varor0: Varor; varor: Varor; fore: Saker; efter: Saker }[] = [], vakten: string[] = [], fattiga: number[][] = [];
     const lev = (b: SIM.State, tim: number) => { const till = b.now + tim * SIM.HOUR; while (till - b.now > 1e-3) SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); };
     type Levt = { namn: string; rord?: SIM.VarugruppId; fore: Saker; efter: Saker; rad: SIM.VarldRad['tal']; larm: string[] };
-    const levande: Levt[] = []; // den rika byn som lever sex timmar, och världen ändrar raden mitt i
+    const SKINN = 50, levande: Levt[] = []; // den rika byn som lever sex timmar, och världen ändrar raden mitt i
     let s1: Saker, s2: Saker, atit: Saker, efterMat: Saker, efterRik: Saker, aldre: Saker, medKarl: Saker, karl1: Saker, karl2: Saker, levt: Saker, efterLevt: Saker, efterLevt2: Saker;
     const fronen = new Set<string>(Object.values(SIM.GRODOR).map(g => g.fro)), utanFron = (o: Saker) => [...o.m].filter(([k]) => !fronen.has(k)); // fälten sås om när byn väcks
     const proc = (x: number) => `${Math.round(x * 100)} %`;
@@ -6005,7 +6005,7 @@ SCENARIER.aterbygge = {
       lb.r.tal.silver = 200;
       const varldar: [string, SIM.VarugruppId | undefined, (r: SIM.VarldRad) => void][] = [
         ['ingen ändring', undefined, () => {}], ['en skänkt portion', 'mat', r => SIM.radTar(r, 'torrkott', 1)], ['gåva av bara mat', 'mat', r => SIM.radTar(r, 'torrkott', 300)],
-        ['plundring av bara mat', 'mat', r => SIM.radTaUr(r, 'mat', 500)], ['plundring av bara skinn', 'skinn', r => SIM.radTaUr(r, 'skinn', 50)],
+        ['plundring av bara mat', 'mat', r => SIM.radTaUr(r, 'mat', 500)], ['plundring av bara skinn', 'skinn', r => SIM.radTaUr(r, 'skinn', SKINN)],
       ];
       const vaken = SIM.vackBy(lb.s, lb.r.nr)!;
       SIM.useMap(vaken); lev(vaken, 3);
@@ -6064,8 +6064,9 @@ SCENARIER.aterbygge = {
       ...levande.map((h): [string, boolean] => {
         const inget = levande[0].efter, grupp = SIM.VARUGRUPP_IDS.filter(g => g !== 'mat').map(g => {
           const fore = h.fore.grupper[g] ?? 0, efter = h.efter.grupper[g] ?? 0, utan = inget.grupper[g] ?? 0;
-          // en grupp världen inte rört är som när byn somnade (utom halvfärdiga saker, som inte minns), och exakt som om världen inte gjort något; den som plundrats har mist det raden mist
-          const ok = g === h.rord ? Math.abs(utan - efter - 50) <= 10 : Math.abs(efter - fore) <= Math.max(3, fore * 0.1) && Math.abs(efter - utan) <= 1;
+          // en grupp världen inte rört är som när byn somnade (utom halvfärdiga saker, som inte minns), och exakt som om världen inte gjort något; den som plundrats har
+          // mist det raden mist: på en hel sak när, och utom den del av radens rikedom som är djur och som djuren kan ha mist (VACKTDJUR.andel)
+          const ok = g === h.rord ? utan - efter <= SKINN + 1 && utan - efter >= SKINN * (1 - SIM.VACKTDJUR.andel) - Math.max(...ovrigt(h.fore).filter(([k]) => SIM.gruppAv(k) === g).map(([k]) => SIM.grundvarde(k))) : Math.abs(efter - fore) <= Math.max(3, fore * 0.1) && Math.abs(efter - utan) <= 1;
           return { ok, text: `${SIM.VARUGRUPPER[g].namn} ${fore} till ${efter}` };
         });
         return [`den rika byn som levt sex timmar, ${h.namn} efter tre av dem: ${grupp.map(g => (g.ok ? '' : 'FEL ') + g.text).join(', ')}, djuren ${Math.round(h.fore.djur)} till ${Math.round(h.efter.djur)}, ${h.efter.mat} portioner (raden ${h.rad.mat}) och ${h.efter.silver} silver (raden ${h.rad.silver}), vakten ${h.larm.join('; ') || 'tyst'}`,
