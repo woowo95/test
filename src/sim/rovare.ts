@@ -15,7 +15,7 @@ import { klanHandelse } from './byrel';
 import { kantMot } from './grannbyar';
 import { LAGER, addTo, amountOf, iRackhall, iRackvidd, avbryt, carryKind, dropLoad, isCarrying, lagerVersion, zoneAt, zoneOf, zonesOf, type Zone } from './lager';
 import { hundSkaller, tamArt, tamStulen, tamUte } from './tamdjur';
-import { type Bit, bitAt, bitsOf, freeNear, gridOf, isWall, husById, roomAt } from './byggnad';
+import { type Bit, bitAt, bitsOf, freeNear, gridOf, isWall, husById, lagretsMitt, roomAt } from './byggnad';
 import { LARM, handelse, horLarm } from './rykten';
 import { SAKER, SAK_LIST } from './saker';
 import { vattenNu } from './sjo';
@@ -53,6 +53,7 @@ import { tanke } from './tankar';
 import { forlustFore, forlustEfter } from './tankelage';
 import { allaBarn } from './uppvaxt';
 import { glesPlats } from './trangsel';
+import { kanGaTill, nabarNara } from './nabar';
 import { radNr, type VarldRad } from './radtal';
 import { ambeteStrid } from './styre';
 import { blodtorst } from './humor';
@@ -751,16 +752,17 @@ function rovarSkydd(s: State, p: Person, _storlek: number, dur: number) {
 }
 // fri mark att stå på i raden (steg B.49): inte i ett hus, en vägg eller vatten och inte på lagret
 const friMark = (s: State, x: number, y: number) => inMap(x, y) && !bitAt(s, x, y) && !iVatten(s, x, y) && !roomAt(s, Math.floor(x), Math.floor(y)) && zoneAt(s, Math.floor(x), Math.floor(y)) < 0;
-// den fria marken närmast (x, y) där ingen av de andra i raden står (upptagna, rutorna)
-function radRuta(s: State, x: number, y: number, upptagna?: Set<number>) {
-  const duger = (a: number, b: number) => friMark(s, a, b) && !upptagna?.has(tileOf(a, b));
+// den fria marken närmast (x, y) som den på fran kan gå till (steg 16.3.530) och där ingen av de andra i raden står (upptagna, rutorna).
+// Finns ingen sådan vid raden är det platsen så nära som det går att komma
+function radRuta(s: State, fran: { x: number; y: number }, x: number, y: number, upptagna?: Set<number>) {
+  const duger = (a: number, b: number) => friMark(s, a, b) && !upptagna?.has(tileOf(a, b)) && kanGaTill(s, fran, a, b);
   if (duger(x, y)) return { x, y };
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (let dy = -ROVARE.radUt; dy <= ROVARE.radUt; dy++) for (let dx = -ROVARE.radUt; dx <= ROVARE.radUt; dx++) {
     const d = dx * dx + dy * dy;
     if (d < bd && duger(x + dx, y + dy)) { bd = d; bast = { x: x + dx, y: y + dy }; }
   }
-  return bast ?? freeNear(s, x, y);
+  return bast ?? nabarNara(s, fran, x, y, duger);
 }
 // Raden som väntar på gänget (steg B.5, B.14 och B.33, "Mötet" i fliken Människan): ROVARE.radFram rutor från målet mot hållet gänget kommer
 // ifrån, och i striden och när byn går emot där kämparna står. Hållet är från målet mot rastplatsen, så att raden står still när rövarna rör
@@ -774,18 +776,21 @@ function radMal(s: State, f: Rovarflock, fria: Person[]) {
 }
 export function radLinje(s: State, f: Rovarflock) {
   const mal = radMal(s, f, rovarna(s, f).filter(r => !gr(r).flytt)), fran = f.rast ?? f, d = Math.max(0.01, avst(fran, mal)), ux = (fran.x - mal.x) / d, uy = (fran.y - mal.y) / d;
-  let fram = Math.min(ROVARE.radFram, d);
-  while (fram < d && fram < ROVARE.radFram + ROVARE.radUt && !friMark(s, mal.x + ux * fram, mal.y + uy * fram)) fram = Math.min(d, fram + 0.5); // framför huset eller lagret, inte i det (steg B.49)
-  return { mal, ux, uy, mitten: { x: mal.x + ux * fram, y: mal.y + uy * fram }, vantM: vantPlats(s, f, mal, ux, uy) };
+  const by = lagretsMitt(s), vid = (fram: number) => ({ x: mal.x + ux * fram, y: mal.y + uy * fram }), nas = (m: { x: number; y: number }) => kanGaTill(s, by, m.x, m.y); // mitten går att nå från byn, så att raden inte hamnar på andra sidan vatten (steg 16.3.530)
+  let fram = Math.min(ROVARE.radFram, d), mitten = vid(fram);
+  while (fram < d && fram < ROVARE.radFram + ROVARE.radUt && !(friMark(s, mitten.x, mitten.y) && nas(mitten))) mitten = vid(fram = Math.min(d, fram + 0.5)); // framför huset eller lagret, inte i det (steg B.49)
+  if (!nas(mitten)) { const m = vid(Math.min(ROVARE.radFram, d)); mitten = radRuta(s, by, m.x, m.y); }
+  return { mal, ux, uy, mitten, vantM: vantPlats(s, f, mal, ux, uy, by) };
 }
 // väntplatsen (steg B.48): samlAvst rutor från målet, åt det håll som är längst från både vägen gänget kommer och vägen det går hem
-function vantPlats(s: State, f: Rovarflock, mal: { x: number; y: number }, ux: number, uy: number) {
+function vantPlats(s: State, f: Rovarflock, mal: { x: number; y: number }, ux: number, uy: number, by: { x: number; y: number }) {
   const h = kantMot(s, f.klan) ?? kanterna(mal.x, mal.y)[0], hd = Math.max(0.01, avst(h, mal)), hx = (h.x - mal.x) / hd, hy = (h.y - mal.y) / hd;
   let bast = { x: mal.x - ux * ROVARE.samlAvst, y: mal.y - uy * ROVARE.samlAvst }, bp = Infinity;
   for (let i = 0; i < 12; i++) {
     const v = i * Math.PI / 6, c = Math.cos(v), n = Math.sin(v), at = { x: mal.x + c * ROVARE.samlAvst, y: mal.y + n * ROVARE.samlAvst };
     const fri = freeNear(s, at.x, at.y);
     if (Math.hypot(fri.x - at.x, fri.y - at.y) > 1.5) continue; // i vattnet eller i en vägg
+    if (!kanGaTill(s, by, fri.x, fri.y)) continue; // eller på andra sidan vatten (steg 16.3.530)
     const mot = Math.max(c * ux + n * uy, c * hx + n * hy);
     if (mot < bp - 1e-9) { bp = mot; bast = at; }
   }
@@ -802,7 +807,7 @@ function radMitt(s: State, f: Rovarflock | undefined, folk: Person[], bakom = fa
 // platsen i raden, bak rutor bakom den (hjälparen): den närmast mitten där ingen står (trängseln, glesPlats i trangsel.ts)
 function radPlats(s: State, p: Person, f: Rovarflock | undefined, bak: number, folk: Person[]) {
   const m = radMitt(s, f, folk, bak > 0) ?? { ...malet(s), ux: 0, uy: -1 };
-  return glesPlats(s, p, k => { const sida = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * ROVARE.radIsar; return radRuta(s, m.x - m.ux * bak - m.uy * sida, m.y - m.uy * bak + m.ux * sida); })!;
+  return glesPlats(s, p, k => { const sida = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * ROVARE.radIsar; return radRuta(s, p, m.x - m.ux * bak - m.uy * sida, m.y - m.uy * bak + m.ux * sida); })!;
 }
 setRovarVal(rovarSkydd);
 
@@ -1358,7 +1363,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
     // den som hämtar stenar eller pilar (tk.hamta) går till stacken först: då flyttas platsen hen sedan går till (tk.site), inte vägen (steg 15.1.189)
     const hamtar = !!(tk.hamta && tk.site), dx0 = hamtar ? tk.site!.x : tk.tx, dy0 = hamtar ? tk.site!.y : tk.ty;
     const tagen = star.has(tileOf(dx0, dy0)); // någon före i raden står redan på rutan: en ny väljs, också den bredvid (steg B.49)
-    if (Math.hypot(dx0 - m.x, dy0 - m.y) > 1.5 || tagen) { const at = strid || mot && !vantar ? freeNear(s, m.x, m.y) : radRuta(s, m.x, m.y, star); /* man går dit på land, aldrig ut i vattnet */ if (Math.hypot(dx0 - at.x, dy0 - at.y) > 0.6 || tagen && tileOf(at.x, at.y) !== tileOf(dx0, dy0)) { if (!hamtar) { tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined; } else tk.site = { x: at.x, y: at.y }; } }
+    if (Math.hypot(dx0 - m.x, dy0 - m.y) > 1.5 || tagen) { const at = strid || mot && !vantar ? nabarNara(s, q, m.x, m.y) : radRuta(s, q, m.x, m.y, star); /* man går dit på land, aldrig ut i vattnet */ if (Math.hypot(dx0 - at.x, dy0 - at.y) > 0.6 || tagen && tileOf(at.x, at.y) !== tileOf(dx0, dy0)) { if (!hamtar) { tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined; } else tk.site = { x: at.x, y: at.y }; } }
     star.add(hamtar ? tileOf(tk.site!.x, tk.site!.y) : tileOf(tk.tx, tk.ty));
   });
   // hjälparna följer raden och står kvar bakom den (steg B.14)
@@ -1367,6 +1372,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
     const tk = q.task!, hamtar = !!(tk.hamta && tk.site), dx = (hamtar ? tk.site!.x : tk.tx) - mitt.x, dy = (hamtar ? tk.site!.y : tk.ty) - mitt.y, langs = -(dx * mitt.ux + dy * mitt.uy); // rutor bakom raden
     if (Math.abs(langs - ROVARE.bakom) <= ROVARE.radFlytt && Math.hypot(dx, dy) < ROVARE.bakom + ROVARE.radFlytt + hj.length * ROVARE.radIsar) continue;
     const at = radPlats(s, q, f, ROVARE.bakom, folk);
+    if (Math.hypot(dx + mitt.x - at.x, dy + mitt.y - at.y) <= 0.6) continue; // närmare går det inte att komma: hen är redan på väg dit eller står där (steg 16.3.530)
     if (hamtar) { tk.site = { x: at.x, y: at.y }; continue; } // den som hämtar stenar går till stacken först, och platsen flyttas (steg 15.1.189)
     tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined;
   }

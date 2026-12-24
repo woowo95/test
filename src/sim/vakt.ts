@@ -9,6 +9,7 @@
 // `tidyTools` i agande.ts låter det vara; `personKampe` i strid.ts räknar med det). Balanstalen i blocket `VAKT`.
 // Scenariot `patrull`
 import { glesPlats } from './trangsel';
+import { kanGaTill, nabarNara } from './nabar';
 import { tingOf, type Ting } from './agande';
 import { balans } from './balans';
 import { freeNear, friUteNear } from './byggnad';
@@ -59,6 +60,9 @@ export function punkt(s: State, i: number) {
 // och i en kista eller ett lass går det inte att nå
 const iHandAv = (t: Ting, p: Person) => t.hos === p.id || t.krok === p.id;
 export const vapenAvst = (t: Ting, p: Person) => iHandAv(t, p) ? 0 : t.x !== undefined && t.y !== undefined ? Math.hypot(t.x + 0.5 - p.x, t.y + 0.5 - p.y) : Infinity;
+// finns det en väg till vapnet? (steg 16.3.530) Annars avbröts hämtningen direkt och valdes om
+function narVapnet(s: State, p: Person, t: Ting) { const at = vidVapnet(s, t); return kanGaTill(s, p, at.x, at.y); }
+const vidVapnet = (s: State, t: Ting) => freeNear(s, t.x! + 0.5, t.y! + 0.5); // bredvid stället eller där det ligger, på mark man kan gå på
 // det vapen som är bäst för p (steg 15.5.2): sitt eget eller byns, där skadan vägs mot vägen dit (STRID.vapenGang per ruta). inom =
 // bara det som ligger så här nära (vid en överraskning). Ett vapen som någon annan är på väg att hämta (bokad) är hens
 export function bastaVapen(s: State, p: Person, utom?: Set<number>, inom = Infinity) {
@@ -69,7 +73,7 @@ export function bastaVapen(s: State, p: Person, utom?: Set<number>, inom = Infin
     const d = vapenAvst(t, p);
     if (d > inom) continue;
     const v = skada(t) - STRID.vapenGang * d;
-    if (v > bv || v === bv && bast && t.c > bast.c) { bv = v; bast = t; }
+    if ((v > bv || v === bv && bast && t.c > bast.c) && (d <= LAGER.rackvidd + 0.5 || narVapnet(s, p, t))) { bv = v; bast = t; }
   }
   return bast;
 }
@@ -151,14 +155,14 @@ export function vapenForst(s: State, p: Person, tk: Task) {
   p.vapenHamta = undefined;
   const t = tingOf(s).find(o => o.id === id);
   if (!t || t.bokad !== p.id || t.x === undefined || t.y === undefined || tk.site || !ACTS[tk.act].vapen) { if (t?.bokad === p.id) t.bokad = undefined; return; }
-  const at = freeNear(s, t.x + 0.5, t.y + 0.5); // bredvid stället eller där det ligger, på mark man kan gå på
+  const at = vidVapnet(s, t);
   tk.site = { x: tk.tx, y: tk.ty }; tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.hamta = {}; tk.vapenTing = t.id;
 }
 // framme där vapnet ligger (hamtat i hamtning.ts): det tas i handen om det ligger kvar och är bokat åt hen
 export function vapenHamtat(s: State, p: Person, tk: Task) {
   const t = tingOf(s).find(o => o.id === tk.vapenTing);
   if (t && t.bokad === p.id && t.x !== undefined && t.y !== undefined && vapenAvst(t, p) > LAGER.rackvidd + 0.5 && (tk.vapenVarv = (tk.vapenVarv ?? 0) + 1) <= 3) { // inte framme än (vägen vek av): vidare dit
-    const at = freeNear(s, t.x + 0.5, t.y + 0.5); tk.tx = at.x; tk.ty = at.y; tk.phase = 'go';
+    const at = vidVapnet(s, t); tk.tx = at.x; tk.ty = at.y; tk.phase = 'go';
     return false;
   }
   tk.vapenTing = tk.vapenVarv = undefined;
@@ -183,11 +187,11 @@ export function vaktSteg(s: State, p: Person, tk: Task) {
   // Inom passet går bara Fara och Nöd före det
   if (!vaktKrok.orkar(s, p)) { p.task = undefined; return; }
   if (!tk.vidEld && ++tk.varv! % VAKT.eldVar === 0) {
-    const e = eldPlats(s), at = glesPlats(s, p, () => { const v = rnd(s, 'vakt', p) * Math.PI * 2; return friUteNear(s, e.x + 0.5 + Math.cos(v) * ACTS.vakt.radie!, e.y + 0.5 + Math.sin(v) * ACTS.vakt.radie!); })!; // som första platsen (spotFor), men inte bland dem som vilar där (trängseln, steg B.21)
+    const e = eldPlats(s), at = glesPlats(s, p, () => { const v = rnd(s, 'vakt', p) * Math.PI * 2; const u = friUteNear(s, e.x + 0.5 + Math.cos(v) * ACTS.vakt.radie!, e.y + 0.5 + Math.sin(v) * ACTS.vakt.radie!); return kanGaTill(s, p, u.x, u.y) ? u : undefined; }) ?? nabarNara(s, p, e.x + 0.5, e.y + 1.5); // som första platsen (spotFor), men inte bland dem som vilar där (trängseln, steg B.21)
     tk.vidEld = true; tk.tx = at.x; tk.ty = at.y;
   } else {
     tk.vidEld = false; tk.runda = (tk.runda + 1) % VAKT.punkter; tk.varv ??= 0;
-    const at = punkt(s, tk.runda); tk.tx = at.x; tk.ty = at.y;
+    const st = punkt(s, tk.runda), at = nabarNara(s, p, st.x, st.y); tk.tx = at.x; tk.ty = at.y;
   }
   tk.phase = 'go'; tk.pk = undefined; tk.path = undefined;
 }

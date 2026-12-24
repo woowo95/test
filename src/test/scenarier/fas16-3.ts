@@ -11909,6 +11909,93 @@ SCENARIER.torstlarm = {
   },
 };
 
+SCENARIER.radpaon = {
+  lang: true,
+  text: 'Steg 16.3.530: den som försvarar byn får en plats i raden som går att nå. Rövare kommer mot en by där raden hamnar på en ö: kämparna och hjälparna får platser de kan nå, står där inom en minut (sex timmar i spelet) och väljer inte om platsen gång på gång. I en by utan ö, och när isen går att gå på, står raden på linjen mot gänget. Den som håller sig bakom kämparna mot vargarna, vakten på sin runda och den som hämtar ett vapen skickas inte heller till en ö',
+  kor: () => {
+    type Pt = { x: number; y: number };
+    const by = (n: number) => { const b = larmBy(n, 18); delete b.s.bryggV; SIM.nyttVatten(b.s); SIM.touch(b.s); b.s.is = undefined; return b; }; // utan byns gamla bryggor är vattnet kartans eget
+    const kart = SIM.getMap(lasBy('test/rovarby.json.gz').seed).tiles, orord = kart.slice(); SIM.djupOf(lasBy('test/rovarby.json.gz').seed); // sjöarna räknas ur den riktiga kartan
+    const fri = (s: SIM.State, x: number, y: number) => SIM.inMap(x, y) && !SIM.bitAt(s, x, y) && !SIM.stationAt(s, x, y) && !SIM.roomAt(s, Math.floor(x), Math.floor(y)) && SIM.zoneAt(s, Math.floor(x), Math.floor(y)) < 0 && SIM.vattenNu(s)[SIM.tileOf(x, y)] !== SIM.T.Vatten;
+    const nar = (s: SIM.State, fran: Pt, at: Pt) => SIM.findPath(SIM.groundOf(s), fran.x, fran.y, at.x, at.y, false, SIM.isKost(s)) !== null; // gångens egen vägsökning
+    // en sjö framför förrådet på gängets sida, med en liten ö där raden annars hade letat fri mark
+    const medO = (s: SIM.State, f: SIM.Rovarflock) => {
+      const l = SIM.radLinje(s, f), d0 = Math.hypot(l.mitten.x - l.mal.x, l.mitten.y - l.mal.y), o = { x: l.mal.x + l.ux * 7, y: l.mal.y + l.uy * 7 };
+      for (let i = 0; i < kart.length; i++) {
+        const x = i % SIM.W + 0.5, y = Math.floor(i / SIM.W) + 0.5, u = (x - l.mal.x) * l.ux + (y - l.mal.y) * l.uy, v = -(x - l.mal.x) * l.uy + (y - l.mal.y) * l.ux;
+        if (u >= d0 - 1 && u <= 14 && Math.abs(v) <= 12 && Math.hypot(x - o.x, y - o.y) > 1.6 && fri(s, x, y)) kart[i] = SIM.T.Vatten;
+      }
+      SIM.touch(s); return o;
+    };
+    const prov = (o: boolean, isen = false) => {
+      const { s, f, kan, folk, sta } = by(2), utan = SIM.radLinje(s, f), m = utan.mal;
+      const on = o ? medO(s, f) : undefined; if (isen) s.is = { vatten: 0, cm: 40 };
+      const mitt = SIM.radLinje(s, f).mitten, v = kan.slice(0, 7);
+      // alla står på andra sidan förrådet, sju tar roll och de andra gömmer sig. Inga vapen att hämta först, och rollerna är desamma hela tiden: provet gäller platserna
+      s.ting = SIM.tingOf(s).filter(t => !(t.k in SIM.VAPEN)); SIM.setAmount(s, 'sten', 0);
+      folk.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x - utan.ux * (9 + i % 3) - utan.uy * (i % 5 - 2), m.y - utan.uy * (9 + i % 3) + utan.ux * (i % 5 - 2)), { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9, task: undefined }); });
+      for (const p of folk) SIM.taRoll(s, p, 'rovare', !v.includes(p) ? 'gomd' : v.indexOf(p) < 5 ? 'kampe' : 'hjalpare');
+      const t0 = s.now, byten = new Map(v.map(p => [p.id, 0])), forra = new Map<number, string>(), framme = new Map<number, number>(); let onabar = 0;
+      while (s.now - t0 < 90 * SIM.SEC) {
+        sta(); for (const p of folk) if (p.larmRoll) p.larmRoll.v = s.larmV ?? 0;
+        SIM.step(s, 0.5);
+        for (const p of v) {
+          const t = p.task; if (!t || !['forsvar', 'hjalpa'].includes(t.act) && !(Object.values(SIM.ROLLACT) as string[]).includes(t.act)) { framme.delete(p.id); continue; }
+          const at = t.site ?? { x: t.tx, y: t.ty }, k = `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
+          if (forra.get(p.id) !== k) { if (forra.has(p.id)) byten.set(p.id, byten.get(p.id)! + 1); forra.set(p.id, k); if (!nar(s, p, at)) onabar++; }
+          if (t.phase === 'do' && Math.hypot(p.x - at.x, p.y - at.y) < 1) { if (!framme.has(p.id)) framme.set(p.id, (s.now - t0) / SIM.SEC); } else framme.delete(p.id);
+        }
+      }
+      const langs = v.map(p => (p.x - m.x) * utan.ux + (p.y - m.y) * utan.uy), tvars = v.map(p => Math.abs(-(p.x - m.x) * utan.uy + (p.y - m.y) * utan.ux));
+      return { s, v, utan, mitt, on, byten: Math.max(...byten.values()), framme: v.map(p => framme.get(p.id) ?? Infinity), onabar, langs, tvars, roller: v.map(p => p.larmRoll?.roll ?? '-'), land: v.filter(p => fri(s, p.x, p.y)).length, nas: nar(s, SIM.eldPlats(s), mitt), rutor: new Set(v.map(p => SIM.tileOf(p.x, p.y))).size, narmast: Math.min(...v.map(p => Math.hypot(p.x - mitt.x, p.y - mitt.y))) };
+    };
+    try {
+      const a = prov(false), aO = prov(true); kart.set(orord); const is = prov(true, true); kart.set(orord);
+      // linjen mot gänget räknad här: den första fria marken från ROVARE.radFram rutor framför målet
+      const linje = (() => { const { s, utan: l } = a; let n = SIM.ROVARE.radFram; while (!fri(s, l.mal.x + l.ux * n, l.mal.y + l.uy * n)) n += 0.5; return n; })();
+      const avMitt = (r: typeof a) => Math.hypot(r.mitt.x - r.utan.mal.x, r.mitt.y - r.utan.mal.y);
+
+      // de andra platserna vid ett larm: vargarna, vakten och vapnet. En plats blir en ö på en ruta i en damm
+      const o1 = (s: SIM.State, at: Pt) => { const X = Math.floor(at.x), Y = Math.floor(at.y); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if ((dx || dy) && fri(s, X + dx, Y + dy)) kart[(Y + dy) * SIM.W + X + dx] = SIM.T.Vatten; SIM.touch(s); };
+      const varg = (() => {
+        const { s, kan, folk } = by(1), v = SIM.freeNear(s, SIM.malet(s).x + 14, SIM.malet(s).y); s.rovare = undefined;
+        s.vargar = [{ id: 1, vargar: [SIM.VARG_ID + 8], x: v.x, y: v.y, mx: v.x, my: v.y, gar: s.now + 48 * HOUR, hunger: 0.3, gor: 'stryker', sedd: s.now }];
+        for (const q of folk) q.larm = { varg: { t: s.now, vad: 'varg', storlek: 1, led: 0 } };
+        const ut: boolean[] = [];
+        for (const p of kan) { SIM.taRoll(s, p, 'varg', 'hjalpare'); const fore = SIM.vargSkydd(s, p)?.spot; if (!fore || Math.hypot(fore.x - p.x, fore.y - p.y) < 6 || !fri(s, fore.x, fore.y)) continue; o1(s, fore); const stangd = !nar(s, p, fore), efter = SIM.vargSkydd(s, p)?.spot; if (stangd) ut.push(!!efter && nar(s, p, efter)); kart.set(orord); SIM.touch(s); }
+        return ut;
+      })();
+      const vakt = (() => {
+        const { s, kan } = by(1), p = kan[0]!; s.rovare = undefined; const ut: boolean[] = [];
+        for (let i = 0; i < SIM.VAKT.punkter; i++) {
+          const at = SIM.punkt(s, i); if (!fri(s, at.x, at.y) || !nar(s, p, at)) continue; o1(s, at);
+          if (!nar(s, p, at)) { p.vaktT = s.now; p.rest = p.hunger = 1; const tk = p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0, why: '', dark: false, runda: (i + SIM.VAKT.punkter - 1) % SIM.VAKT.punkter, vidEld: true, stopp: s.now - 1 } as unknown as SIM.Task; SIM.vaktSteg(s, p, tk); if (p.task) ut.push(nar(s, p, { x: tk.tx, y: tk.ty })); }
+          kart.set(orord); SIM.touch(s);
+        }
+        return ut;
+      })();
+      const vapen = (() => {
+        const { s, kan, f } = by(1), p = kan[0]!; s.ting = SIM.tingOf(s).filter(t => !(t.k in SIM.VAPEN)); const l = SIM.radLinje(s, f), at = SIM.freeNear(s, l.mal.x + l.ux * 9, l.mal.y + l.uy * 9);
+        const t = SIM.addTool(s, 'flintspjut', p); t.x = Math.floor(at.x); t.y = Math.floor(at.y); t.agare = SIM.BYN; const fore = SIM.bastaVapen(s, p) === t;
+        o1(s, at); const efter = SIM.bastaVapen(s, p) === t; kart.set(orord); SIM.touch(s); return { fore, efter };
+      })();
+      const sek = (l: number[]) => l.map(x => x.toFixed(0)).join(', ');
+      return [
+        [`utan ö står raden på linjen mot gänget, vid den första fria marken (${avMitt(a).toFixed(1)} mot ${linje.toFixed(1)} rutor från målet, kämparna ${a.langs.slice(0, 5).map(x => x.toFixed(1)).join(', ')} och hjälparna ${a.langs.slice(5).map(x => x.toFixed(1)).join(', ')})`, Math.abs(avMitt(a) - linje) < 0.01 && a.langs.slice(0, 5).some(x => Math.abs(x - linje) < 0.6) && a.onabar === 0],
+        [`de står på sina platser inom en minut (efter ${sek(a.framme)} s) och väljer inte om dem (högst ${a.byten} byten)`, a.framme.every(x => x <= 60) && a.byten <= 3],
+        [`ön: marken på den går inte att nå, och mitten av raden ligger inte på den (${Math.hypot(aO.mitt.x - aO.on!.x, aO.mitt.y - aO.on!.y).toFixed(1)} rutor från den)`, !nar(aO.s, SIM.eldPlats(aO.s), aO.on!) || aO.nas && Math.hypot(aO.mitt.x - aO.on!.x, aO.mitt.y - aO.on!.y) > 1.6],
+        [`kämparna och hjälparna får platser de kan nå (${aO.onabar} platser utan väg; ${aO.roller.join(', ')}) och står på land (${aO.land} av ${aO.v.length}, ${aO.rutor} rutor)`, aO.onabar === 0 && aO.nas && aO.land === aO.v.length && aO.rutor === aO.v.length],
+        [`de står där inom en minut (efter ${sek(aO.framme)} s) och väljer inte om platsen gång på gång (högst ${aO.byten} byten)`, aO.framme.every(x => x <= 60) && aO.byten <= 3],
+        [`så nära mitten av raden som det går att komma (närmast ${aO.narmast.toFixed(1)} rutor)`, aO.narmast < 2],
+        [`när isen bär går ön att nå, och raden står där (${Math.hypot(is.mitt.x - is.on!.x, is.mitt.y - is.on!.y).toFixed(1)} rutor från öns mitt)`, is.nas && Math.hypot(is.mitt.x - is.on!.x, is.mitt.y - is.on!.y) < 2.5 && SIM.findPath(SIM.groundOf(aO.s), SIM.eldPlats(aO.s).x, SIM.eldPlats(aO.s).y, is.mitt.x, is.mitt.y) === null],
+        [`mot vargarna håller sig hjälparen bakom kämparna på en plats hen kan nå, också när den vanliga ligger på en ö (${varg.filter(Boolean).length} av ${varg.length})`, varg.length > 0 && varg.every(Boolean)],
+        [`vakten går till stopp hen kan nå på sin runda (${vakt.filter(Boolean).length} av ${vakt.length} där stoppet låg på en ö)`, vakt.length > 0 && vakt.every(Boolean)],
+        [`ett vapen som ligger där ingen väg går hämtas inte (det enda vapnet: valt ${vapen.fore}, på en ö ${vapen.efter})`, vapen.fore && !vapen.efter],
+      ];
+    } finally { kart.set(orord); }
+  },
+};
+
 SCENARIER.ifarten = {
   text: 'Steg 16.3.379: saker i farten hindras bara av försvarare. En rövare som flyr med tomma händer griper en yxa som ligger framme bredvid en bybo som sover eller gömmer sig, men inte bredvid en vaken kämpe eller någon som är med i en strid. Hen tar aldrig två saker, yxan är borta ur byn, och en hög hindras på samma sätt. Den som går hem utan att fly, nöjd eller för att flocken är klar, tar inget på vägen. Chansen är ungefär hälften för varje sekund, hur tiden än delas',
   lang: true,
