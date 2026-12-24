@@ -282,7 +282,7 @@ export function utbytbara(s: State, g: string) {
   const ks = GORS[g], kan = ks.filter(k => living(s).some(p => canMake(s, p, k)));
   if (!kan.length) return 0;
   const bast = Math.max(...kan.map(k => grundvarde(k)));
-  return tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && (grundvarde(t.k) < bast - 1e-9 || kvOf(t) < NORMAL) ? 1 : 0), 0);
+  return tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && tingNas(s, t) && (grundvarde(t.k) < bast - 1e-9 || kvOf(t) < NORMAL) ? 1 : 0), 0);
 }
 // verktyget som p använder till k (det första som finns), eller undefined. Ett redskap räknas i byn, och en sliten yxa är fortfarande
 // en yxa. Ett verktyg som är ett material (stenen bensylen slipas mot) hämtas som receptets material (HAMTAS i hamtning.ts): det räknas
@@ -432,7 +432,7 @@ const FLINTSLAG = new Set(FLINTGRUPPER.flatMap(([g]) => GORS[g])); // slagen i d
 export const flintaTillVerktyg = (s: State) => {
   // redskapen av de slagen räknas i ett svep över byns ting (harAv går igenom tingen en gång per slag)
   const har: Record<string, number> = {};
-  for (const t of tingOf(s)) if (FLINTSLAG.has(t.k)) har[t.k] = (har[t.k] ?? 0) + 1;
+  for (const t of tingOf(s)) if (FLINTSLAG.has(t.k) && tingNas(s, t)) har[t.k] = (har[t.k] ?? 0) + 1;
   let n = 0;
   for (const [g, f] of FLINTGRUPPER) { let h = 0; for (const k of GORS[g]) h += har[k] ?? 0; n += Math.max(0, villAv(s, g) - h) * f; }
   return n;

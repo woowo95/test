@@ -1389,7 +1389,7 @@ function kistorna(s: State) {
     let n = tingOf(s).filter(k => k.vid === t.id).length;
     for (const k of egnaLediga(s, o, true)) {
       if (n >= STATION.kistaTing) break;
-      if (k.vid !== undefined) continue;
+      if (k.vid !== undefined || !tingNas(s, k)) continue;
       k.vid = t.id; k.x = t.x; k.y = t.y; n++;
     }
   }

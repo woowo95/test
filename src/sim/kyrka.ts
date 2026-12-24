@@ -24,7 +24,7 @@ import { harMyr } from './myr';
 import { farorNu, KULT, RITUALER, type RitualId, farBliPrast, heligaFor, helga, helig, heligaKandidater, hogtidAv, hogtidNamn, hogtidNu, prastOf, prastRang } from './kult';
 import { FRAGOR, Fraga, FragaData, oppnaSed, rostaOm } from './rost';
 import { LAGAR, LagForslag, lagGaller } from './lagar';
-import { amountOf, iRackhall, ownMove, ownedStock, ownsAmount, ownsId, put, takeLimit, use } from './lager';
+import { tingNas, amountOf, iRackhall, ownMove, ownedStock, ownsAmount, ownsId, put, takeLimit, use } from './lager';
 import { BYN, kyrkaId } from './egendom';
 import { eldPlats } from './karta';
 import { heligVarde, heligtDjurAv, heligtDjurVarde, satHeligtDjur, satMatBud, intryckKrok, tvivla } from './kultlatt';
@@ -601,7 +601,7 @@ export function heligtTingKandidat(s: State, tr: Tro): Ting | undefined {
   if (!altaret(s, tr) || tingOf(s).filter(t => t.helig === tr.id).length >= TROSHUS.altarTing) return undefined;
   const viktiga = new Set<number>([tr.grundare, ...(tr.prast !== undefined ? [tr.prast] : []), ...(tr.profeter ?? []), ...(tr.helgon ?? []).map(h => h.id)]);
   const vikt = (t: Ting) => viktiga.has(t.agare) || (t.av !== undefined && viktiga.has(t.av)) ? 1 : 0;
-  const lista = tingOf(s).filter(t => (t.q ?? 0) >= MASTERVERK && t.helig === undefined && !t.halv && t.pa === undefined && (t.agare === BYN || byId(s, t.agare)?.tro === tr.id));
+  const lista = tingOf(s).filter(t => (t.q ?? 0) >= MASTERVERK && t.helig === undefined && !t.halv && t.pa === undefined && tingNas(s, t) && (t.agare === BYN || byId(s, t.agare)?.tro === tr.id));
   lista.sort((a, b) => vikt(b) - vikt(a) || (b.q ?? 0) - (a.q ?? 0) || a.id - b.id);
   return lista.find(t => { if (t.agare === BYN) return true; const o = byId(s, t.agare); return !!o && budRost(s, o, tr, 'heligtTing', t.id).v > 0; });
 }
@@ -714,7 +714,7 @@ FRAGOR.nyttBud = {
 
 // ---------- de nya kraven och offren (steg 10.3.23) ----------
 // kyrkans öl: krukor med öl som tron äger. Ingen annan dricker ur dem (vatskor.ts)
-export const kyrkansOl = (s: State, tr: Tro) => tingOf(s).filter(t => t.agare === kyrkaId(tr.id) && t.inne?.v === 'ol' && t.inne.n > 0);
+export const kyrkansOl = (s: State, tr: Tro) => tingOf(s).filter(t => t.agare === kyrkaId(tr.id) && t.inne?.v === 'ol' && t.inne.n > 0 && tingNas(s, t));
 // p dricker en öl ur kyrkans kruka t vid högtiden eller gravölet; den tomma krukan blir kvar
 function drickKyrkansOl(s: State, p: Person, t: Ting) { t.inne!.n -= 1; if (t.inne!.n <= 0) t.inne = undefined; drickAlkohol(s, p, 'ol', true); }
 export const olAntal = (s: State, tr: Tro) => kyrkansOl(s, tr).reduce((a, t) => a + Math.floor(t.inne!.n + 1e-9), 0);

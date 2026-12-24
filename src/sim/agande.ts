@@ -150,7 +150,7 @@ export function redskapSlitet(s: State, k: string) { const f = s.forbruk ??= {},
 export const skrotKrok = { f: (_s: State, _k: string) => {} };
 // slitage på redskapet p arbetar med (i handen, annars hens eget, annars det sämsta). true = det gick sönder
 export function wearTool(s: State, p: Person, k: string, v: number) {
-  const ts = toolsOf(s, k);
+  const ts = toolsOf(s, k).filter(t => tingNas(s, t)); // samma redskap som nTools räknar
   const t = ts.find(x => x.hos === p.id) ?? ts.find(x => x.agare === p.id) ?? ts.sort((a, b) => a.c - b.c)[0];
   return t ? slitTing(s, t, v) : false;
 }

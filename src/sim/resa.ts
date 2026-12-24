@@ -43,7 +43,7 @@ import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, st
 import { TORST } from './torst';
 import { SAKER } from './saker';
 import { BYN } from './egendom';
-import { amountOf, capacity, dropLoad, iHelaForradet, laggIn, load, ownsAmount, ruttTemp, villageAmount } from './lager';
+import { tingNas, amountOf, capacity, dropLoad, iHelaForradet, laggIn, load, ownsAmount, ruttTemp, villageAmount } from './lager';
 import { getable } from './behov';
 import { FOOD } from './saker';
 import { bynsMitt, utanforByn } from './omrade';
@@ -965,7 +965,7 @@ function hamtaVagn(s: State, sl: Sallskap, p: Person, tk: Task) {
   const dr = sl.drag;
   if (!dr || dr.p !== p.id || tk.ting?.includes(dr.g)) return false;
   const g = tingOf(s).find(q => q.id === dr.g), d = tamdjurOf(s).find(q => q.id === dr.d);
-  if (!g || !d || g.lass !== undefined || g.hos !== undefined || g.x === undefined || g.y === undefined) { utanVagn(s, sl); return false; }
+  if (!g || !d || g.lass !== undefined || g.hos !== undefined || g.x === undefined || g.y === undefined || !tingNas(s, g)) { utanVagn(s, sl); return false; }
   if (Math.hypot(p.x - g.x, p.y - g.y) > 1.5) { tk.tx = g.x; tk.ty = g.y; tk.phase = 'go'; sl.vid = sl.vid?.filter(id => id !== p.id); return true; }
   taFordon(s, p, tk, g.id, d.id);
   tk.tx = sl.ut!.samla.x; tk.ty = sl.ut!.samla.y; tk.phase = 'go';

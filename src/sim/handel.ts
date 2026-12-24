@@ -42,7 +42,7 @@ import { rivalFlit } from './ekonomi';
 import { grundvarde, VARDE } from './varde';
 import { SAKER, arPengar, pengarSlag, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
-import { garAttNa, amountOf } from './lager';
+import { tingNas, garAttNa, amountOf } from './lager';
 import { arMaterial, villHaAv } from './forradsmal';
 import { ARBETE } from './varde';
 import { type Behov, DELA, bynKopAntal, kopValt, forByn, villGrupp, behovAv, betalVaror, betalaAv, bynPart, genomfor, luraI, personPart } from './behov';
@@ -174,7 +174,7 @@ export const silverPerTimme = (s: State, k: string) => grundvarde(k) * handelsPr
 // det som finns av gruppen eller materialet g över bufferten, alla ägare räknade: slagen, finast först
 function overBufferten(s: State, g: string): string[] {
   if (!GORS[g]) return Array(Math.max(0, Math.floor(amountOf(s, g) - (arMaterial(g) ? villHaAv(s, g) : 0) + 1e-9))).fill(g);
-  const ks = tingOf(s).map(t => t.halv ? t.halv.gor : t.k).filter(k => GORS[g].includes(k)).sort((a, b) => silverVarde(s, b) - silverVarde(s, a));
+  const ks = tingOf(s).filter(t => tingNas(s, t)).map(t => t.halv ? t.halv.gor : t.k).filter(k => GORS[g].includes(k)).sort((a, b) => silverVarde(s, b) - silverVarde(s, a));
   return ks.slice(0, Math.max(0, ks.length - villGrupp(s, g)));
 }
 const silverVarde = (s: State, k: string) => grundvarde(k) * handelsPris(s, k);

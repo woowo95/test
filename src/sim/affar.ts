@@ -39,8 +39,8 @@ export interface HyllVara { k: string; n: number; x: number; y: number; t?: Ting
 export function hyllan(s: State, f: Foretag): HyllVara[] {
   const ut: HyllVara[] = [], r = new Set(rutor(s, f).map(q => q.y * W + q.x));
   if (!r.size) return ut;
-  for (const a of stacksOf(s)) if (r.has(a.y * W + a.x)) { const n = Math.floor(arAgd(a, f.ag) + 1e-9); if (n >= 1) ut.push({ k: a.k, n, x: a.x, y: a.y }); }
-  for (const t of lying(s)) if (t.agare === f.ag && r.has(t.y! * W + t.x!)) ut.push({ k: t.k, n: 1, x: t.x!, y: t.y!, t });
+  for (const a of stacksOf(s)) if (r.has(a.y * W + a.x) && garAttNa(s, a.x, a.y)) { const n = Math.floor(arAgd(a, f.ag) + 1e-9); if (n >= 1) ut.push({ k: a.k, n, x: a.x, y: a.y }); }
+  for (const t of lying(s)) if (t.agare === f.ag && r.has(t.y! * W + t.x!) && tingNas(s, t)) ut.push({ k: t.k, n: 1, x: t.x!, y: t.y!, t });
   return ut;
 }
 // så många av k som p skulle köpa: det hen saknar till sitt arbete och sina behov
@@ -168,9 +168,9 @@ export function stallaKlar(s: State, p: Person, t: Task) {
   const f = foretagOf(s).find(q => q.id === t.ref), x = Math.floor(t.tx), y = Math.floor(t.ty);
   if (f && rutor(s, f).some(q => q.x === x && q.y === y)) return tillbakaKlar(s, p, t, f, x, y); // från varubordet till förrådet (steg 15.1.99)
   if (!f) return;
-  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag);
+  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag && tingNas(s, q));
   if (g) { if (!ledigRutaFor(s, f, p)) return; g.x = g.y = undefined; g.lass = p.id; (t.ting ??= []).push(g.id); changed(s); return; }
-  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool), till = a && ledigRutaFor(s, f, p, a.k);
+  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool && garAttNa(s, x, y)), till = a && ledigRutaFor(s, f, p, a.k);
   if (!a || !till) return;
   const over = iHelaForradet(() => saljPart(s, f)?.over([]).find(w => w.k === a.k && !w.t)?.n ?? 0), // på hela förrådet, som när arbetet valdes (steg 15.1.14)
     max = Math.min(Math.floor(arAgd(a, f.ag) + 1e-9), Math.floor(over + 1e-9), platsFor(s, f, till.x, till.y, a.k)), r = ryms(s, p);
@@ -181,9 +181,9 @@ export function stallaKlar(s: State, p: Person, t: Task) {
 // varan på varubordet tas upp och bärs till förrådet som ägarens (backSpot i lager.ts)
 function tillbakaKlar(s: State, p: Person, t: Task, f: Foretag, x: number, y: number) {
   t.tillbaka = true;
-  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag);
+  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag && tingNas(s, q));
   if (g) { g.x = g.y = undefined; g.lass = p.id; (t.ting ??= []).push(g.id); changed(s); return; }
-  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool);
+  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool && garAttNa(s, x, y));
   if (!a) return;
   const max = Math.floor(arAgd(a, f.ag) + 1e-9), r = ryms(s, p);
   let n = 0;

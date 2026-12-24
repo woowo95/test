@@ -21,7 +21,7 @@ import { FOREST } from './vag';
 import { freeNear, roomAt } from './byggnad';
 import { iByn } from './omrade';
 import { eldPlats } from './karta';
-import { amountOf, bordanAv, iBordan, iRackhall, mayTake, ownsAmount, ownsId, put, use } from './lager';
+import { tingNas, amountOf, bordanAv, iBordan, iRackhall, mayTake, ownsAmount, ownsId, put, use } from './lager';
 import { kyrkaId } from './egendom';
 import { ata } from './naring';
 import { budIn, foljer, gravolKan, gravolSlut, hogtidKrav, hogtidMat, hogtidOlKvade, kyrkansAv, sorgkvade } from './kyrka';
@@ -563,7 +563,7 @@ export function myrOffret(s: State, tr: Tro): { ting?: Ting; k: string; v: numbe
   const id = kyrkaId(tr.id);
   let bast: { ting?: Ting; k: string; v: number } | undefined;
   for (const t of tingOf(s)) {
-    if (t.agare !== id || !(t.k in VAPEN || (t => !!t && PLAGG[t.plagg].plats === 'smycke')(kladAv(t.k)))) continue;
+    if (t.agare !== id || !tingNas(s, t) || !(t.k in VAPEN || (t => !!t && PLAGG[t.plagg].plats === 'smycke')(kladAv(t.k)))) continue;
     const v = tingVarde(t);
     if (!bast || v > bast.v) bast = { ting: t, k: t.k, v };
   }

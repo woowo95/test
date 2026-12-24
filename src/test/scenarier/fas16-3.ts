@@ -16285,6 +16285,49 @@ SCENARIER.flodforrad = {
       const torr = !vatt(at.y * W + at.x), n = SIM.getable(s, p, 'flinta'); torrt(s);
       ut.push([`det som ligger torrt men bakom vattnet går inte att ta (${n}), och efteråt går det (${SIM.getable(s, p, 'flinta')})`, torr && n === 0 && SIM.getable(s, p, 'flinta') === 2]);
     }
+    { // tingen på marken: det som väljs är det som går att nå, och tagandet frågar samma sak som räkningen
+      const { s, u, p, q } = grund(), hemma = nara(s, i => !SIM.iVattnetNu(s, i) && SIM.garAttNa(s, i % W, Math.floor(i / W)));
+      const nytt = (k: string, ag: number, at: { x: number; y: number }) => { const t = SIM.newTing(s, k, 1, ag); t.x = at.x; t.y = at.y; return t; };
+      const provaIgen = <T,>(f: (w: SIM.State) => T) => { const w = SIM.cloneState(s), under = f(w), v = SIM.cloneState(s); torrt(v); return { under, efter: f(v) }; };
+      // plaggen: byns skor och rockar när ingen har något på sig
+      s.ting = SIM.tingOf(s).filter(t => !SIM.SAKER[t.k]?.klad);
+      const rock = SIM.KLADER_AV.find(k => k.plagg === 'rock')!.k, plagg = new Set([rock, 'skor'].filter(k => SIM.SAKER[k]?.klad).flatMap(k => [nytt(k, SIM.BYN, u), nytt(k, SIM.BYN, u)]).map(t => t.id));
+      const pa = provaIgen(w => { for (const x of living(w)) x.warm = 0.4; SIM.stepKlader(w); return SIM.tingOf(w).filter(t => plagg.has(t.id) && t.bar !== undefined).length; });
+      ut.push([`ingen får på sig plaggen under vattnet (${pa.under} av ${plagg.size}), men när det sjunkit (${pa.efter})`, pa.under === 0 && pa.efter > 0]);
+      // drycken: krukan under vattnet står först bland tingen
+      s.ting = SIM.tingOf(s).filter(t => !t.inne);
+      const vat = nytt('lerkruka_stor', SIM.BYN, u), torr = nytt('lerkruka_stor', SIM.BYN, hemma);
+      for (const t of [vat, torr]) t.inne = { v: 'ol', n: 2, t: s.now };
+      const ol = provaIgen(w => { const i = (id: number) => SIM.tingOf(w).find(t => t.id === id)?.inne?.n ?? 0, fanns = SIM.vatskaAv(w, 'ol'), tog = SIM.taVatska(w, 'ol', 3); return { fanns, tog, vat: i(vat.id), torr: i(torr.id) }; });
+      ut.push([`ölet tas ur den torra krukan och inte ur den under vattnet (${JSON.stringify(ol.under)}), och efteråt ur båda (${JSON.stringify(ol.efter)})`, ol.under.fanns === 2 && ol.under.tog === 2 && ol.under.vat === 2 && ol.under.torr === 0 && ol.efter.fanns === 4 && ol.efter.tog === 3]);
+      for (const t of [vat, torr]) t.inne = { v: 'vatten', n: 1, t: s.now };
+      torr.inne = undefined;
+      const dr = provaIgen(w => SIM.DRYCKER.includes('vatten') && SIM.dryckFor(w, living(w).find(x => x.id === p.id)!) === 'vatten');
+      ut.push([`ingen väljer att dricka vattnet i krukan under vattnet (${dr.under}), men efteråt (${dr.efter})`, !dr.under && dr.efter]);
+      // örtkrukan: den mogna plockas inte och den tomma får ingen ört
+      s.ting = SIM.tingOf(s).filter(t => t !== vat && t !== torr);
+      const ort = (Object.keys(SIM.GRODOR) as SIM.GrodaSlag[]).find(g => (SIM.GRODOR[g] as SIM.GrodaDef).plats === 'kruka' && !(SIM.GRODOR[g] as SIM.GrodaDef).blom)!;
+      p.tek = { ...p.tek, odling: 1 }; SIM.setAmount(s, SIM.GRODOR[ort].fro, 5);
+      const mogen = nytt('lerkruka_liten', p.id, u), tom = nytt('lerkruka_liten', p.id, u); mogen.vaxt = { g: ort, v: 1 };
+      const kr = provaIgen(w => { const x = living(w).find(y => y.id === p.id)!; return [SIM.ortPlockaVal(w, x)?.id, SIM.ortSattaVal(w, x)?.t.id]; });
+      ut.push([`den mogna örtkrukan under vatten plockas inte och den tomma får ingen ört (${kr.under.join(', ')}), men efteråt (${kr.efter.join(', ')})`, kr.under.every(x => x === undefined) && kr.efter[0] === mogen.id && kr.efter[1] === tom.id]);
+      // bladet läses inte, och ledaren betalar inte med det hen inte kommer åt
+      s.ting = [];
+      const blad = nytt('blad', q.id, u); blad.skrift = { slag: 'lardom', av: { id: -1, namn: 'En skrivare' }, t: s.now, titel: 'Om faran', text: '', lar: { k: 'fara', a: 3, v: 1, c: 0.9, t: s.now, om: 'Ulv dog där' } as SIM.Lardom };
+      const lj = SIM.cloneState(s), las = (w: SIM.State) => { w.now = dagsljus; return SIM.lasVal(w, living(w).find(x => x.id === p.id)!)?.ref; }, dagsljus = lj.now - lj.now % SIM.DAY + 12 * SIM.HOUR;
+      const la = provaIgen(las);
+      ut.push([`bladet under vatten väljs inte att läsa (${la.under}), men efteråt (${la.efter})`, la.under === undefined && la.efter === blad.id]);
+      const be = provaIgen(w => SIM.betalning(w, living(w).find(x => x.id === q.id)!)?.id), utb = provaIgen(w => SIM.utbTing(w, living(w).find(x => x.id === q.id)!)?.id);
+      ut.push([`ägaren betalar inte med det och slår inte sönder det (${be.under}, ${utb.under}), men kan efteråt (${be.efter}, ${utb.efter})`, be.under === undefined && utb.under === undefined && be.efter === blad.id && utb.efter === blad.id]);
+      // rövaren tar inget redskap ur vattnet
+      s.ting = []; const yxa = nytt('stenyxa', SIM.BYN, u);
+      const rov = provaIgen(w => {
+        w.stackar = []; SIM.changed(w); const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!;
+        for (const x of living(w)) { x.x = 2; x.y = 2; } r.x = u.x + 0.5; r.y = u.y + 0.5;
+        SIM.iFarten(w, f, r, 1e6); return !SIM.tingOf(w).some(t => t.id === yxa.id);
+      });
+      ut.push([`rövaren griper inte yxan under vattnet (${rov.under}), men efteråt (${rov.efter})`, !rov.under && rov.efter]);
+    }
     return ut;
   },
 };

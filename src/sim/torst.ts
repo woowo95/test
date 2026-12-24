@@ -42,7 +42,7 @@ import { hjalperFange } from './fangelse';
 import { RECEPTVATTEN, Ting, freeTools, harMed, ingenHar, ledigtSom, tingOf, toolsOf, vattenI, vattenIByn } from './agande';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { tillverkVill } from './forradsmal';
-import { amountOf, iHelaForradet } from './lager';
+import { tingNas, amountOf, iHelaForradet } from './lager';
 import { getable, isFamily } from './behov';
 import { kanGoras } from './stationer';
 import { knows } from './teknik';
@@ -391,7 +391,7 @@ export function vattenFylld(s: State, p: Person, t: Task) {
   if (t.ref === FYLL && !t.falt) { // till örtköket: säcken står fylld tills någon kokar med den
     // kärlet i handen, eller annars ett med plats; aldrig ett kärl med något annat i. Vattnet läggs till det som redan finns i
     // kärlet, upp till det kärlet rymmer (steg 16.3.100)
-    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id && harPlats(q)) ?? toolsOf(s, karl).find(harPlats);
+    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id && harPlats(q)) ?? toolsOf(s, karl).find(q => harPlats(q) && tingNas(s, q));
     // kärlet ställs ned fyllt, så att den som kokar kan ta vattnet eller koka i krukan (steg 16.3.100)
     if (t.tool && k) { k.inne = { v: 'vatten', n: Math.min(karRymmer(k), (k.inne?.n ?? 0) + 1) }; wearUsed(s, p, 1); count(s, 'sack fylld'); if (k.hos === p.id) k.hos = undefined; } // vattnet i säcken eller krukan (steg 9.4.14)
     return;
@@ -432,7 +432,7 @@ export function vardarHamtar(s: State, g: Person, q: Person) {
   if (!torstVarre(q, trycks) || barsVatten(s, g, q)) return false;
   const d = vattenVal(s, g);
   if (d?.ref !== q.id) return false;
-  const karl = d.karl ? toolsOf(s, d.karl).filter(k => k.x !== undefined && k.y !== undefined).map(k => ({ x: k.x!, y: k.y! })) : []; // hen går om det närmaste kärlet
+  const karl = d.karl ? toolsOf(s, d.karl).filter(k => k.x !== undefined && k.y !== undefined && tingNas(s, k)).map(k => ({ x: k.x!, y: k.y! })) : []; // hen går om det närmaste kärlet
   const till = Math.min(...(karl.length ? karl : [g]).map(k => Math.hypot(k.x - g.x, k.y - g.y) + Math.hypot(d.spot.x - k.x, d.spot.y - k.y)));
   return hinnerGa(q, ((till + Math.hypot(q.x - d.spot.x, q.y - d.spot.y)) / GANG.fart + TORST.fyllSek) / HOUR_S, trycks);
 }
@@ -442,7 +442,7 @@ export function vardarHamtar(s: State, g: Person, q: Person) {
 export function vardVatten(s: State, g: Person, t: Task) {
   const q = t.ref === g.id ? undefined : byId(s, t.ref);
   if (!q || !torstig(q, 0) || Math.hypot(q.x - g.x, q.y - g.y) > 2) return;
-  const k = tingOf(s).find(x => vattenI(x) >= 1 && !(x.agare !== undefined && x.agare < 0) && (harMed(g, x) || ingenHar(x) && x.x !== undefined && x.y !== undefined && Math.hypot(x.x + 0.5 - g.x, x.y + 0.5 - g.y) <= 2)); // inte kyrkans kärl
+  const k = tingOf(s).find(x => vattenI(x) >= 1 && !(x.agare !== undefined && x.agare < 0) && (harMed(g, x) || ingenHar(x) && x.x !== undefined && x.y !== undefined && tingNas(s, x) && Math.hypot(x.x + 0.5 - g.x, x.y + 0.5 - g.y) <= 2)); // inte kyrkans kärl
   if (!k) {
     if (t.ropV || !tortarFarligt(q) || barsVatten(s, g, q)) return;
     t.ropV = true;

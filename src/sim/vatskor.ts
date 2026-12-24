@@ -144,7 +144,7 @@ export function taVatska(s: State, v: VatskaId, n: number) {
   let kvar = n;
   for (const t of tingOf(s)) {
     if (kvar <= 0) break;
-    if (t.inne?.v !== v || kyrkans(t)) continue;
+    if (t.inne?.v !== v || kyrkans(t) || !tingNas(s, t)) continue; // samma behållare som vatskaAv räknar
     const d = Math.min(kvar, t.inne.n);
     t.inne.n -= d; kvar -= d;
     if (t.inne.n <= 0) t.inne = undefined;
@@ -212,7 +212,7 @@ export function kvallsVal(s: State, p: Person): VatskaId | undefined {
   return bast;
 }
 // vattnet i en lerkruka (av snön, steg 10.2.50); vattnet i säckarna bärs till fälten och till den som inte kan gå (torst.ts)
-const vattenKruka = (s: State) => tingOf(s).find(t => t.inne?.v === 'vatten' && t.inne.n > 0 && !!krukaAv(t.k));
+const vattenKruka = (s: State) => tingOf(s).find(t => t.inne?.v === 'vatten' && t.inne.n > 0 && !!krukaAv(t.k) && tingNas(s, t));
 // en vätska med fältet vidEld (snön) smälter medan krukan står vid en eld som brinner (KRUKA.nara), inte när det brinner någon annanstans
 // i byn (steg 16.3.211). Tiden där räknas varje minut (eldTid i kruka.ts), så att den står still när elden slocknat
 const smalter = (t: Ting) => t.inne && (VATSKOR[t.inne.v] as VatskaDef).vidEld;
@@ -237,7 +237,7 @@ torstDryck.snoKruka = (s, p) => {
 };
 torstDryck.krukSaknas = s => krukSaknas(s);
 // krukan p kom till, om den står kvar där
-const krukaVid = (s: State, p: Person, id?: number) => { const t = tingOf(s).find(q => q.id === id); return t && ingenHar(t) && t.x !== undefined && Math.hypot(t.x + 0.5 - p.x, t.y! + 0.5 - p.y) <= 2 ? t : undefined; };
+const krukaVid = (s: State, p: Person, id?: number) => { const t = tingOf(s).find(q => q.id === id); return t && ingenHar(t) && t.x !== undefined && tingNas(s, t) && Math.hypot(t.x + 0.5 - p.x, t.y! + 0.5 - p.y) <= 2 ? t : undefined; };
 torstDryck.snoIn = (s, p, id) => {
   const h = tingOf(s).find(q => q.id === id && q.hos !== undefined);
   if (h && (smalter(h) || ledigaFor(s, 'sno', p).includes(h)) && tingLedigt(s, h, p)) { const at = ledigRuta(s, h); urHanden(h); h.x = at.x; h.y = at.y; } // krukan blev kvar i någons hand: hen får den där hen gick för att ta den (snoKruka, steg 16.3.446)
@@ -248,7 +248,7 @@ torstDryck.snoIn = (s, p, id) => {
   }
   return t?.inne && (smalter(t) || t.inne.v === VATSKOR.sno.vidEld.blir) ? t.id : undefined;
 };
-torstDryck.snoDrick = (s, id) => { const t = tingOf(s).find(q => q.id === id); if (t?.inne?.v !== VATSKOR.sno.vidEld.blir || !ingenHar(t)) return false; t.inne.n -= 1; if (t.inne.n <= 0) t.inne = undefined; return true; };
+torstDryck.snoDrick = (s, id) => { const t = tingOf(s).find(q => q.id === id); if (t?.inne?.v !== VATSKOR.sno.vidEld.blir || !ingenHar(t) || !tingNas(s, t)) return false; t.inne.n -= 1; if (t.inne.n <= 0) t.inne = undefined; return true; };
 // det i krukan t har smält: den har stått så länge det tar vid en eld som brinner
 function snoSmalt(s: State, t: Ting) {
   const d = smalter(t);
@@ -322,7 +322,7 @@ function vatskeKrukor(s: State) {
   for (const v of Object.keys(VATSKEMAL) as VatskaId[]) {
     const m = VATSKEMAL[v]!, k = slagFor(v, m.per), mal = krukaAv(k) ? m.vill(s) : 0;
     if (mal <= 0) continue;
-    const annat = tingOf(s).reduce((a, t) => a + (t.inne?.v === v && !krukaAv(t.k) ? t.inne.n : 0), 0);
+    const annat = tingOf(s).reduce((a, t) => a + (t.inne?.v === v && !krukaAv(t.k) && tingNas(s, t) ? t.inne.n : 0), 0);
     const n = Math.ceil((mal - annat) / Math.min(m.per, karRymmerAv(k)) - 1e-9);
     if (n > 0) r.push({ v, k, n });
   }
@@ -335,7 +335,7 @@ const krukorTill = (v: VatskaId) => passarI(v).filter(k => krukaAv(k)); // lerkr
 // passar kan inte ta emot den
 export function vatskeSlag(s: State) {
   const passar = krukorTill, brist: Record<string, number> = {};
-  const krukor = tingOf(s).filter(t => krukaAv(t.k) && !kyrkans(t)), tomma: Record<string, number> = {};
+  const krukor = tingOf(s).filter(t => krukaAv(t.k) && !kyrkans(t) && tingNas(s, t)), tomma: Record<string, number> = {};
   for (const t of krukor) if (!t.inne && !t.vaxt && !t.kok) tomma[t.k] = (tomma[t.k] ?? 0) + 1;
   for (const { v, k, n } of vatskeKrukor(s).sort((a, b) => passar(a.v).length - passar(b.v).length)) {
     let kvar = Math.max(0, n - krukor.filter(t => t.inne?.v === v).length);
@@ -356,7 +356,7 @@ export const KARARBETEN: Record<string, (s: State) => KarArbete[]> = {
 // eller bränns är på väg: varje sådan täcker ett arbete som den passar, och det som passar i minst antal slag får sin först
 function krukVantas(s: State) {
   const pa: Record<string, number> = {}, fattas: Record<string, number> = {}, passar = (a: KarArbete) => a.v ? krukorTill(a.v) : [a.k];
-  for (const t of tingOf(s)) if (krukaAv(t.k) && t.ler !== undefined) pa[t.k] = (pa[t.k] ?? 0) + 1;
+  for (const t of tingOf(s)) if (krukaAv(t.k) && t.ler !== undefined && tingNas(s, t)) pa[t.k] = (pa[t.k] ?? 0) + 1;
   for (const a of Object.values(KARARBETEN).flatMap(f => f(s)).filter(a => krukaAv(a.k)).sort((a, b) => passar(a).length - passar(b).length)) {
     let kvar = a.n;
     for (const q of [a.k, ...passar(a)]) { const d = Math.min(kvar, pa[q] ?? 0); if (d > 0) { pa[q] -= d; kvar -= d; fattas[q] ??= 0; } }
@@ -364,7 +364,7 @@ function krukVantas(s: State) {
   }
   return fattas;
 }
-const krukorAv = (s: State, k: string, raknas?: (t: Ting) => boolean) => tingOf(s).reduce((n, t) => n + (t.k === k && (!raknas || raknas(t)) ? 1 : 0), 0);
+const krukorAv = (s: State, k: string, raknas?: (t: Ting) => boolean) => tingOf(s).reduce((n, t) => n + (t.k === k && tingNas(s, t) && (!raknas || raknas(t)) ? 1 : 0), 0);
 // byn minns behovet när ett arbete inte hittar någon ledig kruka, som facklorna (facklaSaknas i ljus.ts): så många krukor som byn då
 // behövde, de den har (eller vill ha i alla fall, krukGrund) och de som fattas, och så många av varje slag. Är nog många på väg fattas
 // ingen: behovet är då det det var, inte större för att krukorna blivit fler, och byn minns det tills arbetet fått sin kruka. Räknas
@@ -374,7 +374,7 @@ export function krukSaknas(s: State) {
   if (gamla.some(b => b[0] === s.now)) return; // räknat i samma ögonblick
   const fattas = krukVantas(s), slag = Object.keys(fattas), n = slag.reduce((a, k) => a + fattas[k], 0);
   if (!slag.length) return;
-  const antal = n && Math.max(tingOf(s).filter(t => krukaAv(t.k)).length, krukGrund(s)) + n;
+  const antal = n && Math.max(tingOf(s).filter(t => krukaAv(t.k) && tingNas(s, t)).length, krukGrund(s)) + n;
   const nya = slag.map((k): KrukBehov => [s.now, fattas[k] ? antal : gamla.filter(b => b[2] === k).pop()?.[1] ?? 0, k, krukorAv(s, k) + fattas[k]]);
   // det som är äldre än ett dygn, eller där det nya behovet av samma slag är minst lika stort, tas bort
   s.krukBehov = [...gamla.filter(b => b[0] > s.now - DAY && !nya.some(q => q[2] === b[2] && q[1] >= b[1] && q[3] >= b[3])), ...nya];
@@ -396,7 +396,7 @@ export function krukSlag(s: State) {
 // ---------- osten (steg 12.4.7) ----------
 // mjölken som annars skulle surna: den del av en vätska med hållbarhet som stått mer än OSTEN.surnar av sin tid
 export const OSTEN = balans('osten', { surnar: 0.5 });
-export const surnarSnart = (s: State, v: VatskaId) => { const h = (VATSKOR[v] as VatskaDef).haller; return h === undefined ? 0 : tingOf(s).reduce((n, t) => n + (t.inne?.v === v && !kyrkans(t) && t.inne.t !== undefined && s.now - t.inne.t >= OSTEN.surnar * h * DAY ? t.inne.n : 0), 0); };
+export const surnarSnart = (s: State, v: VatskaId) => { const h = (VATSKOR[v] as VatskaDef).haller; return h === undefined ? 0 : tingOf(s).reduce((n, t) => n + (t.inne?.v === v && !kyrkans(t) && tingNas(s, t) && t.inne.t !== undefined && s.now - t.inne.t >= OSTEN.surnar * h * DAY ? t.inne.n : 0), 0); };
 // en behållare av sorten k som blir ledig när n av vätskan v tas: tom, eller med högst n av v i
 export const karSomBlirLedig = (s: State, k: string, v?: string, n = 0, p?: Person) => forstAv(p, tingOf(s).filter(t => t.k === k && !t.vaxt && !t.kok && t.ler === undefined && !kyrkans(t) && (!t.inne || t.inne.v === v && t.inne.n <= n) && tingLedigt(s, t, p)));
 // n av vätskan v tas, ur behållaren forst först

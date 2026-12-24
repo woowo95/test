@@ -400,7 +400,7 @@ export function stepKlader(s: State) {
       if (pls.some(q => bytt.has(q))) continue;
       let best: Ting | undefined;
       for (const t of avSlag.get(k) ?? []) {
-        if (t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || !lends(s, t.agare, p)) continue; // det heliga tinget bärs inte (steg 10.3.20)
+        if (t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || !tingNas(s, t) || !lends(s, t.agare, p)) continue; // det heliga tinget bärs inte (steg 10.3.20)
         if (!best || rang(p, t) < rang(p, best) || (rang(p, t) === rang(p, best) && t.c > best.c)) best = t;
       }
       if (!best) continue;
@@ -427,7 +427,7 @@ export function varmarePlagg(s: State, p: Person): { t: Ting; nu?: Ting }[] {
 // p tar på sig plagget och tar av det hen hade på samma plats
 export function klaPaKlar(s: State, p: Person, tk: Task) {
   const q = (s.ting ?? []).find(o => o.id === tk.ref), pl = q && SAKER[q.k]?.klad?.plats;
-  if (!q || !pl || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined) return;
+  if (!q || !pl || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || !tingNas(s, q)) return;
   for (const t of paSig(s, p)) if (kladPlatser(t.k).some(x => kladPlatser(q.k).includes(x))) t.bar = undefined;
   q.bar = p.id; q.x = q.y = q.vid = undefined; count(s, 'klaPaVarmt');
 }
@@ -467,7 +467,7 @@ export function rustaVal(s: State, p: Person) {
 // p tar på sig rustningen och tar av det hen hade på samma plats, som när ett plagg tas på (klaPaKlar)
 export function rustaKlar(s: State, p: Person, t: Task) {
   const q = (s.ting ?? []).find(o => o.id === t.ref);
-  if (!q || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined) return;
+  if (!q || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || !tingNas(s, q)) return;
   for (const o of paSig(s, p)) if (kladPlatser(o.k).some(x => kladPlatser(q.k).includes(x))) o.bar = undefined;
   q.bar = p.id; q.x = q.y = q.vid = undefined; count(s, 'rustad');
 }

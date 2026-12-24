@@ -7,7 +7,7 @@
 // släde går stenen inte att frakta, och då planeras inget av sten
 import { balans } from './balans';
 import { count, forstaGang, log } from './folk';
-import { dropLoad } from './lager';
+import { tingNas, dropLoad } from './lager';
 import { groundOf } from './mark';
 import { bynsMitt, omrade } from './omrade';
 import { viktOf } from './saker';
@@ -64,7 +64,7 @@ function sokBerg(s: State, m: { x: number; y: number }, t: ArrayLike<number>, R:
 export function storstaLass(s: State) {
   let l = 0;
   for (const f of Object.values(FORDON)) {
-    if (!f.tar || !tingOf(s).some(g => g.k === f.sak)) continue;
+    if (!f.tar || !tingOf(s).some(g => g.k === f.sak && tingNas(s, g))) continue;
     if (f.drar === 'djur') for (const d of tamdjurOf(s)) { if (tamArt(d.art).styrka) l = Math.max(l, lassAv(f, d)); }
     else l = Math.max(l, lassAv(f));
   }

@@ -51,7 +51,7 @@ export function protesFor(s: State, q: Person): { k: string; t: Ting } | undefin
     const fria = ledig(s, q, k);
     if (!fria.length) continue;
     const fore = living(s).filter(o => o !== q && (behov(o, k) > behov(q, k) || behov(o, k) === behov(q, k) && behov(o, k) > 0 && o.id < q.id)).length;
-    if (fore < tingOf(s).filter(t => fri(t, k, a => a === 0)).length + (fria.some(t => t.agare === q.id) ? 1 : 0)) return { k, t: fria.find(t => t.agare === q.id) ?? fria[0] };
+    if (fore < tingOf(s).filter(t => fri(t, k, a => a === 0) && tingNas(s, t)).length + (fria.some(t => t.agare === q.id) ? 1 : 0)) return { k, t: fria.find(t => t.agare === q.id) ?? fria[0] };
   }
   return undefined;
 }
