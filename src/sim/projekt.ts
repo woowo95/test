@@ -4,7 +4,7 @@ import { bestamd, han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
 import { eldForst, narmasteEld, woodDays } from './eld';
 import { STATIONSELD, eldKan, eldLockar } from './stationseld';
-import { formasAvLera, krukaBrannBrist, krukaBrannUppgift, krukaBrannaVal } from './kruka';
+import { brandEllerPaVag, formasAvLera, krukaBrannBrist, krukaBrannUppgift, krukaBrannaVal } from './kruka';
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
 import { Act, DAY, HOUR, Person, SEC, State } from './typer';
@@ -158,7 +158,7 @@ export interface ProjektDef {
   // vintern). Projektet ärver det som vikt, gånger PROJEKT_TAL.spel, på samma väg som det ärver värde och brist av materialet
   spel?(s: State): number;
   // det sista ledet (steg 16.3.496): det projektet redan gjort som väntar på ett led till innan det är färdigt (den torra krukan som
-  // ska brännas). Det har projektets vikt som en ny, men bristen (och det egna) räknar bara de färdiga, och det kostar bara tiden som är kvar (sistaVarde)
+  // ska brännas). Det har projektets vikt som en ny, men bristen (och det egna) räknar de färdiga och de som någon redan gör det sista ledet på, och det kostar bara tiden som är kvar (sistaVarde)
   sista?(s: State, p: Person, fam: readonly Person[]): { u: Uppgift; brist: number; egen: number } | undefined;
   kar?(s: State): KarArbete | undefined; // den behållare som fattas (slaget, och vätskan när också andra slag duger) när allt annat till projektet finns och ingen är ledig (steg 16.3.209): projektet saknar den i projektSaknar
   vantar?(s: State): Record<string, number>; // det de påbörjade väntar på, vem som än bygger vidare (steg 16.3.92): projektets brist i projektSaknar, ingen buffert
@@ -212,7 +212,7 @@ const redskap = (g: string): ProjektDef => {
     egen: (s, fam) => villAv(s, g) > 0 && !tingOf(s).some(t => t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0, // ingen i familjen äger ett
     sista: GORS[g].some(formasAvLera) ? (s, p, fam) => {
       const v = krukaBrannaVal(s, p, g);
-      return v && { u: krukaBrannUppgift(v.t), brist: krukaBrannBrist(s, v.t), egen: v.t.agare === p.id && villAv(s, g) > 0 && !tingOf(s).some(t => t.ler === undefined && t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0 };
+      return v && { u: krukaBrannUppgift(v.t), brist: krukaBrannBrist(s, v.t, p), egen: v.t.agare === p.id && villAv(s, g) > 0 && !tingOf(s).some(t => brandEllerPaVag(s, t, p) && t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0 };
     } : undefined,
     kostnad: () => grundvarde(k),
     arbete: { act: g as Act, k, min: minOf(k) },
