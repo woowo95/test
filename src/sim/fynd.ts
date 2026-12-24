@@ -133,7 +133,7 @@ const JAKT_PASSAR: Record<Markslag, number> = { skog: 0.85, ung: 0.9, buske: 1.2
 // kaninernas värde på rutan i: marken g, skygghet sky (0 nära folk, 1 långt bort) och mönstret m
 const jaktBas = (g: Ground, sky: ArrayLike<number>, i: number, m: number) => isSoil(g.tiles[i]) ? JAKT_PASSAR[markslag(g, i)] * (0.15 + 1.3 * m) * FANGST.jaktFaktor * sky[i] : 0;
 // ängen (steg 16.3.490): gräset, högt eller nedtrampat till kort. Det som växer där står kvar när någon kliver på rutan och är borta
-// först när marken är bar
+// först när marken är bar. I en ny by är allt gräs högt, så fläckarna i mönstren är lika många som när växterna bara växte i högt gräs
 const ANG = new Set<Markslag>(['hog', 'kort']);
 // skogsbrynet: en ruta med gräs eller ungskog intill skogen (de fyra grannarna)
 const BRYN = new Set<Markslag>(['ung', 'buske', 'hog', 'kort']);

@@ -342,6 +342,17 @@ SCENARIER.trampadvaxt = {
       ut.push([`${FYND[k].namn}: gräset på rutan är nedtrampat till kort (${trampade} av ${turer}), och växten står kvar (${kvar})`, turer === 3 && trampade === turer && kvar === turer]);
       ut.push([`${FYND[k].namn}: den som går dit kommer hem med den (${antal.join(', ')} ${sak})`, hem === turer]);
     }
+    // en ny by: allt gräs är högt, så det finns lika många rika rutor runt byn som när växterna bara växte i högt gräs
+    let rika = 0, rikaHog = 0, kort = 0;
+    for (const seed of [4, 5, 7]) {
+      const s = by(seed), g = groundOf(s), m = bynsMitt(s);
+      for (let y = Math.floor(m.y - SIM.PLATS.dagY); y < m.y + SIM.PLATS.dagY; y++) for (let x = Math.floor(m.x - SIM.PLATS.dagX); x < m.x + SIM.PLATS.dagX; x++) {
+        if (!inMap(x, y) || !SIM.isSoil(g.tiles[y * W + x])) continue;
+        const slag = markslag(g, y * W + x); if (slag === 'kort') kort++;
+        for (const k of Object.keys(VAXT) as (keyof typeof VAXT)[]) if (SIM.rikNu(s, k, x + 0.5, y + 0.5) >= SIM.ODLING.froLeta) { rika++; if (slag === 'hog') rikaHog++; }
+      }
+    }
+    ut.push([`runt en ny by finns lika många rika rutor som när växterna bara växte i högt gräs (${rika} mot ${rikaHog}, ${kort} rutor kort gräs)`, rika > 0 && rika === rikaHog]);
     // alla rader i FYND: någon går över varje jordruta en gång, och det som växte där står kvar
     const s = by(4), t = SIM.cloneState(s), g = groundOf(t), steg = FYND_IDS.map(() => ({ fore: 0, borta: 0 }));
     for (const b of [s, t]) SIM.orortOf(b); // nött mark räknas en gång om dygnet
