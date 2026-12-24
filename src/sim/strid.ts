@@ -507,7 +507,7 @@ export interface Kampe {
   skador: { d: Kroppsdel; k: SkadaTyp; g: number; ny: number; fast?: 1; av?: 1; ont?: number; hud?: number }[]; // hud = så mycket av graden som spräckte huden (VAPEN, steg 16.3.182) // ont = slagets grad i brottningen, där det gör ont utan att bli ett sår (steg B.63). av = delen höggs av (olyckshugget, steg 9.5.22) // ny = öppet sår som blöder (1) eller levrat (0), fast = ett spjut sitter kvar
   blod: number; modNu: number; lage: KampeLage;
   fastnat?: true; // på väg till sin plats vid målet men kom inte ett steg fram: en vän som väntar på hen väntar förgäves (steg 16.3.477)
-  tillP?: { x: number; y: number; px: number; py: number }; /* det hen är på väg till på marken och platsen hen når det från (steg 16.3.477) */ runtP?: { x: number; y: number; tx: number; ty: number /* dit hen är på väg: vägen gäller tills det flyttat sig mer än en kropp (steg 16.3.495) */; mal?: number; till?: true /* vägen till det i tillP */; hela?: true /* en omväg utanför STRID.runtUt: hen släpper den när målet syns (steg 16.3.477) */; om?: true /* en omväg till platsen vid målet: den räknas om vid varje punkt tills den raka vägen dit är fri (steg 16.3.477) */ }; /* punkten på vägen runt dem som står i vägen */ overraskad?: number; /* den som inte sett sin anfallare komma (steg B.30): så många sekunder till innan hen märker det, om ingen slår henne eller honom först */ vant: number; platsV?: { m: number; i: number; x: number; y: number }; /* platsen vid målet m som hen går till (steg B.34), och var målet stod när hen valde den (steg 16.3.289) */ runtSida?: 1 | -1; /* åt det håll hen går runt någon (steg B.20) ... */ runtMot?: { x: number; y: number; mal?: number }; /* ... och dit hen var på väg när hen valde sidan (steg 16.3.289) */ oppning?: number; kastVant?: number; mal?: number; backar?: true; // sekunder till nästa slag, sedan väntan på en öppning hos den som står och slåss (STRID.glesare) och för nästa kast in i en närstrid, målet, och om hen backar undan för att hämta andan
+  tillP?: { x: number; y: number; px: number; py: number }; /* det hen är på väg till på marken och platsen hen når det från (steg 16.3.477) */ runtP?: { x: number; y: number; tx: number; ty: number /* dit hen är på väg: vägen gäller tills det flyttat sig mer än en kropp (steg 16.3.495) */; mal?: number; till?: true /* vägen till det i tillP */; hela?: true /* en omväg utanför STRID.runtUt: hen släpper den när målet syns (steg 16.3.477) */; om?: true /* en omväg till platsen vid målet: den gås punkt för punkt tills den raka vägen dit är fri (steg 16.3.477) */; rest?: [number, number][] /* resten av den, från platsen räknat: den söks inte om så länge den är fri (steg 16.3.495) */ }; /* punkten på vägen runt dem som står i vägen */ overraskad?: number; /* den som inte sett sin anfallare komma (steg B.30): så många sekunder till innan hen märker det, om ingen slår henne eller honom först */ vant: number; platsV?: { m: number; i: number; x: number; y: number }; /* platsen vid målet m som hen går till (steg B.34), och var målet stod när hen valde den (steg 16.3.289) */ runtSida?: 1 | -1; /* åt det håll hen går runt någon (steg B.20) ... */ runtMot?: { x: number; y: number; mal?: number }; /* ... och dit hen var på väg när hen valde sidan (steg 16.3.289) */ oppning?: number; kastVant?: number; mal?: number; backar?: true; // sekunder till nästa slag, sedan väntan på en öppning hos den som står och slåss (STRID.glesare) och för nästa kast in i en närstrid, målet, och om hen backar undan för att hämta andan
   slag: number; traffar: number; gjort: number; // för rapporten: slag, träffar och summan av skadornas grad
   reserv?: Vapen; skott?: number; // steg 3.7.7: reservvapnet i bältet och kasten som är kvar
   ammo?: Record<string, number>; // det hen har kvar att skjuta och kasta: pilarna (av slaget pil) och stenarna (steg 15.1.69 och 16.3.366). Kämpen i arenan utan person har inget tal: då gäller vapnets antal (skottTill)
@@ -800,13 +800,13 @@ const rutAv = (st: Strid) => st.karta ? 0.5 : 0.25;
 // (flykt: hindren med sina avstånd, och bara den vägen; utan en väg förbi dem svarar den undefined, steg B.31)
 // På kartan söks vägen först i ett fönster kring de två (STRID.runtUt rutor åt varje håll), och finns ingen väg där men längre bort (en
 // lång vägg eller en vik, nas) söks den över hela kartan (steg 16.3.477). hela = vägen är en sådan omväg
-function vagRunt(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], flykt?: Vaj[]): [number, number, hela?: true] | undefined {
+function vagRunt(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], flykt?: Vaj[]): [number, number, true | undefined, [number, number][]] | undefined {
   const p = vagInom(st, k, mx, my, fi, STRID.runtUt, flykt);
-  if (p || flykt || !st.karta || !nas(st, k, { x: mx, y: my }, k)) return p;
+  if (p || flykt || !st.karta || !nas(st, k, { x: mx, y: my }, k)) return p && [p[0], p[1], undefined, p[2]];
   const q = vagInom(st, k, mx, my, fi, Math.max(st.w, st.h));
-  return q && [q[0], q[1], true];
+  return q && [q[0], q[1], true, q[2]];
 }
-function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: number, flykt?: Vaj[]): [number, number] | undefined {
+function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: number, flykt?: Vaj[]): [number, number, [number, number][]] | undefined {
   const ox = st.karta ? Math.max(0, Math.floor(Math.min(k.x, mx) - ut)) : 0, oy = st.karta ? Math.max(0, Math.floor(Math.min(k.y, my) - ut)) : 0;
   const bw = st.karta ? Math.min(st.w, Math.ceil(Math.max(k.x, mx) + ut)) - ox : st.w, bh = st.karta ? Math.min(st.h, Math.ceil(Math.max(k.y, my) + ut)) - oy : st.h;
   const RUT = rutAv(st), W = Math.ceil(bw / RUT), H = Math.ceil(bh / RUT), cell = (x: number, y: number) => clamp(Math.floor((y - oy) / RUT), 0, H - 1) * W + clamp(Math.floor((x - ox) / RUT), 0, W - 1);
@@ -839,7 +839,7 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
     if (prev[till] < 0) continue;
     const vag: number[] = [];
     for (let c = till; c !== fran; c = prev[c]) vag.push(c);
-    for (let i = 0; i < vag.length; i++) { const [px, py] = mitt(vag[i]); if (i === vag.length - 1 || sikt(st, k.x, k.y, px, py) && fritt(k, px, py, flykt ?? fasta)) return i === 0 ? [mx, my] : [px, py]; }
+    for (let i = 0; i < vag.length; i++) { const [px, py] = mitt(vag[i]); if (i === vag.length - 1 || sikt(st, k.x, k.y, px, py) && fritt(k, px, py, flykt ?? fasta)) return i === 0 ? [mx, my, []] : [px, py, [[mx, my], ...vag.slice(1, i).map(mitt)]]; }
   }
   return undefined;
 }
@@ -892,6 +892,13 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
   if (k.runtP && k.runtP.mal === k.mal && Math.hypot(k.runtP.tx - mx, k.runtP.ty - my) <= STRID.kropp && k.lage !== 'flykt' && !((k.runtP.hela || k.runtP.om) && sikt(st, k.x, k.y, mx, my) && (!k.runtP.om || fritt(k, mx, my, hinder())))) { // på väg runt: till punkten på vägen innan hen går rakt på igen
     const q = k.runtP, qd = Math.hypot(q.x - k.x, q.y - k.y), ql = Math.min(langd, qd), qx = k.x + (q.x - k.x) / qd * ql, qy = k.y + (q.y - k.y) / qd * ql;
     if (qd > 0.1 && fri(st, k, qx, qy, fi, mx, my)) { k.x = qx; k.y = qy; return; }
+    if (q.om && qd <= 0.1) { // framme vid punkten: till nästa på samma väg, om den är fri
+      const fria = hinder(), n = (q.rest ?? []).findIndex(([x, y]) => sikt(st, k.x, k.y, x, y) && fritt(k, x, y, fria));
+      if (n >= 0) {
+        const [x, y] = q.rest![n], nd = Math.hypot(x - k.x, y - k.y), nl = Math.min(langd, nd), nx = k.x + (x - k.x) / Math.max(1e-6, nd) * nl, ny = k.y + (y - k.y) / Math.max(1e-6, nd) * nl;
+        if (nd > 0.1 && fri(st, k, nx, ny, fi, mx, my)) { k.x = nx; k.y = ny; k.runtP = { ...q, x, y, rest: q.rest!.slice(0, n) }; return; }
+      }
+    }
     om = !!q.om;
   }
   k.runtP = undefined;
@@ -913,19 +920,19 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
       const r = r0 * sida;
       const nx = clamp(k.x + Math.cos(v + r) * l, KANT, st.w - KANT), ny = clamp(k.y + Math.sin(v + r) * l, KANT, st.h - KANT);
       if (fri(st, k, nx, ny, fi, mx, my)) { k.x = nx; k.y = ny; if (!haller) valjSida(k, r > 0 ? 1 : -1, mx, my); return; }
-      fast ||= stangd(st, k, nx, ny) || ivagenAv(st, k, nx, ny, (_, o) => liggerIVagen(k, o) || o !== k && o.sida === k.sida && iStrid(o) && !!o.fastnat);
+      fast ||= stangd(st, k, nx, ny) || ivagenAv(st, k, nx, ny, (_, o) => liggerIVagen(k, o) || o !== k && o.sida === k.sida && iStrid(o) && (!!o.fastnat || ivrig(st, o)));
     }
     // stängt åt alla håll: vägen runt dem som står i vägen, vänner som fiender (som på flykten); finns ingen står hen kvar. På väg till sin
     // plats vid målet väntar hen på vännerna som står, för de flyttar sig, men inte på en vägg, vattnet, en vän som fallit eller en som själv väntar: då tar hen vägen runt (steg 16.3.477)
     if (vrid !== VRID && !fast) return;
   }
   const p = vagRunt(st, k, mx, my, fi, hinder());
-  if (!p) return;
+  if (!p) { if (vrid !== VRID && !om) k.runtMot = undefined; return; }
   const pd = Math.hypot(p[0] - k.x, p[1] - k.y), pl = Math.min(langd, pd);
   if (pd < 1e-6) return;
   const px = k.x + (p[0] - k.x) / pd * pl, py = k.y + (p[1] - k.y) / pd * pl;
   if (fri(st, k, px, py, fi, mx, my)) {
-    k.x = px; k.y = py; k.runtP = { x: p[0], y: p[1], tx: mx, ty: my, mal: k.mal, ...(vrid !== VRID ? { om: true } : {}) };
+    k.x = px; k.y = py; k.runtP = { x: p[0], y: p[1], tx: mx, ty: my, mal: k.mal, ...(vrid !== VRID ? { om: true, rest: p[3] } : {}) };
     const kors = dx * (p[1] - py) - dy * (p[0] - px); // vägen runt är omräknad: sidan blir den vägen går åt
     if (Math.abs(kors) > 1e-6) valjSida(k, kors > 0 ? 1 : -1, mx, my);
   }
@@ -966,6 +973,8 @@ function gaTill(st: Strid, k: Kampe, p: { x: number; y: number }, dt: number) {
   return k.x !== x0 || k.y !== y0;
 }
 // sidan k går runt dem som står i vägen åt, och dit hen var på väg när hen valde den (steg 16.3.289)
+// står o framme vid sitt mål och slåss? Då flyttar hen sig inte ur vägen
+const ivrig = (st: Strid, o: Kampe) => { const m = st.kampar.find(q => q.id === o.mal); return !!m && dist(o, m) <= VAP[o.vapen].rack; };
 // håller k sidan hen valt? Så länge målet är detsamma och det hen är på väg till inte flyttat sig mer än en kropp
 const hallerSida = (k: Kampe, mx: number, my: number) => k.runtSida !== undefined && k.runtMot?.mal === k.mal && !!k.runtMot && Math.hypot(k.runtMot.x - mx, k.runtMot.y - my) <= STRID.kropp;
 function valjSida(k: Kampe, sida: 1 | -1, mx: number, my: number) { k.runtSida = sida; k.runtMot = { x: mx, y: my, mal: k.mal }; }
