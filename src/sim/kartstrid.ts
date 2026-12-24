@@ -38,6 +38,7 @@ import { isFamily, ranEfter, setRanStrid } from './behov';
 import { EFTER, Efter, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
 import { ova } from './folk';
 import { eldPlats } from './karta';
+import { isLight } from './tid';
 import { avbryt } from './lager';
 import { die } from './liv';
 import { lista, och } from './ord';
