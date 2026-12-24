@@ -138,3 +138,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.500 Byns rustning hämtas vid larm
 
 - `npm run strid` (24 byar i 35 dygn, ungefär en timme datortid): hur många som är rustade och hur det går i striderna när byns och de lånade rustningarna hämtas vid larm. Sedan `koll` och `likhet` med de andra stegen i 16.3.
+
+## Steg 16.3.501 Den som har träben eller krycka går igen
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
