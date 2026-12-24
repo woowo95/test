@@ -9,11 +9,12 @@ import { balans } from './balans';
 import { DAY, HOUR, type Person, type State } from './typer';
 import { type Ting, allaTing, halvOf, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
-import { flaggaNu, flaggText, flaggVaxter, flaggVaxterFinns, radFlagga } from './flagga';
+import { flaggaNu, flaggText, flaggVal, flaggVaxter, flaggVaxterFinns, radFlagga } from './flagga';
 import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
-import { kronika } from './historik';
+import { spelTid } from './ord';
+import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelse } from './varldkronika';
 import { byHandelse } from './byrel';
@@ -21,10 +22,11 @@ import { roomAt } from './byggnad';
 import { ATERTAGET, ROVAT, ROVARRUST, rovarFlockar, rovarTarTing } from './rovare';
 import { STRIDLOGG, STRIDSLUT, STRIDSTART, type KartStrid } from './kartstrid';
 import { AVSIKTER } from './strid';
+import { SKOLDAR } from './radanfall';
 import { BYSORTER } from './radtal';
 import { ledareOf } from './styre';
 import { anseende, handelse } from './rykten';
-import { GJORD } from './redskap';
+import { BORJAD, GJORD } from './redskap';
 import { hotNu } from './forradsmal';
 import { laggTillProjekt, PROJEKT } from './projekt';
 import { grundvarde } from './varde';
@@ -49,19 +51,22 @@ const forlustNu = (s: State) => s.banerForlust ? Math.exp(-(s.now - s.banerForlu
 // byns baner
 export const banerOf = (s: State): Ting[] => tingOf(s).filter(t => t.k === 'baner');
 
+// flaggans färger väljs när vävningen börjar, bland färgerna byn kan få då (steg 16.3.420), och följer med det påbörjade: ett nytt
+// växtslag i byn medan banret vävs byter inte färgerna som banret väntade på
+BORJAD.baner = (s: State, _p: Person, t: Ting) => { t.fargMal = flaggVal(s); };
 // banret är vävt: det får flaggan som den ser ut nu, och blir byns
-// banret vävs ofärgat (steg 16.1.83): färgerna i flaggan som den ser ut nu väntar på var sitt bad vid örtköket (fargMal, farg.ts)
-GJORD.baner = (s: State, p: Person, t: Ting) => {
-  const plan = flaggaNu(s), fl = { ...plan }; delete fl.f1; delete fl.f2;
+// banret vävs ofärgat (steg 16.1.83): färgerna i flaggan (de valda, flaggaNu) väntar på var sitt bad vid örtköket (fargMal, farg.ts)
+GJORD.baner = (s: State, p: Person, t: Ting, halv?: Ting) => {
+  const plan = flaggaNu(s, halv?.fargMal), fl = { ...plan }; delete fl.f1; delete fl.f2;
   const mal = [plan.f1, plan.f2].filter((f): f is NonNullable<typeof f> => !!f);
   t.flagga = fl; t.agare = BYN; s.flagga = fl; if (mal.length) t.fargMal = mal;
   if (forstaGang(s, 'forstaBaner')) log(s, `Banret bär byns flagga: ${flaggText(fl).toLowerCase()}.`, 'world', [p.id]);
 };
 // projektet: som de andra redskapen, med en egen vikt och det som står på spel. Banret är byns: ingen familj saknar ett eget
 // (egen), så det görs för byns skull och inte som pyssel på fritiden
-// Färgerna i flaggan är material som banret behöver (steg 16.3.42): växterna till färgerna byn kan få (flaggVaxter i flagga.ts) står
+// Färgerna i flaggan är material som banret behöver (steg 16.3.42): växterna till de valda färgerna (flaggVaxter i flagga.ts) står
 // i receptet bredvid yllet och virket, så att projektet saknar dem (projektSaknar) och byn skördar eller samlar dem som annat
-// material, och banret vävs när de finns i förrådet. Vävningen tar dem inte: flaggFarger räknar dem när banret vävs, och baden vid
+// material, och banret vävs när de finns i förrådet. Vävningen tar dem inte: baden vid
 // örtköket tar dem (farg.ts). Ett påbörjat baner vävs färdigt
 if (PROJEKT.baner) {
   const bas = PROJEKT.baner;
@@ -83,7 +88,7 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
   s.banerForlust = { t: s.now, ...av !== undefined ? { av } : {} };
   count(s, 'banerTaget');
   const vem = radensNamn(s, av), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog byns baner.`;
-  log(s, text, 'world'); kronika(s, text, 'rovare'); notis(s, 'motgang', text);
+  log(s, text, 'world'); kronikaBer(s, 'k_banerTaget', t.id, { fiende: vem ? `krigarna från ${vem}` : 'fienden' }); notis(s, 'motgang', text);
   for (const p of living(s)) if (!p.gast) { tanke(p, 'banerSkam', s.now, { v: BANER.skam, tid: BANER.skamTim * HOUR }); upplev(s, p, 'banerTaget'); } // och skammen minns (steg 16.1.135)
   const vl = s.varld;
   if (vl && vl.huvud !== undefined && av !== undefined && av !== vl.huvud) {
@@ -95,7 +100,7 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
 function trofeForlorad(s: State, t: Ting) {
   count(s, 'banerTrofeForlorad');
   const vem = radensNamn(s, t.trofe), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog tillbaka sitt baner.`;
-  log(s, text, 'world'); kronika(s, text, 'rovare');
+  log(s, text, 'world'); kronikaBer(s, 'k_trofeForlorad', t.id, { fiende: vem ? `krigarna från ${vem}` : 'fienden', fler: troferOf(s).some(q => q !== t) });
 }
 // byn tog banret t i strid från byn fran (radens nummer); utan t ett nytt baner med den byns flagga. Är det byns eget baner
 // som tagits tillbaka hänger det som förut
@@ -107,11 +112,12 @@ export function banerTrofe(s: State, fran: number | undefined, t?: Ting, p?: Per
     if (vl && r) t.flagga = radFlagga(vl, r);
   }
   t.agare = BYN; t.bar = undefined; t.hos = undefined; t.lass = undefined;
-  if (egen) { delete s.banerForlust; count(s, 'banerTillbaka'); const text = `${p ? p.name : 'Byn'} tog tillbaka byns baner.`; log(s, text, 'world', p ? [p.id] : []); kronika(s, text, 'strid'); return t; }
+  if (egen) { const forlust = s.banerForlust; delete s.banerForlust; count(s, 'banerTillbaka'); const text = `${p ? p.name : 'Byn'} tog tillbaka byns baner.`; log(s, text, 'world', p ? [p.id] : []); kronikaBer(s, 'k_banerTillbaka', t.id, { vem: p?.name ?? 'byn', tid: forlust && spelTid(s.now - forlust.t) }); return t; }
   if (fran !== undefined) t.trofe = fran;
   count(s, 'banerTrofe');
   const vem = radensNamn(s, fran), text = `${p ? `${p.name} tog` : 'Byn tog'} banret från ${vem ?? 'fienden'}${t.flagga ? `: ${flaggText(t.flagga).toLowerCase()}` : ''}. Det hänger nu i byn.`;
-  log(s, text, 'world', p ? [p.id] : []); kronika(s, text, 'strid');
+  log(s, text, 'world', p ? [p.id] : []);
+  kronikaBer(s, 'k_banerByte', t.id, { vem: p?.name ?? 'byn', fran: vem ?? 'fienden', flagga: t.flagga ? `: ${flaggText(t.flagga).toLowerCase()}` : '' });
   if (vl && vl.huvud !== undefined && fran !== undefined && fran !== vl.huvud) {
     varldHandelse(vl, 'baner', s.now, { by: vl.huvud, mot: fran });
     byHandelse(vl, 'banerTaget', vl.huvud, fran); // förlorarnas syn på byn sjunker
@@ -179,7 +185,8 @@ ROVARRUST.push((s, by, folk) => {
   const p = [...folk].sort((a, b) => stat(b, 'mod', s.now) - stat(a, 'mod', s.now) || a.id - b.id)[0];
   if (!p) return;
   const t: Ting = { id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: 1, agare: p.id, hos: p.id, flagga: radFlagga(vl, by), trofe: by.nr }; // bäraren har det i handen från början (steg 16.1.79)
-  (s.gastTing ??= []).push(t);
+  // banret tar ena handen, så bäraren kan inte hålla en sköld och har ingen med sig (skoldFri i strid.ts, steg 16.3.369)
+  s.gastTing = [...(s.gastTing ?? []).filter(q => q.agare !== p.id || !SKOLDAR.includes(q.k)), t];
 });
 // banret i strid: tinget som kämpen k bär, och det som ligger på marken nära k
 const kampe = (g: KartStrid, id?: number) => g.st.kampar.find(k => k.id === id);

@@ -17,6 +17,8 @@ export const teknik: Flik = {
     if (tn) { tekSel = tekSel === tn.dataset.tek ? undefined : tn.dataset.tek; rulla = !!tekSel; return true; }
     return false;
   },
+  valNu: () => tekSel,
+  valSatt(v) { tekSel = v as string | undefined; },
 };
 
 function tekHtml() {

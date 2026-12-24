@@ -14,13 +14,14 @@ import * as PIXI from 'pixi.js';
 import { FARGER, farg } from '../palett';
 import { KARNA } from '../portrattkarna';
 import type { Skapad } from './utseende';
+import { tommaRader } from './symbolplats';
 
 export type Rikt = 'fram' | 'bak' | 'sida' | 'vast';
 export type Ben = 'sta' | 'gang1' | 'gang2' | 'sitta';
 export type Arm = 'hanga' | 'gang1' | 'gang2' | 'bara' | 'lyfta' | 'sla' | 'framfor';
 // kartfigurens läge (Kartfigurens lägen): riktningen, benen och armarna, och om hen ligger (med täcke när hen sover i en bädd)
 export interface Lage { rikt: Rikt; ben: Ben; arm: Arm; ligga?: boolean; tacke?: boolean; smabarn?: boolean } // smabarn: småbarnets egen mall i hel skala (steg 5.5.5)
-interface Bild { w: number; h: number; px: Int16Array }
+interface Bild { w: number; h: number; px: Int16Array; ox?: number; oy?: number } // ox, oy: figurens övre vänstra hörn, när det hen bär når utanför figuren (kartUt i porträttgeneratorn)
 const RGBA = FARGER.map(h => parseInt(h.slice(1), 16));
 function canvasAv(B: Bild) {
   const c = document.createElement('canvas'); c.width = B.w; c.height = B.h;
@@ -68,25 +69,53 @@ const BLODFARG = [0, 1, 2].map(t => FARGER.indexOf(farg('rost', t as 0 | 1 | 2))
 function ritaBlodig(B: Bild, niva: number, v: number, l: Lage) {
   KARNA.blodKarta(B, niva, v, l.rikt, { ligga: !!l.ligga, tacke: !!l.tacke }, (t: number) => BLODFARG[t]);
 }
+// figuren utan det som sticker ut runt den: blodet och spjälan räknar i figurens egna punkter
+const FIGUR = { w: 14, h: 20 };
+function iFiguren(B: Bild, ligga: boolean, f: (F: Bild) => void) {
+  const [ox, oy] = ligga ? [B.oy ?? 0, B.ox ?? 0] : [B.ox ?? 0, B.oy ?? 0], [w, h] = ligga ? [FIGUR.h, FIGUR.w] : [FIGUR.w, FIGUR.h];
+  if (!ox && !oy) return f(B);
+  const F: Bild = { w, h, px: new Int16Array(w * h) }, i = (x: number, y: number) => (y + oy) * B.w + x + ox;
+  for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++) F.px[y * F.w + x] = B.px[i(x, y)];
+  f(F);
+  for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++) B.px[i(x, y)] = F.px[y * F.w + x];
+}
 const MAX = 3000; // så många bilder sparas; sedan börjar det om (personerna åldras och byter läge)
 const figurer = new Map<string, PIXI.Texture>(), portratt = new Map<string, string>();
 // handen i figurens bild (punkter från övre vänstra hörnet), till redskapen i arbetena (steg 5.1.9.4, ui/arbetsbild.ts)
 const hander = new WeakMap<PIXI.Texture, [number, number]>();
 export const figurHand = (t: PIXI.Texture) => hander.get(t);
+// de tomma raderna överst i bilden: barnen fyller inte sin mall, och symbolen över huvudet står efter håret (steg 16.3.392)
+const tomma = new WeakMap<PIXI.Texture, number>();
+export const figurTomt = (t: PIXI.Texture) => tomma.get(t) ?? 0;
 export function figurTex(q: Skapad, l: Lage, vald: boolean, qNyckel = JSON.stringify(q)) { // qNyckel: utseendet som text, när den redan finns
   const k = qNyckel + JSON.stringify(l) + vald;
   let t = figurer.get(k);
   if (!t) {
     if (figurer.size > MAX) figurer.clear();
     const B: Bild = KARNA.kartFigur(q, l.rikt, l.ben, l.arm, { ligga: l.ligga, tacke: l.tacke, smabarn: l.smabarn });
-    if (q.blod) ritaBlodig(B, q.blod, q.blodV ?? 0, l);
-    if (q.spjala) ritaSpjalor(B, q.spjala, l);
+    iFiguren(B, !!l.ligga, F => { if (q.blod) ritaBlodig(F, q.blod, q.blodV ?? 0, l); if (q.spjala) ritaSpjalor(F, q.spjala, l); });
     t = PIXI.Texture.from(canvasAv(vald ? ljusKontur(B) : B), { scaleMode: PIXI.SCALE_MODES.NEAREST });
-    figurer.set(k, t);
+    figurer.set(k, t); tomma.set(t, tommaRader(B));
     const h = (B as Bild & { hand?: [number, number] | null }).hand; if (h) hander.set(t, h);
   }
   return t;
 }
+// den döda på marken (steg 16.3.413, Björns val f8_kropp): personens egen figur, lagd ner och blekare
+const doda = new Map<string, HTMLCanvasElement>();
+function dodBild(q: Skapad) {
+  const k = JSON.stringify(q);
+  let c = doda.get(k);
+  if (!c) { if (doda.size > 200) doda.clear(); doda.set(k, c = canvasAv(KARNA.dodKropp(q))); }
+  return c;
+}
+const dodTexturer = new WeakMap<HTMLCanvasElement, PIXI.Texture>();
+export function dodTex(q: Skapad) {
+  const c = dodBild(q);
+  let t = dodTexturer.get(c);
+  if (!t) dodTexturer.set(c, t = PIXI.Texture.from(c, { scaleMode: PIXI.SCALE_MODES.NEAREST }));
+  return t;
+}
+export const dodUrl = (q: Skapad) => dodBild(q).toDataURL();
 // porträttet som bildadress, till raden, panelen och personkortet
 export function portrattUrl(q: Skapad) {
   const k = JSON.stringify(q);

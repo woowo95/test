@@ -20,24 +20,30 @@ import { freeNear } from './byggnad';
 import { platsIByn } from './omrade';
 import { vilPlats } from './mobler';
 import { eldPlats } from './karta';
-import { converse } from './samtal';
+import { converse, horHar, kanPrata, SAMTAL, type TalkEvent } from './samtal';
 import { FRITID } from './val';
 import { SPORT_AV } from './sport';
 import { framOppen } from './framtradande';
 import { festNu } from './kultlatt';
 import { byId } from './folk';
 import { ACTS } from './handlingar';
-import { KROPP, ageOf, count, log } from './folk';
+import { ALDER, KROPP, ageOf, count, living, log } from './folk';
+import { kartStridAv } from './kartstrid';
 import { ata, naringSjunker } from './naring';
 import { TORST, gastSackKrok, torstSteg } from './torst';
 import { halsaLage, naringVillkor } from './steg';
 import { forkylning, insjukna, sjukSteg } from './sjukdom';
 import { ageIndex } from './tid';
 import { nyKvarleva } from './kvarlevor';
+import { paKroppen } from './agande';
 import { notis } from './notiser';
 import { handlarenDog } from './handel';
 import { gastTingBort, gasterNu, type GastSort } from './gast';
 import { tanke } from './tankar';
+import { gastKrok } from './efterstrid';
+import { byHandelse } from './byrel';
+import { gastHemRad, hemRad } from './ort';
+import { dodHemma } from './klaner';
 
 export const GASTVARD = balans('gastvard', {
   matsack: 6, // portionerna i packningen när gästen kommer
@@ -96,12 +102,16 @@ function gastAkt(s: State, p: Person): Act {
     if (!h?.folj?.includes(p.id)) return 'gaHem';
     return h.fas === 'kommer' ? 'gastKommer' : h.fas === 'gar' ? 'gaHem' : 'gastLager';
   }
-  if (g.sort === 'besok' && g.fas === 'pratar' && g.gor === 'hjalper') return 'bygga'; // besökaren hjälper byn att bygga (steg 11.13.23)
+  if (g.fas === 'pratar' && g.akt) return g.akt; // besökaren som hjälper byn gör det hen valt (HJALPARBETEN i vackthjalp.ts, steg 16.3.359)
   if (g.sort === 'kund' && g.fas === 'pratar') return g.gor === 'ko' ? 'koaDisk' : g.gor === 'ater' ? 'maltid' : 'gastVantar'; // vid disken och bordet (steg 14.1.11)
   if (g.sort === 'torg') return g.fas === 'gar' ? 'gaHem' : g.fas === 'kommer' ? 'gastKommer' : g.fri ? GASTFRITID.find(r => r.id === g.fri!.k)?.akt ?? 'gastMarknad' : 'gastMarknad'; // framme: det hen valt på fritiden (steg 16.1.165) // marknaden (steg 15.2.15)
   if (g.sort === 'framling' || g.sort === 'besok' || g.sort === 'kund') return g.fas === 'pratar' ? 'gastVantar' : g.fas === 'gar' ? 'gaHem' : 'gastKommer';
   return 'gastKommer';
 }
+// detsamma för dem som gastVardag styr; fången har sin egen uppgift (fangeSteg i rovare.ts, steg 11.12.6), och den som slåss för
+// byn styrs av striden. Bilden frågar den här
+// (gastUppgift i ui/stalle.ts, steg 16.3.394), för p.task sätts bara i gästernas takt
+export const gastHandling = (s: State, p: Person): Act | undefined => p.gast!.sort === 'fange' || p.gast!.akt && kartStridAv(s, p) ? undefined : gastAkt(s, p);
 function satt(s: State, p: Person, act: Act) {
   if (!kanGora(p, act)) return;
   if (p.task?.act === act) { p.task.tx = p.x; p.task.ty = p.y; return; }
@@ -158,22 +168,29 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     const sjukDod = sjukSteg(s, p, dtSec, !!g.sover, false);
     if (!p.sjuk && chance(s, forkylning(ageIndex(s)), dtSec, 'halsa', p)) insjukna(s, p, 'forkylning');
     if (sjukDod || p.health <= 0) { gastDor(s, p, sjukDod ? 'av sjukdom' : p.hunger <= 0 ? 'av svält' : p.torst <= 0 && p.warm >= KROPP.frysdod ? 'av törst' : 'av kyla'); continue; }
-    if (g.sort !== 'fange') satt(s, p, gastAkt(s, p)); // fången styrs av fangeSteg i rovare.ts (steg 11.12.6)
+    const akt = gastHandling(s, p); if (akt) satt(s, p, akt);
   }
 }
 
 // gästen dör: kroppen ligger kvar så att byborna kan begrava den (kvarlevor.ts), handlarens besök tar slut och rövaren
-// lämnar flocken
-export function gastDor(s: State, p: Person, orsak: string) {
+// lämnar flocken. av = den som dödade hen i en strid (kartstrid.ts): är det en bybo ser gästens hemby det som att byn dödade
+// en av dem (raden dodade i BYHANDELSER, steg 16.3.244)
+export function gastDor(s: State, p: Person, orsak: string, av?: Person) {
   p.died = s.now; p.cause = orsak; p.task = undefined;
+  const klader = paKroppen(s, p);
   gastTingBort(s, p, true); // det hen ägde ligger kvar där hen dog och blir byns
   count(s, 'gaster doda');
-  nyKvarleva(s, 'framling', p, p.name); // en egen rad i KVARLEVOR (steg 10.4.13)
+  dodHemma(s, p, av && !av.gast ? av.id : undefined); // hen är död också för sin hemby (steg 16.3.426)
+  nyKvarleva(s, 'framling', p, p.name).klader = klader; // en egen rad i KVARLEVOR (steg 10.4.13)
   if (p.gast!.sort === 'handlare' && s.handlare?.id === p.id) handlarenDog(s, s.handlare);
   for (const f of rovarFlockar(s)) if (f) f.folk = f.folk.filter(id => id !== p.id);
+  const vl = s.varld, byn = hemRad(s), hemby = gastHemRad(s, p);
+  if (av && !av.gast && vl && byn !== undefined && hemby !== undefined) byHandelse(vl, 'dodade', byn, hemby);
   const t = `${p.name}${p.gast!.hem ? ' från ' + p.gast!.hem : ''} dog ${orsak}.`;
   log(s, t, 'death', [p.id]); notis(s, 'gast', t, [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) });
 }
+
+gastKrok.dor = gastDor; // en strid på kartan (kartstrid.ts, som inte importerar den här filen: cirkeln)
 
 // ---------- marknadsgästens fritid (steg 16.1.165): registret GASTFRITID ----------
 // Medan gästen väntar på att marknaden öppnar och när ingen byter med hen lever hen som folk gör: samtalar, går omkring, vilar,
@@ -206,24 +223,44 @@ export const GASTFRITID: readonly GastFriRad[] = [
   { id: 'titta', akt: 'gastTitta', vikt: c => { const q = pagar(c.s); return q && naraMitt(c, q) ? GASTVARD.friTitta : 0; },
     val: c => { const q = pagar(c.s); if (!q) return undefined; const a = rnd(c.s, 'val', c.p) * Math.PI * 2; return freeNear(c.s, q.x + Math.cos(a) * q.r, q.y + Math.sin(a) * q.r); } },
 ];
-// de gästen kan samtala med: bybor och andra gäster nära (inom radien medan marknaden är öppen) som inte arbetar eller sover
+// de gästen kan samtala med: bybor och andra gäster inom r rutor från ref (på marknaden medan den är öppen, annars nära gästen)
+// som inte arbetar eller sover
 let friAkter: Set<string> | undefined;
-function ledigaNara(s: State, p: Person, m: Marknad, oppen: boolean) {
+function ledigaNara(s: State, p: Person, ref: { x: number; y: number }, r: number) {
   friAkter ??= new Set<string>([...FRITID.flatMap(f => f.akt), 'marknad', 'gastMarknad', 'gastSamtal', 'gastPromenad', 'gastVila', 'gastTitta', 'gastVantar']);
-  const ref = oppen ? m : p, r = oppen ? MARKNAD.radie : GASTVARD.friSokR;
   return s.people.filter(q => q !== p && q.died === undefined && q.left === undefined && Math.hypot(q.x - ref.x, q.y - ref.y) <= r
     && (q.gast ? q.gast.sort === 'torg' && (q.gast.fas === 'pratar' || q.gast.fas === 'vantar') && !q.gast.sover : !!q.task && friAkter!.has(q.task.act) && q.task.act !== 'sova'));
+}
+// gästen p samtalar med q, som står hos hen, ungefär en gång på GASTVARD.pratSek sekunder: samma samtal som byborna har
+function gastSamtalar(s: State, p: Person, q: () => Person | undefined, dtSec: number, events?: TalkEvent[]) {
+  if (rnd(s, 'samtal', p) >= dtSec / GASTVARD.pratSek) return;
+  const med = q();
+  if (med) { converse(s, p, [med], events); count(s, 'gastSamtal'); }
+}
+// gästen som gör något där man pratar (social i ACTS: väntar vid disken, sitter vid bordet) samtalar med någon ledig som hör hen,
+// som byborna gör där (samtalen i steg.ts, steg 16.3.241)
+export function gastSallskap(s: State, p: Person, dtSec: number, events?: TalkEvent[]) {
+  if (!kanPrata(s, p)) return;
+  gastSamtalar(s, p, () => { const v = ledigaNara(s, p, p, SAMTAL.radie).filter(q => horHar(s, p, q)); return v[Math.floor(rnd(s, 'samtal', p) * v.length)]; }, dtSec, events);
+}
+// mötet (steg 16.3.451): gästen som kommit för att tala med byn (efter i GASTSORTER, framlingSteg i liv.ts) samtalar med mott, den som tar
+// emot hen, så länge mott kan prata och hör hen, som i alla samtal. Saknas mott talar gästen med den vuxna som står närmast av dem
+// som kan prata och hör hen. Gästen själv gör inget annat än att tala. nu: samtalet när hen kommer fram, annars i takten ovan
+export function gastMote(s: State, p: Person, mott: Person | undefined, dtSec: number, events?: TalkEvent[], nu = false) {
+  const hor = (q: Person) => kanPrata(s, q) && horHar(s, p, q), bort = (q: Person) => Math.hypot(q.x - p.x, q.y - p.y);
+  gastSamtalar(s, p, () => mott ? hor(mott) ? mott : undefined
+    : living(s).filter(q => ageOf(q, s.now) >= ALDER.vuxen && hor(q)).reduce<Person | undefined>((a, q) => a && bort(a) <= bort(q) ? a : q, undefined), nu ? GASTVARD.pratSek : dtSec, events);
 }
 // det gästen har kvar att byta (0–1): varorna, silvret bland dem (steg 16.3.121), mot det hen kan bära
 const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) / 10);
 // ett slag för en marknadsgäst som är framme (marknadsgastSteg): välj när valet är slut eller något nytt syns, gå dit och samtala
-export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, dtSec: number, t0: number) {
+export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, dtSec: number, t0: number, events?: TalkEvent[]) {
   const g = p.gast!;
   if (g.sover) return;
   const med = g.fri?.med !== undefined ? s.people.find(q => q.id === g.fri!.med) : undefined;
   if (!g.fri || s.now >= g.fri.till || g.fri.fas !== g.fas || (g.fri.med !== undefined && (!med || med.died !== undefined || med.left !== undefined))) {
     const bybor = paMarknaden(s, m).filter(q => !q.gast).length;
-    const c: GastFriC = { s, p, m, oppen, kvar: kvarAtt(g), bybor, med: ledigaNara(s, p, m, oppen) };
+    const c: GastFriC = { s, p, m, oppen, kvar: kvarAtt(g), bybor, med: oppen ? ledigaNara(s, p, m, MARKNAD.radie) : ledigaNara(s, p, p, GASTVARD.friSokR) };
     const w = GASTFRITID.map(r => Math.max(0, r.vikt(c)));
     let val: { x: number; y: number; med?: number } | undefined, rad: GastFriRad | undefined;
     for (let k = 0; k < GASTFRITID.length && !val; k++) {
@@ -240,7 +277,7 @@ export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, 
   const f = g.fri, q = f.med !== undefined ? s.people.find(x => x.id === f.med) : undefined;
   if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära
     if (Math.hypot(q.x - p.x, q.y - p.y) > GASTVARD.friNara) { if (gaMot(s, p, q.x + 0.8, q.y, dtSec, t0) < 0) f.till = s.now; return; }
-    if (rnd(s, 'samtal', p) < dtSec / GASTVARD.pratSek) { converse(s, p, [q]); count(s, 'gastSamtal'); }
+    gastSamtalar(s, p, () => q, dtSec, events);
     return;
   }
   if (Math.hypot(f.x - p.x, f.y - p.y) > 0.3 && gaMot(s, p, f.x, f.y, dtSec, t0) < 0) f.till = s.now; // ingen väg dit: hen väljer om

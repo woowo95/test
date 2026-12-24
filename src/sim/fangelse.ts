@@ -4,11 +4,11 @@ import { DAY, HOUR, MIN, Person, State, W } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { KROPP, REL, byId, count, isKin, log, relKey, stat, living, upptagen } from './folk';
-import { ingenHar, tingOf } from './agande';
+import { forstAv, tingLedigt, tingOf, urHanden } from './agande';
 import { bitsOf, dorrDef, gridOf, housesOf, husById, type Hus } from './byggnad';
 import { moodOf } from './humor';
 import { tanke } from './tankar';
-import { hemma, kanGa, utanVard, vardatSjuk } from './halsa';
+import { HALSA, hallsAvSar, hemma, kanGa, kanInteHamta, utanVard, vardatSjuk } from './halsa';
 import { handelse } from './rykten';
 import { EFTER } from './efterstrid';
 import type { KartStrid } from './kartstrid';
@@ -177,10 +177,10 @@ export function fangePlats(s: State, p: Person) {
 export const fangKruka = (s: State, hus: number) => tingOf(s).find(t => t.fhus === hus);
 // de byggda fängelser som saknar en kruka: en brist i förrådsmålen (lerkrukorna i REDSKAPMAL)
 export const fangKrukorSaknas = (s: State) => fangelseHus(s).filter(h => fangelseKlart(s, h) && !fangKruka(s, h.id)).length;
-// en stor kruka som ingen har och som inget är i: den som bär mat ställer den i fängelset (krukan)
+// en stor kruka som ingen använder (tingLedigt) och som inget är i: den som bär mat ställer den i fängelset (krukan)
 const friKruka = (t: { k: string; inne?: unknown; kok?: unknown; vaxt?: unknown; ler?: unknown; c: number }) => t.k === 'lerkruka_stor' && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0;
 // slaget i gruppen lerkruka som byn saknar (SLAGVILL i redskap.ts): en stor, när fler fängelser saknar en kruka än det finns fria stora
-export const fangKrukaSlag = (s: State) => fangKrukorSaknas(s) > tingOf(s).filter(t => friKruka(t) && ingenHar(t)).length ? 'lerkruka_stor' : undefined;
+export const fangKrukaSlag = (s: State) => fangKrukorSaknas(s) > tingOf(s).filter(t => friKruka(t) && tingLedigt(s, t)).length ? 'lerkruka_stor' : undefined;
 // fången går på krukan där hen sitter när toa är under KROPP.toaBehov; är den full eller saknas går hen på golvet
 export function fangeToa(s: State, p: Person) {
   const f = p.fange;
@@ -200,8 +200,8 @@ export function krukPlats(s: State, hus: number) {
 function krukan(s: State, p: Person, hus: number) {
   const k = fangKruka(s, hus);
   if (!k) {
-    const fri = tingOf(s).find(t => friKruka(t) && ingenHar(t)), pl = krukPlats(s, hus);
-    if (fri && pl) { fri.fhus = hus; fri.inne = { v: 'latrin', n: 0, t: s.now }; fri.x = pl.x; fri.y = pl.y; count(s, 'fange_kruka_dit'); }
+    const fri = forstAv(p, tingOf(s).filter(t => friKruka(t) && tingLedigt(s, t, p))), pl = krukPlats(s, hus);
+    if (fri && pl) { urHanden(fri); fri.fhus = hus; fri.inne = { v: 'latrin', n: 0, t: s.now }; fri.x = pl.x; fri.y = pl.y; count(s, 'fange_kruka_dit'); }
     return;
   }
   if (k.hos !== undefined) return;
@@ -308,14 +308,14 @@ export function fangNarhet(s: State, p: Person, q: Person) {
 }
 // p går när fångens nöd (hunger eller törst, 0–1) gånger närheten är stor nog
 export const hjalperFange = (s: State, p: Person, q: Person, nod: number) => nod * fangNarhet(s, p, q) >= FANG.hjalp;
-// maten till fången och till den som inte kan gå (Vård: den som ligger får mat och vatten buret till sig, med samma vikt som fången;
+// maten till fången och till den som inte kan hämta själv (kanInteHamta i halsa.ts, som för vattnet; Vård: den som ligger får mat och vatten buret till sig, med samma vikt som fången;
 // vattnet är vattenVal i torst.ts) (ARBETEN i val.ts): den hungrigaste som p går till och som ingen annan bär mat till, och det
 // närmaste i förrådet där det finns mat
 // Ved till en liten eld (steg 11.12.4) är en rad i samma arbete: fångens köld gånger närheten gånger FANG.eld, så det händer sällan
 export function matTillFange(s: State, p: Person): { spot: { x: number; y: number }; ref: number; why: string; ved?: true } | undefined {
   if (p.fange || !kanGa(p)) return undefined;
   let best: Person | undefined, bn = 0, ved = false;
-  for (const q of [...fangar(s), ...living(s).filter(o => !o.fange && (!kanGa(o) || o.foder) && hemma(s, o) && !utanVard(s, o))]) {
+  for (const q of [...fangar(s), ...living(s).filter(o => !o.fange && kanInteHamta(s, o) && (hemma(s, o) || Math.hypot(o.x - p.x, o.y - p.y) <= HALSA.vardR) && !utanVard(s, o))]) {
     if (q === p || upptagen(s, p, 'barmat', q.id)) continue;
     const nod = 1 - q.hunger, kold = !q.fange || fangEldBrinner(s, q.fange.hus) ? 0 : (1 - q.warm) * FANG.eld;
     if (nod > bn && hjalperFange(s, p, q, nod)) { best = q; bn = nod; ved = false; }
@@ -323,7 +323,7 @@ export function matTillFange(s: State, p: Person): { spot: { x: number; y: numbe
   }
   if (!best) return undefined;
   const spot = fangelseKrok.matStack(s, p, ved); // det närmaste i förrådet där det ligger mat eller ved (sätts av steg.ts)
-  return spot ? { spot, ref: best.id, why: ved ? `Hämtar ved åt ${best.name}, som fryser i fängelset` : `Hämtar mat åt ${best.name}, som ${best.fange ? 'sitter i fängelset' : best.svimmat ? 'är medvetslös' : best.foder ? 'föder barn' : 'inte kan gå'}`, ...(ved ? { ved: true as const } : {}) } : undefined;
+  return spot ? { spot, ref: best.id, why: ved ? `Hämtar ved åt ${best.name}, som fryser i fängelset` : `Hämtar mat åt ${best.name}, som ${best.fange ? 'sitter i fängelset' : best.svimmat ? 'är medvetslös' : best.foder ? 'föder barn' : hallsAvSar(s, best) ? 'hålls kvar av sitt sår' : 'inte kan gå'}`, ...(ved ? { ved: true as const } : {}) } : undefined;
 }
 // maten eller veden är tagen (KLAR i steg.ts): en hel portion av det som finns, eller en ved, och den bärs till fången
 export function matTagen(s: State, p: Person, t: import('./typer').Task) {

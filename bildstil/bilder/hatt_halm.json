@@ -1,23 +1,21 @@
 {
  "id": "hatt_halm",
- "w": 14,
+ "w": 16,
  "h": 9,
  "rader": [
-  ".....IIII.....",
-  "..IIILLLKIII..",
-  ".IKKILKLKIKJI.",
-  "IKJKIKJJJIJKJI",
-  "IKKJIJJJJIKJJI",
-  "IJKJFGFGFFJKJI",
-  "IKJKJKJKJKJKJI",
-  ".IJKJKJKJKJJI.",
-  "..IIIIIIIIII.."
+  ".....IIIIII.....",
+  "....ILLKKJJI....",
+  "....ILKLKJJI....",
+  "..IIKLLKLKJJII..",
+  ".IKLKLKKJKJKJJI.",
+  "IKLLKLKJKJKJJJJI",
+  "IJJKJJKJJKJJJJJI",
+  ".IIJJJJJJJJJJII.",
+  "...IIIIIIIIII..."
  ],
  "ritad": 1,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
-  "F": "#5e3c24",
-  "G": "#7d5b40",
   "I": "#694902",
   "J": "#906f0f",
   "K": "#b2921b",

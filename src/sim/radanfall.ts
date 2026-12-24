@@ -11,11 +11,11 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // `BYANFALL` (balanstal), `anfallUtr` (teknikernas styrka och rikedomen), `forsvarare`, `flockStorlek`, `vinstChans`
 // (kraften i kvadrat; försvararna slåss hemma) och `anfallUtfall` (hela döda på båda sidor och hela saker som byte, med
-// världens slump). Vem som anfaller står i BYHANDLINGAR (raden `plundra` i byhandling.ts: fejden eller svälten, ledarens
+// världens slump). Vem som anfaller står i BYHANDLINGAR (raderna `plundra`, `hamnas` och `heligt` i byhandling.ts: viljan, ledarens
 // aggression och trons krigiskhet), och flocken är en färd med `anfall` som avgörs i `anfallFram`.
 import { balans } from './balans';
 import { lever } from './rad';
-import { MANNISKOVAPEN, MITTKROPP, SKYDD, stridsvardeAv, TVA_HAND, type SvKampe, type Vapen } from './strid';
+import { MANNISKOVAPEN, MITTKROPP, skoldMed, SKYDD, stridsvardeAv, type SvKampe, type Vapen } from './strid';
 import { SAKER } from './saker';
 import { grundvarde } from './varde';
 import { kladAv, PLAGG } from './klader';
@@ -66,7 +66,7 @@ export function kanGoraAv(tek: readonly string[], k: string, djup = 0): boolean 
   return djup > 4 || (Object.keys(sk.av ?? {}).every(kan) && (!sk.eller || sk.eller.av.some(kan))); // eller: ett av dem räcker (steg 16.3.163)
 }
 export interface RadUtr { vapen: Vapen; klader: string[]; skold?: true; skoldJarn?: true }
-const SKOLDAR = ['jarnskold', 'skold'];
+export const SKOLDAR = ['jarnskold', 'skold'];
 // minnet per r.tek-array: r.tek ändras aldrig på plats, en by som lär sig något får en ny array (rad.ts, vacktsomna.ts, steg 16.1.58)
 const utrMinne = new WeakMap<readonly string[], Map<number, RadUtr>>();
 const BUDGETSTEG = 5;
@@ -89,7 +89,7 @@ export function utrustningFor(tek: readonly string[], budget: number): RadUtr {
     const nu = sv(u);
     const prova = (n: RadUtr, k: string) => { const g = grundvarde(k); if (g > kvar) return; const d = (sv(n) - nu) / Math.max(1, g); if (d > bv) { bv = d; bast = n; kost = g; } };
     for (const k of skydd) if (!u.klader.includes(k)) prova({ ...u, klader: [...u.klader.filter(q => plats(q) !== plats(k)), k] }, k);
-    if (!u.skold && !TVA_HAND.has(u.vapen)) for (const k of SKOLDAR) if (byKanGora(tek, k) && (k !== 'jarnskold' || byKanGora(tek, 'jarn'))) prova({ ...u, skold: true, ...(k === 'jarnskold' ? { skoldJarn: true } : {}) }, k);
+    if (!u.skold && skoldMed({ st: MITTKROPP }, u.vapen)) for (const k of SKOLDAR) if (byKanGora(tek, k) && (k !== 'jarnskold' || byKanGora(tek, 'jarn'))) prova({ ...u, skold: true, ...(k === 'jarnskold' ? { skoldJarn: true } : {}) }, k);
     if (!bast) break;
     u = bast; kvar -= kost;
   }

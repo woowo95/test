@@ -191,6 +191,8 @@
     const rinner = (x, y) => slump(x, y) < 0.3 ? 0 : 1;
     const P1 = (x, y) => strimma(x, y, [[22, 15, 44, 1], [25, 13, 33, 1.4], [28, 14, 25, 0.7], [27, 33, 46, 0.6]]) ? rinner(x, y) : y >= 46 && Math.hypot((x - 26) * 1.1, (y - 49) * 0.8) < 8 - slump(x, 0) * 2 || strimma(x, y, [[21, 52, 60, 1], [27, 52, 61, 1.2], [31, 52, 57, 0.6]]) ? 1 : undefined;
     const P2 = (x, y) => i(x, y, [[18, 20, 1.6], [23, 24, 2.2], [27, 35, 1.6], [33, 33, 1.3], [36, 38, 2.4], [41, 35, 1.1], [42, 42, 1.4], [21, 30, 0.8], [30, 22, 0.9], [38, 22, 0.8], [46, 51, 3], [40, 55, 1.8], [51, 56, 2.2], [35, 52, 1.2], [44, 60, 1.5], [28, 57, 1.4], [54, 50, 1], [20, 54, 0.9]]) ? (slump(x, y) < 0.35 ? 0 : 1) : undefined;
+    // ett tjockt streck mellan två punkter
+    const linjen = (x, y, x0, y0, x1, y1, b) => { const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - x0 - t * dx, y - y0 - t * dy) <= b; };
     const ruta = (d, y, l) => l.some(([a, b, c, e]) => d >= a && d <= b && y >= c && y <= e);
     const portratt = {
     2: [
@@ -219,13 +221,31 @@
       (x, y) => { if (y >= 49 && Math.hypot((x - 46) * 0.85, y - 55) < 8 - slump(x >> 1, y >> 1) * 3) return slump(x >> 1, y >> 1) < 0.35 ? 0 : 1;
         if (strimma(x, y, [[41, 56, 63, 0.9], [50, 58, 63, 1]])) return 1;
         const t = (x - 39) / 7; if (t >= 0 && t <= 1 && Math.abs(y - (37 + t * 3)) < 1.2 * (1 - t * 0.6) && slump(x, y) > t * 0.5) return 1; },
+      // Ett hugg över bröstet: en lång sned skåra från axeln mot midjan som blött igenom kläderna i ett brett band med rinnande trådar, och en tunn strimma ur mungipan.
+      (x, y) => { if (y >= 47 && linjen(x, y, 44, 48, 18, 63, 2.6 - slump(x >> 1, y >> 1))) return slump(x >> 1, y) < 0.3 ? 0 : 1;
+        if (y >= 50 && strimma(x, y, [[40, 50, 58, 0.6], [33, 54, 62, 0.7], [26, 58, 63, 0.6]])) return 1;
+        if (linjen(x, y, 36, 41, 37, 45, 0.6)) return 1; },
+      // Ett sår i nacken: blodet har runnit fram runt halsen på båda sidor och gjort en röd krage på kläderna, med trådar nedför bröstet.
+      (x, y) => { if (y >= 42 && y <= 47 && (Math.abs(x - 24) < 3 || Math.abs(x - 40) < 3) && slump(x, y) > 0.2) return slump(x >> 1, y) < 0.35 ? 0 : 1;
+        if (y >= 47 && y <= 51 + slump(x >> 1, 4) * 2 && x >= 17 && x <= 47) return slump(x >> 1, y >> 1) < 0.3 ? 0 : 1;
+        if (strimma(x, y, [[22, 51, 60, 0.7], [31, 52, 63, 0.8], [43, 51, 58, 0.6]])) return 1; },
+      // Blodiga händer: hen har hållit om ett sår och torkat händerna på kläderna, så att två röda handavtryck syns på bröstet och blodet sitter på hakan.
+      (x, y) => { for (const [hx, hy] of [[24, 54], [41, 52]]) { if (Math.hypot((x - hx) * 0.9, y - hy) < 3.6) return slump(x, y) < 0.25 ? 0 : 1;
+          for (const f of [-3, -1, 1, 3]) if (linjen(x, y, hx + f, hy - 3, hx + f * 1.3, hy - 7 + Math.abs(f) * 0.6, 0.7)) return 1; }
+        if (y >= 44 && y <= 46 && x >= 28 && x <= 36 && slump(x, 2) > 0.3) return 1; },
 ],
     };
     const karta = {
       2: [K2, K2, K2, K2, K2],
       3: [(dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return ruta(d, y, [[-3, -1, 1, 3]]) ? 1 : K2(dx, y, r);
         if (ruta(d, y, r === 'sida' ? [[-2, -1, 1, 3], [-1, 0, 7, 10]] : [[-3, -2, 1, 4], [-4, -1, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return K2(dx, y, r);
-        if (ruta(d, y, r === 'sida' ? [[0, 1, 4, 4], [0, 1, 7, 11]] : [[-1, 0, 4, 5], [-2, 1, 7, 10], [-1, 0, 11, 12]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (ruta(d, y, r === 'bak' ? [[-5, -2, 7, 10]] : r === 'sida' ? [[0, 1, 7, 10]] : [[2, 5, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }],
+        if (ruta(d, y, r === 'sida' ? [[0, 1, 4, 4], [0, 1, 7, 11]] : [[-1, 0, 4, 5], [-2, 1, 7, 10], [-1, 0, 11, 12]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (ruta(d, y, r === 'bak' ? [[-5, -2, 7, 10]] : r === 'sida' ? [[0, 1, 7, 10]] : [[2, 5, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); },
+        (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return y === 8 && d > 1 && d < 4 ? 1 : K2(dx, y, r);
+        if (y >= 8 && y <= 13 && Math.abs(d - (r === 'sida' ? 0 : 3 - (y - 8) * 1.2)) <= (r === 'sida' ? 0.5 : 1)) return slump(d + 9, y) < 0.3 ? 0 : 1; return K2(dx, y, r); },
+        (dx, y, r) => { const d = Math.round(dx); if (y === 7 || (y === 8 && Math.abs(d) <= 2)) return slump(d + 4, y) < 0.3 ? 0 : 1;
+        if (r === 'bak' && y >= 4 && y <= 6 && Math.abs(d) <= 1) return 1; return K2(dx, y, r); },
+        (dx, y, r) => { const d = Math.round(dx); if (r !== 'bak' && y >= 12 && y <= 14 && (r === 'sida' ? Math.abs(d) <= 1 : Math.abs(Math.abs(d) - 5) <= 1)) return slump(d + 2, y) < 0.3 ? 0 : 1;
+        if (r === 'fram' && y >= 9 && y <= 11 && (d === -2 || d === 2)) return 1; return K2(dx, y, r); }],
     };
     return { portratt, karta, slump, i, strimma, rinner, ruta, K2 };
   })();
@@ -281,12 +301,10 @@
       }
     },
     ogonlapp(dk) { linje(dk, 34, 28, 18, 21, 'jord0'); linje(dk, 42, 28, 47, 26, 'jord0'); fyll(dk, ellips(38, 30, 4.5, 3.5), 'kol', [33, 26, 44, 34], { forskj: -1 }); },
-    // axelremmen och ryggsäckens remmar i porträttet (steg 7.1.4, platshållare): remmen från höger axel ner mot bröstets
-    // mitt, och ryggsäckens två remmar rakt ner över axlarna
+    // ryggsäckens två remmar i porträttet, rakt ner över axlarna (steg 7.1.4)
     remmar(dk, G, p) {
       const k = kroppInne(G), s0 = G.K.axel0, B = G.K.bredd;
       if (p.klader.ryggsack) for (const sx of [-1, 1]) fyll(dk, (x, y) => y >= s0 && k(x, y) && Math.abs((x + 0.5 - 32) * sx - B * 0.6) <= 1.6, 'jord', [0, s0, 63, 63], { forskj: -1 });
-      if (p.klader.axelrem) fyll(dk, (x, y) => y >= s0 && k(x, y) && Math.abs(x + 0.5 - (32 + B * 0.6 - (y - s0) * 0.7)) <= 1.8, 'jord', [0, s0, 63, 63]);
     },
   };
 
@@ -318,6 +336,75 @@
     ritaBild(dk, bild, fast[0], { spegel: true, forskj: R2.par === 'spegel-mork' ? -1 : 0, dy: G.sned ? 1 : 0 });
   }
 
+  // ---------- det som bärs med en ritad bild åt varje håll (steg 16.3.413) ----------
+  // Raderna i registret med fast: plaggen i p.klader.lager ([delens id, plaggets material]), axelremmen och skjortan när inget är över
+  // den. Delens bilder heter '<håll> framfor' (ovanpå figuren) och '<håll> bakom' (bara där figuren inte är), '<håll> <arm> framfor'
+  // när armläget har en egen bild och 'portratt framfor'. x och y är punkter i figuren (14 × 20) och i porträttet (64 × 64), och från
+  // handen när bilden sitter i den. bara: bilden gäller plagget av det materialet, under: plagget ligger närmast kroppen. En protes ritas
+  // för en sida (sida, V eller H) och speglas för den andra (lagrets tredje fält); star: bara när man står eller går, vila: bara när
+  // armen hänger. ramp: tonerna som får materialets färg när plagget är av ett annat än det ritade (material)
+  const BURET = PR.delar.filter(d => d.fast);
+  function buretAv(p) {
+    const k = p.klader, L = [...k.lager || []], finns = f => L.some(([id]) => f(DEL[id]));
+    if (k.axelrem) L.push(['plagg-axelrem', null]);
+    if (k.skjorta && !k.rock && !finns(d => d.over)) L.push(['plagg-skjorta', skjortaAv(p)]);
+    const tackt = !!k.rock || finns(d => d.over); // plagget närmast kroppen (under) syns inte under rocken eller tunikan
+    return BURET.flatMap(d => DELAR[d.id] && !(d.under && tackt) ? L.filter(([id]) => id === d.id).map(([, m, spegel]) => {
+      const byt = d.ramp && m && m !== d.material && MATERIAL[m];
+      return [d, v => byt && v.slice(0, -1) === d.ramp ? MATERIAL[m].toner[+v.slice(-1)] : v, !!spegel, d.arm && byt ? m : d.arm];
+    }) : []);
+  }
+  const varjePunkt = (b, f) => b.rader.forEach((rad, y) => [...rad].forEach((ch, x) => { const v = PR.tecken[ch]; if (v) f(b.x + x, b.y + y, v); }));
+  // i porträttet: ritat på en mall, och på en annan flyttat till axlarnas höjd och bara där kroppen är
+  function buretPortratt(dk, G, d, b, ton) {
+    const ritad = MALL[d.mall || 'man'], egen = d.fast === 'huvud' || ritad === G.m, inne = kroppInne(G), dy = egen ? 0 : Math.max(0, G.K.axel0 - ritad.kropp.axel0);
+    varjePunkt(b, (x, y, v) => { if (egen || inne(x, y + dy)) dk.satt(x, y + dy, ton(v)); });
+    // ett plagg över kroppen når ut till armarnas kant, också där mallen är lite bredare än ritningen
+    if (d.over) b.rader.forEach((rad, j) => {
+      const y = b.y + dy + j, L = [...rad].map((ch, i) => [b.x + i, PR.tecken[ch]]).filter(([, v]) => v); if (!L.length) return;
+      for (let x = 0; x < 64; x++) if (inne(x, y) && (x < L[0][0] || x > L[L.length - 1][0]) && Math.abs(x - 32) > G.K.hals + 3) dk.satt(x, y, ton((x < 32 ? L[0] : L[L.length - 1])[1]));
+    });
+  }
+  // på kartfiguren: punkterna framför och bakom, i figurens rutnät och utanför det. o: mallens mått, benen, armen, handen och zonerna
+  function buretFigur(p, rikt, o) {
+    const under = [], fram = [], bak = [], { K, ben, arm, hand, sitt, kt, zn, W, H } = o, vila = arm === 'hanga' || (rikt !== 'sida' && arm.startsWith('gang'));
+    const vid = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1;
+    const lagg = (d, ton, b, L, spegel) => {
+      const fast = b.fast || d.fast, R = MALL[d.mall || 'man'].karta;
+      const vand = spegel && rikt !== 'sida', satt = (x, y, v) => L.push([vand ? W - 1 - x : x, y, ton(v), d.kontur]);
+      if ((d.star && ben === 'sitta') || (d.vila && !vila)) return;
+      if (fast === 'hand') { if (hand) varjePunkt(b, (x, y, v) => { const i = vid(hand[0] + x, hand[1] + y); if (i < 0 || !kt[i] || (zn[i] && zn[i] !== 'huvud')) satt(hand[0] + x, hand[1] + y, v); }); return; }
+      if (fast === 'huvud') { varjePunkt(b, (x, y, v) => satt(x, y + K.huvud + sitt - R.huvud, v)); return; }
+      if (fast === 'rygg') { varjePunkt(b, (x, y, v) => satt(x, y + K.bal[0] + sitt - R.bal[0], v)); return; }
+      if (fast === 'fot') { // varje fot för sig, där benen sätter den
+        if (rikt === 'sida') { for (const dx of ben === 'gang1' || ben === 'gang2' ? [-3, 2] : [ben === 'sitta' ? 3 : 0]) varjePunkt(b, (x, y, v) => satt(x + dx, y, v)); return; }
+        varjePunkt(b, (x, y, v) => { const h = x > 6, nx = x + (h ? K.bredd[1] - R.bredd[1] : K.bredd[0] - R.bredd[0]); if (h === nx > 6) satt(nx, y - (ben === (h ? 'gang2' : 'gang1') ? 1 : 0), v); });
+        return;
+      }
+      // kroppen: uppifrån från axlarna och nerifrån från höfterna, och ärmarna efter mallens armar
+      const [x0, x1] = K.bredd, b0 = K.bal[0] + sitt, l0 = K.ben[0] + sitt, bild = new Map(); varjePunkt(b, (x, y, v) => bild.set(x + ',' + y, v));
+      for (let y = 0; y < H; y++) for (let x = -W; x < 2 * W; x++) {
+        const arma = rikt !== 'sida' && (x < x0 || x > x1), sx = !arma ? x : x < x0 ? x - (K.armar[0] - R.armar[0]) : x - (K.armar[1] - R.armar[1]);
+        const v = bild.get(sx + ',' + (y < b0 + 2 ? y - b0 + R.bal[0] : y - l0 + R.ben[0])); if (!v) continue;
+        const i = vid(x, y), z = i >= 0 ? zn[i] : null, har = i >= 0 && kt[i];
+        // handen, håret, redskapet och det man bär i famnen är framför plagget, och armen som inte hänger rakt ner är framför det (utom när raden säger overArmen: remmen går over axeln)
+        if (fast === 'bal' && (z === 'hand' || (har && !z) || (!vila && !d.overArmen && (z === 'armar' || (arma && !har))))) continue;
+        satt(x, y, v);
+      }
+    };
+    for (const [d, ton, spegel] of buretAv(p)) {
+      const B = DELAR[d.id].bilder;
+      // det som hänger i plagget (bar: fältet i p.klader med redskapets del) ritas under det, med redskapets spets
+      const hanger = d.bar && DEL[p.klader[d.bar]];
+      for (const sak of hanger ? ['sak ', ''] : ['']) {
+        const f = B[`${sak}${rikt} ${arm} framfor`] || B[`${sak}${rikt} framfor`], b = B[`${sak}${rikt} bakom`];
+        const t = sak && !hanger.spets ? v => v.replace('skiffer', 'jord') : ton;
+        if (b) lagg(d, t, b, bak, spegel); if (f) lagg(d, t, f, d.kontur ? under : fram, spegel);
+      }
+    }
+    return { under, fram, bak };
+  }
+
   // vilka delar som ritar i vilket lager, med maskbar (döljs av maskerna) och utom (zoner delen aldrig ritar i).
   // bara = 'mall' ritar bara mallen (skallen och kroppen) med den runda huvudformen
   function bidragen(p, del, G, opt = {}) {
@@ -329,7 +416,8 @@
     lagg('huvud', dk => delen(dk, G, hf, p, 'huvudform'));
     if (opt.bara) return B;
     lagg('klader', dk => { if (p.klader.rock || p.klader.skjorta) delen(dk, G, DEL['plagg-rock'], p, 'klader'); }); // skjortan med rockens form tills den fått en egen (steg B.75)
-    if (p.klader.axelrem || p.klader.ryggsack) lagg('klader', dk => RITA.remmar(dk, G, p));
+    if (p.klader.ryggsack) lagg('klader', dk => RITA.remmar(dk, G, p));
+    for (const [d, ton] of buretAv(p)) { const b = DELAR[d.id].bilder['portratt framfor']; if (b) lagg(d.fast === 'huvud' ? 'huvudbonad' : 'klader', dk => buretPortratt(dk, G, d, b, ton)); }
     lagg('oron', dk => delen(dk, G, D('ora'), p, 'ora'), { maskbar: true });
     const rs = rynkSteg(p); if (rs > 0) lagg('rynkor', dk => { if (DEL['rynkor-' + rs]) delen(dk, G, DEL['rynkor-' + rs], p, 'rynkor'); });
     for (const t of ['tatPanna', 'tatKind', 'tatHals']) if (D(t)) lagg('tatuering', dk => delen(dk, G, D(t), p, t)); // tatueringarna (steg 10.7.5)
@@ -370,6 +458,7 @@
     const kt = new Array(W * W).fill(null), ag = new Array(W * W).fill(null);
     const masker = new Set();
     if (!opt.bara) for (const id of [del.huvudbonad, p.ogonlapp ? 'ogonlapp' : null, ...p.forband]) if (id && DEL[id]?.maskar) DEL[id].maskar.forEach(z => masker.add(z));
+    if (!opt.bara) for (const [d] of buretAv(p)) (d.maskar || []).forEach(z => masker.add(z));
     const B = bidragen(p, del, G, opt);
     for (const L of PR.lager) for (const b of B[L] || []) {
       const dk = Duk(W, W); b.rita(dk, kt); // kt: det som lagren under redan ritat (blodet ligger bara på det)
@@ -486,7 +575,9 @@
     const h = K.huvud + sitt, b0 = K.bal[0] + sitt, b1 = K.bal[1] + sitt, l0 = K.ben[0], l1 = K.ben[1];
     const [x0, x1] = K.bredd, [aL, aR] = K.armar;
     // byxorna enfärgade i skinnets eller lädrets färg, och skjortan under rocken, rak nertill (Björns val f7_byxor och f7_skjorta, steg 9.2.58)
-    const rock = p.klader.rock, farg = z => (rock && (z === 'bal' || z === 'armar')) ? rock : (p.klader.skjorta && (z === 'bal' || z === 'armar')) ? (typeof p.klader.skjorta === 'string' ? p.klader.skjorta : 'lin') : (z === 'ben' && p.klader.byxor) ? p.klader.byxor : (z === 'fotter' && p.klader.skor ? 'harskinn' : 'hud');
+    // ett plagg med en egen bild (buretFigur) ger armarna sin färg (arm), så att de har den också när de lyfts
+    const arma = buretAv(p).find(q => q[3])?.[3];
+    const rock = p.klader.rock, farg = z => arma && z === 'armar' ? arma : (rock && (z === 'bal' || z === 'armar')) ? rock : (p.klader.skjorta && (z === 'bal' || z === 'armar')) ? (typeof p.klader.skjorta === 'string' ? p.klader.skjorta : 'lin') : (z === 'ben' && p.klader.byxor) ? p.klader.byxor : (z === 'fotter' && p.klader.skor ? 'harskinn' : 'hud');
     const zon = (lista, z) => lista.forEach(([x, y, hand]) => satt(x, y, hand ? 'hud' : farg(z), hand ? 'hand' : z));
     let hand = null;
     // benen och fötterna
@@ -524,6 +615,7 @@
       if (K.axlar) for (let y = b0; y <= b0 + 1; y++) bal.push([x0 - 1, y], [x1 + 1, y]);
       if (kvinna) for (let y = b1 - 1; y <= b1; y++) bal.push([x0 - 1, y], [x1 + 1, y]);
     }
+    if (p.klader.skjorta && !rock && !arma && rikt !== 'fram') for (let y = l0 + sitt; y <= l0 + sitt + 1; y++) for (let x = rikt === 'sida' ? 5 : x0; x <= (rikt === 'sida' ? 8 : x1); x++) bal.push([x, y]); // skjortan hänger ner över höfterna, som på bilden framifrån
     zon(bal, 'bal');
     if (rock && DEL['plagg-rock'].lang) zon(rikt === 'sida' ? [5, 6, 7, 8, 9].flatMap(x => [[x, l0], [x, l0 + 1]]) : [...Array(x1 - x0 + 3)].flatMap((_, i) => [[x0 - 1 + i, l0], [x0 - 1 + i, l0 + 1], ...(ben === 'sitta' ? [] : [[x0 - 1 + i, l0 + 2]])]).filter(([, y]) => y <= 18), 'bal');
     // armarna: kvinnans händer når höfterna
@@ -556,14 +648,8 @@
     }
     // bältet (Björns val f7_balte, version 1, steg 8.10.1): ett tvinnat rep i två toner
     if (p.klader.balte) (rikt === 'sida' ? [5, 6, 7, 8] : [...Array(x1 - x0 + 1)].map((_, i) => x0 + i)).forEach(x => { if (zn[(b1 - 1) * W + x] === 'bal') satt(x, b1 - 1, x % 2 ? 'senap2' : 'senap1', 'balte'); });
-    // det man bär (steg 7.1.4, platshållare tills Björn valt i bildstilens valdel): axelremmen snett över bålen, ryggsäcken
-    // (bakifrån säcken, från sidan säcken bakom ryggen, framifrån remmarna över axlarna) och två redskap i bältets krokar
+    // ryggsäcken (steg 7.1.4): bakifrån säcken, från sidan säcken bakom ryggen och framifrån remmarna över axlarna
     const paBal = (x, y, v, z) => { const q = zn[y * W + x]; if (q === 'bal' || q === 'balte') satt(x, y, v, z); };
-    if (p.klader.axelrem) for (let y = b0; y <= b1 - 1; y++) {
-      const t = (y - b0) / Math.max(1, b1 - 1 - b0);
-      if (rikt === 'sida') paBal(6 + Math.round(t), y, 'jord', 'axelrem');
-      else { const xr = Math.round(x1 - 1 - t * 2); paBal(rikt === 'bak' ? x0 + x1 - xr : xr, y, 'jord', 'axelrem'); }
-    }
     if (p.klader.ryggsack) {
       if (rikt === 'bak') for (let y = b0; y <= b1; y++) for (let x = x0; x <= x1; x++) satt(x, y, y === b0 + 1 ? 'jord1' : 'ben', 'ryggsack');
       else if (rikt === 'sida') { const xs = barn ? [4, 5] : [3, 4]; for (let y = b0; y <= b1; y++) xs.forEach(x => { if (!zn[y * W + x] || zn[y * W + x] === 'armar') satt(x, y, y === b0 + 1 ? 'jord1' : 'ben', 'ryggsack'); }); paBal(barn ? 6 : 5, b0, 'jord0', null); paBal(barn ? 6 : 5, b0 + 1, 'jord0', null); }
@@ -663,21 +749,22 @@
     if (p.ogonlapp && rikt !== 'bak') { if (rikt === 'fram') { satt(8, h + 2, 'kol0'); satt(7, h + 1, 'jord0'); } else satt(9, h + 2, 'kol0'); }
     if (arm === 'bara') for (let y = b0 + 1; y <= b0 + 3; y++) for (let x = rikt === 'sida' ? 9 : x0; x <= (rikt === 'sida' ? 12 : x1); x++) satt(x, y, 'jord' + (y === b0 + 1 ? 3 : 2));
     if (arm === 'bara' && !hand) hand = [rikt === 'sida' ? 11 : Math.round((x0 + x1) / 2), b0 + 2]; // famnen, där det man bär sitter (steg 6.8.3)
-    if (del.redskap && hand) {
+    if (del.redskap && hand && !p.klader.axel) { // det som hänger på axeln ritas med axelremmen (buretFigur)
       const d = DEL[del.redskap], [hx, hy] = hand;
-      if (d.lang) { for (let y = hy - 7; y <= hy + 4; y++) satt(hx, y, 'jord2'); satt(hx, hy - 8, d.sak === 'flintspjut' ? 'skiffer3' : 'jord3'); }
+      if (d.lang) { for (let y = hy - 7; y <= hy + 4; y++) satt(hx, y, 'jord2'); satt(hx, hy - 8, (d.spets || 'jord') + 3); }
       else {
         for (let k = 1; k <= 3; k++) satt(hx, hy - k, d.form === 'kniv' && k > 1 ? 'skiffer3' : 'jord2');
         if (d.form === 'yxa') { satt(hx + 1, hy - 3, 'skiffer2'); satt(hx + 1, hy - 2, 'skiffer1'); }
         if (d.form === 'spade') { satt(hx, hy - 4, 'ben2'); satt(hx + 1, hy - 4, 'ben1'); }
       }
     }
+    opt = { ...opt, buret: buretFigur(p, rikt, { K, ben, arm, hand, sitt, kt, zn, W, H }) };
     // efter: den som ritar något annat än en bybo (rövaren, 6.2.5.x) får ändra figuren sist, med samma satt och måtten
     const ut = kartUt(p, kt, W, H, spegel, opt, huvudZ);
-    ut.hand = hand && (spegel ? [W - 1 - hand[0], hand[1]] : hand); // handen, till det som hålls (animationerna i anim.js)
+    ut.hand = hand && [ut.ox + (spegel ? W - 1 - hand[0] : hand[0]), ut.oy + hand[1]]; // handen, till det som hålls (animationerna i anim.js)
     // kroppsdelen under varje punkt (huvud, bal, armar, hand, ben, fotter, balte; null för hår, ögon och redskap), till
     // spelets panel som färgar de skadade delarna (steg 5.3.4.3). Bara stående och inte liggande
-    if (opt.zoner && !opt.ligga) ut.zon = spegel ? zn.map((_, i) => zn[((i / W) | 0) * W + (W - 1 - (i % W))]) : zn.slice();
+    if (opt.zoner && !opt.ligga) ut.zon = Array.from(ut.px, (_, i) => { const x = i % ut.w - ut.ox, y = ((i / ut.w) | 0) - ut.oy; return x >= 0 && x < W && y >= 0 && y < H ? zn[y * W + (spegel ? W - 1 - x : x)] : null; });
     return ut;
   }
   // hudtonen när den slumpas (steg 6.8.8): de mellersta vanligast, blek och väderbiten en på tio vardera
@@ -688,33 +775,54 @@
     for (let i = 0; i < v.length; i++) { x -= v[i]; if (x < 0) return i; }
     return v.length - 1;
   }
-  // speglingen, den liggande figuren och täcket, konturen och färgerna
-  function kartUt(p, kt, W, H, spegel, opt, huvudZ = []) {
-    let ut = { w: W, h: H, kt, hz: huvudZ };
-    if (spegel) { ut.kt = kt.map((_, i) => kt[((i / W) | 0) * W + (W - 1 - (i % W))]); ut.hz = kt.map((_, i) => huvudZ[((i / W) | 0) * W + (W - 1 - (i % W))]); }
-    if (opt.ligga) {
-      const n = new Array(W * H).fill(null), nh = new Array(W * H).fill(false);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { n[x * H + (H - 1 - y)] = ut.kt[y * W + x]; nh[x * H + (H - 1 - y)] = ut.hz[y * W + x]; }
-      ut = { w: H, h: W, kt: n, hz: nh };
-      // fällen över kroppen (steg 12.1.14): allt till vänster om huvudet, så att bara huvudet syns, i alla mallar (också småbarnets)
-      if (opt.tacke) {
-        let hx = H;
-        for (let i = 0; i < nh.length; i++) if (nh[i] && n[i]) hx = Math.min(hx, i % H);
-        if (hx >= H) hx = Math.max(1, H - 6); // ingen huvudzon: de sex översta raderna i den stående figuren är huvudet
-        const y1 = W - 2;
-        for (let y = 1; y <= y1; y++) for (let x = 0; x < hx; x++) ut.kt[y * H + x] = 'ben' + (y === 1 || x === hx - 1 ? 3 : y === y1 ? 1 : 2);
-      }
+  // täcket, det som bärs (opt.buret), konturen, speglingen, den liggande figuren och färgerna. Det som bärs kan nå utanför figurens
+  // rutnät: då blir bilden större, lika mycket åt båda sidorna och bara uppåt (den liggande åt båda hållen), så att mitten och
+  // fötterna är kvar. ox och oy är figurens övre vänstra hörn i bilden
+  function kartUt(p, kt0, W0, H0, spegel, opt, huvudZ = []) {
+    let { under = [], fram = [], bak = [] } = opt.buret || {};
+    const kt1 = kt0.slice();
+    // fällen över kroppen (steg 12.1.14): allt nedanför huvudet, så att bara huvudet syns, i alla mallar (också småbarnets)
+    if (opt.ligga && opt.tacke) {
+      const h = huvudZ.reduce((m, z, i) => z && kt1[i] ? Math.max(m, (i / W0) | 0) : m, -1), hy = h < 0 ? 5 : h, syns = L => L.filter(([, y]) => y <= hy);
+      for (let y = hy + 1; y < H0; y++) for (let x = 1; x <= W0 - 2; x++) { const v = spegel ? W0 - 1 - x : x; kt1[y * W0 + x] = 'ben' + (v === 1 || y === hy + 1 ? 3 : v === W0 - 2 ? 1 : 2); }
+      under = syns(under); fram = syns(fram); bak = syns(bak);
     }
-    const kont = ut.kt.slice();
-    for (let y = 0; y < ut.h; y++) for (let x = 0; x < ut.w; x++) {
-      if (ut.kt[y * ut.w + x]) continue;
-      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const X = x + dx, Y = y + dy; return X >= 0 && Y >= 0 && X < ut.w && Y < ut.h && ut.kt[Y * ut.w + X]; })) kont[y * ut.w + x] = 'kol0';
+    const alla = [...[...under, ...bak].map(([x, y]) => [x, y, 1]), ...fram.map(([x, y]) => [x, y, 0])], rand = opt.dod ? 1 : 0; // 1: plats för konturen
+    const m = Math.max(rand, ...alla.map(([x,, k]) => Math.max(-x, x - W0 + 1) + k)), t = Math.max(rand, ...alla.map(([, y, k]) => k - y)), n = opt.ligga || opt.dod ? t : 0;
+    const W = W0 + 2 * m, H = H0 + t + n, plats = (x, y) => y + t < H ? (y + t) * W + x + m : -1;
+    const kt = new Array(W * H).fill(null), hz = new Array(W * H).fill(false);
+    kt1.forEach((v, i) => { const j = plats(i % W0, (i / W0) | 0); kt[j] = v; hz[j] = !!huvudZ[i]; });
+    // konturen runt figuren, i dess eget rutnät, och sedan runt det som bärs: bakom ligger bara där varken figuren eller konturen är, och
+    // en punkt på figurens kontur får ingen ny kontur runt sig när raden säger det (kontur: 'utanfor')
+    const intill = (f, i) => { const x = i % W, y = (i / W) | 0; return (x > 0 && f(i - 1)) || (x < W - 1 && f(i + 1)) || (y > 0 && f(i - W)) || (y < H - 1 && f(i + W)); };
+    const iRutan = i => { const x = i % W - m, y = ((i / W) | 0) - t; return opt.dod || (x >= 0 && x < W0 && y >= 0 && y < H0); };
+    const fig = kt.map((v, i) => v || (iRutan(i) && intill(j => kt[j], i) ? 'kol0' : null)), ut = fig.slice(), egen = new Set();
+    for (const [x, y, v] of bak) { const i = plats(x, y); if (i >= 0 && !fig[i]) { ut[i] = v; egen.add(i); } }
+    for (const [x, y, v, k] of under) { const i = plats(x, y); if (i < 0) continue; ut[i] = v; if (!fig[i] || k !== 'utanfor') egen.add(i); }
+    if (egen.size) { const tom = ut.map(v => !v); tom.forEach((e, i) => { if (e && intill(j => egen.has(j), i)) ut[i] = 'kol0'; }); }
+    for (const [x, y, v] of fram) { const i = plats(x, y); if (i >= 0) ut[i] = v; }
+    // vänd: västerut speglad, den som sover ett kvarts varv med huvudet åt höger och den döda med huvudet åt vänster (Björns val f8_kropp)
+    const ligger = opt.ligga || opt.dod, F = fargerFor(p, opt.gratt), B = ligger ? Bild(H, W, P) : Bild(W, H, P);
+    B.huvud = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, sx = spegel ? W - 1 - x : x, j = opt.dod ? (W - 1 - sx) * H + y : ligger ? sx * H + (H - 1 - y) : y * W + sx;
+      if (ut[i]) B.px[j] = opt.dod ? dodFarg(ut[i], F(ut[i])) : F(ut[i]);
+      B.huvud[j] = hz[i] ? 1 : 0;
     }
-    const F = fargerFor(p, opt.gratt), B = Bild(ut.w, ut.h, P);
-    for (let i = 0; i < kont.length; i++) if (kont[i]) B.px[i] = F(kont[i]);
-    B.huvud = Uint8Array.from(ut.hz, v => v ? 1 : 0);
+    B.ox = m; B.oy = t;
     return B;
   }
+  // den döda kroppen (Björns val f8_kropp, version 2): huden får sin ljushet i de gråa tonerna, skifferns och benets, och kläderna och
+  // håret blir ett steg blekare och gråare
+  const DOD = { hud: 1.05, ovrigt: [1.08, 0.55], gra: ['skiffer', 'ben'].flatMap(r => [0, 1, 2, 3].map(t => P.i(r, t))) };
+  function dodFarg(kt, c) {
+    if (c === P.i('kol', 0)) return c;
+    const [L, a, b] = P.cols[c].lab;
+    if (!/^hud/.test(kt)) return P.near([L * DOD.ovrigt[0], a * DOD.ovrigt[1], b * DOD.ovrigt[1]]);
+    return DOD.gra.reduce((x, i) => Math.abs(P.cols[i].lab[0] - L * DOD.hud) < Math.abs(P.cols[x].lab[0] - L * DOD.hud) ? i : x);
+  }
+  // personens döda kropp på marken: figuren från sidan med slutna ögon, lagd ner, utan redskapet i handen
+  const dodKropp = p => kartFigur({ ...p, humor: 'sover', blod: 0, del: { ...p.del, redskap: null }, klader: { ...p.klader, axel: null } }, 'sida', 'sta', 'hanga', { dod: true });
   // figuren på gräset, med två punkters marginal
   function kartBild(p, rikt, ben, arm, opt = {}) {
     const F = kartFigur(p, rikt, ben, arm, opt), M = markBild(F.w + 4, F.h + 4, P, 420, 400);

@@ -17,10 +17,11 @@ import { ACTS } from './handlingar';
 import { getMap, eldPlats } from './karta';
 import { bynsMitt, utanforByn } from './omrade';
 import { rnd } from './slump';
-import { MANNISKOVAPEN, PILSLAG, STRID, VAPEN, bastaBurna, bastaIForradet, burna, vapnetsAmmo } from './strid';
+import { MANNISKOVAPEN, PILSLAG, STRID, VAPEN, bastaBurna, bastaIForradet, burna, taBordan, vapnetsAmmo } from './strid';
 import { MIN, Person, State, T, Task, W, inMap } from './typer';
 import { LAGER, amountOf, iRackhall, laggPaRutan, put } from './lager';
 import { count } from './folk';
+import { kartStridAv } from './kartstrid';
 // att ta ur förrådet (behov.ts) sätts i steg.ts: en direkt import ger en importcirkel
 export const stenKrok: { ta: typeof import('./behov').takeMaterial } = { ta: () => ({}) };
 
@@ -38,7 +39,7 @@ export const vaktKrok = { orkar: (_s: State, _p: Person) => true };
 const mellan = (s: State, p: Person, [a, b]: readonly number[]) => (a + rnd(s, 'vakt', p) * (b - a)) * MIN;
 // stoppet nummer i längs rundan: en punkt på land strax utanför byns område, i riktningen från områdets mitt (närmare
 // om det är vatten där)
-function punkt(s: State, i: number) {
+export function punkt(s: State, i: number) {
   const m = bynsMitt(s), tl = getMap(s.seed).tiles, v = i / VAKT.punkter * Math.PI * 2;
   let land: { x: number; y: number } | undefined;
   for (let r = 1; r < W; r++) {
@@ -81,7 +82,7 @@ export const ammoVidLarm = (s: State, p: Person) => ammoTill(s, p, bastaVapen(s,
 export function ammoTill(s: State, p: Person, v: string): Record<string, number> | undefined {
   const am = v === 'sten' ? 'sten' : vapnetsAmmo(v), kast = (VAPEN as Record<string, { kast?: { skott: number } }>)[v]?.kast;
   if (!am || !kast) return undefined;
-  const k = bastaBurna(p, am) ?? bastaIForradet(s, am);
+  const k = bastaBurna(p, am) ?? bastaIForradet(s, p, am);
   const n = k ? kast.skott - burna(p, k) : 0;
   return k && n >= 1 ? { [k]: n } : undefined;
 }
@@ -102,19 +103,20 @@ function iHanden(p: Person, k: string, ag: Record<number, number>) {
   const h = (p.ammo ??= {})[k] ??= { n: 0, ag: {} };
   h.n += g; for (const [o, v] of Object.entries(ag)) if (v > 1e-9) h.ag[+o] = (h.ag[+o] ?? 0) + v;
 }
-// den som inte längre väntar på faran eller slåss lägger det hen har i handen där hen står, med ägarna, och det bärs in som allt
+// den som inte längre väntar på faran eller slåss (också hjälparen, som är med i striden utan att gå fram, steg 16.3.436) lägger det hen har i handen där hen står, med ägarna, och det bärs in som allt
 // annat som ligger utanför förrådet (steg 15.1.69); också den som dött eller flytt
 // det som hämtats till platsen (HAMTAS i hamtning.ts) tas i handen, och det som ligger inom räckhåll (MEDAN i steg.ts)
 export function ammoIHanden(s: State, p: Person, tk: Task) {
-  for (const k of Object.keys(tk.items ?? {})) {
-    const n = Math.floor((tk.items![k] ?? 0) + 1e-9), ag = tk.ag?.[k];
-    if (!AMMO.has(k) || n < 1 || !ag) continue;
-    iHanden(p, k, ag); delete tk.items![k]; delete tk.ag![k];
-  }
+  skottIHanden(p, tk);
   taAmmo(s, p);
 }
+// den som går in i en strid släpper bördan (avbryt), men stenarna och pilarna i den har kämpen räknat som skott (personKampe): de tas i
+// handen, bara hela, så att det som skjuts och slungas är det hen bär (steg 16.3.436)
+export function skottIHanden(p: Person, tk = p.task) {
+  for (const k of Object.keys(tk?.items ?? {})) if (AMMO.has(k)) iHanden(p, k, taBordan(tk!, k, Infinity));
+}
 export function slappAmmo(s: State) {
-  for (const p of s.people) if (p.ammo && (p.died !== undefined || !p.task || !(ACTS[p.task.act].vapen || p.task.act === 'strid'))) {
+  for (const p of s.people) if (p.ammo && (p.died !== undefined || !kartStridAv(s, p) && (!p.task || !(ACTS[p.task.act].vapen || p.task.act === 'strid')))) {
     if (p.died === undefined || p.x !== undefined) for (const [k, h] of Object.entries(p.ammo)) for (const [o, v] of Object.entries(h.ag)) laggPaRutan(s, k, v, p.x, p.y, { [+o]: v });
     p.ammo = undefined;
   }
@@ -164,13 +166,14 @@ export function vapenHamtat(s: State, p: Person, tk: Task) {
   else if (t?.bokad === p.id) t.bokad = undefined;
   return true;
 }
-// ett bokat vapen som ingen längre är på väg till blir ledigt (raden redskapen i TAKTER)
+// ett bokat vapen, eller en bokad fackla (steg 16.3.206), som ingen längre är på väg till blir ledigt (raden redskapen i TAKTER)
 export function bokadeVapen(s: State) {
   for (const q of s.people) q.vapenHamta = undefined; // (vapenForst tar det direkt när uppgiften väljs)
-  for (const t of tingOf(s)) if (t.bokad !== undefined) { const q = s.people.find(o => o.id === t.bokad); if (!q || q.task?.vapenTing !== t.id) t.bokad = undefined; }
+  for (const t of tingOf(s)) if (t.bokad !== undefined) { const q = s.people.find(o => o.id === t.bokad); if (!q || q.task?.vapenTing !== t.id && q.task?.fackla?.ting !== t.id) t.bokad = undefined; }
 }
 // medan vakten står vid elden eller vid ett stopp (MEDAN i steg.ts): när stoppet är slut går hen vidare
 export function vaktSteg(s: State, p: Person, tk: Task) {
+  p.vaktT = s.now; // på post (steg 16.3.329)
   if (tk.runda === undefined) { tk.runda = Math.floor(rnd(s, 'vakt', p) * VAKT.punkter); tk.vidEld = true; taVapen(s, p); vapenForst(s, p, tk); } // vakten hämtar vapnet där det ligger (steg 15.5.2)
   if (tk.stopp === undefined) { tk.stopp = s.now + mellan(s, p, tk.vidEld ? VAKT.eldMin : VAKT.stoppMin); return; }
   if (s.now < tk.stopp) return;

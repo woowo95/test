@@ -1,0 +1,35 @@
+{
+ "id": "lin",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f7_lin, steg 16.3.411)",
+ "w": 39,
+ "h": 15,
+ "rader": [
+  ".........kkk........kkk.....kkkkkk.....",
+  "..kkkkkkkstskkkkkkkkstskkkkkLLLLTTkk...",
+  ".kLLLLLLLstsLLLLLLLLstsLLLLLLLLTTLSOk..",
+  "kkKKKKKKKstsKKKKKKKKstsKKKKKKKKKTSkOk..",
+  "KKKKKKKKKstsKkkkkkJJstsJJJJJJJJkkkTk...",
+  "JJJJJJJJJstsJJJJJJJJstsJJJJJJJJkkTTTk..",
+  "kkLLLLLLLstsLLLLLLLLstsLLLLLLLLLLTLSk..",
+  "kKKKKKKKKstsKKKKKKKKstsKKKKKKKOOkkSkTk.",
+  "JJJJJJJJJstsJJJJJkkkstskKKKKKKKKTTTTTTk",
+  "kLLLLLLLLstsJJJJJJJJstsJJJJJJJJJTLSTLSk",
+  ".kKKLLLLLstsLLLLLLLLstsLLLLLLLLkTSSkSk.",
+  ".kKKKKKKKstsKKKKKKKKstsKkkkkLLLTTkkkk..",
+  "..kkkkkkkstskkkkkkkKstsKKKKKKKKTLkkOOk.",
+  ".........kkk.......kstskkkkkkkkTSk.kk..",
+  "....................kkk........kk......"
+ ],
+ "pal": {
+  "k": "#24201d",
+  "s": "#742a01",
+  "t": "#a14808",
+  "L": "#d8b25f",
+  "T": "#8a9c9e",
+  "S": "#61767a",
+  "O": "#647025",
+  "K": "#b2921b",
+  "J": "#906f0f"
+ }
+}

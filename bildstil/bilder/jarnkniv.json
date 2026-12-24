@@ -15,32 +15,15 @@
  "ritad": 1,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
-  "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "H": "#987e62",
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "o": "#7e7362",
-  "p": "#a0947d",
-  "q": "#bdb39b",
-  "s": "#742a01"
+  "S": "#61767a",
+  "R": "#3e5156",
+  "E": "#3f2415",
+  "s": "#742a01",
+  "H": "#987e62",
+  "F": "#5e3c24"
  },
  "om": "Rak kniv med träskaft: en smal diagonal från nedre vänstra hörnet till övre högra, där skaftet tar de nedre tre punkterna i jord1 och jord2 med jord0 som kontur, och bladet de övre fyra–fem punkterna. Bladet är två punkter brett i skiffer2 och skiffer3, med eggen på undersidan i skiffer1 och ryggen kantad av skiffer0, och spetsen blir en enda punkt i övre högra hörnet. Mellan skaft och blad sitter en punkt rost1 som en liten järnhylsa, och en glanspunkt i skiffer3 ligger uppe till vänster på bladet. Rak järnkniv på 8×8, snett från nedre vänstra till övre högra hörnet. Spetsen är en ensam punkt i skiffer0 längst upp till höger. Bladet går i fyra steg och är två punkter brett i skiffer3 och skiffer2, med eggen på undersidan i skiffer1 och konturen i skiffer0. Den ljusaste skiffer3 ligger på bladets övre vänstra sida som glans. Hylsan är en punkt rost1 mellan blad och skaft. Skaftet är tre punkter trä i jord3, jord2 och jord1 med kontur i jord0. Granskningen: Kniven följer reglerna och idén. Storleken (8 × 8, diagonalt) passar mot kolonisten. Kniven syns som en sak på marken snett uppifrån. Bladet i ljus skiffer och skaftet i jord med jord0 som kontur syns tydligt mot olivgräset. Ljuset faller från övre vänster: skiffer3 på ryggsidan och skiffer1 mot eggen nere till höger. Hylsan i rost1 sitter mellan skaft och blad, och spetsen är en enda punkt i övre högra hörnet. En liten rättelse: skiffer3 löpte som en jämn rand längs hela bladet, så ytan blev slät och det fanns ingen egen glanspunkt. Den nedersta skiffer3-punkten (rad 5, kolumn 4) blev därför skiffer2. Då samlas det ljusa uppe till vänster som glans, och bladet får korn i stället för raka ränder. I övrigt är punkterna oförändrade.",
- "vald": 1,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   ".......Q",
-   ".....QTQ",
-   "....QTSQ",
-   "...QTSRQ",
-   "..QSSRQ.",
-   ".EsRQ...",
-   "EHFE....",
-   "EFE....."
-  ]
- }
+ "vald": 1
 }

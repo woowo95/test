@@ -1,13 +1,12 @@
 // Scenarier för fas 15, grupp 14 (steg 15.1.129–15.1.140).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, jaktFran, klockan, kor, tandEld, testBy } from './hjalp';
+import { SCENARIER, jaktFran, smygPlats, jaktKlart, smygTill, klockan, kor, tandEld, testBy } from './hjalp';
 
-// en jägare fångar haren d (som jaktKlar gör när försöket slutar med en fångst)
+// en jägare fångar haren d: den är borta ur gruppen och bärs (jaktRad och taUpp i jakt.ts)
 function fanga(s: SIM.State, p: SIM.Person, d: { id: number; x: number; y: number }) {
   const tk: SIM.Task = { act: 'jakt', phase: 'do', tx: d.x, ty: d.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' };
-  tk.jf = { t: s.now, id: d.id, x: d.x, y: d.y, sx: p.x, sy: p.y, v: 'sten', stopp: 1, kast: -1, sett: false, ut: 'fangad', extra: 0, g: 0, blod: 1 };
-  p.task = tk; SIM.jaktKlar(s, p, tk);
+  p.task = tk; SIM.dodaDjur(s, d.id); tk.carry += SIM.DJUR.kanin.mat;
 }
 
 SCENARIER.harutjakt = {
@@ -70,7 +69,7 @@ SCENARIER.jaktval = {
     p.x = plats.x; p.y = plats.y;
     const tk = jaktFran(s, p, 'flintspjut', plats);
     SIM.jaktForsok(s, p, tk);
-    const val = tk.jf?.id, valt = SIM.flockArtAv(val ?? -1)?.art ?? (val === undefined ? 'inget' : 'hare eller fågel'), alla = [...SIM.djurOf(s, s.now), ...SIM.flockOf(s, SIM.FLOCKARTER.radjur, s.now)];
+    const val = tk.smyg?.id, valt = SIM.flockArtAv(val ?? -1)?.art ?? (val === undefined ? 'inget' : 'hare eller fågel'), alla = [...SIM.djurOf(s, s.now), ...SIM.flockOf(s, SIM.FLOCKARTER.radjur, s.now)];
     const avs = (id: number) => { const d = alla.find(q => q.id === id); return d ? Math.hypot(d.x - p.x, d.y - p.y).toFixed(1) : '?'; };
     return [
       [`haren på ${avs(plats.h)} rutor och rådjuret på ${avs(plats.r)}`, true],
@@ -146,15 +145,16 @@ SCENARIER.jaktbage = {
     const prova = (verktyg: string) => {
       const s = SIM.cloneState(s0), p = SIM.byId(s, p0.id)!;
       if (verktyg === 'bage') SIM.put(s, 'pilar', 2000);
-      let fangst = 0, tid = 0, skjutna = 0; const stopp: number[] = [];
+      const t0 = s.now; let fangst = 0, tid = 0, skjutna = 0; const stopp: number[] = [];
       for (let i = 0; i < 300; i++) {
         const tk = jaktFran(s, p, verktyg, () => SIM.djurOf(s).find(d => d.id === alla[i % alla.length]) ?? SIM.djurOf(s)[0]);
-        p.x = tk.tx + 3; p.y = tk.ty; p.task = tk;
+        s.now = t0; Object.assign(p, smygPlats(s, { x: tk.tx, y: tk.ty }, 7, i));
         if (verktyg === 'bage') { const ag = SIM.use(s, p, 'pilar', 12, true); tk.items = { pilar: 12 }; tk.ag = { pilar: ag }; } // det hen tog med sig (HAMTAS.jakt)
         const atervand = () => { if (tk.items?.pilar) { skjutna -= tk.items.pilar; SIM.put(s, 'pilar', tk.items.pilar); } if (verktyg === 'bage') skjutna += 12; };
-        if (SIM.jaktForsok(s, p, tk) < 0) { atervand(); continue; }
-        tid += SIM.JAKT.smygSek + tk.jf!.extra; if (tk.jf!.kast > 0 && !tk.jf!.sett) stopp.push(tk.jf!.kast); // där hen stannade och kastade osedd
-        const fore = tk.carry; SIM.jaktKlar(s, p, tk); if (tk.carry > fore) fangst++;
+        const f = smygTill(s, p, tk); if (!f) { atervand(); continue; }
+        if (f.kast && !f.sett) stopp.push(f.d); // där hen stannade och kastade osedd
+        const fore = tk.carry; jaktKlart(s, p, tk); if (tk.carry > fore) fangst++;
+        tid += (s.now - t0) / 1000;
         atervand();
         p.skador?.splice(0); p.health = 1; s.ting = (s.ting ?? []).filter(t => t.k !== verktyg);
       }
@@ -315,7 +315,7 @@ SCENARIER.vargradjur = {
     for (let i = 0; i < 20 && !tog; i++) {
       const f: SIM.Vargflock = { id: k.vargNr = (k.vargNr ?? 0) + 1, vargar: [10_000_008, 10_000_009], x: g.x + 1, y: g.y, mx: g.x + 1, my: g.y, gar: k.now + 48 * SIM.HOUR, hunger: 0.9, gor: 'stryker' };
       k.vargar = [f];
-      k.now = Math.ceil(k.now / SIM.HOUR) * SIM.HOUR + SIM.SEC; SIM.vargSteg(k, 2);
+      k.now = Math.ceil(k.now / SIM.HOUR) * SIM.HOUR + SIM.SEC; SIM.vargTimme(k, 3600);
       tog = k.stat?.vargRadjur ?? 0;
     }
     return [

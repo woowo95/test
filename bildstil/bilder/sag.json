@@ -1,80 +1,22 @@
 {
  "id": "sag",
  "w": 14,
- "h": 7,
+ "h": 4,
  "rader": [
-  "..........QQQQ",
-  "........QQSTSQ",
-  "......QQTSSRSQ",
-  ".EEEEESSRSRQQ.",
-  "EHHGGESRRQQ.Q.",
-  "EH..GESQQ.Q...",
-  ".EEEEEQ.Q....."
+  "EEEEQQQQQQQQQQ",
+  "E.GETTTTTTTSSQ",
+  "E.GESSSSSSSSRQ",
+  "EEEEQRQRQRQRQ."
  ],
  "ritad": 3,
  "av": "för hand (programmeringschatten), API-krediterna slut",
  "pal": {
   "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "H": "#987e62",
   "Q": "#233035",
-  "R": "#3e5156",
+  "G": "#7d5b40",
+  "T": "#8a9c9e",
   "S": "#61767a",
-  "T": "#8a9c9e"
+  "R": "#3e5156"
  },
- "versioner": [
-  {
-   "ide": "Ramsåg: en rak ram av trä, två lodräta armar förbundna av en tvärslå i mitten och ett vridet snöre överst, och ett rakt järnblad med små tänder spänt längs nederkanten mellan armarna.",
-   "rader": [
-    ".EE........EE.",
-    ".EGpqpqpqpqGE.",
-    ".EG........FE.",
-    ".EGEEEEEEEEFE.",
-    ".EG........FE.",
-    "QTTTTTTTTTTTTQ",
-    ".QRQRQRQRQRQQ."
-   ],
-   "om": "Ritad för hand: Ramsåg: en rak ram av trä, två lodräta armar förbundna av en tvärslå i mitten och ett vridet snöre överst, och ett rakt järnblad med små tänder spänt längs nederkanten mellan armarna."
-  },
-  {
-   "ide": "Handsåg: ett kort handtag av trä med ett grepphål till vänster, och ett rakt, jämnbrett järnblad åt höger med tänder längs underkanten. Ryggen är helt rak.",
-   "rader": [
-    "..............",
-    "EEEE..........",
-    "EHGEQQQQQQQQQQ",
-    "E..ETTTTTTTSSQ",
-    "E..ESSSSSSSSRQ",
-    "EHGEQRQRQRQRQ.",
-    "EEEE.........."
-   ],
-   "om": "Ritad för hand: Handsåg: ett kort handtag av trä med ett grepphål till vänster, och ett rakt, jämnbrett järnblad åt höger med tänder längs underkanten. Ryggen är helt rak."
-  },
-  {
-   "ide": "Stocksåg för två: ett långt rakt järnblad med tänder längs underkanten och ett lodrätt handtag av trä i var ände, ett för varje person.",
-   "rader": [
-    ".E..........E.",
-    "EHE........EHE",
-    "EGE........EGE",
-    "EGQQQQQQQQQQFE",
-    "EFTTTSTTSTTSFE",
-    "EESSSRSSRSSREE",
-    "..QRQRQRQRQR.."
-   ],
-   "om": "Ritad för hand: Stocksåg för två: ett långt rakt järnblad med tänder längs underkanten och ett lodrätt handtag av trä i var ände, ett för varje person."
-  },
-  {
-   "ide": "Din egen ritning (Såg, version 2).",
-   "rader": [
-    "..............",
-    "..............",
-    "..............",
-    "EEEEQQQQQQQQQQ",
-    "E.GETTTTTTTSSQ",
-    "E.GESSSSSSSSRQ",
-    "EEEEQRQRQRQRQ."
-   ]
-  }
- ],
- "kommentar": "gör dem rakare; helt nya alternativ utan förlaga"
+ "vald": 4
 }

@@ -8,7 +8,7 @@ import { balans } from './balans';
 import { alive } from './folk';
 import { moodOf } from './humor';
 import { rnd } from './slump';
-import { TankeId, harTanke, tanke } from './tankar';
+import { TANKAR, TankeDef, TankeId, tanke } from './tankar';
 import { HOUR_S, Person, State } from './typer';
 
 export const DROM = balans('drommar', {
@@ -16,9 +16,8 @@ export const DROM = balans('drommar', {
   gott: 0.7, // humöret från vilket man har det bra och drömmer gott
 });
 
-// det som räknas som fara: den som har någon av de här tankarna kvar kan få mardrömmar
-const FARA: TankeId[] = ['anfollsVargar', 'klaradeVargar', 'slogsRovare', 'drevBortRovare', 'hotadRovare', 'sagBjorn', 'sagBjornUngar', 'anfollsBjorn', 'sagBjornSlass', 'anfollsVildsvin', 'falldeVildsvin', 'husetBrann', 'svalter'];
-const iFara = (p: Person, now: number) => harTanke(p, FARA, now);
+// bär p på en fara: har hen kvar en tanke vars rad i TANKAR har kolumnen fara (steg 16.3.352)?
+const iFara = (p: Person, now: number) => p.thoughts.some(t => t.until > now && t.k !== undefined && !!(TANKAR as Record<string, TankeDef<any>>)[t.k]?.fara);
 // den döde som p sörjer, den senaste (sorgen i liv.ts)
 const sorjer = (p: Person) => p.sorg?.length ? [...p.sorg].sort((a, b) => b.t0 - a.t0)[0] : undefined;
 

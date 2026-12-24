@@ -7,12 +7,12 @@
 // sjunker, och den minns det. Bara fångar som byn tagit i strid (gästerna av sorten fange) ingår
 import { balans } from './balans';
 import { ALDER, ageOf, count, log } from './folk';
-import { klanById, type Klan } from './klaner';
+import { dodHemma, klanById, type Klan } from './klaner';
 import { BYLAGEN, byLage, klanHandelse } from './byrel';
 import { gruppAv, radVaror, radRikedomUr, radTar, VARUGRUPP_IDS } from './priser';
 import { SAKER } from './saker';
 import { grundvarde } from './varde';
-import { antal, och } from './ord';
+import { antal, och, personFalt, spelTid } from './ord';
 import { HANDLARVAROR, type HVara } from './handel';
 import { lever } from './rad';
 import { radNr, VarldRad } from './radtal';
@@ -20,12 +20,12 @@ import { slapps } from './fangelse';
 import { gastDor } from './gastvardag';
 import { budKrok, ledarenNu, sandebud, taEmotVilja } from './liv';
 import { ledarHard } from './styre';
-import { gasterNu } from './gast';
-import { laggIn } from './lager';
+import { gasterNu, gastLamnar } from './gast';
 import { notis } from './notiser';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { hash3 } from './slump';
 import { DAY, Person, State } from './typer';
+import type { Fyllning, MallId } from './berattelser';
 
 export const FANGEVAL = balans('fangeval', {
   efter: 1, // så många dygn (år i spelet) efter att fången togs väljer ledaren
@@ -86,16 +86,16 @@ export const FANGERADER = {
   slapps: { namn: 'Släpps', tecken: '🚪', lage: -1, bas: 0, kan: () => true, gor: (s, p) => {
     const h = hemby(s, p); if (h) klanHandelse(s.varld, h.k, 'slappt');
     slapps(s, p); count(s, 'fange_slappt_ledare');
-    skriv(s, p, `${ledarText(s)} släppte ${p.name}, och ${p.sex === 'k' ? 'hon' : 'han'} går hem.`);
+    skriv(s, p, `${ledarText(s)} släppte ${p.name}, och ${p.sex === 'k' ? 'hon' : 'han'} går hem.`, 'k_fangeSlappt');
   } },
   tasUpp: { namn: 'Tas upp i byn', tecken: '🏠', lage: -0.5, bas: 0.1, kan: (s, p) => { const h = hemby(s, p); return !!h && ageOf(p, s.now) >= ALDER.vuxen && slump(s, p, 2) < taEmotVilja(s, h.k); }, gor: (s, p) => {
     const h = hemby(s, p); slapps(s, p); budKrok.blirBybo?.(s, p, h?.k); count(s, 'fange_upptagen');
   } },
   dodas: { namn: 'Dödas', tecken: '⚔️', lage: 1, bas: -0.3, kan: () => true, gor: (s, p) => {
     const h = hemby(s, p), l = ledarenNu(s);
-    if (h) { klanHandelse(s.varld, h.k, 'avrattad'); if (l) (h.k.doda ??= []).push({ namn: p.name, av: l.id, t: s.now }); }
+    if (h) { klanHandelse(s.varld, h.k, 'avrattad'); dodHemma(s, p, l?.id); }
     p.fange = undefined; count(s, 'fange_dodad');
-    skriv(s, p, `${ledarText(s)} lät döda fången ${p.name}.`);
+    skriv(s, p, `${ledarText(s)} lät döda fången ${p.name}.`, 'k_fangeDodad');
     gastDor(s, p, 'som fånge');
   } },
 } satisfies Record<string, FangeRadDef>;
@@ -103,7 +103,11 @@ export type FangeRadId = keyof typeof FANGERADER;
 const RADER: Record<FangeRadId, FangeRadDef> = FANGERADER;
 export const FANGERAD_IDS = Object.keys(FANGERADER) as FangeRadId[];
 const ledarText = (s: State) => ledarenNu(s)?.name ?? 'Byn';
-function skriv(s: State, p: Person, text: string) { log(s, text, 'world', [p.id]); notis(s, 'strid', text, [p.id]); kronika(s, text, 'rovare'); }
+function skriv(s: State, p: Person, text: string, mall: MallId, f: Fyllning = {}) {
+  const g = p.gast!;
+  log(s, text, 'world', [p.id]); notis(s, 'strid', text, [p.id]);
+  kronikaBer(s, mall, p.id, { ...personFalt(p), ledare: ledarenNu(s)?.name ?? 'byn', by: hemby(s, p)?.k.namn, tid: g.tagen === undefined ? undefined : spelTid(s.now - g.tagen), ...f });
+}
 // det som drar åt Fejd för fången p: seden, ledarens hårdhet och de bybor hen dödat
 export function fejdDrag(s: State, p: Person) {
   const l = ledarenNu(s);
@@ -139,13 +143,11 @@ function losenSteg(s: State, p: Person) {
 }
 // budet har pratat med ledaren: lösen läggs i förrådet och fången följer med hem
 budKrok.losen = (s, bud) => {
-  const g = bud.gast!, p = s.people.find(q => q.id === g.losenFor && q.gast && q.died === undefined), betalt = och((g.gava ?? []).map(w => antal(w.n, w.k)));
-  for (const w of g.gava ?? []) laggIn(s, w.k, w.n);
-  g.gava = undefined;
+  const g = bud.gast!, p = s.people.find(q => q.id === g.losenFor && q.gast && q.died === undefined), betalt = och(gastLamnar(s, bud).map(w => antal(w.n, w.k)));
   if (!p?.fange) return;
   const h = hemby(s, p); if (h) klanHandelse(s.varld, h.k, 'slappt');
   p.gast!.losen = undefined; slapps(s, p); count(s, 'fange_losen');
-  skriv(s, p, `Ett sändebud betalade ${betalt || 'lösen'} i lösen för ${p.name}, som följer med hem.`);
+  skriv(s, p, `Ett sändebud betalade ${betalt || 'lösen'} i lösen för ${p.name}, som följer med hem.`, 'k_fangeLosen', { losen: betalt || 'lösen' });
 };
 // en gång i timmen (TAKTER i steg.ts): fångarna som suttit ett dygn får sitt öde
 export function fangeOde(s: State) {

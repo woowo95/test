@@ -51,6 +51,7 @@ import { SAKER } from './saker';
 import { balans } from './balans';
 import { notis } from './notiser';
 import { DAY, HOUR, HOUR_S, MIN, Person, SKILLS, SKILL_NAMES, Skill, State, Task, W, inMap } from './typer';
+import { gangKrok } from './gang';
 import { TEK, TEKNIK, TEKTAL, knows, learn } from './teknik';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
@@ -61,6 +62,9 @@ export interface FramDef {
   da: string; // samma i dåtid, för loggen, notisen och redogörelsen (steg 6.7.4); text i presens står i pratbubblan medan det pågår
   min?: number; // så här mycket i färdigheten (FRAM_SKILL) behövs
   instrument?: true; // behöver ett instrument (steg 4.3.2.2)
+  sjungs?: true; // instrumentet måste gå att sjunga till (InstrumentDef.sang, steg 16.3.264)
+  egetInstrument?: true; // varje medspelare behöver ett eget ledigt instrument; utan går det att vara med ändå
+  larAmne?: true; // formen kräver ett ämne som den som uppträder kan och andra saknar (forelasAmne), och de som lyssnar lär sig det
   bud?: true; // kan bära ett budskap (steg 4.3.2.3, BUDSKAP)
   kval: number; // hur mycket glädje formen ger (steg 10.7.10): formerna som kräver mer ger mer, 1 är ett vanligt framträdande
   amne: keyof typeof AMNE; // vad det handlar om
@@ -77,10 +81,10 @@ const AMNE = {
 export const FRAMTRADANDEN: FramDef[] = [
   { id: 'kvade', namn: 'Kväde', text: '{namn} kväder om {amne}, och de andra lyssnar.', da: '{namn} kvad om {amne}, och de andra lyssnade.', bud: true, kval: 0.6, amne: 'minne', vrid: 2 },
   { id: 'tal', namn: 'Tal', text: '{namn} håller ett tal om {amne}.', da: '{namn} höll ett tal om {amne}.', bud: true, min: 2, kval: 0.8, amne: 'byn' },
-  { id: 'forelasning', namn: 'Föreläsning', text: '{namn} lär de andra vad {hen} vet om {amne}.', da: '{namn} lärde de andra vad {hen} visste om {amne}.', min: 4, kval: 0.8, amne: 'kunskap' },
+  { id: 'forelasning', namn: 'Föreläsning', text: '{namn} lär de andra vad {hen} vet om {amne}.', da: '{namn} lärde de andra vad {hen} visste om {amne}.', min: 4, kval: 0.8, amne: 'kunskap', larAmne: true },
   { id: 'teater', namn: 'Teater', text: '{namn} spelar upp en berättelse för de andra om {amne}, med röster och rörelser.', da: '{namn} spelade upp en berättelse för de andra om {amne}, med röster och rörelser.', bud: true, min: 6, kval: 1.3, amne: 'handelse', vrid: 2.5, grupp: 4 },
-  { id: 'sang', namn: 'Sång', text: '{namn} sjunger om {amne} till {inst}.', da: '{namn} sjöng om {amne} till {inst}.', instrument: true, bud: true, kval: 1.2, amne: 'minne', vrid: 2, grupp: 3 },
-  { id: 'musik', namn: 'Musik', text: '{namn} spelar på {inst} för de andra.', da: '{namn} spelade på {inst} för de andra.', instrument: true, kval: 1.2, amne: 'minne', grupp: 3 },
+  { id: 'sang', namn: 'Sång', text: '{namn} sjunger om {amne} till {inst}.', da: '{namn} sjöng om {amne} till {inst}.', instrument: true, sjungs: true, bud: true, kval: 1.2, amne: 'minne', vrid: 2, grupp: 3 },
+  { id: 'musik', namn: 'Musik', text: '{namn} spelar på {inst} för de andra.', da: '{namn} spelade på {inst} för de andra.', instrument: true, egetInstrument: true, kval: 1.2, amne: 'minne', grupp: 3 },
 ];
 // instrumenten (steg 4.3.2.2): saker (saker.ts) som ligger vid scenen. kval gånger formens, ord = i texten, sang = man kan
 // sjunga till det (till flöjten kan man bara spela). Lyran är svårast att göra och ger mest glädje
@@ -341,14 +345,15 @@ export function scenen(s: State) {
 }
 // instrumenten som ligger vid scenen, det som ger mest glädje först
 const instrumentVid = (s: State, sc: Station) => Object.keys(INSTRUMENT).filter(k => redskapVid(s, sc, k).length).sort((a, b) => INSTRUMENT[b].kval - INSTRUMENT[a].kval);
-// instrumentet till formen d: sången behöver ett man kan sjunga till
-const instrumentFor = (d: FramDef, inst: string[]) => inst.find(k => d.id !== 'sang' || INSTRUMENT[k].sang);
+// instrumentet till formen d: en form som sjungs behöver ett man kan sjunga till
+const instrumentFor = (d: FramDef, inst: string[]) => inst.find(k => !d.sjungs || INSTRUMENT[k].sang);
 // p uppträder i sitt arbete (vanan, DELA.yrke som för recepten i bruket) med en form som kan spelas på instrumentet k: instrumentets
 // bruk (BRUK_INSTRUMENT i behov.ts, steg 16.3.96)
-export const spelarPa = (s: State, p: Person, k: string) => ageOf(p, s.now) >= ALDER.vuxen && habitShare(p, ['upptrada']) > DELA.yrke && FRAMTRADANDEN.some(d => d.instrument && (d.min ?? 0) <= p.skill[FRAM_SKILL] && !!instrumentFor(d, [k]));
+export const spelarPa = (s: State, p: Person, k: string) => ageOf(p, s.now) >= ALDER.vuxen && habitShare(p, ['upptrada']) > DELA.yrke && FRAMTRADANDEN.some(d => d.instrument && racker(p, d) && !!instrumentFor(d, [k]));
 // formerna den som uppträder kan: färdigheten räcker, och ett instrument finns vid scenen när formen behöver ett
-// föreläsningen bara med ett ämne (steg 10.6.9)
-const kan = (p: Person, inst: string[], lar?: FramLar) => FRAMTRADANDEN.filter(d => (d.min ?? 0) <= p.skill[FRAM_SKILL] && (!d.instrument || !!instrumentFor(d, inst)) && (d.id !== 'forelasning' || !!lar));
+// en form som lär ut något (larAmne) bara med ett ämne (steg 10.6.9)
+const racker = (p: Person, d: FramDef) => (d.min ?? 0) <= p.skill[FRAM_SKILL];
+const kan = (p: Person, inst: string[], lar?: FramLar) => FRAMTRADANDEN.filter(d => racker(p, d) && (!d.instrument || !!instrumentFor(d, inst)) && (!d.larAmne || !!lar));
 
 // kan q avbryta det hen gör för att gå och lyssna: vaken, kan gå, och gör inget som inte ens ett larm avbryter (vakten, vården,
 // förlossningen, striden)
@@ -366,8 +371,8 @@ export function framVikt(s: State, p: Person) {
 }
 export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; dur: number; ref: number; tool: string; spot?: { x: number; y: number } } | undefined {
   if (!framVikt(s, p)) return undefined;
-  const sc = scenen(s), inst = sc ? instrumentVid(s, sc) : [];
-  const lar = p.skill[FRAM_SKILL] >= (FRAM_AV.forelasning!.min ?? 0) ? forelasAmne(s, p) : undefined, former = kan(p, inst, lar);
+  const sc0 = scenen(s), sc = sc0 && gangKrok.nar(s, p, { act: 'upptrada' }, vidStation(sc0)) ? sc0 : undefined, inst = sc ? instrumentVid(s, sc) : []; // en scen hen inte når är ingen scen för hen (steg 16.3.494)
+  const lar = FRAMTRADANDEN.some(d => d.larAmne && racker(p, d)) ? forelasAmne(s, p) : undefined, former = kan(p, inst, lar);
   if (!former.length) return undefined;
   const d = former[Math.floor(rnd(s, 'fram', p) * former.length)], i = d.instrument ? instrumentFor(d, inst) : undefined;
   const start = s.now, borjar = start + FRAM.vanta * MIN, slut = borjar + (FRAM.minuter + rnd(s, 'fram', p) * FRAM.spann) * MIN;
@@ -376,14 +381,14 @@ export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; du
   const lb = ledarBud(s, p, d), kb = d.bud ? kyrkErbjuder(s, p) : undefined, P = lb && kb ? personPart(s, p) : undefined;
   const ledarensVal = !!lb && (!kb || vardeAv({ k: lb.t.k, n: 1, t: lb.t }, P!, true) >= kb.n * vardeAv({ k: kb.k, n: kb.n }, P!, true));
   const bud = ledarensVal ? bestall(s, p, lb!) : kyrkBud(s, p, d, budVal(s, p, d));
-  const amne = bud?.amne ?? (d.id === 'forelasning' && lar ? larText(lar) : AMNE[d.amne](s, p));
+  const amne = bud?.amne ?? (d.larAmne && lar ? larText(lar) : AMNE[d.amne](s, p));
   const fyll = (x: string) => x.replace('{namn}', p.name).replace('{hen}', p.sex === 'k' ? 'hon' : 'han').replace('{amne}', amne).replace('{inst}', i ? INSTRUMENT[i].ord : '');
   const text = fyll(d.text);
   // vid kallelsen avgör var och en som är gammal nog att hjälpa till, en gång, om hen vill lyssna
-  let lista = living(s).filter(q => q !== p && !q.gast && ageOf(q, s.now) >= ALDER.hjalper && rnd(s, 'fram', q) < FRAM.med * (1 + FRAM.medTycke * getRel(s, q, p).op / 100)).map(q => q.id);
+  let lista = living(s).filter(q => q !== p && !q.gast && ageOf(q, s.now) >= ALDER.hjalper && rnd(s, 'fram', q) < FRAM.med * (1 + FRAM.medTycke * getRel(s, q, p).op / 100) && gangKrok.nar(s, q, { act: 'lyssna' }, sc ? vidStation(sc) : p)).map(q => q.id); // och har en väg dit (steg 16.3.494)
   const grupp = gruppVal(s, d, lista, sc, i);
   if (grupp.length) lista = lista.filter(id => !grupp.some(g => g.id === id));
-  s.fram = { ...(d.id === 'forelasning' && lar ? { lar } : {}), k: d.id, p: p.id, start, borjar, lista, slut, publik: [], ...(grupp.length ? { grupp } : {}), text, da: fyll(d.da), amne, inst: i, scen: sc?.id, ...(bud ? { bud: bud.k, om: bud.om, ...((n => n ? { omNamn: n } : {})(('omNamn' in bud ? bud.omNamn as string | undefined : undefined) ?? (bud.om !== undefined ? byId(s, bud.om)?.name : undefined))), ik: bud.ik, ...('gud' in bud && bud.gud !== undefined ? { gud: bud.gud } : {}), ...('betalt' in bud ? { betalt: bud.betalt as string } : {}), ...('kyrka' in bud ? { kyrka: bud.kyrka as string } : {}), ...('best' in bud && bud.best !== undefined ? { best: bud.best as number } : {}) } : {}) };
+  s.fram = { ...(d.larAmne && lar ? { lar } : {}), k: d.id, p: p.id, start, borjar, lista, slut, publik: [], ...(grupp.length ? { grupp } : {}), text, da: fyll(d.da), amne, inst: i, scen: sc?.id, ...(bud ? { bud: bud.k, om: bud.om, ...((n => n ? { omNamn: n } : {})(('omNamn' in bud ? bud.omNamn as string | undefined : undefined) ?? (bud.om !== undefined ? byId(s, bud.om)?.name : undefined))), ik: bud.ik, ...('gud' in bud && bud.gud !== undefined ? { gud: bud.gud } : {}), ...('betalt' in bud ? { betalt: bud.betalt as string } : {}), ...('kyrka' in bud ? { kyrka: bud.kyrka as string } : {}), ...('best' in bud && bud.best !== undefined ? { best: bud.best as number } : {}) } : {}) };
   // ett minne om en person: versionen räknas en gång, så att alla som lyssnar får samma (steg 10.4.11)
   const e = bud?.k === 'person' ? intryckOm(p, bud.om!, bud.ik) : undefined;
   if (e) s.fram.ver = scenVersion(s, p, e, d.vrid ?? 1, s.fram.best !== undefined ? byId(s, s.fram.best) : undefined); // beställarens åsikt läggs till (steg 10.7.30)
@@ -396,8 +401,8 @@ export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; du
   return { act: 'upptrada', why: `${d.namn}: ${text}`, dur: borjar - start, ref: start, tool: d.id, spot: sc && vidStation(sc) }; // på scenen när byn har en
 }
 // gruppen (steg 10.7.11): bland de vuxna i listan som kan komma vill var och en, en gång, stå på scenen med chansen
-// FRAM.gruppVilja gånger sin kvalitet. De bästa får platserna. I musiken behöver var och en ett eget ledigt instrument vid
-// scenen; i sången spelar man ett ledigt instrument eller sjunger med
+// FRAM.gruppVilja gånger sin kvalitet. De bästa får platserna. Kräver formen egetInstrument (musiken) behöver var och en ett
+// ledigt instrument vid scenen; annars (sången) spelar man ett ledigt instrument eller sjunger med
 function gruppVal(s: State, d: FramDef, lista: number[], sc: Station | undefined, inst?: string): FramMed[] {
   if ((d.grupp ?? 1) < 2) return [];
   const pool = sc ? Object.keys(INSTRUMENT).flatMap(k => redskapVid(s, sc, k).map(() => k)) : [];
@@ -409,7 +414,7 @@ function gruppVal(s: State, d: FramDef, lista: number[], sc: Station | undefined
   for (const q of vill) {
     if (ut.length >= d.grupp! - 1) break;
     const k = d.instrument ? pool.shift() : undefined;
-    if (d.id === 'musik' && !k) break; // inget instrument kvar att spela på
+    if (d.egetInstrument && !k) break; // inget instrument kvar att spela på
     ut.push({ id: q.id, ...(k ? { inst: k } : {}) });
   }
   return ut;

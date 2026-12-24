@@ -1,25 +1,25 @@
 {
-"id": "skjorta_lintyg",
-"ritad": 1,
-"av": "Claude, ur Björns val i bildstilen (steg 8.10.1)",
-"w": 12,
-"h": 9,
-"rader": [
-"..aa.aa.aa..",
-".abbaccadea.",
-"abbbbaaddeea",
-"abbabcbdeaea",
-"abbabcbdeaea",
-"abaabbddeaea",
-".a.abbddeaa.",
-"...abbdeea..",
-"....aaaaa..."
-],
-"pal": {
-"a": "#24201d",
-"b": "#bdb39b",
-"c": "#7d5b40",
-"d": "#a0947d",
-"e": "#7e7362"
-}
+ "id": "skjorta_lintyg",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (Björns egen ritning f7_skjorta, steg 16.3.413)",
+ "w": 11,
+ "h": 9,
+ "rader": [
+  "..k.kk.kk..",
+  ".kqkGGkpok.",
+  "kqqqkkppook",
+  "kqkqGqpokok",
+  "kqkqGqpokok",
+  "kqkqqppokok",
+  "kkkqqppokk.",
+  "..kqqpook..",
+  "...kkkkk..."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "q": "#bdb39b",
+  "G": "#7d5b40",
+  "p": "#a0947d",
+  "o": "#7e7362"
+ }
 }

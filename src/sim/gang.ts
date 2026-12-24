@@ -21,7 +21,7 @@ import { kanGa, rorlighetSkador } from './halsa';
 import { yrselFaktor } from './naring';
 import { groundOf, tileOf } from './mark';
 import { BAR, FOREST, Ground, HIGH, VAG, isSoil, markFart, myrBroms, speedAt } from './vag';
-import { Person, State, W } from './typer';
+import { Act, Person, State, W } from './typer';
 import { SAKER } from './saker';
 import { tingOf } from './agande';
 import { leraPaMarken, snoPaMarken } from './vader';
@@ -59,12 +59,16 @@ const utanSaker = (l: GangLage) => kanGa(l.p) ? markFart(l.g, l.i) || 1 : 1; // 
 const medSaker = (l: GangLage) => utanSaker(l) * (kanGa(l.p) && l.g.lost?.[l.i] ? GANG.fartSaker : 1);
 // snön på marken (steg 7.7.3): farten ute gånger detta, 1 när det inte ligger någon snö. Den som kravlar har redan sin fasta fart.
 // Snöskorna tar bort det mesta (snoTar på plagget). Räknas en gång per gångsträcka; taket frågas för rutan (snoPaRutan)
+// det bästa snöplagget p har på sig: så stor del av snöns broms det tar bort (snoTar i klader.ts, 0 utan), i byn och på resan
+export function snoTarAv(s: State, p: Person) {
+  let tar = 0;
+  for (const t of tingOf(s)) if (t.bar === p.id) tar = Math.max(tar, SAKER[t.k]?.klad?.snoTar ?? 0);
+  return tar;
+}
 export function snoFart(s: State, p: Person) {
   const sno = snoPaMarken(s);
   if (sno <= 0 || !kanGa(p)) return 1;
-  let tar = 0;
-  for (const t of tingOf(s)) if (t.bar === p.id) tar = Math.max(tar, SAKER[t.k]?.klad?.snoTar ?? 0);
-  return 1 - GANG.snoBroms * sno * (1 - tar);
+  return 1 - GANG.snoBroms * sno * (1 - snoTarAv(s, p));
 }
 // runt en eld och vid en brand har snön smält (steg 10.2.51): bromsen gånger det som är kvar av snön på rutan
 // farten av snön och leran på rutan i (steg 16.3.23), som om ingen väg låg där: snöbromsen utom där snön smält runt en eld, gånger
@@ -76,6 +80,9 @@ function barVader(s: State, i: number, snoF: number, lera: number) {
   const g = groundOf(s), sno = snoF < 1 ? 1 - (1 - snoF) * (1 - snoSmalt(s, x, y)) : 1;
   return lera > 0 && isSoil(g.tiles[i]) && g.cover[i] < BAR ? sno * (1 - GANG.leraBroms * lera) : sno;
 }
+// kan p gå dit uppgiften v går (steg 16.3.494): samma väg som gången söker (walk i steg.ts, satt där), så att valet inte säger ja till
+// en plats som gången avbryter
+export const gangKrok: { nar: (s: State, p: Person, v: { act: Act; ref?: number; site?: { x: number; y: number } }, till: { x: number; y: number }) => boolean } = { nar: () => true };
 // farten på rutan i av vägen och vädret (steg 16.3.23 och 16.3.52): på en färdig väg GANG.vagFart, där varken snön eller leran
 // bromsar; annars snön och leran på den bara marken (barVader)
 export const vaderFart = (s: State, i: number, snoF: number, lera: number) => groundOf(s).vag?.[i] ? GANG.vagFart : barVader(s, i, snoF, lera);
@@ -97,6 +104,7 @@ export const GANGFART = {
   yrsel: { namn: 'Yrsel (brist på mineraler)', tecken: '😵', kropp: true, varde: l => kanGa(l.p) ? yrselFaktor(l.p) : 1 },
   kryper: { namn: 'Kravlar: kan inte gå', tecken: '🐌', kropp: true, varde: l => kanGa(l.p) ? 1 : GANG.krypFart },
   bar: { namn: 'Bär någon', tecken: '🧍', kropp: true, varde: l => l.bar ? GANG.baraFart : 1 },
+  smyger: { namn: 'Smyger på ett djur', tecken: '👁', kropp: true, varde: l => l.p.task?.smyg?.fart ?? 1 }, // steg 16.3.400 (jakt.ts)
   mark: { namn: 'Marken', tecken: '🌲', varde: utanSaker, text: l => {
     const t = l.g.tiles[l.i];
     if (!isSoil(t)) return MARKNAMN[t] ?? 'Marken';

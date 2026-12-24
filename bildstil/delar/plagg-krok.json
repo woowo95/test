@@ -1,0 +1,28 @@
+{
+ "id": "plagg-krok",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f9_proteser, version 3), inlagd i steg 16.3.414",
+ "om": "Kroken på armen som förlorat handen.",
+ "bilder": {
+  "fram framfor": { "x": 9, "y": 12, "rader": [
+    ".EHE.",
+    ".EGE.",
+    ".QRQ.",
+    "QTQSQ",
+    "QQ.QQ"
+  ] },
+  "bak framfor": { "x": 0, "y": 12, "rader": [
+    ".EHE.",
+    ".EGE.",
+    ".QRQ.",
+    "QTQSQ",
+    "QQ.QQ"
+  ] },
+  "sida framfor": { "x": 6, "y": 13, "rader": [
+    "EHE...",
+    "QRQ...",
+    ".QTQ.Q",
+    "..QSSQ"
+  ] }
+ }
+}

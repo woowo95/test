@@ -6,10 +6,10 @@ import { antal, gen } from './ord';
 // och ting som inte bärs, sist plaggen man bär och redskapen man arbetar med. I varje nivå väljs det som kommer närmast det som
 // är kvar att betala; det man betalar för mycket är byns, och det som fattas faller bort. Medan lagen gäller ger ingen en del av
 // det hen skaffar till byn (delning.ts).
-import { DAY, Person, State } from './typer';
+import { DAY, Person, State, fragMinne } from './typer';
 import { balans } from './balans';
 import { ageOf, count, isParent, living, log } from './folk';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { heirsOf } from './arv';
 import { LAGAR, LagTalDef, efterlevs, lagGaller, lagTal, talPlats } from './lagar';
 import { lutning } from './seder';
@@ -80,7 +80,7 @@ export function betala(s: State, p: Person, belopp: number) {
   return gav;
 }
 // förmögenheten hos var och en och snittet bland dem i skatteåldern, en gång per läge (talen frågar det för var och en)
-const snittCache = new WeakMap<State, { t: number; n: number; w: Map<number, number>; m: number }>();
+const snittCache = fragMinne<{ t: number; n: number; w: Map<number, number>; m: number }>();
 function formogenhet(s: State) {
   const c = snittCache.get(s), n = s.people.length;
   if (c && c.t === s.now && c.n === n) return c;
@@ -194,7 +194,7 @@ export function arvsskattVidDoden(s: State, p: Person) {
   if (v <= 0) return;
   count(s, 'arvsskattVarde', v);
   const text = `Byn tog saker värda ${antal(v / grundvarde('silver'), 'silver')} i arvsskatt efter ${p.name}.`;
-  log(s, text, 'death', [p.id]); kronika(s, text, 'arv');
+  log(s, text, 'death', [p.id]); kronikaBer(s, 'k_arvsskatt', p.id, { namn: p.name, varde: antal(v / grundvarde('silver'), 'silver') });
 }
 
 // lagens tal och skulden vid döden läggs till när allt är laddat (steg.ts)

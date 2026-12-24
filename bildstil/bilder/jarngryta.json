@@ -1,5 +1,7 @@
 {
  "id": "jarngryta",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_jarngryta, steg 16.3.414)",
  "w": 13,
  "h": 11,
  "rader": [
@@ -15,34 +17,12 @@
   ".QRQ.QRQ.QRQ.",
   "QRQ..QRQ..QRQ"
  ],
- "ritad": 1,
- "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
   "S": "#61767a",
-  "T": "#8a9c9e",
   "k": "#24201d",
-  "l": "#2f261d"
- },
- "om": "Björns egen ritning (2026-11-22).",
- "vald": "Björns ritning",
- "forra": {
-  "ritad": 1,
-  "rader": [
-   "....QQQQQ....",
-   "...QRRRRRQ...",
-   "..QRQ...QRQ..",
-   "..QSSSSSSSQ..",
-   ".QSkkkkkklSQ.",
-   "QSkkkkkllllSQ",
-   "QTSSSSSSSSSRQ",
-   "QSSRSRRRRRRQQ",
-   "QSRSRRRRRRQRQ",
-   ".QSRRRRRRQRQ.",
-   "..QQRRRRQQQ..",
-   ".QRQ.QRQ.QRQ.",
-   "QRQ..QRQ..QRQ"
-  ]
+  "l": "#2f261d",
+  "T": "#8a9c9e",
+  "R": "#3e5156"
  }
 }

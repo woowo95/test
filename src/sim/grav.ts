@@ -17,9 +17,9 @@ import { hourOf } from './tid';
 import { Grav, GravSak, GravStil, GravVard, KVAR, Kvarleva, gravAt, kroppKrok, kvarById, nara, sagSkandad } from './kvarlevor';
 import { BEGR_TAL, BUD, BudId, KYRKA, budBrutet, budIn, foljer, foljerStorlek, harBud, satSkand } from './kyrka';
 import { SkalaId, Tro, rymsBud, skalaV, troOf } from './religion';
-import { amountOf, harTillHands, laggPaRutan, put } from './lager';
+import { amountOf, laggPaRutan, put } from './lager';
 import { SAKER, isTool, iSlag } from './saker';
-import { DELA, aldrigStjal, getable, gravGods, takeMaterial } from './behov';
+import { DELA, aldrigStjal, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
 import { RECEPT } from './recept';
 import { knows } from './teknik';
 import { Bevis, HANDELSER, RYKTE, bevisText, intryckStyrka, paminn, ryktbarhet, handelse } from './rykten';
@@ -196,7 +196,7 @@ export function kroppUpp(s: State, p: Person, t: Task) {
     t.until = s.now + tid + GA_TID; t.arbTid = tid; t.tool = tool;
   };
   if (arSkand(ode)) { // skändningen (steg 10.4.13): utan ved eller vatten blir det åt djuren
-    const k: SkandId = (ode === 'balRit' && amountOf(s, 'ved') < ODEN.balRit.ved!) || (ode === 'vattnet' && !vattenNara(s)) ? 'djuren' : ode, r = ODEN[k];
+    const k: SkandId = (ode === 'balRit' && getableHela(s, p, 'ved') < ODEN.balRit.ved!) || (ode === 'vattnet' && !vattenNara(s)) ? 'djuren' : ode, r = ODEN[k];
     const at = k === 'vattnet' ? strandPlats(s, q.x, q.y) : k === 'stigen' ? stigPlats(s) : skogsPlats(s, q.x, q.y, r.avst, false), tid = r.min! * MIN;
     q.ode = k; bar(at, `Bär bort ${q.namn} (${r.namn.toLowerCase()})`, tid); return;
   }
@@ -212,7 +212,7 @@ export function kroppUpp(s: State, p: Person, t: Task) {
     bar(at, `Bär ${q.namn} till vattnet`, BEGRAVNINGAR.vatten.min! * MIN); return;
   }
   // en grav som någon börjat gräva ligger kvar som en grop (q.grav), och nästa grävare fortsätter där, som ett halvfällt träd
-  const at = q.grav ?? (ode === 'ovardig' ? ovardigPlats(s) : gravPlats(s, tr, q.k === 'fiende' ? undefined : kroppBud(s, q, tr))), spade = freeTools(s, p, 'benspade') > 0, bal = vag === 'bal' && amountOf(s, 'ved') >= BEGRAVNINGAR.bal.ved! ? BEGRAVNINGAR.bal.min! : 0;
+  const at = q.grav ?? (ode === 'ovardig' ? ovardigPlats(s) : gravPlats(s, tr, q.k === 'fiende' ? undefined : kroppBud(s, q, tr))), spade = freeTools(s, p, 'benspade') > 0, bal = vag === 'bal' && getableHela(s, p, 'ved') >= BEGRAVNINGAR.bal.ved! ? BEGRAVNINGAR.bal.min! : 0;
   const hel = ((spade ? GRAV.spadeMin : GRAV.handMin) + bal) * MIN, del = q.grav?.del ?? 0, tid = hel * (1 - del);
   q.grav = { x: at.x, y: at.y, del, hel };
   bar(at, `Gräver en grav åt ${q.namn}`, tid, spade ? 'benspade' : undefined); if (spade) take(s, p, 'benspade');
@@ -222,12 +222,13 @@ export function gravaMedan(s: State, _p: Person, t: Task, dtSec: number) {
   const q = t.phase === 'do' ? kvarById(s, t.ref ?? -1) : undefined;
   if (q?.grav) q.grav.del = Math.min(1, q.grav.del + dtSec * SEC / q.grav.hel);
 }
-// det den som bär kroppen hämtar till graven (HAMTAS.grava i hamtning.ts, steg 11.1.77): veden till bålet
-export function gravaHamtas(s: State, t: Task): Record<string, number> | undefined {
+// det den som bär kroppen hämtar till graven (HAMTAS.grava i hamtning.ts, steg 11.1.77): veden till bålet, när hen kan få så
+// mycket som bålet tar (getable, samma fråga som valet och tiden i kroppUpp, steg 16.3.497)
+export function gravaHamtas(s: State, p: Person, t: Task): Record<string, number> | undefined {
   const q = kvarById(s, t.ref ?? -1);
   if (!q) return undefined;
-  if (q.ode === 'balRit') return { ved: ODEN.balRit.ved! };
-  return q.vag === 'bal' && q.ode !== 'skogen' && !(q.ode && arSkand(q.ode)) ? { ved: BEGRAVNINGAR.bal.ved! } : undefined;
+  const ved = q.ode === 'balRit' ? ODEN.balRit.ved! : q.vag === 'bal' && q.ode !== 'skogen' && !(q.ode && arSkand(q.ode)) ? BEGRAVNINGAR.bal.ved! : 0;
+  return ved > 0 && getable(s, p, 'ved') >= ved ? { ved } : undefined;
 }
 // graven är klar: kroppen är borta, och är den döde troende samlas trosfränderna (steg 8.5.6). Den som dog som brottsling begravs ovärdigt (steg 8.4.8)
 export function gravKlar(s: State, p: Person, t: Task) {
@@ -253,7 +254,7 @@ export function gravKlar(s: State, p: Person, t: Task) {
   const bud = kroppBud(s, q, tr), vag = q.vag ?? (bud.includes('bal') ? 'bal' : 'jord');
   let stil: GravStil = vag === 'vatten' ? 'vatten' : 'jord';
   if (vag === 'bal') { // bålet (steg 10.4.5): saknas veden blir det jorden, och den troende som begraver har brutit budet
-    if (harTillHands(s, p, 'ved') >= BEGRAVNINGAR.bal.ved!) { takeMaterial(s, p, 'ved', BEGRAVNINGAR.bal.ved!, true); stil = 'bal'; }
+    if (getableHar(s, p, 'ved') >= BEGRAVNINGAR.bal.ved!) { takeMaterial(s, p, 'ved', BEGRAVNINGAR.bal.ved!, true); stil = 'bal'; }
     else if (tr && p.tro === tr.id) budBrutet(s, p, 'bal');
   }
   const stor = !ovardig && !!d && storDod(s, d, tr);
@@ -279,7 +280,7 @@ export function gravKlar(s: State, p: Person, t: Task) {
 // en skändad kropp. De som ser det får upplevelsen, och en gäst som ser det gör sin klan ovänligare
 function skandaKlar(s: State, p: Person, q: Kvarleva) {
   let k = q.ode as SkandId;
-  if (k === 'balRit') { if (harTillHands(s, p, 'ved') >= ODEN.balRit.ved!) takeMaterial(s, p, 'ved', ODEN.balRit.ved!, true); else k = 'djuren'; }
+  if (k === 'balRit') { if (getableHar(s, p, 'ved') >= ODEN.balRit.ved!) takeMaterial(s, p, 'ved', ODEN.balRit.ved!, true); else k = 'djuren'; }
   q.x = Math.floor(p.x); q.y = Math.floor(p.y); q.bars = undefined; q.ode = undefined;
   for (const o of s.people) if (o.died === undefined && o.ute === undefined && o !== p && Math.hypot(o.x - p.x, o.y - p.y) <= KVAR.seR) sagSkandad(s, o, q); // också gästerna, inte den som är borta
   if (ODEN[k].kvar) { q.k = 'skandad'; q.utburen = true; q.t = s.now; }
@@ -456,7 +457,7 @@ export const BEGRAVNINGAR: Record<BegrId, { namn: string; led: 'vag' | 'samling'
   sorgkvade: { namn: 'Sorgkvädet', led: 'tillagg', bud: 'sorgkvade', skalor: [] },
   gravol: { namn: 'Gravölet', led: 'tillagg', bud: 'gravol', skalor: [['fest', 0]], tim: 2 },
 };
-BEGR_TAL.balVed = BEGRAVNINGAR.bal.ved ?? 0; BEGR_TAL.balMin = BEGRAVNINGAR.bal.min ?? 0; BEGR_TAL.vattenMin = BEGRAVNINGAR.vatten.min ?? 0; BEGR_TAL.vakaTim = BEGRAVNINGAR.vaka.tim ?? 0; BEGR_TAL.gravolTim = BEGRAVNINGAR.gravol.tim ?? 0; // budens texter (kyrka.ts, steg 12.1.120)
+BEGR_TAL.balVed = BEGRAVNINGAR.bal.ved ?? 0; BEGR_TAL.balMin = BEGRAVNINGAR.bal.min ?? 0; BEGR_TAL.vattenMin = BEGRAVNINGAR.vatten.min ?? 0; BEGR_TAL.gravolTim = BEGRAVNINGAR.gravol.tim ?? 0; // budens texter (kyrka.ts, steg 12.1.120)
 // den enkla begravningen, utan samling: humöret för familjen och för de andra som stod hen nära
 export const BEGRAVNINGAR_ENKEL = balans('begravning', { familj: 0.05, andra: 0.03 });
 const GRAVBUD = new Set<string>([...VARDER.map(k => GRAVAR[k].bud), ...Object.values(BEGRAVNINGAR).map(b => b.bud), ...PLATSER.map(k => GRAVPLATSER[k].bud)]);

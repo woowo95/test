@@ -1,4 +1,4 @@
-import { antal, liten, spelTid, stor } from './ord';
+import { antal, liten, spelTid, stor, personFalt } from './ord';
 import { MIN } from './typer';
 import { TROSKEL } from './forradsmal';
 import { hearthOf, woodDays } from './eld';
@@ -12,13 +12,14 @@ import { chansTid, clamp, rnd } from './slump';
 import { type Sed, drarSed, habitShare } from './seder';
 import { ata } from './naring';
 import { ALDER, KROPP, type BudTillfalle, ageOf, byId, count, getRel, living, log, relKey, satBudTillfalle, stat } from './folk';
-import { INTRYCK, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from './rykten';
+import { INTRYCK, type IntryckTyp, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from './rykten';
 import { FOOD, KOTTSLAG, maltidsNiva, sakNamn } from './saker';
 import { type Ting, tingOf } from './agande';
 import { MASTERVERK, kvNamn } from './kvalitet';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
+import { bedriftRad } from './berattelser';
 import { SKRIFT } from './skriftTal';
-import { GUDAR, Tro, andlighet, gudarOf, skalaV, troNamn, rymsBud, troOf, troende } from './religion';
+import { GUDAR, Tro, andlighet, gudarOf, omrAv, skalaV, troNamn, rymsBud, troOf, troende } from './religion';
 import { harMyr } from './myr';
 import { farorNu, KULT, RITUALER, type RitualId, farBliPrast, heligaFor, helga, helig, heligaKandidater, hogtidAv, hogtidNamn, hogtidNu, prastOf, prastRang } from './kult';
 import { FRAGOR, Fraga, FragaData, oppnaSed, rostaOm } from './rost';
@@ -52,6 +53,7 @@ export const KYRKA = balans('kyrka', {
   stotaUt: 5, // så mycket skuld innan en sträng och mäktig kyrka stöter ut någon
   helgonDygn: 28, // ett helgon blir det tidigast så här många dygn (år i spelet) efter döden, en generation
   helgonRykte: 1, // så ryktbar bland de levande, med gott anseende, måste den döda vara för att bli helgon (steg 10.7.4); sätts efter räknaren helgon i balansen
+  mytTal: 4, // så många gånger större är talet i helgonets myt än i krönikan: tre vargar blir tolv (steg 16.3.225)
   framPris: 2, // så många hela saker kyrkan betalar för ett framträdande (steg 10.7.18)
   fram: 0.12, // chansen per kväll att den som talar för tron lägger fram något (steg 10.3.2)
   tillfalle: 2, // ett bröllop eller en födsel bland de troende lyfter fram budet i så här många dygn (år i spelet); högtiden efter en god skörd eller en svår tid avtar under lika lång tid (steg 16.3.301)
@@ -119,7 +121,7 @@ export function kottAndel(s: State, art: string) {
 // storleken: 2 när arten ger mindre än en tjugondel av köttet, 3 under en fjärdedel, annars 4
 export const djurStorlek = (s: State, art: string) => { const a = kottAndel(s, art); return a < 1 / 20 ? 2 : a < 1 / 4 ? 3 : 4; };
 // begravningarnas tal för budens texter: grav.ts fyller i dem ur BEGRAVNINGAR (steg 12.1.120), så att texten följer koden
-export const BEGR_TAL = { balVed: 4, balMin: 2, vattenMin: 2, vakaTim: 4, gravolTim: 2 };
+export const BEGR_TAL = { balVed: 4, balMin: 2, vattenMin: 2, gravolTim: 2 };
 // högtiden behövs efter en god skörd och efter en svår tid som tagit slut (tr.skord, tr.svar): 1 just då, sedan mindre tills
 // KYRKA.tillfalle dygn gått (steg 16.3.301)
 const festBehovs = (s: State, tr: Tro) => Math.max(0, ...[tr.skord, tr.svar].map(t => t === undefined ? 0 : 1 - (s.now - t) / (KYRKA.tillfalle * DAY)));
@@ -170,9 +172,9 @@ export const BUD = {
   vattenGrav: { namn: 'Vattnet', sort: 'krav', storlek: 1, skala: 'natur', sida: 0, grupp: 'vag', text: 'De döda sänks i sjön',
     om: () => `Kroppen bärs till trons plats vid stranden och sänks där, vilket tar ${spelTid(BEGR_TAL.vattenMin * MIN)}. Sjön minns de sänkta.` },
   tystBegr: { namn: 'Den tysta begravningen', sort: 'krav', storlek: 1, skala: 'fest', sida: 1, grupp: 'samling', text: 'Bara familjen samlas vid graven',
-    om: () => `Förälder, barn och partner samlas vid graven under ${spelTid(BEGR_TAL.vakaTim * HOUR)}. De får lite humör och tro.` },
+    om: () => `Förälder, barn och partner samlas vid graven under ${spelTid(RITUALER.begravning.tim * HOUR)}. De får lite humör och tro.` },
   vanligBegr: { namn: 'Begravningen', sort: 'krav', storlek: 2, grupp: 'samling', text: 'Trosfränderna samlas vid graven',
-    om: () => `Trosfränderna och familjen samlas vid graven under ${spelTid(BEGR_TAL.vakaTim * HOUR)}, och prästen leder när tron har en. De får humör och tro.` },
+    om: () => `Trosfränderna och familjen samlas vid graven under ${spelTid(RITUALER.begravning.tim * HOUR)}, och prästen leder när tron har en. De får humör och tro.` },
   // tilläggen till begravningen (steg 10.4.12): egna bud, en rad i BEGRAVNINGAR (grav.ts) var, som kan läggas till de andra formerna
   vaka: { namn: 'Vakan', sort: 'krav', storlek: 1, skala: 'natur', sida: 1, text: 'De nära sitter hos den döda kvällen efter',
     om: () => 'De som stod den döda nära sitter hos kroppen från kl. 20 kvällen efter dödsfallet till midnatt. Den som följer budet bär inte kroppen till graven före vakan.' },
@@ -338,13 +340,13 @@ export function hogtidMat(tr: Tro): string[] {
   return [...FOOD].sort((a, b) => rang(a) - rang(b));
 }
 export const hogtidKrav = (tr: Tro, k: string) => (tr.bud ?? []).some(b => b.id === 'matKrav' && b.v === huvudAv(k));
-// ett brutet bud: skuld, sämre humör och svagare tro; en sträng och mäktig kyrka stöter ut den som syndat mycket (steg 8.6.9)
+// ett brutet bud: skuld, sämre humör, svagare tro och sämre relation till trosfränderna som ser det (händelsen, rykten.ts); en sträng och mäktig kyrka stöter ut den som syndat mycket (steg 8.6.9)
 export function budBrutet(s: State, p: Person, id: BudId) {
   const tr = troOf(s, p.tro);
   count(s, 'bud_brutet');
   if (lagGaller(s, budLag(id))) handelseBud(s, p, id);
   if (!budIn(tr, id)) return;
-  if (tr && prastOf(s, tr) === p) handelse(s, p, 'prastBrot', undefined, BDEF[id].namn.toLowerCase()); // de som ser det, och de som hör om det (steg 15.1.127)
+  handelse(s, p, tr && prastOf(s, tr) === p ? 'prastBrot' : 'brotBud', undefined, BDEF[id].namn.toLowerCase()); // de som ser det, och de som hör om det (steg 15.1.127 och 16.3.223)
   p.skuld = (p.skuld ?? 0) + KYRKA.skuld; p.troStyrka = Math.max(0, (p.troStyrka ?? 0) - KYRKA.skuldTro);
   tanke(p, 'brotBud', s.now, { bud: BDEF[id].namn.toLowerCase(), v: KYRKA.skuldHumor });
   if ((skalaV(tr, 'forlat') ?? 0) > 70 && rymsBud(s, tr, 4) && (p.skuld ?? 0) >= KYRKA.stotaUt) {
@@ -492,12 +494,15 @@ export function helgonDygn(s: State) {
       if (r >= bast && a > 0) { bast = r; kand = p; }
     }
     if (!kand) continue;
-    const om = samlatIntryck(s, kand.id).slice(0, 3).map(([k]) => `${kand!.name} var ${INTRYCK[k].namn}`);
-    const fame = kand.fame.length ? kand.fame : om;
-    (tr.helgon ??= []).push({ id: kand.id, namn: kand.name, t: s.now, krönika: fame.slice(0, 3).join('. ') + '.', myt: `${fame[0] ?? kand.name}. Så berättar de, och varje gång blir det större.` });
+    // krönikan: bedriften i tal och det hen är ihågkommen för. Myten är krönikans första rad med talet förstorat, och området är det
+    // hen gjorde: namnet byn gav, annars det byn minns starkast (steg 16.3.225)
+    const minns: IntryckTyp[] = samlatIntryck(s, kand.id).map(([k]) => k), rad = bedriftRad(kand);
+    const fame = [...(rad ? [rad] : []), ...(kand.fame.length ? kand.fame : minns.map(k => `${kand!.name} var ${INTRYCK[k].namn}`))].slice(0, 3);
+    const omr = omrAv(tr, kand, [...(kand.binamn ? [kand.binamn.k] : []), ...minns]);
+    (tr.helgon ??= []).push({ id: kand.id, namn: kand.name, t: s.now, krönika: fame.join('. ') + '.', myt: `${bedriftRad(kand, KYRKA.mytTal) ?? fame[0] ?? kand.name}. Så berättar de, och varje gång blir det större.`, ...(omr ? { omr } : {}) });
     count(s, 'helgon'); const gh = s.gravar?.find(g => g.vem === kand!.id); if (gh) gh.stor = true; // helgonet är stort och får de storas vård (steg 10.4.2)
     const t = `${kand.name} har blivit ett helgon i ${troNamn(tr, s).toLowerCase()}.`;
-    log(s, t, 'rel', []); kronika(s, t, 'tro');
+    log(s, t, 'rel', []); kronikaBer(s, 'k_helgon', kand.id, { ...personFalt(kand), tro: liten(troNamn(tr, s)) });
   }
 }
 // ---------- kvädena (steg 8.6.13) ----------
@@ -565,7 +570,7 @@ function budDygn(s: State) {
     }
     if (budIn(tr, 'manniskooffer') && dag - (tr.offrad ?? -Infinity) >= KYRKA.offerDygn) {
       const q = living(s).find(p => p.straffad && p.tro !== tr.id); // den som straffats hårt på tinget
-      if (q) { tr.offrad = dag; count(s, 'manniskooffer'); const t = `${troNamn(tr, s)} offrade ${q.name}, som dömts för sitt brott.`; log(s, t, 'death', [q.id]); kronika(s, t, 'tro'); doda(s, q); }
+      if (q) { tr.offrad = dag; count(s, 'manniskooffer'); const t = `${troNamn(tr, s)} offrade ${q.name}, som dömts för sitt brott.`; log(s, t, 'death', [q.id]); kronikaBer(s, 'k_manniskooffer', q.id, { ...personFalt(q), tro: liten(troNamn(tr, s)) }); doda(s, q); }
     }
   }
 }
@@ -608,7 +613,7 @@ function helgaTing(s: State, tr: Tro, id: number) {
   Object.assign(t, { helig: tr.id, agare: BYN, vid: alt.id, x: alt.x, y: alt.y, hos: undefined, bar: undefined, krok: undefined, lass: undefined });
   count(s, 'heligtTing');
   const tx = `${heligtTingNamn(t)} blev heligt i ${troNamn(tr, s).toLowerCase()} och ställdes på altaret.`;
-  log(s, tx, 'rel'); kronika(s, tx, 'tro');
+  log(s, tx, 'rel'); kronikaBer(s, 'k_heligtTing', t.id, { ting: liten(heligtTingNamn(t)), tro: liten(troNamn(tr, s)), av: t.av === undefined ? undefined : byId(s, t.av)?.name });
 }
 // finns tinget inte kvar i byn (taget i ett heligt krig, brunnet) faller budet, och de troende tappar tro och humör som när en helig plats vanhelgas
 function heligaTingKvar(s: State, tr: Tro) {
@@ -617,7 +622,7 @@ function heligaTingKvar(s: State, tr: Tro) {
     tr.bud = tr.bud!.filter(q => q !== b);
     count(s, 'heligtTingBort');
     const tx = `Det heliga tinget i ${troNamn(tr, s).toLowerCase()} finns inte längre, och budet föll.`;
-    log(s, tx, 'rel'); kronika(s, tx, 'tro');
+    log(s, tx, 'rel'); kronikaBer(s, 'k_heligtTingBorta', tr.id, { tro: liten(troNamn(tr, s)) });
     for (const p of troende(s, tr)) { p.troStyrka = Math.max(0, (p.troStyrka ?? 0) - KYRKA.tingTro); tanke(p, 'tingBorta', s.now, { v: KYRKA.tingHumor, tid: KYRKA.tingDygn * DAY }); }
   }
 }
@@ -629,7 +634,7 @@ export function kyrkaTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
 // kyrkans dygn (raden kyrkans dygn i TAKTER, kl. KYRKA_TIMME; klockslaget frågas när raden räknas direkt efter en laddning)
 export const KYRKA_TIMME = 12;
 export function kyrkaDygn(s: State) {
-  if (Math.floor(s.now / HOUR) % 24 === KYRKA_TIMME) { skattDygn(s); helgonDygn(s); kvadeDygn(s); valsignaDygn(s); budDygn(s); }
+  if (Math.floor(hourOf(s.now)) === KYRKA_TIMME) { skattDygn(s); helgonDygn(s); kvadeDygn(s); valsignaDygn(s); budDygn(s); }
 }
 // varje timme, efter kyrkans dygn
 export function andligTimme(s: State) {
@@ -676,7 +681,7 @@ FRAGOR.taBortBud = {
   kostnad: (_s, d) => -budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined), // humöret i alla frågor (steg 15.4.14, ROSTDELAR)
   namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!, s)}: ta bort ${liten(budNamn(s, { id: d.id as BudId, v: d.v }))}`, krets: 'tro',
   rost: (s, p, d) => { const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' }; const r = budRost(s, p, tr, d.id as BudId, d.v as BudVarde | undefined); return { v: -r.v > 0 && tr.skrift ? -r.v * SKRIFT.heligTrog : -r.v, why: r.why }; }, // en helig skrift gör budet svårare att rösta bort (steg 10.6.3)
-  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = { id: d.id as BudId, v: d.v as BudVarde | undefined }; taBortBud(s, tr, b); count(s, 'bud_bort'); const t = `${troNamn(tr, s)} tog bort budet ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },
+  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = { id: d.id as BudId, v: d.v as BudVarde | undefined }; taBortBud(s, tr, b); count(s, 'bud_bort'); const t = `${troNamn(tr, s)} tog bort budet ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronikaBer(s, 'k_budBort', tr.id, { tro: liten(troNamn(tr, s)), bud: liten(budNamn(s, b)) }); },
 };
 // budet som röstats in läggs in i tron (nyttBud och bytBud)
 function laggInBud(s: State, tr: Tro, d: FragaData): AntagetBud {
@@ -693,16 +698,17 @@ FRAGOR.bytBud = {
     return { v, why: v > 0 ? ny.why : gl.why };
   },
   gor: (s, d) => {
-    const tr = troOf(s, d.tro as number)!; taBortBud(s, tr, { id: d.gid as BudId, v: d.gv as BudVarde | undefined });
+    const tr = troOf(s, d.tro as number)!, sedan = tr.bud?.find(q => q.id === d.gid && q.v === d.gv)?.t; taBortBud(s, tr, { id: d.gid as BudId, v: d.gv as BudVarde | undefined });
     const b = laggInBud(s, tr, d); count(s, 'bud_byte');
-    const t = `${troNamn(tr, s)} bytte ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))} mot ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro');
+    const t = `${troNamn(tr, s)} bytte ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))} mot ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []);
+    kronikaBer(s, 'k_budBytt', tr.id, { tro: liten(troNamn(tr, s)), fore: liten(budNamn(s, { id: d.gid as BudId, v: d.gv })), bud: liten(budNamn(s, b)), tid: sedan === undefined ? undefined : spelTid(s.now - sedan) });
   },
 };
 FRAGOR.nyttBud = {
   kostnad: (_s, d) => budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined),
   namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!, s)}: ${budNamn(s, { id: d.id as BudId, v: d.v })}`, krets: 'tro',
   rost: (s, p, d) => { const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' }; const r = budRost(s, p, tr, d.id as BudId, d.v as BudVarde | undefined); return { v: r.v, why: r.why }; },
-  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = laggInBud(s, tr, d); count(s, 'bud_ny'); const t = `${troNamn(tr, s)} fick ett nytt bud: ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },
+  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = laggInBud(s, tr, d); count(s, 'bud_ny'); const t = `${troNamn(tr, s)} fick ett nytt bud: ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronikaBer(s, 'k_budNytt', tr.id, { tro: liten(troNamn(tr, s)), bud: liten(budNamn(s, b)) }); },
 };
 }
 
@@ -776,12 +782,12 @@ export const valkomnas = (s: State) => living(s).some(f => harBud(s, f, 'valkomn
 export function valkomnaHandlare(s: State, h: Handlare) {
   const folj = living(s).filter(f => harBud(s, f, 'valkomna'));
   if (!folj.length) return;
-  for (const f of folj) { const r = gastRel(s, h, f); if (r) r.op = Math.min(100, r.op + KYRKA.framlingRel); }
+  for (const f of folj) { const r = gastRel(s, h, f); r.op = Math.min(100, r.op + KYRKA.framlingRel); }
   const P = hp(s, h);
   if (iRackhall(P.x, P.y, () => MAT.anvand(s, P)) > 0) count(s, 'handlare_valkommen');
 }
 import { specialHuvud } from './special';
-import { dagNr } from './tid';
+import { dagNr, hourOf } from './tid';
 import { tanke } from './tankar';
 import { motgangNu } from './motgang';
 import { RUSMEDEL_IDS, SYN, harRusmedelBy } from './syner';

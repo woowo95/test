@@ -350,10 +350,11 @@ export function golvSuger(s: State, h: number) {
   if (s.flackar?.some(f => suger(f.i) > 1)) s.flackar = s.flackar.map(f => { const k = suger(f.i); return k > 1 ? { ...f, t: f.t - (k - 1) * h * HOUR } : f; });
   if (s.blod?.some(b => suger(tileOf(b.x, b.y)) > 1)) s.blod = s.blod.map(b => { const k = suger(tileOf(b.x, b.y)); return k > 1 ? { ...b, t: b.t - (k - 1) * h * HOUR } : b; });
 }
-export function regnetTvattar(s: State) {
+// h: timmarna sedan sist (steg 16.3.384)
+export function regnetTvattar(s: State, h = 1) {
   const v = vaderNu(s);
   if (v.nb <= 0 || v.sno) return;
-  const del = v.nb * SMUTS.regnTvatt, ute = (x: number, y: number) => !roomAt(s, x, y);
+  const del = v.nb * SMUTS.regnTvatt * h, ute = (x: number, y: number) => !roomAt(s, x, y);
   if (s.flackar?.length) s.flackar = s.flackar.map(f => ute((f.i % W) + 0.5, Math.floor(f.i / W) + 0.5) ? { ...f, t: f.t - del * (DEF[f.k]?.bleknar ?? 1) * HOUR } : f);
   if (s.blod?.length) s.blod = s.blod.map(b => ute(b.x, b.y) ? { ...b, t: b.t - del * BLODFORM[b.f]!.bleknar * HOUR } : b);
 }

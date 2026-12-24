@@ -16,7 +16,7 @@ import { KROPP, egenskaperUr, namnUr } from './folk';
 import { lever } from './rad';
 import { BYSORTER, FastPerson, radNr, VarldRad } from './radtal';
 import { hash3 } from './slump';
-import { KOHANDELSER, PERIODRADER, laggIKo, periodSlut } from './varldslag';
+import { KOHANDELSER, type KoPost, PERIODRADER, laggIKo, periodSlut } from './varldslag';
 import { varldHandelse } from './varldkronika';
 import { Varlden } from './varlden';
 import { DAY, SEC, Stat, State } from './typer';
@@ -36,11 +36,11 @@ export function dodsAlder(a0: number, u: number): number {
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (H(m) < mal) lo = m; else hi = m; }
   return hi;
 }
-// en fast person ur sin nyckel, vid tiden t; namnet och könet kan komma från någon huvudbyn redan känner
-export function fastUr(nyckel: number, t: number, roll: FastPerson['roll'], o: { namn?: string; kon?: 'm' | 'k' } = {}): FastPerson {
+// en fast person ur sin nyckel, vid tiden t; namnet, könet och födelsen kan komma från någon som redan finns
+export function fastUr(nyckel: number, t: number, roll: FastPerson['roll'], o: { namn?: string; kon?: 'm' | 'k'; fodd?: number } = {}): FastPerson {
   const r = nyckelSlump(nyckel), kon0: 'm' | 'k' = r() < 0.5 ? 'm' : 'k', kon = o.kon ?? kon0, namn = namnUr(kon, r);
-  const alder = RADPERSON.ledareFran + r() * (RADPERSON.ledareTill - RADPERSON.ledareFran);
-  const fodd = Math.round(t - alder * DAY);
+  const alder0 = RADPERSON.ledareFran + r() * (RADPERSON.ledareTill - RADPERSON.ledareFran);
+  const fodd = o.fodd ?? Math.round(t - alder0 * DAY), alder = o.fodd === undefined ? alder0 : (t - o.fodd) / DAY;
   return { namn: o.namn ?? namn, kon, fodd, roll, nyckel, dor: Math.max(t + 1, Math.round(fodd + dodsAlder(alder, r()) * DAY)) };
 }
 // egenskaperna, som en bybos, ur nyckeln (en egen följd, så att de inte beror på namnet)
@@ -49,33 +49,67 @@ export const fastEgenskaper = (f: FastPerson): Record<Stat, number> | undefined 
 export const fastPot = (r: VarldRad | undefined, kp: { namn: string; sex: 'm' | 'k' } | undefined) => { const f = kp && r?.fasta.find(q => q.namn === kp.namn && q.kon === kp.sex); return f ? fastEgenskaper(f) : undefined; };
 export const radLedare = (r: VarldRad): FastPerson | undefined => r.ledare === undefined ? undefined : r.fasta[r.ledare];
 
-// huvudbyns förbindelse får den nya ledaren som hövding, och den döda försvinner ur den
+// den kända personen har dött eller flyttat (förbindelsens döda)
+const borta = (r: VarldRad, q: { namn: string }) => !!r.syn?.doda?.some(d => d.namn === q.namn);
+// huvudbyns förbindelse får den nya ledaren som hövding, och den döda försvinner ur den, också en hövding som dog medan byn var väckt (steg 16.3.354)
 function synLedare(r: VarldRad, f: FastPerson, gammal?: FastPerson) {
   const k = r.syn;
   if (!k) return;
   if (gammal) k.personer = k.personer.filter(q => !(q.namn === gammal.namn && q.sex === gammal.kon && (q.roll === 'hovding' || q.roll === 'grundare')));
+  k.personer = k.personer.filter(q => q.roll !== 'hovding' || !borta(r, q));
   if (!k.personer.some(q => q.namn === f.namn && q.sex === f.kon)) k.personer.unshift({ namn: f.namn, sex: f.kon, roll: 'hovding', fodd: f.fodd });
 }
-// en ny ledare tillsätts vid tiden t, och hens död läggs i kön
-export function tillsatt(vl: Varlden, r: VarldRad, t: number, forsta = false): FastPerson {
-  const kand = forsta ? r.syn?.personer.find(q => q.roll === 'hovding') ?? r.syn?.personer.find(q => q.roll === 'grundare') : undefined;
+// en ny ledare tillsätts vid tiden t, och hens död läggs i kön; vem: den byn själv valt medan den var väckt
+export function tillsatt(vl: Varlden, r: VarldRad, t: number, forsta = false, vem?: { namn: string; kon: 'm' | 'k'; fodd: number }): FastPerson {
+  const kand = forsta ? ['hovding', 'grundare'].map(roll => r.syn?.personer.find(q => q.roll === roll && !borta(r, q))).find(q => q) : undefined; // (en död leder inte)
   const nyckel = Math.floor(hash3(vl.fro, r.nr, Math.floor(t / SEC), 0x4c454452) * 2 ** 31);
-  const f = fastUr(nyckel, t, 'ledare', kand ? { namn: kand.namn, kon: kand.sex } : {});
+  const f = fastUr(nyckel, t, 'ledare', vem ?? (kand ? { namn: kand.namn, kon: kand.sex } : {}));
   r.fasta.push(f); r.ledare = r.fasta.length - 1;
   laggIKo(vl, f.dor!, 'ledare', { sak: r.nr, data: { nyckel } });
   return f;
 }
 
-// ledaren dör vid sin tid: en ny tillsätts i en by som lever
+// en väckt by har bytt ledare (vacktsomna.ts, steg 16.3.353): p blir radens ledare och hövding i huvudbyns förbindelse, som när
+// en ledare dör, och världens krönika får raden vid tiden hen började leda (sedan). Den gamla är kvar som någon man känner om hen
+// lever (gammalLever); annars försvinner hen ur raden
+export function nyLedareUrBy(vl: Varlden, r: VarldRad, p: { name: string; sex: 'm' | 'k'; born: number }, t: number, sedan: number, gammalLever: (f: FastPerson) => boolean) {
+  const l = radLedare(r), kvar = !!l && gammalLever(l);
+  const ar = (q: { namn: string }, kon: 'm' | 'k') => q.namn === p.name && kon === p.sex;
+  if (l && kvar) {
+    l.roll = 'mott';
+    for (const q of r.syn?.personer ?? []) if (q.namn === l.namn && q.sex === l.kon && q.roll === 'hovding') q.roll = 'mott';
+  }
+  r.fasta = r.fasta.filter(f => (f !== l || kvar) && !ar(f, f.kon)); // den nya läggs sist igen, med sin nyckel
+  const f = tillsatt(vl, r, t, false, { namn: p.name, kon: p.sex, fodd: p.born });
+  synLedare(r, f, kvar ? undefined : l);
+  for (const q of r.syn?.personer ?? []) if (ar(q, q.sex)) q.roll = 'hovding'; // också den huvudbyn redan kände
+  varldHandelse(vl, 'nyLedare', sedan, { by: r.nr });
+}
+
+// byn har somnat (vacktsomna.ts, steg 16.3.355) och ledaren lever fast dödsdagen kom medan byn var väckt (posten i kön gjorde då
+// ingenting): en ny dödsdag räknas ur hens ålder nu, med samma risk som när hen tillsattes, och läggs i kön. Nyckeln, och därmed
+// egenskaperna, är densamma. Är ledaren redan död (gästen som dog i huvudbyn, dodHemma i klaner.ts) kommer bytet i stället nu
+export function nyDodsdag(vl: Varlden, r: VarldRad, t: number) {
+  const l = radLedare(r);
+  if (!l) return;
+  const hens = (p: KoPost) => p.typ === 'ledare' && p.sak === r.nr && p.data?.nyckel === l.nyckel;
+  if (l.dor! > t && vl.ko?.some(hens)) return;
+  const dod = borta(r, l);
+  vl.ko = vl.ko?.filter(p => !hens(p)); // (en post som passerat i byns tid men inte räknats än i världens)
+  l.dor = dod ? t : Math.max(t + 1, Math.round(l.fodd + dodsAlder((t - l.fodd) / DAY, hash3(vl.fro, r.nr, Math.floor(t / SEC), 0x444f4453)) * DAY));
+  laggIKo(vl, l.dor, 'ledare', { sak: r.nr, data: { nyckel: l.nyckel! } });
+}
+
+// ledaren dör vid sin tid: en ny tillsätts i en by som lever. I en väckt by (r.vaken, också medan den byggs, steg 16.3.434) avgör byn själv vem som lever och leder (steg 16.3.355)
 KOHANDELSER.ledare = (_s: State, vl: Varlden, p) => {
   const r = radNr(vl, p.sak), l = r && radLedare(r);
-  if (!r || !l || l.nyckel !== p.data?.nyckel) return;
+  if (!r || r.vaken || !l || l.nyckel !== p.data?.nyckel) return;
   r.fasta.splice(r.ledare!, 1); delete r.ledare;
   if (!lever(vl, r) || !BYSORTER[r.sort].ledare) return;
   synLedare(r, tillsatt(vl, r, p.t), l);
   varldHandelse(vl, 'nyLedare', p.t, { by: r.nr });
 };
-// varje timme: en by som lever efter radens regler och ska ha en ledare men saknar en får en
+// varje timme: en by som lever efter radens regler och ska ha en ledare men saknar en får en; en väckt by väljer själv
 PERIODRADER.push({ namn: 'radens ledare', period: 'timme', fn: (_s, vl, n) => {
-  for (const r of vl.rader ?? []) if (r.ledare === undefined && lever(vl, r) && BYSORTER[r.sort].ledare) synLedare(r, tillsatt(vl, r, periodSlut(vl, 'timme', n), true));
+  for (const r of vl.rader ?? []) if (r.ledare === undefined && lever(vl, r) && !r.vaken && BYSORTER[r.sort].ledare) synLedare(r, tillsatt(vl, r, periodSlut(vl, 'timme', n), true));
 } });

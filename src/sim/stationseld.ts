@@ -8,7 +8,8 @@ import { balans } from './balans';
 import { getable, takeMaterial } from './behov';
 import { count, forstaGang, log } from './folk';
 import { HEARTHS, HOUR, Person, SEC, State, Task } from './typer';
-import { STATION, Station, isKlar, stationDef, stationerOf, vidStation } from './stationer';
+import { satSats } from './stationfalt';
+import { STATION, Station, isKlar, satsEld, skaBort, stationDef, stationerOf, vidStation } from './stationer';
 
 export const STATIONSELD = balans('stationseld', {
   glodTim: 2, // så många timmar glöder elden när veden brunnit upp; ved som läggs på då brinner utan att tändas
@@ -37,25 +38,31 @@ export const stationBrinner = (t?: Station) => !!t?.eld?.lit;
 // (acts i ELDSTATIONER), annars 1. Så samlar smeden sina smiden medan ässjan brinner, och bagaren bakar hellre medan ugnen är
 // varm. En faktor i poängen för projekten (bastaProjekt i projekt.ts) och för raderna i valet som säger sin handling (val.ts)
 export const eldLockar = (s: State, act: string) => stationerOf(s).some(t => { const d = eldDef(t); return !!d && (!d.acts || d.acts.includes(act)) && isKlar(t) && stationBrinner(t) && !!stationDef(t.k)?.gor.includes(act as never); }) ? STATIONSELD.brinner : 1;
+// en eld som brinner i en station är en sats (steg 16.3.450): stationen flyttas inte förrän den slocknat. Försvinner stationen
+// slocknar den, och bränslet i den är uppbrunnet
+satSats('eld', { i: (_s, t) => stationBrinner(t), bort: (_s, t) => { t.eld = undefined; } });
 const glod = (s: State, t: Station) => !t.eld?.lit && (t.eld?.glod ?? 0) > s.now;
 // stationen med eld som p står vid och arbetar med act
 export function eldStationVid(s: State, p: { x: number; y: number }, act: string) {
   return stationerOf(s).find(t => eldDef(t) && (!eldDef(t)!.acts || eldDef(t)!.acts!.includes(act)) && isKlar(t) && stationDef(t.k)?.gor.includes(act as never) && (at => Math.hypot(p.x - at.x, p.y - at.y) < STATION.vidBank)(vidStation(t)));
 }
 // p kan arbeta med act vid en station med eld: den brinner, eller det finns ved att tända den med
-export const eldKan = (s: State, p: Person, t?: Station) => !t || !eldDef(t) || stationBrinner(t) || getable(s, p, eldDef(t)!.bransle ?? 'ved') >= 1;
+// (i en station som ska bort tänds elden bara för det som redan ligger i den, steg 16.3.450)
+export const eldKan = (s: State, p: Person, t?: Station) => !t || !eldDef(t) || stationBrinner(t) || (!skaBort(t) || satsEld(s, t) > 0) && getable(s, p, eldDef(t)!.bransle ?? 'ved') >= 1;
 // det stationens eld brinner på (ved, eller ässjans kol)
 export const eldBransle = (s: State, p: Person, tk: Task) => { const t = eldStationVid(s, p, tk.act); return (t && eldDef(t)?.bransle) ?? 'ved'; };
 // hur många hela vedträn (eller kol) stationens eld behöver för att räcka timmar timmar, högst så många som ryms: minst ett
 // när den är kall och tom, så att den går att tända
 const vedBehov = (e: { ved: number; lit?: number }, d: { burn: number; max: number }, timmar: number) => Math.min(Math.max(Math.ceil(Math.max(0, timmar * d.burn - e.ved) - 1e-9), e.lit || e.ved > 0 ? 0 : 1), Math.floor(d.max - e.ved + 1e-9));
+// ... i stationen t. I en station som ska bort läggs bara det som satsen i den behöver (steg 16.3.450)
+const vedTill = (s: State, t: Station, e: { ved: number; lit?: number }, d: { burn: number; max: number }, timmar: number) => { if (!skaBort(t)) return vedBehov(e, d, timmar); const h = Math.min(timmar, satsEld(s, t)); return h > 0 ? vedBehov(e, d, h) : 0; };
 // hur länge arbetet tk vid stationen t håller på, i timmar, och elden efter det (tim i stationens eld)
 const arbTimmar = (s: State, tk: Task, t: Station, d: { tim?: (s: State, t: Station) => number }) => Math.max(0, tk.until - s.now, tk.arbTid ?? 0) / HOUR + (d.tim?.(s, t) ?? 0);
 // p lägger ved på stationens eld så att den räcker timmar timmar, hela ved och högst så många som ryms, och tänder den om den är
 // kall. Svarar med minuterna det tog att tända (0 när den brann eller glödde), eller undefined när den inte brinner
 export function elda(s: State, p: Person, t: Station, timmar: number) {
   const d = eldDef(t)!, e = (t.eld ??= { ved: 0 });
-  const br = d.bransle ?? 'ved', n = Math.min(vedBehov(e, d, timmar), Math.floor(getable(s, p, br) + 1e-9));
+  const br = d.bransle ?? 'ved', n = Math.min(vedTill(s, t, e, d, timmar), Math.floor(getable(s, p, br) + 1e-9));
   if (n > 0) { takeMaterial(s, p, br, n); e.ved += n; count(s, br === 'ved' ? 'stationsVed' : 'stationsBransle_' + br, n); }
   if (e.lit || e.ved <= 0) return e.lit ? 0 : undefined;
   const kall = !glod(s, t);
@@ -67,7 +74,7 @@ export function elda(s: State, p: Person, t: Station, timmar: number) {
 export function eldaVed(s: State, p: Person, tk: Task) {
   const t = eldStationVid(s, p, tk.act), d = t && eldDef(t);
   if (!t || !d) return 0;
-  return vedBehov(t.eld ?? { ved: 0 }, d, arbTimmar(s, tk, t, d));
+  return vedTill(s, t, t.eld ?? { ved: 0 }, d, arbTimmar(s, tk, t, d));
 }
 // framme vid arbetet (paborjat.ts): vid en station med eld eldar man först. Brinner den inte, och arbetet kräver den, blir det
 // inget arbete. Svarar med minuterna det tog att tända, eller false när arbetet inte går
@@ -100,7 +107,7 @@ export function stepStationsEld(s: State, dt: number) {
 export function rokVed(s: State, p: Person, k: string, klart: (t: Station) => number) {
   const d = ELDSTATIONER[k];
   if (!d || getable(s, p, d.bransle ?? 'ved') < 1) return false;
-  return stationerOf(s).some(t => t.k === k && eldDef(t) === d && isKlar(t) && (t.tork?.length ?? 0) > 0 && (t.eld?.ved ?? 0) / d.burn < klart(t) && (t.eld?.ved ?? 0) <= d.max - 1);
+  return stationerOf(s).some(t => t.k === k && eldDef(t) === d && isKlar(t) && (t.tork?.length ?? 0) > 0 && vedTill(s, t, t.eld ?? { ved: 0 }, d, klart(t)) > 0); // samma räkning som när arbetet eldar (elda): en station som ska bort eldas bara tills satsen är klar (steg 16.3.450)
 }
 // värmen från stationernas eldar på platsen (x, y), som lagerelden: avtar med avståndet ut till radien
 export function stationsVarme(s: State, x: number, y: number) {

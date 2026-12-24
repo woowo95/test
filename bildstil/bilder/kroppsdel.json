@@ -1,0 +1,37 @@
+{
+ "id": "kroppsdel",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f8_kroppsdel, steg 16.3.413)",
+ "w": 28,
+ "h": 19,
+ "rader": [
+  "..................kk........",
+  ".................kwwkk......",
+  ".................kwwqqk.....",
+  ".........kkkkkkkkwwqqqk.....",
+  ".......kkusssssswwqkkk......",
+  "......kuuurssrwwwqk.........",
+  ".....kuuuuusrsrrqrsk........",
+  "....kuuuuuuusrrrrsrk......r.",
+  ".....kuuuuussssssssk........",
+  ".....kutttrrssrrssskrrrrr...",
+  "......ktttssssssrsk.rrrssr..",
+  "rs.....kktsrrssrkksrsssrr...",
+  "....rrrrskkkkkkksrstsrr.....",
+  ".rrrsrsssrrstssrssrrsrrrr...",
+  ".rrsssrsrsrssssrssrsssrrr..r",
+  "rrrrtrrrrrrsrrrttsrrrrr.....",
+  "....r.....rrrr.rrr..........",
+  "............................",
+  "..r........................."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "w": "#dad0bb",
+  "q": "#bdb39b",
+  "u": "#bd753e",
+  "s": "#742a01",
+  "r": "#521100",
+  "t": "#a14808"
+ }
+}

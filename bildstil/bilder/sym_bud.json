@@ -1,0 +1,32 @@
+{
+ "id": "sym_bud",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f11_sym_bud, steg 16.3.414)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  ".....QQQQQQ.....",
+  "....QTTTTSSQ....",
+  "...QTTTSTSSRQ...",
+  "...QTSTSSSSRQ...",
+  "...QTttStSSRQ...",
+  "...QTtSSttSRQ...",
+  "...QStSStSRRQ...",
+  "...QTSTSSSSRQ...",
+  "...QTStStStRQ...",
+  "...QSTtSStSRQ...",
+  "...QTStSStRRQ...",
+  "...QTSSSSSRRQ...",
+  "...QSTSSSRSRQ...",
+  "...QTSSSRSRRQ...",
+  "...QQQQQQQQQQ...",
+  "................"
+ ],
+ "pal": {
+  "Q": "#233035",
+  "T": "#8a9c9e",
+  "S": "#61767a",
+  "R": "#3e5156",
+  "t": "#a14808"
+ }
+}

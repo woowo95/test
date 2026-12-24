@@ -12,7 +12,6 @@ export const kallTid = (ai: number) => foreIstiden(ai) || iIstiden(ai); // infö
 export const ARSTID = balans('arstid', {
   // vad byn väljer (val.ts)
   // att skaffa och förvara
-  hoPerTid: [0.25, 0.6, 1, 1.3], // hur mycket hö det finns att samla, per tidsålder (istid, vår, sommar, höst)
   grenarIstid: 0.6, // grenar går att samla så här mycket i istiden (eld.ts)
   tandIstid: 0.6, // chansen att tända elden är så här mycket av den vanliga i istiden (eld.ts)
   slitIstid: 1.5, // husen slits så här mycket fortare i istiden (bygg.ts)
@@ -36,9 +35,22 @@ export const fonsterVikt = (now: number, f: Fonster) => f.spel * (1 + Math.min(1
 interface Kal { ai: number; dag: number; av: number; ar: number; start: number; slut: number } // dag av av i tidsåldern
 // dygnets (årets i spelet) nummer, efter midnatt lokal tid som kalendern; heliga dagar, högtider och fester frågar här (steg 12.1.64)
 export const dagNr = (t: number) => { const d = new Date(t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
-const midnatt = (n: number) => { const d = new Date(n * DAY); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
+const midnatt = (n: number, kl = 0) => { const d = new Date(n * DAY); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), kl).getTime(); }; // kl: timmen kl det dygnet i stället
 // när dygnet (året i spelet) som tiden t ligger i började: midnatt, lokal tid (björnen, steg 6.6.4)
 export const dygnStart = (t: number) => midnatt(dagNr(t));
+// klockslaget kl (hel timme, lokal tid) kring tiden t: fran = när klockan senast slog kl, fore = gången före det och till = nästa
+// gång (steg 16.3.380). Dygnet räknas från dygnStart, så en gång per dygn också när klockan ställs om (då är dygnet 23 eller 25
+// timmar). Slaget frågar varje gång, så svaret sparas tills klockan slår nästa gång; byts tidszonen gäller det till dess, som kalendern
+interface KlSlag { fore: number; fran: number; till: number }
+const klMemo = new Map<number, KlSlag>();
+export function klSlaget(t: number, kl: number): KlSlag {
+  const m = klMemo.get(kl);
+  if (m && t >= m.fran && t < m.till) return m;
+  let n = dagNr(t); if (midnatt(n, kl) > t) n--;
+  const k = { fore: midnatt(n - 1, kl), fran: midnatt(n, kl), till: midnatt(n + 1, kl) };
+  klMemo.set(kl, k);
+  return k;
+}
 const mandag = (n: number) => n + (7 - (n + 3) % 7) % 7; // första måndagen från dag n (dag 0, 1 januari 1970, var en torsdag)
 // en ny koloni: tidsåldern a0 från t0 till måndagen minst en vecka bort
 export function nyKalender(t0: number, a0 = VAR) {
@@ -102,6 +114,12 @@ export function hourOf(t: number) {
 // dagen är ljus från DAG_BORJAR till DAG_SLUTAR (klockslag); sporten slutar när det blir mörkt (sport.ts)
 export const DAG_BORJAR = 7, DAG_SLUTAR = 19;
 export function isLight(t: number) { const h = hourOf(t); return h >= DAG_BORJAR && h < DAG_SLUTAR; }
+// när den senaste natten började (DAG_SLUTAR): under natten den som pågår, på dagen den som just varit (steg 16.3.329)
+export function nattBorjade(t: number) {
+  const d = new Date(t);
+  if (hourOf(t) < DAG_SLUTAR) d.setDate(d.getDate() - 1);
+  return d.setHours(DAG_SLUTAR, 0, 0, 0);
+}
 // kroppens klocka (steg 16.1.140): hur starkt kroppen vill sova av klockslaget, 0 till 1. Den följer ljuset med några timmars
 // fördröjning: noll hela dagen och kvällen till klockan 21, starkast klockan 3 (SOMN_TOPP), och den ebbar ut till klockan 9
 const SOMN_TOPP = 3;

@@ -3,17 +3,18 @@
 // är rader i registret VATSKOR med färgen i paletten och de behållare den passar i. Salvan och benlimmet är inga vätskor men är
 // kladdiga och förvaras på samma sätt. Ett recept som ger något av dem behöver en ledig behållare som passar (tillverka.ts), och
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
-import { RECEPTVATTEN, tingOf, Ting, ingenHar } from './agande';
+import { RECEPTVATTEN, forstAv, rank, tingOf, Ting, ingenHar, tingLedigt, urHanden } from './agande';
 import { BYN } from './egendom';
-import { krukaAv } from './kruka';
-import { DAY, HOUR, MIN, Person, State } from './typer';
+import { krukSlagKrok, krukaAv, krukaMotEld, krukorFran, rutaVidEld, slappKruka, vatskaVidEld, vidBrinnande } from './kruka';
+import { DAY, HOUR, KrukBehov, Person, SEC, State, Task } from './typer';
 import { balans } from './balans';
-import { ALDER, KROPP, ageOf, count, forstaGang, log } from './folk';
+import { ALDER, KROPP, ageOf, count, forstaGang, living, log, upptagen } from './folk';
 import { isSick, SJUK } from './sjukdom';
 import { HALSA, hemma, teKrok, vardVatska, vattenKrok } from './halsa';
 import { teVarme, varm } from './varme';
 import { KATEGORIER } from './ratter';
-import { karRymmerAv } from './saker';
+import { gruppOf, karRymmerAv } from './saker';
+import { krukGrund, vatskeKrukKrok } from './forradsmal';
 
 // örtteet (steg 9.5.8, Hälsosystemet i detalj: Teet och salvan): den som fryser eller är sjuk och är i byn dricker en del ur en
 // kruka med te. Det värmer, och den sjuke står emot bättre en stund (SJUK.lakeort i sjukdom.ts), mer ju bättre teet är, men
@@ -74,7 +75,7 @@ export const DRYCK = balans('dryck', {
 // kvall = hur gärna den tas på kvällen, alkohol = hur mycket rus en del ger (rus.ts), mat = näringen en del fyller, tanke = tanken
 // av att dricka den och hur länge (timmar), stat = det som räknas, forsta = raden i loggen första gången ({namn} dricker)
 export interface DryckDef { slacker: number; ren?: true; varm?: number; torst?: number; kvall?: number; alkohol?: number; syn?: number; synAv?: string; /* raden i RUSMEDEL vars syner drycken ger (steg 16.1.86) */ mat?: { protein?: number; fett?: number }; tanke?: [string, number, number]; stat: string; forsta?: string }
-export interface VatskaDef { namn: string; farg: number; i: string[]; haller?: number; dryck?: DryckDef; sar?: 'kokt' | 'vatten' | 'sprit' } // sar = balanstalet i HALSA för hur länge ett sår tvättat med den håller sig rent // haller = så många dygn den håller i krukan; sedan hälls den ut (saften blir sur)
+export interface VatskaDef { namn: string; farg: number; i: string[]; haller?: number; vidEld?: { blir: string; min: () => number }; /* den smälter i en kruka som står vid en eld som brinner och är efter så många minuter där vätskan blir (steg 16.3.211); krukan slits där (iElden i kruka.ts, steg 16.3.208) */ dryck?: DryckDef; sar?: 'kokt' | 'vatten' | 'sprit' } // sar = balanstalet i HALSA för hur länge ett sår tvättat med den håller sig rent // haller = så många dygn den håller i krukan; sedan hälls den ut (saften blir sur)
 export const VATSKOR = {
   vatten: { namn: 'Vatten', farg: 0x3b6ea5, i: ['vattensack', 'lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor', 'tunna'], dryck: { slacker: 1, torst: DRYCK.vattenVarde, stat: 'krukvattenDrucket' }, sar: 'vatten' }, // som dryck bara i en lerkruka (dryckKarl)
   tjara: { namn: 'Tjära', farg: 0x24201d, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'] },
@@ -97,7 +98,7 @@ export const VATSKOR = {
   bolmortsol: { namn: 'Bolmörtsöl', farg: 0x6f6a20, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, torst: DRYCK.olVarde, kvall: DRYCK.olKvall, alkohol: 0.25, syn: 0.25, synAv: 'bolmort', stat: 'drack_bolmortsol' } }, // ölet med bolmört (steg 15.6.2): ger syner utöver ruset
   brannolja: { namn: 'Brännolja', farg: 0xd8b25f, i: ['oljelampa', 'lerkruka_liten'] }, // kokas i örtköket (steg 12.4.2, ljus.ts): står i oljelampan eller i en liten kruka
   latrin: { namn: 'Latrin', farg: 0x5a4a2a, i: ['lerkruka_stor'] }, // fångens kruka i fängelset (steg 16.1.155): töms i latrinen eller komposten
-  sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'] }, // snön som smälts i en kruka vid elden (steg 10.2.50, torst.ts): blir vatten // örtteet av rölleka (steg 9.5.8): kokas och står kvar i den lilla krukan
+  sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'], haller: 1, vidEld: { blir: 'vatten', min: () => TORST.snoMin } }, // snön som smälts i en kruka vid elden (steg 10.2.50 och 16.3.211): blir vatten; den som ingen bär till en eld hälls ut efter ett dygn, så att krukan blir ledig // örtteet av rölleka (steg 9.5.8): kokas och står kvar i den lilla krukan
 } satisfies Record<string, VatskaDef>;
 export type VatskaId = keyof typeof VATSKOR;
 export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
@@ -105,12 +106,24 @@ export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
 // rad i SAKER (karRymmerAv i saker.ts; en del när fältet saknas)
 export const arBehallare = (k: string) => (Object.values(VATSKOR) as VatskaDef[]).some(v => v.i.includes(k));
 export const karRymmer = (t: Ting) => karRymmerAv(t.k);
-// behållarna vätskan v kan stå i, och de vattnet till ett recept kan stå i (steg 16.3.456, stationsvarde.ts)
-export const karFor = (v: VatskaId): readonly string[] => (VATSKOR[v] as VatskaDef).i;
+// behållarna vätskan v ryms i (steg 16.3.210): listan i dess rad säger den minsta lerkruka som passar, och alla som är större går
+// också (krukorFran i kruka.ts), minst först; det andra (säcken, asken, tunnan) som i listan
+const passande = new Map<VatskaId, readonly string[]>();
+export function passarI(v: VatskaId): readonly string[] {
+  let r = passande.get(v);
+  if (!r) {
+    const i = VATSKOR[v].i as string[], minst = i.filter(k => krukaAv(k)).sort((a, b) => karRymmerAv(a) - karRymmerAv(b))[0];
+    passande.set(v, r = [...i.filter(k => !krukaAv(k)), ...(minst ? krukorFran(minst) : [])]);
+  }
+  return r;
+}
+// en ledig behållare som passar vätskan v, den minsta först: tom, färdig (inte en kruka som torkar) och
+// ingen använder den (tingLedigt i agande.ts; p tar den, också ur handen den blivit kvar i, steg 16.3.446)
+export const ledigaFor = (s: State, v: VatskaId, p?: Person) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && passarI(v).includes(t.k) && tingLedigt(s, t, p)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || rank(p, a) - rank(p, b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först, och bland lika stora i ordningen redskapen tas (rank i agande.ts: eget, byns, lånat)
+export const ledigFor = (s: State, v: VatskaId, p?: Person) => ledigaFor(s, v, p)[0];
+// ... och de vattnet till ett recept ryms i (steg 16.3.456, stationsvarde.ts)
+export const karFor = passarI;
 export const receptKarl = () => karFor('vatten').filter(k => karRymmerAv(k) >= RECEPTVATTEN);
-// en ledig behållare som passar vätskan v: tom, färdig (inte en kruka som torkar) och inte i någons hand
-export const ledigaFor = (s: State, v: VatskaId) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && (VATSKOR[v].i as string[]).includes(t.k)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först
-export const ledigFor = (s: State, v: VatskaId) => ledigaFor(s, v)[0];
 // hur mycket av vätskan byn har, i alla behållare
 // kyrkans krukor (steg 10.3.23): ingen annan dricker ur dem
 const kyrkans = (t: Ting) => t.agare !== undefined && t.agare < 0;
@@ -120,6 +133,7 @@ export const medVatska = (s: State, v: VatskaId) => tingOf(s).find(t => t.inne?.
 // n av vätskan v hälls i en ledig behållare (fylls till det den rymmer). Ger behållaren, eller undefined om ingen fanns
 export function fyllVatska(s: State, v: VatskaId, n: number, t = ledigFor(s, v)) {
   if (!t || n <= 0) return undefined;
+  urHanden(t);
   t.inne = { v, n: Math.min(karRymmer(t), n), t: s.now }; // t = när den gjordes (saften håller två dygn)
   if (kyrkans(t)) t.agare = BYN; // kyrkans tomma kruka som fylls igen blir byns (steg 10.3.23)
   return t;
@@ -143,7 +157,6 @@ export function taVatska(s: State, v: VatskaId, n: number) {
 // en gång i timmen (steg.ts): en vätska som har en hållbarhet (saften) och är äldre än den hälls ut, och krukan blir tom
 export function vatskorTimme(s: State) {
   for (const t of tingOf(s)) {
-    if (t.inne?.v === 'sno') { if (snoSmalt(s, t)) count(s, 'snoSmalt'); continue; } // en snökruka som blivit stående vid elden (steg 10.2.50)
     const v = t.inne?.v, h = v ? (VATSKOR[v] as VatskaDef).haller : undefined;
     if (h === undefined || t.inne!.t === undefined || s.now - t.inne!.t < h * DAY) continue;
     count(s, v === 'saft' ? 'saftSur' : 'vatskaUthalld', t.inne!.n); t.inne = undefined;
@@ -202,23 +215,75 @@ export function kvallsVal(s: State, p: Person): VatskaId | undefined {
 }
 // vattnet i en lerkruka (av snön, steg 10.2.50); vattnet i säckarna bärs till fälten och till den som inte kan gå (torst.ts)
 const vattenKruka = (s: State) => tingOf(s).find(t => t.inne?.v === 'vatten' && t.inne.n > 0 && !!krukaAv(t.k));
+// en vätska med fältet vidEld (snön) smälter medan krukan står vid en eld som brinner (KRUKA.nara), inte när det brinner någon annanstans
+// i byn (steg 16.3.211). Tiden där räknas varje minut (eldTid i kruka.ts), så att den står still när elden slocknat
+const smalter = (t: Ting) => t.inne && (VATSKOR[t.inne.v] as VatskaDef).vidEld;
+vatskaVidEld.f = (s, t) => !!smalter(t) && vidBrinnande(s, t);
+vatskaVidEld.tid = (s, t, dt) => { if (smalter(t)) { t.inne!.eld = (t.inne!.eld ?? 0) + dt; snoSmalt(s, t); } };
 torstDryck.finns = s => DRYCKER.some(k => dryckAv(k)!.torst !== undefined && !!dryckKarl(s, k));
 torstDryck.drick = (s, p, k) => drickHemma(s, p, k);
-// snön smälts i en lerkruka vid elden (steg 10.2.50): framme fylls en ledig kruka med snö och ställs vid elden. När snön stått
-// där så länge det tar att smälta den (TORST.snoMin, medan en eld brinner) är den vatten. Den som väntat vid krukan dricker,
-// och resten av vattnet blir kvar i krukan
-torstDryck.snoKruka = s => !!ledigFor(s, 'sno');
-torstDryck.snoIn = (s, p) => { const t = ledigFor(s, 'sno'); if (!t) return undefined; t.inne = { v: 'sno', n: karRymmer(t), t: s.now }; if (forstaGang(s, 'snoKruka')) log(s, `${p.name} fyllde en lerkruka med snö och ställde den vid elden.`, 'world', [p.id]); return t.id; };
-torstDryck.snoDrick = (s, id) => { const t = tingOf(s).find(q => q.id === id); if (!t?.inne || t.inne.v !== 'sno' && t.inne.v !== 'vatten') return false; t.inne = { v: 'vatten', n: t.inne.n, t: s.now }; t.inne.n -= 1; if (t.inne.n <= 0) t.inne = undefined; return true; };
-// snön i krukan t har smält: den har stått vid en eld som brinner så länge det tar (räknas vid den tiden, en gång i timmen)
+// snön smälts i en lerkruka vid elden (steg 10.2.50 och 16.3.211): den törstige går till krukan, fyller den med snö och bär den till den
+// närmaste elden som brinner, där den ställs på en fri ruta. När snön stått där så länge det tar att smälta den (TORST.snoMin) är den
+// vatten. Den som väntat vid krukan dricker, och resten av vattnet blir kvar i krukan
+// krukan p tar: en med snö i som ingen annan är på väg till eller väntar vid (den som avbröts ställde den där hen var), annars den
+// minsta lediga; hen ska kunna gå till den, och vid elden ska det finnas en fri ruta att ställa den på
+torstDryck.snoKruka = (s, p) => {
+  const f = ELDARBETEN.smalta!.eld(s, p);
+  if (!f) return undefined;
+  for (const t of [...tingOf(s).filter(q => smalter(q) && !!krukaAv(q.k) && tingLedigt(s, q, p)).sort((a, b) => rank(p, a) - rank(p, b)), ...ledigaFor(s, 'sno', p)]) {
+    if (upptagen(s, p, 'smalta', t.id)) continue;
+    const at = ledigRuta(s, t);
+    if (nasTill(s, p, at.x, at.y) && (vidBrinnande(s, t) || rutaVidEld(s, f, at.x, at.y))) return { id: t.id, x: at.x, y: at.y };
+  }
+  return undefined;
+};
+torstDryck.krukSaknas = s => krukSaknas(s);
+// krukan p kom till, om den står kvar där
+const krukaVid = (s: State, p: Person, id?: number) => { const t = tingOf(s).find(q => q.id === id); return t && ingenHar(t) && t.x !== undefined && Math.hypot(t.x + 0.5 - p.x, t.y! + 0.5 - p.y) <= 2 ? t : undefined; };
+torstDryck.snoIn = (s, p, id) => {
+  const h = tingOf(s).find(q => q.id === id && q.hos !== undefined);
+  if (h && (smalter(h) || ledigaFor(s, 'sno', p).includes(h)) && tingLedigt(s, h, p)) { const at = ledigRuta(s, h); urHanden(h); h.x = at.x; h.y = at.y; } // krukan blev kvar i någons hand: hen får den där hen gick för att ta den (snoKruka, steg 16.3.446)
+  const t = krukaVid(s, p, id);
+  if (t && ledigaFor(s, 'sno', p).includes(t)) {
+    fyllVatska(s, 'sno', karRymmer(t), t);
+    if (forstaGang(s, 'snoKruka')) log(s, `${p.name} fyllde en lerkruka med snö för att smälta den vid elden.`, 'world', [p.id]);
+  }
+  return t?.inne && (smalter(t) || t.inne.v === VATSKOR.sno.vidEld.blir) ? t.id : undefined;
+};
+torstDryck.snoDrick = (s, id) => { const t = tingOf(s).find(q => q.id === id); if (t?.inne?.v !== VATSKOR.sno.vidEld.blir || !ingenHar(t)) return false; t.inne.n -= 1; if (t.inne.n <= 0) t.inne = undefined; return true; };
+// det i krukan t har smält: den har stått så länge det tar vid en eld som brinner
 function snoSmalt(s: State, t: Ting) {
-  if (t.inne?.v !== 'sno' || t.inne.t === undefined || !nagonEld(s) || s.now - t.inne.t < TORST.snoMin * MIN) return false;
-  t.inne = { v: 'vatten', n: t.inne.n, t: s.now };
-  return true;
+  const d = smalter(t);
+  if (!d || (t.inne!.eld ?? 0) < d.min() * 60) return;
+  t.inne = { v: d.blir as VatskaId, n: t.inne!.n, t: s.now }; count(s, 'snoSmalt');
 }
-import { TORST, dryckKrok as torstDryck, karKrok } from './torst';
+// p väntar vid krukan t tills det i den har smält
+function vantaVid(s: State, tk: Task, t: Ting) {
+  tk.phase = 'do'; tk.until = s.now + Math.max(1, smalter(t)!.min() * 60 - (t.inne!.eld ?? 0)) * SEC;
+  tk.why = 'Är törstig och smälter snö i en kruka vid elden';
+}
+// framme vid krukan (START i steg.ts): den fylls med snö
+export function snoStart(s: State, p: Person, tk: Task) { tk.ref = torstDryck.snoIn(s, p, tk.ref); return TORST.fyllSek * SEC; }
+// krukan är fylld, eller tiden vid elden är slut (KLAR i steg.ts): står den inte vid en eld som brinner bärs den dit, är snön kvar
+// väntar hen, och är den vatten dricker hen. Brinner ingen eld väljer hen på nytt, och tänder den då först (eldForst i eld.ts)
+export function snoKlar(s: State, p: Person, tk: Task) {
+  const t = krukaVid(s, p, tk.ref);
+  if (t && smalter(t)) {
+    if (vidBrinnande(s, t)) return vantaVid(s, tk, t);
+    if (ELDARBETEN.smalta!.eld(s, p)?.lit && krukaMotEld(s, p, tk, t, 'Bär en kruka med snö till elden')) return;
+  }
+  drick(s, p, tk);
+}
+// framme vid elden med krukan (LAMNA i steg.ts): den ställs där, och hen väntar medan snön smälter
+export function snoFram(s: State, p: Person, tk: Task) {
+  slappKruka(s, tk, p, tk.tx, tk.ty);
+  const t = krukaVid(s, p, tk.ref);
+  if (t && smalter(t) && vidBrinnande(s, t)) vantaVid(s, tk, t); else p.task = undefined;
+}
+import { TORST, drick, dryckKrok as torstDryck, nasTill, karKrok, villSmalta } from './torst';
+import { ELDARBETEN } from './eldarbeten';
+import { ledigRuta } from './lager';
 karKrok.rymmer = karRymmer; // kärlet vattnet hämtas i till recepten fylls upp till det det rymmer (steg 16.3.100)
-import { nagonEld } from './eld';
 import { mattnad, naringOf } from './naring';
 // vinet och ölet för berusningen (rus.ts, steg 9.6.14)
 alkoholKrok.finns = (s, v) => !!medVatska(s, v);
@@ -242,12 +307,100 @@ export function fyllLampa(s: State, p: Person, tk: { ref?: number }) {
 }
 import { LJUSSORTER, ljusSort } from './ljus';
 import { mognarI } from './tunna';
+// ---------- lerkrukorna byn vill ha (steg 16.3.209, Arbetsstationer och möbler: En kruka till allt) ----------
+// En vätska hör till den behållare som står först i dess rad (i): salvan till näveraskan, vinet till lerkrukan. slagFor ger det
+// minsta slaget av den behållaren som rymmer n av vätskan, annars det största
+export function slagFor(v: VatskaId, n = 1) {
+  const hem = passarI(v).filter(k => gruppOf(k) === gruppOf(VATSKOR[v].i[0])).sort((a, b) => karRymmerAv(a) - karRymmerAv(b));
+  return hem.find(k => karRymmerAv(k) >= n) ?? hem[hem.length - 1];
+}
+// vätskorna byn gör, en rad per vätska i VATSKOR som den fyller i en behållare åt gången: per = så mycket en omgång ger, vill = så
+// mycket byn vill ha i förrådet (0 när ingen kan göra den). Raderna sätts där vätskan görs (TILLVERKA i projekt.ts, bryggden i brygg.ts)
+export const VATSKEMAL: Partial<Record<VatskaId, { per: number; vill: (s: State) => number }>> = {};
+// lerkrukorna till vätskorna byn vill ha i förrådet, en rad per vätska med slaget (slagFor): en per omgång, eller fler när omgången
+// inte ryms i en. Det som redan ligger i andra behållare (vinet i tunnan) behöver ingen kruka
+function vatskeKrukor(s: State) {
+  const r: { v: VatskaId; k: string; n: number }[] = [];
+  for (const v of Object.keys(VATSKEMAL) as VatskaId[]) {
+    const m = VATSKEMAL[v]!, k = slagFor(v, m.per), mal = krukaAv(k) ? m.vill(s) : 0;
+    if (mal <= 0) continue;
+    const annat = tingOf(s).reduce((a, t) => a + (t.inne?.v === v && !krukaAv(t.k) ? t.inne.n : 0), 0);
+    const n = Math.ceil((mal - annat) / Math.min(m.per, karRymmerAv(k)) - 1e-9);
+    if (n > 0) r.push({ v, k, n });
+  }
+  return r;
+}
+vatskeKrukKrok.krukor = s => vatskeKrukor(s).reduce((n, r) => n + r.n, 0);
+const krukorTill = (v: VatskaId) => passarI(v).filter(k => krukaAv(k)); // lerkrukorna vätskan ryms i, den minsta först
+// slaget byn har för få av mot de vätskorna: varje vätska räknar krukorna den redan ligger i och sedan de tomma som passar den
+// (också de som torkar och bränns), den som passar i minst antal slag först, i den minsta som finns; en mindre kruka än den minsta som
+// passar kan inte ta emot den
+export function vatskeSlag(s: State) {
+  const passar = krukorTill, brist: Record<string, number> = {};
+  const krukor = tingOf(s).filter(t => krukaAv(t.k) && !kyrkans(t)), tomma: Record<string, number> = {};
+  for (const t of krukor) if (!t.inne && !t.vaxt && !t.kok) tomma[t.k] = (tomma[t.k] ?? 0) + 1;
+  for (const { v, k, n } of vatskeKrukor(s).sort((a, b) => passar(a.v).length - passar(b.v).length)) {
+    let kvar = Math.max(0, n - krukor.filter(t => t.inne?.v === v).length);
+    for (const q of passar(v)) { const d = Math.min(kvar, tomma[q] ?? 0); if (d > 0) { tomma[q] -= d; kvar -= d; } }
+    if (kvar > 0) brist[k] = (brist[k] ?? 0) + kvar;
+  }
+  return flestAv(brist);
+}
+const flestAv = (n: Record<string, number>): string | undefined => Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1))[0];
+// arbetena som väntar just nu bara för att ingen behållare är ledig, en rad per sorts arbete: slaget som fattas, hur många arbeten
+// och vätskan, om vilken behållare som helst som passar den duger (recepten i projekt.ts, mjölkningen i boskap.ts, tappningen i
+// brygg.ts och snön här)
+export interface KarArbete { k: string; n: number; v?: VatskaId }
+export const KARARBETEN: Record<string, (s: State) => KarArbete[]> = {
+  sno: s => { const n = ledigFor(s, 'sno') ? 0 : living(s).filter(p => !p.gast && villSmalta(s, p)).length; return n ? [{ k: slagFor('sno'), n, v: 'sno' }] : []; },
+};
+// krukorna som arbetena väntar på, per slag: hur många som fattas, eller 0 när nog många är på väg. En kruka som är formad men torkar
+// eller bränns är på väg: varje sådan täcker ett arbete som den passar, och det som passar i minst antal slag får sin först
+function krukVantas(s: State) {
+  const pa: Record<string, number> = {}, fattas: Record<string, number> = {}, passar = (a: KarArbete) => a.v ? krukorTill(a.v) : [a.k];
+  for (const t of tingOf(s)) if (krukaAv(t.k) && t.ler !== undefined) pa[t.k] = (pa[t.k] ?? 0) + 1;
+  for (const a of Object.values(KARARBETEN).flatMap(f => f(s)).filter(a => krukaAv(a.k)).sort((a, b) => passar(a).length - passar(b).length)) {
+    let kvar = a.n;
+    for (const q of [a.k, ...passar(a)]) { const d = Math.min(kvar, pa[q] ?? 0); if (d > 0) { pa[q] -= d; kvar -= d; fattas[q] ??= 0; } }
+    if (kvar > 0) fattas[a.k] = (fattas[a.k] ?? 0) + kvar;
+  }
+  return fattas;
+}
+const krukorAv = (s: State, k: string, klara = false) => tingOf(s).reduce((n, t) => n + (t.k === k && !(klara && t.ler !== undefined) ? 1 : 0), 0);
+// byn minns behovet när ett arbete inte hittar någon ledig kruka, som facklorna (facklaSaknas i ljus.ts): så många krukor som byn då
+// behövde, de den har (eller vill ha i alla fall, krukGrund) och de som fattas, och så många av varje slag. Är nog många på väg fattas
+// ingen: behovet är då det det var, inte större för att krukorna blivit fler, och byn minns det tills arbetet fått sin kruka. Räknas
+// en gång i timmen (TAKTER) och när någon som är törstig inte har någon kruka att smälta snö i (drickVal i torst.ts)
+export function krukSaknas(s: State) {
+  const gamla = s.krukBehov ?? [];
+  if (gamla.some(b => b[0] === s.now)) return; // räknat i samma ögonblick
+  const fattas = krukVantas(s), slag = Object.keys(fattas), n = slag.reduce((a, k) => a + fattas[k], 0);
+  if (!slag.length) return;
+  const antal = n && Math.max(tingOf(s).filter(t => krukaAv(t.k)).length, krukGrund(s)) + n;
+  const nya = slag.map((k): KrukBehov => [s.now, fattas[k] ? antal : gamla.filter(b => b[2] === k).pop()?.[1] ?? 0, k, krukorAv(s, k) + fattas[k]]);
+  // det som är äldre än ett dygn, eller där det nya behovet av samma slag är minst lika stort, tas bort
+  s.krukBehov = [...gamla.filter(b => b[0] > s.now - DAY && !nya.some(q => q[2] === b[2] && q[1] >= b[1] && q[3] >= b[3])), ...nya];
+  if (n) count(s, 'krukaSaknad', n);
+}
+// hur stor del av krukorna av slaget k byn saknar av dem arbetena behövde det senaste dygnet: utan dem som torkar och bränns (klara),
+// för den som bränner en, eller med dem (n: antalet)
+const slagBrist = (s: State, k: string, klara: boolean) => { let n = 0; for (const b of s.krukBehov ?? []) if (b[2] === k && b[0] > s.now - DAY) n = Math.max(n, b[3]); const d = n - krukorAv(s, k, klara); return d > 0 ? { n: d, del: d / n } : { n: 0, del: 0 }; };
+krukSlagKrok.brist = (s, k, klara) => slagBrist(s, k, klara).del;
+// slaget byn saknar (SLAGVILL i redskap.ts): det som har störst brist, samma brist som den som formar och den som bränner krukan väger
+// (krukaBrist i kruka.ts, steg 16.3.445), och av två lika det som flest fattas av, eller det som står först i behoven: det äldsta, eller
+// det vars arbete passar i minst antal slag (krukVantas). Krukorna som torkar och bränns räknas med. Annars det som vätskorna byn
+// vill ha i förrådet har för få av
+export function krukSlag(s: State) {
+  const n: Record<string, number> = {}, del: Record<string, number> = {};
+  for (const [, , k] of s.krukBehov ?? []) { const d = slagBrist(s, k, false); if (d.n > 0) { n[k] = d.n; del[k] = d.del; } }
+  return Object.keys(n).sort((a, b) => del[b] - del[a] || n[b] - n[a])[0] ?? vatskeSlag(s);
+}
 // ---------- osten (steg 12.4.7) ----------
 // mjölken som annars skulle surna: den del av en vätska med hållbarhet som stått mer än OSTEN.surnar av sin tid
 export const OSTEN = balans('osten', { surnar: 0.5 });
 export const surnarSnart = (s: State, v: VatskaId) => { const h = (VATSKOR[v] as VatskaDef).haller; return h === undefined ? 0 : tingOf(s).reduce((n, t) => n + (t.inne?.v === v && !kyrkans(t) && t.inne.t !== undefined && s.now - t.inne.t >= OSTEN.surnar * h * DAY ? t.inne.n : 0), 0); };
 // en behållare av sorten k som blir ledig när n av vätskan v tas: tom, eller med högst n av v i
-export const karSomBlirLedig = (s: State, k: string, v?: string, n = 0) => tingOf(s).find(t => t.k === k && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && !kyrkans(t) && (!t.inne || t.inne.v === v && t.inne.n <= n));
+export const karSomBlirLedig = (s: State, k: string, v?: string, n = 0, p?: Person) => forstAv(p, tingOf(s).filter(t => t.k === k && !t.vaxt && !t.kok && t.ler === undefined && !kyrkans(t) && (!t.inne || t.inne.v === v && t.inne.n <= n) && tingLedigt(s, t, p)));
 // n av vätskan v tas, ur behållaren forst först
 export function taVatskaFran(s: State, v: VatskaId, n: number, forst?: Ting) {
   let kvar = n;

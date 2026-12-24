@@ -1,0 +1,46 @@
+{
+ "id": "plagg-sjal",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f9_sjal, version 1), inlagd i steg 16.3.414",
+ "om": "Sjalen över axlarna med ändarna framför bröstet, åt varje håll och i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 1, "y": 6, "rader": [
+    ".EHGE..EGFE.",
+    "EHHGE..EGGFE",
+    ".EHGE..EGFE.",
+    ".EGHE..EFGE.",
+    ".EKJE..EJIE.",
+    ".EGFE..EFFE.",
+    "..E.E..E.E.."
+  ] },
+  "sida framfor": { "x": 3, "y": 6, "rader": [
+    ".EHHGE..",
+    "EHGGGGFE",
+    "EGE.EHFE",
+    "EFE.EGFE",
+    "....EKIE",
+    "....EFFE",
+    ".....E.E"
+  ] },
+  "bak framfor": { "x": 1, "y": 6, "rader": [
+    ".EHHGGGGGFE.",
+    "EHGGHGGGGFFE",
+    "EGHGGGGHGGFE",
+    "EEFFGFFGFFEE"
+  ] },
+  "portratt framfor": { "x": 2, "y": 50, "rader": [
+    ".........EEEEEEEEEEE....................EEEEEEEEEEE.........",
+    ".....EEEHHGHHGHGGHGGE..................EGGHGGHGHHGHHEEE.....",
+    "..EEHHGHHGHHGGHGHGGGE..................EGGGFGFGGFGGFGGFGEE..",
+    "EHGHHGHGGHGHGGHGGGGGGE................EGGFGGFGGFGGGFGGFGGFGE",
+    "EGHGGHGGGGHGGGFGGGFGFE................EFGGFGGGFGGFGGGFGGFGFE",
+    "EEEEEEEEEEEEEHGGHGGFGE................EGFGGFGGFEEEEEEEEEEEEE",
+    "............EHGHGGFGFE................EGFGGFGFFE............",
+    "............EGHGGGGFGE................EFGGFGGFGE............",
+    "............EHGGHGFGFE................EGFGFGGFFE............",
+    "............EGHGGFGGFE................EFGGFGFGFE............",
+    "............EHGGHGGFFE................EGFGGFGFFE............",
+    "............EGHGGGFGFE................EFGFGGFGFE............"
+  ] }
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "id": "plagg-horn",
+ "ritad": 1,
+ "av": "Björns egen ritning (f8_horn), inlagd i steg 16.3.413",
+ "om": "Hornet i en rem vid höften. Från sidan hänger samma horn vid höften; hornet vid munnen (kortet från sidan) är en annan rörelse. Det syns inte i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": -1, "y": 7, "rader": [
+    "...........E",
+    ".........EE.",
+    "........E...",
+    ".......E....",
+    ".....EE.....",
+    "............",
+    "lw..l.......",
+    ".wpE........"
+  ] },
+  "sida framfor": { "x": 4, "y": 13, "rader": [
+    "lw..l",
+    ".wpE."
+  ] },
+  "bak framfor": { "x": 3, "y": 7, "rader": [
+    "E...........",
+    ".EE.........",
+    "...E........",
+    "....E.......",
+    ".....EE.....",
+    "............",
+    ".......l..wl",
+    "........Epw."
+  ] }
+ }
+}

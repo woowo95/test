@@ -12,14 +12,14 @@ import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
 import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
-import { type Materialslag, type TandRoll, materialBuffert, overOchUnder, tandBuffert, tandRoll, tandSlag } from './forradsmal';
+import { type Materialslag, type TandRoll, materialBuffert, tandBuffert, tandRad, tandRoll, tandSlag } from './forradsmal';
 import { Behov, getable, isFamily, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
 import { MOTGANG } from './motgang';
 import { isWall, roomAt } from './byggnad';
 import { ligger } from './sjukdom';
-import { ALDER, KROPP, ageOf, alive, count, forstaGang, gjort, living, log, stat, upptagen } from './folk';
+import { ALDER, BEDRIFT, KROPP, ageOf, alive, count, forstaGang, gjort, living, log, minnasFor, stat, upptagen } from './folk';
 import { allaTing, nTools, wearTool } from './agande';
 import { kroppFart } from './gang';
 import { SAKER, bransleOf, bransleSlag, branslePer } from './saker';
@@ -32,11 +32,10 @@ import { angAt } from './slatter';
 import { arBuske, grenFaktor } from './buskar';
 import { moodOf } from './humor';
 import { duty } from './seder';
-import { kunnighet } from './ekonomi';
 import { clamp, rnd } from './slump';
 import { BLOTVED, torrVed } from './blotved';
 import { ARSTID, ageIndex, iIstiden, isLight } from './tid';
-import { ACTS, type Act, SNABBARE } from './handlingar';
+import { ACTS, type Act } from './handlingar';
 import { ovaArbete } from './kunna';
 import { ELDARBETEN } from './eldarbeten';
 const ACT_NAMN = (a: Act) => ACTS[a].namn;
@@ -82,12 +81,6 @@ export const ELD = balans('eld', {
   naverChans: 1.5, // en näver i stället för höet gör chansen att lyckas så många gånger större (steg 6.3.3)
   flintSprack: 0.004, // chansen att det som slår eller slås mot (IGNITERS.slar) spricker vid ett misslyckat försök
   tandGlad: 0.15, tandGladDygn: 0.5, // glädjen över att tända elden och hur länge den varar (dygn)
-  // samla tändmaterial, stenar och flinta (forageItems): per arbetstimme gånger kunnigheten
-  hoTakt: 3, // hö (gånger tidsålderns ARSTID.hoPerTid)
-  grenarTakt: 3, // grenar (gånger ARSTID.grenarIstid i istiden)
-  // tändmaterialet på rutan (steg 9.3.4, tandPaRutan): hö i gräset och kvistar på all mark, hela saker, efter årstiden
-  kvistSaker: 6, // kvistar på en ruta (gånger ARSTID.grenarIstid i istiden och fler vid buskarna)
-  tandAter: 16, // det som plockats av tändmaterialet växer tillbaka med så här många saker per dygn (år i spelet)
   stenNara: 1, stenNaraDel: 3, // ... gånger Nara dit stenarna ligger inom så många rutor ...
   stenMedel: 3, stenMedelDel: 1.5, // ... Del inom så många ...
   stenAnnars: 0.4, // ... och annars
@@ -259,8 +252,9 @@ export function eldFor(s: State, p: Person): Fire | undefined {
 export const nagonEld = (s: State) => eldarOf(s).some(f => f.lit);
 // någon eld brinner eller glöder
 export const nagonGlod = (s: State) => eldarOf(s).some(f => f.lit || emberOn(s, f));
-// ingen eld glöder och ingen går att tända för att tändmaterialet, tänddonet eller stenarna till ringen fattas
-export const tinderNeeded = (s: State) => !nagonGlod(s) && !canLight(s) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s));
+// elden f brinner eller glöder inte, och går varken att tända med tänddonet eller med en brand från en annan eld (kanTanda) för att
+// tändmaterialet, tänddonet eller stenarna till dess ring fattas
+export const tinderNeeded = (s: State, f = s.fire) => !f.lit && !emberOn(s, f) && !kanTanda(s, undefined, f) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s, f));
 // p:s egen önskan om ved på elden f; vc = hur mycket byn fryser 0–1. vid = p sitter vid elden eller är på väg att sätta sig där
 // det som är detsamma för alla (dagsljuset, kylan, sederna, har byn haft eld), räknat en gång per steg (steg 12.1.104)
 const eldLage = (s: State) => ({ light: isLight(s.now), cold: coldOf(temperature(s)), aldrig: !eldarOf(s).some(e => e.lightings) });
@@ -289,8 +283,9 @@ export type LetaSak = 'sten' | 'flinta';
 // skälet och vad man letar efter. Antalet under förrådsmålet
 export const letaFattas = (s: State, k: LetaSak) => Math.max(0, materialBuffert(s, k) - harEllerPavag(s, k));
 export const needStones = (s: State) => letaFattas(s, 'sten') > 0;
-// den första eldens ring saknas och byn har inte stenarna till den: då går den inte att tända (hur världen är, inte förrådsmålet)
-export const ringenSaknas = (s: State) => !s.fire.ring && harEllerPavag(s, 'sten') < ELD.ring;
+// elden f (någon av byns eldar när ingen anges) saknar sin ring och byn har inte stenarna till den: då går den inte att tända (hur
+// världen är, inte förrådsmålet)
+export const ringenSaknas = (s: State, f?: Fire) => (f ? !f.ring : eldarOf(s).some(e => !e.ring)) && harEllerPavag(s, 'sten') < ELD.ring;
 const letaDel = (s: State, k: LetaSak) => { const n = letaFattas(s, k); return n <= 0 ? 0 : k === 'sten' && ringenSaknas(s) ? 1 : clamp(n / materialBuffert(s, k), 0, 1); };
 // det byn saknar mest av de två, och hur stor del av målet som fattas (0 till 1); utan stenar till ringen saknas de helt
 export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
@@ -367,7 +362,7 @@ function lightFire(s: State, p: Person, f: Fire, brand?: string) {
   else log(s, `${p.name} lyckades tända ${eldOrd(s, f)}${onCoal ? ' på den gamla kolhögen' : ''}${f.tries > 1 ? ` efter ${tal(f.tries, true)} försök` : ''}.`, 'world', [p.id]);
   tanke(p, 'tandeElden', s.now, { v: ELD.tandGlad, tid: ELD.tandGladDygn * DAY });
   if (f !== s.fire) count(s, 'brasaTand'); // en lägereld till (brasor.ts)
-  if (f === s.fire && f.lightings === 1) { p.fame.push('Tände byns första eld'); allaBarn(s, 'uppfinning', 'tände sin första eld'); kronikaBer(s, 'k_forstaEld', p.id, { ...personFalt(p), forsok: tal(f.tries), forsokN: f.tries, ring: !!f.ring, antal: tal(living(s).length), antalN: living(s).length }); } // försöken, ringen och hur liten byn var (steg 15.1.115)
+  if (f === s.fire && f.lightings === 1) { minnasFor(p, 'Tände byns första eld', BEDRIFT.eld); allaBarn(s, 'uppfinning', 'tände sin första eld'); kronikaBer(s, 'k_forstaEld', p.id, { ...personFalt(p), forsok: tal(f.tries), forsokN: f.tries, ring: !!f.ring, antal: tal(living(s).length), antalN: living(s).length }); } // försöken, ringen och hur liten byn var (steg 15.1.115)
   f.tries = 0;
 }
 // chansen för ett försök med byns bästa tänddon. Eldandet är ingen egen färdighet (steg 3.10.8): chansen räknas ur hantverket.
@@ -393,9 +388,10 @@ export function forsokTid(s: State, p: Person, f: Fire) {
   if (!(c0 > 0)) return Infinity;
   return igniterOf(s, p)!.minutes * 60 / Math.min(1, c0); // lika stor chans vid varje försök: i snitt 1 / chansen försök
 }
-// hur p tänder f: med facklan, med en brand från elden kalla, med tänddonet ({}), eller inte alls (undefined)
-export function tandSatt(s: State, p: Person, f: Fire): { kalla?: Fire; fackla?: true } | undefined {
-  if (brandBar(s, p, f) && facklaHos(s, p)) return { fackla: true };
+// hur p tänder f: med facklan, med en brand från elden kalla, med tänddonet (ingetdera), eller inte alls (undefined). tid =
+// sekunderna det väntas ta, med vägen dit
+export function tandSatt(s: State, p: Person, f: Fire): { kalla?: Fire; fackla?: true; tid: number } | undefined {
+  if (brandBar(s, p, f) && facklaHos(s, p)) return { fackla: true, tid: avstandTill(s, p, f) / kroppFart(p, s.now) };
   const v = kroppFart(p, s.now), at = eldXY(s, f);
   let best: Fire | undefined, bt = Infinity;
   if (brandBar(s, p, f) && getable(s, p, 'grenar') >= 1) for (const e of brandKallor(s, f)) {
@@ -403,8 +399,8 @@ export function tandSatt(s: State, p: Person, f: Fire): { kalla?: Fire; fackla?:
     if (tid < bt) { bt = tid; best = e; }
   }
   const ft = forsokTid(s, p, f);
-  if (best && bt < ft) return { kalla: best };
-  return ft < Infinity ? {} : undefined;
+  if (best && bt < ft) return { kalla: best, tid: bt };
+  return ft < Infinity ? { tid: avstandTill(s, p, f) / v + ft } : undefined;
 }
 // framme med branden (eller facklan): elden tar fyr direkt
 export function brandTand(s: State, p: Person, f: Fire, fran?: Fire) {
@@ -543,7 +539,7 @@ const byFryser = (ppl: Person[]) => ppl.reduce((a, p) => a + clamp(ELD.byFryser 
 // p använder elden f: hemelden, den p sitter vid eller är på väg till, och den hens uppgift gäller
 const brukar = (s: State, p: Person, f: Fire, hem = hemEld(s, p)) => f === hem || sitterVid(s, p, f) || arendeTill(s, p, f);
 // de eldar p hör till
-const eldarFor = (s: State, p: Person) => { const hem = hemEld(s, p); return eldarOf(s).filter(f => brukar(s, p, f, hem)); };
+export const eldarFor = (s: State, p: Person) => { const hem = hemEld(s, p); return eldarOf(s).filter(f => brukar(s, p, f, hem)); };
 // elden brinner, och den största önskan om ved på varje eld räknas (fliken Elden, tändningen i valet). Vem som lägger på ved
 // och tänder väljs i valet av aktivitet som sätt att bli varm (eldaVal och tandaVal, raderna elda och tanda i VARMA, varme.ts)
 export function stepFire(s: State, dtSec: number, ppl: Person[]) {
@@ -625,8 +621,9 @@ const avstandTill = (s: State, p: Person, f: Fire) => { const e = eldXY(s, f); r
 // bränslet elden f behöver för arbetet act, högst det eldstaden rymmer
 export const arbeteBransle = (s: State, p: Person, act: Act, f: Fire) => { const e = ELDARBETEN[act]; return e ? Math.min(hearthOf(f).maxFuel, brinnTakt(s, f) * e.tim(s, p)) : 0; };
 // det p gör först för arbetet act: tänder elden eller lägger på ved så att den brinner arbetet ut. Inget när elden redan brinner
-// nog, när någon annan redan tänder den eller lägger på, eller när p inte kan (ok säger då om arbetet ändå kan göras: elden brinner)
-export function eldForst(s: State, p: Person, act: Act): { ok: boolean; gor?: { act: 'tanda' | 'elda'; spot: { x: number; y: number }; dur: number; ref?: number; why: string; brand?: 'hamta' | 'bar'; kalla?: number } } {
+// nog, när någon annan redan tänder den eller lägger på, eller när p inte kan (ok säger då om arbetet ändå kan göras: elden brinner).
+// tid = så många sekunder det väntas ta: vägen, och försöken med tänddonet (steg 16.3.491)
+export function eldForst(s: State, p: Person, act: Act): { ok: boolean; tid?: number; gor?: { act: 'tanda' | 'elda'; spot: { x: number; y: number }; dur: number; ref?: number; why: string; brand?: 'hamta' | 'bar'; kalla?: number } } {
   const e = ELDARBETEN[act], f = e?.eld(s, p);
   if (!e || !f) return { ok: true }; // ingen eld behövs (vid stationen har arbetet sin egen)
   if (eldIVatten(s, f)) return { ok: false };
@@ -637,28 +634,13 @@ export function eldForst(s: State, p: Person, act: Act): { ok: boolean; gor?: { 
     const sa = tandSatt(s, p, f);
     if (!sa) return { ok: false };
     const at = sa.kalla ? vidEld(s, sa.kalla, (rnd(s, 'eld', p) - 0.5) * 1.2, 1.3) : tandPlats(s, f, p);
-    return { ok: true, gor: { act: 'tanda', spot: at, dur: ELD.tandTim * HOUR, ref: f.id, why: why(`tänder ${han(p)} elden`), ...(sa.kalla ? { brand: 'hamta' as const, kalla: sa.kalla.id ?? -1 } : sa.fackla ? { brand: 'bar' as const } : {}) } };
+    return { ok: true, tid: sa.tid, gor: { act: 'tanda', spot: at, dur: ELD.tandTim * HOUR, ref: f.id, why: why(`tänder ${han(p)} elden`), ...(sa.kalla ? { brand: 'hamta' as const, kalla: sa.kalla.id ?? -1 } : sa.fackla ? { brand: 'bar' as const } : {}) } };
   }
   const behov = arbeteBransle(s, p, act, f);
   if (f.fuel >= behov * ELD.arbeteMarg || andra('elda') || ageOf(p, s.now) < ALDER.hjalper || fuelStock(s) < ELD.hamtaMin || fuelFor(s, p) < ELD.hamtaMin) return { ok: f.lit };
   const k = hamtaSlag(s, p);
-  return { ok: true, gor: { act: 'elda', spot: fetchSpot(s, k, p, () => takeLimit(s, k, p)), dur: ELD.hamtaTim * HOUR, ref: f.id, why: why(`lägger ${han(p)} ved på elden`) } };
-}
-// samling hittar tändmaterial, sten och flinta när förrådet behöver det
-// fart: hö och grenar växer på platsen och hittas lika mycket fortare som det man samlar (steg 2.12.4); stenar och flinta letar man efter
-export function forageItems(s: State, p: Person, dtSec: number, fart = 1): Record<string, number> | undefined {
-  const ai = ageIndex(s), hrs = dtSec / HOUR_S * SNABBARE, vaxer = hrs * fart; // allt man skaffar går fortare sedan steg 1.5.13
-  const sk = kunnighet(p.skill.samla);
-  const got: Record<string, number> = {};
-  // under bufferten plockas materialet i förbifarten, och den som gått ut för att hämta det plockar en hel börda (FORRADSMAL, steg 6.2.14):
-  // över taket blir turerna allt mer sällsynta i valet (fylla_ på Förbättra), men de slutar inte tvärt (steg 13.8.4)
-  // den som gått ut efter tändmaterial till elden tar bara det som fattas (tandBuffert): räcker grenarna men inte höet tar hen hö
-  const tur = p.task && turMal(p.task), mal = p.task?.tandmat ? tur?.filter(k => amountOf(s, k) < tandBuffert(s, k)) : tur, plocka = (k: Tand) => mal ? mal.includes(k) : p.task?.hamtar === k || overOchUnder(s, k, p.task?.items?.[k] ?? 0).under;
-  // tändmaterialet är hela saker på rutan (steg 9.3.4): arbetet mot nästa sak ligger hos personen, och en hel sak tas från rutan
-  // där hen är när arbetet räcker. Finns inget kvar där blir det inget, och arbetet väntar (högst en sak)
-  if (plocka('torrgras')) tandTa(s, p, got, 'torrgras', ELD.hoTakt * ARSTID.hoPerTid[ai] * sk * vaxer);
-  if (plocka('grenar')) tandTa(s, p, got, 'grenar', ELD.grenarTakt * (iIstiden(ai) ? ARSTID.grenarIstid : 1) * sk * vaxer * (p.task ? grenFaktor(groundOf(s), tileOf(p.task.tx, p.task.ty)) : 1)); // fler vid buskarna (steg 6.5.3)
-  return Object.keys(got).length ? got : undefined;
+  const lager = fetchSpot(s, k, p, () => takeLimit(s, k, p)), at = eldXY(s, f);
+  return { ok: true, tid: (Math.hypot(lager.x - p.x, lager.y - p.y) + Math.hypot(at.x + 0.5 - lager.x, at.y + 0.5 - lager.y)) / kroppFart(p, s.now), gor: { act: 'elda', spot: lager, dur: ELD.hamtaTim * HOUR, ref: f.id, why: why(`lägger ${han(p)} ved på elden`) } };
 }
 // turens mål (steg 13.10.7): det den som samlar gick ut efter och plockar tills händerna är fulla eller passet är slut. Hö och
 // kvistar åt den som hämtar tändmaterial, annars höet eller grenarna uppgiften hämtar till ett bygge, ett projekt eller förrådet
@@ -680,9 +662,11 @@ export function tandStalle(s: State, p: Person, slag: readonly Tand[] = tandSlag
   return bast;
 }
 // ---------- tändmaterialet på rutan (steg 9.3.4) ----------
-// Höet är gräset självt (hoPaRutan, steg 10.10.9) och kvistarna ligger på all mark, flera hela saker per ruta efter årstiden. Det som plockats (s.plockat, som för grenarna och stenarna i steg.ts) växer tillbaka, ELD.tandAter per dygn
+// Var varje slag finns, hur många saker en full ruta har och hur fort de växer tillbaka står på dess rad i MATERIALMAL (Tandrad i
+// forradsmal.ts, steg 16.3.204): i gräset (höet är gräset självt, hoPaRutan, steg 10.10.9) eller som kvistar på all mark, flera
+// hela saker per ruta efter årstiden. Det som plockats av det på marken står i s.plockat, varje slag för sig
 export type Tand = Materialslag; // ett tändmaterial (tandSlag i forradsmal.ts, steg 16.3.124)
-const kvistKey = (i: number) => `kvist:${i}`; // höet tas ur gräset, så bara kvistarna har en rad i s.plockat
+const tandKey = (k: Tand, r: { nyckel?: string }, i: number) => `${r.nyckel ?? k}:${i}`; // det i gräset tas ur gräset och har ingen rad i s.plockat
 // det som plockats på en ruta (s.plockat, nyckeln key) och inte vuxit tillbaka, när ater saker växer tillbaka per dygn. En rad
 // som vuxit tillbaka helt tas bort. Kvistarna här och grenarna och stenarna i rundan (steg.ts) använder den
 export function plockatKvar(s: State, key: string, ater: number) {
@@ -693,13 +677,13 @@ export function plockatKvar(s: State, key: string, ater: number) {
   return kvar;
 }
 export function tandPaRutan(s: State, k: Tand, x: number, y: number): number {
-  if (x < 0 || y < 0 || x >= W || y >= H) return 0;
+  const r = tandRad(k);
+  if (!r || x < 0 || y < 0 || x >= W || y >= H) return 0;
   const g = groundOf(s), i = y * W + x, t = g.tiles[i];
   if (t === T.Vatten || t === T.Sten || isWall(s, x + 0.5, y + 0.5)) return 0; /* inget hö och inga kvistar under en vägg */
-  const ai = ageIndex(s);
-  if (k === 'torrgras') return hoPaRutan(s, x, y);
-  const bas = Math.floor(ELD.kvistSaker * (iIstiden(ai) ? ARSTID.grenarIstid : 1) * grenFaktor(g, i) + 1e-9);
-  return Math.max(0, bas - plockatKvar(s, kvistKey(i), ELD.tandAter));
+  if (r.finns === 'gras') return hoPaRutan(s, x, y);
+  const full = Math.floor(r.saker * (iIstiden(ageIndex(s)) ? ARSTID.grenarIstid : 1) * grenFaktor(g, i) + 1e-9);
+  return Math.max(0, full - plockatKvar(s, tandKey(k, r, i), r.ater));
 }
 // höet är gräset (steg 10.10.9): högt och kort gräs på öppen mark, inte under träd, på en buske, i hagen eller på ängen. Ett hö
 // är MARK.hoTacke av gräset, ner till stubben (MARK.stubb); det växer tillbaka med gräset (growGround i mark.ts)
@@ -710,19 +694,11 @@ export function hoPaRutan(s: State, x: number, y: number) {
 }
 // en sak tändmaterial tas från rutan
 export function tandPlocka(s: State, k: Tand, x: number, y: number) {
-  if (k === 'torrgras') { const g = groundOf(s), i = y * W + x; g.cover[i] = Math.max(MARK.stubb, Math.min(1, g.cover[i]) - MARK.hoTacke); return; }
-  const key = kvistKey(y * W + x);
-  (s.plockat ??= {})[key] = { n: plockatKvar(s, key, ELD.tandAter) + 1, t: s.now };
-}
-// arbetet v mot tändmaterialet av slaget k: hela saker från rutan där p arbetar, så många som arbetet räcker till och rutan har
-function tandTa(s: State, p: Person, got: Record<string, number>, k: Tand, v: number) {
-  const x = Math.floor(p.task?.tx ?? p.x), y = Math.floor(p.task?.ty ?? p.y), d = (p.delar ??= {}), nyck = 'tand:' + k;
-  let t = (d[nyck] ?? 0) + v, n = 0;
-  while (t >= 1 - 1e-9 && tandPaRutan(s, k, x, y) > 0) { tandPlocka(s, k, x, y); t -= 1; n++; }
-  t = Math.min(t, 1 - 1e-6); // på en tom ruta väntar arbetet, högst en sak
-  if (t > 1e-9) d[nyck] = t; else delete d[nyck];
-  if (!Object.keys(d).length) p.delar = undefined;
-  if (n) got[k] = n;
+  const r = tandRad(k), i = y * W + x;
+  if (!r) return;
+  if (r.finns === 'gras') { const g = groundOf(s); g.cover[i] = Math.max(MARK.stubb, Math.min(1, g.cover[i]) - MARK.hoTacke); return; }
+  const key = tandKey(k, r, i);
+  (s.plockat ??= {})[key] = { n: plockatKvar(s, key, r.ater) + 1, t: s.now };
 }
 // så många dygn bränslet i förrådet räcker
 export function woodDays(s: State) { return fuelStock(s) / vedPerDygn(s); }

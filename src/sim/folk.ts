@@ -140,6 +140,7 @@ export const REL = balans('rel', {
   saknar: 40, // över detta saknar man den som dör eller flyttar
   naraVan: 60, // över detta är man nära vänner (loggas en gång)
   parRom: 70, // en relation med romans (rom) över detta, och goda vänner, blir ett par
+  loggMax: 8, // så många samtal minns relationen högst: det första och de som ändrade tycket mest (steg 16.3.344)
 });
 
 // ---------- namn ----------
@@ -256,6 +257,8 @@ export function enTillDar(s: State, act: Act, p: Person, ar: (t: Task) => boolea
 }
 // byns vuxna (de som lever i byn, gästerna med)
 export const vuxnaOf = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);
+// hur många som svultit eller frusit ihjäl i byn sedan den grundades (vintern där ingen dog, religion.ts, och ledarens tid, styre.ts)
+export const nodDod = (s: State) => (s.stat?.['dog av svält'] ?? 0) + (s.stat?.['dog av kyla'] ?? 0);
 // är målet upptaget för p (steg 16.3.148): så många andra som handlingens perMal i ACTS (1 utan fältet) gör den redan mot
 // samma mål. acts är handlingen som väljs, eller den och de handlingar samma uppgift blir mot samma mål (kroppen som bärs blir
 // graven som grävs); perMal läses på den första. mal är målets id (task.ref), eller det som säger att en annans uppgift har samma
@@ -349,12 +352,22 @@ export function egenskaperUr(r: () => number): Record<Stat, number> {
 }
 export const namnUr = (sex: 'm' | 'k', r: () => number) => { const p = <X>(l: X[]) => l[Math.floor(r() * l.length)]; return stor(foga(p(N1), r() < 0.7 ? p(N2) : '', p(sex === 'k' ? NK : NM))); };
 
+// Hur stor en bedrift är (steg 16.3.472): nivån på tekniken bakom (tekStorlek i teknik.ts), och för det första av något utan
+// teknik talet här. Eftermälet nämner de största (eftermale i berattelser.ts)
+export const BEDRIFT = balans('bedrift', {
+  eld: 5, // byns första eld
+  forst: 2, // det första av något annat som inte har någon teknik (trädet, fältet, skörden)
+  utan: 1, // en bedrift som inte fått något tal, också i äldre sparfiler
+});
+// p blir ihågkommen för text, och talet sparas med bedriften
+export function minnasFor(p: Person, text: string, tal: number) { p.fame.push(text); (p.fameTal ??= {})[text] = tal; }
+export const bedriftTal = (p: Person, text: string) => p.fameTal?.[text] ?? BEDRIFT.utan;
 // Personen i en fast form (prestanda, nr 781): alla nycklar i Person-typen, också de valfria, i en fast ordning. Varje person
 // skapas genom nyPerson, så att alla har samma dolda klass i V8 och läsningarna av personfälten inte blir megamorfa. Ett
 // valfritt fält tas bort med p.f = undefined, aldrig med delete (som gör om personen till en ordbok). Ett nytt fält i
 // Person-typen får en rad här; vakten i testerna (formVakt) larmar annars
 export const MALL: Record<keyof Person, undefined> = {
-  smutsH: undefined, ovade: undefined, dodKlan: undefined, naraDod: undefined, tranaPass: undefined, vana: undefined, hird: undefined, vapenHamta: undefined, pabudBrott: undefined, ammo: undefined, te: undefined, tval: undefined, smittNara: undefined, larmRoll: undefined, foder: undefined, stod: undefined, forbandMed: undefined, ropT: undefined, rus: undefined, syn: undefined, synK: undefined, ber: undefined, abst: undefined,
+  smutsH: undefined, ovade: undefined, dodKlan: undefined, naraDod: undefined, tranaPass: undefined, vana: undefined, hird: undefined, vaktT: undefined, vapenHamta: undefined, pabudBrott: undefined, ammo: undefined, te: undefined, tval: undefined, smittNara: undefined, larmRoll: undefined, foder: undefined, stod: undefined, forbandMed: undefined, ropT: undefined, rus: undefined, syn: undefined, synK: undefined, ber: undefined, abst: undefined,
   supit: undefined, fylla: undefined, bak: undefined, protMinne: undefined, hn: undefined, hnBlodat: undefined,
   gift: undefined, blodNotis: undefined, bedrift: undefined, sorg: undefined, tat: undefined, tatV: undefined,
   gravBesok: undefined, paminnd: undefined, pratArbete: undefined, id: undefined, name: undefined, sex: undefined, uppkallad: undefined,
@@ -371,12 +384,12 @@ export const MALL: Record<keyof Person, undefined> = {
   immun: undefined, sickWhy: undefined, poisonUntil: undefined, forgiftadT: undefined, stulet: undefined, pregnantSince: undefined, pregnantBy: undefined,
   lastBirth: undefined, fiske: undefined, gjort: undefined, tek: undefined, byten: undefined, hopp: undefined,
   lar: undefined, halvminne: undefined, kunskap: undefined, lardomar: undefined, horTillit: undefined, ortBorta: undefined, raddAkt: undefined, thoughts: undefined, drom: undefined, vardadAv: undefined, x: undefined,
-  y: undefined, task: undefined, fame: undefined, hand: undefined, sportVinst: undefined, kallad: undefined, hue: undefined, tag: undefined,
+  y: undefined, task: undefined, fame: undefined, fameTal: undefined, hand: undefined, sportVinst: undefined, kallad: undefined, hue: undefined, tag: undefined,
   bast: undefined, arke: undefined, rivaler: undefined, rivalom: undefined, mentor: undefined, mentorSk: undefined, upp: undefined,
   anlag: undefined, andlig: undefined, tro: undefined, troStyrka: undefined, svartSjuk: undefined, prat: undefined, binamn: undefined,
   varsel: undefined, forv: undefined, finForv: undefined, omd: undefined, utb: undefined, ubr: undefined, angr: undefined, lekt: undefined, morkT: undefined, larm: undefined,
   intryck: undefined, sedArv: undefined, sedTal: undefined, avvik: undefined, smak: undefined, reservAlltid: undefined, liv: undefined, skam: undefined,
-  foljd: undefined, uppNu: undefined, offrade: undefined, sedAgg: undefined, // steg 15.1.123, 15.1.125, 15.1.128
+  foljd: undefined, motT: undefined, uppNu: undefined, offrade: undefined, sedAgg: undefined, // steg 15.1.123, 15.1.125, 15.1.128
 };
 export const nyPerson = (p: Person): Person => ({ ...MALL, ...p }) as unknown as Person;
 // en sparad person i mallens form: bara mallens fält, så att ett fält som tagits bort ur Person inte följer med från en äldre sparning
@@ -429,6 +442,18 @@ export function getRel(s: State, a: Person, b: Person): Rel {
   }
   return r;
 }
+// relationen när den ena får ett nytt id: gästen som går hem, kommer igen eller blir bybo, och resenären i en väckt by (steg 16.3.339).
+// byt = den med lägst id blir den med högst, så det som räknas åt båda hållen (minns.gav och minns.fortal) byter plats
+export function relKopia(r: Rel, byt = false): Rel {
+  const q = JSON.parse(JSON.stringify(r)) as Rel;
+  if (byt && q.minns?.gav) q.minns.gav = [q.minns.gav[1], q.minns.gav[0]];
+  if (byt && q.minns?.fortal) q.minns.fortal = [q.minns.fortal[1], q.minns.fortal[0]];
+  return q;
+}
+// p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med, också den som är hens partner
+export function relByterId(s: State, fran: number, p: Person) {
+  for (const q of s.people) { if (q.partner === fran) q.partner = p.id; const k = relKey(fran, q.id), r = s.rels[k]; if (r && q !== p) { delete s.rels[k]; s.rels[relKey(p.id, q.id)] = relKopia(r, (fran < q.id) !== (p.id < q.id)); } }
+}
 // p är förälder till c, och p:s barn bland alla i byn (också döda och bortflyttade)
 export const isParent = (p: Person, c: Person) => c.mother === p.id || c.father === p.id;
 // familjen (steg 1.6.3): personen med id ag, partnern och de barn till dem som inte har egen partner. Den bor i samma hus
@@ -452,7 +477,8 @@ export function isKin(a: Person, b: Person) {
   return isParent(b, a) || isParent(a, b) ||
     (a.mother !== undefined && a.mother === b.mother) || (a.father !== undefined && a.father === b.father);
 }
-export function similarity(a: Person, b: Person) {
+// hur lika två är i personligheten: en av de tre delarna i likheten (similarity i relationer.ts)
+export function personLikhet(a: Person, b: Person) {
   let d = 0;
   for (const k of ['nyfikenhet', 'flit', 'empati', 'mod'] as Stat[]) d += Math.abs(a.pot[k] - b.pot[k]);
   return 1 - d / 40; // -0,9 (helt olika) till 1 (lika)

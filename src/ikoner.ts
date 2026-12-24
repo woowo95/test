@@ -9,9 +9,11 @@
 import { KLADER_AV } from './sim/klader';
 import { RATT_SAKER, rattInfo } from './sim/ratter';
 import { KARTBILDER } from './kartbilder';
+import { DJUR_HALL, djuretsHall, type DjurHall } from './djurhall';
+export { DJUR_HALL, type DjurHall };
 import { STUBBILDER } from './stubbilder';
 import { ANIMBILDER } from './animbilder';
-import { DJURBILDER, type Hall } from './djurbilder';
+import { DJURBILDER } from './djurbilder';
 import { farg, PALETT } from './palett';
 
 // slagen av arbete ritas ljust i en färg (vattnet blått)
@@ -44,7 +46,6 @@ export const PAL: Record<string, Record<string, string>> = {
   heligt: { o: '#24201d', y: '#d8b25f', e: '#dad0bb', c: '#987e62' }, // symbolen för ett heligt ting (steg 10.3.20, platshållare)
   gudabild: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', e: '#987e62', y: '#d8b25f', z: 'rgba(36,32,29,.30)' }, // gudabilden av trä (steg 10.3.19, platshållare)
   // långhusets bänk (steg 10.2.68, platshållare, 16 punkter per ruta)
-  vagnsvrak: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', e: '#987e62', s: '#bdb39b', S: '#a0947d', z: 'rgba(36,32,29,.30)' }, // grundarnas trasiga vagn (steg 11.6.13, platshållare, 16 punkter)
   // filten där stora byten görs (steg 4.4.1.1, platshållare, 16 punkter)
   handslag: { a: '#bd753e', b: '#7d5b40', c: '#647025', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // (steg 4.5.4.17: platshållare; Björn väljer i bildstilen)
   rovare: { h: '#a0947d', H: '#24201d', c: '#474138', C: '#372f25', s: '#7e7362', S: '#bdb39b', o: '#24201d' },
@@ -65,9 +66,6 @@ export const PAL: Record<string, Record<string, string>> = {
   // ledarskapet: ledaren och folket (Björn valde version 3 efter v193, steg 3.10.13)
   ledarskap: { o: '#24201d', a: '#d8b25f', b: '#61767a' },
   // rollernas symboler vid namnet på kartan (steg 12.1.157, platshållare)
-  roll_ledare: { o: '#24201d', a: '#d8b25f' },
-  roll_prast: { o: '#24201d', a: '#d8b25f' },
-  roll_rovare: { o: '#24201d', r: '#a14808', b: '#dad0bb' }, // hotmärket (steg B.62, platshållare)
   // grödorna från fälten och grodden på fältet (steg 2.10.3, platshållare i bildstilens palett)
   grodd: { G: '#647025', L: '#898b4c', g: '#4b4f00' },
   grodd_liten: { G: '#647025', L: '#898b4c', g: '#4b4f00', j: '#7d5b40' },
@@ -89,9 +87,6 @@ export const PAL: Record<string, Record<string, string>> = {
   stall_karta: { W: '#7d5b40', L: '#987e62', w: '#372f25', x: 'rgba(36,32,29,.30)' },
   // skinnfällen i halmbädden (steg 2.2.14; Björn valde kartbilden efter v89)
   skinnfall_karta: { z: '#474138', S: '#987e62', s: '#7d5b40', f: '#474138' },
-  ylletacke_karta: { z: '#474138', S: '#bdb39b', s: '#a0947d', f: '#7e7362' }, ylletacke_karta_v: { z: '#474138', S: '#bdb39b', s: '#a0947d', f: '#7e7362' }, // ylletäcket och kudden (steg 13.3.1), platshållare
-  kudde_karta: { z: '#7e7362', w: '#dad0bb', q: '#bdb39b' }, kudde_karta_v: { z: '#7e7362', w: '#dad0bb', q: '#bdb39b' },
-  ylletacke: { z: '#474138', S: '#bdb39b', s: '#a0947d', f: '#7e7362' }, kudde: { z: '#7e7362', w: '#dad0bb', q: '#bdb39b' },
   // skinndörren i dörröppningen (steg 2.2.16; Björn valde kartbilden efter v89)
   tradorr: { o: '#24201d', J: '#7d5b40', j: '#5e3c24', W: '#987e62', k: '#24201d' },
   tradorr_karta: { o: '#24201d', J: '#7d5b40', j: '#5e3c24', W: '#987e62', k: '#24201d' },
@@ -104,18 +99,15 @@ export const PAL: Record<string, Record<string, string>> = {
   // steg 10.10.3, platshållare (också tekniken Släde)
   bagborr: { o: '#24201d', a: '#5e3c24', b: '#987e62', r: '#bdb39b', z: 'rgba(36,32,29,.30)' }, // steg 10.6.13, platshållare
   bisymbol: { o: '#24201d', y: '#b2921b' }, // steg 10.10.25, platshållare: ett bi på fältrutan
-  bivax: { o: '#24201d', h: '#d8b25f', H: '#b2921b', d: '#906f0f', z: 'rgba(36,32,29,.30)' }, // steg 10.10.20, platshållare
   bikupa: { o: '#24201d', h: '#d8b25f', H: '#b2921b', d: '#906f0f', g: '#5e3c24', z: 'rgba(36,32,29,.30)' }, // steg 10.10.16, platshållare
   honung: { o: '#24201d', h: '#b2921b', H: '#d8b25f', d: '#906f0f', v: '#694902', z: 'rgba(36,32,29,.30)' }, // steg 10.7.25, platshållare
   blomma: { o: '#24201d', g: '#647025', l: '#898b4c', y: '#d8b25f', c: '#bd753e', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.7.3, platshållare
   bildsten: { o: '#24201d', g: '#8a9c9e', m: '#61767a', r: '#a14808', b: '#3f2415', d: '#474138', y: '#d8b25f', z: 'rgba(36,32,29,.30)' }, // steg 10.7.1, platshållare
-  bokhylla: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', r: '#742a01', g: '#4b4f00', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.6.16, platshållare
-  varubord: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#987e62', d: '#7d5b40' }, // steg 14.1.8
+  bokhylla: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', r: '#742a01', g: '#4b4f00', n: '#474138', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.6.16, platshållare
   vapenstall: { o: '#24201d', b: '#5e3c24', c: '#987e62', m: '#8a9c9e', g: '#61767a' }, // steg 15.5.3, platshållare: vapenstället
   rustningsstall: { o: '#24201d', b: '#5e3c24', l: '#7d5b40', L: '#987e62', m: '#8a9c9e' }, // steg 15.5.3, platshållare: rustningsstället
   docka: { o: '#24201d', b: '#5e3c24', h: '#d8b25f', H: '#b2921b', k: '#7d5b40', z: 'rgba(36,32,29,.30)' }, // steg 15.5.1, platshållare: träningsdockan
   bagmal: { o: '#24201d', b: '#5e3c24', h: '#d8b25f', H: '#b2921b', r: '#742a01', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 15.5.1, platshållare: bågmålet
-  disk: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', d: '#987e62' }, // steg 14.1.6
   skrivpulpet: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', w: '#dad0bb', d: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 10.6.11, platshållare
   bok: { h: '#7d5b40', w: '#dad0bb', d: '#24201d' }, // steg 10.6.6, platshållare // steg 10.6.5, platshållare // steg 10.6.4, platshållare
   // (Björn valde version 1 efter v245, steg 4.5.2)
@@ -133,14 +125,12 @@ export const PAL: Record<string, Record<string, string>> = {
   helig_vatten: { o: '#372f25', b: '#61767a', B: '#8a9c9e', y: '#d8b25f' },
   helig_lund: { o: '#372f25', g: '#647025', G: '#898b4c', y: '#d8b25f' },
   helig_trad: { o: '#372f25', g: '#647025', j: '#5e3c24', y: '#d8b25f' },
-  kroppsdel: { o: '#372f25', H: '#bd753e', r: '#a14808', R: '#742a01' },
-  dodkropp: { o: '#372f25', H: '#a0947d', w: '#7e7362' },
   skandad: { o: '#372f25', H: '#a0947d', w: '#7e7362', r: '#742a01' },
   zzz: { w: '#dad0bb' },
   a_odla: AKT,
   a_jaga: AKT,
   a_smyga: AKT,
-  a_vakt: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415' }, // platshållare (steg 16.1.31)
+  a_vakt: { w: '#dad0bb', Y: '#d8b25f', o: '#24201d', k: '#2f261d' },
   a_prata: AKT, a_toa: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415', B: '#5e3c24', c: '#7d5b40' },
   a_sikta: AKT,
   kanin_larm: { k: '#24201d', y: '#d8b25f' },
@@ -222,16 +212,10 @@ export const PAL: Record<string, Record<string, string>> = {
   i_scenDalig: { a: '#bdb39b', b: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_siare: { a: '#dad0bb', b: '#3e5156', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 16.1.127: platshållare, ögat
   i_skrivkunnig: { a: '#dad0bb', b: '#3e5156', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
-  i_from: { a: '#3e5156', b: '#d8b25f', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_hycklare: { a: '#3e5156', b: '#d8b25f', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 15.1.127: platshållare, en orm
-  i_gudlos: { a: '#bdb39b', b: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
-  i_suput: { a: '#bd753e', b: '#7d5b40', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
-  i_lurendrejare: { a: '#d8b25f', b: '#a14808', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_hederlig: { a: '#dad0bb', b: '#906f0f', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
-  i_vittberest: { a: '#a0947d', b: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_brandslackare: { a: '#bd753e', b: '#8a9c9e', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_djurvan: { a: '#dad0bb', b: '#7d5b40', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
-  i_fangelsekund: { a: '#a0947d', b: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_vargdodare: { a: '#8a9c9e', b: '#61767a', k: '#24201d', o: '#24201d', w: '#dad0bb', z: 'rgba(36,32,29,.30)' },
   l_fara: { a: '#b2921b', b: '#906f0f', k: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' },
   a_varda: { w: '#dad0bb', a: '#8a9c9e', y: '#d8b25f', r: '#bd753e' },
@@ -246,7 +230,6 @@ export const PAL: Record<string, Record<string, string>> = {
   s_ren: { a: '#8a9c9e', f: '#dad0bb', F: '#dad0bb', A: '#dad0bb', c: '#3e5156' },
   s_kall: { g: '#233035', G: '#3e5156', q: '#24201d' },
   fangelse: { a: '#474138', b: '#7d5b40', c: '#a0947d' }, // platshållare: gallret (steg 11.12.1)
-  konstigt: { a: '#474138', b: '#a0947d' }, // platshållare: förstoringsglaset för Det här är konstigt (steg 12.1.41)
   n_energi: { A: '#dad0bb', a: '#d8b25f', D: '#7d5b40' },
   b_energi: { D: '#7d5b40', a: '#d8b25f' },
   n_protein: { A: '#a0947d', a: '#a14808', D: '#742a01' },
@@ -289,23 +272,11 @@ export const PIX: Record<string, string[]> = {
   helig_vatten: ['................', '................', '.......y........', '.....oooooo.....', '....oBBBbbbo....', '...oBBbBbbbbo...', '...oBBBbbBbbo...', '....oBbbbbbo....', '.....oooooo.....', '................', '................', '................', '................', '................', '................', '................'],
   helig_lund: ['................', '.......y........', '....gg....gg....', '...gGGg..gGGg...', '...gGGg..gGGg...', '....gg....gg....', '.....o....o.....', '.....o....o.....', '................', '................', '................', '................', '................', '................', '................', '................'],
   helig_trad: ['................', '.......y........', '.....gggggg.....', '....gggggggg....', '....gggggggg....', '.....gggggg.....', '.......jj.......', '.......jj.......', '.......jj.......', '......ojjo......', '................', '................', '................', '................', '................', '................'],
-  kroppsdel: [ // platshållare (steg 8.2.3): en avhuggen kroppsdel, gemensam bild för alla delar
-    '................','................','................','................',
-    '................','......HHH.......','....oHHHHHo.....','...oHHHHHHHrr...',
-    '...oHHHHHHHrR...','....ooooooorr...','................','................',
-    '................','................','................','................',
-  ],
   skandad: [ // platshållare (steg 10.4.13): en skändad kropp, slängd snett med fläckar
     '................','................','................','.....r..........',
     '...oo.....r.....','..oHHo.....oo...','..oHHoooooowwo..','...owwwwwwwwwo.r',
     '..r.owwwwwwwwwo.','.....oHHoooowwo.','.....oHHo...oo..','......oo....r...',
     '................','...r............','................','................',
-  ],
-  dodkropp: [ // platshållare (steg 8.5.1): en död kropp på marken
-    '................','................','................','................',
-    '.....oo.........','....oHHo...oo...','....oHHoooowwo..','..oowwwwwwwwwo..',
-    '..oowwwwwwwwwo..','....oHHoooowwo..','....oHHo...oo...','.....oo.........',
-    '................','................','................','................',
   ],
   zzz: [ // den som sover (steg 8.1.1), i 8 punkter som de andra små symbolerna
     '...wwwww',
@@ -1037,14 +1008,6 @@ export const PIX: Record<string, string[]> = {
     '........',
     '........',
   ],
-  // ylletäcket (steg 13.3.1, platshållare): som fällen men tvärrandigt av vävt tyg, över bädden utom huvudänden
-  ylletacke_karta: ['................','.......zzzzzzzz.','......zSsSsSsSz.','......zffffffffz','......zSsSsSsSz','......zffffffffz','......zSsSsSsSz.','.......zzzzzzzz.','................','................'],
-  ylletacke_karta_v: ['........','........','........','........','........','........','.zzzzzz.','zSSSSSSz','zssssssz','zffffffz','zSSSSSSz','zssssssz','zffffffz','zSSSSSSz','zssssssz','.zzzzzz.','........','........'],
-  ylletacke: ['.zzzzzzzzzz.','zSsSsSsSsSsz','zffffffffffz','zSsSsSsSsSsz','zffffffffffz','zSsSsSsSsSsz','.zzzzzzzzzz.'],
-  // fjäderkudden (steg 13.3.1, platshållare): en ljus kudde i huvudänden, under huvudet på den som sover
-  kudde_karta: ['................','................','.zzzz...........','zwwwqz..........','zwwwqz..........','zwwqqz..........','.zzzz...........','................','................','................'],
-  kudde_karta_v: ['........','.zzzzzz.','zwwwwwqz','zwwwwqqz','.zzzzzz.','........','........','........','........','........','........','........','........','........','........','........','........','........'],
-  kudde: ['.zzzzzzzz.','zwwwwwwwqz','zwwwwwwqqz','zwwwwwqqqz','.zzzzzzzz.'],
   // trädörren: plankor med en Z-regel (Björn valde version 2 efter v193, steg 3.10.13)
   tradorr: PIX_TRADORR,
   // trädörren på kartan: samma Z-dörr i dörröppningen (Björn valde version 2 efter v193, steg 3.10.13)
@@ -1179,38 +1142,6 @@ export const PIX: Record<string, string[]> = {
     '..ooGGoo........',
     '....oo..........',
     '................',
-  ],
-  // rollernas symboler vid namnet på kartan (steg 12.1.157, platshållare, 8 × 8 punkter i hel skala): ledaren med armarna ut
-  // och prästens solhjul
-  roll_ledare: [
-    '..oooo..',
-    '..oaao..',
-    'o.oaao.o',
-    'oaoaaoao',
-    '.oaaaao.',
-    '..oaao..',
-    '..oaao..',
-    '..o..o..',
-  ],
-  roll_rovare: [
-    '...oo...',
-    '..orro..',
-    '..obbo..',
-    '.orbbro.',
-    '.orbbro.',
-    'orrrrrro',
-    'orrbbrro',
-    'oooooooo',
-  ],
-  roll_prast: [
-    '..oooo..',
-    '.oaaaao.',
-    'oaoaaoao',
-    'oaaaaaao',
-    'oaaaaaao',
-    'oaoaaoao',
-    '.oaaaao.',
-    '..oooo..',
   ],
   // ledarskapet: ledaren med armarna ut mellan två mindre (Björn valde version 3 efter v193, steg 3.10.13)
   ledarskap: [
@@ -1821,24 +1752,6 @@ export const PIX: Record<string, string[]> = {
     '......oooo......',
     '....zzzzzzzz....',
   ],
-  vagnsvrak: [ // platshållare (steg 11.6.13): en vagnskorg av plankor snett uppifrån, lutad där ena hjulet lossnat och ligger bredvid; en säck i korgen
-    '................',
-    '................',
-    '..oooooooooo....',
-    '.oeeeeeeeeeeo...',
-    '.oeccccccccbo...',
-    '.oec.SSs.ccbo...',
-    '.oecSssssccbo...',
-    '.oecSsssscccbo..',
-    '.oebbbbbbbbbbo..',
-    '..ooooooooooo...',
-    '..oao.....ooo...',
-    '.oaaao...occco..',
-    '.oaoao..ocooco..',
-    '.oaaao...occco..',
-    '..ooo.zzz.ooo...',
-    '................',
-  ],
   heligt: [ // platshållare (steg 10.3.20): en strålande ring
     '................',
     '.......y........',
@@ -1922,24 +1835,6 @@ export const PIX: Record<string, string[]> = {
     '.......oaaaaaao.',
     '.......oooooooo.',
     '........zzzzzz..',
-  ],
-  bivax: [ // platshållare (steg 10.10.20): en rund kaka av ljust bivax, smält och stelnad
-    '................',
-    '................',
-    '................',
-    '.....oooooo.....',
-    '...ooHHHHHHoo...',
-    '..oHHhhhhhhHHo..',
-    '..oHhhhhhhhhHo..',
-    '..ohhhhhhhhhho..',
-    '..ohhhhhhhhhdo..',
-    '..odhhhhhhhddo..',
-    '...ooddddddoo...',
-    '.....oooooo.....',
-    '....zzzzzzzz....',
-    '................',
-    '................',
-    '................',
   ],
   bisymbol: ['.oo.', 'oyyo', '.oo.'], // platshållare (steg 10.10.25): ett bi
   bikupa: [ // platshållare (steg 10.10.16): en halmkupa i ringar av flätat hö, med flustret nere vid foten, på en stubbe av grenar
@@ -2104,42 +1999,6 @@ export const PIX: Record<string, string[]> = {
     '..ob..zzzz..bo..',
     '..zzzzzzzzzzzz..',
   ],
-  varubord: [ // platshållare (steg 14.1.8): en bred skiva med en kant runt om
-    '................................',
-    '................................',
-    '................................',
-    '.oooooooooooooooooooooooooooooo.',
-    'occcccccccccccccccccccccccccccco',
-    'ocddddddddddddddddddddddddddddco',
-    'ocdcccccccccdccccccccdcccccccdco',
-    'ocdcccccccccdccccccccdcccccccdco',
-    'ocdcccccccccdccccccccdcccccccdco',
-    'ocdcccccccccdccccccccdcccccccdco',
-    'ocddddddddddddddddddddddddddddco',
-    'oooooooooooooooooooooooooooooooo',
-    '.oa..........................ao.',
-    '.oa..........................ao.',
-    '.oo..........................oo.',
-    '................................',
-  ],
-  disk: [ // platshållare (steg 14.1.6): en skiva två rutor bred, med en front av plankor
-    '................................',
-    '................................',
-    '.oooooooooooooooooooooooooooooo.',
-    'occccccdccccccccdcccccccdcccccco',
-    'ocdcccccccccdccccccccdccccccccco',
-    'occcccccdcccccccccdcccccccccdcco',
-    'occdccccccccccdcccccccccdcccccco',
-    'obbbbbbbbbbbbbbbbbbbbbbbbbbbbbbo',
-    'oooooooooooooooooooooooooooooooo',
-    '.oabbbboabbbboabbbboabbbboabbbo.',
-    '.oabbbboabbbboabbbboabbbboabbbo.',
-    '.oabbbboabbbboabbbboabbbboabbbo.',
-    '.oabbbboabbbboabbbboabbbboabbbo.',
-    '.oaaaaaoaaaaaoaaaaaoaaaaaoaaaao.',
-    '.oooooooooooooooooooooooooooooo.',
-    '................................',
-  ],
   skrivpulpet: [ // platshållare (steg 10.6.11): en lutande skiva med ett blad, och en pall framför
     '................',
     '................',
@@ -2242,16 +2101,21 @@ export const PIX: Record<string, string[]> = {
     '........',
   ],
   // pratbubblan (steg 3.10.3, platshållare): bubblan med tre prickar och spetsen nere till vänster
-  // vakten (steg 16.1.31, platshållare): ett öga, så att man ser vem som vaktar också i mörkret; tre versioner i bildstilens VAL
+  // vakten (Björns val f16_vakt version 3): månskäran över ett öppet öga, den som är vaken medan byn sover
   a_vakt: [
-    '........',
-    '..wwww..',
-    '.w....w.',
-    'w..bb..w',
-    'w..bb..w',
-    '.w....w.',
-    '..wwww..',
-    '........',
+    '.......YYY..',
+    '........YYY.',
+    '.........YY.',
+    '.........YY.',
+    '........YYY.',
+    '.......YYY..',
+    '............',
+    '...oooooo...',
+    '.oowwwwwwoo.',
+    'owwwwkkwwwwo',
+    'owwwwkkwwwwo',
+    '.oowwwwwwoo.',
+    '...oooooo...',
   ],
   a_prata: [ // (Björn valde version 1 efter v245, steg 4.5.2)
     '.wwwww..',
@@ -3199,24 +3063,6 @@ export const PIX: Record<string, string[]> = {
     '.....zoooozzz...',
     '.......zzzz.....',
   ],
-  i_from: [ // steg 12.1.134: platshållare
-    '................',
-    '......oooo......',
-    '....oooaaooo....',
-    '...ooaaaaaaoo...',
-    '..ooaaabaaaaoo..',
-    '..oaaabbaaaaaoz.',
-    '.ooaaabbbaaaaoo.',
-    '.oaaabbbbbaaaaoz',
-    '.oaaabbbbbbaaaoz',
-    '.ooaabbbbbbaaooz',
-    '..oaaabbbbaaaozz',
-    '..ooaaaaaaaaooz.',
-    '...ooaaaaaaoozz.',
-    '....oooaaooozz..',
-    '.....zoooozzz...',
-    '.......zzzz.....',
-  ],
   i_hycklare: [ // steg 15.1.127: platshållare, en orm
     '................',
     '........oooo....',
@@ -3235,60 +3081,6 @@ export const PIX: Record<string, string[]> = {
     '.....zzzzzzzooz.',
     '...........zz...',
   ],
-  i_gudlos: [ // steg 12.1.134: platshållare
-    '................',
-    '......oooo......',
-    '....oooaaooo....',
-    '...ooaaaaaaoo...',
-    '..ooaabbbbaaoo..',
-    '..oaabaaaabaaoz.',
-    '.ooabaaaababaoo.',
-    '.oaabaaabaabaaoz',
-    '.oaabaabaaabaaoz',
-    '.ooababaaaabaooz',
-    '..oaabaaaabaaozz',
-    '..ooaabbbbaaooz.',
-    '...ooaaaaaaoozz.',
-    '....oooaaooozz..',
-    '.....zoooozzz...',
-    '.......zzzz.....',
-  ],
-  i_suput: [ // steg 12.1.134: platshållare
-    '................',
-    '......oooo......',
-    '....oooaaooo....',
-    '...ooaaaaaaoo...',
-    '..oobbbbbbbboo..',
-    '..oabaaaaaabaoz.',
-    '.ooaabaaaabaaoo.',
-    '.oaaabbbbbbaaaoz',
-    '.oaaaabbbbaaaaoz',
-    '.ooaaaabbaaaaooz',
-    '..oaaabbbbaaaozz',
-    '..ooaaaaaaaaooz.',
-    '...ooaaaaaaoozz.',
-    '....oooaaooozz..',
-    '.....zoooozzz...',
-    '.......zzzz.....',
-  ],
-  i_lurendrejare: [ // steg 12.1.134: platshållare
-    '................',
-    '......oooo......',
-    '....oooaaooo....',
-    '...ooaaaaaaoo...',
-    '..oobaaaaaaboo..',
-    '..oabbaaaabbaoz.',
-    '.ooaabbbbbbaaoo.',
-    '.oaaababbabaaaoz',
-    '.oaaabbbbbbaaaoz',
-    '.ooaaabbbbaaaooz',
-    '..oaaaabbaaaaozz',
-    '..ooaaaaaaaaooz.',
-    '...ooaaaaaaoozz.',
-    '....oooaaooozz..',
-    '.....zoooozzz...',
-    '.......zzzz.....',
-  ],
   i_hederlig: [ // steg 12.1.134: platshållare
     '................',
     '......oooo......',
@@ -3301,24 +3093,6 @@ export const PIX: Record<string, string[]> = {
     '.oaabbabbabbaaoz',
     '.ooaaaabbaaaaooz',
     '..oaabbbbbbaaozz',
-    '..ooaaaaaaaaooz.',
-    '...ooaaaaaaoozz.',
-    '....oooaaooozz..',
-    '.....zoooozzz...',
-    '.......zzzz.....',
-  ],
-  i_vittberest: [ // steg 12.1.134: platshållare
-    '................',
-    '......oooo......',
-    '....oooaaooo....',
-    '...ooaaaaaaoo...',
-    '..oobaaaaaaaoo..',
-    '..oaabaaaaaaaoz.',
-    '.ooaaabaabaaaoo.',
-    '.oaaaaabbabaaaoz',
-    '.oaaaaaabbbbaaoz',
-    '.ooaaaaaaabbaooz',
-    '..oaaaaaabbbaozz',
     '..ooaaaaaaaaooz.',
     '...ooaaaaaaoozz.',
     '....oooaaooozz..',
@@ -3356,24 +3130,6 @@ export const PIX: Record<string, string[]> = {
     '.ooaabbbbbbaaooz',
     '..oaabbbbbbaaozz',
     '..ooaabaabaaooz.',
-    '...ooaaaaaaoozz.',
-    '....oooaaooozz..',
-    '.....zoooozzz...',
-    '.......zzzz.....',
-  ],
-  i_fangelsekund: [ // steg 12.1.134: platshållare
-    '................',
-    '......oooo......',
-    '....oooaaooo....',
-    '...ooaaaaaaoo...',
-    '..oobbbbbbbboo..',
-    '..oababaababaoz.',
-    '.ooababaababaoo.',
-    '.oaababaababaaoz',
-    '.oaababaababaaoz',
-    '.ooababaababaooz',
-    '..oabbbbbbbbaozz',
-    '..ooaaaaaaaaooz.',
     '...ooaaaaaaoozz.',
     '....oooaaooozz..',
     '.....zoooozzz...',
@@ -3647,16 +3403,6 @@ export const PIX: Record<string, string[]> = {
     '..ccc...',
   ],
   // kallbrand: samma klump som infektionen, lila och mörkare (Björn efter v89)
-  konstigt: [ // platshållare: ett förstoringsglas (steg 12.1.41, ui/konstigt.ts)
-    '..aaa...',
-    '.abbba..',
-    'abb.bba.',
-    'ab...ba.',
-    'abb.bba.',
-    '.abbbaa.',
-    '..aaa.aa',
-    '.......a',
-  ],
   fangelse: [ // platshållare: dörr med galler (steg 11.12.1)
     'bbbbbbbb',
     'bcacacab',
@@ -3901,9 +3647,9 @@ PIX.balte = PIX.balte_rep; PAL.balte = PAL.balte_rep;
 // Björns val efter v193 (steg 3.10.13): den fångade kaninen på kartan ser ut som viltet i förrådet
 PIX.kanin_dod = KARTBILDER.vilt.rader; PAL.kanin_dod = KARTBILDER.vilt.pal; // i viltets naturliga storlek, som kartan ritar
 // pyntet (steg 4.3.4): samma bild på kartan och i listorna, och lerkrukan för intrycket smakfull
-for (const k of ['kruka', 'disk', 'varubord', 'skrivpulpet', 'bokhylla', 'docka', 'bagmal', 'vapenstall', 'rustningsstall']) { PIX[k + '_karta'] = PIX[k]; PAL[k + '_karta'] = PAL[k]; } // skrivpulpeten och bokhyllan (steg 10.6.11, 10.6.16): platshållarna på kartan
+for (const k of ['kruka', 'skrivpulpet', 'bokhylla', 'docka', 'bagmal', 'vapenstall', 'rustningsstall']) { PIX[k + '_karta'] = PIX[k]; PAL[k + '_karta'] = PAL[k]; } // skrivpulpeten och bokhyllan (steg 10.6.11, 10.6.16): platshållarna på kartan
 // bänken och krubban vridna ett kvarts varv (platshållare tills de stående bilderna är ritade, steg 10.2.68 och 10.2.88)
-for (const k of ['bank', 'krubba', 'altare', 'disk', 'varubord']) { const r = PIX[k]; PIX[k + '_karta_v'] = Array.from({ length: r[0].length }, (_, x) => Array.from({ length: r.length }, (_, y) => r[r.length - 1 - y][x]).join('')); PAL[k + '_karta_v'] = PAL[k]; }
+for (const k of ['bank', 'krubba', 'altare']) { const r = PIX[k]; PIX[k + '_karta_v'] = Array.from({ length: r[0].length }, (_, x) => Array.from({ length: r.length }, (_, y) => r[r.length - 1 - y][x]).join('')); PAL[k + '_karta_v'] = PAL[k]; }
 
 // den vilda rovan har samma symbol som rovan (Björn efter v245, steg 4.5.2)
 PIX.vildrova = PIX.rovor; PAL.vildrova = PAL.rovor;
@@ -3938,8 +3684,7 @@ PIX.sadesodling = PIX.artfron; PAL.sadesodling = PAL.artfron; // platshållare f
 // platshållare för nätet (steg 9.6.16) tills Björn valt i bildstilen
 
 for (const k of ['braxkott', 'sikkott']) { PIX[k] = PIX.gaddkott ?? PIX.fisk; PAL[k] = PAL.gaddkott ?? PAL.fisk; } // platshållare för braxens och sikens kött (steg 9.6.17) tills Björn valt i bildstilen
-for (const [k, f] of [['torrsvamp', 'svamp'], ['torrappel', 'appel'], ['torrrolleka', 'rolleka']]) { PIX[k] = PIX[f]; PAL[k] = PAL[f]; } // platshållare för det torkade (steg 13.6.1) tills Björn valt i bildstilen
-PIX.surkal = PIX.kal; PAL.surkal = PAL.kal; PIX.surfisk = PIX.torrfisk; PAL.surfisk = PAL.torrfisk; PIX.syrning = PIX.lerkruka_stor; PAL.syrning = PAL.lerkruka_stor; // platshållare för syrningen (steg 13.6.2) tills Björn valt i bildstilen
+PIX.syrning = PIX.lerkruka_stor; PAL.syrning = PAL.lerkruka_stor; // platshållare för tekniken Syrning (steg 13.6.2) tills Björn valt i bildstilen
 PIX.saltfisk = PIX.torrfisk; PAL.saltfisk = PAL.torrfisk; PIX.saltkott = PIX.torrkott; PAL.saltkott = PAL.torrkott; // platshållare för den saltade fisken och köttet (steg 9.6.19)
 PIX.vildlok = PIX.vildrova ?? PIX.rotter; PAL.vildlok = PAL.vildrova ?? PAL.rotter; // platshållare för löken (steg 9.6.20) tills Björn valt i bildstilen
 // platshållare för stekhällen (steg 9.6.21) tills Björn valt i bildstilen
@@ -3948,7 +3693,6 @@ PIX.mjol = PIX.artfron; PAL.mjol = PAL.artfron; // platshållare för kvarnstene
 // platshållare för byggstenen (steg 10.10.5) tills Björn valt i bildstilen
 // platshållare för den stenlagda vägen (steg 10.10.6) tills Björn valt i bildstilen
 PIX.stenfot = PIX.timmervagg; PAL.stenfot = PAL.timmervagg; // platshållare för stenfoten (steg 16.3.16) tills Björn valt i bildstilen
-PIX.stenvagg = PIX.huggen_sten ?? PIX.sten; PAL.stenvagg = PAL.huggen_sten ?? PAL.sten; // platshållare för stenväggen (steg 10.10.7) tills Björn valt i bildstilen
 PIX.lergolv = PIX.lera ?? PIX.tragolv; PAL.lergolv = PAL.lera ?? PAL.tragolv; PIX.stengolv = PIX.stenvag ?? PIX.sten ?? PIX.tragolv; PAL.stengolv = PAL.stenvag ?? PAL.sten ?? PAL.tragolv; // platshållare för golven (steg 16.3.13) tills Björn valt i bildstilen
 PIX.lerklining = PIX.timmervagg ?? PIX.lera ?? PIX.sten; PAL.lerklining = PAL.timmervagg ?? PAL.lera ?? PAL.sten; // platshållare för tekniken Lerklining (steg 16.3.11) tills Björn valt i bildstilen
 PIX.malarfarg = PIX.lerkruka_mellan ?? PIX.kruka; PAL.malarfarg = PAL.lerkruka_mellan ?? PAL.kruka; // platshållare för målarfärgen (steg 16.3.17) tills Björn valt i bildstilen
@@ -3956,7 +3700,6 @@ PIX.kokgrop = PIX.sten; PAL.kokgrop = PAL.sten; // platshållare för kokgropen 
 PIX.sprit = PIX.lerkruka_liten ?? PIX.kruka; PAL.sprit = PAL.lerkruka_liten ?? PAL.kruka; PIX.mjod = PIX.honung; PAL.mjod = PAL.honung; // teknikerna Sprit och Mjöd (steg 10.7.25–10.7.26), platshållare
 PIX.brannpanna = PIX.ortkok ?? PIX.sten; PAL.brannpanna = PAL.ortkok ?? PAL.sten; // platshållare för brännpannan (steg 10.7.26) tills Björn valt i bildstilen
 // platshållare för resterna (steg 9.7.5) tills Björn valt i bildstilen
-PIX.vagnsvrak_karta = PIX.vagnsvrak; PAL.vagnsvrak_karta = PAL.vagnsvrak; // platshållare för vagnen på kartan (steg 11.6.13)
 PIX.plog = PIX.slade; PAL.plog = PAL.slade; // platshållare för plogen (steg 13.7.2)
 PIX.vattenho_karta = PIX.vattenho; PAL.vattenho_karta = PAL.vattenho; // platshållare för vattenhon på kartan (steg 10.10.30)
 PIX.kompost = PIX.latrin ?? PIX.ved; PAL.kompost = PAL.latrin ?? PAL.ved; // platshållare för komposten (steg 9.7.6) tills Björn valt i bildstilen
@@ -3969,11 +3712,18 @@ PIX.rokfisk = PIX.torrfisk; PAL.rokfisk = PAL.torrfisk; PIX.rokkott = PIX.torrko
 // innehållet i säcken, krukan eller grytan i huvudingrediensens färg (steg 16.1.41, platshållare tills Björn valt i bildstilen):
 // symbolens färgtecken för innehållet, ljust (0) och mörkt (1), och huvudingrediensens två färger ur paletten
 const RATT_INNEHALL: Record<string, Record<string, 0 | 1>> = { soppa: { L: 0, K: 1 }, grot: { X: 0, W: 1 }, gryta: { G: 0, F: 1 } };
-const HUVUD_FARG: Record<string, [string, string]> = { kott: ['#a14808', '#742a01'], fisk: ['#8a9c9e', '#61767a'], rot: ['#d8b25f', '#b2921b'], svamp: ['#987e62', '#7d5b40'], bar: ['#742a01', '#3f2415'], sad: ['#dad0bb', '#bdb39b'] };
+// gröten är en skål (Björns val f16_ratt version 3): ytan i huvudingrediensens färg med en ljusare rand mot kanten, och ångan ovanför
+const GROTSKAL = { rader: [
+  '................', '................', '................', '................', '................',
+  '......w..w......', '.....w..w.......', '..oJJJJJJJJJJo..', '.oRrrrrrrrrrrRo.', '.ojjjjjjjjjjjjo.', '..ojjjjjjjjjjo..', '...ojjjjjjjjo...', '....oojjjjoo....', '......oooo......',
+  '................', '................',
+], pal: { o: '#24201d', J: '#7d5b40', j: '#5e3c24', w: '#dad0bb' } };
+const HUVUD_FARG: Record<string, [string, string]> = { kott: ['#a14808', '#742a01'], fisk: ['#8a9c9e', '#61767a'], rot: ['#d8b25f', '#b2921b'], svamp: ['#987e62', '#7d5b40'], bar: ['#bd753e', '#a14808'], sad: ['#dad0bb', '#bdb39b'] };
 for (const k of RATT_SAKER) {
   const { huvud: h, kat } = rattInfo(k)!, f = ({ kott: 'grillkott', fisk: 'grillfisk', rot: 'rotter', svamp: 'svamp', bar: 'bar', sad: 'artfron' } as Record<string, string>)[h]; const sym = KARTBILDER['sym_' + kat];
   PIX[k] = sym ? sym.rader : PIX[f]; PAL[k] = sym ? sym.pal : PAL[f];
   const inn = sym && RATT_INNEHALL[kat], fg = HUVUD_FARG[h];
+  if (kat === 'grot' && fg) { PIX[k] = GROTSKAL.rader; PAL[k] = { ...GROTSKAL.pal, R: fg[0], r: fg[1] }; continue; }
   if (inn && fg) PAL[k] = { ...PAL[k], ...Object.fromEntries(Object.entries(inn).map(([c, i]) => [c, fg[i]])) };
 } // rätterna (steg 9.6.3): gruppens symbol ur Björns val (soppa, gröt och gryta, steg 10.11.1), annars en platshållare efter huvudingrediensen
 // kunskaperna i pratbubblan (steg 9.9.3): platshållare ur befintliga symboler tills de ritats
@@ -4074,8 +3824,8 @@ const SNOSKOR16 = [
 ];
 const SNO_FARG: Record<string, [string, string]> = { kaninskinn: ['#7d5b40', '#987e62'], vargskinn: ['#61767a', '#8a9c9e'], bjornskinn: ['#5e3c24', '#7d5b40'], farskinn: ['#bdb39b', '#dad0bb'], getskinn: ['#987e62', '#bdb39b'], kohud: ['#5e3c24', '#987e62'], radjursskinn: ['#987e62', '#bdb39b'], svinskinn: ['#474138', '#61767a'], vitskinn: ['#bdb39b', '#dad0bb'] };
 for (const { k, plagg, mat } of KLADER_AV) if (plagg === 'snoskor') {
-  const [G, H] = SNO_FARG[mat] ?? SNO_FARG.kaninskinn;
-  PIX[k] = SNOSKOR16; PAL[k] = { o: '#24201d', c: '#7d5b40', b: '#5e3c24', d: '#987e62', k: '#bdb39b', j: '#a0947d', f: G, g: G, h: H };
+  const [G, H] = SNO_FARG[mat] ?? SNO_FARG.kaninskinn, r = PALETT.find(q => q.toner.includes(G))!.toner, F = r[Math.max(0, r.indexOf(G) - 1)]!; // bindningens skuggade kant: skinnets färg en ton mörkare
+  PIX[k] = SNOSKOR16; PAL[k] = { o: '#24201d', c: '#7d5b40', b: '#5e3c24', d: '#987e62', k: '#bdb39b', j: '#a0947d', f: F, g: G, h: H };
 }
 PIX.snoskor = SNOSKOR16; PAL.snoskor = { o: '#24201d', c: '#7d5b40', b: '#5e3c24', d: '#987e62', k: '#bdb39b', j: '#a0947d', f: '#7d5b40', g: '#7d5b40', h: '#987e62' }; // tekniken och snöskon utan material
 // steg 7.1.3: ryggsäcken, en platshållare (en säck av skinn med en flik överst, två remmar av rep och en knut) tills Björn
@@ -4179,22 +3929,21 @@ PAL.hus = { a: '#24201d', b: '#7d5b40', c: '#987e62', d: '#5e3c24', e: '#2f261d'
 PIX.rustning = PIX.ledarskap; PAL.rustning = PAL.ledarskap; PIX.lag = PIX.ledarskap; PAL.lag = PAL.ledarskap; PIX.i_arrig = PIX.i_stark; PAL.i_arrig = PAL.i_stark; // platshållare
 PIX.i_hirdman = PIX.i_forsvarare; PAL.i_hirdman = PAL.i_forsvarare; PIX.i_edsbrytare = PIX.i_hycklare; PAL.i_edsbrytare = PAL.i_hycklare; // platshållare (steg 15.5.5): hirdmannen som försvararen, edsbrytaren som hycklaren
 PIX.lon = PIX.silver; PAL.lon = PAL.silver; PIX.i_tigger = PIX.i_fattig; PAL.i_tigger = PAL.i_fattig; // platshållare (steg 10.5.9 och 10.5.11): lönen som silvret, tiggaren som den fattige
-for (const k of ['slunga', 'horn', 'dryckeshorn']) { PIX[k] = PIX.benspade; PAL[k] = PAL.benspade; } // platshållare (system 8.7)
 for (const pl of ['rustning', 'hjalm', 'prastdrakt', 'tecken', 'mask', 'mantel', 'byxor', 'mossa', 'tunika', 'skjorta', 'kappa', 'sjal', 'halsband']) for (const m of ['kaninskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'radjursskinn', 'kohud', 'svinskinn', 'lader', 'lintyg', 'ylle', 'benband', 'tandband', 'fjaderband']) if (!KARTBILDER[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
 for (const pl of ['prastdrakt', 'mask', 'mantel', 'byxor', 'mossa']) { PIX[`${pl}_vitskinn`] = PIX.rock_vitskinn; PAL[`${pl}_vitskinn`] = PAL.rock_vitskinn; } // de andra skinnplaggen av vitt harskinn i vitt (steg 10.7.22), platshållare
 for (const m of ['lader', 'lintyg', 'ylle']) for (const pl of ['rock', 'skor']) if (!PIX[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
-// stövlarna och bältet av läder (steg 13.2.2): platshållare i lädrets bruna tills Björn valt, stövlarna som skorna utan pälskant
+// axelremmen, ryggsäcken och skorna av läder (steg 13.2.2): skinnets bilder i lädrets bruna
 const LADER_FARG = (pal: Record<string, string>) => Object.fromEntries(Object.entries(pal).map(([c, v], i) => [c, v === '#24201d' ? v : ['#3f2415', '#5e3c24', '#7d5b40', '#987e62'][i % 4]!]));
 PIX.axelrem_lader = PIX.axelrem_kaninskinn; PAL.axelrem_lader = LADER_FARG(PAL.axelrem_kaninskinn!);
 PIX.ryggsack_lader = PIX.ryggsack_kaninskinn; PAL.ryggsack_lader = LADER_FARG(PAL.ryggsack_kaninskinn!);
-// bärselen (steg 13.2.3): platshållare med axelremmens form i materialets färger tills Björn valt en bild i bildstilen
-for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) { PIX[`barsele_${m}`] = PIX.axelrem_kaninskinn; PAL[`barsele_${m}`] = PAL[`axelrem_${m}`] ?? PAL[`rock_${m}`] ?? PAL.axelrem_kaninskinn!; }
-// barnkläderna (steg 13.2.4): platshållare med rockens bild i materialets färger tills Björn valt en bild i bildstilen
-for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) if (!KARTBILDER[`barnklader_${m}`]) { PIX[`barnklader_${m}`] = PIX[`rock_${m}`] ?? PIX.rock_kaninskinn; PAL[`barnklader_${m}`] = PAL[`rock_${m}`] ?? PAL.rock_kaninskinn!; } // med en kartbild (Björns val, steg 15.7.1): den
+// bärselen och barnkläderna av de andra skinnen (steg 16.3.413): de valda bilderna av läder och harskinn i materialets färger
+for (const [pl, ritad] of [['barsele', 'lader'], ['barnklader', 'kaninskinn']] as const) for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) {
+  const k = `${pl}_${m}`, b = KARTBILDER[`${pl}_${ritad}`]!, a = PAL[`axelrem_${m}`]!;
+  if (!KARTBILDER[k]) { PIX[k] = iRutan(b); PAL[k] = { ...b.pal, H: a.H!, G: a.G! }; }
+}
 PIX.barnklader = PIX.barnklader_kaninskinn; PAL.barnklader = PAL.barnklader_kaninskinn;
 PIX.barsele = PIX.barsele_kaninskinn; PAL.barsele = PAL.barsele_kaninskinn;
 PIX.skor_lader = PIX.skor_kaninskinn; PAL.skor_lader = { ...PAL.skor_kaninskinn, G: '#5e3c24', H: '#7d5b40', W: '#987e62' };
-PIX.stovlar_lader = PIX.skor_kaninskinn; PAL.stovlar_lader = { ...PAL.skor_kaninskinn, G: '#5e3c24', H: '#7d5b40', W: '#987e62' };
 PIX.balte_lader = PIX.balte_rep; PAL.balte_lader = Object.fromEntries(Object.entries(PAL.balte_rep).map(([c, v], i) => [c, v === '#24201d' ? v : ['#3f2415', '#5e3c24', '#7d5b40', '#987e62'][i % 4]!]));
 for (const k of ['grillgadda', 'grillmort']) { PIX[k] = PIX.grillfisk; PAL[k] = PAL.grillfisk; }
 for (const k of ['torrgadda', 'torrmort']) { PIX[k] = PIX.torrfisk; PAL[k] = PAL.torrfisk; }
@@ -4211,7 +3960,7 @@ PAL.fargning = { z: '#372f25', b: '#2e4a71', B: '#4d6b98', y: '#d8b25f', k: '#74
 PIX.fargning = ['....yyy.....', '...yybyy....', '...ybBby....', '....bBb.....', '.zzzbbbzzz..', 'zKBBBBBBBKz.', 'zkKbBbBbKkz.', '.zkkKKKkkz..', '..zkkkkkz...', '...zzzzz....'];
 PAL.krapp = { z: '#3f2415', r: '#a14808', R: '#742a01', l: '#bd753e' };
 PIX.krapp = ['............', '..zz........', '.zlrz.......', '..zrRz......', '...zrRzz....', '....zRrlz...', '.....zzrRz..', '.......zrz..', '........z...'];
-for (const k of ['rokelse', 'brannolja', 'vittja', 'snara', 'bur', 'grop', 'leksak', 'salva', 'lin', 'ratlin']) { PIX[k] = PIX.korg; PAL[k] = PAL.korg; }
+for (const k of ['rokelse', 'brannolja', 'vittja', 'grop', 'ratlin']) { PIX[k] = PIX.korg; PAL[k] = PAL.korg; }
 // den målade skölden (steg 10.7.1, platshållare): skölden med en målad figur mitt på
 { const b = PIX.skold, mx = 8, my = 8; PIX.skold_malad = b.map((rad, y) => [...rad].map((c, x) => c !== '.' && Math.abs(x - mx + 0.5) <= 1.5 && Math.abs(y - my + 0.5) <= 2.5 && ((x + y) % 2 === 0 || y === my - 2) ? 'Ä' : c).join('')); PAL.skold_malad = { ...PAL.skold, 'Ä': '#a14808' }; }
 for (const [m, c, d, f] of [['vargskinn', '#8a9c9e', '#61767a', '#3e5156'], ['bjornskinn', '#987e62', '#7d5b40', '#5e3c24']]) { PIX['ryggsack_' + m] = PIX.ryggsack_kaninskinn; PAL['ryggsack_' + m] = { ...PAL.ryggsack_kaninskinn, c, d, f }; } // Björns ryggsäck i vargens och björnens skinn
@@ -4280,7 +4029,7 @@ PIX.ridning = ['................', '......kk........', '.....kFFk.......', '....
 { const ring = KARTBILDER.lagereld_ring, ny = KARTBILDER.lagereld_ny;
   PIX.lagereld = ring.rader.map((r, y) => [...r].map((c, x) => ny.rader[y][x] !== '.' ? ny.rader[y][x] : c).join('')); PAL.lagereld = { ...ring.pal, ...ny.pal }; }
 PIX.slaktfar = PIX.radjur; PAL.slaktfar = PAL.radjur; PIX.slaktget = PIX.radjur; PAL.slaktget = PAL.radjur; // platshållare (steg 9.8.7)
-for (const k of ['radjurkott', 'farkott', 'getkott', 'kokott', 'svinkott', 'fagelkott', 'bjornkott']) { PIX[k] = PIX.vargkott; PAL[k] = PAL.vargkott; } PIX.vildsvindel = PIX.radjurdel; PAL.vildsvindel = PAL.radjurdel; // platshållare (steg 10.10.4)
+for (const k of ['kokott', 'svinkott']) { PIX[k] = PIX.vargkott; PAL[k] = PAL.vargkott; } PIX.vildsvindel = PIX.radjurdel; PAL.vildsvindel = PAL.radjurdel; // platshållare (steg 10.10.4)
 for (const k of ['kohud', 'svinskinn']) { PIX[k] = PIX.radjursskinn; PAL[k] = PAL.radjursskinn; } // platshållare (steg 10.3.14)
 PIX.vitskinn = PIX.skinn; PAL.vitskinn = { ...PAL.skinn, F: '#a0947d', G: '#bdb39b', H: '#dad0bb', p: '#dad0bb', q: '#dad0bb' }; // harens vinterpäls (steg 10.7.22), platshållare
  PIX.levfar = PIX.radjur; PAL.levfar = PAL.radjur; PIX.levget = PIX.radjur; PAL.levget = PAL.radjur; PIX.levko = PIX.radjur; PAL.levko = PAL.radjur; PIX.levoxe = PIX.radjur; PAL.levoxe = PAL.radjur; PIX.levhast = PIX.radjur; PAL.levhast = PAL.radjur; PIX.slaktko = PIX.radjur; PAL.slaktko = PAL.radjur; PIX.levhons = PIX.fagel; PAL.levhons = PAL.fagel; // platshållare (steg 9.8.5, 9.8.10)
@@ -4292,13 +4041,13 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
   const LISTA: [string, string][] = [
     // de som heter något annat i bildstilen (de andra får sin kartbild av regeln i iRutan)
     ['appelplanta', 'appeltrad'], ['far', 'tam_far_1'], ['get', 'tam_get_1'], ['levfar', 'tam_far_1'], ['levget', 'tam_get_1'],
-    ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'],
+    ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
+    ['leksak', 'trafigur'], // leksaken är en träfigur eller en halmdocka (KARTNAMN och hogBild)
   ];
   for (const [k, id] of LISTA) { const b = KARTBILDER[id]; if (b) { PIX[k] = iRutan(b); PAL[k] = b.pal; } }
   // de som ritas i sin egen storlek: lerkrukorna (i förrådet, kruka.ts), bisymbolen på fältet och krönikans strid (24 punkter)
   for (const [k, id] of [['lerkruka_liten', 'lerkruka_liten'], ['lerkruka_mellan', 'lerkruka_mellan'], ['lerkruka_stor', 'lerkruka_stor'], ['bisymbol', 'sym_bi'], ['kk_strid', 'sym_kk_strid']]) { const b = KARTBILDER[id]; if (b) { PIX[k] = b.rader; PAL[k] = b.pal; } }
-  // vridna och speglade bilder (steg 11.14.1): vattenhon står lodrätt, kälken och släden dras åt alla fyra håll, molnet av bin och
-  // de tama djuren västerut
+  // vridna och speglade bilder (steg 11.14.1): vattenhon står lodrätt, kälken och släden dras åt alla fyra håll och molnet av bin
   const spegla = (r: string[]) => r.map(x => [...x].reverse().join(''));
   const vand = (r: string[]) => [...r].reverse();
   const medsols = (r: string[]) => Array.from({ length: r[0].length }, (_, y) => Array.from({ length: r.length }, (_, x) => r[r.length - 1 - x][y]).join(''));
@@ -4318,87 +4067,66 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
   const sv = KARTBILDER.stenvag;
   if (sv) for (let q = 0; q < 4; q++) lagg('kb_stenvag_' + q, sv.rader.slice((q >> 1) * 16, (q >> 1) * 16 + 16).map(r => r.slice((q & 1) * 16, (q & 1) * 16 + 16)), sv.pal);
   const moln = KARTBILDER.biarg_moln; if (moln) lagg('kb_biarg_moln_v', spegla(moln.rader), moln.pal);
-  const hons = KARTBILDER.hons; if (hons) lagg('kb_hons_vast', spegla(hons.rader), hons.pal);
+  const hons = KARTBILDER.hons;
   // en höna i varje bild (steg 16.3.60, platshållare tills Björn sagt ja i bildstilen): de två hönorna i bilden ovan var för sig, utan gräset.
-  // Den ljusa (1) tittar västerut och den bruna (2) österut; framåt syns de från sidan och bakåt västerut
-  if (hons) for (const [v, a, b, y0, y1, vast] of [[1, 0, 12, 2, 13, true], [2, 12, 24, 0, 14, false]] as const) {
-    const r = hons.rader.slice(y0, y1).map(x => x.slice(a, b).replace(/[PXO]/g, '.')), sida = vast ? spegla(r) : r, ut = vast ? r : spegla(r);
-    lagg(`kb_tam_hona_${v}_sida`, sida, hons.pal); lagg(`kb_tam_hona_${v}_fram`, sida, hons.pal); lagg(`kb_tam_hona_${v}_vast`, ut, hons.pal); lagg(`kb_tam_hona_${v}_bak`, ut, hons.pal);
-  }
+  // Den ljusa (1) är ritad västerut och den bruna (2) österut
+  const laggDjur = (bas: string, hall: ReturnType<typeof djuretsHall<{ rader: string[]; pal: Record<string, string> }>>) => { for (const h of DJUR_HALL) lagg(`kb_${bas}_${h}`, hall[h].rader, hall[h].pal); };
+  if (hons) for (const [v, a, b, y0, y1, vand] of [[1, 0, 12, 2, 13, 'vast'], [2, 12, 24, 0, 14, 'ost']] as const)
+    laggDjur(`tam_hona_${v}`, djuretsHall(vand, { rader: hons.rader.slice(y0, y1).map(x => x.slice(a, b).replace(/[PXO]/g, '.')), pal: hons.pal }));
   const stolS = KARTBILDER.stol_sida; if (stolS) lagg('kb_stol_vast', spegla(stolS.rader), stolS.pal); // stolen från andra sidan (steg 13.7.7)
-  // de tama djuren: hunden och valpen från tre håll, fåret och geten bara från sidan (framåt och bakåt syns de från sidan)
-  for (let v = 1; v <= 3; v++) {
-    for (const a of ['hund', 'valp']) { const sida = KARTBILDER[`tam_${a}_${v}_sida`]; if (!sida) continue; lagg(`kb_tam_${a}_${v}_vast`, spegla(sida.rader), sida.pal); }
-    for (const a of ['far', 'get']) { const b = KARTBILDER[`tam_${a}_${v}`]; if (!b) continue; lagg(`kb_tam_${a}_${v}_sida`, b.rader, b.pal); lagg(`kb_tam_${a}_${v}_fram`, b.rader, b.pal); lagg(`kb_tam_${a}_${v}_vast`, spegla(b.rader), b.pal); lagg(`kb_tam_${a}_${v}_bak`, spegla(b.rader), b.pal); }
-  }
+  // de tama djuren och vildsvinet, i alla utseenden: en rad med vand (hållet bilden är ritad åt) blir kb_<bild>_<håll>. Hunden och
+  // valpen är ritade framifrån och bakifrån också; de andra syns från sidan åt alla håll (tamBild i ui/djurskala.ts, djurBild)
+  for (const [id, b] of Object.entries(KARTBILDER)) if (b.vand) { const bas = id.replace(/_sida$/, ''); laggDjur(bas, djuretsHall(b.vand, b, KARTBILDER[bas + '_fram'], KARTBILDER[bas + '_bak'])); }
 }
-// tamheten bland djurets egenskaper (steg 11.14.1, platshållare tills Björn valt f10_tamhet i bildstilen): ett halsband med ett rep
-PIX.tamhet = [
-  '................',
-  '................',
-  '.....oooooo.....',
-  '....odddddo.....',
-  '...od....dodo...',
-  '...od.....odo...',
-  '...od.....odo...',
-  '...od....doo....',
-  '....odddddo.....',
-  '.....oooooo.....',
-  '..........oc....',
-  '...........oc...',
-  '............oc..',
-  '.............oc.',
-  '..............o.',
-  '................',
-];
-PAL.tamhet = { o: '#24201d', d: '#7d5b40', c: '#bdb39b' };
 // djuren på kartan (steg 5.1.11, ritade i bildstilen i 5.2.4.6): varje art har en eller flera ritningar (vargen en, haren två)
-// och fyra pälsar, och varje ritning tre håll; västerut är sidan speglad. Bilden heter djur_<art>_<ritning>_<päls>_<håll>,
-// där hållet är sida, vast, fram eller bak. Vilken ritning och päls ett djur har räknas ur dess id (djurBild)
-export const DJUR_HALL = ['sida', 'vast', 'fram', 'bak'] as const;
-export type DjurHall = typeof DJUR_HALL[number];
+// och fyra pälsar, och varje ritning tre håll; ritningen säger åt vilket håll den är ritad och djuretsHall speglar den. Bilden heter djur_<art>_<ritning>_<päls>_<håll>,
+// där hållet är sida, vast, fram eller bak. Vilken ritning och päls ett djur har räknas ur dess id (djurBild); vilken
+// bild ett vilt djur ritas med frågas av vildBild (ui/djurskala.ts)
+const laggRitning = (bas: string, r: (typeof DJURBILDER.ritningar)['varg'][number], pal: Record<string, string>) => {
+  const hall = djuretsHall(r.vand, { rader: r.sida }, { rader: r.fram }, { rader: r.bak });
+  for (const h of DJUR_HALL) { PIX[`${bas}_${h}`] = hall[h].rader; PAL[`${bas}_${h}`] = pal; }
+};
 for (const art of ['varg', 'kanin', 'radjur', 'fagel', 'bjorn', 'bjornunge'] as const) DJURBILDER.ritningar[art].forEach((r, v) => DJURBILDER.pals[art].forEach((pals, p) => {
   if (art === 'fagel' && v !== p) return; // varje fågel har sin egen palett (steg 6.6.3)
   const pal: Record<string, string> = {};
   for (const [ch, [ramp, ton]] of Object.entries({ ...DJURBILDER.fast, ...pals })) pal[ch] = farg(ramp, ton);
-  for (const h of DJUR_HALL) {
-    const k = `djur_${art}_${v}_${p}_${h}`, rader = r[(h === 'vast' ? 'sida' : h) as Hall];
-    PIX[k] = h === 'vast' ? rader.map(rad => [...rad].reverse().join('')) : rader; PAL[k] = pal;
-  }
+  laggRitning(`djur_${art}_${v}_${p}`, r, pal);
 }));
 // haren i vinterpäls (steg 10.7.22, platshållare): under istiden är alla harar vita, i varje ritning
 const VIT_PALS: Record<string, [string, 0 | 1 | 2 | 3]> = { o: ['ben', 0], d: ['ben', 2], m: ['ben', 3], l: ['ben', 3], c: ['ben', 2], b: ['ben', 3] };
 DJURBILDER.ritningar.kanin.forEach((r, v) => {
   const pal: Record<string, string> = {};
   for (const [ch, [ramp, ton]] of Object.entries({ ...DJURBILDER.fast, ...VIT_PALS })) pal[ch] = farg(ramp, ton);
-  for (const h of DJUR_HALL) { const k = `djur_kanin_${v}_vit_${h}`, rader = r[(h === 'vast' ? 'sida' : h) as Hall]; PIX[k] = h === 'vast' ? rader.map(rad => [...rad].reverse().join('')) : rader; PAL[k] = pal; }
+  laggRitning(`djur_kanin_${v}_vit`, r, pal);
 });
 // vildsvinet (steg 10.10.4, platshållare tills Björn valt i bildstilen): björnungens låga, tunga kropp i grå och mörkbrun borst
 const VS_PALS: Record<string, [string, 0 | 1 | 2 | 3]>[] = [
-  { k: ['kol', 0], s: ['kol', 1], l: ['kol', 0], m: ['kol', 2], r: ['jord', 0], t: ['jord', 1], V: ['ben', 1] },
-  { k: ['kol', 0], s: ['jord', 0], l: ['kol', 0], m: ['jord', 1], r: ['kol', 1], t: ['jord', 1], V: ['ben', 1] },
+  { E: ['kol', 0], K: ['kol', 0], F: ['kol', 1], G: ['kol', 1], H: ['kol', 2], M: ['jord', 1], p: ['ben', 1] },
+  { E: ['kol', 0], K: ['kol', 0], F: ['kol', 1], G: ['jord', 0], H: ['jord', 1], M: ['jord', 1], p: ['ben', 1] },
 ];
 VS_PALS.forEach((pals, pi) => {
   const r = DJURBILDER.ritningar.bjornunge[0], pal: Record<string, string> = {};
   for (const [ch, [ramp, ton]] of Object.entries({ ...DJURBILDER.fast, ...pals })) pal[ch] = farg(ramp, ton);
-  for (const h of DJUR_HALL) { const k = `djur_vildsvin_0_${pi}_${h}`, rader = r[(h === 'vast' ? 'sida' : h) as Hall]; PIX[k] = h === 'vast' ? rader.map(rad => [...rad].reverse().join('')) : rader; PAL[k] = pal; }
+  laggRitning(`djur_vildsvin_0_${pi}`, r, pal);
 });
 PIX.vildsvin = PIX.djur_vildsvin_0_0_sida; PAL.vildsvin = PAL.djur_vildsvin_0_0_sida; // det fällda vildsvinet och djuret i texterna
 PIX.gris = PIX.vildsvin; PAL.gris = PAL.vildsvin; PIX.kulting = PIX.vildsvin; PAL.kulting = PAL.vildsvin; PIX.slaktgris = PIX.vildsvin; PAL.slaktgris = PAL.vildsvin; // platshållare (steg 10.10.13)
 // de nya intrycken (steg 15.3.16): platshållare, arbetets eller ett närliggande intrycks bild tills bildstilen har ritat dem
 for (const [k, v] of Object.entries({ yrkeSamla: 'a_samla', yrkeJakt: 'a_jaga', yrkeFiske: 'a_fiska', yrkeVed: 'a_tra', yrkeHantverk: 'a_hantverk', yrkeBerattande: 'i_skrivkunnig', yrkeMatlagning: 'a_gott', yrkeNarstrid: 'i_forsvarare', yrkeTraff: 'a_sikta', yrkeSkaldskap: 'i_scenBra', yrkeHandel: 'i_hederlig', yrkeLakekonst: 'a_varda', yrkeOdling: 'a_odla', yrkeSkotsel: 'i_djurvan', seglivad: 'i_botare', smed: 'a_smalta' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
 // förtroendet i ämbetet och följden för den som lägger fram (steg 15.4.9, 15.4.15, 15.4.17): platshållare ur intrycken som finns, tills bildstilen ritat egna
-for (const [k, v] of Object.entries({ duglig: 'i_flitig', oduglig: 'i_klapare', olydig: 'i_orattvis', medByn: 'i_scenBra', utanByn: 'i_scenDalig' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
+for (const [k, v] of Object.entries({ duglig: 'i_flitig', oduglig: 'i_klapare', olydig: 'i_orattvis', budbrytare: 'i_hycklare', medByn: 'i_scenBra', utanByn: 'i_scenDalig' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
+PIX.barnSvalt = PIX.s_mat; PAL.barnSvalt = PAL.s_mat; // föräldern som ser sitt barn nära att svälta (steg 16.3.318): platshållare, svältens symbol, tills Björn valt i bildstilen
 // djurets bild: ritningen och pälsen ur id:t (som djurets andra egenskaper, steg 3.7.13) och hållet det rör sig åt
 const idTal = (id: number, salt: number) => { let h = Math.imul(id ^ salt, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 // fågeln (steg 6.6.3): utseendet (orre, ripa, skogsduva) kommer från platsen, inte från id:t
 export const fagelBild = (u: number, hall: DjurHall) => `djur_fagel_${u}_${u}_${hall}`;
 export function djurBild(art: 'varg' | 'kanin' | 'radjur' | 'vildsvin' | 'bjorn' | 'bjornunge', id: number, hall: DjurHall, vit = false) {
-  if (art === 'vildsvin') { const k = `kb_vild_vildsvin_${1 + idTal(id, 0x9e37) % 3}_${hall}`; return PIX[k] ? k : `djur_vildsvin_0_${idTal(id, 0x9e37) % VS_PALS.length}_${hall}`; } // Björns val (steg 12.6.1), annars platshållaren
+  if (art === 'vildsvin') { const k = `kb_vildsvin_${1 + idTal(id, 0x9e37) % 3}_${hall}`; return PIX[k] ? k : `djur_vildsvin_0_${idTal(id, 0x9e37) % VS_PALS.length}_${hall}`; } // Björns val (steg 12.6.1), annars platshållaren
   const v = idTal(id, 0x51a7) % DJURBILDER.ritningar[art].length, p = idTal(id, 0x9e37) % DJURBILDER.pals[art].length;
   return `djur_${art}_${v}_${vit && art === 'kanin' ? 'vit' : p}_${hall}`;
 }
-export const kartbild = (k: string) => KARTBILDER[k] ? 'kb_' + k : undefined;
+const KARTNAMN: Record<string, string> = { leksak: 'trafigur' }; // saken vars kartbild heter något annat (i en hög väljer hogBild i ui/hogram.ts)
+export const kartbild = (k: string) => { const id = KARTNAMN[k] ?? k; return KARTBILDER[id] ? 'kb_' + id : undefined; };
 export const kartbildEnsam = (k: string) => !!KARTBILDER[k]?.ensam;
 
 // den vävda mattan (steg 10.7.6, platshållare tills Björn valt i bildstilen): 16 punkter per ruta, en kant, ränder i tvären och
@@ -4475,13 +4203,19 @@ laggTillJarn(PIX, PAL);
 // möblerna och sakerna i hemmet (system 12.4): platshållarna i ikonermobler.ts
 import { laggTillMobler } from './ikonermobler';
 laggTillMobler(PIX, PAL);
+// de valda stationerna och möblerna när de står vridna, och deras lägen (steg 16.3.410): ikonervridna.ts
+import { hangande, laggTillVridna, type HangSlag } from './ikonervridna';
+laggTillVridna(PIX, PAL);
+// bilden av det som hänger på torkställningen (steg 16.3.414), som läggs in första gången den behövs
+export function hangBild(k: string, slag: HangSlag, steg: number): string | undefined {
+  const id = `hang_${k}_${steg}`; if (PIX[id]) return id;
+  const b = hangande(k, slag, steg); if (!b) return undefined;
+  PIX[id] = b.rader; PAL[id] = b.pal; return id;
+}
 // Björns val ur bildstilen i fas 12 (steg 12.6.1): ikonerfas12.ts
 import { laggTillFas12 } from './ikonerfas12';
 laggTillFas12(PIX, PAL, iRutan);
 
-// grafernas symbol (steg 13.10.15, platshållare tills Björn valt i bildstilen): en linje som stiger och faller mellan två axlar
-PIX.sym_graf = ['................', '.k..............', '.k...........kk.', '.k..........krrk', '.k.........krrk.', '.k..kk....krrk..', '.k.krrk..krrk...', '.k.krrrkkrrk....', '.kkrrkrrrrk.....', '.krrk.krrk......', '.krk...kk.......', '.kk.............', '.k..............', '.kkkkkkkkkkkkkk.', '................', '................'];
-PAL.sym_graf = { k: '#5e3c24', r: '#a14808' };
 
 // affärens ruta (steg 15.1.163, platshållare tills Björn valt i bildstilen): öppet (en öppen dörr med ljus inne), stängt (en dörr
 // med en bom över) och kön (tre huvuden i rad)
@@ -4531,23 +4265,6 @@ PIX.torrflugsvamp = [
   '................',
   '................',
 ];
-// bolmörten (steg 15.6.2, platshållare i bildstilens palett, 16 punkter): en grågrön planta med bleka blommor med mörka ådror
-PAL.bolmort = { o: '#24201d', g: '#647025', G: '#898b4c', y: '#d8b25f', p: '#742a01', z: 'rgba(36,32,29,.30)' };
-PIX.bolmort = [
-  '................',
-  '......oyyo......',
-  '.....oypyyo.....',
-  '..oyyooyyo......',
-  '.oyppyoGgo.oyyo.',
-  '.oyyyo.oGooypyo.',
-  '..ooo.oGGgooyyo.',
-  '.....oGgGGo.oo..',
-  '..oGGoogGo......',
-  '.oGgGGoGgooGGo..',
-  '..ooGGoGgoGgGGo.',
-  '....oooGgoGGoo..',
-  '.......Ggoo.....',
-  '.......GgO......'.replace('O', 'o'),
-  '.....zzoozz.....',
-  '................',
-];
+// det som nyss hänt i byn, raden i Seder (steg 16.3.324, platshållare tills Björn valt i bildstilen): ett timglas där sanden nyss börjat rinna
+PIX.sym_nyss = ['................', '...kkkkkkkkkk...', '...kjjjjjjjjk...', '....kwyyyywk....', '....kyyyyyyk....', '....kyyyyyyk....', '.....kyyyyk.....', '......kyyk......', '......kwyk......', '.....kwywwk.....', '....kwwywwwk....', '....kwwywwwk....', '....kwyyywwk....', '...kjjjjjjjjk...', '...kkkkkkkkkk...', '................'];
+PAL.sym_nyss = { k: '#24201d', j: '#7d5b40', w: '#dad0bb', y: '#d8b25f' };

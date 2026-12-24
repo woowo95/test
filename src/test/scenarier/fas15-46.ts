@@ -144,7 +144,7 @@ SCENARIER.flank = {
     }
     // pilarna: en skytt bakom försvararen träffar lika ofta med och utan sköld, en skytt framför mer sällan med sköld
     const pilar = (skold: boolean, fram: boolean) => {
-      const sts = kor('skada', [m(1, 0, 'hand', { ...still, x: 7, y: 7 }), m(2, 0, 'bage', { ...still, x: fram ? 4 : 16, y: 7.5, har: 12 }), m(3, 1, 'kniv', { ...still, x: 10, y: 7, ...(skold ? { skold: true, skoldJarn: true } : {}) })], 40);
+      const sts = kor('skada', [m(1, 0, 'hand', { ...still, x: 7, y: 7 }), m(2, 0, 'bage', { ...still, x: fram ? 4 : 16, y: 7.5, ammo: { pilar: 12 } }), m(3, 1, 'kniv', { ...still, x: 10, y: 7, ...(skold ? { skold: true, skoldJarn: true } : {}) })], 40);
       return rader(sts, 'traff', r => r.a === 2 && !!r.kast) + rader(sts, 'tog', r => r.a === 2 && !!r.kast);
     };
     const bakMed = pilar(true, false), bakUtan = pilar(false, false), framMed = pilar(true, true), framUtan = pilar(false, true);

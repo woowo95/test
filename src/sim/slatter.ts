@@ -17,7 +17,7 @@ import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, gjort, living, log, upptagen } from './folk';
 import { getable } from './behov';
 import { amountOf, gain } from './lager';
-import { DAY, H, HOUR, Person, State, T, W } from './typer';
+import { DAY, H, HOUR, Person, State, T, W, fragMinne } from './typer';
 import { stadium, tradArt } from './trad';
 import { utanforByn } from './omrade';
 import { heligRuta } from './kultlatt';
@@ -28,7 +28,7 @@ import { getMap } from './karta';
 import { gridOf, housesOf, Hus, husInne, husRutor, inneIHus } from './byggnad';
 import { rumTaggar } from './rum';
 import { komposten } from './rester';
-import { Hage, betesTal, betesdjurOf, djurIHagen, hageBrist, hageKant, hagarOf, lamnas, malHage, nyttId, rivStaket } from './hage';
+import { Hage, betesTal, betesdjurOf, djurIHagen, halls, hageBrist, hageKant, hagarOf, lamnas, malHage, nyttId, rivStaket } from './hage';
 import { Tamdjur, tamDor, tamEg, tamdjurOf, tamVarde } from './tamdjur';
 import { faltOf, faltRiktning, faltSite, staketRutor } from './odling';
 import { iByn } from './omrade';
@@ -94,7 +94,7 @@ export function angUppgift(s: State, p: Person) {
   const h = hageSomAng(s);
   if (h) return { act: 'ang' as const, text: 'Låter den nedbetade hagen vila som slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin, spot: { x: h.x + h.w / 2, y: h.y + h.h / 2 } };
   if (hageBlirLedig(s)) return undefined;
-  const n = angSida(s), at = faltSite(s, n, n * n, true);
+  const n = angSida(s), at = faltSite(s, n, n * n, true, 0, 0);
   return at && { act: 'ang' as const, text: 'Märker ut en slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin, spot: { x: at.x + 0.5, y: at.y + 0.5 } };
 }
 export function angKlar(s: State, p: Person) {
@@ -111,7 +111,7 @@ export function angKlar(s: State, p: Person) {
     return;
   }
   if (hageBlirLedig(s)) return;
-  const n = angSida(s), at = faltSite(s, n, n * n, true);
+  const n = angSida(s), at = faltSite(s, n, n * n, true, 0, 0);
   if (!at) return;
   const y = faltRiktning(s, at.y) > 0 ? at.y : at.y - (n - 1);
   (s.angar ??= []).push({ id: nyttId(angarOf(s)), x: at.x, y, w: n, h: n });
@@ -198,6 +198,7 @@ export function stepVinter(s: State, dt = 3600) {
   let godsel = 0;
   for (const d of betesdjurOf(s)) {
     if (!istid) { d.fahus = undefined; d.kyla = 0; continue; }
+    if (halls(s, d)) continue; // djuret någon arbetar med ställs in efteråt (steg 16.3.449)
     const h = stallIn(s, d, inne);
     d.fahus = h?.id;
     if (h) { d.kyla = 0; godsel += VINTER.godsel * tim; continue; }
@@ -239,7 +240,7 @@ export function hamlaVal(s: State, p: Person): number | undefined {
 }
 // björken som hamlas härnäst: den närmaste vuxna björken nära byn. Samma för alla under timmen (regel 4), så att inte varje vuxen
 // söker igenom hela kartan i sitt val
-const bjorkCache = new WeakMap<State, { key: string; i?: number }>();
+const bjorkCache = fragMinne<{ key: string; i?: number }>();
 function nyBjork(s: State): number | undefined {
   const key = `${Math.floor(s.now / HOUR)}|${hamladeOf(s).length}`, c = bjorkCache.get(s);
   if (c && c.key === key) return c.i;

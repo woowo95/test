@@ -3,83 +3,26 @@
  "w": 8,
  "h": 11,
  "rader": [
-  "......QQ",
-  ".....QTQ",
-  "....QTSQ",
-  "...QTqRQ",
-  "..QTSRQ.",
+  "...QQ...",
+  "...QT...",
+  "..QTSQ..",
+  "..QTRQ..",
+  "..QTRQ..",
   "..QSRQ..",
-  ".QSQRQ..",
-  "QSQ.QRQ.",
-  "QSQ.QRQ.",
-  "QSRRRQ..",
-  ".QQQQ..."
+  "...QQ...",
+  ".QQ..QQ.",
+  "Q..QQ..Q",
+  "Q..QQ..Q",
+  ".QQ..QQ."
  ],
  "ritad": 3,
  "av": "för hand (programmeringschatten), API-krediterna slut",
  "pal": {
-  "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "H": "#987e62",
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "q": "#bdb39b"
+  "S": "#61767a",
+  "R": "#3e5156"
  },
- "versioner": [
-  {
-   "ide": "Vanlig sax, stängd och upprätt: två raka blad som ligger mot varandra och slutar i en spets uppåt, en nit där de korsar varandra och två runda ögon för fingrarna nertill, ett på var sida.",
-   "rader": [
-    "...QQ...",
-    "...QT...",
-    "..QTSQ..",
-    "..QTRQ..",
-    "..QTRQ..",
-    "..QSRQ..",
-    "...QQ...",
-    ".QQ..QQ.",
-    "Q..QQ..Q",
-    "Q..QQ..Q",
-    ".QQ..QQ."
-   ],
-   "om": "Ritad för hand: Vanlig sax, stängd och upprätt: två raka blad som ligger mot varandra och slutar i en spets uppåt, en nit där de korsar varandra och två runda ögon för fingrarna nertill, ett på var sida."
-  },
-  {
-   "ide": "Fårsax med fjäderbåge: två breda raka blad sida vid sida uppåt med spetsarna isär, och nertill en rund båge av samma järn som förenar dem och fjädrar tillbaka.",
-   "rader": [
-    ".QQ..QQ.",
-    ".QTQ.QSQ",
-    ".QTQ.QSQ",
-    ".QTQ.QRQ",
-    ".QSQ.QRQ",
-    ".QSQQSRQ",
-    "..QQ.QQ.",
-    "..Q...Q.",
-    "..Q...Q.",
-    "...Q.Q..",
-    "....Q..."
-   ],
-   "om": "Ritad för hand: Fårsax med fjäderbåge: två breda raka blad sida vid sida uppåt med spetsarna isär, och nertill en rund båge av samma järn som förenar dem och fjädrar tillbaka."
-  },
-  {
-   "ide": "Öppen sax i kryss: två raka blad som går isär uppåt som ett V, korsade vid en nit i mitten, och två fingerögon som går isär nedåt, så att saxen bildar ett X.",
-   "rader": [
-    "Q......Q",
-    "QT....SQ",
-    ".QT..SQ.",
-    "..QTSQ..",
-    "...QQ...",
-    "..QRRQ..",
-    ".QQ..QQ.",
-    "Q.Q..Q.Q",
-    "Q.Q..Q.Q",
-    ".Q....Q.",
-    "........"
-   ],
-   "om": "Ritad för hand: Öppen sax i kryss: två raka blad som går isär uppåt som ett V, korsade vid en nit i mitten, och två fingerögon som går isär nedåt, så att saxen bildar ett X."
-  }
- ],
- "kommentar": "ser inte ut som saxar"
+ "om": "Ritad för hand: Vanlig sax, stängd och upprätt: två raka blad som ligger mot varandra och slutar i en spets uppåt, en nit där de korsar varandra och två runda ögon för fingrarna nertill, ett på var sida.",
+ "vald": 1
 }

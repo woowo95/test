@@ -14,7 +14,7 @@ import { gen, sinOrd } from './ord';
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
-import { ALDER, ageOf, byId, count, forstaGang, gjort, log, upptagen, alive } from './folk';
+import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, upptagen, alive } from './folk';
 import { brukAv, desperatMat, getable, levKrok } from './behov';
 import { BYN } from './egendom';
 import { satDjurFlytt } from './byte';
@@ -27,8 +27,10 @@ import { HOST, iIstiden, isLight, kalender, VAR } from './tid';
 import { VINTER, hoAv, hoRacker } from './slatter';
 import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from './hage';
 import { farorNu } from './kult';
+import { kanHallas } from './djurflykt';
 import { heligtAvstar } from './kultlatt';
-import { fyllVatska, karRymmer, ledigFor, ledigaFor } from './vatskor';
+import { fyllVatska, karRymmer, ledigFor, ledigaFor, KARARBETEN, slagFor } from './vatskor';
+import { djurDodat } from './seder';
 import { GAMMAL_FRAN, HUND, TAM, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
 
 export const BOSKAP = balans('boskap', {
@@ -155,7 +157,7 @@ export function klippVal(s: State, p: Person) {
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
     if (!tamArt(d.art).ull || (d.ull ?? 0) < 1 || !vuxen(s, d) || (d.agare !== undefined && d.agare !== p.id)) continue;
-    if (upptagen(s, p, 'klippa', d.id)) continue;
+    if (upptagen(s, p, 'klippa', d.id) || !kanHallas(s, d)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -171,35 +173,44 @@ export function klippKlar(s: State, p: Person, ref?: number) {
 }
 
 // ---------- att mjölka getterna (steg 9.8.8) ----------
+// djuret har mjölk och p får mjölka det
+const kanMjolkas = (d: Tamdjur, p: Person) => !!tamArt(d.art).mjolk && (d.mjolk ?? 0) >= 1 && (d.agare === undefined || d.agare === p.id);
 // En vuxen getahona som inte är hungrig får mjölk utom i istiden. En vuxen mjölkar henne i dagsljus när byn har en ledig kruka,
 // och mjölken blir en dryck i krukan (VATSKOR, vatskor.ts) som håller ett dygn. Kon kommer i fas 10, och då mjölkas också hon
 export function mjolkaVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !ledigFor(s, 'mjolk')) return undefined;
+  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !ledigFor(s, 'mjolk', p)) return undefined;
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
-    if (!tamArt(d.art).mjolk || (d.mjolk ?? 0) < 1 || (d.agare !== undefined && d.agare !== p.id)) continue;
-    if (upptagen(s, p, 'mjolka', d.id)) continue;
+    if (!kanMjolkas(d, p)) continue;
+    if (upptagen(s, p, 'mjolka', d.id) || !kanHallas(s, d)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
   return b;
 }
+// mjölkningarna som väntar för att ingen kruka är ledig (steg 16.3.209): djuren med mjölk som någon vuxen får mjölka, i dagsljus
+KARARBETEN.mjolk = s => {
+  if (!isLight(s.now) || ledigFor(s, 'mjolk')) return [];
+  const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), n: Record<string, number> = {};
+  for (const d of tamdjurOf(s)) if (vuxna.some(p => kanMjolkas(d, p))) { const k = slagFor('mjolk', tamArt(d.art).mjolk! + (d.mjolkRest ?? 0)); n[k] = (n[k] ?? 0) + 1; }
+  return Object.entries(n).map(([k, m]) => ({ k, n: m, v: 'mjolk' }));
+};
 // mjölken hälls i den minsta lediga krukan som rymmer allt, annars i den största (steg 10.10.1); det som inte ryms stannar i djuret
 // till nästa mjölkning
 export function mjolkaKlar(s: State, p: Person, ref?: number) {
   const d = tamdjurOf(s).find(q => q.id === ref);
   if (!d || (d.mjolk ?? 0) < 1) return;
   const n = tamArt(d.art).mjolk! + (d.mjolkRest ?? 0);
-  const t = mjolkKar(s, n);
+  const t = mjolkKar(s, n, p);
   if (!t || !fyllVatska(s, 'mjolk', n, t)) return;
   d.mjolk = 0; d.mjolkRest = Math.max(0, n - karRymmer(t)) || undefined;
   ovaArbete(s, p, 'mjolka', BOSKAP.mjolkMin); gjort(s, p, 'mjolkat'); count(s, 'mjolkat');
   forstaGang(s, 'mjolkHaft'); // byn har haft mjölk (tekniken Ost, steg 12.4.7)
   if (forstaGang(s, 'mjolkatGet')) log(s, `${p.name} mjölkade byns första ${tamArt(d.art).ord[1]}.`, 'world', [p.id]);
 }
-const mjolkKar = (s: State, n: number) => {
-  const lediga = ledigaFor(s, 'mjolk');
-  return lediga.find(t => karRymmer(t) >= n) ?? lediga[lediga.length - 1];
+const mjolkKar = (s: State, n: number, p: Person) => {
+  const lediga = ledigaFor(s, 'mjolk', p), storst = Math.max(...lediga.map(karRymmer));
+  return lediga.find(t => karRymmer(t) >= Math.min(n, storst)); // den minsta som rymmer mjölken, annars den största, och bland lika stora den hen tar först (ledigaFor)
 };
 
 // ---------- slakten av tamdjuren (steg 9.8.7) ----------
@@ -295,7 +306,7 @@ export function avlivaVal(s: State, p: Person) {
   const svalt = farorNu(s).svalt, minst = new Map<string, Tamdjur | undefined>();
   for (const d of tamdjurOf(s)) {
     if (heligtAvstar(s, p, d.art, svalt)) continue; // det heliga djuret avlivas inte, utom i svält (steg 10.3.15)
-    if (upptagen(s, p, 'avliva', d.id)) continue;
+    if (upptagen(s, p, 'avliva', d.id) || !kanHallas(s, d)) continue;
     if (slaktOrsak(s, d, p, minst)) return d;
   }
   return undefined;
@@ -306,6 +317,7 @@ export function avlivaKlar(s: State, p: Person, ref?: number) {
   const orsak = slaktOrsak(s, d, p);
   if (!orsak) return;
   d.dog = s.now; s.tamdjur = (s.tamdjur ?? []).filter(q => q !== d);
+  djurDodat(s, [p], tamArt(d.art).slaktas, { ord: tamArt(d.art).ord }); // den som drar åt Värna (steg 16.3.322)
   const agare = d.agare !== undefined ? byId(s, d.agare) : undefined;
   put(s, tamArt(d.art).slaktas!, 1, orsak === 'stold' ? { [p.id]: 1 } : d.agare !== undefined ? { [d.agare]: 1 } : undefined);
   // boskapsstölden: ägaren saknar djuret och vet vem som tog det (rykten.ts), och lagen mot boskapsstöld kan döma (lagar.ts)

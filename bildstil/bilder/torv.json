@@ -16,27 +16,12 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "H": "#987e62",
-  "m": "#372f25",
-  "n": "#474138",
   "X": "#505e3e",
-  "o": "#7e7362"
+  "H": "#987e62",
+  "G": "#7d5b40",
+  "o": "#7e7362",
+  "F": "#5e3c24"
  },
  "om": "Ett enda torvblock som ligger platt, ungefär 12 punkter brett och 7 högt: ovansidan är en avlång rektangel sedd snett uppifrån som tar drygt hälften av höjden, i jord2 med korn av jord1 och korta fibrer i jord3 och ben0, och en eller två punkter mossa i barr3 vid övre vänstra kanten. Framkanten är ett band på 3 punkter i jord1 med jord0-ränder där spaden skurit och ett par rotstrån som sticker ut en punkt. Den högra kortsidan är det mörkaste, konturen runt hela blocket är jord0 och kanterna är raka men med lite avrundade hörn, som torkad torv. Ett enda torvblock som ligger platt, 12 punkter brett och 8 högt, med jord0-kontur och avrundade hörn. Ovansidan (översta fyra raderna med konturen) är jord2 med korn av jord1 och fibrer i jord3 och ben0. Två punkter mossa i barr3 sitter vid övre vänstra kanten. Framkanten är ett band på 3 punkter i jord1 med lodräta jord0-ränder där spaden skurit. Den högra kortsidan är mörkast. Två rotstrån i jord3 och ben0 sticker ut en punkt till vänster. Granskningen: Storleken (12 × 8) passar mot kolonisten och följer gränsen. Vinkeln, konturen i jord0, ljuset uppifrån vänster, mossan i barr3 och kontrasten mot gräset följer reglerna. Ovansidan tog bara 3 av 8 rader, alltså mindre än hälften av höjden. Jag gjorde den 4 rader hög och lade till en rad i jord2 med korn av jord1 och fibrer i ben0 och jord3. Framkanten är nu 2 rader i jord1 och bildar tillsammans med bottenkonturen ett mörkt band på 3 punkter. Spadränderna i framkanten står nu i samma kolumn på båda raderna, så att skärningen blir rak. Rotstråna till vänster och den mörka högra kortsidan har jag behållit.",
- "vald": 1,
- "forra": {
-  "ritad": 2,
-  "rader": [
-   ".EEEEEEEEEE.",
-   "EHHHGGHHGGFE",
-   "EGGGHHGGFGFE",
-   "EGHHGGFGGFFE",
-   "EFGGFFGHHFFE",
-   "EFFmFFEFmFFE",
-   "EFEmFEFEmEEE",
-   ".EEEEEEEEEE."
-  ]
- }
+ "vald": 1
 }

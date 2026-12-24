@@ -1,0 +1,29 @@
+{
+ "id": "roll_ledare",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f12_roll_ledare, steg 16.3.414)",
+ "w": 15,
+ "h": 12,
+ "rader": [
+  ".......k.......",
+  "......kLk......",
+  "......kLk......",
+  ".k...kKLKk...k.",
+  "kLk..kKLKk..kLk",
+  "kLKk.kKsKk.kKJk",
+  "kLKKkKKKKKkKKJk",
+  "kLKKKKKKKKKKKJk",
+  "kkkkkkkkkkkkkkk",
+  "kLKKsKKKKKsKKJk",
+  "kKJJJJJJJJJJJIk",
+  "kkkkkkkkkkkkkkk"
+ ],
+ "pal": {
+  "k": "#24201d",
+  "L": "#d8b25f",
+  "K": "#b2921b",
+  "s": "#742a01",
+  "J": "#906f0f",
+  "I": "#694902"
+ }
+}

@@ -1,4 +1,4 @@
-import { vackTestNarmast, nyttSlag, nastaSteg, stridBild, testSlagsmal, torkaTest, storStridNu, BEAT, DAY, HOUR, MIN, SEC, TalkEvent, alive, byId, cloneState, coverOf, createState, getMap, groundOf, isLight, spar, step, visning, yearNo, State, motgangNu, motgangNasta, motgangDef, varslade, ROVARFLOCK, skickaRovare, skickaHandlare, rovarHinder, handlarHinder, skickaTornado, tornadoHinder, lightLevel, rovarna } from './sim';
+import { vackTestNarmast, vacktLarm, nyttSlag, nastaSteg, stridBild, testSlagsmal, torkaTest, storStridNu, BEAT, DAY, HOUR, MIN, SEC, TalkEvent, alive, byId, cloneState, coverOf, createState, getMap, groundOf, isLight, spar, step, yearNo, State, motgangNu, motgangNasta, motgangDef, varslade, ROVARFLOCK, skickaRovare, skickaHandlare, rovarHinder, handlarHinder, skickaTornado, tornadoHinder, lightLevel, rovarna } from './sim';
 import { brandKnapp, testSvara } from './ui/interaktion';
 import { testBortaIByn } from './ui/testborta';
 import { $ } from './ui/hjalp';
@@ -14,7 +14,8 @@ import { drawFilter } from './ui/filter';
 import { drawNal } from './ui/nal';
 import { drawAnimals, drawPlants } from './ui/vaxter';
 import { drawFlackar } from './ui/smuts';
-import { addTalks, drawPeople, posOf } from './ui/manniskor';
+import { drawPeople, posOf } from './ui/manniskor';
+import { addTalks } from './ui/prat';
 import { drawHandel } from './ui/handel';
 import { renderPanel, selectPerson, visa } from './ui/panel';
 import { renderRaden } from './ui/raden';
@@ -297,7 +298,6 @@ window.addEventListener('pagehide', () => { saveLocal(); });
 async function boot() {
   spar.pa = true; // vägen var och en går under slaget sparas för att ritas
   stridBild.pa = true; // och slagen i striderna på kartan läggs till bilden (steg 10.1.5)
-  visning.pa = true; // gränssnittet läser byn utan att ändra den (typer.ts); step räknar ändå som simuleringen
   $('map').appendChild(view);
   layout();
   new ResizeObserver(layout).observe($('map'));
@@ -316,6 +316,7 @@ async function boot() {
   renderClock(); renderPanel(true);
   app.ticker.add(tick);
 }
+vacktLarm.lyss = (typ, text) => console.error('Vakten larmar', typ, text); // den väckta byn stämmer inte med sin rad (steg 16.3.273)
 boot();
 // byn och kartan tillgängliga för felsökning i konsolen
 (window as any).__byn = { get s() { return s; }, ui, selectPerson, visa, DAY, HOUR, getMap, coverOf, groundOf, get world() { return world; }, get app() { return app; }, cam, layout }; // cam och layout: utseende-testets inzoomning (steg 10.2.56)

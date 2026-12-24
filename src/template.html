@@ -215,7 +215,7 @@ body.vOppen .owned { display: none; }
 /* bandet dubbelt så stort, och remsan ut till panelens kanter (steg 6.9.3): sju punkter i dubbel skala mitt i bandet */
 .band { display: flex; justify-content: center; margin: 2px -14px 8px; background: linear-gradient(to bottom, transparent 19px, var(--bk) 19px, var(--bk) 21px, var(--bf) 21px, var(--bf) 33px, var(--bk) 33px, var(--bk) 35px, transparent 35px); }
 .panelkropp > .band:first-child { margin-right: -14px; margin-top: 0; } /* bandet börjar direkt under knapparnas rad (steg 9.2.1 och 16.1.23) */
-.band { overflow: hidden; } .band img { image-rendering: pixelated; display: block; flex: none; } /* bandets bild är bredare än en smal panel: den klipps i kanterna, så att panelen inte rullar i sidled (steg 15.1.51) */
+.band { overflow: hidden; position: relative; align-items: flex-start; } .band img { image-rendering: pixelated; display: block; flex: none; } .band .skylt { position: absolute; } /* bandets bild är bredare än en smal panel: den klipps i kanterna, så att panelen inte rullar i sidled (steg 15.1.51) */
 /* i mörkt läge får bilderna med kolkant (banden, den bleka runstenen) en ljus kant, så att de inte försvinner mot grunden (steg 6.9.17) */
 :root[data-tema="morkt"] .band img, :root[data-tema="morkt"] .runsten .sten.blek { filter: drop-shadow(1px 0 0 #7e7362) drop-shadow(-1px 0 0 #7e7362) drop-shadow(0 1px 0 #7e7362) drop-shadow(0 -1px 0 #7e7362); }
 #installKnapp { position: fixed; z-index: 3; right: 6px; bottom: 10px; width: calc(var(--stenar) - 12px); height: 34px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: inherit; font-size: 17px; cursor: pointer; padding: 0; }
@@ -346,7 +346,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .sedformat { margin-top: 4px; font-size: 12px; } /* det som format seden, under vågen (steg 9.2.5), i jämna rader (.radjamn) */
 .sedlista { margin-top: 6px; cursor: auto; } .sedlista ul { list-style: none; margin: 0; padding: 0; } /* det som drar seden, utfällt (steg 9.2.66) */
 .sedlista li { display: flex; gap: 6px; align-items: flex-start; padding: 2px 0; border: 0; font-size: 13px; } .sedlista li > span { min-width: 0; overflow-wrap: anywhere; }
-.sedupp { display: inline-flex; align-items: center; gap: 3px; } .sedupp b { font-weight: 400; letter-spacing: -2px; }
+.sedupp { display: inline-flex; align-items: center; gap: 3px; } .sedupp b { font-weight: 400; letter-spacing: -2px; white-space: nowrap; } .sedupp b .ikon + .ikon { margin-left: -4px; } /* pilarna tätt, som i Björns val f11_pil_sidor */
 .vag { display: block; line-height: 0; }
 .vagbild { display: block; image-rendering: pixelated; } .vagbild .vagm { fill: var(--vagm); }
 .sbar { display: block; position: relative; height: 8px; border-radius: 4px; background: var(--barbg); }
@@ -486,6 +486,7 @@ dd .ont { color: var(--g-rost); font-weight: 700; }
 .relsyms { display: flex; gap: 2px; }
 .relsym { border: none; background: none; padding: 0; cursor: pointer; line-height: 0; }
 .relfork { grid-column: 1 / -1; margin: 0 0 4px; }
+.samlogg { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) max-content; gap: 3px 6px; align-items: center; } /* samtalen som formade relationen (steg 16.3.344) */
 button.rw { border: none; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted; text-underline-offset: 2px; }
 .rw.pos { color: var(--good); } .rw.neg { color: var(--bad); }
 .lard li { padding: 4px 0; } .lard li > span { display: block; padding-left: 10px; } .lard small { display: block; font-size: 11px; }

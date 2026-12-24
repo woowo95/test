@@ -1,4 +1,4 @@
-import { antal, och } from './ord';
+import { antal, och, personFalt } from './ord';
 // ---------- skulden och förlåtelsen (steg 10.8.1–10.8.3, Kunskap och lärdomar: Skuld och förlåtelse) ----------
 // Den som i ett utbrott gjort någon illa bär en skuld (humor.ts skapar den). Den tynger humöret och bleknar. Den som bär en
 // skuld väljer hellre den hen gjort illa att samtala med och ber om förlåtelse med en botgåva ur det hen har över
@@ -9,7 +9,7 @@ import { honom } from './ord';
 import { ALDER, REL, ageOf, alive, count, getRel, isParent, living, log, stat } from './folk';
 import { HANDELSER, vittnen } from './rykten';
 import { personHand } from './personlogg';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { Anger, DAY, HOUR, Person, State } from './typer';
@@ -152,7 +152,7 @@ export function forlat(s: State, p: Person, q: Person, x: Anger, gava: Vara[]) {
   log(s, text, 'rel', [p.id, q.id]);
   personHand(s, p, 'relation', `Bad ${q.name} om förlåtelse och blev förlåten.`, 'gott');
   personHand(s, q, 'relation', `Förlät ${p.name} och fick ${vad} som bot.`, 'gott');
-  if (x.allv >= SKULD.kronika) kronika(s, text, 'forlat');
+  if (x.allv >= SKULD.kronika) kronikaBer(s, 'k_forlat', q.id, { ...personFalt(q), skyldig: p.name, brott: x.text, vad });
 }
 // q svarar på p:s bön om skulden x med den botgåva p har (scenarierna och gränssnittet)
 export function forlatSvar(s: State, p: Person, q: Person, x: Anger) {

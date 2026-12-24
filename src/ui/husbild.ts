@@ -5,7 +5,7 @@ import { aldradFarg, alderSteg, smutsGrad, smutsigFarg, tjaradFarg } from './sli
 import { KARTBILDER } from '../kartbilder';
 import { TS, husLayer } from './scen';
 import { takYtor, vaggSkuggor } from './skugga';
-import { ruinGrannar, ruinPunkter, vagg } from './timmerbild';
+import { ruinGrannar, ruinPunkter, stenvagg, vagg } from './timmerbild';
 
 // ---------- husets utseende: timmerväggen och golven som pixelbilder (steg 2.2.13, 16 punkter per ruta i steg 5.1.2.4) ----------
 // Varje ruta är 16 × 16 punkter (en världspixel per punkt). Bilderna är bildstilens godkända (5.2.4.4, kartbilder.ts): timmerväggen
@@ -19,12 +19,14 @@ import { ruinGrannar, ruinPunkter, vagg } from './timmerbild';
 // Timmerväggar och trägolv som pixelbilder, 8×8 punkter per ruta beroende på grannarna (steg 2.2.13), i lagret
 // `husLayer`. `ritaHus` säger vilka rutor den ritat; resten (ris, jord, det som inte är påbörjat) ritas i foremal.ts
 
+// väggens punkter efter materialet (Björns val: timmerväggen, och kallmuren i steg 16.3.410); risväggen ritas i foremal.ts
+const VAGGBILD: Record<string, typeof vagg> = { timmer: vagg, stenfot: vagg, sten: stenvagg };
 const GOLV: Record<string, string> = { tra: 'golv_tra', ho: 'golv_jord', lera: 'golv_lera' }; // jordgolvet är en stig inne (steg 7.3.2): marken syns, inget golv ritas
 const mod = (a: number, n: number) => ((a % n) + n) % n;
-// platshållare för lergolvet och stengolvet (steg 16.3.13) tills Björn valt i bildstilen: 16 punkter per ruta, 4 × 4
+// platshållare för lergolvet och stengolvet (steg 16.3.13) tills Björn valt i bildstilen: 16 punkter per ruta, 4 × 4, i palettens färger
 const GOLV_PLATS: Record<string, { pal: string[]; rader: string[] }> = {
-  lergolv: { pal: ['#b8956a', '#a07446', '#c9a878'], rader: ['0010', '0200', '1002', '0020'] },
-  stengolv: { pal: ['#a0947d', '#7e7362', '#bdb39a'], rader: ['0001', '2201', '1111', '0122'] },
+  lergolv: { pal: ['#a0947d', '#987e62', '#bdb39b'], rader: ['0010', '0200', '1002', '0020'] },
+  stengolv: { pal: ['#a0947d', '#7e7362', '#bdb39b'], rader: ['0001', '2201', '1111', '0122'] },
 };
 // rot = plankorna ligger längs rummets långa sida, som här är höjden: bilden vänds (steg 16.3.15)
 const golvPx = (m: string | undefined, gx: number, gy: number, rot = false) => {
@@ -40,10 +42,10 @@ const golvPx = (m: string | undefined, gx: number, gy: number, rot = false) => {
 function monsterPx(m: string, q: number, n8: string, lx: number, ly: number, gx: number, gy: number, rot: boolean): string | undefined {
   if (m === 'tra' && q >= MASTERVERK) {
     const [a, c] = rot ? [gy, gx] : [gx, gy], band = Math.floor(c / 4) % 2;
-    return (band ? a + c : a - c + 64) % 8 === 0 ? '#6b4a2a' : undefined;
+    return (band ? a + c : a - c + 64) % 8 === 0 ? '#5e3c24' : undefined;
   }
-  if (m === 'tra') return (lx <= 1 && n8[0] === 'W') || (lx >= 14 && n8[1] === 'W') || (ly <= 1 && n8[2] === 'W') || (ly >= 14 && n8[3] === 'W') ? '#6b4a2a' : undefined;
-  if (m === 'stengolv') { if (gx % 8 === 0 || gy % 8 === 0) return '#6e6555'; return (Math.floor(gx / 8) + Math.floor(gy / 8)) % 2 ? '#8f9c9e' : undefined; }
+  if (m === 'tra') return (lx <= 1 && n8[0] === 'W') || (lx >= 14 && n8[1] === 'W') || (ly <= 1 && n8[2] === 'W') || (ly >= 14 && n8[3] === 'W') ? '#5e3c24' : undefined;
+  if (m === 'stengolv') { if (gx % 8 === 0 || gy % 8 === 0) return '#7e7362'; return (Math.floor(gx / 8) + Math.floor(gy / 8)) % 2 ? '#8a9c9e' : undefined; }
   return undefined;
 }
 // vad som står på rutan, som en bokstav: W = vägg, G = golv, O = öppning, P = öppning med golv (golvet ligger bredvid), . = inget
@@ -68,7 +70,7 @@ const malFarg = (s: State, m?: { f: string; t: number }) => { const n = m && FAR
 // dörrposterna och gavelhuvudet (steg 16.3.20, platshållare): post = grannarna (0 vänster, 1 höger, 2 upp, 3 ner) som är öppningar med
 // dörrposter, och posten står på väggens kant mot öppningen; gavelhuvudet är ett djurhuvud mitt på rutan
 function prydPx(post: string, gavel: boolean, lx: number, ly: number, pm = '') {
-  const sn = (a: number) => a % 3 === 0 ? '#3f2415' : pm || '#8f6f4a';
+  const sn = (a: number) => a % 3 === 0 ? '#3f2415' : pm || '#987e62';
   for (const c of post) { const i = +c; if ((i === 0 && lx <= 2) || (i === 1 && lx >= 13)) return lx === 0 || lx === 15 || lx === 2 || lx === 13 ? '#3f2415' : sn(ly); if ((i === 2 && ly <= 2) || (i === 3 && ly >= 13)) return ly === 0 || ly === 15 || ly === 2 || ly === 13 ? '#3f2415' : sn(lx); }
   if (gavel && ly >= 2 && ly <= 9 && lx >= 4 + Math.max(0, 5 - ly) && lx <= 11) return ly === 2 || lx === 11 || (lx === 9 && ly === 4) ? '#3f2415' : pm || '#7d5b40';
   return '';
@@ -86,7 +88,7 @@ function bild(s: State, b: Bit) {
   const hus = b.hus !== undefined ? housesOf(s).find(h => h.id === b.hus) : undefined;
   const klar = hus?.varKlar ?? hus?.klar, sg = klar !== undefined ? smutsGrad(s.now, klar) : 0, extra = egen === 'P' ? 1 : 0;
   // timret mörknar med åldern (steg 16.3.22): från när huset blev färdigt, eller när väggen byggdes upp igen eller lagades efter det
-  const ald = egen === 'W' ? alderSteg(s.now, klar === undefined ? undefined : Math.max(klar, b.ny ?? -Infinity)) : 0;
+  const ald = egen === 'W' && MATERIAL[b.m]?.tjaras ? alderSteg(s.now, klar === undefined ? undefined : Math.max(klar, b.ny ?? -Infinity)) : 0;
   const tj = egen === 'W' && (b.tj ?? 0) > s.now; // den tjärade väggen är mörkare (steg 13.5.1)
   const kl = egen === 'W' && b.kl ? (b.kl >= 0.5 ? 2 : 1) : 0; // den klinade väggen (steg 16.3.11): hel eller sliten
   const r = egen === 'G' ? roomAt(s, b.x, b.y) : undefined;
@@ -99,7 +101,7 @@ function bild(s: State, b: Bit) {
   const post = egen === 'W' ? [0, 1, 2, 3].filter(i => nb[i]?.pryd?.k === 'dorrpost').join('') : '', gavel = egen === 'W' && b.pryd?.k === 'gavel';
   const pm = egen !== 'W' ? '' : gavel ? malFarg(s, b.pryd!.mal) : malFarg(s, [0, 1, 2, 3].map(i => nb[i]?.pryd?.k === 'dorrpost' ? nb[i]!.pryd!.mal : undefined).find(m => m)); // den målade prydnaden (steg 16.3.21)
   const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel},${pm},${ald}`;
+  const key = `${b.x},${b.y},${egen}${egen === 'W' ? b.m : ''},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel},${pm},${ald}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -108,7 +110,7 @@ function bild(s: State, b: Bit) {
   let m: HTMLCanvasElement | null = null, gm: CanvasRenderingContext2D | null = null;
   for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
     const gx = b.x * 16 + lx, gy = b.y * 16 + ly;
-    let col = egen === 'W' ? vagg(n8, lx, ly, gx, gy) : (q && monsterPx(em!, q, n8, lx, ly, gx, gy, rot)) || golvPx(em, gx, gy, rot), golv = egen !== 'W';
+    let col = egen === 'W' ? VAGGBILD[b.m]!(n8, lx, ly, gx, gy) : (q && monsterPx(em!, q, n8, lx, ly, gx, gy, rot)) || golvPx(em, gx, gy, rot), golv = egen !== 'W';
     if (col && !golv) {
       if (!gm) { m = document.createElement('canvas'); m.width = 16; m.height = 16; gm = m.getContext('2d')!; gm.fillStyle = '#fff'; }
       gm.fillRect(lx, ly, 1, 1);
@@ -124,11 +126,11 @@ function bild(s: State, b: Bit) {
       }
     }
     if (col && golv && sg) col = smutsigFarg(col, gx, gy, sg, 0, extra);
-    if (col && !golv && fot && ly >= 12) col = (gx * 3 + Math.floor(gy / 2) * 5) % 6 === 0 ? '#4a5a5e' : (Math.floor((gx + (ly >= 14 ? 3 : 0)) / 5) % 2 ? '#61767a' : '#72878a'); // platshållare: stenfoten är väggens nedersta del
+    if (col && !golv && fot && ly >= 12) col = (gx * 3 + Math.floor(gy / 2) * 5) % 6 === 0 ? '#3e5156' : (Math.floor((gx + (ly >= 14 ? 3 : 0)) / 5) % 2 ? '#61767a' : '#8a9c9e'); // platshållare: stenfoten är väggens nedersta del
     else if (col && !golv && fot === 1) col = ''; // bara foten är lagd
     if (col && !golv && ald && !(fot && ly >= 12)) col = aldradFarg(col, gx, gy, ald); // platshållare: stockarna mörknar
     if (col && !golv && tj) col = tjaradFarg(col);
-    if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#c9a878' : '#b8956a'; // platshållare: ljus lera på sidan mot rummet
+    if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#bdb39b' : '#a0947d'; // platshållare: ljus lera på sidan mot rummet
     if (!golv || !col) { const pc = prydPx(post, gavel, lx, ly, pm); if (pc) { col = pc; golv = false; } }
     if (col && !golv && mal && malSida(n8, lx, ly)) col = mal; // platshållare: en rand i färgens ton på sidan mot rummet
     if (col) { g.fillStyle = col; g.fillRect(lx, ly, 1, 1); }
@@ -166,7 +168,7 @@ export function ritaHus(s: State, bits: Bit[]) {
   let n = 0;
   const klara = new Set<number>(), former: { x: number; y: number; t: PIXI.Texture }[] = [], tak: { x: number; y: number; t: PIXI.Texture; form?: PIXI.Texture }[] = [];
   for (const b of bits) {
-    if (b.k === 'vagg' && ((b.m !== 'timmer' && b.m !== 'stenfot') || (b.b <= 0 && b.mat <= 0 && !b.fot))) continue; // stenfoten syns när den är lagd (steg 16.3.16)
+    if (b.k === 'vagg' && (!VAGGBILD[b.m] || (b.b <= 0 && b.mat <= 0 && !b.fot))) continue; // stenfoten syns när den är lagd (steg 16.3.16)
     const r = bildNu(s, b);
     if (!r) continue;
     let t = tex.get(r.key);

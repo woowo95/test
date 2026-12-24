@@ -1,13 +1,13 @@
 import { LAG, efterlevs, lagGaller } from './lagar';
 import { personHand } from './personlogg';
 
-import { HOUR } from './typer';
+import { HOUR, fragMinne } from './typer';
 import { ALDER, ageOf, count, living, log } from './folk';
 import { clamp, rnd } from './slump';
-import { DAY, Person, Seder, State } from './typer';
+import { type Act, DAY, Person, Seder, State } from './typer';
 import { balans } from './balans';
 import { kortTal } from './format';
-import { ACTS, ACT_LIST, GARVA_ACTS } from './handlingar';
+import { ACTS, ACT_LIST, harYrke } from './handlingar';
 import { sedOppen } from './styre';
 import { vikter } from './rost';
 import { andlighet } from './religion';
@@ -16,7 +16,10 @@ import { INTRYCK, intryckStyrka } from './rykten';
 import { byId } from './folk';
 import { notis } from './notiser';
 import { kronikaBer, personFalt } from './berattelser';
-import { ganger } from './ord';
+import { ganger, stor } from './ord';
+import { DJURARTER } from './redskap';
+import { kampeSort } from './kampar';
+import { viktOf } from './saker';
 
 // ---------- balanstal (regel 8) ----------
 // Sederna (arbete, gemenskap, barn, nyfikenhet, försiktighet, rang, från -1 till 1) rör sig långsamt mot det invånarna drar åt:
@@ -27,7 +30,9 @@ export const SED = balans('seder', {
   naturFlit: 0.5, naturEmp: 0.5, // Bruka: fliten drar åt Bruka, empatin åt Värna
   rusFlit: 0.5, rusNyfiken: 0.5, // Droger och rus (steg 15.6.5): fliten drar åt Sträng, nyfikenheten åt Fri
   pratDra: 0.5, pratEmp: 0.5, // Pratsamhet: nyfikenheten och karisman drar åt Pratsamhet, empatin åt Förtegenhet
-  varnaFran: -0.2, varnaTanke: 0.05, // den som drar mer åt Värna än så här blir ledsen, så här mycket per steg
+  varnaFran: -0.2, varnaTanke: 0.05, // den som drar mer åt Värna än så här blir ledsen av ett fällt träd, så här mycket per steg
+  varnaDjur: 0.08, varnaHalv: 20, // ... och av ett dödat djur högst så här mycket per steg: hälften när djuret väger varnaHalv kg, mindre ju lättare det är (steg 16.3.322)
+  varnaAldrig: -1, // den som drar så här långt åt Värna fäller aldrig träd, och den som inte drar åt Värna gör det som förut (steg 16.3.323)
   mitt: 10, // en vanlig människas egenskap (egenskaper går från 1 till 20) ...
   spann: 6, // ... och så mycket över eller under är ett helt steg åt ena hållet
   // åt vilket håll personen drar sederna, efter sin personlighet
@@ -85,23 +90,24 @@ export const SED_VIKTER = 5;
 export const vagSida = (v: number): -1 | 0 | 1 => Math.round(Math.abs(v) * SED_VIKTER) < 1 ? 0 : v < 0 ? -1 : 1;
 // En sed per rad: namnen åt båda hållen och vad den gör (fliken Seder), och åt vilket håll en person drar seden efter
 // sin personlighet (q = egenskaperna, barn = personen är förälder). Alla börjar på 0. Ordningen sparas, så nya seder läggs sist
-// foljder (steg 13.9.3, 15.1.159): upplevelserna (nycklar i UPPLEVELSER i uppvaxt.ts) som en by längt ut åt ett håll får av det den gör, och som drar seden tillbaka (åt båda hållen där det behövs)
+// foljder (steg 13.9.3, 15.1.159, 16.3.318): upplevelserna (nycklar i UPPLEVELSER i uppvaxt.ts) som drar seden när de händer, minst en åt varje håll. Hur mycket och åt vilket håll
+// står i upplevelsens sedkolumn; ingen dragning räknas ur hur långt ut byn är
 interface SedDef { pos: string; neg: string; effect: string; dra: (q: Person['pot'], barn: boolean) => number; foljder?: string[] }
 const DEF = {
-  arbete: { foljder: ['overflod'], pos: 'Plikt', neg: 'Vila', effect: 'Pliktkänsla: hur mycket man arbetar för byn och hur mycket man vilar.', dra: q => dev(q.flit) },
-  gemenskap: { foljder: ['frosIhjal'], pos: 'Sammanhållning', neg: 'Självförsörjning', effect: 'Hur mycket man bryr sig om att andra fryser och hjälper dem med elden, och hur stor del av det man skaffar som går till byn.', dra: q => dev(q.empati) },
-  barn: { pos: 'Många barn', neg: 'Få barn', effect: 'Hur gärna par skaffar barn, och om barnen får leka eller måste hjälpa till.', dra: (q, barn) => dev(q.empati) * SED.barnEmpati + (barn ? SED.barnForalder : 0) },
-  nyfikenhet: { foljder: ['grannRedskap'], pos: 'Förnyelse', neg: 'Tradition', effect: 'Hur snabbt invånarna lär sig nya färdigheter.', dra: q => dev((q.nyfikenhet + q.intelligens) / 2) },
-  forsiktighet: { foljder: ['ruttnade', 'svalt'], pos: 'Förutseende', neg: 'Dagens behov', effect: 'Hur stora förråd byn vill ha innan man slappnar av, och om elden hålls vid liv.', dra: q => -dev(q.mod) * SED.forsMod + dev(q.intelligens) * SED.forsInt },
+  arbete: { foljder: ['overflod', 'svalt'], pos: 'Plikt', neg: 'Vila', effect: 'Pliktkänsla: hur mycket man arbetar för byn och hur mycket man vilar.', dra: q => dev(q.flit) },
+  gemenskap: { foljder: ['frosIhjal', 'bestulen'], pos: 'Sammanhållning', neg: 'Självförsörjning', effect: 'Hur mycket man bryr sig om att andra fryser och hjälper dem med elden, och hur stor del av det man skaffar som går till byn.', dra: q => dev(q.empati) },
+  barn: { foljder: ['barnDod', 'barnSvalt'], pos: 'Många barn', neg: 'Få barn', effect: 'Hur gärna par skaffar barn, och om barnen får leka eller måste hjälpa till.', dra: (q, barn) => dev(q.empati) * SED.barnEmpati + (barn ? SED.barnForalder : 0) },
+  nyfikenhet: { foljder: ['grannRedskap', 'svamp'], pos: 'Förnyelse', neg: 'Tradition', effect: 'Hur snabbt invånarna lär sig nya färdigheter.', dra: q => dev((q.nyfikenhet + q.intelligens) / 2) },
+  forsiktighet: { foljder: ['ruttnade', 'svalt'], pos: 'Förutseende', neg: 'Dagens behov', effect: 'Hur stora förråd byn vill ha innan man slappnar av.', dra: q => -dev(q.mod) * SED.forsMod + dev(q.intelligens) * SED.forsInt },
   // den första vågskålen (steg 3.5.1): låst (står på 0) tills byn fått sin första ledare (sedOppen i styre.ts)
   fortjanst: { foljder: ['ovardigArvinge', 'forbiSlakten'], pos: 'Härkomst', neg: 'Förtjänst', effect: 'Den duglige eller släkten: Härkomst flyttar vikt till släkternas äldste och ger arv när ledaren byts.', dra: (q, barn) => -dev(q.intelligens) * SED.fortInt + (barn ? SED.fortBarn : -SED.fortBarnlos) },
   fejd: { foljder: ['skadadSlagsmal', 'bestulenMild'], pos: 'Fejd', neg: 'Förlikning', effect: 'Om konflikter löses med ord eller med styrka: Fejd flyttar vikt till krigarna, och ledaren kan störtas i strid.', dra: q => dev(q.aggression) - dev(q.empati) },
-  krig: { foljder: ['stupade'], pos: 'Krig', neg: 'Fred', effect: 'Om byn går i strid eller söker fred: Krig gör fler villiga att slåss.', dra: q => dev(q.aggression) * SED.krigAggr + dev(q.mod) * SED.krigMod - dev(q.empati) * SED.krigEmp }, // steg 8.4.11
+  krig: { foljder: ['stupade', 'banerTaget'], pos: 'Krig', neg: 'Fred', effect: 'Om byn går i strid eller söker fred: Krig gör fler villiga att slåss.', dra: q => dev(q.aggression) * SED.krigAggr + dev(q.mod) * SED.krigMod - dev(q.empati) * SED.krigEmp }, // steg 8.4.11
   natur: { foljder: ['skogenSlut', 'svaltVidSkog'], pos: 'Bruka', neg: 'Värna', effect: 'Om naturen är till för att brukas: fällda träd och dödade djur ger sämre humör för dem som drar åt Värna.', dra: q => dev(q.flit) * SED.naturFlit - dev(q.empati) * SED.naturEmp }, // steg 8.4.13
-  andlig: { pos: 'Andlig', neg: 'Världslig', effect: 'Om makten kommer från folket eller från gudarna: Andlig flyttar vikt till prästerna, och kyrkan välsignar eller fördömer ledaren.', dra: () => 0 }, // steg 8.6.1: andligheten läggs till i drar() och sedLaggning
-  rang: { pos: 'Envälde', neg: 'Folkstyre', effect: 'Hur mycket ledaren bestämmer: ledarens vikt i sederna och påbuden, och hur hårt ledaren straffar.', dra: q => (dev(q.mod) - dev(q.empati)) * SED.rangDra },
+  andlig: { foljder: ['bonHjalpte', 'bonInte'], pos: 'Andlig', neg: 'Världslig', effect: 'Om makten kommer från folket eller från gudarna: Andlig flyttar vikt till prästerna, och kyrkan välsignar eller fördömer ledaren.', dra: () => 0 }, // steg 8.6.1: andligheten läggs till i drar() och sedLaggning
+  rang: { foljder: ['bestulen', 'fangelse'], pos: 'Envälde', neg: 'Folkstyre', effect: 'Hur mycket ledaren bestämmer: ledarens vikt i sederna och påbuden, och hur hårt ledaren straffar.', dra: q => (dev(q.mod) - dev(q.empati)) * SED.rangDra },
   // steg 10.8.6: låst tills byn berättat RYKTE.pratOppna dåliga rykten (rykten.ts). Den nyfikna och karismatiska drar åt Pratsamhet, den empatiska åt Förtegenhet
-  prat: { foljder: ['lognOmMig'], pos: 'Pratsamhet', neg: 'Förtegenhet', effect: 'Hur fritt man talar om andra: i en pratsam by berättas rykten oftare och skvallret väger mindre, i en förtegen by tvärtom.', dra: q => (dev(q.nyfikenhet) + dev(q.karisma)) * SED.pratDra - dev(q.empati) * SED.pratEmp },
+  prat: { foljder: ['lognOmMig', 'fester'], pos: 'Pratsamhet', neg: 'Förtegenhet', effect: 'Hur fritt man talar om andra: i en pratsam by berättas rykten oftare och skvallret väger mindre, i en förtegen by tvärtom.', dra: q => (dev(q.nyfikenhet) + dev(q.karisma)) * SED.pratDra - dev(q.empati) * SED.pratEmp },
   // Droger och rus (steg 15.6.5, syner.ts): låst tills byn tagit sitt första rusmedel (flugsvamp eller bolmört). Den som sett någon
   // bli beroende drar åt Sträng, och synerna drar åt Fri
   rus: { foljder: ['sagBeroende', 'syn'], pos: 'Sträng', neg: 'Fri', effect: 'Hur byn ser på ruset: i en fri by tar man flugsvamp och bolmört på kvällen och vid festen, i en sträng by mindre, och där läggs en lag eller ett påbud fram mot dem.', dra: q => dev(q.flit) * SED.rusFlit - dev(q.nyfikenhet) * SED.rusNyfiken },
@@ -122,7 +128,7 @@ export function influence(s: State, p: Person) {
 // åt vilket håll personen drar varje sed: personligheten plus de upplevelser hen minns (steg 4.5.4.9). Byns mål och personens
 // övertygelser i personrutan
 // de som har barn (levande eller döda), en gång i timmen: drar frågas för varje person varje timme och vid varje fällt träd
-const foraldrarCache = new WeakMap<State, { key: string; ids: Set<number> }>();
+const foraldrarCache = fragMinne<{ key: string; ids: Set<number> }>();
 function foraldrar(s: State) {
   const key = `${Math.floor(s.now / HOUR)}:${s.people.length}`, c = foraldrarCache.get(s);
   if (c?.key === key) return c.ids;
@@ -190,7 +196,7 @@ export function drarSed(s: State, p: Person, k: Sed) {
   return v + foljdNu(s, p, k);
 }
 // det följderna drar personen i sed k, bleknat sedan det sist ändrades (steg 15.1.123)
-const foljdNu = (s: State, p: Person, k: Sed) => { const f = p.foljd, v = f?.v[k]; return v ? v * Math.exp(-(s.now - f!.t) / (SED.foljdDygn * DAY)) : 0; };
+export const foljdNu = (s: State, p: Person, k: Sed) => { const f = p.foljd, v = f?.v[k]; return v ? v * Math.exp(-(s.now - f!.t) / (SED.foljdDygn * DAY)) : 0; };
 // upplevelserna som är följder för någon sed (foljder i SEDER)
 let FOLJDER: Set<string> | undefined;
 export const arFoljd = (k: string) => (FOLJDER ??= new Set(SED_LIST.flatMap(x => SEDER[x].foljder ?? []))).has(k);
@@ -238,8 +244,9 @@ export function roster(s: State) {
 // sederTarget, och hur många som minns den. Störst först
 export function sedDrag(s: State) {
   const ppl = roster(s), tw = ppl.reduce((a, x) => a + x.w, 0);
-  // en rad per slags upplevelse, och en per död som någon minns (om: hen, med intrycket som väger mest, steg 10.4.9)
-  type Rad = { k?: UpplevelseTyp; om?: { id: number; namn: string; i: string }; n: Set<number>; d: Record<Sed, number> };
+  // en rad per slags upplevelse, en per död som någon minns (om: hen, med intrycket som väger mest, steg 10.4.9) och en för det
+  // som nyss hänt i byn (nyss: följderna som ännu drar i var och en, steg 16.3.324)
+  type Rad = { nyss?: true; k?: UpplevelseTyp; om?: { id: number; namn: string; i: string }; n: Set<number>; d: Record<Sed, number> };
   const m = new Map<string, Rad>();
   for (const { p, w } of ppl) {
     for (const u of p.upp ?? []) {
@@ -253,9 +260,14 @@ export function sedDrag(s: State) {
       r.n.add(p.id);
       for (const k in mi.d) if (sedOppen(s, k as Sed)) r.d[k as Sed] += mi.d[k as Sed]! * w / tw * SED.snittVikt;
     }
+    if (p.foljd) {
+      let r = m.get('nyss'); if (!r) m.set('nyss', r = { nyss: true, n: new Set(), d: nollor() });
+      r.n.add(p.id);
+      for (const k in p.foljd.v) if (sedOppen(s, k as Sed)) r.d[k as Sed] += foljdNu(s, p, k as Sed) * w / tw * SED.snittVikt;
+    }
   }
   const storst = (r: { d: Record<Sed, number> }) => Math.max(...SED_LIST.map(k => Math.abs(r.d[k])));
-  return [...m.values()].map(r => ({ k: r.k, om: r.om, n: r.n.size, vem: [...r.n], d: r.d })).filter(r => storst(r) > 0).sort((a, b) => storst(b) - storst(a));
+  return [...m.values()].map(r => ({ nyss: r.nyss, k: r.k, om: r.om, n: r.n.size, vem: [...r.n], d: r.d })).filter(r => storst(r) > 0).sort((a, b) => storst(b) - storst(a));
 }
 // invånarnas läggning (steg 11.1.11, bara för fliken Seder): det personligheten, föräldraskapet och andligheten drar varje sed,
 // vägt som i sederTarget. Tillsammans med raderna i sedDrag är det byns mål för seden (innan det hålls inom −1 till 1)
@@ -318,10 +330,32 @@ export function pliktDelar(s: State, p: Person) {
   return { bas: SED.pliktBas, flit: (p.pot.flit - SED.mitt) * SED.pliktFlit, empati: (p.pot.empati - SED.mitt) * SED.pliktEmpati, sed: s.seder.v.arbete * SED.pliktSed, lag };
 }
 export const VANA_AR = SED.vanaDygn; // vanorna bleknar på så här många dygn (år i spelet), tårtan i personens Tiden (steg 11.1.46)
-// Värna – Bruka (steg 8.4.13): fällda träd och dödade djur ger sämre humör för dem som drar åt Värna, mer ju starkare de tycker
-export function naturTanke(s: State, t: 'tradFalldes') {
+// Värna – Bruka (steg 8.4.13): fällda träd och dödade djur ger sämre humör för dem som drar åt Värna, mer ju starkare de tycker.
+// v = styrkan per steg åt Värna, djur = djurets ord i tanken, folk = de som får veta det (byn om inget sägs)
+export function naturTanke(s: State, t: 'tradFalldes' | 'djurDodades', o: { v?: number; djur?: string; folk?: Person[]; now?: number } = {}) {
   if (!s.styre?.oppna?.includes('natur')) return;
-  for (const p of living(s)) { const d = drarSed(s, p, 'natur'); if (d < SED.varnaFran) tanke(p, t, s.now, { v: SED.varnaTanke * d }); }
+  const { v = SED.varnaTanke, djur = 'Ett djur', now = s.now } = o;
+  for (const p of o.folk ?? living(s)) { const d = drarSed(s, p, 'natur'); if (d < SED.varnaFran) { const x = { v: v * d, djur }; tanke(p, t, now, x); } }
+}
+// Hur gärna p gör en handling som tar av skogen (avSkog i ACTS, steg 16.3.323), 0–1, som poängen gångras med när arbete väljs: 1 för den
+// som inte drar åt Värna, mindre ju mer hen gör det och 0 vid SED.varnaAldrig. Gäller först när seden är upplåst
+export function varnaVikt(s: State, p: Person, act: Act) {
+  if (!ACTS[act].avSkog || !sedOppen(s, 'natur')) return 1;
+  return clamp(1 - drarSed(s, p, 'natur') / SED.varnaAldrig, 0, 1);
+}
+// ett träd fälldes: skogen räknas netto (steg 16.3.322), så varje planta byn satt räknar av ett fällt träd (s.satta, plantaSatt i skogsvard.ts)
+export function tradFallt(s: State) {
+  if (s.satta) { s.satta--; return; }
+  naturTanke(s, 'tradFalldes');
+}
+// människorna av dödade ett djur (steg 16.3.322): i jakten, i en fälla, i en strid eller när ett tamdjur slaktas. sak = det djuret blir i
+// förrådet, vars rad i DJUR säger arten (fisken har ingen art och det som fångas levande ingen rad) och vars vikt säger hur stort det
+// är; ord = tamdjurets ord (TAMDJUR). Det bara gäster dödat (rövarna) har byn inte tagit
+export function djurDodat(s: State, av: readonly Person[], sak: string | undefined, o: { ord?: readonly string[]; folk?: Person[]; now?: number } = {}) {
+  const art = DJURARTER.find(d => d.sak === sak)?.art;
+  if (!sak || !art || av.every(p => p.gast)) return;
+  const k = kampeSort(art), kg = viktOf(sak), [en, namn] = o.ord ?? [k.namn.endsWith('t') ? 'ett' : 'en', k.art.toLowerCase()];
+  naturTanke(s, 'djurDodades', { v: SED.varnaDjur * kg / (kg + SED.varnaHalv), djur: stor(`${en} ${namn}`), folk: o.folk, now: o.now });
 }
 // tid räknas mot yrkestaggar och bleknar, så att de senaste åren väger mest
 export const HABIT_FADE = SED.vanaDygn * DAY;
@@ -329,29 +363,24 @@ export const HABIT_FADE = SED.vanaDygn * DAY;
 import { habitShare, habitTotal } from './vanor';
 import { tanke } from './tankar';
 export { addHabit, habitShare, habitTotal, skrivVanor, vana, vanaSumma } from './vanor';
-// yrkestaggarna, i den ordning de prövas, med den minsta andel av tiden som ger taggen. Vilka handlingar som räknas till ett
+// yrkestaggarna, med den minsta andel av tiden som ger taggen. Yrket blir det vars andel är flest gånger större än den gränsen
+// (updateTags, steg 16.3.399), och ordningen här betyder inget. Ett snävt yrke (steg 7.5.5–7.5.8) har en låg gräns: den som mest
+// slaktar är slaktare och inte jägare, den som mest brygger bryggare och inte kock. Vilka handlingar som räknas till ett
 // yrke står i handlingens rad (yrke i handlingar.ts). Ett nytt yrke blir en rad här och ett yrke på handlingarna
 const YRKEN: Record<string, number> = {
   Mästare: 0.04, // den som prövar sig fram mycket (handlingen forsok, steg 4.2.2.3): försöken är få, så en liten andel räcker
-  // de snävare yrkena (steg 7.5.5–7.5.8) går före de breda: den som mest slaktar är slaktare och inte jägare
   Slaktare: 0.1, Korgmakare: 0.06, Snickare: 0.1, Spjutmakare: 0.05, Skinnsömmare: 0.08, Garvare: 0.06, Stenhuggare: 0.08, Odlare: 0.15, Kock: 0.1, Vattenbärare: 0.06, Läkekunnig: 0.05,
   Lärare: 0.04, Vargjägare: 0.03, Soldat: 0.12, Kämpe: 0.03, Handlare: 0.05, Värd: 0.05, // Soldat: den som mest tränar och vaktar, hirdmannen (steg 15.5.5); Värd: den som mest betjänar vid disken (steg 15.3.6)
-  // yrkena från de nya systemen (steg 12.1.139): snäva, så att den som mest brygger är bryggare och inte kock
+  // yrkena från de nya systemen (steg 12.1.139)
   Skald: 0.05, Skrivare: 0.04, Bryggare: 0.06, Vävare: 0.08, Krukmakare: 0.04, // trons präst heter efter ämbetet, inte efter timmarna (yrkeNamn i styre.ts, steg 12.1.213)
   Herde: 0.08, Biodlare: 0.02, // den som mest vallar, mjölkar, klipper och matar djuren, och den som sköter bina (steg 12.1.32; handlingarnas yrke i handlingar.ts)
   Kolare: 0.04, // den som kolar och ser till milan (steg 12.2.2)
   Smed: 0.04, // den som blåser järn och smider (steg 12.2.3 och 12.2.4)
   Jägare: 0.2, Fiskare: 0.2, Samlare: 0.2, Trähuggare: 0.15, Hantverkare: 0.15, Byggare: 0.12, Berättare: 0.06, Eldvaktare: 0.02, Väktare: 0.08, Dagdrivare: 0.3,
 };
-// de snävare yrkenas handlingar (steg 7.5.5–7.5.8). En rad med ett yrke vars handling inte finns ännu räknas inte
-const YRKE_AV: Partial<Record<string, string[]>> = {
-  Slaktare: ['slakta', 'rensa'], Korgmakare: ['korg', 'nat'], Snickare: ['station', 'tillbehor', 'klyva_plank', 'gor_leksak', 'slagtra', 'mal', 'trumma', 'metspo', 'slanda', 'gor_pilar', 'skold', 'bage', 'lyra', 'krycka', 'traben', 'krok', 'bagborr', 'kalke', 'slade', 'vagn', 'plog'], /* och träsakerna vid snickarbänken (steg 9.4.5) */ Spjutmakare: ['spjut'], Skinnsömmare: ['barsele', 'barnklader', 'rock', 'skor', 'byxor', 'mossa', 'snoskor'], Garvare: GARVA_ACTS,
-  Stenhuggare: ['hugga_sten'], Odlare: ['odla'], Kock: ['grilla', 'steka', 'koka_mat', 'gropa', 'koka_buljong', 'baka', 'torka', 'roka'], Vattenbärare: ['vatten'], Läkekunnig: ['varda'], Lärare: ['lara'], Vargjägare: ['vargjakt'], Soldat: ['trana', 'vakt'], Kämpe: ['strid', 'forsvar'], Handlare: ['handla'],
-  Skald: ['upptrada'], Skrivare: ['skriva', 'runsten', 'bok', 'gora_pergament', 'riva_black'], Bryggare: ['brygga', 'malta', 'tappa', 'branna'], // steg 12.1.139
-  Vävare: ['spinna', 'vava', 'spinna_ull', 'vava_ull'], Krukmakare: ['lerkruka', 'lera'],
-};
-export const TAGS = Object.entries(YRKEN).map(([tag, min]) => ({ tag, min, acts: ACT_LIST.filter(a => ACTS[a].yrke === tag || YRKE_AV[tag]?.includes(a)) }));
-// taggen går till den som gör något klart mer än andra i byn; den som redan har en tagg behåller den lättare
+export const TAGS = Object.entries(YRKEN).map(([tag, min]) => ({ tag, min, acts: ACT_LIST.filter(a => harYrke(a, tag)) }));
+// taggen går till den som gör något klart mer än andra i byn. Bland de yrken man gör så mycket av blir det det vars andel är flest
+// gånger större än yrkets egen gräns (steg 16.3.399). Den som redan har en tagg behåller den lättare
 export function updateTags(s: State) {
   const ppl = living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);
   const tot = new Map(ppl.map(p => [p, habitTotal(p)]));
@@ -364,7 +393,8 @@ export function updateTags(s: State) {
     if (tot.get(p)! >= SED.taggMinTim) TAGS.forEach((t, i) => {
       const sh = habitShare(p, t.acts, tot.get(p)), keep = p.tag === t.tag, r = sh / (avg[i] || 1e-9);
       const many = 1 + (keep ? SED.taggMangaBehall : SED.taggMangaNy) * ((holders.get(t.tag) ?? 0) - (keep ? 1 : 0));
-      if (sh >= t.min * (keep ? SED.taggBehallMin : 1) && r >= (keep ? SED.taggKvotBehall : SED.taggKvot) * many && r * (keep ? SED.taggPoangBehall : 1) / many > br) { best = t.tag; br = r * (keep ? SED.taggPoangBehall : 1) / many; }
+      const poang = sh / t.min * (keep ? SED.taggPoangBehall : 1) / many;
+      if (sh >= t.min * (keep ? SED.taggBehallMin : 1) && r >= (keep ? SED.taggKvotBehall : SED.taggKvot) * many && poang > br) { best = t.tag; br = poang; }
     });
     if (best !== p.tag) {
       if (p.tag) holders.set(p.tag, holders.get(p.tag)! - 1);

@@ -5,12 +5,13 @@
 // går till företaget, köper vid disken som en bybo (kassa.ts), äter vid bordet, köper mer så länge något lockar och går hem. Det
 // hen köpt kommer till hembyns rad och silvret ur den. Hur hen blev bemött (omdömet) ändrar relationen, mest för den med ämbete
 import type { Person, State } from './typer';
-import { DAY, HOUR, HOUR_S, MIN, SEC, W } from './typer';
+import { DAY, HOUR, HOUR_S, MIN, SEC, W, fragMinne } from './typer';
 import { balans } from './balans';
 import { clamp, hash3 } from './slump';
 import { ALDER, count, log, makeName } from './folk';
-import { gastGar, gastLever, gastTillbaka, nyGast, nyttGastId } from './gast';
-import { gastRad, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
+import { gastGar, gastLever, nyGast, nyttGastId } from './gast';
+import { gastKommer } from './ort';
+import { gastRad, kandaHemma, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
 import { kantMot } from './grannbyar';
 import { klanHandelse } from './byrel';
 import { gaMot } from './rovare';
@@ -20,6 +21,8 @@ import { diskarAv, erbjudandet, gastKund, KASSA, koaKlar, koPlats, omdome, stall
 import { foretagOf, gastFlode, oppna, VERKSAMHETER, type Foretag } from './foretag';
 import { FRYKTE, ryktetI, omdomeAv } from './foretagsrykte';
 import { FORVANTAN } from './forvantan';
+import { gastSallskap } from './gastvardag';
+import type { TalkEvent } from './samtal';
 import { radNytta, radOverskott, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
@@ -50,13 +53,13 @@ export const FGAST = balans('foretagsgast', {
   varor: 0.5, // så stor del av det gästen orkar bära packas med varor ur hembyns överskott att betala med (steg 15.1.11)
 });
 // vem gästen är. silver = så stor del av silvret per person hemma hen tar med (och lägst), kg = det hen kan bära, forv = finheten hen väntar sig
-// utöver den vanliga, vikt = hur mycket hembyn lyssnar på hur hen blev bemött
-export interface Rang { namn: string; titel: string; silver: number; minst: number; kg: number; forv: number; vikt: number; fin?: true; roll?: RegExp }
+// utöver den vanliga, vikt = hur mycket hembyn lyssnar på hur hen blev bemött, roll = rollen i hembyn (KLAN_ROLLER) som ger rangen
+export interface Rang { namn: string; titel: string; silver: number; minst: number; kg: number; forv: number; vikt: number; fin?: true; roll?: string }
 export const RANG = {
   vanlig: { namn: 'Gäst', titel: 'Gästen', silver: 0.5, minst: 3, kg: 8, forv: 0, vikt: 1 },
   rik: { namn: 'Rik gäst', titel: 'Den rika gästen', silver: 2, minst: 12, kg: 14, forv: FORVANTAN.rik * 2, vikt: 1.5, fin: true },
   prast: { namn: 'Präst', titel: 'Prästen', silver: 1.5, minst: 10, kg: 12, forv: FORVANTAN.prast + FORVANTAN.rik, vikt: 2.5, fin: true },
-  hovding: { namn: 'Hövding', titel: 'Hövdingen', silver: 3, minst: 20, kg: 18, forv: FORVANTAN.ledare + FORVANTAN.rik * 2, vikt: 4, fin: true, roll: /hövding/i },
+  hovding: { namn: 'Hövding', titel: 'Hövdingen', silver: 3, minst: 20, kg: 18, forv: FORVANTAN.ledare + FORVANTAN.rik * 2, vikt: 4, fin: true, roll: 'hovding' },
 } as const satisfies Record<string, Rang>;
 export type RangId = keyof typeof RANG;
 const RANGER = Object.keys(RANG) as RangId[], FINA = RANGER.filter(x => (RANG[x] as Rang).fin);
@@ -73,7 +76,7 @@ export function lockar(f: Foretag, k: Klan): number {
 const gastSilver = (r: VarldRad | undefined, rang: Rang) => { const hem = Math.floor((r?.tal.silver ?? 0) / Math.max(1, r?.tal.folk ?? 1) * rang.silver); return Math.min(r ? Math.floor(r.tal.silver) : rang.minst, Math.max(rang.minst, hem)); };
 // det en vanlig gäst från grannbyn k kan betala med (steg 15.1.13): silvret och värdet av varorna hen packar ur hembyns överskott,
 // som när hen kommer (nyForetagsgast). Räknas en gång i timmen per by
-const pungMinne = new WeakMap<Klan, { t: number; v: number }>();
+const pungMinne = fragMinne<{ t: number; v: number }, Klan>();
 export function gastPung(s: State, k: Klan): number {
   const tim = Math.floor(s.now / HOUR), m = pungMinne.get(k);
   if (m && m.t === tim) return m.v;
@@ -99,13 +102,15 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
   const r = s.varld?.rader?.find(q => q.nr === k.rad);
   let id = rang ?? (u(0) < finChans(f, k) ? FINA[Math.floor(u(1) * FINA.length)] : 'vanlig');
   if (id === 'prast' && !r?.tro) id = 'rik'; // en by utan tro har ingen präst
-  const roll = (RANG[id] as Rang).roll, har = k.personer.filter(q => roll ? roll.test(q.roll) : q.roll === 'kund' && q.kropp);
-  if (id === 'hovding' && !har.length) id = 'rik';
-  const kp = (har.length && (roll || u(2) < FGAST.igen) && !s.people.some(q => q.gast?.klan === k.id && har.some(x => x.namn === q.name)) ? har[Math.floor(u(3) * har.length)] : undefined)
-    ?? (roll ? undefined : kandIgen(s, k, q => q.roll === 'kund', u(7))); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
+  // en rang som är en viss roll i byn (hövdingen) har bara den som är hemma och har rollen; annars kommer en rik gäst
+  const hemma = kandaHemma(s, k), medRoll = (r?: string) => hemma.filter(q => r ? q.roll === r : q.roll === 'kund' && q.kropp);
+  if ((RANG[id] as Rang).roll && !medRoll((RANG[id] as Rang).roll).length) id = 'rik';
+  const roll = (RANG[id] as Rang).roll, har = medRoll(roll);
+  const kp = har.length && (roll || u(2) < FGAST.igen) ? har[Math.floor(u(3) * har.length)] : kandIgen(s, k, q => q.roll === 'kund', u(7)); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
+  if (kp === null) return undefined; // alla därifrån är redan här (steg 16.3.246)
   const sex = kp?.sex ?? (u(4) < 0.5 ? 'm' as const : 'k' as const), ut = kantMot(s, k.id) ?? { x: W / 2, y: 0.5 };
   const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(5) * 30) * DAY, rad: { sort: 'kund', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer', rang: id, mal: f.id }, x: ut.x, y: ut.y, nyckel: nr, pot: fastPot(r, kp) });
-  if (kp?.kropp) gastTillbaka(s, p);
+  gastKommer(s, p);
   p.finForv = clamp(FORVANTAN.grund + R(p).forv, FORVANTAN.min, FORVANTAN.max);
   // silvret tas ur hembyn
   const sil = gastSilver(r, R(p));
@@ -115,7 +120,6 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
   if (r) radTar(r, 'silver', -sil);
   // varorna ur hembyns överskott, packade som handlarens last (steg 15.1.11): gästen betalar med silvret och med dem
   if (r) { let i = 0; const l = packaRad(r, () => u(20 + i++), g => radOverskott(r, g), 'vandrande', undefined, false, { kg: R(p).kg * FGAST.varor, utanSilver: true }); if (l.varor.length) { const v: Record<string, number> = p.gast!.varor ??= {}; for (const w of l.varor) v[w.k] = (v[w.k] ?? 0) + w.n; } }
-  s.people.push(p);
   count(s, 'foretagsgast'); count(s, 'foretagsgast_' + id); if (R(p).fin) count(s, 'foretagsgastFin');
   log(s, `${R(p).titel} ${p.name} från ${k.namn} kommer för att besöka ${f.namn}.`, 'move', [p.id]);
   return p;
@@ -177,7 +181,7 @@ const gaHem = (p: Person, s?: State, f?: Foretag) => {
   if (s && f && g.fas === 'pratar' && g.riddjur) { for (const o of omdome) o(s, p, f); count(s, 'riddjurUtanFoder'); }
   g.fas = 'gar'; g.gor = undefined; g.path = undefined; g.pk = undefined; p.task = undefined;
 };
-export function foretagsgastSteg(s: State, dtSec: number) {
+export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) {
   const t0 = s.now - dtSec * SEC;
   for (const p of s.people.filter(q => q.gast?.sort === 'kund' && gastLever(q))) {
     const g = p.gast!, f = foretagOf(s).find(q => q.id === g.mal), disk = f && oppna(s, f).length ? diskarAv(s, f)[0] : undefined;
@@ -188,6 +192,7 @@ export function foretagsgastSteg(s: State, dtSec: number) {
       else if (kvar < FGAST.nara) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; }
     } else if (g.fas === 'pratar') {
       if (g.sover) continue;
+      gastSallskap(s, p, dtSec, events); // i kön och vid bordet pratar man (steg 16.3.241)
       if (g.gor === 'ko') {
         const r = f!.ko?.find(q => q.p === p.id);
         if (!r) g.gor = undefined; // kön tömdes utan att hen fick något

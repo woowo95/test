@@ -9,10 +9,10 @@
 // `latrinTomKlar` (handlingen tomma_latrin: en nästan full latrin töms i komposten). Scenarierna `sophog` och `kompost`.
 import { balans } from './balans';
 import { count, forstaGang, log } from './folk';
-import { amountOf, harTillHands, use } from './lager';
+import { amountOf, farTa, farTaHand, use } from './lager';
 import { bynsMitt, utanforByn } from './omrade';
 import { stationDef, stationerOf } from './stationer';
-import { DAY, H, HOUR, Person, State, T, W, inMap } from './typer';
+import { DAY, H, HOUR, Person, SEC, State, T, W, inMap } from './typer';
 import type { Station } from './stationer';
 import { STATION } from './stationer';
 import { getMap } from './karta';
@@ -44,6 +44,8 @@ export const resterIByn = (s: State) => RESTER.reduce((n, k) => n + amountOf(s, 
 export const resterMal = (s: State) => Math.ceil(tamdjurOf(s).reduce((n, d) => n + (tamArt(d.art).foder.some(k => (RESTER as readonly string[]).includes(k)) ? tamArt(d.art).ater : 0), 0) * REST.malDygn);
 // resterna i byn utöver det djuren behöver: det som bärs bort
 export const resterOver = (s: State) => Math.max(0, resterIByn(s) - resterMal(s));
+// ... och det av det som p får ta och bära bort (farTa, steg 16.3.497): sitt eget, familjens och byns
+export const resterFor = (s: State, p: Person) => Math.min(Math.floor(resterOver(s)), RESTER.reduce((n, k) => n + Math.floor(farTa(s, p, k) + 1e-9), 0));
 // sophögen: nära latrinen om byn har en, annars i utkanten av byns område, på land
 export function sophog(s: State) {
   if (s.sophog) return s.sophog;
@@ -60,7 +62,7 @@ export function soporKlar(s: State, p: Person) {
   const ko = komposten(s);
   const h = ko ? { n: 0 } : sophog(s);
   // resterna hen bär hit (steg 11.1.74, hamtning.ts), annars de som ligger inom räckhåll
-  const har = (k: string) => harTillHands(s, p, k);
+  const har = (k: string) => farTaHand(s, p, k);
   let kvar = Math.min(REST.bar, Math.floor(RESTER.reduce((n, k) => n + har(k), 0)));
   const bar0 = kvar;
   for (const k of RESTER) { const n = Math.min(kvar, Math.floor(har(k))); if (n <= 0) continue; use(s, p, k, n, true); if (ko) ko.kompost = { rest: (ko.kompost?.rest ?? 0) + n, mogna: ko.kompost?.mogna ?? 0 }; else h.n += n; kvar -= n; } // till komposten när byn har en (steg 9.7.6)
@@ -109,10 +111,10 @@ export function krukaTomd(s: State, n: number, ref?: number) {
   count(s, 'fange_kruka_tomd');
 }
 // en gång i timmen: den som odlar kan märka att det växer bättre där resterna legat (tekniken Gödsel) och komposten mognar
-// dt: sekunderna sedan sist (steg 12.1.107)
+// dt: sekunderna sedan sist (steg 12.1.107); slumpen kommer ur tidpunkten, så att samma tal inte dras två gånger (steg 16.3.384)
 export function stepKompost(s: State, dt = 3600) {
   const h = s.sophog;
-  if (h && h.n >= REST.upptack && hash(s.seed ^ 0x7c0, Math.floor(s.now / HOUR), 7) < REST.upptackTim) upptack(s, TEK.kompost, p => knows(p, 'odling'), 'godsel', p => `${p.name} märker att det växer bättre där resterna på sophögen har legat.`);
+  if (h && h.n >= REST.upptack && hash3(s.seed ^ 0x7c0, Math.round(s.now / SEC), 7) < chansTid(REST.upptackTim, 3600, dt)) upptack(s, TEK.kompost, p => knows(p, 'odling'), 'godsel', p => `${p.name} märker att det växer bättre där resterna på sophögen har legat.`);
   const ko = komposten(s);
   if (!ko) return;
   if (h?.n) { ko.kompost = { rest: (ko.kompost?.rest ?? 0) + Math.floor(h.n), mogna: ko.kompost?.mogna ?? 0 }; h.n = 0; } // sophögen blir komposten
@@ -126,7 +128,7 @@ export function stepKompost(s: State, dt = 3600) {
 }
 import { isKlar } from './stationer';
 import { TEK, knows, upptack } from './teknik';
-import { hash } from './karta';
+import { chansTid, hash3 } from './slump';
 import { temperature } from './vader';
 import { put } from './lager';
 import { fyllIgen, latrinFyllt } from './smuts';

@@ -1,0 +1,38 @@
+{
+ "id": "torrrolleka",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f13_torrrolleka, steg 16.3.412)",
+ "w": 15,
+ "h": 21,
+ "rader": [
+  ".......k.......",
+  "......kNk......",
+  "......kNk......",
+  "......kNk......",
+  ".....kkNkk.....",
+  "....kqqqqqk....",
+  "....kqqqqqk....",
+  "....kOOONNk....",
+  "....kOOONNk....",
+  "...kOOOONNNk...",
+  "...kOOkOkNNk...",
+  "..kOOOkOkNNNk..",
+  "..kOOkkOkkNNk..",
+  ".kOOOkkOkkNNNk.",
+  "kpqqpkkOkkooook",
+  "kpppppkpkkooook",
+  "kpppppqqqpooook",
+  ".kkkkpppppkkkk.",
+  "....kpppppk....",
+  ".....kkpkk.....",
+  ".......k......."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "N": "#4b4f00",
+  "q": "#bdb39b",
+  "O": "#647025",
+  "p": "#a0947d",
+  "o": "#7e7362"
+ }
+}

@@ -17,26 +17,31 @@ import { KLOCKA, SLAGHINDER } from './klocka';
 // byns räkningar inte ser dem; frågor om vad en viss person har på sig eller i handen (`paSig`, `heldBy`, `ownedBy`,
 // `personKampe`) läser båda listorna (`allaTing`). `gastVapen` och `gastTingOf` ger det en gäst bär, och `gastTingBort`
 // låter den döde tappa det hen höll i.
-import type { Person, State, Stat, Skill } from './typer';
-import { HANT_SKILLS, STATS, SKILLS } from './typer';
+import type { Person, State, Stat, Skill, Task } from './typer';
+import { HANT_SKILLS, STATS, SKILLS, inMap } from './typer';
 import { hash3 } from './slump';
 import { klanTatKrok } from './tatkrok';
-import { EGENSKAP, count, nyPerson } from './folk';
-import { SAKER } from './saker';
-import { carryOff, ownedAll, releaseOwner } from './lager';
+import { EGENSKAP, count, nyPerson, relKey, relKopia } from './folk';
+import { SAKER, isTool } from './saker';
+import { carryOff, dropLoad, laggIn, ownedAll, releaseOwner } from './lager';
+import { newTing, type Ting } from './agande';
+import type { HVara } from './handel';
 import { BYN } from './egendom';
 import type { KlanPerson } from './klaner';
 const klanById = (s: State, id: number | undefined) => id === undefined ? undefined : s.varld?.rader?.find(r => r.syn?.id === id)?.syn; // som i klaner.ts, utan att importera den (cirkeln gastliv–klaner)
 
 // efter: det som händer när gästen pratat klart med ledaren (framlingSteg i liv.ts): byn avgör om främlingen får stanna
 // (beslut), och sändebudets besked verkar (besked, steg 11.6.23)
-export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62) */ }
+export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; prat?: 'pratadeFramling' /* tanken (TANKAR) den som tar emot gästen får när samtalet börjar; beskedets tanke kommer när det är slut (beskedVerkar i liv.ts, steg 16.3.247) */; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62), och en stängd dörr är ett hinder tills den är sönderhuggen (gaMot i rovare.ts, steg 16.3.377) */;
+  // hur sorten ser ut på kartan och i porträttet (steg 16.3.395, skapad i ui/utseende.ts). Utan fältet: personens egna drag och det hen bär,
+  // som en bybo. Med fältet slumpas utseendet ur namnet och byns frö: 'bart' visar då bara det hen bär, 'kladd' också kläderna ur slumpen
+  utseende?: 'bart' | 'kladd' }
 export const GASTSORTER = {
-  handlare: { namn: 'Handlare', titel: 'Handlaren' },
-  rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true },
-  framling: { namn: 'Främling', efter: 'beslut', titel: 'Främlingen' },
+  handlare: { namn: 'Handlare', titel: 'Handlaren', utseende: 'kladd' },
+  rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true, utseende: 'bart' },
+  framling: { namn: 'Främling', efter: 'beslut', prat: 'pratadeFramling', titel: 'Främlingen' },
   sandebud: { namn: 'Sändebud', efter: 'besked', titel: 'Sändebudet' },
-  fange: { namn: 'Fånge', titel: 'Fången' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
+  fange: { namn: 'Fånge', titel: 'Fången', utseende: 'bart' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
   folje: { namn: 'Följe' }, // karavanens följe, som sitter i lägret utanför byn (steg 11.11.6, handel.ts)
   kund: { namn: 'Gäst', titel: 'Gästen' }, // den som kommer till ett företag (steg 14.1.11, foretagsgast.ts)
   besok: { namn: 'Besökare' }, // huvudbyns resenärer i en väckt by, med hela sin person (steg 11.13.10, vacktgast.ts)
@@ -49,7 +54,7 @@ export const loggNamn = (p: { name: string; gast?: { sort: GastSort } }) => { co
 // drakt är det som bara syns (rövarnas luva, duk och mörka skinnrock, steg 10.1.8); vapnet och kläderna är ting hen bär (s.gastTing).
 // bar, spar, pk och anhorig gäller rövarna (steg 9.2.112, rovare.ts): bytet hen bär, vägen för bilden
 // (tid och plats efter varandra), rutorna kvar på vägen och rutan hen hittat vägen till och vems anhörig hen är när flocken hämnas
-export interface GastRad { fel?: string[]; /* varorna vars köp föll under besöket (steg 15.1.56) */ taVid?: { x: number; y: number; mx: number; my: number; hog?: 1 }; /* rövarens plats vid förrådet (steg B.49), eller nästa hög hen går till (hog, steg 15.1.65) */ plats?: { x: number; y: number }; /* platsen rövaren valt att plundra, tills den är tom */ utanVag?: number; /* när rövaren började stå utan väg till målet */ utT?: number; /* när hen sist prövade alla kanter (steg B.43) */ still?: { x: number; y: number; t: number }; /* var rövaren står och sedan när (steg B.44) */ fil?: number; /* rövarens fil bredvid de andra i gänget (steg 10.2.25) */ sort: GastSort; ut?: { x: number; y: number }; /* där rövaren lämnar kartan: vald en gång när hen ger sig av */ klan?: number; hem?: string; drakt?: { bonad?: 'luva' | 'duk'; rovarskinn?: true }; gor?: string; gorTill?: number; brus?: Record<string, number>; /* rövarens slumptal i valet, dragna en gång per val (steg 12.1.108) */ sag?: number; /* den hen såg när slumptalen drogs */ foljt?: Record<number, number>; /* dem hen följt efter på vägen, och sedan när (steg B.14) */ vx?: number; vy?: number; nojd?: boolean; flytt?: boolean; hemvag?: true; /* rövaren var på väg hem när striden kom emellan (steg 16.3.405) */ varStrid?: boolean; /* rövarens val (steg 10.1.9, rovare.ts): det hen gör, till när, dit hen går på rastplatsen, om hen flyr och om hen varit i striden */ bar?: Record<string, number>; spar?: number[]; path?: number[]; pk?: number; ingen?: number; ingenT?: number; /* målet som inte gick att nå, och när (gaMot i rovare.ts) */ anhorig?: string; mat?: number; vatten?: number; /* klunkarna i vattensäcken (steg 10.2.35, gastvardag.ts) */ sover?: 1; blir?: number; prat?: number; /* bybon som talat med främlingen och avgör (steg 16.1.77) */ fri?: { k: string; x: number; y: number; till: number; med?: number; fas?: string }; /* marknadsgästens fritid: raden i GASTFRITID, platsen, till när och den hen samtalar med (steg 16.1.165) */ fas?: 'kommer' | 'vantar' | 'pratar' | 'gar'; /* vantar: marknadsgästen är framme innan marknaden öppnat (steg 16.1.164) */ till?: number; tek?: string; ja?: boolean; hemRad?: number; tagen?: number; /* när fången togs till fängelset (steg 11.12.6) */ dodat?: number; /* bybor gästen dödat i strid */ utan?: string[]; losen?: { t: number; bud?: number; till: number }; losenFor?: number; rang?: import('./foretagsgast').RangId; mal?: number; riddjur?: 1; /* kom med ett riddjur som inte fått foder än (verksamheter.ts) */ rodd?: 1; /* riddjuret har fått foder och bär gästen hem (steg 15.1.170) */ sovit?: 1; varor?: Record<string, number>; /* gästens varor ur hembyns överskott (steg 15.1.11) och silvret bland dem (steg 16.3.121) */ kop?: Record<string, number>; haft?: Record<string, number>; gjort?: number; bemott?: { v: number; n: number }; /* företagets gäst (steg 14.1.11, foretagsgast.ts): vem hen är, företaget, det hen köpt, hur ofta av varje sort, antalet köp och hur hen blivit bemött */ vald?: 1; /* raderna som inte gick, budet med lösen och sändebudet som bär lösen för fången (steg 11.12.7, fangeval.ts) */ besked?: import('./byhandling').BeskedTon; gava?: import('./handel').HVara[]; hjalp?: 1; hjalpTim?: number; /* besökaren hjälper byn och timmarna hen arbetat (steg 11.13.23, vackthjalp.ts) */ } // blir, fas, till, tek, ja: främlingen; hemRad: byn i världen hen flyttade ifrån (steg 11.3.5) (steg 9.2.115, framling i liv.ts)
+export interface GastRad { igen?: 1; /* gästen har varit här förut (gastTillbaka, steg 16.3.241) */ arbete?: import('./vackthjalp').HjalpId; akt?: import('./typer').Act; runda?: { i: number; kvar: number; x: number; y: number; till?: number }; ejVag?: { id: import('./vackthjalp').HjalpId; till: number }; /* besökaren som hjälper byn (steg 16.3.359, vackthjalp.ts): arbetet hen valt, handlingen just nu, vaktens runda och arbetet dit ingen väg fanns */ leta?: number; /* platsen hen letar igenom i en hämnd: husets id eller BYMITT (steg 16.3.376) */ fel?: string[]; /* varorna vars köp föll under besöket (steg 15.1.56) */ taVid?: { x: number; y: number; mx: number; my: number; hog?: 1 }; /* rövarens plats vid förrådet eller dörren (steg B.49), eller nästa hög hen går till (hog, steg 15.1.65) */ hog?: { x: number; y: number }; dorr?: number; /* högen hen valt som ligger bakom en stängd dörr, och dörren (byggbitens id) hen valt på vägen till målet (steg 16.3.377) */ tander?: { bit: number; x: number; y: number; kvar?: number }; /* husväggen (byggbitens id) rövaren tänder, var hen står och hur länge till det tar (ms, steg 16.3.378) */ tandEj?: number; /* när hen sist inte kom fram till väggen */ plats?: { x: number; y: number }; /* platsen rövaren valt att plundra, tills den är tom */ utanVag?: number; /* när rövaren började stå utan väg till målet */ utT?: number; /* när hen sist prövade alla kanter (steg B.43) */ still?: { x: number; y: number; t: number }; /* var rövaren står och sedan när (steg B.44) */ fil?: number; /* rövarens fil bredvid de andra i gänget (steg 10.2.25) */ sort: GastSort; ut?: { x: number; y: number }; /* där rövaren lämnar kartan: vald en gång när hen ger sig av */ klan?: number; hem?: string; drakt?: { bonad?: 'luva' | 'duk'; rovarskinn?: true }; gor?: string; gorTill?: number; brus?: Record<string, number>; /* rövarens slumptal i valet, dragna en gång per val (steg 12.1.108) */ sag?: number; /* den hen såg när slumptalen drogs */ foljt?: Record<number, number>; /* dem hen följt efter på vägen, och sedan när (steg B.14) */ vx?: number; vy?: number; nojd?: boolean; flytt?: boolean; hemvag?: true; /* rövaren var på väg hem när striden kom emellan (steg 16.3.405) */ grep?: 1; /* den flyende har gripit sin sak i farten (steg 16.3.379) */ varStrid?: boolean; /* rövarens val (steg 10.1.9, rovare.ts): det hen gör, till när, dit hen går på rastplatsen, om hen flyr och om hen varit i striden */ bar?: Record<string, number>; spar?: number[]; path?: number[]; pk?: number; ingen?: number; ingenT?: number; /* målet som inte gick att nå, och när (gaMot i rovare.ts) */ anhorig?: string; mat?: number; vatten?: number; /* klunkarna i vattensäcken (steg 10.2.35, gastvardag.ts) */ sover?: 1; blir?: number; prat?: number; /* bybon som talat med främlingen och avgör (steg 16.1.77) */ fri?: { k: string; x: number; y: number; till: number; med?: number; fas?: string }; /* marknadsgästens fritid: raden i GASTFRITID, platsen, till när och den hen samtalar med (steg 16.1.165) */ fas?: 'kommer' | 'vantar' | 'pratar' | 'gar'; /* vantar: marknadsgästen är framme innan marknaden öppnat (steg 16.1.164) */ till?: number; tek?: string; ja?: boolean; hemRad?: number; tagen?: number; /* när fången togs till fängelset (steg 11.12.6) */ dodat?: number; /* bybor gästen dödat i strid */ utan?: string[]; losen?: { t: number; bud?: number; till: number }; losenFor?: number; rang?: import('./foretagsgast').RangId; mal?: number; riddjur?: 1; /* kom med ett riddjur som inte fått foder än (verksamheter.ts) */ rodd?: 1; /* riddjuret har fått foder och bär gästen hem (steg 15.1.170) */ sovit?: 1; varor?: Record<string, number>; /* gästens varor ur hembyns överskott (steg 15.1.11) och silvret bland dem (steg 16.3.121) */ kop?: Record<string, number>; haft?: Record<string, number>; gjort?: number; bemott?: { v: number; n: number }; /* företagets gäst (steg 14.1.11, foretagsgast.ts): vem hen är, företaget, det hen köpt, hur ofta av varje sort, antalet köp och hur hen blivit bemött */ vald?: 1; /* raderna som inte gick, budet med lösen och sändebudet som bär lösen för fången (steg 11.12.7, fangeval.ts) */ besked?: import('./byhandling').BeskedTon; hjalp?: 1; hjalpTim?: number; /* besökaren hjälper byn och timmarna hen arbetat (steg 11.13.23, vackthjalp.ts) */ } // blir, fas, till, tek, ja: främlingen; hemRad: byn i världen hen flyttade ifrån (steg 11.3.5) (steg 9.2.115, framling i liv.ts)
 
 // ---------- gästernas utrustning (steg 10.1.8, "Striden på kartan: Gästernas utrustning" i designdokumentet) ----------
 // Varje sort gäst har en rad som säger hur ofta hen har varje vapen, plagg och ärr (vikter: det som står med högre tal är
@@ -129,8 +134,41 @@ export function gastVapenSatt(s: State, p: Person, k: string | undefined) {
 }
 // det gästen bär lämnar kartan med hen. Den som dött tappar det hen höll i och bar löst: det ligger kvar på rutan som byns ting,
 // så att det går att ta; kläderna följer kroppen
-// gästens ting t läggs på rutan där hen står, som byns (kodgenomgången, fynd 239)
-const tingPaRutan = (s: State, p: Person, t: NonNullable<State['gastTing']>[number]) => (s.ting ??= []).push({ id: s.nextTing = (s.nextTing ?? 0) + 1, k: t.k, c: t.c, agare: 0, x: Math.floor(p.x), y: Math.floor(p.y), ...(t.q !== undefined ? { q: t.q } : {}), ...(t.ber ? { ber: t.ber } : {}) });
+// det som följer tinget när det byter lista: kvaliteten, berättelsen, färgen, vätskan i och det som står på det
+const tingEget = (t: Ting): Partial<Ting> => ({ ...(t.q !== undefined ? { q: t.q } : {}), ...(t.ber ? { ber: t.ber } : {}), ...(t.farg ? { farg: t.farg } : {}), ...(t.inne ? { inne: { ...t.inne } } : {}), ...(t.skrift ? { skrift: t.skrift } : {}) });
+// gästens ting blir ett ting i byn, och är byns
+function blirByns(s: State, t: Ting) { const n = Object.assign(newTing(s, t.k, t.c, BYN), tingEget(t)); if (n.inne) n.inne.t ??= s.now; return n; }
+// ting av samma slag räknade ihop, i den ordning de bärs
+const summa = (ts: readonly Ting[]): HVara[] => { const m = new Map<string, number>(); for (const t of ts) m.set(t.k, (m.get(t.k) ?? 0) + 1); return [...m].map(([k, n]) => ({ k, n })); };
+// gästens ting läggs på rutan där hen står, som byns (kodgenomgången, fynd 239): redskapen och plaggen som ting, och det som
+// ligger i hög (SAKER) som en hög av hela saker, så att byn bär in det som annat på marken (steg 16.3.243)
+function tingPaRutan(s: State, p: Person, ts: readonly Ting[]) {
+  const x = Math.floor(p.x), y = Math.floor(p.y);
+  for (const t of ts) if (isTool(t.k)) Object.assign(blirByns(s, t), { x, y });
+  const items = Object.fromEntries(summa(ts.filter(t => !isTool(t.k))).map(w => [w.k, w.n]));
+  if (Object.keys(items).length) dropLoad(s, { act: 'bara', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, items } as Task, p.x, p.y);
+}
+// ---------- det gästen bär åt någon annan (steg 16.3.243) ----------
+// Gåvan och lösen som sändebudet bär är hens ting i bördan (lass), ett ting per hel sak. Dör hen ligger de kvar som hens andra
+// ting (gastTingBort), och när samtalet är slut läggs de i byns förråd (gastLamnar)
+export function gastBar(s: State, p: Person, varor: readonly HVara[]) {
+  for (const { k, n, ...w } of varor) for (let i = 0; i < Math.floor(n + 1e-9); i++) (s.gastTing ??= []).push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k, c: 1, agare: p.id, lass: p.id, ...tingEget(w as Ting) });
+}
+const iBordan = (p: Person) => (t: Ting) => t.agare === p.id && t.lass === p.id;
+// det gästen har i bördan, räknat per slag
+export const gastBorda = (s: State, p: Person) => summa((s.gastTing ?? []).filter(iBordan(p)));
+// gästen lämnar över bördan: den läggs i byns förråd och är byns. Ger vad det var
+export function gastLamnar(s: State, p: Person) {
+  const ts = (s.gastTing ?? []).filter(iBordan(p));
+  for (const t of ts) if (isTool(t.k)) blirByns(s, t);
+  for (const w of summa(ts.filter(t => !isTool(t.k)))) laggIn(s, w.k, w.n);
+  tasBort(s, ts);
+  return summa(ts);
+}
+function tasBort(s: State, ts: readonly Ting[]) {
+  s.gastTing = s.gastTing?.filter(t => !ts.includes(t));
+  if (!s.gastTing?.length) delete s.gastTing;
+}
 export function gastTingBort(s: State, p: Person, dod: boolean) {
   // det gästen fått eller köpt av byn (byns ting med hen som ägare) följer också med, eller blir kvar där det är och byns
   if (s.ting?.some(t => t.agare === p.id)) {
@@ -140,23 +178,22 @@ export function gastTingBort(s: State, p: Person, dod: boolean) {
   // hens delar i byns förråd: den som går bär med sig de hela sakerna, och det som blir kvar (och allt efter den döda) blir byns
   if (!dod) for (const [k, n] of Object.entries(ownedAll(s, p.id))) carryOff(s, p.id, k, n);
   releaseOwner(s, p.id);
-  if (!s.gastTing?.length) return;
-  if (dod) for (const t of s.gastTing) if (t.agare === p.id && t.bar === undefined) tingPaRutan(s, p, t);
-  s.gastTing = s.gastTing.filter(t => t.agare !== p.id);
-  if (!s.gastTing.length) delete s.gastTing;
+  const ts = gastTingOf(s, p);
+  if (dod) tingPaRutan(s, p, ts.filter(t => t.bar === undefined));
+  tasBort(s, ts);
 }
 
 // den tagne fången (steg 11.12.6): vapnen och det hen bär löst blir byns byte där hen står; plaggen på kroppen behåller hen
 export function gastAvvapna(s: State, p: Person) {
-  if (!s.gastTing?.length) return 0;
-  const tas = s.gastTing.filter(t => t.agare === p.id && t.bar === undefined);
-  for (const t of tas) tingPaRutan(s, p, t);
-  s.gastTing = s.gastTing.filter(t => !tas.includes(t));
-  if (!s.gastTing.length) delete s.gastTing;
+  const tas = gastTingOf(s, p).filter(t => t.bar === undefined);
+  tingPaRutan(s, p, tas);
+  tasBort(s, tas);
   return tas.length;
 }
 // lever gästen och är kvar på kartan
 export const gastLever = (p: Person) => !!p.gast && p.died === undefined && p.left === undefined;
+// syns gästen på kartan: hen lever, är inte ute ur kartan och står på en ruta (steg 16.3.390, ui/gaster.ts)
+export const gastPaKartan = (p: Person) => gastLever(p) && p.ute === undefined && inMap(p.x, p.y);
 export const gasterNu = (s: State, sort?: GastSort) => s.people.filter(p => gastLever(p) && (!sort || p.gast!.sort === sort));
 export const gastAv = (s: State, id: number) => s.people.find(p => p.id === id && p.gast);
 // handlaren som person: namnet, hemmet, klanen, platsen och färdigheten Handel står där
@@ -200,6 +237,10 @@ export function gastGar(s: State, id: number, hem?: boolean) {
 // hos sin klan som hela personen (kroppen, minnena, det hen kan och tänker), utom det som hör till besöket (id, platsen,
 // handlingen och gästraden). Hemma åldras hen (födelsen står kvar) och lever förenklat: skadorna läker, sjukdomen går över
 // och behoven är fyllda när hen kommer igen, och tankar som hunnit blekna är borta. Samma person kommer tillbaka (gastTillbaka)
+// Relationerna till byborna följer med (steg 16.3.339): medan gästen är i byn ligger de bland de andra (s.rels, under besökets
+// id), och medan hen är hemma hos hen i klanen (KlanPerson.rels, en per bybo)
+// gästen p i sin klan, om klanen har hen
+export const hemPerson = (s: State, p: Person): KlanPerson | undefined => klanById(s, p.gast?.klan)?.personer.find(q => q.namn === p.name && q.sex === p.sex);
 export const BESOKET = ['id', 'x', 'y', 'task', 'gast', 'died', 'cause', 'left'] as const;
 // det som händer när gästen kommer hem (foretagsrykte.ts)
 export const hemkrok: ((s: State, p: Person) => void)[] = [];
@@ -207,31 +248,37 @@ export function gastHem(s: State, p: Person) {
   const k = klanById(s, p.gast?.klan);
   if (!k || p.died !== undefined) return;
   for (const g of hemkrok) g(s, p);
-  let kp = k.personer.find(q => q.namn === p.name && q.sex === p.sex);
+  let kp = hemPerson(s, p);
   if (!kp) { if (p.gast!.sort === 'handlare') return; kp = { namn: p.name, sex: p.sex, roll: p.gast!.sort }; k.personer.push(kp); } // en rövare som flydde hem, en främling som visades bort
   skrivVanor(); // vanornas tal skrivs till vanobjektet innan personen kopieras (seder.ts)
   const kropp = JSON.parse(JSON.stringify(p)) as Record<string, unknown>;
   for (const f of BESOKET) delete kropp[f];
   kp.kropp = kropp as KlanPerson['kropp']; kp.borta = s.now; kp.fodd ??= p.born;
+  for (const q of s.people) { const r = q.gast ? undefined : s.rels[relKey(p.id, q.id)]; if (r) (kp.rels ??= {})[q.id] = relKopia(r); } // gästens id är alltid lägst, här och när hen kommer igen
   count(s, 'gast hem');
 }
+// livet hemma, förenklat: också för den som finns i sin egen by när den väcks (byggFasta i vacktfasta.ts, steg 16.3.433)
+export function hemmaLiv(p: Person, t: number) {
+  Object.assign(p, { health: 1, blod: 1, hunger: Math.max(p.hunger, 0.8), rest: 0.9, somn: 1, warm: 1, torst: 1, toa: 0.8 });
+  for (const f of ['blot', 'sjuk', 'skador', 'svimmat', 'brinner', 'sickWhy', 'poisonUntil', 'sorg'] as const) p[f] = undefined;
+  p.thoughts = p.thoughts.filter(q => q.until > t);
+}
 // gästen kommer igen (handel.ts, rovare.ts): den nya gästen blir den sparade personen, med besökets id, plats och gästrad
-// gästen har varit här förut: hens kropp är sparad hos klanen (steg 15.1.160)
-export const gastIgen = (s: State, p: Person) => !!klanById(s, p.gast?.klan)?.personer.some(q => q.namn === p.name && q.sex === p.sex && q.kropp);
 export function gastTillbaka(s: State, p: Person) {
-  const kp = klanById(s, p.gast?.klan)?.personer.find(q => q.namn === p.name && q.sex === p.sex);
+  const kp = hemPerson(s, p);
+  if (kp?.rels) { for (const [id, r] of Object.entries(kp.rels)) s.rels[relKey(p.id, +id)] = relKopia(r); delete kp.rels; } // också den som bara träffat byborna hemma hos sig (vacktfasta.ts)
   if (!kp?.kropp) return false;
   const { id, x, y, gast, fran } = p;
   Object.assign(p, JSON.parse(JSON.stringify(kp.kropp)), { id, x, y, gast });
   if (fran !== undefined) p.fran = fran;
-  // livet hemma, förenklat
-  Object.assign(p, { health: 1, blod: 1, hunger: Math.max(p.hunger, 0.8), rest: 0.9, somn: 1, warm: 1, torst: 1, toa: 0.8 });
-  for (const f of ['blot', 'sjuk', 'skador', 'svimmat', 'brinner', 'sickWhy', 'poisonUntil', 'sorg'] as const) p[f] = undefined;
-  p.thoughts = p.thoughts.filter(t => t.until > s.now);
+  hemmaLiv(p, s.now);
   delete kp.kropp; delete kp.borta;
+  if (gast) gast.igen = 1;
   count(s, 'gast igen');
   return true;
 }
+// gästen har varit här förut: märket gastTillbaka satte på gästraden (steg 16.3.241)
+export const gastIgen = (p: Person) => !!p.gast?.igen;
 // slaget hålls kort medan en gäst är i byn (klocka.ts, steg 10.2.14)
 SLAGHINDER.push(s => gasterNu(s).length ? KLOCKA.slag : undefined);
 // vapnets kast (strid.ts, som sätter kroken): en direkt import av strid.ts ger en importcirkel

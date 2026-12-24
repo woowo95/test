@@ -29,7 +29,7 @@ import { tjarFaktor } from './tjarlatt';
 interface Halv { gor: string; av: Record<string, number>; kvar: number; ag: number }
 // vid = stationen tinget hör till och ligger vid när ingen använder det (kniven vid slaktbänken, stationer.ts), bar = den
 // som har plagget på sig (utrustning.ts, steg 2.3.2)
-export interface Ting { bokad?: number; /* ett vapen som någon är på väg att hämta (steg 15.5.2, vakt.ts) */ flagga?: import('./flagga').Flagga; /* banrets flagga som den vävdes (steg 15.5.12, baner.ts) */ fargMal?: import('./farg').FargId[]; /* färgbaden banret väntar på, i flaggans ordning (steg 16.1.83, farg.ts) */ trofe?: number; /* banret är ett byte från byn med det numret (steg 15.5.14) */ farg?: string; /* plaggets färg (farg.ts, steg 13.3.2) */ regn?: number; /* regnet mot nästa hela vatten i en tunna ute (tunna.ts, steg 12.4.6) */ djur?: number; vaxt?: { g: string; v: number }; kok?: { r: string; n: number; kvar: number; ag: Record<string, number>; h?: number; q?: number; vatska?: 1; syr?: 1 /* syras utan eld (steg 13.6.2) */; eld?: number /* elden krukan står i, dess id (ingen = den första, eldById); den kokar bara när den brinner (steg 16.3.99) */; klar?: 1 /* syrat och ligger kvar i krukan tills det är uppätet (steg 13.10.44) */; av?: string[] /* råvarorna rätten lagas av (steg 16.3.101) */ }; pa?: number; inne?: { v: import('./vatskor').VatskaId; n: number; q?: number; t?: number; f?: string /* målarfärgens färg, en rad i FARGER (steg 16.3.17) */ }; ler?: number; sl?: 1; /* elden slocknade medan lerkrukan brändes (steg 16.3.294, kruka.ts) */ id: number; k: string; c: number; agare: number; hos?: number; lass?: number; x?: number; y?: number; fhus?: number; /* krukan hör till fängelset i det huset (steg 16.1.155) */ halv?: Halv; vid?: number; bar?: number; av?: number; gjord?: number; kopt?: number; q?: number; ber?: import('./berattelser').SakMinne; tand?: number; tandT?: number; krok?: number; fylld?: 1; helig?: number; tj?: number; /* tjärat till (steg 13.5.1) */ skrift?: import('./skrift').Skrift; delar?: import('./skrift').Skrift[] } // delar = bokens delar (steg 10.6.6) // skrift = det som står på ett skrivet blad (steg 10.6.5, skrift.ts) // kok = rätten som står på elden i krukan, hur många portioner, den passiva tiden kvar och vems den blir (steg 9.6.3, matlagning.ts) // pa = protesen sitter på personen med det id:t (steg 9.5.11, protes.ts); inne = vätskan i behållaren och hur mycket (steg 9.4.14, vatskor.ts; fylld är det gamla: en fylld vattensäck) // helig = tinget är heligt i tron med det id:t och står på altaret (steg 10.3.20, kyrka.ts) // ler = lerkrukan torkar (0–1) och bränns sedan; utan ler är den färdig (steg 9.4.11, kruka.ts); av, gjord: vem som gjorde det och när (steg 2.3.5), kopt: när det köptes av en handlare (steg 5.3.5.3), q = kvaliteten (kvalitet.ts), ber = berättelsen om ett mästerverk eller en usel sak (steg 3.9.4), tand = den som bär facklan tänd och tandT = när den senast räknades (ljus.ts, steg 6.3.6), krok = den i vars bälte redskapet hänger medan hen arbetar med ett annat (steg 7.1.1)
+export interface Ting { bokad?: number; /* ett vapen eller en fackla som någon är på väg att hämta (steg 15.5.2, vakt.ts, och 16.3.206, ljus.ts) */ flagga?: import('./flagga').Flagga; /* banrets flagga som den vävdes (steg 15.5.12, baner.ts) */ fargMal?: import('./farg').FargId[]; /* färgbaden banret väntar på, i flaggans ordning (steg 16.1.83, farg.ts) */ trofe?: number; /* banret är ett byte från byn med det numret (steg 15.5.14) */ farg?: string; /* plaggets färg (farg.ts, steg 13.3.2) */ regn?: number; /* regnet mot nästa hela vatten i en tunna ute (tunna.ts, steg 12.4.6) */ djur?: number; vaxt?: { g: string; v: number }; kok?: { r: string; n: number; kvar: number; ag: Record<string, number>; h?: number; q?: number; vatska?: 1; syr?: 1 /* syras utan eld (steg 13.6.2) */; eld?: number /* elden krukan står i, dess id (ingen = den första, eldById); den kokar bara när den brinner (steg 16.3.99) */; klar?: 1 /* syrat och ligger kvar i krukan tills det är uppätet (steg 13.10.44) */; av?: string[] /* råvarorna rätten lagas av (steg 16.3.101) */ }; pa?: number; inne?: { v: import('./vatskor').VatskaId; n: number; q?: number; t?: number; f?: string /* målarfärgens färg, en rad i FARGER (steg 16.3.17) */; eld?: number /* sekunderna den stått vid en eld som brinner, för det som smälter där (vidEld i VATSKOR, steg 16.3.211) */ }; ler?: number; eldT?: number; /* sekunderna lerkrukan stått i en eld som brinner sedan slitaget där räknades (steg 16.3.208, kruka.ts) */ sl?: 1; /* elden slocknade medan lerkrukan brändes (steg 16.3.294, kruka.ts) */ id: number; k: string; c: number; agare: number; hos?: number; lass?: number; x?: number; y?: number; fhus?: number; /* krukan hör till fängelset i det huset (steg 16.1.155) */ halv?: Halv; vid?: number; bar?: number; av?: number; gjord?: number; kopt?: number; q?: number; ber?: import('./berattelser').SakMinne; tand?: number; tandT?: number; krok?: number; fylld?: 1; helig?: number; tj?: number; /* tjärat till (steg 13.5.1) */ skrift?: import('./skrift').Skrift; delar?: import('./skrift').Skrift[] } // delar = bokens delar (steg 10.6.6) // skrift = det som står på ett skrivet blad (steg 10.6.5, skrift.ts) // kok = rätten som står på elden i krukan, hur många portioner, den passiva tiden kvar och vems den blir (steg 9.6.3, matlagning.ts) // pa = protesen sitter på personen med det id:t (steg 9.5.11, protes.ts); inne = vätskan i behållaren och hur mycket (steg 9.4.14, vatskor.ts; fylld är det gamla: en fylld vattensäck) // helig = tinget är heligt i tron med det id:t och står på altaret (steg 10.3.20, kyrka.ts) // ler = lerkrukan torkar (0–1) och bränns sedan; utan ler är den färdig (steg 9.4.11, kruka.ts); av, gjord: vem som gjorde det och när (steg 2.3.5), kopt: när det köptes av en handlare (steg 5.3.5.3), q = kvaliteten (kvalitet.ts), ber = berättelsen om ett mästerverk eller en usel sak (steg 3.9.4), tand = den som bär facklan tänd och tandT = när den senast räknades (ljus.ts, steg 6.3.6), krok = den i vars bälte redskapet hänger medan hen arbetar med ett annat (steg 7.1.1)
 // ingen har tinget: inte i handen, inte i en börda och inte buret (steg 12.1.90)
 export const ingenHar = (t: Ting) => t.hos === undefined && t.lass === undefined && t.bar === undefined;
 export const tingOf = (s: State) => (s.ting ??= []);
@@ -37,6 +37,8 @@ export const tingOf = (s: State) => (s.ting ??= []);
 export const spand = (s: State, djur: number) => tingOf(s).some(g => g.djur === djur && g.lass !== undefined);
 // byns ting och det gästerna bär (steg 10.1.8): för frågor om vad en viss person har på sig, i handen eller äger
 export const allaTing = (s: State) => s.gastTing?.length ? tingOf(s).concat(s.gastTing) : tingOf(s);
+// det p har på kroppen, som saken och färgen: den döda ritas i sina kläder också när de ärvts (Kvarleva.klader, steg 16.3.413)
+export const paKroppen = (s: State, p: { id: number }) => allaTing(s).filter(t => t.bar === p.id).map(t => (t.farg ? [t.k, t.farg] : [t.k]) as [string, string?]);
 // hur stor del av arbetet med ett påbörjat redskap som är gjort (0 till 1), för framstegscirkeln på kartan och i panelerna
 export const halvKlar = (h: Halv) => Math.min(1, Math.max(0, 1 - h.kvar / ((SAKER[h.gor]?.skaffa?.min ?? 1) * MIN)));
 export const toolsOf = (s: State, k: string) => tingOf(s).filter(t => iSlag(t.k, k)); // en grupp (yxa, kniv, skara): alla i gruppen (steg 12.2.5)
@@ -83,19 +85,38 @@ export function newTing(s: State, k: string, c: number, agare: number): Ting {
 // p gjorde ett redskap: det läggs i förrådet och är hens
 export function addTool(s: State, k: string, p: Person) { return newTing(s, k, 1, p.id); }
 
-// kan p ta tinget? Inte om någon bär det i bördan, arbetar med det eller har det på sig
+// q bär just det här tinget i sitt arbete: krukan som bärs till elden eller rummet (bar i ACTS), offret till myren (steg 12.1.240)
+// eller fängelsets kruka som töms (steg 16.1.155)
+const barTinget = (s: State, q: Person, t: Ting) => !!(q.task?.ref === t.id && ACTS[q.task.act].bar) || !!(s.ritual?.offer?.ting === t.id && s.ritual.barare === q.id) || t.fhus !== undefined && q.task?.act === 'tomma_latrin';
+// använder någon (utom p) tinget nu (steg 16.3.446)? Det ligger i ett lass, är på någon eller i ett bälte, eller i handen på en som
+// arbetar med det eller är borta från byn. Det som bara blivit kvar i någons hand är ledigt. Redskapen (usable) och kärlen till
+// vätskorna, maten och stationerna (tingLedigt) frågar båda här
+export function anvandsNu(s: State, t: Ting, p?: Person) {
+  const annan = (id?: number) => id !== undefined && id !== p?.id;
+  if (t.lass !== undefined || annan(t.bar) || annan(t.krok)) return true;
+  const q = annan(t.hos) ? byId(s, t.hos!) : undefined;
+  return !!q && (q.ute !== undefined || alive(q) && (iSlag(t.k, usesTool(q.task) ?? '') || barTinget(s, q, t))); // den som är borta har det med sig (steg 11.2.3)
+}
+// ett kärl är ledigt när ingen använder det. Den som tar det ur en annans hand (p) lånar det av ägaren, som ett redskap (lends)
+export const tingLedigt = (s: State, t: Ting, p?: Person) => !anvandsNu(s, t, p) && (t.hos === undefined || !p || t.hos === p.id || lends(s, t.agare, p));
+// kärlet tas ur handen det blivit kvar i och används: det ställs i förrådet (placeTools i lager.ts), som redskapen efter arbetet
+export const urHanden = (t: Ting) => { t.hos = undefined; };
+// var p går för att ta tinget t: hos den som har det i handen, annars till rutan det ligger på (undefined = det har ingen plats än)
+export const tingPlats = (s: State, t: Ting) => {
+  const q = t.hos === undefined ? undefined : byId(s, t.hos);
+  return q ? { x: q.x, y: q.y } : t.x === undefined || t.y === undefined ? undefined : { x: t.x + 0.5, y: t.y + 0.5 };
+};
+
+// kan p ta tinget? Inte om någon annan använder det
 function usable(s: State, p: Person, t: Ting) {
   if (t.ler !== undefined || t.vaxt || t.helig !== undefined) return false; // ett heligt ting står på altaret och används inte (steg 10.3.20), en ört växer i krukan (steg 9.7.16) // en lerkruka som torkar eller ska brännas är inte färdig (steg 9.4.11)
   if (t.inne && t.inne.n > 0 && t.inne.v !== 'vatten') return false; // ett kärl med något annat än vatten i (målarfärg, tjära, saft) bärs inte som ett tomt kärl
-  if (t.lass !== undefined || (t.bar !== undefined && t.bar !== p.id) || (t.krok !== undefined && t.krok !== p.id)) return false;
-  if (t.hos !== undefined && t.hos !== p.id) {
-    const q = byId(s, t.hos);
-    if (q && (q.ute !== undefined || alive(q) && iSlag(t.k, usesTool(q.task) ?? ''))) return false; // den som är borta har det med sig (steg 11.2.3)
-  }
-  return lends(s, t.agare, p);
+  return !anvandsNu(s, t, p) && lends(s, t.agare, p);
 }
-// i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat. Inom det: bäst skick
-const rank = (p: Person, t: Ting) => harMed(p, t) ? 0 : t.agare === p.id ? 1 : t.agare === BYN ? 2 : t.hos === undefined ? 3 : 4;
+// i vilken ordning p tar: det hen har i handen, sitt eget, byns, och sist lånat (det som ligger före det i en annans hand). Redskapen
+// (ledigtTing) och kärlen som passar lika bra (forstAv: vätskorna, maten, stationerna och fängelset) tas i samma ordning
+export const rank = (p: Person | undefined, t: Ting) => p && harMed(p, t) ? 0 : p && t.agare === p.id ? 1 : t.agare === BYN ? 2 : t.hos === undefined ? 3 : 4;
+export const forstAv = (p: Person | undefined, ts: Ting[]): Ting | undefined => ts.sort((a, b) => rank(p, a) - rank(p, b) || a.id - b.id)[0];
 const freeOf = (s: State, p: Person, k: string) => toolsOf(s, k).filter(t => usable(s, p, t));
 // gravgodset (steg 13.1.4): den som saknar ett redskap och tar av andras tar det ur en grav, med samma stöld som annars
 // (grav.ts sätter kroken; n = hur många hen kan ta, ta = tar det bästa och ger tinget)
@@ -151,7 +172,7 @@ export function tidyTools(s: State) {
     if (t.hos === undefined) continue;
     const q = byId(s, t.hos);
     if (!q || !alive(q)) t.hos = undefined;
-    else if (usesTool(q.task) !== t.k && t.agare !== q.id && !(q.task && ACTS[q.task.act].vapen) && !(s.ritual?.offer?.ting === t.id && s.ritual.barare === q.id) && !(t.fhus !== undefined && q.task?.act === 'tomma_latrin')) t.hos = undefined; // fängelsets kruka som töms (steg 16.1.155) // och den som bär offret till myren (steg 12.1.240) // vakten har byns vapen i handen hela natten (vakt.ts), och den som väntar på vargarna (varg.ts)
+    else if (usesTool(q.task) !== t.k && t.agare !== q.id && !(q.task && ACTS[q.task.act].vapen) && !barTinget(s, q, t)) t.hos = undefined; // vakten har byns vapen i handen hela natten (vakt.ts), och den som väntar på vargarna (varg.ts)
   }
 }
 // vad p äger

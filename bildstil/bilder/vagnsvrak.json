@@ -1,0 +1,31 @@
+{
+ "id": "vagnsvrak",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f11_vagnsvrak, steg 16.3.410)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  "................",
+  "a...............",
+  ".aa.............",
+  "...aa...........",
+  "....abbbbbb.....",
+  "....bccccccbbbb.",
+  "....bddddddccccb",
+  "....bccccccddddb",
+  "....bddddddccccb",
+  "....bbbbbbbddddb",
+  "......bbb..bbbbb",
+  ".....bdcdb......",
+  ".....bcdcb......",
+  ".....bdcdb.bbbb.",
+  "......bbb.bdadcb",
+  "...........bbbb."
+ ],
+ "pal": {
+  "a": "#bdb39b",
+  "b": "#24201d",
+  "c": "#5e3c24",
+  "d": "#987e62"
+ }
+}

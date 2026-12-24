@@ -25,7 +25,8 @@ import { balans } from './balans';
 import { hash3 } from './slump';
 import { ALDER, alive, byId, count, log, makeName } from './folk';
 import { handelse } from './rykten';
-import { gastLever, loggNamn, nyGast, nyttGastId, gastTillbaka } from './gast';
+import { gastLever, loggNamn, nyGast, nyttGastId } from './gast';
+import { gastKommer } from './ort';
 import { gastRad, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
 import { kantMot } from './grannbyar';
 import { gaMot } from './rovare';
@@ -39,6 +40,7 @@ import { tingOf } from './agande';
 import { ansvarar, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
 import { gastHemIgen } from './foretagsgast';
 import { gastFritidSteg } from './gastvardag';
+import type { TalkEvent } from './samtal';
 import { MARKNAD, marknadKrok, marknadOppen, paMarknaden, slagVarde, type Marknad } from './marknad';
 import type { Part, Vara } from './byte';
 
@@ -203,9 +205,10 @@ export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefine
   if (!r || !ut) return undefined;
   const nr = (s.gastNr ?? 0) * 7919 + k.id, u = (i: number) => hash3(s.seed, nr, i, 0x6d63);
   const kp = kandIgen(s, k, q => q.roll === 'torg', u(0)); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
+  if (kp === null) return undefined; // alla därifrån är redan här (steg 16.3.246)
   const sex = kp?.sex ?? (u(1) < 0.5 ? 'm' as const : 'k' as const);
   const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(2) * 30) * DAY, rad: { sort: 'torg', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer' }, x: ut.x, y: ut.y, nyckel: nr });
-  if (kp?.kropp) gastTillbaka(s, p);
+  gastKommer(s, p);
   p.rest = Math.min(1, Math.max(0.1, p.rest - MGAST.vag * (k.dygn ?? 0))); // trött av vägen
   const g = p.gast!, sil = silverAv(r);
   let i = 0;
@@ -215,7 +218,7 @@ export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefine
   // sin plats kring marknadens mitt, som byborna (marknadVal)
   const a = Math.abs(p.id) * 2.4 % 6.28, rr = 1.5 + Math.abs(p.id) % 3, q = freeNear(s, m.x + Math.cos(a) * rr, m.y + Math.sin(a) * rr);
   g.vx = q.x; g.vy = q.y;
-  s.people.push(p); ute.set(s, uteNu(s) + 1);
+  ute.set(s, uteNu(s) + 1);
   count(s, 'marknadsgast');
   log(s, `${p.name} från ${k.namn} kommer till marknaden.`, 'move', [p.id]);
   return p;
@@ -238,7 +241,7 @@ const gaHem = (p: Person) => { const g = p.gast!; g.fas = 'gar'; g.fri = undefin
 const ute = new WeakMap<State, number>();
 const uteNu = (s: State) => { let n = ute.get(s); if (n === undefined) { n = s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q)).length; ute.set(s, n); } return n; };
 export const marknadsgasterUte = uteNu;
-export function marknadsgastSteg(s: State, dtSec: number) {
+export function marknadsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) {
   if (!uteNu(s)) return;
   const t0 = s.now - dtSec * SEC, alla = s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q));
   let hem = 0;
@@ -252,10 +255,10 @@ export function marknadsgastSteg(s: State, dtSec: number) {
     } else if (g.fas === 'vantar') {
       if (m) { g.fas = 'pratar'; framme(s, p, m); }
       else if (!s.marknad || s.now >= s.marknad.slut) gaHem(p);
-      else gastFritidSteg(s, p, s.marknad, false, dtSec, t0); // fritid i byn tills marknaden öppnar (steg 16.1.165)
+      else gastFritidSteg(s, p, s.marknad, false, dtSec, t0, events); // fritid i byn tills marknaden öppnar (steg 16.1.165)
     } else if (g.fas === 'pratar') {
       if (!m) gaHem(p); // marknaden är slut
-      else gastFritidSteg(s, p, m, true, dtSec, t0); // nära marknaden: står där, samtalar, går omkring, vilar och ser på
+      else gastFritidSteg(s, p, m, true, dtSec, t0, events); // nära marknaden: står där, samtalar, går omkring, vilar och ser på
     } else {
       const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 };
       if (gaMot(s, p, ut.x, ut.y, dtSec, t0) < 0.5) { count(s, 'marknadsgastHem'); gastHemIgen(s, p); hem++; }

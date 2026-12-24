@@ -11,8 +11,9 @@ import { BYANFALL, byKanGora, radKastvapen, radUtrustning } from './radanfall';
 import { arRustning, kladAv, PLAGG } from './klader';
 import { gruppAv, radHar, radTar, radTaUr } from './priser';
 import { SAKER } from './saker';
-import { SKYDD, TVA_HAND, VAPEN, VAPEN_LIST } from './strid';
+import { SKYDD, VAPEN, VAPEN_LIST } from './strid';
 import { rustningsKrok } from './stationer';
+import { handerFor } from './utrustning';
 import type { VarldRad } from './radtal';
 import type { Person, State } from './typer';
 import { grundvarde } from './varde';
@@ -70,7 +71,7 @@ export function bevapnaBy(s: State, r: VarldRad, gang: Person[]) {
     if (v !== 'hand') ge(p, v, 'hos');
     if (skjuter && u.vapen !== 'hand' && (VAPEN[u.vapen] as { liten?: true }).liten) ge(p, u.vapen); // närstridsvapnet i bältet
     for (const k of u.klader) ge(p, k, 'bar');
-    if (u.skold && !TVA_HAND.has(v)) ge(p, u.skoldJarn ? 'jarnskold' : 'skold');
+    if (u.skold && handerFor(s, p, v) === 1) ge(p, u.skoldJarn ? 'jarnskold' : 'skold');
   });
 }
 // en rövare kom hem till lägret: vapnen och skydden går tillbaka

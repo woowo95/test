@@ -1,25 +1,25 @@
 // Byns område (steg 6.2.1, "Byns område" i designdokumentet): det som byns byggnader, möbler, stationer, lagerplatser,
-// förrådshus och eldar tillsammans omsluter, plus OMRADE.kant rutor runt om. Latrinen, slaktbänken och fälten räknas inte.
-// Elden räknas som en byggnad, så att byn första dygnet (första året i spelet) är elden och kanten runt den.
+// förrådshus och eldar tillsammans omsluter, plus OMRADE.kant rutor runt om. Stationerna i byns utkant (utkant i STATIONER), utlagret och fälten räknas inte.
+// Elden räknas som en byggnad, så att byn första dygnet (första året i spelet) är elden, den första lagerplatsen och kanten runt dem.
 // Det som räknas står i registret OMRADE_DELAR: en rad per slag, som ger sina rektanglar. Området är det konvexa höljet
 // av alla rektanglarna (det de omsluter) och rutorna högst kant från det. Det räknas om när något byggs, flyttas eller
-// rivs (s.byggV, elden, lagerplatserna och stationerna), och sparas per by tills dess (regel 4).
+// rivs (s.byggV, eldarna, lagerplatserna och stationerna), och sparas per by tills dess (regel 4).
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// Läs aldrig rutnätet som ett fält. Registret `OMRADE_DELAR` (elden, husen och förrådshusen, väggar och golv som byggs,
+// Läs aldrig rutnätet som ett fält. Registret `OMRADE_DELAR` (eldarna, husen och förrådshusen, väggar och golv som byggs,
 // lagerplatserna, stationerna och möblerna utom de i utkanten: latrinen och slaktbänken) ger rektanglar; `omrade(s)` är
 // det konvexa höljet av dem plus `OMRADE.kant` rutor (`Omrade`: `inne` per ruta, den minsta rektangeln, höljet och
-// antalet rutor), sparat per by tills något byggs, flyttas eller rivs (`byggV`, elden, stationerna, husen och
+// antalet rutor), sparat per by tills något byggs, flyttas eller rivs (`byggV`, eldarna, stationerna, husen och
 // lagerplatserna). `tillHolje` ger avståndet till höljet. Steg 6.2.4: inget räknar längre avstånd till byn från elden,
 // bara elden själv (värmen, veden, grillen); husen, stationerna, utkanten, fälten, vakten, handlaren, vargen, rövarna
 // och motgångarna räknar från området. Scenariot `omrade` i src/test/scenarier/byggnader.ts
 import { balans } from './balans';
 import { bitsOf, blocked, freeNear, housesOf } from './byggnad';
 import { rnd } from './slump';
-import { eldPlats } from './karta';
+import { eldPlats, eldensRutor } from './karta';
 import { zonesOf } from './lager';
 import { Rekt, ledig, stationDef, stationerOf, storlekAv } from './stationer';
-import { H, Person, State, W, inMap } from './typer';
+import { H, Person, State, W, inMap, fragMinne } from './typer';
 
 export const OMRADE = balans('omrade', {
   kant: 2, // så många rutor runt det byn omsluter hör till området
@@ -27,13 +27,15 @@ export const OMRADE = balans('omrade', {
 
 // lagerrutan z hör till en station i utkanten (slaktbänken, latrinen): den räknas inte till området, som stationen
 const utkantStn = (s: State, z: { stn?: number }) => z.stn !== undefined && !!stationDef(stationerOf(s).find(t => t.id === z.stn)?.k ?? '')?.utkant;
+// rutorna alla eldar står på: den första och de i s.eldar (steg 16.3.274)
+const eldarnasRutor = (s: State) => [...eldensRutor(s.fire, eldPlats(s)), ...(s.eldar ?? []).flatMap(f => eldensRutor(f))];
 // registret: det som räknas till byns område, och rektanglarna det står på
 export const OMRADE_DELAR: Record<string, { namn: string; rutor: (s: State) => Rekt[] }> = {
-  eld: { namn: 'elden', rutor: s => { const f = eldPlats(s); return [{ x: f.x, y: f.y, w: 1, h: 1 }]; } },
+  eld: { namn: 'lägereldarna och härdarna', rutor: s => eldarnasRutor(s).map(q => ({ x: q.x, y: q.y, w: 1, h: 1 })) },
   hus: { namn: 'husen och förrådshusen', rutor: s => housesOf(s).flatMap(h => h.rek.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h }))) }, // varje rektangel av huset (steg 16.3.4)
   bygge: { namn: 'väggar och golv som byggs', rutor: s => bitsOf(s).filter(b => b.hus === undefined).map(b => ({ x: b.x, y: b.y, w: 1, h: 1 })) },
   lager: { namn: 'lagerplatserna', rutor: s => zonesOf(s).filter(z => z.slag !== 'utlager' && !utkantStn(s, z)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h })) }, // utlagret ligger i utkanten (steg 16.1.175), och lagerrutan bredvid en station i utkanten följer stationen (steg 16.1.171)
-  station: { namn: 'stationerna, möblerna och eldarna', rutor: s => stationerOf(s).filter(t => !stationDef(t.k)?.utkant).map(t => ({ x: t.x, y: t.y, ...storlekAv(t) })) },
+  station: { namn: 'stationerna och möblerna', rutor: s => stationerOf(s).filter(t => !stationDef(t.k)?.utkant).map(t => ({ x: t.x, y: t.y, ...storlekAv(t) })) },
 };
 
 export interface Omrade {
@@ -51,15 +53,15 @@ const cache = new WeakMap<State, Omrade>();
 // Ett tal och ingen text, för frågorna ställs tusentals gånger i varje steg (avstånden till byn)
 const blanda = (h: number, v: number) => Math.imul(h ^ v, 0x9e3779b1) + 0x7f4a7c15 | 0;
 const nyckelAv = (s: State) => {
-  const f = eldPlats(s);
-  let h = blanda(blanda(blanda(s.seed, s.byggV ?? 0), f.x), f.y);
+  let h = blanda(s.seed, s.byggV ?? 0);
+  for (const q of eldarnasRutor(s)) h = blanda(blanda(h, q.x), q.y);
   h = blanda(blanda(blanda(h, stationerOf(s).length), housesOf(s).length), bitsOf(s).length);
   for (const z of zonesOf(s)) h = blanda(blanda(blanda(blanda(h, z.x), z.y), z.w), z.h);
   return h;
 };
 // Frågorna ställs tusentals gånger per slag: inom samma slag, utan att något byggts, räknas nyckeln inte om. En lagerplats som växer
 // under slaget räknas in i nästa slag
-const senast = new WeakMap<State, { now: number; v: number; h: number; z: number; o: Omrade }>();
+const senast = fragMinne<{ now: number; v: number; h: number; z: number; o: Omrade }>();
 export function omrade(s: State): Omrade {
   const m = senast.get(s), v = s.byggV ?? 0, h = housesOf(s).length, z = zonesOf(s).length;
   if (m && m.now === s.now && m.v === v && m.h === h && m.z === z) return m.o;
@@ -117,7 +119,8 @@ function rakna(key: number, r: Rekt[]): Omrade {
 }
 
 // ---------- frågorna (steg 6.2.2, "Byns område (Frågorna)") ----------
-// Alla system frågar området; inget räknas från elden eller byns mitt, utom det som är elden själv
+// Alla system frågar området, och avståndet till byn räknas från det. Det som behöver en punkt utgår från byns mitt
+// (bynsMitt), och från elden räknas bara det som är elden själv
 
 // ligger rutan (eller punkten) innanför byn?
 export const iByn = (s: State, x: number, y: number) => { const i = Math.floor(y) * W + Math.floor(x); return inMap(Math.floor(x), Math.floor(y)) && omrade(s).inne[i] === 1; };

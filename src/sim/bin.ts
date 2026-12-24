@@ -29,9 +29,11 @@ import type { Person } from './typer';
 import { blocked } from './byggnad';
 import { SKADOR, kanGa, retadStick } from './halsa';
 import { avbryt } from './lager';
-import { kartStrider } from './kartstrid';
+import { kartStrider, stridsArbete } from './kartstrid';
 import { tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
 import { FAROR } from './efterstrid';
+import { KLOCKA, SLAGHINDER, kanNa } from './klocka';
+import { GANG } from './gang';
 
 export const BIN = balans('bin', {
   r: 10, // bina flyger så här många rutor från samhället
@@ -301,7 +303,7 @@ const perTim = (b: Retat) => BIN.retadStick * 60 * b.st;
 // det uppretade boets takt (en rad i TAKTER, varje slag): strider intill ett bo retar upp det, och det uppretade boet sticker
 // människor och djur inom BIN.retadR rutor efter tiden sedan sist. Efter BIN.retadTid lugnar det sig
 export function retadeSteg(s: State, dt: number) {
-  for (const g of kartStrider(s)) for (const k of g.st.kampar) {
+  for (const g of kartStrider(s)) if (!stridsArbete(g)) for (const k of g.st.kampar) { // jakten är ett arbete, ingen strid (steg 16.3.401)
     if (k.lage !== 'strid') continue;
     for (const t of samhallen(s)) if ((t.bi ?? 0) > 0 && Math.hypot(t.x + 0.5 - k.x, t.y + 0.5 - k.y) <= BIN.retadR) retaBo(s, 'strid', t.x + 0.5, t.y + 0.5, dt, t.id);
     const cx = Math.floor(k.x), cy = Math.floor(k.y), r = BIN.retadR;
@@ -334,4 +336,7 @@ export function djurStickSteg(s: State, dt: number) {
 }
 // den som dött av bistick får en notis
 export function binDod(s: State, p: Person) { notis(s, 'retat', `${p.name} dog av bistick.`, [p.id], { x: p.x, y: p.y }); }
-FAROR.push(s => !!s.retade?.length); // korta slag medan bina sticker
+// slaget hålls kort medan ett bo är uppretat, så att ingen hinner gå in till det i ett långt slag (klocka.ts)
+SLAGHINDER.push(s => s.retade?.length ? KLOCKA.slag : undefined);
+// det uppretade boet och en bybo som kan nå det under ett slag, plus synhållet: byn går i korta steg. Boet står still, så bara bybons fart räknas (steg 16.3.383)
+FAROR.push(s => retadeOf(s).some(b => living(s).some(q => kanNa(Math.hypot(q.x - b.x, q.y - b.y), 0, GANG.fart))));

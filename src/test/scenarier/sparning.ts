@@ -1,5 +1,5 @@
 // Scenarier. Sparning, historik och slumpföljder.
-import { GRAFER } from '../../ui/graf';
+import { GRAFER, grafHtml, rikVal } from '../../ui/graf';
 import { isDeepStrictEqual } from 'node:util';
 import { Person, createState, addTool, getRel, step, living, serializeParts, joinParts, serialize, cloneState, amountOf, ageOf, DAY, State, migrate, die, housesOf, sumOf, setAmount, foodOf, STACK_ORDER, rnd, STROMMAR, Strom, spar, SPARVERSION, tingOf, fnId, ALDER, stepFire, chooseTask, WEEK } from '../../sim';
 import * as SIM from '../../sim';
@@ -46,6 +46,15 @@ SCENARIER.historik = {
     const g = talFlik.html();
     const grafOk = (g.match(/data-graflangd=/g) ?? []).length === 4 && /grafallaval/.test(g) && (g.match(/tryck eller dra för värdet/g) ?? []).length === 1
       && /Humör <b>\d+ %<\/b>|class="grafserie">\d+ %/.test(g) && /\d+ st</.test(g) && /(sym_vag|⚖)/.test(g) && /class="grafnoll">0</.test(g) && /data-hjalp="graf-matlagning"/.test(g);
+    // talens enheter (steg 16.3.331): värdena i huvudet och förklaringen, och talet överst på axeln
+    const forut = { ...rikVal }, eb = cloneState(s); setAmount(eb, 'ved', 3); eb.fire.fuel = 4; setByn(eb);
+    const talen = (id: string) => { const t = grafHtml(id); return { varden: [...t.matchAll(/<b>([\s\S]*?)<\/b>|<span class="grafserie">(?!<i)([\s\S]*?)<\/span>/g)].map(m => m[1] ?? m[2]), topp: t.match(/class="grafmax">([^<]*)</)?.[1] ?? '' }; };
+    const vag = /sym_vag|⚖/, visat = (g: { varden: string[] }) => g.varden.map(v => v.replace(/<[^>]*>/g, '[symbol]')).join(', ');
+    const pa = talen('eld');
+    rikVal.vy = 'byn'; const hela = talen('rik');
+    rikVal.vy = 'person'; const enPerson = talen('rik');
+    rikVal.vy = 'sak'; rikVal.sak = 'ved'; const enSak = talen('rik');
+    Object.assign(rikVal, { person: undefined, sak: undefined }, forut); setByn(s);
     // hirden och de beroende (steg 16.1.136): en by med tre hirdmän och en beroende visar 3 och 1 i graferna
     const hb = cloneState(s), hv = living(hb).filter(p => SIM.ageOf(p, hb.now) >= SIM.ALDER.vuxen);
     for (const p of living(hb)) { p.hird = undefined; p.ber = undefined; }
@@ -58,6 +67,9 @@ SCENARIER.historik = {
       [`graferna Hirden och De beroende visar 3 och 1 (${hrad[hi('hird')]} och ${hrad[hi('beroende')]})`, hrad[hi('hird')] === 3 && !!hirdG],
       [`och De beroende har sin förklaring (${hrad[hi('beroende')]} st)`, hrad[hi('beroende')] === 1 && !!berG],
       ['graferna har en rad med tidsfönstret överst, "tryck eller dra" en gång, talen med enhet, 0 nere och Matlagningen förklaras (steg 11.1.36–11.1.37)', grafOk],
+      [`Trä på elden skriver ved efter talet (${visat(pa)}; steg 16.3.331)`, pa.varden.length === 2 && pa.varden.every(v => v === '4 ved')],
+      [`En sak med ved skriver st utan vågens symbol (${visat(enSak)}), och axeln har ett helt tal (${enSak.topp})`, enSak.varden.length === 2 && enSak.varden.every(v => v === '3 st') && /^\d+$/.test(enSak.topp)],
+      [`Hela byn (${visat(hela)}) och En person (${visat(enPerson)}) har vågens symbol och inget st`, hela.varden.length === 4 && enPerson.varden.length === 2 && [...hela.varden, ...enPerson.varden].every(v => vag.test(v) && !/ st$/.test(v))],
       [`en rad i timmen den senaste veckan (${h.tim.length} timmar)`, timOk],
       [`äldre timmar är ett värde per dygn, utan luckor och fram till timmarna (${h.dygn.length} dygn)`, h.dygn.length >= 2 && ettPerDygn && fortsatt],
       ['nyckeltalen är rimliga (invånare, humör 0–1, skog som andel)', folkOk],
@@ -205,7 +217,9 @@ SCENARIER.sparning = {
     const forTro = JSON.parse(hel); forTro.v = 40;
     forTro.tron = [{ id: 1, grundare: 0, gnamn: 'X', t: 0, ar: 1, k: 'drom', bakom: '', vill: '', svek: '', natur: 50, manga: 50, bekr: 0, sk: { fest: 10 }, ...{ niva: 2 } as {} }];
     const forTroNy = migrate(forTro).tron?.[0], hogBud = (forTroNy?.bud ?? []).filter(b => b.id === 'hogtid');
+    const nr = SIM.UPPGRADERING_NR, fel = nr.filter((n, i) => i > 0 && n <= nr[i - 1]!);
     const forst: Koll[] = [
+      [`uppgraderingarnas nummer är unika och stigande (${nr.length} stycken, till ${nr.at(-1)}; fel: ${fel.join(', ') || 'inga'}), och sparversionen är det högsta (${SPARVERSION})`, !fel.length && SPARVERSION === Math.max(...nr)],
       [`trons högtider i en sparad by blir bud (${hogBud.map(b => SIM.hogtidNamn(b.v)).join(', ')})`, hogBud.length === 4 && hogBud.every(b => SIM.hogtidAv(b.v).form === 'gille')],
       ['den sparade nivån tas bort ur tron (steg 10.3.8)', !!forTroNy && !('niva' in forTroNy)],
       [`en by som sparas varje timme blir samma by som en som inte sparas (tre dygn)`, sparLika],

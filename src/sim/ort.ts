@@ -1,4 +1,4 @@
-import { artikel, tal } from './ord';
+import { artikel, spelTid, tal } from './ord';
 // ---------- platsen i minnet (fas 11.4, Flera samhällen: Platsen i minnet) ----------
 // Det en person vet om en plats i världen är en lärdom av slaget ort (LARDOMAR i minne.ts): platsens nummer (a), nivån (v, en
 // rad i ORTNIVA: rykte, känt eller besökt), säkerheten (c), tiden då uppgifterna senast hördes (t) och för ett rykte den som
@@ -21,7 +21,8 @@ import { balans } from './balans';
 import { findL, MINNE, nyhet, stark, tillit, trimLardomar } from './minne';
 import { delade } from './berattelser';
 import { alive, byId, count, gjort, living } from './folk';
-import { kronika } from './historik';
+import { gastTillbaka } from './gast';
+import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelseText, VarldHandelse, VARLDSHANDELSER } from './varldkronika';
 import { sparadVag } from './vagval';
@@ -29,7 +30,7 @@ import { hash3 } from './slump';
 import { byPlats, kandPlats, LANDMARKEN, LandmarkDef, varldPlatsNr, type VarldPlats } from './landmarken';
 import { VARLD } from './varldmark';
 import { varldMark, type Varlden } from './varlden';
-import { instText, KLAN_ROLLER, klanById } from './klaner';
+import { hemmaI, instText, kandaHemma, KLAN_ROLLER, klanById } from './klaner';
 import { DAY, Lardom, Person, Rel, State } from './typer';
 import { Ting, tingOf } from './agande';
 import type { Skrift } from './skrift';
@@ -159,10 +160,15 @@ export function kannerOrt(s: State, p: Person, nr: number): number | undefined {
   return m === undefined ? n : n === undefined ? m : Math.max(m, n);
 }
 // platsen gästen g kommer ifrån: klanens by eller byn i världen hen flyttade ifrån
-const gastHemRad = (s: State, g: Person) => klanById(s, g.gast?.klan)?.rad ?? g.gast?.hemRad; // gästens hemby (fynd 252)
+export const gastHemRad = (s: State, g: Person) => klanById(s, g.gast?.klan)?.rad ?? g.gast?.hemRad; // gästens hemby (fynd 252)
 export function gastHemOrt(s: State, g: Person): number | undefined {
   const vl = s.varld, rad = gastHemRad(s, g);
   return vl && rad !== undefined ? byPlats(vl, rad)?.nr : undefined;
+}
+// den som flyttat hit från byn med raden rad har bott där och minns var den ligger (steg 16.3.268)
+export function minnsHembyn(s: State, p: Person, rad: number | undefined) {
+  const nr = s.varld && rad !== undefined ? byPlats(s.varld, rad)?.nr : undefined;
+  if (nr !== undefined) larOrt(s, p, nr, O_BESOKT, 1);
 }
 // gästen g berättar för bybon p var hen bor: p känner platsen med säkerheten c
 export function horOmGast(s: State, p: Person, g: Person, c: number) {
@@ -219,7 +225,7 @@ export function raknaBynVet(s: State) {
     if (s.people.some(q => alive(q) && !q.gast && findL(q, 'ort', nr))) continue; // den som är ute minns den ännu
     if (kartSkrifter(s).some(x => x.k.platser?.some(y => y.nr === nr))) continue; // eller har kartan med sig
     const om = fore[nr]!.vem.map(id => byId(s, id)).find(x => x && x.died !== undefined);
-    kronika(s, `Ingen i byn minns längre ${platsText(s, nr, 'sort')}${om ? `; ${om.name} var den sista som visste om den` : ''}.`, 'forlust');
+    kronikaBer(s, 'k_ortGlomd', nr, { plats: platsText(s, nr, 'sort'), sist: om ? `; ${om.name} var den sista som visste om platsen` : '', karta: !fore[nr]!.vem.length && !!fore[nr]!.kartor?.length });
     count(s, 'ortGlomdIByn');
   }
   s.bynVet = { t: s.now, p: ny };
@@ -392,24 +398,41 @@ export function radKanner(vl: Varlden, r: VarldRad, nr: number): number | undefi
 }
 
 // ---------- gästernas platser (steg 11.4.11, Flera samhällen: Platsen i minnet) ----------
-// En gäst (handlare, främling, rövare) har sin hemby som besökt och känner det hens by känner (radKanner), med uppgifter från
+// En gäst har sin hemby som besökt och känner det hens by känner (radKanner), med uppgifter från
 // i dag: så får byn i samtalen veta hur det står till i världen och höra om platser den inte sett. Det mest säkra går först
 // när minnet är fullt (ORT.max)
 // de platser raden r kan känna (kodgenomgången, fynd 269): den egna, de besökta, grannarna och grannarnas grannar, i den
-// ordningen; radKanner ger nivån för var och en. Säkerheten är en gästs: besökt säkert, känt och rykte efter ORT
+// ordningen; radKanner ger nivån för var och en. Säkerheten är en gästs: besökt säkert, känt och rykte efter ORT.
+// Huvudbyn har sitt folk, och det byn känner är folkets egna minnen: raden ger bara byns egen plats (steg 16.3.245)
 export function radensPlatser(vl: Varlden, r: VarldRad): Set<number> {
-  const egen = byPlats(vl, r.nr), nr = new Set<number>(egen ? [egen.nr, ...(r.besokt ?? []), ...(r.hort ?? [])] : []);
+  const egen = byPlats(vl, r.nr);
+  if (egen && r.nr === vl.huvud) return new Set([egen.nr]);
+  const nr = new Set<number>(egen ? [egen.nr, ...(r.besokt ?? []), ...(r.hort ?? [])] : []);
   for (const x of egen?.grannar ?? []) { nr.add(x.nr); for (const y of varldPlatsNr(vl, x.nr)?.grannar ?? []) nr.add(y.nr); }
   return nr;
 }
 export const gastSakerhet = (v: number) => v === O_BESOKT ? 1 : v === O_KANT ? ORT.gastKant : ORT.gastRykte;
-export function gastensPlatser(s: State, g: Person) {
+function gastensPlatser(s: State, g: Person) {
   const vl = s.varld, r = vl && radNr(vl, gastHemRad(s, g));
   if (!vl || !r) return;
   for (const n of radensPlatser(vl, r)) {
     const v = radKanner(vl, r, n);
     if (v !== undefined && varldPlatsNr(vl, n)) larOrt(s, g, n, v, gastSakerhet(v));
   }
+}
+// en gäst från en by i världen kommer in på kartan, av vilken sort hen än är (steg 16.3.245): har hen varit här förut är hen samma
+// person som då (gastTillbaka), hen har sin hemby som besökt och känner det hens by känner i dag, och hen finns bland folket.
+// Huvudbyns resenärer i en väckt by (vacktgast.ts) har det byn känner med sig i sina egna minnen, och får hembyn till dem
+export function gastKommer(s: State, g: Person) {
+  gastTillbaka(s, g);
+  gastensPlatser(s, g);
+  s.people.push(g);
+}
+// personen p är hemma i sin by igen efter att ha varit gäst: den egna byn är känd för var och en som bor där utan att sparas
+// (kannerOrt), så minnet av den som gästen hade ligger inte kvar bland platserna
+export function gastHemma(s: State, p: Person) {
+  const nr = hemPlats(s)?.nr;
+  if (nr !== undefined && findL(p, 'ort', nr)) p.lardomar = p.lardomar!.filter(l => !(l.k === 'ort' && l.a === nr));
 }
 
 // ---------- byns ruta på världskartan (steg 11.4.12, Flera samhällen: Det byn vet) ----------
@@ -477,8 +500,9 @@ export function byFlikar(s: State, nr: number, tekNamn: (id: string) => string =
   if (!kand) return ut;
   const folk: ByFolk[] = [], sedda = new Set<string>();
   const med = (namn: string, roll: string, id?: number) => { if (sedda.has(namn)) return; sedda.add(namn); folk.push({ namn, roll, ...(id !== undefined && byId(s, id) ? { id } : {}) }); };
-  r.fasta.forEach((f, i) => { if (f.dor === undefined || f.roll === 'fard' && f.dor > s.now) med(f.namn, i === r.ledare ? 'Ledare' : FOLKROLL[f.roll] ?? f.roll, f.id); });
-  for (const p of ruta.egen ? [] : r.syn?.personer ?? []) if (p.borta === undefined) med(p.namn, KLAN_ROLLER[p.roll]?.namn ?? p.roll, p.id);
+  const hemma = hemmaI(s, r.nr, r.syn); // de som lever och är hemma, också den som varit gäst och gått hem (steg 16.3.427)
+  r.fasta.forEach((f, i) => { if (hemma({ namn: f.namn, sex: f.kon })) med(f.namn, i === r.ledare ? 'Ledare' : FOLKROLL[f.roll] ?? f.roll, f.id); });
+  for (const p of ruta.egen || !r.syn ? [] : kandaHemma(s, r.syn)) med(p.namn, KLAN_ROLLER[p.roll]?.namn ?? p.roll, p.id);
   ut.folket = folk;
   ut.tek = r.tek.map(tekNamn);
   if (r.tro) ut.tro = { namn: r.tro.namn, andel: Math.round(r.tro.andel * 100) };
@@ -537,6 +561,7 @@ export function hortHandelse(s: State, h: VarldHandelse): boolean {
 function nyhetNarByn(s: State, p: Person, nr: number, t0: number, t1: number, src: number | undefined) {
   const vl = s.varld, e = s.bynVet?.p[nr];
   if (!vl || p.gast || (e && e.t >= t1)) return; // byn har redan hört det
+  const visste = e?.t; // hur gammalt det byn visste var, för krönikans rad
   if (e && e.t > t0) t0 = e.t; // det byn redan hört genom någon annan skrivs inte igen (steg 12.1.64)
   if (e) { e.t = t1; if (!e.vem.includes(p.id)) e.vem.push(p.id); }
   else (s.bynVet ??= { t: s.now, p: {} }).p[nr] = { v: findL(p, 'ort', nr)?.v ?? O_KANT, t: t1, vem: [p.id] }; // tills det räknas om
@@ -550,7 +575,7 @@ function nyhetNarByn(s: State, p: Person, nr: number, t0: number, t1: number, sr
   }
   if (!vad.length) return; // inget har ändrats i spannet: ingen nyhet (steg 12.1.64)
   const kom = src !== undefined ? byId(s, src) : p, text = `Nyheter från ${platsText(s, nr)}: ${vad.join('. ')}. ${kom?.name ?? 'Någon'} kom med nyheten.`;
-  kronika(s, text, 'nyhet');
+  kronikaBer(s, 'k_nyhet', nr, { plats: platsText(s, nr), vad: vad.join('. '), kom: kom?.name ?? 'någon', tid: visste === undefined ? undefined : spelTid(s.now - visste) });
   notis(s, 'nyhet', text, [p.id, ...(kom && kom !== p && !kom.gast ? [kom.id] : [])]);
   count(s, 'nyhetNarByn');
 }

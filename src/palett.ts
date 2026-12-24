@@ -74,6 +74,8 @@ const ljushet = (h: string) => LAB[FARGER.indexOf(h)][0];
 (MORKARE as string[][]).push(mork(([L]) => [L * MORK_DJUP, SA * 1.3, SB * 1.3]).map((h, i) =>
   ljushet(h) > ljushet(MORKARE[2][i]) ? MORKARE[2][i] : ljushet(h) < ljushet(DJUP_FORUT[i]) ? DJUP_FORUT[i] : h));
 export const DJUPNATT = 3;
+// mitt i natten, det tredje steget, är mellan de här klockslagen; resten av natten är två steg (steg 16.3.391, morkerSteg i ui/natt.ts)
+export const MITT_BORJAR = 22, MITT_SLUTAR = 4;
 const INDEX = new Map(FARGER.map((h, i) => [h, i]));
 // färgen i mörkret m (0 = dag, 1 = skymning, 2 = natt, 3 = djup natt, och tal emellan) i punkten (x, y): mellan två steg väljer ett
 // rastermönster (Bayer 4 × 4) vilken av dem punkten får, så att övergången blir jämn utan nya färger
@@ -83,10 +85,13 @@ export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const rasterPa = (a: number, x: number, y: number) => a * 16 > BAYER[(y & 3) * 4 + (x & 3)] + 0.5;
 export function rasterSteg(hex: string, m: number, x: number, y: number) {
   const i = INDEX.get(hex.toLowerCase());
-  if (i === undefined || m <= 0) return hex;
+  return i === undefined ? hex : MORKARE[heltSteg(m, x, y)][i];
+}
+// vilket av de hela stegen punkten (x, y) får i mörkret m
+export function heltSteg(m: number, x: number, y: number) {
+  if (m <= 0) return 0;
   const lag = Math.min(DJUPNATT - 1, Math.floor(m)), del = Math.min(DJUPNATT, m) - lag;
-  const steg = del * 16 > BAYER[(y & 3) * 4 + (x & 3)] + 0.5 ? Math.min(DJUPNATT, lag + 1) : lag;
-  return MORKARE[steg][i];
+  return del * 16 > BAYER[(y & 3) * 4 + (x & 3)] + 0.5 ? Math.min(DJUPNATT, lag + 1) : lag;
 }
 
 // Korn (steg 5.1.7.1, "Bildstil" under Gränssnitt: gritty, smuts 1): ingen yta är slät över mer än 4 × 4 punkter. I varje

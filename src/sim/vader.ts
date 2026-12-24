@@ -1,5 +1,5 @@
 import { clamp, hash3 } from './slump';
-import { HOUR, Person, State } from './typer';
+import { HOUR, Person, State, fragMinne } from './typer';
 import { hourOf, kalender, yearPos } from './tid';
 import { balans } from './balans';
 import { KROPP, count, log } from './folk';
@@ -160,7 +160,7 @@ function vag(s: State, t: number, tim: number, salt: number) {
   const a = hash(s.seed, k, salt), b = hash(s.seed, k + 1, salt);
   return a + (b - a) * g;
 }
-const vaderCache = new WeakMap<State, { t: number; v: Vader }>();
+const vaderCache = fragMinne<{ t: number; v: Vader }>();
 // hur mycket det regnar eller snöar (0–1) vid fukten m och regngränsen g
 export function regnMangd(m: number, g: number) {
   const r = Math.min(g, VADER.regnTak);

@@ -6,12 +6,13 @@
 // den tillfrågade går med när hens eget värde är över noll. I hirden väger eden till, och den vars värde går under noll lämnar.
 // Värdet räknas om en gång per dygn, efter kvällens omröstning (raden hirden i TAKTER). Plikten (HIRD.plikt) är en faktor i
 // poängen för att träna och vakta, och i en strid om makten väljer varje hirdman sida (hirdSida, rost.ts)
+import { personFalt } from './ord';
 import { balans } from './balans';
 import { ALDER, ageOf, count, getRel, isParent, living, log, stat } from './folk';
 import { handelse } from './rykten';
 import { tanke } from './tankar';
 import { RELT, narmare } from './relationer';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { hirdKnapp, pabud } from './styre';
 import { hersirNu } from './trana';
 import { hirdStridKrok } from './rost';
@@ -98,6 +99,6 @@ export function hirdMedHersir(s: State, p: Person, h: Person, l: Person) {
   return ed + (getRel(s, p, h).op ?? 0) / 100 > (getRel(s, p, l).op ?? 0) / 100;
 }
 // den som går emot sin hersir får intrycket edsbrytare
-export function brytEd(s: State, p: Person, h: Person) { handelse(s, p, 'brotEd', h); count(s, 'edsbrott'); p.hird = undefined; kronika(s, `${p.name} bröt sin ed till ${h.name}.`, 'ledare'); } // står i krönikan under Styre (steg 16.1.131)
+export function brytEd(s: State, p: Person, h: Person) { handelse(s, p, 'brotEd', h); count(s, 'edsbrott'); p.hird = undefined; kronikaBer(s, 'k_edsbrott', p.id, { ...personFalt(p), hersir: h.name }); } // står i krönikan under Styre (steg 16.1.131)
 
 hirdStridKrok.hersir = hersirNu; hirdStridKrok.med = hirdMedHersir; hirdStridKrok.bryt = brytEd;

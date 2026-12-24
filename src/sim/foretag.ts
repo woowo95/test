@@ -14,7 +14,7 @@ import { ALDER, EGENSKAP, ageOf, alive, byId, count, familjOf, forstaGang, livin
 import { gridOf, housesOf, husById, type Hus, type Rum } from './byggnad';
 import { type Akut, foretagKrok, husKostnad, utanBadd } from './byggnader';
 import { BYN, kyrkaId } from './egendom';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { ledareOf } from './styre';
 import { prastOf } from './kult';
 import { behovAv, betalVarde, DELA, personPart, saknarNu } from './behov';
@@ -31,7 +31,8 @@ import { foretagBord, iRummet, isKlar, stationerOf, stationRum, storlek } from '
 import { satPlats } from './stationfalt';
 import { RECEPT } from './recept';
 import { saljKrok } from './forradsmal';
-import { fardighetFor, gorKostnad, kanSkaffaVaror, varuOrd } from './foretagsvaror';
+import { fardighetFor, gorKostnad, kanSkaffaVaror } from './foretagsvaror';
+import { varuOrd } from './ord';
 
 export const FORETAG = balans('foretag', {
   humor: 20, // en hel punkt bättre humör under en tanke är värd så många silver för kunden
@@ -126,7 +127,11 @@ export const troAvAgare = (s: State, ag: number) => ag < 0 ? (s.tron ?? []).find
 export const foretagare = (s: State, ag: number): Person | undefined => ag === BYN ? ledareOf(s) : ag < 0 ? (t => t && prastOf(s, t))(troAvAgare(s, ag)) : (p => p && alive(p) ? p : undefined)(byId(s, ag));
 // agarens namn i genitiv
 const agNamn = (s: State, ag: number) => ag === BYN ? 'Byns' : ag < 0 ? 'Kyrkans' : (n => /[sxz]$/i.test(n) ? n : `${n}s`)(byId(s, ag)?.name ?? 'Någon');
-const husAv = (s: State, ag: number): Hus[] => housesOf(s).filter(h => h.fn === 'naringshus' && (ag < 0 ? h.tro !== undefined && kyrkaId(h.tro) === ag : h.tro === undefined && (h.ag ?? BYN) === ag));
+// den som äger huset: en person, byn eller en kyrka
+const agareAv = (h: Hus) => h.tro !== undefined ? kyrkaId(h.tro) : h.ag ?? BYN;
+const husAv = (s: State, ag: number): Hus[] => housesOf(s).filter(h => h.fn === 'naringshus' && agareAv(h) === ag);
+// företagets hus, så länge det finns och är ett företags hus
+const foretagetsHus = (s: State, f: Foretag): Hus | undefined => { const h = husById(s, f.hus); return h?.fn === 'naringshus' ? h : undefined; };
 
 // ---------- efterfrågan ----------
 // så många gäster per dygn väntas till byns företag (foretagsgast.ts)
@@ -252,7 +257,7 @@ export function starta(s: State, ag: number, verk: string[]): Foretag {
   count(s, 'foretagStart'); for (const v of verk) count(s, 'foretagStart_' + v);
   const p = foretagare(s, ag);
   log(s, `${p?.name ?? 'Byn'} bestämde sig för att starta ett företag: ${f.namn}.`, 'world', p ? [p.id] : []);
-  if (forstaGang(s, 'foretag')) kronika(s, `Byns första företag: ${f.namn}.`, 'bygge');
+  if (forstaGang(s, 'foretag')) kronikaBer(s, 'k_forstaForetag', f.id, { foretag: f.namn, agare: ag > BYN ? p?.name : undefined, byns: ag === BYN });
   return f;
 }
 // ---------- huset ----------
@@ -261,18 +266,19 @@ export function starta(s: State, ag: number, verk: string[]): Foretag {
 const vem = (s: State, f: Foretag) => (tr => tr ? { tro: tr.id } : f.ag > 0 ? { ag: f.ag } : {})(troAvAgare(s, f.ag));
 // Alla företag med en företagare vägs mot varandra (steg 15.1.193): det som saknar mest plats, utan hus eller i ett för litet, kommer
 // först, så att ett företag utan hus inte står i vägen för de andras utbyggnad. Ett hus som inte står klart har inget golv att mäta än
-foretagKrok.akut = s => {
-  let bast: { q: Foretag; plats: number } | undefined;
+// Ett hus som revs eller fick en annan funktion är inte företagets längre. Med hus: bara företaget dess ägare har (steg 16.3.469)
+foretagKrok.akut = (s, hus) => {
+  let bast: { q: Foretag; plats: number; har?: number } | undefined;
   for (const q of foretagOf(s)) {
-    if (!foretagare(s, q.ag)) continue;
-    const golv = q.hus === undefined ? 0 : foretagGolv(s, q);
-    if (q.hus !== undefined && golv <= 0) continue;
+    if (!foretagare(s, q.ag) || hus && q.ag !== agareAv(hus)) continue;
+    const har = foretagetsHus(s, q)?.id, golv = har === undefined ? 0 : foretagGolv(s, q);
+    if (har !== undefined && golv <= 0) continue;
     const plats = foretagPlats(q.verk) - golv;
-    if (plats > 0 && (!bast || plats > bast.plats)) bast = { q, plats };
+    if (plats > 0 && (!bast || plats > bast.plats)) bast = { q, plats, har };
   }
   if (!bast) return { v: 0, plats: 0 };
-  const { q, plats } = bast;
-  return { v: FORETAG.akut, plats, ...q.hus !== undefined ? { hus: q.hus } : {}, ...vem(s, q) };
+  const { q, plats, har } = bast;
+  return { v: FORETAG.akut, plats, ...har !== undefined ? { hus: har } : {}, ...vem(s, q) };
 };
 foretagKrok.namn = (s, a: Akut) => foretagOf(s).find(q => a.hus !== undefined ? q.hus === a.hus : q.hus === undefined && (a.tro !== undefined ? q.ag === kyrkaId(a.tro) : q.ag === (a.ag ?? BYN)))?.namn ?? 'Företaget';
 export const foretagRum = (s: State, f: Foretag): Rum[] => f.hus === undefined || !husById(s, f.hus)?.klar ? [] : gridOf(s).rooms.filter(r => r.hus === f.hus && r.tiles.length);
@@ -310,9 +316,9 @@ export function foretagTimme(s: State) {
   if (!s.foretag?.length) return;
   const tagna = new Set<number>();
   for (const f of s.foretag) if (f.hus !== undefined) {
-    const h = husById(s, f.hus);
-    if (!h || h.fn !== 'naringshus') { f.hus = undefined; continue; } // huset revs
-    const ag = h.tro !== undefined ? kyrkaId(h.tro) : h.ag ?? BYN;
+    const h = foretagetsHus(s, f);
+    if (!h) { f.hus = undefined; continue; } // huset revs eller fick en annan funktion
+    const ag = agareAv(h);
     if (ag !== f.ag) f.ag = ag; // företaget följer huset när det ärvs
     tagna.add(h.id);
   }

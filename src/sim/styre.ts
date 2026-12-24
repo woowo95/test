@@ -1,7 +1,7 @@
 import type { GruppVikter } from './grupper';
 import { FANG, fangelseDygn, fangelseLedigt, satHardStraff, satt } from './fangelse';
-import { han, heltOrd, honom, slaktOrd } from './ord';
-import { ALDER, REL, ageOf, alive, byId, count, franMitt, isKin, isParent, living, log, relKey, stat, vuxnaOf } from './folk';
+import { heltOrd, honom, slaktOrd, spelTid } from './ord';
+import { ALDER, REL, ageOf, alive, byId, count, franMitt, isKin, isParent, living, log, nodDod, relKey, stat, vuxnaOf } from './folk';
 import { LAGAR, efterlevs, lagForBrott, straffNu, straffSteg, tasUppKvall } from './lagar';
 import type { Lag } from './lagar';
 import { ROST, FRAGOR, ickeKrigare, rostaOm, missnojd, missnojeLatt, missnojeNoll, missnojeStrafft, missnojeTimme, oppnaSed, rostKvall, seOverMinistrar, vikter } from './rost';
@@ -10,7 +10,7 @@ import { kartStridBorja, stridPagar } from './kartstrid';
 import { EFTER } from './efterstrid';
 import { KYRKA, kyrkaKvall, overstePrast, budHindrar } from './kyrka';
 import { dopKvall } from './bynamn';
-import { ARSTIDER, Fyllning, berattelse, fyll, kronikaBer, och, personFalt, valjVariant } from './berattelser';
+import { ARSTIDER, Fyllning, type MallId, berattelse, fyll, och, personFalt, valjVariant } from './berattelser';
 import { skada } from './halsa';
 import { SJUKDOMAR, isSick } from './sjukdom';
 import { die, leave } from './liv';
@@ -27,10 +27,10 @@ import { UPPV, upplev, barnTill } from './uppvaxt';
 import { foodOf } from './lager';
 import { radKrok } from './radtal';
 import { ambeteKrok, sattFlyttSkal } from './flyttskal';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { Sed, drarSed, duty, influence } from './seder';
 import { knows } from './teknik';
-import { Bevis, HANDELSER, HandelseTyp, INTRYCK, allmant, anseende, asiktOm, handelse, ryktbarhet, styrka, vittnen } from './rykten';
+import { Bevis, HANDELSER, HandelseTyp, INTRYCK, allmant, anseende, asiktOm, handelse, handelseText, ryktbarhet, styrka, vittnen } from './rykten';
 import { ISTID, ageIndex, dygnKvarAvIstid, dygnTillIstid, hourOf, isLight, kallTid } from './tid';
 import { foodDays } from './ekonomi';
 import { temperature, vaderNu } from './vader';
@@ -38,7 +38,7 @@ import { notis } from './notiser';
 import { homeless } from './byggnader';
 import { bitsOf, housesOf } from './byggnad';
 import { harStation } from './stationer';
-import { tecken, troOf } from './religion';
+import { troOf } from './religion';
 import { lagGaller } from './lagar';
 import { planKlar } from './troshus';
 import { dagNr } from './tid';
@@ -510,7 +510,7 @@ export function bynsFortroende(s: State, m: Person) {
   let sum = 0;
   for (const q of v) {
     sum += fortroende(s, q, m);
-    for (const e of q.intryck ?? []) if (e.om === m.id && INTRYCK[e.k].fortroende) for (const b of e.bev ?? []) { const t = HANDELSER[b.h].text.replace('{om}', b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något'); skal.set(t, (skal.get(t) ?? 0) + styrka(e)); }
+    for (const e of q.intryck ?? []) if (e.om === m.id && INTRYCK[e.k].fortroende) for (const b of e.bev ?? []) { const t = handelseText(b); skal.set(t, (skal.get(t) ?? 0) + styrka(e)); }
   }
   return { v: v.length ? sum / v.length : 0, skal: [...skal.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) };
 }
@@ -745,7 +745,7 @@ function valj(s: State) {
     if (best && valet && best !== valet && Math.abs((s.seder.v.fortjanst ?? 0)) < TRON.arv + TRON.kris) { // olika sätt ger olika kandidater (steg 8.3.6)
       count(s, 'tronfoljdskris'); satt = TRON.sattFel;
       const text = `Byn är oenig om vem som ska leda: ${best.name} eller ${valet.name}.`;
-      log(s, text, 'world', [best.id, valet.id]); kronika(s, text, 'ledare');
+      log(s, text, 'world', [best.id, valet.id]); kronikaBer(s, 'k_tronkris', best.id, { a: best.name, b: valet.name });
       for (const p of vuxna) p.missnoje = clamp((p.missnoje ?? 0) + TRON.krisMiss, 0, 1);
     }
     const tom = !best; // sättet gav ingen kandidat (steg 12.1.60: den som både ärver och vinner omröstningen börjar inte lågt)
@@ -758,7 +758,7 @@ function valj(s: State) {
   if (!best) return;
   dugligFoljd(s, vuxna, best);
   const st = stn, forsta = forstaVal;
-  st.hanForbud = undefined; st.ledare = best.id; best.ledde = true; st.sedan = s.now; st.vintrar = 0; st.vunna = 0; st.forlorade = 0; st.satt = satt; st.arvinge = undefined; st.pabud = undefined; st.oratt = 0; st.krig0 = krig(s); st.folk0 = living(s).length; st.dog0 = nodDod(s); st.dogVinter = nodDod(s); // vintern där ingen dog räknas från nu
+  st.hanForbud = undefined; st.ledare = best.id; best.ledde = true; st.sedan = s.now; st.vintrar = 0; st.vunna = 0; st.forlorade = 0; st.satt = satt; st.arvinge = undefined; st.pabud = undefined; st.oratt = 0; st.krig0 = krig(s); st.folk0 = living(s).length; st.dog0 = nodDod(s); st.dogVinter = nodDod(s); // istiden förvaltaren svarar för räknas från nu
   const titel = st.titel = titelFor(s, best, vuxna);
   st.historia.push({ id: best.id, namn: best.name, titel, fran: s.now });
   count(s, 'ledare_vald');
@@ -768,8 +768,6 @@ function valj(s: State) {
   const forre = st.historia[st.historia.length - 2], lt = berattelse(s, 'n_ledare', best.id, { namn: best.name, titel: titel.toLowerCase(), forsta, forre: forre && forre.id !== best.id ? forre.namn : undefined }); // notisens mall (steg 15.2.13)
   log(s, lt, 'world', [best.id]); notis(s, 'ledare', lt, [best.id], undefined, { ton: 'gott' });
 }
-// de som svalt eller frusit ihjäl i byn
-const nodDod = (s: State) => (s.stat?.['dog av svält'] ?? 0) + (s.stat?.['dog av kyla'] ?? 0);
 // efter varje vinter (steg 4.1.1.2): ledde ledaren byn till framgång (byn växte och ingen svalt eller frös ihjäl) eller i fördärvet
 function ledarensVinter(s: State, l: Person, st: Styre) {
   const folk = living(s).length, folk0 = st.folk0 ?? folk, dog = nodDod(s) - (st.dog0 ?? nodDod(s));
@@ -810,7 +808,7 @@ function seOverTitel(s: State, l: Person) {
   st.titel = ny;
   const h = st.historia[st.historia.length - 1];
   if (h?.id === l.id && h.till === undefined) { if (forr && TITELNAMN.has(forr)) (h.forr ??= []).push(forr); h.titel = ny; }
-  if (forr && TITELNAMN.has(forr)) { log(s, `Byn kallar nu ${l.name} för ${ny.toLowerCase()}.`, 'world', [l.id]); kronika(s, `Byn började kalla ${l.name} för ${ny.toLowerCase()}.`, 'ledare'); }
+  if (forr && TITELNAMN.has(forr)) { log(s, `Byn kallar nu ${l.name} för ${ny.toLowerCase()}.`, 'world', [l.id]); kronikaBer(s, 'k_titel', l.id, { ...personFalt(l), fore: forr.toLowerCase(), titel: ny.toLowerCase() }); }
 }
 // den störtade eller den som ville störta drivs ut (steg 8.3.11–8.3.12)
 export function utvisa(s: State, q: Person, av: Person, varfor: string) {
@@ -825,11 +823,12 @@ function drivUt(s: State, q: Person) {
   const bar = leave(s, q);
   radKrok.utflytt(s, 1, { delar: { hunger: 0, fredlos: true }, mat: mat - foodOf(s), med: [q], bar }); // med det hen bär (steg 15.1.192)
 }
-export function slutarStyre(s: State, varfor: string) {
+// hur en ledare slutar, och krönikans mall för det (steg 16.3.282)
+const SLUT = { dog: 'k_ledareDog', 'lämnade byn': 'k_ledareFlyttade', avsattes: 'k_ledareAvsatt', störtades: 'k_ledareStortad', 'drevs ut': 'k_ledareUtdriven' } as const satisfies Record<string, MallId>;
+export function slutarStyre(s: State, varfor: keyof typeof SLUT) {
   const st = s.styre!, h = st.historia[st.historia.length - 1], l = byId(s, st.ledare!);
   if (h && h.till === undefined) { h.till = s.now; h.slut = varfor; }
-  const SLUT: Record<string, string> = { dog: `${l?.name} ledde byn tills ${l && han(l)} dog.`, 'lämnade byn': `${l?.name} lämnade byn och därmed också styret.`, avsattes: `${l?.name} avsattes som byns ledare.`, störtades: `${l?.name} störtades.`, 'drevs ut': `${l?.name} drevs ut ur byn och leder den inte längre.` }; // skälet i en mening, inte i en parentes (steg 15.1.118)
-  if (l) kronika(s, `${SLUT[varfor] ?? `${l.name} slutade leda byn.`}${l.left !== undefined && l.flyttSkal?.text ? ` ${l.flyttSkal.text}` : ''}`, 'ledare'); // den som flyttade: samma skäl (B.42)
+  if (l) kronikaBer(s, SLUT[varfor], l.id, { ...personFalt(l), tid: spelTid(s.now - (st.sedan ?? s.now)), skal: l.left !== undefined && l.flyttSkal?.text ? ` ${l.flyttSkal.text}` : '' }); // den som flyttade: samma skäl (B.42)
   st.hanForbud = undefined; st.ledare = undefined; st.sedan = undefined; st.titel = undefined; st.pabud = undefined; st.pabudAi = undefined;
   if (!vuxnaOf(s).some(p => knows(p, 'ledarskap'))) log(s, 'Ingen i byn kan leda den längre. Påbuden gäller inte mer.', 'world');
 }
@@ -864,7 +863,7 @@ function stegOf(v: number, h: HandelseTyp, rang: number, fang = false) {
   return v >= STR.skam ? 1 : 0;
 }
 // led: den som dömer; var hen själv den drabbade står det "av henne själv" i loggen, krönikan och notisen (steg 6.7.3, 15.1.38). Rättegångens rad i fliken nämner domaren vid namn (steg 16.1.33)
-const brottText = (b: Bevis, led?: string, l?: Person) => HANDELSER[b.h].text.replace('{om}', b.motNamn !== undefined && b.motNamn === led ? `${l ? honom(l) : 'ledaren'} själv` : b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något');
+const brottText = (b: Bevis, led?: string, l?: Person) => handelseText(b, b.motNamn !== undefined && b.motNamn === led ? `${l ? honom(l) : 'ledaren'} själv` : undefined);
 // hårdhetens delar (1 + delarna, mellan STR.min och STR.max): sederna och ledarens empati, humör och aggression
 function hardDelar(s: State, l: Person) {
   return { rang: STR.rang * (s.seder.v.rang ?? 0), emp: STR.empati * (10 - stat(l, 'empati', s.now)) / 10, hum: STR.humor * (0.5 - moodOf(l, s.now)), agg: STR.agg * franMitt(l, 'aggression', s.now) };
@@ -907,7 +906,7 @@ function doma(s: State, l: Person) {
       log(s, `${q.name} och ${drabbad.name} gör upp i en holmgång.`, 'rel', [q.id, drabbad.id]);
       continue;
     } else if (lag && rang <= STR.tingRost && !Object.values(st.ministrar ?? {}).length && FRAGOR.skuld) {
-      if (!rostaOm(s, { f: 'skuld', d: { om: id, namn: q.name }, fram: l.id })) { count(s, 'friad'); log(s, `Byn friade ${q.name} på tinget.`, 'rel', [q.id]); tanke(q, 'frikandes', s.now); kronikaBer(s, 'k_ratt', q.id, { ...personFalt(q), fri: true }); continue; }
+      if (!rostaOm(s, { f: 'skuld', d: { om: id, namn: q.name }, fram: l.id })) { count(s, 'friad'); log(s, `Byn friade ${q.name} på tinget.`, 'rel', [q.id]); tanke(q, 'frikandes', s.now); kronikaBer(s, 'k_ratt', q.id, { ...personFalt(q), fri: true }, undefined, 'k_friad'); continue; }
     }
     // ett straff som kräver något (Fängelse, steg 11.12.3) döms bara när det finns; annars det närmaste mildare, och lagen behåller sitt
     const fang = !!fangelseLedigt(s), vikt = HANDELSER[b.h].vikt, steg = lag ? straffSteg(s, straffNu(s, lag.straff), LAGAR[lag.id].hardare?.[b.h] ?? 0) : stegOf(vikt * hard0 * (nara ? STR.nara : 1), b.h, rang, fang);
@@ -936,7 +935,7 @@ function doma(s: State, l: Person) {
     if (steg === 5) q.tjanst = now + STR.tjanstDygn * DAY;
     if (steg === 7) q.utanRost = true;
     if (steg === 8) q.utanVard = now + STR.vardDygn * DAY; // ingen vårdar hen under tiden (vardRatt i halsa.ts)
-    if (steg === 6) { r.dog = true; q.brottsling = true; kronika(s, `${q.name} dömdes till döden.`, 'ledare'); die(s, q, 'avrattad'); continue; }
+    if (steg === 6) { r.dog = true; q.brottsling = true; kronikaBer(s, 'k_dodsdom', q.id, { ...personFalt(q), ledare: l.name, brott: brottText(b, l.name, l), falsk: !!b.falsk }); die(s, q, 'avrattad'); continue; }
     if (steg === 1) q.skam = now + STR.skamDygn * DAY;
     if (steg === 0 && STOLD.has(b.h) && drabbad && alive(drabbad) && drabbad !== q) upplev(s, drabbad, 'bestulenMild', q.name); // den bestulna drar mot Fejd (steg 15.1.159)
     if (steg === 9) { const h = fangelseLedigt(s); if (h) { const dygn = fangelseDygn(vikt); r.dygn = dygn; satt(s, q, h, `Dömd för att ${hon(q)} ${brottText(b, l.name, l)}`, now + dygn * DAY, true); q.fange!.av = l.id; } }
@@ -1022,7 +1021,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   if (st?.ledare !== undefined) {
     const l = byId(s, st.ledare);
     if (!l || !alive(l)) slutarStyre(s, l?.left !== undefined ? 'lämnade byn' : 'dog');
-    else if (st.ai === ISTID && ai !== ISTID) { st.vintrar = (st.vintrar ?? 0) + 1; ledarensVinter(s, l, st); missnojeLatt(s); if (nodDod(s) === (st.dogVinter ?? 0)) { for (const q of vuxnaOf(s)) tecken(s, q, 'ingenDog'); ambete(s, 'forvaltare', 'utanSvalt', vuxnaOf(s)); } st.dogVinter = nodDod(s); } // vintern där ingen dog (steg 8.5.18)
+    else if (st.ai === ISTID && ai !== ISTID) { st.vintrar = (st.vintrar ?? 0) + 1; ledarensVinter(s, l, st); missnojeLatt(s); if (nodDod(s) === (st.dogVinter ?? 0)) ambete(s, 'forvaltare', 'utanSvalt', vuxnaOf(s)); st.dogVinter = nodDod(s); } // förvaltaren tog byn genom istiden (steg 15.4.9); tecknet hör till religionen (vinterSlut)
   }
   if (st) st.ai = ai;
   if (s.styre?.ledare === undefined) valj(s);
@@ -1035,7 +1034,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   // Förlikning – Fejd låses upp första gången en konflikt avgörs med våld (steg 8.3.5)
   if (!s.styre!.oppna.includes('fejd') && ((s.stat?.strid_skada ?? 0) + (s.stat?.strid_doda ?? 0) + (s.stat?.drap ?? 0) > 0)) oppnaSed(s, 'fejd');
   // de andra skalorna låses upp när det de styr finns i byn (steg 8.4.11–8.4.13)
-  if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarstrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
+  if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarStrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
   if (!s.styre!.oppna.includes('natur') && (s.fallda ?? 0) > 0) oppnaSed(s, 'natur');
   if (!s.styre!.oppna.includes('rus') && ((s.stat?.rus_flugsvamp ?? 0) + (s.stat?.rus_bolmort ?? 0)) > 0) oppnaSed(s, 'rus'); // det första rusmedlet (steg 15.6.5)
   s.styre!.lyder = byLyder(s); // hur väl byn lyder påbuden (Påbud som säger inte, steg 15.4.3)

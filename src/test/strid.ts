@@ -14,7 +14,7 @@ import { laggTill, perSlag, tomRusgrupp, type Rusgrupp } from './strid-rus';
 const [antal = 24, dagar = 35] = process.argv.slice(2).map(Number);
 const seeds = Array.from({ length: antal }, (_, i) => seedAv(i));
 type Sida = { vapen?: string; n: number; folk: number; dod: number; ger: number; flykt: number; nere: number; skadade: number; skador: number; slag: number; traffar: number };
-type Rad = { rusen?: [Rusgrupp, Rusgrupp]; rena?: Record<string, [number, number]>; grader: number[]; flytt: [number, number][]; allvar: number; kampar: number; t0: number; t1: number; tunga: number; dag: number; orsak: string; vinnare: number; sek: number; vuxna: number; kom: number; by: Sida; mot: Sida; h: Record<string, number>; sort: string; forsok: Record<string, number>; slut: [string[], string[]]; efter: number };
+type Rad = { rusen?: [Rusgrupp, Rusgrupp]; rena?: Record<string, [number, number]>; grader: number[]; flytt: [number, number][]; allvar: number; kampar: number; t0: number; t1: number; tunga: number; dag: number; orsak: string; vinnare: number; sek: number; vuxna: number; kom: number; by: Sida; mot: Sida; h: Record<string, number>; huggare?: string[]; sort: string; forsok: Record<string, number>; slut: [string[], string[]]; efter: number };
 type Ut = { seed: number; pop: number; rader: Rad[]; anfall?: { n: number; sedd: number; dag: number; dagSedd: number }; vakter: number; larm: string[]; rikt?: number; lager?: number; lagerFolk?: Record<string, number>; gangen?: { ur?: string; namn?: string; vapen?: string[]; n: number; sedd?: number; framme?: number; anfall?: number; dag: boolean; chans?: number; vann?: boolean }[] };
 const t0 = Date.now();
 const git = (k: string) => { try { return execSync(`git ${k}`, { encoding: 'utf8' }).trim(); } catch { return ''; } };
@@ -67,6 +67,14 @@ const SORTER = ['rövare', 'vargar', 'björnen', 'vildsvinet', 'slagsmål', 'bro
   const rad = (namn: string, r: Rusgrupp) => console.log(`  ${namn}: ${r.n} kämpar, träffar per slag ${perSlag(r).toFixed(2)} (${r.traffar} av ${r.slag}), flydde ${r.flykt} (${(100 * r.flykt / Math.max(1, r.n)).toFixed(0)} %), gav upp ${r.ger} (${(100 * r.ger / Math.max(1, r.n)).toFixed(0)} %), skador ${r.skador} (${(r.skador / Math.max(1, r.n)).toFixed(1)} per kämpe)`);
   console.log('\nRUSET I STRIDEN (steg 15.6.6; bybor och gäster med synernas rus mot de nyktra, i alla strider)');
   rad('med synernas rus', g(0)); rad('nyktra', g(1));
+}
+// olyckshuggen (steg 9.5.22 och 16.3.367): hur ofta en del huggs av, per vapen någon bär i striden. Målet är ungefär var tjugonde strid
+// med stenvapen och oftare med järn (STRID.hugg i strid.ts)
+{
+  const allvar = alla.filter(q => q.sort !== 'lek' && q.sort !== 'brottning'), v: Record<string, [number, number]> = {};
+  for (const q of allvar) for (const w of new Set([q.by, q.mot].flatMap(d => (d.vapen ?? '').split(',').filter(Boolean)))) { const r = v[w] ??= [0, 0]; r[1]++; if (q.huggare?.includes(w)) r[0]++; }
+  console.log(`\nOLYCKSHUGGEN: i ${allvar.filter(q => q.huggare?.length).length} av ${allvar.length} strider (utan lek och brottning)`);
+  for (const [w, [n, av]] of Object.entries(v).sort((a, b) => b[1][1] - a[1][1])) console.log(`  ${w}: högg av något i ${n} av ${av} strider där någon bar det (${(100 * n / av).toFixed(1)} %)`);
 }
 const SLUT = ['flydde', 'drog sig undan', 'gav upp', 'för skadad', 'dog direkt', 'förblödde', 'skildes åt', 'står'];
 console.log('\nPER SORTS STRID (de som förlorade eller lämnade striden; står = slogs till slutet)');

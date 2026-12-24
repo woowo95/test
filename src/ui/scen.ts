@@ -3,7 +3,8 @@ import '@pixi/unsafe-eval';
 import { H, W, clamp, eldPlats } from '../sim';
 import { hasIcon, iconCanvas } from '../ikoner';
 import { $ } from './hjalp';
-import { ikonUtanSkugga } from './skugga';
+import { radZ } from './hogram';
+import { ikonTopp, ikonUtanSkugga } from './skugga';
 import { s } from './lage';
 
 // kartans scen: lagren som ritas ovanpå varandra och kameran
@@ -24,7 +25,10 @@ export const djurFx = new PIXI.Graphics(); // det kastade i luften och dammet ef
 export const djurMarkLayer = new PIXI.Container(); // utropstecknet över kaninen som ser någon och flyr
 export const husLayer = new PIXI.Container(); // timmerväggarna och trägolven, som pixelbilder (husbild.ts)
 export const structG = new PIXI.Graphics();
+// stationerna, möblerna, dörrarna och det på dem, efter sin nedersta rad (Ikoner.fot), och den del av en hög som något av dem står
+// framför (steg 16.3.438, ui/foremal.ts)
 export const pileLayer = new PIXI.Container();
+pileLayer.sortableChildren = true;
 export const mattLayer = new PIXI.Container(); // mattorna på golvet, under allt som står och ligger (steg 10.7.6)
 export const overG = new PIXI.Graphics(); // det som ritas ovanpå stackarna och stationerna: framstegscirkeln
 export const peopleG = new PIXI.Graphics();
@@ -32,7 +36,8 @@ export const peopleG = new PIXI.Graphics();
 export const rokBakLayer = new PIXI.Container(), rokLayer = new PIXI.Container();
 // folket i pixlar (steg 5.1.3.3, ui/figur.ts), och i samma lager träden (ui/trad.ts) och djuren (ui/vaxter.ts): allt som
 // står upp ritas i ordning efter hur långt söderut det står (zIndex = fötternas y i världens pixlar, steg 5.1.4.5), så att
-// det som står längre söderut skymmer det bakom. Golven, väggarna, stationerna och sakerna på marken ligger under
+// det som står längre söderut skymmer det bakom. Högarna står också här (steg 16.3.438, hogFot i ui/hogram.ts). Golven, väggarna
+// och stationerna ligger under
 export const figurLayer = new PIXI.Container();
 figurLayer.sortableChildren = true;
 export const bubbleG = new PIXI.Graphics();
@@ -53,19 +58,24 @@ app.stage.addChild(world);
 export class Ikoner {
   private n = 0;
   private bilder: PIXI.Sprite[] = []; // egna bilder, så att lagret kan dela med annat (figurLayer)
+  fot?: number; // ordningen i ett lager som sorteras för det som läggs till nu, i den ordning det läggs till (radZ); utan den bildens nederkant
+  z?: number; // den exakta platsen i lagret för nästa bild (högarna, HogOrdning), före fot
   // skugga: bilderna kastar en skugga på marken (steg 5.1.8, ui/skugga.ts): den ritade halvgenomskinliga skuggan tas ur bilden
   // och läggs i skuggbilden, där marken blir ett steg mörkare i paletten. rorlig: bilderna flyttar sig ofta (djuren, rövarbytet),
   // och deras skuggor ligger i skuggbildens lilla rörliga del, så att den fasta delen inte ritas om när de går (steg 12.1.182)
   constructor(readonly layer: PIXI.Container, readonly skugga = false, readonly rorlig = false) {}
-  start() { this.n = 0; }
-  // x, y = bildens övre vänstra hörn. Ingen bild vrids: det som står vridet har en egen bild (steg 3.10.7)
-  add(k: string, x: number, y: number, sc: number, tint = 0xffffff) {
+  start() { this.n = 0; this.fot = this.z = undefined; }
+  // bilderna som ritas i den här bildrutan
+  *ritade() { for (let i = 0; i < this.n; i++) yield this.bilder[i]!; }
+  // hojd: bara bildens översta rader (steg 16.3.438). x, y = bildens övre vänstra hörn. Ingen bild vrids: det som står vridet har en egen bild (steg 3.10.7)
+  // sc: bara hela skalor, 1 eller 2 för de bilder som är ritade med 8 punkter per ruta (steg 16.3.488)
+  add(k: string, x: number, y: number, sc: 1 | 2, tint = 0xffffff, hojd?: number) {
     if (!hasIcon(k)) return;
     let sp = this.bilder[this.n++];
     if (!sp) { sp = new PIXI.Sprite(); this.bilder.push(sp); this.layer.addChild(sp); }
-    sp.texture = ikonUtanSkugga(k); sp.scale.set(sc); // den halvgenomskinliga skuggan i bilden ritas aldrig som den är (steg 5.5.1): i ett lager med skugga blir den skuggbild, annars tas den bort
+    sp.texture = hojd === undefined ? ikonUtanSkugga(k) : ikonTopp(k, hojd); sp.scale.set(sc); // den halvgenomskinliga skuggan i bilden ritas aldrig som den är (steg 5.5.1): i ett lager med skugga blir den skuggbild, annars tas den bort
     const ss = sp as PIXI.Sprite & { skuggIkon?: string; skuggRor?: boolean }; ss.skuggIkon = this.skugga ? k : undefined; ss.skuggRor = this.rorlig; sp.tint = tint; sp.visible = true;
-    sp.position.set(x, y); sp.zIndex = y + iconCanvas(k).height * sc; // bildens nederkant, i ett lager som sorteras
+    sp.position.set(x, y); sp.zIndex = this.z ?? (this.fot === undefined ? y + iconCanvas(k).height * sc : radZ(this.fot, this.n)); // bildens nederkant, i ett lager som sorteras
   }
   end() { for (let i = this.n; i < this.bilder.length; i++) this.bilder[i].visible = false; }
 }

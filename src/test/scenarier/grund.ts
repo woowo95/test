@@ -9,7 +9,7 @@ import { nyKalender } from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { eld as eldFlik } from '../../ui/flikar/eld';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, hittaBy, medTal, jaktFran, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
+import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
 
 SCENARIER.glanta = {
   lang: true,
@@ -291,6 +291,11 @@ SCENARIER.talg = {
   },
 };
 
+// går vägen om facklan och elden (Task.fackla, steg 16.3.206) för den som facklaVal skickade dit
+const gaOchTand = (s: SIM.State, p: SIM.Person) => {
+  SIM.placeTools(s); SIM.facklaVal(s, p);
+  for (let n = 0; p.task?.fackla && n < 5; n++) { p.x = p.task.fackla.x; p.y = p.task.fackla.y; SIM.facklaFramme(s, p, p.task); }
+};
 SCENARIER.fackla = {
   text: 'Steg 6.3.6: den som går ut i mörkret tänder en fackla vid elden. Den lyser där hen går, brinner ner, släcks när ljuset inte behövs och är borta när den brunnit ut',
   kor: () => {
@@ -303,7 +308,7 @@ SCENARIER.fackla = {
     const f = SIM.newTing(s, 'fackla', 1, SIM.BYN);
     p.x = e.x + 0.5; p.y = e.y + 1.5;
     p.task = { act: 'samla', tx: e.x + 25.5, ty: e.y + 0.5 } as SIM.Task;
-    SIM.facklaVal(s, p);
+    gaOchTand(s, p);
     const tand = f.tand === p.id;
     p.x = e.x + 15.5;
     const ljus = SIM.ljusAt(s, p.x, p.y), fart = SIM.morkFart(s, p);
@@ -313,7 +318,7 @@ SCENARIER.fackla = {
     SIM.facklorTimme(s);
     const slackt = f.tand === undefined && SIM.tingOf(s).includes(f);
     klockan(s, 23);
-    SIM.facklaVal(s, p);
+    gaOchTand(s, p);
     const igen = f.tand === p.id;
     s.now += Math.ceil(SIM.FACKLA.brinnTim) * SIM.HOUR; SIM.facklorTimme(s);
     const borta = !SIM.tingOf(s).includes(f);
@@ -322,7 +327,7 @@ SCENARIER.fackla = {
       [`facklan lyser där hen går (${ljus.toFixed(2)}) och farten är som vanligt`, ljus > 0 && fart === 1],
       [`facklan brinner ner (${f.c.toFixed(2)} kvar efter en timme)`, brann],
       ['på dagen släcks den och finns kvar', slackt],
-      ['nästa natt tänds den igen', igen],
+      ['nästa natt tänds den igen vid elden', igen],
       [`efter ${SIM.FACKLA.brinnTim} timmar har den brunnit ut`, borta],
       ['facklan kräver ingen teknik före (en gren och en näver, steg 16.1.11)', SIM.TEK.fackla.krav.length === 0],
     ];
@@ -1571,17 +1576,17 @@ SCENARIER.tornadogast = {
   },
 };
 
-// en by på sommaren med en torr dag framför sig, och en plats 30 till 50 rutor från elden där en cirkel med radien 12 är jord
-// utan byggen och fält (scenarierna brandfart och slackning)
-function torrAng(): { s: State; mitt: number } | string {
+// en by på sommaren (eller i tidsåldern ai) med en torr dag framför sig, och en plats 30 till 50 rutor från elden där en cirkel med radien 12 är jord
+// utan byggen och fält (scenarierna brandfart, slackning och istidsbrand)
+function torrAng(ai = SIM.SOMMAR): { s: State; mitt: number } | string {
     const torrDag = (x: State) => { for (let h = 0; h < 2; h++) if (vaderNu(x, x.now + h * HOUR).nb > 0) return false; return true; };
     let s: State | undefined;
     for (let seed = 1; seed < 200 && !s; seed++) {
-      const b = createState(seed, START); b.founded -= 20 * DAY; b.kal = nyKalender(b.now - HOUR, 2);
+      const b = createState(seed, START); b.founded -= 20 * DAY; b.kal = nyKalender(b.now - HOUR, ai);
       for (let h = 0; h < 48 && !torrDag(b); h++) step(b, 3600);
       if (torrDag(b) && SIM.isLight(b.now)) s = b;
     }
-    if (!s) return 'en by på sommaren med torrt väder';
+    if (!s) return `en by med torrt väder i tidsåldern ${ai}`;
     const e = SIM.eldPlats(s);
     // en plats 30 till 50 rutor från elden där en cirkel med radien 12 är jord utan byggen och fält
     const fri = (x: State, i: number) => { const g = groundOf(x); return isSoil(g.tiles[i]) && !g.built?.[i] && !SIM.bitAt(x, i % W, Math.floor(i / W)) && !SIM.faltAt(x, i % W, Math.floor(i / W)); };
@@ -1607,6 +1612,40 @@ function angSlag(x: State, mitt: number, slag: 'hog' | 'kort' | 'skog') {
     if (slag === 'skog') { g.trees[i] = FOREST + 0.5; g.cover[i] = 0.6; } else { g.trees[i] = 0; g.cover[i] = slag === 'hog' ? 1 : (SIM.HIGH + SIM.BAR) / 2; }
   }
 }
+
+SCENARIER.istidsbrand = {
+  text: 'Steg 16.3.402: snön och vätan avgör skogsbranden i istiden. En tänd ruta i högt gräs sprider sig när marken varit torr i 48 timmar (två dygn, två år i spelet) och det inte ligger någon snö. Med full snö sprider den sig mycket sämre men stoppas inte helt, och på blöt mark sprider den sig inte alls. Testeldens svar säger hur torr marken är',
+  lang: true,
+  kor: () => {
+    const a = torrAng(SIM.ISTID);
+    if (typeof a === 'string') return [[a, false]];
+    const { s, mitt } = a, vader = (x: State) => x.vader ??= { fukt: 0, sno: 0 };
+    // samma äng tänds med testelden på fem olika rutor (slumpen följer rutan och tiden), och brinner i fyrtio minuter med vädrets egna regler för vätan (stepVader)
+    const ang = (stall: (x: State) => void) => {
+      let n = 0, text = '', dry = 0, torr = 0;
+      for (let k = 0; k < 5; k++) {
+        const x = cloneState(s), i = mitt + (k - 2) * 3; angSlag(x, mitt, 'hog'); stall(x);
+        torr = SIM.torrTim(x); dry = SIM.torrhet(x);
+        text = SIM.tandTest(x, i % W, Math.floor(i / W)).text;
+        step(x, 40 * 60);
+        n += (x.stat?.['brand ruta'] ?? 0) - (s.stat?.['brand ruta'] ?? 0);
+      }
+      return { n, text, dry, torr };
+    };
+    const torrt = (x: State) => { Object.assign(vader(x), { fukt: 0, sno: 0, torr: 0 }); SIM.stepVader(x, 48); }; // 48 timmar utan regn och snö
+    const bar = ang(torrt), sno = ang(x => { torrt(x); vader(x).sno = 1; });
+    const blot = ang(x => { torrt(x); vader(x).fukt = 1; SIM.stepVader(x, 4); }); // marken har blivit blöt och varit det i fyra timmar
+    return [
+      [`det är istid (${SIM.kalender(s).ai}) och marken har varit torr i ${bar.torr} timmar`, SIM.iIstiden(SIM.kalender(s).ai) && bar.torr === 48],
+      [`utan snö sprider sig elden i det höga gräset (${bar.n - 5} rutor till i fem försök)`, bar.n >= 15],
+      [`med full snö sprider den sig mycket sämre men stoppas inte helt (${sno.n - 5} rutor till mot ${bar.n - 5})`, sno.n > 5 && sno.n - 5 < (bar.n - 5) / 2],
+      [`på blöt mark sprider den sig inte alls (${blot.n - 5} rutor till)`, blot.n === 5],
+      [`testelden säger hur torr marken är: "${bar.text}"`, bar.dry > 0 && bar.text.includes(`torrhet ${Math.round(bar.dry * 100)} %`) && /en ruta på ungefär/.test(bar.text)],
+      [`... i snön: "${sno.text}"`, sno.text.includes(`torrhet ${Math.round(sno.dry * 100)} %`) && sno.dry < bar.dry && /Snön på marken/.test(sno.text)],
+      [`... och på blöt mark: "${blot.text}"`, /torrhet 0 %, den sprider sig inte/.test(blot.text) && /för blöt/.test(blot.text)],
+    ];
+  },
+};
 
 SCENARIER.brandslag = {
   text: 'Steg 10.2.17: elden sprids i sin takt och byn reagerar inom ett slag. En brand i torrt högt gräs vid byn sprider sig synligt (några rutor efter tio minuter när ingen släcker), byborna ser den och släcker den med vattensäcken och händerna innan den når skogen en bit bort',
@@ -2156,7 +2195,7 @@ SCENARIER.skogsvard = {
 };
 
 SCENARIER.buskar = {
-  text: 'Steg 6.5.3: buskarna. Högt gräs som ingen gått på på tio dygn kan bli en buske, oftast där få stora träd står runt. En buske är tung att gå igenom, ger grenar, brinner lätt, försvinner där något byggs och sparas med byn',
+  text: 'Steg 6.5.3: buskarna. Högt gräs som ingen gått på på tio dygn kan bli en buske, oftast där få stora träd står runt. En buske är tung att gå igenom, ger grenar, brinner lätt, röjs där något byggs och sparas med byn',
   kor: () => {
     const s = createState(3, START), g = groundOf(s);
     // den öppna marken utanför byn: helt uppvuxet gräs, och ingen går där (bara marken växer, ingen tar steg)
@@ -2179,9 +2218,11 @@ SCENARIER.buskar = {
     const gren = b >= 0 ? SIM.grenFaktor(g, b) : 0, grenUtan = SIM.grenFaktor(g, glest.find(i => !SIM.arBuske(g, i) && SIM.grenFaktor(g, i) === 1) ?? 0);
     // sparas med byn
     const c = cloneState(s), lika = SIM.antalBuskar(groundOf(c)) === SIM.antalBuskar(g) && SIM.arBuske(groundOf(c), b);
-    // där något byggs försvinner busken
+    // där något byggs står busken kvar tills någon röjt den (steg 16.3.202)
     const fore2 = g.built; g.built = new Uint8Array(W * W); if (b >= 0) g.built[b] = 1;
     growGround(s, 1, 2);
+    const kvarBygge = b >= 0 && SIM.arBuske(g, b);
+    if (b >= 0) SIM.slyRojt(s, b % W + 0.5, Math.floor(b / W) + 0.5);
     const bort = b >= 0 && !SIM.arBuske(g, b); g.built = fore2;
     const pc = (v: number) => `${Math.round(v * 100)} %`;
     return [
@@ -2194,7 +2235,7 @@ SCENARIER.buskar = {
       [`den som samlar vid en buske hittar fler grenar (${gren} mot ${grenUtan})`, gren > 1 && grenUtan === 1],
       ['en buske brinner lätt', SIM.BRAND.buske[0] >= SIM.BRAND.hog[0]],
       ['buskarna sparas med byn', lika],
-      ['där något byggs försvinner busken', bort],
+      ['där något byggs står busken kvar tills den röjs', kvarBygge && bort],
     ];
   },
 };
@@ -2336,7 +2377,7 @@ SCENARIER.styckning = {
     const tSvag = bar(svag), kvarSvag = SIM.styckaFallt(s, svag, tSvag, 'varg'), delar = Math.ceil(SIM.viktOf('varg') / SIM.viktOf('vargdel') - 1e-9);
     const hog = hogar();
     // delarna slaktas vid bänken
-    setMat(s, {}); setAmount(s, 'vargkott', 0); setAmount(s, 'vargdel', 2);
+    setMat(s, {}); setAmount(s, 'vargkott', 0); s.stackar = SIM.stacksOf(s).filter(q => q.k !== 'vargdel'); SIM.changed(s); setAmount(s, 'vargdel', 2); // båda i förrådet: ingen kvar i högen där vargen föll
     bearbetaVid(s, svag, SIM.DJUR.vargdel, 2);
     const kott = amountOf(s, 'vargkott');
     return [
@@ -2366,16 +2407,16 @@ SCENARIER.radjur = {
     const p0 = living(s0).find(q => SIM.ageOf(q, s0.now) >= 16)!;
     const prova = (verktyg: string | undefined, n: number, styrka?: number) => {
       const ut = { fallt: 0, radmal: 0, del: 0, hel: 0 };
-      const s = cloneState(s0), p = SIM.byId(s, p0.id)!;
+      const s = cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now;
       if (styrka !== undefined) p.pot = { ...p.pot, styrka };
       p.tek = { ...p.tek, kniv: 1 }; SIM.newTing(s, 'kniv', 1, p.id);
       for (let i = 0; i < n; i++) {
+        s.now = t0;
         const tk = jaktFran(s, p, verktyg, r0, { stackar: [] });
-        p.x = r0.x - 8; p.y = r0.y;
-        SIM.jaktForsok(s, p, tk);
-        if (!tk.jf) continue;
-        if (SIM.arRadjur(tk.jf.id)) ut.radmal++;
-        SIM.jaktKlar(s, p, tk);
+        Object.assign(p, smygPlats(s, r0, 8, Math.PI + i));
+        const f = smygTill(s, p, tk); if (!f) continue;
+        if (SIM.arRadjur(f.id)) ut.radmal++;
+        jaktKlart(s, p, tk);
         if (tk.items?.radjur) { ut.fallt++; ut.hel++; }
         if (tk.items?.radjurdel) { ut.fallt++; ut.del++; }
         p.skador?.splice(0); p.health = 1;
@@ -2427,15 +2468,15 @@ SCENARIER.faglar = {
     const mal = SIM.faglarOf(s0, s0.now).find(d => !SIM.djurOf(s0, s0.now).some(k => Math.hypot(k.x - d.x, k.y - d.y) < 12) && !SIM.radjurOf(s0, s0.now).some(k => Math.hypot(k.x - d.x, k.y - d.y) < 30));
     const ut = { forsok: 0, fagel: 0, fallt: 0 };
     if (mal) {
-      const s = cloneState(s0), p = SIM.byId(s, p0.id)!;
+      const s = cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now;
       for (let i = 0; i < 200; i++) {
+        s.now = t0;
         const tk = jaktFran(s, p, 'flintspjut', mal, { faglarBorta: undefined, stackar: [] });
-        p.x = mal.x - 6; p.y = mal.y;
-        SIM.jaktForsok(s, p, tk);
-        if (!tk.jf) continue;
+        Object.assign(p, smygPlats(s, mal, 6, Math.PI + i));
+        const f = smygTill(s, p, tk); if (!f) continue;
         ut.forsok++;
-        if (SIM.arFagel(tk.jf.id)) ut.fagel++;
-        SIM.jaktKlar(s, p, tk);
+        if (SIM.arFagel(f.id)) ut.fagel++;
+        jaktKlart(s, p, tk);
         if (tk.items?.fagel) ut.fallt++;
         p.skador?.splice(0); p.health = 1;
       }
@@ -2638,7 +2679,7 @@ SCENARIER.bjornjakt = {
       for (const q of living(s)) (q.tek ??= {}).kniv = 1;
       const b = SIM.bjornarOf(s).find(d => d.art === 'bjorn')!;
       s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: vuxna[0].id };
-      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { s.bjornJakt!.timme = undefined; SIM.bjornSteg(s); }
+      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { SIM.bjornjaktTimme(s, 3600); }
       const jagare = s.bjornJakt?.jagare?.length ?? 0;
       if (!jagare) return { s, jagare, b };
       for (let i = 0; i < 12 * 5 * 60 / 5 && (s.stat?.bjornstrid ?? 0) + (s.stat?.bjornjaktGick ?? 0) === 0; i++) step(s, BEAT);

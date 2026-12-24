@@ -23,10 +23,13 @@ import { NYCKELTAL, Nyckeltal, tal } from './nyckeltal';
 import { lyssnaPaTexter } from '../sim/berattelser';
 import { gastLever } from '../sim/gast';
 import { radVakt } from '../sim/rad';
+import { vacktLarm } from '../sim/vackt';
 import { LAGERKOLL, lagerVakt } from '../sim/lager';
 import { kronikaKat } from '../sim/historik';
 import { DODSORSAKER } from '../sim/liv';
 import { gangLangsam, gangVakt } from '../sim/gang';
+import { valVakt } from '../sim/val';
+import { valRaknare } from './valvakt';
 import { kollaText, konI, titta } from './textkoll';
 export const BEAT = 300; // fem minuter i spelet per anrop av step i testerna; simuleringen tar så många slag (KLOCKA.slag) som ryms
 
@@ -61,6 +64,10 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   gangVakt.lyss = (s, p, rutor, mork) => { const t = gangLangsam(s, p, rutor, mork); if (t) larm('långsam gång', () => t); };
   // inget svävar (steg 11.1.77): den som tar något ur en stack står vid den
   uttagVakt.lyss = (_s, p, k, _n, x, y) => { if (p && svavar(p, x, y)) larm('svävar', () => `${p.name} (${p.task?.act ?? 'ingen uppgift'}) tog ${k} ${Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y).toFixed(0)} rutor bort`); };
+  // ingen väljer samma sak om och om igen (valvakt.ts)
+  valVakt.lyss = valRaknare(text => larm('valslinga', () => text)).lyss;
+  // den väckta byn stämmer med sin rad när den är byggd (steg 16.3.273)
+  vacktLarm.lyss = (typ, text) => larm(typ, () => text);
   const lagerkoll0 = { pa: LAGERKOLL.pa, n: LAGERKOLL.n }; // ställs tillbaka sist, så att ett scenario som kör en by inte lämnar vakten på
   LAGERKOLL.pa = true; LAGERKOLL.fel.length = 0; // förrådets minne per slag och rutnätet jämförs med nyräknade (steg 12.1.186)
   const sedda = new WeakSet<object>(); // arbetena som vakten för arbetstiderna redan sett (steg 9.2.63)

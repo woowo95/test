@@ -42,6 +42,10 @@ export function slagAv(pid: number, nu: number): { andel: number; mot: { x: numb
 export function streckNu(nu: number): { h: SlagBild; kvar: number }[] {
   return aktiva.filter(h => nu >= h.t && nu <= h.t + SLAGBILD.streck).map(h => ({ h, kvar: 1 - (nu - h.t) / SLAGBILD.streck }));
 }
+// det som kastats eller skjutits och är i luften vid tiden nu, i fart rutor i sekunden: hur långt det kommit (0–1, steg 16.3.401)
+export function kastNu(nu: number, fart: number): { h: SlagBild; k: number }[] {
+  return aktiva.filter(h => h.kast && nu >= h.t).map(h => ({ h, k: (nu - h.t) / Math.min(SLAGBILD.streck, Math.max(1, Math.hypot(h.mx - h.fx, h.my - h.fy)) / fart * 1000) })).filter(x => x.k < 1);
+}
 // kämpen som är personen p i en strid på kartan: vapnet, den hen har som mål, om hen ligger, och om hen bär en fallen (bar) eller
 // bärs (buren, steg 12.1.87)
 export function kartKampe(s: State, p: Person) {
