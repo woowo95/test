@@ -16342,6 +16342,16 @@ SCENARIER.flodforrad = {
       kor(s, 8);
       ut.push([`åtta timmar med vattnet kvar (${s.flod?.niva ?? 0} rutor): stammen har kvar sin ved (${s.stockar?.find(k => k.id === 9001)?.ved ?? 0} av 12)`, !!s.flod && s.stockar?.find(k => k.id === 9001)?.ved === 12]);
     }
+    { // stammen på Förbättra: ett påbörjat arbete väger mer (VAL.forbStam), men bara när stammen går att hugga
+      const { s, u, p } = grund(); SIM.newTing(s, 'yxa', 1, p.id);
+      SIM.setAmount(s, 'ved', 5); s.stockar = []; // (under taket: veden väger något på Förbättra)
+      const poang = (w: SIM.State) => { const v = SIM.cloneState(w); return SIM.forbattraKandidater(v, living(v).find(y => y.id === p.id)!).find(x => x.id === 'fyllaVed')?.sc ?? 0; };
+      const med = (w: SIM.State) => { const v = SIM.cloneState(w); v.stockar = [{ id: 9002, x: u.x + 0.5, y: u.y + 0.5, ved: 12, grenar: 6, av: p.id }]; return v; };
+      const v = SIM.cloneState(s); torrt(v);
+      const utan0 = poang(s), med0 = poang(med(s)), utan1 = poang(v), med1 = poang(med(v));
+      ut.push([`stammen under vattnet ändrar inte poängen för att fylla på med ved (${utan0.toFixed(3)} utan och ${med0.toFixed(3)} med)`, utan0 > 0 && med0 === utan0]);
+      ut.push([`när vattnet sjunkit höjer den poängen (${utan1.toFixed(3)} utan och ${med1.toFixed(3)} med)`, utan1 > 0 && med1 > utan1 * 1.01]);
+    }
     { // det som snart ruttnar: gammal mat under vattnet gör inte att det är bråttom med maten som går att nå
       const { s, u } = grund(), hemma = nara(s, i => !SIM.iVattnetNu(s, i) && SIM.garAttNa(s, i % W, Math.floor(i / W))), kott = (a: { k: string }) => a.k === 'kott';
       SIM.setAmount(s, 'kott', 0); lagg(s, 'kott', 6, hemma);
