@@ -223,6 +223,7 @@ export interface Task {
   mx?: number; my?: number; // där man står för att arbeta på rutan (tx, ty), en grannruta (steg 9.2.47)
   stod?: { x: number; y: number }; // där hen stod vid platsen (site) när hen gick efter materialet: räckhållet räknas därifrån, och hen går tillbaka dit (steg 16.3.551, hamtning.ts)
   hamta?: Record<string, number>; // på väg till förrådet efter materialet till arbetet vid site, så här mycket av varje (steg 11.1.74, hamtning.ts)
+  hamtaTing?: number; // redskapet resenären går efter till packningen (hamtaRedskap i resa.ts, steg 16.3.557)
   hamtad?: 1; // materialet är hämtat och bärs i items (ägarna i ag): arbetet tar det först (steg 11.1.74)
   vanda?: 1; // allt fick inte plats i bördan: det burna läggs vid platsen och hen går efter resten (hamtning.ts)
   mask?: number; // fiske: maskar på kroken till metspöet
@@ -474,6 +475,7 @@ export interface State {
   arbBehov?: { arb: Record<'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron', number>; mal?: Record<string, { b: number; t: number }>; brist?: Record<string, number>; bv?: number; vantar?: number }; // vantar: hur akut allt annat arbete som väntar är (steg 16.2.1); byns behov för arbetsordningen och arbetarna för varje rad, räknat en gång i timmen (val.ts steg 6.1.12–6.1.13; materialens buffert och lagrets plats, forradsmal.ts steg 6.2.14)
   resMatBehov?: [number, number][]; // portionerna mat som håller som resorna saknade när de vägdes, vägt efter resans värde (steg 15.1.94, resMatVill i matlagning.ts)
   krukBehov?: KrukBehov[]; // lerkrukorna byn behövde när ett arbete inte hittade någon ledig (steg 16.3.209, krukSaknas i vatskor.ts)
+  karlBehov?: [number, number, string][]; // behållarna för vatten resorna behövde: tiden, så många byn skulle ha och sorten (steg 16.3.557, karlVill i forradsmal.ts)
   taltBehov?: [number, number][]; sadelBehov?: [number, number][]; facklaBehov?: [number, number][]; // facklaBehov: hur många som samtidigt behövde en fackla när någon inte fick någon (steg 16.3.57, facklaSaknas i ljus.ts); // tälten resorna med en natt på vägen behövde när de packades: tiden och antalet (steg 11.11.1, taltVill i forradsmal.ts)
   actForbruk?: Record<string, Record<string, number>>; // det varje handling tagit ur förrådet, glidande som forbruk (stationensHyllor, steg 16.1.171)
   forbruk?: Record<string, number>; // materialen som tagits ur förrådet, ett glidande medel över FORRAD.forbrukDygn (forradsmal.ts, steg 6.2.14)

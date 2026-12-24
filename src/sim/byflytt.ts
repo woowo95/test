@@ -242,9 +242,9 @@ export function radFlytt(s: State, vl: Varlden, r: VarldRad, n: number) {
   let x = varldSlump(vl, r.nr, n, A.mal) * sum, val = mal[mal.length - 1];
   for (const m of mal) { x -= m.vikt; if (x < 0) { val = m; break; } }
   r.tal.folk -= ant;
+  if (!skickaFlytt(s, vl, r.nr, val.r.nr, ant, periodSlut(vl, 'timme', n), val.dygn, undefined, flyttGang(r))) { r.tal.folk += ant; return; } // maten eller vattnet räcker inte dit: de stannar (steg 16.3.557); annars går de dit som en färd (steg 15.1.85), med barn och gamla (steg 16.3.310)
   if (val.r.sort === 'rovarlager') lagerProv.kom?.(vl, val.r, r, ant, 'hunger');
   mots(vl, r.nr, val.r.nr);
-  skickaFlytt(s, vl, r.nr, val.r.nr, ant, periodSlut(vl, 'timme', n), val.dygn, undefined, flyttGang(r)); // de går dit som en färd (steg 15.1.85), med barn och gamla (steg 16.3.310)
 }
 
 // de som lämnar huvudbyn (emigrate i liv.ts) väljer en by i världen på samma sätt och kommer fram efter restiden; slumpen är
