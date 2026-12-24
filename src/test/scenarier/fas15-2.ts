@@ -79,6 +79,10 @@ SCENARIER.handlarbyte = {
     for (const p of SIM.living(s)) if (p.task?.act === 'handla') p.task = undefined;
     const k = 'skinn';
     SIM.put(s, k, 12, { [a.id]: 12 }); // a har mycket mer än hen behöver
+    // handlaren kommer från en skogsbygd där veden är billig (RADPRIS.vanligt under det vanliga priset), och a känner till det priset. a har nytta av
+    // de tre första famnarna, och veden utöver dem är överflöd (steg 16.3.459), så veden måste vara billig för att räcka till ett skinn
+    const rad = SIM.klanById(s, SIM.hp(s, h).gast!.klan)!;
+    SIM.sattKlanPris(s, rad, { [k]: 1, ved: 1 - SIM.RADPRIS.vanligt }); SIM.larPris(s, a, rad.rad!, 'ved', 1);
     const fore = SIM.ownsAmount(s, a, k), silver0 = SIM.ownsAmount(s, a, 'silver'), rep0 = SIM.ownsAmount(s, a, 'ved');
     const va = SIM.handlaVal(s, a);
     const st = va ? helAffar(s, a).steg : [];
