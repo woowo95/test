@@ -913,13 +913,15 @@ export function froBrist(s: State, bar?: Partial<Record<string, number>>) {
   return Math.max(0, b);
 }
 
+// växer det så rikt på platsen att den som går dit plockar där (malHar i rundmal.ts, samma mått)? Annars gick hen dit och vände, om och om igen
+const plockar = (s: State, at: { x: number; y: number }) => vildFronRik(s, Math.floor(at.x), Math.floor(at.y)) >= RUNDMAL.rik;
 // var man plockar vilda frön med flit (val.ts, steg 2.10.11): den rikaste rutan med vilda grödor inom en halv dags gång,
 // och närmare är bättre. Ingen när byn har nog frön eller inget växer. Samma plats för alla under timmen (regel 4)
 const vildCache = new WeakMap<State, { key: number; at?: { x: number; y: number } }>();
 export function vildFronPlats(s: State) {
   if (vildBrist(s) <= 0) return undefined;
   const key = Math.floor(s.now / HOUR), c = vildCache.get(s);
-  if (c && c.key === key) return c.at;
+  if (c && c.key === key && (!c.at || plockar(s, c.at))) return c.at; // (är platsen tömd under timmen söks en ny)
   const mid = bynsMitt(s), fattas = new Map(VILDA_IDS.map(k => [k, froFattas(s, GRODOR[VILDA[k].groda].fro)])), vb = Math.max(...fattas.values());
   let at: { x: number; y: number } | undefined, bs = 0;
   for (let y = Math.max(0, Math.floor(mid.y - PLATS.dagY)); y < Math.min(H, mid.y + PLATS.dagY); y++) for (let x = Math.max(0, Math.floor(mid.x - PLATS.dagX)); x < Math.min(W, mid.x + PLATS.dagX); x++) {
@@ -927,7 +929,7 @@ export function vildFronPlats(s: State) {
     for (const k of VILDA_IDS) if (fattas.get(k)! > 0) r += richness(s, k, x + 0.5, y + 0.5) * fattas.get(k)!; // platsen efter bristen: de grödor vars frön fattas, mer ju mer som fattas
     if (r < ODLING.froLeta * vb) continue;
     const sc = r / (1 + utanforByn(s, x, y) / ODLING.vildAvst);
-    if (sc > bs) { bs = sc; at = { x: x + 0.5, y: y + 0.5 }; }
+    if (sc > bs && plockar(s, { x, y })) { bs = sc; at = { x: x + 0.5, y: y + 0.5 }; }
   }
   vildCache.set(s, { key, at });
   return at;
@@ -1141,3 +1143,4 @@ utsadeKrok.av = utsade; utsadeKrok.behall = utsadeBehall; utsadeKrok.ar = k => F
 import { paMyr } from './myr'; // inget fält på myren (steg 12.1.1)
 import { TANKELAGE } from './tankelage';
 import { tanke } from './tankar';
+import { RUNDMAL } from './rundmal';

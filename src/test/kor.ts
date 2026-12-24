@@ -63,7 +63,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   // inget svävar (steg 11.1.77): den som tar något ur en stack står vid den
   uttagVakt.lyss = (_s, p, k, _n, x, y) => { if (p && svavar(p, x, y)) larm('svävar', () => `${p.name} (${p.task?.act ?? 'ingen uppgift'}) tog ${k} ${Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y).toFixed(0)} rutor bort`); };
   // ingen väljer om samma sak om och om igen (by 1511 i facit före v548: någon valde att torka 2 700 gånger på en timme och fick inget
-  // gjort). Per person och handling i varje timme i verkligheten; en arbetsam timme med korta pass har upp till ett par dussin val
+  // gjort). Per person och handling i varje timme i verkligheten; den som vårdar väljer om ungefär 60 gånger i timmen, oftast av allt
   const val0 = valVakt.lyss, valda = new Map<string, number>(); let valTimme = -1;
   valVakt.lyss = (b, p, fore) => {
     val0?.(b, p, fore);

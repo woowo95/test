@@ -975,7 +975,7 @@ const minus = (ag: Del | undefined, d: Del | undefined) => { if (!ag) return ag;
 let laggsBlot = false;
 // uttaget svarar hur mycket av veden som var blöt (steg 12.1.241): den som tar ger ett Uttag, och takeOwn lägger till den blöta
 // veden den tog ur stackarna (och ur det någon bär, efter hur blött det är) där (takeFuel i eld.ts, hamtat i hamtning.ts)
-export interface Uttag { blot: number; hela?: boolean; torr?: boolean } // hela: det som tas bärs bort i hela saker (hämtningen), så ägarnas påbörjade delar ligger kvar; torr: bara ur de torra högarna (det som ska vara torrt, Hamtas.torr i hamtning.ts)
+export interface Uttag { blot: number; hela?: boolean; torr?: boolean; exakt?: boolean } // exakt: bara slaget självt, inte det som kan användas i stället (Hamtas.exakt); hela: det som tas bärs bort i hela saker (hämtningen), så ägarnas påbörjade delar ligger kvar; torr: bara ur de torra högarna (det som ska vara torrt, Hamtas.torr i hamtning.ts)
 // bördan t fick g ved till, varav b blöt: så stor del av veden hen bär som är blöt
 export function vedIBordan(t: Task, had: number, g: number, b: number) { if (g > 0) t.blotVed = Math.min(1, ((t.blotVed ?? 0) * had + b) / (had + g)); }
 // högen som flyttas (ingetIElden, steg 12.1.208): en ny hög får dess väta och torkning

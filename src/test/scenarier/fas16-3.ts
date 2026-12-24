@@ -7357,11 +7357,47 @@ SCENARIER.torkandras = {
     const a = by('barn'), v = by('vuxen'), b = by('byn'), arliga = a.vuxna.every(q => SIM.aldrigStjal(a.s, q));
     const kanA = a.vuxna.map(q => SIM.kanTorka(a.s, q)), kanV = v.vuxna.map(q => SIM.kanTorka(v.s, q)), kanB = b.vuxna.map(q => SIM.kanTorka(b.s, q));
     const la = lev(a.s), lb = lev(b.s);
+    // den som torkar har byns torkade rölleka inom räckhåll och den råa längre bort i lagret: den torkade går inte att torka igen,
+    // så den råa hämtas
+    const c = by('byn'), z = SIM.zonesOf(c.s)[0]!, p = c.vuxna[0]!;
+    SIM.setAmount(c.s, 'rolleka', 0); c.s.stackar = c.s.stackar!.filter(a => !SIM.inZone(z, a.x, a.y)); z.w = Math.max(z.w, 6);
+    for (const [k, x] of [['rolleka', z.x], ['torrrolleka', z.x + z.w - 1]] as const) c.s.stackar.push({ k, n: 10, c: 1, x, y: z.y });
+    SIM.touch(c.s); p.x = z.x + z.w - 0.5; p.y = z.y + 0.5;
+    p.task = { act: 'torka', phase: 'go', tx: p.x, ty: p.y, until: c.s.now + HOUR, carry: 0 } as SIM.Task;
+    const dit = SIM.hamtaForst(c.s, p, p.task) && Math.hypot(p.task.tx - z.x - 0.5, p.task.ty - z.y - 0.5) < 2.5, slag = Object.keys(p.task.hamta ?? {});
     return [
       [`ett barn äger röllekan: ingen av de ${a.vuxna.length} vuxna, som aldrig tar av andra (${arliga}), kan torka den (${kanA.join(', ')})`, arliga && a.vuxna.length > 1 && kanA.every(k => !k)],
       [`en vuxen äger den: hen kan (${kanV[0]}), men inte de andra (${kanV.slice(1).join(', ')})`, kanV[0] === true && kanV.slice(1).every(k => !k)],
       [`byn äger den: alla kan (${kanB.join(', ')}), och på fyra timmar hänger den på ställningen (${lb.hanger})`, kanB.every(k => k) && lb.hanger > 0],
+      [`med byns torkade rölleka intill ställningen går hen ändå till den råa (${dit}) och hämtar bara den (${slag.join(', ')})`, dit && slag.join() === 'rolleka'],
       [`ingen väljer att torka barnets rölleka gång på gång (som mest ${la.mest} val av en person på fyra timmar)`, la.mest <= 5],
     ];
+  },
+};
+
+SCENARIER.kastburet = {
+  text: 'Steg 3.7.3 och 8.7.4: ett spjut som ligger i någon annans börda kan ägaren inte kasta. Det ligger kvar i bördan och hamnar inte också på marken. Ett spjut ägaren har i handen landar på marken',
+  kor: () => {
+    const s = SIM.createState(1, START), [p, q] = living(s).filter(r => SIM.ageOf(r, s.now) >= 18) as [SIM.Person, SIM.Person];
+    const t = SIM.addTool(s, 'fiskespjut', p), kasta = () => SIM.kastat(s, p, 'fiskespjut', 3, p.x + 2, p.y, () => 0.999);
+    t.hos = undefined; t.x = t.y = undefined; t.lass = q.id; kasta(); const buret = t.lass === q.id && t.x === undefined;
+    t.lass = undefined; t.hos = p.id; kasta(); const iHanden = t.hos === undefined && t.x !== undefined;
+    return [[`spjutet i en annans börda ligger kvar där (${buret})`, buret], [`spjutet i handen landar på marken (${iHanden})`, iHanden]];
+  },
+};
+
+SCENARIER.fronplats = {
+  text: 'Steg 2.10.11: platsen man går till för att plocka vilda frön är en plats där hen också plockar när hen är framme (samma mått, malHar). Töms den under timmen väljs en ny eller ingen. Annars gick hen dit och vände, om och om igen',
+  kor: () => {
+    let n = 0, fel = 0, tomda = 0, felTomd = 0;
+    for (let fro = 1; fro <= 12; fro++) {
+      const s = SIM.createState(fro, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 9); for (const q of s.people) q.tek = { ...q.tek, odling: 1 };
+      for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0); SIM.touch(s);
+      const at = SIM.vildFronPlats(s); if (!at) continue;
+      n++; if (!SIM.malHar(s, { fron: true })!(Math.floor(at.x), Math.floor(at.y))) fel++;
+      for (const k of Object.keys(SIM.VILDA) as (keyof typeof SIM.VILDA)[]) SIM.takeFrom(s, k, at.x, at.y, 1e6); // tömd
+      const ny = SIM.vildFronPlats(s); tomda++; if (ny && !SIM.malHar(s, { fron: true })!(Math.floor(ny.x), Math.floor(ny.y))) felTomd++;
+    }
+    return [[`platsen är rik nog att plocka på (${n - fel} av ${n} byar)`, n > 0 && fel === 0], [`också när den tömts väljs aldrig en plats som inte går att plocka på (${tomda - felTomd} av ${tomda})`, felTomd === 0]];
   },
 };
