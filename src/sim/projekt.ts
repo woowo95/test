@@ -214,7 +214,8 @@ const redskap = (g: string): ProjektDef => {
       return Math.max(slag, PROJEKT_TAL.overBuffert * Math.min(1, (tak > v ? (tak - har) / (tak - v) : 0) + utbytbara(s, g) / v));
     },
     ko: { act: g as Act, get min() { return (RECEPT as Record<string, { min?: number } | undefined>)[g]?.min ?? 0; }, saknas: s => Math.max(0, Math.ceil(villAv(s, g) - harAv(s, g) - 1e-9)) },
-    egen: (s, fam) => villAv(s, g) > 0 && !tingOf(s).some(t => t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0, // ingen i familjen äger ett
+    // ingen i familjen äger ett. Ett ämbetes plagg (ambete i PLAGG) är byns: ingen familj saknar ett eget, som med banret (steg 16.3.512)
+    egen: (s, fam) => villAv(s, g) > 0 && !GORS[g].every(k => SAKER[k]?.klad?.ambete) && !tingOf(s).some(t => t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0,
     sista: GORS[g].some(formasAvLera) ? (s, p, fam) => {
       const v = krukaBrannaVal(s, p, g);
       return v && { u: krukaBrannUppgift(v.t), brist: krukaBrannBrist(s, v.t, p), egen: v.t.agare === p.id && villAv(s, g) > 0 && !tingOf(s).some(t => brandEllerPaVag(s, t, p) && t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0 };

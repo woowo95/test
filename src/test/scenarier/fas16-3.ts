@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515 och 16.3.535).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528 och 16.3.535).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17569,6 +17569,202 @@ SCENARIER.ruspratsam = {
       [`när ruset gått över är de lika många som förut (${t(over)} mot ${t(nykter)}, ${SIM.rusPrat(o.p)} gånger)`, SIM.rusPrat(o.p) === 1 && o.topp > 1 && Math.abs(over / nykter - 1) < 0.1],
       [`på kvällen väljer den berusade oftare att gå och umgås (${t(vO)} procent av fritiden med öl och ${t(vS)} med giftsvamp mot ${t(vN)} nykter)`, vO > vN + 2 && vS > vN + 2],
       [`lusten att umgås växer lika mycket som samtalen, dag och kväll (${[...lust('ol'), ...lust('svamp')].map(x => x.toFixed(2)).join(', ')}), och är som förut när ruset gått över`, (['ol', 'svamp'] as const).every(r => lust(r).every(x => Math.abs(x - by(1, r).topp) < 1e-9)) && lust('over').every(x => Math.abs(x - 1) < 1e-9)],
+    ] as [string, boolean][];
+  },
+};
+
+// steg 16.3.511: ledarens mantel värmer som en kappa (PLAGG_DEF.mantel i klader.ts)
+SCENARIER.mantelvarme = {
+  text: 'Steg 16.3.511: ledarens mantel värmer som en kappa. Samma ledare ute i 10 minusgrader förlorar lika mycket mindre värme med en mantel av ylle som med en kappa av ylle, och är lika varm efter en timme. En mantel av harskinn tar mindre, eftersom skinnet värmer mindre',
+  kor: () => {
+    const TEMP = -10;
+    // byns ledare står ute och har bara plagget k på sig, som hen själv tagit på (stepKlader)
+    const ute = (k?: string) => {
+      const s = SIM.createState(3, START), p = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)[0]!;
+      satLedare(s, p); s.ting = SIM.tingOf(s).filter(t => !SIM.SAKER[t.k]?.klad); s.fire.lit = false; p.blot = undefined;
+      if (k) { const m = SIM.newTing(s, k, 1, SIM.BYN); m.x = Math.floor(p.x); m.y = Math.floor(p.y); SIM.stepKlader(s); }
+      const v = SIM.varmeDelar(s, p, SIM.coldOf(TEMP), new Map(), TEMP);
+      return { kyla: v.kyla, varm: SIM.nyVarme(0.8, v, 1), bar: SIM.paSig(s, p).map(t => t.k).join() };
+    };
+    const utan = ute(), mantel = ute('mantel_ylle'), kappa = ute('kappa_ylle'), har = ute('mantel_kaninskinn');
+    const tar = (x: { kyla: number }) => 1 - x.kyla / utan.kyla, pr = (x: { kyla: number }) => `${(100 * tar(x)).toFixed(0)} procent`;
+    return [
+      [`ledaren har plagget på sig och inget annat (${[mantel, kappa, har].map(x => x.bar).join(', ')}; ${utan.bar || 'inget'})`, mantel.bar === 'mantel_ylle' && kappa.bar === 'kappa_ylle' && har.bar === 'mantel_kaninskinn' && utan.bar === ''],
+      [`en mantel av ylle tar bort lika stor del av kylan som en kappa av ylle (${pr(mantel)} mot ${pr(kappa)})`, tar(kappa) > 0.1 && Math.abs(tar(mantel) - tar(kappa)) < 1e-9],
+      [`en timme ute i ${-TEMP} minusgrader gör ledaren lika kall i dem (värmen ${mantel.varm.toFixed(3)} och ${kappa.varm.toFixed(3)}, utan plagg ${utan.varm.toFixed(3)})`, Math.abs(mantel.varm - kappa.varm) < 1e-9 && mantel.varm > utan.varm],
+      [`en mantel av harskinn värmer, men mindre (${pr(har)})`, tar(har) > 0.1 && tar(har) < tar(mantel) - 0.1],
+    ] as [string, boolean][];
+  },
+};
+
+// steg 16.3.512: vem ett ämbetes plagg passar och att det följer ämbetet står i PLAGG (fälten for och ambete), och kläderna frågar
+// fälten. Ett påhittat plagg med samma två fält på huvudet, och ingen annan ändring, gör som manteln
+SCENARIER.ambetsplagg = {
+  text: 'Steg 16.3.512: ämbetets plagg är en rad i registret. En påhittad krona på huvudet, med fälten for (ledare) och ambete och ingen annan ändring, bärs av ledaren i stället för mössan, tas av när ledaren avsätts och går till nästa ledare. Ingen annan tar den, hur varm den än är, och en hjälm tas inte av för den. Utan fältet ambete byter ledaren inte till den. Manteln gör likadant på kroppen. Plagget är byns från det att en bybo gjort det: den som sydde det har det inte över att byta bort, ingen familj vill ha ett eget, och en mantel som sömmaren ägde i en äldre by lämnas till byn',
+  kor: () => {
+    const S = SIM.SAKER as Record<string, SIM.SakDef | undefined>, kl = SIM.KLAD_SLAG as string[];
+    // en krona som är sval, så att ingen skulle välja den för värmens skull
+    S.provkrona = { ...S.mossa_kaninskinn!, namn: 'Krona', grupp: 'provkrona', klad: { plats: 'huvud', varme: -0.1, dygn: 10, for: 'ledare', ambete: true } };
+    kl.push('provkrona');
+    const krona = S.provkrona!.klad!;
+    // en by där alla som plagget eget passar har ett på platsen (mössan, rocken; ingen behöver låna ledarens), och v[3] har gjort
+    // ämbetets plagg k den vanliga vägen (toolDone). Det ligger fritt i byn.
+    // Den andra är ledare, så att den första får välja kläder före hen
+    const by = (k: string, eget: string) => {
+      const s = SIM.createState(3, START), v = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), l = v[1]!, plats = S[k]!.klad!.plats;
+      s.ting = SIM.tingOf(s).filter(t => S[t.k]?.klad?.plats !== plats);
+      const egna = SIM.living(s).filter(p => SIM.kladFor(s, p, eget)).map(p => { const t = SIM.newTing(s, eget, 1, p.id); t.bar = p.id; t.x = t.y = undefined; return t; });
+      satLedare(s, l);
+      const fore = new Set(SIM.tingOf(s)); SIM.toolDone(s, v[3]!, k);
+      const t = SIM.tingOf(s).find(q => !fore.has(q) && q.k === k)!; t.bar = t.hos = undefined; t.x = Math.floor(v[0]!.x); t.y = Math.floor(v[0]!.y);
+      return { s, v, l, t, egna, plats };
+    };
+    const pa = (b: ReturnType<typeof by>, p: SIM.Person) => SIM.paSig(b.s, p).filter(t => SIM.kladPlatser(t.k).includes(b.plats));
+    // de som har plagget över att byta bort eller sälja (BRUK_PLAGG.over, och brukAv som handeln frågar)
+    const harOver = (s: SIM.State, k: string) => SIM.living(s).filter(p => SIM.BRUK_PLAGG.over!(s, p, k) || SIM.brukAv(k).over!(s, p, k)).map(p => p.id);
+    // hela följden: ledaren tar det, avsätts, och nästa ledare tar det
+    const foljd = (k: string, eget: string) => {
+      const b = by(k, eget), { s, v, l, t } = b, nasta = v[2]!;
+      const byns = t.av === v[3]!.id && t.agare === SIM.BYN; let ingenOver = !harOver(s, k).length;
+      SIM.stepKlader(s); SIM.stepKlader(s);
+      ingenOver &&= !harOver(s, k).length; // också medan ledaren har det på sig
+      const ledaren = t.bar === l.id && pa(b, l).length === 1, av = b.egna.find(q => q.agare === b.l.id)!.bar === undefined;
+      const andra = SIM.living(s).every(p => p === l || !pa(b, p).includes(t));
+      SIM.slutarStyre(s, 'avsattes'); SIM.stepKlader(s);
+      ingenOver &&= !harOver(s, k).length;
+      const tappat = t.bar === undefined, igen = pa(b, l).some(q => q.k === eget);
+      satLedare(s, nasta); SIM.stepKlader(s);
+      const gar = t.bar === nasta.id && pa(b, nasta).length === 1 && t.agare === SIM.BYN;
+      ingenOver &&= !harOver(s, k).length;
+      return { byns, ingenOver, ledaren, av, andra, tappat, igen, gar };
+    };
+    const ord = (x: ReturnType<typeof foljd>) => Object.entries(x).filter(([, v]) => !v).map(([n]) => n).join(', ') || 'allt stämmer';
+    const radRustning = (k: string, rust: string) => { // ledaren har en rustning på platsen
+      const b = by(k, rust); SIM.stepKlader(b.s);
+      return b.t.bar === undefined && b.egna.find(q => q.agare === b.l.id)!.bar === b.l.id;
+    };
+    // den som fryser utan något på platsen: får hen hämta plagget för att bli varm (varmarePlagg)?
+    const hamtar = (k: string) => { const b = by(k, 'mossa_kaninskinn'); b.s.ting = SIM.tingOf(b.s).filter(t => !S[t.k]?.klad || t === b.t); return [b.v[0]!, b.l].some(p => SIM.varmarePlagg(b.s, p).some(x => x.t === b.t)); };
+    try {
+      const reg = SIM.PLAGG.mantel.for === 'ledare' && !!SIM.PLAGG.mantel.ambete && kl.filter(k => SIM.kladAv(k)?.plagg === 'mantel').every(k => S[k]!.klad!.for === 'ledare' && !!S[k]!.klad!.ambete)
+        && SIM.PLAGG_LIST.filter(pl => SIM.PLAGG[pl].ambete).join() === 'mantel';
+      const kr = foljd('provkrona', 'mossa_kaninskinn'), ma = foljd('mantel_kaninskinn', 'rock_vargskinn');
+      // utan fältet ambete är plagget sömmarens, och hen har det över: det är fältet som gör det byns
+      delete krona.ambete;
+      let sommarens; try { const b = by('provkrona', 'mossa_kaninskinn'); sommarens = b.t.agare === b.v[3]!.id && harOver(b.s, 'provkrona').join() === String(b.v[3]!.id); } finally { krona.ambete = true; }
+      // byn vill ha en mantel åt ledaren, och ingen familj vill ha en egen, varken före eller efter att den sytts
+      const m = by('mantel_kaninskinn', 'rock_vargskinn'); m.s.styre!.sedan = m.s.now - 8 * SIM.DAY;
+      for (const q of m.v) if (q !== m.l) SIM.getRel(m.s, m.l, q).op = 90;
+      const vill = SIM.villAv(m.s, 'mantel'), P = SIM.PROJEKT.mantel!, egna = () => m.v.filter(p => P.egen!(m.s, [p], p) > 0).length;
+      const efter = egna(), bristEfter = P.brist(m.s); m.s.ting = SIM.tingOf(m.s).filter(t => t !== m.t);
+      const fore = egna(), bristFore = P.brist(m.s), rock = m.v.filter(p => { const s2 = m.s; s2.ting = SIM.tingOf(s2).filter(t => SIM.kladAv(t.k)?.plagg !== 'rock'); return SIM.PROJEKT.rock!.egen!(s2, [p], p) > 0; }).length;
+      // en by sparad innan plagget blev byns: sömmaren äger manteln och har den över
+      const g = by('mantel_kaninskinn', 'rock_vargskinn'); g.t.agare = g.v[3]!.id; const overForut = harOver(g.s, g.t.k).length; g.s.v = 94;
+      const ny = SIM.migrate(JSON.parse(SIM.serialize(g.s))), nyM = SIM.tingOf(ny).find(t => t.k === 'mantel_kaninskinn')!;
+      const uppgr = overForut === 1 && nyM.agare === SIM.BYN && !harOver(ny, nyM.k).length && SIM.tingOf(ny).filter(t => t.k === 'rock_vargskinn').every(t => t.agare !== SIM.BYN);
+      const hjalm = radRustning('provkrona', 'jarnhjalm_jarn'), brynja = radRustning('mantel_kaninskinn', 'ringbrynja_jarn');
+      // en varm krona: ingen annan tar den ändå
+      krona.varme = 0.6;
+      const varm = foljd('provkrona', 'mossa_kaninskinn'), kronaHamtas = hamtar('provkrona'), mantelHamtas = hamtar('mantel_kaninskinn');
+      krona.varme = -0.1;
+      // utan fälten: den svala kronan är som vilket plagg som helst, och ledaren behåller mössan. Utan ambete och for får en varm hämtas
+      delete krona.ambete;
+      let utan; try { utan = foljd('provkrona', 'mossa_kaninskinn').ledaren; } finally { krona.ambete = true; }
+      krona.varme = 0.6; delete krona.ambete; delete krona.for;
+      let fri; try { fri = hamtar('provkrona'); } finally { krona.ambete = true; krona.for = 'ledare'; krona.varme = -0.1; }
+      return [
+        ['manteln har fälten for (ledare) och ambete i PLAGG, och varje mantel har dem från sin rad', reg],
+        [`kronan och manteln är byns när en bybo gjort dem (${ord(kr)}; ${ord(ma)})`, kr.byns && ma.byns],
+        [`ingen har kronan eller manteln över att byta bort, varken när den är ny, när ledaren bär den eller efter avsättningen (${ord(kr)}; ${ord(ma)})`, kr.ingenOver && ma.ingenOver],
+        [`en krona utan fältet ambete är sömmarens, och hen har den över (${sommarens ? 'ja' : 'nej'})`, sommarens],
+        [`byn vill ha en mantel åt ledaren (${vill}; bristen ${bristFore} före och ${bristEfter} efter att den sytts), men ingen familj en egen (${fore} före och ${efter} efter), som med rocken (${rock})`, vill === 1 && bristFore === 1 && bristEfter < 1 && fore === 0 && efter === 0 && rock > 0],
+        [`i en äldre by lämnas sömmarens mantel till byn, och rockarna är kvar hos sina ägare (${uppgr ? 'ja' : 'nej'})`, uppgr],
+        [`ledaren byter mössan mot kronan, och ingen annan har den (${ord(kr)})`, kr.ledaren && kr.av && kr.andra],
+        [`den avsatta ledaren tar av kronan och tar på sig mössan igen (${ord(kr)})`, kr.tappat && kr.igen],
+        [`kronan går till nästa ledare och är byns (${ord(kr)})`, kr.gar],
+        [`en varm krona följer också ämbetet (${ord(varm)})`, Object.values(varm).every(Boolean)],
+        [`ingen hämtar kronan eller manteln för värmen (${kronaHamtas ? 'kronan hämtas' : 'kronan ligger kvar'}, ${mantelHamtas ? 'manteln hämtas' : 'manteln ligger kvar'}), men en krona utan fälten (${fri ? 'hämtas' : 'ligger kvar'})`, !kronaHamtas && !mantelHamtas && fri],
+        [`utan fältet ambete byter ledaren inte till kronan (${utan ? 'byter' : 'behåller mössan'})`, !utan],
+        [`ledaren behåller hjälmen före kronan (${hjalm ? 'ja' : 'nej'}) och ringbrynjan före manteln (${brynja ? 'ja' : 'nej'})`, hjalm && brynja],
+        [`manteln gör som förut: ledaren byter till den, den avsatta tar av den och nästa ledare får den (${ord(ma)})`, Object.values(ma).every(Boolean)],
+      ] as [string, boolean][];
+    } finally { delete S.provkrona; kl.splice(kl.indexOf('provkrona'), 1); }
+  },
+};
+
+SCENARIER.sedblekna = {
+  text: 'Steg 16.3.527: vuxnas upplevelser bleknar också i sederna. En upplevelse som flyttar en egenskap tre steg drar seden fullt första dygnet, två tredjedelar efter 15 dygn (15 år i spelet, drygt två veckor i verkligheten), en tredjedel efter 30 och inget efter 45. Samma upplevelse från barndomen drar lika mycket hela tiden, en tung bleknar hälften så fort, den som flyttar andligheten mest räknas efter den, och raderna i fliken Seder summerar till byns mål',
+  kor: () => {
+    const s = SIM.createState(9, START), { DAY, SED, UPPV } = SIM;
+    return medTal(SIM.UPPLEVELSER, 'chans', 3, () => {
+      const v = nyInvanare(s, 'm', 20), t = nyInvanare(s, 'k', 20), b = nyInvanare(s, 'm', 8), t0 = s.now;
+      SIM.upplev(s, v, 'flyttade', undefined, 3); SIM.upplev(s, b, 'flyttade', undefined, 3); SIM.upplev(s, t, 'barnDod', 'x');
+      const upp = (p: SIM.Person, k: string) => p.upp?.find(u => u.k === k), n0 = Math.abs(upp(t, 'barnDod')?.n ?? 0), steg0 = Object.values(upp(v, 'flyttade')?.e ?? {});
+      // det upplevelsen k drar p i seden just nu, i hela sedsteg: med den och utan den, så att läggningen inte räknas
+      const del = (p: SIM.Person, k: SIM.UpplevelseTyp, sed: SIM.Sed) => {
+        const utan = { ...p, upp: p.upp?.filter(u => u.k !== k) }, d = SIM.drar(s, p)[sed] - SIM.drar(s, utan)[sed], en = SIM.drarSed(s, p, sed) - SIM.drarSed(s, utan, sed);
+        return Math.abs(d - en) < 1e-9 ? d / SED.uppSteg / SIM.upplevelseSed(k)![sed]! : NaN;
+      };
+      const vid = (dygn: number) => {
+        s.now = t0 + dygn * DAY; SIM.stepUppvaxt(s);
+        const lagg = SIM.sedLaggning(s), drag = SIM.sedDrag(s), mal = SIM.sederTarget(s), rad = drag.find(r => r.k === 'flyttade');
+        const skillnad = Math.max(...SIM.SED_LIST.filter(k => SIM.sedOppen(s, k)).map(k => Math.abs(Math.max(-1, Math.min(1, lagg[k] + drag.reduce((a, r) => a + r.d[k], 0))) - mal[k])));
+        return { vuxen: del(v, 'flyttade', 'nyfikenhet'), barn: del(b, 'flyttade', 'nyfikenhet'), tung: del(t, 'barnDod', 'barn'), skillnad, iRaden: !!rad?.vem.includes(v.id) && rad.d.nyfikenhet > 0 };
+      };
+      const l = UPPV.blekna, m = [0, 1, l, 2 * l, 3 * l, 4 * l].map(vid), lika = (x: number, y: number) => Math.abs(x - y) < 1e-9, tal = (f: (x: typeof m[0]) => number) => m.map(x => f(x).toFixed(2)).join(', ');
+      return [
+        [`upplevelsen flyttar en egenskap tre steg (${steg0.join(', ')}), och ett steg bleknar på 15 dygn (${l})`, steg0.length === 1 && steg0[0] === 3 && l === 15],
+        [`den vuxna drar seden fullt första dygnet, två tredjedelar efter 15 dygn, en tredjedel efter 30 och inget efter 45 (${tal(x => x.vuxen)})`, [1, 1, 2 / 3, 1 / 3, 0, 0].every((x, i) => lika(m[i]!.vuxen, x)) && !upp(v, 'flyttade')],
+        [`samma upplevelse från barndomen drar lika mycket hela tiden (${tal(x => x.barn)})`, m.every(x => lika(x.barn, 1)) && !!upp(b, 'flyttade')],
+        [`den tunga, som flyttar en egenskap ett steg och andligheten två (${n0} av ${UPPV.bleknaAnde} per steg), drar fullt i 15 dygn, hälften efter 30 och inget efter 60 (${tal(x => x.tung)})`, n0 === 2 * UPPV.bleknaAnde && [1, 1, 1, 1 / 2, 1 / 2, 0].every((x, i) => lika(m[i]!.tung, x))],
+        [`raderna i fliken Seder summerar till byns mål hela tiden (störst skillnad ${Math.max(...m.map(x => x.skillnad)).toExponential(1)}), och den vuxna finns i raden tills upplevelsen är glömd`, m.every(x => x.skillnad < 1e-9) && m.map(x => x.iRaden).join() === 'true,true,true,true,false,false'],
+      ] as [string, boolean][];
+    });
+  },
+};
+
+SCENARIER.vanamal = {
+  lang: true,
+  text: 'Steg 16.3.528: vanan gäller målet, inte metoden. Av lika personer med lika många timmar har den som fällt och huggit, den som grävt torv och den som samlat grenar lika stor lust till ved, den som fiskat mindre, och den som klyvt virke ingen vana vid ved. I samma lägen väljer den vana ved lika ofta vilket sätt hen än brukar, oftare än fiskaren och klyvaren, och skälet säger Brukar göra det; sättet väljs efter vad det ger. Yrkestaggen och timmarna räknas fortfarande per handling',
+  kor: () => {
+    const { ACTS, ACT_LIST } = SIM, T = 20;
+    const VANOR: Record<string, [SIM.Act, number][]> = { yxa: [['falla', T / 2], ['hugga', T / 2]], grenar: [['ved', T]], torv: [['torv', T]], fiske: [['fiske', T]], virke: [['klyva', T]], ingen: [['promenad', T]] };
+    const namn = Object.keys(VANOR);
+    const vanj = (p: SIM.Person, k: string) => { p.habit = {}; for (const [a, h] of VANOR[k]!) SIM.addHabit(p, a, 1, h); };
+    const lika = (x: number, y: number) => Math.abs(x - y) < 1e-9;
+    // samma person med var och en av vanorna: bara vanan skiljer
+    const s = SIM.createState(9, START), p = nyInvanare(s, 'm', 30);
+    const lust = (k: string, w: SIM.Act) => { vanj(p, k); return SIM.arbetsLust(s, p, w); };
+    const ved = Object.fromEntries(namn.map(k => [k, lust(k, 'ved')])), fiske = lust('fiske', 'fiske'), utan = lust('ingen', 'fiske');
+    // valen: samma by, samma stund och samma slump, en gång med varje vana
+    const antal: Record<string, number> = {}, brukar: Record<string, number> = {}, satt: Record<string, Set<string>> = {};
+    for (const k of namn) { antal[k] = brukar[k] = 0; satt[k] = new Set(); }
+    for (let fro = 1; fro <= 8; fro++) for (const tim of [9, 11, 14, 16]) {
+      const g = SIM.createState(fro, START); klockan(g, tim);
+      const q0 = nyInvanare(g, 'm', 30); q0.hunger = q0.rest = q0.social = q0.warm = q0.torst = q0.toa = 1; q0.task = undefined;
+      if (fro % 2) SIM.addTool(g, 'yxa', q0); // hälften av lägena har en yxa, så att båda sätten finns
+      for (const k of namn) {
+        const b = SIM.cloneState(g), q = b.people.find(x => x.id === q0.id)!;
+        vanj(q, k); SIM.chooseTask(b, q);
+        const t = q.task as SIM.Task | undefined;
+        if (t && ACTS[t.act].vanaMal === 'ved' || t?.act === 'ved') { antal[k]!++; satt[k]!.add(t!.act); }
+        if (t?.act === 'ved' && t.why?.includes('Brukar göra det')) brukar[k]!++;
+      }
+    }
+    const v = (k: string) => `${k} ${antal[k]} (${[...satt[k]!].join(', ')}; Brukar göra det ${brukar[k]})`;
+    vanj(p, 'yxa');
+    const total = SIM.habitTotal(p), mal = (a: SIM.Act) => [...SIM.sammaMal(a)].sort().join();
+    return [
+      [`den som fällt och huggit, den som grävt torv och den som samlat grenar har lika stor lust till ved (${ved.yxa!.toFixed(2)}, ${ved.torv!.toFixed(2)}, ${ved.grenar!.toFixed(2)})`, lika(ved.yxa!, ved.grenar!) && lika(ved.torv!, ved.grenar!)],
+      [`den som fiskat har mindre lust till ved (${ved.fiske!.toFixed(2)}) men mer till fiske (${fiske.toFixed(2)} mot ${utan.toFixed(2)})`, ved.fiske! < ved.yxa! && fiske > utan],
+      [`den som bara klyvt virke har ingen vana vid ved (${ved.virke!.toFixed(2)}, utan vana ${ved.ingen!.toFixed(2)})`, lika(ved.virke!, ved.ingen!)],
+      [`målet ved har handlingarna ${mal('ved')}, och en handling utan fältet är sitt eget mål`, mal('ved') === 'falla,hugga,torv,ved' && mal('hugga') === mal('ved') && ACT_LIST.every(a => SIM.sammaMal(a).includes(a) && (ACTS[a].vanaMal !== undefined || a === 'ved' || SIM.sammaMal(a).length === 1))],
+      [`i samma lägen väljer den vana ved lika ofta vilket sätt hen än brukar (av ${8 * 4} val: ${namn.map(v).join('; ')})`, antal.yxa === antal.grenar && antal.torv === antal.grenar],
+      ['och oftare än den som fiskat, klyvt virke eller saknar vana', ['fiske', 'virke', 'ingen'].every(k => antal[k]! < antal.yxa!)],
+      ['skälet säger Brukar göra det lika ofta för alla tre, och aldrig för de andra', brukar.yxa! > 0 && brukar.yxa === brukar.grenar && brukar.torv === brukar.grenar && !brukar.fiske && !brukar.virke && !brukar.ingen],
+      ['sättet väljs efter vad det ger och inte efter vanan: samma sätt för alla tre, både grenar och yxa', [...satt.yxa!].sort().join() === [...satt.grenar!].sort().join() && satt.yxa!.has('ved') && satt.yxa!.size > 1],
+      [`timmarna räknas per handling: hälften fälla, hälften hugga och inget samla grenar (${SIM.habitShare(p, ['falla'])}, ${SIM.habitShare(p, ['hugga'])}, ${SIM.habitShare(p, ['ved'])})`, total === T && SIM.habitShare(p, ['falla']) === 0.5 && SIM.habitShare(p, ['hugga']) === 0.5 && SIM.habitShare(p, ['ved']) === 0],
+      ['och Trähuggare är fortfarande fälla, hugga, klyva och samla grenar, inte torv', ['falla', 'hugga', 'klyva', 'ved'].every(a => SIM.harYrke(a as SIM.Act, 'Trähuggare')) && !SIM.harYrke('torv', 'Trähuggare')],
     ] as [string, boolean][];
   },
 };

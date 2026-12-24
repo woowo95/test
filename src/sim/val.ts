@@ -34,7 +34,7 @@ import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
 import { brandHetta, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
 import { foodDays, foodDaysAll, rivalFlit } from './ekonomi';
-import { ACTS, WORK, redskapTal, usesTool, vaken, type ActDef } from './handlingar';
+import { ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, VED, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen, paKartan, byId } from './folk';
@@ -104,7 +104,7 @@ import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
 import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
-import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap, SEC, fragMinne } from './typer';
+import { Act, Fire, H, HOUR, MIN, Person, Skill, State, T, Task, W, inMap, SEC, fragMinne } from './typer';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
@@ -1495,7 +1495,7 @@ function arbeta(c: Ctx, act0: Act, what: string, o: { tandmat?: boolean; hamtar?
   const { s, p, v, lazy } = c, fl = o.leta && minns(c, `leta_${o.leta}`, () => letaPlats(s, p, o.leta!));
   if (o.leta && !fl) return false;
   const tot = dag(c).tot, act = arTand(o.hamtar) ? 'samla' : act0; // hö och grenar plockas från marken (turens mål, steg 13.10.7)
-  set(v, act, what + (lazy < 0.2 ? '. Plikttrogen.' : habitShare(p, [act], tot) > 0.25 ? '. Brukar göra det.' : p.skill[act as Skill] > 10 ? '. Skicklig på det.' : '.'));
+  set(v, act, what + (lazy < 0.2 ? '. Plikttrogen.' : habitShare(p, sammaMal(act), tot) > 0.25 ? '. Brukar göra det.' : p.skill[act as Skill] > 10 ? '. Skicklig på det.' : '.'));
   v.dur = (VAL.arbeteMin + rnd(s, 'val', p) * VAL.arbeteSpann) * MIN * VAL.pass;
   if (o.tandmat) v.tandmat = true;
   v.fyller = o.fyller; // turen fyller förrådet och slutar när det är fullt (turenFyllt, steg 16.3.480)
@@ -1618,8 +1618,9 @@ export function handlarVaraVal(s: State, p: Person): ((v: Val) => void) | undefi
   if (!u) return undefined;
   return v => projektVal(v, u, `Byn har det den behöver. Gör ${sakNamn(m.k).toLowerCase()} att byta med handlaren`);
 }
-// egen lust att arbeta med färdigheten skill: färdigheten och egenskapen som hjälper, gånger vanan (acts: handlingarna som räknas)
-const lust = (s: State, p: Person, skill: Skill, egenskap: Stat, acts: Act[], tot: number) => (VAL.lustBas + p.skill[skill] + stat(p, egenskap, s.now) / VAL.lustEgenskap) * (1 + VAL.lustVana * habitShare(p, acts, tot)) * smakDrag(p, acts); // och smaken (steg 3.3.5)
+// egen lust till arbetet w: färdigheten och egenskapen som hjälper, gånger vanan, som räknas över alla sätt att nå arbetets
+// mål (steg 16.3.528, sammaMal i handlingar.ts): den som brukar hugga ved har vana vid ved
+export const arbetsLust = (s: State, p: Person, w: Act, tot = habitTotal(p)) => (VAL.lustBas + p.skill[w as Skill] + stat(p, ACTS[w].egenskap!, s.now) / VAL.lustEgenskap) * (1 + VAL.lustVana * habitShare(p, sammaMal(w), tot)) * smakDrag(p, [w]); // och smaken (steg 3.3.5)
 // så mycket ledarens påbud om torkat ändrar chansen att torka (1 = som utan påbud; styre.ts visar det i procent)
 export const torkAndel = (v: number) => 1 + VAL.torkPabud * v;
 torkAndelKrok.f = torkAndel; // påbudets verkan (steg 15.4.1)
@@ -1850,7 +1851,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     const bit = d.behov === 'mat' && d.ger ? bitarPerPortion(s, d.ger, ai) : undefined;
     if (bit && Object.keys(bit).length) { for (const k in bit) ext += materialVikt(s, p, k, paVagAv(s, p, w, d.ger!, k)) * bit[k] * grundvarde(k) / samlaV; ext *= season * yieldR; }
     const col = (tinder ? Math.max(colEget, wTand * fullVikt(s, p, 'tand')) : colEget) + ext * fullVikt(s, p, 'mat');
-    const like = lust(s, p, w as Skill, ACTS[w].egenskap!, [w], tot) * (VAL.brusMin + rnd(s, 'val', p) * VAL.brusSpann) * bredvidVikt(s, p, w, ppl); // egen lust och vana, och vad vänner och ovänner gör (steg 3.1.1)
+    const like = arbetsLust(s, p, w, tot) * (VAL.brusMin + rnd(s, 'val', p) * VAL.brusSpann) * bredvidVikt(s, p, w, ppl); // egen lust och vana, och vad vänner och ovänner gör (steg 3.1.1)
     const sc = col * like;
     burg = Math.max(burg, col);
     if (sc > bs) { bs = sc; best = w; }
