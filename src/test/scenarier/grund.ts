@@ -576,7 +576,7 @@ const svampByar = (fron: number[]) => {
   return { byar, sum, svamp: sum('svamp'), st: { giftsvamp: sum('giftsvamp'), giftsvampKand: sum('giftsvampKand') } };
 };
 const svampKoll = (v: ReturnType<typeof svampByar>): Koll[] => [
-  [`kantareller plockade i två byar (${v.svamp}, minst 5: hur många beror mycket på slumpen)`, v.svamp >= 5],
+  [`kantareller plockade i byn (${v.svamp}, minst 5: hur många beror mycket på slumpen)`, v.svamp >= 5],
   [`giftsvamp med i korgen (${v.st.giftsvamp}) eller känd (${v.st.giftsvampKand})`, v.st.giftsvamp + v.st.giftsvampKand > 0],
   ['byarna lever', v.byar.every(b => living(b).length > 0)]];
 
@@ -584,8 +584,8 @@ SCENARIER.svamp = {
   lang: true,
   text: 'På hösten plockas kantareller, men ibland följer en giftsvamp med; den som förgiftas lär sig skilja dem åt och lär andra',
   kor: () => {
-    const v = svampByar([16, 17]), sum = v.sum;
-    // förgiftning prövas direkt: i de två byarna blir sällan någon förgiftad. Mycket gift i lite mat, så att det händer snart
+    const v = svampByar([16]), sum = v.sum; // den andra byn: svampby2
+    // förgiftning prövas direkt: i byarna blir sällan någon förgiftad. Mycket gift i lite mat, så att det händer snart
     const g = createState(18, START), p = living(g)[0]!, kn0 = kn(p, 'svamp');
     setMat(g, { bar: 2 }); setAmount(g, 'svampgift', 10);
     for (let i = 0; i < 50 && !g.stat?.forgiftad; i++) eatPoison(g, p);
@@ -610,6 +610,12 @@ SCENARIER.svamp = {
       [`den förgiftade lär sig om svampen (${kn0.toFixed(2)} till ${kn1.toFixed(2)}) och sorterar bort giften (${gift.toFixed(1)} av 9 kvar; ${sum('forgiftad')} förgiftade i byarna)`, (g.stat?.forgiftad ?? 0) === 1 && kn1 > kn0 && gift < 9],
       ...svampKoll(v)];
   },
+};
+
+SCENARIER.svampby2 = {
+  lang: true,
+  text: 'Samma krav som svamp i en by till: den får besök i en grannby som väcks och räknas fullt ut i tre dygn, så byarna körs var för sig',
+  kor: () => svampKoll(svampByar([17])),
 };
 
 SCENARIER.flinta = {
