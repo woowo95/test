@@ -30,14 +30,14 @@ const bastaFalt = (s: State, v: (s: State, f: Falt, till: number) => number, til
 
 // det skyddet runt eller på fältet är värt, på samma skala som projekten: det av skörden som djuren annars väntas ta (skadeVantas i
 // odling.ts) är det som står på spel (PROJEKT_TAL.spel per silver), delat med det som är kvar att göra. Ett tomt fält har inget att skydda
-const faltSkydd = (s: State, f: Falt, slag: 'fagel' | 'hare', kostnad: number) => { let v = 0; for (let k = 0; k < f.n; k++) v += skadeVantas(s, f, k, slag); return PROJEKT_TAL.spel * v / Math.max(PROJEKT_TAL.minKostnad, kostnad); };
+const faltSkydd = (s: State, f: Falt, fron: boolean, kostnad: number) => { let v = 0; for (let k = 0; k < f.n; k++) v += skadeVantas(s, f, k, fron); return PROJEKT_TAL.spel * v / Math.max(PROJEKT_TAL.minKostnad, kostnad); };
 // staketet håller hararna ute
 export function staketVarde(s: State, f: Falt, till = 0) {
   const kvar = staketRutor(s, f).filter(i => !harStaket(s, i)).length;
-  return kvar ? faltSkydd(s, f, 'hare', kvar * receptKostnad(RECEPT.staket) + till * ARBETE) : 0;
+  return kvar ? faltSkydd(s, f, false, kvar * receptKostnad(RECEPT.staket) + till * ARBETE) : 0;
 }
 // fågelskrämman håller fåglarna borta
-export const skrammaVarde = (s: State, f: Falt, till = 0) => harSkramma(s, f) ? 0 : faltSkydd(s, f, 'fagel', receptKostnad(RECEPT.fagelskramma) + till * ARBETE);
+export const skrammaVarde = (s: State, f: Falt, till = 0) => harSkramma(s, f) ? 0 : faltSkydd(s, f, true, receptKostnad(RECEPT.fagelskramma) + till * ARBETE);
 
 // projekten och stationerna: det mest värda av det byn saknar som går att göra om någon kunde t. Ett projekt som bara görs vid en
 // station tekniken ger räknas också (projektGar i gargora.ts). Det som inte har något recept men skaffas med ett arbete (virket) frågas som material

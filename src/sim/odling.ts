@@ -1172,12 +1172,12 @@ export const harSkramma = (s: State, f: Falt) => (s.skramma ?? []).includes(f.id
 // chansen i timmen att hararna tar plantan på kartrutan i: fler där det finns mycket vilt
 const hareChans = (s: State, i: number) => SKADEDJUR.hare * (0.3 + Math.min(1.2, richness(s, 'jakt', i % W, Math.floor(i / W))));
 // det skadedjuren väntas ta av skörden på ruta k innan den är mogen, i silver (steg 16.3.552): risken under de timmar som är kvar av
-// tiden då de äter den (fåglarna medan den är frön, hararna sedan) gånger det rutan ger. Bara det som växer och inte är flerårigt
-export function skadeVantas(s: State, f: Falt, k: number, slag: 'fagel' | 'hare') {
+// tiden då de äter den (fron: fåglarna medan den är frön, annars hararna sedan) gånger det rutan ger. Bara det som växer och inte är flerårigt
+export function skadeVantas(s: State, f: Falt, k: number, fron: boolean) {
   const r = rutorAv(f)[k], d = r.st === 'vaxer' ? GRODOR[r.g!] as GrodaDef : undefined;
   if (!d || d.flerarig) return 0;
-  const v = r.v ?? 0, del = slag === 'fagel' ? Math.max(0, SKADEDJUR.fro - v) : 1 - Math.max(SKADEDJUR.fro, v);
-  return (1 - Math.pow(1 - (slag === 'fagel' ? SKADEDJUR.fagel : hareChans(s, faltRuta(f, k))), del * d.dygn * 24)) * d.perRuta * grundvarde(d.sak);
+  const v = r.v ?? 0, del = fron ? Math.max(0, SKADEDJUR.fro - v) : 1 - Math.max(SKADEDJUR.fro, v);
+  return (1 - Math.pow(1 - (fron ? SKADEDJUR.fagel : hareChans(s, faltRuta(f, k))), del * d.dygn * 24)) * d.perRuta * grundvarde(d.sak);
 }
 function skadedjur(s: State, f: Falt, dt: number) {
   const r = rutorAv(f), h = Math.floor(s.now / HOUR), fagel = new Set<number>(), hare = new Set<number>(), stangt = faltInhagnat(s, f), skramma = harSkramma(s, f);
