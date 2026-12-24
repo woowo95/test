@@ -30,7 +30,7 @@ import { RELT, arBast, arRivaler, minnsGava } from './relationer';
 import { matGavaKrok as egendomKrok } from './egendom';
 import { dampning, handelse, smakMat, RYKTE } from './rykten';
 import { VED, vedPerDygn } from './eld';
-import { BYTE, Part, Vara, vidLura, byteKlart, nyssBytt, flytta, gavaKlar, varorText, vardeOf, vardeAv, kartOf, gerVarde, gerEn, farFor, likaManga, type StyckVarde } from './byte';
+import { BYTE, Part, Vara, vidLura, byteKlart, nyssBytt, flytta, gavaKlar, varorText, vardeOf, vardeAv, kartOf, gerVarde, gerEn, farFor, likaManga, mestFor, type StyckVarde } from './byte';
 import { bynKanner, kannerOrt } from './ort';
 import { SJUK, insjukna } from './sjukdom';
 import { smutsigtAtit } from './smuts';
@@ -1170,24 +1170,26 @@ export function bytaMed(s: State, M: Part, G: Part, vill: Vara[], v: Villkor): n
   vill = vill.map(w => w.t ? w : { ...w, n: Math.ceil(w.n - 1e-6) }).filter(w => w.n > 0); // hela saker (steg 2.10.7)
   if (!vill.length) return 0;
   // det G nyss fått av M behöver G mer än annars: G vill ha mer för att ge tillbaka det (steg 10.2.43)
-  const ger = vill.reduce((x, w) => x + gerVarde(w, G) * (nyssBytt(s, w.k, M.id, G.id) ? 1 + BYTE.nyssFatt : 1), 0); // det G ger, för G (det sista mest, steg 12.1.188)
-  const far = v.behov === undefined ? farFor(vill, M) : vill.reduce((x, w) => x + w.n * (kartOf(w) ? vardeAv(w, M, true) : vardeOf(w)), 0) * v.behov; // det M får, för M (en karta: platserna M inte känner)
+  const gang = (w: Vara) => nyssBytt(s, w.k, M.id, G.id) ? 1 + BYTE.nyssFatt : 1;
+  const vardG = (v: Vara[]) => v.reduce((x, w) => x + gerVarde(w, G) * gang(w), 0);
+  let ger = vardG(vill); // det G ger, för G (det sista mest, steg 12.1.188)
   if (ger <= 1e-9) return 0;
   const varor = betalVaror(M, G, v.utom), betala = (mal: number) => betalaAv(varor, G, mal);
   let { betal, fick, kost } = betala(ger);
   if (!betal.length) return 0;
   const desperat = v.fara > 0, nara = (a: Part, b: Part) => !!a.p && !!b.p && willing(s, a.p, b.p) >= DELA.nara;
-  let del = 1; // så stor del av vill som byts
+  let hela = true; // M får allt hen vill ha
   if (fick < (1 - DELA.ojamn) * ger) {
-    const kan = vill.some(w => w.t) ? 0 : fick / ger, hela = vill.reduce((x, w) => x + gerVarde(w, G, helt(w.n * kan)), 0) / ger;
-    if (hela * enheter(vill) >= v.minst && hela > 0) { del = hela; ({ betal, fick, kost } = betala(ger * del)); } // M får det M kan betala, i hela saker
+    const mest = mestFor(vill, G, fick, gang); // M får så många hela saker som betalningen täcker, värderade en i taget av G (steg 16.3.459)
+    if (mest.length && enheter(mest) >= v.minst) { vill = mest; hela = false; ger = vardG(vill); ({ betal, fick, kost } = betala(ger)); if (!betal.length) return 0; }
     else if (!desperat && !nara(G, M)) return 0;
   }
-  if (v.delad ? far * del <= kost : far * del < (1 - DELA.ojamn) * kost && !desperat && !nara(M, G)) return 0;
+  const far = v.behov === undefined ? farFor(vill, M) : vill.reduce((x, w) => x + w.n * (kartOf(w) ? vardeAv(w, M, true) : vardeOf(w)), 0) * v.behov; // det M får, för M (en karta: platserna M inte känner)
+  if (v.delad ? far <= kost : far < (1 - DELA.ojamn) * kost && !desperat && !nara(M, G)) return 0;
   // silvret jämnar ut skillnaden (steg 4.4.1.3): betalade M mer än det G gav (man betalar med hela saker), ger G tillbaka
   // silver, om G har silver att ge (handlaren och byn; bybor byter inte silver än)
-  const vaxel = vaxelAv(G, M, fick - ger * del, betal);
-  if (v.delad && del === 1) { // M betalar hälften av sin vinst till G, med det som är värt mest för G
+  const vaxel = vaxelAv(G, M, fick - ger, betal);
+  if (v.delad && hela) { // M betalar hälften av sin vinst till G, med det som är värt mest för G
     let extra = (far - kost) * andelAv(M, G); // hälften när båda är lika skickliga i Handel (steg 4.4.1.4)
     for (const w of varor) {
       if (extra <= 1e-9) break;
@@ -1198,11 +1200,11 @@ export function bytaMed(s: State, M: Part, G: Part, vill: Vara[], v: Villkor): n
       extra -= n * w.in;
     }
   }
-  if (vill.reduce((x, w) => x + w.n * vardeOf(w), 0) * del < DELA.byteMinst) return 0;
-  const fatt = vill.map(w => ({ ...w, n: w.t ? 1 : helt(w.n * del) })).filter(w => w.n > 0);
+  if (vill.reduce((x, w) => x + w.n * vardeOf(w), 0) < DELA.byteMinst) return 0;
+  const fatt = vill.map(w => ({ ...w, n: w.t ? 1 : w.n }));
   fatt.push(...vaxel);
   if (!fatt.length || !betal.length) return 0; // ett byte är något mot något: blev ena sidan noll hela saker blir det inget byte
-  return genomfor(s, M, G, fatt, betal, v.typ, desperat, !!v.delad, lura(s, M, G, betal, varor, ger * del, fatt));
+  return genomfor(s, M, G, fatt, betal, v.typ, desperat, !!v.delad, lura(s, M, G, betal, varor, ger, fatt));
 }
 // det M kan betala G med: det som är värt mest för G och minst för M först (ut = värt för G, in = värt för M). Var sak värderas en i
 // taget på båda sidor (steg 16.3.459), så ett slag blir flera rader: de G behöver, och de följande som överflöd. fore = så många av
