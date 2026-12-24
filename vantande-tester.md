@@ -126,7 +126,11 @@ Kvar från 16.1:
   - stalle: sämre med r163-kunskap. Röd i 2 av 6 slumpföljder efter, grön i alla 6 före. En som samtalar går i bilden.
   - flagga: röd efter r163-kunskap, grön före: byn skördar vejden men väver inget baner inom 72 timmar. Vaktens larm i provet är borta sedan eae8972b.
   - brinner och forsonsed: slump, röda i den vanliga följden men gröna i fyra andra. Före var de röda i den vanliga, och forsonsed dessutom i 1 av 4 andra.
-- kravsredskap: slumpkänsligt redan på r163-prov (585c3728). Byn gräver inte alltid gropen, eller gör inte spaden, inom 96 timmar (fyra dygn, fyra år i spelet): röd i 2 av 4 andra slumpföljder där, och i den vanliga och 1 av 4 andra på r163-hop2. De andra raderna är gröna. Provchatten tar det.
+- kravsredskap: slumpkänsligt. Grönt i den vanliga följden efter 16.3.540, men i en av provchattens fem andra följder görs spaden inte på 96 timmar (fyra dygn, fyra år i spelet).
+- strakbuske: rött efter 16.3.540, i den vanliga och 3 av 5 andra slumpföljder, lika på r163-prov 10cf7592. Busken röjs inte på 120 timmar (fem dygn, fem år i spelet).
+- kalkesten: rött sedan r163-prov slogs ihop med r163-hop2 86a6617d. Byn planerar ingen sten på 96 timmar. Hör troligen ihop med kudde, linstart, verkstadshylla, flagga och verkstad: byn kommer inte till projekten i tid.
+- flodforrad (16.3.537): kraschar, eftersom björnen dödar tre av de fem vuxna i provets by. En provgranskare avgör ett förslag till ändring.
+- vardmod (röd i 3 av 5 andra slumpföljder) och hamndstrid (röd i 3 av 5): provgranskas.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
 
 ## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
