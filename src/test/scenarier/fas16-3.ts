@@ -15722,19 +15722,29 @@ SCENARIER.ruspratsam = {
       return n / FRON.length / TIM;
     };
     const nykter = iTimmen('nykter'), ol = iTimmen('ol'), svamp = iTimmen('svamp'), over = iTimmen('over');
-    // valet på kvällen: hur ofta p väljer att gå och umgås
+    // valet på kvällen: hur ofta p går och umgås av de gånger hen har fritid (nattvakten är arbete), och vikten i dragningen
+    const rad = SIM.FRITID.find(r => r.id === 'samtal')!;
     const valjer = (rus: Rus) => {
-      let n = 0;
-      for (const f of FRON) { const { s, p } = by(f, rus); for (let i = 0; i < 100; i++) { fyll(p); p.task = undefined; s.seed = (s.seed ?? 0) + 1; SIM.chooseTask(s, p); if ((p.task as SIM.Task | undefined)?.act === 'samtal') n++; } }
-      return n / FRON.length;
+      let n = 0, fri = 0;
+      for (const f of FRON) {
+        const { s, p } = by(f, rus);
+        for (let i = 0; i < 300; i++) {
+          fyll(p); p.task = undefined; s.seed = (s.seed ?? 0) + 1; SIM.chooseTask(s, p);
+          const act = (p.task as SIM.Task | undefined)?.act; if (act === 'samtal') n++; if (act !== 'vakt') fri++;
+        }
+      }
+      return 100 * n / fri;
     };
+    const vikt = (rus: Rus, natt: boolean) => { const { s, p } = by(1, rus); fyll(p); return rad.vikt({ s, p, a: 30, natt } as unknown as Parameters<typeof rad.vikt>[0]); };
+    const lust = (rus: Rus) => [false, true].map(natt => vikt(rus, natt) / vikt('nykter', natt));
     const vN = valjer('nykter'), vO = valjer('ol'), vS = valjer('svamp'), t = (x: number) => x.toFixed(1);
     const o = by(1, 'over');
     return [
       [`med öl börjar samma person fler samtal i timmen (${t(ol)} mot ${t(nykter)} nykter, ruset ger ${by(1, 'ol').topp.toFixed(2)} gånger)`, ol > nykter * 1.15],
       [`och med den torkade flugsvampen (${t(svamp)} mot ${t(nykter)}, ruset ger ${by(1, 'svamp').topp.toFixed(2)} gånger)`, svamp > nykter * 1.15],
       [`när ruset gått över är de lika många som förut (${t(over)} mot ${t(nykter)}, ${SIM.rusPrat(o.p)} gånger)`, SIM.rusPrat(o.p) === 1 && o.topp > 1 && Math.abs(over / nykter - 1) < 0.1],
-      [`på kvällen väljer den berusade oftare att gå och umgås (av 100 val: ${t(vO)} med öl och ${t(vS)} med flugsvamp mot ${t(vN)} nykter)`, vO > vN && vS > vN],
+      [`på kvällen väljer den berusade oftare att gå och umgås (${t(vO)} procent av fritiden med öl och ${t(vS)} med flugsvamp mot ${t(vN)} nykter)`, vO > vN + 2 && vS > vN + 2],
+      [`lusten att umgås växer lika mycket som samtalen, dag och kväll (${[...lust('ol'), ...lust('svamp')].map(x => x.toFixed(2)).join(', ')}), och är som förut när ruset gått över`, (['ol', 'svamp'] as const).every(r => lust(r).every(x => Math.abs(x - by(1, r).topp) < 1e-9)) && lust('over').every(x => Math.abs(x - 1) < 1e-9)],
     ] as [string, boolean][];
   },
 };
