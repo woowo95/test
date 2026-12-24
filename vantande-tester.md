@@ -68,6 +68,13 @@ Till fasens Balans, ur mätningen av troutifran (tron som kommer med en inflytta
 - I två av de sex fanns ingen troende kvar efter fyra till fem dygn. I fem av sex växte en annan tro fram under tiden.
 - Mät i många byar hur många dygn det tar innan en bybo börjar tro på en tro som kommit med en inflyttare. Scenariot troutifran prövar att varje länk i spridningen fungerar, inte farten.
 
+Till fasens Balans (16.12), ur balansen före v548: varld 77274a550, 16 byar i 35 dygn (35 år i spelet, fem veckor i verkligheten):
+- Gränserna hölls: ingen by dog ut, den mittersta gick från 5 till 8 invånare (sämst 3, bäst 22) och ingen svalt i den mittersta byn. Fyra byar hade fem eller färre.
+- Döda, 62: kroppen gav upp 13, björn 10, varg 10, våld i byn 9, olycka 5, sjukdom 5, törst 3, rövare 3, barnsäng 2, svält 2. Två av de tre törstdöda berodde på ett fel som är rättat (16.3.549).
+- "När kroppen gav upp" är den slumpvisa döden av en utsliten kropp före 60 år (KROPP.dodAlder), inte skador eller hunger. De 13 var 28 till 60 år, sju av dem över 50.
+- Tre byar krympte fort, för att flera vuxna dog tätt utan att någon ersatte dem. By 96029 (14 till 5): tre av rövare på en gång, en av ålder och fyra flyttade. By 103948 (12 till 4): sju döda på tio dygn (ålder, vargar, björn, olycka, svamp), tre lämnade byn och ingen kom. By 80191 (9 till 2): tre i strid med vildsvin, två av vargar och två av svält samma dag.
+- 27 lämnade sin by vid giftermål, 23 av andra skäl; 18 kom vid giftermål och 12 av andra skäl. By 8920 blev av med åtta vid giftermål och slutade på 3.
+
 Kvar från 16.1:
 - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
 - Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
