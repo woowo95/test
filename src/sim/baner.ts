@@ -192,12 +192,12 @@ ROVARRUST.push((s, by, folk) => {
 // banret i strid: tinget som kämpen k bär, och det som ligger på marken nära k
 const kampe = (g: KartStrid, id?: number) => g.st.kampar.find(k => k.id === id);
 const burnaBaner = (s: State, pid?: number) => pid === undefined ? undefined : allaTing(s).find(t => t.k === 'baner' && t.hos === pid);
-const pamarken = (s: State, k: { x: number; y: number }) => allaTing(s).filter(t => t.k === 'baner' && t.hos === undefined && t.x !== undefined && t.y !== undefined && Math.hypot(t.x - k.x, t.y - k.y) <= BANER.hittaR).sort((a, b) => Math.hypot(a.x! - k.x, a.y! - k.y) - Math.hypot(b.x! - k.x, b.y! - k.y))[0];
+const pamarken = (s: State, k: { x: number; y: number }) => allaTing(s).filter(t => t.k === 'baner' && t.hos === undefined && t.x !== undefined && t.y !== undefined && Math.hypot(t.x + 0.5 - k.x, t.y + 0.5 - k.y) <= BANER.hittaR).sort((a, b) => Math.hypot(a.x! + 0.5 - k.x, a.y! + 0.5 - k.y) - Math.hypot(b.x! + 0.5 - k.x, b.y! + 0.5 - k.y))[0];
 // gängets baner (ett gästting) hör till byn med numret trofe
 const ganget = (t: Ting) => t.id < 0;
-// bäraren föll: banret ligger där hen föll. Gängets baner är ingens förrän någon tar upp det, så att det inte följer den döda
+// bäraren föll: banret ligger på rutan där hen föll, som allt annat på marken (annars hittar den som ska bära in det det inte). Gängets baner är ingens förrän någon tar upp det, så att det inte följer den döda
 // bärarens andra ting (gastTingBort, steg 16.1.79)
-STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; if (ganget(t)) t.agare = BYN; t.x = k.x; t.y = k.y; };
+STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; if (ganget(t)) t.agare = BYN; t.x = Math.floor(k.x); t.y = Math.floor(k.y); };
 // någon på samma sida tog upp det och bär det vidare; en bybo får anseende
 STRIDLOGG.banerUpp = (s, g, r) => {
   const k = kampe(g, r.a), p = k?.pid !== undefined ? byId(s, k.pid) : undefined, t = k && pamarken(s, k);

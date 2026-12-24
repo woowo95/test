@@ -70,7 +70,8 @@ laggTillProjekt({
     namn: 'Myrmalm', vikt: 1,
     brist: () => 0,
     kostnad: () => grundvarde('malm') * MALM.perTur,
+    // uppgiften finns också utan spaden: det är spaden den väntar på (steg 16.3.458)
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && !!spadeFor(s, p) && !!malmPlats(s),
-    uppgift: (s, p) => { const at = malmPlats(s), sp = spadeFor(s, p); return at && sp && { act: 'malm', text: 'Gräver malm i myren.', min: MALM.min, tool: sp, spot: at }; },
+    uppgift: (s, p) => { const at = malmPlats(s), sp = spadeFor(s, p); return at && { act: 'malm', text: 'Gräver malm i myren.', min: MALM.min, tool: sp, spot: at }; },
   },
 });

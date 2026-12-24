@@ -2,6 +2,7 @@
 // Affären säljer det som ligger på varubordet i sitt rum: det ägaren har över bärs dit av ägaren eller en anställd, det som flest
 // i byn saknar först. Varubordets rutor hör till förrådet (lager.ts), men det som ligger där är ägarens och bärs inte därifrån av
 // andra. Kunden betalar vid disken (kassa.ts) och får saken: ett ting byter ägare, och en hög bärs hem till förrådet som kundens.
+import { tjanstNu } from './tjanst';
 import { kunnaFart } from './kunna';
 import { MIN, W, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
@@ -152,8 +153,9 @@ function kvarAttStalla(s: State, f: Foretag): number {
 export const stallaTid = (s: State, p: Person) => AFFAR.min * MIN / kunnaFart(s, p, 'stallaFram');
 export function stallaVal(s: State, p: Person): { f: Foretag; h: HyllVara; sc: number } | undefined {
   let bast: { f: Foretag; h: HyllVara; sc: number } | undefined;
+  const tj = tjanstNu(p); // i arbetet åt ett företag bara det (steg 16.3.239)
   for (const f of s.foretag ?? []) {
-    if (!f.verk.includes('affar') || !diskarAv(s, f).length) continue; // utan disk kan inget säljas, och då är det inget värt att ställa fram (steg 15.1.14)
+    if (tj && tj.f !== f.id || !f.verk.includes('affar') || !diskarAv(s, f).length) continue; // utan disk kan inget säljas, och då är det inget värt att ställa fram (steg 15.1.14)
     const g = betjanar(s, p, f);
     if (g <= 0) continue;
     // det som återstår delat med dem som redan ställer fram (steg 15.1.154): en till hjälper när det är mycket

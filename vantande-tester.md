@@ -34,7 +34,7 @@
 v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarierna, likheten, facit med typkontrollen och undantagen, hus, radmatt och varldgranska) gått igenom på den senaste committen. Den här omgången körs i molnet, delad på flera chattar. Alla frågekort v548a–v548y är besvarade.
 
 Kvar röda, och varför:
-- tekniktimmar: Björn svarade på kortet b16-3-190 att steget 16.3.190 bockas av och att de röda teknikerna får egna steg. Provchatten mäter om vilka de är.
+- tekniktimmar: 17 av 76 tekniker är röda på ae705b60. Björn har svarat att de får egna steg. Mätt i fyra byar i 35 till 60 dygn (515d6c17) saknas oftast ett led tidigt i en kedja: örtköket byggs inte (rättat i 16.3.456: byggt i 5 av 5 byar), snickarbänken byggs sällan (Balansen, 16.22.5), kälken görs inte (16.3.457), benspaden är värd noll (16.3.458) och ingen köper linfrön (16.3.459). Resten är tal till Balansen (16.22.5). Kör scenariot och `npm run teknik` igen när stegen är byggda.
 
 - Björn sa ja i orkesterns chatt den 23 december kl. 16.13 till sex prov, och bara dem: marknadsliv, projekt (kylan), troutifran, klinplan och profetsyn får ändras, och hyllautanplanka får vara rött också när v548 publiceras, eftersom det hör till fasens Balans.
 - hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött med dagens slump. Sedan steg 16.3.452 väger den som tar byns material in vad byns andra projekt behöver det till. Provet kan ändå förbli rött, eftersom hyllan väger mindre än ett bälte (se Balansen nedan).
@@ -46,6 +46,7 @@ Till fasens Balans, ur mätningen av hyllautanplanka:
 
 - anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
 - kladerforst är grönt sedan 16.3.483 (kniven kommer efter 5 timmar, kravet är 48), utan ändring av provet. Det gäller bara om 16.3.483 står kvar (kortet b16-3-larmatt).
+- Till fasens Balans (16.22.5): gravvården görs efter 9–22 timmar i stället för 4 (provet gravvard, åtta slumpföljder, kravet är 48), sedan turerna slutar när förrådet räcker (22cbb533a) och ingen längre får egen ved på köpet av en för stor grentur. Se om vården dröjer för länge i riktiga byar.
 - lyxplats har ett känt fel: grönt på varld bara i slumpföljd 6, rött i 7, 8 och 9 också med 22cbb533a (veden når t.ex. 11,7 dygn mot lyxmålet 5,8, och flera går när lagret redan är fullt). Rättas i 16.3.480 på r163-relation och kommer med v549. Blir det rött i testrundan: leta inte efter orsaken igen och ändra inte provet.
 
 Till testrundan för v548:
@@ -111,12 +112,38 @@ Kvar från 16.1:
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
 
+## När varld (v548) slås ihop med r163-hop2: uppgraderingarna måste numreras om
+
+- Görs i samma ihopslagning som tar in varld, först när v548 är publicerad och dess nummer ligger fast. v548 sparar byar med sina egna nummer (nu 85, banret på hela rutor), och r163-hop2 har redan 85–104 till annat. Uppgraderingen kör bara nummer som är högre än byns, så hop2:s skulle hoppas över på Björns by.
+- Räkna fram flytten ur varlds högsta nummer då: hop2:s uppgraderingar från 85 flyttas så långt att den första hamnar närmast efter det, också där proven och `SVAMP_V` nämner numren. Varlds egna behålls. Banrets uppgradering är då dubbel men gör inget andra gången.
+- Provet laddar en by som sparats av den publicerade v548 och en från v547, och visar att varje uppgradering på hop2 körs exakt en gång på båda. Publicera inte v549 innan det är grönt.
+- Grenar som slås ihop efter det får sina nummer flyttade på samma sätt i sin ihopslagning.
+
 ## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
-- verkstad (kortet b16-3-mobelprov) och forsoning (kortet b16-3-forsoning): väntar på Björns svar.
-- rovarstrid (kortet b16-3-rovarstrid, röd i 6 av 140 slumpföljder) och stridplats (kortet b16-3-477, röd i 12 av 20): gröna i den vanliga följden, väntar på Björns svar.
-- strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.540 på r163-prov.
+- verkstad: provgranskaren sa nej till att ändra provet. Byn plockar isär slöjdbänken och står sedan utan i ett år eller mer, eftersom bänken är nästan inget värd. Rättas i 16.3.548 på r163-prov; bokhylla prövas i samma steg.
+- forsoning (kortet b16-3-forsoning): väntar på Björns svar.
+- stridplats (kortet b16-3-477, röd i 12 av 20 slumpföljder): grön i den vanliga följden, väntar på Björns svar.
+- Från alla korta på ce12ee93 (1 476 gröna, 17 röda). Fyra var fel uppställda och är rättade (stanga, kista, helskala, karrad), och djurethalls var ett fel i spelet som är rättat. Kvar, jämfört med f4bd5176 (före r163-kunskap) i fyra andra slumpföljder:
+  - kudde: röd i alla följder efter r163-kunskap (den fjärde hann inte klart), grön i alla före. Täcket och kudden görs inte på 72 timmar (tre dygn, tre år i spelet).
+  - linstart: röd i den vanliga och 2 av 4 andra, grön i alla före.
+  - verkstadshylla: röd i den vanliga och 1 av 4 andra, grön i alla före.
+  - tradorr: sämre med r163-kunskap. Röd i 8 av 9 slumpföljder efter (dc38a171), i 4 av 9 före. Vargarna vid den stängda dörren.
+  - utlager: sämre med r163-kunskap. Röd i 4 av 6 slumpföljder efter, grön i alla 6 före. Fröna hinner inte till utlagret på 24 timmar.
+  - stalle: sämre med r163-kunskap. Röd i 2 av 6 slumpföljder efter, grön i alla 6 före. En som samtalar går i bilden.
+  - flagga: röd efter r163-kunskap, grön före: byn skördar vejden men väver inget baner inom 72 timmar. Vaktens larm i provet är borta sedan eae8972b.
+  - brinner och forsonsed: slump, röda i den vanliga följden men gröna i fyra andra. Före var de röda i den vanliga, och forsonsed dessutom i 1 av 4 andra.
+- kravsredskap: slumpkänsligt. Grönt i den vanliga följden efter 16.3.540, men i en av provchattens fem andra följder görs spaden inte på 96 timmar (fyra dygn, fyra år i spelet).
+- strakbuske: rött efter 16.3.540, i den vanliga och 3 av 5 andra slumpföljder, lika på r163-prov 10cf7592. Busken röjs inte på 120 timmar (fem dygn, fem år i spelet).
+- kalkesten: rött sedan r163-prov slogs ihop med r163-hop2 86a6617d. Byn planerar ingen sten på 96 timmar. Hör troligen ihop med kudde, linstart, verkstadshylla, flagga och verkstad: byn kommer inte till projekten i tid.
+- hamndstrid (16.3.376): rött med rätta, provgranskaren sa nej till att ändra det. Steget säger att en snabb ibland kommer undan, men med yxor, som byarnas gäng har sedan 16.3.269, kom 0 av 200 undan ur striden; de höggs ihjäl på flykten efter 50–80 sekunder. Utan yxor kom 4–8 av 40 undan. Flykten i strid.ts ska utredas (motorchatten har striden): farten, slagen mot den som springer och förföljandet.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
+
+## Fasens Balans: iakttagelser från provgranskningen
+
+- `STRID.vardMod` (hur mycket en gömd vågar för en vän) spelar nästan ingen roll: en frisk vuxen gömmer sig bara när sidornas styrka drar ner viljan, och då räcker varje tillägg över noll.
+- Björnen: dokumentet säger att den anfaller sällan, men i provets by 6 slutade 11 av 17 möten med anfall (fyra slumpföljder; talen är 0,1 och 0,35 med ungar). Litet underlag.
+- I provet ryggsack valde hungriga vuxna (0,2–0,4) ofta samtal, promenad eller vila när maten var slut. Provet tömmer all mat varje timme, så det är inte säkert att spelet gör fel. Inte utrett.
 
 ## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
 
@@ -178,3 +205,48 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas: fågelflockarnas storlek följer beståndet i `s.vilt.fagel`, som är 1 i en gammal by). För långa för molnet; scenariot `fagelbestand` är grönt.
 - Balansen: fågelbeståndet växer med `FAGEL.vaxer` 0,5 och `FAGEL.invandrar` 0,1 om dygnet, mellan rådjuret (0,1 och 0,02) och haren (1 och 0,1). Se i fasens Balans hur många fåglar byarna fäller och om flockarna hinner växa till sig.
+
+## Steg 16.3.508 Det hungriga barnet går ur bärselen
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.509 Tvillingar är två barn
+
+- `koll` och `likhet` tillsammans med de andra stegen i 16.3 (den dödfödda får nu en rad i krönikan, ur mallen `k_dodfodd`), och `npm run texter` när de andra mallarna prövas.
+
+## Steg 16.3.510 Den berusade pratar mer
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.511 Ledarens mantel värmer som en kappa
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.512 Ämbetets plagg är en rad i registret
+
+- `npm run samma` (steget ber om den) mot 16.3.511. Så länge byn varken har eller vill ha en mantel (ledaren har inte suttit en tidsålder, 7 dygn, med mer än hälften av legitimiteten) ska byarna vara lika. Därefter väntas detta skilja, och det är rätt: manteln är byns och inte sömmarens (`toolDone` i redskap.ts), så ingen enskild byter, säljer eller ärver den, och den räknas i byns egendom (bara byn själv kan sälja den, när den är över och ingen leder byn), och ingen familj vill sy en egen (`egen` i projekt.ts), så att byn syr färre mantlar. Skiljer något före det är det ett fel.
+
+## Steg 16.3.448 Projekten och husen vägs mot de andra raderna på Förbättra (ändrar byarna)
+
+- Kör i testrundan efter steget: `npm run likhet` och hela byns utveckling igen (`npm run koll` och `npm run balans -- 24 35`, 24 byar i 35 dygn, 35 år i spelet, fem veckor i verkligheten). Se efter att stationerna och redskapen fortfarande görs, att husen byggs ut och om, och att ingen gräns i Gränserna för balansen bryts. Spelet ska inte vara oförändrat, så `npm run samma` ger skillnader.
+
+## Steg 16.3.527 Vuxnas upplevelser bleknar också i sederna (ändrar byarna)
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Spelet ska inte vara oförändrat från det första dygn då en vuxens upplevelse bleknat ett steg utan att glömmas (15 dygn, 15 år i spelet, drygt två veckor i verkligheten), så `npm run samma` ger skillnader därefter.
+
+## Steg 16.3.528 Vanan gäller målet, inte metoden (ändrar byarna)
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Spelet ska inte vara oförändrat från den första gången någon fällt, huggit eller grävt torv, så `npm run samma` ger skillnader därefter.
+
+## Steg 16.3.529 Raden för läggningen säger allt som ingår i den
+
+- `npm run samma` mot 16.3.528. Spelet ska vara helt oförändrat: bara texten i fliken Seder ändras, och föräldraskapet och andligheten läses nu ur fälten `foralder` och `andlighet` på sedens rad i SEDER i stället för ur villkor i koden. Skiljer något är det ett fel.
+
+## Steg 16.3.516 Fångstgropen fångar de stora djur som går där
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med fällor: gropen tar också vildsvin, och fångsten ur alla fällor bärs hem av den som vittjar i stället för att ligga i förrådet direkt). Inget sparat fält ändras. För långa för molnet; scenariot `gropvilt` är grönt.
+- Balansen: chansen `MJARDE.gropFangst` 0,05 per timme är densamma för ett vildsvin som för ett rådjur, och turerna hem med fångsten ur fällorna tar tid som de inte tog förut. Se i fasens Balans hur ofta fällorna vittjas och hur mycket vildsvin groparna ger.
+
+## Steg 16.3.517 Djurfiltret visar alla vilda djur
+
+- Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.

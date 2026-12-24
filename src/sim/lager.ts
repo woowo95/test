@@ -1,3 +1,4 @@
+import { agareFor, arbetarAt } from './tjanst';
 import { iHagen, iHageRuta } from './hagruta';
 import { foljdKrok } from './foljdkrok';
 import { bestamd, bojd, husIMening, stor } from './ord';
@@ -459,6 +460,7 @@ export function releaseOwner(s: State, id: number) {
   // redskapen och plaggen som blev kvar blir byns, och ingen bär eller håller dem längre (placeTools lägger dem i förrådet)
   for (const t of tingOf(s)) {
     if (t.agare === id) t.agare = BYN;
+    if (t.inne?.ag === id) t.inne.ag = BYN; // det hen hade i en annans kruka (steg 16.3.443)
     if (t.hos === id) t.hos = undefined;
     if (t.lass === id) t.lass = undefined;
     if (t.krok === id) t.krok = undefined;
@@ -853,9 +855,10 @@ export function dropSpot(s: State, k: string) {
 }
 // högen a är lyft medan f frågar: rutan den låg på är tömd på den, som när den som bär frågar var den ska läggas (steg 16.3.494)
 function lyft<T>(occ: Occ, a: { x: number; y: number; k: string }, f: () => T): T {
-  const i = key(a.x, a.y), lag = occ.get(i);
+  const i = key(a.x, a.y), lag = occ.get(i), n = occ.redskap.get(i);
+  // i ett ställ med flera redskap blir en plats ledig, vilket av dem som än lyfts (occ minns bara det sista på rutan)
+  if (n !== undefined && n > 1 && isTool(a.k)) { occ.redskap.set(i, n - 1); try { return f(); } finally { occ.redskap.set(i, n); } }
   if (lag?.k !== a.k) return f();
-  const n = occ.redskap.get(i);
   occ.delete(i); occ.redskap.delete(i);
   try { return f(); } finally { occ.set(i, lag); if (n !== undefined) occ.redskap.set(i, n); }
 }
@@ -1161,7 +1164,7 @@ function taBort(s: State, k: string, v: number) {
 export function addTo(s: State, k: string, n: number) { if (n > 0) place(s, k, n, 1); else if (n < 0) takeProp(s, k, -n); }
 // lägg n av slaget k i förrådet; ag = vems det är (jämkat till n), resten är byns
 export function put(s: State, k: string, n: number, ag?: Del, c = 1) { place(s, k, n, c, ag && shareOf(ag, n)); }
-// p skaffade n av slaget k och lade det rakt i förrådet: det är hens (egendom.ts), utom det hen ger byn (delning.ts)
+// p skaffade n av slaget k och lade det rakt i förrådet: det är hens eller den hens hen arbetar åt (egendom.ts, tjanst.ts), utom det hen ger byn (delning.ts)
 // I hela saker (steg 2.10.7): arbetet räknas hos p tills det blivit en hel sak (arbete)
 // n hela saker av slaget k läggs i förrådet, ägda av personen agare (eller byns), till exempel bytet från en resa (steg 11.5.9)
 // ett redskap eller plagg är ett ting och ingen hög i förrådet (amountOf räknar tingen): det blir n hela ting, byns eller ägarens
@@ -1170,7 +1173,7 @@ export function laggIn(s: State, k: string, n: number, agare?: number) {
   if (isTool(k)) { for (let i = 0; i < n; i++) newTing(s, k, 1, agare ?? BYN); return; }
   place(s, k, n, 1, agare === undefined ? undefined : { [agare]: n });
 }
-export function gain(s: State, p: Person, k: string, n: number) { const w = n > 0 ? arbete(p, k, n) : 0; if (w > 0) place(s, k, w, 1, shareOf(undefined, w, p.id, s, k)); }
+export function gain(s: State, p: Person, k: string, n: number) { const w = n > 0 ? arbete(p, k, n) : 0; if (w > 0) place(s, k, w, 1, shareOf(undefined, w, agareFor(p), s, k)); }
 // p tar n av slaget k ur förrådet; common = till byns eld eller hus, fran = av den personens först (stöld). Ger vems det var
 export function use(s: State, p: Person | undefined, k: string, n: number, common = false, fran?: number, ut?: Uttag) { return takeOwn(s, k, n, p, common, fran, false, ut).ag; }
 // det av slaget k som ligger i högar på marken utanför lagret (amountOf räknar lagret), utom under vattnet
@@ -1249,9 +1252,10 @@ function familjensDel(s: State, p: Person, d: Del | undefined) {
 // får äta, och det p får arbeta med när saken förblir ägarens (fisken som rensas, Hamtas.fri i hamtning.ts, steg 16.3.497):
 // valet, tiden för arbetet och hämtningen frågar farTa, arbetet det p har till hands (farTaHand), och röttiden stackarna där p
 // får ta något (farTaUr)
-export const farTa = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);
+// I arbetet åt ett företag är det bara det ägaren äger (arbetarAt i tjanst.ts, steg 16.3.239)
+export const farTa = (s: State, p: Person, k: string) => { const at = arbetarAt(p); return at !== undefined ? ownsId(s, at, k) : mayTake(s, p, k) + familjens(s, p, k); };
 export const farTaHand = (s: State, p: Person, k: string) => iBordan(p, k) + iRackhall(p.x, p.y, () => farTa(s, p, k));
-export const farTaUr = (s: State, p: Person) => (a: Stack) => a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag) > 1e-9;
+export const farTaUr = (s: State, p: Person) => (a: Stack) => arbetarAt(p) !== undefined ? (a.ag?.[arbetarAt(p)!] ?? 0) > 1e-9 : a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag) > 1e-9;
 // den stack med högst poäng bland slagen p får och vill äta (ok), och dess poäng; det p bär till bordet går först
 function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: string) => boolean) {
   let bast: { k: string; a?: Stack; v: number } | undefined;
@@ -1748,7 +1752,7 @@ export function arbetetGav(s: State, act: Act, all: Record<string, number>) {
   let v = 0; for (const k in all) v += all[k] * grundvarde(k);
   if (v > 0) (s.hemburet ??= {})[act] = (s.hemburet[act] ?? 0) + v;
 }
-export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN) {
+export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = t.at ?? BYN) {
   aterlagt(s, t);
   const all = loadOf(t), at = x !== undefined ? { x: Math.floor(x), y: Math.floor(y!) } : undefined;
   matHem(s, t, all); // vad turen efter mat gav (mattimme.ts, steg 15.1.212)
@@ -1815,7 +1819,7 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
 // framför en station lägger hen den bredvid, inom räckhåll: rutan där man arbetar ska vara fri (framFri, stationer.ts)
 // vid: bördan läggs vid arbetsplatsen, där arbetet når den (hamtning.ts, fler vändor), också när platsen är i ett lager:
 // i lagret hade den hamnat på en ledig plats där, utom räckhåll
-export function dropLoad(s: State, t: Task, x: number, y: number, owner = BYN, vid = false) {
+export function dropLoad(s: State, t: Task, x: number, y: number, owner = t.at ?? BYN, vid = false) {
   let tx = Math.floor(x), ty = Math.floor(y);
   if (getMap(s.seed).tiles[ty * W + tx] === T.Vatten && iVattnetNu(s, ty * W + tx)) { const l = narmasteLand(s, tx, ty); if (l) { tx = l.x; ty = l.y; } } // ute på isen läggs bördan på stranden (steg 12.1.209)
   if (!vid && isStored(s, tx, ty)) { storeLoad(s, t, x, y, owner); return; }
@@ -1840,7 +1844,7 @@ export function dropLoad(s: State, t: Task, x: number, y: number, owner = BYN, v
 // levande, så att hens del ärvs eller packas (arv.ts)
 export function avbryt(s: State, p: Person) {
   const t = p.task;
-  if (t && (isCarrying(t) || t.ting?.length)) dropLoad(s, t, p.x, p.y, p.id);
+  if (t && (isCarrying(t) || t.ting?.length)) dropLoad(s, t, p.x, p.y, t.at ?? p.id);
   if (t) slappPlanta(s, t, p.x, p.y); // plantan som bärs sätts i jorden där bäraren är (steg 6.5.3)
   if (t) slappKruka(s, t, p, p.x, p.y); // lerkrukan som bärs ställs ner där bäraren är (steg 10.11.17)
   if (t?.station) { const st = t.station; t.station = undefined; t.stationVikt = undefined; stationKrok.slapp(s, p, st); } // möbeln som bärs ställs på närmaste lediga ruta (steg 16.1.159)

@@ -140,6 +140,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
   }
   const fram = new Set(stationerOf(s).filter(skaBort).flatMap(framfor).map(q => q.y * W + q.x)); // där man står för att tömma en station som ska bort (steg 16.3.450)
   let best: Job | undefined, bs = Infinity;
+  const omMinne = new Map<number | undefined, number>();
   for (const b of bitsOf(s)) {
     if (b.forb && !forb) continue; // en förbättring väntar till nivån Förbättra (steg 7.2.10)
     if (b.hus !== undefined && husById(s, b.hus)?.flyttas !== undefined) continue; // huset byggs upp på en ny plats (steg 9.4.6): det gamla lagas inte
@@ -155,7 +156,8 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     // trons hus (steg 10.3.19): bara de troende bygger, och en bit vars material kyrkan inte äger väntar (det hämtas inte)
     if (tro !== undefined && (p.tro !== tro || need > 0 && avail(s, item!, p, b.hus, b) < need)) continue;
     // omtanken (steg 10.5.2): man bygger hellre på det egna och en väns hus än på en oväns; byns hus efter omtanken om byn
-    const om = omtankeOm(s, p, tro !== undefined ? kyrkaId(tro) : b.hus !== undefined ? husById(s, b.hus)?.ag : undefined);
+    const vems = tro !== undefined ? kyrkaId(tro) : b.hus !== undefined ? husById(s, b.hus)?.ag : undefined;
+    let om = omMinne.get(vems); if (om === undefined) omMinne.set(vems, om = omtankeOm(s, p, vems)); // en gång per ägare
     if (om <= 0) continue;
     const sc = ((repair ? 0 : b.k === 'golv' ? (M.item ? BYGG.prioTra : BYGG.prioJord) : BYGG.prioVagg) + Math.hypot(b.x - p.x, b.y - p.y)) / om;
     if (sc < bs) { bs = sc; best = { bit: b, repair, item, need, missing: need > 0 && avail(s, item!, p, b.hus, b) < need }; }
@@ -192,6 +194,9 @@ export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.k
 export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m].klina && b.kl !== undefined && b.kl < BYGG.laga;
 // stenfoten (steg 16.3.16): en obyggd vägg vars material har en fot som inte är lagd än
 export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0) < 1;
+// en förbättring som inte är klar (steg 7.2.10): biten är inte byggd, eller klinan på den färdiga väggen inte lagd. En öppning är klar
+// direkt (klarDirekt) och ingen bygger på den, så märket forb blir kvar på den utan att något väntar
+export const forbKvar = (b: Bit) => !!b.forb && (b.b < 1 || (b.kl ?? 1) < 1);
 // biten är byggd utan arbete (den väckta byns hus, byggFardigt i vackt.ts, och provens): allt material ligger i den och foten är
 // lagd. Med andel under 1 återstår resten av arbetet på väggen eller golvet, så att en bybo gör det sista som vanligt (workOn)
 export function bitFardig(b: Bit, andel = 1) {

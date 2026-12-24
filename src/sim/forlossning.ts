@@ -67,11 +67,11 @@ export function hjalparen(s: State, m: Person) {
   const h = byId(s, m.foder?.hjalp);
   return h && alive(h) && h.task && ACTS[h.task.act].hosModern && h.task.ref === m.id ? h : undefined;
 }
-// riskerna med hjälpen: modern dör, barnet dör (för födseln i liv.ts)
+// riskerna med hjälpen: modern dör, och vart och ett av de antal barn som föds dör (för födseln i liv.ts)
 export function forlossRisk(s: State, m: Person) {
   const fo = m.foder, f = FORLOPP[fo?.f ?? 'vanlig'], g = fo?.hjalp !== undefined ? byId(s, fo.hjalp) : undefined;
   const q = vardKvalitet(s, g && alive(g) ? g : undefined, m), minska = 1 - FORL.vard * q;
-  return { f, mor: f.mor * minska * FORL.morRisk, barn: f.barn * (f.dott ? 1 : minska) * FORL.barnRisk, tva: !!f.tva };
+  return { f, mor: f.mor * minska * FORL.morRisk, barn: f.barn * (f.dott ? 1 : minska) * FORL.barnRisk, antal: f.tva ? 2 : 1 };
 }
 // brådskan i vården (bradska i halsa.ts): när förloppet gått fel som en blödning (FORL.fel), annars som ett vanligt sår
 export const forlossBradska = (q: Person) => q.foder && FORLOPP[q.foder.f]?.fel ? FORL.fel : 1;

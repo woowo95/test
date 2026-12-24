@@ -21,6 +21,7 @@ import { balans } from './balans';
 import { faltBrist, faltOf, faltRuta } from './odling';
 import { stubbeOn, stubbRutor } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
+import { husArbete, stubbDel } from './husarbete';
 import { heligRuta } from './kultlatt';
 import { LAG_SKOG, lagGaller } from './lagar';
 import { tradFallt, varnaVikt } from './seder';
@@ -167,6 +168,15 @@ export const fellingTiles = (s: State, utom: Person) => new Set(living(s).filter
 // närmaste vuxna träd att fälla, helst i skogskanten nära byn (p väljer med sin egen slumpföljd)
 const LUND_R = 4; // så många rutor runt en helig plats är den heliga lunden (budet, steg 8.6.6)
 export function treeSpot(s: State, taken: Set<number>, p: Person): { x: number; y: number } | undefined {
+  const c = tradVal(s, taken, p);
+  if (!c.length) return undefined;
+  const i = c.length > 1 || !c[0]!.forst ? pickNarmaste(s, c, SKOG.urval, 'val', p).i : c[0]!.i;
+  return { x: (i % W) + 0.5, y: Math.floor(i / W) + 0.5 };
+}
+// finns det ett träd p kan fälla (utan att välja det, så ingen slump dras)
+export const finnsTrad = (s: State, taken: Set<number>, p: Person) => tradVal(s, taken, p).length > 0;
+// träden p kan fälla, det närmaste först. Ett träd som går före de andra (forst) står ensamt
+function tradVal(s: State, taken: Set<number>, p: Person): { i: number; d: number; forst?: true }[] {
   const g = groundOf(s), f = bynsMitt(s);
   // först träden där ett hus ska stå: de måste bort ändå, och stockarna blir husets väggar. Sedan träden på en lagerplats
   // och ett fält som röjs (steg 3.6.9): där fälls de först, och de blir trä
@@ -174,11 +184,11 @@ export function treeSpot(s: State, taken: Set<number>, p: Person): { x: number; 
   const prova = (i: number) => { if (g.trees[i] >= FOREST && !taken.has(i) && !underVatten(s, i)) { const d = utanforByn(s, i % W, Math.floor(i / W)); if (d < sd) { sd = d; site = i; } } };
   if (g.built) for (let i = 0; i < W * H; i++) if (g.built[i]) prova(i);
   if (site < 0) site = rojTrad(s, taken); // i samma ordning som röjningen (steg 16.3.278)
-  if (site >= 0) return { x: (site % W) + 0.5, y: Math.floor(site / W) + 0.5 };
+  if (site >= 0) return [{ i: site, d: sd, forst: true }];
   // sedan ett träd som någon har börjat fälla (paborjat.ts): det närmaste
   let half = -1, hd = Infinity;
   for (const k in s.halvfallt ?? {}) { const i = +k, d = utanforByn(s, i % W, Math.floor(i / W)); if (isForest(s, i) && !taken.has(i) && d < hd && !underVatten(s, i)) { hd = d; half = i; } }
-  if (half >= 0) return { x: (half % W) + 0.5, y: Math.floor(half / W) + 0.5 };
+  if (half >= 0) return [{ i: half, d: hd, forst: true }];
   const c: { i: number; d: number }[] = [], skogsfred = lagGaller(s, 'skogsfred'), lund = !!s.heliga?.length && budTillfalle(s, 'falla', p);
   for (let y = Math.max(0, f.y - SKOG.sokR); y < Math.min(H, f.y + SKOG.sokR + 1); y++) for (let x = Math.max(0, f.x - SKOG.sokR); x < Math.min(W, f.x + SKOG.sokR + 1); x++) {
     if (!iFallRadien(f, x, y)) continue;
@@ -188,10 +198,7 @@ export function treeSpot(s: State, taken: Set<number>, p: Person): { x: number; 
     if (s.heliga?.length && (heligRuta(s, x, y) || lund && s.heliga.some(h => h.tro === p.tro && !h.skandad && Math.hypot(h.x - x, h.y - y) <= LUND_R))) continue; // den heliga platsen fälls inte (steg 8.5.5), och inte lunden runt den om budet säger så (steg 8.6.6)
     c.push({ i, d: utanforByn(s, x, y) });
   }
-  if (!c.length) return undefined;
-  c.sort((a, b) => a.d - b.d);
-  const i = pickNarmaste(s, c, SKOG.urval, 'val', p).i;
-  return { x: (i % W) + 0.5, y: Math.floor(i / W) + 0.5 };
+  return c.sort((a, b) => a.d - b.d);
 }
 // stammen som ett träd på ruta i blir när det fälls: trä och grenar efter hur stort trädet är och dess stadium (steg 5.1.4.4)
 export function stamAv(g: Ground, i: number) {
@@ -237,7 +244,7 @@ export function stockLager(s: State, utom?: (k: Stock) => boolean): Record<strin
 // saken och grenarna som följer med den (grenarMed i steg.ts). Hem är byns mitt, dit veden bärs
 export const grenarKrok: { med: (s: State) => number } = { med: () => 1 }; // den del av grenarna som följer med (sätts av steg.ts)
 // Det en stam ger: en rad per handling, med hur mycket av stammens trä en sak tar (tra) och om bara hela saker räknas (hel: virket
-// kluvs bara ur en stam som räcker till ett, klyvStam). Saken är det handlingen ger (ger i ACTS)
+// kluvs bara ur en stam som räcker till ett, finnsKlyvStam). Saken är det handlingen ger (ger i ACTS)
 export type StamAct = 'hugga' | 'klyva';
 const STAM_GER: Record<StamAct, { tra: number; hel?: true }> = { hugga: { tra: 1 }, klyva: { tra: SKOG.virkeVed, hel: true } };
 const stamSaker = (act: StamAct, ved: number) => { const r = STAM_GER[act]; return r.hel ? Math.floor(ved / r.tra + 1e-9) : ved / r.tra; };
@@ -313,7 +320,8 @@ export function skaGravas(s: State) {
   return s.stubbar.filter(k => { const i = k.y * W + k.x; return !!g.built?.[i] || falt.has(i) || strak[i] > 0 || lager(k.x, k.y); });
 }
 // det stubben står i vägen för, och bristen den ärver av det (steg 16.3.171), som projekten ärver värde och brist av materialet:
-// på en ruta där något ska byggas och biten inte är klar (ett hus, en väg) är det bygget, som väger 1 som det byggena saknar i
+// på en ruta där något ska byggas och biten inte är klar är det bygget: under ett hus den del av husets återstående arbete som
+// stubben är (stubbDel i husarbete.ts, steg 16.3.540), och under en väg eller brygga 1, som det byggena saknar i
 // projektSaknar (projekt.ts); på ett fält som röjs är det fältets brist (faltBrist); i en lagerplats det som ligger utanför och
 // inte får plats någon annanstans men får ligga här (lagerFullt); i ett gångstråk är det den del av stråken som har stubbar
 // (strakBrist, som slyet, steg 16.3.278). tur = rutor som stubben väntar efter de andra: när bara stråket gör att den ska bort går
@@ -323,7 +331,7 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   if (!kvar.length) return [];
   const g = groundOf(s), strak = straken(s).ruta, falt = new Set<number>(), lagerB = new Map<Zone, number>();
   for (const f of faltOf(s)) for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') falt.add(faltRuta(f, k));
-  let fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
+  let hb: Map<number, number> | undefined, fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
   const lagret = (z: Zone) => {
     let b = lagerB.get(z);
     if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(k => lagerFullt(s, k)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
@@ -331,7 +339,7 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   };
   return kvar.map(k => {
     const i = k.y * W + k.x, bit = g.built?.[i] ? bitAt(s, k.x, k.y) : undefined;
-    let b = g.built?.[i] && !(bit && bit.b >= 1) ? 1 : 0;
+    let b = !g.built?.[i] ? 0 : !bit ? 1 : bit.b < 1 ? stubbDel(bit, hb ??= husArbete(s)) : 0;
     if (b < 1 && falt.has(i)) b = Math.max(b, fb ??= faltBrist(s));
     if (b < 1) for (const z of s.lagren ?? []) if (k.x >= z.x && k.x < z.x + z.w && k.y >= z.y && k.y < z.y + z.h) b = Math.max(b, lagret(z));
     const vag = strak[i] ? sb ??= strakBrist(s, j => stubbRutor(s).has(j)) : 0;
@@ -339,7 +347,7 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   });
 }
 // bristen i projektet stubbe (steg 16.3.171): den största bristen en stubbe ärver av det den står i vägen för (stubbHinder), så att
-// en enda stubbe under en golvruta i ett hus väger som det som fattas för att huset ska bli klart
+// den enda stubben som är kvar under ett hus väger som det som fattas för att huset ska bli klart, och en av många lite
 export function stubbBrist(s: State) {
   let b = 0;
   for (const h of stubbHinder(s)) b = Math.max(b, h.b);
@@ -386,7 +394,6 @@ export function chopStock(s: State, ref: number | undefined, amount: number, med
   return { ved, grenar: gr, done: k.ved <= 1e-6, kvar, x: k.x, y: k.y };
 }
 
-// den fällda stam närmast byn som räcker till ett virke (steg 4.5.5.2)
 // finns det en stam att klyva (utan att leta upp den närmaste)
 export const finnsKlyvStam = (s: State) => stockarNas(s).some(k => k.ved >= SKOG.virkeVed);
 // virket räknas som till hands när det kan klyvas: en fälld stam och en yxa i byn (naraByn i fynd.ts, steg 10.2.40)

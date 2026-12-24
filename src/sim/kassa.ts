@@ -7,6 +7,8 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // `affar.ts` (14.1.8): varubordet, `attStalla`, `vilMangd`. `konkurrens.ts` (14.1.9): priset efter dem som köpt och
 // avstått, finheten mot förväntan. `kopbuffert.ts` (14.1.15): att köpa vägs mot att samla (`kopval`)
+import { tjanstNu } from './tjanst';
+import { lonVarde } from './dagsarbete'; // bara inne i funktioner
 import { kunnaFart } from './kunna';
 import { HOUR, MIN, W, egen, tvaDelar, visning, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
@@ -16,13 +18,13 @@ import { gastLever } from './gast';
 import { kanGa } from './halsa';
 import { BYN } from './egendom';
 import { blocked, husById } from './byggnad';
-import { genomfor, betalVaror, betalaAv, bynPart, personPart, ataPortion } from './behov';
-import { flytta, type Part, type Vara } from './byte';
-import { tingNas, avbryt, dropLoad, iHelaForradet, iRackhall, ownsId, use } from './lager';
+import { genomfor, betalVaror, betalaAv, bynPart, personPart, ataPortion, DELA } from './behov';
+import { farVarde, flytta, gerVarde, type Part, type Vara } from './byte';
+import { avbryt, dropLoad, iHelaForradet, iRackhall, ownsId, use } from './lager';
 import { grundvarde } from './varde';
 import { SAK_LIST, isTool, viktOf } from './saker';
-import { type Ting, tingOf } from './agande';
-import { dryckAv } from './vatskor';
+import { type Ting } from './agande';
+import { dryckAv, karlAv } from './vatskor';
 import { drickAlkohol } from './rus';
 import { foretagOf, type Foretag, foretagare, foretagRum, FORETAG, oppna, startPoang, troAvAgare, VERKSAMHETER } from './foretag';
 import { receptKostnad } from './projekt';
@@ -91,7 +93,7 @@ export function saljPart(s: State, f: Foretag): Part | undefined {
     over: utom => SAK_LIST.filter(k => !utom.includes(k) && !isTool(k) && grundvarde(k) > 0 && ownsId(s, f.ag, k) >= 1).map(k => ({ k, n: Math.floor(ownsId(s, f.ag, k) + 1e-9) })) };
 }
 // dryckerna företaget kan sälja: i ett kärl som är ägarens
-const karl = (s: State, f: Foretag, k: string): Ting | undefined => tingOf(s).filter(t => t.inne?.v === k && t.inne.n >= 1 && (t.agare ?? BYN) === f.ag && t.hos === undefined && t.bar === undefined && tingNas(s, t)).sort((a, b) => kvOf(b.inne) - kvOf(a.inne))[0];
+const karl = (s: State, f: Foretag, k: string): Ting | undefined => karlAv(s, f.ag, k).sort((a, b) => kvOf(b.inne) - kvOf(a.inne))[0];
 // varans kvalitet i pris och nytta (steg 14.1.9): det som är bättre gjort är mer värt, som i alla byten
 const kvAv = (s: State, f: Foretag, v: string, k: string) => { const V = VERKSAMHETER[v]; return V.vatska ? kvVarde(karl(s, f, k)?.inne) : V.hylla ? kvVarde(hyllan(s, f).find(h => h.k === k)?.t) : 1; };
 // det företaget har att sälja av verksamheten v
@@ -112,7 +114,7 @@ export function varorAv(s: State, f: Foretag, v: string, G = saljPart(s, f)): st
 export const silverVarde = (G: Part) => Math.max(1e-9, grundvarde('silver') * G.varde('silver'));
 // priset gäller per vara (steg 15.1.98): nyckeln i f.pris och f.dag är verksamheten och varan
 export const varuNyckel = (v: string, k: string) => `${v}:${k}`;
-export const prisAv = (s: State, f: Foretag, v: string, k: string, G: Part, n = 1) => { const egen = n * kvAv(s, f, v, k) * (VERKSAMHETER[v].grund?.(k) ?? grundvarde(k) * G.varde(k) / silverVarde(G)); return Math.max(1, Math.ceil(egen - 1e-9), Math.round((egen + n * VERKSAMHETER[v].snitt(k) * FORETAG.del) * (f.pris?.[varuNyckel(v, k)] ?? f.pris?.[v] ?? 1))); };
+export const prisAv = (s: State, f: Foretag, v: string, k: string, G: Part, n = 1) => { const egen = n * kvAv(s, f, v, k) * (VERKSAMHETER[v].grund?.(k) ?? gerVarde({ k, n }, G) / n / silverVarde(G)); return Math.max(1, Math.ceil(egen - 1e-9), Math.round((egen + n * VERKSAMHETER[v].snitt(k) * FORETAG.del) * (f.pris?.[varuNyckel(v, k)] ?? f.pris?.[v] ?? 1))); };
 // det affärens ruta visar (steg 15.1.163): för varje verksamhet om den har öppet (en disk i rummet, rummet passar och det finns
 // något att sälja), de första varorna med priset i silver, och hur många som står i kön
 export function affarLage(s: State, f: Foretag) {
@@ -148,6 +150,16 @@ export const gastKund = {
 };
 const kundPart = (s: State, p: Person) => p.gast ? gastKund.part(s, p) : personPart(s, p);
 const kundNoje = (s: State, p: Person, v: string, k: string) => p.gast ? gastKund.noje(s, p, v, k) : VERKSAMHETER[v].noje(s, p, k);
+// vad n av varan k är värda för kunden p (som part M), en i taget (steg 16.3.459): varan ur affären är värd mer än säljarens överflöd så
+// många som hen har nytta av, och det andra köps en i taget
+const kundFar = (s: State, p: Person, v: string, k: string, n: number, M: Part) => {
+  const V = VERKSAMHETER[v], egen = V.grund?.(k);
+  if (egen === undefined) return farVarde({ k, n }, M) + n * kundNoje(s, p, v, k);
+  if (!V.hylla || !M.nytta || n === 1) return n * (egen + kundNoje(s, p, v, k));
+  const golv = p.gast ? 1 : DELA.over, nyt = M.nytta(k); // som nöjet av varan (noje i foretag.ts och foretagsgast.ts)
+  let x = 0; for (let i = 0; i < n; i++) x += egen + grundvarde(k) * Math.max(0, nyt.en(i) - golv);
+  return x;
+};
 // vad kunden p tycker om företaget utöver varan (finheten mot förväntan, ryktet: steg 14.1.9 och 14.1.10 lägger till)
 export const tycker: ((s: State, p: Person, f: Foretag, v: string) => number)[] = [];
 // det bästa p kan köpa av verksamheten v nu, om det är mer värt för hen än det kostar
@@ -172,7 +184,7 @@ export function erbjudandet(s: State, p: Person, v: string, bara?: Foretag, kan?
       M ??= kundPart(s, p);
       const n = VERKSAMHETER[v].hylla ? kopMangd(s, p, f, k) : 1;
       if (n < 1 || VERKSAMHETER[v].egen && kundNoje(s, p, v, k) <= 0) continue; // den som inte har någon nytta av tjänsten
-      const kv = kvAv(s, f, v, k), far = n * kv * ((VERKSAMHETER[v].grund?.(k) ?? grundvarde(k) * M.varde(k)) + kundNoje(s, p, v, k)) + om, pris = prisAv(s, f, v, k, G, n);
+      const kv = kvAv(s, f, v, k), far = kv * kundFar(s, p, v, k, n, M) + om, pris = prisAv(s, f, v, k, G, n);
       if (far <= 0) continue;
       varor ??= betalVaror(M, G, []);
       if (varor.length && far > (ville.get(f)?.far ?? 0)) ville.set(f, { k, far }); // den som inget har att betala med påverkar inte priset (steg 15.1.17); varan hen helst ville ha (steg 15.1.98)
@@ -225,14 +237,16 @@ export const omdome: ((s: State, p: Person, f: Foretag, b?: { v: string; far: nu
 // ---------- att betjäna ----------
 // så gärna p betjänar i företaget f: ägaren och de anställda, och ägarens familj
 export const arbetarI: ((s: State, p: Person, f: Foretag) => number)[] = [];
+// så gärna den anställda p gör företagets arbeten, vilket det än är (steg 16.3.239): gånger radens poäng i valet (vinnare i val.ts)
+export const anstVilja = (s: State, p: Person, id: number) => { const f = foretagOf(s).find(q => q.id === id); return f ? Math.max(0, ...arbetarI.map(g => g(s, p, f))) : 0; };
 export function betjanar(s: State, p: Person, f: Foretag): number {
   if (p.gast || ageOf(p, s.now) < ALDER.vuxen) return 0;
   if (foretagare(s, f.ag) === p) return 1;
-  const a = Math.max(0, ...arbetarI.map(g => g(s, p, f)));
+  const a = Math.min(1, anstVilja(s, p, f.id)); // den anställda som ägaren: lönen läggs till i valet, som för alla arbetena i företaget (vinnare i val.ts)
   return a || (f.ag > 0 && familjOf(s, f.ag).includes(p) ? KASSA.familj : 0);
 }
-// den anställda (steg 14.1.7)
-arbetarI.push((_s, p, f) => p.anst?.arb === 'foretag' && p.anst.mal === f.id ? 1 : 0);
+// den anställda (steg 14.1.7): lönen läggs till, som i omtanken om byn och i vården (lonVarde, steg 16.3.239)
+arbetarI.push((s, p, f) => p.anst?.arb === 'foretag' && p.anst.mal === f.id ? 1 + lonVarde(s, p) : 0);
 // en person vid varje disk (steg 15.1.154): disken har en plats, där den som betjänar står
 const betjanare = (s: State, f: Foretag, utom?: Person) => living(s).filter(q => q !== utom && q.task?.act === 'betjana' && q.task.ref === f.id);
 const ledigDisk = (s: State, f: Foretag, utom?: Person) => { const upp = betjanare(s, f, utom).map(q => q.task!); return diskarAv(s, f).find(t => { const v = vidStation(t); return !upp.some(u => Math.floor(u.tx) === Math.floor(v.x) && Math.floor(u.ty) === Math.floor(v.y)); }); };
@@ -245,7 +259,8 @@ export function betjanPoang(s: State, p: Person, f: Foretag) {
 }
 export function betjanVal(s: State, p: Person): { f: Foretag; sc: number; spot: { x: number; y: number }; dur: number } | undefined {
   let bast: { f: Foretag; sc: number; disk: Station } | undefined;
-  for (const f of s.foretag ?? []) if (f.ko?.length) { const disk = ledigDisk(s, f, p), sc = disk && framme(s, f).length > betjanare(s, f, p).length ? betjanPoang(s, p, f) : 0; if (disk && sc > (bast?.sc ?? 0)) bast = { f, sc, disk }; }
+  const tj = tjanstNu(p);
+  for (const f of s.foretag ?? []) if (f.ko?.length && (!tj || tj.f === f.id)) { const disk = ledigDisk(s, f, p), sc = disk && framme(s, f).length > betjanare(s, f, p).length ? betjanPoang(s, p, f) : 0; if (disk && sc > (bast?.sc ?? 0)) bast = { f, sc, disk }; }
   return bast && { f: bast.f, sc: bast.sc, spot: vidStation(bast.disk), dur: KASSA.min * MIN / kunnaFart(s, p, 'betjana') / rivalFlit(p, 'betjana') }; // den skickliga betjänar fortare (steg 15.1.23)
 }
 // det den som betjänar hämtar till disken (hamtning.ts): maten kunderna framme vid den vill ha, av ägarens
@@ -276,7 +291,7 @@ export function kopVid(s: State, f: Foretag, p: Person, r: KoRad, at: Person): b
   if (V.ats && iRackhall(at.x, at.y, () => ownsId(s, f.ag, r.k)) < 1) return fel(); // maten kom aldrig fram
   if (!G || (V.vatska ? !t : !varorAv(s, f, r.v, G).includes(r.k))) return fel(); // slut
   const h = V.hylla ? hyllan(s, f).find(q => q.k === r.k) : undefined, n = h ? Math.min(r.n, h.n) : 1;
-  const pris = prisAv(s, f, r.v, r.k, G, n), kv = kvAv(s, f, r.v, r.k), far = n * kv * ((V.grund?.(r.k) ?? grundvarde(r.k) * M.varde(r.k)) + kundNoje(s, p, r.v, r.k)), b = betalar(betalVaror(M, G, []), G, pris);
+  const pris = prisAv(s, f, r.v, r.k, G, n), kv = kvAv(s, f, r.v, r.k), far = kv * kundFar(s, p, r.v, r.k, n, M), b = betalar(betalVaror(M, G, []), G, pris);
   if (!b) return fel();
   const betala = () => { if (p.gast) gastKund.betalar(s, f, p, b.betal); else for (const w of b.betal) flytta(s, w, M, G); };
   if (h) {

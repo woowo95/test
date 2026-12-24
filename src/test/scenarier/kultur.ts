@@ -8,13 +8,13 @@ import { PIX } from '../../ikoner';
 import { titta } from '../textkoll';
 import { TEKNIK } from '../../sim/teknik';
 import { LAGAR, straffNu, straffSteg } from '../../sim/lagar';
-import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, rovarGang, ritualMed, brudpar, styreTimme, kyrkansTimme, medVatten } from './hjalp';
+import { medVatska, tandOchFlinta, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, rovarGang, ritualMed, brudpar, styreTimme, kyrkansTimme, medVatten } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
 import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kronika';
 import { lagTalHtml, styre as styreFlik, valAndelar } from '../../ui/flikar/styre';
-import { seder as sederFlik } from '../../ui/flikar/seder';
+import { sedLista, seder as sederFlik } from '../../ui/flikar/seder';
 import { religion as religionFlik } from '../../ui/flikar/religion';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { tal as talFlik } from '../../ui/flikar/tal';
@@ -380,7 +380,8 @@ SCENARIER.forelasning = {
   kor: () => {
     const { s, v } = kvall(), p = v[0]!, pub = v.slice(1, 5);
     const lika = (x: Person) => { for (const k of SIM.SKILLS) x.skill[k] = 5; };
-    for (const q of s.people) lika(q);
+    const klok = (st: State, x: Person, v: number) => { x.pot.intelligens = v; x.pot.intelligens = v * v / SIM.stat(x, 'intelligens', st.now); }; // v i intelligens nu, vad åldern än gör
+    for (const q of s.people) { lika(q); klok(s, q, 10); }
     // en teknik på nivå 2 som bara p kan, och vars krav alla kan
     const t2 = TEKNIK.find(t => t.niva === 2 && t.krav.length > 0)!, t3 = TEKNIK.find(t => t.niva === 3)!;
     for (const q of s.people) { q.tek ??= {}; for (const k of [...t2.krav, ...t3.krav]) q.tek[k] = 1; delete q.tek[t2.id]; delete q.tek[t3.id]; }
@@ -408,7 +409,27 @@ SCENARIER.forelasning = {
     mp.task = { act: 'upptrada', phase: 'do', tx: mp.x, ty: mp.y, until: m.s.now, carry: 0, why: '', ref: m.s.now, tool: 'forelasning' };
     SIM.upptradaKlar(m.s, mp, mp.task);
     const titel = `Mästare i ${SIM.SKILL_NAMES[sk].toLowerCase()}`, mNotis = (m.s.notiser?.lista ?? []).some(n => n.id === 'mastare' && n.rader.some(r => r.includes(mb.name)));
+    // steg 16.3.226: föreläsningen ger lika mycket som FRAM.lar lyckade samtal per timme, gånger intelligensen som i samtalen.
+    // Kvaliteten är 1 (skaldskapet och karisman är 20 tillsammans); samtalen är teach med en chans som alltid lyckas
+    const grund = kvall(70), lart = (iq: number, tim: number, samtal: boolean) => {
+      const k = { s: SIM.cloneState(grund.s) }, a = SIM.byId(k.s, grund.v[0]!.id)!, b = SIM.byId(k.s, grund.v[1]!.id)!;
+      for (const x of [a, b]) { lika(x); x.tek = {}; for (const y of t2.krav) x.tek[y] = 1; }
+      a.tek![t2.id] = 1; klok(k.s, b, iq);
+      a.pot.karisma = 10; a.skill[SIM.FRAM_SKILL] = (20 - SIM.stat(a, 'karisma', k.s.now)) / (a.sinnen ?? 1);
+      if (samtal) for (let i = 0; i < SIM.FRAM.lar * tim; i++) SIM.teach(k.s, a, b, { v: 1 }, 1e9);
+      else {
+        k.s.fram = { lar: { tek: t2.id }, k: 'forelasning', p: a.id, start: k.s.now, slut: k.s.now + tim * SIM.HOUR, publik: [b.id], text: 'x', da: 'x', amne: 'x' };
+        a.task = { act: 'upptrada', phase: 'do', tx: a.x, ty: a.y, until: k.s.now, carry: 0, why: '', ref: k.s.now, tool: 'forelasning' };
+        SIM.upptradaKlar(k.s, a, a.task);
+      }
+      return b.tek![t2.id] ?? 0;
+    };
+    const [f10, s10, f16, f16h, s16h, f10h] = [lart(10, 1, false), lart(10, 1, true), lart(16, 1, false), lart(16, 0.5, false), lart(16, 0.5, true), lart(10, 0.5, false)];
+    const nastan = (x: number, y: number) => x > 0 && Math.abs(x - y) < 1e-6;
     return [
+      [`en timme föreläsning med kvaliteten 1 ger den med 10 i intelligens lika mycket som ${SIM.FRAM.lar} lyckade samtal (${f10.toFixed(3)} mot ${s10.toFixed(3)})`, nastan(f10, s10) && f10 < 1],
+      [`den med 16 i intelligens kommer längre på samma timme (${f16.toFixed(3)} mot ${f10.toFixed(3)})`, f16 > f10],
+      [`också på en halvtimme (${f16h.toFixed(3)} mot ${f10h.toFixed(3)}), och lika långt som av samtalen (${s16h.toFixed(3)})`, f16h > f10h && nastan(f16h, s16h) && f16h < 1],
       [`åhöraren lyfts från 15 över 16, inte förbi föreläsaren minus kunskapGap (${mb.skill[sk].toFixed(2)})`, mb.skill[sk] >= 16 && mb.skill[sk] <= 19 - SIM.FRAM.kunskapGap + 1e-9],
       [`och blir ${titel.toLowerCase()} (${mb.fame.includes(titel) ? 'ja' : 'nej'})`, mb.fame.includes(titel)],
       [`med notis (${mNotis ? 'ja' : 'nej'})`, mNotis],
@@ -1302,7 +1323,7 @@ SCENARIER.rostlista = {
   },
 };
 SCENARIER.sedlista = {
-  text: 'Steg 9.2.66: sederna går att trycka på. Ett tryck på en sed i Seder och i Styres vågskålar öppnar en lista under vågen med vad seden gör och en rad per upplevelse som drar den: namnet, åt vilket håll och hur mycket, och hur många och vilka som minns den. Ett tryck till stänger. Steg 16.3.324: det som nyss hänt i byn är en egen rad, så att raderna tillsammans är det vågen går mot: i en by där tre har stupat drar den mot Fred',
+  text: 'Steg 9.2.66: sederna går att trycka på. Ett tryck på en sed i Seder och i Styres vågskålar öppnar en lista under vågen med vad seden gör och en rad per upplevelse som drar den: namnet, åt vilket håll och hur mycket, och hur många och vilka som minns den. Ett tryck till stänger. Steg 16.3.324: det som nyss hänt i byn är en egen rad, så att raderna tillsammans är det vågen går mot: i en by där tre har stupat drar den mot Fred. Steg 16.3.529: raden för läggningen säger allt som ingår i dess tal',
   kor: () => {
     utanWebblasare();
     const s = createState(6, START), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0];
@@ -1354,8 +1375,28 @@ SCENARIER.sedlista = {
       return Math.max(...SIM.SED_LIST.map(x => Math.abs(Math.max(-1, Math.min(1, la[x] + dr.reduce((a, r) => a + r.d[x], 0))) - ma[x])));
     });
     const nyssBleknat = (() => { const g = SIM.cloneState(f); g.now += 5 * SIM.DAY; return SIM.sedDrag(g).find(r => r.nyss)?.d.krig ?? 0; })();
+    // steg 16.3.529: raden för läggningen säger allt som ingår i dess tal. Vad som ingår mäts i byn: byns sed, det någon talat för
+    // och ett eget barn läggs till var för sig, och texten ska nämna det som ändrar talet
+    const alltOppet = () => { const g = SIM.cloneState(s); g.styre!.oppna = [...SIM.SED_LIST]; return g; };
+    const med = (gor: (g: SIM.State) => void) => { const g = alltOppet(); gor(g); return SIM.sedLaggning(g); };
+    const skilda = (a: Record<SIM.Sed, number>, b: Record<SIM.Sed, number>) => new Set(SIM.SED_LIST.filter(x => Math.abs(a[x] - b[x]) > 1e-9));
+    const full = (d: number) => Object.fromEntries(SIM.SED_LIST.map(x => [x, d])) as Record<SIM.Sed, number>;
+    const barnTill = (g: SIM.State, foralder: boolean) => { for (const p of g.people) p.mother = p.father = undefined; if (foralder) g.people.at(-1)!.mother = l.id; };
+    const avArv = skilda(med(g => { for (const p of SIM.living(g)) p.sedArv = full(-0.5); }), med(g => { for (const p of SIM.living(g)) p.sedArv = full(0.5); }));
+    const avTal = skilda(med(g => { for (const p of SIM.living(g)) p.sedTal = { v: full(-0.3), t: g.now }; }), med(g => { for (const p of SIM.living(g)) p.sedTal = { v: full(0.3), t: g.now }; }));
+    const avBarn = skilda(med(g => barnTill(g, false)), med(g => barnTill(g, true)));
+    const visad = alltOppet(); for (const p of SIM.living(visad)) p.sedArv = full(0.5);
+    setByn(visad);
+    const laggRad = Object.fromEntries(SIM.SED_LIST.map(x => { tryck(`sed-${x}`); const h = sedLista(x); tryck(`sed-${x}`); return [x, h.match(/<li>(?:(?!<\/li>)[\s\S])*Invånarnas läggning[\s\S]*?<\/li>/)?.[0] ?? '']; })) as Record<SIM.Sed, string>;
+    const allaSeder = (f: (x: SIM.Sed) => boolean) => SIM.SED_LIST.filter(x => !f(x));
+    const utanArvTal = allaSeder(x => avArv.has(x) && avTal.has(x) && /tagit efter av byn/.test(laggRad[x]) && /någon talat för/.test(laggRad[x]));
+    const felBarn = allaSeder(x => !!laggRad[x] && avBarn.has(x) === /barn/.test(laggRad[x].replace(/<b>.*?<\/b>: drar mot [^,]*,/, '')));
+    const felAnde = allaSeder(x => (x === 'andlig') === /Andligheten/.test(laggRad[x]) && (x !== 'andlig') === /Personligheten/.test(laggRad[x]));
     setByn(s);
     return [
+      [`raden för läggningen nämner det man tagit efter av byn och det någon talat för, som båda ingår i talet i alla ${SIM.SED_LIST.length} seder (saknas i: ${utanArvTal.join(', ') || 'ingen'}; steg 16.3.529)`, !utanArvTal.length],
+      [`den nämner egna barn bara i de seder där ett barn ändrar talet (${[...avBarn].join(', ')}; fel i: ${felBarn.join(', ') || 'ingen'})`, avBarn.size > 0 && avBarn.size < SIM.SED_LIST.length && !felBarn.length],
+      [`för Världslig – Andlig säger den andligheten i stället för personligheten (fel i: ${felAnde.join(', ') || 'ingen'})`, !felAnde.length],
       [`efter tre stupade drar raden för det som nyss hänt mot Fred (${nyss?.d.krig.toFixed(3)}), och före fanns ingen sådan rad`, utanRad && !!nyss && nyss.d.krig < -0.05 && nyssUnder],
       [`listan säger vilka den drar i (${hosVem.length}) och inte de andra (${ovriga.length})`, hosVem.length > 0 && nyssRad.includes(`Drar i ${hosVem.length}`) && hosVem.every(p => nyssRad.includes(`data-id="${p.id}"`)) && !ovriga.some(p => nyssRad.includes(`data-id="${p.id}"`))],
       ['raden står också under vågskålarna i Styre', makt && !!iMakten],
@@ -2025,7 +2066,7 @@ function begrav(s: State, p: Person, d: Person) {
   return s.gravar!.find(g => g.vem === d.id)!;
 }
 SCENARIER.gravvard = {
-  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,val.forbTek=0.05' }, // teknikens arbete tar annars nästan all tid på Förbättra, och provet gäller vården
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,val.forbTek=0.05,bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // teknikens arbete tar annars nästan all tid på Förbättra, och björnen dödar annars de vuxna innan den egna maten och veden räcker och vården kan göras (som i stengrav). Provet gäller vården
   text: 'Steg 10.4.2: graven är först en jordhög, och den som minns den döda gör vården. Utan tro en gravstolpe innan byn har plankor och sedan en gravbräda; med tro blir raden som drar mest sed vid den första begravningen, de stora får en gravhög, den ovärdiga ingen, och utan material står jordhögen kvar',
   kor: () => {
     // utan tro: en gravstolpe, gjord av någon som minns den döda
@@ -2123,7 +2164,7 @@ SCENARIER.gravtext = {
   },
 };
 SCENARIER.runsten = {
-  text: 'Steg 10.6.1: runstenen. Den som sörjer en nära anhörig och kan hugga sten reser en sten med 3 huggna stenar på byns kant; den som går förbi läser den och får intrycket i andra hand, den döda glöms långsammare, stenen står kvar för elden och för allt som byggs, och utan sorg eller bedrift reses ingen',
+  text: 'Steg 10.6.1: runstenen. Den som sörjer en nära anhörig och kan hugga sten reser en sten med 3 huggna stenar på byns kant; den som går förbi läser den och får intrycket i andra hand, den döda glöms långsammare, stenen står kvar för elden och för allt som byggs, utan sorg eller bedrift reses ingen, och bara den som är gammal nog att lära sig läser (steg 16.3.231)',
   kor: () => {
     const a = medLedare(), s = a.s, d = a.v[1], w = a.v[2], annan = a.v[3];
     klockan(s, 8); setFood(s, 400); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 3);
@@ -2145,6 +2186,14 @@ SCENARIER.runsten = {
     if (r) { ny.x = r.x + 1.5; ny.y = r.y + 0.5; }
     ny.task = undefined; SIM.runstenTimme(s);
     const e = ny.intryck?.find(x => x.om === d.id);
+    // bara den som är gammal nog läser (steg 16.3.231): i en kopia av byn står ett barn på 2 år, ett på 8 år och en vuxen vid stenen, alla vakna
+    const k = SIM.cloneState(s), laser = [2, SIM.ALDER.lar, 30].map(ar => {
+      const q = nyInvanare(k, 'k', ar); q.intryck = undefined; q.paminnd = undefined; q.task = undefined;
+      if (r) { q.x = r.x + 1.5; q.y = r.y + 0.5; }
+      return q;
+    });
+    SIM.runstenTimme(k);
+    const laste = laser.map(q => ({ ar: SIM.ageOf(q, k.now), intryck: !!q.intryck?.some(x => x.om === d.id), paminnd: q.paminnd?.[d.id] !== undefined }));
     // den döda glöms långsammare: samma minne med och utan stenen
     const minns = (med: boolean) => {
       const sp = s.runstenar; if (!med) s.runstenar = []; const q = ny; q.paminnd = undefined;
@@ -2164,6 +2213,7 @@ SCENARIER.runsten = {
       [`stenen reses med 3 huggna stenar ("${r?.text}", ${r?.runor}, sten kvar ${sten})`, !!r && r.av.id === w.id && r.om.id === d.id && sten === 0 && r.text.includes('dödade en björn') && /[ᚠ-ᛪ]/.test(r.runor)],
       ['den som reste stenen ger en notis och en rad i krönikan', !!s.notiser?.lista.some(n => n.id === 'runsten') && !!s.hist?.kronika.some(k => k[2] === 'k_runsten')],
       [`en inflyttad som går förbi får intrycket i andra hand (${e?.k}, led ${e?.led}, källa ${e?.src === w.id ? 'ristaren' : e?.src})`, !!e && e.k === 'bjorndodare' && e.src === w.id && e.led === 1],
+      [`den som är gammal nog att lära sig läser stenen, det lilla barnet får varken intrycket eller påminnelsen (${laste.map(x => `${Math.round(x.ar)} år: ${x.intryck ? 'intryck' : 'inget intryck'}, ${x.paminnd ? 'påmind' : 'inte påmind'}`).join('; ')})`, laste.length === 3 && laste.every((x, i) => x.intryck === i > 0 && x.paminnd === i > 0)],
       [`den döda glöms långsammare (säkerheten efter tre dygn ${Math.round(med * 100)} % med stenen, ${Math.round(utanSten * 100)} % utan)`, med > utanSten],
       ['inget annat kan stå på stenens ruta', kvar],
       ['elden tar inte stenen', !brann],
@@ -2267,12 +2317,37 @@ SCENARIER.skriva = {
   },
 };
 
+// r får intelligensen int (pot är vad hen kan nå, och åldern drar från den)
+const medInt = (s: State, r: Person, int: number) => { r.pot.intelligens = 1; r.pot.intelligens = int / SIM.stat(r, 'intelligens', s.now); };
+// en by med en handbok av en död, som ingen i byn hunnit läsa och där ingen kan tekniken (steg 16.3.228): byn lever som vanligt
+// tills någon lärt sig tekniken ur boken, högst dygn dygn. andel = så stor del av vägen som hens egen läsning gav (lästiden gånger
+// bokTakt); resten kom hen själv på i arbetet (tid i teknik.ts)
+function bokBy(seed: number, tek: string, dygn: number) {
+  const s = createState(seed, START), vuxna = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
+  tandEld(s); setFood(s, 300); SIM.setAmount(s, 'ved', 200); tandOchFlinta(s);
+  for (const r of vuxna) { r.tek = { ...(r.tek ?? {}), ...Object.fromEntries(SIM.TEK[tek]!.krav.map(k => [k, 1])) }; delete r.tek[tek]; }
+  const bok = SIM.newTing(s, 'bok', 1, vuxna[0]!.id);
+  bok.delar = [{ slag: 'kunskap', av: { id: 99999, namn: 'Hägg' }, t: s.now, titel: `Om ${SIM.TEK[tek]!.namn.toLowerCase()}`, text: '', tek, q: SIM.NORMAL }];
+  SIM.placeTools(s);
+  const t0 = s.now, last = new Map<number, { tim: number; del: number }>(), nu = new Map<number, SIM.Task>();
+  const rad = () => s.log.find(l => / ur Häggs bok/.test(l.text)), klar = () => !!s.stat?.bokLart;
+  while (!klar() && s.now - t0 < dygn * SIM.DAY) kor(s, 1, () => {
+    for (const r of SIM.living(s)) {
+      const f = nu.get(r.id);
+      if (f && f !== r.task && f.until <= s.now) { const a = last.get(r.id) ?? { tim: 0, del: 0 }, tim = (f.until - f.borjat!) / SIM.HOUR; last.set(r.id, { tim: a.tim + tim, del: a.del + tim * SIM.bokTakt(s, r) }); }
+      if (r.task?.act === 'lasa' && r.task.phase === 'do' && r.task.ref === bok.id) nu.set(r.id, r.task); else nu.delete(r.id);
+    }
+  });
+  const l = rad(), hen = l && s.people.find(r => r.id === l.ids?.[0]);
+  return { hen, kan: !!hen && SIM.knows(hen, tek), dygn: (s.now - t0) / SIM.DAY, ...(hen && last.get(hen.id) || { tim: 0, del: 0 }) };
+}
 SCENARIER.bok = {
-  text: 'Steg 10.6.6: böcker. Vid snickarbänken, och bara där, binds 8 blad mellan 2 plankor till en tom bok (5 minuter), som fylls del för del, högst 8 delar av samma slag. Den som kan en teknik skriver en handbok, helst om det få i byn kan, och den som läser den lär sig tekniken utan lärare, så att konsten inte dör med den sista som kunde den',
+  lang: true,
+  text: 'Steg 10.6.6, 16.3.228 och 16.3.230: böcker. Vid snickarbänken, och bara där, binds 8 blad mellan 2 plankor till en tom bok (5 minuter), som fylls del för del, högst 8 delar av samma slag. Den som kan en teknik skriver en handbok, helst om det få i byn kan, och den som läser den lär sig tekniken utan lärare, så att konsten inte dör med den sista som kunde den: krönikan säger att den står kvar i boken och inte att den dog, och den räknas inte som förlorad. Läsningen räknas per tid, i pass om högst 10 minuter, och tar minst dubbelt så lång tid som att gå i lära; i en by som lever som vanligt väljer folk själva att läsa, och någon lär sig tekniken ur boken',
   kor: () => {
     const { skrivKlar, lasKlar, skrivLust, bokPlats, runstenTimme, setAmount, amountOf, tingOf, lightLevel, knows, STATIONER, SKRIFT } = SIM;
     const s = createState(1, START), v = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
-    const [p, q] = v as [Person, Person];
+    const [p, q, q2] = v as [Person, Person, Person];
     for (const r of v) { r.sorg = []; r.bedrift = undefined; r.intryck = []; r.lardomar = []; }
     while (lightLevel(s.now) < 1) s.now += SIM.HOUR;
     for (const r of v) if (r.tek) delete r.tek.garvning;
@@ -2289,16 +2364,52 @@ SCENARIER.bok = {
     skrivKlar(s, p);
     const del = bok?.delar?.[0];
     const annat = bokPlats(s, 'poesi');
+    // samma död i två kopior av byn, med och utan boken (steg 16.3.230): vad krönikan får för rader och hur många tekniker som räknas som förlorade
+    const doden = (c: SIM.State, id: number) => {
+      const n = c.hist?.kronika.length ?? 0, f = c.stat?.tekForlorad ?? 0;
+      SIM.die(c, SIM.byId(c, id)!, 'alderdom'); runstenTimme(c);
+      const rader = (c.hist?.kronika ?? []).slice(n).map(k => k[2]);
+      return { dog: rader.includes('k_konstDog'), kvar: rader.includes('k_konstIBok'), forlorade: (c.stat?.tekForlorad ?? 0) - f };
+    };
+    const medBok = SIM.cloneState(s), utanBok = SIM.cloneState(s);
+    utanBok.ting = tingOf(utanBok).filter(t => t.k !== 'bok');
+    const dodMed = doden(medBok, p.id), dodUtan = doden(utanBok, p.id);
+    const arvtagare = SIM.byId(medBok, q.id)!; arvtagare.tek = { garvning: 1 }; runstenTimme(medBok); // hen kan bara garvningen, så att inget utanför boken går förlorat med hen; nästa som lärt sig den ur boken dör också
+    const dodIgen = doden(medBok, q.id);
+    const dodRad = (d: typeof dodMed) => `${d.kvar ? 'står kvar i boken' : 'inget om boken'}, ${d.dog ? 'dog' : 'dog inte'}, ${d.forlorade} förlorade`;
     p.died = s.now; runstenTimme(s);
     const kr2 = !!s.hist?.kronika.some(k => k[2] === 'k_konstIBok');
-    let n = 0;
-    while (!knows(q, 'garvning') && n < 100) { lasKlar(s, q, { act: 'lasa', phase: 'do', tx: q.x, ty: q.y, until: s.now, carry: 0, why: '', ref: bok?.id }); n++; }
+    // läsaren (steg 16.3.228): passen är så långa som läslusten i valet ger (lasVal), mitt på dagen; i intelligens int
+    const las = (r: Person, int: number) => {
+      medInt(s, r, int); r.tek = { ...(r.tek ?? {}), kniv: 1, skinnklader: 1 }; delete r.tek.garvning;
+      let tim = 0, n = 0, langst = 0;
+      for (let v = SIM.lasVal(s, r); v && !knows(r, 'garvning') && n < 1000; v = SIM.lasVal(s, r), n++) {
+        lasKlar(s, r, { act: 'lasa', phase: 'do', tx: v.spot.x, ty: v.spot.y, borjat: s.now - v.dur, until: s.now, carry: 0, why: v.why, ref: v.ref });
+        tim += v.dur / SIM.HOUR; langst = Math.max(langst, v.dur / SIM.MIN);
+      }
+      return { tim, n, langst, kan: knows(r, 'garvning') };
+    };
+    const medel = las(q, 10), klok = las(q2, 16);
+    // lärlingen med samma intelligens, vid mästarens sida (arbetaBredvid) tills hen kan tekniken
+    const larl = createState(1, START), [mast, elev] = SIM.living(larl).filter(r => SIM.ageOf(r, larl.now) >= SIM.ALDER.vuxen) as [Person, Person];
+    const tek = 'pergament'; medInt(larl, elev, 10);
+    mast.tek = { [tek]: 1 }; elev.tek = Object.fromEntries(SIM.TEK[tek]!.krav.map(k => [k, 1])); elev.lar = { av: mast.id, tek };
+    const vid: SIM.Task = { act: 'lara', phase: 'do', tx: elev.x, ty: elev.y, until: larl.now + SIM.HOUR, carry: 0 }; elev.task = vid;
+    let larTim = 0; while (!knows(elev, tek) && larTim < 100) { SIM.arbetaBredvid(larl, elev, vid, 60); larTim += 1 / 60; }
+    let by = bokBy(6, 'garvning', 10); // hinner ingen i den första byn prövas en till
+    if (!by.kan) by = bokBy(3, 'garvning', 10);
     return [
       [`8 blad och 2 plankor ger boken vid snickarbänken, och bara där (${bok ? 'en bok' : 'ingen bok'}, ${amountOf(s, 'pergament')} blad och ${amountOf(s, 'plankor')} plankor kvar)`, !!bok && amountOf(s, 'pergament') === 0 && amountOf(s, 'plankor') === 0 && bara],
       [`den som ensam kan garvning skriver en del om tekniken i boken (${lust?.slag ?? 'ingen lust'}: ${del?.titel ?? 'ingen del'})`, del?.slag === 'kunskap' && del.tek === 'garvning' && (bok?.delar?.length ?? 0) <= SKRIFT.bokDelar],
       [`en del av ett annat slag tas inte emot (${annat ? 'tas emot' : 'tas inte emot'})`, !annat],
       [`hen dör, och krönikan säger att konsten står kvar i boken (${kr2 ? 'ja' : 'nej'})`, kr2],
-      [`en annan läser och kan tekniken (${knows(q, 'garvning') ? `efter ${n} läsningar` : 'kan den inte'}), långsammare än i ett samtal (${SKRIFT.bokLar} mot ${SIM.TEKTAL.larFramsteg} per gång)`, knows(q, 'garvning') && n > 1 && SKRIFT.bokLar < SIM.TEKTAL.larFramsteg],
+      [`när den sista som kan garvningen dör säger krönikan att den står kvar i boken men inte att konsten dog, och ingen teknik räknas som förlorad (${dodRad(dodMed)})`, dodMed.kvar && !dodMed.dog && dodMed.forlorade === 0],
+      [`samma död utan boken: konsten dog och räknas som förlorad (${dodRad(dodUtan)})`, !dodUtan.kvar && dodUtan.dog && dodUtan.forlorade === 1],
+      [`dör också nästa som kunde den skrivs raden om boken igen (${dodRad(dodIgen)})`, dodIgen.kvar && !dodIgen.dog && dodIgen.forlorade === 0],
+      [`en annan läser och kan tekniken (${medel.kan ? `efter ${medel.n} pass` : 'kan den inte'}), i pass om högst ${SKRIFT.lasBokMin} minuter (det längsta ${medel.langst.toFixed(1)})`, medel.kan && medel.langst <= SKRIFT.lasBokMin + 1e-6 && medel.langst > SKRIFT.lasMin],
+      [`en medelmåttig läsare behöver minst dubbelt så många timmar med boken (${medel.tim.toFixed(1)}) som en lärling hos mästaren (${larTim.toFixed(1)})`, medel.kan && knows(elev, tek) && medel.tim >= 2 * larTim - 0.05],
+      [`en läsare med 16 i intelligens lär sig fortare (${klok.tim.toFixed(1)} timmar mot ${medel.tim.toFixed(1)})`, klok.kan && klok.tim < medel.tim],
+      [`i en by som lever som vanligt läser folk av sig själva, och någon lär sig garvningen, mest av vägen ur boken (${by.hen ? `${by.hen.name} efter ${by.dygn.toFixed(1)} dygn, ${by.tim.toFixed(1)} timmars läsning som gav ${Math.round(by.del * 100)} % av vägen` : `ingen på ${by.dygn.toFixed(1)} dygn`})`, by.kan && by.del > 0.5],
     ];
   },
 };
@@ -2314,7 +2425,7 @@ SCENARIER.skriftkvalitet = {
     const lar = { k: 'fara' as const, a: 3, v: 1, c: 0.9, t: s.now, om: 'Ulv dog där' };
     const kr = addTool(s, 'lerkruka_liten', p); kr.hos = undefined;
     const skrivEtt = () => { p.lardomar = [{ ...lar }]; setAmount(s, 'pergament', 1); fyllVatska(s, 'black', 2, kr); p.task = { act: 'skriva', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' }; skrivKlar(s, p); SIM.placeTools(s); return tingOf(s).filter(t => t.k === 'blad').at(-1); };
-    const las = (r: Person, id?: number) => lasKlar(s, r, { act: 'lasa', phase: 'do', tx: r.x, ty: r.y, until: s.now, carry: 0, why: '', ref: id });
+    const las = (r: Person, id?: number) => lasKlar(s, r, { act: 'lasa', phase: 'do', tx: r.x, ty: r.y, borjat: s.now - SKRIFT.lasBokMin * SIM.MIN, until: s.now, carry: 0, why: '', ref: id });
     // samma innehåll i usel och fin kvalitet
     p.skill.berattande = 15;
     const a = skrivEtt()!, b = SIM.newTing(s, 'blad', 1, p.id); b.skrift = { ...a.skrift! }; SIM.placeTools(s);

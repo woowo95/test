@@ -910,7 +910,7 @@ SCENARIER.rovardrakt = {
 };
 
 SCENARIER.tatuering = {
-  text: 'Steg 10.7.5: tatueringar. En vuxen som varit med om något stort (fällt en varg eller björn, dödat någon, mist någon nära eller blivit vuxen) vill ha ett märke i pannan, på kinden eller på halsen, så gärna som byns sed i motivet drar. En annan vuxen gör det med bennålen på 4 minuter, i byns stil, och märket syns i porträttet och står i personens berättelse',
+  text: 'Steg 10.7.5: tatueringar. En vuxen som varit med om något stort (fällt en varg eller björn, dödat någon, mist någon nära eller blivit vuxen) vill ha ett märke i pannan, på kinden eller på halsen, så gärna som byns sed i motivet drar. En annan vuxen gör det med bennålen på 4 minuter för en vanlig vuxen, och fortare ju skickligare hen är i hantverk (steg 16.3.227), i byns stil, och märket syns i porträttet och står i personens berättelse',
   kor: () => {
     const s = createState(3, START), v = living(s).filter(p => ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const [g, q, r] = v;
@@ -924,6 +924,7 @@ SCENARIER.tatuering = {
     const utanNal = SIM.tatVal(s, g);
     SIM.addTool(s, 'nal', g); SIM.setAmount(s, 'kol', 3);
     q.x = g.x + 0.5; q.y = g.y;
+    const tid = 4 * SIM.MIN / SIM.kunnaFart(s, g, 'tatuera');
     const d = SIM.tatVal(s, g); // valet väger lusten gånger hantverket (raden tatuera i FORBATTRA), utan tärningskast
     const fore = skapad(s, q), B0 = KARNA.portratt(fore);
     SIM.tatKlar(s, g, d?.q.id);
@@ -940,7 +941,7 @@ SCENARIER.tatuering = {
       [`lusten följer seden: striden märks i en by som drar åt Krig, jakten inte i en som drar åt Värna (${vill})`, vill === 'strid' && ingenJakt],
       [`den som dödat någon vill ha märket när upplevelsen fastnat (${markt} av ${fastnat})`, fastnat > 0 && markt === fastnat],
       ['utan bennål tatuerar ingen', !utanNal],
-      [`den som har bennålen väljer att tatuera (${d?.q.name ?? 'ingen'}, poängen ${d ? d.sc.toFixed(2) : '–'}), i 4 minuter`, d?.q === q && d.m === 'strid' && d.dur === 4 * SIM.MIN],
+      [`den som har bennålen väljer att tatuera (${d?.q.name ?? 'ingen'}, poängen ${d ? d.sc.toFixed(2) : '–'}), på ${d ? (d.dur / SIM.MIN).toFixed(2) : '–'} minuter med ${g.skill.hantverk.toFixed(1)} i hantverk (4 för en vanlig vuxen)`, d?.q === q && d.m === 'strid' && Math.abs(d.dur - tid) < 0.001 * SIM.MIN],
       [`märket i pannan i byns stil (${del}), och inget kol går åt (${SIM.amountOf(s, 'kol')} kvar, fynd 502)`, del === `tat-${stil}-panna` && !efter.del.tatKind && SIM.amountOf(s, 'kol') === 3 && !q.tatV],
       [`det syns i porträttet (${skilda} punkter), bara i paletten`, skilda > 0 && utanfor === 0],
       [`och står i berättelsen (${rad?.[2] ?? ''})`, !!rad],

@@ -11,7 +11,7 @@ import { kyrkaId } from './egendom';
 import { helaHangande } from './matlagning';
 import { newTing } from './agande';
 import { BYN } from './egendom';
-import { isTool } from './saker';
+import { SAKER, isTool } from './saker';
 import { MATERIAL, isWall } from './byggnad';
 import { utanBuskar } from './mark';
 import { enOrd, stor } from './ord';
@@ -33,6 +33,7 @@ import { ACTS } from './handlingar';
 import { grannarBada } from './grannat';
 import { honsFranFlock } from './hons';
 import type { Handlare } from './handel';
+import { UTTAG_IDS, utanLager } from './fynd';
 
 // ---------- skapa värld ----------
 // storlek: kartans storlek, för testerna av äldre byar (en ny by får KARTA.bredd × KARTA.hojd, kartflytt.ts)
@@ -96,6 +97,7 @@ export const ALDSTA_SPARNING = 24; // uppgraderingen i v378
 export class ForGammalBy extends Error {
   constructor(public v: number) { super(`Byn är sparad i en för gammal version av spelet (sparversion ${v}, före v378) och går inte att öppna.`); this.name = 'ForGammalBy'; }
 }
+const SVAMP_V = 103; // uppgraderingen som gör två sorters svamp av tre (steg 16.3.466)
 export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [25, 'v510: de nya vågskålarna (steg 8.3.4 och 8.3.5) börjar på noll', s => { s.seder.v.fortjanst ??= 0; s.seder.v.fejd ??= 0; s.seder.v.krig ??= 0; s.seder.v.natur ??= 0; s.seder.v.andlig ??= 0; }],
   [26, 'v513: färdigheten Läkekonst (steg 9.5.7) börjar på noll', s => { for (const p of s.people) p.skill.lakekonst ??= 0; }],
@@ -431,6 +433,7 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     const NYTT: Record<string, string> = { Matförrådet: 'Matförråd', Vedlagret: 'Vedlager', Materiallagret: 'Materiallager', Redskapsförrådet: 'Redskapsförråd', Utlagret: 'Utlager' };
     for (const z of [...s.lagren ?? [], ...(s.varld?.rader ?? []).flatMap(r => r.minne?.lager ?? [])]) { const [ord, nr] = (z.namn ?? '').split(' '); if (z.slag && NYTT[ord!]) z.namn = nr ? `${NYTT[ord!]} ${nr}` : NYTT[ord!]; }
   }],
+  [95, 'ämbetets plagg är byns (steg 16.3.512): en mantel som den som sydde den ägde i en äldre by lämnas till byn', s => { for (const t of s.ting ?? []) if (t.agare > BYN && SAKER[t.k]?.klad?.ambete) t.agare = BYN; }],
   [101, 'texterna skriver spelets tid (steg 16.3.533): det som redan står i loggen, notiserna, krönikan och skälen säger år i stället för dygn', s => {
     const ar = (t: string) => t.replace(/\bdygn\b/g, 'år');
     for (const l of s.log) l.text = ar(l.text);
@@ -439,7 +442,29 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) if (p.task?.why) p.task.why = ar(p.task.why);
   }],
   [102, 'det som hänger och torkar eller röks är hela saker (steg 16.3.534): delarna av samma sak i samma station läggs ihop, och resten blir påbörjad hos ägarna som i förrådet', s => helaHangande(s)],
+  [SVAMP_V, 'spelet har två sorters svamp (steg 16.3.466): flugsvampen blir giftsvamp överallt i byn, lika många och med samma ägare, och kunskapen om den blir den om giftsvampen. Giftsvampen som låg gömd bland svampen i bördorna heter svampgift. Platserna i skogen tas bort före uppgraderingarna (utanLager)', s => {
+    const gomd = (o: Record<string, unknown> | undefined) => { if (o && 'giftsvamp' in o) { o.svampgift = o.giftsvamp; delete o.giftsvamp; } };
+    for (const o of [s.forbruk, ...Object.values(s.actForbruk ?? {}), ...Object.values(s.delar ?? {}), ...s.people.flatMap(p => [p.task?.items, p.task?.cond, p.task?.ag])]) gomd(o as Record<string, unknown> | undefined);
+    bytOrd(s, new Set());
+  }],
+  [104, 'tingen på marken ligger på hela rutor: ett baner som föll i striden låg förut på en plats med decimaler, och den som skulle bära in det hittade det aldrig', s => {
+    for (const t of [...s.ting ?? [], ...s.gastTing ?? []]) if (t.x !== undefined && t.y !== undefined) { t.x = Math.floor(t.x); t.y = Math.floor(t.y); }
+  }],
 ];
+const SVAMP_ORD = (t: string) => t.replace(/flugsvamp/g, 'giftsvamp').replace(/Flugsvamp/g, 'Giftsvamp');
+// ordet byts i alla nycklar och texter i det sparade; finns den nya nyckeln redan läggs talen ihop
+function bytOrd(o: object, sett: Set<object>) {
+  if (sett.has(o) || ArrayBuffer.isView(o)) return;
+  sett.add(o);
+  const r = o as Record<string, unknown>;
+  for (const k of Object.keys(r)) {
+    let v = r[k];
+    if (typeof v === 'string') { const ny = SVAMP_ORD(v); if (ny !== v) r[k] = v = ny; }
+    else if (v && typeof v === 'object') bytOrd(v, sett);
+    const nk = SVAMP_ORD(k);
+    if (nk !== k) { delete r[k]; r[nk] = typeof v === 'number' && typeof r[nk] === 'number' ? (r[nk] as number) + v : r[nk] ?? v; }
+  }
+}
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)
 function husRek(s: State) { for (const h of s.hus ?? []) { h.rek ??= [{ x: h.x, y: h.y, w: h.w, h: h.h }]; if (h.ut) h.ut.rek ??= [{ x: h.ut.x, y: h.ut.y, w: h.ut.w, h: h.ut.h }]; } }
@@ -453,6 +478,7 @@ function uppgradera(s: State) {
   // en sparad by som saknar händelseloggen eller notiserna (steg B.76) får tomma, så att den går att öppna och räkna ikapp
   if (!Array.isArray(s.log)) s.log = [];
   if (s.notiser && !Array.isArray(s.notiser.lista)) s.notiser = { nr: s.notiser.nr ?? 0, lista: [] };
+  if ((s.v ?? 1) < SVAMP_V) utanLager(s, UTTAG_IDS.indexOf('bolmort')); // flugsvampens lager låg där bolmörtens ligger nu (steg 16.3.466), före allt som läser platserna
   if (behoverStorreKarta(s)) storreKarta(s); // först av allt, innan något räknats på den gamla kartan (steg 2.10.9, kartflytt.ts)
   husRek(s);
   for (const [n, , gor] of UPPGRADERINGAR) if ((s.v ?? 1) < n) { gor(s); s.v = n; }

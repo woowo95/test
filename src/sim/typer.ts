@@ -173,6 +173,7 @@ export interface Task {
   bytt?: true; // bytHos: bytet hos grannen är prövat (kopbuffert.ts, steg 15.1.20)
   del?: number; // matlagningen: delen som görs nu, 0 = den första (matDelar i ratter.ts, steg 16.3.103)
   arbTid?: number; // ett arbete som räknas från framkomsten (framme i ACTS): så lång tid tar det när man är framme (steg 9.2.130)
+  borjat?: number; // när ett sådant arbete började, vid framkomsten (startWork0 i paborjat.ts, steg 16.3.228): tiden det tog är until − borjat
   mortBete?: 0 | 1; // fiske: en mört används som bete (steg 7.4.4)
   blotVed?: number; // så stor del av veden som bärs som är blöt (steg 7.3.4)
   tog?: Record<string, { n: number; ag: Record<string, number> }>; // bränslet som bärs till elden per sort och vems det var (steg 12.1.215, eld.ts)
@@ -237,6 +238,7 @@ export interface Task {
   urForradet?: true; // bördan plockades upp i förrådet och flyttas bara inom det (steg 16.3.480)
   hamtar?: string; // materialet uppgiften hämtar till ett projekt eller bygge (steg 6.1.17): samlandet ger det, också när förrådet har tändmaterial nog
   lon?: string; // arbetet för byn betalas ur den här budgetdelen, och det som bärs hem blir byns (steg 10.5.9, lon.ts)
+  at?: number; // ägaren arbetet görs åt: den anställdas arbete i företaget, eller ägarens eget för sina kunder. Materialet tas av hens, och det som görs eller bärs hem blir hens (steg 16.3.239, tjanst.ts)
   still?: number; // på rundan: sekunder hen stått still utan att gå eller plocka i ett svep (byns statistik, steg 12.1.38)
   hot?: 'rovare' | 'varg' | 'bjorn'; // hotet den som gömmer sig, väntar med vapen, hjälper eller springer som bud gör det mot (taskName, steg 12.1.56 och 16.3.128)
   fara?: number; // faran på platsen när den valdes (hotKrok.plats, steg 15.1.58): har den vuxit mycket väljer man om
@@ -274,13 +276,13 @@ export interface Person {
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): arbetade timmar (tiden gånger fliten, rivalFlit), timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
-  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; n?: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); n = så många hen visste att hotet var då (steg 16.3.481); vard = den fallne hen tog mod till sig för (steg 16.3.371)
+  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; n?: number; vard?: number; mot?: number /* hotets kraft delat med kraften hos dem som står med hen, högst 1 (steg 16.3.531) */ }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); n = så många hen visste att hotet var då (steg 16.3.481); vard = den fallne hen tog mod till sig för (steg 16.3.371)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
   stod?: string; // stödet hen bär för ett sår, en rad i PROTESER med skador (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111, protes.ts)
   forbandMed?: number; ropT?: number; // remsorna i bältet och när hen senast ropade på hjälp (steg 9.5.16, halsa.ts)
   rus?: number; supit?: number; fylla?: 1; bak?: number; // fylla = var full i kväll, bak = timmar bakfylla kvar (steg 9.6.15) // berusningen nu och det man supit på sistone (steg 9.6.14, rus.ts)
   ber?: Record<string, { v: number; t: number }>; abst?: 1; // beroendet per sak och abstinensen (steg 15.6.7, syner.ts)
-  syn?: number; synK?: string; // synernas rus nu och rusmedlet det kom av (steg 15.6.1–15.6.3, syner.ts): flugsvampen och bolmörten
+  syn?: number; synK?: string; // synernas rus nu och rusmedlet det kom av (steg 15.6.1–15.6.3, syner.ts): giftsvampen och bolmörten
   protMinne?: string[]; // proteinet i de senaste måltiderna (steg 9.6.5, behov.ts)
   hn?: Record<string, number>; hnBlodat?: 1; // hälsans tecken förra timmen och att hen blött (steg 9.5.31, halsonotiser.ts)
   gift?: number; // bigiftet just nu, räknat mot kroppens storlek (steg 10.10.22, halsa.ts gift)
@@ -610,6 +612,8 @@ export interface State {
   rovareFler?: import('./rovare').Rovarflock[]; // flockar som väntar på att få gå (steg 8.7.18)
   rovare?: import('./rovare').Rovarflock; rovarNr?: number; rovarVila?: number; // rövarflocken på kartan, hur många som kommit och när nästa tidigast kommer (steg 4.4.5, rovare.ts)
   klaner?: import('./klaner').Klan[]; klanNr?: number; // klaner = grannklanerna i en sparad by från före v531, som blir världens byar (steg 11.2.15, grannbyar.ts); klanNr = nästa nummer för en grannbys förbindelse
+  stationsVikt?: Record<string, number>; // det som väntar på varje station byn saknar, vikten × bristen och försöken, räknat en gång i timmen (steg 16.3.456 och 16.3.486, stationsvarde.ts)
+  fordonsVarde?: Record<string, number>; // vad stenen byn inte kan köra är värd, på fordonet som kan köra den, räknat en gång i timmen (steg 16.3.457, stationsvarde.ts)
   projektSaknar?: Record<string, import('./projekt').ProjektSaknar>; // det byns projekt saknar, per material, räknat en gång i timmen (steg 10.5.17, projekt.ts)
   handelsMal?: import('./handel').HandelsMal; // varorna byn gör att byta med handlaren, räknat en gång i timmen (steg 10.5.13, handel.ts)
   epidemi?: { k: import('./sjukdom').SjukId; ids: number[]; skriven?: 1 }; // utbrottet som pågår (steg 9.5.5, sjukdom.ts)

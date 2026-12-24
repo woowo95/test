@@ -17,7 +17,7 @@ import { ACTS, SNABBARE } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf } from './saker';
 import { TEK } from './teknik';
 import { agarVarde, wornOf } from './lager';
-import { Ting, tingOf } from './agande';
+import { Ting, allaTing, iAndras, innehallAv, tingOf } from './agande';
 import { kvVarde } from './kvalitet';
 import { Bit, Hus, MATERIAL, bitsOf, housesOf } from './byggnad';
 import { State } from './typer';
@@ -145,7 +145,10 @@ export function kartVarde(k: { platser?: { nr: number; v: number }[]; q?: number
 }
 // det som ligger i tinget och är värt något utöver det (vinet som mognat, tunna.ts, steg 12.4.6), satt där (filen läses efter den här)
 export const vardeKrok = { inne: (_t: Ting) => 0, farg: (_t: Ting) => 0, ur: (_k: string): Ur | undefined => undefined }; // farg: färgen på plagget (farg.ts, steg 13.3.2)
-export const tingVarde = (t: Ting) => (t.skrift?.platser ? kartVarde(t.skrift) * t.c : t.halv ? varuVarde(t.halv.av) : grundvarde(t.k) * t.c * kvVarde(t) * (t.ber?.mo ? 1 + VARDE.konst : 1)) + (t.inne ? t.inne.n * grundvarde(t.inne.v) + vardeKrok.inne(t) : 0) + (t.farg ? vardeKrok.farg(t) : 0);
+const innehVarde = (t: Ting) => t.inne ? t.inne.n * grundvarde(t.inne.v) + vardeKrok.inne(t) : 0;
+export const tingVarde = (t: Ting) => (t.skrift?.platser ? kartVarde(t.skrift) * t.c : t.halv ? varuVarde(t.halv.av) : grundvarde(t.k) * t.c * kvVarde(t) * (t.ber?.mo ? 1 + VARDE.konst : 1)) + innehVarde(t) + (t.farg ? vardeKrok.farg(t) : 0);
+// det av tinget t som är ag:s: tinget och det som är i det kan ha var sin ägare (innehallAv, steg 16.3.443)
+export const agtVarde = (t: Ting, ag: number) => { const i = innehVarde(t); return (t.agare === ag ? tingVarde(t) - i : 0) + (i && innehallAv(t) === ag ? i : 0); };
 export function rikedomDelar(s: State): Rikedom {
   let forrad = 0, redskap = 0, hus = 0;
   for (const k of SAK_LIST) if (!SAKER[k]!.redskap) forrad += wornOf(s, k) * grundvarde(k);
@@ -175,7 +178,7 @@ export function rikedom(s: State) { const r = rikedomDelar(s); return r.forrad +
 export function formogenheter(s: State) {
   const egen = agarVarde(s, grundvarde);
   const lagg = (id: number, v: number) => egen.set(id, (egen.get(id) ?? 0) + v);
-  for (const t of tingOf(s)) if (t.agare) lagg(t.agare, tingVarde(t));
+  for (const t of tingOf(s)) for (const ag of new Set([t.agare, innehallAv(t)])) if (ag) lagg(ag, agtVarde(t, ag));
   for (const h of housesOf(s)) if (h.ag !== undefined) lagg(h.ag, husVarde(s, h));
   for (const d of tamdjurOf(s)) if (d.agare !== undefined) lagg(d.agare, tamVarde(d.art)); // djuren (steg 9.8.1)
   for (const t of samhallen(s)) if (t.ag !== undefined) lagg(t.ag, BIN.varde); // bisamhällena (steg 10.10.17)
@@ -185,10 +188,16 @@ export function formogenheter(s: State) {
 }
 // djuren id äger: tamdjuren, hönsen och bisamhällena, som räknas med redskapen och aldrig är betalning (skatten)
 export const agdaDjur = (s: State, id: number) => djurVarde(s, id) + samhallen(s).filter(t => t.ag === id).length * BIN.varde;
+// de ting id äger och det hen har i andras behållare (inne), med värdet av det som är hens: raderna i personrutans lista och delarna
+// i förmögenheten räknas av samma rader, så att de alltid säger samma sak (steg 16.3.443)
+export const formogenhetTing = (s: State, id: number): { t: Ting; inne?: true; varde: number }[] => [
+  ...allaTing(s).filter(t => t.agare === id).map(t => ({ t, varde: agtVarde(t, id) })),
+  ...iAndras(s, id).map(t => ({ t, inne: true as const, varde: agtVarde(t, id) })),
+];
 // en persons förmögenhet i delar (steg 3.6.4): redskapen, kläderna (var de än ligger, också i kistan), andelarna i förrådet och egna hus
 export function formogenhetDelar(s: State, id: number) {
   let redskap = 0, klader = 0, hus = 0;
-  for (const t of tingOf(s)) if (t.agare === id) { if (SAKER[t.k]?.klad) klader += tingVarde(t); else redskap += tingVarde(t); }
+  for (const { t, varde } of formogenhetTing(s, id)) if (SAKER[t.k]?.klad) klader += varde; else redskap += varde;
   redskap += agdaDjur(s, id); // djuren (steg 9.8.1), hönsen och bisamhällena (steg 12.1.60)
   const forrad = agarVarde(s, grundvarde).get(id) ?? 0;
   for (const h of housesOf(s)) if (h.ag === id) hus += husVarde(s, h);

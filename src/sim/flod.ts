@@ -117,7 +117,7 @@ const barUndan = (t: Task) => t.skal === 'flod';
 function serFloden(s: State) {
   if (!flodUndan(s)) return;
   for (const p of living(s)) {
-    if (!p.task || !vaken(p) || p.task.act === 'bara' || ageOf(p, s.now) < ALDER.vuxen || !larmAvbryter(p.task.act, 'brand')) continue;
+    if (!p.task || !vaken(p) || p.task.act === 'bara' || ageOf(p, s.now) < ALDER.vuxen || !larmAvbryter(p.task, 'brand')) continue;
     if (!enTillDar(s, 'bara', p, barUndan)) continue;
     avbryt(s, p); p.task = undefined; count(s, 'flod avbryter');
   }

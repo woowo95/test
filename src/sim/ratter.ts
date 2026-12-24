@@ -202,6 +202,8 @@ export const RATT_SAKER = Object.keys(rattSaker());
 // utsädet som sparas av fröet k (steg 10.2.32): det fälten byn har och planerar behöver (utsade i odling.ts, satt där)
 // behall: det p behåller av fröet till familjens fält, ar: fröet sås på fälten (BRUK_UTSADE i behov.ts, steg 15.1.210)
 export const utsadeKrok = { av: (_s: import('./typer').State, _k: string) => 0, behall: (_s: import('./typer').State, _p: import('./typer').Person, _k: string) => 0, ar: (_k: string) => false };
+// har byn gjort vin nog för att komma på drycken? Sätts i brygg.ts och läses på teknikernas rader i TEKNIK (steg 16.3.459)
+export const vinKrok = { nog: (_s: import('./typer').State, _d: 'olVin' | 'mjodVin'): boolean => false };
 // festmåltiden (steg 10.7.28): kult.ts säger om en ritual med mat väntar (eller pågår), och matlagning.ts öppnar kokgropen vid
 // ritualens måltid och ger var och en som är med en portion. servera svarar med dem som åt ur gropen. om: tiden tills nästa
 // ritual med mat börjar (0 när en pågår, Infinity när ingen väntar), som kokgropens poäng i Rädda läser (steg 16.3.87)

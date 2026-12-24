@@ -23,19 +23,19 @@ import { FRYKTE, ryktetI, omdomeAv } from './foretagsrykte';
 import { FORVANTAN } from './forvantan';
 import { gastSallskap } from './gastvardag';
 import type { TalkEvent } from './samtal';
-import { radOverskott, radPaslag, radTar } from './priser';
+import { radNytta, radOverskott, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
 import { fastPot } from './radperson';
 import { grundvarde } from './varde';
-import { arPengar, isFood, viktOf } from './saker';
+import { isFood, viktOf } from './saker';
 import { arAgd, put, stacksOf, taUrStack, tidy } from './lager';
 import { tingOf } from './agande';
 import { ledigPlats } from './stationer';
 import { ata } from './naring';
 import { KROPP } from './folk';
 import { BYN } from './egendom';
-import type { Part, Vara } from './byte';
+import type { StyckVarde, Part, Vara } from './byte';
 import type { Task } from './typer';
 
 export const FGAST = balans('foretagsgast', {
@@ -126,9 +126,11 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
 }
 // ---------- gästen som kund (kassa.ts) ----------
 const buret = (p: Person) => [...Object.entries(p.gast!.kop ?? {}), ...Object.entries(p.gast!.varor ?? {})].reduce((a, [k, n]) => a + n * viktOf(k), 0);
+// maten är värd mer ju hungrigare gästen är, och varje portion mättar; det andra är värt det hembyn betalar för det (steg 16.3.459)
+const gastNytta = (s: State, p: Person, k: string): StyckVarde => isFood(k) ? { id: 'mat', per: 1, en: (n, andra = 0) => 0.5 + Math.max(0, Math.min(1, 1 - p.hunger - (n + andra) * KROPP.mattar)) } : radNytta(s, gastRad(s, p), k);
 gastKund.part = (s, p): Part => ({
   id: p.id, namn: p.name, x: p.x, y: p.y, handel: p.skill.handel ?? 0,
-  varde: k => arPengar(k) ? 1 : isFood(k) ? 0.5 + (1 - p.hunger) : (r => r ? radPaslag(s, r, k) : 1)(gastRad(s, p)), // hemma är saken värd det byn betalar för den
+  varde: k => gastNytta(s, p, k).en(0), nytta: k => gastNytta(s, p, k),
   over: utom => Object.entries(p.gast!.varor ?? {}).filter(([k, n]) => n >= 1 && !utom.includes(k)).map(([k, n]) => ({ k, n })), // varorna hen har med sig (steg 15.1.11), silvret bland dem (steg 16.3.121)
 });
 // ju fler gånger hen redan ätit eller druckit här, desto mindre lockar det
@@ -137,7 +139,7 @@ gastKund.noje = (s, p, v, k) => {
   const V = VERKSAMHETER[v];
   return V.hylla ? grundvarde(k) * Math.max(0, gastKund.part(s, p).varde(k) - 1) : V.noje(s, p, k) * trott(p, v);
 };
-gastKund.mangd = (_s, p, h) => { const rum = Math.floor((R(p).kg - buret(p)) / Math.max(0.01, viktOf(h.k)) + 1e-9); return Math.max(0, Math.min(h.n, rum, h.t ? 1 : rum)); };
+gastKund.mangd = (_s, p, h) => { const rum = Math.floor((R(p).kg - buret(p)) / Math.max(0.01, viktOf(h.k)) + 1e-9); const n = Math.max(0, Math.min(h.n, rum, h.t ? 1 : rum)), nyt = gastNytta(_s, p, h.k); let v = Math.min(1, n); while (v < n && nyt.en(v) > 1) v++; return v; }; // så många som är värda mer hemma än här (steg 16.3.459)
 gastKund.betalar = (s, f, p, betal: Vara[]) => {
   for (const w of betal) { const g = p.gast!; if (g.varor) g.varor[w.k] = (g.varor[w.k] ?? 0) - w.n; put(s, w.k, w.n, f.ag === BYN ? undefined : { [f.ag]: w.n }); }
 };
