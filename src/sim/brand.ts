@@ -743,6 +743,8 @@ function fotfaste(s: State, b: Brand, i: number, p: { x: number; y: number }) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && ok(cx + dx, cy + dy)) runt.push({ x: cx + dx, y: cy + dy });
   return runt.sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y) || u.y - v.y || u.x - v.x)[0];
 }
+// så nära branden är p (0 till 1): hälften på BRAND.slackGang rutor, som värdet av att släcka (steg 16.3.531)
+export const brandNara = (s: State, p: Person) => s.brand?.r.length && larmNu(s, p, 'brand') ? 1 / (1 + narmast(s.brand, p.x, p.y).d / BRAND.slackGang) : 0;
 // det p väljer när hen vet om branden (val.ts, efter vargen och tornadon)
 export function brandVal(s: State, p: Person): BrandMal | undefined {
   const b = s.brand;

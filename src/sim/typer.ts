@@ -269,7 +269,7 @@ export interface Person {
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): arbetade timmar (tiden gånger fliten, rivalFlit), timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
-  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; n?: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); n = så många hen visste att hotet var då (steg 16.3.481); vard = den fallne hen tog mod till sig för (steg 16.3.371)
+  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; n?: number; vard?: number; mot?: number /* hotets kraft delat med kraften hos dem som står med hen, högst 1 (steg 16.3.531) */ }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); n = så många hen visste att hotet var då (steg 16.3.481); vard = den fallne hen tog mod till sig för (steg 16.3.371)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
   stod?: string; // stödet hen bär för ett sår, en rad i PROTESER med skador (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111, protes.ts)
   forbandMed?: number; ropT?: number; // remsorna i bältet och när hen senast ropade på hjälp (steg 9.5.16, halsa.ts)

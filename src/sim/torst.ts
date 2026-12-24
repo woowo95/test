@@ -146,6 +146,10 @@ function smabarnDricker(s: State, p: Person, a: number) {
   dryckKrok.drick(s, p); count(s, 'barnDrack');
 }
 export const torstig = (p: Person, lazy: number) => p.torst < TORST.torstig + TORST.lat * lazy;
+// tär törsten eller hungern på hälsan nu (halsaLage i steg.ts)? Då dör man av den, och det väger mer ju mindre hälsa som är kvar (steg 16.3.531):
+// behovet x delas med hälsan när det är slut
+export const tarPa = (p: Person) => p.torst <= 0 || p.hunger <= 0;
+export const narDoden = (p: Person, x: number) => x <= 0 ? 1 / Math.max(1e-9, p.health) : 1;
 export const tortarFarligt = (p: Person) => p.torst < TORST.farligt;
 // är törsten farligare än blodet (steg 16.3.468): den är farlig och dödar hen, som hen törstar nu, före såret om ingen trycker på det.
 // Den som blöder lite går då och dricker, om hen kan, i stället för att trycka (raden blodar i val.ts). Den som vårdar en annan väger
@@ -212,6 +216,8 @@ export function drickPlats(s: State, p: Person) {
   // området hen står i (eller bredvid, om hen står i en dörr eller vid förvaringen); utan något går hen rakt över som förut
   const id = omradeOf(s), mitt = omradenVid(id, px, py);
   let best: { x: number; y: number } | undefined, bs = Infinity;
+  // den som vet om rövare tar det vatten som är säkrast att nå (steg 16.3.531): hotet på platsen och på vägen dit, som när man gömmer sig
+  const hotPris = (x: number, y: number) => p.larm?.rovare ? LARMROLL.hotVikt * hotKrok.vag(s, p, x, y) : 0;
   const prova = (x: number, y: number, nara: boolean) => {
     const i = y * W + x;
     if (!inMap(x, y) || !sh[i] || !nb[i] && m[i] !== T.Vatten && !arBrygga(bitAt(s, x, y)) || bitAt(s, x, y) && !arBrygga(bitAt(s, x, y)) || (mitt.size && !mitt.has(id[i]))) return;
@@ -219,7 +225,8 @@ export function drickPlats(s: State, p: Person) {
     const a = areaOf(x, y);
     let t = tro.get(a);
     if (t === undefined) tro.set(a, t = tror(p, a));
-    const v = Math.hypot(x - px, y - py) + (nara ? t * TORST.smutsPris : 0);
+    let v = Math.hypot(x - px, y - py) + (nara ? t * TORST.smutsPris : 0);
+    if (v < bs) v += hotPris(x + 0.5, y + 0.5);
     if (v < bs) { bs = v; best = { x: x + 0.5, y: y + 0.5 }; }
   };
   const genomVak = islagt(s) && !halVal(s, p), isen = genomVak && !vakNabar(s, p); // under isen utan något att hugga hål med: bara vakarna (steg 13.1.15) och brunnarna (steg 12.4.8)
@@ -234,7 +241,7 @@ export function drickPlats(s: State, p: Person) {
     const a = areaOf(x, y);
     let tr = tro.get(a);
     if (tr === undefined) tro.set(a, tr = tror(p, a));
-    const v = Math.hypot(at.x - p.x, at.y - p.y) + tr * TORST.smutsPris;
+    const v = Math.hypot(at.x - p.x, at.y - p.y) + tr * TORST.smutsPris + hotPris(at.x, at.y);
     if (v < bs) { bs = v; best = { x: at.x, y: at.y }; }
   }
   return best;
@@ -452,6 +459,7 @@ export function vardVatten(s: State, g: Person, t: Task) {
   k.inne!.n -= 1; if (k.inne!.n <= 0) k.inne = undefined;
   q.torst = 1; tanke(q, 'gavVatten', s.now, { namn: g.name }); count(s, 'vatten av vardaren');
 }
+import { LARMROLL, hotKrok } from './roller';
 import { snoVid } from './brand';
 import { snoPaMarken } from './vader';
 import { tanke } from './tankar';

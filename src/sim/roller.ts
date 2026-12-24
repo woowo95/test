@@ -13,11 +13,16 @@ export const ROLLACT: Record<LarmRoll, Act> = { kampe: 'forsvar', hjalpare: 'lar
 export interface LarmHot {
   namn: string; ord: string; // ord: hotet först i skälet ("Vargar är nära")
   plus: (s: State, p: Person) => number; kampe: () => number; hjalp: () => number;
+  vager?: (s: State, p: Person) => { plus: number; mot?: number }; // plus och hotets kraft mot dem som står med p (fara), räknade i samma vägning (steg 16.3.531)
   vet?: (s: State, p: Person) => number; // hur många p vet att hotet är: ser hen att de är fler eller färre än hen trodde väljs rollen om (steg 16.3.481)
   nara: (s: State, p: Person, l: Larm) => boolean; // hotet i larmet finns kvar (steg B.59)
   // ett hot som ropas innan det är så nära att det ger roller (steg 16.3.191): när det senast var nära, som minuterna efter hotet räknas
   // från i stället för från ropet, och så många timmar den som hört ropet minns det, så att hen tar sin roll om hotet kommer nära senare
   senast?: (s: State) => number | undefined; minns?: () => number;
+  varnar?: true; // den som vet om hotet varnar de andra innan hen gör något annat (steg 10.1.12)
+  // så mycket hotet väger i valet (steg 16.3.531, Att se dem): hur nära det är (0 till 1) gånger dess kraft delat med kraften hos dem som står med
+  // p, högst 1. Ett hot som är lika starkt som de egna eller starkare väger bara efter hur nära det är
+  fara: (s: State, p: Person) => number;
   jagar?: (s: State, p: Person) => boolean; // p är kallad att jaga hotet nu och går dit i stället för att vänta på det (steg 16.3.191)
 }
 export const LARMHOT: Record<string, LarmHot> = {};
@@ -27,9 +32,10 @@ export const LARMROLL = balans("larmroll", { efter: 3 /* minuter som larmet blek
 export const vardModKrok: { mod: (s: State, p: Person) => { plus: number; vem?: number } } = { mod: () => ({ plus: 0 }) };
 // flytt: så mycket mindre vill den som nyss flytt eller gett upp i en strid, vilket hotet än är (gavSigAvdrag, steg 16.3.372)
 export const viljaKrok = { vilja: (_s: State, _p: Person) => 0, kan: (_s: State, _p: Person) => true, flytt: (_s: State, _p: Person) => 0 };
-// hur stort hotet är från gänget p vet om (steg B.29, rovarHot i rovare.ts): 0 = inget, mot 1 när det är alldeles intill
+// hur stort ett hot är (satt i rovare.ts): 0 = inget, mot 1 när det är alldeles intill
+// nara: hur nära hotet på platsen at är p, eller byn när p är i den (steg B.29)
 // vag: hotet på platsen (x, y) och på vägen dit (steg B.48); plats: bara på platsen, där ett hus dämpar faran (steg 15.1.58)
-export const hotKrok = { fara: (_s: State, _p: Person) => 0, vag: (_s: State, _p: Person, _x: number, _y: number) => 0, plats: (_s: State, _p: Person, _x: number, _y: number) => 0 };
+export const hotKrok = { nara: (_s: State, _p: Person, _at: { x: number; y: number }) => 0, vag: (_s: State, _p: Person, _x: number, _y: number) => 0, plats: (_s: State, _p: Person, _x: number, _y: number) => 0 };
 // platsen som väljs av den som inte slåss (gömslet, väntplatsen, vården): vägen dit och hotet på den (steg B.48)
 export const vagMedHot = (s: State, p: Person, at: { x: number; y: number }) => Math.hypot(at.x - p.x, at.y - p.y) + LARMROLL.hotVikt * hotKrok.vag(s, p, at.x, at.y);
 export function tryggast<T extends { x: number; y: number }>(s: State, p: Person, platser: T[]): T | undefined {
@@ -48,13 +54,13 @@ export const nyttILarmet = (s: State) => { s.larmV = (s.larmV ?? 0) + 1; };
 export function rollVid(s: State, p: Person, hot: string): LarmRoll {
   const r = LARMHOT[hot], v = s.larmV ?? 0, l = p.larmRoll, n = r.vet?.(s, p);
   if (l && l.hot === hot && l.v === v && l.n === n && s.now - l.t < LARMROLL.giltig * HOUR) return l.roll;
-  const egen = viljaKrok.vilja(s, p) - viljaKrok.flytt(s, p), x = egen + r.plus(s, p);
+  const egen = viljaKrok.vilja(s, p) - viljaKrok.flytt(s, p), w = r.vager?.(s, p) ?? { plus: r.plus(s, p), mot: undefined }, x = egen + w.plus;
   let roll: LarmRoll = x >= r.kampe() ? 'kampe' : x >= r.hjalp() ? 'hjalpare' : 'gomd', vard: number | undefined;
   // den som annars gömmer sig kan ta mod till sig när en vän ligger utan hjälp (steg 16.3.371). Tillägget räknas bara mot hjälparens gräns
   // och hen går dit för att bära undan, inte för att slåss: att sidorna är ojämna (radens plus under noll) räknas inte emot det, annars
   // skrämmer vännens fall mer än det drar, eftersom hen då också fattas i raden
   if (roll === 'gomd') { const m = vardModKrok.mod(s, p); if (m.plus > 0 && Math.max(x, egen) + m.plus >= r.hjalp()) { roll = 'hjalpare'; vard = m.vem; } }
-  p.larmRoll = { hot, roll, v, t: s.now, ...(n !== undefined ? { n } : {}), ...(vard !== undefined ? { vard } : {}) };
+  p.larmRoll = { hot, roll, v, t: s.now, ...(n !== undefined ? { n } : {}), ...(vard !== undefined ? { vard } : {}), ...(w.mot !== undefined ? { mot: w.mot } : {}) };
   return roll;
 }
 // Hur länge ett larm varar (steg B.59): så länge hotet finns (hotets rad i LARMHOT), och några minuter till. En enda regel för alla hot, så att
