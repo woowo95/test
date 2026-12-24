@@ -530,3 +530,74 @@ SCENARIER.stationsforsok = {
     ];
   },
 };
+
+// ---------- ett redskap är värt arbetet som inte går att göra utan det (steg 16.3.458, arbetsvantan.ts) ----------
+SCENARIER.kravsredskap = {
+  lang: true,
+  text: 'Steg 16.3.458: ett arbete som kräver ett redskap byn saknar får inga timmar, så redskapet väger det som väntar på arbetet i stället för tiden det sparar: summan av vikten × bristen för projekten som går att göra om redskapet fanns men inte utan det (arbetsVantan). I en by som vill gräva en fångstgrop men saknar spade är spaden värd mer än noll, den görs och gropen grävs; i samma by där det som väntar inte räknas görs ingen av dem, eller senare. Vill ingen något som kräver spaden är vikten bara tiden den sparar, och med en spade i byn är vikten densamma som före steget. Kolmilan som byggs med spaden, och malmen som bara hämtas med den, räknas, var och en en gång också när flera krav leder dit. Det som ändå inte går att göra räknas inte, och inte heller det som går att göra med något annat byn har eller kan få',
+  kor: () => {
+    const SPADE = 'benspade', vikt = (s: SIM.State, k = SPADE) => SIM.viktNu(s, SIM.PROJEKT[k]!), tid = (s: SIM.State, k = SPADE) => SIM.redskapVikt(s, k);
+    const rader = (s: SIM.State, k = SPADE) => SIM.redskapVantar(s).filter(r => r.redskap.includes(k));
+    const visa = (r: SIM.Vantar[]) => r.map(q => `${q.k} ${q.v.toFixed(2)}`).join(', ') || 'inget';
+    const vantar = (r: SIM.Vantar[], k: string) => r.some(q => q.k === k);
+    // timmens räkning, som i TAKTER
+    const timme = (s: SIM.State) => { SIM.arbTimTimme(s, 0); SIM.redskapVikter(s); return s; };
+    const med = (s: SIM.State, andra: (s: SIM.State) => void) => { const b = SIM.cloneState(s); andra(b); return timme(b); };
+
+    // 1. byn vill ha fångstgropar och kan både dem och spaden, men har ingen spade
+    const vill = timme(by('fangstbank', 'grop', SPADE)), rVill = rader(vill);
+    const summa = (r: SIM.Vantar[]) => { const per = new Map<string, number>(); for (const q of r) per.set(q.k, q.v); return [...per.values()].reduce((a, v) => a + v, 0); };
+    // byn lever, och samma by lever en gång till utan att det som väntar räknas
+    const lev = (s: SIM.State, raknas: boolean) => {
+      const pa = SIM.vantanKrok.pa; if (!raknas) SIM.vantanKrok.pa = () => new Map();
+      let tim = 0, gjord = -1, gravd = -1;
+      try {
+        while (tim < 96 && gravd < 0) {
+          fyll(s); if (!SIM.harReceptVatten(s)) medVatten(s);
+          kor(s, 1); tim++;
+          if (gjord < 0 && SIM.nTools(s, SPADE) > 0) gjord = tim;
+          if (SIM.mjardarOf(s).some(m => m.k === 'grop')) gravd = tim;
+        }
+      } finally { SIM.vantanKrok.pa = pa; }
+      return { gjord, gravd };
+    };
+    const levUtan = SIM.cloneState(vill), levMed = SIM.cloneState(vill), L = lev(levMed, true), U = lev(levUtan, false);
+    const nar = (n: number) => n < 0 ? 'inte på 96 timmar' : `efter ${n} timmar`;
+
+    // 2. ingen kan något som kräver spaden: bara tiden den sparar, noll utan grävande och mer när byn gräver lera
+    const ingen = timme(by(SPADE)), graver = med(ingen, s => { s.arbTim = { ...s.arbTim, lera: 4 }; });
+    const bade = med(vill, s => { s.arbTim = { ...s.arbTim, lera: 40 }; }); // det största av tiden och det som väntar, inte summan
+
+    // 3. med en spade i byn är vikten bara tiden, som före steget
+    const har = med(vill, s => { s.arbTim = { ...s.arbTim, lera: 4 }; SIM.addTool(s, SPADE, SIM.living(s)[0]!); });
+    const allaLika = SIM.PROJEKT_LIST.filter(k => SIM.PROJEKT[k]!.sparar?.some(j => SIM.nTools(har, j))).every(k => { const d = SIM.PROJEKT[k]!; return Math.abs(SIM.viktNu(har, d) - SIM.viktNu(har, d, undefined, true)) < 1e-9; });
+
+    // 4. kolmilan byggs med spaden, och malmen till järnet hämtas bara med den: smedjans järnyxa väntar på båda men räknas en gång
+    const mila = timme(by('kolmila', SPADE)), rMila = rader(mila);
+    const smed = by('kolmila', 'blastra', 'smedja', SPADE); medBank(smed, 'smedja'); SIM.setAmount(smed, 'lera', 20); timme(smed);
+    const rSmed = rader(smed), jarn = rSmed.filter(q => SIM.GORS[q.k]?.some(k => SIM.SAKER[k]?.skaffa?.av?.jarn));
+    const medJarn = med(smed, s => { SIM.setAmount(s, 'jarn', 40); SIM.setAmount(s, 'kol', 60); }), rJarn = rader(medJarn);
+
+    // 5. det som ändå inte går att göra: samma smedja, men ingen kan blästan, så inget järn fås av malmen
+    const utanBlastra = med(smed, s => { for (const p of SIM.living(s)) delete p.tek!.blastra; }), rUtanB = rader(utanBlastra);
+    // kniven: slakten kräver den, och nävern täljs med kniven eller yxan. Skinnet finns slut, så rocken väntar på kniven men inte på yxan
+    const knivlos = med(by('bensyl', 'skinnklader'), s => { s.ting = SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'kniv'); for (const k of Object.keys(SIM.SAKER)) if (k.includes('skinn')) SIM.setAmount(s, k, 0); });
+    const rKniv = rader(knivlos, 'kniv'), rYxa = rader(knivlos, 'yxa');
+    // flintspjutet och de andra som görs med kniven eller en flinta väntar inte på kniven när flinta finns
+    const medFlinta = SIM.PROJEKT_LIST.filter(k => SIM.GORS[k]?.every(j => { const v = SIM.SAKER[j]?.skaffa?.verktyg; return v && 'kniv' in v && 'flinta' in v; }));
+
+    return [
+      [`spaden väger gropen som väntar på den (${visa(rVill)}; vikten ${vikt(vill).toFixed(2)}, tiden ${tid(vill).toFixed(2)})`, vantar(rVill, 'grop') && vikt(vill) > 0 && Math.abs(vikt(vill) - summa(rVill)) < 0.01 && tid(vill) === 0 && SIM.projektVarde(vill, SPADE) > 0],
+      [`byn gör spaden (${nar(L.gjord)}) och gräver gropen (${nar(L.gravd)})`, L.gjord > 0 && L.gravd >= L.gjord],
+      [`utan det som väntar blir gropen inte grävd, eller senare (spaden ${nar(U.gjord)}, gropen ${nar(U.gravd)})`, U.gravd < 0 || U.gravd > L.gravd],
+      [`när ingen vill något som kräver spaden är vikten bara tiden (${vikt(ingen).toFixed(2)} utan grävande, ${vikt(graver).toFixed(2)} när byn gräver lera; ${visa(rader(ingen))})`, !rader(ingen).length && vikt(ingen) === tid(ingen) && vikt(graver) === tid(graver) && vikt(graver) >= vikt(ingen)],
+      [`vikten är det största av tiden och det som väntar (${vikt(bade).toFixed(2)}: ${tid(bade).toFixed(2)} och ${summa(rader(bade)).toFixed(2)})`, Math.abs(vikt(bade) - Math.max(tid(bade), summa(rader(bade)))) < 0.01],
+      [`med en spade i byn väntar inget på den, och vikten är tiden som före steget (${vikt(har).toFixed(3)} mot ${tid(har).toFixed(3)})`, !rader(har).length && vikt(har) === tid(har) && allaLika],
+      [`kolmilan byggs med spaden och räknas (${visa(rMila)})`, vantar(rMila, 'kolmila') && Math.abs(vikt(mila) - summa(rMila)) < 0.01],
+      [`det som görs av järn väntar på spaden till malmen och kolet, var sak en gång (${visa(rSmed)})`, jarn.length > 0 && new Set(rSmed.map(q => q.k)).size === rSmed.length && Math.abs(vikt(smed) - summa(rSmed)) < 0.01],
+      [`men inte när byn har järn och kol (${visa(rJarn)}), och inte när ingen kan blästan (${visa(rUtanB)})`, !jarn.some(q => vantar(rJarn, q.k)) && !jarn.some(q => vantar(rUtanB, q.k)) && vantar(rUtanB, 'kolmila')],
+      [`rocken väntar på kniven som viltet slaktas med (${visa(rKniv)}) men inte på yxan (${visa(rYxa)})`, vantar(rKniv, 'rock') && !vantar(rYxa, 'rock')],
+      [`det som också görs med en flinta väntar inte på kniven (${medFlinta.join(', ')})`, medFlinta.length > 0 && !medFlinta.some(k => vantar(rKniv, k))],
+    ];
+  },
+};

@@ -151,6 +151,8 @@ export * from './sim/recept';
 export * from './sim/smuts';
 export * from './sim/blod';
 export * from './sim/projekt';
+export * from './sim/gargora';
+export * from './sim/arbetsvantan';
 export * from './sim/stationsvarde';
 export * from './sim/agande';
 export * from './sim/utrustning';

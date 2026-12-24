@@ -409,9 +409,9 @@ export const PROJEKT: Record<string, ProjektDef> = {
     kan: (s, p) => freeTools(s, p, 'yxa') > 0 && !!rojSpot(s, p) || ageOf(p, s.now) >= ALDER.hjalper && !!slySpot(s, p),
     uppgift: (s, p) => {
       const o = freeTools(s, p, 'yxa') > 0 ? overHusUppgift(s, p) : undefined; if (o) return o;
-      const t = freeTools(s, p, 'yxa') > 0 ? rojSpot(s, p) : undefined;
+      const yxa = freeTools(s, p, 'yxa') > 0, sly = yxa ? undefined : slySpot(s, p), t = sly ? undefined : rojSpot(s, p); // trädet väntar på yxan (steg 16.3.458)
       if (t) return { act: 'falla', text: 'Fäller ett träd där byn ska ha lager, fält eller ett stråk.', min: fallTid(s, t.i) / 60000, tool: 'yxa', spot: { x: t.x, y: t.y } };
-      const b = slySpot(s, p); // slyet i ett stråk röjs med händerna, på lika lång tid som en fältruta (steg 13.8.16)
+      const b = sly ?? slySpot(s, p); // slyet i ett stråk röjs med händerna, på lika lång tid som en fältruta (steg 13.8.16)
       return b && { act: 'rojaSly', text: 'Röjer sly som växer i ett gångstråk.', min: ODLING.rojaMin, spot: { x: b.x, y: b.y } };
     },
   },
@@ -601,18 +601,26 @@ function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
 // redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde
 export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => a + (s.arbTim?.[act] ?? 0) * sparadAndel(s, act, k, fam), 0) * PROJEKT_TAL.tidVarde;
 // vikterna räknas en gång i timmen, när arbetstimmarna räknats (TAKTER), eller när någon frågar första gången i timmen
-const vikterCache = new WeakMap<State, { h: number; v: Map<string, number> }>();
-function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[]) {
+// Ett arbete som kräver ett redskap byn saknar får inga timmar: då väger redskapet det som väntar på arbetet, om det är mer (v; steg
+// 16.3.458, arbetsVantan i arbetsvantan.ts). tid = vikten utan det, som när projektets vikt räknas in i det som väntar (utanArv)
+export const vantanKrok: { pa: (s: State) => ReadonlyMap<string, number> } = { pa: () => new Map() };
+const vikterCache = new WeakMap<State, { h: number; tid: Map<string, number>; v: Map<string, number> }>();
+function vikterNu(s: State) {
+  const h = Math.floor(s.now / HOUR), c0 = vikterCache.get(s);
+  if (c0?.h === h) return c0;
+  const tid = new Map(PROJEKT_LIST.flatMap(k => PROJEKT[k].sparar ?? []).map(k => [k, redskapVikt(s, k)])), c = { h, tid, v: tid };
+  vikterCache.set(s, c); // först tiden, som det som väntar räknas med
+  const vantar = vantanKrok.pa(s);
+  c.v = new Map([...tid].map(([k, v]) => [k, Math.max(v, vantar.get(k) ?? 0)]));
+  return c;
+}
+function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[], utanArv = false) {
   if (fam) return Math.max(0, ...ks.map(k => redskapVikt(s, k, fam))); // familjens räknas när den frågas, så att en laddad by räknar som den levande
-  const h = Math.floor(s.now / HOUR);
-  let c = vikterCache.get(s);
-  if (!c || c.h !== h) vikterCache.set(s, c = { h, v: new Map() });
-  let m = 0;
-  for (const k of ks) { let v = c.v.get(k); if (v === undefined) c.v.set(k, v = redskapVikt(s, k)); if (v > m) m = v; }
-  return m;
+  const c = vikterNu(s), v = utanArv ? c.tid : c.v;
+  return Math.max(0, ...ks.map(k => v.get(k) ?? 0));
 }
 // vikterna för alla projekt med redskap, i timmens början (TAKTER), så att de räknas på samma ställe i spelet och i ikappräkningen
-export const redskapVikter = (s: State) => { for (const k of PROJEKT_LIST) { const d = PROJEKT[k]; if (d.sparar) sparadVikt(s, d.sparar); } };
+export const redskapVikter = (s: State) => { vikterNu(s); };
 // det som görs av material (tyget, plankorna) ärver vikten av de projekt som saknar det och görs av det, så som materialet ärver
 // bristen (projektSaknar, en gång i timmen): ett tyg väger som plagget eller mattan som väntar på det när förrådet inte räcker
 // En station byn saknar väger minst det som bara går att göra vid den (s.stationsVikt, stationsvarde.ts, steg 16.3.456), tills en står färdig
@@ -628,7 +636,7 @@ const fordonsTillagg = (s: State, d: ProjektDef, fam?: readonly number[]) => (!f
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
 // vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
-export const viktNu = (s: State, d: ProjektDef, fam?: readonly number[], utanArv = false) => (d.sparar ? sparadVikt(s, d.sparar, fam) : utanArv ? d.vikt : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0) + fordonsTillagg(s, d, fam);
+export const viktNu = (s: State, d: ProjektDef, fam?: readonly number[], utanArv = false) => (d.sparar ? sparadVikt(s, d.sparar, fam, utanArv) : utanArv ? d.vikt : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0) + fordonsTillagg(s, d, fam);
 // hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
 // som någon vuxen kan göra nu, som i projektSaknarRakna
 export function projektAkut(s: State, brist: Record<string, number>) {
