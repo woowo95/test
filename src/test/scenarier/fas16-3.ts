@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483 och 16.3.502).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483 och 16.3.502, 16.3.503).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15296,7 +15296,8 @@ SCENARIER.fodselblodning = {
       const s = SIM.createState(seed, START); klockan(s, 10); setMat(s, { torkat: 60, bar: 40 });
       for (let i = 0; i < 12; i++) SIM.step(s, BEAT); // byn är i gång en timme
       SIM.setAmount(s, 'remsa', 4); SIM.setAmount(s, 'mossa', 4);
-      const m = vuxna(s).find(r => r.sex === 'k')!;
+      const m = vuxna(s).find(r => r.sex === 'k');
+      if (!m) return undefined; // ingen kvinna hemma i den byn
       Object.assign(m, { health: 1, rest: 1, hunger: 1, torst: 1, warm: 1, blod: 1, skador: undefined, sjuk: undefined, pregnantSince: s.now - 400 * SIM.DAY, pregnantBy: m.partner });
       if (!hjalp) m.utanVard = s.now + 30 * SIM.DAY; // ingen vårdar hen (straffet, steg 9.5.9): hon kan bara trycka själv
       SIM.borjaForlossning(s, m);
@@ -15316,9 +15317,9 @@ SCENARIER.fodselblodning = {
       }, 24 * 3600);
       return { w, start, ropade, hos, risk, borjade, avHjalparen, tryckt, forband, fel, lagst, dog: !SIM.alive(m), cause: m.cause, tid: (s.now - fodd) / HOUR };
     };
-    const fron = Array.from({ length: N }, (_, i) => i + 1);
-    const med = fron.map(i => prov(i, 'blodning', true)), utan = fron.map(i => prov(i, 'blodning', false)), vanlig = fron.slice(0, 5).map(i => prov(i, 'vanlig', true));
-    if (process.env.VISA) for (const [n, a] of [['med', med], ['utan', utan]] as const) for (const r of a) console.log(n, r.start.toFixed(2), 'hos', r.hos, r.avHjalparen, 'börjar', r.borjade?.toFixed(0), r.tryckt, r.forband, 'lägst', r.lagst.toFixed(2), r.dog ? r.cause : '-', r.tid.toFixed(2), 'risk', r.risk.toFixed(2));
+    const fron: number[] = [], med: NonNullable<ReturnType<typeof prov>>[] = [];
+    for (let i = 1; med.length < N; i++) { const r = prov(i, 'blodning', true); if (r) { med.push(r); fron.push(i); } }
+    const utan = fron.map(i => prov(i, 'blodning', false)!), vanlig = fron.slice(0, 5).map(i => prov(i, 'vanlig', true)!);
     const dog = (a: typeof med) => a.filter(r => r.dog).length, blod = (r: (typeof med)[number]) => r.dog && !!r.cause?.includes('blodförlust');
     const hosen = med.filter(r => r.hos !== undefined), gamla = 0.15 * med.reduce((a, r) => a + r.risk, 0);
     return [
