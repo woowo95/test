@@ -6552,6 +6552,28 @@ SCENARIER.dragundan = {
   },
 };
 
+SCENARIER.nattstrid = {
+  text: 'Steg 16.3.184: den som hjälper i en strid har kvar sin uppgift tills striden är slut, på dagen och på natten. Hjälparens handling följer dygnet, och utan att minnas om den började i mörker avbröts den i varje slag: hen valde något annat och fick striden tillbaka, om och om igen',
+  kor: () => {
+    const prov = (tim: number) => {
+      const s = SIM.createState(1, START); klockan(s, tim);
+      const [p, q, r] = [nyInvanare(s, 'k', 30), nyInvanare(s, 'm', 30), nyInvanare(s, 'k', 30)]; const e = SIM.eldPlats(s);
+      for (const x of SIM.living(s)) if (x !== p && x !== q && x !== r) x.died = s.now;
+      Object.assign(p, SIM.freeNear(s, e.x + 6, e.y)); Object.assign(q, SIM.freeNear(s, p.x + 8, p.y)); Object.assign(r, SIM.freeNear(s, p.x + 4, p.y)); p.task = q.task = r.task = undefined; for (const x of [p, q, r]) Object.assign(x.pot, { styrka: 12, mod: 19, uthallighet: 18, aggression: 18 }); // ingen drar sig undan
+      const g = SIM.kartStridBorja(s, 'slagsmal', [[p, r], [q]], 'ett prov'), k = g.st.kampar.find(o => o.pid === p.id)!;
+      let byten = 0, steg = 0, forr: unknown;
+      for (let i = 0; i < 40 && s.kartStrider?.length && k.lage === 'strid'; i++) { k.hjalp = true; SIM.step(s, 0.5); steg++; if (i > 1 && p.task !== forr) byten++; forr = p.task; }
+      return { morkt: !SIM.isLight(s.now), byten, steg };
+    };
+    const dag = prov(12), natt = prov(1);
+    return [
+      [`det är ljust i det ena provet och mörkt i det andra, och striden pågår (${dag.steg} och ${natt.steg} slag)`, !dag.morkt && natt.morkt && dag.steg >= 5 && natt.steg >= 5],
+      [`hjälparen byter inte uppgift på dagen (${dag.byten} byten)`, dag.byten <= 1],
+      [`och inte på natten (${natt.byten} byten)`, natt.byten <= 1],
+    ];
+  },
+};
+
 SCENARIER.forlossningkropp = {
   lang: true,
   text: 'Steg 16.3.307: förlossningen märks på kroppen. Förloppet tar sin andel av moderns hälsa och ork och av barnets hälsa (kolumnerna morHalsa, morOrk och barnHalsa i FORLOPP). Samma mödrar i samma by föder en gång lätt (vanlig) och en gång svårt (barnet låg fel): efter den svåra har de lägre hälsa och ork och vilar mer de närmaste tolv timmarna (ett halvt dygn i spelet), utan någon fast tid i sängen, och efter ett halvt dygn är de nära som vanligt igen. Ett för tidigt fött barn har lägre hälsa än ett som föds efter en vanlig förlossning',
