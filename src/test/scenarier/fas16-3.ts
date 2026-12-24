@@ -15772,3 +15772,72 @@ SCENARIER.mantelvarme = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.512: vem ett ämbetes plagg passar och att det följer ämbetet står i PLAGG (fälten for och ambete), och kläderna frågar
+// fälten. Ett påhittat plagg med samma två fält på huvudet, och ingen annan ändring, gör som manteln
+SCENARIER.ambetsplagg = {
+  text: 'Steg 16.3.512: ämbetets plagg är en rad i registret. En påhittad krona på huvudet, med fälten for (ledare) och ambete och ingen annan ändring, bärs av ledaren i stället för mössan, tas av när ledaren avsätts och går till nästa ledare. Ingen annan tar den, hur varm den än är, och en hjälm tas inte av för den. Utan fältet ambete byter ledaren inte till den. Manteln gör likadant på kroppen',
+  kor: () => {
+    const S = SIM.SAKER as Record<string, SIM.SakDef | undefined>, kl = SIM.KLAD_SLAG as string[];
+    // en krona som är sval, så att ingen skulle välja den för värmens skull
+    S.provkrona = { ...S.mossa_kaninskinn!, namn: 'Krona', grupp: 'provkrona', klad: { plats: 'huvud', varme: -0.1, dygn: 10, for: 'ledare', ambete: true } };
+    kl.push('provkrona');
+    const krona = S.provkrona!.klad!;
+    // en by på vintern där de tre första vuxna har plagget eget på platsen (mössan, rocken), och ämbetets plagg k ligger fritt i byn.
+    // Den andra är ledare, så att den första får välja kläder före hen
+    const by = (k: string, eget: string) => {
+      const s = SIM.createState(3, START), v = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), l = v[1]!, plats = S[k]!.klad!.plats;
+      s.ting = SIM.tingOf(s).filter(t => S[t.k]?.klad?.plats !== plats);
+      const egna = [v[0]!, l, v[2]!].map(p => { const t = SIM.newTing(s, eget, 1, p.id); t.bar = p.id; t.x = t.y = undefined; return t; });
+      satLedare(s, l);
+      const t = SIM.newTing(s, k, 1, SIM.BYN); t.x = Math.floor(v[0]!.x); t.y = Math.floor(v[0]!.y);
+      return { s, v, l, t, egna, plats };
+    };
+    const pa = (b: ReturnType<typeof by>, p: SIM.Person) => SIM.paSig(b.s, p).filter(t => SIM.kladPlatser(t.k).includes(b.plats));
+    // hela följden: ledaren tar det, avsätts, och nästa ledare tar det
+    const foljd = (k: string, eget: string) => {
+      const b = by(k, eget), { s, v, l, t } = b, nasta = v[2]!;
+      SIM.stepKlader(s); SIM.stepKlader(s);
+      const ledaren = t.bar === l.id && pa(b, l).length === 1, av = b.egna[1]!.bar === undefined;
+      const andra = SIM.living(s).every(p => p === l || !pa(b, p).includes(t));
+      SIM.slutarStyre(s, 'avsattes'); SIM.stepKlader(s);
+      const tappat = t.bar === undefined, igen = pa(b, l).some(q => q.k === eget);
+      satLedare(s, nasta); SIM.stepKlader(s);
+      const gar = t.bar === nasta.id && pa(b, nasta).length === 1 && t.agare === SIM.BYN;
+      return { ledaren, av, andra, tappat, igen, gar };
+    };
+    const ord = (x: ReturnType<typeof foljd>) => Object.entries(x).filter(([, v]) => !v).map(([n]) => n).join(', ') || 'allt stämmer';
+    const radRustning = (k: string, rust: string) => { // ledaren har en rustning på platsen
+      const b = by(k, rust); SIM.stepKlader(b.s);
+      return b.t.bar === undefined && b.egna[1]!.bar === b.l.id;
+    };
+    // den som fryser utan något på platsen: får hen hämta plagget för att bli varm (varmarePlagg)?
+    const hamtar = (k: string) => { const b = by(k, 'mossa_kaninskinn'); b.s.ting = SIM.tingOf(b.s).filter(t => !S[t.k]?.klad || t === b.t); return [b.v[0]!, b.l].some(p => SIM.varmarePlagg(b.s, p).some(x => x.t === b.t)); };
+    try {
+      const reg = SIM.PLAGG.mantel.for === 'ledare' && !!SIM.PLAGG.mantel.ambete && kl.filter(k => SIM.kladAv(k)?.plagg === 'mantel').every(k => S[k]!.klad!.for === 'ledare' && !!S[k]!.klad!.ambete)
+        && SIM.PLAGG_LIST.filter(pl => SIM.PLAGG[pl].ambete).join() === 'mantel';
+      const kr = foljd('provkrona', 'mossa_kaninskinn'), ma = foljd('mantel_kaninskinn', 'rock_vargskinn');
+      const hjalm = radRustning('provkrona', 'jarnhjalm_jarn'), brynja = radRustning('mantel_kaninskinn', 'ringbrynja_jarn');
+      // en varm krona: ingen annan tar den ändå
+      krona.varme = 0.6;
+      const varm = foljd('provkrona', 'mossa_kaninskinn'), kronaHamtas = hamtar('provkrona'), mantelHamtas = hamtar('mantel_kaninskinn');
+      krona.varme = -0.1;
+      // utan fälten: den svala kronan är som vilket plagg som helst, och ledaren behåller mössan. Utan ambete och for får en varm hämtas
+      delete krona.ambete;
+      let utan; try { utan = foljd('provkrona', 'mossa_kaninskinn').ledaren; } finally { krona.ambete = true; }
+      krona.varme = 0.6; delete krona.ambete; delete krona.for;
+      let fri; try { fri = hamtar('provkrona'); } finally { krona.ambete = true; krona.for = 'ledare'; krona.varme = -0.1; }
+      return [
+        ['manteln har fälten for (ledare) och ambete i PLAGG, och varje mantel har dem från sin rad', reg],
+        [`ledaren byter mössan mot kronan, och ingen annan har den (${ord(kr)})`, kr.ledaren && kr.av && kr.andra],
+        [`den avsatta ledaren tar av kronan och tar på sig mössan igen (${ord(kr)})`, kr.tappat && kr.igen],
+        [`kronan går till nästa ledare och är byns (${ord(kr)})`, kr.gar],
+        [`en varm krona följer också ämbetet (${ord(varm)})`, Object.values(varm).every(Boolean)],
+        [`ingen hämtar kronan eller manteln för värmen (${kronaHamtas ? 'kronan hämtas' : 'kronan ligger kvar'}, ${mantelHamtas ? 'manteln hämtas' : 'manteln ligger kvar'}), men en krona utan fälten (${fri ? 'hämtas' : 'ligger kvar'})`, !kronaHamtas && !mantelHamtas && fri],
+        [`utan fältet ambete byter ledaren inte till kronan (${utan ? 'byter' : 'behåller mössan'})`, !utan],
+        [`ledaren behåller hjälmen före kronan (${hjalm ? 'ja' : 'nej'}) och ringbrynjan före manteln (${brynja ? 'ja' : 'nej'})`, hjalm && brynja],
+        [`manteln gör som förut: ledaren byter till den, den avsatta tar av den och nästa ledare får den (${ord(ma)})`, Object.values(ma).every(Boolean)],
+      ] as [string, boolean][];
+    } finally { delete S.provkrona; kl.splice(kl.indexOf('provkrona'), 1); }
+  },
+};

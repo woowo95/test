@@ -184,3 +184,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.511 Ledarens mantel värmer som en kappa
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.512 Ämbetets plagg är en rad i registret
+
+- `npm run samma` (steget ber om den) mot 16.3.511. Kläderna väljs som förut. Skiljer något, titta först på handeln med plagg (`BRUK_PLAGG` i behov.ts): den frågar också fältet `for`, så bara ledaren saknar nu en mantel där, och en annan som äger en har den över.
