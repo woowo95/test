@@ -179,3 +179,15 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas: fågelflockarnas storlek följer beståndet i `s.vilt.fagel`, som är 1 i en gammal by). För långa för molnet; scenariot `fagelbestand` är grönt.
 - Balansen: fågelbeståndet växer med `FAGEL.vaxer` 0,5 och `FAGEL.invandrar` 0,1 om dygnet, mellan rådjuret (0,1 och 0,02) och haren (1 och 0,1). Se i fasens Balans hur många fåglar byarna fäller och om flockarna hinner växa till sig.
+
+## Steg 16.3.508 Det hungriga barnet går ur bärselen
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.509 Tvillingar är två barn
+
+- `koll` och `likhet` tillsammans med de andra stegen i 16.3 (den dödfödda får nu en rad i krönikan, ur mallen `k_dodfodd`), och `npm run texter` när de andra mallarna prövas.
+
+## Steg 16.3.510 Den berusade pratar mer
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.

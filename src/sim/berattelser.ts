@@ -1032,6 +1032,28 @@ const MDEF = {
     { t: 'Snön föll när lilla {namn} dog {orsak}.', om: f => f.sno === true },
     { t: 'Mitt i natten dog lilla {namn} {orsak}.', om: f => f.natt === true },
   ],
+  // ett barn som dog vid födseln, en rad per barn (steg 16.3.509). ensam = det var ett barn; ena = tvillingen lever; forst och sist = båda
+  // tvillingarna dog, och raden är den första eller den andra
+  k_dodfodd: [
+    { t: '{mor}s barn dog när det föddes.', om: f => f.ensam === true },
+    { t: '{foraldrar} förlorade sitt barn när det föddes.', om: f => f.ensam === true },
+    { t: 'Barnet som {mor} hade väntat på fick aldrig leva.', om: f => f.ensam === true },
+    { t: 'Det var {arstid} när {mor}s barn föddes och dog.', om: f => f.ensam === true },
+    { t: 'Inget skrik hördes när {mor}s barn föddes.', om: f => f.ensam === true },
+    { t: 'Mitt i natten födde {mor} ett barn som inte levde.', om: f => f.ensam === true && f.natt === true },
+    { t: 'Byn sörjde med {foraldrar}, som miste sitt barn vid födseln.', om: f => f.ensam === true },
+    { t: '{mor} födde ett barn som aldrig fick ett namn.', om: f => f.ensam === true },
+    { t: 'Den ena av {mor}s tvillingar dog vid födseln.', om: f => f.ena === true },
+    { t: '{foraldrar} väntade tvillingar, men bara den ena fick leva.', om: f => f.ena === true },
+    { t: '{mor} födde två barn den gången. Det ena av dem levde inte.', om: f => f.ena === true },
+    { t: 'Av de två barn som {mor} bar dog det ena vid födseln.', om: f => f.ena === true },
+    { t: '{mor} bar två barn. Det första dog när det föddes.', om: f => f.forst === true },
+    { t: '{foraldrar} väntade två barn, och det första levde inte när det föddes.', om: f => f.forst === true },
+    { t: 'Den första av {mor}s tvillingar dog vid födseln.', om: f => f.forst === true },
+    { t: 'Strax efter dog också den andra av {mor}s tvillingar.', om: f => f.sist === true },
+    { t: 'Inte heller den andra av {mor}s tvillingar fick leva.', om: f => f.sist === true },
+    { t: 'Det andra barnet dog som det första, och {foraldrar} blev utan båda.', om: f => f.sist === true },
+  ],
   k_fodd: [
     '{namn} föddes, {barnet} till {foraldrar}.',
     'Ett nytt barn kom till byn: {namn}, {barnet} till {foraldrar}.',
@@ -1048,6 +1070,7 @@ const MDEF = {
     { t: '{foraldrar} gav sin {barnet} namnet {namn}, efter {efter} som inte längre levde.', om: f => !!f.efter && f.efterDod === true },
     { t: 'Åskan gick över byn när {namn} föddes, {barnet} till {foraldrar}, och {mor} tog det som ett tecken.', om: f => f.aska === true },
     { t: 'Strax efter {syskonet} kom {namn}. {foraldrar} hade fått tvillingar.', om: f => !!f.syskonet },
+    { t: '{namn} föddes, {barnet} till {foraldrar}, men tvillingen fick aldrig leva.', om: f => f.tvillingDog === true },
     { t: '{namn} var det första barnet som föddes i byn, {barnet} till {foraldrar}.', om: f => f.forsta === true },
   ],
   k_forstaEld: [
