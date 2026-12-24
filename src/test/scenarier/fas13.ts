@@ -461,16 +461,21 @@ SCENARIER.kudde = {
     const sover = (med: string[]) => {
       const q = SIM.cloneState(s), t = q.stationer!.find(r => r.id === b.id)!, p = SIM.living(q)[0]!;
       t.med = med as typeof t.med;
+      // de andra lägger ifrån sig det de gör, och byn har inget att göra nya tillbehör av: den som redan höll på med en kudde till en
+      // annan bädd lade den annars i den här medan vilan mättes
+      for (const r of SIM.living(q).slice(1)) r.task = undefined;
+      for (const d of Object.values(TILLBEHOR)) for (const k of Object.keys(d.av)) SIM.setAmount(q, k, 0);
       p.x = t.x + 0.5; p.y = t.y + 0.5; p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: q.now + SIM.HOUR, carry: 0 } as SIM.Task;
       // kylan och täcket räknas på bädden som den ställts i ordning: under stegen kan någon i byn hinna lägga ett nytt tillbehör i den
       const kyla = varmeDelar(q, p, 1, new Map([[roomAt(q, p.x, p.y)!.id, 1]])).kyla, tacker = SIM.tillbehorTacker(t);
       p.rest = 0.1; const r0 = p.rest;
       for (let i = 0; i < 3; i++) { p.task!.until = q.now + SIM.HOUR; SIM.step(q, BEAT); }
-      return { kyla, vila: p.rest - r0, tacker };
+      return { kyla, vila: p.rest - r0, tacker, orord: (t.med ?? []).join() === med.join() };
     };
     const utan = sover([]), fall = sover(['skinnfall']), tacke = sover(['ylletacke']), bada = sover(['skinnfall', 'ylletacke']), kudde = sover(['kudde']), allt = sover(['skinnfall', 'kudde']);
     const nara = (a: number, x: number) => Math.abs(a - x) < 1e-9;
     return [
+      ['bädden har samma tillbehör hela tiden medan vilan mäts', [utan, fall, tacke, bada, kudde, allt].every(r => r.orord)],
       [`byn vill ha täcke och kudde när bädden saknar dem (brist ${brist0.toFixed(2)} och ${brist0k.toFixed(2)})`, brist0 === 1 && brist0k === 1],
       [`täcket och kudden görs och hamnar i bädden på ${h} timmar (${(b.med ?? []).join(', ')})`, !!b.med?.includes('ylletacke') && !!b.med?.includes('kudde')],
       ['de görs av den som kan vävstolen', TILLBEHOR.ylletacke.tek.includes('vavstol') && TILLBEHOR.kudde.tek.includes('vavstol')],
