@@ -140,6 +140,8 @@ SCENARIER.aktivitet = {
     const vatt = (x: number, y: number) => m.tiles[Math.floor(y) * W + Math.floor(x)] === T.Vatten;
     for (let i = 0; i < 10 * 3600 / BEAT; i++) {
       step(s, BEAT);
+      // byn behöver mer tändmaterial hela dagen: turen slutar när förrådet räcker, och provet gäller den som går tillbaka efter mer
+      if (i % Math.round(3600 / BEAT) === 0) { setAmount(s, 'grenar', 0); setAmount(s, 'torrgras', 0); }
       // en vuxen utanför provet fryser varje timme, så att elden matas som ett sätt att bli varm (VARMA, varme.ts)
       if (i % Math.round(3600 / BEAT) === 0) { const q = living(s).find(p => ageOf(p, s.now) >= 16 && !prov.includes(p)); if (q) q.warm = Math.min(q.warm, KROPP.kallt - 0.05); }
       // en jägare, en som promenerar och en bärplockare, så att alla syns i provet. Den som avbryts (t.ex. för ett samtal) får uppgiften igen
