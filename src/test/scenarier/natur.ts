@@ -116,26 +116,25 @@ SCENARIER.abborre = {
     const klar = amountOf(s, 'abborre') < 1e-9 && Math.abs(amountOf(s, 'fisk') - 6) < 1e-9;
     const agare = egen > 0 && Math.abs(ownsAmount(s, a, 'fisk') - egen) < 1e-9 && ownsAmount(s, c, 'fisk') === 0;
     // en vanlig by: fisket ger abborrar, och de rensas till fiskkött
-    // (alla byar börjar inte fiska de första dygnen; den första av några byar som fiskar räknas)
+    // (alla byar börjar inte fiska de första dygnen, och en by som fått en grill kan grilla fisken hel: de fem byarna räknas tillsammans.
+    // Kravet minst en av tre är det minsta som godkändes när en by räknades: minst tre fångade och minst en rensad)
     // (rensat räknas i bearbetaVid(); en abborre rensas på ett par minuter och syns sällan som uppgift var femte minut)
     let abborreSedd = 0, fangat = 0, rensat = 0;
     for (const seed of [3, 1, 2, 4, 5]) {
       const v = createState(seed, START); medBank(v);
       for (const p of v.people) if (p.tek) delete p.tek.skinnklader; // byn kan inte sy: annars jagar den skinn till kläderna och fiskar inte de första dygnen (grundarna kan sy, steg B.72)
-      abborreSedd = 0;
       for (let i = 0; i < 12 * STEG_DYGN; i++) {
         step(v, BEAT);
         abborreSedd = Math.max(abborreSedd, amountOf(v, 'abborre'));
       }
-      fangat = (v.stat?.fisk ?? 0) - ['gadda', 'mort', 'braxen', 'sik'].reduce((a, k) => a + (v.stat?.['fisk_' + k] ?? 0), 0); rensat = v.stat?.rensat ?? 0; // bara abborrarna
       if (!SIM.stationerOf(v).some(t => t.k === 'slaktbank')) continue; // bänken kan brinna upp
-      if (fangat >= 3) break; // en enstaka fisk säger inget om rensningen
+      fangat += (v.stat?.fisk ?? 0) - ['gadda', 'mort', 'braxen', 'sik'].reduce((a, k) => a + (v.stat?.['fisk_' + k] ?? 0), 0); rensat += v.stat?.rensat ?? 0; // bara abborrarna
     }
     return [
       ['abborren rensas med händerna, utan kniv', kan],
       ['en abborre blir lika mycket fiskkött, några på en kvart', halv && klar],
       ['fiskköttet är dens som ägde abborren, inte dens som rensade', agare],
-      [`i en by kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och några rensas (${rensat.toFixed(0)} av ${fangat} fångade på tolv dygn, tolv år i spelet)`, fangat > 0 && rensat >= 1], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
+      [`i fem byar kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och minst en tredjedel rensas (${rensat.toFixed(0)} av ${fangat} fångade på tolv dygn, tolv år i spelet)`, fangat > 0 && rensat >= Math.max(1, fangat / 3)], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
     ];
   },
 };
