@@ -4490,7 +4490,7 @@ SCENARIER.byggsak = {
       for (const q of living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 60 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
       SIM.setAmount(s, 'rolleka', 0);
       let ute = 0, h2 = 0;
-      for (; h2 < 48 && b.b < 1; h2++) kor(s, 1, () => { if (p.task?.act === 'samla' && p.task.hamtar === 'rolleka') ute++; });
+      for (; h2 < 48 && b.b < 1; h2++) for (let i = 0; i < 360 && b.b < 1; i++) { SIM.step(s, 10); if (p.task?.act === 'samla' && p.task.hamtar === 'rolleka') ute++; } // tio sekunder i taget: en sak per plock (steg 16.3.262), så hela turen tar en halv minut
       return [
         [`bygget saknar röllekan (${jobb?.item}, ${jobb?.missing ? 'saknas' : 'finns'})`, jobb?.item === 'rolleka' && !!jobb.missing],
         [`den som bygger går ut och plockar röllekan med skälet "${plock[0]?.why ?? val[0]?.why ?? '–'}" (${plock.length} av ${val.length} val för bygget)`, plock.length > 0 && plock.length === val.length && plock.every(t => /^Bygget behöver rölleka/.test(t.why ?? ''))],
@@ -4579,9 +4579,10 @@ SCENARIER.plockrad = {
   kor: () => {
     const F = SIM.FYND as unknown as Record<string, { samlas?: string }>, R = SIM.RUTFYND;
     const paRundan = [...SIM.lagrenPa('samla'), 'sten', 'flinta'];
+    const rad0 = R.rolleka; // röllekans egen rad (steg 16.3.262), som provet lånar och ställer tillbaka
     const reg = paRundan.every(k => !!R[k]?.plock);
     const prov = (ny: boolean) => {
-      if (ny) { F.rolleka.samlas = 'samla'; R.rolleka = { plock: { raknare: 'plockat_rolleka', gjort: 'samlat' } }; SIM.lagrenOm(); }
+      if (ny) { F.rolleka.samlas = 'samla'; R.rolleka = { plock: { raknare: 'plockat_rolleka', gjort: 'samlat' } }; SIM.lagrenOm(); } else (R as Record<string, unknown>).rolleka = undefined;
       try {
         const s = SIM.createState(2, START); // (röllekan växer inom tolv rutor från byn)
         s.kal = SIM.nyKalender(s.now, 1); klockan(s, 9); tandEld(s); setFood(s, 400); SIM.setAmount(s, 'ved', 150);
@@ -4619,7 +4620,7 @@ SCENARIER.plockrad = {
           iBordan = Math.max(iBordan, tk.items?.rolleka ?? 0);
         });
         return { rik, n: s.stat?.plockat_rolleka ?? 0, plockad, iBordan, ensam: !!ensam, forsta };
-      } finally { if (ny) { delete F.rolleka.samlas; delete R.rolleka; SIM.lagrenOm(); } }
+      } finally { if (ny) { delete F.rolleka.samlas; SIM.lagrenOm(); } if (rad0) R.rolleka = rad0; else delete R.rolleka; }
     };
     const med = prov(true), utan = prov(false);
     return [
@@ -5062,6 +5063,7 @@ SCENARIER.mogen = {
       tandEld(s, 20); setFood(s, 400); SIM.setAmount(s, 'ved', 60);
       for (const k of ['tand', 'torrgras', 'grenar', 'sten']) SIM.setAmount(s, k, 40);
       SIM.setAmount(s, 'flinta', SIM.materialBuffert(s, 'flinta') - 1);
+      for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); // utsädet räcker: annars går hen efter vilda frön (steg 16.3.262)
       SIM.setAmount(s, 'rolleka', 0); if (full) SIM.put(s, 'rolleka', 10, { [p.id]: 10 });
       const c = { s, p, v: { act: 'vila', why: '', dur: 0 }, a: ageOf(p, s.now), lazy: 0, light: true } as never;
       const sc = (id: string) => SIM.ARBETEN.find(r => r.id === id)!.poang!(c);

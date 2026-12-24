@@ -657,8 +657,9 @@ const arvdVikt = (s: State, d: ProjektDef) => { const x = d.arver ? s.projektSak
 // det som skyddar mot kylan väger mer ju kallare det är (steg 10.2.71, KLADER.kylaVikt)
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
-// vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
-const viktNu = (s: State, d: ProjektDef, fam?: readonly number[]) => (d.sparar ? sparadVikt(s, d.sparar, fam) : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+// vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2), hela värdet, också det hotet lägger till
+// (vapenSpel, steg 16.3.419): järnet och arbetet ärver det av sig själva
+const viktNu = (s: State, d: ProjektDef, fam?: readonly number[]) => ((d.sparar ? sparadVikt(s, d.sparar, fam) : arvdVikt(s, d)) * kylFaktor(s, d) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0)) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1);
 // hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
 // som någon vuxen kan göra nu, som i projektSaknarRakna
 export function projektAkut(s: State, brist: Record<string, number>) {

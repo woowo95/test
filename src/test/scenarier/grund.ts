@@ -2377,7 +2377,7 @@ SCENARIER.styckning = {
     const tSvag = bar(svag), kvarSvag = SIM.styckaFallt(s, svag, tSvag, 'varg'), delar = Math.ceil(SIM.viktOf('varg') / SIM.viktOf('vargdel') - 1e-9);
     const hog = hogar();
     // delarna slaktas vid bänken
-    setMat(s, {}); setAmount(s, 'vargkott', 0); setAmount(s, 'vargdel', 2);
+    setMat(s, {}); setAmount(s, 'vargkott', 0); s.stackar = SIM.stacksOf(s).filter(q => q.k !== 'vargdel'); SIM.changed(s); setAmount(s, 'vargdel', 2); // båda i förrådet: ingen kvar i högen där vargen föll
     bearbetaVid(s, svag, SIM.DJUR.vargdel, 2);
     const kott = amountOf(s, 'vargkott');
     return [

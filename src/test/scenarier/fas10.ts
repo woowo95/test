@@ -53,6 +53,7 @@ SCENARIER.kalke = {
       const m = SIM.bynsMitt(b), pl = landVid(b, 8);
       b.stackar = (b.stackar ?? []).filter(q => q.k !== 'virke');
       b.stackar.push({ k: 'virke', n: 6, c: 1, x: pl.x, y: pl.y }); SIM.touch(b);
+      b.styre = { historia: [], oppna: [], sedan: b.now, titel: '', satt: 0, pabud: { lager_virke: 5 }, lagar: [], ledare: living(b).find(q => ageOf(q, b.now) >= ALDER.vuxen)!.id } as unknown as SIM.State['styre']; // byn vill ha hela högen: det som är över taket bärs inte in (steg 15.1.45)
       if (medKalke) { fordon(b, 'kalke', m); }
       let tim = 0;
       const kvar = () => (b.stackar ?? []).some(q => q.k === 'virke' && q.x === pl.x && q.y === pl.y);
