@@ -3,7 +3,7 @@ import { living } from './folk';
 import { amountOf, foodOf } from './lager';
 import { skogAndel } from './mark';
 import { avgMood } from './humor';
-import { DAY, Historik, RikRad, State, WEEK, fragMinne } from './typer';
+import { DAY, Historik, RikRad, State, WEEK } from './typer';
 import { TORST } from './torst';
 import { kartminneSteg } from './kartminne';
 import { formogenheter, rikedomDelar } from './varde';
@@ -154,7 +154,7 @@ export function rikRad(s: State): RikRad {
   return [Math.round(s.now), Math.round(d.forrad), Math.round(d.redskap), Math.round(d.hus), folk, saker];
 }
 // raden just nu, räknad en gång per stund och by (grafens serier läser den var för sig)
-const nuRad = fragMinne<{ t: number; r: RikRad }>(); // per by (regel 4)
+const nuRad = new WeakMap<State, { t: number; r: RikRad }>(); // per by (regel 4)
 const rikNu = (s: State) => { let c = nuRad.get(s); if (c?.t !== s.now) nuRad.set(s, c = { t: s.now, r: rikRad(s) }); return c.r; };
 // en serie ur rikedomens rader åt grafen (ui/graf.ts): [tid, värde], en punkt per dygn och sist värdet just nu
 export function rikSerie(s: State, varde: (r: RikRad) => number | undefined): [number, number][] {

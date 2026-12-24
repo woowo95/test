@@ -11,7 +11,7 @@ import { eldPlats } from './karta';
 import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
 import { kronikaBer } from './historik';
-import { W, fragMinne } from './typer';
+import { W } from './typer';
 import { tingOf } from './agande';
 import { ARBETE, grundvarde, tingVarde, varuVarde } from './varde';
 import { Person, State } from './typer';
@@ -394,7 +394,7 @@ function familjUtanHus(s: State): { ag: number; folk: Person[]; kop?: boolean } 
 // ett slag av varje persons egen tid (taskStep i steg.ts), så den räknas om flera gånger per slag (ungefär 0,5 % av körtiden);
 // s.now står kvar i nyckeln eftersom familjerna kan ändras inom ett slag
 interface Boende { key: string; egna: Map<number, { tiles: number[]; folk: Person[]; hus: number }>; gemensamt: number[]; ovriga: Person[]; plats: Map<number, number> }
-const boenden = fragMinne<Boende>();
+const boenden = new WeakMap<State, Boende>();
 function boende(s: State): Boende {
   const ppl = living(s), key = `${s.byggV ?? 0}:${s.now}:${ppl.length}`;
   let b = boenden.get(s);

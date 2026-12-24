@@ -4,7 +4,7 @@ import { gen, han, honom, liten } from './ord';
 // röstar efter egna åsikter och eget intresse, och summan av vikterna avgör (`vikter`, samma tal som i sederna). Här finns också
 // ministrarna (registret MINISTRAR), missnöjet och fraktionen. Vad frågan handlar om är en rad i FRAGOR; lagarna (8.4) och kyrkans
 // frågor (8.6) lägger till sina rader.
-import { DAY, Person, State, fragMinne } from './typer';
+import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, relKey, stat, paKartan } from './folk';
@@ -105,7 +105,7 @@ const GRUPPER: { andel: (s: State) => number; vem: (s: State) => Person[] }[] = 
   { andel: s => VIKT.prast * Math.max(0, s.seder.v.andlig ?? 0), vem: s => (s.tron ?? []).flatMap(t => { const p = byId(s, t.prast); return p && alive(p) ? [p] : []; }) }, // Andlig flyttar vikt till prästerna (steg 8.6.1)
 ];
 // en gång per timme och läge: frågas av sederna, lagarna och rösterna (regel 4)
-const vikterCache = fragMinne<{ key: string; v: Viktad[] }>();
+const vikterCache = new WeakMap<State, { key: string; v: Viktad[] }>();
 type Viktad = { p: Person; w: number; andel: number };
 // hirden i en strid om makten (hird.ts sätter kroken, steg 15.5.5)
 export const hirdStridKrok = { hersir: (_s: State): Person | undefined => undefined, med: (_s: State, _p: Person, _h: Person, _l: Person) => true, bryt: (_s: State, _p: Person, _h: Person) => {} };

@@ -11,7 +11,7 @@ import { FIN, PERFEKT, kvOf } from './kvalitet';
 import { krukaPyntQ } from './kruka';
 import { PYNT } from './pynt';
 import { living } from './folk';
-import { HOUR, Person, State, W, fragMinne } from './typer';
+import { HOUR, Person, State, W } from './typer';
 import { ljusAt } from './ljus';
 import { isLight } from './tid';
 import { knows } from './teknik';
@@ -182,7 +182,7 @@ export function smutsRutor(s: State, r: Rum): Map<number, number> {
 }
 
 // taggarna räknas högst en gång i timmen per rum, och om när något byggs (de frågar bara det som redan står)
-const cache = fragMinne<{ v: string; m: Map<string, Set<RumTagg>> }>();
+const cache = new WeakMap<State, { v: string; m: Map<string, Set<RumTagg>> }>();
 export function rumTaggar(s: State, r: Rum): Set<RumTagg> {
   const v = `${s.byggV ?? 0}:${Math.floor(s.now / HOUR)}:${stationerOf(s).length}`, key = r.tiles.length ? String(Math.min(...r.tiles)) : `t${r.id}`;
   let c = cache.get(s);

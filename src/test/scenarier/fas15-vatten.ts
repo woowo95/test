@@ -167,15 +167,13 @@ SCENARIER.resmat = {
     const q = (vl.platser ?? []).filter(x => (SIM.RESMAL.se.mal as readonly string[]).includes(x.k) && x.k !== 'by').map(x => ({ x, d: SIM.vagDygn(s, hp.y * v.w + hp.x, x.y * v.w + x.x)?.dygn ?? 99 })).filter(x => x.d >= 1.5 && x.d <= 12 && SIM.kannerOrt(s, p, x.x.nr) === undefined).sort((a, b) => a.d - b.d)[0]!.x; // en plats hen inte känner till
     p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag' && l.k !== 'ort');
     SIM.larOrt(s, p, q.nr, SIM.O_RYKTE, 1);
-    SIM.resaPlan(s, p, 99, 99); // en fråga skriver inget (steg 16.3.492)
-    const fragat = SIM.resMatVill(s);
-    SIM.simulera(() => SIM.resaPlan(s, p, 99, 99)); // som i valet: klockan räknar
+    SIM.resaPlan(s, p, 99, 99);
     const skrivet = SIM.resMatVill(s);
     return [
       [`resan saknade mat som håller: byn vill ha ${med.vill} portioner`, med.vill === 20 && utan.vill === 0],
       [`det råa som finns över för torkningen: ${med.over} med resan mot ${utan.over} utan (${utan.over0} före)`, med.over > utan.over && utan.over === utan.over0],
       [`maten som håller är värd mer (${med.pris.toFixed(2)} mot ${utan.pris.toFixed(2)})`, med.pris > utan.pris + 1e-6],
-      [`när byn väger resorna skrivs det som saknas upp (${skrivet} portioner), men inte när någon bara frågar om resan (${fragat})`, skrivet > 0 && fragat === 0],
+      [`när byn väger resorna skrivs det som saknas upp (${skrivet} portioner)`, skrivet > 0],
     ];
   },
 };

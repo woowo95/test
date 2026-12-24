@@ -5,7 +5,7 @@ import { SKRIFT } from './skriftTal';
 import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
-import { State, Person, HOUR, DAY, MIN, fragMinne } from './typer';
+import { State, Person, HOUR, DAY, MIN } from './typer';
 import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, pengarSlag, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
@@ -975,7 +975,7 @@ const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) ===
 // byns egna redskap i gruppen som inte används eller är utlånade
 const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(t) && t.krok === undefined);
 // de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
-const saknasCache = fragMinne<{ t: number; m: Map<string, number> }>();
+const saknasCache = new WeakMap<State, { t: number; m: Map<string, number> }>();
 function saknarGrupp(s: State, g: string) {
   const t = Math.floor(s.now / HOUR); let c = saknasCache.get(s);
   if (!c || c.t !== t) {

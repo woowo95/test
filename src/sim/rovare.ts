@@ -26,7 +26,7 @@ import { larmAvbryter, motFara, synhallAv, vaken } from './handlingar';
 import { lagGaller } from './lagar';
 import { ledareOf } from './styre';
 import { MISS, missnojeMotgang } from './rost';
-import { DAY, HOUR, MIN, Person, SEC, State, T, Task, W, H, inMap, fragMinne } from './typer';
+import { DAY, HOUR, MIN, Person, SEC, State, T, Task, W, H, inMap } from './typer';
 import { vaderNu } from './vader';
 import { grundvarde } from './varde';
 import { gomSig, iHus, kanterna, setRovarVal, vargIStrid, vargStrid } from './varg';
@@ -842,7 +842,7 @@ export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? [
 // om när man är klar eller något nytt syns). Valdes platsen om varje slag efter fågelvägen kunde hen pendla för alltid mellan
 // två hus vars vägar går förbi varandra
 // värdet av det som ligger på varje lagerplats, räknat en gång per slag och när stackarna eller lagerplatserna ändrats (steg 15.1.176)
-const platsMinne = fragMinne<{ t: number; v: number; z: Zone[]; varden: number[] }>();
+const platsMinne = new WeakMap<State, { t: number; v: number; z: Zone[]; varden: number[] }>();
 function platsVarden(s: State, zs: Zone[]) {
   const m = platsMinne.get(s), v = lagerVersion();
   if (m && m.t === s.now && m.v === v && m.z === zs) return m.varden;
@@ -1234,7 +1234,7 @@ export function taKlart(s: State, f: Rovarflock) {
 }
 // hotet rövaren ser: de som står emot inom synhåll (KLOCKA.faraSyn), mot rövarna i flocken som är med (var och en räknad med sitt vapen)
 // stridsvärdet (steg 15.1.151) för var och en räknas en gång per slag
-const svMinneR = fragMinne<{ t: number; m: Map<number, number> }>();
+const svMinneR = new WeakMap<State, { t: number; m: Map<number, number> }>();
 function svMinne(s: State, p: Person) {
   let c = svMinneR.get(s);
   if (!c || c.t !== s.now) svMinneR.set(s, c = { t: s.now, m: new Map() });

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // Scenarier. Kontroller av hela spelet: gränssnittet läser utan att ändra, ikoner, vakter och det som aldrig händer.
-import { Person, createState, roomAt, step, living, serializeParts, serialize, isLight, ageOf, TEKNIK, FYND, FYND_IDS, GRUPPER, DJUR, tingOf, SEC, MATERIAL, ACTS, SAKER, slagIkon } from '../../sim';
+import { Person, createState, step, living, serializeParts, serialize, isLight, ageOf, TEKNIK, FYND, FYND_IDS, GRUPPER, DJUR, tingOf, SEC, MATERIAL, ACTS, SAKER, slagIkon } from '../../sim';
 import * as SIM from '../../sim';
 import { hasIcon, PAL } from '../../ikoner';
 import { FARGER, MORKARE, PALETT, iPaletten, kornPa, rasterSteg } from '../../palett';
@@ -14,7 +14,7 @@ import { anvandsKant, skaffasKant } from '../../ui/skaffas';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ANSIKTSORD, drag, glomArv, skapad, skonNiva } from '../../ui/utseende';
-import { Koll, kor, klockan, uiLas, fragaByn, byggare, testBy, SCENARIER, utanWebblasare, utanFarder } from './hjalp';
+import { Koll, kor, klockan, uiLas, testBy, SCENARIER, utanWebblasare, utanFarder } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { hallIhopText } from '../../ui/radbryt';
 import { sak as sakFlik } from '../../ui/flikar/sak';
@@ -243,7 +243,7 @@ SCENARIER['ui-ren'] = {
       // skriver kartorna i sparfilen (s.mark, s.skog, s.fynd), och då ändras ordningen i texten
       if (i % 6 === 5) {
         const fore = serialize(a);
-        uiLas(a, a.now - 200 * SEC); fragaByn(a); n++; // och det ett mätskript frågar (steg 16.3.492)
+        uiLas(a, a.now - 200 * SEC); n++;
         if (serialize(a) !== fore) andrat++;
         serializeParts(a); serializeParts(b);
       }
@@ -269,52 +269,6 @@ SCENARIER['ui-ren'] = {
       [`läsningarna skrev inget i byn (${andrat} av ${n} gånger ändrades sparfilen)`, andrat === 0],
       [sa === sb ? 'sparfilerna är lika tecken för tecken' : `sparfilerna skiljer sig${lika > 0 ? ` redan efter ${lika} dygn` : ''}, första skillnaden: …${sa.slice(Math.max(0, d - 60), d + 40)}… mot …${sb.slice(Math.max(0, d - 60), d + 40)}…`, sa === sb],
     ];
-  },
-};
-
-// Den som frågar om byn ändrar den inte (steg 16.3.492, Klockan och slagen): byn räknas av klockan, och ingen fråga avgör när
-const SLAG = 2; // sekunder, ett vanligt slag (KLOCKA.slag)
-SCENARIER.fraganlaser = {
-  lang: true,
-  text: 'Steg 16.3.492: den som frågar om byn ändrar den inte. Två likadana byar i takt i tre dygn (tre år i spelet) där det byggs: i den ena frågas varje timme, mitt i timmen och direkt efter varje färdigt bygge värdet av alla projekt, matens och vedens dygn, buffertarna och det panelerna läser. Ingen fråga ändrar sparfilen, och byarna är lika tecken för tecken efteråt. Den som frågar efter ett bygge får bristen som den är då, och klockan sparar den i nästa slag',
-  kor: async () => {
-    const DYGN = 3, rader: [string, boolean][] = [], TIM = 3600 / SLAG;
-    // en by som kan bygga och har virke, så att det byggs hela tiden. Den stegas ett slag i taget, så att frågan kommer i samma stund som bygget är färdigt
-    const ny = () => { const s = createState(21, START); byggare(s); SIM.setStock(s, { ved: 40, virke: 60, grenar: 60, torrgras: 60, sten: 30, flinta: 10, yxa: 3 }); return s; };
-    const a = ny(), b = ny(), klart = () => SIM.bitsOf(a).filter(q => q.b >= 1).length + SIM.stationerOf(a).filter(SIM.isKlar).length;
-    let n = 0, andrat = 0, byggen = 0, fore0 = 0, olikEfter = -1, forra = a.byggV ?? 0, k0 = klart();
-    const fraga = (panel: boolean) => { const fore = serialize(a); fragaByn(a); if (panel) uiLas(a, a.now - 200 * SEC); n++; if (serialize(a) !== fore) andrat++; serialize(b); }; // båda sparas lika ofta (som i ui-ren)
-    for (let i = 1; i <= DYGN * 24 * TIM; i++) {
-      step(a, SLAG); step(b, SLAG);
-      const v = a.byggV ?? 0;
-      if (v !== forra) { const k = klart(); if (k > k0) { byggen++; if (a.arbBehov && a.arbBehov.bv !== v) fore0++; fraga(false); } forra = v; k0 = k; }
-      if (i % TIM === TIM / 2) fraga(i % (6 * TIM) === TIM / 2); // mitt i timmen: det som sparas för timmen räknades vid dess början
-      if (i % TIM === 0 && olikEfter < 0 && serialize(a) !== serialize(b)) olikEfter = i / TIM;
-    }
-    const sa = serialize(a), sb = serialize(b);
-    let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
-    rader.push(
-      [`byn frågades ${n} gånger, varav ${byggen} direkt efter ett färdigt bygge och ${fore0} av dem innan klockan räknat om bristen`, byggen > 20 && fore0 > 5 && n >= DYGN * 24 + byggen],
-      [`ingen fråga ändrade sparfilen (${andrat} av ${n})`, andrat === 0],
-      [sa === sb ? `byarna är lika tecken för tecken efter ${DYGN} dygn (${DYGN} år i spelet)` : `byarna skiljer sig${olikEfter > 0 ? ` efter ${olikEfter} timmar` : ''}: …${sa.slice(Math.max(0, d - 60), d + 40)}… mot …${sb.slice(Math.max(0, d - 60), d + 40)}…`, sa === sb],
-    );
-    // en station byn saknar står färdig mitt i timmen. Den som frågar ser det genast, inget sparas, och klockan sparar det i nästa slag
-    const s = SIM.cloneState(testBy(1)); step(s, 60);
-    const saknas = Object.keys(SIM.STATIONER).filter(k => SIM.PROJEKT[k] && SIM.bristNu(s, k) > 0), prov = saknas.flatMap(k => {
-      const t = SIM.cloneState(s), forut = SIM.bristNu(t, k), at = SIM.stationSite(t, k, living(t)[0]);
-      if (!at) return [];
-      (t.stationer ??= []).push({ id: 90000, k, x: at.x, y: at.y, c: 1, kvar: 0, ...(at.rot ? { rot: 1 } : {}), ...(roomAt(t, at.x, at.y) ? { inne: 1 } : {}) } as SIM.Station); SIM.touch(t);
-      const sparad = JSON.stringify(t.arbBehov), nu = SIM.bristNu(t, k), rord = JSON.stringify(t.arbBehov) !== sparad;
-      step(t, SLAG);
-      return [{ k, forut, nu, rord, efter: t.arbBehov!.brist![k] ?? 0, ikapp: t.arbBehov!.bv === (t.byggV ?? 0) }];
-    });
-    const mindre = prov.filter(r => r.nu < r.forut);
-    rader.push(
-      [`när en station byn saknar står färdig ser den som frågar det samma stund: ${mindre.map(r => `${r.k} ${r.forut} → ${r.nu}`).join(', ') || 'ingen'} (av ${prov.map(r => r.k).join(', ')})`, mindre.length > 0],
-      ['frågan sparar inget i byns behov', prov.length > 0 && prov.every(r => !r.rord)],
-      [`klockan sparar den nya bristen i nästa slag (${mindre.map(r => `${r.k} ${r.efter}`).join(', ')})`, mindre.length > 0 && mindre.every(r => r.efter < r.forut && r.ikapp)],
-    );
-    return rader;
   },
 };
 

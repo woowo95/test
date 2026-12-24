@@ -6,7 +6,7 @@ import { antal, gen } from './ord';
 // och ting som inte bärs, sist plaggen man bär och redskapen man arbetar med. I varje nivå väljs det som kommer närmast det som
 // är kvar att betala; det man betalar för mycket är byns, och det som fattas faller bort. Medan lagen gäller ger ingen en del av
 // det hen skaffar till byn (delning.ts).
-import { DAY, Person, State, fragMinne } from './typer';
+import { DAY, Person, State } from './typer';
 import { balans } from './balans';
 import { ageOf, count, isParent, living, log } from './folk';
 import { kronikaBer } from './historik';
@@ -80,7 +80,7 @@ export function betala(s: State, p: Person, belopp: number) {
   return gav;
 }
 // förmögenheten hos var och en och snittet bland dem i skatteåldern, en gång per läge (talen frågar det för var och en)
-const snittCache = fragMinne<{ t: number; n: number; w: Map<number, number>; m: number }>();
+const snittCache = new WeakMap<State, { t: number; n: number; w: Map<number, number>; m: number }>();
 function formogenhet(s: State) {
   const c = snittCache.get(s), n = s.people.length;
   if (c && c.t === s.now && c.n === n) return c;

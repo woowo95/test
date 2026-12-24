@@ -6,7 +6,7 @@ import { husIMening, liten } from './ord';
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Flocken själv står i rovare.ts.
-import { DAY, MIN, Person, SEC, State, W, fragMinne } from './typer';
+import { DAY, MIN, Person, SEC, State, W } from './typer';
 import { iStrid, type Avsikt, type Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
@@ -207,7 +207,7 @@ export const bommad = (s: State, b: Bit) => b.hus !== undefined && (!!dorrDef(b.
 // dorrar = de stängda dörrarna med delarna på var sida. undefined när ingen dörr är stängd
 const UTE = -1;
 interface Dorrkarta { dorrar: { b: Bit; i: number; a: number; c: number }[]; del: Map<number, number> /* golvrutan -> delen */; bort: Map<number, Map<number, number>> /* delen -> hur många dörrar det är dit från de andra */ }
-const dorrkartor = fragMinne<{ t: number; v: number; k?: Dorrkarta }>();
+const dorrkartor = new WeakMap<State, { t: number; v: number; k?: Dorrkarta }>();
 function dorrkarta(s: State): Dorrkarta | undefined {
   const m = dorrkartor.get(s), v = s.byggV ?? 0;
   if (m && m.t === s.now && m.v === v) return m.k;

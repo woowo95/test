@@ -1,7 +1,7 @@
 import { LAG, efterlevs, lagGaller } from './lagar';
 import { personHand } from './personlogg';
 
-import { HOUR, fragMinne } from './typer';
+import { HOUR } from './typer';
 import { ALDER, ageOf, count, living, log } from './folk';
 import { clamp, rnd } from './slump';
 import { type Act, DAY, Person, Seder, State } from './typer';
@@ -128,7 +128,7 @@ export function influence(s: State, p: Person) {
 // åt vilket håll personen drar varje sed: personligheten plus de upplevelser hen minns (steg 4.5.4.9). Byns mål och personens
 // övertygelser i personrutan
 // de som har barn (levande eller döda), en gång i timmen: drar frågas för varje person varje timme och vid varje fällt träd
-const foraldrarCache = fragMinne<{ key: string; ids: Set<number> }>();
+const foraldrarCache = new WeakMap<State, { key: string; ids: Set<number> }>();
 function foraldrar(s: State) {
   const key = `${Math.floor(s.now / HOUR)}:${s.people.length}`, c = foraldrarCache.get(s);
   if (c?.key === key) return c.ids;

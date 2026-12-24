@@ -6,7 +6,7 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // `overlamna` i steg.ts skriver dem i delen `timminnen`, och `franOverlamning` läser dem; sparfilen har dem inte. Ett
 // nytt sådant minne får en rad här.
-import { simulera, type State } from './typer';
+import type { State } from './typer';
 
 export interface Timminne { ut: (s: State) => unknown; in: (s: State, v: unknown) => void }
 export const TIMMINNEN: Record<string, Timminne> = {};
@@ -21,9 +21,9 @@ export function binIn<T extends Float32Array | Uint8Array>(txt: string, typ: { n
   for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
   return new typ(b.buffer);
 }
-export const timminnenUt = (s: State) => { const o: Record<string, unknown> = {}; for (const [k, m] of Object.entries(TIMMINNEN)) { const v = simulera(() => m.ut(s)); /* klockans minnen, inte frågornas (typer.ts) */ if (v !== undefined) o[k] = v; } return JSON.stringify(o); };
+export const timminnenUt = (s: State) => { const o: Record<string, unknown> = {}; for (const [k, m] of Object.entries(TIMMINNEN)) { const v = m.ut(s); if (v !== undefined) o[k] = v; } return JSON.stringify(o); };
 export function timminnenIn(s: State, txt: string | undefined) {
   if (!txt) return;
   const o = JSON.parse(txt) as Record<string, unknown>;
-  for (const [k, v] of Object.entries(o)) simulera(() => TIMMINNEN[k]?.in(s, v));
+  for (const [k, v] of Object.entries(o)) TIMMINNEN[k]?.in(s, v);
 }

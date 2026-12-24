@@ -17,11 +17,10 @@
 // i varde.ts (`grundvarde`, `nivaOf`), det senaste klockslaget (`hourOf` i tid.ts) och arbetsminne som är tomt mellan
 // anropen (vägsökningens fält i vag.ts, `iTopp` i minne.ts). Det får ligga på modulnivå. En cache vars svar beror på när
 // den räknas och inte bara på nyckeln (som lärdomarnas värde, `areaValue` i minne.ts) har därför två delar, `tvaDelar`:
-// `sim` fylls bara av simuleringen och `bild` av den som frågar (`egen(c)` ger delen att fylla; `fragMinne` är samma sak som
-// en WeakMap). Scenarierna `ui-ren` och `fraganlaser` kör två likadana byar i takt, låter gränssnittet eller ett mätskript
-// fråga den ena och kräver att sparfilerna blir lika. Timräkningen (steg
+// `sim` fylls bara av simuleringen och `bild` av gränssnittet (`egen(c)` ger delen att fylla). Scenariot `ui-ren` kör
+// två likadana byar i takt, låter gränssnittet läsa den ena och kräver att sparfilerna blir lika. Timräkningen (steg
 // 6.2.21): det som varje person frågar i varje val räknas en gång i timmen. Byns brist för varje projekt räknas i
-// `arbetsTimme` (val.ts) in i `s.arbBehov.brist` och i nästa slag efter ett bygge (`bristEfterBygge` i projekt.ts), bärlistan (`barLista` i lager.ts) och
+// `arbetsTimme` (val.ts) in i `s.arbBehov.brist` (`bristNu` i projekt.ts), bärlistan (`barLista` i lager.ts) och
 // stationernas plats ute (`siteUte` i stationer.ts) sparas med timmen och `s.byggV` som nyckel; haulJob stryker det som
 // någon redan bär och det som flyttats, och en plats ute där något har lagts söks om. Platserna söks runt byns område
 // (`omrade(s)`: x0–x1, y0–y1), inte över hela kartan: huset (planBuild, rutorna prövas först när sökningen frågar),

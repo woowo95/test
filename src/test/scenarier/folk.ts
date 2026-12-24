@@ -288,8 +288,8 @@ SCENARIER.likasinnade = {
     const likBarn = lik([barn, vuxen]); // samma egenskaper och samma dragning: bara det som finns hos båda, alltså helt lika
     // en gång per timme och par: ett byte av tro märks först nästa timme, från båda hållen
     const t = SIM.cloneState(s); t.now = Math.ceil(t.now / HOUR) * HOUR + 60 * SIM.SEC;
-    const [ta, tb] = lika.map(p => byId(t, p.id)!), samtal = (a: Person, b: Person) => SIM.simulera(() => SIM.similarity(t, a, b)) /* som i samtalen: klockan räknar */, f1 = samtal(ta, tb); tb.tro = 2;
-    const f2 = samtal(tb, ta), over = SIM.franOverlamning(SIM.overlamna(t)), f3 = SIM.similarity(over, byId(over, ta.id)!, byId(over, tb.id)!);
+    const [ta, tb] = lika.map(p => byId(t, p.id)!), f1 = SIM.similarity(t, ta, tb); tb.tro = 2;
+    const f2 = SIM.similarity(t, tb, ta), over = SIM.franOverlamning(SIM.overlamna(t)), f3 = SIM.similarity(over, byId(over, ta.id)!, byId(over, tb.id)!);
     t.now += HOUR; const f4 = SIM.similarity(t, ta, tb);
     // likheten i byn som lever av sig själv håller sig på skalan
     const by = createState(6, START); kor(by, 12);
