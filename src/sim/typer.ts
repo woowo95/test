@@ -221,6 +221,7 @@ export interface Task {
   res?: { x: number; y: number; until: number }; // var och till när arbetet fortsätter efter att bördan bärts hem
   site?: { x: number; y: number }; // bygget (eller platsen för arbetet, steg 9.2.43) man går till efter att ha hämtat material
   mx?: number; my?: number; // där man står för att arbeta på rutan (tx, ty), en grannruta (steg 9.2.47)
+  stod?: { x: number; y: number }; // där hen stod vid platsen (site) när hen gick efter materialet: räckhållet räknas därifrån, och hen går tillbaka dit (steg 16.3.551, hamtning.ts)
   hamta?: Record<string, number>; // på väg till förrådet efter materialet till arbetet vid site, så här mycket av varje (steg 11.1.74, hamtning.ts)
   hamtad?: 1; // materialet är hämtat och bärs i items (ägarna i ag): arbetet tar det först (steg 11.1.74)
   vanda?: 1; // allt fick inte plats i bördan: det burna läggs vid platsen och hen går efter resten (hamtning.ts)

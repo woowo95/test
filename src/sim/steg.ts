@@ -1161,6 +1161,7 @@ function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: numbe
 function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
   if (tk.fackla) return tk.fackla; // först till facklan och elden (steg 16.3.206)
   if (!ACTS[tk.act]?.framfor || tk.phase !== 'go' || tk.site) return { x: tk.tx, y: tk.ty };
+  if (tk.stod && tk.hamtad && !blocked(s, Math.floor(tk.stod.x), Math.floor(tk.stod.y))) return tk.stod; // tillbaka med materialet: till rutan där det förra ligger inom räckhåll (steg 16.3.551)
   // bygget: grannrutan till själva byggrutan, inte till platsen intill den (siteOf), så att man står intill väggen (steg 9.2.90)
   const bb = tk.act === 'bygga' ? bitById(s, tk.ref) : undefined;
   const X = bb ? bb.x : Math.floor(tk.tx), Y = bb ? bb.y : Math.floor(tk.ty);

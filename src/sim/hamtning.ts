@@ -9,7 +9,7 @@ import { Act, HOUR, Person, State, Task } from './typer';
 import { getable, takeFri, takeMaterial } from './behov';
 import { count } from './folk';
 import { halvOf } from './agande';
-import { capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, load, mayTake, helaAv, narmasteMed, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat } from './lager';
+import { arbetsplats, capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, iRackvidd, load, mayTake, helaAv, narmasteMed, platsKrok, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat } from './lager';
 import { skoljtVid, vardHamtas } from './halsa';
 import { fartVid, halvbyggd, nastaAv, stationBorja, stationDef, tillbehorDef } from './stationer';
 import { PROJEKT } from './projekt';
@@ -137,40 +137,57 @@ HAMTAS.ritual = { av: (s, p) => ritualMat(s, p)?.av, fran: (s, p) => ritualMat(s
 const INGEN_FARA = { kyla: false, gras: 0 };
 const hamtasFor = (act: Act): Hamtas | undefined => HAMTAS[act] ?? (PROJEKT[act]?.recept ? { av: (s, p) => PROJEKT[act]!.recept!(s, p, INGEN_FARA)?.av } : undefined);
 
-// en stack där p kan få något av slagen (getable), som när veden till elden hämtas: inte en stack med bara kyrkans
-const fanns = (s: State, p: Person, slag: string[], fran?: number | Record<string, number>) => (x: number, y: number) => iRackhall(x, y, () => slag.some(k => { const a = typeof fran === 'object' ? fran[k] : fran; return a !== undefined ? ownsId(s, a, k) >= 1 : kanFa(s, p, k) - iBordan(p, k) >= 1; })); // (och det som ska vara en bestämd ägares: en stack med hens)
+// hela mängden arbetet behöver vid sin plats: det handlingen hämtar och veden till stationens eld, när arbetet görs vid en station med
+// eld (stationseld.ts, steg 11.1.75; ässjans kol, steg 12.2.4)
+function behover(s: State, p: Person, tk: Task): Record<string, number> | undefined {
+  const av = hamtasFor(tk.act)?.av(s, p, tk), ved = eldaVed(s, p, tk), br = ved > 0 ? eldBransle(s, p, tk) : 'ved';
+  return ved > 0 ? { ...av, [br]: (av?.[br] ?? 0) + ved } : av;
+}
+// arbetet pågår när det görs eller när materialet till det hämtas. Slagen det behöver räknas där det arbetar: under arbetet det som
+// ligger inom räckhåll, under hämtningen hela förrådet. Den som väljer vad som ska bäras in frågar (barProv i lager.ts)
+platsKrok.pagar = (s, p) => {
+  const tk = p.task;
+  if (!tk || tk.until <= s.now || !hamtasFor(tk.act) || !(tk.phase === 'do' || tk.phase === 'go' && (tk.hamtad || tk.vanda || tk.site))) return undefined;
+  const at = arbetsplats(p, tk);
+  return { at, slag: () => Object.keys((tk.phase === 'do' ? iRackhall(at.x, at.y, () => behover(s, p, tk)) : iHelaForradet(() => behover(s, p, tk), at)) ?? {}) };
+};
+// det som ligger inom räckhåll från platsen är redan hämtat (saknas): stacken väljs och det tas bara ur det som ligger utanför (steg 16.3.551)
+const utanforPlatsen = (at: { x: number; y: number }) => (a: { x: number; y: number }) => !iRackvidd(at, a);
+// en stack där p kan få något av slagen (getable), som när veden till elden hämtas: inte en stack med bara kyrkans, och inte det som
+// redan ligger vid platsen (at)
+const fanns = (s: State, p: Person, slag: string[], at: { x: number; y: number }, fran?: number | Record<string, number>) => (x: number, y: number) => utanforPlatsen(at)({ x: x - 0.5, y: y - 0.5 }) && iRackhall(x, y, () => slag.some(k => { const a = typeof fran === 'object' ? fran[k] : fran; return a !== undefined ? ownsId(s, a, k) >= 1 : kanFa(s, p, k) - iBordan(p, k) >= 1; }), utanforPlatsen(at)); // (och det som ska vara en bestämd ägares: en stack med hens)
 // det p kan få av slaget k där frågan ställs (getable, eller farTa för det som är fri), och av det som ska vara torrt bara det torra (torrVed) och det hen bär
 // (som harIn i brann.ts räknar det)
 const torrSlag = (s: State, p: Person) => { const tk = p.task; return tk && hamtasFor(tk.act)?.torr?.(s, p, tk); };
 const kanFa = (s: State, p: Person, k: string) => p.task && hamtasFor(p.task.act)?.fri ? farTa(s, p, k) + iBordan(p, k) : torrSlag(s, p) === k ? Math.min(getable(s, p, k) - iBordan(p, k), torrVed(s, k)) + iBordan(p, k) : getable(s, p, k);
-// det av materialet som inte finns inom räckhåll från där p står, eller i det hen bär
+// det av materialet som inte finns inom räckhåll från platsen (at, där p står när inget annat sägs), eller i det hen bär
 // Det som ska vara en bestämd ägares (fran: kyrkans mat vid högtiden, den egna maten) finns bara om det är hens
-function saknas(s: State, p: Person, av: Record<string, number>) {
+function saknas(s: State, p: Person, av: Record<string, number>, at: { x: number; y: number } = p) {
   const ut: Record<string, number> = {}, tk = p.task, fran = tk && hamtasFor(tk.act)?.fran?.(s, p, tk);
-  iRackhall(p.x, p.y, () => { for (const [k, n] of Object.entries(av)) { const a = tk && agareAv(fran, k, tk), v = Math.max(n - kanFa(s, p, k) - (tk?.hamtad ? 0 : tk?.items?.[k] ?? 0), a === undefined ? 0 : (typeof fran === 'object' ? fran[k]![1] : n) - ownsId(s, a, k) - (tk?.ag?.[k]?.[a] ?? 0)); if (v > 1e-9) ut[k] = v; } });
+  iRackhall(at.x, at.y, () => { for (const [k, n] of Object.entries(av)) { const a = tk && agareAv(fran, k, tk), v = Math.max(n - kanFa(s, p, k) - (tk?.hamtad ? 0 : tk?.items?.[k] ?? 0), a === undefined ? 0 : (typeof fran === 'object' ? fran[k]![1] : n) - ownsId(s, a, k) - (tk?.ag?.[k]?.[a] ?? 0)); if (v > 1e-9) ut[k] = v; } });
   return ut;
 }
 // när uppgiften väljs: det som hämtas direkt (Hamtas.direkt) hämtas genast, så att platsen (tk.site) kan flytta medan hen går (steg 15.1.189)
-export const hamtaDirekt = (s: State, p: Person, tk: Task) => { if (hamtasFor(tk.act)?.direkt) hamtaForst(s, p, tk); };
+export const hamtaDirekt = (s: State, p: Person, tk: Task) => { if (hamtasFor(tk.act)?.direkt) iHelaForradet(() => hamtaForstNu(s, p, tk, false, { x: tk.tx, y: tk.ty }), p); };
 // framme vid arbetet: ligger materialet inte inom räckhåll går hen först till förrådet. Svarar true när hen gick dit
 export const hamtaForst = (s: State, p: Person, tk: Task, mer = false) => iHelaForradet(() => hamtaForstNu(s, p, tk, mer), tk.site ? undefined : p); // det som redan bars hit räknas
 // mer = arbetet har fått sitt och behöver mer av det som tagit slut (tändmaterialet): det hen bär behålls och räknas
 // också på vägen (tk.hamtad står kvar, som när hen går till nästa stack i hamtat)
-function hamtaForstNu(s: State, p: Person, tk: Task, mer: boolean) {
+// stod = platsen arbetet når ifrån: där hen står, eller målet när hen inte är framme än
+function hamtaForstNu(s: State, p: Person, tk: Task, mer: boolean, stod = { x: p.x, y: p.y }) {
   if (tk.site || tk.hamtad && !tk.vanda && !mer) return false;
-  // och veden till stationens eld, när arbetet görs vid en station med eld (stationseld.ts, steg 11.1.75)
-  const av0 = hamtasFor(tk.act)?.av(s, p, tk), ved = eldaVed(s, p, tk), br = ved > 0 ? eldBransle(s, p, tk) : 'ved', av = ved > 0 ? { ...av0, [br]: (av0?.[br] ?? 0) + ved } : av0; // ässjans kol (steg 12.2.4)
+  const av = behover(s, p, tk);
   if (!av) { if (tk.vanda) laggVid(s, p, tk); return false; }
   let sak = saknas(s, p, av);
   // fler vändor: det som bars hit läggs vid platsen, där det ligger inom räckhåll, och hen går efter resten. Hamnade det
   // inte inom räckhåll (rutan var full) börjar arbetet med det som finns
   if (tk.vanda) { const fore = sumOf(sak); laggVid(s, p, tk); sak = saknas(s, p, av); if (sumOf(sak) > fore + 1e-9) return false; }
   const agare = agareAlla(hamtasFor(tk.act)?.fran?.(s, p, tk), Object.keys(sak), tk);
-  const dit = Object.keys(sak).length ? narmasteMed(s, p, Object.keys(sak), agare, fanns(s, p, Object.keys(sak), agare)) : undefined;
+  const dit = Object.keys(sak).length ? narmasteMed(s, p, Object.keys(sak), agare, fanns(s, p, Object.keys(sak), stod, agare)) : undefined;
   if (!dit) return false; // det finns inom räckhåll, eller inte i någon stack (hos någon, i en kista): arbetet börjar som det är
   if (hamtasFor(tk.act)?.hinner?.(s, p, tk, dit) === false) return false; // hen hinner inte: till platsen med det hen har, och vid platsen vägs det igen
   if (!tk.vanda) hamtasFor(tk.act)?.borja?.(s, p, tk); // bygget påbörjas, så att platsen ligger fast (steg 15.1.43)
-  tk.site = { x: tk.tx, y: tk.ty }; tk.tx = dit.x; tk.ty = dit.y; tk.phase = 'go'; tk.hamta = medBordan(tk, sak);
+  tk.site = { x: tk.tx, y: tk.ty }; tk.stod = stod; tk.tx = dit.x; tk.ty = dit.y; tk.phase = 'go'; tk.hamta = medBordan(tk, sak);
   count(s, 'hamtar');
   return true;
 }
@@ -180,7 +197,9 @@ export function taMed(s: State, p: Person, tk: Task) {
   if (tk.site || tk.hamtad) return;
   const av = hamtasFor(tk.act)?.av(s, p, tk);
   if (!av) return;
-  tk.site = { x: tk.tx, y: tk.ty }; tk.hamta = av;
+  const site = { x: tk.tx, y: tk.ty }, sak = saknas(s, p, av, site);
+  if (!Object.keys(sak).length) return; // allt ligger redan där
+  tk.site = site; tk.stod = undefined; tk.hamta = sak;
   hamtat(s, p, tk);
 }
 // vid stacken: det som behövs tas ur stackarna inom räckhåll och läggs i det hen bär. Räckte det inte och fick hen något går
@@ -193,7 +212,7 @@ export function hamtat(s: State, p: Person, tk: Task) {
     hamtaDirekt(s, p, tk);
     return;
   }
-  const av = tk.hamta!, h = hamtasFor(tk.act), byns = h?.byns ?? false, fran = h?.fran?.(s, p, tk), torr = h?.torr?.(s, p, tk);
+  const av = tk.hamta!, h = hamtasFor(tk.act), byns = h?.byns ?? false, fran = h?.fran?.(s, p, tk), torr = h?.torr?.(s, p, tk), plats = arbetsplats(p, tk);
   let fick = 0;
   // vid stacken tas det ur stackarna, inte ur det hen redan bär (annars går det ur bördan och tillbaka i den, om och om igen)
   tk.hamtad = undefined;
@@ -212,9 +231,9 @@ export function hamtat(s: State, p: Person, tk: Task) {
       if (k === 'ved') vedIBordan(tk, had, g, ut.blot); // den blöta veden är blöt i bördan också (steg 12.1.55)
       (tk.items ??= {})[k] = (tk.items[k] ?? 0) + g; addDel((tk.ag ??= {})[k] ??= {}, d); fick += g;
     }
-  });
+  }, utanforPlatsen(plats));
   const fattas = Object.keys(av).filter(k => av[k] - (tk.items?.[k] ?? 0) > 1e-9), ryms = (k: string) => iBorda(k, capacity(s, p) - load(tk, s), tk.items?.[k] ?? 0) >= 1 - 1e-9;
-  const kvar = fattas.filter(ryms), nasta = fick > 0 && kvar.length ? narmasteMed(s, p, kvar, agareAlla(fran, kvar, tk), fanns(s, p, kvar, agareAlla(fran, kvar, tk))) : undefined;
+  const kvar = fattas.filter(ryms), nasta = fick > 0 && kvar.length ? narmasteMed(s, p, kvar, agareAlla(fran, kvar, tk), fanns(s, p, kvar, plats, agareAlla(fran, kvar, tk))) : undefined;
   if (nasta) { tk.tx = nasta.x; tk.ty = nasta.y; tk.hamtad = 1; return; } // det hen redan bär räknas på vägen till nästa stack
   const site = tk.site!;
   tk.tx = site.x; tk.ty = site.y; tk.site = undefined; tk.hamta = undefined; tk.phase = 'go';
