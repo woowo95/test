@@ -6396,7 +6396,7 @@ SCENARIER.fardmat = {
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!;
     s0.now = Math.floor(s0.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * SIM.HOUR; s0.kal = SIM.nyKalender(s0.now - SIM.HOUR, 3); // hösten, då marken ger mest
-    // det varmaste dygnet den bestandn (under RESA.fyndVarm grader hittar de nästan inget)
+    // det varmaste dygnet den veckan (under RESA.fyndVarm grader hittar de nästan inget)
     const kall = (d: number) => Math.min(...[0, 2, 4, 6, 8, 10].map(h => SIM.temperature(s0, s0.now + d * SIM.DAY + h * SIM.HOUR)));
     s0.now += [0, 1, 2, 3, 4, 5].sort((a, b) => kall(b) - kall(a))[0]! * SIM.DAY; SIM.varldTill(s0, s0.now);
     // par av byar i världen, dygnen i gång dit (vagDygn) och takten den som letar hittar i längs vägen (letaTaktVid), i snitt över rutorna
@@ -10432,7 +10432,7 @@ SCENARIER.bolmortomrade = {
 };
 
 SCENARIER.strakstubbe = {
-  text: 'Steg 16.3.278: det som står i gångstråken tas bort, rutan framför dörren först. En stubbe och två träd står i ett stråk, och ett av träden står framför en dörr: trädet framför dörren fälls först, och stubben är bortgrävd inom 5 dygn (5 år i spelet, knappt en bestand i verkligheten), innan den hinner ruttna. Stubbens brist är den del av stråken som har stubbar. Av två stubbar i stråken grävs den framför dörren först, men en stubbe som stoppar ett bygge går före båda',
+  text: 'Steg 16.3.278: det som står i gångstråken tas bort, rutan framför dörren först. En stubbe och två träd står i ett stråk, och ett av träden står framför en dörr: trädet framför dörren fälls först, och stubben är bortgrävd inom 5 dygn (5 år i spelet, knappt en vecka i verkligheten), innan den hinner ruttna. Stubbens brist är den del av stråken som har stubbar. Av två stubbar i stråken grävs den framför dörren först, men en stubbe som stoppar ett bygge går före båda',
   kor: () => {
     const s = utanFarder(SIM.cloneState(testBy(10, b => SIM.straken(b).vagar.some(v => v.rutor.length >= 8)))), W = SIM.W; klockan(s, 8);
     setFood(s, 5000); for (const q of vuxna(s)) SIM.addTool(s, 'yxa', q);
