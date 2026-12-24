@@ -1,24 +1,27 @@
 {
-"id": "ull",
-"ritad": 1,
-"av": "Claude, ur Björns val i bildstilen (steg 11.14.1)",
-"w": 22,
-"h": 14,
-"rader": [
-"oo..................oo",
-"owo..oo.oooooo.oo..opo",
-".owoowqowqwqqwoqpoopo.",
-".owqwwqwqwqqwqpqqpqpo.",
-"owqwqwwqwqqwqqpqpqpqpo",
-".owwqwqwqqwqpqqpqpqpo.",
-"owqwwqwqqwqqpqqpqppqpo",
-"oqwqwqqwqpqqpqpqpppqpo",
-".oqwqqwqqpqqpqpqppppo.",
-"oqqwqpqqpqqpqpqpqppppo",
-".opqqpqqpqpqpqppqpppo.",
-".opooqpopqpqppoqpoopo.",
-"oqo..oo.oooooo.oo..opo",
-"oo..................oo"
-],
-"pal": {"o":"#7e7362","w":"#dad0bb","p":"#a0947d","q":"#bdb39b"}
+ "id": "ull",
+ "ritad": 2,
+ "av": "Claude, ur Björns val i bildstilen (steg 11.14.1)",
+ "w": 16,
+ "h": 12,
+ "rader": [
+  "oo............oo",
+  "owo.oo.ooo.o.opo",
+  ".owoowqowqqwopo.",
+  ".owqwwqwqwqqpqo.",
+  "owqwqwqwqqwqpqpo",
+  "owwqwqwqqwqpqqpo",
+  "oqwqwqqwqpqqpqpo",
+  ".oqwqqwqqpqpqpo.",
+  "oqqwqqpqqpqpqppo",
+  ".opqqpqqpqpqppo.",
+  "oqo.oo.oooo.oopo",
+  "oo............oo"
+ ],
+ "pal": {
+  "o": "#7e7362",
+  "w": "#dad0bb",
+  "p": "#a0947d",
+  "q": "#bdb39b"
+ }
 }
