@@ -3636,7 +3636,7 @@ SCENARIER.vaktser = {
     const vakt = living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!;
     const post = SIM.freeNear(s, m.x - Math.cos(v) * 10, m.y - Math.sin(v) * 10);
     for (const p of living(s)) { p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 4 * HOUR, carry: 0 } as SIM.Task; }
-    Object.assign(vakt, post); vakt.task = { act: 'vakt', phase: 'do', tx: vakt.x, ty: vakt.y, until: s.now + 2 * HOUR, carry: 0 } as SIM.Task;
+    Object.assign(vakt, post); vakt.task = { act: 'vakt', phase: 'do', tx: vakt.x, ty: vakt.y, until: s.now + 2 * HOUR, carry: 0, dark: !SIM.isLight(s.now) } as SIM.Task; // dark: vakten följer dygnet, och utan den väljer hen om i nästa slag
     const f = rovarGang(s, 3, rast);
     const d = Math.hypot(vakt.x - f.x, vakt.y - f.y);
     for (let i = 0; i < 180 && f.sedd === undefined; i++) step(s, 1); // (en chans per tid, steg B.57)

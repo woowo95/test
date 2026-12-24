@@ -1,8 +1,8 @@
 import { tecknet } from '../ikoner';
-import { styck } from '../sim/ord';
+import { spelTid, styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
-import { ACTS, DAY, GASTSORTER, RANG, ROVARHANDLINGAR, type GastSort, type RovarGor, ageOf, byPlats, bynsNamn, childrenOf, foljePlats, gastPaKartan, hp, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, relKey, alive, gastBorda, gillar, handlarPerson, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
+import { ACTS, GASTSORTER, RANG, ROVARHANDLINGAR, type GastSort, type RovarGor, ageOf, byPlats, bynsNamn, childrenOf, foljePlats, gastPaKartan, hp, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, relKey, alive, gastBorda, gillar, handlarPerson, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
 import type { ByteMinne, GastLiv, GastRel, Person, Rel, Roll, State, Task } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
@@ -103,8 +103,7 @@ export const GASTER: Record<GastSort, GastDef> = {
     roll: 'rovare',
     rader: (s, p) => {
       if (!p.fange) return [];
-      const d = Math.floor((s.now - p.fange.t) / DAY);
-      return [{ namn: 'Fånge', varde: d < 1 ? 'mindre än ett dygn' : `${d} dygn`, title: `${p.fange.varfor}. Ett dygn är ett år i spelet` }];
+      return [{ namn: 'Fånge', varde: spelTid(s.now - p.fange.t), title: p.fange.varfor }]; // spelets tid (steg 12.1.120)
     },
   },
   // främlingen som kommer gående (steg 9.2.115, framling i liv.ts)

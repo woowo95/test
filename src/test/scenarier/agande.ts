@@ -6,7 +6,7 @@ import { Person, Act, Task, createState, ownedBy, tidyTools, addTool, toolsOf, h
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { lasBy } from '../delby';
-import { testBy, naraGranne, rovarGang, korTills, medHus, setItems, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, SCENARIER, rikBy, medBank, utanWebblasare, nyInvanare, tandOchFlinta, utanStartKlader, bearbetaVid, vidForradet, vidStack } from './hjalp';
+import { testBy, naraGranne, rovarGang, korTills, medHus, setItems, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, SCENARIER, rikBy, medBank, utanWebblasare, nyInvanare, tandOchFlinta, utanStartKlader, bearbetaVid, vidForradet, vidStack, valjIProvet } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { notisHtml, notisKlick, notisKnapp, notisVal } from '../../ui/notiser';
 import { bortaBerattelse, bortaHtml, forloppText, ikappHtml, spolaText } from '../../ui/borta';
@@ -1403,8 +1403,8 @@ SCENARIER.tillfalle = {
       let ja = 0;
       for (let i = 0; i < 200; i++) {
         h.kom = hs.now - fran * HOUR; h.gar = h.kom + 10 * HOUR; h.ko = []; delete h.affar; h.handlat = [];
-        a.task = undefined; a.rest = trott ? 0.05 : 1; a.toa = 1; a.hunger = 1; a.torst = 1;
-        chooseTask(hs, a);
+        a.rest = trott ? 0.05 : 1; a.toa = 1; a.hunger = 1; a.torst = 1;
+        valjIProvet(hs, a);
         const act: string | undefined = (a.task as Task | undefined)?.act; if (act === 'handla' || act === 'koa') ja++;
       }
       return ja / 200;

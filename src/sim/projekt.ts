@@ -4,6 +4,7 @@ import { bestamd, han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
 import { eldForst, narmasteEld, woodDays } from './eld';
 import { STATIONSELD, eldKan, eldLockar } from './stationseld';
+import { brandEllerPaVag, formasAvLera, krukaBrannBrist, krukaBrannUppgift, krukaBrannaVal } from './kruka';
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
 import { Act, DAY, HOUR, Person, SEC, State, fragMinne } from './typer';
@@ -156,6 +157,9 @@ export interface ProjektDef {
   // det som står på spel (steg 15.1.165): värdet i silver av det som hänger på projektet (djuren som törstar, höet som fattas till
   // vintern). Projektet ärver det som vikt, gånger PROJEKT_TAL.spel, på samma väg som det ärver värde och brist av materialet
   spel?(s: State): number;
+  // det sista ledet (steg 16.3.496): det projektet redan gjort som väntar på ett led till innan det är färdigt (den torra krukan som
+  // ska brännas). Det har projektets vikt som en ny, men bristen (och det egna) räknar de färdiga och de som någon redan gör det sista ledet på, och det kostar bara tiden som är kvar (sistaVarde)
+  sista?(s: State, p: Person, fam: readonly Person[]): { u: Uppgift; brist: number; egen: number } | undefined;
   kar?(s: State): KarArbete | undefined; // den behållare som fattas (slaget, och vätskan när också andra slag duger) när allt annat till projektet finns och ingen är ledig (steg 16.3.209): projektet saknar den i projektSaknar
   vantar?(s: State): Record<string, number>; // det de påbörjade väntar på, vem som än bygger vidare (steg 16.3.92): projektets brist i projektSaknar, ingen buffert
   // det projektet ger till ett material med en buffert (steg 16.3.160): materialet k, handlingarna som ger det, hur mycket var och en
@@ -202,11 +206,16 @@ const redskap = (g: string): ProjektDef => {
       const slag = slagBristNu(s, g);
       if (har < v) return Math.max(clamp((v - har) / v, 0, 1), slag);
       const tak = takAv(s, g); // taket gäller också det som ersätter ett sämre: det sämre finns kvar tills det slits ut
-      if (har >= tak) return slag;
+      // det som väntar på sitt sista led (den råa krukan) täcker bristen, men inget görs utöver den förrän de färdiga räcker (steg 16.3.496)
+      if (har >= tak || tingOf(s).reduce((n, t) => n + (gruppOf(t.k) === g && t.ler === undefined ? 1 : 0), 0) < v) return slag;
       return Math.max(slag, PROJEKT_TAL.overBuffert * Math.min(1, (tak > v ? (tak - har) / (tak - v) : 0) + utbytbara(s, g) / v));
     },
     ko: { act: g as Act, get min() { return (RECEPT as Record<string, { min?: number } | undefined>)[g]?.min ?? 0; }, saknas: s => Math.max(0, Math.ceil(villAv(s, g) - harAv(s, g) - 1e-9)) },
     egen: (s, fam) => villAv(s, g) > 0 && !tingOf(s).some(t => t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0, // ingen i familjen äger ett
+    sista: GORS[g].some(formasAvLera) ? (s, p, fam) => {
+      const v = krukaBrannaVal(s, p, g);
+      return v && { u: krukaBrannUppgift(v.t), brist: krukaBrannBrist(s, v.t, p), egen: v.t.agare === p.id && villAv(s, g) > 0 && !tingOf(s).some(t => brandEllerPaVag(s, t, p) && t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0 };
+    } : undefined,
     kostnad: () => grundvarde(k),
     arbete: { act: g as Act, k, min: minOf(k) },
     kan: (s, p, f) => wantsTool(s, p, g, f.gras),
@@ -739,6 +748,11 @@ export function personVarde(s: State, k: string, fam: readonly Person[], om: num
   const eget = eg ? viktNu(s, d, fam.map(q => q.id)) * eg / kostar : 0, kvar = eget > 0 && p ? Math.max(0, eget - materialForlust(s, k, fam, p)) : eget;
   return ((b * om ? viktNu(s, d) * b * om : 0) + (af ? viktNu(s, d, []) * af : 0)) / kostar + kvar;
 }
+// värdet av projektets sista led l (steg 16.3.496): samma vikt och samma omtanke som för en ny, delat med tiden som är kvar
+function sistaVarde(s: State, k: string, l: { u: Uppgift; brist: number; egen: number }, fam: readonly Person[], om: number, p: Person) {
+  const d = PROJEKT[k], eg = Math.min(1, l.egen), af = Math.min(1 - eg, s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0);
+  return ((om && l.brist ? viktNu(s, d) * l.brist * om : 0) + (af ? viktNu(s, d, []) * af : 0) + (eg ? viktNu(s, d, fam.map(q => q.id)) * eg : 0)) / Math.max(PROJEKT_TAL.minKostnad, receptKostnad({ min: l.u.min ?? 0 }));
+}
 // kostnaden för p (steg 13.9.8): arbetet räknas i p:s egna timmar, så den skicklige ser mer värde per timme i det hen är bra på
 // Ett påbörjat projekt kostar bara det som är kvar (steg 15.1.218): det som redan lagts ner är gjort, som den fällda stammen
 function kostnadFor(s: State, d: ProjektDef, p?: Person) {
@@ -814,6 +828,8 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false, 
   for (const k of PROJEKT_LIST) {
     // kylan dämpar inget (steg B.74): den som fryser värmer sig först genom prioriteringen i valet, och det som skyddar mot
     // kylan väger mer ju kallare det är (kylFaktor)
+    const l = PROJEKT[k].sista?.(s, p, fam); // det påbörjade som väntar på sitt sista led vägs som projektet självt (steg 16.3.496)
+    if (l) { const vl = sistaVarde(s, k, l, fam, egen ? 0 : om, p) * eldLockar(s, l.u.act) * varnaVikt(s, p, l.u.act); if (vl > 0 && !(best && vl <= best.varde)) best = { k, varde: vl, u: l.u }; }
     const d = PROJEKT[k], v = (egen ? personVarde(s, k, fam, 0, p) : personVarde(s, k, fam, om, p));
     if (v <= 0 || best && v * Math.max(1, STATIONSELD.brinner) <= best.varde) continue; // (en stationseld som brinner kan höja värdet efteråt, eldLockar)
     // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medPlatsMinne)

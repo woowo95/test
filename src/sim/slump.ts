@@ -60,6 +60,8 @@ export function rnd(s: State, k: Strom, p?: Person): number {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+// följden k börjar om från sitt första värde för delen del: det som dras där beror inte på hur mycket som dragits före
+export function nyFoljd(s: State, k: Strom, del: string) { (s.rngs ??= {})[k] = fro(s.seed, `${k} ${del}`, -1); }
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const r3 = (v: number) => Math.round(v * 1000) / 1000; // tre decimaler
 export const avst = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y); // avståndet i rutor mellan två punkter
