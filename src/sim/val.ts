@@ -14,7 +14,7 @@ import { isKlar, krukaHemma, pyntLust, pyntOf, stationerOf, villPynt } from './s
 import { flintaTillVerktyg } from './redskap';
 import { VATSKOR, type VatskaDef, type VatskaId, ar_vatska, arBehallare, ledigFor, passarI, taVatska, vatskaAv, vatskaKrok, } from './vatskor';
 import { budHindrar } from './kyrka';
-import { RUS, kvallsDryck, kvallsVikt, rusAv } from './rus';
+import { RUS, kvallsDryck, kvallsVikt, rusAv, rusPrat } from './rus';
 import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, synPabud, type RusmedelId } from './syner';
 import { forbrukat, lagerPabud } from './forradsmal';
 import { grundvarde } from './varde';
@@ -2042,7 +2042,8 @@ export const FRITID: readonly FritidRad[] = [
   { id: 'samtal', kraver: 'sällskap', ger: 'umgänge', drar: 'det saknade umgänget', helst: 'sitta och prata', akt: ['samtal'],
     // på natten sitter man med de andra vid elden; barnet dessutom mer ju mer umgänge det saknar, som på dagen (steg 15.1.46)
     // Karantänen säger inte om samtalet nära den som smittar (steg 16.1.74): lusten efter lydnaden, och den som ändå gör det bryter mot den
-    vikt: c => (c.natt ? VAL.nattSamtal + (vuxen(c) ? 0 : (1 - c.p.social) * VAL.umgasVikt) : (1 - c.p.social) * VAL.umgasVikt) * pabudPoang(c.s, c.p, 'samtal'),
+    // Den berusade umgås hellre (rusPrat, steg 16.3.510)
+    vikt: c => (c.natt ? VAL.nattSamtal + (vuxen(c) ? 0 : (1 - c.p.social) * VAL.umgasVikt) : (1 - c.p.social) * VAL.umgasVikt) * rusPrat(c.p) * pabudPoang(c.s, c.p, 'samtal'),
     gor: c => {
       pabudBrott(c.s, c.p, 'samtal');
       if (!c.natt) return set(c.v, 'samtal', 'Vill umgås');

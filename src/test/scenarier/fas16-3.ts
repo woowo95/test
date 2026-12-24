@@ -15687,3 +15687,54 @@ SCENARIER.torrkruka = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.510: ruset gör den berusade pratsam (rusPrat i rus.ts)
+SCENARIER.ruspratsam = {
+  lang: true,
+  text: 'Steg 16.3.510: den berusade pratar mer. Samma person vid elden på kvällen, bredvid en vän, börjar fler samtal i timmen med rus än nykter, både av öl och av den torkade flugsvampen som ger syner, och lika många som förut när ruset gått över. Hen väljer också oftare att gå och umgås på kvällen',
+  kor: () => {
+    const FRON = [1, 2, 3, 4, 5, 6, 7, 8], TIM = 3;
+    type Rus = 'nykter' | 'ol' | 'svamp' | 'over';
+    const by = (f: number, rus: Rus) => {
+      const s = SIM.createState(f, START); klockan(s, 21); setMat(s, { torkat: 200, bar: 60 }); SIM.setAmount(s, 'ved', 300); tandEld(s, 20);
+      const [p, q] = vuxna(s) as [SIM.Person, SIM.Person]; p.sinnen = q.sinnen = undefined;
+      if (rus === 'ol' || rus === 'over') for (let i = 0; i < 3; i++) SIM.drickAlkohol(s, p, 'ol', true);
+      if (rus === 'svamp' || rus === 'over') { SIM.put(s, 'torrflugsvamp', 2, { [p.id]: 2 }); for (let i = 0; i < 2; i++) SIM.taRusmedel(s, p, 'flugsvamp'); }
+      p.poisonUntil = undefined; p.sjuk = undefined; p.health = 1; // (den förgiftade är sjuk, och här prövas ruset)
+      const topp = SIM.rusPrat(p);
+      if (rus === 'over') for (let i = 0; i < 24 * STEG_TIM && (p.rus || p.syn); i++) { SIM.rusSteg(s, p, BEAT); SIM.synerSteg(s, BEAT); }
+      return { s, p, q, topp };
+    };
+    const fyll = (p: SIM.Person) => Object.assign(p, { rest: 1, somn: 1, toa: 1, torst: 1, hunger: 1, warm: 1, social: 0.5, health: 1 });
+    // samtalen p börjar i timmen, sittande vid elden med q bredvid; ruset hålls där det var, så att timmarna är lika
+    const iTimmen = (rus: Rus) => {
+      let n = 0;
+      for (const f of FRON) {
+        const { s, p, q } = by(f, rus), e = SIM.eldXY(s, s.fire), r = p.rus, y = p.syn, events: SIM.TalkEvent[] = [];
+        for (let i = 0; i < TIM * STEG_TIM; i++) {
+          s.fire.lit = true; s.fire.fuel = 20;
+          for (const [a, b, dx] of [[p, q, 0], [q, p, 1]] as const) { fyll(a); a.x = e.x + dx; a.y = e.y + 2; a.task = { act: 'samtal', phase: 'do', tx: a.x, ty: a.y, until: s.now + SIM.HOUR, carry: 0, why: 'prov', med: b.id } as SIM.Task; }
+          p.rus = r; p.syn = y;
+          SIM.step(s, BEAT, events);
+        }
+        n += events.filter(v => v.a === p.id).length;
+      }
+      return n / FRON.length / TIM;
+    };
+    const nykter = iTimmen('nykter'), ol = iTimmen('ol'), svamp = iTimmen('svamp'), over = iTimmen('over');
+    // valet på kvällen: hur ofta p väljer att gå och umgås
+    const valjer = (rus: Rus) => {
+      let n = 0;
+      for (const f of FRON) { const { s, p } = by(f, rus); for (let i = 0; i < 100; i++) { fyll(p); p.task = undefined; s.seed = (s.seed ?? 0) + 1; SIM.chooseTask(s, p); if ((p.task as SIM.Task | undefined)?.act === 'samtal') n++; } }
+      return n / FRON.length;
+    };
+    const vN = valjer('nykter'), vO = valjer('ol'), vS = valjer('svamp'), t = (x: number) => x.toFixed(1);
+    const o = by(1, 'over');
+    return [
+      [`med öl börjar samma person fler samtal i timmen (${t(ol)} mot ${t(nykter)} nykter, ruset ger ${by(1, 'ol').topp.toFixed(2)} gånger)`, ol > nykter * 1.15],
+      [`och med den torkade flugsvampen (${t(svamp)} mot ${t(nykter)}, ruset ger ${by(1, 'svamp').topp.toFixed(2)} gånger)`, svamp > nykter * 1.15],
+      [`när ruset gått över är de lika många som förut (${t(over)} mot ${t(nykter)}, ${SIM.rusPrat(o.p)} gånger)`, SIM.rusPrat(o.p) === 1 && o.topp > 1 && Math.abs(over / nykter - 1) < 0.1],
+      [`på kvällen väljer den berusade oftare att gå och umgås (av 100 val: ${t(vO)} med öl och ${t(vS)} med flugsvamp mot ${t(vN)} nykter)`, vO > vN && vS > vN],
+    ] as [string, boolean][];
+  },
+};

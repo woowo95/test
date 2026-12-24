@@ -49,6 +49,7 @@ export const SYN = balans('syner', {
   fart: 0.5, // gången och händigheten sjunker så här mycket per helt rus (rusFaktor i rus.ts) ...
   smid: 6, traff: 4, // ... och smidigheten och skickligheten i striden så här många poäng per helt rus, som alkoholen (en dos ger mer rus än en dryck; bärsärken slår sämre, steg 15.6.6)
   fara: 0.8, // ... och fiendernas styrka och modfallen ser så här mycket mindre ut per helt rus när hen väger striden, som alkoholen (rusFara i rus.ts, steg 16.3.185)
+  prat: 0.3, // ... och samtalen och lusten att umgås 1 + detta × ruset gånger större, mindre än av alkoholen (rusPrat i rus.ts, steg 16.3.510)
   max: 2, // ruset blir aldrig större än så här
   // giftet (steg 15.6.1): chansen att bli förgiftad av en dos
   torrGift: 0.3, // den torkade, för den som inte kan göra den ofarlig (kunskapen 0) ...
