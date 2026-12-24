@@ -921,6 +921,38 @@ SCENARIER.flodslinga = {
   },
 };
 
+// arbetet för ett projekt gäller på natten inne i byn, men jakten på skinnet till det började i skogsbrynet och gick långt ut i mörkret
+SCENARIER.nattjakt = {
+  text: 'Steg 16.1.4 och 16.1.140: på natten samlar, jagar, hugger ved och fiskar ingen, inte heller för ett projekt, också när turen börjar i ljuset inne i byn. Samma projekt går att göra på dagen, och hantverk för ett projekt görs på natten som förut',
+  kor: () => {
+    // det projekt byn helst vill göra är handlingen act vid elden, i ljuset och inne i byn: så började jakten på skinnet till barnkläderna
+    const val = (h: number, act: SIM.Act) => {
+      const forut = SIM.PROJEKT_LIST.map(k => [SIM.PROJEKT[k]!.kan, SIM.PROJEKT[k]!.uppgift] as const);
+      let n = 0, alla = 0;
+      try {
+        for (const seed of [1, 4, 6]) {
+          const s = SIM.createState(seed, START); klockan(s, h); tandEld(s, 6);
+          const e = SIM.eldPlats(s), folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+          for (const k of SIM.PROJEKT_LIST) { SIM.PROJEKT[k]!.kan = () => true; SIM.PROJEKT[k]!.uppgift = () => ({ act, text: 'Provets projekt.', min: 30, spot: SIM.freeNear(s, e.x + 1.5, e.y + 1.5) }); }
+          for (const p of folk) for (let i = 0; i < 150; i++) {
+            Object.assign(p, { hunger: 0.95, social: 0.9, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest: 1, somn: 1, task: undefined });
+            SIM.chooseTask(s, p); alla++;
+            const varfor = (p.task as SIM.Task | undefined)?.why ?? '';
+            if (varfor.includes('Provets projekt') && !varfor.includes('handarbete')) n++; // (kvällens handarbete är fritid och ger i spelet aldrig jakt: det hämtar inget material)
+          }
+        }
+      } finally { SIM.PROJEKT_LIST.forEach((k, x) => { [SIM.PROJEKT[k]!.kan, SIM.PROJEKT[k]!.uppgift] = forut[x]!; }); }
+      return { n, alla };
+    };
+    const ute = (['jakt', 'samla', 'ved', 'fiske'] as const).map(a => ({ a, natt: val(22, a), dag: val(11, a) })), inne = val(22, 'talja');
+    return [
+      [`klockan 22 går ingen ut i naturen för ett projekt (${ute.map(x => `${x.a} ${x.natt.n} av ${x.natt.alla}`).join(', ')})`, ute.every(x => x.natt.n === 0)],
+      [`klockan 11 gör de samma projekt (${ute.map(x => `${x.a} ${x.dag.n}`).join(', ')})`, ute.every(x => x.dag.n > 0)],
+      [`hantverket för ett projekt görs vid elden också klockan 22 (${inne.n} av ${inne.alla})`, inne.n > 0],
+    ];
+  },
+};
+
 SCENARIER.nattsomn = {
   lang: true,
   text: 'Steg 16.1.140: de vuxna går och lägger sig i sin bädd när de är trötta. Att vara vaken tröttar: sömnbehovet (somn) sjunker vad man än gör och fylls bara av sömn, medan samtal, berättelser och att lyssna fyller långsamt på orken (KROPP.restLugn). Tre byar med bäddar lever själva i ett dygn och sedan två nätter till, utan att någon ställer in sömnbehovet eller klockan: klockan 21 är de flesta vuxna vakna, klockan 02 sover de flesta i sina bäddar, ingen är ute och jagar, och den som är utvilad lägger sig senare än den som arbetat hela dagen',

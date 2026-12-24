@@ -500,6 +500,10 @@ const strandVy = (why = '') => /^Ser ut över /.test(why) ? `Sitter vid stranden
 // samlandet efter tändmaterial, en vild ört, vilda frön, flinta eller stenar (steg 12.1.39): målets rad i handlingens register (mal)
 type MalNyckel = keyof NonNullable<ActDef['mal']>;
 const malAv = (t: Task) => { const m = ACTS[t.act].mal; return !m ? undefined : t.tandmat ? m.tand : t.hamtar && t.hamtar in m ? m[t.hamtar as MalNyckel] : t.fron ? m.fron : t.sok ? m[t.sok === 'sten' ? 'sten' : 'flinta'] : undefined; };
+// handlingar som har sin plats ute i naturen (fältet plats): man samlar, jagar, hugger ved, vittjar och fiskar på dagen, också för ett
+// projekt i byn, även om turen börjar i skogsbrynet inne i byns område (Natten i byn, steg 16.1.4 och 16.1.140)
+const NATURPLATS: readonly (string | undefined)[] = ['ang', 'skog', 'strand'];
+export const iNaturen = (act: Act) => NATURPLATS.includes(ACTS[act].plats);
 export const taskName = (t: Task) => malAv(t)?.namn || (hotNamnAv(t) ?? (t.act === 'strand' ? strandVy(t.why) : t.act === 'begrava' && t.phase === 'go' ? tillKroppen(t.why) : undefined)) || (t.act === 'forsok' && t.tool && forsokVad[t.tool] ? `Försöker komma på ${forsokVad[t.tool]}` : undefined) || (t.tool && (ACTS[t.act].redskap?.[t.tool]?.namn ?? ACTS[t.act].verktyg?.[t.tool])) || ACTS[t.act].namn;
 // undertexten (steg 3.10.3): det uppgiften är i just nu, kort, som i "Jagar: letar efter byte". Handlingens rad (under) först,
 // annars på väg dit, med material till bygget och hem med det som bärs. Jakten efter försöket (jakt.ts)
