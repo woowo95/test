@@ -373,7 +373,7 @@ SCENARIER.trampadvaxt = {
 
 // samlaren vet när bären är slut (steg 16.3.539, Samlandet, en gång för alla i fliken Människan), på spelets karta: en by med antal vuxna
 // klockan 10, med ved, eld och redskapens material, och maten på delen del av bufferten
-const byMedMat = (fro: number, antal: number, del: number) => {
+export const byMedMat = (fro: number, antal: number, del: number) => {
   const s = createState(fro, START);
   while (living(s).length < antal) nyInvanare(s, living(s).length % 2 ? 'k' : 'm', 30);
   klockan(s, 10); tandEld(s); tandOchFlinta(s); setFood(s, 600);
@@ -394,7 +394,7 @@ function forradTill(s: State, r: 'mat' | 'ved', del: number) {
 const allaSaker = (s: State) => { const f = SIM.sakerFor(s, 'samla'); let n = 0; for (let i = 0; i < W * H; i++) n += f(i); return n; };
 // samlarturerna efter bär och rötter följs i tim timmar: de vuxnas arbetstid och turerna som slutade utan något i bördan, räknat för tiden då
 // färre än 20 saker låg kvar på kartan (sakerna räknas var tionde minut), och vad de vuxna gjorde då
-function foljTurer(s: State, tim: number) {
+export function foljTurer(s: State, tim: number) {
   const turer = new Map<number, { t: SIM.Task; fran: number; bar: number }>(), gor: Record<string, number> = {};
   let tomt = 0, arbete = 0, turMed = 0, nasta = 0, slut = false;
   korTillsSlut(s, tim, dt => {
@@ -411,13 +411,11 @@ function foljTurer(s: State, tim: number) {
   return { tomt, arbete, turMed, gor };
 }
 // korta slag, så att varje tur syns
-function korTillsSlut(s: State, tim: number, varje: (min: number) => void) {
+export function korTillsSlut(s: State, tim: number, varje: (min: number) => void) {
   for (const till = s.now + tim * SIM.HOUR; s.now < till;) { const f = s.now; step(s, Math.min(5, SIM.nastaSteg(s))); varje((s.now - f) / SIM.MIN); }
 }
-// maten i byar med 14 invånare efter sju timmar (dygn den räcker), med samma prov och koden före steget (frö: dygn)
-const MAT_FORE: Record<number, number> = { 1: 16.94, 2: 12.81 };
 SCENARIER.bartomt = {
-  text: 'Steg 16.3.539: samlaren vet när bären är slut. På spelets karta med 50 invånare och maten på hälften av bufferten går högst en tiondel av arbetstiden till tomma turer när färre än 20 saker ligger kvar, och folk gör annat; ett dygn senare, när det vuxit, samlar de igen. En orörd trakt är värd lika mycket som förut, den som väljer räknar med de andra, och en liten by får lika mycket mat',
+  text: 'Steg 16.3.539: samlaren vet när bären är slut. På spelets karta med 50 invånare och maten på hälften av bufferten gör folk annat när färre än 20 saker ligger kvar (bartombyar mäter de tomma turerna); ett dygn senare, när det vuxit, samlar de igen. En orörd trakt är värd lika mycket som förut, den som väljer räknar med de andra',
   env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, lang: true, // spelets karta: på testernas mindre karta ligger färre saker
   kor: () => {
     const ut: [string, boolean][] = [];
@@ -493,8 +491,7 @@ SCENARIER.bartomt = {
       const arbeten = new Set(['odla', 'bygga', 'hantverk']); // och allt som är ett arbete med sin egen färdighet (fisket, jakten, veden)
       const annat = Object.entries(a.gor).filter(([k]) => { const d = SIM.ACTS[k as SIM.Act]; return k !== 'samla' && !!d && (!!d.arbete || arbeten.has(d.slag ?? '')); }).sort((x, y) => y[1] - x[1]);
       ut.push([`sakerna tar slut (${start} från början, ${kvar} efter fyra timmar)`, start > 100 && kvar < 20 && a.arbete > 0]);
-      ut.push([`då går ${(100 * a.tomt / Math.max(1, a.arbete)).toFixed(1)} % av arbetstiden till tomma turer`, a.arbete > 0 && a.tomt <= a.arbete / 10]);
-      ut.push([`och folk gör annat arbete (${annat.slice(0, 5).map(([k, m]) => `${k} ${m.toFixed(0)} min`).join(', ')})`, annat.reduce((n, [, m]) => n + m, 0) >= 60]);
+      ut.push([`då gör folk annat arbete (${annat.slice(0, 5).map(([k, m]) => `${k} ${m.toFixed(0)} min`).join(', ')})`, annat.reduce((n, [, m]) => n + m, 0) >= 60]);
       // ett dygn senare: det som plockats växer åter i takt med klockan, och maten är på hälften igen
       for (let h = 0; h < 24; h++) { s.now += SIM.HOUR; SIM.growFynd(s, 1, SIM.ageIndex(s)); }
       forradTill(s, 'mat', 0.5); s.arbBehov = undefined; SIM.arbetsTimme(s);
@@ -502,12 +499,26 @@ SCENARIER.bartomt = {
       const nu = allaSaker(s), b = foljTurer(s, 0.5);
       ut.push([`ett dygn senare ligger ${nu} saker där, och de samlar igen (${b.turMed} turer med något hem på en halvtimme)`, nu >= 20 && b.turMed >= 10]);
     }
-    // 14 invånare: maten efter sju timmar mot koden före steget
-    {
-      const mat = Object.keys(MAT_FORE).map(Number).map(fro => { const s = byMedMat(fro, 14, 0.5); korTillsSlut(s, 7, () => undefined); return { fro, nu: SIM.FORRADSMAL.mat.nu(s) }; });
-      const nu = mat.reduce((a, m) => a + m.nu, 0), fore = mat.reduce((a, m) => a + MAT_FORE[m.fro]!, 0);
-      ut.push([`14 invånare har inte mindre mat efter sju timmar än före steget (${mat.map(m => `by ${m.fro}: ${m.nu.toFixed(1)} dygn mot ${MAT_FORE[m.fro]!.toFixed(1)}`).join(', ')})`, nu >= fore * 0.9]);
-    }
     return ut;
+  },
+};
+
+// flera byar, var och en i en egen process (bymat.ts), för en enda by skiljer upp till en tredjedel åt endera hållet
+// maten i byar med 14 invånare efter sju timmar (dygn den räcker), mätt med bymat.ts på koden före steget (frö: dygn)
+const MAT_FORE: Record<number, number> = { 1: 12.21, 2: 15.97, 3: 18.37, 4: 16.68, 5: 18.26, 6: 16.30, 7: 17.28, 8: 18.24, 9: 16.34, 10: 16.42, 11: 15.67, 12: 12.34, 13: 18.02, 14: 15.74, 15: 16.68, 16: 14.54 };
+SCENARIER.bartombyar = {
+  text: 'Steg 16.3.539: på spelets karta går i byar med 50 invånare högst en tiondel av arbetstiden till tomma turer när färre än 20 saker ligger kvar, och byar med 14 invånare har inte mindre mat efter sju timmar än före steget (högst en tiondel)',
+  env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, lang: true,
+  kor: async () => {
+    const { korJson, pool } = await import('../pool');
+    const liten = Object.keys(MAT_FORE).map(Number), stor = [1, 2, 3, 4], jobb = [...stor.map(f => [50, f]), ...liten.map(f => [14, f])];
+    const svar: Record<string, { mat: number; tomt: number; arbete: number }> = {};
+    await pool(jobb.map(([antal, fro]) => async () => { svar[`${antal} ${fro}`] = await korJson('bymat.ts', [String(antal), String(fro)], `byn med ${antal} invånare (frö ${fro})`); }), 4);
+    const S = stor.map(f => svar[`50 ${f}`]), L = liten.map(f => ({ f, nu: svar[`14 ${f}`].mat })), summa = (l: number[]) => l.reduce((a, n) => a + n, 0);
+    const tomt = summa(S.map(q => q.tomt)), arbete = summa(S.map(q => q.arbete)), nu = summa(L.map(q => q.nu)), fore = summa(L.map(q => MAT_FORE[q.f]!));
+    return [
+      [`50 invånare: ${(100 * tomt / Math.max(1, arbete)).toFixed(1)} % av arbetstiden går till tomma turer när färre än 20 saker ligger kvar (${S.map(q => (100 * q.tomt / Math.max(1, q.arbete)).toFixed(1)).join(', ')})`, S.every(q => q.arbete > 0) && tomt <= arbete / 10],
+      [`14 invånare: maten räcker ${(nu / liten.length).toFixed(1)} dygn efter sju timmar, mot ${(fore / liten.length).toFixed(1)} före steget (${L.map(q => `by ${q.f}: ${q.nu.toFixed(1)} mot ${MAT_FORE[q.f]!.toFixed(1)}`).join(', ')})`, nu >= fore * 0.9],
+    ];
   },
 };
