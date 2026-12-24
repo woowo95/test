@@ -87,7 +87,7 @@ export const MOTGANGAR = {
   },
   oversvamning: {
     namn: 'Översvämning', om: 'en översvämning', tecken: '🌊', ikon: 'm_oversvamning', tider: [1, 3], chans: 0.1,
-    text: 'Efter snösmältningen eller ett långt regn stiger sjön en till tre rutor upp på land, står kvar ett par dygn och sjunker. Maten under vatten förstörs, lätta saker flyter bort ute, tunga saker ligger kvar och slits fortare och fält under vatten dör. Det som ligger i kistor och på hyllor klarar sig.',
+    text: 'Efter snösmältningen eller ett långt regn stiger sjön en till tre rutor upp på land, står kvar ett par år och sjunker. Maten under vatten förstörs, lätta saker flyter bort ute, tunga saker ligger kvar och slits fortare och fält under vatten dör. Det som ligger i kistor och på hyllor klarar sig.',
     anar: 'Ser på sjön att vattnet kommer att stiga',
     borjar: 'Det har regnat länge och sjön är full till brädden.',
     slutar: 'Tiden med högvatten är över.',
@@ -95,7 +95,7 @@ export const MOTGANGAR = {
   },
   tornado: {
     namn: 'Tornado', om: 'en tornado', tecken: '🌪️', ikon: 'm_tornado', tider: [2, 3], chans: 0.05,
-    text: 'Den enda stormen. Den varar några timmar och går långsamt längs en bana över kartan. I sin väg fäller den träd, river väggar (timmer håller bättre än ris) och lyfter saker ur förrådet, som hamnar utspridda runt banan; en del går sönder. Det i kistor, på hyllor och under tak som håller klarar sig. Folk som ser den ropar och går undan.',
+    text: 'Den enda stormen. Den varar några dagar, ibland ett par veckor, och går långsamt längs en bana över kartan. I sin väg fäller den träd, river väggar (timmer håller bättre än ris) och lyfter saker ur förrådet, som hamnar utspridda runt banan; en del går sönder. Det i kistor, på hyllor och under tak som håller klarar sig. Folk som ser den ropar och går undan.',
     anar: 'Känner att luften är tung och att något kommer',
     borjar: 'En tornado kommer. Himlen är svart och det dånar.',
     slutar: 'Tornadon har dragit förbi.',

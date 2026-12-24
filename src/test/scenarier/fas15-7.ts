@@ -1,8 +1,9 @@
 // Scenarier för fas 15, grupp 7 av system 15.1 (striden: hjälparna, slagen, knuffen, stenarna och rövarnas skyttar).
 import * as SIM from '../../sim';
-import { SCENARIER, klockan, korTills, rovarGang } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, rovarGang, setFood } from './hjalp';
 import { START } from '../kor';
 
+const vuxna = (s: SIM.State) => SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
 type K = SIM.Uppstallning['kampar'][number];
 // en kämpe i arenan
 const kampe = (id: number, sida: 0 | 1, vapen: SIM.Vapen, x: number, y: number, o: Partial<K> = {}, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10, ...st }, vapen, klader: [], fart: 1, x, y, ...o });
@@ -42,8 +43,71 @@ SCENARIER.hjalpavstand = {
 };
 
 SCENARIER.rustning = {
-  text: 'Steg 15.1.66: slagen tar rent oftare, och skyddet avgör. Samma slag mot bålen på en utan skydd och en i ringbrynja: den utan får ett sår på minst 0,2 tydligt oftare',
+  text: 'Steg 15.1.66: slagen tar rent oftare, och skyddet avgör. Samma slag mot bålen på en utan skydd och en i ringbrynja: den utan får ett sår på minst 0,2 tydligt oftare. Steg 16.3.500: vid larm hämtar var och en den bästa rustningen hen får bära, sin egen, familjens eller byns; två tar inte samma, en ovän till ägaren får inte ta ägarens, ingen annan tar den ägaren själv ska ha och kan hämta, partnern tar den när ägaren är avsvimmad eller inte kan gå, och barnen låter dem ligga. Steg 16.3.507: den färdiga läderrustningen tar hälften av ett hugg eller stick och en tredjedel av ett slag och väger 8, läderhjälmen tar en tredjedel av ett slag, och båda hämtas som rustning vid larm',
   kor: () => {
+    // byns rustning vid larm: en by där ingen har någon rustning och klädseln just gått igenom, så att det är larmet som tar fram den
+    const larmBy = () => {
+      const s = SIM.createState(6, START); klockan(s, 10); SIM.setAmount(s, 'ved', 100); setFood(s, 200); kor(s, 1.25); // en kvart förbi timslaget, då klädseln går igenom
+      const larma = (ps: SIM.Person[]) => { for (const q of ps) { q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; q.task = undefined; } };
+      const lagg = (vid: SIM.Person, agare: number, dx: number, k = 'rustning_lader') => { const t = SIM.newTing(s, k, 1, agare), q = SIM.freeNear(s, vid.x + dx, vid.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); SIM.touch(s); return t; };
+      return { s, larma, lagg };
+    };
+    // en rustning, och hela byn hör larmet: en vuxen får den på sig, och aldrig är två på väg till samma
+    const larmad = (n: number) => {
+      const { s, larma, lagg } = larmBy(), p = vuxna(s)[0]!, rust = Array.from({ length: n }, (_, i) => lagg(p, SIM.BYN, 3 + 3 * i));
+      larma(SIM.living(s));
+      let flest = 0, hamtade = 0;
+      korTills(s, () => rust.every(t => t.bar !== undefined), 900, () => {
+        const mal = SIM.living(s).filter(q => q.task?.act === 'rusta').map(q => q.task!.ref);
+        hamtade = Math.max(hamtade, mal.length); for (const t of rust) flest = Math.max(flest, mal.filter(m => m === t.id).length);
+      });
+      const bar = rust.map(t => SIM.living(s).find(q => q.id === t.bar)), alder = bar.map(q => q ? SIM.ageOf(q, s.now) : -1);
+      return { bar, flest, hamtade, alder, rustade: s.stat?.rustad ?? 0 };
+    };
+    const en = larmad(1), tva = larmad(2);
+    // vem som får ta: ägarens ovän inte, men vännen, partnern och ägaren själv
+    const { s, larma, lagg } = larmBy(), [p, agare] = vuxna(s), t = lagg(p, agare.id, 4); larma([p, agare]);
+    p.partner = agare.partner = undefined; for (const q of [p, agare]) q.mother = q.father = undefined;
+    // ägaren behöver den själv vid larmet så länge hen inte har något som skyddar lika bra på sig: då lånar hen inte ut den
+    SIM.getRel(s, agare, p).op = 20; const sjalvBehover = SIM.rustaVal(s, p)?.ref !== t.id && SIM.rustaVal(s, agare)?.ref === t.id;
+    // partnern får ta den när ägaren inte kan hämta den själv: avsvimmad, utan båda benen eller i fängelset. Ägaren har ingen rustning på sig
+    p.partner = agare.id; agare.partner = p.id;
+    const partnern = () => SIM.rustaVal(s, p)?.ref === t.id, kanSjalv = partnern();
+    agare.svimmat = true; const avsvimmad = partnern(); agare.svimmat = undefined;
+    agare.saknas = ['benV', 'benH']; const utanBen = partnern() && !SIM.rustaVal(s, agare); agare.saknas = undefined;
+    agare.fange = { hus: -1, t: s.now, varfor: 'prov' }; const fangen = partnern(); agare.fange = undefined;
+    const igenSjalv = !partnern();
+    p.partner = agare.partner = undefined;
+    const brynja = SIM.newTing(s, 'ringbrynja_jarn', 1, agare.id); for (const q of SIM.paSig(s, agare)) if (SIM.SAKER[q.k]?.klad?.plats === 'yttre') q.bar = undefined;
+    brynja.bar = agare.id; brynja.x = brynja.y = undefined; SIM.touch(s);
+    const far = (o: number) => { SIM.getRel(s, agare, p).op = o; return SIM.rustaVal(s, p)?.ref === t.id; };
+    const ovan = far(SIM.REL.osams - 20), van = far(20); SIM.getRel(s, agare, p).op = SIM.REL.osams - 20;
+    p.partner = agare.id; agare.partner = p.id; const familj = SIM.rustaVal(s, p)?.ref === t.id;
+    p.partner = agare.partner = undefined;
+    const barnet = SIM.living(s).find(q => SIM.ageOf(q, s.now) < SIM.ALDER.barnklad); t.agare = SIM.BYN; if (barnet) larma([barnet]);
+    const barnLater = !!barnet && !SIM.rustaVal(s, barnet), annars = SIM.rustaVal(s, p)?.ref === t.id;
+    // hela vägen: ägaren kan inte gå, och partnern hämtar rustningen och har den på sig
+    const hel = larmBy(), [gift, sangliggande] = vuxna(hel.s), deras = hel.lagg(gift, sangliggande.id, 4);
+    gift.partner = sangliggande.id; sangliggande.partner = gift.id; sangliggande.saknas = ['benV', 'benH']; hel.larma([gift, sangliggande]);
+    korTills(hel.s, () => deras.bar !== undefined, 900);
+    const partnernBar = deras.bar === gift.id;
+    // det färdiga plagget av läder (steg 16.3.507): andelen av skadan det tar, från det en bybo har på sig (personKampe) till såret av ett och samma slag
+    const m = larmBy().s, [bar, slar] = vuxna(m), utanSig = SIM.tingOf(m).filter(q => q.bar !== bar.id);
+    const kla = (k?: string) => { m.ting = [...utanSig]; if (k) { const q = SIM.newTing(m, k, 1, bar.id); q.bar = bar.id; q.x = q.y = q.vid = q.hos = undefined; } SIM.touch(m); };
+    const skada = (k: string | undefined, d: SIM.Kroppsdel, sl: SIM.Slag) => {
+      kla(k);
+      const st = SIM.nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [SIM.personKampe(m, slar, 1, 0, 8, 7), SIM.personKampe(m, bar, 2, 1, 10, 7)] }, 1), [a, b] = st.kampar;
+      try { SIM.TRAFFDEL_PROV.del = d; SIM.traffa(st, a, b, 0.3, sl); } finally { SIM.TRAFFDEL_PROV.del = undefined; }
+      return b.skador.reduce((n, w) => n + w.g, 0);
+    };
+    const tar = (k: string, d: SIM.Kroppsdel, sl: SIM.Slag) => 1 - skada(k, d, sl) / skada(undefined, d, sl), nara = (x: number, y: number) => Math.abs(x - y) < 0.005, proc = (x: number) => `${(100 * x).toFixed(1)} %`;
+    const BAL = ['bal', 'armV', 'armH'] as const, vasst = BAL.flatMap(d => [tar('rustning_lader', d, 'hugg'), tar('rustning_lader', d, 'stick')]), trubbigt = BAL.map(d => tar('rustning_lader', d, 'slag'));
+    const hjalmSlag = tar('hjalm_lader', 'huvud', 'slag'), hjalmHugg = tar('hjalm_lader', 'huvud', 'hugg'), hjalmStick = tar('hjalm_lader', 'huvud', 'stick');
+    kla(); const v0 = SIM.paSigVikt(m, bar); kla('rustning_lader'); const vikt = SIM.paSigVikt(m, bar) - v0;
+    // och larmet: byns läderrustning och läderhjälm ligger nära, och samma bybo tar på sig båda
+    const l = larmBy(), q0 = vuxna(l.s)[0]!, delar = [l.lagg(q0, SIM.BYN, 3), l.lagg(q0, SIM.BYN, 5, 'hjalm_lader')]; l.larma([q0]);
+    korTills(l.s, () => delar.every(q => q.bar !== undefined), 900);
+    const badaPa = delar.every(q => q.bar === q0.id);
     const rena = (klader: string[]) => {
       let tunga = 0, alla = 0;
       SIM.TRAFFDEL_PROV.del = 'bal';
@@ -57,6 +121,20 @@ SCENARIER.rustning = {
     };
     const utan = rena([]), ring = rena(['ringbrynja_jarn']), pc = (x: { tunga: number; alla: number; andel: number }) => `${(100 * x.andel).toFixed(1)} % (${x.tunga} av ${x.alla})`;
     return [
+      [`vid larm hämtar en bybo utan egen rustning byns läderrustning och har den på sig (${en.bar[0]?.name ?? 'ingen'}, ${en.alder[0]?.toFixed(0)} år, ${en.rustade} hämtade)`, !!en.bar[0] && en.rustade === 1],
+      [`två går inte till samma rustning (högst ${en.flest} på väg till den enda, ${tva.flest} till var och en av två)`, en.flest === 1 && tva.flest === 1],
+      [`två rustningar hämtas av var sin (${tva.bar.map(q => q?.name ?? 'ingen').join(' och ')}, ${tva.hamtade} på väg samtidigt)`, tva.rustade === 2 && !!tva.bar[0] && !!tva.bar[1] && tva.bar[0] !== tva.bar[1]],
+      [`ägarens ovän får inte ta ägarens rustning (${ovan}), men vännen (${van}), partnern (${familj}), när ägaren har en bättre på sig`, !ovan && van && familj],
+      [`den ägaren själv ska ha vid larmet tar ägaren och inte vännen (${sjalvBehover})`, sjalvBehover],
+      [`partnern låter den ligga så länge ägaren själv kan hämta den (${!kanSjalv}, ${igenSjalv})`, !kanSjalv && igenSjalv],
+      [`partnern får ta den när ägaren utan rustning på sig är avsvimmad (${avsvimmad}), inte kan gå (${utanBen}) eller sitter i fängelset (${fangen})`, avsvimmad && utanBen && fangen],
+      [`partnern till den som inte kan gå hämtar rustningen och har den på sig (${partnernBar})`, partnernBar],
+      [`barnet i barnkläder låter de vuxnas rustning ligga (${barnLater}), den vuxna tar den (${annars})`, barnLater && annars],
+      [`läderrustningen tar 50 % av ett hugg och ett stick på bålen och armarna (${vasst.map(proc).join(', ')})`, vasst.every(x => nara(x, 0.5))],
+      [`och 33 % av ett slag (${trubbigt.map(proc).join(', ')})`, trubbigt.every(x => nara(x, 0.33))],
+      [`läderrustningen väger 8 på den som bär den (${vikt.toFixed(2)})`, Math.abs(vikt - 8) < 0.01],
+      [`läderhjälmen tar 33 % av ett slag mot huvudet (${proc(hjalmSlag)}), och 28 % av hugg och stick som förut (${proc(hjalmHugg)}, ${proc(hjalmStick)})`, nara(hjalmSlag, 0.33) && nara(hjalmHugg, 0.28) && nara(hjalmStick, 0.28)],
+      [`vid larm hämtar en bybo både läderrustningen och läderhjälmen och har dem på sig (${badaPa})`, badaPa],
       ['ringbrynjan skyddar bålen i striden', !!SIM.SKYDD.ringbrynja_jarn?.delar.includes('bal')],
       [`utan skydd tar slaget rent ibland: ${pc(utan)} av träffarna blir ett sår på minst 0,2`, utan.alla > 100 && utan.andel >= 0.05],
       [`i ringbrynja sällan: ${pc(ring)}`, ring.alla > 100 && ring.andel <= utan.andel / 3],

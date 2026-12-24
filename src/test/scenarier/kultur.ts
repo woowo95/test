@@ -1458,7 +1458,7 @@ SCENARIER.pilar = {
   },
 };
 SCENARIER.tidsord = {
-  text: 'Steg 11.1.4–11.1.5: tiden skrivs på ett sätt i hela gränssnittet, och året och tidsstaven i sidhuvudet har samma förklaring med kopplingen till den riktiga klockan: långa spann i år och tidsåldrar, datum som "År 12, vårtid", och "tryck" i stället för "klicka". Ingen text i gränssnittets kod eller i panelerna i en testby innehåller "dygn", "säsong" eller "klicka". Steg 12.1.120: varje tidsspann skrivs i spelets tid i hela ord (spelTid i ordlagret), och begravningsbudens tid kommer ur koden',
+  text: 'Steg 11.1.4–11.1.5: tiden skrivs på ett sätt i hela gränssnittet, och året och tidsstaven i sidhuvudet har samma förklaring med kopplingen till den riktiga klockan: långa spann i år och tidsåldrar, datum som "År 12, vårtid", och "tryck" i stället för "klicka". Ingen text i gränssnittets kod eller i panelerna i en testby innehåller "dygn", "säsong" eller "klicka". Steg 12.1.120: varje tidsspann skrivs i spelets tid i hela ord (spelTid i ordlagret), och begravningsbudens tid kommer ur koden. Steg 16.3.533: inte heller simuleringens texter som spelaren läser (registrens namn, text, effekt och skäl, och det koden skriver) säger dygn, och tiden i dem är den som systemet räknar med',
   kor: () => {
     utanWebblasare();
     const ord = /dygn|säsong|klicka/i;
@@ -1492,6 +1492,23 @@ SCENARIER.tidsord = {
     for (const f of filer) for (const txt of strangar(readFileSync(f, 'utf8'))) {
       if (ord.test(txt.replace(/ett dygn i verkligheten/g, '')) && !/^[\w.$\[\]-]*$/.test(txt)) fel.push(`${f.split('/ui/')[1]}: ${txt.match(/[^.]{0,30}(dygn|säsong|klicka)[^.]{0,20}/i)?.[0]}`);
     }
+    // simuleringens texter (steg 16.3.533): registren och det koden skriver. Raderna som bara programmeraren läser räknas inte:
+    // namnen på takterna, slumpens följder och periodernas rader, uppgraderingarnas anteckningar och när en tanke kommer
+    const internt = new Set<string>([...SIM.TAKTER.map(t => t.namn), ...Object.values(SIM.STROMMAR), ...SIM.PERIODRADER.map(r => r.namn), ...SIM.UPPGRADERINGAR.map(u => u[1]), ...Object.values(SIM.TANKAR).map(t => t.nar)]);
+    const dygnI = (txt: string) => /dygn/i.test(txt) && !/^[\w.$\[\]-]*$/.test(txt) && !internt.has(txt);
+    filer.length = 0; las(new URL('../../sim/', import.meta.url));
+    const simFel: string[] = []; let simStr = 0;
+    for (const f of filer) for (const txt of strangar(readFileSync(f, 'utf8'))) { simStr++; if (dygnI(txt)) simFel.push(`${f.split('/sim/')[1]}: ${txt.match(/[^.]{0,30}dygn[^.]{0,20}/i)?.[0]}`); }
+    // samma fråga till registren som de är när spelet kör: varje text i en rad, också den som räknas fram när den läses
+    const regFel: string[] = [], sedda = new Set<unknown>(); let regText = 0;
+    const lasReg = (v: unknown, vag: string) => {
+      if (typeof v === 'string') { if (/ /.test(v)) regText++; if (dygnI(v)) regFel.push(`${vag}: ${v.slice(0, 60)}`); return; }
+      if (!v || typeof v !== 'object' || sedda.has(v)) return;
+      sedda.add(v);
+      if (Array.isArray(v)) v.forEach((x, i) => lasReg(x, `${vag}.${i}`));
+      else if (Object.getPrototypeOf(v) === Object.prototype) for (const k of Object.keys(v)) lasReg((v as Record<string, unknown>)[k], `${vag}.${k}`);
+    };
+    for (const [k, v] of Object.entries(SIM)) lasReg(v, k);
     // panelerna i en testby
     const s = testBy(40); setByn(s);
     const sidor = [sederFlik.html(), styreFlik.html(), kronikaFlik.html()];
@@ -1506,7 +1523,10 @@ SCENARIER.tidsord = {
       [`året och tidsstaven har samma förklaring: ett år är ett dygn och en tidsålder en vecka, med dagen och klockan ("${forkl.replace(/\n/g, ' ')}")`, samma && /Ett år i spelet är ett dygn i verkligheten, och en tidsålder är en vecka/.test(forkl) && forkl.includes(`dag ${k.dag} av ${k.av}`) && /kl\. \d\d:\d\d/.test(forkl) && forkl.startsWith(SIM.timeLabel(s, s.now))],
       [`ingen sträng i gränssnittets kod säger dygn, säsong eller klicka${fel.length ? `: ${fel.slice(0, 3).join('; ')}` : ''}`, !fel.length],
       [`panelerna i en testby säger inte dygn, säsong eller klicka${iPanel ? `: ${iPanel}` : ''}`, !iPanel],
-      ...spelTidFall(),
+      [`ingen text i simuleringens kod säger dygn (${simStr} strängar)${simFel.length ? `: ${simFel.slice(0, 3).join('; ')}` : ''}`, simStr > 5000 && !simFel.length],
+      [`inget register har en text med dygn (${regText} texter)${regFel.length ? `: ${regFel.slice(0, 3).join('; ')}` : ''}`, regText > 2000 && !regFel.length],
+      ['vakten ser en text med dygn, också i en mall, men inte ett namn i koden', strangar("const a = { effekt: 'värmer i ett dygn' }, b = `räcker ${n} dygn`, c = 'dygn'; // två dygn").filter(dygnI).length === 2],
+      ...spelTidFall(), ...registerTid(s), ...sparadTid(),
     ];
   },
 };
@@ -1518,6 +1538,28 @@ function spelTidFall(): [string, boolean][] {
   return [
     [`spelets tid i hela ord: ${ex.join(', ')}`, ex.join() === 'sex timmar,två månader,ett år,två år,en tidsålder,fyra dagar' && ex.every(t => !/\d|,\d/.test(t))],
     [`begravningsbudens tid stämmer med koden (${balTid}, ${vattenTid})`, bal.includes(balTid) && vatten.includes(vattenTid) && !/en timme|halv timme/.test(bal + vatten)],
+  ];
+}
+// en sparad by med de gamla orden säger år när den öppnas (steg 16.3.533)
+function sparadTid(): [string, boolean][] {
+  const s = SIM.createState(7, START), p = SIM.living(s)[0]!;
+  SIM.log(s, 'Fatet värmer i ett dygn.', 'skill', [p.id]); s.v = 94;
+  const m = SIM.migrate(s), t = m.log[m.log.length - 1]!.text;
+  return [[`det som redan står i en sparad by skrivs om när den öppnas ("${t}")`, t === 'Fatet värmer i ett år.' && !m.log.some(l => /\bdygn\b/.test(l.text))]];
+}
+// tiden i registrens texter är den som systemen räknar med (steg 16.3.533)
+function registerTid(s: SIM.State): [string, boolean][] {
+  const T = (tim: number) => O.spelTid(tim * SIM.HOUR), tro = { id: -1 } as unknown as Parameters<typeof SIM.BUD.dop.om>[1];
+  const fat = T(SIM.STATION.fyrfatKol * SIM.STATION.fyrfatTim), lampa = T(SIM.LJUS.oljaTim), effekt = (id: string) => SIM.TEKNIK.find(t => t.id === id)!.effekt;
+  const synrit = SIM.BUD.synrit.om(), dop = SIM.BUD.dop.om(s, tro);
+  const brod = `håller ${O.talOrd(SIM.SAKER.brod?.haller ?? 0, true)} år`;
+  // skälet i valet: förrådet räcker så länge som det räcker, i spelets tid
+  const racker = [0, 0.25, 1, 2.4, 14].map(O.rackerTid);
+  return [
+    [`fyrfatet värmer så länge som dess kol räcker (${fat}), och lampan brinner så länge som en brännolja (${lampa})`, effekt('fyrfat').includes(fat) && effekt('oljelampa').includes(lampa)],
+    [`budens tid kommer ur koden: synriten en gång på ${O.spelTid(SIM.SYN.ritDygn * SIM.DAY)}, dopet i ${T(SIM.RITUALER.dop.tim)}`, synrit.includes(`En gång på ${O.spelTid(SIM.SYN.ritDygn * SIM.DAY)}`) && dop.includes(T(SIM.RITUALER.dop.tim))],
+    [`brödet i matlagningens text ${brod}, som sakens rad säger`, SIM.TILLAGNING.baka.gor.includes(brod)],
+    [`hur länge förrådet räcker skrivs i spelets tid: ${racker.join(', ')}`, racker.join() === 'ingen tid alls,tre månader,ett år,två år,två tidsåldrar'],
   ];
 }
 SCENARIER.forradsflik = {
@@ -1651,7 +1693,7 @@ const gift = (s: SIM.State, a: SIM.Person, b: SIM.Person) => {
 };
 // alla i folk tycker om varandra fullt ut
 export const allaGillar = (s: SIM.State, folk: SIM.Person[]) => { for (const q of folk) for (const r of folk) if (q !== r) SIM.getRel(s, q, r).op = 100; };
-function satLedare(s: SIM.State, l: SIM.Person, mer: Partial<NonNullable<SIM.State['styre']>> = {}): asserts s is SIM.State & { styre: NonNullable<SIM.State['styre']> } {
+export function satLedare(s: SIM.State, l: SIM.Person, mer: Partial<NonNullable<SIM.State['styre']>> = {}): asserts s is SIM.State & { styre: NonNullable<SIM.State['styre']> } {
   s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: ['rang'], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1, pabud: {} as never, ...mer };
 }
 const medLedare = (seed = 6, start = START) => {
@@ -4595,7 +4637,7 @@ SCENARIER.vinterpals = {
 };
 
 SCENARIER.dryckval = {
-  text: 'Dryckernas register (steg 10.7.23): varje dryck är en rad i VATSKOR med hur mycket den släcker, om den värmer, hur gärna den dricks mot törsten och på kvällen och hur stark den är. Mot törsten dricker man det med högst värde plus smaken, på kvällen det med högst kvällsvärde, och kvällsdrycken är en chans per tid',
+  text: 'Dryckernas register (steg 10.7.23): varje dryck är en rad i VATSKOR med hur mycket den släcker, om den värmer, hur gärna den dricks mot törsten och på kvällen och hur stark den är. Mot törsten dricker man det med högst värde plus smaken, på kvällen det med högst kvällsvärde, och kvällsdrycken är en chans per tid. Örtteet (steg 16.3.504) är en dryck mot törsten som den som fryser tar före vattnet, och den som är varm bara när inget annat finns',
   kor: () => {
     const s = rikDag(3), p = vuxna(s)[0]!;
     const kruka = (v: SIM.VatskaId, k = 'lerkruka_stor') => { const t = SIM.addTool(s, k, p); t.hos = undefined; SIM.fyllVatska(s, v, 4, t); return t; };
@@ -4618,6 +4660,19 @@ SCENARIER.dryckval = {
     // ölet släcker lite törst och ger rus
     p.torst = 0.2; p.rus = 0; SIM.drickHemma(s, p, 'ol');
     const ol = p.torst > 0.2 && (p.rus ?? 0) > 0;
+    // teet mot törsten (steg 16.3.504): samma törstige väljer själv vad hen gör, med de krukor byn har, och dricker klart
+    const te = (warm: number, krukor: SIM.VatskaId[], sjuk = false) => {
+      const b = rikDag(3), q = vuxna(b)[0]!;
+      tandEld(b, 3);
+      for (const v of krukor) { const t = SIM.addTool(b, 'lerkruka_mellan', q); t.hos = undefined; SIM.fyllVatska(b, v, 4, t); }
+      Object.assign(q, { warm, torst: 0.3, hunger: 1, rest: 1, toa: 1, social: 1, te: undefined, task: undefined });
+      if (sjuk) { q.torst = 0.7; SIM.insjukna(b, q, 'magsjuka', 'i provet'); q.sjuk!.tecken = b.now; const w = undefined as unknown as SIM.Skada; if (SIM.VARD.te!.krav(b, q, w, q)) SIM.VARD.te!.gor(b, q, q, w); return { q, val: 'te', torst: q.torst, varme: q.warm - warm, b }; }
+      const val = SIM.dryckFor(b, q), t0 = q.torst; let w0 = q.warm, w1 = q.warm;
+      SIM.chooseTask(b, q); const act = (q.task as SIM.Task | undefined)?.act;
+      korTills(b, () => { if (q.torst > t0 + 0.1) { w1 = q.warm; return true; } w0 = q.warm; return false; }, 900);
+      return { q, b, val, act, torst: q.torst, varme: w1 - w0, kvar: Object.fromEntries(krukor.map(v => [v, SIM.vatskaAv(b, v)])) as Record<string, number> };
+    };
+    const frusen = te(SIM.KROPP.fryser - 0.02, ['vatten', 'te']), varm = te(1, ['vatten', 'te']), bara = te(1, ['te']), sjuk = te(1, ['te'], true);
     return [
       [`mot törsten tar man saften före det kokta vattnet (${forst})`, forst === 'saft'],
       [`med avsmak för saft tar man det kokta (${avsmak})`, avsmak === 'kokt'],
@@ -4626,6 +4681,10 @@ SCENARIER.dryckval = {
       ['varje dryck har en rad, och bara de med alkohol tas på kvällen', rader],
       [`kvällsdrycken är en rad i fritidens dragning på kvällen (${rad?.nar}, vikten ${vikt.toFixed(2)})`, rad?.nar === 'natt' && Math.abs(vikt - forv) < 1e-9 && vikt > 0],
       ['ölet släcker lite törst och ger rus', ol],
+      [`den törstige som fryser väljer teet före vattnet (${frusen.val}, ${frusen.act}; kvar: ${frusen.kvar?.te} te, ${frusen.kvar?.vatten} vatten) och blir mindre törstig (0,3 → ${frusen.torst.toFixed(2)}) och varmare (+${frusen.varme.toFixed(2)})`, frusen.val === 'te' && frusen.act === 'dryck' && frusen.kvar?.te === 3 && frusen.kvar.vatten === 4 && frusen.torst > 0.7 && frusen.varme > SIM.TE.varm / 2],
+      [`den törstige som är varm väljer vattnet när båda finns (${varm.val}, ${varm.act}; kvar: ${varm.kvar?.te} te, ${varm.kvar?.vatten} vatten)`, varm.val === 'vatten' && varm.act === 'dryck' && varm.kvar?.te === 4 && varm.kvar.vatten === 3],
+      [`finns bara teet dricker den varme det hemma (${bara.val}, ${bara.act}), och en del släcker halva törsten (0,3 → ${bara.torst.toFixed(2)})`, bara.val === 'te' && bara.act === 'dryck' && bara.kvar?.te === 3 && Math.abs(bara.torst - 0.3 - SIM.DRYCK.teSlacker) < 0.02],
+      [`den sjukes te hjälper motståndet som förut (${SIM.teFaktor(sjuk.b, sjuk.q, SIM.SJUK.lakeort).toFixed(2)} gånger) och släcker törst`, SIM.teFaktor(sjuk.b, sjuk.q, SIM.SJUK.lakeort) > 1 && sjuk.torst > 0.99],
     ];
   },
 };

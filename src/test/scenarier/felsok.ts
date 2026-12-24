@@ -2,7 +2,7 @@
 // det orimliga och granskaren. Vakterna och granskaren körs med egna kommandon (npm run rimligt, npm run granska) och ligger
 // inte i de vanliga testerna; scenarierna här prövar bara att verktygen själva gör rätt
 import * as SIM from '../../sim';
-import { SCENARIER, testBy, utanWebblasare } from './hjalp';
+import { SCENARIER, setMat, testBy, utanWebblasare } from './hjalp';
 import { byTillFil, lasByfil } from '../../ui/byfil';
 import { konstigHtml, konstigKlick, rapport, sparaRapport } from '../../ui/konstigt';
 import { Rimlig } from '../rimligt';
@@ -55,7 +55,7 @@ SCENARIER.rimligt = {
     const uppgift = (act: SIM.Act, why: string): SIM.Task => ({ act, phase: 'go', tx: p.x, ty: p.y, until: s.now + 3600e3, carry: 0, why, dark: false } as SIM.Task);
     const larm = (v: string) => r.larmen.filter(l => l.vakt === v);
     // skälet: byn behöver ved fast förrådet räcker länge, och samla (mat) med skälet ved
-    s.arbBehov = { ...s.arbBehov!, ved: SIM.buffert(s, 'ved') * 5, mat: 0 };
+    setMat(s, {}); SIM.setAmount(s, 'ved', Math.ceil(SIM.buffert(s, 'ved') * 5 * SIM.vedPerDygn(s)));
     p.task = uppgift('samla', 'Byn behöver ved, förrådet räcker 30 dygn'); r.prov(60);
     const egna = (v: string) => larm(v).filter(l => l.vem === p.name); // bara den utplanterade; byns egna kan också larma
     const skal = egna('skal').length === 1 && egna('skal')[0].by === 7, handling = egna('handling').length === 1;

@@ -2860,10 +2860,11 @@ SCENARIER.fallvittj = {
     const s = SIM.cloneState(testBy(25)), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
     s.mjardar = [];
     const m = SIM.sattUt(s, p, 'snara')!, n0 = SIM.FALLOR.snara.fangst, f = SIM.FALLOR.snara;
-    f.fangst = 50; f.rik = () => 1;
-    for (let i = 0; i < 200 && !SIM.trasig(m); i++) SIM.stepMjardar(s, 3600);
-    f.fangst = n0; delete f.rik;
-    const fangst = m.n, kvar = s.mjardar.includes(m), full = SIM.timTillFull(s, m) === 0;
+    s.vilt = undefined; // hararna är lika många som när byn grundades: byn har jagat slut på dem
+    f.fangst = 50; // och snaran flyttas till en hare varje timme: den fångar bara djur som är nära (steg 16.3.514)
+    for (let i = 0; i < 200 && !SIM.trasig(m); i++) { const h = SIM.djurOf(s)[0]!; m.x = Math.floor(h.x); m.y = Math.floor(h.y); SIM.stepMjardar(s, 3600); }
+    f.fangst = n0;
+    const fangst = Object.values(m.fisk).reduce((a, b) => a + b, 0), djur = m.n, kvar = s.mjardar.includes(m), full = SIM.timTillFull(s, m) === 0;
     const vilt0 = SIM.amountOf(s, 'vilt') + SIM.amountOf(s, 'fagel');
     SIM.vittja(s, p, m);
     const fick = SIM.amountOf(s, 'vilt') + SIM.amountOf(s, 'fagel') - vilt0, borta = !s.mjardar.includes(m);
@@ -2873,7 +2874,7 @@ SCENARIER.fallvittj = {
     const fore = s.stat?.mjardeVittjad ?? 0;
     kor(s, 24);
     return [
-      [`den utslitna snaran har sin fångst kvar (${fangst}) och räknas som full`, fangst > 0 && kvar && full],
+      [`den utslitna snaran har sin fångst kvar (${djur} djur, ${fangst} i förrådet) och räknas som full`, djur > 0 && fangst > 0 && kvar && full],
       [`den som vittjar får fångsten (${fick}), och den utslitna snaran är borta`, fick === fangst && borta],
       [`en snara med en hare i vittjas inom ett dygn (${(s.stat?.mjardeVittjad ?? 0) - fore})`, (s.stat?.mjardeVittjad ?? 0) > fore],
     ];

@@ -456,7 +456,7 @@ SCENARIER.djurmotgang = {
 };
 
 SCENARIER.bur = {
-  text: 'Steg 10.10.13: buren. Den görs vid fångstbänken av fyra grenar och två rep, sätts ut i skogen utanför byn och fångar en kulting med chansen 0,005 i timmen gånger viltet där. Den som vittjar bär hem kultingen levande, och den blir en ung gris som hen äger och som går lös i byn',
+  text: 'Steg 10.10.13: buren. Den görs vid fångstbänken av fyra grenar och två rep, sätts ut i skogen utanför byn och fångar en kulting med chansen 0,002 i timmen för varje vildsvin nära den (steg 16.3.514). Den som vittjar bär hem kultingen levande, och den blir en ung gris som hen äger och som går lös i byn',
   kor: () => {
     const { RECEPT, FALLOR, STATIONER, TEK, sattUt, vittja, stepBoskap, tamdjurOf, tamUte, tamAlder, tamArt, living, ageOf, ALDER, iByn } = SIM;
     const s = createState(6, START); klockan(s, 10);
@@ -464,7 +464,7 @@ SCENARIER.bur = {
     const r = RECEPT.bur, recept = r.av.grenar === 4 && r.av.rep === 2 && r.min === 4;
     const tek = TEK.bur, krav = !!tek && tek.krav.includes('fangstbank') && tek.krav.includes('snara');
     const bank = STATIONER.fangstbank.gor.includes('bur') && STATIONER.fangstbank.bara.includes('bur');
-    const f = FALLOR.bur, fall = f.fangst === 0.005 && f.plats === 'skog' && f.ger(s, p, 0, 0) === 'kulting' && f.slits > 0;
+    const f = FALLOR.bur, fall = f.fangst === 0.002 && f.plats === 'skog' && f.arter?.join() === 'vildsvin' && f.ger?.(s, p, 0, 0) === 'kulting' && f.slits > 0;
     const m = sattUt(s, p, 'bur')!, ute = !!m && !iByn(s, m.x, m.y);
     m.fisk = { kulting: 1 }; m.n = 1; vittja(s, p, m); stepBoskap(s);
     const g = tamdjurOf(s).find(d => d.art === 'gris');
@@ -473,7 +473,7 @@ SCENARIER.bur = {
     return [
       ['buren görs av fyra grenar och två rep på fyra minuter', recept],
       ['tekniken Bur kräver fångstbänken och snaran, och buren görs bara vid fångstbänken', krav && bank],
-      ['buren står i skogen, fångar 0,005 i timmen och ger en kulting, och den slits', fall],
+      ['buren står i skogen, fångar vildsvinens kultingar med chansen 0,002 i timmen för varje vildsvin, och den slits', fall],
       ['buren sätts utanför byn', ute],
       [`kultingen blir en ung gris (${g ? tamAlder(s, g).toFixed(2) : '–'} dygn gammal), ägd av den som vittjade`, ung && agd && kvar === 0],
       ['grisen går lös, så att vargen och rövarna kan ta den', los],
