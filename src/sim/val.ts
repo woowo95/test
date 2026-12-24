@@ -1714,11 +1714,12 @@ export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.
 export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number, extraFam = 0) {
   const R: Forradsmal = FORRADSMAL[k], delas = s.delning?.andel ?? 1, b = buffert(s, k, mer);
   const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;
-  // över bufferten räknas byns del av det de andra har på väg in med, så att två inte fyller samma plats (steg 16.3.480). Under den är det
-  // arbetarna som räknas (arbetsTimme, steg 6.1.13: så många som behövs för det som fattas): det som är på väg mättar och värmer ingen än
+  // det de andra har på väg in (steg 16.3.480). Fyller det de redan bär bufferten behövs ingen fler, och då räknas också det de är ute efter,
+  // så att två inte fyller samma plats. Annars går så många som behövs för det som fattas (arbetsTimme, steg 6.1.13), och hur stort
+  // behovet är (under) kommer ur det som ligger i förrådet: det som är på väg mättar och värmer ingen än
   const bars = by + pavagDygn(s, p, k, true) * delas, harBy = bars < malBy ? bars : by + pavagDygn(s, p, k) * delas;
   const under = (x: number, mal: number) => clamp(FORRAD.behovTomt - x / mal * (FORRAD.behovTomt - R.min), R.min, FORRAD.behovMax);
-  const wBy = (malBy > 0 && harBy < malBy ? under(harBy, malBy) : R.min * resursKvar(k, harBy, malBy, takBy)) * omtanke(s, p);
+  const wBy = (malBy > 0 && harBy < malBy ? under(by, malBy) : R.min * resursKvar(k, harBy, malBy, takBy)) * omtanke(s, p);
   // gränsen i hela saker (steg 16.3.408): per är familjens del av det byn gör av med på ett dygn. Delar byn nästan allt är gränsen
   // mindre än en hel sak, och då har familjen inget eget förråd att fylla: det man skaffar är byns, och byns rad väger det
   const f = familjOf(s, p.id), per = R.perDygn(s) * f.length / Math.max(1, living(s).length);

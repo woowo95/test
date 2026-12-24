@@ -1287,7 +1287,7 @@ function hemMedLast(s: State, p: Person, tk: Task) {
 // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt
 function passetKlart(s: State, p: Person, tk: Task) {
   const r = tk.res;
-  // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, eller när det turen hämtar nått sitt tak, också om passet har tid kvar ('en': turen som valdes över taket är en börda)
+  // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, eller när det turen hämtar nått sitt tak, också om passet har tid kvar
   const racker = tk.tandmat ? !tinderShort(s) : !!tk.hamtar && overTaket(s, tk.hamtar) || turenFyllt(s, p, tk);
   if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now) && !racker) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
   else p.task = undefined;
@@ -2005,7 +2005,7 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
   const m = p.mentor !== undefined ? byId(s, p.mentor) : undefined; // bredvid sin mentor lär man sig fortare (steg 3.1.1)
   const vidMentor = m?.task && ACTS[m.task.act].arbete === sk && Math.hypot(m.x - p.x, m.y - p.y) < RELT.mentorNara ? RELT.mentorOvning : 1;
   ova(s, p, sk, dtSec / HOUR_S * STEG.ovningArbete * learn * vidMentor * (STEG.ovningBas + stat(p, 'intelligens', now) / 20));
-  // arbetet sker i turer: när de fria händerna är fulla (också fiskarens, v548a) bärs det hem, sedan fortsätter man. Någon fast
+  // arbetet sker i turer: när de fria händerna (också fiskarens, v548a) eller förrådet är fulla (turenFyllt, steg 16.3.480; på rundan frågar rundaRuta) bärs det hem, sedan fortsätter man. Någon fast
   // tid för en tur finns inte (steg 6.1.10): arbetet slutar annars när det är slut (tk.until) eller när något går före (val.ts)
   const has = harUtbyte(tk), full = fullBorda(s, p, tk) || has && !runda && turenFyllt(s, p, tk); // det som bara togs med till arbetet (skotten) bärs inte hem i en tur
   // platsen är tom: arbetet (jakten) slutar. Samlandet går på rundan, som själv går vidare. Jägaren som redan gått vidare för att leta (jakt.ts) fortsätter
