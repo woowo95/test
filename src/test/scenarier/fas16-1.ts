@@ -2491,6 +2491,7 @@ SCENARIER.utlager = {
     // får plats där, och fröna bärs ändå till utlagret
     let tomma = 0; for (const a of SIM.stacksOf(s)) if (tomma < 4 && a.k === 'bar' && SIM.zoneAt(s, a.x, a.y) === 0) { a.n = 0; tomma++; }
     SIM.tidy(s);
+    anvand(); SIM.put(s, 'bar', 1); // den första nya maten läggs in medan det finns plats: annars hinner annat fylla rutorna, och då är utlagret enda platsen för den
     // ett par timmar: fröna bärs till utlagret
     const iUt = (a: { x: number; y: number }) => SIM.zonesOf(s).some(z => z.slag === 'utlager' && SIM.inZone(z, a.x, a.y)); // utlagret eller ett till som byn gjort
     let h = 0;
