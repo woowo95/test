@@ -7291,7 +7291,7 @@ SCENARIER.bojningar = {
     const antalHus = namnen.size;
     const TROS: Record<string, G> = { Templet: 'ett', Kyrkan: 'en', Blothuset: 'ett', Helgedomen: 'en', Vét: 'ett', Hörgen: 'en', Hovet: 'ett' };
     for (const r of SIM.TROSHUSNAMN) if (TROS[r.bestamd]) namnen.set(r.bestamd, [r.bestamd.toLowerCase(), TROS[r.bestamd]]); else okanda.push(r.bestamd);
-    for (const [namn, g] of [['Stevids hus', 'ett'], ['Rabjörns spadar', 'fler'], ['Rages vattensäckar', 'fler'], ['Ingos spjut', 'fler'], ['Ingos servering', 'en'], ['Ingos stall', 'ett'], ['Hildulfs nötkött', 'ett']] as [string, G][]) namnen.set(namn, [namn, g]);
+    for (const [namn, g] of [['Stevids hus', 'ett'], ['Rabjörns spadar', 'fler'], ['Rages vattensäckar', 'fler'], ['Ingos spjut', 'fler'], ['Ingos servering', 'en'], ['Ingos stall', 'ett'], ['Hildulfs nötkött', 'ett'], ['Ingos kött', 'ett'], ['Ingos läder', 'ett'], ['Ingos kohud', 'en'], ['Ingos tvål', 'en'], ['Ingos get', 'en'], ['Ingos lås', 'fler'], ['Ingos bär', 'fler']] as [string, G][]) namnen.set(namn, [namn, g]);
 
     const notiser: string[] = [];
     for (const [namn, [form, g]] of namnen) {
@@ -7329,8 +7329,10 @@ SCENARIER.bojningar = {
     prova('nytt lager', ns, 'Lagren räckte inte till, så byn gjorde vedlagret för det som saknade plats.', () => { SIM.lagerNy(ns); });
 
     // sakerna: det som går i par, och en- och ett-orden
-    for (const [k, vill] of [['snoskor_kaninskinn', `sitt eget ${sakOrd('snoskor_kaninskinn')[1]}`], ['byxor_kaninskinn', `sitt eget ${sakOrd('byxor_kaninskinn')[1]}`], ['fiskespjut', 'sitt eget träspjut'], ['kniv', 'sin egen flintkniv']] as [string, string][]) {
-      const s = SIM.cloneState(bas), p = s.people.find(q => q.id === agare.id)!, t = SIM.newTing(s, k, 1, p.id);
+    for (const [k, vill] of [['snoskor_kaninskinn', `sitt eget ${sakOrd('snoskor_kaninskinn')[1]}`], ['byxor_kaninskinn', `sitt eget ${sakOrd('byxor_kaninskinn')[1]}`], ['fiskespjut', 'sitt eget träspjut'], ['kniv', 'sin egen flintkniv'],
+      ['lerkruka_liten', 'sin egen lilla lerkruka'], ['lerkruka_mellan', 'sin egen mellanstora lerkruka'], ['lerkruka_stor', 'sin egen stora lerkruka'], ['vitskinn', 'sitt eget vita harskinn'], ['saltkott', 'sitt eget saltade kött'], ['huggen_sten', 'sin egen huggna sten'], ['radjur', 'sitt eget fällda rådjur'], ['torrkott', 'sin egen bit torkat kött'], ['rock_vitskinn', `sin egen ${sakOrd('rock_vitskinn')[1]}`],
+      ['lerkruka_liten', 'byns lilla lerkruka'], ['lerkruka_stor', 'byns stora lerkruka'], ['vitskinn', 'byns vita harskinn'], ['kniv', 'byns flintkniv'], ['snoskor_kaninskinn', `byns ${sakOrd('snoskor_kaninskinn')[1]}`]] as [string, string][]) {
+      const s = SIM.cloneState(bas), p = s.people.find(q => q.id === agare.id)!, t = SIM.newTing(s, k, 1, vill.startsWith('byns ') ? SIM.BYN : p.id);
       prova('saken', s, `${p.name} mår dåligt och ${SIM.UTBROTT.krossa.text} ${vill}.`, () => SIM.utbrottBorjar(s, p, 'krossa', undefined, t));
     }
     const par = sakOrd('snoskor_kaninskinn')[1];

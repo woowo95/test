@@ -1,4 +1,4 @@
-import { gen } from './ord';
+import { gen, sakAgd } from './ord';
 import { TIMMINNEN, binIn, binUt } from './timminne';
 import { kartaBorta } from './ort';
 import { han, mark, tal } from './ord';
@@ -603,7 +603,7 @@ export function brinnerSteg(s: State, dtSec: number) {
       const t = pl[Math.floor(ur(s, p.id, 3875) * pl.length)];
       s.ting = tingOf(s).filter(q => q !== t); kartaBorta(s, t);
       count(s, 'brinner plagg');
-      log(s, `${gen(p.name)} ${SAKER[t.k]?.namn ?? t.k} brann upp.`, 'world', [p.id]);
+      log(s, `${gen(p.name)} ${sakAgd(t.k)} brann upp.`, 'world', [p.id]);
     }
   }
 }
