@@ -95,6 +95,11 @@ satKo({
   tappa: s => karen(s).filter(k => k.sats?.klar || k.bran && k.bran.kvar <= 0).length * BRYGG.tappMin,
   branna: s => kanNagon(s, 'sprit') && karen(s).some(k => k.med?.includes('brannpanna')) ? Math.max(0, Math.ceil(villHaAv(s, 'sprit' as Materialslag) - vatskaAv(s, 'sprit') - 1e-9)) * BRYGG.brannMin : 0,
 });
+// det bryggden har bruk för (steg 16.3.459): det en sats tar av varje dryck som någon kan brygga, byn har ett kar till och vill ha mer av,
+// och kornet till maltet när det saknas
+const bryggSaknas = (s: State) => karen(s).length ? BRYGD_LIST.filter(v => kanNagon(s, BRYGD[v].tek) && vatskaAv(s, v) + iKaren(s, v) < villHaAv(s, v as Materialslag)) : [];
+for (const k of new Set(BRYGD_LIST.flatMap(v => Object.keys(BRYGD[v].av)))) nyttVarubruk(k, s => bryggSaknas(s).reduce((n, v) => Math.max(n, BRYGD[v].av[k] ?? 0), 0));
+nyttVarubruk('korn', s => bryggSaknas(s).some(v => amountOf(s, 'malt') < (BRYGD[v].av.malt ?? 0)) && !maltHanger(s) ? BRYGG.maltKorn : 0);
 // krukorna till dryckerna byn vill ha och kan göra (steg 16.3.209, VATSKEMAL i vatskor.ts)
 for (const v of BRYGD_LIST) VATSKEMAL[v] = { per: BRYGD[v].ger, vill: s => kanNagon(s, BRYGD[v].tek) ? villHaAv(s, v as Materialslag) : 0 };
 VATSKEMAL.sprit = { per: 1, vill: s => kanNagon(s, 'sprit') ? villHaAv(s, 'sprit' as Materialslag) : 0 };
@@ -112,9 +117,11 @@ export function maltaKlar(s: State, p: Person, ref?: number) {
   (t.tork ??= []).push({ k: MALTKORN, n, t: s.now, ag: { ...ag } });
   count(s, 'maltat', n);
 }
+// byn har gjort vin nog för att komma på drycken (d = gränsen i BRYGG; nu på teknikens rad i TEKNIK, steg 16.3.459)
+vinKrok.nog = (s, d) => (s.stat?.brygt_vin ?? 0) >= BRYGG[d];
 // ölet (steg 9.6.13): byn kommer på det när den har korn och har gjort vin några gånger
 export function olUpptackt(s: State) {
-  if ((s.stat?.brygt_vin ?? 0) >= BRYGG.olVin) upptack(s, TEK.ol, p => knows(p, 'bryggkar') && knows(p, 'sadesodling'), 'olForsta', p => `${p.name} förstår att kornet kan jäsa till öl som bären till vin.`);
+  if (tillfalleNu(s, TEK.ol)) upptack(s, TEK.ol, p => knows(p, 'bryggkar') && knows(p, 'sadesodling'), 'olForsta', p => `${p.name} förstår att kornet kan jäsa till öl som bären till vin.`);
 }
 // ---------- brännpannan (steg 10.7.26, Mat, matlagning och dryck: Spriten) ----------
 // Pannan är ett tillbehör på bryggkaret med en egen liten eld (ELDSTATIONER.bryggkar). Bränningen har tre led: en kruka vin eller
@@ -144,7 +151,7 @@ export function brannKlar(s: State, p: Person, ref?: number) {
 brannKrok.tim = (_s, t) => { const b = (t as Station).bran; return (b ? Math.max(0, b.kvar) : BRYGG.brannKok * MIN) / HOUR; };
 // mjödet (steg 10.7.25): byn kommer på det när den har honung och har gjort vin några gånger
 export function mjodUpptackt(s: State) {
-  if ((s.stat?.brygt_vin ?? 0) >= BRYGG.mjodVin && amountOf(s, 'honung') >= 1) upptack(s, TEK.mjod, p => knows(p, 'bryggkar'), 'mjodForsta', p => `${p.name} förstår att honungen kan jäsa i vatten som bären till vin.`);
+  if (tillfalleNu(s, TEK.mjod) && amountOf(s, 'honung') >= 1) upptack(s, TEK.mjod, p => knows(p, 'bryggkar'), 'mjodForsta', p => `${p.name} förstår att honungen kan jäsa i vatten som bären till vin.`);
 }
 // arbetet är klart (KLAR i steg.ts): en ny sats i karet, eller den klara satsen upphälld i krukorna
 export function bryggKlar(s: State, p: Person, ref?: number) {
@@ -195,8 +202,9 @@ export function stepBrygg(s: State, dt = 3600) {
 }
 export type { VatskaId };
 import { TORK, torkarna } from './matlagning';
-import { utsadeKrok } from './ratter';
-import { TEK, upptack } from './teknik';
+import { utsadeKrok, vinKrok } from './ratter';
+import { nyttVarubruk } from './varubruk';
+import { TEK, tillfalleNu, upptack } from './teknik';
 import { rnd } from './slump';
 import { amountOf, helaAv } from './lager';
 import { brannKrok, eldKan, stationBrinner } from './stationseld';

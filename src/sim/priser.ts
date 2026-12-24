@@ -17,7 +17,8 @@
 // `prisKrok` i klaner.ts (de får inte importera priser.ts, för importordningens skull). Prisminnet (steg 11.6.4,
 // minne.ts): lärdomen `pris` har byns radnummer som nyckel och en sak eller `grupp:<id>` som slag; `trorPris` tar saken
 // före gruppen, annars 1. Scenarierna `varugrupper`, `grupppris`, `radbrist` och `prisminne`.
-import { SAKER, SAK_LIST } from './saker';
+import { SAKER, SAK_LIST, arPengar } from './saker';
+import type { StyckVarde } from './byte';
 import { grundvarde } from './varde';
 import { arHallbar, hallbarMat, resMatVill } from './matlagning';
 
@@ -226,11 +227,21 @@ export function radGruppPaslag(s: State, r: VarldRad, g: VarugruppId, paVag = 0)
 // sakens eget påslag i raden: posten om den finns, annars det marken ger
 export const radSakPaslag = (s: State, r: VarldRad, k: string) => r.egen?.[k] ?? markPaslag(s, r, k);
 // priset på saken k i raden som påslag på grundvärdet, mellan PRIS.min och PRIS.max
-export function radPaslag(s: State, r: VarldRad, k: string): number {
+// till = så mycket mer av gruppen raden har fått, i gruppens enheter (radEnheter): det som är på väg hem gör nästa mindre värd (steg 16.3.459)
+export function radPaslag(s: State, r: VarldRad, k: string, till = 0): number {
   if (r.nr === s.varld?.huvud) return byPaslag(s, k);
   const g = gruppAv(k);
   if (!g) return 1;
-  return clamp(radGruppPaslag(s, r, g) * radSakPaslag(s, r, k), PRIS.min, PRIS.max);
+  return clamp(radGruppPaslag(s, r, g, till) * radSakPaslag(s, r, k), PRIS.min, PRIS.max);
+}
+// så mycket en av saken k fyller av gruppen i raden: maten i portioner, det andra efter grundvärdet (som radTar)
+const matvara = (k: string) => gruppAv(k) === 'mat';
+export const radEnheter = (k: string) => !matvara(k) ? grundvarde(k) : isFood(k) ? 1 : grundvarde(k) / RADPRIS.portion;
+// vad en till av k är värd hemma för gästen från raden r (steg 16.3.459, StyckVarde i byte.ts): det hembyn betalar, mindre ju mer hen har med hem
+export function radNytta(s: State, r: VarldRad | undefined, k: string): StyckVarde {
+  if (arPengar(k) || !r) return { id: k, per: 1, en: () => 1 };
+  const per = radEnheter(k);
+  return { id: `grupp:${gruppAv(k) ?? k}`, per, en: (n, andra = 0) => radPaslag(s, r, k, Math.max(0, n * per + andra)) };
 }
 // byn i raden köper (upp = -1) eller säljer (upp = 1) saken k för värdet varde: dess eget påslag flyttas
 export function radPrisAndras(s: State, r: VarldRad, k: string, varde: number, upp: 1 | -1) {
@@ -267,7 +278,7 @@ export function radTar(r: VarldRad, k: string, n: number) {
   if (k === 'silver') { r.tal.silver = Math.max(0, r.tal.silver + n); return; }
   const g = gruppAv(k);
   if (!g) return;
-  if (g === 'mat') { r.tal.mat = Math.max(0, r.tal.mat + (isFood(k) ? n : Math.round(n * grundvarde(k) / RADPRIS.portion))); return; } // utsäde, plantor och levande djur räknas i portioner efter värdet
+  if (matvara(k)) { r.tal.mat = Math.max(0, r.tal.mat + (isFood(k) ? n : Math.round(n * grundvarde(k) / RADPRIS.portion))); return; } // utsäde, plantor och levande djur räknas i portioner efter värdet
   const v = radVaror(r);
   v[g] = Math.max(0, (v[g] ?? 0) + Math.round(n * grundvarde(k)));
   r.tal.rikedom = radRikedomUr(r);

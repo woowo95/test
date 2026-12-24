@@ -31,13 +31,13 @@ import { gastRad, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from '
 import { kantMot } from './grannbyar';
 import { gaMot } from './rovare';
 import { freeNear } from './byggnad';
-import { radOverskott, radPaslag, radTar } from './priser';
+import { radNytta, radOverskott, radPaslag, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
 import { grundvarde } from './varde';
-import { arPengar, viktOf } from './saker';
+import { viktOf } from './saker';
 import { tingOf } from './agande';
-import { ansvarar, behovAv, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
+import { ansvarar, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
 import { gastHemIgen } from './foretagsgast';
 import { gastFritidSteg } from './gastvardag';
 import type { TalkEvent } from './samtal';
@@ -132,7 +132,7 @@ export function torgPart(s: State, p: Person): Part {
   const g = p.gast!, r = gastRad(s, p);
   return {
     id: p.id, namn: loggNamn(p), x: p.x, y: p.y, handel: p.skill.handel ?? 0,
-    varde: k => arPengar(k) ? 1 : r ? radPaslag(s, r, k) : 1, // hemma är saken värd det byn betalar för den; pengarna sitt grundvärde
+    varde: k => radNytta(s, r, k).en(0), nytta: k => radNytta(s, r, k), // hemma är saken värd det byn betalar för den; pengarna sitt grundvärde
     // allt hen bär: det hen kom med, silvret bland det, och det hen fått (steg 16.3.121). Det hen ger tas ur det hen kom med först
     over: utom => [...bar(g)].filter(([k, n]) => n >= 1 && !utom.includes(k)).map(([k, n]) => ({ k, n })),
     lamna: w => { let n = w.n; for (const l of [g.varor, g.kop]) if (l && n > 0) { const d = Math.min(n, l[w.k] ?? 0); l[w.k] = (l[w.k] ?? 0) - d; n -= d; } return w; },
@@ -153,13 +153,13 @@ marknadKrok.byt = (s, p, g) => {
     const sak = iPacken(k, q => varor[q] ?? 0);
     if (!sak) continue;
     const r = brukAv(k), b = r.behov?.(), n = Math.min(Math.floor(varor[sak]), Math.max(1, Math.ceil(r.saknar(s, p, k) / (b ? perOf(b, sak) : 1) - 1e-9)));
-    if (n >= 1 && bytaMed(s, P, G, [{ k: sak, n }], { behov: behovAv(s, p, sak), minst: 1, fara: 0, typ: 'marknad', utom: b ? b.slag : [sak] }) > 0) { count(s, 'marknadGastSalt'); return 'byte'; }
+    if (n >= 1 && bytaMed(s, P, G, [{ k: sak, n }], { minst: 1, fara: 0, typ: 'marknad', utom: b ? b.slag : [sak] }) > 0) { count(s, 'marknadGastSalt'); return 'byte'; }
   }
   const hem = gastRad(s, g);
   if (!hem) return undefined;
   for (const w of payable(s, p, ['silver'])) {
     if (radPaslag(s, hem, w.k) <= 1) continue;
-    if (bytaMed(s, G, P, [{ k: w.k, n: 1, ...w.t ? { t: w.t } : {} }], { behov: radPaslag(s, hem, w.k), minst: 1, fara: 0, typ: 'marknad', utom: [w.k], delad: true }) > 0) { count(s, 'marknadGastKopt'); return 'byte'; }
+    if (bytaMed(s, G, P, [{ k: w.k, n: 1, ...w.t ? { t: w.t } : {} }], { minst: 1, fara: 0, typ: 'marknad', utom: [w.k], delad: true }) > 0) { count(s, 'marknadGastKopt'); return 'byte'; }
   }
   return undefined;
 };

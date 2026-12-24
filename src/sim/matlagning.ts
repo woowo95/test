@@ -249,6 +249,7 @@ const ratOver = (s: State, k: TorkSlag = 'tork', utanRymd = false) => overskottT
 // kruka, saltet och tekniken finns). Det bästa sättet tar så mycket det rymmer, och resten går till nästa. Saltningen och
 // syrningen tar hela recept. utanRymd = ställningarna och rökerierna räknas som om de rymde allt (det som säger att byn behöver en till)
 export type SparSatt = TorkSlag | 'salt' | 'syra';
+const MED_SALT = new Set<SparSatt>(['salt', 'syra']); // sätten som tar hela recept med salt i
 const hangMin = () => 2 * 60 / TORK.timme; // att hänga upp och ta ner en sak
 function sparRader(): { satt: SparSatt; ra: string; blir: string; min: number; ger: number }[] {
   return [
@@ -261,25 +262,26 @@ function sparRader(): { satt: SparSatt; ra: string; blir: string; min: number; g
 let sparRaderC: ReturnType<typeof sparRader> | undefined;
 // platsen på ställningarna (eller i rökerierna): det lediga och det som är klart att ta ner
 const rymdAv = (s: State, ts: Station[], k: TorkSlag) => { let n = 0; for (const t of ts) if (!skaBort(t)) { n += TORK.rymd - hangtSumma(t); for (const q of t.tork ?? []) if (klar(s, q, k)) n += q.n; } return n; }; // (i en station som ska bort hängs inget nytt upp, steg 16.3.450)
-export function sparFordelning(s: State, utanRymd = false) {
+// saltet = så mycket salt som finns (annars byns), för frågan hur mycket som skulle gå åt (saltBruk)
+export function sparFordelning(s: State, utanRymd = false, saltet = amountOf(s, 'salt')) {
   const rader = (sparRaderC ??= sparRader()), ut: Record<SparSatt, Record<string, number>> = { tork: {}, rokeri: {}, salt: {}, syra: {} };
   const alla = [...new Set(rader.map(r => r.ra))];
   let pool = ratOverAv(s, alla);
   if (pool < 1) return ut;
   const vet = (tek: string) => living(s).some(p => knows(p, tek));
-  const salt = amountOf(s, 'salt'), krukor = tingOf(s).filter(t => t.k === 'lerkruka_stor' && !t.vaxt && !t.kok && !t.inne && t.ler === undefined && t.c > 0 && tingLedigt(s, t)).length;
+  const krukor = tingOf(s).filter(t => t.k === 'lerkruka_stor' && !t.vaxt && !t.kok && !t.inne && t.ler === undefined && t.c > 0 && tingLedigt(s, t)).length;
   const rymd: Record<SparSatt, number> = {
     tork: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'tork'), 'tork'), rokeri: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'rokeri'), 'rokeri'),
     salt: vet('tork') ? Infinity : 0, syra: vet('syrning') ? krukor : 0, // syrningen: en kruka per recept
   };
   if (!torkarna(s, 'tork').length) rymd.tork = 0;
   if (!torkarna(s, 'rokeri').length) rymd.rokeri = 0;
-  let saltKvar = salt; // saltet går åt i saltningen och syrningen: ett per recept
+  let saltKvar = saltet; // saltet går åt i saltningen och syrningen: ett per recept
   const kvar: Record<string, number> = {}; for (const ra of alla) kvar[ra] = Math.floor(amountOf(s, ra) + 1e-9);
   const ordn = rader.map(r => ({ r, v: (grundvarde(r.blir) - grundvarde(r.ra)) / Math.max(1e-9, r.min) })).sort((a, b) => b.v - a.v);
   for (const { r } of ordn) {
     if (pool < 1) break;
-    const recept = r.satt === 'salt' || r.satt === 'syra';
+    const recept = MED_SALT.has(r.satt);
     let n = Math.min(pool, kvar[r.ra], recept ? Infinity : rymd[r.satt]);
     if (recept) n = Math.min(Math.floor(n / r.ger), saltKvar, r.satt === 'syra' ? rymd.syra : Infinity) * r.ger;
     n = Math.floor(n + 1e-9);
@@ -291,6 +293,8 @@ export function sparFordelning(s: State, utanRymd = false) {
 }
 // så mycket av råvarorna som går till sättet satt (torkHamtas, torkArbete, torka, syraVill och saltningens förrådsmål)
 export const overskottTill = (s: State, satt: SparSatt, ravaror: readonly string[], utanRymd = false) => { const f = sparFordelning(s, utanRymd)[satt]; let n = 0; for (const ra of ravaror) n += f[ra] ?? 0; return n; };
+// saltet byn har bruk för (steg 16.3.459): det som skulle gå åt om det fanns, ett per recept som saltas eller syras
+nyttVarubruk('salt', s => { const f = sparFordelning(s, false, Infinity); let n = 0; for (const r of sparRaderC ?? []) if (MED_SALT.has(r.satt)) n += (f[r.satt][r.ra] ?? 0) / r.ger; return Math.ceil(n - 1e-9); });
 // samma överskott för vilka råvaror som helst (syrningen av kål och fisk, steg 13.6.2)
 export function ratOverAv(s: State, ravaror: readonly string[]) {
   let n = 0, haller = Infinity; // i portioner: matPerDygn räknar portioner (steg 15.1.204)
@@ -782,6 +786,7 @@ festKrok.servera = (s, med) => {
 };
 import { ataPortion } from './behov';
 import { festKrok } from './ratter';
+import { nyttVarubruk } from './varubruk';
 import { specialSats } from './special';
 import { tanke } from './tankar';
 

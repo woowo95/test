@@ -1,0 +1,58 @@
+// En station är värd det som bara går att göra vid den (steg 16.3.456, Hur akut byn behöver arbete i fliken Människan).
+// Medan byn inte har någon färdig station av sorten är dess vikt i projekten det största av den egna vikten och summan av
+// vikten × bristen för de projekt som väntar på den (arvdVikt i projekt.ts läser s.stationsVikt). Summan räknas en gång i
+// timmen (projektens brist i TAKTER) och har tre led: projekten vars arbete bara görs där (bara i STATIONER), och projekten
+// som behöver något byn bara kan få genom dem (benlimmet från örtköket till pilbågen), och teknikerna som någon kunde pröva fram om
+// stationen stod där (forsokUtanPlats i teknik.ts, steg 16.3.486), var och en med stationens egen vikt gånger försökets värde. Allt läses ur registren: receptet,
+// tekniken och stationen för det projektet gör. Ett projekt räknas bara när det går att göra när stationen väl står: någon
+// vuxen kan tekniken, och varje material, redskapet arbetet kräver och behållarna till vattnet och till det som kokas finns i byn
+// eller går att skaffa med ett arbete eller ett projekt som någon kan.
+// Ett fordon är värt det som bara det kan köra (steg 16.3.457): när byn kan bygga med byggsten men inte har något att köra den på räknar
+// Byggplanen vad det bästa stenförslaget vore värt med det billigaste fordonet byn kan göra (stenensVarde i byggplan.ts), och det
+// läggs till fordonets vikt (s.fordonsVarde, viktNu i projekt.ts). Det räknas i samma timme och före stationerna, så att stationen
+// där fordonet görs räknar det med
+import { stenensVarde } from './byggplan';
+import { stenFordon } from './byggsten';
+import { foodDays } from './ekonomi';
+import { woodDays } from './eld';
+import { BARA, actAv, garAttGora, gerAv, minne, perBrist, redskapTill, utanStation, vantarVarde, type GarAttGora } from './gargora';
+import { PROJEKT, PROJEKT_LIST } from './projekt';
+import { GORS } from './redskap';
+import { SAKER, gruppOf } from './saker';
+import { STATIONER, STATION_LIST, StationDef, harStation } from './stationer';
+import { forsokUtanPlats } from './teknik';
+import { State } from './typer';
+import { ar_vatska } from './vatskor';
+
+// summorna för byn just nu, en gång i timmen, med tre decimaler som bristen
+export function stationsVardenRakna(s: State) {
+  const G = garAttGora(s);
+  s.fordonsVarde = fordonsVarden(s, G);
+  const ut = Object.entries(stationsVantar(s, G)).map(([st, r]) => [st, Math.round(r.reduce((a, q) => a + q.v, 0) * 1000) / 1000] as const).filter(q => q[1] > 0);
+  s.stationsVikt = ut.length ? Object.fromEntries(ut) : undefined;
+}
+// stenens värde på det billigaste fordon som kan köra den, som byn saknar och kan göra när materialet finns eller går att skaffa
+function fordonsVarden(s: State, { projektGar }: GarAttGora): Record<string, number> | undefined {
+  const f = stenFordon(s).map(q => ({ k: gruppOf(q.sak), lass: q.lass })).filter(q => PROJEKT[q.k]?.brist(s) > 0 && projektGar(q.k)).sort((a, b) => PROJEKT[a.k].kostnad(s) - PROJEKT[b.k].kostnad(s))[0];
+  const v = f ? Math.round(stenensVarde(s, f.lass) * 1000) / 1000 : 0;
+  return v > 0 ? { [f!.k]: v } : undefined;
+}
+// det som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet (i led 3 teknikens id)
+export interface StationsVantar { k: string; v: number; led: 1 | 2 | 3 }
+export function stationsVantar(s: State, G = garAttGora(s)): Record<string, StationsVantar[]> {
+  const { klar, kanByggas, satten, kan, projektGar } = G;
+  const varde = vantarVarde(s);
+  const garAlls = minne(k => projektGar(k));
+  const ut: Record<string, StationsVantar[]> = {}, forsok = forsokUtanPlats(s, foodDays(s), woodDays(s), m => kan(m, 1));
+  for (const st of STATION_LIST) {
+    const om = utanStation(st), provas = forsok.filter(f => f.vid.includes(st));
+    if (!(STATIONER[st] as StationDef).bara && !provas.length || harStation(s, st) || !kanByggas(st)) continue;
+    const har1 = PROJEKT_LIST.filter(k => { const a = actAv(k); return a !== undefined && BARA.get(a) === st && !klar(a) && garAlls(k); });
+    // det byn bara kan få genom dem, och projekten som behöver något av det, som material eller som redskapet deras arbete kräver (steg 16.3.458): varje sätt att göra dem går förbi stationen
+    const nytt = new Set(har1.flatMap(k => [gerAv(k), ...(GORS[k] ?? [])]).filter(m => SAKER[m] || ar_vatska(m)));
+    const nasta = !nytt.size ? [] : PROJEKT_LIST.filter(k => k !== st && !har1.includes(k) && [redskapTill(actAv(k)), ...satten(k).map(q => q.av)].some(av => av.some(([ms, n]) => ms.some(m => nytt.has(m) && !kan(m, n, om)))) && varde(k) > 0 && garAlls(k) && !projektGar(k, om));
+    const rader: StationsVantar[] = [...perBrist([...har1, ...nasta], varde).map(q => ({ ...q, led: har1.includes(q.k) ? 1 as const : 2 as const })), ...provas.map(f => ({ k: f.id, v: PROJEKT[st].vikt * f.b, led: 3 as const }))];
+    if (rader.length) ut[st] = rader;
+  }
+  return ut;
+}

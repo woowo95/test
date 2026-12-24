@@ -1,5 +1,5 @@
 import { gen } from './ord';
-import { KROPP, count, enTill, forstaGang, gjort, living, log, minnasFor } from './folk';
+import { KROPP, count, enTill, forstaGang, gjort, living, log, minnasFor, vuxnaOf } from './folk';
 import { harSak, hantSkill, knows, tekStorlek } from './teknik';
 import { NARA } from './nara';
 import { kunnaVikt } from './kunna';
@@ -28,6 +28,7 @@ import { smutsa } from './smuts';
 import { formasAvLera, krukaFormad } from './kruka';
 import { LJUSGRUPP, LJUSSORTER } from './ljus';
 import { SAK_ART, heligtBrutet } from './kultlatt';
+import { nyttVarubruk } from './varubruk';
 
 // ---------- balanstal (regel 8) ----------
 // Vad byn sparar när den gör redskap (hur många den vill ha står i REDSKAPMAL i forradsmal.ts, steg 6.2.17). Hur mycket ett redskap kräver står i receptet (skaffa.av
@@ -379,18 +380,50 @@ export function underhallGrupp(s: State, p: Person) {
   }
   return undefined;
 }
+// slagen i gruppen g som p kan göra om materialet finns: tekniken och verktyget (byns) finns
+const kanSlag = (s: State, p: Person, g: string) => slagNu(s, p, g).filter(k => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, p, k)); });
+// byn vill ha fler av gruppen g, och p kan börja på ett där det görs. vid = redskapet som saknas vid stationen
+function villGora(s: State, p: Person, g: string): { vid?: string } | undefined {
+  // saknas bara redskapet vid stationen (bensylen vid slöjdbänken) fattas det som ett verktyg, så att det görs (fattas i projekt.ts)
+  const kan = kanGoras(s, g as Act, p), vid = kan ? undefined : saknasVid(s, g as Act, p);
+  return !kan && !vid || harAv(s, g) >= villAv(s, g) || !enTill(s, g as Act, p) || halvOf(s, p, GORS[g]) ? undefined : { vid };
+}
 // materialet p saknar till ett redskap i gruppen g som byn vill ha fler av: p kan tekniken och har verktyget till det första
 // slaget hen kan göra, men inte materialet (projekt.ts, steg 6.1.17). undefined när p kan göra det, eller inte kan alls
 export function receptTill(s: State, p: Person, g: string): Recept | undefined {
-  const ks = GORS[g];
-  // saknas bara redskapet vid stationen (bensylen vid slöjdbänken) fattas det som ett verktyg, så att det görs (fattas i projekt.ts)
-  const vid = kanGoras(s, g as Act, p) ? undefined : saknasVid(s, g as Act, p);
-  if (!kanGoras(s, g as Act, p) && !vid || harAv(s, g) >= villAv(s, g) || !enTill(s, g as Act, p) || halvOf(s, p, ks)) return undefined;
+  const vill = villGora(s, p, g), vid = vill?.vid;
+  if (!vill) return undefined;
   // det slag p kan göra, helst ett vars material finns (rocken av rådjursskinn när det finns rådjursskinn men inga kaninskinn)
-  const kan = slagNu(s, p, g).filter(k => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, p, k)); });
-  const k = kan.find(k => !saknatAv(s, p, av(k))) ?? kan[0];
+  const kan = kanSlag(s, p, g), k = kan.find(k => !saknatAv(s, p, av(k))) ?? kan[0];
   return k ? { av: av(k), spar: m => eldReserv(s, m), ...(vid ? { verktyg: vid } : {}) } : undefined;
 }
+// det redskapen har bruk för (steg 16.3.459), räknat en gång i timmen: när byn vill ha fler av en grupp och inget av slagen som
+// någon kan göra har sitt material, duger materialet till vilket som helst av dem, och byn har bruk för det till vart och ett (till ett
+// redskap), utom till det slag som saknar mer än ett annat. receptTill, som projektet frågar, väljer ett av slagen
+const materialCache = new WeakMap<State, { key: string; m: Map<string, number> }>();
+function materialBruk(s: State, q: string) {
+  const key = `${Math.floor(s.now / HOUR)}:${s.byggV ?? 0}`;
+  let c = materialCache.get(s);
+  if (c?.key !== key) {
+    materialCache.set(s, c = { key, m: new Map() });
+    const vuxna = vuxnaOf(s).filter(p => !p.gast);
+    for (const g in GORS) {
+      if (harAv(s, g) >= villAv(s, g)) continue;
+      const slag = new Map<string, string[]>(); // det som saknas till varje slag
+      for (const p of vuxna) {
+        const nya = kanSlag(s, p, g).filter(k => !slag.has(k));
+        if (!nya.length || !villGora(s, p, g)) continue;
+        for (const k of nya) slag.set(k, Object.entries(av(k)).filter(([m, n]) => saknatAv(s, p, { [m]: n })).map(([m]) => m));
+        if (slag.size === GORS[g].length || nya.some(k => !slag.get(k)!.length)) break;
+      }
+      // ett slag som saknar allt ett annat slag saknar och mer därtill är inget sätt byn behöver: det andra är närmare (har något slag allt behövs inget)
+      const lagen = [...slag.values()], narmare = (l: string[]) => lagen.some(x => x.length < l.length && x.every(m => l.includes(m)));
+      if (lagen.every(l => l.length)) for (const [k, l] of slag) if (!narmare(l)) for (const [m, n] of Object.entries(av(k))) c.m.set(m, Math.max(c.m.get(m) ?? 0, n));
+    }
+  }
+  return c.m.get(q) ?? 0;
+}
+for (const q of new Set(Object.values(GORS).flat().flatMap(k => Object.keys(av(k))))) nyttVarubruk(q, s => materialBruk(s, q));
 // materialet som går åt när p börjar göra ett redskap i gruppen g nu (steg 16.3.452): det slag hen gör, också över byns buffert, annars
 // det slag som väntar på material. undefined för den som redan har börjat: materialet är taget
 export const tasTill = (s: State, p: Person, g: string) => { if (halvOf(s, p, GORS[g])) return undefined; const k = borjaTool(s, p, g); return k ? av(k) : receptTill(s, p, g)?.av; };

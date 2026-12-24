@@ -16,8 +16,8 @@ import { gastLever } from './gast';
 import { kanGa } from './halsa';
 import { BYN } from './egendom';
 import { blocked, husById } from './byggnad';
-import { genomfor, betalVaror, betalaAv, bynPart, personPart, ataPortion } from './behov';
-import { flytta, type Part, type Vara } from './byte';
+import { genomfor, betalVaror, betalaAv, bynPart, personPart, ataPortion, DELA } from './behov';
+import { farVarde, flytta, gerVarde, type Part, type Vara } from './byte';
 import { avbryt, dropLoad, iHelaForradet, iRackhall, ownsId, use } from './lager';
 import { grundvarde } from './varde';
 import { SAK_LIST, isTool, viktOf } from './saker';
@@ -112,7 +112,7 @@ export function varorAv(s: State, f: Foretag, v: string, G = saljPart(s, f)): st
 export const silverVarde = (G: Part) => Math.max(1e-9, grundvarde('silver') * G.varde('silver'));
 // priset gäller per vara (steg 15.1.98): nyckeln i f.pris och f.dag är verksamheten och varan
 export const varuNyckel = (v: string, k: string) => `${v}:${k}`;
-export const prisAv = (s: State, f: Foretag, v: string, k: string, G: Part, n = 1) => { const egen = n * kvAv(s, f, v, k) * (VERKSAMHETER[v].grund?.(k) ?? grundvarde(k) * G.varde(k) / silverVarde(G)); return Math.max(1, Math.ceil(egen - 1e-9), Math.round((egen + n * VERKSAMHETER[v].snitt(k) * FORETAG.del) * (f.pris?.[varuNyckel(v, k)] ?? f.pris?.[v] ?? 1))); };
+export const prisAv = (s: State, f: Foretag, v: string, k: string, G: Part, n = 1) => { const egen = n * kvAv(s, f, v, k) * (VERKSAMHETER[v].grund?.(k) ?? gerVarde({ k, n }, G) / n / silverVarde(G)); return Math.max(1, Math.ceil(egen - 1e-9), Math.round((egen + n * VERKSAMHETER[v].snitt(k) * FORETAG.del) * (f.pris?.[varuNyckel(v, k)] ?? f.pris?.[v] ?? 1))); };
 // det affärens ruta visar (steg 15.1.163): för varje verksamhet om den har öppet (en disk i rummet, rummet passar och det finns
 // något att sälja), de första varorna med priset i silver, och hur många som står i kön
 export function affarLage(s: State, f: Foretag) {
@@ -148,6 +148,16 @@ export const gastKund = {
 };
 const kundPart = (s: State, p: Person) => p.gast ? gastKund.part(s, p) : personPart(s, p);
 const kundNoje = (s: State, p: Person, v: string, k: string) => p.gast ? gastKund.noje(s, p, v, k) : VERKSAMHETER[v].noje(s, p, k);
+// vad n av varan k är värda för kunden p (som part M), en i taget (steg 16.3.459): varan ur affären är värd mer än säljarens överflöd så
+// många som hen har nytta av, och det andra köps en i taget
+const kundFar = (s: State, p: Person, v: string, k: string, n: number, M: Part) => {
+  const V = VERKSAMHETER[v], egen = V.grund?.(k);
+  if (egen === undefined) return farVarde({ k, n }, M) + n * kundNoje(s, p, v, k);
+  if (!V.hylla || !M.nytta || n === 1) return n * (egen + kundNoje(s, p, v, k));
+  const golv = p.gast ? 1 : DELA.over, nyt = M.nytta(k); // som nöjet av varan (noje i foretag.ts och foretagsgast.ts)
+  let x = 0; for (let i = 0; i < n; i++) x += egen + grundvarde(k) * Math.max(0, nyt.en(i) - golv);
+  return x;
+};
 // vad kunden p tycker om företaget utöver varan (finheten mot förväntan, ryktet: steg 14.1.9 och 14.1.10 lägger till)
 export const tycker: ((s: State, p: Person, f: Foretag, v: string) => number)[] = [];
 // det bästa p kan köpa av verksamheten v nu, om det är mer värt för hen än det kostar
@@ -172,7 +182,7 @@ export function erbjudandet(s: State, p: Person, v: string, bara?: Foretag, kan?
       M ??= kundPart(s, p);
       const n = VERKSAMHETER[v].hylla ? kopMangd(s, p, f, k) : 1;
       if (n < 1 || VERKSAMHETER[v].egen && kundNoje(s, p, v, k) <= 0) continue; // den som inte har någon nytta av tjänsten
-      const kv = kvAv(s, f, v, k), far = n * kv * ((VERKSAMHETER[v].grund?.(k) ?? grundvarde(k) * M.varde(k)) + kundNoje(s, p, v, k)) + om, pris = prisAv(s, f, v, k, G, n);
+      const kv = kvAv(s, f, v, k), far = kv * kundFar(s, p, v, k, n, M) + om, pris = prisAv(s, f, v, k, G, n);
       if (far <= 0) continue;
       varor ??= betalVaror(M, G, []);
       if (varor.length && far > (ville.get(f)?.far ?? 0)) ville.set(f, { k, far }); // den som inget har att betala med påverkar inte priset (steg 15.1.17); varan hen helst ville ha (steg 15.1.98)
@@ -276,7 +286,7 @@ export function kopVid(s: State, f: Foretag, p: Person, r: KoRad, at: Person): b
   if (V.ats && iRackhall(at.x, at.y, () => ownsId(s, f.ag, r.k)) < 1) return fel(); // maten kom aldrig fram
   if (!G || (V.vatska ? !t : !varorAv(s, f, r.v, G).includes(r.k))) return fel(); // slut
   const h = V.hylla ? hyllan(s, f).find(q => q.k === r.k) : undefined, n = h ? Math.min(r.n, h.n) : 1;
-  const pris = prisAv(s, f, r.v, r.k, G, n), kv = kvAv(s, f, r.v, r.k), far = n * kv * ((V.grund?.(r.k) ?? grundvarde(r.k) * M.varde(r.k)) + kundNoje(s, p, r.v, r.k)), b = betalar(betalVaror(M, G, []), G, pris);
+  const pris = prisAv(s, f, r.v, r.k, G, n), kv = kvAv(s, f, r.v, r.k), far = kv * kundFar(s, p, r.v, r.k, n, M), b = betalar(betalVaror(M, G, []), G, pris);
   if (!b) return fel();
   const betala = () => { if (p.gast) gastKund.betalar(s, f, p, b.betal); else for (const w of b.betal) flytta(s, w, M, G); };
   if (h) {

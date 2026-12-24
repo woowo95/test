@@ -164,7 +164,7 @@ SCENARIER.samlarklunga = {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) n += SIM.sakerPaRutan(s, prov, x + dx, y + dy).reduce((a, q) => a + q.n, 0);
         if (n > bv) { bv = n; bast = i; }
       }
-      if (bast < 0) continue;
+      if (bast < 0 || bv < 5) continue;
       fall++;
       if (process.env.KLUNGA) console.log('strand', seed, bast % W, Math.floor(bast / W), bv, SIM.hourOf(s.now));
       const x0 = bast % W, y0 = Math.floor(bast / W), fem = living(s).filter(q => SIM.ageOf(q, s.now) >= 14).slice(0, 5);

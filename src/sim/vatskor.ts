@@ -3,7 +3,7 @@
 // är rader i registret VATSKOR med färgen i paletten och de behållare den passar i. Salvan och benlimmet är inga vätskor men är
 // kladdiga och förvaras på samma sätt. Ett recept som ger något av dem behöver en ledig behållare som passar (tillverka.ts), och
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
-import { forstAv, rank, tingOf, Ting, ingenHar, tingLedigt, urHanden } from './agande';
+import { RECEPTVATTEN, forstAv, rank, tingOf, Ting, ingenHar, tingLedigt, urHanden } from './agande';
 import { BYN } from './egendom';
 import { krukSlagKrok, krukaAv, krukaMotEld, krukorFran, rutaVidEld, slappKruka, vatskaVidEld, vidBrinnande } from './kruka';
 import { DAY, HOUR, KrukBehov, Person, SEC, State, Task } from './typer';
@@ -122,6 +122,9 @@ export function passarI(v: VatskaId): readonly string[] {
 // ingen använder den (tingLedigt i agande.ts; p tar den, också ur handen den blivit kvar i, steg 16.3.446)
 export const ledigaFor = (s: State, v: VatskaId, p?: Person) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && passarI(v).includes(t.k) && tingLedigt(s, t, p)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || rank(p, a) - rank(p, b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först, och bland lika stora i ordningen redskapen tas (rank i agande.ts: eget, byns, lånat)
 export const ledigFor = (s: State, v: VatskaId, p?: Person) => ledigaFor(s, v, p)[0];
+// ... och de vattnet till ett recept ryms i (steg 16.3.456, stationsvarde.ts)
+export const karFor = passarI;
+export const receptKarl = () => karFor('vatten').filter(k => karRymmerAv(k) >= RECEPTVATTEN);
 // hur mycket av vätskan byn har, i alla behållare
 // kyrkans krukor (steg 10.3.23): ingen annan dricker ur dem
 const kyrkans = (t: Ting) => t.agare !== undefined && t.agare < 0;

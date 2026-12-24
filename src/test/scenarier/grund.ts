@@ -2606,6 +2606,33 @@ SCENARIER.djurstrid = {
   },
 };
 
+SCENARIER.bjornbort = {
+  text: 'Steg 9.2.30: björnen som går bort efter en strid börjar där den är när striden slutar. Den hoppar inte till den hen slogs mot, som kan ligga skadad långt därifrån',
+  kor: () => {
+    const s = createState(6, START);
+    let t0: number | undefined;
+    for (let t = s.now; t < s.now + 60 * DAY && t0 === undefined; t += 20 * 60_000) if (SIM.bjornarOf(s, t).length === 1) t0 = t;
+    if (t0 === undefined) return [['ett ögonblick med björnen', false]];
+    const json = JSON.stringify(s), hopp: number[] = [], isar: number[] = [];
+    for (let i = 0; i < 1200 && hopp.length < 20; i++) {
+      const k = migrate(JSON.parse(json)); k.now = t0 + (i % 60) * 60_000;
+      for (let r = 0; r < i; r++) SIM.rnd(k, 'bjorn');
+      const mor = SIM.bjornarOf(k, k.now).find(d => d.art === 'bjorn'), p = living(k)[0]; if (!mor) continue;
+      for (const q of living(k)) if (q !== p) { q.x = 2; q.y = 2; }
+      p.x = mor.x + 1; p.y = mor.y; p.task = undefined;
+      SIM.bjornSteg(k);
+      const g = k.kartStrider && SIM.djurIKartStrid(k, 'bjorn'); if (!g) continue;
+      for (let n = 0; k.kartStrider?.length && n < 3000; n++) { k.now += 1000; SIM.kartStridSteg(k, 1); }
+      const u = k.bjornUndan; if (!u || k.bjornFalld !== undefined) continue;
+      hopp.push(Math.hypot(u.x0 - g.k.x, u.y0 - g.k.y)); isar.push(Math.hypot(p.x - g.k.x, p.y - g.k.y));
+    }
+    return [
+      [`striderna slutar med björnen en bit från människan (${hopp.length} strider, som längst ${Math.max(...isar).toFixed(1)} rutor)`, hopp.length >= 10 && Math.max(...isar) > 1],
+      [`björnen går bort därifrån den är (som mest ${Math.max(...hopp).toFixed(2)} rutor bredvid)`, Math.max(...hopp) < 0.05],
+    ];
+  },
+};
+
 SCENARIER.bjornmote = {
   text: 'Steg 6.6.5: björnen möter folk. Ibland har den en eller två ungar med sig, som går tätt kring den och aldrig i vattnet. Den som är vaken, ute och kommer nära björnen möter den en gång per år: oftast blir hen rädd och drar sig undan, men björnen anfaller ibland, oftare när den har ungar, och då blir det en strid där den slår hårt',
   kor: () => {

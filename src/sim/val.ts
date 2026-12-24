@@ -26,12 +26,12 @@ import { GANG, gangKrok, kroppFart } from './gang';
 import { iVattnetNu, sjoNamn, sjoVid, strandNu, vattenNu } from './sjo';
 import { freeTools, take, tingOf } from './agande';
 import { PLATS } from './plats';
-import { vargLarm, vargSkydd, vargjaktFonster, vargjaktVal } from './varg';
-import { ROLLACT, hotKrok } from './roller';
+import { skyddMot, vargLarm, vargSkydd, vargjaktFonster, vargjaktVal } from './varg';
+import { LARMHOT, ROLLACT } from './roller';
 import { bjornjaktFonster, bjornjaktVal } from './bjorn';
 import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
-import { brandHetta, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
+import { brandHetta, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
 import { foodDays, foodDaysAll, rivalFlit } from './ekonomi';
 import { ACTS, WORK, redskapTal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
@@ -114,7 +114,7 @@ export { TRANGSEL, glesPlats } from './trangsel';
 import { SvalkaGor, VarmeGor, svalkaKrok, svalkaSatt, varmeSatt } from './varme';
 import { islagt, naSjon } from './is';
 import { seleVal } from './barsele';
-import { TORST, drickVal, torstVarre, torstig, tortarFarligt, vardarHamtar, vattenVal } from './torst';
+import { TORST, drickVal, narDoden, tarPa, torstVarre, torstig, tortarFarligt, vardarHamtar, vattenVal } from './torst';
 import { latrinFor } from './smuts';
 import { flyttArv, stationBrukad, bordenOf, ledigPlats, moblerKrok, sittAt, stationAt, stationDef, stationFor, storlekAv, vidStation } from './stationer';
 import { RATTER, TORKAS, TORK_RAD, type TorkSlag, grillTid, kanGrilla, kanTorka, torkArv, torkTid, torktKlart } from './matlagning';
@@ -588,6 +588,11 @@ const viloSkal = (v: Val) => (v.viloPlats = true);
 const paus = (v: Val, why: string) => { set(v, 'vila', why); v.paus = true; return true; }; // vilan när inget annat lockar (steg 11.1.72)
 // den som hört om gänget och varnat; skyddet mot det som hotar (den som hjälper vårdar den som blöder först)
 const varnatGang = (s: State, p: Person) => !!p.larm?.rovare?.varnat && vargLarm(s, p)?.vad === 'rovare';
+// Faran går före allt annat, men inte före det som redan dödar (steg 16.3.531): den som törsten eller hungern tär på väger hotet, eller branden, mot
+// den på Nöd, som den som blöder lite (torstVarre)
+// Ger hotets rad i LARMHOT när det vägs på Nöd: gänget sedan hen varnat (steg B.29), och de andra hoten för den som det tär på
+const hotVags = (s: State, p: Person) => { if (varnatGang(s, p)) return LARMHOT[vargLarm(s, p)!.vad]; const r = tarPa(p) ? LARMHOT[skyddMot(s, p) ?? ''] : undefined; return r?.varnar ? undefined : r; };
+function slackaRad({ s, p, v }: Ctx) { const br = brandVal(s, p); if (!br) return false; set(v, br.act, br.why); v.spot = br.spot; v.dur = br.dur; v.tool = br.tool; v.ref = br.ref; return true; }
 function skyddVal(s: State, p: Person, v: Val, sk: ReturnType<typeof vargSkydd> | ReturnType<typeof tornadoSkydd>) {
   if (!sk) return false;
   if (sk.act === ROLLACT.hjalpare) { const d = vardVal(s, p, false), q = d && living(s).find(x => x.id === d.ref); if (q && vardBehov(s, q, p)?.blod && varda(s, p, v, false)) return true; }
@@ -883,7 +888,7 @@ function forbKandidat(c: Ctx, f: ForbRad) {
 }
 // törsten som nöd: från TORST.farligt för alla. Den som ligger sjuk, är svag eller är ett litet barn sover annars förbi sitt
 // grundbehov (nivå 4), så för dem börjar den redan där man blir törstig, som hungern, och lusten växer med törsten (steg 13.10.13)
-const torstNod = ({ s, p, a, lazy }: Ctx) => tortarFarligt(p) ? VAL.nodTorst * nodUnder(p.torst, TORST.farligt)
+const torstNod = ({ s, p, a, lazy }: Ctx) => tortarFarligt(p) ? VAL.nodTorst * nodUnder(p.torst, TORST.farligt) * narDoden(p, p.torst)
   : torstig(p, lazy) && (a < ALDER.smabarn || ligger(p, s.now) || halsa(p) < KROPP.svag) ? VAL.nodTorst * (TORST.torstig + TORST.lat * lazy - p.torst) / (TORST.torstig + TORST.lat * lazy - TORST.farligt) : 0;
 const nodUnder = (x: number, grans: number) => 1 + clamp(1 - x / grans, 0, 1); // 1 vid gränsen, 2 vid noll (steg 13.8.9)
 // ett farligt behov (steg 15.1.4): törsten, hungern eller kylan vid de gränser där nödraderna tar över. Det avbryter ett långt
@@ -919,8 +924,8 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'stoppa', niva: 1, prova: ({ s, p, v, a }) => { if (a < ALDER.vuxen) return false; const d = stoppaVal(s, p); if (!d) return false; set(v, 'stoppa', d.why); v.spot = d.spot; v.ref = d.ref; v.dur = FANG.stoppMin * MIN; return true; } },
   { id: 'rusta', niva: 1, prova: ({ s, p, v }) => { const r = rustaVal(s, p); if (!r) return false; v.spot = r.spot; v.ref = r.ref; v.dur = 2 * MIN; return set(v, 'rusta', r.why); } }, // byta om inför strid (steg 8.7.8): hör till Försvara byn under Fara (steg 13.8.2)
   // den som vet om ett gäng varnar först, och gör sig sedan redo under Nöden (steg B.29, raden redo)
-  { id: 'skydd', niva: 1, prova: ({ s, p, v }) => varnatGang(s, p) ? skyddVal(s, p, v, tornadoSkydd(s, p)) : skyddVal(s, p, v, vargSkydd(s, p) ?? tornadoSkydd(s, p)) },
-  { id: 'brand', niva: 1, prova: ({ s, p, v }) => { const br = brandVal(s, p); if (!br) return false; set(v, br.act, br.why); v.spot = br.spot; v.dur = br.dur; v.tool = br.tool; v.ref = br.ref; return true; } },
+  { id: 'skydd', niva: 1, prova: ({ s, p, v }) => hotVags(s, p) ? skyddVal(s, p, v, tornadoSkydd(s, p)) : skyddVal(s, p, v, vargSkydd(s, p) ?? tornadoSkydd(s, p)) },
+  { id: 'brand', niva: 1, prova: c => !tarPa(c.p) && slackaRad(c) },
   // de vuxna som orkar bär undan maten från lagerplatserna vattnet kan nå, också på natten (flod.ts)
   { id: 'flod', niva: 1, prova: ({ s, p, v, a }) => {
     const fl = !s.flodHot || a < ALDER.vuxen || isSick(p, s.now) || !kanGa(p) ? undefined : flodUndan(s);
@@ -928,8 +933,10 @@ export const ARBETEN: readonly Arbete[] = [
     set(v, 'bara', fl.why); v.skal = 'flod'; v.spot = fl; v.dur = VAL.baraTim * HOUR; count(s, 'flod undan'); return true;
   } },
   // 2 Nöd och vård (sjuk, svag, fryser farligt, måste på toa genast)
-  // den som vet om ett gäng gör sig redo (steg B.29): hotet väger efter hur nära gänget är (rovarHot), så att bara det som är värre går före
-  { id: 'redo', niva: 2, poang: ({ s, p }) => varnatGang(s, p) ? VAL.nodHot * hotKrok.fara(s, p) : 0, prova: ({ s, p, v }) => skyddVal(s, p, v, vargSkydd(s, p)) },
+  // den som vet om ett gäng gör sig redo (steg B.29): hotet väger efter hur nära gänget är och hur starkt
+  // det är mot dem som står med hen (fara i LARMHOT), så att bara det som är värre går före. Vargen och björnen vägs här för den som törsten eller hungern tär på (hotVags)
+  { id: 'redo', niva: 2, poang: ({ s, p }) => VAL.nodHot * (hotVags(s, p)?.fara(s, p) ?? 0), prova: ({ s, p, v }) => skyddVal(s, p, v, vargSkydd(s, p)) },
+  { id: 'brandNod', niva: 2, poang: ({ s, p }) => tarPa(p) ? VAL.nodHot * brandNara(s, p) : 0, prova: slackaRad }, // branden för den som törsten eller hungern tär på (steg 16.3.531)
   // den som ser ett slagsmål går emellan eller går undan (steg 10.1.4, narStridVal i kartstrid.ts)
   { id: 'slagsmal', niva: 2, poang: ({ s, p }) => narStridVal(s, p) ? VAL.nodStrid : 0, prova: ({ s, p, v }) => { const d = narStridVal(s, p); if (!d) return false; set(v, d.act, d.why); v.spot = d.spot; v.dur = d.dur; v.ref = d.ref; return true; } },
   // den som är mycket hungrig (under det man äter av även när maten ska räcka, VARDRATT.snal) går till maten före vilan, och
@@ -947,7 +954,7 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'vardaSig', niva: 2, poang: ({ s, p }) => VAL.nodSar * (1 - forbandHot(s, p)), prova: ({ s, p, v }) => varda(s, p, v, true) }, // sina egna sår: trycka på, lägga förband och rengöra (steg 2.5.2)
   { id: 'toaGenast', niva: 2, minAlder: ALDER.smabarn, poang: ({ p }) => p.toa < KROPP.toaGenast ? VAL.nodToa * nodUnder(p.toa, KROPP.toaGenast) : 0, prova: ({ s, p, v }) => p.toa < KROPP.toaGenast && toaVal(s, p, v, 'Måste gå på toa genast') },
   { id: 'torstFarligt', niva: 2, poang: c => torstNod(c), prova: c => torstNod(c) > 0 && kanGa(c.p) && dricka(c.s, c.p, c.v) },
-  { id: 'hungrig', niva: 2, poang: ({ p }) => VAL.nodSvalt * nodUnder(p.hunger, KROPP.hungrig * VARDRATT.snal), prova: ({ s, p, v, a }) => (p.hunger < KROPP.hungrig * VARDRATT.snal || a < ALDER.smabarn || ligger(p, s.now) || halsa(p) < KROPP.svag) && kanGa(p) && ataVal(s, p, v) },
+  { id: 'hungrig', niva: 2, poang: ({ p }) => VAL.nodSvalt * nodUnder(p.hunger, KROPP.hungrig * VARDRATT.snal) * narDoden(p, p.hunger), prova: ({ s, p, v, a }) => (p.hunger < KROPP.hungrig * VARDRATT.snal || a < ALDER.smabarn || ligger(p, s.now) || halsa(p) < KROPP.svag) && kanGa(p) && ataVal(s, p, v) },
   { id: 'smabarn', niva: 2, poang: ({ a }) => a < ALDER.smabarn ? VAL.nodVila : 0, prova: ({ v, a }) => a < ALDER.smabarn && set(v, 'sova', 'Är ett litet barn') },
   { id: 'sjuk', niva: 2, poang: ({ s, p }) => ligger(p, s.now) ? VAL.nodVila : 0, prova: ({ s, p, v }) => ligger(p, s.now) && set(v, 'sova', forSig(s, p) ? FOR_SIG : 'Är sjuk') }, // med feber eller svårt sjuk lägger man sig (steg 9.5.1)
   { id: 'svag', niva: 2, poang: ({ p }) => halsa(p) < KROPP.svag ? VAL.nodVila : 0, prova: ({ p, v }) => halsa(p) < KROPP.svag && set(v, 'sova', 'Är för svag för att orka något') }, // också av blodförlust och smärta (halsa.ts)

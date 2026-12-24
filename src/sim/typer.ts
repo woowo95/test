@@ -274,7 +274,7 @@ export interface Person {
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): arbetade timmar (tiden gånger fliten, rivalFlit), timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
-  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; n?: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); n = så många hen visste att hotet var då (steg 16.3.481); vard = den fallne hen tog mod till sig för (steg 16.3.371)
+  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; n?: number; vard?: number; mot?: number /* hotets kraft delat med kraften hos dem som står med hen, högst 1 (steg 16.3.531) */ }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); n = så många hen visste att hotet var då (steg 16.3.481); vard = den fallne hen tog mod till sig för (steg 16.3.371)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
   stod?: string; // stödet hen bär för ett sår, en rad i PROTESER med skador (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111, protes.ts)
   forbandMed?: number; ropT?: number; // remsorna i bältet och när hen senast ropade på hjälp (steg 9.5.16, halsa.ts)
@@ -610,6 +610,8 @@ export interface State {
   rovareFler?: import('./rovare').Rovarflock[]; // flockar som väntar på att få gå (steg 8.7.18)
   rovare?: import('./rovare').Rovarflock; rovarNr?: number; rovarVila?: number; // rövarflocken på kartan, hur många som kommit och när nästa tidigast kommer (steg 4.4.5, rovare.ts)
   klaner?: import('./klaner').Klan[]; klanNr?: number; // klaner = grannklanerna i en sparad by från före v531, som blir världens byar (steg 11.2.15, grannbyar.ts); klanNr = nästa nummer för en grannbys förbindelse
+  stationsVikt?: Record<string, number>; // det som väntar på varje station byn saknar, vikten × bristen och försöken, räknat en gång i timmen (steg 16.3.456 och 16.3.486, stationsvarde.ts)
+  fordonsVarde?: Record<string, number>; // vad stenen byn inte kan köra är värd, på fordonet som kan köra den, räknat en gång i timmen (steg 16.3.457, stationsvarde.ts)
   projektSaknar?: Record<string, import('./projekt').ProjektSaknar>; // det byns projekt saknar, per material, räknat en gång i timmen (steg 10.5.17, projekt.ts)
   handelsMal?: import('./handel').HandelsMal; // varorna byn gör att byta med handlaren, räknat en gång i timmen (steg 10.5.13, handel.ts)
   epidemi?: { k: import('./sjukdom').SjukId; ids: number[]; skriven?: 1 }; // utbrottet som pågår (steg 9.5.5, sjukdom.ts)
