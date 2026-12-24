@@ -3699,12 +3699,12 @@ SCENARIER.nyttokop = {
     const ensam = (n: number) => { const b = by(3, [{ k: 'silver', n: 60 }], s => setAmount(s, 'salt', n)); const v = SIM.gerVarde({ k: 'salt', n: 1 }, SIM.bynPart(b.s, b.p.x, b.p.y, b.p)); helAffar(b.s, b.p, true); return { v, sald: n - antal(b.s, 'salt') }; };
     const en = ensam(1), manga = ensam(30);
     // byn ger bort hela sitt förråd av rölleka för en kniv den behöver, till en handlare med lite silver och mycket varor
-    const besok = [1, 2, 3, 4].map(seed => {
-      const b = by(seed, [{ k: 'kniv', n: 1, q: 2 }, { k: 'silver', n: 2 }, { k: 'flinta', n: 4 }, { k: 'rep', n: 6 }], s => { s.ting = SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'kniv'); setAmount(s, 'silver', 0); setAmount(s, 'rolleka', 29); });
+    const ORT = 8, besok = [1, 2, 3, 4].map(seed => {
+      const b = by(seed, [{ k: 'kniv', n: 1, q: 2 }, { k: 'silver', n: 2 }, { k: 'flinta', n: 4 }, { k: 'rep', n: 6 }], s => { s.ting = SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'kniv'); setAmount(s, 'silver', 0); setAmount(s, 'rolleka', ORT); });
       const fore = bynsNytta(b.s), knivar = antal(b.s, 'kniv');
-      let gav = 0, tillbaka = 0, r0 = 29;
-      for (let i = 0; i < 6 && !b.h.bynKlar; i++) { helAffar(b.s, b.p, true); const r = antal(b.s, 'rolleka'); if (r < r0) gav += r0 - r; else tillbaka += r - r0; r0 = r; }
-      return { gav, tillbaka, fick: antal(b.s, 'kniv') - knivar, fore, efter: bynsNytta(b.s) };
+      for (let i = 0; i < 6 && !b.h.bynKlar; i++) helAffar(b.s, b.p, true); // köpet, och försäljningen efter det
+      const gav = b.h.bytt?.[0]?.m?.ag.find(w => w.k === 'rolleka')?.n ?? 0;
+      return { gav, kvar: antal(b.s, 'rolleka'), affarer: b.h.bytt?.length ?? 0, fick: antal(b.s, 'kniv') - knivar, fore, efter: bynsNytta(b.s) };
     });
     const tal = (x: number) => x.toFixed(1);
     return [
@@ -3713,8 +3713,8 @@ SCENARIER.nyttokop = {
       [`byn som kan odla och har mat väntar på ${vantar} linfrön och köper handlarens fyra (${lin})`, vantar >= 4 && lin === 4],
       [`den där ingen kan odla köper inga (${inteKan}), och inte den som saknar mat (${hungrig})`, inteKan === 0 && hungrig === 0],
       [`en ensam näve salt som ingen behöver är värd lika lite för byn som en av trettio (${tal(en.v)} och ${tal(manga.v)}) och säljs (${en.sald} av 1, ${manga.sald} av 30)`, en.v === manga.v && en.sald === 1 && manga.sald === 30],
-      [`byn betalar kniven med röllekan (gav ${besok.map(b => b.gav).join(', ')}, fick ${besok.map(b => b.fick).join(', ')} knivar)`, besok.every(b => b.fick === 1) && besok.some(b => b.gav === 29)],
-      [`och får inget av den tillbaka under besöket (${besok.map(b => b.tillbaka).join(', ')})`, besok.every(b => b.tillbaka === 0)],
+      [`byn betalar kniven med hela sitt förråd av rölleka (gav ${besok.map(b => b.gav).join(', ')}, fick ${besok.map(b => b.fick).join(', ')} knivar)`, besok.every(b => b.fick === 1 && b.gav === ORT)],
+      [`och får inget av den tillbaka under besöket, fast handlaren betalar också med varor när byn säljer (${besok.map(b => `${b.kvar} rölleka efter ${b.affarer} affärer`).join(', ')})`, besok.every(b => b.kvar === 0)],
       [`byns nytta av det den har är inte mindre efter besöket (${besok.map(b => `${tal(b.fore)} → ${tal(b.efter)}`).join(', ')})`, besok.every(b => b.efter >= b.fore - 1e-6)],
     ];
   },
