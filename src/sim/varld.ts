@@ -430,7 +430,7 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     const NYTT: Record<string, string> = { Matförrådet: 'Matförråd', Vedlagret: 'Vedlager', Materiallagret: 'Materiallager', Redskapsförrådet: 'Redskapsförråd', Utlagret: 'Utlager' };
     for (const z of [...s.lagren ?? [], ...(s.varld?.rader ?? []).flatMap(r => r.minne?.lager ?? [])]) { const [ord, nr] = (z.namn ?? '').split(' '); if (z.slag && NYTT[ord!]) z.namn = nr ? `${NYTT[ord!]} ${nr}` : NYTT[ord!]; }
   }],
-  [95, 'texterna skriver spelets tid (steg 16.3.533): det som redan står i loggen, notiserna, krönikan och skälen säger år i stället för dygn', s => {
+  [101, 'texterna skriver spelets tid (steg 16.3.533): det som redan står i loggen, notiserna, krönikan och skälen säger år i stället för dygn', s => {
     const ar = (t: string) => t.replace(/\bdygn\b/g, 'år');
     for (const l of s.log) l.text = ar(l.text);
     for (const n of s.notiser?.lista ?? []) n.rader = n.rader.map(ar);
