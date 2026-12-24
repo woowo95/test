@@ -5,7 +5,7 @@ import { bynsMitt, utanforByn } from './omrade';
 import { freeTools, ledigtTing } from './agande';
 import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
-import { allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
+import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
 import { groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
@@ -218,18 +218,21 @@ export function overHus(s: State, k: Stock) {
   const hus = housesOf(s).filter(h => h.klar);
   return hus.length > 0 && stockRutor(k).some(i => { const x = i % W, y = Math.floor(i / W); return hus.some(h => iHusRek(h, x, y)); });
 }
-export const stockOverHus = (s: State) => stocks(s).find(k => k.ved > 0 && overHus(s, k));
+// stammarna som går att ta hand om: inte de som ligger i en översvämning eller bakom den (garAttNa i lager.ts). Det som är på väg in
+// (stockLager), det som väljs och det som huggs frågar alla här
+export const stockarNas = (s: State) => s.flod ? stocks(s).filter(k => garAttNa(s, k.x, k.y)) : stocks(s);
+export const stockOverHus = (s: State) => stockarNas(s).find(k => k.ved > 0 && overHus(s, k));
 // stammen p själv fällt och som inte är huggen än (steg 9.2.87): hela trädet tas om hand innan nästa fälls
 // den fällda stammen blir virke när byn saknar det och stammen räcker, annars ved: valet för alla som tar hand om en stam (steg 13.10.26)
 export const stamTill = (s: State, k: Stock): 'klyva' | 'hugga' => k.ved >= SKOG.virkeVed && amountOf(s, 'virke') < virkeKrok.mal(s) ? 'klyva' : 'hugga';
 export const virkeKrok: { mal: (s: State) => number } = { mal: () => 0 }; // bufferten (sätts av forradsmal.ts)
-export const egenStock = (s: State, p: Person) => stocks(s).find(k => k.ved > 0 && k.av === p.id);
+export const egenStock = (s: State, p: Person) => stockarNas(s).find(k => k.ved > 0 && k.av === p.id);
 // det som ligger i de fällda stammarna i byn, i hela saker (steg 16.3.136): veden och virket som kan klyvas ur dem. Det räknas som
 // lager på väg i förrådsmålen (paVag i forradsmal.ts), så att värdet av att fälla ett nytt träd sjunker av sig självt genom bristen
 // medan stammarna ligger. Samma trä räknas i båda: stammen blir det byn saknar (stamTill). utom: stammar någon redan tar hand om
 export function stockLager(s: State, utom?: (k: Stock) => boolean): Record<string, number> {
   let ved = 0, virke = 0;
-  for (const k of stocks(s)) {
+  for (const k of stockarNas(s)) {
     if (!(k.ved > 0) || utanforByn(s, k.x, k.y) > 0 || utom?.(k)) continue;
     ved += Math.floor(k.ved + 1e-9); virke += Math.floor(k.ved / SKOG.virkeVed + 1e-9);
   }
@@ -264,7 +267,7 @@ export function stamTakt(s: State, p: Person, act: StamAct, ved: number, grenar:
 const nearestStock = (s: State, p?: Person, act: StamAct = 'hugga') => {
   const over = stockOverHus(s) ?? (p && egenStock(s, p));
   if (over) return over;
-  const b = groundOf(s).built, kvar = stocks(s).filter(k => stamSaker(act, k.ved) > 0);
+  const b = groundOf(s).built, kvar = stockarNas(s).filter(k => stamSaker(act, k.ved) > 0);
   const site = kvar.filter(k => b?.[tileOf(k.x, k.y)]); // stammarna där huset ska stå först
   if (site.length || !p) return (site.length ? site : kvar).sort((a, c) => utanforByn(s, a.x, a.y) - utanforByn(s, c.x, c.y))[0];
   let best: Stock | undefined, bv = -1;
@@ -382,7 +385,7 @@ export function rotStumps(s: State) {
 // hugg ut ved och grenar ur en stam; ger det som blev, och tar bort stammen när den är slut. Grenarna dras bara när de tas med
 // (med, steg 12.1.218); de som är kvar när veden är slut (kvar) blir en hög grenar på rutan (steg.ts)
 export function chopStock(s: State, ref: number | undefined, amount: number, med = 1) { // med: den del av grenarna som följer med (steg 13.8.4)
-  const k = stocks(s).find(q => q.id === ref);
+  const k = stockarNas(s).find(q => q.id === ref); // har vattnet nått stammen medan någon hugger slutar arbetet
   if (!k) return undefined;
   const ved = Math.min(k.ved, amount), gr = med * Math.min(k.grenar, ved * SKOG.stamGrenar / SKOG.stamVed);
   k.ved -= ved; k.grenar -= gr;
@@ -392,9 +395,10 @@ export function chopStock(s: State, ref: number | undefined, amount: number, med
 }
 
 // finns det en stam att klyva (utan att leta upp den närmaste)
-export const finnsKlyvStam = (s: State) => (s.stockar ?? []).some(k => k.ved >= SKOG.virkeVed);
+export const finnsKlyvStam = (s: State) => stockarNas(s).some(k => k.ved >= SKOG.virkeVed);
 // virket räknas som till hands när det kan klyvas: en fälld stam och en yxa i byn (naraByn i fynd.ts, steg 10.2.40)
-NARA.virke = s => finnsKlyvStam(s) && tingOf(s).some(q => iSlag(q.k, 'yxa'));
+NARA.virke = s => finnsKlyvStam(s) && tingOf(s).some(q => iSlag(q.k, 'yxa') && tingNas(s, q));
+export const klyvStam = (s: State) => stockarNas(s).filter(k => k.ved >= SKOG.virkeVed).sort((a, c) => utanforByn(s, a.x, a.y) - utanforByn(s, c.x, c.y))[0];
 // en vuxen med en ledig yxa som ska skaffa ved: hugga en fälld stam eller fälla ett träd. Utan yxa görs en som projekt
 // (withTools i val.ts, steg 6.2.17), eller samlas grenar
 export function axeTask(s: State, p: Person): { act: Act; x: number; y: number; ref?: number; dur?: number; why: string } | undefined {

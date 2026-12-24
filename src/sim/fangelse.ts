@@ -1,4 +1,5 @@
 import { husIMening } from './ord';
+import { tingNas } from './lager';
 import { isLight } from './tid';
 import { DAY, HOUR, MIN, Person, State, W } from './typer';
 import { balans } from './balans';
@@ -204,7 +205,7 @@ function krukan(s: State, p: Person, hus: number) {
     if (fri && pl) { urHanden(fri); fri.fhus = hus; fri.inne = { v: 'latrin', n: 0, t: s.now }; fri.x = pl.x; fri.y = pl.y; count(s, 'fange_kruka_dit'); }
     return;
   }
-  if (k.hos !== undefined) return;
+  if (k.hos !== undefined || !tingNas(s, k)) return;
   const pl = krukPlats(s, hus);
   if (!(k.inne?.n ?? 0)) {
     // en kruka som ställts ner på vägen (avbryt i lager.ts) bärs tillbaka

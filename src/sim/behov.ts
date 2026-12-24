@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
-import { amountOf, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { tingNas, amountOf, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -584,21 +584,21 @@ function ownedKind(s: State, p: Person, k: string) {
 // tot = habitTotal(p), som räknas en gång när samma person frågas om flera slag
 // p saknar redskapet: hen arbetar med det och äger inget, eller byn har inget av slaget och det behövs i ett arbete som inte
 // går utan det (yxan för att fälla träd, steg 4.5.4.16), så att man vill köpa det av handlaren
-const needsTool = (s: State, p: Person, k: string, tot = habitTotal(p)) => ownedKind(s, p, k) === 0 && (habitShare(p, actsOf(k), tot) > 0.1 || kravs(k) && !tingOf(s).some(t => t.k === k));
+const needsTool = (s: State, p: Person, k: string, tot = habitTotal(p)) => ownedKind(s, p, k) === 0 && (habitShare(p, actsOf(k), tot) > 0.1 || kravs(k) && !tingOf(s).some(t => t.k === k && tingNas(s, t)));
 const KRAVS: Record<string, boolean> = {}; // ur registret, en gång per slag
 const kravs = (k: string) => KRAVS[k] ??= actsOf(k).some(a => ACTS[a].redskap?.[k]?.kravs);
-const ensam = (s: State, k: string) => kravs(k) && tingOf(s).filter(t => t.k === k).length <= 1;
+const ensam = (s: State, k: string) => kravs(k) && tingOf(s).filter(t => t.k === k && tingNas(s, t)).length <= 1;
 // ett redskap p har över: hen har fler av slaget, eller arbetar knappt med det och det är inte byns enda av ett slag som ett
 // arbete inte går utan (steg 4.5.4.16). Inte det hen arbetar med just nu eller har på sig.
 // Det i bäst skick, och av dem det första bland tingen
 // en sak som går att lämna ifrån sig är färdig, tom och inte i någons hand (steg 16.3.418): en obränd kruka, ett halvt arbete,
-// en kruka med något i och det någon bär är upptagna. Alla vägar bort från ägaren (redskapen, det övriga och byns egna) frågar den
-const garAttGe = (t: Ting) => t.hos === undefined && t.bar === undefined && t.ler === undefined && t.inne === undefined && t.kok === undefined && t.halv === undefined && t.helig === undefined && t.lass === undefined;
+// en kruka med något i och det någon bär är upptagna, och det som ligger i en översvämning kommer ingen åt (tingNas i lager.ts). Alla vägar bort från ägaren (redskapen, det övriga och byns egna) frågar den
+const garAttGe = (s: State, t: Ting) => tingNas(s, t) && t.hos === undefined && t.bar === undefined && t.ler === undefined && t.inne === undefined && t.kok === undefined && t.halv === undefined && t.helig === undefined && t.lass === undefined;
 function spare(s: State, p: Person, k: string, tot = habitTotal(p)) {
   if ((habitShare(p, actsOf(k), tot) >= 0.03 || ensam(s, k)) && ownedKind(s, p, k) < 2) return;
   if (VATTENKARL.includes(k) && bynsKarl(s) <= karlBehov(s)) return; // byn behöver kärlen till djurens vatten (steg 15.1.198)
   let best: Ting | undefined;
-  for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && garAttGe(t) && (!best || t.c > best.c)) best = t;
+  for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && garAttGe(s, t) && (!best || t.c > best.c)) best = t;
   return best;
 }
 function give(t: Ting, g: Person, m: Person) {
@@ -653,7 +653,7 @@ export const BRUK_REDSKAP: BrukRad = {
   kandidater: (s, p) => {
     const tot = habitTotal(p), ager = new Set<string>();
     for (const t of tingOf(s)) if (t.agare === p.id) ager.add(t.k);
-    return REDSKAP_SLAG.filter(k => !ager.has(k) && (habitShare(p, actsOf(k), tot) > 0.1 || kravs(k) && !tingOf(s).some(t => t.k === k))); // needsTool, med det ägda räknat en gång
+    return REDSKAP_SLAG.filter(k => !ager.has(k) && (habitShare(p, actsOf(k), tot) > 0.1 || kravs(k) && !tingOf(s).some(t => t.k === k && tingNas(s, t)))); // needsTool, med det ägda räknat en gång
   },
 };
 // plaggen efter det man bär: p saknar ett plagg som passar hen och som hen skulle ta på sig (plaggPoang) när hen inte äger
@@ -676,7 +676,7 @@ export const BRUK_PLAGG: BrukRad = {
   id: 'plagg', namn: 'plagg', ar: k => !!SAKER[k]?.klad, ting: true,
   saknar: (s, p, k) => kladFor(s, p, k) && !agerPa(s, p, k) && brukKrok.plaggVill(s, p, k) ? 1 : 0,
   behall: (s, p, k) => tingOf(s).filter(t => t.agare === p.id && t.k === k).length - (BRUK_PLAGG.over!(s, p, k) ? 1 : 0),
-  over: (s, g, k) => tingOf(s).find(t => t.agare === g.id && t.k === k && t.bar !== g.id && t.hos === undefined && t.halv === undefined && t.helig === undefined && t.lass === undefined && (!kladFor(s, g, k) || agerPa(s, g, k, t))),
+  over: (s, g, k) => tingOf(s).find(t => t.agare === g.id && t.k === k && t.bar !== g.id && t.hos === undefined && t.halv === undefined && t.helig === undefined && t.lass === undefined && tingNas(s, t) && (!kladFor(s, g, k) || agerPa(s, g, k, t))),
   kandidater: s => { const k = new Set<string>(); for (const t of tingOf(s)) if (SAKER[t.k]?.klad && t.agare !== undefined && t.agare !== BYN) k.add(t.k); return k; }, // plagg som någon i byn äger
 };
 // djuren ägs som sakerna (steg 15.1.164, Ägande: Djuren ägs som sakerna): ett levande djur är värt det det ger. En vuxen som inte
@@ -723,7 +723,7 @@ export const ovrigtKrok = {
   lasVarde: (_s: State, _p: Person, _t: Ting) => 0, // hur mycket p vill behålla skriften t, 0–1 (skrift.ts)
 };
 // ett ting av slaget k som g äger och kan lämna ifrån sig: färdigt, tomt, inte i någons hand och inte det g behåller (utom)
-const ledigtTing = (s: State, g: Person, k: string, utom: readonly Ting[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && garAttGe(t)).sort((a, b) => b.c - a.c)[0];
+const ledigtTing = (s: State, g: Person, k: string, utom: readonly Ting[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && garAttGe(s, t)).sort((a, b) => b.c - a.c)[0];
 const sakerSom = (ar: (k: string) => boolean) => { let l: string[] | undefined; return () => l ??= SAK_LIST.filter(ar); };
 // pyntet (pynt.ts): den vuxna som sover inne och inte har något pynt saknar ett, och behåller det hen har
 const pyntSaker = sakerSom(k => ovrigtKrok.pynt(k));
@@ -998,9 +998,9 @@ function bynBuffert(s: State, b: Behov, ager = BARA_BYN) {
   return { har, buf };
 }
 // redskapen i gruppen g som byn har, och hur många den vill ha
-const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.halv === undefined);
+const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.halv === undefined && tingNas(s, t));
 // byns egna redskap i gruppen som inte används eller är utlånade
-const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(t) && t.krok === undefined);
+const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(s, t) && t.krok === undefined);
 // de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
 // alla = också dem som saknar det för ett annat bruk (plagget, pyntet, instrumentet, behållaren, steg 16.3.459)
 const saknasCache = fragMinne<{ t: number; m: Map<string, number>; alla: Map<string, number> }>();

@@ -24,7 +24,7 @@ import { andlighet, troNamn, troende } from './religion';
 import { rivStation, stationerOf } from './stationer';
 import { LARM, larma } from './rykten';
 import { horsel } from './halsa';
-import { amountOf, addTo, iRackhall, ownsAmount } from './lager';
+import { tingNas, amountOf, addTo, iRackhall, ownsAmount } from './lager';
 import { SAKER, SAK_LIST, viktOf } from './saker';
 import { vaken } from './handlingar';
 import { kartStridAv } from './kartstrid';
@@ -147,7 +147,7 @@ function taMedSaker(s: State, f: Rovarflock, m?: Person, tagna?: Map<number, num
 // som tog det (s.gastTing). Budet faller när tinget inte finns kvar i byn (kyrka.ts); fälls hen ligger tinget kvar som ett vanligt mästerverk
 function taHeligaTing(s: State, f: Rovarflock, k: Klan | undefined) {
   const tagna = new Map<number, number>(), folk = f.folk.map(id => gastAv(s, id)).filter(q => !!q && q.died === undefined) as Person[];
-  const heliga = tingOf(s).filter(t => t.helig !== undefined);
+  const heliga = tingOf(s).filter(t => t.helig !== undefined && tingNas(s, t));
   for (let i = 0; i < heliga.length && folk.length; i++) {
     const t = heliga[i], r = folk[i % folk.length];
     if ((tagna.get(r.id) ?? 0) >= RADER.hamndSaker) break;
@@ -188,7 +188,7 @@ export function iFarten(s: State, f: Rovarflock, r: Person, dtSec: number) {
   const g = r.gast!;
   if (g.grep || g.bar || !chance(s, RADER.ifarten, dtSec, 'rovare')) return;
   const nas = (a: { k: string; x: number; y: number }) => { const x = a.x + 0.5, y = a.y + 0.5; return Math.hypot(x - r.x, y - r.y) <= RADER.ifartenNara && grundvarde(a.k) > 0 && viktOf(a.k) <= ROVARE.bar && !dorrMellan(s, r, { x, y }); };
-  const hogar = (s.stackar ?? []).filter(a => a.n >= 1 && !SAKER[a.k]?.redskap && nas(a) && iRackhall(r.x, r.y, () => amountOf(s, a.k), b => b === a) >= 1), ting = tingOf(s).filter(framme).filter(nas);
+  const hogar = (s.stackar ?? []).filter(a => a.n >= 1 && !SAKER[a.k]?.redskap && nas(a) && iRackhall(r.x, r.y, () => amountOf(s, a.k), b => b === a) >= 1), ting = tingOf(s).filter(framme).filter(t => tingNas(s, t) && nas(t));
   if (!hogar.length && !ting.length) return;
   const emot = living(s).filter(q => !q.gast && hindrar(s, q)), fri = (a: { x: number; y: number }) => !emot.some(q => Math.hypot(q.x - a.x - 0.5, q.y - a.y - 0.5) <= RADER.ifartenFri);
   const bast = <A extends { k: string; x: number; y: number }>(l: A[]) => l.filter(fri).sort((a, b) => grundvarde(b.k) - grundvarde(a.k))[0], a = bast(hogar), t = bast(ting);

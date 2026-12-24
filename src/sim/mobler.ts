@@ -36,7 +36,7 @@ import { isSick } from './sjukdom';
 import { gruppOf } from './saker';
 import { knows } from './teknik';
 import { Task, W } from './typer';
-import { put } from './lager';
+import { tingNas, put } from './lager';
 import { tileOf } from './mark';
 import { ACTS } from './handlingar';
 import { HOUR, Person, State } from './typer';
@@ -142,7 +142,7 @@ function finarePlatser(s: State, niva = bastNiva(s)) {
 }
 export const sateMal = (s: State) => finarePlatser(s).length;
 // den bästa lediga pallen eller stolen i byn
-const friSate = (s: State) => tingOf(s).filter(t => gruppOf(t.k) === 'sate' && ingenHar(t) && !t.halv).sort((a, b) => (SATEN[b.k] ?? 0) - (SATEN[a.k] ?? 0) || a.id - b.id)[0];
+const friSate = (s: State) => tingOf(s).filter(t => gruppOf(t.k) === 'sate' && ingenHar(t) && !t.halv && tingNas(s, t)).sort((a, b) => (SATEN[b.k] ?? 0) - (SATEN[a.k] ?? 0) || a.id - b.id)[0];
 // platsen där den lediga sittplatsen gör mest nytta: den sämsta platsen hemma som den är bättre än
 export function sattaPlats(s: State) {
   const f = friSate(s);

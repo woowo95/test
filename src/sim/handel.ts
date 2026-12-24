@@ -42,7 +42,7 @@ import { rivalFlit } from './ekonomi';
 import { grundvarde, VARDE } from './varde';
 import { SAKER, arPengar, pengarSlag, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
-import { amountOf } from './lager';
+import { tingNas, garAttNa, amountOf } from './lager';
 import { arMaterial, villHaAv } from './forradsmal';
 import { ARBETE } from './varde';
 import { type Behov, DELA, bynKopAntal, kopValt, forByn, villGrupp, projektFattas, bynBehov, behovAv, nyttaAv, betalVaror, betalaAv, bynPart, genomfor, luraI, personPart } from './behov';
@@ -174,7 +174,7 @@ export const silverPerTimme = (s: State, k: string) => grundvarde(k) * handelsPr
 // det som finns av gruppen eller materialet g över bufferten, alla ägare räknade: slagen, finast först
 function overBufferten(s: State, g: string): string[] {
   if (!GORS[g]) return Array(Math.max(0, Math.floor(amountOf(s, g) - (arMaterial(g) ? villHaAv(s, g) : 0) + 1e-9))).fill(g);
-  const ks = tingOf(s).map(t => t.halv ? t.halv.gor : t.k).filter(k => GORS[g].includes(k)).sort((a, b) => silverVarde(s, b) - silverVarde(s, a));
+  const ks = tingOf(s).filter(t => tingNas(s, t)).map(t => t.halv ? t.halv.gor : t.k).filter(k => GORS[g].includes(k)).sort((a, b) => silverVarde(s, b) - silverVarde(s, a));
   return ks.slice(0, Math.max(0, ks.length - villGrupp(s, g)));
 }
 const silverVarde = (s: State, k: string) => grundvarde(k) * handelsPris(s, k);
@@ -611,7 +611,7 @@ function gaTill(s: State, h: Handlare) {
 function matHog(s: State, x: number, y: number) {
   let best: { x: number; y: number } | undefined, bd = Infinity;
   for (const a of stacksOf(s)) {
-    if (!isFood(a.k) || a.n < 1) continue;
+    if (!isFood(a.k) || a.n < 1 || !garAttNa(s, a.x, a.y)) continue;
     const d = Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y);
     if (d < bd) { bd = d; best = { x: a.x + 0.5, y: a.y + 0.5 }; }
   }
@@ -922,7 +922,7 @@ function hamtaVid(s: State, p: Person, byn: boolean, w: Vara, fran: { x: number;
   if (w.t) return w.t.hos === p.id || w.t.x === undefined || w.t.y === undefined ? undefined : { x: w.t.x + 0.5, y: w.t.y + 0.5 };
   let b: { x: number; y: number } | undefined, bd = Infinity;
   for (const a of stacksOf(s)) {
-    if (a.k !== w.k || (byn ? a.n - sumOf(a.ag) : a.ag?.[p.id] ?? 0) < 0.5) continue;
+    if (a.k !== w.k || (byn ? a.n - sumOf(a.ag) : a.ag?.[p.id] ?? 0) < 0.5 || !garAttNa(s, a.x, a.y)) continue;
     const d = Math.hypot(a.x + 0.5 - fran.x, a.y + 0.5 - fran.y);
     if (d < bd) { bd = d; b = { x: a.x + 0.5, y: a.y + 0.5 }; }
   }

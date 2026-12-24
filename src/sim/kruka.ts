@@ -125,7 +125,7 @@ export function krukaBrannaVal(s: State, p: Person, g?: string) {
   if (ageOf(p, s.now) < ALDER.vuxen || !tingOf(s).some(t => t.ler !== undefined && t.ler >= 1)) return undefined;
   const f = ELDARBETEN.krukaBranna!.eld(s, p);
   if (!f) return undefined;
-  const k = tingOf(s).filter(t => t.ler !== undefined && t.ler >= 1 && (g === undefined || gruppOf(t.k) === g) && (t.agare === p.id || t.agare === BYN) && paRuta(t) && !vidBrinnande(s, t) && !barsTillEld(s, p, t)).map(t => ({ t, b: krukaBrannBrist(s, t, p), d: Math.hypot(t.x! - p.x, t.y! - p.y) })).sort((a, b) => b.b - a.b || a.d - b.d)[0]?.t;
+  const k = tingOf(s).filter(t => t.ler !== undefined && t.ler >= 1 && (g === undefined || gruppOf(t.k) === g) && (t.agare === p.id || t.agare === BYN) && paRuta(t) && tingNas(s, t) && !vidBrinnande(s, t) && !barsTillEld(s, p, t)).map(t => ({ t, b: krukaBrannBrist(s, t, p), d: Math.hypot(t.x! - p.x, t.y! - p.y) })).sort((a, b) => b.b - a.b || a.d - b.d)[0]?.t;
   const at = k && rutaVidEld(s, f, k.x!, k.y!);
   return k && at ? { t: k, at, f } : undefined;
 }
@@ -138,7 +138,7 @@ export const krukSlagKrok = { brist: (_s: State, _k: string, _raknas?: (t: Ting)
 export function krukaBrist(s: State, k: string, raknas?: (t: Ting) => boolean) {
   const g = gruppOf(k), vill = REDSKAPMAL[g] ? villAv(s, g) : 0, slag = krukSlagKrok.brist(s, k, raknas);
   if (vill <= 0) return slag;
-  const har = tingOf(s).reduce((n, q) => n + (gruppOf(q.k) === g && (!raknas || raknas(q)) ? 1 : 0), 0);
+  const har = tingOf(s).reduce((n, q) => n + (gruppOf(q.k) === g && tingNas(s, q) && (!raknas || raknas(q)) ? 1 : 0), 0);
   return Math.max(clamp(1 - har / vill, 0, 1), slag);
 }
 // den som bränner den torra krukan t räknar de färdiga och de som är på väg till elden eller bränns (brandEllerPaVag, steg 16.3.496)
@@ -148,7 +148,7 @@ export const krukaBrannUppgift = (t: Ting) => ({ act: 'krukaBranna' as const, te
 // framme vid krukan: hen tar upp den och bär den mot elden
 export function krukaBrannUpp(s: State, p: Person, tk: Task) {
   const k = tingOf(s).find(t => t.id === tk.ref);
-  if (!k || k.ler === undefined || k.ler < 1 || !paRuta(k)) return;
+  if (!k || k.ler === undefined || k.ler < 1 || !paRuta(k) || !tingNas(s, k)) return;
   krukaMotEld(s, p, tk, k, 'Bär en torr lerkruka till elden, där den ska brännas');
 }
 // p tar upp krukan k och bär den mot en fri ruta vid elden arbetet görs vid (ELDARBETEN): den torra som ska brännas, och den med snö
@@ -246,7 +246,7 @@ const iArbete = (s: State, p: Person, t: Ting) => upptagen(s, p, ['ortPlocka', '
 // p:s minsta lediga kruka, där en växt kan sättas: en liten räcker, och en större går när den saknas (steg 16.3.210)
 const VAXTKRUKA = 'lerkruka_liten';
 const ledigKruka = (s: State, p: Person) => {
-  const lediga = tingOf(s).filter(q => q.agare === p.id && krukaAv(q.k) && q.ler === undefined && !q.inne && !q.vaxt && !q.kok && paRuta(q) && !iArbete(s, p, q));
+  const lediga = tingOf(s).filter(q => q.agare === p.id && krukaAv(q.k) && q.ler === undefined && !q.inne && !q.vaxt && !q.kok && paRuta(q) && tingNas(s, q) && !iArbete(s, p, q));
   for (const k of krukorFran(VAXTKRUKA)) { const t = lediga.find(q => q.k === k); if (t) return t; }
   return undefined;
 };
@@ -291,11 +291,11 @@ export function stepOrtKrukor(s: State, dt = 3600) {
 // ägaren plockar den mogna örten (Försörjning i valet av aktivitet, bredvid mjölkningen) ...
 export function ortPlockaVal(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen) return undefined;
-  return tingOf(s).find(t => t.agare === p.id && t.vaxt && !(GRODOR[t.vaxt.g as GrodaSlag] as GrodaDef).blom && t.vaxt.v >= 1 && paRuta(t) && !iArbete(s, p, t));
+  return tingOf(s).find(t => t.agare === p.id && t.vaxt && !(GRODOR[t.vaxt.g as GrodaSlag] as GrodaDef).blom && t.vaxt.v >= 1 && paRuta(t) && tingNas(s, t) && !iArbete(s, p, t));
 }
 export function ortPlockaKlar(s: State, p: Person, ref?: number) {
   const t = tingOf(s).find(q => q.id === ref);
-  if (!t || !t.vaxt || t.vaxt.v < 1 || !paRuta(t)) return;
+  if (!t || !t.vaxt || t.vaxt.v < 1 || !paRuta(t) || !tingNas(s, t)) return;
   const g = t.vaxt.g as GrodaSlag;
   put(s, GRODOR[g].sak, ORTKRUKA.plock, { [p.id]: ORTKRUKA.plock });
   t.vaxt.v = ORTKRUKA.ater; ova(s, p, 'odling', ORTKRUKA.ovning);
@@ -317,6 +317,6 @@ export function ortSattaKlar(s: State, p: Person, ref?: number) {
 }
 import { GRODOR, GrodaDef, GrodaSlag, ODLING } from './odling';
 import { blocked, roomAt } from './byggnad';
-import { eldRutor, amountOf, put, tingSlit } from './lager';
+import { tingNas, eldRutor, amountOf, put, tingSlit } from './lager';
 import { getable, takeMaterial } from './behov';
 import { knows } from './teknik';

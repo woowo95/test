@@ -27,7 +27,7 @@ import { personHand } from './personlogg';
 import { hamtaForst, hamtat, taMed } from './hamtning';
 import { sorgTimme } from './liv';
 import { lagerIStraket } from './strak';
-import { lagerIHagen, stationKrok } from './lager';
+import { garAttNa, lagerIHagen, stationKrok } from './lager';
 import { angIVagen, angMark } from './slatter';
 import { kanHallas, tamFaraSteg } from './djurflykt';
 import { hoRegn } from './vattenho';
@@ -341,7 +341,7 @@ fangelseKrok.iStrid = (s, p) => !!kartStridAv(s, p); // den som slåss väljer i
 fangelseKrok.brott = (s, p) => { handelse(s, p, 'rymning'); };
 fangelseKrok.brinner = (s, x, y) => brandHetta(s, x, y) > 0;
 // maten till fången (steg 11.12.2): den närmaste stacken med mat, en hel portion av det som finns (hela resurser), och måltiden
-fangelseKrok.matStack = (s, p, ved) => { let b: { x: number; y: number } | undefined, bd = Infinity; for (const a of stacksOf(s)) if ((ved ? a.k === 'ved' : isFood(a.k)) && a.n >= 1 && isStored(s, a.x, a.y)) { const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y); if (d < bd) { bd = d; b = { x: a.x + 0.5, y: a.y + 0.5 }; } } return b; };
+fangelseKrok.matStack = (s, p, ved) => { let b: { x: number; y: number } | undefined, bd = Infinity; for (const a of stacksOf(s)) if ((ved ? a.k === 'ved' : isFood(a.k)) && a.n >= 1 && isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) { const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y); if (d < bd) { bd = d; b = { x: a.x + 0.5, y: a.y + 0.5 }; } } return b; };
 fangelseKrok.taMat = (s, p, ved) => { const k = ved ? (amountOf(s, 'ved') >= 1 ? 'ved' : undefined) : FOOD.find(f => amountOf(s, f) >= 1); if (!k) return undefined; use(s, p, k, 1, true); return k; };
 fangelseKrok.ata = (s, q, k) => ataPortion(s, q, k);
 fangelseKrok.golv = (s, p) => toaBesok(s, p); // fången utan kruka går på golvet (steg 16.1.155)

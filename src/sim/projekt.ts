@@ -13,7 +13,7 @@ import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
-import { amountOf, capacity, ownsAmount, ownsId } from './lager';
+import { tingNas, garAttNa, amountOf, capacity, ownsAmount, ownsId } from './lager';
 import { REDSKAPMAL, arMaterial, fattasAv, foretagBrist, foretagSaknar, foretagVaror, hotNu, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, gruppOf, isFood, isTool } from './saker';
 import { iBorda } from './utrustning';
@@ -210,7 +210,7 @@ const redskap = (g: string): ProjektDef => {
       if (har < v) return Math.max(clamp((v - har) / v, 0, 1), slag);
       const tak = takAv(s, g); // taket gäller också det som ersätter ett sämre: det sämre finns kvar tills det slits ut
       // det som väntar på sitt sista led (den råa krukan) täcker bristen, men inget görs utöver den förrän de färdiga räcker (steg 16.3.496)
-      if (har >= tak || tingOf(s).reduce((n, t) => n + (gruppOf(t.k) === g && t.ler === undefined ? 1 : 0), 0) < v) return slag;
+      if (har >= tak || tingOf(s).reduce((n, t) => n + (gruppOf(t.k) === g && t.ler === undefined && tingNas(s, t) ? 1 : 0), 0) < v) return slag;
       return Math.max(slag, PROJEKT_TAL.overBuffert * Math.min(1, (tak > v ? (tak - har) / (tak - v) : 0) + utbytbara(s, g) / v));
     },
     ko: { act: g as Act, get min() { return (RECEPT as Record<string, { min?: number } | undefined>)[g]?.min ?? 0; }, saknas: s => Math.max(0, Math.ceil(villAv(s, g) - harAv(s, g) - 1e-9)) },
@@ -423,7 +423,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
   // byggstenen (steg 10.10.5, byggsten.ts): bryts vid berget när Byggplanen planerat något av sten; det som ligger i högarna där räknas med
   byggsten: {
     namn: 'Byggsten', vikt: PROJEKT_TAL.byggsten,
-    brist: s => { const n = materialBuffert(s, 'byggsten'); return n > 0 ? clamp(1 - (amountOf(s, 'byggsten') + (s.stackar ?? []).filter(q => q.k === 'byggsten').reduce((a, q) => a + q.n, 0)) / n, 0, 1) : 0; },
+    brist: s => { const n = materialBuffert(s, 'byggsten'); return n > 0 ? clamp(1 - (amountOf(s, 'byggsten') + (s.stackar ?? []).filter(q => q.k === 'byggsten' && garAttNa(s, q.x, q.y)).reduce((a, q) => a + q.n, 0)) / n, 0, 1) : 0; },
     kostnad: () => grundvarde('byggsten'),
     ger: { k: 'byggsten', acts: ['bryta'] }, // en sten per tur (stenBruten), steg 16.3.160
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && knows(p, 'byggsten') && !!bergPlats(s),
@@ -650,7 +650,7 @@ function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
   const rad = ACTS[act].redskap!, fk = redFart(act, k);
   if (!(fk > 0)) return 0;
   const ks = Object.keys(rad), n: Record<string, number> = {};
-  for (const t of tingOf(s)) if (rad[t.k] && (!fam || t.agare !== undefined && fam.includes(t.agare))) n[t.k] = (n[t.k] ?? 0) + 1;
+  for (const t of tingOf(s)) if (rad[t.k] && tingNas(s, t) && (!fam || t.agare !== undefined && fam.includes(t.agare))) n[t.k] = (n[t.k] ?? 0) + 1;
   let har = ks.some(j => rad[j].kravs) ? 0 : 1;
   for (const j of ks) {
     const g = gruppOf(j), f = redFart(act, j);

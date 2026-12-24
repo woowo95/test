@@ -7,7 +7,7 @@ import { HAGE, hageKant, hagarOf } from './hage';
 import { tingOf } from './agande';
 import { SAKER } from './saker';
 import { ARBETE, grundvarde } from './varde';
-import { slitageNu } from './lager';
+import { tingNas, slitageNu } from './lager';
 import { taVatska, vatskaAv } from './vatskor';
 import { personHand } from './personlogg';
 import { TJARA } from './tjarlatt';
@@ -38,7 +38,7 @@ export const TJARAS: Record<string, { namn: string; rutor: boolean; mal: (s: Sta
     return ut;
   } },
   // fordonen som står (inte de som används): sakens värde och slitaget där det står
-  fordon: { namn: 'fordon', rutor: false, mal: s => tingOf(s).filter(t => SAKER[t.k]?.fordon && t.x !== undefined && t.hos === undefined && t.lass === undefined).map(t => ({
+  fordon: { namn: 'fordon', rutor: false, mal: s => tingOf(s).filter(t => SAKER[t.k]?.fordon && t.x !== undefined && t.hos === undefined && t.lass === undefined && tingNas(s, t)).map(t => ({
     id: 'ting:' + t.id, x: t.x!, y: t.y!, spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, varde: grundvarde(t.k) * t.c, per: slitageNu(s, t, t).per, tj: t.tj, satt: (u: number) => { t.tj = u; },
   })) },
 };

@@ -16,7 +16,7 @@ import { lutning } from './seder';
 import { clamp } from './slump';
 import { agdaDjur, formogenhetDelar, grundvarde, tingVarde } from './varde';
 import { payable } from './behov';
-import { ownMove, ownedStock } from './lager';
+import { tingNas, iHelaForradet, ownsAmount, ownMove, ownedStock } from './lager';
 import { Ting, tingOf } from './agande';
 import { BYN } from './egendom';
 const djurAv = (s: State, p: Person) => agdaDjur(s, p.id); // djuren, hönsen och bisamhällena är aldrig betalning
@@ -50,12 +50,13 @@ const kanGes = (t: Ting) => !t.halv && t.pa === undefined && !t.kok && !t.inne &
 const bars = (p: Person, t: Ting) => t.bar === p.id || t.hos === p.id || t.krok === p.id;
 
 // nivåerna i ordning; varje nivå byggs när den behövs, efter det som redan lämnats
+// bara det hen kommer åt: det som ligger i en översvämning eller bakom den kan ingen lämna ifrån sig (tingNas i lager.ts)
 function nivaer(s: State, p: Person): (() => Betalning[])[] {
   return [
     () => payable(s, p, []).map(v => v.t ? avTing(v.t) : avStack(s, p, v.k, v.n)),
     () => [
-      ...Object.entries(ownedStock(s, p)).map(([k, n]) => avStack(s, p, k, n)),
-      ...tingOf(s).filter(t => t.agare === p.id && kanGes(t) && !bars(p, t)).map(avTing),
+      ...Object.keys(ownedStock(s, p)).map(k => avStack(s, p, k, iHelaForradet(() => ownsAmount(s, p, k)))),
+      ...tingOf(s).filter(t => t.agare === p.id && kanGes(t) && tingNas(s, t) && !bars(p, t)).map(avTing),
     ],
     () => tingOf(s).filter(t => t.agare === p.id && kanGes(t) && bars(p, t)).map(avTing),
   ];

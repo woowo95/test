@@ -6,6 +6,7 @@
 // spel, spel i projekt.ts), så en fridfull by väver det sällan och en hotad by snart. Ett nytt baner vävs med flaggan som den
 // ser ut när det vävs (flaggaNu i flagga.ts), och den blir byns flagga (s.flagga).
 import { balans } from './balans';
+import { tingNas } from './lager';
 import { DAY, HOUR, type Person, type State } from './typer';
 import { type Ting, allaTing, halvOf, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
@@ -167,7 +168,7 @@ export function merkesVarde(s: State, p: Person) {
   return BANER.vMod * stat(p, 'mod', s.now) / 20 + BANER.vLojal * op / 100 + BANER.vAnseende * anseende(s, p.id).a;
 }
 // byns eget baner som hänger och ingen bär
-const hangande = (s: State) => banerOf(s).find(t => t.trofe === undefined && t.hos === undefined && t.bar === undefined && t.lass === undefined && t.x !== undefined && t.y !== undefined);
+const hangande = (s: State) => banerOf(s).find(t => t.trofe === undefined && t.hos === undefined && t.bar === undefined && t.lass === undefined && t.x !== undefined && t.y !== undefined && tingNas(s, t));
 // striden börjar mot ett gäng utifrån: den bybo som är bäst att bära banret och står nära nog tar det med sig
 STRIDSTART.push((s, avsikt, sidor, efter) => {
   if (efter?.typ !== 'rovare' || (AVSIKTER[avsikt] as { lek?: true }).lek) return;

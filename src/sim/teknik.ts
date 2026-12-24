@@ -5,7 +5,7 @@ import { BERATT, delade, fyll, kronikaBer, larFalt, loggBer, personFalt } from '
 import { kronika } from './historik';
 import { ALDER, BEDRIFT, ageOf, alive, byId, count, forstaGang, living, log, minnasFor, stat, paKartan } from './folk';
 import { rnd } from './slump';
-import { amountOf, iHelaForradet } from './lager';
+import { tingNas, amountOf, iHelaForradet } from './lager';
 import { getable, getableHar, takeMaterial } from './behov';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
@@ -316,7 +316,7 @@ export const knows = (p: Person, id: string) => (p.tek?.[id] ?? 0) >= 1;
 // det som finns nära byn räknas också som till hands (naraByn i fynd.ts, steg 10.2.40): höet och kvistarna på marken, leran att
 // gräva och virket ur en fälld stam plockas eller görs först när någon behöver dem, så annars kom ingen på repet eller lerkrukan
 // i hela byns förråd, också när frågan ställs inom räckhåll medan någon arbetar (försöket och tankarna i arbetet, steg 15.1.216)
-export const harSak = (s: State, k: string) => isTool(k) ? tingOf(s).some(q => q.k === k) : iHelaForradet(() => amountOf(s, k)) >= TEKTAL.materialMin || naraByn(s, k);
+export const harSak = (s: State, k: string) => isTool(k) ? tingOf(s).some(q => q.k === k && tingNas(s, q)) : iHelaForradet(() => amountOf(s, k)) >= TEKTAL.materialMin || naraByn(s, k);
 // det som måste finnas i byn för att man ska komma på tekniken: en av sakerna i varje grupp. Det räknas ur receptet
 // (steg 2.12.5): det som har samma id som tekniken (en sak, station, ett tillbehör eller en dörr), annars det första
 // redskapet eller väggmaterialet som tekniken ger. Varje sak i receptet är en grupp, och verktygen (ett av dem räcker) en
