@@ -9921,7 +9921,7 @@ SCENARIER.fiskart = {
     const nappar = (k: string) => { for (const q in FISKAR) FISKAR[q].sasong = q === k ? [1, 1, 1, 1] : [0, 0, 0, 0]; }; // bara arten k finns i vattnet
     // en vuxen med ett järnspjut vid den rikaste stranden; arter = det som nappar för fisk ett, två, tre
     const fiska = (arter: string[]) => {
-      const s = SIM.createState(1, START); klockan(s, 10); setFood(s, 200);
+      const s = SIM.createState(1, START); klockan(s, 10); setFood(s, 20); // under taket: maten som är över det läggs utanför lagret, där den inte räknas
       const p = vuxna(s)[0], sh = SIM.strandNu(s), spjut = SIM.newTing(s, 'jarnspjut', 1, p.id);
       const { W, H } = SIM; // kartans storlek först när byn finns
       let fi = -1, fr = 0;
