@@ -35,7 +35,6 @@ v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarie
 
 Kvar röda, och varför:
 - tekniktimmar: Björn svarade på kortet b16-3-190 att steget 16.3.190 bockas av och att de röda teknikerna får egna steg. Provchatten mäter om vilka de är.
-- tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 
 - Björn sa ja i orkesterns chatt den 23 december kl. 16.13 till sex prov, och bara dem: marknadsliv, projekt (kylan), troutifran, klinplan och profetsyn får ändras, och hyllautanplanka får vara rött också när v548 publiceras, eftersom det hör till fasens Balans.
 - hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött med dagens slump. Sedan steg 16.3.452 väger den som tar byns material in vad byns andra projekt behöver det till. Provet kan ändå förbli rött, eftersom hyllan väger mindre än ett bälte (se Balansen nedan).
@@ -112,28 +111,28 @@ Kvar från 16.1:
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
 
+## Röda på r163-hop2 (de korta scenarierna, cc0de39e)
+
+- verkstad (kortet b16-3-mobelprov) och forsoning (kortet b16-3-forsoning): väntar på Björns svar.
+- rovarstrid (kortet b16-3-rovarstrid, röd i 6 av 140 slumpföljder) och stridplats (kortet b16-3-477, röd i 12 av 20): gröna i den vanliga följden, väntar på Björns svar.
+- aterbygge: bara raden om lagerplatserna. Den blir grön av 16.3.482, som väntar på Björns svar.
+- vackthusreg: en väckt by lägger ut alla 1 200 portioner mat, men i en av provets byar räknas bara 869. Var rött redan på 9174aabf. Rättas på r163-relation.
+- flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas på r163-motor.
+- strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.537 på r163-prov.
+- svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
+
 ## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
 
 Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra slumpföljder, före och efter ihopslagningen. Inget är ändrat i scenarierna eller i koden. Tas tillsammans med att fritiden går före projekten på dagen.
 
-- krukbranning: röd i 3 av 9 följder på r163-eld och 7 av 9 efter. Krukan bränns som den ska när ägaren bär den till elden, men hen hinner mer sällan: sömnen (16.1.140) tar ungefär 10 % av dygnet och det egna fältet 6–9 %.
-- frotur: ett fel i spelet. Vild rova, vild lök och mara växer bara i högt gräs (`FYND`), men den som kliver på rutan trampar genast ner det till kort gräs (`trampHog` i vag.ts). Av 4 830 rika rutor med vild rova och 4 499 med vild lök i sex byar är 0 rika efter ett enda steg, så rovfrön och vild lök går inte att plocka. Provet är rött när det är rovfrön som fattas. Behöver ett steg.
 - tradplats: grön i 5 av 6 nya följder (i en byggs ingen kolmila). Slumpkänslig som förut.
 - krukstorlek: grön i den vanliga och 4 av 6 nya följder (i två krossas saften inte alls i ett av lägena). Orsaken är inte utredd.
 - forbvagt: grön i den vanliga följden. I 9 av 12 nya är raden om lite sopor mot ved strax över bufferten röd: veden väger ibland mer (40 av 40) och ibland mindre (0 av 40) än soporna, och grenar till förrådet och brottningen väljs före båda. De andra raderna är gröna i alla tolv.
-- turmal: provets läsning är rättad på varld (50064a46) och kommer med nästa ihopslagning.
-- stridenstrid är rött sedan r163-motor (574c58ee), lika rött där (3 omstarter i 48 prov): rättas i 16.3.481.
 - stentur: ett förslag till ändrat prov väntar på Björns svar och ligger i `granskning/stentur.patch` (inte tillämpat; `git apply granskning/stentur.patch`).
-- sarvatten: grönt i den vanliga följden sedan den skadade ropar som i spelet, och i 4 av 6 nya. I de röda kommer någon fram inom en kvart men sitter sedan och trycker på såret i två timmar, bredvid sjön, medan den skadade svimmar av törst: hen har inget kärl med vatten och väljer aldrig att hämta, och ingen annan är inom 30 rutor (TORST.hamtaR). Ett fel i valet, behöver ett steg.
 
 ## Fasens Balans: striderna blev kortare utan känd orsak
 
 - I mätningen med 60 strider gick kämparna ungefär 20 600 steg vid 650c60fd och 7 800 vid 8bc4d397, där grenarna r163-panel och r163-varld slogs ihop, och andelen vändningar steg från 8,1 till 9,1 %. Orsaken är inte utredd. Jämför de två committerna och avgör om de kortare striderna är rätt.
-
-## När grenarna slås ihop: r163-motor och r163-roda
-
-- `EFTER.rovare` i `src/sim/rovare.ts`: den som bara drog sig undan får inget avdrag `gavSig` (borttaget i 16.3.429, och scenariot stridenstrid kräver det). Från 23031373 på r163-roda tas bara den del in som gör att hen inte minns sig som försvarare; den finns redan på r163-motor.
-- Kör sedan `npm run scenario -- flyttnu fylltlager fulltlager stridenstrid dragundan`.
 
 ## Steg 16.3.500 Byns rustning hämtas vid larm
 
