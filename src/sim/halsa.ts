@@ -1,5 +1,5 @@
 import { rivalFlit } from './ekonomi'; // bara inne i funktioner: ekonomi.ts läser den här filen
-import { PROTESER, protesFor, protesPa, stodFel } from './protes'; // bara inne i funktioner: protes.ts läser den här filen
+import { PROTESER, protesFor, protesPa, stodFel, protesAv } from './protes'; // bara inne i funktioner: protes.ts läser den här filen
 import { gasterNu, gastLever, loggNamn } from './gast';
 import { han, honom, spelTid } from './ord';
 import { personHand } from './personlogg';
@@ -351,8 +351,9 @@ export const rorlighetSkador = (p: Person) => forlust(p, 'rorlighet');
 export const rorlighet = (p: Person) => forlust(p, 'rorlighet') * yrselFaktor(p) * (1 - HALSA.ontGang * smarta(p)) * rusFaktor(p); // och ruset (steg 9.6.14) // smärtan drar också ner gången (steg 9.5.12)
 // den som har ett ben eller en fot som är för skadad kan inte gå, utan kravlar (steg 2.5.2)
 export const GADELAR: readonly Kroppsdel[] = [...BEN, ...FOTTER]; // delarna man går med
-// ett förlorat ben eller en fot: man går ändå, sämre, så länge det andra benet och den andra foten håller. Den som svimmat går inte
-export const kanGa = (p: Person) => !p.svimmat && blodSteg(p) < 3 && (!harFel(p) || !GADELAR.some(d => !p.saknas?.includes(d) && delFel(p, d) >= HALSA.krypFel)) && (p.saknas?.filter(d => GADELAR.includes(d)).length ?? 0) < 2;
+// ett förlorat ben eller en fot: man går ändå, sämre, så länge högst en gådel saknas utan protes (träbenet eller kryckan räknas som
+// delen, steg 16.3.501) och de andra håller. Den som svimmat går inte
+export const kanGa = (p: Person) => !p.svimmat && blodSteg(p) < 3 && (!harFel(p) || !GADELAR.some(d => !p.saknas?.includes(d) && delFel(p, d) >= HALSA.krypFel)) && (p.saknas?.filter(d => GADELAR.includes(d) && !p.protes?.[d]).length ?? 0) < 2;
 // vem som kan slåss (steg 15.1.180): i åldern för vakten, frisk nog och kan gå. vuxenKan räknar inte sjukdomen (den sjuka kan slåss
 // mot rövarna men vill mindre, ROVARE.sjuk i rovarVilja), kanSlass gör det
 // (funktioner, inte konstanter: rovare.ts läser vuxenKan när filerna läses, i importringen)
@@ -584,6 +585,7 @@ export function forlora(s: State, p: Person, d: Kroppsdel, hur: string) {
   if (p.saknas?.includes(d)) return;
   const delar = [d, ...PA_DELEN[d] ?? []];
   for (const q of delar) if (!p.saknas?.includes(q)) (p.saknas ??= []).push(q);
+  protesAv(s, p, delar); // protesen på en del som satt på den
   p.skador = p.skador?.filter(w => !delar.includes(w.d));
   p.men = p.men?.filter(m => !delar.includes(m.d));
   // stumpen blöder och gör ont på delen ovanför
