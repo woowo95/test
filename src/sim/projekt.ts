@@ -260,7 +260,7 @@ const tillbehor = (k: TillbehorSlag): ProjektDef => {
     kan: (s, p) => kanGoraTillbehor(s, p, k),
     recept: (s, p) => receptTillbehor(s, p, k),
     egen: (s, fam) => egnaUtanTillbehor(s, k, fam).length ? 1 : 0, // någon i familjen sover i en bädd utan det (steg 16.3.552): görs också som pyssel, som den egna bädden
-    uppgift: (s, p) => { const sp = tillbehorSpot(s, k, p); return sp ? { act: 'tillbehor', text: d.gor, min: d.min, tool: k, spot: sp } : undefined; },
+    uppgift: s => { const sp = tillbehorSpot(s, k); return sp ? { act: 'tillbehor', text: d.gor, min: d.min, tool: k, spot: sp } : undefined; },
   };
 };
 // en dörr av sorten k (steg 2.2.16): bristen är hur stor del av öppningarna i husen där man bor eller umgås som saknar den
