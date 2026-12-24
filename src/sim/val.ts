@@ -339,9 +339,10 @@ export function spotFor(s: State, act: Act, p: Person): { x: number; y: number }
   const u0 = platsFor(s, act, p), u = ACTS[act].ute ? friUteNear(s, u0.x, u0.y) : u0; // det som görs utomhus (steg 15.1.61)
   return s.flod && inMap(u.x, u.y) && iVattnetNu(s, tileOf(u.x, u.y)) ? freeNear(s, u.x, u.y) : u;
 }
-// bryggan är en plats att vara på (steg 7.3.11): man sitter där och ser ut över vattnet, och man badar från den
+// bryggan är en plats att vara på (steg 7.3.11): man sitter där och ser ut över vattnet, och man badar från den,
+// när den inte står under vatten (steg 16.3.513)
 function bryggSpot(s: State, p: Person) {
-  const br = bitsOf(s).filter(b => arBrygga(b) && b.b >= 1);
+  const br = bitsOf(s).filter(b => arBrygga(b) && b.b >= 1 && !iVattnetNu(s, tileOf(b.x, b.y)));
   if (!br.length || rnd(s, 'val', p) >= VAL.bryggaSitt) return undefined;
   const b = pick(s, br, 'val', p);
   return { x: b.x + 0.5, y: b.y + 0.5 };

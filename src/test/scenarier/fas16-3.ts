@@ -22,6 +22,7 @@ import { husIMening, sakOrd, goraUtan } from '../../sim/ord';
 import { husPa } from './byggnader';
 import { byTillFil, lasByfil } from '../../ui/byfil';
 import { foretagBy } from './fas14';
+import { flodBy } from './grund';
 import { medJarnBehov, myrBy, myrRutorI } from './fas12';
 import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbeteNu, arbetsBild } from '../../ui/arbetsbild';
 import { drag, glomArv, skapad } from '../../ui/utseende';
@@ -15195,5 +15196,86 @@ SCENARIER.hamtaresten = {
       [`korgen behöver 3 hö och hen bär 2: korgen är gjord efter en tur (${rad(korg, 'torrgras')})`, korg.klar && korg.turer === 1 && korg.tog.torrgras === 1],
       [`slungan rymmer ${hinner} stenar och hen bär 4: hen går ut med alla, i högst två vändor eftersom en börda sten är ${SIM.STACK.sten} (${rad(jakt, 'sten')})`, jakt.klar && jakt.turer <= 2 && jakt.tog.sten === hinner - 4],
     ];
+  },
+};
+
+SCENARIER.bryggflod = {
+  lang: true,
+  text: 'Steg 16.3.513: bryggan står under vatten vid en översvämning. Så länge vattnet står över stranden är bryggans rutor vatten, och ingen går, sitter, fiskar, badar eller hämtar vatten där. Den som stod på bryggan när vattnet steg går i land. När vattnet sjunkit står bryggan kvar hel, och man sitter och fiskar där igen',
+  env: { BALANS: 'val.bryggaSitt=1,val.strandBas=3' }, // den som sitter vid stranden eller badar väljer alltid bryggan när den går att använda, och fler sitter vid stranden: provet gäller var de sitter
+  kor: () => {
+    const s = flodBy();
+    if (!s) return [['en by med en översvämning på våren', false]];
+    tandEld(s); setMat(s, { bar: 60, torkat: 60 });
+    const { W, H, T } = SIM, m = SIM.getMap(s.seed).tiles, c = SIM.bynsMitt(s), { land } = SIM.djupOf(s.seed);
+    // bryggan: fyra rutor rakt ut i vattnet från den strand som ligger närmast byn (som bryggaA i byggplan.ts)
+    let brygga: { x: number; y: number }[] = [], bd = Infinity;
+    for (let i = 0; i < W * H; i++) {
+      const x = i % W, y = Math.floor(i / W), d = Math.hypot(x - c.x, y - c.y);
+      if (m[i] === T.Vatten || m[i] === T.Sten || land[i] !== 1 || d >= bd) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ut = [1, 2, 3, 4].map(n => ({ x: x + n * dx, y: y + n * dy }));
+        if (ut.every(r => SIM.inMap(r.x, r.y) && m[r.y * W + r.x] === T.Vatten)) { bd = d; brygga = ut; break; }
+      }
+    }
+    for (const r of brygga) SIM.bitsOf(s).push({ id: s.nextBit = (s.nextBit ?? 0) + 1, x: r.x, y: r.y, k: 'golv', m: 'brygga', b: 1, mat: 1, c: 1 });
+    s.bryggV = (s.bryggV ?? 0) + 1; SIM.nyttVatten(s); SIM.touch(s);
+    const rutor = new Set(brygga.map(r => r.y * W + r.x)), ute = brygga[3]!;
+    const paBryggan = (x: number, y: number) => rutor.has(SIM.tileOf(x, y));
+    const vatten = () => [...rutor].filter(i => SIM.iVattnetNu(s, i)).length;
+    // var de som sitter vid stranden och badar hamnar, och var den som står närmast bryggan dricker
+    const val = () => {
+      const q = SIM.cloneState(s); let sitter = 0, badar = 0, av = 0;
+      for (const p of vuxna(q)) for (const id of ['strand', 'bada']) {
+        const v = {} as SIM.Task & { spot?: { x: number; y: number } };
+        if (!SIM.FRITID.find(r => r.id === id)!.gor({ s: q, p, v, temp: 25, shore: { x: c.x, y: c.y } } as never) || !v.spot) continue;
+        av++; if (paBryggan(v.spot.x, v.spot.y)) { if (id === 'bada') badar++; else sitter++; }
+      }
+      const p = vuxna(q)[0]!, l = SIM.freeNear(q, brygga[0]!.x + 0.5, brygga[0]!.y + 0.5); p.x = l.x + 0.5; p.y = l.y + 0.5;
+      const d = SIM.drickPlats(q, p);
+      return { sitter, badar, av, dricker: !!d && paBryggan(d.x, d.y) };
+    };
+    // en som fiskar ytterst på bryggan i tre timmar
+    const fiska = () => {
+      const q = SIM.cloneState(s), p = vuxna(q)[0]!, forsok = () => Object.values(q.sjoar ?? {}).reduce((a, x) => a + x.forsok, 0);
+      q.people = [p]; Object.assign(p, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, x: ute.x + 0.5, y: ute.y + 0.5 });
+      const tk = p.task = { act: 'fiske', phase: 'do', tx: p.x, ty: p.y, until: q.now + 3 * HOUR, carry: 0, why: 'prov', dark: !SIM.isLight(q.now) } as SIM.Task, f0 = forsok();
+      let min = 0, n = 0; // tills passet är slut eller hen går hem med fångsten
+      for (let i = 0; i < 180 && p.task === tk && paBryggan(p.x, p.y); i++) { kor(q, 1 / 60); min++; n = forsok() - f0; }
+      return { min, forsok: n };
+    };
+    // en halv dag före, medan vattnet står, och efteråt: personminuter på bryggan och uppgifter dit
+    let pa = 0, dit = 0;
+    const rakna = (q: SIM.State) => { for (const p of living(q)) { if (paBryggan(p.x, p.y)) pa++; if (p.task && paBryggan(p.task.tx, p.task.ty)) dit++; } };
+    const m0 = SIM.motgangNu(s)!; let stiger = m0.start; while (!SIM.flodNiva(s, stiger)) stiger += SIM.MIN * 5;
+    kor(s, (stiger - s.now) / HOUR - 0.25, rakna);
+    const fore = { pa, dit, vatten: vatten(), ...val() };
+    // en sitter ytterst på bryggan när vattnet stiger
+    const p = vuxna(s)[0]!; Object.assign(p, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, x: ute.x + 0.5, y: ute.y + 0.5 });
+    p.task = { act: 'strand', phase: 'do', tx: p.x, ty: p.y, until: s.now + 5 * HOUR, carry: 0, why: 'prov', dark: !SIM.isLight(s.now) } as SIM.Task;
+    kor(s, 0.1); const satt = paBryggan(p.x, p.y);
+    while (!s.flod && s.now < stiger + 2 * HOUR) kor(s, 1 / 60);
+    const iLand = !SIM.blocked(s, p.x, p.y) && !paBryggan(p.x, p.y), e = SIM.eldPlats(s), hem = !!findPath(SIM.groundOf(s), p.x, p.y, e.x + 0.5, e.y + 1.5);
+    // tills vattnet sjunkit undan
+    pa = 0; dit = 0; let tim = 0, torra = 0, strand = 0, under: ReturnType<typeof val> | undefined;
+    for (; s.flod && tim < 6 * 24; tim++) {
+      torra += rutor.size - vatten(); strand += [...rutor].filter(i => SIM.strandNu(s)[i] || !SIM.blocked(s, i % W + 0.5, Math.floor(i / W) + 0.5)).length;
+      if (tim === 6) under = val();
+      kor(s, 1, q => { if (q.flod) rakna(q); });
+    }
+    const flod = { pa, dit }, bitar = SIM.bitsOf(s).filter(b => b.m === 'brygga' && b.b >= 1), helhet = Math.min(...bitar.map(b => b.c));
+    pa = 0; dit = 0; const efterVatten = vatten(), efterVal = val(), fiske = fiska();
+    kor(s, 48, rakna);
+    return [
+      [`före: bryggans fyra rutor går att stå på (${fore.vatten} av ${rutor.size} är vatten), och folk är där (${fore.pa} personminuter)`, rutor.size === 4 && fore.vatten === 0 && fore.pa > 0],
+      [`före: de som sitter vid stranden och badar väljer bryggan (${fore.sitter} och ${fore.badar} av ${fore.av} val), och den som är törstig bredvid bryggan dricker därifrån (${fore.dricker ? 'ja' : 'nej'})`, fore.sitter > 0 && fore.badar > 0 && fore.dricker],
+      [`den som satt ytterst på bryggan när vattnet steg är i land och når elden`, satt && iLand && hem],
+      [`medan vattnet stod (${tim} timmar) var alla bryggans rutor vatten (${torra} torra rutor räknat varje timme) och aldrig strand eller gångbara (${strand})`, tim > 24 && torra === 0 && strand === 0],
+      [`ingen var på bryggan (${flod.pa} personminuter) eller på väg dit (${flod.dit})`, flod.pa === 0 && flod.dit === 0],
+      [`ingen väljer att sitta, bada eller dricka där (${under?.sitter}, ${under?.badar}, ${under?.dricker ? 'dricker' : 'dricker inte'})`, !!under && under.av > 0 && !under.sitter && !under.badar && !under.dricker],
+      [`efteråt står bryggan kvar hel (${bitar.length} rutor, den mest slitna ${Math.round(helhet * 100)} %) och är torr`, bitar.length === 4 && helhet > 0.9 && efterVatten === 0],
+      [`efteråt väljer man bryggan igen (${efterVal.sitter} sitter, ${efterVal.badar} badar) och folk är där (${pa} personminuter på två dygn)`, efterVal.sitter > 0 && efterVal.badar > 0 && pa > 0],
+      [`efteråt fiskar någon därifrån (${fiske.min} minuter, ${fiske.forsok} försök)`, fiske.min >= 10 && fiske.forsok > 0],
+    ] as Koll[];
   },
 };

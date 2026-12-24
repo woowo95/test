@@ -1014,11 +1014,11 @@ SCENARIER.avskuren = {
   },
 };
 
-// en by på våren med en översvämning där vattnet stiger minst två rutor (scenarierna oversvamning och flodrest). Scenariot ställer
+// en by på våren med en översvämning där vattnet stiger minst två rutor (scenarierna oversvamning, flodrest och bryggflod). Scenariot ställer
 // själv upp läget (steg 16.3.190): en by (fröet 6), tjugo dygn gammal, och en kalender där vårtiden började för högst elva timmar
 // sedan, timmen vald så att den våren har en översvämning som når två rutor och vattnet inte börjat stiga än. Översvämningen är
 // spelets egen (motgangNu och flodNiva ur byns frö och tidsålderns början); inget söks bland andra byar
-const flodBy = () => {
+export const flodBy = () => {
   const b = SIM.createState(6, START); b.founded -= 20 * DAY;
   for (let h = 1; h <= 11; h++) {
     b.kal = SIM.nyKalender(b.now - h * HOUR, 1);
