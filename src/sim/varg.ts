@@ -13,7 +13,7 @@ import { blodas } from './blod';
 import { bedFor } from './bygg';
 import { varmareInne } from './byggnader';
 import { Bit, Rum, bitAt, bitsOf, dorrDef, roomAt, freeNear, gridOf } from './byggnad';
-import { FLOCKARTER, VARG_ID, dodaDjur, dragOf, djurOf, saraDjur, flockGrupper, flockOf, grupperOf, halsaOf, satDjurHalsa } from './djur';
+import { FLOCKARTER, VARG_ID, dodaDjur, dragOf, saraDjur, flockGrupper, grupperOf, halsaOf, satDjurHalsa, viltNara } from './djur';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
@@ -261,14 +261,11 @@ function kommer(s: State, dt: number) {
   count(s, 'vargflockar'); count(s, 'vargar', n);
 }
 
-// en hungrig flock nära en kaningrupp tar en kanin, och nära en rådjursflock ett rådjur (steg 15.1.139): det närmaste bytet
+// en hungrig flock nära en hare eller ett rådjur tar det (steg 15.1.139): det närmaste bytet, där djuren står (steg 16.3.518)
 function bytesJakt(s: State, f: Vargflock, dt: number) {
   if (f.hunger < VARG.kaninHunger) return;
-  const g = grupperOf(s).find(q => q.n > 0 && avst(q, f) < VARG.kaninR), r = flockGrupper(s, FLOCKARTER.radjur).find(q => q.n > 0 && avst(q, f) < VARG.kaninR);
-  const radjur = !!r && (!g || avst(r, f) < avst(g, f));
-  if (!(g || r) || !chansPer(s, VARG.kaninChans, 3600, dt, 'varg')) return;
-  const k = radjur ? flockOf(s, FLOCKARTER.radjur).find(d => d.grupp === r!.id) : djurOf(s).find(d => d.grupp === g!.id);
-  if (!k) return;
+  const k = viltNara(s, ['kanin', 'radjur'], f.x - 0.5, f.y - 0.5, VARG.kaninR).sort((a, b) => avst(a, f) - avst(b, f))[0], radjur = k?.art === 'radjur';
+  if (!k || !chansPer(s, VARG.kaninChans, 3600, dt, 'varg')) return;
   dodaDjur(s, k.id); blodas(s, k.x, k.y, 'jakt', 1);
   f.hunger = Math.max(0, f.hunger - (radjur ? VARG.radjurMat : VARG.kaninMat));
   count(s, radjur ? 'vargRadjur' : 'vargKanin');

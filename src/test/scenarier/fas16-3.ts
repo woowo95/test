@@ -15590,6 +15590,33 @@ SCENARIER.skymningsbete = {
     koll.push([`den hoppar inte på vägen (${(ut.hopp / ut.n * 100).toFixed(1)} % av sekunderna är steget längre än 0,7 rutor, ${(bete.hopp / bete.n * 100).toFixed(1)} % när den betar)`, ut.n > 1000 && ut.hopp / ut.n <= bete.hopp / bete.n]);
     koll.push([`rådjuret i skogen springer undan den som kommer nära (${flydde} av ${skramda})`, flydde > skramda * 0.9]);
     koll.push([`vildsvinen bökar lika ofta på dagen (${f1(iTim(v.dag))} platser i timmen) som i skymningen (${f1(iTim(v.skymning))})`, v.dag.djur > 0 && iTim(v.dag) > 40 && Math.abs(iTim(v.dag) / iTim(v.skymning) - 1) < 0.2]);
+    // den som jagas på dagen springer till den plats där den sedan vilar, bort från jägaren
+    let jagade = 0, langstFel = 0, mot = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const s = SIM.createState(seed, START); s.now = SIM.dygnStart(s.now) + 12 * HOUR;
+      const p = vuxna(s)[0]!;
+      for (let i = 0; i < 4; i++) {
+        const tk = jaktFran(s, p, 'flintspjut', () => SIM.flockOf(s, rad, s.now, [])[i % 2]!), at = smygPlats(s, { x: tk.tx, y: tk.ty }, 9, i); if (!at) continue;
+        Object.assign(p, at);
+        let b: SIM.Kampe | undefined; const f = smygTill(s, p, tk, undefined, undefined, g => { b = g.st.kampar[1]; });
+        if (f && SIM.flockArtAv(f.id) === rad && b?.fly && f.ut !== 'fangad') {
+          const vid = SIM.flockOf(s, rad, s.now, []).find(d => d.id === f.id)!; jagade++;
+          langstFel = Math.max(langstFel, avst(b.fly, vid)); if (avst(vid, p) < avst(f, p)) mot++;
+        }
+        jaktKlart(s, p, tk); p.task = undefined;
+      }
+    }
+    koll.push([`rådjuret som jagas på dagen springer till platsen där det sedan vilar (${jagade} jakter, som mest ${f1(langstFel)} rutor ifrån), bort från jägaren (${jagade - mot} av ${jagade})`, jagade >= 10 && langstFel < 0.5 && !mot]);
+    // gropen grävs där djuren håller till under dygnet, inte bara där de betar en stund
+    let gropar = 0, minst = Infinity;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = SIM.createState(seed, START), t0 = SIM.dygnStart(s.now); s.now = t0 + 12 * HOUR;
+      const gr = SIM.flockGrupper(s, rad)[0]!, at = SIM.fallPlats(s, { x: Math.min(W - 2, gr.x + 12), y: gr.y }, 'grop'); if (!at) continue;
+      const arter = SIM.FALLOR.grop!.arter!, idn = arter.flatMap(a => SIM.flockGrupper(s, FLOCKARTER[a]!).map(g => g.id)); let n = 0, prov = 0;
+      for (let h = 0; h < 24; h += 0.5) { s.now = t0 + h * HOUR; if (arter.flatMap(a => SIM.flockGrupper(s, FLOCKARTER[a]!).map(g => g.id)).join() !== idn.join()) continue; n += SIM.viltNara(s, arter, at.x, at.y, SIM.MJARDE.viltR).length; prov++; } // så länge samma flockar är kvar
+      gropar++; minst = Math.min(minst, n / prov);
+    }
+    koll.push([`fångstgropen grävs där de stora djuren är under dygnet (${gropar} gropar, minst ${f1(minst)} djur nära i snitt)`, gropar >= 10 && minst >= 1]);
     // skogen är den som står nu: när den är nedhuggen kring flocken går den till träden som är kvar, och finns inga nära stannar den där den är
     const s = SIM.createState(2, START); s.now = SIM.dygnStart(s.now) + 12 * HOUR;
     const g = SIM.groundOf(s), gr = SIM.flockGrupper(s, rad)[0]!, mina = () => SIM.flockOf(s, rad, s.now, []).filter(d => d.grupp === gr.id), fore = mina(), hugg = (R: number) => { for (let i = 0; i < g.trees.length; i++) if (Math.hypot(i % W + 0.5 - gr.x, Math.floor(i / W) + 0.5 - gr.y) < R) g.trees[i] = 0; };

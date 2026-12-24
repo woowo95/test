@@ -161,5 +161,5 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 ## Steg 16.3.518 Rådjuren betar i skymningen
 
-- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas där någon jagar rådjur, vargarna tar ett eller en fångstgrop ligger nära: djuren står på andra rutor än förut). Inget sparat fält ändras. För långa för molnet; scenariot `skymningsbete` är grönt.
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas där någon jagar rådjur, vargarna tar ett eller en fångstgrop ligger nära: djuren står på andra rutor än förut). Fångstgropen och buren grävs och sätts där flest djur håller till under dygnet, vägt mot vägen dit; det jagade djuret (alla arter) springer till platsen det sedan har, runt vatten och väggar; och vargflocken tar den hare eller det rådjur som står närmast. Inget sparat fält ändras. För långa för molnet; scenariot `skymningsbete` är grönt.
 - Balansen: rådjuren är ute två timmar om dygnet (klockan 6.30 till 7.30 och 18.30 till 19.30) och står annars i skogen, där de märker jägaren senare (`JAKT.skog` 0,5) men träden tar fler kast. Se i fasens Balans hur många rådjur byarna fäller.

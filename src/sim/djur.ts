@@ -5,7 +5,7 @@ import { FOREST, isSoil } from './vag';
 import { clamp } from './slump';
 import { count, living } from './folk';
 import { motgangNu } from './motgang';
-import { DAY, H, HOUR, SEC, State, T, Task, W, egen, inMap, mapKey, tvaDelar, visning } from './typer';
+import { DAY, H, HOUR, MIN, SEC, State, T, Task, W, egen, inMap, mapKey, tvaDelar, visning } from './typer';
 import { vattenNu } from './sjo';
 import { balans } from './balans';
 import { busksort } from './buskar';
@@ -444,6 +444,17 @@ function vilplatser(s: State, f: FlockArt, g: Kaningrupp, skogR: number, vt: Uin
   }
   return ut;
 }
+// var artens djur håller till under dygnet (viltVag): varje djur kring flockens mitt så stor del av dygnet som arten är ute och betar,
+// och resten på sin viloplats. En art utan betar är kring flockens mitt hela dygnet
+const uteDelar: Record<string, number> = {};
+const uteDel = (f: FlockArt) => uteDelar[f.art] ??= f.betar ? Array.from({ length: 24 * 60 }, (_, m) => f.betar!.ute(lightLevel(m * MIN))).reduce((a, b) => a + b, 0) / (24 * 60) : 1;
+function flockHall(s: State, f: FlockArt): Hall[] {
+  const vt = vattenNu(s), del = uteDel(f);
+  return flockGrupper(s, f).flatMap(g => {
+    const vila = f.betar ? vilplatser(s, f, g, f.betar.skogR, vt) : [];
+    return [{ x: g.x, y: g.y, v: g.n - vila.length * (1 - del) }, ...vila.map(q => ({ ...q, v: 1 - del }))]; // utan skog nära vilar den där den är
+  });
+}
 // artens djur vid tiden t: vart och ett betar kring flockens mitt och springer undan från folk som kommer nära (folk: var folket
 // syns, från gränssnittet). Ett fällt djur är borta
 export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean): Djur[] {
@@ -596,26 +607,31 @@ export const fagelUtseende = (s: State, id: number, t = s.now) => fagelFlockar(s
 
 // ---------- viltet kring en plats (steg 16.3.514, fällorna i fisk.ts) ----------
 // De vilda arter som en fälla kan ta och som har ett bestånd, var och en med sina grupper, sina djur och hur långt från gruppens mitt ett djur kan stå.
-// viltVag: hur många djur i grupperna som håller till inom r rutor från rutan nu (en funktion av rutan, med grupperna räknade en
-// gång). viltNara: djuren som står inom r rutor från rutan. taVilt: det närmaste djuret av arten bland dem är borta ur sin grupp
+// viltVag: hur många djur som håller till inom r rutor från en ruta, räknat på platserna där de är under dygnet (hall): at för rutan,
+// och mest för det högsta en ruta n rutor bort från (x, y) kan ha, i rad och kolumn. viltNara: djuren som står inom r rutor från rutan. taVilt: det närmaste djuret av arten bland dem är borta ur sin grupp
 type Bara = (x: number, y: number) => boolean;
+interface Hall { x: number; y: number; v: number } // en plats där djur håller till, och hur många djur det är i snitt över dygnet (v)
+const kringMitten = (gs: Kaningrupp[]): Hall[] => gs.map(g => ({ x: g.x, y: g.y, v: g.n }));
 export type VildArt = 'kanin' | 'fagel' | FlockArt['art'];
 // Beståndet (viltSteg, viltFallt) räknas ur samma rader: tal säger hur fort det växer, fullt artens djur på kartan när byn grundades,
 // alla grupperna som har en storlek nu, har om ett djur (id) är av arten, och salt är slumpen som avrundar gruppens storlek
-interface Vildart { ut: () => number; grupper: (s: State, bara?: Bara) => Kaningrupp[]; djur: (s: State, bara: Bara) => Djur[]; tal: { vaxer: number; invandrar: number }; fullt: (s: State) => number; alla: (s: State) => Kaningrupp[]; har: (id: number) => boolean; salt: number }
+interface Vildart { ut: () => number; hall: (s: State) => Hall[]; djur: (s: State, bara: Bara) => Djur[]; tal: { vaxer: number; invandrar: number }; fullt: (s: State) => number; alla: (s: State) => Kaningrupp[]; har: (id: number) => boolean; salt: number }
 const VILDARTER: Record<VildArt, Vildart> = {
-  kanin: { ut: () => KANIN_UT, grupper: (s, bara) => grupperOf(s, s.now, bara), djur: (s, bara) => djurOf(s, s.now, undefined, bara), tal: KANINER, fullt: s => kaningrupper(s) * mittStorlek(KANINER.storlek), alla: s => grupperOf(s), har: arKanin, salt: 0xca11 },
-  fagel: { ut: () => FAGEL_UT, grupper: (s, bara) => fagelFlockar(s, s.now, bara), djur: (s, bara) => faglarOf(s, s.now, undefined, bara), tal: FAGEL, fullt: () => FAGEL.grupper * mittStorlek(FAGEL.storlek), alla: s => fagelFlockar(s, s.now, undefined, true), har: arFagel, salt: 0xfa61 },
-  ...Object.fromEntries(FLOCK_LIST().map((f): [string, Vildart] => [f.art, { ut: () => flockUt(f), grupper: (s, bara) => flockGrupper(s, f, s.now, bara), djur: (s, bara) => flockOf(s, f, s.now, undefined, bara), tal: f.tal, fullt: () => f.tal.grupper * mittStorlek(f.tal.storlek), alla: s => flockGrupper(s, f), har: id => flockArtAv(id) === f, salt: 0xf10c }])) as Record<FlockArt['art'], Vildart>,
+  kanin: { ut: () => KANIN_UT, hall: s => kringMitten(grupperOf(s)), djur: (s, bara) => djurOf(s, s.now, undefined, bara), tal: KANINER, fullt: s => kaningrupper(s) * mittStorlek(KANINER.storlek), alla: s => grupperOf(s), har: arKanin, salt: 0xca11 },
+  fagel: { ut: () => FAGEL_UT, hall: s => kringMitten(fagelFlockar(s)), djur: (s, bara) => faglarOf(s, s.now, undefined, bara), tal: FAGEL, fullt: () => FAGEL.grupper * mittStorlek(FAGEL.storlek), alla: s => fagelFlockar(s, s.now, undefined, true), har: arFagel, salt: 0xfa61 },
+  ...Object.fromEntries(FLOCK_LIST().map((f): [string, Vildart] => [f.art, { ut: () => flockUt(f), hall: s => flockHall(s, f), djur: (s, bara) => flockOf(s, f, s.now, undefined, bara), tal: f.tal, fullt: () => f.tal.grupper * mittStorlek(f.tal.storlek), alla: s => flockGrupper(s, f), har: id => flockArtAv(id) === f, salt: 0xf10c }])) as Record<FlockArt['art'], Vildart>,
 };
 const VILD_LIST = Object.keys(VILDARTER) as VildArt[];
 const inomR = (x: number, y: number, r: number): Bara => (a, b) => Math.hypot(a - x - 0.5, b - y - 0.5) <= r;
 export function viltVag(s: State, arter: readonly VildArt[], r: number) {
-  const gs = arter.flatMap(a => VILDARTER[a].grupper(s));
-  return (x: number, y: number) => { const nara = inomR(x, y, r); return gs.reduce((n, g) => n + (nara(g.x, g.y) ? g.n : 0), 0); };
+  const hall = arter.flatMap(a => VILDARTER[a].hall(s)), summa = (l: Hall[]) => l.reduce((n, h) => n + h.v, 0);
+  return {
+    at: (x: number, y: number) => { const nara = inomR(x, y, r); return summa(hall.filter(h => nara(h.x, h.y))); },
+    mest: (x: number, y: number, n: number) => summa(hall.filter(h => Math.abs(Math.max(Math.abs(h.x - x - 0.5), Math.abs(h.y - y - 0.5)) - n) <= r)),
+  };
 }
-// finns det någon grupp av arterna inom r rutor (i rad och kolumn)? En billig fråga före letandet efter en plats (fallPlats)
-export const viltInom = (s: State, arter: readonly VildArt[], x: number, y: number, r: number) => arter.some(a => VILDARTER[a].grupper(s, (gx, gy) => Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= r).some(g => g.n > 0));
+// håller någon av arterna till inom r rutor (i rad och kolumn)? En billig fråga före letandet efter en plats (fallPlats)
+export const viltInom = (s: State, arter: readonly VildArt[], x: number, y: number, r: number) => arter.some(a => VILDARTER[a].hall(s).some(h => h.v > 0 && Math.max(Math.abs(h.x - x), Math.abs(h.y - y)) <= r));
 export function viltNara(s: State, arter: readonly VildArt[], x: number, y: number, r: number): Djur[] {
   const nara = inomR(x, y, r);
   return arter.flatMap(a => VILDARTER[a].djur(s, inomR(x, y, r + VILDARTER[a].ut())).filter(d => nara(d.x, d.y)));

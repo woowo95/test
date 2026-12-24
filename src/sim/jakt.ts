@@ -206,11 +206,13 @@ function forstNadd(s: State, p: Person, dj: Djur[]): Djur | undefined {
 }
 // på väg till jakten: ser hen ett byte inom JAKT.smygFran är hen framme där hen står och börjar smyga (FRAMME i steg.ts)
 export const jaktFramme = (s: State, p: Person, tk: Task) => !!bytet(s, p, villebrad(s, p, tk, JAKT.smygFran), JAKT.smygFran);
-// djuret just nu, eller inget om det är dött eller borta; vid = där det var sist
-function djuretNu(s: State, id: number, vid: P): Djur | undefined {
+// djuret just nu, eller inget om det är dött, borta eller redan jagat av någon annan; vid = där det var sist
+const djuretNu = (s: State, id: number, vid: P): Djur | undefined => jagas(s, id) ? undefined : djuretDa(s, id, vid, s.now);
+// djuret vid tiden t, eller inget om det är dött eller borta
+function djuretDa(s: State, id: number, vid: P, t: number): Djur | undefined {
   const fl = flockArtAv(id), nara = (ut: number) => (gx: number, gy: number) => Math.hypot(gx - vid.x, gy - vid.y) < ut + JAKT.letaR;
-  const dj = fl ? flockOf(s, fl, s.now, undefined, nara(flockUt(fl))) : arFagel(id) ? faglarOf(s, s.now, undefined, nara(FAGEL_UT)) : djurOf(s, s.now, undefined, nara(KANIN_UT));
-  return jagas(s, id) ? undefined : dj.find(d => d.id === id);
+  const dj = fl ? flockOf(s, fl, t, undefined, nara(flockUt(fl))) : arFagel(id) ? faglarOf(s, t, undefined, nara(FAGEL_UT)) : djurOf(s, t, undefined, nara(KANIN_UT));
+  return dj.find(d => d.id === id);
 }
 
 // artens tal i jakten: hur långt djuret ser jägaren och hur svårt det är att träffa mot en kanin, och hur mycket det tål
@@ -351,7 +353,7 @@ function springerTill(s: State, fran: P, dx: number, dy: number): P {
   return i ? vid(i) : vid(n);
 }
 // flocken skräms och flyr bort från jägaren när kastet landar eller djuret flyr, och då får jägaren smyga sig nära igen (steg
-// 4.5.4.1). Djuret självt springer dit flocken springer
+// 4.5.4.1). Djuret självt springer till den plats det har där flocken stannar (steg 16.3.518)
 function flockenFlyr(s: State, g: KartStrid, t: number) {
   const e = g.efter!, [a, b] = g.st.kampar, id = Number(e.djur), grupp = Number(e.grupp), art = FLOCKARTER[b.djur!], L = Math.hypot(b.x - a.x, b.y - a.y);
   if (e.flytt) return;
@@ -361,7 +363,11 @@ function flockenFlyr(s: State, g: KartStrid, t: number) {
   skram(s, grupp);
   // fåglarna flyger bort från kartan, alla inom FAGEL.bort rutor (steg 6.6.3)
   if (arFagel(id)) faglarFlygerBort(s, b.x, b.y, t);
-  else { gruppFlyr(s, grupp, t, ux * bort, uy * bort); const f = s.djurFlykt?.at(-1); if (f && f.g === grupp && f.t === t) b.fly = springerTill(s, b, f.dx, f.dy); }
+  else {
+    gruppFlyr(s, grupp, t, ux * bort, uy * bort);
+    const f = s.djurFlykt?.at(-1), till = f && f.g === grupp && f.t === t && djuretDa(s, id, { x: b.x + f.dx, y: b.y + f.dy }, t);
+    if (till) { b.flyAndra = [springerTill(s, b, till.x - b.x, till.y - b.y)]; b.fly = { x: till.x, y: till.y }; } // runt det som är i vägen, och finns ingen väg till dess det tar stopp
+  }
   const k = kastAv(s, g); if (k) k.kast.till = t + JAKT.lugnSek * SEC;
 }
 // det första av varje slag som fälls står i loggen, och statistiken räknar arterna var för sig
