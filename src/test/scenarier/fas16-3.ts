@@ -2006,6 +2006,7 @@ SCENARIER.kokdelar = {
     klockan(s, 8); tandEld(s, 8); medVatten(s);
     for (const q of vuxna(s)) { q.tek = { ...(q.tek ?? {}), kruka: 1 }; q.skill.matlagning = SIM.MATLAG.brannFull; }
     const kr = SIM.addTool(s, 'lerkruka_mellan', vuxna(s)[0]); kr.hos = undefined;
+    medVatska(s, vuxna(s)[0]!, 'lerkruka_stor', 'kokt', 10); // byn har kokt vatten i ett eget kärl: annars kan någon koka dricksvatten i kockens kruka medan hen hackar
     const [hacka, lagga] = SIM.TILLAGNING.koka.delar;
     let kock: SIM.Person | undefined, del1 = -1, del2 = -1, iElden = -1, tidigt = false, ordning: string[] = [];
     const t0 = s.now;
@@ -13276,7 +13277,7 @@ SCENARIER.gastfigur = {
     const sida = (p: SIM.Person) => { ui.selected = p.id; ui.personDel = 'om'; const x = person.html(); ui.selected = undefined; return x; };
     ut.push(['personsidan öppnas för varje gäst, med namnet och sorten', levande.every(p => { const x = sida(p); return x.includes(p.name) && x.includes(i(p)!.sort) && !x.includes('lämnat byn'); })]);
     fange.fange = { hus: 1, t: s.now - 2 * SIM.DAY, varfor: 'Tagen till fånga i en strid med rövare' };
-    ut.push(['fångens sida säger hur länge hen suttit inne, och följets vem det följer', /Fånge<\/dt><dd[^>]*>2 dygn/.test(sida(fange)) && new RegExp(`Följer</dt><dd[^>]*>${SIM.hp(s, h).name}`).test(sida(folje[0]))]);
+    ut.push(['fångens sida säger hur länge hen suttit inne, och följets vem det följer', /Fånge<\/dt><dd[^>]*>två år/.test(sida(fange)) && new RegExp(`Följer</dt><dd[^>]*>${SIM.hp(s, h).name}`).test(sida(folje[0]))]);
     // den som inte är på kartan ritas inte
     besok.ute = s.now; const ute = !i(besok); besok.ute = undefined;
     const x0 = besok.x; besok.x = -1; const utanfor = !i(besok); besok.x = x0;
