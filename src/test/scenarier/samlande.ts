@@ -251,6 +251,7 @@ SCENARIER.samlarfynd = {
     ut.push([`den som samlar bär och rötter tar röllekan på rutan i förbifarten, också den med ett plock (${JSON.stringify(f?.med)}, ${f?.underGang} under gången)`, !!f && (f.med.rolleka ?? 0) >= 1 && f.underGang === 0]);
     // äggen: några på många turer, efter antalet plock, och inget medan hen går
     const v = by(1), vp = vuxen(v), sum = { agg: 0, plock: 0, gang: 0, underGang: 0 };
+    v.bjornFalld = SIM.yearNo(v, v.now); // ingen björn i år: möter samlaren den lägger hen ifrån sig bördan och går, och då syns inte vad plocken gav
     for (let n = 0; n < 40; n++) {
       vp.rngs = { ...vp.rngs, arbete: Math.imul(n + 1, 0x9e3779b1) | 0 };
       const g = samlarTur(v, vp.id, {}, 300);
