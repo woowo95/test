@@ -11,7 +11,7 @@ import type { GravStil } from './kvarlevor';
 import type { HeligSlag } from './kult';
 import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from './byggnad';
 import { alive, byId, count } from './folk';
-import { lasVackt, type RadLast, radNr, RADTAL_IDS, type RadTro, type VarldRad } from './radtal';
+import { lasVackt, type RadLast, radNr, RADTAL_IDS, type RadtalId, type RadTro, type VarldRad } from './radtal';
 import { nyDodsdag, nyLedareUrBy } from './radperson';
 import { gastHos } from './klaner';
 import { clamp, r3 } from './slump';
@@ -43,9 +43,10 @@ export interface VacktMinne {
   heliga: { x: number; y: number; k: HeligSlag; t: number; om: string }[];
   lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap' | 'utlager'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
   saker?: MinnesSak[]; // förrådets saker (steg 16.3.482); saknas i ett äldre minne: då dras allt ur radens tal
-  tal?: VarldRad['tal']; // radens tal när byn somnade ...
-  varde?: number; // ... vad byn själv var värd då (vakten i vackt.ts) ...
-  varor?: Partial<Record<string, number>>; // ... och dess tillgång per varugrupp: skillnaden mot dem vid nästa väckning är det byn använt och skaffat sedan dess
+  // radens tal när byn somnade och dess tillgång per varugrupp, utan det världen gjort mot byn medan den var väckt (plundring, handel och
+  // gåvor), som sakerna: skillnaden mot dem vid nästa väckning är det världen tagit och gett, och det byn använt och skaffat sedan dess
+  tal?: VarldRad['tal']; varor?: Partial<Record<string, number>>;
+  over?: number; // så mycket mer än raden byn själv var värd när den byggdes (vakten i vackt.ts)
   falt?: { x: number; y: number; w: number; dir: number; n: number; agare?: string }[]; // fälten med ägarens namn, utan gröda (ett minne från före steg 16.3.453 saknar namnet)
   hagar?: { x: number; y: number; w: number; h: number }[];
   eld?: { x: number; y: number }; // elden, om den flyttats från där kartan lade den
@@ -119,8 +120,11 @@ export function somna(s: State, b: State) {
   // en by som inte byggts färdigt har inte ändrat något: raden lever vidare efter sina regler, med samma ledare (steg 16.3.434)
   if (b.vackI !== undefined) { delete r.vaken; nyDodsdag(vl!, r, s.now); return; }
   useMap(b);
-  const nu = lasVackt(b), fore = b.vackFore;
-  for (const k of RADTAL_IDS) r.tal[k] = Math.max(0, Math.round((r.tal[k] ?? 0) + nu[k]! - (fore?.[k] ?? nu[k]!)));
+  const nu = lasVackt(b), fore = b.vackFore, varor = radVaror(r), rad = fore?.rad ?? { tal: { ...r.tal }, varor: { ...varor } }; // (en by som väcktes före steg 16.3.482 vet inte vad världen gjort)
+  // det byn själv ändrat, lagt till radens tal
+  const med = (tal: VarldRad['tal'], k: RadtalId) => Math.max(0, Math.round((tal[k] ?? 0) + nu[k] - (fore?.[k] ?? nu[k])));
+  const egna = Object.fromEntries(RADTAL_IDS.map(k => [k, med(rad.tal, k)])) as VarldRad['tal'];
+  for (const k of RADTAL_IDS) r.tal[k] = med(r.tal, k);
   const kan = new Set(nu.tek), glomda = new Set(fore?.tek?.filter(id => !kan.has(id)));
   const nya = [...kan].sort().filter(id => !r.tek.includes(id));
   if (nya.length || r.tek.some(id => glomda.has(id))) r.tek = [...r.tek.filter(id => !glomda.has(id)), ...nya]; // en ny array, som radKunskap (rad.ts): utrustningen minns per array (utrMinne i radanfall.ts, steg 16.1.58)
@@ -129,8 +133,9 @@ export function somna(s: State, b: State) {
   if (fore?.tek) { skrivTro(r, fore.tro, nu.tro); skrivLedare(s, b, s.varld!, r, fore, nu); }
   nyDodsdag(vl!, r, b.now); // ledaren som lever fast dödsdagen kom medan byn var väckt (steg 16.3.355)
   r.minne = minnesbild(b, stationsKrok.staende(b));
-  r.minne.varor = { ...radVaror({ ...r }) }; // (en kopia av raden: dess egen tillgång räknas när någon frågar)
-  r.minne.tal = { ...r.tal }; r.minne.varde = nu.rikedom;
+  r.minne.tal = egna;
+  r.minne.varor = Object.fromEntries(Object.entries(radVaror({ ...r })).map(([g, n]) => [g, n! - ((varor[g] ?? 0) - (rad.varor[g] ?? 0))])); // (en kopia av raden: dess egen tillgång räknas när någon frågar)
+  if (fore?.rikedom !== undefined) r.minne.over = fore.rikedom - rad.tal.rikedom;
   r.t = b.now;
   delete r.vaken;
   useMap(s);
