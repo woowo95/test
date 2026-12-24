@@ -36,7 +36,7 @@
 import { balans } from './balans';
 import { TIMMINNEN } from './timminne';
 import { LandmarkId } from './landmarken';
-import { H, HOUR, Person, State, Task, W, fragMinne } from './typer';
+import { H, HOUR, Person, State, Task, W, fragMinne, visning } from './typer';
 import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { temperature, vaderNu, vantadRegn, vantadTemp } from './vader';
 import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, stat, log, ova } from './folk';
@@ -1754,8 +1754,8 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
     const saknas = matUtan(s, Math.ceil(matPerResenar() * dygn * marginal(p) - 1e-9)), utanMat = saknas / matPerResenar() * RESA.hungerKost;
     const netto = varde - hemmaForlust(s, p, dygn), bas = RESA.vikt * utfar * (netto - utanMat) / dygn * lust * Math.max(0, 1 - fara * forsiktig);
     // det som saknas är byns behov av mat som håller (steg 15.1.94), vägt efter vad resan är värd: helt när resan bär maten den
-    // saknar, inget när den ändå inte skulle bli av
-    if (saknas > 0 && netto > 0) {
+    // saknar, inget när den ändå inte skulle bli av. Bara den som väljer väger resan: en fråga om den ger byn inget behov (visning i typer.ts)
+    if (!visning.pa && saknas > 0 && netto > 0) {
       const b = s.resMatBehov = (s.resMatBehov ?? []).filter(([t]) => t > s.now - DAY), m = saknas * Math.min(1, netto / Math.max(1e-9, utanMat)), sist = b[b.length - 1];
       if (sist && sist[0] > s.now - HOUR) sist[1] = Math.max(sist[1], m); else b.push([s.now, m]); // en rad i timmen: det största
     }
