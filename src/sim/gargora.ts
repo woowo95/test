@@ -51,22 +51,27 @@ export const minne = <T>(f: (k: string) => T) => { const m = new Map<string, T>(
 // vad byn kan göra och skaffa just nu. Svaren gäller medan byn är som den är: en gång per räkning
 export type GarAttGora = ReturnType<typeof garAttGora>;
 // Frågorna kan ställas som om något vore annorlunda (om): utan stationen, med redskapen finns, eller utan att kravet på något av
-// redskapen saknas går att uppfylla (steg 16.3.458), eller som om de vuxna kunde teknikerna tek (steg 16.3.552). id = ett eget namn för
+// redskapen saknas går att uppfylla (steg 16.3.458), eller som om de vuxna kunde teknikerna tek, och då samlar anv dem som något gick att göra genom (steg 16.3.552). id = ett eget namn för
 // det som antas, så att svaren sparas var för sig
-export interface Om { id: string; station?: string; finns?: readonly string[]; saknas?: readonly string[]; tek?: readonly string[] }
+export interface Om { id: string; station?: string; finns?: readonly string[]; saknas?: readonly string[]; tek?: readonly string[]; anv?: Set<string> }
 export const utanStation = (k: string): Om => ({ id: k, station: k });
 // redskapen i en rad som kräver något av sakerna ms. Kravet är samma när redskapen är samma
 export const redskapI = (ms: readonly string[]) => ms.filter(m => SAKER[m]?.redskap);
 const sammaKrav = (ms: readonly string[], ks: readonly string[]) => { const r = redskapI(ms); return r.length === ks.length && r.every(k => ks.includes(k)); };
 export function garAttGora(s: State) {
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), fara = { kyla: false, gras: 0 };
-  const kanNagon = minne(t => vuxna.some(p => knows(p, t))), kanTeknik = (t: string, om?: Om) => !!om?.tek?.includes(t) || kanNagon(t);
+  const kanNagon = minne(t => vuxna.some(p => knows(p, t))), kanTeknik = (t: string, om?: Om) => { if (kanNagon(t)) return true; const v = !!om?.tek?.includes(t); if (v) om!.anv?.add(t); return v; };
   const har = minne(m => ar_vatska(m) ? vatskaAv(s, m) : SAKER[m]?.redskap ? nTools(s, m) : amountOf(s, m));
   // act går att göra: ingen station krävs, byn har en färdig, eller någon kan bygga den (och frågan gäller inte att den fattas). När
   // frågan gäller ett redskap räknas också det stationen byggs med (kolmilan med spaden)
   const klar = minne(a => stationerOf(s).some(t => isKlar(t) && !!stationDef(t.k)?.gor.includes(a as Act)));
   const byggs = minne(k => vuxna.some(p => kanTek(p, stationDef(k)!)));
-  const kanByggas = (k: string, om?: Om) => { const ts = om?.tek; if (byggs(k) || !ts) return byggs(k); const d = stationDef(k)! as StationDef; return ts.some(t => d.tek.includes(t) || !!d.kravTek?.includes(t)) && vuxna.some(p => kanTek({ ...p, tek: { ...p.tek, ...Object.fromEntries(ts.map(t => [t, 1])) } }, d)); };
+  const kanByggas = (k: string, om?: Om) => {
+    const d = stationDef(k)! as StationDef, ts = byggs(k) ? undefined : om?.tek?.filter(t => d.tek.includes(t) || d.kravTek?.includes(t));
+    if (!ts?.length || !vuxna.some(p => kanTek({ ...p, tek: { ...p.tek, ...Object.fromEntries(ts.map(t => [t, 1])) } }, d))) return byggs(k);
+    for (const t of ts) if (!kanNagon(t)) om!.anv?.add(t);
+    return true;
+  };
   const platsFor = (a: string | undefined, om?: Om, vag: readonly string[] = []) => { const k = a === undefined ? undefined : BARA.get(a), v = om && !om.station && k && (STATIONER[k] as StationDef).verktyg; return !k || klar(a!) || k !== om?.station && kanByggas(k, om) && (!v || alla([[[v], 1]], om, vag)); };
   // sätten att göra projektet k, ur registret det hör till; annars ur projektets eget recept. Tomt när det inte har något
   const satten = minne((k): Satt[] => {

@@ -1854,6 +1854,12 @@ const arEld = (h: Hallare): h is Fire => 'hearth' in h;
 export const tillbehorPassar = (k: string, stk: string) => ([] as string[]).concat(tillbehorDef(k)?.till ?? []).includes(stk);
 export const tillbehorStationer = (s: State, k: TillbehorSlag): Hallare[] => TILLBEHOR[k].till === 'hard' ? (s.eldar ?? []).filter(f => f.hearth === 'hard') : stationerOf(s).filter(t => isKlar(t) && tillbehorPassar(k, t.k));
 export const utanTillbehor = (s: State, k: TillbehorSlag) => tillbehorStationer(s, k).filter(t => !t.med?.includes(k));
+// bäddarna där någon i familjen sover och som saknar tillbehöret (steg 16.3.552): dem gör p i ordning först, som sin egen brist
+export const egnaUtanTillbehor = (s: State, k: TillbehorSlag, fam: readonly Person[]) => {
+  const bor = new Set(fam.map(q => { const i = bedTile(s, q); return i === undefined ? undefined : stationRutor(s).at.get(i); }));
+  return utanTillbehor(s, k).filter(t => !arEld(t) && bor.has(t));
+};
+const nastaUtan = (s: State, k: TillbehorSlag, p: Person) => egnaUtanTillbehor(s, k, familjOf(s, p.id))[0] ?? utanTillbehor(s, k)[0];
 // där man står vid den: framför stationen, eller vid härden
 const hallareVid = (s: State, h: Hallare) => arEld(h) ? vidEld(s, h, 0, 1.3) : vidStation(h);
 // p kan göra tillbehöret: p kan tekniken, det finns fler stationer som saknar det än de som redan gör det, och p kan få tag i
@@ -1872,17 +1878,17 @@ export function kanGoraTillbehor(s: State, p: Person, k: TillbehorSlag) {
 }
 // en tom och ledig behållare av sorten k som ingen använder (brännpannans kruka)
 const tomtKar = (s: State, k: string, p: Person) => forstAv(p, tingOf(s).filter(t => t.k === k && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0 && tingLedigt(s, t, p)));
-// platsen dit den som gör tillbehöret går: framför den första stationen som saknar det
-export function tillbehorSpot(s: State, k: TillbehorSlag) {
-  const t = utanTillbehor(s, k)[0];
+// platsen dit den som gör tillbehöret går: framför den egna bädden, eller den första stationen som saknar det
+export function tillbehorSpot(s: State, k: TillbehorSlag, p: Person) {
+  const t = nastaUtan(s, k, p);
   return t ? hallareVid(s, t) : undefined;
 }
-// klart: materialet tas och tillbehöret läggs i den första stationen som saknar det (har någon annan hunnit före blir det
+// klart: materialet tas och tillbehöret läggs i den egna bädden, eller i den första stationen som saknar det (har någon annan hunnit före blir det
 // nästa, och saknar ingen det längre blir det inget)
 export function finishTillbehor(s: State, p: Person, tk: Task) {
   const k = tk.tool as TillbehorSlag, d = tillbehorDef(k);
   if (!d) return;
-  const t = utanTillbehor(s, k)[0];
+  const t = nastaUtan(s, k, p);
   const kar = d.kar ? tomtKar(s, d.kar, p) : undefined;
   if (!t || !Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n) || (d.kar && !kar)) return;
   for (const [m, n] of Object.entries(d.av)) takeMaterial(s, p, m, n);

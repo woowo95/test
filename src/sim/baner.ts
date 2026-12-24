@@ -29,15 +29,14 @@ import { ledareOf } from './styre';
 import { anseende, handelse } from './rykten';
 import { BORJAD, GJORD } from './redskap';
 import { hotNu } from './forradsmal';
-import { laggTillProjekt, PROJEKT } from './projekt';
-import { grundvarde } from './varde';
+import { laggTillProjekt, PROJEKT, PROJEKT_TAL } from './projekt';
 import { clamp } from './slump';
 
 export const BANER = balans('baner', {
   vikt: 0.05, // banrets vikt i projekten i en fridfull by ...
-  hot: 2, // ... och det som står på spel: banrets värde gånger så här mycket vid fullt hot (hotNu, 0 till 1) ...
-  fejd: 2, // ... och gånger så här mycket vid full Fejd (byns sed, 0 till 1)
-  forlust: 2, // ... och gånger så här mycket när fienden just tagit byns baner (steg 15.5.14), som bleknar ...
+  hot: 1, // ... och det som står på spel (banerSpel): så mycket som med ett vapen (PROJEKT_TAL.vapenHot) vid fullt hot (hotNu, 0 till 1) ...
+  fejd: 1, // ... lika mycket till vid full Fejd (byns sed, 0 till 1)
+  forlust: 1, // ... och lika mycket till när fienden just tagit byns baner (steg 15.5.14), som bleknar ...
   forlustDygn: 10, // ... på så här många dygn (år i spelet)
   skam: -0.15, skamTim: 48, // tanken hos var och en i byn när fienden tog byns baner: styrkan och hur många timmar
   stolt: 0.06, stoltTim: 3, // tanken hos den som ser ett baner byn tagit: styrkan och hur många timmar
@@ -45,8 +44,9 @@ export const BANER = balans('baner', {
   vMod: 1, vLojal: 1, vAnseende: 1, // ... och den som tar det väljs efter modet (/ 20), lojaliteten mot ledaren (/ 100) och anseendet, gånger detta
   hittaR: 1.5, // ett baner på marken hör till kämpen som tar upp det inom så här många rutor
 });
-// det som står på spel med banret, i silver: banrets värde gånger hotet och Fejd
-export const banerSpel = (s: State) => grundvarde('baner') * (BANER.hot * hotNu(s) + BANER.fejd * clamp(s.seder?.v.fejd ?? 0, 0, 1) + BANER.forlust * forlustNu(s));
+// det som står på spel med banret, i silver: hotet och Fejd, på samma skala som ett vapen (vapenSpel i projekt.ts, steg 16.3.419). Det är byn
+// som står på spel och inte banret, så det följer inte vad banret kostar
+export const banerSpel = (s: State) => PROJEKT_TAL.vapenHot * (BANER.hot * hotNu(s) + BANER.fejd * clamp(s.seder?.v.fejd ?? 0, 0, 1) + BANER.forlust * forlustNu(s));
 // förlusten av byns baner, som bleknar (1 när det just togs)
 const forlustNu = (s: State) => s.banerForlust ? Math.exp(-(s.now - s.banerForlust.t) / (BANER.forlustDygn * DAY)) : 0;
 // byns baner

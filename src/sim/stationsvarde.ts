@@ -15,7 +15,7 @@ import { stenensVarde } from './byggplan';
 import { stenFordon } from './byggsten';
 import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
-import { BARA, actAv, garAttGora, gerAv, minne, perBrist, redskapTill, utanStation, vantarVarde, type GarAttGora } from './gargora';
+import { BARA, actAv, garAttGora, gerAv, minne, perBrist, redskapTill, utanStation, vantarVarde, type GarAttGora, type Om } from './gargora';
 import { PROJEKT, PROJEKT_LIST } from './projekt';
 import { GORS } from './redskap';
 import { SAKER, gruppOf } from './saker';
@@ -28,8 +28,16 @@ import { ar_vatska } from './vatskor';
 export function stationsVardenRakna(s: State) {
   const G = garAttGora(s);
   s.fordonsVarde = fordonsVarden(s, G);
-  const ut = Object.entries(stationsVantar(s, G)).map(([st, r]) => [st, Math.round(r.reduce((a, q) => a + q.v, 0) * 1000) / 1000] as const).filter(q => q[1] > 0);
-  s.stationsVikt = ut.length ? Object.fromEntries(ut) : undefined;
+  s.stationsVikt = stationsSummor(s, G);
+}
+// frågan som något vore annorlunda (steg 16.3.552): bara stationerna st, och som om någon vuxen kunde teknikerna tek. dygn = så länge
+// maten och veden räcker, när den som frågar redan räknat det
+export interface StationsFraga { st?: readonly string[]; tek?: readonly string[]; dygn?: readonly [mat: number, ved: number] }
+export const dygnKvar = (s: State): [number, number] => [foodDays(s), woodDays(s)];
+// summan för var och en av stationerna byn saknar
+export function stationsSummor(s: State, G = garAttGora(s), fraga?: StationsFraga): Record<string, number> | undefined {
+  const ut = Object.entries(stationsVantar(s, G, fraga)).map(([k, r]) => [k, Math.round(r.reduce((a, q) => a + q.v, 0) * 1000) / 1000] as const).filter(q => q[1] > 0);
+  return ut.length ? Object.fromEntries(ut) : undefined;
 }
 // stenens värde på det billigaste fordon som kan köra den, som byn saknar och kan göra när materialet finns eller går att skaffa
 function fordonsVarden(s: State, { projektGar }: GarAttGora): Record<string, number> | undefined {
@@ -39,14 +47,16 @@ function fordonsVarden(s: State, { projektGar }: GarAttGora): Record<string, num
 }
 // det som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet (i led 3 teknikens id)
 export interface StationsVantar { k: string; v: number; led: 1 | 2 | 3 }
-export function stationsVantar(s: State, G = garAttGora(s)): Record<string, StationsVantar[]> {
+export function stationsVantar(s: State, G = garAttGora(s), { st: bara, tek, dygn = dygnKvar(s) }: StationsFraga = {}): Record<string, StationsVantar[]> {
   const { klar, kanByggas, satten, kan, projektGar } = G;
   const varde = vantarVarde(s);
-  const garAlls = minne(k => projektGar(k));
-  const ut: Record<string, StationsVantar[]> = {}, forsok = forsokUtanPlats(s, foodDays(s), woodDays(s), m => kan(m, 1));
+  const kunna: Om | undefined = tek && { id: `kan ${tek.join()}`, tek };
+  const garAlls = minne(k => projektGar(k, kunna));
+  const ut: Record<string, StationsVantar[]> = {}, forsok = forsokUtanPlats(s, ...dygn, m => kan(m, 1));
   for (const st of STATION_LIST) {
-    const om = utanStation(st), provas = forsok.filter(f => f.vid.includes(st));
-    if (!(STATIONER[st] as StationDef).bara && !provas.length || harStation(s, st) || !kanByggas(st)) continue;
+    if (bara && !bara.includes(st)) continue;
+    const om: Om = { ...utanStation(st), ...(tek ? { id: `${st} kan ${tek.join()}`, tek } : {}) }, provas = forsok.filter(f => f.vid.includes(st));
+    if (!(STATIONER[st] as StationDef).bara && !provas.length || harStation(s, st) || !kanByggas(st, kunna)) continue;
     const har1 = PROJEKT_LIST.filter(k => { const a = actAv(k); return a !== undefined && BARA.get(a) === st && !klar(a) && garAlls(k); });
     // det byn bara kan få genom dem, och projekten som behöver något av det, som material eller som redskapet deras arbete kräver (steg 16.3.458): varje sätt att göra dem går förbi stationen
     const nytt = new Set(har1.flatMap(k => [gerAv(k), ...(GORS[k] ?? [])]).filter(m => SAKER[m] || ar_vatska(m)));

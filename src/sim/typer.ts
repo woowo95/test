@@ -178,7 +178,6 @@ export interface Task {
   blotVed?: number; // så stor del av veden som bärs som är blöt (steg 7.3.4)
   tog?: Record<string, { n: number; ag: Record<string, number> }>; // bränslet som bärs till elden per sort och vems det var (steg 12.1.215, eld.ts)
   act: Act; // handlingen (handlingar.ts)
-  tekMal?: string; // arbetet görs för att komma på den här tekniken (tekArbete i val.ts, steg 16.3.552)
   brand?: 'hamta' | 'bar'; kalla?: number; // tända: på väg efter en brand till elden kalla (-1 = lägerelden), eller bär den till eldstaden (steg 10.6.12)
   phase: 'go' | 'do' | 'back'; // på väg dit, arbetar där, på väg hem med det som bärs
   tx: number; ty: number; // platsen man går till och arbetar på
@@ -471,7 +470,7 @@ export interface State {
   people: Person[]; rels: Record<string, Rel>; nextId: number;
   log: LogEntry[];
   lastAgeIdx: number;
-  arbBehov?: { arb: Record<'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron', number>; mal?: Record<string, { b: number; t: number }>; brist?: Record<string, number>; bv?: number; vantar?: number; tek?: Record<string, number> }; // tek: vad teknikerna byn kan komma på i arbetet är värda (teknikvarde.ts, steg 16.3.552); vantar: hur akut allt annat arbete som väntar är (steg 16.2.1); byns behov för arbetsordningen och arbetarna för varje rad, räknat en gång i timmen (val.ts steg 6.1.12–6.1.13; materialens buffert och lagrets plats, forradsmal.ts steg 6.2.14)
+  arbBehov?: { arb: Record<'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron', number>; mal?: Record<string, { b: number; t: number }>; brist?: Record<string, number>; bv?: number; vantar?: number; tek?: Record<string, [number, number][]> }; // tek: det teknikerna byn kan komma på i arbetet öppnar, vikten × bristen och kostnaden (teknikvarde.ts, steg 16.3.552); vantar: hur akut allt annat arbete som väntar är (steg 16.2.1); byns behov för arbetsordningen och arbetarna för varje rad, räknat en gång i timmen (val.ts steg 6.1.12–6.1.13; materialens buffert och lagrets plats, forradsmal.ts steg 6.2.14)
   resMatBehov?: [number, number][]; // portionerna mat som håller som resorna saknade när de vägdes, vägt efter resans värde (steg 15.1.94, resMatVill i matlagning.ts)
   krukBehov?: KrukBehov[]; // lerkrukorna byn behövde när ett arbete inte hittade någon ledig (steg 16.3.209, krukSaknas i vatskor.ts)
   taltBehov?: [number, number][]; sadelBehov?: [number, number][]; facklaBehov?: [number, number][]; // facklaBehov: hur många som samtidigt behövde en fackla när någon inte fick någon (steg 16.3.57, facklaSaknas i ljus.ts); // tälten resorna med en natt på vägen behövde när de packades: tiden och antalet (steg 11.11.1, taltVill i forradsmal.ts)

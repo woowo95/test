@@ -25,7 +25,7 @@ import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
 import { nyttVarubruk } from './varubruk';
 import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptRep, receptTill, tasTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
-import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
+import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, egnaUtanTillbehor, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
 import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
@@ -259,7 +259,8 @@ const tillbehor = (k: TillbehorSlag): ProjektDef => {
     kostnad: () => receptKostnad(d),
     kan: (s, p) => kanGoraTillbehor(s, p, k),
     recept: (s, p) => receptTillbehor(s, p, k),
-    uppgift: s => { const sp = tillbehorSpot(s, k); return sp ? { act: 'tillbehor', text: d.gor, min: d.min, tool: k, spot: sp } : undefined; },
+    egen: (s, fam) => egnaUtanTillbehor(s, k, fam).length ? 1 : 0, // någon i familjen sover i en bädd utan det (steg 16.3.552): görs också som pyssel, som den egna bädden
+    uppgift: (s, p) => { const sp = tillbehorSpot(s, k, p); return sp ? { act: 'tillbehor', text: d.gor, min: d.min, tool: k, spot: sp } : undefined; },
   };
 };
 // en dörr av sorten k (steg 2.2.16): bristen är hur stor del av öppningarna i husen där man bor eller umgås som saknar den
@@ -676,6 +677,8 @@ function vikterNu(s: State) {
   c.v = new Map([...tid].map(([k, v]) => [k, Math.max(v, vantar.get(k) ?? 0)]));
   return c;
 }
+// kopian av byn har samma redskap och samma arbetstimmar (den tänkta byn i teknikvarde.ts, steg 16.3.552): vikterna räknas inte om
+export const sammaVikter = (s: State, kopia: State) => { vikterCache.set(kopia, vikterNu(s)); };
 function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[], utanArv = false) { // den som frågar innan klockan räknat timmen får svaret i frågornas del (fragMinne)
   if (fam) return Math.max(0, ...ks.map(k => redskapVikt(s, k, fam))); // familjens räknas när den frågas, så att en laddad by räknar som den levande
   const c = vikterNu(s), v = utanArv ? c.tid : c.v;
@@ -715,8 +718,10 @@ export function projektAkut(s: State, brist: Record<string, number>) {
   }
   return m;
 }
-// till = arbetstimmar som behövs innan projektet går att göra (att komma på tekniken, teknikvarde.ts, steg 16.3.552): de hör till det det kostar
-export const vardeMed = (s: State, d: ProjektDef, brist: number, till = 0) => viktNu(s, d) * brist / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d) + till * ARBETE);
+const vardeMed = (s: State, d: ProjektDef, brist: number) => { const [w, k] = vardeDel(s, d, brist); return w / Math.max(PROJEKT_TAL.minKostnad, k); };
+// värdets två delar: vikten gånger bristen, och det projektet kostar. Den som först måste komma på tekniken lägger sina timmar dit till
+// kostnaden (teknikvarde.ts, steg 16.3.552)
+export const vardeDel = (s: State, d: ProjektDef, brist: number): [number, number] => [viktNu(s, d) * brist, kostnadFor(s, d)];
 export const projektVarde = (s: State, k: string) => vardeMed(s, PROJEKT[k], PROJEKT[k].brist(s));
 // ---------- det byns andra projekt förlorar när p tar byns material till ett eget projekt (steg 16.3.452) ----------
 // För varje material projektet k tar: från byn är det p och familjen inte själva har, över är byns del utom det de andra projekten som

@@ -1517,23 +1517,22 @@ export function stenensVarde(s: State, lass: number): number {
     return bast?.varde ?? 0;
   });
 }
-// vad det bästa huset vore värt som byn skulle kunna bygga om någon kunde tekniken t, som ingen kan (steg 16.3.552), med Byggplanens
-// egen poäng: värdet per kostnad gånger behovets vikt (som bynsVal). Ger t väggen som alla hus byggs av räknas husen byn behöver, med
-// kostnaden för ett hus av den storleken; annars förbättringarna (tek i AtgardDef) som lägger ett material av t. till = arbetstimmarna till tekniken. Inget planeras
-export function husTeknikVarde(s: State, t: string, till: number): number {
-  if (t === MATERIAL.timmer.tek) return byggbehov(s).reduce((v, b) => Math.max(v, b.sc / (husKostnadAv(rutorFor(b, Math.max(1, b.a.plats))) + till * ARBETE)), 0);
+// det byn skulle kunna bygga om någon kunde tekniken t, som ingen kan (steg 16.3.552), med Byggplanens egen poäng i sina två delar: värdet
+// gånger behovets vikt (som bynsVal), och kostnaden. Ger t väggen som nya hus byggs med (nyaHus i MATERIAL) är det husen byn behöver, med
+// kostnaden för ett hus av den storleken; annars förbättringarna (tek i AtgardDef) som lägger ett material av t. Inget planeras
+export function husTeknikVarde(s: State, t: string): [number, number][] {
+  if (Object.values(MATERIAL).some(M => M.nyaHus && M.tek === t)) return byggbehov(s).map(b => [b.sc, husKostnadAv(rutorFor(b, Math.max(1, b.a.plats)))]);
   const avTek = (m: string) => MATERIAL[m].tek === t || MATERIAL[m].klina === t;
-  if (!Object.keys(MATERIAL).some(avTek) || !living(s).some(p => canBuildWalls(p, s))) return 0;
+  if (!Object.keys(MATERIAL).some(avTek) || !living(s).some(p => canBuildWalls(p, s))) return [];
   const { okAt } = byggbart(s), u = forbattring(), fore = tanktTek;
   tanktTek = t;
   try {
-    let v = 0;
-    for (const k in ATGARDER) if (ATGARDER[k].tek) for (const f of godkandaForslag(s, k as Atgard, u, okAt)) if (f.ritning.some(a => avTek(a.m))) v = Math.max(v, u.sc * forslagPoang(ATGARDER[k], { ...f, kostnad: f.kostnad + till * ARBETE }));
-    return v;
+    return Object.keys(ATGARDER).filter(k => ATGARDER[k].tek).flatMap(k => godkandaForslag(s, k as Atgard, u, okAt).filter(f => f.ritning.some(a => avTek(a.m))).map((f): [number, number] => [u.sc * f.varde / stegPaslag(ATGARDER[k]), f.kostnad]));
   } finally { tanktTek = fore; }
 }
 // förslagets poäng: värdet per kostnad, där varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
-const forslagPoang = (d: AtgardDef, f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * (1 + PLAN.stegPaslag * d.steg));
+const stegPaslag = (d: AtgardDef) => 1 + PLAN.stegPaslag * d.steg;
+const forslagPoang = (d: AtgardDef, f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * stegPaslag(d));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
 function valj(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string[] = []) {
   return valjPoang(s, u, okAt, utan)?.f;
