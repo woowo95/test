@@ -67,6 +67,7 @@ export const DRYCK = balans('dryck', {
   mjodKvall: 1.1, // mjödet är på kvällen lika eftertraktat som vinet (steg 10.7.25)
   vinVarde: 0.6, olVarde: 0.7, // vin och öl mot törsten (steg 15.1.229): lägre än vattnet, så att de dricks när vattnet saknas eller smaken drar
   svagVarde: 1.05, buljongVarde: 0.95, buljongSlacker: 0.5, // svagdrickan och buljongen (steg 10.7.24)
+  teVarde: 0.65, teSlacker: 0.5, // örtteet (steg 16.3.504): lägre än vattnet, men med varmDrar högre än det, så att det mest tas av den som fryser eller när inget annat finns
   varmDrar: 0.3, // så mycket mer man vill ha en dryck som värmer när man fryser
   barnStark: 0.1, // ett barn värderar en dryck med alkohol så här mycket mot törsten (steg 16.1.87): barnen tar vatten och mjölk
 });
@@ -88,7 +89,7 @@ export const VATSKOR = {
   saft: { namn: 'Saft', farg: 0x742a01, i: ['lerkruka_mellan'], haller: 2, dryck: { slacker: DRYCK.slacker, torst: DRYCK.saftVarde, tanke: ['Drack saft', DRYCK.saftGlad, DRYCK.saftTim], stat: 'saftDrucken', forsta: '{namn} drack byns första saft.' } }, // bär krossade i en mellanstor kruka (steg 9.6.9): den första drycken, håller två dygn
   mjolk: { namn: 'Mjölk', farg: 0xbdb39b, i: ['lerkruka_liten', 'lerkruka_mellan'], haller: 1, dryck: { slacker: DRYCK.slacker, torst: DRYCK.mjolkVarde, mat: { protein: DRYCK.mjolkProtein, fett: DRYCK.mjolkFett }, stat: 'mjolkDrucken', forsta: '{namn} drack byns första getmjölk.' } }, // getmjölken (steg 9.8.8, boskap.ts): håller ett dygn
   black: { namn: 'Bläck', farg: 0x24201d, i: ['lerkruka_liten'] }, // sot av kol och vatten (steg 10.6.4): en liten kruka räcker till 2 blad
-  te: { namn: 'Örtte', farg: 0x906f0f, i: ['lerkruka_liten'], dryck: { slacker: 0, varm: TE.varm, stat: 'teDrucket', forsta: '{namn} drack ett örtte av rölleka.' } }, // dricks av den som är sjuk eller fryser (villTe), inte mot törsten
+  te: { namn: 'Örtte', farg: 0x906f0f, i: ['lerkruka_liten'], dryck: { slacker: DRYCK.teSlacker, ren: true, varm: TE.varm, torst: DRYCK.teVarde, stat: 'teDrucket', forsta: '{namn} drack ett örtte av rölleka.' } }, // örtteet av rölleka (steg 9.5.8 och 16.3.504): kokas och står kvar i den lilla krukan; mot törsten som de andra dryckerna, och den som är sjuk eller fryser dricker det också utan att vara törstig (kanTe)
   buljong: { namn: 'Buljong', farg: 0x7d5b40, i: ['lerkruka_mellan'], haller: 2, dryck: { slacker: DRYCK.buljongSlacker, ren: true, varm: TE.varm, torst: DRYCK.buljongVarde, stat: 'buljongDrucken', forsta: '{namn} drack byns första buljong.' } }, // ben och svamp eller kål som sjudit i krukan på elden (steg 10.7.24, tillverka.ts)
   svagdricka: { namn: 'Svagdricka', farg: 0xb2921b, i: ['lerkruka_stor', 'tunna'], haller: 4, dryck: { slacker: 1, ren: true, torst: DRYCK.svagVarde, alkohol: 0.05, stat: 'drack_svagdricka' } }, // bryggs av malt i karet (steg 10.7.24, brygg.ts): mot törsten på dagen
   cider: { namn: 'Cider', farg: 0x898b4c, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, kvall: DRYCK.olKvall, alkohol: 0.2, stat: 'drack_cider' } }, // äpplen som jäst i karet (steg 13.6.3, brygg.ts): håller sex dygn och mognar inte
@@ -98,7 +99,7 @@ export const VATSKOR = {
   bolmortsol: { namn: 'Bolmörtsöl', farg: 0x6f6a20, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, torst: DRYCK.olVarde, kvall: DRYCK.olKvall, alkohol: 0.25, syn: 0.25, synAv: 'bolmort', stat: 'drack_bolmortsol' } }, // ölet med bolmört (steg 15.6.2): ger syner utöver ruset
   brannolja: { namn: 'Brännolja', farg: 0xd8b25f, i: ['oljelampa', 'lerkruka_liten'] }, // kokas i örtköket (steg 12.4.2, ljus.ts): står i oljelampan eller i en liten kruka
   latrin: { namn: 'Latrin', farg: 0x5a4a2a, i: ['lerkruka_stor'] }, // fångens kruka i fängelset (steg 16.1.155): töms i latrinen eller komposten
-  sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'], haller: 1, vidEld: { blir: 'vatten', min: () => TORST.snoMin } }, // snön som smälts i en kruka vid elden (steg 10.2.50 och 16.3.211): blir vatten; den som ingen bär till en eld hälls ut efter ett dygn, så att krukan blir ledig // örtteet av rölleka (steg 9.5.8): kokas och står kvar i den lilla krukan
+  sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'], haller: 1, vidEld: { blir: 'vatten', min: () => TORST.snoMin } }, // snön som smälts i en kruka vid elden (steg 10.2.50 och 16.3.211): blir vatten; den som ingen bär till en eld hälls ut efter ett dygn, så att krukan blir ledig
 } satisfies Record<string, VatskaDef>;
 export type VatskaId = keyof typeof VATSKOR;
 export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
@@ -169,7 +170,7 @@ const dryckKarl = (s: State, v: VatskaId) => v === 'vatten' ? vattenKruka(s) : m
 export function drickHemma(s: State, p: Person, k?: string) {
   const v = (k ?? dryckFor(s, p)) as VatskaId | undefined, d = v && dryckAv(v);
   if (!v || !d) return;
-  if (v === 'te') return drickTe(s, p); // teet hjälper också den sjuke (TE)
+  if (v === 'te') return drickTe(s, p); // teet hjälper också mot sjukdomen (TE)
   if (d.alkohol) { if (drickAlkohol(s, p, v)) { p.torst = Math.min(1, p.torst + d.slacker); specialTanke(s, p, { [v]: 1 }); } return; }
   const t = dryckKarl(s, v);
   if (!t?.inne) return;

@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497 och 16.3.515).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503 och 16.3.515).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,7 +29,7 @@ import { drag, glomArv, skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { type BildSteg, bildSteg, figurLage, garNu, stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
-import { medTro } from './kultur';
+import { medTro, satLedare } from './kultur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
 import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
@@ -15304,6 +15304,155 @@ SCENARIER.hamtaresten = {
       [`korgen behöver 3 hö och hen bär 2: korgen är gjord efter en tur (${rad(korg, 'torrgras')})`, korg.klar && korg.turer === 1 && korg.tog.torrgras === 1],
       [`slungan rymmer ${hinner} stenar och hen bär 4: hen går ut med alla, i högst två vändor eftersom en börda sten är ${SIM.STACK.sten} (${rad(jakt, 'sten')})`, jakt.klar && jakt.turer <= 2 && jakt.tog.sten === hinner - 4],
     ];
+  },
+};
+
+SCENARIER.maktminne = {
+  text: 'Den störtade och den som vann makten formas av det (steg 16.3.502, UPPLEVELSER): i många likadana byar minns ungefär sju av tio avsatta ledare att de störtades (aggression eller flit), den som ledde sidan som vann en strid om ledarskapet minns segern (mod eller karisma), också ledaren som höll sig kvar, och den som dör av ålder eller i striden får ingen',
+  kor: () => {
+    // samma by varje gång: bara slumpen skiljer dem åt (vad som fastnar hos var och en, och striden)
+    const bas = SIM.createState(1, START);
+    const by = (fro: number, fejd: number) => {
+      const s = SIM.cloneState(bas);
+      (s.rngs ??= {}).strid = Math.imul(fro, 0x9e3779b1);
+      for (const p of s.people) (p.rngs ??= {}).uppvaxt = Math.imul(fro * 1009 + p.id, 0x85ebca6b);
+      const v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0]!;
+      for (const p of v) (p.tek ??= {}).ledarskap = 1;
+      satLedare(s, l, { lugn: 0 });
+      Object.assign(s.seder.v, { rang: 0, fejd });
+      return { s, v, l };
+    };
+    const frak = (b: ReturnType<typeof by>, med: SIM.Person[]) => {
+      for (const p of med) p.missnoje = 1;
+      for (const r of Object.values(b.s.rels)) r.op = -50;
+      b.s.styre!.frak = { led: med[0]!.id, med: med.map(p => p.id) };
+      SIM.missnojeTimme(b.s);
+    };
+    const TYP = ['stortad', 'vannMakten'] as const;
+    const minns = (p: SIM.Person, k: typeof TYP[number]) => p.upp?.find(u => u.k === k);
+    const andra = (s: SIM.State, ids: number[]) => s.people.filter(p => !ids.includes(p.id) && TYP.some(k => minns(p, k))).length;
+    const andel = (a: { fick: boolean }[]) => a.filter(x => x.fick).length / Math.max(1, a.length);
+    const proc = (a: { fick: boolean }[]) => `${a.filter(x => x.fick).length} av ${a.length}`;
+
+    // avsatt vid elden: alla vuxna mot ledaren, i en by som löser osämja med ord
+    const avsatta: { fick: boolean; ratt: boolean; pot: boolean }[] = [], egenskaper = new Set<string>();
+    let segerUtanStrid = 0;
+    for (let i = 1; i <= 200; i++) {
+      const b = by(i, 0), fore = { ...b.l.pot };
+      frak(b, b.v.slice(1));
+      if (b.s.styre!.historia.at(-1)!.slut !== 'avsattes') continue;
+      const u = minns(b.l, 'stortad'), e = Object.entries(u?.e ?? {});
+      for (const [k] of e) egenskaper.add(k);
+      avsatta.push({ fick: !!u, ratt: !u || e.length === 1 && e[0]![1] === 1 && ['aggression', 'flit'].includes(e[0]![0]), pot: !u || e.every(([k]) => b.l.pot[k as SIM.Stat] === Math.min(20, fore[k as SIM.Stat] + 1)) });
+      segerUtanStrid += b.s.people.filter(p => minns(p, 'vannMakten')).length;
+    }
+
+    // striden om makten på kartan: utmanaren och ledaren med var sin nära, i en by som löser osämja med våld. Den ena sidan är starkare i varannan by
+    const vinnare: { fick: boolean; kvar: boolean; ratt: boolean }[] = [], stortade: { fick: boolean }[] = [], utan: string[] = [];
+    let doda = 0, dodaSegrare = 0, oavgjorda = 0, strider = 0;
+    const kor0 = SIM.stridProv.slut;
+    try {
+      for (let i = 1; i <= 48; i++) {
+        const b = by(i, 1), { s, v, l } = b, led = v[1]!, stark = i % 2 ? led : l;
+        for (const p of [l, led]) Object.assign(p.pot, { styrka: p === stark ? 18 : 6, mod: 12, uthallighet: p === stark ? 18 : 6, karisma: p === led ? 20 : 10 });
+        let vann: 0 | 1 | -1 | undefined;
+        SIM.stridProv.slut = (_s, g) => { if (g.efter?.typ === 'ledarstrid') vann = g.st.slut!.vinnare; };
+        frak(b, i % 4 < 2 ? v.slice(1) : [led, v[2]!]); // hälften uppror med hela byn, hälften en utmaning
+        if (!SIM.kartStrider(s).some(g => g.efter?.typ === 'ledarstrid')) continue;
+        const faller = i % 8 === 0 ? led : i % 8 === 1 ? l : undefined; // i var fjärde by stupar den som leder den ena sidan i upproret, och de andra slåss vidare
+        if (faller) SIM.die(s, faller, 'drap');
+        korTills(s, () => vann !== undefined, 900);
+        if (vann === undefined) continue;
+        strider++;
+        if (vann === -1) { oavgjorda++; if (andra(s, [])) utan.push(`by ${i}: ingen vann`); continue; }
+        const seg = vann === 0 ? led : l;
+        for (const p of [l, led]) if (p.died !== undefined) { doda++; if (vann === (p === l ? 1 : 0)) dodaSegrare++; if (TYP.some(k => minns(p, k))) utan.push(`by ${i}: ${p.name} dog`); }
+        if (seg.died === undefined) { const u = minns(seg, 'vannMakten'), e = Object.entries(u?.e ?? {}); vinnare.push({ fick: !!u, kvar: seg === l, ratt: !u || e.length === 1 && e[0]![1] === 1 && ['mod', 'karisma'].includes(e[0]![0]) }); }
+        if (vann === 0 && l.died === undefined) stortade.push({ fick: !!minns(l, 'stortad') });
+        if (andra(s, [l.id, led.id]) || minns(seg, 'stortad') || minns(seg === l ? led : l, 'vannMakten') || vann === 1 && minns(led, 'stortad')) utan.push(`by ${i}: fel person`);
+      }
+    } finally { SIM.stridProv.slut = kor0; }
+
+    // ledaren som dör av ålder: ämbetet slutar, och ingen formas av det
+    let dog = 0, dogMinns = 0;
+    for (let i = 1; i <= 40; i++) {
+      const { s, l } = by(i, 0);
+      SIM.die(s, l, 'alderdom'); SIM.stepStyre(s);
+      if (s.styre!.historia.find(h => h.id === l.id)?.slut === 'dog') dog++;
+      dogMinns += andra(s, []);
+    }
+    const kvar = vinnare.filter(x => x.kvar), ny = vinnare.filter(x => !x.kvar);
+    return [
+      [`ungefär sju av tio avsatta ledare minns att de störtades (${proc(avsatta)})`, avsatta.length >= 150 && andel(avsatta) > 0.6 && andel(avsatta) < 0.8],
+      [`det gör dem ett steg aggressivare eller flitigare (${[...egenskaper].join(' och ')})`, egenskaper.size === 2 && avsatta.every(x => x.ratt && x.pot)],
+      [`ingen vann någon strid när ledaren avsattes vid elden (${segerUtanStrid})`, segerUtanStrid === 0],
+      [`utmanaren som vann striden minns segern (${proc(ny)} i ${strider} strider)`, ny.length >= 8 && andel(ny) > 0.4],
+      [`ledaren som höll sig kvar minns den också (${proc(kvar)})`, kvar.length >= 8 && andel(kvar) > 0.4],
+      ['segern gör dem ett steg modigare eller ger karisma', vinnare.every(x => x.ratt)],
+      [`ledaren som förlorade striden minns att hen störtades (${proc(stortade)})`, stortade.length >= 5 && andel(stortade) > 0.4],
+      [`den som dog i striden (${doda}, varav ${dodaSegrare} på sidan som vann), en strid som ingen vann (${oavgjorda}) och de andra i byn ger inget minne${utan.length ? `: ${utan.join(', ')}` : ''}`, doda >= 8 && dodaSegrare > 0 && !utan.length],
+      [`när ledaren dör av ålder får ingen någon av dem (${dog} byar, ${dogMinns} minnen)`, dog === 40 && dogMinns === 0],
+    ] as Koll[];
+  },
+};
+
+SCENARIER.fodselblodning = {
+  lang: true,
+  text: 'Steg 16.3.503: blödningen efter födseln är en riktig blödning. I det förloppet blöder modern när barnet är fött, ur ett stort flöde på bålen som går att trycka på och förbinda men inte sy, och som inte infekteras. Hon trycker själv, men förbandet lägger någon annan. Hon ropar på hjälp, och hjälparen som står kvar börjar direkt. Med byns vanliga vård överlever de flesta mödrarna, och utan hjälp dör fler av samma mödrar. Den som dör av blodförlusten dog i barnsäng, och ett vanligt förlopp ger ingen blödning',
+  kor: () => {
+    const N = 40;
+    const prov = (seed: number, f: string, hjalp: boolean) => {
+      const s = SIM.createState(seed, START); klockan(s, 10); setMat(s, { torkat: 60, bar: 40 });
+      for (let i = 0; i < 12; i++) SIM.step(s, BEAT); // byn är i gång en timme
+      SIM.setAmount(s, 'remsa', 4); SIM.setAmount(s, 'mossa', 4);
+      const m = vuxna(s).find(r => r.sex === 'k');
+      if (!m) return undefined; // ingen kvinna hemma i den byn
+      Object.assign(m, { health: 1, rest: 1, hunger: 1, torst: 1, warm: 1, blod: 1, skador: undefined, sjuk: undefined, pregnantSince: s.now - 400 * SIM.DAY, pregnantBy: m.partner });
+      if (!hjalp) m.utanVard = s.now + 30 * SIM.DAY; // ingen vårdar hen (straffet, steg 9.5.9): hon kan bara trycka själv
+      SIM.borjaForlossning(s, m);
+      m.foder!.till = m.task!.until = s.now + SIM.FORLOPP[f]!.min * SIM.MIN; m.foder!.f = f;
+      let hos: number | undefined, risk = 0;
+      korTills(s, () => { if (m.foder) { hos = SIM.hjalparen(s, m)?.id; risk = 1 - SIM.FORL.vard * SIM.vardKvalitet(s, SIM.byId(s, hos), m); } return !m.foder; }, 1200);
+      const fodd = s.now, w = m.skador?.find(x => x.k === 'fodselblod'), ropade = (m.ropT ?? 0) >= fodd - 1000, start = w?.g ?? 0;
+      let lagst = m.blod ?? 1, borjade: number | undefined, avHjalparen = false, tryckt = false, forband = false, fel = false;
+      korTills(s, () => {
+        lagst = Math.min(lagst, m.blod ?? 1);
+        const v = SIM.living(s).find(q => q !== m && SIM.vardarNu(q, m) && q.task?.phase === 'do');
+        if (v && borjade === undefined) { borjade = (s.now - fodd) / 1000; avHjalparen = v.id === hos; }
+        if (w?.tr !== undefined && w.tr !== m.id) tryckt = true;
+        if (w?.f && w.vardare !== m.id) forband = true;
+        if (w && (w.inf !== undefined || w.sydd || w.salva !== undefined)) fel = true;
+        return !SIM.alive(m) || !w || !m.skador?.includes(w);
+      }, 24 * 3600);
+      return { w, start, ropade, hos, risk, borjade, avHjalparen, tryckt, forband, fel, lagst, dog: !SIM.alive(m), cause: m.cause, tid: (s.now - fodd) / HOUR };
+    };
+    const fron: number[] = [], med: NonNullable<ReturnType<typeof prov>>[] = [];
+    for (let i = 1; med.length < N; i++) { const r = prov(i, 'blodning', true); if (r) { med.push(r); fron.push(i); } }
+    const utan = fron.map(i => prov(i, 'blodning', false)!), vanlig = fron.slice(0, 5).map(i => prov(i, 'vanlig', true)!);
+    // vad blödningen behöver är en sak, och vad hon når att göra själv en annan (Vårdregistret): samma stora sår på bålen, inre och i huden
+    const vem = () => { const s = SIM.createState(fron[0]!, START), [m, g] = vuxna(s) as [SIM.Person, SIM.Person]; SIM.setAmount(s, 'remsa', 4); SIM.setAmount(s, 'mossa', 4);
+      const for_ = (k: SIM.SkadaTyp, gammalt = false) => {
+        m.skador = [{ d: 'bal', k, g: 0.8, g0: 0.8, b: 1, ...gammalt ? { f: 2 as const, fT: s.now - 2 * SIM.HALSA.bytaTim * HOUR, fg: 1 as const } : {} }];
+        const kan = (v: SIM.Person) => SIM.vardNasta(s, m, v).map(x => x.k), bar = (v: SIM.Person) => Object.keys(SIM.vardHamtas(s, v, { act: 'varda', phase: 'go', tx: m.x, ty: m.y, ref: m.id, until: s.now } as SIM.Task) ?? {});
+        return { behov: SIM.behovNu(s, m), sjalv: kan(m), annan: kan(g), barSjalv: bar(m), barAnnan: bar(g) };
+      };
+      return { inre: for_('fodselblod'), hud: for_('skarsar'), gammalt: for_('fodselblod', true), gammaltHud: for_('skarsar', true) }; };
+    const n = vem();
+    const dog = (a: typeof med) => a.filter(r => r.dog).length, blod = (r: (typeof med)[number]) => r.dog && !!r.cause?.includes('blodförlust');
+    const hosen = med.filter(r => r.hos !== undefined), gamla = 0.15 * med.reduce((a, r) => a + r.risk, 0);
+    return [
+      [`modern blöder efter födseln, ur ett stort flöde på bålen (${med.filter(r => r.w).length} av ${N}), och förlorar blod (minst ${(1 - Math.max(...med.filter(r => r.w).map(r => r.lagst))).toFixed(2)})`, med.filter(r => r.w).length >= N * 0.9 && med.every(r => !r.w || r.w.d === 'bal' && r.start >= SIM.HALSA.storSar && r.lagst < 1)],
+      [`hon ropar på hjälp, och hjälparen som stod kvar är den som börjar vårda henne, inom en minut (${hosen.filter(r => r.avHjalparen && r.borjade! <= 60).length} av ${hosen.length})`, med.every(r => !r.w || r.ropade) && hosen.length >= N / 2 && hosen.filter(r => r.avHjalparen && r.borjade! <= 60).length >= hosen.length * 0.8],
+      [`andra trycker (${med.filter(r => r.tryckt).length}) och lägger förband (${med.filter(r => r.forband).length}), men blödningen sys, smörjs eller infekteras inte`, med.filter(r => r.tryckt && r.forband).length >= N * 0.8 && [...med, ...utan].every(r => !r.fel) && utan.every(r => !r.w?.f)],
+      [`med vård överlever de flesta (${dog(med)} av ${N} dog; den gamla engångsrisken gav ${gamla.toFixed(1)})`, dog(med) <= N / 4],
+      [`utan hjälp dör fler av samma mödrar (${dog(utan)} av ${N})`, dog(utan) > dog(med) + N / 10],
+      [`den som dog av blodförlusten dog i barnsäng (${[...new Set([...med, ...utan].filter(blod).map(r => r.cause))].join(', ')})`, [...med, ...utan].some(blod) && [...med, ...utan].filter(blod).every(r => r.cause === 'av blodförlust i barnsäng')],
+      [`notisen säger att blödningen behöver förband (${n.inre.behov}), men hon lägger det inte själv (${n.inre.sjalv.join(', ')}) och hämtar inget till det (${n.inre.barSjalv.join(', ') || 'inget'}); en annan gör båda (${n.inre.annan.join(', ')}; ${n.inre.barAnnan.join(', ')})`,
+        n.inre.behov.includes('trycka') && n.inre.behov.includes('lägga förband') && !n.inre.behov.includes('sy') && n.inre.sjalv.includes('trycka') && !n.inre.sjalv.includes('forband') && !n.inre.barSjalv.length && n.inre.annan.includes('forband') && n.inre.barAnnan.includes('remsa')],
+      [`ett skärsår på samma ställe förbinder hon själv (${n.hud.sjalv.join(', ')}) och hämtar förbandet till`, n.hud.behov.includes('lägga förband') && n.hud.sjalv.includes('forband') && n.hud.barSjalv.includes('remsa')],
+      [`det gamla förbandet behöver bytas (${n.gammalt.behov}), av en annan när det blöder inifrån (själv: ${n.gammalt.sjalv.join(', ')}; en annan: ${n.gammalt.annan.join(', ')}) och själv på skärsåret (${n.gammaltHud.sjalv.join(', ')})`, n.gammalt.behov.includes('byta förband') && !n.gammalt.sjalv.includes('byta') && n.gammalt.annan.includes('byta') && n.gammaltHud.sjalv.includes('byta')],
+      ['efter en vanlig förlossning blöder hon inte', vanlig.every(r => !r.w && r.lagst === 1)],
+    ] as Koll[];
   },
 };
 

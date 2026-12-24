@@ -2457,8 +2457,8 @@ export function vardaPaVagen(s: State, sl: Sallskap, q: Person, folk = resenarer
   let gjorde = false;
   try {
     for (const w of [...q.skador ?? []]) for (const k of VAGVARD) {
-      const v = VARD[k]!, vem = v.andra && g === q ? undefined : g;
-      if (vem && v.krav(s, q, w, vem) && vardKan(s, vem, v, q)) { vardGor(s, vem, q, w, k); gjorde = true; }
+      const v = VARD[k]!;
+      if (v.krav(s, q, w, g) && vardKan(s, g, v, q, w)) { vardGor(s, g, q, w, k); gjorde = true; }
     }
   } finally { vardKalla.pack = undefined; vardKalla.rader = undefined; }
   if (!gjorde) return;

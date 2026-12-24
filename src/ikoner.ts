@@ -4041,7 +4041,7 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
   const LISTA: [string, string][] = [
     // de som heter något annat i bildstilen (de andra får sin kartbild av regeln i iRutan)
     ['appelplanta', 'appeltrad'], ['far', 'tam_far_1'], ['get', 'tam_get_1'], ['levfar', 'tam_far_1'], ['levget', 'tam_get_1'],
-    ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
+    ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['s_fodselblod', 'sym_blod'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
     ['leksak', 'trafigur'], // leksaken är en träfigur eller en halmdocka (KARTNAMN och hogBild)
   ];
   for (const [k, id] of LISTA) { const b = KARTBILDER[id]; if (b) { PIX[k] = iRutan(b); PAL[k] = b.pal; } }
@@ -4116,6 +4116,7 @@ for (const [k, v] of Object.entries({ yrkeSamla: 'a_samla', yrkeJakt: 'a_jaga', 
 // förtroendet i ämbetet och följden för den som lägger fram (steg 15.4.9, 15.4.15, 15.4.17): platshållare ur intrycken som finns, tills bildstilen ritat egna
 for (const [k, v] of Object.entries({ duglig: 'i_flitig', oduglig: 'i_klapare', olydig: 'i_orattvis', budbrytare: 'i_hycklare', medByn: 'i_scenBra', utanByn: 'i_scenDalig' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
 PIX.barnSvalt = PIX.s_mat; PAL.barnSvalt = PAL.s_mat; // föräldern som ser sitt barn nära att svälta (steg 16.3.318): platshållare, svältens symbol, tills Björn valt i bildstilen
+for (const [k, v] of Object.entries({ stortad: 'b_skam', vannMakten: 'b_heder' })) { PIX[k] = PIX[v]; PAL[k] = PAL[v]; } // den störtade ledaren och den som vann makten (steg 16.3.502): platshållare, skammens och hederns symboler, tills Björn valt i bildstilen
 // djurets bild: ritningen och pälsen ur id:t (som djurets andra egenskaper, steg 3.7.13) och hållet det rör sig åt
 const idTal = (id: number, salt: number) => { let h = Math.imul(id ^ salt, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 // fågeln (steg 6.6.3): utseendet (orre, ripa, skogsduva) kommer från platsen, inte från id:t

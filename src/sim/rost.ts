@@ -16,6 +16,7 @@ import { PABUD, type PabudDef, pabudLage, pabudMin, fortroende, pabudAsikt, pabu
 import { HUMOR, moodOf } from './humor';
 import { notis } from './notiser';
 import { kartStridBorja, stridPagar } from './kartstrid';
+import { upplev } from './uppvaxt';
 import { EFTER } from './efterstrid';
 import { rikedom } from './varde';
 import { rivScenen } from './stationer';
@@ -463,7 +464,7 @@ function stortas(s: State, l: Person, f: Fraktion) {
     count(s, 'avsatt'); st.frakVald = led.id; st.satt = ROST.frakSatt;
     const t = `Byn sade ifrån vid elden, och ${l.name} fick lämna ledarskapet.`;
     log(s, t, 'world', [l.id, led.id]); notis(s, 'ledare', t, [l.id, led.id], undefined, { ton: { [l.id]: 'ont', [led.id]: 'gott' } });
-    slutarStyre(s, 'avsattes'); missnojeNoll(s);
+    slutarStyre(s, 'avsattes'); missnojeNoll(s); upplev(s, l, 'stortad');
     return;
   }
   const stor = f.med.length >= vuxna.length * MISS.uppror;
@@ -489,7 +490,10 @@ function stortas(s: State, l: Person, f: Fraktion) {
 EFTER.ledarstrid = (s, e, vinnare) => {
   const st = styreAv(s), led = byId(s, e.led as number), l = byId(s, e.l as number);
   if (!led || !l) return;
+  // makten formar dem (steg 16.3.502), innan den som förlorade drivs ut: den som ledde sidan som vann, och ledaren som störtades
+  if (vinnare !== -1) upplev(s, vinnare === 0 ? led : l, 'vannMakten');
   if (vinnare === 0) {
+    upplev(s, l, 'stortad');
     st.frakVald = alive(led) ? led.id : undefined; st.satt = 0.5;
     if (alive(l)) { if (rnd(s, 'strid') < MISS.stortUt) utvisa(s, l, led, `sedan ${han(l)} störtats`); else slutarStyre(s, 'störtades'); }
     if (s.styre?.ledare !== undefined) slutarStyre(s, 'störtades');
