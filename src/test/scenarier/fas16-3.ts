@@ -11848,6 +11848,7 @@ SCENARIER.hamndstrid = {
     // på slagfältet: en fiende står närmare än den de söker
     const falt = (jagar?: number) => {
       const s = SIM.createState(1, START), [a, b, c] = [0, 1, 2].map(() => nyInvanare(s, 'm', 28));
+      for (const q of [a!, b!, c!]) q.pot = { ...q.pot, mod: 20, uthallighet: 18, styrka: 18 }; // lika starka och modiga: den som är tydligt svagare drar sig undan före första slaget (steg 16.3.184), och då går hen inte mot någon eller är inte den närmaste fienden
       const st = SIM.nyStrid({ avsikt: 'skada', w: 40, h: 40, kampar: [SIM.personKampe(s, a!, 1, 0, 24, 20), SIM.personKampe(s, b!, 2, 0, 28, 20), { ...SIM.personKampe(s, c!, 3, 1, 21, 20), avsikt: 'doda', ...(jagar === undefined ? {} : { jagar: b!.id }) }] }, 3);
       SIM.stridSteg(st); return st.kampar[2]!.mal;
     };
