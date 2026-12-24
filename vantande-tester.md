@@ -154,3 +154,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med fällor: gropen tar också vildsvin, och fångsten ur alla fällor bärs hem av den som vittjar i stället för att ligga i förrådet direkt). Inget sparat fält ändras. För långa för molnet; scenariot `gropvilt` är grönt.
 - Balansen: chansen `MJARDE.gropFangst` 0,05 per timme är densamma för ett vildsvin som för ett rådjur, och turerna hem med fångsten ur fällorna tar tid som de inte tog förut. Se i fasens Balans hur ofta fällorna vittjas och hur mycket vildsvin groparna ger.
+
+## Steg 16.3.517 Djurfiltret visar alla vilda djur
+
+- Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
