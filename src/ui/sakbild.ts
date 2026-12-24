@@ -34,7 +34,7 @@ export const overlamnas = (ik: Ritare, k: string, a: { x: number; y: number }, b
 
 // ---------- filten ----------
 // de färgade punkterna i en bild: rutan runt dem, och var och en räknad från rutans hörn
-interface Form { x: number; y: number; w: number; h: number; p: [number, number][] }
+interface Form { x: number; y: number; w: number; h: number; px: Uint8Array; py: Uint8Array }
 const former = new Map<string, Form>();
 export function formAv(bild: string): Form {
   let f = former.get(bild);
@@ -42,7 +42,7 @@ export function formAv(bild: string): Form {
     const p: [number, number][] = [];
     (PIX[bild] ?? []).forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.' && PAL[bild]?.[c]) p.push([x, y]); }));
     const x = Math.min(...p.map(q => q[0])), y = Math.min(...p.map(q => q[1]));
-    former.set(bild, f = { x, y, w: Math.max(...p.map(q => q[0])) + 1 - x, h: Math.max(...p.map(q => q[1])) + 1 - y, p: p.map(([a, b]) => [a - x, b - y]) });
+    former.set(bild, f = { x, y, w: Math.max(...p.map(q => q[0])) + 1 - x, h: Math.max(...p.map(q => q[1])) + 1 - y, px: Uint8Array.from(p, q => q[0] - x), py: Uint8Array.from(p, q => q[1] - y) });
   }
   return f;
 }
@@ -67,10 +67,10 @@ function lagg(saker: string[], rader: number, W: number, H: number, minst: numbe
   prov++;
   let syns = 1;
   for (let j = n - 1; j >= 0; j--) { // framifrån och bakåt: en punkt syns när ingen sak framför redan ligger där
-    const q = ut[j]!, { p } = formAv(q.k); let fria = 0;
-    for (const [x, y] of p) { const i = (q.y + y) * W + q.x + x; if (tagen[i] !== prov) { tagen[i] = prov; fria++; } }
-    syns = Math.min(syns, fria / p.length);
-    if (syns < minst) return undefined;
+    const q = ut[j]!, { px, py } = formAv(q.k), n = px.length, horn = q.y * W + q.x; let dolda = 0, tak = Math.floor(n * (1 - minst)); // tak: så många får vara dolda
+    while (tak < n && (n - tak - 1) / n >= minst) tak++;
+    for (let i = 0; i < n; i++) { const t = horn + py[i]! * W + px[i]!; if (tagen[t] !== prov) tagen[t] = prov; else if (++dolda > tak && (n - dolda) / n < minst) return undefined; }
+    syns = Math.min(syns, (n - dolda) / n);
   }
   return { ut, syns };
 }
@@ -78,7 +78,9 @@ interface Lage { saker: string[]; ut: Lagd[]; syns: number }
 const TOM: Lage = { saker: [], ut: [], syns: 1 };
 // den läggning i rader där mest syns av varje sak; undefined om någon sak syns mindre än minst i alla
 export function bastLagg(saker: string[], W: number, H: number, minst: number): Lage | undefined {
-  let bast: Lage | undefined;
+  let bast: Lage | undefined, punkter = 0;
+  for (const k of saker) punkter += formAv(k).px.length;
+  if (punkter * minst > W * H + 1e-6) return undefined; // fler punkter måste synas än filten har
   for (let r = 1; r <= saker.length; r++) { const q = lagg(saker, r, W, H, bast?.syns ?? minst); if (q && (!bast || q.syns > bast.syns)) bast = { saker, ...q }; }
   return bast;
 }
