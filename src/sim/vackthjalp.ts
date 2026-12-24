@@ -7,8 +7,8 @@
 // arbetar inte
 import { balans } from './balans';
 import { type Akut, BYGGNADER, type Byggnad, Fn } from './byggnader';
-import { bitsOf, housesOf, Hus, MATERIAL } from './byggnad';
-import { workOn } from './bygg';
+import { bitsOf, housesOf, Hus } from './byggnad';
+import { bitItem, deliver, needOf, workOn } from './bygg';
 import { planeraHus } from './byggplan';
 import { amountOf, use } from './lager';
 import { gaMot } from './rovare';
@@ -42,12 +42,11 @@ export function hjalpSteg(s: State, dtSec: number) {
     g.gor = undefined;
     if (!bit) continue;
     if (bd > VACKTHJALP.nara) { const d = gaMot(s, p, bit.x + 0.5, bit.y + 0.5, dtSec, t0); if (d < 0 || d > VACKTHJALP.nara) continue; } // -1: dit går det inte att gå
-    const M = MATERIAL[bit.m];
-    if (M.item && bit.mat < M.n) { // materialet ur byns förråd, i hela saker
-      const beh = Math.ceil(M.n - bit.mat - 1e-9);
-      if (amountOf(s, M.item) < beh) continue;
-      use(s, undefined, M.item, beh, true);
-      bit.mat += beh;
+    const k = bitItem(bit), beh = Math.ceil(needOf(bit) - 1e-9);
+    if (k && beh > 0) { // det biten väntar på (foten före väggen) ur byns förråd, i hela saker
+      if (amountOf(s, k) < beh) continue;
+      use(s, undefined, k, beh, true);
+      deliver(bit, beh, false);
     }
     g.gor = 'hjalper';
     g.hjalpTim = (g.hjalpTim ?? 0) + dtSec / HOUR_S;
