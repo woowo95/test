@@ -17723,6 +17723,7 @@ SCENARIER.sedblekna = {
 };
 
 SCENARIER.vanamal = {
+  lang: true,
   text: 'Steg 16.3.528: vanan gäller målet, inte metoden. Av lika personer med lika många timmar har den som fällt och huggit, den som grävt torv och den som samlat grenar lika stor lust till ved, den som fiskat mindre, och den som klyvt virke ingen vana vid ved. I samma lägen väljer den vana ved lika ofta vilket sätt hen än brukar, oftare än fiskaren och klyvaren, och skälet säger Brukar göra det; sättet väljs efter vad det ger. Yrkestaggen och timmarna räknas fortfarande per handling',
   kor: () => {
     const { ACTS, ACT_LIST } = SIM, T = 20;
