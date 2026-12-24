@@ -905,9 +905,9 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
     // runt åt samma håll som förra steget, så att hen inte går fram och tillbaka (steg B.20). Sidan hen valt håller hen tills vägen
     // runt räknas om eller striden ändras (målet byts eller det hen går mot flyttar sig mer än en kropp): är den egna sidan stängd står
     // hen kvar, som den som backar utan väg bort, i stället för att vända till den andra sidan (steg 16.3.289)
-    const v = Math.atan2(dy, dx), sida = k.runtSida ?? 1, mot = k.runtMot;
+    const v = Math.atan2(dy, dx), sida = k.runtSida ?? 1;
     let fast = false; // något som inte flyttar sig stänger ett av stegen åt sidan: en vägg, vattnet, en vän som fallit eller en som själv står och väntar
-    const haller = k.runtSida !== undefined && !!mot && mot.mal === k.mal && Math.hypot(mot.x - mx, mot.y - my) <= STRID.kropp;
+    const haller = hallerSida(k, mx, my);
     for (const r0 of vrid) {
       if (haller && r0 < 0) continue;
       const r = r0 * sida;
@@ -966,6 +966,7 @@ function gaTill(st: Strid, k: Kampe, p: { x: number; y: number }, dt: number) {
   return k.x !== x0 || k.y !== y0;
 }
 // sidan k går runt dem som står i vägen åt, och dit hen var på väg när hen valde den (steg 16.3.289)
+const hallerSida = (k: Kampe, mx: number, my: number) => k.runtSida !== undefined && k.runtMot?.mal === k.mal && !!k.runtMot && Math.hypot(k.runtMot.x - mx, k.runtMot.y - my) <= STRID.kropp;
 function valjSida(k: Kampe, sida: 1 | -1, mx: number, my: number) { k.runtSida = sida; k.runtMot = { x: mx, y: my, mal: k.mal }; }
 
 // hjälparens steg (steg 15.1.59): står en fiende för nära (STRID.hjalpAvst) går hen först rakt bort från den närmaste. Annars går hen mot
@@ -1796,7 +1797,7 @@ export function stridSteg(st: Strid) {
     if (d > v.rack) {
       const x0 = k.x, y0 = k.y, p = d < STRID.platsNara || k.platsV?.m === m.id ? platsVid(st, k, m) : m; // platsen vid målet när hen är nära (steg B.34), och den hen valt tills hen är framme (steg 16.3.289)
       const sida = p && p !== m ? (m.x - k.x) * (p.y - k.y) - (m.y - k.y) * (p.x - k.x) : 0; // runt åt det håll platsen ligger
-      if (p && Math.abs(sida) > 0.2) valjSida(k, sida > 0 ? 1 : -1, p.x, p.y);
+      if (p && Math.abs(sida) > 0.2 && !hallerSida(k, p.x, p.y)) valjSida(k, sida > 0 ? 1 : -1, p.x, p.y);
       if (p) {
         ga(st, k, p.x, p.y, Math.min(p === m ? d - v.rack * 0.9 : Math.hypot(p.x - k.x, p.y - k.y), farten(k) * dt), p === m ? VRID : VRID1);
         if (p !== m && k.x === x0 && k.y === y0) k.fastnat = true;
