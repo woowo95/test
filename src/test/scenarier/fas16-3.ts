@@ -39,7 +39,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, samlarTur, styreTimme, STOCKHOLM } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, samlarTur, styreTimme, STOCKHOLM, harHamtat } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -15276,6 +15276,87 @@ SCENARIER.bryggflod = {
       [`efteråt står bryggan kvar hel (${bitar.length} rutor, den mest slitna ${Math.round(helhet * 100)} %) och är torr`, bitar.length === 4 && helhet > 0.9 && efterVatten === 0],
       [`efteråt väljer man bryggan igen (${efterVal.sitter} sitter, ${efterVal.badar} badar) och folk är där (${pa} personminuter på två dygn)`, efterVal.sitter > 0 && efterVal.badar > 0 && pa > 0],
       [`efteråt fiskar någon därifrån (${fiske.min} minuter, ${fiske.forsok} försök)`, fiske.min >= 10 && fiske.forsok > 0],
+    ] as Koll[];
+  },
+};
+
+SCENARIER.falldjur = {
+  text: 'Steg 16.3.514: djuret i snaran och buren är ett riktigt djur ur skogen. Haren är borta ur sin grupp, fågeln ur sin flock och kultingen ur vildsvinsflocken, och beståndet blir ett djur mindre, som när ett djur fälls. Fällan fångar bara det som är nära, och oftare ju fler djuren är. En hare i snaran ger lika mycket fällt vilt som en från jakten. Buren sätts där vildsvinen går, och går de inte inom räckhåll väntar den färdiga buren i förrådet',
+  kor: () => {
+    const { MJARDE, DJUR } = SIM, avst = (a: { x: number; y: number }, x: number, y: number) => Math.hypot(a.x - x - 0.5, a.y - y - 0.5);
+    const by = (seed: number) => { const s = SIM.createState(seed, START); klockan(s, 10); s.mjardar = []; return s; };
+    const nara = (l: SIM.Djur[], m: { x: number; y: number }) => l.filter(d => avst(d, m.x, m.y) <= MJARDE.viltR);
+    const svin = (s: SIM.State) => SIM.flockOf(s, SIM.FLOCKARTER.vildsvin!);
+    // fällan prövas timme efter timme samma stund (djuren står kvar) tills den fångat max djur, vittjats eller timmarna är slut
+    type Rad = { k: string; n: number; grupp: number; bestand: number; narmast: boolean };
+    const prova = (s: SIM.State, m: SIM.Mjarde, art: string, djur: (s: SIM.State) => SIM.Djur[], tim: number, max: number) => {
+      const ut: Rad[] = [];
+      for (let h = 0; h < tim && ut.length < max; h++) {
+        const d0 = djur(s), b0 = SIM.viltBestand(s, art), f0 = { ...m.fisk }, n0 = m.n, forst = [...d0].sort((a, b) => avst(a, m.x, m.y) - avst(b, m.x, m.y))[0];
+        SIM.stepMjardar(s, 3600);
+        if (m.n === n0) continue;
+        const d1 = djur(s), k = Object.keys(m.fisk).find(q => m.fisk[q] !== (f0[q] ?? 0))!;
+        ut.push({ k, n: m.fisk[k]! - (f0[k] ?? 0), grupp: d0.length - d1.length, bestand: b0 - SIM.viltBestand(s, art), narmast: !!forst && !d1.some(d => d.id === forst.id) });
+      }
+      return ut;
+    };
+    const ruta = (g: { x: number; y: number }) => ({ x: Math.floor(g.x), y: Math.floor(g.y) });
+    // en by med en hargrupp där inga fåglar är nära, och en där en fågelflock är nära men inga harar
+    const byar = [1, 2, 3, 4, 5, 6, 7, 8];
+    const hos = (vill: 'kanin' | 'fagel') => {
+      for (const seed of byar) {
+        const s = by(seed), h = SIM.djurOf(s), f = SIM.faglarOf(s);
+        for (const g of vill === 'kanin' ? SIM.grupperOf(s) : SIM.fagelFlockar(s)) {
+          const at = ruta(g), nh = nara(h, at).length, nf = nara(f, at).length;
+          if (vill === 'kanin' ? nh >= 4 && !nf : nf >= 2 && !nh) return { s, at, n: vill === 'kanin' ? nh : nf };
+        }
+      }
+      return undefined;
+    };
+    const H1 = hos('kanin'), F1 = hos('fagel');
+    if (!H1 || !F1) return [['en by med en hargrupp utan fåglar nära och en med en fågelflock utan harar nära', false]];
+    // hararna: snaran fångar tills den är utsliten
+    const pH = vuxna(H1.s)[0]!, sn = SIM.sattVid(H1.s, pH, 'snara', H1.at.x, H1.at.y);
+    const full0 = SIM.timTillFull(H1.s, sn), harar = prova(H1.s, sn, 'kanin', SIM.djurOf, 6000, 3), enHare = 1 / (MJARDE.snaraFangst);
+    const kvarHar = nara(SIM.djurOf(H1.s), H1.at).length, takt = [H1.n, kvarHar], full1 = SIM.timTillFull(H1.s, Object.assign({}, sn, { c: 1, n: 0 }));
+    const ettDjur = 1 / (SIM.kaningrupper(H1.s) * (SIM.KANINER.storlek[0]! + SIM.KANINER.storlek[1]!) / 2);
+    SIM.vittja(H1.s, pH, sn); const hem = SIM.amountOf(H1.s, 'vilt');
+    // fåglarna: bara fåglar, som är borta ur flocken
+    const fa = SIM.sattVid(F1.s, vuxna(F1.s)[0]!, 'snara', F1.at.x, F1.at.y), faglar = prova(F1.s, fa, 'fagel', SIM.faglarOf, 6000, 2);
+    // där inget djur går fångar varken snaran eller buren något, hur rikt viltet än är i kartan
+    const tomS = by(1), alla = [...SIM.djurOf(tomS), ...SIM.faglarOf(tomS), ...svin(tomS)]; let tom: { x: number; y: number } | undefined, tv = 0;
+    for (let y = 2; y < SIM.H - 2; y++) for (let x = 2; x < SIM.W - 2; x++) { if (nara(alla, { x, y }).length) continue; const v = SIM.richness(tomS, 'jakt', x, y); if (v > tv) { tv = v; tom = { x, y }; } }
+    const tomma = ['snara', 'bur'].map(k => SIM.sattVid(tomS, vuxna(tomS)[0]!, k, tom!.x, tom!.y)); for (let h = 0; h < 6000; h++) SIM.stepMjardar(tomS, 3600);
+    // buren: hos hararna fångar den inget, och där vildsvinen går en kulting
+    const harS = by(1), hg = ruta(SIM.grupperOf(harS).find(g => !nara(svin(harS), ruta(g)).length && nara(SIM.djurOf(harS), ruta(g)).length >= 2)!), hb = SIM.sattVid(harS, vuxna(harS)[0]!, 'bur', hg.x, hg.y);
+    for (let h = 0; h < 6000; h++) SIM.stepMjardar(harS, 3600);
+    const vS = by(1), vp = vuxna(vS)[0]!, vg = SIM.flockGrupper(vS, SIM.FLOCKARTER.vildsvin!)[0]!, langt = [0, SIM.W - 1].flatMap(x => [0, SIM.H - 1].map(y => ({ x, y }))).sort((a, b) => Math.hypot(b.x - vg.x, b.y - vg.y) - Math.hypot(a.x - vg.x, a.y - vg.y))[0]!;
+    vp.x = langt.x; vp.y = langt.y;
+    const ingenPlats = !SIM.fallPlats(vS, vp, 'bur');
+    // den blir klar när inga vildsvin går inom räckhåll: den ligger i förrådet, hel och hens, tills de kommer
+    for (const [k, n] of Object.entries(SIM.RECEPT.bur.av)) SIM.setAmount(vS, k, n);
+    const bt = { act: 'bur', phase: 'do', tx: vp.x, ty: vp.y, until: vS.now, carry: 0, why: '' } as SIM.Task; vp.task = bt; harHamtat(vS, vp, 'bur', SIM.RECEPT.bur.av);
+    SIM.KLAR_FOR.bur!(vS, vp, vp.task!, 0); vp.task = undefined;
+    const ting = SIM.tingOf(vS).find(t => t.k === 'bur'), iForrad = SIM.fallorHemma(vS, 'bur'), uteFore = SIM.fallorUte(vS, 'bur');
+    vp.tek = { ...vp.tek, bur: 1 }; const vantar = !SIM.PROJEKT.ut_bur!.uppgift(vS, vp);
+    vp.x = Math.min(SIM.W - 2, Math.max(1, vg.x + (vg.x > SIM.W / 2 ? -14 : 14))); vp.y = vg.y;
+    const ug = SIM.PROJEKT.ut_bur!.kan(vS, vp, { kyla: false, gras: 0 } as never) ? SIM.PROJEKT.ut_bur!.uppgift(vS, vp) : undefined;
+    const bur = ug?.spot && ting ? SIM.sattVid(vS, vp, 'bur', Math.floor(ug.spot.x), Math.floor(ug.spot.y), ting) : undefined, svinVid = bur ? nara(svin(vS), bur).length : 0, avBy = !!bur && !SIM.iByn(vS, bur.x, bur.y);
+    vp.x = langt.x; vp.y = langt.y; // hen går därifrån
+    const f0 = svin(vS).length, kult = bur ? prova(vS, bur, 'vildsvin', svin, 6000, 1) : [], f1 = svin(vS).length;
+    const rad = (l: Rad[]) => l.map(r => `${r.n} ${r.k}, ${r.grupp} färre`).join('; ');
+    return [
+      [`en snara vid ${H1.n} harar och inga fåglar fångar bara harar (${rad(harar)}), och varje hare är ${DJUR.kanin.mat} fällt vilt, som från jakten`, harar.length === 3 && harar.every(r => r.k === 'vilt' && r.n === DJUR.kanin.mat)],
+      [`varje fångst gör gruppen ett djur mindre (den närmaste haren) och beståndet ett djur mindre (${harar.map(r => (r.bestand / ettDjur).toFixed(2)).join(', ')} djur)`, harar.length === 3 && harar.every(r => r.grupp === 1 && r.narmast && Math.abs(r.bestand - ettDjur) < 1e-9)],
+      [`den som vittjar får ${hem} fällt vilt av tre harar`, hem === 3 * DJUR.kanin.mat],
+      [`chansen följer hur många hararna är: med ${takt[0]} nära tar det ${full0.toFixed(0)} timmar att fylla snaran, med ${takt[1]} ${full1.toFixed(0)}`, takt[0]! > takt[1]! && takt[1]! > 0 && Math.abs(full0 * takt[0]! - full1 * takt[1]!) < 1e-6 && full0 * takt[0]! >= enHare],
+      [`en snara vid ${F1.n} fåglar och inga harar fångar bara fåglar, och de är borta ur flocken (${rad(faglar)})`, faglar.length === 2 && faglar.every(r => r.k === 'fagel' && r.n === 1 && r.grupp === 1 && r.narmast)],
+      [`där inget djur går fångar varken snaran eller buren något på 6 000 timmar, fast hararna trivs där (${tv.toFixed(2)})`, !!tom && tv > 0 && tomma.every(m => m.n === 0)],
+      [`en bur bland harar men inga vildsvin fångar inget på 6 000 timmar (${hb.n})`, hb.n === 0],
+      ['utan vildsvin inom räckhåll finns ingen plats för buren', ingenPlats],
+      [`den färdiga buren ligger då i förrådet (${iForrad}, ${uteFore} ute) och sätts inte ut`, iForrad === 1 && uteFore === 0 && !!ting && ting.agare === vp.id && ting.q !== undefined && vantar],
+      [`när vildsvinen går inom räckhåll sätts den ut utanför byn där de går (${svinVid} vildsvin nära)`, !!bur && svinVid > 0 && avBy],
+      [`buren där fångar en kulting (${rad(kult)}), och vildsvinen blir färre (${f0} och sedan ${f1})`, kult.length === 1 && kult[0]!.k === 'kulting' && kult[0]!.n === 1 && kult[0]!.grupp === 1 && f1 === f0 - 1 && kult[0]!.bestand > 0],
     ] as Koll[];
   },
 };

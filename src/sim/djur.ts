@@ -561,6 +561,34 @@ export function faglarOf(s: State, t = s.now, folk?: readonly { x: number; y: nu
 // fågelns utseende ur dess id (flockens plats bestämmer det; fågeln är borta när flocken bytt plats)
 export const fagelUtseende = (s: State, id: number, t = s.now) => fagelFlockar(s, t).find(g => g.id === Math.floor(id / 8))?.u ?? 1;
 
+// ---------- viltet kring en plats (steg 16.3.514, fällorna i fisk.ts) ----------
+// De vilda arter som en fälla kan ta, var och en med sina grupper, sina djur och hur långt från gruppens mitt ett djur kan stå.
+// viltVag: hur många djur i grupperna som håller till inom r rutor från rutan nu (en funktion av rutan, med grupperna räknade en
+// gång). viltNara: djuren som står inom r rutor från rutan. taVilt: det närmaste djuret av arten bland dem är borta ur sin grupp
+type Bara = (x: number, y: number) => boolean;
+export type VildArt = 'kanin' | 'fagel' | FlockArt['art'];
+interface Vildart { ut: () => number; grupper: (s: State, bara?: Bara) => Kaningrupp[]; djur: (s: State, bara: Bara) => Djur[] }
+const VILDARTER: Record<VildArt, Vildart> = {
+  kanin: { ut: () => KANIN_UT, grupper: (s, bara) => grupperOf(s, s.now, bara), djur: (s, bara) => djurOf(s, s.now, undefined, bara) },
+  fagel: { ut: () => FAGEL_UT, grupper: (s, bara) => fagelFlockar(s, s.now, bara), djur: (s, bara) => faglarOf(s, s.now, undefined, bara) },
+  ...Object.fromEntries(FLOCK_LIST().map(f => [f.art, { ut: () => flockUt(f), grupper: (s, bara) => flockGrupper(s, f, s.now, bara), djur: (s, bara) => flockOf(s, f, s.now, undefined, bara) } satisfies Vildart])) as Record<FlockArt['art'], Vildart>,
+};
+const inomR = (x: number, y: number, r: number): Bara => (a, b) => Math.hypot(a - x - 0.5, b - y - 0.5) <= r;
+export function viltVag(s: State, arter: readonly VildArt[], r: number) {
+  const gs = arter.flatMap(a => VILDARTER[a].grupper(s));
+  return (x: number, y: number) => { const nara = inomR(x, y, r); return gs.reduce((n, g) => n + (nara(g.x, g.y) ? g.n : 0), 0); };
+}
+// finns det någon grupp av arterna inom r rutor (i rad och kolumn)? En billig fråga före letandet efter en plats (fallPlats)
+export const viltInom = (s: State, arter: readonly VildArt[], x: number, y: number, r: number) => arter.some(a => VILDARTER[a].grupper(s, (gx, gy) => Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= r).some(g => g.n > 0));
+export function viltNara(s: State, arter: readonly VildArt[], x: number, y: number, r: number): Djur[] {
+  const nara = inomR(x, y, r);
+  return arter.flatMap(a => VILDARTER[a].djur(s, inomR(x, y, r + VILDARTER[a].ut())).filter(d => nara(d.x, d.y)));
+}
+export function taVilt(s: State, djur: readonly Djur[], art: Djur['art'], x: number, y: number) {
+  const av = (d: Djur) => Math.hypot(d.x - x - 0.5, d.y - y - 0.5), d = djur.filter(q => q.art === art).sort((a, b) => av(a) - av(b))[0];
+  if (d) dodaDjur(s, d.id);
+}
+
 // ---------- björnen (steg 6.6.4) ----------
 // Björnen är sällsynt: högst en på kartan, och bara de år (dygn) då slumpen ur kartan och året säger det (chans). Den vandrar
 // från våren till hösten och är borta under istiden (idet ritas inte). Den går långsamt mellan ställen där den äter: till

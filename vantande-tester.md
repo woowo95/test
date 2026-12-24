@@ -139,3 +139,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen (i byar utan brygga, eller utan översvämning, ska spelet vara oförändrat). Inget sparat fält ändras. För långa för molnet; scenariot `bryggflod` är grönt.
 - `flodrest` är rött på vakten mot upprepade val ("Oska väljer vila på samma ruta 200 gånger på en timme", Fryser och går in i huset). Det är likadant rött på koden före steget (81b89ea), och byn där har ingen brygga: det hör inte till steget och behöver rättas för sig.
+
+## Steg 16.3.514 Djuret i snaran och buren är ett riktigt djur
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med snaror och burar). Inget sparat fält ändras. För långa för molnet; scenariot `falldjur` är grönt.
+- Balansen: snaran och buren mättes i tolv kartor utan by. Där byn jagat ut hararna (beståndet under 0,1) fångar snarorna nästan inget längre, som avsett; se i fasens Balans om småviltet räcker.
