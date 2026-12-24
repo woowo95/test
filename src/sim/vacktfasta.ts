@@ -2,9 +2,10 @@
 // Byn byggs med de fasta personerna först: de huvudbyn känner (personerna i förbindelsen, r.syn: hövdingen, handlarna och de
 // som kommit därifrån) och radens fasta personer (r.fasta: ledaren och de sällskapet mött). Den som har hela sin person sparad
 // (kropp, gast.ts) kommer som den är; de andra byggs med sitt namn, kön och födelsedag, och ledaren med egenskaperna ur sin
-// nyckel (fastEgenskaper). Den som är död eller gäst i huvudbyn är inte där. När bybor från huvudbyn kommer på
+// nyckel (fastEgenskaper). Den som är död, gäst i huvudbyn eller på färd är inte där. När bybor från huvudbyn kommer på
 // besök har de sina relationer med de fasta (KlanPerson.rels, gast.ts), och när de går hem följer det som hänt med tillbaka
-import { dodI, gastHos, skrivDod, type KlanPerson } from './klaner';
+import { hemmaLiv } from './gast';
+import { dodI, gastHos, hemmaI, skrivDod, type KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
 import { newPerson, nyPerson, relKey, relKopia, alive } from './folk';
@@ -24,7 +25,7 @@ export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r
 // gått hem (KlanPerson.borta, tiden då hen gick) är en av dem (steg 16.3.425)
 export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; fodd?: number; roll: string; kp?: KlanPerson; fp?: FastPerson }[] {
   const ut: ReturnType<typeof fastaI> = [];
-  const dod = dodI(r.syn, r.fasta, t);
+  const dod = dodI(r.syn, r, t);
   for (const kp of r.syn?.personer ?? []) if (!dod(kp)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
   for (const fp of r.fasta) {
     if (dod({ namn: fp.namn, sex: fp.kon })) continue;
@@ -36,16 +37,18 @@ export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; 
 }
 // byggaren: de fasta först, så att folket fylls på runt dem (byggFolk i vackt.ts), och radens ledare allra först bland dem:
 // är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362)
-// Den som är gäst i huvudbyn just nu är där och inte här (gastHos), men är kvar bland de fasta
+// Den som är gäst i huvudbyn eller på färd är inte hemma och byggs inte in (hemmaI i klaner.ts), men är kvar bland de fasta (steg 16.3.433)
 export function byggFasta(s: State, b: State, r: VarldRad) {
-  const led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
-  for (const q of fastaI(r, b.now).filter(q => !(r.syn && gastHos(s, r.syn, { namn: q.namn, sex: q.kon }))).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
+  const hemma = hemmaI(s, r.nr, r.syn), led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
+  for (const q of fastaI(r, b.now).filter(q => hemma({ namn: q.namn, sex: q.kon })).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
     // en ny person dras alltid, också för den som har sin person sparad: då tar byn lika många slumptal vid varje väckning, och
     // resten av folket får samma namn, anlag och kemi som förra gången (steg 16.3.453)
     let p = newPerson(b, q.kon, q.fodd ?? b.now - VACKTFASTA.alder * DAY);
     if (q.kp?.kropp) {
       p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: p.id, x: p.x, y: p.y } as Person);
       p.mother = undefined; p.father = undefined; p.partner = undefined; // släkten finns i den andra byn
+      p.fran = undefined; // hen är hemma
+      hemmaLiv(p, b.now); // såren och sjukdomen från besöket har gått över, som när gästen kommer igen
       for (const id in p.tek) if (!r.tek.includes(id)) delete p.tek[id]; // hen kan bara det byn kan: det raden tappat kommer inte tillbaka genom hen (steg 16.3.356)
     } else p.name = q.namn;
     const eg = q.fp && fastEgenskaper(q.fp); // en fast person med nyckel har alltid egenskaperna ur den, också den som kommer med hela sin person

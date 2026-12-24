@@ -18,7 +18,7 @@ import { temperature, vaderNu } from './vader';
 import { ALDER, ageOf, count, forstaGang, living, log, ova, upptagen } from './folk';
 import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
-import { Act, Fire, HOUR, Person, State, Task, W, inMap } from './typer';
+import { Act, Fire, HOUR, Person, State, Task, W, inMap, fragMinne } from './typer';
 import { BYN } from './egendom';
 import { SAKER, gruppOf, karRymmerAv } from './saker';
 
@@ -129,18 +129,20 @@ export function krukaBrannaVal(s: State, p: Person, g?: string) {
   const at = k && rutaVidEld(s, f, k.x!, k.y!);
   return k && at ? { t: k, at, f } : undefined;
 }
-// hur stor del byn saknar av slaget k till arbetena som väntar på en ledig kruka (steg 16.3.209), satt i vatskor.ts
-// raknas säger vilka krukor som täcker den
-export const krukBrannKrok = { brist: (_s: State, _k: string, _raknas: (t: Ting) => boolean) => 0 };
-// hur mycket byn saknar av den torra krukan: av gruppen den hör till (1 − de färdiga och de
-// som är på väg till elden eller bränns, brandEllerPaVag, mot de byn vill ha, förrådsmålen, REDSKAPMAL) eller
-// av slaget, det största (en stor kruka fattas när vinet väntar på den, hur många små byn än har)
-export function krukaBrannBrist(s: State, t: Ting, p?: Person) {
-  const g = gruppOf(t.k), vill = REDSKAPMAL[g] ? villAv(s, g) : 0, raknas = (q: Ting) => q !== t && brandEllerPaVag(s, q, p), slag = krukBrannKrok.brist(s, t.k, raknas);
+// hur stor del byn saknar av slaget k till arbetena som väntar på en ledig kruka (steg 16.3.209), satt i vatskor.ts. raknas säger
+// vilka krukor som täcker bristen (utan den: alla)
+export const krukSlagKrok = { brist: (_s: State, _k: string, _raknas?: (t: Ting) => boolean) => 0 };
+// hur mycket byn saknar av slaget k (0 till 1): av gruppen det hör till (1 − de som finns mot de byn vill ha, förrådsmålen, REDSKAPMAL)
+// eller av slaget, det största (en stor kruka fattas när vinet väntar på den, hur många små byn än har). Den som formar en kruka räknar
+// också dem som torkar och bränns, eftersom de är på väg (SLAGBRIST i redskap.ts, steg 16.3.445)
+export function krukaBrist(s: State, k: string, raknas?: (t: Ting) => boolean) {
+  const g = gruppOf(k), vill = REDSKAPMAL[g] ? villAv(s, g) : 0, slag = krukSlagKrok.brist(s, k, raknas);
   if (vill <= 0) return slag;
-  const klara = tingOf(s).reduce((n, q) => n + (gruppOf(q.k) === g && raknas(q) ? 1 : 0), 0);
-  return Math.max(clamp(1 - klara / vill, 0, 1), slag);
+  const har = tingOf(s).reduce((n, q) => n + (gruppOf(q.k) === g && (!raknas || raknas(q)) ? 1 : 0), 0);
+  return Math.max(clamp(1 - har / vill, 0, 1), slag);
 }
+// den som bränner den torra krukan t räknar de färdiga och de som är på väg till elden eller bränns (brandEllerPaVag, steg 16.3.496)
+export const krukaBrannBrist = (s: State, t: Ting, p?: Person) => krukaBrist(s, t.k, q => q !== t && brandEllerPaVag(s, q, p));
 // uppgiften: hen går till krukan och tar upp den
 export const krukaBrannUppgift = (t: Ting) => ({ act: 'krukaBranna' as const, text: 'Bär en torr lerkruka till elden, där den ska brännas.', min: KRUKA.upp, spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id });
 // framme vid krukan: hen tar upp den och bär den mot elden
@@ -261,7 +263,7 @@ const krukVal = (s: State, p: Person, finns: (g: GrodaSlag) => boolean) => {
   return bast;
 };
 // hur många blommor byn vill ha: en per ledig kruka vars ägare hellre vill ha en blomma än en ört. Räknas en gång i timmen
-const villCache = new WeakMap<State, { h: number; n: number }>();
+const villCache = fragMinne<{ h: number; n: number }>();
 TIMMINNEN.blomVill = { ut: s => villCache.get(s), in: (s, v) => { villCache.set(s, v as { h: number; n: number }); } }; // (steg 12.1.248)
 export function blommaVill(s: State) {
   const h = Math.floor(s.now / HOUR), c = villCache.get(s);

@@ -288,9 +288,9 @@ SCENARIER.likasinnade = {
     const likBarn = lik([barn, vuxen]); // samma egenskaper och samma dragning: bara det som finns hos båda, alltså helt lika
     // en gång per timme och par: ett byte av tro märks först nästa timme, från båda hållen
     const t = SIM.cloneState(s); t.now = Math.ceil(t.now / HOUR) * HOUR + 60 * SIM.SEC;
-    const [ta, tb] = lika.map(p => byId(t, p.id)!), f1 = SIM.similarity(t, ta, tb); tb.tro = 2;
-    const f2 = SIM.similarity(t, tb, ta), over = SIM.franOverlamning(SIM.overlamna(t)), f3 = SIM.similarity(over, byId(over, ta.id)!, byId(over, tb.id)!);
-    t.now += HOUR; const f4 = SIM.similarity(t, ta, tb);
+    const [ta, tb] = lika.map(p => byId(t, p.id)!), samtal = (a: Person, b: Person, i = t) => SIM.simulera(() => SIM.similarity(i, a, b)) /* som i samtalen: klockan räknar */, f1 = samtal(ta, tb); tb.tro = 2;
+    const f2 = samtal(tb, ta), over = SIM.franOverlamning(SIM.overlamna(t)), f3 = samtal(byId(over, ta.id)!, byId(over, tb.id)!, over);
+    t.now += HOUR; const f4 = samtal(ta, tb);
     // likheten i byn som lever av sig själv håller sig på skalan
     const by = createState(6, START); kor(by, 12);
     const v = living(by), alla = v.flatMap((p, i) => v.slice(i + 1).map(q => SIM.likhetNu(by, p, q)));
@@ -742,6 +742,7 @@ SCENARIER.utbrott = {
     p.ubr = { k: 'krossa', t: t.now };
     SIM.chooseTask(t, p);
     const krossa = p.task?.act === 'krossa' && p.task.ref === yxa.id;
+    p.thoughts = p.thoughts.filter(x => x.k !== 'fickUr'); // lättnaden efter det elaka utbrottet nyss, som kommer när det landat (steg 16.3.479): här mäts den efter det här utbrottet
     const m0 = SIM.moodOf(p, t.now);
     SIM.utbrottKlar(t, p, p.task!);
     const borta = !tingOf(t).includes(yxa), m1 = SIM.moodOf(p, t.now);
@@ -958,12 +959,14 @@ SCENARIER.vald = {
     utbrott(s4.t, s4.p, 'slut');
     const bruten = getRel(s4.t, s4.p, s4.q).op;
     // dråp: bara mot ärkefienden, för den med låg empati och flera utbrott nyss; annars misshandel
-    const s5 = by();
+    // (och med mycket lågt humör, steg 16.3.479: allt på en gång, annars misshandel)
+    const uselt = (t: State, p: Person) => SIM.think(p, 'Mår uselt', -1, t.now, DAY);
+    const s5 = by(); uselt(s5.t, s5.p);
     s5.p.arke = s5.q.id; s5.p.pot.empati = 2; s5.p.anlag = { ...s5.p.pot }; s5.p.utb = 3;
     const by5 = getRel(s5.t, s5.w, s5.p).op;
     utbrott(s5.t, s5.p, 'drap');
     const drap = s5.q.died !== undefined && s5.q.cause === SIM.DODSORSAKER.drap.text, by6 = getRel(s5.t, s5.w, s5.p).op;
-    const s6 = by();
+    const s6 = by(); uselt(s6.t, s6.p);
     s6.p.arke = s6.q.id; s6.p.pot.empati = 15; s6.p.anlag = { ...s6.p.pot }; s6.p.utb = 3;
     utbrott(s6.t, s6.p, 'drap');
     const miss = s6.q.died === undefined && (s6.q.skador?.length ?? 0) >= 1;

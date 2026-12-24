@@ -74,7 +74,7 @@ SCENARIER.foretagshus = {
     SIM.utoka(s, f, ['dryck', 'affar', 'djurhandel'].filter(v => !f.verk.includes(v)));
     // företaget flyttar till ett litet hus i byn (som om det köpts), så att det saknar mer plats än det andra behöver
     const litet = SIM.housesOf(s).find(h => h.id !== f.hus && !SIM.foretagOf(s).some(x => x.hus === h.id) && litetHus(s, h));
-    if (litet) { f.hus = litet.id; SIM.touch(s); SIM.changed(s); }
+    if (litet) { f.hus = litet.id; litet.fn = 'naringshus'; litet.ag = p.id; SIM.touch(s); SIM.changed(s); } // köpet ger huset funktionen och ägaren (kopHus)
     const golv2b = SIM.foretagGolv(s, f), brist = SIM.foretagPlats(f.verk) - SIM.foretagGolv(s, f), c = SIM.foretagKrok.akut(s);
     const h3 = SIM.planeraHus(s, 'naringshus', c);
     for (let i = 0; i < 3 && h3?.ut; i++) byggKlart(s, h3);

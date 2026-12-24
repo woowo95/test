@@ -14,7 +14,7 @@ import { kn, learnK, useK } from './kunskap';
 import { ageIndex } from './tid';
 import { underBuffert } from './forradsmal';
 import { LAGER, addTo, amountOf, foodOf } from './lager';
-import { DAY, H, HOUR, OX, OY, Person, State, T, W, egen, inMap, mapKey, tvaDelar, visning } from './typer';
+import { DAY, H, HOUR, OX, OY, Person, State, T, W, egen, inMap, mapKey, tvaDelar, visning, fragMinne } from './typer';
 import { FOREST, Ground, HIGH, VAG, isSoil } from './vag';
 import { ACTS, RedskapDef, SNABBARE } from './handlingar';
 import { balans } from './balans';
@@ -132,6 +132,9 @@ const JAKT_PASSAR: Record<Markslag, number> = { skog: 0.85, ung: 0.9, buske: 1.2
   kort: 1, bar: 0.3 };
 // kaninernas värde på rutan i: marken g, skygghet sky (0 nära folk, 1 långt bort) och mönstret m
 const jaktBas = (g: Ground, sky: ArrayLike<number>, i: number, m: number) => isSoil(g.tiles[i]) ? JAKT_PASSAR[markslag(g, i)] * (0.15 + 1.3 * m) * FANGST.jaktFaktor * sky[i] : 0;
+// ängen (steg 16.3.490): gräset, högt eller nedtrampat till kort. Det som växer där står kvar när någon kliver på rutan och är borta
+// först när marken är bar. I en ny by är allt gräs högt, så fläckarna i mönstren är lika många som när växterna bara växte i högt gräs
+const ANG = new Set<Markslag>(['hog', 'kort']);
 // skogsbrynet: en ruta med gräs eller ungskog intill skogen (de fyra grannarna)
 const BRYN = new Set<Markslag>(['ung', 'buske', 'hog', 'kort']);
 const intillSkog = (g: Ground, i: number) => {
@@ -201,7 +204,7 @@ const DEF = {
     },
     uttag: { full: 0.35, reach: 1, regrow: [1 / 600, 1 / 180, 1 / 180, 1 / 240] }, saker: 0.07, samlas: 'samla',
   },
-  // de vilda grödorna (steg 2.10.2, odling.ts): vild rova (åkerkål) i fläckar på ängarna (högt gräs) och vilda ärter i
+  // de vilda grödorna (steg 2.10.2, odling.ts): vild rova (åkerkål) i fläckar på ängarna (högt och kort gräs) och vilda ärter i
   // skogsbrynet (gräs eller ungskog intill skogen). Inget i istiden; de växer under sommaren och mognar på hösten. Den som samlar
   // där tar med sig frön till sin egen gröda (VILDA i odling.ts). De växer inte nära byn eller där folk går och nöter marken
   // (steg 2.10.12, orortOf). Den vilda rovan har vildkornets plats och mönster (steg 3.10.23.8; lagret hette vildkorn förut och
@@ -209,7 +212,7 @@ const DEF = {
   vildrova: {
     namn: 'Vild rova', grupp: 'vaxter', ikon: 'vildrova', farg: 0xe8c040, topp: 1, arstid: [0, 0.3, 0.9, 1.2], torka: 0.6,
     monster: { salt: 101, skala: 4, period: 56, troskel: 0.59 }, // en fjärdedel färre rutor (0,55 före steg 3.10.23.7)
-    bas: (s, i, m) => land(s, i) && markslag(groundOf(s), i) === 'hog' ? m * orortOf(s)[i] : 0,
+    bas: (s, i, m) => land(s, i) && ANG.has(markslag(groundOf(s), i)) ? m * orortOf(s)[i] : 0,
     uttag: { full: 1, reach: 1, regrow: [0, 1 / 240, 1 / 96, 1 / 120] },
   },
   arter: {
@@ -231,14 +234,14 @@ const DEF = {
   rolleka: {
     namn: 'Rölleka', grupp: 'vaxter', ikon: 'rolleka', farg: 0xdad0bb, topp: 1, arstid: [0, 0.8, 1.2, 0.4], torka: 0.6,
     monster: { salt: 113, skala: 3, period: 56, troskel: 0.66 },
-    bas: (s, i, m) => land(s, i) && (markslag(groundOf(s), i) === 'hog' || markslag(groundOf(s), i) === 'kort') ? m * orortOf(s)[i] : 0,
+    bas: (s, i, m) => land(s, i) && ANG.has(markslag(groundOf(s), i)) ? m * orortOf(s)[i] : 0,
     uttag: { full: 1, reach: 0, regrow: [0, 1 / 200, 1 / 120, 1 / 300] }, saker: ORT_SAKER,
   },
   // måran (steg 13.3.2, farg.ts): växer på ängarna, och rötterna grävs upp när man samlar där och byn vill ha dem till färgbadet
   mara: {
     namn: 'Måra', grupp: 'vaxter', ikon: 'mara', farg: 0xa14808, topp: 1, arstid: [0, 0.8, 1.2, 0.6], torka: 0.6,
     monster: { salt: 121, skala: 3, period: 56, troskel: 0.7 },
-    bas: (s, i, m) => land(s, i) && markslag(groundOf(s), i) === 'hog' ? m * orortOf(s)[i] : 0,
+    bas: (s, i, m) => land(s, i) && ANG.has(markslag(groundOf(s), i)) ? m * orortOf(s)[i] : 0,
     uttag: { full: 1, reach: 0, regrow: [0, 1 / 200, 1 / 120, 1 / 300] }, saker: ORT_SAKER,
   },
   // ängsblommorna (steg 10.7.3): växer på gräsmark på våren och sommaren och växer igen fort; plockas när man samlar där och byn
@@ -246,7 +249,7 @@ const DEF = {
   blomma: {
     namn: 'Ängsblommor', grupp: 'vaxter', ikon: 'blomma', farg: 0xd8b25f, topp: 1, arstid: [0, 1.2, 1, 0], torka: 0.6,
     monster: { salt: 117, skala: 3, period: 56, troskel: 0.62 },
-    bas: (s, i, m) => land(s, i) && (markslag(groundOf(s), i) === 'hog' || markslag(groundOf(s), i) === 'kort') ? m * orortOf(s)[i] : 0,
+    bas: (s, i, m) => land(s, i) && ANG.has(markslag(groundOf(s), i)) ? m * orortOf(s)[i] : 0,
     uttag: { full: 1, reach: 0, regrow: [0, 1 / 48, 1 / 48, 0] }, saker: ORT_SAKER,
   },
   // hasseln (steg 9.7.14, odling.ts): växer vilt i skogsbrynet, och nötterna mognar på hösten
@@ -259,7 +262,7 @@ const DEF = {
   vildlok: {
     namn: 'Vildlök', grupp: 'vaxter', ikon: 'vildlok', farg: 0xb2921b, topp: 1, arstid: [0, 0.6, 1, 0.8], torka: 0.6,
     monster: { salt: 107, skala: 3, period: 56, troskel: 0.6 },
-    bas: (s, i, m) => { if (!land(s, i)) return 0; const t = getMap(s.seed).tiles[i]; return (t === T.Sand && djupOf(s.seed).land[i] <= 2 || markslag(groundOf(s), i) === 'hog') ? m * orortOf(s)[i] : 0; },
+    bas: (s, i, m) => { if (!land(s, i)) return 0; const t = getMap(s.seed).tiles[i]; return (t === T.Sand && djupOf(s.seed).land[i] <= 2 || ANG.has(markslag(groundOf(s), i))) ? m * orortOf(s)[i] : 0; },
     uttag: { full: 1, reach: 1, regrow: [0, 1 / 240, 1 / 96, 1 / 120] },
   },
   // vildbina (steg 10.7.25): bon i skogen med honungskakor på sommaren och hösten, glest, och de växer igen långsamt
@@ -499,6 +502,8 @@ export function takenOf(s: State) {
   }
   return d;
 }
+// en tänkt kopia av byn (byggplan.ts, steg 16.3.469) läser samma uttag: de finns bara här tills de packas
+export const delaUttag = (fran: State, till: State) => { store.set(till, takenOf(fran)); };
 // rutorna där något tagits (steg 9.1.1): bara där växer platserna tillbaka (growFynd), i stället för att gå igenom hela
 // kartan varje timme. En lista per lager utan dubbletter, byggd ur lagret första gången. Den som sätter ett värde i ett
 // lager över 0 anropar tagits, så att rutan kommer med; ett lager som blivit 0 igen tas bort ur listan i growFynd
@@ -700,7 +705,7 @@ export function growFynd(s: State, hours: number, season: number, vaxt = 1, regn
   }
 }
 // hur mycket de bästa platserna inom räckhåll ger just nu (snitt av de tio bästa), räknas om en gång i timmen
-const prospects = new WeakMap<State, { hr: number; v: Partial<Record<string, number>> }>();
+const prospects = fragMinne<{ hr: number; v: Partial<Record<string, number>> }>();
 export function prospect(s: State, k: Kind) {
   const hr = Math.floor(s.now / HOUR);
   let c = prospects.get(s);

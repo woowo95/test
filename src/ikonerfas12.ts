@@ -1,6 +1,7 @@
 // Björns val ur bildstilen som byggs in i fas 12 (steg 12.6.1). laggTillFas12 anropas sist i ikoner.ts med dess register, så att
 // platshållarna där ersätts. Symbolen i listorna är kartbilden mitt i rutan (iRutan); på kartan ritas bilden i sin naturliga
 // storlek (kb_<id>, som ikoner.ts lägger till för alla kartbilder)
+import { DJUR_HALL, djuretsHall } from './djurhall';
 import { KARTBILDER } from './kartbilder';
 
 type Pix = Record<string, string[]>;
@@ -25,7 +26,6 @@ const EGEN: [string, string][] = [
   ['i_vittberest', 'sym_kompass'], ['i_botare', 'sym_ort'], ['i_scenBra', 'sym_scen'], ['i_yrkeSkaldskap', 'sym_scen'], ['i_scenDalig', 'sym_gaspa'], ['i_from', 'sym_ljus'], ['i_gudlos', 'sym_kedja'],
   ['i_suput', 'sym_ol'], ['i_fangelsekund', 'sym_las'], ['i_lurendrejare', 'sym_rav'],
 ];
-const spegla = (r: readonly string[]) => r.map(x => [...x].reverse().join(''));
 
 export function laggTillFas12(PIX: Pix, PAL: Pal, iRutan: (b: Bild) => string[]) {
   const lagg = (k: string, b: Bild | undefined, rader?: string[]) => { if (b) { PIX[k] = rader ?? [...b.rader]; PAL[k] = b.pal; } };
@@ -36,29 +36,12 @@ export function laggTillFas12(PIX: Pix, PAL: Pal, iRutan: (b: Bild) => string[])
   lagg('vaxljus', KARTBILDER.vaxljus);
   // bryggkaret är tre rutor långt och kan stå vridet: den stående bilden under det gamla namnet också (stationer utan kartbild, steg 3.10.7)
   lagg('bryggkar_karta', KARTBILDER.bryggkar); lagg('bryggkar_karta_v', KARTBILDER.bryggkar_v);
-  // grisen och kon: ritade från sidan, och framåt och bakåt syns de från sidan som fåret och geten (tamBild i ui/vaxter.ts)
-  for (const a of ['gris', 'ko']) for (let v = 1; v <= 4; v++) {
-    const b = KARTBILDER[`tam_${a}_${v}`]; if (!b) continue;
-    lagg(`kb_tam_${a}_${v}_sida`, b); lagg(`kb_tam_${a}_${v}_fram`, b); lagg(`kb_tam_${a}_${v}_vast`, b, spegla(b.rader)); lagg(`kb_tam_${a}_${v}_bak`, b, spegla(b.rader));
-  }
-  // oxen i fyra färger (Björns val, steg 16.3.413): ritad västerut, och framåt och bakåt syns den från sidan som kon
-  for (let v = 1; v <= 4; v++) {
-    const b = KARTBILDER[`tam_oxe_${v}`]; if (!b) continue;
-    lagg(`kb_tam_oxe_${v}_vast`, b); lagg(`kb_tam_oxe_${v}_bak`, b); lagg(`kb_tam_oxe_${v}_sida`, b, spegla(b.rader)); lagg(`kb_tam_oxe_${v}_fram`, b, spegla(b.rader));
-  }
   // hästen (steg 15.1.150): platshållare i paletten tills Björn valt, kons form från sidan i grå färger och utan horn. Samma bild i
-  // de tre utseendena (tamBild i ui/vaxter.ts)
+  // de tre utseendena (tamBild i ui/djurskala.ts)
   const ko = KARTBILDER.tam_ko_1;
   if (ko) {
     const hast: Bild = { ...ko, rader: ko.rader.map((r, i) => i < 2 ? r.replace(/[ab]/g, '.') : r), pal: { ...ko.pal, d: '#7e7362', f: '#a0947d', e: '#bdb39b', h: '#987e62' } };
-    for (const [a, b] of [['hast', hast]] as const) {
-      for (let v = 1; v <= 3; v++) { lagg(`kb_tam_${a}_${v}_sida`, b); lagg(`kb_tam_${a}_${v}_fram`, b); lagg(`kb_tam_${a}_${v}_vast`, b, spegla(b.rader)); lagg(`kb_tam_${a}_${v}_bak`, b, spegla(b.rader)); }
-      for (const k of [a, `lev${a}`]) lagg(k, b, iRutan(b));
-    }
-  }
-  // vildsvinet i skogen i tre utseenden (djurBild i ikoner.ts), likadant från sidan
-  for (let v = 1; v <= 3; v++) {
-    const b = KARTBILDER[`vildsvin_${v}`]; if (!b) continue;
-    lagg(`kb_vild_vildsvin_${v}_sida`, b); lagg(`kb_vild_vildsvin_${v}_fram`, b); lagg(`kb_vild_vildsvin_${v}_vast`, b, spegla(b.rader)); lagg(`kb_vild_vildsvin_${v}_bak`, b, spegla(b.rader));
+    if (ko.vand) { const hall = djuretsHall(ko.vand, hast); for (let v = 1; v <= 3; v++) for (const h of DJUR_HALL) lagg(`kb_tam_hast_${v}_${h}`, hall[h]); }
+    for (const k of ['hast', 'levhast']) lagg(k, hast, iRutan(hast));
   }
 }

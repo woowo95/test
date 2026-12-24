@@ -1,9 +1,11 @@
 import { stationBrinner, FARGER, type FargId, HO, fallorAv, krukaBild, ljusSort, pollinerad, retadeOf, rutorAv, type Ting } from '../sim';
-import { BESOK, TORKAS, gravSkick, VATSKOR, delarAv, HELIGA_PLATSER, KVARLEVOR, clamp, living, handlarPlats, MASTERVERK, PERFEKT, GRODOR, faltById, faltKlar, faltOf, faltRuta, faltRutor, grodaPa, W, bordPlatser, sjoarna, stationById, MATERIAL, Pile, STUBBE_LIV, Station, bitAt, bitsOf, dorrDef, condOf, emberOn, eldById, eldXY, eldarOf, fireHeat, forvarAt, Fire, heatRadius, TORK, torrDel, isKlar, stationDef, stationKlar, stationerOf, storlekAv, tillbehorDef, tingOf, zonesOf, groundOf, snoPaMarken, ageIndex, tradArt, stockLangd, lagerSkylt } from '../sim';
+import { ALDER, ageOf, soverNu, BESOK, TORKAS, gravSkick, VATSKOR, delarAv, HELIGA_PLATSER, KVARLEVOR, clamp, living, handlarPlats, MASTERVERK, PERFEKT, GRODOR, faltById, faltKlar, faltOf, faltRuta, faltRutor, grodaPa, W, bordPlatser, sjoarna, stationById, MATERIAL, Pile, STUBBE_LIV, Station, bitAt, bitsOf, dorrDef, condOf, emberOn, eldById, eldXY, eldarOf, fireHeat, forvarAt, Fire, heatRadius, TORK, torrDel, isKlar, stationDef, stationKlar, stationerOf, storlekAv, tillbehorDef, tingOf, zonesOf, groundOf, snoPaMarken, ageIndex, tradArt, stockLangd, lagerSkylt } from '../sim';
+import { iVaggan } from './stalle';
 import { hangBild, hasIcon, iconCanvas, kartbild, kartbildEnsam } from '../ikoner';
 import type { HangSlag } from '../ikonervridna';
 import { KARTBILDER } from '../kartbilder';
-import { type HogRam, hogBild, hogRam } from './hogram';
+import { type Framfor, type HogRam, HogOrdning, hogBild, hogRam, skymdFran } from './hogram';
+import { paStation } from './sakbild';
 import { STUBBILDER } from '../stubbilder';
 import { ritaHus } from './husbild';
 import { dodTex } from './folkbild';
@@ -15,6 +17,7 @@ import { animBild, eldBild, gnistBild, rokBild } from './animation';
 import { ANIMTAKT } from '../animbilder';
 import { arbetandeNu, iBruk } from './ibruk';
 import { framstegPunkter } from './framsteg';
+import { posOf } from './manniskor';
 import { farg, fargTal, narmast } from '../palett';
 import * as PIXI from 'pixi.js';
 
@@ -27,6 +30,43 @@ import * as PIXI from 'pixi.js';
 // likaså.
 const pileIcons = new Ikoner(pileLayer, true); // med skuggor på marken (steg 5.1.8)
 const stubbIkoner = new Ikoner(figurLayer, true);
+// högarna (steg 16.3.438): i folkets lager efter foten (hogFot), så att den som står söder om en hög syns framför den och den som
+// står bakom skyms. Står en möbel eller en station framför ligger hela högen också i pileLayer, bakom möbeln, och bara delen
+// ovanför möbeln (utan egen skugga) i folkets lager
+const hogIkoner = new Ikoner(figurLayer, true), hogToppar = new Ikoner(figurLayer);
+// det som hör till en hög men ritas av kod (vätskan, växten i krukan, glansen, framstegscirkeln, markeringen), på högens fot
+const hogGrafer = {
+  n: 0, bilder: [] as PIXI.Graphics[],
+  start() { this.n = 0; },
+  ta(z: number) {
+    let g = this.bilder[this.n++];
+    if (!g) { g = new PIXI.Graphics(); this.bilder.push(g); figurLayer.addChild(g); }
+    g.clear(); g.visible = true; g.zIndex = z;
+    return g;
+  },
+  end() { for (let i = this.n; i < this.bilder.length; i++) this.bilder[i]!.visible = false; },
+};
+const hogOrdning = new HogOrdning(); // var i folkets lager varje bild och varje del av kod på en hög ligger
+// raden något i pileLayer står på (rutan under den), som ordningen där
+const rad = (y: number) => { pileIcons.fot = y * TS; };
+// möblerna och stationerna som ritats i bildrutan, per kolumn av rutor, så att varje hög bara jämförs med dem nära den
+let framfor = new Map<number, Framfor[]>();
+function samlaFramfor() {
+  framfor = new Map();
+  for (const sp of pileIcons.ritade()) if (sp.zIndex >= 1) {
+    const q = { x: sp.position.x, y: sp.position.y, w: sp.texture.width * sp.scale.x, h: sp.texture.height * sp.scale.y, rad: Math.floor(sp.zIndex / TS + 1e-6) };
+    for (let c = Math.floor(q.x / TS); c * TS < q.x + q.w; c++) { const l = framfor.get(c); if (l) l.push(q); else framfor.set(c, [q]); }
+  }
+}
+// en bild i högen på rutan (px, py)
+function hogDel(px: number, py: number, k: string, x: number, y: number) {
+  const c = iconCanvas(k), w = c.width, h = c.height;
+  let fran = Infinity;
+  for (let q = Math.floor(x / TS); q * TS < x + w; q++) { const l = framfor.get(q); if (l) fran = Math.min(fran, skymdFran({ x, y, w, h }, py, l)); }
+  if (fran === Infinity) { hogIkoner.z = hogOrdning.ta(px, py, 'bild'); hogIkoner.add(k, x, y, 1); return; }
+  pileIcons.fot = (py + 1) * TS - 1; pileIcons.add(k, x, y, 1); // bakom det som står på samma rad
+  if (fran > y) { hogToppar.z = hogOrdning.ta(px, py, 'bild'); hogToppar.add(k, x, y, 1, undefined, Math.min(h, Math.ceil(fran - y))); }
+}
 // de döda på marken (steg 16.3.413): personens egen figur, mitt på rutan och under dem som går förbi
 const kroppar = {
   n: 0, bilder: [] as PIXI.Sprite[],
@@ -43,35 +83,28 @@ const rokIkoner = new Ikoner(rokLayer); // gnistorna och röken över elden (ste
 // skicket som färg: grönt, gult, rött
 // en färg i talform till närmaste färg i paletten
 const palTal = (c: number) => fargTal(narmast('#' + c.toString(16).padStart(6, '0')));
+// vätskans färg i en behållare och i hon, som närmaste färg i paletten, räknad en gång per vätska
+const vatskTal = new Map<string, number>();
+const vatskFarg = (v: keyof typeof VATSKOR) => { let t = vatskTal.get(v); if (t === undefined) vatskTal.set(v, t = palTal(VATSKOR[v].farg)); return t; };
 const condCol = (c: number) => c >= 0.5 ? 0x647025 : c >= 0.25 ? 0xb2921b : 0xa14808; // oliv, senap och rost ur paletten
 // var ikonerna ligger i rutan, bakersta först
 const PILE_LAYOUT = [[[4, 5]], [[1, 5], [7, 5]], [[4, 1], [1, 5], [7, 5]], [[2, 0], [6, 1], [0, 5], [8, 5]]];
 // en stack: ju fullare desto fler saker i högen
-// en sak i en station och ett redskap ritas 8 punkter stort, hur stor bilden än är (8 eller 16 punkter, steg 3.10.13)
-const atta = (k: string) => 8 / (iconCanvas(k).width || 8);
-// en sak med en kartbild ur bildstilen (kartbilder.ts) ritas i sin naturliga storlek, aldrig förstorad eller förminskad
-// (steg 5.1.2.1): på högen, i stationen, på marken och när den bärs. sakVid ritar den med mitten där den gamla bilden på
-// 8 punkter hade sin mitt (x, y = den gamla bildens övre vänstra hörn)
-export function sakVid(ik: Ikoner, k: string, x: number, y: number) {
-  const kb = kartbild(k);
-  if (!kb) { ik.add(k, x, y, atta(k)); return; }
-  const b = iconCanvas(kb);
-  ik.add(kb, Math.round(x + 4 - b.width / 2), Math.round(y + 4 - b.height / 2), 1);
-}
 // högen med kartbilder: en till fyra efter hur full den är, lite förskjutna, den bakersta först (som korten i bildstilen)
-// högen ritas efter sin ram (hogRam i hogram.ts, steg 16.1.167): den ryms i rutan
-function ritaHog(r: HogRam, x0: number, y0: number) { const kb = 'kb_' + r.bild + (r.vriden ? '_v' : ''); for (const [dx, dy] of r.pos) pileIcons.add(kb, x0 + dx, y0 + dy, 1); }
+// högen ritas efter sin ram (hogRam i hogram.ts, steg 16.1.167 och 16.3.438): med foten i rutan och i full storlek
+function ritaHog(r: HogRam, x: number, y: number) { for (const [dx, dy] of r.pos) hogDel(x, y, 'kb_' + r.bild, x * TS + dx, y * TS + dy); }
 function drawPile(pl: Pile, t: number) {
   const x0 = pl.x * TS, y0 = pl.y * TS, f = Math.min(1, pl.n / pl.max);
-  const hogGlans = () => { if ((pl.q ?? 0) >= MASTERVERK) glans(x0 + 12, y0 + 3, t, pl.id ?? 0, pl.q === PERFEKT); }; // mästerverkets glans
+  const g = () => hogGrafer.ta(hogOrdning.ta(pl.x, pl.y, 'kod')), lagg = (k: string, x: number, y: number) => hogDel(pl.x, pl.y, k, x, y);
+  const hogGlans = () => { if ((pl.q ?? 0) >= MASTERVERK && glansNu(t, pl.id ?? 0)) glans(x0 + 12, y0 + 3, t, pl.id ?? 0, pl.q === PERFEKT, g()); }; // mästerverkets glans
   // ikoner: ju fullare stacken är desto fler, redskap som en större bild
   // en ensam symbol ritas i sina egna punkter mitt i rutan (steg 5.5.5): 8 punkter mitt över stapeln, 16 punkter över hela rutan
   // en behållare med något i (steg 9.4.14, platshållare tills Björn valt i bildstilen): en yta i vätskans färg
   const ting = pl.id !== undefined ? tingIdn.get(pl.id) : undefined, inne = ting?.inne;
   // ytan där vätskan syns (steg 9.4.14; Björns val, steg 11.14.1): innanför kanten överst i lerkrukan och näveraskan, i världspixlar från rutan
-  const yta = () => { if (!inne) return; const r = YTA_BEH[pl.k] ?? [6, 4, 4, 2]; overG.beginFill(inne.f && FARGER[inne.f as FargId] ? fargTal(farg(FARGER[inne.f as FargId].ramp, 2)) : VATSKOR[inne.v].farg).drawRect(x0 + r[0], y0 + r[1], r[2], r[3]).endFill(); };
-  const ensam = (k: string) => { const w = iconCanvas(k).width || 8; if (w > 8) pileIcons.add(k, x0, y0 - 3, 1); else pileIcons.add(k, x0 + 4, y0 + 3, 1); yta(); };
-  if (pl.gor) { ensam(pl.gor); framsteg(x0 + 12.5, y0 + 1.5, pl.klar ?? 0); return; } // påbörjat: framstegscirkeln i hörnet
+  const yta = () => { if (!inne) return; const r = YTA_BEH[pl.k] ?? [6, 4, 4, 2]; g().beginFill(inne.f && FARGER[inne.f as FargId] ? fargTal(farg(FARGER[inne.f as FargId].ramp, 2)) : vatskFarg(inne.v)).drawRect(x0 + r[0], y0 + r[1], r[2], r[3]).endFill(); };
+  const ensam = (k: string) => { const w = iconCanvas(k).width || 8; if (w > 8) lagg(k, x0, y0 - 3); else lagg(k, x0 + 4, y0 + 3); yta(); };
+  if (pl.gor) { ensam(pl.gor); framsteg(x0 + 12.5, y0 + 1.5, pl.klar ?? 0, g()); return; } // påbörjat: framstegscirkeln i hörnet
   // lerkrukan (steg 10.7.2): ett av tre utseenden efter krukan själv, och växten i den
   const kruka = pl.k.startsWith('lerkruka_') ? ting : undefined;
   if (kruka) {
@@ -79,27 +112,26 @@ function drawPile(pl: Pile, t: number) {
     // Björns val (steg 12.6.1): den rundade krukan med vätskan i mynningen (VATSKA_BILD) och med röllekan när den vuxit
     const vb = inne && ik === pl.k ? VATSKA_BILD[inne.v] : undefined, ort = b.vaxt?.g === 'rolleka' && b.vaxt.v >= KRUKA_VUXEN && ik === pl.k ? ORTKRUKA_BILD[pl.k] : undefined;
     const bild = vb?.[0] === pl.k ? 'kb_' + vb[1] : ort ? 'kb_' + ort : undefined; // ritas där krukan står (botten mot botten), utan ytan
-    if (bild && hasIcon(bild)) { const kc = iconCanvas(ik), bc = iconCanvas(bild), stor = kc.width > 8; pileIcons.add(bild, x0 + (stor ? 0 : 4), y0 + (stor ? -3 : 3) + kc.height - bc.height, 1); hogGlans(); return; }
+    if (bild && hasIcon(bild)) { const kc = iconCanvas(ik), bc = iconCanvas(bild), stor = kc.width > 8; lagg(bild, x0 + (stor ? 0 : 4), y0 + (stor ? -3 : 3) + kc.height - bc.height); hogGlans(); return; }
     ensam(ik);
-    if (b.vaxt) vaxtIKruka(x0 + 8, y0 - 3 + (KRUKKANT[ik] ?? 3), b.vaxt.v, b.vaxt.g === 'blomma', !!b.vaxt.blommar);
+    if (b.vaxt) vaxtIKruka(x0 + 8, y0 - 3 + (KRUKKANT[ik] ?? 3), b.vaxt.v, b.vaxt.g === 'blomma', !!b.vaxt.blommar, g());
     hogGlans();
     return;
   }
   const n = clamp(Math.ceil(f * 4), 1, 4);
   // en, några eller många (steg 9.2.40): har saken en egen bild för några eller många i bildstilen ritas den en gång, annars som förut
-  // en, några eller många (steg 9.2.40), i en hög som ryms i rutan (steg 16.1.167)
   if (kartbild(pl.k)) {
     const hogK = pl.blot && KARTBILDER.ved_blot ? 'ved_blot' : hogBild(pl.k, pl.x, pl.y), r = hogRam(pl.k, f, pl.max === 1 || kartbildEnsam(pl.k), hogK);
-    if (r) ritaHog(r, x0, y0);
+    if (r) ritaHog(r, pl.x, pl.y);
     if (YTA_BEH[pl.k]) yta();
     hogGlans();
     return;
   }
   if (pl.max === 1 || iconCanvas(pl.k).width > 8) { ensam(pl.k); hogGlans(); return; }
-  for (const [dx, dy] of PILE_LAYOUT[n - 1]) pileIcons.add(pl.k, x0 + dx, y0 + dy, 1);
+  for (const [dx, dy] of PILE_LAYOUT[n - 1]) lagg(pl.k, x0 + dx, y0 + dy);
 }
 // Björns val (steg 12.6.1): vätskan i sin kruka (krukan, bilden) och röllekan i den lilla och den mellanstora krukan när den vuxit så här långt
-const VATSKA_BILD: Partial<Record<string, [string, string]>> = { te: ['lerkruka_liten', 'vatska_te'], ol: ['lerkruka_stor', 'vatska_ol'], vin: ['lerkruka_stor', 'vatska_vin'], cider: ['lerkruka_stor', 'vatska_cider'], mjolk: ['lerkruka_mellan', 'vatska_mjolk'], sno: ['lerkruka_mellan', 'snokruka'] };
+const VATSKA_BILD: Partial<Record<string, [string, string]>> = { te: ['lerkruka_liten', 'vatska_te'], ol: ['lerkruka_stor', 'vatska_ol'], vin: ['lerkruka_stor', 'vatska_vin'], cider: ['lerkruka_stor', 'vatska_cider'], mjolk: ['lerkruka_mellan', 'vatska_mjolk'], sno: ['lerkruka_mellan', 'snokruka'], bolmortsdryck: ['lerkruka_liten', 'bolmortsdryck'] };
 const ORTKRUKA_BILD: Partial<Record<string, string>> = { lerkruka_liten: 'ortkruka_liten', lerkruka_mellan: 'ortkruka_mellan' };
 const KRUKA_VUXEN = 0.5;
 // växten i krukan (steg 10.7.2, platshållare): stjälkar upp från kanten och, när den vuxit, röllekans vita blomkorgar.
@@ -108,8 +140,8 @@ const KRUKKANT: Record<string, number> = { lerkruka_hog: 1, lerkruka_liten: 6, l
 // behållarens yta för vätskan: x, y, bredd och höjd från rutans hörn, efter var bilden ritas (ensam och hogRam i drawPile)
 const YTA_BEH: Record<string, [number, number, number, number]> = { lerkruka_liten: [6, 4, 4, 1], lerkruka_mellan: [4, -2, 6, 1], lerkruka_stor: [4, -2, 6, 1], naverask: [5, 2, 6, 1] };
 // blomman (steg 10.7.3) har gröna knoppar tills den blommar, och då gula och vita kronor
-function vaxtIKruka(cx: number, kant: number, v: number, blomma = false, blommar = false) {
-  const h = 2 + Math.round(5 * v), g = overG;
+function vaxtIKruka(cx: number, kant: number, v: number, blomma: boolean, blommar: boolean, g: PIXI.Graphics) {
+  const h = 2 + Math.round(5 * v);
   g.beginFill(0x647025).drawRect(cx - 2, kant - h + 1, 1, h).drawRect(cx, kant - h, 1, h + 1).drawRect(cx + 2, kant - h + 2, 1, h - 1).endFill();
   g.beginFill(0x898b4c).drawRect(cx - 3, kant - 2, 2, 1).drawRect(cx + 1, kant - 3, 2, 1).endFill(); // bladen
   if (blomma) {
@@ -122,12 +154,13 @@ function vaxtIKruka(cx: number, kant: number, v: number, blomma = false, blommar
 }
 // mästerverken glänser (steg 2.2.2, platshållare): en liten ljus gnista som blinkar till ibland, var och en i sin takt.
 // Kvaliteten syns annars inte på kartan
-function glans(x: number, y: number, t: number, id: number, perfekt: boolean) {
-  const f = (t / 2600 + id * 0.37) % 1;
+const glansTakt = (t: number, id: number) => (t / 2600 + id * 0.37) % 1, glansNu = (t: number, id: number) => glansTakt(t, id) <= 0.18;
+function glans(x: number, y: number, t: number, id: number, perfekt: boolean, g = overG) {
+  const f = glansTakt(t, id);
   if (f > 0.18) return;
   const a = Math.sin(f / 0.18 * Math.PI), r = (perfekt ? 2.5 : 1.8) * a;
   if (a < 0.3) return;
-  overG.beginFill(0xdad0bb).drawRect(x - 0.5, y - r, 1, 2 * r).drawRect(x - r, y - 0.5, 2 * r, 1).endFill();
+  g.beginFill(0xdad0bb).drawRect(x - 0.5, y - r, 1, 2 * r).drawRect(x - r, y - 0.5, 2 * r, 1).endFill();
 }
 // fälten (steg 2.10.3, 2.10.13, odling.ts), ruta för ruta: en ram runt rutan som ska röjas, ljus jord när den är röjd och mörk
 // jord med fåror när den är uppgrävd. Grodden mitt på varje sådd ruta medan grödan växer (liten den första halvan) och
@@ -165,9 +198,9 @@ function drawFalt() {
 }
 // framstegscirkeln för det som inte är klart: en mörk bricka med ljus kant som fylls med gult medsols från klockan tolv,
 // ju längre arbetet kommit (p från 0 till 1). I pixlar, 9 × 9 punkter, samma punkter som framstegSvg i panelerna (steg 5.3.2.2)
-function framsteg(cx: number, cy: number, p: number) {
+function framsteg(cx: number, cy: number, p: number, g = overG) {
   const x0 = Math.round(cx) - 4, y0 = Math.round(cy) - 4;
-  framstegPunkter(4, p, (x, y, c) => overG.beginFill(fargTal(c)).drawRect(x0 + x, y0 + y, 1, 1).endFill());
+  framstegPunkter(4, p, (x, y, c) => g.beginFill(fargTal(c)).drawRect(x0 + x, y0 + y, 1, 1).endFill());
 }
 // '_v' när stationen står vriden och har en stående bild (steg 3.10.7, regeln Det som kan vridas), annars ''
 const vriden = (st: Station) => { const ik = stationDef(st.k)?.ikon ?? ''; return st.rot && (hasIcon(ik + '_karta_v') || hasIcon('kb_' + ik + '_v')) ? '_v' : ''; };
@@ -253,23 +286,26 @@ function lagerMark(w: number, h: number) {
 }
 const VAGG_KANT = 4; // så många punkter av en vägg bakom en station inne som bilden får täcka (steg 9.2.41)
 // tingen efter id och det som står vid en station (inte i någons hand eller lass), räknat en gång per bildruta (kodgenomgången 405)
-const SKYLT_FARG: Record<string, number> = { mat: 0xb0603a, bransle: 0x8a5a2b, material: 0x8c8a80, redskap: 0x5f6a72, utlager: 0x6e5a8a }; // platshållarens bräda per sort (steg 16.1.170)
+const SKYLT_FARG: Record<string, number> = { mat: 0xbd753e, bransle: 0x7d5b40, material: 0xa0947d, redskap: 0x61767a, utlager: 0x7b5b89 }; // platshållarens bräda per sort, i palettens färger (steg 16.1.170)
 let tingIdn = new Map<number, Ting>(), tingVid = new Map<number, Ting>();
 export function drawStructures(t: number) {
   const tab = ui.tab, folk = arbetandeNu(); // den som arbetar vid stationerna, en gång per bildruta (kodgenomgången 414)
+  // vaggorna som ett barn sover i just nu, efter platsen i bilden som när barnet självt ritas (manniskor.ts), så att vaggan aldrig är tom medan barnet är gömt
+  const vaggade = new Set(!stationerOf(s).some(b => stationDef(b.k)?.vagga) ? [] : living(s).filter(p => ageOf(p, s.now) < ALDER.smabarn).map(p => { const tk = uppgiftVid(p), q = posOf(p); return iVaggan(s, q.x, q.y, !!tk && soverNu(p, tk))?.id; }));
   tingIdn = new Map(); tingVid = new Map();
   for (const k of tingOf(s)) { tingIdn.set(k.id, k); if (k.vid !== undefined && k.hos === undefined && k.lass === undefined && !tingVid.has(k.vid)) tingVid.set(k.vid, k); }
-  structG.clear(); overG.clear();
+  structG.clear(); overG.clear(); hogGrafer.start(); hogOrdning.start();
   // lagerplatsen: en svag färgton under rutorna (steg 6.8.9), en ram runt dem och en stack per ruta
   zonesOf(s).forEach((z, i) => {
     const on = tab === 'lager' && ui.lagerNr === i;
     structG.beginTextureFill({ texture: lagerMark(z.w, z.h), matrix: new PIXI.Matrix().translate(z.x * TS, z.y * TS) }).drawRect(z.x * TS, z.y * TS, z.w * TS, z.h * TS).endFill();
     if (on) structG.lineStyle(1, 0xdad0bb).drawRect(z.x * TS + 0.5, z.y * TS + 0.5, z.w * TS - 1, z.h * TS - 1).lineStyle(0); // bara den valda platsen får en hel ram
     const sk = lagerSkylt(s, z); // skylten (steg 16.1.170): platshållare, en stolpe med en bräda i sortens färg, tills bilden är vald
-    if (sk) { const X = sk.x * TS, Y = sk.y * TS; overG.beginFill(0x6b4a2b).drawRect(X + 7, Y + 6, 2, 9).endFill().beginFill(SKYLT_FARG[z.slag!] ?? 0x9a7b4f).drawRect(X + 3, Y + 2, 10, 6).endFill(); }
+    if (sk) { const X = sk.x * TS, Y = sk.y * TS; hogGrafer.ta(hogOrdning.ta(sk.x, sk.y, 'marke')).beginFill(0x5e3c24).drawRect(X + 7, Y + 6, 2, 9).endFill().beginFill(SKYLT_FARG[z.slag!] ?? 0x987e62).drawRect(X + 3, Y + 2, 10, 6).endFill(); }
   });
   drawBuild();
-  pileIcons.start(); rokIkoner.start(); mattIkoner.start();
+  pileIcons.start(); rokIkoner.start(); mattIkoner.start(); hogIkoner.start(); hogToppar.start();
+  rad(0); // det på fälten, elden, kärran och fällorna ligger under det som står på en rad
   drawFalt();
   // det uppretade boet (steg 10.10.27; Björns val, steg 11.14.1): molnet av bin kring boet, som byter håll och driver runt
   for (const b of retadeOf(s)) {
@@ -283,12 +319,12 @@ export function drawStructures(t: number) {
   drawKarra();
   if (s.sophog && KARTBILDER.sophog) pileIcons.add('kb_sophog', s.sophog.x * TS + ((TS - KARTBILDER.sophog.w) >> 1), s.sophog.y * TS + TS - KARTBILDER.sophog.h, 1); // sophögen (steg 9.7.5; Björns val, steg 11.14.1)
   for (const f of eldarOf(s)) lagereld(f); // den första och lägereldarna till (steg 4.5.6.8)
-  for (const pl of piles()) if (!forvarAt(s, pl.x, pl.y)?.stangd) drawPile(pl, t); // det som ligger i en kista syns bara när man trycker på den
   // stationerna (stationer.ts) i blandperspektiv över alla rutorna de tar: de som är högre än rutan sticker upp över rutan
   // ovanför. Den halvbyggda har framstegscirkeln överst i mitten; vid den färdiga ligger kniven och det som görs där
   for (const st of stationerOf(s)) {
     // den som står vriden har en egen bild (_v, steg 3.10.7): ingenting ritas genom att bilden vrids
-    const d = stationDef(st.k), v = vriden(st);
+    const d = stationDef(st.k), v = vriden(st), botten = st.y + storlekAv(st).h;
+    rad(botten);
     if (d?.golv) { mattIkoner.add(d.ikon + (st.rot ? '_karta_v' : '') + (st.farg && FARGER[st.farg as FargId] ? '_r' + FARGER[st.farg as FargId].ramp : ''), st.x * TS, st.y * TS, 1); if (!isKlar(st)) framsteg(st.x * TS + storlekAv(st).w * TS / 2, st.y * TS + 3, stationKlar(st)); continue; } // mattan ligger på golvet, under det som står på den (steg 10.7.6)
     if (d?.brasa) { pileIcons.add('kb_lagereld_ring', st.x * TS + TS / 2 - ELD.x, st.y * TS + TS / 2 - ELD.y, 1); framsteg(st.x * TS + TS / 2, st.y * TS - 6, stationKlar(st)); continue; } // ringen till en lägereld till medan den läggs
     if (st.delar?.length && d?.delar) { // en station i flera delar (steg 9.4.1): varje del där den står
@@ -303,55 +339,59 @@ export function drawStructures(t: number) {
       continue;
     }
     const kb = stationBild(d?.ikon ?? 'slaktbank', v, st.id), { w: bw, h: bh } = storlekAv(st), w = bw * TS;
-    // stationens läge (steg 10.10.30, 12.6.1): vattenhon utan vatten, bikupan med ett samhälle, bryggkaret med sin dryck och fyrfatet som brinner
-    const lage = st.k === 'vattenho' && !((st.vatten ?? 0) > 0) ? '_tom' : st.k === 'bikupa' && st.bi !== undefined ? '_bin' : st.k === 'bryggkar' && st.sats ? (kb && hasIcon(`kb_${kb}_${st.sats.v}`) ? '_' + st.sats.v : '_jas') : st.k === 'fyrfat' && stationBrinner(st) ? '_eld' + ['', '_1', '_2', '_3'][animBild('eld')] : ''; // dryckens färg fyller karet, och fyrfatets lågor fladdrar som lägereldens (Björns val, steg 16.3.410)
+    // stationens läge (steg 10.10.30, 12.6.1): vattenhon utan vatten, bikupan med ett samhälle, bryggkaret med sin dryck, vaggan utan barn och fyrfatet som brinner
+    const lage = st.k === 'vattenho' && !((st.vatten ?? 0) > 0) ? '_tom' : st.k === 'bikupa' && st.bi !== undefined ? '_bin' : st.k === 'bryggkar' && st.sats ? (kb && hasIcon(`kb_${kb}_${st.sats.v}`) ? '_' + st.sats.v : '_jas') : d?.vagga && !vaggade.has(st.id) ? '_tom' : st.k === 'fyrfat' && stationBrinner(st) ? '_eld' + ['', '_1', '_2', '_3'][animBild('eld')] : ''; // dryckens färg fyller karet, och fyrfatets lågor fladdrar som lägereldens (Björns val, steg 16.3.410)
     const tom = lage && kb && hasIcon('kb_' + kb + lage) ? lage : '';
-    const ik = kb ? 'kb_' + kb + tom : (d?.ikon ?? 'slaktbank') + '_karta' + v, sk = kb ? 1 : iconCanvas(ik).width > 8 * bw ? 1 : 2, upp = iconCanvas(ik).height * sk - bh * TS; // sk: 16 punkter per ruta (steg 4.3.2.2) eller 8 som förut
+    const ik = kb ? 'kb_' + kb + tom : (d?.ikon ?? 'slaktbank') + '_karta' + v, punkt = kb ? 1 : iconCanvas(ik).width > 8 * bw ? 1 : 2, upp = iconCanvas(ik).height * punkt - bh * TS; // punkt, bildens skala: 16 punkter per ruta (steg 4.3.2.2) eller 8 som förut
     const x0 = st.x * TS + (kb ? Math.round((w - iconCanvas(ik).width) / 2) : 0);
     // bildens övre vänstra hörn: bildstilens bild mitt över rutorna och med foten på den nedersta. Inne går den aldrig genom väggen
     // (steg 9.2.41): står det en vägg bakom (ovanför) ritas bilden innanför väggens kant, och då längre ner i rummet
-    const vaggOvan = !!st.inne && bitAt(s, st.x, st.y - 1)?.k === 'vagg', y0 = d?.hard ? st.y * TS - (upp >> 1) /* härden ligger i golvet, mitt på sina rutor (hardBild) */ : vaggOvan ? Math.max(st.y * TS - upp, st.y * TS - VAGG_KANT) : st.y * TS - upp;
-    pileIcons.add(isKlar(st) ? smutsIkon(ik, smutsGrad(s.now, st.klar)) : ik, x0, y0, sk); // en station i bruk blir smutsigare (steg 5.1.7.3)
+    const vaggOvan = !!st.inne && bitAt(s, st.x, st.y - 1)?.k === 'vagg', y0 = d?.hard || v && upp < 0 && iconCanvas(ik).width * punkt < w ? st.y * TS - (upp >> 1) /* härden ligger i golvet, mitt på sina rutor (hardBild), och en stående bild som är mindre än rutorna åt båda hållen står också mitt på dem (steg 16.3.467) */ : vaggOvan ? Math.max(st.y * TS - upp, st.y * TS - VAGG_KANT) : st.y * TS - upp;
+    pileIcons.add(isKlar(st) ? smutsIkon(ik, smutsGrad(s.now, st.klar)) : ik, x0, y0, punkt); // en station i bruk blir smutsigare (steg 5.1.7.3)
     if (!isKlar(st)) { framsteg(st.x * TS + w / 2, y0 + 3, stationKlar(st)); continue; }
-    if (st.k === 'vattenho' && !kb && (st.vatten ?? 0) > 0) { const f = Math.min(1, st.vatten! / HO.rymmer); overG.beginFill(VATSKOR.vatten.farg).drawRect(st.x * TS + 3, y0 + 8 + Math.round(2 * (1 - f)), 10, 1 + Math.round(f)).endFill(); } // vattnet i hon, efter hur fylld den är (steg 10.10.30); bildstilens ho har vattnet i bilden
+    if (st.k === 'vattenho' && !kb && (st.vatten ?? 0) > 0) { const f = Math.min(1, st.vatten! / HO.rymmer); overG.beginFill(vatskFarg('vatten')).drawRect(st.x * TS + 3, y0 + 8 + Math.round(2 * (1 - f)), 10, 1 + Math.round(f)).endFill(); } // vattnet i hon, efter hur fylld den är (steg 10.10.30); bildstilens ho har vattnet i bilden
     if (st.fyllt && st.fyllt > 0.1 && upp <= 0) { const f = clamp(st.fyllt, 0, 1); overG.beginFill(0x2f261d).drawEllipse(st.x * TS + TS / 2, st.y * TS + TS / 2 + 1, 5 * f, 4 * f).endFill(); } // latrinen mörknar när den fylls (smuts.ts); utedassets grop ligger under huset och syns inte
     if ((st.q ?? 0) >= MASTERVERK) glans(st.x * TS + w - 3, st.y * TS + 3, t, st.id, st.q === PERFEKT);
     // stubbarna (Björn valde den korta stocken efter v89) är en ruta stora: framför bänken och runt bordet
-    if (d?.sitt) pileIcons.add(SITT, st.x * TS + w / 2 - TS / 2, (st.y + bh) * TS, TS / iconCanvas(SITT).width);
+    if (d?.sitt) { rad(botten + 1); pileIcons.add(SITT, st.x * TS + w / 2 - TS / 2, (st.y + bh) * TS, 1); }
     { // pallen och stolen i stubbens ställe (steg 12.4.4). Stolen vänder sig mot bordet (steg 13.7.7): framifrån norr om bordet,
       // bakifrån söder om det och från sidan till vänster och höger, så att ryggstödet står bort från bordet
       const pl = bordPlatser(st), { w: bw, h: bh } = storlekAv(st);
       const hall = (q: { x: number; y: number }) => q.y === st.y - 1 ? '_fram' : q.y === st.y + bh ? '_bak' : q.x === st.x - 1 ? '_vast' : q.x === st.x + bw ? '_sida' : ''; // i _sida är ryggstödet till höger
-      pl.forEach((q, i) => { const b = st.sate?.[i], k = (b && [hall(q), '', '_fram'].map(h => `kb_${b}${h}`).find(hasIcon)) || SITT; const c = iconCanvas(k); pileIcons.add(k, q.x * TS + ((TS - c.width) >> 1), (q.y + 1) * TS - c.height, 1); }); // i sin naturliga storlek, med benen på rutans nederkant (steg 16.3.410)
+      pl.forEach((q, i) => { const b = st.sate?.[i], k = (b && [hall(q), '', '_fram'].map(h => `kb_${b}${h}`).find(hasIcon)) || SITT; const c = iconCanvas(k); rad(Math.max(botten, q.y + 1)); pileIcons.add(k, q.x * TS + ((TS - c.width) >> 1), (q.y + 1) * TS - c.height, 1); }); // i sin naturliga storlek, med benen på rutans nederkant (steg 16.3.410)
     }
+    rad(botten);
     for (const k of st.med ?? []) { const b0 = 'kb_' + tillbehorDef(k)?.ikon + v, b = hasIcon(`${b0}_${st.k}`) ? `${b0}_${st.k}` : b0; if (kb && hasIcon(b)) { const c = iconCanvas(b), sc = iconCanvas(ik); pileIcons.add(b, x0 + ((sc.width - c.width) >> 1), y0 + sc.height - c.height, 1); } else pileIcons.add(tillbehorDef(k)?.ikon + '_karta' + v, x0, y0, 2); } // tillbehören i den (skinnfällen i bädden), i bildstilen lagd ovanpå bädden
     if (st.tork?.length) hangande(st, x0, y0);
     if (st.k === 'fyrfat' && stationBrinner(st)) rokIkoner.add(rokBild(undefined, st.x + st.y), x0 + (iconCanvas(ik).width >> 1) - ANIMTAKT.rok.x, y0 + 6 - ANIMTAKT.rok.y, 1); // röken över fyrfatet; lågorna är i bilden (_eld)
     const yta = (v ? YTA[st.k]?.v : YTA[st.k]) ?? { x: 2, y: 2 };
-    (iBruk(st, folk)?.saker ?? []).slice(0, 3).forEach((k, i) => sakVid(pileIcons, k, x0 + yta.x + (v ? 0 : i * 6), y0 + yta.y + (v ? i * 7 : 0))); // sida vid sida, i den stående under varandra
+    paStation(pileIcons, iBruk(st, folk)?.saker ?? [], x0 + yta.x, y0 + yta.y, !!v);
     const vid = yta.vid && tingVid.get(st.id);
-    if (vid) sakVid(pileIcons, vid.k, x0 + yta.vid!.x, y0 + yta.vid!.y);
+    if (vid) paStation(pileIcons, [vid.k], x0 + yta.vid!.x, y0 + yta.vid!.y, false);
   }
   // dörrarna i öppningarna (DORRAR i byggnad.ts): den stående bilden (_v) när väggen går uppåt (en vägg ovanför öppningen)
-  for (const b of bitsOf(s)) if (b.dorr) { const ik = dorrDef(b.dorr)?.ikon, v = bitAt(s, b.x, b.y - 1)?.k === 'vagg' ? '_v' : '', k = hasIcon('kb_' + ik + v) ? 'kb_' + ik + v : ik + '_karta' + v; pileIcons.add(k, b.x * TS, b.y * TS, TS / iconCanvas(k).width); } // bildstilens dörr (skinndörren, steg 5.1.2.3) eller den som redan hade 16 punkter
+  for (const b of bitsOf(s)) if (b.dorr) { const ik = dorrDef(b.dorr)?.ikon, v = bitAt(s, b.x, b.y - 1)?.k === 'vagg' ? '_v' : '', k = hasIcon('kb_' + ik + v) ? 'kb_' + ik + v : ik + '_karta' + v; rad(b.y + 1); pileIcons.add(k, b.x * TS, b.y * TS, iconCanvas(k).width < TS ? 2 : 1); } // bildstilens dörr (skinndörren, steg 5.1.2.3) eller den som redan hade 16 punkter
   // de uppsatta facklorna (steg 6.3.7, ljus.ts; i människornas skala, steg 9.2.98): med foten i rutan, mot väggen när de sitter på en, den tända med lågan
   for (const u of s.uppsatta ?? []) {
     const vagg = u.vx !== undefined, k = (vagg ? 'kb_uppsatt_vagg' : 'uppsatt_mark') + (u.tand ? '_tand' : ''), c = iconCanvas(k); // på väggen sitter den i en hållare (steg 9.2.11)
+    rad(u.y + 1);
     pileIcons.add(k, u.x * TS + ((TS - c.width) >> 1) + (u.vx ?? 0) * 5, u.y * TS + TS - 2 - c.height + (u.vy ?? 0) * 5, 1);
   }
   const hf = s.handlare?.fackla; // handlarens fackla vid lägret (steg 12.1.152), som en uppsatt
-  if (hf) { const c = iconCanvas('uppsatt_mark_tand'); pileIcons.add('uppsatt_mark_tand', hf.x * TS + ((TS - c.width) >> 1), hf.y * TS + TS - 2 - c.height, 1); }
+  if (hf) { rad(hf.y + 1); const c = iconCanvas('uppsatt_mark_tand'); pileIcons.add('uppsatt_mark_tand', hf.x * TS + ((TS - c.width) >> 1), hf.y * TS + TS - 2 - c.height, 1); }
   // talgljusen på borden och hyllorna (steg 6.3.8, ljus.ts): mitt på möbeln, två utseenden efter möbeln, det tända med lågan
   for (const l of s.ljus ?? []) {
     const st = stationById(s, l.st);
     if (!st) continue;
-    const k = 'kb_' + ljusSort(l) + (1 + st.id % 2) + (l.tand ? '_tand' : ''), c = iconCanvas(k), w = storlekAv(st).w * TS;
-    pileIcons.add(k, st.x * TS + ((w - c.width) >> 1), st.y * TS + 6 - c.height, 1);
+    const k = 'kb_' + ljusSort(l) + (1 + st.id % 2) + (l.tand ? '_tand' : ''), c = iconCanvas(k), { w: bw, h: bh } = storlekAv(st), w = bw * TS;
+    rad(st.y + bh); pileIcons.add(k, st.x * TS + ((w - c.width) >> 1), st.y * TS + 6 - c.height, 1);
   }
-  rokIkoner.end(); mattIkoner.end();
+  samlaFramfor();
+  for (const pl of piles()) if (!forvarAt(s, pl.x, pl.y)?.stangd) drawPile(pl, t); // det som ligger i en kista syns bara när man trycker på den
+  rokIkoner.end(); mattIkoner.end(); hogIkoner.end(); hogToppar.end();
   // skickets stapel (steg 16.1.145): bara under högen som musen är över eller som är vald, så att förrådsgården inte blir ett
   // rutnät av staplar. Skicket står som förut i rutan i hörnet
-  const stapel = (x: number, y: number) => { for (const pl of piles()) if (pl.x === x && pl.y === y && !forvarAt(s, pl.x, pl.y)?.stangd) { const c = condOf(pl), x0 = pl.x * TS, y0 = pl.y * TS; overG.beginFill(0x24201d).drawRect(x0 + 2, y0 + 13.5, 12, 2).endFill().beginFill(condCol(c)).drawRect(x0 + 2, y0 + 13.5, 12 * clamp(c, 0, 1), 2).endFill(); } };
+  const stapel = (x: number, y: number) => { for (const pl of piles()) if (pl.x === x && pl.y === y && !forvarAt(s, pl.x, pl.y)?.stangd) { const c = condOf(pl), x0 = pl.x * TS, y0 = pl.y * TS; hogGrafer.ta(hogOrdning.ta(x, y, 'marke')).beginFill(0x24201d).drawRect(x0 + 2, y0 + 13.5, 12, 2).endFill().beginFill(condCol(c)).drawRect(x0 + 2, y0 + 13.5, 12 * clamp(c, 0, 1), 2).endFill(); } };
   if (ui.musAt) stapel(ui.musAt.x, ui.musAt.y);
   if (tab === 'hog' && (!ui.musAt || ui.musAt.x !== ui.hogAt.x || ui.musAt.y !== ui.hogAt.y)) stapel(ui.hogAt.x, ui.hogAt.y);
   // markerad hög utanför lagret: vit kant runt rutan, som lagerplatsen får
@@ -359,7 +399,7 @@ export function drawStructures(t: number) {
   if (tab === 'hog' && outPilesAt(h.x, h.y).length) structG.lineStyle(1, 0xffffff, 0.9).drawRoundedRect(h.x * TS + 0.5, h.y * TS + 0.5, TS - 1, TS - 1, 3).lineStyle(0);
   // markerad sak (steg 3.10.4): rutan den ligger på eller stationen den står vid; den som bär den får kanten i manniskor.ts
   const sv = tab === 'sak' ? sakVar() : undefined, sst = sv && 'station' in sv ? stationById(s, sv.station) : undefined;
-  if (sv && 'x' in sv) overG.lineStyle(1, 0xffffff, 0.9).drawRoundedRect(sv.x * TS + 0.5, sv.y * TS + 0.5, TS - 1, TS - 1, 3).lineStyle(0);
+  if (sv && 'x' in sv) hogGrafer.ta(hogOrdning.ta(sv.x, sv.y, 'marke')).lineStyle(1, 0xffffff, 0.9).drawRoundedRect(sv.x * TS + 0.5, sv.y * TS + 0.5, TS - 1, TS - 1, 3).lineStyle(0);
   // det som är valt i panelen: vit kant runt huset, sjön, fältet eller stationen (steg 2.3.7)
   if (tab === 'hus') kant(bitsOf(s).filter(b => b.hus === ui.husId).map(b => b.y * W + b.x));
   if (tab === 'sjo') kant(sjoarna(s.seed).rutor[ui.sjoNr] ?? []);
@@ -396,7 +436,7 @@ export function drawStructures(t: number) {
   for (const q of s.rester ?? []) restBild(q); // ruinens murar och karavanens vagnar på den lilla kartan (steg 11.13.26, platshållare tills Björn valt i bildstilen) // runstenen (steg 10.6.1, platshållare tills Björn valt i bildstilen)
   for (const h of s.heliga ?? []) stubbIkoner.add(HELIGA_PLATSER[h.k].ikon, h.x * TS, h.y * TS, 1); // de heliga platserna (steg 8.5.5)
   stubbIkoner.end();
-  pileIcons.end();
+  pileIcons.end(); hogGrafer.end();
   // eldarna: värmeområdet för varje brinnande lägereld när eldens flik är öppen, och en ring runt den som fliken visar (ui.eld)
   if (tab === 'eld') for (const f of eldarOf(s)) {
     const e = eldXY(s, f), cx = e.x * TS + TS / 2, cy = e.y * TS + TS / 2;

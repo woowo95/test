@@ -159,6 +159,7 @@ export interface ActDef {
   dygn?: true; // avbryts när dag blir natt eller natt blir dag
   stilla?: true; // står still på platsen (ingen småjustering i bilden)
   hosModern?: true; // den som gör det hjälper modern (task.ref) att föda så länge handlingen varar (hjalparen i forlossning.ts, steg 16.3.252)
+  tillEld?: true; // uppgiften gäller lägerelden task.ref (den första utan ref): den som gör den är på väg till elden också medan hen hämtar det som ska dit (arendeTill i eld.ts, steg 16.3.489)
   behaller?: 'borda' | 'ting'; // det den som gör handlingen bär behåller hen när den är klar, i stället för att bära hem det (barHem i lager.ts, steg 16.3.137): 'borda' allt hen bär (elden: veden bärs till elden), 'ting' det som följde med i bördan (resan: vagnen följer sällskapet)
   foljer?: { fas: 'go' | 'back'; djur?: true }; // under fasen fas går man till personen task.ref, och målet följer hen om hen flyttat sig (vardMal i halsa.ts, steg 15.1.20 och 16.3.161): bytet och vården på väg dit, vattnet på väg tillbaka; djur: till tamdjuret task.ref (vallaTill i hage.ts, steg 16.3.116). Inte på en sträcka till något annat först (task.site), och inte när vattnet bärs till ett fält eller en vattenho (task.falt, task.ho)
   vapen?: true; // har sitt vapen i handen hela tiden (vakt.ts: taVapen; agande.ts: tidyTools)
@@ -227,8 +228,8 @@ const DEF = {
   larmbud: { vaksam: true, motFara: true, namn: 'Hämtar folk', tecken: '🏃', social: true, skamfri: true, dygn: true, fortsatter: ['varg', 'rop'] as const }, // budbäraren (steg 9.2.117)
   larmhjalp: { vaksam: true, namn: 'Håller sig bakom kämparna', ansikte: 'arg', tecken: '🤲', social: true, skamfri: true, dygn: true, stilla: true, nodFri: true, fortsatter: ['varg', 'rop'] as const }, // steg 9.2.116
   sova: { namn: 'Sover', sover: true, nara: true, slag: 'vila', under: { go: 'går och lägger sig' }, vila: true, stilla: true, plats: 'sang' },
-  elda: { namn: 'Lägger ved på elden', yrke: 'Eldvaktare', slag: 'elda', under: { go: 'hämtar ved', back: 'bär ved till elden' }, ger: 'ved', behaller: 'borda' },
-  tanda: { rorelse: 'pyssla', namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true },
+  elda: { namn: 'Lägger ved på elden', yrke: 'Eldvaktare', slag: 'elda', under: { go: 'hämtar ved', back: 'bär ved till elden' }, ger: 'ved', behaller: 'borda', tillEld: true },
+  tanda: { rorelse: 'pyssla', namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true, tillEld: true },
   flyttaeld: { namn: 'Flyttar elden', yrke: 'Eldvaktare', slag: 'elda', tungt: true }, // steg 2.10.4: släcker elden och bär stenarna till en ny eldplats (eldflytt.ts)
   varma: { namn: 'Värmer sig vid elden', tecken: '♨️', vila: true, lugn: true, social: true, skamfri: true, plats: 'elden' },
   svalka: { namn: 'Svalkar sig', tecken: '🌳', vila: true, lugn: true, social: true, skamfri: true, dygn: true, stilla: true, plats: 'skugga' }, // steg 2.3.13
@@ -524,10 +525,12 @@ const strandVy = (why = '') => /^Ser ut över /.test(why) ? `Sitter vid stranden
 type MalNyckel = keyof NonNullable<ActDef['mal']>;
 const malAv = (t: Task) => { const m = ACTS[t.act].mal; return !m ? undefined : t.tandmat ? m.tand : t.hamtar && t.hamtar in m ? m[t.hamtar as MalNyckel] : t.fron ? m.fron : t.sok ? m[t.sok === 'sten' ? 'sten' : 'flinta'] : undefined; };
 export const taskName = (t: Task) => malAv(t)?.namn || (hotNamnAv(t) ?? (t.act === 'strand' ? strandVy(t.why) : t.act === 'begrava' && t.phase === 'go' ? tillKroppen(t.why) : undefined)) || (t.act === 'forsok' && t.tool && forsokVad[t.tool] ? `Försöker komma på ${forsokVad[t.tool]}` : undefined) || (t.tool && (ACTS[t.act].redskap?.[t.tool]?.namn ?? ACTS[t.act].verktyg?.[t.tool])) || ACTS[t.act].namn;
+// bär uppgiften något den gett? Fylls i strid.ts (harUtbyte), som vet vilka skott redskapen skjuter
+export const utbyteKrok = { har: (t: Task) => t.carry > 0 || !!t.items };
 // undertexten (steg 3.10.3): det uppgiften är i just nu, kort, som i "Jagar: letar efter byte". Handlingens rad (under) först,
 // annars på väg dit, med material till bygget och hem med det som bärs. Jakten efter försöket (jakt.ts)
 export function underText(t: Task): string | undefined {
-  if (t.act === 'jakt') return t.phase === 'back' ? 'bär hem bytet' : t.phase === 'go' && t.leta === 'grupp' ? 'går mot hararna' : t.phase === 'do' && (t.smyg || t.kast) ? 'smyger på byte' : 'letar efter byte';
+  if (t.act === 'jakt') return t.phase === 'back' ? utbyteKrok.har(t) ? 'bär hem bytet' : 'går hem' : t.phase === 'go' && t.leta === 'grupp' ? 'går mot hararna' : t.phase === 'do' && (t.smyg || t.kast) ? 'smyger på byte' : 'letar efter byte';
   const rd = ACTS[t.act].runda;
   // rundan (steg 4.5.6.1), också när man letar stenar och flinta (steg 4.5.6.3)
   if (rd && t.phase === 'do') { const m = malAv(t); return m ? t.hopp ? m.leta : m.plock : t.sok ? t.hopp ? 'letar efter stenar och flinta' : 'letar bland stenarna' : t.hopp ? rd.leta : rd.plock; }

@@ -45,11 +45,14 @@ export type Fran = number | Record<string, [number, number]> | undefined;
 const agareAv = (fran: Fran, k: string, tk: Task) => typeof fran !== 'object' ? fran : fran[k] && (tk.ag?.[k]?.[fran[k]![0]] ?? 0) < fran[k]![1] - 1e-9 ? fran[k]![0] : undefined;
 const agareAlla = (fran: Fran, slag: string[], tk: Task) => typeof fran !== 'object' ? fran : Object.fromEntries(slag.flatMap(k => { const a = agareAv(fran, k, tk); return a === undefined ? [] : [[k, a]]; }));
 export const HAMTAS: Partial<Record<Act, Hamtas>> = {};
+// Raderna (av) och tk.hamta säger alltid HELA mängden arbetet behöver, med det hen redan bär: saknas och hamtat drar av bördan en gång.
+// Den som räknat fram det som fattas utöver bördan (saknas, och ammoTill, som räknar stenarna och pilarna hen bär) lägger till den här
+function medBordan<T extends Record<string, number> | undefined>(tk: Task, rest: T): T { return rest && Object.fromEntries(Object.entries(rest).map(([k, n]) => [k, n + (tk.items?.[k] ?? 0)])) as T; }
 // ett hantverk (GORS): materialet efter receptet, när hen inte redan påbörjat det (det påbörjade har materialet i sig), och
 // verktyget när det är ett material (stenen bensylen slipas mot): det följer med till platsen och bärs hem igen
 for (const act of Object.keys(GORS) as Act[]) HAMTAS[act] = { av: (s, p, tk) => {
   if (halvOf(s, p, GORS[act]!)) return undefined;
-  const k = borjaTool(s, p, act, tk.tool), av = k ? SAKER[k]?.skaffa?.av : undefined, v = k ? verktygFor(s, k) : undefined;
+  const k = borjaTool(s, p, act, tk.tool), av = k ? SAKER[k]?.skaffa?.av : undefined, v = k ? verktygFor(s, k, p) : undefined;
   return av && v && !isTool(v) ? { ...av, [v]: (av[v] ?? 0) + 1 } : av;
 } };
 // en station eller ett tillbehör till en möbel: receptet när den inte redan är påbörjad (stationer.ts), av det tron äger när
@@ -105,11 +108,11 @@ HAMTAS.fiske = { av: (s, p): Record<string, number> | undefined => mayTake(s, p,
 
 // det man kastar och skjuter när larmet gått (steg 15.1.69, vakt.ts): pilarna till bågen, stenarna till slungan, och stenarna att
 // kasta för den som inget vapen fick, av byns först. Väl framme tar hen dem i handen (ammoIHanden)
-HAMTAS.forsvar = { av: (s, p) => ammoVidLarm(s, p), byns: true, direkt: true, hinner: hinnerHamta }; // hämtas genast när larmet går (steg 15.1.189), när hen hinner tillbaka innan gänget är framme
+HAMTAS.forsvar = { av: (s, p, tk) => medBordan(tk, ammoVidLarm(s, p)), byns: true, direkt: true, hinner: hinnerHamta }; // hämtas genast när larmet går (steg 15.1.189), när hen hinner tillbaka innan gänget är framme
 HAMTAS.larmhjalp = HAMTAS.forsvar;
 // jägaren med båge eller slunga tar med sig pilarna eller stenarna, som allt man bär till ett arbete (steg 15.1.133); det som blir
 // kvar bärs hem med bördan
-HAMTAS.jakt = { av: (s, p, tk) => tk.tool ? ammoTill(s, p, tk.tool) : undefined, byns: true };
+HAMTAS.jakt = { av: (s, p, tk) => tk.tool ? medBordan(tk, ammoTill(s, p, tk.tool)) : undefined, byns: true };
 import { ammoTill, ammoVidLarm, vapenHamtat } from './vakt';
 import { hinnerHamta } from './rovare';
 
@@ -163,7 +166,7 @@ function hamtaForstNu(s: State, p: Person, tk: Task, mer: boolean) {
   if (!dit) return false; // det finns inom räckhåll, eller inte i någon stack (hos någon, i en kista): arbetet börjar som det är
   if (hamtasFor(tk.act)?.hinner?.(s, p, tk, dit) === false) return false; // hen hinner inte: till platsen med det hen har, och vid platsen vägs det igen
   if (!tk.vanda) hamtasFor(tk.act)?.borja?.(s, p, tk); // bygget påbörjas, så att platsen ligger fast (steg 15.1.43)
-  tk.site = { x: tk.tx, y: tk.ty }; tk.tx = dit.x; tk.ty = dit.y; tk.phase = 'go'; tk.hamta = sak;
+  tk.site = { x: tk.tx, y: tk.ty }; tk.tx = dit.x; tk.ty = dit.y; tk.phase = 'go'; tk.hamta = medBordan(tk, sak);
   count(s, 'hamtar');
   return true;
 }

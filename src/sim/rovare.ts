@@ -26,7 +26,7 @@ import { larmAvbryter, motFara, synhallAv, vaken } from './handlingar';
 import { lagGaller } from './lagar';
 import { ledareOf } from './styre';
 import { MISS, missnojeMotgang } from './rost';
-import { DAY, HOUR, MIN, Person, SEC, State, T, Task, W, H, inMap } from './typer';
+import { DAY, HOUR, MIN, Person, SEC, State, T, Task, W, H, inMap, fragMinne } from './typer';
 import { vaderNu } from './vader';
 import { grundvarde } from './varde';
 import { gomSig, iHus, kanterna, setRovarVal, vargIStrid, vargStrid } from './varg';
@@ -844,7 +844,7 @@ export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? [
 // om när man är klar eller något nytt syns). Valdes platsen om varje slag efter fågelvägen kunde hen pendla för alltid mellan
 // två hus vars vägar går förbi varandra
 // värdet av det som ligger på varje lagerplats, räknat en gång per slag och när stackarna eller lagerplatserna ändrats (steg 15.1.176)
-const platsMinne = new WeakMap<State, { t: number; v: number; z: Zone[]; varden: number[] }>();
+const platsMinne = fragMinne<{ t: number; v: number; z: Zone[]; varden: number[] }>();
 function platsVarden(s: State, zs: Zone[]) {
   const m = platsMinne.get(s), v = lagerVersion();
   if (m && m.t === s.now && m.v === v && m.z === zs) return m.varden;
@@ -937,11 +937,11 @@ function malFor(s: State, r: Person) {
   if (leta) return leta;
   return taPlats(s, r) ?? malet(s);
 }
+// hem = den som gör det är på väg hem och hotar ingen (steg 16.3.405)
 // ligger målet bakom en stängd dörr går rövaren till dörren (steg 16.3.377), och håller fast vid den dörr hen valt
 const rutMitt = (b: { x: number; y: number }) => ({ x: b.x + 0.5, y: b.y + 0.5 });
 function dorrFor(s: State, r: Person, mal: { x: number; y: number }) { const b = dorrMellan(s, r, mal, gr(r).dorr)?.b; gr(r).dorr = b?.id; return b; }
-// hem = den som gör det är på väg hem och hotar ingen (steg 16.3.405)
-export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansikte?: 'arg' | 'lugn' | 'radd'; egenPlats?: true; /* hen plundrar vid målet och har en egen plats där (taVid, steg B.49): flockens läge är då rotar (steg 16.3.377) */ upptagen?: true; /* hen är mitt i något annat och kan överraskas (steg B.30) */ poang: (c: RCtx) => number; gor: (c: RCtx) => void }> = {
+export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansikte?: 'arg' | 'lugn' | 'radd'; letar?: true; /* hen letar igenom byn i en hämnd: flockens läge är då letar (steg 16.3.376) */ egenPlats?: true; /* hen plundrar vid målet och har en egen plats där (taVid, steg B.49): flockens läge är då rotar (steg 16.3.377) */ upptagen?: true; /* hen är mitt i något annat och kan överraskas (steg B.30) */ poang: (c: RCtx) => number; gor: (c: RCtx) => void }> = {
   // till rastplatsen utanför byn, innan flocken anfaller
   tillRast: { namn: 'Går mot rastplatsen', ansikte: 'lugn', poang: c => !c.f.anfaller && c.f.rast && avst(c.r, c.f.rast) > ROVARE.rastR ? 1 : -1, gor: c => { ga(c, c.f.rast!, runtByn(c.s, ROVARE.rundUt)); } }, // runt byn (steg B.16)
   // på rastplatsen: vilar, går omkring lite och pratar med de andra
@@ -972,7 +972,7 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansik
   // tänder huset hen står vid (steg 16.3.378): egen blodtörst och räd-skälet mot olusten. Den som blir anfallen börjar om från början
   tanda: { namn: 'Tänder ett hus', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => { const v = tandaVilja(c); return v > 0 && c.f.anfaller && !c.fiende && !gr(c.r).flytt && (c.tand = tandaPlats(c)) ? v + Math.max(0, letaPoang(c) - ROVARE.taPoang) : -1; }, gor: c => tandaSteg(c) },
   // letar efter den hämnden gäller: de som är över, mer ju fler de är och mest den som inte har någon motståndare (steg 16.3.376)
-  leta: { namn: 'Letar hus för hus', ansikte: 'arg', poang: c => letaPoang(c), gor: c => letaSteg(c) },
+  leta: { namn: 'Letar hus för hus', letar: true, ansikte: 'arg', poang: c => letaPoang(c), gor: c => letaSteg(c) },
   // bär hem bytet
   // bär hem bytet: när hen tagit det hen orkar eller inget mer finns (nojd), när flocken är klar, eller när någon står emot och hen redan bär något
   baraHem: { namn: 'Bär hem bytet', hem: true, ansikte: 'radd', poang: c => gr(c.r).nojd || c.f.klar || (c.last > 0 && !!c.fiende) ? 2 : -1, gor: c => hemat(c) },
@@ -1238,7 +1238,7 @@ export function taKlart(s: State, f: Rovarflock) {
 }
 // hotet rövaren ser: de som står emot inom synhåll (KLOCKA.faraSyn), mot rövarna i flocken som är med (var och en räknad med sitt vapen)
 // stridsvärdet (steg 15.1.151) för var och en räknas en gång per slag
-const svMinneR = new WeakMap<State, { t: number; m: Map<number, number> }>();
+const svMinneR = fragMinne<{ t: number; m: Map<number, number> }>();
 function svMinne(s: State, p: Person) {
   let c = svMinneR.get(s);
   if (!c || c.t !== s.now) svMinneR.set(s, c = { t: s.now, m: new Map() });
@@ -1377,10 +1377,9 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
   if (kvar.length) { f.x = kvar.reduce((a, r) => a + r.x!, 0) / kvar.length; f.y = kvar.reduce((a, r) => a + r.y!, 0) / kvar.length; } else count(s, 'rovarBorta'); // flockens plats är mitten av gänget (steg 10.2.25)
   // läget räknas ur dem som är kvar i flocken och vad de gör nu (steg 15.1.57), inte ur alla handlingar i slaget: den som just gått
   // ut ur kartan räknas inte, så att läget inte blinkar till "flyr" medan de andra slåss
-  const mest = (ks: string[]) => kvar.filter(r => ks.includes(gr(r).gor as string)).length;
   // den som var på väg hem är det också medan hen slåss med ett djur på vägen, men inte medan hen slåss med människor (steg 16.3.405)
   const hem = (r: Person) => gorHem(gr(r).gor) || !!gr(r).hemvag && slassMotDjur(s, r);
-  f.gor = kvar.every(hem) ? 'flyr' : flockStrid(s, f) ? 'slass' : mest(['leta']) ? 'letar' : kvar.some(harPlats) ? 'rotar' : f.anfaller ? 'kommer' : f.vantat ? 'vantar' : 'kommer';
+  f.gor = kvar.every(hem) ? 'flyr' : flockStrid(s, f) ? 'slass' : kvar.some(r => ROVARHANDLINGAR[gr(r).gor as RovarGor]?.letar) ? 'letar' : kvar.some(harPlats) ? 'rotar' : f.anfaller ? 'kommer' : f.vantat ? 'vantar' : 'kommer';
 }
 // ---------- fångarna (steg 11.12.6, "Fångar från striden" i fliken Människan) ----------
 // rövaren r ger upp (eller ligger kvar) i en strid där byn kuvar: hen lämnar gänget, lägger ner vapnen och det hen bär, som blir
@@ -1482,8 +1481,7 @@ EFTER.rovare = (s, e, vinnare, strid) => {
   }
   for (const { k, p } of bybor) {
     if (!p) continue;
-    const drog = ropade(g, k); // den som drog sig undan före första slaget (steg 16.3.184) stod inte kvar, fast hen är kvar på platsen när striden tar slut
-    if (stodKvar(k) && !drog) handelse(s, p, 'forsvarade'); // (steg 12.1.134) de som såg det minns också den som föll eller dog där hen stod (steg 16.3.225)
+    if (stodKvar(k) && !ropade(g, k)) handelse(s, p, 'forsvarade'); // (steg 12.1.134) den som drog sig undan före första slaget stod inte kvar, fast hen är kvar på platsen när striden tar slut (steg 16.3.184); de som såg det minns också den som föll eller dog där hen stod (steg 16.3.225)
     if (!alive(p)) continue;
     if (k.lage === 'flykt') handelse(s, p, 'sprang');
     if (f && k.lage === 'ger') svarTrohet(s, f, p); // heligt krig (steg 8.8.6)

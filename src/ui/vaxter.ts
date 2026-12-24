@@ -1,17 +1,17 @@
 import { handlarDjur, hasselVaxer, karavanLagret } from '../sim';
 import { rovarFlockar } from '../sim/rovare';
-import { BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, vildboSyns, samhallen, inMap, blocked, VILDA_ORTER, ortPaRutan, smyger } from '../sim';
+import { BJORNJAKT, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, vildboSyns, samhallen, inMap, blocked, VILDA_ORTER, ortPaRutan, smyger } from '../sim';
 import { farg, fargTal, narmast } from '../palett';
 import { s, ui, uppgiftVid, vidNyBy } from './lage';
 import * as PIXI from 'pixi.js';
 import { Ikoner, TS, app, djurFx, djurMarkLayer, figurLayer, plantLayer, rokBakLayer, world } from './scen';
 import { brandBild, brandRok, tornadoBild, tornadoFot } from './animation';
-import { vildBild } from './djurskala';
+import { type HallMinne, SKYGG, VILDFART, gaMot, minnsHall, tamBild, vildBild } from './djurskala';
 import { djuretNu } from './stridkarta';
 import { jagade, samlaJakt } from './jakt';
 import { posOf } from './manniskor';
 import { OMRITA_MS } from './terrang';
-import { type DjurHall, hasIcon, iconCanvas, kartbild } from '../ikoner';
+import { type DjurHall, iconCanvas, kartbild } from '../ikoner';
 import { KARTBILDER } from '../kartbilder';
 import { sinHash } from './pixel';
 
@@ -157,14 +157,14 @@ const djurIkoner = new Ikoner(figurLayer, true, true), larmIkoner = new Ikoner(d
 // Kaninerna flyr synligt (Björn efter v159): i simuleringen hoppar en kanin undan på en gång när någon kommer nära. Här
 // springer den dit, och den som flyr har ett utropstecken och damm efter sig. Den hoppar undan från där folket syns
 // (posOf). Varje kanin som syns minns var den ritades senast
-const FLYR = 5, ATER = 1.5, LANGT = 1.8, LARM = 2 * SEC; // rutor i sekunden när den flyr och när den går tillbaka; ett skutt längre än LANGT är en flykt
+const LANGT = 1.8, LARM = 2 * SEC; // ett skutt längre än LANGT är en flykt; farterna står i VILDFART (djurskala.ts)
 const visad = new Map<number, { x: number; y: number; t: number; larm: number }>();
 vidNyBy.push(() => visad.clear());
 let synliga: Djur[] = [];
 // djuren ritas från det håll de rör sig åt (steg 5.1.11): från sidan österut och västerut (speglad), framifrån söderut och
 // bakifrån norrut. Ett djur som står still behåller sitt håll; ett nytt djur syns från sidan
 const FALLD = ['fagel_orre', 'fagel', 'fagel_duva']; // den fällda fågeln i varje utseende (orre, ripa, skogsduva)
-const hallar = new Map<number, { x: number; y: number; h: DjurHall }>();
+const hallar: HallMinne = new Map();
 vidNyBy.push(() => hallar.clear());
 // anfallet i en strid på kartan (steg 9.2.31; Björn, steg 11.14.1): djuret i sin vanliga bild knuffas fram mot den det slår och
 // tillbaka, om och om igen medan det slår, och slaget syns där det träffar: björnens klor (an_klo) och vargens bett (an_bett)
@@ -177,23 +177,13 @@ function anfall(k: ReturnType<typeof djuretNu>, d: { x: number; y: number }, iko
   return { x: k.x + dx / l * f, y: k.y + dy / l * f };
 }
 function ritaDjur(art: Djur['art'], id: number, x: number, y: number, sedd: Set<number>, u?: number, bild?: (h: DjurHall) => string | undefined) {
-  const e = hallar.get(id), dx = e ? x - e.x : 0, dy = e ? y - e.y : 0;
-  let h: DjurHall = e?.h ?? 'sida';
-  if (Math.hypot(dx, dy) > 0.01) h = Math.abs(dx) >= Math.abs(dy) * 0.8 ? (dx > 0 ? 'sida' : 'vast') : dy > 0 ? 'fram' : 'bak';
-  hallar.set(id, { x, y, h }); sedd.add(id);
+  const h = minnsHall(hallar, id, x, y); sedd.add(id);
   const k = bild?.(h) ?? vildBild({ art, id, u }, h), c = iconCanvas(k); // samma bild som på djurets kort (steg 16.3.337); foten nära rutans punkt, mitt under djuret
   const fot = art === 'kanin' ? 2 : art === 'varg' || art === 'bjorn' || art === 'bjornunge' || art === 'vildsvin' ? 4 : 3;
   djurIkoner.add(k, Math.round(x * TS - c.width / 2), Math.round(y * TS + fot - c.height), 1);
   lador.set(id, { w: c.width, h: c.height, fot }); // bildens mått, för den vita kanten när djuret är markerat
 }
 const lador = new Map<number, { w: number; h: number; fot: number }>();
-// de tama djurens bilder (Björns val, steg 11.14.1): hunden (valpen tills den är vuxen), fåret och geten i tre utseenden efter id:t;
-// de andra har en platshållare (TAMDJUR.ikon): ett djur utan egen bild (hasIcon) ritas med den
-export function tamBild(d: { id: number; art: string; born: number }): (h: DjurHall) => string | undefined {
-  const a = d.art;
-  const ung = a === 'hund' && (ui.nu - d.born) / DAY < TAMDJUR.hund.vuxen, art = ung ? 'valp' : a, n = [4, 3, 2].find(k => hasIcon(`kb_tam_${art}_${k}_sida`)) ?? 3, v = 1 + Math.abs(d.id) % n; // kon har fyra utseenden (steg 12.6.1), hönan två (steg 16.3.60)
-  return h => { const k = `kb_tam_${art}_${v}_${h}`; return hasIcon(k) ? k : undefined; };
-}
 // djuren där de syns just nu (det man trycker på, interaktion.ts, och djurfliken)
 export const djurSynliga = () => synliga;
 // ett tamt djur eller en höna i listan över det som syns (steg 9.8.1, 9.8.10): art = bilden som ritas (för kanten), tam = vad det är
@@ -202,8 +192,7 @@ export const HANDLARDJUR_ID = 949_999_999; // handlarens packdjur på kartan (st
 export const arTamt = (id: number) => id >= TAM_ID0 && id < HANDLARDJUR_ID - 99; // tamdjuren, också hönorna (steg 16.3.60); handlarens djur ligger strax under HANDLARDJUR_ID
 // det skygga tamdjuret (skygg på artens rad, hönan, steg 16.3.60) i bilden: det går med små steg dit simuleringen har det, och
 // springer undan den som kommer närmare än skygg rutor, som de vilda fåglarna (faglarOf), och tillbaka när hen gått. Annat står där
-// simuleringen har det
-const SKYGG = { gar: 0.8, flyr: 4 }; // rutor i sekunden när djuret går och när det springer undan
+// simuleringen har det. Farterna står i SKYGG (djurskala.ts)
 function skyggt(d: { id: number; art: keyof typeof TAMDJUR; x: number; y: number }, folk: { x: number; y: number }[]) {
   const sk = (TAMDJUR[d.art] as { skygg?: number }).skygg;
   if (!sk) return { x: d.x, y: d.y };
@@ -211,8 +200,7 @@ function skyggt(d: { id: number; art: keyof typeof TAMDJUR; x: number; y: number
   for (const p of folk) { const a = Math.hypot(d.x - p.x, d.y - p.y); if (a < nd) { nd = a; near = p; } }
   if (near) { const a = Math.max(0.01, nd), ux = (d.x - near.x) / a, uy = (d.y - near.y) / a; for (const f of [sk, sk / 2]) { const nx = d.x + ux * f, ny = d.y + uy * f; if (inMap(Math.floor(nx), Math.floor(ny)) && !blocked(s, nx, ny)) { mx = nx; my = ny; break; } } }
   const e = skyggVisad.get(d.id), dt = e ? (ui.nu - e.t) / SEC : Infinity;
-  let x = mx, y = my;
-  if (e && dt >= 0 && dt < 30) { const dd = Math.hypot(mx - e.x, my - e.y), st = Math.min(dd, (near ? SKYGG.flyr : SKYGG.gar) * dt); if (dd > 0.001) { x = e.x + (mx - e.x) / dd * st; y = e.y + (my - e.y) / dd * st; } }
+  const { x, y } = e && dt >= 0 && dt < 30 ? gaMot(e, { x: mx, y: my }, near ? SKYGG.flyr : SKYGG.gar, dt) : { x: mx, y: my };
   skyggVisad.set(d.id, { x, y, t: ui.nu });
   return { x, y };
 }
@@ -245,8 +233,7 @@ export function drawAnimals() {
       const dd = Math.hypot(d.x - e.x, d.y - e.y);
       if (dd > LANGT * 0.5) { // längre än ett skutt: den springer dit, fort om den flyr från någon
         const nara = folk.reduce((m, p) => Math.min(m, Math.hypot(p.x - e.x, p.y - e.y)), Infinity), flyr = nara < 4 && folk.every(p => Math.hypot(p.x - d.x, p.y - d.y) >= nara);
-        const steg = Math.min(dd, (flyr ? FLYR : ATER) * dt);
-        x = e.x + (d.x - e.x) / dd * steg; y = e.y + (d.y - e.y) / dd * steg;
+        ({ x, y } = gaMot(e, d, flyr ? VILDFART.flyr : VILDFART.gar, dt));
         if (flyr) { l = ui.nu + LARM; damm(x, y, (d.x - e.x) / dd, (d.y - e.y) / dd); }
       }
     }

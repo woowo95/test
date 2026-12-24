@@ -40,7 +40,7 @@ export function tryggast<T extends { x: number; y: number }>(s: State, p: Person
 // de farliga på kartan (steg 16.3.485, Undsättningen): en rad per sorts fara, som systemets egen fil fyller i. Raden svarar med var de är
 // som p vet om nu: hen ser dem, eller har hört larmet eller fått det berättat, eller minns att hen nyss sett dem (minns). En ny fara är
 // en ny rad
-export interface Farlig { x: number; y: number; namn: string /* i bestämd form, till skälet: "björnen" */ }
+export interface Farlig { x: number; y: number; namn: string /* i bestämd form, till skälet: "björnen" */; mot?: number[] /* de den slåss med eller jagar nu (id) */ }
 export const FARLIGA: Record<string, (s: State, p: Person, minns: boolean) => Farlig[]> = {};
 export const farligaFor = (s: State, p: Person, minns: string[] = []) => Object.keys(FARLIGA).flatMap(k => FARLIGA[k](s, p, minns.includes(k)).map(f => ({ ...f, k })));
 // något har hänt (någon skadades, föll eller dog): rollerna väljs om nästa gång de frågas

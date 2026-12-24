@@ -1,0 +1,37 @@
+{
+ "id": "lasdorr_v",
+ "ritad": 1,
+ "av": "för hand (programmeringschatten), ur den valda bildens delar",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  ".....oooooo.....",
+  ".....oJjJjo.....",
+  ".....oWWWWo.....",
+  ".....oJjJjo.....",
+  ".....oJjJjo.....",
+  ".....QQQQQQ.....",
+  ".....QTTSRQ.....",
+  ".....QTkkRQ.....",
+  ".....QSkkRQ.....",
+  ".....QSkRRQ.....",
+  ".....QQQQQQ.....",
+  ".....oJjJjo.....",
+  ".....oJjJjo.....",
+  ".....oWWWWo.....",
+  ".....oJjJjo.....",
+  ".....oooooo....."
+ ],
+ "pal": {
+  "o": "#24201d",
+  "J": "#7d5b40",
+  "j": "#5e3c24",
+  "W": "#987e62",
+  "Q": "#233035",
+  "T": "#8a9c9e",
+  "S": "#61767a",
+  "R": "#3e5156",
+  "k": "#24201d"
+ },
+ "vald": 1
+}

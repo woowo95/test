@@ -77,6 +77,7 @@ import { vapenKrok } from './vapenkrok';
 import { handelse, smaka, smakAv, vittnen } from './rykten';
 import { upplev } from './uppvaxt';
 import { GRANNAR4, HOUR, T } from './typer';
+import { ACTS, utbyteKrok } from './handlingar';
 import { UTRUSTNING, handerMed, harBalte, paSig, paSigVikt } from './utrustning';
 import { PLAGG, kladAv } from './klader';
 import { amountOf, laggPaRutan } from './lager';
@@ -87,7 +88,7 @@ import { viktOf } from './saker';
 import { allaTing, ownedBy, toolsOf, wearTool } from './agande';
 import { getMap } from './karta';
 import { groundOf, markslag, tileOf } from './mark';
-import type { Person, State } from './typer';
+import type { Act, Person, State, Task } from './typer';
 import { notis } from './notiser';
 
 // ---------- balanstal (regel 8) ----------
@@ -251,7 +252,8 @@ export const STRID = balans('strid', {
 });
 
 // ---------- vapnen (registret) ----------
-// skada = grad av en full träff från en normalstark vuxen, takt = sekunder mellan slagen, rack = räckvidd i rutor,
+// skada = grad av en full träff från en normalstark vuxen, takt = sekunder mellan slagen, rack = räckvidd i rutor (längre än STRID.kropp,
+// annars når vapnet aldrig en fiende som står),
 // slag = vad det gör med kroppen (SLAGEN), ord = verbet i loggen, skarpa = hur lätt det hugger av en del (olyckshugget, steg 9.5.22). Ett vapen är en sak i saker.ts (samma id), utom
 // händerna och djurens bett. kast = vapnet kan kastas (steg 3.7.7): räckvidden, skadan, hur många kast man har (skott) och om
 // det fastnar i såret; ett vapen som bara kastas när man har ett reservvapen (spjutet) har reserv. Pilbågen kommer i 9.4.1
@@ -274,7 +276,7 @@ export const VAPEN = {
   slunga: { skarpa: 0, namn: 'Slungan', skada: 0.08, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 10, skada: 0.3, skott: 12, ammo: 'sten' }, liten: true },
   benspade: { skarpa: 0.15, namn: 'Benspaden', skada: 0.28, takt: 1.4, rack: 1.3, slag: 'slag', ord: 'slår', tecken: '{sym_benspade}' },
   sten: { skarpa: 0, namn: 'Stenen', skada: 0.25, takt: 1.1, rack: 0.9, slag: 'slag', ord: 'slår', tecken: '🪨', kast: { rack: 8, skada: 0.22, skott: 3, mark: true, sjalv: true } }, // tre stenar att kasta, sedan slår man med den sista
-  bett: { skarpa: 0.2, namn: 'Tänderna', skada: 0.1, takt: 0.8, rack: 0.7, slag: 'bett', ord: 'biter', tecken: '🦷' },
+  bett: { skarpa: 0.2, namn: 'Tänderna', skada: 0.1, takt: 0.8, rack: 0.9, slag: 'bett', ord: 'biter', tecken: '🦷' }, // de små djurens bett når en fiende som står, som vargens (steg 16.3.437)
   vargbett: { skarpa: 0.4, namn: 'Vargens käftar', skada: 0.28, takt: 1.4, rack: 0.9, slag: 'bett', ord: 'biter', tecken: '🐺' }, // vargen biter hårt (steg 3.7.1)
   betar: { skarpa: 0.5, namn: 'Vildsvinets betar', skada: 0.3, takt: 1.3, rack: 0.9, slag: 'stick', ord: 'river upp', tecken: '🦷' }, // vildsvinet (steg 10.10.4)
   bjornram: { skarpa: 0.5, namn: 'Björnens ramar', skada: 0.4, takt: 1.6, rack: 1.1, slag: 'riv', ord: 'river', tecken: '🐾' }, // björnen river med klorna och slår hårt (steg 6.6.5) ...
@@ -1968,6 +1970,16 @@ const ammoSlag = (am: string) => am === 'pilar' ? Object.keys(PILSLAG) : [am];
 const bastaSlag = (har: (k: string) => number, am: string) => ammoSlag(am).filter(k => har(k) >= 1).sort((a, b) => (PILSLAG[b]?.() ?? 0) - (PILSLAG[a]?.() ?? 0))[0];
 export const bastaBurna = (p: Person, am: string) => bastaSlag(k => burna(p, k), am);
 export const bastaIForradet = (s: State, am: string) => bastaSlag(k => amountOf(s, k), am);
+// skotten som handlingens redskap skjuter (redskap i ACTS): pilarna och slungans stenar på jakten. De är med för att användas
+const SKOTT = new Map<Act, Set<string>>();
+export function handlingensSkott(act: Act): Set<string> {
+  let r = SKOTT.get(act);
+  if (!r) SKOTT.set(act, r = new Set(Object.keys(ACTS[act].redskap ?? {}).flatMap(v => { const am = vapnetsAmmo(v); return am ? ammoSlag(am) : []; })));
+  return r;
+}
+// bär uppgiften något som arbetet gett (bytet, det samlade)? Skotten hen tog med sig räknas inte (steg 16.3.432)
+export const harUtbyte = (t: Task) => t.carry > 0 || Object.keys(t.items ?? {}).some(k => t.items![k] > 0 && !handlingensSkott(t.act).has(k));
+utbyteKrok.har = harUtbyte;
 export const vapnetsAmmo = (v: string) => (VAP as Record<string, { kast?: { ammo?: string } }>)[v]?.kast?.ammo;
 // bågen utan pilar och slungan utan stenar skjuter inte (steg 8.7.6): har p med sig det vapnet skjuter med? En gäst har sina egna
 export const ammoHar = (p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am); };
@@ -1977,18 +1989,27 @@ export const ammoFinns = (s: State, p: Person, v: string) => { const am = vapnet
 export function taBurna(p: Person, k: string, n: number): Record<number, number> {
   const ut: Record<number, number> = {};
   let kvar = n;
-  const ta = (del: Record<number, number>, mest: number) => { let fick = 0; for (const o of Object.keys(del)) { if (fick >= mest - 1e-9) break; const v = Math.min(mest - fick, del[+o]); if (v <= 1e-9) continue; del[+o] -= v; if (del[+o] < 1e-9) delete del[+o]; ut[+o] = (ut[+o] ?? 0) + v; fick += v; } return fick; };
   const h = p.ammo?.[k];
   if (h) {
-    const v = ta(h.ag, Math.min(kvar, h.n)); h.n -= v; kvar -= v;
+    const v = taDel(h.ag, Math.min(kvar, h.n), ut); h.n -= v; kvar -= v;
     if (h.n < 1 - 1e-9) { delete p.ammo![k]; if (!Object.keys(p.ammo!).length) p.ammo = undefined; }
   }
-  const tk = p.task, i = tk?.items?.[k] ?? 0;
-  if (kvar > 1e-9 && i >= 1 - 1e-9) {
-    const m = Math.min(kvar, Math.floor(i + 1e-9)), v = tk!.ag?.[k] ? ta(tk!.ag[k]!, m) : 0;
-    if (m - v > 1e-9) ut[BYN] = (ut[BYN] ?? 0) + m - v;
-    tk!.items![k] = i - m; if (tk!.items![k]! < 1e-9) delete tk!.items![k];
-  }
+  if (kvar > 1e-9 && p.task) taBordan(p.task, k, kvar, ut);
+  return ut;
+}
+// högst mest av delarna del tas och läggs i ut; svarar med hur mycket det blev
+function taDel(del: Record<number, number>, mest: number, ut: Record<number, number>) {
+  let fick = 0;
+  for (const o of Object.keys(del)) { if (fick >= mest - 1e-9) break; const v = Math.min(mest - fick, del[+o]); if (v <= 1e-9) continue; del[+o] -= v; if (del[+o] < 1e-9) delete del[+o]; ut[+o] = (ut[+o] ?? 0) + v; fick += v; }
+  return fick;
+}
+// högst n hela av slaget k tas ur uppgiftens börda och läggs i ut med sina ägare (det utan ägare är byns)
+export function taBordan(tk: Task, k: string, n: number, ut: Record<number, number> = {}): Record<number, number> {
+  const i = tk.items?.[k] ?? 0, m = Math.min(n, Math.floor(i + 1e-9));
+  if (m < 1 - 1e-9) return ut;
+  const v = tk.ag?.[k] ? taDel(tk.ag[k]!, m, ut) : 0;
+  if (m - v > 1e-9) ut[BYN] = (ut[BYN] ?? 0) + m - v;
+  tk.items![k] = i - m; if (tk.items![k]! < 1e-9) delete tk.items![k];
   return ut;
 }
 // byns hersir (steg 15.4.2, 15.5.10): bara byns, eftersom rövarna och gästerna inte har någon
@@ -2103,7 +2124,7 @@ export function kastLandar(s: State, p: Person, v: Vapen, x: number, y: number, 
 export function slitKastat(s: State, p: Person, st: Strid, k: Kampe) {
   if (k.skold) { const t = toolsOf(s, 'skold').find(q => q.agare === p.id) ; if (t) wearTool(s, p, 'skold', st.logg.filter(r => r.a === k.id && r.h === 'parera').length * 0.05); } // skölden slits (steg 8.7.3)
   let skott = 0;
-  for (const r of st.logg) if (r.a === k.id && r.v && r.kast && r.h !== 'vada' && !r.ner) { const am = VAP[r.v].kast!.ammo; if (am) { if (VAP[r.v].kast!.pil) skott++; continue; } if (r.v === 'sten') { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
+  for (const r of st.logg) if (r.a === k.id && r.v && r.kast && r.h !== 'vada' && !r.ner) { const kv = VAP[r.v].kast!; if (kv.pil) { skott++; continue; } if (skottAv(r.v)) { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
   if (!p.gast) skjutnaPilar(s, p, k.pil ?? 'pilar', skott, VAP.bage.kast!.rack);
 }
 // ett skott på jakt (steg 15.1.133): en pil eller sten med vapnet v (bågen, slungan) tas ur det hen bär och landar på (x, y), d rutor
@@ -2119,12 +2140,12 @@ export function skottLandar(s: State, p: Person, v: string, d: number, x: number
   else { laggPaRutan(s, k, 1, x, y, ag); count(s, kv.pil ? 'pilLigger' : 'skottLigger'); }
   return true;
 }
-// den kastade stenen (steg 15.1.69) landar där den som den kastades mot stod när striden var slut, som det kastade spjutet: den tas
-// ur kastarens hand och läggs på rutan med sin ägare. Den som slängs bort i snön eller vattnet kan försvinna (kastFaktor)
+// den kastade stenen (steg 15.1.69) och den slungade (skottLandar, steg 16.3.436) landar där den som den kastades mot stod när striden
+// var slut, som det kastade spjutet: den tas ur det kastaren bär och läggs på rutan med sin ägare. Den som slängs bort i snön eller vattnet kan försvinna (kastFaktor)
 function stenLandar(s: State, p: Person, st: Strid, r: StridRad) {
-  if ((p.ammo?.[r.v!]?.n ?? 0) < 1) return;
-  const b = st.kampar.find(q => q.id === r.b), x = b?.x ?? p.x, y = b?.y ?? p.y;
-  kastadLandar(s, p, r.v!, x, y, Math.hypot(x - p.x, y - p.y));
+  const b = st.kampar.find(q => q.id === r.b), x = b?.x ?? p.x, y = b?.y ?? p.y, d = Math.hypot(x - p.x, y - p.y);
+  if (p.gast || skottLandar(s, p, r.v!, d, x, y, () => rnd(s, 'strid')) || (p.ammo?.[r.v!]?.n ?? 0) < 1) return; // gästens är hens egna (kastLandar)
+  kastadLandar(s, p, r.v!, x, y, d);
 }
 // en kastad v ur kastarens hand hamnar på (x, y) med sin ägare, eller försvinner där
 function kastadLandar(s: State, p: Person, v: Vapen, x: number, y: number, d: number): 'borta' | undefined {

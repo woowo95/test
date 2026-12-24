@@ -10,9 +10,10 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst, ovanforArket } from '../../ui/rulla';
-import { hogRam, VARIANTER, ryms } from '../../ui/hogram';
+import { type HogRam, HogOrdning, OVER, RUTA, VARIANTER, hogFot, hogRam, personFot, radZ, skymdFran } from '../../ui/hogram';
 import { KARTBILDER } from '../../kartbilder';
-import { PAL, PIX } from '../../ikoner';
+import { PAL, PIX, iRutan } from '../../ikoner';
+import { Container } from '@pixi/display';
 import { GRAFER, axelTopp, grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
@@ -411,7 +412,7 @@ SCENARIER.namntacker = {
     const src = readFileSync(new URL('../../ui/manniskor.ts', import.meta.url), 'utf8');
     return [
       [`namnet syns när platsen är fri (${fri.size}) och göms under en symbol (${gomd.size})`, fri.has(1) && !gomd.has(1)],
-      ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: q\.x, y: q\.y - 1, w: q\.w, h: q\.h \+ 1 \}\)/.test(src) && /stallSymbol\(id, 'prat'\)/.test(src) && /stallSymbol\(id, 'arbete'\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
+      ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: q\.x, y: q\.y - 1, w: q\.w, h: q\.h \+ 1 \}\)/.test(src) && /stallSymbol\(id, 'prat'\)/.test(src) && /stallSymbol\(id, 'arbete', markRuta\(m\)\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
     ];
   },
 };
@@ -1136,7 +1137,7 @@ SCENARIER.betalframme = {
 };
 
 SCENARIER.kandakrymper = {
-  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner. Steg 16.3.425: den som varit gäst och gått hem är hemma och kan försvinna som de andra',
+  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner. Steg 16.3.425: den som varit gäst och gått hem är hemma och kan försvinna som de andra, med samma chans (steg 16.3.433)',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     const r = vl.rader!.find(x => x.syn && SIM.lever(vl, x) && x.nr !== vl.huvud && x.syn.personer.length);
@@ -1149,14 +1150,20 @@ SCENARIER.kandakrymper = {
     (vl.farder ??= []).push({ id: (vl.nastaFard = (vl.nastaFard ?? 0) + 1), fran: r.nr, till: r.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, folk: ['Känd2'] } as SIM.RadFard); // på färd
     delete k.doda; k.folk = 20; r.tal.folk = 5;
     for (const f of SIM.EFTERSTEG) f(s, vl);
-    const dd = (k as SIM.Klan).doda ?? [], doda = new Set(dd.map(d => d.namn)), kvar = SIM.fastaI(r, s.now).filter(p => p.kp);
+    const dd = (k as SIM.Klan).doda ?? [], doda = new Set(dd.map(d => d.namn)), kvar = SIM.fastaI(r, s.now).filter(p => p.kp), igen = SIM.kandIgen(s, k, () => true, 0.3)?.namn ?? '';
     const hemkomnaBorta = hemkomna.filter(n => doda.has(n)).length;
+    // samma chans: tio lika gamla, varannan har varit gäst och gått hem, och byn krymper från 40 till 30 många gånger
+    const N = 400, tal = [0, 0];
+    k.personer = Array.from({ length: 10 }, (_, i) => ({ ...mall, namn: `Lika${i}`, roll: 'jagare', fodd: s.now - 30 * SIM.DAY, borta: i % 2 ? s.now - SIM.DAY : undefined, kropp: undefined }));
+    for (let n = 0; n < N; n++) { delete k.doda; k.folk = 40; r.tal.folk = 30; for (const f of SIM.EFTERSTEG) f(s, vl); for (const d of (k as SIM.Klan).doda ?? []) tal[Number(d.namn.slice(4)) % 2]!++; }
+    const andel = tal.map(x => x / (N * 5));
     return [
       [`Känd1 är gäst i huvudbyn, och av de ${hemkomna.length} som gått hem därifrån försvann ${hemkomnaBorta}`, gast.gast?.klan === k.id && hemkomna.length === 9 && hemkomnaBorta > 0],
+      [`när en fjärdedel av folket försvinner är chansen lika för den som alltid varit hemma (${andel[0]!.toFixed(3)}) och den som varit gäst (${andel[1]!.toFixed(3)})`, andel.every(x => Math.abs(x - 0.25) < 0.04)],
       [`av 20 kända visas ${kvar.length} när byn har ${r.tal.folk} invånare`, kvar.length <= 5],
       [`den i huvudbyn och den på färd finns kvar (${['Känd1', 'Känd2'].filter(n => doda.has(n)).length} försvann)`, !doda.has('Känd1') && !doda.has('Känd2')],
       [`de som försvann har en tid (${doda.size} st)`, dd.every(d => d.t > 0) && doda.size >= 13],
-      ['den som kommer igen till huvudbyn är en som finns kvar', !doda.has(SIM.kandIgen(s, k, () => true, 0.3)?.namn ?? '')],
+      ['den som kommer igen till huvudbyn är en som finns kvar', !doda.has(igen)],
     ];
   },
 };
@@ -2009,7 +2016,7 @@ SCENARIER.marknadvantan = {
 
 SCENARIER.marknadsliv = {
   lang: true,
-  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover eller sitter och vilar, och medan marknaden är öppen är gästerna inom radien de flesta timmarna',
+  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover eller sitter och vilar, och medan marknaden är öppen är gästerna inom radien minst tre fjärdedelar av tiden, räknat i varje steg',
   kor: () => {
     const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
     s.marknad = undefined; klockan(s, 7);
@@ -2022,7 +2029,7 @@ SCENARIER.marknadsliv = {
     let langst = 0, medBybo = 0, inom = 0, prov = 0;
     for (let i = 0; i < 9 * 720 && (s.marknad && s.now < s.marknad.slut + 10 * SIM.MIN); i++) {
       SIM.step(s, 5);
-      const oppen = !!SIM.marknadOppen(s), timme = s.now % HOUR < 5 * SIM.SEC;
+      const oppen = !!SIM.marknadOppen(s);
       for (const q of s.people) {
         const g = q.gast;
         if (g?.sort !== 'torg' || !SIM.gastLever(q) || (g.fas !== 'vantar' && g.fas !== 'pratar')) continue;
@@ -2032,7 +2039,7 @@ SCENARIER.marknadsliv = {
         const ruta = Math.floor(q.y) * SIM.W + Math.floor(q.x), l = still.get(q.id);
         if (g.sover || q.task?.act === 'gastVila' || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
         else langst = Math.max(langst, (s.now - l.t) / SIM.MIN);
-        if (oppen && timme) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
+        if (oppen) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
       }
     }
     const olika = [...gjort.values()].map(v => v.size);
@@ -2041,31 +2048,91 @@ SCENARIER.marknadsliv = {
       [`varje gäst gör minst tre olika saker (${[...gjort.values()].map(v => [...v].join('/')).join(', ')})`, olika.length > 0 && olika.every(n => n >= 3)],
       [`minst en samtalar med en bybo (${medBybo} slag)`, medBybo > 0],
       [`ingen står på samma ruta mer än 20 minuter utom när hen sover eller sitter och vilar (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
-      [`medan marknaden är öppen är gästerna inom radien de flesta timmarna (${inom} av ${prov})`, prov > 0 && inom > prov / 2],
+      [`medan marknaden är öppen är gästerna inom radien nästan hela tiden (${Math.round(100 * inom / Math.max(1, prov))} %, räknat i varje steg)`, prov > 0 && inom > prov * 0.75],
     ];
   },
 };
 
-// steg 16.1.167: en hög ryms i sin ruta (hogRam i ui/hogram.ts), för en, några och en full stack av varje sak med kartbild
+// steg 16.1.167 och 16.3.438: en hög står med foten i sin ruta och ritas i full storlek (hogRam i ui/hogram.ts), för en, några och en full
+// stack av varje sak med kartbild. natur: bildens storlek i bildstilen (bildstil/bilder/<id>.json)
+type Matt = { w: number; h: number };
+const hogFel = (r: HogRam, natur: Matt, rader = PIX[`kb_${r.bild}`] ?? []) => {
+  const fel: string[] = [], bild = { w: rader[0]?.length ?? 0, h: rader.length };
+  if (bild.w !== natur.w || bild.h !== natur.h) fel.push(`bilden är ${bild.w} × ${bild.h} och inte ${natur.w} × ${natur.h}`);
+  if (r.pos.length > 1 && (r.x < 0 || r.x + r.w > RUTA)) fel.push(`${r.pos.length} bilder är bredare än rutan (${r.x} till ${r.x + r.w})`);
+  // foten, som trädens: mitt i högens nedre kant, räknat på det som är ritat. Den ligger i rutan
+  const pa = r.pos.flatMap(([x, y]) => rader.flatMap((q, j) => [...q].flatMap((c, i) => c === '.' ? [] : [{ x: x + i, y: y + j }]))), fot = Math.max(...pa.map(q => q.y));
+  const mitt = (Math.min(...pa.map(q => q.x)) + Math.max(...pa.map(q => q.x)) + 1) / 2;
+  if (!(fot >= 0 && fot < RUTA && mitt >= 0 && mitt <= RUTA)) fel.push(`foten står vid ${mitt.toFixed(1)}, ${fot}, utanför rutan`);
+  return fel;
+};
+// de valda bilderna som är större än rutan, i den storlek Björn valde dem: saken, så full stacken är, bilden och dess storlek
+const STORA_HOGAR: [string, number, string, number, number][] = [
+  ['lin', 1, 'lin', 39, 15], ['salva', 1, 'salva', 25, 11], ['horn', 1, 'horn', 18, 17], ['surfisk', 1, 'surfisk', 21, 14], ['torrsvamp', 1, 'torrsvamp', 20, 12], ['torrappel', 1, 'torrappel', 18, 18],
+  ['torrrolleka', 1, 'torrrolleka', 15, 21], ['korn', 0.5, 'korn_nagra', 20, 19], ['korn', 1, 'korn_manga', 30, 24], ['slade', 1, 'slade', 41, 15], ['bage', 1, 'bage', 20, 20],
+  ['rustning_lader', 1, 'rustning_lader', 19, 12], ['slunga', 1, 'slunga', 17, 11], ['varg', 1, 'varg', 22, 10], ['radjur', 1, 'radjur', 31, 15], ['bjorn', 1, 'bjorn', 48, 23],
+];
 SCENARIER.hogruta = {
-  text: 'Steg 16.1.167 och 16.3.411: högen ryms i sin ruta. För varje sak med kartbild ryms högen av en, några och en full stack inom rutan och högst 3 punkter ovanför, och ryms ingen bild som stacken vill ha ritas färre eller en ensam mitt i rutan',
+  text: 'Steg 16.1.167, 16.3.411 och 16.3.438: högen står med foten i sin ruta. För varje sak med kartbild ritas en, några och en full stack i full storlek, aldrig förminskad, och en hög av flera bilder är inte bredare än rutan. De stora bilderna sticker upp över rutan. Den som står i högens ruta eller söder om den syns framför högen, den som står norr om den skyms, och en möbel söder om högen ligger framför den. Det som ritas av kod på en hög (vätskan i krukan, skickets stapel) ligger ovanpå högens bilder också när byn har flera hundra högar',
   kor: () => {
     const fel: string[] = [];
     let n = 0;
+    const natur = (id: string) => JSON.parse(readFileSync(new URL(`../../../bildstil/bilder/${id}.json`, import.meta.url), 'utf8')) as { rader: string[] };
+    const matt = new Map<string, Matt>(), storlek = (id: string) => { let m = matt.get(id); if (!m) { const { rader } = natur(id); matt.set(id, m = { w: rader[0]!.length, h: rader.length }); } return m; };
+    const ligger = (k: string) => (SIM.STACK[k] ?? 1) === 1 || !!KARTBILDER[k]?.ensam;
     for (const k of SIM.SAK_LIST) {
-      const st = SIM.STACK[k] ?? 1, ensam = st === 1 || !!KARTBILDER[k]?.ensam;
+      const st = SIM.STACK[k] ?? 1;
       // en sak med flera bilder (leksaken) prövas med var och en
       for (const bild of (VARIANTER[k] ?? [k]).filter(b => KARTBILDER[b])) for (const f of [1 / st, 0.5, 1]) {
-        n++; const r = hogRam(k, f, ensam, bild);
-        if (!r || !ryms(r)) fel.push(`${bild} ${f === 1 ? 'full' : f === 0.5 ? 'några' : 'en'}: ${r ? `${r.bild} ${r.w} × ${r.h} vid ${r.x},${r.y}` : 'ingen ram'}`);
-        if (r?.vriden) { const v = PIX[`kb_${r.bild}_v`]; if (v?.length !== r.h || v[0]!.length !== r.w) fel.push(`${bild}: den vridna bilden saknas`); }
+        n++; const r = hogRam(k, f, ligger(k), bild), v = r ? hogFel(r, storlek(r.bild)) : ['ingen ram'];
+        if (v.length) fel.push(`${bild} ${f === 1 ? 'full' : f === 0.5 ? 'några' : 'en'}: ${v.join(' och ')}`);
       }
     }
-    // lökens bild för många är större än rutan: högen ritas då med den vanliga bilden, som ryms
-    const lok = hogRam('lok', 1);
+    const stora = STORA_HOGAR.filter(([k, f, bild, w, h]) => { const r = hogRam(k, f, ligger(k)); return !r || r.bild !== bild || r.pos.length !== 1 || r.w !== w || r.h !== h || !!hogFel(r, { w, h }).length; }).map(q => q[2]);
+    const korn = hogRam('korn', 1)!, hog = STORA_HOGAR.filter(q => q[4] > RUTA + OVER).map(([k, f]) => hogRam(k, f, ligger(k))!); // de högsta når över rutan bakom, med nederkanten på rutans
+    const lok = [0.5, 1].map(f => hogRam('lok', f)!); // löken ritas med sina gamla valda bilder, som de är
+    // kontrollen själv larmar för en fot utanför rutan (under den, ovanför den och vid sidan), en flerbildshög bredare än rutan och en förminskad bild
+    const flytt = (dx: number, dy: number): HogRam => ({ ...korn, x: korn.x + dx, y: korn.y + dy, pos: korn.pos.map(([x, y]) => [x + dx, y + dy]) }), km = storlek('korn_manga'), lin = hogRam('lin', 1)!;
+    const larm: [string, string[], string][] = [
+      ['foten under rutan', hogFel(flytt(0, 1), km), 'foten'], ['foten ovanför rutan', hogFel(flytt(0, -RUTA), km), 'foten'], ['foten vid sidan', hogFel(flytt(RUTA, 0), km), 'foten'],
+      ['två bilder i bredd utanför rutan', hogFel({ bild: 'korn', pos: [[0, 1], [10, 1]], x: 0, y: 1, w: 20, h: 14 }, storlek('korn')), 'bredare'],
+      ['en förminskad bild', hogFel(lin, storlek('lin'), iRutan(KARTBILDER.lin!)), 'bilden är'],
+    ];
+    const stumma = larm.filter(([, f, ord]) => !f.some(q => q.includes(ord))).map(q => q[0]);
+    // ordningen: samma lager som sorteras efter zIndex, högen på raden 10 och folk (vuxna och barn) på raderna runt den, mitt på sin ruta
+    const Y = 10, ordning = (y: number, r: number) => { const lag = new Container(); const a = new Container(), h = new Container(); lag.sortableChildren = true; a.zIndex = personFot(y, r); h.zIndex = hogFot(Y); lag.addChild(a, h); lag.sortChildren(); return lag.children.indexOf(a) > lag.children.indexOf(h); };
+    const framfor = [5, 3.8, 2.8].every(r => ordning(Y + 0.5, r) && ordning(Y + 1.5, r) && ordning(Y + 1, r)), bakom = [5, 3.8, 2.8].every(r => !ordning(Y - 0.5, r) && !ordning(Y - 1.5, r));
+    const soder = hogFot(Y + 1) > hogFot(Y);
+    // ordningen i en hög när kartan är full: varje ruta på fyra rader har en full hög på sex bilder, och sist ritas en kruka mitt på raden med
+    // sin vätska och skickets stapel. Lagret sorteras två gånger, som bildruta efter bildruta med samma bilder
+    const lager = new Container(), hogO = new HogOrdning(), W = SIM.KARTA.bredd, KX = W >> 1, bitar: { c: Container; x: number; y: number; vad: string }[] = [];
+    lager.sortableChildren = true;
+    const rita = (y: number) => {
+      let i = 0; hogO.start();
+      const ny = (x: number, y: number, vad: string, skikt: 'bild' | 'kod' | 'marke') => { const b = bitar[i] ??= { c: lager.addChild(new Container()), x, y, vad }; i++; Object.assign(b, { x, y, vad }); b.c.zIndex = hogO.ta(x, y, skikt); };
+      for (let r = y - 3; r <= y; r++) for (let x = 0; x < W; x++) if (r !== y || x !== KX) for (let q = 0; q < 6; q++) ny(x, r, 'hög', 'bild');
+      ny(KX, y, 'kruka', 'bild'); ny(KX, y, 'vätska', 'kod'); ny(KX, y, 'glans', 'kod'); ny(KX, y, 'skick', 'marke');
+      lager.sortChildren();
+      const plats = new Map(lager.children.map((c, j) => [c as Container, j]));
+      return [...bitar].sort((a, b) => plats.get(a.c)! - plats.get(b.c)!);
+    };
+    rita(Y + 3); const ritat = rita(Y), paKrukan = ritat.filter(q => q.x === KX && q.y === Y).map(q => q.vad).join(', ');
+    const rader = ritat.every((q, i) => !i || q.y > ritat[i - 1]!.y || q.y === ritat[i - 1]!.y && q.x >= ritat[i - 1]!.x), langst = Math.max(...bitar.map(q => q.c.zIndex));
+    const iRaden = [1, 2, 100, 20000].map(n => radZ(Y * RUTA, n)), radOk = iRaden.every((z, i) => z > (iRaden[i - 1] ?? Y * RUTA) && z < Y * RUTA + 1); // möblerna och stationerna i pileLayer
+    // en möbel som är en ruta bred och 26 punkter hög, på raden rad: söder om högen ligger den framför från sin överkant, norr om den bakom
+    const kr = { x: 5 * RUTA + korn.x, y: Y * RUTA + korn.y, w: korn.w, h: korn.h }, mobel = (rad: number, x = 5) => skymdFran(kr, Y, [{ x: x * RUTA, y: rad * RUTA - 26, w: RUTA, h: 26, rad }]);
     return [
-      [`alla högar ryms i rutan (${n} prövade${fel.length ? ': ' + fel.slice(0, 6).join(' | ') : ''})`, n > 50 && !fel.length],
-      [`en bild för många som inte ryms byts mot en hög som ryms (löken: ${lok?.bild} ${lok?.w} × ${lok?.h})`, !!lok && ryms(lok)],
+      [`alla högar står med foten i rutan, i full storlek och inte bredare än rutan när de är flera bilder (${n} prövade${fel.length ? ': ' + fel.slice(0, 6).join(' | ') : ''})`, n > 50 && !fel.length],
+      [`de stora valda bilderna ritas i den storlek de valdes (${STORA_HOGAR.length} prövade${stora.length ? ', fel: ' + stora.join(', ') : ''})`, !stora.length],
+      [`en hög hög når över rutan bakom med foten kvar på rutans nederkant (${hog.map(r => `${r.bild} ${r.y} till ${r.y + r.h}`).join(', ')})`, hog.length >= 4 && hog.every(r => r.y < -OVER && r.y + r.h === RUTA)],
+      [`några och många lökar ritas med sina egna bilder (${lok.map(r => `${r.bild} ${r.w} × ${r.h}`).join(' och ')})`, lok[0]!.bild === 'lok_nagra' && lok[1]!.bild === 'lok_manga'],
+      [`kontrollen larmar för ${larm.map(q => q[0]).join(', ')}${stumma.length ? '; larmar inte: ' + stumma.join(', ') : ''}`, !stumma.length],
+      ['den som står i högens ruta eller söder om den ritas efter högen, och den som står norr om den före', framfor && bakom],
+      ['en hög längre söderut ritas efter en längre norrut', soder],
+      [`med ${bitar.length} bilder på högarna ritas krukans delar i ordning (${paKrukan}), och högarna rad för rad från väster till öster`, bitar.length > 2000 && paKrukan === 'kruka, vätska, glans, skick' && rader],
+      ['den som står i rutan ritas efter allt på högarna på raden, hur bred kartan än är', [5, 3.8, 2.8].every(r => personFot(Y + 0.5, r) > langst)],
+      ['möblerna och stationerna på en rad ritas i den ordning de läggs till och aldrig in på nästa rad', radOk],
+      [`en möbel söder om högen ligger framför den från sin överkant (${mobel(Y + 2)}), en på samma rad också, och en norr om den eller vid sidan inte`, mobel(Y + 2) === (Y + 2) * RUTA - 26 && mobel(Y + 1) < Infinity && mobel(Y) === Infinity && mobel(Y + 2, 9) === Infinity],
     ];
   },
 };
@@ -2401,6 +2468,40 @@ SCENARIER.fylltlager = {
   },
 };
 
+SCENARIER.tillbakaruta = {
+  text: 'Steg 10.2.44 och 12.1.190: allt är fullt i och runt lagren, och bandet ligger på den lediga ruta som är närmast lagret. En ruta längre bort från lagret men närmare byn är också ledig. Den som lyfter bandet skulle lägga det på samma ruta igen, så ingen bär det. Är rutan närmare byn också närmast lagret bärs bandet dit',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s);
+    const k = 'tecken_benband', z = SIM.zonesOf(s)[0], ring = (x: number, y: number) => Math.max(z.x - x, x - (z.x + z.w - 1), z.y - y, y - (z.y + z.h - 1));
+    const fri = (x: number, y: number) => SIM.usable(s, x, y) && !SIM.isStored(s, x, y) && !SIM.nagotPa(s, x, y) && !SIM.stubbeOn(s, x, y);
+    for (const t of SIM.lying(s)) if (!SIM.isStored(s, t.x!, t.y!)) t.x = t.y = undefined;
+    SIM.placeTools(s);
+    const rutor: { x: number; y: number; r: number; d: number }[] = [];
+    for (let y = z.y - 16; y < z.y + z.h + 16; y++) for (let x = z.x - 16; x < z.x + z.w + 16; x++) if (SIM.inMap(x, y) && fri(x, y) && ring(x, y) > SIM.LAGER.bredvid) rutor.push({ x, y, r: ring(x, y), d: SIM.utanforByn(s, x, y) });
+    // rutan utanför byn (langt) och en ruta i byn som ligger längre från lagret (langre) eller närmare det (narmare)
+    const par = rutor.filter(q => q.d >= 3).sort((a, b) => a.r - b.r).map(langt => ({ langt, langre: rutor.find(q => q.d === 0 && q.r > langt.r), narmare: rutor.find(q => q.d === 0 && q.r < langt.r) })).find(q => q.langre && q.narmare);
+    if (!par) return [['två lediga rutor, en utanför byn och en i byn', false]];
+    const band = SIM.newTing(s, k, 1, SIM.BYN); band.x = par.langt.x; band.y = par.langt.y;
+    const prova = (ledig: { x: number; y: number }) => {
+      const c = SIM.cloneState(s), R = SIM.LAGER.bredvid, g = SIM.tingOf(c).find(t => t.id === band.id)!;
+      const fyll = (x: number, y: number) => { if (SIM.inMap(x, y) && !SIM.nagotPa(c, x, y) && !(x === ledig.x && y === ledig.y)) SIM.stacksOf(c).push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x, y }); };
+      for (const q of SIM.zonesOf(c)) for (let y = q.y - R; y < q.y + q.h + R; y++) for (let x = q.x - R; x < q.x + q.w + R; x++) fyll(x, y);
+      for (const q of rutor) fyll(q.x, q.y);
+      SIM.changed(c);
+      const h = SIM.haulJob(c), vill = !!h && h.k === k;
+      const t = { act: 'bara', phase: 'back', tx: g.x! + 0.5, ty: g.y! + 0.5, until: c.now, carry: 0, why: '', ting: [g.id] } as SIM.Task;
+      g.x = g.y = undefined; g.lass = living(c)[0].id; SIM.changed(c); // lyft
+      const b = SIM.backSpot(c, t);
+      return { vill, x: Math.floor(b.x), y: Math.floor(b.y) };
+    };
+    const kvar = prova(par.langre!), in_ = prova(par.narmare!);
+    return [
+      [`bandet skulle läggas på samma ruta igen (${kvar.x}, ${kvar.y}), och ingen lyfter det`, kvar.x === par.langt.x && kvar.y === par.langt.y && !kvar.vill],
+      [`är rutan i byn närmast lagret bärs bandet dit (${in_.x}, ${in_.y})`, in_.x === par.narmare!.x && in_.y === par.narmare!.y && in_.vill],
+    ];
+  },
+};
+
 SCENARIER.utlager = {
   text: 'Steg 16.1.175: en by med fulla lager nära mitten, mat som äts varje dag och frön som sås en gång om året får ett utlager minst LAGER.utMin från mitten, och fröna ligger där medan maten ligger nära mitten',
   kor: () => {
@@ -2408,6 +2509,7 @@ SCENARIER.utlager = {
     // maten (bär) hämtas varje dag, fröna nästan aldrig
     // det andra i lagret hämtas lika ofta som maten (per hög), så att fröna är det enda som hämtas sällan. Hålls så varje timme
     const slag = SIM.SAK_LIST;
+    s.founded = s.now - SIM.FORRAD.forbrukDygn * SIM.DAY; // byn har levt så länge att den vet vad som hämtas sällan (oftaHamtas)
     const anvand = () => { s.forbruk = { bar: 20, rovfron: 0.01 }; for (const k of slag) if (k !== 'bar' && k !== 'rovfron') s.forbruk[k] = 20 / SIM.rutaOf('bar') * SIM.rutaOf(k); };
     anvand();
     // lagren nära mitten fylls med bär, och fröna får ingen plats
@@ -2423,6 +2525,7 @@ SCENARIER.utlager = {
     // får plats där, och fröna bärs ändå till utlagret
     let tomma = 0; for (const a of SIM.stacksOf(s)) if (tomma < 4 && a.k === 'bar' && SIM.zoneAt(s, a.x, a.y) === 0) { a.n = 0; tomma++; }
     SIM.tidy(s);
+    anvand(); SIM.put(s, 'bar', 1); // den första nya maten läggs in medan det finns plats: annars hinner annat fylla rutorna, och då är utlagret enda platsen för den
     // ett par timmar: fröna bärs till utlagret
     const iUt = (a: { x: number; y: number }) => SIM.zonesOf(s).some(z => z.slag === 'utlager' && SIM.inZone(z, a.x, a.y)); // utlagret eller ett till som byn gjort
     let h = 0;

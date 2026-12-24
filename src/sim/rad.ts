@@ -40,7 +40,7 @@
 import { balans } from './balans';
 import { TEK, TEKNIK, TEKTAL } from './teknik';
 import { relation } from './byrel';
-import { dodI, iHuvudbyn, skrivDod } from './klaner';
+import { dodI, hemmaI, skrivDod } from './klaner';
 import { TRONAMN } from './religion';
 import { MARK_IDS, VARLDMARK, VarldMark } from './varldmark';
 import { BYSORTER, radKrok, radNr, VarldRad } from './radtal';
@@ -191,15 +191,14 @@ export function radHallbar(vl: Varlden, r: VarldRad, n: number, t: number) {
 EFTERSTEG.push((s, vl) => { for (const r of vl.rader ?? []) if (r.syn) { kandaKrymper(s, vl, r); r.syn.folk = r.tal.folk; r.syn.styrka = r.tal.styrka; r.syn.resurser = r.tal.rikedom; } });
 // de kända följer byn när den krymper (steg 16.1.122): har folket minskat med d sedan sist, försvinner var och en av de kända
 // som är hemma med chansen d delat med folket förut, viktad efter åldern som kroppens risk att dö (KROPP.dodTakt); den som saknar födelsetid får en (kandFodd, steg 16.3.430). Den som är
-// gäst i huvudbyn (iHuvudbyn), på färd eller leder byn försvinner inte så; den som gått hem (KlanPerson.borta) är hemma.
+// gäst i huvudbyn, på färd (hemmaI i klaner.ts) eller leder byn försvinner inte så; den som gått hem (KlanPerson.borta) är hemma.
 // Är de kända hemma ändå fler än folket, försvinner de äldsta tills antalet stämmer. Den som försvinner får en tid i syn.doda (fastaI och kandIgen hoppar över hen)
 function kandaKrymper(s: State, vl: Varlden, r: VarldRad) {
   const k = r.syn!, fore = k.folk, nu = r.tal.folk, t = r.t;
   for (const q of k.personer) kandFodd(s.seed, k, r.fasta, q, t); // åldern räknas från att hen blev känd, inte från att byn krympte
   if (nu >= fore && k.personer.length <= nu) return;
-  const dod = dodI(k, r.fasta, t), led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn : undefined;
-  const ute = new Set([...(vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []), ...iHuvudbyn(s, k)]);
-  const hemma = k.personer.filter(q => !dod(q) && q.namn !== led && !ute.has(q.namn));
+  const dod = dodI(k, r, t), led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn : undefined;
+  const hemma = k.personer.filter(hemmaI(s, r.nr, k, t)).filter(q => q.namn !== led);
   const levande = k.personer.filter(q => !dod(q)).length;
   if (!hemma.length) return;
   const vikt = (q: typeof hemma[number]) => Math.exp(KROPP.dodTakt * Math.max(0, (t - q.fodd!) / DAY));

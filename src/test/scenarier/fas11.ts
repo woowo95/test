@@ -5527,7 +5527,8 @@ SCENARIER.fastaforst = {
     const mal = grannby(vl, hb, 2, r => !!r.syn);
     const r = SIM.radNr(vl, mal.by!)!, kp = r.syn!.personer[0]!;
     kp.rels = { [a!.id]: { chem: 0.8, op: 0.9, rom: 0, talks: 5, flags: 0 } };
-    const fasta = SIM.fastaI(r, s.now);
+    const lever = SIM.fastaI(r, s.now), ute = new Set([...(vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []), ...s.people.filter(p => p.gast?.klan === r.syn!.id).map(p => p.name)]);
+    const fasta = lever.filter(q => !ute.has(q.namn)), borta = lever.filter(q => ute.has(q.namn)); // på färd eller gäst i huvudbyn: inte hemma (steg 16.3.433)
     const b = SIM.vackTest(s, r.nr)!;
     const finns = fasta.filter(q => b.people.some(p => p.name === q.namn && p.fastRoll === q.roll));
     const led = r.ledare !== undefined ? r.fasta[r.ledare] : undefined, lp = led && b.people.find(p => p.name === led.namn);
@@ -5543,6 +5544,7 @@ SCENARIER.fastaforst = {
     SIM.besokUt(s, sl, s.now);
     return [
       [`de fasta finns i byn (${finns.length} av ${fasta.length}: ${fasta.map(q => `${q.namn} ${q.roll}`).join(', ')})`, fasta.length > 0 && finns.length === Math.min(fasta.length, r.tal.folk)],
+      [`de som är på färd eller gäster i huvudbyn finns inte där (${borta.map(q => q.namn).join(', ') || 'ingen'})`, !borta.some(q => b.people.some(p => p.name === q.namn && p.sex === q.kon && p.fastRoll !== undefined))],
       [`folket är radens antal (${SIM.living(b).filter(p => !p.gast).length} av ${r.tal.folk})`, SIM.living(b).filter(p => !p.gast).length === r.tal.folk],
       [`ledaren har egenskaperna ur sin nyckel (${led?.namn ?? 'ingen ledare'})`, !led || !eg || (!!lp && SIM.STATS.every(k => lp.pot[k] === eg[k]))],
       ['besökaren har sin relation med den fasta', relIn],

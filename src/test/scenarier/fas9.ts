@@ -1704,13 +1704,13 @@ SCENARIER.rollekavild = {
     const s = createState(1, START); s.kal = SIM.nyKalender(s.now, 2);
     let rutor = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (richness(s, 'rolleka', i % SIM.W, Math.floor(i / SIM.W)) > 0.25) rutor++;
     s.kal = SIM.nyKalender(s.now, 0); let istid = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (richness(s, 'rolleka', i % SIM.W, Math.floor(i / SIM.W)) > 0) istid++;
-    const b = createState(3, START); b.kal = SIM.nyKalender(b.now, 2);
-    for (let i = 0; i < 24 * 12 * 6; i++) step(b, 300);
+    // röllekan tas i förbifarten, så antalet i en enda by är slump (0–17 på sex dygn): fyra byar räknas ihop (steg 16.3.490)
+    const plockat = [3, 4, 5, 6].map(seed => { const b = createState(seed, START); b.kal = SIM.nyKalender(b.now, 2); for (let i = 0; i < 24 * 12 * 6; i++) step(b, 300); return b.stat?.samlat_rolleka ?? 0; });
     return [
       [`röllekan är ett lager på kartan (${FYND.rolleka.namn}) och växer på ${rutor} rutor på sommaren`, rutor > 50],
       [`under istiden växer den inte (${istid} rutor)`, istid === 0],
       // det som plockats räknas, inte det som ligger i förrådet: rövarna kan ha tagit det, eller byn använt det
-      [`den som samlar plockar den (${(b.stat?.samlat_rolleka ?? 0).toFixed(1)} plockade på sex dygn)`, (b.stat?.samlat_rolleka ?? 0) >= 1],
+      [`den som samlar plockar den (${plockat.join(', ')} plockade på sex dygn i var sin by, minst en per by i snitt)`, plockat.reduce((a, n) => a + n, 0) >= plockat.length],
     ];
   },
 };

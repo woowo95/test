@@ -1,4 +1,4 @@
-import { gen } from './ord';
+import { gen, sakAgd } from './ord';
 import { TIMMINNEN, binIn, binUt } from './timminne';
 import { kartaBorta } from './ort';
 import { han, mark, tal } from './ord';
@@ -32,7 +32,7 @@ import { SAKER } from './saker';
 import { isLight, kalender } from './tid';
 import { TORST, drickPlats } from './torst';
 import { vattenNu } from './sjo';
-import { DAY, H, HEARTHS, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
+import { DAY, H, HEARTHS, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
 import { allaBarn, drabbadHus, upplev } from './uppvaxt';
 import { VAG, isSoil } from './vag';
 import { VADER, blixtNu, snoPaMarken, torrTim, vaderNu } from './vader';
@@ -248,7 +248,7 @@ export function brandUndan(s: State, p: Person) {
   return n.d > BRAND.hettaR + 0.5 ? undefined : bortFran(s, p, n.i);
 }
 // ljuset från branden (steg 9.2.20): rutorna i brandens kant som inte är släckta, en gång per tid (frågas ofta)
-const ljusMinne = new WeakMap<Brand, { t: number; r: number[] }>();
+const ljusMinne = fragMinne<{ t: number; r: number[] }, Brand>();
 export function brandLjus(s: State): readonly number[] {
   const b = s.brand;
   if (!b) return [];
@@ -507,7 +507,7 @@ function hotar(s: State, b: Brand) {
   return b.r.some(r => ut.at(r[0]) <= BRAND.hot || vardeNara(s, r[0]) >= BRAND.hotVarde);
 }
 // värdet på kartan (grundvärdet av husens bitar, högarna, stationerna och fälten), räknat en gång i timmen
-const vardeKarta = new WeakMap<State, { h: number; v: Float32Array }>();
+const vardeKarta = fragMinne<{ h: number; v: Float32Array }>();
 TIMMINNEN.vardeKarta = { ut: s => { const c = vardeKarta.get(s); return c && { h: c.h, v: binUt(c.v) }; }, in: (s, v) => { const o = v as { h: number; v: string }; vardeKarta.set(s, { h: o.h, v: binIn(o.v, Float32Array) }); } }; // (steg 12.1.248)
 function vardeNara(s: State, i: number) {
   const h = Math.floor(s.now / HOUR);
@@ -606,7 +606,7 @@ export function brinnerSteg(s: State, dtSec: number) {
       const t = pl[Math.floor(ur(s, p.id, 3875) * pl.length)];
       s.ting = tingOf(s).filter(q => q !== t); kartaBorta(s, t);
       count(s, 'brinner plagg');
-      log(s, `${gen(p.name)} ${SAKER[t.k]?.namn ?? t.k} brann upp.`, 'world', [p.id]);
+      log(s, `${gen(p.name)} ${sakAgd(t.k)} brann upp.`, 'world', [p.id]);
     }
   }
 }

@@ -26,6 +26,7 @@
     bild_ringbrynja_jarn: { spel: { ringbrynja_jarn: 'ringbrynja_jarn' }, bars: 'plagg-ringbrynja' },
     bild_barsele_lader: { spel: { barsele_lader: 'barsele' }, bars: 'plagg-barsele' },
     bild_stovlar_lader: { spel: { stovlar_lader: 'stovlar' }, bars: 'plagg-stovlar' },
+    bild_hatt_halm: { spel: { hatt_halm: 'halmhatt_mark' }, bars: 'plagg-hatt' },
     bild_jarnhjalm_jarn: { spel: { jarnhjalm_jarn: 'jarnhjalm_mark' }, bars: 'plagg-jarnhjalm' },
     f9_kappa: { spel: { kappa_ylle: 'kappa_hoprullad' }, ej: ['jamforelse_linnetunika'], bars: 'plagg-kappa' },
     f9_mantel: { spel: { mantel_ylle: 'mantel av ylle (hopvikt på marken)' }, ej: ['tunika av lin (jämförelse)'], bars: 'plagg-mantel' },
@@ -39,6 +40,7 @@
     // ---------- stationer, möbler och byggnader ----------
     f7_harden: { spel: { harden: true } },
     f7_stenhuggarplats: { spel: { stenhuggarplats: true } },
+    f16_lage_stenhuggarplats_liten: { utan: 'ingen av versionerna: stationen blir 4 × 3 rutor i stället, som den valda bilden (steg 16.3.467)' },
     f8_tork: { spel: Object.fromEntries(['kott', 'fisk', 'abborre'].flatMap(k => [0, 1, 2].map(n => [`hang:${k}:${n}`, true]))), del: true },
     f10_stenvagg: { spel: { stenvagg: 'stenvagg_kallmur_hus' }, ej: ['stenvagg_huggen_hus', 'stenvagg_murad_hus'] },
     f10_bur: { spel: { bur: 'f10_bur' } },
@@ -127,8 +129,8 @@
     f9_nat: { spel: { nat: 'f9_nat_hopvikt' } },
     f9_naverask: { spel: { naverask: 'f9_naverask' } },
     f9_skara: { spel: { skara: 'f9_skara' } },
-    f9_ull: { spel: { ull: 'f9_ull' }, del: true },
-    f9_ylle: { spel: { ylle: 'f9_ylle' }, del: true },
+    f9_ull: { utan: 'ersatt av den mindre ritningen som ryms i rutan (f16_hog_ull), i bilder/ull.json' },
+    f9_ylle: { utan: 'ersatt av den mindre ritningen som ryms i rutan (f16_hog_ylle), i bilder/ylle.json' },
     f9_vatskor: { utan: 'ersatt av de större krukorna och näverasken som valdes senare (f9_lerkrukor och f9_naverask); vätskan syns i dem' },
     f9_vedhog: { spel: { ved: 'f9_vedhog_en', ved_nagra: 'f9_vedhog_nagra', ved_manga: 'f9_vedhog_manga' }, ej: ['f9_vedhog_symbol'] },
     f10_vaxljus: { spel: { vaxljus: 'vaxljus_slackt', vaxljus_tand: 'vaxljus_tant' } },
@@ -148,6 +150,8 @@
     f13_torrappel: { spel: { torrappel: true } },
     f13_torrrolleka: { spel: { torrrolleka: true } },
     f13_cider: { spel: { vatska_cider: true } },
+    bild_bolmort: { spel: { bolmort: true } },
+    bild_bolmortsdryck: { spel: { bolmortsdryck: true } },
     bild_ost: { spel: { ost: true } },
     f9_appel: { spel: { appel: 'f9_appel' } },
     f9_appeltrad: { spel: { appeltrad: 'f9_appeltrad' } },
@@ -156,7 +160,7 @@
     f9_brod: { spel: { brod: 'f9_brod' } },
     f9_foder: { spel: { sym_foder: 'f9_foder' } },
     f9_hassel: { spel: { hassel: 'f9_hassel' } },
-    f9_hostack: { spel: { torrgras_manga: 'f9_hostack' } },
+    f9_hostack: { utan: 'ersatt av den mindre ritningen som ryms i rutan (f16_hog_torrgras_manga), i bilder/torrgras_manga.json' },
     f9_jordgubbar: { spel: { jordgubbar: 'f9_jordgubbar' } },
     f9_jordgubbsplanta: { spel: { jordgubbsruta: 'f9_jordgubbsplanta' } },
     f9_kal: { spel: { kal: 'f9_kal_kalhuvud' } },
@@ -164,9 +168,9 @@
     f9_kat_gryta: { spel: { sym_gryta: 'f9_kat_gryta' } },
     f9_kat_soppa: { spel: { sym_soppa: 'f9_kat_soppa' } },
     f9_lovkarve: { spel: { lovkarve: 'f9_lovkarve' } },
-    f9_malt: { spel: { malt: 'f9_malt' } },
+    f9_malt: { utan: 'ersatt av den mindre ritningen som ryms i rutan (f16_hog_malt), i bilder/malt.json' },
     f9_mjolk: { spel: { vatska_mjolk: 'mjolk' } },
-    f9_notter: { spel: { notter: 'f9_notter' } },
+    f9_notter: { utan: 'ersatt av den mindre ritningen som ryms i rutan (f16_hog_notter), i bilder/notter.json' },
     f9_ol: { spel: { vatska_ol: 'ol' } },
     f9_orte: { spel: { vatska_te: 'orte' } },
     f9_ortkruka: { spel: { ortkruka_liten: 'ortkruka' } },
@@ -185,6 +189,7 @@
     f9_far: { spel: { tam_far_1: 1, tam_far_2: 2, tam_far_3: 3 } }, // Björn: ”Använd alla som variationer”, också för geten
     f9_get: { spel: { tam_get_1: 1, tam_get_2: 2, tam_get_3: 3 } },
     f9_hons: { spel: { hons: 'f9_hons' } },
+    f10_djurstorlek: { utan: 'björnens färgläggning åt alla håll, i bjorn.json (djurtillspelet.cjs); djuren ritas inte som egna bilder i registret' },
     // ---------- symbolerna och gränssnittet ----------
     f10_tamhet: { spel: { tamhet: 'symbol_tamhet' } },
     f11_sym_bud: { spel: { sym_bud: 'f11_sym_bud_runsten' } },
@@ -216,6 +221,8 @@
     f11_kartblad: { spel: { sym_kartblad: true } },
     f11_sandebud: { spel: { sym_sandebud: true } },
     f12_sederband: { spel: { 'band:seder': true } },
+    f16_vakt: { spel: { a_vakt: true } },
+    f16_ratt: { spel: { r_bar_grot_fin: true, r_rot_grot_fin: true } },
     // ---------- världskartans tecken ----------
     f11_vagn: { spel: { 'karta:vagn': true } },
     f11_gomma: { utan: 'ersatt av Björns egen ritning på kortet Gömman, fler symboler (f11_gomma_fler)' },
@@ -229,6 +236,8 @@
     f11_utsmyckning: { utan: 'kartans ram, kompassros och havets bilder, ui/pergamentpryd.ts' },
     f11_pergament: { utan: 'pergamentkartans stil, ui/pergament.ts' },
   };
+  // byggda efter svaren om högbilderna och lägena: korten är borta ur valdelen
+  for (const id of ['f7_snoskor', 'f10_djurstorlek', 'f16_vakt', 'f16_ratt', 'bild_hatt_halm', 'bild_bolmort', 'bild_bolmortsdryck']) (window.INBYGGT ||= new Set()).add(id);
   // en rad utan egen val får Björns svar ur forra.json (ja i ett ja/nej-kort är val 1)
   for (const [id, r] of Object.entries(R)) {
     const svar = typeof FORRA !== 'undefined' ? FORRA[id]?.svar : undefined;

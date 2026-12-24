@@ -55,6 +55,7 @@ import { Act, H, HOUR, Person, SEC, State, W } from './typer';
 import { upplev } from './uppvaxt';
 import { husPlats, kanterna } from './varg';
 import { budHindrar } from './kyrka';
+import { skottIHanden } from './vakt';
 
 export const KARTSTRID = balans('kartstrid', {
   ser: 12, // den som är vaken och står så här nära en strid ser den (rutor)
@@ -151,7 +152,7 @@ function flyMal(s: State, p: Person) {
   return { fly, ...(andra.length ? { flyAndra: andra } : {}) };
 }
 // ref = striden (KartStrid.id): uppgiften är stridens, också när byns val ger samma handling av ett annat skäl (larmets hjälpare)
-const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act = 'strid') => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why, ref: g.id, dark: !isLight(s.now) }; }; // dark: hjälparens handling följer dygnet (dygn i ACTS), och utan den valde hen om i varje slag på natten
+const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act) => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why, ref: g.id, dark: !isLight(s.now) }; }; // dark: hjälparens handling följer dygnet (dygn i ACTS), och utan den valde hen om i varje slag på natten
 // handlingen kämpen håller i striden: den som slåss slåss ('strid'), och hjälparen (Kampe.hjalp) har rollen hjälpare som vid ett
 // larm (ROLLACT.hjalpare i roller.ts, steg 16.3.184): hen står bakom vännerna och går inte själv fram
 const stridsAct = (g: KartStrid, k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : stridsArbete(g) ?? 'strid';
@@ -159,6 +160,12 @@ const iStridsUppgift = (p: Person, g: KartStrid, k: Kampe) => p.task?.act === st
 // skälet: den som slåss slåss med någon (stridSkal), den som drog sig undan ropar och står bakom vännerna, och hjälparen vid ett larm hjälper de fallna
 export const ropade = (g: KartStrid, k: Kampe) => g.st.logg.some(r => r.h === 'avstar' && r.a === k.id);
 const stridsWhy = (g: KartStrid, p: Person, k: Kampe) => !k.hjalp ? stridSkal(g, p) : ropade(g, k) ? `Ropar på sina vänner och står bakom dem (${g.orsak})` : `Hjälper de fallna (${g.orsak})`;
+// den som slåss lämnar det hen gjorde och får stridens uppgift: när striden börjar, när hen går in i den, när hen ropar på vänner och när
+// jakten blir en strid (steg 16.3.436). Skotten i bördan tas i handen (skottIHanden), eftersom kämpen räknar med dem, och resten släpps
+function tarStriden(s: State, p: Person, g: KartStrid, k: Kampe, act = stridsAct(g, k)) {
+  skottIHanden(p); avbryt(s, p);
+  stridsUppgift(s, p, g, stridsWhy(g, p, k), act);
+}
 // larmet striden själv ropar (de som slåss ropar, steg 3.7.11), och som rollen hjälpare gäller när striden inte är mot ett hot med en rad i LARMHOT
 const STRIDLARM = 'slagsmål';
 // skälet under striden är en hel mening ur hur man slåss (GOR i AVSIKTER), motståndarna och stridens orsak (steg 15.1.39):
@@ -208,7 +215,7 @@ export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Perso
   (s.kartStrider ??= []).push(g);
   if (stridsArbete(g)) { for (const { task } of sidor.flat()) if (task && task.act === stridsArbete(g)) task.ref = g.id; return g; } // jägaren är kvar i sitt arbete (steg 16.3.401)
   stridRaknas(s, g);
-  if (!sport) for (const p of [...sidor[0], ...sidor[1]]) { avbryt(s, p); stridsUppgift(s, p, g, stridSkal(g, p)); } // brottaren är kvar i matchen (steg 9.2.92)
+  if (!sport) for (const p of [...sidor[0], ...sidor[1]]) tarStriden(s, p, g, st.kampar.find(k => k.pid === p.id)!); // brottaren är kvar i matchen (steg 9.2.92)
   if (!lek && !djur.length) larma(s, STRIDLARM, kampar.length, [...sidor[0], ...sidor[1]].filter(p => p.task?.act !== 'sova' && !p.gast)); // de som slåss ropar (steg 3.7.11): byns larm är bybornas, gästerna ropar det inte (steg B.3)
   return g;
 }
@@ -226,7 +233,7 @@ export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hja
   laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}), ...(anfallen ? overraskad(s, p, g.efter) : {}) });
   ligger(s, g.st, g.st.kampar[g.st.kampar.length - 1]);
   if (g.efter && !hjalp) MED[g.efter.typ]?.(s, g.efter, g.st.kampar[g.st.kampar.length - 1], p); // det stridens slag ger den som kommer senare (steg 12.1.58)
-  avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k));
+  tarStriden(s, p, g, g.st.kampar[g.st.kampar.length - 1]);
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');
 }
 // Hjälparen k i striden mot ett hot, när ingen längre slåss på hens sida: hen väljer sin roll vid larmet på nytt, med dem som står upp nu (rollVid).
@@ -237,7 +244,7 @@ function hjalparenSlass(s: State, g: KartStrid, k: Kampe) {
   if (!p || p.gast || k.sida !== 0 || !hot || !LARMHOT[hot]) return false;
   p.larmRoll = undefined;
   if (rollVid(s, p, hot) !== 'kampe') return false;
-  stridsUppgift(s, p, g, stridSkal(g, p)); count(s, 'kartStridHjalpSlass');
+  stridsUppgift(s, p, g, stridSkal(g, p), stridsArbete(g) ?? 'strid'); count(s, 'kartStridHjalpSlass');
   return true;
 }
 // p är så nära dem som slåss för byn att hen ser striden och kan gå in i den
@@ -294,7 +301,7 @@ function ropaPaVanner(s: State, g: KartStrid, k: Kampe) {
   const q = personAv(s, k);
   if (!q) return;
   // hen tar rollen hjälpare, som vid ett larm (taRoll i roller.ts): mot ett hot med en rad i LARMHOT gäller rollen det hotet, annars stridens eget larm
-  avbryt(s, q); stridsUppgift(s, q, g, stridsWhy(g, q, k), taRoll(s, q, g.efter && LARMHOT[g.efter.typ] ? g.efter.typ : STRIDLARM, 'hjalpare'));
+  tarStriden(s, q, g, k, taRoll(s, q, g.efter && LARMHOT[g.efter.typ] ? g.efter.typ : STRIDLARM, 'hjalpare'));
   const van = (p: Person) => isFamily(q, p) || (s.rels[relKey(p.id, q.id)]?.op ?? 0) > REL.vanOrd;
   const nar = kanGaFram(s, q); // den som är inlåst eller inte kan gå fram till den som ropar kommer inte (humor.ts)
   const hor = living(s).filter(p => p !== q && !g.st.kampar.some(o => o.pid === p.id) && !g.fri?.includes(p.id) && paKartan(p) && !p.svimmat && kanGa(p)
@@ -435,7 +442,7 @@ export function kartStridSteg(s: State, dtSec: number) {
           if (p.svimmat) { if (!g.svimmade?.includes(p.id)) (g.svimmade ??= []).push(p.id); if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } } // kroppen och hälsan avgör vad hen gör
           else if (p.task?.act !== 'buren' && p.task?.act !== 'vila') { avbryt(s, p); p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why: 'Ligger kvar, har svimmat i striden' }; }
         } else if (k.lage === 'strid' || k.lage === 'flykt' || k.lage === 'nere') { // den som står, flyr eller ligger vaken är kvar i striden, också när en skada avbrutit det hen gjorde: den som ligger går inte iväg mot vården förrän striden är slut
-          if (!iStridsUppgift(p, g, k)) { avbryt(s, p); stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(g, k)); } else { p.task!.tx = p.x; p.task!.ty = p.y; }
+          if (!iStridsUppgift(p, g, k)) tarStriden(s, p, g, k); else { p.task!.tx = p.x; p.task!.ty = p.y; }
         } else if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } // den som svimmat: kroppen och hälsan avgör vad hen gör sedan
       }
     }
@@ -625,7 +632,7 @@ FARLIGA.strid = (s, p, minns) => kartStrider(s).filter(g => g.efter?.egen && !g.
   const bybo = (k: Kampe) => { const q = personAv(s, k); return !!q && !q.gast; };
   const hor = LARM.hor * (isLight(s.now) ? 1 : LARM.natt);
   if (!minns && !g.st.kampar.some(k => k.lage === 'strid' && Math.hypot(k.x - p.x, k.y - p.y) < hor)) return [];
-  return g.st.kampar.filter(k => k.lage === 'strid' && !k.hjalp && !g.st.kampar.some(o => o.sida === k.sida && bybo(o))).map(k => ({ x: k.x, y: k.y, namn: k.djur ? kampeSort(k.djur).namn.toLowerCase() : 'fienderna' }));
+  return g.st.kampar.filter(k => k.lage === 'strid' && !k.hjalp && !g.st.kampar.some(o => o.sida === k.sida && bybo(o))).map(k => ({ x: k.x, y: k.y, namn: k.djur ? kampeSort(k.djur).namn.toLowerCase() : 'fienderna', mot: g.st.kampar.filter(o => o.sida !== k.sida && (o.lage === 'strid' || o.lage === 'flykt') && o.pid !== undefined).map(o => o.pid!) }));
 });
 // djuret i en strid på kartan (steg 10.1.17): striden och kämpen, eller inget
 export function djurIKartStrid(s: State, art: string, id?: number) {

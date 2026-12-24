@@ -35,7 +35,6 @@ v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarie
 
 Kvar röda, och varför:
 - tekniktimmar: Björn svarade på kortet b16-3-190 att steget 16.3.190 bockas av och att de röda teknikerna får egna steg. Provchatten mäter om vilka de är.
-- hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
 
 - Björn sa ja i orkesterns chatt den 23 december kl. 16.13 till sex prov, och bara dem: marknadsliv, projekt (kylan), troutifran, klinplan och profetsyn får ändras, och hyllautanplanka får vara rött också när v548 publiceras, eftersom det hör till fasens Balans.
@@ -52,7 +51,8 @@ Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
 - anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
-- kladerforst är rött av slump: någon kommer på kniven efter 51 timmar, kravet är 48. Med sju slumpföljder är mittvärdet 9 timmar både före och efter sömnen (16.1.140), och 2 av 7 går över 48 (före sömnen 53, 5, 9, 54, 6, 31, 8; på 6d7e134f9 51, 5, 9, 60, 6, 30, 8). Förslag: provet kör sju slumpföljder med samma gräns på mittvärdet. Väntar på Björns ja.
+- kladerforst är grönt sedan 16.3.483 (kniven kommer efter 5 timmar, kravet är 48), utan ändring av provet. Det gäller bara om 16.3.483 står kvar (kortet b16-3-larmatt).
+- lyxplats har ett känt fel: grönt på varld bara i slumpföljd 6, rött i 7, 8 och 9 också med 22cbb533a (veden når t.ex. 11,7 dygn mot lyxmålet 5,8, och flera går när lagret redan är fullt). Rättas i 16.3.480 på r163-relation och kommer med v549. Blir det rött i testrundan: leta inte efter orsaken igen och ändra inte provet.
 
 Till testrundan för v548:
 - `npm run hus` har inte blivit klart efter stenfoten (16.3.404). Kör 6 byar i 25 dygn, sedan hela.
@@ -66,6 +66,14 @@ Till fasens Balans, ur mätningen av hyllautanplanka före och efter steg 16.3.4
 - Hyllan är värd 0,114 för byn och ett bälte 0,170 för den som saknar ett (vikterna 0,4 och 0,6 i `PROJEKT_TAL`, nästan samma kostnad). Med avdraget är bältet fortfarande värt 0,056, och det görs om inget annat eget projekt är värt mer.
 - Hyllan stod inom 240 timmar (tio dygn, tio år i spelet) i 2 av 7 körningar före steget och i 3 av 7 efter (dagens slump och sex slumpföljder; dagens slump röd båda gångerna). Det sista repet var borta efter 37 timmar i sex av sju, både före och efter. Slumpföljderna ändrar bara byns slump och inte bybornas, så de första två dygnen är nästan lika i alla sju.
 - Frågan till Balansen: ska en hylla i ett fullt förråd väga mer för byn än ett bälte för en person?
+
+Till fasens Balans, ur mätningen av utlagren (599aa914 på r163-roda, tas in efter v548):
+- Maten efter vintern sjönk från 228 till 121 i median i 15 byar på 35 dygn (35 år i spelet) och var lägre i 11 av dem. Ingen svalt och ingen var hungrig, varken före eller efter. Orsaken är okänd.
+- Uteslutet: byn slutar inte samla för att den tror att lagret är fullt. Platsen för maten låg över målet i alla 102 mätningar i byarna 1001, 88110 och 48515, och för veden i alla utom en. De tre byarna går dessutom åt olika håll (dygn med mat i snitt: 27 till 18, 15 till 12 och 10 till 22), och folkmängden skiljer sig.
+
+Till fasens Balans, ur mätningen av kaninjakt:
+- Björnen dödade en till tre bybor på tio dygn (tio år i spelet) i fem av sex byar på liten karta, och i by 1 dog dessutom åtta och nio av våld. Då vårdar de som är kvar i stället för att skaffa mat.
+- Förslag, om provet kaninjakt blir rött igen för att björnen dödat byn: kör provets by utan björnens anfall (`env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }` på scenariot) med samma krav på jakten. Provet handlar om kaninjakten, och björnen prövas i sina egna prov. Väntar på Björns ja, eftersom provet ändras.
 
 Till fasens Balans, ur mätningen av troutifran (tron som kommer med en inflyttare, `TRO.sprid` i religion.ts):
 - Mätt i testbyn med frö 1511 och olika slump, sex gånger åtta dygn (åtta år i spelet, drygt en vecka i verkligheten). I fem av dem hade den troende 103–202 samtal med 11–16 personer, ungefär ett till två per par och dygn; i den sjätte 664, de flesta under ett enda dygn. Kommentaren vid talet räknar med hundratals på några dygn.
@@ -118,6 +126,20 @@ Uppställning som ändrats i ett scenario och väntar på Björns ja (kortet b16
 Krav som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-yxprov):
 - vardmod (16.3.371): rövarna kommer från byar utan yxor och är inte blodtörstiga. I spelet har byarnas gäng yxor sedan 16.3.269, och då dör den fallne oftast innan någon hinner fram.
 - hamndstrid (16.3.376): de hämndlystna kommer från en by utan yxor, och provet kör 40 byar i stället för 20. Med yxor kommer 2 av 80 snabba undan, utan yxor 11 av 80.
+
+## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
+
+Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra slumpföljder, före och efter ihopslagningen. Inget är ändrat i scenarierna eller i koden. Tas tillsammans med att fritiden går före projekten på dagen.
+
+- krukbranning: röd i 3 av 9 följder på r163-eld och 7 av 9 efter. Krukan bränns som den ska när ägaren bär den till elden, men hen hinner mer sällan: sömnen (16.1.140) tar ungefär 10 % av dygnet och det egna fältet 6–9 %.
+- frotur: ett fel i spelet. Vild rova, vild lök och mara växer bara i högt gräs (`FYND`), men den som kliver på rutan trampar genast ner det till kort gräs (`trampHog` i vag.ts). Av 4 830 rika rutor med vild rova och 4 499 med vild lök i sex byar är 0 rika efter ett enda steg, så rovfrön och vild lök går inte att plocka. Provet är rött när det är rovfrön som fattas. Behöver ett steg.
+- tradplats: grön i 5 av 6 nya följder (i en byggs ingen kolmila). Slumpkänslig som förut.
+- krukstorlek: grön i den vanliga och 4 av 6 nya följder (i två krossas saften inte alls i ett av lägena). Orsaken är inte utredd.
+- forbvagt: grön i den vanliga följden. I 9 av 12 nya är raden om lite sopor mot ved strax över bufferten röd: veden väger ibland mer (40 av 40) och ibland mindre (0 av 40) än soporna, och grenar till förrådet och brottningen väljs före båda. De andra raderna är gröna i alla tolv.
+- turmal: provets läsning är rättad på varld (50064a46) och kommer med nästa ihopslagning.
+- stridenstrid är rött sedan r163-motor (574c58ee), lika rött där (3 omstarter i 48 prov): rättas i 16.3.481.
+- stentur: ett förslag till ändrat prov väntar på Björns svar och ligger i `granskning/stentur.patch` (inte tillämpat; `git apply granskning/stentur.patch`).
+- sarvatten: grönt i den vanliga följden sedan den skadade ropar som i spelet, och i 4 av 6 nya. I de röda kommer någon fram inom en kvart men sitter sedan och trycker på såret i två timmar, bredvid sjön, medan den skadade svimmar av törst: hen har inget kärl med vatten och väljer aldrig att hämta, och ingen annan är inom 30 rutor (TORST.hamtaR). Ett fel i valet, behöver ett steg.
 
 ## Fasens Balans: striderna blev kortare utan känd orsak
 
