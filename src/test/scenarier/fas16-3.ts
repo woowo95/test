@@ -4813,6 +4813,8 @@ SCENARIER.kostation = {
     const enda = Object.entries(STATIONER as Record<string, SIM.StationDef>).filter(([, d]) => d.enda).map(([k]) => k);
     // i byn: lång kö bygger en slaktbänk till, kort kö gör det inte
     const lang = by(20), kort = by(2);
+    // byn delar allt, så att de vuxna inte lägger de tre timmarna på att samla egen mat och egen ved (som i lyxplats): provet gäller kön
+    for (const s of [lang, kort]) Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true });
     const tidLang = korTills(lang, () => banker(lang).length >= 2, 3 * 3600);
     korTills(kort, () => banker(kort).length >= 2, 3 * 3600);
     if (banker(lang).length >= 2) korTills(lang, () => banker(lang).filter(t => isKlar(t)).length >= 2, 3600); // och den blir klar
