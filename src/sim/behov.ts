@@ -748,7 +748,7 @@ export const BRUK_BEHALLARE: BrukRad = {
 };
 // skrifterna (steg 16.3.441, skrift.ts): den som äger ett blad eller en bok behåller den så länge hen själv, familjen eller, efter
 // omtanken om byn, de andra har nytta av att läsa den (lasVarde minst SKRIFT.behall). Ingen saknar en skrift i ett byte: alla i
-// byn läser den var den än ligger. Talet räknas med bruket varje timme (brukTimme); den skrift hen fått sedan dess räknas direkt
+// byn läser den var den än ligger. Talet räknas med bruket varje timme (brukRakna); den skrift hen fått sedan dess räknas direkt
 const lasNu = (s: State, p: Person, t: Ting) => (brukFarskt(s, p) ? p.bruk!.las?.[t.id] : undefined) ?? ovrigtKrok.lasVarde(s, p, t);
 const skrifterAv = (s: State, p: Person) => tingOf(s).filter(t => t.agare === p.id && !!SAKER[t.k]?.skrift);
 export const BRUK_SKRIFT: BrukRad = {
@@ -798,17 +798,14 @@ function brukRad(k: string): BrukRad {
 // vakten för skickligheten (steg 13.9.10): varje sak har sin rad i BRUK, och det som går åt i ett recept är ett material, ett
 // redskap, ett plagg, mat eller ved, aldrig det övriga som ingen saknar. Larmar i npm test och npm run balans (kor.ts)
 export const utanBruk = (ravara = brukKrok.ravara) => Object.keys(SAKER).filter(k => !brukAv(k) || ravara(k) && brukAv(k) === BRUK_OVRIGT).map(k => `${k}: går åt i ett recept men har ingen rad i BRUK`);
-// det p saknar räknas och sparas (p.bruk) bara av klockan (steg 16.3.492): en gång i timmen (brukTimme, raden bruket i TAKTER). Den som
-// frågar om någon som klockan inte räknat än (en nyinflyttad, en gäst) får svaret för läget nu utan att det sparas, som bristNu (projekt.ts)
-export function brukTimme(s: State) { for (const p of living(s)) if (!p.gast) brukSpara(s, p); }
+// det p saknar, räknat en gång i timmen (raden bruket i TAKTER); den som inte räknats den här timmen räknas när hen frågas
+export function brukTimme(s: State) { for (const p of living(s)) if (!p.gast) brukRakna(s, p); }
 function brukRakna(s: State, p: Person) {
   const ut: [number, string][] = [];
   BRUK.forEach((r, i) => { for (const k of r.kandidater(s, p)) if (r.saknar(s, p, k) > 0) ut.push([i, k]); });
-  return ut;
-}
-function brukSpara(s: State, p: Person) {
-  const ut = brukRakna(s, p), skr = skrifterAv(s, p);
+  const skr = skrifterAv(s, p);
   p.bruk = { t: Math.floor(s.now / HOUR), k: ut, ...(skr.length ? { las: Object.fromEntries(skr.map(t => [t.id, ovrigtKrok.lasVarde(s, p, t)])) } : {}) };
+  return ut;
 }
 export const saknarNu = (s: State, p: Person) => saknarLista(s, p).map(e => e[1]);
 const brukFarskt = (s: State, p: Person) => !!p.bruk && p.bruk.t >= Math.floor(s.now / HOUR) - 1;
