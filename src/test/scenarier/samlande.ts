@@ -147,7 +147,9 @@ SCENARIER.samlarklunga = {
     // synhåll går alla dit. Här har en full ruta en hel sak, så att det finns rutor att sprida sig mellan
     const LAG = ['bar', 'rotter'] as const, saker0 = LAG.map(j => SIM.FYND[j].saker);
     for (const j of LAG) SIM.FYND[j].saker = 1;
-    try { for (const seed of [42, 7, 3]) {
+    // tre stränder där det finns minst en sak åt var och en av de fem: med färre går flera till samma ruta, som de ska
+    try { for (const seed of [42, 7, 3, 11, 12, 13, 14, 15, 16, 17, 18, 19]) {
+      if (fall >= 3) break;
       const s = createState(seed, START), tiles = getMap(s.seed).tiles, m = bynsMitt(s);
       for (let k = 0; k < 24 * 60 && Math.floor(SIM.hourOf(s.now)) !== 9; k++) step(s, 60); // på förmiddagen
       // stranden närmast byn med flest bär och rötter inom tre rutor (det samlaren ser och plockar)
@@ -160,7 +162,7 @@ SCENARIER.samlarklunga = {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) n += SIM.sakerPaRutan(s, prov, x + dx, y + dy).reduce((a, q) => a + q.n, 0);
         if (n > bv) { bv = n; bast = i; }
       }
-      if (bast < 0) continue;
+      if (bast < 0 || bv < 5) continue;
       fall++;
       if (process.env.KLUNGA) console.log('strand', seed, bast % W, Math.floor(bast / W), bv, SIM.hourOf(s.now));
       const x0 = bast % W, y0 = Math.floor(bast / W), fem = living(s).filter(q => SIM.ageOf(q, s.now) >= 14).slice(0, 5);
