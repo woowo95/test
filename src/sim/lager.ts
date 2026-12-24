@@ -1533,20 +1533,21 @@ function growOf(s: State, i: number): Zone | undefined {
 // en ny lagerplats nära byns läger (eld och andra lagerplatser), men inte inpå elden. Den första uppdelningen sorterar: maten får den gamla platsen, materialet den nya.
 // Platsen ska gå att gå till från elden: en ö i sjön nära lägret blir ingen lagerplats (då gick bärarna genom vattnet)
 function newZone(s: State) {
-  const zs = zonesOf(s), f = eldPlats(s), z0 = zs[0], g = groundOf(s), kand: { c: Zone; d: number }[] = [];
+  const zs = zonesOf(s), f = eldPlats(s), z0 = zs[0], g = groundOf(s), kand: { c: Zone; d: number }[] = [], langt: typeof kand = [];
   // det mesta som saknar plats hämtas sällan: ett utlager (steg 16.1.175) minst LAGER.utMin från mitten, utan dragningen mot mitten
-  const over = overflow(s), ut = over.length > 0 && over.filter(a => oftaHamtas(s, a.k) < 0).length * 2 > over.length;
+  // finns ingen plats så långt ut blir det en vanlig lagerplats: det som ligger framme behöver plats var den än är
+  const over = overflow(s), sallan = over.length > 0 && over.filter(a => oftaHamtas(s, a.k) < 0).length * 2 > over.length;
   // bara runt byns område (steg 6.2.21): en plats längre ut än nyLagerMax från området blir ändå ingen lagerplats
   const o = omrade(s), r = Math.ceil(LAGER.nyLagerMax + OMRADE.kant) + Math.max(LAGER.nyBredd, LAGER.nyHojd) + 1;
   for (let y = Math.max(0, o.y0 - r); y < Math.min(H - 2, o.y1 + r + 1); y++) for (let x = Math.max(0, o.x0 - r); x < Math.min(W - 2, o.x1 + r + 1); x++) {
     const c: Zone = { x, y, w: LAGER.nyBredd, h: LAGER.nyHojd }, df = Math.hypot(x + c.w / 2 - f.x, y + c.h / 2 - f.y);
     if (df < LAGER.nyEldMin || utanforByn(s, x + (c.w - 1) / 2, y + (c.h - 1) / 2) > LAGER.nyLagerMax || !allUsable(s, c) || strakI(s, c.x, c.y, c.w, c.h) || zs.some(o => overlaps(c, o, LAGER.mellan))) continue; // inte på ett gångstråk (steg 6.2.5)
     const skog = skogI(s, c); // i skogen fälls träden först (steg 3.6.9)
-    if (skog < Infinity && ut) { if (mittAvst(s, c) >= LAGER.utMin) kand.push({ c, d: mittAvst(s, c) + skog * LAGER.skogKost }); continue; }
+    if (skog < Infinity && sallan && mittAvst(s, c) >= LAGER.utMin) langt.push({ c, d: mittAvst(s, c) + skog * LAGER.skogKost });
     if (skog < Infinity) kand.push({ c, d: Math.hypot(x - z0.x, y - z0.y) + skog * LAGER.skogKost + LAGER.mittVikt * mittAvst(s, c) }); // avståndet till mitten väger in (steg 9.4.7)
   }
-  kand.sort((a, b) => a.d - b.d);
-  const best = kand.find(k => findPath(g, f.x + 0.5, f.y + 0.5, k.c.x + 0.5, k.c.y + 0.5))?.c;
+  const narmast = (l: typeof kand) => l.sort((a, b) => a.d - b.d).find(k => findPath(g, f.x + 0.5, f.y + 0.5, k.c.x + 0.5, k.c.y + 0.5))?.c;
+  const utlager = narmast(langt), best = utlager ?? narmast(kand), ut = !!utlager;
   if (!best) return;
   if (skogI(s, best) > 0) best.rojs = true;
   // den nya lagerplatsen får sorten som saknar mest plats (steg 16.1.168). Den första uppdelningen ger maten den gamla platsen närmast elden

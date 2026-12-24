@@ -15516,3 +15516,70 @@ SCENARIER.torrkruka = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.tranglager = {
+  text: 'Steg 16.3.536: en by utan fri mark längre ut än LAGER.utMin rutor, med fulla lager och frön som hämtas sällan, gör en vanlig lagerplats närmare och fröna får plats i den. Med fri mark längre ut gör den ett utlager, också när marken blir fri senare, och utan någon fri mark gör den ingen',
+  kor: () => {
+    // hur långt från byns mitt lagerplatsen eller rutan z ligger
+    const avst = (s: SIM.State, z: { x: number; y: number; w?: number; h?: number }) => { const m = SIM.omrade(s).mitt; return Math.hypot(z.x + (z.w ?? 1) / 2 - m.x - 0.5, z.y + (z.h ?? 1) / 2 - m.y - 0.5); };
+    // maten hämtas varje dag, fröna och skinnen nästan aldrig (som i scenariot utlager)
+    const anvand = (s: SIM.State) => { s.forbruk = { bar: 20, rovfron: 0.01, skinn: 0.01 }; for (const k of SIM.SAK_LIST) if (!(k in s.forbruk)) s.forbruk[k] = 20 / SIM.rutaOf('bar') * SIM.rutaOf(k); };
+    const fron = (s: SIM.State) => SIM.stacksOf(s).filter(a => a.k === 'rovfron' && a.n > 0);
+    const inne = (s: SIM.State, z?: SIM.Zone) => fron(s).filter(a => z && SIM.inZone(z, a.x, a.y)).length;
+    // lagren fylls med bär, och fyra högar av det nya får ingen plats
+    const fyll = (s: SIM.State, k = 'rovfron') => {
+      anvand(s);
+      for (const z of SIM.zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+        const a = SIM.stacksOf(s).find(q => q.x === x && q.y === y && q.n > 0);
+        if (!a) SIM.stacksOf(s).push({ k: 'bar', n: SIM.rutaOf('bar'), c: 1, x, y }); else a.n = Math.max(a.n, SIM.rymdPa(s, x, y, a.k));
+      }
+      SIM.changed(s); SIM.put(s, k, SIM.rutaOf(k) * 4);
+    };
+    const by = () => { const s = SIM.createState(6, START); klockan(s); tandEld(s); s.founded = s.now - SIM.FORRAD.forbrukDygn * SIM.DAY; return s; };
+    // marken som tagen säger är upptagen: av åkrar, eller av skog som byn inte har någon yxa att fälla
+    const trang: Record<string, { stang: (s: SIM.State, tagen: (x: number, y: number) => boolean) => void; oppna: (s: SIM.State) => void }> = {
+      åkrar: {
+        stang: (s, tagen) => {
+          const m = SIM.omrade(s).mitt; let id = s.nextFalt ?? 1; s.falt = [];
+          for (let y = m.y - 40; y <= m.y + 40; y++) for (let x = m.x - 40; x <= m.x + 40; x++) if (SIM.inMap(x, y) && tagen(x, y)) s.falt.push({ id: id++, x, y, w: 1, dir: 1, n: 1, agare: SIM.BYN, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now });
+          s.nextFalt = id;
+        },
+        oppna: s => { s.falt = []; s.nextFalt = (s.nextFalt ?? 1) + 1; },
+      },
+      skog: {
+        stang: (s, tagen) => {
+          s.ting = SIM.tingOf(s).filter(t => t.k !== 'yxa'); SIM.touch(s);
+          const g = SIM.groundOf(s); for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) g.trees[y * SIM.W + x] = tagen(x, y) ? 1 : 0;
+        },
+        oppna: s => { SIM.groundOf(s).trees.fill(0); },
+      },
+    };
+    const langtUt = (s: SIM.State) => (x: number, y: number) => avst(s, { x, y }) >= SIM.LAGER.utMin;
+    const rader: [string, boolean][] = [];
+    for (const [namn, t] of Object.entries(trang)) {
+      // trångt: ingen plats minst utMin rutor ut, men närmare
+      const s = by(); t.stang(s, langtUt(s)); fyll(s);
+      const fore = SIM.zonesOf(s).length, sort = SIM.bristSort(s), ny = SIM.lagerNy(s), z = SIM.zonesOf(s)[fore] as SIM.Zone | undefined;
+      rader.push([`${namn} längre ut: byn gör en vanlig lagerplats närmare än ${SIM.LAGER.utMin} rutor (${z ? `${z.namn}, ${avst(s, z).toFixed(1)} rutor från mitten` : 'ingen'}), med sorten som saknar mest plats (${sort})`, ny && !!z && z.slag !== 'utlager' && z.slag === sort && avst(s, z) < SIM.LAGER.utMin]);
+      let h = 0; while (z && h < 24 && !(fron(s).length && inne(s, z) === fron(s).length)) { anvand(s); kor(s, 1); h++; }
+      rader.push([`och fröna ligger i den efter ${h} timmar (${inne(s, z)} av ${fron(s).length} högar)`, fron(s).length > 0 && inne(s, z) === fron(s).length]);
+      // byggplanen i byn som lever väljer den själv (planLager, varje timme) när det som saknar plats har tagit skada ute länge: skinnen,
+      // som slits mer än fröna. Marken runt lagret är också upptagen, så att det inte kan växa
+      const l = by(), z0 = SIM.zonesOf(l)[0], ut0 = langtUt(l); t.stang(l, (x, y) => ut0(x, y) || SIM.inZone({ x: z0.x - 1, y: z0.y - 1, w: z0.w + 2, h: z0.h + 2 }, x, y) && !SIM.inZone(z0, x, y)); fyll(l, 'skinn');
+      l.utanPlats = { v: 0, t: l.now - 10 * SIM.LAGER.utanDygn * SIM.DAY }; SIM.matUtanPlats(l); const n2 = SIM.zonesOf(l).length; SIM.planLager(l);
+      const egen = SIM.zonesOf(l)[n2] as SIM.Zone | undefined;
+      rader.push([`byggplanen i byn som lever gör den själv för skinn som hämtas sällan (${egen ? `${egen.namn}, ${avst(l, egen).toFixed(1)} rutor` : 'ingen'})`, !!egen && egen.slag !== 'utlager' && avst(l, egen) < SIM.LAGER.utMin]);
+      // marken längre ut blir fri: nästa lagerplats blir ett utlager, och den närmare ligger kvar
+      const ram = (q?: SIM.Zone) => q && `${q.x},${q.y},${q.w},${q.h}`, plats = ram(SIM.zonesOf(s)[fore]); t.oppna(s); fyll(s);
+      const n = SIM.zonesOf(s).length; SIM.lagerNy(s); const ut = SIM.zonesOf(s)[n] as SIM.Zone | undefined, kvar = !!plats && ram(SIM.zonesOf(s)[fore]) === plats;
+      rader.push([`när marken blir fri gör byn ett utlager nästa gång (${ut ? `${ut.namn}, ${avst(s, ut).toFixed(1)} rutor` : 'inget'}), och den närmare lagerplatsen ligger kvar (${kvar ? 'ja' : 'nej'})`, ut?.slag === 'utlager' && avst(s, ut) >= SIM.LAGER.utMin && kvar]);
+      // samma by med fri mark längre ut från början
+      const f = by(); t.stang(f, langtUt(f)); t.oppna(f); fyll(f); const n0 = SIM.zonesOf(f).length; SIM.lagerNy(f); const u = SIM.zonesOf(f)[n0] as SIM.Zone | undefined;
+      rader.push([`fri mark längre ut: byn gör ett utlager (${u ? `${u.namn}, ${avst(f, u).toFixed(1)} rutor` : 'inget'})`, u?.slag === 'utlager' && avst(f, u) >= SIM.LAGER.utMin]);
+      // ingen fri mark alls
+      const i = by(); t.stang(i, () => true); fyll(i); const n1 = SIM.zonesOf(i).length, blev = SIM.lagerNy(i);
+      rader.push([`ingen fri mark: byn gör ingen lagerplats (${n1} före, ${SIM.zonesOf(i).length} efter)`, !blev && SIM.zonesOf(i).length === n1]);
+    }
+    return rader;
+  },
+};
