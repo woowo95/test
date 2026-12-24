@@ -11646,10 +11646,12 @@ SCENARIER.vardmod = {
     // vem: de två gömdas band till den fallne (0–100) och hur långt från hen de gömmer sig; hjalpare = en hjälpare vid larmet är med
     const prov = (band: number[], o: { hjalpare?: boolean; bort?: number; barn?: boolean; ben?: boolean; mod?: number } = {}) => {
       const s = SIM.createState(1, START), e = SIM.eldPlats(s), plats = (dx: number, dy = 3.5) => SIM.freeNear(s, e.x + 0.5 + dx, e.y + dy);
-      const ny = (x: number, alder = 25) => { const p = nyInvanare(s, 'm', alder); Object.assign(p, plats(x)); p.pot = { ...p.pot, empati: 12, mod: 14 }; return p; };
+      const ny = (x: number, alder = 25) => { const p = nyInvanare(s, 'm', alder); Object.assign(p, plats(x)); p.pot = { ...p.pot, empati: 12, mod: 14, styrka: 12, uthallighet: 12, smidighet: 12 }; return p; }; // lika starka: är byborna mycket svagare än gänget vågar ingen vara hjälpare, hur modig hen än är
       const [a, b] = [ny(-2), ny(0)], gomda = band.map((_, i) => ny((o.bort ?? 6) + i * 0.8, o.barn ? 8 : 25)), h = o.hjalpare ? ny(8.5) : undefined;
       const med = [a, b, ...gomda, ...(h ? [h] : [])];
       for (const p of med) Object.assign(p, { traits: [], uppv: undefined, tatuering: undefined });
+      // alla har redan varit med om allt, så att inget annat i byn (sjön som fryser) ändrar någons mod under provet: varje upplevelse fastnar en gång
+      for (const p of med) p.upp = (Object.keys(SIM.UPPLEVELSER) as SIM.UpplevelseTyp[]).flatMap(k => [{ k, a: 5, e: {} }, { k, a: 20, e: {}, v: 1 as const }]);
       s.people = med; s.seder.v.fejd = s.seder.v.krig = 0;
       band.forEach((op, i) => { s.rels[SIM.relKey(gomda[i]!.id, b.id)] = { op, chem: 0, rom: 0, talks: 0, flags: 0 }; });
       if (o.ben) for (const p of gomda) p.skador = [{ d: 'benV', k: 'benbrott', g: 1, b: 0 } as SIM.Skada];
@@ -11659,22 +11661,26 @@ SCENARIER.vardmod = {
       const f = rovarGang(s, 2, plats(-4)), rov = SIM.rovarna(s, f); f.sedd = s.now;
       for (const r of rov) Object.assign(r.pot, { aggression: 8, empati: 12 });
       for (const p of med) p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } };
-      // de gömda är lika rädda: modet sätts så att viljan ligger strax under hjälparens gräns, och hjälparens strax över
-      const rad = SIM.LARMHOT.rovare!, vilja = (p: SIM.Person) => SIM.rovarVilja(s, p) + rad.plus(s, p);
-      const satt = (p: SIM.Person, mal: number) => { let bast = 0, bd = Infinity; for (let m = 0; m <= 20; m += 0.1) { p.pot.mod = m; const d = Math.abs(vilja(p) - mal); if (d < bd) { bd = d; bast = m; } } p.pot.mod = bast; };
-      const stall = () => { if (!o.barn && !o.ben) for (const p of gomda) satt(p, rad.hjalp() - 0.05); if (h) satt(h, (rad.hjalp() + rad.kampe()) / 2); };
+      // de gömda är lika rädda: modet sätts så att deras egen vilja (rovarVilja) ligger strax under hjälparens gräns. Sidornas styrka drar bara
+      // ifrån den, så de går aldrig fram utan tillägget, hur striden än går. Hjälparens vilja med styrkan inräknad ligger strax över gränsen
+      const rad = SIM.LARMHOT.rovare!, egen = (p: SIM.Person) => SIM.rovarVilja(s, p), vilja = (p: SIM.Person) => egen(p) + rad.plus(s, p);
+      const satt = (p: SIM.Person, mal: number, v = vilja) => { let bast = 0, bd = Infinity; for (let m = 0; m <= 20; m += 0.1) { p.pot.mod = m; const d = Math.abs(v(p) - mal); if (d < bd) { bd = d; bast = m; } } p.pot.mod = bast; };
+      const stall = () => { if (!o.barn && !o.ben) for (const p of gomda) satt(p, rad.hjalp() - 0.05, egen); if (h) satt(h, (rad.hjalp() + rad.kampe()) / 2); };
       stall(); stall();
       const g = SIM.kartStridBorja(s, 'skada', [[a, b], rov], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
       // de gömda har valt att gömma sig och står i sitt gömställe, lika långt från striden i alla prov; hjälparen väljer själv
       const val = gomda.map(p => { p.task = undefined; SIM.chooseTask(s, p); const act = (p.task as SIM.Task | undefined)?.act; p.task = { act: 'gomma', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; return act; });
       if (h) { h.task = undefined; SIM.chooseTask(s, h); }
-      const fore = gomda.map(p => SIM.rollVid(s, p, 'rovare')), viljan = gomda.map(vilja), hFore = h && SIM.rollVid(s, h, 'rovare');
+      const fore = gomda.map(p => SIM.rollVid(s, p, 'rovare')), viljan = gomda.map(egen), hFore = h && SIM.rollVid(s, h, 'rovare');
       for (let i = 0; i < 3; i++) SIM.step(s, SIM.nastaSteg(s)); // striden pågår en stund utan att någon ligger: ingen går fram
       const stilla = gomda.every(p => p.larmRoll?.roll === 'gomd');
       // hen har blött så mycket att hen faller ur striden (HALSA.slass)
       const krok = SIM.vardModKrok.mod; if (o.mod !== undefined) SIM.vardModKrok.mod = (x, p) => { const m = krok(x, p); return { ...m, plus: m.plus * o.mod! }; };
       b.skador = [{ d: 'bal', k: 'sticksar', g: 0.8, b: 1 } as SIM.Skada]; b.blod = SIM.HALSA.slass - 0.01;
       const kb = g.st.kampar.find(k => k.pid === b.id)!; kb.skador = [{ d: 'bal', k: 'sticksar', g: 0.8, ny: 1 }];
+      // hen faller fyra rutor från sin vän, åt gömställets håll: hjälparen går inte fram så länge en fiende står inom STRID.vardNara
+      { const ka = g.st.kampar.find(k => k.pid === a.id)!, q = gomda[0]!, l = Math.hypot(q.x - ka.x, q.y - ka.y) || 1, vid = SIM.freeNear(s, ka.x + (q.x - ka.x) / l * 4, ka.y + (q.y - ka.y) / l * 4); kb.x = b.x = vid.x; kb.y = b.y = vid.y; }
+      const radda = gomda.map(egen);
       const roll = gomda.map(() => 'gomd'), lyfte = gomda.map(() => false), slogs = gomda.map(() => false); let tryckt = false, foll = false, hGick = false;
       try {
         for (let i = 0; i < 400 && !g.st.slut && !tryckt; i++) {
@@ -11691,12 +11697,12 @@ SCENARIER.vardmod = {
           if (g.st.logg.some(r => r.h === 'raddar' && r.b === kb.id)) tryckt = true;
         }
       } finally { SIM.vardModKrok.mod = krok; }
-      return { fore, viljan, stilla, roll, lyfte, slogs, tryckt, foll, hFore, hGick, val };
+      return { fore, viljan, radda, stilla, roll, lyfte, slogs, tryckt, foll, hFore, hGick, val };
     };
     const tva = prov([90, 0]), om = prov([0, 90]), hj = prov([90, 90], { hjalpare: true }), bada = prov([90, 90]), langt = prov([90, 0], { bort: SIM.RYKTE.syn + 6 }), barn = prov([100, 100], { barn: true }), ben = prov([100, 100], { ben: true }), stort = prov([90, 0], { mod: 20 });
     const t = (x: { roll: string[] }) => x.roll.join(' och ');
     return [
-      [`de två är lika rädda och gömmer sig när larmet går (viljan ${tva.viljan.map(x => x.toFixed(2)).join(' och ')}, ${tva.fore.join(' och ')}), också när striden börjat och ingen ligger`, Math.abs(tva.viljan[0]! - tva.viljan[1]!) < 0.02 && tva.fore.every(r => r === 'gomd') && tva.val.every(a => a === 'gomma') && tva.stilla],
+      [`de två är lika rädda och gömmer sig när larmet går (viljan ${tva.viljan.map(x => x.toFixed(2)).join(' och ')}, ${tva.fore.join(' och ')}), också när striden börjat och ingen ligger, och är lika rädda när bybon faller (${tva.radda.map(x => x.toFixed(2)).join(' och ')})`, [tva, om, bada, hj].every(x => Math.abs(x.viljan[0]! - x.viljan[1]!) < 0.02 && Math.abs(x.radda[0]! - x.radda[1]!) < 0.02) && tva.fore.every(r => r === 'gomd') && tva.val.every(a => a === 'gomma') && tva.stilla],
       [`när en bybo faller tar den som håller av hen mod till sig och blir hjälpare, och den som inte känner hen stannar (${t(tva)}; med banden omvända ${t(om)})`, tva.foll && om.foll && t(tva) === 'hjalpare och gomd' && t(om) === 'gomd och hjalpare'],
       [`hen lyfter upp den fallne och trycker på såret (${tva.tryckt ? 'ja' : 'nej'}), och slåss inte`, tva.lyfte[0]! && tva.tryckt && !tva.slogs[0] && !tva.lyfte[1]],
       [`av två som håller av den fallne går en (${t(bada)}): den andra ser att hjälpen är på väg`, bada.foll && bada.roll.filter(r => r === 'hjalpare').length === 1],
