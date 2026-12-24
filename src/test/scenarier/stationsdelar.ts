@@ -2,7 +2,7 @@
 import { createState, W, inMap, gridOf, type StationDef, type Station } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, iRing, testBy, klockan, kor, medBank, medHus, medVatska, medVatten, setFood, tandEld } from './hjalp';
+import { SCENARIER, annanSlump, flyttaKlart, iRing, testBy, klockan, kor, medBank, medHus, medVatska, medVatten, setFood, tandEld } from './hjalp';
 
 // den första platsen i ring runt byns mitt där rutorna är fria (ingen station, inget rum, brukbar mark)
 type Fri = (x: number, y: number, w: number, h: number) => boolean;
@@ -535,7 +535,7 @@ SCENARIER.stationsforsok = {
 // ---------- en station är också värd den tid den sparar (steg 16.3.548, stationsTid i projekt.ts) ----------
 SCENARIER.tidsvarde = {
   lang: true,
-  text: 'Steg 16.3.548: en station byn saknar är också värd tiden den sparar: timmarna om dygnet byn lägger på det som går fortare där (s.arbTim), gånger andelen av tiden den sparar mot händerna eller en annan station byn har, räknat som för redskapen. Av två lika byar är slöjdbänken värd mest i den som har mycket sådant arbete, och tiden ger inget i den som inte har något. En handling som väntar på bänken i ett annat led, eller som inte går att göra alls utan den, räknas inte en gång till. Med en färdig bänk är vikten densamma som före steget. I en by som lever räknas timmarna medan bänken står, och när den plockats isär är den värd mer än om tiden inte räknades, och den byggs upp igen',
+  text: 'Steg 16.3.548: en station byn saknar är också värd tiden den sparar: timmarna om dygnet byn lägger på det som går fortare där (s.arbTim), gånger andelen av tiden den sparar mot händerna eller en annan station byn har, räknat som för redskapen. Av två lika byar är slöjdbänken värd mest i den som har mycket sådant arbete, och tiden ger inget i den som inte har något. En handling som väntar på bänken i ett annat led, eller som inte går att göra alls utan den, räknas inte en gång till. Med en färdig bänk är vikten densamma som före steget. I en by som lever och tvinnar mycket räknas timmarna medan bänken står, och när den plockats isär är den värd mer än om tiden inte räknades. Från samma ögonblick står bänken igen tidigare i den byn än i samma by utan timmarna, i fem slumpföljder',
   kor: () => {
     const BANK = 'flatarbank', d = SIM.PROJEKT[BANK]!, fart = SIM.stationDef(BANK)!.fart!, TAL = SIM.PROJEKT_TAL.tidVarde;
     const allt = (s: SIM.State) => SIM.stationsVantar(s)[BANK] ?? [], tid = (s: SIM.State) => allt(s).filter(q => q.led === 4), summa = (r: SIM.StationsVantar[]) => r.reduce((a, q) => a + q.v, 0);
@@ -557,26 +557,29 @@ SCENARIER.tidsvarde = {
     const star = med({ tvinna: 4 }, s => { medBank(s, BANK); }), starUtan = med({}, s => { medBank(s, BANK); });
     const varde = (s: SIM.State) => vikt(s) * d.brist(s);
 
-    // 4. byn lever: repet går åt, så att någon tvinnar nytt. Efter två dygn plockas bänken isär. När den är
-    // borta jämförs dess värde med samma läge utan timmarna i det som går fortare vid den, och byn lever tills den står igen
-    const lev = testBy(25, b => SIM.stationerOf(b).filter(t => t.k === BANK && SIM.isKlar(t)).length === 1 && SIM.living(b).some(p => SIM.kanTek(p, SIM.stationDef(BANK)!)));
-    const FORT = Object.keys(fart).filter(a => !SIM.ACTS[a as SIM.Act].redskap);
-    const timme = () => { fyll(lev); SIM.setAmount(lev, 'rep', 0); kor(lev, 1); };
-    for (let h = 0; h < 48; h++) timme();
+    // 4. byn lever: en by där de vuxna kan grunderna, och allt rep den tvinnar går åt, så att den tvinnar mycket. Efter ett dygn plockas
+    // bänken isär. Från det ögonblicket lever samma by två gånger i varje slumpföljd: som den är, och utan timmarna i det som går
+    // fortare vid bänken (de töms efter varje slag, innan timmen räknar stationens värde), tills bänken står igen
+    const lev = testBy(35, b => SIM.stationerOf(b).filter(t => t.k === BANK && SIM.isKlar(t)).length === 1);
+    for (const p of SIM.living(lev)) p.tek = Object.fromEntries(GRUND.map(t => [t, 1]));
+    const FORT = Object.keys(fart).filter(a => !SIM.ACTS[a as SIM.Act].redskap); // redskapens egna timmar rörs inte
+    const timme = (s: SIM.State, varje?: (b: SIM.State) => void) => { fyll(s); if (!SIM.harReceptVatten(s)) medVatten(s); SIM.setAmount(s, 'rep', 0); kor(s, 1, varje); };
+    const utanTimmar = (b: SIM.State) => { for (const k of FORT) { delete b.arbTim?.[k]; delete b.arbTimNy?.[k]; } };
+    for (let h = 0; h < 24; h++) timme(lev);
     const timmar = lev.arbTim?.tvinna ?? 0;
-    SIM.stationerOf(lev).find(t => t.k === BANK)!.isar = 'rum';
-    let borta = -1, stod = -1, sparar = 0, medTid = 0, utanTid = 0;
-    for (let h = 1; h <= 96 && stod < 0; h++) {
-      timme();
-      const har = SIM.harStation(lev, BANK);
-      if (borta < 0 && !har) {
-        borta = h;
-        const a = SIM.cloneState(lev), b = SIM.cloneState(lev);
-        for (const k of FORT) delete b.arbTim?.[k];
-        rakna(a); rakna(b); sparar = summa(tid(a)) - summa(tid(b)); medTid = plats(a).v; utanTid = plats(b).v;
-      } else if (borta > 0 && har) stod = h;
-    }
-    const nar = (h: number) => h < 0 ? 'inte på 96 timmar' : `efter ${h} timmar`;
+    SIM.stationerOf(lev).find(t => t.k === BANK)!.isar = 'rum'; flyttaKlart(lev);
+    const borta = !SIM.harStation(lev, BANK), rakt = SIM.cloneState(lev), tomt = SIM.cloneState(lev);
+    utanTimmar(tomt); rakna(rakt); rakna(tomt);
+    const sparar = summa(tid(rakt)) - summa(tid(tomt)), medTid = plats(rakt).v, utanTid = plats(tomt).v;
+    const MEST = 48, FOLJDER = 5;
+    const tills = (s0: SIM.State, n: number, varje?: (b: SIM.State) => void) => {
+      const s = annanSlump(SIM.cloneState(s0), n), t0 = s.now; let stod = MEST;
+      for (let h = 0; h < MEST && stod === MEST; h++) timme(s, b => { varje?.(b); if (stod === MEST && SIM.harStation(b, BANK)) stod = (b.now - t0) / SIM.HOUR; });
+      return stod;
+    };
+    const par = Array.from({ length: FOLJDER }, (_, n) => ({ med: tills(rakt, n), utan: tills(tomt, n, utanTimmar) }));
+    const medel = (f: (q: { med: number; utan: number }) => number) => par.reduce((x, q) => x + f(q), 0) / par.length;
+    const visaTim = (f: (q: { med: number; utan: number }) => number) => par.map(q => f(q) >= MEST ? `mer än ${MEST}` : f(q).toFixed(1)).join(', ');
 
     return [
       [`byn som tvinnar rep räknar tiden bänken sparar (${visa(tid(mycket))}), mindre när den tvinnar lite (${visa(tid(lite))}), och den som bara jagar ingen (${visa(tid(inget))})`, Math.abs(summa(tid(mycket)) - vantat) < 1e-6 && Math.abs(summa(tid(lite)) - vantat / 8) < 1e-6 && tid(inget).length === 0],
@@ -585,8 +588,9 @@ SCENARIER.tidsvarde = {
       [`när en annan station i byn gör repet lika fort sparar bänken ingen tid (${visa(annan)})`, annan.length === 0],
       [`med en färdig bänk är vikten densamma som före steget (${vikt(star).toFixed(2)}, värdet ${varde(star).toFixed(3)} mot ${varde(starUtan).toFixed(3)})`, vikt(star) === d.vikt && !allt(star).length && varde(star) === varde(starUtan)],
       [`byn räknar timmarna medan bänken står (${timmar.toFixed(2)} timmar om dygnet på repen)`, timmar > 0],
-      [`en bänk som plockats isär (${nar(borta)}) byggs upp igen (${nar(stod)})`, borta > 0 && stod > borta],
-      [`då är den värd ${medTid.toFixed(2)}, och utan tiden den sparar (${sparar.toFixed(2)}) ${utanTid.toFixed(2)}`, sparar > 0 && medTid > utanTid],
+      [`när bänken plockats isär är den värd ${medTid.toFixed(2)}, och utan tiden den sparar (${sparar.toFixed(2)}) ${utanTid.toFixed(2)}`, borta && sparar > 0 && medTid > utanTid],
+      [`den byggs upp igen i alla ${FOLJDER} slumpföljderna (efter ${visaTim(q => q.med)} timmar)`, par.every(q => q.med < MEST)],
+      [`och tidigare än i samma by utan timmarna (efter ${visaTim(q => q.utan)} timmar): i medel ${medel(q => q.med).toFixed(1)} mot ${medel(q => q.utan).toFixed(1)}, och i ingen senare`, medel(q => q.med) < medel(q => q.utan) && par.every(q => q.med <= q.utan)],
     ];
   },
 };
