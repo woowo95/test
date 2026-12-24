@@ -602,7 +602,8 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   for (const q of minns) for (const f of fron) if (f.k === q[0]) { const n = Math.min(f.n, q[1]); hog(q, n, f.ag); f.n -= n; q[1] -= n; }
   const vardeDa = saker.map(({ l }) => summan(l, varde)), sum = vardeDa.reduce((a, n) => a + n, 0); // utöver fröna, som odlarna fått
   // har raden ändrats sedan dess har byn radens mat och är värd det raden säger (rum), annars är allt som det var
-  const andrad = r.tal.rikedom !== tal.rikedom || (['mat', 'silver'] as const).some(k => Math.floor(r.tal[k]) !== Math.floor(tal[k]));
+  const andrad = r.tal.rikedom !== tal.rikedom || (['mat', 'silver'] as const).some(k => Math.floor(r.tal[k]) !== Math.floor(tal[k]))
+    || ovriga.some(g => (varor[g] ?? 0) !== (minne.varor?.[g] ?? varor[g] ?? 0)); // (ett byte kan vara lika mycket värt åt båda hållen)
   const matNu = andrad ? Math.floor(r.tal.mat) : Math.min(matDa, Math.floor(r.tal.mat));
   // så mycket rikedom raden har kvar när det byn minns ligger ute (under noll när byn är värd mer)
   const kvar = () => { const d = rikedomDelar(b); return r.tal.rikedom - d.hus - d.redskap - d.forrad - sum; };
