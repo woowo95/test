@@ -7378,7 +7378,7 @@ SCENARIER.bojningar = {
 };
 
 SCENARIER.andrasfisk = {
-  text: 'Steg 16.3.497: man rensar bara fisk som man får ta (Behovsstegen och Ägande i fliken Människan). Valet, tiden för arbetet och hämtningen räknar det egna, familjens och byns. Ligger bara någon annans fisk i förrådet väljer hen något annat, hur låg eller hög empatin än är; ligger också byns fisk där rensar hen den, fast den andras ruttnar först, och den andras ligger kvar. Ägaren rensar sin egen, och partnern den också. Samma sak för viltet, grillen, torkställningen, resterna, måltiden vid bordet, veden till bålet och packningen till resan',
+  text: 'Steg 16.3.497: man rensar bara fisk som man får ta (Behovsstegen och Ägande i fliken Människan). Valet, tiden för arbetet och hämtningen räknar det egna, familjens och byns. Ligger bara någon annans fisk i förrådet väljer hen något annat, hur låg eller hög empatin än är; ligger också byns fisk där rensar hen den, fast den andras ruttnar först, och den andras ligger kvar. Ägaren rensar sin egen, och partnern den också. Samma sak för viltet, grillen, torkställningen, resterna, måltiden vid bordet, stenen och flintan som är verktyg i ett hantverk (bensylen), veden till bålet och packningen till resan',
   kor: () => {
     const ut: Koll[] = [];
     const grund = () => {
@@ -7448,6 +7448,29 @@ SCENARIER.andrasfisk = {
     const st = m.s.stackar!.find(a => a.k === 'grillfisk')!, tk = { act: 'maltid', phase: 'go', tx: st.x + 0.5, ty: st.y + 0.5, site: { x: m.p.x, y: m.p.y }, hamta: { grillfisk: 1 }, until: m.s.now + HOUR, carry: 0 } as unknown as SIM.Task;
     m.p.x = st.x + 0.5; m.p.y = st.y + 0.5; m.p.task = tk; SIM.hamtat(m.s, m.p, tk);
     ut.push([`partnerns mat bärs till bordet (${JSON.stringify(tk.items)}), och ingen har stulit`, tk.items?.grillfisk === 1 && !m.agare.stulet?.length]);
+    // hantverken vars verktyg är ett material (skaffa.verktyg, stenen bensylen slipas mot): valet räknar verktyget som hämtningen tar det.
+    // Bara andras sten och flinta räcker inte för den som aldrig stjäl, men byns gör det, och den bärs till arbetet
+    const matVerktyg = Object.values(SIM.GORS).flat().filter(k => Object.keys(SIM.SAKER[k]!.skaffa!.verktyg ?? {}).some(m => !SIM.isTool(m)));
+    const hantverk = (vems: 'andras' | 'byns' | 'ingen', empati: number) => {
+      const { s, p, agare } = grund(); for (const b of ['slojdbank', 'snickarbank']) medBank(s, b); p.pot.empati = empati;
+      for (const k of matVerktyg) { const r = SIM.SAKER[k]!.skaffa!; if (r.tek) p.tek = { ...p.tek, [r.tek]: 1 }; for (const m in r.verktyg) SIM.setAmount(s, m, 0); for (const m in r.av) SIM.setAmount(s, m, 20); }
+      for (const q of vuxna(s)) if (q !== p) SIM.getRel(s, q, p).op = -100; // ingen ger bort sin sten
+      if (vems !== 'ingen') for (const k of ['sten', 'flinta']) SIM.put(s, k, 8, vems === 'andras' ? { [agare.id]: 8 } : undefined);
+      const kan = matVerktyg.filter(k => SIM.canMake(s, p, k)), projekt = !!SIM.receptTill(s, p, 'bensyl');
+      const antal = () => s.ting!.filter(t => t.k === 'bensyl').length, fore = antal(), b = s.stationer!.find(t => t.k === 'slojdbank')!, v = SIM.vidStation(b);
+      p.x = v.x; p.y = v.y; fyll(p);
+      const tk = p.task = { act: 'bensyl', phase: 'go', tx: v.x, ty: v.y, until: s.now + HOUR, carry: 0, tool: 'bensyl', why: '', dark: false } as SIM.Task;
+      let bar = 0; const slut = s.now + 6 * HOUR;
+      while (s.now < slut && (p.task as SIM.Task | undefined) === tk) {
+        for (const q of living(s)) if (q !== p) { fyll(q); q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0, why: '', dark: false } as SIM.Task; }
+        fyll(p); SIM.step(s, 20); bar = Math.max(bar, (tk.items?.sten ?? 0) + (tk.items?.flinta ?? 0));
+      }
+      return { kan, projekt, gjorda: antal() - fore, bar, stulet: agare.stulet?.length ?? 0, kvar: SIM.amountOf(s, 'sten') };
+    };
+    const h0 = hantverk('ingen', 20), h1 = hantverk('andras', 20), h2 = hantverk('byns', 20), h3 = hantverk('andras', 1);
+    ut.push([`hantverken med ett material som verktyg (${matVerktyg.join(', ')}): med bara andras sten och flinta väljer den som aldrig stjäl inget av dem, som utan sten och flinta, och ingen bensyl blir gjord (${JSON.stringify(h1)})`, matVerktyg.includes('bensyl') && matVerktyg.length >= 5 && !h0.kan.length && !h0.gjorda && !h1.kan.length && !h1.projekt && !h1.gjorda && !h1.bar && !h1.stulet]);
+    ut.push([`med byns gör hen alla, och stenen följer med till bensylen och ligger kvar i byn efteråt (${JSON.stringify(h2)})`, h2.kan.length === matVerktyg.length && h2.gjorda === 1 && h2.bar >= 1 && h2.kvar === 8 && !h2.stulet]);
+    ut.push([`den som kan ta av andra väljer dem också med andras (${JSON.stringify(h3)})`, h3.kan.length === matVerktyg.length && h3.gjorda === 1 && h3.bar >= 1]);
     // bålet: valet, tiden för arbetet och veden som tas är det hen kan få. Bara andras ved räcker inte för den som aldrig stjäl, men byns gör det,
     // och den som kan ta av andra får den. Hen går från kroppen, som ligger långt från veden, till graven, som i spelet
     const grav = (ved: 'andras' | 'byns' | 'ingen', empati: number, skand: boolean) => {

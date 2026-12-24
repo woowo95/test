@@ -51,7 +51,7 @@ export const HAMTAS: Partial<Record<Act, Hamtas>> = {};
 // verktyget när det är ett material (stenen bensylen slipas mot): det följer med till platsen och bärs hem igen
 for (const act of Object.keys(GORS) as Act[]) HAMTAS[act] = { av: (s, p, tk) => {
   if (halvOf(s, p, GORS[act]!)) return undefined;
-  const k = borjaTool(s, p, act, tk.tool), av = k ? SAKER[k]?.skaffa?.av : undefined, v = k ? verktygFor(s, k) : undefined;
+  const k = borjaTool(s, p, act, tk.tool), av = k ? SAKER[k]?.skaffa?.av : undefined, v = k ? verktygFor(s, p, k) : undefined;
   return av && v && !isTool(v) ? { ...av, [v]: (av[v] ?? 0) + 1 } : av;
 } };
 // en station eller ett tillbehör till en möbel: receptet när den inte redan är påbörjad (stationer.ts), av det tron äger när
