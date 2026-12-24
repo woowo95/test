@@ -108,9 +108,9 @@ const PLAGG_DEF = {
     forsta: '{namn} gjorde ett {plagg}. De troende bär det gärna.' }, // steg 8.5.15
   mask: { namn: 'Schamanens mask', ord: 'en mask', fler: 'masker', for: 'prast', roll: ['drakt'], plats: 'huvud', mangd: RECEPT.mask.mangd, varme: 0, dygn: 15, vikt: 0.5, tek: 'skinnklader', min: RECEPT.mask.min, slag: ['skinn'],
     forsta: '{namn} gjorde en mask åt schamanen.' }, // steg 8.5.17
-  rustning: { namn: 'Läderrustning', ord: 'en läderrustning', plats: 'yttre', mangd: RECEPT.rustning.mangd, med: RECEPT.rustning.av, varme: 0.1, dygn: 12, vikt: 6, smid: 2, tek: 'rustning', min: RECEPT.rustning.min, slag: ['lader'],
+  rustning: { namn: 'Läderrustning', ord: 'en läderrustning', for: 'vuxen', plats: 'yttre', mangd: RECEPT.rustning.mangd, med: RECEPT.rustning.av, varme: 0.1, dygn: 12, vikt: 6, smid: 2, tek: 'rustning', min: RECEPT.rustning.min, slag: ['lader'],
     skydd: { delar: ['bal', 'armV', 'armH'], tar: { hugg: 0.5, stick: 0.5, slag: 0.33, bett: 0.4 } }, forsta: '{namn} sydde byns första {plagg}.' }, // steg 8.7.1
-  hjalm: { namn: 'Läderhjälm', ord: 'en läderhjälm', plats: 'huvud', mangd: RECEPT.hjalm.mangd, med: RECEPT.hjalm.av, varme: 0.05, dygn: 12, vikt: 1, tek: 'rustning', min: RECEPT.hjalm.min, slag: ['lader'],
+  hjalm: { namn: 'Läderhjälm', ord: 'en läderhjälm', for: 'vuxen', plats: 'huvud', mangd: RECEPT.hjalm.mangd, med: RECEPT.hjalm.av, varme: 0.05, dygn: 12, vikt: 1, tek: 'rustning', min: RECEPT.hjalm.min, slag: ['lader'],
     skydd: { delar: ['huvud'], tar: { slag: 0.33, hugg: 0.2, stick: 0.2 } }, forsta: '{namn} sydde byns första {plagg}.' }, // steg 8.7.2
   mantel: { gravgava: 'farg', namn: 'Mantel', ord: 'en mantel', plats: 'yttre', mangd: RECEPT.mantel.mangd, med: RECEPT.mantel.av, varme: 0.2, dygn: 12, vikt: 2, tek: 'skinnklader', min: RECEPT.mantel.min, slag: ['skinn', 'ull'],
     forsta: '{namn} sydde en {plagg} åt ledaren. Den följer ämbetet, inte personen.' }, // steg 8.3.14
@@ -126,9 +126,9 @@ const PLAGG_DEF = {
   sjal: { gravgava: 'farg', namn: 'Sjal', ord: 'en sjal', plats: 'axlar', mangd: RECEPT.sjal.mangd, varme: 0.1, dygn: 6, vikt: 0.3, tek: 'vavstol', min: RECEPT.sjal.min, slag: ['ull'],
     forsta: '{namn} sydde byns första {plagg}. Den värmer axlarna.' },
   // vapensmidet (steg 12.2.9, Järnet: Järnsakerna): järnhjälmen och ringbrynjan smids i smedjan av järn med läder under
-  jarnhjalm: { namn: 'Järnhjälm', ord: 'en järnhjälm', plats: 'huvud', mangd: RECEPT.jarnhjalm.mangd, med: RECEPT.jarnhjalm.av, varme: 0.05, dygn: 40, vikt: 2, tek: 'vapensmide', min: RECEPT.jarnhjalm.min, slag: ['metall'], station: 'smedja',
+  jarnhjalm: { namn: 'Järnhjälm', ord: 'en järnhjälm', for: 'vuxen', plats: 'huvud', mangd: RECEPT.jarnhjalm.mangd, med: RECEPT.jarnhjalm.av, varme: 0.05, dygn: 40, vikt: 2, tek: 'vapensmide', min: RECEPT.jarnhjalm.min, slag: ['metall'], station: 'smedja',
     skydd: { delar: ['huvud'], tar: { hugg: 0.7, stick: 0.6, slag: 0.6 } }, forsta: '{namn} smidde byns första {plagg}.' },
-  ringbrynja: { namn: 'Ringbrynja', ord: 'en ringbrynja', plats: 'yttre', mangd: RECEPT.ringbrynja.mangd, med: RECEPT.ringbrynja.av, varme: 0, dygn: 40, vikt: 10, smid: 3, tek: 'vapensmide', min: RECEPT.ringbrynja.min, slag: ['metall'], station: 'smedja', tung: true,
+  ringbrynja: { namn: 'Ringbrynja', ord: 'en ringbrynja', for: 'vuxen', plats: 'yttre', mangd: RECEPT.ringbrynja.mangd, med: RECEPT.ringbrynja.av, varme: 0, dygn: 40, vikt: 10, smid: 3, tek: 'vapensmide', min: RECEPT.ringbrynja.min, slag: ['metall'], station: 'smedja', tung: true,
     skydd: { delar: ['bal', 'armV', 'armH'], tar: { hugg: 0.85, stick: 0.6, slag: 0.35, bett: 0.8 } }, forsta: '{namn} smidde byns första {plagg}. Den är det dyraste byn kan göra.' },
   // smycket av järn (steg 12.2.10, Pynt och smycken): ett spänne som smids i smedjan och bärs som halsbandet
   spanne: { gravgava: true, namn: 'Spänne', ord: 'ett spänne', plats: 'smycke', mangd: RECEPT.spanne.mangd, varme: 0, dygn: 40, vikt: 0.05, tek: 'smedja', min: RECEPT.spanne.min, slag: ['metall'], station: 'smedja',
