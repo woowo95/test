@@ -303,10 +303,10 @@ SCENARIER.protes = {
     // gången mätt i byn (steg 16.3.501): samma person går samma sträcka hel, utan ena benet, med träbenet och när träbenet slitits ut
     const gang = createState(3, START), id = SIM.living(gang).find(r => SIM.ageOf(r, gang.now) >= SIM.ALDER.vuxen && SIM.kanGa(r))!.id;
     const jag = (x: SIM.State) => SIM.byId(x, id)!, bort = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => ({ x: jag(gang).x + 14 * x, y: jag(gang).y + 14 * y })).find(m => SIM.inMap(m.x, m.y) && !SIM.blocked(gang, m.x, m.y))!;
-    const rutor = (x0: SIM.State) => { // rutor hen kommer på 8 sekunder mot samma mål
+    const rutor = (x0: SIM.State) => { // rutor hen kommer på ungefär 8 sekunder mot samma mål, utan att hinna fram
       const x = SIM.cloneState(x0), r = jag(x); let n = 0, px = r.x, py = r.y;
       r.task = { act: 'bara', phase: 'go', tx: bort.x, ty: bort.y, until: x.now + SIM.HOUR, carry: 0, why: 'prov', dark: false };
-      for (let i = 0; i < 8 * SIM.SEC / SIM.BEAT; i++) { SIM.step(x, SIM.BEAT); n += Math.hypot(r.x - px, r.y - py); px = r.x; py = r.y; }
+      for (const slut = x.now + 8 * SIM.SEC; x.now < slut;) { SIM.step(x, SIM.BEAT); n += Math.hypot(r.x - px, r.y - py); px = r.x; py = r.y; }
       return n;
     };
     const helG = rutor(gang), j = jag(gang), lakare = SIM.living(gang).find(r => r !== j && SIM.kanVarda(gang, r))!;
@@ -315,7 +315,7 @@ SCENARIER.protes = {
     addTool(gang, 'traben', lakare).agare = 0; vardPa(gang, lakare, j, false);
     const kanMed = SIM.kanGa(j), medG = rutor(gang), sliten = SIM.cloneState(gang), sj = jag(sliten);
     SIM.tingOf(sliten).find(t => t.pa === id)!.c = 1e-7; // träbenet är nästan utslitet, och det vanliga slitaget tar resten
-    for (let i = 0; i < 2 * SIM.HOUR / SIM.BEAT && sj.protes; i++) SIM.step(sliten, SIM.BEAT);
+    for (const slut = sliten.now + 2 * SIM.HOUR; sliten.now < slut && sj.protes;) SIM.step(sliten, SIM.BEAT);
     const borta = !SIM.tingOf(sliten).some(t => t.pa === id), kanSliten = SIM.kanGa(sj), slitenF = SIM.kroppFaktor(sj, sliten.now), medF = SIM.kroppFaktor(j, gang.now);
     // den som mist foten och har träben, och sedan mister hela benet: träbenet lossnar, är kvar som hens och sätts på det som är kvar
     const e = createState(1, START), [f, fv] = SIM.living(e).filter(r => SIM.ageOf(r, e.now) >= SIM.ALDER.vuxen);
