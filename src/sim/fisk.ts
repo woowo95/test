@@ -181,6 +181,7 @@ export function vittja(s: State, p: Person, m: Mjarde, t: Task) {
     }
     if (m.fisk[k] > 0) m.n += Math.ceil(m.fisk[k] / per); else delete m.fisk[k];
   }
+  t.ag = Object.fromEntries(Object.entries(t.items ?? {}).map(([k, n]) => [k, { [p.id]: n }])); // fångsten är hens som vittjade (kultingen: steg 10.10.13)
   if (trasig(m) && !m.n) s.mjardar = s.mjardar?.filter(q => q !== m);
   count(s, 'mjardeVittjad');
 }
