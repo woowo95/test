@@ -114,8 +114,10 @@ Kvar från 16.1:
 
 ## När varld (v548) slås ihop med r163-hop2: uppgraderingarna måste numreras om
 
-- v548 sparar byar med sparversion 85 (banret på hela rutor). r163-hop2 har redan 85–104 till annat, och uppgraderingen kör bara nummer som är högre än byns. Hop2:s nuvarande 85 skulle alltså aldrig köras på Björns by. Hop2:s 85–104 flyttas därför ett steg upp (86–105), också där proven och `SVAMP_V` nämner numren, och varlds 85 behålls. Banrets uppgradering (104 på hop2) är då dubbel men gör inget andra gången.
-- Pröva med en by som sparats av v548: alla uppgraderingar från 86 ska köras på den. Publicera inte v549 innan det är gjort.
+- Görs i samma ihopslagning som tar in varld, först när v548 är publicerad och dess nummer ligger fast. v548 sparar byar med sina egna nummer (nu 85, banret på hela rutor), och r163-hop2 har redan 85–104 till annat. Uppgraderingen kör bara nummer som är högre än byns, så hop2:s skulle hoppas över på Björns by.
+- Räkna fram flytten ur varlds högsta nummer då: hop2:s uppgraderingar från 85 flyttas så långt att den första hamnar närmast efter det, också där proven och `SVAMP_V` nämner numren. Varlds egna behålls. Banrets uppgradering är då dubbel men gör inget andra gången.
+- Provet laddar en by som sparats av den publicerade v548 och en från v547, och visar att varje uppgradering på hop2 körs exakt en gång på båda. Publicera inte v549 innan det är grönt.
+- Grenar som slås ihop efter det får sina nummer flyttade på samma sätt i sin ihopslagning.
 
 ## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
