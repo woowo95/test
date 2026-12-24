@@ -1287,8 +1287,8 @@ function hemMedLast(s: State, p: Person, tk: Task) {
 // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt
 function passetKlart(s: State, p: Person, tk: Task) {
   const r = tk.res;
-  // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, eller när det turen hämtar nått sitt tak, också om passet har tid kvar
-  const racker = tk.tandmat ? !tinderShort(s) : !!tk.hamtar && overTaket(s, tk.hamtar) || turenFyllt(s, p, tk);
+  // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, eller när det turen hämtar nått sitt tak, också om passet har tid kvar ('en': turen som valdes över taket är en börda)
+  const racker = tk.tandmat ? !tinderShort(s) : !!tk.hamtar && overTaket(s, tk.hamtar) || tk.fyller === 'en' || turenFyllt(s, p, tk);
   if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now) && !racker) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
   else p.task = undefined;
 }

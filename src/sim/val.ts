@@ -1666,10 +1666,9 @@ function pavagHos(s: State, q: Person, barBara = false): Record<string, number> 
 const anar = (s: State, p: Person) => p.varsel ? varselSamla(s, p) : 0;
 // byn har mindre av resursen k än sin buffert, med det p själv redan bär (bar, i dygn): samma fråga när någon väljer och på turen
 const underByns = (s: State, p: Person, k: Resurs, bar = 0) => { const R = FORRADSMAL[k], a = s.delning?.andel ?? 1; return r3(R.haller(s)) * R.bynsAndel(s) + bar * a < buffert(s, k, anar(s, p)) * a; };
-// det de andra har på väg in av resursen k, i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller). Under
-// bufferten räknas bara det de redan bär: det någon är ute efter mättar och värmer ingen än, och arbetarna säger hur många som går
-// (arbetsTimme, steg 6.1.13). Över den räknas också det de är ute efter, så att två inte fyller samma plats (steg 16.3.480)
-function pavagDygn(s: State, p: Person, k: Resurs, barBara = underByns(s, p, k)) {
+// det de andra har på väg in av resursen k, i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller); barBara =
+// bara det de redan bär (turenFyllt)
+function pavagDygn(s: State, p: Person, k: Resurs, barBara = false) {
   let n = 0;
   for (const q of living(s)) if (q !== p && q.task) n += iResurs(k, pavagHos(s, q, barBara));
   return n / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
@@ -1707,8 +1706,9 @@ export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.
 export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number, extraFam = 0) {
   const R: Forradsmal = FORRADSMAL[k], delas = s.delning?.andel ?? 1, b = buffert(s, k, mer);
   const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;
-  // med byns del av det de andra har på väg in (pavagDygn, steg 16.3.480)
-  const harBy = by + pavagDygn(s, p, k) * delas;
+  // över bufferten räknas byns del av det de andra har på väg in med, så att två inte fyller samma plats (steg 16.3.480). Under den är det
+  // arbetarna som räknas (arbetsTimme, steg 6.1.13: så många som behövs för det som fattas): det som är på väg mättar och värmer ingen än
+  const harBy = by < malBy ? by : by + pavagDygn(s, p, k) * delas;
   const under = (x: number, mal: number) => clamp(FORRAD.behovTomt - x / mal * (FORRAD.behovTomt - R.min), R.min, FORRAD.behovMax);
   const wBy = (malBy > 0 && harBy < malBy ? under(harBy, malBy) : R.min * resursKvar(k, harBy, malBy, takBy)) * omtanke(s, p);
   // gränsen i hela saker (steg 16.3.408): per är familjens del av det byn gör av med på ett dygn. Delar byn nästan allt är gränsen

@@ -1528,6 +1528,61 @@ SCENARIER.lyxplats = {
   }),
 };
 
+// steg 16.3.480: en by med 40 personer som delar allt, och förrådet av resursen k på del av bufferten. Alla är lediga när timmen börjar.
+// tomma: turerna för resursen som slutar inom en minut utan att något plockats eller huggits, alla: alla turerna, over: så långt över taket förrådet
+// kom när en börda lades in (i delar av taket)
+function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
+  const s = SIM.createState(fro, START); while (living(s).length < 40) nyInvanare(s, living(s).length % 2 ? 'k' : 'm', 30);
+  klockan(s, 10); tandEld(s); tandOchFlinta(s); SIM.setAmount(s, 'ved', 300); setFood(s, 600);
+  // resursen på del av bufferten, och den andra på det dubbla
+  const till = (r: 'mat' | 'ved', d: number) => { let n = 600; const R = SIM.FORRADSMAL[r]; for (let i = 0; i < 6; i++) { n = Math.max(1, n * d * SIM.buffert(s, r) / Math.max(1e-6, R.haller(s))); if (r === 'mat') setFood(s, Math.round(n)); else SIM.setAmount(s, 'ved', Math.round(n)); } };
+  if (k === 'ved') SIM.setAmount(s, 'grenar', 0); // grenarna är också bränsle
+  till(k === 'mat' ? 'ved' : 'mat', 2); till(k, del); s.arbBehov = undefined; SIM.arbetsTimme(s);
+  Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true }); // byn delar allt hela tiden
+  const R = SIM.FORRADSMAL[k], turer = new Map<number, { t: SIM.Task; fran: number; bar: boolean }>(), start = R.haller(s) / SIM.buffert(s, k);
+  for (const p of living(s)) p.task = undefined;
+  let tomma = 0, alla = 0, over = 0, forr = R.nu(s);
+  for (const slut = s.now + SIM.HOUR - 10 * SIM.MIN; s.now < slut;) {
+    SIM.step(s, Math.min(5, SIM.nastaSteg(s)));
+    const nu = R.nu(s); if (nu > forr + 1e-9) over = Math.max(over, nu / SIM.lyxtak(s, k) - 1); forr = nu;
+    for (const p of living(s)) {
+      const t = p.task, o = turer.get(p.id);
+      if (o && o.t !== t) { alla++; if (!o.bar && s.now - o.fran < SIM.MIN) tomma++; turer.delete(p.id); }
+      if (t && !turer.has(p.id) && SIM.ACTS[t.act].behov === k && /^(Byn behöver (mat|ved)|Mer (mat|ved) till)/.test(t.why ?? '')) turer.set(p.id, { t, fran: s.now, bar: false });
+      const n = turer.get(p.id); if (n && t) n.bar ||= !!t.carry || Object.values(t.items ?? {}).some(x => x > 0);
+    }
+  }
+  return { start, tomma: tomma * 60 / 50, alla, over };
+}
+SCENARIER.turslut = {
+  lang: true,
+  text: 'Steg 16.3.480: valet och turen räknar det andra har på väg in i förrådet så att ingen väljer en tur som slutar direkt (Förråden, i fliken Människan). I en by med 40 personer som delar allt och har maten på hälften av bufferten, eller strax under den, och i en där alla blir lediga samtidigt med ont om ved, börjar ingen samma tur om och om igen och går hem tom, och förrådet stannar vid taket. Över bufferten väger resursen mindre när andra har mycket av den på väg in',
+  env: { BALANS: 'val.forbTek=0,sport.folj=0' }, // ingen ny teknik lockar och ingen följer med på en match, som i lyxplats
+  kor: () => {
+    const ut: [string, boolean][] = [], snitt = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
+    const rad = (vad: string, x: ReturnType<typeof turTimme>[]) => {
+      const n = snitt(x.map(q => q.tomma)), alla = x.reduce((a, q) => a + q.alla, 0);
+      // före steget slutade ungefär 15 i timmen så (steg som larmet, hungern och en tömd plats), och när valet och turen räknade olika flera hundra
+      ut.push([`${vad} (${x.map(q => q.start.toFixed(2)).join(', ')} av bufferten): ${n.toFixed(1)} turer i timmen slutar tomma inom en minut (${x.map(q => q.tomma.toFixed(0)).join(', ')}, av ${alla} turer)`, alla > 0 && n <= 15]);
+      ut.push([`${vad}: förrådet stannar vid taket (som mest ${x.map(q => (q.over * 100).toFixed(0)).join(', ')} % över när en börda lades in)`, x.every(q => q.over <= 0.1)]);
+    };
+    rad('maten på hälften', [6, 7, 8, 9].map(f => turTimme(f, 'mat', 0.5)));
+    rad('maten strax under', [6, 7, 8, 9].map(f => turTimme(f, 'mat', 0.9)));
+    rad('veden på hälften', [6, 7].map(f => turTimme(f, 'ved', 0.5)));
+    // vikten för byns del med nio andra som är ute efter bär, och med dem hemma: mat mellan bufferten och taket
+    const b = lagerBy(20, 12, 9, false), p = vuxna(b.s)[0]!, andra = vuxna(b.s).filter(q => q !== p).slice(0, 9);
+    const vikt = (ute: boolean, dygn: number) => {
+      b.matTill(dygn * SIM.buffert(b.s, 'mat'));
+      for (const q of living(b.s)) q.task = undefined;
+      if (ute) for (const q of andra) q.task = { act: 'samla', phase: 'do', tx: q.x, ty: q.y, until: b.s.now + 30 * SIM.MIN, carry: 0, why: '', dark: false } as SIM.Task;
+      const j = SIM.jagVikt(b.s, p, 'mat', SIM.foodDays(b.s), 0); return { w: j.wBy, har: j.by / j.malBy };
+    };
+    const hemma = vikt(false, 1.2), borta = vikt(true, 1.2);
+    ut.push([`över bufferten (${hemma.har.toFixed(2)} gånger den) väger maten mindre när ${andra.length} andra är ute efter den (${borta.w.toFixed(3)} mot ${hemma.w.toFixed(3)})`, hemma.har > 1 && borta.w < hemma.w]);
+    return ut;
+  },
+};
+
 SCENARIER.buffertjag = {
   text: 'Steg 16.3.91: bufferten för ved och material räknas per jag, som maten: byn har sin för det byn äger, familjen sin för det familjen äger och personen sin för det egna. I en by där hälften av det man skaffar går till byn (andelen 0,5) och byns förråd är fullt av byns ved hämtar den vars familj inte äger någon ved egen ved, men inte när familjen äger sin del. Byns buffert ändras inte av det en familj äger: när byns egen ved är under byns del av bufferten hämtar folk ved åt byn också när familjerna äger mer ved än hela bufferten, och byns dygn är desamma. Den som är sin egen familj och äger familjens del men själv har ved för kortare tid än bufferten hämtar egen ved (personens del). Grenarna (ett material) följer samma regel',
   kor: () => {
