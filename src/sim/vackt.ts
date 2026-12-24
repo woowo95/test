@@ -312,6 +312,7 @@ export function byggFardigt(b: State, h: Hus) {
   for (const a of inne) put(b, a.k, a.n, a.ag, a.c);
   changed(b); h.barUt = undefined; touch(b);
   urVagen(b);
+  gorPlats(b); // huset kan ha flyttat en lagerplats som låg i vägen: det som låg där får plats igen direkt, som när allt läggs ut
 }
 // det som stod ute där huset byggdes har fått sitt mål (flyttUrVagen i stationer.ts): i en by som levt är det redan buret eller
 // uppbyggt på en ny plats när huset står. Finns ingen plats är stationen borta, och stallUt prövar den igen (steg 16.3.453)
@@ -630,7 +631,6 @@ function iLagret(b: State) {
   const h = a.v > 0 && !housesOf(b).some(q => q.fn === 'forrad') && kanTimra(b) ? planeraHus(b, 'forrad', a) : undefined;
   if (!h) return false;
   byggFardigt(b, h);
-  gorPlats(b);
   return true;
 }
 // det som inte fått plats i lagret ligger bredvid: byn gör lagret större eller en ny lagerplats, som när den lever (lagerStorre
