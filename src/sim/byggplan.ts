@@ -544,7 +544,7 @@ const byggaUt: AtgardDef = {
 };
 // en flygel (steg 16.3.8): en ny rektangel med de inre måtten iw×ih mot sidan side av husets rektangel r, i början (t = 0), mitten
 // (0,5) eller slutet (1) av väggen. Den delar en rad väggrutor med r, ingen golvruta i den ena ligger i någon av husets rektanglar,
-// och minst en ruta av den gemensamma väggen har golv på båda sidor: rutan mitt på den delen blir en öppning (oppnas). Ritningen är
+// och minst en ruta av den gemensamma väggen har golv på båda sidor: den av dem som är närmast mitten blir en öppning (oppnas). Ritningen är
 // flygelns rutor utanför huset. Marken prövas som för en förlängning
 function flygel(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', t: number, iw: number, ih: number, okAt: (i: number) => boolean): Forslag | undefined {
   const w = iw + 2, hh = ih + 2, py = r.y + Math.floor((r.h - hh) * t), px = r.x + Math.floor((r.w - w) * t);
@@ -555,7 +555,12 @@ function flygel(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', t: number
   const lod = side === 'v' || side === 'o', vx = side === 'o' ? r.x + r.w - 1 : r.x, vy = side === 's' ? r.y + r.h - 1 : r.y;
   const a0 = lod ? Math.max(r.y, R.y) + 1 : Math.max(r.x, R.x) + 1, a1 = lod ? Math.min(r.y + r.h, R.y + R.h) - 2 : Math.min(r.x + r.w, R.x + R.w) - 2;
   if (a1 < a0) return undefined;
-  const mitt = a0 + Math.floor((a1 - a0) / 2), op = lod ? { x: vx, y: mitt } : { x: mitt, y: vy };
+  // ... eller så nära mitten som rutan innanför är fritt golv: mitt för en mellanvägg eller en station gick rummet aldrig att nå
+  const mitt = a0 + Math.floor((a1 - a0) / 2), vagg = (k: number) => lod ? { x: vx, y: k } : { x: k, y: vy }, st = stationRutor(s).at;
+  const fritt = (k: number) => { const q = vagg(k), x = q.x + (side === 'v' ? 1 : side === 'o' ? -1 : 0), y = q.y + (side === 'n' ? 1 : side === 's' ? -1 : 0); return bitAt(s, x, y)?.k !== 'vagg' && !st.has(y * W + x); };
+  const k = Array.from({ length: a1 - a0 + 1 }, (_, i) => a0 + i).sort((p, q) => Math.abs(p - mitt) - Math.abs(q - mitt)).find(fritt);
+  if (k === undefined) return undefined;
+  const op = vagg(k);
   const g = gridOf(s), M = PLATS.husMellan, ritning: Andring[] = [];
   // husets dörr får inte hamna inne i flygeln
   if (bitsOf(s).some(b => b.hus === h.id && b.k === 'oppning' && b.x >= R.x && b.x < R.x + R.w && b.y >= R.y && b.y < R.y + R.h)) return undefined;
