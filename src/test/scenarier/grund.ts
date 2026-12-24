@@ -1027,6 +1027,7 @@ const flodBy = () => {
 };
 SCENARIER.oversvamning = {
   lang: true,
+  env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 6 dödar den annars de vuxna, och här prövas vad vattnet gör
   text: 'Steg 3.8.3: översvämningen kommer ibland på våren och hösten. Efter ett långt regn stiger sjön en ruta i taget en till tre rutor upp på land, står kvar ett par dygn och sjunker. Maten under vatten förstörs, lätta saker (grenar) flyter bort ute, tunga saker (sten) ligger kvar och slits fortare, fält under vatten dör och ingen står i vattnet. Efteråt är stranden som förut',
   kor: () => {
     // en by vars vårtid just börjat och har en översvämning som når minst två rutor upp på land
@@ -1050,15 +1051,16 @@ SCENARIER.oversvamning = {
     for (let i = 0; i < W * W; i++) if (land[i] === 1 && g[i] !== T.Sten && !SIM.isStored(s, i % W, Math.floor(i / W))) strand.push({ x: i % W, y: Math.floor(i / W) });
     strand.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
     const [pb, pg, ps] = [strand[0], strand.find(p => Math.hypot(p.x - strand[0].x, p.y - strand[0].y) >= 3)!, strand.find(p => Math.hypot(p.x - strand[0].x, p.y - strand[0].y) >= 12)!];
-    s.stackar!.push({ k: 'grenar', n: 8, c: 1, x: pg.x, y: pg.y }, { k: 'sten', n: 3, c: 1, x: ps.x, y: ps.y });
+    s.stackar!.push({ k: 'grenar', n: 8, c: 1, x: pg.x, y: pg.y });
     SIM.tidy(s);
     const pf = strand.find(p => Math.hypot(p.x - strand[0].x, p.y - strand[0].y) >= 9)!;
     s.falt = [{ id: 1, x: pf.x, y: pf.y, w: 1, dir: 1, n: 1, agare: -1, steg: 'vaxer', klara: 0, kvar: 0, sadda: 1, groda: 'arter', vuxit: 0, rord: s.now } as SIM.Falt];
     s.nextFalt = 1; s.byggV = (s.byggV ?? 0) + 1;
     const hog = (k: string, p: { x: number; y: number }) => (s.stackar ?? []).find(a => a.k === k && a.x === p.x && a.y === p.y);
-    // all sten i byn: på marken, i lagren och den som bärs (byn kan bära in stenen; vattnet ska inte ta den)
-    const allSten = () => (s.stackar ?? []).reduce((a, q) => a + (q.k === 'sten' ? q.n : 0), 0) + living(s).reduce((a, p) => a + ((p.task?.items as Record<string, number> | undefined)?.sten ?? 0), 0);
-    const sten0 = allSten();
+    // stenen följs på sin egen ruta från det att vattnet når den tills det är som högst: ingen går ut i vattnet efter den (raden om det
+    // nedan), så det som försvinner därifrån har vattnet tagit. Byns andra stenar hämtas och används och räknas inte
+    let stenNadd: number | undefined, stenKvar = 0;
+    const foljSten = () => { if (!SIM.iVattnetNu(s, ps.y * W + ps.x)) return; const n = hog('sten', ps)?.n ?? 0; stenKvar = stenNadd === undefined ? n : Math.min(stenKvar, n); stenNadd ??= n; };
     const slit0 = wearMult(s, ps.x, ps.y);
     // tills vattnet står som högst
     let hogst = 0, iVattnet = 0, slit1 = 0, q2: State | undefined;
@@ -1070,16 +1072,16 @@ SCENARIER.oversvamning = {
       let del = 1;
       if (!lagt && SIM.flodNiva(s, s.now + HOUR) > (s.flod?.niva ?? 0)) {
         kor(s, 11 / 12);
-        s.stackar!.push({ k: 'rotter', n: 200, c: 1, x: pb.x, y: pb.y }); SIM.tidy(s);
+        s.stackar!.push({ k: 'rotter', n: 200, c: 1, x: pb.x, y: pb.y }, { k: 'sten', n: 3, c: 1, x: ps.x, y: ps.y }); SIM.tidy(s); // stenarna också: byn bär annars hem dem före vattnet
         lagt = true; del = 1 / 12;
       }
-      kor(s, del, s => { if (s.flod) for (const p of living(s)) if (p.task?.act === 'bara' && SIM.iVattnetNu(s, Math.floor(p.task.ty) * W + Math.floor(p.task.tx))) malIVatten++; });
+      kor(s, del, s => { foljSten(); if (s.flod) for (const p of living(s)) if (p.task?.act === 'bara' && SIM.iVattnetNu(s, Math.floor(p.task.ty) * W + Math.floor(p.task.tx))) malIVatten++; });
       if ((s.flod?.niva ?? 0) > hogst) { hogst = s.flod!.niva; slit1 = wearMult(s, ps.x, ps.y); }
       if (!q2 && hogst >= 2) q2 = cloneState(s);
       iVattnet = Math.max(iVattnet, living(s).filter(p => SIM.iVattnetNu(s, Math.floor(p.y) * W + Math.floor(p.x))).length);
     }
     const vatten1 = SIM.vattenNu(s).filter(t => t === T.Vatten).length;
-    const barKvar = hog('rotter', pb)?.n ?? 0, grenKvar = hog('grenar', pg)?.n ?? 0, stenKvar = allSten() - sten0 + 3;
+    const barKvar = hog('rotter', pb)?.n ?? 0, grenKvar = hog('grenar', pg)?.n ?? 0;
     const faltDog = (s.stat?.['drankt falt'] ?? 0) >= 1, frost = s.stat?.frostdod ?? 0;
     // efter tidsåldern: vattnet är tillbaka vid stranden och stenen ligger kvar
     kor(s, (m.slut - s.now) / HOUR + 1);
@@ -1151,7 +1153,7 @@ SCENARIER.oversvamning = {
       [`sjön svämmar över ${hogst} rutor upp på land (${vatten0} → ${vatten1} rutor vatten)`, hogst >= 2 && vatten1 > vatten0],
       [`maten på stranden förstördes (${s.stat?.['flod mat'] ?? 0} rötter; resten bars in innan, ${barKvar} kvar av 200)`, barKvar === 0 && (s.stat?.['flod mat'] ?? 0) > 0],
       [`grenarna flöt bort (${grenKvar} kvar av 8)`, grenKvar === 0],
-      [`vattnet tog ingen sten (${stenKvar} av 3 kvar i byn) och den slits fortare i vattnet (${slit0.toFixed(2)} → ${slit1.toFixed(2)})`, stenKvar === 3 && slit1 > slit0 * 2],
+      [`vattnet tog ingen sten (${stenKvar} av ${stenNadd ?? 0} kvar på rutan under vattnet) och den slits fortare i vattnet (${slit0.toFixed(2)} → ${slit1.toFixed(2)})`, stenNadd === 3 && stenKvar === 3 && slit1 > slit0 * 2],
       [`ärterna på fältet under vatten dog${frost ? ` (frosten tog ${frost})` : ''}`, faltDog],
       [`ingen står i vattnet (högst ${iVattnet}) eller går ut i det för att bära något (${malIVatten} steg)`, iVattnet === 0 && malIVatten === 0],
       [`stenen som ligger i vattnet väljs inte för att bäras in medan vattnet står där${hjVatten ? ' (väljs)' : ''}`, !hjVatten],
