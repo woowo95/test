@@ -161,12 +161,17 @@ export const gastFlode: ((s: State, pris: number) => number)[] = []; // de som k
 // det kunderna skulle ge per dygn utöver varans värde om de kunde köpa verksamheten v av ag: antalet kunder och vinsten
 // ett företag har öppnat: det har sitt hus och en disk i rummet (steg 15.1.13)
 const harDisk = (s: State, f: Foretag) => { const rum = foretagRum(s, f); return rum.length > 0 && stationerOf(s).some(t => t.k === 'disk' && isKlar(t) && rum.includes(stationRum(s, t)!)); };
+// det kunderna kan betala (betalVarde), en gång per kund så länge företagen vägs: det är detsamma vad som än säljs och vem som än
+// säljer. Utan minnet räknades hela förrådet om för varje vara, verksamhet och tänkbar ägare (en halv minut per dygn i en by med elva)
+let betalMinne: Map<number, number> | undefined;
+const medBetalMinne = <T>(f: () => T): T => { const m = betalMinne; betalMinne ??= new Map(); try { return f(); } finally { betalMinne = m; } };
+const kanBetala = (s: State, p: Person) => { let v = betalMinne?.get(p.id); if (v === undefined) { v = betalVarde(s, p); betalMinne?.set(p.id, v); } return v; };
 // prov: ett företag som prövats (steg 15.1.194): efterfrågan är det det självt sålt, inte den tänkta
 export function efterfragan(s: State, v: string, ag: number, utan?: Foretag, prov?: Foretag): { kunder: number; vinst: number; perVara: Record<string, number>; vinstVara: Record<string, number> } {
   const V = VERKSAMHETER[v], varor = V.varor(s, ag), fam = familjOf(s, ag), perVara: Record<string, number> = {}, vinstVara: Record<string, number> = {};
   if (!varor.length) return { kunder: 0, vinst: 0, perVara, vinstVara };
   // ägarens familj köper inte av hen (som i kassan, steg 15.1.12); affären räknas per vara, de andra efter den bästa
-  const kund = (p: Person, k: string, nj: number) => { const pris = (V.grund?.(k) ?? grundvarde(k)) + nj * FORETAG.del, n = Math.min(V.perDygn(s, p, k) * FORETAG.andel, betalVarde(s, p) / FORETAG.pung / Math.max(0.1, pris)); perVara[k] = (perVara[k] ?? 0) + n; vinstVara[k] = (vinstVara[k] ?? 0) + n * nj * FORETAG.del; };
+  const kund = (p: Person, k: string, nj: number) => { const pris = (V.grund?.(k) ?? grundvarde(k)) + nj * FORETAG.del, n = Math.min(V.perDygn(s, p, k) * FORETAG.andel, kanBetala(s, p) / FORETAG.pung / Math.max(0.1, pris)); perVara[k] = (perVara[k] ?? 0) + n; vinstVara[k] = (vinstVara[k] ?? 0) + n * nj * FORETAG.del; };
   for (const p of living(s)) {
     if (p.id === ag || fam.includes(p) || ageOf(p, s.now) < ALDER.hjalper) continue;
     if (V.hylla) { // per vara, och maten som en vara: den bästa maten hen saknar
@@ -209,7 +214,8 @@ function vantas(s: State, ag: number, verk: string[]) {
 }
 export interface Forsok { ag: number; verk: string[]; poang: number; kunder: number }
 // vad det är värt för ag att starta verksamheterna verk: vinsten per dygn minus arbetet och huset
-export function startPoang(s: State, ag: number, verk: string[], kostar = husKostnad(foretagPlats(verk)), utan?: Foretag, prov?: Foretag): Forsok {
+export const startPoang = (s: State, ag: number, verk: string[], kostar = husKostnad(foretagPlats(verk)), utan?: Foretag, prov?: Foretag): Forsok => medBetalMinne(() => startPoangNu(s, ag, verk, kostar, utan, prov));
+function startPoangNu(s: State, ag: number, verk: string[], kostar: number, utan?: Foretag, prov?: Foretag): Forsok {
   const p = foretagare(s, ag);
   if (!p) return { ag, verk, poang: 0, kunder: 0 };
   let kunder = 0, ut = -kostar / FORETAG.ar;
@@ -238,7 +244,8 @@ export function startare(s: State): number[] {
   return ut;
 }
 // det bästa förslaget: varje verksamhet för sig, och varje par som delar en rumstyp (steg 16.3.236)
-export function bastaStart(s: State): Forsok | undefined {
+export const bastaStart = (s: State): Forsok | undefined => medBetalMinne(() => bastaStartNu(s));
+function bastaStartNu(s: State): Forsok | undefined {
   const forslag = [...Object.keys(VERKSAMHETER).map(v => [v]), ...delarRum()];
   let bast: Forsok | undefined;
   for (const ag of startare(s)) for (const verk of forslag) { const f = startPoang(s, ag, verk); if (f.poang > (bast?.poang ?? 0)) bast = f; }
@@ -253,7 +260,8 @@ export const utokKostnad = (s: State, f: Foretag, v: string) => {
   return (sak && !har.includes(sak) ? sakKostnad(sak) : 0) + (behov > golv ? husKostnad(behov) - husKostnad(golv) : 0);
 };
 const sakKostnad = (k?: string) => Object.entries((RECEPT as Record<string, { av?: Record<string, number> }>)[k ?? '']?.av ?? {}).reduce((a, [q, n]) => a + n * grundvarde(q), 0);
-export function bastaUtok(s: State): Utok | undefined {
+export const bastaUtok = (s: State): Utok | undefined => medBetalMinne(() => bastaUtokNu(s));
+function bastaUtokNu(s: State): Utok | undefined {
   let bast: Utok | undefined;
   for (const f of foretagOf(s)) if (foretagRum(s, f).length) for (const v of Object.keys(VERKSAMHETER)) if (!f.verk.includes(v)) {
     const q = startPoang(s, f.ag, [v], utokKostnad(s, f, v));
