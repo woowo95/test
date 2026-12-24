@@ -1,3 +1,4 @@
+import { agareFor } from './tjanst';
 import { eldaForst } from './stationseld';
 import { marknadByt } from './marknad';
 import { Act, DAY, HOUR, MIN, Person, SEC, State, Task } from './typer';
@@ -62,14 +63,14 @@ function startWork0(s: State, p: Person, tk: Task) {
   if (st) { const tid = st(s, p, tk); if (tid !== undefined) tk.until = s.now + (harFardighet(tk.act) ? tid / kunnaFart(s, p, tk.act, tk.tool) : tid) / rivalFlit(p, tk.act); return; }
   // framme: arbetet tar sin tid från framkomsten, inte det som blev över av tiden för vägen dit; den som redan stod där står inte
   // och väntar (steg 9.2.130)
-  if (tk.arbTid !== undefined && ACTS[tk.act]?.framme) { tk.until = s.now + tk.arbTid; tk.arbTid = undefined; return; }
+  if (tk.arbTid !== undefined && ACTS[tk.act]?.framme) { tk.borjat = s.now; tk.until = s.now + tk.arbTid; tk.arbTid = undefined; return; }
   const ger = GORS[tk.act];
   if (!ger) return;
   let t = halvOf(s, p, ger);
   if (!t) {
     const k = borjaTool(s, p, tk.act, tk.tool); // slaget hen ska göra, när arbetet säger det (handelsvarorna, steg 10.5.13)
     if (!k) { tk.ref = undefined; tk.until = s.now; return; }
-    t = newTing(s, 'paborjat', 1, p.id);
+    t = newTing(s, 'paborjat', 1, agareFor(p));
     t.halv = { gor: k, av: takeRecipe(s, p, k), kvar: minOf(k) * MIN, ag: p.id };
     BORJAD[k]?.(s, p, t);
   } else count(s, 'fortsatt'); // byns statistik: arbete som avbröts och togs upp igen

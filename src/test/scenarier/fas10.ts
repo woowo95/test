@@ -2,7 +2,7 @@
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, medTal, jaktFran, smygPlats, jaktKlart, smygTill, byggKlart, byggare, kor, klockan, medBank, setMat, tandEld, testBy, bearbetaVid, harHamtat } from './hjalp';
+import { SCENARIER, medTal, jaktFran, smygPlats, jaktKlart, smygTill, byggKlart, byggare, kor, klockan, medBank, setMat, tandEld, testBy, bearbetaVid, harHamtat, medHus, setFood } from './hjalp';
 
 // en landruta i byns närhet, d rutor öster om mitten (eller närmast efter)
 const landVid = (s: SIM.State, d: number) => {
@@ -456,7 +456,7 @@ SCENARIER.djurmotgang = {
 };
 
 SCENARIER.bur = {
-  text: 'Steg 10.10.13: buren. Den görs vid fångstbänken av fyra grenar och två rep, sätts ut i skogen utanför byn och fångar en kulting med chansen 0,005 i timmen gånger viltet där. Den som vittjar bär hem kultingen levande, och den blir en ung gris som hen äger och som går lös i byn',
+  text: 'Steg 10.10.13: buren. Den görs vid fångstbänken av fyra grenar och två rep, sätts ut i skogen utanför byn och fångar en kulting med chansen 0,002 i timmen för varje vildsvin nära den (steg 16.3.514). Den som vittjar bär hem kultingen levande, och den blir en ung gris som hen äger och som går lös i byn',
   kor: () => {
     const { RECEPT, FALLOR, STATIONER, TEK, sattUt, vittja, stepBoskap, tamdjurOf, tamUte, tamAlder, tamArt, living, ageOf, ALDER, iByn } = SIM;
     const s = createState(6, START); klockan(s, 10);
@@ -464,7 +464,7 @@ SCENARIER.bur = {
     const r = RECEPT.bur, recept = r.av.grenar === 4 && r.av.rep === 2 && r.min === 4;
     const tek = TEK.bur, krav = !!tek && tek.krav.includes('fangstbank') && tek.krav.includes('snara');
     const bank = STATIONER.fangstbank.gor.includes('bur') && STATIONER.fangstbank.bara.includes('bur');
-    const f = FALLOR.bur, fall = f.fangst === 0.005 && f.plats === 'skog' && f.ger(s, p, 0, 0) === 'kulting' && f.slits > 0;
+    const f = FALLOR.bur, fall = f.fangst === 0.002 && f.plats === 'skog' && f.arter?.join() === 'vildsvin' && f.ger?.(s, p, 0, 0) === 'kulting' && f.slits > 0;
     const m = sattUt(s, p, 'bur')!, ute = !!m && !iByn(s, m.x, m.y);
     m.fisk = { kulting: 1 }; m.n = 1; vittja(s, p, m); stepBoskap(s);
     const g = tamdjurOf(s).find(d => d.art === 'gris');
@@ -473,7 +473,7 @@ SCENARIER.bur = {
     return [
       ['buren görs av fyra grenar och två rep på fyra minuter', recept],
       ['tekniken Bur kräver fångstbänken och snaran, och buren görs bara vid fångstbänken', krav && bank],
-      ['buren står i skogen, fångar 0,005 i timmen och ger en kulting, och den slits', fall],
+      ['buren står i skogen, fångar vildsvinens kultingar med chansen 0,002 i timmen för varje vildsvin, och den slits', fall],
       ['buren sätts utanför byn', ute],
       [`kultingen blir en ung gris (${g ? tamAlder(s, g).toFixed(2) : '–'} dygn gammal), ägd av den som vittjade`, ung && agd && kvar === 0],
       ['grisen går lös, så att vargen och rövarna kan ta den', los],
@@ -1278,6 +1278,91 @@ SCENARIER.djurtorst = {
       [`en get utan vatten ger ingen mjölk (${mjolkUtan})`, mjolkUtan === 0],
       [`utan vatten dör den klena efter ${dKlen} timmar och den tåliga efter ${dTalig} (ett dygn är ${TAM.torstDod} timmar), med en notis (${notis})`, dKlen > 0 && dTalig > dKlen && dKlen >= TAM.torstDod * 0.7 && notis],
       [`i en hage utan vatten dricker djuren ur hon (${drack} gånger) och skötaren fyller den (${fylld} vatten av ${HO.rymmer}); inget djur dog (${levde})`, !!h && drack > 0 && fylld > 0 && levde],
+    ];
+  },
+};
+// ---------- kälken är värd stenen som bara den kan köra (steg 16.3.457, stationsvarde.ts och stenensVarde i byggplan.ts) ----------
+SCENARIER.kalkesten = {
+  lang: true,
+  text: 'Steg 16.3.457: ett fordon är värt stenen som bara det kan köra. När byn kan Byggsten och har ett berg inom räckhåll men inget att köra stenen på läggs värdet av Byggplanens bästa stenförslag, med frakten för det billigaste fordonet byn kan göra, till fordonets vikt en gång i timmen (s.fordonsVarde), och snickarbänken där det görs räknar det med. En by som kan Byggsten och har ett berg nära gör en kälke, bryter sten och lägger den i en väg eller ett golv. Utan berg inom räckhåll, där stenen kostar mer än den ger, där ingen kan göra ett fordon och när byn redan har en kälke är tillägget noll, och ingenting planeras förrän fordonet finns',
+  kor: () => {
+    const TEK = ['kniv', 'yxa', 'timmervagg', 'klyvplats', 'kruka', 'korg', 'byggsten', 'slade', 'snickarbank', 'rep', 'stenhuggarplats', 'flatarbank', 'slaktbank'];
+    const vuxna = (s: SIM.State) => SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const fyll = (s: SIM.State) => { setFood(s, 80); for (const [k, n] of Object.entries({ ved: 20, grenar: 20, sten: 10, virke: 8, rep: 4 })) if (SIM.amountOf(s, k) < n / 2) SIM.setAmount(s, k, n); };
+    // byn: de vuxna kan TEK utom utan, husen den behöver står, och folk går mycket på stråken (vägnyttans minne)
+    const by = (...utan: string[]) => {
+      const s = createState(1, START); klockan(s, 8); byggare(s);
+      for (const p of vuxna(s)) p.tek = Object.fromEntries(TEK.filter(t => !utan.includes(t)).map(t => [t, 1]));
+      fyll(s); SIM.planBuild(s); byggKlart(s);
+      const st = SIM.straken(s); s.vagnytta = {};
+      for (let i = 0; i < SIM.W * SIM.H; i++) if (st.ruta[i] > 0) s.vagnytta[i] = [1e6 * st.ruta[i], s.now];
+      SIM.stationsVardenRakna(s);
+      return s;
+    };
+    const K = SIM.PROJEKT.kalke!, tillagg = (s: SIM.State) => Object.entries(s.fordonsVarde ?? {}), visa = (s: SIM.State) => tillagg(s).map(([k, v]) => `${k} ${v}`).join(', ') || 'inget';
+    const rakna = (s: SIM.State, andra: (s: SIM.State) => void) => { andra(s); SIM.stationsVardenRakna(s); return s; };
+
+    // 1. tillägget, i samma by med och utan Byggsten
+    const s = by(), utanTek = by('byggsten'), forslag = SIM.stenensVarde(s, SIM.FORDON.kalke.lass);
+    const bank = (b: SIM.State) => SIM.stationsVantar(b).snickarbank?.find(q => q.k === 'kalke')?.v ?? 0;
+    const byggen = JSON.stringify([s.byggen, s.infart, s.hus]); SIM.stationsVardenRakna(s); const inget = JSON.stringify([s.byggen, s.infart, s.hus]) === byggen;
+    // ett dragdjur och vagnen: tre fordon kan köra stenen, och bara det billigaste får värdet
+    const tre = rakna(by(), b => { for (const p of vuxna(b)) p.tek!.vagn = 1; const m = SIM.bynsMitt(b); SIM.nyttTamdjur(b, 'oxe', m.x, m.y, undefined, b.now - 10 * SIM.DAY); });
+    const vill = ['kalke', 'slade', 'vagn'].filter(k => SIM.PROJEKT[k]!.brist(tre) > 0);
+
+    // 2. där stenen inte ger något: inget berg inom räckhåll; ett berg långt bort, där frakten gör att vägen kostar mer än den sparar; och
+    // stråk där få går. Berget närmare än r rutor från byns mitt blir gräs på byns egen karta
+    const berg = (b: SIM.State, r: number) => { const g = SIM.groundOf(b), m = SIM.bynsMitt(b); g.tiles = g.tiles.map((t, i) => t === SIM.T.Sten && Math.hypot(i % SIM.W - m.x, Math.floor(i / SIM.W) - m.y) < r ? SIM.T.Gras : t); };
+    const langt = (b: SIM.State) => { const m = SIM.bynsMitt(b), p = SIM.bergPlats(b); return p ? Math.hypot(p.x - m.x, p.y - m.y) : Infinity; };
+    const gang = (b: SIM.State, n: number) => { for (const k in b.vagnytta) b.vagnytta[+k]![0] *= n; };
+    const utanBerg = rakna(by(), b => berg(b, Infinity));
+    // den minsta gången på stråken där stenen ännu lönar sig från berget intill (halverad sökning), och samma gång med berget långt bort
+    const matt = by(), start = Object.fromEntries(Object.entries(matt.vagnytta!).map(([k, e]) => [k, e![0]]));
+    let lo = 0, minst = 1;
+    for (let n = 0; n < 40; n++) { const q = (lo + minst) / 2; for (const k in start) matt.vagnytta![+k] = [start[k]! * q, matt.now]; if (SIM.stenensVarde(matt, SIM.FORDON.kalke.lass) > 0) minst = q; else lo = q; }
+    minst *= 1 + 1e-4; // en hårsmån över gränsen
+    // där är värdet nästan noll, så det läses före avrundningen till tre decimaler
+    const lonar = (b: SIM.State) => SIM.stenensVarde(b, SIM.FORDON.kalke.lass);
+    const naraB = rakna(by(), b => gang(b, minst)), dyr = rakna(by(), b => { berg(b, 40); gang(b, minst); }), langtMycket = rakna(by(), b => berg(b, 40));
+    const fa = rakna(by(), b => { for (const k in b.vagnytta) b.vagnytta[+k]![0] = 10; });
+    // 3. där fordonet inte går att göra: ingen kan det, ingen kan bygga bänken det görs vid, eller repet går inte att få
+    const ingenKan = by('slade'), ingenBank = by('snickarbank'), utanRep = rakna(by('rep'), b => SIM.setAmount(b, 'rep', 0));
+    const ingenBygger = by('timmervagg');
+    // 4. byn har redan en kälke
+    const har = rakna(by(), b => { fordon(b, 'kalke', SIM.bynsMitt(b)); });
+
+    // 5. byn lever, med snickarbänken: kälken, sedan planen, stenen och vägen eller golvet
+    const lev = createState(1, START); klockan(lev, 8); byggare(lev); SIM.planBuild(lev); byggKlart(lev); medHus(lev); tandEld(lev);
+    for (const p of vuxna(lev)) p.tek = Object.fromEntries(TEK.map(t => [t, 1]));
+    for (const g of Object.keys(SIM.PLAGG)) if (SIM.GORS[g]) for (const p of vuxna(lev)) SIM.newTing(lev, SIM.GORS[g]![0]!, 1, p.id);
+    medBank(lev, 'snickarbank'); fyll(lev);
+    // husen den behöver nu byggs klara före, så att det inte är de som väntar
+    for (let n = 0; n < 5; n++) { lev.byggSok = {}; SIM.stepByggplan(lev); for (const k in lev.byggBehov) lev.byggBehov[k] = lev.now - SIM.DAY; SIM.planBuild(lev); byggKlart(lev); }
+    lev.byggSok = {};
+    const st = SIM.straken(lev); lev.vagnytta ??= {};
+    for (let i = 0; i < SIM.W * SIM.H; i++) if (st.ruta[i] > 0) lev.vagnytta[i] = [1e6 * st.ruta[i], lev.now];
+    const avSten = (b: SIM.Bit) => SIM.MATERIAL[b.m]!.item === 'byggsten', nar: Record<string, number> = {};
+    let tim = 0, varde = 0;
+    while (tim < 96 && nar.lagd === undefined) {
+      fyll(lev); kor(lev, 1); tim++;
+      const kalke = SIM.tingOf(lev).some(g => g.k === 'kalke');
+      if (nar.kalke === undefined) { varde = Math.max(varde, lev.fordonsVarde?.kalke ?? 0); if (kalke) lev.byggSok = {}; } // Byggplanen provar igen när kälken finns, i stället för efter BYGG.omforsok timmar
+      for (const [k, ja] of Object.entries({ kalke, plan: SIM.bitsOf(lev).some(avSten), bruten: !!lev.stat?.byggstenBruten, lagd: SIM.bitsOf(lev).some(b => avSten(b) && b.b >= 1) })) if (ja) nar[k] ??= tim;
+    }
+    const lagd = SIM.bitsOf(lev).find(b => avSten(b) && b.b >= 1);
+
+    return [
+      [`kälken väger stenen (${visa(s)}, Byggplanens bästa stenförslag ${forslag.toFixed(2)}) utöver sin egen vikt ${K.vikt} (${SIM.viktNu(s, K).toFixed(2)})`, forslag > 0 && Math.abs((s.fordonsVarde?.kalke ?? 0) - forslag) < 1e-3 && Math.abs(SIM.viktNu(s, K) - K.vikt - forslag) < 1e-3],
+      [`och är värd mer än i samma by utan Byggsten (${SIM.projektVarde(s, 'kalke').toFixed(3)} mot ${SIM.projektVarde(utanTek, 'kalke').toFixed(3)}), där tillägget är ${visa(utanTek)}`, SIM.projektVarde(s, 'kalke') > SIM.projektVarde(utanTek, 'kalke') && !tillagg(utanTek).length],
+      [`snickarbänken räknar kälken med stenen, en gång (${bank(s).toFixed(2)} mot ${bank(utanTek).toFixed(2)})`, Math.abs(bank(s) - bank(utanTek) - forslag) < 1e-3 && Math.abs((s.stationsVikt?.snickarbank ?? 0) - (utanTek.stationsVikt?.snickarbank ?? 0) - forslag) < 2e-3],
+      ['familjens egen brist på en kälke väger inte byns sten en gång till', Math.abs(SIM.viktNu(s, K, [vuxna(s)[0]!.id]) - K.vikt) < 1e-9],
+      ['räkningen planerar inget', inget && !SIM.bitsOf(s).some(avSten)],
+      [`av fordonen byn vill ha (${vill.join(', ')}) får bara det billigaste stenens värde (${visa(tre)})`, vill.length === 3 && tillagg(tre).length === 1 && vill.every(k => SIM.PROJEKT[k]!.kostnad(tre) >= SIM.PROJEKT[tillagg(tre)[0]![0]]!.kostnad(tre))],
+      [`utan berg inom räckhåll är tillägget noll (${visa(utanBerg)})`, !tillagg(utanBerg).length],
+      [`där stenen kostar mer än den ger är det noll: med lika mycket gång på stråken lönar den sig från berget ${langt(naraB).toFixed(0)} rutor bort (${lonar(naraB).toExponential(1)}) men inte från det ${langt(dyr).toFixed(0)} rutor bort (${lonar(dyr)}), om inte många går där (${visa(langtMycket)}), och aldrig där få går (${visa(fa)})`, langt(dyr) < Infinity && lonar(naraB) > 0 && lonar(dyr) === 0 && !tillagg(dyr).length && tillagg(langtMycket).length === 1 && !tillagg(fa).length],
+      [`där ingen kan göra fordonet (${visa(ingenKan)}), bygga bänken (${visa(ingenBank)}) eller få tag på repet (${visa(utanRep)}), och där ingen kan bygga med stenen (${visa(ingenBygger)}), är det noll`, [ingenKan, ingenBank, utanRep, ingenBygger].every(b => !tillagg(b).length)],
+      [`när byn har en kälke är det noll (${visa(har)})`, !tillagg(har).length],
+      [`byn som lever räknar stenen (${varde}) och gör en kälke (efter ${nar.kalke} timmar), planerar med sten (${nar.plan}), bryter den (${nar.bruten}) och lägger den (${lagd?.m}, ${nar.lagd})`, varde > 0 && nar.kalke! > 0 && nar.plan! >= nar.kalke! && nar.bruten! >= nar.plan! && nar.lagd! >= nar.bruten!],
     ];
   },
 };

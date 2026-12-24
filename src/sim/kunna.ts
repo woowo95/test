@@ -33,27 +33,24 @@ const tekAv = (act: Act, k?: string) => (k ? tekFor(k) : undefined) ?? (tvAct ??
 // stationen, tillbehöret och dörren görs efter sitt recept (var i RECEPT), och nivån följer det som görs
 const receptVar = new Set<string>(Object.values(RECEPT as Record<string, { var: string }>).map(r => r.var));
 // Vakten prövar varje handling som tar tid och gör något (steg 15.1.53): en sak i GORS, ett hantverk, eller ett arbete på en plats
-// (verb i ACTS, som städa, betjäna och ställa fram). Regeln gäller handlingarna från steg 13.9.7; de äldre arbetena nedan har ännu
-// inte skickligheten i sin tid, och listan står här så att en ny handling inte hamnar bland dem utan att det syns
-export const FORE_KUNNA: ReadonlySet<string> = new Set(['grop', 'vittja', 'skramma', 'ortPlocka', 'ortSatta', 'krukaHem', 'krukaBranna', 'tatuera', 'hage', 'ang', 'staket', 'rojaSly', 'sopor', 'tomma_latrin', 'penna', 'passa',
-  'varda', 'skriva', 'runsten', 'vatten', 'handla', 'odla', 'strid', 'vargjakt']); // de sista har ett yrke men sin egen tid: färdigheten övas och räknas i sitt system (halsa.ts, odling.ts, handel.ts, strid.ts) eller finns inte (vattnet, skriften)
-const gorNagot = (d: ActDef, ks: string[]) => ks.length > 0 || !!d.hantverk || !!d.verb && !d.arbete; // arbetena för byn (arbete) får fart av färdigheten i det de ger
-export function utanFardighet(acts: Record<string, ActDef> = ACTS, gors: Record<string, string[]> = GORS, fore: ReadonlySet<string> = FORE_KUNNA): string[] {
+// (verb i ACTS, som städa, betjäna och ställa fram). Den som bara bär något från en plats till en annan (barBara i ACTS) gör ingen sak
+const gorNagot = (d: ActDef, ks: string[]) => !d.barBara && (ks.length > 0 || !!d.hantverk || !!d.verb && !d.arbete); // arbetena för byn (arbete) får fart av färdigheten i det de ger
+export function utanFardighet(acts: Record<string, ActDef> = ACTS, gors: Record<string, string[]> = GORS): string[] {
   const ut: string[] = [];
   for (const a in acts) {
     const d = acts[a], ks = gors[a] ?? [];
-    // en handling med yrke övar sin färdighet (steg 15.1.145), i sin tid eller vid sidan av (ovar), utom rollerna som räknas i timmar (dygn: vila, berätta, vakta), eldens arbeten och de äldre arbetena (fore)
-    if (d.yrke && !d.fardighet && !d.arbete && !d.hantverk && !d.dygn && !d.ovar && d.slag !== 'elda' && !fore.has(a)) { ut.push(`${a}: yrket ${d.yrke} utan färdighet`); continue; }
-    if (!gorNagot(d, ks) || fore.has(a)) continue; // gör inget
+    // en handling med yrke övar sin färdighet (steg 15.1.145), i sin tid eller vid sidan av (ovar), utom rollerna som räknas i timmar (dygn: vila, berätta, vakta), eldens arbeten, det som bara bärs (barBara) och arbetena som räknar sin egen tid (egenTid)
+    if (d.yrke && !d.fardighet && !d.arbete && !d.hantverk && !d.dygn && !d.ovar && d.slag !== 'elda' && !d.barBara && !d.egenTid) { ut.push(`${a}: yrket ${d.yrke} utan färdighet`); continue; }
+    if (!gorNagot(d, ks)) continue; // gör inget
     const sk = d.fardighet ?? d.arbete ?? 'hantverk';
     if (!(SKILLS as readonly string[]).includes(sk)) ut.push(`${a}: färdigheten ${sk} finns inte`);
     else if (d.kunna === undefined && !tekAv(a as Act) && !ks.some(k => tekFor(k)) && !receptVar.has(a)) ut.push(`${a}: ingen nivå för skickligheten (teknik, station eller kunna)`);
   }
   return ut;
 }
-// handlingen act har en färdighet för fart och kvalitet: den gör något och hör inte till de äldre arbetena (samma prov som vakten).
+// handlingen act har en färdighet för fart och kvalitet: den gör något (samma prov som vakten).
 // Tiden för det som händer när ett arbete börjar (START i steg.ts) går genom kunnaFart för dem (steg 16.3.151)
-export const harFardighet = (act: Act) => !!ACTS[act] && gorNagot(ACTS[act], GORS[act] ?? []) && !FORE_KUNNA.has(act);
+export const harFardighet = (act: Act) => !!ACTS[act] && gorNagot(ACTS[act], GORS[act] ?? []);
 // hur mycket skickligheten betyder när act gör k: handlingens eget kunnande, annars nivåns rad i KUNNA
 export const kunnaVikt = (act: Act, k?: string) => ACTS[act]?.kunna ?? KUNNA[TEK[tekAv(act, k) ?? '']?.niva ?? 1] ?? 1;
 // färdigheten handlingen act övar och arbetar med

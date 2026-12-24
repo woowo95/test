@@ -499,7 +499,7 @@ SCENARIER.varde = {
   kor: () => {
     const v = grundvarde, s = createState(5, START);
     tomtForrad(s); s.ting = [];
-    // registret: det som har ett sätt att skaffas (skaffa i saker.ts) har ett värde, det andra (giftsvamp, paborjat) inget
+    // registret: det som har ett sätt att skaffas (skaffa i saker.ts) har ett värde, det andra (svampgift, paborjat) inget
     const utanVarde = SAK_LIST.filter(k => SAKER[k]!.skaffa && !(v(k) > 0 && isFinite(v(k)))), medVarde = SAK_LIST.filter(k => !SAKER[k]!.skaffa && SAKER[k]!.varde === undefined && !SIM.DJURARTER.some(d => d.kniv && d.sak === k) && !SIM.harVardeUr(k) && !SIM.LEVANDE[k] && !SIM.FANGADE[k] && v(k) !== 0); // ett slaktat tamdjur är värt sina delar (steg 15.1.31), en rätt det den lagas av (steg 15.1.33), ett levande djur det som slaktas ur arten (steg 16.3.94)
     const tom = rikedom(s);
     setAmount(s, 'ved', 10); const tra = rikedom(s) - tom;
@@ -785,16 +785,19 @@ SCENARIER.ryggsack = {
       for (const t of tingOf(s)) if (t.hos === p.id) t.hos = undefined;
       // samlandet: det finns korgar i förrådet, men den med ryggsäcken tar ingen
       SIM.newTing(s, 'korg', 1, BYN); SIM.newTing(s, 'korg', 1, BYN);
-      const c0 = r.c; let korg = false;
+      const c0 = r.c, fore = new Map<number, { pa: boolean; t: SIM.Person['task'] }>(); let korg = false;
       setMat(s, { bar: 0 }); // maten är slut, så byn samlar
       for (let i = 0; i < 480 && samlade < 3; i++) {
         setMat(s, { bar: 0 }); // maten är fortfarande slut
-        kor(s, 1);
-        for (const q of living(s)) {
-          if (!SIM.ryggsack(s, q)) continue;
-          if (q.task?.act === 'samla') samlade++;
-          if (q.task?.tool === 'korg') korg = true;
-        }
+        // korgen räknas när uppgiften väljs med säcken på: den vars säck slits ut tar en korg, och kan få en ny säck på sig medan hen har den kvar
+        kor(s, 1, s => {
+          for (const q of living(s)) {
+            const pa = !!SIM.ryggsack(s, q), f = fore.get(q.id);
+            if (pa && f?.pa && q.task !== f.t && q.task?.tool === 'korg') korg = true;
+            fore.set(q.id, { pa, t: q.task });
+          }
+        });
+        for (const q of living(s)) if (q.task?.act === 'samla' && q.task.tool !== 'korg' && SIM.ryggsack(s, q)) samlade++;
       }
       ingenKorg = samlade > 0 && !korg;
       slits = r.c < c0 - 1e-9 || !tingOf(s).includes(r);
@@ -3842,6 +3845,111 @@ SCENARIER.byknivar = {
       [`byns kniv är inte över när en bybo saknar en (${utan.over} till salu, värd ${SIM.kortTal(utan.kvar)}, målet ${utan.mal})`, utan.over === 0 && utan.kvar >= 1],
       ['den som handlar för byn säljer kniven till bybon som saknar en', utan.fick],
       [`har bybon en egen kniv säljs byns kniv som förut (${med.over} till salu)`, med.over >= 1],
+    ];
+  },
+};
+
+// värdet för byn av allt den har, en sak i taget från det sista den skulle ge bort (steg 16.3.459): det byn behöver räknas som
+// bristen, och det över som överflöd. Mat och ved räknas ihop över sina slag
+const bynsNytta = (s: State) => {
+  const borta = new Map<string, number>();
+  let v = 0;
+  for (const k of SIM.SAK_LIST) {
+    const n = isTool(k) ? SIM.tingOf(s).filter(t => t.k === k && t.agare === BYN).length : SIM.bynsDel(s, k);
+    if (n < 1 || !SIM.grundvarde(k)) continue;
+    const y = SIM.bynNytta(s, k), andra = borta.get(y.id) ?? 0;
+    for (let i = 1; i <= n; i++) v += SIM.grundvarde(k) * y.en(-i, -andra);
+    borta.set(y.id, andra + n * y.per);
+  }
+  return v;
+};
+SCENARIER.nyttokop = {
+  text: 'Steg 16.3.459: byn köper det den har nytta av, och det en part får värderas en sak i taget som det den ger. En by utan flöjt där ingen vill ha en köper ingen, och en by utan kniv köper en. En by som kan odla och har mat och ved köper handlarens fyra linfrön, men inte en by där ingen kan odla och inte den som bara har mat för dagen. En by som vill ha ljus och saknar både talg och bivax köper handlarens bivax, men inte en by som inte vill ha ljus, och honung till mjödet köps först när byn gjort vin nog att komma på det. Fyra yxor är värda lika mycket för handlaren när byn bjuder som när hen svarar. En ensam sak som ingen behöver säljs till samma pris som annat överflöd. En by som betalar med hela sitt förråd av rölleka får inget av den tillbaka under besöket, fast handlaren betalar med varor, och byns nytta av det den har är inte mindre efter besöket än före',
+  kor: () => {
+    const by = (seed: number, varor: SIM.HVara[], ordna?: (s: State) => void) => {
+      const s = createState(seed, START); klockan(s, 12);
+      setFood(s, 400); tandEld(s); setAmount(s, 'ved', 120); setAmount(s, 'silver', 60);
+      const p = SIM.forByn(s)!; p.skill.handel = 10;
+      SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
+      for (let i = 0; i < 2000 && s.handlare?.fas !== 'handlar'; i++) { step(s, BEAT); utanVantan(s); }
+      const h = s.handlare!, kl = SIM.klanById(s, SIM.hp(s, h).gast?.klan ?? -1);
+      SIM.hp(s, h).skill.handel = 10; // lika skickliga: ingen lurar den andra
+      if (kl) SIM.sattKlanPris(s, kl, Object.fromEntries(SIM.sakerMedPris().map(k => [k, 1])));
+      for (const q of living(s)) { q.lardomar = q.lardomar?.filter(l => l.k !== 'pris'); q.task = undefined; }
+      h.affar = undefined; h.ko = []; h.bynKlar = undefined;
+      s.ting = SIM.tingOf(s).filter(t => t.agare !== BYN); // byn har inget redskap att betala med
+      for (const [k, n] of [['ved', 120], ['silver', 60], ['grenar', 30], ['torrgras', 30]] as const) setAmount(s, k, n);
+      setFood(s, 400);
+      ordna?.(s);
+      h.varor = varor.map(w => ({ ...w }));
+      SIM.touch(s); SIM.brukTimme(s); SIM.projektSaknarRakna(s); SIM.arbetsTimme(s);
+      return { s, h, p };
+    };
+    const antal = (s: State, k: string) => isTool(k) ? SIM.tingOf(s).filter(t => t.k === k).length : Math.round(amountOf(s, k));
+    const kop = (b: ReturnType<typeof by>, k: string) => { const f = antal(b.s, k); helAffar(b.s, b.p, true); return antal(b.s, k) - f; };
+    const odlar = (s: State) => { for (const q of living(s)) if (SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen) q.tek = { ...q.tek, odling: 1, lin: 0 }; };
+    // flöjten och kniven
+    const utanFlojt = by(3, [{ k: 'benflojt', n: 1, q: 2 }], s => { s.ting = SIM.tingOf(s).filter(t => t.k !== 'benflojt'); });
+    const villHa = living(utanFlojt.s).filter(q => SIM.saknarNu(utanFlojt.s, q).includes('benflojt')).length, flojtMal = SIM.REDSKAPMAL.benflojt!(utanFlojt.s), flojtVarde = SIM.bynBehov(utanFlojt.s, 'benflojt');
+    const flojt = kop(utanFlojt, 'benflojt');
+    const kniv = kop(by(3, [{ k: 'kniv', n: 1, q: 2 }], s => { s.ting = SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'kniv'); }), 'kniv');
+    // linfröna: byn som kan odla, den som inte kan och den som bara har mat för dagen
+    const fro: SIM.HVara[] = [{ k: 'linfron', n: 4 }];
+    const kan = by(3, fro, odlar), vantar = Math.round(SIM.projektFattas(kan.s, 'linfron')), lin = kop(kan, 'linfron');
+    const inteKan = kop(by(3, fro, s => { for (const q of living(s)) q.tek = { ...q.tek, odling: 0, lin: 0 }; }), 'linfron');
+    const hungrig = kop(by(3, fro, s => { odlar(s); setFood(s, 0); }), 'linfron');
+    // en ensam sak som ingen behöver, och samma sak bland trettio
+    const ensam = (n: number) => { const b = by(3, [{ k: 'silver', n: 60 }], s => setAmount(s, 'salt', n)); const v = SIM.gerVarde({ k: 'salt', n: 1 }, SIM.bynPart(b.s, b.p.x, b.p.y, b.p)); helAffar(b.s, b.p, true); return { v, sald: n - antal(b.s, 'salt') }; };
+    const en = ensam(1), manga = ensam(30);
+    // byn ger bort hela sitt förråd av rölleka för en kniv den behöver, till en handlare med lite silver och mycket varor
+    const ORT = 8, besok = [1, 2, 3, 4].map(seed => {
+      const b = by(seed, [{ k: 'kniv', n: 1, q: 2 }, { k: 'silver', n: 2 }, { k: 'flinta', n: 4 }, { k: 'rep', n: 6 }], s => { s.ting = SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'kniv'); setAmount(s, 'silver', 0); setAmount(s, 'rolleka', ORT); });
+      const fore = bynsNytta(b.s), knivar = antal(b.s, 'kniv');
+      for (let i = 0; i < 6 && !b.h.bynKlar; i++) helAffar(b.s, b.p, true); // köpet, och försäljningen efter det
+      const gav = b.h.bytt?.[0]?.m?.ag.find(w => w.k === 'rolleka')?.n ?? 0;
+      return { gav, kvar: antal(b.s, 'rolleka'), affarer: b.h.bytt?.length ?? 0, fick: antal(b.s, 'kniv') - knivar, fore, efter: bynsNytta(b.s) };
+    });
+    // det som är ett av flera sätt: ljuset görs av talg eller bivax, och plagget av vilket skinn som helst
+    const vax = (vill: boolean) => {
+      const b = by(3, [{ k: 'bivax', n: 2 }], s => {
+        for (const q of living(s)) q.tek = { ...q.tek, fackla: 1 };
+        for (const k of ['talg', 'bivax']) setAmount(s, k, 0);
+        const hus = medHus(s)!, bitar = SIM.bitsOf(s).filter(x => x.hus === hus.id), inne = bitar.flatMap(x => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x.x + dx, x.y + dy])).find(([x, y]) => SIM.roomAt(s, x, y)?.hus === hus.id && !SIM.stationAt(s, x, y))!;
+        (s.stationer ??= []).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bord', x: inne[0], y: inne[1], kvar: 0 } as SIM.Station); SIM.touch(s);
+        s.ting = SIM.tingOf(s).filter(x => SIM.gruppOf(x.k) !== 'talgljus');
+        s.morkPlats = vill ? { [inne[1] * SIM.W + inne[0]]: 10 * SIM.UPPSATT.trosk } : undefined;
+      });
+      const mal = SIM.villAv(b.s, 'talgljus'), v = (k: string) => SIM.bynBehov(b.s, k), talg = v('talg'), bivax = v('bivax');
+      return { mal, talg, bivax, kopt: kop(b, 'bivax') };
+    };
+    const villLjus = vax(true), ejLjus = vax(false);
+    const SKINN = Object.values(SIM.KLADMATERIAL).map(m => m.sak).filter(k => /skinn$/.test(k));
+    const utanSkinn = by(3, [{ k: 'silver', n: 1 }], s => { for (const q of living(s)) q.tek = { ...q.tek, skinnklader: 1, kniv: 1 }; medBank(s, 'slojdbank'); for (const k of SKINN) setAmount(s, k, 0); s.ting = SIM.tingOf(s).filter(x => !(SIM.gruppOf(x.k) in SIM.PLAGG)); SIM.newTing(s, 'kniv', 1, living(s)[0].id); });
+    const skinnV = ['skinn', 'vargskinn'].map(k => SIM.bynBehov(utanSkinn.s, k));
+    setAmount(utanSkinn.s, 'skinn', 30); SIM.touch(utanSkinn.s); SIM.projektSaknarRakna(utanSkinn.s);
+    const vargMed = SIM.bynBehov(utanSkinn.s, 'vargskinn');
+    // fyra yxor till handlaren: samma summa när byn bjuder och när handlaren svarar
+    const yx = by(3, [{ k: 'silver', n: 5 }], s => { for (let i = 0; i < SIM.villAv(s, 'yxa') + living(s).length + 4; i++) SIM.newTing(s, 'yxa', 1, BYN); });
+    const Hy = SIM.handlarPart(yx.s, yx.h), yxor = SIM.betalVaror(SIM.bynPart(yx.s, yx.p.x, yx.p.y, yx.p), Hy, []).filter(w => w.k === 'yxa').slice(0, 4);
+    const bjuden = yxor.reduce((n, w) => n + w.n * w.ut, 0), svarad = SIM.farFor(yxor, Hy);
+    // honungen till mjödet: först när byn gjort vin nog för att komma på det
+    const mjod = (vin: number) => { const b = by(3, [{ k: 'honung', n: 3 }], s => { for (const q of living(s)) q.tek = { ...q.tek, kruka: 1, bryggkar: 1, mjod: 0 }; setAmount(s, 'honung', 0); s.stat = { ...s.stat, brygt_vin: vin }; }), n = SIM.projektFattas(b.s, 'honung'); helAffar(b.s, b.p, true); return { n, kopt: (b.h.bytt ?? []).filter(x => x.m?.ag.every(w => w.k === 'silver')).reduce((a, x) => a + SIM.antalI(x.m!.bg, 'honung'), 0) }; }; // det byn betalat med silver
+    const utanVin = mjod(0), medVin = mjod(SIM.BRYGG.mjodVin);
+    const tal = (x: number) => x.toFixed(1);
+    return [
+      [`ingen i byn vill ha en flöjt (${villHa} saknar en, målet ${flojtMal}), så den är överflöd (värd ${flojtVarde}) och byn köper ingen (${flojt})`, villHa === 0 && flojtMal === 0 && flojtVarde === SIM.DELA.over && flojt === 0],
+      [`byn utan kniv köper en (${kniv})`, kniv === 1],
+      [`byn som kan odla och har mat väntar på ${vantar} linfrön och köper handlarens fyra (${lin})`, vantar >= 4 && lin === 4],
+      [`den där ingen kan odla köper inga (${inteKan}), och inte den som saknar mat (${hungrig})`, inteKan === 0 && hungrig === 0],
+      [`byn som vill ha ${villLjus.mal} ljus och saknar både talg och bivax saknar båda lika mycket (värda ${villLjus.talg} och ${villLjus.bivax}) och köper handlarens bivax (${villLjus.kopt})`, villLjus.mal >= 1 && villLjus.talg === SIM.DELA.saknar && villLjus.bivax === SIM.DELA.saknar && villLjus.kopt >= 1],
+      [`byn som inte vill ha något ljus (${ejLjus.mal}) köper ingen bivax (värd ${ejLjus.bivax}, köpte ${ejLjus.kopt})`, ejLjus.mal === 0 && ejLjus.bivax === SIM.DELA.over && ejLjus.kopt === 0],
+      [`byn utan plagg och skinn saknar varje skinn plaggen kan sys av (harskinnet värt ${skinnV[0]}, vargskinnet ${skinnV[1]}), och med harskinn är vargskinnet överflöd (${vargMed})`, skinnV.every(v => v === SIM.DELA.saknar) && vargMed === SIM.DELA.over],
+      [`fyra yxor är värda lika mycket för handlaren när byn bjuder (${bjuden.toFixed(2)}) som när hen svarar (${svarad.toFixed(2)}), och den fjärde mindre än den första (${yxor.map(w => w.ut.toFixed(2)).join(', ')})`, yxor.length === 4 && Math.abs(bjuden - svarad) < 1e-9 && yxor[3].ut < yxor[0].ut],
+      [`byn som kan brygga men inte gjort vin väntar inte på någon honung till mjödet (${utanVin.n}) och köper ingen (${utanVin.kopt}), men den som gjort vin ${SIM.BRYGG.mjodVin} gånger väntar på en (${medVin.n}) och köper den (${medVin.kopt})`, utanVin.n === 0 && utanVin.kopt === 0 && medVin.n === 1 && medVin.kopt === 1],
+      [`en ensam näve salt som ingen behöver är värd lika lite för byn som en av trettio (${tal(en.v)} och ${tal(manga.v)}) och säljs (${en.sald} av 1, ${manga.sald} av 30)`, en.v === manga.v && en.sald === 1 && manga.sald === 30],
+      [`byn betalar kniven med hela sitt förråd av rölleka (gav ${besok.map(b => b.gav).join(', ')}, fick ${besok.map(b => b.fick).join(', ')} knivar)`, besok.every(b => b.fick === 1 && b.gav === ORT)],
+      [`och får inget av den tillbaka under besöket, fast handlaren betalar också med varor när byn säljer (${besok.map(b => `${b.kvar} rölleka efter ${b.affarer} affärer`).join(', ')})`, besok.every(b => b.kvar === 0)],
+      [`byns nytta av det den har är inte mindre efter besöket (${besok.map(b => `${tal(b.fore)} → ${tal(b.efter)}`).join(', ')})`, besok.every(b => b.efter >= b.fore - 1e-6)],
     ];
   },
 };

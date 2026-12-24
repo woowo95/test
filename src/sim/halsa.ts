@@ -62,6 +62,7 @@ import { blodDroppar, blodas } from './blod';
 import { lakFaktor, styrkaFaktor, yrselFaktor } from './naring';
 import { DODSORSAKER, type Dodsorsak } from './liv'; // bara inne i funktioner: liv.ts läser den här filen
 import { ambete, ledareOf, vardGrupp } from './styre';
+import { lonVarde } from './dagsarbete'; // bara inne i funktioner: dagsarbete.ts läser den här filen
 import { notis } from './notiser';
 import { tingOf } from './agande';
 import { SAKER } from './saker';
@@ -478,7 +479,7 @@ export function skadeLista(p: Person, now: number): SkadeRad[] {
   const fast = (d: Kroppsdel, namn: string, tecken: string, gar: string): SkadeRad => ({ d, tecken, ikon: 's_' + tecken, namn, grad: 'bestående', bloder: false, gjort: [], vard: [], gar, battre: false });
   return [...(p.saknas ?? []).map(d => fast(d, `Saknar ${DEL[d].i}`, '🦴', 'kommer inte tillbaka')), ...(p.men ?? []).map(m => fast(m.d, `${MEN_NAMN(m)} (${DEL[m.d].i})`, '🩹', 'läkte fel, blir inte bättre')), ...(p.skador ?? []).map(w => {
     const sk = SKADA[w.k], ren = (w.ren ?? 0) > now, kall = (w.inf ?? 0) >= HALSA.kallbrand;
-    const gar = w.inf === undefined ? `läker, ungefär ${Math.ceil(w.g * sk.lakTim / lak)} timmar kvar` : kall ? 'kallbrand, blir sämre' : ren ? `${INFSTADIER[infStadium(w)].toLowerCase()}, rengjort, blir bättre` : `${INFSTADIER[infStadium(w)].toLowerCase()}, blir sämre`; // infektionens stadium (steg 9.5.24)
+    const gar = w.inf === undefined ? `läker, ungefär ${spelTid(w.g * sk.lakTim / lak * HOUR)} kvar` : kall ? 'kallbrand, blir sämre' : ren ? `${INFSTADIER[infStadium(w)].toLowerCase()}, rengjort, blir bättre` : `${INFSTADIER[infStadium(w)].toLowerCase()}, blir sämre`; // infektionens stadium (steg 9.5.24)
     return {
       d: w.d, tecken: w.inf === undefined ? sk.tecken : kall ? '☠️' : '🦠', ikon: 's_' + (w.inf === undefined ? w.k : kall ? 'kall' : 'inf'), namn: w.k === 'bistick' ? `${Math.max(1, Math.round((w.n ?? 1) * w.g))} bistick i ${DEL[w.d].i}` : sk.inre ? sk.namn : `${sk.namn} i ${DEL[w.d].i}`,
       grad: w.g >= HALSA.radd ? 'mycket svårt' : w.g >= HALSA.avbryt ? 'svårt' : 'lätt', bloder: w.b > 0 && oppet(w),
@@ -522,7 +523,7 @@ export const FORMAGOR = {
   horsel: { namn: 'Hörsel', tecken: '👂', varde: horsel, delar: p => delarAv(p, 'horsel'), gor: 'Samtalen, att höra fara, skaldskapet och karisman.' },
   tal: { namn: 'Tal', tecken: '💬', varde: tal, delar: p => delarAv(p, 'tal'), gor: 'Samtalen, att berätta och att övertyga, skaldskapet och karisman.' },
   medvetande: { namn: 'Medvetande', tecken: '🧠', varde: medvetande, delar: medDelar, gor: `Är det lågt går arbetet långsammare och sämre. Under ${Math.round(HALSA.svimma * 100)} % svimmar man, faller ihop där man är och måste bäras hem.` },
-  blod: { namn: 'Blod', tecken: '🩸', varde: p => p.blod ?? 1, delar: p => blodning(p) > 0 ? [{ namn: 'Blöder i timmen', v: -blodning(p) }] : [], gor: `Hälsan. Under ${Math.round(HALSA.blodDod * 100)} % förblöder man. Blodet kommer tillbaka på ${HALSA.blodTillbaka} timmar för den som inte blöder och är mätt och otörstig.` },
+  blod: { namn: 'Blod', tecken: '🩸', varde: p => p.blod ?? 1, delar: p => blodning(p) > 0 ? [{ namn: 'Blöder i timmen', v: -blodning(p) }] : [], get gor() { return `Hälsan. Under ${Math.round(HALSA.blodDod * 100)} % förblöder man. Blodet kommer tillbaka på ${spelTid(HALSA.blodTillbaka * HOUR)} för den som inte blöder och är mätt och otörstig.`; } },
   smarta: { namn: 'Smärta', tecken: '😣', ont: true, varde: smarta, delar: p => [...(p.skador ?? []).map(w => ({ namn: `${SKADA[w.k].namn}${(w.n ?? 1) > 1 ? ` (${w.n})` : ''} i ${DEL[w.d].i}`, v: -sarSmarta(w) })), ...(p.men ?? []).filter(m => m.ont > 0).map(m => ({ namn: `Läkt fel i ${DEL[m.d].i}`, v: -m.ont }))], gor: 'Hälsan och humöret. Den som har mycket ont vilar hellre än arbetar.' }, // bistickens antal och den kroniska smärtan (steg 12.1.57)
 } satisfies Record<string, FormagaDef>;
 
@@ -1099,7 +1100,7 @@ export function vardRatt(s: State, p: Person, q: Person) {
   if (g < 0) x *= slakt(p, q) ? 1 + -g * (VARDRATT.slakt - 1) : 1 - -g * (1 - VARDRATT.frammande);
   if (r > 0 && l && (q === l || slakt(l, q))) x *= 1 + r * (VARDRATT.ledare - 1);
   if (b > 0 && ageOf(q, s.now) < ALDER.vuxen) x *= 1 + b * (VARDRATT.barn - 1);
-  if (p.anst?.arb === 'vard' && p.anst.mal === q.id) x *= 1 + p.anst.w; // den man är anställd att vårda (steg 14.1.4)
+  if (p.anst?.arb === 'vard' && p.anst.mal === q.id) x *= 1 + lonVarde(s, p); // den man är anställd att vårda (steg 14.1.4)
   // Vårdordningen och Sjuka gäster (steg 15.4.6): gruppens tal, utöver det sederna ger
   if (s.styre) {
     if (ageOf(q, s.now) < ALDER.vuxen) x *= vardGrupp(s, 'vard_barn');

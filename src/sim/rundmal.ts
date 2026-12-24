@@ -7,9 +7,9 @@ import { ACTS } from './handlingar';
 import { amountOf } from './lager';
 import { blommaVill } from './kruka';
 import { underBuffert } from './forradsmal';
-import { FYND, helaSaker, richness } from './fynd';
+import { FYND, helaSaker, lagrenPa, richness } from './fynd';
 import { vildaFro, vildaFronVaxer } from './odling';
-import { HOST, SOMMAR, ageIndex } from './tid';
+import { HOST, SOMMAR, VAR, ageIndex } from './tid';
 import { DAY, type Person, type State, type Task, W, inMap } from './typer';
 
 const VAXTAR = [1, 2]; // vår och sommar
@@ -20,18 +20,20 @@ export const VILDA_ORTER: { k: VildOrt; vill?: (s: State, bar: number) => boolea
   { k: 'blomma', vill: (s, bar) => blommaVill(s) > amountOf(s, 'blomma') + bar },
   { k: 'mara', vill: (s, bar) => underBuffert(s, 'mara', bar) },
   { k: 'bolmort', ar: [SOMMAR, HOST], vill: (s, bar) => underBuffert(s, 'bolmort', bar) }, // bolmörten nära husen (steg 15.6.2)
-  { k: 'flugsvamp', ar: [HOST], vill: (s, bar) => underBuffert(s, 'flugsvamp', amountOf(s, 'torrflugsvamp') + bar) }, // flugsvampen på hösten när byn vill ha den (steg 15.6.1), den torkade inräknad
+  { k: 'giftsvamp', ar: [VAR, SOMMAR, HOST], vill: (s, bar) => underBuffert(s, 'giftsvamp', amountOf(s, 'torrgiftsvamp') + bar) }, // giftsvampen (steg 16.3.466) växer bland svampen som samlas, och den som känner igen den tar med den när byn vill ha den (svampPlock i fynd.ts), den torkade inräknad
 ];
-export type VildOrt = 'rolleka' | 'blomma' | 'mara' | 'flugsvamp' | 'bolmort';
+export type VildOrt = 'rolleka' | 'blomma' | 'mara' | 'giftsvamp' | 'bolmort';
 export type VildOrtRad = typeof VILDA_ORTER[number];
 // örten på rutan i hela saker (steg 16.3.262): rikedomen räknad i saker (fältet saker på radens lager i FYND), som bären och svampen,
 // när den växer. Under en vägg ligger inget
 export function ortPaRutan(s: State, v: VildOrtRad, x: number, y: number) {
   if (!(v.ar ?? VAXTAR).includes(ageIndex(s)) || !inMap(x, y)) return 0;
   const f = FYND[v.k], n = richness(s, v.k, x + 0.5, y + 0.5) / f.topp * (f.saker ?? 1);
-  return n > 0 && !blocked(s, x + 0.5, y + 0.5) ? helaSaker(s, ORT_FOLJD + VILDA_ORTER.indexOf(v), y * W + x, Math.floor(s.now / DAY), n) : 0;
+  return n > 0 && !blocked(s, x + 0.5, y + 0.5) ? helaSaker(s, foljd(v), y * W + x, Math.floor(s.now / DAY), n) : 0;
 }
 const ORT_FOLJD = 100; // örternas plats i blandningen (helaSaker), skild från lagrens
+// en växt som samlas på den vanliga rundan (samlas i FYND) ligger på samma rutor där (sakerPaRutan i steg.ts)
+const foljd = (v: VildOrtRad) => { const h = FYND[v.k].samlas; return h ? lagrenPa(h).indexOf(v.k) : ORT_FOLJD + VILDA_ORTER.indexOf(v); };
 // den vilda örten turen gäller (målen den som samlar kan gå ut efter står i fältet mal i ACTS)
 export const malOrt = (tk: Pick<Task, 'act' | 'hamtar' | 'tandmat'>) => !tk.tandmat && tk.hamtar && tk.hamtar in (ACTS[tk.act].mal ?? {}) ? VILDA_ORTER.find(v => v.k === tk.hamtar) : undefined;
 // turens mål (steg 13.10.7; granskaren efter 16.3): det den som samlar gick ut efter, och det enda hen tar med sig. Hö och grenar

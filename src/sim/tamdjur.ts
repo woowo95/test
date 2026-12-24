@@ -33,6 +33,8 @@ import { varpa } from './hons';
 import { halls } from './hage';
 import { grundvarde } from './varde';
 import type { MarkId } from './varldmark';
+import { BYN } from './egendom';
+import { arbetarAt } from './tjanst';
 
 // en art av tamdjur. ord = en/ett, ett djur, flera, det bestämda; foder = det man matar djuret med, det bästa först (hela saker); bete = djuret betar i hagen (steg 9.8.4),
 // och betet det helst äter; liv = hur många dygn (år i spelet) det lever, vuxen = när det är fullvuxet, varde = det fasta värdet i
@@ -102,6 +104,12 @@ export function tamEg(d: Pick<Tamdjur, 'art'> & { id?: number }): Egenskaper {
   return { styrka: (a.styrka ?? 1) * v(1), snabbhet: (a.snabb ?? 1) * v(2), talighet: (a.tal ?? 1) * v(3), mod: Math.min(1, (a.mod ?? 0.5) * v(4)), tamhet: (a.tam ?? 1) * v(5) };
 }
 export const tamdjurOf = (s: State) => (s.tamdjur ??= []).filter(d => d.dog === undefined && d.ute === undefined); // ute: med ett sällskap på resa (steg 11.5.5, resa.ts)
+// vems djuret är (steg 16.3.447): djuren ägaren ag har (en bybo, kyrkan eller BYN), eller någon av ägarna i ag, av arten eller av alla
+// arter. Djurhandeln, stallet, bytena och skörden (DJURSKORD i boskap.ts) frågar här, och kuporna frågas likadant (agdaKupor i bin.ts)
+export const agda = (s: State, ag: number | readonly number[], art?: TamArtId): Tamdjur[] => tamdjurOf(s).filter(d => (art === undefined || d.art === art) && arAgare(ag, d.agare));
+export const arAgare = (ag: number | readonly number[], agare?: number) => typeof ag === 'number' ? (agare ?? BYN) === ag : ag.includes(agare ?? BYN);
+// de vars djur och kupor p tar det mogna av: i arbetet åt ett företag bara ägarens, annars hens egna och byns
+export const tarAv = (p: Person): readonly number[] => { const at = arbetarAt(p); return at !== undefined ? [at] : [p.id, BYN]; };
 // djuret går löst (utan hage och fähus) och är törstigt: då går det till sjön eller ån och dricker där som folk gör, innan det
 // betar eller följer någon (djurTorstSteg i djurtorst.ts, steg 16.3.117)
 export const tillVattnet = (d: Tamdjur) => (d.torst ?? 0) >= 1 && d.hage === undefined && d.fahus === undefined;

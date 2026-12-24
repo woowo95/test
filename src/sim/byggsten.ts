@@ -13,7 +13,7 @@ import { bynsMitt, omrade } from './omrade';
 import { viktOf } from './saker';
 import { GRANNAR4, H, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { iPlatsMinne } from './stationer';
-import { FORDON, lassAv } from './fordon';
+import { FORDON, lassAv, type FordonRad } from './fordon';
 import { tingOf } from './agande';
 import { tamdjurOf, tamArt } from './tamdjur';
 import { GANG } from './gang';
@@ -60,16 +60,23 @@ function sokBerg(s: State, m: { x: number; y: number }, t: ArrayLike<number>, R:
   }
   return bast;
 }
+// det största lasset byn kan dra på fordonet f, om den har ett: för ett som dras av ett djur med byns starkaste dragdjur
+const lassMed = (s: State, f: FordonRad) => f.drar === 'djur' ? tamdjurOf(s).reduce((l, d) => tamArt(d.art).styrka ? Math.max(l, lassAv(f, d)) : l, 0) : lassAv(f);
 // det största lasset byn kan köra: kälken, och släden med det starkaste dragdjuret
 export function storstaLass(s: State) {
-  let l = 0;
-  for (const f of Object.values(FORDON)) {
-    if (!f.tar || !tingOf(s).some(g => g.k === f.sak)) continue;
-    if (f.drar === 'djur') for (const d of tamdjurOf(s)) { if (tamArt(d.art).styrka) l = Math.max(l, lassAv(f, d)); }
-    else l = Math.max(l, lassAv(f));
-  }
+  let l = tanktLass;
+  for (const f of Object.values(FORDON)) if (f.tar && tingOf(s).some(g => g.k === f.sak)) l = Math.max(l, lassMed(s, f));
   return l;
 }
+// medan f körs räknas frakten som om byn också kunde köra lasset (steg 16.3.457): vad stenen vore värd med ett fordon byn inte har
+let tanktLass = 0;
+export function medTanktLass<V>(lass: number, f: () => V): V {
+  const fore = tanktLass;
+  tanktLass = lass;
+  try { return f(); } finally { tanktLass = fore; }
+}
+// fordonen som skulle kunna köra en byggsten i byn, med lasset; tomt när byn redan har något att köra den på
+export const stenFordon = (s: State) => storstaLass(s) >= viktOf('byggsten') ? [] : Object.values(FORDON).flatMap(f => { const lass = f.tar ? lassMed(s, f) : 0; return lass >= viktOf('byggsten') ? [{ sak: f.sak, lass }] : []; });
 // frakten av en byggsten från berget till byn, i vikt gånger rutor per lass: Infinity när byn inget har att köra den på
 export function stenFrakt(s: State) {
   const b = bergPlats(s), lass = storstaLass(s);

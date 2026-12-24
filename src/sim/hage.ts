@@ -12,7 +12,7 @@ import { gen } from './ord';
 // (`hageSomAng` i slatter.ts). Ett rymt djur strövar bort från byn in i skogen (`loståg`), och att hämta det är ett arbete tills det
 // är tillbaka (steg 16.3.116: `vallaTill`, `vallaLed`, `ledMed`, `vallaFram`). Scenarierna `hage`, `hagflytt`, `hagvaxling`, `djurrymt`.
 // Den som klipper, mjölkar eller slaktar ett djur håller det på plats (steg 16.3.449: `halls`, `djuretKvar`). Scenariot `djurethalls`.
-import { ovaArbete } from './kunna';
+import { kunnaFart, ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
 import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, upptagen } from './folk';
@@ -145,12 +145,12 @@ export const hageBrist = (s: State) => (betesdjurOf(s).length || villBetesdjur(s
 export function hageUppgift(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, 'staket')) return undefined;
   const v = hageVal(s, p);
-  if (v) return { act: 'hage' as const, text: 'Sätter staket runt hagen, så att djuren inte rymmer.', min: STAKET.min, spot: { x: v.i % W + 0.5, y: Math.floor(v.i / W) + 0.5 }, ref: v.i };
+  if (v) return { act: 'hage' as const, text: 'Sätter staket runt hagen, så att djuren inte rymmer.', min: STAKET.min / kunnaFart(s, p, 'hage'), spot: { x: v.i % W + 0.5, y: Math.floor(v.i / W) + 0.5 }, ref: v.i };
   if (!nyHageBehov(s) || upptagen(s, p, 'hage', -1)) return undefined;
   const a = angSomHage(s);
-  if (a) return { act: 'hage' as const, text: 'Gör den slagna ängen till hage åt djuren.', min: HAGE.matMin, spot: { x: a.x + a.w / 2, y: a.y + a.h / 2 }, ref: -1 };
+  if (a) return { act: 'hage' as const, text: 'Gör den slagna ängen till hage åt djuren.', min: HAGE.matMin / kunnaFart(s, p, 'hage'), spot: { x: a.x + a.w / 2, y: a.y + a.h / 2 }, ref: -1 };
   const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt, 0);
-  return at && { act: 'hage' as const, text: 'Märker ut en hage åt djuren.', min: HAGE.matMin, spot: { x: at.x + 0.5, y: at.y + 0.5 }, ref: -1 };
+  return at && { act: 'hage' as const, text: 'Märker ut en hage åt djuren.', min: HAGE.matMin / kunnaFart(s, p, 'hage'), spot: { x: at.x + 0.5, y: at.y + 0.5 }, ref: -1 };
 }
 // Ängen och hagen byter plats mellan åren (steg 16.3.115, Djuren i detalj: Vintern): ängen som slagits betas. En äng som har
 // slagits (Ang.slagen) prövas som ny hage innan ny mark tas, när betet där räcker för djuren som ska flytta lika länge

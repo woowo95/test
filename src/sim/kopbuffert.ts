@@ -11,14 +11,13 @@ import { balans } from './balans';
 import { ageOf, ALDER, alive, byId, count, living } from './folk';
 import { type Behov, behovAv, betalaAv, betalVaror, bytaHos, bytaMed, MAT, overEget, osams, personPart } from './behov';
 import { VED } from './eld';
-import { grundvarde } from './varde';
 import { egetVarde } from './dagsarbete';
 import { vilMangd } from './affar';
 import { SOVER, erbjudandet, type Erbjudande, KASSA } from './kassa';
 import { ownsAmount } from './lager';
 import { kroppFart } from './gang';
 import { marknadOppen, paMarknaden, saljarPart } from './marknad';
-import type { Part } from './byte';
+import { farVarde, gerVarde, type Part } from './byte';
 
 export const KOPBUFFERT = balans('kopbuffert', {
   prat: 4, // så många minuter tar bytet hos grannen
@@ -78,7 +77,7 @@ export function kopval(s: State, p: Person, id: 'mat' | 'ved'): Kopval | undefin
       M ??= personPart(s, p); G ??= Gp();
       if (!G) return;
       varor ??= betalVaror(M, G, b.slag);
-      const ger = n * grundvarde(k) * G.varde(k), far = n * grundvarde(k) * behovAv(s, p, k);
+      const ger = gerVarde({ k, n }, G), far = farVarde({ k, n }, M);
       const bet = betalaAv(varor, G, ger);
       if (bet.fick < ger - 1e-9) continue;
       prova({ faktor: perTimme(s, p, id, k, far - bet.kost, d, KOPBUFFERT.prat), granne: g.id, k, spot: { x: g.x, y: g.y }, dur: KOPBUFFERT.prat * MIN, ...marknad ? { marknad } : {} });
@@ -115,6 +114,6 @@ export function bytHosKlar(s: State, p: Person, t: Task) {
   if (n < 1) return;
   const b = [MAT, VED].find(x => x.slag.includes(k)), m = marknadOppen(s);
   const G = g.gast ? saljarPart(s, g) : undefined, har = G ? (G.over([]).find(w => w.k === k && !w.t)?.n ?? 0) : 0;
-  const fick = !g.gast ? bytaHos(s, p, g, k, n) : G && b && har >= 1 ? bytaMed(s, personPart(s, p), G, [{ k, n: Math.min(Math.floor(n + 1e-9), Math.floor(har)) }], { behov: behovAv(s, p, k), minst: 1, fara: 0, typ: 'kop', utom: b.slag }) : 0;
+  const fick = !g.gast ? bytaHos(s, p, g, k, n) : G && b && har >= 1 ? bytaMed(s, personPart(s, p), G, [{ k, n: Math.min(Math.floor(n + 1e-9), Math.floor(har)) }], { minst: 1, fara: 0, typ: 'kop', utom: b.slag }) : 0;
   if (fick > 0) count(s, m && paMarknaden(s, m).includes(g) ? 'kopMarknad' : 'kopGranne');
 }

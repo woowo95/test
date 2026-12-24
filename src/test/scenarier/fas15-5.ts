@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, annanSlump, byggKlart, byggare, klockan, kor, setMat, tandEld, tandOchFlinta, testBy } from './hjalp';
+import { SCENARIER, annanSlump, byggKlart, byggare, klockan, kor, setMat, tandEld, tandOchFlinta, testBy, valjIProvet } from './hjalp';
 
 // barnen som har sin egen natt: över det lilla barnets ålder och under den som hjälper till
 const nattBarn = (s: SIM.State) => SIM.living(s).filter(p => { const a = SIM.ageOf(p, s.now); return a >= SIM.ALDER.smabarn && a < SIM.ALDER.hjalper; });
@@ -39,7 +39,7 @@ SCENARIER.barnnatt = {
     const oroliga = mest.filter(m => m >= 3).length;
     // ett trött barn väljer att sova, ett ensamt barn sitter med de vuxna en stund som de vuxna
     const t = SIM.cloneState(s); klockan(t, 23);
-    const p = nattBarn(t)[0]!, valj = (x: Partial<SIM.Person>) => { Object.assign(p, x); p.task = undefined; SIM.chooseTask(t, p); return p.task as SIM.Task | undefined; };
+    const p = nattBarn(t)[0]!, valj = (x: Partial<SIM.Person>) => { Object.assign(p, x); valjIProvet(t, p); return p.task as SIM.Task | undefined; };
     const VAL_N = 20000;
     let sover = 0, prat = 0, pratLangd = true;
     // valet är en dragning: 20 000 val, så att andelen är den riktiga (0,52 sitter med de vuxna) och inte slumpens

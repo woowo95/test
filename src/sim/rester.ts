@@ -94,13 +94,15 @@ export function latrinTomKlar(s: State, p: Person) {
   if (!stationDef(l.k)?.dass) fyllIgen(s, l, false); // en grävd latrin som tömts går inte att använda igen; utedasset står kvar (steg 12.4.9)
   if (forstaGang(s, 'latrinTomd')) log(s, `${p.name} tömde latrinen i komposten, så att ingen ny grop behöver grävas.`, 'world', [p.id]);
 }
+// minuterna det tar p att tömma latrinen eller fängelsets kruka, efter hens skicklighet (steg 16.3.227)
+export const tomLatrinMin = (s: State, p: Person) => REST.tomMin / kunnaFart(s, p, 'tomma_latrin');
 // fängelsets kruka (steg 16.1.155): dit den töms, komposten eller den närmaste färdiga latrinen som inte är full
 export function krukaTomStalle(s: State, p: Person) {
   const ko = komposten(s);
-  if (ko) return { x: ko.x, y: ko.y, id: ko.id, min: REST.tomMin };
+  if (ko) return { x: ko.x, y: ko.y, id: ko.id, min: tomLatrinMin(s, p) };
   let b: Station | undefined, bd = Infinity;
   for (const l of stationerOf(s)) { if (!stationDef(l.k)?.gor.includes('toa') || !isKlar(l) || latrinFyllt(l) >= 1 - 1e-9) continue; const d = Math.hypot(l.x - p.x, l.y - p.y); if (d < bd) { b = l; bd = d; } }
-  return b ? { x: b.x, y: b.y, id: b.id, min: REST.tomMin } : undefined;
+  return b ? { x: b.x, y: b.y, id: b.id, min: tomLatrinMin(s, p) } : undefined;
 }
 // krukan töms (KLAR för tomma_latrin med krukan): i komposten som rester, annars i latrinen
 export function krukaTomd(s: State, n: number, ref?: number) {
@@ -132,3 +134,4 @@ import { chansTid, hash3 } from './slump';
 import { temperature } from './vader';
 import { put } from './lager';
 import { fyllIgen, latrinFyllt } from './smuts';
+import { kunnaFart } from './kunna';
