@@ -44,7 +44,7 @@ import { kopval, type Kopval } from './kopbuffert';
 import { matAv, matFangst, matKvot, matTur, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
 import { DELA, MAT, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
-import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richness, richnessFor } from './fynd';
+import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
 //
@@ -78,7 +78,7 @@ import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, p
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
 import { GRODOR, type GrodaSlag, beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, mogenKvar, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats, froBrist } from './odling';
-import { type Tur, areaOf, bestKnown, flintArea, pickSpot, prospectFor, turKrok } from './minne';
+import { type Tur, areaOf, bestKnown, flintArea, kvarFor, pickSpot, platsVarde, prospectFor, turKrok } from './minne';
 import { eldPlats, getMap } from './karta';
 import { bordaAv, bordPlats, ersattAv, kladFor, kladPlatser, plaggPoang, rustaVal, ryms } from './utrustning';
 import { KLADER } from './klader';
@@ -778,11 +778,13 @@ export const FORBATTRA: readonly ForbRad[] = [
   // arbetet där en teknik kan komma
   { id: 'tekArbete', kand: c => {
     const { s, p } = c; // också när förråden är fulla: byn arbetar vidare mot nästa teknik (steg 10.2.4)
-    const ta = tekArbete(s, p, a => WORK.includes(a) && (ACTS[a].vid !== 'vatten' || vaderTillater(s, 'lugnt')));
+    const finns = (a: Act) => { const r = ACTS[a].resurs; return r ? kvarFor(s, p, r as Kind) : 1; }; // hur mycket av det arbetet hämtar hen tror ligger kvar (steg 16.3.539)
+    const ta = tekArbete(s, p, a => WORK.includes(a) && (ACTS[a].vid !== 'vatten' || vaderTillater(s, 'lugnt')), finns);
     if (!ta) return undefined;
     // gånger hur mycket byn vill ha mer av materialet arbetet ger (steg 16.1.101, 16.3.483): ingen bär hem grenar långt över taket för
     // teknikens skull, men samlandet, jakten och fisket har hela värdet av det man kan lära sig, också när maten räcker länge
-    const g = ACTS[ta.act].ger, kvar = varansKvar(s, p, ta.act, g ? pavagAv(s, p, g) : 0);
+    // och gånger hur mycket som finns kvar att hämta: bland tömda snår finns lite att lära
+    const g = ACTS[ta.act].ger, kvar = varansKvar(s, p, ta.act, g ? pavagAv(s, p, g) : 0) * finns(ta.act);
     return { sc: VAL.forbTek * kvar * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
   } },
   // varor att byta med handlaren (steg 10.5.13)
@@ -1787,7 +1789,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // nytta för byn; det platserna har kvar väger också in hur mycket de ger just nu, och att fiske med händerna ger lite
     // den som redan arbetar med raden väger den med platsen där hen står, inte med den bästa hen känner till (steg 15.1.132); en
     // tömd plats (tomtFor) lämnar hen, så då väger raden med den bästa plats hen känner till, som för den som inte arbetar med den
-    const rik = p.task?.act === w && p.task.phase === 'do' && d.resurs ? richness(s, d.resurs as Kind, p.task.tx, p.task.ty) : undefined;
+    const rik = p.task?.act === w && p.task.phase === 'do' && d.resurs ? platsVarde(s, d.resurs as Kind)(p.task.tx, p.task.ty) : undefined;
     const har = rik !== undefined && !tomtFor(s, p, d.resurs as Kind, rik) ? rik : undefined;
     // matens rader vägs efter vad en timme ger med gången (steg 15.1.212, mattimme.ts): det byn burit hem per timme i arbetet med
     // redskapet hen tar, mot samlandet med händerna; andra arbeten efter redskapets ger
