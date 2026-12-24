@@ -172,3 +172,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.508 Det hungriga barnet går ur bärselen
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.509 Tvillingar är två barn
+
+- `koll` och `likhet` tillsammans med de andra stegen i 16.3 (den dödfödda får nu en rad i krönikan, ur mallen `k_dodfodd`), och `npm run texter` när de andra mallarna prövas.

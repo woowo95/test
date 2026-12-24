@@ -15339,6 +15339,46 @@ SCENARIER.maktminne = {
   },
 };
 
+SCENARIER.tvillingfodsel = {
+  text: 'Steg 16.3.509: tvillingar är två barn, också när det går illa. Varje barn får sin egen risk vid födseln, så bland många tvillingfödslar finns de där båda lever, de där ett dör och de där båda dör. Ett dött barn räknas som ett och två som två, och varje barn får en egen rad i loggen, notiserna och krönikan. Texten säger inte att det blev tvillingar som om båda levde när ett dog, och modern minns sorgen när något av dem dog',
+  kor: () => medTal(SIM.UPPLEVELSER, 'chans', 3, () => { // allt fastnar, så att det är förloppet som prövas
+    const bas = SIM.createState(1, START), mor0 = vuxna(bas).find(r => r.sex === 'k')!;
+    for (const r of bas.people) r.upp = [];
+    // samma mor föder i samma by, med var sin dragning och utan hjälp
+    const fod = (f: string, i: number) => {
+      const s = SIM.cloneState(bas), m = s.people.find(p => p.id === mor0.id)!;
+      for (let j = 0; j < i; j++) SIM.rnd(s, 'halsa', m);
+      s.log = []; if (s.notiser) s.notiser.lista = []; const kron = s.hist?.kronika.length ?? 0;
+      m.pregnantSince = s.now - 400 * SIM.DAY; m.pregnantBy = m.partner; m.foder = { f, till: s.now };
+      const innan = new Set(s.people.map(p => p.id));
+      SIM.birth(s, m);
+      const lever = s.people.filter(p => !innan.has(p.id)), rader = (s.hist?.kronika ?? []).slice(kron);
+      const not = (id: string) => (s.notiser?.lista ?? []).filter(n => n.id === id).flatMap(n => n.rader);
+      return {
+        lever: lever.length, dog: s.stat?.dodfodda ?? 0, fodda: (s.stat?.fodda ?? 0) - (bas.stat?.fodda ?? 0), morDog: !SIM.alive(m), upp: (m.upp ?? []).filter(u => ['dodfott', 'svarForlossning'].includes(u.k)),
+        logF: s.log.filter(l => l.m === 'k_fodd').map(l => l.text), logD: s.log.filter(l => l.m === 'k_dodfodd').map(l => l.text), notF: not('fodd'), notD: not('dodfodd'),
+        kronF: rader.filter(r => r[2] === 'k_fodd').map(r => r[1]), kronD: rader.filter(r => r[2] === 'k_dodfodd').map(r => r[1]),
+      };
+    };
+    const N = 1200, tv = Array.from({ length: N }, (_, i) => fod('tvillingar', i)), risk = SIM.FORLOPP.tvillingar!;
+    const bada = tv.filter(r => r.lever === 2), ett = tv.filter(r => r.lever === 1), inget = tv.filter(r => r.lever === 0), medDod = [...ett, ...inget];
+    const texter = (r: (typeof tv)[number]) => [...r.logF, ...r.logD, ...r.notF, ...r.notD, ...r.kronF, ...r.kronD];
+    const minne = (r: (typeof tv)[number]) => r.upp.map(u => u.k).sort().join('+');
+    const nara = (n: number, p: number) => Math.abs(n - N * p) <= 4 * Math.sqrt(N * p * (1 - p)); // inom fyra standardavvikelser
+    const ensamma = Array.from({ length: 60 }, (_, i) => fod('fel', i)), p2 = risk.barn ** 2, p1 = 2 * risk.barn * (1 - risk.barn);
+    return [
+      [`bland ${N} tvillingfödslar lever båda i ${bada.length}, ett i ${ett.length} och inget i ${inget.length}; var sin risk ger ungefär ${(N * (1 - p1 - p2)).toFixed(0)}, ${(N * p1).toFixed(0)} och ${(N * p2).toFixed(0)}`, inget.length > 0 && nara(ett.length, p1) && nara(inget.length, p2)],
+      [`ett dött barn räknas som ett och två som två`, tv.every(r => r.dog === 2 - r.lever && r.fodda === r.lever)],
+      [`varje barn får en rad i loggen, notiserna och krönikan`, [...tv, ...ensamma].every(r => [r.logF, r.notF, r.kronF].every(a => a.length === r.lever) && [r.logD, r.notD, r.kronD].every(a => a.length === r.dog))],
+      [`texten säger inte att det blev tvillingar som om båda levde när ett dog (${ett[0]?.logF[0]} / ${ett[0]?.logD[0]} / ${inget[0]?.logD.join(' ')})`, medDod.every(r => texter(r).every(t => !/blev tvillingar|fått tvillingar/.test(t))) && bada.every(r => r.logF[0]!.includes(risk.text))],
+      [`modern minns sorgen när något av barnen dog, och den svåra förlossningen när något lever (${ett[0]?.upp.map(SIM.upplevelseText).join('; ')} / ${inget[0]?.upp.map(SIM.upplevelseText).join('; ')})`,
+        bada.every(r => r.morDog || minne(r) === 'svarForlossning') && ett.every(r => r.morDog || minne(r) === 'dodfott+svarForlossning') && inget.every(r => r.morDog || minne(r) === 'dodfott')],
+      [`moderns risk dras en gång: ${tv.filter(r => r.morDog).length} mödrar dog (ungefär ${(N * risk.mor).toFixed(0)})`, nara(tv.filter(r => r.morDog).length, risk.mor)],
+      [`ett ensamt barn som dör är ett, utan text om tvillingar (${ensamma.filter(r => r.dog).length} av ${ensamma.length})`, ensamma.every(r => r.lever + r.dog === 1 && texter(r).every(t => !/tvilling/.test(t))) && ensamma.some(r => r.dog === 1)],
+    ];
+  }),
+};
+
 SCENARIER.fodselblodning = {
   lang: true,
   text: 'Steg 16.3.503: blödningen efter födseln är en riktig blödning. I det förloppet blöder modern när barnet är fött, ur ett stort flöde på bålen som går att trycka på och förbinda men inte sy, och som inte infekteras. Hon trycker själv, men förbandet lägger någon annan. Hon ropar på hjälp, och hjälparen som står kvar börjar direkt. Med byns vanliga vård överlever de flesta mödrarna, och utan hjälp dör fler av samma mödrar. Den som dör av blodförlusten dog i barnsäng, och ett vanligt förlopp ger ingen blödning',
