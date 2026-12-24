@@ -15343,3 +15343,100 @@ SCENARIER.andrasfisk = {
     return ut;
   },
 };
+
+// steg 16.3.534: det som hängs upp och tas ner är hela saker, och arbetet går mot nästa
+SCENARIER.helatork = {
+  text: 'Steg 16.3.534: kött och fisk hängs upp och tas ner i hela saker, och bara arbetet mot nästa sak har decimaler. En by hänger upp och tar ner i korta och långa steg, i torkställningen och i rökeriet, och likadant svampen, örterna, linet och maltet: allt som hänger och allt i förrådet är hela saker efter varje steg, och det råa, det som hänger och det torkade är tillsammans lika många hela tiden, också när stationen rivs mitt i. Lika mycket hinns på en timme som förut. En äldre by med delar av saker på ställningen får dem hela när den laddas, utan att något kommer till eller försvinner.',
+  kor: () => {
+    const ut: [string, boolean][] = [], hel = (n: number) => Math.abs(n - Math.round(n)) < 1e-9, { DAY } = SIM;
+    const hanger = (s: SIM.State) => SIM.stationerOf(s).flatMap(t => t.tork ?? []);
+    const uppe = (s: SIM.State) => hanger(s).reduce((n, q) => n + q.n, 0);
+    // allt av slagen: i högarna (också på marken), det som hänger och det påbörjade hos ägarna
+    const allt = (s: SIM.State, slag: string[]) => (s.stackar ?? []).reduce((n, a) => n + (slag.includes(a.k) ? a.n : 0), 0) + uppe(s) + Object.values(s.delar ?? {}).reduce((n, d) => n + slag.reduce((m, k) => m + (d[k] ?? 0), 0), 0);
+    const hela = (s: SIM.State) => hanger(s).every(q => hel(q.n) && q.n >= 1 && Object.values(q.ag ?? {}).reduce((a, b) => a + b, 0) <= q.n + 1e-9) && (s.stackar ?? []).every(a => hel(a.n) && Object.values(a.ag ?? {}).every(hel));
+    // en by med fyra stationer av slaget k och råvarorna i en hög var där p står, ägda av byn, p och p:s partner
+    const by = (k: SIM.TorkSlag, ra: Record<string, number>) => {
+      const s = SIM.createState(1, START); klockan(s, 10); setMat(s, {});
+      for (const m of ['rolleka', 'ratlin', 'flugsvamp', 'lin', 'korn']) SIM.setAmount(s, m, 0);
+      const [p, q] = vuxna(s) as [SIM.Person, SIM.Person]; p.partner = q.id; q.partner = p.id; s.people = [p, q];
+      s.stationer = [0, 1, 2, 3].map(i => ({ id: 900 + i, k, x: 2 + 4 * i, y: 2, kvar: 0 }) as SIM.Station); s.nextStation = 910;
+      for (const [m, n] of Object.entries(ra)) SIM.put(s, m, n, { [p.id]: Math.floor(n / 3), [q.id]: Math.floor(n / 3) });
+      s.delar = undefined;
+      const forst = (s.stackar ?? []).find(a => a.k in ra)!; for (const a of s.stackar!) if (a.k in ra) { a.x = forst.x; a.y = forst.y; }
+      p.x = forst.x + 0.5; p.y = forst.y + 0.5; SIM.touch(s); SIM.changed(s);
+      return { s, p };
+    };
+    const uppgift = (s: SIM.State, p: SIM.Person, k: SIM.TorkSlag) => p.task = { act: SIM.TORK_RAD[k].act, phase: 'do', tx: p.x, ty: p.y, until: s.now + 9 * HOUR, carry: 0, why: '' } as SIM.Task;
+    const torr = (s: SIM.State) => { for (const q of hanger(s)) { q.t = s.now - 9 * DAY; q.rok = 9 * DAY; } };
+    for (const k of ['tork', 'rokeri'] as const) {
+      const ra = { fisk: 7, kott: 40 }, slag = ['fisk', 'kott', ...SIM.TORK_RAD[k].rader().filter(r => r.ra in ra).map(r => r.blir)], upp: number[] = [], ner: number[] = [], fel: string[] = [];
+      let sorter = 0;
+      for (const sek of [0.5, 2, 7, 60, 450, 3600]) {
+        const { s, p } = by(k, ra), tot = allt(s, slag);
+        const kolla = (nar: string) => { if (!hela(s)) fel.push(`${sek} s, ${nar}: delar av saker`); if (Math.abs(allt(s, slag) - tot) > 1e-6) fel.push(`${sek} s, ${nar}: ${allt(s, slag)} i stället för ${tot}`); };
+        const timme = (nar: string) => { uppgift(s, p, k); for (let i = 0; i < 3600 / sek; i++) { SIM.torka(s, p, sek / 3600, k); kolla(nar); } };
+        timme('upp'); upp.push(uppe(s)); sorter = new Set(hanger(s).map(q => q.k)).size;
+        torr(s); const rat = uppe(s);
+        // stationerna ska bort, så att inget nytt hängs upp medan det torkade tas ner
+        for (const t of s.stationer!) t.isar = 'vagen';
+        timme('ner'); ner.push(rat - uppe(s));
+        SIM.torka(s, p, 0.001, k); if (uppe(s) < 1 && p.task!.until > s.now) fel.push(`${sek} s: arbetet slutar inte när inget är kvar`);
+      }
+      ut.push([`${SIM.STATIONER[k].namn}: på en timme hängs ${upp.join(', ')} upp och ${ner.join(', ')} tas ner i steg om 0,5 sekunder till en timme, av ${sorter} sorter (${SIM.TORK.timme} i timmen)`, sorter === 2 && [...upp, ...ner].every(n => Math.abs(n - SIM.TORK.timme) <= 1)]);
+      ut.push([`${SIM.STATIONER[k].namn}: allt är hela saker och lika många efter varje steg (${fel[0] ?? 'inga fel'})`, !fel.length]);
+      // passet tar slut mitt i en sak: det råa ligger kvar och det torkade hänger kvar, och nästa pass börjar på en ny
+      const { s, p } = by(k, ra), tim = 0.6 / SIM.TORK.timme, ratt = SIM.amountOf(s, 'kott') + SIM.amountOf(s, 'fisk');
+      uppgift(s, p, k); SIM.torka(s, p, tim, k); const orort = uppe(s) === 0 && SIM.amountOf(s, 'kott') + SIM.amountOf(s, 'fisk') === ratt;
+      const sparat = p.task!.torkArb ?? 0, kopia = SIM.cloneState(s), kp = SIM.byId(kopia, p.id)!; SIM.torka(kopia, kp, tim, k); const efterSparning = uppe(kopia);
+      SIM.torka(s, p, tim, k); const en = uppe(s);
+      torr(s); for (const t of s.stationer!) t.isar = 'vagen'; uppgift(s, p, k); SIM.torka(s, p, tim, k);
+      ut.push([`${SIM.STATIONER[k].namn}: 0,6 av arbetet flyttar inget (${sparat.toFixed(1)} på uppgiften), och efter lika mycket till hänger en hel sak (${en}, och ${efterSparning} i den sparade byn); den torkade hänger kvar när passet tar slut mitt i (${uppe(s)})`, orort && Math.abs(sparat - 0.6) < 1e-6 && en === 1 && efterSparning === 1 && uppe(s) === 1]);
+      // stationen rivs mitt i: en del är torrt, en del rått och en sak påbörjad
+      const r = by(k, ra), tot = allt(r.s, slag); uppgift(r.s, r.p, k); SIM.torka(r.s, r.p, 6.5 / SIM.TORK.timme, k);
+      hanger(r.s)[0]!.t = r.s.now - 9 * DAY; hanger(r.s)[0]!.rok = 9 * DAY; const hangde = uppe(r.s);
+      for (const t of [...r.s.stationer!]) SIM.taBortStation(r.s, t);
+      const torkat = (r.s.stackar ?? []).reduce((n, a) => n + (slag.slice(2).includes(a.k) ? a.n : 0), 0);
+      ut.push([`${SIM.STATIONER[k].namn}: rivs den med ${hangde} hängande ligger allt på marken, hela saker och lika många (${allt(r.s, slag)} av ${tot}, ${torkat} torkade)`, hangde === 6 && uppe(r.s) === 0 && hela(r.s) && allt(r.s, slag) === tot && torkat > 0 && torkat < hangde]);
+    }
+    // allt annat som hängs på stationerna (raderna i TORK_RAD), i korta steg upp och ner
+    const fel: string[] = []; let sorter = 0;
+    for (const k of ['tork', 'rokeri'] as const) for (const rad of SIM.TORK_RAD[k].rader()) {
+      const { s, p } = by(k, { [rad.ra]: 40 }), slag = [rad.ra, rad.blir], tot = allt(s, slag); sorter++;
+      uppgift(s, p, k); for (let i = 0; i < 120; i++) { SIM.torka(s, p, 0.005, k); if (!hela(s) || allt(s, slag) !== tot) { fel.push(rad.ra); break; } }
+      const n = uppe(s); torr(s); for (const t of s.stationer!) t.isar = 'vagen';
+      for (let i = 0; i < 120; i++) { SIM.torka(s, p, 0.005, k); if (!hela(s) || allt(s, slag) !== tot) { fel.push(rad.ra + ' ner'); break; } }
+      if (n < 6 || uppe(s) || SIM.amountOf(s, rad.blir) !== n) fel.push(`${rad.ra}: ${n} upp, ${SIM.amountOf(s, rad.blir)} ${rad.blir}`);
+    }
+    ut.push([`det andra som hängs upp är också hela saker (${sorter} rader: ${fel.join(', ') || 'inga fel'})`, sorter > 10 && !fel.length]);
+    // maltet: byn och paret har påbörjade korn, och kornet som hängs upp är ändå hela och togs ur förrådet
+    {
+      const { s, p } = by('tork', { korn: 9 }), slag = ['korn', SIM.MALTKORN, 'malt']; s.delar = { [p.id]: { korn: 0.4 }, [p.partner!]: { korn: 0.7 } };
+      const tot = allt(s, slag); SIM.maltaKlar(s, p, 900); const n = uppe(s), ok = hela(s) && Math.abs(allt(s, slag) - tot) < 1e-9;
+      torr(s); uppgift(s, p, 'tork'); SIM.torka(s, p, 1);
+      ut.push([`${n} korn hängs upp till malt och blir ${SIM.amountOf(s, 'malt')} malt, lika många hela tiden (${allt(s, slag).toFixed(2)} av ${tot.toFixed(2)})`, ok && n === SIM.BRYGG.maltKorn && SIM.amountOf(s, 'malt') === n && Math.abs(allt(s, slag) - tot) < 1e-9]);
+    }
+    // en by sparad med delar av saker på ställningarna
+    {
+      const { s, p } = by('rokeri', { fisk: 5, kott: 5 }), q = p.partner!, slag = ['fisk', 'kott', 'rokfisk', 'rokkott'], St = s.stationer!;
+      St[0]!.tork = [{ k: 'fisk', n: 2.6, t: s.now, rok: HOUR, ag: { [p.id]: 1.3, [q]: 0.4 } }, { k: 'kott', n: 0.008, t: s.now, ag: { [p.id]: 0.008 } }, { k: 'fisk', n: 0.39, t: s.now, ag: { [q]: 0.39 } }];
+      St[1]!.tork = [{ k: 'kott', n: 1.5, t: s.now, rok: 9 * DAY, ag: { [q]: 1.5 } }, { k: 'kott', n: 0.5, t: s.now, rok: 9 * DAY, ag: {} }, { k: 'kott', n: 0.75, t: s.now, ag: {} }];
+      St[2]!.tork = [{ k: 'fisk', n: 3, t: s.now, ag: { [p.id]: 1.5 } }];
+      s.v = 94; const tot = allt(s, slag), c = SIM.cloneState(s), hang = SIM.stationerOf(c).map(t => (t.tork ?? []).map(x => `${x.n} ${x.k}${(x.rok ?? 0) >= 9 * DAY ? ' rökt' : ''}`).join(' + ') || 'tomt');
+      const kott2 = SIM.stationerOf(c)[1]!.tork!;
+      ut.push([`en äldre by med 2,6 + 0,39 fisk och 0,008 kött, och med 1,5 + 0,5 rökt och 0,75 rått kött, laddas med hela saker (${hang.join('; ')}) och lika mycket mat (${allt(c, slag).toFixed(3)} av ${tot.toFixed(3)})`,
+        hela(c) && Math.abs(allt(c, slag) - tot) < 2e-3 && SIM.stationerOf(c)[0]!.tork!.reduce((n, x) => n + x.n, 0) === 2 && kott2.reduce((n, x) => n + x.n, 0) === 2 && kott2.every(x => (x.rok ?? 0) >= 9 * DAY) && SIM.stationerOf(c)[2]!.tork![0]!.n === 3]);
+    }
+    // en by som lever ett dygn med ställning och rökeri: valet, hämtningen och arbetet flyttar bara hela saker
+    {
+      const s = SIM.createState(1, START); klockan(s, 8); tandEld(s);
+      for (const x of s.people) x.tek = { ...x.tek, tork: 1, rokeri: 1 };
+      for (const k of ['tork', 'rokeri'] as const) medBank(s, k);
+      setMat(s, { bar: 80, fisk: 40, kott: 20 }); SIM.setAmount(s, 'ved', 60);
+      let delar = 0, slag = 0;
+      for (let h = 0; h < 30; h++) { SIM.setAmount(s, 'fisk', Math.max(SIM.amountOf(s, 'fisk'), 20)); for (let i = 0; i < 180; i++) { SIM.step(s, 20); slag++; if (!hanger(s).every(q => hel(q.n) && q.n >= 1)) delar++; } }
+      const n = (s.stat?.upphangt as number) ?? 0, r = (s.stat?.rokt as number) ?? 0;
+      ut.push([`i en by som lever i 30 timmar hängs ${n} upp och ${r} tas ner rökta, alltid hela saker (${delar} av ${slag} slag med delar)`, n > 0 && hel(n) && r > 0 && hel(r) && !delar]);
+    }
+    return ut;
+  },
+};

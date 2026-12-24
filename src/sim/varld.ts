@@ -8,6 +8,7 @@ import { gastNyckel } from './gastliv';
 import { stepDelning } from './delning';
 import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
 import { kyrkaId } from './egendom';
+import { helaHangande } from './matlagning';
 import { newTing } from './agande';
 import { BYN } from './egendom';
 import { isTool } from './saker';
@@ -430,6 +431,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     const NYTT: Record<string, string> = { Matförrådet: 'Matförråd', Vedlagret: 'Vedlager', Materiallagret: 'Materiallager', Redskapsförrådet: 'Redskapsförråd', Utlagret: 'Utlager' };
     for (const z of [...s.lagren ?? [], ...(s.varld?.rader ?? []).flatMap(r => r.minne?.lager ?? [])]) { const [ord, nr] = (z.namn ?? '').split(' '); if (z.slag && NYTT[ord!]) z.namn = nr ? `${NYTT[ord!]} ${nr}` : NYTT[ord!]; }
   }],
+  [95, 'det som hänger och torkar eller röks är hela saker (steg 16.3.534): delarna av samma sak i samma station läggs ihop, och resten blir påbörjad hos ägarna som i förrådet', s => helaHangande(s)],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

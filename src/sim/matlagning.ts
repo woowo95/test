@@ -7,8 +7,8 @@ import { DAY, Fire, HOUR, MIN, SEC, Person, State, Task } from './typer';
 import type { Act } from './handlingar';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
-import { Del, addDel } from './egendom';
-import { amountOf, iHelaForradet, put, ruttnarForst, skickAv, use, farTa, farTaHand } from './lager';
+import { Del, addDel, sumOf } from './egendom';
+import { amountOf, heltFordelat, iHelaForradet, put, ruttnarForst, skickAv, use, farTa, farTaHand } from './lager';
 import { satKo, satSats } from './stationfalt';
 import { grundvarde } from './varde';
 import { STATION, Station, flyttArv, isKlar, kanGoras, skaBort, stationFor, stationerOf, stationFull } from './stationer';
@@ -366,7 +366,7 @@ export function kanTorka(s: State, p: Person, k: TorkSlag = 'tork') {
   const act = TORK_RAD[k].act;
   if (!kanGoras(s, act, p) || !stationFor(s, act, p)) return false; // en ställning rymmer sin arbetare (steg 10.2.5)
   const a = torkArbete(s, k, false, p);
-  return a.ner > 1e-6 || a.upp >= TORK.min || !!ELDSTATIONER[k] && rokVed(s, p, k, t => torkKvar(s, t, k));
+  return a.ner >= 1 || a.upp >= TORK.min || !!ELDSTATIONER[k] && rokVed(s, p, k, t => torkKvar(s, t, k));
 }
 // så många timmar det tar innan allt som hänger i stationen t (av slaget k) har torkat eller röks klart (steg 10.2.85)
 const torkKvar = (s: State, t: Station, k: TorkSlag) => Math.max(0, ...(t.tork ?? []).map(q => (torkDygn(k, q.k) * DAY - tidAv(s, q, k)) / HOUR));
@@ -376,19 +376,49 @@ export const torkArv = (s: State, k: TorkSlag = 'tork') => torkarna(s, k).reduce
 // hur länge ett pass vid ställningen varar
 export const torkTid = (s: State, p: Person, k: TorkSlag = 'tork') => { const a = torkArbete(s, k, false, p); return Math.min(TORK.maxTim * HOUR, (a.ner + a.upp) / TORK.timme * HOUR + 5 * MIN); };
 
-// torka i hours timmar: först ner det som är klart, sedan upp med det råa som finns över, ställning för ställning
+// n hela saker av det som hänger i q tas ner (steg 16.3.534): vems de är, hela saker var för sig. Det som är kvar är ägarnas i samma
+// delar som förut, och tillsammans så många som hänger; den som dött har inget kvar där, och hens del är byns
+function nerUr(s: State, q: Hang, n: number): Del {
+  const fore = q.ag ?? {}, ks = Object.keys(fore), m = heltFordelat([Math.max(0, q.n - sumOf(fore)), ...ks.map(o => fore[o]!)], n), ut: Del = {}, kvar: Del = {};
+  ks.forEach((o, i) => { const v = fore[o]! - m[i + 1]!, a = byId(s, Number(o)); if (v > 1e-6) kvar[o] = v; if (m[i + 1]! > 0 && a && alive(a)) ut[o] = m[i + 1]!; });
+  q.n -= n;
+  const sum = sumOf(kvar); q.ag = sum > q.n ? addDel({}, kvar, q.n / sum) : kvar;
+  return ut;
+}
+// en äldre by där delar av saker hänger (steg 16.3.534): delarna av samma sak i samma station läggs ihop till hela, och resten är
+// påbörjad hos ägarna, som i förrådet (put). Inget försvinner och inget kommer till
+export function helaHangande(s: State) {
+  for (const t of stationerOf(s)) {
+    if (!t.tork?.length) continue;
+    const k = t.k as TorkSlag, nu = (q: Hang) => klar(s, q, k) ? torktTill(k, q.k) : raAv(q.k);
+    for (const vad of new Set(t.tork.map(nu))) {
+      const qs = t.tork.filter(q => nu(q) === vad), tot = qs.reduce((n, q) => n + q.n, 0), hela = Math.floor(tot + 1e-6), rest = tot - hela, ag: Del = {};
+      if (qs.every(q => Number.isInteger(q.n))) continue;
+      for (const q of qs) for (const o in q.ag) { const a = byId(s, Number(o)); if (a && alive(a)) addDel(ag, { [o]: q.ag[o]! }); }
+      heltFordelat(qs.map(q => q.n), hela).forEach((n, i) => { qs[i]!.n = n; qs[i]!.ag = addDel({}, ag, n / tot); });
+      if (rest > 1e-6) put(s, vad, rest, addDel({}, ag, rest / tot));
+    }
+    t.tork = t.tork.filter(q => q.n > 0);
+  }
+}
+// torka i hours timmar: först ner det som är klart, sedan upp med det råa som finns över, ställning för ställning. Arbetet går mot
+// nästa hela sak och det som inte räckt till en ligger på uppgiften (torkArb, steg 16.3.534): fram till dess ligger det råa kvar i
+// förrådet och det torkade hänger kvar
 export function torka(s: State, p: Person, hours: number, k: TorkSlag = 'tork') {
-  const ts = torkarna(s, k), RAD = TORK_RAD[k].rader();
-  if (!ts.length) { if (p.task) p.task.until = s.now; return; }
-  let kan = hours * TORK.timme, over = iHelaForradet(() => ratOver(s, k)); // det byn har över räknas på hela förrådet
-  for (const h of ts.map(hangOf)) for (let i = 0; i < h.length && kan > 1e-9;) {
+  const ts = torkarna(s, k), RAD = TORK_RAD[k].rader(), tk = p.task;
+  if (!ts.length) { if (tk) tk.until = s.now; return; }
+  const arb = (tk?.torkArb ?? 0) + hours * TORK.timme;
+  let kan = Math.floor(arb + 1e-6), nagot = false, over = iHelaForradet(() => ratOver(s, k)); // det byn har över räknas på hela förrådet; nagot = en hel sak fanns att flytta
+  const del = Math.max(0, arb - kan);
+  for (const h of ts.map(hangOf)) for (let i = 0; i < h.length;) {
     const q = h[i];
     if (!klar(s, q, k)) { i++; continue; }
-    const n = Math.min(q.n, kan), f = n / q.n, ag: Del = {};
-    for (const o in q.ag) { const m = q.ag[o] * f; q.ag[o] -= m; const ag0 = byId(s, Number(o)); if (ag0 && alive(ag0)) ag[o] = m; }
-    put(s, torktTill(k, q.k), n, ag);
-    q.n -= n; kan -= n; count(s, TORK_RAD[k].raknare, n);
-    if (q.n <= 1e-6) h.splice(i, 1);
+    nagot = true;
+    const n = Math.min(q.n, kan);
+    if (n < 1) break;
+    put(s, torktTill(k, q.k), n, nerUr(s, q, n));
+    kan -= n; count(s, TORK_RAD[k].raknare, n);
+    if (q.n < 1) h.splice(i, 1);
     if (k === 'tork' && forstaGang(s, 'torkForsta')) log(s, q.k === 'maltkorn' ? `${p.name} tog ner byns första torkade malt från torkställningen.` : q.k === 'ratlin' ? `${p.name} tog ner byns första rötade lin från torkställningen.` : `${p.name} tog ner byns första torkade ${RATTER.some(r => r.ra === q.k) ? SAKER[q.k]?.namn.endsWith('ött') ? 'kött' : 'fisk' : SAKER[q.k]?.namn.toLowerCase()} från torkställningen. Det håller länge i lagret.`, 'world', [p.id]);
   }
   for (const t of ts) {
@@ -396,16 +426,20 @@ export function torka(s: State, p: Person, hours: number, k: TorkSlag = 'tork') 
     const h = hangOf(t);
     let plats = TORK.rymd - hangtSumma(t);
     for (const r of RAD) {
-      if (kan <= 1e-9 || plats <= 1e-9) break;
-      const n = Math.min(kan, plats, overAv(s, r.ra, over), farTaHand(s, p, r.ra));
-      if (n <= 1e-6) continue;
-      const vems = use(s, p, r.ra, n), sist = h[h.length - 1];
+      const finns = Math.floor(Math.min(plats, overAv(s, r.ra, over), farTaHand(s, p, r.ra)) + 1e-9);
+      if (finns < 1) continue;
+      nagot = true;
+      const n = Math.min(kan, finns);
+      if (n < 1) break;
+      const vems = use(s, p, r.ra, n, false, undefined, { blot: 0, hela: true }), sist = h[h.length - 1]; // hela saker, som när det hämtas: ägarnas påbörjade ligger kvar
       if (sist && sist.k === r.ra && s.now - sist.t < HOUR) { sist.n += n; sist.ag = addDel(sist.ag ?? {}, vems); }
       else h.push({ k: r.ra, n, t: s.now, ag: addDel({}, vems) });
       kan -= n; plats -= n; if (!ejMat(r.ra)) over -= n; count(s, 'upphangt', n);
     }
   }
-  if (kan >= hours * TORK.timme - 1e-9 && p.task) p.task.until = s.now; // inget att göra
+  if (!tk) return;
+  tk.torkArb = nagot && kan < 1 && del > 1e-6 ? del : undefined;
+  if (!nagot) tk.until = s.now; // inget att göra
 }
 
 // ---------- kokningen i lerkrukan (steg 9.6.3, ratter.ts) ----------

@@ -208,6 +208,7 @@ export interface Task {
   ref?: number; // det arbetet gäller: stammen som huggs, biten som byggs eller huset som ett träd fälls för
   koll?: number; // sekunder arbetade sedan platsen senast bedömdes (fisket: är stranden utfiskad?), så att bedömningen inte följer stegens längd
   prog?: number; // fiske: sekunder arbete mot nästa försök
+  torkArb?: number; // torka och röka: arbetet mot nästa hela sak som hängs upp eller tas ner, som del av den (steg 16.3.534, torka i matlagning.ts)
   styckTill?: number; // styckningen av ett fällt djur pågår till dess (styckning.ts, steg 6.6.2)
   smyg?: Smyg; // jakten: djuret hen smyger mot (jakt.ts, steg 16.3.400)
   kast?: Jaktkast; // jakten: kastet, sticket eller greppet, och det hen hämtar efteråt (jakt.ts, steg 16.3.401)
