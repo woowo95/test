@@ -16352,8 +16352,8 @@ SCENARIER.flodforrad = {
     { // rövaren går till platsen där det finns något att ta
       const { s, u } = grund(), hemma = nara(s, i => land[i] > b.flod!.niva + 3 && SIM.garAttNa(s, i % W, Math.floor(i / W)));
       s.ting = []; s.stackar = []; s.gravar = []; s.lagren = [u, hemma].map(q => ({ x: q.x, y: q.y, w: 1, h: 1 })); SIM.touch(s); SIM.changed(s);
-      lagg(s, 'silver', 20, u); lagg(s, 'flinta', 10, hemma);
-      const plats = (w: SIM.State) => { const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!, q = SIM.taPlats(w, r); return !q ? 'ingen' : Math.floor(q.x) === u.x && Math.floor(q.y) === u.y ? 'silvret' : Math.floor(q.x) === hemma.x && Math.floor(q.y) === hemma.y ? 'flintan' : 'annat'; };
+      lagg(s, 'silver', 20, u); lagg(s, 'flinta', 1, hemma);
+      const plats = (w: SIM.State) => { const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!; r.x = u.x + 0.5; r.y = u.y + 0.5; r.gast!.plats = r.gast!.hog = undefined; const q = SIM.taPlats(w, r); return !q ? 'ingen' : Math.floor(q.x) === u.x && Math.floor(q.y) === u.y ? 'silvret' : Math.floor(q.x) === hemma.x && Math.floor(q.y) === hemma.y ? 'flintan' : 'annat'; };
       const v = SIM.cloneState(s); torrt(v);
       const under = plats(s), efter = plats(v);
       ut.push([`rövaren väljer ${under} när silvret ligger under vattnet och ${efter} när det sjunkit`, under === 'flintan' && efter === 'silvret']);
