@@ -16780,9 +16780,11 @@ SCENARIER.agarvaror = {
       s.stubbar = []; SIM.touch(s); // lagret är röjt: annars är träden, buskarna och stubbarna på det projekt som väger mer än varan (steg 16.3.171, 16.3.202 och 16.3.448)
       SIM.laggIn(s, 'vilt', 6, p.id); // tre harar hen redan fångat: skinnen kommer ur dem och ur jakten
       for (const k of VAROR) { SIM.laggIn(s, k, har, p.id); SIM.laggIn(s, k, k === 'skinn' ? 100 : 20, BYN); } undan(s);
-      const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = Object.fromEntries(VAROR.map(k => [k, SIM.ownsId(s, p.id, k)])), fler: Record<string, number> = { flinta: 0, rolleka: 0, skinn: 0 }; let turer = 0, forra: SIM.Task | undefined;
-      const till = () => { if (p.task !== forra) { forra = p.task; if (forra?.why?.includes('Varorna i affären tar slut') && VAROR.includes(forra.hamtar ?? String(forra.sok))) turer++; /* affären kan sälja något annat under dygnet */ } for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
-      if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); p.skador = undefined; /* en olycka eller ett slagsmål lägger inte ägaren på sängen: det är arbetet som prövas */ s.marknad = undefined; /* och ingen marknad, där hen kan köpa varan i stället för att hämta den */ kor(s, 0.5, till); } });
+      const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = Object.fromEntries(VAROR.map(k => [k, SIM.ownsId(s, p.id, k)])), fler: Record<string, number> = { flinta: 0, rolleka: 0, skinn: 0 }; let turer = 0;
+      const lyss = valVakt.lyss, till = () => { for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
+      // turerna räknas vid ägarens varje val: en tur kan börja och ta slut mellan två av klockans slag (fem minuter). Affären kan sälja något annat under dygnet
+      valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); const t = q.task; if (b === s && q === p && t && t !== fore && t.why?.includes('Varorna i affären tar slut') && VAROR.includes(t.hamtar ?? String(t.sok))) turer++; };
+      try { if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); p.skador = undefined; /* en olycka eller ett slagsmål lägger inte ägaren på sängen: det är arbetet som prövas */ s.marknad = undefined; /* och ingen marknad, där hen kan köpa varan i stället för att hämta den */ kor(s, 0.5, till); } }); } finally { valVakt.lyss = lyss; }
       return { k: b?.k, varde: b?.varde ?? 0, fler, turer };
     };
     const varor = VAROR.map(k => ({ k, salt: vara([k]), delar: vara([k], 0, 1) })), varUtan = vara([]), varNog = vara(VAROR, 40);
