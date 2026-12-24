@@ -231,6 +231,8 @@ export interface Task {
   sok?: true | 'sten' | 'flinta'; // letar flinta eller stenar vid stenarna: blir platsen tom fortsätter man ändå i stället för att gå hem (steg.ts, workStep)
   pass?: number; // när ett pass med redskap som görs är slut (ms): blir ett klart före det görs ett till om byn vill ha fler (steg 2.3.8)
   plockat?: string[]; // det rundan plockat på turen (bär, rötter, svamp, honung, sten, flinta): det turen gäller, utöver turens mål (steg 15.1.44)
+  fyller?: true; // turen valdes för att fylla förrådet (raderna mat, ved, fyllaMat, fyllaVed och fylla_ i val.ts) och slutar när det är fullt (turenFyllt, steg 16.3.480)
+  urForradet?: true; // bördan plockades upp i förrådet och flyttas bara inom det (steg 16.3.480)
   hamtar?: string; // materialet uppgiften hämtar till ett projekt eller bygge (steg 6.1.17): samlandet ger det, också när förrådet har tändmaterial nog
   lon?: string; // arbetet för byn betalas ur den här budgetdelen, och det som bärs hem blir byns (steg 10.5.9, lon.ts)
   still?: number; // på rundan: sekunder hen stått still utan att gå eller plocka i ett svep (byns statistik, steg 12.1.38)
@@ -464,7 +466,7 @@ export interface State {
   people: Person[]; rels: Record<string, Rel>; nextId: number;
   log: LogEntry[];
   lastAgeIdx: number;
-  arbBehov?: { mat: number; ved: number; arb: Record<'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron', number>; mal?: Record<string, { b: number; t: number }>; brist?: Record<string, number>; bv?: number; vantar?: number }; // vantar: hur akut allt annat arbete som väntar är (steg 16.2.1); byns behov för arbetsordningen och arbetarna för varje rad, räknat en gång i timmen (dygn mat och ved, val.ts steg 6.1.12–6.1.13; materialens buffert och lagrets plats, forradsmal.ts steg 6.2.14)
+  arbBehov?: { arb: Record<'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron', number>; mal?: Record<string, { b: number; t: number }>; brist?: Record<string, number>; bv?: number; vantar?: number }; // vantar: hur akut allt annat arbete som väntar är (steg 16.2.1); byns behov för arbetsordningen och arbetarna för varje rad, räknat en gång i timmen (val.ts steg 6.1.12–6.1.13; materialens buffert och lagrets plats, forradsmal.ts steg 6.2.14)
   resMatBehov?: [number, number][]; // portionerna mat som håller som resorna saknade när de vägdes, vägt efter resans värde (steg 15.1.94, resMatVill i matlagning.ts)
   krukBehov?: KrukBehov[]; // lerkrukorna byn behövde när ett arbete inte hittade någon ledig (steg 16.3.209, krukSaknas i vatskor.ts)
   taltBehov?: [number, number][]; sadelBehov?: [number, number][]; facklaBehov?: [number, number][]; // facklaBehov: hur många som samtidigt behövde en fackla när någon inte fick någon (steg 16.3.57, facklaSaknas i ljus.ts); // tälten resorna med en natt på vägen behövde när de packades: tiden och antalet (steg 11.11.1, taltVill i forradsmal.ts)

@@ -6,7 +6,7 @@
 // by, person och tid. Vakterna rättar inget i spelet: det som larmar rättas i systemen. Iakttagaren (Rimlig) följer en by medan
 // den körs; npm run rimligt (rimligtkor.ts) kör den i några byar. Ett fynd från rapporten eller granskaren som går att mäta
 // blir en ny rad här. Vakterna ligger inte i npm test, koll eller snabbkoll förrän byarna går igenom utan larm
-import { ACTS, DAY, HOUR, KROPP, TORST, blodning, MATERIAL_LIST, Person, State, ageOf, ALDER, amountOf, balans, buffert, foodOf, living, materialTak, letaFattas, matTal, needTinder, sakNamn } from '../sim';
+import { ACTS, DAY, HOUR, KROPP, TORST, blodning, MATERIAL_LIST, Person, State, ageOf, ALDER, amountOf, balans, buffert, foodDays, foodOf, living, materialTak, letaFattas, matTal, needTinder, sakNamn, woodDays } from '../sim';
 
 export const RIM = balans('rimligt', {
   marg: 1.25, // ett skäl om byns behov stämmer så länge förrådet är under bufferten gånger detta (behoven räknas en gång i timmen)
@@ -27,8 +27,8 @@ interface Fore { kropp: Kropp; by: Byn }
 // byns behov: andelen av bufferten byn har (maten räknas som valet gör, byns egen mat mot byns del av bufferten), och det som fattas
 interface Byn { mat: number; ved: number; tand: boolean; sten: number; flinta: number }
 export const bynNu = (s: State): Byn => {
-  const { fdBy, malBy } = matTal(s, s.arbBehov?.mat ?? 0), v = buffert(s, 'ved');
-  return { mat: malBy > 0 ? fdBy / malBy : Infinity, ved: v > 0 ? (s.arbBehov?.ved ?? 0) / v : Infinity, tand: needTinder(s), sten: letaFattas(s, 'sten'), flinta: letaFattas(s, 'flinta') };
+  const { fdBy, malBy } = matTal(s, foodDays(s)), v = buffert(s, 'ved');
+  return { mat: malBy > 0 ? fdBy / malBy : Infinity, ved: v > 0 ? woodDays(s) / v : Infinity, tand: needTinder(s), sten: letaFattas(s, 'sten'), flinta: letaFattas(s, 'flinta') };
 };
 interface SkalRad { m: RegExp; namn: string; villkor(f: Fore): boolean; handling?(act: string): boolean }
 export const SKAL: SkalRad[] = [
@@ -119,7 +119,7 @@ export class Rimlig {
   larm(vakt: string, text: string, p?: Person, grupp?: string) { this.larmen.push({ vakt, by: this.by, t: this.s.now, ...(p ? { vem: p.name } : {}), text, ...(grupp ? { grupp } : {}) }); }
   // första gången nyckeln larmar på så här lång tid
   forsta(k: string, ms: number) { const t = this.sist.get(k); if (t !== undefined && this.s.now - t < ms) return false; this.sist.set(k, this.s.now); return true; }
-  lage(p: Person) { const s = this.s; return `mätt ${Math.round(p.hunger * 100)} %, törst ${Math.round(p.torst * 100)} %, värme ${Math.round(p.warm * 100)} %, mat ${(s.arbBehov?.mat ?? 0).toFixed(1)} dygn (buffert ${buffert(s, 'mat').toFixed(1)}), ved ${(s.arbBehov?.ved ?? 0).toFixed(1)} dygn (buffert ${buffert(s, 'ved').toFixed(1)})`; }
+  lage(p: Person) { const s = this.s; return `mätt ${Math.round(p.hunger * 100)} %, törst ${Math.round(p.torst * 100)} %, värme ${Math.round(p.warm * 100)} %, mat ${foodDays(s).toFixed(1)} dygn (buffert ${buffert(s, 'mat').toFixed(1)}), ved ${woodDays(s).toFixed(1)} dygn (buffert ${buffert(s, 'ved').toFixed(1)})`; }
   prov(dt: number) {
     const s = this.s;
     for (const p of living(s)) {

@@ -147,12 +147,13 @@ export interface Forradsmal {
   // bufferten per jag (steg 6.2.20, 16.3.91): hur stor del av resursen i förrådet byn äger, och hur många dygn det familjen fam äger räcker den
   bynsAndel: (s: State) => number;
   famDygn: (s: State, fam: readonly Person[]) => number;
+  nu: (s: State) => number; // så många dygn allt i förrådet räcker just nu, också maten som inte håller (taket räknar så)
   jagDygn: (s: State, p: Person) => number; // och hur många dygn p själv har av den (sitt eget, byns och familjens)
   paVag: (s: State) => number; // det som är på väg in i förrådet, i resursens enhet (steg 16.3.136): bränslet i stammarna som ligger i byn
 }
 export const FORRADSMAL = {
-  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, jagDygn: egnaMatDygn, paVag: () => 0 },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, jagDygn: egnaVedDygn, paVag: bransleVag },
+  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, nu: foodDaysAll, jagDygn: egnaMatDygn, paVag: () => 0 },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, nu: woodDays, jagDygn: egnaVedDygn, paVag: bransleVag },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
 // Lager på väg (steg 16.3.136): det som ligger i de fällda stammarna i byn (stockLager i skog.ts) är på väg in i förrådet. Det räknas
@@ -178,6 +179,10 @@ export const lyxmal = (s: State, k: Resurs, extra = 0) => FORRADSMAL[k].matt * b
 // så många dygn av resursen k lagerplatserna rymmer (räknat en gång i timmen i materialTimme, s.arbBehov.mal); okänt = ingen gräns
 export const platsDygn = (s: State, k: Resurs) => (s.arbBehov?.mal?.[k]?.t ?? Infinity) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 export const lyxtak = (s: State, k: Resurs, extra = 0) => { const b = buffert(s, k, extra); return Math.max(b, Math.min(FORRADSMAL[k].matt * b, platsDygn(s, k))); };
+
+// så många dygn platserna rymmer med det som ligger på dem just nu (steg 16.3.480): den som är ute frågar den, för höet kan ha tagit en
+// ruta sedan timmens början
+export const platsNu = (s: State, k: Resurs) => resursRymmer(s, k, slagPaRutan(s)) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 
 // ---------- företagens varor (steg 15.1.97) ----------
 // Det ett företag sålt av varje vara blir ägarens eget förrådsmål för varan, räknat ur försäljningen som byns mål räknas ur
@@ -356,16 +361,21 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
     jag: mayTake(s, p, k) + living(s).reduce((m, q) => q !== p && isFamily(q, p) ? m + ownsAmount(s, q, k) : m, 0), bJag: b / n,
   }));
 }
-// är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Det som är över taket bärs inte in och räknas inte till förrådet
-// (lager.ts). Ett slag har ett mål: ett material sitt tak (materialTak, också grenarna, som brinner men räknas som material och inte
-// också som ved, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det
-// som saknar förrådsmål har inget tak. Samma fråga för alla saker
+// är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Ett material har sitt eget tak (materialTak, också
+// grenarna, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det som saknar förrådsmål har inget tak. Samma fråga
+// för alla saker. Det som är över taket bärs inte in och räknas inte till förrådet, utom materialet som också är en resurs: grenarna är
+// bränsle och bärs in över sitt eget tak så länge veden är under sitt (villHaIn, steg 16.3.480)
 export function overTaket(s: State, k: string) {
   if (k in MATERIALMAL) return overTak(s, k as Materialslag);
   if (bransleOf(k) > 0) return woodDays(s) >= lyxtak(s, 'ved'); // bränslet som inte är tändmaterial (ved och torv, steg 16.3.122)
   if (isFood(k)) return foodDaysAll(s) >= lyxtak(s, 'mat');
   return false;
 }
+// resursen (maten eller veden) som slaget k är: grenarna är ett material, och bränsle
+export const resursAv = (k: string) => (Object.keys(FORRADSMAL) as Resurs[]).find(r => FORRADSMAL[r].behov().slag.includes(k));
+// bärs k in i förrådet och läggs där det räknas (steg 16.3.480)? Det som är under sitt tak, och materialet som också är en resurs så
+// länge resursen är under sitt lyxtak: grenarna som ligger ute är ved byn går efter
+export const villHaIn = (s: State, k: string) => { if (!overTaket(s, k)) return true; const r = k in MATERIALMAL ? resursAv(k) : undefined; return !!r && FORRADSMAL[r].nu(s) < lyxtak(s, r); };
 // är materialet under bufferten (ett behov), eller vid eller över taket (ingen plockar det)? Det man bär räknas med
 // så många av slaget k byn vill ha i förrådet (steg 10.2.12): bufferten ur förbrukningen, i hela saker
 export const villHaAv = (s: State, k: Materialslag) => Math.ceil(materialBuffert(s, k) - 1e-9);

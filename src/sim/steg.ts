@@ -96,7 +96,7 @@ import { FOREST, findPath, wear } from './vag';
 import { barKropp, gangKrok, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
 import { nyttaLagg } from './vagnytta';
 import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor, morktTimme } from './ljus';
-import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
+import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor, turenFyllt } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
 import { vargSteg, vargTimme, vargTornado, vargjaktSteg } from './varg';
 import { bjornSteg, bjornjaktSteg, bjornjaktTimme } from './bjorn';
@@ -1293,7 +1293,7 @@ function hemMedLast(s: State, p: Person, tk: Task) {
 function passetKlart(s: State, p: Person, tk: Task) {
   const r = tk.res;
   // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, eller när det turen hämtar nått sitt tak, också om passet har tid kvar
-  const racker = tk.tandmat ? !tinderShort(s) : !!tk.hamtar && overTaket(s, tk.hamtar);
+  const racker = tk.tandmat ? !tinderShort(s) : !!tk.hamtar && overTaket(s, tk.hamtar) || turenFyllt(s, p, tk);
   if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now) && !racker) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
   else p.task = undefined;
 }
@@ -1771,7 +1771,7 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
     }
     return used;
   }
-  const x = Math.floor(tk.tx), y = Math.floor(tk.ty), full = fullBorda(s, p, tk);
+  const x = Math.floor(tk.tx), y = Math.floor(tk.ty), full = fullBorda(s, p, tk) || tk.plock === undefined && turenFyllt(s, p, tk); // händerna eller förrådet (steg 16.3.480)
   if (tk.sok) { const k = letarNu(s, tk); if (!k) { tk.until = s.now; return 1e-3; } if (k !== tk.sok) tk.why = `${letaSkal(s, k)} ${letaVid(s, k)}`; tk.sok = k; } // byn har nog; ett nytt mål ger ett nytt skäl (steg 16.1.95)
   // vildboet (steg 10.10.15): det som ligger samlat på en ruta (fältet ruta i FYND: honungen) tas i takt, tills inget finns kvar där
   const iTakt = full ? undefined : sakerPaRutan(s, tk, x, y).find(q => q.n > 0 && FYND[q.k as FyndId]?.ruta);
