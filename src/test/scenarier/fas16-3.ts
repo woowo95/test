@@ -9493,8 +9493,9 @@ SCENARIER.krukstorlek = {
     };
     // byn lever tills någon gjort vätskan v (högst tim timmar): krukan den står i
     const gor = (b: ReturnType<typeof by>, v: SIM.VatskaId, tim: number, varje: (s: SIM.State) => void = () => {}) => {
-      let i: SIM.Ting | undefined, h = 0;
-      for (; h < tim && !i; h++) kor(b.s, 1, s => { varje(s); i ??= SIM.tingOf(s).find(t => t.inne?.v === v && !!krukaAv(t.k)); });
+      let i: SIM.Ting | undefined;
+      // efter varje slag: två kokar te på samma stund, och den som gjordes först är den som togs först
+      for (const till = b.s.now + tim * HOUR; b.s.now < till && !i;) { SIM.step(b.s, SIM.nastaSteg(b.s)); varje(b.s); i = SIM.tingOf(b.s).find(t => t.inne?.v === v && !!krukaAv(t.k)); }
       return i;
     };
     const te = (krukor: string[], fullLiten = false) => {

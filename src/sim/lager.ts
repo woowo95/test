@@ -30,7 +30,7 @@ import { FLOD } from './flod';
 import { FORRAD, actForbrukat, forbrukat, overTaket } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
-import { KRUKA, iElden, slappKruka } from './kruka';
+import { KRUKA, branns, iElden, slappKruka } from './kruka';
 import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 
 // ---------- balanstal (regel 8) ----------
@@ -1784,7 +1784,7 @@ export function haulJob(s: State, near?: number, baraMat = false) {
   // samlas första gången det frågas, så att varje fråga inte går igenom alla stackar
   let pa: Set<string> | undefined;
   const finns = (x: number, y: number, k: string) => {
-    if (!pa) { pa = new Set(); for (const q of stacksOf(s)) pa.add(`${q.x},${q.y},${q.k}`); for (const t of tingOf(s)) if (ligger(t) && !iElden(s, t) /* krukan som står i elden bärs inte bort (steg 16.3.211) */) pa.add(`${t.x},${t.y},${t.k}`); }
+    if (!pa) { pa = new Set(); for (const q of stacksOf(s)) pa.add(`${q.x},${q.y},${q.k}`); for (const t of tingOf(s)) if (ligger(t) && !iElden(s, t) && !branns(s, t) /* krukan som står i elden bärs inte bort, vare sig den kokar, smälter snö eller bränns (steg 16.3.211 och 16.3.294) */) pa.add(`${t.x},${t.y},${t.k}`); }
     return pa.has(`${x},${y},${k}`);
   };
   let occ: Occ | undefined;
