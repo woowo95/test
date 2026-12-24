@@ -448,7 +448,7 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     bytOrd(s, new Set());
   }],
   [104, 'tingen på marken ligger på hela rutor: ett baner som föll i striden låg förut på en plats med decimaler, och den som skulle bära in det hittade det aldrig', s => {
-    for (const t of s.ting ?? []) if (t.x !== undefined && t.y !== undefined) { t.x = Math.floor(t.x); t.y = Math.floor(t.y); }
+    for (const t of [...s.ting ?? [], ...s.gastTing ?? []]) if (t.x !== undefined && t.y !== undefined) { t.x = Math.floor(t.x); t.y = Math.floor(t.y); }
   }],
 ];
 const SVAMP_ORD = (t: string) => t.replace(/flugsvamp/g, 'giftsvamp').replace(/Flugsvamp/g, 'Giftsvamp');
