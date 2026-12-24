@@ -17198,6 +17198,31 @@ SCENARIER.projektvag = {
 };
 
 // steg 16.3.552: arbetet där en teknik kan komma är värt det tekniken ger
+SCENARIER.hemihogen = {
+  text: 'Steg 16.3.552: det en familj äger ligger hemma i familjens förrådsrum som i familjens kista. Två fulla högar i rummet och en tom ruta: ingen bär en hög därifrån till den tomma rutan, om och om igen. En hög av samma slag i byns lager bärs hem till rummet',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10); medHus(s); SIM.setAmount(s, 'ved', 100); setFood(s, 200);
+    const p = vuxna(s)[0]!, z = SIM.zoneOf(s), K = 'appelplanta', bt = SIM.bedTile(s, p)!, bx = bt % SIM.W, by = Math.floor(bt / SIM.W);
+    // familjens rum: tre rutor närmare platsen där hen sover än byns lager
+    const mark = SIM.groundOf(s), fria = (x: number, y: number) => [0, 1, 2].every(i => { const j = y * SIM.W + x + i; return !SIM.blocked(s, x + i + 0.5, y + 0.5) && !SIM.isStored(s, x + i, y) && !mark.trees[j] && !SIM.arBuske(mark, j) && !SIM.stubbeOn(s, x + i, y); });
+    const sok = (fran: number) => { for (let d = fran; d < 40; d++) for (let y = by - 12; y < by + 13; y++) if (fria(bx + d, y)) return { x: bx + d, y }; return undefined; }, fri = sok(5); // öster om bädden: den tomma rutan prövas först
+    const rum = { ...z, id: 9001, ...fri!, w: 3, h: 1, ag: p.id, bara: [K] } as SIM.Zone;
+    s.lagren = [...SIM.zonesOf(s), rum]; SIM.touch(s);
+    const full = SIM.rymdPa(s, rum.x, rum.y, K), hog = (x: number, y: number, n: number) => (s.stackar ??= []).push({ k: K, n, c: 1, x, y, ag: { [p.id]: n } });
+    s.stackar = (s.stackar ?? []).filter(a => a.k !== K); const [, b1, b2] = [0, 1, 2].map(i => rum.x + i).sort((a, c) => Math.abs(a - bx) - Math.abs(c - bx)); hog(b1!, rum.y, full); hog(b2!, rum.y, full); SIM.changed(s); // den tomma rutan ligger närmast bädden
+    const hem = SIM.haulJob(s), ur = hem && hem.k === K;
+    let burna = 0; const sett = new Set<unknown>();
+    kor(s, 3, () => { for (const q of living(s)) { const t = q.task; if (t && !sett.has(t)) { sett.add(t); if (t.act === 'bara' && Math.floor(t.ty) === rum.y && t.tx >= rum.x && t.tx < rum.x + 3) burna++; } } });
+    // en hög i byns lager bärs hem
+    s.stackar = (s.stackar ?? []).filter(a => a.k !== K); const lag = { ...z, id: 9002, ...sok(16)!, w: 3, h: 1 } as SIM.Zone; s.lagren = [...SIM.zonesOf(s), lag];
+    hog(lag.x, lag.y, 2); SIM.touch(s); SIM.changed(s); const flytt = SIM.barSlag(s, lag.x, lag.y).has(K);
+    return [
+      [`högarna i familjens förrådsrum ligger hemma (${full} per ruta): ingen ska bära dem (${ur ? hem!.why : 'inget'}), och ingen gör det på tre timmar (${burna} gånger)`, full > 0 && !ur && burna === 0],
+      [`familjens hög i byns lager bärs hem till rummet (${flytt ? 'ja' : 'nej'})`, flytt],
+    ];
+  },
+};
+
 SCENARIER.teknikvarde = {
   lang: true,
   text: 'Steg 16.3.552: arbetet där en teknik kan komma är värt det tekniken ger (Förbättra är aldrig tom, i fliken Människan). De vuxna kan allt utom slaktbänken, som kommer av jakten. Saknar byn slaktbänken mycket väger arbetet mer än ett litet projekt och väljs oftare; saknar byn den inte, eller kan någon redan bygga den, öppnar tekniken inget och arbetet väger mindre än samma projekt. Av två tekniker väljs arbetet för den som är värd mest, också när hen kommit längre mot den andra. En teknik är också värd det den leder till i flera led, med timmarna för hela vägen, och den som kommit längre mot tekniken ser mer värde i den. Väggen av timmer är värd de hus byn saknar, och klinan den värme den ger. Staketet väger den gröda det skyddar, på samma sätt för den som sätter det och för tekniken, och sätts runt det fält där det är värt mest.  En by med fulla förråd och inget kvar att bygga går ändå ut och arbetar för teknikens skull och kommer närmare den',

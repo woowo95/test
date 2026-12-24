@@ -828,6 +828,10 @@ function hemSpot(s: State, k: string, ag: Del, n: number, occ: Occ) {
   }
   return undefined;
 }
+// ligger det redan hemma hos familjen på rutan (x, y): i en av familjens kistor eller i familjens förrådsrum? Då bärs det inte hem igen
+// (steg 16.3.552: två fulla högar i samma förrådsrum bytte annars plats med den tomma rutan om och om igen)
+const arHemma = (s: State, k: string, fam: Person[], x: number, y: number) =>
+  hemForvar(s, fam).some(t => t.x === x && t.y === y) || zonesOf(s).some(z => z.ag !== undefined && fam.some(p => p.id === z.ag) && x >= z.x && y >= z.y && x < z.x + z.w && y < z.y + z.h && allows(z, k));
 const GRANNAR8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const; // grannrutorna, också på snedden
 // ordningen i lagret (steg 16.1.169, Sorteringen i förrådet: Ordningen): poängen för en tom ruta i lagerplatsen z åt en ny hög av
 // slaget k. Lika saker står i grupper (grannrutor med samma slag och samma mapp i SAKER), och det som hämtas oftast (oftaHamtas, samma
@@ -871,6 +875,8 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
     if (ute && !villHaIn(s, k)) return undefined;
+    const fam = agarFamilj(s, a.ag, a.n);
+    if (fam && arHemma(s, k, fam, x, y)) return undefined;
     const hem = a.ag && hemSpot(s, k, a.ag, a.n, occ);
     if (hem) return hem;
     const z = zonesOf(s)[zoneAt(s, x, y)];
@@ -1968,7 +1974,7 @@ function barLista(s: State) {
     if (byggen.length && !isStored(s, a.x, a.y) && tillBygge(a)) continue;
     const fam = a.ag ? agarFamilj(s, a.ag, a.n) : undefined;
     const iKista = hemma.get(a.y * W + a.x);
-    if (iKista !== undefined && fam?.some(p => p.id === iKista)) continue; // familjens saker i familjens kista ligger hemma (steg 16.1.174)
+    if (fam && arHemma(s, a.k, fam, a.x, a.y)) continue; // familjens saker i familjens kista eller förrådsrum ligger hemma (steg 16.1.174)
     // en hög i byns lager som en familj äger helt bärs hem, om vägen dit sparas. Redskapen och kläderna (a.id) tar kistan själv in
     // så länge de ryms där (kistorna i stationer.ts, STATION.kistaTing): ryms de inte ligger de kvar i lagret
     if (fam && a.id === undefined && iKista === undefined && isStored(s, a.x, a.y)) {
