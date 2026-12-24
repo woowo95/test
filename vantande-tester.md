@@ -160,3 +160,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.505 Ryggsäcken väger 2
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.506 Sjalen, hatten och prästdräkten skyddar lite
+
+- `koll`, `likhet` och `npm run strid` tillsammans med de andra stegen i 16.3: skyddet räknas också när kläderna väljs (`plaggPoang`), i stridsvärdet och i utrustningen hos byarna i världen (`utrustningFor`, där en billig hatt nu kan följa med).

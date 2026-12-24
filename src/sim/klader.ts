@@ -103,6 +103,7 @@ const PLAGG_DEF = {
   snoskor: { namn: 'Snöskor', ord: 'ett par snöskor', plats: 'fotter', mangd: RECEPT.snoskor.mangd, med: RECEPT.snoskor.av, varme: 0.1, dygn: 8, vikt: 1.5, tek: 'skinnklader', min: RECEPT.snoskor.min, slag: ['skinn'], snoTar: 0.8,
     skydd: { delar: ['fotV', 'fotH'], tar: { hugg: 0.2, stick: 0.2, slag: 0.1, bett: 0.3 } }, forsta: '{namn} gjorde byns första par {plagg}. Snön saktar dem nästan inte.' }, // steg 7.7.3
   prastdrakt: { namn: 'Prästdräkt', ord: 'en prästdräkt', fler: 'prästdräkter', for: 'prast', roll: ['drakt', 'tecken'], plats: 'yttre', mangd: RECEPT.prastdrakt.mangd, med: RECEPT.prastdrakt.av, varme: 0.15, dygn: 12, vikt: 2, tek: 'skinnklader', min: RECEPT.prastdrakt.min, slag: ['skinn'],
+    skydd: { delar: ['bal', 'armV', 'armH'], tar: { hugg: 0.25, stick: 0.15, slag: 0.2, bett: 0.3 } }, // som rocken av samma skinn (steg 16.3.506)
     forsta: '{namn} sydde en {plagg} åt prästen. Den behövs vid offer och fester.' }, // steg 8.5.15
   tecken: { namn: 'Trons tecken', ord: 'ett trons tecken', for: 'tro', roll: ['tecken'], plats: 'smycke', mangd: RECEPT.tecken.mangd, med: RECEPT.tecken.av, varme: 0, dygn: 20, vikt: 0.1, tek: 'skinnklader', min: RECEPT.tecken.min, slag: ['smycke'],
     forsta: '{namn} gjorde ett {plagg}. De troende bär det gärna.' }, // steg 8.5.15
@@ -124,6 +125,7 @@ const PLAGG_DEF = {
   kappa: { gravgava: 'farg', namn: 'Kappa', ord: 'en kappa', plats: 'yttre', mangd: RECEPT.kappa.mangd, varme: 0.3, dygn: 6, vikt: 1.5, tek: 'vavstol', min: RECEPT.kappa.min, slag: ['ull'],
     skydd: { delar: ['bal', 'armV', 'armH'], tar: { hugg: 0.08, stick: 0.05, slag: 0.1, bett: 0.1 } }, forsta: '{namn} sydde byns första {plagg}. Den är varm som en päls men lättare.' },
   sjal: { gravgava: 'farg', namn: 'Sjal', ord: 'en sjal', plats: 'axlar', mangd: RECEPT.sjal.mangd, varme: 0.1, dygn: 6, vikt: 0.3, tek: 'vavstol', min: RECEPT.sjal.min, slag: ['ull'],
+    skydd: { delar: ['bal'], tar: { hugg: 0.08, stick: 0.05, slag: 0.1, bett: 0.1 } }, // lika lite som kappan (steg 16.3.506)
     forsta: '{namn} sydde byns första {plagg}. Den värmer axlarna.' },
   // vapensmidet (steg 12.2.9, Järnet: Järnsakerna): järnhjälmen och ringbrynjan smids i smedjan av järn med läder under
   jarnhjalm: { namn: 'Järnhjälm', ord: 'en järnhjälm', for: 'vuxen', plats: 'huvud', mangd: RECEPT.jarnhjalm.mangd, med: RECEPT.jarnhjalm.av, varme: 0.05, dygn: 40, vikt: 2, tek: 'vapensmide', min: RECEPT.jarnhjalm.min, slag: ['metall'], station: 'smedja',
@@ -136,6 +138,7 @@ const PLAGG_DEF = {
   // det svala plagget (steg 12.1.34, Värmen och plaggen): hatten flätas av hö vid slöjdbänken och kyler mest (värmen gånger
   // materialets, som för halmen är under noll)
   hatt: { namn: 'Hatt', ord: 'en hatt', plats: 'huvud', mangd: RECEPT.hatt.mangd, varme: 0.15, dygn: 3, vikt: 0.2, tek: 'korg', min: RECEPT.hatt.min, slag: ['halm'],
+    skydd: { delar: ['huvud'], tar: { hugg: 0.05, slag: 0.05, bett: 0.05 } }, // minst av allt på huvudet (steg 16.3.506)
     forsta: '{namn} flätade byns första {plagg}. Den skuggar huvudet i värmen.' },
   ryggsack: { namn: 'Ryggsäck', ord: 'en ryggsäck', plats: 'rygg', mangd: RECEPT.ryggsack.mangd, med: RECEPT.ryggsack.av, varme: 0, dygn: 10, vikt: 2, tek: 'ryggsack', min: RECEPT.ryggsack.min, slag: ['skinn', 'lader'], rygg: 20, ersatter: 'korg',
     forsta: '{namn} sydde byns första {plagg}. Den som samlar plockar rakt ner i den och bär dubbelt så mycket.' }, // steg 7.1.3
@@ -170,7 +173,7 @@ const KLADMATERIAL_DEF = {
   benband: { sak: 'ben', namn: 'ben', slag: 'smycke', bit: 1, varme: 0, hallbar: 1, vikt: 1, skydd: 0, finhet: 0 }, // halsbandet (steg 7.7.5)
   tandband: { sak: 'vargtand', namn: 'vargtänder', slag: 'smycke', bit: 1, varme: 0, hallbar: 1, vikt: 1, skydd: 0, finhet: 2 },
   fjaderband: { sak: 'fjadrar', namn: 'fjädrar', slag: 'smycke', bit: 3, varme: 0, hallbar: 1, vikt: 1, skydd: 0, finhet: 1 }, // steg 10.7.7: en fågels fjädrar räcker till ett halsband
-  halm: { sak: 'torrgras', namn: 'halm', slag: 'halm', bit: 1, varme: -1, hallbar: 1, vikt: 1, skydd: 0, finhet: 0 }, // hattens hö (steg 12.1.34): svalt
+  halm: { sak: 'torrgras', namn: 'halm', slag: 'halm', bit: 1, varme: -1, hallbar: 1, vikt: 1, skydd: 1, finhet: 0 }, // hattens hö (steg 12.1.34): svalt; hattens skydd gäller som det står (steg 16.3.506)
   rep: { sak: 'rep', namn: 'rep', slag: 'flatat', bit: 1, varme: 1, hallbar: 1, vikt: 1, skydd: 1, finhet: 0 },
   jarn: { sak: 'jarn', namn: 'järn', slag: 'metall', bit: 1, varme: 1, hallbar: 1, vikt: 1, skydd: 1, finhet: 1 }, // hjälmen och brynjan (steg 12.2.9): plaggens tal gäller som de står
 } satisfies Record<string, MaterialDef>;
