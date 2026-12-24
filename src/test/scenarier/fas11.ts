@@ -5915,8 +5915,8 @@ SCENARIER.aterbygge = {
     // förrådets saker (steg 16.3.482): vad byn har, per slag (tingen räknade var för sig)
     const prov = storstaRad({ folk: 24, niva: 4, rikedom: 6000, mat: 1200 }), larm: string[] = [], lyss0 = SIM.vacktLarm.lyss;
     SIM.vacktLarm.lyss = (typ, text) => { larm.push(`${typ}: ${text}`); };
-    const saker = (gor?: (b: SIM.State) => void, byn = prov) => {
-      const b = SIM.vackBy(byn.s, byn.r.nr)!;
+    const saker = (gor?: (b: SIM.State) => void, byn = prov, vaken?: SIM.State) => { // vaken = byn som redan är väckt
+      const b = vaken ?? SIM.vackBy(byn.s, byn.r.nr)!;
       SIM.useMap(b);
       const maste = SIM.masteHa(b, byn.r);
       gor?.(b);
@@ -5938,6 +5938,9 @@ SCENARIER.aterbygge = {
     const KARLEN: [string, SIM.VatskaId, number, string?][] = [['naverask', 'salva', 1], ['lerkruka_liten', 'benlim', 2], ['lerkruka_liten', 'brannolja', 2], ['lerkruka_mellan', 'malarfarg', 4, 'blatt'], ['lerkruka_stor', 'tjara', 3]];
     type Varor = Partial<Record<string, number>>;
     const varlden: { text: string; rad0: SIM.VarldRad['tal']; rad: SIM.VarldRad['tal']; varor0: Varor; varor: Varor; fore: Saker; efter: Saker }[] = [], vakten: string[] = [], fattiga: number[][] = [];
+    const lev = (b: SIM.State, tim: number) => { const till = b.now + tim * SIM.HOUR; while (till - b.now > 1e-3) SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); };
+    type Levt = { namn: string; rord?: SIM.VarugruppId; fore: Saker; efter: Saker; rad: SIM.VarldRad['tal']; larm: string[] };
+    const levande: Levt[] = []; // den rika byn som lever sex timmar, och världen ändrar raden mitt i
     let s1: Saker, s2: Saker, atit: Saker, efterMat: Saker, efterRik: Saker, aldre: Saker, medKarl: Saker, karl1: Saker, karl2: Saker, levt: Saker, efterLevt: Saker, efterLevt2: Saker;
     const fronen = new Set<string>(Object.values(SIM.GRODOR).map(g => g.fro)), utanFron = (o: Saker) => [...o.m].filter(([k]) => !fronen.has(k)); // fälten sås om när byn väcks
     const proc = (x: number) => `${Math.round(x * 100)} %`;
@@ -5963,7 +5966,7 @@ SCENARIER.aterbygge = {
       spara(); karl1 = saker(); spara(); karl2 = saker();
       // en by med liten rikedom får dem på morgonen, lever en dag och somnar: då har den använt, burit in och tillverkat saker
       const levde = storstaRad({ fro: 9, t0: Date.UTC(2026, 0, 1, 10), folk: 24, niva: 4, rikedom: 2500, mat: 1200 });
-      levt = saker(b => { far(b); const till = b.now + 4 * SIM.HOUR; while (till - b.now > 1e-3) SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); }, levde);
+      levt = saker(b => { far(b); lev(b, 4); }, levde);
       efterLevt = saker(undefined, levde); efterLevt2 = saker(undefined, levde);
       // världen ändrar raden medan byn är väckt (steg 16.3.482): en gåva av bara mat, en plundring av bara mat och en av bara
       // silver, och sedan ett byte av silver och mat mot järn, en plundring av allt och en gåva av järn och mat. En rik by och en fattig, som är värd mer än sin rad
@@ -5993,8 +5996,25 @@ SCENARIER.aterbygge = {
       // fattiga byar som levt sex timmar och väcks igen utan tid emellan har kvar sina lagerplatser
       for (const [rikedom, mat] of [[600, 300], [1200, 600]]) {
         const byn = storstaRad({ fro: 12, t0: Date.UTC(2026, 0, 1, 10), folk: 24, niva: 4, rikedom, mat });
-        const forst = saker(b => { const till = b.now + 6 * SIM.HOUR; while (till - b.now > 1e-3) SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); }, byn);
+        const forst = saker(b => lev(b, 6), byn);
         fattiga.push([forst, saker(undefined, byn), saker(undefined, byn)].map(o => o.zoner));
+      }
+      // den rika byn lever sex timmar, och efter tre av dem ändrar världen raden. Raden syns inte i den väckta byn (steg 11.13.12), så byn lever
+      // sina timmar en gång, och varje händelse får en egen kopia av världen vid tredje timmen och av byn när den somnar
+      const lb = storstaRad({ t0: Date.UTC(2026, 0, 1, 10), folk: 24, niva: 4, rikedom: 6000, mat: 1200 });
+      lb.r.tal.silver = 200;
+      const varldar: [string, SIM.VarugruppId | undefined, (r: SIM.VarldRad) => void][] = [
+        ['ingen ändring', undefined, () => {}], ['en skänkt portion', 'mat', r => SIM.radTar(r, 'torrkott', 1)], ['gåva av bara mat', 'mat', r => SIM.radTar(r, 'torrkott', 300)],
+        ['plundring av bara mat', 'mat', r => SIM.radTaUr(r, 'mat', 500)], ['plundring av bara skinn', 'skinn', r => SIM.radTaUr(r, 'skinn', 50)],
+      ];
+      const vaken = SIM.vackBy(lb.s, lb.r.nr)!;
+      SIM.useMap(vaken); lev(vaken, 3);
+      const kopior = varldar.map(([namn, rord, gor]) => { const q = SIM.cloneState(lb.s), r = SIM.radNr(q.varld!, lb.r.nr)!; gor(r); return { namn, rord, byn: { s: q, vl: q.varld!, r } }; });
+      SIM.useMap(vaken); lev(vaken, 3);
+      for (const { namn, rord, byn } of kopior) {
+        const n = larm.length, by = SIM.cloneState(vaken); by.varld = byn.vl;
+        const fore = saker(undefined, byn, by), rad = { ...byn.r.tal };
+        levande.push({ namn, rord, fore, rad, efter: saker(undefined, byn), larm: larm.splice(n) });
       }
     } finally { SIM.vacktLarm.lyss = lyss0; }
     // fler invånare: fler sovplatser, och de gamla husen och stationerna står kvar
@@ -6029,7 +6049,7 @@ SCENARIER.aterbygge = {
         const grupp = SIM.VARUGRUPP_IDS.filter(g => g !== 'mat').map(g => {
           const fore = h.fore.grupper[g] ?? 0, efter = h.efter.grupper[g] ?? 0, dr = (h.varor[g] ?? 0) - (h.varor0[g] ?? 0), marg = Math.max(15, fore * 0.05);
           // en grupp världen inte rört är i stort sett oförändrad, en som fått något har fått lika mycket (djuren kan ha tagit en del av det), och en som förlorat har mist lika mycket, eller allt
-          const ok = dr === 0 ? Math.abs(efter - fore) <= Math.max(5, fore * 0.02) : dr > 0 ? Math.abs(efter - fore + dDjur - dr) <= Math.max(marg, dr * 0.05) : fore - efter >= Math.min(fore, -dr) - marg;
+          const ok = dr === 0 ? Math.abs(efter - fore) <= Math.max(5, fore * 0.02) : dr > 0 ? Math.abs(efter - fore + Math.max(0, dDjur) - dr) <= Math.max(marg, dr * 0.05) : fore - efter >= Math.min(fore, -dr) - marg;
           return { ok, text: `${SIM.VARUGRUPPER[g].namn} ${fore} till ${efter}${dr ? ` (raden ${dr > 0 ? '+' : ''}${dr})` : ''}` };
         });
         // en by som mist fler varor än den hade har bytt en del av maten mot billigare, annars har maten det värdet
@@ -6040,6 +6060,16 @@ SCENARIER.aterbygge = {
             (d !== 0 || dMat !== 0 || dSilver !== 0) && (Math.abs(bd - vantat) <= rikMarg || slut && bd > vantat && Math.abs(h.efter.rik - h.efter.maste) <= rikMarg) && h.efter.mat === h.rad.mat && h.efter.silver === h.rad.silver && matOk],
           [`... och varugrupperna: ${grupp.map(g => (g.ok ? '' : 'FEL ') + g.text).join(', ')}, och djuren ${Math.round(h.fore.djur)} till ${Math.round(h.efter.djur)}`, grupp.every(g => g.ok)],
         ];
+      }),
+      ...levande.map((h): [string, boolean] => {
+        const inget = levande[0].efter, grupp = SIM.VARUGRUPP_IDS.filter(g => g !== 'mat').map(g => {
+          const fore = h.fore.grupper[g] ?? 0, efter = h.efter.grupper[g] ?? 0, utan = inget.grupper[g] ?? 0;
+          // en grupp världen inte rört är som när byn somnade (utom halvfärdiga saker, som inte minns), och exakt som om världen inte gjort något; den som plundrats har mist det raden mist
+          const ok = g === h.rord ? Math.abs(utan - efter - 50) <= 10 : Math.abs(efter - fore) <= Math.max(3, fore * 0.1) && Math.abs(efter - utan) <= 1;
+          return { ok, text: `${SIM.VARUGRUPPER[g].namn} ${fore} till ${efter}` };
+        });
+        return [`den rika byn som levt sex timmar, ${h.namn} efter tre av dem: ${grupp.map(g => (g.ok ? '' : 'FEL ') + g.text).join(', ')}, djuren ${Math.round(h.fore.djur)} till ${Math.round(h.efter.djur)}, ${h.efter.mat} portioner (raden ${h.rad.mat}) och ${h.efter.silver} silver (raden ${h.rad.silver}), vakten ${h.larm.join('; ') || 'tyst'}`,
+          grupp.every(g => g.ok) && h.efter.mat === h.rad.mat && h.efter.silver === h.rad.silver && !h.larm.length];
       }),
       [`vakten larmar när det världen tagit fattas i räkningen (${vakten.join(' | ')})`, vakten.length === 2 && vakten.every(q => q.startsWith('den väckta byn: rikedomen'))],
       [`en fattig by som levt sex timmar har kvar sina lagerplatser när den väcks igen utan tid emellan (${fattiga.map(q => q.join(', ')).join('; ')})`, fattiga.every(q => q.every(n => n === q[0]))],
