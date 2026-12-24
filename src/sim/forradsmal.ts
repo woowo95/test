@@ -49,7 +49,7 @@ import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } f
 import { ERSATT, SAKER, bransleOf, gruppOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { stockLager, virkeKrok } from './skog';
-import { type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
+import { tingNas, type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
 // det som kan användas i stället (ERSATT, den torkade röllekan, steg 13.6.1) räknas med
 const amountOf = (s: State, k: string) => iHelaForradet(() => (ERSATT[k] ?? []).reduce((n, q) => n + iForradet(s, q), iForradet(s, k)));
@@ -198,7 +198,7 @@ export const saljKrok = {
 };
 export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
 // det ägaren har av slaget k: högarna, tingen och det som är på väg (PA_VAG i tjanst.ts, steg 16.3.240)
-const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag ? 1 : 0), 0) + (paVagAt(s, ag)[k] ?? 0);
+const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag && tingNas(s, t) ? 1 : 0), 0) + (paVagAt(s, ag)[k] ?? 0);
 // Materialet till varorna (steg 16.3.239): det som fattas av en vara görs av materialet i dess recept (skaffa i SAKER, annars raden i
 // TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
 // Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn
@@ -532,8 +532,8 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   slanda: () => 1, // en, dem som spinner, och en i vävstolen (steg 7.7.8)
   vattensack: () => 1, // en, den som inte kan gå (steg 2.10.1)
   boll: s => sportFor(s, 'boll'), slagtra: s => sportFor(s, 'slagtra'), mal: s => sportFor(s, 'mal'), // en av varje när byn har vuxna nog till sporten (sport.ts, steg 4.3.1.2)
-  bok: s => (s.ting ?? []).filter(t => t.k === 'bok' && (t.delar?.length ?? 0) >= SKRIFT.bokDelar).length + 1, // en bok med lediga delar till den som skriver (steg 10.6.6)
-  baner: s => 1 + tingOf(s).filter(t => t.k === 'baner' && t.trofe !== undefined).length, // ett eget baner till byn (steg 15.5.12): värdet växer med hotet och seden Fejd (baner.ts); banren byn tagit räknas inte som byns eget (steg 15.5.14)
+  bok: s => (s.ting ?? []).filter(t => t.k === 'bok' && (t.delar?.length ?? 0) >= SKRIFT.bokDelar && tingNas(s, t)).length + 1, // en bok med lediga delar till den som skriver (steg 10.6.6)
+  baner: s => 1 + tingOf(s).filter(t => t.k === 'baner' && t.trofe !== undefined && tingNas(s, t)).length, // ett eget baner till byn (steg 15.5.12): värdet växer med hotet och seden Fejd (baner.ts); banren byn tagit räknas inte som byns eget (steg 15.5.14)
   trumma: s => tommaPlatser(s, 'trumma'), benflojt: s => tommaPlatser(s, 'benflojt'), lyra: s => tommaPlatser(s, 'lyra'), // ett av varje till scenen (steg 4.3.2.2)
   // en yxa per fyra över yxaFran år, och en till medan ett hus byggs (för träden där det ska stå)
   yxa: s => perVuxna(s, VILLTAL.yxaPerVuxna, VILLTAL.yxaFran) + (s.hus?.some(h => !h.klar) ? VILLTAL.yxaBygge : 0),

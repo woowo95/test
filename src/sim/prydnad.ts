@@ -1,4 +1,5 @@
 import { GRANNAR4, Person, State, Task } from './typer';
+import { tingNas } from './lager';
 import { balans } from './balans';
 import { type Bit, type Hus, MATERIAL, bitAt, bitsOf, housesOf, husById, inneIHus, roomAt, touch, type Rum } from './byggnad';
 import { tingOf, ingenHar, type Ting } from './agande';
@@ -56,7 +57,7 @@ export function prydPlatser(s: State): PrydPlats[] {
   return ut;
 }
 // den bästa lediga saken av sorten k i byn (inte i någons hand, inte påbörjad)
-const ledigPrydnad = (s: State, k: string): Ting | undefined => tingOf(s).filter(t => t.k === PRYDNADER[k].sak && ingenHar(t) && !t.halv).sort((a, b) => kvOf(b) - kvOf(a) || a.id - b.id)[0];
+const ledigPrydnad = (s: State, k: string): Ting | undefined => tingOf(s).filter(t => t.k === PRYDNADER[k].sak && ingenHar(t) && !t.halv && tingNas(s, t)).sort((a, b) => kvOf(b) - kvOf(a) || a.id - b.id)[0];
 // platsen med störst brist bland husen där p får bygga (med egna bara hus med en ägare), där en ledig sak av sorten finns
 export function prydPlats(s: State, p?: Person, egna = false) {
   let bast: PrydPlats | undefined;

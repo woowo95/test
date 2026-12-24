@@ -80,13 +80,13 @@ import { GRANNAR4, HOUR, T } from './typer';
 import { ACTS, utbyteKrok } from './handlingar';
 import { UTRUSTNING, handerMed, harBalte, paSig, paSigVikt } from './utrustning';
 import { PLAGG, kladAv } from './klader';
-import { laggPaRutan } from './lager';
+import { tingNas, laggPaRutan } from './lager';
 import { getable } from './behov';
 import { BYN } from './egendom';
 import { capacity, enPerRuta, handKraft, handOrkar, ingetIElden } from './lager';
 import { snoPaMarken, vaderNu } from './vader';
 import { viktOf } from './saker';
-import { allaTing, ownedBy, toolsOf, wearTool } from './agande';
+import { type Ting, allaTing, ownedBy, toolsOf, wearTool } from './agande';
 import { getMap } from './karta';
 import { groundOf, markslag, tileOf } from './mark';
 import type { Act, Person, State, Task } from './typer';
@@ -2050,8 +2050,8 @@ const UTAN_SKOLD = { skold: undefined, skoldJarn: undefined };
 // kläderna skyddar bara den som har dem på sig, också rustningen och hjälmen (steg 8.7.8)
 export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: number, y: number): Uppstallning['kampar'][number] {
   // det hen bär, äger och har i handen (man tar med sina saker), men inte det hen äger som någon annan har på sig, i handen
-  // eller i bördan (samma regel som taVapen i vakt.ts)
-  const egen = (t: { hos?: number; lass?: number; bar?: number }) => (t.hos === undefined || t.hos === p.id) && (t.lass === undefined || t.lass === p.id) && (t.bar === undefined || t.bar === p.id);
+  // eller i bördan, eller som ligger i en översvämning (tingNas i lager.ts; samma regel som taVapen i vakt.ts)
+  const egen = (t: Ting) => tingNas(s, t) && (t.hos === undefined || t.hos === p.id) && (t.lass === undefined || t.lass === p.id) && (t.bar === undefined || t.bar === p.id);
   const bar = [...new Set([...paSig(s, p), ...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)].map(t => t.k))]; // också det en gäst bär (steg 10.1.8)
   if ((p.ammo?.sten?.n ?? 0) >= 1) bar.push('sten'); // stenarna i handen är ett vapen hen bär (steg 15.1.69, vakt.ts)
   // tycket drar i valet (steg 3.7.10). Bågen och slungan räknas efter skottet, och den som också har ett litet vapen att ha i reserv

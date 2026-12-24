@@ -18,7 +18,7 @@ import { roomAt } from './byggnad';
 import { ACTS, vaken } from './handlingar';
 import { lightLevel } from './tid';
 import { DAY, HOUR, Person, SEC, State, TalgLjus, Task, Uppsatt, W, fragMinne } from './typer';
-import { ledigRuta } from './lager';
+import { tingNas, ledigRuta } from './lager';
 import { isKlar, ledig, sittAt, stationById, stationDef, stationRutor, stationerOf } from './stationer';
 import { omrade } from './omrade';
 import { tileOf } from './mark';
@@ -332,7 +332,7 @@ const byMorkt = (s: State) => morkaPlatser(s)[0];
 // en ledig fackla: ingen bär den, har den i bördan eller är på väg efter den, och den är inte påbörjad. För p är också den hen själv
 // är på väg efter eller bär otänd ledig. En bokning gäller bara så länge den som bokade går vägen (Task.fackla): har hen avbrutit den är
 // facklan ledig genast. kanLysa, facklaVag (facklaOmvag och facklaVal) och projektet uppsatt frågar alla här
-const arFri = (s: State, t: Ting, p?: Person) => arFackla(t) && t.tand === undefined && t.hos === undefined && t.lass === undefined && !t.halv
+const arFri = (s: State, t: Ting, p?: Person) => arFackla(t) && t.tand === undefined && t.hos === undefined && t.lass === undefined && !t.halv && tingNas(s, t)
   && (t.bokad === undefined || t.bokad === p?.id || byId(s, t.bokad)?.task?.fackla?.ting !== t.id);
 export const friFackla = (s: State, p?: Person) => tingOf(s).find(t => arFri(s, t, p));
 // när arbetet är klart (KLAR.uppsatt i steg.ts): facklan sätts upp på rutan, på väggen om en vägg finns intill
@@ -419,7 +419,7 @@ export function ljusPlatser(s: State) {
 }
 // ett ljus som ingen bär, är färdigt och kan brinna: en lampa med sitt bränsle i (steg 12.4.2)
 const kanBrinna = (x: Ting) => { const b = LJUSSORTER[x.k]?.bransle; return !b || x.inne?.v === b && x.inne.n > 0; };
-export const friLjus = (s: State) => tingOf(s).find(x => (gruppOf(x.k) === LJUSGRUPP || !!LJUSSORTER[x.k]) && x.hos === undefined && !x.halv && x.ler === undefined && kanBrinna(x));
+export const friLjus = (s: State) => tingOf(s).find(x => (gruppOf(x.k) === LJUSGRUPP || !!LJUSSORTER[x.k]) && x.hos === undefined && !x.halv && x.ler === undefined && kanBrinna(x) && tingNas(s, x));
 // tk (någons uppgift eller plats) är i rummet där ljuset l står
 function iRummet(s: State, l: TalgLjus, tk: { tx: number; ty: number }) {
   const st = stationById(s, l.st), r = st && roomAt(s, st.x, st.y);

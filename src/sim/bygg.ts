@@ -17,7 +17,7 @@ import { freeTools, nTools, tingOf } from './agande';
 import { getable, Recept, takeMaterial } from './behov';
 import { BYN, Del, kyrkaId, sumOf } from './egendom';
 import { budgetAv, budgetFor, budgetId } from './budget';
-import { fellingTiles, kronaOver } from './skog';
+import { fellingTiles, kronaOver, stockarNas } from './skog';
 import { stubbeOn } from './stubbar';
 import { arBuske } from './buskar';
 import { FOREST } from './vag';
@@ -133,7 +133,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (fb) return { bit: fb, repair: false, need: 0, missing: false, fell: true };
     // sedan huggs de fällda träden inne i huset (steg 8.1.13), av den som har en ledig yxa: veden och virket bärs ut
     const hugger = new Set(others.filter(q => q.task?.act === 'hugga').map(q => q.task!.ref));
-    for (const k of s.stockar ?? []) {
+    for (const k of stockarNas(s)) {
       const b = bitAt(s, Math.floor(k.x), Math.floor(k.y)), h = b && husById(s, b.hus);
       if (b && h && !h.klar && !hugger.has(k.id)) return { bit: b, repair: false, need: 0, missing: false, hugg: k.id };
     }
@@ -194,6 +194,9 @@ export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.k
 export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m].klina && b.kl !== undefined && b.kl < BYGG.laga;
 // stenfoten (steg 16.3.16): en obyggd vägg vars material har en fot som inte är lagd än
 export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0) < 1;
+// en förbättring som inte är klar (steg 7.2.10): biten är inte byggd, eller klinan på den färdiga väggen inte lagd. En öppning är klar
+// direkt (klarDirekt) och ingen bygger på den, så märket forb blir kvar på den utan att något väntar
+export const forbKvar = (b: Bit) => !!b.forb && (b.b < 1 || (b.kl ?? 1) < 1);
 // biten är byggd utan arbete (den väckta byns hus, byggFardigt i vackt.ts, och provens): allt material ligger i den och foten är
 // lagd. Med andel under 1 återstår resten av arbetet på väggen eller golvet, så att en bybo gör det sista som vanligt (workOn)
 export function bitFardig(b: Bit, andel = 1) {

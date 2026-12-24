@@ -40,7 +40,7 @@ import { MATERIAL, roomAt, gridOf } from './byggnad';
 import { bedTile } from './byggnader';
 import { vaderNu } from './vader';
 import { isFood } from './saker';
-import { amountOf } from './lager';
+import { alltIByn } from './lager';
 import { tanke } from './tankar';
 
 // ---------- balanstal (regel 8) ----------
@@ -167,7 +167,7 @@ export function smutsigtPlock(s: State, k: string, n: number, t: number) {
 // det smutsiga kan inte vara mer än det som finns: maten som ruttnat, kokats, bytts bort eller getts bort tar sin del med sig
 // (räknas en gång i timmen, TAKTER i steg.ts)
 export function smutsMatTimme(s: State) {
-  for (const k in s.smutsMat ?? {}) { const n = Math.min(s.smutsMat![k], amountOf(s, k)); if (n < 1e-6) delete s.smutsMat![k]; else s.smutsMat![k] = n; }
+  for (const k in s.smutsMat ?? {}) { const n = Math.min(s.smutsMat![k], alltIByn(s, k)); if (n < 1e-6) delete s.smutsMat![k]; else s.smutsMat![k] = n; }
 }
 // den som åt per (saken → mängd) åt så här stor del smutsigt (0–1), och det smutsiga i förrådet minskar med det som åts. Den
 // smutsiga delen av k är det smutsiga delat med allt av k som fanns (det som åts och det som är kvar)
@@ -176,7 +176,7 @@ export function smutsigtAtit(s: State, per: Record<string, number>) {
   for (const k in per) {
     alla += per[k];
     const d = s.smutsMat?.[k]; if (!d) continue;
-    const fanns = amountOf(s, k) + per[k], del = fanns > 0 ? Math.min(1, d / fanns) : 0;
+    const fanns = alltIByn(s, k) + per[k], del = fanns > 0 ? Math.min(1, d / fanns) : 0;
     smutsigt += per[k] * del;
     s.smutsMat![k] = Math.max(0, Math.min(d, fanns) - per[k] * del);
     if (s.smutsMat![k] < 1e-6) delete s.smutsMat![k];

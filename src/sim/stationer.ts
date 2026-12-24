@@ -17,7 +17,7 @@ import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, inge
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
-import { agarFamilj, capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, heltFordelat, laggPaRutan, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
+import { tingNas, garAttNa, agarFamilj, capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, heltFordelat, laggPaRutan, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
 import { PLATS } from './plats';
 import { balans } from './balans';
 import { Hus, Rum, bitAt, blocked, freeNear, gridOf, housesOf, husById, roofed, roomAt, touch } from './byggnad';
@@ -1389,7 +1389,7 @@ function kistorna(s: State) {
     let n = tingOf(s).filter(k => k.vid === t.id).length;
     for (const k of egnaLediga(s, o, true)) {
       if (n >= STATION.kistaTing) break;
-      if (k.vid !== undefined) continue;
+      if (k.vid !== undefined || !tingNas(s, k)) continue;
       k.vid = t.id; k.x = t.x; k.y = t.y; n++;
     }
   }
@@ -1533,7 +1533,7 @@ export const kanTek = (p: Person, d: { tek: readonly string[]; vrak?: true; krav
 // det av materialet m som ligger vid den påbörjade stationen t, utanför förrådet: det som bars dit hör till bygget (steg 15.1.43)
 function vidBygget(s: State, t: Station, m: string) {
   const v = vidStation(t); let n = 0;
-  for (const a of stacksOf(s)) if (a.k === m && !isStored(s, a.x, a.y) && Math.hypot(a.x + 0.5 - v.x, a.y + 0.5 - v.y) <= LAGER.rackvidd + 0.5) n += a.n;
+  for (const a of stacksOf(s)) if (a.k === m && !isStored(s, a.x, a.y) && Math.hypot(a.x + 0.5 - v.x, a.y + 0.5 - v.y) <= LAGER.rackvidd + 0.5 && garAttNa(s, a.x, a.y)) n += a.n;
   return n;
 }
 // det som är kvar av en påbörjad station av sorten k som p kan bygga vidare på (steg 15.1.218): materialet som inte är taget och inte
@@ -1913,7 +1913,8 @@ export function tillbehorVila(s: State, p: Person) {
 export const tillbehorTacker = (t: Station) => (t.med ?? []).some(k => (tillbehorDef(k)?.varme ?? 0) > 0);
 
 // ---------- redskapsplatserna (knivplatsen, bensylen) ----------
-// redskapen av slaget k som hör till stationen
+// redskapen av slaget k som hör till stationen, var de än är: platsen är upptagen också när vattnet står på den, och om stationen går
+// att arbeta vid avgör stationFor, inte redskapet
 export const redskapVid = (s: State, t: Station, k: string) => tingOf(s).filter(q => q.vid === t.id && iSlag(q.k, k)); // knivplatsen tar vilken kniv som helst (steg 12.2.5)
 // ligger redskapet k i stationen där man gör act (sländan i vävstolen, steg 7.7.9)?
 export const verktygVid = (s: State, act: Act, k: string) => { const t = stationFor(s, act); return !!t && redskapVid(s, t, k).length > 0; };
@@ -1957,7 +1958,7 @@ export function nyttVid(s: State, k: Ting) {
 // en tom plats fylls med ett av byns redskap av det slaget som ligger i förrådet
 export function fyllPlatser(s: State) {
   for (const slag of VID_SLAG) for (let t = tomPlats(s, slag); t; t = tomPlats(s, slag)) {
-    const k = tingOf(s).find(q => q.k === slag && q.agare === BYN && q.vid === undefined && ingenHar(q));
+    const k = tingOf(s).find(q => q.k === slag && q.agare === BYN && q.vid === undefined && ingenHar(q) && tingNas(s, q));
     if (!k) break;
     tillStation(k, t);
   }

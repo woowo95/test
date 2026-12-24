@@ -10,7 +10,7 @@ import type { Act } from './handlingar';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
 import { BYN, Del, addDel, sumOf } from './egendom';
-import { amountOf, heltFordelat, iHelaForradet, put, ruttnarForst, skickAv, use, farTa, farTaHand } from './lager';
+import { alltIByn, amountOf, heltFordelat, iHelaForradet, put, ruttnarForst, skickAv, use, farTa, farTaHand } from './lager';
 import { satKo, satSats } from './stationfalt';
 import { grundvarde } from './varde';
 import { STATION, Station, flyttArv, isKlar, kanGoras, skaBort, stationFor, stationerOf, stationFull } from './stationer';
@@ -118,7 +118,7 @@ export function grilla(s: State, p: Person, hours: number) {
   for (let i = 0; i < hela; i++) {
     const vems = use(s, p, r.ra, 1);
     if (rnd(s, 'mat', p) < brannDel(p)) { brant++; continue; }
-    avI(s, r.blir, [r.ra], 1, amountOf(s, r.blir)); put(s, r.blir, 1, addDel({}, vems, 1)); kockensHand(s, p, r.blir, 1);
+    avI(s, r.blir, [r.ra], 1, alltIByn(s, r.blir)); put(s, r.blir, 1, addDel({}, vems, 1)); kockensHand(s, p, r.blir, 1);
   }
   count(s, 'grillat', hela); count(s, 'brant', brant); gjort(s, p, 'grillat', hela);
   ovaMat(s, p, hours);
@@ -129,7 +129,7 @@ const GRILL = 'grill:'; // arbetet mot nästa grillade bit (p.delar)
 export const grillHamtas = (s: State, p: Person, tk: Task) => { const r = grillVara(s, p), n = r ? Math.ceil(Math.min(farTa(s, p, r.ra), (tk.until - s.now) / HOUR * MATLAG.timme) - 1e-9) : 0; return n > 0 ? { [r!.ra]: n } : undefined; };
 // kockens hand (steg 9.6.4): en skicklig kock ger maten en liten humörhöjning. Varje slag av lagad mat i förrådet minns hur
 // skicklig kocken var (s.kockHand, medelvärdet efter mängden), och den som äter den får tanken (behov.ts)
-export function kockensHand(s: State, p: Person, k: string, n: number) { handI(s, k, clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1), n, amountOf(s, k) - n); }
+export function kockensHand(s: State, p: Person, k: string, n: number) { handI(s, k, clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1), n, alltIByn(s, k) - n); }
 // n av k med kockens hand v läggs till de har som redan finns: medelvärdet efter mängden
 function handI(s: State, k: string, v: number, n: number, har: number) { const h = (s.kockHand ??= {}); h[k] = har > 0 ? ((h[k] ?? 0) * har + v * n) / (har + n) : v; }
 // rättens ingredienser (steg 16.3.101, Mat, matlagning och dryck: Rätterna och tillagningen): varje slag av rätt i förrådet minns
@@ -601,7 +601,7 @@ export function syratTas(s: State) {
   for (const { blir } of SYRAS) {
     let kvar = -1;
     for (const t of tingOf(s).filter(q => q.kok?.klar && q.kok.r === blir).sort((a, b) => b.kok!.n - a.kok!.n || a.id - b.id)) {
-      if (kvar < 0) kvar = amountOf(s, blir);
+      if (kvar < 0) kvar = alltIByn(s, blir);
       t.kok!.n = Math.min(t.kok!.n, Math.max(0, kvar)); kvar -= t.kok!.n;
       if (t.kok!.n <= 0) t.kok = undefined;
     }
@@ -628,7 +628,7 @@ export function stepKok(s: State, dt: number) {
     if (t.kok!.syr) { const k = t.kok!; put(s, k.r, k.n, delaEfter(s, k.ag, k.n)); count(s, 'syrat_' + k.r, k.n); t.kok = { r: k.r, n: k.n, kvar: 0, ag: {}, klar: 1 }; continue; }
     if (t.kok!.vatska) { t.inne = { v: t.kok!.r as import('./vatskor').VatskaId, n: t.kok!.n, q: t.kok!.q, t: s.now }; count(s, 'kokt_' + t.kok!.r, t.kok!.n); t.kok = undefined; continue; } // buljongen står kvar i krukan (steg 10.7.24)
     const ag = delaEfter(s, t.kok!.ag, t.kok!.n);
-    if (t.kok!.n > 0) { const har = amountOf(s, t.kok!.r); handI(s, t.kok!.r, t.kok!.h ?? 0, t.kok!.n, har); avI(s, t.kok!.r, t.kok!.av ?? [], t.kok!.n, har); put(s, t.kok!.r, t.kok!.n, ag); }
+    if (t.kok!.n > 0) { const har = alltIByn(s, t.kok!.r); handI(s, t.kok!.r, t.kok!.h ?? 0, t.kok!.n, har); avI(s, t.kok!.r, t.kok!.av ?? [], t.kok!.n, har); put(s, t.kok!.r, t.kok!.n, ag); }
     count(s, 'ratter', t.kok!.n);
     t.kok = undefined;
   }
@@ -667,7 +667,7 @@ export function stekaKlar(s: State, p: Person) {
   for (const [k, n] of [[r.huvud, STEK.huvud], ['talg', STEK.talg], ...(r.smak ? [[r.smak, RATT.smak]] : [])] as [string, number][]) addDel(ag, takeMaterial(s, p, k, n), 1);
   const n = oBrant(s, p, STEK.huvud);
   count(s, 'brant', STEK.huvud - n); count(s, 'stekt', n);
-  if (n > 0) { avI(s, r.id, [r.huvud, 'talg', ...(r.smak ? [r.smak] : [])], n, amountOf(s, r.id)); put(s, r.id, n, delaEfter(s, ag, n, false)); kockensHand(s, p, r.id, n); }
+  if (n > 0) { avI(s, r.id, [r.huvud, 'talg', ...(r.smak ? [r.smak] : [])], n, alltIByn(s, r.id)); put(s, r.id, n, delaEfter(s, ag, n, false)); kockensHand(s, p, r.id, n); }
   ovaMat(s, p, tillagMin('steka') / 60);
   if (forstaGang(s, 'stekForsta')) log(s, `${p.name} stekte byns första ${SAKER[r.id]!.namn.split(' · ')[0].toLowerCase()} på stekhällen.`, 'world', [p.id]);
 }
@@ -786,7 +786,7 @@ export function gropKlar(s: State, p: Person, ref?: number) {
 // satsen läggs i förrådet som en vanlig rätt, med kockens hand och ägarna efter råvarorna
 function gropUpp(s: State, t: Station, at = 0) {
   const g = t.grop!, n = g.n - at;
-  if (g.n > 0) { const har = amountOf(s, g.r); handI(s, g.r, g.h ?? 0, g.n, har); avI(s, g.r, g.av ?? [], g.n, har); }
+  if (g.n > 0) { const har = alltIByn(s, g.r); handI(s, g.r, g.h ?? 0, g.n, har); avI(s, g.r, g.av ?? [], g.n, har); }
   if (n > 0) put(s, g.r, n, delaEfter(s, g.ag, n));
   count(s, 'ratter', g.n);
   t.grop = undefined;

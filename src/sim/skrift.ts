@@ -3,7 +3,7 @@ import { SKRIFT } from './skriftTal';
 import { ALDER, ageOf, alive, byId, count, familjOf, forstaGang, living, log, relKey, stat } from './folk';
 import { TEK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { getable, takeMaterial } from './behov';
-import { usable } from './lager';
+import { tingNas, usable } from './lager';
 import { bitAt, roomAt } from './byggnad';
 import { omrade } from './omrade';
 import { Bevis, HANDELSER, Intryck, bevisText, kandVikt, lasIntryck, paminn, handelse } from './rykten';
@@ -310,7 +310,7 @@ export function bokPlats(s: State, slag: SkriftSlag) {
   if (!SKRIFTER[slag].stadier.includes('bok')) return undefined;
   let best: Ting | undefined;
   for (const t of tingOf(s)) {
-    if (t.k !== 'bok' || t.lass !== undefined) continue;
+    if (t.k !== 'bok' || t.lass !== undefined || !tingNas(s, t)) continue;
     const n = t.delar?.length ?? 0;
     if (n >= SKRIFT.bokDelar || n > 0 && t.delar![0]!.slag !== slag) continue;
     if (!best || n > (best.delar?.length ?? 0)) best = t;
@@ -427,7 +427,7 @@ export function kopiaLust(s: State): SkrivLust | undefined {
   let best: SkrivLust | undefined;
   for (const t of tingOf(s)) {
     const k = t.skrift;
-    if (k?.slag !== 'karta' || !k.platser?.length || t.lass !== undefined || !tingXY(s, t)) continue;
+    if (k?.slag !== 'karta' || !k.platser?.length || t.lass !== undefined || !tingNas(s, t) || !tingXY(s, t)) continue;
     const w = SKRIFT.kopia * k.platser.length / SKRIFT.kartMax / (k.kid === undefined ? 1 : exemplar(s, k.kid)); // ett original som ingen skrivit av är ett exemplar
     if (!best || w > best.w) best = { w, slag: 'karta', platser: k.platser.map(x => ({ ...x, ...(x.m ? { m: x.m.map(y => ({ ...y })) } : {}) })), fran: k.kid === undefined ? { ...k, kid: t.id } : k };
   }
@@ -483,7 +483,7 @@ export function lasVal(s: State, q: Person) {
   if (q.gast || ageOf(q, s.now) < ALDER.vuxen) return undefined;
   let best: { w: number; t: Ting; spot: { x: number; y: number } } | undefined;
   for (const t of tingOf(s)) {
-    if (!t.skrift && !t.delar || t.lass !== undefined) continue;
+    if (!t.skrift && !t.delar || t.lass !== undefined || !tingNas(s, t)) continue;
     const at = tingXY(s, t), n = at ? basta(s, q, t)?.n ?? 0 : 0;
     if (!at || n <= 0) continue;
     const ljus = skrivLjus(s, at.x, at.y), w = n * ljus * SKRIFT.fritid;
@@ -562,7 +562,7 @@ export function skrivKlar(s: State, p: Person) {
 // när bladet är läst: lärdomen med skrivaren som källa, intrycket i andra hand och glädjen av kvädet och berättelsen
 export function lasKlar(s: State, q: Person, t: Task) {
   const b = tingOf(s).find(x => x.id === t.ref), k = b && basta(s, q, b)?.k, at = b && tingXY(s, b);
-  if (!k || !at || skrivLjus(s, at.x, at.y) < SKRIFT.ljusMin) return;
+  if (!b || !k || !at || !tingNas(s, b) || skrivLjus(s, at.x, at.y) < SKRIFT.ljusMin) return;
   upplev(s, q, 'lasaBarn'); // barnet som läser (steg 12.1.133)
   const nar = narAv(k);
   if (k.tek) { // handboken: tekniken lärs utan lärare efter tiden passet tog, långsammare än av en mästare, och ur en dålig bara en del av vägen

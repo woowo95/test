@@ -8,7 +8,7 @@
 import { balans } from './balans';
 import { slitTing, tingOf } from './agande';
 import { alive, byId, count, gjort, living } from './folk';
-import { amountOf, use } from './lager';
+import { tingNas, amountOf, use } from './lager';
 import { hotNu } from './forradsmal';
 import { PAB, pabudGanger } from './styre';
 import { hirdKrok } from './byggnader';
@@ -59,7 +59,7 @@ export const tranaStationer = (s: State) => stationerOf(s).filter(t => isKlar(t)
 export const tranaFull = (s: State, p: Person) => { const st = tranaStationer(s); return st.reduce((n, t) => n + tranare(s, t, p), 0) >= st.length * TRANA.platser; };
 
 // bågen p tränar med: sin egen eller byns, som inte någon annan har
-const bageFor = (s: State, p: Person) => tingOf(s).find(o => o.k === 'bage' && !o.halv && (o.hos === p.id || o.hos === undefined && o.lass === undefined));
+const bageFor = (s: State, p: Person) => tingOf(s).find(o => o.k === 'bage' && !o.halv && (o.hos === p.id || o.hos === undefined && o.lass === undefined && tingNas(s, o)));
 const pilarFinns = (s: State) => amountOf(s, 'pilar') >= 1;
 const daligtVader = (s: State) => vaderNu(s).nb > 0 || coldOf(temperature(s)) > 0;
 // stationen p tränar vid: den där övningen ger mest, närmast, och under tak när det regnar eller är kallt

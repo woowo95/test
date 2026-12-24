@@ -3123,7 +3123,7 @@ SCENARIER.vadby = {
 };
 
 SCENARIER.forbattravantar = {
-  text: 'Steg 16.3.53: ett behov som inte går att bygga nu hindrar inte förbättringarna. En by med ett torkhus som saknar plats (spärren satt i byggSok, som när valj inte hittat en plats) och ett rum där folk sover, som kan Lerklining och har lera, planerar klining inom ett dygn (ett år i spelet); utan spärren vägs torkhuset mot kliningen med samma poäng (steg 16.3.174), och det som är värt mest planeras',
+  text: 'Steg 16.3.53: ett behov som inte går att bygga nu hindrar inte förbättringarna. En by med ett torkhus som saknar plats (spärren satt i byggSok, som när valj inte hittat en plats) och ett rum där folk sover, som kan Lerklining och har lera, planerar klining inom ett dygn (ett år i spelet); utan spärren vägs torkhuset mot kliningen med samma poäng (steg 16.3.174), och det som är värt mest planeras. En förbättring som är klar, som en öppning, håller inte tillbaka nästa, men en som ännu byggs gör det',
   kor: () => {
     const s = SIM.createState(6, START);
     s.stationer = (s.stationer ?? []).filter(q => q.k !== 'vagn'); // grundarnas vagn står inte där torkhuset prövas
@@ -3140,6 +3140,16 @@ SCENARIER.forbattravantar = {
     // byns behov väntar på en plats: spärren sätts som planBuild sätter den när valj inte hittar en plats (utom för torkhuset i kontrollen)
     const sparr = (b: SIM.State, utom?: string) => { const sok = SIM.byggSok(b); for (const u of SIM.byggbehov(b)) if (u.a.ag === undefined && u.a.tro === undefined && u.fn !== utom && b.now >= (sok[`${u.fn}:-1`] ?? 0)) sok[`${u.fn}:-1`] = b.now + 2 * SIM.DAY; };
     const utan = SIM.cloneState(s);
+    // en förbättring som är klar håller inte tillbaka nästa: byn har byggt om en öppning (klar direkt) eller lägger ännu om ett golv
+    const efter = (k: SIM.Bit['k'], m: string) => {
+      const b = SIM.cloneState(s), q = SIM.bitsOf(b).find(x => x.hus === hu.id && x.k === k && x.b >= 1);
+      if (!q) return undefined;
+      SIM.bytMaterial(q, m); SIM.touch(b); sparr(b);
+      const n = b.stat?.klinaPlan ?? 0;
+      SIM.planBuild(b);
+      return (b.stat?.klinaPlan ?? 0) > n;
+    };
+    const efterKlar = efter('oppning', 'oppning'), underArbete = efter('golv', 'jord');
     // med spärren: byn klinar medan torkhuset väntar
     sparr(s);
     const fore = s.stat?.klinaPlan ?? 0;
@@ -3157,6 +3167,7 @@ SCENARIER.forbattravantar = {
     return [
       [`byn vill ha ett torkhus (${tork ? 'ja' : 'nej'}) och folk sover i ett färdigt rum (${sover ? 'ja' : 'nej'})`, tork && sover],
       [`med spärren på torkhuset planeras klining inom ett dygn (${klinar ? `efter ${h} timmar` : 'nej'}), och inget torkhus (${torkMed ? 'ja' : 'nej'})`, klinar && !torkMed],
+      [`när en öppning i huset är ombyggd som förbättring planeras kliningen direkt (${efterKlar ? 'ja' : 'nej'}), men inte medan golvet läggs om (${underArbete ? 'ja' : 'nej'})`, efterKlar === true && underArbete === false],
       [`utan spärren vägs torkhuset (poäng ${pTork.toFixed(3)}) mot kliningen (${pForb.toFixed(3)}), och det som är värt mest planeras: torkhuset ${torkU ? 'ja' : 'nej'}, klining ${klinU ? 'ja' : 'nej'}`, pTork > 0 && pForb > 0 && (pTork > pForb ? torkU && !klinU : klinU && !torkU)],
     ];
   },
@@ -5448,6 +5459,60 @@ SCENARIER.stubbhus = {
       [`stubben grävs bort (${gravd ? 'ja' : 'nej'})`, gravd],
       [`huset blir klart inom ett dygn (${h.klar !== undefined ? `efter ${(t / 3600).toFixed(1)} timmar` : 'inte klart'})`, h.klar !== undefined],
       [`en stubbe i en lagerplats där inget saknar plats har ingen brist (${lagerBrist})`, lagerBrist === 0],
+    ];
+  },
+};
+
+// steg 16.3.540: stubben under ett hus väger den del av huset som den är
+SCENARIER.stubbdel = {
+  text: 'Steg 16.3.540: stubben under ett hus väger den del av huset som den är. Arbetet som återstår i huset (husArbete i husarbete.ts) är bitarna som inte är klara, med sin fot, och stubbarna och träden under dem, med det som redan är gjort borträknat. Under ett hus med många stubbar och mycket kvar att bygga väger varje stubbe sin egen tid av det arbetet, under samma hus med bara en stubbe kvar väger den 1, och en stubbe under en väg väger 1 som förut. Huset med de många stubbarna blir klart',
+  lang: true,
+  kor: () => {
+    const s = utanFarder(SIM.cloneState(testBy(20))), W = SIM.W; klockan(s, 8);
+    let h = housesOf(s).find(q => !q.klar);
+    if (!h) { byggare(s); s.byggSok = undefined; SIM.planBuild(s); h = housesOf(s).find(q => !q.klar); }
+    if (!h) return [['ett hus är planerat', false]];
+    const id = h.id, husBitar = (b: SIM.State) => bitsOf(b).filter(q => q.hus === id), nr = (q: { x: number; y: number }) => q.y * W + q.x;
+    const g = SIM.groundOf(s);
+    for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
+    for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) { g.trees[y * W + x] = 0; if (g.buske) g.buske[y * W + x] = 0; }
+    s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h!, Math.floor(k.x), Math.floor(k.y)));
+    const bs = husBitar(s).filter(b => b.k !== 'oppning');
+    for (const b of bs) { b.b = 0; b.mat = 0; b.fot = b.fm = undefined; }
+    // en stubbe på varannan ruta, ett halvt fällt träd på en av de andra och ett golv som är halvvägs
+    const under = bs.filter((_, i) => i % 2 === 0), andra = bs.filter((_, i) => i % 2 === 1), trad = andra[0]!, halv = andra.find(b => b.k === 'golv' && b !== trad);
+    if (under.length < 5 || !halv) return [[`huset har plats för många stubbar (${under.length})`, false]];
+    s.stubbar = under.map(b => ({ x: b.x, y: b.y, t: s.now, v: 1 }));
+    g.trees[nr(trad)] = 1; (s.halvfallt ??= {})[nr(trad)] = SIM.fallTid(s, nr(trad)) / 2; halv.b = 0.5;
+    SIM.touch(s); SIM.gridOf(s);
+    // facit räknat för sig, i minuter: bitarna och deras fot, stubbarna för hand och halva trädet
+    const bitMin = (b: SIM.Bit) => (SIM.MATERIAL[b.m]!.tim * 60 + (SIM.MATERIAL[b.m]!.fot?.min ?? 0)) * (1 - b.b);
+    const allt = bs.reduce((a, b) => a + bitMin(b), 0) + under.length * SIM.SKOG.stubbeMin + SIM.fallTid(s, nr(trad)) / 2 / SIM.MIN;
+    const kvar = SIM.husArbete(s).get(id)! / SIM.MIN, hinder = SIM.stubbHinder(s), vikt = new Map(hinder.map(q => [nr(q.k), q.b]));
+    const fel = under.filter(b => Math.abs((vikt.get(nr(b)) ?? -1) - SIM.SKOG.stubbeMin / (allt - bitMin(b))) > 1e-6), brist = SIM.stubbBrist(s);
+    // samma hus där allt annat är klart och bara en stubbe är kvar
+    const e = SIM.cloneState(s), sista = under[0]!; SIM.groundOf(e).trees[nr(trad)] = 0;
+    for (const b of husBitar(e)) if (b.id !== sista.id) SIM.bitFardig(b);
+    e.stubbar = [{ x: sista.x, y: sista.y, t: e.now, v: 1 }]; SIM.touch(e); SIM.gridOf(e);
+    const ensam = SIM.stubbBrist(e);
+    // en stubbe där en väg ska byggas: ingen del av ett hus
+    const v = SIM.cloneState(s), f = SIM.eldPlats(v), gv = SIM.groundOf(v), vagen = Array.from({ length: 41 * 41 }, (_, k) => ({ x: f.x - 20 + k % 41, y: f.y - 20 + Math.floor(k / 41) })).find(q => SIM.inMap(q.x, q.y) && !gv.built?.[nr(q)] && SIM.usable(v, q.x, q.y));
+    if (vagen) { SIM.nyBit(v, vagen.x, vagen.y, 'stockvag'); v.stubbar = [{ ...vagen, t: v.now, v: 1 }]; SIM.touch(v); SIM.gridOf(v); }
+    const vag = vagen ? SIM.stubbBrist(v) : -1;
+    // byn bygger huset med de många stubbarna: materialet finns
+    byggare(s); setFood(s, 5000);
+    const saknas: Record<string, number> = {};
+    for (const b of bs) for (const [k, n] of SIM.bitSaknar(b)) saknas[k] = (saknas[k] ?? 0) + n;
+    for (const k in saknas) SIM.setAmount(s, k, SIM.amountOf(s, k) + saknas[k]! + 20);
+    for (const p of vuxna(s).slice(0, 3)) SIM.addTool(s, 'yxa', p);
+    const fore = s.stat?.stubbarGravda ?? 0, hus = housesOf(s).find(q => q.id === id)!;
+    const t = korTills(s, () => hus.klar !== undefined, 20 * 24 * 3600), gravda = (s.stat?.stubbarGravda ?? 0) - fore;
+    return [
+      [`arbetet som återstår i huset är bitarna, foten, stubbarna och trädet utan det som är gjort (${kvar.toFixed(1)} minuter, väntat ${allt.toFixed(1)})`, Math.abs(kvar - allt) < 0.01],
+      [`var och en av ${under.length} stubbar under ett hus med ${bs.length} obyggda rutor väger sin egen tid av det arbetet (${brist.toFixed(4)} den tyngsta, ${fel.length} fel)`, fel.length === 0 && brist < 1 / under.length],
+      [`den enda stubben under samma hus där allt annat är klart väger 1 (${ensam})`, ensam === 1],
+      [`en stubbe under en väg väger 1 som förut (${vag})`, vag === 1],
+      [`huset med de många stubbarna blir klart (${hus.klar !== undefined ? `efter ${(t / 3600).toFixed(1)} timmar` : 'inte klart på 20 dygn'}, ${gravda} stubbar grävda)`, hus.klar !== undefined && gravda > 0],
     ];
   },
 };
@@ -10365,7 +10430,7 @@ SCENARIER.buskbygge = {
 };
 
 SCENARIER.bjornlarm = {
-  text: 'Steg 16.3.191: rollerna när björnen är riktigt nära. Med björnen 20 rutor utanför byn hörs ropet, men ingen gömmer sig eller tar vapen, och en björnjakt kan börja. Kommer den inom BJORNMOTE.hotNara rutor från husen, eller från ett tamdjur på bete, gömmer sig ett barn och en svag vuxen för björnen, och en modig vuxen väntar med vapen. När björnen har gått går alla tillbaka till vardagen; de som minns ropet tar sin roll igen om den kommer tillbaka, men inte den som glömt det',
+  text: 'Steg 16.3.191: rollerna när björnen är riktigt nära. Med björnen 20 rutor utanför byn hörs ropet, men ingen gömmer sig eller tar vapen, och en björnjakt kan börja. Kommer den inom BJORNMOTE.hotNara rutor från husen, eller från ett tamdjur på bete, gömmer sig ett barn och en svag vuxen för björnen, och en modig vuxen väntar med vapen. När björnen har gått går alla tillbaka till vardagen; de som minns ropet tar sin roll igen om den kommer tillbaka, men inte den som glömt det. Den som törsten tär på dricker medan björnen är nära men inte anfaller (steg 16.3.531)',
   lang: true,
   kor: () => {
     const { BJORNMOTE, LARM } = SIM;
@@ -10423,6 +10488,10 @@ SCENARIER.bjornlarm = {
     const vid20 = prov(s, langt, 20);
     // vid husen
     const hus = SIM.cloneState(s), husNara = prov(hus, nara, 2), husBort = prov(hus, langt, 10), husLugn = prov(hus, langt, 30), husIgen = prov(hus, nara, 2);
+    // björnen står kvar vid husen men anfaller inte (steg 16.3.531): den som törsten tär på går och dricker, den som bara är törstig tar sin roll
+    const vidHusen = SIM.cloneState(s); prov(vidHusen, nara, 2);
+    const torstig = (torst: number, health: number) => { const b = SIM.cloneState(vidHusen); return [modig, folk[2]!, folk[3]!].map(q => { const p = id(b, q); Object.assign(p, { torst, health }); p.task = undefined; SIM.chooseTask(b, p); return (p.task as SIM.Task | undefined)?.act ?? '-'; }); };
+    const barTorst = torstig(0.1, 1), torstTar = torstig(0, 0.4), VATTEN = ['dricka', 'dryck', 'smalta', 'ata_sno'], ROLL = Object.values(SIM.ROLLACT) as string[];
     // den som glömt ropet: björnen har hållit sig borta i LARM.tim timmar
     prov(hus, langt, 10); const glomt = prov(hus, langt, LARM.tim * 60), minns = living(hus).filter(p => p.larm?.bjorn && !p.larm.bjorn.slut).length, sen = prov(hus, nara, 2);
     // vid ett får på bete långt utanför byn
@@ -10442,6 +10511,7 @@ SCENARIER.bjornlarm = {
       [`ingen gömmer sig eller tar vapen på 20 minuter (${vid20.flest})`, vid20.flest === 0],
       [`en björnjakt kan börja (${jagare.length} jägare), och de går dit också när björnen är nära (${gar})`, jagare.length >= 2 && gar === jagare.length],
       [`${BJORNMOTE.hotNara - 2} rutor från byn: barnet ${husNara.barnRoll}, den svaga ${husNara.svagRoll}, den modiga ${husNara.modigRoll} med spjutet (${husNara.vapen})`, rollerna(husNara) && husNara.vapen],
+      [`björnen är kvar vid husen men anfaller inte: de som bara är törstiga tar sin roll (${barTorst.join(', ')}), och de som törsten tär på går och dricker (${torstTar.join(', ')})`, barTorst.every(a => ROLL.includes(a)) && torstTar.every(a => VATTEN.includes(a))],
       [`barnets handling heter "${husNara.namn}"`, husNara.namn === 'Gömmer sig för björnen'],
       [`när björnen har gått är alla tillbaka i vardagen efter tio minuter (${husBort.kvar}) och stannar där (${husLugn.flest})`, husBort.flest > 0 && husBort.kvar === 0 && husLugn.flest === 0],
       [`kommer den tillbaka tar de sin roll igen (${husIgen.barnRoll}, ${husIgen.svagRoll}, ${husIgen.modigRoll})`, rollerna(husIgen)],
@@ -15211,8 +15281,7 @@ function skalorI(kalla: string): string[] {
 SCENARIER.helskala = {
   text: 'Steg 16.3.488: varje sak i SAKER ritas i skala 1 i en station, i handen, på en filt, i luften och över en överlämning, med sin kartbild om den har en och annars sin egen bild, och med mitten där den ska vara. På en filt håller sig sakerna inom filtens sidor, den främre över den bakre, och en full filt visar så många slag som får plats. Kartans lager får bara hela skalor',
   kor: () => {
-    // (det som ligger gömt i en annan stack, giftsvampen bland svampen, ritas aldrig: fältet i på raden)
-    const alla = Object.keys(SIM.SAKER).filter(k => !(SIM.SAKER as Record<string, SIM.SakDef | undefined>)[k]!.i), ritat: { k: string; x: number; y: number; sc: number }[] = [];
+    const alla = Object.keys(SIM.SAKER), ritat: { k: string; x: number; y: number; sc: number }[] = [];
     const ik: Ritare = { add: (k, x, y, sc) => { ritat.push({ k, x, y, sc }); } }, rita = (f: () => void) => { ritat.length = 0; f(); return [...ritat]; };
     const A = { x: 100, y: 200 }, B = { x: 140, y: 180 };
     // var saken ritas, och var mitten ska vara (utan den på filten, som prövas för sig)
@@ -16780,9 +16849,11 @@ SCENARIER.agarvaror = {
       s.stubbar = []; SIM.touch(s); // lagret är röjt: annars är träden, buskarna och stubbarna på det projekt som väger mer än varan (steg 16.3.171, 16.3.202 och 16.3.448)
       SIM.laggIn(s, 'vilt', 6, p.id); // tre harar hen redan fångat: skinnen kommer ur dem och ur jakten
       for (const k of VAROR) { SIM.laggIn(s, k, har, p.id); SIM.laggIn(s, k, k === 'skinn' ? 100 : 20, BYN); } undan(s);
-      const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = Object.fromEntries(VAROR.map(k => [k, SIM.ownsId(s, p.id, k)])), fler: Record<string, number> = { flinta: 0, rolleka: 0, skinn: 0 }; let turer = 0, forra: SIM.Task | undefined;
-      const till = () => { if (p.task !== forra) { forra = p.task; if (forra?.why?.includes('Varorna i affären tar slut') && VAROR.includes(forra.hamtar ?? String(forra.sok))) turer++; /* affären kan sälja något annat under dygnet */ } for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
-      if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); p.skador = undefined; /* en olycka eller ett slagsmål lägger inte ägaren på sängen: det är arbetet som prövas */ s.marknad = undefined; /* och ingen marknad, där hen kan köpa varan i stället för att hämta den */ kor(s, 0.5, till); } });
+      const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = Object.fromEntries(VAROR.map(k => [k, SIM.ownsId(s, p.id, k)])), fler: Record<string, number> = { flinta: 0, rolleka: 0, skinn: 0 }; let turer = 0;
+      const lyss = valVakt.lyss, till = () => { for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
+      // turerna räknas vid ägarens varje val: en tur kan börja och ta slut mellan två av klockans slag (fem minuter). Affären kan sälja något annat under dygnet
+      valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); const t = q.task; if (b === s && q === p && t && t !== fore && t.why?.includes('Varorna i affären tar slut') && VAROR.includes(t.hamtar ?? String(t.sok))) turer++; };
+      try { if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); p.skador = undefined; /* en olycka eller ett slagsmål lägger inte ägaren på sängen: det är arbetet som prövas */ s.marknad = undefined; /* och ingen marknad, där hen kan köpa varan i stället för att hämta den */ kor(s, 0.5, till); } }); } finally { valVakt.lyss = lyss; }
       return { k: b?.k, varde: b?.varde ?? 0, fler, turer };
     };
     const varor = VAROR.map(k => ({ k, salt: vara([k]), delar: vara([k], 0, 1) })), varUtan = vara([]), varNog = vara(VAROR, 40);
@@ -17886,5 +17957,167 @@ SCENARIER.djurlager = {
     const rf = pa('radjur').find(i => SIM.fyndAt(s, 'fagel', i) > 0)!, hit = SIM.lagerPaRutan(s, 'djur', rf).map(q => q.k), by = ruta(SIM.eldXY(s, s.fire));
     koll.push([`rutan i hörnet får djurlagren på rutan (${hit.join(', ')}), och inget vid elden`, hit.includes('radjur') && hit.includes('fagel') && !hit.includes('vildsvin') && !SIM.lagerPaRutan(s, 'djur', by).length]);
     return koll;
+  },
+};
+
+SCENARIER.flodforrad = {
+  text: 'Steg 16.3.537: det som ligger under vattnet räknas inte som något man kan ta (Översvämningen i fliken Världen). En by vars enda flinta ligger i en översvämning säger att elden inte går att tända, ingen börjar tända den, och någon letar flinta eller värmer sig på annat sätt. Samma sak för maten, ett material till ett recept, ett redskap på marken och det som vattnet stänger av. Vad var och en äger och vad det är värt är detsamma, och när vattnet sjunkit undan går allt att ta igen. Plaggen, drycken, örtkrukan, bladet och yxan på marken följer samma fråga: ingen klär på sig, dricker, plockar, läser, betalar med eller rövar det som ligger under vatten. En fälld stam under vattnet är inte på väg in och varken huggs eller klyvs, gammal mat där gör inte arbetet med den andra maten bråttom, och rövaren går inte till en plats där allt av värde ligger under vattnet',
+  lang: true,
+  kor: () => {
+    const ut: Koll[] = [], b = flodBy();
+    if (!b) return [['en by med en översvämning på våren', false]];
+    // till vattnet står två rutor upp på land; alla är friska och mätta, och elden är släckt
+    for (let h = 0; h < 72 && (b.flod?.niva ?? 0) < 2; h++) kor(b, 1);
+    ut.push([`vattnet står ${b.flod?.niva ?? 0} rutor upp på land`, (b.flod?.niva ?? 0) >= 2]);
+    const { land } = SIM.djupOf(b.seed), g = SIM.getMap(b.seed).tiles, W = SIM.W, mitt = SIM.bynsMitt(b);
+    const fri = (s: SIM.State, x: number, y: number) => x > 1 && y > 1 && x < W - 2 && y < W - 2 && g[y * W + x] !== SIM.T.Sten && g[y * W + x] !== SIM.T.Vatten && !SIM.stationAt(s, x, y) && !SIM.bitAt(s, x, y) && !SIM.nagotPa(s, x, y);
+    const nara = (s: SIM.State, ok: (i: number) => boolean) => { let r: { x: number; y: number } | undefined, bd = Infinity; for (let i = 0; i < W * W; i++) { const x = i % W, y = Math.floor(i / W), d = Math.hypot(x - mitt.x, y - mitt.y); if (d < bd && ok(i) && fri(s, x, y)) { bd = d; r = { x, y }; } } return r!; };
+    const grund = () => {
+      const s = SIM.cloneState(b);
+      s.fire.lit = false; s.fire.fuel = 0; s.fire.ring = true; s.eldar = [];
+      s.stackar = []; SIM.changed(s);
+      for (const p of living(s)) { Object.assign(p, { health: 1, sjuk: undefined, skador: [], hunger: 1, torst: 1, rest: 1, toa: 1, social: 1 }); p.task = undefined; }
+      SIM.setStock(s, { ved: 60, grenar: 60, torrgras: 60, sten: 40, torrkott: 80 });
+      s.ting = SIM.tingOf(s).filter(t => !['flinta', 'bagborr', 'eldstal'].includes(t.k));
+      // en lagerplats vid stranden, två rutor bred, där vattnet nu står
+      const u = nara(s, i => land[i] === 1);
+      s.lagren = [...SIM.zonesOf(s), { x: u.x, y: u.y, w: 1, h: 1 }]; SIM.touch(s); SIM.changed(s);
+      return { s, u, p: vuxna(s)[0], q: vuxna(s)[1] };
+    };
+    const lagg = (s: SIM.State, k: string, n: number, at: { x: number; y: number }, ag?: Record<number, number>) => { s.stackar!.push({ k, n, c: 1, x: at.x, y: at.y, ...(ag ? { ag: { ...ag } } : {}) }); SIM.changed(s); };
+    // vattnet har sjunkit undan: ingen stack ändras, bara vattnet
+    const torrt = (s: SIM.State) => { delete s.flod; delete s.flodHot; delete s.flodBlot; SIM.touch(s); };
+
+    { // flintan: elden går inte att tända
+      const { s, u, p } = grund();
+      lagg(s, 'flinta', 3, u, { [p.id]: 2 });
+      const f0 = SIM.formogenheter(s).egen.get(p.id), v0 = SIM.wornOf(s, 'flinta'), a0 = SIM.ownedStock(s, p).flinta;
+      ut.push([`byns enda flinta ligger under vatten: ${SIM.amountOf(s, 'flinta')} går att ta, ${SIM.getable(s, p, 'flinta')} för ägaren, och slaget ${SIM.slagFinns(s, 'flinta') ? 'finns' : 'finns inte'} att ta`, SIM.amountOf(s, 'flinta') === 0 && SIM.getable(s, p, 'flinta') === 0 && !SIM.slagFinns(s, 'flinta')]);
+      ut.push(['elden går inte att tända, varken för byn eller för den som äger flintan', !SIM.canLight(s) && !SIM.canLight(s, p)]);
+      ut.push([`också den som står vid vattnet når den inte (${SIM.iRackhall(u.x + 0.5, u.y + 0.5, () => SIM.getable(s, p, 'flinta'))})`, SIM.iRackhall(u.x + 0.5, u.y + 0.5, () => SIM.getable(s, p, 'flinta')) === 0]);
+      ut.push([`bristen syns: byn saknar ${SIM.letaFattas(s, 'flinta')} flinta och letar efter ${SIM.letaMest(s)?.k}`, SIM.letaFattas(s, 'flinta') > 0 && SIM.letaMest(s)?.k === 'flinta']);
+      ut.push([`ägaren äger fortfarande sina ${a0}, och hela byns flinta är ${SIM.alltIByn(s, 'flinta')}`, a0 === 2 && SIM.alltIByn(s, 'flinta') === 3]);
+      const s2 = SIM.cloneState(s); torrt(s2); const p2 = vuxna(s2)[0];
+      ut.push([`förmögenheten och värdet är desamma under vattnet som när det sjunkit (${f0?.toFixed(2)} och ${SIM.formogenheter(s2).egen.get(p2.id)?.toFixed(2)}; ${v0.toFixed(2)} och ${SIM.wornOf(s2, 'flinta').toFixed(2)})`, Math.abs((f0 ?? 0) - (SIM.formogenheter(s2).egen.get(p2.id) ?? 0)) < 1e-6 && v0 > 0 && v0 === SIM.wornOf(s2, 'flinta')]);
+      ut.push([`när vattnet sjunkit räknas flintan igen och elden går att tända (${SIM.amountOf(s2, 'flinta')} flinta)`, SIM.amountOf(s2, 'flinta') === 3 && SIM.canLight(s2) && SIM.canLight(s2, p2)]);
+      // byn lever i sex timmar: vad de väljer
+      const val: Record<string, number> = {}, fore = new Map<number, SIM.Task | undefined>(); let leta = 0, tand = 0;
+      const lev = (w: SIM.State, tim: number) => { for (const k in val) delete val[k]; leta = tand = 0; fore.clear(); kor(w, tim, x => { for (const q of living(x)) if (q.task && q.task !== fore.get(q.id)) { fore.set(q.id, q.task); val[q.task.act] = (val[q.task.act] ?? 0) + 1; if (q.task.act === 'tanda') tand++; if (q.task.sok) leta++; } }); };
+      const kallt = SIM.cloneState(s); for (const q of living(kallt)) q.warm = 0.25;
+      lev(kallt, 6);
+      const varmer = Object.keys(val).filter(k => ['varma', 'klaPa'].includes(k)).reduce((n, k) => n + val[k], 0);
+      ut.push([`sex timmar med en släckt eld: ingen börjar tända den (${tand} gånger), och vattnet står kvar (${kallt.flod?.niva ?? 0} rutor)`, tand === 0 && !!kallt.flod]);
+      ut.push([`någon letar flinta eller värmer sig på annat sätt (${leta} letar, ${varmer} värmer sig; ${JSON.stringify(val)})`, leta + varmer > 0]);
+      ut.push([`ingen väljer samma sak om och om igen (högst ${Math.max(...Object.values(val))} val av ett slag på ${living(kallt).length} personer)`, Math.max(...Object.values(val)) <= living(kallt).length * 6 * 3]);
+    }
+    { // maten: den som är hungrig väljer inte det som ligger under vatten
+      const { s, u, p, q } = grund(); SIM.setAmount(s, 'torrkott', 0); setMat(s, {}); lagg(s, 'torrkott', 12, u, { [q.id]: 4 });
+      ut.push([`maten under vatten: ${SIM.farTa(s, p, 'torrkott')} går att äta, byn har mat i ${SIM.foodDays(s).toFixed(1)} dygn, och ingen mat väljs (${SIM.forstaMat(s, p) ?? 'ingen'})`, SIM.farTa(s, p, 'torrkott') === 0 && SIM.foodDays(s) === 0 && SIM.forstaMat(s, p) === undefined]);
+      const fick = SIM.iHelaForradet(() => SIM.takeFood(s, 1, p));
+      ut.push([`ingen kan äta av den (${fick.n}), och ägaren äger sina ${SIM.ownedStock(s, q).torrkott}`, fick.n === 0 && SIM.alltIByn(s, 'torrkott') === 12 && SIM.ownedStock(s, q).torrkott === 4]);
+      torrt(s); ut.push([`när vattnet sjunkit går den att äta (${SIM.farTa(s, p, 'torrkott')} för den som inget äger, ${SIM.forstaMat(s, p) ?? 'ingen'})`, SIM.farTa(s, p, 'torrkott') === 8 && SIM.forstaMat(s, p) === 'torrkott']);
+    }
+    { // ett material till ett recept: kniven görs av flinta, och redskapet som ligger på marken
+      const { s, u, p, q } = grund(); p.tek = { ...p.tek, kniv: 1 }; s.ting = SIM.tingOf(s).filter(t => !SIM.iSlag(t.k, 'kniv'));
+      const av = SIM.SAKER.kniv!.skaffa!.av!; for (const k in av) { SIM.setAmount(s, k, 0); lagg(s, k, av[k] + 20, u); }
+      const kan = SIM.canMake(s, p, 'kniv'); 
+      const v = SIM.cloneState(s); torrt(v); const kan2 = SIM.canMake(v, vuxna(v)[0], 'kniv');
+      ut.push([`receptets material under vatten (${JSON.stringify(av)}): kniven går ${kan ? '' : 'inte '}att göra, och när vattnet sjunkit går den ${kan2 ? '' : 'inte '}att göra`, !kan && kan2]);
+      const t = SIM.newTing(s, 'kniv', 1, q.id); t.x = u.x; t.y = u.y;
+      const n = SIM.freeTools(s, q, 'kniv'), m = SIM.nTools(s, 'kniv'), eget = SIM.ownedBy(s, q).includes(t);
+      torrt(s);
+      ut.push([`kniven som ligger under vatten tar ingen (${n} lediga, ${m} i byn), ägaren äger den, och efteråt går den att ta (${SIM.freeTools(s, q, 'kniv')})`, n === 0 && m === 0 && eget && SIM.freeTools(s, q, 'kniv') === 1]);
+    }
+    { // det som vattnet stänger av: en torr ruta med väggar åt land och öppet mot vattnet
+      const { s, p } = grund(), vatt = (i: number) => SIM.iVattnetNu(s, i);
+      const at = nara(s, i => land[i] === b.flod!.niva + 1 && [-1, 0, 1].every(dy => [-1, 0, 1].every(dx => { const j = i + dy * W + dx; return vatt(j) || fri(s, j % W, Math.floor(j / W)); })));
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !vatt((at.y + dy) * W + at.x + dx)) SIM.bitsOf(s).push({ id: s.nextBit = (s.nextBit ?? 0) + 1, x: at.x + dx, y: at.y + dy, k: SIM.MATERIAL.timmer.k, m: 'timmer', b: 1, mat: SIM.MATERIAL.timmer.n, c: 1 });
+      s.lagren = [...SIM.zonesOf(s), { x: at.x, y: at.y, w: 1, h: 1 }]; SIM.touch(s); lagg(s, 'flinta', 2, at);
+      const torr = !vatt(at.y * W + at.x), n = SIM.getable(s, p, 'flinta'); torrt(s);
+      ut.push([`det som ligger torrt men bakom vattnet går inte att ta (${n}), och efteråt går det (${SIM.getable(s, p, 'flinta')})`, torr && n === 0 && SIM.getable(s, p, 'flinta') === 2]);
+    }
+    { // tingen på marken: det som väljs är det som går att nå, och tagandet frågar samma sak som räkningen
+      const { s, u, p, q } = grund(), hemma = nara(s, i => !SIM.iVattnetNu(s, i) && SIM.garAttNa(s, i % W, Math.floor(i / W)));
+      const nytt = (k: string, ag: number, at: { x: number; y: number }) => { const t = SIM.newTing(s, k, 1, ag); t.x = at.x; t.y = at.y; return t; };
+      const provaIgen = <T,>(f: (w: SIM.State) => T) => { const w = SIM.cloneState(s), under = f(w), v = SIM.cloneState(s); torrt(v); return { under, efter: f(v) }; };
+      // plaggen: byns skor och rockar när ingen har något på sig
+      s.ting = SIM.tingOf(s).filter(t => !SIM.SAKER[t.k]?.klad);
+      const rock = SIM.KLADER_AV.find(k => k.plagg === 'rock')!.k, plagg = new Set([rock, 'skor'].filter(k => SIM.SAKER[k]?.klad).flatMap(k => [nytt(k, SIM.BYN, u), nytt(k, SIM.BYN, u)]).map(t => t.id));
+      const pa = provaIgen(w => { for (const x of living(w)) x.warm = 0.4; SIM.stepKlader(w); return SIM.tingOf(w).filter(t => plagg.has(t.id) && t.bar !== undefined).length; });
+      ut.push([`ingen får på sig plaggen under vattnet (${pa.under} av ${plagg.size}), men när det sjunkit (${pa.efter})`, pa.under === 0 && pa.efter > 0]);
+      // drycken: krukan under vattnet står först bland tingen
+      s.ting = SIM.tingOf(s).filter(t => !t.inne);
+      const vat = nytt('lerkruka_stor', SIM.BYN, u), torr = nytt('lerkruka_stor', SIM.BYN, hemma);
+      for (const t of [vat, torr]) t.inne = { v: 'ol', n: 2, t: s.now };
+      const ol = provaIgen(w => { const i = (id: number) => SIM.tingOf(w).find(t => t.id === id)?.inne?.n ?? 0, fanns = SIM.vatskaAv(w, 'ol'), tog = SIM.taVatska(w, 'ol', 3); return { fanns, tog, vat: i(vat.id), torr: i(torr.id) }; });
+      ut.push([`ölet tas ur den torra krukan och inte ur den under vattnet (${JSON.stringify(ol.under)}), och efteråt ur båda (${JSON.stringify(ol.efter)})`, ol.under.fanns === 2 && ol.under.tog === 2 && ol.under.vat === 2 && ol.under.torr === 0 && ol.efter.fanns === 4 && ol.efter.tog === 3]);
+      for (const t of [vat, torr]) t.inne = { v: 'vatten', n: 1, t: s.now };
+      torr.inne = undefined;
+      const dr = provaIgen(w => SIM.DRYCKER.includes('vatten') && SIM.dryckFor(w, living(w).find(x => x.id === p.id)!) === 'vatten');
+      ut.push([`ingen väljer att dricka vattnet i krukan under vattnet (${dr.under}), men efteråt (${dr.efter})`, !dr.under && dr.efter]);
+      // örtkrukan: den mogna plockas inte och den tomma får ingen ört
+      s.ting = SIM.tingOf(s).filter(t => t !== vat && t !== torr);
+      const ort = (Object.keys(SIM.GRODOR) as SIM.GrodaSlag[]).find(g => (SIM.GRODOR[g] as SIM.GrodaDef).plats === 'kruka' && !(SIM.GRODOR[g] as SIM.GrodaDef).blom)!;
+      p.tek = { ...p.tek, odling: 1 }; SIM.setAmount(s, SIM.GRODOR[ort].fro, 5);
+      const mogen = nytt('lerkruka_liten', p.id, u), tom = nytt('lerkruka_liten', p.id, u); mogen.vaxt = { g: ort, v: 1 };
+      const kr = provaIgen(w => { const x = living(w).find(y => y.id === p.id)!; return [SIM.ortPlockaVal(w, x)?.id, SIM.ortSattaVal(w, x)?.t.id]; });
+      ut.push([`den mogna örtkrukan under vatten plockas inte och den tomma får ingen ört (${kr.under.join(', ')}), men efteråt (${kr.efter.join(', ')})`, kr.under.every(x => x === undefined) && kr.efter[0] === mogen.id && kr.efter[1] === tom.id]);
+      // bladet läses inte, och ledaren betalar inte med det hen inte kommer åt
+      s.ting = [];
+      const blad = nytt('blad', q.id, u); blad.skrift = { slag: 'lardom', av: { id: -1, namn: 'En skrivare' }, t: s.now, titel: 'Om faran', text: '', lar: { k: 'fara', a: 3, v: 1, c: 0.9, t: s.now, om: 'Ulv dog där' } as SIM.Lardom };
+      const lj = SIM.cloneState(s), las = (w: SIM.State) => { w.now = dagsljus; return SIM.lasVal(w, living(w).find(x => x.id === p.id)!)?.ref; }, dagsljus = lj.now - lj.now % SIM.DAY + 12 * SIM.HOUR;
+      const la = provaIgen(las);
+      ut.push([`bladet under vatten väljs inte att läsa (${la.under}), men efteråt (${la.efter})`, la.under === undefined && la.efter === blad.id]);
+      const be = provaIgen(w => SIM.betalning(w, living(w).find(x => x.id === q.id)!)?.id), utb = provaIgen(w => SIM.utbTing(w, living(w).find(x => x.id === q.id)!)?.id);
+      ut.push([`ägaren betalar inte med det och slår inte sönder det (${be.under}, ${utb.under}), men kan efteråt (${be.efter}, ${utb.efter})`, be.under === undefined && utb.under === undefined && be.efter === blad.id && utb.efter === blad.id]);
+      // rövaren tar inget redskap ur vattnet
+      s.ting = []; s.stackar = []; SIM.changed(s); const yxa = nytt('yxa', SIM.BYN, u);
+      const rov = (gor: (w: SIM.State, f: SIM.Rovarflock, r: SIM.Person) => void) => provaIgen(w => {
+        const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!;
+        for (const x of living(w)) if (!x.gast) { x.x = 2; x.y = 2; } r.x = u.x + 0.5; r.y = u.y + 0.5;
+        gor(w, f, r); return !SIM.tingOf(w).some(t => t.id === yxa.id);
+      });
+      const fart = rov((w, f, r) => { r.gast!.flytt = true; SIM.iFarten(w, f, r, 1e6); });
+      const tar = rov((w, f, r) => { for (let i = 0; i < 300 && !r.gast!.nojd && !f.klar; i++) { SIM.ROVARHANDLINGAR.ta.gor({ s: w, f, r, folk: living(w).filter(x => !x.gast), dt: 1, mal: { x: u.x + 0.5, y: u.y + 0.5 }, hot: 0, last: 0, kvar: 1, brus: () => 0 }); w.now += SIM.SEC; } });
+      ut.push([`rövaren tar inte yxan under vattnet, varken i farten eller ur förrådet (${fart.under}, ${tar.under}), men efteråt (${fart.efter}, ${tar.efter})`, !fart.under && !tar.under && fart.efter && tar.efter]);
+    }
+    { // den fällda stammen: varken på väg in, huggen eller kluven
+      const { s, u, p } = grund(), yxa = SIM.newTing(s, 'yxa', 1, p.id);
+      s.stockar = [{ id: 9001, x: u.x + 0.5, y: u.y + 0.5, ved: 12, grenar: 6, av: p.id }];
+      const svar = (w: SIM.State) => { const x = living(w).find(y => y.id === p.id)!, stam = (act: 'hugga' | 'klyva') => { const v = SIM.stamEllerTrad(w, x, act); return !!v && 'stam' in v; }, l = SIM.stockLager(w); return { ved: l.ved, virke: l.virke, klyv: !!SIM.klyvStam(w), finns: SIM.finnsKlyvStam(w), egen: !!SIM.egenStock(w, x), hugga: stam('hugga'), klyva: stam('klyva'), hugg: !!SIM.chopStock(SIM.cloneState(w), 9001, 1) }; };
+      const v = SIM.cloneState(s); torrt(v);
+      const under = svar(s), efter = svar(v);
+      ut.push([`stammen under vattnet är inte på väg in, och ingen väljer att hugga eller klyva den (${JSON.stringify(under)})`, !!yxa && !Object.values(under).some(Boolean)]);
+      ut.push([`när vattnet sjunkit räknas och väljs den igen (${JSON.stringify(efter)})`, efter.ved === 12 && efter.virke > 0 && Object.values(efter).every(Boolean)]);
+      kor(s, 8);
+      ut.push([`åtta timmar med vattnet kvar (${s.flod?.niva ?? 0} rutor): stammen har kvar sin ved (${s.stockar?.find(k => k.id === 9001)?.ved ?? 0} av 12)`, !!s.flod && s.stockar?.find(k => k.id === 9001)?.ved === 12]);
+    }
+    { // stammen på Förbättra: ett påbörjat arbete väger mer (VAL.forbStam), men bara när stammen går att hugga
+      const { s, u, p } = grund(); SIM.newTing(s, 'yxa', 1, p.id);
+      SIM.setAmount(s, 'ved', 5); s.stockar = []; // (under taket: veden väger något på Förbättra)
+      const poang = (w: SIM.State) => { const v = SIM.cloneState(w); return SIM.forbattraKandidater(v, living(v).find(y => y.id === p.id)!).find(x => x.id === 'fyllaVed')?.sc ?? 0; };
+      const med = (w: SIM.State) => { const v = SIM.cloneState(w); v.stockar = [{ id: 9002, x: u.x + 0.5, y: u.y + 0.5, ved: 12, grenar: 6, av: p.id }]; return v; };
+      const v = SIM.cloneState(s); torrt(v);
+      const utan0 = poang(s), med0 = poang(med(s)), utan1 = poang(v), med1 = poang(med(v));
+      ut.push([`stammen under vattnet ändrar inte poängen för att fylla på med ved (${utan0.toFixed(3)} utan och ${med0.toFixed(3)} med)`, utan0 > 0 && med0 === utan0]);
+      ut.push([`när vattnet sjunkit höjer den poängen (${utan1.toFixed(3)} utan och ${med1.toFixed(3)} med)`, utan1 > 0 && med1 > utan1 * 1.01]);
+    }
+    { // det som snart ruttnar: gammal mat under vattnet gör inte att det är bråttom med maten som går att nå
+      const { s, u } = grund(), hemma = nara(s, i => !SIM.iVattnetNu(s, i) && SIM.garAttNa(s, i % W, Math.floor(i / W))), kott = (a: { k: string }) => a.k === 'kott';
+      SIM.setAmount(s, 'kott', 0); lagg(s, 'kott', 6, hemma);
+      const bara = SIM.timKvar(s, kott); lagg(s, 'kott', 6, u); s.stackar!.at(-1)!.c = 0.05; SIM.changed(s);
+      const under = SIM.timKvar(s, kott); torrt(s); const efter = SIM.timKvar(s, kott);
+      ut.push([`köttet som går att nå håller ${bara.toFixed(1)} timmar, med gammalt kött under vattnet ${under.toFixed(1)}, och när det sjunkit ${efter.toFixed(1)}`, bara < Infinity && under === bara && efter < bara / 2]);
+    }
+    { // rövaren går till platsen där det finns något att ta
+      const { s, u } = grund(), hemma = nara(s, i => land[i] > b.flod!.niva + 3 && SIM.garAttNa(s, i % W, Math.floor(i / W)));
+      s.ting = []; s.stackar = []; s.gravar = []; s.handlare = undefined; s.lagren = [u, hemma].map(q => ({ x: q.x, y: q.y, w: 1, h: 1 })); SIM.touch(s); SIM.changed(s);
+      lagg(s, 'silver', 20, u); lagg(s, 'flinta', 1, hemma);
+      const plats = (w: SIM.State) => { const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!; r.x = u.x + 0.5; r.y = u.y + 0.5; r.gast!.plats = r.gast!.hog = undefined; const q = SIM.taPlats(w, r); return !q ? 'ingen' : Math.floor(q.x) === u.x && Math.floor(q.y) === u.y ? 'silvret' : Math.floor(q.x) === hemma.x && Math.floor(q.y) === hemma.y ? 'flintan' : 'annat'; };
+      const v = SIM.cloneState(s); torrt(v);
+      const under = plats(s), efter = plats(v);
+      ut.push([`rövaren väljer ${under} när silvret ligger under vattnet och ${efter} när det sjunkit`, under === 'flintan' && efter === 'silvret']);
+    }
+    return ut;
   },
 };

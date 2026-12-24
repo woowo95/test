@@ -49,7 +49,7 @@ import { ALDER, ageOf, byId, count, living, paKartan, upptagen } from './folk';
 import { spadbarnAv } from './barsele';
 import { heltDjur } from './redskap';
 import { snoPaMarken, temperature } from './vader';
-import { bordSlag, carryKind, handOrkar } from './lager';
+import { tingNas, bordSlag, carryKind, handOrkar } from './lager';
 import { balans } from './balans';
 import { SAK_ART, arPrast, heligtAvstar, heligtBrutet, heligtFor } from './kultlatt';
 import { farorNu } from './kult';
@@ -278,7 +278,9 @@ export type IHanden = Partial<Record<'hoger' | 'vanster' | 'rygg', { k: string; 
 export function bordaIHander(s: State, p: Person, t: Task | undefined, u: ReturnType<typeof utrustning>): IHanden {
   const r: IHanden = {};
   if (!t || (!u.hoger.borda && !u.vanster.borda && !u.rygg.borda)) return r;
-  const b = bordSlag(t), pl = handPlatser(s, p), f = fordela(pl, b);
+  // det som ligger gömt bland en annan sak (fältet i, giftsvampen bland svampen) syns som den: ingen vet att det är där
+  const b: Record<string, number> = {}; for (const [k, v] of Object.entries(bordSlag(t))) { const syns = SAKER[k]?.i ?? k; b[syns] = (b[syns] ?? 0) + v; }
+  const pl = handPlatser(s, p), f = fordela(pl, b);
   if (!Object.keys(b).length || !pl.length) return r;
   const sum = (x: [string, number][]) => x.reduce((a, y) => a + y[1], 0);
   if (f) { pl.forEach((x, i) => { if (f[i].length) r[x.hand] = { k: [...f[i]].sort((a, c) => c[1] - a[1])[0][0], v: sum(f[i]) }; }); return r; }
@@ -370,7 +372,7 @@ export function stepKlader(s: State) {
     for (const m of ambeten) if (m.bar === p.id && !kladFor(s, p, m.k)) m.bar = undefined;
     // ... utom när hen redan har ett ämbetsplagg där, eller en rustning (arRustning i klader.ts, steg 16.3.147): den tas inte av
     for (const m of ambeten) {
-      if (m.bar !== undefined || m.hos !== undefined || m.lass !== undefined || m.halv || m.helig !== undefined || !kladFor(s, p, m.k)) continue;
+      if (m.bar !== undefined || m.hos !== undefined || m.lass !== undefined || m.halv || m.helig !== undefined || !tingNas(s, m) || !kladFor(s, p, m.k)) continue;
       const dar = paSig(s, p).filter(t => kladPlatser(t.k).some(q => kladPlatser(m.k).includes(q)));
       if (dar.some(t => arAmbete(t.k) || arRustning(t.k))) continue;
       for (const t of dar) t.bar = undefined;
@@ -406,7 +408,7 @@ export function stepKlader(s: State) {
       if (pls.some(q => bytt.has(q))) continue;
       let best: Ting | undefined;
       for (const t of avSlag.get(k) ?? []) {
-        if (t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || !lends(s, t.agare, p)) continue; // det heliga tinget bärs inte (steg 10.3.20)
+        if (t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || !tingNas(s, t) || !lends(s, t.agare, p)) continue; // det heliga tinget bärs inte (steg 10.3.20)
         if (!best || rang(p, t) < rang(p, best) || (rang(p, t) === rang(p, best) && t.c > best.c)) best = t;
       }
       if (!best) continue;
@@ -424,7 +426,7 @@ export function varmarePlagg(s: State, p: Person): { t: Ting; nu?: Ting }[] {
   const pa = paSig(s, p), ut = new Map<string, { t: Ting; nu?: Ting }>();
   for (const t of tingOf(s)) {
     const pl = SAKER[t.k]?.klad?.plats;
-    if (!pl || t.x === undefined || t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || arAmbete(t.k) || !kladFor(s, p, t.k) || heligtFor(s, p, kladArt(t.k)) && !farorNu(s).kyla || !lends(s, t.agare, p)) continue;
+    if (!pl || t.x === undefined || t.bar !== undefined || t.hos !== undefined || t.lass !== undefined || t.halv || t.helig !== undefined || arAmbete(t.k) || !kladFor(s, p, t.k) || !tingNas(s, t) || heligtFor(s, p, kladArt(t.k)) && !farorNu(s).kyla || !lends(s, t.agare, p)) continue;
     const nu = pa.find(q => SAKER[q.k]!.klad!.plats === pl), b = ut.get(pl);
     if (kladSkydd(t.k, t) > (nu ? kladSkydd(nu.k, nu) : 0) && (!b || kladSkydd(t.k, t) > kladSkydd(b.t.k, b.t))) ut.set(pl, { t, nu });
   }
@@ -433,7 +435,7 @@ export function varmarePlagg(s: State, p: Person): { t: Ting; nu?: Ting }[] {
 // p tar på sig plagget och tar av det hen hade på samma plats
 export function klaPaKlar(s: State, p: Person, tk: Task) {
   const q = (s.ting ?? []).find(o => o.id === tk.ref), pl = q && SAKER[q.k]?.klad?.plats;
-  if (!q || !pl || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined) return;
+  if (!q || !pl || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || !tingNas(s, q)) return;
   for (const t of paSig(s, p)) if (kladPlatser(t.k).some(x => kladPlatser(q.k).includes(x))) t.bar = undefined;
   q.bar = p.id; q.x = q.y = q.vid = undefined; count(s, 'klaPaVarmt');
 }
@@ -463,7 +465,7 @@ export function rustaVal(s: State, p: Person) {
   if (!kanRusta(s, p)) return undefined;
   let t: Ting | undefined, bast = 0, nara = Infinity;
   for (const q of s.ting ?? []) {
-    if (q.x === undefined || q.helig !== undefined || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || q.halv || !arRustning(q.k) || !kladFor(s, p, q.k)) continue;
+    if (q.x === undefined || q.helig !== undefined || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || q.halv || !arRustning(q.k) || !kladFor(s, p, q.k) || !tingNas(s, q)) continue;
     if (!lends(s, q.agare, p) || upptagen(s, p, 'rusta', q.id) || q.agare !== p.id && behoverSjalv(s, byId(s, q.agare), q.k)) continue;
     const v = rustVinst(s, p, q.k), d = Math.hypot(q.x + 0.5 - p.x, q.y! + 0.5 - p.y);
     if (v > bast + 1e-9 || (v > 0 && Math.abs(v - bast) <= 1e-9 && d < nara)) { t = q; bast = v; nara = d; }
@@ -473,7 +475,7 @@ export function rustaVal(s: State, p: Person) {
 // p tar på sig rustningen och tar av det hen hade på samma plats, som när ett plagg tas på (klaPaKlar)
 export function rustaKlar(s: State, p: Person, t: Task) {
   const q = (s.ting ?? []).find(o => o.id === t.ref);
-  if (!q || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined) return;
+  if (!q || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || !tingNas(s, q)) return;
   for (const o of paSig(s, p)) if (kladPlatser(o.k).some(x => kladPlatser(q.k).includes(x))) o.bar = undefined;
   q.bar = p.id; q.x = q.y = q.vid = undefined; count(s, 'rustad');
 }
