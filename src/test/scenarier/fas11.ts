@@ -5871,7 +5871,9 @@ SCENARIER.aterbygge = {
     SIM.step(b1, 2 * 3600);
     const a = bild(b1);
     SIM.vackTest(s, r.nr); // somnar
-    const fasta = r.fasta.filter(f => f.dor === undefined || f.dor > b1.now).map(f => f.namn); // (ledarens dödsdag är bestämd i förväg)
+    const lever = r.fasta.filter(f => f.dor === undefined || f.dor > b1.now); // (ledarens dödsdag är bestämd i förväg)
+    const hemma = SIM.hemmaI(s, r.nr, r.syn), ar = (f: { namn: string; kon: 'm' | 'k' }) => hemma({ namn: f.namn, sex: f.kon }); // den som är på färd är inte hemma (steg 16.3.433)
+    const fasta = lever.filter(ar).map(f => f.namn), fard = lever.filter(f => !ar(f)).map(f => f.namn);
     const b2 = SIM.vackTest(s, r.nr)!, c = bild(b2);
     SIM.step(b2, 2 * 3600);
     SIM.vackTest(s, r.nr);
@@ -5983,7 +5985,8 @@ SCENARIER.aterbygge = {
       [`... med alla fordon och alla fyllda kärl (${FORDONEN.map(k => `${SIM.SAKER[k]!.namn} ${[levt, efterLevt, efterLevt2].map(o => o.m.get(k) ?? 0).join(', ')}`).join('; ')}; ${levt.fyllda.join('; ')}, sedan ${efterLevt.fyllda.length} och ${efterLevt2.fyllda.length} av ${levt.fyllda.length})`, FORDONEN.every(k => levt.m.get(k)! > 0 && [efterLevt, efterLevt2].every(o => o.m.get(k) === levt.m.get(k))) && levt.fyllda.length > 0 && [efterLevt, efterLevt2].every(o => lika(o.fyllda, levt.fyllda))],
       [`en värld sparad före steget väcks som förut (${aldre.m.size} slag), och ingen av väckningarna larmar (${larm.join('; ') || 'tyst'})`, aldre.m.size > 20 && !larm.length],
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],
-      [`de fasta personerna finns kvar: ${fasta.join(', ')}`, fasta.length >= 2 && fasta.every(n => a.namn.has(n) && c.namn.has(n) && d.namn.has(n))],
+      [`de fasta personerna som är hemma finns kvar: ${fasta.join(', ')}`, fasta.length >= 2 && fasta.includes('Torunn Provfast') && fasta.includes(SIM.radLedare(r)!.namn) && fasta.every(n => a.namn.has(n) && c.namn.has(n) && d.namn.has(n))],
+      [`de som är på färd (${fard.length}) byggs inte in`, fard.every(n => !c.namn.has(n) && !d.namn.has(n))],
       [`inget nytt förrådshus vid varje besök (${a.forrad}, ${c.forrad}, ${d.forrad})`, c.forrad === a.forrad && d.forrad === a.forrad],
       [`tre väckningar i rad ger samma hus, ruta för ruta (${v.map(q => q.hus.length).join(', ')})`, v[0].hus.length > 0 && husLika],
       [`tre väckningar i rad ger samma stationer på samma platser (${v.map(q => q.stk.length).join(', ')}${skillnad.length ? '; skiljer: ' + skillnad.join(' ') : ''})`, v[0].stk.length > 0 && stLika],
