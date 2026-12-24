@@ -244,7 +244,7 @@ function hjalparenSlass(s: State, g: KartStrid, k: Kampe) {
   if (!p || p.gast || k.sida !== 0 || !hot || !LARMHOT[hot]) return false;
   p.larmRoll = undefined;
   if (rollVid(s, p, hot) !== 'kampe') return false;
-  stridsUppgift(s, p, g, stridSkal(g, p)); count(s, 'kartStridHjalpSlass');
+  stridsUppgift(s, p, g, stridSkal(g, p), stridsArbete(g) ?? 'strid'); count(s, 'kartStridHjalpSlass');
   return true;
 }
 // p är så nära dem som slåss för byn att hen ser striden och kan gå in i den
