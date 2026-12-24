@@ -275,6 +275,9 @@ SCENARIER.banerkarta = {
     };
     const a = kortning(true), b = kortning(false);
     const flagga = (r: typeof a) => !!r.tr?.flagga && SIM.flaggNyckel(r.tr.flagga) === SIM.flaggNyckel(SIM.radFlagga(r.vl, r.rad));
+    // en by sparad medan ett baner låg på en plats med decimaler: den laddas med banret på rutan, och de andra tingen ligger kvar
+    const g0 = SIM.cloneState(testBy(10)), gt = SIM.newTing(g0, 'baner', 1, SIM.BYN), gm = SIM.bynsMitt(g0); gt.x = gm.x + 3.63; gt.y = gm.y + 4.41; g0.v = 103;
+    const g1 = SIM.cloneState(g0), gb1 = g1.ting!.find(t => t.id === gt.id)!, andraKvar = g1.ting!.every((t, i) => t.id === gt.id || t.x === g0.ting![i]!.x && t.y === g0.ting![i]!.y);
     return [
       [`gängets bärare har banret i handen från början (${a.bar?.name ?? 'ingen'}), och det är inget vapen (${a.vapen0 ?? 'inget'})`, !!a.bar && a.vapen0 !== 'baner'],
       ['banret är kvar i handen när vapnet byts', a.kvar],
@@ -282,6 +285,7 @@ SCENARIER.banerkarta = {
       [`ett baner som ligger kvar när byn vunnit blir en trofé (${b.tr?.flagga ? SIM.flaggText(b.tr.flagga) : 'ingen'})`, !!b.tr && b.tr.trofe === b.rad.nr && flagga(b)],
       ['inget ofärgat baner blir kvar som byns', !a.ofargad && !b.ofargad],
       [`det ligger på en hel ruta (${b.tr?.x}, ${b.tr?.y})`, Number.isInteger(b.tr?.x) && Number.isInteger(b.tr?.y)],
+      [`i en by som sparats med ett baner på (${gt.x.toFixed(2)}, ${gt.y.toFixed(2)}) ligger det på rutan (${gb1.x}, ${gb1.y}) när byn laddas`, gb1.x === gm.x + 3 && gb1.y === gm.y + 4 && andraKvar],
     ];
   },
 };
