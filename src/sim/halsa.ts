@@ -745,7 +745,6 @@ function vilaLak(s: State, p: Person) {
 export const lakKrok = { badd: (_s: State, _p: Person) => 1 };
 // ett sår som levrat sig, sytts eller läkt kan inte längre bli infekterat (steg 15.1.105, Vården: Risken); det avsnörda blöder
 // inte men är öppet
-const nasAv = (w: Skada, q: Person, g: Person) => g !== q || !SKADA[w.k].inre; // kan g lägga förbandet på q:s sår? Det inre når man inte själv (steg 16.3.503)
 const infOppet = (w: Skada) => iHuden(w) && !w.sydd && (w.b > 0 || w.av !== undefined);
 // ett öppet sår kan bli infekterat, mer ju större det är, mindre för den som vilar och mer om vapnet var blodigt (steg 15.1.105); infektionen växer tills den rengörs, och från kallbranden hjälper inte det
 function infSteg(s: State, p: Person, w: Skada, h: number, dtSec: number) {
@@ -805,7 +804,8 @@ export interface VardDef {
   // verkan sitter på såret (avsnörningen). En rad i fore gäller också när en rad som väntar på den behövs och kan göras (loopen efter vardKan); behov
   // är den väntande radens eget krav, utan det som ska göras före
   fore?: string[]; gjord?: (w: Skada) => boolean; behov?: VardDef['krav'];
-  tid: number; risk: number; bradska: number; andra?: true; hel?: true; // hel = gäller hela människan, inte ett sår (w saknas)
+  tid: number; risk: number; bradska: number; andra?: true | 'inre'; hel?: true; // hel = gäller hela människan, inte ett sår (w saknas)
+  // andra = man kan inte göra den på sig själv: true aldrig, 'inre' inte på det som blöder inifrån (inre i SKADOR, steg 16.3.503)
   gor: (s: State, g: Person, q: Person, w: Skada) => void;
   fel?: (s: State, g: Person, q: Person, w: Skada) => void; // det som händer när behandlingen misslyckas, med chansen risk (vardGor, steg 15.1.110)
 }
@@ -838,8 +838,8 @@ export const VARD: Record<string, VardDef> = {
   // under förbandet. Ett stort sår som blöder behöver trycket så länge det blöder, också av den som redan trycker: hen trycker vidare
   // när hen väljer igen, och en behandling görs en gång per vård (t.vg i vardKlar) (steg 16.3.183)
   trycka: { namn: 'Trycka', text: 'Trycker på såret så att det slutar blöda', krav: (_s, _q, w) => stor(w) && w.b > 0, tid: 1, risk: 0, bradska: 5, gor: (s, g, _q, w) => { tryckPa(w, g.id); count(s, 'sar tryckta'); } },
-  forband: { namn: 'Lägga förband', text: 'Lägger en remsa eller mossa på såret', krav: (_s, q, w, g) => stor(w) && !w.f && w.inf === undefined && nasAv(w, q, g), tid: 2, risk: 0, bradska: 3, nagot: ['remsa', 'mossa'], balte: true, riva: true, gor: (s, g, q, w) => { const av = forbandAv(s, g, VARD.forband); let remsa = false; if ((g.forbandMed ?? 0) > 0) { g.forbandMed! -= 1; if (!g.forbandMed) g.forbandMed = undefined; remsa = true; } else if (av.includes('remsa')) { ta(s, g, 'remsa', 1); remsa = true; } const mossa = av.includes('mossa'); if (mossa) ta(s, g, 'mossa', 1); if (!remsa && !mossa) { if (rivRemsa(s, q, g)) remsa = true; else return; } w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forband'); if (w.f === 3) count(s, 'forbandMossaRemsa'); } }, // mossan under remsan när båda finns (steg 12.1.6); i nöd rivs en remsa ur ett plagg (steg 9.5.15)
-  byta: { namn: 'Byta förband', text: 'Byter det gamla förbandet', krav: (s, q, w, g) => forbandGammalt(s, w) && nasAv(w, q, g), tid: 2, risk: 0, bradska: 2, nagot: ['remsa', 'mossa'], gor: (s, g, _q, w) => { const av = forbandAv(s, g, VARD.byta), remsa = av.includes('remsa'), mossa = av.includes('mossa'); if (!remsa && !mossa) return; if (remsa) ta(s, g, 'remsa', 1); if (mossa) ta(s, g, 'mossa', 1); w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; w.fg = undefined; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forbandBytt'); } }, // steg 9.5.25
+  forband: { namn: 'Lägga förband', text: 'Lägger en remsa eller mossa på såret', krav: (_s, _q, w) => stor(w) && !w.f && w.inf === undefined, tid: 2, risk: 0, bradska: 3, andra: 'inre', nagot: ['remsa', 'mossa'], balte: true, riva: true, gor: (s, g, q, w) => { const av = forbandAv(s, g, VARD.forband); let remsa = false; if ((g.forbandMed ?? 0) > 0) { g.forbandMed! -= 1; if (!g.forbandMed) g.forbandMed = undefined; remsa = true; } else if (av.includes('remsa')) { ta(s, g, 'remsa', 1); remsa = true; } const mossa = av.includes('mossa'); if (mossa) ta(s, g, 'mossa', 1); if (!remsa && !mossa) { if (rivRemsa(s, q, g)) remsa = true; else return; } w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forband'); if (w.f === 3) count(s, 'forbandMossaRemsa'); } }, // mossan under remsan när båda finns (steg 12.1.6); i nöd rivs en remsa ur ett plagg (steg 9.5.15)
+  byta: { namn: 'Byta förband', text: 'Byter det gamla förbandet', krav: (s, _q, w) => forbandGammalt(s, w), tid: 2, risk: 0, bradska: 2, andra: 'inre', nagot: ['remsa', 'mossa'], gor: (s, g, _q, w) => { const av = forbandAv(s, g, VARD.byta), remsa = av.includes('remsa'), mossa = av.includes('mossa'); if (!remsa && !mossa) return; if (remsa) ta(s, g, 'remsa', 1); if (mossa) ta(s, g, 'mossa', 1); w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; w.fg = undefined; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forbandBytt'); } }, // steg 9.5.25
   avsnora: { namn: 'Avsnöra', text: 'Snör av armen eller benet ovanför såret', krav: (_s, _q, w) => oppet(w) && arStort(w) && !!DEL[w.d].ute && w.b > 0 && w.av === undefined && !w.sydd && !w.f, material: { rep: 1 }, tid: 1, risk: 0.1, bradska: 6, gjord: w => w.av !== undefined, gor: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.av = s.now; w.b = 0; count(s, 'avsnort'); },
     fel: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.av = s.now - HALSA.avsnoraTim * HOUR / 2; w.b = 0; count(s, 'avsnort'); } }, // för hårt: delen skadas efter halva tiden (steg 15.1.110) // ett stort sår i en arm eller ett ben (steg 9.5.15)
   // avsnörningen lossas när förbandet ligger (steg 15.1.102): förbandet håller flödet, och delen skadas inte
@@ -887,9 +887,11 @@ export const redskapMed = (s: State, g: Person, v: VardDef) => v.redskap?.find(k
 // det av radens nagot som g har (steg 12.1.57): den som stannar hos den skadade har inte förrådets (stannaHos)
 export const forbandAv = (s: State, g: Person, v: VardDef) => g.task?.stanna ? [] : (v.nagot ?? []).filter(m => har(s, g, m) >= 1);
 const plaggAtt = (s: State, q: Person, g: Person) => tingOf(s).some(k => (k.bar === q.id || k.bar === g.id) && !!SAKER[k.k]?.klad && k.c > 0.3);
+// kan man göra behandlingen v på sitt eget sår w (fältet andra, Vårdregistret)? När den gäller står i krav, oavsett vem som vårdar
+const kanSjalv = (v: VardDef, w?: Skada) => !v.andra || v.andra === 'inre' && !(w && SKADA[w.k].inre);
 // kan g göra behandlingen v (steg 16.3.106): radens fält säger vad som krävs (händerna, redskapet, vätskan, förbandet, materialet
-// och färdigheten), och platsen om vården görs utanför byn (vardKalla.rader), och inget annat prövas här
-export const vardKan = (s: State, g: Person, v: VardDef, q?: Person) => (!v.andra || q !== g) && (!vardKalla.rader || vardKalla.rader.includes(v)) && (!v.redskap || !!redskapMed(s, g, v)) && (!v.vatska || vardVatska.har(s, v.vatska) > 0)
+// och färdigheten), och platsen om vården görs utanför byn (vardKalla.rader), och inget annat prövas här. w = såret den görs på
+export const vardKan = (s: State, g: Person, v: VardDef, q?: Person, w?: Skada) => (q !== g || kanSjalv(v, w)) && (!vardKalla.rader || vardKalla.rader.includes(v)) && (!v.redskap || !!redskapMed(s, g, v)) && (!v.vatska || vardVatska.har(s, v.vatska) > 0)
   && (!v.nagot || !!v.balte && (g.forbandMed ?? 0) > 0 || forbandAv(s, g, v).length > 0 || !!v.riva && !!q && plaggAtt(s, q, g))
   && Object.entries(v.material ?? {}).every(([m, n]) => har(s, g, m) >= n) && (v.fardighet === undefined || g.skill.lakekonst >= v.fardighet);
 // det som görs före (steg 16.3.107, Vårdregistret): en rad med fore gäller först när raderna i fore är gjorda på såret, och en rad i
@@ -899,7 +901,7 @@ for (const v of Object.values(VARD)) if (v.fore) {
   const behov = v.krav, fore = v.fore;
   v.behov = behov;
   v.krav = (s, q, w, g) => behov(s, q, w, g) && fore.every(f => VARD[f].gjord!(w));
-  for (const f of fore) { const d = VARD[f], eget = d.krav; d.krav = (s, q, w, g) => eget(s, q, w, g) || !d.gjord!(w) && behov(s, q, w, g) && vardKan(s, g, v, q); }
+  for (const f of fore) { const d = VARD[f], eget = d.krav; d.krav = (s, q, w, g) => eget(s, q, w, g) || !d.gjord!(w) && behov(s, q, w, g) && vardKan(s, g, v, q, w); }
 }
 // det vårdaren bär till den skadade (HAMTAS.varda i hamtning.ts, steg 11.1.74): ett förband (en remsa, annars mossa) till
 // varje sår som behöver ett, och materialet till behandlingarna. På resan tas det ur packningen
@@ -909,7 +911,7 @@ export function vardHamtas(s: State, g: Person, t: Task) {
   const av: Record<string, number> = {};
   for (const w of q.skador ?? []) for (const k of ['sy', 'forband', 'byta', 'spala']) {
     const v = VARD[k];
-    if (!v.krav(s, q, w, g)) continue;
+    if (!v.krav(s, q, w, g) || q === g && !kanSjalv(v, w)) continue; // inget hämtas till det man inte kan göra själv (steg 16.3.503)
     if (!v.nagot) { for (const [m, n] of Object.entries(v.material ?? {})) av[m] = (av[m] ?? 0) + n; continue; }
     if (v.balte && (g.forbandMed ?? 0) > 0) continue;
     for (const m of v.nagot) if (amountOf(s, m) >= (av[m] ?? 0) + 1) av[m] = (av[m] ?? 0) + 1; // mossan under remsan (steg 12.1.6)
@@ -985,7 +987,7 @@ function rivRemsa(s: State, q: Person, g: Person) {
 // behandlingarna q behöver härnäst och som g kan göra, mest brådskande först
 export function vardNasta(s: State, q: Person, g: Person) {
   const ut: { k: string; w?: Skada }[] = [];
-  for (const k of VARD_LIST) { const v = VARD[k]; if (v.hel) { if (vardKan(s, g, v, q) && v.krav(s, q, undefined as unknown as Skada, g)) ut.push({ k }); continue; } for (const w of q.skador ?? []) if (v.krav(s, q, w, g) && vardKan(s, g, v, q)) ut.push({ k, w }); }
+  for (const k of VARD_LIST) { const v = VARD[k]; if (v.hel) { if (vardKan(s, g, v, q) && v.krav(s, q, undefined as unknown as Skada, g)) ut.push({ k }); continue; } for (const w of q.skador ?? []) if (v.krav(s, q, w, g) && vardKan(s, g, v, q, w)) ut.push({ k, w }); }
   return ut.sort((a, b) => VARD[b.k].bradska - VARD[a.k].bradska);
 }
 // det q behöver av den som vårdar (g): behandlingarna i VARD och att bäras hem. undefined = inget

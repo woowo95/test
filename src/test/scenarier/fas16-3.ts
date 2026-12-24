@@ -15320,6 +15320,15 @@ SCENARIER.fodselblodning = {
     const fron: number[] = [], med: NonNullable<ReturnType<typeof prov>>[] = [];
     for (let i = 1; med.length < N; i++) { const r = prov(i, 'blodning', true); if (r) { med.push(r); fron.push(i); } }
     const utan = fron.map(i => prov(i, 'blodning', false)!), vanlig = fron.slice(0, 5).map(i => prov(i, 'vanlig', true)!);
+    // vad blödningen behöver är en sak, och vad hon når att göra själv en annan (Vårdregistret): samma stora sår på bålen, inre och i huden
+    const vem = () => { const s = SIM.createState(fron[0]!, START), [m, g] = vuxna(s) as [SIM.Person, SIM.Person]; SIM.setAmount(s, 'remsa', 4); SIM.setAmount(s, 'mossa', 4);
+      const for_ = (k: SIM.SkadaTyp, gammalt = false) => {
+        m.skador = [{ d: 'bal', k, g: 0.8, g0: 0.8, b: 1, ...gammalt ? { f: 2 as const, fT: s.now - 2 * SIM.HALSA.bytaTim * HOUR, fg: 1 as const } : {} }];
+        const kan = (v: SIM.Person) => SIM.vardNasta(s, m, v).map(x => x.k), bar = (v: SIM.Person) => Object.keys(SIM.vardHamtas(s, v, { act: 'varda', phase: 'go', tx: m.x, ty: m.y, ref: m.id, until: s.now } as SIM.Task) ?? {});
+        return { behov: SIM.behovNu(s, m), sjalv: kan(m), annan: kan(g), barSjalv: bar(m), barAnnan: bar(g) };
+      };
+      return { inre: for_('fodselblod'), hud: for_('skarsar'), gammalt: for_('fodselblod', true), gammaltHud: for_('skarsar', true) }; };
+    const n = vem();
     const dog = (a: typeof med) => a.filter(r => r.dog).length, blod = (r: (typeof med)[number]) => r.dog && !!r.cause?.includes('blodförlust');
     const hosen = med.filter(r => r.hos !== undefined), gamla = 0.15 * med.reduce((a, r) => a + r.risk, 0);
     return [
@@ -15329,6 +15338,10 @@ SCENARIER.fodselblodning = {
       [`med vård överlever de flesta (${dog(med)} av ${N} dog; den gamla engångsrisken gav ${gamla.toFixed(1)})`, dog(med) <= N / 4],
       [`utan hjälp dör fler av samma mödrar (${dog(utan)} av ${N})`, dog(utan) > dog(med) + N / 10],
       [`den som dog av blodförlusten dog i barnsäng (${[...new Set([...med, ...utan].filter(blod).map(r => r.cause))].join(', ')})`, [...med, ...utan].some(blod) && [...med, ...utan].filter(blod).every(r => r.cause === 'av blodförlust i barnsäng')],
+      [`notisen säger att blödningen behöver förband (${n.inre.behov}), men hon lägger det inte själv (${n.inre.sjalv.join(', ')}) och hämtar inget till det (${n.inre.barSjalv.join(', ') || 'inget'}); en annan gör båda (${n.inre.annan.join(', ')}; ${n.inre.barAnnan.join(', ')})`,
+        n.inre.behov.includes('trycka') && n.inre.behov.includes('lägga förband') && !n.inre.behov.includes('sy') && n.inre.sjalv.includes('trycka') && !n.inre.sjalv.includes('forband') && !n.inre.barSjalv.length && n.inre.annan.includes('forband') && n.inre.barAnnan.includes('remsa')],
+      [`ett skärsår på samma ställe förbinder hon själv (${n.hud.sjalv.join(', ')}) och hämtar förbandet till`, n.hud.behov.includes('lägga förband') && n.hud.sjalv.includes('forband') && n.hud.barSjalv.includes('remsa')],
+      [`det gamla förbandet behöver bytas (${n.gammalt.behov}), av en annan när det blöder inifrån (själv: ${n.gammalt.sjalv.join(', ')}; en annan: ${n.gammalt.annan.join(', ')}) och själv på skärsåret (${n.gammaltHud.sjalv.join(', ')})`, n.gammalt.behov.includes('byta förband') && !n.gammalt.sjalv.includes('byta') && n.gammalt.annan.includes('byta') && n.gammaltHud.sjalv.includes('byta')],
       ['efter en vanlig förlossning blöder hon inte', vanlig.every(r => !r.w && r.lagst === 1)],
     ] as Koll[];
   },
