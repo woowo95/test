@@ -15346,6 +15346,7 @@ SCENARIER.andrasfisk = {
 
 // steg 16.3.534: det som hängs upp och tas ner är hela saker, och arbetet går mot nästa
 SCENARIER.helatork = {
+  lang: true,
   text: 'Steg 16.3.534: kött och fisk hängs upp och tas ner i hela saker, och bara arbetet mot nästa sak har decimaler. En by hänger upp och tar ner i korta och långa steg, i torkställningen och i rökeriet, och likadant svampen, örterna, linet och maltet: allt som hänger och allt i förrådet är hela saker efter varje steg, och det råa, det som hänger och det torkade är tillsammans lika många hela tiden, också när stationen rivs mitt i. Lika mycket hinns på en timme som förut. En äldre by med delar av saker på ställningen får dem hela när den laddas, utan att något kommer till eller försvinner.',
   kor: () => {
     const ut: [string, boolean][] = [], hel = (n: number) => Math.abs(n - Math.round(n)) < 1e-9, { DAY } = SIM;
