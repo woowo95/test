@@ -1132,19 +1132,23 @@ SCENARIER.oversvamning = {
         q.stackar!.push({ k: 'sten', n: 2, c: 1, x: ruta.x, y: ruta.y }); SIM.tidy(q);
         const hj = SIM.haulJob(cloneState(q)); // haulJob ordnar också redskapen: på en kopia
         hjVatten = !!hj && SIM.iVattnetNu(q, Math.floor(hj.y) * W + Math.floor(hj.x));
-        /* trädet som någon börjat fälla och trädet och busken i en lagerplats som röjs, på samma ruta: under vattnet väljs de inte (den som
+        /* trädet som någon börjat fälla och trädet och busken i en lagerplats som röjs och stubben där en golvruta ska byggas, på samma ruta: under vattnet väljs de inte (den som
            gick dit fällde i stället luft på närmaste torra ruta, om och om igen), och när vattnet är borta väljs de */
-        const i = ruta.y * W + ruta.x, vuxen = living(q).find(p => SIM.ageOf(p, q.now) >= 18)!, val = (trad: boolean) => {
+        const i = ruta.y * W + ruta.x, vuxen = living(q).find(p => SIM.ageOf(p, q.now) >= 18)!, val = (vad: 'trad' | 'buske' | 'stubbe') => {
+          const trad = vad === 'trad';
           const c = cloneState(q), g = SIM.groundOf(c);
           for (let j = 0; j < W * SIM.H; j++) { if (g.built?.[j]) g.trees[j] = 0; if (g.buske) g.buske[j] = 0; }
-          g.trees[i] = trad ? 1 : 0; if (!trad) (g.buske ??= new Float32Array(W * SIM.H) as never)[i] = SIM.BUSKE + 0.1;
-          c.halvfallt = trad ? { [i]: 1 } : {}; c.lagren = [{ x: ruta!.x, y: ruta!.y, w: 1, h: 1, rojs: 1 } as never]; SIM.touch(c);
+          g.trees[i] = trad ? 1 : 0; if (vad === 'buske') (g.buske ??= new Float32Array(W * SIM.H) as never)[i] = SIM.BUSKE + 0.1;
+          c.halvfallt = trad ? { [i]: 1 } : {}; c.lagren = [{ x: ruta!.x, y: ruta!.y, w: 1, h: 1, rojs: 1 } as never];
+          c.stubbar = [];
+          if (vad === 'stubbe') { c.stubbar.push({ x: ruta!.x, y: ruta!.y, t: c.now, v: 1 }); SIM.bitsOf(c).push({ id: c.nextBit = (c.nextBit ?? 0) + 1, x: ruta!.x, y: ruta!.y, k: 'golv', m: 'jord', b: 0, mat: 0, c: 1 } as SIM.Bit); } // en golvruta ska byggas där stubben står
+          SIM.touch(c);
           const pa = (o?: { x: number; y: number }) => !!o && Math.floor(o.y) * W + Math.floor(o.x) === i;
-          const nu = () => trad ? [pa(SIM.treeSpot(c, new Set(), vuxen)), pa(SIM.rojSpot(c, vuxen))] : [pa(SIM.slySpot(c, vuxen))];
+          const nu = () => trad ? [pa(SIM.treeSpot(c, new Set(), vuxen)), pa(SIM.rojSpot(c, vuxen))] : [pa(vad === 'buske' ? SIM.slySpot(c, vuxen) : SIM.stubbeSpot(c, vuxen))];
           const vatt = nu(); delete c.flod; SIM.nyttVatten(c); SIM.touch(c);
           return { vatt, torrt: nu() };
-        }, a = val(true), b = val(false);
-        tradVatt = [...a.vatt, ...b.vatt]; tradTorrt = [...a.torrt, ...b.torrt];
+        }, fall = [val('trad'), val('buske'), val('stubbe')];
+        tradVatt = fall.flatMap(f => f.vatt); tradTorrt = fall.flatMap(f => f.torrt);
       }
     }
     let utan = 0, steg = 0, dodaQ = 0, inmurad = false;
@@ -1182,7 +1186,7 @@ SCENARIER.oversvamning = {
       [`ärterna på fältet under vatten dog${frost ? ` (frosten tog ${frost})` : ''}`, faltDog],
       [`ingen står i vattnet (högst ${iVattnet}) eller går ut i det för att bära något (${malIVatten} steg)`, iVattnet === 0 && malIVatten === 0],
       [`stenen som ligger i vattnet väljs inte för att bäras in medan vattnet står där${hjVatten ? ' (väljs)' : ''}`, !hjVatten],
-      [`trädet som fälls, trädet som röjs och busken väljs inte medan vattnet står där (${tradVatt.filter(Boolean).length} av 3 väljs), och väljs när det är borta (${tradTorrt.filter(Boolean).length} av 3)`, tradVatt.length === 3 && !tradVatt.some(Boolean) && tradTorrt.every(Boolean)],
+      [`trädet som fälls, trädet som röjs, busken och stubben väljs inte medan vattnet står där (${tradVatt.filter(Boolean).length} av 4 väljs), och väljs när det är borta (${tradTorrt.filter(Boolean).length} av 4)`, tradVatt.length === 4 && !tradVatt.some(Boolean) && tradTorrt.every(Boolean)],
       [`vattnet är tillbaka vid stranden efteråt (${vatten2} rutor, ${s.flod ? 'nivå ' + s.flod.niva : 'ingen översvämning'})`, !s.flod && vatten2 === vatten0],
       [`översvämningen kom (${s.stat?.motgang_oversvamning ?? 0})`, (s.stat?.motgang_oversvamning ?? 0) === 1],
       [`hyllan i förrådshuset står kvar medan vattnet står runt huset (${hyllorKvar} av ${hyllor})`, hyllor > 0 && hyllorKvar === hyllor],
