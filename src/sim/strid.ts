@@ -2070,7 +2070,7 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
   for (const t of [...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)]) if (t.k === vapen || t.k === reserv) kv[t.k] = Math.max(kv[t.k] ?? 0, STRID.kvSkada[kvOf(t)]);
   for (const k in kv) if (kv[k] === 1) delete kv[k];
   const kan: Record<string, number> = {}; for (const id of SVARA_SLAG) if (kn(p, id) > 0) kan[id] = kn(p, id); // de svåra slagen (steg 15.5.6)
-  // banret hen bär för sin sida (merkesmannen, steg 15.5.13): i ena handen, så skölden blir kvar. Ett baner byn tagit är ett byte
+  // banret hen bär för sin sida (merkesmannen, steg 15.5.13): i ena handen, så den som bär det slåss utan sköld (skoldFri). Ett baner byn tagit är ett byte
   const banret = [...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)].some(t => t.k === 'baner' && (t.trofe === undefined || !!p.gast && t.agare === p.id)); // gängets eget baner bär sin bys nummer (baner.ts)
   const hand = handOrkar(s, p), skoldFri = !banret && handerMed(vapen, hand) === 1; // den andra handen är fri för skölden (skoldMed)
   return {

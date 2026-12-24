@@ -22,6 +22,7 @@ import { roomAt } from './byggnad';
 import { ATERTAGET, ROVAT, ROVARRUST, rovarFlockar, rovarTarTing } from './rovare';
 import { STRIDLOGG, STRIDSLUT, STRIDSTART, type KartStrid } from './kartstrid';
 import { AVSIKTER } from './strid';
+import { SKOLDAR } from './radanfall';
 import { BYSORTER } from './radtal';
 import { ledareOf } from './styre';
 import { anseende, handelse } from './rykten';
@@ -184,7 +185,8 @@ ROVARRUST.push((s, by, folk) => {
   const p = [...folk].sort((a, b) => stat(b, 'mod', s.now) - stat(a, 'mod', s.now) || a.id - b.id)[0];
   if (!p) return;
   const t: Ting = { id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: 1, agare: p.id, hos: p.id, flagga: radFlagga(vl, by), trofe: by.nr }; // bäraren har det i handen från början (steg 16.1.79)
-  (s.gastTing ??= []).push(t);
+  // banret tar ena handen, så bäraren kan inte hålla en sköld och har ingen med sig (skoldFri i strid.ts, steg 16.3.369)
+  s.gastTing = [...(s.gastTing ?? []).filter(q => q.agare !== p.id || !SKOLDAR.includes(q.k)), t];
 });
 // banret i strid: tinget som kämpen k bär, och det som ligger på marken nära k
 const kampe = (g: KartStrid, id?: number) => g.st.kampar.find(k => k.id === id);

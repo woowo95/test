@@ -11840,12 +11840,15 @@ SCENARIER.spjutskold = {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!, r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by')!;
     Object.assign(r, { tek: SIM.TEKNIK.map(t => t.id) }); Object.assign(r.tal, { folk: 200, styrka: 150, kraft: 0, rikedom: 200 * 600 });
     const V = SIM.VAPEN.jarnspjut as { skada: number }, skada = V.skada; V.skada = 0.9;
-    const { u, fore, efter, matt, hander } = (() => {
+    const { u, fore, efter, matt, hander, bar } = (() => {
       try {
         const u = SIM.radUtrustning(r), f = SIM.radKommer(s, r.syn, 6, undefined, undefined, r), gang = SIM.rovarna(s, f);
+        // den som bär gängets baner i ena handen (merkesmannen, steg 15.5.13) slåss utan sköld; sedan läggs banret bort, och alla prövas lika
+        const bararen = gang.find(p => SIM.gastTingOf(s, p).some(t => t.k === 'baner')), bar = bararen && { har: SIM.gastTingOf(s, bararen).map(t => t.k), k: SIM.personKampe(s, bararen, 1, 1, 0, 0) };
+        s.gastTing = s.gastTing!.filter(t => t.k !== 'baner');
         const rusta = () => { SIM.bevapnaBy(s, r, gang); return gang.map(p => ({ p, ting: SIM.gastTingOf(s, p).map(t => t.k), k: SIM.personKampe(s, p, 1, 1, 0, 0) })); };
         const fore = rusta(), matt = fore.find(g => g.k.vapen === u.vapen)!.p; svagKropp(s, matt);
-        return { u, fore, efter: rusta(), matt, hander: SIM.handerFor(s, matt, u.vapen) };
+        return { u, fore, efter: rusta(), matt, hander: SIM.handerFor(s, matt, u.vapen), bar };
       } finally { V.skada = skada; }
     })();
     const skold = (g: (typeof fore)[number]) => g.ting.some(k => k === 'skold' || k === 'jarnskold') && !!g.k.skold, spjut = fore.filter(g => g.k.vapen === u.vapen), skyttar = fore.filter(g => g.ting.includes('bage'));
@@ -11857,6 +11860,7 @@ SCENARIER.spjutskold = {
       [`bågen tar båda händerna också för den starka, och skölden gör ingen skillnad (${visa(bage)})`, bage.vapen === 'bage' && bage.hander === 2 && !bage.skold && bage.lika],
       [`den som tar upp en båge i striden släpper skölden (${tarBage.vapen}, sköld: ${tarBage.skold ? 'ja' : 'nej'}), men inte den som tar upp ett spjut (${tarSpjut.vapen}, sköld: ${tarSpjut.skold ? 'ja' : 'nej'})`, tarBage.vapen === 'bage' && !tarBage.skold && tarSpjut.vapen === 'flintspjut' && tarSpjut.skold],
       [`en by med järnspjut räknar med spjut och sköld (${u.vapen}, sköld: ${u.skold ? 'ja' : 'nej'}), och de i gänget som har spjutet har skölden (${spjut.filter(skold).length} av ${spjut.length})`, u.vapen === 'jarnspjut' && !!u.skold && spjut.length > 1 && spjut.every(skold)],
+      [`den som bär gängets baner har ingen sköld i striden (${bar ? `${bar.k.vapen}, sköld: ${bar.k.skold || bar.k.skoldJarn ? 'ja' : 'nej'}` : 'ingen bär det'}) och ingen med sig`, !!bar && !bar.k.skold && !bar.k.skoldJarn && !bar.har.some(k => k === 'skold' || k === 'jarnskold')],
       [`skyttarna i gänget har ingen sköld (${skyttar.length} med båge)`, skyttar.length > 0 && skyttar.every(g => !g.ting.includes('skold') && !g.ting.includes('jarnskold') && !g.k.skold)],
       [`den som är för svag i gänget (${hander} händer till spjutet) får ingen sköld, men de andra (${andra.filter(skold).length} av ${andra.length})`, svagaste.k.vapen === 'jarnspjut' && hander === 2 && !svagaste.ting.includes('skold') && !svagaste.ting.includes('jarnskold') && !svagaste.k.skold && andra.length > 0 && andra.every(skold)],
     ];
