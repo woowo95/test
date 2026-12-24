@@ -440,7 +440,7 @@ function seSteg(s: State, f: Rovarflock, folk: Person[], dtSec: number) {
     larmOm(s, q, f, f.gissning ?? f.folk.length, 0);
     if (vuxenKan(s, q)) nyttILarmet(s);
     count(s, 'rovarSer');
-    if (q.task && (q.task.act === 'vakt' || larmAvbryter(q.task.act, 'varg'))) { avbryt(s, q); q.task = undefined; } // hen väljer på nytt: först varnar hen (rovarSkydd)
+    if (q.task && (q.task.act === 'vakt' || larmAvbryter(q.task, 'varg'))) { avbryt(s, q); q.task = undefined; } // hen väljer på nytt: först varnar hen (rovarSkydd)
   }
 }
 // Larmet: att varna är en handling (varna i handlingar.ts). Alla inom hörhåll (ROVARE.horhall, stort; hornet hörs över hela kartan)
@@ -459,7 +459,7 @@ function hors(s: State, fran: Person, r: number) {
     if (vuxenKan(s, o)) nyttILarmet(s); // de egna blev fler: rollerna väljs om (steg B.60)
     if (!o.task) continue;
     if (!vaken(o)) { if (vuxenKan(s, o)) { avbryt(s, o); o.task = undefined; count(s, 'rovarVackt'); } continue; }
-    if (o.task.act === 'vakt' || larmAvbryter(o.task.act, 'varg')) { avbryt(s, o); o.task = undefined; }
+    if (o.task.act === 'vakt' || larmAvbryter(o.task, 'varg')) { avbryt(s, o); o.task = undefined; }
   }
   return n;
 }

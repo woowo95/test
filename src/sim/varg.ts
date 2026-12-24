@@ -394,7 +394,7 @@ export function gomSig(s: State, p: Person, vad: string, hot: NonNullable<Task['
 // den som hör ropet avbryter det hen gör och söker skydd (inte den som slåss, vårdar, bärs eller håller vakt)
 export function soker(s: State, folk: Person[]) {
   for (const q of folk) {
-    if (!q.task || !larmAvbryter(q.task.act, 'varg') || !vaken(q) && iHus(s, q) || !vargLarm(s, q)) continue; // den som sover i ett hus sover vidare
+    if (!q.task || !larmAvbryter(q.task, 'varg') || !vaken(q) && iHus(s, q) || !vargLarm(s, q)) continue; // den som sover i ett hus sover vidare
     avbryt(s, q); q.task = undefined; count(s, 'vargSkydd');
   }
 }
@@ -554,7 +554,7 @@ function borjaVanta(s: State, f: Vargflock, o: Bit, folk: Person[]) {
   count(s, 'vargVantar');
   const r = vantarVid(s, f), inne = folk.filter(q => r && roomAt(s, q.x, q.y) === r);
   // de som är vakna i huset slutar med det de gör och håller sig gömda
-  for (const q of inne) if (q.task && larmAvbryter(q.task.act, 'varg') && vaken(q)) { avbryt(s, q); q.task = undefined; }
+  for (const q of inne) if (q.task && larmAvbryter(q.task, 'varg') && vaken(q)) { avbryt(s, q); q.task = undefined; }
   log(s, `${f.vargar.length > 1 ? 'Vargarna' : 'Vargen'} väntar utanför dörren${inne.length ? `, och ${och(inne.map(q => q.name))} är instängd${inne.length > 1 ? 'a' : ''}` : ''}.`, 'world', inne.map(q => q.id));
 }
 // de vuxna i huset som vågar gå ut och möta flocken: de vars roll vid larmet är kämpe (rollVid, som vargSkydd; steg 12.1.82)

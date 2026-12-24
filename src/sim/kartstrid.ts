@@ -152,7 +152,7 @@ function flyMal(s: State, p: Person) {
   return { fly, ...(andra.length ? { flyAndra: andra } : {}) };
 }
 // ref = striden (KartStrid.id): uppgiften är stridens, också när byns val ger samma handling av ett annat skäl (larmets hjälpare)
-const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act) => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why, ref: g.id, dark: !isLight(s.now) }; }; // dark: hjälparens handling följer dygnet (dygn i ACTS), och utan den valde hen om i varje slag på natten
+const stridsUppgift = (s: State, p: Person, g: KartStrid, why: string, act: Act) => { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why, ref: g.id, dark: !isLight(s.now) }; }; // dark: hjälparens handling och vilan följer dygnet (dygn i ACTS), och utan den valde hen om i varje slag på natten
 // handlingen kämpen håller i striden: den som slåss slåss ('strid'), och hjälparen (Kampe.hjalp) har rollen hjälpare som vid ett
 // larm (ROLLACT.hjalpare i roller.ts, steg 16.3.184): hen står bakom vännerna och går inte själv fram
 const stridsAct = (g: KartStrid, k: Kampe): Act => k.hjalp ? ROLLACT.hjalpare : stridsArbete(g) ?? 'strid';
@@ -305,7 +305,7 @@ function ropaPaVanner(s: State, g: KartStrid, k: Kampe) {
   const van = (p: Person) => isFamily(q, p) || (s.rels[relKey(p.id, q.id)]?.op ?? 0) > REL.vanOrd;
   const nar = kanGaFram(s, q); // den som är inlåst eller inte kan gå fram till den som ropar kommer inte (humor.ts)
   const hor = living(s).filter(p => p !== q && !g.st.kampar.some(o => o.pid === p.id) && !g.fri?.includes(p.id) && paKartan(p) && !p.svimmat && kanGa(p)
-    && ageOf(p, s.now) >= SLAGSMAL.smaBarn && (!p.task || vaken(p) && larmAvbryter(p.task.act, 'rop')) && Math.hypot(p.x - q.x, p.y - q.y) < HALSA.ropR && van(p) && nar(p));
+    && ageOf(p, s.now) >= SLAGSMAL.smaBarn && (!p.task || vaken(p) && larmAvbryter(p.task, 'rop')) && Math.hypot(p.x - q.x, p.y - q.y) < HALSA.ropR && van(p) && nar(p));
   count(s, 'stridRop');
   if (!hor.length) return;
   const v = vagningMed(g.st, k, hor.map(p => ({ ...personKampe(s, p, 0, k.sida, p.x, p.y), ...slagGer(s, p, g.efter) }))); // det som står på spel för var och en (STRIDSLAG.kampe)
@@ -440,7 +440,7 @@ export function kartStridSteg(s: State, dtSec: number) {
           if (iStridsUppgift(p, g, k)) p.task!.until = s.now;
         } else if (k.lage === 'nere' && (p.svimmat || g.svimmade?.includes(p.id) || p.task?.act === 'buren')) { // den som svimmat ligger kvar utanför striden också när hen vaknar, och den som bärs till vården bärs vidare (steg B.12)
           if (p.svimmat) { if (!g.svimmade?.includes(p.id)) (g.svimmade ??= []).push(p.id); if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } } // kroppen och hälsan avgör vad hen gör
-          else if (p.task?.act !== 'buren' && p.task?.act !== 'vila') { avbryt(s, p); p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now + (STRID.maxTid + 60) * SEC, carry: 0, why: 'Ligger kvar, har svimmat i striden' }; }
+          else if (p.task?.act !== 'buren' && p.task?.act !== 'vila') { avbryt(s, p); stridsUppgift(s, p, g, 'Ligger kvar, har svimmat i striden', 'vila'); }
         } else if (k.lage === 'strid' || k.lage === 'flykt' || k.lage === 'nere') { // den som står, flyr eller ligger vaken är kvar i striden, också när en skada avbrutit det hen gjorde: den som ligger går inte iväg mot vården förrän striden är slut
           if (!iStridsUppgift(p, g, k)) tarStriden(s, p, g, k); else { p.task!.tx = p.x; p.task!.ty = p.y; }
         } else if (iStridsUppgift(p, g, k)) { p.task!.tx = p.x; p.task!.ty = p.y; } // den som svimmat: kroppen och hälsan avgör vad hen gör sedan

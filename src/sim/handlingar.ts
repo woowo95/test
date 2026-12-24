@@ -23,7 +23,7 @@ import { type SaltRa, saltRader } from './recept';
 // undertexten (jakten efter `tk.leta`, `tk.smyg` och `tk.kast`, annars `under` eller på väg, bär hem, går hem) och `taskText(t)` hela
 // raden; personrutan och rutan under musen frågar dem Egenskaper som förut var listor med namn i andra filer
 // (kodgenomgången 3.10.25): `fortsatter` (larmen om eldsvåda, tornado, vargar eller ett rop på hjälp som inte avbryter handlingen;
-// `larmAvbryter(act, larm)` frågar, i brand.ts, tornado.ts, varg.ts och halsa.ts), `nodFri` (nöden, toa, avbryter den inte) och
+// `larmAvbryter(uppgiften, larm)` frågar, i brand.ts, tornado.ts, varg.ts och halsa.ts), `nodFri` (nöden, toa, avbryter den inte) och
 // `skamfri` (skammen, styre.ts, byter inte ut den: måltiden och det som skyddar). Typen `Act` och listorna följer med av
 // sig själva. När den väljs läggs i `val.ts`: i `needs()` om den är ett behov, i `leisure()` om den är fritid, i
 // `night()` om den görs på natten. Ett arbete för byn har `arbete` lika med sitt eget namn och anger `sasong` och
@@ -177,6 +177,7 @@ export interface ActDef {
   radie?: number; // avstånd från elden, för plats 'elden'
   hotNamn?: string; // namnet när uppgiften har ett hot (Task.hot): {hot} blir hotets namn i LARMHOT (roller.ts), som "Väntar på rövarna med vapen" (steg 16.3.128)
   fortsatter?: readonly Larmslag[]; // larmen som inte avbryter handlingen (brand.ts, tornado.ts, varg.ts, och ropet på hjälp i halsa.ts: den som har något mer brådskande för sig eller själv är i fara)
+  iStriden?: 'strid'; // med en strid som ref (kartstrid.ts) hålls handlingen i striden: samma larm avbryter den som den här handlingen (hjälparen, och den som ligger kvar; steg 16.3.560)
   nodFri?: true; // nöden (toa) avbryter den inte (steg.ts)
   varjeSlag?: true; // räknas varje slag fast man står på sin plats: striden, elden och den som brinner, vården, samtalet och jägaren som smyger (steg.ts: vantar)
   framfor?: true; // görs från en grannruta, framför rutan (stubben, graven, dörren, bygget; steg.ts: malFor)
@@ -185,7 +186,11 @@ export interface ActDef {
 export type Larmslag = 'brand' | 'tornado' | 'varg' | 'rop';
 // avbryter larmet om en eldsvåda, en tornado, vargar eller ett rop på hjälp handlingen? (kodgenomgången 3.10.25: tre listor med namn blev en
 // egenskap i registret)
-export const larmAvbryter = (act: string, larm: Larmslag) => !(ACTS as Record<string, ActDef>)[act]?.fortsatter?.includes(larm);
+// Den som har en handling i en strid (iStriden, med striden som ref) är kvar i striden, som den som slåss
+export function larmAvbryter(t: { act: string; ref?: number }, larm: Larmslag) {
+  const rad = (ACTS as Record<string, ActDef>)[t.act], d = rad?.iStriden && t.ref !== undefined ? (ACTS as Record<string, ActDef>)[rad.iStriden] : rad;
+  return !d?.fortsatter?.includes(larm);
+}
 
 // hudarna som garvas vid garvningsställningen (steg 13.2.1): vad huden heter i texterna och hur många hela läderbitar den ger, efter
 // storleken. Harens skinn garvas av raden garva, de andra av garva_<hud>, i den ordning raderna står i ACTS och TILLVERKA
@@ -210,7 +215,7 @@ const DEF = {
   sport: { namn: 'Spelar', nara: true, verktyg: {} as Record<string, string>, slag: 'leka', vandra: { r: 2, h0: 2, h1: 6, v: 1.3 }, social: true, dygn: true, plats: 'lek' },
   // publiken (steg 10.7.16, sport.ts): står i en ring runt matchen och hejar; task.tool är sporten och task.ref matchens start
   titta: { namn: 'Tittar på matchen', verktyg: {} as Record<string, string>, slag: 'prata', vila: true, lugn: true, social: true, dygn: true, stilla: true, plats: 'lek' },
-  vila: { namn: 'Vilar', sitta: true, liggAnnars: true, yrke: 'Dagdrivare', slag: 'vila', vila: true, dygn: true, plats: 'sang' },
+  vila: { namn: 'Vilar', sitta: true, liggAnnars: true, yrke: 'Dagdrivare', slag: 'vila', vila: true, dygn: true, plats: 'sang', iStriden: 'strid' }, // iStriden: den som svimmat i striden och vaknat ligger kvar (steg B.12)
   samtal: { namn: 'Samtalar', nara: true, sitta: true, slag: 'prata', vila: true, lugn: true, social: true, tilltal: true, dygn: true, plats: 'elden', varjeSlag: true },
   ata: { namn: 'Äter vid förrådet', tecken: '🍽️', vila: true, lugn: true, dygn: true, stilla: true }, // den hungrige går till maten (steg 11.1.77)
   maltid: { namn: 'Äter vid bordet', nara: true, sitta: true, tecken: '🍽️', vila: true, lugn: true, social: true, skamfri: true, dygn: true, stilla: true, plats: 'bord' }, // steg 2.2.15
@@ -228,7 +233,7 @@ const DEF = {
   // uppgiften (rovarSkydd i rovare.ts: vid förrådet dit rövarna är på väg), annars vid elden (vargarna, vargSkydd i varg.ts)
   forsvar: { vaksam: true, namn: 'Väntar med vapen', yrke: 'Kämpe', hotNamn: 'Väntar på {hot} med vapen', ansikte: 'arg', tecken: '🛡️', social: true, tyst: true, skamfri: true, dygn: true, stilla: true, vapen: true, plats: 'elden', radie: 2.2, nodFri: true, fortsatter: ['varg', 'rop'] as const, varjeSlag: true },
   larmbud: { vaksam: true, motFara: true, namn: 'Hämtar folk', tecken: '🏃', social: true, skamfri: true, dygn: true, fortsatter: ['varg', 'rop'] as const }, // budbäraren (steg 9.2.117)
-  larmhjalp: { vaksam: true, namn: 'Håller sig bakom kämparna', ansikte: 'arg', tecken: '🤲', social: true, skamfri: true, dygn: true, stilla: true, nodFri: true, fortsatter: ['varg', 'rop'] as const }, // steg 9.2.116
+  larmhjalp: { vaksam: true, namn: 'Håller sig bakom kämparna', ansikte: 'arg', tecken: '🤲', social: true, skamfri: true, dygn: true, stilla: true, nodFri: true, fortsatter: ['varg', 'rop'] as const, iStriden: 'strid' }, // steg 9.2.116
   sova: { namn: 'Sover', sover: true, nara: true, slag: 'vila', under: { go: 'går och lägger sig' }, vila: true, stilla: true, plats: 'sang' },
   elda: { namn: 'Lägger ved på elden', yrke: 'Eldvaktare', slag: 'elda', under: { go: 'hämtar ved', back: 'bär ved till elden' }, ger: 'ved', behaller: 'borda', tillEld: true },
   tanda: { rorelse: 'pyssla', namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true, tillEld: true },

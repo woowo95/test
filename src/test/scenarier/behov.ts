@@ -1388,7 +1388,7 @@ SCENARIER.blodvard = {
       for (let i = 0; i < 12; i++) step(s, BEAT); // byn är i gång en timme
       // den friska vuxna mitt i ett längre arbete, och den skadade bredvid
       const vuxna = living(s).filter(r => ageOf(r, s.now) >= SIM.ALDER.vuxen && kanGa(r) && SIM.vaken(r));
-      const h = vuxna.find(r => r.task && r.task.act !== 'varda' && SIM.larmAvbryter(r.task.act, 'rop') && r.task.until > s.now + 10 * 60e3) ?? vuxna[1];
+      const h = vuxna.find(r => r.task && r.task.act !== 'varda' && SIM.larmAvbryter(r.task, 'rop') && r.task.until > s.now + 10 * 60e3) ?? vuxna[1];
       const q = vuxna.find(r => r !== h)!;
       const forut = h.task?.act ?? 'inget', till = h.task?.until ?? s.now;
       Object.assign(q, { task: undefined, x: h.x + 1, y: h.y, rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, health: 1, blod: 1 });

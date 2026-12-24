@@ -18129,3 +18129,53 @@ SCENARIER.flodforrad = {
     return ut;
   },
 };
+
+SCENARIER.hjalparebrand = {
+  text: 'Steg 16.3.560: hjälparen i en strid är kvar i den när det brinner i närheten, som den som slåss, och väljer inte mellan elden och striden om och om igen. Den som svimmat i striden och vaknat ligger kvar på samma sätt, också när det inte brinner. Den som väntar som hjälpare utan att stå i en strid släcker',
+  kor: () => {
+    const { MIN } = SIM;
+    // a slåss med en rövare och hp är hjälpare. Det brinner i en vedhög nära hp, på dagen så att hen ser den
+    const lage = () => {
+      const s = SIM.createState(1, START), [a, hp] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(p));
+      while (!SIM.isLight(s.now)) s.now += SIM.HOUR;
+      const e = SIM.eldPlats(s), plats = (dx: number, dy = 3.5) => SIM.freeNear(s, e.x + 0.5 + dx, e.y + dy);
+      for (const p of living(s)) if (p !== a && p !== hp) { Object.assign(p, plats(-20, -12)); p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 10 * SIM.HOUR, carry: 0, why: '' }; }
+      const f = rovarGang(s, 1, plats(-4)), rov = SIM.rovarna(s, f)[0];
+      Object.assign(a, plats(-2)); Object.assign(hp, plats(7)); a.pot.mod = rov.pot.mod = 20;
+      const v = plats(10), i = Math.floor(v.y) * SIM.W + Math.floor(v.x);
+      SIM.stacksOf(s).push({ x: i % SIM.W, y: Math.floor(i / SIM.W), k: 'ved', n: 20, c: 1 }); SIM.changed(s);
+      s.brand = { t: s.now, x: i % SIM.W, y: Math.floor(i / SIM.W), kalla: 'gnista', r: [[i, 0, 2, 0]], ut: [], n: 1, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0 };
+      return { s, a, hp, f, rov };
+    };
+    const ut: [string, boolean][] = [];
+    {
+      const { s, a, hp, f, rov } = lage(), g = SIM.kartStridBorja(s, 'skada', [[a], [rov]], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
+      SIM.kartStridMed(s, g, hp, 0, true);
+      let byten = 0, slag = 0, forra = hp.task, larm = false; // en ny uppgift är ett byte, också till samma handling
+      const t0 = s.now;
+      while (!g.st.slut && s.now - t0 < 2 * MIN) { SIM.step(s, SIM.nastaSteg(s)); slag++; if (hp.larm?.brand) larm = true; if (!g.st.slut && hp.task !== forra) { byten++; forra = hp.task; } }
+      const avbrot = s.stat?.['brand avbryter'] ?? 0;
+      ut.push([`hjälparen i striden vet om elden (${larm ? 'ja' : 'nej'}) och det brinner (${s.brand ? 'ja' : 'nej'}) efter ${slag} slag`, larm && slag > 20]);
+      ut.push([`hen avbryts inte av elden (${avbrot} gånger) och byter inte uppgift (${byten} gånger, ${hp.task?.act})`, avbrot === 0 && byten === 0]);
+    }
+    for (const eld of [true, false]) {
+      const { s, a, hp, f, rov } = lage(); if (!eld) s.brand = undefined;
+      const g = SIM.kartStridBorja(s, 'skada', [[a, hp], [rov]], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
+      g.st.kampar.find(k => k.pid === hp.id)!.lage = 'nere'; (g.svimmade ??= []).push(hp.id); // hp har svimmat i striden och är vaken igen
+      for (let i = 0; i < 4; i++) SIM.step(s, SIM.nastaSteg(s));
+      let byten = 0, slag = 0, forra = hp.task;
+      const t0 = s.now;
+      while (!g.st.slut && s.now - t0 < 2 * MIN) { SIM.step(s, SIM.nastaSteg(s)); slag++; if (!g.st.slut && hp.task !== forra) { byten++; forra = hp.task; } }
+      ut.push([`den som svimmat och vaknat ligger kvar i striden ${eld ? 'när det brinner' : 'utan eld'} (${byten} byten på ${slag} slag, ${forra?.act})`, slag > 20 && byten === 0 && forra?.act === 'vila']);
+    }
+    {
+      const { s, hp, rov } = lage();
+      s.rovare = undefined; s.people = s.people.filter(p => p !== rov); // bara rollen är kvar
+      hp.task = { act: 'larmhjalp', hot: 'rovare', phase: 'do', tx: hp.x, ty: hp.y, until: s.now + SIM.HOUR, carry: 0, why: 'Rövare är nära' };
+      let slackte = false;
+      for (let i = 0; i < 200 && !slackte && s.brand; i++) { SIM.step(s, SIM.nastaSteg(s)); slackte = hp.task?.act === 'slacka'; }
+      ut.push([`den som väntar som hjälpare utan strid släcker (${slackte ? 'ja' : 'nej'}, ${hp.task?.act})`, slackte]);
+    }
+    return ut;
+  },
+};

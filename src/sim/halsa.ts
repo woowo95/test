@@ -1070,7 +1070,7 @@ export function ropaPaHjalp(s: State, q: Person) {
 export function tillkalla(s: State, q: Person, vill: (p: Person) => boolean): Person | undefined {
   const nara = (p: Person) => Math.hypot(p.x - q.x, p.y - q.y);
   const nar = kanGaFram(s, q); // den som är inlåst eller inte kan gå fram till den som ropar tar inte emot ropet: det går till nästa (humor.ts)
-  const hor = living(s).filter(p => p !== q && p.task && vaken(p) && larmAvbryter(p.task.act, 'rop') && nara(p) < HALSA.ropR).sort((a, b) => nara(a) - nara(b));
+  const hor = living(s).filter(p => p !== q && p.task && vaken(p) && larmAvbryter(p.task, 'rop') && nara(p) < HALSA.ropR).sort((a, b) => nara(a) - nara(b));
   const p = hor.find(o => nar(o) && vill(o));
   if (p) avbryt(s, p);
   return p;
