@@ -2564,7 +2564,7 @@ SCENARIER.hjalpare = {
     const kvar = new Set(vux.slice(0, 9)); s.people = s.people.filter(p => kvar.has(p) || p.gast || p.died !== undefined);
     vux.forEach((p, i) => { p.health = 1; for (let k = 0; k < 4; k++) { const mod = Math.max(0.1, SIM.stat(p, 'mod', s.now)), v = i < vux.length - 3 ? 14 : (0.1 - (SIM.rovarVilja(s, p) - mod / 20)) * 20; p.pot.mod *= Math.max(0.1, v) / mod; } });
     for (const p of kvar) { p.task = undefined; p.larmRoll = undefined; Object.assign(p, SIM.freeNear(s, m.x + (p.id % 5) - 2, m.y + (p.id % 3) - 1)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 4, led: 0, varnat: 1 } }; }
-    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), exempel: string[] = [];
+    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), hosVan = new Map<number, { x: number; y: number }>(), exempel: string[] = [];
     korTills(s, () => !s.rovare || f.gor === 'flyr', 900, () => {
       if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
       const fol = SIM.living(s).filter(p => !p.gast), g = SIM.flockStrid(s, f);
@@ -2575,14 +2575,20 @@ SCENARIER.hjalpare = {
         const c = narm(rad, p), q = narm(rov, p);
         if (Math.hypot(q.x - p.x, q.y - p.y) > Math.min(...rad.map(k => Math.hypot(q.x - k.x, q.y - k.y)))) bak++; else { fel++; if (exempel.length < 4) exempel.push(`${g ? 'strid' : 'väntar'}: rövaren ${(q.x - p.x).toFixed(0)},${(q.y - p.y).toFixed(0)}, kämpen ${(c.x - p.x).toFixed(0)},${(c.y - p.y).toFixed(0)}`); }
       }
-      for (const r of rov) {
-        if (['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '') && !g?.st.kampar.some(k => k.pid === r.id)) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
+      for (const r of rov) { // också i striden, när den hen går på är en hjälpare
+        const rk = g?.st.kampar.find(k => k.pid === r.id);
+        if (rk ? rk.lage === 'strid' && g!.st.kampar.some(k => k.id === rk.mal && k.hjalp) : ['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '')) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
       }
-      for (const p of fol) if (p.task?.act === 'larmhjalp') storst = Math.max(storst, Math.hypot(p.x - m.x, p.y - m.y));
+      // långt bort: från förrådet och från kämparna, för hjälparen följer kämpen hen står bakom när striden flyttar sig. Finns ingen kämpe kvar
+      // gäller platsen där den närmaste senast stod
+      for (const p of fol) if (p.task?.act === 'larmhjalp') {
+        const c = narm(rad, p); if (c) hosVan.set(p.id, { x: c.x, y: c.y });
+        storst = Math.max(storst, Math.min(...[m, hosVan.get(p.id) ?? m].map(v => Math.hypot(p.x - v.x, p.y - v.y))));
+      }
     });
     return [
       [`hjälparna står bakom raden (${bak} gånger bakom, ${fel} framför: ${exempel.join(', ')})`, bak > 20 && fel < bak * 0.1],
-      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort (${storst.toFixed(1)})`, langst < 25 && storst < 30],
+      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort från både förrådet och kämparna (${storst.toFixed(1)})`, langst < 25 && storst < 30],
     ];
   },
 };
