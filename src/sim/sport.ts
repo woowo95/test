@@ -30,6 +30,7 @@ import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
 import { amountOf, avbryt } from './lager';
 import { friRuta } from './omrade';
+import { gangKrok } from './gang';
 import { bitAt, freeNear, roomAt } from './byggnad';
 import { ledig } from './stationer';
 import { groundOf } from './mark';
@@ -258,16 +259,18 @@ export function sportFonster(s: State, p: Person): Fonster | undefined {
 export function sportListaVal(s: State, p: Person) {
   const m = s.sport;
   if (!m || m.igang || s.now >= m.slut || !m.lista?.includes(p.id)) return undefined;
+  if (!gangKrok.nar(s, p, { act: 'sport' }, m)) return undefined; // vattnet eller ett bygge har stängt vägen till matchen
   const d = SPORT_AV[m.k];
   return { why: `Följer med ${byId(s, m.p ?? -1)?.name ?? 'de andra'} och spelar ${d.namn.toLowerCase()}`, spot: platsFor(s, p, m), dur: m.slut - s.now, ref: m.start, tool: d.id };
 }
 // hör q ropet från p och kan komma: en vuxen inom hörhåll, vaken, kan gå, strider inte, gör inget som
 // inte ens ett larm avbryter, bär ingen död (den som bär en kropp till graven lägger inte ner den för att spela) och är inte
-// rädd för att spela
+// rädd för att spela, och har en väg dit (samma väg som gången söker, steg 16.3.494)
 function horRopet(s: State, p: Person, q: Person) {
   const a = ageOf(q, s.now), t = q.task;
   return paKartan(q) && !q.gast && a >= ALDER.vuxen && Math.hypot(q.x - p.x, q.y - p.y) <= SPORT.nara && kanGa(q)
-    && vaken(q) && !(t && (t.act === 'sport' || ACTS[t.act]?.fortsatter?.length)) && !kartStridAv(s, q) && !raddFor(s, q, 'sport') && !s.kvarlevor?.some(k => k.bars === q.id);
+    && vaken(q) && !(t && (t.act === 'sport' || ACTS[t.act]?.fortsatter?.length)) && !kartStridAv(s, q) && !raddFor(s, q, 'sport') && !s.kvarlevor?.some(k => k.bars === q.id)
+    && gangKrok.nar(s, q, { act: 'sport' }, p); // matchen hålls på en ruta som p når (sportPlats)
 }
 // chansen att q vill vara med när p samlar: överskottet, kroppen (också skadan och sjukdomen, steg 12.1.46), tycket om p och, för den som arbetar, pliktkänslan
 const foljChans = (s: State, p: Person, q: Person) => SPORT.folj * overskott(foodDays(s), woodDays(s), SPORT.mat, SPORT.ved) * (stat(q, 'styrka', s.now) + stat(q, 'smidighet', s.now)) / 20 * kroppLust(q, s.now)
@@ -275,7 +278,7 @@ const foljChans = (s: State, p: Person, q: Person) => SPORT.folj * overskott(foo
 // ingen ville vara med: den som samlade blir ledsen
 function ingen(s: State, p: Person) { tanke(p, 'ingenSpela', s.now, { v: -SPORT.ingen, tid: SPORT.ingenTim * HOUR }); count(s, 'sportIngen'); }
 // platsen: den fria ruta i byn eller minst utanför (högst SPORT.utanfor rutor), närmast den som samlar, där alla rutor inom
-// sportens yta är lediga, utan tak och utan träd
+// sportens yta är lediga, utan tak och utan träd, och dit den som samlar har en väg
 export function sportPlats(s: State, p: Person, d: SportDef) {
   const tr = groundOf(s).trees, r = d.yta;
   return friRuta(s, SPORT.utanfor, (x, y) => {
@@ -283,7 +286,7 @@ export function sportPlats(s: State, p: Person, d: SportDef) {
       if ((i - x) ** 2 + (j - y) ** 2 > r * r + r) continue;
       if (!inMap(i, j) || !ledig(s, i, j) || roomAt(s, i + 0.5, j + 0.5) || bitAt(s, i, j) || tr[j * W + i] >= FOREST) return false;
     }
-    return true;
+    return gangKrok.nar(s, p, { act: 'sport' }, { x: x + 0.5, y: y + 0.5 });
   }, festNu(s) ? { x: s.fest!.x, y: s.fest!.y } : { x: p.x, y: p.y }); // på festdagen helst nära festplatsen (steg 10.7.19)
 }
 // var och ens plats i matchen, bestämd en gång

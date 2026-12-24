@@ -286,8 +286,9 @@ export function byggFardigt(b: State, h: Hus) {
   if (!bs.length || !p) return;
   const g = groundOf(b), hel = h.ut ? { ...h, rek: h.ut.rek } : h; // ett hus som byggs ut: marken röjs för hela huset som det blir (slutUt i bygg.ts)
   for (const i of kronaOver(b, hel)) g.trees[i] = 0;
-  for (const i of husRutor(hel)) g.trees[i] = 0;
-  b.stubbar = b.stubbar?.filter(k => !iHusRek(hel, k.x, k.y));
+  const rutor = new Set([...husRutor(hel), ...bs.map(q => q.y * W + q.x)]); // också delarna utanför husets rektanglar (ett minne från före rektanglarna)
+  for (const i of rutor) g.trees[i] = 0;
+  b.stubbar = b.stubbar?.filter(k => !rutor.has(k.y * W + k.x));
   for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
   touch(b);
   workOn(b, p, bs[bs.length - 1], 3600);

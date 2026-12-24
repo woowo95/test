@@ -59,7 +59,7 @@ import { harReceptVatten, redskapIHanden, taReceptVatten, tidyTools, urHanden } 
 import { kvEffekt } from './kvalitet';
 import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
 import { needLadder, noticeTheft, stole, takeMaterial, getable, ataPortion, brukTimme } from './behov';
-import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, bordSlag, carryKind, fetchSpot, helaIBordan, isCarrying, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, harTillHands, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
+import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, barSlag, bordSlag, carryKind, fetchSpot, helaIBordan, isCarrying, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, harTillHands, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
 import { FOOD, SAKER, bransleSlag, isFood, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
@@ -93,7 +93,7 @@ import { ACTS, redskapTal, toolRow, vaken } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4, fragMinne } from './typer';
 import { FOREST, findPath, wear } from './vag';
-import { barKropp, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
+import { barKropp, gangKrok, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
 import { nyttaLagg } from './vagnytta';
 import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor, morktTimme } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
@@ -1166,6 +1166,10 @@ function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
   }
   return bast ?? { x: tk.tx, y: tk.ty };
 }
+// har p själv ingen väg till lägret? Då går hen rakt över i stället för att avbryta det hen är på väg till
+function avskuren(s: State, p: Person) { const f = eldPlats(s); return !pathFor(s, groundOf(s), p.x, p.y, f.x + 0.5, f.y + 0.5); }
+// valets fråga är gångens (steg 16.3.494): samma mål, samma väg och samma undantag
+gangKrok.nar = (s, p, v, till) => { const m = malFor(s, p, { act: v.act, phase: 'go', tx: till.x, ty: till.y, ref: v.ref, site: v.site } as Task); return !!pathFor(s, groundOf(s), p.x, p.y, m.x, m.y) || avskuren(s, p); };
 const vagNycklar = new WeakMap<Task, { x: number; y: number; v: number; key: string }>();
 export function walk(s: State, p: Person, tk: Task, left: number) { // exporterad för scenarierna (vagtid, steg 16.3.24)
   const g = groundOf(s);
@@ -1179,12 +1183,12 @@ export function walk(s: State, p: Person, tk: Task, left: number) { // exportera
   if (tk.pk !== key) {
     tk.pk = key;
     const m = malFor(s, p, tk); tk.mx = m.x; tk.my = m.y;
-    const v = pathFor(s, g, p.x, p.y, m.x, m.y), f = eldPlats(s);
+    const v = pathFor(s, g, p.x, p.y, m.x, m.y);
     if (!v && tk.fackla) { facklaSlut(s, p, tk); return { used: Math.min(left, BIT), framme: false }; } // facklan eller elden går inte att nå: hen går utan (steg 16.3.206)
     // målet går inte att nå (en ö, ett förråd bakom en översvämning): man lägger ner det man bär och väljer något annat. Bara
     // den som själv är avskuren från lägret går rakt över. Den som bär en skadad eller vatten till någon går inte ifrån det
     const bara = tk.phase === 'back' && !LAMNA[tk.act];
-    if (!v && (tk.phase === 'go' || bara) && pathFor(s, g, p.x, p.y, f.x + 0.5, f.y + 0.5)) { avbryt(s, p); return { used: Math.min(left, BIT), framme: false }; }
+    if (!v && (tk.phase === 'go' || bara) && !avskuren(s, p)) { avbryt(s, p); return { used: Math.min(left, BIT), framme: false }; }
     // nästa ruta på en runda eller promenad som inte går att nå (på andra sidan vattnet): rundan är slut, och man går inte rakt över
     if (!v && tk.hopp && tk.kring) { tk.hopp = undefined; tk.tx = p.x; tk.ty = p.y; tk.pk = undefined; tk.rikt = (tk.rikt ?? 0) + Math.PI; return { used: Math.min(left, BIT), framme: false }; } // promenaden: man vänder bort från det som stängde vägen (steg 9.2.84)
     if (!v && tk.hopp) { tk.hopp = undefined; tk.tx = p.x; tk.ty = p.y; tk.pk = undefined; tk.until = Math.min(tk.until, s.now); return { used: Math.min(left, BIT), framme: false }; }
@@ -1345,7 +1349,7 @@ function arrive(s: State, p: Person, tk: Task) {
   else {
     if (hamtaForst(s, p, tk)) return; // materialet hämtas först (steg 11.1.74, hamtning.ts)
     if (ACTS[tk.act].hallerDjur) { const d = djuretKvar(s, tk); if (!d || !kanHallas(s, d)) { avbryt(s, p); return; } } // djuret går inte att hålla: någon leder det, eller det är skrämt (steg 16.3.449)
-    tk.phase = 'do'; tk.hopp = undefined; tk.plock = undefined; if (tk.act === 'bara') { const fo = fordonI(s, tk); pickUp(s, p, tk, fo ? rymsI(fo) : ryms(s, p)); tk.until = now; }
+    tk.phase = 'do'; tk.hopp = undefined; tk.plock = undefined; if (tk.act === 'bara') { const fo = fordonI(s, tk); pickUp(s, p, tk, fo ? rymsI(fo) : ryms(s, p), barSlag(s, Math.floor(tk.tx), Math.floor(tk.ty))); tk.until = now; }
     if (tk.act === 'besok' && !tk.skiljs) besokFramme(s, p, tk); // hos vännen: vännen samtalar med gästen (steg 16.1.141). Den som gått isär efter samtalet är inte framme igen
     if (tk.act === 'flyttaeld') tk.until = now + ELDFLYTT.min * MIN / rivalFlit(p, tk.act); // vid elden: släcka den och bära stenarna (eldflytt.ts); den som avbryts börjar om
     iRackhall(p.x, p.y, () => startWork(s, p, tk)); // ett redskap eller ett träd: arbetet räknas härifrån, och det påbörjade fortsätter (med det som ligger inom räckhåll, steg 11.1.74)
@@ -1713,6 +1717,14 @@ jaktKrok.hem = (s, p, tk) => {
   tk.until = s.now;
   return true;
 };
+// blir det något av en runda från platsen at, för den som kommer dit med tomma händer? Rundans egna frågor (rundaRutaIn): saker på rutan,
+// eller en ruta att gå vidare till och inget som drar hem genast. Valet frågar det innan hen går (letaPlats i val.ts, steg 16.3.494)
+turKrok.gar = (s, p, v, at) => {
+  const tk = { act: v.act, sok: v.sok, phase: 'do', tx: at.x, ty: at.y, until: Infinity, carry: 0 } as Task, x = Math.floor(at.x), y = Math.floor(at.y);
+  if (sakerPa(s, tk, x, y) > 0) return true;
+  const dr = drag(s, p, tk);
+  return !dragHem(s, tk, dr.ut) && (strackaFran(s, p, tk, x, y, RUNDA.syn).length > 0 || !!nastaMal(s, p, tk, x, y, dr.radsla, dr.ut > 0, Math.max(0, -dr.ut), false));
+};
 function rundaSteg(s: State, p: Person, tk: Task, left: number, a: number, learn: number) {
   const t0 = s.now;
   let used = 0;
@@ -1912,9 +1924,9 @@ function ringen(inre: number, yttre: number) {
   }
   return r;
 }
-// hemat: hur mycket draget drar hemåt (draget, bara hemåt); så mycket kostar varje ruta som målet ligger längre från byn än hen står nu,
+// rakna: byns statistik räknar målen (inte när valet bara frågar). hemat: hur mycket draget drar hemåt (draget, bara hemåt); så mycket kostar varje ruta som målet ligger längre från byn än hen står nu,
 // så att den som bär mycket eller är hungrig väljer det som ligger hemåt, och den nyfikne och modige går längre (steg 4.5.6.2)
-export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, radsla: (x: number, y: number) => number, vidare = true, hemat = 0) {
+export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, radsla: (x: number, y: number) => number, vidare = true, hemat = 0, rakna = true) {
   // det hen ser räknas som det är, i saker på rutan; längre bort det hen tror, räknat i saker (rikedomen delad med toppen, gånger
   // sakerna på en full ruta), så att en plats som ser rik ut men är tom inte lockar
   const res = ACTS[tk.act].resurs, sikt = sightOf(s, p);
@@ -1939,7 +1951,7 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
     const v = (tror - radsla(x, y)) / (1 + trangt) - d * RUNDA.ut * (ser ? 1 : iSaker) - (hemat > 0 ? hemat * Math.max(0, Math.hypot(x + 0.5 - bm.x, y + 0.5 - bm.y) - bort0) : 0);
     if (v > bv + 1e-9) { bv = v; bast = { x, y }; }
   }
-  if (bast) { count(s, 'nyttMal'); return bast; }
+  if (bast) { if (rakna) count(s, 'nyttMal'); return bast; }
   // inget hen vet eller ser: en riktning bort från byn, mot mark som ser lovande ut (skog, snår, bryn), RUNDA.malR rutor bort,
   // om det drar utåt (vidare)
   if (!vidare) return undefined;
@@ -1948,7 +1960,7 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
     const v = v0 + (hash3(p.id, k, Math.floor(s.now / HOUR)) - 0.5) * Math.PI, x = Math.round(x0 + Math.cos(v) * R), y = Math.round(y0 + Math.sin(v) * R);
     if (!inMap(x, y) || vt[y * W + x] === T.Vatten || blocked(s, x + 0.5, y + 0.5)) continue;
     if (k < 6 && !(g.trees[y * W + x] > 0 || markslag(g, y * W + x) === 'hog' || markslag(g, y * W + x) === 'buske')) continue;
-    count(s, 'nyttMalRiktning');
+    if (rakna) count(s, 'nyttMalRiktning');
     return { x, y };
   }
   return undefined;
