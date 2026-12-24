@@ -43,11 +43,11 @@ SCENARIER.hjalpavstand = {
 };
 
 SCENARIER.rustning = {
-  text: 'Steg 15.1.66: slagen tar rent oftare, och skyddet avgör. Samma slag mot bålen på en utan skydd och en i ringbrynja: den utan får ett sår på minst 0,2 tydligt oftare. Steg 16.3.500: vid larm hämtar var och en den bästa rustningen hen får bära, sin egen, familjens eller byns; två tar inte samma, en ovän till ägaren får inte ta ägarens, och barnen låter dem ligga',
+  text: 'Steg 15.1.66: slagen tar rent oftare, och skyddet avgör. Samma slag mot bålen på en utan skydd och en i ringbrynja: den utan får ett sår på minst 0,2 tydligt oftare. Steg 16.3.500: vid larm hämtar var och en den bästa rustningen hen får bära, sin egen, familjens eller byns; två tar inte samma, en ovän till ägaren får inte ta ägarens, ingen annan tar den ägaren själv ska ha, och barnen låter dem ligga',
   kor: () => {
     // byns rustning vid larm: en by där ingen har någon rustning och klädseln just gått igenom, så att det är larmet som tar fram den
     const larmBy = () => {
-      const s = SIM.createState(6, START); klockan(s, 10); SIM.setAmount(s, 'ved', 100); setFood(s, 200); kor(s, 1);
+      const s = SIM.createState(6, START); klockan(s, 10); SIM.setAmount(s, 'ved', 100); setFood(s, 200); kor(s, 1.25); // en kvart förbi timslaget, då klädseln går igenom
       const larma = (ps: SIM.Person[]) => { for (const q of ps) { q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; q.task = undefined; } };
       const lagg = (vid: SIM.Person, agare: number, dx: number) => { const t = SIM.newTing(s, 'rustning_lader', 1, agare), q = SIM.freeNear(s, vid.x + dx, vid.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); SIM.touch(s); return t; };
       return { s, larma, lagg };
@@ -68,10 +68,14 @@ SCENARIER.rustning = {
     // vem som får ta: ägarens ovän inte, men vännen, partnern och ägaren själv
     const { s, larma, lagg } = larmBy(), [p, agare] = vuxna(s), t = lagg(p, agare.id, 4); larma([p, agare]);
     p.partner = agare.partner = undefined; for (const q of [p, agare]) q.mother = q.father = undefined;
+    // ägaren behöver den själv vid larmet så länge hen inte har något som skyddar lika bra på sig: då lånar hen inte ut den
+    SIM.getRel(s, agare, p).op = 20; const sjalvBehover = SIM.rustaVal(s, p)?.ref !== t.id && SIM.rustaVal(s, agare)?.ref === t.id;
+    const brynja = SIM.newTing(s, 'ringbrynja_jarn', 1, agare.id); for (const q of SIM.paSig(s, agare)) if (SIM.SAKER[q.k]?.klad?.plats === 'yttre') q.bar = undefined;
+    brynja.bar = agare.id; brynja.x = brynja.y = undefined; SIM.touch(s);
     const far = (o: number) => { SIM.getRel(s, agare, p).op = o; return SIM.rustaVal(s, p)?.ref === t.id; };
     const ovan = far(SIM.REL.osams - 20), van = far(20); SIM.getRel(s, agare, p).op = SIM.REL.osams - 20;
     p.partner = agare.id; agare.partner = p.id; const familj = SIM.rustaVal(s, p)?.ref === t.id;
-    p.partner = agare.partner = undefined; const sjalv = SIM.rustaVal(s, agare)?.ref === t.id;
+    p.partner = agare.partner = undefined;
     const barnet = SIM.living(s).find(q => SIM.ageOf(q, s.now) < SIM.ALDER.barnklad); t.agare = SIM.BYN; if (barnet) larma([barnet]);
     const barnLater = !!barnet && !SIM.rustaVal(s, barnet), annars = SIM.rustaVal(s, p)?.ref === t.id;
     const rena = (klader: string[]) => {
@@ -90,7 +94,8 @@ SCENARIER.rustning = {
       [`vid larm hämtar en bybo utan egen rustning byns läderrustning och har den på sig (${en.bar[0]?.name ?? 'ingen'}, ${en.alder[0]?.toFixed(0)} år, ${en.rustade} hämtade)`, !!en.bar[0] && en.rustade === 1],
       [`två går inte till samma rustning (högst ${en.flest} på väg till den enda, ${tva.flest} till var och en av två)`, en.flest === 1 && tva.flest === 1],
       [`två rustningar hämtas av var sin (${tva.bar.map(q => q?.name ?? 'ingen').join(' och ')}, ${tva.hamtade} på väg samtidigt)`, tva.rustade === 2 && !!tva.bar[0] && !!tva.bar[1] && tva.bar[0] !== tva.bar[1]],
-      [`ägarens ovän får inte ta ägarens rustning (${ovan}), men vännen (${van}), partnern (${familj}) och ägaren själv (${sjalv})`, !ovan && van && familj && sjalv],
+      [`ägarens ovän får inte ta ägarens rustning (${ovan}), men vännen (${van}), partnern (${familj}), när ägaren har en bättre på sig`, !ovan && van && familj],
+      [`den ägaren själv ska ha vid larmet tar ägaren och inte vännen (${sjalvBehover})`, sjalvBehover],
       [`barnet i barnkläder låter de vuxnas rustning ligga (${barnLater}), den vuxna tar den (${annars})`, barnLater && annars],
       ['ringbrynjan skyddar bålen i striden', !!SIM.SKYDD.ringbrynja_jarn?.delar.includes('bal')],
       [`utan skydd tar slaget rent ibland: ${pc(utan)} av träffarna blir ett sår på minst 0,2`, utan.alla > 100 && utan.andel >= 0.05],
