@@ -134,3 +134,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `EFTER.rovare` i `src/sim/rovare.ts`: den som bara drog sig undan får inget avdrag `gavSig` (borttaget i 16.3.429, och scenariot stridenstrid kräver det). Från 23031373 på r163-roda tas bara den del in som gör att hen inte minns sig som försvarare; den finns redan på r163-motor.
 - Kör sedan `npm run scenario -- flyttnu fylltlager fulltlager stridenstrid dragundan`.
+
+## Steg 16.3.500 Byns rustning hämtas vid larm
+
+- `npm run strid` (24 byar i 35 dygn, ungefär en timme datortid): hur många som är rustade och hur det går i striderna när byns och de lånade rustningarna hämtas vid larm. Sedan `koll` och `likhet` med de andra stegen i 16.3.

@@ -44,7 +44,7 @@ import { heldBy, iKroken, Ting, allaTing, redskapSlitet, tingOf } from './agande
 import { kvEffekt, kvHaller } from './kvalitet';
 import { ACTS } from './handlingar';
 import { BYN, lends } from './egendom';
-import { ALDER, ageOf, count, living, upptagen } from './folk';
+import { ALDER, ageOf, alive, byId, count, living, upptagen } from './folk';
 import { spadbarnAv } from './barsele';
 import { heltDjur } from './redskap';
 import { snoPaMarken, temperature } from './vader';
@@ -439,17 +439,23 @@ export function klaAvKlar(s: State, p: Person, tk: Task) {
 // byta om inför strid (steg 8.7.8): när larmet går hämtar var och en den bästa rustningen hen har tillgång till, en i taget, så
 // länge den skyddar mer än det hen har på sig där. Vad som är en rustning avgör arRustning (klader.ts, steg 16.3.147): läder-
 // rustningen och hjälmen, järnhjälmen och ringbrynjan. Hen får ta sin egen, familjens och byns, och den som ägaren lånar ut (lends),
-// som när kläderna väljs i vardagen (steg 16.3.500), men inte den som någon annan redan är på väg till (upptagen). Vid en
+// som när kläderna väljs i vardagen (steg 16.3.500), men inte den som någon annan redan är på väg till (upptagen), och inte
+// den som ägaren själv kan rusta sig med vid larmet: som med redskapen lånar man inte ut det man själv ska ha. Vid en
 // överraskning hinner man inte
-export function rustaVal(s: State, p: Person) {
+const kanRusta = (s: State, p: Person) => {
   const t0 = Math.max(-Infinity, ...Object.values(p.larm ?? {}).map(l => l?.t ?? -Infinity)); // det senaste larmet, av vilken sort som helst
-  if (s.now - t0 > HOUR || p.task?.act === 'strid' || rovarFlockar(s).some(f => f && Math.hypot(f.x - p.x, f.y - p.y) < 6)) return undefined;
-  const pa = paSig(s, p), harSkydd = (k: string) => pa.filter(q => kladPlatser(q.k).some(x => kladPlatser(k).includes(x))).reduce((a, q) => a + skyddSumma(q.k), 0);
+  return s.now - t0 <= HOUR && p.task?.act !== 'strid' && !rovarFlockar(s).some(f => f && Math.hypot(f.x - p.x, f.y - p.y) < 6);
+};
+// så mycket mer rustningen k skyddar än det p har på sig på samma platser
+const rustVinst = (s: State, p: Person, k: string) => skyddSumma(k) - paSig(s, p).filter(q => kladPlatser(q.k).some(x => kladPlatser(k).includes(x))).reduce((a, q) => a + skyddSumma(q.k), 0);
+const behoverSjalv = (s: State, g: Person | undefined, k: string) => !!g && alive(g) && kanRusta(s, g) && kladFor(s, g, k) && rustVinst(s, g, k) > 1e-9;
+export function rustaVal(s: State, p: Person) {
+  if (!kanRusta(s, p)) return undefined;
   let t: Ting | undefined, bast = 0, nara = Infinity;
   for (const q of s.ting ?? []) {
     if (q.x === undefined || q.helig !== undefined || q.bar !== undefined || q.hos !== undefined || q.lass !== undefined || q.halv || !arRustning(q.k) || !kladFor(s, p, q.k)) continue;
-    if (!lends(s, q.agare, p) || upptagen(s, p, 'rusta', q.id)) continue;
-    const v = skyddSumma(q.k) - harSkydd(q.k), d = Math.hypot(q.x + 0.5 - p.x, q.y! + 0.5 - p.y);
+    if (!lends(s, q.agare, p) || upptagen(s, p, 'rusta', q.id) || q.agare !== p.id && behoverSjalv(s, byId(s, q.agare), q.k)) continue;
+    const v = rustVinst(s, p, q.k), d = Math.hypot(q.x + 0.5 - p.x, q.y! + 0.5 - p.y);
     if (v > bast + 1e-9 || (v > 0 && Math.abs(v - bast) <= 1e-9 && d < nara)) { t = q; bast = v; nara = d; }
   }
   return t ? { spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id, why: `Hämtar ${t.agare === p.id ? 'sin' : t.agare === BYN ? 'byns' : 'en lånad'} rustning inför striden` } : undefined;
