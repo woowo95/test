@@ -15813,7 +15813,7 @@ SCENARIER.anstalldarbete = {
     };
     const med = spel(true), utan = spel(false);
     // en by där maten och veden räcker och inget ligger ute eller väntar på ängen, så att det är förbättringarnas tur
-    const matt = (s: SIM.State) => { for (const k in RAVAROR) SIM.setAmount(s, k, 0); setFood(s, 5000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500); s.arbBehov = undefined; s.delning = { andel: 1 }; s.angar = []; s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); };
+    const matt = (s: SIM.State) => { for (const k in RAVAROR) SIM.setAmount(s, k, 0); setFood(s, 5000); for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); /* utsädet räcker: annars går hen efter vilda frön (steg 16.3.262) */ for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500); s.arbBehov = undefined; s.delning = { andel: 1 }; s.angar = []; s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); };
     // den anställda har redan sina egna redskap och plagg, så att hen inte saknar något själv
     const harSitt = (s: SIM.State, q: SIM.Person) => { const fam = SIM.familjOf(s, q.id); for (const g in SIM.GORS) if ((SIM.PROJEKT[g]?.egen?.(s, fam, q) ?? 0) > 0) SIM.newTing(s, SIM.GORS[g]![0]!, 1, q.id); };
     // valet prövas många gånger för den anställda, som i spelet. Hen bryr sig inte om byn här (omt 0), så att byns projekt inte är

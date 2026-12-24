@@ -82,7 +82,8 @@ SCENARIER.giftsvamp = {
     const ny = SIM.migrate(gammal), na = ny.people.find(q => q.id === a.id)!, agda = (k: string) => (ny.stackar ?? []).filter(q => q.k === k).reduce((m, q) => m + (q.ag?.[a.id] ?? 0), 0);
     const kvarOrd = JSON.stringify(ny).match(/flugsvamp/gi)?.length ?? 0;
     const tagna = [SIM.takenOf(ny).bolmort![ruta], SIM.takenOf(ny).bolmort!.reduce((m, v) => m + v, 0), SIM.takenOf(ny).giftsvamp![ruta + 1]];
-    const ordet = medOrdet(/flugsvamp/i, { ...SIM, PIX, PAL, KARTBILDER });
+    // (uppgraderingarna räknas inte: de säger vad som ändrades i gamla sparade byar, och där hette den så)
+    const ordet = medOrdet(/flugsvamp/i, { ...SIM, UPPGRADERINGAR: undefined, PIX, PAL, KARTBILDER });
     return [
       [`giftsvampen växer på hösten (${rutor} rutor) men inte i istiden (${rutorIs})`, rutor > 20 && rutorIs === 0],
       [`den som känner igen giftsvampen tar med den när byn vill ha den (${kanner.giftsvamp} på ${falt.length} turer, ${kanner.gomd} gömda bland svampen)`, falt.length === N && kanner.giftsvamp >= N - 1 && kanner.gomd <= 1],
