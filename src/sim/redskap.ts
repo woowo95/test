@@ -1,6 +1,6 @@
 import { gen } from './ord';
-import { KROPP, count, enTill, forstaGang, gjort, living, log } from './folk';
-import { harSak, hantSkill, knows } from './teknik';
+import { KROPP, count, enTill, forstaGang, gjort, living, log, minnasFor } from './folk';
+import { harSak, hantSkill, knows, tekStorlek } from './teknik';
 import { NARA } from './nara';
 import { kunnaVikt } from './kunna';
 import { clamp, rnd } from './slump';
@@ -283,12 +283,14 @@ export function utbytbara(s: State, g: string) {
   return tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && (grundvarde(t.k) < bast - 1e-9 || kvOf(t) < NORMAL) ? 1 : 0), 0);
 }
 // verktyget som används till k (det första som finns i byn), eller undefined. En sliten yxa är fortfarande en yxa
-export const verktygFor = (s: State, k: string) => Object.keys(SAKER[k]!.skaffa!.verktyg ?? {}).find(m => isTool(m) ? nTools(s, m) >= 1 : amountOf(s, m) >= 1);
+// Är verktyget ett material (flintan slagträet täljs med) räknas också det p själv bär: byns enda flinta som hen hämtat till arbetet är
+// inte borta (steg 16.3.445)
+export const verktygFor = (s: State, k: string, p?: Person) => Object.keys(SAKER[k]!.skaffa!.verktyg ?? {}).find(m => isTool(m) ? nTools(s, m) >= 1 : amountOf(s, m) + (p ? iBordan(p, m) : 0) >= 1);
 // verktygets ord; har verktyget slitits ut eller gått åt i arbetet står det första (det vanliga) verktyget, aldrig en lucka
 const ordFor = (s: State, k: string) => { const v = SAKER[k]!.skaffa!.verktyg ?? {}, m = verktygFor(s, k) ?? Object.keys(v)[0]; return m ? v[m] : ''; };
 // p kan få tag i det som behövs till k: verktyget och materialet, och en flinta över att tända eld med.
 // Materialet tas i behovsstegen (behov.ts): sitt eget, byns, en gåva, och annars av andras (en lindrig stöld)
-const hasRecipe = (s: State, p: Person, k: string) => (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, k))
+const hasRecipe = (s: State, p: Person, k: string) => (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, k, p))
   && Object.entries(av(k)).every(([m, n]) => getable(s, p, m) >= n + (iBordan(p, m) >= n ? 0 : eldReserv(s, m)) - 1e-9); // 1e-9: avrundningen i förrådet; det hen hämtat till arbetet sparas inte (steg 11.1.74)
 // p kan tekniken och kan få tag i det som behövs
 export const canMake = (s: State, p: Person, k: string) => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && hasRecipe(s, p, k) && (!syddMedNal(k) || !!nalTill(s, p, k)); };
@@ -301,6 +303,11 @@ function nalTill(s: State, p: Person, k: string) {
 }
 // det slag i en grupp som byn saknar just nu, när bristen gäller ett visst slag (fängelsets stora kruka, steg 16.1.155); sätts i steg.ts
 export const SLAGVILL: Record<string, (s: State) => string | undefined> = {};
+// hur mycket byn saknar av slaget k i en sådan grupp (0 till 1): gruppens brist, eller slagets när ett arbete väntar på just det
+// (steg 16.3.445). Projektet som gör redskapet väger den (redskap i projekt.ts); sätts i steg.ts
+export const SLAGBRIST: Record<string, (s: State, k: string) => number> = {};
+// bristen på det slag byn saknar i gruppen g, eller 0 när inget visst slag fattas
+export const slagBristNu = (s: State, g: string) => { const k = SLAGVILL[g]?.(s); return k ? SLAGBRIST[g]?.(s, k) ?? 0 : 0; };
 // slagen i gruppen g som p gör nu: det byn saknar när p kan tekniken till det, annars alla. Saknas materialet till det slaget hämtas
 // det (receptTill), och inget annat slag, som inte hjälper, görs i stället (steg 16.3.209)
 const slagNu = (s: State, p: Person, g: string) => { const v = SLAGVILL[g]?.(s), tek = v && SAKER[v]!.skaffa!.tek; return v && (!tek || knows(p, tek)) ? [v] : GORS[g]; };
@@ -409,7 +416,7 @@ export function toolDone(s: State, p: Person, k: string, halv?: Ting) {
   const g = SAKER[k]!.gors!, v = ordFor(s, k), text = (t: string) => t.replace('{namn}', p.name).replace(v ? '{verktyg}' : / med \{verktyg\}/, v);
   if (forstaGang(s, g.stat)) {
     log(s, text(g.forsta), 'world', [p.id]);
-    if (g.fame) p.fame.push(g.fame);
+    if (g.fame) minnasFor(p, g.fame, tekStorlek(SAKER[k]!.skaffa?.tek));
   } else if (g.igen) log(s, text(g.igen), 'world', [p.id]);
 }
 // ett redskap görs på en gång (i testerna)

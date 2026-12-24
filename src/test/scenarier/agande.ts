@@ -2981,6 +2981,59 @@ SCENARIER.rovarflyr = {
   },
 };
 
+SCENARIER.rovarbjorn = {
+  text: 'Steg 16.3.405: gänget på väg hem är inget nytt hot när ett djur anfaller det. En björn möter ett gäng som bär hem sitt byte, och gängets läge är flyr och rovarHot noll för byborna under hela striden. Slåss gänget med en bybo, på väg in eller på väg hem, är det ett hot igen',
+  kor: () => {
+    const { HOUR, MIN } = SIM;
+    // byn sover, och alla vet om gänget
+    const sov = (s: State) => { for (const p of living(s)) { p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; } };
+    const varst = (s: State) => Math.max(...living(s).filter(p => !p.gast).map(p => SIM.rovarHot(s, p)));
+    const medByte = (s: State, f: SIM.Rovarflock) => { for (const r of SIM.rovarna(s, f)) { r.gast!.bar = { skinn: 2 }; r.gast!.nojd = true; } };
+    const iStrid = (s: State, f: SIM.Rovarflock) => SIM.kartStrider(s).find(g => !g.st.slut && g.st.kampar.some(k => k.pid !== undefined && f.folk.includes(k.pid)));
+    // 1) björnen och gänget på väg hem, tre olika tider: striden kommer av sig själv när de ser varandra (djurMotRovare)
+    let strider = 0, slag = 0, traffar = 0, hotade = 0, fore = 0, efter = 0; const lagen = new Set<string>();
+    for (const seed of [6, 7, 8]) {
+      const s = createState(seed, START);
+      let t0: number | undefined;
+      for (let t = s.now; t < s.now + 60 * SIM.DAY && t0 === undefined; t += 20 * MIN) if (SIM.isLight(t) && SIM.bjornarOf(s, t).some(d => d.art === 'bjorn')) t0 = t;
+      if (t0 === undefined) continue;
+      s.now = t0; sov(s);
+      const b = SIM.bjornarOf(s).find(d => d.art === 'bjorn')!, f = rovarGang(s, 3, SIM.freeNear(s, b.x + 3, b.y), { anfaller: true });
+      f.sedd = s.now; medByte(s, f);
+      korTills(s, () => !!iStrid(s, f), 300, () => { if (!iStrid(s, f)) fore = Math.max(fore, varst(s)); });
+      const g = iStrid(s, f);
+      if (!g?.djur?.some(d => d.art === 'bjorn')) continue;
+      strider++;
+      korTills(s, () => !iStrid(s, f) || !f.folk.length, 1800, () => { if (!iStrid(s, f)) return; slag++; lagen.add(f.gor); if (varst(s) > 0) hotade++; });
+      traffar += g.st.logg.filter(r => r.h === 'traff').length;
+      korTills(s, () => !f.folk.length, 60, () => { if (f.folk.length) efter = Math.max(efter, varst(s)); });
+    }
+    // 2) gänget slåss med en bybo, på väg in mot byn eller på väg hem med bytet: ett hot under hela striden
+    const motBybo = (hem: boolean) => {
+      const s = createState(6, START); klockan(s); sov(s);
+      const z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 };
+      const q = living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill)!;
+      SIM.newTing(s, 'fiskespjut', 1, SIM.BYN); Object.assign(q, SIM.freeNear(s, m.x, m.y)); q.pot.mod = 16;
+      q.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0 };
+      const f = rovarGang(s, 3, { x: m.x + 6, y: m.y }, { anfaller: true }); f.sedd = s.now;
+      let innan = 1;
+      if (hem) { medByte(s, f); SIM.step(s, 1); innan = varst(s); const r = SIM.rovarna(s, f)[0]!; Object.assign(q, SIM.freeNear(s, r.x + 1, r.y)); SIM.kartStridBorja(s, 'skada', [[q], SIM.rovarna(s, f)], 'vid förrådet', { typ: 'rovare', flock: f.id }); }
+      korTills(s, () => !!SIM.flockStrid(s, f), 600);
+      const strid = !!SIM.flockStrid(s, f); let n = 0, hot = 0;
+      korTills(s, () => !iStrid(s, f), 600, () => { if (iStrid(s, f)) { n++; if (varst(s) > 0) hot++; } });
+      return { strid, n, hot, innan };
+    };
+    const inat = motBybo(false), hemat = motBybo(true);
+    return [
+      [`björnen slåss med gänget som bär hem bytet (${strider} av 3 gånger, ${slag} slag på klockan, ${traffar} träffar)`, strider >= 2 && slag > 0 && traffar > 0],
+      [`gänget är inget hot under striden (${hotade} av ${slag} slag med rovarHot över noll, läget ${[...lagen].join(', ')})`, slag > 0 && hotade === 0 && lagen.size === 1 && lagen.has('flyr')],
+      [`och inte före eller efter den (${fore.toFixed(2)} och ${efter.toFixed(2)})`, fore === 0 && efter === 0],
+      [`anfaller gänget en bybo är det ett hot under hela striden (${inat.hot} av ${inat.n} slag)`, inat.strid && inat.n > 0 && inat.hot === inat.n],
+      [`också ett gäng på väg hem blir ett hot när det slåss med en bybo (${hemat.innan.toFixed(2)} innan, sedan ${hemat.hot} av ${hemat.n} slag)`, hemat.strid && hemat.innan === 0 && hemat.n > 0 && hemat.hot === hemat.n],
+    ];
+  },
+};
+
 SCENARIER.rovarrop = {
   text: 'Steg B.3: rövarnas rop och namn. Rövarna ropar inte byns larm när de själva slåss, så ropet sprids bara bland byborna, och raden i loggen om en rövares sår säger Rövaren och namnet',
   kor: () => {

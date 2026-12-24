@@ -1,0 +1,37 @@
+{
+ "id": "korn_nagra",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f9_korn_stack, steg 16.3.438)",
+ "w": 20,
+ "h": 19,
+ "rader": [
+  "...ab.a......ab.a...",
+  "..acbabd....acbabd..",
+  ".acbcbdba..acbcbdba.",
+  ".abcbdbda..abcbdbda.",
+  "abcbdbdbdaabcbdbdbda",
+  ".abdbdbdabaabdbdbda.",
+  "..abdbdacbabdbdbda..",
+  "..efggacbcbdbaggge..",
+  "..abdbabcbdbdadbda..",
+  "..abdabcbdbdbdabda..",
+  ".abdbdabdbdbdabddda.",
+  ".abddbdabdbdaddbdda.",
+  "adbddddefgggedddddda",
+  ".aaaaaaabdbdaaaaaaa.",
+  ".......abdbda.......",
+  "......abdbddda......",
+  "......abddbdda......",
+  ".....adbdddddda.....",
+  "......aaaaaaaa......"
+ ],
+ "pal": {
+  "a": "#694902",
+  "b": "#b2921b",
+  "c": "#d8b25f",
+  "d": "#906f0f",
+  "e": "#3f2415",
+  "f": "#7d5b40",
+  "g": "#5e3c24"
+ }
+}

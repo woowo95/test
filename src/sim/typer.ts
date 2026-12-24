@@ -155,6 +155,7 @@ export interface Thought { text: string; v: number; until: number; k?: string } 
 export interface Task {
   vapenTing?: number; vapenVarv?: number; // på väg till vapnet som ska hämtas först, och hur många gånger vägen gått om (vakt.ts, steg 15.5.2)
   fackla?: { ting: number; x: number; y: number }; // på väg efter facklan (ting), och sedan med den till elden där den tänds: platsen hen går till först, före (tx, ty) (steg 16.3.206, ljus.ts)
+  behov?: 1; // valt på en nivå som stillar ett behov (Nöd och Grundbehov, NIVA_BEHOV i val.ts): hen får inte frågan när någon samlar till en match (sport.ts, steg 16.3.491)
   genast?: 1; // valt på en nivå med fast ordning (Fara, NIVA_FAST i val.ts): hen springer direkt (steg 16.3.206)
   utanFackla?: 1; // hen hämtar ingen fackla till det här: det görs där hen redan står, eller är en fara som inte väntar (facklaVal i ljus.ts)
   skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
@@ -196,6 +197,9 @@ export interface Task {
   runda?: number; varv?: number; stopp?: number; vidEld?: boolean; // vaktens runda: stoppet hen är vid, antal stopp sedan elden, när stoppet är slut, om hen står vid elden (vakt.ts)
   kring?: { x: number; y: number }; // promenaden: mitten av området man går runt i (steg 6.2.8, turSteg i steg.ts)
   rikt?: number; // promenaden: riktningen man går åt (radianer, steg 9.2.84); nästa punkt väljs ungefär åt samma håll
+  avvaktar?: string[]; // varda: väntar på avstånd tills faran är borta från den skadade; farorna hen väntar på, som hen minns (rader i FARLIGA, steg 16.3.485, avvakta i halsa.ts)
+  vantplats?: { x: number; y: number }; // varda: väntplatsen, dit den skadade bärs innan såren läggs om (steg 16.3.485)
+  ropV?: true; // vårdaren har ropat efter vatten åt den skadade under den här vården (vardVatten i torst.ts, steg 16.3.491)
   stanna?: boolean; // vårdaren hinner inte hämta förband utan går direkt och trycker (steg 9.5.16)
   hopp?: boolean; plock?: number; sett?: number[]; // rundan (steg 4.5.6.1, steg.ts): på väg till nästa ruta, sekunder kvar av stoppet, rutorna man nyss plockat på
   bredvid?: true; // samlaren har just plockat en sak av det hen letar efter och får ta med en vild ört eller en sak tändmaterial från samma ruta (steg 16.3.261, bredvidPa i steg.ts)
@@ -354,6 +358,7 @@ export interface Person {
   vardadAv?: { id: number; t: number }; // den som vårdade hen senast och när (steg 12.1.134, halsa.ts) // drömmen som blir en tanke när hen vaknar (steg 12.1.132, drommar.ts)
   x: number; y: number; task?: Task;
   fame: string[];
+  fameTal?: Record<string, number>; // hur stor varje bedrift i fame är (minnasFor i folk.ts, steg 16.3.472); en utan tal räknas som BEDRIFT.utan
   hand?: import('./personlogg').PersonRad[]; // personens händelser, de senaste (steg 9.2.107, personlogg.ts)
   sportVinst?: Record<string, number>; // matcher personen vunnit i varje sport (steg 4.3.1.2, sport.ts)
   kallad?: string[]; // yrkestaggar personen redan fått, så att det bara står i loggen första gången

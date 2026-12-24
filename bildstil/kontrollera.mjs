@@ -27,16 +27,22 @@ for (const r of res) {
   console.log(`⚠ ${r.id} (${r.namn}${r.slag?.length ? ', ' + r.slag.join(', ') : ''})`);
   for (const f of r.fel) console.log(`    ${f.version ? 'version ' + f.version + ': ' : ''}${f.kontroll}: ${f.text}`);
 }
-// högarna ryms i sin ruta (steg 16.1.167): en bild för några eller många, och spelets kartbild för en sak som ligger i högar
-// (stack över 1 i SAKER), får vara högst 16 × 16 punkter
+// högarna (steg 16.1.167 och 16.3.438): en bild för några eller många, och spelets kartbild för en sak som ligger i högar, ritas i den
+// storlek den har i bilder/<id>.json och aldrig förminskad. Den får vara större än rutan (16 × 16 punkter) och sticker då ut ur den, men
+// den står med foten i rutan: spelet ställer bilden mitt på rutan (hogRam i src/ui/hogram.ts), så mitten av det som är ritat ligger inom 8 punkter från
+// bildens mitt
 {
   const rot = path.join(HAR, '..'), kb = fs.readFileSync(path.join(rot, 'src/kartbilder.ts'), 'utf8'), sk = fs.readFileSync(path.join(rot, 'src/sim/saker.ts'), 'utf8');
   const stack = new Map([...sk.matchAll(/^  ([a-z_0-9]+): \{[^\n]*?\bstack: (\d+)/gm)].map(m => [m[1], +m[2]]));
-  for (const m of kb.matchAll(/"([a-z_0-9]+)":\{"sort":"[^"]*","w":(\d+),"h":(\d+)/g)) {
-    const [, id, w, h] = m, hog = /_(nagra|manga)$/.test(id) || (stack.get(id) ?? 1) > 1;
-    if (!hog || (+w <= 16 && +h <= 16) || ids.length && !ids.includes('bild:' + id)) continue;
+  for (const [id, b] of Object.entries(JSON.parse(kb.match(/^export const KARTBILDER.*? = (\{.*\});$/m)[1]))) {
+    if (!(/_(nagra|manga)$/.test(id) || stack.has(id)) || ids.length && !ids.includes('bild:' + id)) continue;
+    const { rader } = JSON.parse(fs.readFileSync(path.join(HAR, 'bilder', id + '.json'), 'utf8')), w = rader[0].length, h = rader.length, fel = [];
+    if (b.w !== w || b.h !== h || b.rader.length !== h || b.rader.some(r => r.length !== w)) fel.push(`${b.w} × ${b.h} punkter i spelet och ${w} × ${h} i bilder/${id}.json; en färdig bild förminskas aldrig (kör tillspelet.cjs)`);
+    const xs = rader.flatMap(r => [...r].flatMap((c, x) => c === '.' ? [] : [x])), mitt = (xs.reduce((a, x) => Math.min(a, x), w) + xs.reduce((a, x) => Math.max(a, x), 0) + 1) / 2;
+    if (Math.abs(mitt - w / 2) > 8) fel.push(`foten hamnar utanför rutan: det ritade har sin mitt ${Math.abs(mitt - w / 2)} punkter från bildens`);
+    if (!fel.length) continue;
     antalFel++;
-    console.log(`⚠ bild:${id} (kartbild)\n    högen: ${w} × ${h} punkter, större än rutan (16 × 16); en hög ritas aldrig ut över grannrutorna`);
+    console.log(`⚠ bild:${id} (kartbild)\n    högen: ${fel.join('; ')}`);
   }
 }
 console.log(`${res.length} kort och bilder, ${antalFel} med fel.`);

@@ -4,7 +4,7 @@ import { notis } from './notiser';
 import { stubbeOn } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
 import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
-import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent } from './folk';
+import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent, BEDRIFT, minnasFor } from './folk';
 import { FYND, richness, takeFrom, rikNu } from './fynd';
 import { kunnighet, rivalFlit } from './ekonomi';
 import { DAY, H, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
@@ -59,7 +59,7 @@ import { BIN, pollinerad } from './bin';
 // äppelträd, hassel), staketet (`s.staket`, STAKET), skadedjuren och fågelskrämman (`s.skramma`, SKADEDJUR) och
 // växtsjukdomen (VAXTSJUK) står här; örterna i krukor i kruka.ts (`stepOrtKrukor`). Scenarierna `rutan`, `jord`, `fukt`,
 // `vattning`, `odlare`, `grodor`, `flerarig`, `staket`, `skadedjur`, `vaxtsjuk`, `trad`, `rollekavild`, `ortkruka`. De
-// vilda grödorna är lagren `vildrova` (vild rova, fläckar i högt gräs; hette `vildkorn` före steg 3.10.23.8, lagren
+// vilda grödorna är lagren `vildrova` (vild rova, fläckar på ängarna, i högt och kort gräs; hette `vildkorn` före steg 3.10.23.8, lagren
 // sparas efter plats i `UTTAG_IDS`) och `arter` (vilda ärter i skogsbrynet: gräs eller ungskog intill skog,
 // `intillSkog`) i FYND i fynd.ts. Registret `VILDA` säger vilken gröda i `GRODOR` var och en ger frön till (`rovfron`
 // eller `artfron`, `GRODOR[g].fro`) och maten man får (`rotter` och `arter`); inget i istiden. Statistiken `vildgrodor`
@@ -697,7 +697,7 @@ export function rutaKlar(s: State, p: Person, f: Falt, k: number, at = p) {
   if (r.st === 'roja') {
     const i = faltRuta(f, k), g = groundOf(s); g.trees[i] = 0; g.cover[i] = 0; tabortBuske(g, i); // gräs, buskar och ungskog är borta
     r.st = 'bereda';
-    if (forstaGang(s, 'faltForst')) { log(s, `${p.name} röjde byns första fält. Där ska frön sås.`, 'world', [p.id]); p.fame.push('Röjde byns första fält'); }
+    if (forstaGang(s, 'faltForst')) { log(s, `${p.name} röjde byns första fält. Där ska frön sås.`, 'world', [p.id]); minnasFor(p, 'Röjde byns första fält', BEDRIFT.forst); }
     const rr = rojRedskap(s, p); // skäran eller lien slits (steg 13.9.13)
     if (rr && wearTool(s, p, rr.k, rr.slit)) { const tr = SAKER[rr.k]?.trasig; if (tr) count(s, tr.stat); }
   } else if (r.st === 'bereda') {
@@ -724,7 +724,7 @@ export function rutaKlar(s: State, p: Person, f: Falt, k: number, at = p) {
     f.gav = [(f.gav?.[0] ?? 0) + y, (f.gav?.[1] ?? 0) + 1];
     { const g = a * b * sk * po; if (g >= TANKELAGE.godSkord) skordTanke(s, f, p, 'godSkord'); else if (g <= TANKELAGE.daligSkord) skordTanke(s, f, p, 'missvaxt'); } // (steg 12.1.131)
     if (a > 0) { gain(s, at, d.sak, d.perRuta * a * b * sk * po); gain(s, at, d.fro, froTillbaka(s, f, k, d, r.m) * a); count(s, 'skord', d.perRuta * a * b * sk * po); if (po > 1) count(s, 'pollinerat'); forstaSkorden(s, at, f, d.sak, r.m); } // den första skörden offras (steg 10.3.23)
-    if (forstaGang(s, 'skordForst')) { log(s, `${p.name} skördade byns första ${d.namn.toLowerCase()}.`, 'world', [p.id]); notis(s, 'skord', `${p.name} skördade byns första ${d.namn.toLowerCase()} på fältet.`, [p.id], rutaXY(f, k)); /* (steg 12.1.137) */ if (at === p) p.fame.push(`Skördade byns första ${d.namn.toLowerCase()}`); }
+    if (forstaGang(s, 'skordForst')) { log(s, `${p.name} skördade byns första ${d.namn.toLowerCase()}.`, 'world', [p.id]); notis(s, 'skord', `${p.name} skördade byns första ${d.namn.toLowerCase()} på fältet.`, [p.id], rutaXY(f, k)); /* (steg 12.1.137) */ if (at === p) minnasFor(p, `Skördade byns första ${d.namn.toLowerCase()}`, BEDRIFT.forst); }
     gain(s, at, 'vaxtrest', 1); // växtresterna (steg 9.7.5)
     f.r![k] = (d as GrodaDef).flerarig ? { st: 'vaxer', g: r.g, v: (d as GrodaDef).ater ?? ODLING.flerAter, fu: r.fu } : { st: 'bereda' }; // en flerårig gröda växer igen (steg 9.7.9), annars grävs jorden upp
   }

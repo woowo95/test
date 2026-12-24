@@ -61,6 +61,16 @@
   "kommentar": "",
   "nar": "2026-11-20T14:19:55.236Z"
  },
+ "bild_bolmort": {
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-12-23T15:04:49.542Z"
+ },
+ "bild_bolmortsdryck": {
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-12-23T15:04:59.937Z"
+ },
  "bild_brunn": {
   "svar": "2",
   "kommentar": "",
@@ -100,6 +110,11 @@
   "kommentar": "",
   "nar": "2026-11-20T14:19:59.269Z"
  },
+ "bild_flugsvamp": {
+  "svar": "",
+  "kommentar": "Vi har redan en giftsvamp. En ny sorts flugsvamp ska inte läggas till",
+  "nar": "2026-12-23T15:05:28.929Z"
+ },
  "bild_fyrfat": {
   "svar": "1",
   "kommentar": "använd denna versionen. Visa den nu med animerad eld",
@@ -113,9 +128,9 @@
   ]
  },
  "bild_hatt_halm": {
-  "svar": "nej",
-  "kommentar": "ser fortfarande fult ut i porträttet",
-  "nar": "2026-11-30T22:54:27.693Z",
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-12-23T15:04:36.943Z",
   "tidigare": [
    {
     "svar": "nej",
@@ -131,6 +146,11 @@
     "svar": "nej",
     "kommentar": "nu är den ännu värre",
     "nar": "2026-11-30T21:15:45.603Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "ser fortfarande fult ut i porträttet",
+    "nar": "2026-11-30T22:54:27.693Z"
    }
   ]
  },
@@ -212,8 +232,8 @@
  },
  "bild_jarnyxa": {
   "svar": "nej",
-  "kommentar": "ingen ser bra ut",
-  "nar": "2026-11-30T22:54:49.683Z",
+  "kommentar": "",
+  "nar": "2026-12-23T15:05:42.759Z",
   "tidigare": [
    {
     "svar": "nej",
@@ -229,6 +249,11 @@
     "svar": "nej",
     "kommentar": "ingen ser bra ut.",
     "nar": "2026-11-30T21:18:09.823Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "ingen ser bra ut",
+    "nar": "2026-11-30T22:54:49.683Z"
    }
   ]
  },
@@ -420,13 +445,18 @@
  },
  "bild_stol_hall": {
   "svar": "nej",
-  "kommentar": "den ser för hög ut bakifrån",
-  "nar": "2026-11-30T22:51:48.120Z",
+  "kommentar": "Stolen bakifrån ser fortfarande inte bra ut",
+  "nar": "2026-12-23T14:59:35.143Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "ja till första och andra. Stolen bakifrån ser inte bra ut",
     "nar": "2026-11-30T21:09:36.714Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "den ser för hög ut bakifrån",
+    "nar": "2026-11-30T22:51:48.120Z"
    }
   ]
  },
@@ -444,6 +474,11 @@
   "svar": "",
   "kommentar": "använd min version",
   "nar": "2026-11-22T16:08:45.608Z"
+ },
+ "bild_torrflugsvamp": {
+  "svar": "nej",
+  "kommentar": "",
+  "nar": "2026-12-23T15:05:46.682Z"
  },
  "bild_torv": {
   "svar": "1",
@@ -565,14 +600,19 @@
   "nar": "2026-11-17T08:15:36.314Z"
  },
  "f10_djurstorlek": {
-  "svar": "nej",
-  "kommentar": "ändra inte formen på björnen bara färgläggningen",
-  "nar": "2026-11-30T22:52:08.563Z",
+  "svar": "2",
+  "kommentar": "",
+  "nar": "2026-12-23T14:59:13.003Z",
   "tidigare": [
    {
     "svar": "",
     "kommentar": "bra storlekar men jag tror vi måste tänka om björnen lite. Den ser ut att vara ritad i en annan stil än dom andra djuren bara för att vi hade en förlaga när vi ritade den. Kan du göra den lite mindre plattt",
     "nar": "2026-11-30T21:08:36.775Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "ändra inte formen på björnen bara färgläggningen",
+    "nar": "2026-11-30T22:52:08.563Z"
    }
   ]
  },
@@ -610,13 +650,18 @@
  },
  "f10_hast_storlek": {
   "svar": "nej",
-  "kommentar": "rita 10 olika hästar. Som jag kan välja mellan istället. Ingen av dessa ser bra ut",
-  "nar": "2026-11-30T22:52:39.790Z",
+  "kommentar": "Ingen ser bra ut. Hitta en pixel art referens på nätet och försök utgå från den när du gör nya versioner av hästen",
+  "nar": "2026-12-23T14:58:43.168Z",
   "tidigare": [
    {
     "svar": "",
     "kommentar": "bra storlek men jag är fortfarande inte riktigt nöjd med utseendet på hästen. Gör fler alternativ.",
     "nar": "2026-11-30T21:07:57.409Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "rita 10 olika hästar. Som jag kan välja mellan istället. Ingen av dessa ser bra ut",
+    "nar": "2026-11-30T22:52:39.790Z"
    }
   ]
  },
@@ -1094,6 +1139,11 @@
    }
   ]
  },
+ "f13_blod3_fler": {
+  "svar": "",
+  "kommentar": "Ja till alla",
+  "nar": "2026-12-23T15:00:02.259Z"
+ },
  "f13_cider": {
   "svar": "ja",
   "kommentar": "",
@@ -1150,8 +1200,8 @@
  },
  "f13_plog": {
   "svar": "nej",
-  "kommentar": "den måste hängas på djuret bättre. Nu har du bara ritat plogen bakom djuret det ser konstigt ut",
-  "nar": "2026-11-30T22:53:28.796Z",
+  "kommentar": "",
+  "nar": "2026-12-23T14:59:47.912Z",
   "tidigare": [
    {
     "svar": "",
@@ -1162,6 +1212,11 @@
     "svar": "nej",
     "kommentar": "det ser inte alls bra ut gör om alla utan förlaga",
     "nar": "2026-11-30T21:12:32.989Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "den måste hängas på djuret bättre. Nu har du bara ritat plogen bakom djuret det ser konstigt ut",
+    "nar": "2026-11-30T22:53:28.796Z"
    }
   ]
  },
@@ -1223,6 +1278,146 @@
   "svar": "1",
   "kommentar": "",
   "nar": "2026-11-25T10:05:41.367Z"
+ },
+ "f16_hog_benlim": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:01:41.027Z"
+ },
+ "f16_hog_bjornskinn": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:01:02.102Z"
+ },
+ "f16_hog_byggsten": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:00:45.412Z"
+ },
+ "f16_hog_fjadrar": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:28.157Z"
+ },
+ "f16_hog_gadda": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:01:06.388Z"
+ },
+ "f16_hog_jarnpilar": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:01:52.237Z"
+ },
+ "f16_hog_kalke": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:00:52.750Z"
+ },
+ "f16_hog_lintyg": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:01:45.056Z"
+ },
+ "f16_hog_lok_manga": {
+  "svar": "nej",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:17.648Z"
+ },
+ "f16_hog_lok_nagra": {
+  "svar": "nej",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:16.283Z"
+ },
+ "f16_hog_malt": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:01:59.530Z"
+ },
+ "f16_hog_notter": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:34.047Z"
+ },
+ "f16_hog_pilar": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:01:49.023Z"
+ },
+ "f16_hog_pilar_manga": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:23.177Z"
+ },
+ "f16_hog_pilar_nagra": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:20.699Z"
+ },
+ "f16_hog_tjara": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:30.458Z"
+ },
+ "f16_hog_torrgras_manga": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:25.566Z"
+ },
+ "f16_hog_ull": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:02.618Z"
+ },
+ "f16_hog_ylle": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:32.142Z"
+ },
+ "f16_lage_bryggkar_cider": {
+  "svar": "2",
+  "kommentar": "",
+  "nar": "2026-12-23T15:03:52.732Z"
+ },
+ "f16_lage_harden_kall": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:03:15.475Z"
+ },
+ "f16_lage_lasdorr_v": {
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-12-23T15:03:41.286Z"
+ },
+ "f16_lage_smedja_v": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-12-23T15:02:50.375Z"
+ },
+ "f16_lage_stenhuggarplats_liten": {
+  "svar": "",
+  "kommentar": "Den ska vara 4x3 rutor",
+  "nar": "2026-12-23T15:04:17.730Z"
+ },
+ "f16_lage_stenhuggarplats_v": {
+  "svar": "nej",
+  "kommentar": "",
+  "nar": "2026-12-23T15:03:09.491Z"
+ },
+ "f16_lage_vagga_tom": {
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-12-23T15:03:27.911Z"
+ },
+ "f16_ratt": {
+  "svar": "3",
+  "kommentar": "",
+  "nar": "2026-12-23T14:57:41.100Z"
+ },
+ "f16_vakt": {
+  "svar": "3",
+  "kommentar": "",
+  "nar": "2026-12-23T14:56:59.863Z"
  },
  "f5_grodd": {
   "svar": "ja",
@@ -1530,9 +1725,9 @@
   "nar": "2026-11-08T12:21:57.783Z"
  },
  "f7_snoskor": {
-  "svar": "ja",
+  "svar": "2",
   "kommentar": "",
-  "nar": "2026-11-08T12:48:35.421Z"
+  "nar": "2026-12-23T14:57:22.402Z"
  },
  "f7_stenhuggarplats": {
   "svar": "2",

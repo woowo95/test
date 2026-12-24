@@ -40,9 +40,10 @@ SCENARIER.barnnatt = {
     // ett trött barn väljer att sova, ett ensamt barn sitter med de vuxna en stund som de vuxna
     const t = SIM.cloneState(s); klockan(t, 23);
     const p = nattBarn(t)[0]!, valj = (x: Partial<SIM.Person>) => { Object.assign(p, x); p.task = undefined; SIM.chooseTask(t, p); return p.task as SIM.Task | undefined; };
+    const VAL_N = 20000;
     let sover = 0, prat = 0, pratLangd = true;
-    // valet är en dragning: 1000 val, så att andelen inte beror på några få dragningar
-    for (let i = 0; i < 1000; i++) {
+    // valet är en dragning: 20 000 val, så att andelen är den riktiga (0,52 sitter med de vuxna) och inte slumpens
+    for (let i = 0; i < VAL_N; i++) {
       if (valj({ rest: 0.2, social: 1 })?.act === 'sova') sover++;
       const k = valj({ rest: 1, social: 0.1 });
       if (k?.act === 'samtal') { prat++; const d = (k.until - t.now) / SIM.MIN; if (d > SIM.VAL.nattPrat + SIM.VAL.nattPratSpann + 5) pratLangd = false; }
@@ -50,8 +51,8 @@ SCENARIER.barnnatt = {
     return [
       [`det finns barn med en egen natt (${barnen})`, barnen > 0],
       [`ett utvilat barn går inte fram och tillbaka mellan sängen och elden (${oroliga} av ${NATTER} nätter med tre byten eller fler på fyra timmar, som mest ${Math.max(...mest)})`, oroliga <= NATTER / 10],
-      [`ett trött barn sover (${sover} av 1000)`, sover >= 750],
-      [`ett barn som saknar umgänge sitter med de vuxna (${prat} av 1000)`, prat >= 500],
+      [`ett trött barn sover (${sover} av ${VAL_N})`, sover >= VAL_N * 0.75],
+      [`ett barn som saknar umgänge sitter med de vuxna (${prat} av ${VAL_N})`, prat >= VAL_N * 0.5],
       ['barnets samtal har de vuxnas längd (VAL.nattPrat och nattPratSpann)', pratLangd],
     ];
   },

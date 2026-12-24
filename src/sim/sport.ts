@@ -264,12 +264,13 @@ export function sportListaVal(s: State, p: Person) {
   return { why: `Följer med ${byId(s, m.p ?? -1)?.name ?? 'de andra'} och spelar ${d.namn.toLowerCase()}`, spot: platsFor(s, p, m), dur: m.slut - s.now, ref: m.start, tool: d.id };
 }
 // hör q ropet från p och kan komma: en vuxen inom hörhåll, vaken, kan gå, strider inte, gör inget som
-// inte ens ett larm avbryter, bär ingen död (den som bär en kropp till graven lägger inte ner den för att spela) och är inte
+// inte ens ett larm avbryter, håller inte på att stilla ett behov (Task.behov: den törstige som väntar på snön, den som äter eller
+// är på väg avsides; steg 16.3.491), bär ingen död (den som bär en kropp till graven lägger inte ner den för att spela) och är inte
 // rädd för att spela, och har en väg dit (samma väg som gången söker, steg 16.3.494)
 function horRopet(s: State, p: Person, q: Person) {
   const a = ageOf(q, s.now), t = q.task;
   return paKartan(q) && !q.gast && a >= ALDER.vuxen && Math.hypot(q.x - p.x, q.y - p.y) <= SPORT.nara && kanGa(q)
-    && vaken(q) && !(t && (t.act === 'sport' || ACTS[t.act]?.fortsatter?.length)) && !kartStridAv(s, q) && !raddFor(s, q, 'sport') && !s.kvarlevor?.some(k => k.bars === q.id)
+    && vaken(q) && !(t && (t.behov || t.act === 'sport' || ACTS[t.act]?.fortsatter?.length)) && !kartStridAv(s, q) && !raddFor(s, q, 'sport') && !s.kvarlevor?.some(k => k.bars === q.id)
     && gangKrok.nar(s, q, { act: 'sport' }, p); // matchen hålls på en ruta som p når (sportPlats)
 }
 // chansen att q vill vara med när p samlar: överskottet, kroppen (också skadan och sjukdomen, steg 12.1.46), tycket om p och, för den som arbetar, pliktkänslan

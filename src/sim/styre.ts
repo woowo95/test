@@ -30,7 +30,7 @@ import { ambeteKrok, sattFlyttSkal } from './flyttskal';
 import { kronikaBer } from './historik';
 import { Sed, drarSed, duty, influence } from './seder';
 import { knows } from './teknik';
-import { Bevis, HANDELSER, HandelseTyp, INTRYCK, allmant, anseende, asiktOm, handelse, ryktbarhet, styrka, vittnen } from './rykten';
+import { Bevis, HANDELSER, HandelseTyp, INTRYCK, allmant, anseende, asiktOm, handelse, handelseText, ryktbarhet, styrka, vittnen } from './rykten';
 import { ISTID, ageIndex, dygnKvarAvIstid, dygnTillIstid, hourOf, isLight, kallTid } from './tid';
 import { foodDays } from './ekonomi';
 import { temperature, vaderNu } from './vader';
@@ -510,7 +510,7 @@ export function bynsFortroende(s: State, m: Person) {
   let sum = 0;
   for (const q of v) {
     sum += fortroende(s, q, m);
-    for (const e of q.intryck ?? []) if (e.om === m.id && INTRYCK[e.k].fortroende) for (const b of e.bev ?? []) { const t = HANDELSER[b.h].text.replace('{om}', b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något'); skal.set(t, (skal.get(t) ?? 0) + styrka(e)); }
+    for (const e of q.intryck ?? []) if (e.om === m.id && INTRYCK[e.k].fortroende) for (const b of e.bev ?? []) { const t = handelseText(b); skal.set(t, (skal.get(t) ?? 0) + styrka(e)); }
   }
   return { v: v.length ? sum / v.length : 0, skal: [...skal.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) };
 }
@@ -863,7 +863,7 @@ function stegOf(v: number, h: HandelseTyp, rang: number, fang = false) {
   return v >= STR.skam ? 1 : 0;
 }
 // led: den som dömer; var hen själv den drabbade står det "av henne själv" i loggen, krönikan och notisen (steg 6.7.3, 15.1.38). Rättegångens rad i fliken nämner domaren vid namn (steg 16.1.33)
-const brottText = (b: Bevis, led?: string, l?: Person) => HANDELSER[b.h].text.replace('{om}', b.motNamn !== undefined && b.motNamn === led ? `${l ? honom(l) : 'ledaren'} själv` : b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något');
+const brottText = (b: Bevis, led?: string, l?: Person) => handelseText(b, b.motNamn !== undefined && b.motNamn === led ? `${l ? honom(l) : 'ledaren'} själv` : undefined);
 // hårdhetens delar (1 + delarna, mellan STR.min och STR.max): sederna och ledarens empati, humör och aggression
 function hardDelar(s: State, l: Person) {
   return { rang: STR.rang * (s.seder.v.rang ?? 0), emp: STR.empati * (10 - stat(l, 'empati', s.now)) / 10, hum: STR.humor * (0.5 - moodOf(l, s.now)), agg: STR.agg * franMitt(l, 'aggression', s.now) };
@@ -1034,7 +1034,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   // Förlikning – Fejd låses upp första gången en konflikt avgörs med våld (steg 8.3.5)
   if (!s.styre!.oppna.includes('fejd') && ((s.stat?.strid_skada ?? 0) + (s.stat?.strid_doda ?? 0) + (s.stat?.drap ?? 0) > 0)) oppnaSed(s, 'fejd');
   // de andra skalorna låses upp när det de styr finns i byn (steg 8.4.11–8.4.13)
-  if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarstrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
+  if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarStrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
   if (!s.styre!.oppna.includes('natur') && (s.fallda ?? 0) > 0) oppnaSed(s, 'natur');
   if (!s.styre!.oppna.includes('rus') && ((s.stat?.rus_flugsvamp ?? 0) + (s.stat?.rus_bolmort ?? 0)) > 0) oppnaSed(s, 'rus'); // det första rusmedlet (steg 15.6.5)
   s.styre!.lyder = byLyder(s); // hur väl byn lyder påbuden (Påbud som säger inte, steg 15.4.3)

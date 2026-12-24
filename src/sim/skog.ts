@@ -3,7 +3,7 @@ import { tingOf } from './agande';
 import { straken } from './strak';
 import { bynsMitt, utanforByn } from './omrade';
 import { freeTools, ledigtTing } from './agande';
-import { budTillfalle, count, forstaGang, gjort, living, log } from './folk';
+import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
 import { allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
 import { groundOf, isForest, tileOf } from './mark';
@@ -285,7 +285,7 @@ export function fellTree(s: State, p: Person, x: number, y: number) {
   s.fallda = (s.fallda ?? 0) + 1; gjort(s, p, 'trad'); tradFallt(s);
   if (s.fallda === 1) {
     log(s, `${p.name} fällde byns första träd med flintyxan.`, 'world', [p.id]);
-    p.fame.push('Fällde byns första träd');
+    minnasFor(p, 'Fällde byns första träd', BEDRIFT.forst);
     tanke(p, 'falldeTrad', s.now, { v: SKOG.forstaTanke, tid: SKOG.forstaTankeTim * HOUR });
   }
   return k;
@@ -315,10 +315,10 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   if (!kvar.length) return [];
   const g = groundOf(s), strak = straken(s).ruta, falt = new Set<number>(), lagerB = new Map<Zone, number>();
   for (const f of faltOf(s)) for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') falt.add(faltRuta(f, k));
-  let fb: number | undefined, sb: number | undefined, over: { k: string }[] | undefined;
+  let fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
   const lagret = (z: Zone) => {
     let b = lagerB.get(z);
-    if (b === undefined) { over ??= overflow(s); b = over.some(a => allows(z, a.k) && lagerFullt(s, a.k)) ? 1 : 0; lagerB.set(z, b); }
+    if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(k => lagerFullt(s, k)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
     return b;
   };
   return kvar.map(k => {

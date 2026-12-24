@@ -7,8 +7,8 @@ import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
 
-export const MODELL = 'claude-opus-5-5';
-// pris per miljon tokens med batch (halva standardpriset för Claude Opus 5.5: 4 och 20 dollar)
+export const MODELL = 'claude-opus-5-6';
+// pris per miljon tokens med batch (halva standardpriset: 4 och 20 dollar)
 export const PRIS = { in: 2, ut: 10, cacheLas: 0.1, cacheSkriv: 2.5 };
 
 // Björns nyckel, och frågorna går direkt till Anthropic: ANTHROPIC_BASE_URL i miljön pekar någon annanstans (steg 5.2.2)

@@ -107,7 +107,8 @@ export function stepStationsEld(s: State, dt: number) {
 export function rokVed(s: State, p: Person, k: string, klart: (t: Station) => number) {
   const d = ELDSTATIONER[k];
   if (!d || getable(s, p, d.bransle ?? 'ved') < 1) return false;
-  return stationerOf(s).some(t => t.k === k && eldDef(t) === d && isKlar(t) && (t.tork?.length ?? 0) > 0 && (t.eld?.ved ?? 0) / d.burn < klart(t) && (t.eld?.ved ?? 0) <= d.max - 1);
+  // frågar vedTill, som när bränslet läggs i (eldaVed och elda): annars säger valet ja på en avrundning och inget läggs i (steg 16.3.494)
+  return stationerOf(s).some(t => { if (!(t.k === k && eldDef(t) === d && isKlar(t) && t.tork?.length)) return false; const tim = klart(t); return tim > 0 && vedTill(s, t, t.eld ?? { ved: 0 }, d, tim) > 0; });
 }
 // värmen från stationernas eldar på platsen (x, y), som lagerelden: avtar med avståndet ut till radien
 export function stationsVarme(s: State, x: number, y: number) {

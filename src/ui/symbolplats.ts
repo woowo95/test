@@ -9,7 +9,7 @@ import { vidNyBy } from './lage';
 export const SYMBOL_LUFT = 3; // så många av världens punkter mellan figurens översta punkt och symbolens nederkant
 export const GUPP = 0.6; // så långt upp och ner symbolen gungar
 // symbolernas storlek i världens punkter, med kanten; bubblan med sin spets ner mot den som pratar
-export const SYMBOLER = { arbete: { w: 10, h: 10 }, prat: { w: 12, h: 16 }, handslag: { w: 10, h: 10 } };
+export const SYMBOLER = { arbete: { w: 10, h: 10 }, prat: { w: 12, h: 16 }, handslag: { w: 16, h: 16 } };
 export type Symbol = keyof typeof SYMBOLER;
 export type Ruta = { x: number; y: number; w: number; h: number };
 
@@ -27,8 +27,8 @@ export function symbolOver(id: number): { x: number; y: number } | undefined {
   const f = figurer.get(id);
   return f && { x: f.x, y: f.topp - SYMBOL_LUFT };
 }
-// det symbolen täcker när den står på platsen (utan guppet)
-export const symbolRuta = (k: Symbol, o: { x: number; y: number }): Ruta => ({ x: o.x - SYMBOLER[k].w / 2, y: o.y - SYMBOLER[k].h, w: SYMBOLER[k].w, h: SYMBOLER[k].h });
+// det symbolen täcker när den står på platsen (utan guppet). m: symbolens egen storlek, när den är större än radens (vakten, markRuta i ui/manniskor.ts)
+export const symbolRuta = (k: Symbol, o: { x: number; y: number }, m: { w: number; h: number } = SYMBOLER[k]): Ruta => ({ x: o.x - m.w / 2, y: o.y - m.h, w: m.w, h: m.h });
 
 // den stående figuren: måttet r efter åldern (fötterna står 0,9 r under punkten där personen är), och översta punkten för en
 // figur som är h punkter hög

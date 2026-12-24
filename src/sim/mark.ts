@@ -64,6 +64,9 @@ export function groundOf(s: State): Ground {
   }
   return g;
 }
+// byn till är en tänkt kopia av byn fran (byggplan.ts, steg 16.3.469) och har samma mark: marken som den är nu finns bara här, inte i
+// byns fält förrän den packas. Kopian får sitt eget skal, så att dess väggar (gridOf) inte skrivs i byns mark
+export const delaMark = (fran: State, till: State) => { grounds.set(till, { ...groundOf(fran) }); };
 export const coverOf = (s: State) => groundOf(s).cover;
 // sparningen av gräset och skogen (steg 9.1.4): bara rutorna som skiljer sig från startkartan, så att sparfilen växer med det
 // byn gjort och inte med kartans storlek. En byte per ruta som förut (0–255); en följd av orörda rutor skrivs som 0 och hur

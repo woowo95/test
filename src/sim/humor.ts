@@ -13,7 +13,7 @@ import { chansPer, clamp, gauss, rnd } from './slump';
 import { isLight } from './tid';
 import { Ting, tingOf } from './agande';
 import { Act } from './handlingar';
-import { SAKER } from './saker';
+import { sakAgd, sinEgen } from './ord';
 import { DAY, H, HOUR, MIN, Person, State, Task, W } from './typer';
 import { Station, isKlar, rivStation, stationDef, stationerOf, vidStation } from './stationer';
 import { roomAt } from './byggnad';
@@ -30,7 +30,8 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 // och en by som går dåligt vänjer sig.
 // Utbrotten (steg 3.2.2): den som mår mycket dåligt kan brista ut. Risken varje timme växer ju lägre humöret är och ju fler
 // utbrott hen haft nyss, och hur allvarligt det blir beror också på empatin och slumpen. Behoven går före (val.ts), och efter
-// ett utbrott mår man lite bättre en stund. De allvarliga (steg 3.2.3): ligga kvar i bädden, göra slut, slå, misshandla, flytta
+// ett utbrott är ilskan tömd en tid (lättnaden, steg 16.3.479): man mår bättre och brister ut mer sällan, mer och längre ju
+// allvarligare det var. De allvarliga (steg 3.2.3): ligga kvar i bädden, göra slut, slå, misshandla, flytta
 // ut och, mycket sällan, dråp. De som ser det tycker sämre om den som slår (rykten.ts), och ett barn som blir slaget av sin förälder minns det alltid.
 // Barnen (steg 3.2.4) skriker och gråter, trotsar och slår sönder något, puttas med ett syskon eller springer iväg en
 // stund, mer sällan med en förälder nära och efter lek.
@@ -48,7 +49,8 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 // dagtimme risken för den vuxne som mår under `HUMOR.grans`; ett utbrott som kommer väntar i `p.ubr` i högst
 // `HUMOR.vantar` timmar. `utbrottVal` i val.ts tar det efter `needs()` när hungern, törsten, kylan och tröttheten är
 // klara (`utbrottNu`, `utbrottBorjar`: loggen, `count` och den som får ta emot det), och `utbrottKlar` (KLAR i steg.ts)
-// slår sönder saken och ger "Fick ur mig det". Göra slut använder `skiljas` i samtal.ts. Den som slår tar ibland sitt
+// slår sönder saken och ger "Fick ur mig det" (`lattnad`, ur radens `latt`; går det ut över någon kommer den när det
+// landat, och inte alls om den andra kom undan). `lattnadNu(p, now)` är hur stor del av ilskan som är tömd, och risken är så stor del lägre. Göra slut använder `skiljas` i samtal.ts. Den som slår tar ibland sitt
 // barn, som då alltid får upplevelsen 'slagen' (och 'slagenIgen' andra gången) i uppvaxt.ts. Barnens utbrott (steg
 // 3.2.4): raderna med `barn` (skrika, trotsa, puttas med ett syskon, `mal` = 'syskon', och springa iväg).
 // `utbrottChans(s, p)` är risken per timme: mindre med en förälder nära (`foraldNara`, `foraldRisk`) och en stund efter
@@ -56,7 +58,7 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 // `utbMal(s, p, true)` tar helst den inom `malAvst` som p är arg på (relationen högst `HUMOR.argOp`), till exempel
 // tjuven, annars den närmaste. Utbrottet går bara ut över den p kan gå fram till (`kanGaFram`, steg 16.3.179): inte genom
 // fängelsets vägg, och dit vägsökningen når. Slaget (handlingarna med `foljer` i ACTS) landar först när den arge gått fram
-// (`utbrottStart` när det börjar, `utbrottFramme` i START vid framkomsten, steg 16.3.186). Scenarierna `utbrott`, `vald`,
+// (`utbrottStart` när det börjar, `utbrottFramme` i START vid framkomsten, steg 16.3.186). Scenarierna `utbrott`, `vald`, `tomd`,
 // `barnutbrott`, `ran`, `fangkruka` och `utbrottgang`
 
 // ---------- balanstal (regel 8) ----------
@@ -95,8 +97,7 @@ export const HUMOR = balans('humor', {
   aggMin: 0.2,
   // blodtörsten (steg 3.7.6, 0–1): aggressionen, låg empati och dåligt humör, så här mycket var
   torstAgg: 0.5, torstEmp: 0.3, torstHumor: 0.4,
-  drapTorst: 0.6, // dråp också för den vars blodtörst är minst så här stor (och har minst drapUtb utbrott nyss)
-  lattnad: 0.1, lattnadTim: 6, // "Fick ur mig det": så mycket bättre humör i så många timmar efter ett utbrott
+  lattnad: 0.3, // "Fick ur mig det" (steg 16.3.479): så mycket bättre humör när all ilska är tömd; radens latt i UTBROTT säger hur stor del och hur länge
   elakHumor: 0.08, elakTim: 12, // den som någon var elak mot: så mycket sämre humör i så många timmar
   elakOp: 6, // ... och relationen sjunker så mycket
   malAvst: 15, // den man är elak mot är den närmaste inom så många rutor ...
@@ -104,7 +105,7 @@ export const HUMOR = balans('humor', {
   naAvst: 2, // den arge går fram till den hen slår, och slaget landar bara om den andra står inom så många rutor när hen är framme (steg 16.3.186)
   // de allvarliga utbrotten (steg 3.2.3)
   grad3: 1, grad4: 1.25, grad5: 1.5, // allvaret från vilket det blir grad 3 (bädden, göra slut, slå), 4 (misshandel, flytta ut) och 5 (dråp)
-  drapEmp: 6, drapUtb: 2, // dråp bara för den som har högst så här mycket empati och minst så här många utbrott nyss (annars misshandel)
+  drapEmp: 3, drapHumor: 0.1, drapUtb: 3, // dråp bara för den som har högst så här mycket empati, högst så här bra humör och minst så här många utbrott nyss, allt på en gång (annars misshandel)
   barnSla: 0.25, // den som slår och har ett barn nära slår barnet med den här chansen
   brytOp: 50, // den som bryter en vänskap: relationen sjunker så mycket ...
   brytTanke: 0.15, brytDygn: 3, // ... och den andra mår så mycket sämre i så många dygn
@@ -121,30 +122,31 @@ export const HUMOR = balans('humor', {
 // `ting` att det behövs en sak att slå sönder; finns ingen blir det `annars` (eller tjura). `vald` är slagen: skadornas grad
 // (från, till), hur många, vilka och var, hur mycket relationen med den slagne sjunker och den slagnes tanke (hur mycket, dygn).
 // De som såg det får intrycket att den som slog är våldsam (rykten.ts, steg 3.3.1). `hard` = våldsamt: den aggressiva väljer det hellre (steg 3.7.6). `skvaller` = den närmaste att snacka skit
-// med, om det finns någon man ogillar. Att flytta ut händer direkt (utbrottRisk)
+// med, om det finns någon man ogillar. `latt` = lättnaden efteråt (steg 16.3.479): hur stor del av ilskan utbrottet tömmer (0–1) och i
+// hur många dygn; mer och längre ju högre grad. Att flytta ut händer direkt (utbrottRisk)
 type Mal = 'nast' | 'nara' | 'arke' | 'syskon' | 'skvaller';
 interface Vald { vapen?: Vapen; /* det man slår med (VAPEN i strid.ts): knytnäven spräcker huden lite (steg 16.3.182) */ g: [number, number]; n: number; typer: SkadaTyp[]; delar: Kroppsdel[]; op: number; tanke: number; dygn: number }
-interface UtbDef { skuld?: number; angrar?: string; grad: number; act: Act; min: number; spann: number; text: string; mal?: Mal; ting?: true; annars?: string; vald?: Vald; barn?: true; hard?: true; stn?: true }
+interface UtbDef { latt: [number, number]; skuld?: number; angrar?: string; grad: number; act: Act; min: number; spann: number; text: string; mal?: Mal; ting?: true; annars?: string; vald?: Vald; barn?: true; hard?: true; stn?: true }
 export const UTBROTT = {
-  grata: { grad: 1, act: 'grata', min: 20, spann: 20, text: 'brister i gråt' },
-  tjura: { grad: 1, act: 'tjura', min: 60, spann: 60, text: 'går undan och tjurar' },
-  supa: { grad: 2, act: 'supa', min: 60, spann: 60, text: 'super sig full' }, // när byn har vin eller öl (steg 9.6.15, rus.ts)
-  elak: { skuld: 0.2, angrar: 'var elak mot', grad: 2, act: 'elak', min: 10, spann: 10, text: 'är elak mot', mal: 'nast', hard: true },
-  skitsnack: { grad: 2, act: 'skvallra', min: 10, spann: 10, text: 'talar illa om andra med', mal: 'skvaller', annars: 'elak' }, // steg 3.3.3 (rykten.ts)
-  krossa: { grad: 2, act: 'krossa', min: 10, spann: 10, text: 'slår sönder', ting: true, hard: true },
-  fly: { grad: 2, act: 'fly', min: 90, spann: 90, text: 'flyr ut i skogen' },
-  badd: { grad: 3, act: 'badd', min: 240, spann: 240, text: 'lägger sig och orkar inte gå upp' },
-  slut: { skuld: 0.4, angrar: 'gjorde slut med', grad: 3, act: 'slut', min: 10, spann: 10, text: 'gör slut med', mal: 'nara', annars: 'elak' },
-  sla: { skuld: 0.4, angrar: 'slog', grad: 3, act: 'sla', min: 5, spann: 5, text: 'slår', mal: 'nast', hard: true, vald: { vapen: 'hand', g: [0.1, 0.3], n: 1, typer: ['blamarke'], delar: ['huvud', 'bal', 'armV', 'armH'], op: 15, tanke: 0.15, dygn: 2 } },
-  misshandel: { skuld: 0.7, angrar: 'misshandlade', grad: 4, act: 'sla', min: 10, spann: 10, text: 'misshandlar', mal: 'nast', hard: true, vald: { vapen: 'hand', g: [0.3, 0.7], n: 2, typer: ['blamarke', 'krossar', 'benbrott'], delar: ['huvud', 'bal', 'armV', 'armH', 'benV', 'benH'], op: 35, tanke: 0.3, dygn: 5 } },
-  flytta: { grad: 4, act: 'fly', min: 0, spann: 0, text: 'står inte ut längre och lämnar byn', annars: 'fly' },
-  rasera: { grad: 4, act: 'krossa', min: 10, spann: 0, text: 'slår sönder', stn: true, hard: true, annars: 'misshandel' }, // en station eller möbel utan eld (steg 16.1.179)
-  drap: { skuld: 1, angrar: 'dräpte', grad: 5, act: 'sla', min: 10, spann: 10, text: 'slår ihjäl', mal: 'arke', annars: 'misshandel', vald: { g: [1, 1], n: 0, typer: [], delar: [], op: 0, tanke: 0, dygn: 0 } },
+  grata: { grad: 1, latt: [0.2, 0.25], act: 'grata', min: 20, spann: 20, text: 'brister i gråt' },
+  tjura: { grad: 1, latt: [0.2, 0.25], act: 'tjura', min: 60, spann: 60, text: 'går undan och tjurar' },
+  supa: { grad: 2, latt: [0.4, 0.5], act: 'supa', min: 60, spann: 60, text: 'super sig full' }, // när byn har vin eller öl (steg 9.6.15, rus.ts)
+  elak: { skuld: 0.2, angrar: 'var elak mot', grad: 2, latt: [0.4, 0.5], act: 'elak', min: 10, spann: 10, text: 'är elak mot', mal: 'nast', hard: true },
+  skitsnack: { grad: 2, latt: [0.4, 0.5], act: 'skvallra', min: 10, spann: 10, text: 'talar illa om andra med', mal: 'skvaller', annars: 'elak' }, // steg 3.3.3 (rykten.ts)
+  krossa: { grad: 2, latt: [0.4, 0.5], act: 'krossa', min: 10, spann: 10, text: 'slår sönder', ting: true, hard: true },
+  fly: { grad: 2, latt: [0.4, 0.5], act: 'fly', min: 90, spann: 90, text: 'flyr ut i skogen' },
+  badd: { grad: 3, latt: [0.7, 1.5], act: 'badd', min: 240, spann: 240, text: 'lägger sig och orkar inte gå upp' },
+  slut: { skuld: 0.4, angrar: 'gjorde slut med', grad: 3, latt: [0.7, 1.5], act: 'slut', min: 10, spann: 10, text: 'gör slut med', mal: 'nara', annars: 'elak' },
+  sla: { skuld: 0.4, angrar: 'slog', grad: 3, latt: [0.7, 1.5], act: 'sla', min: 5, spann: 5, text: 'slår', mal: 'nast', hard: true, vald: { vapen: 'hand', g: [0.1, 0.3], n: 1, typer: ['blamarke'], delar: ['huvud', 'bal', 'armV', 'armH'], op: 15, tanke: 0.15, dygn: 2 } },
+  misshandel: { skuld: 0.7, angrar: 'misshandlade', grad: 4, latt: [1, 3], act: 'sla', min: 10, spann: 10, text: 'misshandlar', mal: 'nast', hard: true, vald: { vapen: 'hand', g: [0.3, 0.7], n: 2, typer: ['blamarke', 'krossar', 'benbrott'], delar: ['huvud', 'bal', 'armV', 'armH', 'benV', 'benH'], op: 35, tanke: 0.3, dygn: 5 } },
+  flytta: { grad: 4, latt: [1, 3], act: 'fly', min: 0, spann: 0, text: 'står inte ut längre och lämnar byn', annars: 'fly' },
+  rasera: { grad: 4, latt: [1, 3], act: 'krossa', min: 10, spann: 0, text: 'slår sönder', stn: true, hard: true, annars: 'misshandel' }, // en station eller möbel utan eld (steg 16.1.179)
+  drap: { skuld: 1, angrar: 'dräpte', grad: 5, latt: [1, 5], act: 'sla', min: 10, spann: 10, text: 'slår ihjäl', mal: 'arke', annars: 'misshandel', vald: { g: [1, 1], n: 0, typer: [], delar: [], op: 0, tanke: 0, dygn: 0 } },
   // barnens (steg 3.2.4): bara de, och de har bara dessa
-  skrika: { grad: 1, act: 'skrika', min: 10, spann: 20, text: 'skriker och gråter', barn: true },
-  trotsa: { grad: 2, act: 'krossa', min: 5, spann: 5, text: 'trotsar och slår sönder', ting: true, hard: true, annars: 'puttas', barn: true },
-  puttas: { grad: 2, act: 'elak', min: 5, spann: 5, text: 'puttas med', mal: 'syskon', hard: true, annars: 'skrika', barn: true },
-  rymma: { grad: 2, act: 'fly', min: 30, spann: 30, text: 'springer iväg en stund', barn: true },
+  skrika: { grad: 1, latt: [0.2, 0.25], act: 'skrika', min: 10, spann: 20, text: 'skriker och gråter', barn: true },
+  trotsa: { grad: 2, latt: [0.4, 0.5], act: 'krossa', min: 5, spann: 5, text: 'trotsar och slår sönder', ting: true, hard: true, annars: 'puttas', barn: true },
+  puttas: { grad: 2, latt: [0.4, 0.5], act: 'elak', min: 5, spann: 5, text: 'puttas med', mal: 'syskon', hard: true, annars: 'skrika', barn: true },
+  rymma: { grad: 2, latt: [0.4, 0.5], act: 'fly', min: 30, spann: 30, text: 'springer iväg en stund', barn: true },
 } satisfies Record<string, UtbDef>;
 export type Utbrott = keyof typeof UTBROTT;
 const UTB: Record<Utbrott, UtbDef> = UTBROTT;
@@ -207,8 +209,8 @@ function malFor(s: State, p: Person, k: Utbrott, m: Mal) {
 }
 // blodtörsten (steg 3.7.6): aggressionen, låg empati och dåligt humör, 0–1
 export const blodtorst = (s: State, p: Person) => clamp(HUMOR.torstAgg * franMitt(p, 'aggression', s.now) - HUMOR.torstEmp * franMitt(p, 'empati', s.now) + HUMOR.torstHumor * (0.5 - moodOf(p, s.now)) * 2, 0, 1);
-// dråp kräver låg empati eller stor blodtörst, och flera utbrott nyss
-const kanDrapa = (s: State, p: Person) => (stat(p, 'empati', s.now) <= HUMOR.drapEmp || blodtorst(s, p) >= HUMOR.drapTorst) && (p.utb ?? 0) >= HUMOR.drapUtb;
+// dråp kräver mycket låg empati, mycket lågt humör och många utbrott nyss, allt på en gång (och en ärkefiende nära, malFor)
+const kanDrapa = (s: State, p: Person) => stat(p, 'empati', s.now) <= HUMOR.drapEmp && moodOf(p, s.now) <= HUMOR.drapHumor && (p.utb ?? 0) >= HUMOR.drapUtb;
 
 // utbrottet som väntar hos p (eller inget, om det väntat för länge): slaget, med vem eller vad, och hur länge
 export function utbrottNu(s: State, p: Person): { k: Utbrott; rad: UtbDef; dur: number; mal?: Person; ting?: Ting; stn?: Station } | undefined {
@@ -251,7 +253,7 @@ export function utbrottBorjar(s: State, p: Person, k: Utbrott, mal?: Person, tin
   utbrottStart(s, p, k);
   if (mal) utbrottMot(s, p, k, mal);
   else if (stn) log(s, `I vredesmod slår ${p.name} sönder ${(stationDef(stn.k)?.namn ?? stn.k).toLowerCase()}.`, 'rel', [p.id]);
-  else log(s, `${p.name} mår dåligt och ${UTB[k].text}${ting ? (ting.agare === p.id ? (SAKER[ting.k]?.ett ? ' sitt eget ' : ' sin egen ') : ' byns ') + (SAKER[ting.k]?.namn ?? ting.k).toLowerCase() : ''}.`, 'rel', [p.id]);
+  else log(s, `${p.name} mår dåligt och ${UTB[k].text}${ting ? ting.agare === p.id ? ` ${sinEgen(ting.k)}` : ` byns ${sakAgd(ting.k)}` : ''}.`, 'rel', [p.id]);
 }
 // utbrottet börjar i p: statistiken, utbrotten nyss och ibland ett falskt larm
 export function utbrottStart(s: State, p: Person, k: Utbrott) {
@@ -269,6 +271,16 @@ export function utbrottFramme(s: State, p: Person, tk: Task) {
   if (!q || !alive(q) || !(k in UTBROTT) || Math.hypot(q.x - p.x, q.y - p.y) > HUMOR.naAvst || !kanGaFram(s, p)(q)) { count(s, 'utb_undan'); return 0; }
   utbrottMot(s, p, k, q);
   return tid;
+}
+// lättnaden (steg 16.3.479): tanken "Fick ur mig det" bär den, med styrkan HUMOR.lattnad gånger den del av ilskan som är tömd
+export function lattnadNu(p: Person, now: number) {
+  const t = p.thoughts.find(q => q.k === 'fickUr' && q.until > now);
+  return t ? clamp(t.v / HUMOR.lattnad, 0, 1) : 0;
+}
+// utbrottet k tömmer ilskan. En lindrigare lättnad ersätter aldrig en större som varar än (samma tanke, think i folk.ts)
+function lattnad(s: State, p: Person, k: Utbrott) {
+  const [del, dygn] = UTB[k].latt;
+  if (del >= lattnadNu(p, s.now)) tanke(p, 'fickUr', s.now, { v: HUMOR.lattnad * del, tid: dygn * DAY });
 }
 // utbrottet går ut över mal: loggen, det som händer den andra (elakheten, skvallret, slaget) och skulden
 function utbrottMot(s: State, p: Person, k: Utbrott, mal: Person) {
@@ -292,22 +304,29 @@ function utbrottMot(s: State, p: Person, k: Utbrott, mal: Person) {
     else { r.op = clamp(r.op - HUMOR.brytOp, -100, 100); tanke(mal, 'brotVanskap', s.now, { namn: p.name, v: -HUMOR.brytTanke, tid: HUMOR.brytDygn * DAY }); }
   } else if (rad.vald) slar(s, p, mal, k, rad.vald);
   if (rad.skuld) angra(s, p, mal, rad.skuld, van ? 'bröt vänskapen med' : rad.angrar ?? rad.text, op0); // efter det, så att skammen räknar dem som såg
+  lattnad(s, p, k); // slaget eller orden har landat: ilskan är tömd, också om något avbryter det som är kvar av utbrottet
 }
 
 // symbolen för utbrottets grad (steg 3.10.13): utbrottet är uppgiftens task.tool (val.ts)
 export const utbIkon = (t: Task) => t.tool && t.tool in UTBROTT ? 'utb' + UTB[t.tool as Utbrott].grad : undefined;
 
-// när utbrottet är över (steg.ts): saken är sönder, och man mår lite bättre
+// när utbrottet är över (steg.ts): saken är sönder, och ilskan är tömd en tid, om utbrottet blev av. Går det ut över någon (mal
+// på raden) kom lättnaden redan när det landade (utbrottMot), och kom den andra undan blir det ingen; är saken borta när hen är
+// klar blir det ingen heller
 export function utbrottKlar(s: State, p: Person, t: Task) {
+  const rad = t.tool && t.tool in UTBROTT ? UTB[t.tool as Utbrott] : undefined;
+  let blevAv = !rad?.mal;
   if (t.act === 'supa') supa(s, p); // supandet (steg 9.6.15)
   if (t.tool === 'rasera' && t.ref !== undefined) { // stationen eller möbeln rivs, med hälften av materialet kvar (steg 16.1.179)
     const x = stationerOf(s).find(q => q.id === t.ref);
+    blevAv = !!x;
     if (x) { rivStation(s, x, `${p.name} slog sönder ${(stationDef(x.k)?.namn ?? x.k).toLowerCase()}.`); count(s, 'utb_sonder_' + x.k); }
   } else if (t.act === 'krossa' && t.ref !== undefined) {
     const x = tingOf(s).find(q => q.id === t.ref && q.hos === undefined && q.bar === undefined && q.lass === undefined);
+    blevAv = !!x;
     if (x) { s.ting = tingOf(s).filter(q => q !== x); count(s, 'utb_sonder_' + x.k); }
   }
-  tanke(p, 'fickUr', s.now, { v: HUMOR.lattnad, tid: HUMOR.lattnadTim * HOUR });
+  if (rad && blevAv) lattnad(s, p, t.tool as Utbrott);
 }
 
 // att flytta ut (steg 3.2.3) händer direkt, inte som en handling: bara den som inte har en partner i byn, och bara om minst
@@ -325,12 +344,14 @@ export function flyttaUt(s: State, p: Person) {
   return true;
 }
 
-// risken för ett utbrott den här timmen (på dagen): större ju sämre p mår och ju fler utbrott nyss. Ett barn brister mer sällan
+// risken för ett utbrott den här timmen (på dagen): större ju sämre p mår och ju fler utbrott nyss, och lägre i samma
+// mån som ilskan är tömd (lättnaden, steg 16.3.479). Ett barn brister mer sällan
 // med en förälder nära och efter lek
 export function utbrottChans(s: State, p: Person, m = moodOf(p, s.now)) {
   if (m >= HUMOR.grans) return 0;
   const f = (HUMOR.grans - m) / HUMOR.grans;
   let risk = HUMOR.risk * f * (1 + HUMOR.eskal * (p.utb ?? 0)) + HUMOR.bottenRisk * f ** 4; // nära botten blir det nästan säkert ett utbrott (steg 16.1.179)
+  risk *= 1 - lattnadNu(p, s.now);
   if (ageOf(p, s.now) < ALDER.vuxen) {
     if (amountOf(s, 'leksak') > 0) risk *= HUMOR.leksakRisk; // ett barn med en leksak får färre utbrott (steg 7.5.4)
     if (living(s).some(q => isParent(q, p) && Math.hypot(q.x - p.x, q.y - p.y) < HUMOR.foraldNara)) risk *= HUMOR.foraldRisk;
@@ -347,7 +368,7 @@ export function utbrottRisk(s: State, p: Person, ljust: boolean, dt = 3600) {
   const a = ageOf(p, s.now), barn = a < ALDER.vuxen;
   if (p.task?.act === 'leka' && p.task.phase === 'do') p.lekt = s.now; // barnen: leken (steg 3.2.4)
   if (p.ubr && s.now - p.ubr.t > HUMOR.vantar * HOUR) p.ubr = undefined; // det som väntat för länge blir inget, också på natten
-  if (!ljust || p.ubr || a < ALDER.smabarn) return;
+  if (!ljust || p.ubr || a < ALDER.smabarn || (p.task && utbIkon(p.task))) return; // den som har ett utbrott just nu får inget till under tiden (steg 16.3.479)
   const m = moodOf(p, s.now);
   if (m >= HUMOR.grans) return;
   const djup = (HUMOR.grans - m) / HUMOR.grans, utb = p.utb ?? 0;

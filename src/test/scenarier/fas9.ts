@@ -488,7 +488,7 @@ SCENARIER.undsattning = {
     const s = createState(1, START), [a, b, hp] = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(p));
     const e = SIM.eldPlats(s), plats = (dx: number) => SIM.freeNear(s, e.x + 0.5 + dx, e.y + 3.5);
     const f = rovarGang(s, 1, plats(-4)), rov = SIM.rovarna(s, f)[0];
-    Object.assign(a, plats(-2)); Object.assign(b, plats(0)); Object.assign(hp, plats(9)); // den fallne ligger mellan STRID.raddaFri och STRID.hjalpAvst från rövaren, så att hen måste bäras undan
+    Object.assign(a, plats(-2)); Object.assign(b, plats(0)); Object.assign(hp, plats(9)); // den fallne ligger mellan STRID.vardNara och STRID.hjalpAvst från rövaren, så att hen måste bäras undan
     const g = SIM.kartStridBorja(s, 'skada', [[a, b], [rov]], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
     const kb = g.st.kampar.find(k => k.pid === b.id)!;
     kb.lage = 'nere'; kb.skador = [{ d: 'bal', k: 'sticksar', g: 0.8, ny: 1 }];
@@ -1704,13 +1704,13 @@ SCENARIER.rollekavild = {
     const s = createState(1, START); s.kal = SIM.nyKalender(s.now, 2);
     let rutor = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (richness(s, 'rolleka', i % SIM.W, Math.floor(i / SIM.W)) > 0.25) rutor++;
     s.kal = SIM.nyKalender(s.now, 0); let istid = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (richness(s, 'rolleka', i % SIM.W, Math.floor(i / SIM.W)) > 0) istid++;
-    const b = createState(3, START); b.kal = SIM.nyKalender(b.now, 2);
-    for (let i = 0; i < 24 * 12 * 6; i++) step(b, 300);
+    // röllekan tas i förbifarten, så antalet i en enda by är slump (0–17 på sex dygn): fyra byar räknas ihop (steg 16.3.490)
+    const plockat = [3, 4, 5, 6].map(seed => { const b = createState(seed, START); b.kal = SIM.nyKalender(b.now, 2); for (let i = 0; i < 24 * 12 * 6; i++) step(b, 300); return b.stat?.samlat_rolleka ?? 0; });
     return [
       [`röllekan är ett lager på kartan (${FYND.rolleka.namn}) och växer på ${rutor} rutor på sommaren`, rutor > 50],
       [`under istiden växer den inte (${istid} rutor)`, istid === 0],
       // det som plockats räknas, inte det som ligger i förrådet: rövarna kan ha tagit det, eller byn använt det
-      [`den som samlar plockar den (${(b.stat?.samlat_rolleka ?? 0).toFixed(1)} plockade på sex dygn)`, (b.stat?.samlat_rolleka ?? 0) >= 1],
+      [`den som samlar plockar den (${plockat.join(', ')} plockade på sex dygn i var sin by, minst en per by i snitt)`, plockat.reduce((a, n) => a + n, 0) >= plockat.length],
     ];
   },
 };
@@ -2137,7 +2137,7 @@ SCENARIER.ko = {
     const v1 = mjolkaVal(s, p); if (v1) mjolkaKlar(s, p, v1.id);
     const nMellan = mellan.inne?.n ?? 0, iMellan = nMellan === 4 && !liten.inne && !stor.inne;
     // bara en liten kruka ledig: hon ger det som ryms, resten stannar i henne
-    mellan.inne = undefined; stor.hos = p.id; mellan.hos = p.id;
+    for (const k of [mellan, stor]) k.inne = { v: 'saft', n: SIM.karRymmer(k) }; // de större är fulla av saft: en kruka som bara blivit kvar i en hand är ledig (steg 16.3.446)
     ko!.mjolk = 1;
     const v2 = mjolkaVal(s, p); if (v2) mjolkaKlar(s, p, v2.id);
     const rest = ko!.mjolkRest ?? 0, iLiten = liten.inne?.n ?? 0;

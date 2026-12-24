@@ -508,6 +508,21 @@ SCENARIER.torst = {
     { const sp = SIM.drickPlats(is, q); if (sp) { q.x = sp.x; q.y = sp.y; } } // vid vattnet: långt bort äter man hellre snö (steg 9.6.18)
     chooseTask(is, q);
     const isen = q.task!.act === 'dricka' && /isen/.test(q.task!.why ?? '');
+    // den som håller på att stilla ett behov dras inte med när någon samlar till en match; de andra får frågan
+    const fragade = (behov: boolean) => {
+      let n = 0;
+      for (let fro = 1; fro <= 6; fro++) {
+        const m = createState(fro, START); m.kal = nyKalender(m.now, 2); klockan(m, 10); setFood(m, 200); setAmount(m, 'ved', 100);
+        const [ropar, ...andra] = living(m).filter(x => ageOf(x, m.now) >= 18);
+        for (const x of andra) {
+          Object.assign(x, { x: ropar.x, y: ropar.y, rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: behov ? 0.3 : 1, task: undefined });
+          if (behov) chooseTask(m, x); else x.task = { act: 'promenad', phase: 'do', tx: x.x, ty: x.y, until: m.now + HOUR, carry: 0, why: '' };
+        }
+        SIM.sportVal(m, ropar); n += m.sport?.lista?.length ?? 0;
+      }
+      return n;
+    };
+    const medBehov = fragade(true), utanBehov = fragade(false);
     // två dygn (två år i spelet) i tre byar: alla dricker, ingen törstar ihjäl, och lärdomarna om vattnet sprids
     let drickor = 0, magont = 0, dog = 0, hort = 0, maxTorstiga = 0;
     for (const seed of [5, 6, 7, 8]) {
@@ -525,6 +540,7 @@ SCENARIER.torst = {
       ['i istiden smälts snö vid elden, i en lerkruka', sno && utanKruka],
       [`snön ligger i krukan vid elden medan den smälter, den törstige dricker och vatten blir kvar i krukan (snö i krukan ${snoIKruka}, drack ${snoDrack}, kvar ${kvarN})`, snoIKruka && snoDrack && kvar],
       ['i istiden utan eld hugger man upp isen och dricker', isen],
+      [`när någon samlar till en match följer ${utanBehov} av dem som går omkring med, och ${medBehov} av dem som är på väg att dricka`, medBehov === 0 && utanBehov > 0],
       [`på två dygn i fyra byar: ${drickor} gånger drack man, ${magont} fick ont i magen, ${hort} lärdomar om vattnet hade man hört av andra, ${dog} törstade ihjäl (som mest ${maxTorstiga} uttorkade samtidigt)`, drickor > 50 && dog === 0 && hort > 0],
     ];
   },

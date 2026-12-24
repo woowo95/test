@@ -49,8 +49,6 @@ export function laggTillVridna(PIX: Record<string, Rader>, PAL: Record<string, R
     ['kudde', 'ylletacke'].forEach((k, i) => { const b = KARTBILDER[k]; if (b) lagg(k + v + badd, lagda(w, h, [[v ? vand(trimma(b.rader)) : trimma(b.rader), at[2 * i]!, at[2 * i + 1]!]]), b.pal); });
   // kuddens symbol är kudden utan bädden runt om
   if (KARTBILDER.kudde) { const r = trimma(KARTBILDER.kudde.rader); PIX.kudde = lagda(16, 16, [[r, (16 - r[0]!.length) >> 1, (16 - r.length) >> 1]]); PAL.kudde = KARTBILDER.kudde.pal; }
-  // det som är bredare än rutan ligger vridet ett kvarts varv i en hög (vrid, hogRam i ui/hogram.ts)
-  for (const [k, b] of Object.entries(KARTBILDER)) if (b.vrid) lagg(k + '_v', vand(b.rader), b.pal);
   // oljelyktan på bordet och hyllan: den valda bilden brinner, och släckt har rutorna sin mörkaste senap
   const ly = KARTBILDER.oljelampa;
   if (ly) for (const v of ['1', '2']) { lagg('oljelampa' + v + '_tand', ly.rader, ly.pal); lagg('oljelampa' + v, ly.rader, Object.fromEntries(Object.entries(ly.pal).map(([c, f]) => [c, SLACKT[f] ?? f]))); }
@@ -60,12 +58,12 @@ export function laggTillVridna(PIX: Record<string, Rader>, PAL: Record<string, R
     const kant = bit(sm.rader, 21, 12, 7, 5); // ässjans högra kant, där pipen gick in i den liggande
     lagg('smedja_v', lagda(32, 39, [[bit(sm.rader, 0, 0, 28, 21), 2, 0], [kant, 23, 6], [vand(bit(sm.rader, 22, 3, 24, 9)), 5, 14], [bit(sm.rader, 28, 13, 18, 18), 14, 21]]), sm.pal);
   }
-  // stenhuggarplatsen på två gånger tre rutor: bocken med stenen överst, de råa stenarna och de färdiga blocken framför den
+  // stenhuggarplatsen, ritad för två gånger tre rutor; den står mitt på sina 3 × 4 (ui/foremal.ts) tills den har en egen stående bild: bocken med stenen överst, de råa stenarna och de färdiga blocken framför den
   const hu = KARTBILDER.stenhuggarplats;
   if (hu) lagg('stenhuggarplats_v', lagda(40, 52, [[bit(hu.rader, 11, 0, 40, 25), 0, 0], [bit(hu.rader, 0, 10, 11, 26), 0, 26], [bit(hu.rader, 11, 28, 40, 8), 11, 44], [bit(hu.rader, 51, 8, 12, 26), 27, 26]]), hu.pal);
   // bryggkaret med drycken i, stående: karets stående bild och ytan ur den liggande bilden med drycken
   const kar = KARTBILDER.bryggkar_v;
-  for (const d of ['vin', 'ol', 'svagdricka', 'mjod']) {
+  for (const d of ['vin', 'ol', 'svagdricka', 'mjod', 'cider']) {
     const b = KARTBILDER['bryggkar_' + d];
     if (!kar || !b) continue;
     const X = (c: string) => c.toUpperCase(), yta = vand(bit(b.rader, 8, 6, 32, 6)).map(r => [...r].map(X).join('')); // dryckens tecken i versaler, så att de inte krockar med karets

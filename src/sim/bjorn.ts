@@ -30,6 +30,8 @@ import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk
 import { type Fonster, isLight, yearNo } from './tid';
 import { kanSlass } from './halsa';
 import { avbryt, foodOf } from './lager';
+import { FARLIGA } from './roller';
+import { serRovdjur } from './varg';
 import { notis } from './notiser';
 import { motFara, vaken } from './handlingar';
 import { LARM, handelse, larma, larmNu } from './rykten';
@@ -213,6 +215,12 @@ function jaktBeslut(s: State, bx: number, by: number, dt: number) {
 // jakten är slut: ingen väntar längre på den, och byn måste se björnen igen för en ny jakt
 function jaktSlut(s: State) { s.bjornJakt = undefined; }
 
+// björnen och ungarna för den som vet om dem (steg 16.3.485): hen ser dem, eller minns larmet
+FARLIGA.bjorn = (s, p, minns) => {
+  const alla = bjornarOf(s);
+  return alla.length && (minns || larmNu(s, p, 'bjorn') || alla.some(d => serRovdjur(s, p, d))) ? alla.map(d => ({ x: d.x, y: d.y, namn: 'björnen' })) : [];
+};
+
 // nivån Tillfälle (val.ts): den som ska följa med på björnjakten och ännu inte gått
 // den vuxna björnen (inte ungarna), om den är här
 const denVuxna = (s: State) => bjornarOf(s).find(d => d.art === 'bjorn');
@@ -301,7 +309,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   } else satDjurHalsa(s, id, bk.blod, halsaOf(s, id).sar + bk.skador.reduce((a, w) => a + w.g, 0));
   const svara: string[] = [];
   let bar = false;
-  if (!folk.length) { if (!falld && alla[0]) bjornGarUndan(s, alla[0].x, alla[0].y); return; } // alla som slogs är döda
+  if (!folk.length) { if (!falld) bjornGarUndan(s, bk.x, bk.y); return; } // alla som slogs är döda
   rovdjurOverlevt(s, st.kampar); // tecknen för den som överlevde björnen och de som såg det (steg 16.3.213)
   if (vinnare !== -1) { ambeteStrid(s, vinnare === 0, folk); if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; } // hersirens ämbete, och en vunnen strid i ledarens framgång (steg 15.4.9)
   folk.forEach(p => {
@@ -326,7 +334,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   if (jakt || harSlagits(st)) { log(s, text, 'world', folk.map(p => p.id)); notis(s, 'strid', text, folk.map(p => p.id), { x: Math.floor(folk[0].x), y: Math.floor(folk[0].y) }); } // (steg B.18)
   if (jakt) kronikaBer(s, falld ? 'k_bjornjakt' : 'k_bjornjaktMiss', folk[0].id, { folk: namn, svara: svaraT, de: folk.length > 1 ? 'de' : han(folk[0]) }); // en ensam jägare är ingen de (steg 15.1.115)
   else if (harSlagits(st)) kronikaBer(s, 'k_bjornAnfall', folk[0].id, { folk: namn, svara: svaraT });
-  if (!falld) bjornGarUndan(s, folk[0].x, folk[0].y); // björnen som vunnit eller gett upp går bort från byn (steg 9.2.30)
+  if (!falld) bjornGarUndan(s, bk.x, bk.y); // björnen som vunnit eller gett upp går bort från byn (steg 9.2.30), från där den är: den som flytt dyker inte upp hos den skadade igen (steg 16.3.485)
 }
 EFTER.bjorn = (s, efter, vinnare, g) => bjornSlut(s, efter, vinnare, g as KartStrid);
 

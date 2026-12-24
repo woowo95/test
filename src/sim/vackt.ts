@@ -15,11 +15,11 @@ import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar } from './varde';
 import { radVaror, sakerIGrupp, VARUGRUPP_IDS, VarugruppId } from './priser';
-import { isFood, SAK_LIST, SAKER } from './saker';
+import { isFood, SAKER } from './saker';
 import { rattInfo, TILLAGNING } from './ratter';
 import { ar_vatska } from './vatskor';
-import { amountOf, isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf, wearRate } from './lager';
-import { newTing } from './agande';
+import { isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf } from './lager';
+import { newTing, tingOf } from './agande';
 import { planeraHus, platsRunt } from './byggplan';
 import { bitsOf, housesOf, Hus, husRutor, iHusRek, touch } from './byggnad';
 import { bedFor, bitFardig, workOn } from './bygg';
@@ -164,10 +164,10 @@ function vackKlar(s: State, b: State) {
   useMap(s);
 }
 
-// byn går i slagen: raden står still för sina regler medan byn lever (steg 11.13.12)
-function vaknar(s: State, b: State) { const r = s.varld && radNr(s.varld, b.vackt); if (r) r.vaken = 1; }
+// raden står still för sina regler från det att byn byggs ur den tills den somnar (steg 11.13.12 och 16.3.434): bara en av dem ändras
+function vaknar(r: VarldRad) { r.vaken = 1; }
 // ---------- väckningen i skeden (steg 11.13.8) ----------
-// När ett sällskap ger sig av mot en by i världen börjar byn väckas: radens tal fryses (en kopia i byn), och varje rad i BYGGARE
+// När ett sällskap ger sig av mot en by i världen börjar byn väckas: radens tal fryses (en kopia i byn), raden räknas som väckt (vaknar), och varje rad i BYGGARE
 // räknas vid en känd tid under resan, jämnt fördelade från avfärden till starten. Starten är den väntade ankomsten (vägens dygn,
 // vagDygn) minus inkörningen (VACKT.inkorning), eller avfärden om resan är kortare. Sedan går byn i slagen med huvudbyn, så att
 // den har levt en stund när sällskapet kommer. Tiderna ligger i världens kö, så levande läge och ikappräkning ger samma by
@@ -176,6 +176,7 @@ export function borjaVacka(s: State, nr: number, t0: number, dygn: number) {
   if (!vl || !r || r.nr === vl.huvud || r.sort !== 'by' || !lever(vl, r) || r.tal.folk < 1 || s.vackta?.some(b => b.vackt === nr)) return undefined;
   const start = Math.max(t0, t0 + dygn * DAY - VACKT.inkorning * HOUR);
   const b = vacktGrund(s, r, start);
+  vaknar(r);
   b.vackI = 0; b.vackRad = JSON.parse(JSON.stringify(r));
   (s.vackta ??= []).push(b);
   useMap(s);
@@ -189,7 +190,7 @@ KOHANDELSER.vackSteg = (s, _vl, p) => {
   useMap(b);
   BYGGARE[b.vackI!].bygg(b, s, b.vackRad);
   b.vackI!++;
-  if (b.vackI! >= BYGGARE.length) { vackKlar(s, b); vaknar(s, b); count(s, 'vackt'); }
+  if (b.vackI! >= BYGGARE.length) { vackKlar(s, b); count(s, 'vackt'); }
   useMap(s);
 };
 // en väckt by somnar när inget sällskap längre är på väg dit eller där, och det byn ändrat skrivs till raden (somna i vacktsomna.ts)
@@ -212,8 +213,8 @@ PERIODRADER.push({ namn: 'väckta byar som somnar', period: 'timme', fn: s => va
 // testknappen: raden nr väcks genast och går i slagen med huvudbyn tills den somnar av sig själv eller testknappen trycks igen
 export function vackTest(s: State, nr: number) {
   if (s.vackta?.some(b => b.vackt === nr)) { for (const b of s.vackta.filter(x => x.vackt === nr)) somna(s, b); s.vackta = s.vackta.filter(b => b.vackt !== nr); if (!s.vackta.length) delete s.vackta; return undefined; }
-  const b = vackBy(s, nr);
-  if (b) { b.vackHall = 1; (s.vackta ??= []).push(b); vaknar(s, b); }
+  const b = vackBy(s, nr), r = s.varld && radNr(s.varld, nr);
+  if (b && r) { b.vackHall = 1; (s.vackta ??= []).push(b); vaknar(r); }
   return b;
 }
 
@@ -280,18 +281,22 @@ export function byggPlatser(b: State, r: VarldRad) {
   }
 }
 // ett planerat hus byggs färdigt på en gång: träden och stubbarna på platsen är borta, alla delar är klara, och den sista byggs
-// av en bybo som vanligt (workOn), så att huset blir färdigt som andra hus
+// av en bybo som vanligt (workOn), så att huset blir färdigt som andra hus. En utbyggnad räknas som det större huset från början:
+// väggen som öppnas har aldrig stått där, så den ger inget virke tillbaka, och golvet i öppningen (slutUt i bygg.ts) byggs också
 export function byggFardigt(b: State, h: Hus) {
-  const bs = bitsOf(b).filter(q => q.hus === h.id), p = living(b)[0];
-  if (!bs.length || !p) return;
-  const g = groundOf(b), hel = h.ut ? { ...h, rek: h.ut.rek } : h; // ett hus som byggs ut: marken röjs för hela huset som det blir (slutUt i bygg.ts)
-  for (const i of kronaOver(b, hel)) g.trees[i] = 0;
-  const rutor = new Set([...husRutor(hel), ...bs.map(q => q.y * W + q.x)]); // också delarna utanför husets rektanglar (ett minne från före rektanglarna)
+  const p = living(b)[0], helt = h.ut ? { ...h, rek: h.ut.rek } : h;
+  if (!p || !bitsOf(b).some(q => q.hus === h.id)) return;
+  const g = groundOf(b);
+  for (const i of kronaOver(b, helt)) g.trees[i] = 0;
+  const rutor = new Set([...husRutor(helt), ...bitsOf(b).filter(q => q.hus === h.id).map(q => q.y * W + q.x)]); // också delarna utanför husets rektanglar (ett minne från före rektanglarna)
   for (const i of rutor) g.trees[i] = 0;
   b.stubbar = b.stubbar?.filter(k => !rutor.has(k.y * W + k.x));
-  for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
-  touch(b);
-  workOn(b, p, bs[bs.length - 1], 3600);
+  for (let bs = bitsOf(b).filter(q => q.hus === h.id); bs.length; bs = bitsOf(b).filter(q => q.hus === h.id && q.b < 1)) {
+    for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
+    for (const q of bs) if (h.ut?.oppnas.some(([x, y]) => q.x === x && q.y === y)) q.mat = 0;
+    touch(b);
+    if (!workOn(b, p, bs[bs.length - 1], 3600)) break;
+  }
   const inne = (b.stackar ?? []).filter(a => iHusRek(h, a.x, a.y));
   b.stackar = (b.stackar ?? []).filter(a => !inne.includes(a));
   for (const a of inne) put(b, a.k, a.n, a.ag, a.c);
@@ -406,7 +411,10 @@ function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: n
 // förråden och ägandet: radens mat (portioner) och rikedom (grundvärde) blir hela saker, som i ruinen och handlarens last: bland
 // det byn kan göra (sakens tek) dras saker med byns slump, tills gruppens del är slut. Rikedomen som inte redan står i husen och
 // maten delas på varugrupperna som radens tillgång (radVaror). Maten väljs efter hur länge den håller: det som ligger i ett förråd är
-// det som inte ruttnat. Maten är en del av rikedomen: räcker den inte till dyr mat har byn mer av den billiga (matVikt).
+// det som inte ruttnat. Maten är en del av rikedomen: räcker den inte till dyr mat har byn mer av den billiga (matVikt), och ingen
+// sort tas som gör att resten av portionerna inte ryms i rikedomen ens i den billigaste (steg 16.3.444).
+// Allt som lagts ut räknas, också det som inte fått plats i lagret (utlagt). Förrådshuset är en del av husen: byggs det för det som
+// lagts ut dras maten och varorna om när det står, så att de får resten av rikedomen.
 // Varje sak ägs av en vuxen, dragen efter slumpen; redskapen blir ting hos sin ägare. Silvret är radens.
 // Delningen (stepDelning) räknas efteråt, som i en by som lever. Raden ändras inte
 // En rätt görs med sin tillagnings teknik (TILLAGNING), och rättens varianter efter hur länge den håller är samma sorts mat: vikten
@@ -432,13 +440,14 @@ export function byggForrad(b: State, r: VarldRad) {
   const agare = () => (vuxna.length ? vuxna[Math.floor(rnd(b, 'vackt') * vuxna.length)] : b.people[0])?.id;
   const varor = radVaror({ ...r, varor: r.varor ? { ...r.varor } : undefined });
   const ovriga = VARUGRUPP_IDS.filter(g => g !== 'mat'), radSum = ovriga.reduce((a, g) => a + (varor[g] ?? 0), 0);
-  const dra = (g: VarugruppId, budget: number, per: (k: string) => number, vikt: (l: string[], kvar: number) => (k: string) => number, drog?: (k: string, n: number) => void) => {
+  // ryms = så många av sorten som får plats i det som är kvar av delen, per = vad en sak tar av den
+  const dra = (g: VarugruppId, budget: number, per: (k: string) => number, ryms: (k: string, kvar: number) => number, vikt: (l: string[], kvar: number) => (k: string) => number, drog?: (k: string, n: number) => void) => {
     const l = (g === 'mat' ? matSorter(r) : sakerIGrupp(g).filter(k => VACKSAK(k, tek))).filter(k => per(k) > 0);
     while (l.length && budget > 0) { // varje varv tar något ur delen eller stryker en sort som inte ryms
       const w = vikt(l, budget), tot = l.reduce((a, k) => a + w(k), 0);
       let x = rnd(b, 'vackt') * tot, k = l[0];
       for (const q of l) { x -= w(q); if (x < 0) { k = q; break; } }
-      const n = Math.min(1 + Math.floor(rnd(b, 'vackt') * (SAKER[k]!.redskap ? 1 : SAKER[k]!.stack ?? 5)), Math.floor(budget / per(k)));
+      const n = Math.min(1 + Math.floor(rnd(b, 'vackt') * (SAKER[k]!.redskap ? 1 : SAKER[k]!.stack ?? 5)), Math.floor(ryms(k, budget)));
       if (n <= 0) { l.splice(l.indexOf(k), 1); continue; }
       const ag = agare();
       if (ag === undefined) return;
@@ -447,34 +456,57 @@ export function byggForrad(b: State, r: VarldRad) {
       drog?.(k, n);
     }
   };
-  const redan = SAK_LIST.filter(k => isFood(k)).reduce((a, k) => a + amountOf(b, k), 0); // fröna som är mat (fälten, steg 11.13.20)
-  const sorter = new Map<string, number>();
-  for (const k of matSorter(r)) sorter.set(matSort(k), (sorter.get(matSort(k)) ?? 0) + 1);
+  const mat = matSorter(r), billigast = Math.min(...mat.map(grundvarde)), sorter = new Map<string, number>();
+  for (const k of mat) sorter.set(matSort(k), (sorter.get(matSort(k)) ?? 0) + 1);
   if (r.tal.silver >= 1) laggIn(b, 'silver', Math.floor(r.tal.silver), agare()); // silvret är en del av rikedomen
-  const fore = rikedomDelar(b);
-  let matVarde = r.tal.rikedom - fore.hus - fore.forrad - fore.redskap; // det maten kan vara värd
-  dra('mat', Math.floor(r.tal.mat - redan), () => 1, (l, kvar) => matVikt(l, k => (SAKER[k]!.haller ?? 10) / (sorter.get(matSort(k)) ?? 1), matVarde / kvar), (k, n) => { matVarde -= n * grundvarde(k); });
-  iLagret(b); // det som ligger utanför lagret räknas inte i rikedomen, men förrådshuset som maten behöver gör det
-  const d = rikedomDelar(b), kvar = Math.max(0, r.tal.rikedom - d.hus - d.forrad - d.redskap); // det som inte redan står i husen och maten
-  for (const g of ovriga) dra(g, radSum > 0 ? kvar * (varor[g] ?? 0) / radSum : 0, grundvarde, () => () => 1);
-  iLagret(b);
+  const redan = stacksOf(b).reduce((a, q) => a + (isFood(q.k) ? q.n : 0), 0); // fröna som är mat (fälten, steg 11.13.20)
+  // maten och varorna läggs ut. true = byn byggde ett förrådshus åt dem
+  const laggUt = () => {
+    let matVarde = r.tal.rikedom - utlagt(b); // det maten kan vara värd
+    // av en sort som är dyrare än den billigaste ryms så många att de andra portionerna (kvar) har råd att vara av den billigaste
+    dra('mat', Math.floor(r.tal.mat - redan), () => 1, (k, kvar) => Math.min(kvar, grundvarde(k) > billigast ? (matVarde - kvar * billigast) / (grundvarde(k) - billigast) : kvar),
+      (l, kvar) => matVikt(l, k => (SAKER[k]!.haller ?? 10) / (sorter.get(matSort(k)) ?? 1), matVarde / kvar), (k, n) => { matVarde -= n * grundvarde(k); });
+    if (iLagret(b)) return true;
+    const kvar = Math.max(0, r.tal.rikedom - utlagt(b)); // det som inte redan står i husen, maten och det andra som lagts ut
+    for (const g of ovriga) dra(g, radSum > 0 ? kvar * (varor[g] ?? 0) / radSum : 0, grundvarde, (k, v) => v / grundvarde(k), () => () => 1);
+    return iLagret(b);
+  };
+  const stackar = structuredClone(stacksOf(b)), ting = new Set(tingOf(b).map(t => t.id));
+  if (!laggUt()) return;
+  b.stackar = []; b.ting = tingOf(b).filter(t => ting.has(t.id)); changed(b);
+  for (const a of stackar) put(b, a.k, a.n, a.ag, a.c);
+  laggUt();
+}
+// värdet av allt som hittills lagts ut i byn: rikedomen, och det som ligger utanför lagret med sitt grundvärde
+function utlagt(b: State) {
+  const d = rikedomDelar(b);
+  return d.hus + d.redskap + stacksOf(b).reduce((v, a) => v + (isStored(b, a.x, a.y) ? 0 : a.n * a.c * grundvarde(a.k)), d.forrad);
+}
+// plats för allt som lagts ut, och ett förrådshus om byn vill ha ett (BYGGNADER.forrad). Huset flyttar lagerplatser som ligger i vägen, så
+// det som då hamnar utanför får plats igen när det står. true = huset byggdes
+function iLagret(b: State) {
+  gorPlats(b);
+  const a = BYGGNADER.forrad.akut(b);
+  // byggaren lägger förrådshuset en gång; att det byggs ut eller får sällskap sker när byn lever, så att återbygget (steg 11.13.22) inte lägger ett nytt vid varje besök
+  const h = a.v > 0 && !housesOf(b).some(q => q.fn === 'forrad') && kanTimra(b) ? planeraHus(b, 'forrad', a) : undefined;
+  if (!h) return false;
+  byggFardigt(b, h);
+  gorPlats(b);
+  return true;
 }
 // det som inte fått plats i lagret ligger bredvid: byn gör lagret större eller en ny lagerplats, som när den lever (lagerStorre
-// och lagerNy), och lägger in det som låg utanför. Sedan ett förrådshus om byn vill ha ett (BYGGNADER.forrad)
-function iLagret(b: State) {
+// och lagerNy), och lägger in det som låg utanför. Radens mat och rikedom är det som ligger i förrådet, så här får allt plats, också det som
+// inte tar skada ute och därför inte ger något lagerbehov när byn lever (steg 16.3.123)
+function gorPlats(b: State) {
   for (let n = 0; n < 40; n++) {
     // det som ligger bredvid en lagerplats räknas i förrådet men tar ingen ny plats, så det läggs också in: annars saknar det alltid
     // plats, och varje ny lagerplats blir av dess sort (bristSort) medan maten blir kvar ute (steg 16.3.273)
     const bredvid = new Set(overflow(b)), ute = stacksOf(b).filter(a => bredvid.has(a) || !isStored(b, a.x, a.y));
-    // det som inte tar skada ute ger inget lagerbehov (steg 16.3.123), men radens mat är den som ligger i förrådet, också honungen
-    if (!ute.some(a => !isStored(b, a.x, a.y) && (wearRate(a.k) > 0 || isFood(a.k)))) break;
+    if (!ute.some(a => !isStored(b, a.x, a.y))) break;
     if (!lagerStorre(b) && !lagerNy(b)) break;
     b.stackar = (b.stackar ?? []).filter(a => !ute.includes(a));
     for (const a of ute) put(b, a.k, a.n, a.ag, a.c);
   }
-  const a = BYGGNADER.forrad.akut(b);
-  // byggaren lägger förrådshuset en gång; att det byggs ut eller får sällskap sker när byn lever, så att återbygget (steg 11.13.22) inte lägger ett nytt vid varje besök
-  if (a.v > 0 && !housesOf(b).some(h => h.fn === 'forrad') && kanTimra(b)) { const h = planeraHus(b, 'forrad', a); if (h) byggFardigt(b, h); }
 }
 // testknappen Väck: den närmaste levande grannbyn till huvudbyn väcks, eller somnar om den redan är väckt
 export function vackTestNarmast(s: State): { ok: boolean; text: string } {

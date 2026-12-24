@@ -11,14 +11,14 @@ import { blocked, freeNear } from './byggnad';
 import { Djur, FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, faglarFlygerBort, faglarOf, djurOf, dragOf, flockArtAv, flockOf, flockUt, gruppFlyr, halsaOf, satDjurHalsa, skrammande } from './djur';
 import { lamnaFallt, rymsDjuret, styckaFallt } from './styckning';
 import { KartStrid, djurSpel, kartStridBorja, kartStrider, stridRaknas } from './kartstrid';
-import { carryKind, changed, isCarrying, minska, stacksOf } from './lager';
+import { carryKind, changed, minska, stacksOf } from './lager';
 import { EFTER, Efter, STRIDSLAG } from './efterstrid';
 import { alive, byId, count, forstaGang, gjort, log, ova, stat } from './folk';
 import { skada } from './halsa';
 import { groundOf, markslag, tileOf } from './mark';
 import { DJUR } from './redskap';
 import { avst, clamp, rnd } from './slump';
-import { KAST, SLAGSMAL, STRID, VAPEN, Vapen, StridRad, Uppstallning, ammoHar, bastaBurna, chansMot, djurKampe, efterKampen, nyStrid, personKampe, vadretIStriden, vapnetsAmmo } from './strid';
+import { KAST, SLAGSMAL, STRID, VAPEN, Vapen, StridRad, Uppstallning, ammoHar, bastaBurna, harUtbyte, chansMot, djurKampe, efterKampen, nyStrid, personKampe, vadretIStriden, vapnetsAmmo } from './strid';
 import { isLight } from './tid';
 import { H, HOUR, Jaktkast, Person, Smyg, SEC, State, T, Task, W, inMap } from './typer';
 import { getMap, hash } from './karta';
@@ -471,9 +471,9 @@ export function jaktSteg(s: State, p: Person, tk: Task, dtSec: number) {
     s.now = slut - left * SEC;
     if (tk.kast) left -= kastSteg(s, p, tk, left);
     else if (tk.smyg) left -= jaktSmyg(s, p, tk, left);
-    else if (tk.styckTill && tk.styckTill > s.now) left -= Math.min(left, (tk.styckTill - s.now) / SEC); // styckar bytet
+    else if (tk.styckTill && tk.styckTill > s.now) left -= Math.min(left, Math.max(1e-3, (tk.styckTill - s.now) / SEC)); // styckar bytet
     else if (jaktKrok.hem(s, p, tk)) break;
-    else if (jaktForsok(s, p, tk) < 0) { if (tk.phase === 'do' && isCarrying(tk)) tk.until = s.now; break; } // inget djur nära: hen går dit det finns djur eller letar vidare
+    else if (jaktForsok(s, p, tk) < 0) { if (tk.phase === 'do' && harUtbyte(tk)) tk.until = s.now; break; } // inget djur nära: hen går dit det finns djur eller letar vidare
   }
   s.now = slut;
 }

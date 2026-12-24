@@ -88,18 +88,19 @@ export function nyLedareUrBy(vl: Varlden, r: VarldRad, p: { name: string; sex: '
 
 // byn har somnat (vacktsomna.ts, steg 16.3.355) och ledaren lever fast dödsdagen kom medan byn var väckt (posten i kön gjorde då
 // ingenting): en ny dödsdag räknas ur hens ålder nu, med samma risk som när hen tillsattes, och läggs i kön. Nyckeln, och därmed
-// egenskaperna, är densamma
+// egenskaperna, är densamma. Är ledaren redan död (gästen som dog i huvudbyn, dodHemma i klaner.ts) kommer bytet i stället nu
 export function nyDodsdag(vl: Varlden, r: VarldRad, t: number) {
   const l = radLedare(r);
   if (!l) return;
   const hens = (p: KoPost) => p.typ === 'ledare' && p.sak === r.nr && p.data?.nyckel === l.nyckel;
   if (l.dor! > t && vl.ko?.some(hens)) return;
+  const dod = borta(r, l);
   vl.ko = vl.ko?.filter(p => !hens(p)); // (en post som passerat i byns tid men inte räknats än i världens)
-  l.dor = Math.max(t + 1, Math.round(l.fodd + dodsAlder((t - l.fodd) / DAY, hash3(vl.fro, r.nr, Math.floor(t / SEC), 0x444f4453)) * DAY));
+  l.dor = dod ? t : Math.max(t + 1, Math.round(l.fodd + dodsAlder((t - l.fodd) / DAY, hash3(vl.fro, r.nr, Math.floor(t / SEC), 0x444f4453)) * DAY));
   laggIKo(vl, l.dor, 'ledare', { sak: r.nr, data: { nyckel: l.nyckel! } });
 }
 
-// ledaren dör vid sin tid: en ny tillsätts i en by som lever. I en väckt by (r.vaken) avgör byn själv vem som lever och leder (steg 16.3.355)
+// ledaren dör vid sin tid: en ny tillsätts i en by som lever. I en väckt by (r.vaken, också medan den byggs, steg 16.3.434) avgör byn själv vem som lever och leder (steg 16.3.355)
 KOHANDELSER.ledare = (_s: State, vl: Varlden, p) => {
   const r = radNr(vl, p.sak), l = r && radLedare(r);
   if (!r || r.vaken || !l || l.nyckel !== p.data?.nyckel) return;

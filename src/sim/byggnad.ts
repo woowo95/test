@@ -197,6 +197,8 @@ export function gridOf(s: State): Grid {
   const gr = groundOf(s); gr.solid = solid; gr.built = built; gr.vag = vag; // de färdiga vägarna: på myren tar de bort bromsen (markFart i vag.ts, steg 12.1.7)
   return g;
 }
+// en tänkt kopia av byn med samma bitar har samma rutnät (byggplan.ts, steg 16.3.469)
+export const delaRutnat = (fran: State, till: State) => { grids.set(till, gridOf(fran)); };
 export const bitAt = (s: State, x: number, y: number) => gridOf(s).at.get(Math.floor(y) * W + Math.floor(x));
 export const isWall = (s: State, x: number, y: number) => inMap(x, y) && gridOf(s).solid[tileOf(x, y)] === 1;
 // man kan inte stå här: vatten eller en vägg

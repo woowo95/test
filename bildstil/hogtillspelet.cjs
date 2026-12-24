@@ -6,7 +6,7 @@ const hog = JSON.parse(las(H)); let reg = las(R);
 for (const id of process.argv.slice(2)) {
   const b = hog[id]; if (!b) throw new Error(`${id} finns inte i hogbilder.json`);
   const w = b.rader[0].length, h = b.rader.length, f = `${__dirname}/bilder/${id}.json`, d = JSON.parse(las(f));
-  if (w > 16 || h > 19 || b.rader.some(r => r.length !== w || [...r].some(c => c !== '.' && !b.pal[c]))) throw new Error(`${id}: ryms inte i rutan, eller fel i raderna`);
+  if (b.rader.some(r => r.length !== w || [...r].some(c => c !== '.' && !b.pal[c]))) throw new Error(`${id}: fel i raderna`);
   const rad = reg.split('\n').find(r => r.includes(`{"id": "${id}",`)), ritad = d.ritad + 1;
   if (!rad) throw new Error(`${id} finns inte i bilder.json`);
   reg = reg.replace(rad, rad.replace(/"w": \d+, "h": \d+/, `"w": ${w}, "h": ${h}`).replace(/"ritad": \d+/, `"ritad": ${ritad}`));

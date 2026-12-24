@@ -41,8 +41,6 @@
     ['jarnpilar', 'Järnpilen', 'Samma pil med brett blad av järn, med kortare skaft. Bredvid ligger flintpilen, omritad på samma sätt.', 'pilar'],
     ['malt', 'Maltet', 'Samma korg full av gyllene korn, men mindre.'],
     ['ull', 'Ullen', 'Samma lockiga fäll med tofsar i hörnen, men mindre.'],
-    ['lok_nagra', 'Löken, några', 'Samma tre rödbruna lökar med grön blast och ljusa rötter, men mindre och tätare.', 'lok'],
-    ['lok_manga', 'Löken, många', 'Samma pyramid av sex rödbruna lökar med grön blast, men mindre och tätare.', 'lok'],
     ['pilar_nagra', 'Pilarna, några', 'Samma knippe med tre pilar, den mittersta högst, men med mindre spetsar och fjädrar. Bredvid ligger en ensam pil.', 'pilar'],
     ['pilar_manga', 'Pilarna, många', 'Samma bild som några pilar, som du valde förut, men med mindre spetsar och fjädrar. Bredvid ligger en ensam pil.', 'pilar'],
     ['torrgras_manga', 'Höstacken', 'Samma stack med en stör i toppen, men två punkter lägre.'],
