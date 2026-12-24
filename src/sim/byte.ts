@@ -62,6 +62,11 @@ export const BYTE = balans('byte', {
 
 export interface Vara { k: string; n: number; t?: Ting; djur?: number; nr?: number; q?: number; hus?: number; varde?: number; skrift?: Skrift; farg?: string; inne?: Ting['inne'] } // farg och inne = plaggets färg och vätskan i behållaren hos handlaren, som inte är ett ting i byn än (steg 15.3.11) // nr = redskapets ordningstal i gruppen när byn bjuder ut flera (1 = det första som lämnar byn, steg 12.1.201) // skrift = kartan på handlarens blad (steg 11.7.5) // hus = huset som byts (k = 'hus', en symbol på filten, steg 7.2.12), varde = vad det är värt i bytet
 // // q = kvaliteten på handlarens redskap, som inte är ett ting i byn än
+// vad en till av ett slag är värd för en part (steg 16.3.459), gånger grundvärdet, när parten har n fler av slaget än nu (n under
+// noll: färre) och andra enheter av samma behov: så många som behövs är värda bristen, de följande mindre och resten som överflöd.
+// Den i:te parten får är en(i - 1), och den i:te den ger är en(-i): samma värde åt båda hållen, så ingen vill ha tillbaka det den
+// nyss betalat med. id = behovet saken fyller (maten, redskapsgruppen eller saken själv), per = hur mycket en sak fyller av det
+export interface StyckVarde { id: string; per: number; en(n: number, andra?: number): number }
 // en part i ett byte. id = personens id, BYN för byn och ett negativt tal för handlaren. p = personen (bybon eller ingen)
 export interface Part {
   id: number;
@@ -69,7 +74,8 @@ export interface Part {
   p?: Person;
   x: number; y: number;
   varde(k: string): number; // hur mycket parten behöver en till av slaget k, gånger grundvärdet (behovAv i behov.ts)
-  kvar?(k: string, i: number): number; // vad den i:te av slaget k som parten ger bort är värd, gånger grundvärdet: ju färre kvar, desto mer, och den sista mest (byn, steg 12.1.188); saknas = varde(k) för varje
+  nytta?(k: string): StyckVarde; // samma värde, en sak i taget: av det parten får (farVarde) och räknat bakåt av det den ger (gerVarde, steg 16.3.459); saknas = varde(k) för varje
+  kvar?(k: string, i: number): number; // vad den i:te av slaget k som parten ger bort är värd, gånger grundvärdet, när det inte är nyttan räknad bakåt (handlarens vinst)
   kanner?(nr: number): number | undefined; // det parten vet om platsen nr i världen, som en karta värderas efter (steg 11.7.5)
   over(utom: readonly string[]): Vara[]; // det parten kan byta bort, utom slagen i utom
   lamna?(w: Vara): Vara; // saken lämnar parten (handlarens packning, byns förråd): ger det som lämnade
@@ -88,14 +94,46 @@ export function vardeAv(w: Vara, P: Part, kop: boolean) {
   const k = kartOf(w);
   return k ? kartVarde(k, kop ? P.kanner : undefined) * (w.t?.c ?? 1) : vardeOf(w) * P.varde(w.k);
 }
-// vad de n första av w (n = alla om inget anges) är värda för P när P ger bort dem: en efter en med det som blir kvar (P.kvar,
-// steg 12.1.188), annars n gånger värdet av en
-export function gerVarde(w: Vara, P: Part, n = w.n) {
-  if (!P.kvar || kartOf(w) || w.hus !== undefined || w.varde !== undefined) return n * vardeAv(w, P, false);
-  if (w.t) return n > 0 ? vardeOf(w) * P.kvar(w.k, w.nr ?? 1) : 0; // det n:te redskapet i gruppen värderas efter det som blir kvar när det och de före är borta
+// hur många av de n första som är värda lika mycket som den första. Värdet ändras bara åt ett håll, så det letas med dubblade steg
+export function likaManga(n: number, f: (i: number) => number) {
+  const x = f(1);
+  let lo = 1, hi = 1;
+  for (let steg = 1; hi < n; steg *= 2) { hi = Math.min(n, lo + steg); if (f(hi) !== x) break; lo = hi; }
+  if (lo === hi) return n;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (f(m) === x) lo = m; else hi = m; }
+  return lo;
+}
+function summa(n: number, f: (i: number) => number) {
   let v = 0;
-  for (let i = 1; i <= n; i++) v += P.kvar(w.k, i);
-  return v * vardeOf(w);
+  for (let i = 0; i < n - 1e-9;) { const m = Math.min(likaManga(Math.ceil(n - i - 1e-9), j => f(i + j)), n - i); v += m * f(i + 1); i += m; }
+  return v;
+}
+// en karta, ett hus och det som har ett eget värde är en enda sak och värderas som den är
+const enSak = (w: Vara) => !!kartOf(w) || w.hus !== undefined || w.varde !== undefined;
+// vad den i:te av w är värd för P när P ger bort den, gånger grundvärdet. Ett redskap som byn bjuder ut har sitt ordningstal i gruppen (nr)
+export function gerEn(w: Vara, P: Part): (i: number) => number {
+  const nyt = P.kvar || enSak(w) ? undefined : P.nytta?.(w.k), f = P.kvar ? (i: number) => P.kvar!(w.k, i) : nyt ? (i: number) => nyt.en(-i) : undefined;
+  if (!f || enSak(w)) { const v = vardeAv(w, P, false) / Math.max(1e-9, vardeOf(w)); return () => v; }
+  return w.t ? () => f(w.nr ?? 1) : f;
+}
+// vad de n första av w (n = alla om inget anges) är värda för P när P ger bort dem, en efter en med det som blir kvar (steg 12.1.188)
+export const gerVarde = (w: Vara, P: Part, n = w.n) => enSak(w) ? n * vardeAv(w, P, false) : summa(n, gerEn(w, P)) * vardeOf(w);
+// vad n av w är värda för P när P får dem, en efter en (steg 16.3.459). har = så många av slaget P redan fått i samma byte, och
+// andra = det P fått av annat som fyller samma behov
+export function farVarde(w: Vara, P: Part, n = w.n, har = 0, andra = 0) {
+  const nyt = enSak(w) ? undefined : P.nytta?.(w.k);
+  return nyt ? summa(n, i => nyt.en(har + i - 1, andra)) * vardeOf(w) : n * vardeAv(w, P, true);
+}
+// vad varorna v är värda för P som får dem alla: två slag som fyller samma behov delar på bristen
+export function farFor(v: readonly Vara[], P: Part) {
+  const slag = new Map<string, number>(), fyllt = new Map<string, number>();
+  let x = 0;
+  for (const w of v) {
+    const nyt = enSak(w) ? undefined : P.nytta?.(w.k), har = slag.get(w.k) ?? 0;
+    x += farVarde(w, P, w.n, har, nyt ? (fyllt.get(nyt.id) ?? 0) - har * nyt.per : 0);
+    slag.set(w.k, har + w.n); if (nyt) fyllt.set(nyt.id, (fyllt.get(nyt.id) ?? 0) + w.n * nyt.per);
+  }
+  return x;
 }
 // varorna i en mening (ordlagret, steg 6.7.1): "ett träspjut", "tre rötter och en flintkniv"
 // Lika saker räknas ihop på sakens id i den första förekomstens ordning, så att tio bälten blir "tio bälten av rep" (steg 16.1.18);

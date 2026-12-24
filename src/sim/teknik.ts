@@ -15,7 +15,7 @@ import { materialSak } from './klader';
 import { Act, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typer';
 import { balans } from './balans';
 import { naraByn } from './fynd';
-import { GRODOR } from './odling';
+import { GRODOR, froAttSa } from './odling';
 import { ACTS, forsokVad, type ActDef } from './handlingar';
 import type { SamtalDef } from './samtal';
 import { lartUt } from './relationer';
@@ -53,7 +53,7 @@ import { tanke } from './tankar';
 // `nivaprat`, `bredvid`, `larling`, `forlust`
 // antal (steg 16.2.10): när byns statistik stat vuxit med antal medan tekniken är öppen kommer en medelmåttig på den; text är det
 // byn gjort, med {n} för antalet
-export type Upptack = { slag: 'tid'; omr?: Act[] } | { slag: 'tillfalle'; nar: string } | { slag: 'antal'; stat: string; antal: number; text: string };
+export type Upptack = { slag: 'tid'; omr?: Act[] } | { slag: 'tillfalle'; nar: string; av?: readonly string[] } /* av = sakerna tillfället väntar på (steg 16.3.459) */ | { slag: 'antal'; stat: string; antal: number; text: string };
 export interface Tek {
   id: string; namn: string; text: string; effekt: string;
   omr: Act[]; // arbete där man kommer på den
@@ -120,10 +120,10 @@ export const TEKNIK: Tek[] = [
   { id: 'skrivpulpet', namn: 'Skrivpulpet', text: 'En lutande skiva av plankor att skriva vid, med en pall framför.', effekt: 'Vid pulpeten skrivs ett blad eller en del i en bok fortare och bättre än för hand vid elden.', omr: ['hantverk'], krav: ['pergament', 'snickarbank'], niva: 5, tid: 3, upptack: [{ slag: 'tid', omr: ['skriva', 'gora_pergament'] }], forsok: { vid: ['snickarbank'], skill: 'hantverk', vad: 'hur en skrivpulpet fogas' }, episk: '{namn} fogade en skrivpulpet att skriva vid.' }, // steg 10.6.11; tid i att skriva och göra pergament (16.3.315)
   { id: 'pergament', namn: 'Pergament och bläck', text: 'Skinnet skrapas tunt och spänns; sot av kol gnids med vatten.', effekt: 'Vid garvningsställningen blir ett skinn till fyra blad pergament, och kol och vatten blir bläck i en liten lerkruka.', omr: ['hantverk'], krav: ['garvning', 'stenhuggarplats'], niva: 4, tid: 6, upptack: [{ slag: 'tid', omr: ['garva', 'slakta'] }], forsok: { vid: ['garvning'], skill: 'hantverk', vad: 'hur skinn blir till pergament' }, episk: '{namn} kom på hur skinnet blir till blad att skriva på.' }, // steg 10.6.4
   { id: 'bryggkar', namn: 'Vin', text: 'Krossade bär med vatten som får stå och jäsa i ett kar, tills det blivit vin.', effekt: 'Byn bygger ett bryggkar och gör vin, som står i stora lerkrukor och blir bättre med tiden.', omr: ['koka_mat', 'grilla'], krav: ['kruka'], niva: 4, tid: 6, upptack: [{ slag: 'tid', omr: ['krossa_saft', 'samla'] }], forsok: { vid: ['grill'], skill: 'matlagning', vad: 'hur bär blir vin' }, episk: 'Bären i krukan hade börjat bubbla. {namn} smakade och förstod att det blivit något nytt.' }, // steg 9.6.12
-  { id: 'ol', namn: 'Öl', text: 'Korn som blöts, gror och torkas till malt, och jäser med vatten och rölleka i bryggkaret.', effekt: 'Byn gör öl, som står i stora lerkrukor.', omr: ['brygga'], krav: ['bryggkar', 'sadesodling'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har korn och har gjort vin' }], episk: 'Kornet hade grott, torkat och jäst. {namn} smakade det första ölet.' }, // steg 9.6.13
+  { id: 'ol', namn: 'Öl', text: 'Korn som blöts, gror och torkas till malt, och jäser med vatten och rölleka i bryggkaret.', effekt: 'Byn gör öl, som står i stora lerkrukor.', omr: ['brygga'], krav: ['bryggkar', 'sadesodling'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har korn och har gjort vin', av: ['korn'] }], episk: 'Kornet hade grott, torkat och jäst. {namn} smakade det första ölet.' }, // steg 9.6.13
   { id: 'sprit', namn: 'Sprit', text: 'Vin eller öl som kokas i en panna med lock, så att det starka stiger upp och samlas i röret.', effekt: 'Byn bygger en brännpanna på bryggkaret och bränner sprit av vin och öl, den starkaste drycken.', omr: ['brygga'], krav: ['ol'], niva: 6, tid: 12, upptack: [{ slag: 'antal', stat: 'brygt_ol', antal: 12, text: 'bryggt öl {n} gånger' }], forsok: { vid: ['bryggkar'], skill: 'matlagning', vad: 'hur vinet blir starkare' }, episk: 'Det droppade ur röret, klart som vatten. {namn} smakade och kände det bränna.' }, // steg 10.7.26
-  { id: 'mjod', namn: 'Mjöd', text: 'Honungskakor som löses i vatten och får jäsa i bryggkaret, tills det blivit mjöd.', effekt: 'Byn gör mjöd av honung, som står i stora lerkrukor och håller länge.', omr: ['brygga'], krav: ['bryggkar'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har honung och har gjort vin två gånger' }], episk: 'Honungen hade jäst i karet. {namn} smakade det första mjödet.' }, // steg 10.7.25
-  { id: 'sadesodling', rad: {barkraft:0.3}, namn: 'Sädesodling', text: 'Korn från handlarna som sås på fältet, och en del av skörden sparas till nästa sådd.', effekt: 'Byn kan odla korn.', omr: ['odla'], krav: ['odling'], niva: 2, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn får sitt första korn av handlarna' }] }, // steg 9.6.11
+  { id: 'mjod', namn: 'Mjöd', text: 'Honungskakor som löses i vatten och får jäsa i bryggkaret, tills det blivit mjöd.', effekt: 'Byn gör mjöd av honung, som står i stora lerkrukor och håller länge.', omr: ['brygga'], krav: ['bryggkar'], niva: 5, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn har honung och har gjort vin två gånger', av: ['honung'] }], episk: 'Honungen hade jäst i karet. {namn} smakade det första mjödet.' }, // steg 10.7.25
+  { id: 'sadesodling', rad: {barkraft:0.3}, namn: 'Sädesodling', text: 'Korn från handlarna som sås på fältet, och en del av skörden sparas till nästa sådd.', effekt: 'Byn kan odla korn.', omr: ['odla'], krav: ['odling'], niva: 2, tid: 1000, upptack: [{ slag: 'tillfalle', nar: 'När byn får sitt första korn av handlarna', av: ['korn'] }] }, // steg 9.6.11
   { id: 'lin', namn: 'Lin', text: 'Linfrön som sås på fälten, och skörden rötas innan den kan spinnas.', effekt: 'Byn kan odla lin.', omr: ['odla'], krav: ['odling'], niva: 2, tid: 6, upptack: [{ slag: 'tid', omr: ['odla', 'samla'] }] },
   { id: 'slanda', namn: 'Slända', text: 'En pinne med en tyngd som snurrar linet till tråd.', effekt: 'Med sländan spinner man lintråd var som helst.', omr: ['hantverk'], krav: ['lin'], niva: 3, tid: 6, upptack: [{ slag: 'tid' }] },
   { id: 'vavstol', rad: {rikedom:0.15,varme:0.1}, namn: 'Vävstol', text: 'En ram med vävtyngder av sten.', effekt: 'Vid vävstolen vävs tråden till lintyg.', omr: ['hantverk'], krav: ['slanda'], niva: 4, tid: 6, upptack: [{ slag: 'tid', omr: ['spinna', 'spinna_ull'] }], forsok: { vid: ['flatarbank'], skill: 'hantverk', vad: 'hur man väver tyg' }, episk: '{namn} band ihop en ram med tyngder av sten och vävde det första tyget.' },
@@ -477,19 +477,27 @@ const provbar = (s: State, t: Tek): t is Tek & { forsok: NonNullable<Tek['forsok
 // p är gammal nog, kan kraven men inte tekniken, och är skicklig nog
 const duger = (s: State, p: Person, t: Tek) => ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && p.skill[t.forsok!.skill] >= TEKTAL.forsokSkill;
 // försökets värde för byn, 0 till 1: den nyfiknaste som kunde pröva, som i valet (forsokChans)
-const forsokVarde = (s: State, t: Tek, matDygn: number, vedDygn: number) => Math.min(1, living(s).reduce((b, p) => !p.gast && duger(s, p, t) ? Math.max(b, forsokChans(s, p, matDygn, vedDygn) / TEKTAL.forsokChans) : b, 0));
+const forsokVarde = (s: State, t: Tek, matDygn: number, vedDygn: number, kan = duger) => Math.min(1, living(s).reduce((b, p) => !p.gast && kan(s, p, t) ? Math.max(b, forsokChans(s, p, matDygn, vedDygn) / TEKTAL.forsokChans) : b, 0));
 const kanForsoka = (s: State, p: Person, t: Tek) => provbar(s, t) && duger(s, p, t) && hasMaterial(s, t) && (r => !r.length || r.some(k => amountOf(s, k) >= 1))(forbrukas(t)) && (!t.forsok.vid.length || !!stationForsok(s, t));
-// försöken som väntar på materialet (steg 15.1.216): tekniker som någon i byn kunde pröva (canThink, oppen och färdigheten) men där
-// materialet saknas (hasMaterial). Det som går åt räknas som projektens brist (projektSaknarRakna i projekt.ts), med försökets
-// värde (forsokVarde)
-export function forsokSaknar(s: State, matDygn: number, vedDygn: number): { k: string[]; b: number }[] {
-  const ut: { k: string[]; b: number }[] = [];
+// p kunde komma på tekniken om materialet fanns: genom ett av de andra sätten, eller genom försöket med färdigheten det kräver
+const kundeKomma = (s: State, p: Person, t: Tek) => ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && (t.upptack.length > 0 || p.skill[t.forsok!.skill] >= TEKTAL.forsokSkill);
+// det teknikerna väntar på (steg 15.1.216 och 16.3.459): tekniker som någon i byn kunde komma på men där materialet saknas
+// (hasMaterial, och det tillfället väntar på). Det räknas som projektens brist (projektSaknarRakna i projekt.ts), med samma värde som
+// försöken (forsokVarde). Ett försök tar en av varje sak som går åt; annars räcker det att saken finns, hur många tekniker som än
+// väntar på den, och av ett frö så många som går att så nu
+export function forsokSaknar(s: State, matDygn: number, vedDygn: number): { k: string; n: number; b: number }[] {
+  const ut = new Map<string, { k: string; n: number; b: number; prov: number }>();
+  const lagg = (k: string, n: number, prov: number, b: number) => { const r = ut.get(k) ?? { k, n: 0, b: 0, prov: 0 }; r.prov += prov; r.n = Math.max(r.n, n, r.prov); r.b = Math.max(r.b, b); ut.set(k, r); };
   for (const t of TEKNIK) {
-    if (!provbar(s, t) || hasMaterial(s, t)) continue;
-    const b = forsokVarde(s, t, matDygn, vedDygn);
-    if (b > 0) ut.push({ k: forbrukas(t), b });
+    if (!oppen(s, t)) continue;
+    const till = tillfalle(t)?.av?.filter(k => !harSak(s, k)) ?? [], utan = !hasMaterial(s, t);
+    if (!utan && !till.length) continue;
+    const b = forsokVarde(s, t, matDygn, vedDygn, kundeKomma);
+    if (b <= 0) continue;
+    if (utan && provbar(s, t) && living(s).some(p => !p.gast && duger(s, p, t))) for (const k of forbrukas(t)) lagg(k, 1, 1, b);
+    else for (const k of [...utan ? forbrukas(t).filter(k => !harSak(s, k)) : [], ...till]) lagg(k, Math.max(1, froAttSa(s, k)), 0, b);
   }
-  return ut;
+  return [...ut.values()];
 }
 // försöken som väntar på en plats (steg 16.3.486): tekniker som ingen i byn kan men någon kunde pröva fram om en station av en av
 // sorterna vid stod där. Materialet finns eller går att skaffa (kan, samma fråga som för projekten i stationsvarde.ts). En som kan prövas utan station eller vid en station byn redan har väntar inte.

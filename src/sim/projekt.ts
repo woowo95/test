@@ -556,8 +556,7 @@ export function projektSaknarRakna(s: State) {
     if (B.mat || budgetAndel(s, del.id) <= 0) continue;
     for (const [q, n] of Object.entries(B.saknar(s))) lagg(q, Math.floor(n + 1e-9), 1, true);
   }
-  // materialet till ett försök som väntar på det (steg 15.1.216): en av varje sak som går åt, med försökets värde
-  for (const f of forsokSaknar(s, foodDays(s), woodDays(s))) for (const q of f.k) lagg(q, 1, f.b);
+  for (const f of forsokSaknar(s, foodDays(s), woodDays(s))) lagg(f.k, f.n, f.b); // materialet teknikerna väntar på (steg 15.1.216 och 16.3.459)
   for (const k in m) m[k].n = Math.max(0, m[k].beh + (m[k].bud ?? 0) - bynsDel(s, k));
   s.projektSaknar = Object.keys(m).length ? m : undefined;
 }

@@ -91,6 +91,11 @@ satKo({
   tappa: s => karen(s).filter(k => k.sats?.klar || k.bran && k.bran.kvar <= 0).length * BRYGG.tappMin,
   branna: s => kanNagon(s, 'sprit') && karen(s).some(k => k.med?.includes('brannpanna')) ? Math.max(0, Math.ceil(villHaAv(s, 'sprit' as Materialslag) - vatskaAv(s, 'sprit') - 1e-9)) * BRYGG.brannMin : 0,
 });
+// det bryggden har bruk för (steg 16.3.459): det en sats tar av varje dryck som någon kan brygga, byn har ett kar till och vill ha mer av,
+// och kornet till maltet när det saknas
+const bryggSaknas = (s: State) => karen(s).length ? BRYGD_LIST.filter(v => kanNagon(s, BRYGD[v].tek) && vatskaAv(s, v) + iKaren(s, v) < villHaAv(s, v as Materialslag)) : [];
+for (const k of new Set(BRYGD_LIST.flatMap(v => Object.keys(BRYGD[v].av)))) nyttVarubruk(k, s => bryggSaknas(s).reduce((n, v) => Math.max(n, BRYGD[v].av[k] ?? 0), 0));
+nyttVarubruk('korn', s => bryggSaknas(s).some(v => amountOf(s, 'malt') < (BRYGD[v].av.malt ?? 0)) && !maltHanger(s) ? BRYGG.maltKorn : 0);
 const maltHanger = (s: State) => torkarna(s).some(t => (t.tork ?? []).some(q => q.k === MALTKORN));
 export const MALTKORN = 'maltkorn'; // det blötta kornet som hänger på torkställningen
 // kornet blöts och hängs upp (KLAR för malta)
@@ -185,6 +190,7 @@ export function stepBrygg(s: State, dt = 3600) {
 export type { VatskaId };
 import { TORK, torkarna } from './matlagning';
 import { utsadeKrok } from './ratter';
+import { nyttVarubruk } from './varubruk';
 import { TEK, upptack } from './teknik';
 import { rnd } from './slump';
 import { amountOf } from './lager';

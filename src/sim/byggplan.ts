@@ -938,7 +938,7 @@ export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { sal
   const pris = husAffarPris(s, kopare, saljare, bud, salj, hog);
   const M = personPart(s, kopare), G0 = saljare ? personPart(s, saljare) : bynPart(s, kopare.x, kopare.y, bud);
   if (!kanTaHus(M)) return false;
-  const G = { ...G0, varde: () => 1 }; // betalningen räknas i grundvärdet
+  const G = { ...G0, varde: () => 1, nytta: undefined }; // betalningen räknas i grundvärdet
   // hela familjen lägger ihop (steg 9.2.110): det var och en kan avvara, i samma ordning som i ett vanligt byte (betalaAv i behov.ts)
   const varor = familjen(s, kopare, h.ag).flatMap(m => betalVaror(personPart(s, m), G, ['hus']).map(w => ({ ...w, m })))
     .sort((a, b) => b.ut / b.in - a.ut / a.in || +!!a.t - +!!b.t);

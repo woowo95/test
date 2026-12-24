@@ -17,6 +17,7 @@ import { FOREST, VAG } from './vag';
 import { knows, tankePa } from './teknik';
 import { bynsDel, egnaMatDygn, familjMatDygn, getable, payable, takeMaterial } from './behov';
 import { utsadeKrok } from './ratter';
+import { nyttVarubruk } from './varubruk';
 import { ledigaRedskap, ledigtTing, nTools, slitTing, tingOf, wearTool } from './agande';
 import { FORDON, FORDON_TAL, fordonI, lediga } from './fordon';
 import { tamEg } from './tamdjur';
@@ -247,11 +248,14 @@ export function sammanfatta(f: Falt) {
 // grödorna som kan sås nu, den bästa först: de som hinner mogna före istiden med marginal efter frosttåligheten
 // Vilken gröda som sås avgörs av en poäng över alla rader i GRODOR (steg 9.6.11): skörden per ruta gånger grundvärdet och hur
 // mycket byn saknar av den, för de grödor som hinner mogna före istiden (med större marginal för den som tål mindre frost) och som någon kan odla
+// grödan hinner mogna före istiden, med marginal efter frosttåligheten. En flerårig gröda vilar över istiden (steg 9.7.9)
+const mognar = (g: GrodaSlag, d: number) => !!(GRODOR[g] as GrodaDef).flerarig && d > 0 || d >= GRODOR[g].dygn + Math.max(ODLING.margMin, ODLING.margBas + ODLING.margFrost * (GRODOR[g].frost - ODLING.margRef));
+const paFalt = (g: GrodaSlag) => ((GRODOR[g] as GrodaDef).plats ?? 'falt') === 'falt';
 // grödans poäng: skörden per ruta gånger grundvärdet, hur mycket byn saknar av den och det projekten saknar av det som görs av den
 export const grodaPoang = (s: State, g: GrodaSlag, folk = Math.max(1, living(s).length)) => GRODOR[g].perRuta * grundvarde(GRODOR[g].sak) * clamp(1 - amountOf(s, GRODOR[g].sak) / (folk * ODLING.villPer), 0.1, 1) * (1 + ODLING.projektVikt * projektenSaknar(s, GRODOR[g].sak));
 export function grodorNu(s: State): GrodaSlag[] {
   const d = dygnTillIstid(s), folk = Math.max(1, living(s).length);
-  const kan = (Object.keys(GRODOR) as GrodaSlag[]).filter(g => ((GRODOR[g] as GrodaDef).plats ?? 'falt') === 'falt' && ((GRODOR[g] as GrodaDef).flerarig && d > 0 || d >= GRODOR[g].dygn + Math.max(ODLING.margMin, ODLING.margBas + ODLING.margFrost * (GRODOR[g].frost - ODLING.margRef))) && /* en flerårig gröda vilar över istiden (steg 9.7.9) */ (!(GRODOR[g] as GrodaDef).tek || living(s).some(p => knows(p, (GRODOR[g] as GrodaDef).tek!))));
+  const kan = (Object.keys(GRODOR) as GrodaSlag[]).filter(g => paFalt(g) && mognar(g, d) && (!(GRODOR[g] as GrodaDef).tek || living(s).some(p => knows(p, (GRODOR[g] as GrodaDef).tek!))));
   return kan.map(g => ({ g, p: grodaPoang(s, g, folk) })).sort((a, b) => b.p - a.p || a.g.localeCompare(b.g)).map(x => x.g);
 }
 // materialet till kläderna (steg 12.1.20): det projekten saknar (s.projektSaknar, en gång i timmen i projekt.ts) ger värde åt
@@ -1137,6 +1141,44 @@ function vaxtsjukdom(s: State, f: Falt, dt: number) {
   }
   if (dod.size) forlorad(s, f, 'sjukdom', dod);
 }
+// ---------- fröna som går att så nu (steg 16.3.459) ----------
+// rutorna där grödan g går att så nu: de på fälten där inget växer, och ett första fält till varje familj utan fält. En krävande gröda
+// bara där jorden är bördig nog. Noll när ingen kan odla eller grödan inte hinner mogna
+function rutorAttSa(s: State, g: GrodaSlag) {
+  if (!mognar(g, dygnTillIstid(s)) || !living(s).some(p => kanOdla(s, p))) return 0;
+  const bord = (GRODOR[g] as GrodaDef).bord;
+  let n = 0;
+  for (const f of faltOf(s)) rutorAv(f).forEach((r, k) => { if (r.st !== 'vaxer' && r.st !== 'mogen' && (bord === undefined || bordighet(s, faltRuta(f, k)) >= bord)) n++; });
+  if (bord === undefined) for (const m of famUtanFalt(s).values()) n += m * forstaFaltet();
+  return n;
+}
+// så stort är det första fältet
+const forstaFaltet = () => ODLING.faltMin;
+// så många av fröet k som går att så nu, vem som än kan grödan (försöken i teknik.ts, som väntar på fröet till en ny gröda)
+export function froAttSa(s: State, k: string) {
+  let n = 0;
+  for (const g of Object.keys(GRODOR) as GrodaSlag[]) if (GRODOR[g].fro === k && paFalt(g)) n = Math.max(n, Math.ceil(rutorAttSa(s, g) * ODLING.froPerRuta));
+  return n;
+}
+// så många av varje frö som byn har bruk för av grödorna den kan odla, räknat en gång i timmen: rutorna sås med den bästa grödan det
+// finns frön till (grodaRuta), så ett frö behövs till de rutor som fröna av bättre grödor inte räcker till
+const froBrukCache = new WeakMap<State, { key: string; m: Map<string, number> }>();
+function froBruk(s: State, k: string) {
+  const key = `${Math.floor(s.now / HOUR)}:${s.byggV ?? 0}`;
+  let c = froBrukCache.get(s);
+  if (c?.key !== key) {
+    c = { key, m: new Map() };
+    let tackt = 0;
+    for (const g of grodorNu(s)) {
+      const fro = GRODOR[g].fro, n = Math.ceil(Math.max(0, rutorAttSa(s, g) - tackt) * ODLING.froPerRuta);
+      if (n > (c.m.get(fro) ?? 0)) c.m.set(fro, n);
+      tackt += amountOf(s, fro) / ODLING.froPerRuta;
+    }
+    froBrukCache.set(s, c);
+  }
+  return c.m.get(k) ?? 0;
+}
+for (const k of FALTFRO) nyttVarubruk(k, s => froBruk(s, k));
 utsadeKrok.av = utsade; utsadeKrok.behall = utsadeBehall; utsadeKrok.ar = k => FALTFRO_SET.has(k);
 import { paMyr } from './myr'; // inget fält på myren (steg 12.1.1)
 import { TANKELAGE } from './tankelage';
