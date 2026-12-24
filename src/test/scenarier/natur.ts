@@ -2616,11 +2616,13 @@ SCENARIER.gangar = {
     const latrin = lp ? utanforByn(s, lp.x, lp.y) : -1;
     // husen: minst husMellan fritt emellan i en by som byggt flera hus
     const b = createState(7, START); // by 7 bygger många hus tidigt
+    // de fria rutorna mellan två hus räknas mellan husens delar (rek), som i husNara: i vinkeln på ett vinkelbyggt hus är det fri mark
+    const mellan = (p: SIM.Hus, q: SIM.Hus) => Math.min(...p.rek.flatMap(u => q.rek.map(v => Math.max(u.x - (v.x + v.w), v.x - (u.x + u.w), u.y - (v.y + v.h), v.y - (u.y + u.h)))));
     let minst = Infinity;
     for (let d = 0; d < 12; d++) {
       kor(b, 24);
       const h = housesOf(b).filter(q => !(SIM.BYGGNADER as Record<string, SIM.Byggnad>)[SIM.fnId(q)]?.omkring); // torkhuset och vedboden byggs runt stationer som redan står (steg 9.2.137) och följer stationernas avstånd
-      for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) { const p = h[i], q = h[j]; minst = Math.min(minst, Math.max(p.x - (q.x + q.w), q.x - (p.x + p.w), p.y - (q.y + q.h), q.y - (p.y + p.h))); }
+      for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) { const p = h[i], q = h[j]; minst = Math.min(minst, mellan(p, q)); }
     }
     const antalHus = housesOf(b).length;
     // gången: ett hus och en låtsad vägg (ett annat hus) väster om det, med 2, 3 eller 4 rutor emellan
