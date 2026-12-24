@@ -865,6 +865,13 @@ export const fartVid = (s: State, p: { x: number; y: number }, act: Act) => {
   return st ? stationDef(st.k)!.fart![act]! : 1;
 };
 
+// handlingarna som går fortare vid någon station än för hand (fart i STATIONER): byn mäter sina timmar i dem, som i dem som har redskap
+// (thinkWhileWorking i teknik.ts, steg 16.3.548). Räknas första gången det frågas, när registren är lästa
+let fortare: Set<string> | undefined;
+export const garFortareVidStation = (act: Act) => (fortare ??= new Set(STATION_LIST.flatMap(k => Object.entries((STATIONER[k] as StationDef).fart ?? {}).filter(([, f]) => f! > 1).map(([a]) => a)))).has(act);
+// så många gånger fortare byn kan göra act vid en färdig station den redan har, annars 1 (för hand)
+export const bynsFart = (s: State, act: string) => stationerOf(s).reduce((m, t) => isKlar(t) ? Math.max(m, stationDef(t.k)?.fart?.[act as Act] ?? 1) : m, 1);
+
 // ---------- var den står ----------
 // en ruta där inget annat ligger eller står: inte på en lagerplats, ett hus, en stack, ett redskap, en stock eller en stubbe,
 // och inte där byn minns att vattnet nådde (steg 3.8.7, flod.ts)

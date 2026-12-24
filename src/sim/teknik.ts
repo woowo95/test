@@ -8,7 +8,7 @@ import { rnd } from './slump';
 import { amountOf, iHelaForradet } from './lager';
 import { getable, getableHar, takeMaterial } from './behov';
 import { SAKER, isTool, type SakDef } from './saker';
-import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
+import { STATIONER, TILLBEHOR, framFri, garFortareVidStation, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
 import { RECEPT, type ReceptRad } from './recept';
 import { tingOf } from './agande';
@@ -450,8 +450,9 @@ const omrAv = (act: Act): Act => { const sl = ACTS[act].slag; return sl && SLAG_
 const tankOmr = (act: Act): Act => { const sl = ACTS[act].slag; return OMR.has(act) && sl && SLAG_OMR[sl]?.egna ? act : omrAv(act); };
 const TANK_OMR: Record<string, Tek[]> = {};
 export function thinkWhileWorking(s: State, p: Person, act0: Act, dtSec: number) {
-  // byns arbetstimmar i de handlingar som har redskap (steg 16.3.314): det ett redskap sparar räknas ur dem (redskapVikt i projekt.ts)
-  if (!p.gast && ACTS[act0].redskap) { const ny = s.arbTimNy ??= {}; ny[act0] = (ny[act0] ?? 0) + dtSec / HOUR_S; }
+  // byns arbetstimmar i de handlingar som har redskap (steg 16.3.314) eller går fortare vid en station (steg 16.3.548): det ett redskap
+  // och en station sparar räknas ur dem (redskapVikt och stationsTid i projekt.ts)
+  if (!p.gast && (ACTS[act0].redskap || garFortareVidStation(act0))) { const ny = s.arbTimNy ??= {}; ny[act0] = (ny[act0] ?? 0) + dtSec / HOUR_S; }
   const act = tankOmr(act0);
   if (ageOf(p, s.now) < ALDER.uppfinner) return;
   // raderna med ett tid-sätt vars handlingar har act0 eller act (steg 16.2.9); räknas ut en gång per handling
