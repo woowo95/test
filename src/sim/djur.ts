@@ -174,10 +174,14 @@ export function gruppFlyr(s: State, g: number, t: number, dx: number, dy: number
   const land = (x: number, y: number) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = Math.floor(x) + i, b = Math.floor(y) + j; if (inMap(a, b) && (vt[b * W + a] === T.Vatten || harStaket(s, b * W + a))) return false; } return true; }; // inte över staketet (steg 9.7.10)
   // rakt bort så långt det går, och är det stängt (kartans kant, en strand) snett bort, mer och mer åt sidan (steg 16.3.401). Kanten
   // stänger när mer än halva vägen hamnar utanför kartan, och det som sparas är vägen gruppen verkligen flyttar (steg 16.3.518)
-  const vag = c && [0, 0.8, -0.8, 1.4, -1.4].flatMap(v => [1, 0.75, 0.5, 0.25].map(k => ({ v, k }))).map(({ v, k }) => {
+  if (!c) return;
+  const L = Math.hypot(dx, dy);
+  let vag: { x: number; y: number } | undefined;
+  for (const v of [0, 0.8, -0.8, 1.4, -1.4]) for (const k of [1, 0.75, 0.5, 0.25]) {
+    if (vag) break;
     const x = clamp(c.x + (dx * Math.cos(v) - dy * Math.sin(v)) * k, 1, W - 1), y = clamp(c.y + (dx * Math.sin(v) + dy * Math.cos(v)) * k, 1, H - 1);
-    return { x: x - c.x, y: y - c.y, gar: Math.hypot(x - c.x, y - c.y) > Math.hypot(dx, dy) * k / 2 && land(x, y) };
-  }).find(q => q.gar);
+    if (Math.hypot(x - c.x, y - c.y) > L * k / 2 && land(x, y)) vag = { x: x - c.x, y: y - c.y };
+  }
   if (!vag) return;
   s.djurFlykt = [...(s.djurFlykt ?? []).filter(q => s.now - q.t < LIVSTID), { g, t, dx: vag.x, dy: vag.y, ...(sek ? { sek } : {}) }];
 }
