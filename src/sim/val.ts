@@ -118,7 +118,7 @@ import { seleVal } from './barsele';
 import { TORST, drickVal, torstig, tortarFarligt, vattenVal } from './torst';
 import { latrinFor } from './smuts';
 import { flyttArv, stationBrukad, bordenOf, ledigPlats, moblerKrok, sittAt, stationAt, stationDef, stationFor, storlekAv, vidStation } from './stationer';
-import { RATTER, TORKAS, grillTid, kanGrilla, kanTorka, torkArv, torkTid } from './matlagning';
+import { RATTER, TORKAS, TORK_RAD, type TorkSlag, grillTid, kanGrilla, kanTorka, torkArv, torkTid, torktKlart } from './matlagning';
 import { TEK, TEKTAL, forsokChans, forsokVal, knows, laraVal, tekArbete } from './teknik';
 import { sportFonster, sportListaVal, sportVal, sportVikt, tittaVal, tittaVikt } from './sport';
 import { handlaFonster, handlaVal } from './handel';
@@ -826,8 +826,8 @@ export const FORBATTRA: readonly ForbRad[] = [
   { id: 'ortSatta', ute: true, kand: c => { const { s, p, v } = c; const o = ortSattaVal(s, p); if (!o) return undefined; return { sc: VAL.forbOrt * krukPoang(s, p, o.g) * brus(c), gor: () => projektVal(v, { act: 'ortSatta', text: 'Sätter en växt i sin lediga lerkruka.', min: ORTKRUKA.sattMin, spot: { x: o.t.x! + 0.5, y: o.t.y! + 0.5 }, ref: o.t.id }, 'En kruka står tom') }; } },
   // krukan bärs hem som pynt (steg 10.11.17): lusten till pynt i rummet där man sover (pyntLust)
   { id: 'krukaHem', inne: true, natt: true, kand: c => { const { s, p, v } = c; const k = krukaHemVal(s, p); if (!k) return undefined; return { sc: VAL.forbPynt * pyntLust(s, p) * brus(c), gor: () => projektVal(v, { act: 'krukaHem', text: 'Bär sin lerkruka till rummet där hen sover.', min: KRUKA.upp, spot: k.at, ref: k.t.id }, 'Krukan står inte hemma') }; } },
-  // den torra lerkrukan bärs till elden och bränns där (steg 16.3.294): hur mycket byn saknar av sakens grupp, eller av slaget när ett arbete väntar på det (krukaBrannBrist)
-  { id: 'krukaBranna', kand: c => { const { s, p, v } = c; const k = krukaBrannaVal(s, p); if (!k) return undefined; return { sc: VAL.forbKol * krukaBrannBrist(s, k.t) * brus(c), gor: () => projektVal(v, { act: 'krukaBranna', text: 'Bär en torr lerkruka till elden, där den ska brännas.', min: KRUKA.upp, spot: { x: k.t.x! + 0.5, y: k.t.y! + 0.5 }, ref: k.t.id }, 'Krukan är torr och ska brännas') }; } },
+  // den torra lerkrukan bärs till elden och bränns där (steg 16.3.294), när den inte är sista ledet i ett projekt byn saknar (sista i projekt.ts, steg 16.3.496): hur mycket byn saknar av sakens grupp, eller av slaget när ett arbete väntar på det (krukaBrannBrist)
+  { id: 'krukaBranna', kand: c => { const { s, p, v } = c; const k = krukaBrannaVal(s, p); if (!k) return undefined; return { sc: VAL.forbKol * krukaBrannBrist(s, k.t) * brus(c), gor: () => projektVal(v, krukaBrannUppgift(k.t), 'Krukan är torr och ska brännas') }; } },
   // resterna bärs till sophögen (steg 9.7.5): poängen ur smutsen, hur mycket som ligger i byn mot REST.full
   { id: 'sopor', inne: true, natt: true, kand: c => {
     const { s, p, v } = c; if (c.a < ALDER.vuxen) return undefined;
@@ -1097,6 +1097,11 @@ export const ARBETEN: readonly Arbete[] = [
   // honungen vägs med poäng som de andra raderna (steg 13.8.2): det som är moget väger VAL.mognaVikt gånger behovet av det raden
   // ger (mogen, steg 16.3.165): mjölken och honungen väger mer ju mer byn behöver mat, och örten plockas efter hur mycket byn behöver den
   { id: 'ortPlocka', niva: 6, ute: true, poang: c => { const t = dag(c).works ? ortPlockaVal(c.s, c.p) : undefined; return t?.vaxt ? mogen(c, GRODOR[t.vaxt.g as GrodaSlag].sak) : 0; }, prova: c => { const { s, p, v } = c; const t = ortPlockaVal(s, p); if (!t) return false; projektVal(v, { act: 'ortPlocka', text: 'Plockar den mogna örten i sin lerkruka.', min: ORTKRUKA.plockMin, spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id }, 'Örten i krukan är mogen'); return true; } }, // steg 10.10.11
+  // det som torkat eller rökts klart är också moget att ta (steg 16.3.496): torkningens sista led är värt det som hänger där, också
+  // när inget rått finns kvar att rädda (raderna torka och roka)
+  ...(Object.keys(TORK_RAD) as TorkSlag[]).map((k): Arbete => ({ id: 'taNer_' + k, niva: 6, inne: true, vader: TORK_RAD[k].regn ? undefined : 'torrt', minAlder: ALDER.grillar,
+    poang: c => dag(c).works ? torktKlart(c.s, c.p, k).reduce((m, x) => Math.max(m, mogen(c, x)), 0) : 0,
+    prova: c => torktKlart(c.s, c.p, k).length > 0 && satsVal(c.v, TORK_RAD[k].act, 'Det finns något klart att ta ner', torkTid(c.s, k)) })),
   { id: 'skatta', niva: 6, nar: 'dag', poang: c => dag(c).works && skattaVal(c.s, c.p) ? mogen(c, 'honung') : 0, prova: c => { const { s, p, v } = c; const t = skattaVal(s, p); if (!t) return false; projektVal(v, { act: 'skatta', text: 'Skär honungskakor ur bikupan.', min: BIN.skattaMin / kunnaFart(s, p, 'skatta'), spot: { x: t.x + 0.5, y: t.y + 0.5 }, ref: t.id }, 'Kupan har honung över'); const fk = freeOfKinds(s, p, ['fackla']); if (fk) { v.tool = fk; v.why = v.why.replace(/\.$/, '') + '. ' + ACTS.skatta.redskap!.fackla.tar; } return true; } }, // steg 10.10.20
   // ullen är något moget som går förlorat när det väntar, som mjölken (steg 15.1.146): värt det byn eller personen behöver av ullen (mogen)
   { id: 'klippa', niva: 6, ute: true, poang: c => dag(c).works && klippVal(c.s, c.p) ? mogen(c, 'ull') : 0, prova: c => { const { s, p, v } = c; const d = klippVal(s, p); if (!d) return false; const sax = freeOfKinds(s, p, ['ullsax']); projektVal(v, { act: 'klippa', text: sax ? 'Klipper ullen av fåret med saxen.' : 'Klipper ullen av fåret med kniven.', min: BOSKAP.klippMin / kunnaFart(s, p, 'klippa') / tamEg(d).tamhet / redskapTal('klippa', sax).fart, tool: sax ?? 'kniv', spot: { x: d.x, y: d.y }, ref: d.id }, 'Fårets ull har vuxit ut'); return true; } }, // steg 9.8.5; med ullsaxen på en tredjedel av tiden (steg 12.5.2)
@@ -2215,7 +2220,7 @@ import { STAKET, skrammaVal, staketVal } from './odling';
 import { TAM, mataVal, svaltKvar, tamArt, tamEg } from './tamdjur';
 import { HAGE, vallaVal } from './hage';
 import { VINTER, hamlaVal, hamlatPa, slaVal, slatterKvar } from './slatter';
-import { KRUKA, ORTKRUKA, krukPoang, krukaAv, krukaBrannBrist, krukaBrannaVal, krukaHemVal, ortPlockaVal, ortSattaVal } from './kruka';
+import { KRUKA, ORTKRUKA, krukPoang, krukaAv, krukaBrannBrist, krukaBrannUppgift, krukaBrannaVal, krukaHemVal, ortPlockaVal, ortSattaVal } from './kruka';
 import { BIN, flyFranBin, retatNara, skattaVal } from './bin';
 import { BOSKAP, SLAKTDJUR, avlivaVal, klippVal, mjolkaVal, slaktOrsak } from './boskap';
 import { TORV, torvHellre } from './torv';

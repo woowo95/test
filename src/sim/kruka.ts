@@ -20,7 +20,7 @@ import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
 import { Act, Fire, HOUR, Person, State, Task, W, inMap } from './typer';
 import { BYN } from './egendom';
-import { gruppOf, karRymmerAv } from './saker';
+import { SAKER, gruppOf, karRymmerAv } from './saker';
 
 export interface KrukaDef { namn: string; lera: number; vikt: number; min: number } // hur mycket krukan rymmer står i fältet kar på dess rad i SAKER (steg 16.3.140)
 export const KRUKOR = {
@@ -43,6 +43,8 @@ export const KRUKA = balans('kruka', {
 // lerkrukorna som passar när den minsta som gör det är av slaget k (steg 16.3.210): k och alla som är större (raderna i KRUKOR efter
 // hur mycket de rymmer), den minsta först. En större kruka går när den mindre saknas, men den väger mer
 export const krukorFran = (k: string) => Object.keys(KRUKOR).map(q => 'lerkruka_' + q).filter(q => karRymmerAv(q) >= karRymmerAv(k)).sort((a, b) => karRymmerAv(a) - karRymmerAv(b));
+// det som formas av lera är rått och ska torka och brännas (lerkrukan och oljelampan)
+export function formasAvLera(k: string) { return !!SAKER[k]?.skaffa?.av?.lera; }
 // krukan är formad: den är rå och ska torka
 export function krukaFormad(t: Ting) { t.ler = 0; }
 // elden krukan t står vid (inom KRUKA.nara rutor), den närmaste, brinnande eller inte
@@ -99,7 +101,8 @@ export function kokadI(t: Ting, min: number) { if (krukaAv(t.k)) t.eldT = (t.eld
 // ---------- krukan bärs till elden (steg 16.3.294) ----------
 // Den torra krukan (och det andra som formats av lera, oljelampan) bärs av sin ägare, eller av vem som helst när den är byns,
 // till den närmaste elden (ELDARBETEN: elden tänds eller får ved först, så att den brinner bränningen ut) och ställs på en fri
-// ruta vid den. Raden krukaBranna i FORBATTRA (val.ts) väger det efter hur mycket byn saknar av den (krukaBrannBrist)
+// ruta vid den. Det är sista ledet i projektet som formade den (sista i ProjektDef, projekt.ts, steg 16.3.496): det har projektets
+// värde, och bristen räknar bara de färdiga (krukaBrannBrist). En kruka byn inte saknar ligger kvar på raden krukaBranna i FORBATTRA (val.ts)
 ELDARBETEN.krukaBranna = { eld: (s, p) => narmasteEld(s, p), tim: () => KRUKA.brannTim };
 const barsTillEld = (s: State, p: Person, t: Ting) => upptagen(s, p, 'krukaBranna', t.id);
 // en fri ruta vid elden f, närmast (x, y)
@@ -114,12 +117,12 @@ export function rutaVidEld(s: State, f: Fire, x: number, y: number) {
   }
   return bast;
 }
-// den torra krukan p bär till elden (den byn saknar mest av, och sedan den närmaste), och rutan där den ställs
-export function krukaBrannaVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen) return undefined;
+// den torra krukan p bär till elden (den byn saknar mest av, och sedan den närmaste), och rutan där den ställs. g: bara ur den gruppen
+export function krukaBrannaVal(s: State, p: Person, g?: string) {
+  if (ageOf(p, s.now) < ALDER.vuxen || !tingOf(s).some(t => t.ler !== undefined && t.ler >= 1)) return undefined;
   const f = ELDARBETEN.krukaBranna!.eld(s, p);
   if (!f) return undefined;
-  const k = tingOf(s).filter(t => t.ler !== undefined && t.ler >= 1 && (t.agare === p.id || t.agare === BYN) && paRuta(t) && !vidBrinnande(s, t) && !barsTillEld(s, p, t)).map(t => ({ t, b: krukaBrannBrist(s, t), d: Math.hypot(t.x! - p.x, t.y! - p.y) })).sort((a, b) => b.b - a.b || a.d - b.d)[0]?.t;
+  const k = tingOf(s).filter(t => t.ler !== undefined && t.ler >= 1 && (g === undefined || gruppOf(t.k) === g) && (t.agare === p.id || t.agare === BYN) && paRuta(t) && !vidBrinnande(s, t) && !barsTillEld(s, p, t)).map(t => ({ t, b: krukaBrannBrist(s, t), d: Math.hypot(t.x! - p.x, t.y! - p.y) })).sort((a, b) => b.b - a.b || a.d - b.d)[0]?.t;
   const at = k && rutaVidEld(s, f, k.x!, k.y!);
   return k && at ? { t: k, at, f } : undefined;
 }
@@ -133,6 +136,8 @@ export function krukaBrannBrist(s: State, t: Ting) {
   const klara = tingOf(s).reduce((n, q) => n + (gruppOf(q.k) === g && q.ler === undefined ? 1 : 0), 0);
   return Math.max(clamp(1 - klara / vill, 0, 1), krukBrannKrok.brist(s, t.k));
 }
+// uppgiften: hen går till krukan och tar upp den
+export const krukaBrannUppgift = (t: Ting) => ({ act: 'krukaBranna' as const, text: 'Bär en torr lerkruka till elden, där den ska brännas.', min: KRUKA.upp, spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id });
 // framme vid krukan: hen tar upp den och bär den mot elden
 export function krukaBrannUpp(s: State, p: Person, tk: Task) {
   const k = tingOf(s).find(t => t.id === tk.ref);
