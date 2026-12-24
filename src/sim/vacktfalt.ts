@@ -8,7 +8,7 @@
 // Byggaren körs före förråden, så att djuren och fröna räknas in i rikedomen (rikedomDelar) och förråden får resten
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf } from './folk';
-import { faltBehov, faltFardigt, faltOf, faltRiktning, faltSite, GRODOR, grodorNu, ODLING, sammanfatta, type Ruta } from './odling';
+import { faltBehov, faltFardigt, faltOf, faltRiktning, faltSite, GRODOR, grodorNu, ODLING, sammanfatta, type Falt, type Ruta } from './odling';
 import { HAGE, hagarOf, hageSida, nyHage } from './hage';
 import { laggIn } from './lager';
 import { bynsMitt } from './omrade';
@@ -48,21 +48,29 @@ export function byggFalt(b: State, r: VarldRad) {
 // ett fält per hushåll där någon vuxen kan odla
 function byggFalten(b: State) {
   const istid = iIstiden(kalender(b).ai), grodor = istid ? [] : grodorNu(b);
-  for (const h of hushallen(b)) {
-    const fam = [h, ...familjOf(b, h.id).filter(q => q !== h)], odlare = fam.find(q => ageOf(q, b.now) >= ALDER.vuxen && knows(q, 'odling'));
+  // hushållen får tillbaka sina egna fält ur minnesbilden (ägarens namn), så att samma rad ger samma fält åt samma hushåll (steg 16.3.453)
+  const minne = b.vackRad?.minne?.falt ?? [], egna = new Map<Person, Falt>();
+  const hush = hushallen(b).map(h => [h, ...familjOf(b, h.id).filter(q => q !== h)]);
+  for (const fam of hush) {
+    const m = minne.find(q => q.agare !== undefined && fam.some(p => p.name === q.agare)), f = m && faltOf(b).find(q => q.agare === 0 && q.x === m.x && q.y === m.y);
+    if (f) egna.set(fam[0], f);
+  }
+  for (const fam of hush) {
+    const odlare = fam.find(q => ageOf(q, b.now) >= ALDER.vuxen && knows(q, 'odling'));
     if (!odlare || faltOf(b).some(f => fam.some(q => q.id === f.agare))) continue;
     const n = faltBehov(b, odlare), g = grodor.length ? grodor[Math.floor(rnd(b, 'vackt') * Math.min(2, grodor.length))] : undefined;
     const v = rnd(b, 'vackt') * VACKTDJUR.vuxit, ruta = (): Ruta => (g ? { st: 'vaxer', g, v } : { st: 'sa' });
-    const f = minnesFalt(b, odlare, ruta) ?? faltFardigt(b, odlare, n, ruta);
+    let f = minnesFalt(b, odlare, ruta, egna.get(fam[0]), new Set(egna.values()));
+    for (let m = n; !f && m >= ODLING.faltMin; m -= ODLING.sidaMin) f = faltFardigt(b, odlare, m, ruta); // så stort som familjen behöver, eller så stort som får plats, som hagen: familjen gör det större när byn lever
     if (!f) continue;
     const fro = GRODOR[g ?? grodorNu(b)[0] ?? 'rovor'].fro;
     laggIn(b, fro, f.n * ODLING.froPerRuta, odlare.id); // frön till nästa sådd
   }
 }
 
-// ett fält ur minnesbilden som ingen äger (steg 11.13.22, byggMinne i vacktsomna.ts), det närmaste lägret först
-function minnesFalt(b: State, p: Person, ruta: () => Ruta) {
-  const f = faltOf(b).find(q => q.agare === 0);
+// hushållets eget fält ur minnesbilden, annars ett som inget hushåll har kvar (steg 11.13.22, byggMinne i vacktsomna.ts), det närmaste lägret först
+function minnesFalt(b: State, p: Person, ruta: () => Ruta, eget: Falt | undefined, andras: Set<Falt>) {
+  const f = eget ?? faltOf(b).find(q => q.agare === 0 && !andras.has(q));
   if (!f) return undefined;
   f.agare = p.id; f.r = Array.from({ length: f.n }, ruta);
   sammanfatta(f);
