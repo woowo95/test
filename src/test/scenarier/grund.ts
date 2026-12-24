@@ -9,7 +9,7 @@ import { nyKalender } from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { eld as eldFlik } from '../../ui/flikar/eld';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
+import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid, valjIProvet } from './hjalp';
 
 SCENARIER.glanta = {
   lang: true,
@@ -787,6 +787,25 @@ SCENARIER.kalender = {
       [`efter vårtiden kommer sommar, dag 1 av 7 (${AGES[k1.ai]}, dag ${k1.dag} av ${k1.av})`, k1.ai === 2 && k1.dag === 1 && k1.av === 7],
       [`ett år går vid midnatt (år ${yearNo(s, k0.slut - HOUR)} → ${yearNo(s, k0.slut + HOUR)})`, yearNo(s, k0.slut + HOUR) === yearNo(s, k0.slut - HOUR) + 1],
       [`en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst ${(maxFlytt / DAY).toFixed(1)} dygn)`, allaMandag && ingenBakat && narmast && maxFlytt < 7 * DAY],
+    ];
+  },
+};
+
+SCENARIER.klockslag = {
+  text: 'Det som slutar ett klockslag slutar då, också när det började mitt i en minut (Klockan och slagen: det som händer vid en känd tid räknas vid den tiden). Den som väljer nattens vakt 42 sekunder in i en minut har ett pass som slutar kl. 7 på sekunden, och klockan (hourOf) räknar sekunderna',
+  kor: () => {
+    const kl = (h: number, m: number, sek: number) => new Date(2026, 9, 21, h, m, sek).getTime();
+    const slut: string[] = [];
+    for (const [h, m, sek] of [[21, 0, 0], [2, 10, 42], [5, 5, 48], [6, 59, 10]] as const) {
+      const s = createState(5, kl(h, m, sek)); s.now = kl(h, m, sek);
+      let v: SIM.Task | undefined;
+      for (let i = 0; i < 400 && !v; i++) for (const p of living(s)) { Object.assign(p, { hunger: 1, torst: 1, rest: 1, warm: 1, toa: 1, social: 1, health: 1 }); valjIProvet(s, p); if (p.task?.act === 'vakt') { v = p.task; break; } p.task = undefined; }
+      slut.push(v ? new Date(v.until).toTimeString().slice(0, 8) : 'ingen vakt');
+    }
+    const t = SIM.hourOf(kl(13, 30, 36));
+    return [
+      [`passet slutar kl. 7 på sekunden när det än började (${slut.join(', ')})`, slut.every(x => x === '07:00:00')],
+      [`klockan räknar sekunderna (13:30:36 är ${t.toFixed(4)} timmar)`, Math.abs(t - 13.51) < 1e-9],
     ];
   },
 };
