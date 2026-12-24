@@ -1,0 +1,21 @@
+### 9e83231b
+frö 5 dagvakt 0 max 1 över 0 första true 
+frö 1 dagvakt 1 max 1 över 0 första true 07:00:00 Eborg fas do until 07:00:42 började 02:10:00 dark true nod 0 why Håller vakt i natt
+frö 2 dagvakt 0 max 1 över 0 första true 
+frö 3 dagvakt 2 max 1 över 0 första true 07:00:00 Ugrun fas do until 07:00:48 började 05:05:00 dark true nod 0 why Håller vakt i natt | 07:00:00 Asvid fas go until 07:00:10 började 07:00:00 dark true nod 0 why Håller vakt i natt
+frö 4 dagvakt 1 max 1 över 0 första true 07:00:00 Vive fas do until 07:00:48 började 06:00:00 dark true nod 0 why Håller vakt i natt
+frö 6 dagvakt 0 max 1 över 0 första true 
+### 54265861
+frö 5 dagvakt 1 max 1 över 0 första true 07:00:00 Ofrid fas do until 07:00:46 började 05:05:00 dark true nod 0 why Håller vakt i natt
+frö 1 dagvakt 1 max 1 över 0 första true 07:00:00 Eborg fas do until 07:00:42 började 02:10:00 dark true nod 0 why Håller vakt i natt
+frö 2 dagvakt 0 max 1 över 0 första true 
+frö 3 dagvakt 2 max 1 över 0 första true 07:00:00 Ugrun fas do until 07:00:48 började 05:05:00 dark true nod 0 why Håller vakt i natt | 07:00:00 Ugrun fas do until 07:00:34 började 05:15:00 dark true nod 0 why Håller vakt i natt
+frö 4 dagvakt 1 max 1 över 0 första true 07:00:00 Vive fas do until 07:00:48 började 06:00:00 dark true nod 0 why Håller vakt i natt
+frö 6 dagvakt 1 max 1 över 0 första true 07:00:00 Ibjörn fas do until 07:00:43 började 02:35:00 dark true nod 0 why Håller vakt i natt
+### 54265861-med-rattad-klocka
+frö 5 dagvakt 0 max 1 över 0 första true 
+frö 1 dagvakt 1 max 1 över 0 första true 07:00:00 Eborg fas do until 07:00:00 började 02:10:00 dark true nod 0 why Håller vakt i natt
+frö 2 dagvakt 1 max 1 över 0 första true 07:00:00 Argorm fas go until 07:00:00 började 04:59:59 dark true nod 0 why Håller vakt i natt
+frö 3 dagvakt 1 max 1 över 0 första true 07:00:00 Ugrun fas do until 07:00:00 började 05:05:00 dark true nod 0 why Håller vakt i natt
+frö 4 dagvakt 2 max 1 över 0 första true 07:00:00 Vive fas go until 07:00:00 började 06:25:00 dark true nod 0 why Håller vakt i natt | 07:00:00 Fadis fas do until 07:00:00 började 03:50:00 dark true nod 0 why Håller vakt i natt
+frö 6 dagvakt 0 max 1 över 0 första true 

@@ -250,3 +250,9 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.517 Djurfiltret visar alla vilda djur
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
+
+## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
+
+- Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen, matcherna och marknaden börjar och slutar upp till en minut tidigare.
+- Provet `kalender` är rött på r163-motor ihop med r163-hop2 (2f389465) av hur det mäter precis kl. 07.00.00. Ett förslag och utskrifterna till provgranskaren ligger i `granskning/provunderlag/kalender-kloka/`. Provet är inte ändrat.
+- Provet `kloka` föll i 1 av 6 byar på 9e83231b och i 2 av 6 på 54265861. Det ser ut som slump. Utskrifterna ligger i samma mapp.
