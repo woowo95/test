@@ -7,7 +7,7 @@ import { heligtAvstar } from './kultlatt';
 import { hoVal } from './djurtorst';
 import { TATU, TATUERINGAR, tatVal } from './tatuering';
 import { FARG, FARGER, fargTool, fargVal } from './farg';
-import { han, hans } from './ord';
+import { han, hans, rackerTid } from './ord';
 import { flintaKrok, kolKrok } from './forradsmal';
 import { ELDSTATIONER, eldLockar } from './stationseld';
 import { isKlar, krukaHemma, pyntLust, pyntOf, stationerOf, villPynt } from './stationer';
@@ -97,7 +97,7 @@ import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
 import { hamtaDirekt, hamtaForst } from './hamtning';
-import { duty, dygn, habitShare, habitTotal, varnaVikt, vana } from './seder';
+import { duty, habitShare, habitTotal, varnaVikt, vana } from './seder';
 import { favoritKrok } from './vanor';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
@@ -843,14 +843,14 @@ export const FORBATTRA: readonly ForbRad[] = [
     const act = ACTS[d.best].behov === 'mat' ? d.best : d.rad.mat.act, M = FORRADSMAL.mat;
     // mot taket räknas också maten som inte håller (foodDaysAll): så räknar taket, medan bufferten bara räknar det som håller
     const b = buffert(c.s, 'mat'), alla = foodDaysAll(c.s), w = alla > b ? Math.min(d.wFood, mjuktTak(alla, b, lyxtak(c.s, 'mat'), M.min, M.minMatt)) : d.wFood; // matens vikt (steg 15.1.211)
-    return { sc: w * d.rad.mat.sc / VAL.forbLust, gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${dygn(d.fd)}`) };
+    return { sc: w * d.rad.mat.sc / VAL.forbLust, gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${rackerTid(d.fd)}`) };
   } },
   { id: 'fyllaVed', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'ved' ? d.best : d.rad.ved.act;
     // en fälld stam som ligger kvar är ett påbörjat arbete som man vill göra klart (som ett påbörjat hus): den som har en yxa
     // och kan hugga den väger veden VAL.forbStam gånger mer
     const stam = stocks(c.s).length > 0 && freeTools(c.s, c.p, 'yxa') > 0 ? VAL.forbStam : 1;
-    return { sc: d.wWood * d.rad.ved.sc / VAL.forbLust * stam, gor: () => arbeta(c, act, `Mer ved till förrådet, som räcker ${dygn(d.wd)}`) };
+    return { sc: d.wWood * d.rad.ved.sc / VAL.forbLust * stam, gor: () => arbeta(c, act, `Mer ved till förrådet, som räcker ${rackerTid(d.wd)}`) };
   } },
   // fritiden (steg 10.2.4): vinner den gör man inget av detta, utan valet går vidare till fritiden
   { id: 'fritidHellre', vila: true, kand: c => ({ sc: VAL.forbFritid * brus(c), gor: () => undefined }) },
@@ -1137,11 +1137,11 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const l = letaMest(c.s); return !!l && arbeta(c, 'samla', letaSkal(c.s, l.k), { leta: l.k }); } },
   { id: 'mat', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.fdBy < d.malBy ? d.wFood * d.rad.mat.sc + (d.rad.mat.ex ?? 0) : 0; }, // matens vikt (steg 15.1.211), och det arbetet ger utöver maten (steg 16.2.8)
     full: c => radFull(c.s, c.p, 'mat') && !faror(c).svalt,
-    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${dygn(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
+    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${rackerTid(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
   // den egna maten är en rad för personen och familjen (Förråden, bufferten per jag), ingen spärr: den har inga arbetare att fylla
   // raden väger efter den del av fångsten som går till familjen: wEgen gånger det byn inte delar (s.delning.andel)
   { id: 'egenMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.mat.sc : 0; },
-    prova: c => { const d = dag(c); arbeta(c, d.rad.mat.act, `Behöver egen mat, har för ${dygn(d.egen)}`); return true; } },
+    prova: c => { const d = dag(c); arbeta(c, d.rad.mat.act, `Behöver egen mat, har för ${rackerTid(d.egen)}`); return true; } },
   // skaffar genom byte (steg 14.1.15, kopbuffert.ts): samma behov som samlandet, gånger vad en timme köpande ger mot en timme samlande
   // affärsarbetet och kundens köp vägs mot det andra arbetet under Försörjning (steg 15.1.100): kroppens behov går före, och kön och väntetiden ger poängen
   // disken (steg 14.1.6, kassa.ts): att betjäna väger mer ju fler som väntar och ju längre de väntat
@@ -1155,10 +1155,10 @@ export const ARBETEN: readonly Arbete[] = [
   // byns ved under byns del av bufferten (bufferten per jag, steg 16.3.91), som maten: skälet säger hur länge byns egen ved räcker
   { id: 'ved', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wdBy < d.vedMalBy ? d.wWood * d.rad.ved.sc : 0; },
     full: c => radFull(c.s, c.p, 'ved') && !faror(c).kyla,
-    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, byns ved räcker ${dygn(d.wdBy)}${d.wd - d.wdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } },
+    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, byns ved räcker ${rackerTid(d.wdBy)}${d.wd - d.wdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } },
   // den egna veden, som den egna maten: familjens ved under familjens del av bufferten, gånger det byn inte delar
   { id: 'egenVed', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wVedEgen > 0 ? d.wVedEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.ved.sc : 0; },
-    prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, `Behöver egen ved, har för ${dygn(d.vedEgen)}`); return true; } },
+    prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, `Behöver egen ved, har för ${rackerTid(d.vedEgen)}`); return true; } },
   { id: 'tand', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works ? d.wTand * d.rad.tand.sc : 0; }, // efter det som fattas (steg 13.8.5)
     full: c => radFull(c.s, c.p, 'tand'),
     prova: c => { forByn(c); arbeta(c, dag(c).rad.tand.act, 'Byn behöver tändmaterial till elden', { tandmat: true }); return true; } },

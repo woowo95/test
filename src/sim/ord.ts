@@ -52,6 +52,8 @@ export function spelTid(ms: number) {
   if (ms >= 0.9 * T_TIM) return Math.round(ms / T_TIM) > 12 ? 'nästan en dag' : st_(ms / T_TIM, 'timme', 'timmar');
   return 'en stund';
 }
+// hur länge ett förråd räcker, i spelets tid (steg 16.3.533): förrådet räknas i dygn, och inget förråd räcker inget alls
+export const rackerTid = (dygn: number) => dygn * T_AR < 0.9 * T_TIM ? 'ingen tid alls' : spelTid(dygn * T_AR);
 
 // ---------- listor ----------
 // namnen med kommatecken och "och" sist (det som redan har ett "och" i sig först, så att leden inte blandas ihop)

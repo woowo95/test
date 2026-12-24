@@ -12,7 +12,7 @@
 // andra filer kan lägga till rader). Rånets fara räknas ur rövarlägren nära sällskapets ruta (`lagerNara`), rövarna
 // kommer ur lägret och bytet går dit (`radTar`), döda rövare dras ur lägret. Balanstalen i `VAGRAN`. Scenariot `vagran`.
 import { balans } from './balans';
-import { heltOrd, och, sakOrd, stor } from './ord';
+import { heltOrd, och, sakOrd, spelTid, stor } from './ord';
 import { count } from './folk';
 import { byPlats } from './landmarken';
 import { flockKraft, flockStorlek, BYANFALL, radUtrustning, radVarde } from './radanfall';
@@ -32,7 +32,7 @@ import { Kampe, StridVarld, Uppstallning, djurKampe, nyStrid, personKampe, strid
 import { ROVARE } from './rovare';
 import { ageIndex, iIstiden } from './tid';
 import { byId, stat } from './folk';
-import { Person, State } from './typer';
+import { HOUR, Person, State } from './typer';
 import { resSkadad } from './resstat';
 
 // de rånade vet var rövarna kom ifrån (vaktat.ts sätter kroken)
@@ -164,7 +164,7 @@ VAGHANDELSER.ran = {
     }
     if (val === 'fly' && resRnd(s, sl) < flyChans(s, sl)) {
       sl.forlorat = (sl.forlorat ?? 0) + VAGRAN.flyTim;
-      dagbok(s, sl, 'ran', `${stor(heltOrd(n))} rövare från ${L.namn} kom emot sällskapet. De flydde och kom undan, men förlorade ${VAGRAN.flyTim} timmar.`, t);
+      dagbok(s, sl, 'ran', `${stor(heltOrd(n))} rövare från ${L.namn} kom emot sällskapet. De flydde och kom undan, men förlorade ${spelTid(VAGRAN.flyTim * HOUR)}.`, t);
       return;
     }
     const u = vagStrid(s, sl, Array.from({ length: n }, () => rovarKampe(L)), 'rovare', t);
@@ -197,7 +197,7 @@ VAGHANDELSER.rovdjur = {
     }
     if (val === 'fly' && resRnd(s, sl) < flyChans(s, sl)) {
       sl.forlorat = (sl.forlorat ?? 0) + VAGRAN.flyTim;
-      dagbok(s, sl, 'ran', `${stor(heltOrd(n))} vargar kom emot sällskapet. De tog en omväg och förlorade ${VAGRAN.flyTim} timmar.`, t);
+      dagbok(s, sl, 'ran', `${stor(heltOrd(n))} vargar kom emot sällskapet. De tog en omväg och förlorade ${spelTid(VAGRAN.flyTim * HOUR)}.`, t);
       return;
     }
     const u = vagStrid(s, sl, Array.from({ length: n }, (_, j) => djurKampe('varg', j, 1, 0, 0)), 'varg', t);
