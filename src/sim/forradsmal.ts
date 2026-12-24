@@ -43,7 +43,7 @@ import { trosMobelBrist } from './troshus';
 import { fargKrok } from './fargkrok';
 import { balans } from './balans';
 import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
-import { foodDaysAll, matPerDygn } from './ekonomi';
+import { foodDays, foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
 import { ERSATT, SAKER, bransleOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
@@ -148,12 +148,13 @@ export interface Forradsmal {
   bynsAndel: (s: State) => number;
   famDygn: (s: State, fam: readonly Person[]) => number;
   nu: (s: State) => number; // så många dygn allt i förrådet räcker just nu, också maten som inte håller (taket räknar så)
+  haller: (s: State) => number; // ... och utan maten som inte hinner ätas innan den ruttnar (bufferten räknar så)
   jagDygn: (s: State, p: Person) => number; // och hur många dygn p själv har av den (sitt eget, byns och familjens)
   paVag: (s: State) => number; // det som är på väg in i förrådet, i resursens enhet (steg 16.3.136): bränslet i stammarna som ligger i byn
 }
 export const FORRADSMAL = {
-  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, nu: foodDaysAll, jagDygn: egnaMatDygn, paVag: () => 0 },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, nu: woodDays, jagDygn: egnaVedDygn, paVag: bransleVag },
+  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, nu: foodDaysAll, haller: foodDays, jagDygn: egnaMatDygn, paVag: () => 0 },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, nu: woodDays, haller: woodDays, jagDygn: egnaVedDygn, paVag: bransleVag },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
 // Lager på väg (steg 16.3.136): det som ligger i de fällda stammarna i byn (stockLager i skog.ts) är på väg in i förrådet. Det räknas
