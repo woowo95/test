@@ -402,7 +402,7 @@ SCENARIER.samlartur = {
     const turer: { min: number; flytt: number; full: boolean }[] = [];
     let tomt = 0, arbete = 0, tillbaka = 0, plock = 0;
     for (const seed of [42, 7, 3]) {
-      const s = createState(seed, START), pagar = new Map<number, { t0: number; last: string; flytt: number; full: boolean; tx?: string; tomda: Set<string>; vid?: string }>();
+      const s = createState(seed, START), pagar = new Map<number, { t0: number; last: string; flytt: number; full: boolean; tx?: string; tomda: Set<string>; vid?: string; tand?: { har: string; t: number } }>();
       setMat(s, {}); setAmount(s, 'ved', 300);
       for (let i = 0; i < 48 * 360; i++) {
         step(s, 10);
@@ -417,7 +417,11 @@ SCENARIER.samlartur = {
           v.tx = plats;
           if (t.phase === 'do' && !t.hopp) {
             arbete++;
-            const n = SIM.sakerPa(s, t, Math.floor(t.tx), Math.floor(t.ty));
+            // sakerna på rutan, och för den som hämtar hö eller grenar det som finns kvar av just det. Hen ska också plocka det: ändras
+            // varken rutan eller bördan på tre minuter räknas rutan som tom
+            const mal = SIM.turMal(t) ?? [], kvar = mal.reduce((a, k) => a + SIM.tandPaRutan(s, k, Math.floor(t.tx), Math.floor(t.ty)), 0), har = `${plats}:${kvar}:${mal.map(k => t.items?.[k] ?? 0).join()}`;
+            if (v.tand?.har !== har) v.tand = { har, t: s.now };
+            const n = SIM.sakerPa(s, t, Math.floor(t.tx), Math.floor(t.ty)) + (s.now - v.tand.t <= 180000 ? kvar : 0);
             // den som står på en ruta utan saker och inte är på väg därifrån (until nu) står kvar vid en tom ruta
             if (n <= 0 && v.vid === plats && t.until > s.now) tomt++;
             if (n > 0) { plock++; if (v.tomda.has(plats)) tillbaka++; }
