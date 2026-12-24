@@ -836,12 +836,15 @@ function ringSpot(s: State, k: string, occ: Occ) {
 let satter = false;
 function besideSpot(s: State, k: string, occ: Occ) {
   const r = overTaket(s, k) && !satter ? undefined : ringSpot(s, k, occ);
-  if (r) return r;
+  return r ?? utanforRingen(s, k, occ);
+}
+// nödlösningen när också ringen är full: längre ut, på en ruta där inget annat ligger (aldrig ovanpå en annan sak) och ingen
+// stubbe eller eld står (där lägger roomIn inget, och då hamnade det ovanpå något annat i lagret). lyft = rutan saken lyfts från:
+// det som ligger där av slaget räknas som borta, så att svaret är detsamma före och efter att någon tagit upp den
+function utanforRingen(s: State, k: string, occ: Occ, lyft = -1) {
   const zs = zonesOf(s).filter(z => !fastZon(z)), base = zs.filter(z => allows(z, k));
-  // nödlösning när också ringen är full: längre ut, på en ruta där inget annat ligger (aldrig ovanpå en annan sak) och
-  // ingen stubbe eller eld står (där lägger roomIn inget, och då hamnade det ovanpå något annat i lagret)
   const upptagen = new Set<number>();
-  for (const a of things(s)) if (!(a.k === k && !isTool(k) && a.n < rymd(s, a.x, a.y, k) - 1e-9)) upptagen.add(key(a.x, a.y));
+  for (const a of things(s)) if (!(a.k === k && key(a.x, a.y) === lyft) && !(a.k === k && !isTool(k) && a.n < rymd(s, a.x, a.y, k) - 1e-9)) upptagen.add(key(a.x, a.y));
   const z0 = (base.length ? base : zs)[0];
   for (const r of ringTiles(s, z0, LAGER.bredvid + 1, Math.max(W, H), (x, y) => inMap(x, y) && !upptagen.has(key(x, y)))) if (zoneAt(s, r.x, r.y) < 0 && !occ.eld.has(key(r.x, r.y)) && !stubbeOn(s, r.x, r.y) && nasIFloden(s, key(r.x, r.y)) && !(s.flodHot && isFood(k) && flodHotad(s, key(r.x, r.y)))) return r; // inte dit vattnet stiger (steg 3.8.7)
   return { x: zs[0].x, y: zs[0].y }; // hela kartan är full
@@ -1749,15 +1752,18 @@ export function avbryt(s: State, p: Person) {
 // den plats besideSpot ger, och då bärs bara det som kommer tillräckligt mycket närmare lägret där (LAGER.barFullt), mindre ju mer
 // det är värt (steg 10.2.44). Svaren räknas en gång per slag (steg 12.1.190). Bärlistan frågar när den räknas, och haulJob igen när
 // saken väljs: listan gäller en timme, och har lagret fyllts sedan dess lades saken tillbaka där den låg, om och om igen
+// Frågan ställs som om saken redan var lyft: är dess egen ruta den plats den då får, läggs den tillbaka där och kommer inte närmare
 function kommerIn(s: State, occ: () => Occ) {
-  const svar = new Map<string, { vill: boolean; ryms?: boolean; vid?: number }>();
-  return (k: string, d: number) => {
+  const svar = new Map<string, { vill: boolean; ryms?: boolean; vid?: { x: number; y: number; d: number } }>();
+  return ({ k, x, y }: { k: string; x: number; y: number }, d: number) => {
     let q = svar.get(k);
     if (!q) svar.set(k, q = { vill: !overTaket(s, k) });
     if (!q.vill) return false;
     if (q.ryms ??= !!(zoneSpot(s, k, -Infinity, occ()) ?? ringSpot(s, k, occ()))) return true;
-    if (q.vid === undefined) { const r = besideSpot(s, k, occ()); q.vid = utanforByn(s, r.x, r.y); }
-    return (d - q.vid) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt;
+    if (!q.vid) { const r = utanforRingen(s, k, occ()); q.vid = { ...r, d: utanforByn(s, r.x, r.y) }; }
+    if (!((d - q.vid.d) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt)) return false;
+    const r = utanforRingen(s, k, occ(), key(x, y));
+    return r.x !== x || r.y !== y;
   };
 }
 // stackar som någon borde bära: saker på marken långt bort, saker bredvid lagret när det finns plats i det, saker i
@@ -1793,7 +1799,7 @@ export function haulJob(s: State, near?: number, baraMat = false) {
     && !blocked(s, a.x, a.y) // det som ligger i vattnet eller i en vägg når ingen
     && finns(a.x, a.y, a.k) // det har burits sedan listan räknades
     // platsen dit det skulle har fyllts sedan listan räknades: då läggs det bara tillbaka där det låg, och lyfts igen
-    && (a.ute ? (kommer ??= kommerIn(s, () => occ ??= occupancy(s)))(a.k, a.d) : a.hem ? harHem(a) : harPlats(a.k, minNu(a)));
+    && (a.ute ? (kommer ??= kommerIn(s, () => occ ??= occupancy(s)))(a, a.d) : a.hem ? harHem(a) : harPlats(a.k, minNu(a)));
   const lista = barLista(s);
   if (!baraMat && lista.sorterad) { // listan i poängens ordning (lika poäng i listans ordning): den första som går att bära är den bästa
     for (const a of lista.sorterad) { if (!(a.sc < Infinity)) break; if (ok(a)) return { x: a.x + 0.5, y: a.y + 0.5, why: a.why, k: a.k }; }
@@ -1863,7 +1869,7 @@ function barLista(s: State) {
     const zi = zoneAt(s, a.x, a.y);
     let why: string | undefined, sc = d, min: number | undefined;
     // det som är över förrådets tak bärs inte in (steg 15.1.45): målen frågas, för alla saker, innan något bärs in
-    if (!isStored(s, a.x, a.y)) { if (kommer(a.k, d)) why = 'Det ligger saker på marken som ska in i lagret'; }
+    if (!isStored(s, a.x, a.y)) { if (kommer(a, d)) why = 'Det ligger saker på marken som ska in i lagret'; }
     else if (zi < 0) { if (spot(a.k, -Infinity)) { why = 'Det ligger saker bredvid lagret och nu finns det plats'; sc += LAGER.barBredvid; min = -Infinity; } }
     else if (!allows(zs[zi], a.k)) { if (spot(a.k, -Infinity)) { why = `Sorterar: flyttar ${sakNamn(a.k).toLowerCase()} till ${zs.find(z => allows(z, a.k))?.namn?.toLowerCase() ?? 'rätt lager'}`; sc += LAGER.barSortera; min = -Infinity; } }
     else { const mv = zonVarde(s, zs[zi], a.k) + LAGER.flyttMarg; if (spot(a.k, mv)) { why = oftaHamtas(s, a.k) < 0 ? 'Flyttar det som hämtas sällan längre ut' : 'Flyttar saker till ett lager närmare elden'; sc += LAGER.barNarmare; min = mv; } }
