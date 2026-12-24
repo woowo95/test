@@ -247,6 +247,7 @@ function sparaUppgift(p: Person, t: number) {
 export function sparPlats(p: Person, t: number) {
   const v = spar.v.get(p);
   if (!v || v.length < 6 || t >= v[v.length - 3]) return undefined;
+  if (t < v[0]) return { x: v[1], y: v[2], still: true }; // spåret har inte börjat än: hen står där det börjar, och går inte före den första punkten
   let i = 0;
   while (i + 3 < v.length - 3 && v[i + 3] <= t) i += 3;
   const t0 = v[i], t1 = v[i + 3], f = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1;
