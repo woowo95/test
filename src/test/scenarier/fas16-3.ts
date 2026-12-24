@@ -11807,7 +11807,6 @@ SCENARIER.hamndstrid = {
       const forsv = Array.from({ length: andra }, () => { const q = ny(m.x, m.y); q.pot.mod = 20; q.pot.uthallighet = q.pot.styrka = 18; return q; });
       s.people = [m, ...forsv];
       const k = SIM.nyGrannby(s, 8, -40); k.styrka = 12; (k.doda ??= []).push({ namn: 'Bror', av: m.id, t: s.now });
-      for (const r of s.varld!.rader!) r.tek = []; // en by utan yxor: provet gäller vad hämnden gör, inte vapnen (med yxor kommer en snabb undan i ungefär 2 av 80 byar, utan i 11 av 80)
       const f = SIM.radKommer(s, k, n, 'hamnd'), vid = SIM.freeNear(s, h.x + h.w / 2 + 12, h.y + h.h / 2);
       SIM.stallUpp(s, f, vid.x, vid.y); f.rast = vid; f.vantat = f.anfaller = true;
       return { s, m, h, k, f, forsv };
@@ -11827,7 +11826,7 @@ SCENARIER.hamndstrid = {
       return { dod: !alive(m), stridInne, slog, sarFore, traffar, flydde, orsak, klar: !!f.klar, glomt: !k.doda?.length, miste: s.stat?.hamnd_miste ?? 0, doda: s.stat?.hamnd_doda ?? 0 };
     };
     const fron = [1, 2, 3, 4, 5, 6];
-    const langsam = fron.map(i => prov(i, 5, 20)), snabb = Array.from({ length: 40 }, (_, i) => prov(i + 1, 20, 4)) /* fler byar: ibland är sällan när någon av anfallarna står ute vid väggen och tänder huset (steg 16.3.378) */, svimmad = prov(1, 10, 10, true);
+    const langsam = fron.map(i => prov(i, 5, 20)), snabb = Array.from({ length: 20 }, (_, i) => prov(i + 1, 20, 4)) /* fler byar: ibland är sällan när någon av anfallarna står ute vid väggen och tänder huset (steg 16.3.378) */, svimmad = prov(1, 10, 10, true);
     const doda = langsam.filter(r => r.dod), undan = snabb.filter(r => !r.dod);
     // sex mot två: den sökte är inte på kartan, och två försvarare står i vägen
     const sex = (() => {

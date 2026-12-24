@@ -136,9 +136,14 @@ Kvar från 16.1:
 - kravsredskap: slumpkänsligt. Grönt i den vanliga följden efter 16.3.540, men i en av provchattens fem andra följder görs spaden inte på 96 timmar (fyra dygn, fyra år i spelet).
 - strakbuske: rött efter 16.3.540, i den vanliga och 3 av 5 andra slumpföljder, lika på r163-prov 10cf7592. Busken röjs inte på 120 timmar (fem dygn, fem år i spelet).
 - kalkesten: rött sedan r163-prov slogs ihop med r163-hop2 86a6617d. Byn planerar ingen sten på 96 timmar. Hör troligen ihop med kudde, linstart, verkstadshylla, flagga och verkstad: byn kommer inte till projekten i tid.
-- flodforrad (16.3.537): kraschar, eftersom björnen dödar tre av de fem vuxna i provets by. En provgranskare avgör ett förslag till ändring.
-- vardmod (röd i 3 av 5 andra slumpföljder) och hamndstrid (röd i 3 av 5): provgranskas.
+- hamndstrid (16.3.376): rött med rätta, provgranskaren sa nej till att ändra det. Steget säger att en snabb ibland kommer undan, men med yxor, som byarnas gäng har sedan 16.3.269, kom 0 av 200 undan ur striden; de höggs ihjäl på flykten efter 50–80 sekunder. Utan yxor kom 4–8 av 40 undan. Flykten i strid.ts ska utredas (motorchatten har striden): farten, slagen mot den som springer och förföljandet.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
+
+## Fasens Balans: iakttagelser från provgranskningen
+
+- `STRID.vardMod` (hur mycket en gömd vågar för en vän) spelar nästan ingen roll: en frisk vuxen gömmer sig bara när sidornas styrka drar ner viljan, och då räcker varje tillägg över noll.
+- Björnen: dokumentet säger att den anfaller sällan, men i provets by 6 slutade 11 av 17 möten med anfall (fyra slumpföljder; talen är 0,1 och 0,35 med ungar). Litet underlag.
+- I provet ryggsack valde hungriga vuxna (0,2–0,4) ofta samtal, promenad eller vila när maten var slut. Provet tömmer all mat varje timme, så det är inte säkert att spelet gör fel. Inte utrett.
 
 ## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
 
