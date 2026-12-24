@@ -8922,7 +8922,7 @@ SCENARIER.stridenstrid = {
       return svar;
     };
     // lägen där den som stod bakom förr började en egen strid när vännerna fallit, eller gick fram som kämpe och drog sig undan (steg 16.3.481)
-    const bakom = [[35, 3], [36, 3], [38, 2], [59, 3], [64, 3]].map(([seed, n]) => prov(seed, n));
+    const bakom = [[35, 3], [36, 3], [38, 2], [61, 2], [87, 2], [64, 3]].map(([seed, n]) => prov(seed, n));
     const en = ensam(24), ensamma = [en, ...[1, 2, 3, 4, 5, 6, 7, 8].map(ensam)].filter(x => x.finns), drog = ensamma.filter(x => x.drog);
     return [
       [`i läget där det blev 140 strider blir det en (${ett.strider} strider, ${ett.omstarter} omstarter)`, ett.strider === 1 && ett.omstarter === 0],
