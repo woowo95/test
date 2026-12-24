@@ -2139,7 +2139,7 @@ SCENARIER.virkeattfa = {
 };
 
 SCENARIER.turmal = {
-  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna, de vilda örterna och de vilda fröna (granskaren efter 16.3). Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och turen slutar när händerna är fulla eller passet är slut, inte när förrådet räcker. Grenturen blir aldrig yxa eller torv. Steg 16.3.261: tändmaterialet plockas som andra saker, en sak per plock (RUNDA.plock sekunder) från rutan, inget läggs i bördan medan hen går, och den som hämtar kvistar kommer hem med händerna fulla. Den som samlar bär tar det som fattas i förrådet i förbifarten på samma sätt',
+  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna, de vilda örterna och de vilda fröna (granskaren efter 16.3). Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och bördan plockas tills händerna är fulla eller passet är slut, också när förrådet redan räcker (mellan bördorna frågas förrådet, provet turtak). Grenturen blir aldrig yxa eller torv. Steg 16.3.261: tändmaterialet plockas som andra saker, en sak per plock (RUNDA.plock sekunder) från rutan, inget läggs i bördan medan hen går, och den som hämtar kvistar kommer hem med händerna fulla. Den som samlar bär tar det som fattas i förrådet i förbifarten på samma sätt',
   kor: () => {
     const ut: [string, boolean][] = [];
     for (const [k, namn] of [['torrgras', 'Samlar hö'], ['grenar', 'Samlar grenar']] as const) {
@@ -2153,17 +2153,19 @@ SCENARIER.turmal = {
       p.task = { act: 'samla', phase: 'do', tx: at.x, ty: at.y, until: s.now + 90 * SIM.MIN, carry: 0, why: 'Bygget behöver det', hamtar: k, dark: false } as SIM.Task;
       const t0 = p.task, n0 = SIM.taskName(t0), fore = SIM.amountOf(s, k), start = s.now;
       let med: Record<string, number> = {}, slut = 0, full = false;
-      for (let i = 0; i < 600 && p.task === t0 && (t0.phase as string) !== 'back'; i++) { SIM.step(s, 10); if ((t0.phase as string) !== 'back') med = { ...t0.items }; slut = s.now; full = SIM.fullBorda(s, p, t0); }
+      // bördan läses medan den bärs, en sekund i taget: den kan lämnas strax efter att den blivit full
+      for (let i = 0; i < 6000 && p.task === t0 && (t0.phase as string) !== 'back'; i++) { SIM.step(s, 1); slut = s.now; if (SIM.isCarrying(t0)) { med = { ...t0.items }; full = SIM.fullBorda(s, p, t0); } }
       med = { ...med, ...(t0.items ?? {}) };
       ut.push([`${namn}: turen heter så (${n0})`, n0 === namn]);
       ut.push([`${namn}: hen bär bara hem det (${JSON.stringify(med)})`, (med[k] ?? 0) > 0 && Object.entries(med).every(([q, n]) => q === k || !(n > 0))]);
-      ut.push([`${namn}: turen slutar när händerna är fulla eller passet är slut (${Math.round((slut - start) / SIM.MIN)} min, fullt: ${full ? 'ja' : 'nej'}), fast förrådet har ${fore}`, full || slut - start >= 85 * SIM.MIN]);
+      ut.push([`${namn}: bördan plockas tills händerna är fulla eller passet är slut (${Math.round((slut - start) / SIM.MIN)} min, fullt: ${full ? 'ja' : 'nej'}), fast förrådet har ${fore}`, full || slut - start >= 85 * SIM.MIN]);
     }
     // en sak per plock, inget under gången (steg 16.3.261): plocktiden är RUNDA.plock sekunder per sak, och bördan växer aldrig i ett slag där hen bara går
     const b = SIM.createState(4, START); klockan(b, 10); setFood(b, 400); tandEld(b); SIM.setAmount(b, 'ved', 300); SIM.arbetsTimme(b);
     const vem = SIM.living(b).find(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen)!.id, sum = (m: Record<string, number>) => Object.values(m).reduce((a, n) => a + n, 0);
     for (const [namn, extra, gods] of [['kvistarna', { hamtar: 'grenar' }, ['grenar']], ['höet', { hamtar: 'torrgras' }, ['torrgras']], ['tändmaterialet', { tandmat: true }, ['grenar', 'torrgras']]] as const) {
-      const t = samlarTur(b, vem, extra as Partial<SIM.Task>), n = sum(t.med);
+      const c = SIM.cloneState(b); if ('tandmat' in extra) for (const k of gods) SIM.setAmount(c, k, 0); // båda fattas: den som hämtar tändmaterial tar bara det som fattas (provet turtak)
+      const t = samlarTur(c, vem, extra as Partial<SIM.Task>), n = sum(t.med);
       ut.push([`den som hämtar ${namn} kommer hem med händerna fulla (${JSON.stringify(t.med)})`, t.full && gods.every(k => (t.med[k] ?? 0) > 0) && n === gods.reduce((a, k) => a + (t.med[k] ?? 0), 0)]);
       ut.push([`${namn}: varje sak kommer efter ett plock (${n} saker, ${t.plock.toFixed(1)} sekunders plockande), och inget läggs i bördan under gången (${t.underGang} saker på ${t.gang.toFixed(0)} sekunder)`, n > 0 && Math.abs(t.plock - n * SIM.RUNDA.plock) < SIM.RUNDA.plock && t.underGang === 0]);
     }
@@ -3314,8 +3316,8 @@ SCENARIER.ingenvantan = {
       const s = rovarBy(11, n), f = rovarGang(s, 6, landVid(s, 40)!); ettGang(s, f); f.vantat = true; f.till = s.now + SIM.HOUR; f.test = false;
       const v = vuxnaI(s).slice(0, kampar), m = SIM.malet(s);
       // de andra är borta: bara kämparna finns i byn
-      for (const p of SIM.living(s)) if (!p.gast && !v.includes(p)) p.larmRoll = { hot: 'rovare', roll: 'gomd', v: s.larmV ?? 0, t: s.now + SIM.HOUR };
-      v.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x + 4 + i, m.y)); p.pot.mod = 12; SIM.horLarm(p, { t: s.now, vad: 'rovare', storlek: 6, led: 1, varnat: 1, om: [f.id] }); p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; });
+      for (const p of SIM.living(s)) if (!p.gast && !v.includes(p)) SIM.taRoll(s, p, 'rovare', 'gomd');
+      v.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x + 4 + i, m.y)); p.pot.mod = 12; SIM.horLarm(p, { t: s.now, vad: 'rovare', storlek: 6, led: 1, varnat: 1, om: [f.id] }); SIM.taRoll(s, p, 'rovare', 'kampe'); p.task = { act: 'forsvar', hot: 'rovare', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; });
       let sist = 0; const t0 = s.now;
       korTills(s, () => false, 240, () => { ettGang(s, f); if (v.some(p => p.task?.act === 'forsvar' && p.task.vantar)) sist = (s.now - t0) / 1000; });
       return { sist, roller: v.map(p => p.larmRoll?.roll ?? '-') };
@@ -3373,8 +3375,8 @@ SCENARIER.egenplats = {
     // raden
     const s2 = rovarBy(11), f2 = rovarGang(s2, 2, landVid(s2, 40)!); ettGang(s2, f2); f2.vantat = true; f2.till = s2.now + SIM.HOUR; f2.test = false;
     const v = vuxnaI(s2).slice(0, 6);
-    for (const p of SIM.living(s2)) if (!p.gast && !v.includes(p)) p.larmRoll = { hot: 'rovare', roll: 'gomd', v: s2.larmV ?? 0, t: s2.now + SIM.HOUR };
-    for (const p of v) { p.pot.mod = 16; SIM.horLarm(p, { t: s2.now, vad: 'rovare', storlek: 2, led: 1, varnat: 1, om: [f2.id] }); p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s2.larmV ?? 0, t: s2.now + SIM.HOUR }; p.task = undefined; Object.assign(p, { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9 }); }
+    for (const p of SIM.living(s2)) if (!p.gast && !v.includes(p)) SIM.taRoll(s2, p, 'rovare', 'gomd');
+    for (const p of v) { p.pot.mod = 16; SIM.horLarm(p, { t: s2.now, vad: 'rovare', storlek: 2, led: 1, varnat: 1, om: [f2.id] }); SIM.taRoll(s2, p, 'rovare', 'kampe'); p.task = undefined; Object.assign(p, { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9 }); }
     korTills(s2, () => false, 120, () => ettGang(s2, f2));
     const rad = v.filter(p => p.task?.act === 'forsvar'), inne = rad.filter(p => SIM.roomAt(s2, Math.floor(p.x), Math.floor(p.y)) || SIM.zoneAt(s2, Math.floor(p.x), Math.floor(p.y)) >= 0);
     const rutor = new Set(rad.map(p => Math.floor(p.y) * SIM.W + Math.floor(p.x)));

@@ -6,10 +6,10 @@ import { kronikaBer, personFalt } from './berattelser';
 import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { RECEPT, type ReceptRad } from './recept';
 import { clamp, hash3 } from './slump';
-import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
+import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
 import { eldPlats, eldensRutor, getMap } from './karta';
-import { knows } from './teknik';
-import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, upptagen } from './folk';
+import { knows, tekStorlek } from './teknik';
+import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, minnasFor, upptagen } from './folk';
 import { han, hans, sinOrd, stor } from './ord';
 import { getable, isFamily, Recept, takeMaterial } from './behov';
 import { byBrist, eldReserv, materialBuffert, stationBrist } from './forradsmal';
@@ -1050,7 +1050,7 @@ export function gangFri(s: State, rutor: { x: number; y: number }[]) {
 // Platsen räknas en gång i timmen per slag (steg 6.2.21) och när något byggs eller området ändras; ligger något på den
 // sedan dess (en stack, ett redskap), söks den om. Alla som undrar om stationen går att bygga (kanBygga, för varje person
 // i valet) får samma svar utan att söka
-const uteCache = new WeakMap<State, { key: string; m: Map<string, { x: number; y: number; rot?: 1 } | undefined> }>();
+const uteCache = fragMinne<{ key: string; m: Map<string, { x: number; y: number; rot?: 1 } | undefined> }>();
 // (platsen i byns utkant, sokUtkant, sparas på samma sätt)
 function siteUte(s: State, k: string, sok: (s: State, k: string) => { x: number; y: number; rot?: 1 } | undefined = sokUte, q = k) {
   const key = `${Math.floor(s.now / HOUR)}:${s.byggV ?? 0}:${omrade(s).key}`;
@@ -1122,7 +1122,7 @@ const eldPa = (s: State, x: number, y: number) => (s.eldar ?? []).some(f => elde
 // rutorna som en station är på väg att bäras till (t.flytt, steg 16.1.160): de är inte lediga för en annan. Räknas om när
 // klockan går eller ett mål sätts eller tas bort (malV)
 let malV = 0;
-const MALRUTOR = new WeakMap<State, { k: string; r: Set<number> }>();
+const MALRUTOR = fragMinne<{ k: string; r: Set<number> }>();
 function malRutor(s: State) {
   const k = `${s.now}:${malV}`, c = MALRUTOR.get(s);
   if (c?.k === k) return c.r;
@@ -1291,7 +1291,7 @@ export const villPynt = (s: State, p: Person, k: string) => ageOf(p, s.now) >= A
 // i ett färdigt hus där p får bygga (familjens och byns hus) som är mest enklare än de som är där väntat sig (finBrist, steg 16.3.2)
 // gånger hur mycket det angår p (rumAngar), utan en halvvävd matta och med plats för en
 const halvMattaI = (s: State, r: Rum) => { const set = new Set(r.tiles); return stationerOf(s).some(t => !isKlar(t) && !!stationDef(t.k)?.golv && stationIRum(t, set)); };
-const mattaRumCache = new WeakMap<State, { now: number; v: number; m: Map<number, Rum | undefined> }>();
+const mattaRumCache = fragMinne<{ now: number; v: number; m: Map<number, Rum | undefined> }>();
 export function mattaRum(s: State, p: Person): Rum | undefined {
   const f = foretagBord.finare(s, p)?.r;
   if (f) return f;
@@ -1321,7 +1321,7 @@ function tygHar(s: State, t: string) {
   const av = Object.entries((RECEPT as Record<string, ReceptRad>)[t]?.av ?? {});
   return amountOf(s, t) + (av.length ? Math.min(...av.map(([m, a]) => amountOf(s, m) / a)) : 0);
 }
-const mattaCache = new WeakMap<State, { now: number; v: number; m: Map<number, string | undefined> }>();
+const mattaCache = fragMinne<{ now: number; v: number; m: Map<number, string | undefined> }>();
 export function mattaVal(s: State, p: Person): string | undefined {
   let c = mattaCache.get(s);
   if (!c || c.now !== s.now || c.v !== (s.byggV ?? 0)) { c = { now: s.now, v: s.byggV ?? 0, m: new Map() }; mattaCache.set(s, c); }
@@ -1687,18 +1687,18 @@ export function finishStation(s: State, p: Person, tk: Task) {
   const d = stationDef(t.k)!;
   if (d.hard) { // härden är lagd: den blir en eld inne i huset (steg 7.5.3)
     nyEld(s, t, true);
-    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); p.fame.push('Lade byns första härd'); }
+    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); minnasFor(p, 'Lade byns första härd', tekStorlek(d.tek)); }
     return;
   }
   if (d.brasa) { // ringen till en lägereld till är lagd: den blir en lägereld (brasor.ts)
     nyEld(s, t);
-    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); p.fame.push('Lade byns andra lägereld'); }
+    if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); minnasFor(p, 'Lade byns andra lägereld', tekStorlek(d.tek)); }
     return;
   }
   if (d.sover) { touch(s); agaBadd(s, t); } // en ny sovplats: var man sover räknas om, och den som sover där äger bädden
   if (d.mobel) nyKvalitet(s, p, t, 0, d.namn.toLowerCase(), 'hantverk', kunnaVikt('station', t.k)); // efter nivån (steg 13.9.8); möblerna har kvalitet, stationerna inte (kvalitet.ts)
   if (d.verktyg && wearTool(s, p, d.verktyg, STATION.latrinSpade)) { const tr = SAKER[d.verktyg]?.trasig; if (tr) count(s, tr.stat); } // benspaden slits för varje grop
-  if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); p.fame.push(`Byggde byns första ${forstaForm(d.namn)}`); }
+  if (forstaGang(s, 'station_' + t.k)) { log(s, forstaText(d.forsta, p), 'world', [p.id]); minnasFor(p, `Byggde byns första ${forstaForm(d.namn)}`, tekStorlek(d.tek)); }
   if (t.k === 'smedja' && forstaGang(s, 'forstaSmedja')) kronikaBer(s, 'k_forstaSmedja', p.id, personFalt(p)); // (steg 13.1.8)
   ingetIElden(s); // en station med eld: det som låg där flyttas (steg 12.1.153)
   fyllPlatser(s);
@@ -1764,7 +1764,7 @@ export function bordVid(s: State, p: { x: number; y: number }) {
 // rummen i företagens hus som vill ha bord, och åt hur många (foretag.ts sätter kroken)
 export const foretagBord: { rum: (s: State) => { r: Rum; folk: number }[]; diskRum: (s: State) => Rum | undefined; diskEgen: (s: State, fam: readonly Person[]) => number; varuEgen: (s: State, fam: readonly Person[]) => number; varuRum: (s: State) => Rum | undefined; finare: (s: State, p: Person) => { r: Rum; lust: number } | undefined; baddRum: (s: State) => Rum | undefined; baddBrist: (s: State) => number; baddEgen: (s: State, fam: readonly Person[]) => number; krubbaRum: (s: State) => Rum[]; krubbaBrist: (s: State) => number; krubbaEgen: (s: State, fam: readonly Person[]) => number } = { baddRum: () => undefined, baddBrist: () => 0, baddEgen: () => 0, krubbaEgen: () => 0, krubbaRum: () => [], krubbaBrist: () => 0, finare: () => undefined, rum: () => [], diskRum: () => undefined, diskEgen: () => 0, varuEgen: () => 0, varuRum: () => undefined,  };
 interface BordStalle { r?: Rum; folk: number; har: number }
-const bordCache = new WeakMap<State, { key: string; m: Map<string, { r?: Rum; fyller: number } | undefined> }>();
+const bordCache = fragMinne<{ key: string; m: Map<string, { r?: Rum; fyller: number } | undefined> }>();
 function bordStallen(s: State): BordStalle[] {
   const n = living(s).length, alla = allaPlatser(s), ut: BordStalle[] = [];
   for (const r of new Set([samlingRum(s), langhusRum(s)])) if (r) ut.push({ r, folk: n, har: alla });
@@ -1889,7 +1889,7 @@ export function finishTillbehor(s: State, p: Person, tk: Task) {
   if (kar) s.ting = tingOf(s).filter(q => q !== kar); // krukan blir pannan
   (t.med ??= []).push(k);
   // byns statistik räknar dem (tillbehor_ + sorten), och den första står i loggen
-  if (forstaGang(s, 'tillbehor_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); p.fame.push(`Gjorde byns första ${d.namn.toLowerCase()}`); }
+  if (forstaGang(s, 'tillbehor_' + k)) { log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]); minnasFor(p, `Gjorde byns första ${d.namn.toLowerCase()}`, tekStorlek(d.tek)); }
 }
 // så mycket mindre kyla p får av tillbehören i möbeln hen sover i (0 = ingen skillnad), rum = rummet hen är i
 export function tillbehorVarme(s: State, p: Person, rum: unknown) {

@@ -2137,7 +2137,7 @@ SCENARIER.ko = {
     const v1 = mjolkaVal(s, p); if (v1) mjolkaKlar(s, p, v1.id);
     const nMellan = mellan.inne?.n ?? 0, iMellan = nMellan === 4 && !liten.inne && !stor.inne;
     // bara en liten kruka ledig: hon ger det som ryms, resten stannar i henne
-    mellan.inne = undefined; stor.hos = p.id; mellan.hos = p.id;
+    for (const k of [mellan, stor]) k.inne = { v: 'saft', n: SIM.karRymmer(k) }; // de större är fulla av saft: en kruka som bara blivit kvar i en hand är ledig (steg 16.3.446)
     ko!.mjolk = 1;
     const v2 = mjolkaVal(s, p); if (v2) mjolkaKlar(s, p, v2.id);
     const rest = ko!.mjolkRest ?? 0, iLiten = liten.inne?.n ?? 0;

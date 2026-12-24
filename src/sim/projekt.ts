@@ -6,7 +6,7 @@ import { eldForst, narmasteEld, woodDays } from './eld';
 import { STATIONSELD, eldKan, eldLockar } from './stationseld';
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
-import { Act, DAY, HOUR, Person, SEC, State } from './typer';
+import { Act, DAY, HOUR, Person, SEC, State, fragMinne } from './typer';
 import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
@@ -638,8 +638,8 @@ function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
 // redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde
 export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => a + (s.arbTim?.[act] ?? 0) * sparadAndel(s, act, k, fam), 0) * PROJEKT_TAL.tidVarde;
 // vikterna räknas en gång i timmen, när arbetstimmarna räknats (TAKTER), eller när någon frågar första gången i timmen
-const vikterCache = new WeakMap<State, { h: number; v: Map<string, number> }>();
-function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[]) {
+const vikterCache = fragMinne<{ h: number; v: Map<string, number> }>();
+function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[]) { // den som frågar innan klockan räknat timmen får svaret i frågornas del (fragMinne)
   if (fam) return Math.max(0, ...ks.map(k => redskapVikt(s, k, fam))); // familjens räknas när den frågas, så att en laddad by räknar som den levande
   const h = Math.floor(s.now / HOUR);
   let c = vikterCache.get(s);
@@ -649,7 +649,8 @@ function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[]) {
   return m;
 }
 // vikterna för alla projekt med redskap, i timmens början (TAKTER), så att de räknas på samma ställe i spelet och i ikappräkningen
-export const redskapVikter = (s: State) => { for (const k of PROJEKT_LIST) { const d = PROJEKT[k]; if (d.sparar) sparadVikt(s, d.sparar); } };
+// Raden räknar om allt, också det en tidigare rad i samma slag redan frågat (steg 16.3.492)
+export const redskapVikter = (s: State) => { vikterCache.delete(s); for (const k of PROJEKT_LIST) { const d = PROJEKT[k]; if (d.sparar) sparadVikt(s, d.sparar); } };
 // det som görs av material (tyget, plankorna) ärver vikten av de projekt som saknar det och görs av det, så som materialet ärver
 // bristen (projektSaknar, en gång i timmen): ett tyg väger som plagget eller mattan som väntar på det när förrådet inte räcker
 const arvdVikt = (s: State, d: ProjektDef) => { const x = d.arver ? s.projektSaknar?.[d.arver] : undefined; return x && x.n > 0 ? Math.max(d.vikt, x.v ?? 0) : d.vikt; };
@@ -657,8 +658,9 @@ const arvdVikt = (s: State, d: ProjektDef) => { const x = d.arver ? s.projektSak
 // det som skyddar mot kylan väger mer ju kallare det är (steg 10.2.71, KLADER.kylaVikt)
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
-// vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
-const viktNu = (s: State, d: ProjektDef, fam?: readonly number[]) => (d.sparar ? sparadVikt(s, d.sparar, fam) : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+// vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2), hela värdet, också det hotet lägger till
+// (vapenSpel, steg 16.3.419): järnet och arbetet ärver det av sig själva
+const viktNu = (s: State, d: ProjektDef, fam?: readonly number[]) => ((d.sparar ? sparadVikt(s, d.sparar, fam) : arvdVikt(s, d)) * kylFaktor(s, d) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0)) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1);
 // hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
 // som någon vuxen kan göra nu, som i projektSaknarRakna
 export function projektAkut(s: State, brist: Record<string, number>) {
@@ -702,18 +704,27 @@ export function materialForlust(s: State, k: string, fam: readonly Person[], p: 
 }
 // det projektet är värt för den som har familjen fam och omtanken om byn om: byns brist gånger omtanken och det egna (vad p och familjen saknar)
 // Byns brist kommer från timräkningen (arbetsTimme i val.ts, steg 6.2.21), så länge den finns
-// byns brist ur timmens räkning (val.ts), men räknas fram igen en gång när något byggts eller satts upp sedan dess (s.byggV), så
-// att ingen börjar ett andra bord samma timme. Den räknas om för alla projekt på en gång och gäller tills nästa bygge eller timme
+// Byns brist räknas och sparas bara av klockan (steg 16.3.492): en gång i timmen (arbetsTimme i val.ts) och i nästa slag när något
+// byggts eller en sten brutits sedan dess (bristEfterBygge, en rad i TAKTER). Den som frågar däremellan får bristen som den är nu
+// utan att den sparas, så att ingen börjar ett andra bord samma timme. Slöjdbänkens brist frågar själv efter bristen i det som görs
+// där (koKrok.vid): medan en brist räknas (raknas) svarar bristNu med klockans förra tal, så att frågan inte går runt
+let raknas = false;
+const bristRakna = (s: State, k: string) => {
+  const fore = raknas;
+  raknas = true;
+  try { const b = Math.round(PROJEKT[k].brist(s) * 1000) / 1000; return b > 0 ? b : 0; } finally { raknas = fore; } // tre decimaler som i sparfilen
+};
 export const bristAlla = (s: State) => {
   const brist: Record<string, number> = {};
-  for (const k of PROJEKT_LIST) { const b = Math.round(PROJEKT[k].brist(s) * 1000) / 1000; if (b > 0) brist[k] = b; } // tre decimaler som i sparfilen
+  for (const k of PROJEKT_LIST) { const b = bristRakna(s, k); if (b > 0) brist[k] = b; }
   return brist;
 };
+const bristGammal = (s: State) => !!s.arbBehov?.brist && s.arbBehov.bv !== (s.byggV ?? 0);
+export function bristEfterBygge(s: State) { if (bristGammal(s)) { const brist = bristAlla(s); Object.assign(s.arbBehov!, { brist, bv: s.byggV ?? 0 }); } }
 export const bristNu = (s: State, k: string) => {
-  const a = s.arbBehov;
-  if (!a?.brist) return PROJEKT[k].brist(s);
-  if (a.bv !== (s.byggV ?? 0)) { a.bv = s.byggV ?? 0; a.brist = bristAlla(s); } // bv först: slöjdbänkens brist frågar efter bristNu under räkningen (koKrok.vid) och får då den förra
-  return a.brist[k] ?? 0;
+  const sparad = s.arbBehov?.brist;
+  if (!sparad) return PROJEKT[k].brist(s);
+  return raknas || !bristGammal(s) ? sparad[k] ?? 0 : bristRakna(s, k);
 };
 // det projektet k gör (redskapen i gruppen, det som tillverkas): ägarens förrådsmål för affären räknas som en egen brist (steg 15.1.97)
 const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? [TILLVERKA[k].ger] : []);

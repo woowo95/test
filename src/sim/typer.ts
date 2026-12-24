@@ -47,14 +47,20 @@ export const mapKey = (seed: number) => `${seed}:${KARTA}`;
 export const inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H; // punkten eller rutan ligger på kartan
 export const GRANNAR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const; // rutorna bredvid, utan de snett
 
-// Gränssnittet läser byn mellan stegen, och då är visning.pa sann (i webbläsaren, utom i step, createState och migrate, som
-// räknar som simuleringen: `simulera`). En cache vars svar beror på när det räknas och inte bara på nyckeln har två delar
-// (`tvaDelar`): sim fylls bara av simuleringen, och gränssnittet läser den när nyckeln stämmer men räknar annars i bild.
-// Så utvecklas byn likadant vad gränssnittet än läser (regel 4 i ARKITEKTUR.md, scenariot ui-ren)
-export const visning = { pa: false };
+// Den som frågar om byn ändrar den inte (steg 16.3.492). Bara klockan räknar byn: step, createState, migrate och överlämningen går
+// genom `simulera`, och där är visning.pa falsk. Alla andra (gränssnittet, mätskripten, scenarierna) frågar, och då är den sann.
+// En cache vars svar beror på när det räknas och inte bara på nyckeln (timmen, dygnet, ögonblicket) har två delar (`tvaDelar`):
+// sim fylls bara av klockan, och den som frågar läser den när nyckeln stämmer men räknar annars i bild. `fragMinne` är samma sak
+// som en WeakMap: klockan har sin del och frågorna sin. Så utvecklas byn likadant vad man än frågar (regel 4 i ARKITEKTUR.md,
+// scenarierna ui-ren och fraganlaser)
+export const visning = { pa: true };
 export interface TvaDelar<V> { sim: WeakMap<State, V>; bild: WeakMap<State, V> }
 export const tvaDelar = <V>(): TvaDelar<V> => ({ sim: new WeakMap(), bild: new WeakMap() });
 export const egen = <V>(c: TvaDelar<V>) => (visning.pa ? c.bild : c.sim); // delen som den som räknar nu fyller
+export function fragMinne<V, K extends object = State>() {
+  const sim = new WeakMap<K, V>(), bild = new WeakMap<K, V>(), del = () => (visning.pa ? bild : sim);
+  return { get: (k: K) => del().get(k), set: (k: K, v: V) => { del().set(k, v); }, delete: (k: K) => { sim.delete(k); bild.delete(k); } }; // det som glöms är fel för alla
+}
 export function simulera<T>(fn: () => T): T {
   const v = visning.pa;
   visning.pa = false;
@@ -263,7 +269,7 @@ export interface Person {
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): arbetade timmar (tiden gånger fliten, rivalFlit), timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
-  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); vard = den fallne hen tog mod till sig för (steg 16.3.371)
+  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; n?: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); n = så många hen visste att hotet var då (steg 16.3.481); vard = den fallne hen tog mod till sig för (steg 16.3.371)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
   stod?: string; // stödet hen bär för ett sår, en rad i PROTESER med skador (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111, protes.ts)
   forbandMed?: number; ropT?: number; // remsorna i bältet och när hen senast ropade på hjälp (steg 9.5.16, halsa.ts)
@@ -352,6 +358,7 @@ export interface Person {
   vardadAv?: { id: number; t: number }; // den som vårdade hen senast och när (steg 12.1.134, halsa.ts) // drömmen som blir en tanke när hen vaknar (steg 12.1.132, drommar.ts)
   x: number; y: number; task?: Task;
   fame: string[];
+  fameTal?: Record<string, number>; // hur stor varje bedrift i fame är (minnasFor i folk.ts, steg 16.3.472); en utan tal räknas som BEDRIFT.utan
   hand?: import('./personlogg').PersonRad[]; // personens händelser, de senaste (steg 9.2.107, personlogg.ts)
   sportVinst?: Record<string, number>; // matcher personen vunnit i varje sport (steg 4.3.1.2, sport.ts)
   kallad?: string[]; // yrkestaggar personen redan fått, så att det bara står i loggen första gången

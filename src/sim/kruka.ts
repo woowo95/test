@@ -18,7 +18,7 @@ import { temperature, vaderNu } from './vader';
 import { ALDER, ageOf, count, forstaGang, living, log, ova, upptagen } from './folk';
 import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
-import { Act, Fire, HOUR, Person, State, Task, W, inMap } from './typer';
+import { Act, Fire, HOUR, Person, State, Task, W, inMap, fragMinne } from './typer';
 import { BYN } from './egendom';
 import { gruppOf, karRymmerAv } from './saker';
 
@@ -51,6 +51,8 @@ const eldVid = (s: State, x: number, y: number) => eldarOf(s).map(f => { const e
 const paRuta = (q: Ting) => q.hos === undefined && q.lass === undefined && q.vid === undefined && q.x !== undefined && q.y !== undefined;
 // den torra krukan står vid en eld som brinner
 export const vidBrinnande = (s: State, t: Ting) => paRuta(t) && !!eldVid(s, t.x!, t.y!)?.lit;
+// den torra krukan bränns nu: den står kvar vid elden tills den är klar, och bärs inte in i förrådet (bärlistan i lager.ts, steg 16.3.294)
+export const branns = (s: State, t: Ting) => t.ler !== undefined && t.ler >= 1 && vidBrinnande(s, t);
 // en gång i timmen: de råa krukorna torkar, och de torra bränns vid en eld som brinner. Bränningen följer klockan medan elden
 // brinner (KRUKA.brannTim); slocknar elden under den, eller krukan står utan eld, står den still och spricker sedan oftare
 // dt: sekunderna sedan sist (steg 12.1.107)
@@ -252,7 +254,7 @@ const krukVal = (s: State, p: Person, finns: (g: GrodaSlag) => boolean) => {
   return bast;
 };
 // hur många blommor byn vill ha: en per ledig kruka vars ägare hellre vill ha en blomma än en ört. Räknas en gång i timmen
-const villCache = new WeakMap<State, { h: number; n: number }>();
+const villCache = fragMinne<{ h: number; n: number }>();
 TIMMINNEN.blomVill = { ut: s => villCache.get(s), in: (s, v) => { villCache.set(s, v as { h: number; n: number }); } }; // (steg 12.1.248)
 export function blommaVill(s: State) {
   const h = Math.floor(s.now / HOUR), c = villCache.get(s);

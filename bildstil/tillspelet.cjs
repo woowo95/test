@@ -38,7 +38,7 @@ const text = `// GENERERAD av bildstil/tillspelet.cjs ur bildstilens godkända b
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Ändra inte i filen: rita om i bildstilen och kör \`node bildstil/tillspelet.cjs\`. ikoner.ts lägger in varje bild som
-// \`kb_<id>\` (\`kartbild(k)\`, \`kartbildEnsam(k)\`); \`sakVid\` i ui/foremal.ts, \`hogRam\` i ui/hogram.ts och \`bar\` i ui/manniskor.ts
+// \`kb_<id>\` (\`kartbild(k)\`, \`kartbildEnsam(k)\`); \`sakVid\` i ui/sakbild.ts och \`hogRam\` i ui/hogram.ts
 // ritar dem i skala 1.
 export interface Kartbild { sort: string; w: number; h: number; rader: string[]; pal: Record<string, string>; ensam?: true; utseendeAv?: string; vand?: 'ost' | 'vast' }
 export const KARTBILDER: Record<string, Kartbild> = ${JSON.stringify(ut)};

@@ -85,7 +85,7 @@ STENBEHOV.bygg = s => bitsOf(s).filter(b => b.b < 1).reduce((a, b) => { const M 
 export function stenBruten(s: State, p: Person, t: Task) {
   t.items = { ...(t.items ?? {}), byggsten: (t.items?.byggsten ?? 0) + 1 };
   dropLoad(s, t, p.x, p.y);
-  if (s.arbBehov) s.arbBehov.bv = undefined; // projektens brist räknas om (bristNu i projekt.ts): en sten är mycket av det som planerats
+  if (s.arbBehov) s.arbBehov.bv = undefined; // projektens brist räknas om av klockan i nästa slag (bristEfterBygge i projekt.ts): en sten är mycket av det som planerats
   count(s, 'byggstenBruten');
   if (forstaGang(s, 'byggstenForsta')) log(s, `${p.name} bröt byns första byggsten vid berget.`, 'world', [p.id]);
 }

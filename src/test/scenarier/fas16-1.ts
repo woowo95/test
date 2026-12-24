@@ -2016,7 +2016,7 @@ SCENARIER.marknadvantan = {
 
 SCENARIER.marknadsliv = {
   lang: true,
-  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover eller sitter och vilar, och medan marknaden är öppen är gästerna inom radien de flesta timmarna',
+  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover eller sitter och vilar, och medan marknaden är öppen är gästerna inom radien minst tre fjärdedelar av tiden, räknat i varje steg',
   kor: () => {
     const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
     s.marknad = undefined; klockan(s, 7);
@@ -2029,7 +2029,7 @@ SCENARIER.marknadsliv = {
     let langst = 0, medBybo = 0, inom = 0, prov = 0;
     for (let i = 0; i < 9 * 720 && (s.marknad && s.now < s.marknad.slut + 10 * SIM.MIN); i++) {
       SIM.step(s, 5);
-      const oppen = !!SIM.marknadOppen(s), timme = s.now % HOUR < 5 * SIM.SEC;
+      const oppen = !!SIM.marknadOppen(s);
       for (const q of s.people) {
         const g = q.gast;
         if (g?.sort !== 'torg' || !SIM.gastLever(q) || (g.fas !== 'vantar' && g.fas !== 'pratar')) continue;
@@ -2039,7 +2039,7 @@ SCENARIER.marknadsliv = {
         const ruta = Math.floor(q.y) * SIM.W + Math.floor(q.x), l = still.get(q.id);
         if (g.sover || q.task?.act === 'gastVila' || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
         else langst = Math.max(langst, (s.now - l.t) / SIM.MIN);
-        if (oppen && timme) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
+        if (oppen) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
       }
     }
     const olika = [...gjort.values()].map(v => v.size);
@@ -2048,7 +2048,7 @@ SCENARIER.marknadsliv = {
       [`varje gäst gör minst tre olika saker (${[...gjort.values()].map(v => [...v].join('/')).join(', ')})`, olika.length > 0 && olika.every(n => n >= 3)],
       [`minst en samtalar med en bybo (${medBybo} slag)`, medBybo > 0],
       [`ingen står på samma ruta mer än 20 minuter utom när hen sover eller sitter och vilar (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
-      [`medan marknaden är öppen är gästerna inom radien de flesta timmarna (${inom} av ${prov})`, prov > 0 && inom > prov / 2],
+      [`medan marknaden är öppen är gästerna inom radien nästan hela tiden (${Math.round(100 * inom / Math.max(1, prov))} %, räknat i varje steg)`, prov > 0 && inom > prov * 0.75],
     ];
   },
 };
@@ -2468,6 +2468,40 @@ SCENARIER.fylltlager = {
   },
 };
 
+SCENARIER.tillbakaruta = {
+  text: 'Steg 10.2.44 och 12.1.190: allt är fullt i och runt lagren, och bandet ligger på den lediga ruta som är närmast lagret. En ruta längre bort från lagret men närmare byn är också ledig. Den som lyfter bandet skulle lägga det på samma ruta igen, så ingen bär det. Är rutan närmare byn också närmast lagret bärs bandet dit',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s);
+    const k = 'tecken_benband', z = SIM.zonesOf(s)[0], ring = (x: number, y: number) => Math.max(z.x - x, x - (z.x + z.w - 1), z.y - y, y - (z.y + z.h - 1));
+    const fri = (x: number, y: number) => SIM.usable(s, x, y) && !SIM.isStored(s, x, y) && !SIM.nagotPa(s, x, y) && !SIM.stubbeOn(s, x, y);
+    for (const t of SIM.lying(s)) if (!SIM.isStored(s, t.x!, t.y!)) t.x = t.y = undefined;
+    SIM.placeTools(s);
+    const rutor: { x: number; y: number; r: number; d: number }[] = [];
+    for (let y = z.y - 16; y < z.y + z.h + 16; y++) for (let x = z.x - 16; x < z.x + z.w + 16; x++) if (SIM.inMap(x, y) && fri(x, y) && ring(x, y) > SIM.LAGER.bredvid) rutor.push({ x, y, r: ring(x, y), d: SIM.utanforByn(s, x, y) });
+    // rutan utanför byn (langt) och en ruta i byn som ligger längre från lagret (langre) eller närmare det (narmare)
+    const par = rutor.filter(q => q.d >= 3).sort((a, b) => a.r - b.r).map(langt => ({ langt, langre: rutor.find(q => q.d === 0 && q.r > langt.r), narmare: rutor.find(q => q.d === 0 && q.r < langt.r) })).find(q => q.langre && q.narmare);
+    if (!par) return [['två lediga rutor, en utanför byn och en i byn', false]];
+    const band = SIM.newTing(s, k, 1, SIM.BYN); band.x = par.langt.x; band.y = par.langt.y;
+    const prova = (ledig: { x: number; y: number }) => {
+      const c = SIM.cloneState(s), R = SIM.LAGER.bredvid, g = SIM.tingOf(c).find(t => t.id === band.id)!;
+      const fyll = (x: number, y: number) => { if (SIM.inMap(x, y) && !SIM.nagotPa(c, x, y) && !(x === ledig.x && y === ledig.y)) SIM.stacksOf(c).push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x, y }); };
+      for (const q of SIM.zonesOf(c)) for (let y = q.y - R; y < q.y + q.h + R; y++) for (let x = q.x - R; x < q.x + q.w + R; x++) fyll(x, y);
+      for (const q of rutor) fyll(q.x, q.y);
+      SIM.changed(c);
+      const h = SIM.haulJob(c), vill = !!h && h.k === k;
+      const t = { act: 'bara', phase: 'back', tx: g.x! + 0.5, ty: g.y! + 0.5, until: c.now, carry: 0, why: '', ting: [g.id] } as SIM.Task;
+      g.x = g.y = undefined; g.lass = living(c)[0].id; SIM.changed(c); // lyft
+      const b = SIM.backSpot(c, t);
+      return { vill, x: Math.floor(b.x), y: Math.floor(b.y) };
+    };
+    const kvar = prova(par.langre!), in_ = prova(par.narmare!);
+    return [
+      [`bandet skulle läggas på samma ruta igen (${kvar.x}, ${kvar.y}), och ingen lyfter det`, kvar.x === par.langt.x && kvar.y === par.langt.y && !kvar.vill],
+      [`är rutan i byn närmast lagret bärs bandet dit (${in_.x}, ${in_.y})`, in_.x === par.narmare!.x && in_.y === par.narmare!.y && in_.vill],
+    ];
+  },
+};
+
 SCENARIER.utlager = {
   text: 'Steg 16.1.175: en by med fulla lager nära mitten, mat som äts varje dag och frön som sås en gång om året får ett utlager minst LAGER.utMin från mitten, och fröna ligger där medan maten ligger nära mitten',
   kor: () => {
@@ -2491,6 +2525,7 @@ SCENARIER.utlager = {
     // får plats där, och fröna bärs ändå till utlagret
     let tomma = 0; for (const a of SIM.stacksOf(s)) if (tomma < 4 && a.k === 'bar' && SIM.zoneAt(s, a.x, a.y) === 0) { a.n = 0; tomma++; }
     SIM.tidy(s);
+    anvand(); SIM.put(s, 'bar', 1); // den första nya maten läggs in medan det finns plats: annars hinner annat fylla rutorna, och då är utlagret enda platsen för den
     // ett par timmar: fröna bärs till utlagret
     const iUt = (a: { x: number; y: number }) => SIM.zonesOf(s).some(z => z.slag === 'utlager' && SIM.inZone(z, a.x, a.y)); // utlagret eller ett till som byn gjort
     let h = 0;

@@ -68,6 +68,7 @@ Till fasens Balans, ur mätningen av utlagren (599aa914 på r163-roda, tas in ef
 
 Till fasens Balans, ur mätningen av kaninjakt:
 - Björnen dödade en till tre bybor på tio dygn (tio år i spelet) i fem av sex byar på liten karta, och i by 1 dog dessutom åtta och nio av våld. Då vårdar de som är kvar i stället för att skaffa mat.
+- Förslag, om provet kaninjakt blir rött igen för att björnen dödat byn: kör provets by utan björnens anfall (`env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }` på scenariot) med samma krav på jakten. Provet handlar om kaninjakten, och björnen prövas i sina egna prov. Väntar på Björns ja, eftersom provet ändras.
 
 Till fasens Balans, ur mätningen av troutifran (tron som kommer med en inflyttare, `TRO.sprid` i religion.ts):
 - Mätt i testbyn med frö 1511 och olika slump, sex gånger åtta dygn (åtta år i spelet, drygt en vecka i verkligheten). I fem av dem hade den troende 103–202 samtal med 11–16 personer, ungefär ett till två per par och dygn; i den sjätte 664, de flesta under ett enda dygn. Kommentaren vid talet räknar med hundratals på några dygn.
@@ -128,3 +129,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Fasens Balans: striderna blev kortare utan känd orsak
 
 - I mätningen med 60 strider gick kämparna ungefär 20 600 steg vid 650c60fd och 7 800 vid 8bc4d397, där grenarna r163-panel och r163-varld slogs ihop, och andelen vändningar steg från 8,1 till 9,1 %. Orsaken är inte utredd. Jämför de två committerna och avgör om de kortare striderna är rätt.
+
+## När grenarna slås ihop: r163-motor och r163-roda
+
+- `EFTER.rovare` i `src/sim/rovare.ts`: den som bara drog sig undan får inget avdrag `gavSig` (borttaget i 16.3.429, och scenariot stridenstrid kräver det). Från 23031373 på r163-roda tas bara den del in som gör att hen inte minns sig som försvarare; den finns redan på r163-motor.
+- Kör sedan `npm run scenario -- flyttnu fylltlager fulltlager stridenstrid dragundan`.
