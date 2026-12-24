@@ -288,7 +288,7 @@ SCENARIER.fraganlaser = {
       step(a, SLAG); step(b, SLAG);
       const v = a.byggV ?? 0;
       if (v !== forra) { const k = klart(); if (k > k0) { byggen++; if (a.arbBehov && a.arbBehov.bv !== v) fore0++; fraga(false); } forra = v; k0 = k; }
-      if (i % TIM === TIM / 2) fraga(i % (6 * TIM) === TIM / 2); // mitt i timmen: det som sparas för timmen räknades vid dess början
+      if (i % TIM === TIM / 2) fraga(true); // mitt i timmen: det som sparas för timmen räknades vid dess början
       if (i % TIM === 0 && olikEfter < 0 && serialize(a) !== serialize(b)) olikEfter = i / TIM;
     }
     const sa = serialize(a), sb = serialize(b);
