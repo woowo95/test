@@ -2,7 +2,7 @@
 import * as SIM from '../../sim';
 import { START } from '../kor';
 import { husPa } from './byggnader';
-import { SCENARIER, klockan, kor, testBy } from './hjalp';
+import { SCENARIER, klockan, kor, tandEld, testBy } from './hjalp';
 
 SCENARIER.toafrys = {
   lang: true,
@@ -63,6 +63,37 @@ SCENARIER.sjukande = {
       [`de två som blev sjuka sov längst bort i långhuset (x ${fore.map(t => t! % W).join(', ')}; ${vuxna.length} vuxna där)`, sjuka.length === 2 && vuxna.length >= 4],
       [`de sjuka ligger i rummets ena ände och de friska i den andra (sjuka x ${sj.map(x).join(', ')}, friska x ${frisk.map(x).join(', ')})`, skilda],
       ['de sjuka bytte plats med de friska', sj.length === 2 && sj.some(q => SIM.bedTile(s, q) !== fore[sjuka.indexOf(q)])],
+    ];
+  },
+};
+
+// den som tryckte på ett sår som blödde långsamt dog av törst några rutor från vattnet (balansen före v548, by 1001 och 40596)
+SCENARIER.bloderochtorst = {
+  text: 'Steg 16.3.549: den som blöder gör först det som räddar livet. Den som har ett stort sår som blöder långsamt och håller på att törsta ihjäl dricker, trycker sedan vidare och överlever; den som håller på att frysa ihjäl värmer sig vid elden; den vars sår dödar först trycker på det direkt. Hen byter inte fram och tillbaka',
+  kor: () => {
+    // en ensam skadad med ett stort sår (trycket halverar blödningen men stoppar den inte), förbundet (langsamt) eller öppet, och så mycket blod kvar
+    const fall = (seed: number, langsamt: boolean, blod: number, behov: Partial<SIM.Person>, tim: number, istid = false) => {
+      const s = SIM.createState(seed, START); if (istid) s.kal = SIM.nyKalender(s.now - 12 * SIM.HOUR, 0); klockan(s, 8); tandEld(s, 6);
+      for (const k of ['mossa', 'remsa', 'rolleka']) SIM.setAmount(s, k, 0);
+      SIM.setAmount(s, 'ved', 100);
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      s.people = [p]; p.partner = undefined; SIM.touch(s);
+      Object.assign(p, { hunger: 1, torst: 1, warm: 1, rest: 1, somn: 1, toa: 1, health: 1, blod, task: undefined, skador: [{ d: 'armH', k: 'klos', g: 0.512, g0: 0.712, b: 1, ...(langsamt ? { f: 1, fT: s.now } : {}) }], ...behov });
+      if (istid) { const e = SIM.eldPlats(s), at = SIM.freeNear(s, e.x + 10, e.y); p.x = at.x; p.y = at.y; } // en bit från elden, i kylan
+      SIM.chooseTask(s, p);
+      const akt = [p.task!.act as string], sar = SIM.tidKvar(p); let forra: SIM.Task | undefined = p.task, byten = 0;
+      kor(s, tim, () => { if (!SIM.alive(p)) return; if (p.task?.act !== forra?.act) { if ((p.task?.act === 'varda' || forra?.act === 'varda') && SIM.tidKvar(p) < Infinity) byten++; akt.push(p.task?.act ?? '-'); } forra = p.task; });
+      return { seed, forst: akt[0]!, akt, lever: SIM.alive(p), sar, byten, halsa: p.health, orsak: p.cause };
+    };
+    const by = [1, 4, 6];
+    const t = by.map(n => fall(n, true, 0.9, { torst: 0.05 }, 12)), k = by.map(n => fall(n, true, 0.9, { warm: 0.13, health: 0.3 }, 6, true)), f = by.map(n => fall(n, false, 0.7, { torst: 0.1 }, 0.5));
+    const visa = (x: ReturnType<typeof fall>[]) => x.map(q => `by ${q.seed}: ${q.akt.slice(0, 6).join(', ')}${q.lever ? '' : `, dog ${q.orsak}`}`).join('; ');
+    return [
+      [`den törstiga med ett långsamt sår (${t[0]!.sar.toFixed(0)} timmar kvar) dricker först och trycker sedan (${visa(t)})`, t.every(x => /dricka|dryck|ata_sno/.test(x.forst) && x.akt.indexOf('varda') > 0)],
+      [`och överlever 12 timmar (hälsan ${t.map(x => x.halsa.toFixed(2)).join(', ')})`, t.every(x => x.lever && x.halsa > 0.8)],
+      [`den som håller på att frysa ihjäl värmer sig före såret (${visa(k)})`, k.every(x => x.forst !== 'varda' && x.akt.includes('varda') && x.lever)],
+      [`den vars sår dödar först (${f[0]!.sar.toFixed(1)} timmar kvar) trycker direkt, fast hen är farligt törstig (${visa(f)})`, f.every(x => x.forst === 'varda')],
+      [`ingen byter fram och tillbaka mellan såret och något annat: högst fyra byten medan det blöder (${[...t, ...k].map(x => x.byten).join(', ')})`, [...t, ...k].every(x => x.byten <= 4)],
     ];
   },
 };
