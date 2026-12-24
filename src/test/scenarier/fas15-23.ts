@@ -17,6 +17,7 @@ SCENARIER.storsar = {
     const krav = SIM.VARD.sy.krav(s, q, w, vuxna[1]!) && SIM.VARD.avsnora.krav(s, q, w, vuxna[1]!);
     // avsnörningen släpps inte av sig själv när graden sjunker under storSar
     const t = SIM.cloneState(s), tq = t.people.find(r => r.id === q.id)!; tq.skador = [{ d: 'armV', k: 'skarsar', g: 0.59, b: 1, g0: 0.7, av: t.now }];
+    t.people = [tq]; // ingen annan i byn: en granne som syr såret släpper avsnörningen, som hen ska
     kor(t, 0.25); const sitter = tq.skador![0]?.av !== undefined;
     let vardad = false;
     kor(s, 3, () => { if (w.sydd || w.av !== undefined) vardad = true; });
