@@ -158,3 +158,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.517 Djurfiltret visar alla vilda djur
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
+
+## Steg 16.3.518 Rådjuren betar i skymningen
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas där någon jagar rådjur, vargarna tar ett eller en fångstgrop ligger nära: djuren står på andra rutor än förut). Inget sparat fält ändras. För långa för molnet; scenariot `skymningsbete` är grönt.
+- Balansen: rådjuren är ute två timmar om dygnet (klockan 6.30 till 7.30 och 18.30 till 19.30) och står annars i skogen, där de märker jägaren senare (`JAKT.skog` 0,5) men träden tar fler kast. Se i fasens Balans hur många rådjur byarna fäller.

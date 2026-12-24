@@ -10,7 +10,7 @@ import { vattenNu } from './sjo';
 import { balans } from './balans';
 import { busksort } from './buskar';
 import { DjurStrid, djurStrid } from './kampar';
-import { ISTID, ageIndex, dygnStart, yearNo } from './tid';
+import { ISTID, ageIndex, dygnStart, lightLevel, yearNo } from './tid';
 
 // ---------- djur: kaniner i grupper ----------
 // Viltlagret (fynd.ts) är kartan över var förhållandena är bra för kaniner. Själva kaninerna finns i några få små grupper
@@ -263,7 +263,8 @@ function landNara(vt: Uint8Array | number[], q: { x: number; y: number }) {
 // Flockarna är rader i registret FLOCKARTER: rådjuret och vildsvinet räknas likadant, och raden säger flockens storlek, var
 // den håller till (plats: skogskanten eller inne i skogen, så som marken var när byn grundades, en bit från byplatsen) och hur
 // djuren beter sig. En flock håller till på samma plats en tid (livTim) och dyker sedan upp på en ny. Varje djur betar en
-// stund på en plats och går sedan sakta till en ny en bit bort. De är skygga: den som kommer inom radd rutor får dem att springa
+// stund på en plats och går sedan sakta till en ny en bit bort. En art med betar på raden (rådjuret, steg 16.3.518) gör det bara vid
+// det ljus raden säger, på öppen mark, och står resten av dygnet stilla bland träden i närmaste skog. De är skygga: den som kommer inom radd rutor får dem att springa
 // undan. En flock som skräms av en jägare flyr ännu längre (flyJakt, gruppFlyr). Ett fällt djur är borta ur flocken tills
 // flocken dykt upp på en ny plats. Allt räknas ur kartan och klockan (som kaninerna), så att djuren är desamma i båda lägena;
 // bara de fällda sparas (s.djurDoda). Varje art har sina id över sitt eget G, så att de aldrig blandas ihop med andras
@@ -290,6 +291,8 @@ export const RADJUR = balans('radjur', {
   dod: 0.35, // ett rådjur dör av träffar av den här graden sammanlagt (kaninen: JAKT.dod)
   jaktR: 14, // en jägare med spjut går hellre mot ett rådjur än en kanin om det finns ett inom så här många rutor
   anfall: 0, // rådjuret vänder sig aldrig mot jägaren
+  utLjus: 0.1, // rådjuren går ut ur skogen medan ljuset ändras så här mycket (sex minuter), och lika fort in igen (steg 16.3.518) ...
+  skogR: 10, // ... och vilar bland träden inom så här många rutor från flockens mitt
 });
 export const VILDSVIN = balans('vildsvin', {
   vaxer: 0.12, invandrar: 0.02, // beståndet växer tillbaka (steg 16.2.5): kultingarna kommer en gång om året
@@ -312,10 +315,14 @@ export const VILDSVIN = balans('vildsvin', {
   jaktR: 14, // en jägare med spjut går mot ett vildsvin inom så här många rutor, som mot rådjuret
   anfall: 0.3, // det vildsvin som märkt jägaren eller blivit skadat vänder sig mot hen med den här chansen, annars flyr det
 });
-export interface FlockArt { art: 'radjur' | 'vildsvin'; namn: string; sak: string; del: string; G: number; tal: FlockTal; plats: 'kant' | 'skog'; salt: [number, number, number] }
+export interface FlockArt { art: 'radjur' | 'vildsvin'; namn: string; sak: string; del: string; G: number; tal: FlockTal; plats: 'kant' | 'skog'; salt: [number, number, number]; betar?: Betar }
+// när arten betar (steg 16.3.518): ute säger ur ljuset (lightLevel, 0 på natten och 1 på dagen) om den är ute på den öppna marken och
+// betar (1), vilar i skogen inom skogR rutor (0) eller är på väg däremellan. En art utan betar söker föda där den är hela dygnet
+interface Betar { ute: (ljus: number) => number; skogR: number }
 const RAD_G = 25_000_000; // rådjursgruppernas id börjar här, rådjurens vid RAD_G * 8
 export const FLOCKARTER: Record<string, FlockArt> = {
-  radjur: { art: 'radjur', namn: 'rådjur', sak: 'radjur', del: 'radjurdel', G: RAD_G, tal: RADJUR, plats: 'kant', salt: [53, 1013, 7907] },
+  radjur: { art: 'radjur', namn: 'rådjur', sak: 'radjur', del: 'radjurdel', G: RAD_G, tal: RADJUR, plats: 'kant', salt: [53, 1013, 7907],
+    betar: { ute: ljus => clamp(Math.min(ljus, 1 - ljus) / RADJUR.utLjus, 0, 1), skogR: RADJUR.skogR } }, // i skymningen och gryningen
   vildsvin: { art: 'vildsvin', namn: 'vildsvin', sak: 'vildsvin', del: 'vildsvindel', G: 27_000_000, tal: VILDSVIN, plats: 'skog', salt: [61, 1039, 7933] }, // steg 10.10.4
 };
 const FLOCK_LIST = () => Object.values(FLOCKARTER);
@@ -422,20 +429,50 @@ function viltFallt(s: State, id: number) {
 }
 export const radjurGrupper = (s: State, t = s.now, bara?: (x: number, y: number) => boolean) => flockGrupper(s, FLOCKARTER.radjur, t, bara);
 // så långt (rutor) ett djur kan stå från flockens mitt: betet, flykten och vägen till land
-export const flockUt = (f: FlockArt) => f.tal.spridd + 1 + f.tal.fly * f.tal.flyMax + 5.5 * Math.SQRT2 + 1;
+export const flockUt = (f: FlockArt) => Math.max(f.tal.spridd, f.betar ? (f.betar.skogR + 1) * Math.SQRT2 : 0) + 1 + f.tal.fly * f.tal.flyMax + 5.5 * Math.SQRT2 + 1;
+// där flockens djur vilar (steg 16.3.518): varsin plats bland träden som står nu, så nära flockens mitt som möjligt och minst avstand
+// från varandra, dit det går att gå över land. Färre än n när skogen inom skogR rutor inte räcker
+function vilplatser(s: State, f: FlockArt, g: Kaningrupp, skogR: number, vt: Uint8Array | number[]) {
+  const trees = groundOf(s).trees, ut: { x: number; y: number }[] = [], x0 = Math.floor(g.x), y0 = Math.floor(g.y);
+  for (let r = 0; r <= skogR; r++) for (let k = 0, varv = Math.max(1, 8 * r), fran = Math.floor(hash(g.id, r, 17) * varv); k < varv; k++) {
+    const q = r ? (fran + k) % varv : 0, sida = r ? Math.floor(q / (2 * r)) : 0, u = q - sida * 2 * r - r; // rutorna i ringen r, runt från en slumpad
+    const x = x0 + (sida === 0 ? u : sida === 1 ? r : sida === 2 ? -u : -r), y = y0 + (sida === 0 ? -r : sida === 1 ? u : sida === 2 ? r : -u), i = y * W + x;
+    if (!inMap(x, y) || !(trees[i] >= FOREST) || vt[i] === T.Vatten) continue;
+    const p = { x: x + 0.3 + 0.4 * hash(g.id, i, 19), y: y + 0.3 + 0.4 * hash(g.id, i, 23) };
+    if (ut.some(o => Math.hypot(o.x - p.x, o.y - p.y) < f.tal.avstand) || !overLand(vt, g, p)) continue;
+    if (ut.push(p) >= g.n) return ut;
+  }
+  return ut;
+}
 // artens djur vid tiden t: vart och ett betar kring flockens mitt och springer undan från folk som kommer nära (folk: var folket
 // syns, från gränssnittet). Ett fällt djur är borta
 export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean): Djur[] {
   const ppl = folk ?? skrammande(s), out: Djur[] = [], vt = vattenNu(s), torr = (q: { x: number; y: number }) => vt[Math.floor(q.y) * W + Math.floor(q.x)] !== T.Vatten;
   const doda = new Set(s.djurDoda?.map(d => d.id)), BETA = f.tal.betaSek * SEC, R = f.tal;
-  for (const g of flockGrupper(s, f, t, kastSok(s, t, bara))) for (let j = 0; j < g.n; j++) {
+  const ute = f.betar ? f.betar.ute(lightLevel(t)) : 1, trees = groundOf(s).trees; // hur långt ut ur skogen flocken är (steg 16.3.518)
+  const oppet = (q: { x: number; y: number }) => { const i = Math.floor(q.y) * W + Math.floor(q.x); return inMap(Math.floor(q.x), Math.floor(q.y)) && isSoil(vt[i]) && trees[i] < FOREST; };
+  for (const g of flockGrupper(s, f, t, kastSok(s, t, bara))) for (let j = 0, vila = f.betar && ute < 1 ? vilplatser(s, f, g, f.betar.skogR, vt) : []; j < g.n; j++) {
     const id = g.id * 8 + j;
     if (doda.has(id)) continue;
-    // betet: en plats en stund, sedan några sekunders gång till nästa
+    // betet: en plats en stund, sedan några sekunders gång till nästa. Den som har sin tid ute (betar) väljer platser på öppen mark
     const u = t / BETA + hash(id, 3, 5) * 10, k = Math.floor(u), fr = u - k;
-    const at = (n: number) => { const a = hash(id, n, 1) * Math.PI * 2, r = R.spridd * Math.sqrt(hash(id, n, 2)); return { x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r }; };
-    const a = at(k), b = at(k + 1), ga = fr > 0.8 ? (fr - 0.8) / 0.2 : 0;
-    let x = a.x + (b.x - a.x) * ga, y = a.y + (b.y - a.y) * ga;
+    const at = (n: number) => {
+      let q = { x: g.x, y: g.y };
+      for (let v = 0; v < (f.betar ? 8 : 1); v++) {
+        const a = hash(id, n, 1 + v * 2) * Math.PI * 2, r = R.spridd * Math.sqrt(hash(id, n, 2 + v * 2));
+        q = { x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r };
+        if (oppet(q)) break;
+      }
+      return q;
+    };
+    const vid = vila[j] ?? (ute < 1 ? at(0) : undefined); // platsen där den står när den inte betar: utan skog nära stannar den där den är
+    let a = vid ?? { x: g.x, y: g.y }, { x, y } = a;
+    if (ute > 0) {
+      a = at(k);
+      const b = at(k + 1), ga = fr > 0.8 ? (fr - 0.8) / 0.2 : 0;
+      x = a.x + (b.x - a.x) * ga; y = a.y + (b.y - a.y) * ga;
+      if (vid) { x = vid.x + (x - vid.x) * ute; y = vid.y + (y - vid.y) * ute; }
+    }
     for (let n = 0; n < R.flyMax; n++) {
       let near: { x: number; y: number } | undefined, nd = R.radd;
       for (const p of ppl) { const d = Math.hypot(x - p.x, y - p.y); if (d < nd) { nd = d; near = p; } }

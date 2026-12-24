@@ -15539,3 +15539,65 @@ SCENARIER.djurlager = {
     return koll;
   },
 };
+
+SCENARIER.skymningsbete = {
+  text: 'Steg 16.3.518: rådjuren betar i skymningen och gryningen. Samma flock står stilla inne bland träden mitt på dagen och på natten, och går ut på den öppna marken och rör sig från plats till plats när ljuset kommer eller går. Den går dit och hoppar inte. Vildsvinen bökar som förut hela dygnet',
+  kor: () => {
+    const { FLOCKARTER, HOUR, MIN, SEC, RADJUR } = SIM, koll: Koll[] = [], rad = FLOCKARTER.radjur!, svin = FLOCKARTER.vildsvin!, f1 = (v: number) => SIM.kortTal(Math.round(v * 10) / 10);
+    SIM.createState(1, START); const { W } = SIM, ruta = (d: { x: number; y: number }) => Math.floor(d.y) * W + Math.floor(d.x);
+    const avst = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    const TIDER = { dag: 12, skymning: 18.75, natt: 23, gryning: 6.75 } as const, namn = Object.keys(TIDER) as (keyof typeof TIDER)[];
+    const nytt = () => ({ djur: 0, skog: 0, oppet: 0, platser: 0, gang: 0, vag: 0, timmar: 0, langst: 0 });
+    // en kvart i varje tid, var femte sekund: marken djuren står på, hur många ställen de betar på och hur långt de går
+    const matt = (s: SIM.State, f: SIM.FlockArt, kl: number, ut: ReturnType<typeof nytt>, bara?: Set<number>) => {
+      const t0 = SIM.dygnStart(s.now) + kl * HOUR, g = SIM.groundOf(s), fore = new Map<number, { x: number; y: number; gick: boolean }>();
+      for (let t = t0; t < t0 + 15 * MIN; t += 5 * SEC) for (const d of SIM.flockOf(s, f, t, [])) {
+        if (bara && !bara.has(d.grupp)) continue;
+        const o = fore.get(d.id), steg = o ? avst(o, d) : 0, gick = steg > 1e-6;
+        ut.djur++; if (g.trees[ruta(d)]! >= SIM.FOREST) ut.skog++; else ut.oppet++;
+        if (gick) { ut.vag += steg; if (!o!.gick) ut.platser++; }
+        if (o) { ut.timmar += 5 / 3600; ut.langst = Math.max(ut.langst, steg); }
+        fore.set(d.id, { x: d.x, y: d.y, gick });
+      }
+    };
+    const r = Object.fromEntries(namn.map(k => [k, nytt()])) as Record<keyof typeof TIDER, ReturnType<typeof nytt>>, v = { dag: nytt(), skymning: nytt() };
+    let samma = 0, flockar = 0, trangt = Infinity, flydde = 0, skramda = 0, olika = 0;
+    const ut = { n: 0, hopp: 0 }, bete = { n: 0, hopp: 0 }, fran: Record<number, number[]> = {}, snitt = (h: number) => fran[h]!.reduce((a, b) => a + b, 0) / fran[h]!.length;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const s = SIM.createState(seed, START), t0 = SIM.dygnStart(s.now), idn = (h: number) => new Set(SIM.flockGrupper(s, rad, t0 + h * HOUR).map(g => g.id));
+      // flockarna som håller till på samma plats både mitt på dagen och i skymningen
+      const dag = idn(TIDER.dag), kvall = idn(TIDER.skymning + 0.25), bada = new Set([...dag].filter(i => kvall.has(i)));
+      flockar += bada.size;
+      for (const k of namn) matt(s, rad, TIDER[k], r[k], k === 'dag' || k === 'skymning' ? bada : undefined);
+      matt(s, svin, TIDER.dag, v.dag); matt(s, svin, TIDER.skymning, v.skymning);
+      // hela dagen på samma plats, var och en på sin
+      const vid = (h: number) => SIM.flockOf(s, rad, t0 + h * HOUR, []).filter(d => bada.has(d.grupp)), pa8 = vid(9), pa16 = vid(16);
+      for (const d of pa8) { const q = pa16.find(x => x.id === d.id); if (q && avst(d, q) < 1e-6) samma++; else if (q) olika++; for (const o of pa8) if (o.id !== d.id && o.grupp === d.grupp) trangt = Math.min(trangt, avst(o, d)); }
+      // vägen ut ur skogen, sekund för sekund, mot när flocken betar (där ett djur som kommer för nära ett annat går undan med en gång)
+      for (const [vag, a, b] of [[ut, 18.5, 18.6], [bete, 18.7, 18.9], [ut, 19.4, 19.5]] as const) { let fore: SIM.Djur[] = []; for (let t = t0 + a * HOUR; t < t0 + b * HOUR; t += SEC) { const nu = SIM.flockOf(s, rad, t, []); for (const d of nu) { const o = fore.find(x => x.id === d.id); if (o) { vag.n++; if (avst(o, d) > 0.7) vag.hopp++; } } fore = nu; } }
+      // så långt från viloplatsen är de när ljuset kommit en bit: de är på väg och är inte framme direkt
+      const vilar = vid(18.4), langt = (h: number) => { for (const d of vid(h)) { const v = vilar.find(q => q.id === d.id); if (v) (fran[h] ??= []).push(avst(v, d)); } };
+      for (const h of [18.51, 18.55, 18.6]) langt(h);
+      // den som går fram till ett rådjur som vilar i skogen får det att springa undan
+      for (const d of pa8) { const p = { x: d.x + 1, y: d.y }, q = SIM.flockOf(s, rad, t0 + 9 * HOUR, [p]).find(x => x.id === d.id)!; skramda++; if (avst(q, p) > avst(d, p) + 2) flydde++; }
+    }
+    const del = (x: ReturnType<typeof nytt>, k: 'skog' | 'oppet') => x[k] / Math.max(1, x.djur), pro = (x: number) => `${Math.round(x * 100)} %`, iTim = (x: ReturnType<typeof nytt>) => x.platser / Math.max(1e-9, x.timmar);
+    koll.push([`mitt på dagen står samma flockar (${flockar}) i skogen (${pro(del(r.dag, 'skog'))} av tiden), och i skymningen betar de på öppen mark (${pro(del(r.skymning, 'oppet'))})`, flockar >= 4 && del(r.dag, 'skog') > 0.95 && del(r.skymning, 'oppet') > 0.8]);
+    koll.push([`gryningen är som skymningen (${pro(del(r.gryning, 'oppet'))} på öppen mark) och natten som dagen (${pro(del(r.natt, 'skog'))} i skogen)`, del(r.gryning, 'oppet') > 0.8 && del(r.natt, 'skog') > 0.95]);
+    koll.push([`ett rådjur byter plats ${f1(iTim(r.skymning))} gånger i timmen i skymningen och ${f1(iTim(r.gryning))} i gryningen, mot ${f1(iTim(r.dag))} på dagen och ${f1(iTim(r.natt))} på natten`, iTim(r.skymning) > 40 && iTim(r.gryning) > 40 && iTim(r.dag) < 1 && iTim(r.natt) < 1]);
+    koll.push([`på dagen står varje djur kvar på samma plats i sju timmar (${samma} kvar, ${olika} någon annanstans), minst ${f1(trangt)} rutor från de andra`, samma >= 8 && !olika && trangt >= RADJUR.avstand - 1e-9]);
+    koll.push([`flocken går ut ur skogen när ljuset börjar gå: ${f1(snitt(18.51))}, ${f1(snitt(18.55))} och ${f1(snitt(18.6))} rutor från viloplatsen efter en halv, tre och sex minuter`, snitt(18.51) < snitt(18.55) * 0.6 && snitt(18.55) < snitt(18.6) * 0.8]);
+    koll.push([`den hoppar inte på vägen (${(ut.hopp / ut.n * 100).toFixed(1)} % av sekunderna är steget längre än 0,7 rutor, ${(bete.hopp / bete.n * 100).toFixed(1)} % när den betar)`, ut.n > 1000 && ut.hopp / ut.n <= bete.hopp / bete.n]);
+    koll.push([`rådjuret i skogen springer undan den som kommer nära (${flydde} av ${skramda})`, flydde > skramda * 0.9]);
+    koll.push([`vildsvinen bökar lika ofta på dagen (${f1(iTim(v.dag))} platser i timmen) som i skymningen (${f1(iTim(v.skymning))})`, v.dag.djur > 0 && iTim(v.dag) > 40 && Math.abs(iTim(v.dag) / iTim(v.skymning) - 1) < 0.2]);
+    // skogen är den som står nu: när den är nedhuggen kring flocken går den till träden som är kvar, och finns inga nära stannar den där den är
+    const s = SIM.createState(2, START); s.now = SIM.dygnStart(s.now) + 12 * HOUR;
+    const g = SIM.groundOf(s), gr = SIM.flockGrupper(s, rad)[0]!, mina = () => SIM.flockOf(s, rad, s.now, []).filter(d => d.grupp === gr.id), fore = mina(), hugg = (R: number) => { for (let i = 0; i < g.trees.length; i++) if (Math.hypot(i % W + 0.5 - gr.x, Math.floor(i / W) + 0.5 - gr.y) < R) g.trees[i] = 0; };
+    for (const d of fore) g.trees[ruta(d)] = 0;
+    const bredvid = mina();
+    hugg(RADJUR.skogR * 2);
+    const utan = mina(), bort = Math.max(...utan.map(d => avst(d, gr)));
+    koll.push([`när träden där de vilar fälls går de till andra träd (${bredvid.filter(d => !fore.some(q => ruta(q) === ruta(d))).length} av ${bredvid.length}), och utan skog nära vilar de där de är (högst ${f1(bort)} rutor från flockens mitt)`, bredvid.length === fore.length && bredvid.every(d => !fore.some(q => ruta(q) === ruta(d))) && utan.length === fore.length && bort <= RADJUR.spridd + RADJUR.avstand]);
+    return koll;
+  },
+};
