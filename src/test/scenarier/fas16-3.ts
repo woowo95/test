@@ -16211,7 +16211,8 @@ SCENARIER.tranglager = {
 };
 
 SCENARIER.flodforrad = {
-  text: 'Steg 16.3.537: det som ligger under vattnet räknas inte som något man kan ta (Översvämningen i fliken Världen). En by vars enda flinta ligger i en översvämning säger att elden inte går att tända, ingen börjar tända den, och någon letar flinta eller värmer sig på annat sätt. Samma sak för maten, ett material till ett recept, ett redskap på marken och det som vattnet stänger av. Vad var och en äger och vad det är värt är detsamma, och när vattnet sjunkit undan går allt att ta igen',
+  text: 'Steg 16.3.537: det som ligger under vattnet räknas inte som något man kan ta (Översvämningen i fliken Världen). En by vars enda flinta ligger i en översvämning säger att elden inte går att tända, ingen börjar tända den, och någon letar flinta eller värmer sig på annat sätt. Samma sak för maten, ett material till ett recept, ett redskap på marken och det som vattnet stänger av. Vad var och en äger och vad det är värt är detsamma, och när vattnet sjunkit undan går allt att ta igen. Plaggen, drycken, örtkrukan, bladet och yxan på marken följer samma fråga: ingen klär på sig, dricker, plockar, läser, betalar med eller rövar det som ligger under vatten',
+  lang: true,
   kor: () => {
     const ut: Koll[] = [], b = flodBy();
     if (!b) return [['en by med en översvämning på våren', false]];
@@ -16320,13 +16321,15 @@ SCENARIER.flodforrad = {
       const be = provaIgen(w => SIM.betalning(w, living(w).find(x => x.id === q.id)!)?.id), utb = provaIgen(w => SIM.utbTing(w, living(w).find(x => x.id === q.id)!)?.id);
       ut.push([`ägaren betalar inte med det och slår inte sönder det (${be.under}, ${utb.under}), men kan efteråt (${be.efter}, ${utb.efter})`, be.under === undefined && utb.under === undefined && be.efter === blad.id && utb.efter === blad.id]);
       // rövaren tar inget redskap ur vattnet
-      s.ting = []; const yxa = nytt('stenyxa', SIM.BYN, u);
-      const rov = provaIgen(w => {
-        w.stackar = []; SIM.changed(w); const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!;
-        for (const x of living(w)) { x.x = 2; x.y = 2; } r.x = u.x + 0.5; r.y = u.y + 0.5;
-        SIM.iFarten(w, f, r, 1e6); return !SIM.tingOf(w).some(t => t.id === yxa.id);
+      s.ting = []; s.stackar = []; SIM.changed(s); const yxa = nytt('yxa', SIM.BYN, u);
+      const rov = (gor: (w: SIM.State, f: SIM.Rovarflock, r: SIM.Person) => void) => provaIgen(w => {
+        const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!;
+        for (const x of living(w)) if (!x.gast) { x.x = 2; x.y = 2; } r.x = u.x + 0.5; r.y = u.y + 0.5;
+        gor(w, f, r); return !SIM.tingOf(w).some(t => t.id === yxa.id);
       });
-      ut.push([`rövaren griper inte yxan under vattnet (${rov.under}), men efteråt (${rov.efter})`, !rov.under && rov.efter]);
+      const fart = rov((w, f, r) => { r.gast!.flytt = true; SIM.iFarten(w, f, r, 1e6); });
+      const tar = rov((w, f, r) => { for (let i = 0; i < 300 && !r.gast!.nojd && !f.klar; i++) { SIM.ROVARHANDLINGAR.ta.gor({ s: w, f, r, folk: living(w).filter(x => !x.gast), dt: 1, mal: { x: u.x + 0.5, y: u.y + 0.5 }, hot: 0, last: 0, kvar: 1, brus: () => 0 }); w.now += SIM.SEC; } });
+      ut.push([`rövaren tar inte yxan under vattnet, varken i farten eller ur förrådet (${fart.under}, ${tar.under}), men efteråt (${fart.efter}, ${tar.efter})`, !fart.under && !tar.under && fart.efter && tar.efter]);
     }
     return ut;
   },
