@@ -68,7 +68,7 @@ import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tandKvar, tinderShort, brandTand, vidEld, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -1717,7 +1717,7 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
   // samlare, och inte tillbaka till rutorna hen nyss gått (steg 12.1.38; förut letade hen på marken där hen stod)
   const mal = turMal(tk), har = !mal && rundMal(tk) ? malHar(s, tk) : undefined;
   if (mal || har) {
-    if (full) { count(s, 'turer'); tk.until = s.now; return 1e-3; }
+    if (full || tk.tandmat && mal && !tandKvar(s, tk).length) { count(s, 'turer'); tk.until = s.now; return 1e-3; } // bördan är full, eller tändmaterialet räcker nu: hem med det hen har
     // en vild ört eller vilda frön: hen står kvar och plockar där målet växer rikt nog, och tar det per tid (samla i UTFALL)
     if (har?.(x, y)) {
       tk.plock = undefined; rundaTid = 'plock';

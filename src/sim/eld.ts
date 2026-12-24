@@ -646,6 +646,8 @@ export function eldForst(s: State, p: Person, act: Act): { ok: boolean; gor?: { 
 }
 // samling hittar tändmaterial, sten och flinta när förrådet behöver det
 // fart: hö och grenar växer på platsen och hittas lika mycket fortare som det man samlar (steg 2.12.4); stenar och flinta letar man efter
+// det av tändmaterialet som ännu fattas i förrådet för den som gått ut efter det till elden: tomt när allt räcker, och då går hen hem (runda i steg.ts)
+export const tandKvar = (s: State, tk: Task) => (turMal(tk) ?? []).filter(k => amountOf(s, k) < tandBuffert(s, k));
 export function forageItems(s: State, p: Person, dtSec: number, fart = 1): Record<string, number> | undefined {
   const ai = ageIndex(s), hrs = dtSec / HOUR_S * SNABBARE, vaxer = hrs * fart; // allt man skaffar går fortare sedan steg 1.5.13
   const sk = kunnighet(p.skill.samla);
@@ -653,7 +655,7 @@ export function forageItems(s: State, p: Person, dtSec: number, fart = 1): Recor
   // under bufferten plockas materialet i förbifarten, och den som gått ut för att hämta det plockar en hel börda (FORRADSMAL, steg 6.2.14):
   // över taket blir turerna allt mer sällsynta i valet (fylla_ på Förbättra), men de slutar inte tvärt (steg 13.8.4)
   // den som gått ut efter tändmaterial till elden tar bara det som fattas (tandBuffert): räcker grenarna men inte höet tar hen hö
-  const tur = p.task && turMal(p.task), mal = p.task?.tandmat ? tur?.filter(k => amountOf(s, k) < tandBuffert(s, k)) : tur, plocka = (k: Tand) => mal ? mal.includes(k) : p.task?.hamtar === k || overOchUnder(s, k, p.task?.items?.[k] ?? 0).under;
+  const tur = p.task && turMal(p.task), mal = p.task?.tandmat ? tandKvar(s, p.task) : tur, plocka = (k: Tand) => mal ? mal.includes(k) : p.task?.hamtar === k || overOchUnder(s, k, p.task?.items?.[k] ?? 0).under;
   // tändmaterialet är hela saker på rutan (steg 9.3.4): arbetet mot nästa sak ligger hos personen, och en hel sak tas från rutan
   // där hen är när arbetet räcker. Finns inget kvar där blir det inget, och arbetet väntar (högst en sak)
   if (plocka('torrgras')) tandTa(s, p, got, 'torrgras', ELD.hoTakt * ARSTID.hoPerTid[ai] * sk * vaxer);
