@@ -767,6 +767,7 @@ SCENARIER.ryggsack = {
     let dubbelt = false, lika = false, vager = 0, vagerLader = 0, ryms20 = false, paRyggen = false, medRem = false, ingenKorg = false, slits = false, samlade = 0;
     if (p) {
       for (const t of tingOf(s)) { if (t.hos === p.id) t.hos = undefined; if (t.bar === p.id && t !== r) t.bar = undefined; }
+      p.pot.styrka = 10; // en vanlig vuxen: dubbelt så mycket gäller den, och den som råkar få säcken kan vara mycket svag eller stark
       const med = bordPlats(s, p); r.bar = undefined; const utan = bordPlats(s, p); r.bar = p.id;
       dubbelt = Math.abs(med - utan - 20) < 1e-9 && med / utan > 1.7 && med / utan < 2.6;
       // lika för alla: säcken på någon annan rymmer också 20
@@ -792,15 +793,17 @@ SCENARIER.ryggsack = {
       setMat(s, { bar: 0 }); // maten är slut, så byn samlar
       for (let i = 0; i < 480 && samlade < 3; i++) {
         setMat(s, { bar: 0 }); // maten är fortfarande slut
+        let samlar = false; // samlade någon med säcken under timmen? En tur tar några minuter, så den syns sällan just när timmen är slut
         // korgen räknas när uppgiften väljs med säcken på: den vars säck slits ut tar en korg, och kan få en ny säck på sig medan hen har den kvar
         kor(s, 1, s => {
           for (const q of living(s)) {
             const pa = !!SIM.ryggsack(s, q), f = fore.get(q.id);
             if (pa && f?.pa && q.task !== f.t && q.task?.tool === 'korg') korg = true;
+            if (pa && q.task?.act === 'samla' && q.task.tool !== 'korg') samlar = true;
             fore.set(q.id, { pa, t: q.task });
           }
         });
-        for (const q of living(s)) if (q.task?.act === 'samla' && q.task.tool !== 'korg' && SIM.ryggsack(s, q)) samlade++;
+        if (samlar) samlade++;
       }
       ingenKorg = samlade > 0 && !korg;
       slits = r.c < c0 - 1e-9 || !tingOf(s).includes(r);
