@@ -1603,8 +1603,8 @@ const rensaRad = (c: Ctx) => minns(c, 'rensa', () => c.a >= ALDER.rensar ? bearb
 const vittjaRad = (c: Ctx) => minns(c, 'vittja', () => c.a >= ALDER.vuxen ? mjardeAttTa(c.s, c.p, q => snartFull(c.s, q)) : undefined);
 // arten som slaktas eller rensas: timmarna tills den i lagret blir dålig
 const bearbetPoang = (c: Ctx, art: Djurart | undefined) => art ? raddaPoang(timKvar(c.s, lagratFar(c.s, c.p, k => k === art.sak))) : 0;
-// värdet av det som ligger ute och inte är i lagret (steg 10.2.6): det som inte ruttnar bärs in efter vad det är värt
-function vardeUte(s: State) { let v = 0; for (const a of s.stackar ?? []) if (a.n > 0 && !isStored(s, a.x, a.y)) v += grundvarde(a.k) * a.n; return v; }
+// värdet av det som ligger ute, går att nå och inte är i lagret (steg 10.2.6): det som inte ruttnar bärs in efter vad det är värt
+function vardeUte(s: State) { let v = 0; for (const a of s.stackar ?? []) if (a.n > 0 && !isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) v += grundvarde(a.k) * a.n; return v; }
 // det jobbet sorterar (maten bland materialet) är också värt att bära, fast det ligger i ett lager: värdet av stacken på rutan.
 // Det som ligger bredvid lagret eller bara kan flyttas närmare elden räknas som lagrat
 function vardeIFel(s: State, gt: { x: number; y: number; k: string }) {

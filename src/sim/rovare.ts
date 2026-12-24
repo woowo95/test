@@ -830,8 +830,8 @@ const varuborden = (s: State) => stationerOf(s).filter(t => stationDef(t.k)?.var
 function varubordVarde(s: State, t: { x: number; y: number; rot?: number }) {
   const w = t.rot ? 1 : 2, h = t.rot ? 2 : 1, pa = (x: number, y: number) => x >= t.x && x < t.x + w && y >= t.y && y < t.y + h;
   let n = 0;
-  for (const a of s.stackar ?? []) if (a.n >= 1 && pa(a.x, a.y)) n += grundvarde(a.k) * a.n;
-  for (const q of tingOf(s)) if (q.x !== undefined && q.y !== undefined && q.bar === undefined && q.hos === undefined && pa(Math.floor(q.x), Math.floor(q.y))) n += grundvarde(q.k) * q.c;
+  for (const a of s.stackar ?? []) if (a.n >= 1 && pa(a.x, a.y) && garAttNa(s, a.x, a.y)) n += grundvarde(a.k) * a.n;
+  for (const q of tingOf(s)) if (q.x !== undefined && q.y !== undefined && q.bar === undefined && q.hos === undefined && pa(Math.floor(q.x), Math.floor(q.y)) && tingNas(s, q)) n += grundvarde(q.k) * q.c;
   return n;
 }
 // Platserna att plundra (steg 13.1.5): lagerplatserna, affärernas varubord (steg 15.3.13), handlarens last och gravarna med något i. Rövaren väljer efter värdet av
@@ -839,20 +839,20 @@ function varubordVarde(s: State, t: { x: number; y: number; rot?: number }) {
 // 16.3.377), i rutorna hen hade hunnit gå, så att en rik plats lite längre bort går före en fattig nära, och det öppna oftast före det stängda
 const vinst = (v: number, d: number, tid: number) => v / (d + ROVARE.platsAvst + tid / SEC * GANG.fart);
 const gravVarde = (g: Grav) => (g.saker ?? []).reduce((a, x) => a + grundvarde(x.k) * x.n, 0);
-export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? []).find(g => g.saker?.some(a => a.n >= 1) && avst(r, { x: g.x + 0.5, y: g.y + 0.5 }) <= ROVARE.nara + 1);
+export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? []).find(g => g.saker?.some(a => a.n >= 1) && garAttNa(s, g.x, g.y) && avst(r, { x: g.x + 0.5, y: g.y + 0.5 }) <= ROVARE.nara + 1);
 // Rövaren håller fast vid platsen hen valt tills det som ligger där inte längre är värt besväret (Klockan och slagen: man väljer
 // om när man är klar eller något nytt syns). Valdes platsen om varje slag efter fågelvägen kunde hen pendla för alltid mellan
 // två hus vars vägar går förbi varandra
-// värdet av det som ligger på varje lagerplats, räknat en gång per slag och när stackarna eller lagerplatserna ändrats (steg 15.1.176)
+// värdet av det som ligger på varje lagerplats och går att nå, räknat en gång per slag och när stackarna eller lagerplatserna ändrats (steg 15.1.176)
 const platsMinne = fragMinne<{ t: number; v: number; z: Zone[]; varden: number[] }>();
 function platsVarden(s: State, zs: Zone[]) {
   const m = platsMinne.get(s), v = lagerVersion();
   if (m && m.t === s.now && m.v === v && m.z === zs) return m.varden;
-  const varden = zs.map(z => { let n = 0; for (const a of s.stackar ?? []) if (a.n >= 1 && a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h) n += grundvarde(a.k) * a.n; return n; });
+  const varden = zs.map(z => { let n = 0; for (const a of s.stackar ?? []) if (a.n >= 1 && a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h && garAttNa(s, a.x, a.y)) n += grundvarde(a.k) * a.n; return n; });
   platsMinne.set(s, { t: s.now, v, z: zs, varden });
   return varden;
 }
-function taPlats(s: State, r: Person) {
+export function taPlats(s: State, r: Person) {
   let b: { x: number; y: number } | undefined, bv = 0, kvar: { x: number; y: number } | undefined;
   const g = r.gast, forra = g?.plats, tid = dorrTider(s, r);
   if (g?.hog) { if (hogKvar(s, g.hog)) return g.hog; g.hog = undefined; } // högen bakom en stängd dörr som hen redan valt
@@ -861,7 +861,7 @@ function taPlats(s: State, r: Person) {
   const zs = zonesOf(s), vz = platsVarden(s, zs);
   zs.forEach((z, i) => prova({ x: z.x + z.w / 2, y: z.y + z.h / 2 }, vz[i]));
   for (const t of varuborden(s)) prova({ x: t.x + (t.rot ? 0.5 : 1), y: t.y + (t.rot ? 1 : 0.5) }, varubordVarde(s, t));
-  for (const q of s.gravar ?? []) if (q.saker?.length) prova({ x: q.x + 0.5, y: q.y + 0.5 }, gravVarde(q));
+  for (const q of s.gravar ?? []) if (q.saker?.length && garAttNa(s, q.x, q.y)) prova({ x: q.x + 0.5, y: q.y + 0.5 }, gravVarde(q));
   const p = kvar ?? b;
   if (g && !kvar && tid(p ?? malet(s)) > 0) { const h = nastaHog(s, r, true); if (h && h.p > bv) return g.hog = { x: h.x + 0.5, y: h.y + 0.5 }; } // en hög utanför platserna som är lättare att nå
   if (g) g.plats = p;

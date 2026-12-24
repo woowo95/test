@@ -1373,7 +1373,7 @@ function atOrdning(s: State, perTim: number) {
 export function timKvar(s: State, pass: (a: Stack) => boolean) {
   const temp = temperature(s); let min = Infinity;
   for (const a of stacksOf(s)) {
-    if (a.n <= 0 || !pass(a)) continue;
+    if (a.n <= 0 || !na(s, a) || !pass(a)) continue; // det i en översvämning räddar ingen
     const r = wearAt(a.k, wearMult(s, a.x, a.y), true, temp) * (SAKER[a.k]?.haller !== undefined ? ruttSmuts(s, a.x, a.y) : 1);
     if (r > 0) min = Math.min(min, a.c / r);
   }

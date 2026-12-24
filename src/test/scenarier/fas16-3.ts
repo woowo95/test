@@ -16211,7 +16211,7 @@ SCENARIER.tranglager = {
 };
 
 SCENARIER.flodforrad = {
-  text: 'Steg 16.3.537: det som ligger under vattnet räknas inte som något man kan ta (Översvämningen i fliken Världen). En by vars enda flinta ligger i en översvämning säger att elden inte går att tända, ingen börjar tända den, och någon letar flinta eller värmer sig på annat sätt. Samma sak för maten, ett material till ett recept, ett redskap på marken och det som vattnet stänger av. Vad var och en äger och vad det är värt är detsamma, och när vattnet sjunkit undan går allt att ta igen. Plaggen, drycken, örtkrukan, bladet och yxan på marken följer samma fråga: ingen klär på sig, dricker, plockar, läser, betalar med eller rövar det som ligger under vatten',
+  text: 'Steg 16.3.537: det som ligger under vattnet räknas inte som något man kan ta (Översvämningen i fliken Världen). En by vars enda flinta ligger i en översvämning säger att elden inte går att tända, ingen börjar tända den, och någon letar flinta eller värmer sig på annat sätt. Samma sak för maten, ett material till ett recept, ett redskap på marken och det som vattnet stänger av. Vad var och en äger och vad det är värt är detsamma, och när vattnet sjunkit undan går allt att ta igen. Plaggen, drycken, örtkrukan, bladet och yxan på marken följer samma fråga: ingen klär på sig, dricker, plockar, läser, betalar med eller rövar det som ligger under vatten. En fälld stam under vattnet är inte på väg in och varken huggs eller klyvs, gammal mat där gör inte arbetet med den andra maten bråttom, och rövaren går inte till en plats där allt av värde ligger under vattnet',
   lang: true,
   kor: () => {
     const ut: Koll[] = [], b = flodBy();
@@ -16330,6 +16330,33 @@ SCENARIER.flodforrad = {
       const fart = rov((w, f, r) => { r.gast!.flytt = true; SIM.iFarten(w, f, r, 1e6); });
       const tar = rov((w, f, r) => { for (let i = 0; i < 300 && !r.gast!.nojd && !f.klar; i++) { SIM.ROVARHANDLINGAR.ta.gor({ s: w, f, r, folk: living(w).filter(x => !x.gast), dt: 1, mal: { x: u.x + 0.5, y: u.y + 0.5 }, hot: 0, last: 0, kvar: 1, brus: () => 0 }); w.now += SIM.SEC; } });
       ut.push([`rövaren tar inte yxan under vattnet, varken i farten eller ur förrådet (${fart.under}, ${tar.under}), men efteråt (${fart.efter}, ${tar.efter})`, !fart.under && !tar.under && fart.efter && tar.efter]);
+    }
+    { // den fällda stammen: varken på väg in, huggen eller kluven
+      const { s, u, p } = grund(), yxa = SIM.newTing(s, 'yxa', 1, p.id);
+      s.stockar = [{ id: 9001, x: u.x + 0.5, y: u.y + 0.5, ved: 12, grenar: 6, av: p.id }];
+      const svar = (w: SIM.State) => { const x = living(w).find(y => y.id === p.id)!, stam = (act: 'hugga' | 'klyva') => { const v = SIM.stamEllerTrad(w, x, act); return !!v && 'stam' in v; }, l = SIM.stockLager(w); return { ved: l.ved, virke: l.virke, klyv: !!SIM.klyvStam(w), finns: SIM.finnsKlyvStam(w), egen: !!SIM.egenStock(w, x), hugga: stam('hugga'), klyva: stam('klyva'), hugg: !!SIM.chopStock(SIM.cloneState(w), 9001, 1) }; };
+      const v = SIM.cloneState(s); torrt(v);
+      const under = svar(s), efter = svar(v);
+      ut.push([`stammen under vattnet är inte på väg in, och ingen väljer att hugga eller klyva den (${JSON.stringify(under)})`, !!yxa && !Object.values(under).some(Boolean)]);
+      ut.push([`när vattnet sjunkit räknas och väljs den igen (${JSON.stringify(efter)})`, efter.ved === 12 && efter.virke > 0 && Object.values(efter).every(Boolean)]);
+      kor(s, 8);
+      ut.push([`åtta timmar med vattnet kvar (${s.flod?.niva ?? 0} rutor): stammen har kvar sin ved (${s.stockar?.find(k => k.id === 9001)?.ved ?? 0} av 12)`, !!s.flod && s.stockar?.find(k => k.id === 9001)?.ved === 12]);
+    }
+    { // det som snart ruttnar: gammal mat under vattnet gör inte att det är bråttom med maten som går att nå
+      const { s, u } = grund(), hemma = nara(s, i => !SIM.iVattnetNu(s, i) && SIM.garAttNa(s, i % W, Math.floor(i / W))), kott = (a: { k: string }) => a.k === 'kott';
+      SIM.setAmount(s, 'kott', 0); lagg(s, 'kott', 6, hemma);
+      const bara = SIM.timKvar(s, kott); lagg(s, 'kott', 6, u); s.stackar!.at(-1)!.c = 0.05; SIM.changed(s);
+      const under = SIM.timKvar(s, kott); torrt(s); const efter = SIM.timKvar(s, kott);
+      ut.push([`köttet som går att nå håller ${bara.toFixed(1)} timmar, med gammalt kött under vattnet ${under.toFixed(1)}, och när det sjunkit ${efter.toFixed(1)}`, bara < Infinity && under === bara && efter < bara / 2]);
+    }
+    { // rövaren går till platsen där det finns något att ta
+      const { s, u } = grund(), hemma = nara(s, i => land[i] > b.flod!.niva + 3 && SIM.garAttNa(s, i % W, Math.floor(i / W)));
+      s.ting = []; s.stackar = []; s.gravar = []; s.lagren = [u, hemma].map(q => ({ x: q.x, y: q.y, w: 1, h: 1 })); SIM.touch(s); SIM.changed(s);
+      lagg(s, 'silver', 20, u); lagg(s, 'flinta', 10, hemma);
+      const plats = (w: SIM.State) => { const f = rovarGang(w, 1, { x: u.x + 0.5, y: u.y + 0.5 }, { anfaller: true }), r = SIM.rovarna(w, f)[0]!, q = SIM.taPlats(w, r); return !q ? 'ingen' : Math.floor(q.x) === u.x && Math.floor(q.y) === u.y ? 'silvret' : Math.floor(q.x) === hemma.x && Math.floor(q.y) === hemma.y ? 'flintan' : 'annat'; };
+      const v = SIM.cloneState(s); torrt(v);
+      const under = plats(s), efter = plats(v);
+      ut.push([`rövaren väljer ${under} när silvret ligger under vattnet och ${efter} när det sjunkit`, under === 'flintan' && efter === 'silvret']);
     }
     return ut;
   },
