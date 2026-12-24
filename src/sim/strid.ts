@@ -80,7 +80,8 @@ import { GRANNAR4, HOUR, T } from './typer';
 import { ACTS, utbyteKrok } from './handlingar';
 import { UTRUSTNING, handerMed, harBalte, paSig, paSigVikt } from './utrustning';
 import { PLAGG, kladAv } from './klader';
-import { amountOf, laggPaRutan } from './lager';
+import { laggPaRutan } from './lager';
+import { getable } from './behov';
 import { BYN } from './egendom';
 import { capacity, enPerRuta, handKraft, handOrkar, ingetIElden } from './lager';
 import { snoPaMarken, vaderNu } from './vader';
@@ -1997,7 +1998,7 @@ export const burna = (p: Person, k: string) => (p.ammo?.[k]?.n ?? 0) + Math.floo
 const ammoSlag = (am: string) => am === 'pilar' ? Object.keys(PILSLAG) : [am];
 const bastaSlag = (har: (k: string) => number, am: string) => ammoSlag(am).filter(k => har(k) >= 1).sort((a, b) => (PILSLAG[b]?.() ?? 0) - (PILSLAG[a]?.() ?? 0))[0];
 export const bastaBurna = (p: Person, am: string) => bastaSlag(k => burna(p, k), am);
-export const bastaIForradet = (s: State, am: string) => bastaSlag(k => amountOf(s, k), am);
+export const bastaIForradet = (s: State, p: Person, am: string) => bastaSlag(k => getable(s, p, k), am); // det p kan få (steg 16.3.497)
 // skotten som handlingens redskap skjuter (redskap i ACTS): pilarna och slungans stenar på jakten. De är med för att användas
 const SKOTT = new Map<Act, Set<string>>();
 export function handlingensSkott(act: Act): Set<string> {
@@ -2012,7 +2013,7 @@ export const vapnetsAmmo = (v: string) => (VAP as Record<string, { kast?: { ammo
 // bågen utan pilar och slungan utan stenar skjuter inte (steg 8.7.6): har p med sig det vapnet skjuter med? En gäst har sina egna
 export const ammoHar = (p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am); };
 // ... eller finns det att hämta i förrådet (valet av redskap på jakten, steg 15.1.133)
-export const ammoFinns = (s: State, p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am) || !!bastaIForradet(s, am); };
+export const ammoFinns = (s: State, p: Person, v: string) => { const am = vapnetsAmmo(v); return !am || !!p.gast || !!bastaBurna(p, am) || !!bastaIForradet(s, p, am); };
 // n av slaget k tas ur det p har med sig, ur handen först och sedan ur bördan; svarar med ägarna (bördans utan ägare är byns)
 export function taBurna(p: Person, k: string, n: number): Record<number, number> {
   const ut: Record<number, number> = {};
@@ -2069,7 +2070,7 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
   for (const t of [...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)]) if (t.k === vapen || t.k === reserv) kv[t.k] = Math.max(kv[t.k] ?? 0, STRID.kvSkada[kvOf(t)]);
   for (const k in kv) if (kv[k] === 1) delete kv[k];
   const kan: Record<string, number> = {}; for (const id of SVARA_SLAG) if (kn(p, id) > 0) kan[id] = kn(p, id); // de svåra slagen (steg 15.5.6)
-  // banret hen bär för sin sida (merkesmannen, steg 15.5.13): i ena handen, så skölden blir kvar. Ett baner byn tagit är ett byte
+  // banret hen bär för sin sida (merkesmannen, steg 15.5.13): i ena handen, så den som bär det slåss utan sköld (skoldFri). Ett baner byn tagit är ett byte
   const banret = [...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)].some(t => t.k === 'baner' && (t.trofe === undefined || !!p.gast && t.agare === p.id)); // gängets eget baner bär sin bys nummer (baner.ts)
   const hand = handOrkar(s, p), skoldFri = !banret && handerMed(vapen, hand) === 1; // den andra handen är fri för skölden (skoldMed)
   return {

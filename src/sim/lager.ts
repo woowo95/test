@@ -144,7 +144,7 @@ export function lagerSkylt(s: State, z: Zone): { ikon: string; x: number; y: num
 }
 export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean; bara?: string[]; stn?: number; helTom?: number; rum?: 1; ag?: number; ikon?: string; mobel?: string } // mobel: möbeln (sorten i STATIONER) som lagerplatsen vill ha, verkstadens hylla (steg 16.3.175) // rum: förrådsrummet i ett hus (forradsrum.ts, steg 16.3.26), ag: familjens förrådsrum (bara familjens saker, hemSpot), ikon: husets symbol på skylten // helTom: sedan när lagerplatsen ute stått helt tom (steg 16.1.173) // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
 // dold: det som ligger gömt i stacken (giftig svamp bland svampen, saker.ts: i)
-interface Stack { k: string; n: number; c: number; x: number; y: number; blot?: 1; vat?: number; tork?: number; ag?: Del; dold?: number; gor?: string; klar?: number; id?: number; q?: number } // gor = vad ett påbörjat redskap ska bli (paborjat.ts), klar = hur mycket av det som är gjort, id = tinget när stacken är ett redskap, q = dess kvalitet
+export interface Stack { k: string; n: number; c: number; x: number; y: number; blot?: 1; vat?: number; tork?: number; ag?: Del; dold?: number; gor?: string; klar?: number; id?: number; q?: number } // gor = vad ett påbörjat redskap ska bli (paborjat.ts), klar = hur mycket av det som är gjort, id = tinget när stacken är ett redskap, q = dess kvalitet
 // en stack som den visas: out = utanför lagerplatserna, stored = hör till byns förråd (i lagret eller precis bredvid)
 export interface Pile extends Stack { max: number; out: boolean; stored: boolean; zone: number }
 const DOLD = SAK_LIST.filter(k => SAKER[k]!.i); // slag som ligger gömda i andra stackar
@@ -960,8 +960,6 @@ function narmaste(s: State, p: { x: number; y: number }, slag: string[], franAll
 }
 // det p bär till sitt arbete när hen hämtat det (task.items med ägarna i task.ag, task.hamtad): arbetet tar det först
 export const iBordan = (p: Person | undefined, k: string) => p?.task?.hamtad ? p.task.items?.[k] ?? 0 : 0;
-// det av slaget k som p har till hands: det hen bär till arbetet och det som ligger inom räckhåll (steg 11.1.74)
-export const harTillHands = (s: State, p: Person, k: string) => iBordan(p, k) + iRackhall(p.x, p.y, () => amountOf(s, k));
 export const bordanAv = (p: Person | undefined, id: number, k: string) => p?.task?.hamtad ? p.task.ag?.[k]?.[id] ?? 0 : 0; // det av det som är ägarens id
 export const urBordan = (s: State, p: Person | undefined, k: string, n: number, common = false, ut?: Uttag) => iBordan(p, k) > 1e-9 ? takeOwn(s, k, n, p, common, undefined, true, ut).ag : {};
 
@@ -1190,13 +1188,19 @@ function ataKan(s: State, p: Person, k: string) {
   return !matAvstar(s, p, k);
 }
 // familjens del av slaget k som p får ta till sig själv (steg 15.1.228): partnerns och släktens, i samma krets som takeOrder
-export function familjens(s: State, p: Person, k: string) {
-  const d = agOf(s, k); let n = 0;
+export const familjens = (s: State, p: Person, k: string) => familjensDel(s, p, agOf(s, k));
+function familjensDel(s: State, p: Person, d: Del | undefined) {
+  let n = 0;
   if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && (q.partner === p.id || isKin(q, p))) n += d[o]; }
   return n;
 }
-// den mat p får äta: sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228)
-const matKan = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);
+// det p får ta utan att be om det (Behovsstegen): sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228). Det är maten p
+// får äta, och det p får arbeta med när saken förblir ägarens (fisken som rensas, Hamtas.fri i hamtning.ts, steg 16.3.497):
+// valet, tiden för arbetet och hämtningen frågar farTa, arbetet det p har till hands (farTaHand), och röttiden stackarna där p
+// får ta något (farTaUr)
+export const farTa = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);
+export const farTaHand = (s: State, p: Person, k: string) => iBordan(p, k) + iRackhall(p.x, p.y, () => farTa(s, p, k));
+export const farTaUr = (s: State, p: Person) => (a: Stack) => a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag) > 1e-9;
 // den stack med högst poäng bland slagen p får och vill äta (ok), och dess poäng; det p bär till bordet går först
 function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: string) => boolean) {
   let bast: { k: string; a?: Stack; v: number } | undefined;
@@ -1208,7 +1212,7 @@ function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: stri
   return bast;
 }
 // den mat p tar först, med samma poäng som takeFood: det som bärs till bordet (HAMTAS.maltid, steg 12.1.56)
-export const forstaMat = (s: State, p: Person) => bastaMat(s, p, matPoang(s, p), k => matKan(s, p, k) >= 1)?.k;
+export const forstaMat = (s: State, p: Person) => bastaMat(s, p, matPoang(s, p), k => farTa(s, p, k) >= 1)?.k;
 export function takeFood(s: State, n: number, p?: Person, fran?: Person) {
   let got = 0, cw = 0, delar: number[] | undefined; const per: Record<string, number> = {}; // budgetens matdelar hämtas en gång per måltid
   const tag = (k: string, v: number, poang?: (a: Stack) => number) => {
@@ -1223,7 +1227,7 @@ export function takeFood(s: State, n: number, p?: Person, fran?: Person) {
     const b = bastaMat(s, p, poang, k => !slut.has(k));
     if (!b) break;
     const k = b.k, hand = fran ? 0 : iBordan(p, k);
-    const v = Math.min(n - got, amountOf(s, k) + hand, (!fran ? matKan(s, p, k) : takeLimit(s, k, p, fran)) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
+    const v = Math.min(n - got, amountOf(s, k) + hand, (!fran ? farTa(s, p, k) : takeLimit(s, k, p, fran)) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
     const fick = v > 1e-12 ? tag(k, v, poang) : 0;
     if (!fran && budgetMatKrok.f) for (const o of delar ??= budgetMatKrok.f(s, p)) { // sedan ur en matdel som ger p mat
       if (n - got <= 1e-12) break;
@@ -1231,7 +1235,7 @@ export function takeFood(s: State, n: number, p?: Person, fran?: Person) {
       if (m <= 1e-12) continue;
       const r = takeOwn(s, k, m, p, true, o, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
     }
-    if (fick <= 1e-12 || matKan(s, p, k) < 1e-9) slut.add(k); // inget mer att få av slaget
+    if (fick <= 1e-12 || farTa(s, p, k) < 1e-9) slut.add(k); // inget mer att få av slaget
   }
   return { n: got, c: got > 0 ? cw / got : 1, per };
 }
@@ -1796,16 +1800,13 @@ export function avbryt(s: State, p: Person) {
 // saken väljs: listan gäller en timme, och har lagret fyllts sedan dess lades saken tillbaka där den låg, om och om igen
 function kommerIn(s: State, occ: () => Occ) {
   const svar = new Map<string, { vill: boolean; ryms?: boolean; vid?: number }>();
-  return (k: string, d: number, at?: { x: number; y: number }) => {
+  return (k: string, d: number) => {
     let q = svar.get(k);
     if (!q) svar.set(k, q = { vill: !overTaket(s, k) });
     if (!q.vill) return false;
     if (q.ryms ??= !!(zoneSpot(s, k, -Infinity, occ()) ?? ringSpot(s, k, occ()))) return true;
     if (q.vid === undefined) { const r = besideSpot(s, k, occ()); q.vid = utanforByn(s, r.x, r.y); }
-    if (!((d - q.vid) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt)) return false;
-    if (!at) return true;
-    const r = besideSpot(s, k, occ(), { ...at, k }); // och inte tillbaka dit den låg, för den rutan blir ledig när saken lyfts
-    return r.x !== at.x || r.y !== at.y;
+    return (d - q.vid) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt; // inte tillbaka dit den låg: det frågar flyttTill, med rutan ledig
   };
 }
 // ska raden a på bärlistan flyttas nu (steg 16.3.494)? Listan gäller en timme: högen kan ha burits, platsen den skulle till ha fyllts och
