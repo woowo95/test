@@ -13571,6 +13571,7 @@ SCENARIER.gastprat = {
     handlarenKommer(h, hrad, SIM.packaRad(SIM.radNr(h.varld!, hrad)!, () => 0.5, () => 100000));
     for (let i = 0; i < 400 && h.handlare && h.handlare.fas !== 'handlar'; i++) { SIM.step(h, SIM.BEAT); utanVantan(h); }
     const H = SIM.hp(h, h.handlare!), p = vuxna(h)[0]!, he: SIM.TalkEvent[] = []; delete h.handlare!.affar;
+    h.kartStrider = []; // hen kan vara mitt i en match, och då pratar ingen
     p.x = H.x + 1; p.y = H.y + 1; p.task = { act: 'samtal', phase: 'do', tx: p.x, ty: p.y, until: h.now + HOUR, carry: 0, why: '' } as SIM.Task;
     SIM.pratMedHandlare(h, SIM.HANDEL.pratSek * 2, he); ui.nu = h.now; const hans = he.filter(x => x.a === p.id); addTalks(hans, performance.now(), ui.nu);
     ut.push([`handlaren som småpratar har bubblan och orden som alla andra (${pratNu(H)?.med.name}, ${pratNu(p)?.med.name})`, pratNu(H)?.med === p && pratNu(p)?.med === H && folkPa(Math.floor(H.x), Math.floor(H.y), var_).includes(`pratar med ${p.name}`)]);
