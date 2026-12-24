@@ -115,6 +115,9 @@ Rött scenario som väntar på Björns svar (kortet b16-3-anfallet2):
 Slump, inget fel hittat:
 - krukbranning (16.3.294), bara raden att ägaren bär krukan till elden inom ett dygn: när alla andra vilar gör hen tändmaterialet och veden först, och väljer krukan först nästa morgon eller inte alls. I åtta slumpföljder med olika uppställning blev den grön i två till fem. Att krukan står kvar vid elden prövas av krukastar.
 
+Uppställning som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-mobelprov):
+- verkstad (2.2.17) och bokhylla (10.6.16): möbeln väger mer i provet (projekt.flatarbank=30, projekt.bokhylla=30). Utan det kom slöjdbänken in inom två timmar i 3 av 8 slumpföljder, inom fyra i 5 av 8 och inte på ett dygn i 3. Bokhyllan byggdes i 6 av 8. Bänken är värd 0,2 och hyllan 0,05 i projekten, röjningen, stubbarna och facklorna 0,8–4.
+
 Krav som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-yxprov):
 - vardmod (16.3.371): rövarna kommer från byar utan yxor och är inte blodtörstiga. I spelet har byarnas gäng yxor sedan 16.3.269, och då dör den fallne oftast innan någon hinner fram.
 - hamndstrid (16.3.376): de hämndlystna kommer från en by utan yxor, och provet kör 40 byar i stället för 20. Med yxor kommer 2 av 80 snabba undan, utan yxor 11 av 80.
