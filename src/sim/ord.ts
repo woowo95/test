@@ -13,7 +13,7 @@
 // `iMening`/`husIMening` ("den tredje hyddan", "Stevids hus"), `genS`, `svaraText` (de svårt skadade utan upprepade
 // namn) och lyssnaren `TEXTLYSS`/`horText`, som log, kronikaVid, notis, think och dagbok anmäler sina texter till;
 // `fyll` gör `{namn}s` till genitiv.
-import { SAKER } from './saker';
+import { SAKER, gruppOf } from './saker';
 
 // ---------- lyssnaren på texterna ----------
 // verktyget som samlar texterna (npm run texter) och testernas vakt får varje text som skrivs (steg 4.5.1.1). Mallarnas texter
@@ -120,9 +120,14 @@ function flertalEtt(n: string): string {
   if (av > 0) return flertalEtt(n.slice(0, av)) + n.slice(av);
   return /e$/.test(n) ? n + 'n' : n;
 }
-// ett ord som är en saks flertal och inte dess ental ("spadar" i företagets namn Ufasts spadar): det får "sina" framför sig
+// företagets namn efter varan (Hildulfs krukor): gruppens ord i flertal, annars sista ordet i sakens namn
+const FLER: Record<string, string> = { lerkruka: 'krukor', korg: 'korgar', yxa: 'yxor', kniv: 'knivar', spjut: 'spjut', remsa: 'remsor', plankor: 'plankor', huggen_sten: 'stenar', oljelampa: 'lampor', tval: 'tvål', vattensack: 'vattensäckar', benspade: 'spadar' };
+export const varuOrd = (k: string) => FLER[gruppOf(k)] ?? FLER[k] ?? (SAKER[k]?.namn ?? k).split(' ').pop()!.toLowerCase();
+// är ordet en flertalsform (steg 16.1.25): ett ord i FLER eller sakernas flertal, så att "Rages vattensäckar" är färdiga. Det som räknas
+// med ett mått framför (en bit kött, en näve salt) är inget flertal
 let flertalen: Set<string> | undefined;
-export const arFlertal = (ord: string) => (flertalen ??= new Set(Object.keys(SAKER).map(sakOrd).filter(o => o[2] !== o[1]).map(o => o[2]))).has(ord.toLowerCase());
+const sist = (o: string) => o.split(' ').pop()!;
+export const arFlertal = (ord: string) => (flertalen ??= new Set([...Object.values(FLER), ...Object.keys(SAKER).map(sakOrd).filter(([, en, fler]) => en === fler || sist(en) !== sist(fler)).map(o => sist(o[2]))])).has(ord.toLowerCase());
 // en eller ett framför saken
 export const enEtt = (k: string) => sakOrd(k)[0];
 // "en rot", "tre rötter", "många grenar", "lite rötter"
@@ -137,18 +142,21 @@ export function styck(n: number, k: string, siffra: (n: number) => string = Stri
 // ett ord med siffror och rätt form: "1 sovplats", "3 sovplatser"
 export const stOrd = (n: number, en: string, fler: string, siffra: (n: number) => string = String) => `${siffra(n)} ${Math.abs(n - 1) < 1e-9 ? en : fler}`;
 // sin eller sitt framför saken (sina för flera)
-export const sin = (k: string, n = 1) => n !== 1 ? 'sina' : enEtt(k) === 'ett' ? 'sitt' : 'sin';
+export const sin = (k: string, n = 1) => boj('sin', n !== 1 ? 'fler' : enEtt(k));
+// "sin egen flintyxa", "sitt eget träspjut", och det som går i par "sitt eget par snöskor" (steg 16.3.473)
+export const sinEgen = (k: string) => `${sin(k)} ${boj('egen', enEtt(k))} ${sakOrd(k)[1]}`;
 // sin eller sitt efter en sak eller station med fältet ett (en lerkruka, ett bord)
-export const sinOrd = (d: { ett?: boolean }) => d.ett ? 'sitt' : 'sin';
+export const sinOrd = (d: { ett?: boolean }) => boj('sin', enOrd(d));
 export const enOrd = (d: { ett?: boolean }) => d.ett ? 'ett' : 'en';
 
 // ---------- bestämd form ----------
-const NEUTRUM = ['spjut', 'spö', 'bord', 'ställ', 'bälte', 'altare', 'trä', 'kar', 'nät', 'horn', 'tält', 'hus', 'skjul', 'läger'];
+const NEUTRUM = ['spjut', 'spö', 'bord', 'ställ', 'bälte', 'altare', 'trä', 'kar', 'nät', 'horn', 'tält', 'hus', 'skjul', 'läger', 'lager', 'förråd', 'fängelse', 'kök', 'stall', 'logi',
+  'kött', 'fläsk', 'salt', 'mjöl', 'hö', 'lin', 'tyg', 'virke', 'järn', 'silver']; // det sista är ämnen, som ett företag kan heta efter (steg 16.3.473)
 // sakernas namn med gemen som är ett-ord (SAKER), för den bestämda formen
 let ettNamn: Set<string> | undefined;
 const arEtt = (n: string) => (ettNamn ??= new Set(Object.values(SAKER).filter(d => d?.ett).map(d => d!.namn.toLowerCase()))).has(n) || NEUTRUM.some(e => n.endsWith(e));
-// substantivets bestämda form: "lerkrukan", "spöet", "bältet", "kitteln"
-const bestOrd = (n: string, ett: boolean) => ett ? n + (/e$/.test(n) ? 't' : 'et') : n + (/[aeiouyåäö]$|el$/.test(n) ? 'n' : 'en');
+// substantivets bestämda form: "lerkrukan", "spöet", "bältet", "lagret", "kitteln"
+const bestOrd = (n: string, ett: boolean) => ett && /(lager|läger|silver|läder)$/.test(n) ? n.slice(0, -2) + 'ret' : ett ? n + (/e$/.test(n) ? 't' : 'et') : n + (/[aeiouyåäö]$|el$/.test(n) ? 'n' : 'en');
 // adjektivets svaga form framför ett substantiv i bestämd form: "den mellanstora", "det lilla", "den grillade"
 const svag = (a: string) => /^lit(en|et)$/.test(a) ? 'lilla' : /ad$/.test(a) ? a + 'e' : /[aeo]$/.test(a) ? a : a.replace(/tt$/, 't') + 'a';
 // ett namn med ett nummer mitt i en mening (inga siffror i texten, steg 6.7.4): "Hydda 3" blir "den tredje hyddan", "Lagerplats 2"
@@ -174,6 +182,23 @@ export function bestamd(namn: string, ett?: boolean): [string, string] {
   if (o.length > 1) return [`${e ? 'det' : 'den'} ${o.slice(0, -1).map(svag).join(' ')} ${bestOrd(sub, e)}`, e ? 'det' : 'den'];
   return [bestOrd(n, e), e ? 'det' : 'den'];
 }
+
+// ---------- orden efter ett namn (steg 16.3.473) ----------
+// Ett hus, ett lager eller ett företag är den, det eller flera, och orden om det böjs efter namnet: "den andra hyddan är utbyggd",
+// "vedlagret blev för litet", "Rabjörns spadar är färdiga". Namnet får stå som i registret ("Hydda 2") eller som i texten
+type Genus = 'en' | 'ett' | 'fler';
+function genusAv(namn: string): Genus {
+  const ord = namn.replace(/ \d+$/, '').split(/ (?:i|vid) /)[0].split(' ').pop()!.toLowerCase(); // "Hyllan i verkstaden": hyllan
+  return arFlertal(ord) ? 'fler' : arEtt(ord) || /[eé]t$/.test(ord) ? 'ett' : 'en';
+}
+// [en, ett, flera] för orden som inte följer regeln i boj
+const BOJNING: Record<string, readonly [string, string, string]> = { liten: ['liten', 'litet', 'små'], egen: ['egen', 'eget', 'egna'], tom: ['tom', 'tomt', 'tomma'], sin: ['sin', 'sitt', 'sina'], den: ['den', 'det', 'dem'] };
+function boj(ord: string, g: Genus) {
+  const [en, ett, fler] = BOJNING[ord] ?? [ord, /[^aeiouyåäö]d$/.test(ord) ? ord.slice(0, -1) + 't' : ord + 't', ord + 'a'];
+  return g === 'fler' ? fler : g === 'ett' ? ett : en;
+}
+// ordet (som det står efter en: utbyggd, färdig, liten, tom, sin, den) böjt efter namnet: utbyggd, utbyggt eller utbyggda
+export const bojd = (ord: string, namn: string) => boj(ord, genusAv(namn));
 
 // ---------- teknikerna ----------
 // vad den som kan tekniken gör: "har lärt sig att odla", "kom på hur man kan välja en ledare", "Med Gunve dog konsten att odla"

@@ -2595,17 +2595,17 @@ const MDEF = {
     { t: '{Hen} minns tiden när så många var sjuka.', om: iPerson },
     { t: '{namn} såg smittan gå från den ena till den andra.', om: iPerson },
   ],
-  // tron (religion.ts, när en tro grundas, och bygg.ts, när trons hus står klart): {grundare}, {tecken}, {hus} = husets namn och {huset}
+  // tron (religion.ts, när en tro grundas, och bygg.ts, när trons hus står klart): {grundare}, {tecken}, {hus} = husets namn, {klart} = färdig, färdigt eller färdiga efter det, och {huset}
   k_tro: [
     { t: '{grundare} tolkade {tecken} som ett tecken, och en ny tro började.', om: f => iBy(f) && !f.huset },
     { t: 'Det var {arstid} när {grundare} såg ett tecken i {tecken}. Så började en ny tro.', om: f => iBy(f) && !f.huset },
     { t: '{grundare} kunde inte sluta tänka på {tecken}. Det måste betyda något, och så föddes en ny tro.', om: f => iBy(f) && !f.huset },
     { t: 'Byn minns när {grundare} började tro, efter {tecken}.', om: f => iBy(f) && !f.huset },
     { t: '{grundare} berättade för de andra om {tecken}, och några började tro.', om: f => iBy(f) && !f.huset },
-    { t: '{Hus} stod klart, och de som tror har en plats att samlas på.', om: f => iBy(f) && f.huset === true },
+    { t: '{Hus} stod {klart}, och de som tror har en plats att samlas på.', om: f => iBy(f) && f.huset === true },
     { t: 'De troende byggde färdigt {hus}.', om: f => iBy(f) && f.huset === true },
-    { t: 'Det var {arstid} när {hus} stod klart.', om: f => iBy(f) && f.huset === true },
-    { t: 'Tron fick sitt hus: {hus} stod klart.', om: f => iBy(f) && f.huset === true },
+    { t: 'Det var {arstid} när {hus} stod {klart}.', om: f => iBy(f) && f.huset === true },
+    { t: 'Tron fick sitt hus: {hus} stod {klart}.', om: f => iBy(f) && f.huset === true },
     { t: '{namn} grundade en tro.', om: iPerson },
     { t: 'Det var {namn} som först såg tecknet och började tro.', om: iPerson },
     { t: '{Hen} grundade den tro som byn talar om.', om: iPerson },

@@ -13,7 +13,8 @@ import { chansPer, clamp, gauss, rnd } from './slump';
 import { isLight } from './tid';
 import { Ting, tingOf } from './agande';
 import { Act } from './handlingar';
-import { SAKER } from './saker';
+import { sakNamn } from './saker';
+import { sinEgen } from './ord';
 import { DAY, H, HOUR, MIN, Person, State, Task, W } from './typer';
 import { Station, isKlar, rivStation, stationDef, stationerOf, vidStation } from './stationer';
 import { roomAt } from './byggnad';
@@ -253,7 +254,7 @@ export function utbrottBorjar(s: State, p: Person, k: Utbrott, mal?: Person, tin
   utbrottStart(s, p, k);
   if (mal) utbrottMot(s, p, k, mal);
   else if (stn) log(s, `I vredesmod slår ${p.name} sönder ${(stationDef(stn.k)?.namn ?? stn.k).toLowerCase()}.`, 'rel', [p.id]);
-  else log(s, `${p.name} mår dåligt och ${UTB[k].text}${ting ? (ting.agare === p.id ? (SAKER[ting.k]?.ett ? ' sitt eget ' : ' sin egen ') : ' byns ') + (SAKER[ting.k]?.namn ?? ting.k).toLowerCase() : ''}.`, 'rel', [p.id]);
+  else log(s, `${p.name} mår dåligt och ${UTB[k].text}${ting ? ting.agare === p.id ? ` ${sinEgen(ting.k)}` : ` byns ${sakNamn(ting.k).toLowerCase()}` : ''}.`, 'rel', [p.id]);
 }
 // utbrottet börjar i p: statistiken, utbrotten nyss och ibland ett falskt larm
 export function utbrottStart(s: State, p: Person, k: Utbrott) {

@@ -1,6 +1,6 @@
 import { iHagen, iHageRuta } from './hagruta';
 import { foljdKrok } from './foljdkrok';
-import { iMening, stor } from './ord';
+import { bestamd, bojd, husIMening, stor } from './ord';
 import { TIMMINNEN, binIn, binUt } from './timminne';
 import { stubbeOn } from './stubbar';
 import { OMRADE, omrade, utanforByn } from './omrade';
@@ -111,15 +111,18 @@ export const LAGER = balans('lager', {
 // material för sig, och den viktigaste ligger närmast elden. Vilka saker som finns, och hur stora stackarna är, står i saker.ts.
 // hus = lagerplatsen är golvet i ett förrådshus (byggnader.ts): den växer och krymper inte och räknas inte bland de vanliga
 // ---------- lagrens sorter (steg 16.1.168, Sorteringen i förrådet: Sorterna) ----------
-// Varje lagerplats och förrådshus tar emot en sort av saker, ur mapparna i SAKER. En lagerplats utan sort tar emot allt
+// Varje lagerplats och förrådshus tar emot en sort av saker, ur mapparna i SAKER. En lagerplats utan sort tar emot allt.
+// Namnen står i obestämd form (steg 16.3.473), och lagerIMening ger formen som visas: "vedlagret", "det andra vedlagret"
 export const LAGERSORT = {
-  mat: { namn: 'Matförrådet', ikon: '🍖', mappar: ['Mat'], om: 'Här läggs maten.' },
-  bransle: { namn: 'Vedlagret', ikon: '🔥', mappar: ['Bränsle'], om: 'Här läggs veden och det andra som brinner.' },
-  material: { namn: 'Materiallagret', ikon: '🪨', mappar: ['Material', 'Sten'], om: 'Här läggs materialet och stenen.' },
-  redskap: { namn: 'Redskapsförrådet', ikon: '🪓', mappar: ['Redskap', 'Silver'], om: 'Här läggs redskapen och silvret.' },
-  utlager: { namn: 'Utlagret', ikon: '📦', mappar: [], om: 'Här läggs det som hämtas sällan.' }, // tar emot allt (steg 16.1.175): det som hämtas sällan hamnar här, långt från mitten
+  mat: { namn: 'Matförråd', ikon: '🍖', mappar: ['Mat'], om: 'Här läggs maten.' },
+  bransle: { namn: 'Vedlager', ikon: '🔥', mappar: ['Bränsle'], om: 'Här läggs veden och det andra som brinner.' },
+  material: { namn: 'Materiallager', ikon: '🪨', mappar: ['Material', 'Sten'], om: 'Här läggs materialet och stenen.' },
+  redskap: { namn: 'Redskapsförråd', ikon: '🪓', mappar: ['Redskap', 'Silver'], om: 'Här läggs redskapen och silvret.' },
+  utlager: { namn: 'Utlager', ikon: '📦', mappar: [], om: 'Här läggs det som hämtas sällan.' }, // tar emot allt (steg 16.1.175): det som hämtas sällan hamnar här, långt från mitten
 } as const;
 export type LagerSort = keyof typeof LAGERSORT;
+// lagerplatsens namn som det visas mitt i en mening: sortens namn i bestämd form (vedlagret), annars som husets (det andra förrådshuset)
+export const lagerIMening = (z: Zone) => { const sort = z.slag && LAGERSORT[z.slag].namn, namn = z.namn ?? sort ?? 'Lagret'; return namn === sort ? bestamd(namn)[0] : husIMening(namn); };
 export const LAGERSORT_LIST = Object.keys(LAGERSORT) as LagerSort[];
 // sakens sort, räknad en gång ur mappen (en sak utan mapp: maten eller materialet)
 const SORT_AV = new Map<string, LagerSort>(SAK_LIST.map(k => { const m = SAKER[k]!.mapp; return [k, LAGERSORT_LIST.find(q => (LAGERSORT[q].mappar as readonly string[]).includes(m ?? '')) ?? (isFood(k) ? 'mat' : 'material')]; }));
@@ -130,14 +133,14 @@ export function lagerSkylt(s: State, z: Zone): { ikon: string; x: number; y: num
   if (z.rum) { // förrådsrummet (steg 16.3.26): husets symbol på rutan närmast rummets öppning
     const o = bitsOf(s).filter(b => b.hus === z.hus && b.k === 'oppning' && b.x >= z.x - 1 && b.x <= z.x + z.w && b.y >= z.y - 1 && b.y <= z.y + z.h)[0], mal = o ?? { x: z.x, y: z.y };
     const r = Array.from({ length: z.w * z.h }, (_, i) => ({ x: z.x + i % z.w, y: z.y + Math.floor(i / z.w) })).reduce((a, b) => Math.hypot(b.x - mal.x, b.y - mal.y) < Math.hypot(a.x - mal.x, a.y - mal.y) ? b : a);
-    return { ikon: z.ikon ?? '📦', x: r.x, y: r.y, text: `${z.namn ?? 'Förrådet'}: det som hör till huset` };
+    return { ikon: z.ikon ?? '📦', x: r.x, y: r.y, text: `${z.namn ? stor(lagerIMening(z)) : 'Förrådet'}: det som hör till huset` };
   }
   if (!z.slag) return undefined;
   const d = LAGERSORT[z.slag], dorr = z.hus !== undefined ? bitsOf(s).find(b => b.hus === z.hus && b.k === 'oppning') : undefined;
   const mal = dorr ?? omrade(s).mitt;
   const hor = dorr ? Array.from({ length: z.w * z.h }, (_, i) => ({ x: z.x + i % z.w, y: z.y + Math.floor(i / z.w) })) : [{ x: z.x, y: z.y }, { x: z.x + z.w - 1, y: z.y }, { x: z.x, y: z.y + z.h - 1 }, { x: z.x + z.w - 1, y: z.y + z.h - 1 }];
   const r = hor.reduce((a, b) => Math.hypot(b.x - mal.x, b.y - mal.y) < Math.hypot(a.x - mal.x, a.y - mal.y) ? b : a);
-  return { ikon: d.ikon, x: r.x, y: r.y, text: `${z.namn ?? d.namn}: ${d.om}` };
+  return { ikon: d.ikon, x: r.x, y: r.y, text: `${stor(lagerIMening(z))}: ${d.om}` };
 }
 export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean; bara?: string[]; stn?: number; helTom?: number; rum?: 1; ag?: number; ikon?: string; mobel?: string } // mobel: möbeln (sorten i STATIONER) som lagerplatsen vill ha, verkstadens hylla (steg 16.3.175) // rum: förrådsrummet i ett hus (forradsrum.ts, steg 16.3.26), ag: familjens förrådsrum (bara familjens saker, hemSpot), ikon: husets symbol på skylten // helTom: sedan när lagerplatsen ute stått helt tom (steg 16.1.173) // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
 // dold: det som ligger gömt i stacken (giftig svamp bland svampen, saker.ts: i)
@@ -265,7 +268,7 @@ export function taBortLager(s: State, z: Zone) {
   if (lagerHinder(s) || !zonesOf(s).includes(z)) return false;
   s.lagren = zonesOf(s).filter(q => q !== z);
   changed(s);
-  log(s, `${z.namn ? stor(iMening(z.namn)) : 'En lagerplats'} togs bort i testläget.`, 'world');
+  log(s, `${z.namn ? stor(lagerIMening(z)) : 'En lagerplats'} togs bort i testläget.`, 'world');
   return true;
 }
 // ag: ägarnas delar per slag, räknade först när någon frågar efter slaget (undefined = ingen stack med ägare)
@@ -1420,7 +1423,8 @@ export function lagerStorre(s: State) {
     zs[i] = growOf(s, i)!; grew = i;
   }
   if (grew < 0) return false;
-  log(s, zs[grew].namn ? `${stor(iMening(zs[grew].namn!))} blev för liten, så byn gjorde den större.` : 'Lagret blev för litet, så byn gjorde det större.', 'world');
+  const namn = lagerIMening(zs[grew]);
+  log(s, `${stor(namn)} blev för ${bojd('liten', namn)}, så byn gjorde ${bojd('den', namn)} större.`, 'world');
   enPerRuta(s); changed(s);
   return true;
 }
@@ -1452,7 +1456,7 @@ export function flyttaLager(s: State, z: Zone) {
   if (skogI(s, best) > 0) best.rojs = true;
   zs[zs.indexOf(z)] = best;
   count(s, 'lagerFlyttat');
-  log(s, `${z.namn ? stor(iMening(z.namn)) : 'Lagret'} låg i vägen för ett bygge, så byn bär sakerna till en ny plats.`, 'world');
+  log(s, `${stor(lagerIMening(z))} låg i vägen för ett bygge, så byn bär sakerna till en ny plats.`, 'world');
   enPerRuta(s); changed(s);
 }
 // lagret ute vägs mot hyllan och huset (steg 16.1.173): vad det kostar att låta det som saknar plats ligga ute i LAGER.uteDygn
@@ -1487,7 +1491,8 @@ function tommaBort(s: State) {
     z.helTom ??= s.now;
     if (s.now - z.helTom < LAGER.tomBort * DAY || vanliga(s) <= 1) continue;
     zs.splice(i, 1); changed(s); count(s, 'lagerBort');
-    log(s, `${stor(iMening(z.namn ?? 'Lagerplatsen'))} har stått tom länge, så byn tar bort den.`, 'world');
+    const namn = lagerIMening(z);
+    log(s, `${stor(namn)} har stått ${bojd('tom', namn)} länge, så byn tar bort ${bojd('den', namn)}.`, 'world');
   }
 }
 export function lagerNy(s: State) {
@@ -1529,7 +1534,7 @@ function newZone(s: State) {
   const sort = ut ? 'utlager' : bristSort(s), z: Zone = { ...best, prio: vanliga(s) === 1 && !ut ? 1 : 0, ...(ut ? { slag: 'utlager' as const } : {}) }; // (sorten före push: utlagret räknas inte till byns område)
   zs.push(z); enPerRuta(s); // det som redan låg där blir en sak per ruta
   if (sort) satSort(s, z, sort); else z.namn = `Lagerplats ${vanliga(s)}`;
-  log(s, sort ? `Lagren räckte inte till, så byn gjorde ${iMening(z.namn!)} för det som saknade plats.` : 'Lagren räckte inte till, så byn gjorde en ny lagerplats.', 'world');
+  log(s, sort ? `Lagren räckte inte till, så byn gjorde ${lagerIMening(z)} för det som saknade plats.` : 'Lagren räckte inte till, så byn gjorde en ny lagerplats.', 'world');
 }
 // sorten med flest högar utan plats (overflow), om de är minst LAGER.sortMin, och hur många
 export function bristSort(s: State): LagerSort | undefined {
@@ -1538,7 +1543,7 @@ export function bristSort(s: State): LagerSort | undefined {
   const [k, m] = [...n].sort((a, b) => b[1] - a[1] || LAGERSORT_LIST.indexOf(a[0]) - LAGERSORT_LIST.indexOf(b[0]))[0] ?? [];
   return k && m! >= LAGER.sortMin ? k : undefined;
 }
-// lagerplatsen z får sorten k, och en lagerplats under bar himmel namnet efter sorten (Vedlagret 2 när det finns flera)
+// lagerplatsen z får sorten k, och en lagerplats under bar himmel namnet efter sorten (Vedlager 2 när det finns flera)
 export function satSort(s: State, z: Zone, k: LagerSort) {
   z.slag = k; z.sortTom = undefined;
   if (fastZon(z)) return;
@@ -1553,9 +1558,9 @@ function bytSort(s: State) {
     if (st.some(a => inZone(z, a.x, a.y) && a.n > 1e-9 && (z.slag === 'utlager' || lagerSortAv(a.k) === z.slag))) { z.sortTom = undefined; continue; } // utlagret tar emot allt
     z.sortTom ??= s.now;
     if (s.now - z.sortTom < LAGER.sortTom * DAY || !brist || brist === z.slag) continue;
-    const forr = z.namn;
+    const forr = lagerIMening(z);
     satSort(s, z, brist);
-    log(s, `${stor(iMening(forr ?? 'Lagret'))} har stått tomt så länge att byn lägger ${(LAGERSORT[brist].mappar[0] as string | undefined)?.toLowerCase() ?? 'det som hämtas sällan'} där i stället.`, 'world');
+    log(s, `${stor(forr)} har stått ${bojd('tom', forr)} så länge att byn lägger ${(LAGERSORT[brist].mappar[0] as string | undefined)?.toLowerCase() ?? 'det som hämtas sällan'} där i stället.`, 'world');
   }
 }
 

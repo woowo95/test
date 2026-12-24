@@ -31,7 +31,8 @@ import { foretagBord, iRummet, isKlar, stationerOf, stationRum, storlek } from '
 import { satPlats } from './stationfalt';
 import { RECEPT } from './recept';
 import { saljKrok } from './forradsmal';
-import { fardighetFor, gorKostnad, kanSkaffaVaror, varuOrd } from './foretagsvaror';
+import { fardighetFor, gorKostnad, kanSkaffaVaror } from './foretagsvaror';
+import { varuOrd } from './ord';
 
 export const FORETAG = balans('foretag', {
   humor: 20, // en hel punkt bättre humör under en tanke är värd så många silver för kunden

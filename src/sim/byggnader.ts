@@ -1,5 +1,5 @@
 import { PAB, pabudGanger } from './styre';
-import { antal, bestamd, iMening, stor, husIMening } from './ord';
+import { antal, bestamd, bojd, iMening, stor, husIMening } from './ord';
 import { fangelseAkut } from './fangelse';
 import { husNytt } from './byggnad';
 import { ALDER, KROPP, ageOf, alive, byId, count, familjOf, living, log } from './folk';
@@ -656,13 +656,13 @@ export function bytFn(s: State, h: Hus, fn: Fn) {
   h.namn = nyttNamn(s, h, fn, { v: 0, plats: 0, ag: h.ag });
   husetsLager(s, h);
   touch(s); count(s, 'bytt_' + fn);
-  log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronika(s, `${fore} blev ${husIMening(h.namn)}.`, 'bygge');
+  const text = `${stor(husIMening(fore))} blev ${husIMening(h.namn)}.`; log(s, text, 'world'); kronika(s, text, 'bygge');
   husKlar(s, h);
 }
 // byns hus h rivs, och HUS.rivTillbaka av träet kommer tillbaka till byn
 export function rivTomt(s: State, h: Hus) {
   const ved = rivHus(s, h, true);
-  log(s, `${stor(iMening(h.namn))} behövdes inte längre och revs. ${stor(antal(Math.round(ved), 'ved'))} kom tillbaka till byn.`, 'world'); kronika(s, `${h.namn} revs.`, 'bygge');
+  log(s, `${stor(iMening(h.namn))} behövdes inte längre och revs. ${stor(antal(Math.round(ved), 'ved'))} kom tillbaka till byn.`, 'world'); kronika(s, `${stor(iMening(h.namn))} revs.`, 'bygge');
 }
 // det huset används till just nu, i golvrutor (steg 16.3.82): HUS.sovPer rutor för varje sovplats där någon sover, lagerrutorna där
 // något ligger och rutorna under stationerna man arbetar vid. Byggplanen räknar ur det vad som går förlorat när huset byter funktion
@@ -730,7 +730,7 @@ export function husKlar(s: State, h: Hus) {
   if (sort) satSort(s, z, sort);
   changed(s);
   enPerRuta(s);
-  log(s, `${stor(iMening(h.namn))} är färdigt. Där ruttnar och slits maten mindre.`, 'world');
+  log(s, `${stor(iMening(h.namn))} är ${bojd('färdig', h.namn)}. Där ruttnar och slits maten mindre.`, 'world');
 }
 // den som vill ligga i en sjukbädd (steg 12.4.10), satt i mobler.ts (som läses efter den här filen)
 export const sjukKrok = { vill: (_s: State, _p: Person) => false, behov: (_s: State, _p: Person) => 0, stuga: (_s: State, _r: Rum) => false };
