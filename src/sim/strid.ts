@@ -966,8 +966,18 @@ function gaTill(st: Strid, k: Kampe, p: { x: number; y: number }, dt: number) {
   return k.x !== x0 || k.y !== y0;
 }
 // sidan k går runt dem som står i vägen åt, och dit hen var på väg när hen valde den (steg 16.3.289)
+// håller k sidan hen valt? Så länge målet är detsamma och det hen är på väg till inte flyttat sig mer än en kropp
 const hallerSida = (k: Kampe, mx: number, my: number) => k.runtSida !== undefined && k.runtMot?.mal === k.mal && !!k.runtMot && Math.hypot(k.runtMot.x - mx, k.runtMot.y - my) <= STRID.kropp;
 function valjSida(k: Kampe, sida: 1 | -1, mx: number, my: number) { k.runtSida = sida; k.runtMot = { x: mx, y: my, mal: k.mal }; }
+
+// hållet till en ny plats vid målet väljs när platsen väljs: står någon i vägen är det hållet som vägen förbi alla som står eller ligger där
+// går åt, och det håller hen sedan (hallerSida). Annars tar hen första steget åt ena hållet och går tillbaka när vägen räknats (steg 16.3.495).
+// Finns ingen väg nu går hen åt det håll platsen ligger, sett från målet (sida)
+function valjHall(st: Strid, k: Kampe, x: number, y: number, sida: number) {
+  const hinder = allaIVagen(st, k, x, y), p = sikt(st, k.x, k.y, x, y) && fritt(k, x, y, hinder) ? undefined : vagRunt(st, k, x, y, ivagen(st, k, x, y), hinder);
+  const kors = p ? (x - k.x) * (p[1] - k.y) - (y - k.y) * (p[0] - k.x) : 0;
+  if (Math.abs(kors) > 1e-6) valjSida(k, kors > 0 ? 1 : -1, x, y); else if (Math.abs(sida) > 0.2) valjSida(k, sida > 0 ? 1 : -1, x, y);
+}
 
 // hjälparens steg (steg 15.1.59): står en fiende för nära (STRID.hjalpAvst) går hen först rakt bort från den närmaste. Annars går hen mot
 // platsen p, men aldrig närmare en fiende än så, och går det inte bort aldrig närmare än hen står: vägen går runt dem som slåss, åt den
@@ -1032,10 +1042,9 @@ function flySteg(st: Strid, k: Kampe, lang: number) {
 // motståndare står kvar inom räckhåll
 function isar(st: Strid, k: Kampe, m: Kampe | undefined, dt: number) {
   const andra = st.kampar.filter(o => o !== k && iStrid(o) && !o.ligger);
-  // (den som är på väg fram och är närmare målet får gå tätt förbi sin vän, som i fri: annars kliver hen isär och går fram igen, av och an, steg 16.3.477)
+  // två vänner får gå tätt förbi varandra när en av dem är på väg fram, vem av dem det än är: annars kliver den ena isär och går fram igen, av och an (steg 16.3.477 och 16.3.495)
   const vag = !!m && dist(k, m) > VAP[k.vapen].rack;
-  const nar1 = !!m && !vag;
-  const minst = (o: Kampe) => o.sida === k.sida ? ((vag ? dist(o, m!) > dist(k, m!) : nar1 && o.mal === m!.id && dist(o, m!) > VAP[o.vapen].rack) ? STRID.kropp : STRID.van) : Math.min(STRID.kropp, VAP[k.vapen].rack * 0.9, VAP[o.vapen].rack * 0.9);
+  const minst = (o: Kampe) => o.sida === k.sida ? (vag || m && o.mal === m.id && dist(o, m) > VAP[o.vapen].rack ? STRID.kropp : STRID.van) : Math.min(STRID.kropp, VAP[k.vapen].rack * 0.9, VAP[o.vapen].rack * 0.9);
   const luft = (x: number, y: number) => { let l = Infinity; for (const o of andra) l = Math.min(l, Math.hypot(o.x - x, o.y - y) - minst(o)); return l; };
   const nu = luft(k.x, k.y);
   if (nu >= -STRID.isarSlack) return;
@@ -1776,7 +1785,7 @@ export function stridSteg(st: Strid) {
     if (fl && m?.lage === 'nere' && slump(st) < dt / fl.nere) (k.slappt ??= []).push(m.id); // djuret slutar slå den som ligger (steg B.25)
     if (k.mal !== m?.id) k.platsV = undefined; // platsen vid målet glöms när målet byts (steg B.55)
     k.mal = m?.id;
-    if (!(m && (k.platsV?.m === m.id || hallerSida(k, m.x, m.y)) && dist(k, m) > VAP[k.vapen].rack)) isar(st, k, m, dt); // den som är på väg till sin plats vid målet, eller väntar på den, håller den och kliver inte isär förrän hen är framme (steg 16.3.289)
+    if (!(m && k.platsV?.m === m.id && dist(k, m) > VAP[k.vapen].rack)) isar(st, k, m, dt); // den som är på väg till sin plats vid målet, eller väntar på den, håller den och kliver inte isär förrän hen är framme (steg 16.3.289)
     if (!m) continue;
     if (iStrid(m) && !m.hjalp) nadde = true;
     const v = VAP[k.vapen], d = dist(k, m);
@@ -1798,8 +1807,8 @@ export function stridSteg(st: Strid) {
     if (d > v.rack) {
       const x0 = k.x, y0 = k.y, p = d < STRID.platsNara || k.platsV?.m === m.id ? platsVid(st, k, m) : m; // platsen vid målet när hen är nära (steg B.34), och den hen valt tills hen är framme (steg 16.3.289)
       const sida = p && p !== m ? (m.x - k.x) * (p.y - k.y) - (m.y - k.y) * (p.x - k.x) : 0; // runt åt det håll platsen ligger
-      if (p && p !== m && hallerSida(k, m.x, m.y)) valjSida(k, k.runtSida!, p.x, p.y);
-      else if (p && Math.abs(sida) > 0.2 && !hallerSida(k, p.x, p.y)) valjSida(k, sida > 0 ? 1 : -1, p.x, p.y);
+      if (p && p !== m && hallerSida(k, m.x, m.y)) valjSida(k, k.runtSida!, p.x, p.y); // hen gick redan runt någon på väg mot målet: samma håll till platsen där (steg 16.3.495)
+      else if (p && p !== m && !hallerSida(k, p.x, p.y)) valjHall(st, k, p.x, p.y, sida);
       if (p) {
         ga(st, k, p.x, p.y, Math.min(p === m ? d - v.rack * 0.9 : Math.hypot(p.x - k.x, p.y - k.y), farten(k) * dt), p === m ? VRID : VRID1);
         if (p !== m && k.x === x0 && k.y === y0) k.fastnat = true;
