@@ -111,14 +111,12 @@ Kvar från 16.1:
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
 
-## Röda på r163-hop2 (de korta scenarierna, cc0de39e)
+## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
 - verkstad (kortet b16-3-mobelprov) och forsoning (kortet b16-3-forsoning): väntar på Björns svar.
 - rovarstrid (kortet b16-3-rovarstrid, röd i 6 av 140 slumpföljder) och stridplats (kortet b16-3-477, röd i 12 av 20): gröna i den vanliga följden, väntar på Björns svar.
-- aterbygge: bara raden om lagerplatserna. Den blir grön av 16.3.482, som väntar på Björns svar.
-- vackthusreg: en väckt by lägger ut alla 1 200 portioner mat, men i en av provets byar räknas bara 869. Var rött redan på 9174aabf. Rättas på r163-relation.
-- flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas på r163-motor.
-- strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.537 på r163-prov.
+- flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas i 16.3.537 på r163-motor.
+- strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.540 på r163-prov.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
 
 ## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
