@@ -11927,17 +11927,21 @@ SCENARIER.radpaon = {
       }
       SIM.touch(s); return o;
     };
+    // rollen är given (vägningen byts mot den i provet), så att det finns både kämpar och hjälpare hela tiden: provet gäller platserna
+    const rad = SIM.LARMHOT.rovare!, vager = rad.vager, roller = new Map<number, 'kampe' | 'hjalpare' | 'gomd'>();
     const prov = (o: boolean, isen = false) => {
       const { s, f, kan, folk, sta } = by(2), utan = SIM.radLinje(s, f), m = utan.mal;
       const on = o ? medO(s, f) : undefined; if (isen) s.is = { vatten: 0, cm: 40 };
       const mitt = SIM.radLinje(s, f).mitten, v = kan.slice(0, 7);
-      // alla står på andra sidan förrådet, sju tar roll och de andra gömmer sig. Inga vapen att hämta först, och rollerna är desamma hela tiden: provet gäller platserna
+      // alla står på andra sidan förrådet, sju tar roll och de andra gömmer sig. Inga vapen att hämta först
       s.ting = SIM.tingOf(s).filter(t => !(t.k in SIM.VAPEN)); SIM.setAmount(s, 'sten', 0);
       folk.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x - utan.ux * (9 + i % 3) - utan.uy * (i % 5 - 2), m.y - utan.uy * (9 + i % 3) + utan.ux * (i % 5 - 2)), { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9, task: undefined }); });
-      for (const p of folk) SIM.taRoll(s, p, 'rovare', !v.includes(p) ? 'gomd' : v.indexOf(p) < 5 ? 'kampe' : 'hjalpare');
+      roller.clear(); for (const p of folk) { roller.set(p.id, !v.includes(p) ? 'gomd' : v.indexOf(p) < 5 ? 'kampe' : 'hjalpare'); SIM.taRoll(s, p, 'rovare', roller.get(p.id)!); }
+      rad.vager = (s2, p) => { const l = roller.get(p.id) ?? 'gomd'; return { plus: l === 'gomd' ? -Infinity : (l === 'kampe' ? rad.kampe() + 1 : (rad.kampe() + rad.hjalp()) / 2) - SIM.viljaKrok.vilja(s2, p) + SIM.viljaKrok.flytt(s2, p), mot: 1 }; };
+      const onNas = on && nar(s, SIM.eldPlats(s), on), utanIs = SIM.findPath(SIM.groundOf(s), SIM.eldPlats(s).x, SIM.eldPlats(s).y, mitt.x, mitt.y) !== null;
       const t0 = s.now, byten = new Map(v.map(p => [p.id, 0])), forra = new Map<number, string>(), framme = new Map<number, number>(); let onabar = 0;
       while (s.now - t0 < 90 * SIM.SEC) {
-        sta(); for (const p of folk) if (p.larmRoll) p.larmRoll.v = s.larmV ?? 0;
+        sta();
         SIM.step(s, 0.5);
         for (const p of v) {
           const t = p.task; if (!t || !['forsvar', 'hjalpa'].includes(t.act) && !(Object.values(SIM.ROLLACT) as string[]).includes(t.act)) { framme.delete(p.id); continue; }
@@ -11947,10 +11951,10 @@ SCENARIER.radpaon = {
         }
       }
       const langs = v.map(p => (p.x - m.x) * utan.ux + (p.y - m.y) * utan.uy), tvars = v.map(p => Math.abs(-(p.x - m.x) * utan.uy + (p.y - m.y) * utan.ux));
-      return { s, v, utan, mitt, on, byten: Math.max(...byten.values()), framme: v.map(p => framme.get(p.id) ?? Infinity), onabar, langs, tvars, roller: v.map(p => p.larmRoll?.roll ?? '-'), land: v.filter(p => fri(s, p.x, p.y)).length, nas: nar(s, SIM.eldPlats(s), mitt), rutor: new Set(v.map(p => SIM.tileOf(p.x, p.y))).size, narmast: Math.min(...v.map(p => Math.hypot(p.x - mitt.x, p.y - mitt.y))) };
+      return { s, v, utan, mitt, on, onNas, utanIs, byten: Math.max(...byten.values()), framme: v.map(p => framme.get(p.id) ?? Infinity), onabar, langs, tvars, roller: v.map(p => p.larmRoll?.roll ?? '-'), land: v.filter(p => fri(s, p.x, p.y)).length, nas: nar(s, SIM.eldPlats(s), mitt), rutor: new Set(v.map(p => SIM.tileOf(p.x, p.y))).size, narmast: Math.min(...v.map(p => Math.hypot(p.x - mitt.x, p.y - mitt.y))) };
     };
     try {
-      const a = prov(false), aO = prov(true); kart.set(orord); const is = prov(true, true); kart.set(orord);
+      const a = prov(false), aO = prov(true); kart.set(orord); const is = prov(true, true); kart.set(orord); rad.vager = vager;
       // linjen mot gänget räknad här: den första fria marken från ROVARE.radFram rutor framför målet
       const linje = (() => { const { s, utan: l } = a; let n = SIM.ROVARE.radFram; while (!fri(s, l.mal.x + l.ux * n, l.mal.y + l.uy * n)) n += 0.5; return n; })();
       const avMitt = (r: typeof a) => Math.hypot(r.mitt.x - r.utan.mal.x, r.mitt.y - r.utan.mal.y);
@@ -11983,16 +11987,16 @@ SCENARIER.radpaon = {
       return [
         [`utan ö står raden på linjen mot gänget, vid den första fria marken (${avMitt(a).toFixed(1)} mot ${linje.toFixed(1)} rutor från målet, kämparna ${a.langs.slice(0, 5).map(x => x.toFixed(1)).join(', ')} och hjälparna ${a.langs.slice(5).map(x => x.toFixed(1)).join(', ')})`, Math.abs(avMitt(a) - linje) < 0.01 && a.langs.slice(0, 5).some(x => Math.abs(x - linje) < 0.6) && a.onabar === 0],
         [`de står på sina platser inom en minut (efter ${sek(a.framme)} s) och väljer inte om dem (högst ${a.byten} byten)`, a.framme.every(x => x <= 60) && a.byten <= 3],
-        [`ön: marken på den går inte att nå, och mitten av raden ligger inte på den (${Math.hypot(aO.mitt.x - aO.on!.x, aO.mitt.y - aO.on!.y).toFixed(1)} rutor från den)`, !nar(aO.s, SIM.eldPlats(aO.s), aO.on!) || aO.nas && Math.hypot(aO.mitt.x - aO.on!.x, aO.mitt.y - aO.on!.y) > 1.6],
-        [`kämparna och hjälparna får platser de kan nå (${aO.onabar} platser utan väg; ${aO.roller.join(', ')}) och står på land (${aO.land} av ${aO.v.length}, ${aO.rutor} rutor)`, aO.onabar === 0 && aO.nas && aO.land === aO.v.length && aO.rutor === aO.v.length],
+        [`ön: marken på den går inte att nå, och mitten av raden ligger inte på den (${Math.hypot(aO.mitt.x - aO.on!.x, aO.mitt.y - aO.on!.y).toFixed(1)} rutor från den)`, aO.onNas === false && aO.nas && Math.hypot(aO.mitt.x - aO.on!.x, aO.mitt.y - aO.on!.y) > 1.6],
+        [`kämparna och hjälparna får platser de kan nå (${aO.onabar} platser utan väg; ${aO.roller.join(', ')}) och står på land (${aO.land} av ${aO.v.length}, ${aO.rutor} rutor)`, aO.onabar === 0 && aO.nas && aO.land === aO.v.length && aO.rutor === aO.v.length && aO.roller.filter(x => x === 'kampe').length === 5 && aO.roller.filter(x => x === 'hjalpare').length === 2],
         [`de står där inom en minut (efter ${sek(aO.framme)} s) och väljer inte om platsen gång på gång (högst ${aO.byten} byten)`, aO.framme.every(x => x <= 60) && aO.byten <= 3],
         [`så nära mitten av raden som det går att komma (närmast ${aO.narmast.toFixed(1)} rutor)`, aO.narmast < 2],
-        [`när isen bär går ön att nå, och raden står där (${Math.hypot(is.mitt.x - is.on!.x, is.mitt.y - is.on!.y).toFixed(1)} rutor från öns mitt)`, is.nas && Math.hypot(is.mitt.x - is.on!.x, is.mitt.y - is.on!.y) < 2.5 && SIM.findPath(SIM.groundOf(aO.s), SIM.eldPlats(aO.s).x, SIM.eldPlats(aO.s).y, is.mitt.x, is.mitt.y) === null],
+        [`när isen bär går ön att nå, och raden står där (${Math.hypot(is.mitt.x - is.on!.x, is.mitt.y - is.on!.y).toFixed(1)} rutor från öns mitt)`, is.nas && is.onNas === true && !is.utanIs && is.onabar === 0 && Math.hypot(is.mitt.x - is.on!.x, is.mitt.y - is.on!.y) < 2.5],
         [`mot vargarna håller sig hjälparen bakom kämparna på en plats hen kan nå, också när den vanliga ligger på en ö (${varg.filter(Boolean).length} av ${varg.length})`, varg.length > 0 && varg.every(Boolean)],
         [`vakten går till stopp hen kan nå på sin runda (${vakt.filter(Boolean).length} av ${vakt.length} där stoppet låg på en ö)`, vakt.length > 0 && vakt.every(Boolean)],
         [`ett vapen som ligger där ingen väg går hämtas inte (det enda vapnet: valt ${vapen.fore}, på en ö ${vapen.efter})`, vapen.fore && !vapen.efter],
       ];
-    } finally { kart.set(orord); }
+    } finally { kart.set(orord); rad.vager = vager; }
   },
 };
 

@@ -109,7 +109,7 @@ import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { MATERIAL_LIST, Materialslag, arMaterial, materialBuffert, materialJag, tandBuffert, tandSlag, type Forradsmal, type Resurs } from './forradsmal';
 import { balans } from './balans';
-import { kanGaTill } from './nabar';
+import { kanGaTill, nabarNara } from './nabar';
 import { TRANGSEL, glesPlats } from './trangsel';
 export { TRANGSEL, glesPlats } from './trangsel';
 import { SvalkaGor, VarmeGor, svalkaKrok, svalkaSatt, varmeSatt } from './varme';
@@ -354,7 +354,7 @@ function ringVid(s: State, p: Person, radie: number | undefined, f: { x: number;
     // bredvid vännen: minst en ruta bort längs ringen (vinkeln efter radien)
     const r = (radie ?? VAL.eldRadie + rnd(s, 'val', p) * VAL.eldRadieSpann) + VAL.isarVidga * Math.max(0, k - 4), ang = van !== undefined && k < 4 ? van + (k % 2 ? -1 : 1) * (TRANGSEL.isar + 0.3 * Math.floor(k / 2)) / r : rnd(s, 'val', p) * Math.PI * 2, x = f.x + 0.5 + Math.cos(ang) * r, y = f.y + 0.5 + Math.sin(ang) * r;
     return !blocked(s, x, y) && !sittAt(s, x, y) && !stationAt(s, x, y) && kanGaTill(s, p, x, y) ? { x, y } : undefined; // inte på en stubbe vid bordet, och bara dit det finns en väg (steg 16.3.530)
-  }, at => nara.ovan.some(o => Math.hypot(o.x - at.x, o.y - at.y) < RELT.ovanAvstand) ? -VAL.ovanNara : 0) ?? freeNear(s, f.x + 0.5, f.y + 1.5);
+  }, at => nara.ovan.some(o => Math.hypot(o.x - at.x, o.y - at.y) < RELT.ovanAvstand) ? -VAL.ovanNara : 0) ?? nabarNara(s, p, f.x + 0.5, f.y + 1.5);
 }
 function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   const m = getMap(s.seed), d = ACTS[act], plats = d.plats ?? 'skog';

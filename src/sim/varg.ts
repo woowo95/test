@@ -44,7 +44,7 @@ import { notis } from './notiser';
 import { lamnaFallt, styckaFallt } from './styckning';
 import { FARLIGA, hotKrok, larmBleknar, larmGaller, LARMHOT, LARMROLL, ROLLACT, rollVid, vagMedHot, viljaKrok } from './roller';
 import { glesPlats } from './trangsel';
-import { nabarNara } from './nabar';
+import { kanGaTill, nabarNara } from './nabar';
 
 // ---------- vargen och vakten (steg 3.7.1) ----------
 // Under istiden kommer vargar in på kartan från kanten, oftast i flock och ibland en ensam. En flock stryker omkring en tid
@@ -333,12 +333,13 @@ export const vargarNara = (s: State, p?: Person) => flockarna(s).some(f => f.gor
 export const skyddas = (s: State, p: Person) => !viljaKrok.kan(s, p);
 export const iHus = (s: State, p: Person) => !!roomAt(s, Math.floor(p.x), Math.floor(p.y));
 // närmaste plats under tak: den egna sängen om den är under tak, annars en ruta i närmaste rum
-// Vet p om rövare väger hotet på platsen och på vägen dit (steg B.48, roller.ts), och sängen är en av platserna
+// Vet p om rövare väger hotet på platsen och på vägen dit (steg B.48, roller.ts), och sängen är en av platserna. Bara ett rum dit det finns en väg
+// (steg 16.3.530): annars gömmer hen sig vid elden i stället för att avbrytas och välja om
 export function husPlats(s: State, p: Person) {
-  const bed = bedFor(s, p), iRum = bed && roomAt(s, Math.floor(bed.x), Math.floor(bed.y)) ? bed : undefined, hotat = !!p.larm?.rovare;
+  const bed = bedFor(s, p), iRum = bed && roomAt(s, Math.floor(bed.x), Math.floor(bed.y)) && kanGaTill(s, p, bed.x, bed.y) ? bed : undefined, hotat = !!p.larm?.rovare;
   if (iRum && !hotat) return iRum;
   let bast: number | undefined, bd = Infinity;
-  for (const r of gridOf(s).rooms) for (const i of r.tiles) { const at = { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, d = hotat ? vagMedHot(s, p, at) : Math.hypot(at.x - p.x, at.y - p.y); if (d < bd) { bd = d; bast = i; } }
+  for (const r of gridOf(s).rooms) for (const i of r.tiles) { const at = { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, d = hotat ? vagMedHot(s, p, at) : Math.hypot(at.x - p.x, at.y - p.y); if (d < bd && kanGaTill(s, p, at.x, at.y)) { bd = d; bast = i; } }
   if (iRum && vagMedHot(s, p, iRum) - LARMROLL.hotVikt / 10 <= bd) return iRum; // den egna sängen hellre, om den inte är farligare
   return bast === undefined ? undefined : punktIRuta(s, bast, p);
 }
