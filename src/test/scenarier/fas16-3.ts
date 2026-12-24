@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.468, 16.3.469, 16.3.471, 16.3.472 och 16.3.479).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.479 och 16.3.497).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7374,5 +7374,80 @@ SCENARIER.bojningar = {
       [`en sak som går i par: "sitt eget ${par}"`, /^par snöskor/.test(par)],
       [`sparade lager får de nya namnen (${nyaNamn})`, nyaNamn === 'Lagret, Vedlager, Utlager 2, Hyllan i verkstaden, Matförråd 3'],
     ] as Koll[];
+  },
+};
+
+SCENARIER.andrasfisk = {
+  text: 'Steg 16.3.497: man rensar bara fisk som man får ta (Behovsstegen och Ägande i fliken Människan). Valet, tiden för arbetet och hämtningen räknar det egna, familjens och byns. Ligger bara någon annans fisk i förrådet väljer hen något annat, hur låg eller hög empatin än är; ligger också byns fisk där rensar hen den, fast den andras ruttnar först, och den andras ligger kvar. Ägaren rensar sin egen, och partnern den också. Samma sak för viltet, grillen, torkställningen, resterna och måltiden vid bordet',
+  kor: () => {
+    const ut: Koll[] = [];
+    const grund = () => {
+      const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
+      const z = SIM.zonesOf(s)[0]; z.w = 6; z.h = 5; // plats för allt som läggs in
+      s.stackar = (s.stackar ?? []).filter(a => SIM.SAKER[a.k]?.haller === undefined); SIM.touch(s); SIM.changed(s);
+      medBank(s); SIM.setAmount(s, 'kniv', 3); SIM.setAmount(s, 'ved', 60);
+      SIM.put(s, 'torrkott', 120); // alla är mätta och har mat som håller
+      const [p, agare] = vuxna(s);
+      for (const q of vuxna(s)) { q.tek = { ...q.tek, kniv: 1, slaktbank: 1 }; q.partner = undefined; q.father = undefined; q.mother = undefined; }
+      return { s, p, agare };
+    };
+    const fyll = (p: SIM.Person) => Object.assign(p, { rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, social: 1 });
+    const valj = (s: SIM.State, p: SIM.Person) => { const n: Record<string, number> = {}; for (let i = 0; i < 40; i++) { p.task = undefined; fyll(p); s.arbBehov = undefined; SIM.chooseTask(s, p); const a = (p.task as SIM.Task | undefined)?.act ?? 'inget'; n[a] = (n[a] ?? 0) + 1; } return n; };
+    const av = (s: SIM.State, q: SIM.Person, k: string) => SIM.ownsAmount(s, q, k);
+    // stackarna av k är dåliga om tim timmar
+    const rutt = (s: SIM.State, k: string, tim: number) => { const t = SIM.timKvar(s, a => a.k === k); for (const a of s.stackar ?? []) if (a.k === k) a.c *= tim / t; };
+    // hen gör sitt pass (bara hen väljer: de andra sitter still), och hur många gånger hen väljer det på vägen
+    const pass = (s: SIM.State, p: SIM.Person, act: SIM.Act) => {
+      let n = 0, fore: SIM.Task | undefined; const slut = s.now + 1.5 * HOUR;
+      p.task = undefined; fyll(p);
+      while (s.now < slut) {
+        for (const q of living(s)) if (q !== p) { fyll(q); q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0, why: '', dark: false } as SIM.Task; }
+        fyll(p); SIM.step(s, 60);
+        const t = p.task as SIM.Task | undefined;
+        if (t !== fore && t?.act === act) n++;
+        fore = t;
+      }
+      return n;
+    };
+    for (const [act, andras, byns, ger, vad] of [['rensa', 'abborre', 'gadda', 'gaddkott', 'fisken'], ['slakta', 'fagel', 'vilt', 'kott', 'viltet']] as [SIM.Act, string, string, string, string][]) {
+      { // bara någon annans
+        const { s, p, agare } = grund(); SIM.put(s, andras, 6, { [agare.id]: 6 }); rutt(s, andras, 2);
+        const e = p.pot.empati; p.pot.empati = 1; const lag = valj(s, p); p.pot.empati = 20; const hog = valj(s, p), aldrig = SIM.aldrigStjal(s, p); p.pot.empati = e;
+        ut.push([`bara någon annans: ${vad} väljs aldrig (låg empati ${JSON.stringify(lag)}, hög ${JSON.stringify(hog)})`, aldrig && !lag[act] && !hog[act]]);
+        s.sport = undefined; const eg = valj(s, agare); // (matchen p:s dragningar ordnade gäller inte)
+        ut.push([`ägaren väljer att göra det med sin egen (${JSON.stringify(eg)})`, (eg[act] ?? 0) === 40]);
+        const n = pass(s, agare, act); ut.push([`ägaren gör ${vad} själv (${av(s, agare, andras)} kvar av 6, valt ${n} gånger)`, av(s, agare, andras) === 0 && n >= 1 && n <= 5]);
+      }
+      { // också byns, och den andras ruttnar först
+        const { s, p, agare } = grund(); SIM.put(s, andras, 6, { [agare.id]: 6 }); SIM.put(s, byns, 6); rutt(s, andras, 3); rutt(s, byns, 8);
+        p.pot.empati = 20;
+        const v = valj(s, p), n = pass(s, p, act);
+        ut.push([`också byns: hen gör den, fast den andras ruttnar först (${JSON.stringify(v)}; ${SIM.amountOf(s, byns)} av byns 6 kvar, ${SIM.amountOf(s, ger)} ${ger}, valt ${n} gånger)`, (v[act] ?? 0) === 40 && SIM.amountOf(s, byns) < 1 && SIM.amountOf(s, ger) > 0 && n >= 1 && n <= 5]);
+        ut.push([`den andras ligger kvar, och ingen har stulit (${av(s, agare, andras)} av 6)`, av(s, agare, andras) === 6 && !agare.stulet?.length]);
+      }
+      { // samma slag i samma hög: passet tar bara så mycket som är byns
+        const { s, p, agare } = grund(); SIM.put(s, byns, 8, { [agare.id]: 4 }); rutt(s, byns, 2); pass(s, p, act);
+        ut.push([`är halva högen byns tas bara den halvan (den andras ${av(s, agare, byns)} av 4, i förrådet ${SIM.amountOf(s, byns)} av 8)`, av(s, agare, byns) === 4 && SIM.amountOf(s, byns) === 4]);
+      }
+      { // familjens: det som blir är fortfarande ägarens
+        const { s, p, agare } = grund(); p.partner = agare.id; agare.partner = p.id; p.pot.empati = 20;
+        SIM.put(s, byns, 6, { [agare.id]: 6 }); rutt(s, byns, 2); const v = valj(s, p); pass(s, p, act);
+        ut.push([`partnerns görs, och det som blir är partnerns (${JSON.stringify(v)}; ${av(s, agare, ger)} ${ger} är partnerns, ${av(s, p, ger)} hens)`, (v[act] ?? 0) === 40 && av(s, agare, byns) === 0 && av(s, agare, ger) > 0 && av(s, p, ger) === 0]);
+      }
+    }
+    // de andra raderna i HAMTAS där saken förblir ägarens
+    const { s, p, agare } = grund(); medBank(s, 'grill'); medBank(s, 'tork'); tandEld(s);
+    SIM.put(s, 'fisk', 40, { [agare.id]: 40 }); SIM.put(s, 'slaktrens', 20, { [agare.id]: 20 }); p.pot.empati = 20;
+    const fraga = (q: SIM.Person) => { const t = { act: 'grilla', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0 } as SIM.Task; return { grill: SIM.kanGrilla(s, q), tork: SIM.kanTorka(s, q), rens: SIM.resterFor(s, q) >= 1, hamtar: ['grilla', 'torka', 'sopor'].some(a => !!SIM.HAMTAS[a as SIM.Act]!.av(s, q, { ...t, act: a as SIM.Act })) }; };
+    const f1 = fraga(p), f2 = fraga(agare);
+    ut.push([`grillen, torkställningen och resterna: den andras räknas inte (${JSON.stringify(f1)}), ägaren gör det (${JSON.stringify(f2)})`, !f1.grill && !f1.tork && !f1.rens && !f1.hamtar && f2.grill && f2.tork && f2.rens && f2.hamtar]);
+    // måltiden vid bordet: valet räknar familjens mat, och hämtningen bär den till bordet också för den som aldrig stjäl
+    const m = grund(); m.p.partner = m.agare.id; m.agare.partner = m.p.id; m.p.pot.empati = 20;
+    for (const a of m.s.stackar ?? []) if (a.k === 'torrkott') a.n = 0;
+    SIM.changed(m.s); SIM.put(m.s, 'grillfisk', 4, { [m.agare.id]: 4 });
+    const st = m.s.stackar!.find(a => a.k === 'grillfisk')!, tk = { act: 'maltid', phase: 'go', tx: st.x + 0.5, ty: st.y + 0.5, site: { x: m.p.x, y: m.p.y }, hamta: { grillfisk: 1 }, until: m.s.now + HOUR, carry: 0 } as unknown as SIM.Task;
+    m.p.x = st.x + 0.5; m.p.y = st.y + 0.5; m.p.task = tk; SIM.hamtat(m.s, m.p, tk);
+    ut.push([`partnerns mat bärs till bordet (${JSON.stringify(tk.items)}), och ingen har stulit`, tk.items?.grillfisk === 1 && !m.agare.stulet?.length]);
+    return ut;
   },
 };

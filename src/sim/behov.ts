@@ -16,7 +16,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
-import { amountOf, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { amountOf, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -519,6 +519,14 @@ function takeMaterial1(s: State, p: Person, k: string, n: number, common = false
     for (const o in d) { const q = +o === BYN || +o === p.id ? undefined : byId(s, +o); if (q) stole(s, p, q, k, d[o], true); }
     addDel(ag, d); not('stold', d);
   }
+  return ag;
+}
+
+// det p får ta utan att be om det (farTa i lager.ts), högst n: till ett arbete där saken förblir ägarens (Hamtas.fri i hamtning.ts,
+// steg 16.3.497). Ingen ber om det, byter till sig det eller tar det av andra: den vars det är gör arbetet själv
+export function takeFri(s: State, p: Person, k: string, n: number, common = false, ut?: Uttag): Del {
+  const ag = use(s, p, k, Math.min(n, farTa(s, p, k)), common, undefined, ut);
+  if ((ag[p.id] ?? 0) > 1e-9) noticeTheft(s, p, k);
   return ag;
 }
 

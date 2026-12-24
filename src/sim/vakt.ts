@@ -81,7 +81,7 @@ export const ammoVidLarm = (s: State, p: Person) => ammoTill(s, p, bastaVapen(s,
 export function ammoTill(s: State, p: Person, v: string): Record<string, number> | undefined {
   const am = v === 'sten' ? 'sten' : vapnetsAmmo(v), kast = (VAPEN as Record<string, { kast?: { skott: number } }>)[v]?.kast;
   if (!am || !kast) return undefined;
-  const k = bastaBurna(p, am) ?? bastaIForradet(s, am);
+  const k = bastaBurna(p, am) ?? bastaIForradet(s, p, am);
   const n = k ? kast.skott - burna(p, k) : 0;
   return k && n >= 1 ? { [k]: n } : undefined;
 }
