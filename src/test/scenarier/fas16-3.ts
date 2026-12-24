@@ -2931,7 +2931,7 @@ SCENARIER.vadby = {
 };
 
 SCENARIER.forbattravantar = {
-  text: 'Steg 16.3.53: ett behov som inte går att bygga nu hindrar inte förbättringarna. En by med ett torkhus som saknar plats (spärren satt i byggSok, som när valj inte hittat en plats) och ett rum där folk sover, som kan Lerklining och har lera, planerar klining inom ett dygn (ett år i spelet); utan spärren vägs torkhuset mot kliningen med samma poäng (steg 16.3.174), och det som är värt mest planeras',
+  text: 'Steg 16.3.53: ett behov som inte går att bygga nu hindrar inte förbättringarna. En by med ett torkhus som saknar plats (spärren satt i byggSok, som när valj inte hittat en plats) och ett rum där folk sover, som kan Lerklining och har lera, planerar klining inom ett dygn (ett år i spelet); utan spärren vägs torkhuset mot kliningen med samma poäng (steg 16.3.174), och det som är värt mest planeras. En förbättring som är klar, som en öppning, håller inte tillbaka nästa, men en som ännu byggs gör det',
   kor: () => {
     const s = SIM.createState(6, START);
     s.stationer = (s.stationer ?? []).filter(q => q.k !== 'vagn'); // grundarnas vagn står inte där torkhuset prövas
@@ -2948,6 +2948,16 @@ SCENARIER.forbattravantar = {
     // byns behov väntar på en plats: spärren sätts som planBuild sätter den när valj inte hittar en plats (utom för torkhuset i kontrollen)
     const sparr = (b: SIM.State, utom?: string) => { const sok = SIM.byggSok(b); for (const u of SIM.byggbehov(b)) if (u.a.ag === undefined && u.a.tro === undefined && u.fn !== utom && b.now >= (sok[`${u.fn}:-1`] ?? 0)) sok[`${u.fn}:-1`] = b.now + 2 * SIM.DAY; };
     const utan = SIM.cloneState(s);
+    // en förbättring som är klar håller inte tillbaka nästa: byn har byggt om en öppning (klar direkt) eller lägger ännu om ett golv
+    const efter = (k: SIM.Bit['k'], m: string) => {
+      const b = SIM.cloneState(s), q = SIM.bitsOf(b).find(x => x.hus === hu.id && x.k === k && x.b >= 1);
+      if (!q) return undefined;
+      SIM.bytMaterial(q, m); SIM.touch(b); sparr(b);
+      const n = b.stat?.klinaPlan ?? 0;
+      SIM.planBuild(b);
+      return (b.stat?.klinaPlan ?? 0) > n;
+    };
+    const efterKlar = efter('oppning', 'oppning'), underArbete = efter('golv', 'jord');
     // med spärren: byn klinar medan torkhuset väntar
     sparr(s);
     const fore = s.stat?.klinaPlan ?? 0;
@@ -2965,6 +2975,7 @@ SCENARIER.forbattravantar = {
     return [
       [`byn vill ha ett torkhus (${tork ? 'ja' : 'nej'}) och folk sover i ett färdigt rum (${sover ? 'ja' : 'nej'})`, tork && sover],
       [`med spärren på torkhuset planeras klining inom ett dygn (${klinar ? `efter ${h} timmar` : 'nej'}), och inget torkhus (${torkMed ? 'ja' : 'nej'})`, klinar && !torkMed],
+      [`när en öppning i huset är ombyggd som förbättring planeras kliningen direkt (${efterKlar ? 'ja' : 'nej'}), men inte medan golvet läggs om (${underArbete ? 'ja' : 'nej'})`, efterKlar === true && underArbete === false],
       [`utan spärren vägs torkhuset (poäng ${pTork.toFixed(3)}) mot kliningen (${pForb.toFixed(3)}), och det som är värt mest planeras: torkhuset ${torkU ? 'ja' : 'nej'}, klining ${klinU ? 'ja' : 'nej'}`, pTork > 0 && pForb > 0 && (pTork > pForb ? torkU && !klinU : klinU && !torkU)],
     ];
   },

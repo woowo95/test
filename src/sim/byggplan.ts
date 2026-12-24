@@ -29,7 +29,7 @@ import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
 import { PROJEKT_TAL, receptKostnad } from './projekt';
 import { ARBETE, formogenheter, grundvarde, husVarde, rikedom, varuVarde } from './varde';
-import { BYGG, VAGGVAL, tillbaka, tramat } from './bygg';
+import { BYGG, VAGGVAL, forbKvar, tillbaka, tramat } from './bygg';
 import { DAY, GRANNAR4, H, HOUR, Person, State, T, W, inMap } from './typer';
 import { underMinnet } from './sjo';
 import { balans } from './balans';
@@ -1435,7 +1435,7 @@ export function planBuild(s: State) {
 const forbattring = (): ByggBehov => ({ fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 1 });
 // byns val (steg 16.3.174, Byn stannar aldrig): byns mogna behov och förbättringarna jämförs med samma poäng, värde per kostnad
 // (valj) gånger behovets vikt, och det som är värt mest görs. Ett behov eller en förbättring som inget förslag har (ingen plats)
-// försöker igen om ett tag (spärren i byggSok) och hindrar inget. Medan en förbättring byggs (bitarna märkta forb) föreslås ingen
+// försöker igen om ett tag (spärren i byggSok) och hindrar inget. Medan en förbättring byggs (forbKvar i bygg.ts) föreslås ingen
 // ny, men byns behov vägs som förut
 function bynsVal(s: State, behov: ByggBehov[], okAt: (i: number) => boolean, sok: Record<string, number>) {
   let bast: { f: Forslag; u: ByggBehov; sc: number } | undefined;
@@ -1448,7 +1448,7 @@ function bynsVal(s: State, behov: ByggBehov[], okAt: (i: number) => boolean, sok
     if (!bast || sc > bast.sc) bast = { f: v.f, u, sc };
   };
   for (const u of behov) if (u.a.ag === undefined && u.a.tro === undefined && !(u.fn === 'forrad' && hyllaPaVag(s)) && s.husAffar?.ag !== -1) prova(u);
-  if (!bitsOf(s).some(b => b.forb)) prova(forbattring());
+  if (!bitsOf(s).some(forbKvar)) prova(forbattring());
   return bast;
 }
 // en förbättring (steg 7.2.10): förslaget med mest värde per kostnad bland förbättringarna görs. Svarar åtgärden, eller undefined
