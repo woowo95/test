@@ -48,7 +48,8 @@ const agareAv = (fran: Fran, k: string, tk: Task) => typeof fran !== 'object' ? 
 const agareAlla = (fran: Fran, slag: string[], tk: Task) => typeof fran !== 'object' ? fran : Object.fromEntries(slag.flatMap(k => { const a = agareAv(fran, k, tk); return a === undefined ? [] : [[k, a]]; }));
 export const HAMTAS: Partial<Record<Act, Hamtas>> = {};
 // ett hantverk (GORS): materialet efter receptet, när hen inte redan påbörjat det (det påbörjade har materialet i sig), och
-// verktyget när det är ett material (stenen bensylen slipas mot): det följer med till platsen och bärs hem igen
+// verktyget när det är ett material (stenen bensylen slipas mot): det följer med till platsen och bärs hem igen. Valet (canMake)
+// räknar båda med det p kan få, som det tas här (verktygFor i redskap.ts, steg 16.3.497)
 for (const act of Object.keys(GORS) as Act[]) HAMTAS[act] = { av: (s, p, tk) => {
   if (halvOf(s, p, GORS[act]!)) return undefined;
   const k = borjaTool(s, p, act, tk.tool), av = k ? SAKER[k]?.skaffa?.av : undefined, v = k ? verktygFor(s, p, k) : undefined;
