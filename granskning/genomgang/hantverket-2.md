@@ -56,3 +56,13 @@ Dokumentet: Bygga, odla och äta, Sorteringen i förrådet, Ägarens saker: "Det
 Fynd: Bara förvaring med forvar.privat räknas, och det har bara kistan (samt familjens förrådsrum). En hylla där familjen sover tar aldrig emot familjens saker på det sättet.  
 Prövaren: hemForvarRuta (lager.ts:756) kräver forvar.privat, som bara kistan har (stationer.ts:336). hemSpot provar bara kistorna och familjens förrådsrum. Hyllan har forvar utan privat och ställs i lagret, så den tar aldrig emot ägarens saker där hen sover. Dokumentet säger 'kista eller hylla där de sover'.
 
+## Sorteringen
+
+- **hantverket-v2-1**: Steg 16.3.521
+- **hantverket-v2-2**: Steg 16.3.522
+- **hantverket-v2-3**: Steg 16.3.523
+- **hantverket-v2-4**: Steg 16.3.524
+- **hantverket-v2-5**: Steg 16.3.525
+- **hantverket-v2-2-1**: Steg 16.3.526
+- **hantverket-v2-2-2, hantverket-v2-2-3**: Dokumentet rättat. Bygga, odla och äta, Lagerplatserna. Steg 16.1.168 och 16.1.175 är byggda (v548) och ändrade saken. Texten säger nu att den första lagerplatsen blir Matförrådet, att den nya och alla efter den får sorten som saknar mest plats eller ingen sort, och att en sak läggs där värdet är högst: platsens prioritet minus avståndet till byns mitt gånger hur ofta slaget hämtas. Prioriteten hör till platsen och inte till sorten: ett förrådshus går före den första lagerplatsen, som går före de andra ute. Bärlistans rad säger nu högre värde i stället för högre prioritet.
+- **hantverket-v2-2-4**: Dokumentet rättat. Bygga, odla och äta, Sorteringen i förrådet, Ägarens saker. Det byggda steget 16.1.174 (v548) säger att det byggdes med familjens kistor och inte hyllor, och 16.3.26 gav familjen ett förrådsrum. Texten säger nu att sakerna läggs i ägarens egen kista där hen sover eller i familjens förrådsrum.

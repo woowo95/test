@@ -91,3 +91,17 @@ Kod: `src/sim/djur.ts, flockOf (betaSek) och flockGrupper`
 Dokumentet: Fliken Människan, Viltet, björnen och rövarna, Rådjur: "Rådjur lever i små grupper (2–5) i skogskanten och gläntorna och betar i skymningen."  
 Fynd: Rådjuren betar likadant dygnet runt: varje djur står ungefär 40 sekunder på en plats och går sedan till nästa, oavsett ljus och klockslag. Ingen kod i djur.ts låter betet eller flockens plats bero på skymningen. Gruppstorleken 2–5 och skogskanten stämmer.  
 Prövaren: Samma som naturen-v2-7: flockOf och flockGrupper bryr sig inte om ljus eller klockslag, så rådjuren betar likadant hela dygnet.
+
+## Sorteringen
+
+- **naturen-v2-1**: Steg 16.3.513
+- **naturen-v2-2,naturen-v2-2-1**: Steg 16.3.514
+- **naturen-v2-2**: Steg 16.3.515
+- **naturen-v2-3,naturen-v2-2-5**: Steg 16.3.516
+- **naturen-v2-4,naturen-v2-2-2**: Dokumentet rättat. Steg 16.3.295 (byggt) satte vikten i kilo, och stycket Vikt är redan omskrivet. Rättat i fliken Människan, Viltet, björnen och rövarna: Styckning (delarna väger 13, 18, 27 och 42 kilo och blir två, två, tre och sex; vildsvinet står med bland dem som styckas), Rådjur (25 kilo, de flesta styckar det), Vildsvinet (80 kilo), Björnen (250 kilo) och Fåglar (1 kilo).
+- **naturen-v2-5**: Dokumentet rättat. Steg 15.1.169 (byggt) säger att flockarna blir större där ingen jagar, och 15.1.200 gav hararna samma bestånd. Rättat i fliken Världen, Värmekartor (Harar: kartan och grupperna, Gränser): 2–6 harar med beståndet från grundandet och upp till 8 där ingen jagar. Rättat i fliken Människan, Viltet: Beståndet (1 när byn grundas, högst 1,5, högst 8 djur i en flock), Rådjur och Vildsvinet.
+- **naturen-v2-6,naturen-v2-2-3**: Steg 16.3.517
+- **naturen-v2-7,naturen-v2-2-8**: Steg 16.3.518
+- **naturen-v2-2-4**: Steg 16.3.519
+- **naturen-v2-2-6**: Steg 16.3.520
+- **naturen-v2-2-7**: Dokumentet rättat. Talg i fliken Bygga, odla och äta säger redan kanin 1, rådjur 2, varg 3 och björn 6, och steg 12.1.151 satte harens talg till 1 (står också i fliken Världen). Rättat i fliken Människan, Kött och fisk för sig: haren 1, rådjuret 2, vargen 3, vildsvinet 4 och björnen 6.

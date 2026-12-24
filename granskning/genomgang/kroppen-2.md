@@ -103,3 +103,20 @@ Kod: `src/sim/utrustning.ts, arMantel, stepKlader och varmarePlagg`
 Dokumentet: Samhället, Ledarens mantel (steg 8.3.14): "Den tillhör byn, inte ledaren: när ledaren dör eller avsätts går den till nästa ledare, och den som störtas tappar den."  
 Fynd: Regeln följs, men genom arMantel, som jämför plaggets namn med 'mantel' och frågas på flera ställen i stepKlader och i varmarePlagg. Registret PLAGG har redan fälten for (prast, tro, barn, vuxen) och roll, med PASSAR för vem plagget passar. Ledaren saknas där, så ett annat ämbetsplagg skulle kräva ny kod.  
 Prövaren: arMantel jämför med plaggets namn och används i stepKlader (fem ställen) och varmarePlagg. Registret har fältet for med PASSAR (prast, tro, barn, vuxen), men ingen rad för ledaren. Regeln i dokumentet följs, så fyndet gäller bara att det är ett särfall i koden i stället för en rad i registret.
+
+## Sorteringen
+
+- **kroppen-v2-1**: Steg 16.3.500
+- **kroppen-v2-2**: Steg 16.3.501
+- **kroppen-v2-3**: Steg 16.3.502
+- **kroppen-v2-4, kroppen-v2-2-2**: Steg 16.3.503
+- **kroppen-v2-5**: Steg 16.3.504
+- **kroppen-v2-6, kroppen-v2-2-6**: Steg 16.3.505
+- **kroppen-v2-7, kroppen-v2-2-3**: Kort b16-3-rus
+- **kroppen-v2-8**: Steg 16.3.506
+- **kroppen-v2-9**: Steg 16.3.507
+- **kroppen-v2-2-1**: Steg 16.3.508
+- **kroppen-v2-2-4**: Steg 16.3.509
+- **kroppen-v2-2-5**: Steg 16.3.510
+- **kroppen-v2-2-7**: Steg 16.3.511
+- **kroppen-v2-2-8**: Steg 16.3.512
