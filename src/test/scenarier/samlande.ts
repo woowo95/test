@@ -302,3 +302,70 @@ SCENARIER.frotur = {
     return ut;
   },
 };
+
+SCENARIER.trampadvaxt = {
+  text: 'Steg 16.3.490: växten står kvar när gräset trampas ner. Någon har gått över ängen en gång, så att det höga gräset är kort. Den som sedan går till en ruta med vild rova, vild lök eller måra där kommer hem med den. På bar mark växer ingen av dem. Ingen rad i FYND förlorar en ruta där något växer för att någon går över den en gång',
+  kor: () => {
+    const ut: [string, boolean][] = [], { FYND, FYND_IDS, vaxerAt, markslag, groundOf } = SIM;
+    // det turen går efter och det som läggs i förrådet: lökarna är också utsädet, och rovan ger rovfrön
+    const VAXT = { vildrova: { sak: SIM.GRODOR[SIM.VILDA.vildrova.groda].fro, tur: { fron: true } }, vildlok: { sak: SIM.GRODOR[SIM.VILDA.vildlok.groda].fro, tur: { fron: true } }, mara: { sak: 'mara', tur: { hamtar: 'mara' } } } as const;
+    // på våren, när också löken hinner växa klart på fältet och därför sås
+    const by = (seed: number) => { const s = createState(seed, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 9); setFood(s, 60); tandEld(s); return s; };
+    for (const k of Object.keys(VAXT) as (keyof typeof VAXT)[]) {
+      const { sak, tur } = VAXT[k]; let turer = 0, trampade = 0, kvar = 0, hem = 0; const antal: number[] = [];
+      for (const seed of [4, 5, 7]) {
+        const s = by(seed), p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, g = groundOf(s);
+        for (const f of SIM.FALTFRO) SIM.setAmount(s, f, 0);
+        SIM.setAmount(s, sak, 0);
+        if ('fron' in tur) { for (const q of living(s)) q.tek = { ...q.tek, odling: 1 }; SIM.laggIn(s, sak, 1, p.id); } // familjen vill odla just den sorten, och utsädet fattas
+        SIM.touch(s);
+        // den närmaste jordrutan i högt gräs där den växer rikt, minst fem rutor bort
+        let at: { x: number; y: number } | undefined, bd = Infinity;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
+          if (d < 5 || d >= bd || markslag(g, y * W + x) !== 'hog' || SIM.blocked(s, x + 0.5, y + 0.5) || SIM.rikNu(s, k, x + 0.5, y + 0.5) < 0.6) continue;
+          if ('hamtar' in tur && !(SIM.ortPaRutan(s, SIM.VILDA_ORTER.find(o => o.k === tur.hamtar)!, x, y) > 0)) continue;
+          bd = d; at = { x: x + 0.5, y: y + 0.5 };
+        }
+        if (!at) continue;
+        turer++;
+        for (let j = 0; j < W * H; j++) SIM.wear(g, j, 1e-6); // någon har gått över varje ruta en gång
+        const i = Math.floor(at.y) * W + Math.floor(at.x), fore = SIM.amountOf(s, sak);
+        for (const q of living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 9 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+        Object.assign(p, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 });
+        const t = p.task = { act: 'samla', phase: 'go', tx: at.x, ty: at.y, until: s.now + 3 * SIM.HOUR, carry: 0, dark: false, why: 'Provet', ...tur } as SIM.Task;
+        if (markslag(g, i) === 'kort') trampade++;
+        if (SIM.richness(s, k, at.x, at.y) > 0) kvar++;
+        for (let n = 0; n < 3 * 3600 && p.task === t; n++) step(s, 1);
+        const n = SIM.amountOf(s, sak) - fore; antal.push(n); if (n > 0) hem++;
+      }
+      ut.push([`${FYND[k].namn}: gräset på rutan är nedtrampat till kort (${trampade} av ${turer}), och växten står kvar (${kvar})`, turer === 3 && trampade === turer && kvar === turer]);
+      ut.push([`${FYND[k].namn}: den som går dit kommer hem med den (${antal.join(', ')} ${sak})`, hem === turer]);
+    }
+    // en ny by: allt gräs är högt, så det finns lika många rika rutor runt byn som när växterna bara växte i högt gräs
+    let rika = 0, rikaHog = 0, kort = 0;
+    for (const seed of [4, 5, 7]) {
+      const s = by(seed), g = groundOf(s), m = bynsMitt(s);
+      for (let y = Math.floor(m.y - SIM.PLATS.dagY); y < m.y + SIM.PLATS.dagY; y++) for (let x = Math.floor(m.x - SIM.PLATS.dagX); x < m.x + SIM.PLATS.dagX; x++) {
+        if (!inMap(x, y) || !SIM.isSoil(g.tiles[y * W + x])) continue;
+        const slag = markslag(g, y * W + x); if (slag === 'kort') kort++;
+        for (const k of Object.keys(VAXT) as (keyof typeof VAXT)[]) if (SIM.rikNu(s, k, x + 0.5, y + 0.5) >= SIM.ODLING.froLeta) { rika++; if (slag === 'hog') rikaHog++; }
+      }
+    }
+    ut.push([`runt en ny by finns lika många rika rutor som när växterna bara växte i högt gräs (${rika} mot ${rikaHog}, ${kort} rutor kort gräs)`, rika > 0 && rika === rikaHog]);
+    // alla rader i FYND: någon går över varje jordruta en gång, och det som växte där står kvar
+    const s = by(4), t = SIM.cloneState(s), g = groundOf(t), steg = FYND_IDS.map(() => ({ fore: 0, borta: 0 }));
+    for (const b of [s, t]) SIM.orortOf(b); // nött mark räknas en gång om dygnet
+    for (let i = 0; i < W * H; i++) SIM.wear(g, i, 1e-6);
+    FYND_IDS.forEach((k, n) => { for (let i = 0; i < W * H; i++) if (vaxerAt(s, k, i) > 0) { steg[n].fore++; if (!(vaxerAt(t, k, i) > 0)) steg[n].borta++; } });
+    const fel = FYND_IDS.filter((_, n) => steg[n].borta);
+    ut.push([`ett steg på varje jordruta tar inte bort något i någon rad (${fel.map(k => `${k} ${steg[FYND_IDS.indexOf(k)].borta} av ${steg[FYND_IDS.indexOf(k)].fore}`).join(', ') || `${FYND_IDS.length} rader`})`, fel.length === 0 && Object.keys(VAXT).every(k => steg[FYND_IDS.indexOf(k as SIM.FyndId)].fore > 0)]);
+    // bar mark: samma karta med all jord nött till bar mark (vildlöken i sanden vid vattnet står kvar)
+    for (let i = 0; i < W * H; i++) g.cover[i] = 0;
+    for (const k of Object.keys(VAXT) as (keyof typeof VAXT)[]) {
+      let bar = 0; for (let i = 0; i < W * H; i++) if (markslag(g, i) === 'bar' && SIM.isSoil(g.tiles[i])) bar += vaxerAt(t, k, i);
+      ut.push([`${FYND[k].namn}: på bar mark växer ingen (${bar.toFixed(2)})`, bar === 0]);
+    }
+    return ut;
+  },
+};

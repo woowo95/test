@@ -1637,11 +1637,11 @@ SCENARIER.odling = {
     const s = createState(7, START);
     s.kal = nyKalender(s.now, 3); klockan(s);
     const g = groundOf(s), host = SIM.ageIndex(s);
-    // var de växer: rovan bara i högt gräs och ärterna bara i ungskogen
+    // var de växer: rovan bara på ängarna (högt och kort gräs, steg 16.3.490) och ärterna bara i skogsbrynet
     let rova = 0, arter = 0, fel = 0, rovI = -1, artI = -1;
     for (let i = 0; i < W * H; i++) {
       const k = vaxerAt(s, 'vildrova', i), a = vaxerAt(s, 'arter', i);
-      if (k > 0) { rova++; if (SIM.markslag(g, i) !== 'hog') fel++; if (rovI < 0 || k > vaxerAt(s, 'vildrova', rovI)) rovI = i; }
+      if (k > 0) { rova++; if (!['hog', 'kort'].includes(SIM.markslag(g, i))) fel++; if (rovI < 0 || k > vaxerAt(s, 'vildrova', rovI)) rovI = i; }
       const sk = (j: number) => j >= 0 && j < W * H && g.trees[j] >= FOREST;
       if (a > 0) { arter++; if (SIM.markslag(g, i) === 'skog' || !(sk(i - 1) || sk(i + 1) || sk(i - W) || sk(i + W))) fel++; if (artI < 0 || a > vaxerAt(s, 'arter', artI)) artI = i; }
     }
@@ -1683,7 +1683,7 @@ SCENARIER.odling = {
     const samlar = tank(400, false), lite = tank(0, true), mycket = tank(400, true);
     return [
       [`på hösten växer vild rova (${rova} rutor) och vilda ärter (${arter} rutor) (tidsålder ${host})`, host === 3 && rova > 0 && arter > 0],
-      [`rovan bara i högt gräs och ärterna bara i skogsbrynet (${fel} fel)`, fel === 0],
+      [`rovan bara på ängarna (högt och kort gräs) och ärterna bara i skogsbrynet (${fel} fel)`, fel === 0],
       [`inga vilda grödor närmare lägret än ${FANGST.vildIn} rutor (${naraByn.toFixed(3)})`, naraByn === 0],
       [`där marken runt omkring är nött av folk växer de knappt (${orord.toFixed(2)} → ${nott.toFixed(2)})`, orord > 0 && nott < orord * 0.3],
       [`i istiden växer inga vilda grödor (${iIstid.toFixed(3)})`, iIstid === 0],

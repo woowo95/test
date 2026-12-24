@@ -366,8 +366,6 @@ SCENARIER.banerfarger = {
   kor: () => {
     const VAXT: Record<string, [string, number]> = { gult: ['rolleka', 2], rott: ['mara', 2], blatt: ['vejde', 2], lila: ['bar', 4] };
     const { s, f } = vejdeBy(), vaxter = Object.values(VAXT).map(v => v[0]);
-    // högt gräs på ängarna, där måran växer
-    const g = SIM.groundOf(s); for (let i = 0; i < g.cover.length; i++) if (SIM.markslag(g, i) === 'kort') g.cover[i] = 1;
     const vilda = (t: SIM.State) => { // rölleka, måra och bär växer nära byn; nävern är plockad
       for (const k of ['rolleka', 'mara', 'bar'] as const) (SIM.takenOf(t) as Record<string, Float32Array>)[k]?.fill(0);
       if ('naver' in SIM.FYND) (SIM.takenOf(t) as Record<string, Float32Array>).naver?.fill(1);
