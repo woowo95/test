@@ -1107,7 +1107,7 @@ SCENARIER.rustlarm = {
     const text = SIM.rustatText([{ vapen: 'hand', klader: ['ringbrynja_jarn', 'jarnhjalm_jarn', 'rock_vargskinn'], skold: false, skoldJarn: false } as unknown as SIM.Kampe]);
     const kronika = text.includes('ringbrynja') && text.includes('järnhjälm') && !text.includes('rock');
     // vid larm: p äger en järnhjälm och en ringbrynja som ligger en bit bort, och byns läderrustning ligger närmare
-    kor(s, 1); SIM.step(s, 60); // klädseln har just gått igenom (en gång i timmen, vid hel timme), så att det är larmet som tar fram rustningen
+    kor(s, 1); // klädseln har just gått igenom (en gång i timmen), så att det är larmet som tar fram rustningen
     const p = vuxna(s)[0]!;
     for (const t of SIM.paSig(s, p)) if (SIM.SAKER[t.k]?.klad?.plats === 'yttre' || SIM.SAKER[t.k]?.klad?.plats === 'huvud') t.bar = undefined;
     const lagg = (k: string, agare: number, dx: number) => { const t = SIM.newTing(s, k, 1, agare); const q = SIM.freeNear(s, p.x + dx, p.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); t.hos = undefined; t.bar = undefined; return t; };

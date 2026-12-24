@@ -957,7 +957,8 @@ function matta(): [string, boolean][] {
   // den stora och den runda mattan gör rummet finare än den lilla (pyntets del av finheten, rum.ts)
   const finare = (k: string) => {
     const x = SIM.cloneState(s), st = stationerOf(x).find(z => z.id === t!.id)!;
-    st.k = k; st.q = 2; for (const z of stationerOf(x)) if (z !== st && stationDef(z.k)?.pynt && SIM.stationRum(x, z) === SIM.stationRum(x, st)) z.q = 0;
+    st.k = k; st.q = 2; const rum = SIM.stationRum(x, st); // bara den mattan: hinner fler vävas till rummet är pyntet redan fullt (FINHET.pyntFull)
+    x.stationer = x.stationer!.filter(z => z === st || !stationDef(z.k)?.pynt || SIM.stationRum(x, z) !== rum);
     x.ting = (x.ting ?? []).filter(z => !z.k.startsWith('lerkruka_'));
     return SIM.finhetDelar(x, SIM.stationRum(x, st)!).tal;
   };
