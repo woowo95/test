@@ -141,3 +141,17 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.501 Den som har träben eller krycka går igen
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.513 Bryggan står under vatten vid översvämning
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (i byar utan brygga, eller utan översvämning, ska spelet vara oförändrat). Inget sparat fält ändras. För långa för molnet; scenariot `bryggflod` är grönt.
+
+## Steg 16.3.514 Djuret i snaran och buren är ett riktigt djur
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med snaror och burar). Inget sparat fält ändras. För långa för molnet; scenariot `falldjur` är grönt.
+- Balansen: snaran och buren mättes i tolv kartor utan by. Där byn jagat ut hararna (beståndet under 0,1) fångar snarorna nästan inget längre, som avsett; se i fasens Balans om småviltet räcker.
+
+## Steg 16.3.515 Fåglarna har ett bestånd
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas: fågelflockarnas storlek följer beståndet i `s.vilt.fagel`, som är 1 i en gammal by). För långa för molnet; scenariot `fagelbestand` är grönt.
+- Balansen: fågelbeståndet växer med `FAGEL.vaxer` 0,5 och `FAGEL.invandrar` 0,1 om dygnet, mellan rådjuret (0,1 och 0,02) och haren (1 och 0,1). Se i fasens Balans hur många fåglar byarna fäller och om flockarna hinner växa till sig.

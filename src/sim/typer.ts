@@ -547,7 +547,7 @@ export interface State {
   senasteBrott?: Partial<Record<import('./rykten').HandelseTyp, import('./lagar').LagHandelse>>; // det senaste av varje slag av dålig gärning, som lagen som kommer ur det minns (steg 16.3.326, rykten.ts)
   styre?: import('./styre').Styre; // ledaren, påbuden, straffen och vågskålarna (steg 3.5, styre.ts)
   djurHalsa?: import('./djur').DjurHalsa[]; djurDoda?: { id: number; t: number }[]; // skadade och dödade djur (steg 3.7.13, djur.ts)
-  vilt?: Record<string, { b: number; n?: Record<number, number> }>; // flockarternas bestånd kring byn (1 = som när byn grundades) och storleken på de flockar som syns nu, efter flockens id (steg 15.1.169, djur.ts)
+  vilt?: Record<string, { b: number; n?: Record<number, number> }>; // viltets bestånd kring byn per art (VILDARTER) (1 = som när byn grundades) och storleken på de flockar som syns nu, efter flockens id (steg 15.1.169, djur.ts)
   bjornMott?: { ar: number; ids: number[] }; // de som mött björnen i år (steg 6.6.5, bjorn.ts): var och en en gång per år
   bjornNara?: { t: number; nu?: 1 }; // när björnen senast var så nära husen eller djuren att den är ett hot (BJORNMOTE.hotNara), och om den är det nu (steg 16.3.191, bjorn.ts)
   bjornHundT?: number; // när vakthunden sist lyssnade efter björnen (steg 15.1.137, bjorn.ts): en gång per minut i spelet

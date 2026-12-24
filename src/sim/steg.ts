@@ -55,12 +55,12 @@ import { bildKrok, gralBlirSlagsmal, isKrok, kartStridAv, kartStridBorja, lekSte
 import { sportKlar, sportSteg } from './sport';
 import { lyssnaSteg, upptradaKlar, upptradaSteg } from './framtradande';
 import { tittaSteg } from './sport';
-import { harReceptVatten, redskapIHanden, taReceptVatten, tidyTools, urHanden } from './agande';
+import { addTool, harReceptVatten, redskapIHanden, taReceptVatten, tidyTools, urHanden } from './agande';
 import { kvEffekt } from './kvalitet';
 import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
 import { needLadder, noticeTheft, stole, takeMaterial, getable, ataPortion, brukTimme } from './behov';
 import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, barSlag, bordSlag, carryKind, fetchSpot, helaIBordan, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt, farTaHand } from './lager';
-import { FOOD, SAKER, bransleSlag, isFood, viktOf } from './saker';
+import { FOOD, SAKER, bransleSlag, isFood, isTool, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGBRIST, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
 import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
@@ -365,8 +365,10 @@ for (const k of Object.keys(FALLOR)) KLAR[k as Act] = (s, p, t) => {
   for (const [q, n] of Object.entries((RECEPT as Record<string, { av?: Record<string, number> }>)[k].av!)) takeMaterial(s, p, q, n);
   // fångstgropen (steg 10.2.84) grävdes där den ska ligga; mjärden och snaran görs vid fångstbänken och sätts ut
   const m = FALLOR[k].gravs ? (() => { const x = Math.floor(t.tx), y = Math.floor(t.ty); return mjardarOf(s).some(q => q.x === x && q.y === y) ? undefined : sattVid(s, p, k, x, y); })() : sattUt(s, p, k);
+  // finns ingen plats för den nu (inga vildsvin går inom räckhåll för buren) läggs den färdiga fällan i förrådet tills den kan sättas ut (steg 16.3.514)
+  const ny = m ?? (isTool(k) ? addTool(s, k, p) : undefined);
   // fällan får sin kvalitet som allt som görs: färdigheten och stationen (vid fångstbänken bättre, steg 16.2.3), och en bättre slits långsammare (slitPer i fisk.ts)
-  if (m) nyKvalitet(s, p, m as typeof m & { k: string }, kvVid(s, p, k as Act), FALLOR[k].namn.toLowerCase(), hantSkill(p, t), kunnaVikt(k as Act));
+  if (ny) nyKvalitet(s, p, ny as typeof ny & { k: string }, kvVid(s, p, k as Act), FALLOR[k].namn.toLowerCase(), hantSkill(p, t), kunnaVikt(k as Act));
 };
 KRONIKA_MALL.skriv = skrivKronika; // krönikans mallar (historik.ts, steg 16.3.282)
 lagRegister(); raddRegister(); skattRegister(); budgetRegister(); bynamnRegister(); lonRegister(); kyrkaRegister(); satOffrad((s, p) => die(s, p, 'offrad'));
@@ -575,7 +577,7 @@ export const TAKTER: Takt[] = [
   { namn: 'de mörka platserna', sek: 3600, fn: s => morktTimme(s) }, // där byn behöver en fackla, före det som frågar efter dem i timmen (ljus.ts, steg 16.3.492)
   { namn: 'tidsåldern', sek: 60, fn: (s, _dt, c) => { if (c.ai !== s.lastAgeIdx) { s.lastAgeIdx = c.ai; log(s, AGES_BORJAR[c.ai], 'world'); } } },
   { namn: 'kaninerna', sek: 10, fn: (s, dt) => djurSteg(s, dt) }, // kaningrupperna väljer plats när deras tid börjar
-  { namn: 'viltet', sek: 600, fn: (s, dt) => viltSteg(s, dt) }, // rådjurens och vildsvinens bestånd växer, och flockarna får sin storlek (djur.ts, steg 15.1.169)
+  { namn: 'viltet', sek: 600, fn: (s, dt) => viltSteg(s, dt) }, // rådjurens, vildsvinens, hararnas och fåglarnas bestånd växer, och flockarna får sin storlek (djur.ts, steg 15.1.169)
   { namn: 'giftermålen', sek: 3600, fn: (s, dt) => giftSteg(s, dt) }, // med någon i en vänlig grannby (giftermal.ts, steg 11.3.6)
   { namn: 'handlaren som väntar', sek: 3600, fn: s => handlarVantarTimme(s) }, // en handlare som en by skickat går in (handel.ts, steg 12.1.107)
   { namn: 'handlaren', sek: 0, fn: (s, dt) => handelSteg(s, dt) }, // kommer, handlar och går (handel.ts, steg 4.4.1)
