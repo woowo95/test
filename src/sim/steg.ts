@@ -1436,8 +1436,13 @@ const flintKrok = (s: State, p: Person, tk: Task, { bar }: Arbetsbit) => {
   loggBer(s, 'l_flinta', p.id, { namn: p.name, plats: ff > ELD.flintaStenar ? 'vid stenarna' : ff > ELD.flintaSand ? 'i sanden vid stranden' : '', slut }, 'world', [p.id]);
   if (ff <= ELD.flintaSand) tecken(s, p, 'fynd', 'flintan där ingen trodde att den fanns'); // fyndet på den märkliga platsen (steg 8.5.18)
 };
-// svampen: kantarellen är mat, och den giftiga spindlingen låter den stå som känner igen den (svampPlock i fynd.ts)
-const svampKrok = (s: State, p: Person, _tk: Task, { bar, slag }: Arbetsbit) => { const f = svampPlock(s, p, slag as 'kantarell' | 'spindling'); for (const k in f) bar(k, f[k], true); };
+// svampen: kantarellen är mat, och den som känner igen giftsvampen tar med den när byn vill ha den (raden i VILDA_ORTER) eller
+// turen gäller den, och låter den annars stå (svampPlock i fynd.ts, steg 16.3.466)
+const svampKrok = (s: State, p: Person, tk: Task, { bar, slag }: Arbetsbit) => {
+  const mal = malOrt(tk)?.k === slag, vill = mal || !!VILDA_ORTER.find(v => v.k === slag)?.vill?.(s, tk.items?.[slag!] ?? 0);
+  const f = svampPlock(s, p, slag as 'kantarell' | 'giftsvamp', vill, mal);
+  for (const k in f) bar(k, f[k], true);
+};
 // vildboet (steg 10.10.15): honungen tas i takt, BIN.vildTim kakor i timmen, och bina sticker
 const honungKrok = (s: State, p: Person, tk: Task, { dtSec, bar }: Arbetsbit) => {
   const g = BIN.vildTim * dtSec / HOUR_S; takeFrom(s, 'honung', Math.floor(tk.tx) + 0.5, Math.floor(tk.ty) + 0.5, g); bar('honung', g, true); binStick(s, p, dtSec, BIN.vildStick * fyndAt(s, 'honung', Math.floor(tk.ty) * W + Math.floor(tk.tx))); count(s, 'honungVild', g);
@@ -1449,11 +1454,10 @@ export const RUTFYND: Record<string, Rutfynd> = {
   sten: { plock: {} },
   flinta: { plock: { krok: flintKrok } },
   kantarell: { plock: { krok: svampKrok } },
-  spindling: { plock: { krok: svampKrok } },
+  giftsvamp: { plock: { krok: svampKrok } },
   // de vilda örterna (steg 16.3.262): byn räknar de plockade
   rolleka: { plock: { raknare: 'samlat_rolleka' } },
   bolmort: { plock: { raknare: 'samlat_bolmort' } },
-  flugsvamp: { plock: { raknare: 'samlat_flugsvamp' } },
   honung: { plock: { krok: honungKrok } },
 };
 // ett plock av slaget k på rundan, efter sakens rad i RUTFYND
@@ -1550,7 +1554,7 @@ export function sakerPaRutan(s: State, tk: Task, x: number, y: number): { k: str
   if (ort) return [{ k: ort.k, n: ortPaRutan(s, ort, x, y) }]; // den som hämtar en vild ört plockar den som saker på rutan (steg 16.3.262) ...
   if (rundMal(tk)) return []; // ... och varken hen eller den som plockar vilda frön tar bär och rötter (steg 12.1.39); fröna hittas med en chans per plock (froFynd)
   if (tk.sok) return [{ k: letarNu(s, tk) === 'sten' ? 'sten' : 'flinta', n: sokLasare(s, tk)(x, y) }];
-  // bär och rötter, och svampen som växer där (kantarellen och den giftiga spindlingen)
+  // bär och rötter, och svampen som växer där (kantarellen och giftsvampen)
   // antalet är rikedomen räknad i saker, och resten avgör om det ligger en sak till (räknat ur rutan och dygnet, ingen slump),
   // så att det i snitt finns lika mycket som rikedomen säger
   if (res) { const dag = Math.floor(s.now / DAY); return lagrenPa(res).map((j, n) => ({ k: j, n: helaSaker(s, n, i, dag, richness(s, j, x + 0.5, y + 0.5) / FYND[j].topp * (FYND[j].saker ?? 1)) })); }
@@ -1610,11 +1614,12 @@ function tandAttTa(s: State, p: Person, tk: Task, slag: readonly Tand[], x: numb
 }
 // det samlaren tar med sig i förbifarten där hen plockar (steg 16.3.261): en vild ört som växer på rutan och som byn vill ha
 // (steg 16.3.262; den växer glest, så den tas när den syns), och annars tändmaterialet under sin buffert (förrådsmålen). En sak
-// efter varje plock av det hen letar efter (tk.bredvid), så att det inte tränger undan det turen gäller. ta tar saken från rutan
+// efter varje plock av det hen letar efter (tk.bredvid), så att det inte tränger undan det turen gäller. ta tar saken från rutan.
+// En växt som redan ligger på rutan bland det hen samlar (samlas i FYND: giftsvampen) plockas där
 function bredvidPa(s: State, p: Person, tk: Task, x: number, y: number): { k: string; ta: () => void } | undefined {
   if (!tk.bredvid) return undefined;
   const bar = (k: string) => tk.items?.[k] ?? 0;
-  const v = VILDA_ORTER.find(o => (!o.vill || o.vill(s, bar(o.k))) && ortPaRutan(s, o, x, y) > 0 && rymsTill(s, p, tk, o.k, 1));
+  const v = VILDA_ORTER.find(o => !FYND[o.k].samlas && (!o.vill || o.vill(s, bar(o.k))) && ortPaRutan(s, o, x, y) > 0 && rymsTill(s, p, tk, o.k, 1));
   if (v) return { k: v.k, ta: () => taUrLagret(s, v.k, x, y, () => ortPaRutan(s, v, x, y)) };
   const t = tandAttTa(s, p, tk, tandSlag().filter(k => underBuffert(s, k, bar(k))), x, y)[0];
   return t && { k: t, ta: () => tandPlocka(s, t, x, y) };

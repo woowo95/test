@@ -64,7 +64,7 @@ export const FANGST = balans('fangst', {
   giftHalsa: 0.25, // ... och tar så här mycket hälsa
   giftTanke: -0.3, giftTankeDygn: 0.5, // tanken efter förgiftningen och hur länge den varar (dygn)
   bolmortR: 20, // bolmörten växer inte längre än så här många rutor från byns område (utanforByn, steg 15.6.2)
-  giftLar: 0.4, giftKand: 0.75, // hur mycket den förgiftade lär sig om svamp, och kunskapen över vilken hen kan skilja kantarellen från spindlingen
+  giftLar: 0.4, giftKand: 0.75, // hur mycket den förgiftade lär sig om svamp, och kunskapen över vilken hen kan skilja kantarellen från giftsvampen
 });
 
 // ---------- fynd: mat och saker finns på olika platser ----------
@@ -178,9 +178,10 @@ const DEF = {
     bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? 0.9 * m : 0,
     uttag: SVAMP_UTTAG, saker: SVAMP_SAKER, samlas: 'samla', utanRikedom: true,
   },
-  // den giftiga orangea spindlingen liknar kantarellen. Den har egna områden som kan gå in i kantarellens
-  spindling: {
-    namn: 'Orange spindling (giftig)', grupp: 'vaxter', ikon: 'spindling', farg: 0xff2d6f, topp: 0.8, arstid: SVAMP_SEASON, torka: 0.1,
+  // giftsvampen liknar kantarellen och växer bland den: den har egna områden som kan gå in i kantarellens. Den som inte känner
+  // igen den får med den av misstag; den som gör det kan ta med den till ruset (svampPlock, steg 16.3.466)
+  giftsvamp: {
+    namn: 'Giftsvamp', grupp: 'vaxter', ikon: 'giftsvamp', farg: 0xff2d6f, topp: 0.8, arstid: SVAMP_SEASON, torka: 0.1,
     monster: { salt: 89, skala: 8, period: 28, troskel: 0.685, gles: 0.35 }, // som kantarellen, hälften så många rutor (0,55 före steg 3.10.23.7)
     bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? 0.9 * m : 0,
     uttag: SVAMP_UTTAG, saker: SVAMP_SAKER, samlas: 'samla', utanRikedom: true,
@@ -289,15 +290,6 @@ const DEF = {
     namn: 'Mossa', grupp: 'vaxter', ikon: 'mossa', farg: 0x6f8f3a, topp: 4,
     bas: (s, i) => paMyr(s, i) ? 4 : 0,
     uttag: { full: 4, reach: 0, regrow: [0, 1 / 480, 1 / 480, 1 / 480] },
-  },
-  // flugsvampen (steg 15.6.1, Mat, matlagning och dryck: Rus och syner): i skogen på hösten, glest i fläckar som vandrar som
-  // kantarellens. Den är giftig rå och torkas på torkställningen till ett rusmedel (syner.ts), och plockas på samlarrundan när
-  // byn vill ha den (VILDA_ORTER i steg.ts)
-  flugsvamp: {
-    namn: 'Flugsvamp', grupp: 'vaxter', ikon: 'flugsvamp', farg: 0xa14808, topp: 1, arstid: [0, 0, 0.3, 1.2], torka: 0.2,
-    monster: { salt: 131, skala: 6, period: 28, troskel: 0.7, gles: 0.3 },
-    bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? m * orortOf(s)[i] : 0,
-    uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] }, saker: ORT_SAKER,
   },
   // bolmörten (steg 15.6.2, syner.ts): ett ogräs på öppen mark nära husen, där marken är trampad och gödd, på sommaren och
   // hösten. Mönstret ger fläckarna, och den växer lika mycket överallt inom FANGST.bolmortR från byns område; den plockas på
@@ -516,6 +508,12 @@ function aktivOf(s: State, k: string) {
 }
 export const aktivaRutor = (s: State, k: string) => aktivOf(s, k).lista; // för scenariot andrade
 export function tagits(s: State, k: string, i: number) { const a = aktivOf(s, k); if (!a.med[i]) { a.med[i] = 1; a.lista.push(i); } }
+// ett lager som tagits bort ur registret (steg 16.3.466) tas bort ur sparfilen: platserna sparas i registrets ordning, så lagren
+// efter det flyttas fram till sin plats. j = platsen lagret hade
+export function utanLager(s: State, j: number) {
+  const bin = fyndBin(s), n = W * H;
+  if (bin.length > j * n) s.fynd = btoa(bin.slice(0, j * n) + bin.slice((j + 1) * n));
+}
 // I sparfilen: en byte per ruta och slag (0–255), där en följd av orörda rutor (0) skrivs som 0 och hur många (1–255),
 // eftersom det mesta av kartan är orört (sedan kartan blev 120 × 120, steg 2.10.9). Det packade börjar med ~; en äldre
 // sparfil utan ~ har en byte per ruta rakt av
@@ -776,17 +774,24 @@ export function flintSpot(s: State, q: Person, area?: (x: number, y: number) => 
 }
 
 // ---------- svamp ----------
-// Kantarellen är god. Den orangea spindlingen liknar den men är giftig. Den som blir förgiftad lär sig skilja dem åt
+// Kantarellen är god. Giftsvampen liknar den men är giftig. Den som blir förgiftad lär sig skilja dem åt
 // och kan sedan lära andra (kunskap.ts, minne.ts).
-const GIFT = 'giftsvamp'; // giftig svamp som av misstag hamnat i förrådet (syns inte för invånarna)
-// Kantarellen och spindlingen har var sitt lager, så de växer på olika ställen.
-// en svamp plockad på rundan (steg 9.2.53–9.2.55): kantarellen är mat, och den giftiga spindlingen låter den stå som känner igen
-// den; annars läggs den i bördan som giftsvamp (som förr i forageItems). Svarar med det som hamnar i bördan
-export function svampPlock(s: State, p: Person, slag: 'kantarell' | 'spindling'): Record<string, number> {
+const GIFT = 'svampgift'; // giftsvampen som av misstag hamnat bland svampen i förrådet (syns inte för invånarna)
+// Kantarellen och giftsvampen har var sitt lager, så de växer på olika ställen.
+// en svamp plockad på rundan (steg 9.2.53–9.2.55): kantarellen är mat. Den som känner igen giftsvampen tar med den som giftsvamp
+// när byn vill ha den till ruset (vill), och låter den annars stå (steg 16.3.466). Den som inte känner igen den tar den för en
+// kantarell, och då ligger den gömd bland svampen (svampgift), utom när turen gäller giftsvampen (mal): då är kantarellen inte det
+// hen letar efter. Svarar med det som hamnar i bördan. giftsvampKand räknar varje giftsvamp någon känt igen
+export function svampPlock(s: State, p: Person, slag: 'kantarell' | 'giftsvamp', vill = false, mal = false): Record<string, number> {
   if (slag === 'kantarell') { if (forstaGang(s, 'svamp')) log(s, `${p.name} hittade kantareller i skogen.`, 'world', [p.id]); return { svamp: 1 }; }
   const sure = clamp(kn(p, 'svamp') + p.skill.samla / FANGST.kandSkill + stat(p, 'intelligens', s.now) / FANGST.kandInt, 0, FANGST.kandMax);
-  if (rnd(s, 'arbete', p) < sure) { count(s, 'giftsvampKand'); useK(p, 'svamp', s.now); return {}; }
-  count(s, GIFT);
+  if (rnd(s, 'arbete', p) < sure) {
+    count(s, 'giftsvampKand'); useK(p, 'svamp', s.now);
+    if (!vill) return {};
+    count(s, 'samlat_giftsvamp'); return { giftsvamp: 1 };
+  }
+  if (mal) return {};
+  count(s, 'giftsvamp');
   return { svamp: 1, [GIFT]: 1 };
 }
 // när någon äter: finns giftig svamp i förrådet kan hen få i sig den
@@ -807,7 +812,7 @@ export function eatPoison(s: State, p: Person) {
   if ((s.stat!.forgiftad ?? 0) <= 1) {
     log(s, 'Byn misstänker att en av svamparna är giftig.', 'world');
   }
-  if (before < FANGST.giftKand && v >= FANGST.giftKand) log(s, `${p.name} har lärt sig skilja kantarellen från den giftiga orangea spindlingen.`, 'skill', [p.id]);
+  if (before < FANGST.giftKand && v >= FANGST.giftKand) log(s, `${p.name} har lärt sig skilja kantarellen från giftsvampen.`, 'skill', [p.id]);
   // det hen nu vet: den giftiga svampen sorteras bort ur förrådet, och då är den inte längre svamp att äta
   const bort = Math.floor(amountOf(s, GIFT) * v); // hela svampar (regeln om hela resurser)
   if (bort >= 1) { addTo(s, GIFT, -bort); addTo(s, 'svamp', -Math.min(Math.floor(amountOf(s, 'svamp')), bort)); }

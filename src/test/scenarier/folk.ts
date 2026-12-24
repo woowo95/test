@@ -2825,7 +2825,7 @@ SCENARIER.amnen = {
     const nyss = (['tro', 'strid', 'lagar'] as const).map((amne, i) => {
       const u = createState(5 + i, START); klockan(u, 12);
       const c = living(u).find(x => SIM.ageOf(x, u.now) >= SIM.ALDER.vuxen && !u.people.some(y => y.mother === x.id || y.father === x.id))!, d = living(u).find(x => x !== c)!; // utan barn, som annars går före
-      if (i === 0) SIM.tanke(c, 'synGlad', u.now, { vad: 'flugsvamp', v: 0.05, tid: 6 * SIM.HOUR }); else if (i === 1) SIM.tanke(c, 'banerSkam', u.now, { v: -0.05, tid: 6 * SIM.HOUR }); else SIM.tanke(c, 'forloradePost', u.now);
+      if (i === 0) SIM.tanke(c, 'synGlad', u.now, { vad: 'giftsvamp', v: 0.05, tid: 6 * SIM.HOUR }); else if (i === 1) SIM.tanke(c, 'banerSkam', u.now, { v: -0.05, tid: 6 * SIM.HOUR }); else SIM.tanke(c, 'forloradePost', u.now);
       const sett = new Set<string>(); // ämnet väljs med slump bland det som passar: i tjugo samtal kommer det upp
       for (let m = 0; m < 20; m++) { u.now += SIM.MIN; SIM.samtalBorjar(); SIM.samtalAmne(u, c, d, 'småprat'); if (c.prat) sett.add(c.prat.k); }
       return [amne, [...sett].join(' ')] as const;

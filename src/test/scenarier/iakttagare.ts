@@ -195,7 +195,7 @@ for (const [ks, why] of [
   [['dorrpost', 'gavel', 'pryda', 'dorrposter', 'gavelhuvud'], 'snideriet (steg 16.3.19) görs vid snickarbänken, som är sällsynt på 50 dygn, och prydnaderna värderas lågt mot byns andra projekt medan byn växer; scenarierna snideri, prydnad och malapryd prövar det'],
   [['tjara'], 'tjäran (steg 13.5.1) stryks på trä som står ute när skyddet sparar mer än tjäran kostar, och testbyarna har få väggar av timmer och få bryggor; scenariot tjara prövar det'],
   [['syra_kal', 'syra_fisk', 'syrning', 'surkal', 'surfisk', 'torrsvamp', 'torrappel', 'torrrolleka'], 'syrningen (steg 13.6.2) är en teknik på nivå 4 som kommer genom försök, och torkningen av svamp, äpplen och rölleka (13.6.1) bara när byn har överskott; scenarierna syrat och torkat prövar dem'],
-  [['flugsvamp', 'torrflugsvamp', 'bolmort', 'koka_bolmort', 'rusa'], 'rusmedlen (steg 15.6.1–15.6.3): flugsvampen plockas bara på hösten och torkas när byn har en torkställning, bolmörten växer nära elden och kokas bara i örtköket; scenarierna flugsvamp och bolmort prövar dem'],
+  [['giftsvamp', 'torrgiftsvamp', 'bolmort', 'koka_bolmort', 'rusa'], 'rusmedlen (steg 15.6.1–15.6.3): giftsvampen plockas bara på hösten och torkas när byn har en torkställning, bolmörten växer nära elden och kokas bara i örtköket; scenarierna giftsvamp och bolmort prövar dem'],
 ] as [string[], string][]) for (const k of ks) SALLSYNT[k] ??= why;
 
 // aldrig: allt i registren används, i minst en av testbyarna

@@ -278,7 +278,7 @@ export const MATERIALMAL = {
   mara: { min: s => fargVill(s, 'mara') }, vejde: { min: s => fargVill(s, 'vejde') }, krapp: { min: s => fargVill(s, 'krapp') },
   // bolmörten, drycken av den och ölet med den (steg 15.6.2): när någon kan koka den i örtköket, som färgväxterna när någon kan färga
   bolmort: { min: s => bolmortVill(s, 2), buffert: true }, bolmortsdryck: { min: s => bolmortVill(s, 1, ['ortkok']), buffert: true }, bolmortsol: { min: s => bolmortVill(s, 1, ['ol']), buffert: true },
-  flugsvamp: { min: () => 1, buffert: true }, // flugsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i steg.ts)
+  giftsvamp: { min: () => 1, buffert: true }, // giftsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i rundmal.ts)
   lera: { min: s => byggVantar(s, 'lera') }, // leran till krukorna är det krukans projekt saknar (projektSaknar, steg 13.8.12); leran till väggarna som klinas (steg 16.3.11)
   // steg 10.2.12: det som görs och tas av förrådet följer också förbrukningen; minst en (en att börja med, innan något använts)
   rep: { min: () => 0 }, // repet görs när ett projekt behöver det (steg 13.8.4)

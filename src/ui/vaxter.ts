@@ -24,7 +24,7 @@ import { sinHash } from './pixel';
 // `djurSynliga` är djuren där de syns, för att trycka på dem och för djurfliken
 type Mala = (x: number, y: number, c: number) => void;
 const BILD_FARG: Record<string, number> = { y: 0xdad0bb, x: 0xbdb39b, v: 0x7e7362, C: 0x21310e, D: 0x324726, E: 0x505e3e }; // röllekans färger
-const KBILD_AV: Record<string, string> = { bar: 'bar', kantarell: 'svamp', spindling: 'svamp', rotter: 'rotter', grenar: 'grenar' };
+const KBILD_AV: Record<string, string> = { bar: 'bar', kantarell: 'svamp', giftsvamp: 'svamp', rotter: 'rotter', grenar: 'grenar' };
 const RAD_T = [[0.5], [0.15, 0.85], [0, 0.5, 1]];
 function ritaRad(k: string, n: number, x: number, y: number, m: Mala) {
   const b = KARTBILDER[KBILD_AV[k] ?? k];

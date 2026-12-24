@@ -108,9 +108,9 @@ const DEF = {
   rang: { foljder: ['bestulen', 'fangelse'], pos: 'Envälde', neg: 'Folkstyre', effect: 'Hur mycket ledaren bestämmer: ledarens vikt i sederna och påbuden, och hur hårt ledaren straffar.', dra: q => (dev(q.mod) - dev(q.empati)) * SED.rangDra },
   // steg 10.8.6: låst tills byn berättat RYKTE.pratOppna dåliga rykten (rykten.ts). Den nyfikna och karismatiska drar åt Pratsamhet, den empatiska åt Förtegenhet
   prat: { foljder: ['lognOmMig', 'fester'], pos: 'Pratsamhet', neg: 'Förtegenhet', effect: 'Hur fritt man talar om andra: i en pratsam by berättas rykten oftare och skvallret väger mindre, i en förtegen by tvärtom.', dra: q => (dev(q.nyfikenhet) + dev(q.karisma)) * SED.pratDra - dev(q.empati) * SED.pratEmp },
-  // Droger och rus (steg 15.6.5, syner.ts): låst tills byn tagit sitt första rusmedel (flugsvamp eller bolmört). Den som sett någon
+  // Droger och rus (steg 15.6.5, syner.ts): låst tills byn tagit sitt första rusmedel (giftsvamp eller bolmört). Den som sett någon
   // bli beroende drar åt Sträng, och synerna drar åt Fri
-  rus: { foljder: ['sagBeroende', 'syn'], pos: 'Sträng', neg: 'Fri', effect: 'Hur byn ser på ruset: i en fri by tar man flugsvamp och bolmört på kvällen och vid festen, i en sträng by mindre, och där läggs en lag eller ett påbud fram mot dem.', dra: q => dev(q.flit) * SED.rusFlit - dev(q.nyfikenhet) * SED.rusNyfiken },
+  rus: { foljder: ['sagBeroende', 'syn'], pos: 'Sträng', neg: 'Fri', effect: 'Hur byn ser på ruset: i en fri by tar man giftsvamp och bolmört på kvällen och vid festen, i en sträng by mindre, och där läggs en lag eller ett påbud fram mot dem.', dra: q => dev(q.flit) * SED.rusFlit - dev(q.nyfikenhet) * SED.rusNyfiken },
 } satisfies Record<string, SedDef>;
 export type Sed = keyof typeof DEF;
 export const SEDER: Record<Sed, SedDef> = DEF;

@@ -31,7 +31,6 @@ export const PAL: Record<string, Record<string, string>> = {
   // trons och gudarnas symboler: amuletter i guld på en mörk bricka (Björn valde stil 3 efter v245, steg 4.5.2)
   ...Object.fromEntries(['tro_blixt', 'tro_brand', 'tro_vinter', 'tro_regn', 'tro_flod', 'tro_hare', 'tro_barn', 'tro_drom', 'tro_jarn', 'gud_aska', 'gud_sjon', 'gud_skord', 'gud_doden', 'gud_jakt', 'gud_elden', 'gud_vintern', 'gud_solen', 'gud_atten', 'gud_kriget', 'gud_hantverk'].map(k => [k, { d: '#5e3c24', e: '#b2921b', f: '#d8b25f', o: '#24201d' }])),
   kanin: { b: '#7e7362', B: '#a0947d', w: '#dad0bb', k: '#24201d', p: '#a0947d' },
-  spindling: { c: '#a14808', C: '#bd753e', s: '#bdb39b', S: '#987e62' },
   // sportens föremål (steg 4.3.1.2, platshållare)
   boll_liten: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', e: '#987e62' }, // bollen på kartan i egna 6 punkter (Björn sa ja, bildstil v166, steg 5.5.5)
   // scenen och instrumenten (steg 4.3.2.2, platshållare i bildstilens palett, 16 punkter per ruta)
@@ -667,16 +666,6 @@ export const PIX: Record<string, string[]> = {
     '.bBBBBbw',
     '..bBBbbw',
     '..b..b..',
-  ],
-  spindling: [
-    '..cccc..',
-    '.cCCccc.',
-    'cCcccccc',
-    'cccccccc',
-    '...sS...',
-    '...sS...',
-    '...sS...',
-    '..ssSS..',
   ],
   // flätade grenar mellan pinnar
   risvagg: [
@@ -4217,29 +4206,9 @@ PIX.sym_stangt = ['................', '...kkkkkkkkk....', '...kjJjJjJjk....', '.
 PAL.sym_stangt = { k: '#24201d', j: '#5e3c24', J: '#7d5b40', s: '#61767a' };
 PIX.sym_ko = ['................', '................', '................', '.kkk..kkk..kkk..', 'kwwwk.kwwk.kwwk.', 'kwwwk.kwwk.kwwk.', '.kkk..kkk..kkk..', '..k....k....k...', '.kjk..kjk..kjk..', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', '.k.k..k.k..k.k..', '.k.k..k.k..k.k..', '................'];
 PAL.sym_ko = { k: '#24201d', w: '#bdb39b', j: '#7d5b40' };
-// flugsvampen och den torkade flugsvampen (steg 15.6.1, platshållare i bildstilens palett, 16 punkter): en röd hatt med vita
-// prickar på en vit fot, och den torkade skrumpen och mörkare
-PAL.flugsvamp = { o: '#24201d', r: '#a14808', R: '#bd753e', w: '#dad0bb', s: '#bdb39b', z: 'rgba(36,32,29,.30)' };
-PIX.flugsvamp = [
-  '................',
-  '.....oooooo.....',
-  '...ooRRrrrroo...',
-  '..oRRwrrrrwrro..',
-  '.oRrrrrrwrrrrro.',
-  '.orwrrrrrrrrwro.',
-  'orrrrrwrrrrrrrro',
-  'oooooooooooooooo',
-  '.....owwwso.....',
-  '.....owwwso.....',
-  '.....owwwso.....',
-  '....owwwwsso....',
-  '....owwwwsso....',
-  '...oowwwwssoo...',
-  '...zzoooooozz...',
-  '................',
-];
-PAL.torrflugsvamp = { o: '#24201d', r: '#7d5b40', R: '#a14808', w: '#bdb39b', s: '#987e62', z: 'rgba(36,32,29,.30)' };
-PIX.torrflugsvamp = [
+// den torkade giftsvampen (steg 15.6.1, platshållare i bildstilens palett, 16 punkter): giftsvampen skrumpen och mörkare
+PAL.torrgiftsvamp = { o: '#24201d', r: '#7d5b40', R: '#a14808', w: '#bdb39b', s: '#987e62', z: 'rgba(36,32,29,.30)' };
+PIX.torrgiftsvamp = [
   '................',
   '................',
   '.....ooooo......',

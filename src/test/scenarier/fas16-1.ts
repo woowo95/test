@@ -1198,12 +1198,12 @@ SCENARIER.bildstenstrid = {
 };
 
 SCENARIER.bildstensyn = {
-  text: 'Steg 16.1.126: den som sett en syn i ruset eller i riten kan resa en bildsten om något heligt, med synen i bild: den som sett en syn av flugsvamp vill resa en sten om något heligt, och rutan vid ett tryck säger att stenen visar synen',
+  text: 'Steg 16.1.126: den som sett en syn i ruset eller i riten kan resa en bildsten om något heligt, med synen i bild: den som sett en syn av giftsvamp vill resa en sten om något heligt, och rutan vid ett tryck säger att stenen visar synen',
   kor: () => {
     const s = SIM.createState(5, START); klockan(s, 10);
     const p = nyInvanare(s, 'k', 34);
     for (const q of SIM.living(s)) { (q.tek ??= {}).stenhuggarplats = 1; q.bedrift = undefined; q.upp = (q.upp ?? []).filter(u => u.t === undefined); q.intryck = []; }
-    (p.upp ??= []).push({ k: 'syn', a: 34, e: {}, v: 1, t: s.now, om: 'flugsvamp' }); // upplevelsen fastnar (upplev slumpar det)
+    (p.upp ??= []).push({ k: 'syn', a: 34, e: {}, v: 1, t: s.now, om: 'giftsvamp' }); // upplevelsen fastnar (upplev slumpar det)
     const l = SIM.runstenLust(s, p);
     SIM.setAmount(s, 'huggen_sten', 3);
     const at = SIM.runstenPlats(s)!; p.x = at.x + 0.5; p.y = at.y + 0.5;
