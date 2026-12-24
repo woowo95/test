@@ -13,12 +13,13 @@ import { faltOf, harSkramma, harStaket, skadeVantas, staketRutor, type Falt } fr
 import { PROJEKT, PROJEKT_LIST, PROJEKT_TAL, bristAlla, receptKostnad, vardeMed } from './projekt';
 import { RECEPT } from './recept';
 import { SAKER } from './saker';
-import { TEKNIK, canThink, hasMaterial, oppen, tidSatt } from './teknik';
+import { TEK, TEKNIK, canThink, hasMaterial, oppen, tidSatt, type Tek } from './teknik';
 import type { State } from './typer';
 import { ARBETE } from './varde';
 
-// ett system per rad: vad det bästa vore värt av det som bara tekniken t öppnar, 0 när den inte öppnar något byn saknar
-export const TEKBRUK: Record<string, (s: State, G: GarAttGora, brist: Record<string, number>) => (t: string, till: number) => number> = {
+// ett system per rad: vad det bästa vore värt av det som bara tekniken t öppnar, 0 när den inte öppnar något byn saknar. till =
+// arbetstimmarna som är kvar dit, vag = de tekniker som ingen kan på vägen dit, med t sist
+export const TEKBRUK: Record<string, (s: State, G: GarAttGora, brist: Record<string, number>) => (t: string, till: number, vag?: readonly string[]) => number> = {
   projekt: projektenOppnas,
   hus: s => (t, till) => husTeknikVarde(s, t, till),
   hage: s => avTeknik(RECEPT.staket.tek, till => vardeMed(s, PROJEKT.hage, hageFattas(s), till)),
@@ -39,20 +40,38 @@ export function staketVarde(s: State, f: Falt, till = 0) {
 // fågelskrämman håller fåglarna borta
 export const skrammaVarde = (s: State, f: Falt, till = 0) => harSkramma(s, f) ? 0 : faltSkydd(s, f, true, receptKostnad(RECEPT.fagelskramma) + till * ARBETE);
 
-// projekten och stationerna: det mest värda av det byn saknar som går att göra om någon kunde t. Ett projekt som bara görs vid en
-// station tekniken ger räknas också (projektGar i gargora.ts). Det som inte har något recept men skaffas med ett arbete (virket) frågas som material
+// projekten och stationerna: det mest värda av det byn saknar som går att göra när någon kan vägens tekniker, men inte utan den sista,
+// t. Ett projekt som bara görs vid en station tekniken ger räknas också (projektGar i gargora.ts). Det som inte har något recept men
+// skaffas med ett arbete (virket) frågas som material
 function projektenOppnas(s: State, G: GarAttGora, brist: Record<string, number>) {
   const gar = (k: string, om?: Om) => G.satten(k).length ? G.projektGar(k, om) : !!SAKER[k] && G.kan(k, Infinity, om);
   const stangda = PROJEKT_LIST.filter(k => brist[k] > 0 && !gar(k));
-  return (t: string, till: number) => stangda.map(k => ({ k, v: vardeMed(s, PROJEKT[k], brist[k], till) })).filter(r => r.v > 0).sort((a, b) => b.v - a.v).find(r => gar(r.k, { id: `tek ${t}`, tek: t }))?.v ?? 0;
+  return (t: string, till: number, vag: readonly string[] = [t]) => {
+    const med: Om = { id: `tek ${t}`, tek: vag }, utan: Om = { id: `tek fore ${t}`, tek: vag.filter(x => x !== t) };
+    return stangda.map(k => ({ k, v: vardeMed(s, PROJEKT[k], brist[k], till) })).filter(r => r.v > 0).sort((a, b) => b.v - a.v).find(r => gar(r.k, med) && (vag.length < 2 || !gar(r.k, utan)))?.v ?? 0;
+  };
 }
 
-// vad var och en av teknikerna byn kan komma på i arbetet just nu är värd, med tre decimaler som bristen (brist = projektens, bristAlla)
+// vägen till tekniken t: de tekniker i kedjan av krav som ingen kan, med t sist
+export function tekVag(t: Tek, kan: (id: string) => boolean, vag: Tek[] = []): Tek[] {
+  if (kan(t.id) || vag.includes(t)) return vag;
+  for (const k of t.krav) vag = tekVag(TEK[k], kan, vag);
+  return [...vag, t];
+}
+
+// vad var och en av teknikerna byn kan komma på i arbetet just nu är värd, med tre decimaler som bristen (brist = projektens, bristAlla).
+// Linet är vägen till sländan och vävstolen: varje led är värt det vägens slut ger, med arbetstimmarna för hela vägen i kostnaden
 export function teknikVarden(s: State, brist = bristAlla(s)): Record<string, number> {
   const byar = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.uppfinner), G = garAttGora(s), ut: Record<string, number> = {};
-  const nara = TEKNIK.filter(t => tidSatt(t) && !G.kanTeknik(t.id) && byar.some(p => canThink(p, t)) && oppen(s, t) && hasMaterial(s, t));
-  if (!nara.length) return ut;
-  const bruk = Object.values(TEKBRUK).map(f => f(s, G, brist));
-  for (const t of nara) { const till = t.tid * (1 - Math.max(...byar.filter(p => canThink(p, t)).map(p => p.tek?.[t.id] ?? 0))), v = Math.round(Math.max(...bruk.map(f => f(t.id, till))) * 1000) / 1000; if (v > 0) ut[t.id] = v; }
+  const nara = new Set(TEKNIK.filter(t => tidSatt(t) && !G.kanTeknik(t.id) && byar.some(p => canThink(p, t)) && oppen(s, t) && hasMaterial(s, t)));
+  if (!nara.size) return ut;
+  const bruk = Object.values(TEKBRUK).map(f => f(s, G, brist)), kvar = (t: Tek) => t.tid * (1 - Math.max(...byar.map(p => p.tek?.[t.id] ?? 0)));
+  for (const mal of TEKNIK) {
+    if (G.kanTeknik(mal.id)) continue;
+    const vag = tekVag(mal, G.kanTeknik), forst = vag.filter(t => nara.has(t));
+    if (!forst.length || !vag.every(t => oppen(s, t))) continue;
+    const till = vag.reduce((n, t) => n + kvar(t), 0), ids = vag.map(t => t.id), v = Math.round(Math.max(...bruk.map(f => f(mal.id, till, ids))) * 1000) / 1000;
+    if (v > 0) for (const t of forst) ut[t.id] = Math.max(ut[t.id] ?? 0, v);
+  }
   return ut;
 }

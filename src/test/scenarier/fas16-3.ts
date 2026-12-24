@@ -17200,7 +17200,7 @@ SCENARIER.projektvag = {
 // steg 16.3.552: arbetet där en teknik kan komma är värt det tekniken ger
 SCENARIER.teknikvarde = {
   lang: true,
-  text: 'Steg 16.3.552: arbetet där en teknik kan komma är värt det tekniken ger (Förbättra är aldrig tom, i fliken Människan). De vuxna kan allt utom slaktbänken, som kommer av jakten. Saknar byn slaktbänken mycket väger arbetet mer än ett litet projekt och väljs oftare; saknar byn den inte, eller kan någon redan bygga den, öppnar tekniken inget och arbetet väger mindre än samma projekt. Av två tekniker väljs arbetet för den som är värd mest, också när hen kommit längre mot den andra. Väggen av timmer är värd de hus byn saknar, och klinan den värme den ger. Staketet väger den gröda det skyddar, på samma sätt för den som sätter det och för tekniken. En by med fulla förråd och inget kvar att bygga går ändå ut och arbetar för teknikens skull och kommer närmare den',
+  text: 'Steg 16.3.552: arbetet där en teknik kan komma är värt det tekniken ger (Förbättra är aldrig tom, i fliken Människan). De vuxna kan allt utom slaktbänken, som kommer av jakten. Saknar byn slaktbänken mycket väger arbetet mer än ett litet projekt och väljs oftare; saknar byn den inte, eller kan någon redan bygga den, öppnar tekniken inget och arbetet väger mindre än samma projekt. Av två tekniker väljs arbetet för den som är värd mest, också när hen kommit längre mot den andra. En teknik är också värd det den leder till i flera led, med timmarna för hela vägen. Väggen av timmer är värd de hus byn saknar, och klinan den värme den ger. Staketet väger den gröda det skyddar, på samma sätt för den som sätter det och för tekniken. En by med fulla förråd och inget kvar att bygga går ändå ut och arbetar för teknikens skull och kommer närmare den',
   kor: () => {
     const T = 'slaktbank', LITET = 'flatarbank', PR = SIM.PROJEKT, LITEN = 0.13, spara = SIM.PROJEKT_LIST.map(k => ({ k, brist: PR[k]!.brist, egen: PR[k]!.egen, vikt: PR[k]!.vikt }));
     // det byn saknar i provet: projektet och hur mycket
@@ -17240,6 +17240,10 @@ SCENARIER.teknikvarde = {
       const tva = by([T, 'snara']); for (const g of SIM.materialOf(SIM.TEK.snara!)) SIM.setAmount(tva, g[0]!, 10); vuxna(tva)[0]!.tek!.snara = 0.8; om(tva, { [T]: 1 });
       const vald = () => { const v = SIM.forbattraKandidater(tva, vuxna(tva)[0]!).find(k => k.id === 'tekArbete')?.gor(); return v?.why ?? ''; }, medBrist = vald(); om(tva, {}); const utanBrist = vald();
       ut.push([`arbetet är det för den teknik som är värd mest (${medBrist}), och är de lika värda den hen kommit längst mot (${utanBrist})`, medBrist.includes(SIM.TEK[T].namn.toLowerCase()) && utanBrist.includes(SIM.TEK.snara.namn.toLowerCase())]);
+      // en teknik är värd det den leder till: byn saknar vävstolen, som kräver sländan, som kräver linet
+      const led = by(['lin', 'slanda', 'vavstol']), vikt = PR.vavstol!.vikt; SIM.setAmount(led, 'linfron', 10); PR.vavstol!.vikt = 30; om(led, { vavstol: 1 }); const v3 = led.arbBehov!.tek!.lin ?? 0;
+      for (const q of vuxna(led)) q.tek!.lin = 1; om(led, { vavstol: 1 }); const v2 = led.arbBehov!.tek!.slanda ?? 0; for (const q of vuxna(led)) q.tek!.vavstol = 1; const utanSlanda = om(led, { vavstol: 1 }).arbBehov!.tek!.slanda ?? 0; PR.vavstol!.vikt = vikt;
+      ut.push([`linet är värt vävstolen det leder till, med timmarna för hela vägen (${v3.toFixed(2)}), och sländan mer när linet är känt (${v2.toFixed(2)}); den som redan kan vävstolen behöver ingen slända för den (${utanSlanda})`, v3 > 0 && v2 > v3 && utanSlanda === 0]);
       // en mätt by där inget saknas: de vuxna går ut för teknikens skull ändå
       const matt = by(); om(matt, {}); const g = Math.max(...vuxna(matt).map(q => q.tek?.[T] ?? 0)); let turer = 0; const sett = new Set<unknown>();
       kor(matt, 24, () => { for (const q of vuxna(matt)) { const t = q.task; if (t && !sett.has(t)) { sett.add(t); if (/Kanske kommer/.test(t.why ?? '')) turer++; } } });
