@@ -62,7 +62,7 @@ import { gaster } from '../../ui/gaster';
 import { PRATORD, addTalks, folkPa, pratNu } from '../../ui/prat';
 import { person } from '../../ui/flikar/person';
 import { skyltFolk } from '../../ui/namnskyltar';
-import { type Lagd, type Ritare, STATION_MAX, filtLagg, filtYta, formAv, iHanden, iLuften, overlamnas, paFilten, paStation, sakIkon } from '../../ui/sakbild';
+import { FILT_SYNS, type Lagd, type Ritare, STATION_MAX, bastLagg, filtLagg, filtYta, formAv, iHanden, iLuften, overlamnas, paFilten, paStation, sakIkon } from '../../ui/sakbild';
 import { GUPP, SYMBOLER, SYMBOL_LUFT, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, tommaRader, uppgiftIkon } from '../../ui/symbolplats';
 
 const { living, ageOf, alive, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -14732,8 +14732,14 @@ SCENARIER.helskala = {
     // filtarna: 1 till 20 slag, många blandningar. Bilden som ritas mäts punkt för punkt mot filtens färgade yta
     for (const filt of ['filt', 'filt_by']) {
       const Y = filtYta(filt), stora = alla.filter(k => formAv(sakIkon(k)).w > Y.w || formAv(sakIkon(k)).h > Y.h), ryms = alla.filter(k => !stora.includes(k));
-      let ute = 0, skala = 0, bak = 0, dolda = 0, fa = 0, full = 0, n20 = 0; const antal: number[] = [];
-      for (let n = 1; n <= 20; n++) for (let j = 0; j < 40; j++) {
+      let ute = 0, skala = 0, bak = 0, dolda = 0, fa = 0, full = 0, n20 = 0, fulla = 0; const antal: number[] = [], till: string[] = [];
+      // de slag som inte visas fast de går att lägga till: varje plats bland dem som ligger där och varje antal rader provas
+      const gickIn = (v: string[]) => {
+        const l = filtLagg(v, filt), visas = [...l].sort((a, b) => a.nr - b.nr).map(q => q.k), ej = [...new Set(v.map(sakIkon))].filter(k => !visas.includes(k));
+        if (ej.length) fulla++;
+        return ej.filter(k => [...visas, k].some((_, i) => bastLagg([...visas.slice(0, i), k, ...visas.slice(i)], Y.w, Y.h, FILT_SYNS)));
+      };
+      for (let n = 1; n <= 20; n++) for (let j = 0; j < 10; j++) {
         const v = Array.from({ length: n }, (_, i) => ryms[(j * 131 + i * 37 * (j + 1)) % ryms.length]!), slag = new Set(v.map(sakIkon)).size, r = rita(() => paFilten(ik, v, filt, A.x, A.y)), agare = new Map<string, number>();
         r.forEach((q, i) => {
           if (q.sc !== 1) skala++;
@@ -14746,13 +14752,18 @@ SCENARIER.helskala = {
         const fot = (q: { k: string; y: number }) => q.y + formAv(q.k).y + formAv(q.k).h;
         if (r.some((q, i) => i > 0 && fot(q) < fot(r[i - 1]!))) bak++;
         const syns = r.map(() => 0); for (const i of agare.values()) syns[i]!++;
-        if (r.some((q, i) => syns[i]! < formAv(q.k).p.length / 4)) dolda++;
+        if (r.some((q, i) => syns[i]! < formAv(q.k).p.length * FILT_SYNS)) dolda++;
+        const g = gickIn(v); if (g.length) till.push(`${n} varor: ${g.join(' ')}`);
         if (r.length < Math.min(n, 2)) fa++;
         if (n === 20) { n20++; antal.push(new Set(r.map(q => q.k)).size); if (r.length < slag) full++; }
       }
       ut.push([`${filt}: ingen sak sticker ut utanför filtens sidor (${ute} punkter utanför) eller ritas i en annan skala (${skala})`, !ute && !skala],
-        [`${filt}: den främre ligger över den bakre (${bak} fel), och minst en fjärdedel av varje sak syns (${dolda} fel)`, !bak && !dolda],
-        [`${filt}: med tjugo varor är filten full och visar så många slag som får plats (${Math.min(...antal)}–${Math.max(...antal)} slag, ${full} av ${n20} fulla), och två varor får alltid plats (${fa} fel)`, full > n20 / 2 && Math.min(...antal) >= 2 && !fa]);
+        [`${filt}: den främre ligger över den bakre (${bak} fel), och minst ${FILT_SYNS * 100} procent av varje sak syns (${dolda} fel)`, !bak && !dolda],
+        [`${filt}: med tjugo varor är filten full (${Math.min(...antal)}–${Math.max(...antal)} slag, ${full} av ${n20} fulla), och två varor får alltid plats (${fa} fel)`, full > n20 / 2 && Math.min(...antal) >= 2 && !fa]);
+      // en filt som blandar stort och smått: ett slag som inte går in får inte stoppa dem som ligger efter det
+      const blandat = ['r_fisk_gryta_fin_h12', 'krycka', 'mask_vargskinn', 'slaktrens', 'sag', 'surkal', 'trad', 'axelrem_bjornskinn', 'ryggsack_radjursskinn', 'r_fisk_soppa_fin_h20', 'r_svamp_soppa_fin', 'rock_radjursskinn'], bland = gickIn(blandat);
+      ut.push([`${filt}: en full filt visar så många slag som får plats, inget utelämnat går att lägga till (${fulla} fulla filtar; fel på ${till.length}: ${till.slice(0, 3).join(', ') || 'inga'})`, fulla > 100 && !till.length],
+        [`${filt}: bland tolv stora och små varor stoppar ingen dem som kommer efter (${filtLagg(blandat, filt).length} slag visas; kunde läggas till: ${bland.join(', ') || 'inga'})`, blandat.every(k => k in SIM.SAKER) && !bland.length]);
       const mat = ['svinkott', 'braxen', 'mjol', 'kalfron'], q: Lagd[] = filtLagg(mat, filt);
       ut.push([`${filt}: maten som ligger ute oftast syns, varje slag (${mat.join(', ')})`, mat.every(k => k in SIM.SAKER) && q.length === mat.length],
         [`${filt}: en sak större än filten ligger ensam mitt på den, i skala 1, och tar inte platsen för det som ryms (${stora.join(', ')})`, stora.every(k => { const e = filtLagg([k], filt)[0]!; return Math.abs(e.x + e.w / 2 - Y.w / 2) <= 0.5 && Math.abs(e.y + e.h / 2 - Y.h / 2) <= 0.5 && filtLagg([k, 'flinta'], filt).map(l => l.k).join() === sakIkon('flinta'); })]);

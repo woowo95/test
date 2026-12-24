@@ -51,19 +51,52 @@ export const FILT_SKALA = 2; // filtens bild är ritad med 8 punkter per ruta
 export function filtYta(filt: string) { const f = formAv(filt); return { x: f.x * FILT_SKALA, y: f.y * FILT_SKALA, w: f.w * FILT_SKALA, h: f.h * FILT_SKALA }; }
 // så stor del av varje sak som syns minst när sakerna ligger på varandra: täcks de mer än så är filten full
 export const FILT_SYNS = 0.4;
-export interface Lagd { k: string; x: number; y: number; w: number; h: number } // k = bilden, rutan = dess färgade punkter från filtytans hörn
-// n saker i rader rader, jämnt fördelade från kant till kant, och den främre raden sist; syns = den minsta delen som syns av någon
-function lagg(saker: string[], rader: number, W: number, H: number) {
-  const n = saker.length, ut: Lagd[] = [], jamnt = (i: number, m: number) => m > 1 ? i / (m - 1) : 0.5;
+export interface Lagd { k: string; nr: number; x: number; y: number; w: number; h: number } // k = bilden, nr = dess plats i raderna, rutan = dess färgade punkter från filtytans hörn
+// sakerna i rader rader, jämnt fördelade från kant till kant, och den främre raden sist; syns = den minsta delen som syns av någon.
+// undefined så fort någon sak syns mindre än minst
+const jamnt = (i: number, m: number) => m > 1 ? i / (m - 1) : 0.5;
+let tagen = new Uint32Array(0), prov = 0; // vilken läggning som senast tog punkten
+function lagg(saker: string[], rader: number, W: number, H: number, minst: number): { ut: Lagd[]; syns: number } | undefined {
+  const n = saker.length, ut: Lagd[] = [];
   for (let r = 0, i = 0; r < rader; r++) {
-    const rad = saker.slice(i, i += Math.floor(((r + 1) * n) / rader) - Math.floor((r * n) / rader));
-    rad.forEach((k, c) => { const { w, h } = formAv(k); ut.push({ k, w, h, x: Math.round((W - w) * jamnt(c, rad.length)), y: Math.round((H - h) * jamnt(r, rader)) }); });
+    const till = Math.floor(((r + 1) * n) / rader), m = till - i;
+    for (let c = 0; c < m; c++, i++) { const k = saker[i]!, { w, h } = formAv(k); ut.push({ k, nr: i, w, h, x: Math.round((W - w) * jamnt(c, m)), y: Math.round((H - h) * jamnt(r, rader)) }); }
   }
   ut.sort((a, b) => a.y + a.h - b.y - b.h || a.x - b.x); // den främre över den bakre
-  const agare = new Map<number, number>(), kvar = ut.map(() => 0);
-  ut.forEach((q, j) => { for (const [x, y] of formAv(q.k).p) agare.set((q.y + y) * 4096 + q.x + x, j); });
-  for (const j of agare.values()) kvar[j]!++;
-  return { ut, syns: Math.min(...ut.map((q, j) => kvar[j]! / formAv(q.k).p.length)) };
+  if (tagen.length < W * H) tagen = new Uint32Array(W * H);
+  prov++;
+  let syns = 1;
+  for (let j = n - 1; j >= 0; j--) { // framifrån och bakåt: en punkt syns när ingen sak framför redan ligger där
+    const q = ut[j]!, { p } = formAv(q.k); let fria = 0;
+    for (const [x, y] of p) { const i = (q.y + y) * W + q.x + x; if (tagen[i] !== prov) { tagen[i] = prov; fria++; } }
+    syns = Math.min(syns, fria / p.length);
+    if (syns < minst) return undefined;
+  }
+  return { ut, syns };
+}
+interface Lage { saker: string[]; ut: Lagd[]; syns: number }
+const TOM: Lage = { saker: [], ut: [], syns: 1 };
+// den läggning i rader där mest syns av varje sak; undefined om någon sak syns mindre än minst i alla
+export function bastLagg(saker: string[], W: number, H: number, minst: number): Lage | undefined {
+  let bast: Lage | undefined;
+  for (let r = 1; r <= saker.length; r++) { const q = lagg(saker, r, W, H, bast?.syns ?? minst); if (q && (!bast || q.syns > bast.syns)) bast = { saker, ...q }; }
+  return bast;
+}
+// lägg en sak till bland dem som ligger där, på den plats i ordningen där mest syns; undefined om någon sak då syns för lite
+function laggTill(saker: string[], k: string, W: number, H: number): Lage | undefined {
+  let bast: Lage | undefined;
+  for (let i = saker.length; i >= 0; i--) { const q = bastLagg([...saker.slice(0, i), k, ...saker.slice(i)], W, H, bast?.syns ?? FILT_SYNS); if (q && (!bast || q.syns > bast.syns)) bast = q; }
+  return bast;
+}
+// lägg till sakerna en i taget och hoppa över dem som inte går in, varv efter varv tills ingen av dem går in längre
+function fyll(lage: Lage, saker: string[], W: number, H: number): Lage {
+  const ko = [...saker], nej = new Set<string>(); // nej = de som inte går in bland dem som ligger där nu
+  for (const k of lage.saker) if (ko.includes(k)) ko.splice(ko.indexOf(k), 1);
+  for (let utan = 0; ko.length && utan < ko.length;) {
+    const k = ko.shift()!, q = nej.has(k) ? undefined : laggTill(lage.saker, k, W, H);
+    if (q) { lage = q; nej.clear(); utan = 0; } else { nej.add(k); ko.push(k); utan++; }
+  }
+  return lage;
 }
 const lagda = new Map<string, Lagd[]>();
 // sakerna på en filt i full storlek (steg 16.3.488): de får täcka varandra som i en hög men sticker aldrig ut utanför filtens sidor,
@@ -73,13 +106,12 @@ export function filtLagg(varor: string[], filt: string): Lagd[] {
   if (fanns) return fanns;
   const { w: W, h: H } = filtYta(filt), alla = varor.map(sakIkon).filter(k => PIX[k]), ryms = alla.filter(k => formAv(k).w <= W && formAv(k).h <= H);
   const slag = [...new Set(ryms)], rest = [...ryms]; for (const k of slag) rest.splice(rest.indexOf(k), 1);
-  const saker = [...slag, ...rest]; // varje slag en gång först
-  let ut: Lagd[] = !saker.length && alla[0] ? lagg([alla[0]], 1, W, H).ut : [];
-  for (let n = saker.length; n && !ut.length; n--) {
-    let bast: ReturnType<typeof lagg> | undefined;
-    for (let r = 1; r <= n; r++) { const q = lagg(saker.slice(0, n), r, W, H); if (!bast || q.syns > bast.syns) bast = q; }
-    if (n === 1 || bast!.syns >= FILT_SYNS) ut = bast!.ut;
-  }
+  // varje slag en gång först, sedan fler av samma. Vad som får plats beror på vad som redan ligger där: börja både med en tom filt och
+  // med så många av de första som går in på en gång, och ta den som visar flest
+  let forsta = TOM;
+  for (let n = slag.length; n && forsta === TOM; n--) forsta = bastLagg(slag.slice(0, n), W, H, FILT_SYNS) ?? TOM;
+  const [a, b] = [TOM, forsta].map(l => fyll(l, slag, W, H)) as [Lage, Lage], lage = b.saker.length > a.saker.length ? b : a;
+  const { ut } = !ryms.length && alla[0] ? lagg([alla[0]], 1, W, H, 0)! : rest.length ? fyll(lage, [...slag, ...rest], W, H) : lage;
   if (lagda.size > 200) lagda.clear();
   lagda.set(nyckel, ut);
   return ut;
