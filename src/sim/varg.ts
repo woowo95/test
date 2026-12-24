@@ -13,7 +13,7 @@ import { blodas } from './blod';
 import { bedFor } from './bygg';
 import { varmareInne } from './byggnader';
 import { Bit, Rum, bitAt, bitsOf, dorrDef, roomAt, freeNear, gridOf } from './byggnad';
-import { FLOCKARTER, VARG_ID, dodaDjur, dragOf, saraDjur, flockGrupper, grupperOf, halsaOf, satDjurHalsa, viltNara } from './djur';
+import { type VildArt, FLOCKARTER, VARG_ID, dodaDjur, dragOf, saraDjur, flockGrupper, grupperOf, halsaOf, satDjurHalsa, viltNara } from './djur';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
@@ -261,14 +261,17 @@ function kommer(s: State, dt: number) {
   count(s, 'vargflockar'); count(s, 'vargar', n);
 }
 
+// de vilda djur flocken tar, med hur mycket hungern sjunker och vad statistiken räknar
+const VARGBYTEN: Partial<Record<VildArt, { mat: number; rakna: string }>> = { kanin: { mat: VARG.kaninMat, rakna: 'vargKanin' }, radjur: { mat: VARG.radjurMat, rakna: 'vargRadjur' } };
+const VARGARTER = Object.keys(VARGBYTEN) as VildArt[];
 // en hungrig flock nära en hare eller ett rådjur tar det (steg 15.1.139): det närmaste bytet, där djuren står (steg 16.3.518)
 function bytesJakt(s: State, f: Vargflock, dt: number) {
   if (f.hunger < VARG.kaninHunger) return;
-  const k = viltNara(s, ['kanin', 'radjur'], f.x - 0.5, f.y - 0.5, VARG.kaninR).sort((a, b) => avst(a, f) - avst(b, f))[0], radjur = k?.art === 'radjur';
-  if (!k || !chansPer(s, VARG.kaninChans, 3600, dt, 'varg')) return;
+  const k = viltNara(s, VARGARTER, f.x - 0.5, f.y - 0.5, VARG.kaninR).sort((a, b) => avst(a, f) - avst(b, f))[0], byte = k && VARGBYTEN[k.art as VildArt];
+  if (!k || !byte || !chansPer(s, VARG.kaninChans, 3600, dt, 'varg')) return;
   dodaDjur(s, k.id); blodas(s, k.x, k.y, 'jakt', 1);
-  f.hunger = Math.max(0, f.hunger - (radjur ? VARG.radjurMat : VARG.kaninMat));
-  count(s, radjur ? 'vargRadjur' : 'vargKanin');
+  f.hunger = Math.max(0, f.hunger - byte.mat);
+  count(s, byte.rakna);
 }
 // byn drar flocken till sig först när den är hungrigare än stjalHunger + bytesTryck × tätheten av byten nära (steg 15.1.139):
 // harars grupper och rådjursflockar inom vandra × 2, delat med 3. Tätheten räknas bara när hungern kan räcka
