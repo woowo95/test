@@ -118,6 +118,19 @@ export function gerEn(w: Vara, P: Part): (i: number) => number {
 }
 // vad de n första av w (n = alla om inget anges) är värda för P när P ger bort dem, en efter en med det som blir kvar (steg 12.1.188)
 export const gerVarde = (w: Vara, P: Part, n = w.n) => enSak(w) ? n * vardeAv(w, P, false) : summa(n, gerEn(w, P)) * vardeOf(w);
+// de flesta hela sakerna ur v som P kan ge bort för mal (vad betalningen är värd för P), räknade en i taget: den som är värd minst för
+// P härnäst först (steg 16.3.459). gang = hur mycket mer P vill ha för ett slag än det är värt
+export function mestFor(v: readonly Vara[], P: Part, mal: number, gang: (w: Vara) => number): Vara[] {
+  const rader = v.map(w => { const en = gerEn(w, P), per = vardeOf(w) * gang(w); return { w, n: 0, pris: (i: number) => en(i) * per }; });
+  for (let kvar = mal + 1e-9; ;) {
+    let b: (typeof rader)[number] | undefined, bp = Infinity;
+    for (const r of rader) if (r.n + 1 <= r.w.n + 1e-9) { const x = r.pris(r.n + 1); if (x <= kvar && x < bp) { b = r; bp = x; } }
+    if (!b) break;
+    const r = b, lika = likaManga(Math.floor(r.w.n - r.n + 1e-9), i => r.pris(r.n + i)), n = bp > 1e-9 ? Math.min(lika, Math.floor(kvar / bp)) : lika;
+    r.n += n; kvar -= n * bp;
+  }
+  return rader.filter(r => r.n > 0).map(r => ({ ...r.w, n: r.n }));
+}
 // vad n av w är värda för P när P får dem, en efter en (steg 16.3.459). har = så många av slaget P redan fått i samma byte, och
 // andra = det P fått av annat som fyller samma behov
 export function farVarde(w: Vara, P: Part, n = w.n, har = 0, andra = 0) {
