@@ -180,3 +180,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.510 Den berusade pratar mer
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.511 Ledarens mantel värmer som en kappa
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.

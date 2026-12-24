@@ -15748,3 +15748,27 @@ SCENARIER.ruspratsam = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.511: ledarens mantel värmer som en kappa (PLAGG_DEF.mantel i klader.ts)
+SCENARIER.mantelvarme = {
+  text: 'Steg 16.3.511: ledarens mantel värmer som en kappa. Samma ledare ute i 10 minusgrader förlorar lika mycket mindre värme med en mantel av ylle som med en kappa av ylle, och är lika varm efter en timme. En mantel av harskinn tar mindre, eftersom skinnet värmer mindre',
+  kor: () => {
+    const TEMP = -10;
+    // byns ledare står ute och har bara plagget k på sig, som hen själv tagit på (stepKlader)
+    const ute = (k?: string) => {
+      const s = SIM.createState(3, START), p = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)[0]!;
+      satLedare(s, p); s.ting = SIM.tingOf(s).filter(t => !SIM.SAKER[t.k]?.klad); s.fire.lit = false; p.blot = undefined;
+      if (k) { const m = SIM.newTing(s, k, 1, SIM.BYN); m.x = Math.floor(p.x); m.y = Math.floor(p.y); SIM.stepKlader(s); }
+      const v = SIM.varmeDelar(s, p, SIM.coldOf(TEMP), new Map(), TEMP);
+      return { kyla: v.kyla, varm: SIM.nyVarme(0.8, v, 1), bar: SIM.paSig(s, p).map(t => t.k).join() };
+    };
+    const utan = ute(), mantel = ute('mantel_ylle'), kappa = ute('kappa_ylle'), har = ute('mantel_kaninskinn');
+    const tar = (x: { kyla: number }) => 1 - x.kyla / utan.kyla, pr = (x: { kyla: number }) => `${(100 * tar(x)).toFixed(0)} procent`;
+    return [
+      [`ledaren har plagget på sig och inget annat (${[mantel, kappa, har].map(x => x.bar).join(', ')}; ${utan.bar || 'inget'})`, mantel.bar === 'mantel_ylle' && kappa.bar === 'kappa_ylle' && har.bar === 'mantel_kaninskinn' && utan.bar === ''],
+      [`en mantel av ylle tar bort lika stor del av kylan som en kappa av ylle (${pr(mantel)} mot ${pr(kappa)})`, tar(kappa) > 0.1 && Math.abs(tar(mantel) - tar(kappa)) < 1e-9],
+      [`en timme ute i ${-TEMP} minusgrader gör ledaren lika kall i dem (värmen ${mantel.varm.toFixed(3)} och ${kappa.varm.toFixed(3)}, utan plagg ${utan.varm.toFixed(3)})`, Math.abs(mantel.varm - kappa.varm) < 1e-9 && mantel.varm > utan.varm],
+      [`en mantel av harskinn värmer, men mindre (${pr(har)})`, tar(har) > 0.1 && tar(har) < tar(mantel) - 0.1],
+    ] as [string, boolean][];
+  },
+};
