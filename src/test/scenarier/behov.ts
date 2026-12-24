@@ -174,8 +174,22 @@ SCENARIER.aktivitet = {
     }
     spar.pa = false;
     const turer = (s.stat?.turer as number) ?? 0;
+    // ett arbetspass, följt slag för slag: hen plockar grenar som byn saknar, bär hem bördan och går tillbaka till platsen den plockades på
+    const s2 = createState(5, START); klockan(s2, 10); setFood(s2, 400); tandEld(s2);
+    const q = living(s2).find(p => ageOf(p, s2.now) >= SIM.ALDER.vuxen)!; Object.assign(q, { hunger: 1, torst: 1, rest: 1, toa: 1, warm: 1, social: 1 });
+    const plats = SIM.tandStalle(s2, q, ['grenar'])!; q.x = plats.x; q.y = plats.y;
+    const pass = q.task = { act: 'samla', phase: 'do', tx: plats.x, ty: plats.y, until: s2.now + 3 * HOUR, carry: 0, why: 'prov', hamtar: 'grenar', dark: false } as NonNullable<Person['task']>;
+    const grenar: { min: (s: SIM.State) => number } = SIM.MATERIALMAL.grenar, min0 = grenar.min; grenar.min = () => 400; // byn vill ha många bördor
+    let bar = 0, ater = 0;
+    try { for (const till = s2.now + 3 * HOUR; s2.now < till && q.task === pass;) {
+      setAmount(s2, 'grenar', 0); step(s2, 1);
+      const n = pass.items?.grenar ?? 0;
+      if (q.task === pass && n < bar) ater++; // bördan är lämnad, och passet går vidare på platsen
+      bar = n;
+    } } finally { grenar.min = min0; }
     return [
       [`man bär hem efter en stunds arbete och går tillbaka (${turer} turer på ${Math.round(arbete)} arbetstimmar)`, turer >= 5] /* 74 turer före kilovikten (steg 16.3.295), 10 efter: lika mycket mat samlas (116 och 118), men en börda bär fler lätta saker */,
+      [`samma person går tillbaka och fortsätter arbetspasset när bördan är lämnad (${ater} gånger)`, ater >= 1],
       [`ingen bär mer från arbetet än som ryms i de fria händerna (${tungt} för tunga)`, tungt === 0],
       [`man håller sig nära platsen (${utanfor} gånger utanför)`, utanfor === 0],
       [`ingen går ut i vattnet, längs hela vägen (${vatten} punkter i vattnet)`, vatten === 0],
