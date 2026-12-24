@@ -6,11 +6,11 @@ import { ganger } from './ord';
 // byggs som mästerverkens, av kockens namn, tidsåldern och kategorin (Runas höstgryta). Sorten räknas sedan varje gång den lagas,
 // och efter SPECIAL.tradition gånger är den en tradition: en rad i krönikan, och den som äter eller dricker den får en liten tanke.
 // I samtalen berättar den som tycker om byns egen rätt om den, och den som lyssnar får tycke för den
-import { DAY, HOUR, Person, State } from './typer';
+import { HOUR, Person, State } from './typer';
 import { balans } from './balans';
 import { byId, count, log } from './folk';
 import { rnd } from './slump';
-import { gen } from './ord';
+import { gen, spelTid } from './ord';
 import { kronikaBer } from './historik';
 import { KATEGORIER, rattInfo, smakSak } from './ratter';
 import { smaka, smakAv, RYKTE } from './rykten';
@@ -65,5 +65,5 @@ export function specialText(s: State, k: string, namn: (k: string) => string) {
   const x = specialAv(s, k);
   if (!x) return '';
   const kock = s.people.find(q => q.id === x.kock)?.name ?? 'någon';
-  return `Byns egen ${rattInfo(x.sort) ? 'rätt' : 'dryck'}, först lagad av ${kock} för ${Math.round((s.now - x.t) / DAY)} dygn sedan av ${x.av.map(namn).join(', ').toLowerCase()}. Lagad ${x.n} ${x.n === 1 ? 'gång' : 'gånger'}${x.trad ? ', en tradition' : ''}.`;
+  return `Byns egen ${rattInfo(x.sort) ? 'rätt' : 'dryck'}, först lagad av ${kock} för ${spelTid(s.now - x.t)} sedan av ${x.av.map(namn).join(', ').toLowerCase()}. Lagad ${x.n} ${x.n === 1 ? 'gång' : 'gånger'}${x.trad ? ', en tradition' : ''}.`;
 }

@@ -6,7 +6,6 @@ import { ALDER, ageOf, count, living, log } from './folk';
 import { clamp, rnd } from './slump';
 import { type Act, DAY, Person, Seder, State } from './typer';
 import { balans } from './balans';
-import { kortTal } from './format';
 import { ACTS, ACT_LIST, harYrke } from './handlingar';
 import { sedOppen } from './styre';
 import { vikter } from './rost';
@@ -405,4 +404,3 @@ export function updateTags(s: State) {
     }
   }
 }
-export const dygn = (v: number) => `${kortTal(v)} dygn`;

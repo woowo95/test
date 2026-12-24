@@ -5,6 +5,7 @@ import { SCENARIER, klockan, kor, naraGranne, setMat, tandEld, tandOchFlinta, te
 import { bynNu, RIM } from '../rimligt';
 import { forLangtArbete, tidSlagAv } from '../../sim/tider';
 import { foretagBy } from './fas14';
+import { rackerTid } from '../../sim/ord';
 
 SCENARIER.matskal = {
   text: 'Steg 15.1.1: skälet för maten säger byns egen del av maten, det tal som avgjorde valet, och vakten för skälet mäter samma tal. När familjerna äger mat säger skälet att resten är deras',
@@ -22,7 +23,7 @@ SCENARIER.matskal = {
     const fd = SIM.foodDays(s), { fdBy } = SIM.matTal(s, fd), text = skal[0] ?? '(inget)';
     return [
       [`någon samlar för att byn behöver mat (${text})`, skal.length > 0],
-      [`skälet säger byns egen mat, ${SIM.dygn(fdBy)}, och inte hela förrådets ${SIM.dygn(fd)}`, text.includes(`byns mat räcker ${SIM.dygn(fdBy)}`) && fdBy < fd - 0.5],
+      [`skälet säger byns egen mat, ${rackerTid(fdBy)}, och inte hela förrådets ${rackerTid(fd)}`, text.includes(`byns mat räcker ${rackerTid(fdBy)}`) && fdBy < fd - 0.5],
       ['skälet säger att resten är familjernas', text.includes('resten är familjernas')],
       [`vakten för skälet mäter samma tal (byns mat ${SIM.kortTal(bynNu(s).mat)} av målet)`, bynNu(s).mat < RIM.marg],
     ];
