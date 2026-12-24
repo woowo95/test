@@ -68,7 +68,7 @@ import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, tandKvar, tinderShort, brandTand, vidEld, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tandKvar, tinderShort, brandTand, vidEld, tandFattas, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -156,7 +156,7 @@ import { stepPynt } from './pynt';
 import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
 import { startStation, tillbehorDef, baraFramme, baraKlar, isarKlar, slappStation, stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
-import { forbrukTimme, forradAv, materialTak, overTaket, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
+import { forbrukTimme, forradAv, materialTak, overTaket, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
 import { notis } from './notiser';
 import { stepKrukor } from './kruka';
 import { ar_vatska, karRymmer, fyllLampa, fyllVatska, karSomBlirLedig, ledigFor, taVatskaFran, teFaktor, vatskaAv, type VatskaId } from './vatskor';
@@ -1726,9 +1726,24 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
       workStep(s, p, tk, used, a, learn, { n: 0, slag: '' });
       return used;
     }
-    tk.sett = [...(tk.sett ?? []), y * W + x].slice(-RUNDA.sett);
-    const n = mal ? narmastTand(s, tk, mal, x, y, RUNDA.syn) : narmastMal(tk, har!, x, y, RUNDA.syn, s);
-    if (n) { tk.tx = n.x + 0.5; tk.ty = n.y + 0.5; tk.hopp = true; } else tk.until = s.now;
+    const i = y * W + x, harKvar = () => !!mal && tandFattas(s, tk, mal).some(k => tandPaRutan(s, k, x, y) > 0);
+    // har hen börjat plocka rutan tom (nedan) gör hen klart den innan hen går vidare
+    let n: { x: number; y: number } | undefined;
+    if (!(tk.tommer === i && harKvar())) {
+      tk.sett = [...(tk.sett ?? []), i].slice(-RUNDA.sett);
+      n = mal ? narmastTand(s, tk, mal, x, y, RUNDA.syn) : narmastMal(tk, har!, x, y, RUNDA.syn, s);
+      if (n) { tk.tx = n.x + 0.5; tk.ty = n.y + 0.5; tk.hopp = true; return 1e-3; }
+    }
+    // ingen annan ruta i närheten har det: finns det kvar där hen står plockar hen rutan tom, och sedan är turen slut
+    if (harKvar()) {
+      tk.plock = undefined; tk.tommer = i; rundaTid = 'plock';
+      const used = Math.max(1e-3, Math.min(left, slut, BIT));
+      s.now = now + used * SEC;
+      workStep(s, p, tk, used, a, learn, { n: 0, slag: '' });
+      if (!harKvar()) tk.until = Math.min(tk.until, s.now);
+      return used;
+    }
+    tk.until = s.now;
     return 1e-3;
   }
   tk.plock = undefined;
@@ -1789,25 +1804,27 @@ function strackaFran(s: State, p: Person, tk: Task, x0: number, y0: number, r: n
   }
   return ut;
 }
-// det av turens mål som fattas i förrådet, annars allt av det (tandPaRutan i eld.ts)
-const tandFattas = (s: State, tk: Task, mal: readonly Tand[]) => { const f = mal.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : mal; };
 // den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det. Inte de rutor hen nyss
 // gått (tk.sett), och varje ruta längre från byns mitt kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
 // hö och kvistar finns överallt, så rundan går runt på platsen och drar hemåt i stället för rakt bort (steg 12.1.38)
 function narmastTand(s: State, tk: Task, mal: readonly Tand[], x0: number, y0: number, r: number) {
   const slag = tandFattas(s, tk, mal), m = bynsMitt(s), hem = (x: number, y: number) => RUNDA.tandHem * Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y);
-  let bast: { x: number; y: number } | undefined, bd = Infinity;
-  for (const alla of [true, false]) {
+  // går den bästa rutan inte att nå prövas nästa. Vägen är samma som hen sedan går (sparad i pathFor)
+  const stangda = new Set<number>(), g = groundOf(s);
+  for (const alla of [true, false]) for (;;) {
+    let bast: { x: number; y: number } | undefined, bd = Infinity;
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const x = x0 + dx, y = y0 + dy, d = Math.hypot(dx, dy) + (Math.hypot(dx, dy) <= r + 0.01 ? hem(x, y) - hem(x0, y0) : 0);
-      if ((!dx && !dy) || Math.hypot(dx, dy) > r + 0.01 || d >= bd || !inMap(x, y) || tk.sett?.includes(y * W + x) || blocked(s, x + 0.5, y + 0.5)) continue;
+      if ((!dx && !dy) || Math.hypot(dx, dy) > r + 0.01 || d >= bd || !inMap(x, y) || tk.sett?.includes(y * W + x) || stangda.has(y * W + x) || blocked(s, x + 0.5, y + 0.5)) continue;
       const har = slag.filter(k => tandPaRutan(s, k, x, y) > 0).length;
       if (alla ? har < slag.length : har === 0) continue;
       bast = { x, y }; bd = d;
     }
-    if (bast) return bast;
+    if (!bast) break;
+    if (pathFor(s, g, x0 + 0.5, y0 + 0.5, bast.x + 0.5, bast.y + 0.5)) return bast;
+    stangda.add(bast.y * W + bast.x);
   }
-  return bast;
+  return undefined;
 }
 // den närmaste rutan inom r där en vild ört eller vilda frön växer rikt nog (malHar), inte de rutor hen nyss gått (tk.sett)
 function narmastMal(tk: Task, har: (x: number, y: number) => boolean, x0: number, y0: number, r: number, s: State) {

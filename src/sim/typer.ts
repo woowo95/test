@@ -209,6 +209,7 @@ export interface Task {
   hal?: number; // fiske: sekunder kvar att hugga på hålet i isen (steg 2.11.3, is.ts); 0 = hålet är upphugget
   fran?: number; // den man tar ved av till elden (stöld, behov.ts)
   kom?: Record<string, number>; // var materialet till bygget kom ifrån (bygg.ts)
+  tommer?: number; // rutan den som hämtar hö eller grenar plockar tom, när ingen annan ruta i närheten har det (steg 16.3.498)
   fron?: true; // plockar vilda frön (raden fron i valet, steg 13.8.7): räknas för sig, inte bland matens arbetare
   eldText?: true; // skälet sades vid elden: slocknar elden byts orden mot var hen är (steg.ts, steg 15.1.5)
   nod?: number; // de farliga behoven när uppgiften valdes (farligaBehov i val.ts, steg 15.1.4 och 15.1.181): bara när de ändras avbryter nöden den

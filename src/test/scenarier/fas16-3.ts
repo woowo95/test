@@ -7277,3 +7277,42 @@ SCENARIER.hamtaresten = {
     ];
   },
 };
+
+SCENARIER.tandval = {
+  text: 'Steg 16.3.498: den som fryser och går efter tändmaterial letar efter det som fattas. I byn finns grenar men inget hö, och kvistarna runt byn är plockade. Finns hö i närheten går hen dit och plockar det. Finns det inget, eller ligger det enda höet bakom väggar, gör hen något annat i stället för att gå efter det om och om igen',
+  kor: () => {
+    const prov = (ho: boolean, mur = false) => {
+      const s = SIM.createState(6, START); klockan(s, 12);
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= 16)!; for (const q of SIM.living(s)) if (q !== p) q.died = s.now;
+      const e = SIM.eldPlats(s); Object.assign(p, SIM.freeNear(s, e.x + 3, e.y)); p.task = undefined; p.warm = 0.35;
+      Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined }); SIM.setAmount(s, 'torrgras', 0); SIM.setAmount(s, 'grenar', 100); SIM.setAmount(s, 'flinta', 3); SIM.setAmount(s, 'sten', 20); SIM.setAmount(s, 'ved', 20);
+      const g = SIM.groundOf(s), px = Math.floor(p.x), py = Math.floor(p.y); let mal: { x: number; y: number } | undefined;
+      // inget hö och inga kvistar inom 30 rutor, utom hö på en ruta när ho är sant
+      for (let r = 30; r >= 0; r--) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
+        if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || !SIM.inMap(x, y)) continue;
+        const i = y * SIM.W + x, hojd = g.cover[i];
+        (s.plockat ??= {})[`kvist:${i}`] = { n: 1000, t: s.now };
+        if (ho && !mal && r <= 9 && r >= 6 && Math.hypot(x - px, y - py) <= 10 && SIM.hoPaRutan(s, x, y) > 0 && !SIM.blocked(s, x + 0.5, y + 0.5)) { mal = { x, y }; g.cover[i] = hojd; } else g.cover[i] = Math.min(hojd, 0.05);
+      }
+      if (mur && mal) { // väggar runt hörutan
+        s.nextBit ??= 1;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) SIM.bitsOf(s).push({ id: s.nextBit++, x: mal.x + dx, y: mal.y + dy, k: 'vagg', m: 'timmer', b: 1, mat: 5, c: 1 });
+        SIM.touch(s); SIM.gridOf(s);
+      }
+      let annat = 0, val = 0, tand = 0, tog = 0, forr: SIM.Task | undefined;
+      for (let i = 0; i < 1200; i++) {
+        p.warm = 0.35; SIM.step(s, 1); const t = p.task as SIM.Task | undefined;
+        if (t && !t.tandmat) annat++;
+        if (t && t !== forr) { val++; if (t.tandmat) tand++; forr = t; }
+        if (t?.tandmat) tog = Math.max(tog, t.items?.torrgras ?? 0);
+      }
+      return { mal, val, tand, tog, annat: annat / 1200 };
+    };
+    const med = prov(true), utan = prov(false), mur = prov(true, true);
+    return [
+      [`med hö ${med.mal ? 'på en ruta i närheten' : '(ingen ruta hittad)'} går hen dit och plockar det (${med.tog} hö)`, !!med.mal && med.tog > 0],
+      [`utan hö i närheten går ingen efter tändmaterial till en tom plats (${utan.tand} av ${utan.val} val på tjugo minuter), och hen gör något annat ${Math.round(utan.annat * 100)} % av tiden`, utan.tand === 0 && utan.annat > 0.9],
+      [`ligger det enda höet bakom väggar går hen inte efter det (${mur.tand} av ${mur.val} val), utan gör något annat ${Math.round(mur.annat * 100)} % av tiden`, !!mur.mal && mur.tand === 0 && mur.annat > 0.9],
+    ];
+  },
+};

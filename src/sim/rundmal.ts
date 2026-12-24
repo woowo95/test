@@ -3,7 +3,7 @@
 // (task.fron). Här står också de vilda örterna som plockas på samlarrundan. Rundan och plocket per tid står i steg.ts
 import { balans } from './balans';
 import { blocked } from './byggnad';
-import { tandStalle, turMal } from './eld';
+import { tandFattas, tandStalle, turMal } from './eld';
 import { amountOf } from './lager';
 import { blommaVill } from './kruka';
 import { underBuffert } from './forradsmal';
@@ -51,7 +51,7 @@ export function malHar(s: State, tk: Pick<Task, 'hamtar' | 'fron' | 'items'>): (
 // platsen där turen börjar (val.ts): närmast där målet finns, inom r rutor (för hö och grenar tandStalle i eld.ts)
 export function malStalle(s: State, p: Person, tk: Pick<Task, 'act' | 'hamtar' | 'fron' | 'tandmat'>, r = 12): { x: number; y: number } | undefined {
   const t = turMal(tk as Task);
-  if (t) return tandStalle(s, p, t, r);
+  if (t) return tandStalle(s, p, tk.tandmat ? tandFattas(s, {}, t) : t, r);
   const har = malHar(s, tk);
   if (!har) return undefined;
   const x0 = Math.floor(p.x), y0 = Math.floor(p.y);

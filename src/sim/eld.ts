@@ -26,7 +26,7 @@ import { SAKER, bransleOf, bransleSlag, branslePer } from './saker';
 import { halsa } from './halsa';
 import { eldPlats } from './karta';
 import { MARK, groundOf, tileOf } from './mark';
-import { BAR, VAG, isSoil } from './vag';
+import { BAR, VAG, isSoil, nasbara } from './vag';
 import { hageAt } from './hage';
 import { angAt } from './slatter';
 import { arBuske, grenFaktor } from './buskar';
@@ -667,19 +667,28 @@ export function forageItems(s: State, p: Person, dtSec: number, fart = 1): Recor
 // (tändmaterialet är raderna med fältet tand i MATERIALMAL, tandSlag i forradsmal.ts, steg 16.3.124)
 export const arTand = (k?: string): k is Tand => !!k && tandRoll(k) !== undefined;
 export const turMal = (t: Task): readonly Tand[] | undefined => t.tandmat ? tandSlag() : t.act === 'samla' && arTand(t.hamtar) ? [t.hamtar] : undefined;
-// den närmaste rutan från p med allt turen är till för (steg 12.1.39): dit går den som hämtar tändmaterial, hö eller grenar först.
-// Hö och kvistar finns nästan överallt, så det är oftast ett par rutor bort
+// det av turens mål som fattas till elden (tandBuffert, som när det plockas), med det hen redan bär; annars allt av det. Valet
+// (tandStalle) och rundan (narmastTand i steg.ts) letar efter samma sak
+export const tandFattas = (s: State, tk: Pick<Task, 'items'>, mal: readonly Tand[]) => { const f = mal.filter(k => amountOf(s, k) + (tk.items?.[k] ?? 0) < tandBuffert(s, k)); return f.length ? f : mal; };
+// den närmaste rutan från p med allt av slagen (steg 12.1.39), och annars med något av dem: dit går den som hämtar tändmaterial, hö
+// eller grenar först. Hö och kvistar finns nästan överallt, så det är oftast ett par rutor bort. Utan någon sådan ruta inom r
+// finns inget att hämta i närheten, och då väljs något annat. Bara rutor som går att nå till fots därifrån hen står (inte hö på andra
+// sidan en vägg), räknat först när en ruta har det
 export function tandStalle(s: State, p: Person, slag: readonly Tand[] = tandSlag(), r = 12): { x: number; y: number } | undefined {
   const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
-  let bast: { x: number; y: number } | undefined, bd = Infinity;
-  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    const d = Math.hypot(dx, dy);
-    if (d > r + 0.01 || d >= bd) continue;
-    const x = x0 + dx, y = y0 + dy;
-    if (slag.some(k => tandPaRutan(s, k, x, y) <= 0)) continue; // (tandPaRutan: inget i vattnet eller under en vägg)
-    bast = { x: x + 0.5, y: y + 0.5 }; bd = d;
+  let nas: Uint8Array | undefined; const nar = (x: number, y: number) => (nas ??= nasbara(groundOf(s), p.x, p.y))[y * W + x] === 1;
+  for (const alla of [true, false]) {
+    let bast: { x: number; y: number } | undefined, bd = Infinity;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d > r + 0.01 || d >= bd) continue;
+      const x = x0 + dx, y = y0 + dy, har = (k: Tand) => tandPaRutan(s, k, x, y) > 0; // (tandPaRutan: inget i vattnet eller under en vägg)
+      if (!(alla ? slag.every(har) : slag.some(har)) || !nar(x, y)) continue;
+      bast = { x: x + 0.5, y: y + 0.5 }; bd = d;
+    }
+    if (bast || slag.length < 2) return bast;
   }
-  return bast;
+  return undefined;
 }
 // ---------- tändmaterialet på rutan (steg 9.3.4) ----------
 // Höet är gräset självt (hoPaRutan, steg 10.10.9) och kvistarna ligger på all mark, flera hela saker per ruta efter årstiden. Det som plockats (s.plockat, som för grenarna och stenarna i steg.ts) växer tillbaka, ELD.tandAter per dygn
