@@ -25,6 +25,7 @@ import { tecken } from './religion';
 import { insjukna } from './sjukdom';
 import { NARA } from './nara';
 import { vildboKrok } from './vildbo';
+import type { Djur } from './djur';
 export { vildboKrok } from './vildbo';
 
 // ---------- balanstal (regel 8) ----------
@@ -119,6 +120,7 @@ interface FyndDef {
   // fyndet räknas inte i platsens rikedom för den som samlar (lagren), men ligger på rutan som saker att plocka (lagrenPa):
   // svampen och honungen i vildbona
   utanRikedom?: true;
+  vilt?: Djur['art']; // lagret visar var den vilda arten trivs (steg 16.3.517)
   regn?: true; // platsen fylls bara på när det regnar, mer ju mer det regnar, och vattnet i en översvämning lämnar det där det står (leran, steg 9.4.10)
 }
 const SVAMP_SEASON = [0, 0.15, 0.8, 1.5];
@@ -126,6 +128,13 @@ const SVAMP_UTTAG: Uttag = { full: 2.5, reach: 1, regrow: [1 / 1200, 1 / 450, 1 
 const SVAMP_SAKER = 0.07; // svampar på en full ruta (steg 9.2.53)
 const ORT_SAKER = 3; // knippen av en vild ört på en full ruta (steg 16.3.262): den växer i små fläckar, och där står den tätt
 const land = (s: State, i: number) => isSoil(groundOf(s).tiles[i]);
+// var de vilda djuren trivs (steg 16.3.517): hur troligt det är att arten dyker upp på rutan, 0 till 1, räknat med samma fråga som
+// väljer artens plats. Den som äger arten (djur.ts, varg.ts) sätter sin fråga här, som setNarvaro, eftersom fynd.ts inte kan importera
+// dem. I vattnet står inget landdjur, så där är värdet 0. Inget tas ur lagret när ett djur fälls: det sköter beståndet (viltSteg)
+type ViltPlats = (s: State, i: number) => number;
+const viltPlatser: Partial<Record<Djur['art'], ViltPlats>> = {};
+export function setViltPlats(art: Djur['art'], fn: ViltPlats) { viltPlatser[art] = fn; }
+const viltLager = (art: Djur['art']) => ({ vilt: art, grupp: 'djur' as const, topp: 1, bas: (s: State, i: number) => iVattnetNu(s, i) ? 0 : viltPlatser[art]?.(s, i) ?? 0 });
 // hur väl varje slags mark passar lagret (gånger resten av värdet)
 const BAR_PASSAR: Record<Markslag, number> = { skog: 0.8, ung: 1, buske: 1, hog: 1, kort: 0, bar: 0 };
 const JAKT_PASSAR: Record<Markslag, number> = { skog: 0.85, ung: 0.9, buske: 1.25, hog: 1, // kaninerna trivs bäst i buskarna (steg 6.5.3)
@@ -160,11 +169,17 @@ const DEF = {
   },
   // kaniner trivs bäst i gräs, högt eller lågt, men finns också i skogen. Glest över stora områden som vandrar
   jakt: {
-    namn: 'Harar', grupp: 'djur', ikon: 'kanin', farg: 0xc89a60, topp: 1.4 * FANGST.jaktFaktor,
+    namn: 'Harar', grupp: 'djur', vilt: 'kanin', ikon: 'kanin', farg: 0xc89a60, topp: 1.4 * FANGST.jaktFaktor,
     monster: { salt: 73, skala: 7, period: 7, troskel: 0.25 },
     bas(s, i, m) { return jaktBas(groundOf(s), skyggOf(s), i, m); },
     uttag: { full: 6, reach: 3, regrow: [1 / 800, 1 / 480, 1 / 480, 1 / 600] },
   },
+  // de andra vilda arterna (steg 16.3.517): raden säger bara hur lagret ser ut, och värdet är frågan i viltPlatser
+  radjur: { ...viltLager('radjur'), namn: 'Rådjur', ikon: 'radjur', farg: 0xe0662e },
+  vildsvin: { ...viltLager('vildsvin'), namn: 'Vildsvin', ikon: 'vildsvin', farg: 0x7a3f9a },
+  fagel: { ...viltLager('fagel'), namn: 'Fåglar', ikon: 'fagel', farg: 0x3fbf8f },
+  bjorn: { ...viltLager('bjorn'), namn: 'Björn', ikon: 'bjorn', farg: 0x8a2f2f },
+  varg: { ...viltLager('varg'), namn: 'Vargar', ikon: 'varg', farg: 0x39424f },
   // fisken har sina favoritplatser i vattnet. Man fiskar från stranden och når ett par rutor ut
   fiske: {
     namn: 'Abborre', grupp: 'djur', ikon: 'abborre', farg: 0x2f7fd0, topp: 1.6, vatten: 2,
@@ -584,6 +599,9 @@ export function fyndAt(s: State, k: Lager, i: number) {
   for (const j of lagren(k)) { const t = d[j]; v += vaxerUte(s, j, i) * (t ? 1 - t[i] : 1); }
   return v;
 }
+// gruppens lager på rutan just nu, vart och ett som del av en mycket rik ruta (0 till 1): rutan i hörnet när filtret är på
+export const lagerPaRutan = (s: State, grupp: Grupp, i: number) => FYND_IDS.filter(k => FYND[k].grupp === grupp)
+  .map(k => ({ k, del: Math.min(1, fyndAt(s, k, i) / FYND[k].topp) })).filter(q => q.del > 0);
 // rutorna runt en ruta ut till r rutor och deras vikt efter avståndet (0 längst ut), i ordningen dy yttre, dx inre,
 // och summan av vikterna. Det beror bara på r och räknas en gång
 interface Karna { v: { dx: number; dy: number; w: number }[]; sum: number }
