@@ -17690,3 +17690,34 @@ SCENARIER.ambetsplagg = {
     } finally { delete S.provkrona; kl.splice(kl.indexOf('provkrona'), 1); }
   },
 };
+
+SCENARIER.sedblekna = {
+  text: 'Steg 16.3.527: vuxnas upplevelser bleknar också i sederna. En upplevelse som flyttar en egenskap tre steg drar seden fullt första dygnet, två tredjedelar efter 15 dygn (15 år i spelet, drygt två veckor i verkligheten), en tredjedel efter 30 och inget efter 45. Samma upplevelse från barndomen drar lika mycket hela tiden, en tung bleknar hälften så fort, den som flyttar andligheten mest räknas efter den, och raderna i fliken Seder summerar till byns mål',
+  kor: () => {
+    const s = SIM.createState(9, START), { DAY, SED, UPPV } = SIM;
+    return medTal(SIM.UPPLEVELSER, 'chans', 3, () => {
+      const v = nyInvanare(s, 'm', 20), t = nyInvanare(s, 'k', 20), b = nyInvanare(s, 'm', 8), t0 = s.now;
+      SIM.upplev(s, v, 'flyttade', undefined, 3); SIM.upplev(s, b, 'flyttade', undefined, 3); SIM.upplev(s, t, 'barnDod', 'x');
+      const upp = (p: SIM.Person, k: string) => p.upp?.find(u => u.k === k), n0 = Math.abs(upp(t, 'barnDod')?.n ?? 0), steg0 = Object.values(upp(v, 'flyttade')?.e ?? {});
+      // det upplevelsen k drar p i seden just nu, i hela sedsteg: med den och utan den, så att läggningen inte räknas
+      const del = (p: SIM.Person, k: SIM.UpplevelseTyp, sed: SIM.Sed) => {
+        const utan = { ...p, upp: p.upp?.filter(u => u.k !== k) }, d = SIM.drar(s, p)[sed] - SIM.drar(s, utan)[sed], en = SIM.drarSed(s, p, sed) - SIM.drarSed(s, utan, sed);
+        return Math.abs(d - en) < 1e-9 ? d / SED.uppSteg / SIM.upplevelseSed(k)![sed]! : NaN;
+      };
+      const vid = (dygn: number) => {
+        s.now = t0 + dygn * DAY; SIM.stepUppvaxt(s);
+        const lagg = SIM.sedLaggning(s), drag = SIM.sedDrag(s), mal = SIM.sederTarget(s), rad = drag.find(r => r.k === 'flyttade');
+        const skillnad = Math.max(...SIM.SED_LIST.filter(k => SIM.sedOppen(s, k)).map(k => Math.abs(Math.max(-1, Math.min(1, lagg[k] + drag.reduce((a, r) => a + r.d[k], 0))) - mal[k])));
+        return { vuxen: del(v, 'flyttade', 'nyfikenhet'), barn: del(b, 'flyttade', 'nyfikenhet'), tung: del(t, 'barnDod', 'barn'), skillnad, iRaden: !!rad?.vem.includes(v.id) && rad.d.nyfikenhet > 0 };
+      };
+      const l = UPPV.blekna, m = [0, 1, l, 2 * l, 3 * l, 4 * l].map(vid), lika = (x: number, y: number) => Math.abs(x - y) < 1e-9, tal = (f: (x: typeof m[0]) => number) => m.map(x => f(x).toFixed(2)).join(', ');
+      return [
+        [`upplevelsen flyttar en egenskap tre steg (${steg0.join(', ')}), och ett steg bleknar på 15 dygn (${l})`, steg0.length === 1 && steg0[0] === 3 && l === 15],
+        [`den vuxna drar seden fullt första dygnet, två tredjedelar efter 15 dygn, en tredjedel efter 30 och inget efter 45 (${tal(x => x.vuxen)})`, [1, 1, 2 / 3, 1 / 3, 0, 0].every((x, i) => lika(m[i]!.vuxen, x)) && !upp(v, 'flyttade')],
+        [`samma upplevelse från barndomen drar lika mycket hela tiden (${tal(x => x.barn)})`, m.every(x => lika(x.barn, 1)) && !!upp(b, 'flyttade')],
+        [`den tunga, som flyttar en egenskap ett steg och andligheten två (${n0} av ${UPPV.bleknaAnde} per steg), drar fullt i 15 dygn, hälften efter 30 och inget efter 60 (${tal(x => x.tung)})`, n0 === 2 * UPPV.bleknaAnde && [1, 1, 1, 1 / 2, 1 / 2, 0].every((x, i) => lika(m[i]!.tung, x))],
+        [`raderna i fliken Seder summerar till byns mål hela tiden (störst skillnad ${Math.max(...m.map(x => x.skillnad)).toExponential(1)}), och den vuxna finns i raden tills upplevelsen är glömd`, m.every(x => x.skillnad < 1e-9) && m.map(x => x.iRaden).join() === 'true,true,true,true,false,false'],
+      ] as [string, boolean][];
+    });
+  },
+};

@@ -10,7 +10,7 @@ import { ACTS, ACT_LIST, harYrke } from './handlingar';
 import { sedOppen } from './styre';
 import { vikter } from './rost';
 import { andlighet } from './religion';
-import { UpplevelseTyp, upplevelseSed } from './uppvaxt';
+import { UpplevelseTyp, uppKvar, upplevelseSed } from './uppvaxt';
 import { INTRYCK, intryckStyrka } from './rykten';
 import { byId } from './folk';
 import { notis } from './notiser';
@@ -49,7 +49,7 @@ export const SED = balans('seder', {
   // följderna minns (steg 15.1.123): varje följd drar personen upplevelsens sedkolumn gånger uppSteg, det bleknar med en
   // tidskonstant på foljdDygn dygn, och tillsammans högst foljdMax åt varje håll
   foljdDygn: 15, foljdMax: 0.8,
-  uppSteg: 0.1, // en upplevelse drar personens hållning så här mycket per steg i sedkolumnen (UPPLEVELSER i uppvaxt.ts, steg 4.5.4.9)
+  uppSteg: 0.1, // en upplevelse drar personens hållning så här mycket per steg i sedkolumnen (UPPLEVELSER i uppvaxt.ts, steg 4.5.4.9), och den som vuxen varit med om mindre ju mer den bleknat (uppKvar, steg 16.3.527)
   snittVikt: 1.1, // målet för en sed är byns snitt gånger så här mycket, från -1 till 1
   rorDygn: 6, // sederna rör sig mot målet med en tidskonstant på så här många dygn: byns minne, så att seden inte bara speglar vilka som bor där just nu
   // byns sed i var och en (steg 13.9.2): det man tagit av byns sed drar med så här stor vikt, och tas med en tidskonstant
@@ -180,8 +180,8 @@ export function drar(s: State, p: Person) {
   // om ligger utanför den (steg 15.1.121)
   for (const k of SED_LIST) d[k] = laggning(s, p, k, barn);
   for (const u of p.upp ?? []) {
-    const e = upplevelseSed(u.k);
-    if (e) for (const k in e) d[k as Sed] += e[k as Sed]! * SED.uppSteg;
+    const e = upplevelseSed(u.k), drag = SED.uppSteg * uppKvar(u);
+    if (e) for (const k in e) d[k as Sed] += e[k as Sed]! * drag;
   }
   for (const m of minnen(s, p).values()) for (const k in m.d) d[k as Sed] += m.d[k as Sed]!;
   if (p.foljd) for (const k in p.foljd.v) d[k as Sed] += foljdNu(s, p, k as Sed);
@@ -190,7 +190,7 @@ export function drar(s: State, p: Person) {
 // en enda seds dragning, samma tal som drar(s, p)[k] med samma tillägg i samma ordning (steg 12.1.104): för den som bara läser en sed
 export function drarSed(s: State, p: Person, k: Sed) {
   let v = laggning(s, p, k, foraldrar(s).has(p.id));
-  for (const u of p.upp ?? []) { const e = upplevelseSed(u.k)?.[k]; if (e !== undefined) v += e * SED.uppSteg; }
+  for (const u of p.upp ?? []) { const e = upplevelseSed(u.k)?.[k]; if (e !== undefined) v += e * (SED.uppSteg * uppKvar(u)); }
   for (const m of minnen(s, p).values()) { const x = m.d[k]; if (x !== undefined) v += x; }
   return v + foljdNu(s, p, k);
 }
@@ -252,7 +252,7 @@ export function sedDrag(s: State) {
       const e = upplevelseSed(u.k); if (!e) continue;
       let r = m.get(u.k); if (!r) m.set(u.k, r = { k: u.k, n: new Set(), d: nollor() });
       r.n.add(p.id);
-      for (const k in e) if (sedOppen(s, k as Sed)) r.d[k as Sed] += e[k as Sed]! * SED.uppSteg * w / tw * SED.snittVikt;
+      for (const k in e) if (sedOppen(s, k as Sed)) r.d[k as Sed] += e[k as Sed]! * SED.uppSteg * uppKvar(u) * w / tw * SED.snittVikt;
     }
     for (const [id, mi] of minnen(s, p)) {
       let r = m.get('d' + id); if (!r) m.set('d' + id, r = { om: { id, namn: mi.namn, i: mi.k }, n: new Set(), d: nollor() });
