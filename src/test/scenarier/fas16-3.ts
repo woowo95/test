@@ -370,6 +370,44 @@ SCENARIER.flygel = {
   },
 };
 
+// hittat i strakbuske: ett rum vars enda dörr öppnade in i en mellanvägg, så att ingen kom in och väggen aldrig blev klar
+SCENARIER.flygeldorr = {
+  text: 'Steg 16.3.8: flygelns dörr öppnar mot golv. I ett hus med en mellanvägg som slutar mitt på den vägg flygeln läggs mot hamnar öppningen bredvid mellanväggen och inte rakt i den, så att alla rum i huset går att nå. Utan mellanvägg är den mitt på väggen som förut',
+  kor: () => {
+    const nytt = () => { for (const plats of [6, 5, 4, 3, 2]) { const q = parMedBarn(0, false), h = SIM.planeraHus(q.s, 'familjehus', { v: 1, plats, ag: q.a.id })!; byggKlart(q.s, h); if (h.rek.length === 1) return { ...q, h }; } throw new Error('inget hus med ett rum'); }; // (det största med ett enda rum)
+    const flyglar = (s: SIM.State, h: SIM.Hus, ag: number) => SIM.BYGGATGARDER.byggaUt.foresla(s, { fn: 'familjehus' as SIM.Fn, a: { v: 1, plats: 12, ag, hus: h.id }, sc: 0 }, SIM.byggbart(s).okAt).filter(q => q.rek!.length > h.rek.length);
+    const bit = (s: SIM.State, x: number, y: number) => SIM.bitAt(s, x, y);
+    // går det att gå mellan husets alla rum, genom golv och öppningar?
+    const nasAlla = (s: SIM.State, h: SIM.Hus) => {
+      const rutor = new Set(SIM.bitsOf(s).filter(b => b.hus === h.id && b.k !== 'vagg').map(b => b.y * SIM.W + b.x)), forst = [...rutor][0]!, sett = new Set([forst]), ko = [forst];
+      while (ko.length) { const i = ko.pop()!; for (const j of [i - 1, i + 1, i - SIM.W, i + SIM.W]) if (rutor.has(j) && !sett.has(j)) { sett.add(j); ko.push(j); } }
+      return sett.size === rutor.size;
+    };
+    // utan mellanvägg: öppningen mitt på den gemensamma väggen
+    const u = nytt(), ur = u.h.rek[0]!, utan = flyglar(u.s, u.h, u.a.id), mitt = (f: { x: number; y: number; w: number; h: number; oppnas: { x: number; y: number }[] }) => {
+      const o = f.oppnas[0]!, lod = o.x === ur.x || o.x === ur.x + ur.w - 1, a0 = lod ? Math.max(ur.y, f.y) + 1 : Math.max(ur.x, f.x) + 1, a1 = lod ? Math.min(ur.y + ur.h, f.y + f.h) - 2 : Math.min(ur.x + ur.w, f.x + f.w) - 2;
+      return (lod ? o.y : o.x) === a0 + Math.floor((a1 - a0) / 2);
+    };
+    // med en mellanvägg på varje rad och kolumn i tur och ordning, med sin egen öppning i ena änden
+    let prov = 0, iVagg = 0, stangda = 0, byggda = 0;
+    for (const lod of [true, false]) for (let k = 1; k < (lod ? ur.w : ur.h) - 1; k++) {
+      const { s, a, h } = nytt(), r = h.rek[0]!, n = (lod ? r.h : r.w) - 2, linje = [...Array(n).keys()].map(i => bit(s, lod ? r.x + k : r.x + 1 + i, lod ? r.y + 1 + i : r.y + k)!);
+      if (linje.some(b => !b) || SIM.bitsOf(s).some(b => b.hus === h.id && b.k === 'oppning' && linje.some(l => Math.abs(l.x - b.x) + Math.abs(l.y - b.y) === 1))) continue; // inte bredvid ytterdörren
+      linje.forEach((b, i) => { b.k = i === 0 ? 'oppning' : 'vagg'; b.m = i === 0 ? 'oppning' : 'timmer'; }); SIM.touch(s);
+      const fs = flyglar(s, h, a.id); prov += fs.length;
+      const inn = (f: typeof fs[number]) => { const o = f.oppnas[0]!; return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: o.x + dx!, y: o.y + dy! })).find(q => q.x > r.x && q.y > r.y && q.x < r.x + r.w - 1 && q.y < r.y + r.h - 1)!; };
+      iVagg += fs.filter(f => bit(s, inn(f).x, inn(f).y)?.k === 'vagg').length;
+      const varst = fs.find(f => { const q = inn(f); return linje.some(b => b.k === 'vagg' && Math.abs(b.x - q.x) + Math.abs(b.y - q.y) <= 1); }) ?? fs[0];
+      if (varst) { SIM.byggUt(s, varst, a, false); byggKlart(s, h); byggda++; if (!nasAlla(s, h)) stangda++; }
+    }
+    return [
+      [`utan mellanvägg är flygelns dörr mitt på väggen (${utan.filter(mitt).length} av ${utan.length})`, utan.length > 0 && utan.every(mitt)],
+      [`med en mellanvägg öppnar ingen av ${prov} föreslagna dörrar mot den (${iVagg})`, prov > 0 && iVagg === 0],
+      [`alla rum går att nå i de ${byggda} hus som får en flygel (${stangda} med ett stängt rum)`, byggda > 0 && stangda === 0],
+    ];
+  },
+};
+
 SCENARIER.klining = {
   text: 'Steg 16.3.11: den klinade väggen. Lera på insidan av en timmervägg klinas av den som kan Lerklining, på ungefär fem minuter, och rummet håller värmen bättre. Utan lera i förrådet gräver byn den. En klinad vägg tar eld trögare från en brinnande ruta inne än utifrån, klinan slits och klinas om med en lera, och en vägg som rasar tappar klinan',
   kor: () => {
