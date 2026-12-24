@@ -7195,3 +7195,36 @@ SCENARIER.fulltlager = {
     ];
   },
 };
+
+SCENARIER.hamtaresten = {
+  text: 'Hämtningen (steg 9.2.43 och 11.1.74): den som redan bär en del av det arbetet behöver hämtar resten i en enda tur (hamtaForst och hamtat i hamtning.ts). Med ett vedträ i händerna och en eld som behöver två kommer hen tillbaka med två och tänder. Samma regel gäller höet till en korg och stenarna till slungan, och ingen bär mer än arbetet behöver',
+  env: { BALANS: 'eld.tandBas=50,eld.tandVedMin=2,eld.flintSprack=0' }, // elden tar sig vid första försöket och kräver två ved: provet gäller hämtningen
+  kor: () => {
+    // p står vid platsen med bar i händerna, och allt som behövs ligger i förrådet några rutor bort. Hur många gånger hen går efter mer, och det mesta hen bär
+    const prov = (task: Partial<SIM.Task>, bar: Record<string, number>, forrad: Record<string, number>, klart: (s: SIM.State, p: SIM.Person) => boolean, stall?: (s: SIM.State, p: SIM.Person) => { x: number; y: number }) => {
+      const s = SIM.createState(1, START); klockan(s, 10); setFood(s, 300);
+      const p = vuxna(s)[0]!; s.people = [p]; pigg(p); p.tek = { ...p.tek, korg: 1, slunga: 1 };
+      s.ting = SIM.tingOf(s).filter(t => t.k !== 'eldstal' && t.k !== 'bagborr'); s.stackar = [];
+      Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined, ring: true });
+      const m = SIM.eldXY(s, s.fire), at = stall?.(s, p) ?? SIM.freeNear(s, m.x + 9, m.y); setFood(s, 300);
+      for (const [k, n] of Object.entries(forrad)) SIM.setAmount(s, k, n);
+      p.x = at.x; p.y = at.y;
+      const tk = p.task = { phase: 'go', tx: at.x, ty: at.y, until: s.now + 2 * HOUR, carry: 0, why: 'prov', dark: false, items: { ...bar }, ag: Object.fromEntries(Object.entries(bar).map(([k, n]) => [k, { [SIM.BYN]: n }])), ...task } as SIM.Task;
+      const t0 = s.now, fore = Object.fromEntries(Object.keys(forrad).map(k => [k, SIM.amountOf(s, k)])), h0 = s.stat?.hamtar ?? 0;
+      let klar = false;
+      for (let i = 0; i < 3600 && !klar && p.task === tk; i++) { SIM.step(s, 1); klar = klart(s, p); }
+      // turerna efter material (spelets egen räknare) och det som togs ur förrådet
+      return { turer: (s.stat?.hamtar ?? 0) - h0, klar, tog: Object.fromEntries(Object.keys(bar).map(k => [k, (fore[k] ?? 0) - SIM.amountOf(s, k)])) as Record<string, number>, min: (s.now - t0) / SIM.MIN };
+    };
+    const pigg = (q: SIM.Person) => Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 });
+    const eld = prov({ act: 'tanda', hamtad: 1 /* hen har redan försökt och behöver mer (merTandmaterial i steg.ts) */ }, { flinta: 1, torrgras: 9, grenar: 3, ved: 1 }, { ved: 20 }, s => s.fire.lit, s => SIM.vidEld(s, s.fire, 0.6, 1.3));
+    const korg = prov({ act: 'korg', tool: 'korg' }, { torrgras: 2 }, { torrgras: 40 }, s => SIM.nTools(s, 'korg') > 0);
+    const hinner = SIM.VAPEN.slunga.kast.skott, jakt = prov({ act: 'jakt', tool: 'slunga' }, { sten: 4 }, { sten: 40 }, (_s, p) => !p.task?.hamta && (p.task?.items?.sten ?? 0) + (p.ammo?.sten?.n ?? 0) > 4);
+    const rad = (r: ReturnType<typeof prov>, k: string) => `${r.turer} tur, tog ${r.tog[k]} ur förrådet, ${r.min.toFixed(0)} min`;
+    return [
+      [`elden behöver ${SIM.ELD.tandBransle} ved och hen bär 1: elden brinner efter en tur (${rad(eld, 'ved')})`, eld.klar && eld.turer === 1 && eld.tog.ved === SIM.ELD.tandBransle - 1],
+      [`korgen behöver 3 hö och hen bär 2: korgen är gjord efter en tur (${rad(korg, 'torrgras')})`, korg.klar && korg.turer === 1 && korg.tog.torrgras === 1],
+      [`slungan rymmer ${hinner} stenar och hen bär 4: hen går ut med alla, i högst två vändor eftersom en börda sten är ${SIM.STACK.sten} (${rad(jakt, 'sten')})`, jakt.klar && jakt.turer <= 2 && jakt.tog.sten === hinner - 4],
+    ];
+  },
+};
