@@ -362,7 +362,7 @@ export function uiLas(s: State, t: number) {
 
 // det ett mätskript frågar byn om (steg 16.3.492): värdet och bristen av alla projekt, vad personerna får ut av dem, matens och vedens
 // dygn, målen och buffertarna i förrådet, och det som annars räknas en gång i timmen eller dygnet av den som frågar först.
-// En fråga ändrar aldrig byn. Svaren är lika många varje gång, och summan av talen är det som jämförs
+// En fråga ändrar aldrig byn. (forbattraKandidater är ingen fråga: den kastar personens tärning, som valet självt.) Ger summan av talen
 export function fragaByn(s: State): number {
   const vuxna = living(s).filter(p => ageOf(p, s.now) >= SIM.ALDER.vuxen), p = vuxna[0];
   let sum = 0;
@@ -375,9 +375,8 @@ export function fragaByn(s: State): number {
   for (const g of Object.keys(SIM.REDSKAPMAL)) tal(SIM.REDSKAPMAL[g]!(s));
   tal(SIM.morkaPlatser(s).length); tal(SIM.fronFamiljer(s)); tal(SIM.vildFronPlats(s)?.x); tal(SIM.faltSite(s, 6, 24)?.x); tal(SIM.blommaVill(s)); tal(SIM.vikter(s).length);
   for (const r of gridOf(s).rooms) tal(SIM.rumTaggar(s, r).size);
-  for (const k of ['bar', 'jakt', 'fisk'] as Kind[]) tal(SIM.prospect(s, k));
+  for (const k of ['samla', 'jakt', 'fiske'] as Kind[]) tal(SIM.prospect(s, k));
   for (const q of vuxna) {
-    for (const k of SIM.forbattraKandidater(s, q)) tal(k.sc);
     tal(SIM.familjSort(s, q)); tal(SIM.faltUppgift(s, q)); tal(SIM.resaPlan(s, q, SIM.foodDays(s), SIM.woodDays(s))?.sc);
     for (const x of vuxna) if (x !== q) tal(SIM.similarity(s, q, x));
   }

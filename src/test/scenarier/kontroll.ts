@@ -14,7 +14,7 @@ import { anvandsKant, skaffasKant } from '../../ui/skaffas';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ANSIKTSORD, drag, glomArv, skapad, skonNiva } from '../../ui/utseende';
-import { Koll, kor, klockan, uiLas, fragaByn, testBy, SCENARIER, utanWebblasare, utanFarder } from './hjalp';
+import { Koll, kor, klockan, uiLas, fragaByn, byggare, testBy, SCENARIER, utanWebblasare, utanFarder } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { hallIhopText } from '../../ui/radbryt';
 import { sak as sakFlik } from '../../ui/flikar/sak';
@@ -273,40 +273,39 @@ SCENARIER['ui-ren'] = {
 };
 
 // Den som frågar om byn ändrar den inte (steg 16.3.492, Klockan och slagen): byn räknas av klockan, och ingen fråga avgör när
+const SLAG = 2; // sekunder, ett vanligt slag (KLOCKA.slag)
 SCENARIER.fraganlaser = {
   lang: true,
   text: 'Steg 16.3.492: den som frågar om byn ändrar den inte. Två likadana byar i takt i tre dygn (tre år i spelet) där det byggs: i den ena frågas varje timme, mitt i timmen och direkt efter varje färdigt bygge värdet av alla projekt, matens och vedens dygn, buffertarna och det panelerna läser. Ingen fråga ändrar sparfilen, och byarna är lika tecken för tecken efteråt. Den som frågar efter ett bygge får bristen som den är då, och klockan sparar den i nästa slag',
   kor: async () => {
-    const DYGN = 3, rader: [string, boolean][] = [];
-    for (const fro of [21, 4]) {
-      const a = createState(fro, START), b = createState(fro, START), hus0 = SIM.bitsOf(a).filter(q => q.b >= 1).length;
-      let n = 0, andrat = 0, byggen = 0, olikEfter = -1, forra = a.byggV ?? 0;
-      const fraga = (panel: boolean) => { const fore = serialize(a); fragaByn(a); if (panel) uiLas(a, a.now - 200 * SEC); n++; if (serialize(a) !== fore) andrat++; serialize(b); }; // båda sparas lika ofta (som i ui-ren)
-      const klart = () => SIM.bitsOf(a).filter(q => q.b >= 1).length + SIM.stationerOf(a).filter(SIM.isKlar).length;
-      let k0 = klart();
-      for (let i = 0; i < DYGN * 24 * 12; i++) {
-        step(a, BEAT); step(b, BEAT);
-        const v = a.byggV ?? 0, k = klart(), nytt = v !== forra && k > k0; forra = v; k0 = k;
-        if (nytt) { byggen++; fraga(false); }
-        if (i % 12 === 7) fraga(i % 72 === 7); // mitt i timmen: det som sparas för timmen räknades vid dess början
-        if (i % 12 === 11 && olikEfter < 0 && serialize(a) !== serialize(b)) olikEfter = (i + 1) / 12;
-      }
-      const sa = serialize(a), sb = serialize(b);
-      let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
-      rader.push(
-        [`by ${fro}: frågad ${n} gånger, varav ${byggen} direkt efter ett färdigt bygge (${SIM.bitsOf(a).filter(q => q.b >= 1).length - hus0} byggda rutor och ${SIM.stationerOf(a).filter(SIM.isKlar).length} stationer)`, byggen > 5 && n > DYGN * 24],
-        [`by ${fro}: ingen fråga ändrade sparfilen (${andrat} av ${n})`, andrat === 0],
-        [sa === sb ? `by ${fro}: byarna är lika tecken för tecken efter ${DYGN} dygn` : `by ${fro}: byarna skiljer sig${olikEfter > 0 ? ` efter ${olikEfter} timmar` : ''}: …${sa.slice(Math.max(0, d - 60), d + 40)}… mot …${sb.slice(Math.max(0, d - 60), d + 40)}…`, sa === sb],
-      );
+    const DYGN = 3, rader: [string, boolean][] = [], TIM = 3600 / SLAG;
+    // en by som kan bygga och har virke, så att det byggs hela tiden. Den stegas ett slag i taget, så att frågan kommer i samma stund som bygget är färdigt
+    const ny = () => { const s = createState(21, START); byggare(s); SIM.setStock(s, { ved: 40, virke: 60, grenar: 60, torrgras: 60, sten: 30, flinta: 10, yxa: 3 }); return s; };
+    const a = ny(), b = ny(), klart = () => SIM.bitsOf(a).filter(q => q.b >= 1).length + SIM.stationerOf(a).filter(SIM.isKlar).length;
+    let n = 0, andrat = 0, byggen = 0, fore0 = 0, olikEfter = -1, forra = a.byggV ?? 0, k0 = klart();
+    const fraga = (panel: boolean) => { const fore = serialize(a); fragaByn(a); if (panel) uiLas(a, a.now - 200 * SEC); n++; if (serialize(a) !== fore) andrat++; serialize(b); }; // båda sparas lika ofta (som i ui-ren)
+    for (let i = 1; i <= DYGN * 24 * TIM; i++) {
+      step(a, SLAG); step(b, SLAG);
+      const v = a.byggV ?? 0;
+      if (v !== forra) { const k = klart(); if (k > k0) { byggen++; if (a.arbBehov && a.arbBehov.bv !== v) fore0++; fraga(false); } forra = v; k0 = k; }
+      if (i % TIM === TIM / 2) fraga(i % (6 * TIM) === TIM / 2); // mitt i timmen: det som sparas för timmen räknades vid dess början
+      if (i % TIM === 0 && olikEfter < 0 && serialize(a) !== serialize(b)) olikEfter = i / TIM;
     }
-    // ett hus mindre att önska: en station byn saknar står färdig mitt i timmen. Den som frågar ser det genast, inget sparas, och klockan sparar det i nästa slag
+    const sa = serialize(a), sb = serialize(b);
+    let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
+    rader.push(
+      [`byn frågades ${n} gånger, varav ${byggen} direkt efter ett färdigt bygge och ${fore0} av dem innan klockan räknat om bristen`, byggen > 20 && fore0 > 5 && n >= DYGN * 24 + byggen],
+      [`ingen fråga ändrade sparfilen (${andrat} av ${n})`, andrat === 0],
+      [sa === sb ? `byarna är lika tecken för tecken efter ${DYGN} dygn (${DYGN} år i spelet)` : `byarna skiljer sig${olikEfter > 0 ? ` efter ${olikEfter} timmar` : ''}: …${sa.slice(Math.max(0, d - 60), d + 40)}… mot …${sb.slice(Math.max(0, d - 60), d + 40)}…`, sa === sb],
+    );
+    // en station byn saknar står färdig mitt i timmen. Den som frågar ser det genast, inget sparas, och klockan sparar det i nästa slag
     const s = SIM.cloneState(testBy(1)); step(s, 60);
     const saknas = Object.keys(SIM.STATIONER).filter(k => SIM.PROJEKT[k] && SIM.bristNu(s, k) > 0), prov = saknas.flatMap(k => {
       const t = SIM.cloneState(s), forut = SIM.bristNu(t, k), at = SIM.stationSite(t, k, living(t)[0]);
       if (!at) return [];
       (t.stationer ??= []).push({ id: 90000, k, x: at.x, y: at.y, c: 1, kvar: 0, ...(at.rot ? { rot: 1 } : {}), ...(roomAt(t, at.x, at.y) ? { inne: 1 } : {}) } as SIM.Station); SIM.touch(t);
       const sparad = JSON.stringify(t.arbBehov), nu = SIM.bristNu(t, k), rord = JSON.stringify(t.arbBehov) !== sparad;
-      step(t, 2);
+      step(t, SLAG);
       return [{ k, forut, nu, rord, efter: t.arbBehov!.brist![k] ?? 0, ikapp: t.arbBehov!.bv === (t.byggV ?? 0) }];
     });
     const mindre = prov.filter(r => r.nu < r.forut);
