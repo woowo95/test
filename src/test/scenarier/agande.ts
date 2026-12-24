@@ -559,6 +559,7 @@ SCENARIER.utrustning = {
     const ut = utrustning(tom, q, true), ih = (items: Record<string, number>) => bordaIHander(tom, q, { act: 'bara', phase: 'back', tx: 0, ty: 0, until: tom.now, carry: 0, items }, ut);
     const tva = ih({ sten: 2, flinta: 1 }), lite = ih({ flinta: 1 }), mycket = ih({ grenar: Math.floor(capacity(tom, q) / viktOf('grenar')) });
     const iYxa = (() => { take(tom, q, 'yxa'); return bordaIHander(tom, q, { act: 'bara', phase: 'back', tx: 0, ty: 0, until: tom.now, carry: 0, items: { sten: 2, flinta: 1 } }, utrustning(tom, q, true)); })();
+    const nSv = Math.floor(capacity(tom, q) / 2 / viktOf('svamp')), gomd = ih({ svamp: nSv, svampgift: Math.floor(nSv / 2) }), gomdV = Object.values(gomd).reduce((n, x) => n + x!.v, 0), gomt = Object.values(gomd).every(x => x!.k === 'svamp') && Math.abs(gomdV - nSv * viktOf('svamp') - Math.floor(nSv / 2) * viktOf('svampgift')) < 1e-9;
     const hander = tva.hoger?.k === 'sten' && tva.vanster?.k === 'flinta' && lite.hoger?.k === 'flinta' && !lite.vanster
       && mycket.hoger?.k === 'grenar' && mycket.vanster?.k === 'grenar' && !iYxa.hoger && iYxa.vanster?.k === 'sten';
     return [
@@ -570,6 +571,7 @@ SCENARIER.utrustning = {
       [`den som håller yxan plockar upp färre grenar (${med.toFixed(1)} mot ${utan.toFixed(1)})`, med > 0 && med < utan - 1e-6],
       ['en korg i bördan väger som en korg', korgVikt],
       ['varje hand visar sitt eget: två slag i var sin hand, lite i en hand, mycket i båda, och bredvid yxan i den andra (steg 6.1.2)', hander],
+      [`giftsvampen som ligger gömd bland svampen syns som svamp i handen (${Object.values(gomd).map(x => x!.k).join(', ')})`, gomt],
     ];
   },
 };

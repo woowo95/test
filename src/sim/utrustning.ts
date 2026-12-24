@@ -278,7 +278,9 @@ export type IHanden = Partial<Record<'hoger' | 'vanster' | 'rygg', { k: string; 
 export function bordaIHander(s: State, p: Person, t: Task | undefined, u: ReturnType<typeof utrustning>): IHanden {
   const r: IHanden = {};
   if (!t || (!u.hoger.borda && !u.vanster.borda && !u.rygg.borda)) return r;
-  const b = bordSlag(t), pl = handPlatser(s, p), f = fordela(pl, b);
+  // det som ligger gömt bland en annan sak (fältet i, giftsvampen bland svampen) syns som den: ingen vet att det är där
+  const b: Record<string, number> = {}; for (const [k, v] of Object.entries(bordSlag(t))) { const syns = SAKER[k]?.i ?? k; b[syns] = (b[syns] ?? 0) + v; }
+  const pl = handPlatser(s, p), f = fordela(pl, b);
   if (!Object.keys(b).length || !pl.length) return r;
   const sum = (x: [string, number][]) => x.reduce((a, y) => a + y[1], 0);
   if (f) { pl.forEach((x, i) => { if (f[i].length) r[x.hand] = { k: [...f[i]].sort((a, c) => c[1] - a[1])[0][0], v: sum(f[i]) }; }); return r; }

@@ -4115,7 +4115,7 @@ export function djurBild(art: 'varg' | 'kanin' | 'radjur' | 'vildsvin' | 'bjorn'
   const v = idTal(id, 0x51a7) % DJURBILDER.ritningar[art].length, p = idTal(id, 0x9e37) % DJURBILDER.pals[art].length;
   return `djur_${art}_${v}_${vit && art === 'kanin' ? 'vit' : p}_${hall}`;
 }
-const KARTNAMN: Record<string, string> = { leksak: 'trafigur' }; // saken vars kartbild heter något annat (i en hög väljer hogBild i ui/hogram.ts)
+const KARTNAMN: Record<string, string> = { leksak: 'trafigur', svampgift: 'svamp' /* ingen ser att den är giftig */ }; // saken vars kartbild heter något annat (i en hög väljer hogBild i ui/hogram.ts)
 export const kartbild = (k: string) => { const id = KARTNAMN[k] ?? k; return KARTBILDER[id] ? 'kb_' + id : undefined; };
 export const kartbildEnsam = (k: string) => !!KARTBILDER[k]?.ensam;
 

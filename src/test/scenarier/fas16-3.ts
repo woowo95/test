@@ -15281,8 +15281,7 @@ function skalorI(kalla: string): string[] {
 SCENARIER.helskala = {
   text: 'Steg 16.3.488: varje sak i SAKER ritas i skala 1 i en station, i handen, på en filt, i luften och över en överlämning, med sin kartbild om den har en och annars sin egen bild, och med mitten där den ska vara. På en filt håller sig sakerna inom filtens sidor, den främre över den bakre, och en full filt visar så många slag som får plats. Kartans lager får bara hela skalor',
   kor: () => {
-    // (det som ligger gömt i en annan stack, giftsvampen bland svampen, ritas aldrig: fältet i på raden)
-    const alla = Object.keys(SIM.SAKER).filter(k => !(SIM.SAKER as Record<string, SIM.SakDef | undefined>)[k]!.i), ritat: { k: string; x: number; y: number; sc: number }[] = [];
+    const alla = Object.keys(SIM.SAKER), ritat: { k: string; x: number; y: number; sc: number }[] = [];
     const ik: Ritare = { add: (k, x, y, sc) => { ritat.push({ k, x, y, sc }); } }, rita = (f: () => void) => { ritat.length = 0; f(); return [...ritat]; };
     const A = { x: 100, y: 200 }, B = { x: 140, y: 180 };
     // var saken ritas, och var mitten ska vara (utan den på filten, som prövas för sig)
