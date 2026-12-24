@@ -12,6 +12,7 @@ import { amountOf, farTa, farTaHand, farTaUr, gain, iBordan, put, timKvar, use }
 import { getable, Recept, saknatAv, takeMaterial, takeRecipe, tillHands } from './behov';
 import { addDel } from './egendom';
 import { MINNESMAL, eldReserv, foretagBrist, villAv, villHaAv } from './forradsmal';
+import { BYN } from './egendom';
 import { type Ting, addTool, freeTools, halvOf, ledigaRedskap, ledigtTing, nTools, ownsFree, slitTing, take, tingOf, wearTool } from './agande';
 import { RUS, hornKrok } from './rus';
 import { tanke } from './tankar';
@@ -408,6 +409,7 @@ export const GJORD: Record<string, (s: State, p: Person, t: Ting, halv?: Ting) =
 export const BORJAD: Record<string, (s: State, p: Person, halv: Ting) => void> = {};
 export function toolDone(s: State, p: Person, k: string, halv?: Ting) {
   const t = addTool(s, k, p); t.av = p.id; t.gjord = s.now; // vem som gjorde det och när (inforutan, steg 2.3.5)
+  if (SAKER[k]!.klad?.ambete) t.agare = BYN; // ämbetets plagg görs åt byn och tillhör den (steg 16.3.512)
   GJORD[k]?.(s, p, t, halv);
   if (formasAvLera(k)) krukaFormad(t); // det som formas av lera ska torka och brännas (steg 9.4.11, kruka.ts): lerkrukan och oljelampan (steg 12.4.2)
   nyKvalitet(s, p, t, (p.task ? kvVid(s, p, p.task.act) : 0) + knivKv(s, p, k) + nalKv(s, p, k), sakNamn(k).toLowerCase(), p.task ? hantSkill(p, p.task) : undefined, p.task ? kunnaVikt(p.task.act, k) : 1); // med handlingens färdighet (steg 13.9.7), som betyder mer ju högre sakens nivå (steg 13.9.8) // hur bra det blev (kvalitet.ts), och bättre med järnkniven (steg 12.2.6)

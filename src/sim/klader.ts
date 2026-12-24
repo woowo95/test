@@ -71,7 +71,7 @@ interface PlaggDef {
   // plagget är i tron: drakt = det prästen leder ritualen i (barDrakt i kult.ts), tecken = det som gör bönen starkare
   // (barTecken). Ett plagg med en roll är värt att bära för den det passar (KLADER.valRoll i plaggPoang, steg 16.3.155)
   // ambete = plagget tillhör byn och följer ämbetet (steg 16.3.512): den som har ämbetet (den det passar, for) tar det på sig före
-  // annat på samma plats, utom en rustning, och den som lämnar ämbetet tar av det (stepKlader i utrustning.ts)
+  // annat på samma plats, utom en rustning, och den som lämnar ämbetet tar av det (stepKlader i utrustning.ts). Den som syr det gör det åt byn (toolDone)
   for?: PlaggFor; roll?: readonly PlaggRoll[]; ambete?: true;
   ersatter?: string; // ersatter = redskapsgruppen plagget gör samma arbete som när det bärs (ryggsäcken ersätter korgen, ersattAv i utrustning.ts, steg 16.3.150)
   krok?: number; axel?: number; rygg?: number; sele?: true; ocksa?: string[]; tung?: true; snoTar?: number; // snoTar = så stor del av det snön bromsar som plagget tar bort (snöskorna, steg 7.7.3; snoFart i gang.ts och resSnoFart i resa.ts)

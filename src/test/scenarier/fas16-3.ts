@@ -15776,35 +15776,43 @@ SCENARIER.mantelvarme = {
 // steg 16.3.512: vem ett ämbetes plagg passar och att det följer ämbetet står i PLAGG (fälten for och ambete), och kläderna frågar
 // fälten. Ett påhittat plagg med samma två fält på huvudet, och ingen annan ändring, gör som manteln
 SCENARIER.ambetsplagg = {
-  text: 'Steg 16.3.512: ämbetets plagg är en rad i registret. En påhittad krona på huvudet, med fälten for (ledare) och ambete och ingen annan ändring, bärs av ledaren i stället för mössan, tas av när ledaren avsätts och går till nästa ledare. Ingen annan tar den, hur varm den än är, och en hjälm tas inte av för den. Utan fältet ambete byter ledaren inte till den. Manteln gör likadant på kroppen',
+  text: 'Steg 16.3.512: ämbetets plagg är en rad i registret. En påhittad krona på huvudet, med fälten for (ledare) och ambete och ingen annan ändring, bärs av ledaren i stället för mössan, tas av när ledaren avsätts och går till nästa ledare. Ingen annan tar den, hur varm den än är, och en hjälm tas inte av för den. Utan fältet ambete byter ledaren inte till den. Manteln gör likadant på kroppen. Plagget är byns från det att en bybo gjort det: den som sydde det har det inte över att byta bort, ingen familj vill ha ett eget, och en mantel som sömmaren ägde i en äldre by lämnas till byn',
   kor: () => {
     const S = SIM.SAKER as Record<string, SIM.SakDef | undefined>, kl = SIM.KLAD_SLAG as string[];
     // en krona som är sval, så att ingen skulle välja den för värmens skull
     S.provkrona = { ...S.mossa_kaninskinn!, namn: 'Krona', grupp: 'provkrona', klad: { plats: 'huvud', varme: -0.1, dygn: 10, for: 'ledare', ambete: true } };
     kl.push('provkrona');
     const krona = S.provkrona!.klad!;
-    // en by där alla som plagget eget passar har ett på platsen (mössan, rocken; ingen behöver låna ledarens), och ämbetets plagg k ligger fritt i byn.
+    // en by där alla som plagget eget passar har ett på platsen (mössan, rocken; ingen behöver låna ledarens), och v[3] har gjort
+    // ämbetets plagg k den vanliga vägen (toolDone). Det ligger fritt i byn.
     // Den andra är ledare, så att den första får välja kläder före hen
     const by = (k: string, eget: string) => {
       const s = SIM.createState(3, START), v = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), l = v[1]!, plats = S[k]!.klad!.plats;
       s.ting = SIM.tingOf(s).filter(t => S[t.k]?.klad?.plats !== plats);
       const egna = SIM.living(s).filter(p => SIM.kladFor(s, p, eget)).map(p => { const t = SIM.newTing(s, eget, 1, p.id); t.bar = p.id; t.x = t.y = undefined; return t; });
       satLedare(s, l);
-      const t = SIM.newTing(s, k, 1, SIM.BYN); t.x = Math.floor(v[0]!.x); t.y = Math.floor(v[0]!.y);
+      const fore = new Set(SIM.tingOf(s)); SIM.toolDone(s, v[3]!, k);
+      const t = SIM.tingOf(s).find(q => !fore.has(q) && q.k === k)!; t.bar = t.hos = undefined; t.x = Math.floor(v[0]!.x); t.y = Math.floor(v[0]!.y);
       return { s, v, l, t, egna, plats };
     };
     const pa = (b: ReturnType<typeof by>, p: SIM.Person) => SIM.paSig(b.s, p).filter(t => SIM.kladPlatser(t.k).includes(b.plats));
+    // de som har plagget över att byta bort eller sälja (BRUK_PLAGG.over, och brukAv som handeln frågar)
+    const harOver = (s: SIM.State, k: string) => SIM.living(s).filter(p => SIM.BRUK_PLAGG.over!(s, p, k) || SIM.brukAv(k).over!(s, p, k)).map(p => p.id);
     // hela följden: ledaren tar det, avsätts, och nästa ledare tar det
     const foljd = (k: string, eget: string) => {
       const b = by(k, eget), { s, v, l, t } = b, nasta = v[2]!;
+      const byns = t.av === v[3]!.id && t.agare === SIM.BYN; let ingenOver = !harOver(s, k).length;
       SIM.stepKlader(s); SIM.stepKlader(s);
+      ingenOver &&= !harOver(s, k).length; // också medan ledaren har det på sig
       const ledaren = t.bar === l.id && pa(b, l).length === 1, av = b.egna.find(q => q.agare === b.l.id)!.bar === undefined;
       const andra = SIM.living(s).every(p => p === l || !pa(b, p).includes(t));
       SIM.slutarStyre(s, 'avsattes'); SIM.stepKlader(s);
+      ingenOver &&= !harOver(s, k).length;
       const tappat = t.bar === undefined, igen = pa(b, l).some(q => q.k === eget);
       satLedare(s, nasta); SIM.stepKlader(s);
       const gar = t.bar === nasta.id && pa(b, nasta).length === 1 && t.agare === SIM.BYN;
-      return { ledaren, av, andra, tappat, igen, gar };
+      ingenOver &&= !harOver(s, k).length;
+      return { byns, ingenOver, ledaren, av, andra, tappat, igen, gar };
     };
     const ord = (x: ReturnType<typeof foljd>) => Object.entries(x).filter(([, v]) => !v).map(([n]) => n).join(', ') || 'allt stämmer';
     const radRustning = (k: string, rust: string) => { // ledaren har en rustning på platsen
@@ -15817,6 +15825,19 @@ SCENARIER.ambetsplagg = {
       const reg = SIM.PLAGG.mantel.for === 'ledare' && !!SIM.PLAGG.mantel.ambete && kl.filter(k => SIM.kladAv(k)?.plagg === 'mantel').every(k => S[k]!.klad!.for === 'ledare' && !!S[k]!.klad!.ambete)
         && SIM.PLAGG_LIST.filter(pl => SIM.PLAGG[pl].ambete).join() === 'mantel';
       const kr = foljd('provkrona', 'mossa_kaninskinn'), ma = foljd('mantel_kaninskinn', 'rock_vargskinn');
+      // utan fältet ambete är plagget sömmarens, och hen har det över: det är fältet som gör det byns
+      delete krona.ambete;
+      let sommarens; try { const b = by('provkrona', 'mossa_kaninskinn'); sommarens = b.t.agare === b.v[3]!.id && harOver(b.s, 'provkrona').join() === String(b.v[3]!.id); } finally { krona.ambete = true; }
+      // byn vill ha en mantel åt ledaren, och ingen familj vill ha en egen, varken före eller efter att den sytts
+      const m = by('mantel_kaninskinn', 'rock_vargskinn'); m.s.styre!.sedan = m.s.now - 8 * SIM.DAY;
+      for (const q of m.v) if (q !== m.l) SIM.getRel(m.s, m.l, q).op = 90;
+      const vill = SIM.villAv(m.s, 'mantel'), P = SIM.PROJEKT.mantel!, egna = () => m.v.filter(p => P.egen!(m.s, [p], p) > 0).length;
+      const efter = egna(), bristEfter = P.brist(m.s); m.s.ting = SIM.tingOf(m.s).filter(t => t !== m.t);
+      const fore = egna(), bristFore = P.brist(m.s), rock = m.v.filter(p => { const s2 = m.s; s2.ting = SIM.tingOf(s2).filter(t => SIM.kladAv(t.k)?.plagg !== 'rock'); return SIM.PROJEKT.rock!.egen!(s2, [p], p) > 0; }).length;
+      // en by sparad innan plagget blev byns: sömmaren äger manteln och har den över
+      const g = by('mantel_kaninskinn', 'rock_vargskinn'); g.t.agare = g.v[3]!.id; const overForut = harOver(g.s, g.t.k).length; g.s.v = 94;
+      const ny = SIM.migrate(JSON.parse(SIM.serialize(g.s))), nyM = SIM.tingOf(ny).find(t => t.k === 'mantel_kaninskinn')!;
+      const uppgr = overForut === 1 && nyM.agare === SIM.BYN && !harOver(ny, nyM.k).length && SIM.tingOf(ny).filter(t => t.k === 'rock_vargskinn').every(t => t.agare !== SIM.BYN);
       const hjalm = radRustning('provkrona', 'jarnhjalm_jarn'), brynja = radRustning('mantel_kaninskinn', 'ringbrynja_jarn');
       // en varm krona: ingen annan tar den ändå
       krona.varme = 0.6;
@@ -15829,6 +15850,11 @@ SCENARIER.ambetsplagg = {
       let fri; try { fri = hamtar('provkrona'); } finally { krona.ambete = true; krona.for = 'ledare'; krona.varme = -0.1; }
       return [
         ['manteln har fälten for (ledare) och ambete i PLAGG, och varje mantel har dem från sin rad', reg],
+        [`kronan och manteln är byns när en bybo gjort dem (${ord(kr)}; ${ord(ma)})`, kr.byns && ma.byns],
+        [`ingen har kronan eller manteln över att byta bort, varken när den är ny, när ledaren bär den eller efter avsättningen (${ord(kr)}; ${ord(ma)})`, kr.ingenOver && ma.ingenOver],
+        [`en krona utan fältet ambete är sömmarens, och hen har den över (${sommarens ? 'ja' : 'nej'})`, sommarens],
+        [`byn vill ha en mantel åt ledaren (${vill}; bristen ${bristFore} före och ${bristEfter} efter att den sytts), men ingen familj en egen (${fore} före och ${efter} efter), som med rocken (${rock})`, vill === 1 && bristFore === 1 && bristEfter < 1 && fore === 0 && efter === 0 && rock > 0],
+        [`i en äldre by lämnas sömmarens mantel till byn, och rockarna är kvar hos sina ägare (${uppgr ? 'ja' : 'nej'})`, uppgr],
         [`ledaren byter mössan mot kronan, och ingen annan har den (${ord(kr)})`, kr.ledaren && kr.av && kr.andra],
         [`den avsatta ledaren tar av kronan och tar på sig mössan igen (${ord(kr)})`, kr.tappat && kr.igen],
         [`kronan går till nästa ledare och är byns (${ord(kr)})`, kr.gar],

@@ -10,7 +10,7 @@ import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
 import { kyrkaId } from './egendom';
 import { newTing } from './agande';
 import { BYN } from './egendom';
-import { isTool } from './saker';
+import { SAKER, isTool } from './saker';
 import { MATERIAL, isWall } from './byggnad';
 import { utanBuskar } from './mark';
 import { enOrd, stor } from './ord';
@@ -430,6 +430,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     const NYTT: Record<string, string> = { Matförrådet: 'Matförråd', Vedlagret: 'Vedlager', Materiallagret: 'Materiallager', Redskapsförrådet: 'Redskapsförråd', Utlagret: 'Utlager' };
     for (const z of [...s.lagren ?? [], ...(s.varld?.rader ?? []).flatMap(r => r.minne?.lager ?? [])]) { const [ord, nr] = (z.namn ?? '').split(' '); if (z.slag && NYTT[ord!]) z.namn = nr ? `${NYTT[ord!]} ${nr}` : NYTT[ord!]; }
   }],
+  [95, 'ämbetets plagg är byns (steg 16.3.512): en mantel som den som sydde den ägde i en äldre by lämnas till byn', s => { for (const t of s.ting ?? []) if (t.agare > BYN && SAKER[t.k]?.klad?.ambete) t.agare = BYN; }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)
