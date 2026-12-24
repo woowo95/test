@@ -374,11 +374,13 @@ export function fragaByn(s: State): number {
   for (const k of SIM.MATERIAL_LIST) { tal(SIM.materialBuffert(s, k)); tal(SIM.materialTak(s, k)); }
   for (const g of Object.keys(SIM.REDSKAPMAL)) tal(SIM.REDSKAPMAL[g]!(s));
   tal(SIM.morkaPlatser(s).length); tal(SIM.fronFamiljer(s)); tal(SIM.vildFronPlats(s)?.x); tal(SIM.faltSite(s, 6, 24)?.x); tal(SIM.blommaVill(s)); tal(SIM.vikter(s).length);
+  for (const v of SIM.handelslust(s).values()) tal(v);
   for (const r of gridOf(s).rooms) tal(SIM.rumTaggar(s, r).size);
   for (const k of ['samla', 'jakt', 'fiske'] as Kind[]) tal(SIM.prospect(s, k));
   for (const q of vuxna) {
     tal(SIM.familjSort(s, q)); tal(SIM.faltUppgift(s, q)); tal(SIM.resaPlan(s, q, SIM.foodDays(s), SIM.woodDays(s))?.sc);
     for (const x of vuxna) if (x !== q) tal(SIM.similarity(s, q, x));
+    tal(SIM.saknarNu(s, q).length); // det hen saknar, också för den som klockan inte räknat än
   }
   return sum;
 }
