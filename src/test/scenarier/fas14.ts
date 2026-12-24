@@ -594,7 +594,7 @@ SCENARIER.stanga = {
     if (k) { k.x = p.x; k.y = p.y; k.task = p.task = undefined; }
     const silv0 = SIM.formogenheter(s).egen.get(p.id) ?? 0;
     // en annan som kunde köpa, och vad hen skulle ge före försäljningen (steg 15.1.21)
-    const annan = SIM.living(s).find(q => !q.gast && q !== k && q !== p && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !SIM.foretagOf(s).some(x => x.ag === q.id)), forut = annan ? SIM.foretagHogst(s, f, annan.id) : 0;
+    const annan = SIM.living(s).find(q => !q.gast && q !== k && q !== p && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !SIM.foretagOf(s).some(x => x.ag === q.id) && SIM.foretagHogst(s, f, q.id) > 0), forut = annan ? SIM.foretagHogst(s, f, annan.id) : 0;
     delete s.foretagLart;
     SIM.iHelaForradet(() => { SIM.foretagMarknad(s); });
     const silv1 = SIM.formogenheter(s).egen.get(p.id) ?? 0;

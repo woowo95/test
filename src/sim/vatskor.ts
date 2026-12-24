@@ -110,7 +110,7 @@ export const arBehallare = (k: string) => (Object.values(VATSKOR) as VatskaDef[]
 export const karRymmer = (t: Ting) => karRymmerAv(t.k);
 // behållarna vätskan v ryms i (steg 16.3.210): listan i dess rad säger den minsta lerkruka som passar, och alla som är större går
 // också (krukorFran i kruka.ts), minst först; det andra (säcken, asken, tunnan) som i listan
-const passande = new Map<VatskaId, readonly string[]>();
+export const passande = new Map<VatskaId, readonly string[]>();
 export function passarI(v: VatskaId): readonly string[] {
   let r = passande.get(v);
   if (!r) {

@@ -34,7 +34,7 @@ export const sedBar = (v: number) => mittStapel(v);
 // det som format seden k (steg 9.2.5): de upplevelser invånarna minns som drar den, under vågen. Symbolen, en till tre pilar åt
 // det håll den drar (fler drar mer) och styrkan av 100; texten, med hur många som minns, när musen är över. Symbolen står i UPPLEVELSER (fältet ikon, steg 16.1.20)
 // raden är en upplevelse eller minnet av en död (steg 10.4.9)
-// invånarnas läggning (steg 11.1.11) är en rad som upplevelserna: personligheten, och föräldraskapet där det räknas
+// invånarnas läggning (steg 11.1.11) är en rad som upplevelserna; vad som ingår i den står i laggText
 // det som nyss hänt i byn (nyss, steg 16.3.324) är också en rad: följderna som ännu drar i var och en
 type Rad = { k?: string; nyss?: true; om?: { id: number; namn: string; i: string }; lagg?: true; n: number; vem: number[]; d: Record<Sed, number> };
 const radNamn = (r: Rad) => r.lagg ? 'Invånarnas läggning' : r.nyss ? 'Det som nyss hänt i byn' : r.om ? `Minnet av ${r.om.namn}` : upplevelseKort(r.k! as never);
@@ -67,12 +67,14 @@ export function sedFormat(k: Sed, alla = sedRader()) {
 // en sed som inte är upplåst (steg 11.1.14): en grå rad sist, likadant i Seder och Styre, utan att säga när den kommer
 export const lastSed = (namn: string) => `<li class="muted lastsed" title="Inte upplåst än">{sym_fragetecken} ${esc(namn)}</li>`;
 export const sedKlick = (k: Sed) => `class="klick falla" ${fallUt(`sed-${k}`, 'sed-')} title="${esc(SEDER[k].effect)}"`;
+// det som ingår i läggningens tal för seden k (laggning i sim/seder.ts, steg 16.3.529)
+const laggText = (k: Sed) => `${SEDER[k].andlighet ? 'Andligheten' : 'Personligheten'}${SEDER[k].foralder ? ', egna barn' : ''}, det man tagit efter av byn och det någon talat för, hos dem som har inflytande`;
 export function sedLista(k: Sed, alla = sedRader()) {
   if (!hjalpOppen(`sed-${k}`)) return '';
   const rader = radenFor(alla, k);
   const rad = (r: (typeof rader)[number]) => {
     const d = r.d[k], mot = (d > 0 ? SEDER[k].pos : SEDER[k].neg).toLowerCase(), vem = radVem(r, k);
-    return `<li>${radTecken(r)}<span><b>${esc(radNamn(r))}</b>: drar mot ${esc(mot)}, ${Math.max(1, Math.round(Math.abs(d) * 100))} av 100. <span class="muted">${r.lagg ? 'Personligheten hos dem som har inflytande, och föräldraskapet där det räknas' : `${r.nyss ? `Drar i ${vem.length}` : `${r.n} minns det`}: ${vem.map(p => pLink(p)).join(', ')}`}</span></span></li>`;
+    return `<li>${radTecken(r)}<span><b>${esc(radNamn(r))}</b>: drar mot ${esc(mot)}, ${Math.max(1, Math.round(Math.abs(d) * 100))} av 100. <span class="muted">${r.lagg ? laggText(k) : `${r.nyss ? `Drar i ${vem.length}` : `${r.n} minns det`}: ${vem.map(p => pLink(p)).join(', ')}`}</span></span></li>`;
   };
   return `<div class="sedlista"><p class="muted small">${esc(SEDER[k].effect)}</p>${rader.length ? `<ul>${rader.map(rad).join('')}</ul>` : '<p class="muted small">Inget som invånarna varit med om drar den här seden just nu.</p>'}</div>`;
 }

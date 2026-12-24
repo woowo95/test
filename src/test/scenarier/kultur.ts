@@ -14,7 +14,7 @@ import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
 import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kronika';
 import { lagTalHtml, styre as styreFlik, valAndelar } from '../../ui/flikar/styre';
-import { seder as sederFlik } from '../../ui/flikar/seder';
+import { sedLista, seder as sederFlik } from '../../ui/flikar/seder';
 import { religion as religionFlik } from '../../ui/flikar/religion';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { tal as talFlik } from '../../ui/flikar/tal';
@@ -1323,7 +1323,7 @@ SCENARIER.rostlista = {
   },
 };
 SCENARIER.sedlista = {
-  text: 'Steg 9.2.66: sederna går att trycka på. Ett tryck på en sed i Seder och i Styres vågskålar öppnar en lista under vågen med vad seden gör och en rad per upplevelse som drar den: namnet, åt vilket håll och hur mycket, och hur många och vilka som minns den. Ett tryck till stänger. Steg 16.3.324: det som nyss hänt i byn är en egen rad, så att raderna tillsammans är det vågen går mot: i en by där tre har stupat drar den mot Fred',
+  text: 'Steg 9.2.66: sederna går att trycka på. Ett tryck på en sed i Seder och i Styres vågskålar öppnar en lista under vågen med vad seden gör och en rad per upplevelse som drar den: namnet, åt vilket håll och hur mycket, och hur många och vilka som minns den. Ett tryck till stänger. Steg 16.3.324: det som nyss hänt i byn är en egen rad, så att raderna tillsammans är det vågen går mot: i en by där tre har stupat drar den mot Fred. Steg 16.3.529: raden för läggningen säger allt som ingår i dess tal',
   kor: () => {
     utanWebblasare();
     const s = createState(6, START), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0];
@@ -1375,8 +1375,28 @@ SCENARIER.sedlista = {
       return Math.max(...SIM.SED_LIST.map(x => Math.abs(Math.max(-1, Math.min(1, la[x] + dr.reduce((a, r) => a + r.d[x], 0))) - ma[x])));
     });
     const nyssBleknat = (() => { const g = SIM.cloneState(f); g.now += 5 * SIM.DAY; return SIM.sedDrag(g).find(r => r.nyss)?.d.krig ?? 0; })();
+    // steg 16.3.529: raden för läggningen säger allt som ingår i dess tal. Vad som ingår mäts i byn: byns sed, det någon talat för
+    // och ett eget barn läggs till var för sig, och texten ska nämna det som ändrar talet
+    const alltOppet = () => { const g = SIM.cloneState(s); g.styre!.oppna = [...SIM.SED_LIST]; return g; };
+    const med = (gor: (g: SIM.State) => void) => { const g = alltOppet(); gor(g); return SIM.sedLaggning(g); };
+    const skilda = (a: Record<SIM.Sed, number>, b: Record<SIM.Sed, number>) => new Set(SIM.SED_LIST.filter(x => Math.abs(a[x] - b[x]) > 1e-9));
+    const full = (d: number) => Object.fromEntries(SIM.SED_LIST.map(x => [x, d])) as Record<SIM.Sed, number>;
+    const barnTill = (g: SIM.State, foralder: boolean) => { for (const p of g.people) p.mother = p.father = undefined; if (foralder) g.people.at(-1)!.mother = l.id; };
+    const avArv = skilda(med(g => { for (const p of SIM.living(g)) p.sedArv = full(-0.5); }), med(g => { for (const p of SIM.living(g)) p.sedArv = full(0.5); }));
+    const avTal = skilda(med(g => { for (const p of SIM.living(g)) p.sedTal = { v: full(-0.3), t: g.now }; }), med(g => { for (const p of SIM.living(g)) p.sedTal = { v: full(0.3), t: g.now }; }));
+    const avBarn = skilda(med(g => barnTill(g, false)), med(g => barnTill(g, true)));
+    const visad = alltOppet(); for (const p of SIM.living(visad)) p.sedArv = full(0.5);
+    setByn(visad);
+    const laggRad = Object.fromEntries(SIM.SED_LIST.map(x => { tryck(`sed-${x}`); const h = sedLista(x); tryck(`sed-${x}`); return [x, h.match(/<li>(?:(?!<\/li>)[\s\S])*Invånarnas läggning[\s\S]*?<\/li>/)?.[0] ?? '']; })) as Record<SIM.Sed, string>;
+    const allaSeder = (f: (x: SIM.Sed) => boolean) => SIM.SED_LIST.filter(x => !f(x));
+    const utanArvTal = allaSeder(x => avArv.has(x) && avTal.has(x) && /tagit efter av byn/.test(laggRad[x]) && /någon talat för/.test(laggRad[x]));
+    const felBarn = allaSeder(x => !!laggRad[x] && avBarn.has(x) === /barn/.test(laggRad[x].replace(/<b>.*?<\/b>: drar mot [^,]*,/, '')));
+    const felAnde = allaSeder(x => (x === 'andlig') === /Andligheten/.test(laggRad[x]) && (x !== 'andlig') === /Personligheten/.test(laggRad[x]));
     setByn(s);
     return [
+      [`raden för läggningen nämner det man tagit efter av byn och det någon talat för, som båda ingår i talet i alla ${SIM.SED_LIST.length} seder (saknas i: ${utanArvTal.join(', ') || 'ingen'}; steg 16.3.529)`, !utanArvTal.length],
+      [`den nämner egna barn bara i de seder där ett barn ändrar talet (${[...avBarn].join(', ')}; fel i: ${felBarn.join(', ') || 'ingen'})`, avBarn.size > 0 && avBarn.size < SIM.SED_LIST.length && !felBarn.length],
+      [`för Världslig – Andlig säger den andligheten i stället för personligheten (fel i: ${felAnde.join(', ') || 'ingen'})`, !felAnde.length],
       [`efter tre stupade drar raden för det som nyss hänt mot Fred (${nyss?.d.krig.toFixed(3)}), och före fanns ingen sådan rad`, utanRad && !!nyss && nyss.d.krig < -0.05 && nyssUnder],
       [`listan säger vilka den drar i (${hosVem.length}) och inte de andra (${ovriga.length})`, hosVem.length > 0 && nyssRad.includes(`Drar i ${hosVem.length}`) && hosVem.every(p => nyssRad.includes(`data-id="${p.id}"`)) && !ovriga.some(p => nyssRad.includes(`data-id="${p.id}"`))],
       ['raden står också under vågskålarna i Styre', makt && !!iMakten],

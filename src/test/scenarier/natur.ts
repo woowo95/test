@@ -7,7 +7,7 @@ import { FOREST, isSoil } from '../../sim/vag';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { sjo as sjoFlik } from '../../ui/flikar/sjo';
 import { setByn, ui } from '../../ui/lage';
-import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat, smygPlats, jaktKlart, smygTill } from './hjalp';
+import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat, smygPlats, jaktKlart, smygTill, vittjaHem } from './hjalp';
 
 // en vargflock med n vargar som stryker omkring vid (x, y) med hungern hunger, med nästa nummer i byn och det som står i mer
 const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
@@ -2957,7 +2957,7 @@ SCENARIER.mjarde = {
     const m = SIM.sattUtMjarde(s, p)!;
     const ute = !!m && SIM.strandNu(s)[m.y * SIM.W + m.x] === 1;
     m.fisk = { mort: 2 }; m.n = 2;
-    SIM.vittja(s, p, m);
+    vittjaHem(s, p, m);
     const fick = SIM.amountOf(s, 'mort') === 2 && m.n === 0;
     // rensa
     let napp = 0; for (let i = 0; i < 400; i++) if (SIM.valjFisk(s, p, m.x, m.y, true) === 'mort') napp++;
@@ -3035,7 +3035,7 @@ SCENARIER.hantverk7 = {
     const rader = SIM.TILLVERKA_LIST.every(k => { const d = SIM.TILLVERKA[k]; return (!!SIM.SAKER[d.ger] || d.ger in SIM.VATSKOR) && !!SIM.ACTS[d.act] && d.n >= 1; });
     const ortkok = SIM.STATIONER.ortkok.gor.length >= 4 && SIM.RECEPT.salva.av!.rolleka === 2 && SIM.RECEPT.lader.av!.talg === 1;
     const sn = SIM.sattUt(s, p, 'snara')!, ute = !!sn && !SIM.iByn(s, sn.x, sn.y);
-    sn.fisk = { vilt: 1 }; sn.n = 1; SIM.vittja(s, p, sn);
+    sn.fisk = { vilt: 1 }; sn.n = 1; vittjaHem(s, p, sn);
     const fick = SIM.amountOf(s, 'vilt') >= 1;
     const plagg = ['byxor', 'mossa', 'snoskor', 'halsband', 'tunika', 'skjorta'].every(k => !!(SIM.PLAGG as Record<string, unknown>)[k]);
     const byxor = SIM.PLAGG.byxor.plats === 'ben' && SIM.PLAGG.byxor.varme > 0, sko = SIM.PLAGG.snoskor.plats === 'fotter';

@@ -1,4 +1,4 @@
-import { FYND, harmarkKarta, setNarvaro, shoreOf, skyggOf, viltStart } from './fynd';
+import { FYND, harmarkKarta, setNarvaro, setViltPlats, shoreOf, skyggOf, viltStart } from './fynd';
 import { getMap, hash, perKarta } from './karta';
 import { groundOf, startGround } from './mark';
 import { FOREST, isSoil } from './vag';
@@ -290,7 +290,6 @@ export const RADJUR = balans('radjur', {
   dod: 0.35, // ett rådjur dör av träffar av den här graden sammanlagt (kaninen: JAKT.dod)
   jaktR: 14, // en jägare med spjut går hellre mot ett rådjur än en kanin om det finns ett inom så här många rutor
   anfall: 0, // rådjuret vänder sig aldrig mot jägaren
-  vagR: 5, // rådjur inom så här många rutor från fångstgropen kan falla i den (steg 13.4.3)
 });
 export const VILDSVIN = balans('vildsvin', {
   vaxer: 0.12, invandrar: 0.02, // beståndet växer tillbaka (steg 16.2.5): kultingarna kommer en gång om året
@@ -332,6 +331,10 @@ const platserAv = (f: FlockArt) => flockPlatser[f.art] ??= perKarta((seed): numb
   markRutor(seed, Math.max(1, f.tal.kant), f.tal.hemAvst, f.plats === 'skog', (i, iSkog, vidSkog) => { if (f.plats === 'skog' ? iSkog : !iSkog && vidSkog) ut.push(i); });
   return ut;
 });
+// platserna som en karta, 1 där en flock kan dyka upp: lagret i värmekartan (steg 16.3.517, FYND) är samma platser som flocken väljer
+// bland, och de är alla lika troliga
+const somKarta = (rutor: (seed: number) => readonly number[]) => perKarta(seed => { const v = new Uint8Array(W * H); for (const i of rutor(seed)) v[i] = 1; return v; });
+for (const f of FLOCK_LIST()) { const karta = somKarta(seed => platserAv(f)(seed)); setViltPlats(f.art, (s, i) => karta(s.seed)[i]); }
 // jordrutorna minst hemAvst rutor från byplatsen, så som marken var när byn grundades, med om rutan är skog och (när
 // baraSkog inte är satt) om en öppen ruta har skog inom k rutor: platserna för flockarna och fåglarna
 function markRutor(seed: number, k: number, hemAvst: number, baraSkog: boolean, gor: (i: number, iSkog: boolean, vidSkog: boolean) => void) {
@@ -455,13 +458,6 @@ export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: n
   return kastade(s, t, vt, out);
 }
 export const radjurOf = (s: State, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean) => flockOf(s, FLOCKARTER.radjur, t, folk, bara);
-// rådjurens väg (steg 13.4.3, fångstgropen): hur många rådjur i grupperna som håller till inom RADJUR.vagR rutor från
-// rutan nu (en funktion av rutan, med grupperna räknade en gång), och hur många rådjur som står där. fangaRadjur: det
-// närmaste rådjuret inom avståndet faller i gropen och är borta ur flocken
-export const radjurVagNu = (s: State) => { const gs = radjurGrupper(s); return (x: number, y: number) => gs.reduce((a, g) => a + (Math.hypot(g.x - x - 0.5, g.y - y - 0.5) <= RADJUR.vagR ? g.n : 0), 0); };
-const naraRadjur = (s: State, x: number, y: number) => radjurOf(s).filter(d => Math.hypot(d.x - x - 0.5, d.y - y - 0.5) <= RADJUR.vagR);
-export const radjurNara = (s: State, x: number, y: number) => naraRadjur(s, x, y).length;
-export function fangaRadjur(s: State, x: number, y: number) { const d = naraRadjur(s, x, y).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (d) dodaDjur(s, d.id); }
 // alla flockarters djur
 export const flockdjurOf = (s: State, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (f: FlockArt, x: number, y: number) => boolean) =>
   FLOCK_LIST().flatMap(f => flockOf(s, f, t, folk, bara && ((x, y) => bara(f, x, y))));
@@ -507,6 +503,8 @@ const fagelPlatser = perKarta((seed): { i: number; u: number }[] => {
   markRutor(seed, FAGEL.kant, FAGEL.hemAvst, false, (i, iSkog, vidSkog) => ut.push({ i, u: iSkog ? 2 : vidSkog ? 0 : 1 }));
   return ut;
 });
+const fagelKarta = somKarta(seed => fagelPlatser(seed).map(p => p.i));
+setViltPlats('fagel', (s, i) => fagelKarta(s.seed)[i]);
 const fagTid = (k: number) => (k * FAG_LIV) / FAGEL.grupper;
 export interface Fagelflock extends Kaningrupp { u: number } // u: utseendet (FAGEL_UTSEENDE)
 function fagStart(s: State, k: number, e: number): { x: number; y: number; n: number; u: number } | undefined {
@@ -623,6 +621,27 @@ function bjornBuskar(s: State): number[] {
   for (let i = 0; i < W * H; i++) if (busksort(g, i)?.bar && Math.hypot((i % W) - m.fire.x, Math.floor(i / W) - m.fire.y) >= BJORN.hemAvst) ut.push(i);
   return ut;
 }
+// ställena björnen väljer nästa mål bland vid tiden t, och hur ofta den tar vart och ett slag: bärbuskarna när bären är mogna,
+// annars stranden. Under istiden finns ingen björn
+const barMogna = (s: State, t: number) => (FYND.bar.arstid?.[ageIndex(s, t)] ?? 0) >= 1;
+const barAndel = (s: State, t: number, buskar: readonly number[]) => barMogna(s, t) && buskar.length ? BJORN.bar : 0;
+const bjornBorta = (s: State, t: number) => ageIndex(s, t) === ISTID;
+// björnens lager i värmekartan (steg 16.3.517): samma ställen, vart och ett med hur ofta björnen väljer slaget. Räknas en gång i timmen
+const bjornKartor = tvaDelar<{ tim: number; v: Float32Array }>();
+function bjornKarta(s: State) {
+  const tim = Math.floor(s.now / HOUR), d = egen(bjornKartor);
+  let c = d.get(s);
+  if (c?.tim === tim) return c.v;
+  const v = new Float32Array(W * H);
+  if (!bjornBorta(s, s.now)) {
+    const buskar = bjornBuskar(s), del = barAndel(s, s.now, buskar);
+    for (const i of bjornStrand(s.seed)) v[i] += 1 - del;
+    for (const i of buskar) v[i] += del;
+  }
+  d.set(s, c = { tim, v });
+  return v;
+}
+setViltPlats('bjorn', (s, i) => bjornKarta(s)[i]);
 // går vägen från a till b över land
 // (varje ruta linjen går genom, också den den bara skär ett hörn av)
 function overLand(vt: Uint8Array | number[], a: { x: number; y: number }, b: { x: number; y: number }) {
@@ -657,8 +676,7 @@ function bjornVag(s: State, t: number): Bjornmal[] | null {
     const bar = bjornBuskar(s), vt = vattenNu(s), t1 = t0 + 24 * HOUR;
     let at = t0, fore: { x: number; y: number } | undefined;
     for (let k = 0; at < t1 && k < 200; k++) {
-      const mogna = (FYND.bar.arstid?.[ageIndex(s, at)] ?? 0) >= 1;
-      const lista = mogna && bar.length && hash(salt, k, 2) < BJORN.bar ? bar : fisk;
+      const mogna = barMogna(s, at), lista = hash(salt, k, 2) < barAndel(s, at, bar) ? bar : fisk;
       let i = lista[Math.floor(hash(salt, k, 3) * lista.length)];
       if (fore) {
         const f0 = fore;
@@ -679,7 +697,7 @@ function bjornVag(s: State, t: number): Bjornmal[] | null {
 // björnen vid tiden t, om det finns en: borta under istiden och de år den inte kommer, och när den fällts (steg 6.6.6).
 // ater: den äter bär eller fiskar just nu
 export function bjornarOf(s: State, t = s.now, bara?: (x: number, y: number) => boolean): (Djur & { ater?: 'bar' | 'fisk' })[] {
-  if (ageIndex(s, t) === ISTID) return [];
+  if (bjornBorta(s, t)) return [];
   const vag = bjornVag(s, t);
   if (!vag?.length) return [];
   const id = BJ_G * 8 + yearNo(s, t);

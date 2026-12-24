@@ -623,6 +623,7 @@ SCENARIER.kista = {
     const q = living(s).find(r => r !== p && !SIM.tingOf(s).some(t => SIM.iSlag(t.k, 'yxa') && t.agare === r.id)) ?? q0;
     const yxa = egna[0]; yxa.vid = k?.id; yxa.x = k?.x; yxa.y = k?.y; yxa.hos = undefined;
     const iKistan0 = new Set(SIM.tingOf(s).filter(t => t.agare === p.id && iKistan(t)).map(t => t.id)); // p kan ha två yxor i kistan: q tar någon av dem
+    s.ting = SIM.tingOf(s).filter(t => !SIM.iSlag(t.k, 'yxa') || t.agare === p.id); // bara p:s yxor går att låna: p kan ha bytt bort en, och den nya ägarens tas annars
     const tagen = take(s, q, 'yxa'), tog = !!tagen && iKistan0.has(tagen.id);
     q.task = undefined; tidyTools(s); placeTools(s);
     const tillbaka = !!tagen && iKistan(tagen);

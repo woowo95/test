@@ -116,7 +116,17 @@ Kvar från 16.1:
 
 - verkstad (kortet b16-3-mobelprov) och forsoning (kortet b16-3-forsoning): väntar på Björns svar.
 - rovarstrid (kortet b16-3-rovarstrid, röd i 6 av 140 slumpföljder) och stridplats (kortet b16-3-477, röd i 12 av 20): gröna i den vanliga följden, väntar på Björns svar.
-- flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas i 16.3.537 på r163-motor.
+- flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas i 16.3.537 på r163-motor (7c6817b8), som väntar på Björns svar på kortet b16-3-537. Rött på r163-hop2 så länge; provet ändras inte.
+- Från alla korta på ce12ee93 (1 476 gröna, 17 röda). Fyra var fel uppställda och är rättade (stanga, kista, helskala, karrad), och djurethalls var ett fel i spelet som är rättat. Kvar, jämfört med f4bd5176 (före r163-kunskap) i fyra andra slumpföljder:
+  - kudde: röd i alla följder efter r163-kunskap (den fjärde hann inte klart), grön i alla före. Täcket och kudden görs inte på 72 timmar (tre dygn, tre år i spelet).
+  - linstart: röd i den vanliga och 2 av 4 andra, grön i alla före.
+  - verkstadshylla: röd i den vanliga och 1 av 4 andra, grön i alla före.
+  - tradorr: sämre med r163-kunskap. Röd i 8 av 9 slumpföljder efter (dc38a171), i 4 av 9 före. Vargarna vid den stängda dörren.
+  - utlager: sämre med r163-kunskap. Röd i 4 av 6 slumpföljder efter, grön i alla 6 före. Fröna hinner inte till utlagret på 24 timmar.
+  - stalle: sämre med r163-kunskap. Röd i 2 av 6 slumpföljder efter, grön i alla 6 före. En som samtalar går i bilden.
+  - flagga: röd efter r163-kunskap, grön före: byn skördar vejden men väver inget baner inom 72 timmar. Vaktens larm i provet är borta sedan eae8972b.
+  - agarvaror (långt): raden om röllekan väntar på Björns svar på kortet b16-3-rolleka.
+  - brinner och forsonsed: slump, röda i den vanliga följden men gröna i fyra andra. Före var de röda i den vanliga, och forsonsed dessutom i 1 av 4 andra.
 - kravsredskap: slumpkänsligt redan på r163-prov (585c3728). Byn gräver inte alltid gropen, eller gör inte spaden, inom 96 timmar (fyra dygn, fyra år i spelet): röd i 2 av 4 andra slumpföljder där, och i den vanliga och 1 av 4 andra på r163-hop2. De andra raderna är gröna. Provchatten tar det.
 - strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.540 på r163-prov.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
@@ -194,6 +204,35 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
 
+## Steg 16.3.511 Ledarens mantel värmer som en kappa
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.512 Ämbetets plagg är en rad i registret
+
+- `npm run samma` (steget ber om den) mot 16.3.511. Så länge byn varken har eller vill ha en mantel (ledaren har inte suttit en tidsålder, 7 dygn, med mer än hälften av legitimiteten) ska byarna vara lika. Därefter väntas detta skilja, och det är rätt: manteln är byns och inte sömmarens (`toolDone` i redskap.ts), så ingen enskild byter, säljer eller ärver den, och den räknas i byns egendom (bara byn själv kan sälja den, när den är över och ingen leder byn), och ingen familj vill sy en egen (`egen` i projekt.ts), så att byn syr färre mantlar. Skiljer något före det är det ett fel.
+
 ## Steg 16.3.448 Projekten och husen vägs mot de andra raderna på Förbättra (ändrar byarna)
 
 - Kör i testrundan efter steget: `npm run likhet` och hela byns utveckling igen (`npm run koll` och `npm run balans -- 24 35`, 24 byar i 35 dygn, 35 år i spelet, fem veckor i verkligheten). Se efter att stationerna och redskapen fortfarande görs, att husen byggs ut och om, och att ingen gräns i Gränserna för balansen bryts. Spelet ska inte vara oförändrat, så `npm run samma` ger skillnader.
+
+## Steg 16.3.527 Vuxnas upplevelser bleknar också i sederna (ändrar byarna)
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Spelet ska inte vara oförändrat från det första dygn då en vuxens upplevelse bleknat ett steg utan att glömmas (15 dygn, 15 år i spelet, drygt två veckor i verkligheten), så `npm run samma` ger skillnader därefter.
+
+## Steg 16.3.528 Vanan gäller målet, inte metoden (ändrar byarna)
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Spelet ska inte vara oförändrat från den första gången någon fällt, huggit eller grävt torv, så `npm run samma` ger skillnader därefter.
+
+## Steg 16.3.529 Raden för läggningen säger allt som ingår i den
+
+- `npm run samma` mot 16.3.528. Spelet ska vara helt oförändrat: bara texten i fliken Seder ändras, och föräldraskapet och andligheten läses nu ur fälten `foralder` och `andlighet` på sedens rad i SEDER i stället för ur villkor i koden. Skiljer något är det ett fel.
+
+## Steg 16.3.516 Fångstgropen fångar de stora djur som går där
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med fällor: gropen tar också vildsvin, och fångsten ur alla fällor bärs hem av den som vittjar i stället för att ligga i förrådet direkt). Inget sparat fält ändras. För långa för molnet; scenariot `gropvilt` är grönt.
+- Balansen: chansen `MJARDE.gropFangst` 0,05 per timme är densamma för ett vildsvin som för ett rådjur, och turerna hem med fångsten ur fällorna tar tid som de inte tog förut. Se i fasens Balans hur ofta fällorna vittjas och hur mycket vildsvin groparna ger.
+
+## Steg 16.3.517 Djurfiltret visar alla vilda djur
+
+- Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.

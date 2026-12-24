@@ -353,6 +353,13 @@ function blekna(s: State, p: Person) {
   p.upp = kvar;
   raknaPot(p);
 }
+// hur stor del av upplevelsen som är kvar (0–1, steg 16.3.527): stegen kvar tills blekna glömmer den, av dem och stegen den redan
+// bleknat. Barndomen står kvar helt. Sederna drar med den delen (seder.ts)
+export function uppKvar(u: Upplevelse) {
+  if (!vuxenUpp(u) || !u.b) return 1;
+  const kvar = Math.max(Math.ceil(Math.abs(u.n ?? 0) / UPPV.bleknaAnde), ...Object.values(u.e).map(v => Math.abs(v ?? 0)));
+  return kvar / (kvar + u.b);
+}
 // en gång i timmen (steg.ts, utan att ändra någon annans slump): nära svält eller köld, svårt sjuk, lek och trygghet
 // det man kan vara nära att dö av: nära svält, köld och svårt sjuk
 const NARA_DODEN: [UpplevelseTyp, (p: Person, now: number) => boolean][] = [

@@ -116,6 +116,7 @@ export interface ActDef {
   under?: Partial<Record<Task['phase'], string>>; // undertexten efter namnet på väg dit, där och på väg hem (underText, steg 3.10.3)
   // arbete för byn: färdigheten som övas. Är den samma som handlingen väljs arbetet i val.ts efter byns behov
   arbete?: Skill;
+  vanaMal?: Skill; // målet vanan räknas i (sammaMal nedan, steg 16.3.528): sätten att nå samma mål ger en vana ihop. Saknas = handlingen är sitt eget mål
   bas?: number; sasong?: number[]; egenskap?: Stat; // hur mycket en arbetstimme ger, per tidsålder, och egenskapen som hjälper
   fart?: number; // samlandet (steg 2.12.4): så många gånger fortare går arbetet, både det platsen ger och det man hittar där (svamp, mossa, frön), så att en full börda samlas på 10–20 minuter. Platsen töms lika mycket per bär, och rundan går vidare till nästa ruta
   // arbetet fyller byns förråd av mat eller ved, och förrådet avgör hur mycket arbetet behövs (bestWork i val.ts, steg 2.12.3)
@@ -268,8 +269,8 @@ const DEF = {
   // vattensäcken (steg 2.10.1, torst.ts): fylls vid vattnet och bärs till den som inte kan gå. Den slits en gång per tur
   vatten: { namn: 'Hämtar vatten', yrke: 'Vattenbärare', egenTid: true, tecken: '🫗', foljer: { fas: 'back' }, under: { go: 'fyller vattensäcken', back: 'bär vatten' }, redskap: { vattensack: { tar: 'Tar vattensäcken.', haller: 150, kravs: true }, lerkruka_mellan: { tar: 'Tar en lerkruka.', haller: 150 } }, slits: { enhet: 'turer med vatten', per: 'gang' }, framme: true }, // eller i en mellanstor lerkruka (steg 9.4.12)
   kol: { namn: 'Hämtar kol ur den slocknade elden', tecken: '⚫', plats: 'kol' },
-  falla: { namn: 'Fäller ett träd med yxa', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, fart: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd', per: 'gang' }, arbete: 'ved', takt: 0, avSkog: true, tungt: true, framme: true },
-  hugga: { namn: 'Hugger ved av ett fällt träd', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, ger: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd' }, arbete: 'ved', ger: 'ved', takt: 20, tungt: true },
+  falla: { namn: 'Fäller ett träd med yxa', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, fart: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd', per: 'gang' }, arbete: 'ved', vanaMal: 'ved', takt: 0, avSkog: true, tungt: true, framme: true },
+  hugga: { namn: 'Hugger ved av ett fällt träd', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, ger: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd' }, arbete: 'ved', vanaMal: 'ved', ger: 'ved', takt: 20, tungt: true },
   // virket (steg 4.5.5.2): kluvna stockar ur en fälld stam, till stationerna och möblerna. Ett projekt (projekt.ts)
   klyva: { namn: 'Klyver virke ur ett fällt träd', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, ger: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd' }, arbete: 'ved', ger: 'virke', takt: 5, tungt: true },
   yxa: { rorelse: 'flinta', namn: 'Gör en yxa av en pinne och flinta', slag: 'hantverk', hantverk: true, plats: 'station' },
@@ -433,7 +434,7 @@ const DEF = {
   lera: { rorelse: 'grava', namn: 'Gräver lera', yrke: 'Krukmakare', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // vid stranden (lera.ts, steg 9.4.10)
   plockaMossa: { namn: 'Plockar mossa', slag: 'samla', arbete: 'samla', takt: 0, framme: true }, // i myren, för hand (mossa.ts, steg 12.1.6)
   malm: { rorelse: 'grava', namn: 'Gräver malm', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren (malm.ts, steg 12.1.2)
-  torv: { rorelse: 'grava', namn: 'Gräver torv', slag: 'tra', arbete: 'ved', ger: 'blottorv', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren, när byn behöver ved (torv.ts, steg 12.1.3)
+  torv: { rorelse: 'grava', namn: 'Gräver torv', slag: 'tra', arbete: 'ved', vanaMal: 'ved', ger: 'blottorv', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren, när byn behöver ved (torv.ts, steg 12.1.3)
   kola: { namn: 'Kolar', yrke: 'Kolare', slag: 'hantverk', fardighet: 'smide', tungt: true, plats: 'station', verb: 'kolar' }, // vid kolmilan (brann.ts, steg 12.2.1)
   blasa: { namn: 'Blåser järn', yrke: 'Smed', slag: 'hantverk', fardighet: 'smide', tungt: true, plats: 'station', verb: 'blåser' }, // vid blästerugnen (brann.ts, steg 12.2.3)
   jarnhjalm: { rorelse: 'smida', namn: 'Smider en järnhjälm', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, ringbrynja: { rorelse: 'smida', namn: 'Smider en ringbrynja', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, // i smedjan (steg 12.2.9)
@@ -512,6 +513,12 @@ export const harYrke = (a: Act, yrke: string) => { const y = ACTS[a].yrke; retur
 export const isWork = (a: Act) => ACTS[a].arbete !== undefined;
 // arbetena som väljs efter byns behov (de andra är sätt att göra dem, t.ex. att fälla och hugga är vedarbete med yxa)
 export const WORK = ACT_LIST.filter(a => ACTS[a].arbete === a);
+// vanan gäller målet, inte metoden (steg 16.3.528): handlingarna med samma mål som act, act själv inräknad (fältet vanaMal).
+// Lusten och skälet "Brukar göra det" i val.ts räknar vanan över dem; yrkestaggarna och tårtan räknar varje handling för sig
+const vanaMalet = (a: Act): string => ACTS[a].vanaMal ?? a;
+const SAMMA_MAL: Record<string, Act[]> = {};
+for (const a of ACT_LIST) (SAMMA_MAL[vanaMalet(a)] ??= []).push(a);
+export const sammaMal = (a: Act): readonly Act[] => SAMMA_MAL[vanaMalet(a)];
 // den som prövar sig fram säger vad hen försöker komma på (steg 9.2.106; teknik.ts sätter texterna när modulen laddas)
 export const forsokVad: Record<string, string> = {};
 // den som gömmer sig eller väntar med vapen gör det mot hotet på uppgiften (steg 12.1.56 och 16.3.128): namnet ur handlingens

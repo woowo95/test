@@ -2,7 +2,7 @@
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, medTal, jaktFran, smygPlats, jaktKlart, smygTill, byggKlart, byggare, kor, klockan, medBank, setMat, tandEld, testBy, bearbetaVid, harHamtat, medHus, setFood } from './hjalp';
+import { SCENARIER, medTal, jaktFran, smygPlats, jaktKlart, smygTill, byggKlart, byggare, kor, klockan, medBank, setMat, tandEld, testBy, bearbetaVid, harHamtat, medHus, setFood, vittjaHem } from './hjalp';
 
 // en landruta i byns närhet, d rutor öster om mitten (eller närmast efter)
 const landVid = (s: SIM.State, d: number) => {
@@ -458,7 +458,7 @@ SCENARIER.djurmotgang = {
 SCENARIER.bur = {
   text: 'Steg 10.10.13: buren. Den görs vid fångstbänken av fyra grenar och två rep, sätts ut i skogen utanför byn och fångar en kulting med chansen 0,002 i timmen för varje vildsvin nära den (steg 16.3.514). Den som vittjar bär hem kultingen levande, och den blir en ung gris som hen äger och som går lös i byn',
   kor: () => {
-    const { RECEPT, FALLOR, STATIONER, TEK, sattUt, vittja, stepBoskap, tamdjurOf, tamUte, tamAlder, tamArt, living, ageOf, ALDER, iByn } = SIM;
+    const { RECEPT, FALLOR, STATIONER, TEK, sattUt, stepBoskap, tamdjurOf, tamUte, tamAlder, tamArt, living, ageOf, ALDER, iByn } = SIM;
     const s = createState(6, START); klockan(s, 10);
     const p = living(s).find(q => ageOf(q, s.now) >= ALDER.vuxen)!;
     const r = RECEPT.bur, recept = r.av.grenar === 4 && r.av.rep === 2 && r.min === 4;
@@ -466,7 +466,7 @@ SCENARIER.bur = {
     const bank = STATIONER.fangstbank.gor.includes('bur') && STATIONER.fangstbank.bara.includes('bur');
     const f = FALLOR.bur, fall = f.fangst === 0.002 && f.plats === 'skog' && f.arter?.join() === 'vildsvin' && f.ger?.(s, p, 0, 0) === 'kulting' && f.slits > 0;
     const m = sattUt(s, p, 'bur')!, ute = !!m && !iByn(s, m.x, m.y);
-    m.fisk = { kulting: 1 }; m.n = 1; vittja(s, p, m); stepBoskap(s);
+    m.fisk = { kulting: 1 }; m.n = 1; vittjaHem(s, p, m); stepBoskap(s);
     const g = tamdjurOf(s).find(d => d.art === 'gris');
     const ung = !!g && tamAlder(s, g) < tamArt('gris').vuxen, agd = g?.agare === p.id, los = !!g && tamUte(s).includes(g);
     const kvar = SIM.amountOf(s, 'kulting');

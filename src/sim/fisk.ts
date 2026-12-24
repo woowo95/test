@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { forstaGang, count, living, log } from './folk';
 import { Lager, richness, takeFrom } from './fynd';
-import { arbetetGav, isStored, laggPaRutan, put } from './lager';
+import { isStored, laggPaRutan } from './lager';
 import { ingenHar, newTing, tingOf, type Ting } from './agande';
 import { BYN } from './egendom';
 import { laggRedskap, usesTool } from './handlingar';
@@ -9,15 +9,16 @@ import { isTool } from './saker';
 import type { SakMinne } from './berattelser';
 import { ageIndex } from './tid';
 import { chansPer, rnd } from './slump';
-import { H, Person, State, T, W, inMap } from './typer';
+import { H, Person, State, T, Task, W, inMap } from './typer';
 import { gridOf } from './byggnad';
 import { getMap } from './karta';
 import { iByn } from './omrade';
 import { kvHaller } from './kvalitet';
 import { iVattnetNu, strandNu } from './sjo';
 import { djurDodat } from './seder';
-import { type VildArt, fangaRadjur, radjurNara, radjurVagNu, taVilt, viltInom, viltNara, viltVag } from './djur';
+import { type VildArt, taVilt, viltInom, viltNara, viltVag } from './djur';
 import { DJUR, type Djurart } from './redskap';
+import { rymsDjuret, styckaFallt } from './styckning';
 
 // ---------- fiskarterna (steg 7.4.3) ----------
 // Varje art är en rad: hur gärna den nappar under varje årstid (Istid, Vårtid, Sommartid, Hösttid) och hur mycket den sliter på
@@ -38,7 +39,7 @@ export const FISKAR: Record<string, FiskDef> = {
 export const MJARDE = balans('mjarde', {
   viltR: 5, // så nära (rutor) fällan ett djur ska vara för att kunna gå i den (steg 16.3.514)
   snaraFangst: 0.0037, snaraSlit: 0.25, // snaran: chansen per timme för varje hare och fågel inom viltR rutor (steg 16.3.514), och hur mycket den slits per fångst (steg 7.5.10)
-  gropFangst: 0.05, // fångstgropen (steg 7.5.11): chansen per timme för varje rådjur som går inom RADJUR.vagR rutor (steg 13.4.3)
+  gropFangst: 0.05, // fångstgropen (steg 7.5.11): chansen per timme för varje stort djur (arterna på gropens rad i FALLOR) inom viltR rutor (steg 13.4.3 och 16.3.516)
   burFangst: 0.002, // buren (steg 10.10.13): chansen per timme att en kulting går in, för varje vildsvin inom viltR rutor (steg 16.3.514)
   sattMin: 2, // minuter att sätta ut en färdig fälla på platsen (steg 16.3.195)
   sattUtR: 40, // så långt bort letar man högst efter en plats för fällan
@@ -77,14 +78,13 @@ export function valjFisk(s: State, p: Person, x: number, y: number, iMjarde = fa
 // En fälla för vilda djur säger vilka arter den tar (arter, steg 16.3.514): chansen gäller varje sådant djur inom MJARDE.viltR rutor,
 // vilket det blir följer vilka som är där, och djuret är borta ur sin grupp. Det ger det fällda djuret (DJUR), om raden inte säger
 // något annat (ger). lager = lagret i värmekartan som ger chansen (utan arter) och platsen. En fälla för arter utan lager sätts där
-// arterna går. rik = det som kan fångas nära nu, vag = var djuren går nu, för platsen, och fangad = djuret som fångades är borta
-// (gropen, steg 13.4.3). gravs: grävs där den ska ligga, med benspaden (fångstgropen, steg 10.2.84)
-export interface FallaDef { namn: string; namnDen: string; plats: 'strand' | 'skog'; lager?: Lager; arter?: readonly VildArt[]; fangst: number; ger?: (s: State, p: Person, x: number, y: number) => string; slits: number; gravs?: true; rik?: (s: State, x: number, y: number) => number; vag?: (s: State) => (x: number, y: number) => number; fangad?: (s: State, x: number, y: number) => void }
+// arterna går. En art till i en fälla är ett namn till på raden (steg 16.3.516). gravs: grävs där den ska ligga, med benspaden (fångstgropen, steg 10.2.84)
+export interface FallaDef { namn: string; namnDen: string; plats: 'strand' | 'skog'; lager?: Lager; arter?: readonly VildArt[]; fangst: number; ger?: (s: State, p: Person, x: number, y: number) => string; slits: number; gravs?: true; }
 export const FALLOR: Record<string, FallaDef> = {
   mjarde: { namn: 'Mjärde', namnDen: 'Mjärden', plats: 'strand', lager: 'fiske', fangst: MJARDE.fangst, ger: (s, p, x, y) => valjFisk(s, p, x, y, true), slits: 0 },
   snara: { namn: 'Snara', namnDen: 'Snaran', plats: 'skog', lager: 'jakt', arter: ['kanin', 'fagel'], fangst: MJARDE.snaraFangst, slits: MJARDE.snaraSlit },
   bur: { namn: 'Bur', namnDen: 'Buren', plats: 'skog', arter: ['vildsvin'], fangst: MJARDE.burFangst, ger: () => 'kulting', slits: MJARDE.snaraSlit }, // där vildsvinen går; kultingen bärs hem levande och blir byns gris (steg 10.10.13)
-  grop: { namn: 'Fångstgrop', namnDen: 'Fångstgropen', plats: 'skog', fangst: MJARDE.gropFangst, ger: () => 'radjur', slits: 0, gravs: true, rik: radjurNara, vag: radjurVagNu, fangad: fangaRadjur }, // där rådjuren går (steg 13.4.3)
+  grop: { namn: 'Fångstgrop', namnDen: 'Fångstgropen', plats: 'skog', arter: ['radjur', 'vildsvin'], fangst: MJARDE.gropFangst, slits: 0, gravs: true }, // där de stora djuren går (steg 13.4.3 och 16.3.516)
 };
 export interface Mjarde { id: number; k?: string; x: number; y: number; ag: number; fisk: Record<string, number>; n: number; c?: number; q?: number; ber?: SakMinne } // q: kvaliteten (kvalitet.ts), som delar slitaget per fångst (steg 16.2.3)
 export const mjardarOf = (s: State) => (s.mjardar ??= []);
@@ -97,7 +97,7 @@ export const slitPer = (m: Mjarde) => FALLOR[m.k ?? 'mjarde'].slits / kvHaller(m
 // det som kan fångas i fällan nu: djuren av fällans arter kring den, och hur mycket fångstens chans per timme gångras med
 function bytenNara(s: State, d: FallaDef, m: Mjarde) {
   const djur = d.arter && viltNara(s, d.arter, m.x, m.y, MJARDE.viltR);
-  return { djur, rik: djur ? djur.length : d.rik ? d.rik(s, m.x, m.y) : Math.min(MJARDE.rikMax, richness(s, d.lager!, m.x, m.y)) };
+  return { djur, rik: djur ? djur.length : Math.min(MJARDE.rikMax, richness(s, d.lager!, m.x, m.y)) };
 }
 // dt: sekunderna sedan sist, och fångsten är en chans per timme (steg 12.1.107)
 export function stepMjardar(s: State, dt = 3600) {
@@ -113,7 +113,7 @@ export function stepMjardar(s: State, dt = 3600) {
     const art = djur?.[Math.floor(rnd(s, 'arbete', p) * djur.length)]?.art, hel = art && (DJUR as Record<string, Djurart>)[art];
     const k = d.ger ? d.ger(s, p, m.x, m.y) : hel!.sak;
     m.fisk[k] = (m.fisk[k] ?? 0) + (d.ger ? 1 : hel!.mat); m.n++;
-    if (art) taVilt(s, djur, art, m.x, m.y); else if (d.fangad) d.fangad(s, m.x, m.y); else takeFrom(s, d.lager!, m.x + 0.5, m.y + 0.5, 1); // det fångade är borta ur sin grupp, eller ur lagret (steg 15.1.129)
+    if (art) taVilt(s, djur, art, m.x, m.y); else takeFrom(s, d.lager!, m.x + 0.5, m.y + 0.5, 1); // det fångade är borta ur sin grupp, eller ur lagret (steg 15.1.129)
     djurDodat(s, [p], k); // den som drar åt Värna (steg 16.3.322)
     if (forstaGang(s, 'fallaFangst_' + (m.k ?? 'mjarde'))) log(s, `Byns första ${d.namn.toLowerCase()} fångade något.`, 'world');
     if (d.slits) m.c = (m.c ?? 1) - slitPer(m);
@@ -138,13 +138,13 @@ export function sattVid(s: State, p: Person, k: string, x: number, y: number, ti
   s.nextBit++; mjardarOf(s).push(m); count(s, 'fallaUt_' + k); return m;
 }
 // rutan där en fälla av sorten k sätts, från p: närmaste fria strand för mjärden, och i skogen (snaran, gropen) den ruta på
-// avståndet MJARDE.skogUt eller längre där det finns mest vilt (buren: där vildsvinen går, steg 16.3.514)
+// avståndet MJARDE.skogUt eller längre där det finns mest vilt (buren och gropen: där deras arter går, steg 16.3.514 och 16.3.516)
 export function fallPlats(s: State, p: { x: number; y: number }, k: string): { x: number; y: number } | undefined {
   const d = FALLOR[k], sh = strandNu(s), m0 = getMap(s.seed).tiles, skog = d.plats === 'skog';
   const satt = (x: number, y: number) => ({ x, y });
   let forsta: { x: number; y: number } | undefined;
   if (d.arter && !d.lager && !viltInom(s, d.arter, p.x, p.y, MJARDE.sattUtR + MJARDE.viltR)) return undefined; // arterna går inte inom räckhåll nu
-  const vag = d.vag?.(s) ?? (d.arter && !d.lager ? viltVag(s, d.arter, MJARDE.viltR) : undefined);
+  const vag = d.arter && !d.lager ? viltVag(s, d.arter, MJARDE.viltR) : undefined;
   for (let r = skog ? MJARDE.skogUt : 1; r < MJARDE.sattUtR; r++) {
     // i skogen den ruta på avståndet där det finns mest vilt: på en ruta utan vilt skulle fällan aldrig fånga något
     let bast: { x: number; y: number } | undefined, br = 0;
@@ -163,12 +163,26 @@ export function fallPlats(s: State, p: { x: number; y: number }, k: string): { x
   return !vag && forsta ? satt(forsta.x, forsta.y) : undefined; // gropen grävs och buren sätts inte förrän djuren går inom räckhåll (steg 13.4.3 och 16.3.514)
 }
 export const sattUtMjarde = (s: State, p: Person) => sattUt(s, p, 'mjarde');
-// den som vittjar tar det som finns i fällan
-export function vittja(s: State, p: Person, m: Mjarde) {
-  for (const k in m.fisk) if (m.fisk[k] > 0) put(s, k, m.fisk[k], { [p.id]: m.fisk[k] });
-  arbetetGav(s, 'vittja', m.fisk); // det fällan gav räknas som det samlandet ger (kopbuffert.ts, steg 16.3.153)
-  m.fisk = {}; m.n = 0;
-  if (trasig(m)) s.mjardar = s.mjardar?.filter(q => q !== m);
+// så mycket av slaget k ger en fångst i fällan: ett helt djur är lika mycket som när det fälls (stepMjardar)
+const perFangst = (d: FallaDef, k: string) => d.ger ? 1 : Object.values(DJUR as Record<string, Djurart>).find(a => a.sak === k)?.mat ?? 1;
+// den som vittjar (uppgiften t) tar det som finns i fällan i sin börda och bär hem det, som jägaren det fällda djuret (steg 16.3.516):
+// en fångst i taget så länge den ryms, och djuret som är för tungt att bära styckas där (styckaFallt). Det som inte ryms är
+// kvar i fällan till nästa tur
+export function vittja(s: State, p: Person, m: Mjarde, t: Task) {
+  const d = FALLOR[m.k ?? 'mjarde'];
+  m.n = 0;
+  for (const k in m.fisk) {
+    const per = perFangst(d, k);
+    while (m.fisk[k] > 0) {
+      const n = Math.min(per, m.fisk[k]);
+      if (!rymsDjuret(s, p, t, k, n)) break;
+      t.items = { ...(t.items ?? {}), [k]: (t.items?.[k] ?? 0) + n }; m.fisk[k] -= n;
+      styckaFallt(s, p, t, k);
+    }
+    if (m.fisk[k] > 0) m.n += Math.ceil(m.fisk[k] / per); else delete m.fisk[k];
+  }
+  t.ag = Object.fromEntries(Object.entries(t.items ?? {}).map(([k, n]) => [k, { [p.id]: n }])); // fångsten är hens som vittjade (kultingen: steg 10.10.13)
+  if (trasig(m) && !m.n) s.mjardar = s.mjardar?.filter(q => q !== m);
   count(s, 'mjardeVittjad');
 }
 // fällorna på rutorna slits loss och tas ur sina platser, och svaret är de som togs. En grävd fälla är ett hål i marken och
