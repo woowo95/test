@@ -17969,6 +17969,7 @@ SCENARIER.djurlager = {
 SCENARIER.flodforrad = {
   text: 'Steg 16.3.537: det som ligger under vattnet räknas inte som något man kan ta (Översvämningen i fliken Världen). En by vars enda flinta ligger i en översvämning säger att elden inte går att tända, ingen börjar tända den, och någon letar flinta eller värmer sig på annat sätt. Samma sak för maten, ett material till ett recept, ett redskap på marken och det som vattnet stänger av. Vad var och en äger och vad det är värt är detsamma, och när vattnet sjunkit undan går allt att ta igen. Plaggen, drycken, örtkrukan, bladet och yxan på marken följer samma fråga: ingen klär på sig, dricker, plockar, läser, betalar med eller rövar det som ligger under vatten. En fälld stam under vattnet är inte på väg in och varken huggs eller klyvs, gammal mat där gör inte arbetet med den andra maten bråttom, och rövaren går inte till en plats där allt av värde ligger under vattnet',
   lang: true,
+  env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: den dödar annars de vuxna i by 6 innan vattnet har stigit, och här prövas vad de som lever väljer
   kor: () => {
     const ut: Koll[] = [], b = flodBy();
     if (!b) return [['en by med en översvämning på våren', false]];
@@ -17988,7 +17989,8 @@ SCENARIER.flodforrad = {
       // en lagerplats vid stranden, två rutor bred, där vattnet nu står
       const u = nara(s, i => land[i] === 1);
       s.lagren = [...SIM.zonesOf(s), { x: u.x, y: u.y, w: 1, h: 1 }]; SIM.touch(s); SIM.changed(s);
-      return { s, u, p: vuxna(s)[0], q: vuxna(s)[1] };
+      // q är inte i p:s familj: familjen äter av varandras mat
+      const p = vuxna(s)[0], fam = SIM.familjOf(s, p.id); return { s, u, p, q: vuxna(s).find(x => !fam.includes(x))! };
     };
     const lagg = (s: SIM.State, k: string, n: number, at: { x: number; y: number }, ag?: Record<number, number>) => { s.stackar!.push({ k, n, c: 1, x: at.x, y: at.y, ...(ag ? { ag: { ...ag } } : {}) }); SIM.changed(s); };
     // vattnet har sjunkit undan: ingen stack ändras, bara vattnet
