@@ -112,6 +112,9 @@ Kvar från 16.1:
 Rött scenario som väntar på Björns svar (kortet b16-3-anfallet2):
 - anfallet (10.2.31): gänget möter en björn på väg in och slåss med den i drygt fyra minuter, slag för slag på båda sidor. Provet räknar den tiden som att de är på väg in men står still (51 av 153 prov). Spelet gör rätt. Provet är oförändrat.
 
+Slump, inget fel hittat:
+- krukbranning (16.3.294), bara raden att ägaren bär krukan till elden inom ett dygn: när alla andra vilar gör hen tändmaterialet och veden först, och väljer krukan först nästa morgon eller inte alls. I åtta slumpföljder med olika uppställning blev den grön i två till fem. Att krukan står kvar vid elden prövas av krukastar.
+
 Krav som ändrats i ett scenario och väntar på Björns ja (kortet b16-3-yxprov):
 - vardmod (16.3.371): rövarna kommer från byar utan yxor och är inte blodtörstiga. I spelet har byarnas gäng yxor sedan 16.3.269, och då dör den fallne oftast innan någon hinner fram.
 - hamndstrid (16.3.376): de hämndlystna kommer från en by utan yxor, och provet kör 40 byar i stället för 20. Med yxor kommer 2 av 80 snabba undan, utan yxor 11 av 80.
