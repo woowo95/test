@@ -15286,3 +15286,49 @@ SCENARIER.maktminne = {
     ] as Koll[];
   },
 };
+
+SCENARIER.fodselblodning = {
+  lang: true,
+  text: 'Steg 16.3.503: blödningen efter födseln är en riktig blödning. I det förloppet blöder modern när barnet är fött, ur ett stort flöde på bålen som går att trycka på och förbinda men inte sy, och som inte infekteras. Hon trycker själv, men förbandet lägger någon annan. Hon ropar på hjälp, och hjälparen som står kvar börjar direkt. Med byns vanliga vård överlever de flesta mödrarna, och utan hjälp dör fler av samma mödrar. Den som dör av blodförlusten dog i barnsäng, och ett vanligt förlopp ger ingen blödning',
+  kor: () => {
+    const N = 40;
+    const prov = (seed: number, f: string, hjalp: boolean) => {
+      const s = SIM.createState(seed, START); klockan(s, 10); setMat(s, { torkat: 60, bar: 40 });
+      for (let i = 0; i < 12; i++) SIM.step(s, BEAT); // byn är i gång en timme
+      SIM.setAmount(s, 'remsa', 4); SIM.setAmount(s, 'mossa', 4);
+      const m = vuxna(s).find(r => r.sex === 'k')!;
+      Object.assign(m, { health: 1, rest: 1, hunger: 1, torst: 1, warm: 1, blod: 1, skador: undefined, sjuk: undefined, pregnantSince: s.now - 400 * SIM.DAY, pregnantBy: m.partner });
+      if (!hjalp) m.utanVard = s.now + 30 * SIM.DAY; // ingen vårdar hen (straffet, steg 9.5.9): hon kan bara trycka själv
+      SIM.borjaForlossning(s, m);
+      m.foder!.till = m.task!.until = s.now + SIM.FORLOPP[f]!.min * SIM.MIN; m.foder!.f = f;
+      let hos: number | undefined, risk = 0;
+      korTills(s, () => { if (m.foder) { hos = SIM.hjalparen(s, m)?.id; risk = 1 - SIM.FORL.vard * SIM.vardKvalitet(s, SIM.byId(s, hos), m); } return !m.foder; }, 1200);
+      const fodd = s.now, w = m.skador?.find(x => x.k === 'fodselblod'), ropade = (m.ropT ?? 0) >= fodd - 1000, start = w?.g ?? 0;
+      let lagst = m.blod ?? 1, borjade: number | undefined, avHjalparen = false, tryckt = false, forband = false, fel = false;
+      korTills(s, () => {
+        lagst = Math.min(lagst, m.blod ?? 1);
+        const v = SIM.living(s).find(q => q !== m && SIM.vardarNu(q, m) && q.task?.phase === 'do');
+        if (v && borjade === undefined) { borjade = (s.now - fodd) / 1000; avHjalparen = v.id === hos; }
+        if (w?.tr !== undefined && w.tr !== m.id) tryckt = true;
+        if (w?.f && w.vardare !== m.id) forband = true;
+        if (w && (w.inf !== undefined || w.sydd || w.salva !== undefined)) fel = true;
+        return !SIM.alive(m) || !w || !m.skador?.includes(w);
+      }, 24 * 3600);
+      return { w, start, ropade, hos, risk, borjade, avHjalparen, tryckt, forband, fel, lagst, dog: !SIM.alive(m), cause: m.cause, tid: (s.now - fodd) / HOUR };
+    };
+    const fron = Array.from({ length: N }, (_, i) => i + 1);
+    const med = fron.map(i => prov(i, 'blodning', true)), utan = fron.map(i => prov(i, 'blodning', false)), vanlig = fron.slice(0, 5).map(i => prov(i, 'vanlig', true));
+    if (process.env.VISA) for (const [n, a] of [['med', med], ['utan', utan]] as const) for (const r of a) console.log(n, r.start.toFixed(2), 'hos', r.hos, r.avHjalparen, 'börjar', r.borjade?.toFixed(0), r.tryckt, r.forband, 'lägst', r.lagst.toFixed(2), r.dog ? r.cause : '-', r.tid.toFixed(2), 'risk', r.risk.toFixed(2));
+    const dog = (a: typeof med) => a.filter(r => r.dog).length, blod = (r: (typeof med)[number]) => r.dog && !!r.cause?.includes('blodförlust');
+    const hosen = med.filter(r => r.hos !== undefined), gamla = 0.15 * med.reduce((a, r) => a + r.risk, 0);
+    return [
+      [`modern blöder efter födseln, ur ett stort flöde på bålen (${med.filter(r => r.w).length} av ${N}), och förlorar blod (minst ${(1 - Math.max(...med.filter(r => r.w).map(r => r.lagst))).toFixed(2)})`, med.filter(r => r.w).length >= N * 0.9 && med.every(r => !r.w || r.w.d === 'bal' && r.start >= SIM.HALSA.storSar && r.lagst < 1)],
+      [`hon ropar på hjälp, och hjälparen som stod kvar är den som börjar vårda henne, inom en minut (${hosen.filter(r => r.avHjalparen && r.borjade! <= 60).length} av ${hosen.length})`, med.every(r => !r.w || r.ropade) && hosen.length >= N / 2 && hosen.filter(r => r.avHjalparen && r.borjade! <= 60).length >= hosen.length * 0.8],
+      [`andra trycker (${med.filter(r => r.tryckt).length}) och lägger förband (${med.filter(r => r.forband).length}), men blödningen sys, smörjs eller infekteras inte`, med.filter(r => r.tryckt && r.forband).length >= N * 0.8 && [...med, ...utan].every(r => !r.fel) && utan.every(r => !r.w?.f)],
+      [`med vård överlever de flesta (${dog(med)} av ${N} dog; den gamla engångsrisken gav ${gamla.toFixed(1)})`, dog(med) <= N / 4],
+      [`utan hjälp dör fler av samma mödrar (${dog(utan)} av ${N})`, dog(utan) > dog(med) + N / 10],
+      [`den som dog av blodförlusten dog i barnsäng (${[...new Set([...med, ...utan].filter(blod).map(r => r.cause))].join(', ')})`, [...med, ...utan].some(blod) && [...med, ...utan].filter(blod).every(r => r.cause === 'av blodförlust i barnsäng')],
+      ['efter en vanlig förlossning blöder hon inte', vanlig.every(r => !r.w && r.lagst === 1)],
+    ] as Koll[];
+  },
+};
