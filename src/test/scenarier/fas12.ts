@@ -1206,12 +1206,18 @@ SCENARIER.handelretur = {
   text: 'Handeln köper det byn vill ha (steg 12.1.48): byn köper av en sak den saknar bara så många som den tar emot innan det blir över, så att det just köpta inte säljs tillbaka, och handelns text har rätt artikel och flertal och måltidens nivå som ett ord',
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 10);
+    // en by som behöver alla slagen (steg 16.3.459: bara det som något i byn behöver är en brist): de vuxna kan odla och har ingen gröda i jorden
+    // (fröna och plantorna), och de kan torka och salta, så att torkställningen väntar på rep
+    for (const p of SIM.living(s)) if (SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen) p.tek = { ...p.tek, odling: 1, tork: 1 };
+    SIM.projektSaknarRakna(s);
     const M = SIM.bynPart(s, SIM.eldPlats(s).x, SIM.eldPlats(s).y);
     const slag = ['rovfron', 'artfron', 'appelplanta', 'jordgubbsplanta', 'rep', 'salt', 'bar', 'rotter', 'ved'].filter(k => SIM.SAKER[k]);
     const fel: string[] = [], kop: string[] = [];
     // det som bjuds ut efter köpet är värt minst lika mycket för byn som det den köpte för (steg 12.1.188: den sista saken
     // säljs inte längre aldrig, men den är värd mest, så det köpta säljs inte tillbaka till samma pris)
+    const kott = SIM.amountOf(s, 'kott');
     for (const k of slag) {
+      SIM.setAmount(s, 'kott', k === 'salt' ? 60 : kott); // salt behövs när det finns kött över att salta, och bären och rötterna när maten är knapp
       SIM.setAmount(s, k, 0);
       const pris = M.varde(k), n = Math.min(20, SIM.bynKopAntal(s, k)); // handlaren har 20
       SIM.setAmount(s, k, n);
