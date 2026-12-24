@@ -18232,7 +18232,7 @@ SCENARIER.vandplats = {
       const [p, bar] = vuxna(s); p.tek = { ...p.tek, kniv: 1, slaktbank: 1, slade: 1 };
       return { s, p, bar };
     };
-    // bänken ställs på den närmaste platsen där ett tomt lager (6 × 4) ryms två rutor från den, bredvid den som arbetar. Ger platsen för
+    // bänken ställs på den närmaste platsen där ett tomt lager (6 × 4) ryms två rutor från den som arbetar. Ger platsen för
     // arbetet och lagrets rutor utom räckhåll därifrån, den närmaste först
     const lagerVid = (s: SIM.State, b: SIM.Station) => {
       s.stackar = []; s.ting = (s.ting ?? []).filter(t => t.k === 'kniv');
@@ -18240,35 +18240,37 @@ SCENARIER.vandplats = {
       for (let i = 0; i < 61 * 61; i++) {
         b.x = x0; b.y = y0; const at = spiral[i]!; b.x += at.x; b.y += at.y; SIM.touch(s);
         const vid = SIM.vidStation(b), X = Math.floor(vid.x), Y = Math.floor(vid.y);
-        const kring = [-3, -2, -1, 0, 1, 2].flatMap(dy => [-3, -2, -1, 0].map(dx => ({ x: X + dx, y: Y + dy }))).filter(q => Math.floor(q.x) < b.x || q.x > b.x + 1 || q.y < b.y || q.y > b.y + 1);
-        const rutor = Array.from({ length: w * h }, (_, n) => ({ x: X + 1 + n % w, y: Y - 1 + Math.floor(n / w) }));
+        const kring = [-3, -2, -1, 0, 1, 2].flatMap(dy => [-2, -1, 0, 1].map(dx => ({ x: X + dx, y: Y + dy }))).filter(q => !SIM.stationAt(s, q.x, q.y) && !SIM.sittAt(s, q.x, q.y));
+        const rutor = Array.from({ length: w * h }, (_, n) => ({ x: X + 2 + n % w, y: Y - 1 + Math.floor(n / w) }));
         if (!kring.every(fri) || !rutor.every(fri)) continue;
-        s.lagren = [{ ...SIM.zonesOf(s)[0]!, x: X + 1, y: Y - 1, w, h }]; SIM.touch(s); SIM.changed(s);
+        s.lagren = [{ ...SIM.zonesOf(s)[0]!, x: X + 2, y: Y - 1, w, h }]; SIM.touch(s); SIM.changed(s);
         const langt = (q: Plats) => Math.hypot(q.x + 0.5 - vid.x, q.y + 0.5 - vid.y);
         return { vid, rutor: rutor.filter(q => !SIM.iRackvidd(vid, q)).sort((q, r) => langt(q) - langt(r)) };
       }
       throw new Error('ingen plats för lagret');
     };
     const lagg = (s: SIM.State, k: string, n: number, rutor: Plats[]) => { while (n > 0) { const q = rutor.shift()!, v = Math.min(n, SIM.rymdPa(s, q.x, q.y, k)); s.stackar!.push({ k, n: v, c: 1, x: q.x, y: q.y }); n -= v; } SIM.changed(s); };
+    const fyll = (q: SIM.Person, arbetar: boolean) => Object.assign(q, { rest: arbetar ? 1 : 0.5, toa: 1, hunger: 1, torst: 1, warm: 1, social: 1 }); // de som vilar är lite trötta, så att de vilar vidare
     // p gör arbetet tills det är slut, och bar bär in det haulJob säger hela tiden. Bärlistan räknas om varje steg (touch), så att det som
     // just lagts vid platsen genast kan väljas
     const arbeta = (s: SIM.State, p: SIM.Person, bar: SIM.Person, tk: SIM.Task, slag: string[], varje?: () => void) => {
-      const r = { hamtat: {} as Record<string, number>, vidPlatsen: 0, borjade: false, vandor: 0, rort: 0, annat: 0, iRing: 0 };
+      const r = { hamtat: {} as Record<string, number>, vidPlatsen: 0, borjade: false, vandor: 0, rort: 0, iRing: 0 };
+      const utanfor = () => [...(s.stackar ?? []).filter(a => slag.includes(a.k) && !SIM.iRackvidd(vid, a)).map(a => a.n), ...living(s).filter(q => q !== p).flatMap(q => slag.map(k => q.task?.items?.[k] ?? 0))].reduce((m, n) => m + n, 0);
+      let vanda: Record<string, number> | undefined; // hämtningen räknas en gång per vända (hamtaForst ger en ny önskan varje gång)
       const vid = { x: tk.tx, y: tk.ty }, vilar = (q: SIM.Person) => { q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0, why: '', dark: false } as SIM.Task; };
-      SIM.lyssnaPaUttag((_s, q, k, n, x, y) => { if (q === p && tk.hamta && p.task === tk) { r.hamtat[k] = (r.hamtat[k] ?? 0) + n; if (SIM.iRackvidd(vid, { x, y })) r.vidPlatsen += n; } });
+      SIM.lyssnaPaUttag((_s, q, k, n, x, y) => { if (q === p && tk.hamta && p.task === tk) { if (tk.hamta !== vanda) { vanda = tk.hamta; r.vandor++; } r.hamtat[k] = (r.hamtat[k] ?? 0) + n; if (SIM.iRackvidd(vid, { x, y })) r.vidPlatsen += n; } });
       p.x = vid.x; p.y = vid.y; p.task = tk;
-      const slut = s.now + 8 * HOUR; let vanda: 1 | undefined;
+      const slut = s.now + 8 * HOUR;
       try {
         while (s.now < slut && p.task === tk) {
-          for (const q of living(s)) { Object.assign(q, { rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, social: 1 }); if (q !== p && q !== bar) vilar(q); }
+          for (const q of living(s)) { fyll(q, q === p); if (q !== p && q !== bar) vilar(q); }
           SIM.touch(s);
-          if (!bar.task || bar.task.act !== 'bara') { const j = SIM.haulJob(s); if (j) bar.task = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now, carry: 0, why: j.why, dark: false } as SIM.Task; else vilar(bar); }
-          const fore = bar.task!.phase;
-          SIM.step(s, 20);
+          if (!bar.task || bar.task.act !== 'bara') { const j = SIM.haulJob(s); if (j) bar.task = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now + HOUR, carry: 0, why: j.why, dark: false } as SIM.Task; else vilar(bar); }
+          const fore = utanfor();
+          SIM.step(s, tk.phase === 'go' || bar.task!.act === 'bara' ? 1 : 20);
           if (p.task !== tk) break;
-          if (bar.task?.act === 'bara' && fore === 'go' && bar.task.phase === 'back' && SIM.iRackvidd(vid, { x: Math.floor(bar.x), y: Math.floor(bar.y) })) for (const k in bar.task.items ?? {}) if (slag.includes(k)) r.rort++; else r.annat++;
-          if (tk.vanda && !vanda) r.vandor++;
-          vanda = tk.vanda; r.borjade ||= tk.phase === 'do';
+          const nu = utanfor(); if (nu > fore) r.rort += nu - fore; // hen hämtar bara: blir det mer av slagen utanför räckhåll har någon burit bort det
+          r.borjade ||= tk.phase === 'do';
           if (s.stackar!.some(a => slag.includes(a.k) && SIM.iRackvidd(vid, a) && SIM.isStored(s, a.x, a.y))) r.iRing++;
           varje?.();
         }
@@ -18276,45 +18278,45 @@ SCENARIER.vandplats = {
       return r;
     };
     const uppgift = (s: SIM.State, act: SIM.Act, vid: Plats, tim: number, tool?: string) => ({ act, phase: 'go', tx: vid.x, ty: vid.y, until: s.now + tim * HOUR, carry: 0, tool, why: '', dark: false }) as SIM.Task;
-    const barIn = (s: SIM.State, bar: SIM.Person, tim: number) => { const slut = s.now + tim * HOUR; while (s.now < slut) { for (const q of living(s)) { Object.assign(q, { rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, social: 1 }); if (q !== bar) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: '', dark: false } as SIM.Task; } SIM.touch(s); if (bar.task?.act !== 'bara') { const j = SIM.haulJob(s); if (!j) break; bar.task = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now, carry: 0, why: j.why, dark: false } as SIM.Task; } SIM.step(s, 20); } };
+    const barIn = (s: SIM.State, bar: SIM.Person, tim: number) => { const slut = s.now + tim * HOUR; while (s.now < slut) { for (const q of living(s)) { fyll(q, false); if (q !== bar) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: '', dark: false } as SIM.Task; } SIM.touch(s); if (bar.task?.act !== 'bara') { const j = SIM.haulJob(s); if (!j) break; bar.task = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now + HOUR, carry: 0, why: j.why, dark: false } as SIM.Task; } SIM.step(s, 20); } };
     // de som tas av varje slag när hen hämtar: aldrig mer än det som låg utanför räckhåll från början
     const enGang = (r: { hamtat: Record<string, number>; vidPlatsen: number }, fanns: Record<string, number>) => r.vidPlatsen === 0 && Object.entries(r.hamtat).every(([k, n]) => n <= fanns[k]!);
 
-    const slakt = (n: number, tim: number) => {
+    const slakt = (n: number, avbryts?: number) => {
       const { s, p, bar } = grund(), b = medBank(s); s.ting = []; SIM.newTing(s, 'kniv', 1, p.id).hos = p.id;
       const { vid, rutor } = lagerVid(s, b), k = SIM.DJUR.kanin.sak, mat = SIM.DJUR.kanin.mat; lagg(s, k, n * mat, rutor);
       // ett annat slag vid bänken, utanför lagret, som ska in
       const ring = [-1, 0, 1, -2, 2].flatMap(dy => [-1, 0, 1].map(dx => ({ x: Math.floor(vid.x) + dx, y: Math.floor(vid.y) + dy }))).find(q => SIM.iRackvidd(vid, q) && SIM.isStored(s, q.x, q.y) && SIM.zoneAt(s, q.x, q.y) < 0 && SIM.usable(s, q.x, q.y) && !SIM.sittAt(s, q.x, q.y))!;
       s.stackar!.push({ k: 'bar', n: 5, c: 1, x: ring.x, y: ring.y }); SIM.changed(s);
-      const antal: number[] = [], borda = Math.floor(SIM.iBorda(k, SIM.capacity(s, p), 0)), kott0 = SIM.amountOf(s, 'kott'), slaktat0 = s.stat?.[SIM.DJUR.kanin.stat] ?? 0;
-      const tk = uppgift(s, 'slakta', vid, tim), alla = () => (s.stackar ?? []).filter(a => a.k === k).reduce((m, a) => m + a.n, 0) + living(s).reduce((m, q) => m + (q.task?.items?.[k] ?? 0), 0);
-      const r = arbeta(s, p, bar, tk, [k], () => { if (tk.phase === 'do') antal.push(alla()); });
-      return { s, bar, vid, k, r, antal, borda, kvar: alla(), kott: SIM.amountOf(s, 'kott') - kott0, slaktat: (s.stat?.[SIM.DJUR.kanin.stat] ?? 0) - slaktat0, perDjur: SIM.kottAv(p, SIM.DJUR.kanin.slakt.kott!), fanns: { [k]: n * mat } };
+      const antal: number[] = []; let langst = 0, sen = 0, annatIn = false; const borda = Math.floor(SIM.iBorda(k, SIM.capacity(s, p), 0)), kott0 = SIM.amountOf(s, 'kott'), slaktat0 = s.stat?.[SIM.DJUR.kanin.stat] ?? 0;
+      const tk = uppgift(s, 'slakta', vid, 5), alla = () => (s.stackar ?? []).filter(a => a.k === k).reduce((m, a) => m + a.n, 0) + living(s).reduce((m, q) => m + (q.task?.items?.[k] ?? 0), 0);
+      const r = arbeta(s, p, bar, tk, [k], () => { if (tk.phase === 'do') { const a = alla(); if (!antal.length || a !== antal.at(-1)) sen = s.now; langst = Math.max(langst, s.now - sen); antal.push(a); annatIn ||= !s.stackar!.some(q => q.k === 'bar' && q.x === ring.x && q.y === ring.y); } if (antal.length === avbryts) SIM.avbryt(s, p); });
+      return { s, bar, vid, k, r, antal, langst: langst / 1000, borda, kvar: alla(), kott: SIM.amountOf(s, 'kott') - kott0, rest: Object.values(s.delar ?? {}).reduce((m, d) => m + (d[k] ?? 0), 0), slaktat: (s.stat?.[SIM.DJUR.kanin.stat] ?? 0) - slaktat0, annatIn, perDjur: SIM.kottAv(p, SIM.DJUR.kanin.slakt.kott!), fanns: { [k]: n * mat } };
     };
     { // en stor hög
-      const n = 24, v = slakt(n, 5), jamn = v.antal.every((x, i) => !i || x <= v.antal[i - 1]!), stillor = v.antal.reduce((m, x, i) => i && x === v.antal[i - 1] ? { nu: m.nu + 1, mest: Math.max(m.mest, m.nu + 1) } : { nu: 0, mest: m.mest }, { nu: 0, mest: 0 }).mest;
-      ut.push([`slaktaren hämtar ${n * SIM.DJUR.kanin.mat} (${v.borda} i en börda) i ${v.r.vandor + 1} vändor, och inget djur tas två gånger (${JSON.stringify(v.r.hamtat)}, ${v.r.vidPlatsen} tagna där de redan låg vid bänken)`, n * SIM.DJUR.kanin.mat >= 5 * v.borda && v.r.vandor >= 4 && enGang(v.r, v.fanns)]);
-      ut.push([`den som bär rör inte högen vid bänken medan arbetet pågår (${v.r.rort} gånger, i ${v.r.iRing} steg låg den i lagret eller ringen) men bär in bären på samma plats (${v.r.annat} gånger)`, v.r.rort === 0 && v.r.iRing > 10 && v.r.annat > 0]);
-      ut.push([`hela högen blir slaktad: djuren blir färre hela tiden arbetet pågår (längst ${stillor * 20} s i spelet utan att ett blev klart) och är ${v.kvar} till slut`, v.r.borjade && jamn && stillor * 20 <= 2 * 3600 / SIM.DJUR.kanin.timme && v.kvar === 0]);
-      ut.push([`köttet stämmer med antalet (${v.kott} kött av ${v.slaktat.toFixed(2)} kaniner, ${v.perDjur} av varje)`, Math.abs(v.slaktat - n) < 1e-6 && v.kott === n * v.perDjur]);
+      const n = 24, v = slakt(n), jamn = v.antal.every((x, i) => !i || x <= v.antal[i - 1]!);
+      ut.push([`slaktaren hämtar ${n * SIM.DJUR.kanin.mat} (${v.borda} i en börda) i ${v.r.vandor} vändor, och inget djur tas två gånger (${JSON.stringify(v.r.hamtat)}, ${v.r.vidPlatsen} tagna där de redan låg vid bänken)`, n * SIM.DJUR.kanin.mat >= 5 * v.borda && v.r.vandor >= 5 && enGang(v.r, v.fanns)]);
+      ut.push([`den som bär rör inte högen vid bänken medan arbetet pågår (${v.r.rort} bortburna, i ${v.r.iRing} steg låg den i lagret eller ringen) men bär in bären som ligger bredvid (${v.annatIn})`, v.r.rort === 0 && v.r.iRing > 10 && v.annatIn]);
+      ut.push([`hela högen blir slaktad: djuren blir färre hela tiden arbetet pågår (längst ${Math.round(v.langst)} s i spelet mellan två) och är ${v.kvar} till slut`, v.r.borjade && jamn && v.langst <= 2 * 3600 / SIM.DJUR.kanin.timme && v.kvar === 0]);
+      ut.push([`köttet stämmer med antalet (${v.kott} hela kött av ${v.slaktat.toFixed(2)} kaniner, ${v.perDjur} av varje, och ${v.rest.toFixed(2)} av den sista är påbörjat)`, Math.abs(v.slaktat + v.rest / SIM.DJUR.kanin.mat - n) < 1e-6 && v.rest < 1 && v.kott === Math.floor(v.slaktat * v.perDjur + 1e-6)]);
     }
-    { // passet tar slut före högen: det som blev över bärs in efteråt
-      const v = slakt(24, 1), ute = () => v.s.stackar!.filter(a => a.k === v.k && SIM.iRackvidd(v.vid, a) && SIM.zoneAt(v.s, a.x, a.y) < 0).reduce((m, a) => m + a.n, 0), fore = ute();
-      barIn(v.s, v.bar, 3);
-      ut.push([`det som blev över när passet tog slut (${v.kvar} kvar, ${fore} vid bänken utanför lagerplatsen) bärs in efteråt (${ute()} kvar där), och hen rörde det inte under arbetet (${v.r.rort} gånger)`, v.r.borjade && fore > 0 && ute() === 0 && v.r.rort === 0]);
+    { // arbetet avbryts mitt i högen: det som blev över bärs in efteråt
+      const v = slakt(24, 60), ute = () => v.s.stackar!.filter(a => a.k === v.k && SIM.iRackvidd(v.vid, a) && SIM.zoneAt(v.s, a.x, a.y) < 0).reduce((m, a) => m + a.n, 0), fore = ute();
+      barIn(v.s, v.bar, 6);
+      ut.push([`det som blev över när arbetet avbröts (${v.kvar} kvar, ${fore} vid bänken utanför lagerplatsen) bärs in efteråt (${ute()} kvar där), och hen rörde det inte under arbetet (${v.r.rort} bortburna)`, v.r.borjade && fore > 0 && ute() === 0 && v.r.rort === 0]);
     }
     { // ett bygge: en slaktbänk som ska byggas, av mer virke än en börda
-      const { s, p, bar } = grund(), t = medBank(s), d = SIM.stationDef('slaktbank')!; t.kvar = d.min * 60; t.utanMat = 1; SIM.touch(s);
+      const { s, p, bar } = grund(), t = medBank(s), d = SIM.stationDef('slaktbank')!; t.kvar = d.min * SIM.MIN; t.utanMat = 1; SIM.touch(s);
       const av = d.av as Record<string, number>, { vid, rutor } = lagerVid(s, t), fanns = Object.fromEntries(Object.entries(av).map(([k, n]) => [k, n * 2]));
       for (const [k, n] of Object.entries(fanns)) lagg(s, k, n, rutor);
       const r = arbeta(s, p, bar, uppgift(s, 'station', vid, 6, 'slaktbank'), Object.keys(av));
-      ut.push([`bänken byggs av ${JSON.stringify(av)} i ${r.vandor + 1} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 1 && r.borjade && SIM.isKlar(t) && enGang(r, av) && r.rort === 0 && Object.entries(fanns).every(([k, n]) => SIM.amountOf(s, k) === n - av[k]!)]);
+      ut.push([`bänken byggs av ${JSON.stringify(av)} i ${r.vandor} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 2 && r.borjade && SIM.isKlar(t) && enGang(r, av) && r.rort === 0 && Object.entries(fanns).every(([k, n]) => SIM.amountOf(s, k) === n - av[k]!)]);
     }
     { // ett hantverk: en släde av mer virke än en börda
       const { s, p, bar } = grund(), b = medBank(s), av = SIM.SAKER.slade!.skaffa!.av!, { vid, rutor } = lagerVid(s, b), fanns = Object.fromEntries(Object.entries(av).map(([k, n]) => [k, n * 2]));
       for (const [k, n] of Object.entries(fanns)) lagg(s, k, n, rutor);
       const r = arbeta(s, p, bar, uppgift(s, 'slade' as SIM.Act, vid, 6, 'slade'), Object.keys(av));
-      ut.push([`släden görs av ${JSON.stringify(av)} i ${r.vandor + 1} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 1 && r.borjade && SIM.toolsOf(s, 'slade').length === 1 && enGang(r, av) && r.rort === 0]);
+      ut.push([`släden görs av ${JSON.stringify(av)} i ${r.vandor} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 2 && r.borjade && SIM.toolsOf(s, 'slade').length === 1 && enGang(r, av) && r.rort === 0]);
     }
     return ut;
   },

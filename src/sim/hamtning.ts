@@ -9,7 +9,7 @@ import { Act, HOUR, Person, State, Task } from './typer';
 import { getable, takeFri, takeMaterial } from './behov';
 import { count } from './folk';
 import { halvOf } from './agande';
-import { arbetsplats, capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, iRackvidd, load, mayTake, helaAv, narmasteMed, platsKrok, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat } from './lager';
+import { amountOf, arbetsplats, capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, iRackvidd, load, mayTake, helaAv, narmasteMed, platsKrok, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat } from './lager';
 import { skoljtVid, vardHamtas } from './halsa';
 import { fartVid, halvbyggd, nastaAv, stationBorja, stationDef, tillbehorDef } from './stationer';
 import { PROJEKT } from './projekt';
@@ -176,12 +176,17 @@ export const hamtaForst = (s: State, p: Person, tk: Task, mer = false) => iHelaF
 // stod = platsen arbetet når ifrån: där hen står, eller målet när hen inte är framme än
 function hamtaForstNu(s: State, p: Person, tk: Task, mer: boolean, stod = { x: p.x, y: p.y }) {
   if (tk.site || tk.hamtad && !tk.vanda && !mer) return false;
+  // fler vändor: det som bars hit läggs vid platsen, där det ligger inom räckhåll, och hen går efter resten. Det läggs innan behovet
+  // räknas, så att det räknas med det andra som ligger där (steg 16.3.551). Hamnade det inte inom räckhåll (rutan var full) börjar
+  // arbetet med det som finns
+  if (tk.vanda) {
+    const buret = Object.entries(tk.items ?? {}), vid = () => iRackhall(p.x, p.y, () => buret.reduce((n, [k]) => n + amountOf(s, k), 0)), fore = vid();
+    laggVid(s, p, tk);
+    if (vid() < fore + buret.reduce((n, [, m]) => n + m, 0) - 1e-9) return false;
+  }
   const av = behover(s, p, tk);
-  if (!av) { if (tk.vanda) laggVid(s, p, tk); return false; }
-  let sak = saknas(s, p, av);
-  // fler vändor: det som bars hit läggs vid platsen, där det ligger inom räckhåll, och hen går efter resten. Hamnade det
-  // inte inom räckhåll (rutan var full) börjar arbetet med det som finns
-  if (tk.vanda) { const fore = sumOf(sak); laggVid(s, p, tk); sak = saknas(s, p, av); if (sumOf(sak) > fore + 1e-9) return false; }
+  if (!av) return false;
+  const sak = saknas(s, p, av);
   const agare = agareAlla(hamtasFor(tk.act)?.fran?.(s, p, tk), Object.keys(sak), tk);
   const dit = Object.keys(sak).length ? narmasteMed(s, p, Object.keys(sak), agare, fanns(s, p, Object.keys(sak), stod, agare)) : undefined;
   if (!dit) return false; // det finns inom räckhåll, eller inte i någon stack (hos någon, i en kista): arbetet börjar som det är
