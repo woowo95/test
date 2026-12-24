@@ -16,6 +16,7 @@ import { animBild, eldBild, gnistBild, rokBild } from './animation';
 import { ANIMTAKT } from '../animbilder';
 import { arbetandeNu, iBruk } from './ibruk';
 import { framstegPunkter } from './framsteg';
+import { posOf } from './manniskor';
 import { farg, fargTal, narmast } from '../palett';
 import * as PIXI from 'pixi.js';
 
@@ -296,8 +297,8 @@ const SKYLT_FARG: Record<string, number> = { mat: 0xb0603a, bransle: 0x8a5a2b, m
 let tingIdn = new Map<number, Ting>(), tingVid = new Map<number, Ting>();
 export function drawStructures(t: number) {
   const tab = ui.tab, folk = arbetandeNu(); // den som arbetar vid stationerna, en gång per bildruta (kodgenomgången 414)
-  // vaggorna som ett barn sover i just nu
-  const vaggade = new Set(!stationerOf(s).some(b => stationDef(b.k)?.vagga) ? [] : living(s).filter(p => ageOf(p, s.now) < ALDER.smabarn).map(p => { const tk = uppgiftVid(p); return iVaggan(s, p.x, p.y, !!tk && soverNu(p, tk))?.id; }));
+  // vaggorna som ett barn sover i just nu, efter platsen i bilden som när barnet självt ritas (manniskor.ts), så att vaggan aldrig är tom medan barnet är gömt
+  const vaggade = new Set(!stationerOf(s).some(b => stationDef(b.k)?.vagga) ? [] : living(s).filter(p => ageOf(p, s.now) < ALDER.smabarn).map(p => { const tk = uppgiftVid(p), q = posOf(p); return iVaggan(s, q.x, q.y, !!tk && soverNu(p, tk))?.id; }));
   tingIdn = new Map(); tingVid = new Map();
   for (const k of tingOf(s)) { tingIdn.set(k.id, k); if (k.vid !== undefined && k.hos === undefined && k.lass === undefined && !tingVid.has(k.vid)) tingVid.set(k.vid, k); }
   structG.clear(); overG.clear(); hogGrafer.start(); hogOrdning.start();
