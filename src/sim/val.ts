@@ -355,6 +355,8 @@ function ringVid(s: State, p: Person, radie: number | undefined, f: { x: number;
     return !blocked(s, x, y) && !sittAt(s, x, y) && !stationAt(s, x, y) ? { x, y } : undefined; // inte på en stubbe vid bordet
   }, at => nara.ovan.some(o => Math.hypot(o.x - at.x, o.y - at.y) < RELT.ovanAvstand) ? -VAL.ovanNara : 0) ?? freeNear(s, f.x + 0.5, f.y + 1.5);
 }
+// bädden som p kommer fram till (steg 16.3.494): stänger vattnet dörren till huset ligger man där den utan bädd ligger, tills vägen är fri
+const baddNar = (s: State, p: Person, act: Act) => { const b = bedFor(s, p); return b && gangKrok.nar(s, p, { act }, b) ? b : undefined; };
 function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   const m = getMap(s.seed), d = ACTS[act], plats = d.plats ?? 'skog';
   // det som görs vid elden men fortare vid en station (lerkrukan på drejskivan, steg 12.4.1; sländan i vävstolen): vid stationen när byn har en
@@ -367,7 +369,7 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   if (plats === 'skugga') return skuggaHar(s, p) ?? { x: p.x, y: p.y };
   // den som är för varm i solen vilar och gör handarbete i skuggan nära elden i stället (steg 2.3.13)
   if ((plats === 'elden' && d.hantverk || plats === 'sang' && act === 'vila') && forVarmISol(s, p)) {
-    const bed = plats === 'sang' ? bedFor(s, p) : undefined;
+    const bed = plats === 'sang' ? baddNar(s, p, act) : undefined;
     if (bed && roomAt(s, bed.x, bed.y)) return bed;
     const sk = skuggaNara(s, p, f.x + 0.5, f.y + 0.5); if (sk) return sk;
   }
@@ -392,7 +394,7 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   if (plats === 'kol') return { x: f.x + 0.5 + (rnd(s, 'val', p) - 0.5) * 0.6, y: f.y + 1.1 };
   if (plats === 'sang') { // i huset om det finns plats under tak, annars på marken en bit från elden
     // i huset om det är varmare där än vid elden
-    const bed = bedFor(s, p), c = coldOf(temperature(s)), rum = bed && roomAt(s, bed.x, bed.y);
+    const bed = baddNar(s, p, act), c = coldOf(temperature(s)), rum = bed && roomAt(s, bed.x, bed.y);
     const badd = bed && rum && (varmareInne(s, rum, c, f) || c === 0 || nederbord(s)) ? bed : undefined; // när det inte är kallt räcker värmen överallt; i regnet under tak
     // vilan (steg 10.2.76 och 13.8.18): den som vilar lägger sig i bädden eller sätter sig på en ledig stubbe, stol eller bänk, efter
     // vilan platsen ger mot vägen dit (vilPlats i mobler.ts), och lägger sig annars på marken
