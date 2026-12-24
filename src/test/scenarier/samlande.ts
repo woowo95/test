@@ -4,7 +4,7 @@ import { vidArbetet } from '../../ui/stalle';
 import { createState, step, living, W, H, inMap, takenOf, bynsMitt, getMap, T, areaOf, type State, type Person } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, samlarTur, setFood, tandEld } from './hjalp';
+import { SCENARIER, klockan, nyInvanare, samlarTur, setFood, tandEld, tandOchFlinta } from './hjalp';
 
 // det samlaren bär i hela saker (bördan är alltid hela saker, helaIBordan)
 const bars = (p: Person) => (p.task?.carry ?? 0) + Object.values(p.task?.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0);
@@ -365,6 +365,116 @@ SCENARIER.trampadvaxt = {
     for (const k of Object.keys(VAXT) as (keyof typeof VAXT)[]) {
       let bar = 0; for (let i = 0; i < W * H; i++) if (markslag(g, i) === 'bar' && SIM.isSoil(g.tiles[i])) bar += vaxerAt(t, k, i);
       ut.push([`${FYND[k].namn}: på bar mark växer ingen (${bar.toFixed(2)})`, bar === 0]);
+    }
+    return ut;
+  },
+};
+
+// samlaren vet när bären är slut (steg 16.3.539, Samlandet, en gång för alla i fliken Människan), på spelets karta: en by med antal vuxna
+// klockan 10, med ved, eld och redskapens material, och maten på delen del av bufferten
+const byMedMat = (fro: number, antal: number, del: number) => {
+  const s = createState(fro, START);
+  while (living(s).length < antal) nyInvanare(s, living(s).length % 2 ? 'k' : 'm', 30);
+  klockan(s, 10); tandEld(s); tandOchFlinta(s); setFood(s, 600);
+  forradTill(s, 'ved', 2); forradTill(s, 'mat', del);
+  s.arbBehov = undefined; SIM.arbetsTimme(s); // byns arbetare räknas om efter förrådet
+  for (const p of living(s)) p.task = undefined;
+  return s;
+};
+// förrådet r på delen del av bufferten (den växer med det som ligger där, så svaret söks)
+function forradTill(s: State, r: 'mat' | 'ved', del: number) {
+  let n = 600;
+  for (let i = 0; i < 6; i++) {
+    if (r === 'mat') setFood(s, Math.round(n)); else SIM.setAmount(s, r, Math.round(n));
+    n = Math.max(1, n * del * SIM.buffert(s, r) / Math.max(1e-6, SIM.FORRADSMAL[r].haller(s)));
+  }
+}
+// hela kartans saker för den som samlar
+const allaSaker = (s: State) => { const f = SIM.sakerFor(s, 'samla'); let n = 0; for (let i = 0; i < W * H; i++) n += f(i); return n; };
+// samlarturerna efter bär och rötter följs i tim timmar: de vuxnas arbetstid och turerna som slutade utan något i bördan, räknat för tiden då
+// färre än 20 saker låg kvar på kartan (sakerna räknas var tionde minut), och vad de vuxna gjorde då
+function foljTurer(s: State, tim: number) {
+  const turer = new Map<number, { t: SIM.Task; fran: number; bar: number }>(), gor: Record<string, number> = {};
+  let tomt = 0, arbete = 0, turMed = 0, nasta = 0, slut = false;
+  korTillsSlut(s, tim, dt => {
+    if (s.now >= nasta) { nasta = s.now + 10 * SIM.MIN; slut = allaSaker(s) < 20; }
+    for (const p of living(s)) {
+      if (SIM.ageOf(p, s.now) < SIM.ALDER.vuxen) continue;
+      const t = p.task, o = turer.get(p.id);
+      if (slut) { arbete += dt; gor[t?.act ?? '-'] = (gor[t?.act ?? '-'] ?? 0) + dt; }
+      if (o && o.t !== t) { turer.delete(p.id); if (o.bar) turMed++; else if (slut) tomt += (s.now - o.fran) / SIM.MIN; }
+      if (t?.act === 'samla' && !SIM.rundMal(t) && !t.sok && !t.fron && !turer.has(p.id)) turer.set(p.id, { t, fran: s.now, bar: 0 });
+      const n = turer.get(p.id); if (n) n.bar = Math.max(n.bar, bars(p));
+    }
+  });
+  return { tomt, arbete, turMed, gor };
+}
+// korta slag, så att varje tur syns
+function korTillsSlut(s: State, tim: number, varje: (min: number) => void) {
+  for (const till = s.now + tim * SIM.HOUR; s.now < till;) { const f = s.now; step(s, Math.min(5, SIM.nastaSteg(s))); varje((s.now - f) / SIM.MIN); }
+}
+// maten i byar med 14 invånare efter sju timmar (dygn den räcker), med samma prov och koden före steget (frö: dygn)
+const MAT_FORE: Record<number, number> = { 1: 16.94, 2: 12.81 };
+SCENARIER.bartomt = {
+  text: 'Steg 16.3.539: samlaren vet när bären är slut. På spelets karta med 50 invånare och maten på hälften av bufferten går högst en tiondel av arbetstiden till tomma turer när färre än 20 saker ligger kvar, och folk gör annat; ett dygn senare, när det vuxit, samlar de igen. En orörd trakt är värd lika mycket som förut, den som väljer räknar med de andra, och en liten by får lika mycket mat',
+  env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, lang: true, // spelets karta: på testernas mindre karta ligger färre saker
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    // orörd trakt: rutorna, värdet nära byn, tron och delen som ligger kvar är som när rikedomen räknades utan sakerna
+    {
+      let rutor = 0, fel = 0, nara = 0, naraFel = 0;
+      for (const fro of [1, 2, 3, 4]) {
+        const s = byMedMat(fro, 40, 0.5), v = SIM.platsVarde(s, 'samla'), finns = SIM.sakerFor(s, 'samla'), p = living(s)[0]!;
+        for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) {
+          const rik = SIM.richness(s, 'samla', x + 0.5, y + 0.5);
+          let har = false; for (let dy = -SIM.AREA; dy <= SIM.AREA; dy++) for (let dx = -SIM.AREA; dx <= SIM.AREA; dx++) har ||= inMap(x + dx, y + dy) && finns(SIM.tileOf(x + dx, y + dy)) > 0;
+          if (rik > 0 && har) { rutor++; if (Math.abs(v(x + 0.5, y + 0.5) - rik) > 1e-9) fel++; }
+        }
+        // nära byn: snittet av de bästa rutorna, som före steget
+        const m = bynsMitt(s), lager = SIM.bynsAvstand(s), top: number[] = [];
+        for (let y = Math.max(0, m.y - SIM.PLATS.dagY); y <= Math.min(H - 1, m.y + SIM.PLATS.dagY); y++) for (let x = Math.max(0, m.x - SIM.PLATS.dagX); x <= Math.min(W - 1, m.x + SIM.PLATS.dagX); x++) {
+          const d = lager.at(y * W + x), q = SIM.richness(s, 'samla', x + 0.5, y + 0.5) - d * SIM.PLATS.avstandPris;
+          if (d <= SIM.FANGST.syn && q > 0) top.push(q);
+        }
+        top.sort((a, b) => b - a); const n = Math.min(SIM.PLATS.toppProspekt, top.length), snitt = n ? top.slice(0, n).reduce((a, b) => a + b, 0) / n : 0;
+        if (SIM.naraKvar(s, 'samla') > 0) { nara++; if (Math.abs(SIM.prospect(s, 'samla') - snitt) > 1e-9 || SIM.kvarFor(s, p, 'samla') !== 1) naraFel++; }
+      }
+      ut.push([`en orörd trakt är värd lika mycket som före steget (${fel} av ${rutor} rutor och ${naraFel} av ${nara} byars närområde skiljer)`, rutor > 100 && fel === 0 && nara >= 3 && naraFel === 0]);
+    }
+    // 40 väljer samtidigt: flest till samma snår (inom synvidden av varandra), när var och en räknar med dem som redan är på väg och när
+    // ingen syns för de andra, som före steget
+    {
+      const flest = (l: { x: number; y: number }[]) => Math.max(...l.map(a => l.filter(b => Math.hypot(a.x - b.x, a.y - b.y) < SIM.RUNDA.syn).length));
+      let med = 0, utan = 0;
+      for (const fro of [1, 2, 3, 4]) for (const ser of [true, false]) {
+        const s = byMedMat(fro, 40, 0.5), mal: { x: number; y: number }[] = [];
+        for (const p of living(s)) {
+          const m = SIM.spotFor(s, 'samla', p); mal.push(m);
+          if (ser) p.task = { act: 'samla', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'prov' } as SIM.Task;
+        }
+        if (ser) med += flest(mal) / 4; else utan += flest(mal) / 4;
+      }
+      ut.push([`av 40 som väljer samtidigt går ${med.toFixed(1)} till samma snår, mot ${utan.toFixed(1)} när ingen räknar med de andra`, med <= utan / 2]);
+    }
+    // 50 invånare: bären tar slut
+    {
+      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), a = foljTurer(s, 2.5), kvar = allaSaker(s);
+      const annat = Object.entries(a.gor).filter(([k]) => k !== 'samla' && SIM.ACTS[k as SIM.Act]).sort((x, y) => y[1] - x[1]);
+      ut.push([`sakerna tar slut (${start} från början, ${kvar} efter två och en halv timme)`, start > 100 && kvar < 20 && a.arbete > 0]);
+      ut.push([`då går ${(100 * a.tomt / Math.max(1, a.arbete)).toFixed(1)} % av arbetstiden till tomma turer`, a.arbete > 0 && a.tomt <= a.arbete / 10]);
+      ut.push([`och folk gör annat arbete (${annat.slice(0, 14).map(([k, m]) => `${k} ${m.toFixed(0)} min`).join(', ')})`, annat.reduce((n, [, m]) => n + m, 0) > (a.gor.samla ?? 0)]);
+      // ett dygn senare: det som plockats växer åter i takt med klockan, och maten är på hälften igen
+      for (let h = 0; h < 24; h++) { s.now += SIM.HOUR; SIM.growFynd(s, 1, SIM.ageIndex(s)); }
+      forradTill(s, 'mat', 0.5); s.arbBehov = undefined; SIM.arbetsTimme(s);
+      for (const p of living(s)) { p.task = undefined; Object.assign(p, { hunger: 1, torst: 1, rest: 1, somn: 1, warm: 1, toa: 1, social: 1 }); }
+      const nu = allaSaker(s), b = foljTurer(s, 0.5);
+      ut.push([`ett dygn senare ligger ${nu} saker där, och de samlar igen (${b.turMed} turer med något hem på en halvtimme)`, nu >= 20 && b.turMed >= 10]);
+    }
+    // 14 invånare: maten efter sju timmar mot koden före steget
+    {
+      const mat = Object.keys(MAT_FORE).map(Number).map(fro => { const s = byMedMat(fro, 14, 0.5); korTillsSlut(s, 7, () => undefined); return { fro, nu: SIM.FORRADSMAL.mat.nu(s) }; });
+      const nu = mat.reduce((a, m) => a + m.nu, 0), fore = mat.reduce((a, m) => a + MAT_FORE[m.fro]!, 0);
+      ut.push([`14 invånare har inte mindre mat efter sju timmar än före steget (${mat.map(m => `by ${m.fro}: ${m.nu.toFixed(1)} dygn mot ${MAT_FORE[m.fro]!.toFixed(1)}`).join(', ')})`, nu >= fore * 0.9]);
     }
     return ut;
   },

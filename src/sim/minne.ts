@@ -462,14 +462,15 @@ export interface Tur { borda: number; fart: number }
 export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: number; d: number; ruta?: FyndId }[], tur?: Tur) {
   let best: { x: number; y: number; d: number; ruta?: FyndId } | undefined, bs = -1e9;
   const sight = sightOf(s, p), u = trustUnknown(s, p, k), syns = (i: number) => synsOf(s, k, i), nu = platsVarde(s, k);
+  // samlaren: en plats är mindre värd för varje bybo som redan är där eller på väg dit, som när nästa mål väljs (andraVid, steg 16.3.539),
+  // både när turen vägs och när hen väljer rutan där
+  const andra = tur && andraVid(s, p, k), del = (x: number, y: number) => 1 + (andra ? andra(x, y) : 0);
   if (tur) {
     // samlaren (steg 12.1.203): turen räknas på det hen tror finns, utan rädslan; rädslan dras sedan ifrån som en kostnad och
     // slumpen läggs till, båda mätta mot den bästa turen bland platserna, så en fruktad plats utan fynd får sämre poäng än en tom
-    // en plats är mindre värd för varje bybo som redan är där eller på väg dit, som när nästa mål väljs (andraVid, steg 16.3.539)
-    const trangsel = andraVid(s, p, k);
     // ett fynd på en enda ruta (vildboet, steg 12.1.263) väger efter vad rutan ger per timme: boet syns, så hen vet vad som finns där
     const tpt = cands.map(c => { const dit = Math.hypot(c.x + 0.5 - p.x, c.y + 0.5 - p.y), hem = c.d + smutsAvdrag(s, c.x, c.y), f = c.ruta && FYND[c.ruta];
-      return (f ? turRuta(richness(s, c.ruta!, c.x + 0.5, c.y + 0.5) / f.topp * (f.saker ?? 1), dit, hem, tur, f.ruta!()) : turPerTimme(perceive(s, p, k, c.x, c.y, sight, u, syns, nu, true), dit, hem, tur)) / (1 + trangsel(c.x, c.y)); });
+      return (f ? turRuta(richness(s, c.ruta!, c.x + 0.5, c.y + 0.5) / f.topp * (f.saker ?? 1), dit, hem, tur, f.ruta!()) : turPerTimme(perceive(s, p, k, c.x, c.y, sight, u, syns, nu, true), dit, hem, tur)) / del(c.x, c.y); });
     const ref = Math.max(1e-9, ...tpt);
     cands.forEach((c, i) => {
       const sc = tpt[i] - fear(s, p, areaOf(c.x, c.y)) * MINNE.radslaTur * ref + (rnd(s, 'val', p) - 0.5) * MINNE.valBrus * ref;
@@ -491,12 +492,14 @@ export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: nu
   const tiles = vattenNu(s), shore = strandNu(s); // vattnet som det är nu (torkan, steg 3.8.2)
   const paIsen = k === 'fiske' && islagt(s), isRisk = paIsen ? IS.tunnRadsla * isTunnhet(s) : 0; // ute på isen (steg 12.1.209)
   const smuts = (x: number, y: number) => k === 'samla' ? smutsAvdrag(s, x, y) : 0; // toa-smutsen som en längre väg (steg 10.11.14)
-  let r = best, rs = nu(best.x + 0.5, best.y + 0.5) - smuts(best.x, best.y) * MINNE.sokPris - (paIsen && tiles[best.y * W + best.x] === T.Vatten ? isRisk : 0);
+  // det som växer syns på håll, men hur mycket andra tagit ur ett snår vet hen inte förrän hen är där (steg 16.3.539)
+  const ger = somSaker(k) ? (x: number, y: number) => vaxerAt(s, k, y * W + x) : (x: number, y: number) => nu(x + 0.5, y + 0.5);
+  let r = best, rs = ger(best.x, best.y) / del(best.x, best.y) - smuts(best.x, best.y) * MINNE.sokPris - (paIsen && tiles[best.y * W + best.x] === T.Vatten ? isRisk : 0);
   for (let y = y0; y < Math.min(H, best.y + MINNE.sokR + 1); y++) for (let x = x0; x < Math.min(W, best.x + MINNE.sokR + 1); x++) {
     const i = y * W + x; // bara land, och för fiske bara stranden
     const is = paIsen && tiles[i] === T.Vatten;
     if (tiles[i] === T.Vatten && !is || (k === 'fiske' && !shore[i] && !is) || bitAt(s, x, y)) continue;
-    const v = nu(x + 0.5, y + 0.5) - (Math.hypot(x - best.x, y - best.y) + smuts(x, y)) * MINNE.sokPris - (is ? isRisk : 0);
+    const v = ger(x, y) / del(x, y) - (Math.hypot(x - best.x, y - best.y) + smuts(x, y)) * MINNE.sokPris - (is ? isRisk : 0);
     if (v > rs) { rs = v; r = { x, y, d: utanforByn(s, x, y) }; }
   }
   return r;
