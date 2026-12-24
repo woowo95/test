@@ -1168,6 +1168,8 @@ SCENARIER.oversvamning = {
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !SIM.iVattnetNu(q, (ruta.y + dy) * W + ruta.x + dx))
           SIM.bitsOf(q).push({ id: q.nextBit = (q.nextBit ?? 0) + 1, x: ruta.x + dx, y: ruta.y + dy, k: SIM.MATERIAL.timmer.k, m: 'timmer', b: 1, mat: SIM.MATERIAL.timmer.n, c: 1 } as SIM.Bit);
         SIM.touch(q);
+        // ingen föder: blödningen efter födseln (steg 16.3.503) kan döda, och här prövas maten ingen når
+        for (const p of living(q)) { p.pregnantSince = undefined; p.foder = undefined; if (p.lastBirth) p.skador = undefined; }
         const vuxna = living(q).filter(p => SIM.ageOf(p, q.now) >= SIM.ALDER.vuxen);
         for (let k = 0; k < 6 * STEG_TIM; k++) {
           step(q, BEAT);

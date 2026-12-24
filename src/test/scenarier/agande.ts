@@ -785,16 +785,19 @@ SCENARIER.ryggsack = {
       for (const t of tingOf(s)) if (t.hos === p.id) t.hos = undefined;
       // samlandet: det finns korgar i förrådet, men den med ryggsäcken tar ingen
       SIM.newTing(s, 'korg', 1, BYN); SIM.newTing(s, 'korg', 1, BYN);
-      const c0 = r.c; let korg = false;
+      const c0 = r.c, fore = new Map<number, { pa: boolean; t: SIM.Person['task'] }>(); let korg = false;
       setMat(s, { bar: 0 }); // maten är slut, så byn samlar
       for (let i = 0; i < 480 && samlade < 3; i++) {
         setMat(s, { bar: 0 }); // maten är fortfarande slut
-        kor(s, 1);
-        for (const q of living(s)) {
-          if (!SIM.ryggsack(s, q)) continue;
-          if (q.task?.act === 'samla') samlade++;
-          if (q.task?.tool === 'korg') korg = true;
-        }
+        // korgen räknas när uppgiften väljs med säcken på: den vars säck slits ut tar en korg, och kan få en ny säck på sig medan hen har den kvar
+        kor(s, 1, s => {
+          for (const q of living(s)) {
+            const pa = !!SIM.ryggsack(s, q), f = fore.get(q.id);
+            if (pa && f?.pa && q.task !== f.t && q.task?.tool === 'korg') korg = true;
+            fore.set(q.id, { pa, t: q.task });
+          }
+        });
+        for (const q of living(s)) if (q.task?.act === 'samla' && q.task.tool !== 'korg' && SIM.ryggsack(s, q)) samlade++;
       }
       ingenKorg = samlade > 0 && !korg;
       slits = r.c < c0 - 1e-9 || !tingOf(s).includes(r);
