@@ -151,3 +151,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet`: modern blöder, vårdas och kan dö efter födseln. Inte körd i molnet.
 - Till fasens Balans: hur många mödrar som dör i förloppet blodning med vanlig vård. Flödet (`HALSA.fodselBlod` 2) valdes så att det blir ungefär som den gamla engångsrisken (5,7 av 40 mödrar): 3 av 40 dog i byar med remsor och mossa, och 9 av 40 i en mätning där tre byar saknade förband. Utan hjälp dog alla. Mät i de stora byarna i `npm run balans`.
+
+## Steg 16.3.504 Teet släcker törst
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+- Till fasens Balans: om teet räcker till de sjuka när det också dricks mot törsten (`DRYCK.teVarde` 0,65 och målet `vill: 2` i `koka_te`).
