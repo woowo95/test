@@ -47,14 +47,20 @@ export const mapKey = (seed: number) => `${seed}:${KARTA}`;
 export const inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H; // punkten eller rutan ligger på kartan
 export const GRANNAR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const; // rutorna bredvid, utan de snett
 
-// Gränssnittet läser byn mellan stegen, och då är visning.pa sann (i webbläsaren, utom i step, createState och migrate, som
-// räknar som simuleringen: `simulera`). En cache vars svar beror på när det räknas och inte bara på nyckeln har två delar
-// (`tvaDelar`): sim fylls bara av simuleringen, och gränssnittet läser den när nyckeln stämmer men räknar annars i bild.
-// Så utvecklas byn likadant vad gränssnittet än läser (regel 4 i ARKITEKTUR.md, scenariot ui-ren)
-export const visning = { pa: false };
+// Den som frågar om byn ändrar den inte (steg 16.3.492). Bara klockan räknar byn: step, createState, migrate och överlämningen går
+// genom `simulera`, och där är visning.pa falsk. Alla andra (gränssnittet, mätskripten, scenarierna) frågar, och då är den sann.
+// En cache vars svar beror på när det räknas och inte bara på nyckeln (timmen, dygnet, ögonblicket) har två delar (`tvaDelar`):
+// sim fylls bara av klockan, och den som frågar läser den när nyckeln stämmer men räknar annars i bild. `fragMinne` är samma sak
+// som en WeakMap: klockan har sin del och frågorna sin. Så utvecklas byn likadant vad man än frågar (regel 4 i ARKITEKTUR.md,
+// scenarierna ui-ren och fraganlaser)
+export const visning = { pa: true };
 export interface TvaDelar<V> { sim: WeakMap<State, V>; bild: WeakMap<State, V> }
 export const tvaDelar = <V>(): TvaDelar<V> => ({ sim: new WeakMap(), bild: new WeakMap() });
 export const egen = <V>(c: TvaDelar<V>) => (visning.pa ? c.bild : c.sim); // delen som den som räknar nu fyller
+export function fragMinne<V, K extends object = State>() {
+  const sim = new WeakMap<K, V>(), bild = new WeakMap<K, V>(), del = () => (visning.pa ? bild : sim);
+  return { get: (k: K) => del().get(k), set: (k: K, v: V) => { del().set(k, v); }, delete: (k: K) => { sim.delete(k); bild.delete(k); } }; // det som glöms är fel för alla
+}
 export function simulera<T>(fn: () => T): T {
   const v = visning.pa;
   visning.pa = false;
