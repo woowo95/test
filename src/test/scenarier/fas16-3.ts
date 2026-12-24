@@ -1148,6 +1148,54 @@ SCENARIER.rustlarm = {
   },
 };
 
+SCENARIER.kladskydd = {
+  text: 'Steg 16.3.506: sjalen, hatten och prästdräkten skyddar lite i strid, som alla andra kläder. Den som bär en av dem när striden börjar får lite mindre skada av samma slag där plagget sitter än den som inte har något där: prästdräkten på bålen och armarna som en rock av samma skinn, sjalen på bålen och hatten minst av allt på huvudet. Inget av dem är en rustning som hämtas vid larm. Manteln, smyckena och det man bär saker i skyddar inte',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10);
+    const p = vuxna(s)[0]!, annan = vuxna(s)[1]!;
+    const klaAv = () => { s.ting = SIM.tingOf(s).filter(t => t.bar !== p.id); SIM.touch(s); };
+    const klaPa = (k?: string) => { klaAv(); if (k) { const t = SIM.newTing(s, k, 1, p.id); t.bar = p.id; t.x = t.y = t.vid = undefined; t.hos = undefined; SIM.touch(s); } };
+    // skadan p får av ett och samma slag på delen d med plagget k på sig: vägen från det hen bär (personKampe) till såret (traffa)
+    const skada = (k: string | undefined, d: SIM.Kroppsdel, sl: SIM.Slag) => {
+      klaPa(k);
+      const st = SIM.nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [SIM.personKampe(s, annan, 1, 0, 8, 7), SIM.personKampe(s, p, 2, 1, 10, 7)] }, 1), [a, b] = st.kampar;
+      try { SIM.TRAFFDEL_PROV.del = d; SIM.traffa(st, a, b, 0.3, sl); } finally { SIM.TRAFFDEL_PROV.del = undefined; }
+      return b.skador.reduce((n, w) => n + w.g, 0);
+    };
+    const SLAGEN = ['hugg', 'stick', 'slag', 'bett'] as const, BAL = ['bal', 'armV', 'armH'] as const;
+    // andelen av skadan som plagget tar på delen, per slag
+    const tar = (k: string, d: SIM.Kroppsdel) => SLAGEN.map(sl => 1 - skada(k, d, sl) / skada(undefined, d, sl));
+    const proc = (x: number[]) => x.map((v, i) => `${SLAGEN[i]} ${(v * 100).toFixed(1)} %`).join(', ');
+    const lika = (x: number[], y: number[]) => x.every((v, i) => Math.abs(v - y[i]!) < 1e-6);
+    const drakt = BAL.map(d => tar('prastdrakt_kaninskinn', d)), rock = BAL.map(d => tar('rock_kaninskinn', d));
+    const bjorn = tar('prastdrakt_bjornskinn', 'bal');
+    const sjal = tar('sjal_ylle', 'bal'), kappa = tar('kappa_ylle', 'bal'), hatt = tar('hatt_halm', 'huvud'), mossa = tar('mossa_kaninskinn', 'huvud');
+    // plaggen som inte skyddar: manteln, smyckena och det man bär saker i
+    const utan = SIM.KLADER_AV.filter(r => ['mantel', 'halsband', 'tecken', 'spanne', 'balte', 'axelrem', 'ryggsack', 'barsele'].includes(r.plagg)).map(r => r.k);
+    const anda = utan.filter(k => ([...BAL, 'huvud'] as const).some(d => tar(k, d).some(v => Math.abs(v) > 1e-9)));
+    // larmet: byns plagg av de tre slagen ligger nära, i vart material som finns, och p har inget på sig
+    const tre = SIM.KLADER_AV.filter(r => ['prastdrakt', 'sjal', 'hatt'].includes(r.plagg)).map(r => r.k);
+    klaAv();
+    s.ting = SIM.tingOf(s).filter(t => !SIM.arRustning(t.k));
+    const lagg = (k: string, dx: number) => { const t = SIM.newTing(s, k, 1, SIM.BYN), q = SIM.freeNear(s, p.x + dx, p.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); t.hos = undefined; t.bar = undefined; return t; };
+    tre.forEach((k, i) => lagg(k, 2 + i % 3));
+    p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; p.task = undefined; SIM.touch(s);
+    const inget = SIM.rustaVal(s, p), rustning = tre.filter(k => SIM.arRustning(k));
+    const lad = lagg('rustning_lader', 4); SIM.touch(s);
+    const hamtar = SIM.rustaVal(s, p)?.ref === lad.id; // larmet gäller: en riktig rustning på samma plats hämtas
+    return [
+      [`prästdräkten av harskinn tar lite av varje slag på bålen och armarna (${proc(drakt[0]!)})`, drakt.every(x => x.every(v => v > 0.1 && v < 0.35))],
+      [`lika mycket som en rock av samma skinn (${proc(rock[0]!)})`, drakt.every((x, i) => lika(x, rock[i]!))],
+      [`och mer av ett tjockare skinn (björnskinn: ${proc(bjorn)})`, bjorn.every((v, i) => v > drakt[0]![i]!)],
+      [`sjalen tar lite på bålen (${proc(sjal)}), lika lite som kappan (${proc(kappa)})`, sjal.every(v => v > 0.04 && v < 0.12) && lika(sjal, kappa)],
+      [`hatten tar minst av allt på huvudet (${proc(hatt)}), mindre än mössan (${proc(mossa)})`, hatt[0]! > 0.04 && hatt[2]! > 0.04 && hatt[3]! > 0.04 && hatt.every((v, i) => v < mossa[i]!)],
+      [`manteln, smyckena och det man bär saker i tar inget (${utan.length} plagg, ${anda.join(', ') || 'inget skyddar'})`, utan.length >= 8 && anda.length === 0],
+      [`vid larm hämtar ${p.name} ingen av prästdräkterna, sjalarna och hattarna som ligger bredvid (${tre.length} plagg, ${rustning.join(', ') || 'ingen rustning'})`, tre.length >= 3 && inget === undefined && rustning.length === 0],
+      ['men läderrustningen som läggs dit', hamtar],
+    ];
+  },
+};
+
 SCENARIER.husbyteval = {
   text: 'Steg 16.3.82: att byta funktion på ett hus och att riva det är åtgärder i Byggplanen (bytaFn och riva i BYGGATGARDER), vägda med värde och kostnad. En by med en sovsal där alla sover och en nybyggd sovsal som blir tom när gästerna går: den rivs inte inom två dygn (två år i spelet) fast byggplanen planerar varje timme, men efter två dygn föreslås rivningen och huset rivs med timret tillbaka till byn. En tom sovsal blir förrådshus när förrådet är byns största behov, i stället för ett nytt hus, och sovsalen där alla sover byter inte funktion',
   kor: () => {

@@ -43,13 +43,13 @@ SCENARIER.hjalpavstand = {
 };
 
 SCENARIER.rustning = {
-  text: 'Steg 15.1.66: slagen tar rent oftare, och skyddet avgör. Samma slag mot bålen på en utan skydd och en i ringbrynja: den utan får ett sår på minst 0,2 tydligt oftare. Steg 16.3.500: vid larm hämtar var och en den bästa rustningen hen får bära, sin egen, familjens eller byns; två tar inte samma, en ovän till ägaren får inte ta ägarens, ingen annan tar den ägaren själv ska ha och kan hämta, partnern tar den när ägaren är avsvimmad eller inte kan gå, och barnen låter dem ligga',
+  text: 'Steg 15.1.66: slagen tar rent oftare, och skyddet avgör. Samma slag mot bålen på en utan skydd och en i ringbrynja: den utan får ett sår på minst 0,2 tydligt oftare. Steg 16.3.500: vid larm hämtar var och en den bästa rustningen hen får bära, sin egen, familjens eller byns; två tar inte samma, en ovän till ägaren får inte ta ägarens, ingen annan tar den ägaren själv ska ha och kan hämta, partnern tar den när ägaren är avsvimmad eller inte kan gå, och barnen låter dem ligga. Steg 16.3.507: den färdiga läderrustningen tar hälften av ett hugg eller stick och en tredjedel av ett slag och väger 8, läderhjälmen tar en tredjedel av ett slag, och båda hämtas som rustning vid larm',
   kor: () => {
     // byns rustning vid larm: en by där ingen har någon rustning och klädseln just gått igenom, så att det är larmet som tar fram den
     const larmBy = () => {
       const s = SIM.createState(6, START); klockan(s, 10); SIM.setAmount(s, 'ved', 100); setFood(s, 200); kor(s, 1.25); // en kvart förbi timslaget, då klädseln går igenom
       const larma = (ps: SIM.Person[]) => { for (const q of ps) { q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; q.task = undefined; } };
-      const lagg = (vid: SIM.Person, agare: number, dx: number) => { const t = SIM.newTing(s, 'rustning_lader', 1, agare), q = SIM.freeNear(s, vid.x + dx, vid.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); SIM.touch(s); return t; };
+      const lagg = (vid: SIM.Person, agare: number, dx: number, k = 'rustning_lader') => { const t = SIM.newTing(s, k, 1, agare), q = SIM.freeNear(s, vid.x + dx, vid.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); SIM.touch(s); return t; };
       return { s, larma, lagg };
     };
     // en rustning, och hela byn hör larmet: en vuxen får den på sig, och aldrig är två på väg till samma
@@ -91,6 +91,23 @@ SCENARIER.rustning = {
     gift.partner = sangliggande.id; sangliggande.partner = gift.id; sangliggande.saknas = ['benV', 'benH']; hel.larma([gift, sangliggande]);
     korTills(hel.s, () => deras.bar !== undefined, 900);
     const partnernBar = deras.bar === gift.id;
+    // det färdiga plagget av läder (steg 16.3.507): andelen av skadan det tar, från det en bybo har på sig (personKampe) till såret av ett och samma slag
+    const m = larmBy().s, [bar, slar] = vuxna(m), utanSig = SIM.tingOf(m).filter(q => q.bar !== bar.id);
+    const kla = (k?: string) => { m.ting = [...utanSig]; if (k) { const q = SIM.newTing(m, k, 1, bar.id); q.bar = bar.id; q.x = q.y = q.vid = q.hos = undefined; } SIM.touch(m); };
+    const skada = (k: string | undefined, d: SIM.Kroppsdel, sl: SIM.Slag) => {
+      kla(k);
+      const st = SIM.nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [SIM.personKampe(m, slar, 1, 0, 8, 7), SIM.personKampe(m, bar, 2, 1, 10, 7)] }, 1), [a, b] = st.kampar;
+      try { SIM.TRAFFDEL_PROV.del = d; SIM.traffa(st, a, b, 0.3, sl); } finally { SIM.TRAFFDEL_PROV.del = undefined; }
+      return b.skador.reduce((n, w) => n + w.g, 0);
+    };
+    const tar = (k: string, d: SIM.Kroppsdel, sl: SIM.Slag) => 1 - skada(k, d, sl) / skada(undefined, d, sl), nara = (x: number, y: number) => Math.abs(x - y) < 0.005, proc = (x: number) => `${(100 * x).toFixed(1)} %`;
+    const BAL = ['bal', 'armV', 'armH'] as const, vasst = BAL.flatMap(d => [tar('rustning_lader', d, 'hugg'), tar('rustning_lader', d, 'stick')]), trubbigt = BAL.map(d => tar('rustning_lader', d, 'slag'));
+    const hjalmSlag = tar('hjalm_lader', 'huvud', 'slag'), hjalmHugg = tar('hjalm_lader', 'huvud', 'hugg'), hjalmStick = tar('hjalm_lader', 'huvud', 'stick');
+    kla(); const v0 = SIM.paSigVikt(m, bar); kla('rustning_lader'); const vikt = SIM.paSigVikt(m, bar) - v0;
+    // och larmet: byns läderrustning och läderhjälm ligger nära, och samma bybo tar på sig båda
+    const l = larmBy(), q0 = vuxna(l.s)[0]!, delar = [l.lagg(q0, SIM.BYN, 3), l.lagg(q0, SIM.BYN, 5, 'hjalm_lader')]; l.larma([q0]);
+    korTills(l.s, () => delar.every(q => q.bar !== undefined), 900);
+    const badaPa = delar.every(q => q.bar === q0.id);
     const rena = (klader: string[]) => {
       let tunga = 0, alla = 0;
       SIM.TRAFFDEL_PROV.del = 'bal';
@@ -113,6 +130,11 @@ SCENARIER.rustning = {
       [`partnern får ta den när ägaren utan rustning på sig är avsvimmad (${avsvimmad}), inte kan gå (${utanBen}) eller sitter i fängelset (${fangen})`, avsvimmad && utanBen && fangen],
       [`partnern till den som inte kan gå hämtar rustningen och har den på sig (${partnernBar})`, partnernBar],
       [`barnet i barnkläder låter de vuxnas rustning ligga (${barnLater}), den vuxna tar den (${annars})`, barnLater && annars],
+      [`läderrustningen tar 50 % av ett hugg och ett stick på bålen och armarna (${vasst.map(proc).join(', ')})`, vasst.every(x => nara(x, 0.5))],
+      [`och 33 % av ett slag (${trubbigt.map(proc).join(', ')})`, trubbigt.every(x => nara(x, 0.33))],
+      [`läderrustningen väger 8 på den som bär den (${vikt.toFixed(2)})`, Math.abs(vikt - 8) < 0.01],
+      [`läderhjälmen tar 33 % av ett slag mot huvudet (${proc(hjalmSlag)}), och 28 % av hugg och stick som förut (${proc(hjalmHugg)}, ${proc(hjalmStick)})`, nara(hjalmSlag, 0.33) && nara(hjalmHugg, 0.28) && nara(hjalmStick, 0.28)],
+      [`vid larm hämtar en bybo både läderrustningen och läderhjälmen och har dem på sig (${badaPa})`, badaPa],
       ['ringbrynjan skyddar bålen i striden', !!SIM.SKYDD.ringbrynja_jarn?.delar.includes('bal')],
       [`utan skydd tar slaget rent ibland: ${pc(utan)} av träffarna blir ett sår på minst 0,2`, utan.alla > 100 && utan.andel >= 0.05],
       [`i ringbrynja sällan: ${pc(ring)}`, ring.alla > 100 && ring.andel <= utan.andel / 3],
