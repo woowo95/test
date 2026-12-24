@@ -14,7 +14,8 @@ import { eldForst, eldXY, narmasteEld } from './eld';
 // `torstSteg` (i behovsstegen, små barn törstar inte). Registret `DRICKA`: att dricka vid vattnet (`dricka`) och att
 // smälta snö vid elden i istiden (`smalta`); de vägs efter arbetet (`hellreSno`), så att man utan eld hugger upp isen. `drickVal`/`drickPlats` (val.ts:
 // törstig under `TORST.torstig`, genast under `TORST.farligt`): den strandruta inom `TORST.sok` som är bäst när vägen
-// och smutsen man tror finns vägs ihop (lärdomar av slaget `vatten` i minne.ts; okänt vatten gissas till `TORST.okant`).
+// och smutsen man tror finns vägs ihop (lärdomar av slaget `vatten` i minne.ts; okänt vatten gissas till `TORST.okant`). Den som vet om rövare
+// väger också hotet på platsen och vägen dit (hotKrok.vag). Tär törsten eller hungern på hälsan (`tarPa`) växer dess vikt på Nöd med hälsan som är förlorad (`narDoden`).
 // Törsten slut tär på hälsan (`halsaLage` 'torst', döden 'av törst' i liv.ts), och hälsan läker inte när man är mycket
 // törstig. Vattensäcken (steg 2.10.1): saken `vattensack` (sys vid slöjdbänken med bensylen, `kraver` i STATIONER,
 // tekniken efter skinnkläderna, `REDSKAP.vattensackar`). En vuxen som kan gå tar den och hämtar vatten åt den som inte
