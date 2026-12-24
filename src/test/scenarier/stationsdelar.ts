@@ -535,7 +535,7 @@ SCENARIER.stationsforsok = {
 // ---------- en station är också värd den tid den sparar (steg 16.3.548, stationsTid i projekt.ts) ----------
 SCENARIER.tidsvarde = {
   lang: true,
-  text: 'Steg 16.3.548: en station byn saknar är också värd tiden den sparar: timmarna om dygnet byn lägger på det som går fortare där (s.arbTim), gånger andelen av tiden den sparar mot händerna eller en annan station byn har, räknat som för redskapen. Av två lika byar är slöjdbänken värd mest i den som har mycket sådant arbete, och tiden ger inget i den som inte har något. En handling som väntar på bänken i ett annat led, eller som inte går att göra alls utan den, räknas inte en gång till. Med en färdig bänk är vikten densamma som före steget. I en by som lever och tvinnar mycket räknas timmarna medan bänken står, och när den plockats isär är den värd mer än om tiden inte räknades. Från samma ögonblick står bänken igen tidigare i den byn än i samma by utan timmarna, i fem slumpföljder',
+  text: 'Steg 16.3.548: en station byn saknar är också värd tiden den sparar: timmarna om dygnet byn lägger på det som går fortare där (s.arbTim), gånger andelen av tiden den sparar mot händerna eller en annan station byn har, räknat som för redskapen. Av två lika byar är slöjdbänken värd mest i den som har mycket sådant arbete, och tiden ger inget i den som inte har något. En handling som väntar på bänken i ett annat led, eller som inte går att göra alls utan den, räknas inte en gång till. Med en färdig bänk är vikten densamma som före steget. I en by som lever och tvinnar mycket räknas timmarna medan bänken står, och medan den är borta är den värd mer än om tiden inte räknades. Från samma ögonblick står bänken igen tidigare i den byn än i samma by utan timmarna, i fem slumpföljder',
   kor: () => {
     const BANK = 'flatarbank', d = SIM.PROJEKT[BANK]!, fart = SIM.stationDef(BANK)!.fart!, TAL = SIM.PROJEKT_TAL.tidVarde;
     const allt = (s: SIM.State) => SIM.stationsVantar(s)[BANK] ?? [], tid = (s: SIM.State) => allt(s).filter(q => q.led === 4), summa = (r: SIM.StationsVantar[]) => r.reduce((a, q) => a + q.v, 0);
@@ -570,16 +570,21 @@ SCENARIER.tidsvarde = {
     SIM.stationerOf(lev).find(t => t.k === BANK)!.isar = 'rum'; flyttaKlart(lev);
     const borta = !SIM.harStation(lev, BANK), rakt = SIM.cloneState(lev), tomt = SIM.cloneState(lev);
     utanTimmar(tomt); rakna(rakt); rakna(tomt);
-    const sparar = summa(tid(rakt)) - summa(tid(tomt)), medTid = plats(rakt).v, utanTid = plats(tomt).v;
+    const sparar = summa(tid(rakt)) - summa(tid(tomt));
     const MEST = 48, FOLJDER = 5;
     const tills = (s0: SIM.State, n: number, varje?: (b: SIM.State) => void) => {
-      const s = annanSlump(SIM.cloneState(s0), n), t0 = s.now; let stod = MEST;
-      for (let h = 0; h < MEST && stod === MEST; h++) timme(s, b => { varje?.(b); if (stod === MEST && SIM.harStation(b, BANK)) stod = (b.now - t0) / SIM.HOUR; });
-      return stod;
+      const s = annanSlump(SIM.cloneState(s0), n), t0 = s.now; let stod = MEST; const v = [varde(s)]; // v = värdet (vikten × bristen) när bänken är borta och vid slutet av varje timme den saknas
+      for (let h = 0; h < MEST && stod === MEST; h++) {
+        timme(s, b => { varje?.(b); if (stod === MEST && SIM.harStation(b, BANK)) stod = (b.now - t0) / SIM.HOUR; });
+        if (stod === MEST) v.push(varde(s));
+      }
+      return { stod, v };
     };
     const par = Array.from({ length: FOLJDER }, (_, n) => ({ med: tills(rakt, n), utan: tills(tomt, n, utanTimmar) }));
-    const medel = (f: (q: { med: number; utan: number }) => number) => par.reduce((x, q) => x + f(q), 0) / par.length;
-    const visaTim = (f: (q: { med: number; utan: number }) => number) => par.map(q => f(q) >= MEST ? `mer än ${MEST}` : f(q).toFixed(1)).join(', ');
+    // värdet i den sista timmen då bänken saknas i båda byarna: där skiljer sig valet att bygga den
+    const sista = par.map(q => Math.min(q.med.v.length, q.utan.v.length) - 1), medV = par.map((q, n) => q.med.v[sista[n]!]!), utanV = par.map((q, n) => q.utan.v[sista[n]!]!);
+    const medT = par.map(q => q.med.stod), utanT = par.map(q => q.utan.stod), medel = (v: number[]) => v.reduce((x, q) => x + q, 0) / v.length;
+    const visaTim = (v: number[]) => v.map(q => q >= MEST ? `mer än ${MEST}` : q.toFixed(1)).join(', '), visaV = (v: number[]) => v.map(q => q.toFixed(2)).join(', ');
 
     return [
       [`byn som tvinnar rep räknar tiden bänken sparar (${visa(tid(mycket))}), mindre när den tvinnar lite (${visa(tid(lite))}), och den som bara jagar ingen (${visa(tid(inget))})`, Math.abs(summa(tid(mycket)) - vantat) < 1e-6 && Math.abs(summa(tid(lite)) - vantat / 8) < 1e-6 && tid(inget).length === 0],
@@ -588,9 +593,9 @@ SCENARIER.tidsvarde = {
       [`när en annan station i byn gör repet lika fort sparar bänken ingen tid (${visa(annan)})`, annan.length === 0],
       [`med en färdig bänk är vikten densamma som före steget (${vikt(star).toFixed(2)}, värdet ${varde(star).toFixed(3)} mot ${varde(starUtan).toFixed(3)})`, vikt(star) === d.vikt && !allt(star).length && varde(star) === varde(starUtan)],
       [`byn räknar timmarna medan bänken står (${timmar.toFixed(2)} timmar om dygnet på repen)`, timmar > 0],
-      [`när bänken plockats isär är den värd ${medTid.toFixed(2)}, och utan tiden den sparar (${sparar.toFixed(2)}) ${utanTid.toFixed(2)}`, borta && sparar > 0 && medTid > utanTid],
-      [`den byggs upp igen i alla ${FOLJDER} slumpföljderna (efter ${visaTim(q => q.med)} timmar)`, par.every(q => q.med < MEST)],
-      [`och tidigare än i samma by utan timmarna (efter ${visaTim(q => q.utan)} timmar): i medel ${medel(q => q.med).toFixed(1)} mot ${medel(q => q.utan).toFixed(1)}, och i ingen senare`, medel(q => q.med) < medel(q => q.utan) && par.every(q => q.med <= q.utan)],
+      [`medan bänken är borta är den värd mer (tiden den sparar är ${sparar.toFixed(2)} när den plockas isär; värdet i sista timmen utan den ${visaV(medV)}) än i samma by utan timmarna (${visaV(utanV)})`, borta && sparar > 0 && medel(medV) > medel(utanV) && medV.every((v, i) => v >= utanV[i]!)],
+      [`den byggs upp igen i alla ${FOLJDER} slumpföljderna (efter ${visaTim(medT)} timmar)`, medT.every(q => q < MEST)],
+      [`och tidigare än i samma by utan timmarna (efter ${visaTim(utanT)} timmar): i medel ${medel(medT).toFixed(1)} mot ${medel(utanT).toFixed(1)}, och i ingen senare`, medel(medT) < medel(utanT) && medT.every((q, i) => q <= utanT[i]!)],
     ];
   },
 };
