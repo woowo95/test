@@ -15487,7 +15487,8 @@ SCENARIER.fagelbestand = {
 SCENARIER.djurlager = {
   text: 'Steg 16.3.517: djurfiltret visar alla vilda djur. Varje vild art har ett eget lager i fyndkartan med egen färg, och en ny flock dyker alltid upp där artens lager har ett värde. Lagret är noll i vattnet och i byn, och står kvar när ett djur fälls: det sköter beståndet. Björnen finns inte under istiden och vargen bara då, och rutan i hörnet får lagren på rutan',
   kor: () => {
-    const { FYND, FYND_IDS, W, H, HOUR, DAY, T, FLOCKARTER } = SIM, koll: Koll[] = [];
+    const { FYND, FYND_IDS, HOUR, DAY, T, FLOCKARTER } = SIM, koll: Koll[] = [];
+    SIM.createState(1, START); const { W, H } = SIM; // kartans storlek, när byns karta är vald
     const ruta = (g: { x: number; y: number }) => Math.floor(g.y) * W + Math.floor(g.x);
     // de vilda arterna är de i djurregistret som inte är tama
     const vilda = [...new Set(Object.values(SIM.DJUR as Record<string, SIM.Djurart>).map(d => d.art).filter((a): a is NonNullable<typeof a> => !!a && !(a in SIM.TAMDJUR)))];
@@ -15497,7 +15498,7 @@ SCENARIER.djurlager = {
     const andel: Record<string, number[]> = {}; // hur stor del av kartan lagret täcker per tidsålder
     const kom = (s: SIM.State, art: string, g: { x: number; y: number }) => { nya[art] = (nya[art] ?? 0) + 1; if (!(SIM.vaxerAt(s, lager(art)[0]!, ruta(g)) > 0)) utan[art] = (utan[art] ?? 0) + 1; };
     for (const seed of fro) for (const ai of aldrar) {
-      const s = SIM.createState(seed, START), t0 = SIM.dygnStart(s.now) + (ai * 7 + 1) * DAY;
+      const s = SIM.createState(seed, START), t0 = SIM.dygnStart(SIM.ageStart(s, ai)) + DAY;
       s.now = t0;
       const alder = SIM.ageIndex(s), tiles = SIM.vattenNu(s);
       for (const a of vilda) {
@@ -15523,7 +15524,7 @@ SCENARIER.djurlager = {
     koll.push([`arterna trivs på olika mark: skogskanten (${pro('radjur')}), skogen (${pro('vildsvin')}) och båda och öppen mark för fåglarna (${pro('fagel')})`, [0, 1, 2, 3].every(a => andel.radjur![a]! > 0 && andel.vildsvin![a]! > 0 && andel.fagel![a]! > Math.max(andel.radjur![a]!, andel.vildsvin![a]!))]);
     // marken där arten trivs, i en ny by: trädgränsen skiljer rådjuret från vildsvinet, och vargen är i skogen långt från byn eller på kanten
     const s = SIM.createState(2, START), g = SIM.groundOf(s), kant = (i: number) => { const x = i % W, y = Math.floor(i / W); return x === 0 || y === 0 || x === W - 1 || y === H - 1; };
-    s.now = SIM.dygnStart(s.now) + DAY;
+    s.now = SIM.dygnStart(SIM.ageStart(s, 0)) + DAY;
     const pa = (k: SIM.FyndId) => [...Array(W * H).keys()].filter(i => SIM.fyndAt(s, k, i) > 0), skog = (i: number) => g.trees[i]! >= SIM.FOREST;
     const vg = pa('varg'), oppna = vg.filter(i => !skog(i));
     koll.push(['rådjurens lager är öppna rutor och vildsvinens skog', pa('radjur').every(i => !skog(i)) && pa('vildsvin').every(skog)]);
