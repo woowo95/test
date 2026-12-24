@@ -816,9 +816,10 @@ export function dropSpot(s: State, k: string) {
 }
 // högen a är lyft medan f frågar: rutan den låg på är tömd på den, som när den som bär frågar var den ska läggas (steg 16.3.494)
 function lyft<T>(occ: Occ, a: { x: number; y: number; k: string }, f: () => T): T {
-  const i = key(a.x, a.y), lag = occ.get(i);
+  const i = key(a.x, a.y), lag = occ.get(i), n = occ.redskap.get(i);
+  // i ett ställ med flera redskap blir en plats ledig, vilket av dem som än lyfts (occ minns bara det sista på rutan)
+  if (n !== undefined && n > 1 && isTool(a.k)) { occ.redskap.set(i, n - 1); try { return f(); } finally { occ.redskap.set(i, n); } }
   if (lag?.k !== a.k) return f();
-  const n = occ.redskap.get(i);
   occ.delete(i); occ.redskap.delete(i);
   try { return f(); } finally { occ.set(i, lag); if (n !== undefined) occ.redskap.set(i, n); }
 }

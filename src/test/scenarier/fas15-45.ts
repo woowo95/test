@@ -202,6 +202,34 @@ SCENARIER.vapenstall = {
   },
 };
 
+SCENARIER.stallkvar = {
+  text: 'Steg 16.3.494: hirdhusets vapenställ är fullt av olika vapen, och i lagret finns det plats. Den som lyfter ett av dem skulle ställa det i stället igen, så ingen väljer att bära det, vilket av dem det än är. Ett vapen på marken bredvid bärs in',
+  kor: () => {
+    const slag = ['skold', 'flintspjut', 'bage', 'slunga'];
+    const by = (sist: string) => {
+      const s = SIM.createState(6, START); klockan(s, 11); tandEld(s);
+      for (const t of SIM.tingOf(s)) if (slag.includes(t.k)) t.helig = -1;
+      const h = medHus(s)!; h.fn = 'hirdhus'; SIM.touch(s); SIM.changed(s);
+      const r = SIM.gridOf(s).rooms.find(q => q.hus === h.id)!, ledig = r.tiles.filter(i => !SIM.stationRutor(s).at.has(i)), i = ledig[ledig.length - 1]!;
+      const st: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'vapenstall', x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1 };
+      (s.stationer ??= []).push(st); SIM.touch(s);
+      const fyll = Array.from({ length: SIM.STATION.vapenRymmer - slag.length }, () => 'flintspjut'); // stället är fullt
+      const v = [...fyll, ...slag.filter(k => k !== sist), sist].map(k => { const t = SIM.newTing(s, k, 1, SIM.BYN); t.x = st.x; t.y = st.y; t.hos = undefined; return t; });
+      SIM.changed(s);
+      return { s, st, v };
+    };
+    const pa = (s: SIM.State, x: number, y: number) => { const j = SIM.haulJob(s); return !!j && Math.floor(j.x) === x && Math.floor(j.y) === y; };
+    const flyttas = slag.filter(k => { const b = by(k); return pa(b.s, b.st.x, b.st.y); });
+    const b = by('skold'), z = SIM.zoneOf(b.s)!, t = b.v[b.v.length - 1]!;
+    const q = SIM.freeNear(b.s, z.x + z.w + 12.5, z.y + 0.5); t.x = Math.floor(q.x); t.y = Math.floor(q.y); SIM.changed(b.s);
+    const j = SIM.haulJob(b.s);
+    return [
+      [`vapnen i stället står kvar, vilket som än ställdes dit sist (${flyttas.join(', ') || 'inget flyttas'})`, !flyttas.length],
+      [`vapnet på marken bärs in (${j ? j.why : 'nej'})`, !!j && pa(b.s, t.x, t.y)],
+    ];
+  },
+};
+
 SCENARIER.hird = {
   text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll, också utan någon ny hersir (steg 16.1.82)',
   kor: () => {
