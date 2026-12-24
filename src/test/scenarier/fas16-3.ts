@@ -7316,3 +7316,20 @@ SCENARIER.tandval = {
     ];
   },
 };
+
+SCENARIER.leranas = {
+  text: 'Steg 16.3.498: byn gräver lera bara där man kan gå. En by väljer en plats som går att nå. När väggar skiljer elden från all lera, som när leran ligger på en ö, väljer den ingen plats utanför, i stället för att någon går mot leran och vänder i samma stund, om och om igen',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 12);
+    const e = SIM.eldPlats(s), nar = (q: { x: number; y: number }) => !!SIM.findPath(SIM.groundOf(s), e.x + 0.5, e.y + 1.5, q.x, q.y);
+    const fore = SIM.leraPlats(s), foreNar = !!fore && nar(fore);
+    s.nextBit ??= 1; // väggen runt elden, fyra rutor bort
+    for (let y = e.y - 4; y <= e.y + 4; y++) for (let x = e.x - 4; x <= e.x + 4; x++) if (Math.max(Math.abs(x - e.x), Math.abs(y - e.y)) === 4) SIM.bitsOf(s).push({ id: s.nextBit++, x, y, k: 'vagg', m: 'timmer', b: 1, mat: 5, c: 1 });
+    SIM.touch(s); SIM.gridOf(s);
+    const stangd = !!fore && !nar(fore), ny = SIM.leraPlats(s);
+    return [
+      [`platsen byn valde går att nå (${foreNar}), men inte sedan väggen byggts (${stangd})`, foreNar && stangd],
+      [`då väljer byn ${ny ? `platsen (${ny.x}, ${ny.y}), som ${nar(ny) ? 'går' : 'inte går'} att nå` : 'ingen plats'}`, !ny || nar(ny)],
+    ];
+  },
+};
