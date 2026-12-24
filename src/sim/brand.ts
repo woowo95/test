@@ -258,6 +258,14 @@ export function brandLjus(s: State): readonly number[] {
   ljusMinne.set(b, { t: s.now, r });
   return r;
 }
+// hur många av rutorna intill i som brinner eller har brunnit i branden som pågår (0 till 8): blir de fler har elden spritt sig (steg 16.3.532)
+export function brandIntill(s: State, i: number) {
+  if (!s.brand) return 0;
+  const k = kartaOf(s.brand), x = i % W, y = Math.floor(i / W);
+  let n = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && inMap(x + dx, y + dy) && k[(y + dy) * W + x + dx]) n++;
+  return n;
+}
 // rutorna som brinner just nu (gränssnittet ritar lågorna)
 export const brinnande = (s: State): readonly BrandRuta[] => s.brand?.r ?? [];
 

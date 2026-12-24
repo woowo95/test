@@ -11726,6 +11726,48 @@ SCENARIER.tandahus = {
   },
 };
 
+SCENARIER.eldslackt = {
+  text: 'Steg 16.3.532: rövaren som tänder ett hus lär sig av att elden slocknar. Den första elden vägs som förut. Den blodtörstiga vars eld släcks varje gång slutar tända, tar ur förrådet och går hem, också när byborna själva släcker. Den vars eld tar sig fortsätter: hen tänder nästa hus, och tänder om fast byn släcker när elden hunnit sprida sig',
+  kor: () => {
+    const VILD = { aggression: 20, empati: 2 };
+    // slack: hur elden går. 'genast' = varje eld släcks innan den spridit sig, 'spridd' = när hens eldar spridit sig till en ruta till, 'aldrig' = de får brinna, 'byn' = byborna gör som de vill
+    const prov = (slack: 'genast' | 'spridd' | 'aldrig' | 'byn', timmar = 1) => {
+      const s = SIM.createState(6, START); klockan(s, 11);
+      while (![0, 0.25, 0.5, 0.75, 1, 1.5, 2].every(h => SIM.vaderNu(s, s.now + h * HOUR).nb === 0)) s.now += 24 * HOUR; // torrt väder
+      tandEld(s, 60); if (slack === 'spridd' || slack === 'aldrig') s.testTorr = 1; // torr mark: elden sprider sig
+      s.stackar = []; s.ting = SIM.tingOf(s).filter(t => t.bar !== undefined || t.hos !== undefined);
+      const e = SIM.eldPlats(s), g = SIM.groundOf(s), x = e.x + 4, y = e.y - 4;
+      for (let yy = y - 4; yy < y + 12; yy++) for (let xx = x - 3; xx < x + 38; xx++) g.trees[yy * SIM.W + xx] = 0;
+      const hus = [0, 1, 2, 3].map(i => husPa(s, x + 7 * i, y, 5, 4, true, { namn: `Hus ${i + 1}` })); // i en rad på vägen till förrådet
+      s.stackar.push({ x: x + 32, y: y + 5, k: 'flinta', n: 40, c: 1 } as NonNullable<SIM.State['stackar']>[number]); SIM.changed(s);
+      const folk = living(s).filter(p => !p.gast), vid = SIM.freeNear(s, x + 1, y + 5);
+      // ingen i byn står emot. I 'byn' är de vuxna vakna och väljer själva, och var och en för litet mod för att slåss; annars sover alla en bit bort
+      folk.forEach((p, i) => { if (slack === 'byn') { p.pot.mod = 1; p.pot.styrka = 3; } Object.assign(p, SIM.freeNear(s, e.x - (slack === 'byn' ? 4 : 12) + (i % 6), e.y + (slack === 'byn' ? 4 : 14) + Math.floor(i / 6)), { larm: undefined }); });
+      const f = rovarGang(s, 1, vid, { anfaller: true }), r = SIM.rovarna(s, f)[0]!; Object.assign(r.pot, VILD, { mod: 14, styrka: 14 });
+      const vilja: number[] = [], tande = new Set<string>(), t0 = s.now; let n = 0, sist = 0, togT: number | undefined, tant = 0;
+      while (f.folk.length && s.now < t0 + timmar * HOUR) {
+        if (slack !== 'byn') for (const p of folk) { p.larmRoll = undefined; p.task = { act: 'sova', phase: 'do', carry: 0, why: 'prov', tx: p.x, ty: p.y, until: s.now + HOUR } as SIM.Task; }
+        const nu = r.gast!.tander && SIM.bitById(s, r.gast!.tander.bit);
+        SIM.step(s, Math.min(1, SIM.nastaSteg(s)));
+        const ant = s.stat?.hus_tant ?? 0;
+        if (ant > n) { n = ant; tant = sist = s.now; tande.add(hus.find(h => h.id === nu?.hus)?.namn ?? '?'); vilja.push(SIM.eldTog(r)); }
+        const b = s.brand;
+        if (b && (slack === 'genast' ? s.now - tant > 20 * SIM.SEC : slack === 'spridd' && (r.gast?.eldar?.tog ?? 0) >= n)) for (const q of b.r) q[3] = 1; // vattnet släcker allt som brinner
+        if (togT === undefined && (r.gast?.bar?.flinta ?? 0) > 0) togT = s.now;
+      }
+      return { n, tande: [...tande], hem: !f.folk.length && r.died === undefined, tog: togT !== undefined ? (togT - t0) / 60 / SIM.SEC : undefined, sist: (sist - t0) / 60 / SIM.SEC, faktor: f.folk.length ? SIM.eldTog(r) : undefined, slackt: s.stat?.['brand slackt'] ?? 0, stod: s.stat?.rovarStrid ?? 0, vilja };
+    };
+    const genast = prov('genast', 2), byn = prov('byn', 2), spridd = prov('spridd'), aldrig = prov('aldrig');
+    return [
+      [`den första elden vägs som förut: hen tänder huset hen står vid innan hen plundrar (${[genast, byn, spridd, aldrig].map(q => q.n).join(', ')} eldar)`, [genast, byn, spridd, aldrig].every(q => q.n >= 1 && q.tande[0] === 'Hus 1')],
+      [`den vars eld släcks varje gång slutar tända (${genast.n} eldar, den sista efter ${genast.sist.toFixed(1)} minuter), tar ur förrådet (efter ${genast.tog?.toFixed(1)}) och går hem`, genast.n >= 2 && genast.slackt >= genast.n && genast.tog! > genast.sist && genast.hem],
+      [`också när byborna själva släcker (${byn.n} eldar, ${byn.slackt} rutor släckta, ${byn.stod} strider): hen tar ur förrådet och går hem`, byn.slackt > 0 && byn.stod === 0 && byn.tog! > byn.sist && byn.hem],
+      [`den vars eld sprider sig innan den släcks fortsätter tända hela timmen (${spridd.n} eldar)`, spridd.n > genast.n * 2 && spridd.faktor === 1],
+      [`den vars eld får brinna tänder nästa hus också (${aldrig.tande.join(', ')})`, aldrig.tande.length > 1 && aldrig.vilja.every(v => v === 1)],
+    ];
+  },
+};
+
 SCENARIER.ifarten = {
   text: 'Steg 16.3.379: saker i farten hindras bara av försvarare. En rövare som flyr med tomma händer griper en yxa som ligger framme bredvid en bybo som sover eller gömmer sig, men inte bredvid en vaken kämpe eller någon som är med i en strid. Hen tar aldrig två saker, yxan är borta ur byn, och en hög hindras på samma sätt. Den som går hem utan att fly, nöjd eller för att flocken är klar, tar inget på vägen. Chansen är ungefär hälften för varje sekund, hur tiden än delas',
   lang: true,

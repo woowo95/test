@@ -56,7 +56,7 @@ import { glesPlats } from './trangsel';
 import { radNr, type VarldRad } from './radtal';
 import { ambeteStrid } from './styre';
 import { blodtorst } from './humor';
-import { brinner, kanTandas } from './brand';
+import { brandIntill, brinner, kanTandas } from './brand';
 import { ljuspunkter } from './ljus';
 
 // ---------- rövarflocken (steg 4.4.5, Striden på kartan i designdokumentet) ----------
@@ -970,7 +970,7 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansik
   // hugger sönder den stängda dörren på vägen till målet, stående intill den (steg 16.3.377)
   hugg: { namn: 'Hugger sönder dörren', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => c.f.anfaller && !!c.dorr && !c.fiende && !gr(c.r).nojd && (avst(c.r, c.mal) <= ROVARE.nara + 0.5 || vidTaPlats(c)) && !c.f.klar ? ROVARE.taPoang : -1, gor: c => huggSteg(c) },
   // tänder huset hen står vid (steg 16.3.378): egen blodtörst och räd-skälet mot olusten. Den som blir anfallen börjar om från början
-  tanda: { namn: 'Tänder ett hus', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => { const v = tandaVilja(c); return v > 0 && c.f.anfaller && !c.fiende && !gr(c.r).flytt && (c.tand = tandaPlats(c)) ? v + Math.max(0, letaPoang(c) - ROVARE.taPoang) : -1; }, gor: c => tandaSteg(c) },
+  tanda: { namn: 'Tänder ett hus', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => { const v = tandaVilja(c) * eldTog(c.r); return v > 0 && c.f.anfaller && !c.fiende && !gr(c.r).flytt && (c.tand = tandaPlats(c)) ? v + Math.max(0, letaPoang(c) - ROVARE.taPoang) : -1; }, gor: c => tandaSteg(c) },
   // letar efter den hämnden gäller: de som är över, mer ju fler de är och mest den som inte har någon motståndare (steg 16.3.376)
   leta: { namn: 'Letar hus för hus', letar: true, ansikte: 'arg', poang: c => letaPoang(c), gor: c => letaSteg(c) },
   // bär hem bytet
@@ -1134,6 +1134,25 @@ const letaPoang = (c: RCtx) => c.over === undefined || c.sokt ? -1 : ROVARE.leta
 // viljan att tända ett hus. Den vägs mot det hen är där för: talen gäller mot att ta ur förrådet (taPoang), och för den som letar, som väger tyngre,
 // läggs skillnaden till i poängen. Samma blodtörst räcker då lika långt vad ärendet än är, och räd-skälet avgör resten
 const tandaVilja = (c: RCtx) => ROVARE.tandaTorst * blodtorst(c.s, c.r) + skalTanda(c.f.skal) - ROVARE.tandaBas;
+// rövaren lär sig av hur det gick för hens egna eldar i det här anfallet (steg 16.3.532): viljan gångras med så stor del av försöken som tagit sig,
+// de där elden spridit sig eller ännu brinner, med ett försök som lyckas inräknat. Den första elden vägs alltså som den är, och för varje eld som
+// släcks väger rånet och vägen hem mer
+export const eldTog = (r: Person) => { const e = gr(r).eldar; return e ? (e.tog + e.nu.length + 1) / (e.n + 1) : 1; };
+// ett försök är gjort: väggen på rutan i, som brinner nu om den tog eld
+function eldForsok(s: State, r: Person, i: number) {
+  const e = gr(r).eldar ??= { n: 0, tog: 0, nu: [] };
+  e.n++;
+  if (brinner(s, i)) e.nu.push({ i, t: s.brand!.t, intill: brandIntill(s, i) });
+}
+// hur det går för eldarna som ännu brinner: den som spridit sig till en ruta till har tagit sig, och den som slocknat innan dess har inte det
+function eldarnaNu(s: State, r: Person) {
+  const e = gr(r).eldar;
+  if (e?.nu.length) e.nu = e.nu.filter(q => {
+    if (s.brand?.t !== q.t) return false;
+    if (brandIntill(s, q.i) > q.intill) { e.tog++; return false; }
+    return brinner(s, q.i);
+  });
+}
 // eld att tända med: gängets tända fackla eller något annat som brinner i närheten (ljuspunkter i ljus.ts), men inte facklan en bybo bär
 const eldAttTandaMed = (c: RCtx) => ljuspunkter(c.s).some(l => (l.bar === undefined || c.f.folk.includes(l.bar)) && avst(l, c.r) <= ROVARE.tandaEld);
 // väggen hen tänder och platsen intill den: den hen redan valt, annars den närmaste av huset hen står vid. Ett hus som redan brinner låter hen vara
@@ -1164,7 +1183,7 @@ function tandaSteg(c: RCtx) {
   }
   t.kvar ??= (ROVARE.tandaMin[0] + rnd(s, 'rovare', r) * (ROVARE.tandaMin[1] - ROVARE.tandaMin[0])) * MIN;
   if ((t.kvar -= c.dt * SEC) > 0) return;
-  tandHus(s, r, b); g.tander = undefined; g.taVid = undefined;
+  tandHus(s, r, b); eldForsok(s, r, tileOf(b.x, b.y)); g.tander = undefined; g.taVid = undefined;
 }
 // nästa hög (steg 15.1.65): stacken eller det lediga redskapet utom räckhåll som rövaren vill ha och orkar bära, och som går att ta (det som
 // inte är gömt), med högst poäng: värdet av det hen orkar bära därifrån delat med avståndet och tiden att hugga sönder en stängd dörr (vinst,
@@ -1339,7 +1358,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
   hamndSteg(s, f); // (steg 16.3.376)
   const letar = overskott(s, f, folk), soker = hamnas(f) ? motstandet(s, fria, folk) : [];
   for (const r of fo) {
-    const g = gr(r);
+    const g = gr(r); eldarnaNu(s, r); // också för den som slåss (steg 16.3.532)
     if (kartStridAv(s, r)) { if (gorHem(g.gor) || g.flytt || g.nojd || f.klar) g.hemvag = true; g.gor = 'sla'; g.leta = undefined; g.tander = undefined; g.varStrid = true; continue; } // striden på kartan för hen, och om hen var på väg hem när den kom emellan
     if (g.hemvag) delete g.hemvag;
     if (g.varStrid && !g.flytt) { const st = flockStrid(s, f); if (!st || st.fri?.includes(r.id)) { if (st?.fri?.includes(r.id)) g.flytt = true; g.varStrid = undefined; } } // den som flytt ur striden flyr
