@@ -21,6 +21,7 @@ import { balans } from './balans';
 import { faltBrist, faltOf, faltRuta } from './odling';
 import { stubbeOn, stubbRutor } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
+import { husArbete, stubbDel } from './husarbete';
 import { heligRuta } from './kultlatt';
 import { LAG_SKOG, lagGaller } from './lagar';
 import { tradFallt, varnaVikt } from './seder';
@@ -316,7 +317,8 @@ export function skaGravas(s: State) {
   return s.stubbar.filter(k => { const i = k.y * W + k.x; return !!g.built?.[i] || falt.has(i) || strak[i] > 0 || lager(k.x, k.y); });
 }
 // det stubben står i vägen för, och bristen den ärver av det (steg 16.3.171), som projekten ärver värde och brist av materialet:
-// på en ruta där något ska byggas och biten inte är klar (ett hus, en väg) är det bygget, som väger 1 som det byggena saknar i
+// på en ruta där något ska byggas och biten inte är klar är det bygget: under ett hus den del av husets återstående arbete som
+// stubben är (stubbDel i husarbete.ts, steg 16.3.540), och under en väg eller brygga 1, som det byggena saknar i
 // projektSaknar (projekt.ts); på ett fält som röjs är det fältets brist (faltBrist); i en lagerplats det som ligger utanför och
 // inte får plats någon annanstans men får ligga här (lagerFullt); i ett gångstråk är det den del av stråken som har stubbar
 // (strakBrist, som slyet, steg 16.3.278). tur = rutor som stubben väntar efter de andra: när bara stråket gör att den ska bort går
@@ -326,7 +328,7 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   if (!kvar.length) return [];
   const g = groundOf(s), strak = straken(s).ruta, falt = new Set<number>(), lagerB = new Map<Zone, number>();
   for (const f of faltOf(s)) for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') falt.add(faltRuta(f, k));
-  let fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
+  let hb: Map<number, number> | undefined, fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
   const lagret = (z: Zone) => {
     let b = lagerB.get(z);
     if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(k => lagerFullt(s, k)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
@@ -334,7 +336,7 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   };
   return kvar.map(k => {
     const i = k.y * W + k.x, bit = g.built?.[i] ? bitAt(s, k.x, k.y) : undefined;
-    let b = g.built?.[i] && !(bit && bit.b >= 1) ? 1 : 0;
+    let b = !g.built?.[i] ? 0 : !bit ? 1 : bit.b < 1 ? stubbDel(bit, hb ??= husArbete(s)) : 0;
     if (b < 1 && falt.has(i)) b = Math.max(b, fb ??= faltBrist(s));
     if (b < 1) for (const z of s.lagren ?? []) if (k.x >= z.x && k.x < z.x + z.w && k.y >= z.y && k.y < z.y + z.h) b = Math.max(b, lagret(z));
     const vag = strak[i] ? sb ??= strakBrist(s, j => stubbRutor(s).has(j)) : 0;
@@ -342,7 +344,7 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   });
 }
 // bristen i projektet stubbe (steg 16.3.171): den största bristen en stubbe ärver av det den står i vägen för (stubbHinder), så att
-// en enda stubbe under en golvruta i ett hus väger som det som fattas för att huset ska bli klart
+// den enda stubben som är kvar under ett hus väger som det som fattas för att huset ska bli klart, och en av många lite
 export function stubbBrist(s: State) {
   let b = 0;
   for (const h of stubbHinder(s)) b = Math.max(b, h.b);

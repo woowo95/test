@@ -194,6 +194,9 @@ export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.k
 export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m].klina && b.kl !== undefined && b.kl < BYGG.laga;
 // stenfoten (steg 16.3.16): en obyggd vägg vars material har en fot som inte är lagd än
 export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0) < 1;
+// en förbättring som inte är klar (steg 7.2.10): biten är inte byggd, eller klinan på den färdiga väggen inte lagd. En öppning är klar
+// direkt (klarDirekt) och ingen bygger på den, så märket forb blir kvar på den utan att något väntar
+export const forbKvar = (b: Bit) => !!b.forb && (b.b < 1 || (b.kl ?? 1) < 1);
 // biten är byggd utan arbete (den väckta byns hus, byggFardigt i vackt.ts, och provens): allt material ligger i den och foten är
 // lagd. Med andel under 1 återstår resten av arbetet på väggen eller golvet, så att en bybo gör det sista som vanligt (workOn)
 export function bitFardig(b: Bit, andel = 1) {

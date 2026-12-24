@@ -129,6 +129,7 @@ export * from './sim/vag';
 export * from './sim/gang';
 export * from './sim/vagnytta';
 export * from './sim/skog';
+export * from './sim/husarbete';
 export * from './sim/fynd';
 export * from './sim/kunskap';
 export * from './sim/minne';
