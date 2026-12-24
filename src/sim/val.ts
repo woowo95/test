@@ -1662,9 +1662,9 @@ function pavagHos(s: State, q: Person, barBara = false): Record<string, number> 
   }
   return ut;
 }
-// p:s aning om en hård vinter: så mycket större buffert vill hen ha (bestWork, turLage)
+// p:s aning om en hård vinter: så mycket större buffert vill hen ha (bestWork, turenFyllt)
 const anar = (s: State, p: Person) => p.varsel ? varselSamla(s, p) : 0;
-// byn har mindre av resursen k än sin buffert, med det p själv redan bär (bar, i dygn): samma fråga när någon väljer och på turen
+// byn har mindre av resursen k än sin buffert, också med det som bärs dit (bar, i dygn): samma gräns som jagVikt frågar när någon väljer
 const underByns = (s: State, p: Person, k: Resurs, bar = 0) => { const R = FORRADSMAL[k], a = s.delning?.andel ?? 1; return r3(R.haller(s)) * R.bynsAndel(s) + bar * a < buffert(s, k, anar(s, p)) * a; };
 // det de andra har på väg in av resursen k, i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller); barBara =
 // bara det de redan bär (turenFyllt)
