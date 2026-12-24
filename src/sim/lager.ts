@@ -339,7 +339,8 @@ function narFloden(s: State): Uint8Array | undefined {
   return c.v;
 }
 export function garAttNa(s: State, x: number, y: number) { const v = narFloden(s); return !v || v[key(Math.floor(x), Math.floor(y))] > 0; }
-// ett redskap: det någon har med sig går alltid att nå, det som ligger på en ruta som det andra
+// ett ting (redskap, plagg, kärl, skrift): det någon har med sig går alltid att nå, det som ligger på en ruta som det andra. Allt som väljer,
+// räknar eller tar ett löst ting frågar här, också rövarna; det som bara räknar vad någon äger eller vad det är värt gör det inte
 export const tingNas = (s: State, t: Ting) => aven || !s.flod || t.x === undefined || t.y === undefined || garAttNa(s, t.x, t.y);
 // Vattnet ändrar inte vad någon äger eller vad det är värt: frågor om det (värdet, rikedomen, det en person äger, statistiken)
 // räknar också det som inte går att nå just nu

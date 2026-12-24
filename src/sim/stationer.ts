@@ -1913,7 +1913,8 @@ export function tillbehorVila(s: State, p: Person) {
 export const tillbehorTacker = (t: Station) => (t.med ?? []).some(k => (tillbehorDef(k)?.varme ?? 0) > 0);
 
 // ---------- redskapsplatserna (knivplatsen, bensylen) ----------
-// redskapen av slaget k som hör till stationen
+// redskapen av slaget k som hör till stationen, var de än är: platsen är upptagen också när vattnet står på den, och om stationen går
+// att arbeta vid avgör stationFor, inte redskapet
 export const redskapVid = (s: State, t: Station, k: string) => tingOf(s).filter(q => q.vid === t.id && iSlag(q.k, k)); // knivplatsen tar vilken kniv som helst (steg 12.2.5)
 // ligger redskapet k i stationen där man gör act (sländan i vävstolen, steg 7.7.9)?
 export const verktygVid = (s: State, act: Act, k: string) => { const t = stationFor(s, act); return !!t && redskapVid(s, t, k).length > 0; };
