@@ -117,6 +117,7 @@ Kvar från 16.1:
 - verkstad (kortet b16-3-mobelprov) och forsoning (kortet b16-3-forsoning): väntar på Björns svar.
 - rovarstrid (kortet b16-3-rovarstrid, röd i 6 av 140 slumpföljder) och stridplats (kortet b16-3-477, röd i 12 av 20): gröna i den vanliga följden, väntar på Björns svar.
 - flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas i 16.3.537 på r163-motor.
+- kravsredskap: slumpkänsligt redan på r163-prov (585c3728). Byn gräver inte alltid gropen, eller gör inte spaden, inom 96 timmar (fyra dygn, fyra år i spelet): röd i 2 av 4 andra slumpföljder där, och i den vanliga och 1 av 4 andra på r163-hop2. De andra raderna är gröna. Provchatten tar det.
 - strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.540 på r163-prov.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
 
