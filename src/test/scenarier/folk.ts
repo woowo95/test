@@ -2638,7 +2638,18 @@ SCENARIER.samtalpar = {
       for (let i = 0; i < 4 * 24 * 3600 / BEAT; i++) {
         const fore = new Map(living(s).filter(p => p.task?.phase === 'do' && p.task.act !== 'samtal' && isSocial(p)).map(p => [p.id, { x: p.x, y: p.y, act: p.task!.act, task: p.task }]));
         const ev: TalkEvent[] = [];
-        step(s, BEAT, ev);
+        // ett slag i taget: varje samtal prövas där de två står när det sker
+        for (let k = 0; k < BEAT / SIM.BEAT; k++) {
+          const n0 = ev.length; step(s, SIM.BEAT, ev);
+          for (const e of ev.slice(n0)) {
+            const a = byId(s, e.a), b = byId(s, e.b);
+            if (!a || !b || e.t !== s.now) continue;
+            evN++;
+            if (Math.hypot(a.x - b.x, a.y - b.y) >= SIM.SAMTAL.radie) langtIsar++;
+            if (SIM.vaggMellan(s, a, b)) vagg++;
+            if ([a, b].some(q => q.task && SIM.ACTS[q.task.act].tyst)) tyst++;
+          }
+        }
         for (const p of living(s)) {
           const f = fore.get(p.id);
           // samma uppgift (en ny av samma slag kan ha börjat och nåtts i samma steg)
@@ -2649,12 +2660,7 @@ SCENARIER.samtalpar = {
           if (Math.hypot(p.x - q.x, p.y - q.y) < 1.6) nara++;;
         }
         for (const e of ev) {
-          const a = byId(s, e.a), b = byId(s, e.b); if (a?.task?.med !== undefined) { samtalMedPar++; if (a.task.med === e.b) medSamma++; }
-          if (!a || !b || e.t !== s.now) continue; // (bara det sista slaget: där står de nu)
-          evN++;
-          if (Math.hypot(a.x - b.x, a.y - b.y) >= SIM.SAMTAL.radie) langtIsar++;
-          if (SIM.vaggMellan(s, a, b)) vagg++;
-          if ([a, b].some(q => q.task && SIM.ACTS[q.task.act].tyst)) tyst++;
+          const a = byId(s, e.a); if (a?.task?.med !== undefined) { samtalMedPar++; if (a.task.med === e.b) medSamma++; }
         }
       }
       bredvid += s.stat?.['samtal bredvid'] ?? 0; isar += s.stat?.['samtal isar'] ?? 0; forLangt += s.stat?.['samtal for langt'] ?? 0; ensam += s.stat?.['samtal ensam'] ?? 0;
