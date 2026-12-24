@@ -1330,6 +1330,7 @@ SCENARIER.forbvagt = {
     const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
     s.delning = { andel: 1 }; // byn delar allt: byns buffert är hela bufferten och ingen familj fyller sin egen del (bufferten per jag, steg 16.3.91)
     const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); SIM.utanBuskar(s); // lagret har plats för veden mellan bufferten och lyxmålet (lyxtaket, steg 16.3.90), och buskarna där är röjda (steg 16.3.202): här väljer man bara, så ingen hinner röja dem
+    for (const i of [...SIM.buskHinder(s).keys()]) SIM.slyRojt(s, i % SIM.W, Math.floor(i / SIM.W)); // inga buskar i det större lagret: dem röjer byn före allt på Förbättra (steg 16.3.202)
     setFood(s, 400);
     for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
     SIM.setAmount(s, 'torrgras', Math.ceil(SIM.materialTak(s, 'torrgras'))); // höet har nått taket, och grenarna (som också brinner) sin buffert
