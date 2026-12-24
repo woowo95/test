@@ -1034,7 +1034,8 @@ function isar(st: Strid, k: Kampe, m: Kampe | undefined, dt: number) {
   const andra = st.kampar.filter(o => o !== k && iStrid(o) && !o.ligger);
   // (den som är på väg fram och är närmare målet får gå tätt förbi sin vän, som i fri: annars kliver hen isär och går fram igen, av och an, steg 16.3.477)
   const vag = !!m && dist(k, m) > VAP[k.vapen].rack;
-  const minst = (o: Kampe) => o.sida === k.sida ? (vag && dist(o, m!) > dist(k, m!) ? STRID.kropp : STRID.van) : Math.min(STRID.kropp, VAP[k.vapen].rack * 0.9, VAP[o.vapen].rack * 0.9);
+  const nar1 = !!m && !vag;
+  const minst = (o: Kampe) => o.sida === k.sida ? ((vag ? dist(o, m!) > dist(k, m!) : nar1 && o.mal === m!.id && dist(o, m!) > VAP[o.vapen].rack) ? STRID.kropp : STRID.van) : Math.min(STRID.kropp, VAP[k.vapen].rack * 0.9, VAP[o.vapen].rack * 0.9);
   const luft = (x: number, y: number) => { let l = Infinity; for (const o of andra) l = Math.min(l, Math.hypot(o.x - x, o.y - y) - minst(o)); return l; };
   const nu = luft(k.x, k.y);
   if (nu >= -STRID.isarSlack) return;
