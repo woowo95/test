@@ -112,6 +112,11 @@ Kvar från 16.1:
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
 
+## När varld (v548) slås ihop med r163-hop2: uppgraderingarna måste numreras om
+
+- v548 sparar byar med sparversion 85 (banret på hela rutor). r163-hop2 har redan 85–104 till annat, och uppgraderingen kör bara nummer som är högre än byns. Hop2:s nuvarande 85 skulle alltså aldrig köras på Björns by. Hop2:s 85–104 flyttas därför ett steg upp (86–105), också där proven och `SVAMP_V` nämner numren, och varlds 85 behålls. Banrets uppgradering (104 på hop2) är då dubbel men gör inget andra gången.
+- Pröva med en by som sparats av v548: alla uppgraderingar från 86 ska köras på den. Publicera inte v549 innan det är gjort.
+
 ## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
 - verkstad: provgranskaren sa nej till att ändra provet. Byn plockar isär slöjdbänken och står sedan utan i ett år eller mer, eftersom bänken är nästan inget värd. Rättas i 16.3.548 på r163-prov; bokhylla prövas i samma steg.
