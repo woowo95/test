@@ -8,6 +8,7 @@ import { amountOf } from './lager';
 import { blommaVill } from './kruka';
 import { underBuffert } from './forradsmal';
 import { FYND, richness } from './fynd';
+import { ACTS } from './handlingar';
 import { vildaFro, vildFronRik } from './odling';
 import { HOST, SOMMAR, ageIndex } from './tid';
 import { type Person, type State, type Task, inMap } from './typer';
@@ -63,6 +64,9 @@ export function malStalle(s: State, p: Person, tk: Pick<Task, 'act' | 'hamtar' |
   }
   return bast;
 }
+// finns det tändmaterial att hämta i närheten, för den vars handling plockar det på marken (mal.tand i ACTS)? Den som får tag i det
+// på annat sätt behöver ingen plats
+export const tandFinns = (s: State, p: Person, act: Task['act']) => !ACTS[act].mal?.tand || !!malStalle(s, p, { act, tandmat: true });
 export function vildNara(s: State, k: VildOrt, x: number, y: number, ar = VAXTAR) {
   if (!ar.includes(ageIndex(s))) return undefined;
   let best: { x: number; y: number; v: number } | undefined;

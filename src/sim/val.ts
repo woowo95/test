@@ -1149,7 +1149,7 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, `Behöver egen ved, har för ${dygn(d.vedEgen)}`); return true; } },
   { id: 'tand', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works ? d.wTand * d.rad.tand.sc : 0; }, // efter det som fattas (steg 13.8.5)
     full: c => radFull(c.s, c.p, 'tand'),
-    prova: c => { const act = dag(c).rad.tand.act; if (act === 'samla' && !malStalle(c.s, c.p, { act, tandmat: true })) return false; /* inget att hämta i närheten */ forByn(c); arbeta(c, act, 'Byn behöver tändmaterial till elden', { tandmat: true }); return true; } },
+    prova: c => { const act = dag(c).rad.tand.act; if (!tandFinns(c.s, c.p, act)) return false; forByn(c); arbeta(c, act, 'Byn behöver tändmaterial till elden', { tandmat: true }); return true; } },
   // vakten vid fängelset (steg 11.12.5, fangelse.ts): dag och natt, med poäng bland maten och veden, mer ju farligare fången är
   { id: 'fangvakt', niva: 6, poang: c => c.a >= ALDER.vuxen && kanGa(c.p) && !isSick(c.p, c.s.now) && (!c.light || dag(c).works) ? fangvaktPoang(c.s, c.p) : 0,
     full: c => fangvaktFull(c.s, c.p),
@@ -2100,5 +2100,5 @@ import { BOSKAP, SLAKTDJUR, avlivaVal, klippVal, mjolkaVal, slaktOrsak } from '.
 import { TORV, torvHellre } from './torv';
 import { BRANNINGAR, attTomma, tommaGer, branningUppgift, branningsStationer, passaUppgift, passaVal, passaVikt } from './brann';
 import { LIE_FART } from './jarnsaker';
-import { malStalle, rundMal } from './rundmal';
+import { malStalle, rundMal, tandFinns } from './rundmal';
 synPabud.f = (s, p) => pabudPoang(s, p, 'rusmedel'); // påbudet Rusmedel säger inte om raden rusmedel i FRITID (steg 15.6.5)
