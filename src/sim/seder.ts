@@ -88,22 +88,24 @@ const dev = (v: number) => (v - SED.mitt) / SED.spann;
 export const SED_VIKTER = 5;
 export const vagSida = (v: number): -1 | 0 | 1 => Math.round(Math.abs(v) * SED_VIKTER) < 1 ? 0 : v < 0 ? -1 : 1;
 // En sed per rad: namnen åt båda hållen och vad den gör (fliken Seder), och åt vilket håll en person drar seden efter
-// sin personlighet (q = egenskaperna, barn = personen är förälder). Alla börjar på 0. Ordningen sparas, så nya seder läggs sist
+// sin personlighet (q = egenskaperna). Alla börjar på 0. Ordningen sparas, så nya seder läggs sist
+// foralder: det som läggs till för den som har barn och för den som inte har det, i de seder där föräldraskapet räknas.
+// andlighet: personens andlighet drar seden i stället för personligheten (steg 8.6.1). Fliken Seder läser båda (steg 16.3.529)
 // foljder (steg 13.9.3, 15.1.159, 16.3.318): upplevelserna (nycklar i UPPLEVELSER i uppvaxt.ts) som drar seden när de händer, minst en åt varje håll. Hur mycket och åt vilket håll
 // står i upplevelsens sedkolumn; ingen dragning räknas ur hur långt ut byn är
-interface SedDef { pos: string; neg: string; effect: string; dra: (q: Person['pot'], barn: boolean) => number; foljder?: string[] }
+interface SedDef { pos: string; neg: string; effect: string; dra: (q: Person['pot']) => number; foralder?: { med: number; utan: number }; andlighet?: true; foljder?: string[] }
 const DEF = {
   arbete: { foljder: ['overflod', 'svalt'], pos: 'Plikt', neg: 'Vila', effect: 'Pliktkänsla: hur mycket man arbetar för byn och hur mycket man vilar.', dra: q => dev(q.flit) },
   gemenskap: { foljder: ['frosIhjal', 'bestulen'], pos: 'Sammanhållning', neg: 'Självförsörjning', effect: 'Hur mycket man bryr sig om att andra fryser och hjälper dem med elden, och hur stor del av det man skaffar som går till byn.', dra: q => dev(q.empati) },
-  barn: { foljder: ['barnDod', 'barnSvalt'], pos: 'Många barn', neg: 'Få barn', effect: 'Hur gärna par skaffar barn, och om barnen får leka eller måste hjälpa till.', dra: (q, barn) => dev(q.empati) * SED.barnEmpati + (barn ? SED.barnForalder : 0) },
+  barn: { foljder: ['barnDod', 'barnSvalt'], pos: 'Många barn', neg: 'Få barn', effect: 'Hur gärna par skaffar barn, och om barnen får leka eller måste hjälpa till.', dra: q => dev(q.empati) * SED.barnEmpati, foralder: { med: SED.barnForalder, utan: 0 } },
   nyfikenhet: { foljder: ['grannRedskap', 'svamp'], pos: 'Förnyelse', neg: 'Tradition', effect: 'Hur snabbt invånarna lär sig nya färdigheter.', dra: q => dev((q.nyfikenhet + q.intelligens) / 2) },
   forsiktighet: { foljder: ['ruttnade', 'svalt'], pos: 'Förutseende', neg: 'Dagens behov', effect: 'Hur stora förråd byn vill ha innan man slappnar av.', dra: q => -dev(q.mod) * SED.forsMod + dev(q.intelligens) * SED.forsInt },
   // den första vågskålen (steg 3.5.1): låst (står på 0) tills byn fått sin första ledare (sedOppen i styre.ts)
-  fortjanst: { foljder: ['ovardigArvinge', 'forbiSlakten'], pos: 'Härkomst', neg: 'Förtjänst', effect: 'Den duglige eller släkten: Härkomst flyttar vikt till släkternas äldste och ger arv när ledaren byts.', dra: (q, barn) => -dev(q.intelligens) * SED.fortInt + (barn ? SED.fortBarn : -SED.fortBarnlos) },
+  fortjanst: { foljder: ['ovardigArvinge', 'forbiSlakten'], pos: 'Härkomst', neg: 'Förtjänst', effect: 'Den duglige eller släkten: Härkomst flyttar vikt till släkternas äldste och ger arv när ledaren byts.', dra: q => -dev(q.intelligens) * SED.fortInt, foralder: { med: SED.fortBarn, utan: -SED.fortBarnlos } },
   fejd: { foljder: ['skadadSlagsmal', 'bestulenMild'], pos: 'Fejd', neg: 'Förlikning', effect: 'Om konflikter löses med ord eller med styrka: Fejd flyttar vikt till krigarna, och ledaren kan störtas i strid.', dra: q => dev(q.aggression) - dev(q.empati) },
   krig: { foljder: ['stupade', 'banerTaget'], pos: 'Krig', neg: 'Fred', effect: 'Om byn går i strid eller söker fred: Krig gör fler villiga att slåss.', dra: q => dev(q.aggression) * SED.krigAggr + dev(q.mod) * SED.krigMod - dev(q.empati) * SED.krigEmp }, // steg 8.4.11
   natur: { foljder: ['skogenSlut', 'svaltVidSkog'], pos: 'Bruka', neg: 'Värna', effect: 'Om naturen är till för att brukas: fällda träd och dödade djur ger sämre humör för dem som drar åt Värna.', dra: q => dev(q.flit) * SED.naturFlit - dev(q.empati) * SED.naturEmp }, // steg 8.4.13
-  andlig: { foljder: ['bonHjalpte', 'bonInte'], pos: 'Andlig', neg: 'Världslig', effect: 'Om makten kommer från folket eller från gudarna: Andlig flyttar vikt till prästerna, och kyrkan välsignar eller fördömer ledaren.', dra: () => 0 }, // steg 8.6.1: andligheten läggs till i drar() och sedLaggning
+  andlig: { foljder: ['bonHjalpte', 'bonInte'], pos: 'Andlig', neg: 'Världslig', effect: 'Om makten kommer från folket eller från gudarna: Andlig flyttar vikt till prästerna, och kyrkan välsignar eller fördömer ledaren.', dra: () => 0, andlighet: true }, // steg 8.6.1: andligheten räknas i laggning
   rang: { foljder: ['bestulen', 'fangelse'], pos: 'Envälde', neg: 'Folkstyre', effect: 'Hur mycket ledaren bestämmer: ledarens vikt i sederna och påbuden, och hur hårt ledaren straffar.', dra: q => (dev(q.mod) - dev(q.empati)) * SED.rangDra },
   // steg 10.8.6: låst tills byn berättat RYKTE.pratOppna dåliga rykten (rykten.ts). Den nyfikna och karismatiska drar åt Pratsamhet, den empatiska åt Förtegenhet
   prat: { foljder: ['lognOmMig', 'fester'], pos: 'Pratsamhet', neg: 'Förtegenhet', effect: 'Hur fritt man talar om andra: i en pratsam by berättas rykten oftare och skvallret väger mindre, i en förtegen by tvärtom.', dra: q => (dev(q.nyfikenhet) + dev(q.karisma)) * SED.pratDra - dev(q.empati) * SED.pratEmp },
@@ -213,7 +215,7 @@ export function foljdHande(s: State, p: Person, k: UpplevelseTyp, chans: number)
 // personens läggning i en sed (steg 15.1.121): personligheten (för Världslig – Andlig byns andlighet, steg 8.6.1), det man
 // tagit av byns sed och det avvikarna fått en att dra åt, inom -1 till 1
 function laggning(s: State, p: Person, k: Sed, barn: boolean) {
-  const v = k === 'andlig' ? (andlighet(s, p) - 50) / 50 : SEDER[k].dra(p.pot, barn);
+  const d = SEDER[k], v = (d.andlighet ? (andlighet(s, p) - 50) / 50 : d.dra(p.pot)) + (d.foralder ? d.foralder[barn ? 'med' : 'utan'] : 0);
   return clamp(v + arv(p, k) + talat(s, p, k), -1, 1);
 }
 // minnena av de döda som drar personens hållning (steg 10.4.9): per död, INTRYCK:s sedkolumn gånger minnets styrka (styrka
@@ -269,12 +271,12 @@ export function sedDrag(s: State) {
   return [...m.values()].map(r => ({ nyss: r.nyss, k: r.k, om: r.om, n: r.n.size, vem: [...r.n], d: r.d })).filter(r => storst(r) > 0).sort((a, b) => storst(b) - storst(a));
 }
 // invånarnas läggning (steg 11.1.11, bara för fliken Seder): det personligheten, föräldraskapet och andligheten drar varje sed,
-// vägt som i sederTarget. Tillsammans med raderna i sedDrag är det byns mål för seden (innan det hålls inom −1 till 1)
+// med det man tagit av byns sed och av avvikarna, vägt som i sederTarget. Tillsammans med raderna i sedDrag är det byns mål för seden (innan det hålls inom −1 till 1)
 export function sedLaggning(s: State): Record<Sed, number> {
   const t = nollor(), barn = foraldrar(s);
   for (const { p, andel } of vikter(s)) {
     if (!andel) continue;
-    for (const k of SED_LIST) t[k] += laggning(s, p, k, barn.has(p.id)) * andel; // det man tagit av byns sed och av avvikarna hör till läggningen
+    for (const k of SED_LIST) t[k] += laggning(s, p, k, barn.has(p.id)) * andel;
   }
   for (const k of SED_LIST) t[k] = sedOppen(s, k) ? t[k] * SED.snittVikt : 0;
   return t;

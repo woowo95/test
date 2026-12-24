@@ -213,3 +213,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.528 Vanan gäller målet, inte metoden (ändrar byarna)
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Spelet ska inte vara oförändrat från den första gången någon fällt, huggit eller grävt torv, så `npm run samma` ger skillnader därefter.
+
+## Steg 16.3.529 Raden för läggningen säger allt som ingår i den
+
+- `npm run samma` mot 16.3.528. Spelet ska vara helt oförändrat: bara texten i fliken Seder ändras, och föräldraskapet och andligheten läses nu ur fälten `foralder` och `andlighet` på sedens rad i SEDER i stället för ur villkor i koden. Skiljer något är det ett fel.
