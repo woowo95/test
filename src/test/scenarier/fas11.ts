@@ -5966,15 +5966,15 @@ SCENARIER.aterbygge = {
       levt = saker(b => { far(b); const till = b.now + 4 * SIM.HOUR; while (till - b.now > 1e-3) SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); }, levde);
       efterLevt = saker(undefined, levde); efterLevt2 = saker(undefined, levde);
       // världen ändrar raden medan byn är väckt (steg 16.3.482): en gåva av bara mat, en plundring av bara mat och en av bara
-      // silver, och sedan en plundring av allt, ett byte av silver och mat mot järn, och en gåva av järn och mat. En rik by och en fattig, som är värd mer än sin rad
+      // silver, och sedan ett byte av silver och mat mot järn, en plundring av allt och en gåva av järn och mat. En rik by och en fattig, som är värd mer än sin rad
       for (const [namn, byn] of [['den rika byn', storstaRad({ folk: 24, niva: 4, rikedom: 6000, mat: 1200 })], ['den fattiga byn', storstaRad({ fro: 9, folk: 24, niva: 4, rikedom: 2500, mat: 1200 })]] as const) {
-        const { r } = byn; r.tal.silver = 400;
+        const { r } = byn; r.tal.silver = 200;
         const handelser: [string, () => void][] = [
           ['gåva av bara mat', () => { SIM.radTar(r, 'torrkott', 300); }],
           ['plundring av bara mat', () => { SIM.radTaUr(r, 'mat', 500); }],
-          ['plundring av bara silver', () => { SIM.radTar(r, 'silver', -150); }],
-          ['plundring', () => { for (const g of SIM.VARUGRUPP_IDS) SIM.radTaUr(r, g, Math.floor(SIM.radHar(r, g) * 0.4)); SIM.radTar(r, 'silver', -100); }],
+          ['plundring av bara silver', () => { SIM.radTar(r, 'silver', -100); }],
           ['handel', () => { SIM.radTar(r, 'jarn', 60); SIM.radTar(r, 'silver', -50); SIM.radTaUr(r, 'mat', 100); }],
+          ['plundring', () => { for (const g of SIM.VARUGRUPP_IDS) SIM.radTaUr(r, g, Math.floor(SIM.radHar(r, g) * 0.4)); SIM.radTar(r, 'silver', -30); }],
           ['gåva', () => { SIM.radTar(r, 'jarn', 40); SIM.radTar(r, 'torrkott', 150); }],
         ];
         // varje händelse drabbar byn som väcktes efter den förra. Den sista tar alla varor men ingen mat, och minnesbilden räknar in den som om byn
@@ -6029,7 +6029,7 @@ SCENARIER.aterbygge = {
         const grupp = SIM.VARUGRUPP_IDS.filter(g => g !== 'mat').map(g => {
           const fore = h.fore.grupper[g] ?? 0, efter = h.efter.grupper[g] ?? 0, dr = (h.varor[g] ?? 0) - (h.varor0[g] ?? 0), marg = Math.max(15, fore * 0.05);
           // en grupp världen inte rört är i stort sett oförändrad, en som fått något har fått lika mycket (djuren kan ha tagit en del av det), och en som förlorat har mist lika mycket, eller allt
-          const ok = dr === 0 ? Math.abs(efter - fore) <= marg : dr > 0 ? Math.abs(efter - fore + dDjur - dr) <= Math.max(marg, dr * 0.05) : fore - efter >= Math.min(fore, -dr) - marg;
+          const ok = dr === 0 ? Math.abs(efter - fore) <= Math.max(5, fore * 0.02) : dr > 0 ? Math.abs(efter - fore + dDjur - dr) <= Math.max(marg, dr * 0.05) : fore - efter >= Math.min(fore, -dr) - marg;
           return { ok, text: `${SIM.VARUGRUPPER[g].namn} ${fore} till ${efter}${dr ? ` (raden ${dr > 0 ? '+' : ''}${dr})` : ''}` };
         });
         // en by som mist fler varor än den hade har bytt en del av maten mot billigare, annars har maten det värdet
