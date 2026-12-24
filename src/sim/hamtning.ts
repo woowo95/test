@@ -83,8 +83,8 @@ HAMTAS.steka = { av: (s, p) => { const r = stekRecept(s, p); return r && satt([[
 HAMTAS.baka = { av: () => ({ mjol: BAK.mjol }) };
 HAMTAS.gropa = { av: (s, p) => { const r = festRecept(s, p); return r && satt(r.av); } };
 HAMTAS.grilla = { av: (s, p, tk) => grillHamtas(s, p, tk) };
-HAMTAS.torka = { av: (s, _p, tk) => torkHamtas(s, tk) };
-HAMTAS.roka = { av: (s, _p, tk) => torkHamtas(s, tk, 'rokeri') };
+HAMTAS.torka = { av: (s, p, tk) => torkHamtas(s, p, tk) };
+HAMTAS.roka = { av: (s, p, tk) => torkHamtas(s, p, tk, 'rokeri') };
 // bryggningen (brygg.ts): kornet som maltas och det som går i karet
 HAMTAS.malta = { av: () => ({ korn: BRYGG.maltKorn }) };
 HAMTAS.brygga = { av: (s, p) => { const b = bryggVal(s, p); return b?.act === 'brygga' ? { ...BRYGD[b.v].av } : undefined; } };

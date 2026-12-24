@@ -7333,3 +7333,35 @@ SCENARIER.leranas = {
     ];
   },
 };
+
+SCENARIER.torkandras = {
+  text: 'Steg 13.6.1 och 10.2.11: den som torkar på torkställningen hänger bara upp det hen får ta, sitt eget och byns. Äger ett barn all rölleka går ingen vuxen till ställningen tomhänt och väljer om, om och om igen. En vuxen torkar sin egen rölleka, och är den byns torkar vem som helst den',
+  kor: () => {
+    // en by med en torkställning och tio rölleka, som ett barn, en vuxen eller byn äger. De vuxna tar aldrig av andra (aldrigStjal)
+    const by = (ag: 'barn' | 'vuxen' | 'byn') => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
+      const vuxna = living(s).filter(q => SIM.ageOf(q, s.now) >= 18), barn = living(s).find(q => SIM.ageOf(q, s.now) < SIM.ALDER.grillar) ?? nyInvanare(s, 'k', 5);
+      for (const q of vuxna) q.pot.empati = 20;
+      for (const r of SIM.TORKAS) SIM.setAmount(s, r.ra, 0);
+      const agare = ag === 'barn' ? barn : vuxna[0]!;
+      SIM.put(s, 'rolleka', 10, ag === 'byn' ? {} : { [agare.id]: 10 }); medBank(s, 'tork');
+      return { s, vuxna, agare };
+    };
+    // fyra timmar: hur många gånger den som väljer det oftast väljer att torka, och röllekan som hänger på ställningen
+    const lev = (s: SIM.State) => {
+      const val = new Map<number, number>(), lyss = valVakt.lyss;
+      valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); if (b === s && q.task?.act === 'torka') val.set(q.id, (val.get(q.id) ?? 0) + 1); };
+      try { kor(s, 4); } finally { valVakt.lyss = lyss; }
+      return { mest: Math.max(0, ...val.values()), hanger: (s.stationer ?? []).flatMap(t => t.tork ?? []).filter(q => q.k === 'rolleka').reduce((n, q) => n + q.n, 0) };
+    };
+    const a = by('barn'), v = by('vuxen'), b = by('byn'), arliga = a.vuxna.every(q => SIM.aldrigStjal(a.s, q));
+    const kanA = a.vuxna.map(q => SIM.kanTorka(a.s, q)), kanV = v.vuxna.map(q => SIM.kanTorka(v.s, q)), kanB = b.vuxna.map(q => SIM.kanTorka(b.s, q));
+    const la = lev(a.s), lb = lev(b.s);
+    return [
+      [`ett barn äger röllekan: ingen av de ${a.vuxna.length} vuxna, som aldrig tar av andra (${arliga}), kan torka den (${kanA.join(', ')})`, arliga && a.vuxna.length > 1 && kanA.every(k => !k)],
+      [`en vuxen äger den: hen kan (${kanV[0]}), men inte de andra (${kanV.slice(1).join(', ')})`, kanV[0] === true && kanV.slice(1).every(k => !k)],
+      [`byn äger den: alla kan (${kanB.join(', ')}), och på fyra timmar hänger den på ställningen (${lb.hanger})`, kanB.every(k => k) && lb.hanger > 0],
+      [`ingen väljer att torka barnets rölleka gång på gång (som mest ${la.mest} val av en person på fyra timmar)`, la.mest <= 5],
+    ];
+  },
+};

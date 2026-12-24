@@ -22,7 +22,7 @@ import { INGREDIENSER, KATEGORIER, Kategori, Maltidsniva, RATT, RATT_HUVUD, RATT
 import { type Ting, tingOf, vattenI } from './agande';
 import { temperature } from './vader';
 import { roofed } from './byggnad';
-import { getable, takeMaterial } from './behov';
+import { getable, getable1, takeMaterial } from './behov';
 import { ELDSTATIONER, stationBrinner, rokVed } from './stationseld';
 import { bakKrok, rokKrok } from './stationseldkrok';
 import { knows } from './teknik';
@@ -299,13 +299,19 @@ export const arHallbar = (k: string) => [...TORKAS, ...ROKAS, ...SYRAS].some(r =
 export const hallbarMat = (s: State) => { let n = 0; for (const k of new Set([...TORKAS, ...ROKAS, ...SYRAS].map(r => r.blir))) if (SAKER[k]?.mat !== undefined) n += Math.floor(amountOf(s, k) + 1e-9); return n; };
 export function resMatVill(s: State) { let n = 0; for (const [t, m] of s.resMatBehov ?? []) if (t > s.now - DAY) n = Math.max(n, m); return Math.ceil(n - 1e-9); }
 export const resMatBrist = (s: State) => Math.max(0, resMatVill(s) - hallbarMat(s));
+// det råa p kan hänga upp, högst n saker: det byn har över av det p får ta (getable1: sitt eget och byns, som när det hämtas).
+// Valet (kanTorka), passets tid (torkTid) och hämtningen (torkHamtas) frågar samma sak: är allt någon annans finns inget att göra
+function torkTar(s: State, p: Person, k: TorkSlag, n: number) {
+  let kan = n, over = ratOver(s, k);
+  const av: Record<string, number> = {};
+  for (const r of TORK_RAD[k].rader()) { const m = Math.floor(Math.min(kan, overAv(s, r.ra, over), getable1(s, p, r.ra)) + 1e-9); if (m < 1) continue; av[r.ra] = m; kan -= m; if (!ejMat(r.ra)) over -= m; }
+  return av;
+}
 // det som hämtas till torkställningen eller rökeriet (HAMTAS, hamtning.ts): det råa som får plats och hinns hängas upp i passet
-export function torkHamtas(s: State, tk: Task, k: TorkSlag = 'tork') {
+export function torkHamtas(s: State, p: Person, tk: Task, k: TorkSlag = 'tork') {
   const ts = torkarna(s, k);
   if (!ts.length) return undefined;
-  let kan = (tk.until - s.now) / HOUR * TORK.timme, plats = ts.reduce((n, t) => n + TORK.rymd - hangtSumma(t), 0), over = ratOver(s, k);
-  const av: Record<string, number> = {};
-  for (const r of TORK_RAD[k].rader()) { const n = Math.floor(Math.min(kan, plats, overAv(s, r.ra, over), amountOf(s, r.ra)) + 1e-9); if (n < 1) continue; av[r.ra] = n; kan -= n; plats -= n; if (!ejMat(r.ra)) over -= n; }
+  const av = torkTar(s, p, k, Math.min((tk.until - s.now) / HOUR * TORK.timme, ts.reduce((n, t) => n + TORK.rymd - hangtSumma(t), 0)));
   return Object.keys(av).length ? av : undefined;
 }
 // byn vill ha mer torkad mat inför vintern: inför och under istiden, och den torkade och rökta maten räcker kortare än TORK.vinterDygn
@@ -339,17 +345,19 @@ export function torkBrist(s: State) {
 // kön vid de torkande stationerna (KO, steg 16.3.159): det som är klart att ta ner och det råa som finns över, oavsett platsen,
 // i minuter efter hur mycket som hängs upp eller tas ner i timmen
 satKo(Object.fromEntries(Object.entries(TORK_RAD).map(([k, r]) => [r.act, (s: State) => { const a = torkArbete(s, k as TorkSlag, true); return (a.ner + (a.over >= TORK.min ? a.over : 0)) / TORK.timme * 60; }])));
-// p kan torka: byn har ställningen, något är klart att ta ner eller det finns rått över och plats, och ingen annan gör det
+// så mycket av det råa som ska upp (torkArbete) som p kan hänga upp
+const uppAv = (s: State, p: Person, k: TorkSlag, upp: number) => upp >= TORK.min ? Object.values(torkTar(s, p, k, upp)).reduce((a, n) => a + n, 0) : 0;
+// p kan torka: byn har ställningen, något är klart att ta ner eller det finns rått över som p får ta och plats, och ingen annan gör det
 export function kanTorka(s: State, p: Person, k: TorkSlag = 'tork') {
   const act = TORK_RAD[k].act;
   if (!kanGoras(s, act, p) || !stationFor(s, act, p)) return false; // en ställning rymmer sin arbetare (steg 10.2.5)
   const a = torkArbete(s, k);
-  return a.ner > 1e-6 || a.upp >= TORK.min || !!ELDSTATIONER[k] && rokVed(s, p, k, t => torkKvar(s, t, k));
+  return a.ner > 1e-6 || uppAv(s, p, k, a.upp) >= TORK.min || !!ELDSTATIONER[k] && rokVed(s, p, k, t => torkKvar(s, t, k));
 }
 // så många timmar det tar innan allt som hänger i stationen t (av slaget k) har torkat eller röks klart (steg 10.2.85)
 const torkKvar = (s: State, t: Station, k: TorkSlag) => Math.max(0, ...(t.tork ?? []).map(q => (torkDygn(k, q.k) * DAY - tidAv(s, q, k)) / HOUR));
 // hur länge ett pass vid ställningen varar
-export const torkTid = (s: State, k: TorkSlag = 'tork') => { const a = torkArbete(s, k); return Math.min(TORK.maxTim * HOUR, (a.ner + a.upp) / TORK.timme * HOUR + 5 * MIN); };
+export const torkTid = (s: State, p: Person, k: TorkSlag = 'tork') => { const a = torkArbete(s, k); return Math.min(TORK.maxTim * HOUR, (a.ner + uppAv(s, p, k, a.upp)) / TORK.timme * HOUR + 5 * MIN); };
 
 // torka i hours timmar: först ner det som är klart, sedan upp med det råa som finns över, ställning för ställning
 export function torka(s: State, p: Person, hours: number, k: TorkSlag = 'tork') {
