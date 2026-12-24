@@ -384,7 +384,7 @@ export function receptTill(s: State, p: Person, g: string): Recept | undefined {
 }
 // det redskapen har bruk för (steg 16.3.459), räknat en gång i timmen: när byn vill ha fler av en grupp och inget av slagen som
 // någon kan göra har sitt material, duger materialet till vilket som helst av dem, och byn har bruk för det till vart och ett (till ett
-// redskap). receptTill, som projektet frågar, väljer ett av slagen
+// redskap), utom till det slag som saknar mer än ett annat. receptTill, som projektet frågar, väljer ett av slagen
 const materialCache = new WeakMap<State, { key: string; m: Map<string, number> }>();
 function materialBruk(s: State, q: string) {
   const key = `${Math.floor(s.now / HOUR)}:${s.byggV ?? 0}`;
@@ -394,16 +394,16 @@ function materialBruk(s: State, q: string) {
     const vuxna = vuxnaOf(s).filter(p => !p.gast);
     for (const g in GORS) {
       if (harAv(s, g) >= villAv(s, g)) continue;
-      const slag = new Set<string>();
-      let finns = false;
+      const slag = new Map<string, string[]>(); // det som saknas till varje slag
       for (const p of vuxna) {
         const nya = kanSlag(s, p, g).filter(k => !slag.has(k));
         if (!nya.length || !villGora(s, p, g)) continue;
-        for (const k of nya) slag.add(k);
-        if (finns = nya.some(k => !saknatAv(s, p, av(k)))) break;
-        if (slag.size === GORS[g].length) break;
+        for (const k of nya) slag.set(k, Object.entries(av(k)).filter(([m, n]) => saknatAv(s, p, { [m]: n })).map(([m]) => m));
+        if (slag.size === GORS[g].length || nya.some(k => !slag.get(k)!.length)) break;
       }
-      if (!finns) for (const k of slag) for (const [m, n] of Object.entries(av(k))) c.m.set(m, Math.max(c.m.get(m) ?? 0, n));
+      // ett slag som saknar allt ett annat slag saknar och mer därtill är inget sätt byn behöver: det andra är närmare (har något slag allt behövs inget)
+      const lagen = [...slag.values()], narmare = (l: string[]) => lagen.some(x => x.length < l.length && x.every(m => l.includes(m)));
+      if (lagen.every(l => l.length)) for (const [k, l] of slag) if (!narmare(l)) for (const [m, n] of Object.entries(av(k))) c.m.set(m, Math.max(c.m.get(m) ?? 0, n));
     }
   }
   return c.m.get(q) ?? 0;

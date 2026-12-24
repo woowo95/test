@@ -3721,7 +3721,7 @@ SCENARIER.nyttokop = {
     };
     const villLjus = vax(true), ejLjus = vax(false);
     const SKINN = Object.values(SIM.KLADMATERIAL).map(m => m.sak).filter(k => /skinn$/.test(k));
-    const utanSkinn = by(3, [{ k: 'silver', n: 1 }], s => { for (const q of living(s)) q.tek = { ...q.tek, klader: 1 }; for (const k of SKINN) setAmount(s, k, 0); s.ting = SIM.tingOf(s).filter(x => !(SIM.gruppOf(x.k) in SIM.PLAGG)); SIM.newTing(s, 'kniv', 1, living(s)[0].id); });
+    const utanSkinn = by(3, [{ k: 'silver', n: 1 }], s => { for (const q of living(s)) q.tek = { ...q.tek, skinnklader: 1, kniv: 1 }; medBank(s, 'slojdbank'); for (const k of SKINN) setAmount(s, k, 0); s.ting = SIM.tingOf(s).filter(x => !(SIM.gruppOf(x.k) in SIM.PLAGG)); SIM.newTing(s, 'kniv', 1, living(s)[0].id); });
     const skinnV = ['skinn', 'vargskinn'].map(k => SIM.bynBehov(utanSkinn.s, k));
     setAmount(utanSkinn.s, 'skinn', 30); SIM.touch(utanSkinn.s); SIM.projektSaknarRakna(utanSkinn.s);
     const vargMed = SIM.bynBehov(utanSkinn.s, 'vargskinn');
@@ -3730,7 +3730,7 @@ SCENARIER.nyttokop = {
     const Hy = SIM.handlarPart(yx.s, yx.h), yxor = SIM.betalVaror(SIM.bynPart(yx.s, yx.p.x, yx.p.y, yx.p), Hy, []).filter(w => w.k === 'yxa').slice(0, 4);
     const bjuden = yxor.reduce((n, w) => n + w.n * w.ut, 0), svarad = SIM.farFor(yxor, Hy);
     // honungen till mjödet: först när byn gjort vin nog för att komma på det
-    const mjod = (vin: number) => kop(by(3, [{ k: 'honung', n: 3 }], s => { for (const q of living(s)) q.tek = { ...q.tek, kruka: 1, bryggkar: 1, mjod: 0 }; setAmount(s, 'honung', 0); s.stat = { ...s.stat, brygt_vin: vin }; }), 'honung');
+    const mjod = (vin: number) => { const b = by(3, [{ k: 'honung', n: 3 }], s => { for (const q of living(s)) q.tek = { ...q.tek, kruka: 1, bryggkar: 1, mjod: 0 }; setAmount(s, 'honung', 0); s.stat = { ...s.stat, brygt_vin: vin }; }), n = SIM.projektFattas(b.s, 'honung'); helAffar(b.s, b.p, true); return { n, kopt: (b.h.bytt ?? []).filter(x => x.m?.ag.every(w => w.k === 'silver')).reduce((a, x) => a + SIM.antalI(x.m!.bg, 'honung'), 0) }; }; // det byn betalat med silver
     const utanVin = mjod(0), medVin = mjod(SIM.BRYGG.mjodVin);
     const tal = (x: number) => x.toFixed(1);
     return [
@@ -3742,7 +3742,7 @@ SCENARIER.nyttokop = {
       [`byn som inte vill ha något ljus (${ejLjus.mal}) köper ingen bivax (värd ${ejLjus.bivax}, köpte ${ejLjus.kopt})`, ejLjus.mal === 0 && ejLjus.bivax === SIM.DELA.over && ejLjus.kopt === 0],
       [`byn utan plagg och skinn saknar varje skinn plaggen kan sys av (harskinnet värt ${skinnV[0]}, vargskinnet ${skinnV[1]}), och med harskinn är vargskinnet överflöd (${vargMed})`, skinnV.every(v => v === SIM.DELA.saknar) && vargMed === SIM.DELA.over],
       [`fyra yxor är värda lika mycket för handlaren när byn bjuder (${bjuden.toFixed(2)}) som när hen svarar (${svarad.toFixed(2)}), och den fjärde mindre än den första (${yxor.map(w => w.ut.toFixed(2)).join(', ')})`, yxor.length === 4 && Math.abs(bjuden - svarad) < 1e-9 && yxor[3].ut < yxor[0].ut],
-      [`byn som kan brygga men inte gjort vin köper ingen honung till mjödet (${utanVin}), men den som gjort vin ${SIM.BRYGG.mjodVin} gånger (${medVin})`, utanVin === 0 && medVin >= 1],
+      [`byn som kan brygga men inte gjort vin väntar inte på någon honung till mjödet (${utanVin.n}) och köper ingen (${utanVin.kopt}), men den som gjort vin ${SIM.BRYGG.mjodVin} gånger väntar på en (${medVin.n}) och köper den (${medVin.kopt})`, utanVin.n === 0 && utanVin.kopt === 0 && medVin.n === 1 && medVin.kopt === 1],
       [`en ensam näve salt som ingen behöver är värd lika lite för byn som en av trettio (${tal(en.v)} och ${tal(manga.v)}) och säljs (${en.sald} av 1, ${manga.sald} av 30)`, en.v === manga.v && en.sald === 1 && manga.sald === 30],
       [`byn betalar kniven med hela sitt förråd av rölleka (gav ${besok.map(b => b.gav).join(', ')}, fick ${besok.map(b => b.fick).join(', ')} knivar)`, besok.every(b => b.fick === 1 && b.gav === ORT)],
       [`och får inget av den tillbaka under besöket, fast handlaren betalar också med varor när byn säljer (${besok.map(b => `${b.kvar} rölleka efter ${b.affarer} affärer`).join(', ')})`, besok.every(b => b.kvar === 0)],

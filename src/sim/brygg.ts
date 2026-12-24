@@ -106,6 +106,8 @@ export function maltaKlar(s: State, p: Person, ref?: number) {
   (t.tork ??= []).push({ k: MALTKORN, n: BRYGG.maltKorn, t: s.now, ag: { ...ag } });
   count(s, 'maltat', BRYGG.maltKorn);
 }
+// byn har gjort vin nog för att komma på drycken (d = gränsen i BRYGG; nu på teknikens rad i TEKNIK, steg 16.3.459)
+vinKrok.nog = (s, d) => (s.stat?.brygt_vin ?? 0) >= BRYGG[d];
 // ölet (steg 9.6.13): byn kommer på det när den har korn och har gjort vin några gånger
 export function olUpptackt(s: State) {
   if (tillfalleNu(s, TEK.ol)) upptack(s, TEK.ol, p => knows(p, 'bryggkar') && knows(p, 'sadesodling'), 'olForsta', p => `${p.name} förstår att kornet kan jäsa till öl som bären till vin.`);
@@ -189,7 +191,7 @@ export function stepBrygg(s: State, dt = 3600) {
 }
 export type { VatskaId };
 import { TORK, torkarna } from './matlagning';
-import { utsadeKrok } from './ratter';
+import { utsadeKrok, vinKrok } from './ratter';
 import { nyttVarubruk } from './varubruk';
 import { TEK, tillfalleNu, upptack } from './teknik';
 import { rnd } from './slump';
