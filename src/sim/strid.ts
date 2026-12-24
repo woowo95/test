@@ -890,19 +890,25 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
   const fi = ivagen(st, k, mx, my), hinder = () => allaIVagen(st, k, mx, my);
   let om = false;
   if (k.runtP && k.runtP.mal === k.mal && Math.hypot(k.runtP.tx - mx, k.runtP.ty - my) <= STRID.kropp && k.lage !== 'flykt' && !((k.runtP.hela || k.runtP.om) && sikt(st, k.x, k.y, mx, my) && (!k.runtP.om || fritt(k, mx, my, hinder())))) { // på väg runt: till punkten på vägen innan hen går rakt på igen
-    const q = k.runtP, qd = Math.hypot(q.x - k.x, q.y - k.y), ql = Math.min(langd, qd), qx = k.x + (q.x - k.x) / qd * ql, qy = k.y + (q.y - k.y) / qd * ql;
-    if (qd > 0.1 && fri(st, k, qx, qy, fi, mx, my)) { k.x = qx; k.y = qy; return; }
-    if (q.om && qd <= 0.1) { // framme vid punkten: till nästa på samma väg, om den är fri
-      const fria = hinder(), n = (q.rest ?? []).findIndex(([x, y]) => sikt(st, k.x, k.y, x, y) && fritt(k, x, y, fria));
-      if (n >= 0) {
-        const [x, y] = q.rest![n], nd = Math.hypot(x - k.x, y - k.y), nl = Math.min(langd, nd), nx = k.x + (x - k.x) / Math.max(1e-6, nd) * nl, ny = k.y + (y - k.y) / Math.max(1e-6, nd) * nl;
-        if (nd > 0.1 && fri(st, k, nx, ny, fi, mx, my)) { k.x = nx; k.y = ny; k.runtP = { ...q, x, y, rest: q.rest!.slice(0, n) }; return; }
-      }
+    const q = k.runtP;
+    // ett steg mot (x, y). En vän som själv är på väg runt flyttar sig: på en omväg till platsen väntar hen på den i stället för att söka en ny väg (steg 16.3.495)
+    const gar = (o: Kampe) => o !== k && o.sida === k.sida && iStrid(o) && !!o.runtP && !o.fastnat;
+    const mot = (x: number, y: number) => {
+      const qd = Math.hypot(x - k.x, y - k.y), ql = Math.min(langd, qd);
+      if (qd <= 0.1) return false;
+      const qx = k.x + (x - k.x) / qd * ql, qy = k.y + (y - k.y) / qd * ql;
+      if (!fri(st, k, qx, qy, fi, mx, my)) return !!q.om && ivagenAv(st, k, qx, qy, (_, o) => gar(o));
+      k.x = qx; k.y = qy; return true;
+    };
+    if (mot(q.x, q.y)) return;
+    if (q.rest && Math.hypot(q.x - k.x, q.y - k.y) <= 0.1) { // framme vid punkten: till nästa på samma väg, om den är fri
+      const fria = hinder().filter(h => !gar(h.o)), n = q.rest.findIndex(([x, y]) => sikt(st, k.x, k.y, x, y) && fritt(k, x, y, fria));
+      if (n >= 0 && mot(...q.rest[n])) { k.runtP = { ...q, x: q.rest[n][0], y: q.rest[n][1], rest: q.rest.slice(0, n) }; return; }
     }
     om = !!q.om;
   }
   k.runtP = undefined;
-  if (!om) { // (omvägen till platsen räknas om från den här punkten)
+  if (!om) { // (omvägen till platsen är stängd eller slut: den räknas om härifrån)
     if ((st.hinder || varld) && !sikt(st, k.x, k.y, mx, my)) { // bakom en vägg: mot nästa punkt på vägen runt
       const p = vagRunt(st, k, mx, my, fi);
       if (p) { dx = p[0] - k.x; dy = p[1] - k.y; d = Math.hypot(dx, dy); if (d < 1e-6) return; if (p[2]) k.runtP = { x: p[0], y: p[1], tx: mx, ty: my, mal: k.mal, hela: true }; } // den långa omvägen gås till nästa punkt innan den söks igen
@@ -913,17 +919,18 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
     // runt räknas om eller striden ändras (målet byts eller det hen går mot flyttar sig mer än en kropp): är den egna sidan stängd står
     // hen kvar, som den som backar utan väg bort, i stället för att vända till den andra sidan (steg 16.3.289)
     const v = Math.atan2(dy, dx), sida = k.runtSida ?? 1;
-    let fast = false; // något som inte flyttar sig stänger ett av stegen åt sidan: en vägg, vattnet, en vän som fallit eller en som själv står och väntar
+    let fast = false; // något som inte flyttar sig stänger ett av stegen åt sidan: en vägg, vattnet, en vän som fallit, en som står framme vid sitt mål eller en som själv står och väntar
     const haller = hallerSida(k, mx, my);
     for (const r0 of vrid) {
       if (haller && r0 < 0) continue;
       const r = r0 * sida;
       const nx = clamp(k.x + Math.cos(v + r) * l, KANT, st.w - KANT), ny = clamp(k.y + Math.sin(v + r) * l, KANT, st.h - KANT);
       if (fri(st, k, nx, ny, fi, mx, my)) { k.x = nx; k.y = ny; if (!haller) valjSida(k, r > 0 ? 1 : -1, mx, my); return; }
-      fast ||= stangd(st, k, nx, ny) || ivagenAv(st, k, nx, ny, (_, o) => liggerIVagen(k, o) || o !== k && o.sida === k.sida && iStrid(o) && (!!o.fastnat || ivrig(st, o)));
+      fast ||= stangd(st, k, nx, ny) || ivagenAv(st, k, nx, ny, (_, o) => liggerIVagen(k, o) || o !== k && o.sida === k.sida && iStrid(o) && (!!o.fastnat || slass(st, o)));
     }
     // stängt åt alla håll: vägen runt dem som står i vägen, vänner som fiender (som på flykten); finns ingen står hen kvar. På väg till sin
-    // plats vid målet väntar hen på vännerna som står, för de flyttar sig, men inte på en vägg, vattnet, en vän som fallit eller en som själv väntar: då tar hen vägen runt (steg 16.3.477)
+    // plats vid målet väntar hen på vännerna som står, för de flyttar sig, men inte på en vägg, vattnet, en vän som fallit, en som slåss vid sitt mål eller en som själv väntar: då tar hen vägen runt (steg 16.3.477 och 16.3.495).
+    // Finns ingen väg runt heller väljer hen håll på nytt
     if (vrid !== VRID && !fast) return;
   }
   const p = vagRunt(st, k, mx, my, fi, hinder());
@@ -974,7 +981,7 @@ function gaTill(st: Strid, k: Kampe, p: { x: number; y: number }, dt: number) {
 }
 // sidan k går runt dem som står i vägen åt, och dit hen var på väg när hen valde den (steg 16.3.289)
 // står o framme vid sitt mål och slåss? Då flyttar hen sig inte ur vägen
-const ivrig = (st: Strid, o: Kampe) => { const m = st.kampar.find(q => q.id === o.mal); return !!m && dist(o, m) <= VAP[o.vapen].rack; };
+const slass = (st: Strid, o: Kampe) => { const m = st.kampar.find(q => q.id === o.mal); return !!m && dist(o, m) <= VAP[o.vapen].rack; };
 // håller k sidan hen valt? Så länge målet är detsamma och det hen är på väg till inte flyttat sig mer än en kropp
 const hallerSida = (k: Kampe, mx: number, my: number) => k.runtSida !== undefined && k.runtMot?.mal === k.mal && !!k.runtMot && Math.hypot(k.runtMot.x - mx, k.runtMot.y - my) <= STRID.kropp;
 function valjSida(k: Kampe, sida: 1 | -1, mx: number, my: number) { k.runtSida = sida; k.runtMot = { x: mx, y: my, mal: k.mal }; }
