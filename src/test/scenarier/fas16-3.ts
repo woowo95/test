@@ -7601,11 +7601,13 @@ SCENARIER.agarvaror = {
       { const kvar = new Set([...fam.map(x => x.id), p.id, ...vux.slice(0, 3).map(x => x.id)]); s.people = s.people.filter(x => kvar.has(x.id)); SIM.touch(s); }
       setFood(s, 300); for (const m of ['ved', 'grenar', 'torrgras', 'sten']) SIM.setAmount(s, m, 40); // så mycket som den lilla byn har nog av, så att lagret har plats för det hen bär hem
       for (const m of [...VAROR, 'vilt', 'radjur']) SIM.setAmount(s, m, 0);
+      for (const z of s.lagren ?? []) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { SIM.slyRojt(s, x, y); SIM.groundOf(s).trees[y * SIM.W + x] = 0; }
+      s.stubbar = []; SIM.touch(s); // lagret är röjt: annars är träden, buskarna och stubbarna på det projekt som väger mer än varan (steg 16.3.171, 16.3.202 och 16.3.448)
       SIM.laggIn(s, 'vilt', 6, p.id); // tre harar hen redan fångat: skinnen kommer ur dem och ur jakten
       for (const k of VAROR) { SIM.laggIn(s, k, har, p.id); SIM.laggIn(s, k, k === 'skinn' ? 100 : 20, BYN); } undan(s);
       const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = Object.fromEntries(VAROR.map(k => [k, SIM.ownsId(s, p.id, k)])), fler: Record<string, number> = { flinta: 0, rolleka: 0, skinn: 0 }; let turer = 0, forra: SIM.Task | undefined;
       const till = () => { if (p.task !== forra) { forra = p.task; if (forra?.why?.includes('Varorna i affären tar slut') && VAROR.includes(forra.hamtar ?? String(forra.sok))) turer++; /* affären kan sälja något annat under dygnet */ } for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
-      if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); kor(s, 0.5, till); } });
+      if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); p.skador = undefined; /* en olycka eller ett slagsmål lägger inte ägaren på sängen: det är arbetet som prövas */ s.marknad = undefined; /* och ingen marknad, där hen kan köpa varan i stället för att hämta den */ kor(s, 0.5, till); } });
       return { k: b?.k, varde: b?.varde ?? 0, fler, turer };
     };
     const varor = VAROR.map(k => ({ k, salt: vara([k]), delar: vara([k], 0, 1) })), varUtan = vara([]), varNog = vara(VAROR, 40);
