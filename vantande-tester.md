@@ -144,3 +144,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med snaror och burar). Inget sparat fält ändras. För långa för molnet; scenariot `falldjur` är grönt.
 - Balansen: snaran och buren mättes i tolv kartor utan by. Där byn jagat ut hararna (beståndet under 0,1) fångar snarorna nästan inget längre, som avsett; se i fasens Balans om småviltet räcker.
+
+## Steg 16.3.515 Fåglarna har ett bestånd
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas: fågelflockarnas storlek följer beståndet i `s.vilt.fagel`, som är 1 i en gammal by). För långa för molnet; scenariot `fagelbestand` är grönt.
+- Balansen: fågelbeståndet växer med `FAGEL.vaxer` 0,5 och `FAGEL.invandrar` 0,1 om dygnet, mellan rådjuret (0,1 och 0,02) och haren (1 och 0,1). Se i fasens Balans hur många fåglar byarna fäller och om flockarna hinner växa till sig.

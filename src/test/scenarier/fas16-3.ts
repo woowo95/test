@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479 och 16.3.483).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483 och 16.3.515).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -39,7 +39,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, samlarTur, styreTimme, STOCKHOLM, harHamtat } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, harHamtat } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -6396,7 +6396,7 @@ SCENARIER.fardmat = {
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!;
     s0.now = Math.floor(s0.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * SIM.HOUR; s0.kal = SIM.nyKalender(s0.now - SIM.HOUR, 3); // hösten, då marken ger mest
-    // det varmaste dygnet den veckan (under RESA.fyndVarm grader hittar de nästan inget)
+    // det varmaste dygnet den bestandn (under RESA.fyndVarm grader hittar de nästan inget)
     const kall = (d: number) => Math.min(...[0, 2, 4, 6, 8, 10].map(h => SIM.temperature(s0, s0.now + d * SIM.DAY + h * SIM.HOUR)));
     s0.now += [0, 1, 2, 3, 4, 5].sort((a, b) => kall(b) - kall(a))[0]! * SIM.DAY; SIM.varldTill(s0, s0.now);
     // par av byar i världen, dygnen i gång dit (vagDygn) och takten den som letar hittar i längs vägen (letaTaktVid), i snitt över rutorna
@@ -10432,7 +10432,7 @@ SCENARIER.bolmortomrade = {
 };
 
 SCENARIER.strakstubbe = {
-  text: 'Steg 16.3.278: det som står i gångstråken tas bort, rutan framför dörren först. En stubbe och två träd står i ett stråk, och ett av träden står framför en dörr: trädet framför dörren fälls först, och stubben är bortgrävd inom 5 dygn (5 år i spelet, knappt en vecka i verkligheten), innan den hinner ruttna. Stubbens brist är den del av stråken som har stubbar. Av två stubbar i stråken grävs den framför dörren först, men en stubbe som stoppar ett bygge går före båda',
+  text: 'Steg 16.3.278: det som står i gångstråken tas bort, rutan framför dörren först. En stubbe och två träd står i ett stråk, och ett av träden står framför en dörr: trädet framför dörren fälls först, och stubben är bortgrävd inom 5 dygn (5 år i spelet, knappt en bestand i verkligheten), innan den hinner ruttna. Stubbens brist är den del av stråken som har stubbar. Av två stubbar i stråken grävs den framför dörren först, men en stubbe som stoppar ett bygge går före båda',
   kor: () => {
     const s = utanFarder(SIM.cloneState(testBy(10, b => SIM.straken(b).vagar.some(v => v.rutor.length >= 8)))), W = SIM.W; klockan(s, 8);
     setFood(s, 5000); for (const q of vuxna(s)) SIM.addTool(s, 'yxa', q);
@@ -15357,6 +15357,66 @@ SCENARIER.falldjur = {
       [`den färdiga buren ligger då i förrådet (${iForrad}, ${uteFore} ute) och sätts inte ut`, iForrad === 1 && uteFore === 0 && !!ting && ting.agare === vp.id && ting.q !== undefined && vantar],
       [`när vildsvinen går inom räckhåll sätts den ut utanför byn där de går (${svinVid} vildsvin nära)`, !!bur && svinVid > 0 && avBy],
       [`buren där fångar en kulting (${rad(kult)}), och vildsvinen blir färre (${f0} och sedan ${f1})`, kult.length === 1 && kult[0]!.k === 'kulting' && kult[0]!.n === 1 && kult[0]!.grupp === 1 && f1 === f0 - 1 && kult[0]!.bestand > 0],
+    ] as Koll[];
+  },
+};
+
+SCENARIER.fagelbestand = {
+  lang: true,
+  text: 'Steg 16.3.515: fåglarna har ett bestånd som de andra vilda djuren. Varje fälld fågel gör beståndet en fågel mindre, och flockarna som dyker upp sedan är mindre och färre där byn jagar mycket. När ingen jagat på några dygn (några år i spelet) är de fler igen, och där ingen jagar alls växer de sig större. En flock som flugit upp en stund kommer tillbaka lika stor som den var',
+  kor: () => {
+    const { FAGEL } = SIM, tva = (v: number) => v.toFixed(2).replace('.', ','), bestand = (s: SIM.State) => SIM.viltBestand(s, 'fagel');
+    // alla flockar som finns nu, också de som flugit upp en stund, så att det bara är beståndet som jämförs
+    const flockar = (s: SIM.State) => SIM.fagelFlockar(s, s.now, undefined, true).map(g => g.n);
+    // några dygn som viltets rad i TAKTER räknar dem. Den som jagar fäller en fågel var tredje timme när det finns någon, och de nära flyger bort
+    const dygn = (s: SIM.State, n: number, jaga: boolean) => {
+      let falld = 0, djur = 0, tomma = 0, k = 0;
+      for (let i = 0; i < n * 144; i++) {
+        s.now += 10 * SIM.MIN; SIM.viltSteg(s, 600);
+        const d = jaga && i % 18 === 0 ? SIM.faglarOf(s, s.now, [])[0] : undefined;
+        if (d) { SIM.dodaDjur(s, d.id); SIM.faglarFlygerBort(s, d.x, d.y, s.now); falld++; }
+        if (i >= (n - 1) * 144 && i % 6 === 0) { const f = flockar(s); k++; djur += f.reduce((a, b) => a + b, 0); tomma += f.filter(q => !q).length; } // det sista dygnet
+      }
+      return { falld, djur: djur / k, flockar: FAGEL.grupper - tomma / k };
+    };
+    const byar = [1, 2, 3, 4, 5, 6].map(seed => {
+      const jagad = SIM.createState(seed, START), fri = SIM.cloneState(jagad);
+      const j = dygn(jagad, 5, true), bJ = bestand(jagad), f = dygn(fri, 5, false), bF = bestand(fri), v = dygn(jagad, 5, false);
+      return { j, f, v, bJ, bF, bV: bestand(jagad) };
+    });
+    type By = (typeof byar)[number];
+    const snitt = (g: (b: By) => number) => byar.reduce((a, b) => a + g(b), 0) / byar.length, t = SIM.kortTal;
+    // en jägare i en riktig by fäller en fågel: bara fåglarnas bestånd sjunker, och med en fågel av alla
+    const s0 = SIM.createState(6, START); klockan(s0);
+    const p0 = vuxna(s0)[0]!, mal = SIM.faglarOf(s0).find(d => ![...SIM.djurOf(s0), ...SIM.flockdjurOf(s0)].some(k => Math.hypot(k.x - d.x, k.y - d.y) < 12));
+    let jakt: { fagel: number; andra: number } | undefined, forsok = 0;
+    const s = SIM.cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now, andra = ['kanin', ...Object.keys(SIM.FLOCKARTER)];
+    for (; mal && forsok < 200 && !jakt; forsok++) {
+      s.now = t0; s.vilt = undefined;
+      const tk = jaktFran(s, p, 'flintspjut', mal, { faglarBorta: undefined, stackar: [] });
+      Object.assign(p, smygPlats(s, mal, 6, Math.PI + forsok));
+      const f = smygTill(s, p, tk); if (!f) continue;
+      jaktKlart(s, p, tk);
+      if (SIM.arFagel(f.id) && tk.items?.fagel) jakt = { fagel: 1 - bestand(s), andra: andra.reduce((a, k) => a + Math.abs(1 - SIM.viltBestand(s, k)), 0) };
+      p.skador?.splice(0); p.health = 1;
+    }
+    const enFagel = 1 / (FAGEL.grupper * (FAGEL.storlek[0]! + FAGEL.storlek[1]!) / 2);
+    // flocken som flyger upp när en fälls, medan beståndet sjunker, är tillbaka med samma storlek så länge den håller till där
+    const u = SIM.createState(2, START); u.now = Math.ceil(u.now / (FAGEL.livTim * SIM.HOUR)) * FAGEL.livTim * SIM.HOUR + SIM.HOUR; SIM.viltSteg(u, 600);
+    const g0 = SIM.fagelFlockar(u)[0]!, d0 = SIM.faglarOf(u, u.now, []).find(d => d.grupp === g0.id)!;
+    SIM.dodaDjur(u, d0.id); SIM.faglarFlygerBort(u, g0.x, g0.y, u.now); u.vilt!.fagel!.b = 0.1;
+    const synsBorta = SIM.fagelFlockar(u).some(g => g.id === g0.id);
+    for (let i = 0; i < (FAGEL.aterTim + 1) * 6; i++) { u.now += 10 * SIM.MIN; SIM.viltSteg(u, 600); }
+    const g1 = SIM.fagelFlockar(u).find(g => g.id === g0.id), kvar = SIM.faglarOf(u, u.now, []).filter(d => d.grupp === g0.id).length;
+    // spelets egen klocka: raden viltet i TAKTER låter beståndet växa
+    const w = SIM.createState(3, START); w.vilt = { fagel: { b: 0.5 } }; kor(w, 1);
+    return [
+      [`jägaren fäller en fågel (försök ${forsok}), och beståndet blir en fågel mindre (${jakt && t(jakt.fagel)} mot ${t(enFagel)}) och inget annat`, !!jakt && Math.abs(jakt.fagel - enFagel) < 1e-9 && jakt.andra === 0],
+      [`byar som jagar fäller ${byar.map(b => b.j.falld).join(', ')} fåglar på fem dygn, och beståndet sjunker (${byar.map(b => tva(b.bJ)).join(', ')} mot ${byar.map(b => tva(b.bF)).join(', ')} utan jakt)`, byar.every(b => b.j.falld >= 10 && b.bJ < 0.5 && b.bF > 1)],
+      [`flockarna är då mindre och färre: ${t(snitt(b => b.j.djur))} fåglar i ${t(snitt(b => b.j.flockar))} flockar mot ${t(snitt(b => b.f.djur))} i ${t(snitt(b => b.f.flockar))}`, byar.every(b => b.j.djur < b.f.djur) && snitt(b => b.j.flockar) < snitt(b => b.f.flockar)],
+      [`när ingen jagat på fem dygn är de fler igen (${byar.map(b => `${t(b.j.djur)} till ${t(b.v.djur)}`).join(', ')}; beståndet ${byar.map(b => tva(b.bV)).join(', ')})`, byar.every(b => b.v.djur > b.j.djur && b.bV > b.bJ + 0.3)],
+      [`en flock på ${g0.n} där en fälls flyger bort och är tillbaka lika stor, med den fällda borta (${g1?.n}, ${kvar} kvar)`, !synsBorta && g1?.n === g0.n && kvar === g0.n - 1],
+      [`beståndet växer med spelets klocka (0,50 till ${tva(bestand(w))} på en timme)`, bestand(w) > 0.5 && bestand(w) < 0.55],
     ] as Koll[];
   },
 };
