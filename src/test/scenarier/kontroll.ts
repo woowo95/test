@@ -283,12 +283,12 @@ SCENARIER.fraganlaser = {
     const ny = () => { const s = createState(21, START); byggare(s); SIM.setStock(s, { ved: 40, virke: 60, grenar: 60, torrgras: 60, sten: 30, flinta: 10, yxa: 3 }); return s; };
     const a = ny(), b = ny(), klart = () => SIM.bitsOf(a).filter(q => q.b >= 1).length + SIM.stationerOf(a).filter(SIM.isKlar).length;
     let n = 0, andrat = 0, byggen = 0, fore0 = 0, olikEfter = -1, forra = a.byggV ?? 0, k0 = klart();
-    const fraga = (panel: boolean) => { const fore = serialize(a); fragaByn(a); if (panel) uiLas(a, a.now - 200 * SEC); n++; if (serialize(a) !== fore) andrat++; serialize(b); }; // båda sparas lika ofta (som i ui-ren)
+    const fraga = () => { const fore = serialize(a); fragaByn(a); uiLas(a, a.now - 200 * SEC); n++; if (serialize(a) !== fore) andrat++; serialize(b); }; // båda sparas lika ofta (som i ui-ren)
     for (let i = 1; i <= DYGN * 24 * TIM; i++) {
       step(a, SLAG); step(b, SLAG);
       const v = a.byggV ?? 0;
-      if (v !== forra) { const k = klart(); if (k > k0) { byggen++; if (a.arbBehov && a.arbBehov.bv !== v) fore0++; fraga(false); } forra = v; k0 = k; }
-      if (i % TIM === TIM / 2) fraga(true); // mitt i timmen: det som sparas för timmen räknades vid dess början
+      if (v !== forra) { const k = klart(); if (k > k0) { byggen++; if (a.arbBehov && a.arbBehov.bv !== v) fore0++; fraga(); } forra = v; k0 = k; }
+      if (i % TIM === TIM / 2) fraga(); // mitt i timmen: det som sparas för timmen räknades vid dess början
       if (i % TIM === 0 && olikEfter < 0 && serialize(a) !== serialize(b)) olikEfter = i / TIM;
     }
     const sa = serialize(a), sb = serialize(b);
