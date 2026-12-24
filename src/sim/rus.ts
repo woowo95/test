@@ -1,7 +1,7 @@
 // Berusningen (steg 9.6.14, Mat, matlagning och dryck: Alkohol och droger). Ett tillstånd i hälsosystemet: p.rus växer med
 // varje dryck med alkohol (registret ALKOHOL) och sjunker med tiden. Det sänker förmågorna mer ju mer man druckit: gånghastigheten
 // (rorlighet i halsa.ts), handlaget i arbetet (handighet), smidigheten och träffsäkerheten i striden (strid.ts), och den berusade
-// ser faran som mindre när hen väger striden (rusFara, steg 16.3.185). Den som dricker
+// ser faran som mindre när hen väger striden (rusFara, steg 16.3.185). Den berusade pratar mer (rusPrat, steg 16.3.510). Den som dricker
 // mycket under lång tid (p.supit, ett minne som bleknar) får sämre hälsa. Man dricker på kvällen vid elden när byn har vin eller öl.
 //
 // Ur den långa kodkartan (steg 16.1.47):
@@ -48,7 +48,8 @@ export const RUS = balans('rus', {
   halsa: 0.004, // ... med så här mycket i timmen
   glad: 0.04, gladTim: 4, // tanken av att dricka
   // ruset i byn (steg 9.6.15): spärrarna släpper
-  gral: 1.5, // den berusade grälar 1 + gral × ruset gånger oftare ...
+  prat: 0.5, // den berusade samtalar 1 + prat × ruset gånger oftare, och går så många gånger hellre och umgås (rusPrat, steg 16.3.510) ...
+  gral: 1.5, // ... grälar 1 + gral × ruset gånger oftare ...
   flirt: 0.3, // ... flirtar med så här mycket större chans per hel rus ...
   slag: 2, // ... och väljer hårda utbrott (slag) 1 + slag × ruset gånger hellre
   fylla: 0.6, // den som var så här full får bakfylla när ruset gått över ...
@@ -66,6 +67,8 @@ export const rusFaktor = (p: Person) => Math.max(RUS.golv, 1 - RUS.fart * rusAv(
 export const rusSmid = (p: Person) => RUS.smid * rusAv(p) + SYN.smid * (p.syn ?? 0);
 // hur stor faran ser ut för p när hen väger striden (kämpens fara i strid.ts: fiendernas styrka och modfallen), 1 = som den är (steg 16.3.185)
 export const rusFara = (p: Person) => Math.max(RUS.faraGolv, 1 - RUS.fara * rusAv(p) - SYN.fara * (p.syn ?? 0)); // synernas rus också (syner.ts)
+// så många gånger tätare samtalar p (raden samtalen i TAKTER), och så många gånger hellre går hen och umgås (raden samtal i FRITID): 1 = nykter (steg 16.3.510)
+export const rusPrat = (p: Person) => 1 + RUS.prat * rusAv(p) + SYN.prat * (p.syn ?? 0); // synernas rus också (syner.ts)
 export const rusTraff = (p: Person) => RUS.traff * rusAv(p) + SYN.traff * (p.syn ?? 0);
 // p dricker en dryck med alkohol
 // följer p budet Inget rus nu (steg 10.3.22): då tas ingen dryck med alkohol (vatskor.ts)

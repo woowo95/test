@@ -20,7 +20,7 @@ import { bynsMitt, utanforByn } from './omrade';
 import { rnd } from './slump';
 import { MANNISKOVAPEN, PILSLAG, STRID, VAPEN, bastaBurna, bastaIForradet, burna, taBordan, vapnetsAmmo } from './strid';
 import { MIN, Person, State, T, Task, W, inMap } from './typer';
-import { LAGER, amountOf, iRackhall, laggPaRutan, put } from './lager';
+import { tingNas, LAGER, amountOf, iRackhall, laggPaRutan, put } from './lager';
 import { count } from './folk';
 import { kartStridAv } from './kartstrid';
 // att ta ur förrådet (behov.ts) sätts i steg.ts: en direkt import ger en importcirkel
@@ -69,7 +69,7 @@ export function bastaVapen(s: State, p: Person, utom?: Set<number>, inom = Infin
   const ok = (MANNISKOVAPEN as readonly string[]).filter(v => v !== 'hand'), skada = (t: Ting) => (VAPEN as Record<string, { skada: number }>)[t.k].skada;
   let bast: Ting | undefined, bv = -Infinity;
   for (const t of tingOf(s)) {
-    if (utom?.has(t.id) || !ok.includes(t.k) || t.halv || t.helig !== undefined || !(t.agare === p.id || t.agare === BYN) || !(t.hos === undefined || t.hos === p.id) || !(t.krok === undefined || t.krok === p.id) || t.lass !== undefined || !(t.bar === undefined || t.bar === p.id) || !(t.bokad === undefined || t.bokad === p.id)) continue;
+    if (utom?.has(t.id) || !ok.includes(t.k) || !tingNas(s, t) || t.halv || t.helig !== undefined || !(t.agare === p.id || t.agare === BYN) || !(t.hos === undefined || t.hos === p.id) || !(t.krok === undefined || t.krok === p.id) || t.lass !== undefined || !(t.bar === undefined || t.bar === p.id) || !(t.bokad === undefined || t.bokad === p.id)) continue;
     const d = vapenAvst(t, p);
     if (d > inom) continue;
     const v = skada(t) - STRID.vapenGang * d;

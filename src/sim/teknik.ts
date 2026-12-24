@@ -5,7 +5,7 @@ import { BERATT, delade, fyll, kronikaBer, larFalt, loggBer, personFalt } from '
 import { kronika } from './historik';
 import { ALDER, BEDRIFT, ageOf, alive, byId, count, forstaGang, living, log, minnasFor, stat, paKartan } from './folk';
 import { rnd } from './slump';
-import { amountOf, iHelaForradet } from './lager';
+import { tingNas, amountOf, iHelaForradet } from './lager';
 import { getable, getableHar, takeMaterial } from './behov';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
@@ -51,7 +51,7 @@ import { vinKrok } from './ratter';
 // steg.ts) ger nivå 3 till den som arbetar med samma sak nära någon som kan (`bredvidAvst`, `bredvidTim`), och nivå 4–5
 // bara till lärlingen (`p.lar = { av, tek }`) i hens arbete med det tekniken hör till medan mästaren lever
 // (`larlingTim`). `kunskapDod` (die i liv.ts) gör lärlingens framsteg till ett halvminne (`p.halvminne`) och skriver i
-// krönikan (slaget `forlust`) det som ingen annan kan. Teknikträdet visar en röd siffra och en varning när bara en kan
+// krönikan (slaget `forlust`) det som ingen annan kan och ingen handbok i byn rymmer. Teknikträdet visar en röd siffra och en varning när bara en kan
 // något. Scenarierna i src/test/scenarier/mastare.ts: `forsok`, `forsoklust`, `episk`, `doltrad`, `mastartitel`,
 // `nivaprat`, `bredvid`, `larling`, `forlust`
 // antal (steg 16.2.10): när byns statistik stat vuxit med antal medan tekniken är öppen kommer en medelmåttig på den; text är det
@@ -102,7 +102,7 @@ export const TEKNIK: Tek[] = [
   { id: 'stenhuggarplats', namn: 'Stenhuggarplats', text: 'En plats där stenen huggs till.', effekt: 'Vid stenhuggarplatsen görs huggen sten.', omr: ['hantverk'], krav: ['yxa'], niva: 2, tid: 2, upptack: [{ slag: 'tid' }] },
   { id: 'klyvplats', namn: 'Klyvplats', text: 'En plats där virket klyvs till plankor.', effekt: 'På klyvplatsen görs plankor.', omr: ['hantverk', 'bygga'], krav: ['yxa'], niva: 2, tid: 4, upptack: [{ slag: 'tid' }] },
   { id: 'lakesalva', namn: 'Läkesalva', text: 'Rölleka och talg som kokas till en salva i örtköket.', effekt: 'Salvan på såret skyddar mot infektion, dämpar en som börjat och hjälper brännskador att läka.', omr: ['hantverk'], krav: ['orte', 'ortkok'], niva: 5, tid: 8, upptack: [{ slag: 'tid', omr: ['koka_te', 'varda', 'samla'] }], forsok: { vid: ['ortkok'], skill: 'hantverk', vad: 'hur rölleka och talg blir en läkesalva' }, episk: '{namn} kokade rölleka och talg om och om igen, tills det blev en salva som inte skar sig.' }, // steg 9.5.10
-  { id: 'orte', namn: 'Örtte', text: 'Rölleka som kokas i vatten i en liten lerkruka vid elden.', effekt: 'Teet värmer den som fryser och hjälper den sjuke att stå emot.', omr: ['hantverk'], krav: ['kruka'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'samlat_rolleka', antal: 15, text: 'plockat {n} rölleka' }], forsok: { vid: ['ortkok', 'flatarbank'], skill: 'hantverk', vad: 'hur man kokar ett te av rölleka' }, episk: '{namn} kokade rölleka för länge och för kort, tills teet smakade som det skulle.' }, // steg 9.5.8
+  { id: 'orte', namn: 'Örtte', text: 'Rölleka som kokas i vatten i en liten lerkruka vid elden.', effekt: 'Teet släcker törst, värmer den som fryser och hjälper den sjuke att stå emot.', omr: ['hantverk'], krav: ['kruka'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'samlat_rolleka', antal: 15, text: 'plockat {n} rölleka' }], forsok: { vid: ['ortkok', 'flatarbank'], skill: 'hantverk', vad: 'hur man kokar ett te av rölleka' }, episk: '{namn} kokade rölleka för länge och för kort, tills teet smakade som det skulle.' }, // steg 9.5.8
   { id: 'slade', namn: 'Släde', text: 'Två medar av virke under ett flak, bundna med rep, som dras över marken.', effekt: 'Byn gör kälkar och slädar och drar det tunga hem på dem: virket tre i taget, och på snö tre gånger så fort som att bära.', omr: ['hantverk'], krav: ['snickarbank', 'rep'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'virkeBuret', antal: 40, text: 'burit hem {n} virken' }], forsok: { vid: ['snickarbank'], skill: 'hantverk', vad: 'hur man drar tunga saker' }, episk: '{namn} drog flaket över marken, och det fastnade överallt. Men med två medar under gled det lätt.' }, // steg 10.10.2: upptäcks av den som ofta bär virke
   { id: 'ridning', namn: 'Ridning', text: 'En sadel av skinn med remmar av rep på hästens rygg, och någon som vågar sitta upp.', effekt: 'Den som reser ut från byn med häst och ridsadel rider, en och en halv gång så fort som att gå, men ingen rider inne i byn.', omr: ['mata', 'valla', 'bara'], krav: ['slade'], niva: 5, tid: 6, upptack: [{ slag: 'antal', stat: 'korningarHast', antal: 9, text: 'kört med häst {n} gånger' }], forsok: { vid: ['flatarbank'], skill: 'hantverk', vad: 'hur man sitter kvar på en häst' }, episk: '{namn} föll av hästen gång på gång. Men till sist satt {hen} kvar i sadeln.' }, // steg 11.11.4: öppnas efter tio körningar med häst
   { id: 'vagn', namn: 'Vagn', text: 'Ett flak av virke på två hjul, med skaklar för ett dragdjur.', effekt: 'Oxen eller hästen drar dubbelt så mycket på vagnen som på släden, fort på vägar och stigar men långsamt i terrängen och nästan inte alls i snö.', omr: ['hantverk'], krav: ['slade'], niva: 5, tid: 6, upptack: [{ slag: 'antal', stat: 'fordonTur', antal: 15, text: 'dragit hem en kälke eller släde {n} gånger' }], forsok: { vid: ['snickarbank'], skill: 'hantverk', vad: 'hur ett hjul rullar' }, episk: '{namn} täljde om hjulen gång på gång, tills de rullade rakt under flaket.' }, // steg 11.11.2
@@ -116,7 +116,7 @@ export const TEKNIK: Tek[] = [
   { id: 'ortkok', namn: 'Örtkök', text: 'En liten eld där man kokar och blandar örter, talg och annat.', effekt: 'Vid örtköket görs salva, tjära, benlim, tvål, brännolja och rökelse.', omr: ['hantverk'], krav: ['flatarbank'], niva: 3, tid: 3, upptack: [{ slag: 'tid' }] },
   { id: 'leksak', namn: 'Leksak', text: 'En träfigur, en boll av skinn eller en docka av halm.', effekt: 'Ett barn som har en leksak får färre utbrott.', omr: ['hantverk'], krav: ['kniv'], niva: 2, tid: 2, upptack: [{ slag: 'tid' }] },
   { id: 'snara', rad: {barkraft:0.1}, namn: 'Snara', text: 'En böjd gren, ett rep och en spärr av ben.', effekt: 'Snaran fångar harar och fåglar medan ingen är där.', omr: ['jakt'], krav: ['rep'], niva: 2, tid: 2, upptack: [{ slag: 'tid' }], episk: '{namn} knöt öglan om och om igen, tills den drogs åt av sig själv.' },
-  { id: 'grop', rad: {barkraft:0.1}, namn: 'Fångstgrop', text: 'En täckt grop där större vilt faller ner.', effekt: 'Gropen fångar rådjur medan ingen är där.', omr: ['jakt'], krav: ['fangstbank', 'benspade'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'radjurFangst', antal: 2, text: 'fällt {n} rådjur' }], forsok: { vid: ['fangstbank'], skill: 'jakt', vad: 'hur man gräver en fångstgrop' }, episk: '{namn} grävde och täckte över, tills gropen inte syntes förrän marken gav vika.' },
+  { id: 'grop', rad: {barkraft:0.1}, namn: 'Fångstgrop', text: 'En täckt grop där större vilt faller ner.', effekt: 'Gropen fångar de stora djur som går där, medan ingen är där.', omr: ['jakt'], krav: ['fangstbank', 'benspade'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'radjurFangst', antal: 2, text: 'fällt {n} rådjur' }], forsok: { vid: ['fangstbank'], skill: 'jakt', vad: 'hur man gräver en fångstgrop' }, episk: '{namn} grävde och täckte över, tills gropen inte syntes förrän marken gav vika.' },
   { id: 'bikupa', rad: {barkraft:0.05}, namn: 'Bikupa', text: 'En kupa flätad av hö runt några grenar, med ett litet hål där bina flyger ut och in.', effekt: 'Byn sätter kupor i utkanten där det blommar mest, och en svärm kan flytta in.', omr: ['hantverk'], krav: ['korg'], niva: 4, tid: 8, upptack: [{ slag: 'antal', stat: 'honungVild', antal: 6, text: 'tagit {n} honung ur vilda bon' }], forsok: { vid: ['flatarbank'], skill: 'hantverk', vad: 'hur man flätar en kupa som bin vill bo i' }, episk: '{namn} flätade ring på ring av hö, tills kupan blev tät och höll formen.' }, // steg 10.10.16: när byn tagit 3 honungskakor ur vildbon
   { id: 'bur', namn: 'Bur', text: 'En bur av grenar, bunden med rep, med en lucka som faller igen.', effekt: 'Buren fångar vildsvinens kultingar levande, och de blir byns grisar.', omr: ['jakt'], krav: ['fangstbank', 'snara'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'vildsvinFangst', antal: 1, text: 'fällt {n} vildsvin' }], forsok: { vid: ['fangstbank'], skill: 'jakt', vad: 'hur man bygger en bur som fångar levande' }, episk: '{namn} band om buren gång på gång, tills luckan föll igen av sig själv.' },
   { id: 'garvning', rad: {rikedom:0.1}, namn: 'Garvning', text: 'Skinnet hängs upp, skrapas och mjukas upp med talg.', effekt: 'Vid ställningen blir skinn och talg till läder.', omr: ['jakt', 'hantverk'], krav: ['kniv', 'skinnklader'], niva: 3, tid: 6, upptack: [{ slag: 'tid' }], episk: '{namn} kom på hur skinnet blir till läder.' },
@@ -263,7 +263,7 @@ export const TEKNIK: Tek[] = [
   { id: 'las', namn: 'Lås', text: 'En regel av järn med en nyckel, som håller dörren stängd också när ingen är hemma.', effekt: 'Smedjan gör lås, och dörren med lås är stängd när huset är tomt.', omr: ['hantverk', 'bygga'], krav: ['smedja', 'tradorr'], niva: 6, tid: 10, upptack: [{ slag: 'tid', omr: ['smida'] }], forsok: { vid: ['smedja'], skill: 'hantverk', vad: 'hur ett lås smids' }, episk: '{namn} filade och passade in, tills regeln bara gick att dra undan med nyckeln.' }, // steg 12.5.6 (jarnsaker.ts)
   { id: 'vapensmide', namn: 'Vapensmide', text: 'Järn som smids till svärd, hjälmar och ringar som flätas till en brynja.', effekt: 'Smedjan gör svärdet, järnhjälmen och ringbrynjan.', omr: ['hantverk'], krav: ['smedja', 'rustning'], niva: 6, tid: 10, upptack: [{ slag: 'tid', omr: ['smida'] }], forsok: { vid: ['smedja'], skill: 'hantverk', vad: 'hur ett svärd smids' }, episk: '{namn} smidde blad som sprack och böjde sig. Men till sist höll ett både eggen och formen.' }, // steg 12.2.9 (jarnsaker.ts)
   { id: 'drejskiva', namn: 'Drejskiva', text: 'En skiva av trä som snurrar på en axel, med en sten under som håller farten uppe.', effekt: 'Byn bygger en drejskiva, där lerkrukorna formas dubbelt så fort och oftare blir bra.', omr: ['hantverk'], krav: ['kruka', 'stenhuggarplats'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'krukorGjorda', antal: 15, text: 'format {n} lerkrukor' }], forsok: { vid: ['flatarbank'], skill: 'hantverk', vad: 'hur leran formas på en skiva som snurrar' }, episk: 'Leran vinglade och föll ihop när {namn} lät den snurra. Men till sist växte en jämn kruka mellan händerna.' }, // steg 12.4.1
-  { id: 'oljelampa', namn: 'Oljelampa', text: 'En liten skål av bränd lera med en pip för veken, som brinner på brännolja.', effekt: 'Lampan står på bord och hyllor som talgljuset och brinner tolv timmar på en brännolja, och den blir kvar och fylls på igen.', omr: ['hantverk'], krav: ['kruka', 'ortkok'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'ljusBrunna', antal: 2, text: 'bränt ner {n} talgljus' }], forsok: { vid: ['ortkok'], skill: 'hantverk', vad: 'hur oljan brinner i en skål av lera' }, episk: '{namn} hällde olja i en skål av lera och tände veken, och den slocknade. Men till sist brann den stadigt.' }, // steg 12.4.2
+  { id: 'oljelampa', namn: 'Oljelampa', text: 'En liten skål av bränd lera med en pip för veken, som brinner på brännolja.', effekt: 'Lampan står på bord och hyllor som talgljuset och brinner sex månader på en brännolja, och den blir kvar och fylls på igen.', omr: ['hantverk'], krav: ['kruka', 'ortkok'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'ljusBrunna', antal: 2, text: 'bränt ner {n} talgljus' }], forsok: { vid: ['ortkok'], skill: 'hantverk', vad: 'hur oljan brinner i en skål av lera' }, episk: '{namn} hällde olja i en skål av lera och tände veken, och den slocknade. Men till sist brann den stadigt.' }, // steg 12.4.2
   { id: 'sang', namn: 'Säng', text: 'En ram av plankor på korta ben, med ett bolster av ull.', effekt: 'Den som sover i en säng vilar bättre än i halmbädden, och familjer som har det gott byter halmbädden mot en säng. Spädbarnet sover i en vagga.', omr: ['hantverk', 'bygga'], krav: ['halmbadd', 'snickarbank'], niva: 4, tid: 6, upptack: [{ slag: 'tid', omr: ['station', 'bygga'] }], forsok: { vid: ['snickarbank'], skill: 'hantverk', vad: 'hur en säng fogas' }, episk: '{namn} fogade plankorna om och om igen, tills ramen inte gav efter när {hen} lade sig.' }, // steg 12.4.3 (mobler.ts)
   { id: 'stol', namn: 'Stol', text: 'En pall med ryggstöd av plankor och en dyna av skinn stoppad med ull.', effekt: 'Vid snickarbänken görs stolar, som är skönast att sitta på vid bordet och på fritiden.', omr: ['hantverk'], krav: ['snickarbank'], niva: 4, tid: 6, upptack: [{ slag: 'tid', omr: ['station', 'bygga'] }], forsok: { vid: ['snickarbank'], skill: 'hantverk', vad: 'hur ett ryggstöd fogas' }, episk: 'Ryggstödet lossnade varje gång {namn} lutade sig bakåt. Men till sist höll det.' }, // steg 12.4.4 (mobler.ts)
   { id: 'laggkar', namn: 'Laggkärl', text: 'Plankor som ställs i en ring och binds ihop med rep till ett tätt kärl.', effekt: 'Vid snickarbänken görs tunnor, som rymmer tjugo delar, där vinet blir bättre än i krukan och mjödet mognar, och som regnet fyller när de står ute.', omr: ['hantverk'], krav: ['snickarbank', 'bryggkar'], niva: 5, tid: 8, upptack: [{ slag: 'antal', stat: 'brygt_vin', antal: 10, text: 'bryggt vin {n} gånger' }], forsok: { vid: ['snickarbank'], skill: 'hantverk', vad: 'hur plankorna fogas så att kärlet håller tätt' }, episk: '{namn} ställde plankorna i en ring och band dem med rep, och vattnet rann ut. Men till sist höll kärlet tätt.' }, // steg 12.4.6 (tunna.ts)
@@ -272,7 +272,7 @@ export const TEKNIK: Tek[] = [
   { id: 'brunn', namn: 'Brunn', text: 'Ett hål som grävs ner till grundvattnet och sätts med huggen sten, med ett vindspel av virke och rep.', effekt: 'Byn gräver en brunn, där man dricker och hämtar vatten som inte fryser och inte sinar i torkan.', omr: ['hantverk', 'bygga'], krav: ['benspade', 'stenhuggarplats'], niva: 4, tid: 8, upptack: [{ slag: 'antal', stat: 'smalt sno', antal: 15, text: 'smält snö att dricka {n} gånger' }], forsok: { vid: ['stenhuggarplats'], skill: 'hantverk', vad: 'hur man gräver ner till vattnet' }, episk: '{namn} grävde, och sidorna rasade in. Men till sist höll stenarna emot jorden, och vattnet sipprade fram.' }, // steg 12.4.8 (torst.ts)
   { id: 'utedass', namn: 'Utedass', text: 'En grop med väggar och tak av plankor, där man sitter i lä och för sig själv.', effekt: 'Utedasset töms till komposten och står kvar, smutsar mindre och får stå närmare husen än latrinen.', omr: ['toa', 'bygga'], krav: ['latrin', 'klyvplats'], niva: 5, tid: 8, upptack: [{ slag: 'antal', stat: 'latrinbesok', antal: 150, text: 'gått på latrinen {n} gånger' }], forsok: { vid: ['klyvplats'], skill: 'hantverk', vad: 'hur man bygger väggar kring latrinen' }, episk: '{namn} prövade väggar och tak kring gropen, tills regnet och blåsten stannade utanför.' }, // steg 12.4.9 (mobler.ts)
   { id: 'sjukstuga', namn: 'Sjukstuga', text: 'Ett rum för den som är sjuk eller skadad: bäddar, värme och en hylla för salvan och förbanden.', effekt: 'Den sjuke och den skadade går före de friska till bäddarna i sjukstugan och läker lite fortare där, och i ett rum för sig smittas färre.', omr: ['varda', 'hantverk'], krav: ['halmbadd', 'orte'], niva: 5, tid: 8, upptack: [{ slag: 'antal', stat: 'vard', antal: 4, text: 'vårdat sjuka och skadade {n} gånger' }], forsok: { vid: ['halmbadd'], skill: 'lakekonst', vad: 'hur den sjuke ska vila' }, episk: '{namn} bäddade om och om igen, innan {hen} visste hur den som är sjuk vilar bäst.' }, // steg 12.4.10 (mobler.ts)
-  { id: 'fyrfat', rad: {varme:0.05}, namn: 'Fyrfat', text: 'Ett grunt fat av bränd lera, fyllt med glödande kol.', effekt: 'Ett fyrfat med kol värmer ett litet rum utan härd i ett dygn, och det gnistrar nästan inte.', omr: ['hantverk'], krav: ['kruka'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'branningKlar_kolmila', antal: 1, text: 'tagit ut kol ur milan {n} gånger' }], forsok: { vid: [], skill: 'hantverk', vad: 'hur glöden kan värma ett rum' }, episk: '{namn} lade glödande kol i fat av lera, och de sprack. Men till sist höll ett för hettan.' }, // steg 12.4.11 (mobler.ts)
+  { id: 'fyrfat', rad: {varme:0.05}, namn: 'Fyrfat', text: 'Ett grunt fat av bränd lera, fyllt med glödande kol.', effekt: 'Ett fyrfat med kol värmer ett litet rum utan härd i ett år, och det gnistrar nästan inte.', omr: ['hantverk'], krav: ['kruka'], niva: 4, tid: 6, upptack: [{ slag: 'antal', stat: 'branningKlar_kolmila', antal: 1, text: 'tagit ut kol ur milan {n} gånger' }], forsok: { vid: [], skill: 'hantverk', vad: 'hur glöden kan värma ett rum' }, episk: '{namn} lade glödande kol i fat av lera, och de sprack. Men till sist höll ett för hettan.' }, // steg 12.4.11 (mobler.ts)
 ];
 for (const t of TEKNIK) TEKNAMN[t.namn.toLowerCase()] = t.id; // ordlagret hittar verbet efter namnet (ord.ts)
 export const TEK = Object.fromEntries(TEKNIK.map(t => [t.id, t])) as Record<string, Tek>;
@@ -316,7 +316,7 @@ export const knows = (p: Person, id: string) => (p.tek?.[id] ?? 0) >= 1;
 // det som finns nära byn räknas också som till hands (naraByn i fynd.ts, steg 10.2.40): höet och kvistarna på marken, leran att
 // gräva och virket ur en fälld stam plockas eller görs först när någon behöver dem, så annars kom ingen på repet eller lerkrukan
 // i hela byns förråd, också när frågan ställs inom räckhåll medan någon arbetar (försöket och tankarna i arbetet, steg 15.1.216)
-export const harSak = (s: State, k: string) => isTool(k) ? tingOf(s).some(q => q.k === k) : iHelaForradet(() => amountOf(s, k)) >= TEKTAL.materialMin || naraByn(s, k);
+export const harSak = (s: State, k: string) => isTool(k) ? tingOf(s).some(q => q.k === k && tingNas(s, q)) : iHelaForradet(() => amountOf(s, k)) >= TEKTAL.materialMin || naraByn(s, k);
 // det som måste finnas i byn för att man ska komma på tekniken: en av sakerna i varje grupp. Det räknas ur receptet
 // (steg 2.12.5): det som har samma id som tekniken (en sak, station, ett tillbehör eller en dörr), annars det första
 // redskapet eller väggmaterialet som tekniken ger. Varje sak i receptet är en grupp, och verktygen (ett av dem räcker) en
@@ -569,6 +569,10 @@ export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean): { act: 
   return bast;
 }
 
+// hur fort p lär sig av någon annan eller ur en bok: larBas + intelligens / 20. Samma tal i samtalet, bredvid, som lärling, på
+// föreläsningen (framtradande.ts) och ur handboken (skrift.ts)
+export const larTakt = (s: State, p: Person) => TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20;
+
 // i samtal lär den som kan något ut det, och den som lyssnar lär sig fortare ju intelligentare hen är
 export function teach(s: State, a: Person, b: Person, slag: SamtalDef, mer = 1) { // mer: mentorn lär ut mer (relationer.ts)
   if (!a.tek || ageOf(b, s.now) < ALDER.lar) return;
@@ -578,7 +582,7 @@ export function teach(s: State, a: Person, b: Person, slag: SamtalDef, mer = 1) 
     lartUt(s, a, b);
     delade('teknik', t.id, goraUtan(t)); // vad man gör med tekniken: "göra flintspjut", "stifta lagar" (steg 12.1.118) // samtalets ämne (steg 3.9.5)
     b.tek ??= {};
-    const d = Math.min(1 - (b.tek[t.id] ?? 0), TEKTAL.larFramsteg * (TEKTAL.larBas + stat(b, 'intelligens', s.now) / 20));
+    const d = Math.min(1 - (b.tek[t.id] ?? 0), TEKTAL.larFramsteg * larTakt(s, b));
     b.tek[t.id] = (b.tek[t.id] ?? 0) + d; count(s, 'tekLart', d);
     if (b.tek[t.id] >= 1) learn(s, b, t, a, 'samtal');
   }
@@ -607,7 +611,7 @@ export function arbetaBredvid(s: State, p: Person, tk: Task, dtSec: number) {
       : s.people.find(q => q !== p && paKartan(q) && knows(q, t.id) && arbetarMed(q, t) && nara(p, q));
     if (!vid) continue;
     p.tek ??= {};
-    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S * rivalFlit(p, tk.act) / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * (TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20));
+    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S * rivalFlit(p, tk.act) / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * larTakt(s, p));
     p.tek[t.id] = (p.tek[t.id] ?? 0) + d; count(s, mastare ? 'tekLarling' : 'tekBredvid', d);
     if (p.tek[t.id] >= 1) { learn(s, p, t, vid, mastare ? 'larling' : 'bredvid'); if (mastare) count(s, 'larlingKlar'); }
   }
@@ -658,13 +662,16 @@ function halvminne(s: State, p: Person) {
   const id = p.lar!.tek; p.lar = undefined;
   if ((p.tek?.[id] ?? 0) > 0) { (p.halvminne ??= []).includes(id) || p.halvminne.push(id); count(s, 'halvminne'); }
 }
-// när någon dör (die i liv.ts): lärlingen får ett halvminne, och det som ingen annan i byn kan nu skrivs i krönikan som förlorat
+// står tekniken i en handbok i byn (skrift.ts, steg 16.3.230)?
+const iHandbok = (s: State, id: string) => tingOf(s).some(t => t.delar?.some(k => k.tek === id));
+// när någon dör (die i liv.ts): lärlingen får ett halvminne, och det som ingen annan i byn kan nu skrivs i krönikan som förlorat.
+// Det som står i en handbok är inte förlorat: om det skriver runstenTimme (skrift.ts) att konsten står kvar i boken
 export function kunskapDod(s: State, p: Person) {
   const ppl = living(s);
-  const larling = ppl.filter(q => q.lar?.av === p.id), borta = TEKNIK.filter(t => knows(p, t.id) && !ppl.some(q => knows(q, t.id)));
+  const larling = ppl.filter(q => q.lar?.av === p.id), borta = TEKNIK.filter(t => knows(p, t.id) && !ppl.some(q => knows(q, t.id)) && !iHandbok(s, t.id));
   const halv = larling.filter(q => borta.some(t => t.id === q.lar!.tek) && (q.tek?.[q.lar!.tek] ?? 0) > 0);
   for (const q of larling) halvminne(s, q);
-  if (!ppl.length || !borta.length) return; // byn dör ut, eller någon annan kan det
+  if (!ppl.length || !borta.length) return; // byn dör ut, eller någon annan eller en handbok kan det
   count(s, 'tekForlorad', borta.length);
   const konst = och(borta.map(t => gora(t))); // "att odla och att leda byn"
   kronikaBer(s, 'k_konstDog', p.id, { ...personFalt(p), ord: borta.length > 1 ? 'konsterna' : 'konsten', konst, halv: halv.length ? ` ${lista(halv.map(q => q.name))} hade inte lärt sig klart och mindes det bara till hälften.` : '' });

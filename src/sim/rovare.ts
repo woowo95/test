@@ -13,7 +13,7 @@ import { eldPlats, getMap, vaderstreck } from './karta';
 import { Klan, dodHemma, kandIgen, kandaHemma, klanById, klanerOf } from './klaner';
 import { klanHandelse } from './byrel';
 import { kantMot } from './grannbyar';
-import { LAGER, addTo, amountOf, iRackhall, iRackvidd, avbryt, carryKind, dropLoad, isCarrying, lagerVersion, zoneAt, zoneOf, zonesOf, type Zone } from './lager';
+import { tingNas, garAttNa, LAGER, addTo, amountOf, iRackhall, iRackvidd, avbryt, carryKind, dropLoad, isCarrying, lagerVersion, zoneAt, zoneOf, zonesOf, type Zone } from './lager';
 import { hundSkaller, tamArt, tamStulen, tamUte } from './tamdjur';
 import { type Bit, bitAt, bitsOf, freeNear, gridOf, isWall, husById, lagretsMitt, roomAt } from './byggnad';
 import { LARM, handelse, horLarm } from './rykten';
@@ -448,7 +448,7 @@ function seSteg(s: State, f: Rovarflock, folk: Person[], dtSec: number) {
 // hör den som varnar, och var och en som hör varnar själv vidare, så att larmet sprider sig genom byn led för led. De vuxna som
 // sover väcks; den som sover i ett hus och inte kan slåss sover vidare
 function hors(s: State, fran: Person, r: number) {
-  const horn = (s.ting ?? []).some(t => t.k === 'horn' && (t.hos === fran.id || t.agare === fran.id));
+  const horn = (s.ting ?? []).some(t => t.k === 'horn' && tingNas(s, t) && (t.hos === fran.id || t.agare === fran.id));
   const led = (fran.larm?.rovare?.led ?? 0) + 1, st = fran.larm?.rovare?.storlek ?? 1;
   let n = 0;
   const om = fran.larm?.rovare?.om, nya = (o: Person) => !harLarm(s, o) || !!om && !!o.larm!.rovare!.om && om.some(i => !o.larm!.rovare!.om!.includes(i));
@@ -850,8 +850,8 @@ const varuborden = (s: State) => stationerOf(s).filter(t => stationDef(t.k)?.var
 function varubordVarde(s: State, t: { x: number; y: number; rot?: number }) {
   const w = t.rot ? 1 : 2, h = t.rot ? 2 : 1, pa = (x: number, y: number) => x >= t.x && x < t.x + w && y >= t.y && y < t.y + h;
   let n = 0;
-  for (const a of s.stackar ?? []) if (a.n >= 1 && pa(a.x, a.y)) n += grundvarde(a.k) * a.n;
-  for (const q of tingOf(s)) if (q.x !== undefined && q.y !== undefined && q.bar === undefined && q.hos === undefined && pa(Math.floor(q.x), Math.floor(q.y))) n += grundvarde(q.k) * q.c;
+  for (const a of s.stackar ?? []) if (a.n >= 1 && pa(a.x, a.y) && garAttNa(s, a.x, a.y)) n += grundvarde(a.k) * a.n;
+  for (const q of tingOf(s)) if (q.x !== undefined && q.y !== undefined && q.bar === undefined && q.hos === undefined && pa(Math.floor(q.x), Math.floor(q.y)) && tingNas(s, q)) n += grundvarde(q.k) * q.c;
   return n;
 }
 // Platserna att plundra (steg 13.1.5): lagerplatserna, affärernas varubord (steg 15.3.13), handlarens last och gravarna med något i. Rövaren väljer efter värdet av
@@ -859,20 +859,20 @@ function varubordVarde(s: State, t: { x: number; y: number; rot?: number }) {
 // 16.3.377), i rutorna hen hade hunnit gå, så att en rik plats lite längre bort går före en fattig nära, och det öppna oftast före det stängda
 const vinst = (v: number, d: number, tid: number) => v / (d + ROVARE.platsAvst + tid / SEC * GANG.fart);
 const gravVarde = (g: Grav) => (g.saker ?? []).reduce((a, x) => a + grundvarde(x.k) * x.n, 0);
-export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? []).find(g => g.saker?.some(a => a.n >= 1) && avst(r, { x: g.x + 0.5, y: g.y + 0.5 }) <= ROVARE.nara + 1);
+export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? []).find(g => g.saker?.some(a => a.n >= 1) && garAttNa(s, g.x, g.y) && avst(r, { x: g.x + 0.5, y: g.y + 0.5 }) <= ROVARE.nara + 1);
 // Rövaren håller fast vid platsen hen valt tills det som ligger där inte längre är värt besväret (Klockan och slagen: man väljer
 // om när man är klar eller något nytt syns). Valdes platsen om varje slag efter fågelvägen kunde hen pendla för alltid mellan
 // två hus vars vägar går förbi varandra
-// värdet av det som ligger på varje lagerplats, räknat en gång per slag och när stackarna eller lagerplatserna ändrats (steg 15.1.176)
+// värdet av det som ligger på varje lagerplats och går att nå, räknat en gång per slag och när stackarna eller lagerplatserna ändrats (steg 15.1.176)
 const platsMinne = fragMinne<{ t: number; v: number; z: Zone[]; varden: number[] }>();
 function platsVarden(s: State, zs: Zone[]) {
   const m = platsMinne.get(s), v = lagerVersion();
   if (m && m.t === s.now && m.v === v && m.z === zs) return m.varden;
-  const varden = zs.map(z => { let n = 0; for (const a of s.stackar ?? []) if (a.n >= 1 && a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h) n += grundvarde(a.k) * a.n; return n; });
+  const varden = zs.map(z => { let n = 0; for (const a of s.stackar ?? []) if (a.n >= 1 && a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h && garAttNa(s, a.x, a.y)) n += grundvarde(a.k) * a.n; return n; });
   platsMinne.set(s, { t: s.now, v, z: zs, varden });
   return varden;
 }
-function taPlats(s: State, r: Person) {
+export function taPlats(s: State, r: Person) {
   let b: { x: number; y: number } | undefined, bv = 0, kvar: { x: number; y: number } | undefined;
   const g = r.gast, forra = g?.plats, tid = dorrTider(s, r);
   if (g?.hog) { if (hogKvar(s, g.hog)) return g.hog; g.hog = undefined; } // högen bakom en stängd dörr som hen redan valt
@@ -881,7 +881,7 @@ function taPlats(s: State, r: Person) {
   const zs = zonesOf(s), vz = platsVarden(s, zs);
   zs.forEach((z, i) => prova({ x: z.x + z.w / 2, y: z.y + z.h / 2 }, vz[i]));
   for (const t of varuborden(s)) prova({ x: t.x + (t.rot ? 0.5 : 1), y: t.y + (t.rot ? 1 : 0.5) }, varubordVarde(s, t));
-  for (const q of s.gravar ?? []) if (q.saker?.length) prova({ x: q.x + 0.5, y: q.y + 0.5 }, gravVarde(q));
+  for (const q of s.gravar ?? []) if (q.saker?.length && garAttNa(s, q.x, q.y)) prova({ x: q.x + 0.5, y: q.y + 0.5 }, gravVarde(q));
   const p = kvar ?? b;
   if (g && !kvar && tid(p ?? malet(s)) > 0) { const h = nastaHog(s, r, true); if (h && h.p > bv) return g.hog = { x: h.x + 0.5, y: h.y + 0.5 }; } // en hög utanför platserna som är lättare att nå
   if (g) g.plats = p;
@@ -1217,13 +1217,13 @@ function nastaHog(s: State, r: Person, alla = false): { x: number; y: number; p:
     const p = vinst(grundvarde(k) * Math.min(n, Math.floor(kvar / Math.max(0.1, viktOf(k)))), d, tid(at)); if (p > (bast?.p ?? 0)) bast = { x, y, p };
   };
   for (const a of s.stackar ?? []) if (a.n >= 1 && !SAKER[a.k]?.redskap && vill(a.k) && iRackhall(a.x + 0.5, a.y + 0.5, () => amountOf(s, a.k)) >= 1) prova(a.x, a.y, a.k, Math.floor(a.n)); // det som går att ta där
-  for (const t of tingOf(s)) if (framme(t) && vill(t.k)) prova(t.x, t.y, t.k, 1);
+  for (const t of tingOf(s)) if (framme(t) && tingNas(s, t) && vill(t.k)) prova(t.x, t.y, t.k, 1);
   return bast;
 }
 // ett ledigt redskap som ligger framme: ingen bär det, har det hos sig eller fraktar det
 export const framme = (t: Ting): t is Ting & { x: number; y: number } => t.x !== undefined && t.y !== undefined && t.bar === undefined && t.hos === undefined && t.lass === undefined;
 // ligger något kvar på rutan?
-const hogKvar = (s: State, h: { x: number; y: number }) => (s.stackar ?? []).some(a => a.n >= 1 && tileOf(a.x + 0.5, a.y + 0.5) === tileOf(h.x, h.y)) || tingOf(s).some(t => framme(t) && tileOf(t.x + 0.5, t.y + 0.5) === tileOf(h.x, h.y));
+const hogKvar = (s: State, h: { x: number; y: number }) => (s.stackar ?? []).some(a => a.n >= 1 && garAttNa(s, a.x, a.y) && tileOf(a.x + 0.5, a.y + 0.5) === tileOf(h.x, h.y)) || tingOf(s).some(t => framme(t) && tingNas(s, t) && tileOf(t.x + 0.5, t.y + 0.5) === tileOf(h.x, h.y));
 // rövaren tar en sak: det dyraste per vikt som hen orkar bära, redskapen inräknade (steg 8.7.16). Svarar om något togs
 // en stulen karta (steg 11.7.5): rövaren lär sig platserna på den
 export function stulenKarta(s: State, r: Person, t: Ting) { for (const x of t.skrift?.platser ?? []) larOrt(s, r, x.nr, x.v, SKRIFT.kartaC, { t: x.t }); }
@@ -1243,7 +1243,7 @@ export function rovarTarTing(s: State, f: Rovarflock, r: Person, t: Ting) {
 function taEn(s: State, f: Rovarflock, r: Person, iRack = false) {
   const gavUpp = living(s).some(p => p.task?.act === 'fly' && ageOf(p, s.now) >= ALDER.vuxen); // att fly är att ge upp (steg 8.7.17)
   const bar = ROVARE.bar * (gavUpp ? ROVARE.gerUpp : 1), vikt = lastAv(r);
-  const fritt = (k: string) => tingOf(s).find(q => q.k === k && q.bar === undefined && q.hos === undefined && q.lass === undefined && (!iRack || q.x !== undefined && q.y !== undefined && iRackvidd(r, { x: q.x, y: q.y }) && !dorrMellan(s, r, rutMitt({ x: q.x, y: q.y })))); // inom räckhåll (steg 15.1.65)
+  const fritt = (k: string) => tingOf(s).find(q => q.k === k && q.bar === undefined && q.hos === undefined && q.lass === undefined && tingNas(s, q) && (!iRack || q.x !== undefined && q.y !== undefined && iRackvidd(r, { x: q.x, y: q.y }) && !dorrMellan(s, r, rutMitt({ x: q.x, y: q.y })))); // inom räckhåll (steg 15.1.65)
   const hl = handlarLast(s), vidH = hl && avst(r, hl) <= ROVARE.nara + 1 ? hl.h : undefined; // handlarens last som annat byte (steg 11.11.7)
   const iLast = (q: string) => !!vidH?.varor.some(w => w.k === q && w.n >= 1);
   // vid en grav tas bara det som ligger i den (steg 13.1.5)

@@ -1,4 +1,4 @@
-import { FYND, harmarkKarta, setNarvaro, shoreOf, skyggOf, viltStart } from './fynd';
+import { FYND, harmarkKarta, setNarvaro, setViltPlats, shoreOf, skyggOf, viltStart } from './fynd';
 import { getMap, hash, perKarta } from './karta';
 import { groundOf, startGround } from './mark';
 import { FOREST, isSoil } from './vag';
@@ -184,7 +184,7 @@ export function grupperOf(s: State, t = s.now, bara?: (x: number, y: number) => 
     if (!c) continue;
     const id = c.e * KANINER.grupperMax + k, f = flyttAv(s, id, t), gx = f ? clamp(c.x + f.dx, 1, W - 1) : c.x, gy = f ? clamp(c.y + f.dy, 1, H - 1) : c.y;
     if (bara && !bara(gx, gy)) continue;
-    const n = kaninStorlek(s, id, c.st.n0); // storleken följer beståndet, som flockarternas (steg 15.1.200)
+    const n = gruppStorlek(s, 'kanin', id, c.st.n0); // storleken följer beståndet, som flockarternas (steg 15.1.200)
     ut.push({ id, x: gx, y: gy, n });
   }
   return ut;
@@ -290,7 +290,6 @@ export const RADJUR = balans('radjur', {
   dod: 0.35, // ett rådjur dör av träffar av den här graden sammanlagt (kaninen: JAKT.dod)
   jaktR: 14, // en jägare med spjut går hellre mot ett rådjur än en kanin om det finns ett inom så här många rutor
   anfall: 0, // rådjuret vänder sig aldrig mot jägaren
-  vagR: 5, // rådjur inom så här många rutor från fångstgropen kan falla i den (steg 13.4.3)
 });
 export const VILDSVIN = balans('vildsvin', {
   vaxer: 0.12, invandrar: 0.02, // beståndet växer tillbaka (steg 16.2.5): kultingarna kommer en gång om året
@@ -332,6 +331,10 @@ const platserAv = (f: FlockArt) => flockPlatser[f.art] ??= perKarta((seed): numb
   markRutor(seed, Math.max(1, f.tal.kant), f.tal.hemAvst, f.plats === 'skog', (i, iSkog, vidSkog) => { if (f.plats === 'skog' ? iSkog : !iSkog && vidSkog) ut.push(i); });
   return ut;
 });
+// platserna som en karta, 1 där en flock kan dyka upp: lagret i värmekartan (steg 16.3.517, FYND) är samma platser som flocken väljer
+// bland, och de är alla lika troliga
+const somKarta = (rutor: (seed: number) => readonly number[]) => perKarta(seed => { const v = new Uint8Array(W * H); for (const i of rutor(seed)) v[i] = 1; return v; });
+for (const f of FLOCK_LIST()) { const karta = somKarta(seed => platserAv(f)(seed)); setViltPlats(f.art, (s, i) => karta(s.seed)[i]); }
 // jordrutorna minst hemAvst rutor från byplatsen, så som marken var när byn grundades, med om rutan är skog och (när
 // baraSkog inte är satt) om en öppen ruta har skog inom k rutor: platserna för flockarna och fåglarna
 function markRutor(seed: number, k: number, hemAvst: number, baraSkog: boolean, gor: (i: number, iSkog: boolean, vidSkog: boolean) => void) {
@@ -373,57 +376,49 @@ export function flockGrupper(s: State, f: FlockArt, t = s.now, bara?: (x: number
     if (!st) continue;
     const id = f.G + e * f.tal.grupper + k, fl = flyttAv(s, id, t), x = fl ? clamp(st.x + fl.dx, 1, W - 1) : st.x, y = fl ? clamp(st.y + fl.dy, 1, H - 1) : st.y;
     if (bara && !bara(x, y)) continue;
-    const n = flockStorlek(s, f, id, st.n); // storleken följer beståndet (steg 15.1.169)
+    const n = gruppStorlek(s, f.art, id, st.n); // storleken följer beståndet (steg 15.1.169)
     if (n > 0) ut.push({ id, x, y, n });
   }
   return ut;
 }
 // ---------- beståndet (steg 15.1.169, Viltet: Beståndet) ----------
-// Varje flockart har ett bestånd kring byn (s.vilt, 1 = som när byn grundades) som minskar med varje fällt djur och växer
+// Varje art i VILDARTER (flockarterna, hararna och fåglarna) har ett bestånd kring byn (s.vilt, 1 = som när byn grundades) som minskar med varje fällt djur och växer
 // tillbaka per tid, mot tak: långsamt där det är litet (få djur får få ungar) och där det närmar sig taket, och lite av sig
 // självt (djur som vandrar in). En flock får sin storlek ur beståndet när den dyker upp och behåller den medan den håller
 // till på platsen; ett fällt djur är borta ur den (s.djurDoda), och beståndet minskar med ett djur av artens alla
 export const VILT = balans('vilt', {
   tak: 1.5, // beståndet växer högst till så här många gånger det byn grundades med
-}); // hur fort beståndet växer är en kolumn per art: vaxer och invandrar i KANINER och i flockartens tal (steg 16.2.5)
-const viltAv = (s: State, f: { art: string }) => (s.vilt ??= {})[f.art] ??= { b: 1 };
+}); // hur fort beståndet växer är en kolumn per art: vaxer och invandrar i KANINER, i FAGEL och i flockartens tal (steg 16.2.5)
+const viltAv = (s: State, art: VildArt) => (s.vilt ??= {})[art] ??= { b: 1 };
 export const viltBestand = (s: State, art: string) => s.vilt?.[art]?.b ?? 1;
-// artens djur på kartan när beståndet är fullt: grupperna gånger den mittersta storleken
-const viltFullt = (f: FlockArt) => f.tal.grupper * (f.tal.storlek[0] + f.tal.storlek[1]) / 2;
-// flockens storlek: den som sattes när flocken dök upp, annars dess slumpade storlek gånger beståndet nu
+// artens djur på kartan när beståndet är som när byn grundades: grupperna gånger den mittersta storleken
+const mittStorlek = (storlek: readonly number[]) => (storlek[0] + storlek[1]) / 2;
 // gruppens storlek ur n0 gånger beståndet, avrundad uppåt med chansen som är decimaldelen (en slump ur gruppens id), så att beståndet
 // i medeltal är detsamma och ett lågt bestånd ger färre grupper med djur, inte grupper som alla är tomma (steg 16.1.102)
 const avrundaGrupp = (x: number, id: number, salt: number) => Math.floor(x) + (hash(salt, id, 13) < x - Math.floor(x) ? 1 : 0);
-const flockStorlek = (s: State, f: FlockArt, id: number, n0: number) => s.vilt?.[f.art]?.n?.[id] ?? Math.min(8, avrundaGrupp(n0 * viltBestand(s, f.art), id, 0xf10c)); // högst åtta: djurens id är flockens gånger åtta
-// hararna ligger i ett bestånd som flockarterna (steg 15.1.200): gruppens storlek är den slumpade gånger beståndet när gruppen
-// dyker upp, och står fast medan den håller till på platsen. Deras id ligger under flockarnas
-const KANIN_VILT = { art: 'kanin' };
-const kaninFullt = (s: State) => kaningrupper(s) * (KANINER.storlek[0] + KANINER.storlek[1]) / 2;
-const kaninStorlek = (s: State, id: number, n0: number) => s.vilt?.kanin?.n?.[id] ?? Math.min(8, avrundaGrupp(n0 * viltBestand(s, 'kanin'), id, 0xca11));
+// gruppens storlek: den som sattes när gruppen dök upp, annars dess slumpade storlek gånger beståndet nu. Lika för alla arter i
+// VILDARTER: flockarterna, hararna (steg 15.1.200) och fåglarna (steg 16.3.515). Högst åtta: djurens id är gruppens gånger åtta
+const gruppStorlek = (s: State, art: VildArt, id: number, n0: number) => s.vilt?.[art]?.n?.[id] ?? Math.min(8, avrundaGrupp(n0 * viltBestand(s, art), id, VILDARTER[art].salt));
 export const VARG_ID = 10_000_000; // vargarnas id börjar här (varg.ts), över hararnas
 export const arKanin = (id: number) => id >= 0 && id < VARG_ID; // en död varg minskar inte hararnas bestånd (steg 16.3.194)
-// TAKTER (steg.ts): beståndet växer, och flockarna och hargrupperna som syns nu får sin storlek
+// TAKTER (steg.ts): beståndet växer, och grupperna som finns nu får sin storlek
 export function viltSteg(s: State, dt: number) {
-  const vaxa = (v: { b: number }, t: { vaxer: number; invandrar: number }) => { const kvar = Math.max(0, 1 - v.b / VILT.tak); v.b = Math.min(VILT.tak, v.b + (t.vaxer * v.b + t.invandrar) * kvar * dt * SEC / DAY); };
-  for (const f of FLOCK_LIST()) { const v = viltAv(s, f); vaxa(v, f.tal); satFlockStorlek(s, f, v); }
-  const k = viltAv(s, KANIN_VILT); vaxa(k, KANINER); satKaninStorlek(s, k);
+  for (const art of VILD_LIST) {
+    const v = viltAv(s, art), { tal } = VILDARTER[art], kvar = Math.max(0, 1 - v.b / VILT.tak);
+    v.b = Math.min(VILT.tak, v.b + (tal.vaxer * v.b + tal.invandrar) * kvar * dt * SEC / DAY);
+    satStorlek(s, art, v);
+  }
 }
-function satFlockStorlek(s: State, f: FlockArt, v: { b: number; n?: Record<number, number> }) {
+function satStorlek(s: State, art: VildArt, v: { b: number; n?: Record<number, number> }) {
   const n: Record<number, number> = {};
-  for (const g of flockGrupper(s, f)) n[g.id] = g.n;
+  for (const g of VILDARTER[art].alla(s)) n[g.id] = g.n;
   v.n = n;
 }
-function satKaninStorlek(s: State, v: { b: number; n?: Record<number, number> }) {
-  const n: Record<number, number> = {};
-  for (const g of grupperOf(s)) n[g.id] = g.n;
-  v.n = n;
-}
-// ett fällt djur (dodaDjur): flockens storlek står fast, och beståndet minskar med ett djur av artens alla
+// ett fällt djur (dodaDjur): gruppens storlek står fast, och beståndet minskar med ett djur av artens alla
 function viltFallt(s: State, id: number) {
-  const f = flockArtAv(id);
-  if (f) { const v = viltAv(s, f); satFlockStorlek(s, f, v); v.b = Math.max(0, v.b - 1 / viltFullt(f)); return; }
-  if (!arKanin(id)) return;
-  const v = viltAv(s, KANIN_VILT); satKaninStorlek(s, v); v.b = Math.max(0, v.b - 1 / kaninFullt(s));
+  const art = VILD_LIST.find(a => VILDARTER[a].har(id));
+  if (!art) return; // vargen och björnen har inget bestånd här
+  const v = viltAv(s, art); satStorlek(s, art, v); v.b = Math.max(0, v.b - 1 / VILDARTER[art].fullt(s));
 }
 export const radjurGrupper = (s: State, t = s.now, bara?: (x: number, y: number) => boolean) => flockGrupper(s, FLOCKARTER.radjur, t, bara);
 // så långt (rutor) ett djur kan stå från flockens mitt: betet, flykten och vägen till land
@@ -463,13 +458,6 @@ export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: n
   return kastade(s, t, vt, out);
 }
 export const radjurOf = (s: State, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean) => flockOf(s, FLOCKARTER.radjur, t, folk, bara);
-// rådjurens väg (steg 13.4.3, fångstgropen): hur många rådjur i grupperna som håller till inom RADJUR.vagR rutor från
-// rutan nu (en funktion av rutan, med grupperna räknade en gång), och hur många rådjur som står där. fangaRadjur: det
-// närmaste rådjuret inom avståndet faller i gropen och är borta ur flocken
-export const radjurVagNu = (s: State) => { const gs = radjurGrupper(s); return (x: number, y: number) => gs.reduce((a, g) => a + (Math.hypot(g.x - x - 0.5, g.y - y - 0.5) <= RADJUR.vagR ? g.n : 0), 0); };
-const naraRadjur = (s: State, x: number, y: number) => radjurOf(s).filter(d => Math.hypot(d.x - x - 0.5, d.y - y - 0.5) <= RADJUR.vagR);
-export const radjurNara = (s: State, x: number, y: number) => naraRadjur(s, x, y).length;
-export function fangaRadjur(s: State, x: number, y: number) { const d = naraRadjur(s, x, y).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (d) dodaDjur(s, d.id); }
 // alla flockarters djur
 export const flockdjurOf = (s: State, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (f: FlockArt, x: number, y: number) => boolean) =>
   FLOCK_LIST().flatMap(f => flockOf(s, f, t, folk, bara && ((x, y) => bara(f, x, y))));
@@ -481,8 +469,12 @@ export const flockdjurOf = (s: State, t = s.now, folk?: readonly { x: number; y:
 // FAGEL.radd rutor får fågeln att flyga upp och landa en bit bort (fly). Missar en jägare, eller fäller en, flyger alla
 // fåglar inom FAGEL.bort rutor bort från kartan, och nya kommer tillbaka efter aterTim timmar (s.faglarBorta). Spjutet
 // träffar en fågel sällan (traff); snaran kommer senare (steg 7.5.10). Allt räknas ur kartan och klockan, som rådjuren;
-// bara de fällda och platserna där fåglarna flugit bort sparas. Fåglarnas id ligger över FAG_G * 8
+// bara beståndet (steg 16.3.515: en flock får sin storlek ur det när den dyker upp, som rådjurens), de fällda och platserna
+// där fåglarna flugit bort sparas. Fåglarnas id ligger över FAG_G * 8
 export const FAGEL = balans('fagel', {
+  // beståndet växer tillbaka (steg 16.3.515, viltSteg): en kull har många ungar och nya fåglar flyger in, så det går fortare än för
+  // rådjuret, men fåglarna får en kull om året och haren flera
+  vaxer: 0.5, invandrar: 0.1,
   grupper: 5, // så många flockar på kartan samtidigt
   storlek: [1, 3], // fåglar i en flock (minst, högst)
   livTim: 12, // så många timmar håller en flock till på samma plats
@@ -511,6 +503,8 @@ const fagelPlatser = perKarta((seed): { i: number; u: number }[] => {
   markRutor(seed, FAGEL.kant, FAGEL.hemAvst, false, (i, iSkog, vidSkog) => ut.push({ i, u: iSkog ? 2 : vidSkog ? 0 : 1 }));
   return ut;
 });
+const fagelKarta = somKarta(seed => fagelPlatser(seed).map(p => p.i));
+setViltPlats('fagel', (s, i) => fagelKarta(s.seed)[i]);
 const fagTid = (k: number) => (k * FAG_LIV) / FAGEL.grupper;
 export interface Fagelflock extends Kaningrupp { u: number } // u: utseendet (FAGEL_UTSEENDE)
 function fagStart(s: State, k: number, e: number): { x: number; y: number; n: number; u: number } | undefined {
@@ -527,13 +521,15 @@ const borta = (s: State, x: number, y: number, t: number) => !!s.faglarBorta?.so
 export function faglarFlygerBort(s: State, x: number, y: number, t: number) {
   s.faglarBorta = [...(s.faglarBorta ?? []).filter(b => s.now - b.t < FAGEL.aterTim * HOUR), { x, y, t }];
 }
-// flockarna vid tiden t (de som inte flugit bort)
-export function fagelFlockar(s: State, t = s.now, bara?: (x: number, y: number) => boolean): Fagelflock[] {
+// flockarna vid tiden t: de som syns, och med alla också de som flugit bort en stund och de som är tomma. De behåller sin storlek
+// tills de är tillbaka (satStorlek)
+export function fagelFlockar(s: State, t = s.now, bara?: (x: number, y: number) => boolean, alla = false): Fagelflock[] {
   const ut: Fagelflock[] = [];
   for (let k = 0; k < FAGEL.grupper; k++) {
     const e = Math.floor((t - fagTid(k)) / FAG_LIV), st = fagStart(s, k, e);
-    if (!st || (bara && !bara(st.x, st.y)) || borta(s, st.x, st.y, t)) continue;
-    ut.push({ id: FAG_G + e * FAGEL.grupper + k, x: st.x, y: st.y, n: st.n, u: st.u });
+    if (!st || (bara && !bara(st.x, st.y)) || !alla && borta(s, st.x, st.y, t)) continue;
+    const id = FAG_G + e * FAGEL.grupper + k, n = gruppStorlek(s, 'fagel', id, st.n); // storleken följer beståndet (steg 16.3.515)
+    if (n > 0 || alla) ut.push({ id, x: st.x, y: st.y, n, u: st.u });
   }
   return ut;
 }
@@ -560,6 +556,37 @@ export function faglarOf(s: State, t = s.now, folk?: readonly { x: number; y: nu
 }
 // fågelns utseende ur dess id (flockens plats bestämmer det; fågeln är borta när flocken bytt plats)
 export const fagelUtseende = (s: State, id: number, t = s.now) => fagelFlockar(s, t).find(g => g.id === Math.floor(id / 8))?.u ?? 1;
+
+// ---------- viltet kring en plats (steg 16.3.514, fällorna i fisk.ts) ----------
+// De vilda arter som en fälla kan ta och som har ett bestånd, var och en med sina grupper, sina djur och hur långt från gruppens mitt ett djur kan stå.
+// viltVag: hur många djur i grupperna som håller till inom r rutor från rutan nu (en funktion av rutan, med grupperna räknade en
+// gång). viltNara: djuren som står inom r rutor från rutan. taVilt: det närmaste djuret av arten bland dem är borta ur sin grupp
+type Bara = (x: number, y: number) => boolean;
+export type VildArt = 'kanin' | 'fagel' | FlockArt['art'];
+// Beståndet (viltSteg, viltFallt) räknas ur samma rader: tal säger hur fort det växer, fullt artens djur på kartan när byn grundades,
+// alla grupperna som har en storlek nu, har om ett djur (id) är av arten, och salt är slumpen som avrundar gruppens storlek
+interface Vildart { ut: () => number; grupper: (s: State, bara?: Bara) => Kaningrupp[]; djur: (s: State, bara: Bara) => Djur[]; tal: { vaxer: number; invandrar: number }; fullt: (s: State) => number; alla: (s: State) => Kaningrupp[]; har: (id: number) => boolean; salt: number }
+const VILDARTER: Record<VildArt, Vildart> = {
+  kanin: { ut: () => KANIN_UT, grupper: (s, bara) => grupperOf(s, s.now, bara), djur: (s, bara) => djurOf(s, s.now, undefined, bara), tal: KANINER, fullt: s => kaningrupper(s) * mittStorlek(KANINER.storlek), alla: s => grupperOf(s), har: arKanin, salt: 0xca11 },
+  fagel: { ut: () => FAGEL_UT, grupper: (s, bara) => fagelFlockar(s, s.now, bara), djur: (s, bara) => faglarOf(s, s.now, undefined, bara), tal: FAGEL, fullt: () => FAGEL.grupper * mittStorlek(FAGEL.storlek), alla: s => fagelFlockar(s, s.now, undefined, true), har: arFagel, salt: 0xfa61 },
+  ...Object.fromEntries(FLOCK_LIST().map((f): [string, Vildart] => [f.art, { ut: () => flockUt(f), grupper: (s, bara) => flockGrupper(s, f, s.now, bara), djur: (s, bara) => flockOf(s, f, s.now, undefined, bara), tal: f.tal, fullt: () => f.tal.grupper * mittStorlek(f.tal.storlek), alla: s => flockGrupper(s, f), har: id => flockArtAv(id) === f, salt: 0xf10c }])) as Record<FlockArt['art'], Vildart>,
+};
+const VILD_LIST = Object.keys(VILDARTER) as VildArt[];
+const inomR = (x: number, y: number, r: number): Bara => (a, b) => Math.hypot(a - x - 0.5, b - y - 0.5) <= r;
+export function viltVag(s: State, arter: readonly VildArt[], r: number) {
+  const gs = arter.flatMap(a => VILDARTER[a].grupper(s));
+  return (x: number, y: number) => { const nara = inomR(x, y, r); return gs.reduce((n, g) => n + (nara(g.x, g.y) ? g.n : 0), 0); };
+}
+// finns det någon grupp av arterna inom r rutor (i rad och kolumn)? En billig fråga före letandet efter en plats (fallPlats)
+export const viltInom = (s: State, arter: readonly VildArt[], x: number, y: number, r: number) => arter.some(a => VILDARTER[a].grupper(s, (gx, gy) => Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= r).some(g => g.n > 0));
+export function viltNara(s: State, arter: readonly VildArt[], x: number, y: number, r: number): Djur[] {
+  const nara = inomR(x, y, r);
+  return arter.flatMap(a => VILDARTER[a].djur(s, inomR(x, y, r + VILDARTER[a].ut())).filter(d => nara(d.x, d.y)));
+}
+export function taVilt(s: State, djur: readonly Djur[], art: Djur['art'], x: number, y: number) {
+  const av = (d: Djur) => Math.hypot(d.x - x - 0.5, d.y - y - 0.5), d = djur.filter(q => q.art === art).sort((a, b) => av(a) - av(b))[0];
+  if (d) dodaDjur(s, d.id);
+}
 
 // ---------- björnen (steg 6.6.4) ----------
 // Björnen är sällsynt: högst en på kartan, och bara de år (dygn) då slumpen ur kartan och året säger det (chans). Den vandrar
@@ -594,6 +621,27 @@ function bjornBuskar(s: State): number[] {
   for (let i = 0; i < W * H; i++) if (busksort(g, i)?.bar && Math.hypot((i % W) - m.fire.x, Math.floor(i / W) - m.fire.y) >= BJORN.hemAvst) ut.push(i);
   return ut;
 }
+// ställena björnen väljer nästa mål bland vid tiden t, och hur ofta den tar vart och ett slag: bärbuskarna när bären är mogna,
+// annars stranden. Under istiden finns ingen björn
+const barMogna = (s: State, t: number) => (FYND.bar.arstid?.[ageIndex(s, t)] ?? 0) >= 1;
+const barAndel = (s: State, t: number, buskar: readonly number[]) => barMogna(s, t) && buskar.length ? BJORN.bar : 0;
+const bjornBorta = (s: State, t: number) => ageIndex(s, t) === ISTID;
+// björnens lager i värmekartan (steg 16.3.517): samma ställen, vart och ett med hur ofta björnen väljer slaget. Räknas en gång i timmen
+const bjornKartor = tvaDelar<{ tim: number; v: Float32Array }>();
+function bjornKarta(s: State) {
+  const tim = Math.floor(s.now / HOUR), d = egen(bjornKartor);
+  let c = d.get(s);
+  if (c?.tim === tim) return c.v;
+  const v = new Float32Array(W * H);
+  if (!bjornBorta(s, s.now)) {
+    const buskar = bjornBuskar(s), del = barAndel(s, s.now, buskar);
+    for (const i of bjornStrand(s.seed)) v[i] += 1 - del;
+    for (const i of buskar) v[i] += del;
+  }
+  d.set(s, c = { tim, v });
+  return v;
+}
+setViltPlats('bjorn', (s, i) => bjornKarta(s)[i]);
 // går vägen från a till b över land
 // (varje ruta linjen går genom, också den den bara skär ett hörn av)
 function overLand(vt: Uint8Array | number[], a: { x: number; y: number }, b: { x: number; y: number }) {
@@ -628,8 +676,7 @@ function bjornVag(s: State, t: number): Bjornmal[] | null {
     const bar = bjornBuskar(s), vt = vattenNu(s), t1 = t0 + 24 * HOUR;
     let at = t0, fore: { x: number; y: number } | undefined;
     for (let k = 0; at < t1 && k < 200; k++) {
-      const mogna = (FYND.bar.arstid?.[ageIndex(s, at)] ?? 0) >= 1;
-      const lista = mogna && bar.length && hash(salt, k, 2) < BJORN.bar ? bar : fisk;
+      const mogna = barMogna(s, at), lista = hash(salt, k, 2) < barAndel(s, at, bar) ? bar : fisk;
       let i = lista[Math.floor(hash(salt, k, 3) * lista.length)];
       if (fore) {
         const f0 = fore;
@@ -650,7 +697,7 @@ function bjornVag(s: State, t: number): Bjornmal[] | null {
 // björnen vid tiden t, om det finns en: borta under istiden och de år den inte kommer, och när den fällts (steg 6.6.6).
 // ater: den äter bär eller fiskar just nu
 export function bjornarOf(s: State, t = s.now, bara?: (x: number, y: number) => boolean): (Djur & { ater?: 'bar' | 'fisk' })[] {
-  if (ageIndex(s, t) === ISTID) return [];
+  if (bjornBorta(s, t)) return [];
   const vag = bjornVag(s, t);
   if (!vag?.length) return [];
   const id = BJ_G * 8 + yearNo(s, t);

@@ -148,14 +148,29 @@
     "16.3.253",
     "16.3.254",
     "16.3.255",
-    "16.3.256"
+    "16.3.256",
+    "16.3.500",
+    "16.3.501",
+    "16.3.502",
+    "16.3.503",
+    "16.3.504",
+    "16.3.505",
+    "16.3.506",
+    "16.3.507",
+    "16.3.508",
+    "16.3.509",
+    "16.3.510",
+    "16.3.511",
+    "16.3.512"
    ],
    "kort": [
     "gg23",
-    "gg24"
+    "gg24",
+    "b16-3-rus"
    ],
    "stickprov": 0,
-   "fyndfil": "granskning/genomgang/kroppen.md"
+   "fyndfil": "granskning/genomgang/kroppen.md",
+   "fyndfil2": "granskning/genomgang/kroppen-2.md"
   },
   {
    "id": "arbetet",
@@ -190,14 +205,21 @@
     "16.3.209",
     "16.3.210",
     "16.3.211",
-    "16.3.212"
+    "16.3.212",
+    "16.3.521",
+    "16.3.522",
+    "16.3.523",
+    "16.3.524",
+    "16.3.525",
+    "16.3.526"
    ],
    "kort": [
     "gg8",
     "gg9"
    ],
    "stickprov": 0,
-   "fyndfil": "granskning/genomgang/hantverket.md"
+   "fyndfil": "granskning/genomgang/hantverket.md",
+   "fyndfil2": "granskning/genomgang/hantverket-2.md"
   },
   {
    "id": "odlingen",
@@ -227,14 +249,23 @@
    "avsnitt": "Världen: landskapet och djuren",
    "status": "steg",
    "steg": [
-    "16.3.197"
+    "16.3.197",
+    "16.3.513",
+    "16.3.514",
+    "16.3.515",
+    "16.3.516",
+    "16.3.517",
+    "16.3.518",
+    "16.3.519",
+    "16.3.520"
    ],
    "kort": [
     "gg2",
     "gg3"
    ],
    "stickprov": 0,
-   "fyndfil": "granskning/genomgang/naturen.md"
+   "fyndfil": "granskning/genomgang/naturen.md",
+   "fyndfil2": "granskning/genomgang/naturen-2.md"
   },
   {
    "id": "tron",
@@ -282,13 +313,17 @@
     "16.3.321",
     "16.3.322",
     "16.3.323",
-    "16.3.324"
+    "16.3.324",
+    "16.3.527",
+    "16.3.528",
+    "16.3.529"
    ],
    "kort": [
     "gg29"
    ],
    "stickprov": 0,
-   "fyndfil": "granskning/genomgang/sederna.md"
+   "fyndfil": "granskning/genomgang/sederna.md",
+   "fyndfil2": "granskning/genomgang/sederna-2.md"
   },
   {
    "id": "styret",

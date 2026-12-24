@@ -33,7 +33,6 @@ export const PAL: Record<string, Record<string, string>> = {
   // trons och gudarnas symboler: amuletter i guld på en mörk bricka (Björn valde stil 3 efter v245, steg 4.5.2)
   ...Object.fromEntries(['tro_blixt', 'tro_brand', 'tro_vinter', 'tro_regn', 'tro_flod', 'tro_hare', 'tro_barn', 'tro_drom', 'tro_jarn', 'gud_aska', 'gud_sjon', 'gud_skord', 'gud_doden', 'gud_jakt', 'gud_elden', 'gud_vintern', 'gud_solen', 'gud_atten', 'gud_kriget', 'gud_hantverk'].map(k => [k, { d: '#5e3c24', e: '#b2921b', f: '#d8b25f', o: '#24201d' }])),
   kanin: { b: '#7e7362', B: '#a0947d', w: '#dad0bb', k: '#24201d', p: '#a0947d' },
-  spindling: { c: '#a14808', C: '#bd753e', s: '#bdb39b', S: '#987e62' },
   // sportens föremål (steg 4.3.1.2, platshållare)
   boll_liten: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', e: '#987e62' }, // bollen på kartan i egna 6 punkter (Björn sa ja, bildstil v166, steg 5.5.5)
   // scenen och instrumenten (steg 4.3.2.2, platshållare i bildstilens palett, 16 punkter per ruta)
@@ -669,16 +668,6 @@ export const PIX: Record<string, string[]> = {
     '.bBBBBbw',
     '..bBBbbw',
     '..b..b..',
-  ],
-  spindling: [
-    '..cccc..',
-    '.cCCccc.',
-    'cCcccccc',
-    'cccccccc',
-    '...sS...',
-    '...sS...',
-    '...sS...',
-    '..ssSS..',
   ],
   // flätade grenar mellan pinnar
   risvagg: [
@@ -4041,7 +4030,7 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
   const LISTA: [string, string][] = [
     // de som heter något annat i bildstilen (de andra får sin kartbild av regeln i iRutan)
     ['appelplanta', 'appeltrad'], ['far', 'tam_far_1'], ['get', 'tam_get_1'], ['levfar', 'tam_far_1'], ['levget', 'tam_get_1'],
-    ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
+    ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['s_fodselblod', 'sym_blod'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
     ['leksak', 'trafigur'], // leksaken är en träfigur eller en halmdocka (KARTNAMN och hogBild)
   ];
   for (const [k, id] of LISTA) { const b = KARTBILDER[id]; if (b) { PIX[k] = iRutan(b); PAL[k] = b.pal; } }
@@ -4116,6 +4105,7 @@ for (const [k, v] of Object.entries({ yrkeSamla: 'a_samla', yrkeJakt: 'a_jaga', 
 // förtroendet i ämbetet och följden för den som lägger fram (steg 15.4.9, 15.4.15, 15.4.17): platshållare ur intrycken som finns, tills bildstilen ritat egna
 for (const [k, v] of Object.entries({ duglig: 'i_flitig', oduglig: 'i_klapare', olydig: 'i_orattvis', budbrytare: 'i_hycklare', medByn: 'i_scenBra', utanByn: 'i_scenDalig' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
 PIX.barnSvalt = PIX.s_mat; PAL.barnSvalt = PAL.s_mat; // föräldern som ser sitt barn nära att svälta (steg 16.3.318): platshållare, svältens symbol, tills Björn valt i bildstilen
+for (const [k, v] of Object.entries({ stortad: 'b_skam', vannMakten: 'b_heder' })) { PIX[k] = PIX[v]; PAL[k] = PAL[v]; } // den störtade ledaren och den som vann makten (steg 16.3.502): platshållare, skammens och hederns symboler, tills Björn valt i bildstilen
 // djurets bild: ritningen och pälsen ur id:t (som djurets andra egenskaper, steg 3.7.13) och hållet det rör sig åt
 const idTal = (id: number, salt: number) => { let h = Math.imul(id ^ salt, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 // fågeln (steg 6.6.3): utseendet (orre, ripa, skogsduva) kommer från platsen, inte från id:t
@@ -4125,7 +4115,7 @@ export function djurBild(art: 'varg' | 'kanin' | 'radjur' | 'vildsvin' | 'bjorn'
   const v = idTal(id, 0x51a7) % DJURBILDER.ritningar[art].length, p = idTal(id, 0x9e37) % DJURBILDER.pals[art].length;
   return `djur_${art}_${v}_${vit && art === 'kanin' ? 'vit' : p}_${hall}`;
 }
-const KARTNAMN: Record<string, string> = { leksak: 'trafigur' }; // saken vars kartbild heter något annat (i en hög väljer hogBild i ui/hogram.ts)
+const KARTNAMN: Record<string, string> = { leksak: 'trafigur', svampgift: 'svamp' /* ingen ser att den är giftig */ }; // saken vars kartbild heter något annat (i en hög väljer hogBild i ui/hogram.ts)
 export const kartbild = (k: string) => { const id = KARTNAMN[k] ?? k; return KARTBILDER[id] ? 'kb_' + id : undefined; };
 export const kartbildEnsam = (k: string) => !!KARTBILDER[k]?.ensam;
 
@@ -4225,29 +4215,9 @@ PIX.sym_stangt = ['................', '...kkkkkkkkk....', '...kjJjJjJjk....', '.
 PAL.sym_stangt = { k: '#24201d', j: '#5e3c24', J: '#7d5b40', s: '#61767a' };
 PIX.sym_ko = ['................', '................', '................', '.kkk..kkk..kkk..', 'kwwwk.kwwk.kwwk.', 'kwwwk.kwwk.kwwk.', '.kkk..kkk..kkk..', '..k....k....k...', '.kjk..kjk..kjk..', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', '.k.k..k.k..k.k..', '.k.k..k.k..k.k..', '................'];
 PAL.sym_ko = { k: '#24201d', w: '#bdb39b', j: '#7d5b40' };
-// flugsvampen och den torkade flugsvampen (steg 15.6.1, platshållare i bildstilens palett, 16 punkter): en röd hatt med vita
-// prickar på en vit fot, och den torkade skrumpen och mörkare
-PAL.flugsvamp = { o: '#24201d', r: '#a14808', R: '#bd753e', w: '#dad0bb', s: '#bdb39b', z: 'rgba(36,32,29,.30)' };
-PIX.flugsvamp = [
-  '................',
-  '.....oooooo.....',
-  '...ooRRrrrroo...',
-  '..oRRwrrrrwrro..',
-  '.oRrrrrrwrrrrro.',
-  '.orwrrrrrrrrwro.',
-  'orrrrrwrrrrrrrro',
-  'oooooooooooooooo',
-  '.....owwwso.....',
-  '.....owwwso.....',
-  '.....owwwso.....',
-  '....owwwwsso....',
-  '....owwwwsso....',
-  '...oowwwwssoo...',
-  '...zzoooooozz...',
-  '................',
-];
-PAL.torrflugsvamp = { o: '#24201d', r: '#7d5b40', R: '#a14808', w: '#bdb39b', s: '#987e62', z: 'rgba(36,32,29,.30)' };
-PIX.torrflugsvamp = [
+// den torkade giftsvampen (steg 15.6.1, platshållare i bildstilens palett, 16 punkter): giftsvampen skrumpen och mörkare
+PAL.torrgiftsvamp = { o: '#24201d', r: '#7d5b40', R: '#a14808', w: '#bdb39b', s: '#987e62', z: 'rgba(36,32,29,.30)' };
+PIX.torrgiftsvamp = [
   '................',
   '................',
   '.....ooooo......',

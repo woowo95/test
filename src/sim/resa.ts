@@ -5,7 +5,7 @@
 // står i blocket RESA. Ingen person är med i två sällskap.
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// `nyttSallskap`, `foljMed`, `djurMed`, `sallskapFor` (ingen är med i två), `sallskapNu`. Scenariot `insatser`
+// `nyttSallskap`, `foljMed`, `djurMed`, `bynsSallskap` (en väckt by har inga), `sallskapFor` (ingen är med i två), `sallskapNu` (världens). Scenariot `insatser`
 // Packningsskedet (steg 11.5.5): `borjaPacka` tar maten och höet ur förrådet i hela saker (bokförda hos ägarna med
 // `satsa`), `utgang` ger samlingsplatsen (där linjen från byns mitt mot målets håll lämnar byns område) och kanten;
 // handlingen `resa` (`resaVal` på nivån Tillfälle i val.ts, `resaSteg` i MEDAN) går till samlingsplatsen, väntar in de
@@ -36,14 +36,14 @@
 import { balans } from './balans';
 import { TIMMINNEN } from './timminne';
 import { LandmarkId } from './landmarken';
-import { H, HOUR, Person, State, Task, W, fragMinne, visning } from './typer';
+import { arHuvudby, H, HOUR, Person, State, Task, W, fragMinne, visning } from './typer';
 import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { temperature, vaderNu, vantadRegn, vantadTemp } from './vader';
 import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, stat, log, ova } from './folk';
 import { TORST } from './torst';
 import { SAKER } from './saker';
 import { BYN } from './egendom';
-import { amountOf, capacity, dropLoad, iHelaForradet, laggIn, load, ownsAmount, ruttTemp, villageAmount } from './lager';
+import { tingNas, amountOf, capacity, dropLoad, iHelaForradet, laggIn, load, ownsAmount, ruttTemp, villageAmount } from './lager';
 import { getable } from './behov';
 import { FOOD } from './saker';
 import { bynsMitt, utanforByn } from './omrade';
@@ -466,24 +466,29 @@ export interface ResBehov { matt: number; vatska: number; ork: number; fulla: nu
 // ett nytt sällskap med ledaren som första medlem; det samlas tills det packar
 export function nyttSallskap(s: State, ledare: Person, mal: number, skal: ResmalId): Sallskap | undefined {
   const vl = s.varld;
-  if (!vl || vl.huvud === undefined || sallskapFor(vl, ledare.id)) return undefined;
+  if (!vl || vl.huvud === undefined || !bynsSallskap(s) || sallskapFor(s, ledare.id)) return undefined;
   const sl: Sallskap = { id: vl.nastaSallskap = (vl.nastaSallskap ?? 0) + 1, by: vl.huvud, ledare: ledare.id, medl: [ledare.id], djur: [], fordon: [], mal, skal, skede: 'samlas', borjan: s.now, t: s.now, pack: {}, insatser: [], dagbok: [] };
   (vl.sallskap ??= []).push(sl);
   varldRakna(vl, 'resmal:' + skal);
   return sl;
 }
-// sällskapet en person är med i (inte de som kommit hem)
-export const sallskapFor = (vl: Varlden | undefined, id: number) => vl?.sallskap?.find(x => x.skede !== 'hemma' && x.skede !== 'forsvunnet' && x.medl.includes(id));
+const pagar = (x: Sallskap) => x.skede !== 'hemma' && x.skede !== 'forsvunnet';
+// byns sällskap (steg 16.3.535). Sällskapen i världen är huvudbyns resor, och personernas nummer börjar om i varje by. En väckt by eller
+// plats går i samma värld men har inga sällskap och samlar inte till några (undefined): dess resor är färderna i vl.farder. Allt som
+// frågar om byns eller en persons sällskap går hit; det som frågar om världens alla sällskap frågar sallskapNu
+export const bynsSallskap = (s: State): readonly Sallskap[] | undefined => s.varld && arHuvudby(s) ? s.varld.sallskap ?? [] : undefined;
+// sällskapet en person i byn är med i (inte de som kommit hem)
+export const sallskapFor = (s: State, id: number) => bynsSallskap(s)?.find(x => pagar(x) && x.medl.includes(id));
 // en till följer med medan sällskapet samlas
-export function foljMed(vl: Varlden, sl: Sallskap, p: Person) {
-  if (sl.skede !== 'samlas' || sallskapFor(vl, p.id)) return false;
+export function foljMed(s: State, sl: Sallskap, p: Person) {
+  if (sl.skede !== 'samlas' || !bynsSallskap(s) || sallskapFor(s, p.id)) return false;
   sl.medl.push(p.id);
   return true;
 }
 // ett djur följer med (ett packdjur, en häst)
 export function djurMed(sl: Sallskap, djurId: number) { if (!sl.djur.includes(djurId)) sl.djur.push(djurId); }
-// de sällskap som är på väg, framme eller packar (inte de som kommit hem)
-export const sallskapNu = (vl: Varlden | undefined) => (vl?.sallskap ?? []).filter(x => x.skede !== 'hemma' && x.skede !== 'forsvunnet');
+// världens sällskap som är på väg, framme eller packar (inte de som kommit hem)
+export const sallskapNu = (vl: Varlden | undefined) => (vl?.sallskap ?? []).filter(pagar);
 
 // ---------- packningen (steg 11.5.3, Packningen i tal) ----------
 // ledarens marginal: 1,25 i mitten, mot 1,0 för den modiga och slarviga (högt mod, låg flit) och 1,5 för den försiktiga
@@ -754,7 +759,7 @@ function taIPackning(_s: State, sl: Sallskap, k: string, n: number, _led?: Perso
 // det resenären p ska hämta till packningen: det som inte packats och som ingen annan i sällskapet redan bär eller går efter, så mycket hen
 // orkar och kan få (getable, steg 16.3.497); det bara en annan resenär kan få, som hens eget, hämtar den
 export function resaHamtas(s: State, p: Person, tk: Task): Record<string, number> | undefined {
-  const sl = s.varld?.sallskap?.find(x => x.id === tk.ref);
+  const sl = bynsSallskap(s)?.find(x => x.id === tk.ref);
   if (sl?.skede !== 'packar' || !sl.att || !sl.medl.includes(p.id)) return undefined;
   const bars: Record<string, number> = {};
   // det de andra bär, och det de är på väg till förrådet efter (annars hämtar två samma sista sak)
@@ -786,7 +791,7 @@ const varorVikt = (s: State, sl: Sallskap, far = sallskapFar(s, sl)) => (sl.varo
 // som insatser. De djur som skulle behövts men inte fick någon sadel räknas i det byn vill ha (sadelVill)
 const packdjurFram = (s: State, sl: Sallskap) => { const v = varldMark(s), hem = slHem(s, sl), mal = slMal(s, sl); return !!(v && hem && mal && vagDygn(s, hem.y * v.w + hem.x, mal.y * v.w + mal.x, 'packdjur')); };
 function valjPackdjur(s: State, sl: Sallskap, led?: Person) {
-  const upptagna = new Set(sallskapNu(s.varld).flatMap(x => x.djur)), sedda = new Set<number>();
+  const upptagna = new Set((bynsSallskap(s) ?? []).filter(pagar).flatMap(x => x.djur)), sedda = new Set<number>();
   const kand: Tamdjur[] = [];
   for (const id of sl.medl) {
     const p = s.people.find(q => q.id === id);
@@ -902,13 +907,13 @@ export function borjaPacka(s: State, sl: Sallskap): boolean {
 // resan som Tillfälle (steg 16.3.86): resan är redan bestämd, så på spel står att följa med (1). Fönstret är skedets väntan:
 // ledaren samlar, packar och går med dem som kommit när RESA.samlaSek gått (samlasSteg, utanDeSomInteKom)
 export function resaFonster(s: State, p: Person): Fonster | undefined {
-  const sl = sallskapFor(s.varld, p.id);
+  const sl = sallskapFor(s, p.id);
   if (!sl?.ut || (sl.skede !== 'samlas' && sl.skede !== 'packar' && sl.skede !== 'gar') || ute(p)) return undefined;
   const fran = sl.skede === 'samlas' ? sl.borjan : sl.skede === 'packar' ? sl.packar ?? sl.borjan : sl.t;
   return { spel: 1, fran, till: fran + RESA.samlaSek * SEC };
 }
 export function resaVal(s: State, p: Person): { spot: { x: number; y: number }; dur: number; why: string; ref: number } | undefined {
-  const sl = sallskapFor(s.varld, p.id);
+  const sl = sallskapFor(s, p.id);
   if (!sl?.ut || (sl.skede !== 'samlas' && sl.skede !== 'packar' && sl.skede !== 'gar') || ute(p)) return undefined;
   const namn = slMal(s, sl)?.namn ?? '';
   if (sl.skede === 'samlas') {
@@ -921,7 +926,7 @@ export function resaVal(s: State, p: Person): { spot: { x: number; y: number }; 
 }
 // resenären är framme (MEDAN i steg.ts): vid samlingsplatsen väntar hen in de andra, vid kanten lämnar hen byn
 export function resaSteg(s: State, p: Person, tk: Task) {
-  const sl = s.varld?.sallskap?.find(x => x.id === tk.ref);
+  const sl = bynsSallskap(s)?.find(x => x.id === tk.ref);
   if (!sl?.ut || !sl.medl.includes(p.id)) { tk.until = s.now; return; }
   if (sl.skede === 'samlas') { samlasSteg(s, sl, p); return; }
   if (sl.skede === 'packar') {
@@ -960,7 +965,7 @@ function hamtaVagn(s: State, sl: Sallskap, p: Person, tk: Task) {
   const dr = sl.drag;
   if (!dr || dr.p !== p.id || tk.ting?.includes(dr.g)) return false;
   const g = tingOf(s).find(q => q.id === dr.g), d = tamdjurOf(s).find(q => q.id === dr.d);
-  if (!g || !d || g.lass !== undefined || g.hos !== undefined || g.x === undefined || g.y === undefined) { utanVagn(s, sl); return false; }
+  if (!g || !d || g.lass !== undefined || g.hos !== undefined || g.x === undefined || g.y === undefined || !tingNas(s, g)) { utanVagn(s, sl); return false; }
   if (Math.hypot(p.x - g.x, p.y - g.y) > 1.5) { tk.tx = g.x; tk.ty = g.y; tk.phase = 'go'; sl.vid = sl.vid?.filter(id => id !== p.id); return true; }
   taFordon(s, p, tk, g.id, d.id);
   tk.tx = sl.ut!.samla.x; tk.ty = sl.ut!.samla.y; tk.phase = 'go';
@@ -1213,7 +1218,7 @@ function gruvanTom(s: State, sl: Sallskap, q: VarldPlats, folk: Person[]) {
 }
 // på väg ut ur byn sitter ryttaren på hästen: hästen följer hen till kanten (steg 11.11.4)
 export function ridBredvid(s: State, p: Person) {
-  const sl = sallskapFor(s.varld, p.id);
+  const sl = sallskapFor(s, p.id);
   if (sl?.skede !== 'gar') return;
   const h = ridHast(s, sl, p.id);
   if (h) { h.x = p.x; h.y = p.y; }
@@ -1228,9 +1233,10 @@ function inteIvag(s: State, sl: Sallskap) {
   if (!sl.medl.some(paVag)) stallIn(s, sl);
 }
 export function resaBehov(s: State, dt: number) {
-  const vl = s.varld;
-  if (vl?.gommor) delete vl.gommor; // (en äldre sparning: gömmorna är platser i världen sedan steg 12.1.9)
-  for (const sl of sallskapNu(s.varld)) {
+  const vl = s.varld, egna = bynsSallskap(s);
+  if (!vl || !egna) return; // en väckt by räknar inte huvudbyns sällskap en gång till
+  if (vl.gommor) delete vl.gommor; // (en äldre sparning: gömmorna är platser i världen sedan steg 12.1.9)
+  for (const sl of egna.filter(pagar)) {
     if (!PA_VAGEN.includes(sl.skede)) { inteIvag(s, sl); continue; }
     SAKNADKROK.koll?.(s, sl); // den som inte kommit hem i tid blir saknad (steg 11.8.6, vilsegang.ts)
     if (!resenarer(s, sl).length) { forsvunnet(s, sl); continue; } // alla är döda: sällskapet står, och efter en tid räknas det som försvunnet (steg 11.5.18)
@@ -1689,7 +1695,7 @@ TIMMINNEN.resMal = { ut: s => { const m = resMalMinne.get(s); return m?.size ? [
 // den resa personen helst skulle samla till och dess poäng (utan bruset); fd och wd är dygnen byns mat och ved räcker
 export function resaPlan(s: State, p: Person, fd: number, wd: number): ResPlan | undefined {
   const vl = s.varld, v = varldMark(s), hem = vl?.huvud !== undefined ? byPlats(vl, vl.huvud) : undefined;
-  if (!vl || !v || !hem || p.gast || ute(p) || sallskapFor(vl, p.id)) return undefined;
+  if (!vl || !v || !hem || p.gast || ute(p) || !bynsSallskap(s) || sallskapFor(s, p.id)) return undefined;
   let m = resMalMinne.get(s);
   if (!m) resMalMinne.set(s, m = new Map());
   const h = Math.floor(s.now / (RESA.poangTim * HOUR));
@@ -1826,18 +1832,18 @@ export function samlaResa(s: State, p: Person, r: ResPlan): Sallskap | undefined
 export const resKraft = (s: State, p: Person) => (stat(p, 'styrka', s.now) + stat(p, 'mod', s.now)) / 20;
 export const sallskapKraft = (s: State, sl: Sallskap) => resenarer(s, sl).reduce((a, p) => a + resKraft(s, p), 0);
 export function kallelse(s: State, sl: Sallskap, r: ResPlan) {
-  const vl = s.varld!, led = s.people.find(p => p.id === sl.ledare);
+  const led = s.people.find(p => p.id === sl.ledare);
   if (!led) return;
   sl.krav = Math.round(RESA.kraftPerFara * r.fara * 100) / 100;
   // (den som håller vakt i natt är upptagen tills morgonen, som vid larmet, rovare.ts)
-  const kan = living(s).filter(q => q !== led && !q.gast && ageOf(q, s.now) >= ALDER.vuxen && kanGa(q) && !isSick(q, s.now) && !ute(q) && !sallskapFor(vl, q.id) && q.task?.act !== 'vakt');
+  const kan = living(s).filter(q => q !== led && !q.gast && ageOf(q, s.now) >= ALDER.vuxen && kanGa(q) && !isSick(q, s.now) && !ute(q) && !sallskapFor(s, q.id) && q.task?.act !== 'vakt');
   const vilja = kan.map(q => ({ q, v: RESA.foljMod * (stat(q, 'mod', s.now) - 10) / 10 + RESA.foljTycke * getRel(s, q, led).op / 100 + RESA.foljNyfiken * (stat(q, 'nyfikenhet', s.now) - 10) / 10 + RESA.foljSlump * (rnd(s, 'resa', q) - 0.5) + (sl.uppdrag !== undefined ? kravPassar(s, led, sl.uppdrag, q) : 0) }))
     .sort((a, b) => b.v - a.v || a.q.id - b.q.id);
   for (const x of vilja) {
     const pb = packbehov(s, sl);
     if (sallskapKraft(s, sl) >= sl.krav && (!pb || pb.ryms)) break; // sällskapet räcker: fler späder bara andelarna
     if (x.v + RESA.foljVinst * (r.varde / (sl.medl.length + 1) - hemmaForlust(s, x.q, r.dygn)) / r.dygn <= RESA.folj) continue;
-    if (foljMed(vl, sl, x.q)) count(s, 'resa följer med');
+    if (foljMed(s, sl, x.q)) count(s, 'resa följer med');
   }
   if (sl.medl.length > 1) dagbok(s, sl, 'samlas', `${stor(tal(sl.medl.length - 1))} följer med.`);
 }
@@ -2034,7 +2040,7 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   if (hemma.length > RESA.minns) { const glom = new Set(hemma.slice(0, hemma.length - RESA.minns)); vl.sallskap = vl.sallskap!.filter(x => !glom.has(x)); }
 }
 // resan som byn känner till: bara den som kommit hem och berättats
-export const resaAv = (s: State, id: number) => s.varld?.sallskap?.find(x => x.id === id && x.berattad !== undefined);
+export const resaAv = (s: State, id: number) => bynsSallskap(s)?.find(x => x.id === id && x.berattad !== undefined);
 export interface Redogorelse { titel: string; borjan: number; hem: number; ledare: number; medl: number[]; dagbok: [number, string, DagbokId?][]; delning?: Andelar }
 export function redogorelseAv(s: State, id: number): Redogorelse | undefined {
   const sl = resaAv(s, id);
@@ -2457,8 +2463,8 @@ export function vardaPaVagen(s: State, sl: Sallskap, q: Person, folk = resenarer
   let gjorde = false;
   try {
     for (const w of [...q.skador ?? []]) for (const k of VAGVARD) {
-      const v = VARD[k]!, vem = v.andra && g === q ? undefined : g;
-      if (vem && v.krav(s, q, w, vem) && vardKan(s, vem, v, q)) { vardGor(s, vem, q, w, k); gjorde = true; }
+      const v = VARD[k]!;
+      if (v.krav(s, q, w, g) && vardKan(s, g, v, q, w)) { vardGor(s, g, q, w, k); gjorde = true; }
     }
   } finally { vardKalla.pack = undefined; vardKalla.rader = undefined; }
   if (!gjorde) return;

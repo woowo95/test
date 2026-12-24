@@ -13,7 +13,7 @@ import { rivHus } from './bygg';
 import { kronikaBer } from './historik';
 import { W, fragMinne } from './typer';
 import { tingOf } from './agande';
-import { ARBETE, grundvarde, tingVarde, varuVarde } from './varde';
+import { ARBETE, agtVarde, grundvarde, varuVarde } from './varde';
 import { Person, State } from './typer';
 import { balans } from './balans';
 import { flodBlot } from './sjo';
@@ -362,7 +362,7 @@ function formogenhet(s: State, folk: Person[]) {
   const ids = new Set(folk.map(q => q.id));
   let v = 0;
   for (const q of folk) v = varuVarde(ownedAll(s, q.id), v);
-  for (const t of tingOf(s)) if (ids.has(t.agare)) v += tingVarde(t);
+  for (const t of tingOf(s)) for (const id of ids) v += agtVarde(t, id);
   return v;
 }
 // vad ett hus med plats för n kostar: timret och trägolvet och arbetet med dem

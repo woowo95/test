@@ -28,7 +28,7 @@ import { nTools, ownsFree, tingOf, wearTool } from './agande';
 import { kronikaBer } from './historik';
 import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
-import { amountOf, avbryt } from './lager';
+import { tingNas, amountOf, avbryt } from './lager';
 import { friRuta } from './omrade';
 import { gangKrok } from './gang';
 import { bitAt, freeNear, roomAt } from './byggnad';
@@ -445,7 +445,7 @@ const prisNamn = (k: string) => (SAKER[k]?.namn ?? k).toLowerCase();
 function delaUt(s: State, m: Match, d: SportDef, bast: Person, har: Person[]): Pris {
   const pr = m.pris!, l = s.people.find(q => q.id === pr.av), t = tingOf(s).find(x => x.id === pr.t);
   const p: Pris = { k: pr.k, sak: prisNamn(pr.k), av: pr.av, avNamn: l?.name ?? 'ledaren' };
-  if (!l || !t || t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined) { count(s, 'tavlingMiste'); return p; }
+  if (!l || !t || t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined || !tingNas(s, t)) { count(s, 'tavlingMiste'); return p; }
   t.agare = bast.id; p.fick = bast.id; p.fickNamn = bast.name;
   for (const q of [...har, ...publiken(s, m)]) if (q !== l) { const r = getRel(s, q, l); r.op = clamp(r.op + SPORT.tavlingTack, -100, 100); }
   const gren = d.namn.toLowerCase(), titel = `Vann tävlingen i ${gren}`;

@@ -56,6 +56,7 @@
 // dörrprojektet ärver bristen till smidet, arv i projekt.ts), och `lasdorr` nästa rad i DORRAR (byggnad.ts) med `last:
 // true`. `bommad` (rader.ts) är sann för en låst dörr också när huset är tomt, så att anfallarna och rövarna hugger
 // dubbelt så länge, och fången (fangelse.ts) behöver `FANG.lasGanger` gånger trädörrens tid.
+import { agareFor } from './tjanst';
 import { balans } from './balans';
 import { getable, takeMaterial } from './behov';
 import { ALDER, ageOf, count, forstaGang, livet, log } from './folk';
@@ -120,7 +121,7 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
   const k = tk.tool, d = k ? JARNSAKER[k] : undefined;
   if (!k || !d || !Object.entries(receptAv(k)).every(([m, n]) => getable(s, p, m) >= n)) return;
   for (const [m, n] of Object.entries(receptAv(k))) takeMaterial(s, p, m, n);
-  if (d.forrad) put(s, k, SAKER[k]!.skaffa!.ger ?? 1, { [p.id]: SAKER[k]!.skaffa!.ger ?? 1 }); // låset läggs i förrådet (steg 12.5.6)
+  if (d.forrad) put(s, k, SAKER[k]!.skaffa!.ger ?? 1, { [agareFor(p)]: SAKER[k]!.skaffa!.ger ?? 1 }); // låset läggs i förrådet (steg 12.5.6)
   const q = kvVid(s, p, 'smida');
   for (let i = 0; i < (d.forrad ? 0 : SAKER[k]!.skaffa!.ger ?? 1); i++) { // 1 järn ger 2 järnnålar (steg 12.5.3)
     const t = addTool(s, k, p); t.av = p.id; t.gjord = s.now;

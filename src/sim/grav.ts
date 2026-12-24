@@ -17,7 +17,7 @@ import { hourOf } from './tid';
 import { Grav, GravSak, GravStil, GravVard, KVAR, Kvarleva, gravAt, kroppKrok, kvarById, nara, sagSkandad } from './kvarlevor';
 import { BEGR_TAL, BUD, BudId, KYRKA, budBrutet, budIn, foljer, foljerStorlek, harBud, satSkand } from './kyrka';
 import { SkalaId, Tro, rymsBud, skalaV, troOf } from './religion';
-import { amountOf, laggPaRutan, put } from './lager';
+import { amountOf, garAttNa, laggPaRutan, put } from './lager';
 import { SAKER, isTool, iSlag } from './saker';
 import { DELA, aldrigStjal, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
 import { RECEPT } from './recept';
@@ -604,9 +604,11 @@ export function laggIGraven(s: State, saker: GravSak[], k: string, n: number, c 
 // tills någon som besöker den märker det; då blir relationen till tjuven sämre än vid en stöld och tjuven får rykte om sig
 const stulen = (g: Grav, p: Person, k: string, n: number) => { const f = (g.stulet ??= []).find(x => x.av === p.id && x.k === k); if (f) f.n += n; else g.stulet.push({ av: p.id, k, n }); };
 const stada = (g: Grav) => { g.saker = g.saker?.filter(a => a.n > 0); if (!g.saker?.length) g.saker = undefined; };
+// gravarna man kommer åt: inte de som ligger i en översvämning eller bakom den
+const gravarNas = (s: State) => (s.gravar ?? []).filter(g => garAttNa(s, g.x, g.y));
 gravGods.ta = (s, p, k, n) => {
   let tagit = 0;
-  for (const g of s.gravar ?? []) {
+  for (const g of gravarNas(s)) {
     for (const a of g.saker ?? []) if (a.k === k && tagit < n) { const m = Math.min(a.n, n - tagit); a.n -= m; tagit += m; stulen(g, p, k, m); }
     stada(g);
     if (tagit >= n) break;
@@ -618,14 +620,14 @@ gravGods.ta = (s, p, k, n) => {
 gravRedskap.n = (s, p, k) => {
   if (!s.gravar?.length || aldrigStjal(s, p)) return 0;
   let n = 0;
-  for (const g of s.gravar) for (const a of g.saker ?? []) if (iSlag(a.k, k)) n += a.n;
+  for (const g of gravarNas(s)) for (const a of g.saker ?? []) if (iSlag(a.k, k)) n += a.n;
   return n;
 };
 gravRedskap.ta = (s, p, k): Ting | undefined => {
   if (!gravRedskap.n(s, p, k)) return;
   let bast: { g: Grav; a: GravSak } | undefined;
   const rang = (a: GravSak) => SAKER[a.k]?.rang ?? 0;
-  for (const g of s.gravar ?? []) for (const a of g.saker ?? []) if (a.n > 0 && iSlag(a.k, k) && (!bast || rang(a) > rang(bast.a) || (rang(a) === rang(bast.a) && a.c > bast.a.c))) bast = { g, a };
+  for (const g of gravarNas(s)) for (const a of g.saker ?? []) if (a.n > 0 && iSlag(a.k, k) && (!bast || rang(a) > rang(bast.a) || (rang(a) === rang(bast.a) && a.c > bast.a.c))) bast = { g, a };
   if (!bast) return;
   const { g, a } = bast;
   a.n--; stada(g); stulen(g, p, a.k, 1); count(s, 'gravstold');

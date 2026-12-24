@@ -34,11 +34,11 @@ import { DELA, personPart } from './behov';
 import { habitShare } from './seder';
 import { vardeAv } from './byte';
 import { FEST, festFram, festNu } from './kultlatt';
-import { avbryt } from './lager';
+import { tingNas, avbryt } from './lager';
 import { INTRYCK, Intryck, IntryckTyp, asiktOm, beratta, intryckOm, kandVikt, paminn, scenVersion, handelse } from './rykten';
 import { prastOf } from './kult';
 import { ledareOf, legitimitet, pabud } from './styre';
-import { Ting, redskapSlitet, tingOf } from './agande';
+import { Ting, annansI, redskapSlitet, tingOf } from './agande';
 import { tingVarde } from './varde';
 import { predika, troende, troNamn, troOf } from './religion';
 import type { Tro } from './religion';
@@ -52,7 +52,7 @@ import { balans } from './balans';
 import { notis } from './notiser';
 import { DAY, HOUR, HOUR_S, MIN, Person, SKILLS, SKILL_NAMES, Skill, State, Task, W, inMap } from './typer';
 import { gangKrok } from './gang';
-import { TEK, TEKNIK, TEKTAL, knows, learn } from './teknik';
+import { TEK, TEKNIK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
 
@@ -133,7 +133,7 @@ export const FRAM = balans('framtradande', {
   tro: 40, // ... om tron: framträdandet övertygar som så här många samtal, gånger kvaliteten (predika i religion.ts)
   // föreläsningens ämne (steg 10.6.9): en teknik på nivå 1 eller 2 eller en färdighet där åhöraren ligger minst kunskapGap under
   // föreläsaren. Åhörarna kommer framåt utan slump som lar lyckade samtal per timme, gånger kvaliteten: i tekniken
-  // TEKTAL.larFramsteg × TEKTAL.larBas per samtal, i färdigheten larSkill per samtal, aldrig förbi föreläsaren minus kunskapGap
+  // TEKTAL.larFramsteg × larTakt (larBas + intelligens / 20) per samtal, lika mycket som i teach (teknik.ts), i färdigheten larSkill per samtal, aldrig förbi föreläsaren minus kunskapGap
   lar: 4, kunskapGap: 2, larSkill: 0.25,
 });
 // ---------- föreläsningens ämne (steg 10.6.9) ----------
@@ -160,7 +160,7 @@ function forelasLar(s: State, p: Person, b: Person, x: FramLar, h: number, q: nu
   const n = FRAM.lar * h * q; // lika många lyckade samtal
   if ('skill' in x) { ova(s, b, x.skill, n * FRAM.larSkill, p.skill[x.skill] - FRAM.kunskapGap); count(s, 'forelasSkill'); return false; } // genom ova, så att den som når mästarens nivå blir mästare (steg 16.3.38)
   const t = TEK[x.tek];
-  b.tek ??= {}; b.tek[t.id] = Math.min(1, (b.tek[t.id] ?? 0) + n * TEKTAL.larFramsteg * TEKTAL.larBas); count(s, 'forelasTek');
+  b.tek ??= {}; b.tek[t.id] = Math.min(1, (b.tek[t.id] ?? 0) + n * TEKTAL.larFramsteg * larTakt(s, b)); count(s, 'forelasTek');
   if (b.tek[t.id]! < 1) return false;
   learn(s, b, t, p, 'forelasning'); return true;
 }
@@ -255,7 +255,7 @@ function budVal(s: State, p: Person, d: FramDef) {
 export function betalning(s: State, l: Person): Ting | undefined { // ledarens minst värda lediga sak (också tävlingens pris, steg 10.7.20)
   let best: Ting | undefined, bv = Infinity;
   for (const t of tingOf(s)) {
-    if (t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined || t.c < 1) continue;
+    if (t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined || t.c < 1 || annansI(t) || !tingNas(s, t)) continue;
     const v = tingVarde(t);
     if (v > 0 && v < bv) { bv = v; best = t; }
   }

@@ -61,7 +61,7 @@ export interface SakDef {
 // ett klädesplagg: platsen på kroppen (PLATSER i utrustning.ts), så stor del mindre kyla för den som har det på sig, och hur
 // många dygn (år i spelet) det håller på kroppen
 // krok = så många redskap hänger i plagget (bältet, steg 2.3.3 och 7.1.1): de tar inga händer och väger inget för bördan
-interface Klad { plats: string; varme: number; dygn: number; for?: PlaggFor; roll?: readonly PlaggRoll[]; ersatter?: string; krok?: number; axel?: number; rygg?: number; sele?: true; ocksa?: string[]; snoTar?: number; dolj?: number }
+interface Klad { plats: string; varme: number; dygn: number; for?: PlaggFor; roll?: readonly PlaggRoll[]; ambete?: true; ersatter?: string; krok?: number; axel?: number; rygg?: number; sele?: true; ocksa?: string[]; snoTar?: number; dolj?: number }
 // ett redskap som görs: text = vad den som gör det gör, stat = räknas varje gång ett blir klart, forsta = loggen första
 // gången, fame = det den som gjorde det blir ihågkommen för, igen = loggen de andra gångerna
 // {namn} = den som gjorde det, {verktyg} = verktyget (skaffa.verktyg)
@@ -93,7 +93,7 @@ const DEF = {
   korg: { namn: 'Korg', skaffa: RECEPT.korg, vikt: 0.5, rymmer: 15, stack: 1, mapp: 'Redskap', slits: 0.001, redskap: true, trasig: { stat: 'korgarTrasiga', text: '{namn}s korg gick sönder.' },
     gors: { text: 'Flätar en korg av hö.', stat: 'korgarGjorda', forsta: '{namn} flätade byns första korg av hö.' } },
   // giftig svamp som av misstag hamnat i förrådet bland den ätliga (fynd.ts). Den ligger i svampstacken och syns inte
-  giftsvamp: { vikt: 0.3, namn: 'Giftig svamp', haller: 2, dold: true, i: 'svamp' },
+  svampgift: { vikt: 0.3, namn: 'Giftsvamp bland svampen', haller: 2, dold: true, i: 'svamp' }, // giftsvampen som kommit med av misstag: ingen ser den (den som känner igen den har den som giftsvamp, steg 16.3.466)
   sten: { vikt: 2, namn: 'Sten', skaffa: { tid: 0.8 }, stack: 10, mapp: 'Sten', brinnerInte: true },
   byggsten: { namn: 'Byggsten', skaffa: { act: 'bryta', tek: 'byggsten' }, vikt: 40, lyft: true, stack: 4, mapp: 'Sten', brinnerInte: true }, // steg 10.10.5: bryts vid berget och körs hem på kälken eller släden (byggsten.ts)
   // proteserna (steg 9.5.11, protes.ts): den som förlorat en del får en när byn har en ledig, och har den på sig
@@ -391,9 +391,9 @@ const DEF = {
   // dryckeshornet (steg 13.4.1, rus.ts): den som dricker öl, mjöd eller vin dricker ur sitt eget horn eller byns, och hornet slits för varje dryck
   dryckeshorn: { namn: 'Dryckeshorn', ett: true, skaffa: RECEPT.dryckeshorn, vikt: 0.3, stack: 1, mapp: 'Redskap', redskap: true, trasig: { stat: 'dryckeshornTrasiga', text: '{namn}s dryckeshorn sprack.' },
     gors: { text: 'Skrapar ur ett djurhorn till ett dryckeshorn.', stat: 'dryckeshornGjorda', forsta: '{namn} gjorde byns första dryckeshorn av ett djurhorn.' } },
-  // flugsvampen (steg 15.6.1, syner.ts): giftig rå, och torkad på ställningen ett rusmedel som ger syner
-  flugsvamp: { namn: 'Flugsvamp', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material', haller: 3 },
-  torrflugsvamp: { namn: 'Torkad flugsvamp', skaffa: RECEPT.torrflugsvamp, stack: 25, vikt: 0.1, mapp: 'Material', haller: 20 },
+  // giftsvampen (steg 15.6.1, syner.ts): giftig rå, och torkad på ställningen ett rusmedel som ger syner
+  giftsvamp: { namn: 'Giftsvamp', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material', haller: 3 },
+  torrgiftsvamp: { namn: 'Torkad giftsvamp', skaffa: RECEPT.torrgiftsvamp, stack: 25, vikt: 0.1, mapp: 'Material', haller: 20 },
   // bolmörten (steg 15.6.2, syner.ts): plantan med fröna, som kokas i örtköket till en dryck eller läggs i ölet; den är sitt eget utsäde i krukan
   bolmort: { namn: 'Bolmört', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material', haller: 10 },
   // banret (steg 15.5.12, baner.ts): byns flagga vävd av ylle på en stång. Det ägs av byn och hänger vid högsätet i långhuset

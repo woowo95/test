@@ -502,7 +502,7 @@ SCENARIER.varde = {
   kor: () => {
     const v = grundvarde, s = createState(5, START);
     tomtForrad(s); s.ting = [];
-    // registret: det som har ett sätt att skaffas (skaffa i saker.ts) har ett värde, det andra (giftsvamp, paborjat) inget
+    // registret: det som har ett sätt att skaffas (skaffa i saker.ts) har ett värde, det andra (svampgift, paborjat) inget
     const utanVarde = SAK_LIST.filter(k => SAKER[k]!.skaffa && !(v(k) > 0 && isFinite(v(k)))), medVarde = SAK_LIST.filter(k => !SAKER[k]!.skaffa && SAKER[k]!.varde === undefined && !SIM.DJURARTER.some(d => d.kniv && d.sak === k) && !SIM.harVardeUr(k) && !SIM.LEVANDE[k] && !SIM.FANGADE[k] && v(k) !== 0); // ett slaktat tamdjur är värt sina delar (steg 15.1.31), en rätt det den lagas av (steg 15.1.33), ett levande djur det som slaktas ur arten (steg 16.3.94)
     const tom = rikedom(s);
     setAmount(s, 'ved', 10); const tra = rikedom(s) - tom;
@@ -561,6 +561,8 @@ SCENARIER.utrustning = {
     for (const t of tingOf(tom)) if (t.hos === q.id) t.hos = undefined;
     const ut = utrustning(tom, q, true), ih = (items: Record<string, number>) => bordaIHander(tom, q, { act: 'bara', phase: 'back', tx: 0, ty: 0, until: tom.now, carry: 0, items }, ut);
     const tva = ih({ sten: 2, flinta: 1 }), lite = ih({ flinta: 1 }), mycket = ih({ grenar: Math.floor(capacity(tom, q) / viktOf('grenar')) });
+    // giftsvampen ligger gömd bland svampen (fältet i): båda händerna är fria, och två slag skulle hamna i var sin
+    const gomd = ih({ svamp: 3, svampgift: 1 }), gomdV = Object.values(gomd).reduce((n, x) => n + x!.v, 0), gomt = Object.values(gomd).every(x => x!.k === 'svamp') && Math.abs(gomdV - 3 * viktOf('svamp') - viktOf('svampgift')) < 1e-9;
     const iYxa = (() => { take(tom, q, 'yxa'); return bordaIHander(tom, q, { act: 'bara', phase: 'back', tx: 0, ty: 0, until: tom.now, carry: 0, items: { sten: 2, flinta: 1 } }, utrustning(tom, q, true)); })();
     const hander = tva.hoger?.k === 'sten' && tva.vanster?.k === 'flinta' && lite.hoger?.k === 'flinta' && !lite.vanster
       && mycket.hoger?.k === 'grenar' && mycket.vanster?.k === 'grenar' && !iYxa.hoger && iYxa.vanster?.k === 'sten';
@@ -573,6 +575,7 @@ SCENARIER.utrustning = {
       [`den som håller yxan plockar upp färre grenar (${med.toFixed(1)} mot ${utan.toFixed(1)})`, med > 0 && med < utan - 1e-6],
       ['en korg i bördan väger som en korg', korgVikt],
       ['varje hand visar sitt eget: två slag i var sin hand, lite i en hand, mycket i båda, och bredvid yxan i den andra (steg 6.1.2)', hander],
+      [`giftsvampen som ligger gömd bland svampen syns som svamp i handen (${Object.values(gomd).map(x => x!.k).join(', ')})`, gomt],
     ];
   },
 };
@@ -748,7 +751,7 @@ SCENARIER.bagaxel = {
 
 SCENARIER.ryggsack = {
   lang: true,
-  text: 'Steg 7.1.3: ryggsäcken sys av tre skinn och ett rep vid slöjdbänken med bensylen av den som kan tekniken, och den som saknar en tar på sig en. Den sitter på ryggen, lämnar båda händerna fria och rymmer 20 i vikt, lika för alla, så en vuxen bär ungefär dubbelt så mycket. Den som samlar med ryggsäcken tar ingen korg utan plockar rakt ner i den, och säcken slits av det som samlas. Den går att ha på sig tillsammans med axelremmen',
+  text: 'Steg 7.1.3: ryggsäcken sys av tre skinn och ett rep vid slöjdbänken med bensylen av den som kan tekniken, och den som saknar en tar på sig en. Den sitter på ryggen, lämnar båda händerna fria och rymmer 20 i vikt, lika för alla, och väger själv 2 av harskinn (steg 16.3.505), så en vuxen bär ungefär dubbelt så mycket. Den som samlar med ryggsäcken tar ingen korg utan plockar rakt ner i den, och säcken slits av det som samlas. Den går att ha på sig tillsammans med axelremmen',
   kor: () => {
     const s = createState(2, START); tandEld(s);
     const st = medBank(s, 'flatarbank');
@@ -764,14 +767,18 @@ SCENARIER.ryggsack = {
     const r = sack(), p = r && byId(s, r.bar!);
     const sytt = Object.keys(s.stat ?? {}).some(k => k.startsWith('ryggsack_') && (s.stat![k] ?? 0) > 0);
     const recept = !!SAKER.ryggsack_kaninskinn && SAKER.ryggsack_kaninskinn.skaffa?.av?.skinn === 3 && SAKER.ryggsack_kaninskinn.skaffa?.av?.rep === 1 && SIM.STATIONER.flatarbank.kraver?.ryggsack === 'bensyl';
-    let dubbelt = false, lika = false, ryms20 = false, paRyggen = false, medRem = false, ingenKorg = false, slits = false, samlade = 0;
+    let dubbelt = false, lika = false, vager = 0, vagerLader = 0, ryms20 = false, paRyggen = false, medRem = false, ingenKorg = false, slits = false, samlade = 0;
     if (p) {
       for (const t of tingOf(s)) { if (t.hos === p.id) t.hos = undefined; if (t.bar === p.id && t !== r) t.bar = undefined; }
+      p.pot.styrka = 10; // en vanlig vuxen: dubbelt så mycket gäller den, och den som råkar få säcken kan vara mycket svag eller stark
       const med = bordPlats(s, p); r.bar = undefined; const utan = bordPlats(s, p); r.bar = p.id;
       dubbelt = Math.abs(med - utan - 20) < 1e-9 && med / utan > 1.7 && med / utan < 2.6;
       // lika för alla: säcken på någon annan rymmer också 20
       const q = living(s).find(x => x !== p);
       if (q) { for (const t of tingOf(s)) if (t.bar === q.id || t.hos === q.id) { t.bar = undefined; t.hos = undefined; } const u0 = bordPlats(s, q); r.bar = q.id; lika = Math.abs(bordPlats(s, q) - u0 - 20) < 1e-9; r.bar = p.id; }
+      // säckens egen vikt i det bäraren har på sig (steg 16.3.505): plaggets 2 gånger materialets
+      const tyngd = (k: string) => { r.bar = undefined; const u0 = SIM.paSigVikt(s, p), t = addTool(s, k, p); t.bar = p.id; const v = SIM.paSigVikt(s, p) - u0; s.ting = s.ting!.filter(x => x !== t); r.bar = p.id; return v; };
+      vager = tyngd('ryggsack_kaninskinn'); vagerLader = tyngd('ryggsack_lader');
       // bördan: en full säck och fulla händer ryms, mer gör det inte; bär ligger i säcken först. I händerna malm, som är
       // tung nog att kilona tar slut före stacken (en börda i händerna är också högst en stack, steg 16.3.295)
       const ok = ryms(s, p), H = handOrkar(s, p);
@@ -785,16 +792,21 @@ SCENARIER.ryggsack = {
       for (const t of tingOf(s)) if (t.hos === p.id) t.hos = undefined;
       // samlandet: det finns korgar i förrådet, men den med ryggsäcken tar ingen
       SIM.newTing(s, 'korg', 1, BYN); SIM.newTing(s, 'korg', 1, BYN);
-      const c0 = r.c; let korg = false;
+      const c0 = r.c, fore = new Map<number, { pa: boolean; t: SIM.Person['task'] }>(); let korg = false;
       setMat(s, { bar: 0 }); // maten är slut, så byn samlar
       for (let i = 0; i < 480 && samlade < 3; i++) {
         setMat(s, { bar: 0 }); // maten är fortfarande slut
-        kor(s, 1);
-        for (const q of living(s)) {
-          if (!SIM.ryggsack(s, q)) continue;
-          if (q.task?.act === 'samla') samlade++;
-          if (q.task?.tool === 'korg') korg = true;
-        }
+        let samlar = false; // samlade någon med säcken under timmen? En tur tar några minuter, så den syns sällan just när timmen är slut
+        // korgen räknas när uppgiften väljs med säcken på: den vars säck slits ut tar en korg, och kan få en ny säck på sig medan hen har den kvar
+        kor(s, 1, s => {
+          for (const q of living(s)) {
+            const pa = !!SIM.ryggsack(s, q), f = fore.get(q.id);
+            if (pa && f?.pa && q.task !== f.t && q.task?.tool === 'korg') korg = true;
+            if (pa && q.task?.act === 'samla' && q.task.tool !== 'korg') samlar = true;
+            fore.set(q.id, { pa, t: q.task });
+          }
+        });
+        if (samlar) samlade++;
       }
       ingenKorg = samlade > 0 && !korg;
       slits = r.c < c0 - 1e-9 || !tingOf(s).includes(r);
@@ -805,6 +817,7 @@ SCENARIER.ryggsack = {
       [`en ryggsäck sys och tas på (efter ${h} timmar)`, !!r && sytt],
       ['med ryggsäcken bär en vuxen 20 mer, ungefär dubbelt så mycket', dubbelt],
       ['säcken rymmer 20 för alla', lika],
+      [`säcken av harskinn väger 2 i det bäraren har på sig, och den av läder 2,4 (${vager.toFixed(2)} och ${vagerLader.toFixed(2)})`, Math.abs(vager - 2) < 1e-9 && Math.abs(vagerLader - 2.4) < 1e-9],
       ['en full säck och fulla händer ryms, mer gör det inte', ryms20],
       ['säcken sitter på ryggen och bördan är i säcken och båda händerna', paRyggen],
       ['ryggsäcken och axelremmen går att ha samtidigt', medRem],

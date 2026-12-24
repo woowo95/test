@@ -5,6 +5,7 @@ export const meta = {
   phases: [
     { title: 'Läget', detail: 'Björns svar på byggets kort tas in, och stegen som är avbockade eller väntar på ett kort hoppas över' },
     { title: 'Bygg', detail: 'en ny byggare per steg, och en ny efter varje nej från granskaren' },
+    { title: 'Provgranska', detail: 'menar byggaren att ett prov mäter fel avgör en oberoende agent det och ändrar provet vid ja; Björn frågas inte' },
     { title: 'Granska', detail: 'en granskare som bara får stegets nummer och ändringen svarar ja eller nej på fyra frågor' },
     { title: 'Bocka av', detail: 'steget bockas av efter granskarens ja; annars skrivs det som är kvar i steget, Björn får ett kort och kedjan går vidare' },
   ],
@@ -45,8 +46,19 @@ const BYGGE = {
     beroende: { type: 'string', description: 'tom sträng (""), eller numret på det steg som inte är avbockat än och som det här steget bygger på (då byggs inget)' },
     checkGront: { type: 'boolean', description: 'true om typkontrollen (npm run check) är grön på HEAD när du slutar' },
     kvar: { type: 'string', description: 'tom sträng (""), eller det som inte blev klart och varför' },
+    provfel: { type: 'array', items: { type: 'object', properties: { prov: { type: 'string', description: 'provets namn i npm run scenario' }, fel: { type: 'string', description: 'vad provet mäter fel, en eller två meningar, utan ditt resonemang' }, underlag: { type: 'string', description: 'mappen med underlaget (utanför repot): de oredigerade utskrifterna och forslag.diff' } }, required: ['prov', 'fel', 'underlag'] }, description: 'prov som redan fanns, är röda och som du menar mäter fel fast spelet gör rätt; du har inte committat någon ändring av dem. Annars tom lista' },
   },
-  required: ['klar', 'fran', 'till', 'scenario', 'fraga', 'fragaBygd', 'kort', 'beroende', 'checkGront', 'kvar'],
+  required: ['klar', 'fran', 'till', 'scenario', 'fraga', 'fragaBygd', 'kort', 'beroende', 'checkGront', 'kvar', 'provfel'],
+}
+const PROVDOM = {
+  type: 'object',
+  properties: {
+    ja: { type: 'boolean', description: 'true bara om spelet gör det dokumentet säger, provet mätte fel, och det nya provet är grönt och blir rött när regeln bryts' },
+    varfor: { type: 'string', description: 'vad dokumentet säger, vad du såg hända i spelet och vad som var fel; vid nej det som ska rättas i spelet' },
+    andrat: { type: 'string', description: 'en mening på vanlig svenska till Björn om vad som ändrades i provet, eller tom sträng ("")' },
+    till: { type: 'string', description: 'HEAD när du är klar, hela numret' },
+  },
+  required: ['ja', 'varfor', 'andrat', 'till'],
 }
 const SVAR = { type: 'object', properties: { ja: { type: 'boolean' }, varfor: { type: 'string', description: 'det i koden eller dokumentet som visar det: fil och funktion, och vad dokumentet säger' } }, required: ['ja', 'varfor'] }
 const DOM = {
@@ -88,7 +100,7 @@ const STOPPAT = {
 const KORTLAGT = { type: 'object', properties: { kort: { type: 'string', description: 'kortets id, eller tom sträng ("") om det inte gick' }, vad: { type: 'string' } }, required: ['kort', 'vad'] }
 
 // korten från bygget står i systemet "bygg" på sidan Frågor och val
-const KORTREGLER = `Kortet läggs på sidan Frågor och val (${FRAGOR}): läs sidan (Artifact, action read), lägg kortet i systemet med id "bygg" i konstanten SYSTEM (skapa det om det saknas, med nr "Bygget", namnet "Väntar på ditt svar" och en kort sammanfattning; alla frågor till Björn står i det systemet, gör aldrig ett nytt system för en fråga), med samma fält som de andra korten (id, fraga, text, alt med k, namn och text; rekommendationen först, märkt "(rekommenderas)"), på vanlig svenska utan kod. Kortets id är "b" och stegets nummer med bindestreck (steg 16.3.184 ger b16-3-184; finns id redan, lägg till -2, -3 …). Systemets andra kort och sidans andra system rörs inte. Publicera med samma file_path och url, utan capabilities.`
+const KORTREGLER = `Kortet är kort: frågan i en mening om vad som händer i spelet, högst två korta meningar bakgrund och en mening per svar. Inga mätserier, stegnummer, granskningsvarv eller berättelser om hur provet är byggt; siffror bara när svaret hänger på dem, och då en. Kostar svaret något (ett krav blir mildare, något blir sämre) sägs det. Sök först i designdokumentet: står svaret redan där, eller har Björn svarat förut, läggs inget kort. Kortet läggs på sidan Frågor och val (${FRAGOR}): läs sidan (Artifact, action read), lägg kortet i systemet med id "bygg" i konstanten SYSTEM (skapa det om det saknas, med nr "Bygget", namnet "Väntar på ditt svar" och en kort sammanfattning; alla frågor till Björn står i det systemet, gör aldrig ett nytt system för en fråga), med samma fält som de andra korten (id, fraga, text, alt med k, namn och text; rekommendationen först, märkt "(rekommenderas)"), på vanlig svenska utan kod. Kortets id är "b" och stegets nummer med bindestreck (steg 16.3.184 ger b16-3-184; finns id redan, lägg till -2, -3 …). Systemets andra kort och sidans andra system rörs inte. Publicera med samma file_path och url, utan capabilities.`
 
 const lagetPrompt = steg => `${GEMENSAMT}
 
@@ -127,7 +139,7 @@ Du är byggaren för steg ${nr} i Färdplanen. Bygg det steget och inget annat.
 3. Bygger steget på ett annat steg som inte är avbockat än (steget säger det, eller koden det behöver finns inte): bygg inget och svara med det stegets nummer i beroende.
    Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något du behöver: skriv frågan i fraga och ett kort i kort (bakgrunden på vanlig svenska utan kod, 2–4 alternativ, din rekommendation först; inget alternativ som tvingar fram ett resultat). Är frågan liten och lätt att ändra senare (ett tal, ett namn, var något visas, en detalj i hur något räknas) och ändrar inte hur spelet fungerar: bygg steget efter rekommendationen och sätt fragaBygd=true. Annars: bygg inget och sätt fragaBygd=false. Kedjan stannar inte för frågan; Björn svarar på kortet senare.
 4. Bygg genom registren och systemen som finns (CLAUDE.md: Kärnan och Principer i koden). Skriv inget villkor som nämner en viss sak, art, handling eller station vid namn där en rad eller ett fält i registret kan säga samma sak, och inget som tvingar fram ett resultat. Scenariot prövar det dokumentet säger ska hända, inte bara att saken finns.
-5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot. Kör dessutom högst fem andra scenarier, de som ändringen rör mest, och aldrig alla eller samma scenarier före och efter: det gör det stora testet när systemet är klart. Tar ett av de andra mer än fem minuter: avbryt det och skriv namnet i kvar. Committa och pusha arbetet innan du kör scenarierna.
+5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot. Menar du att ett prov som redan fanns mäter fel fast spelet gör det dokumentet säger: skriv det i provfel, så avgör en oberoende provgranskare; lägg inget kort om det. Lägg underlaget i en mapp utanför repot: den oredigerade utskriften av det röda provet, din ändring av provet som forslag.diff, och utskrifterna av det ändrade provet, grönt i minst tre slumpföljder och rött när du tillfälligt bryter regeln i koden, med committen i varje fil. Ta sedan tillbaka ändringen ur arbetsmappen; committa den inte. Kör dessutom högst fem andra scenarier, de som ändringen rör mest, och aldrig alla eller samma scenarier före och efter: det gör det stora testet när systemet är klart. Tar ett av de andra mer än fem minuter: avbryt det och skriv namnet i kvar. Committa och pusha arbetet innan du kör scenarierna.
 6. Committa med stegets nummer först i meddelandet och pusha till grenen du står på.
 7. Bocka INTE av steget, ändra inte Färdplanen och rör inte "Läget just nu": det görs efter granskningen.
 ${rek ? `
@@ -137,7 +149,19 @@ En granskare har läst det förra bygget av steget och sagt nej. Det här ska r�
 ${punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}
 Läs steget och avsnitten själv också; rätta i systemet, inte med ett särfall för just det granskaren pekade på. Håller du inte med om en punkt: bygg ändå efter dokumentet, och skriv i kvar vad du menar är fel i punkten.
 ` : ''}
-Svara med klar, fran, till, scenario, fraga, fragaBygd, kort, beroende, checkGront och kvar.`
+Svara med klar, fran, till, scenario, fraga, fragaBygd, kort, beroende, checkGront, kvar och provfel. Är provfel det enda som är rött är klar=true.`
+
+const provPrompt = (nr, prov, fel, commit, underlag) => `${GEMENSAMT}
+
+Du är provgranskaren. Provet "${prov}" är rött på commit ${commit} (steg ${nr}). Någon påstår att provet mäter fel och att spelet gör rätt: "${fel}". Det är ett påstående och kan vara fel. Avgör själv; Björn frågas inte. Underlaget ligger i ${underlag || '(saknas: kör provet själv)'}: utskrifterna av körningarna och ett förslag till ändring, forslag.diff.
+
+1. Läs provet i src/test/scenarier, underlaget och vad designdokumentet säger om det provet prövar (sök i fliken där avsnittet ligger). Läs också koden i spelet som provet prövar.
+2. Kör inte om det som redan är kört. Kör bara om en utskrift fattas, inte går ihop med påståendet, är från en annan commit eller om du inte kan avgöra utan att se det själv.
+3. ja=false om spelet inte gör det dokumentet säger, om dokumentet inte avgör saken eller om du tvekar. Skriv i varfor vad som ska rättas i spelet och ändra inget.
+4. Pröva förslaget: prövar det samma sak ur dokumentet, ändras så lite som möjligt, och är det visat att det är grönt i minst tre slumpföljder och rött när regeln bryts? En gräns ändras aldrig bara för att siffran ska passa, ett krav görs aldrig till information och provet tas inte bort. Är förslaget fel men provet verkligen mäter fel: ändra det själv, kör det i tre slumpföljder och med regeln bruten.
+5. Vid ja: lägg in ändringen (bara provet, ingen kod i spelet), kör typkontrollen, committa med stegets nummer först och raden "Provgranskad: ja" med skälet, och pusha.
+
+Svara med ja, varfor, andrat och till.`
 
 const granskaPrompt = (nr, fran, tidigare, rek) => `${GEMENSAMT}
 
@@ -150,7 +174,7 @@ Du är granskaren för steg ${nr} i Färdplanen. En byggare har byggt steget; du
    - dokumentet: gör koden allt steget och avsnitten säger, och inget annat? En enklare variant än dokumentets är ett nej. Gå igenom din lista från punkt 1.
    - systemen: går det nya genom registren och systemen som finns (SAKER, ACTS, ARBETEN, STATIONER, TAMDJUR, TAKTER, förrådsmålen, projekten, värdet, ägandet och de andra i CLAUDE.md), så att det köps, ärvs, värderas, väljs och räknas som allt annat? En egen väg vid sidan av är ett nej.
    - utanSarfall: är ändringen fri från särfall? Ett särfall är ett villkor i logiken som nämner en viss sak, art, handling eller station vid namn (k === 'ved', art !== 'hund') där en rad eller ett fält i registret kunde säga samma sak, eller ett villkor som tvingar fram ett resultat (gaffatejp i CLAUDE.md). Att skilja slag åt inom en typ (vägg eller golv) är inget särfall. Lista varje nytt särfall i nyaUndantag.
-   - scenariot: prövar scenariot det dokumentet säger ska hända (verkan), eller bara det som byggdes? Ett scenario som sätter upp resultatet själv och sedan läser av det prövar ingenting.
+   - scenariot: prövar scenariot det dokumentet säger ska hända (verkan), eller bara det som byggdes? Ett scenario som sätter upp resultatet själv och sedan läser av det prövar ingenting. Är ett prov som fanns före steget ändrat så att det kräver mindre, utan en commit med raden "Provgranskad: ja", är det ett nej; följer ändringen av att steget ändrat vad dokumentet säger är den rätt.
 5. Vid tvekan: nej. Ett ja betyder att du själv sett det i koden.${rek ? `
    Byggaren frågade Björn om något dokumentet inte avgör och byggde efter rekommendationen: ${rek}. Räkna den som det dokumentet säger tills Björn svarat.` : ''}
 6. punkter: allt som måste rättas för ett ja, en sak per punkt, så konkret att en ny byggare kan rätta det utan att fråga: vad som är fel, var, och vad dokumentet säger.
@@ -189,7 +213,7 @@ const lage = await agent(lagetPrompt(STEG), { label: 'Björns svar och stegen', 
 if (!lage) throw new Error('läget gick inte att läsa')
 if (lage.besvarade.length) log(`Björn har svarat på ${lage.besvarade.join(', ')}${lage.nyaSteg.length ? `; nya steg: ${lage.nyaSteg.join(', ')}` : ''}`)
 
-const ut = [], kort = []
+const ut = [], kort = [], prov = []
 let stopp = ''
 const vanta = async (nr, o) => {
   const r = stadatKort(await agent(stoppPrompt(nr, o), { label: `kort för ${nr}`, phase: 'Bocka av', schema: STOPPAT }))
@@ -206,6 +230,17 @@ for (const nr of STEG) {
   let bygge = stadat(await agent(byggPrompt(nr), { label: `bygg ${nr}`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') }))
   if (!bygge) { ut.push({ steg: nr, klart: false, stopp: 'byggaren avbröts' }); stopp = `byggaren av ${nr} avbröts`; break }
   if (bygge.beroende) { log(`${nr}: väntar på steg ${bygge.beroende}`); ut.push({ steg: nr, klart: false, beroende: bygge.beroende }); continue }
+  // proven byggaren menar mäter fel avgörs av en oberoende provgranskare, som ändrar provet vid ja; nej blir punkter att rätta i spelet
+  const provgranska = async b => {
+    const nej = []
+    let till = b.till
+    for (const x of b.provfel || []) {
+      const p = await agent(provPrompt(nr, x.prov, x.fel, till, x.underlag), { label: `provgranska ${x.prov}`, phase: 'Provgranska', schema: PROVDOM, ...MODELL('granskare') })
+      if (p && p.ja) { till = p.till; prov.push({ steg: nr, prov: x.prov, andrat: p.andrat }); log(`${nr}: provet ${x.prov} ändrat efter provgranskarens ja: ${p.andrat}`) }
+      else nej.push(`Provet ${x.prov} mäter rätt och ska bli grönt genom att spelet rättas: ${p ? p.varfor : 'provgranskaren avbröts'}`)
+    }
+    return { till, nej }
+  }
   // frågorna byggaren byggt efter rekommendationen, från alla varv: granskaren får veta dem och var och en blir ett kort
   const rekFragor = []
   const taFraga = b => { if (b.fraga && b.fragaBygd && b.kort && !rekFragor.some(x => x.fraga === b.fraga || x.kort.fraga === b.kort.fraga)) rekFragor.push({ fraga: b.fraga, kort: b.kort }) }
@@ -215,20 +250,24 @@ for (const nr of STEG) {
   if (!bygge.klar) { const k = await vanta(nr, { orsak: 'bygget blev inte klart', fran: bygge.fran, till: bygge.till, scenario: bygge.scenario, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, kvar: bygge.kvar, ...k }); continue }
   const fran = bygge.fran
   let dom = null, punkter = [], varv = 0, hinder = ''
+  let pg = await provgranska(bygge)
+  bygge.till = pg.till
   while (varv < VARV) {
     varv++
     dom = await agent(granskaPrompt(nr, fran, punkter, rek()), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
     if (!dom) { hinder = 'granskaren avbröts'; break }
-    if (godkant(dom)) break
-    punkter = allaPunkter(dom)
-    log(`${nr}: granskaren sa nej (varv ${varv} av ${VARV}), ${punkter.length} punkter`)
-    if (varv === VARV) { hinder = `granskaren sa nej ${VARV} gånger`; break }
+    if (godkant(dom) && !pg.nej.length) break
+    punkter = [...pg.nej, ...(godkant(dom) ? [] : allaPunkter(dom))]
+    log(`${nr}: granskaren eller provgranskaren sa nej (varv ${varv} av ${VARV}), ${punkter.length} punkter`)
+    if (varv === VARV) { hinder = `granskaren eller provgranskaren sa nej ${VARV} gånger`; break }
     const nytt = stadat(await agent(byggPrompt(nr, punkter, fran, rek()), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') }))
     if (!nytt) { hinder = 'byggaren avbröts'; break }
     bygge = { ...nytt, fran }
     taFraga(nytt)
     if (nytt.fraga && !nytt.fragaBygd) { hinder = 'byggaren behöver Björns svar'; break }
     if (!nytt.klar) { hinder = 'rättningen blev inte klar'; break }
+    pg = await provgranska(bygge)
+    bygge.till = pg.till
   }
   const rad = { steg: nr, varv, commit: bygge.till, scenario: bygge.scenario, undantag: dom ? dom.undantagTal : 'saknas', tillBjorn: dom ? dom.tillBjorn : '' }
   if (!hinder && godkant(dom)) {
@@ -245,4 +284,4 @@ for (const nr of STEG) {
 const ejBorjade = STEG.slice(ut.length)
 if (stopp) log(`Kedjan stannade: ${stopp}${ejBorjade.length ? `; inte påbörjade: ${ejBorjade.join(', ')}` : ''}`)
 // chatten som startade workflowet ger Björn en rad per steg: granskarens svar (tillBjorn) och talet för undantag, de nya korten och, om kedjan stannade, varför
-return { steg: ut, kort, nyaSteg: lage.nyaSteg, besvarade: lage.besvarade, stopp, ejBorjade }
+return { steg: ut, kort, prov, nyaSteg: lage.nyaSteg, besvarade: lage.besvarade, stopp, ejBorjade }
