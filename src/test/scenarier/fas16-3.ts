@@ -10290,7 +10290,7 @@ SCENARIER.buskbygge = {
 };
 
 SCENARIER.bjornlarm = {
-  text: 'Steg 16.3.191: rollerna när björnen är riktigt nära. Med björnen 20 rutor utanför byn hörs ropet, men ingen gömmer sig eller tar vapen, och en björnjakt kan börja. Kommer den inom BJORNMOTE.hotNara rutor från husen, eller från ett tamdjur på bete, gömmer sig ett barn och en svag vuxen för björnen, och en modig vuxen väntar med vapen. När björnen har gått går alla tillbaka till vardagen; de som minns ropet tar sin roll igen om den kommer tillbaka, men inte den som glömt det',
+  text: 'Steg 16.3.191: rollerna när björnen är riktigt nära. Med björnen 20 rutor utanför byn hörs ropet, men ingen gömmer sig eller tar vapen, och en björnjakt kan börja. Kommer den inom BJORNMOTE.hotNara rutor från husen, eller från ett tamdjur på bete, gömmer sig ett barn och en svag vuxen för björnen, och en modig vuxen väntar med vapen. När björnen har gått går alla tillbaka till vardagen; de som minns ropet tar sin roll igen om den kommer tillbaka, men inte den som glömt det. Den som törsten tär på dricker medan björnen är nära men inte anfaller (steg 16.3.531)',
   lang: true,
   kor: () => {
     const { BJORNMOTE, LARM } = SIM;
@@ -10348,6 +10348,10 @@ SCENARIER.bjornlarm = {
     const vid20 = prov(s, langt, 20);
     // vid husen
     const hus = SIM.cloneState(s), husNara = prov(hus, nara, 2), husBort = prov(hus, langt, 10), husLugn = prov(hus, langt, 30), husIgen = prov(hus, nara, 2);
+    // björnen står kvar vid husen men anfaller inte (steg 16.3.531): den som törsten tär på går och dricker, den som bara är törstig tar sin roll
+    const vidHusen = SIM.cloneState(s); prov(vidHusen, nara, 2);
+    const torstig = (torst: number, health: number) => { const b = SIM.cloneState(vidHusen); return [modig, folk[2]!, folk[3]!].map(q => { const p = id(b, q); Object.assign(p, { torst, health }); p.task = undefined; SIM.chooseTask(b, p); return (p.task as SIM.Task | undefined)?.act ?? '-'; }); };
+    const barTorst = torstig(0.1, 1), torstTar = torstig(0, 0.4), VATTEN = ['dricka', 'dryck', 'smalta', 'ata_sno'], ROLL = Object.values(SIM.ROLLACT) as string[];
     // den som glömt ropet: björnen har hållit sig borta i LARM.tim timmar
     prov(hus, langt, 10); const glomt = prov(hus, langt, LARM.tim * 60), minns = living(hus).filter(p => p.larm?.bjorn && !p.larm.bjorn.slut).length, sen = prov(hus, nara, 2);
     // vid ett får på bete långt utanför byn
@@ -10367,6 +10371,7 @@ SCENARIER.bjornlarm = {
       [`ingen gömmer sig eller tar vapen på 20 minuter (${vid20.flest})`, vid20.flest === 0],
       [`en björnjakt kan börja (${jagare.length} jägare), och de går dit också när björnen är nära (${gar})`, jagare.length >= 2 && gar === jagare.length],
       [`${BJORNMOTE.hotNara - 2} rutor från byn: barnet ${husNara.barnRoll}, den svaga ${husNara.svagRoll}, den modiga ${husNara.modigRoll} med spjutet (${husNara.vapen})`, rollerna(husNara) && husNara.vapen],
+      [`björnen är kvar vid husen men anfaller inte: de som bara är törstiga tar sin roll (${barTorst.join(', ')}), och de som törsten tär på går och dricker (${torstTar.join(', ')})`, barTorst.every(a => ROLL.includes(a)) && torstTar.every(a => VATTEN.includes(a))],
       [`barnets handling heter "${husNara.namn}"`, husNara.namn === 'Gömmer sig för björnen'],
       [`när björnen har gått är alla tillbaka i vardagen efter tio minuter (${husBort.kvar}) och stannar där (${husLugn.flest})`, husBort.flest > 0 && husBort.kvar === 0 && husLugn.flest === 0],
       [`kommer den tillbaka tar de sin roll igen (${husIgen.barnRoll}, ${husIgen.svagRoll}, ${husIgen.modigRoll})`, rollerna(husIgen)],
