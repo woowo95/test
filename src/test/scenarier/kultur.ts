@@ -1714,7 +1714,7 @@ const gift = (s: SIM.State, a: SIM.Person, b: SIM.Person) => {
 };
 // alla i folk tycker om varandra fullt ut
 export const allaGillar = (s: SIM.State, folk: SIM.Person[]) => { for (const q of folk) for (const r of folk) if (q !== r) SIM.getRel(s, q, r).op = 100; };
-function satLedare(s: SIM.State, l: SIM.Person, mer: Partial<NonNullable<SIM.State['styre']>> = {}): asserts s is SIM.State & { styre: NonNullable<SIM.State['styre']> } {
+export function satLedare(s: SIM.State, l: SIM.Person, mer: Partial<NonNullable<SIM.State['styre']>> = {}): asserts s is SIM.State & { styre: NonNullable<SIM.State['styre']> } {
   s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: ['rang'], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1, pabud: {} as never, ...mer };
 }
 const medLedare = (seed = 6, start = START) => {
@@ -4728,7 +4728,7 @@ SCENARIER.vinterpals = {
 };
 
 SCENARIER.dryckval = {
-  text: 'Dryckernas register (steg 10.7.23): varje dryck är en rad i VATSKOR med hur mycket den släcker, om den värmer, hur gärna den dricks mot törsten och på kvällen och hur stark den är. Mot törsten dricker man det med högst värde plus smaken, på kvällen det med högst kvällsvärde, och kvällsdrycken är en chans per tid',
+  text: 'Dryckernas register (steg 10.7.23): varje dryck är en rad i VATSKOR med hur mycket den släcker, om den värmer, hur gärna den dricks mot törsten och på kvällen och hur stark den är. Mot törsten dricker man det med högst värde plus smaken, på kvällen det med högst kvällsvärde, och kvällsdrycken är en chans per tid. Örtteet (steg 16.3.504) är en dryck mot törsten som den som fryser tar före vattnet, och den som är varm bara när inget annat finns',
   kor: () => {
     const s = rikDag(3), p = vuxna(s)[0]!;
     const kruka = (v: SIM.VatskaId, k = 'lerkruka_stor') => { const t = SIM.addTool(s, k, p); t.hos = undefined; SIM.fyllVatska(s, v, 4, t); return t; };
@@ -4751,6 +4751,19 @@ SCENARIER.dryckval = {
     // ölet släcker lite törst och ger rus
     p.torst = 0.2; p.rus = 0; SIM.drickHemma(s, p, 'ol');
     const ol = p.torst > 0.2 && (p.rus ?? 0) > 0;
+    // teet mot törsten (steg 16.3.504): samma törstige väljer själv vad hen gör, med de krukor byn har, och dricker klart
+    const te = (warm: number, krukor: SIM.VatskaId[], sjuk = false) => {
+      const b = rikDag(3), q = vuxna(b)[0]!;
+      tandEld(b, 3);
+      for (const v of krukor) { const t = SIM.addTool(b, 'lerkruka_mellan', q); t.hos = undefined; SIM.fyllVatska(b, v, 4, t); }
+      Object.assign(q, { warm, torst: 0.3, hunger: 1, rest: 1, toa: 1, social: 1, te: undefined, task: undefined });
+      if (sjuk) { q.torst = 0.7; SIM.insjukna(b, q, 'magsjuka', 'i provet'); q.sjuk!.tecken = b.now; const w = undefined as unknown as SIM.Skada; if (SIM.VARD.te!.krav(b, q, w, q)) SIM.VARD.te!.gor(b, q, q, w); return { q, val: 'te', torst: q.torst, varme: q.warm - warm, b }; }
+      const val = SIM.dryckFor(b, q), t0 = q.torst; let w0 = q.warm, w1 = q.warm;
+      SIM.chooseTask(b, q); const act = (q.task as SIM.Task | undefined)?.act;
+      korTills(b, () => { if (q.torst > t0 + 0.1) { w1 = q.warm; return true; } w0 = q.warm; return false; }, 900);
+      return { q, b, val, act, torst: q.torst, varme: w1 - w0, kvar: Object.fromEntries(krukor.map(v => [v, SIM.vatskaAv(b, v)])) as Record<string, number> };
+    };
+    const frusen = te(SIM.KROPP.fryser - 0.02, ['vatten', 'te']), varm = te(1, ['vatten', 'te']), bara = te(1, ['te']), sjuk = te(1, ['te'], true);
     return [
       [`mot törsten tar man saften före det kokta vattnet (${forst})`, forst === 'saft'],
       [`med avsmak för saft tar man det kokta (${avsmak})`, avsmak === 'kokt'],
@@ -4759,6 +4772,10 @@ SCENARIER.dryckval = {
       ['varje dryck har en rad, och bara de med alkohol tas på kvällen', rader],
       [`kvällsdrycken är en rad i fritidens dragning på kvällen (${rad?.nar}, vikten ${vikt.toFixed(2)})`, rad?.nar === 'natt' && Math.abs(vikt - forv) < 1e-9 && vikt > 0],
       ['ölet släcker lite törst och ger rus', ol],
+      [`den törstige som fryser väljer teet före vattnet (${frusen.val}, ${frusen.act}; kvar: ${frusen.kvar?.te} te, ${frusen.kvar?.vatten} vatten) och blir mindre törstig (0,3 → ${frusen.torst.toFixed(2)}) och varmare (+${frusen.varme.toFixed(2)})`, frusen.val === 'te' && frusen.act === 'dryck' && frusen.kvar?.te === 3 && frusen.kvar.vatten === 4 && frusen.torst > 0.7 && frusen.varme > SIM.TE.varm / 2],
+      [`den törstige som är varm väljer vattnet när båda finns (${varm.val}, ${varm.act}; kvar: ${varm.kvar?.te} te, ${varm.kvar?.vatten} vatten)`, varm.val === 'vatten' && varm.act === 'dryck' && varm.kvar?.te === 4 && varm.kvar.vatten === 3],
+      [`finns bara teet dricker den varme det hemma (${bara.val}, ${bara.act}), och en del släcker halva törsten (0,3 → ${bara.torst.toFixed(2)})`, bara.val === 'te' && bara.act === 'dryck' && bara.kvar?.te === 3 && Math.abs(bara.torst - 0.3 - SIM.DRYCK.teSlacker) < 0.02],
+      [`den sjukes te hjälper motståndet som förut (${SIM.teFaktor(sjuk.b, sjuk.q, SIM.SJUK.lakeort).toFixed(2)} gånger) och släcker törst`, SIM.teFaktor(sjuk.b, sjuk.q, SIM.SJUK.lakeort) > 1 && sjuk.torst > 0.99],
     ];
   },
 };

@@ -110,6 +110,9 @@ export const UPPLEVELSER = {
   barnDod: { ikon: 's_dod', text: 'Miste {om}', kort: 'Miste ett barn', chans: 0.9, e: [{ empati: 1 }, { empati: -1 }, { flit: -1 }, { mod: -1 }], vem: 'vuxen', sed: { barn: 2 }, vuxenTal: true, ande: true, tung: true },
   ledFramgang: { ikon: 'ledarskap', text: 'Ledde byn till framgång', chans: 0.7, e: [{ karisma: 1 }, { mod: 1 }, { empati: -1 }], vem: 'vuxen', sed: { rang: 2 }, vuxenTal: true },
   ledFordarv: { ikon: 'b_skam', text: 'Ledde byn i fördärvet', chans: 0.7, e: [{ mod: -1 }, { empati: 1 }, { karisma: -1 }], vem: 'vuxen', sed: { rang: -2 }, vuxenTal: true, ande: true },
+  // makten (steg 16.3.502, rost.ts): den som blev av med ledarskapet mot sin vilja, och den som ledde sidan som vann striden om det
+  stortad: { ikon: 'stortad', text: 'Störtades som ledare', chans: 0.7, e: [{ aggression: 1 }, { flit: 1 }], vem: 'vuxen', vuxenTal: true },
+  vannMakten: { ikon: 'vannMakten', text: 'Vann striden om ledarskapet', chans: 0.7, e: [{ mod: 1 }, { karisma: 1 }], vem: 'vuxen', vuxenTal: true },
   drabbad: { ikon: 'l_fara', text: 'Drabbades själv av {om}', chans: 0.5, e: [{ uthallighet: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
   vargbett: { ikon: 'varg', text: 'Överlevde ett vargbett', chans: 0.5, e: [{ mod: -1 }, { uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
   fallde: { ikon: 'yxa', text: 'Fällde en varg', chans: 0.5, e: [{ mod: 1 }, { aggression: 1 }], vem: 'bada', sed: { forsiktighet: -1 }, vuxenTal: true },

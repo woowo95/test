@@ -111,14 +111,12 @@ Kvar från 16.1:
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
 
-## Röda på r163-hop2 (de korta scenarierna, cc0de39e)
+## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
 - verkstad (kortet b16-3-mobelprov) och forsoning (kortet b16-3-forsoning): väntar på Björns svar.
 - rovarstrid (kortet b16-3-rovarstrid, röd i 6 av 140 slumpföljder) och stridplats (kortet b16-3-477, röd i 12 av 20): gröna i den vanliga följden, väntar på Björns svar.
-- aterbygge: bara raden om lagerplatserna. Den blir grön av 16.3.482, som väntar på Björns svar.
-- vackthusreg: en väckt by lägger ut alla 1 200 portioner mat, men i en av provets byar räknas bara 869. Var rött redan på 9174aabf. Rättas på r163-relation.
-- flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas på r163-motor.
-- strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.537 på r163-prov.
+- flodrest: en som är instängd av översvämningen väljer att tända elden om och om igen (vakten). Rättas i 16.3.537 på r163-motor.
+- strakbuske: slump, buskarna i gångstråken röjs inte alltid inom 5 dygn (5 år i spelet). Rättas i 16.3.540 på r163-prov.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
 
 ## Fasens Balans: arbeten som inte hinns med på dagen (efter ihopslagningen av 16.3)
@@ -141,6 +139,34 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.501 Den som har träben eller krycka går igen
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.502 Den störtade och den som vann makten
+
+- `koll` och `likhet` tillsammans med de andra stegen i 16.3.
+
+## Steg 16.3.503 Blödningen efter födseln
+
+- `npm run likhet`: modern blöder, vårdas och kan dö efter födseln. Inte körd i molnet.
+- Till fasens Balans: hur många mödrar som dör i förloppet blodning med vanlig vård. Flödet (`HALSA.fodselBlod` 2) valdes så att det blir ungefär som den gamla engångsrisken (5,7 av 40 mödrar): 3 av 40 dog i byar med remsor och mossa, och 9 av 40 i en mätning där tre byar saknade förband. Utan hjälp dog alla. Mät i de stora byarna i `npm run balans`.
+
+## Steg 16.3.504 Teet släcker törst
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
+- Till fasens Balans: om teet räcker till de sjuka när det också dricks mot törsten (`DRYCK.teVarde` 0,65 och målet `vill: 2` i `koka_te`).
+
+## Steg 16.3.513 Bryggan står under vatten vid översvämning
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (i byar utan brygga, eller utan översvämning, ska spelet vara oförändrat). Inget sparat fält ändras. För långa för molnet; scenariot `bryggflod` är grönt.
+
+## Steg 16.3.514 Djuret i snaran och buren är ett riktigt djur
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas i byar med snaror och burar). Inget sparat fält ändras. För långa för molnet; scenariot `falldjur` är grönt.
+- Balansen: snaran och buren mättes i tolv kartor utan by. Där byn jagat ut hararna (beståndet under 0,1) fångar snarorna nästan inget längre, som avsett; se i fasens Balans om småviltet räcker.
+
+## Steg 16.3.515 Fåglarna har ett bestånd
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas: fågelflockarnas storlek följer beståndet i `s.vilt.fagel`, som är 1 i en gammal by). För långa för molnet; scenariot `fagelbestand` är grönt.
+- Balansen: fågelbeståndet växer med `FAGEL.vaxer` 0,5 och `FAGEL.invandrar` 0,1 om dygnet, mellan rådjuret (0,1 och 0,02) och haren (1 och 0,1). Se i fasens Balans hur många fåglar byarna fäller och om flockarna hinner växa till sig.
 
 ## Steg 16.3.448 Projekten och husen vägs mot de andra raderna på Förbättra (ändrar byarna)
 

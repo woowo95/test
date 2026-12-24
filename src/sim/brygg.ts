@@ -24,7 +24,7 @@ import { RECEPTVATTEN, harReceptVatten, narmast, taReceptVatten } from './agande
 import { KARARBETEN, VATSKOR, fyllVatska, karRymmer, ledigFor, ledigaFor, slagFor, taVatska, vatskaAv, VATSKEMAL, VatskaId } from './vatskor';
 import { knows } from './teknik';
 import { olTillKyrkan } from './kyrka';
-import { BYN, kyrkaId, lends } from './egendom';
+import { BYN, kyrkaId, lends, sumOf } from './egendom';
 
 export const BRYGG = balans('brygg', {
   prepMin: 3, // så många minuter tar det att lägga en sats i karet
@@ -155,9 +155,10 @@ export const MALTKORN = 'maltkorn'; // det blötta kornet som hänger på torkst
 export function maltaKlar(s: State, p: Person, ref?: number) {
   const ts = torkarna(s).filter(x => !skaBort(x)), t = ts.find(x => x.id === ref) ?? ts[0];
   if (!t || getable(s, p, 'korn') < BRYGG.maltKorn) return;
-  const ag = takeMaterial(s, p, 'korn', BRYGG.maltKorn);
-  (t.tork ??= []).push({ k: MALTKORN, n: BRYGG.maltKorn, t: s.now, ag: { ...ag } });
-  count(s, 'maltat', BRYGG.maltKorn);
+  const ag = helaAv(s, 'korn', takeMaterial(s, p, 'korn', BRYGG.maltKorn, false, undefined, { blot: 0, hela: true })), n = sumOf(ag); // hela korn, så många som togs (steg 16.3.534)
+  if (n < 1) return;
+  (t.tork ??= []).push({ k: MALTKORN, n, t: s.now, ag: { ...ag } });
+  count(s, 'maltat', n);
 }
 // ölet (steg 9.6.13): byn kommer på det när den har korn och har gjort vin några gånger
 export function olUpptackt(s: State) {
@@ -250,7 +251,7 @@ import { TORK, torkarna } from './matlagning';
 import { utsadeKrok } from './ratter';
 import { TEK, upptack } from './teknik';
 import { rnd } from './slump';
-import { amountOf } from './lager';
+import { amountOf, helaAv } from './lager';
 import { brannKrok, eldKan, stationBrinner } from './stationseld';
 import { specialSats } from './special';
 import { ageIndex } from './tid';

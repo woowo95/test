@@ -8,6 +8,7 @@ import { gastNyckel } from './gastliv';
 import { stepDelning } from './delning';
 import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
 import { kyrkaId } from './egendom';
+import { helaHangande } from './matlagning';
 import { newTing } from './agande';
 import { BYN } from './egendom';
 import { isTool } from './saker';
@@ -439,6 +440,7 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const k of s.hist?.kronika ?? []) k[1] = ar(k[1]);
     for (const p of s.people) if (p.task?.why) p.task.why = ar(p.task.why);
   }],
+  [102, 'det som hänger och torkar eller röks är hela saker (steg 16.3.534): delarna av samma sak i samma station läggs ihop, och resten blir påbörjad hos ägarna som i förrådet', s => helaHangande(s)],
   [SVAMP_V, 'spelet har två sorters svamp (steg 16.3.466): flugsvampen blir giftsvamp överallt i byn, lika många och med samma ägare, och kunskapen om den blir den om giftsvampen. Giftsvampen som låg gömd bland svampen i bördorna heter svampgift. Platserna i skogen tas bort före uppgraderingarna (utanLager)', s => {
     const gomd = (o: Record<string, unknown> | undefined) => { if (o && 'giftsvamp' in o) { o.svampgift = o.giftsvamp; delete o.giftsvamp; } };
     for (const o of [s.forbruk, ...Object.values(s.actForbruk ?? {}), ...Object.values(s.delar ?? {}), ...s.people.flatMap(p => [p.task?.items, p.task?.cond, p.task?.ag])]) gomd(o as Record<string, unknown> | undefined);
