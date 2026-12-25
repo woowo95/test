@@ -17958,3 +17958,41 @@ SCENARIER.djurlager = {
     return koll;
   },
 };
+
+SCENARIER.svagmat = {
+  lang: true,
+  text: 'Steg 16.3.577: den som är för svag för att orka något (KROPP.svag) och inte får ta av maten i förrådet får den buren till sig av friska grannar, som den som inte kan gå (kanInteHamta i halsa.ts, arbetet barmat). Får hen ta av maten går hen dit själv, och en by utan mat räddar hen inte',
+  kor: () => {
+    const N = [1, 2, 3, 4], koll: Koll[] = [];
+    type Mat = 'byns' | 'grannarnas' | 'ingen';
+    // en vuxen på 53 år utan släkt och vänner, svag och utan mättnad, sent på kvällen (som i by 1511), och friska grannar
+    const by = (fro: number, mat: Mat, halsa0 = 0.35) => {
+      const s = SIM.createState(fro, START); klockan(s, 22);
+      const vuxna = living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!;
+      for (const q of living(s)) { if (q === p) continue; if (q.partner === p.id) q.partner = undefined; if (q.mother === p.id) q.mother = undefined; if (q.father === p.id) q.father = undefined; SIM.getRel(s, p, q).op = 0; }
+      p.partner = p.mother = p.father = undefined; p.born = s.now - 53 * SIM.DAY;
+      setFood(s, 0);
+      if (mat === 'byns') setFood(s, 143);
+      else if (mat === 'grannarnas') { const n = Math.floor(143 / (vuxna.length - 1)); for (const q of vuxna) if (q !== p) SIM.put(s, 'bar', n, { [q.id]: n }); }
+      SIM.touch(s);
+      Object.assign(p, { health: halsa0, hunger: 0, torst: 1, warm: 1, rest: 0.6, task: undefined });
+      return { s, p };
+    };
+    // åtta timmar (fyra månader i spelet): lever hen, hur många gånger fick hen mat buren till sig, och åt hen själv?
+    const folj = (fro: number, mat: Mat) => {
+      const { s, p } = by(fro, mat); let buren = 0, sjalv = 0, forr = p.hunger, b0 = 0; // (bara hen är svag, så maten som bärs till en sjuk är hens)
+      kor(s, 8, () => { const b = s.stat?.['bar mat till sjuk'] ?? 0, fick = b > b0; b0 = b; if (p.hunger > forr + 0.05) { if (fick) buren++; else sjalv++; } forr = p.hunger; });
+      return { lever: living(s).includes(p), buren, sjalv, orsak: p.cause, halsa: p.health };
+    };
+    const g = N.map(f => folj(f, 'grannarnas')), b = N.map(f => folj(f, 'byns')), u = N.map(f => folj(f, 'ingen')), antal = (r: typeof g) => r.filter(x => x.lever).length;
+    koll.push([`grannarna äger maten: den svaga lever efter åtta timmar i ${antal(g)} av ${N.length} byar (${g.map(x => x.lever ? `hälsan ${x.halsa.toFixed(2)}` : `dog av ${x.orsak}`).join(', ')})`, antal(g) === N.length]);
+    koll.push([`och hen fick maten buren till sig (${g.map(x => x.buren).join(', ')} gånger)`, g.filter(x => x.buren > 0).length >= N.length - 1]);
+    koll.push([`byns mat: den svaga får ta av den och lever i ${antal(b)} av ${N.length} byar, och åt själv (${b.map(x => x.sjalv).join(', ')} gånger)`, antal(b) === N.length && b.every(x => x.sjalv > 0)]);
+    koll.push([`en by utan mat räddar inte den svaga (lever i ${antal(u)} av ${N.length}; ${u.map(x => x.orsak ?? '-').join(', ')})`, antal(u) === 0 && u.every(x => /svält/.test(x.orsak ?? ''))]);
+    // vem som får mat buren: den svaga, inte den friska som är lika hungrig, och ingen när hungern är liten
+    const valt = (halsa0: number, hunger: number) => { const { s, p } = by(1, 'grannarnas', halsa0); p.hunger = hunger; return living(s).filter(q => q !== p && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.matTillFange(s, q)?.ref === p.id).length; };
+    const svag = valt(0.35, 0), frisk = valt(1, 0), matt = valt(0.35, 0.9);
+    koll.push([`en främling går med mat till den svaga (${svag} vill), men inte till den friska som är lika hungrig (${frisk}) eller den svaga som är mätt (${matt})`, svag > 0 && frisk === 0 && matt === 0]);
+    return koll;
+  },
+};

@@ -323,7 +323,7 @@ export function matTillFange(s: State, p: Person): { spot: { x: number; y: numbe
   }
   if (!best) return undefined;
   const spot = fangelseKrok.matStack(s, p, ved); // det närmaste i förrådet där det ligger mat eller ved (sätts av steg.ts)
-  return spot ? { spot, ref: best.id, why: ved ? `Hämtar ved åt ${best.name}, som fryser i fängelset` : `Hämtar mat åt ${best.name}, som ${best.fange ? 'sitter i fängelset' : best.svimmat ? 'är medvetslös' : best.foder ? 'föder barn' : hallsAvSar(s, best) ? 'hålls kvar av sitt sår' : 'inte kan gå'}`, ...(ved ? { ved: true as const } : {}) } : undefined;
+  return spot ? { spot, ref: best.id, why: ved ? `Hämtar ved åt ${best.name}, som fryser i fängelset` : `Hämtar mat åt ${best.name}, som ${best.fange ? 'sitter i fängelset' : best.svimmat ? 'är medvetslös' : best.foder ? 'föder barn' : hallsAvSar(s, best) ? 'hålls kvar av sitt sår' : kanGa(best) ? 'är för svag för att hämta själv' : 'inte kan gå'}`, ...(ved ? { ved: true as const } : {}) } : undefined;
 }
 // maten eller veden är tagen (KLAR i steg.ts): en hel portion av det som finns, eller en ved, och den bärs till fången
 export function matTagen(s: State, p: Person, t: import('./typer').Task) {

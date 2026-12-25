@@ -433,8 +433,9 @@ export function trycker(s: State, p: Person, id: number) {
 // annan gör det. När blodet stannat går hen själv
 export const hallsAvSar = (s: State, p: Person) => (p.skador ?? []).some(w => stor(w) && w.b > 0 && (trycker(s, p, p.id) || w.tr !== undefined && trycker(s, p, w.tr)));
 // den som inte kan hämta själv och får vatten och mat buret till sig (vattenVal i torst.ts, matTillFange i fangelse.ts): den som inte
-// kan gå eller föder, när hen är hemma (annars bärs hen hem), och den som hålls kvar av sitt sår, där hen är
-export const kanInteHamta = (s: State, p: Person) => (!kanGa(p) || !!p.foder) && hemma(s, p) || hallsAvSar(s, p);
+// kan gå, föder eller är för svag för att orka något (forSvag, steg 16.3.577), när hen är hemma (annars bärs hen hem), och den som
+// hålls kvar av sitt sår, där hen är. Den svaga som får ta av maten i förrådet går ändå dit när hungern driver (raden hungrig i val.ts)
+export const kanInteHamta = (s: State, p: Person) => (!kanGa(p) || !!p.foder || forSvag(p)) && hemma(s, p) || hallsAvSar(s, p);
 // efter graden när såret kom (g0, steg 15.1.103): ett stort sår som läker blir inte medelstort och levrar sig inte
 export const sarStorlek = (w: Skada) => (g => g < HALSA.vardFel ? 'litet' : g < HALSA.storSar ? 'medelstort' : 'stort')(blodGrad(w));
 // timmar tills hen förblöder med den blödning hen har nu (Infinity när ingen blöder). Räknas varje slag (kortet och notisen)
@@ -467,6 +468,8 @@ export function halsa(p: Person) {
   if (b >= 1 && !p.skador?.length && !p.men?.length) return p.health;
   return Math.max(0, Math.min(p.health, (b - HALSA.blodDod) / (1 - HALSA.blodDod), 1 - HALSA.smarta * smarta(p), 1 - infektion(p)));
 }
+// för svag för att orka något: hen lägger sig (raden svag i val.ts)
+export const forSvag = (p: Person) => halsa(p) < KROPP.svag;
 // mätt och inte törstig: såren läker fullt, blodet kommer tillbaka och hälsan stiger (halsaLage i steg.ts)
 export const lakerFullt = (p: Person) => p.hunger > KROPP.lakerMat && p.torst > TORST.laker;
 // ---------- det som syns (personrutan och fliken Hälsa, steg 2.5.3) ----------
