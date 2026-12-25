@@ -31,7 +31,7 @@ import { ORT, berattaOrt, describeOrt, ortBleknar } from './ort';
 // rik plats ger (toppOf i fynd.ts) och säkerheten (c) går från 0 till 1. Hur nära ett område ligger lägret står i PLATS
 export const MINNE = balans('minne', {
   prisNyhet: 2, // ett pris som är en nyhet väger så här mycket i samtalet (ett gammalt 1)
-  max: 20, // så många lärdomar minns man högst; det minst säkra trängs undan
+  max: 40, // så många lärdomar minns man högst; det minst säkra trängs undan. Så högt att glömskan styr och inte taket (steg 16.3.539)
   faraVikt: 2, // en rädsla, och minnet av högvattnet (steg 3.8.7), räknas så här många gånger så säker när det trängs undan ...
   vattenVikt: 2, // ... och vattnet, rent eller smutsigt (steg 9.9.5 och 10.2.42): man vet sällan mer än ett par ställen att dricka
   rik: 0.6, // en plats är rik (värde 1, gott om) när den ger så här stor del av det bästa som finns
