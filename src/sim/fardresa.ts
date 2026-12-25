@@ -22,11 +22,11 @@ import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
 import { tamArt, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv } from './fordon';
-import { lastFartAv, orkFart, resFart, resSnoFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, type vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaNu, letaTaktVid, letaText, letaValAv, letaVet, margAv, matPerResenar, matUtfall, resNod, seddVag, traktLista, type LetaLage, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap, vagBas } from './resa';
+import { lastFartAv, orkFart, resFart, resSnoFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, type vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hemVagen, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaNu, letaTaktVid, letaText, letaValAv, letaVet, margAv, matPerResenar, matUtfall, resNod, seddVag, traktLista, type LetaLage, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap, vagBas } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD, type Fardsatt } from './varldmark';
-import { kostnader, vagMellan, vagRutor } from './vagval';
+import { kostnader, vagRutor } from './vagval';
 import { radensPlatser, radKanner } from './ort';
 import { FOOD } from './saker';
 import { KROPP, count } from './folk';
@@ -327,8 +327,8 @@ export function fardMatLage(s: State, vl: Varlden, f: RadFard, _t: number): MatL
 }
 export function fardMatslutVal(s: State, vl: Varlden, f: RadFard, t: number) {
   const l = fardMatLage(s, vl, f, t), som = { skede: f.gar === 'ut' ? 'ute' : 'hemat' } as Sallskap;
-  const v = varldMark(s), hem = byPlats(vl, f.fran), vag = v && hem && f.gar === 'ut' && f.vg?.ruta !== undefined ? vagMellan(vl, v, f.vg.ruta, hem.y * v.w + hem.x, fardsattAv(f), t) : undefined;
-  l.ut = matUtfall(s, l, fardLetaLage(s, vl, f, t), vag && vagRutor(vag, v!.w));
+  const v = varldMark(s), hem = byPlats(vl, f.fran);
+  l.ut = matUtfall(s, l, fardLetaLage(s, vl, f, t), f.gar === 'ut' && v && hem ? hemVagen(s, f.vg?.ruta, hem.y * v.w + hem.x, fardsattAv(f)) : undefined);
   return { l, val: MATSLUT_IDS.filter(id => MATSLUT[id]!.kan?.(l, som) ?? true).map(id => ({ id, sc: MATSLUT[id]!.sc(l) })).sort((a, b) => b.sc - a.sc) };
 }
 export const FARDKROK: { vand?: (s: State, vl: Varlden, f: RadFard, t: number) => void } = {}; // byhandling.ts: färden vänder hem härifrån
