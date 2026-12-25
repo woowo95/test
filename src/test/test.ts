@@ -150,6 +150,7 @@ for (const [namn, i] of Object.entries(IAKTTAGARE)) {
   if (fel.length) process.exitCode = 1;
 }
 
+for (const b of allaBitar) for (const x of b.kanda) console.log(`Känd slinga, by ${b.seed}: ${x}`);
 console.log(vakter.length ? 'VAKTER LARMAR:\n  ' + vakter.join('\n  ') : 'Vakter: inga fel.');
 if (vakter.length) process.exitCode = ALLVARLIGT; // kedjan stannar: något omöjligt har hänt i byarna
 
