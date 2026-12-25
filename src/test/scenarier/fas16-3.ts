@@ -6574,16 +6574,20 @@ SCENARIER.fardfart = {
     // vagnens väg är lika lång som gångens, så att det bara är farten som skiljer
     const vagnKan = (r: SIM.VarldRad, g: SIM.VarldRad) => { const d = (fs: 'fots' | 'vagn') => SIM.vagDygn(s0, rutaAv(r), rutaAv(g), fs)?.dygn; return d('vagn') !== undefined && Math.abs(d('vagn')! - d('fots')!) < 0.01; };
     const rader = vl0.rader!.filter(q => q.nr !== vl0.huvud && SIM.lever(vl0, q) && SIM.BYSORTER[q.sort].barn);
-    const par = rader.flatMap(r => SIM.radGrannar(vl0, r).filter(g => g.nr !== vl0.huvud && SIM.lever(vl0, g)).map(g => ({ r, g, d: SIM.byPlats(vl0, r.nr)?.grannar?.find(x => x.nr === SIM.byPlats(vl0, g.nr)?.nr)?.dygn ?? Infinity }))).filter(x => x.d >= 1 && isFinite(x.d) && vagnKan(x.r, x.g)).sort((a, b) => a.d - b.d)[0]!;
+    const vagar = rader.flatMap(r => SIM.radGrannar(vl0, r).filter(g => g.nr !== vl0.huvud && SIM.lever(vl0, g)).map(g => ({ r, g, d: SIM.byPlats(vl0, r.nr)?.grannar?.find(x => x.nr === SIM.byPlats(vl0, g.nr)?.nr)?.dygn ?? Infinity }))).filter(x => x.d >= 1 && isFinite(x.d)).sort((a, b) => a.d - b.d);
+    const par = vagar.find(x => vagnKan(x.r, x.g))!;
+    // flyttfärden och handelsfärden bredvid den går den närmaste vägen dit de som flyttar får ihop maten och vattnet; annars ställs flytten in (steg 16.3.557)
+    const t7 = Math.floor(s0.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * SIM.HOUR;
+    const fl = vagar.find(x => { const s = SIM.cloneState(s0); s.now = t7; SIM.varldTill(s, s.now); return SIM.skickaFlytt(s, s.varld!, x.r.nr, x.g.nr, 3, s.now, x.d, undefined, SIM.flyttGang(x.r)); })!;
     // färderna ger sig av samtidigt i dagsljuset och går utan vägens händelser tills alla är framme
     const ga = (gor: (s: SIM.State, vl: SIM.Varlden) => SIM.RadFard[]) => {
       const s = SIM.cloneState(s0), vl = s.varld!;
-      s.now = Math.floor(s0.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * SIM.HOUR; SIM.varldTill(s, s.now);
+      s.now = t7; SIM.varldTill(s, s.now);
       const fs = gor(s, vl), t0 = s.now, fram = new Map<SIM.RadFard, number>(), fart = fs.map(f => SIM.fardFart(s, vl, f));
       utanHandelser(() => {
         for (let m = 0; m < 30 * 24 * 6 && fram.size < fs.length; m++) {
           s.now += 10 * SIM.MIN; SIM.varldTill(s, s.now);
-          for (const f of fs) if (!fram.has(f) && f.gar !== 'ut') fram.set(f, s.now);
+          for (const f of fs) if (!fram.has(f) && f.gar !== 'ut') fram.set(f, SIM.fardAntal(f, SIM.BYHANDLING.barare) > 0 ? s.now : Infinity); // de som dött på vägen kommer inte fram
         }
       });
       return fs.map((f, i) => ({ fart: fart[i]!, dygn: fram.has(f) ? (fram.get(f)! - t0) / SIM.DAY : Infinity }));
@@ -6592,9 +6596,9 @@ SCENARIER.fardfart = {
     const ny = (s: SIM.State, vl: SIM.Varlden, f: SIM.RadFard) => { (vl.farder ??= []).push(f); SIM.packaFard(s, vl, f); if (!SIM.gaUt(s, vl, f, f.fran, f.till, 'ut')) utan++; return f; };
     // en flyttfärd med tre ur byn (barn och gamla) och en handelsfärd med tre, samma väg
     const [flytt, handel] = ga((s, vl) => {
-      SIM.skickaFlytt(s, vl, par.r.nr, par.g.nr, 3, s.now, par.d, undefined, SIM.flyttGang(par.r));
+      SIM.skickaFlytt(s, vl, fl.r.nr, fl.g.nr, 3, s.now, fl.d, undefined, SIM.flyttGang(fl.r));
       const f = vl.farder![vl.farder!.length - 1]!;
-      return [f, ny(s, vl, { id: 99801, fran: par.r.nr, till: par.g.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + par.d * SIM.DAY, folk: ['A', 'B', 'C'] })];
+      return [f, ny(s, vl, { id: 99801, fran: fl.r.nr, till: fl.g.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + fl.d * SIM.DAY, folk: ['A', 'B', 'C'] })];
     });
     // två färder med två som går och samma tunga last (fyra virke): den ena bär den själv, den andra har den på en vagn med en häst;
     // hela världen är väg, så att vagnen går i full fart på sitt underlag
@@ -6609,20 +6613,21 @@ SCENARIER.fardfart = {
     // (f.g, f.n) och utan packdjur; lasten väger som gruppens saker (gruppKg)
     const [lite, mycket] = ga((s, vl) => [1, 200].map((n, i) => ny(s, vl, { id: 99821 + i, fran: par.r.nr, till: par.g.nr, g: 'sten', n, t0: s.now, t1: s.now + par.d * SIM.DAY, folk: ['A', 'B', 'C'] })));
     // prognosen (fardRisk) för en färd ur byn med barn och gamla mot en med vuxna, till samma mål: farten den väntas gå i och
-    // timmarna på vägen (vattenLangsVagen), och andelen som väntas dö
+    // timmarna på vägen (vattenLangsVagen), och andelen som väntas dö. En långsammare färd får packa
+    // fler vattensäckar, så risken jämförs med de vuxnas packning (samma): vad den väntas kosta i barnens och de gamlas fart
     const prognos = (gang: number) => {
       const s = SIM.cloneState(s0), vl = s.varld!, mal = SIM.byPlats(vl, par.g.nr)!, r = SIM.radNr(vl, par.r.nr)!;
-      let o: Parameters<NonNullable<typeof SIM.FARDMATT.risk>>[1] | undefined;
-      SIM.FARDMATT.risk = (_s, x) => { o = x; };
-      try { const { dod } = SIM.fardRisk(s, vl, r, mal, 1, { hem: false, mat: false, gang }); return { dod, fart: o?.fart ?? 0, dygn: o ? SIM.vattenLangsVagen(s, { ...o, forlust: 0, matForlust: 0 }).tim / 24 : 0 }; } finally { SIM.FARDMATT.risk = undefined; }
+      let o: Parameters<NonNullable<typeof SIM.FARDMATT.risk>>[1] | undefined, fl: Parameters<NonNullable<typeof SIM.FARDMATT.risk>>[2] = { per: [] };
+      SIM.FARDMATT.risk = (_s, x, y) => { o = x; fl = y; };
+      try { const { dod } = SIM.fardRisk(s, vl, r, mal, 1, { hem: false, mat: false, gang }); return { dod, samma: (fart: number) => o ? SIM.vagSkada(s, { ...o, fart }, fl) : NaN, fart: o?.fart ?? 0, dygn: o ? SIM.vattenLangsVagen(s, { ...o, forlust: 0, matForlust: 0 }).tim / 24 : 0 }; } finally { SIM.FARDMATT.risk = undefined; }
     };
-    const pBarn = prognos(SIM.flyttGang(par.r)), pVuxen = prognos(1);
+    const pBarn = prognos(SIM.flyttGang(par.r)), pVuxen = prognos(1), dodSamma = pVuxen.samma(pBarn.fart);
     const d = (x: { fart: number; dygn: number }) => `fart ${x.fart.toFixed(2)}, framme efter ${x.dygn.toFixed(2)} dygn`;
     const pd = (x: { fart: number; dygn: number; dod: number }) => `fart ${x.fart.toFixed(2)}, ${x.dygn.toFixed(2)} dygn, väntas dö ${(x.dod * 100).toFixed(1)} %`;
     return [
       [`handelsfärden med mycket sten bromsas av lasten (${d(mycket!)}), den med lite inte (${d(lite!)})`, mycket!.fart < lite!.fart - 0.05],
       ['handelsfärden med mycket last kommer fram senare än den med lite samma väg', mycket!.dygn > lite!.dygn + 1 / 24 && isFinite(mycket!.dygn)],
-      [`prognosen för en flyttfärd ur byn med barn och gamla (${pd(pBarn)}) räknar fler dygn på vägen än för vuxna samma väg (${pd(pVuxen)})`, pBarn.fart < pVuxen.fart - 0.05 && pBarn.dygn > pVuxen.dygn + 1 / 24 && pBarn.dod >= pVuxen.dod],
+      [`prognosen för en flyttfärd ur byn med barn och gamla (${pd(pBarn)}) räknar fler dygn på vägen än för vuxna samma väg (${pd(pVuxen)}), och med de vuxnas packning väntas minst lika många dö (${(dodSamma * 100).toFixed(1)} %)`, pBarn.fart < pVuxen.fart - 0.05 && pBarn.dygn > pVuxen.dygn + 1 / 24 && dodSamma >= pVuxen.dod - 1e-9],
       [`flyttfärden går i barnens och de gamlas fart (${d(flytt!)}), handelsfärden i en frisk vuxens (${d(handel!)})`, Math.abs(flytt!.fart - Math.min(SIM.RESA.fartBarn, SIM.RESA.fartGammal) * handel!.fart) < 0.05],
       ['flyttfärden kommer fram senare än handelsfärden samma väg', flytt!.dygn > handel!.dygn + 1 / 24 && isFinite(flytt!.dygn)],
       [`färden till fots bromsas av lasten (${d(fots!)}), färden med vagn på väg inte (${d(vagn!)})`, fots!.fart < 1 - 1e-6 && vagn!.fart > fots!.fart + 0.05],
