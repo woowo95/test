@@ -55,7 +55,7 @@ import { varldHandelse } from './varldkronika';
 import { relGlom } from './byrel';
 import { Varlden, varldMark } from './varlden';
 import { DAY, State } from './typer';
-import { RADPRIS, radRikedomUr, radSattMat, radVaror, radVill, VARUGRUPP_IDS, markGrupp } from './priser';
+import { RADPRIS, radRikedomUr, radSattMat, radSattTek, radVaror, radVill, VARUGRUPP_IDS, markGrupp } from './priser';
 
 export const RAD = balans('rad', {
   // maten som håller (steg 15.1.95): så stor del av maten håller i en by som kan torka, röka eller syra, och så många portioner
@@ -257,9 +257,7 @@ export function radKunskap(vl: Varlden, r: VarldRad, n: number) {
     if (varldSlump(vl, r.nr, n, K.tappa + i) < RAD.tappa ** kunniga(r.tal.folk, t.niva, kan.size)) bort.add(t.id);
   });
   if (!ny.length && !bort.size) return;
-  radVaror(r); // (husen och varorna är desamma, men maten kan bli värd mer när byn kan laga den)
-  r.tek = TEKNIK.map(t => t.id).filter(id => (kan.has(id) && !bort.has(id)) || ny.includes(id));
-  r.tal.rikedom = radRikedomUr(r);
+  radSattTek(r, TEKNIK.map(t => t.id).filter(id => (kan.has(id) && !bort.has(id)) || ny.includes(id)));
 }
 
 // ---------- tron (steg 11.3.11) ----------

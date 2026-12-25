@@ -28,11 +28,12 @@ export interface VarugruppDef {
   borjar?: readonly string[]; // sakerna vars id börjar så hör hit (går före mappen)
   saker?: readonly string[]; // de här sakerna hör hit (går före allt annat)
   andel: number; // så stor del av en rads rikedom utom husen vill byn ha i gruppen (maten räknas i portioner för sig)
+  portioner?: true; // gruppen räknas i portioner som går att äta, inte i grundvärde (steg 16.3.455)
 }
 // varugrupperna (steg 11.6.1): kläderna hör till skinn och ull, smycken, tecken, masker och instrument till prydnad, och
 // salt, malt, örter, salvor och rökelse till dryck och salt (det man kryddar, botar och firar med)
 export const VARUGRUPPER = {
-  mat: { andel: 0, namn: 'Mat', ikon: '🍖', mapp: ['Mat'], saker: ['korn', 'mjol', 'radjur', 'vildsvin', 'bjorn', 'slaktfar', 'slaktget', 'slaktko', 'slaktgris', 'vargdel', 'vildsvindel', 'radjurdel', 'bjorndel', 'varg', 'levfar', 'levget', 'levko', 'levoxe', 'levhast', 'kulting', 'levhons', 'rovfron', 'artfron', 'kalfron', 'linfron', 'jordgubbsplanta', 'appelplanta', 'kompost'] },
+  mat: { andel: 0, portioner: true, namn: 'Mat', ikon: '🍖', mapp: ['Mat'], saker: ['korn', 'mjol', 'radjur', 'vildsvin', 'bjorn', 'slaktfar', 'slaktget', 'slaktko', 'slaktgris', 'vargdel', 'vildsvindel', 'radjurdel', 'bjorndel', 'varg', 'levfar', 'levget', 'levko', 'levoxe', 'levhast', 'kulting', 'levhons', 'rovfron', 'artfron', 'kalfron', 'linfron', 'jordgubbsplanta', 'appelplanta', 'kompost'] },
   bransle: { andel: 0.1, namn: 'Bränsle', ikon: '🔥', mapp: ['Bränsle'], saker: ['talg', 'brannolja', 'bivax'] },
   sten: { andel: 0.05, namn: 'Sten och flinta', ikon: '🪨', mapp: ['Sten'], saker: ['huggen_sten'] },
   // metallen (steg 15.3.10): sakerna behåller mappen Sten, så att golvet i grundvärdet håller järnet över flintan
@@ -48,6 +49,7 @@ export type VarugruppId = keyof typeof VARUGRUPPER;
 export const GRUPP = 'grupp:';
 export const gruppSlag = (g: VarugruppId) => GRUPP + g;
 export const VARUGRUPP_IDS = Object.keys(VARUGRUPPER) as VarugruppId[];
+export const iPortioner = (g: VarugruppId) => !!(VARUGRUPPER[g] as VarugruppDef).portioner;
 
 // sakerna som har ett pris: allt med ett grundvärde utom silvret, som är priset självt
 let medPris: string[] | undefined;
@@ -197,7 +199,7 @@ export function radMaten(r: Pick<VarldRad, 'tek'>): RadMat {
 // vad n portioner av radens mat är värda (all dess mat om inget anges), i hela grundvärde: portionerna gånger vad en kostar i snitt
 export const radMatVarde = (r: Pick<VarldRad, 'tek' | 'tal'>, n = r.tal.mat) => Math.round(n * radMaten(r).pris);
 // en enhet i gruppens tillgång, i grundvärde: en portion av maten i byn r
-export const enhet = (g: VarugruppId, r: Pick<VarldRad, 'tek'>) => g === 'mat' ? radMaten(r).pris : 1;
+export const enhet = (g: VarugruppId, r: Pick<VarldRad, 'tek'>) => iPortioner(g) ? radMaten(r).pris : 1;
 // gruppernas tillgång ur det som är kvar av rikedomen när matens värde är draget, för en rad som inte har några (en rad från före v532, en ny rad)
 export function radVaror(r: VarldRad): Partial<Record<string, number>> {
   if (r.varor && r.hus !== undefined) return r.varor;
@@ -213,6 +215,8 @@ export function radVaror(r: VarldRad): Partial<Record<string, number>> {
 export const radSaker = (r: VarldRad) => { const v = radVaror(r); return (r.hus ?? 0) + ovriga().reduce((n, g) => n + (v[g] ?? 0), 0); };
 // rikedomen ur delarna: husen, varorna och maten, som i en by som går i simuleringen (rikedomDelar i varde.ts)
 export const radRikedomUr = (r: VarldRad) => radSaker(r) + radMatVarde(r);
+// radens tekniker blir tek: husen och varorna är desamma, men maten kan bli värd mer när byn kan laga den (steg 16.3.455)
+export function radSattTek(r: VarldRad, tek: string[]) { radVaror(r); r.tek = tek; r.tal.rikedom = radRikedomUr(r); }
 // radens mat blir n portioner, och rikedomen följer (steg 16.3.455)
 export function radSattMat(r: VarldRad, n: number) { radVaror(r); r.tal.mat = Math.max(0, n); r.tal.rikedom = radRikedomUr(r); }
 // det en by i världen vill ha i varje grupp, i samma mått som tillgången
@@ -318,5 +322,5 @@ prisKrok.satt = (s, r, slag, v) => sattRadPris(s, r, slag, v);
 prisKrok.radPris = (s, nr, sl) => { const r = radNr(s.varld ?? {}, nr); return !r ? 1 : sl.startsWith(GRUPP) ? radGruppPaslag(s, r, sl.slice(GRUPP.length) as VarugruppId) : radPaslag(s, r, sl); };
 prisKrok.grupp = k => gruppAv(k);
 prisKrok.gruppNamn = id => (VARUGRUPPER as Record<string, VarugruppDef>)[id]?.namn ?? id;
-radKrok.matVarde = radMatVarde; // en ny rad är värd sin mat (forhistoria.ts, grannbyar.ts)
+radKrok.matVarde = radMatVarde; radKrok.sattTek = radSattTek; // en ny rad är värd sin mat (forhistoria.ts, grannbyar.ts)
 varuKrok.grupp = gruppAv; // huvudbyns rad sparar byns saker per grupp (steg 15.1.64, radtal.ts)

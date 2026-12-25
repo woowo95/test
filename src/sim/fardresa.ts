@@ -13,7 +13,7 @@ import { fardAntal, fardDoda } from './fardfolk';
 import { BYSORTER, radNr, VarldRad } from './radtal';
 import { ledEg } from './vacktfasta';
 import { radDoda } from './rad';
-import { enhet, gruppAv, radHar, radTaUr, radTar, sakerIGrupp } from './priser';
+import { enhet, gruppAv, iPortioner, radHar, radTaUr, radTar, sakerIGrupp } from './priser';
 import { DJUR } from './redskap';
 import { isFood, KLAD_SLAG, SAKER, viktOf } from './saker';
 import { grundvarde } from './varde';
@@ -63,7 +63,7 @@ const gruppKgMinne = new Map<VarugruppId, number>();
 export function gruppKg(g: VarugruppId) {
   let x = gruppKgMinne.get(g);
   if (x === undefined) {
-    const l = sakerIGrupp(g).filter(k => g !== 'mat' || isFood(k)), v = g === 'mat' ? l.length : l.reduce((a, k) => a + grundvarde(k), 0);
+    const l = sakerIGrupp(g).filter(k => !iPortioner(g) || isFood(k)), v = iPortioner(g) ? l.length : l.reduce((a, k) => a + grundvarde(k), 0);
     gruppKgMinne.set(g, x = v > 0 ? l.reduce((a, k) => a + viktOf(k), 0) / v : 0);
   }
   return x;

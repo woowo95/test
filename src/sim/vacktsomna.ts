@@ -11,6 +11,7 @@ import type { GravStil } from './kvarlevor';
 import type { HeligSlag } from './kult';
 import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from './byggnad';
 import { alive, byId, count } from './folk';
+import { rikedomDelar } from './varde';
 import { lasVackt, type RadLast, radNr, RADTAL_IDS, type RadtalId, type RadTro, type VarldRad } from './radtal';
 import { nyDodsdag, nyLedareUrBy } from './radperson';
 import { gastHos } from './klaner';
@@ -40,6 +41,7 @@ export interface VacktMinne {
   // radens tal när byn somnade och dess tillgång per varugrupp och i husen, utan det världen gjort mot byn medan den var väckt (plundring, handel och
   // gåvor), som sakerna: skillnaden mot dem vid nästa väckning är det världen tagit och gett, och det byn använt och skaffat sedan dess
   tal?: VarldRad['tal']; varor?: Partial<Record<string, number>>; husV?: number;
+  egnaHus?: number; // vad byns egna hus var värda när den somnade, med slitaget (steg 16.3.455)
   over?: number; // så mycket mer än raden byn själv var värd när den somnade (vakten i vackt.ts)
   falt?: { x: number; y: number; w: number; dir: number; n: number; agare?: string }[]; // fälten med ägarens namn, utan gröda (ett minne från före steg 16.3.453 saknar namnet)
   hagar?: { x: number; y: number; w: number; h: number }[];
@@ -132,6 +134,7 @@ export function somna(s: State, b: State) {
   r.minne.varor = Object.fromEntries(Object.entries(radVaror({ ...r })).map(([g, n]) => [g, n! - ((varor[g] ?? 0) - (rad.varor[g] ?? 0))])); // (en kopia av raden: dess egen tillgång räknas när någon frågar)
   r.minne.husV = egna.rikedom - radMatVarde(r, egna.mat) - Object.values(r.minne.varor!).reduce<number>((a, n) => a + n!, 0);
   if (fore?.rikedom !== undefined) r.minne.over = nu.rikedom - egna.rikedom;
+  r.minne.egnaHus = Math.round(rikedomDelar(b).hus);
   r.t = b.now;
   delete r.vaken;
   useMap(s);

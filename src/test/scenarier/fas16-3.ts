@@ -16337,8 +16337,24 @@ SCENARIER.radmatvarde = {
     // 3. samma by läst ur simuleringen och som rad
     ut.push([`byarna är lika rika som rad när de somnat som i simuleringen (${vackt.map(o => `${o.somn} mot ${o.rik}`).join(', ')})`, vackt.every(o => Math.abs(o.somn - o.rik) <= o.rad * 0.15 && o.lad === o.somn)]);
     const hs = SIM.cloneState(testBy(10)); SIM.skrivHuvudRad(hs);
-    const h = SIM.radNr(hs.varld!, hs.varld!.huvud)!, hd = SIM.rikedomDelar(hs), hSaker = hd.hus + hd.redskap + hd.forrad - SIM.stacksOf(hs).reduce((a, q) => a + (SIM.isFood(q.k) && SIM.isStored(hs, q.x, q.y) ? q.n * q.c * SIM.grundvarde(q.k) : 0), 0);
+    const h = SIM.radNr(hs.varld!, hs.varld!.huvud)!, hd = SIM.rikedomDelar(hs), hSaker = hd.hus + hd.redskap + hd.forrad - SIM.stacksOf(hs).reduce((a, q) => a + (SIM.isFood(q.k) && SIM.isStored(hs, q.x, q.y) ? q.n * q.c * SIM.grundvarde(q.k) : 0), 0) - SIM.wornOf(hs, 'silver') * SIM.grundvarde('silver'); // (silvret står i ett eget tal i raden)
     ut.push([`huvudbyn, läst ur simuleringen: raden är värd ${h.tal.rikedom} och byn ${Math.round(SIM.rikedom(hs))}, varav husen och varorna ${SIM.radSaker(h)} och ${Math.round(hSaker)}`, h.tal.rikedom === Math.round(SIM.rikedom(hs)) && Math.abs(SIM.radSaker(h) - hSaker) <= hSaker * 0.05]);
+    // byn lär sig laga maten medan den sover: portionerna är lika många men värda mer, och byn är det också när den väcks igen
+    const larde = (niva: number, saker: number, mat: number, gor: (v: SIM.State, r: Rad) => void) => {
+      const lv = SIM.cloneState(grund), r = byar(lv)[0]!, larm: string[] = [], lyss = SIM.vacktLarm.lyss, las = () => { const b = SIM.vackBy(lv, r.nr)!; SIM.useMap(b); const o = { rik: SIM.lasRad(b).rikedom, hus: SIM.rikedomDelar(b).hus, rad: r.tal.rikedom, mat: SIM.radMatVarde(r) }; SIM.useMap(lv); SIM.somna(lv, b); return o; };
+      SIM.vacktLarm.lyss = (typ, text) => { larm.push(`${typ}: ${text}`); };
+      try {
+        r.tek = Object.values(SIM.TEK).filter(t => t.niva <= niva).map(t => t.id); r.tal.folk = 20; r.tal.silver = 0; sattSaker(r, saker, mat); delete r.minne;
+        const forst = las(); gor(lv, r); const sedan = las();
+        return { forst, sedan, larm };
+      } finally { SIM.vacktLarm.lyss = lyss; }
+    };
+    const nara = (o: { rik: number; rad: number }) => Math.abs(o.rik - o.rad) <= o.rad * 0.15;
+    const kokar = larde(1, 1500, 3000, (_v, r) => SIM.radSattTek(r, Object.values(SIM.TEK).filter(t => t.niva <= 4).map(t => t.id)));
+    ut.push([`en by som lär sig laga maten medan den sover är värd raden när den väcks igen (${kokar.forst.rik} mot ${kokar.forst.rad}, sedan ${kokar.sedan.rik} mot ${kokar.sedan.rad}; maten ${kokar.forst.mat} till ${kokar.sedan.mat}${kokar.larm.length ? `; ${kokar.larm.join('; ')}` : ''})`, kokar.sedan.mat > kokar.forst.mat * 1.2 && nara(kokar.forst) && nara(kokar.sedan) && !kokar.larm.length]);
+    // en by som är fattigare än sina hus: husen är slitna, inget undantag
+    const arm = larde(3, 500, 250, (_v, r) => SIM.radTaUr(r, 'mat', 100)), rikare = larde(3, 5000, 250, () => {});
+    ut.push([`en by som är fattigare än nya hus åt alla har slitna hus (husen ${Math.round(arm.forst.hus)} mot ${Math.round(rikare.forst.hus)} i en rikare by) och är värd raden, också när den ätit av maten medan den sov (${arm.forst.rik} mot ${arm.forst.rad}, sedan ${arm.sedan.rik} mot ${arm.sedan.rad}${arm.larm.length ? `; ${arm.larm.join('; ')}` : ''})`, arm.forst.hus < rikare.forst.hus * 0.8 && nara(arm.forst) && nara(arm.sedan) && !arm.larm.length]);
     // 4. byn äter upp sitt förråd
     const at = SIM.cloneState(grund), avl = at.varld!, r = byar(at)[0]!;
     r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id); r.tal.folk = 20; sattSaker(r, 2000, 1500);
