@@ -613,7 +613,8 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   const dVaror = (g: VarugruppId) => (varor[g] ?? 0) - (minne.varor?.[g] ?? varor[g] ?? 0);
   const dRik = dHus + ovriga.reduce((a, g) => a + dVaror(g), 0);
   // husen är i det skick de var när byn somnade: värda det de var då och det radens hus ändrats sedan dess
-  if (minne.egnaHus !== undefined) slitHusen(b, rikedomDelar(b).hus - Math.max(0, minne.egnaHus + dHus));
+  const husenSom = () => { if (minne.egnaHus !== undefined) slitHusen(b, rikedomDelar(b).hus - Math.max(0, minne.egnaHus + dHus)); };
+  husenSom();
   const d = rikedomDelar(b), fronMat = stacksOf(b).reduce((a, q) => a + (isFood(q.k) ? q.n * q.c * grundvarde(q.k) : 0), 0);
   const egna = d.hus + d.redskap + d.forrad - fronMat - (tal.rikedom + (minne.over ?? 0) - matVardeDa - Math.floor(tal.silver) * grundvarde('silver') - sum);
   // djuren är en andel av radens rikedom, och husen har en egen del i den: så stor del av ändringen kan de ha följt med i, aldrig mer
@@ -642,6 +643,7 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   m.silver();
   iLagret(b);
   stallUt(b, r); // hyllan, som står på en full hög i förrådshuset (steg 16.3.453)
+  husenSom(); // (ett hus som byggts åt stationerna eller förrådet hör till husen raden har)
   saker.forEach(({ g }, i) => { const n = mal[i] - vardeDa[i]; if (n > 1e-6) m.dra(g, n, grundvarde, (k, v) => v / grundvarde(k), () => () => 1); });
   iLagret(b);
 }
