@@ -34,7 +34,7 @@ export function nyttaRutor(s: State) {
   return ut;
 }
 
-// ---------- minnet i sparfilen (steg 16.3.573) ----------
+// ---------- minnet i sparfilen (steg 16.3.575) ----------
 // Minnet har en rad per ruta där någon gått, och kan täcka hela kartan. I sparfilen skrivs det som en text i stället för en lista
 // per ruta, ungefär en tredjedel så lång: rutorna i ordning, och för varje ruta steget från rutan före, sekunderna i tusendelar och
 // tiden före den senaste ändringen. Talen är exakt de som sparfilen annars hade skrivit (tre decimaler, avrunda i steg.ts), så en

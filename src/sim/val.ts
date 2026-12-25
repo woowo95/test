@@ -1243,7 +1243,7 @@ function valjTask(s: State, p: Person) {
   const galler = (r: Arbete) => radGaller(s, r, a, nar); // villkoren på raden (steg 6.1.12)
   // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde ligger i byn och är ljus; annars är valet
   // ogjort. Skenet når ut i skogsbrynet, men ingen jagar eller hämtar ute på natten (iNaturen i handlingar.ts; Natten i byn, steg 16.1.140)
-  // och platsen ska gå att nå, samma fråga som gången ställer (walk i steg.ts): den som är avskuren från elden går rakt över (steg 16.3.572)
+  // och platsen ska gå att nå, samma fråga som gången ställer (walk i steg.ts): den som är avskuren från elden går rakt över (steg 16.3.574)
   const narPlatsen = (sp: { x: number; y: number }) => { const n = nasFran(s, p), e = eldPlats(s), at = freeNear(s, sp.x, sp.y), i = (o: { x: number; y: number }) => Math.floor(o.y) * W + Math.floor(o.x); return n[i(at)] > 0 || !n[i(e)]; };
   const prova = (r: Arbete) => {
     const v0 = { ...v };

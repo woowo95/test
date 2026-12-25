@@ -2000,7 +2000,7 @@ function byggMer(s: State, b: Bit, k: string) {
 function avrunda(this: unknown, k: string, v: unknown) {
   if (k === 'vackta') return undefined; // de väckta byarna sparas för sig (steg 11.13.9)
   if (typeof v === 'number') return Number.isInteger(v) ? v : v < 1 && r3(v) >= 1 ? 0.999 : r3(v); // det som är under 1 (det påbörjade, s.delar) blir aldrig 1 av avrundningen
-  if (k === 'vagnytta' && v && typeof v === 'object') return packaVagnytta(v as Record<number, Nytta>); // gångvägarnas minne som en text (steg 16.3.573)
+  if (k === 'vagnytta' && v && typeof v === 'object') return packaVagnytta(v as Record<number, Nytta>); // gångvägarnas minne som en text (steg 16.3.575)
   const st = this as { n?: unknown } | null;
   if (k === 'ag' && v && typeof v === 'object' && typeof st?.n === 'number') {
     const d = v as Record<string, number>;

@@ -967,7 +967,7 @@ SCENARIER.vagtid = {
 // halveras på (VAGNYTTA.halvDygn); hur många som behövs i en riktig by prövas i fasens Balans (GANG.vagFart)
 const TORRA_RESOR = 20000;
 SCENARIER.nyttaspar = {
-  text: 'Steg 16.3.573: minnet av hur mycket folk går på varje ruta sparas som en text. En by som sparats och laddats har exakt samma minne som med den gamla listan, varje ruta och varje tal, också när hela kartan är gången, och texten är mycket kortare. En by utan minnet och en med den gamla listan laddas som förut',
+  text: 'Steg 16.3.575: minnet av hur mycket folk går på varje ruta sparas som en text. En by som sparats och laddats har exakt samma minne som med den gamla listan, varje ruta och varje tal, också när hela kartan är gången, och texten är mycket kortare. En by utan minnet och en med den gamla listan laddas som förut',
   kor: () => {
     const lista = (s: SIM.State) => Object.fromEntries(Object.entries(s.vagnytta!).map(([i, [sek, t]]) => [i, [sek < 1 && SIM.r3(sek) >= 1 ? 0.999 : SIM.r3(sek), SIM.r3(t)]])); // som sparfilen skrev den
     const s = SIM.createState(1, START), x = (i: number) => (Math.sin(i * 12.9898) * 43758.5453) % 1; klockan(s, 12); kor(s, 2);
@@ -7493,7 +7493,7 @@ SCENARIER.valmaterial = {
 };
 SCENARIER.valvag = {
   lang: true,
-  text: 'Steg 16.3.572: valet av aktivitet tar bara en plats hen kan gå till, vilken handling det än är. Den mörkaste platsen i byn, där en fackla ska sättas upp, ligger i ett hus utan dörr: ingen väljer den gång på gång. Har huset en dörr går platsen att nå',
+  text: 'Steg 16.3.574: valet av aktivitet tar bara en plats hen kan gå till, vilken handling det än är. Den mörkaste platsen i byn, där en fackla ska sättas upp, ligger i ett hus utan dörr: ingen väljer den gång på gång. Har huset en dörr går platsen att nå',
   kor: () => {
     const prov = (dorr: boolean) => {
       const s = SIM.createState(3, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
