@@ -136,7 +136,7 @@ Kvar från 16.1:
 - kravsredskap: slumpkänsligt. Grönt i den vanliga följden efter 16.3.540, men i en av provchattens fem andra följder görs spaden inte på 96 timmar (fyra dygn, fyra år i spelet).
 - strakbuske: rött efter 16.3.540, i den vanliga och 3 av 5 andra slumpföljder, lika på r163-prov 10cf7592. Busken röjs inte på 120 timmar (fem dygn, fem år i spelet).
 - kalkesten: rött sedan r163-prov slogs ihop med r163-hop2 86a6617d. Byn planerar ingen sten på 96 timmar. Hör troligen ihop med kudde, linstart, verkstadshylla, flagga och verkstad: byn kommer inte till projekten i tid.
-- hamndstrid (16.3.376): rött med rätta, provgranskaren sa nej till att ändra det. Steget säger att en snabb ibland kommer undan, men med yxor, som byarnas gäng har sedan 16.3.269, kom 0 av 200 undan ur striden; de höggs ihjäl på flykten efter 50–80 sekunder. Utan yxor kom 4–8 av 40 undan. Flykten i strid.ts ska utredas (motorchatten har striden): farten, slagen mot den som springer och förföljandet.
+- hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
 
 ## Fasens Balans: iakttagelser från provgranskningen
