@@ -48,9 +48,9 @@ const halVid = new WeakMap<object, number>();
 halVakt.lyss = (t, min) => { halVid.set(t, min); };
 export const halTidVid = (s: State, p: Person, t: object) => halVid.get(t) ?? halMin(s, p, (t as { tx?: number }).tx ?? p.x, (t as { ty?: number }).ty ?? p.y);
 const OMVAL = 100; // så många gånger får samma person välja samma handling på en timme innan vakten larmar
-// slingorna som redan fanns i v547 och rättas i egna steg: vakten skriver ut dem, men larmar bara om de blir värre än i v547 (som mest
-// 6 260 val på en timme). Steget som rättar en slinga tar bort dess rad, och utan rader är vakten helt skarp
-const OMVAL_KANDA: Partial<Record<string, string>> = { samla: '16.3.565', bara: '16.3.566', gomma: '16.3.567', slakta: '16.3.568' }, OMVAL_KAND = 7000;
+// slingorna som rättas i egna steg: vakten skriver ut dem, men larmar först över sitt tak. Bärandet hade som mest 6 260 val på en timme i
+// v547. Steget som rättar en slinga tar bort dess rad, och utan rader är vakten helt skarp
+const OMVAL_KANDA: Partial<Record<string, { steg: string; tak: number }>> = { samla: { steg: '16.3.565', tak: 300 }, bara: { steg: '16.3.566', tak: 7000 }, gomma: { steg: '16.3.567', tak: 300 }, slakta: { steg: '16.3.568', tak: 300 } };
 export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => void, fran?: State): Resultat {
   const okanda = okandaBalans();
   if (okanda.length) throw new Error(`BALANS: inget balanstal heter ${okanda.join(', ')} (se npm run talen)`);
@@ -74,7 +74,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
     const h = Math.floor(s.now / HOUR), k = `${p.id}:${p.task.act}`;
     if (h !== valTimme) { valTimme = h; valda.clear(); }
     const n = (valda.get(k) ?? 0) + 1; valda.set(k, n);
-    const act = p.task.act, kand = OMVAL_KANDA[act], tak = kand ? OMVAL_KAND : OMVAL;
+    const act = p.task.act, kand = OMVAL_KANDA[act], tak = kand?.tak ?? OMVAL;
     if (n > tak) larm('väljer om', () => `${p.name} valde ${act} mer än ${tak} gånger på en timme`);
     else if (kand && n > OMVAL) { const m = omvalda.get(act); if (!m) omvalda.set(act, { n, text: `dag ${dag()}, ${p.name}` }); else m.n = Math.max(m.n, n); }
   };
@@ -144,7 +144,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   }
   lyssnaPaTexter(undefined);
   valVakt.lyss = val0;
-  const kanda = [...omvalda].map(([act, m]) => `${act} (${OMVAL_KANDA[act]}), som mest ${m.n} gånger på en timme, första gången ${m.text}`);
+  const kanda = [...omvalda].map(([act, m]) => `${act} (${OMVAL_KANDA[act]!.steg}), som mest ${m.n} gånger på en timme, första gången ${m.text}`);
   const st = s.stat ?? {};
   const n: Nyckeltal = {
     pop: living(s).length,
