@@ -10,6 +10,7 @@ import { BEAT, START, STEG_TIM } from '../kor';
 import { eld as eldFlik } from '../../ui/flikar/eld';
 import { setByn, ui } from '../../ui/lage';
 import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid, valjIProvet } from './hjalp';
+import { vanligBy } from './agande';
 
 SCENARIER.glanta = {
   lang: true,
@@ -792,7 +793,7 @@ SCENARIER.kalender = {
 };
 
 SCENARIER.klockslag = {
-  text: 'Det som slutar ett klockslag slutar då, också när det började mitt i en minut (Klockan och slagen: det som händer vid en känd tid räknas vid den tiden). Den som väljer nattens vakt 42 sekunder in i en minut har ett pass som slutar kl. 7 på sekunden, och klockan (hourOf) räknar sekunderna',
+  text: 'Det som slutar ett klockslag slutar då, också när det började mitt i en minut (Klockan och slagen: det som händer vid en känd tid räknas vid den tiden). Den som väljer nattens vakt 42 sekunder in i en minut har ett pass som slutar kl. 7 på sekunden, handlaren som kommer fram sekunderna före kl. 19 breder ut filten kl. 19 samma kväll, och klockan (hourOf) räknar sekunderna',
   kor: () => {
     const kl = (h: number, m: number, sek: number) => new Date(2026, 9, 21, h, m, sek).getTime();
     const slut: string[] = [];
@@ -802,9 +803,20 @@ SCENARIER.klockslag = {
       for (let i = 0; i < 400 && !v; i++) for (const p of living(s)) { Object.assign(p, { hunger: 1, torst: 1, rest: 1, warm: 1, toa: 1, social: 1, health: 1 }); valjIProvet(s, p); if (p.task?.act === 'vakt') { v = p.task; break; } p.task = undefined; }
       slut.push(v ? new Date(v.until).toTimeString().slice(0, 8) : 'ingen vakt');
     }
+    // handlaren som kommer fram strax före kvällen väntar till klockslaget, inte ett dygn till
+    const filt: string[] = [];
+    for (const [h, m, sek] of [[15, 0, 0], [18, 58, 30], [18, 59, 30], [18, 59, 58]] as const) {
+      const s = createState(6, kl(12, 0, 0)), fran = SIM.klanerOf(s)[0]!;
+      SIM.handlarFram(s, vanligBy(s, fran.rad!)); SIM.handlarVantarTimme(s);
+      const g = s.handlare;
+      if (!g) { filt.push('ingen handlare'); continue; }
+      for (let i = 0; i < 5000 && g.fas === 'kommer'; i++) { s.now = kl(h, m, sek); SIM.handelSteg(s, 5); }
+      filt.push(g.kvall === undefined ? g.fas : `${new Date(g.kvall).toDateString() === new Date(s.now).toDateString() ? '' : 'nästa dygn '}${new Date(g.kvall).toTimeString().slice(0, 8)}`);
+    }
     const t = SIM.hourOf(kl(13, 30, 36));
     return [
       [`passet slutar kl. 7 på sekunden när det än började (${slut.join(', ')})`, slut.every(x => x === '07:00:00')],
+      [`handlaren breder ut filten kl. 19 samma kväll när hen än kom fram före dess (${filt.join(', ')})`, filt.every(x => x === '19:00:00')],
       [`klockan räknar sekunderna (13:30:36 är ${t.toFixed(4)} timmar)`, Math.abs(t - 13.51) < 1e-9],
     ];
   },
