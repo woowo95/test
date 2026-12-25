@@ -18458,26 +18458,25 @@ SCENARIER.resbrist = {
       ut.push([`ledaren får ta ${ovan.far} av maten, men ${van.w.name} som äger den följer gärna med: de reser till ${blott.q.namn} (${van.p?.sc.toFixed(3) ?? 'ingen'}, ${van.n} i sällskapet, ${van.sl?.skede}, med ${van.av} av hens rötter)`, ovan.far === 0 && van.p?.mal === blott.q.nr && !!van.sl?.medl.includes(agare) && van.sl.skede === 'ute' && van.av > 0]);
       ut.push([`tycker ägaren illa om ledaren och stannar hemma blir resan inte av (${ovan.p?.sc.toFixed(3) ?? 'ingen'})`, !ovan.p]);
     }
-    { // bara en av fyra får ta maten: hen går flera vändor, och det som redan ligger på samlingsplatsen packas där. Allt kommer med
+    { // bara en av sex får ta maten: hen går flera vändor, och det som redan ligger på samlingsplatsen packas där. Allt kommer med
       const agare = folk[1]!, vandor = (vid: number) => {
         const x = by([blott.q]), sl = SIM.nyttSallskap(x.s, x.led, blott.q.nr, 'se')!, w = x.s.people.find(p => p.id === agare)!;
-        for (const id of folk.slice(1, 4)) SIM.foljMed(x.s, sl, x.s.people.find(p => p.id === id)!);
+        for (const id of folk.slice(1)) SIM.foljMed(x.s, sl, x.s.people.find(p => p.id === id)!);
         for (const id of sl.medl) { const q = x.s.people.find(p => p.id === id)!; q.pot.empati = 20; q.task = undefined; } // de tar aldrig av andras
         sl.ut = SIM.utgang(x.s, sl);
-        const u = sl.ut!.samla, sak = SIM.SAKER.rotter!, kg0 = sak.vikt;
-        sak.vikt = SIM.capacity(x.s, w) / 15; // en börda är femton rötter
-        try {
-          setMat(x.s, {}); SIM.laggIn(x.s, 'rotter', 200 - vid, agare);
-          if (vid) SIM.dropLoad(x.s, { act: 'resa', items: { rotter: vid }, ag: { rotter: { [agare]: vid } } } as unknown as SIM.Task, u.x + 0.5, u.y + 0.5, agare, true);
-          let buret = 0, hade = 0, vill = 0;
-          korTills(x.s, () => sl.skede === 'gar' || sl.skede === 'ute' || !finns(x.s, sl), 3 * 3600, () => { const b = w.task?.act === 'resa' ? w.task.items?.rotter ?? 0 : 0; if (b > hade) buret += b - hade; hade = b; vill = Math.max(vill, sl.att?.rotter ?? 0); });
-          const kvar = (x.s.stackar ?? []).filter(q => q.k === 'rotter' && Math.hypot(q.x - u.x, q.y - u.y) <= 4).reduce((n, q) => n + q.n, 0);
-          return { sl, buret, vill, kvar, fick: sl.pack.rotter ?? 0, min: (x.s.now - (sl.packar ?? sl.borjan)) / 60e3 };
-        } finally { sak.vikt = kg0; }
+        const u = sl.ut!.samla;
+        setMat(x.s, {}); SIM.laggIn(x.s, 'agg', 200, agare); // en börda är högst en stapel ägg (stackOf)
+        let buret = 0, hade = 0, vill = 0, lagt = !vid;
+        korTills(x.s, () => sl.skede === 'gar' || sl.skede === 'ute' || !finns(x.s, sl), 3 * 3600, () => {
+          if (!lagt && sl.skede === 'packar') { lagt = true; SIM.dropLoad(x.s, { act: 'resa', items: { agg: vid }, ag: { agg: { [agare]: vid } } } as unknown as SIM.Task, u.x + 0.5, u.y + 0.5, agare, true); }
+          const b = w.task?.act === 'resa' ? w.task.items?.agg ?? 0 : 0; if (b > hade) buret += b - hade; hade = b; vill = Math.max(vill, sl.att?.agg ?? 0);
+        });
+        const kvar = (x.s.stackar ?? []).filter(q => q.k === 'agg' && Math.hypot(q.x - u.x, q.y - u.y) <= 4).reduce((n, q) => n + q.n, 0);
+        return { sl, buret, vill, kvar, fick: sl.pack.agg ?? 0, min: (x.s.now - (sl.packar ?? sl.borjan)) / 60e3 };
       };
-      const tom = vandor(0), hog = vandor(12);
-      ut.push([`bara ${s0.people.find(p => p.id === agare)!.name} får ta de ${tom.vill} rötterna till fyra: hen bär ${tom.buret} i flera vändor på ${tom.min.toFixed(0)} minuter, och alla läggs i packningen (${tom.fick}, ${tom.kvar} kvar på marken, ${tom.sl.skede})`, tom.vill > 15 && tom.buret >= tom.vill && tom.fick === tom.vill && tom.kvar === 0 && tom.sl.skede === 'gar']);
-      ut.push([`ligger 12 redan på samlingsplatsen packas de där, och hen bär färre dit (${hog.buret} av ${hog.vill}, ${hog.fick} packade, ${hog.kvar} kvar på marken, ${hog.sl.skede})`, hog.vill > 15 && hog.buret < hog.vill && hog.fick === hog.vill && hog.kvar === 0 && hog.sl.skede === 'gar']);
+      const tom = vandor(0), hog = vandor(12), en = SIM.stackOf('agg');
+      ut.push([`bara ${s0.people.find(p => p.id === agare)!.name} får ta de ${tom.vill} äggen till sex, och en börda är högst ${en}: hen bär ${tom.buret} i flera vändor på ${tom.min.toFixed(0)} minuter, och alla läggs i packningen (${tom.fick}, ${tom.kvar} kvar på marken, ${tom.sl.skede})`, tom.vill > en && tom.buret >= tom.vill && tom.fick === tom.vill && tom.kvar === 0 && tom.sl.skede === 'gar']);
+      ut.push([`ligger 12 redan på samlingsplatsen packas de där, och hen bär bara resten (${hog.buret} av ${hog.vill}, ${hog.fick} packade, ${hog.kvar} kvar på marken, ${hog.sl.skede})`, hog.vill > 12 && hog.buret === hog.vill - 12 && hog.fick === hog.vill && hog.kvar === 0 && hog.sl.skede === 'gar']);
     }
     { // flytten från svälten: byn som inte får ihop mat hemma vågar en väg som är lång utan mat, den som gör det stannar hellre
       const par = vl0.rader!.filter(r => r.nr !== vl0.huvud && SIM.lever(vl0, r)).flatMap(r => SIM.flyttMal(vl0, v, r).filter(m => m.r.nr !== vl0.huvud && m.dygn > 1.5 && m.dygn < 3).map(m => ({ r, m }))).at(0)!;
