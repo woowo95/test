@@ -18717,7 +18717,7 @@ SCENARIER.svagmat = {
       return { lever: living(s).includes(p), buren, sjalv, orsak: p.cause, halsa: p.health };
     };
     const g = N.map(f => folj(f, 'grannarnas')), b = N.map(f => folj(f, 'byns')), u = N.map(f => folj(f, 'ingen')), antal = (r: typeof g) => r.filter(x => x.lever).length;
-    koll.push([`grannarna äger maten: den svaga lever efter åtta timmar i ${antal(g)} av ${N.length} byar (${g.map(x => x.lever ? `hälsan ${x.halsa.toFixed(2)}` : `dog av ${x.orsak}`).join(', ')})`, antal(g) === N.length]);
+    koll.push([`grannarna äger maten: den svaga lever efter åtta timmar i ${antal(g)} av ${N.length} byar (${g.map(x => x.lever ? `hälsan ${x.halsa.toFixed(2)}` : `dog ${x.orsak}`).join(', ')})`, antal(g) === N.length]);
     koll.push([`och hen fick maten buren till sig (${g.map(x => x.buren).join(', ')} gånger)`, g.filter(x => x.buren > 0).length >= N.length - 1]);
     koll.push([`byns mat: den svaga får ta av den och lever i ${antal(b)} av ${N.length} byar, och åt själv (${b.map(x => x.sjalv).join(', ')} gånger)`, antal(b) === N.length && b.every(x => x.sjalv > 0)]);
     koll.push([`en by utan mat räddar inte den svaga (lever i ${antal(u)} av ${N.length}; ${u.map(x => x.orsak ?? '-').join(', ')})`, antal(u) === 0 && u.every(x => /svält/.test(x.orsak ?? ''))]);
