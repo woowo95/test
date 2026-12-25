@@ -55,6 +55,7 @@ const stepCost = (g: Ground, i: number) => stigKost(g.tiles[i], g.cover[i]) / sp
 
 // vatten, väggar och hyllor går man inte genom
 const stopIs = (g: Ground, i: number, is?: number) => g.tiles[i] === T.Vatten && is === undefined || g.solid?.[i] === 1 || g.hinder?.[i] === 1; // på isen går man förbi vattnets hörn
+export const gangbar = (g: Ground, i: number, is?: number) => !stopIs(g, i, is);
 
 // heapen ligger i typade fält som växer vid behov (kodgenomgången 3.10.25); jämförelserna är desamma som förut. Stråkens
 // sökning (strak.ts, steg 16.3.312) använder samma heap

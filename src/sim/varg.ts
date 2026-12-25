@@ -21,7 +21,7 @@ import { Act, larmAvbryter, motFara, spanar, synhallAv, vaken } from './handling
 import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
-import { findPath, nasbara } from './vag';
+import { findPath, gangbar, nasbara } from './vag';
 import { isKost } from './is';
 import { addTo, amountOf, avbryt, foodOf, zoneOf } from './lager';
 import { anseende, handelse, horLarm, larma, larmNu } from './rykten';
@@ -326,14 +326,16 @@ function nasFran(s: State, p: Person) {
   const v = s.byggV ?? 0, i = Math.floor(p.y) * W + Math.floor(p.x);
   let c = narNu.get(s);
   if (c?.t !== s.now || c.v !== v) narNu.set(s, c = { t: s.now, v, l: [] });
-  let n = c.l.find(q => q[i] === 1);
-  if (!n) c.l.push(n = nasbara(groundOf(s), p.x, p.y, isKost(s)));
+  const delad = gangbar(groundOf(s), i, isKost(s)); // den som står på en spärrad ruta kan gå åt båda hållen: hens svar gäller bara hen
+  let n = delad ? c.l.find(q => q[i] === 1) : undefined;
+  if (!n) { n = nasbara(groundOf(s), p.x, p.y, isKost(s)); if (delad) c.l.push(n); }
   return n;
 }
 // närmaste plats under tak: den egna sängen om den är under tak, annars en ruta i närmaste rum
 // Vet p om rövare väger hotet på platsen och på vägen dit (steg B.48, roller.ts), och sängen är en av platserna
 // Bara platser som p kan gå till, samma fråga som gången ställer (pathFor i steg.ts): ett hus bakom en översvämning är inget skydd (steg 16.3.567)
 export function husPlats(s: State, p: Person) {
+  if (!gridOf(s).rooms.length) return undefined; // inget rum, inget att räkna vägar till
   const bed = bedFor(s, p), nar = nasFran(s, p), nas = (at: { x: number; y: number }) => nar[Math.floor(at.y) * W + Math.floor(at.x)] > 0;
   const iRum = bed && roomAt(s, Math.floor(bed.x), Math.floor(bed.y)) && nas(bed) ? bed : undefined, hotat = !!p.larm?.rovare;
   if (iRum && !hotat) return iRum;
@@ -346,7 +348,7 @@ export const skyddVidElden = (s: State) => { const e = eldPlats(s); return freeN
 // de som gömmer sig vid elden sprider ut sig (steg B.15): platsen närmast den vanliga där ingen står (trängseln, glesPlats i trangsel.ts)
 // och när rövarna är nära elden den sida av den, eller den plats längre bort, där hotet är mindre (steg B.48)
 const gomdVidElden = (s: State, p: Person) => {
-  const e = eldPlats(s), vid = { x: e.x + 0.5, y: e.y + 1.5 }, platser = hotKrok.vag(s, p, vid.x, vid.y) > 0 ? [vid, ...GOMRINGAR.flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => freeNear(s, vid.x + Math.cos(i * Math.PI / 4) * r, vid.y + Math.sin(i * Math.PI / 4) * r)))] : [vid];
+  const e = eldPlats(s), vid = { x: e.x + 0.5, y: e.y + 1.5 }, platser = hotKrok.vag(s, p, vid.x, vid.y) > 0 ? [vid, ...GOMRINGAR.flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => freeNear(s, vid.x + Math.cos(i * Math.PI / 4) * r, vid.y + Math.sin(i * Math.PI / 4) * r))).filter(at => nasFran(s, p)[Math.floor(at.y) * W + Math.floor(at.x)] > 0)] : [vid]; // också de platserna ska hen kunna gå till
   // vid elden är man nära de vuxna: en plats längre från elden måste vara mindre hotad för att vara bättre, hur nära den än ligger p
   const pris = (at: { x: number; y: number }) => Math.hypot(at.x - vid.x, at.y - vid.y) + LARMROLL.hotVikt * hotKrok.vag(s, p, at.x, at.y);
   const m = platser.length < 2 ? vid : platser.map(at => ({ at, d: pris(at) })).reduce((a, b) => b.d < a.d ? b : a).at;
