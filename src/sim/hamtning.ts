@@ -18,7 +18,7 @@ import { troOf } from './religion';
 import { addDel, kyrkaId, sumOf } from './egendom';
 import { SAKER, isTool } from './saker';
 import { iBorda } from './utrustning';
-import { DJURARTER, GORS, REP_TIMME, borjaTool, djurKvar, forstRuttnar, verktygFor } from './redskap';
+import { DJURARTER, GORS, REP_TIMME, borjaTool, djurFar, forstRuttnar, verktygFor } from './redskap';
 import { REST, RESTER, resterOver } from './rester';
 import { farorNu, heligtAvstar } from './kultlatt';
 import { villHaAv } from './forradsmal';
@@ -65,9 +65,9 @@ HAMTAS.farga = { av: fargaHamtas }; // växterna till färgbadet (farg.ts, steg 
 HAMTAS.dorr = { av: (_s, _p, tk) => DORRAR[tk.tool as DorrSlag]?.av };
 // att slakta och rensa (redskap.ts bearbeta): arten som ruttnar först, så mycket som hinns
 const djurHamtas: Hamtas = { av: (s, p, tk) => {
-  const svalt = farorNu(s).svalt, a = forstRuttnar(s, DJURARTER.filter(q => q.act === tk.act && djurKvar(s, q) > 0 && !heligtAvstar(s, p, q.art, svalt))); // det som ruttnar först (steg 13.8.13)
+  const svalt = farorNu(s).svalt, a = forstRuttnar(s, DJURARTER.filter(q => q.act === tk.act && djurFar(s, p, q) > 0 && !heligtAvstar(s, p, q.art, svalt))); // det som ruttnar först (steg 13.8.13)
   // hela djur: det som hinns, avrundat uppåt till ett helt djur (en del av ett djur går inte att slakta)
-  const n = a ? Math.ceil(Math.min((tk.until - s.now) / HOUR * a.timme * redskapTal(a.act, tk.tool).fart, djurKvar(s, a)) - 1e-9) * a.mat : 0; // järnkniven (steg 12.2.6)
+  const n = a ? Math.ceil(Math.min((tk.until - s.now) / HOUR * a.timme * redskapTal(a.act, tk.tool).fart, djurFar(s, p, a)) - 1e-9) * a.mat : 0; // järnkniven (steg 12.2.6)
   return n > 0 ? { [a!.sak]: n } : undefined;
 } };
 for (const a of DJURARTER) HAMTAS[a.act] ??= djurHamtas;

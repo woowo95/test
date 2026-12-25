@@ -7375,6 +7375,36 @@ SCENARIER.torkandras = {
   },
 };
 
+SCENARIER.slaktandras = {
+  text: 'Steg 16.3.568: den som slaktar vid slaktbänken väljer det bara när det finns ett djur hen får ta, sitt eget eller byns, samma fråga som när djuret hämtas. Äger ett barn det enda viltet går ingen vuxen till bänken tomhänt och väljer om, om och om igen. En vuxen slaktar sitt eget vilt, och är det byns slaktar vem som helst det',
+  kor: () => {
+    // en by med en slaktbänk och en kniv, och två rådjursstycken som ett barn, en vuxen eller byn äger. De vuxna tar aldrig av andra
+    const by = (ag: 'barn' | 'vuxen' | 'byn') => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
+      const vuxna = living(s).filter(q => SIM.ageOf(q, s.now) >= 18), barn = living(s).find(q => SIM.ageOf(q, s.now) < SIM.ALDER.grillar) ?? nyInvanare(s, 'k', 5);
+      for (const q of vuxna) { q.pot.empati = 20; (q.tek ??= {}).kniv = 1; }
+      for (const d of SIM.DJURARTER) SIM.setAmount(s, d.sak, 0);
+      SIM.put(s, 'radjurdel', 2, ag === 'byn' ? {} : { [(ag === 'barn' ? barn : vuxna[0]!).id]: 2 }); medBank(s, 'slaktbank'); SIM.addTool(s, 'kniv', vuxna[0]!).agare = SIM.BYN;
+      return { s, vuxna };
+    };
+    const lev = (s: SIM.State) => {
+      const val = new Map<number, number>(), lyss = valVakt.lyss;
+      valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); if (b === s && q.task?.act === 'slakta') val.set(q.id, (val.get(q.id) ?? 0) + 1); };
+      try { kor(s, 4); } finally { valVakt.lyss = lyss; }
+      return { mest: Math.max(0, ...val.values()), kvar: SIM.amountOf(s, 'radjurdel') };
+    };
+    const art = SIM.DJURARTER.find(d => d.sak === 'radjurdel')!, a = by('barn'), v = by('vuxen'), b = by('byn'), arliga = a.vuxna.every(q => SIM.aldrigStjal(a.s, q));
+    const kan = (x: ReturnType<typeof by>) => x.vuxna.map(q => SIM.canProcess(x.s, q, art)), kanA = kan(a), kanV = kan(v), kanB = kan(b);
+    const la = lev(a.s), lb = lev(b.s);
+    return [
+      [`ett barn äger viltet: ingen av de ${a.vuxna.length} vuxna, som aldrig tar av andra (${arliga}), kan slakta det (${kanA.join(', ')})`, arliga && a.vuxna.length > 1 && kanA.every(k => !k)],
+      [`en vuxen äger det: hen kan (${kanV[0]}), men inte de andra (${kanV.slice(1).join(', ')})`, kanV[0] === true && kanV.slice(1).every(k => !k)],
+      [`byn äger det: alla kan (${kanB.join(', ')}), och på fyra timmar är det slaktat (${lb.kvar} kvar)`, kanB.every(k => k) && lb.kvar === 0],
+      [`ingen väljer att slakta barnets vilt gång på gång (som mest ${la.mest} val av en person på fyra timmar)`, la.mest <= 5],
+    ];
+  },
+};
+
 SCENARIER.kastburet = {
   text: 'Steg 3.7.3 och 8.7.4: ett spjut som ligger i någon annans börda kan ägaren inte kasta. Det ligger kvar i bördan och hamnar inte också på marken. Ett spjut ägaren har i handen landar på marken',
   kor: () => {

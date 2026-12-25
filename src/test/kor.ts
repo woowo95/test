@@ -50,7 +50,7 @@ export const halTidVid = (s: State, p: Person, t: object) => halVid.get(t) ?? ha
 const OMVAL = 100; // så många gånger får samma person välja samma handling på en timme innan vakten larmar
 // slingorna som rättas i egna steg: vakten skriver ut dem, men larmar först över sitt tak. Bärandet hade som mest 6 260 val på en timme i
 // v547. Steget som rättar en slinga tar bort dess rad, och utan rader är vakten helt skarp
-const OMVAL_KANDA: Partial<Record<string, { steg: string; tak: number }>> = { samla: { steg: '16.3.565', tak: 300 }, bara: { steg: '16.3.566', tak: 7000 }, slakta: { steg: '16.3.568', tak: 300 } };
+const OMVAL_KANDA: Partial<Record<string, { steg: string; tak: number }>> = { samla: { steg: '16.3.565', tak: 300 }, bara: { steg: '16.3.566', tak: 7000 } };
 export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => void, fran?: State): Resultat {
   const okanda = okandaBalans();
   if (okanda.length) throw new Error(`BALANS: inget balanstal heter ${okanda.join(', ')} (se npm run talen)`);
