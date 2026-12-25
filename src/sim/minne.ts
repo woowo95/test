@@ -502,8 +502,9 @@ export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: nu
   }
   return r;
 }
-// hur mycket personen tror att arbetet ger: det hen ser i närområdet eller det bästa hen minns längre bort
-export const prospectFor = (s: State, p: Person, k: Kind) => Math.max(prospect(s, k), bestKnown(s, p, k));
+// hur mycket personen tror att arbetet ger: det hen ser i närområdet eller det bästa hen minns längre bort. Låg inga saker i synhåll från
+// byn den dagen (naraKvar) syns bara att det växer där, och då vägs det med det hen själv vet, som för platser hen inte ser (egetKvar, steg 16.3.539)
+export const prospectFor = (s: State, p: Person, k: Kind) => Math.max(prospect(s, k) * (naraKvar(s, k) === undefined ? egetKvar(s, p, k) : 1), bestKnown(s, p, k));
 // ... och hur stor del av sakerna hen tror ligger kvar (steg 16.3.539): det man ser från byn, eller det hen tror om resten
 export const kvarFor = (s: State, p: Person, k: Kind) => Math.max(naraKvar(s, k) ?? 0, egetKvar(s, p, k));
 // ett område där personen tror att det finns flinta

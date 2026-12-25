@@ -502,6 +502,27 @@ SCENARIER.bartomt = {
       ut.push([`den som varit där eller hört om det tror mindre om resten, och den som varit där går inte dit igen (${sjunker} av ${n} byar; ovetande/varit där/hört av hundra val: ${text.join('; ')})`, sjunker === n]);
       ut.push([`och när snåren i synhåll från byn är plockade syns det därifrån (${nara} av ${n} byar)`, nara === n]);
     }
+    // låg inga saker i synhåll från byn den dagen syns bara att det växer där: värdet nära byn är som i en orörd by för den som inget vet,
+    // också när allt bortom synhåll är plockat, lägre för den som själv sett eller hört om nio tömda trakter, och stiger igen när det vuxit
+    {
+      const kanda = (p: Person, s: State, o: number[], src?: number) => { // det nära byn är värt för den som just sett områdena o, eller hört om dem av src
+        p.lardomar = []; for (const a of o) { const q = SIM.areaCenter(a); SIM.observe(s, p, 'samla', q.x, q.y); } if (src !== undefined) p.lardomar = p.lardomar!.map(l => ({ ...l, src, led: 1, c: l.c * 0.8 }));
+        return SIM.prospectFor(s, p, 'samla');
+      };
+      let ratt = 0, n = 0; const text: string[] = [];
+      for (let fro = 1; fro <= 60 && n < 3; fro++) {
+        const s = byMedMat(fro, 14, 0.5), p = living(s)[0]!, nara = SIM.prospect(s, 'samla'); p.lardomar = [];
+        if (SIM.naraKvar(s, 'samla') !== undefined || !(nara > 0) || SIM.bestKnown(s, p, 'samla') > nara / 2) continue; // det nära byn är det bästa hen vet om
+        const orord = SIM.prospectFor(s, p, 'samla'), t0 = SIM.cloneState(s), q0 = living(t0)[0]!, omr = Array.from({ length: (W / SIM.AREA) * (H / SIM.AREA) }, (_, a) => a), rika = omr.filter(a => { kanda(q0, t0, [a]); return (q0.lardomar![0]!.g ?? 0) > 0.5; }).slice(0, 9); // i en kopia, för områdets värde sparas en timme
+        SIM.takeFrom(s, 'samla', p.x, p.y, 0.01);
+        const d = takenOf(s), avst = SIM.bynsAvstand(s); for (const j of SIM.lagrenPa('samla')) if (d[j]) for (let i = 0; i < W * H; i++) if (avst.at(i) > SIM.FANGST.syn) { d[j]![i] = 1; SIM.tagits(s, j, i); }
+        const inget = kanda(p, s, []), hort = kanda(p, s, rika, living(s)[1]!.id), sett = kanda(p, s, rika);
+        s.now += 3 * SIM.DAY; SIM.growFynd(s, 72, SIM.ageIndex(s)); const sen = SIM.prospectFor(s, p, 'samla') / kanda(p, s, []);
+        n++; if (rika.length === 9 && orord === nara && inget === nara && sett < nara / 4 && hort < nara / 4 && sen > sett / inget) ratt++;
+        text.push(`by ${fro}: ${[orord, inget, sett, hort].map(v => v.toFixed(2)).join('/')}, tre dygn senare ${(100 * sen).toFixed(0)} % av det värde den som inget vet ger det`);
+      }
+      ut.push([`låg inga saker i synhåll från byn är det nära byn värt som orört för den som inget vet, och mindre för den som sett eller hört om nio tömda trakter (orört/allt bortom synhåll plockat och inget vet/sett/hört: ${text.join('; ')})`, n === 3 && ratt === n]);
+    }
     // 40 väljer samtidigt: flest till samma snår (inom synvidden av varandra), när var och en räknar med dem som redan är på väg och när
     // ingen syns för de andra, som före steget
     {
