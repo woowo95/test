@@ -182,3 +182,9 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas: fågelflockarnas storlek följer beståndet i `s.vilt.fagel`, som är 1 i en gammal by). För långa för molnet; scenariot `fagelbestand` är grönt.
 - Balansen: fågelbeståndet växer med `FAGEL.vaxer` 0,5 och `FAGEL.invandrar` 0,1 om dygnet, mellan rådjuret (0,1 och 0,02) och haren (1 och 0,1). Se i fasens Balans hur många fåglar byarna fäller och om flockarna hinner växa till sig.
+
+## Steg 16.3.539, 16.3.569 och 16.3.573 Samlarna, minnet och samtalen
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen i testrundan för v549 (skillnader väntas: samlandet, minnet på 40 lärdomar och valet av vad man berättar). Stegens egna scenarier är gröna.
+- Långsamma byar: by 17 tog ungefär 40 minuter i åtta dygn och by 1 ungefär 30 (med `minne.faraNyhet=6`), mot normalt 2–4. Troligen slingorna där folk väljer samma sak om och om igen (torka, grilla, slakta, gömma sig, fackla), som är rättade på v548-b. Mät by 17 och by 1 igen (`npx tsx src/test/bykunskap.ts 17`) när v548 är hopslaget.
+- `samlarfynd` är grönt med minsta marginal: 41 ägg mot gränsen 40,9. Ungefär hälften av äggen som hittas ryms inte i bördan, och det räknar provets väntade tal inte med. Blir raden röd: rätta det väntade talet genom provgranskaren, inte gränsen.
