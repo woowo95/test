@@ -34,11 +34,11 @@ import { DELA, personPart } from './behov';
 import { habitShare } from './seder';
 import { vardeAv } from './byte';
 import { FEST, festFram, festNu } from './kultlatt';
-import { avbryt } from './lager';
+import { tingNas, avbryt } from './lager';
 import { INTRYCK, Intryck, IntryckTyp, asiktOm, beratta, intryckOm, kandVikt, paminn, scenVersion, handelse } from './rykten';
 import { prastOf } from './kult';
 import { ledareOf, legitimitet, pabud } from './styre';
-import { Ting, redskapSlitet, tingOf } from './agande';
+import { Ting, annansI, redskapSlitet, tingOf } from './agande';
 import { tingVarde } from './varde';
 import { predika, troende, troNamn, troOf } from './religion';
 import type { Tro } from './religion';
@@ -51,7 +51,8 @@ import { SAKER } from './saker';
 import { balans } from './balans';
 import { notis } from './notiser';
 import { DAY, HOUR, HOUR_S, MIN, Person, SKILLS, SKILL_NAMES, Skill, State, Task, W, inMap } from './typer';
-import { TEK, TEKNIK, TEKTAL, knows, learn } from './teknik';
+import { gangKrok } from './gang';
+import { TEK, TEKNIK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
 
@@ -132,7 +133,7 @@ export const FRAM = balans('framtradande', {
   tro: 40, // ... om tron: framträdandet övertygar som så här många samtal, gånger kvaliteten (predika i religion.ts)
   // föreläsningens ämne (steg 10.6.9): en teknik på nivå 1 eller 2 eller en färdighet där åhöraren ligger minst kunskapGap under
   // föreläsaren. Åhörarna kommer framåt utan slump som lar lyckade samtal per timme, gånger kvaliteten: i tekniken
-  // TEKTAL.larFramsteg × TEKTAL.larBas per samtal, i färdigheten larSkill per samtal, aldrig förbi föreläsaren minus kunskapGap
+  // TEKTAL.larFramsteg × larTakt (larBas + intelligens / 20) per samtal, lika mycket som i teach (teknik.ts), i färdigheten larSkill per samtal, aldrig förbi föreläsaren minus kunskapGap
   lar: 4, kunskapGap: 2, larSkill: 0.25,
 });
 // ---------- föreläsningens ämne (steg 10.6.9) ----------
@@ -159,7 +160,7 @@ function forelasLar(s: State, p: Person, b: Person, x: FramLar, h: number, q: nu
   const n = FRAM.lar * h * q; // lika många lyckade samtal
   if ('skill' in x) { ova(s, b, x.skill, n * FRAM.larSkill, p.skill[x.skill] - FRAM.kunskapGap); count(s, 'forelasSkill'); return false; } // genom ova, så att den som når mästarens nivå blir mästare (steg 16.3.38)
   const t = TEK[x.tek];
-  b.tek ??= {}; b.tek[t.id] = Math.min(1, (b.tek[t.id] ?? 0) + n * TEKTAL.larFramsteg * TEKTAL.larBas); count(s, 'forelasTek');
+  b.tek ??= {}; b.tek[t.id] = Math.min(1, (b.tek[t.id] ?? 0) + n * TEKTAL.larFramsteg * larTakt(s, b)); count(s, 'forelasTek');
   if (b.tek[t.id]! < 1) return false;
   learn(s, b, t, p, 'forelasning'); return true;
 }
@@ -254,7 +255,7 @@ function budVal(s: State, p: Person, d: FramDef) {
 export function betalning(s: State, l: Person): Ting | undefined { // ledarens minst värda lediga sak (också tävlingens pris, steg 10.7.20)
   let best: Ting | undefined, bv = Infinity;
   for (const t of tingOf(s)) {
-    if (t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined || t.c < 1) continue;
+    if (t.agare !== l.id || t.halv || t.hos !== undefined || t.krok !== undefined || t.lass !== undefined || t.vid !== undefined || t.bar !== undefined || t.c < 1 || annansI(t) || !tingNas(s, t)) continue;
     const v = tingVarde(t);
     if (v > 0 && v < bv) { bv = v; best = t; }
   }
@@ -370,7 +371,7 @@ export function framVikt(s: State, p: Person) {
 }
 export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; dur: number; ref: number; tool: string; spot?: { x: number; y: number } } | undefined {
   if (!framVikt(s, p)) return undefined;
-  const sc = scenen(s), inst = sc ? instrumentVid(s, sc) : [];
+  const sc0 = scenen(s), sc = sc0 && gangKrok.nar(s, p, { act: 'upptrada' }, vidStation(sc0)) ? sc0 : undefined, inst = sc ? instrumentVid(s, sc) : []; // en scen hen inte når är ingen scen för hen (steg 16.3.494)
   const lar = FRAMTRADANDEN.some(d => d.larAmne && racker(p, d)) ? forelasAmne(s, p) : undefined, former = kan(p, inst, lar);
   if (!former.length) return undefined;
   const d = former[Math.floor(rnd(s, 'fram', p) * former.length)], i = d.instrument ? instrumentFor(d, inst) : undefined;
@@ -384,7 +385,7 @@ export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; du
   const fyll = (x: string) => x.replace('{namn}', p.name).replace('{hen}', p.sex === 'k' ? 'hon' : 'han').replace('{amne}', amne).replace('{inst}', i ? INSTRUMENT[i].ord : '');
   const text = fyll(d.text);
   // vid kallelsen avgör var och en som är gammal nog att hjälpa till, en gång, om hen vill lyssna
-  let lista = living(s).filter(q => q !== p && !q.gast && ageOf(q, s.now) >= ALDER.hjalper && rnd(s, 'fram', q) < FRAM.med * (1 + FRAM.medTycke * getRel(s, q, p).op / 100)).map(q => q.id);
+  let lista = living(s).filter(q => q !== p && !q.gast && ageOf(q, s.now) >= ALDER.hjalper && rnd(s, 'fram', q) < FRAM.med * (1 + FRAM.medTycke * getRel(s, q, p).op / 100) && gangKrok.nar(s, q, { act: 'lyssna' }, sc ? vidStation(sc) : p)).map(q => q.id); // och har en väg dit (steg 16.3.494)
   const grupp = gruppVal(s, d, lista, sc, i);
   if (grupp.length) lista = lista.filter(id => !grupp.some(g => g.id === id));
   s.fram = { ...(d.larAmne && lar ? { lar } : {}), k: d.id, p: p.id, start, borjar, lista, slut, publik: [], ...(grupp.length ? { grupp } : {}), text, da: fyll(d.da), amne, inst: i, scen: sc?.id, ...(bud ? { bud: bud.k, om: bud.om, ...((n => n ? { omNamn: n } : {})(('omNamn' in bud ? bud.omNamn as string | undefined : undefined) ?? (bud.om !== undefined ? byId(s, bud.om)?.name : undefined))), ik: bud.ik, ...('gud' in bud && bud.gud !== undefined ? { gud: bud.gud } : {}), ...('betalt' in bud ? { betalt: bud.betalt as string } : {}), ...('kyrka' in bud ? { kyrka: bud.kyrka as string } : {}), ...('best' in bud && bud.best !== undefined ? { best: bud.best as number } : {}) } : {}) };

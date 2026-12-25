@@ -30,7 +30,7 @@ import { djurDodat } from './seder';
 import { DJUR, type Djurart } from './redskap';
 import { vattenNu } from './sjo';
 import { avst, clamp, rnd, chansPer } from './slump';
-import { SLAGSMAL, VAPEN, Avsikt, djurKampe, personKampe, efterKampen, harSlagits } from './strid';
+import { SLAGSMAL, VAPEN, Avsikt, djurKampe, kraftI, personKampe, efterKampen, harSlagits } from './strid';
 import { DjurMed, KartStrid, djurSpel, djurUrStrid, kartStridBorja, kartStrider } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { kvarById } from './kvarlevor';
@@ -315,7 +315,14 @@ function ses(s: State, f: Vargflock, folk: Person[]) {
 // vargarnas rad bland hoten (steg 9.5.19, roller.ts): viljan plus fler × (de vuxna som kan slåss / vargarna i larmet)
 // utan larm (den som kallar till vargjakt, steg 12.1.82) räknas den största flocken byn sett nyligen
 const kandFlock = (s: State) => Math.max(1, ...flockarna(s).filter(f => f.sedd !== undefined && s.now - f.sedd < VARG.jaktVet * HOUR).map(f => f.vargar.length));
-LARMHOT.varg = { namn: 'Vargarna', ord: 'Vargar', nara: (s, p) => vargarNara(s, p), plus: (s, p) => VARG.fler * living(s).filter(q => viljaKrok.kan(s, q)).length / Math.max(1, larmNu(s, p, 'varg')?.storlek ?? kandFlock(s)), kampe: () => VARG.vagar + 1e-12, hjalp: () => VARG.hjalpFran };
+// så mycket ett rovdjur som man vet om väger i valet (steg 16.3.531): hur nära det är gånger djurens kraft delat med kraften hos dem som står med p
+// (de som har larmet och kan slåss, och hen själv), högst 1. Samma mått som mot rövarna, med styrkan ur striden (kraftI)
+export function djurFara(s: State, p: Person, art: string, at: { x: number; y: number }, n: number) {
+  const med = living(s).filter(q => q === p || viljaKrok.kan(s, q) && kanGa(q) && larmGaller(s, q, art)).reduce((a, q) => a + kraftI(personKampe(s, q, 0, 0, q.x, q.y)), 0);
+  return hotKrok.nara(s, p, at) * Math.min(1, n * kraftI(djurKampe(art, 0, 1, at.x, at.y)) / Math.max(1e-9, med));
+}
+LARMHOT.varg = { namn: 'Vargarna', ord: 'Vargar', nara: (s, p) => vargarNara(s, p), plus: (s, p) => VARG.fler * living(s).filter(q => viljaKrok.kan(s, q)).length / Math.max(1, larmNu(s, p, 'varg')?.storlek ?? kandFlock(s)), kampe: () => VARG.vagar + 1e-12, hjalp: () => VARG.hjalpFran,
+  fara: (s, p) => Math.max(0, ...flockarna(s).filter(f => f.gor !== 'flyr' && f.vargar.length > 0 && f.sedd !== undefined).map(f => djurFara(s, p, 'varg', f, f.vargar.length))) };
 // flockarna p vet om (steg 16.3.485): en flock som flyr hotar ingen
 FARLIGA.varg = (s, p, minns) => flockarna(s).filter(f => f.gor !== 'flyr' && f.vargar.length > 0 && (minns || larmGaller(s, p, 'varg') || serRovdjur(s, p, f))).map(f => ({ x: f.x, y: f.y, namn: 'vargarna' }));
 export const vargLarm = (s: State, p: Person) => larmGaller(s, p, 'varg') ?? larmGaller(s, p, 'rovare') ?? larmGaller(s, p, 'bjorn'); // vargarna, rövarna eller björnen (ett larm per sort, steg 12.1.211 och 16.3.191)
@@ -355,6 +362,8 @@ type Skydd = { act: Act; why: string; spot?: { x: number; y: number }; dur: numb
 // valet när rövare är nära (rovarSkydd i rovare.ts, som sätter det här när modulen laddas, så att varg.ts inte behöver importera rovare.ts)
 let rovarVal: ((s: State, p: Person, storlek: number, dur: number) => Skydd | undefined) | undefined;
 export const setRovarVal = (f: typeof rovarVal) => { rovarVal = f; };
+// det p skyddar sig mot nu (vargSkydd): flocken som väntar utanför dörren, annars hotet i larmet, och hur mycket det väger i valet (steg 16.3.531)
+export const skyddMot = (s: State, p: Person): string | undefined => kanGa(p) && instangd(s, p) ? 'varg' : vargLarm(s, p)?.vad;
 export function vargSkydd(s: State, p: Person): Skydd | undefined {
   const fi = kanGa(p) ? instangd(s, p) : undefined; // en varg väntar utanför dörren (steg 3.7.21)
   if (fi) return { act: 'gomma', why: `${fi.vargar.length > 1 ? 'Vargarna' : 'Vargen'} väntar utanför dörren`, hot: 'varg', spot: { x: p.x, y: p.y }, dur: Math.max(MIN, fi.vantar! + VARG.vantaTim * HOUR - s.now) };
@@ -385,7 +394,7 @@ export function gomSig(s: State, p: Person, vad: string, hot: NonNullable<Task['
 // den som hör ropet avbryter det hen gör och söker skydd (inte den som slåss, vårdar, bärs eller håller vakt)
 export function soker(s: State, folk: Person[]) {
   for (const q of folk) {
-    if (!q.task || !larmAvbryter(q.task.act, 'varg') || !vaken(q) && iHus(s, q) || !vargLarm(s, q)) continue; // den som sover i ett hus sover vidare
+    if (!q.task || !larmAvbryter(q.task, 'varg') || !vaken(q) && iHus(s, q) || !vargLarm(s, q)) continue; // den som sover i ett hus sover vidare
     avbryt(s, q); q.task = undefined; count(s, 'vargSkydd');
   }
 }
@@ -545,7 +554,7 @@ function borjaVanta(s: State, f: Vargflock, o: Bit, folk: Person[]) {
   count(s, 'vargVantar');
   const r = vantarVid(s, f), inne = folk.filter(q => r && roomAt(s, q.x, q.y) === r);
   // de som är vakna i huset slutar med det de gör och håller sig gömda
-  for (const q of inne) if (q.task && larmAvbryter(q.task.act, 'varg') && vaken(q)) { avbryt(s, q); q.task = undefined; }
+  for (const q of inne) if (q.task && larmAvbryter(q.task, 'varg') && vaken(q)) { avbryt(s, q); q.task = undefined; }
   log(s, `${f.vargar.length > 1 ? 'Vargarna' : 'Vargen'} väntar utanför dörren${inne.length ? `, och ${och(inne.map(q => q.name))} är instängd${inne.length > 1 ? 'a' : ''}` : ''}.`, 'world', inne.map(q => q.id));
 }
 // de vuxna i huset som vågar gå ut och möta flocken: de vars roll vid larmet är kämpe (rollVid, som vargSkydd; steg 12.1.82)

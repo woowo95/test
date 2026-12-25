@@ -7,7 +7,7 @@ import { BIN } from '../../sim/bin';
 import { cloneState, stepIs, stepVader, isCm, vattenGrader, halVal, halMin, drickVal, iIstiden, ageIndex, tidyTools, vilaHellre } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
-import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten, medBank } from './hjalp';
+import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten, medBank, valjIProvet } from './hjalp';
 
 SCENARIER.behov = {
   text: 'Behovsstegen: den som behöver något tar sitt eget, sedan byns, ber sedan någon i närheten om det, och stjäl först när hen håller på att dö. Hög empati stjäl aldrig, man stjäl helst av den man inte tycker om, och den bestulne märker det.',
@@ -140,6 +140,8 @@ SCENARIER.aktivitet = {
     const vatt = (x: number, y: number) => m.tiles[Math.floor(y) * W + Math.floor(x)] === T.Vatten;
     for (let i = 0; i < 10 * 3600 / BEAT; i++) {
       step(s, BEAT);
+      // byn behöver mer tändmaterial hela dagen: turen slutar när förrådet räcker, och provet gäller den som går tillbaka efter mer
+      if (i % Math.round(3600 / BEAT) === 0) { setAmount(s, 'grenar', 0); setAmount(s, 'torrgras', 0); }
       // en vuxen utanför provet fryser varje timme, så att elden matas som ett sätt att bli varm (VARMA, varme.ts)
       if (i % Math.round(3600 / BEAT) === 0) { const q = living(s).find(p => ageOf(p, s.now) >= 16 && !prov.includes(p)); if (q) q.warm = Math.min(q.warm, KROPP.kallt - 0.05); }
       // en jägare, en som promenerar och en bärplockare, så att alla syns i provet. Den som avbryts (t.ex. för ett samtal) får uppgiften igen
@@ -173,8 +175,22 @@ SCENARIER.aktivitet = {
     }
     spar.pa = false;
     const turer = (s.stat?.turer as number) ?? 0;
+    // ett arbetspass, följt slag för slag: hen plockar grenar som byn saknar, bär hem bördan och går tillbaka till platsen den plockades på
+    const s2 = createState(5, START); klockan(s2, 10); setFood(s2, 400); tandEld(s2);
+    const q = living(s2).find(p => ageOf(p, s2.now) >= SIM.ALDER.vuxen)!; Object.assign(q, { hunger: 1, torst: 1, rest: 1, toa: 1, warm: 1, social: 1 });
+    const plats = SIM.tandStalle(s2, q, ['grenar'])!; q.x = plats.x; q.y = plats.y;
+    const pass = q.task = { act: 'samla', phase: 'do', tx: plats.x, ty: plats.y, until: s2.now + 3 * HOUR, carry: 0, why: 'prov', hamtar: 'grenar', dark: false } as NonNullable<Person['task']>;
+    const grenar: { min: (s: SIM.State) => number } = SIM.MATERIALMAL.grenar, min0 = grenar.min; grenar.min = () => 400; // byn vill ha många bördor
+    let bar = 0, ater = 0;
+    try { for (const till = s2.now + 3 * HOUR; s2.now < till && q.task === pass;) {
+      setAmount(s2, 'grenar', 0); step(s2, 1);
+      const n = pass.items?.grenar ?? 0;
+      if (q.task === pass && n < bar) ater++; // bördan är lämnad, och passet går vidare på platsen
+      bar = n;
+    } } finally { grenar.min = min0; }
     return [
       [`man bär hem efter en stunds arbete och går tillbaka (${turer} turer på ${Math.round(arbete)} arbetstimmar)`, turer >= 5] /* 74 turer före kilovikten (steg 16.3.295), 10 efter: lika mycket mat samlas (116 och 118), men en börda bär fler lätta saker */,
+      [`samma person går tillbaka och fortsätter arbetspasset när bördan är lämnad (${ater} gånger)`, ater >= 1],
       [`ingen bär mer från arbetet än som ryms i de fria händerna (${tungt} för tunga)`, tungt === 0],
       [`man håller sig nära platsen (${utanfor} gånger utanför)`, utanfor === 0],
       [`ingen går ut i vattnet, längs hela vägen (${vatten} punkter i vattnet)`, vatten === 0],
@@ -1163,7 +1179,7 @@ SCENARIER.gorjustnu = {
 SCENARIER.arbetare = {
   text: 'Arbetarna (steg 6.1.13, "Arbetsordningen" i designdokumentet): varje rad har ett antal arbetare, minst en, räknat en gång i timmen: maten efter det som fattas, tändmaterialet och letandet per invånare, bygget och kolet efter platserna. Taket är mjukt: när raden har sina arbetare väger den en tredjedel, och färre väljer den',
   kor: () => {
-    const { arbetsTimme, chooseTask, ALDER } = SIM;
+    const { arbetsTimme, ALDER } = SIM;
     // byn delar all mat, så att familjernas egen mat (en egen rad, bufferten per jag, steg 6.2.20) inte blandas in
     const by = (mat: number) => { const s = createState(6, START); klockan(s, 11); tandEld(s); setAmount(s, 'ved', 100); tandOchFlinta(s); setMat(s, { torrkott: mat }); s.delning = { andel: 1 }; arbetsTimme(s); return s; };
     const tom = by(3), rik = by(600);
@@ -1176,8 +1192,8 @@ SCENARIER.arbetare = {
       let n = 0, alla = 0;
       for (let i = 0; i < 400; i++) {
         for (const q of andra) q.task = upptagna.includes(q) ? { act: 'samla', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: 'Samlar.', dark: false } : { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: 'Vilar.', dark: false };
-        Object.assign(p0, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1, task: undefined });
-        chooseTask(s, p0); alla++; if (['samla', 'jakt', 'fiske'].includes(p0.task!.act) && !p0.task!.sok && !p0.task!.tandmat) n++;
+        Object.assign(p0, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 });
+        valjIProvet(s, p0); alla++; if (['samla', 'jakt', 'fiske'].includes(p0.task!.act) && !p0.task!.sok && !p0.task!.tandmat) n++;
         p0.task = undefined;
       }
       return n / (alla || 1);
@@ -1372,7 +1388,7 @@ SCENARIER.blodvard = {
       for (let i = 0; i < 12; i++) step(s, BEAT); // byn är i gång en timme
       // den friska vuxna mitt i ett längre arbete, och den skadade bredvid
       const vuxna = living(s).filter(r => ageOf(r, s.now) >= SIM.ALDER.vuxen && kanGa(r) && SIM.vaken(r));
-      const h = vuxna.find(r => r.task && r.task.act !== 'varda' && SIM.larmAvbryter(r.task.act, 'rop') && r.task.until > s.now + 10 * 60e3) ?? vuxna[1];
+      const h = vuxna.find(r => r.task && r.task.act !== 'varda' && SIM.larmAvbryter(r.task, 'rop') && r.task.until > s.now + 10 * 60e3) ?? vuxna[1];
       const q = vuxna.find(r => r !== h)!;
       const forut = h.task?.act ?? 'inget', till = h.task?.until ?? s.now;
       Object.assign(q, { task: undefined, x: h.x + 1, y: h.y, rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, health: 1, blod: 1 });

@@ -9,8 +9,6 @@ import { dodI, gastHos, hemmaI, skrivDod, type KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
 import { newPerson, nyPerson, relKey, relKopia, alive } from './folk';
-import { freeNear } from './byggnad';
-import { eldPlats } from './karta';
 import { DAY, Person, Rel, State } from './typer';
 import { balans } from './balans';
 
@@ -41,21 +39,18 @@ export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; 
 // är de fasta fler än radens folk har byn ändå sin ledare (steg 16.3.362)
 // Den som är gäst i huvudbyn eller på färd är inte hemma och byggs inte in (hemmaI i klaner.ts), men är kvar bland de fasta (steg 16.3.433)
 export function byggFasta(s: State, b: State, r: VarldRad) {
-  const hemma = hemmaI(s, r.nr, r.syn);
-  const f0 = eldPlats(b), led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
+  const hemma = hemmaI(s, r.nr, r.syn), led = radLedare(r), leder = (q: { fp?: FastPerson }) => Number(!!led && q.fp === led);
   for (const q of fastaI(r, b.now).filter(q => hemma({ namn: q.namn, sex: q.kon })).sort((a, c) => leder(c) - leder(a)).slice(0, Math.max(0, Math.round(r.tal.folk)))) {
-    let p: Person;
+    // en ny person dras alltid, också för den som har sin person sparad: då tar byn lika många slumptal vid varje väckning, och
+    // resten av folket får samma namn, anlag och kemi som förra gången (steg 16.3.453)
+    let p = newPerson(b, q.kon, q.fodd ?? b.now - VACKTFASTA.alder * DAY);
     if (q.kp?.kropp) {
-      p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: b.nextId++, x: f0.x, y: f0.y } as Person);
+      p = nyPerson({ ...JSON.parse(JSON.stringify(q.kp.kropp)), id: p.id, x: p.x, y: p.y } as Person);
       p.mother = undefined; p.father = undefined; p.partner = undefined; // släkten finns i den andra byn
       p.fran = undefined; // hen är hemma
       hemmaLiv(p, b.now); // såren och sjukdomen från besöket har gått över, som när gästen kommer igen
       for (const id in p.tek) if (!r.tek.includes(id)) delete p.tek[id]; // hen kan bara det byn kan: det raden tappat kommer inte tillbaka genom hen (steg 16.3.356)
-      const at = freeNear(b, f0.x + 1, f0.y + 1); p.x = at.x; p.y = at.y;
-    } else {
-      p = newPerson(b, q.kon, q.fodd ?? b.now - VACKTFASTA.alder * DAY);
-      p.name = q.namn;
-    }
+    } else p.name = q.namn;
     const eg = q.fp && fastEgenskaper(q.fp); // en fast person med nyckel har alltid egenskaperna ur den, också den som kommer med hela sin person
     if (eg) p.pot = { ...eg };
     p.fastRoll = q.roll;

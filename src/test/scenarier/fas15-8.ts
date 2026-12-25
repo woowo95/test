@@ -101,7 +101,7 @@ SCENARIER.karavanrest = {
     const hb = SIM.byPlats(vl, vl.huvud!)!, v = SIM.varldMark(s)!;
     const mal = hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)!).filter(p => p && SIM.vagMellan(vl, v, hb.y * v.w + hb.x, p.y * v.w + p.x, 'fots', s.now))[0]!;
     const folk = vuxna.slice(0, 2);
-    const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, folk[1]!);
+    const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; SIM.foljMed(s, sl, folk[1]!);
     for (const x of folk) { SIM.gaBort(s, x); x.skador = undefined; x.sjuk = undefined; x.blod = 1; }
     const vag = SIM.vagMellan(vl, v, hb.y * v.w + hb.x, mal.y * v.w + mal.x, 'fots', s.now)!;
     sl.skede = 'ute'; sl.vag = { fran: vag.fran, till: vag.till, steg: vag.steg };

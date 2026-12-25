@@ -11,7 +11,7 @@ import { groundOf, tileOf } from './mark';
 import { KUNSKAPER, kn, learnK } from './kunskap';
 import { clamp, clampI, pickViktat, rnd } from './slump';
 import { ageIndex, lightLevel } from './tid';
-import { DAY, H, HOUR, HOUR_S, Lardom, Person, Rel, State, T, W, egen, tvaDelar, visning } from './typer';
+import { DAY, H, HOUR, HOUR_S, Lardom, Person, Rel, State, T, Task, W, egen, tvaDelar, visning } from './typer';
 import { IS, isTunnhet, islagt } from './is';
 import { FOREST } from './vag';
 import { balans } from './balans';
@@ -103,7 +103,7 @@ export const MINNE = balans('minne', {
 });
 
 // Kunskap och lärdomar.
-// Kunskap är det en person kan, till exempel att skilja kantarellen från spindlingen. Den är alltid rätt och glöms
+// Kunskap är det en person kan, till exempel att skilja kantarellen från giftsvampen. Den är alltid rätt och glöms
 // bara långsamt om den inte används. Lärdomar är det en person tror om världen: var det finns mat och flinta och
 // var det är farligt. De kan vara inaktuella, överdrivna eller helt fel, och de bleknar fort om ingen berättar om dem.
 // Båda sprids i samtal, och den som berättar stärker sitt eget minne. Egenskapen Minne avgör hur fort det glöms.
@@ -385,7 +385,8 @@ export function turRuta(n: number, dit: number, hem: number, t: Tur, tim: number
   return m / ((dit + hem) / t.fart + m / tim * HOUR_S) * HOUR_S;
 }
 // rundans tal (RUNDA i steg.ts, som sätter kroken: filen läses efter minne.ts)
-export const turKrok: { runda?: { plock: number; syn: number } } = {};
+// gar: blir det något av rundan om p letar från platsen at (rundaGar i steg.ts, steg 16.3.494)?
+export const turKrok: { runda?: { plock: number; syn: number }; gar: (s: State, p: Person, v: Pick<Task, 'act' | 'sok'>, at: { x: number; y: number }) => boolean } = { gar: () => true };
 // det som är detsamma för alla platser personen väger (turFor i val.ts): bördan i saker och farten
 export interface Tur { borda: number; fart: number }
 // den plats personen väljer: det hen tror ger mest och inte är för långt bort; för samlaren det turen ger per timme med gången

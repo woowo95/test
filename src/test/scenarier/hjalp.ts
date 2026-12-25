@@ -37,7 +37,7 @@ export function hamtatSomISpelet(s: State, p: Person, tk: Task = p.task!) {
   const fran = h.fran?.(s, p, tk); p.task = tk;
   for (const [k, n] of Object.entries(av)) {
     const [fk, nf] = typeof fran === 'object' ? fran[k] ?? [undefined, 0] : [fran, fran === undefined ? 0 : n], d1 = fk !== undefined && nf > 0 ? SIM.use(s, p, k, Math.min(n, nf), true, fk) : {}, n1 = Object.values(d1).reduce((a, b) => a + b, 0);
-    const d2 = n - n1 > 1e-9 && (typeof fran === 'object' || fk === undefined) ? SIM.takeMaterial(s, p, k, n - n1, h.byns ?? false) : {}, d: Record<number, number> = { ...d1 }; for (const [o, v] of Object.entries(d2)) d[+o] = (d[+o] ?? 0) + v;
+    const d2 = n - n1 > 1e-9 && (typeof fran === 'object' || fk === undefined) ? h.fri ? SIM.takeFri(s, p, k, n - n1, h.byns ?? false) : SIM.takeMaterial(s, p, k, n - n1, h.byns ?? false) : {}, d: Record<number, number> = { ...d1 }; for (const [o, v] of Object.entries(d2)) d[+o] = (d[+o] ?? 0) + v;
     const g = Object.values(d).reduce((a, b) => a + b, 0);
     if (g <= 0) continue; (tk.items ??= {})[k] = (tk.items[k] ?? 0) + g; const ag = ((tk.ag ??= {})[k] ??= {}); for (const [o, v] of Object.entries(d)) ag[+o] = (ag[+o] ?? 0) + v;
   }
@@ -539,6 +539,13 @@ export function medTroshus(s: State, tr: SIM.Tro, altare = true) {
 export const tvaVarianter = (v: readonly unknown[]) => v.length >= 2;
 // gör två invånare till ett par (bara partnern, inga känslor), och svarar med vilka ett bröllop mellan dem gäller
 export const brudpar = (a: Person, b: Person) => { a.partner = b.id; b.partner = a.id; return [a.id, b.id]; };
+// låter p välja på nytt för provets skull, om och om igen vid samma tid: uppgiften hen har är provets (klar nu) och inte en som spelet
+// avslutade, så att vakten mot upprepade val (valvakt.ts) inte räknar provets egna val
+export function valjIProvet(s: State, p: Person) {
+  p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: 'Väljer i provet', dark: !isLight(s.now) };
+  SIM.chooseTask(s, p);
+}
+
 // p tömmer fällan m och bär hem fångsten, i så många turer som behövs (steg 16.3.516)
 export function vittjaHem(s: SIM.State, p: SIM.Person, m: SIM.Mjarde) {
   for (let i = 0; i < SIM.MJARDE.max && m.n > 0; i++) {

@@ -12,7 +12,7 @@ import { fjardedel, lutning } from './seder';
 import { fromByn } from './lager';
 import { BUDGET, BUDGET_LIST, BudgetDef, budgetEgenKrok, budgetLonKrok } from './budget';
 import { BYN } from './egendom';
-import { lonDel, lonNu, skuldFor } from './dagsarbete';
+import { lonDel, lonNu, lonVarde, skuldFor } from './dagsarbete';
 import { heltOrd } from './ord';
 
 export const LON = balans('lon', {
@@ -27,10 +27,10 @@ export const LON = balans('lon', {
 });
 
 const vuxna = (s: State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
-// en gång i timmen, efter omtanken (TAKTER): den som är anställd av byn bryr sig mer om byns arbete, efter lönen per timme och
-// den del av lönen man fått
+// en gång i timmen, efter omtanken (TAKTER): den som är anställd av byn bryr sig mer om byns arbete, efter det lönen är värd
+// för hen (lonVarde)
 export function lonOmtanke(s: State) {
-  for (const p of living(s)) if (p.anst && p.anst.av === BYN && p.omt !== undefined) p.omt += LON.omt * p.anst.w * (p.lonFick ?? 1);
+  for (const p of living(s)) if (p.anst && p.anst.av === BYN && p.omt !== undefined) p.omt += LON.omt * lonVarde(s, p);
 }
 
 const TIM: LagTalDef = {

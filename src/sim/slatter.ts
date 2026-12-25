@@ -12,7 +12,7 @@
 // (`slaVal`, `slaKlar`), fähuset (raden fahus i BYGGNADER; `fahusOf`, `fahusPlats`, `fahusAkut`) där djuren står i
 // istiden och ger gödsel till komposten (`stepVinter`), och höet inför istiden (`hoAv`, `hoRacker`; lövkärvarna räknas
 // som hö). Balanstalen i blocket `VINTER`. Scenarierna `slatter`, `hamla`.
-import { ovaArbete } from './kunna';
+import { kunnaFart, ovaArbete } from './kunna';
 import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, gjort, living, log, upptagen } from './folk';
 import { getable } from './behov';
@@ -92,10 +92,10 @@ const hageBlirLedig = (s: State) => hagarOf(s).some(h => lamnas(s, h) && !angRut
 export function angUppgift(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || !angBrist(s) || living(s).some(q => q !== p && q.task?.act === 'ang')) return undefined;
   const h = hageSomAng(s);
-  if (h) return { act: 'ang' as const, text: 'Låter den nedbetade hagen vila som slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin, spot: { x: h.x + h.w / 2, y: h.y + h.h / 2 } };
+  if (h) return { act: 'ang' as const, text: 'Låter den nedbetade hagen vila som slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin / kunnaFart(s, p, 'ang'), spot: { x: h.x + h.w / 2, y: h.y + h.h / 2 } };
   if (hageBlirLedig(s)) return undefined;
   const n = angSida(s), at = faltSite(s, n, n * n, true, 0, 0);
-  return at && { act: 'ang' as const, text: 'Märker ut en slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin, spot: { x: at.x + 0.5, y: at.y + 0.5 } };
+  return at && { act: 'ang' as const, text: 'Märker ut en slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin / kunnaFart(s, p, 'ang'), spot: { x: at.x + 0.5, y: at.y + 0.5 } };
 }
 export function angKlar(s: State, p: Person) {
   if (!angBrist(s)) return;

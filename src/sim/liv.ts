@@ -1,10 +1,10 @@
-import { gen, goraUtan } from './ord';
+import { goraUtan } from './ord';
 import { foljdKrok } from './foljdkrok';
 import { antal, honom, och, tal, talOrd, spelTid } from './ord';
 import { horOmGast, minnsHembyn, raknaBynVet, gastKommer } from './ort';
 import { personNara } from './personlogg';
 import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp, uppvaxtForlossning } from './uppvaxt';
-import { berattelse, personFalt } from './berattelser';
+import { berattelse, personFalt, type Fyllning } from './berattelser';
 import { kronikaBer } from './historik';
 import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, dodKrok, isParent, living, log, makeName, paKartan, newPerson, raddAkt, relByterId, relKey, startSkills, uppkalladLogg } from './folk';
 import { pair, stallVagn } from './varld';
@@ -16,7 +16,7 @@ import { Act, DAY, HOUR_S, MIN, Person, SEC, State, T, W } from './typer';
 import { vattenNu } from './sjo';
 import { tileOf } from './mark';
 import { foodDays } from './ekonomi';
-import { foodOf } from './lager';
+import { tingNas, foodOf } from './lager';
 import { ageIndex, foreIstiden, kallTid, kalender } from './tid';
 import { amountOf, avbryt, put, releaseOwner } from './lager';
 import { inherit, laggTillbaka, packatSumma, packUp, type Packat } from './arv';
@@ -44,7 +44,7 @@ import { nyKvarleva } from './kvarlevor';
 import { gravgava, tvivla } from './kultlatt';
 import { barSmitta, insjukna } from './sjukdom';
 import { nyttILarmet } from './roller';
-import { forlossKropp, forlossRisk, hjalparen } from './forlossning';
+import { type ForloppDef, forlossBlod, forlossKropp, forlossRisk, hjalparen } from './forlossning';
 import { tanke, tankeText } from './tankar';
 import { HALSA, OLYCKOR_LAGE, narOm, sarDod, sarOrsak, vardOvning } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
@@ -132,7 +132,7 @@ const DOD = {
   olycka: { text: 'i en olycka', efter: 'efter en olycka', sar: true },
   gungfly: { text: 'i gungflyet', gud: 'sjon', sorg: true, efter: 'efter fallet i gungflyet', sar: true }, // myren (OLYCKOR MYR i halsa.ts, steg 16.1.149)
   drunkning: { text: 'under isen', gud: 'vintern', sorg: true, efter: 'efter fallet genom isen' }, // genom isen (OLYCKOR_LAGE i halsa.ts, steg 12.1.141)
-  barnsang: { text: 'i barnsäng', gud: 'atten' },
+  barnsang: { text: 'i barnsäng', gud: 'atten', efter: 'i barnsäng' }, // efter: av blodförlust i barnsäng (forlossBlod, steg 16.3.503)
   varg: { text: 'av vargar', gud: 'jakt', kampe: true, sorg: true, efter: 'efter vargarnas bett' }, // steg 3.7.1 (varg.ts)
   bjorn: { text: 'av en björn', gud: 'jakt', kampe: true, sorg: true, efter: 'efter björnens anfall' }, // steg 6.6.5 (bjorn.ts)
   tornado: { text: 'i en tornado', gud: 'aska', efter: 'efter tornadon' }, // steg 3.8.4 (tornado.ts)
@@ -194,7 +194,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   log(s, dt, 'death', [p.id]); notis(s, 'dod', dt, [p.id], p.ute === undefined ? { x: Math.floor(p.x), y: Math.floor(p.y) } : undefined);
   count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: narTxt ? `${cause} ${narTxt}` : cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: narTxt, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) }, undefined, fd.kron);
   if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name).klader = paKroppen(s, p); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
-  gravgava(s, p); // gravgåvan läggs undan innan arvet (steg 8.5.6)
+  gravgava(s, p, t => tingNas(s, t)); // gravgåvan läggs undan innan arvet (steg 8.5.6)
   skuldKrok.f?.(s, p);
   const dodFarg = fargKrok.dodFarg(s, p); // färgen hen bar, innan kläderna ärvs (steg 13.3.5)
   inherit(s, p); // arvingarna får det hen ägde (arv.ts); efter dödsraden, så att orsaken står före verkan (steg 6.7.5)
@@ -230,34 +230,48 @@ export function birth(s: State, mother: Person) {
   mother.pregnantSince = undefined; mother.lastBirth = s.now; mother.foder = undefined;
   if (mother.task?.act === 'foder') mother.task.until = s.now;
   forlossKropp(risk.f, mother); // förlossningen märks på moderns kropp (steg 16.3.307)
-  if (rnd(s, 'halsa', mother) < risk.barn) { // barnet dör (dödfött, eller dog i förlossningen)
-    count(s, 'dodfodda'); log(s, `${gen(mother.name)} barn dog när det föddes. ${risk.f.text}`, 'death', [mother.id]); notis(s, 'dodfodd', `${gen(mother.name)} barn dog när det föddes. ${risk.f.text}`, [mother.id]);
-    tanke(mother, 'forloradeBarnet', s.now); uppvaxtForlossning(s, mother, father, hjalp, [], !!risk.f.svar);
-    if (rnd(s, 'halsa', mother) < risk.mor) die(s, mother, 'barnsang');
-    return;
-  }
+  // varje barn i förloppet, ett eller två, har sin egen risk, och moderns dras en gång (steg 16.3.509). Allt dras före raderna, så att
+  // texten inte säger att modern höll barnet hela natten om hon dog, eller att det blev tvillingar som om båda levde när ett dog
+  const lever = Array.from({ length: risk.antal }, () => rnd(s, 'halsa', mother) >= risk.barn), doda = lever.filter(l => !l).length;
+  const morDor = rnd(s, 'halsa', mother) < risk.mor;
+  const forlopp = risk.f.namn === 'Vanlig' || risk.antal > 1 && doda ? '' : ' ' + risk.f.text; // texten om förloppet (steg 9.5.29), på första barnets rad
+  const foraldrar = mother.name + (father ? ' och ' + father.name : ''), barnen: Person[] = [];
+  lever.forEach((l, i) => {
+    const text = i ? '' : forlopp;
+    if (l) barnen.push(barnetFott(s, mother, father, risk.f, text, { foraldrar, morDor, syskonet: barnen[0]?.name, tvillingDog: doda > 0 }));
+    else barnetDog(s, mother, text, i, { foraldrar, ensam: risk.antal === 1, ena: risk.antal > 1 && doda === 1, forst: doda > 1 && i === 0, sist: doda > 1 && i > 0 });
+  });
+  if (barnen.length >= 2) count(s, 'tvillingar');
+  uppvaxtForlossning(s, mother, father, hjalp, barnen, !!risk.f.svar || morDor, doda); // de som var med minns den; det gick inte väl om modern dog (steg 16.3.253)
+  if (morDor) die(s, mother, 'barnsang');
+  forlossBlod(s, mother, risk.f); // blödningen efter födseln (steg 16.3.503)
+  if (barnen.length >= 2) for (const q of [mother, father]) if (q) tecken(s, q, 'tvillingar', barnen.map(b => b.name).join(' och ')); // tvillingar som föds levande (steg 10.3.7)
+}
+// ett barn som dog i förlossningen eller föddes dött: en rad i loggen, notiserna och krönikan per barn, ur mallen k_dodfodd (steg 16.3.509)
+function barnetDog(s: State, mother: Person, forlopp: string, nr: number, falt: Fyllning) {
+  count(s, 'dodfodda');
+  const text = kronikaBer(s, 'k_dodfodd', mother.id + nr, { mor: mother.name, ...falt }) + forlopp;
+  log(s, text, 'death', [mother.id]).m = 'k_dodfodd'; notis(s, 'dodfodd', text, [mother.id]);
+  tanke(mother, 'forloradeBarnet', s.now);
+}
+// ett barn som föddes levande, ensamt eller som tvilling
+function barnetFott(s: State, mother: Person, father: Person | undefined, f: ForloppDef, forlopp: string, falt: Fyllning) {
   const ch = newPerson(s, rnd(s, 'folk') < 0.5 ? 'm' : 'k', s.now, mother, father);
-  ch.x = mother.x; ch.y = mother.y; forlossKropp(risk.f, undefined, [ch]); // barnets hälsa efter förloppet (steg 16.3.307)
+  ch.x = mother.x; ch.y = mother.y; forlossKropp(f, undefined, [ch]); // barnets hälsa efter förloppet (steg 16.3.307)
   s.people.push(ch);
   // loggen, notisen och krönikan får samma text ur mallen k_fodd (steg 6.7.7)
   if (vaderNu(s).aska) { for (const q of [mother, father]) if (q) tecken(s, q, 'barnAska'); count(s, 'barn i åska'); } // steg 8.5.18
   const efter = ch.uppkallad !== undefined ? byId(s, ch.uppkallad) : undefined, forstaBarn = !s.stat?.fodda; // vem barnet heter efter och byns första barn (steg 15.1.115)
-  // om modern dör i barnsäng avgörs före raden (samma dragning som förut, ur moderns egen följd), så att texten inte säger att hon höll barnet hela natten
-  const morDor = rnd(s, 'halsa', mother) < risk.mor;
-  const ft = kronikaBer(s, 'k_fodd', ch.id, { namn: ch.name, barnet: ch.sex === 'k' ? 'dotter' : 'son', mor: mother.name, foraldrar: mother.name + (father ? ' och ' + father.name : ''), syskon: s.people.filter(q => q !== ch && q.mother === mother.id).length, efter: efter?.name, efterDod: !!efter && !alive(efter), forsta: forstaBarn, morDor });
-  log(s, ft + (risk.f.namn !== 'Vanlig' ? ' ' + risk.f.text : ''), 'birth', [ch.id, mother.id, ...(father ? [father.id] : [])]).m = 'k_fodd'; notis(s, 'fodd', ft + (risk.f.namn !== 'Vanlig' ? ' ' + risk.f.text : ''), [ch.id, mother.id, ...(father ? [father.id] : [])]); // texten om förloppet (steg 9.5.29)
-  count(s, 'fodda'); personNara(s, ch, ft, [mother.id, ...(father ? [father.id] : [])], 'gott'); // syskonen (steg 9.2.107)
+  const ids = [ch.id, mother.id, ...(father ? [father.id] : [])];
+  const ft = kronikaBer(s, 'k_fodd', ch.id, { namn: ch.name, barnet: ch.sex === 'k' ? 'dotter' : 'son', mor: mother.name, syskon: s.people.filter(q => q !== ch && q.mother === mother.id).length, efter: efter?.name, efterDod: !!efter && !alive(efter), forsta: forstaBarn, ...falt });
+  log(s, ft + forlopp, 'birth', ids).m = 'k_fodd'; notis(s, 'fodd', ft + forlopp, ids);
+  count(s, 'fodda'); personNara(s, ch, ft, ids.slice(1), 'gott'); // syskonen (steg 9.2.107)
   uppvaxtFodd(s, ch); startSmak(s, ch); uppkalladLogg(s, ch);
   gudHandelse(s, 'atten', `barnet ${ch.name} som föddes`); // steg 4.1.5
   tanke(mother, 'fickBarnet', s.now, { namn: ch.name, v: LIV.fodMor, tid: LIV.fodDygn * DAY });
   if (father && alive(father)) tanke(father, 'fickBarnet', s.now, { namn: ch.name, v: LIV.fodFar, tid: LIV.fodDygn * DAY });
-  const kids = s.people.filter(q => q.mother === mother.id).length;
-  if (kids === 6) mother.fame.push('Mor till många barn');
-  if (risk.tva && s.people.filter(q => q.mother === mother.id && q.born === s.now).length < 2) { const tv = newPerson(s, rnd(s, 'folk') < 0.5 ? 'm' : 'k', s.now, mother, father); tv.x = mother.x; tv.y = mother.y; forlossKropp(risk.f, undefined, [tv]); s.people.push(tv); const ft2 = kronikaBer(s, 'k_fodd', tv.id, { namn: tv.name, barnet: tv.sex === 'k' ? 'dotter' : 'son', mor: mother.name, foraldrar: mother.name + (father ? ' och ' + father.name : ''), syskon: s.people.filter(q => q !== tv && q.mother === mother.id).length, syskonet: ch.name, morDor }); log(s, ft2, 'birth', [tv.id, mother.id, ...(father ? [father.id] : [])]).m = 'k_fodd'; notis(s, 'fodd', ft2, [tv.id, mother.id, ...(father ? [father.id] : [])]); /* tvillingen får sin rad i loggen, notiserna och krönikan (steg 9.9.3) */ count(s, 'fodda'); count(s, 'tvillingar'); uppvaxtFodd(s, tv); startSmak(s, tv); uppkalladLogg(s, tv); } // tvillingar (steg 9.5.29)
-  const tv = s.people.filter(q => q.mother === mother.id && q.born === s.now && alive(q));
-  uppvaxtForlossning(s, mother, father, hjalp, tv, !!risk.f.svar || morDor); // de som var med minns den; det gick inte väl om modern dog (steg 16.3.253)
-  if (morDor) die(s, mother, 'barnsang');
-  if (tv.length >= 2) for (const q of [mother, father]) if (q) tecken(s, q, 'tvillingar', tv.map(b => b.name).join(' och ')); // tvillingar som föds levande (steg 10.3.7)
+  if (s.people.filter(q => q.mother === mother.id).length === 6) mother.fame.push('Mor till många barn');
+  return ch;
 }
 
 // ---------- befolkningen regleras ----------

@@ -33,6 +33,7 @@
 // `forsokVed`). Inga sådana tal står i andra filer. Ett redskap görs bara som projekt (`projektNu` i projekt.ts): i
 // arbetet som behöver det (withTools och yxan till veden i val.ts; `axeTask` i skog.ts fäller och hugger bara), i ett
 // pass till (`nastaRedskap`), på Förbättra och underhållet, och som pyssel på fritiden (craft).
+import { paVagAt } from './tjanst';
 import { ageIndex, kallTid } from './tid';
 import { coldOf, temperature } from './vader';
 import { clamp, r3 } from './slump';
@@ -43,12 +44,12 @@ import { trosMobelBrist } from './troshus';
 import { fargKrok } from './fargkrok';
 import { balans } from './balans';
 import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
-import { foodDaysAll, matPerDygn } from './ekonomi';
+import { foodDays, foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
-import { ERSATT, SAKER, bransleOf, isFood } from './saker';
+import { ERSATT, SAKER, bransleOf, gruppOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { stockLager, virkeKrok } from './skog';
-import { type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
+import { tingNas, type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
 // det som kan användas i stället (ERSATT, den torkade röllekan, steg 13.6.1) räknas med
 const amountOf = (s: State, k: string) => iHelaForradet(() => (ERSATT[k] ?? []).reduce((n, q) => n + iForradet(s, q), iForradet(s, k)));
@@ -59,7 +60,8 @@ import { harMyr } from './myr';
 import { sportFor } from './sport';
 import { foretagBord, STATION, STATIONER, StationDef, StationSlag, harStation, isKlar, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
 import { satBrist } from './stationfalt';
-import { nTools, tingOf } from './agande';
+import { finnsLedigtAt, nTools, tingOf } from './agande';
+import { ACTS, type Act } from './handlingar';
 import { brasaBrist, brasaStenMal } from './brasor';
 import { BYGGNADER, fahusUtanKrubba, fnId, langhusRum, sovplatser, utanBadd } from './byggnader';
 import { fahusHus } from './slatter';
@@ -147,12 +149,14 @@ export interface Forradsmal {
   // bufferten per jag (steg 6.2.20, 16.3.91): hur stor del av resursen i förrådet byn äger, och hur många dygn det familjen fam äger räcker den
   bynsAndel: (s: State) => number;
   famDygn: (s: State, fam: readonly Person[]) => number;
+  nu: (s: State) => number; // så många dygn allt i förrådet räcker just nu, också maten som inte håller (taket räknar så)
+  haller: (s: State) => number; // ... och utan maten som inte hinner ätas innan den ruttnar (bufferten räknar så)
   jagDygn: (s: State, p: Person) => number; // och hur många dygn p själv har av den (sitt eget, byns och familjens)
   paVag: (s: State) => number; // det som är på väg in i förrådet, i resursens enhet (steg 16.3.136): bränslet i stammarna som ligger i byn
 }
 export const FORRADSMAL = {
-  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, jagDygn: egnaMatDygn, paVag: () => 0 },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, jagDygn: egnaVedDygn, paVag: bransleVag },
+  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, nu: foodDaysAll, haller: foodDays, jagDygn: egnaMatDygn, paVag: () => 0 },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, nu: woodDays, haller: woodDays, jagDygn: egnaVedDygn, paVag: bransleVag },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
 // Lager på väg (steg 16.3.136): det som ligger i de fällda stammarna i byn (stockLager i skog.ts) är på väg in i förrådet. Det räknas
@@ -179,19 +183,71 @@ export const lyxmal = (s: State, k: Resurs, extra = 0) => FORRADSMAL[k].matt * b
 export const platsDygn = (s: State, k: Resurs) => (s.arbBehov?.mal?.[k]?.t ?? Infinity) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 export const lyxtak = (s: State, k: Resurs, extra = 0) => { const b = buffert(s, k, extra); return Math.max(b, Math.min(FORRADSMAL[k].matt * b, platsDygn(s, k))); };
 
+// så många dygn platserna rymmer med det som ligger på dem just nu (steg 16.3.480): den som är ute frågar den, för höet kan ha tagit en
+// ruta sedan timmens början
+export const platsNu = (s: State, k: Resurs) => resursRymmer(s, k, slagPaRutan(s)) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
+
 // ---------- företagens varor (steg 15.1.97) ----------
 // Det ett företag sålt av varje vara blir ägarens eget förrådsmål för varan, räknat ur försäljningen som byns mål räknas ur
-// förbrukningen: det sålt per dygn gånger materialDygn. Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
-// En vara som aldrig säljer får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
-export const saljKrok = { salt: (_s: State, _ag: number): Record<string, number> => ({}) };
-export function foretagMal(s: State, ag: number, k: string) { const n = saljKrok.salt(s, ag)[k] ?? 0; return n > 0 ? Math.ceil(n * FORRAD.materialDygn - 1e-9) : 0; }
-// så mycket av målet som fattas: det ägaren har av varan (högarna och tingen) räknas av
-export function foretagSaknar(s: State, ag: number, k: string) {
-  const m = foretagMal(s, ag, k);
-  return m > 0 ? Math.max(0, m - iHelaForradet(() => ownsId(s, ag, k)) - tingOf(s).filter(t => t.k === k && t.agare === ag).length) : 0;
+// förbrukningen: det sålt per dygn gånger materialDygn, till närmaste hela sak (steg 16.3.235). Ägarens vanliga arbete fyller på (projekten och den egna maten, val.ts).
+// En vara som aldrig säljer, eller som slutat sälja, får inget mål. salt = det ägaren ag sålt per dygn av varje vara (foretag.ts)
+export const saljKrok = {
+  salt: (_s: State, _ag: number): Record<string, number> => ({}),
+  // det ägaren har att servera av samma verksamhet som varan k, med det som är på väg (PA_VAG), och så mycket kunderna väntas köpa på ett dygn (steg 16.3.239)
+  servera: (_s: State, _ag: number, _k: string): { har: number; vill: number } => ({ har: 0, vill: 0 }),
+};
+export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
+// det ägaren har av slaget k: högarna, tingen och det som är på väg (PA_VAG i tjanst.ts, steg 16.3.240)
+const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag && tingNas(s, t) ? 1 : 0), 0) + (paVagAt(s, ag)[k] ?? 0);
+// Materialet till varorna (steg 16.3.239): det som fattas av en vara görs av materialet i dess recept (skaffa i SAKER, annars raden i
+// TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
+// Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn
+// har ett ledigt, och då materialet till redskapet (yxan till virket, och flintan till yxan)
+const kravs = (act?: string) => { const r = act ? ACTS[act as Act]?.redskap : undefined; return r && Object.keys(r).find(q => r[q]!.kravs && gruppOf(q) === q); };
+const receptFor = (k: string): { av: Record<string, number>; ger: number; verktyg?: string } | undefined => {
+  const r = SAKER[k]?.skaffa, t = r?.av ? undefined : Object.values(TILLVERKA).find(d => d.ger === k), verktyg = t?.verktyg ?? kravs(t?.act ?? r?.act);
+  return r?.av ? { av: r.av, ger: r.ger ?? 1, verktyg } : t?.av ? { av: t.av, ger: t.n, verktyg } : verktyg ? { av: {}, ger: 1, verktyg } : undefined;
+};
+const GORS_AV = new Map<string, Set<string>>();
+function gorsAv(k: string): Set<string> {
+  let v = GORS_AV.get(k);
+  if (!v) { v = new Set(); const ko = [k]; for (const q of ko) { const r = receptFor(q); for (const m of [...Object.keys(r?.av ?? {}), ...(r?.verktyg ? [r.verktyg] : [])]) if (!v.has(m)) { v.add(m); ko.push(m); } } GORS_AV.set(k, v); }
+  return v;
 }
-// hur stor del av målet som fattas för det bästa av ks (0 till 1): projektets egen brist hos ägaren
-export const foretagBrist = (s: State, ag: number, ks: readonly string[]) => ks.reduce((b, k) => { const m = foretagMal(s, ag, k); return m > 0 ? Math.max(b, foretagSaknar(s, ag, k) / m) : b; }, 0);
+// så mycket av k som går åt till n av g, när det ägaren redan har av det mellan dem (repet) räknats av
+function gorsAvAntal(s: State, ag: number, g: string, n: number, k: string, vag: readonly string[] = []): number {
+  const r = receptFor(g);
+  if (!r || n <= 0 || vag.includes(g)) return 0;
+  const ggr = Math.ceil(n / r.ger - 1e-9);
+  let b = 0;
+  for (const m in r.av) { const v = r.av[m]! * ggr; if (m === k) b += v; else if (gorsAv(m).has(k)) b += gorsAvAntal(s, ag, m, v + eldReserv(s, m) - agarensAv(s, ag, m), k, [...vag, g]); }
+  const w = r.verktyg; // redskapet räcker till alla
+  if (w && (w === k || gorsAv(w).has(k)) && !finnsLedigtAt(s, ag, w)) b += w === k ? 1 : gorsAvAntal(s, ag, w, 1 - agarensAv(s, ag, w), k, [...vag, g]);
+  return b;
+}
+// så mycket ägaren vill ha av k: målet för varan, och materialet till de varor som fattas (med eldens del, som receptet lämnar kvar)
+function foretagBehov(s: State, ag: number, k: string) {
+  let b = 0;
+  for (const g in saljKrok.salt(s, ag)) if (gorsAv(g).has(k)) b += gorsAvAntal(s, ag, g, foretagMal(s, ag, g) - agarensAv(s, ag, g), k);
+  return foretagMal(s, ag, k) + (b > 0 ? b + eldReserv(s, k) : 0);
+}
+// så mycket som fattas ägaren av varan k, eller av k som material till varorna: det ägaren har räknas av
+export function foretagSaknar(s: State, ag: number, k: string) {
+  const m = foretagBehov(s, ag, k);
+  return m > 0 ? Math.max(0, m - agarensAv(s, ag, k)) : 0;
+}
+// varorna ägaren har för lite av mot sina mål, och hur många k som fattas av viljan vill (byns mål) eller för den som ägaren ag
+export const foretagVaror = (s: State, ag: number) => Object.keys(saljKrok.salt(s, ag)).filter(k => foretagSaknar(s, ag, k) > 0);
+export const fattasAv = (s: State, ag: number, k: string, vill: number) => Math.max(vill - amountOf(s, k), foretagSaknar(s, ag, k));
+// hur stor del av ägarens samlade mål för slagen ks som fattas, i vikten per (0 till 1): det som bärs hem av slagen fyller målet
+// tillsammans, som ägarens egen mat (bestWork i val.ts, steg 16.3.239)
+export function varuBrist(s: State, ag: number, ks: readonly string[], per: (k: string) => number) {
+  let mal = 0, har = 0;
+  for (const k of ks) { mal += foretagMal(s, ag, k) * per(k); har += ownsId(s, ag, k) * per(k); }
+  return mal > 0 ? clamp(1 - har / mal, 0, 1) : 0;
+}
+// hur stor del av det ägaren vill ha (varan, eller materialet till varorna) som fattas för det bästa av ks (0 till 1): projektets egen brist hos ägaren
+export const foretagBrist = (s: State, ag: number, ks: readonly string[]) => ks.reduce((b, k) => { const m = foretagBehov(s, ag, k); return m > 0 ? Math.max(b, foretagSaknar(s, ag, k) / m) : b; }, 0);
 
 // ---------- materialen (steg 6.2.14) ----------
 interface Malrad {
@@ -228,7 +284,7 @@ export const MATERIALMAL = {
   mara: { min: s => fargVill(s, 'mara') }, vejde: { min: s => fargVill(s, 'vejde') }, krapp: { min: s => fargVill(s, 'krapp') },
   // bolmörten, drycken av den och ölet med den (steg 15.6.2): när någon kan koka den i örtköket, som färgväxterna när någon kan färga
   bolmort: { min: s => bolmortVill(s, 2), buffert: true }, bolmortsdryck: { min: s => bolmortVill(s, 1, ['ortkok']), buffert: true }, bolmortsol: { min: s => bolmortVill(s, 1, ['ol']), buffert: true },
-  flugsvamp: { min: () => 1, buffert: true }, // flugsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i steg.ts)
+  giftsvamp: { min: () => 1, buffert: true }, // giftsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i rundmal.ts)
   lera: { min: s => byggVantar(s, 'lera') }, // leran till krukorna är det krukans projekt saknar (projektSaknar, steg 13.8.12); leran till väggarna som klinas (steg 16.3.11)
   // steg 10.2.12: det som görs och tas av förrådet följer också förbrukningen; minst en (en att börja med, innan något använts)
   rep: { min: () => 0 }, // repet görs när ett projekt behöver det (steg 13.8.4)
@@ -356,16 +412,21 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
     jag: mayTake(s, p, k) + living(s).reduce((m, q) => q !== p && isFamily(q, p) ? m + ownsAmount(s, q, k) : m, 0), bJag: b / n,
   }));
 }
-// är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Det som är över taket bärs inte in och räknas inte till förrådet
-// (lager.ts). Ett slag har ett mål: ett material sitt tak (materialTak, också grenarna, som brinner men räknas som material och inte
-// också som ved, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det
-// som saknar förrådsmål har inget tak. Samma fråga för alla saker
+// är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Ett material har sitt eget tak (materialTak, också
+// grenarna, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det som saknar förrådsmål har inget tak. Samma fråga
+// för alla saker. Det som är över taket bärs inte in och räknas inte till förrådet, utom materialet som också är en resurs: grenarna är
+// bränsle och bärs in över sitt eget tak så länge veden är under sitt (villHaIn, steg 16.3.480)
 export function overTaket(s: State, k: string) {
   if (k in MATERIALMAL) return overTak(s, k as Materialslag);
   if (bransleOf(k) > 0) return woodDays(s) >= lyxtak(s, 'ved'); // bränslet som inte är tändmaterial (ved och torv, steg 16.3.122)
   if (isFood(k)) return foodDaysAll(s) >= lyxtak(s, 'mat');
   return false;
 }
+// resursen (maten eller veden) som slaget k är: grenarna är ett material, och bränsle
+export const resursAv = (k: string) => (Object.keys(FORRADSMAL) as Resurs[]).find(r => FORRADSMAL[r].behov().slag.includes(k));
+// bärs k in i förrådet och läggs där det räknas (steg 16.3.480)? Det som är under sitt tak, och materialet som också är en resurs så
+// länge resursen är under sitt lyxtak: grenarna som ligger ute är ved byn går efter
+export const villHaIn = (s: State, k: string) => { if (!overTaket(s, k)) return true; const r = k in MATERIALMAL ? resursAv(k) : undefined; return !!r && FORRADSMAL[r].nu(s) < lyxtak(s, r); };
 // är materialet under bufferten (ett behov), eller vid eller över taket (ingen plockar det)? Det man bär räknas med
 // så många av slaget k byn vill ha i förrådet (steg 10.2.12): bufferten ur förbrukningen, i hela saker
 export const villHaAv = (s: State, k: Materialslag) => Math.ceil(materialBuffert(s, k) - 1e-9);
@@ -471,8 +532,8 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   slanda: () => 1, // en, dem som spinner, och en i vävstolen (steg 7.7.8)
   vattensack: () => 1, // en, den som inte kan gå (steg 2.10.1)
   boll: s => sportFor(s, 'boll'), slagtra: s => sportFor(s, 'slagtra'), mal: s => sportFor(s, 'mal'), // en av varje när byn har vuxna nog till sporten (sport.ts, steg 4.3.1.2)
-  bok: s => (s.ting ?? []).filter(t => t.k === 'bok' && (t.delar?.length ?? 0) >= SKRIFT.bokDelar).length + 1, // en bok med lediga delar till den som skriver (steg 10.6.6)
-  baner: s => 1 + tingOf(s).filter(t => t.k === 'baner' && t.trofe !== undefined).length, // ett eget baner till byn (steg 15.5.12): värdet växer med hotet och seden Fejd (baner.ts); banren byn tagit räknas inte som byns eget (steg 15.5.14)
+  bok: s => (s.ting ?? []).filter(t => t.k === 'bok' && (t.delar?.length ?? 0) >= SKRIFT.bokDelar && tingNas(s, t)).length + 1, // en bok med lediga delar till den som skriver (steg 10.6.6)
+  baner: s => 1 + tingOf(s).filter(t => t.k === 'baner' && t.trofe !== undefined && tingNas(s, t)).length, // ett eget baner till byn (steg 15.5.12): värdet växer med hotet och seden Fejd (baner.ts); banren byn tagit räknas inte som byns eget (steg 15.5.14)
   trumma: s => tommaPlatser(s, 'trumma'), benflojt: s => tommaPlatser(s, 'benflojt'), lyra: s => tommaPlatser(s, 'lyra'), // ett av varje till scenen (steg 4.3.2.2)
   // en yxa per fyra över yxaFran år, och en till medan ett hus byggs (för träden där det ska stå)
   yxa: s => perVuxna(s, VILLTAL.yxaPerVuxna, VILLTAL.yxaFran) + (s.hus?.some(h => !h.klar) ? VILLTAL.yxaBygge : 0),
@@ -514,20 +575,22 @@ function langhusBrist(s: State, k: string) {
 }
 // arbetet som väntar vid stationen k (steg 12.1.150), i minuter: projekt.ts fyller i kroken (bristen i projekten för det som görs
 // där gånger receptets minuter), eftersom projekten läser den här filen
-export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false }; // harKo: något projekt görs vid stationen (steg 16.1.157)
+export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false, vantar: (_s: State, _k: StationSlag) => 0 }; // harKo: något projekt görs vid stationen (steg 16.1.157). vantar: bristen som det som väntar på en station byn saknar ger (steg 16.3.486)
 // köns brist (steg 12.1.150, 16.3.159): hur mycket mer arbete som väntar vid stationerna av sorten k än de hinner
 // (STATION.hinner minuter var); väntar dubbelt så mycket är bristen full
 function koBrist(s: State, k: StationSlag, har: number) {
   return clamp(koKrok.vid(s, k) / (har * STATION.hinner) - 1, 0, 1);
 }
-export function stationBrist(s: State, k: StationSlag) {
+// utanVantan: stationens egen brist, utan det som väntar på den (koKrok.vantar)
+export function stationBrist(s: State, k: StationSlag, utanVantan = false) {
   const d: StationDef = STATIONER[k], b = Math.max(nyBrist(s, k, d), finareKrok.stugaSkap(s, k)); // och sjukstugans skåp, varje möbel med rummet skap (steg 13.1.14, 16.3.130, mobler.ts)
-  return !d.brasa && stationerOf(s).some(t => t.k === k && !isKlar(t)) ? b + (1 - b) * FORRAD.halvbyggd : b;
+  const egen = !d.brasa && stationerOf(s).some(t => t.k === k && !isKlar(t)) ? b + (1 - b) * FORRAD.halvbyggd : b;
+  return utanVantan ? egen : Math.max(egen, koKrok.vantar(s, k));
 }
 // byns brist på k utöver det någon vill ha som sitt eget (steg 16.3.130): den som bygger för den bygger en möbel som är rummets
 // (nyStation i stationer.ts). Den privata förvaringen räknas i forvarBrist på dem som vill ha en egen (villKista), och det är deras
 // eget behov, inte byns
-export const byBrist = (s: State, k: StationSlag) => { const d: StationDef = STATIONER[k]; return Math.max(nyBrist(s, k, d, true), finareKrok.stugaSkap(s, k)); };
+export const byBrist = (s: State, k: StationSlag) => { const d: StationDef = STATIONER[k]; return Math.max(nyBrist(s, k, d, true), finareKrok.stugaSkap(s, k), koKrok.vantar(s, k)); };
 // stationens brist ur fältet brist på dess rad i STATIONER (steg 16.3.157). Utan fältet är en station som byn saknar värd
 // arbetet som väntar vid den, eller fältet saknas när den har ett eget mått (kolmilan, steg 16.1.157), och en arbetsstation som
 // byn har vill ha en till när kön är längre än de hinner (koBrist, steg 16.3.159)

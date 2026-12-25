@@ -68,7 +68,7 @@ SCENARIER.samlarmal = {
     for (const seed of [42, 7, 3, 1]) for (let v = 0; v < 4; v++) {
       const s = createState(seed, START), at = tomPlats(s);
       if (!at) continue;
-      for (const k of [...SIM.lagren('samla'), 'kantarell', 'spindling'] as const) for (let dy = -16; dy <= 16; dy++) for (let dx = -16; dx <= 16; dx++) if (inMap(at.x + dx, at.y + dy)) takenOf(s)[k]![SIM.tileOf(at.x + dx, at.y + dy)] = 1; // också svampen: allt samlaren plockar
+      for (const k of [...SIM.lagren('samla'), 'kantarell', 'giftsvamp'] as const) for (let dy = -16; dy <= 16; dy++) for (let dx = -16; dx <= 16; dx++) if (inMap(at.x + dx, at.y + dy)) takenOf(s)[k]![SIM.tileOf(at.x + dx, at.y + dy)] = 1; // också svampen: allt samlaren plockar
       const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, ang = v * Math.PI / 2, hx = Math.floor(at.x + Math.cos(ang) * 10), hy = Math.floor(at.y + Math.sin(ang) * 10);
       Object.assign(p, { x: at.x + 0.5, y: at.y + 0.5, lardomar: [] });
       p.task = { act: 'samla', phase: 'do', tx: at.x + 0.5, ty: at.y + 0.5, until: s.now + 2 * SIM.HOUR, carry: 0, why: 'prov' };
@@ -96,7 +96,7 @@ SCENARIER.horsagatom = {
   text: 'Steg 16.3.308: efter två tomma hörsagor från samma person går samlaren till mark närmare byn i stället för till nästa plats den personen berättat om, litar minst på den som berättade och litar fullt igen efter två dygn',
   kor: () => {
     let fall = 0, narmare = 0, minst = 0, tillbaka = 0, halvvags = 0;
-    const lager = [...SIM.lagren('samla'), 'kantarell', 'spindling'] as const;
+    const lager = [...SIM.lagren('samla'), 'kantarell', 'giftsvamp'] as const;
     for (const seed of [42, 7, 3, 1, 5, 11, 13, 17, 23, 29]) {
       const s = createState(seed, START), at = tomPlats(s);
       if (!at) continue;
@@ -164,7 +164,7 @@ SCENARIER.samlarklunga = {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) n += SIM.sakerPaRutan(s, prov, x + dx, y + dy).reduce((a, q) => a + q.n, 0);
         if (n > bv) { bv = n; bast = i; }
       }
-      if (bast < 0) continue;
+      if (bast < 0 || bv < 5) continue;
       fall++;
       if (process.env.KLUNGA) console.log('strand', seed, bast % W, Math.floor(bast / W), bv, SIM.hourOf(s.now));
       const x0 = bast % W, y0 = Math.floor(bast / W), fem = living(s).filter(q => SIM.ageOf(q, s.now) >= 14).slice(0, 5);

@@ -6,6 +6,7 @@
 // spel, spel i projekt.ts), så en fridfull by väver det sällan och en hotad by snart. Ett nytt baner vävs med flaggan som den
 // ser ut när det vävs (flaggaNu i flagga.ts), och den blir byns flagga (s.flagga).
 import { balans } from './balans';
+import { tingNas } from './lager';
 import { DAY, HOUR, type Person, type State } from './typer';
 import { type Ting, allaTing, halvOf, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
@@ -22,6 +23,7 @@ import { roomAt } from './byggnad';
 import { ATERTAGET, ROVAT, ROVARRUST, rovarFlockar, rovarTarTing } from './rovare';
 import { STRIDLOGG, STRIDSLUT, STRIDSTART, type KartStrid } from './kartstrid';
 import { AVSIKTER } from './strid';
+import { SKOLDAR } from './radanfall';
 import { BYSORTER } from './radtal';
 import { ledareOf } from './styre';
 import { anseende, handelse } from './rykten';
@@ -166,7 +168,7 @@ export function merkesVarde(s: State, p: Person) {
   return BANER.vMod * stat(p, 'mod', s.now) / 20 + BANER.vLojal * op / 100 + BANER.vAnseende * anseende(s, p.id).a;
 }
 // byns eget baner som hänger och ingen bär
-const hangande = (s: State) => banerOf(s).find(t => t.trofe === undefined && t.hos === undefined && t.bar === undefined && t.lass === undefined && t.x !== undefined && t.y !== undefined);
+const hangande = (s: State) => banerOf(s).find(t => t.trofe === undefined && t.hos === undefined && t.bar === undefined && t.lass === undefined && t.x !== undefined && t.y !== undefined && tingNas(s, t));
 // striden börjar mot ett gäng utifrån: den bybo som är bäst att bära banret och står nära nog tar det med sig
 STRIDSTART.push((s, avsikt, sidor, efter) => {
   if (efter?.typ !== 'rovare' || (AVSIKTER[avsikt] as { lek?: true }).lek) return;
@@ -184,17 +186,18 @@ ROVARRUST.push((s, by, folk) => {
   const p = [...folk].sort((a, b) => stat(b, 'mod', s.now) - stat(a, 'mod', s.now) || a.id - b.id)[0];
   if (!p) return;
   const t: Ting = { id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: 1, agare: p.id, hos: p.id, flagga: radFlagga(vl, by), trofe: by.nr }; // bäraren har det i handen från början (steg 16.1.79)
-  (s.gastTing ??= []).push(t);
+  // banret tar ena handen, så bäraren kan inte hålla en sköld och har ingen med sig (skoldFri i strid.ts, steg 16.3.369)
+  s.gastTing = [...(s.gastTing ?? []).filter(q => q.agare !== p.id || !SKOLDAR.includes(q.k)), t];
 });
 // banret i strid: tinget som kämpen k bär, och det som ligger på marken nära k
 const kampe = (g: KartStrid, id?: number) => g.st.kampar.find(k => k.id === id);
 const burnaBaner = (s: State, pid?: number) => pid === undefined ? undefined : allaTing(s).find(t => t.k === 'baner' && t.hos === pid);
-const pamarken = (s: State, k: { x: number; y: number }) => allaTing(s).filter(t => t.k === 'baner' && t.hos === undefined && t.x !== undefined && t.y !== undefined && Math.hypot(t.x - k.x, t.y - k.y) <= BANER.hittaR).sort((a, b) => Math.hypot(a.x! - k.x, a.y! - k.y) - Math.hypot(b.x! - k.x, b.y! - k.y))[0];
+const pamarken = (s: State, k: { x: number; y: number }) => allaTing(s).filter(t => t.k === 'baner' && t.hos === undefined && t.x !== undefined && t.y !== undefined && Math.hypot(t.x + 0.5 - k.x, t.y + 0.5 - k.y) <= BANER.hittaR).sort((a, b) => Math.hypot(a.x! + 0.5 - k.x, a.y! + 0.5 - k.y) - Math.hypot(b.x! + 0.5 - k.x, b.y! + 0.5 - k.y))[0];
 // gängets baner (ett gästting) hör till byn med numret trofe
 const ganget = (t: Ting) => t.id < 0;
-// bäraren föll: banret ligger där hen föll. Gängets baner är ingens förrän någon tar upp det, så att det inte följer den döda
+// bäraren föll: banret ligger på rutan där hen föll, som allt annat på marken (annars hittar den som ska bära in det det inte). Gängets baner är ingens förrän någon tar upp det, så att det inte följer den döda
 // bärarens andra ting (gastTingBort, steg 16.1.79)
-STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; if (ganget(t)) t.agare = BYN; t.x = k.x; t.y = k.y; };
+STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; if (ganget(t)) t.agare = BYN; t.x = Math.floor(k.x); t.y = Math.floor(k.y); };
 // någon på samma sida tog upp det och bär det vidare; en bybo får anseende
 STRIDLOGG.banerUpp = (s, g, r) => {
   const k = kampe(g, r.a), p = k?.pid !== undefined ? byId(s, k.pid) : undefined, t = k && pamarken(s, k);

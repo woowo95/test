@@ -8,22 +8,23 @@
 // Bryggningen (steg 9.6.12–9.6.13): registret BRYGD (vin och öl), bryggkaret som station med satsen i sig
 // (`Station.sats`), `bryggVal` (lägga i, hälla upp, malta), `bryggKlar`, `maltaKlar`, `stepBrygg` (jäsningen) och
 // `olUpptackt`. Scenarierna `vin` och `ol`.
+import { PA_VAG, agareFor, arbetarAt, iEget, mestITjanst } from './tjanst';
 import { ettAv } from './recept';
 import { balans } from './balans';
 import { SAKER, isFood } from './saker';
 import { foodDays } from './ekonomi';
-import { buffert, villHaAv, Materialslag } from './forradsmal';
-import { count, forstaGang, gjort, living, log } from './folk';
+import { buffert, saljKrok, villHaAv, Materialslag } from './forradsmal';
+import { alive, byId, count, forstaGang, gjort, living, log } from './folk';
 import { satKo, satSats } from './stationfalt';
 import { Station, isKlar, skaBort, stationerOf } from './stationer';
-import { DAY, HOUR, MIN, Person, State } from './typer';
+import { DAY, HOUR, MIN, type Act, Person, State } from './typer';
 import { temperature } from './vader';
 import { getable, takeMaterial } from './behov';
-import { RECEPTVATTEN, harReceptVatten, taReceptVatten } from './agande';
-import { KARARBETEN, VATSKOR, fyllVatska, karRymmer, ledigFor, slagFor, taVatska, vatskaAv, VATSKEMAL, VatskaId } from './vatskor';
+import { RECEPTVATTEN, harReceptVatten, narmast, taReceptVatten } from './agande';
+import { KARARBETEN, VATSKOR, fyllVatska, karRymmer, ledigFor, ledigaFor, slagFor, taVatska, vatskaAv, VATSKEMAL, VatskaId } from './vatskor';
 import { knows } from './teknik';
 import { olTillKyrkan } from './kyrka';
-import { kyrkaId } from './egendom';
+import { BYN, kyrkaId, lends, sumOf } from './egendom';
 
 export const BRYGG = balans('brygg', {
   prepMin: 3, // så många minuter tar det att lägga en sats i karet
@@ -52,30 +53,77 @@ export const BRYGD: Record<string, BrygdDef> = {
 export type BrygdId = VatskaId;
 export const BRYGD_LIST = Object.keys(BRYGD) as BrygdId[];
 
+// en sats är den som bryggde den, eller den hen arbetade åt (agareFor, steg 16.3.443). En död persons sats är byns, som annat på väg
+const satsAv = (s: State, ag = BYN) => { const o = ag > BYN ? byId(s, ag) : undefined; return ag > BYN && !(o && alive(o)) ? BYN : ag; };
+// kärlet satsen hälls upp i, i samma ordning som redskapen (narmast): satsens ägares eget, sedan byns, sedan ett hen får låna. Är satsen
+// byns eller kyrkans lånar den som häller upp. Mellan två lika nära gäller ordningen i ledigaFor
+function karTill(s: State, p: Person, v: VatskaId, ag?: number) {
+  const vems = satsAv(s, ag), lantagare = vems > BYN ? byId(s, vems)! : p;
+  return ledigaFor(s, v, p).filter(t => t.agare === vems || lends(s, t.agare, lantagare)).sort((a, b) => narmast(vems, a) - narmast(vems, b))[0];
+}
+// n av vätskan v hälls upp i krukorna och är satsens ägares, vems krukan än är. Ger det som inte fick plats. ge = någon annan som får det
+function hallUpp(s: State, p: Person, v: VatskaId, n: number, ag?: number, ge?: () => number | undefined) {
+  for (let t = karTill(s, p, v, ag); t && n > 0; t = karTill(s, p, v, ag)) {
+    const m = Math.min(n, karRymmer(t));
+    fyllVatska(s, v, m, t, ge?.() ?? satsAv(s, ag)); n -= m;
+  }
+  return n;
+}
+// det som finns och det som behövs av drycken v: byns, eller i arbetet åt ett företag det ägaren har att servera och kunderna det väntar
+const dryckNu = (s: State, p: Person | undefined, v: VatskaId) => { const at = p && arbetarAt(p); if (at === undefined) return { har: vatskaAv(s, v), vill: villHaAv(s, v as Materialslag) }; return saljKrok.servera(s, at, v); };
+// satserna i karen är på väg åt den de bryggs åt, och kornet på torkställningarna blir malt (steg 16.3.240)
+PA_VAG.push(s => [
+  ...karen(s).flatMap(k => k.sats?.ag !== undefined ? [{ k: k.sats.v, n: k.sats.n, ag: { [k.sats.ag]: 1 } }] : []),
+  ...karen(s).flatMap(k => k.bran?.ag !== undefined ? [{ k: 'sprit', n: k.bran.n, ag: { [k.bran.ag]: 1 } }] : []),
+  ...torkarna(s).flatMap(t => (t.tork ?? []).flatMap(q => q.k === MALTKORN && q.ag ? [{ k: 'malt', n: q.n, ag: q.ag }] : [])),
+]);
+// hur stor del av drycken som fattas, för den p brygger åt (raden brygga i FORBATTRA, val.ts)
+export const dryckBrist = (s: State, p: Person | undefined, v: VatskaId) => { const d = dryckNu(s, p, v); return d.vill > 0 ? Math.min(1, Math.max(0, 1 - d.har / d.vill)) : 0; };
 export const karen = (s: State) => stationerOf(s).filter(t => t.k === 'bryggkar' && isKlar(t));
+// så många satser av drycken v som p har material till. Det som också är mat (bären) har sitt värde som mat i förrådsmålen (steg
+// 10.2.1): det bryggs bara av när maten räcker över bufferten, så att vinet ärver bristen på mat
+const satserAv = (s: State, p: Person, v: BrygdId) => Math.min(...Object.entries(BRYGD[v].av).map(([k, n]) => isFood(k) && foodDays(s) < buffert(s, 'mat') ? 0 : Math.floor(getable(s, p, k) / n)));
+const tarSats = (kar: Station) => !kar.isar && !kar.flytt; // ett kar som ska plockas isär får ingen ny sats (steg 16.1.161)
+const harKarl = (s: State, p: Person, v: VatskaId) => { const at = arbetarAt(p); return at === undefined || ledigaFor(s, v, p).some(t => t.agare === at); };
+// så mycket av drycken v som p kan brygga nu: satserna det finns material till, i karen som är tomma eller väntar på att tappas (steg
+// 16.3.240). Vattnet räknas inte, för det hämtas (receptVattenKrok)
+const bryggbart = (s: State, p: Person, v: BrygdId) => harKarl(s, p, v) ? BRYGD[v].ger * Math.min(satserAv(s, p, v), karen(s).filter(kar => tarSats(kar) && (!kar.sats || kar.sats.klar)).length) : 0;
 // det p kan göra vid karen: hälla upp en klar sats (när en ledig stor kruka finns) eller lägga en ny sats i ett tomt kar
-export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): { act: 'brygga' | 'tappa' | 'malta' | 'branna'; kar: Station; v: BrygdId } | undefined {
+// (at: i arbetet åt ett företag bara ägarens satser och det ägaren har kärl till; brännpannan bränner byns drycker, steg 16.3.239)
+// För den som äger ett företag prövas det också som arbete åt hens egna kunder, av det hen själv äger, som den anställda gör (at): det av
+// de två där störst del fattas (steg 16.3.440)
+type BryggaVal = { act: 'brygga' | 'tappa' | 'malta' | 'branna'; kar: Station; v: BrygdId; at?: number; finns?: true }; // finns = satsen är redan gjord och ska hällas upp eller brännas
+export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): BryggaVal | undefined {
+  const b = valjBrygd(s, p, opt);
+  if (arbetarAt(p) !== undefined || !s.foretag?.length) return b;
+  const kund = iEget(p, () => valjBrygd(s, p, opt));
+  return kund && (!b || iEget(p, () => bryggBrist(s, kund, p)) > bryggBrist(s, b, p)) ? { ...kund, at: p.id } : b;
+}
+// bryggningens poäng följer bristen (steg 15.1.215): 1 − det byn (eller kunderna, at) har av drycken mot det den vill ha, samma brist som
+// valjBrygd sorterar efter. Att tappa eller bränna en sats som redan finns är hela bristen
+export const bryggBrist = (s: State, b: BryggaVal, p?: Person): number => b.finns ? 1 : b.at !== undefined && p && arbetarAt(p) === undefined ? iEget(p, () => dryckBrist(s, p, b.v)) : dryckBrist(s, p, b.v);
+function valjBrygd(s: State, p: Person, opt?: { utanVatten?: true }): BryggaVal | undefined {
+  const at = arbetarAt(p);
   for (const kar of karen(s)) {
     const sats = kar.sats;
-    if (kar.bran && kar.bran.kvar <= 0 && ledigFor(s, 'sprit', p)) return { act: 'tappa', kar, v: 'sprit' }; // spriten i brännpannan (steg 10.7.26)
-    if (sats?.klar && ledigFor(s, sats.v, p)) return { act: 'tappa', kar, v: sats.v };
+    if (at !== undefined) { if (sats?.klar && sats.ag === at && karTill(s, p, sats.v, sats.ag)) return { act: 'tappa', kar, v: sats.v, finns: true }; continue; }
+    if (kar.bran && kar.bran.kvar <= 0 && karTill(s, p, 'sprit', kar.bran.ag)) return { act: 'tappa', kar, v: 'sprit', finns: true }; // spriten i brännpannan (steg 10.7.26)
+    if (sats?.klar && karTill(s, p, sats.v, sats.ag)) return { act: 'tappa', kar, v: sats.v, finns: true };
   }
   // karet brygger den dryck byn har störst brist på mot sitt förrådsmål (steg 10.7.24): öl och svagdricka delar maltet
-  const brist = (v: BrygdId) => { const m = villHaAv(s, v as Materialslag); return m > 0 ? 1 - vatskaAv(s, v) / m : 0; };
-  const vilka = BRYGD_LIST.filter(v => knows(p, BRYGD[v].tek) && vatskaAv(s, v) < villHaAv(s, v as Materialslag)).sort((a, b) => brist(b) - brist(a)); // så mycket som dricks (steg 10.2.12)
+  const brist = (v: BrygdId) => { const d = dryckNu(s, p, v); return d.vill > 0 ? 1 - d.har / d.vill : 0; };
+  const vilka = BRYGD_LIST.filter(v => knows(p, BRYGD[v].tek) && dryckNu(s, p, v).har < dryckNu(s, p, v).vill && harKarl(s, p, v)).sort((a, b) => brist(b) - brist(a)); // så mycket som dricks (steg 10.2.12)
   for (const kar of karen(s)) {
-    if (kar.sats || skaBort(kar)) continue; // ett kar som ska plockas isär får ingen ny sats (steg 16.1.161)
+    if (kar.sats || !tarSats(kar)) continue;
     for (const v of vilka) {
       const d = BRYGD[v];
       if (d.vatten && !harReceptVatten(s) && !opt?.utanVatten) continue; // utanVatten: brygger hen om vattnet fanns (steg 15.1.214)
-      // det som också är mat (bären) har sitt värde som mat i förrådsmålen (steg 10.2.1): det bryggs bara av när maten räcker
-      // över bufferten, så att vinet ärver bristen på mat
-      if (Object.entries(d.av).every(([k, n]) => getable(s, p, k) >= n && !(isFood(k) && foodDays(s) < buffert(s, 'mat')))) return { act: 'brygga', kar, v };
+      if (satserAv(s, p, v) >= 1) return { act: 'brygga', kar, v };
     }
   }
   // brännpannan (steg 10.7.26): när byn vill ha sprit och har en kruka vin eller en sats öl att bränna
-  for (const kar of karen(s)) if (kar.bran && kar.bran.kvar > 0 && !stationBrinner(kar) && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit' }; // pannans eld slocknade innan spriten var klar: den eldas igen
-  if (knows(p, 'sprit') && vatskaAv(s, 'sprit') < villHaAv(s, 'sprit' as Materialslag) && brannAv(s)) for (const kar of karen(s)) if (kar.med?.includes('brannpanna') && !kar.bran && !skaBort(kar) && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit' };
+  if (at === undefined) for (const kar of karen(s)) if (kar.bran && kar.bran.kvar > 0 && !stationBrinner(kar) && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit', finns: true }; // pannans eld slocknade innan spriten var klar: den eldas igen
+  if (at === undefined && knows(p, 'sprit') && vatskaAv(s, 'sprit') < villHaAv(s, 'sprit' as Materialslag) && brannAv(s)) for (const kar of karen(s)) if (kar.med?.includes('brannpanna') && !kar.bran && !skaBort(kar) && eldKan(s, p, kar)) return { act: 'branna', kar, v: 'sprit', finns: true };
   // maltet (steg 9.6.13): kornet blöts och hängs på en torkställning med plats, när en dryck av malt saknar malt
   const tork = torkarna(s).find(t => !skaBort(t) && TORK.rymd - (t.tork ?? []).reduce((n, q) => n + q.n, 0) >= BRYGG.maltKorn), kar0 = karen(s)[0];
   const maltV = vilka.find(v => BRYGD[v].av.malt && getable(s, p, 'malt') < BRYGD[v].av.malt);
@@ -95,6 +143,11 @@ satKo({
   tappa: s => karen(s).filter(k => k.sats?.klar || k.bran && k.bran.kvar <= 0).length * BRYGG.tappMin,
   branna: s => kanNagon(s, 'sprit') && karen(s).some(k => k.med?.includes('brannpanna')) ? Math.max(0, Math.ceil(villHaAv(s, 'sprit' as Materialslag) - vatskaAv(s, 'sprit') - 1e-9)) * BRYGG.brannMin : 0,
 });
+// det bryggden har bruk för (steg 16.3.459): det en sats tar av varje dryck som någon kan brygga, byn har ett kar till och vill ha mer av,
+// och kornet till maltet när det saknas
+const bryggSaknas = (s: State) => karen(s).length ? BRYGD_LIST.filter(v => kanNagon(s, BRYGD[v].tek) && vatskaAv(s, v) + iKaren(s, v) < villHaAv(s, v as Materialslag)) : [];
+for (const k of new Set(BRYGD_LIST.flatMap(v => Object.keys(BRYGD[v].av)))) nyttVarubruk(k, s => bryggSaknas(s).reduce((n, v) => Math.max(n, BRYGD[v].av[k] ?? 0), 0));
+nyttVarubruk('korn', s => bryggSaknas(s).some(v => amountOf(s, 'malt') < (BRYGD[v].av.malt ?? 0)) && !maltHanger(s) ? BRYGG.maltKorn : 0);
 // krukorna till dryckerna byn vill ha och kan göra (steg 16.3.209, VATSKEMAL i vatskor.ts)
 for (const v of BRYGD_LIST) VATSKEMAL[v] = { per: BRYGD[v].ger, vill: s => kanNagon(s, BRYGD[v].tek) ? villHaAv(s, v as Materialslag) : 0 };
 VATSKEMAL.sprit = { per: 1, vill: s => kanNagon(s, 'sprit') ? villHaAv(s, 'sprit' as Materialslag) : 0 };
@@ -107,13 +160,16 @@ export const MALTKORN = 'maltkorn'; // det blötta kornet som hänger på torkst
 export function maltaKlar(s: State, p: Person, ref?: number) {
   const ts = torkarna(s).filter(x => !skaBort(x)), t = ts.find(x => x.id === ref) ?? ts[0];
   if (!t || getable(s, p, 'korn') < BRYGG.maltKorn) return;
-  const ag = takeMaterial(s, p, 'korn', BRYGG.maltKorn);
-  (t.tork ??= []).push({ k: MALTKORN, n: BRYGG.maltKorn, t: s.now, ag: { ...ag } });
-  count(s, 'maltat', BRYGG.maltKorn);
+  const ag = helaAv(s, 'korn', takeMaterial(s, p, 'korn', BRYGG.maltKorn, false, undefined, { blot: 0, hela: true })), n = sumOf(ag); // hela korn, så många som togs (steg 16.3.534)
+  if (n < 1) return;
+  (t.tork ??= []).push({ k: MALTKORN, n, t: s.now, ag: { ...ag } });
+  count(s, 'maltat', n);
 }
+// byn har gjort vin nog för att komma på drycken (d = gränsen i BRYGG; nu på teknikens rad i TEKNIK, steg 16.3.459)
+vinKrok.nog = (s, d) => (s.stat?.brygt_vin ?? 0) >= BRYGG[d];
 // ölet (steg 9.6.13): byn kommer på det när den har korn och har gjort vin några gånger
 export function olUpptackt(s: State) {
-  if ((s.stat?.brygt_vin ?? 0) >= BRYGG.olVin) upptack(s, TEK.ol, p => knows(p, 'bryggkar') && knows(p, 'sadesodling'), 'olForsta', p => `${p.name} förstår att kornet kan jäsa till öl som bären till vin.`);
+  if (tillfalleNu(s, TEK.ol)) upptack(s, TEK.ol, p => knows(p, 'bryggkar') && knows(p, 'sadesodling'), 'olForsta', p => `${p.name} förstår att kornet kan jäsa till öl som bären till vin.`);
 }
 // ---------- brännpannan (steg 10.7.26, Mat, matlagning och dryck: Spriten) ----------
 // Pannan är ett tillbehör på bryggkaret med en egen liten eld (ELDSTATIONER.bryggkar). Bränningen har tre led: en kruka vin eller
@@ -131,11 +187,19 @@ function brannAv(s: State): VatskaId | undefined {
   }
   return bast;
 }
+// sätten att göra dryckerna ur karet och pannan (foretagsvaror.ts): en sats är det som läggs i, arbetet att lägga och tappa den och
+// det den ger. Bränningen räknas på 1 sprit, det den utan vana får (brannKlar). arbete = så mycket p kan göra nu i arbetet åt ett företag
+// (steg 16.3.240): brännpannan bränner byns drycker, så där blir det inget
+export interface BryggSatt { act: Act; ger: VatskaId; av: Record<string, number>; n: number; min: number; tek: string; arbete: (s: State, p: Person) => number }
+export const bryggSatt = (): BryggSatt[] => [
+  ...BRYGD_LIST.map(v => ({ act: 'brygga' as const, ger: v, av: BRYGD[v].av, n: BRYGD[v].ger, min: BRYGG.prepMin + BRYGG.tappMin, tek: BRYGD[v].tek, arbete: (s: State, p: Person) => bryggbart(s, p, v) })),
+  ...(Object.keys(BRANN) as VatskaId[]).map(v => ({ act: 'branna' as const, ger: 'sprit' as const, av: { [v]: BRANN[v]! }, n: 1, min: BRYGG.brannMin + BRYGG.tappMin, tek: 'sprit', arbete: () => 0 })),
+];
 export function brannKlar(s: State, p: Person, ref?: number) {
   const kar = karen(s).find(t => t.id === ref && t.med?.includes('brannpanna')), v = brannAv(s);
   if (!kar || kar.bran || skaBort(kar) || !v || !stationBrinner(kar)) return; // ett kar som ska bort får ingen ny bränning (steg 16.1.161) // en bränning som redan går har fått sin ved
   taVatska(s, v, BRANN[v]!); // de tomma krukorna blir kvar
-  kar.bran = { n: rnd(s, 'mat', p) < (p.skill.matlagning ?? 0) / BRYGG.brannVana ? 2 : 1, kvar: BRYGG.brannKok * MIN };
+  kar.bran = { n: rnd(s, 'mat', p) < (p.skill.matlagning ?? 0) / BRYGG.brannVana ? 2 : 1, kvar: BRYGG.brannKok * MIN, ag: agareFor(p) };
   count(s, 'brant_' + v); gjort(s, p, 'brant', 1);
   if (forstaGang(s, 'brannForsta')) log(s, `${p.name} hällde ${VATSKOR[v].namn.toLowerCase()} i brännpannan och eldade under den.`, 'world', [p.id]);
 }
@@ -143,23 +207,20 @@ export function brannKlar(s: State, p: Person, ref?: number) {
 brannKrok.tim = (_s, t) => { const b = (t as Station).bran; return (b ? Math.max(0, b.kvar) : BRYGG.brannKok * MIN) / HOUR; };
 // mjödet (steg 10.7.25): byn kommer på det när den har honung och har gjort vin några gånger
 export function mjodUpptackt(s: State) {
-  if ((s.stat?.brygt_vin ?? 0) >= BRYGG.mjodVin && amountOf(s, 'honung') >= 1) upptack(s, TEK.mjod, p => knows(p, 'bryggkar'), 'mjodForsta', p => `${p.name} förstår att honungen kan jäsa i vatten som bären till vin.`);
+  if (tillfalleNu(s, TEK.mjod) && amountOf(s, 'honung') >= 1) upptack(s, TEK.mjod, p => knows(p, 'bryggkar'), 'mjodForsta', p => `${p.name} förstår att honungen kan jäsa i vatten som bären till vin.`);
 }
 // arbetet är klart (KLAR i steg.ts): en ny sats i karet, eller den klara satsen upphälld i krukorna
 export function bryggKlar(s: State, p: Person, ref?: number) {
   const kar = karen(s).find(t => t.id === ref) ?? karen(s)[0];
   if (!kar) return;
   if (kar.bran && kar.bran.kvar <= 0) { // spriten hälls upp i en liten lerkruka (steg 10.7.26)
-    const t = ledigFor(s, 'sprit', p);
-    if (t) { fyllVatska(s, 'sprit', kar.bran.n, t); count(s, 'sprit', kar.bran.n); kar.bran = undefined; if (forstaGang(s, 'spritForsta')) log(s, `${p.name} hällde upp byns första sprit ur brännpannan.`, 'world', [p.id]); return; }
+    const n = hallUpp(s, p, 'sprit', kar.bran.n, kar.bran.ag), upp = kar.bran.n - n;
+    if (upp > 0) { count(s, 'sprit', upp); if (n > 0) kar.bran.n = n; else kar.bran = undefined; if (forstaGang(s, 'spritForsta')) log(s, `${p.name} hällde upp byns första sprit ur brännpannan.`, 'world', [p.id]); return; }
   }
   if (kar.sats?.klar) {
-    let n = kar.sats.n;
-    for (let t = ledigFor(s, kar.sats.v, p); t && n > 0; t = ledigFor(s, kar.sats.v, p)) {
-      const m = Math.min(n, karRymmer(t)); fyllVatska(s, kar.sats.v, m, t); n -= m;
-      const tr = kar.sats.v === 'ol' ? olTillKyrkan(s, p) : undefined; // öl vid högtiden (steg 10.3.23): den som följer budet ger kyrkan krukan
-      if (tr) { t.agare = kyrkaId(tr.id); count(s, 'ol_kyrkan'); }
-    }
+    const sats = kar.sats, giv = !sats.kund && sats.v === 'ol' ? byId(s, satsAv(s, sats.ag)) : undefined;
+    // öl vid högtiden (steg 10.3.23): den som följer budet ger kyrkan av sitt öl, men inte av det som bryggdes åt kunderna
+    const n = hallUpp(s, p, sats.v, sats.n, sats.ag, () => { const tr = giv && olTillKyrkan(s, giv); if (!tr) return undefined; count(s, 'ol_kyrkan'); return kyrkaId(tr.id); });
     count(s, 'tappat_' + kar.sats.v, kar.sats.n - n);
     if (n > 0) kar.sats.n = n; else kar.sats = undefined;
     return;
@@ -174,7 +235,7 @@ export function bryggKlar(s: State, p: Person, ref?: number) {
   if (d.vatten) taReceptVatten(s); // vattnet ur behållaren (steg 12.1.251)
   const forsta = !(kar.brygt ?? 0); // karet behåller jästen; den första satsen tar dubbelt så lång tid (steg 9.6.13)
   const malt = !!d.av.malt; // det som bryggs av malt (ölet och svagdrickan)
-  kar.sats = { v, n: d.ger, jas: 0, dygn: d.dygn * (malt && forsta ? 2 : 1), ...(malt && forsta && rnd(s, 'mat', p) < BRYGG.surForsta ? { sur: 1 as const } : {}) };
+  kar.sats = { v, n: d.ger, ag: agareFor(p), ...(arbetarAt(p) !== undefined ? { kund: 1 as const } : {}), jas: 0, dygn: d.dygn * (malt && forsta ? 2 : 1), ...(malt && forsta && rnd(s, 'mat', p) < BRYGG.surForsta ? { sur: 1 as const } : {}) };
   kar.brygt = (kar.brygt ?? 0) + 1;
   count(s, 'brygt_' + v);
   specialSats(s, p, v, Object.keys(d.av), ageIndex(s), VATSKOR[v].namn); // byns egen dryck (steg 10.7.29)
@@ -194,10 +255,11 @@ export function stepBrygg(s: State, dt = 3600) {
 }
 export type { VatskaId };
 import { TORK, torkarna } from './matlagning';
-import { utsadeKrok } from './ratter';
-import { TEK, upptack } from './teknik';
+import { utsadeKrok, vinKrok } from './ratter';
+import { nyttVarubruk } from './varubruk';
+import { TEK, tillfalleNu, upptack } from './teknik';
 import { rnd } from './slump';
-import { amountOf } from './lager';
+import { amountOf, helaAv } from './lager';
 import { brannKrok, eldKan, stationBrinner } from './stationseld';
 import { specialSats } from './special';
 import { ageIndex } from './tid';
@@ -224,4 +286,4 @@ import { TILLVERKA } from './tillverka';
 
 // vattnet till bryggningen (steg 15.1.214): karet hämtar vatten när en sats med vatten skulle bryggas om vattnet fanns
 import { receptVattenKrok } from './torst';
-receptVattenKrok.vill.push((s, p) => { const b = bryggVal(s, p, { utanVatten: true }); return b?.act === 'brygga' && !!BRYGD[b.v].vatten ? RECEPTVATTEN : 0; });
+receptVattenKrok.vill.push((s, p) => mestITjanst(s, p, 'brygga', () => { const b = bryggVal(s, p, { utanVatten: true }); return b?.act === 'brygga' && !!BRYGD[b.v].vatten ? RECEPTVATTEN : 0; })); // också till företaget hen är anställd i (steg 16.3.239)

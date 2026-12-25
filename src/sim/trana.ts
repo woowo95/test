@@ -8,7 +8,7 @@
 import { balans } from './balans';
 import { slitTing, tingOf } from './agande';
 import { alive, byId, count, gjort, living } from './folk';
-import { amountOf, use } from './lager';
+import { tingNas, amountOf, use } from './lager';
 import { hotNu } from './forradsmal';
 import { PAB, pabudGanger } from './styre';
 import { hirdKrok } from './byggnader';
@@ -59,7 +59,7 @@ export const tranaStationer = (s: State) => stationerOf(s).filter(t => isKlar(t)
 export const tranaFull = (s: State, p: Person) => { const st = tranaStationer(s); return st.reduce((n, t) => n + tranare(s, t, p), 0) >= st.length * TRANA.platser; };
 
 // bågen p tränar med: sin egen eller byns, som inte någon annan har
-const bageFor = (s: State, p: Person) => tingOf(s).find(o => o.k === 'bage' && !o.halv && (o.hos === p.id || o.hos === undefined && o.lass === undefined));
+const bageFor = (s: State, p: Person) => tingOf(s).find(o => o.k === 'bage' && !o.halv && (o.hos === p.id || o.hos === undefined && o.lass === undefined && tingNas(s, o)));
 const pilarFinns = (s: State) => amountOf(s, 'pilar') >= 1;
 const daligtVader = (s: State) => vaderNu(s).nb > 0 || coldOf(temperature(s)) > 0;
 // stationen p tränar vid: den där övningen ger mest, närmast, och under tak när det regnar eller är kallt
@@ -82,6 +82,8 @@ function tranaSpot(s: State, t: Station, n: number) {
   const m = bynsMitt(s), dx = m.x - t.x, dy = m.y - t.y, l = Math.hypot(dx, dy) || 1;
   return { x: t.x + 0.5 + dx / l * TRANA.bana - dy / l * sida, y: t.y + 0.5 + dy / l * TRANA.bana + dx / l * sida };
 }
+// p är inte för trött för att träna: passet slutar när hen är det, och valet (raden trana i val.ts) frågar samma sak
+export const orkarTrana = (p: Person) => p.rest > TRANA.trott;
 // passets längd: 30 minuter och upp till 30 till
 export const tranaPass = (s: State, p: Person) => (TRANA.passMin + rnd(s, 'val', p) * TRANA.passMer) * MIN;
 
@@ -101,7 +103,7 @@ export function tranaSteg(s: State, p: Person, t: Task, dtSec: number) {
   }
   t.prog += dtSec / HOUR_S;
   if (p.tranaPass) p.tranaPass.h += dtSec / HOUR_S * rivalFlit(p, t.act); // den som har en rival i yrket hinner mer på samma tid, och sliter och skjuter bort lika mycket mer (steg 16.3.320)
-  if (p.rest <= TRANA.trott) t.until = s.now;
+  if (!orkarTrana(p)) t.until = s.now;
 }
 // räknar passet fram till nu: färdigheten, stridsvanan (steg 15.5.4), slitaget och pilarna
 export function tranaRakna(s: State, p: Person, slut = true) {

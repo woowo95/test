@@ -14,7 +14,8 @@ import { eldForst, eldXY, narmasteEld } from './eld';
 // `torstSteg` (i behovsstegen, små barn törstar inte). Registret `DRICKA`: att dricka vid vattnet (`dricka`) och att
 // smälta snö vid elden i istiden (`smalta`); de vägs efter arbetet (`hellreSno`), så att man utan eld hugger upp isen. `drickVal`/`drickPlats` (val.ts:
 // törstig under `TORST.torstig`, genast under `TORST.farligt`): den strandruta inom `TORST.sok` som är bäst när vägen
-// och smutsen man tror finns vägs ihop (lärdomar av slaget `vatten` i minne.ts; okänt vatten gissas till `TORST.okant`).
+// och smutsen man tror finns vägs ihop (lärdomar av slaget `vatten` i minne.ts; okänt vatten gissas till `TORST.okant`). Den som vet om rövare
+// väger också hotet på platsen och vägen dit (hotKrok.vag). Tär törsten eller hungern på hälsan (`tarPa`) växer dess vikt på Nöd med hälsan som är förlorad (`narDoden`).
 // Törsten slut tär på hälsan (`halsaLage` 'torst', döden 'av törst' i liv.ts), och hälsan läker inte när man är mycket
 // törstig. Vattensäcken (steg 2.10.1): saken `vattensack` (sys vid slöjdbänken med bensylen, `kraver` i STATIONER,
 // tekniken efter skinnkläderna, `REDSKAP.vattensackar`). En vuxen som kan gå tar den och hämtar vatten åt den som inte
@@ -42,7 +43,7 @@ import { hjalperFange } from './fangelse';
 import { RECEPTVATTEN, Ting, freeTools, harMed, ingenHar, ledigtSom, tingOf, toolsOf, vattenI, vattenIByn } from './agande';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { tillverkVill } from './forradsmal';
-import { amountOf, iHelaForradet } from './lager';
+import { tingNas, amountOf, iHelaForradet } from './lager';
 import { getable, isFamily } from './behov';
 import { kanGoras } from './stationer';
 import { knows } from './teknik';
@@ -146,6 +147,10 @@ function smabarnDricker(s: State, p: Person, a: number) {
   dryckKrok.drick(s, p); count(s, 'barnDrack');
 }
 export const torstig = (p: Person, lazy: number) => p.torst < TORST.torstig + TORST.lat * lazy;
+// tär törsten eller hungern på hälsan nu (halsaLage i steg.ts)? Då dör man av den, och det väger mer ju mindre hälsa som är kvar (steg 16.3.531):
+// behovet x delas med hälsan när det är slut
+export const tarPa = (p: Person) => p.torst <= 0 || p.hunger <= 0;
+export const narDoden = (p: Person, x: number) => x <= 0 ? 1 / Math.max(1e-9, p.health) : 1;
 export const tortarFarligt = (p: Person) => p.torst < TORST.farligt;
 // är törsten farligare än blodet (steg 16.3.468): den är farlig och dödar hen, som hen törstar nu, före såret om ingen trycker på det.
 // Den som blöder lite går då och dricker, om hen kan, i stället för att trycka (raden blodar i val.ts). Den som vårdar en annan väger
@@ -212,6 +217,8 @@ export function drickPlats(s: State, p: Person) {
   // området hen står i (eller bredvid, om hen står i en dörr eller vid förvaringen); utan något går hen rakt över som förut
   const id = omradeOf(s), mitt = omradenVid(id, px, py);
   let best: { x: number; y: number } | undefined, bs = Infinity;
+  // den som vet om rövare tar det vatten som är säkrast att nå (steg 16.3.531): hotet på platsen och på vägen dit, som när man gömmer sig
+  const hotPris = (x: number, y: number) => p.larm?.rovare ? LARMROLL.hotVikt * hotKrok.vag(s, p, x, y) : 0;
   const prova = (x: number, y: number, nara: boolean) => {
     const i = y * W + x;
     if (!inMap(x, y) || !sh[i] || !nb[i] && m[i] !== T.Vatten && !arBrygga(bitAt(s, x, y)) || bitAt(s, x, y) && !arBrygga(bitAt(s, x, y)) || (mitt.size && !mitt.has(id[i]))) return;
@@ -219,7 +226,8 @@ export function drickPlats(s: State, p: Person) {
     const a = areaOf(x, y);
     let t = tro.get(a);
     if (t === undefined) tro.set(a, t = tror(p, a));
-    const v = Math.hypot(x - px, y - py) + (nara ? t * TORST.smutsPris : 0);
+    let v = Math.hypot(x - px, y - py) + (nara ? t * TORST.smutsPris : 0);
+    if (v < bs) v += hotPris(x + 0.5, y + 0.5);
     if (v < bs) { bs = v; best = { x: x + 0.5, y: y + 0.5 }; }
   };
   const genomVak = islagt(s) && !halVal(s, p), isen = genomVak && !vakNabar(s, p); // under isen utan något att hugga hål med: bara vakarna (steg 13.1.15) och brunnarna (steg 12.4.8)
@@ -234,7 +242,7 @@ export function drickPlats(s: State, p: Person) {
     const a = areaOf(x, y);
     let tr = tro.get(a);
     if (tr === undefined) tro.set(a, tr = tror(p, a));
-    const v = Math.hypot(at.x - p.x, at.y - p.y) + tr * TORST.smutsPris;
+    const v = Math.hypot(at.x - p.x, at.y - p.y) + tr * TORST.smutsPris + hotPris(at.x, at.y);
     if (v < bs) { bs = v; best = { x: at.x, y: at.y }; }
   }
   return best;
@@ -391,7 +399,7 @@ export function vattenFylld(s: State, p: Person, t: Task) {
   if (t.ref === FYLL && !t.falt) { // till örtköket: säcken står fylld tills någon kokar med den
     // kärlet i handen, eller annars ett med plats; aldrig ett kärl med något annat i. Vattnet läggs till det som redan finns i
     // kärlet, upp till det kärlet rymmer (steg 16.3.100)
-    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id && harPlats(q)) ?? toolsOf(s, karl).find(harPlats);
+    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id && harPlats(q)) ?? toolsOf(s, karl).find(q => harPlats(q) && tingNas(s, q));
     // kärlet ställs ned fyllt, så att den som kokar kan ta vattnet eller koka i krukan (steg 16.3.100)
     if (t.tool && k) { k.inne = { v: 'vatten', n: Math.min(karRymmer(k), (k.inne?.n ?? 0) + 1) }; wearUsed(s, p, 1); count(s, 'sack fylld'); if (k.hos === p.id) k.hos = undefined; } // vattnet i säcken eller krukan (steg 9.4.14)
     return;
@@ -432,7 +440,7 @@ export function vardarHamtar(s: State, g: Person, q: Person) {
   if (!torstVarre(q, trycks) || barsVatten(s, g, q)) return false;
   const d = vattenVal(s, g);
   if (d?.ref !== q.id) return false;
-  const karl = d.karl ? toolsOf(s, d.karl).filter(k => k.x !== undefined && k.y !== undefined).map(k => ({ x: k.x!, y: k.y! })) : []; // hen går om det närmaste kärlet
+  const karl = d.karl ? toolsOf(s, d.karl).filter(k => k.x !== undefined && k.y !== undefined && tingNas(s, k)).map(k => ({ x: k.x!, y: k.y! })) : []; // hen går om det närmaste kärlet
   const till = Math.min(...(karl.length ? karl : [g]).map(k => Math.hypot(k.x - g.x, k.y - g.y) + Math.hypot(d.spot.x - k.x, d.spot.y - k.y)));
   return hinnerGa(q, ((till + Math.hypot(q.x - d.spot.x, q.y - d.spot.y)) / GANG.fart + TORST.fyllSek) / HOUR_S, trycks);
 }
@@ -442,7 +450,7 @@ export function vardarHamtar(s: State, g: Person, q: Person) {
 export function vardVatten(s: State, g: Person, t: Task) {
   const q = t.ref === g.id ? undefined : byId(s, t.ref);
   if (!q || !torstig(q, 0) || Math.hypot(q.x - g.x, q.y - g.y) > 2) return;
-  const k = tingOf(s).find(x => vattenI(x) >= 1 && !(x.agare !== undefined && x.agare < 0) && (harMed(g, x) || ingenHar(x) && x.x !== undefined && x.y !== undefined && Math.hypot(x.x + 0.5 - g.x, x.y + 0.5 - g.y) <= 2)); // inte kyrkans kärl
+  const k = tingOf(s).find(x => vattenI(x) >= 1 && !(x.agare !== undefined && x.agare < 0) && (harMed(g, x) || ingenHar(x) && x.x !== undefined && x.y !== undefined && tingNas(s, x) && Math.hypot(x.x + 0.5 - g.x, x.y + 0.5 - g.y) <= 2)); // inte kyrkans kärl
   if (!k) {
     if (t.ropV || !tortarFarligt(q) || barsVatten(s, g, q)) return;
     t.ropV = true;
@@ -452,6 +460,7 @@ export function vardVatten(s: State, g: Person, t: Task) {
   k.inne!.n -= 1; if (k.inne!.n <= 0) k.inne = undefined;
   q.torst = 1; tanke(q, 'gavVatten', s.now, { namn: g.name }); count(s, 'vatten av vardaren');
 }
+import { LARMROLL, hotKrok } from './roller';
 import { snoVid } from './brand';
 import { snoPaMarken } from './vader';
 import { tanke } from './tankar';

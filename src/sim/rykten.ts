@@ -1,4 +1,5 @@
 import { horsel } from './halsa';
+import { tingNas } from './lager';
 import { upplev } from './uppvaxt';
 import { personHand } from './personlogg';
 import { KLADMATERIAL, kladAv } from './klader';
@@ -318,7 +319,7 @@ const HDEF = {
   utstott: { i: 'gudlos', vikt: 0.4, text: 'stöttes ut ur tron' },
   utanTro: { i: 'gudlos', vikt: 0.1, text: 'höll sig borta från tron' }, // steg 12.1.173
   full: { i: 'suput', vikt: 0.15, text: 'var full igen' },
-  rus: { i: 'suput', vikt: 0.1, text: 'tog {sak}' }, // flugsvampen eller bolmörten (steg 15.6.5, syner.ts): ett brott där lagen förbjuder det
+  rus: { i: 'suput', vikt: 0.1, text: 'tog {sak}' }, // giftsvampen eller bolmörten (steg 15.6.5, syner.ts): ett brott där lagen förbjuder det
   lurade: { i: 'lurendrejare', vikt: 0.5, text: 'lurade {om} i ett byte' },
   braPris: { i: 'hederlig', vikt: 0.1, text: 'gav {om} ett bra pris' },
   reste: { i: 'vittberest', vikt: 0.4, text: 'kom hem efter en lång resa', prestation: true, bedrift: true },
@@ -956,7 +957,7 @@ export interface Larm { t: number; vad: string; storlek: number; led: number; fa
 export const LARM_VAD: Record<string, string> = { 'slagsmål': 'det slåss i byn', fara: 'det är fara på väg', varg: 'vargarna kommer', rovare: 'rövare är på väg', brand: 'det brinner', tornado: 'en storm är på väg', rymning: 'någon slår på fängelsets dörr', bjorn: 'en björn är nära byn', flod: 'vattnet stiger mot husen' }; // björnen och översvämningen (steg 12.1.142) // rymningen (steg 11.12.5)
 export function larma(s: State, vad: string, storlek: number, ropare: Person[], falskt = false, om?: number[]): Person[] {
   // hornet hörs över hela kartan och trumman längre än ett rop (steg 8.7.11–8.7.12)
-  const harHorn = ropare.some(p => (s.ting ?? []).some(t => t.k === 'horn' && (t.hos === p.id || t.agare === p.id || t.agare === undefined))), harTrumma = !harHorn && ropare.some(p => (s.ting ?? []).some(t => t.k === 'trumma' && (t.hos === p.id || t.agare === p.id)));
+  const harHorn = ropare.some(p => (s.ting ?? []).some(t => t.k === 'horn' && tingNas(s, t) && (t.hos === p.id || t.agare === p.id || t.agare === undefined))), harTrumma = !harHorn && ropare.some(p => (s.ting ?? []).some(t => t.k === 'trumma' && tingNas(s, t) && (t.hos === p.id || t.agare === p.id)));
   const hor = harHorn ? 1e4 : LARM.hor * (isLight(s.now) ? 1 : LARM.natt) * (harTrumma ? LARM.trumma : 1);
   const vet = new Set<Person>(ropare), hort: Person[] = [];
   const omFor = (p: Person) => om ? { om: [...new Set([...(p.larm?.[vad]?.om ?? []), ...om])] } : {};

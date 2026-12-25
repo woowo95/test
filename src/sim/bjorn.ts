@@ -31,7 +31,7 @@ import { type Fonster, isLight, yearNo } from './tid';
 import { kanSlass } from './halsa';
 import { avbryt, foodOf } from './lager';
 import { FARLIGA } from './roller';
-import { serRovdjur } from './varg';
+import { djurFara, serRovdjur } from './varg';
 import { notis } from './notiser';
 import { motFara, vaken } from './handlingar';
 import { LARM, handelse, larma, larmNu } from './rykten';
@@ -99,6 +99,7 @@ const arHot = (s: State, b: { x: number; y: number }) => utanforByn(s, b.x, b.y)
 LARMHOT.bjorn = {
   namn: 'Björnen', ord: 'Björnen', nara: s => { const b = denVuxna(s); return !!b && arHot(s, b); }, senast: s => s.bjornNara?.t, minns: () => LARM.tim, jagar: (s, p) => !!bjornjaktVal(s, p),
   plus: s => BJORNMOTE.hotFler * living(s).filter(q => viljaKrok.kan(s, q)).length / BJORNJAKT.kraftBjorn, kampe: () => BJORNMOTE.hotKampe, hjalp: () => BJORNMOTE.hotHjalp,
+  fara: (s, p) => { const b = denVuxna(s); return b ? djurFara(s, p, 'bjorn', b, 1) : 0; },
 };
 // när björnen kommer så nära avbryter de som hört ropet det de gör och tar sin roll; ropet bleknar när den hållit sig borta
 function bjornHot(s: State, b: { x: number; y: number } | undefined) {

@@ -30,7 +30,8 @@ import { blocked } from './byggnad';
 import { SKADOR, kanGa, retadStick } from './halsa';
 import { avbryt } from './lager';
 import { kartStrider, stridsArbete } from './kartstrid';
-import { tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
+import { arAgare, tamArt, tamDor, tamEg, tamdjurOf, tarAv } from './tamdjur';
+import { agareFor } from './tjanst';
 import { FAROR } from './efterstrid';
 import { KLOCKA, SLAGHINDER, kanNa } from './klocka';
 import { GANG } from './gang';
@@ -160,6 +161,8 @@ export const drag = (s: State, x: number, y: number) => Math.min(1, Object.value
 // de färdiga kuporna, och de som har ett bisamhälle (honungen i kupan, t.bi)
 export const kupor = (s: State) => stationerOf(s).filter(t => t.k === 'bikupa' && isKlar(t));
 export const samhallen = (s: State) => kupor(s).filter(t => t.bi !== undefined);
+// de bebodda kuporna ägaren ag har (en bybo, kyrkan eller BYN), eller någon av ägarna i ag, som djuren (agda i tamdjur.ts, steg 16.3.447)
+export const agdaKupor = (s: State, ag: number | readonly number[]) => samhallen(s).filter(t => arAgare(ag, t.ag));
 // pollineringen (steg 10.10.25): ett levande samhälle inom BIN.r rutor från rutan i (vildbina räknas inte)
 export const pollinerad = (s: State, i: number) => { const x = i % W + 0.5, y = Math.floor(i / W) + 0.5; return samhallen(s).some(t => (t.bi ?? 0) > 0 && Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) <= BIN.r); };
 // draget ett samhälle på (x, y) får: samhällen inom BIN.r rutor från varandra delar på det (utan = kupan själv)
@@ -218,16 +221,17 @@ export function binSteg(s: State, dt: number) {
 // hur mycket p lämnar åt bina: en kaka, eller BIN.vinter för den som kan Vinterhonungen (steg 10.10.21)
 export const lamnar = (p: Person) => kn(p, 'vinterhonung') >= BIN.kan ? BIN.vinter : BIN.gissa;
 export const attTa = (t: Station, p: Person) => t.bi === undefined ? 0 : Math.max(0, Math.floor(t.bi - lamnar(p) + 1e-9));
+// kuporna p får och kan skatta nu, i dagsljus
+export const skattbara = (s: State, p: Person) => ageOf(p, s.now) < ALDER.vuxen || iBorda('honung', capacity(s, p)) < 1 - 1e-9 ? [] : agdaKupor(s, tarAv(p)).filter(t => attTa(t, p) >= 1 && !upptagen(s, p, 'skatta', t.id));
 // ägaren skattar den av sina kupor där det finns mest att ta (en kupa utan ägare skattas av vem som helst), och två tar aldrig
-// samma kupa. Ingen regel säger när på året: på våren finns inget över, och överskottet kommer på sommaren
+// samma kupa. Ingen regel säger när på året: på våren finns inget över, och överskottet kommer på sommaren. I arbetet åt ett företag
+// skattas bara ägarens kupor (tarAv i tamdjur.ts, steg 16.3.447)
 export function skattaVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || iBorda('honung', capacity(s, p)) < 1 - 1e-9) return undefined;
+  if (!isLight(s.now)) return undefined;
   let b: Station | undefined, bn = 0, bd = Infinity;
-  for (const t of samhallen(s)) {
-    if (t.ag !== undefined && t.ag !== p.id) continue;
+  for (const t of skattbara(s, p)) {
     const n = attTa(t, p), d = Math.hypot(t.x - p.x, t.y - p.y);
-    if (n < 1 || n < bn || (n === bn && d >= bd)) continue;
-    if (upptagen(s, p, 'skatta', t.id)) continue;
+    if (n < bn || (n === bn && d >= bd)) continue;
     b = t; bn = n; bd = d;
   }
   return b;
@@ -239,7 +243,7 @@ export function skattaKlar(s: State, p: Person, ref?: number) {
   if (!t) return;
   const n = Math.min(attTa(t, p), Math.floor(iBorda('honung', capacity(s, p)) + 1e-9));
   if (n < 1) return;
-  const ag = t.ag ?? p.id;
+  const ag = t.ag ?? agareFor(p); // kupan utan ägare: den som skattar, eller den hen arbetar åt (byns företag)
   t.bi! -= n; put(s, 'honung', n, { [ag]: n }); t.skattare = p.id; useK(p, 'vinterhonung', s.now);
   t.skattat = (t.skattat ?? 0) + n;
   const vax = Math.floor(t.skattat / BIN.vaxPer);

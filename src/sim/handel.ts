@@ -42,11 +42,11 @@ import { rivalFlit } from './ekonomi';
 import { grundvarde, VARDE } from './varde';
 import { SAKER, arPengar, pengarSlag, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
-import { amountOf } from './lager';
+import { tingNas, garAttNa, amountOf } from './lager';
 import { arMaterial, villHaAv } from './forradsmal';
 import { ARBETE } from './varde';
-import { type Behov, DELA, bynKopAntal, kopValt, forByn, villGrupp, behovAv, betalVaror, betalaAv, bynPart, genomfor, luraI, personPart } from './behov';
-import { BYTE, BYTESPRIS, FILT_MOT, Part, Vara, filtFri, filtMot, filtNara, loggaByte, nyttPar, satPersonFlytt, vardeAv, vardeOf, gerVarde, vidByte, vidLura, varorText } from './byte';
+import { type Behov, DELA, bynKopAntal, kopValt, forByn, villGrupp, projektFattas, bynBehov, behovAv, nyttaAv, betalVaror, betalaAv, bynPart, genomfor, luraI, personPart } from './behov';
+import { BYTE, BYTESPRIS, FILT_MOT, Part, Vara, filtFri, filtMot, filtNara, loggaByte, nyttPar, satPersonFlytt, vardeAv, vardeOf, gerVarde, gerEn, farVarde, farFor, type StyckVarde, vidByte, vidLura, varorText } from './byte';
 import type { Skrift } from './skrift';
 import { newTing, tingOf, type Ting } from './agande';
 import { FARG_LIST } from './farg';
@@ -174,7 +174,7 @@ export const silverPerTimme = (s: State, k: string) => grundvarde(k) * handelsPr
 // det som finns av gruppen eller materialet g över bufferten, alla ägare räknade: slagen, finast först
 function overBufferten(s: State, g: string): string[] {
   if (!GORS[g]) return Array(Math.max(0, Math.floor(amountOf(s, g) - (arMaterial(g) ? villHaAv(s, g) : 0) + 1e-9))).fill(g);
-  const ks = tingOf(s).map(t => t.halv ? t.halv.gor : t.k).filter(k => GORS[g].includes(k)).sort((a, b) => silverVarde(s, b) - silverVarde(s, a));
+  const ks = tingOf(s).filter(t => tingNas(s, t)).map(t => t.halv ? t.halv.gor : t.k).filter(k => GORS[g].includes(k)).sort((a, b) => silverVarde(s, b) - silverVarde(s, a));
   return ks.slice(0, Math.max(0, ks.length - villGrupp(s, g)));
 }
 const silverVarde = (s: State, k: string) => grundvarde(k) * handelsPris(s, k);
@@ -611,7 +611,7 @@ function gaTill(s: State, h: Handlare) {
 function matHog(s: State, x: number, y: number) {
   let best: { x: number; y: number } | undefined, bd = Infinity;
   for (const a of stacksOf(s)) {
-    if (!isFood(a.k) || a.n < 1) continue;
+    if (!isFood(a.k) || a.n < 1 || !garAttNa(s, a.x, a.y)) continue;
     const d = Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y);
     if (d < bd) { bd = d; best = { x: a.x + 0.5, y: a.y + 0.5 }; }
   }
@@ -708,23 +708,24 @@ export function sattAntal(v: HVara[], k: string, n: number) {
   if (n >= 1) v.push({ k, n });
 }
 // hur mycket handlaren redan har av slaget k (Knapphet, steg 16.3.113): vikten hen bär av det mot HANDEL.mycket av det packningen
-// rymmer, 0 när hen inte bär något och 1 när hen har mycket av det
-const barAndel = (h: Handlare, k: string) => Math.min(1, kgOf(h.varor.filter(w => w.k === k)) / Math.max(1e-9, HANDEL.mycket * rymmer(h)));
+// rymmer, 0 när hen inte bär något och 1 när hen har mycket av det. till = så många fler
+const barAndel = (h: Handlare, k: string, till = 0) => Math.min(1, (kgOf(h.varor.filter(w => w.k === k)) + till * viktOf(k)) / Math.max(1e-9, HANDEL.mycket * rymmer(h)));
 // hur mycket handlaren värderar en av slaget k, gånger grundvärdet (Knapphet, steg 16.3.113). Det hen ger bort (ger, handlarGer):
 // klanens pris och vinsten (HANDEL.vinst). Det hen får (handlarVarde): klanens pris, lägre (1 - HANDEL.vinst) för det byn har
 // gott om, lägre ju mer hen redan bär av det (barAndel, upp till lika mycket), och inget när packningen är full; vinsten gäller bara det
 // hen ger bort. Silvret är värt sitt grundvärde. tro = kunden som räknar med det hen tror om klanens pris (trorPris, steg
 // 10.5.16); handlaren själv svarar efter det verkliga
-function handlarVardering(s: State, h: Handlare, k: string, ger: boolean, tro?: Person) {
-  if (arPengar(k)) return 1;
-  const kl = klanAv(s, h), pris = tro && kl ? trorPris(tro, kl.rad, k) : klanPris(s, kl, k); // klanens pris (steg 10.5.14), både för det hen säljer och det hen köper
-  if (ger) return (1 + HANDEL.vinst) * pris;
-  if (ledigt(h) < viktOf(k)) return 0; // ryggsäcken är full
-  const H = hp(s, h), gott = bynPart(s, H.x, H.y).varde(k) <= DELA.over; // byn har gott om det
-  return (gott ? 1 - HANDEL.vinst : 1) * (1 - HANDEL.vinst * barAndel(h, k)) * pris;
+const handlarPris = (s: State, h: Handlare, k: string, tro?: Person) => { const kl = klanAv(s, h); return tro && kl ? trorPris(tro, kl.rad, k) : klanPris(s, kl, k); }; // klanens pris (steg 10.5.14), både för det hen säljer och det hen köper
+export const handlarGer = (s: State, h: Handlare, k: string, tro?: Person) => arPengar(k) ? 1 : (1 + HANDEL.vinst) * handlarPris(s, h, k, tro);
+// det hen får, en sak i taget (steg 16.3.459, StyckVarde i byte.ts): var och en räknas som om hen redan bar dem före. Vikten hen orkar
+// räknas i betalningen (rymmer). andra = det hen fått av samma slag på andra rader i bytet (redskapen är en rad var)
+export function handlarNytta(s: State, h: Handlare, k: string, tro?: Person): StyckVarde {
+  if (arPengar(k)) return { id: k, per: 1, en: () => 1 };
+  if (ledigt(h) < viktOf(k)) return { id: k, per: 1, en: () => 0 }; // ryggsäcken är full
+  const pris = handlarPris(s, h, k, tro), gott = bynBehov(s, k) <= DELA.over ? 1 - HANDEL.vinst : 1; // byn har gott om det
+  return { id: k, per: 1, en: (n, andra = 0) => gott * (1 - HANDEL.vinst * barAndel(h, k, n + andra)) * pris };
 }
-export const handlarVarde = (s: State, h: Handlare, k: string, tro?: Person) => handlarVardering(s, h, k, false, tro);
-export const handlarGer = (s: State, h: Handlare, k: string, tro?: Person) => handlarVardering(s, h, k, true, tro);
+export const handlarVarde = (s: State, h: Handlare, k: string, tro?: Person) => handlarNytta(s, h, k, tro).en(0);
 function taBort(h: Handlare, w: Vara) {
   if (isTool(w.k)) { const i = h.varor.findIndex(x => x.k === w.k && (w.q === undefined || x.q === w.q) && sammaExtra(x, w)); if (i >= 0) h.varor.splice(i, 1); return; }
   const f = h.varor.find(x => x.k === w.k);
@@ -734,7 +735,7 @@ function taBort(h: Handlare, w: Vara) {
 export function handlarPart(s: State, h: Handlare): Part {
   return {
     id: h.id, namn: hp(s, h).name, x: hp(s, h).x, y: hp(s, h).y, handel: hp(s, h).skill.handel,
-    varde: k => handlarVarde(s, h, k), kvar: k => handlarGer(s, h, k), kanner: nr => kannerOrt(s, hp(s, h), nr),
+    varde: k => handlarVarde(s, h, k), nytta: k => handlarNytta(s, h, k), kvar: k => handlarGer(s, h, k), kanner: nr => kannerOrt(s, hp(s, h), nr),
     over: utom => h.varor.filter(w => !utom.includes(w.k)).map(w => ({ k: w.k, n: w.n, q: w.q, ...varaExtra(w) })), // silvret ligger bland varorna (steg 16.3.121)
     lamna: w => { taBort(h, w); return w; },
     ta: w => {
@@ -801,9 +802,9 @@ vidLura.push((s, L, X, markt) => {
   log(s, `${hp(s, h).name} märkte att ${L.namn} hade lurat ${honom(hp(s, h))}. ${k.namn} kommer att höra om det.`, 'world');
 });
 // handlaren som kunden p tror att hen är (steg 10.5.16): samma part, med värderingen efter p:s tro om klanens priser
-const trodd = (s: State, h: Handlare, p: Person | undefined): Part => { const H_ = handlarPart(s, h); return p ? { ...H_, varde: k => handlarVarde(s, h, k, p), kvar: k => handlarGer(s, h, k, p) } : H_; };
+const trodd = (s: State, h: Handlare, p: Person | undefined): Part => { const H_ = handlarPart(s, h); return p ? { ...H_, varde: k => handlarVarde(s, h, k, p), nytta: k => handlarNytta(s, h, k, p), kvar: k => handlarGer(s, h, k, p) } : H_; };
 // bybon som part med handlaren: hen betalar också med sitt silver, och silvret är värt sitt grundvärde
-const bybonPart = (s: State, p: Person): Part => ({ ...personPart(s, p), varde: k => arPengar(k) ? 1 : behovAv(s, p, k) });
+const bybonPart = (s: State, p: Person): Part => ({ ...personPart(s, p), varde: k => arPengar(k) ? 1 : behovAv(s, p, k), nytta: k => arPengar(k) ? { id: k, per: 1, en: () => 1 } : nyttaAv(s, p, k) });
 // det p har nytta av av det handlaren har, det hen saknar först
 // en karta (steg 11.7.5) är värd det den visar som köparen inte känner, som en andel av en full karta med bara kända platser
 const kartNytta = (w: Vara, M: Part) => w.skrift?.platser ? (vardeAv(w, M, true) - grundvarde('blad')) / (SKRIFT.kartMax * VARDE.kartKand) : 0;
@@ -813,17 +814,18 @@ const vill = (s: State, h: Handlare, p: Person) => tillSalu(h).map(w => ({ w, v:
 // Samma för byn (det byn har gott om), när den handlar (steg 4.5.7.4)
 const salja = (s: State, h: Handlare, p: Person) => saljaAv(s, h, bybonPart(s, p), p);
 export function saljaAv(s: State, h: Handlare, M: Part, tro: Person) {
-  const ut: Vara[] = [];
+  const ut: Vara[] = [], fyllt = new Map<string, number>(); // fyllt = det som redan säljs av samma slag: redskapen är en rad var
   let plats = ledigt(h);
   // det som ger mest silver per vikt först (steg 10.5.17)
   const per = (k: string) => grundvarde(k) * handlarVarde(s, h, k, tro) / Math.max(1e-9, viktOf(k));
   for (const w of M.over(pengarSlag()).sort((a, b) => per(b.k) - per(a.k))) {
-    const v = handlarVarde(s, h, w.k, tro); // det kunden tror handlaren ger (steg 10.5.16)
+    const nyt = handlarNytta(s, h, w.k, tro), andra = fyllt.get(nyt.id) ?? 0, v = nyt.en(0, andra), ger = gerEn(w, M), per = vardeOf(w); // det kunden tror handlaren ger (steg 10.5.16)
     let n = Math.min(w.n, Math.floor(plats / viktOf(w.k) + 1e-9));
     // byn säljer inte det som är värt mer för den än handlaren ger: ju färre kvar, desto mer värd, och den sista mest (steg 12.1.188)
-    if (M.kvar) while (n >= 1 && grundvarde(w.k) * v < gerVarde(w, M, n) - gerVarde(w, M, n - 1)) n--;
-    if (v <= 0 || n < 1 || n * grundvarde(w.k) * v < 1) continue; // det som är värt minst ett helt silver (steg 10.5.12)
-    ut.push({ ...w, n }); plats -= n * viktOf(w.k);
+    // och handlaren ger mindre för varje till av samma slag (steg 16.3.459)
+    while (n >= 1 && grundvarde(w.k) * nyt.en(n - 1, andra) < per * ger(n)) n--;
+    if (v <= 0 || n < 1 || farVarde({ k: w.k, n }, { ...M, nytta: () => nyt }, n, 0, andra) < 1) continue; // det som är värt minst ett helt silver (steg 10.5.12)
+    ut.push({ ...w, n }); plats -= n * viktOf(w.k); fyllt.set(nyt.id, andra + n * nyt.per);
   }
   return ut;
 }
@@ -857,8 +859,6 @@ function kundPlats(s: State, h: Handlare, i = 0) {
 // Har kunden inget att köpa men något över som handlaren vill ha, säljer hen det för silver på samma sätt
 const nyAffar = (p: Person, byn: boolean, t: number): Affar => ({ vem: p.id, namn: p.name, ...byn ? { byn: true as const } : {}, fas: 'fraga', kop: [], bud: [], hamta: [], framme: [], nej: 0, f: HANDEL.forstaBud, t });
 const kundPart = (s: State, a: Affar, p: Person) => a.byn ? bynPart(s, p.x, p.y, p) : bybonPart(s, p);
-// vad varorna v är värda för parten P; kop: P får dem (en karta räknas efter det P inte känner, steg 11.7.5)
-const vardFor = (v: Vara[], P: Part, kop = false) => v.reduce((x, w) => x + w.n * vardeAv(w, P, kop), 0);
 // vad varorna v är värda för parten P när P ger bort dem (gerVarde: handlarens vinst, byns sista mest)
 const gerFor = (v: Vara[], P: Part) => v.reduce((x, w) => x + gerVarde(w, P), 0);
 // så stor del av det hen ger vill handlaren få för det: mindre ju skickligare kunden är i Handel än hen
@@ -868,12 +868,12 @@ const kravAv = (s: State, h: Handlare, M: Part) => clamp(1 - HANDEL.krav * ((M.h
 // behöver minst. När hen säljer ber hen om silver: mer än sakerna är värda för handlaren, mindre efter varje nej
 function budNu(s: State, h: Handlare, a: Affar, M: Part) {
   const H_ = trodd(s, h, byId(s, a.vem)); // kunden räknar med det hen tror om klanens priser (steg 10.5.16)
-  if (a.salj) {
+  while (a.salj && a.bud.length) {
     // handlaren betalar med samma betalaAv som kunden (steg 15.1.25): först silvret och sedan det av varorna som är värt minst för
     // hen och mest för kunden, i hela saker, tills det hen ger är värt det kunden ber om för handlaren (som silvret förut)
     // (efter ett nej minst ett helt silver mindre, också när avrundningen annars gett samma tal igen)
-    const mal = a.bad = Math.max(1, Math.min(Math.round(vardFor(a.bud, H_, true) * (2 - a.f)), a.nej && a.bad !== undefined ? a.bad - 1 : Infinity));
-    const varor = betalVaror(H_, M, a.bud.map(w => w.k)).map(w => ({ ...w, ut: w.in, inN: undefined })); // silvret först (steg 15.1.29)
+    const mal = a.bad = Math.max(1, Math.min(Math.round(farFor(a.bud, H_) * (2 - a.f)), a.nej && a.bad !== undefined ? a.bad - 1 : Infinity));
+    const varor = betalVaror(H_, M, a.bud.map(w => w.k)).map(w => ({ ...w, ut: w.in })); // silvret först (steg 15.1.29)
     const b = betalaAv(varor, M, mal);
     // handlaren ger aldrig mer än kunden ber om: går det inte jämnt ut med hela saker ger hen mindre, som när silvret inte räcker
     let over = b.kost - mal;
@@ -882,10 +882,16 @@ function budNu(s: State, h: Handlare, a: Affar, M: Part) {
       w.n -= n; over -= n * per;
     }
     a.kop = b.betal.filter(w => w.n >= 1);
-    return a.kop.length > 0;
+    if (!a.kop.length) return false;
+    // lönar det sig för kunden? Ett pris i bara silver är avrundat till hela silver och får vara upp till ett halvt för lågt
+    if (farFor(a.kop, M) >= gerFor(a.bud, M) - (a.kop.every(w => arPengar(w.k)) ? 0.5 : 1e-9)) return true;
+    // silvret räcker inte, och de varor handlaren ger i stället har kunden mindre nytta av än det hen säljer: hen säljer mindre (steg 16.3.459)
+    const sist = a.bud[a.bud.length - 1];
+    if (!sist.t && sist.n > 1) sist.n = Math.floor(sist.n / 2); else a.bud.pop();
   }
+  if (a.salj) return false;
   while (a.kop.length) {
-    const ger = gerFor(a.kop, H_), far = vardFor(a.kop, M, true);
+    const ger = gerFor(a.kop, H_), far = farFor(a.kop, M);
     const b = betalaAv(betalVaror(M, H_, a.kop.map(w => w.k)), H_, ger * a.f, a.kop.reduce((x, w) => x + w.n * viktOf(w.k), 0)); // det köpta lämnar handlarens last (steg 12.1.148)
     if (b.betal.length && b.fick >= ger * a.f - 1e-9 && b.kost < far) { a.bud = b.betal; return true; }
     let i = 0;
@@ -898,12 +904,12 @@ function budNu(s: State, h: Handlare, a: Affar, M: Part) {
 function valj(s: State, h: Handlare, a: Affar, M: Part, p: Person) {
   // byn köper det den saknar och det projekten saknar (steg 10.5.17), det mest värda först, och av projektens material så många som saknas.
   // Annars så många som byn tar emot innan det blir över (bynKopAntal, steg 12.1.48), samma gräns som när byn säljer
-  const lista = s.projektSaknar;
   // Det som redan valts i köpet dras från behovets brist innan nästa slag får sitt antal (valt, steg 12.1.217)
   const valt = new Map<Behov, number>();
-  const byKop = (w: Vara) => { if (w.skrift) return w.n; const n = Math.min(w.n, Math.max(lista?.[w.k]?.n ?? 0, bynKopAntal(s, w.k, valt))); kopValt(valt, w.k, n); return n; };
-  a.kop = a.andra ? [] : (a.byn ? tillSalu(h).filter(w => (w.skrift?.platser ? kartNytta(w, M) >= HANDEL.nytta : M.varde(w.k) >= DELA.saknar) || (lista?.[w.k]?.n ?? 0) >= 1).sort((x, y) => M.varde(y.k) - M.varde(x.k)) : vill(s, h, p).slice(0, HANDEL.egnaMax))
-    .map(w => ({ k: w.k, n: isTool(w.k) ? 1 : a.byn ? byKop(w) : Math.min(w.n, HANDEL.egnaAvVarje), q: w.q, ...varaExtra(w) })).filter(w => w.n >= 1);
+  const byKop = (w: Vara) => { if (w.skrift) return w.n; const n = Math.min(w.n, Math.max(Math.ceil(projektFattas(s, w.k) - 1e-9), bynKopAntal(s, w.k, valt))); kopValt(valt, w.k, n); return n; };
+  const egna = (w: Vara) => { const nyt = M.nytta!(w.k); let n = 0; while (n < Math.min(w.n, HANDEL.egnaAvVarje) && nyt.en(n) >= HANDEL.nytta) n++; return n; }; // så många som bybon har nytta av (steg 16.3.459)
+  a.kop = a.andra ? [] : (a.byn ? tillSalu(h).filter(w => (w.skrift?.platser ? kartNytta(w, M) >= HANDEL.nytta : M.varde(w.k) >= DELA.saknar) || projektFattas(s, w.k) >= 1).sort((x, y) => M.varde(y.k) - M.varde(x.k)) : vill(s, h, p).slice(0, HANDEL.egnaMax))
+    .map(w => ({ k: w.k, n: isTool(w.k) ? 1 : a.byn ? byKop(w) : egna(w), q: w.q, ...varaExtra(w) })).filter(w => w.n >= 1);
   if (a.kop.length && budNu(s, h, a, M)) return true;
   const sal = saljaAv(s, h, M, p);
   if (!sal.length) return false;
@@ -916,7 +922,7 @@ function hamtaVid(s: State, p: Person, byn: boolean, w: Vara, fran: { x: number;
   if (w.t) return w.t.hos === p.id || w.t.x === undefined || w.t.y === undefined ? undefined : { x: w.t.x + 0.5, y: w.t.y + 0.5 };
   let b: { x: number; y: number } | undefined, bd = Infinity;
   for (const a of stacksOf(s)) {
-    if (a.k !== w.k || (byn ? a.n - sumOf(a.ag) : a.ag?.[p.id] ?? 0) < 0.5) continue;
+    if (a.k !== w.k || (byn ? a.n - sumOf(a.ag) : a.ag?.[p.id] ?? 0) < 0.5 || !garAttNa(s, a.x, a.y)) continue;
     const d = Math.hypot(a.x + 0.5 - fran.x, a.y + 0.5 - fran.y);
     if (d < bd) { bd = d; b = { x: a.x + 0.5, y: a.y + 0.5 }; }
   }
@@ -968,11 +974,11 @@ function affarStegLjust(s: State, h: Handlare, a: Affar) {
 // handlaren svarar på budet: ja om det är värt nog för hen (kravAv, och relationen till bybon: kravRel i gastrel.ts, steg
 // 4.5.7.11), annars nej. Ett alldeles för dåligt bud irriterar hen (nejTill)
 function svar(s: State, h: Handlare, a: Affar, p: Person, M: Part) {
-  const H_ = handlarPart(s, h), ger = gerFor(a.kop, H_), krav = ger * Math.max(HANDEL.kravMin, kravAv(s, h, M) * kravRel(s, h, p)), bud = vardFor(a.bud, H_, true);
+  const H_ = handlarPart(s, h), ger = gerFor(a.kop, H_), krav = ger * Math.max(HANDEL.kravMin, kravAv(s, h, M) * kravRel(s, h, p)), bud = farFor(a.bud, H_);
   a.rel0 ??= relTal(s, h, p);
   a.arg ??= handelsArg({ s, p, byn: !!a.byn, salj: !!a.salj, kop: a.kop, varde: M.varde, handel: M.handel ?? 0, hHandel: hp(s, h).skill.handel, rel: { chem: gastRel(s, h, p).chem, n: affarRel(s, h, p)?.n ?? 0 }, gill: gillar(s, h, p) });
   const hela = (v: Vara[]) => v.map(w => ({ k: w.k, n: Math.max(1, Math.round(w.n)) }));
-  const f: ByteForsok = { vill: hela(a.kop), bud: hela(a.bud), krav: Math.max(1, Math.round(krav)), bjod: Math.max(1, Math.round(bud)), tro: Math.max(1, Math.round(vardFor(a.bud, trodd(s, h, p), true))) }; // tro = vad kunden trodde att budet var värt för handlaren (steg 10.5.16)
+  const f: ByteForsok = { vill: hela(a.kop), bud: hela(a.bud), krav: Math.max(1, Math.round(krav)), bjod: Math.max(1, Math.round(bud)), tro: Math.max(1, Math.round(farFor(a.bud, trodd(s, h, p)))) }; // tro = vad kunden trodde att budet var värt för handlaren (steg 10.5.16)
   (a.forsok ??= []).push(f);
   if (bud >= krav - 1e-9) {
     f.ja = true;
@@ -1065,7 +1071,7 @@ export function handlaVal(s: State, p: Person): { act: typeof HANDLA | typeof KO
     // hen ställer sig i kön om det hen kan betala med räcker till en av varorna hen vill ha, för handlaren, eller om hen har
     // något att sälja (steg 4.5.4.14)
     const v = vill(s, h, p);
-    const kan = v.length ? bybonPart(s, p).over([]).reduce((x, w) => x + w.n * grundvarde(w.k) * handlarVarde(s, h, w.k, p), 0) : 0; // efter det hen tror om priserna (steg 10.5.16)
+    const kan = v.length ? farFor(bybonPart(s, p).over([]).map(w => ({ k: w.k, n: w.n })), { nytta: k => handlarNytta(s, h, k, p) } as Part) : 0; // efter det hen tror om priserna (steg 10.5.16)
     if (!(v.length && kan >= Math.min(...v.map(w => grundvarde(w.k) * handlarGer(s, h, w.k, p)))) && !salja(s, h, p).length) return undefined;
     ko.push(p.id);
   }

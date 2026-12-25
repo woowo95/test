@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { forstaGang, count, living, log } from './folk';
 import { Lager, richness, takeFrom } from './fynd';
-import { isStored, laggPaRutan } from './lager';
+import { tingNas, isStored, laggPaRutan } from './lager';
 import { ingenHar, newTing, tingOf, type Ting } from './agande';
 import { BYN } from './egendom';
 import { laggRedskap, usesTool } from './handlingar';
@@ -212,7 +212,7 @@ export function fallaTillSak(s: State, m: Mjarde) {
 const FALLOR_BAR = Object.keys(FALLOR).filter(isTool);
 for (const k of FALLOR_BAR) { const den = FALLOR[k].namnDen.toLowerCase(); laggRedskap('satt_falla', k, { namn: `Sätter ut ${den}`, tar: `Tar ${den}.` }); }
 // de färdiga fällorna av sorten k som ligger i förrådet
-export const fallorHemma = (s: State, k: string) => tingOf(s).filter(t => t.k === k && !t.halv && ingenHar(t) && t.helig === undefined && (t.x === undefined || isStored(s, t.x, t.y!))).length;
+export const fallorHemma = (s: State, k: string) => tingOf(s).filter(t => t.k === k && !t.halv && ingenHar(t) && t.helig === undefined && (t.x === undefined || isStored(s, t.x, t.y!)) && tingNas(s, t)).length;
 // fällorna av sorten k som är ute eller på väg ut
 export const fallorUte = (s: State, k: string) => fallorAv(s, k).length + living(s).reduce((n, p) => n + (usesTool(p.task) === k ? 1 : 0), 0);
 // framme på platsen: fällan i handen sätts ut där. Har någon satt en fälla på rutan under tiden tas den bästa platsen härifrån

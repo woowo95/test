@@ -338,7 +338,7 @@ SCENARIER.stovlar = {
 };
 
 SCENARIER.barsele = {
-  text: 'Steg 13.2.3: bärselen sys av 1 skinn eller 1 läder och 1 rep vid slöjdbänken på 5 minuter. Modern till ett barn under ett år vill ha den på sig (andra inte), lägger barnet i den när hon väljer ett arbete, och barnet följer henne där hon går, så att hon kan amma det; när hon lägger sig lägger hon ner barnet. Axelremmen och ryggsäcken kan sys av läder, och ryggsäcken av läder slits långsammare',
+  text: 'Steg 13.2.3: bärselen sys av 1 skinn eller 1 läder och 1 rep vid slöjdbänken på 5 minuter. Modern till ett barn under ett år vill ha den på sig (andra inte), lägger barnet i den när hon väljer ett arbete, och barnet följer henne där hon går, så att hon kan amma det; när hon lägger sig lägger hon ner barnet. Axelremmen och ryggsäcken kan sys av läder, och ryggsäcken av läder slits långsammare. Steg 16.3.508: ett barn som blir hungrigt i selen går ur den och till maten, läggs inte tillbaka så länge det är hungrigt, och följer med igen när det ätit och modern väljer ett nytt arbete',
   kor: () => {
     const S = SIM.SAKER, bl = S.barsele_lader, bk = S.barsele_kaninskinn;
     const recept = !!bl && bl.skaffa?.av?.lader === 1 && bl.skaffa?.av?.rep === 1 && bl.skaffa.min === 5 && bk?.skaffa?.av?.skinn === 1;
@@ -367,6 +367,39 @@ SCENARIER.barsele = {
     mor.task = { act: 'sova', phase: 'do', tx: mor.x, ty: mor.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
     SIM.seleVal(s, mor);
     const ner = barn.task?.act !== 'iselen';
+    // hungern i selen (steg 16.3.508): modern arbetar 25 rutor från maten, och barnet blir hungrigt av att tiden går
+    const h = SIM.createState(1, START); klockan(h, 10); setFood(h, 60);
+    const m = SIM.living(h).filter(x => SIM.ageOf(x, h.now) >= SIM.ALDER.vuxen).find(x => x.sex === 'k')!, b = nyInvanare(h, 'm', 0.3); b.mother = m.id;
+    const mat = (h.stackar ?? []).filter(a => SIM.FOOD.includes(a.k as never)), franMat = (x: number, y: number) => Math.min(...mat.map(a => Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y)));
+    let falt: { x: number; y: number } | undefined, bd = Infinity;
+    for (let y = 1; y < SIM.H - 1; y++) for (let x = 1; x < SIM.W - 1; x++) {
+      const d = Math.abs(franMat(x + 0.5, y + 0.5) - 25);
+      if (d < bd && !SIM.blocked(h, x, y) && SIM.findPath(SIM.groundOf(h), x + 0.5, y + 0.5, m.x, m.y)) { bd = d; falt = { x: x + 0.5, y: y + 0.5 }; }
+    }
+    let jobb: SIM.Task | undefined; // arbetet hon håller fast vid, så att bara barnets hunger ändras
+    const matt = () => { m.hunger = m.rest = m.toa = m.social = m.warm = m.torst = 1; if (jobb) m.task = jobb; };
+    const buret = () => (b.task as SIM.Task | undefined)?.act === 'iselen';
+    // modern arbetar där hon står (ett arbete på stället), och valet efter det (seleVal) avgör om barnet följer med
+    const arbeta = () => { jobb = { act: 'sy_packsadel', phase: 'do', tx: m.x, ty: m.y, until: h.now + 12 * SIM.HOUR, carry: 0, why: 'prov' } as SIM.Task; matt(); SIM.seleVal(h, m); };
+    const sm = SIM.addTool(h, 'barsele_kaninskinn', m); sm.bar = m.id; sm.hos = sm.x = sm.y = sm.vid = undefined;
+    m.x = b.x = falt!.x; m.y = b.y = falt!.y; b.torst = b.warm = b.rest = b.health = 1; b.hunger = SIM.KROPP.hungrig + 0.02; b.task = undefined; arbeta();
+    const iForst = buret();
+    let slapp = NaN, slappVid = NaN, hungrigISelen = 0, gick = false, at = false, igen = 0, provade = 0;
+    korTillsEnkel(h, () => {
+      matt();
+      if (buret() && b.hunger < SIM.KROPP.hungrig) hungrigISelen++;
+      if (Number.isNaN(slapp) && !buret()) { slapp = b.hunger; slappVid = Math.hypot(b.x - m.x, b.y - m.y); }
+      if (!Number.isNaN(slapp) && b.task?.act === 'ata') gick = true;
+      if (!Number.isNaN(slapp) && b.hunger < SIM.KROPP.hungrig && Math.hypot(b.x - m.x, b.y - m.y) <= SIM.TORST.ammaNara) { provade++; arbeta(); if (buret()) igen++; } // hon väljer ett nytt arbete medan det är nära och hungrigt
+      return at = !Number.isNaN(slapp) && b.hunger >= SIM.KROPP.hungrig;
+    }, 12);
+    const vidMaten = franMat(b.x, b.y), matten = b.hunger;
+    m.x = b.x; m.y = b.y; arbeta(); // modern kommer dit och väljer ett nytt arbete
+    const x1 = b.x, y1 = b.y, medIgen = buret();
+    Object.assign(jobb!, { phase: 'go', tx: falt!.x, ty: falt!.y, path: undefined, pk: undefined }); // ... och arbetet ligger en bit bort
+    let bredvid = true;
+    korTillsEnkel(h, () => { matt(); if (!buret() || Math.hypot(b.x - m.x, b.y - m.y) > 0.01) bredvid = false; return !bredvid || jobb!.phase !== 'go'; }, 2);
+    const fard = Math.hypot(b.x - x1, b.y - y1);
     return [
       ['bärselen sys av 1 skinn eller 1 läder och 1 rep på 5 minuter', recept],
       ['bärselen görs bara vid slöjdbänken', vidBank],
@@ -376,6 +409,10 @@ SCENARIER.barsele = {
       [`modern lägger barnet i selen när hon arbetar (${iSelen} slag av ${i})`, iSelen > 0],
       [`barnet följer modern där hon går, inom räckhåll för amningen (som längst ${langst.toFixed(1)} rutor från där de började)`, foljer],
       ['när modern lägger sig lägger hon ner barnet', ner],
+      [`barnet i selen går ur den när det blir hungrigt (mättnad ${slapp.toFixed(3)}, gränsen ${SIM.KROPP.hungrig}), där modern är (${slappVid.toFixed(1)} rutor från henne), senast när en bit av arbetet räknats (${hungrigISelen * SIM.BEAT} s, högst ${SIM.KLOCKA.arbetsBit})`, iForst && slapp < SIM.KROPP.hungrig && slappVid < 1 && (hungrigISelen - 1) * SIM.BEAT <= SIM.KLOCKA.arbetsBit],
+      [`det går till maten och äter (mättnad ${matten.toFixed(2)}, ${vidMaten.toFixed(1)} rutor från maten; modern arbetade ${franMat(falt!.x, falt!.y).toFixed(0)} rutor bort)`, gick && at && vidMaten < 5],
+      [`det hungriga barnet läggs inte tillbaka när modern väljer ett nytt arbete (${igen} av ${provade} val)`, provade > 0 && igen === 0],
+      [`när det ätit och modern väljer ett nytt arbete följer det med igen (${fard.toFixed(0)} rutor)`, medIgen && bredvid && fard > 5],
     ];
   },
 };
@@ -2566,7 +2603,7 @@ SCENARIER.hjalpare = {
     const kvar = new Set(vux.slice(0, 9)); s.people = s.people.filter(p => kvar.has(p) || p.gast || p.died !== undefined);
     vux.forEach((p, i) => { p.health = 1; for (let k = 0; k < 4; k++) { const mod = Math.max(0.1, SIM.stat(p, 'mod', s.now)), v = i < vux.length - 3 ? 14 : (0.1 - (SIM.rovarVilja(s, p) - mod / 20)) * 20; p.pot.mod *= Math.max(0.1, v) / mod; } });
     for (const p of kvar) { p.task = undefined; p.larmRoll = undefined; Object.assign(p, SIM.freeNear(s, m.x + (p.id % 5) - 2, m.y + (p.id % 3) - 1)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 4, led: 0, varnat: 1 } }; }
-    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), exempel: string[] = [];
+    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), exempel: string[] = []; let slass: { x: number; y: number }[] = [m];
     korTills(s, () => !s.rovare || f.gor === 'flyr', 900, () => {
       if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
       const fol = SIM.living(s).filter(p => !p.gast), g = SIM.flockStrid(s, f);
@@ -2580,11 +2617,14 @@ SCENARIER.hjalpare = {
       for (const r of rov) {
         if (['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '') && !g?.st.kampar.some(k => k.pid === r.id)) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
       }
-      for (const p of fol) if (p.task?.act === 'larmhjalp') storst = Math.max(storst, Math.hypot(p.x - m.x, p.y - m.y));
+      // hjälparen står bakom vännen som slåss, och striden flyttar sig med knuffarna (steg 15.1.68): avståndet räknas till den närmaste som slåss,
+      // eller dit de senast slogs när striden just tagit slut, och till målet i byn innan den börjat
+      if (g && rad.length) slass = rad.map(k => ({ x: k.x, y: k.y }));
+      for (const p of fol) if (p.task?.act === 'larmhjalp') { const v = narm(slass, p); storst = Math.max(storst, Math.hypot(p.x - v.x, p.y - v.y)); }
     });
     return [
       [`hjälparna står bakom raden (${bak} gånger bakom, ${fel} framför: ${exempel.join(', ')})`, bak > 20 && fel < bak * 0.1],
-      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort (${storst.toFixed(1)})`, langst < 25 && storst < 30],
+      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort från dem som slåss (${storst.toFixed(1)})`, langst < 25 && storst < 30],
     ];
   },
 };

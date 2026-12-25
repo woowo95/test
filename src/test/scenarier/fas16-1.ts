@@ -477,7 +477,7 @@ SCENARIER.ratthallbar = {
     return [
       [`två bärgrötar säger hur länge de håller (${ha}; ${hb}), och en vanlig sak har inget (${SIM.hallerOrd('ved')})`, ha === 'håller 3 år' && hb === 'håller 6 år' && SIM.hallerOrd('ved') === undefined],
       ['förrådets lista skriver hållbarheten efter namnet', /hallerOrd\(q\.k\)/.test(forrad)],
-      [`bärgröten och rotgröten har olika färg på innehållet (${PAL[a]?.X} och ${PAL[c]?.X})`, !!PAL[a]?.X && PAL[a].X !== PAL[c]?.X],
+      [`bärgröten och rotgröten har olika färg på innehållet (${PAL[a]?.R} och ${PAL[c]?.R})`, !!PAL[a]?.R && PAL[a].R !== PAL[c]?.R],
     ];
   },
 };
@@ -805,7 +805,7 @@ SCENARIER.tekgrenar = {
     const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = 1; q.tek.balte = 0.9; } // bältet är närmast
     SIM.setAmount(s, 'rep', 5);
-    egenVedDel(s); // familjerna har sin ved (bufferten per jag, steg 16.3.91)
+    SIM.iForradet(() => egenVedDel(s)); // familjerna har sin ved i förrådet, där den räknas, fast byns ved är över taket (bufferten per jag, steg 16.3.91): annars går de ut efter egna grenar
     SIM.arbetsTimme(s);
     const tak = SIM.materialTak(s, 'grenar');
     const rad = (n: number) => { SIM.setAmount(s, 'grenar', n); s.arbBehov = undefined; SIM.arbetsTimme(s); return SIM.forbattraKandidater(s, vuxna[0]).find(k => k.id === 'tekArbete')?.sc ?? 0; };

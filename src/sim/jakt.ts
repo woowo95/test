@@ -11,7 +11,7 @@ import { blocked, freeNear } from './byggnad';
 import { Djur, FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, faglarFlygerBort, faglarOf, djurOf, dragOf, flockArtAv, flockOf, flockUt, gruppFlyr, halsaOf, satDjurHalsa, skrammande } from './djur';
 import { lamnaFallt, rymsDjuret, styckaFallt } from './styckning';
 import { KartStrid, djurSpel, kartStridBorja, kartStrider, stridRaknas } from './kartstrid';
-import { carryKind, changed, minska, stacksOf } from './lager';
+import { tingNas, garAttNa, carryKind, changed, minska, stacksOf } from './lager';
 import { EFTER, Efter, STRIDSLAG } from './efterstrid';
 import { alive, byId, count, forstaGang, gjort, log, ova, stat } from './folk';
 import { skada } from './halsa';
@@ -431,7 +431,7 @@ STRIDSLAG.jakt = {
 };
 EFTER.jakt = (s, _e, _v, g) => jaktSlut(s, g as KartStrid);
 // ligger det fortfarande kvar där? Någon annan kan ha burit in det
-const ligger = (s: State, m: Jaktkast['hamta'][number]) => m.ting !== undefined ? tingOf(s).find(t => t.id === m.ting && t.hos === undefined && t.lass === undefined && t.x === m.x && t.y === m.y) : stacksOf(s).find(h => h.k === m.k && h.x === m.x && h.y === m.y && h.n >= m.n);
+const ligger = (s: State, m: Jaktkast['hamta'][number]) => m.ting !== undefined ? tingOf(s).find(t => t.id === m.ting && t.hos === undefined && t.lass === undefined && t.x === m.x && t.y === m.y && tingNas(s, t)) : stacksOf(s).find(h => h.k === m.k && h.x === m.x && h.y === m.y && h.n >= m.n && garAttNa(s, h.x, h.y));
 // jägaren tar upp det: spjutet i handen, stenen till nästa kast och djuret i bördan (det som är för tungt styckas där)
 function taUpp(s: State, p: Person, tk: Task, m: Jaktkast['hamta'][number]) {
   const t = m.ting !== undefined ? tingOf(s).find(q => q.id === m.ting) : undefined;

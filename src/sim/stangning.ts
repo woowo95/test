@@ -16,7 +16,7 @@ import { kronikaBer } from './historik';
 import { ledareOf } from './styre';
 import { egetVarde } from './dagsarbete';
 import { BYN } from './egendom';
-import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, foretagPlats, saltAv, sortNamn, startPoang, VERKSAMHETER } from './foretag';
+import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, foretagPlats, namnEfterVerk, saltAv, sortNamn, startPoang, VERKSAMHETER } from './foretag';
 import { ryktet } from './foretagsrykte';
 import { notis } from './notiser';
 import { upplev, UPPV } from './uppvaxt';
@@ -104,12 +104,13 @@ export function verkResultat(s: State, f: Foretag, h: Hus, v: string, vinst: num
 }
 export function taBortVerk(s: State, f: Foretag, v: string) {
   lar(s, f, [v]); // byn har sett hur många som köpte mot vad den räknat med, som när ett företag stängs
+  const fore = f.verk, gammal = f.namn;
   f.verk = f.verk.filter(q => q !== v);
   // boken har kvar det verksamheten sålt sedan förra dygnet; det tas bort med den, så att nästa dygn räknar kunderna som stängningen
   if (f.bok) f.bok.kunder = Math.max(0, f.bok.kunder - (f.verkBok?.[v] ?? 0));
   for (const r of [f.salt, f.verkBok, f.verkRes, f.verkForlust, f.verkT]) if (r) delete r[v];
   if (f.vantat) for (const k in f.vantat) if (k === v || k.startsWith(v + ':')) delete f.vantat[k];
-  const p = foretagare(s, f.ag), tx = `${f.namn} slutade med ${VERKSAMHETER[v]?.namn.toLowerCase() ?? v}: det lönade sig inte.`;
+  const p = foretagare(s, f.ag), tx = `${gammal} slutade med ${VERKSAMHETER[v]?.namn.toLowerCase() ?? v}: det lönade sig inte${namnEfterVerk(s, f, fore)}.`;
   count(s, 'foretagVerkBort'); log(s, tx, 'world', p ? [p.id] : []);
 }
 function provaVerk(s: State, f: Foretag, h: Hus, vinst: number, kunder: number) {

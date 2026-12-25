@@ -106,7 +106,7 @@ export const MATDEL = balans('matdelar', {
 export interface MatDel { text: string; min: number }
 export const TILLAGNING = {
   grilla: { namn: 'Grilla', act: 'grilla', behover: 'Grillställningen och elden', tek: 'grill', kategorier: ['grillat'], gor: 'En råvara i taget över elden. Rätten blir enkel' },
-  baka: { namn: 'Baka', act: 'baka', behover: 'Bakugnen, mjöl och vatten', tek: 'bakugn', kategorier: ['brod'], gor: 'Degen jäser och gräddas i ugnen utan bagaren. Brödet håller sex dygn',
+  baka: { namn: 'Baka', act: 'baka', behover: 'Bakugnen, mjöl och vatten', tek: 'bakugn', kategorier: ['brod'], gor: 'Degen jäser och gräddas i ugnen utan bagaren. Brödet håller sex år',
     delar: [{ text: 'Blandar mjöl och vatten till en deg.', min: MATDEL.forbered }, { text: 'Formar degen och sätter in den i bakugnen.', min: MATDEL.tillaga }] }, // steg 9.6.23
   steka: { namn: 'Steka', act: 'steka', behover: 'Stekhällen på härden, och talg', tek: 'stekhall', kategorier: ['stek'], gor: 'Kött eller fisk med talg på den heta stenen. Steken smakar bättre',
     delar: [{ text: 'Skär köttet eller fisken och tar fram talgen.', min: MATDEL.forbered }, { text: 'Steker kött eller fisk i talg på stekhällen.', min: MATDEL.tillaga }] }, // steg 9.6.21
@@ -202,6 +202,8 @@ export const RATT_SAKER = Object.keys(rattSaker());
 // utsädet som sparas av fröet k (steg 10.2.32): det fälten byn har och planerar behöver (utsade i odling.ts, satt där)
 // behall: det p behåller av fröet till familjens fält, ar: fröet sås på fälten (BRUK_UTSADE i behov.ts, steg 15.1.210)
 export const utsadeKrok = { av: (_s: import('./typer').State, _k: string) => 0, behall: (_s: import('./typer').State, _p: import('./typer').Person, _k: string) => 0, ar: (_k: string) => false };
+// har byn gjort vin nog för att komma på drycken? Sätts i brygg.ts och läses på teknikernas rader i TEKNIK (steg 16.3.459)
+export const vinKrok = { nog: (_s: import('./typer').State, _d: 'olVin' | 'mjodVin'): boolean => false };
 // festmåltiden (steg 10.7.28): kult.ts säger om en ritual med mat väntar (eller pågår), och matlagning.ts öppnar kokgropen vid
 // ritualens måltid och ger var och en som är med en portion. servera svarar med dem som åt ur gropen. om: tiden tills nästa
 // ritual med mat börjar (0 när en pågår, Infinity när ingen väntar), som kokgropens poäng i Rädda läser (steg 16.3.87)

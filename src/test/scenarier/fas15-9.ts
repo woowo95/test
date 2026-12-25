@@ -42,7 +42,7 @@ SCENARIER.affarstyrka = {
 };
 
 SCENARIER.affarmal = {
-  text: 'Steg 15.1.97: det en affär sålt av en vara blir ägarens förrådsmål för den, räknat ur försäljningen. Varan som säljer får ett mål och blir ägarens eget projekt, och en vara som aldrig sålt får inget mål',
+  text: 'Steg 15.1.97: det en affär sålt av en vara blir ägarens förrådsmål för den, räknat ur försäljningen. Varan som säljer får ett mål och blir ägarens eget projekt, och en vara som aldrig sålt får inget mål. Steg 16.3.235: en vara som sålts en gång och sedan inte säljer har inget mål efter tre dygn (tre år i spelet), och en som säljer varje dygn behåller sitt',
   kor: () => {
     const { s, p, f } = foretagBy(['affar']);
     const fam = SIM.familjOf(s, p.id), F = { kyla: false, gras: 0 };
@@ -50,7 +50,11 @@ SCENARIER.affarmal = {
     const g = Object.keys(SIM.GORS).find(x => SIM.PROJEKT[x] && SIM.GORS[x]!.some(k => SIM.canMake(s, p, k)) && SIM.kanGoras(s, x as SIM.Act, p) && SIM.enTill(s, x as SIM.Act, p));
     if (!g) return [['ägaren kan göra något redskap', false]];
     const k = SIM.GORS[g]!.find(q => SIM.canMake(s, p, q))!, aldrig = Object.keys(SIM.GORS).find(x => x !== g)!;
-    for (const t of s.ting ?? []) if (t.agare === p.id && SIM.GORS[g]!.includes(t.k)) t.agare = undefined as never; // ägaren har inga av dem själv
+    // byn arbetar med redskapet fyra timmar om dygnet och ingen har något: ett redskap väger den tid det sparar (steg 16.3.314), och
+    // den sparade byn är äldre än mätningen av arbetstimmarna (s.arbTim) och har redan så många den vill ha
+    const acts = (Object.keys(SIM.ACTS) as SIM.Act[]).filter(a => SIM.ACTS[a].redskap?.[k]);
+    s.arbTim = Object.fromEntries(acts.map(a => [a, 4 / acts.length]));
+    s.ting = (s.ting ?? []).filter(t => !SIM.GORS[g]!.includes(t.k));
     // familjen har redan det den själv behöver av det som görs (en i familjen äger det, inte ägaren): den sparade byn kan ha lämnat
     // familjen utan nål eller skor, och då går det egna behovet före affären. Det scenariot prövar är det affären sålt
     for (const x of SIM.PROJEKT_LIST) if (SIM.GORS[x] && SIM.personVarde(s, x, fam, 0, p) > 0) for (const q of fam) SIM.newTing(s, SIM.GORS[x]![0]!, 1, q === p ? fam.find(y => y !== p)?.id ?? p.id : q.id);
@@ -60,7 +64,24 @@ SCENARIER.affarmal = {
     f.saltVara = { [k]: 4 };
     const mal = SIM.foretagMal(s, p.id, k), medV = SIM.personVarde(s, g, fam, 0, p), medVill = SIM.wantsTool(s, p, g), aldrigMal = SIM.foretagMal(s, p.id, SIM.GORS[aldrig]![0]!);
     const b = SIM.bastaProjekt(s, p, F, true);
+    // två varor på varubordet i en annan by: kunderna köper den ena en gång och den andra varje dygn
+    const B = foretagBy(['affar']), en = 'sten', ofta = B.fin, v1 = SIM.stationSite(B.s, 'varubord')!;
+    B.s.stationer!.push({ id: B.s.nextStation = (B.s.nextStation ?? 0) + 1, k: 'varubord', x: v1.x, y: v1.y, rot: v1.rot, kvar: 0, inne: 1 } as unknown as SIM.Station);
+    B.s.stackar!.push({ k: en, n: 4, c: 1, x: v1.x, y: v1.y, ag: { [B.p.id]: 4 } }, { k: ofta, n: 8, c: 1, x: v1.x + (v1.rot ? 0 : 1), y: v1.y + (v1.rot ? 1 : 0), ag: { [B.p.id]: 8 } });
+    SIM.touch(B.s);
+    const kop = (x: string) => SIM.kopVid(B.s, B.f, B.vux[0]!, { p: B.vux[0]!.id, v: 'affar', k: x, n: 1, t: B.s.now }, B.p);
+    const sald = kop(en), malEn = [SIM.foretagMal(B.s, B.p.id, en)], malOfta: number[] = [];
+    let kopta = 0;
+    for (let i = 0; i < 3; i++) {
+      if (kop(ofta)) kopta++;
+      B.s.now += SIM.DAY; SIM.foretagDygn(B.s);
+      malEn.push(SIM.foretagMal(B.s, B.p.id, en)); malOfta.push(SIM.foretagMal(B.s, B.p.id, ofta));
+    }
     return [
+      [`en kund köpte ${en} en gång och ägaren fick ett mål för den (${malEn[0]})`, sald && malEn[0] === 1],
+      [`utan fler köp har ${en} inget mål efter tre dygn (${malEn.join(' → ')})`, malEn[3] === 0],
+      [`${en} är glömd i det sålda (${Object.keys(B.f.saltVara ?? {}).join(', ')})`, B.f.saltVara?.[en] === undefined],
+      [`${ofta} säljer varje dygn (${kopta} köp) och behåller sitt mål (${malOfta.join(' → ')})`, kopta === 3 && malOfta.every(n => n >= 1)],
       [`utan försäljning inget mål för ${k} (${utanMal})`, utanMal === 0],
       [`det sålda ger ägaren ett mål (${mal} ${k})`, mal >= 1],
       [`en vara som aldrig sålt får inget mål (${aldrigMal})`, aldrigMal === 0],

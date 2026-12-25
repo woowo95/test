@@ -2,6 +2,7 @@
 // Affären säljer det som ligger på varubordet i sitt rum: det ägaren har över bärs dit av ägaren eller en anställd, det som flest
 // i byn saknar först. Varubordets rutor hör till förrådet (lager.ts), men det som ligger där är ägarens och bärs inte därifrån av
 // andra. Kunden betalar vid disken (kassa.ts) och får saken: ett ting byter ägare, och en hög bärs hem till förrådet som kundens.
+import { tjanstNu } from './tjanst';
 import { kunnaFart } from './kunna';
 import { MIN, W, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
@@ -9,7 +10,7 @@ import { count, familjOf, hushall, living } from './folk';
 import { brukAv, MAT, ownFor, saknarNu } from './behov';
 import { VED } from './eld';
 import { FORETAG, foretagare, foretagOf, foretagRum, type Foretag } from './foretag';
-import { arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, besokLager, stallPaRutan, iHelaForradet } from './lager';
+import { tingNas, garAttNa, arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, besokLager, stallPaRutan, iHelaForradet } from './lager';
 import { betjanar, diskarAv, prisAv, saljPart } from './kassa';
 import { foretagBord, isKlar, type Station, stationDef, stationerOf, stationRum } from './stationer';
 import { satBrist } from './stationfalt';
@@ -39,8 +40,8 @@ export interface HyllVara { k: string; n: number; x: number; y: number; t?: Ting
 export function hyllan(s: State, f: Foretag): HyllVara[] {
   const ut: HyllVara[] = [], r = new Set(rutor(s, f).map(q => q.y * W + q.x));
   if (!r.size) return ut;
-  for (const a of stacksOf(s)) if (r.has(a.y * W + a.x)) { const n = Math.floor(arAgd(a, f.ag) + 1e-9); if (n >= 1) ut.push({ k: a.k, n, x: a.x, y: a.y }); }
-  for (const t of lying(s)) if (t.agare === f.ag && r.has(t.y! * W + t.x!)) ut.push({ k: t.k, n: 1, x: t.x!, y: t.y!, t });
+  for (const a of stacksOf(s)) if (r.has(a.y * W + a.x) && garAttNa(s, a.x, a.y)) { const n = Math.floor(arAgd(a, f.ag) + 1e-9); if (n >= 1) ut.push({ k: a.k, n, x: a.x, y: a.y }); }
+  for (const t of lying(s)) if (t.agare === f.ag && r.has(t.y! * W + t.x!) && tingNas(s, t)) ut.push({ k: t.k, n: 1, x: t.x!, y: t.y!, t });
   return ut;
 }
 // så många av k som p skulle köpa: det hen saknar till sitt arbete och sina behov
@@ -115,9 +116,9 @@ export function attStalla(s: State, f: Foretag, utanRuta = false, p?: Person): (
   const vantar: (HyllVara & { tal: (rum: number) => number })[] = [];
   for (const w of G.over([])) {
     if (arPengar(w.k) || w.n < 1) continue;
-    if (w.t) { const t = lying(s).find(q => q.k === w.k && q.agare === f.ag && !r.has(q.y! * W + q.x!)); if (t) vantar.push({ k: w.k, n: 1, x: t.x!, y: t.y!, t, tal: () => 1 }); continue; }
+    if (w.t) { const t = lying(s).find(q => q.k === w.k && q.agare === f.ag && tingNas(s, q) && !r.has(q.y! * W + q.x!)); if (t) vantar.push({ k: w.k, n: 1, x: t.x!, y: t.y!, t, tal: () => 1 }); continue; }
     if (isTool(w.k)) continue;
-    const a = stacksOf(s).find(q => q.k === w.k && !r.has(q.y * W + q.x) && !tas.has(q.y * W + q.x) && arAgd(q, f.ag) >= 1);
+    const a = stacksOf(s).find(q => q.k === w.k && !r.has(q.y * W + q.x) && !tas.has(q.y * W + q.x) && arAgd(q, f.ag) >= 1 && garAttNa(s, q.x, q.y));
     if (!a) continue;
     const n0 = Math.min(Math.floor(w.n + 1e-9), Math.floor(arAgd(a, f.ag) + 1e-9));
     vantar.push({ k: w.k, n: n0, x: a.x, y: a.y, tal: rum => { const n = Math.min(n0, Math.floor(rum + 1e-9)); if (!rym) return n; let b = 0; while (b < n && rym({ [w.k]: (b + 1) * viktOf(w.k) })) b++; return b; } });
@@ -152,8 +153,9 @@ function kvarAttStalla(s: State, f: Foretag): number {
 export const stallaTid = (s: State, p: Person) => AFFAR.min * MIN / kunnaFart(s, p, 'stallaFram');
 export function stallaVal(s: State, p: Person): { f: Foretag; h: HyllVara; sc: number } | undefined {
   let bast: { f: Foretag; h: HyllVara; sc: number } | undefined;
+  const tj = tjanstNu(p); // i arbetet åt ett företag bara det (steg 16.3.239)
   for (const f of s.foretag ?? []) {
-    if (!f.verk.includes('affar') || !diskarAv(s, f).length) continue; // utan disk kan inget säljas, och då är det inget värt att ställa fram (steg 15.1.14)
+    if (tj && tj.f !== f.id || !f.verk.includes('affar') || !diskarAv(s, f).length) continue; // utan disk kan inget säljas, och då är det inget värt att ställa fram (steg 15.1.14)
     const g = betjanar(s, p, f);
     if (g <= 0) continue;
     // det som återstår delat med dem som redan ställer fram (steg 15.1.154): en till hjälper när det är mycket
@@ -168,9 +170,9 @@ export function stallaKlar(s: State, p: Person, t: Task) {
   const f = foretagOf(s).find(q => q.id === t.ref), x = Math.floor(t.tx), y = Math.floor(t.ty);
   if (f && rutor(s, f).some(q => q.x === x && q.y === y)) return tillbakaKlar(s, p, t, f, x, y); // från varubordet till förrådet (steg 15.1.99)
   if (!f) return;
-  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag);
+  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag && tingNas(s, q));
   if (g) { if (!ledigRutaFor(s, f, p)) return; g.x = g.y = undefined; g.lass = p.id; (t.ting ??= []).push(g.id); changed(s); return; }
-  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool), till = a && ledigRutaFor(s, f, p, a.k);
+  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool && garAttNa(s, x, y)), till = a && ledigRutaFor(s, f, p, a.k);
   if (!a || !till) return;
   const over = iHelaForradet(() => saljPart(s, f)?.over([]).find(w => w.k === a.k && !w.t)?.n ?? 0), // på hela förrådet, som när arbetet valdes (steg 15.1.14)
     max = Math.min(Math.floor(arAgd(a, f.ag) + 1e-9), Math.floor(over + 1e-9), platsFor(s, f, till.x, till.y, a.k)), r = ryms(s, p);
@@ -181,9 +183,9 @@ export function stallaKlar(s: State, p: Person, t: Task) {
 // varan på varubordet tas upp och bärs till förrådet som ägarens (backSpot i lager.ts)
 function tillbakaKlar(s: State, p: Person, t: Task, f: Foretag, x: number, y: number) {
   t.tillbaka = true;
-  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag);
+  const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag && tingNas(s, q));
   if (g) { g.x = g.y = undefined; g.lass = p.id; (t.ting ??= []).push(g.id); changed(s); return; }
-  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool);
+  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool && garAttNa(s, x, y));
   if (!a) return;
   const max = Math.floor(arAgd(a, f.ag) + 1e-9), r = ryms(s, p);
   let n = 0;

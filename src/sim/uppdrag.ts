@@ -19,7 +19,7 @@ import { radLaggTill, sakGrupp } from './priser';
 import { grundvarde } from './varde';
 import { KOHANDELSER, antalUr, laggIKo, varldSlump } from './varldslag';
 import { Varlden } from './varlden';
-import { DAY, Lardom, Person, Rel, State } from './typer';
+import { arHuvudby, DAY, Lardom, Person, Rel, State } from './typer';
 import { SAKER } from './saker';
 import { VarldRad } from './radtal';
 import { lever } from './rad';
@@ -214,7 +214,7 @@ export function describeUppdrag(s: State, l: Lardom) {
 // den som vet kan veta: posten om den finns kvar), den trodda belöningen, hur gammal uppgiften är och vilka som vet
 export interface BynsUppdrag { id: number; k?: UppdragId; namn: string; nr?: number; plats: string; av: string; varde: number; t: number; tilltro: number; vet: string[]; fynd: boolean; tomt: boolean }
 export function utlysarNamn(s: State, vl: Varlden, a: Utlysare): string {
-  if (a.person !== undefined) return byId(s, a.person)?.name ?? 'en bybo';
+  if (a.person !== undefined) { const h = arHuvudby(s) || vl.huvud === undefined ? undefined : radNr(vl, vl.huvud); return h ? `en person i ${h.namn}` : byId(s, a.person)?.name ?? 'en bybo'; } // (utlysaren bor i huvudbyn: samma nummer är någon annan i en väckt by, steg 16.3.535)
   if (a.rad !== undefined) { const r = radNr(vl, a.rad); return r ? `${a.k === 'kyrka' ? 'kyrkan i' : 'styret i'} ${r.namn}` : 'en by'; }
   if (a.tro !== undefined) { const tr = s.tron?.find(t => t.id === a.tro); if (tr) return `kyrkan för ${troNamn(tr, s).toLowerCase()}`; }
   return a.k === 'kyrka' ? 'byns kyrka' : a.k === 'styre' ? 'byns styre' : 'ingen';

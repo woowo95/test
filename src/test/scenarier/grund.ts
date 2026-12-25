@@ -568,7 +568,7 @@ SCENARIER.knapphet = {
   },
 };
 
-// vår, sommar och höst i två byar: kantareller plockas, och giftsvamp kommer med i korgen eller känns igen och lämnas. I en by är
+// vår, sommar och höst i två byar: kantareller plockas, och giftsvamp kommer med i korgen eller känns igen. I en by är
 // det mycket slump, och sedan steg 2.3.9 är svampen ovanligare
 const svampByar = (fron: number[]) => {
   const byar = fron.map(f => { const b = createState(f, START); kor(b, 21 * 24); return b; });
@@ -577,28 +577,28 @@ const svampByar = (fron: number[]) => {
 };
 const svampKoll = (v: ReturnType<typeof svampByar>): Koll[] => [
   [`kantareller plockade i två byar (${v.svamp}, minst 5: hur många beror mycket på slumpen)`, v.svamp >= 5],
-  [`giftsvamp med i korgen (${v.st.giftsvamp}) eller känd och lämnad (${v.st.giftsvampKand})`, v.st.giftsvamp + v.st.giftsvampKand > 0],
+  [`giftsvamp med i korgen (${v.st.giftsvamp}) eller känd (${v.st.giftsvampKand})`, v.st.giftsvamp + v.st.giftsvampKand > 0],
   ['byarna lever', v.byar.every(b => living(b).length > 0)]];
 
 SCENARIER.svamp = {
   lang: true,
-  text: 'På hösten plockas kantareller, men ibland följer en giftig orange spindling med; den som förgiftas lär sig skilja dem åt och lär andra',
+  text: 'På hösten plockas kantareller, men ibland följer en giftsvamp med; den som förgiftas lär sig skilja dem åt och lär andra',
   kor: () => {
     const v = svampByar([16, 17]), sum = v.sum;
     // förgiftning prövas direkt: i de två byarna blir sällan någon förgiftad. Mycket gift i lite mat, så att det händer snart
     const g = createState(18, START), p = living(g)[0]!, kn0 = kn(p, 'svamp');
-    setMat(g, { bar: 2 }); setAmount(g, 'giftsvamp', 10);
+    setMat(g, { bar: 2 }); setAmount(g, 'svampgift', 10);
     for (let i = 0; i < 50 && !g.stat?.forgiftad; i++) eatPoison(g, p);
-    const kn1 = kn(p, 'svamp'), gift = amountOf(g, 'giftsvamp');
+    const kn1 = kn(p, 'svamp'), gift = amountOf(g, 'svampgift');
     // en ensam giftsvamp som förfallit ett slag kan också förgifta (natur-26)
     const e = createState(19, START), q = living(e)[0]!;
-    setMat(e, { svamp: 1 }); setAmount(e, 'giftsvamp', 0.9997);
+    setMat(e, { svamp: 1 }); setAmount(e, 'svampgift', 0.9997);
     for (let i = 0; i < 200 && !e.stat?.forgiftad; i++) eatPoison(e, q);
     // giften som sorteras bort är inte heller svamp att äta (natur-46)
     const f = createState(20, START), r = living(f)[0]!;
-    setMat(f, { svamp: 12 }); setAmount(f, 'giftsvamp', 10);
+    setMat(f, { svamp: 12 }); setAmount(f, 'svampgift', 10);
     for (let i = 0; i < 50 && !f.stat?.forgiftad; i++) eatPoison(f, r);
-    const fGift = amountOf(f, 'giftsvamp'), fSvamp = amountOf(f, 'svamp');
+    const fGift = amountOf(f, 'svampgift'), fSvamp = amountOf(f, 'svamp');
     // syner bara av förgiftningen (steg 12.1.63): många måltider utan giftsvamp ger inga
     const h = createState(21, START), hp = living(h)[0]!; setMat(h, { svamp: 12 });
     for (let i = 0; i < 50; i++) eatPoison(h, hp);
@@ -1055,15 +1055,17 @@ SCENARIER.oversvamning = {
     for (let i = 0; i < W * W; i++) if (land[i] === 1 && g[i] !== T.Sten && !SIM.isStored(s, i % W, Math.floor(i / W))) strand.push({ x: i % W, y: Math.floor(i / W) });
     strand.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
     const [pb, pg, ps] = [strand[0], strand.find(p => Math.hypot(p.x - strand[0].x, p.y - strand[0].y) >= 3)!, strand.find(p => Math.hypot(p.x - strand[0].x, p.y - strand[0].y) >= 12)!];
-    s.stackar!.push({ k: 'grenar', n: 8, c: 1, x: pg.x, y: pg.y }, { k: 'sten', n: 3, c: 1, x: ps.x, y: ps.y });
+    s.stackar!.push({ k: 'grenar', n: 8, c: 1, x: pg.x, y: pg.y });
     SIM.tidy(s);
     const pf = strand.find(p => Math.hypot(p.x - strand[0].x, p.y - strand[0].y) >= 9)!;
     s.falt = [{ id: 1, x: pf.x, y: pf.y, w: 1, dir: 1, n: 1, agare: -1, steg: 'vaxer', klara: 0, kvar: 0, sadda: 1, groda: 'arter', vuxit: 0, rord: s.now } as SIM.Falt];
     s.nextFalt = 1; s.byggV = (s.byggV ?? 0) + 1;
     const hog = (k: string, p: { x: number; y: number }) => (s.stackar ?? []).find(a => a.k === k && a.x === p.x && a.y === p.y);
-    // all sten i byn: på marken, i lagren och den som bärs (byn kan bära in stenen; vattnet ska inte ta den)
+    /* all sten i byn: på marken, i lagren och den som bärs. Vattnet tar saker bara i slaget då det stiger (dranker i flod.ts), så stenen
+       räknas före och efter just de slagen: däremellan samlar och använder byn själv sten */
     const allSten = () => (s.stackar ?? []).reduce((a, q) => a + (q.k === 'sten' ? q.n : 0), 0) + living(s).reduce((a, p) => a + ((p.task?.items as Record<string, number> | undefined)?.sten ?? 0), 0);
-    const sten0 = allSten();
+    let stenNu = 0, nivaNu = 0, stenTagen = 0, stenKvar = 0;
+    const stenHog = () => hog('sten', ps)?.n ?? 0;
     const slit0 = wearMult(s, ps.x, ps.y);
     // tills vattnet står som högst
     let hogst = 0, iVattnet = 0, slit1 = 0, q2: State | undefined;
@@ -1075,16 +1077,22 @@ SCENARIER.oversvamning = {
       let del = 1;
       if (!lagt && SIM.flodNiva(s, s.now + HOUR) > (s.flod?.niva ?? 0)) {
         kor(s, 11 / 12);
-        s.stackar!.push({ k: 'rotter', n: 200, c: 1, x: pb.x, y: pb.y }); SIM.tidy(s);
+        s.stackar!.push({ k: 'rotter', n: 200, c: 1, x: pb.x, y: pb.y }, { k: 'sten', n: 3, c: 1, x: ps.x, y: ps.y }); SIM.tidy(s);
+        stenNu = allSten(); nivaNu = s.flod?.niva ?? 0;
         lagt = true; del = 1 / 12;
       }
-      kor(s, del, s => { if (s.flod) for (const p of living(s)) if (p.task?.act === 'bara' && SIM.iVattnetNu(s, Math.floor(p.task.ty) * W + Math.floor(p.task.tx))) malIVatten++; });
+      kor(s, del, s => {
+        const niva = s.flod?.niva ?? 0, sten = allSten();
+        if (lagt && niva > nivaNu) { if (!nivaNu) stenKvar = stenHog(); stenTagen += Math.max(0, stenNu - sten); }
+        nivaNu = niva; stenNu = sten;
+        if (s.flod) for (const p of living(s)) if (p.task?.act === 'bara' && SIM.iVattnetNu(s, Math.floor(p.task.ty) * W + Math.floor(p.task.tx))) malIVatten++;
+      });
       if ((s.flod?.niva ?? 0) > hogst) { hogst = s.flod!.niva; slit1 = wearMult(s, ps.x, ps.y); }
       if (!q2 && hogst >= 2) q2 = cloneState(s);
       iVattnet = Math.max(iVattnet, living(s).filter(p => SIM.iVattnetNu(s, Math.floor(p.y) * W + Math.floor(p.x))).length);
     }
     const vatten1 = SIM.vattenNu(s).filter(t => t === T.Vatten).length;
-    const barKvar = hog('rotter', pb)?.n ?? 0, grenKvar = hog('grenar', pg)?.n ?? 0, stenKvar = allSten() - sten0 + 3;
+    const barKvar = hog('rotter', pb)?.n ?? 0, grenKvar = hog('grenar', pg)?.n ?? 0;
     const faltDog = (s.stat?.['drankt falt'] ?? 0) >= 1, frost = s.stat?.frostdod ?? 0;
     // efter tidsåldern: vattnet är tillbaka vid stranden och stenen ligger kvar
     kor(s, (m.slut - s.now) / HOUR + 1);
@@ -1112,6 +1120,7 @@ SCENARIER.oversvamning = {
     // mat som vattnet hotar men som ingen når (här en ö som vattnet och timmer stänger in) får de vuxna inte att stå utan något att göra (kodgenomgången 3.10.25)
     // det som ligger i vattnet hämtar ingen medan vattnet står där (haulJob i lager.ts, kodgenomgången 3.10.25)
     let hjVatten = false;
+    let tradVatt: boolean[] = [], tradTorrt: boolean[] = [];
     if (q2) {
       const q = cloneState(q2), cq = SIM.bynsMitt(q);
       let ruta: { x: number; y: number } | undefined, bd = Infinity;
@@ -1123,6 +1132,23 @@ SCENARIER.oversvamning = {
         q.stackar!.push({ k: 'sten', n: 2, c: 1, x: ruta.x, y: ruta.y }); SIM.tidy(q);
         const hj = SIM.haulJob(cloneState(q)); // haulJob ordnar också redskapen: på en kopia
         hjVatten = !!hj && SIM.iVattnetNu(q, Math.floor(hj.y) * W + Math.floor(hj.x));
+        /* trädet som någon börjat fälla och trädet och busken i en lagerplats som röjs och stubben där en golvruta ska byggas, på samma ruta: under vattnet väljs de inte (den som
+           gick dit fällde i stället luft på närmaste torra ruta, om och om igen), och när vattnet är borta väljs de */
+        const i = ruta.y * W + ruta.x, vuxen = living(q).find(p => SIM.ageOf(p, q.now) >= 18)!, val = (vad: 'trad' | 'buske' | 'stubbe') => {
+          const trad = vad === 'trad';
+          const c = cloneState(q), g = SIM.groundOf(c);
+          for (let j = 0; j < W * SIM.H; j++) { if (g.built?.[j]) g.trees[j] = 0; if (g.buske) g.buske[j] = 0; }
+          g.trees[i] = trad ? 1 : 0; if (vad === 'buske') (g.buske ??= new Float32Array(W * SIM.H) as never)[i] = SIM.BUSKE + 0.1;
+          c.halvfallt = trad ? { [i]: 1 } : {}; c.lagren = [{ x: ruta!.x, y: ruta!.y, w: 1, h: 1, rojs: 1 } as never];
+          c.stubbar = [];
+          if (vad === 'stubbe') { c.stubbar.push({ x: ruta!.x, y: ruta!.y, t: c.now, v: 1 }); SIM.bitsOf(c).push({ id: c.nextBit = (c.nextBit ?? 0) + 1, x: ruta!.x, y: ruta!.y, k: 'golv', m: 'jord', b: 0, mat: 0, c: 1 } as SIM.Bit); } // en golvruta ska byggas där stubben står
+          SIM.touch(c);
+          const pa = (o?: { x: number; y: number }) => !!o && Math.floor(o.y) * W + Math.floor(o.x) === i;
+          const nu = () => trad ? [pa(SIM.treeSpot(c, new Set(), vuxen)), pa(SIM.rojSpot(c, vuxen))] : [pa(vad === 'buske' ? SIM.slySpot(c, vuxen) : SIM.stubbeSpot(c, vuxen))];
+          const vatt = nu(); delete c.flod; SIM.nyttVatten(c); SIM.touch(c);
+          return { vatt, torrt: nu() };
+        }, fall = [val('trad'), val('buske'), val('stubbe')];
+        tradVatt = fall.flatMap(f => f.vatt); tradTorrt = fall.flatMap(f => f.torrt);
       }
     }
     let utan = 0, steg = 0, dodaQ = 0, inmurad = false;
@@ -1142,6 +1168,8 @@ SCENARIER.oversvamning = {
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !SIM.iVattnetNu(q, (ruta.y + dy) * W + ruta.x + dx))
           SIM.bitsOf(q).push({ id: q.nextBit = (q.nextBit ?? 0) + 1, x: ruta.x + dx, y: ruta.y + dy, k: SIM.MATERIAL.timmer.k, m: 'timmer', b: 1, mat: SIM.MATERIAL.timmer.n, c: 1 } as SIM.Bit);
         SIM.touch(q);
+        // ingen föder: blödningen efter födseln (steg 16.3.503) kan döda, och här prövas maten ingen når
+        for (const p of living(q)) { p.pregnantSince = undefined; p.foder = undefined; if (p.lastBirth) p.skador = undefined; }
         const vuxna = living(q).filter(p => SIM.ageOf(p, q.now) >= SIM.ALDER.vuxen);
         for (let k = 0; k < 6 * STEG_TIM; k++) {
           step(q, BEAT);
@@ -1156,10 +1184,11 @@ SCENARIER.oversvamning = {
       [`sjön svämmar över ${hogst} rutor upp på land (${vatten0} → ${vatten1} rutor vatten)`, hogst >= 2 && vatten1 > vatten0],
       [`maten på stranden förstördes (${s.stat?.['flod mat'] ?? 0} rötter; resten bars in innan, ${barKvar} kvar av 200)`, barKvar === 0 && (s.stat?.['flod mat'] ?? 0) > 0],
       [`grenarna flöt bort (${grenKvar} kvar av 8)`, grenKvar === 0],
-      [`vattnet tog ingen sten (${stenKvar} av 3 kvar i byn) och den slits fortare i vattnet (${slit0.toFixed(2)} → ${slit1.toFixed(2)})`, stenKvar === 3 && slit1 > slit0 * 2],
+      [`vattnet tog ingen sten (${stenKvar} av 3 kvar på stranden, ${stenTagen} borta ur byn när det steg) och den slits fortare i vattnet (${slit0.toFixed(2)} → ${slit1.toFixed(2)})`, stenKvar === 3 && !stenTagen && slit1 > slit0 * 2],
       [`ärterna på fältet under vatten dog${frost ? ` (frosten tog ${frost})` : ''}`, faltDog],
       [`ingen står i vattnet (högst ${iVattnet}) eller går ut i det för att bära något (${malIVatten} steg)`, iVattnet === 0 && malIVatten === 0],
       [`stenen som ligger i vattnet väljs inte för att bäras in medan vattnet står där${hjVatten ? ' (väljs)' : ''}`, !hjVatten],
+      [`trädet som fälls, trädet som röjs, busken och stubben väljs inte medan vattnet står där (${tradVatt.filter(Boolean).length} av 4 väljs), och väljs när det är borta (${tradTorrt.filter(Boolean).length} av 4)`, tradVatt.length === 4 && !tradVatt.some(Boolean) && tradTorrt.every(Boolean)],
       [`vattnet är tillbaka vid stranden efteråt (${vatten2} rutor, ${s.flod ? 'nivå ' + s.flod.niva : 'ingen översvämning'})`, !s.flod && vatten2 === vatten0],
       [`översvämningen kom (${s.stat?.motgang_oversvamning ?? 0})`, (s.stat?.motgang_oversvamning ?? 0) === 1],
       [`hyllan i förrådshuset står kvar medan vattnet står runt huset (${hyllorKvar} av ${hyllor})`, hyllor > 0 && hyllorKvar === hyllor],
@@ -2573,6 +2602,33 @@ SCENARIER.djurstrid = {
       ['människan står i striden, utan skador medan den pågår', iStrid && skadorFore === 0],
       [`striden tar tid (${tid} sekunder i spelet) och blir riktig när den är slut`, tid > 0 && slut],
       [`björnen ${falld ? 'föll' : 'går bort från byn efteråt'}`, bort],
+    ];
+  },
+};
+
+SCENARIER.bjornbort = {
+  text: 'Steg 9.2.30: björnen som går bort efter en strid börjar där den är när striden slutar. Den hoppar inte till den hen slogs mot, som kan ligga skadad långt därifrån',
+  kor: () => {
+    const s = createState(6, START);
+    let t0: number | undefined;
+    for (let t = s.now; t < s.now + 60 * DAY && t0 === undefined; t += 20 * 60_000) if (SIM.bjornarOf(s, t).length === 1) t0 = t;
+    if (t0 === undefined) return [['ett ögonblick med björnen', false]];
+    const json = JSON.stringify(s), hopp: number[] = [], isar: number[] = [];
+    for (let i = 0; i < 1200 && hopp.length < 20; i++) {
+      const k = migrate(JSON.parse(json)); k.now = t0 + (i % 60) * 60_000;
+      for (let r = 0; r < i; r++) SIM.rnd(k, 'bjorn');
+      const mor = SIM.bjornarOf(k, k.now).find(d => d.art === 'bjorn'), p = living(k)[0]; if (!mor) continue;
+      for (const q of living(k)) if (q !== p) { q.x = 2; q.y = 2; }
+      p.x = mor.x + 1; p.y = mor.y; p.task = undefined;
+      SIM.bjornSteg(k);
+      const g = k.kartStrider && SIM.djurIKartStrid(k, 'bjorn'); if (!g) continue;
+      for (let n = 0; k.kartStrider?.length && n < 3000; n++) { k.now += 1000; SIM.kartStridSteg(k, 1); }
+      const u = k.bjornUndan; if (!u || k.bjornFalld !== undefined) continue;
+      hopp.push(Math.hypot(u.x0 - g.k.x, u.y0 - g.k.y)); isar.push(Math.hypot(p.x - g.k.x, p.y - g.k.y));
+    }
+    return [
+      [`striderna slutar med björnen en bit från människan (${hopp.length} strider, som längst ${Math.max(...isar).toFixed(1)} rutor)`, hopp.length >= 10 && Math.max(...isar) > 1],
+      [`björnen går bort därifrån den är (som mest ${Math.max(...hopp).toFixed(2)} rutor bredvid)`, Math.max(...hopp) < 0.05],
     ];
   },
 };

@@ -47,6 +47,9 @@ SCENARIER.ovning = {
     // samma människor före och efter, också de som gått iväg från kartan (en resa)
     const folk = SIM.living(b), ns0 = folk.reduce((a, r) => a + r.skill.narstrid, 0);
     const tranade = new Set<number>(); let vidPlatser = 0;
+    // valet frågar samma sak som passet: den som är så trött att passet skulle ta slut direkt väljer inte att träna, men den som är lite piggare gör det
+    const traningsval = (rest: number) => SIM.living(b).filter(x => SIM.ageOf(x, b.now) >= SIM.ALDER.vuxen).map(x => { const c = SIM.cloneState(b), p = SIM.byId(c, x.id)!; SIM.arbetsTimme(c); p.rest = rest; return SIM.ARBETEN.find(r => r.id === 'trana')!.poang!({ s: c, p, v: { act: 'vila', why: '', dur: 0 }, a: SIM.ageOf(p, c.now), lazy: 0, light: true }); }).reduce((m, v) => Math.max(m, v), 0);
+    const trottVal = traningsval(SIM.TRANA.trott), piggVal = traningsval(SIM.TRANA.trott + 0.05);
     kor(b, 8, x => { const n = SIM.living(x).filter(r => r.task?.act === 'trana' && r.task.phase === 'do'); for (const r of n) tranade.add(r.id); vidPlatser = Math.max(vidPlatser, n.length); });
     const tim = b.stat?.tranaTim ?? 0, ns1 = folk.filter(r => SIM.alive(r)).reduce((a, r) => a + r.skill.narstrid, 0);
     return [
@@ -60,6 +63,7 @@ SCENARIER.ovning = {
       [`slaktbänken ger ett slakteri och en arbetsbänk som förut (${iSlakt.slakt}, ${iSlakt.arbete})`, iSlakt.slakt === 1 && iSlakt.arbete === 1],
       [`lusten att träna är större med Fejd (${lustFred.toFixed(2)} → ${lustFejd.toFixed(2)})`, lustFejd > lustFred + 0.25],
       [`med Fejd och en docka tränar flera (${tranade.size}, högst ${vidPlatser} samtidigt)`, tranade.size >= 2],
+      [`den som är för trött för ett pass väljer inte att träna (poängen är ${trottVal.toFixed(2)}, och ${piggVal.toFixed(2)} för den som orkar)`, trottVal === 0 && piggVal > 0],
       [`i spelet tränar byn och närstriden växer (${tim.toFixed(1)} timmar, ${ns0.toFixed(1)} → ${ns1.toFixed(1)})`, tim > 0.5 && ns1 > ns0],
     ];
   },
@@ -194,6 +198,34 @@ SCENARIER.vapenstall = {
       [`byns spjut i vapenstället: inget i handen direkt (${a.iHanden ? 'i handen' : 'inte i handen'}), hen går dit (${a.narmast.toFixed(1)} rutor som närmast) och tar det (${a.fick ? 'ja' : 'nej'})`, a.forst && !a.iHanden && a.narmast < 2.6 && a.fick],
       [`det egna spjutet hemma: hen går hem (${b.narmast.toFixed(1)} rutor) och tar det (${b.fick ? 'ja' : 'nej'})`, b.forst && !b.iHanden && b.narmast < 2.6 && b.fick],
       [`ett svärd långt bort väger mindre än ett spjut nära (${langt}), och nära tas svärdet (${nara})`, langt === 'flintspjut' && nara === 'svard'],
+    ];
+  },
+};
+
+SCENARIER.stallkvar = {
+  text: 'Steg 16.3.494: hirdhusets vapenställ är fullt av olika vapen, och i lagret finns det plats. Den som lyfter ett av dem skulle ställa det i stället igen, så ingen väljer att bära det, vilket av dem det än är. Ett vapen på marken bredvid bärs in',
+  kor: () => {
+    const slag = ['skold', 'flintspjut', 'bage', 'slunga'];
+    const by = (sist: string) => {
+      const s = SIM.createState(6, START); klockan(s, 11); tandEld(s);
+      for (const t of SIM.tingOf(s)) if (slag.includes(t.k)) t.helig = -1;
+      const h = medHus(s)!; h.fn = 'hirdhus'; SIM.touch(s); SIM.changed(s);
+      const r = SIM.gridOf(s).rooms.find(q => q.hus === h.id)!, ledig = r.tiles.filter(i => !SIM.stationRutor(s).at.has(i)), i = ledig[ledig.length - 1]!;
+      const st: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'vapenstall', x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1 };
+      (s.stationer ??= []).push(st); SIM.touch(s);
+      const fyll = Array.from({ length: SIM.STATION.vapenRymmer - slag.length }, () => 'flintspjut'); // stället är fullt
+      const v = [...fyll, ...slag.filter(k => k !== sist), sist].map(k => { const t = SIM.newTing(s, k, 1, SIM.BYN); t.x = st.x; t.y = st.y; t.hos = undefined; return t; });
+      SIM.changed(s);
+      return { s, st, v };
+    };
+    const pa = (s: SIM.State, x: number, y: number) => { const j = SIM.haulJob(s); return !!j && Math.floor(j.x) === x && Math.floor(j.y) === y; };
+    const flyttas = slag.filter(k => { const b = by(k); return pa(b.s, b.st.x, b.st.y); });
+    const b = by('skold'), z = SIM.zoneOf(b.s)!, t = b.v[b.v.length - 1]!;
+    const q = SIM.freeNear(b.s, z.x + z.w + 12.5, z.y + 0.5); t.x = Math.floor(q.x); t.y = Math.floor(q.y); SIM.changed(b.s);
+    const j = SIM.haulJob(b.s);
+    return [
+      [`vapnen i stället står kvar, vilket som än ställdes dit sist (${flyttas.join(', ') || 'inget flyttas'})`, !flyttas.length],
+      [`vapnet på marken bärs in (${j ? j.why : 'nej'})`, !!j && pa(b.s, t.x, t.y)],
     ];
   },
 };
