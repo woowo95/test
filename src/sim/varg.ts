@@ -348,7 +348,7 @@ export const skyddVidElden = (s: State) => { const e = eldPlats(s); return freeN
 // de som gömmer sig vid elden sprider ut sig (steg B.15): platsen närmast den vanliga där ingen står (trängseln, glesPlats i trangsel.ts)
 // och när rövarna är nära elden den sida av den, eller den plats längre bort, där hotet är mindre (steg B.48)
 const gomdVidElden = (s: State, p: Person) => {
-  const e = eldPlats(s), vid = { x: e.x + 0.5, y: e.y + 1.5 }, platser = hotKrok.vag(s, p, vid.x, vid.y) > 0 ? [vid, ...GOMRINGAR.flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => freeNear(s, vid.x + Math.cos(i * Math.PI / 4) * r, vid.y + Math.sin(i * Math.PI / 4) * r))).filter(at => nasFran(s, p)[Math.floor(at.y) * W + Math.floor(at.x)] > 0)] : [vid]; // också de platserna ska hen kunna gå till
+  const e = eldPlats(s), vid = { x: e.x + 0.5, y: e.y + 1.5 }, nar = hotKrok.vag(s, p, vid.x, vid.y) > 0 ? nasFran(s, p) : undefined, platser = nar ? [vid, ...GOMRINGAR.flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => freeNear(s, vid.x + Math.cos(i * Math.PI / 4) * r, vid.y + Math.sin(i * Math.PI / 4) * r))).filter(at => nar[Math.floor(at.y) * W + Math.floor(at.x)] > 0)] : [vid]; // också de platserna ska hen kunna gå till
   // vid elden är man nära de vuxna: en plats längre från elden måste vara mindre hotad för att vara bättre, hur nära den än ligger p
   const pris = (at: { x: number; y: number }) => Math.hypot(at.x - vid.x, at.y - vid.y) + LARMROLL.hotVikt * hotKrok.vag(s, p, at.x, at.y);
   const m = platser.length < 2 ? vid : platser.map(at => ({ at, d: pris(at) })).reduce((a, b) => b.d < a.d ? b : a).at;
