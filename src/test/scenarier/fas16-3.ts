@@ -17661,9 +17661,12 @@ SCENARIER.tranglager = {
     const anvand = (s: SIM.State) => { s.forbruk = { bar: 20, rovfron: 0.01, skinn: 0.01 }; for (const k of SIM.SAK_LIST) if (!(k in s.forbruk)) s.forbruk[k] = 20 / SIM.rutaOf('bar') * SIM.rutaOf(k); };
     const fron = (s: SIM.State) => SIM.stacksOf(s).filter(a => a.k === 'rovfron' && a.n > 0);
     const inne = (s: SIM.State, z?: SIM.Zone) => fron(s).filter(a => z && SIM.inZone(z, a.x, a.y)).length;
-    // lagren fylls med bär, och fyra högar av det nya får ingen plats
+    // fröna i en vanlig lagerplats närmare än utMin: den nya, eller en som byn gjort sedan när andra saker eller buskar tar rutorna i den
+    const iVanlig = (s: SIM.State) => fron(s).filter(a => { const z = SIM.zonesOf(s)[SIM.zoneAt(s, a.x, a.y)]; return !!z && z.slag !== 'utlager' && avst(s, z) < SIM.LAGER.utMin; }).length;
+    // lagren fylls med bär, och fyra högar av det nya får ingen plats. Det andra som byn hunnit lägga utanför lagret tas bort: provet gäller
+    // när det mesta som saknar plats hämtas sällan
     const fyll = (s: SIM.State, k = 'rovfron') => {
-      anvand(s);
+      anvand(s); s.stackar = SIM.stacksOf(s).filter(a => SIM.zoneAt(s, a.x, a.y) >= 0); SIM.changed(s);
       for (const z of SIM.zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
         const a = SIM.stacksOf(s).find(q => q.x === x && q.y === y && q.n > 0);
         if (!a) SIM.stacksOf(s).push({ k: 'bar', n: SIM.rutaOf('bar'), c: 1, x, y }); else a.n = Math.max(a.n, SIM.rymdPa(s, x, y, a.k));
@@ -17696,8 +17699,8 @@ SCENARIER.tranglager = {
       const s = by(); t.stang(s, langtUt(s)); fyll(s);
       const fore = SIM.zonesOf(s).length, sort = SIM.bristSort(s), ny = SIM.lagerNy(s), z = SIM.zonesOf(s)[fore] as SIM.Zone | undefined;
       rader.push([`${namn} längre ut: byn gör en vanlig lagerplats närmare än ${SIM.LAGER.utMin} rutor (${z ? `${z.namn}, ${avst(s, z).toFixed(1)} rutor från mitten` : 'ingen'}), med sorten som saknar mest plats (${sort})`, ny && !!z && z.slag !== 'utlager' && z.slag === sort && avst(s, z) < SIM.LAGER.utMin]);
-      let h = 0; while (z && h < 24 && !(fron(s).length && inne(s, z) === fron(s).length)) { anvand(s); kor(s, 1); h++; }
-      rader.push([`och fröna ligger i den efter ${h} timmar (${inne(s, z)} av ${fron(s).length} högar)`, fron(s).length > 0 && inne(s, z) === fron(s).length]);
+      let h = 0; while (z && h < 24 && !(fron(s).length && iVanlig(s) === fron(s).length)) { anvand(s); kor(s, 1); h++; }
+      rader.push([`och fröna ligger i en vanlig lagerplats efter ${h} timmar (${iVanlig(s)} av ${fron(s).length} högar, ${inne(s, z)} i den nya)`, fron(s).length > 0 && inne(s, z) > 0 && iVanlig(s) === fron(s).length]);
       // byggplanen i byn som lever väljer den själv (planLager, varje timme) när det som saknar plats har tagit skada ute länge: skinnen,
       // som slits mer än fröna. Marken runt lagret är också upptagen, så att det inte kan växa
       const l = by(), z0 = SIM.zonesOf(l)[0], ut0 = langtUt(l); t.stang(l, (x, y) => ut0(x, y) || SIM.inZone({ x: z0.x - 1, y: z0.y - 1, w: z0.w + 2, h: z0.h + 2 }, x, y) && !SIM.inZone(z0, x, y)); fyll(l, 'skinn');
