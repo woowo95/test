@@ -55,7 +55,7 @@ export function packaVagnytta(m: Record<number, Nytta>): string {
 }
 export function lasVagnytta(t: string): Record<number, Nytta> {
   const ut: Record<number, Nytta> = {}; let k = 0, i = -1;
-  const las = () => { let n = 0, f = 1; for (;;) { const v = VARDE.get(t[k++]!)!; n += (v & 31) * f; f *= 32; if (v < 32) return n; } };
+  const las = () => { let n = 0, f = 1; for (;;) { const v = VARDE.get(t[k++]!) ?? 0; n += (v & 31) * f; f *= 32; if (v < 32) return n; } };
   const bas = las();
   while (k < t.length) { i += las() + 1; const sek = las(), d = las(); ut[i] = [sek / 1000, (bas - (d % 2 === 0 ? d / 2 * HALV : (d - 1) / 2)) / 1000]; }
   return ut;
