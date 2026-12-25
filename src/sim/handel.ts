@@ -455,10 +455,7 @@ export function skickaHandlare(s: State): { ok: boolean; text: string } {
 }
 
 // nästa gång klockan är kl (timmar), efter t
-function nastaKl(t: number, kl: number) {
-  const d = (kl - hourOf(t) + 24) % 24;
-  return t + (d > 1 / 60 ? d : 24) * HOUR;
-}
+function nastaKl(t: number, kl: number) { return t + ((kl - hourOf(t) + 24) % 24 || 24) * HOUR; } // precis på klockslaget: nästa dygn (som marknaden i marknad.ts)
 const kvallNu = (t: number) => hourOf(t) >= HANDEL.kvall && hourOf(t) < HANDEL.sentKvall;
 // framme vid filtens plats: på kvällen breds filten ut, annars väntar hen på kvällen (steg 4.5.4.11)
 function framme(s: State, h: Handlare) {
