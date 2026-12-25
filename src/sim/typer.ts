@@ -570,7 +570,7 @@ export interface State {
   samlaGer?: Record<string, { v: number; h: number }>; // det glidande medlet av värdet som burits hem och timmarna i arbetena, för maten och veden (kopbuffert.ts)
   matHem?: Record<string, Record<string, number>>; // portionerna av varje matslag som burits hem i turerna efter mat sedan förra timmen, per arbete och redskap (mattimme.ts, steg 15.1.212)
   matTimmar?: Record<string, { n: number; h: number; av?: Record<string, number> }>; // det glidande medlet av portionerna (av: per matslag, steg 16.3.403) och timmarna i turerna efter mat, per arbete och redskap (mattimme.ts)
-  arbTim?: Record<string, number>; // byns arbetstimmar per dygn i varje handling som har redskap, glidande (steg 16.3.314, redskapVikt i projekt.ts)
+  arbTim?: Record<string, number>; // byns arbetstimmar per dygn i varje handling som har redskap eller går fortare vid en station, glidande (steg 16.3.314 och 16.3.548, redskapVikt och stationsTid i projekt.ts)
   arbTimNy?: Record<string, number>; // arbetstimmarna i varje sådan handling sedan förra timmen (thinkWhileWorking i teknik.ts)
   husAffar?: { hus: number; ag: number; t: number }; // ett hus som ska byta ägare när köparen och säljaren möts (steg 7.2.12, byggplan.ts)
   flodHot?: number; flodBlot?: number; flodMinne?: number; // medan vattnet stiger: så många rutor upp på land som byn bär undan maten från; så många som är blöta (vattnet står där nu eller stod där nyss, ingen sover där); och så högt som byn minns att vattnet nått (inget byggs där). Räknas varje timme (steg 3.8.7, flod.ts, flodHotad i sjo.ts)
@@ -612,7 +612,7 @@ export interface State {
   rovareFler?: import('./rovare').Rovarflock[]; // flockar som väntar på att få gå (steg 8.7.18)
   rovare?: import('./rovare').Rovarflock; rovarNr?: number; rovarVila?: number; // rövarflocken på kartan, hur många som kommit och när nästa tidigast kommer (steg 4.4.5, rovare.ts)
   klaner?: import('./klaner').Klan[]; klanNr?: number; // klaner = grannklanerna i en sparad by från före v531, som blir världens byar (steg 11.2.15, grannbyar.ts); klanNr = nästa nummer för en grannbys förbindelse
-  stationsVikt?: Record<string, number>; // det som väntar på varje station byn saknar, vikten × bristen och försöken, räknat en gång i timmen (steg 16.3.456 och 16.3.486, stationsvarde.ts)
+  stationsVikt?: Record<string, number>; // det som väntar på varje station byn saknar, vikten × bristen, försöken och tiden den sparar, räknat en gång i timmen (steg 16.3.456, 16.3.486 och 16.3.548, stationsvarde.ts)
   fordonsVarde?: Record<string, number>; // vad stenen byn inte kan köra är värd, på fordonet som kan köra den, räknat en gång i timmen (steg 16.3.457, stationsvarde.ts)
   projektSaknar?: Record<string, import('./projekt').ProjektSaknar>; // det byns projekt saknar, per material, räknat en gång i timmen (steg 10.5.17, projekt.ts)
   handelsMal?: import('./handel').HandelsMal; // varorna byn gör att byta med handlaren, räknat en gång i timmen (steg 10.5.13, handel.ts)

@@ -1743,11 +1743,22 @@ SCENARIER.strakbuske = {
     for (const i of rutor) if (i !== bi && i !== pi) { g.buske![i] = SIM.BUSKE; g.cover[i] = 1; } // alla de andra rutorna i stråken också, så att inte allt hinner trampas ner
     const fore = { buske: bi !== undefined && SIM.arSly(g, bi), planta: pi !== undefined && SIM.arSly(g, pi) };
     const brist = SIM.slyBrist(s);
-    let tim = 0, yxa = false;
-    for (; tim < 5 * 24 && (SIM.arSly(g, bi!) || SIM.arSly(g, pi!) || !(s.stat?.slyRojt)); tim++) kor(s, 1, v => { for (const p of SIM.living(v)) if (p.task?.act === 'rojaSly' && p.task.tool) yxa = true; });
+    // stråken räknas om när byn bygger: en ruta som inte längre ligger i ett stråk ska inte röjas. Provet slutar när allt sly är borta,
+    // eller när det som är kvar har legat utanför stråken ett helt dygn (ett stråk kan flytta fram och tillbaka på en timme)
+    const iStrak = (i: number) => SIM.straken(s).ruta[i] > 0, kvar = () => rutor.filter(i => SIM.arSly(g, i)), vaxte = new Map<number, 'buske' | 'planta'>(), borta = { buske: 0, planta: 0 };
+    let tim = 0, sist = 0, yxa = false;
+    for (; tim < 5 * 24 && (kvar().length > 0 && tim - sist < 24 || !(s.stat?.slyRojt)); tim++) {
+      kor(s, 1, v => {
+        for (const p of SIM.living(v)) if (p.task?.act === 'rojaSly' && p.task.tool) yxa = true;
+        for (const i of rutor) { const f = vaxte.get(i); if (f && !SIM.arSly(g, i)) borta[f]++; if (iStrak(i) && SIM.arSly(g, i)) vaxte.set(i, g.trees[i] > 0 ? 'planta' : 'buske'); else vaxte.delete(i); }
+      });
+      if (kvar().some(iStrak)) sist = tim + 1;
+    }
+    const iVagen = kvar().filter(iStrak).length;
     return [
       [`en buske och en planta står i stråken (${fore.buske}, ${fore.planta}), och projektet Röjning har en brist (${brist.toFixed(2)})`, fore.buske && fore.planta && brist > 0],
-      [`busken och plantan är borta efter ${tim} timmar (högst 5 dygn, 5 år i spelet)`, !SIM.arSly(g, bi!) && !SIM.arSly(g, pi!)],
+      [`av de ${rutor.length} rutorna med sly står ${iVagen} kvar i ett stråk efter ${tim} timmar (högst 5 dygn, 5 år i spelet)`, iVagen === 0],
+      [`både buskar (${borta.buske}) och plantor (${borta.planta}) försvann medan de stod i ett stråk`, borta.buske >= 1 && borta.planta >= 1],
       [`slyet röjdes ${s.stat?.slyRojt ?? 0} gånger (det andra kan trampas ner av dem som går där), utan yxa (${!yxa})`, (s.stat?.slyRojt ?? 0) >= 1 && !yxa],
     ];
   },

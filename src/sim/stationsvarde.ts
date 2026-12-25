@@ -1,9 +1,11 @@
 // En station är värd det som bara går att göra vid den (steg 16.3.456, Hur akut byn behöver arbete i fliken Människan).
 // Medan byn inte har någon färdig station av sorten är dess vikt i projekten det största av den egna vikten och summan av
 // vikten × bristen för de projekt som väntar på den (arvdVikt i projekt.ts läser s.stationsVikt). Summan räknas en gång i
-// timmen (projektens brist i TAKTER) och har tre led: projekten vars arbete bara görs där (bara i STATIONER), och projekten
+// timmen (projektens brist i TAKTER) och har fyra led: projekten vars arbete bara görs där (bara i STATIONER), och projekten
 // som behöver något byn bara kan få genom dem (benlimmet från örtköket till pilbågen), och teknikerna som någon kunde pröva fram om
-// stationen stod där (forsokUtanPlats i teknik.ts, steg 16.3.486), var och en med stationens egen vikt gånger försökets värde. Allt läses ur registren: receptet,
+// stationen stod där (forsokUtanPlats i teknik.ts, steg 16.3.486), var och en med stationens egen vikt gånger försökets värde, och
+// tiden stationen sparar i det byn redan gör men som går fortare där (stationsTid i projekt.ts, steg 16.3.548). Samma arbete räknas i ett
+// led: en handling som väntar i led 1 eller 2, eller som inte går att göra alls utan en station byn saknar, sparar ingen tid. Allt läses ur registren: receptet,
 // tekniken och stationen för det projektet gör. Ett projekt räknas bara när det går att göra när stationen väl står: någon
 // vuxen kan tekniken, och varje material, redskapet arbetet kräver och behållarna till vattnet och till det som kokas finns i byn
 // eller går att skaffa med ett arbete eller ett projekt som någon kan.
@@ -16,7 +18,7 @@ import { stenFordon } from './byggsten';
 import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
 import { BARA, actAv, garAttGora, gerAv, minne, perBrist, redskapTill, utanStation, vantarVarde, type GarAttGora } from './gargora';
-import { PROJEKT, PROJEKT_LIST } from './projekt';
+import { PROJEKT, PROJEKT_LIST, stationsTid } from './projekt';
 import { GORS } from './redskap';
 import { SAKER, gruppOf } from './saker';
 import { STATIONER, STATION_LIST, StationDef, harStation } from './stationer';
@@ -37,8 +39,8 @@ function fordonsVarden(s: State, { projektGar }: GarAttGora): Record<string, num
   const v = f ? Math.round(stenensVarde(s, f.lass) * 1000) / 1000 : 0;
   return v > 0 ? { [f!.k]: v } : undefined;
 }
-// det som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet (i led 3 teknikens id)
-export interface StationsVantar { k: string; v: number; led: 1 | 2 | 3 }
+// det som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet (i led 3 teknikens id, i led 4 handlingen och tiden stationen sparar i den)
+export interface StationsVantar { k: string; v: number; led: 1 | 2 | 3 | 4 }
 export function stationsVantar(s: State, G = garAttGora(s)): Record<string, StationsVantar[]> {
   const { klar, kanByggas, satten, kan, projektGar } = G;
   const varde = vantarVarde(s);
@@ -46,12 +48,16 @@ export function stationsVantar(s: State, G = garAttGora(s)): Record<string, Stat
   const ut: Record<string, StationsVantar[]> = {}, forsok = forsokUtanPlats(s, foodDays(s), woodDays(s), m => kan(m, 1));
   for (const st of STATION_LIST) {
     const om = utanStation(st), provas = forsok.filter(f => f.vid.includes(st));
-    if (!(STATIONER[st] as StationDef).bara && !provas.length || harStation(s, st) || !kanByggas(st)) continue;
+    if (harStation(s, st)) continue;
+    const tid = stationsTid(s, st).filter(q => !BARA.has(q.act) || klar(q.act)); // utan en station där det bara görs finns inget arbete att spara tid i
+    if (!(STATIONER[st] as StationDef).bara && !provas.length && !tid.length || !kanByggas(st)) continue;
     const har1 = PROJEKT_LIST.filter(k => { const a = actAv(k); return a !== undefined && BARA.get(a) === st && !klar(a) && garAlls(k); });
     // det byn bara kan få genom dem, och projekten som behöver något av det, som material eller som redskapet deras arbete kräver (steg 16.3.458): varje sätt att göra dem går förbi stationen
     const nytt = new Set(har1.flatMap(k => [gerAv(k), ...(GORS[k] ?? [])]).filter(m => SAKER[m] || ar_vatska(m)));
     const nasta = !nytt.size ? [] : PROJEKT_LIST.filter(k => k !== st && !har1.includes(k) && [redskapTill(actAv(k)), ...satten(k).map(q => q.av)].some(av => av.some(([ms, n]) => ms.some(m => nytt.has(m) && !kan(m, n, om)))) && varde(k) > 0 && garAlls(k) && !projektGar(k, om));
-    const rader: StationsVantar[] = [...perBrist([...har1, ...nasta], varde).map(q => ({ ...q, led: har1.includes(q.k) ? 1 as const : 2 as const })), ...provas.map(f => ({ k: f.id, v: PROJEKT[st].vikt * f.b, led: 3 as const }))];
+    const vantar = new Set([...har1, ...nasta].map(actAv));
+    const rader: StationsVantar[] = [...perBrist([...har1, ...nasta], varde).map(q => ({ ...q, led: har1.includes(q.k) ? 1 as const : 2 as const })), ...provas.map(f => ({ k: f.id, v: PROJEKT[st].vikt * f.b, led: 3 as const })),
+      ...tid.filter(q => !vantar.has(q.act)).map(q => ({ k: q.act, v: q.v, led: 4 as const }))];
     if (rader.length) ut[st] = rader;
   }
   return ut;
