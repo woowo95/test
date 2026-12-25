@@ -490,7 +490,7 @@ SCENARIER.bartomt = {
         const ororda = by(() => false), tomda = by(i => bort[i]!), a = vet(ororda), b = vet(tomda), dit = b.mal.filter(i => bort[i]).length;
         if (JSON.stringify(a) === JSON.stringify(b) && ser(ororda) === ser(tomda) && dit > 0) lika++;
         // snåren i synhåll plockade: det vet alla
-        const runt = by(i => !bort[i]), c = vet(runt); if (a.del === 1 && (c.del === 0 ? c.nara === 0 : c.nara <= a.nara)) nara++;
+        const runt = by(i => !bort[i]), c = vet(runt); if (a.del !== 0 && a.kvar === 1 && (c.del === 0 ? c.nara === 0 : c.nara <= a.nara)) nara++;
         const langt = c.mal.filter(i => bort[i]), ggr = (i: number) => langt.filter(j => j === i).length, oftast = langt.reduce((x, y) => ggr(y) > ggr(x) ? y : x, langt[0]!), ox = oftast % W, oy = Math.floor(oftast / W);
         const plockat = by(i => !bort[i] || Math.hypot(i % W - ox, Math.floor(i / W) - oy) <= 12), till = (l: number[]) => l.filter(i => areaOf(i % W, Math.floor(i / W)) === areaOf(ox, oy)).length;
         const ovetande = vet(plockat); SIM.observe(plockat.s, plockat.p, 'samla', ox + 0.5, oy + 0.5);

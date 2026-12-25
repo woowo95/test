@@ -206,7 +206,7 @@ function sakerSedda(s: State, k: Kind, x: number, y: number, sikt: number): (a: 
     const ax = a % aw(), ay = Math.floor(a / aw());
     let n = 0, o = 0;
     for (const [b, q] of per) if (Math.abs(b % aw() - ax) <= 1 && Math.abs(Math.floor(b / aw()) - ay) <= 1) { n += q.nu; o += q.o; }
-    return o > 0 ? kvarDel(n, o) : undefined;
+    return kvarDel(n, o);
   };
 }
 // vad området är värt som det är nu för den som står på (x, y)
@@ -294,13 +294,14 @@ export function lookAround(s: State, p: Person, x: number, y: number) {
 // men inte hur mycket andra redan tagit där: då gäller minnet, och utan minne en gissning efter hur marken ser ut.
 // Den nyfikne tror mer på det okända, och det hen själv sett säger också något om det hen inte sett (egetKvar)
 const trustUnknown = (s: State, p: Person, k: Lager) => (MINNE.okantBas + stat(p, 'nyfikenhet', s.now) / MINNE.okantNyfiken) * egetKvar(s, p, k);
-// hur stor del av sakerna hen tror ligger kvar där hen inte varit (steg 16.3.539): hens lärdomar av slaget, det de har
-// kvar nu (hoped, som växer tillbaka i minnet) delat med vad som växer där (g), vägda med säkerheten så att det färskaste väger mest, och
-// det hen hört också med tilliten till den som berättade (litarPa), tillsammans med det som syns från byn (naraKvar) och ett orört område till godo. Den som hittat nio tömda platser, eller själv tömt dem,
-// tror mindre på den tionde. 1 för djuren och fisken, som inte ligger som saker
+// hur stor del av sakerna hen tror ligger kvar där hen inte varit (steg 16.3.539): hens lärdomar av slaget, det de har kvar nu (hoped,
+// som växer tillbaka i minnet) delat med vad som växer där (g), vägda med säkerheten så att det färskaste väger mest, och det hen hört
+// också med tilliten till den som berättade (litarPa), tillsammans med det som syns från byn (naraKvar, om det låg saker där) och ett orört område till godo.
+// Den som hittat nio tömda platser, eller själv tömt dem, tror mindre på den tionde. 1 för djuren och fisken, som inte ligger som saker
 function egetKvar(s: State, p: Person, k: Lager) {
   if (!somSaker(k)) return 1;
-  let kvar = 1 + naraKvar(s, k as Kind), n = 2;
+  const nara = naraKvar(s, k as Kind);
+  let kvar = 1 + (nara ?? 0), n = nara === undefined ? 1 : 2;
   for (const l of p.lardomar ?? []) if (l.k === k && l.g) { const c = l.c * litarPa(p, l.src); n += c; kvar += c * minnsKvar(s, l); }
   return kvar / n;
 }
@@ -504,7 +505,7 @@ export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: nu
 // hur mycket personen tror att arbetet ger: det hen ser i närområdet eller det bästa hen minns längre bort
 export const prospectFor = (s: State, p: Person, k: Kind) => Math.max(prospect(s, k), bestKnown(s, p, k));
 // ... och hur stor del av sakerna hen tror ligger kvar (steg 16.3.539): det man ser från byn, eller det hen tror om resten
-export const kvarFor = (s: State, p: Person, k: Kind) => Math.max(naraKvar(s, k), egetKvar(s, p, k));
+export const kvarFor = (s: State, p: Person, k: Kind) => Math.max(naraKvar(s, k) ?? 0, egetKvar(s, p, k));
 // ett område där personen tror att det finns flinta
 export function flintArea(p: Person) {
   let best: Lardom | undefined;
