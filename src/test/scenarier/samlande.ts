@@ -252,7 +252,7 @@ SCENARIER.samlarfynd = {
     // äggen: några på många turer, efter antalet plock, och inget medan hen går
     const v = by(1), vp = vuxen(v), sum = { agg: 0, plock: 0, gang: 0, underGang: 0 };
     v.bjornFalld = SIM.yearNo(v, v.now); // ingen björn i år: möter samlaren den lägger hen ifrån sig bördan och går, och då syns inte vad plocken gav
-    for (let n = 0; n < 40; n++) {
+    for (let n = 0; n < 200; n++) { // så många att ett fåtal ägg inte avgör
       vp.rngs = { ...vp.rngs, arbete: Math.imul(n + 1, 0x9e3779b1) | 0 };
       const g = samlarTur(v, vp.id, {}, 300);
       sum.agg += g.med.agg ?? 0; sum.plock += g.plock / SIM.RUNDA.plock; sum.gang += g.gang; sum.underGang += g.underGang;
