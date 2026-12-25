@@ -604,7 +604,8 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   const vardeDa = saker.map(({ l }) => summan(l, varde)), sum = vardeDa.reduce((a, n) => a + n, 0); // utöver fröna, som odlarna fått
   // har raden ändrats sedan dess har byn radens mat och silver, annars är maten den som låg där
   const dHus = minne.husV !== undefined ? m.hus - minne.husV : 0;
-  const andrad = dHus !== 0 || (['mat', 'silver'] as const).some(k => Math.floor(r.tal[k]) !== Math.floor(tal[k]))
+  const radMatDa = minne.husV !== undefined ? tal.rikedom - minne.husV - Object.values(minne.varor ?? {}).reduce<number>((a, n) => a + n!, 0) : 0; // radens mat när byn somnade, i dess värde då
+  const andrad = dHus !== 0 || radMatDa > 0 && radMatVarde(r) !== radMatDa || (['mat', 'silver'] as const).some(k => Math.floor(r.tal[k]) !== Math.floor(tal[k]))
     || ovriga.some(g => (varor[g] ?? 0) !== (minne.varor?.[g] ?? varor[g] ?? 0)); // (ett byte kan vara lika mycket värt åt båda hållen)
   const matNu = andrad ? Math.floor(r.tal.mat) : Math.min(matDa, Math.floor(r.tal.mat));
   // de andra sakerna ändras så mycket som radens ändrats. dVaror = ändringen av radens tillgång i en varugrupp, dHus = av dess hus och
@@ -626,8 +627,7 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   const matKvar = matDa - borta, bytbar = matDa > 0 ? matKvar * (matVardeDa / matDa - billigast) : 0, brist = Math.max(0, -rum - sum);
   // maten byn har kvar ska ha ändrats lika mycket i värde som radens: har en portion av den blivit värd mer (byn har lärt sig laga den) eller
   // var byns billigare än radens har byn bytt så många av portionerna den har kvar mot bättre eller sämre (steg 16.3.455)
-  const radMatDa = andrad && minne.husV !== undefined ? tal.rikedom - minne.husV - Object.values(minne.varor ?? {}).reduce<number>((a, n) => a + n!, 0) : 0;
-  const perDa = matDa > 0 ? matVardeDa / matDa : 0, dMat = radMatDa > 0 ? radMatVarde(r) - radMatDa - radMatVarde(r, nya) + borta * perDa : 0;
+  const perDa = matDa > 0 ? matVardeDa / matDa : 0, dMat = andrad && radMatDa > 0 ? radMatVarde(r) - radMatDa - radMatVarde(r, nya) + borta * perDa : 0;
   const netto = (Math.abs(dMat) > maten.pris ? dMat : 0) - brist, battre = netto > 0 && maten.pris > perDa ? Math.min(matKvar, Math.round(netto / (maten.pris - perDa))) : 0;
   const bytt = netto < 0 && bytbar > 0 ? Math.min(matKvar, Math.ceil(matKvar * -netto / bytbar)) : 0;
   if (netto < 0) slitHusen(b, -netto - Math.max(0, bytbar)); // räcker inte det heller är husen slitna

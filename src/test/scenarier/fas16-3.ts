@@ -16337,7 +16337,7 @@ SCENARIER.radmatvarde = {
     // 3. samma by läst ur simuleringen och som rad
     ut.push([`byarna är lika rika som rad när de somnat som i simuleringen (${vackt.map(o => `${o.somn} mot ${o.rik}`).join(', ')})`, vackt.every(o => Math.abs(o.somn - o.rik) <= o.rad * 0.15 && o.lad === o.somn)]);
     const hs = SIM.cloneState(testBy(10)); SIM.skrivHuvudRad(hs);
-    const h = SIM.radNr(hs.varld!, hs.varld!.huvud)!, hd = SIM.rikedomDelar(hs), hSaker = hd.hus + hd.redskap + hd.forrad - SIM.stacksOf(hs).reduce((a, q) => a + (SIM.isFood(q.k) && SIM.isStored(hs, q.x, q.y) ? q.n * q.c * SIM.grundvarde(q.k) : 0), 0) - SIM.wornOf(hs, 'silver') * SIM.grundvarde('silver'); // (silvret står i ett eget tal i raden)
+    const h = SIM.radNr(hs.varld!, hs.varld!.huvud)!, hd = SIM.rikedomDelar(hs), hSaker = hd.hus + hd.redskap + hd.forrad - SIM.SAK_LIST.reduce((a, k) => a + (SIM.gruppAv(k) === 'mat' || k === 'silver' ? SIM.wornOf(hs, k) * SIM.grundvarde(k) : 0), 0); // utan maten, utsädet och silvret, som har egna tal i raden
     ut.push([`huvudbyn, läst ur simuleringen: raden är värd ${h.tal.rikedom} och byn ${Math.round(SIM.rikedom(hs))}, varav husen och varorna ${SIM.radSaker(h)} och ${Math.round(hSaker)}`, h.tal.rikedom === Math.round(SIM.rikedom(hs)) && Math.abs(SIM.radSaker(h) - hSaker) <= hSaker * 0.05]);
     // byn lär sig laga maten medan den sover: portionerna är lika många men värda mer, och byn är det också när den väcks igen
     const larde = (niva: number, saker: number, mat: number, gor: (v: SIM.State, r: Rad) => void) => {
