@@ -6047,8 +6047,9 @@ SCENARIER.aterbygge = {
         const dMatVarde = dMat < 0 ? h.fore.matVarde * (andel - 1) : dMat * h.pris, dDjur = h.efter.djur - h.fore.djur, vantat = d - Math.round(dMat * h.pris) + dMatVarde + dSilver * SIM.grundvarde('silver');
         const grupp = SIM.VARUGRUPP_IDS.filter(g => g !== 'mat').map(g => {
           const fore = h.fore.grupper[g] ?? 0, efter = h.efter.grupper[g] ?? 0, dr = (h.varor[g] ?? 0) - (h.varor0[g] ?? 0), marg = Math.max(15, fore * 0.05);
-          // en grupp världen inte rört är i stort sett oförändrad, en som fått något har fått lika mycket (djuren kan ha tagit en del av det), och en som förlorat har mist lika mycket, eller allt
-          const ok = dr === 0 ? Math.abs(efter - fore) <= Math.max(5, fore * 0.02) : dr > 0 ? Math.abs(efter - fore + Math.max(0, dDjur) - dr) <= Math.max(marg, dr * 0.05) : fore - efter >= Math.min(fore, -dr) - marg;
+          // en grupp världen inte rört är i stort sett oförändrad, en som fått något har fått lika mycket (djuren kan ha tagit en del av det), och en som förlorat har mist lika mycket,
+          // utom den del av radens rikedom som är djur och som djuren kan ha mist (VACKTDJUR.andel), eller allt
+          const ok = dr === 0 ? Math.abs(efter - fore) <= Math.max(5, fore * 0.02) : dr > 0 ? Math.abs(efter - fore + Math.max(0, dDjur) - dr) <= Math.max(marg, dr * 0.05) : fore - efter >= Math.min(fore, -dr * (dDjur < 0 ? 1 - SIM.VACKTDJUR.andel : 1)) - marg;
           return { ok, text: `${SIM.VARUGRUPPER[g].namn} ${fore} till ${efter}${dr ? ` (raden ${dr > 0 ? '+' : ''}${dr})` : ''}` };
         });
         const dm = h.efter.matVarde - h.fore.matVarde, matMarg = h.fore.matVarde * 0.05;
