@@ -12,7 +12,7 @@ import { avgMood } from './humor';
 import { chance, clamp, hash3, pick, pickViktat, rnd } from './slump';
 import { klanTatKrok } from './tatkrok';
 import { fargKrok } from './fargkrok';
-import { Act, DAY, HOUR_S, MIN, Person, SEC, State, T, W } from './typer';
+import { Act, DAY, HOUR, HOUR_S, MIN, Person, SEC, State, T, W } from './typer';
 import { vattenNu } from './sjo';
 import { tileOf } from './mark';
 import { foodDays } from './ekonomi';
@@ -40,7 +40,8 @@ import { GASTSORTER, GastSortDef, gastGar, hemPerson, nyGast, nyttGastId, gastBa
 import { grundvarde } from './varde';
 import { notis } from './notiser';
 import { vaderNu } from './vader';
-import { nyKvarleva } from './kvarlevor';
+import { KVARLEVOR, KvarDef, nyKvarleva } from './kvarlevor';
+import { larmAvbryter, vaken } from './handlingar';
 import { gravgava, tvivla } from './kultlatt';
 import { barSmitta, insjukna } from './sjukdom';
 import { nyttILarmet } from './roller';
@@ -96,6 +97,9 @@ export const LIV = balans('liv', {
   // sorgen i stadier (steg 9.2.33) hos partnern, föräldrar och barn och den bästa vännen: först "Förlorade sin vän" med
   // tyngden gånger forlust i forlustDygn, sedan "Sörjer" med tyngden i sorgens dygn, och sist "Saknar" med saknar i saknasDygn
   forlust: 1.5, forlustDygn: 2, saknasDygn: 6,
+  // att gå till den döda (steg 16.3.476): lusten är förlustens storlek (forlustStorlek) gånger hosDod, halveras på hosDodHalv timmar,
+  // och ett besök varar hosDodMin minuter
+  hosDod: 1, hosDodHalv: 3, hosDodMin: 10,
   saknarFlytt: -0.08, saknarFlyttDygn: 0.5, // den som tyckte om någon som flyttar
   fodMor: 0.2, fodFar: 0.18, fodDygn: 1, // glädjen över ett nytt barn
 });
@@ -220,6 +224,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
     else if (r && r.op > REL.saknar) { const f = r.op > REL.naraVan ? RELT.naraSorj : 1; tanke(q, 'saknarDod', s.now, { namn: p.name, v: LIV.saknar * f, tid: LIV.saknarDygn * f * DAY }); }
     // familjen och vännerna sörjer en död som kom av svält, kyla, vargar eller rövare (steg 4.5.4.9)
     if (sorg && (varPartner || isParent(p, q) || isParent(q, p) || q.bast === p.id || (r && r.op > REL.saknar) || (q.mother !== undefined && q.mother === p.mother) || (q.father !== undefined && q.father === p.father))) upplev(s, q, 'sorjde', `${p.name}, som dog ${cause}`);
+    if (!q.gast && forlustStorlek(s, q, p.id) > 0) q.besked = true; // hen väljer om i sitt nästa steg (beskedNar, steg 16.3.476)
   }  if (!p.gast) raknaBynVet(s); // det byn vet utan hen (steg 11.4.6)
 }
 
@@ -553,6 +558,34 @@ function sorj(s: State, q: Person, p: Person, ord: string, v: number, dygn: numb
   tanke(q, 'forlorade', s.now, { ord, namn: p.name, v: v * LIV.forlust, tid: LIV.forlustDygn * DAY });
   if (dodFarg) fargKrok.sorjer(q, dodFarg); // tycke för den färg den döda bar (steg 13.3.5)
   (q.sorg ??= []).push({ namn: p.name, vem: p.id, ord, v, dygn, t0: s.now });
+}
+// hur stor förlusten av den döda är för q (steg 16.3.476): humöret sorgen kostar gånger dygnen den varar, med samma tal (LIV) som ger
+// den dess tyngd. Ungefär 1 för ett barn, en förälder och den bästa vännen, mer för partnern och under 0,15 för en annan man tyckte om
+export function forlustStorlek(s: State, q: Person, vem: number) {
+  const g = q.sorg?.find(x => x.vem === vem);
+  if (g) return -g.v * (LIV.forlust * LIV.forlustDygn + g.dygn);
+  const op = s.rels[relKey(vem, q.id)]?.op ?? 0, f = op > REL.naraVan ? RELT.naraSorj : 1;
+  return op > REL.saknar ? -LIV.saknar * f * LIV.saknarDygn * f : 0;
+}
+// raden hosDod i valet av aktivitet (val.ts, steg 16.3.476): den döda som ligger kvar och lockar mest, med lusten, som avtar med tiden
+// sedan hen fick beskedet. Den som bärs till graven eller är begravd går ingen till; graven besöks på fritiden (gravbesokVal)
+export function dodVal(s: State, p: Person) {
+  let best: { w: number; spot: { x: number; y: number }; ref: number; why: string } | undefined;
+  for (const k of s.kvarlevor ?? []) {
+    if (!(KVARLEVOR[k.k] as KvarDef).kropp || k.bars !== undefined) continue;
+    const t0 = p.sorg?.find(x => x.vem === k.vem)?.t0 ?? byId(s, k.vem)?.died ?? k.t;
+    const w = forlustStorlek(s, p, k.vem) * LIV.hosDod * 2 ** (-Math.max(0, s.now - t0) / (LIV.hosDodHalv * HOUR));
+    if (w > (best?.w ?? 0)) best = { w, spot: { x: k.x + 0.5, y: k.y + 0.5 }, ref: k.id, why: `Vill vara hos ${k.namn}, som är död` };
+  }
+  return best;
+}
+// beskedet når p (steg 16.3.476): med chansen lusten släpper hen det hen gör och väljer om direkt, där raden hosDod vägs mot kroppens
+// behov. Den som har något mer brådskande för sig (som inte heller ett rop på hjälp avbryter) eller sover väljer först när det är slut
+export function beskedNar(s: State, p: Person) {
+  p.besked = undefined;
+  if (!p.task || p.task.genast || !vaken(p) || !larmAvbryter(p.task, 'rop')) return;
+  const d = dodVal(s, p);
+  if (d && rnd(s, 'val', p) < d.w) { avbryt(s, p); count(s, 'besked avbryter'); }
 }
 // en gång i timmen (steg.ts): den som sörjer går från förlusten till sorgen och sedan till saknaden
 export function sorgTimme(s: State) {

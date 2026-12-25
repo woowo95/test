@@ -114,8 +114,9 @@ export function lasRad(s: State): Record<RadtalId, number> {
   return tal;
 }
 // det en väckt by jämförs med när den somnar (vacktsomna.ts, steg 16.3.353): talen, teknikerna, tron och ledaren (id i byn).
-// En by som väcktes innan steget har bara talen (tek saknas)
-export type RadLast = Partial<Record<RadtalId, number>> & { tek?: string[]; tro?: RadTro; ledare?: number };
+// En by som väcktes innan steget har bara talen (tek saknas). rad är radens egna tal och tillgång när byn byggdes ur den: skillnaden mot dem när
+// byn somnar är det världen gjort mot byn medan den var väckt (steg 16.3.482)
+export type RadLast = Partial<Record<RadtalId, number>> & { tek?: string[]; tro?: RadTro; ledare?: number; rad?: { tal: VarldRad['tal']; varor: NonNullable<VarldRad['varor']> } };
 export function lasVackt(s: State): Record<RadtalId, number> & RadLast & { tek: string[] } {
   const tro = radTro(s), led = ledareOf(s);
   return { ...lasRad(s), tek: radTek(s), ...(tro ? { tro } : {}), ...(led ? { ledare: led.id } : {}) };

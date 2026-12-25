@@ -41,6 +41,11 @@ Kvar röda, och varför:
 
 Till fasens Balans, ur steg 16.3.417: svält, köld och svår sjukdom har nu chansen 0,5 per händelse (`foljdChans` i UPPLEVELSER) i stället för 0,3, som överflödet. Sederna rör sig därför lite oftare efter dem än förut, och trons skalor rör sig med samma chans. Se efter att byarnas seder inte dras för hårt åt ett håll av många svåra vintrar.
 
+Till fasens Balans, ur ihopslagningen på r163-relation:
+- `npm run strid` (24 byar, 35 dygn, 35 år i spelet): målet är att en del huggs av i ungefär var tjugonde strid med stenvapen (steg 16.3.367 och 16.3.369). Inte mätt: i molnet tog den första byn 22 minuter, och körningen avbröts.
+- knapphet: grönt i 4 av 6 slumpföljder, lika före och efter ihopslagningen. I en svalt någon ihjäl, och i de andra röda fångades inga harar.
+- gravvard: rött sedan hop2-ihopslagningen, men av slump: gravstolpen görs i 3 av 8 slumpföljder nu och i 5 av 8 före ihopslagningen. Den görs inom fem timmar eller inte alls på två dygn (två år i spelet), också i byar där alla lever och virket finns. Materialet och den som minns finns hela tiden (gravvardVal svarar), så frågan är varför raden i Förbättra nästan aldrig väljs efter den första dagen. Kravet är orört.
+
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
@@ -249,3 +254,9 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.517 Djurfiltret visar alla vilda djur
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
+
+## Steg 16.3.539, 16.3.569 och 16.3.573 Samlarna, minnet och samtalen
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen i testrundan för v549 (skillnader väntas: samlandet, minnet på 40 lärdomar och valet av vad man berättar). Stegens egna scenarier är gröna.
+- Långsamma byar: by 17 tog ungefär 40 minuter i åtta dygn och by 1 ungefär 30 (med `minne.faraNyhet=6`), mot normalt 2–4. Troligen slingorna där folk väljer samma sak om och om igen (torka, grilla, slakta, gömma sig, fackla), som är rättade på v548-b. Mät by 17 och by 1 igen (`npx tsx src/test/bykunskap.ts 17`) när v548 är hopslaget.
+- `samlarfynd` är grönt med minsta marginal: 41 ägg mot gränsen 40,9. Ungefär hälften av äggen som hittas ryms inte i bördan, och det räknar provets väntade tal inte med. Blir raden röd: rätta det väntade talet genom provgranskaren, inte gränsen.

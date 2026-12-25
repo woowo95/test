@@ -4,7 +4,7 @@ import { vidArbetet } from '../../ui/stalle';
 import { createState, step, living, W, H, inMap, takenOf, bynsMitt, getMap, T, areaOf, type State, type Person } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, samlarTur, setFood, tandEld } from './hjalp';
+import { SCENARIER, klockan, nyInvanare, samlarTur, setFood, tandEld, tandOchFlinta } from './hjalp';
 
 // det samlaren bär i hela saker (bördan är alltid hela saker, helaIBordan)
 const bars = (p: Person) => (p.task?.carry ?? 0) + Object.values(p.task?.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0);
@@ -251,7 +251,8 @@ SCENARIER.samlarfynd = {
     ut.push([`den som samlar bär och rötter tar röllekan på rutan i förbifarten, också den med ett plock (${JSON.stringify(f?.med)}, ${f?.underGang} under gången)`, !!f && (f.med.rolleka ?? 0) >= 1 && f.underGang === 0]);
     // äggen: några på många turer, efter antalet plock, och inget medan hen går
     const v = by(1), vp = vuxen(v), sum = { agg: 0, plock: 0, gang: 0, underGang: 0 };
-    for (let n = 0; n < 40; n++) {
+    v.bjornFalld = SIM.yearNo(v, v.now); // ingen björn i år: möter samlaren den lägger hen ifrån sig bördan och går, och då syns inte vad plocken gav
+    for (let n = 0; n < 200; n++) { // så många att ett fåtal ägg inte avgör
       vp.rngs = { ...vp.rngs, arbete: Math.imul(n + 1, 0x9e3779b1) | 0 };
       const g = samlarTur(v, vp.id, {}, 300);
       sum.agg += g.med.agg ?? 0; sum.plock += g.plock / SIM.RUNDA.plock; sum.gang += g.gang; sum.underGang += g.underGang;
@@ -367,5 +368,296 @@ SCENARIER.trampadvaxt = {
       ut.push([`${FYND[k].namn}: på bar mark växer ingen (${bar.toFixed(2)})`, bar === 0]);
     }
     return ut;
+  },
+};
+
+// samlaren vet när bären är slut (steg 16.3.539, Samlandet, en gång för alla i fliken Människan), på spelets karta: en by med antal vuxna
+// klockan 10, med ved, eld och redskapens material, och maten på delen del av bufferten
+export const byMedMat = (fro: number, antal: number, del: number) => {
+  const s = createState(fro, START);
+  while (living(s).length < antal) nyInvanare(s, living(s).length % 2 ? 'k' : 'm', 30);
+  klockan(s, 10); tandEld(s); tandOchFlinta(s); setFood(s, 600);
+  forradTill(s, 'ved', 2); forradTill(s, 'mat', del);
+  s.arbBehov = undefined; SIM.arbetsTimme(s); // byns arbetare räknas om efter förrådet
+  for (const p of living(s)) p.task = undefined;
+  return s;
+};
+// förrådet r på delen del av bufferten (den växer med det som ligger där, så svaret söks)
+function forradTill(s: State, r: 'mat' | 'ved', del: number) {
+  let n = 600;
+  for (let i = 0; i < 6; i++) {
+    if (r === 'mat') setFood(s, Math.round(n)); else SIM.setAmount(s, r, Math.round(n));
+    n = Math.max(1, n * del * SIM.buffert(s, r) / Math.max(1e-6, SIM.FORRADSMAL[r].haller(s)));
+  }
+}
+// hela kartans saker för den som samlar
+const allaSaker = (s: State) => { const f = SIM.sakerFor(s, 'samla'); let n = 0; for (let i = 0; i < W * H; i++) n += f(i); return n; };
+// samlarturerna efter bär och rötter följs i tim timmar: de vuxnas arbetstid och turerna som slutade utan något i bördan, räknat för tiden då
+// färre än 20 saker låg kvar på kartan (sakerna räknas var tionde minut), och vad de vuxna gjorde då
+export function foljTurer(s: State, tim: number) {
+  const turer = new Map<number, { t: SIM.Task; fran: number; bar: number }>(), gor: Record<string, number> = {};
+  let tomt = 0, arbete = 0, turMed = 0, nasta = 0, slut = false;
+  korTillsSlut(s, tim, dt => {
+    if (s.now >= nasta) { nasta = s.now + 10 * SIM.MIN; slut = allaSaker(s) < 20; }
+    for (const p of living(s)) {
+      if (SIM.ageOf(p, s.now) < SIM.ALDER.vuxen) continue;
+      const t = p.task, o = turer.get(p.id);
+      if (slut) { arbete += dt; gor[t?.act ?? '-'] = (gor[t?.act ?? '-'] ?? 0) + dt; }
+      if (o && o.t !== t) { turer.delete(p.id); if (o.bar) turMed++; else if (slut) tomt += (s.now - o.fran) / SIM.MIN; }
+      if (t?.act === 'samla' && !SIM.rundMal(t) && !t.sok && !t.fron && !turer.has(p.id)) turer.set(p.id, { t, fran: s.now, bar: 0 });
+      const n = turer.get(p.id); if (n) n.bar = Math.max(n.bar, bars(p));
+    }
+  });
+  return { tomt, arbete, turMed, gor };
+}
+// korta slag, så att varje tur syns
+export function korTillsSlut(s: State, tim: number, varje: (min: number) => void) {
+  for (const till = s.now + tim * SIM.HOUR; s.now < till;) { const f = s.now; step(s, Math.min(5, SIM.nastaSteg(s))); varje((s.now - f) / SIM.MIN); }
+}
+SCENARIER.bartomt = {
+  text: 'Steg 16.3.539: samlaren vet när bären är slut. På spelets karta med 50 invånare och maten på hälften av bufferten gör folk annat när färre än 20 saker ligger kvar (bartombyar mäter de tomma turerna); ett dygn senare, när det vuxit, samlar de igen. En orörd trakt är värd lika mycket som förut, den som väljer räknar med de andra. Den som inte sett eller hört om ett tömt snår går dit, den som sett det gör det inte',
+  env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, lang: true, // spelets karta: på testernas mindre karta ligger färre saker
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    // orörd trakt: rutorna, värdet nära byn, tron och delen som ligger kvar är som när rikedomen räknades utan sakerna
+    {
+      let rutor = 0, fel = 0, nara = 0, naraFel = 0;
+      for (const fro of [1, 2, 3, 4]) {
+        const s = byMedMat(fro, 40, 0.5), p = living(s)[0]!, v = SIM.platsVarde(s, p, 'samla');
+        for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) {
+          const rik = SIM.richness(s, 'samla', x + 0.5, y + 0.5);
+          if (rik > 0) { rutor++; if (Math.abs(v(x + 0.5, y + 0.5) - rik) > 1e-9) fel++; }
+        }
+        // nära byn: snittet av de bästa rutorna, som före steget
+        const m = bynsMitt(s), lager = SIM.bynsAvstand(s), top: number[] = [];
+        for (let y = Math.max(0, m.y - SIM.PLATS.dagY); y <= Math.min(H - 1, m.y + SIM.PLATS.dagY); y++) for (let x = Math.max(0, m.x - SIM.PLATS.dagX); x <= Math.min(W - 1, m.x + SIM.PLATS.dagX); x++) {
+          const d = lager.at(y * W + x), q = SIM.richness(s, 'samla', x + 0.5, y + 0.5) - d * SIM.PLATS.avstandPris;
+          if (d <= SIM.FANGST.syn && q > 0) top.push(q);
+        }
+        top.sort((a, b) => b - a); const n = Math.min(SIM.PLATS.toppProspekt, top.length), snitt = n ? top.slice(0, n).reduce((a, b) => a + b, 0) / n : 0;
+        nara++; if (Math.abs(SIM.prospect(s, 'samla') - snitt) > 1e-9 || SIM.kvarFor(s, p, 'samla') !== 1) naraFel++;
+      }
+      ut.push([`en orörd trakt är värd lika mycket som före steget, också där ingen sak låg den dagen (${fel} av ${rutor} rutor och ${naraFel} av ${nara} byars närområde skiljer)`, rutor > 100 && fel === 0 && nara === 4 && naraFel === 0]);
+    }
+    // nio tömda trakter utanför byn: den som själv plockat dem tomma och den som funnit dem så tror mindre på resten än den som inte sett
+    // något, och tron stiger igen när det vuxit (samma person med tre minnen, så att nyfikenheten är lika)
+    {
+      let lagre = 0, stiger = 0, n = 0; const text: string[] = [];
+      for (const fro of [1, 2]) {
+        const s = byMedMat(fro, 14, 0.5), p = living(s)[0]!, m = bynsMitt(s), finns = SIM.sakerFor(s, 'samla');
+        const saker = new Map<number, number[]>();
+        for (let i = 0; i < W * H; i++) if (finns(i) > 0) { const a = areaOf(i % W, Math.floor(i / W)); saker.set(a, [...(saker.get(a) ?? []), i]); }
+        const langt = [...saker].map(([a, l]) => ({ a, l, x: l[0]! % W, y: Math.floor(l[0]! / W) })).filter(o => SIM.utanforByn(s, o.x, o.y) > SIM.FANGST.syn);
+        langt.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y));
+        const nio = langt.slice(0, 9), nya = langt.filter(o => !nio.some(q => Math.abs(q.x - o.x) <= 2 * SIM.AREA && Math.abs(q.y - o.y) <= 2 * SIM.AREA)), tionde = nya[0]!;
+        const bast = (l: SIM.Lardom[]) => { p.lardomar = l; return SIM.bestKnown(s, p, 'samla'); }; // det bästa hen tror finns bortom närområdet
+        const tron = (l: SIM.Lardom[]) => { p.lardomar = l; return SIM.trorOm(s, p, 'samla', 'osedda')(tionde.x, tionde.y); }; // tron på en trakt hen inget vet om
+        // allt i trakten tas: området och de åtta runt det, det man ser
+        const tom = () => { SIM.takeFrom(s, 'samla', nio[0]!.x + 0.5, nio[0]!.y + 0.5, 0.01); const A = SIM.AREA, d = takenOf(s); for (const o of nio) for (let y = (Math.floor(o.y / A) - 1) * A; y < (Math.floor(o.y / A) + 2) * A; y++) for (let x = (Math.floor(o.x / A) - 1) * A; x < (Math.floor(o.x / A) + 2) * A; x++) if (inMap(x, y)) for (const j of SIM.lagrenPa('samla')) if (d[j]) { d[j]![y * W + x] = 1; SIM.tagits(s, j, y * W + x); } };
+        // hen kommer till de orörda trakterna, plockar dem tomma och ser att inget är kvar
+        p.lardomar = []; for (const o of nio) SIM.observe(s, p, 'samla', o.x + 0.5, o.y + 0.5);
+        tom(); for (const o of nio) SIM.plockad(s, p, 'samla', o.x + 0.5, o.y + 0.5);
+        const sjalv = p.lardomar!;
+        p.lardomar = []; for (const o of nio) SIM.observe(s, p, 'samla', o.x + 0.5, o.y + 0.5);
+        const funnit = p.lardomar!, bk = [bast([]), bast(sjalv), bast(funnit)] as const, fore = [tron([]), tron(sjalv), tron(funnit)] as const;
+        s.now += 3 * SIM.DAY; SIM.growFynd(s, 72, SIM.ageIndex(s));
+        const efter = [tron([]), tron(sjalv), tron(funnit)] as const;
+        n++; if (nio.length === 9 && bk[1] < bk[0] && bk[2] < bk[0] && fore[1] < fore[0] / 2 && fore[2] < fore[0] / 2) lagre++;
+        if (efter[1] / efter[0] > fore[1] / fore[0] && efter[2] / efter[0] > fore[2] / fore[0]) stiger++;
+        text.push(`by ${fro}: bästa ${bk.map(v => v.toFixed(2)).join('/')}, den tionde ${fore.map(v => v.toFixed(3)).join('/')}, tre dygn senare ${efter.map(v => v.toFixed(3)).join('/')}`);
+      }
+      ut.push([`den som själv tömt nio trakter, och den som funnit dem tömda, tror mindre på resten än den som inget sett (inget sett/tömt/funnit: ${text.join('; ')})`, lagre === n]);
+      ut.push(['och tron stiger igen när det vuxit', stiger === n]);
+    }
+    // var och en har sitt eget minne: varje ruta bortom synhåll (från byn och från henne själv) töms i en kopia av byn. För den som inte sett
+    // eller hört om det är allt som i den orörda byn, och hen går till de tömda snåren. Sedan är snåren i synhåll plockade, och snåret längre
+    // bort som hen oftast går till då: den som varit där, eller hört om det, tror mindre om resten, och den som varit där går inte dit igen (en hörsaga är hen inte säker på)
+    {
+      let lika = 0, sjunker = 0, nara = 0, n = 0; const text: string[] = [];
+      for (const fro of [1, 2, 3, 4]) {
+        const s0 = byMedMat(fro, 14, 0.5), hon = living(s0)[0]!, lager = SIM.bynsAvstand(s0), m = bynsMitt(s0); Object.assign(hon, { x: m.x + 0.5, y: m.y + 0.5, lardomar: [] });
+        const bort = Array.from({ length: W * H }, (_, i) => lager.at(i) > SIM.FANGST.syn && !SIM.sees(s0, hon, i % W, Math.floor(i / W)));
+        const by = (tom: (i: number) => boolean) => { const s = SIM.cloneState(s0), d = takenOf(s); for (let i = 0; i < W * H; i++) if (tom(i)) for (const j of SIM.lagrenPa('samla')) if (d[j]) { d[j]![i] = 1; SIM.tagits(s, j, i); } return { s, p: living(s).find(q => q.id === hon.id)! }; };
+        // hundra val av den första platsen, och vad hen vet och tror: det som syns från byn, det bästa längre bort och tron på varje ruta
+        const val = ({ s, p }: { s: State; p: Person }) => Array.from({ length: 100 }, (_, k) => { p.rngs = { ...p.rngs, val: Math.imul(k + 1, 0x9e3779b1) | 0 }; const q = SIM.spotFor(s, 'samla', p); return SIM.tileOf(q.x, q.y); });
+        const vet = (b: { s: State; p: Person }) => {
+          const { s, p } = b, tror = SIM.trorOm(s, p, 'samla'), osedda = SIM.trorOm(s, p, 'samla', 'osedda'); let sum = 0, tO = 0;
+          for (let i = 0; i < W * H; i++) { sum += tror(i % W, Math.floor(i / W)); if (bort[i]) tO += osedda(i % W, Math.floor(i / W)); }
+          return { nara: SIM.prospect(s, 'samla'), del: SIM.naraKvar(s, 'samla'), kvar: SIM.kvarFor(s, p, 'samla'), bast: SIM.bestKnown(s, p, 'samla'), sum, tO, mal: val(b) };
+        };
+        // vad hen ser där hen står säger inget om snåren hen inte ser
+        const ser = ({ s, p }: { s: State; p: Person }) => { SIM.observe(s, p, 'samla', p.x, p.y); const v = p.lardomar![0]!.v; p.lardomar = []; return v; };
+        const ororda = by(() => false), tomda = by(i => bort[i]!), a = vet(ororda), b = vet(tomda), dit = b.mal.filter(i => bort[i]).length;
+        if (JSON.stringify(a) === JSON.stringify(b) && ser(ororda) === ser(tomda) && dit > 0) lika++;
+        // snåren i synhåll plockade: det vet alla
+        const runt = by(i => !bort[i]), c = vet(runt); if (a.del !== 0 && a.kvar === 1 && (c.del === 0 ? c.nara === 0 : c.nara <= a.nara)) nara++;
+        const langt = c.mal.filter(i => bort[i]), ggr = (i: number) => langt.filter(j => j === i).length, oftast = langt.reduce((x, y) => ggr(y) > ggr(x) ? y : x, langt[0]!), ox = oftast % W, oy = Math.floor(oftast / W);
+        const plockat = by(i => !bort[i] || Math.hypot(i % W - ox, Math.floor(i / W) - oy) <= 12), till = (l: number[]) => l.filter(i => areaOf(i % W, Math.floor(i / W)) === areaOf(ox, oy)).length;
+        const ovetande = vet(plockat); SIM.observe(plockat.s, plockat.p, 'samla', ox + 0.5, oy + 0.5);
+        const varit = vet(plockat); plockat.p.lardomar = plockat.p.lardomar!.map(l => ({ ...l, src: living(plockat.s)[1]!.id, led: 1, c: l.c * 0.8 })); const hort = vet(plockat);
+        if (JSON.stringify(ovetande) === JSON.stringify(c) && till(ovetande.mal) > 0 && [varit, hort].every(q => q.bast <= ovetande.bast && q.sum < ovetande.sum && q.tO < ovetande.tO) && till(varit.mal) <= till(ovetande.mal) / 4) sjunker++;
+        n++; text.push(`by ${fro}: bästa ${[ovetande, varit, hort].map(q => q.bast.toFixed(2)).join('/')}, dit ${[ovetande, varit, hort].map(q => till(q.mal)).join('/')}`);
+      }
+      ut.push([`den som inte sett eller hört om de tömda snåren vet och tror samma sak och går dit som i en orörd by (${lika} av ${n} byar)`, lika === n]);
+      ut.push([`den som varit där eller hört om det tror mindre om resten, och den som varit där går inte dit igen (${sjunker} av ${n} byar; ovetande/varit där/hört av hundra val: ${text.join('; ')})`, sjunker === n]);
+      ut.push([`och när snåren i synhåll från byn är plockade syns det därifrån (${nara} av ${n} byar)`, nara === n]);
+    }
+    // låg inga saker i synhåll från byn den dagen syns bara att det växer där: värdet nära byn är som i en orörd by för den som inget vet,
+    // också när allt bortom synhåll är plockat, lägre för den som själv sett eller hört om nio tömda trakter, och stiger igen när det vuxit
+    {
+      const kanda = (p: Person, s: State, o: number[], src?: number) => { // det nära byn är värt för den som just sett områdena o, eller hört om dem av src
+        p.lardomar = []; for (const a of o) { const q = SIM.areaCenter(a); SIM.observe(s, p, 'samla', q.x, q.y); } if (src !== undefined) p.lardomar = p.lardomar!.map(l => ({ ...l, src, led: 1, c: l.c * 0.8 }));
+        return SIM.prospectFor(s, p, 'samla');
+      };
+      let ratt = 0, n = 0; const text: string[] = [];
+      for (let fro = 1; fro <= 60 && n < 3; fro++) {
+        const s = byMedMat(fro, 14, 0.5), p = living(s)[0]!, nara = SIM.prospect(s, 'samla'); p.lardomar = [];
+        if (SIM.naraKvar(s, 'samla') !== undefined || !(nara > 0) || SIM.bestKnown(s, p, 'samla') > nara / 2) continue; // det nära byn är det bästa hen vet om
+        const orord = SIM.prospectFor(s, p, 'samla'), t0 = SIM.cloneState(s), q0 = living(t0)[0]!, omr = Array.from({ length: (W / SIM.AREA) * (H / SIM.AREA) }, (_, a) => a), rika = omr.filter(a => { kanda(q0, t0, [a]); return (q0.lardomar![0]!.g ?? 0) > 0.5; }).slice(0, 9); // i en kopia, för områdets värde sparas en timme
+        SIM.takeFrom(s, 'samla', p.x, p.y, 0.01);
+        const d = takenOf(s), avst = SIM.bynsAvstand(s); for (const j of SIM.lagrenPa('samla')) if (d[j]) for (let i = 0; i < W * H; i++) if (avst.at(i) > SIM.FANGST.syn) { d[j]![i] = 1; SIM.tagits(s, j, i); }
+        const inget = kanda(p, s, []), hort = kanda(p, s, rika, living(s)[1]!.id), sett = kanda(p, s, rika);
+        s.now += 3 * SIM.DAY; SIM.growFynd(s, 72, SIM.ageIndex(s)); const sen = SIM.prospectFor(s, p, 'samla') / kanda(p, s, []);
+        n++; if (rika.length === 9 && orord === nara && inget === nara && sett < nara / 4 && hort < nara / 4 && sen > sett / inget) ratt++;
+        text.push(`by ${fro}: ${[orord, inget, sett, hort].map(v => v.toFixed(2)).join('/')}, tre dygn senare ${(100 * sen).toFixed(0)} % av det värde den som inget vet ger det`);
+      }
+      ut.push([`låg inga saker i synhåll från byn är det nära byn värt som orört för den som inget vet, och mindre för den som sett eller hört om nio tömda trakter (orört/allt bortom synhåll plockat och inget vet/sett/hört: ${text.join('; ')})`, n === 3 && ratt === n]);
+    }
+    // 40 väljer samtidigt: flest till samma snår (inom synvidden av varandra), när var och en räknar med dem som redan är på väg och när
+    // ingen syns för de andra, som före steget
+    {
+      const flest = (l: { x: number; y: number }[]) => Math.max(...l.map(a => l.filter(b => Math.hypot(a.x - b.x, a.y - b.y) < SIM.RUNDA.syn).length));
+      let med = 0, utan = 0;
+      for (const fro of [1, 2, 3, 4]) for (const ser of [true, false]) {
+        const s = byMedMat(fro, 40, 0.5), mal: { x: number; y: number }[] = [];
+        for (const p of living(s)) {
+          const m = SIM.spotFor(s, 'samla', p); mal.push(m);
+          if (ser) p.task = { act: 'samla', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'prov' } as SIM.Task;
+        }
+        if (ser) med += flest(mal) / 4; else utan += flest(mal) / 4;
+      }
+      ut.push([`av 40 som väljer samtidigt går ${med.toFixed(1)} till samma snår, mot ${utan.toFixed(1)} när ingen räknar med de andra`, med <= utan / 2]);
+    }
+    // 50 invånare: bären tar slut
+    {
+      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), a = foljTurer(s, 4), kvar = allaSaker(s);
+      const arbeten = new Set(['odla', 'bygga', 'hantverk']); // och allt som är ett arbete med sin egen färdighet (fisket, jakten, veden)
+      const annat = Object.entries(a.gor).filter(([k]) => { const d = SIM.ACTS[k as SIM.Act]; return k !== 'samla' && !!d && (!!d.arbete || arbeten.has(d.slag ?? '')); }).sort((x, y) => y[1] - x[1]);
+      ut.push([`sakerna tar slut (${start} från början, ${kvar} efter fyra timmar)`, start > 100 && kvar < 20 && a.arbete > 0]);
+      ut.push([`då gör folk annat arbete (${annat.slice(0, 5).map(([k, m]) => `${k} ${m.toFixed(0)} min`).join(', ')})`, annat.reduce((n, [, m]) => n + m, 0) >= 60]);
+      // ett dygn senare: det som plockats växer åter i takt med klockan, och maten är på hälften igen
+      for (let h = 0; h < 24; h++) { s.now += SIM.HOUR; SIM.growFynd(s, 1, SIM.ageIndex(s)); }
+      forradTill(s, 'mat', 0.5); s.arbBehov = undefined; SIM.arbetsTimme(s);
+      for (const p of living(s)) { p.task = undefined; Object.assign(p, { hunger: 1, torst: 1, rest: 1, somn: 1, warm: 1, toa: 1, social: 1 }); }
+      const nu = allaSaker(s), b = foljTurer(s, 0.5);
+      ut.push([`ett dygn senare ligger ${nu} saker där, och de samlar igen (${b.turMed} turer med något hem på en halvtimme)`, nu >= 20 && b.turMed >= 10]);
+    }
+    return ut;
+  },
+};
+
+// det tomma berättas (steg 16.3.569): en person får se ett rikt snår och själv plocka ett annat, lika rikt, tomt, eller finna det tomt utan att
+// veta något om det. Allt berättas i vanliga samtal (share). Snåret är det lyssnaren oftast går till, så att verkan syns i vart hen går
+SCENARIER.tomtprat = {
+  text: 'Steg 16.3.569: den som plockat ett snår tomt, eller funnit det tomt, berättar det ungefär lika ofta som om ett rikt snår; lyssnaren minns när det sågs och går dit mer sällan, den som inget hört vet inget, och ett snår som vuxit tillbaka berättas inte som tomt. Det som sågs senast gäller, det hen själv sett eller det hen hör',
+  env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, // spelets karta, som bartomt
+  kor: () => {
+    const slag = SIM.SAMTALSSLAG['berättelse'], N = 1500, lager = SIM.lagrenPa('samla');
+    let lika = 0, minns = 0, sallan = 0, ovetande = 0, vuxit = 0, n = 0; const text: string[] = [], textV: string[] = [], textD: string[] = [];
+    for (let fro = 1; fro <= 12 && n < 5; fro++) {
+      const s = byMedMat(fro, 14, 0.5), [a, b, c] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen) as [Person, Person, Person], m = bynsMitt(s), avst = SIM.bynsAvstand(s);
+      for (const p of [a, b, c]) Object.assign(p, { x: m.x + 0.5, y: m.y + 0.5, lardomar: [], horTillit: undefined });
+      const rel = () => ({ op: 60 }) as never;
+      const val = (p: Person) => Array.from({ length: 100 }, (_, k) => { p.rngs = { ...p.rngs, val: Math.imul(k + 1, 0x9e3779b1) | 0 }; const q = SIM.spotFor(s, 'samla', p); return SIM.tileOf(q.x, q.y); });
+      const dit = (l: number[], o: number) => l.filter(i => areaOf(i % W, Math.floor(i / W)) === o).length;
+      // hur ofta a berättar om vart och ett av snåren på N samtal, varje gång för en som inget vet
+      const berattat = (A: number[]) => { const ggr = A.map(() => 0), l0 = structuredClone(a.lardomar!); for (let i = 0; i < N; i++) { b.lardomar = []; a.lardomar = structuredClone(l0); SIM.share(s, a, b, rel(), slag); A.forEach((o, j) => { if (SIM.findL(b, 'samla', o)) ggr[j]!++; }); } a.lardomar = l0; return ggr; };
+      // snåret med saker i dag som lyssnaren oftast går till, bortom det som syns från byn och från hen själv, och ett rikt snår långt från det som är värt ungefär lika mycket
+      const ggr = new Map<number, number>();
+      const finns = SIM.sakerFor(s, 'samla'), saker = Array.from({ length: W * H }, (_, i) => i).filter(i => finns(i) > 0);
+      for (const i of val(b)) if (avst.at(i) > SIM.FANGST.syn && saker.some(j => Math.hypot(j % W - i % W, Math.floor(j / W) - Math.floor(i / W)) <= 4) && !SIM.sees(s, b, i % W, Math.floor(i / W))) ggr.set(i, (ggr.get(i) ?? 0) + 1);
+      if (!ggr.size) continue; // inga saker låg vid snåren hen väljer den dagen
+      const [i0] = [...ggr].sort((x, y) => y[1] - x[1])[0]!, tx = i0 % W, ty = Math.floor(i0 / W), T0 = areaOf(tx, ty);
+      const prov = (x: number, y: number) => { a.lardomar = []; SIM.observe(s, a, 'samla', x, y); return a.lardomar[0]!; }, g0 = prov(tx + 0.5, ty + 0.5).g!;
+      let rik: { x: number; y: number; d: number } | undefined;
+      for (let o = 0; o < (W / SIM.AREA) * (H / SIM.AREA); o++) { const q = SIM.areaCenter(o); if (Math.hypot(q.x - tx, q.y - ty) < 4 * SIM.AREA) continue; const l = prov(q.x, q.y), d = Math.abs(l.v - g0); if (l.v === l.g && (!rik || d < rik.d)) rik = { x: q.x, y: q.y, d }; }
+      const R0 = areaOf(rik!.x, rik!.y);
+      a.lardomar = []; SIM.observe(s, a, 'samla', tx + 0.5, ty + 0.5); SIM.observe(s, a, 'samla', rik!.x, rik!.y);
+      const rikt = structuredClone(SIM.findL(a, 'samla', T0)!);
+      // snåret plockas tomt, med trakten runt det
+      SIM.takeFrom(s, 'samla', tx + 0.5, ty + 0.5, 0.01);
+      const d = takenOf(s); for (let i = 0; i < W * H; i++) if (Math.hypot(i % W - tx, Math.floor(i / W) - ty) <= 14) for (const j of lager) if (d[j]) { d[j]![i] = 1; SIM.tagits(s, j, i); }
+      SIM.plockad(s, a, 'samla', tx + 0.5, ty + 0.5);
+      const plockat = berattat([T0, R0]); // hen har själv plockat det tomt
+      a.lardomar = a.lardomar!.filter(l => l.a !== T0); SIM.observe(s, a, 'samla', tx + 0.5, ty + 0.5);
+      const funnet = berattat([T0, R0]), nyhet = !!SIM.findL(a, 'samla', T0)!.ny; // hen fann det tomt och visste inget om det
+      const jamn = ([t, r]: number[]) => r! >= 60 && t! > r! * 0.7 && t! < r! * 1.4;
+      if (jamn(plockat) && jamn(funnet) && !nyhet) lika++;
+      // verkan: c har inget hört, b hör om det en timme senare
+      const sett = s.now; s.now += SIM.HOUR;
+      b.lardomar = []; const fore = dit(val(b), T0); c.rngs = structuredClone(b.rngs); const cFore = val(c);
+      a.lardomar = a.lardomar!.filter(l => l.a === T0);
+      for (let i = 0; i < 500 && !SIM.findL(b, 'samla', T0); i++) SIM.share(s, a, b, rel(), slag);
+      const lb = SIM.findL(b, 'samla', T0), efter = dit(val(b), T0);
+      if (lb && lb.t === sett && lb.src === a.id && lb.led === 1 && lb.v < 0.1 && lb.c < a.lardomar[0]!.c) minns++;
+      if (fore > 0 && efter < fore) sallan++;
+      if (!c.lardomar!.length && JSON.stringify(val(c)) === JSON.stringify(cFore) && dit(cFore, T0) > 0) ovetande++;
+      textD.push(`by ${fro}: ${fore} till ${efter}`);
+      // snåret växer tillbaka: a har inte varit där sedan dess, och det rika är det enda som är värt att berätta
+      const tom = a.lardomar[0]!; let dygn = 0;
+      while (SIM.hoped(s, tom) < 0.95 * tom.g! && dygn < 60) { s.now += SIM.DAY; dygn++; }
+      a.lardomar = [tom, { ...rikt, a: R0, c: tom.c, t: s.now }];
+      const sen = berattat([T0, R0]);
+      SIM.tell(s, a, b, tom, rel()); const hor = SIM.hoped(s, SIM.findL(b, 'samla', T0)!) / tom.g!;
+      if (dygn > 0 && sen[1]! >= 60 && sen[0]! < sen[1]! * 0.2 && hor > 0.9) vuxit++;
+      n++; text.push(`by ${fro}: ${plockat.join('/')} och ${funnet.join('/')}`); textV.push(`by ${fro}: ${sen.join('/')} efter ${dygn} dygn`);
+    }
+    // alla slag av fynd: ett tomt jaktområde och fiskevatten väger som ett rikt, och lika mycket som förut när det är rikt
+    const s = byMedMat(1, 14, 0.5), [a, b] = living(s) as [Person, Person], h = SIM.HOUR, L = (k: SIM.LKind, v: number, t: number, o: Partial<SIM.Lardom> = {}): SIM.Lardom => ({ k, a: 5, v, g: 1.2, c: 1, t, led: 0, ...o });
+    const slagen = (Object.keys(SIM.LARDOMAR) as SIM.LKind[]).filter(k => SIM.LARDOMAR[k].fynd);
+    const alla = slagen.every(k => SIM.berattVikt(s, L(k, 0, s.now)) === 1.2 && SIM.berattVikt(s, L(k, 1.2, s.now)) === 1.2 && SIM.berattVikt(s, L(k, 0, s.now - 100 * SIM.DAY)) < 0.2);
+    // det som sågs senast gäller, och det berättade med sin säkerhet
+    const hor = (egen: SIM.Lardom, hort: SIM.Lardom) => { a.lardomar = [hort]; b.lardomar = [egen]; SIM.tell(s, a, b, hort, { op: 60 } as never); return SIM.findL(b, 'samla', 5)!; };
+    const t = s.now, nyEgen = [0.05, 1].map(c => hor(L('samla', 1.2, t - h, { c }), L('samla', 0, t - 3 * h, { ny: t - 3 * h }))), gamEgen = [0.05, 1].map(c => hor(L('samla', 1.2, t - 3 * h, { c }), L('samla', 0, t - h)));
+    // och detsamma när lyssnaren inte sett platsen utan hört om den av någon annan (c), åt båda hållen: tomt mot rikt och rikt mot tomt
+    const c = living(s)[2]!, hord = (v: number, tt: number, sak: number) => L('samla', v, tt, { c: sak, src: c.id, led: 1 });
+    const par = [[0, 1.2], [1.2, 0]].flatMap(([v, w]) => [0.05, 0.5, 1].map(sak => ({ v: v!, w: w!, sak })));
+    const nyHord = par.map(({ v, w, sak }) => ({ v, sak, l: hor(hord(v, t - h, sak), L('samla', w, t - 10 * h, { ny: t - 10 * h })) }));
+    const gamHord = par.map(({ v, w, sak }) => ({ w, l: hor(hord(v, t - 10 * h, sak), L('samla', w, t - h)) }));
+    const igen = [0.05, 0.5].map(sak => ({ sak, l: hor(hord(0, t - h, sak), L('samla', 0, t - h)) }));
+    const visa = (l: SIM.Lardom) => `${l.v.toFixed(2)} med säkerheten ${l.c.toFixed(2)}, sett för ${((t - l.t) / h).toFixed(1)} timmar sedan`;
+    return [
+      [`det tomma snåret berättas ungefär lika ofta som det rika, också när det inte är en nyhet (tomt/rikt på ${N} samtal, när hen själv plockat det och när hen funnit det: ${text.join('; ')})`, n === 5 && lika === n],
+      [`lyssnaren minns det som tomt, med tiden det sågs, den som berättade och mindre säkert (${minns} av ${n} byar)`, n === 5 && minns === n],
+      [`och går dit mer sällan (av hundra val: ${textD.join('; ')})`, n === 5 && sallan === n],
+      [`den som inte hört om det vet inget och går dit som förut (${ovetande} av ${n} byar)`, n === 5 && ovetande === n],
+      [`ett snår som vuxit tillbaka berättas inte som tomt (det som var tomt/det rika: ${textV.join('; ')})`, n === 5 && vuxit === n],
+      [`det gäller alla slag av fynd (${slagen.join(', ')})`, slagen.length >= 3 && alla],
+      ['det hen själv sett senare gäller före det hen hör, hur säker hen än är', nyEgen.every(l => l.v === 1.2 && l.t === t - h && l.src === undefined && l.ny === undefined)],
+      ['det hen hör som är nyare än det hen själv sett gäller, med sin säkerhet', gamEgen.every(l => l.v === 0 && l.t === t - h && l.src === a.id && l.led === 1 && l.c < 0.85)],
+      [`det hen hört som är nyare gäller före en äldre berättelse, åt båda hållen (hört tomt, hör rikt: ${visa(nyHord[1]!.l)}; hört rikt, hör tomt: ${visa(nyHord[4]!.l)})`, nyHord.every(({ v, sak, l }) => l.v === v && l.t === t - h && l.c === sak && l.g === 1.2 && l.src === c.id && l.led === 1 && l.ny === undefined)],
+      [`och det hen hör som är nyare ersätter det hen hört förut, med sin säkerhet och den som berättade (hört tomt, hör rikt: ${visa(gamHord[1]!.l)}; hört rikt, hör tomt: ${visa(gamHord[4]!.l)})`, gamHord.every(({ w, l }) => (w ? l.v > 0.8 : l.v === 0) && l.t === t - h && l.src === a.id && l.led === 1 && l.c === gamHord[0]!.l.c && l.c > 0.2 && l.c < 0.85)],
+      ['samma iakttagelse hörd igen gör det hen hört säkrare, med samma tid', igen.every(({ sak, l }) => l.v === 0 && l.t === t - h && l.c > sak)],
+    ];
+  },
+};
+
+// flera byar, var och en i en egen process (bymat.ts), för en enda by skiljer upp till en tredjedel åt endera hållet
+// maten i byar med 14 invånare efter sju timmar (dygn den räcker), mätt med bymat.ts på koden före steget (frö: dygn)
+const MAT_FORE: Record<number, number> = { 1: 12.21, 2: 15.97, 3: 18.37, 4: 16.68, 5: 18.26, 6: 16.30, 7: 17.28, 8: 18.24, 9: 16.34, 10: 16.42, 11: 15.67, 12: 12.34, 13: 18.02, 14: 15.74, 15: 16.68, 16: 14.54 };
+SCENARIER.bartombyar = {
+  text: 'Steg 16.3.539: på spelets karta går i byar med 50 invånare högst en tiondel av arbetstiden till tomma turer när färre än 20 saker ligger kvar, och byar med 14 invånare har inte mindre mat efter sju timmar än före steget (högst en tiondel)',
+  env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, lang: true,
+  kor: async () => {
+    const { korJson, pool } = await import('../pool');
+    const liten = Object.keys(MAT_FORE).map(Number), stor = [1, 2, 3, 4], jobb = [...stor.map(f => [50, f]), ...liten.map(f => [14, f])];
+    const svar: Record<string, { mat: number; tomt: number; arbete: number }> = {};
+    await pool(jobb.map(([antal, fro]) => async () => { svar[`${antal} ${fro}`] = await korJson('bymat.ts', [String(antal), String(fro)], `byn med ${antal} invånare (frö ${fro})`); }), 4);
+    const S = stor.map(f => svar[`50 ${f}`]), L = liten.map(f => ({ f, nu: svar[`14 ${f}`].mat })), summa = (l: number[]) => l.reduce((a, n) => a + n, 0);
+    const tomt = summa(S.map(q => q.tomt)), arbete = summa(S.map(q => q.arbete)), nu = summa(L.map(q => q.nu)), fore = summa(L.map(q => MAT_FORE[q.f]!));
+    return [
+      [`50 invånare: ${(100 * tomt / Math.max(1, arbete)).toFixed(1)} % av arbetstiden går till tomma turer när färre än 20 saker ligger kvar (${S.map(q => (100 * q.tomt / Math.max(1, q.arbete)).toFixed(1)).join(', ')})`, S.every(q => q.arbete > 0) && tomt <= arbete / 10],
+      [`14 invånare: maten räcker ${(nu / liten.length).toFixed(1)} dygn efter sju timmar, mot ${(fore / liten.length).toFixed(1)} före steget (${L.map(q => `by ${q.f}: ${q.nu.toFixed(1)} mot ${MAT_FORE[q.f]!.toFixed(1)}`).join(', ')})`, nu >= fore * 0.9],
+    ];
   },
 };

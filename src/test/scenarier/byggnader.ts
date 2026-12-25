@@ -692,7 +692,8 @@ SCENARIER.verkstad = {
   text: 'Rummets funktion (steg 2.2.17): ett rum får sin funktion av det som står i det. När byn vill bygga en slöjdbänk men sovsalarna är fulla planerar den en verkstad åt den, och en sovsal som ingen sover i men där en station står rivs inte (steg 16.3.82: huset används)',
   // utan rutor för rymd blir sovsalen precis full: alla har en sovplats och inget golv blir över (steg 9.2.36). Scenariot prövar en
   // slöjdbänk: byn som saknar kläder vill annars ha en till (steg 12.1.150), och den andra som byggs i verkstaden stänger den första ute
-  env: { BALANS: 'hus.sovFast=0,station.hinner=100000' },
+  // (bänken går före stubbarna och virket: annars avgör slumpen om den byggs upp igen inom två timmar)
+  env: { BALANS: 'hus.sovFast=0,station.hinner=100000,projekt.flatarbank=30' },
   kor: () => {
     const { HUS, stationDef, inneUtanPlats, rumTaggar, sovKvar, stationerOf, stationRum, stationSite, isKlar } = SIM;
     // en by med en sovsal som är så full att slöjdbänken inte får plats där, där alla kan bygga en slöjdbänk
@@ -727,7 +728,8 @@ SCENARIER.verkstad = {
     // en slöjdbänk som står ute (byggd före v59) bärs in när ett hus har plats; slaktbänken står alltid ute (Björn, efter v64)
     const u = cloneState(s), ut = stationerOf(u).find(r => r.id === t?.id), ute = stationSite(u, 'slaktbank');
     if (ut && ute) { ut.x = ute.x; ut.y = ute.y; delete ut.inne; delete ut.rot; u.byggV = (u.byggV ?? 0) + 1; }
-    for (const r of living(u)) r.task = undefined;
+    klockan(u, 10); // på dagen: bänken blir klar när som helst på dygnet, och på natten sover de som ska bära
+    for (const r of living(u)) Object.assign(r, { task: undefined, hunger: 1, torst: 1, toa: 1, warm: 1, rest: 1, somn: 1, social: 1 });
     // stationernas takt ser att bänken står ute; den som orkar bär in den, annars plockas den isär och byggs inne (steg 16.1.159)
     SIM.stepStationer(u);
     const isar = !!ut?.isar, inne = () => stationerOf(u).find(r => r.k === 'flatarbank' && isKlar(r) && !!r.inne && stationRum(u, r)?.hus === B?.id);

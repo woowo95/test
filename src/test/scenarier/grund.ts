@@ -632,28 +632,29 @@ SCENARIER.flinta = {
   },
 };
 
+// en olycka långt från byn: de som såg den och de närmaste blir rädda. Ger hur många som är rädda för platsen just då
+export const olycka = (s: State) => {
+  const f = getMap(s.seed).fire, offer = living(s)[0], vittne = living(s)[2];
+  offer.x = vittne.x = Math.min(W - 2, f.x + 14); offer.y = vittne.y = f.y;
+  offer.died = s.now;
+  fearPlace(s, offer, 'under en jakt');
+  const a = areaOf(offer.x, offer.y);
+  return () => living(s).filter(p => findL(p, 'fara', a)).length;
+};
+// hur lärdomarna och rädslan sprids skiljer mycket mellan byar, så det mäts i flera, var och en i en egen process (bykunskap.ts)
+const KUNSKAPSBYAR = [1, 2, 3, 4, 5];
 SCENARIER.kunskap = {
   lang: true,
   text: 'Var och en minns var det finns mat och flinta, berättar det för andra (ibland överdrivet), glömmer med tiden och blir rädd för platser där någon dött',
-  kor: () => {
+  kor: async () => {
+    const { korJson, pool } = await import('../pool');
+    const byar = pool(KUNSKAPSBYAR.map(f => () => korJson<{ genast: number; radd: number; hort: number; led2: number }>('bykunskap.ts', [String(f)], `kunskapsbyn (frö ${f})`)), 4);
     const s = createState(32, START); // by 31 svälter ihjäl under den långa första vårtiden sedan kalendern kom (1.5.2)
     const ute = living(s).filter(p => (p.lardomar?.length ?? 0) > 0).length;
-    // en olycka långt från byn: de som såg den och de närmaste blir rädda
-    const f = getMap(s.seed).fire, offer = living(s)[0], vittne = living(s)[2];
-    offer.x = vittne.x = Math.min(W - 2, f.x + 14); offer.y = vittne.y = f.y;
-    offer.died = s.now;
-    fearPlace(s, offer, 'under en jakt');
-    const a = areaOf(offer.x, offer.y), radd0 = living(s).filter(p => findL(p, 'fara', a)).length;
+    olycka(s);
     // ingen förgiftning: svampkunskapen sprids genom samtal från en som kan
     const larare = living(s)[3]; larare.kunskap = { svamp: { v: 1, t: s.now } };
-    let led2 = 0, hort = 0, radd = 0; // hörda lärdomar och rädsla räknas under hela tiden eftersom de också glöms
-    kor(s, 8 * 24, s => {
-      const l = living(s).flatMap(p => p.lardomar ?? []);
-      led2 = Math.max(led2, l.filter(l => (l.led ?? 0) >= 2).length); hort = Math.max(hort, l.filter(l => l.src !== undefined).length);
-      radd = Math.max(radd, living(s).filter(p => findL(p, 'fara', a)).length);
-    });
-    // i andra hand: i en så liten by (och efter olyckan) händer det inte alltid på 8 dygn; då prövas två vanliga byar till
-    for (const fro of led2 > 0 ? [] : [6, 9]) { const u = createState(fro, START); kor(u, 8 * 24, u => { led2 = Math.max(led2, living(u).flatMap(p => p.lardomar ?? []).filter(l => (l.led ?? 0) >= 2).length); }); if (led2 > 0) break; }
+    kor(s, 8 * 24);
     const L = living(s);
     const kan = L.filter(p => p !== larare && kn(p, 'svamp') > 0.1).length;
     const fel = L.flatMap(p => (p.lardomar ?? []).map(l => describe(s, l).wrong)).filter(Boolean).length;
@@ -662,14 +663,53 @@ SCENARIER.kunskap = {
     for (const p of [m1, m2]) p.lardomar = [{ k: 'samla', a: 0, v: 0.5, c: 1, t: s.now, led: 0 }];
     forget(s, 72);
     const c1 = m1.lardomar?.[0]?.c ?? 0, c2 = m2.lardomar?.[0]?.c ?? 0;
+    const B = await byar, hort = B.reduce((n, b) => n + b.hort, 0) / B.length, spred = B.filter(b => b.radd > b.genast).length;
     return [
       [`ingen minns några platser från början (${ute} personer gör det)`, ute === 0],
-      [`lärdomar sprids i samtal (upp till ${hort} hörda, ${led2} i andra hand eller längre)`, hort > 10 && led2 > 0],
+      [`lärdomar sprids i samtal (upp till ${hort.toFixed(1)} hörda i snitt i ${B.length} byar: ${B.map(b => b.hort).join(', ')}; i andra hand eller längre: ${B.map(b => b.led2).join(', ')})`, hort > 10 && B.some(b => b.led2 > 0)],
       [`glömska (${s.stat?.glomt ?? 0} lärdomar glömda)`, (s.stat?.glomt ?? 0) > 0],
       [`bra minne glömmer långsammare (säkerhet efter tre dygn ${c1.toFixed(2)} mot ${c2.toFixed(2)})`, c1 > c2 && c2 < 0.9],
-      [`rädsla efter olyckan: ${radd0} genast, upp till ${radd} under åtta dygn`, radd0 >= 1 && radd > radd0],
+      [`rädslan efter olyckan sprids till fler än dem som blev rädda genast i ${spred} av ${B.length} byar (rädda genast och som mest samtidigt under fyra dygn: ${B.map(b => `${b.genast} och ${b.radd}`).join(', ')})`, B.every(b => b.genast >= 1) && spred > B.length / 2],
       [`svampkunskap sprids utan förgiftning (${kan} har lärt sig)`, kan >= 2],
       [`spelaren ser lärdomar som inte stämmer (${fel})`, fel > 0],
+    ];
+  },
+};
+
+// vad den som berättar väljer att berätta om (share, steg 16.3.573): N samtal, varje gång med en som inget vet
+SCENARIER.samtalsslag = {
+  text: 'Steg 16.3.573: den som berättar väljer först slaget av lärdom och sedan vilken. Den som minns 39 platser berättar lika ofta om en fara som den som minns en av varje slag, en färsk fara berättas oftare än samma fara tio dygn senare, också den man bara hört om, och en blek fara mer sällan. Bland platserna berättas de rika mest, och de tomma som brukar vara rika lika ofta',
+  kor: () => {
+    const N = 6000, slag = SIM.SAMTALSSLAG['berättelse'], s = createState(1, START), [a, b] = living(s);
+    s.now += 20 * DAY; const nu = s.now;
+    const L = (k: SIM.LKind, o: number, v: number, x: Partial<SIM.Lardom> = {}): SIM.Lardom => ({ k, a: o, v, c: 1, t: nu, led: 0, ...x });
+    const fara = (dygn: number, x: Partial<SIM.Lardom> = {}) => L('fara', 7, SIM.MINNE.radslaSett, { t: nu - dygn * DAY, om: 'Ulf dog under en jakt där', ...x });
+    // vad lyssnaren fick höra: andelen av berättelserna, per lärdom
+    const hor = (l0: SIM.Lardom[]) => {
+      const ggr: Record<string, number> = {}; let n = 0;
+      for (let i = 0; i < N; i++) { a.lardomar = structuredClone(l0); b.lardomar = []; SIM.share(s, a, b, { op: 60 } as never, slag); for (const l of b.lardomar ?? []) { n++; ggr[l.k] = (ggr[l.k] ?? 0) + 1; ggr[`${l.k} ${l.a}`] = (ggr[`${l.k} ${l.a}`] ?? 0) + 1; } }
+      return { n, del: (k: string) => (ggr[k] ?? 0) / Math.max(1, n) };
+    };
+    const nara = (x: number, y: number) => Math.abs(x - y) < 0.05, pc = (x: number) => `${(100 * x).toFixed(0)} %`;
+    // samma slag i båda minnena, en plats av varje mot tretton: det är antalet som skiljer
+    const SLAG = ['samla', 'jakt', 'fiske'] as const, platser = (n: number) => SLAG.flatMap(k => Array.from({ length: n }, (_, i) => L(k, 10 + i, 1)));
+    const fa = hor([fara(0), ...platser(1)]), manga = hor([fara(0), ...platser(13)]), gomd = hor([...platser(13), fara(0)]);
+    const gamFa = hor([fara(10), ...platser(1)]), gamManga = hor([fara(10), ...platser(13)]), blek = hor([fara(10, { c: 0.3 }), ...platser(13)]);
+    // samma sak för platserna: många faror tränger inte undan dem
+    const faror = hor([...Array.from({ length: 13 }, (_, i) => fara(10, { a: 10 + i })), ...platser(1)]);
+    // den som hört om faran minns när den hände: lika färsk, och sedan lika gammal, som hos den som såg den
+    a.lardomar = [fara(1)]; b.lardomar = []; SIM.tell(s, a, b, a.lardomar[0], { op: 60 } as never);
+    const hord = SIM.findL(b, 'fara', 7)!, V = () => [SIM.berattVikt(s, fara(1)), SIM.berattVikt(s, hord)], farsk = V(); s.now += 1.5 * DAY; const sedan = V(); s.now = nu;
+    // bland platserna av ett slag, som förut: efter hur mycket de säger
+    const P = hor([L('samla', 1, 1.2, { g: 1.2 }), L('samla', 2, 0, { g: 1.2 }), L('samla', 3, 0.3, { g: 0.3 })]), [rik, tom, fattig] = [1, 2, 3].map(i => P.del(`samla ${i}`));
+    return [
+      [`den som minns 39 platser berättar om en färsk fara lika ofta som den som minns tre (${pc(manga.del('fara'))} mot ${pc(fa.del('fara'))} av ${fa.n} berättelser), var i minnet den än ligger (${pc(gomd.del('fara'))})`, fa.n > N / 5 && fa.del('fara') > 0.2 && nara(manga.del('fara'), fa.del('fara')) && nara(gomd.del('fara'), fa.del('fara'))],
+      [`och om en gammal fara (${pc(gamManga.del('fara'))} mot ${pc(gamFa.del('fara'))})`, gamFa.del('fara') > 0.1 && nara(gamManga.del('fara'), gamFa.del('fara'))],
+      [`den som minns tretton faror berättar om platserna lika ofta som den som minns en (${pc(1 - faror.del('fara'))} mot ${pc(1 - gamFa.del('fara'))})`, nara(faror.del('fara'), gamFa.del('fara'))],
+      [`en färsk fara berättas oftare än samma fara tio dygn senare (${pc(manga.del('fara'))} mot ${pc(gamManga.del('fara'))})`, manga.del('fara') > gamManga.del('fara') + 0.08],
+      [`och en blek fara mer sällan än en säker (${pc(blek.del('fara'))} mot ${pc(gamManga.del('fara'))})`, blek.del('fara') > 0 && blek.del('fara') < gamManga.del('fara') - 0.08],
+      [`den som hört om faran minns när den hände: den väger lika mycket som för den som såg den, färsk (${farsk.join(' och ')}) och sedan (${sedan.join(' och ')}), och är ingen rättelse`, hord.src === a.id && hord.t === nu - DAY && hord.ny === undefined && farsk[0] === farsk[1] && sedan[0] === sedan[1] && farsk[0] > sedan[0]],
+      [`bland platserna berättas den rika oftare än den fattiga, och den tomma som brukar vara rik lika ofta (rik ${pc(rik)}, tom ${pc(tom)}, fattig ${pc(fattig)})`, nara(rik, tom) && fattig > 0 && fattig < rik / 2],
     ];
   },
 };

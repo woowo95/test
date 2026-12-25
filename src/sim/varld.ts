@@ -450,6 +450,9 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [104, 'tingen på marken ligger på hela rutor: ett baner som föll i striden låg förut på en plats med decimaler, och den som skulle bära in det hittade det aldrig', s => {
     for (const t of [...s.ting ?? [], ...s.gastTing ?? []]) if (t.x !== undefined && t.y !== undefined) { t.x = Math.floor(t.x); t.y = Math.floor(t.y); }
   }],
+  [105, 'en väckt bys minnesbild säger hur mycket mer än raden byn var värd (steg 16.3.482), i stället för vad byn var värd', s => {
+    for (const r of s.varld?.rader ?? []) { const m = r.minne as (NonNullable<typeof r.minne> & { varde?: number }) | undefined; if (m?.varde !== undefined && m.tal) m.over = m.varde - m.tal.rikedom; delete m?.varde; }
+  }],
 ];
 const SVAMP_ORD = (t: string) => t.replace(/flugsvamp/g, 'giftsvamp').replace(/Flugsvamp/g, 'Giftsvamp');
 // ordet byts i alla nycklar och texter i det sparade; finns den nya nyckeln redan läggs talen ihop

@@ -914,7 +914,7 @@ function ringSpot(s: State, k: string, occ: Occ) {
 // längre ut, där det inte räknas (steg 15.1.45)
 // setAmount sätter förrådet: det som läggs då ligger alltid där det räknas (satter)
 let satter = false;
-// ... och det som flyttas inom förrådet (urForradet, steg 16.3.480)
+// ... och det en väckt by minns att den hade i förrådet (minnetsForrad i vackt.ts, steg 16.3.482), och det som flyttas inom förrådet (urForradet, steg 16.3.480)
 export function iForradet(f: () => void) { const f0 = satter; satter = true; try { f(); } finally { satter = f0; } }
 // lyft: högen som bärs (flyttTill): rutan den låg på är inte upptagen av den
 function besideSpot(s: State, k: string, occ: Occ, lyft?: { x: number; y: number; k: string }) {
@@ -1164,6 +1164,8 @@ function taBort(s: State, k: string, v: number) {
 export function addTo(s: State, k: string, n: number) { if (n > 0) place(s, k, n, 1); else if (n < 0) takeProp(s, k, -n); }
 // lägg n av slaget k i förrådet; ag = vems det är (jämkat till n), resten är byns
 export function put(s: State, k: string, n: number, ag?: Del, c = 1) { place(s, k, n, c, ag && shareOf(ag, n)); }
+// samma sak på rutan at, om den hör till förrådet och har plats, annars där det får plats (minnesbildens högar, steg 16.3.482)
+export function laggPa(s: State, k: string, n: number, c: number, at: { x: number; y: number }, ag?: Del) { place(s, k, n, c, ag && shareOf(ag, n), at); }
 // p skaffade n av slaget k och lade det rakt i förrådet: det är hens eller den hens hen arbetar åt (egendom.ts, tjanst.ts), utom det hen ger byn (delning.ts)
 // I hela saker (steg 2.10.7): arbetet räknas hos p tills det blivit en hel sak (arbete)
 // n hela saker av slaget k läggs i förrådet, ägda av personen agare (eller byns), till exempel bytet från en resa (steg 11.5.9)

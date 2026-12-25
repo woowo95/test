@@ -26,6 +26,7 @@ import { insjukna } from './sjukdom';
 import { NARA } from './nara';
 import { vildboKrok } from './vildbo';
 import type { Djur } from './djur';
+import { gridOf } from './byggnad';
 export { vildboKrok } from './vildbo';
 
 // ---------- balanstal (regel 8) ----------
@@ -646,7 +647,8 @@ export function richness(s: State, k: Lager, x: number, y: number) {
 // richness på land för lagren js, för den som frågar om många rutor på en gång utan att något i byn ändras emellan (sakerLasare i
 // steg.ts): lägret, uttaget, årstiden och mönstren hämtas en gång. rik(n, i) är exakt richness för lagret js[n] på rutan i; ett
 // lager i vattnet eller med djur (narvaro) räknas som vanligt
-export function richnessFor(s: State, js: readonly FyndId[]): (n: number, i: number) => number {
+// orord: som om inget tagits på rutan (ett enkelt lager)
+export function richnessFor(s: State, js: readonly FyndId[], orord = false): (n: number, i: number) => number {
   const enkel = js.map(j => !FYND[j].vatten && !narvaro[j]), lager = bynsAvstand(s), tiles = getMap(s.seed).tiles, d = takenOf(s);
   const sa: number[] = [], mo: (Float32Array | undefined)[] = [];
   return (n, i) => {
@@ -654,9 +656,26 @@ export function richnessFor(s: State, js: readonly FyndId[]): (n: number, i: num
     if (!enkel[n]) return richness(s, j, i % W + 0.5, Math.floor(i / W) + 0.5);
     if (iLagretI(lager, tiles, i)) return 0;
     const t = d[j], cap = f.bas(s, i, f.monster ? (mo[n] ??= monsterOf(s, j).m)[i] : 1); // capUte, sedan årstiden, som vaxerUte
-    return 0 + (0 + cap * (sa[n] ??= sasong(s, j))) * (t ? 1 - t[i] : 1); // summorna i vaxerUte och fyndAt börjar på 0
+    return 0 + (0 + cap * (sa[n] ??= sasong(s, j))) * (t && !orord ? 1 - t[i] : 1); // summorna i vaxerUte och fyndAt börjar på 0
   };
 }
+// plockas det handlingen k samlar som hela saker på rutorna (fältet saker i FYND: bären och rötterna)? Djuren och fisken gör det inte
+export const somSaker = (k: Lager) => lagren(k).every(j => FYND[j].saker !== undefined);
+// sakerna på rutan i för den som samlar k (sakerPaRutan i steg.ts frågar samma formel per slag), för den som frågar om många rutor på
+// en gång utan att något i byn ändras emellan: väggarna, dygnet och det som gäller hela kartan hämtas en gång. orord: de saker som
+// låg där i dag innan någon plockade
+export function sakerFor(s: State, k: Lager, orord = false): (i: number) => number {
+  const js = lagrenPa(k), rik = richnessFor(s, js, orord), solid = gridOf(s).solid, dag = Math.floor(s.now / DAY);
+  return i => {
+    if (solid[i] === 1) return 0;
+    let sum = 0;
+    for (let n = 0; n < js.length; n++) { const f = FYND[js[n]]; sum += helaSaker(s, n, i, dag, rik(n, i) / f.topp * (f.saker ?? 1)); }
+    return sum;
+  };
+}
+// den del av dygnets saker som ligger kvar på rutorna man ser (steg 16.3.539): nu av orörda. Undefined när ingen sak låg där i dag: då
+// säger de inget om vad som är kvar, och platsen är värd sin rikedom, aldrig räknad som tom
+export const kvarDel = (nu: number, ororda: number) => ororda > 0 ? Math.min(1, nu / ororda) : undefined;
 // richness för en handling som tar ur flera lager (bär och rötter), och lagrens egna värden (r, samma ordning som lagren),
 // så att takeFrom kan dela uttaget utan att räkna om dem. Summan är exakt den richness ger när inget lager har djur
 // eller vatten; annars räknas den som vanligt och r saknas
@@ -669,6 +688,9 @@ export function richnessDelar(s: State, k: Lager, x: number, y: number): { rich:
 // hur många gånger byn tagit ur kartan: gränssnittet ritar om den när det ändrats (simuleringen läser det aldrig)
 const plock = new WeakMap<State, number>();
 export const plockOf = (s: State) => plock.get(s) ?? 0;
+const uttagen = new WeakMap<State, number>(); // en siffra som ändras när uttaget gör det (också när det växer tillbaka): nyckeln för det som räknas ur sakerna som ligger kvar (prospect)
+const nyttUttag = (s: State) => { uttagen.set(s, uttagNr(s) + 1); };
+export const uttagNr = (s: State) => uttagen.get(s) ?? 0;
 // ta ur en plats: mest ur rutan, lite ur grannarna. Fisk tas ur vattnet framför stranden.
 // Tar man ur flera lager (bär och rötter) delas uttaget efter hur mycket av vart och ett som finns där (fore = de värdena,
 // från richnessDelar, om de redan är räknade)
@@ -682,7 +704,7 @@ export function takeFrom(s: State, k: Lager, x: number, y: number, amount: numbe
   k = ls[0];
   const d = takenOf(s)[k], u = FYND[k].uttag;
   if (!d || !u) return;
-  plock.set(s, plockOf(s) + 1);
+  plock.set(s, plockOf(s) + 1); nyttUttag(s);
   const cx = Math.floor(x), cy = Math.floor(y), rv = FYND[k].vatten;
   if (rv) {
     const tiles = vattenNu(s), kv = karna(rv).v; // vattnet som det är nu (torkan, istiden, översvämningen: flod.ts)
@@ -705,7 +727,7 @@ export function takeFrom(s: State, k: Lager, x: number, y: number, amount: numbe
 // en timme: platserna växer tillbaka
 // vaxt: hur fort växterna växer åter (vaxtFaktor i vader.ts: fortare i blöt mark); djuren följer inte vädret
 export function growFynd(s: State, hours: number, season: number, vaxt = 1, regn = 0) {
-  const d = takenOf(s);
+  const d = takenOf(s); nyttUttag(s);
   for (const k of UTTAG_IDS) {
     const f = Math.exp(-FYND[k].uttag!.regrow[season] * hours * (FYND[k].grupp === 'vaxter' ? vaxt : 1) * (FYND[k].regn ? regn : 1)), a = d[k]!;
     if (FYND[k].regn) for (const i of aktivOf(s, k).lista) if (iVattnetNu(s, i)) a[i] = 0; // översvämningen lämnar leran där vattnet står
@@ -720,26 +742,39 @@ export function growFynd(s: State, hours: number, season: number, vaxt = 1, regn
     L.length = w;
   }
 }
-// hur mycket de bästa platserna inom räckhåll ger just nu (snitt av de tio bästa), räknas om en gång i timmen
-const prospects = fragMinne<{ hr: number; v: Partial<Record<string, number>> }>();
-export function prospect(s: State, k: Kind) {
-  const hr = Math.floor(s.now / HOUR);
+// hur mycket de bästa platserna inom synhåll från byn ger just nu (snitt av de tio bästa), räknas om en gång i timmen. Det som plockas
+// som hela saker är värt det som växer gånger den del av dygnets saker som ligger kvar på de rutorna (steg 16.3.539): från byn vet man
+// bara det som syns därifrån (FANGST.syn). Det som växer och det som låg där i dag räknas en gång i timmen, och det som ligger kvar när
+// något tagits (uttagNr)
+interface Nara { v: number; kvar?: number; nr: number; rutor: { i: number; v: number; d: number }[]; ororda: number }
+const prospects = fragMinne<{ hr: number; v: Partial<Record<string, Nara>> }>();
+const snittTopp = (top: number[]) => { top.sort((a, b) => b - a); const n = Math.min(PLATS.toppProspekt, top.length); return n ? top.slice(0, n).reduce((a, b) => a + b, 0) / n : 0; };
+function narOmr(s: State, k: Kind): Nara {
+  const hr = Math.floor(s.now / HOUR), nr = uttagNr(s);
   let c = prospects.get(s);
   if (!c || c.hr !== hr) { c = { hr, v: {} }; prospects.set(s, c); }
-  if (c.v[k] === undefined) {
-    const f = bynsMitt(s), top: number[] = [], lager = bynsAvstand(s);
+  let q = c.v[k];
+  if (!q) {
+    const f = bynsMitt(s), lager = bynsAvstand(s), ororda = somSaker(k) ? sakerFor(s, k, true) : undefined, top: number[] = [];
+    q = c.v[k] = { v: 0, nr: -1, ororda: 0, rutor: [] };
     for (let y = Math.max(0, f.y - PLATS.dagY); y < Math.min(H, f.y + PLATS.dagY + 1); y++) for (let x = Math.max(0, f.x - PLATS.dagX); x < Math.min(W, f.x + PLATS.dagX + 1); x++) {
-      const d = lager.at(y * W + x);
+      const i = y * W + x, d = lager.at(i);
       if (d > FANGST.syn) continue;
       const v = richness(s, k, x + 0.5, y + 0.5) - d * PLATS.avstandPris;
+      if (ororda) { q.ororda += ororda(i); q.rutor.push({ i, v: vaxerAt(s, k, i), d }); }
       if (v > 0) top.push(v);
     }
-    top.sort((a, b) => b - a);
-    const n = Math.min(PLATS.toppProspekt, top.length);
-    c.v[k] = n ? top.slice(0, n).reduce((a, b) => a + b, 0) / n : 0;
+    q.v = snittTopp(top);
   }
-  return c.v[k]!;
+  if (q.ororda > 0 && q.nr !== nr) {
+    const saker = sakerFor(s, k), kvar = kvarDel(q.rutor.reduce((a, r) => a + saker(r.i), 0), q.ororda)!;
+    q.nr = nr; q.kvar = kvar; q.v = snittTopp(q.rutor.map(r => r.v * kvar - r.d * PLATS.avstandPris).filter(v => v > 0));
+  }
+  return q;
 }
+export const prospect = (s: State, k: Kind) => narOmr(s, k).v;
+// ... och den del av dygnets saker som ligger kvar där, undefined när ingen låg där och för det som inte ligger som saker (djuren och fisken)
+export const naraKvar = (s: State, k: Kind) => narOmr(s, k).kvar;
 
 // ---------- nära byn (steg 10.2.40) ----------
 // Finns saken nära byn, så att den räknas som till hands för teknikernas krav (harSak i teknik.ts)? En fråga till kartorna för

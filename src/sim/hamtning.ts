@@ -142,7 +142,10 @@ const fanns = (s: State, p: Person, slag: string[], fran?: number | Record<strin
 // det p kan få av slaget k där frågan ställs (getable, eller farTa för det som är fri), och av det som ska vara torrt bara det torra (torrVed) och det hen bär
 // (som harIn i brann.ts räknar det)
 const torrSlag = (s: State, p: Person) => { const tk = p.task; return tk && hamtasFor(tk.act)?.torr?.(s, p, tk); };
-const kanFa = (s: State, p: Person, k: string) => p.task && hamtasFor(p.task.act)?.fri ? farTa(s, p, k) + iBordan(p, k) : torrSlag(s, p) === k ? Math.min(getable(s, p, k) - iBordan(p, k), torrVed(s, k)) + iBordan(p, k) : getable(s, p, k);
+// fri gäller det arbetet görs med och som förblir ägarens (fisken som röks). Bränslet till stationens eld brinner upp: det fås som annan ved
+// (getable), samma fråga som valet (rokVed) och elden (elda) ställer
+const arFri = (s: State, p: Person, tk: Task, k: string) => !!hamtasFor(tk.act)?.fri && k !== eldBransle(s, p, tk);
+const kanFa = (s: State, p: Person, k: string) => p.task && arFri(s, p, p.task, k) ? farTa(s, p, k) + iBordan(p, k) : torrSlag(s, p) === k ? Math.min(getable(s, p, k) - iBordan(p, k), torrVed(s, k)) + iBordan(p, k) : getable(s, p, k);
 // det av materialet som inte finns inom räckhåll från där p står, eller i det hen bär
 // Det som ska vara en bestämd ägares (fran: kyrkans mat vid högtiden, den egna maten) finns bara om det är hens
 function saknas(s: State, p: Person, av: Record<string, number>) {
@@ -206,7 +209,7 @@ export function hamtat(s: State, p: Person, tk: Task) {
       // det som är en annan ägares (kyrkans mat vid högtiden) tas av hens, resten som vanligt
       const fk = agareAv(fran, k, tk), nf = fk === undefined ? 0 : typeof fran === 'object' ? Math.min(v, Math.ceil(fran[k]![1] - (tk.ag?.[k]?.[fk] ?? 0) - 1e-9)) : v;
       const had = tk.items?.[k] ?? 0, ut: Uttag = { blot: 0, hela: true, torr: torr === k || undefined };
-      const a = nf > 0 ? use(s, p, k, nf, true, fk, ut) : {}, b = v - sumOf(a) > 1e-9 && (typeof fran === 'object' || fk === undefined) ? h?.fri ? takeFri(s, p, k, v - sumOf(a), byns, ut) : takeMaterial(s, p, k, v - sumOf(a), byns, undefined, ut) : {};
+      const a = nf > 0 ? use(s, p, k, nf, true, fk, ut) : {}, b = v - sumOf(a) > 1e-9 && (typeof fran === 'object' || fk === undefined) ? arFri(s, p, tk, k) ? takeFri(s, p, k, v - sumOf(a), byns, ut) : takeMaterial(s, p, k, v - sumOf(a), byns, undefined, ut) : {};
       const d = helaAv(s, k, { ...a, ...Object.fromEntries(Object.entries(b).map(([o, x]) => [o, x + (a[+o] ?? 0)])) }), g = sumOf(d);
       if (g <= 1e-9) continue;
       if (k === 'ved') vedIBordan(tk, had, g, ut.blot); // den blöta veden är blöt i bördan också (steg 12.1.55)

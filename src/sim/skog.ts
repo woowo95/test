@@ -119,7 +119,7 @@ export const arSly = (g: Ground, i: number) => (g.trees[i] > 0 && g.trees[i] < F
 // Under en station tar den som ställer dit den bort busken (stationPaMarken i mark.ts), och på ett fält röjs den med fältet
 export function buskHinder(s: State): Map<number, number> {
   const g = groundOf(s), ut = new Map<number, number>();
-  for (const q of bitsOf(s)) { const i = q.y * W + q.x; if (arBuske(g, i)) ut.set(i, 1); }
+  for (const q of bitsOf(s)) if (q.b < 1) { const i = q.y * W + q.x; if (arBuske(g, i)) ut.set(i, 1); } // en färdig del hindras inte, och under en vägg går busken inte att nå
   for (const z of s.lagren ?? []) {
     const b: number[] = [];
     for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (inMap(x, y) && arBuske(g, y * W + x)) b.push(y * W + x);

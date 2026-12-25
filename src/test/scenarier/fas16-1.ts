@@ -1862,7 +1862,7 @@ SCENARIER.felrum = {
       SIM.bytFn(s, h1, 'forrad' as SIM.Fn);
       const i = (t: SIM.Station) => SIM.roomAt(s, t.x, t.y)?.hus;
       korTills(s, () => baddar.every(t => !SIM.stationerOf(s).includes(t) || i(t) !== h1.id && !t.flytt) && !!bank && !SIM.stationerOf(s).includes(bank) && (!bord || !SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id && !bord.flytt), 5 * 24 * 3600);
-      if (tva) korTills(s, () => baddar.every(t => t.ag !== undefined && !!SIM.byId(s, t.ag)), 2 * 3600); // inredningen ger varje timme bädden åt den som sover i den
+      SIM.step(s, 3600); // bädden får sin ägare vid byns timslag (inredningen), högst en timme efter att den ställts ner
       const kvar = baddar.filter(t => SIM.stationerOf(s).includes(t));
       return { s, h1, h2, baddar, bank, kvar, iH2: kvar.filter(t => h2 && i(t) === h2.id), agda: kvar.filter(t => t.ag !== undefined && SIM.byId(s, t.ag)), tillbaka: av ? SIM.amountOf(s, av[0]) - fore : 0, av, bordUt: !!bord && (!SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id) };
     };
