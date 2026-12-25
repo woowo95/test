@@ -256,3 +256,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.517 Djurfiltret visar alla vilda djur
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
+
+## Scenarierna handlarlast och kalkesten är röda sedan före 16.3.557
+
+- Båda är röda på samma rad på c3409312 (före steget) och på fceaeb53. Orsaken är inte utredd. Följ felet till systemet innan nästa publicering från grenen.
