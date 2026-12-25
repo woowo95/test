@@ -8,8 +8,8 @@ import { Act, HOUR, State, Person } from './typer';
 import { ACTS, ACT_LIST, laggRedskap, redskapTal, toolRow } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf, iSlag, isFood, isTool, sakNamn } from './saker';
 import { NORMAL, kvOf, nyKvalitet } from './kvalitet';
-import { amountOf, gain, harTillHands, iBordan, put, timKvar, use } from './lager';
-import { getable, getable1, Recept, saknatAv, takeMaterial, takeRecipe, tillHands } from './behov';
+import { amountOf, gain, iBordan, iRackhall, put, timKvar, use } from './lager';
+import { farHjalpaMed, getable, getable1, Recept, saknatAv, takeMaterial, takeRecipe, tillHands } from './behov';
 import { addDel } from './egendom';
 import { eldReserv, foretagBrist, villAv, villHaAv } from './forradsmal';
 import { type Ting, addTool, freeTools, halvOf, ledigaRedskap, ledigtTing, nTools, ownsFree, slitTing, take, tingOf, wearTool } from './agande';
@@ -219,15 +219,17 @@ export const SLAKT = DJUR.kanin.slakt; // det en kanin ger slaktad
 const knives = (s: State) => nTools(s, 'kniv');
 // så många djur av arten som finns i förrådet
 export const djurKvar = (s: State, art: Djurart) => amountOf(s, art.sak) / art.mat;
-// så många av dem som p får ta till arbetet, samma fråga som hämtningen ställer (kanFa i hamtning.ts, steg 16.3.568)
-export const djurFar = (s: State, p: Person, art: Djurart) => getable1(s, p, art.sak) / art.mat;
+// så många av dem som p får slakta eller rensa, vems de än är utom kyrkans (steg 16.3.570): valet, passets längd, hämtningen
+// (HAMTAS i hamtning.ts) och arbetet frågar samma sak. djurTillHands är de som ligger inom räckhåll och det hen bär
+export const djurFar = (s: State, p: Person, art: Djurart) => farHjalpaMed(s, p, art.sak) / art.mat;
+export const djurTillHands = (s: State, p: Person, art: Djurart) => iRackhall(p.x, p.y, () => djurFar(s, p, art));
 // p kan slakta eller rensa arten: byn har stationen om det bara görs där (viltet och fisken vid slaktbänken), det finns
 // tillräckligt, en kniv som ingen annan slaktar med (om det behövs; hen kan kniven eller äger en köpt, steg 4.5.4.16), och ingen
 // annan gör det redan
 export const canProcess = (s: State, p: Person, art: Djurart) => kanGoras(s, art.act, p) && (!art.kniv || (knows(p, 'kniv') || tingOf(s).some(t => t.agare === p.id && iSlag(t.k, 'kniv'))) && freeTools(s, p, 'kniv') >= 1) && djurFar(s, p, art) >= 1 / art.minDel && (ACTS[art.act]?.plats === 'station' ? !!stationFor(s, art.act, p) : enTill(s, art.act, p)); // en bänk rymmer sin arbetare (steg 10.2.5)
 // slakta eller rensa i hours timmar. Köttet, benet, skinnet och senorna är deras som ägde djuren, inte den som gör det
 export function bearbeta(s: State, p: Person, art: Djurart, hours: number) {
-  const n = Math.min(hours * art.timme * redskapTal(art.act, p.task?.tool).fart, harTillHands(s, p, art.sak) / art.mat); // det hen har till hands (steg 11.1.74); järnkniven tre gånger så fort (steg 12.2.6)
+  const n = Math.min(hours * art.timme * redskapTal(art.act, p.task?.tool).fart, djurTillHands(s, p, art)); // det hen har till hands (steg 11.1.74); järnkniven tre gånger så fort (steg 12.2.6)
   if (n <= 0 || art.kniv && knives(s) < 1 || !kanGoras(s, art.act)) { if (p.task) p.task.until = s.now; return; }
   const vems = stycka(s, p, art, n);
   heligtBrutet(s, p, art.art); // det heliga djuret slaktas bara i nöd (steg 10.3.15)
