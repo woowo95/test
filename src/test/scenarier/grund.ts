@@ -626,28 +626,29 @@ SCENARIER.flinta = {
   },
 };
 
+// en olycka långt från byn: de som såg den och de närmaste blir rädda. Ger hur många som är rädda för platsen just då
+export const olycka = (s: State) => {
+  const f = getMap(s.seed).fire, offer = living(s)[0], vittne = living(s)[2];
+  offer.x = vittne.x = Math.min(W - 2, f.x + 14); offer.y = vittne.y = f.y;
+  offer.died = s.now;
+  fearPlace(s, offer, 'under en jakt');
+  const a = areaOf(offer.x, offer.y);
+  return () => living(s).filter(p => findL(p, 'fara', a)).length;
+};
+// hur lärdomarna och rädslan sprids skiljer mycket mellan byar, så det mäts i flera, var och en i en egen process (bykunskap.ts)
+const KUNSKAPSBYAR = [1, 2, 3, 4, 5];
 SCENARIER.kunskap = {
   lang: true,
   text: 'Var och en minns var det finns mat och flinta, berättar det för andra (ibland överdrivet), glömmer med tiden och blir rädd för platser där någon dött',
-  kor: () => {
+  kor: async () => {
+    const { korJson, pool } = await import('../pool');
+    const byar = pool(KUNSKAPSBYAR.map(f => () => korJson<{ genast: number; radd: number; hort: number; led2: number }>('bykunskap.ts', [String(f)], `kunskapsbyn (frö ${f})`)), 4);
     const s = createState(32, START); // by 31 svälter ihjäl under den långa första vårtiden sedan kalendern kom (1.5.2)
     const ute = living(s).filter(p => (p.lardomar?.length ?? 0) > 0).length;
-    // en olycka långt från byn: de som såg den och de närmaste blir rädda
-    const f = getMap(s.seed).fire, offer = living(s)[0], vittne = living(s)[2];
-    offer.x = vittne.x = Math.min(W - 2, f.x + 14); offer.y = vittne.y = f.y;
-    offer.died = s.now;
-    fearPlace(s, offer, 'under en jakt');
-    const a = areaOf(offer.x, offer.y), radd0 = living(s).filter(p => findL(p, 'fara', a)).length;
+    olycka(s);
     // ingen förgiftning: svampkunskapen sprids genom samtal från en som kan
     const larare = living(s)[3]; larare.kunskap = { svamp: { v: 1, t: s.now } };
-    let led2 = 0, hort = 0, radd = 0; // hörda lärdomar och rädsla räknas under hela tiden eftersom de också glöms
-    kor(s, 8 * 24, s => {
-      const l = living(s).flatMap(p => p.lardomar ?? []);
-      led2 = Math.max(led2, l.filter(l => (l.led ?? 0) >= 2).length); hort = Math.max(hort, l.filter(l => l.src !== undefined).length);
-      radd = Math.max(radd, living(s).filter(p => findL(p, 'fara', a)).length);
-    });
-    // i andra hand: i en så liten by (och efter olyckan) händer det inte alltid på 8 dygn; då prövas två vanliga byar till
-    for (const fro of led2 > 0 ? [] : [6, 9]) { const u = createState(fro, START); kor(u, 8 * 24, u => { led2 = Math.max(led2, living(u).flatMap(p => p.lardomar ?? []).filter(l => (l.led ?? 0) >= 2).length); }); if (led2 > 0) break; }
+    kor(s, 8 * 24);
     const L = living(s);
     const kan = L.filter(p => p !== larare && kn(p, 'svamp') > 0.1).length;
     const fel = L.flatMap(p => (p.lardomar ?? []).map(l => describe(s, l).wrong)).filter(Boolean).length;
@@ -656,12 +657,13 @@ SCENARIER.kunskap = {
     for (const p of [m1, m2]) p.lardomar = [{ k: 'samla', a: 0, v: 0.5, c: 1, t: s.now, led: 0 }];
     forget(s, 72);
     const c1 = m1.lardomar?.[0]?.c ?? 0, c2 = m2.lardomar?.[0]?.c ?? 0;
+    const B = await byar, hort = B.reduce((n, b) => n + b.hort, 0) / B.length, spred = B.filter(b => b.radd > b.genast).length;
     return [
       [`ingen minns några platser från början (${ute} personer gör det)`, ute === 0],
-      [`lärdomar sprids i samtal (upp till ${hort} hörda, ${led2} i andra hand eller längre)`, hort > 10 && led2 > 0],
+      [`lärdomar sprids i samtal (upp till ${hort.toFixed(1)} hörda i snitt i ${B.length} byar: ${B.map(b => b.hort).join(', ')}; i andra hand eller längre: ${B.map(b => b.led2).join(', ')})`, hort > 10 && B.some(b => b.led2 > 0)],
       [`glömska (${s.stat?.glomt ?? 0} lärdomar glömda)`, (s.stat?.glomt ?? 0) > 0],
       [`bra minne glömmer långsammare (säkerhet efter tre dygn ${c1.toFixed(2)} mot ${c2.toFixed(2)})`, c1 > c2 && c2 < 0.9],
-      [`rädsla efter olyckan: ${radd0} genast, upp till ${radd} under åtta dygn`, radd0 >= 1 && radd > radd0],
+      [`rädslan efter olyckan sprids till fler än dem som blev rädda genast i ${spred} av ${B.length} byar (rädda genast och som mest samtidigt under fyra dygn: ${B.map(b => `${b.genast} och ${b.radd}`).join(', ')})`, B.every(b => b.genast >= 1) && spred > B.length / 2],
       [`svampkunskap sprids utan förgiftning (${kan} har lärt sig)`, kan >= 2],
       [`spelaren ser lärdomar som inte stämmer (${fel})`, fel > 0],
     ];
