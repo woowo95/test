@@ -6638,7 +6638,7 @@ SCENARIER.fardfart = {
 };
 
 SCENARIER.fardmat = {
-  text: 'Steg 16.3.311: färden letar mat. En färd från en by i världen letar mat en vald del av dagen som huvudbyns sällskap (fardLetaVal i fardresa.ts väger med samma poäng som letaVal, letaValAv i resa.ts), och den del av dagen den letar går den i halv fart. Färder med en som går och en portion mat ger sig av samtidigt en varm höstdag längs en väg genom skog, och jämförs med samma färd där marken inte ger någon mat att leta efter (VARLDMARK.leta 0). På en väg som båda klarar kommer den som letar fram senare; på en väg så lång att den som inte letar svälter ihjäl kommer den som letar fram med sitt folk vid liv',
+  text: 'Steg 16.3.311: färden letar mat. En färd från en by i världen letar mat en vald del av dagen som huvudbyns sällskap (fardLetaVal i fardresa.ts väger med samma poäng som letaVal, letaValAv i resa.ts), och den del av dagen den letar går den i halv fart. Färder med en som går och för lite mat (en portion, eller sju tiondelar av det vägen dit kräver) ger sig av samtidigt en varm höstdag längs vägarna genom skog på ett till fem dygn, alla vägar och inte valda efter hur det går, och jämförs med samma färd där marken inte ger någon mat att leta efter (VARLDMARK.leta 0). Fler kommer fram levande när de letar, och de som letat kommer fram senare',
   lang: true,
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!;
@@ -6653,14 +6653,14 @@ SCENARIER.fardmat = {
     // vägar genom skog (nära full takt), kortast först
     const par = byar.flatMap(r => byar.filter(g => g !== r).map(g => { const vd = SIM.vagDygn(s0, rutaAv(r), rutaAv(g), 'fots', s0.now); return { r, g, d: vd?.dygn ?? Infinity, takt: vd ? takt(vd.rutor) : 0 }; }))
       .filter(x => isFinite(x.d) && x.d >= 1 && x.takt >= 0.9 * SIM.RESA.letaPerTim * SIM.RESA.letaTid[3]!).sort((a, b) => a.d - b.d);
-    // en färd med en som går och en portion torkat kött ur by r till g; letar: marken ger mat (annars VARLDMARK.leta 0 överallt)
-    const ga = (p: typeof par[number], letar: boolean) => {
+    // en färd med en som går och mat portioner torkat kött ur by r till g; letar: marken ger mat (annars VARLDMARK.leta 0 överallt)
+    const ga = (p: typeof par[number], letar: boolean, mat: number) => {
       const s = SIM.cloneState(s0), vl = s.varld!, marker = Object.values(SIM.VARLDMARK) as { leta: number }[], fore = marker.map(m => m.leta);
       const f: SIM.RadFard = { id: 99831, fran: p.r.nr, till: p.g.nr, g: 'prydnad', n: 100, t0: s.now, t1: s.now + p.d * SIM.DAY, folk: ['A'] }; // lasten är värd att gå vidare för
       vl.farder = [f]; SIM.packaFard(s, vl, f); // bara den här färden går, så att räkningen är dess egen
       if (!f.pack) return undefined;
       for (const k of SIM.FOOD) delete f.pack[k];
-      f.pack.torrkott = 1;
+      f.pack.torrkott = mat;
       const stat0 = { ...s.stat }, vag = SIM.gaUt(s, vl, f, f.fran, f.till, 'ut'), t0 = s.now;
       let fram: number | undefined, dog: number | undefined, leta = 0;
       if (!letar) for (const m of marker) m.leta = 0;
@@ -6677,25 +6677,18 @@ SCENARIER.fardmat = {
       const nu = (k: string) => (s.stat?.[k] ?? 0) - (stat0[k] ?? 0);
       return { vag, framme: fram !== undefined && f.vg?.ruta === rutaAv(p.g), dygn: ((fram ?? dog ?? s.now) - t0) / SIM.DAY, levande: fram !== undefined ? SIM.fardAntal(f, SIM.BYHANDLING.barare) : 0, leta, hittat: nu('fard letade fram') };
     };
-    // den kortaste vägen som färden utan letande klarar, och den kortaste den svälter ihjäl på
-    let kort: { p: typeof par[number]; utan: NonNullable<ReturnType<typeof ga>> } | undefined, lang: typeof kort;
-    for (const p of par) {
-      if (kort && lang) break;
-      if (kort && p.d < kort.p.d + 0.3) continue; // längre vägar först när den korta är funnen
-      const utan = ga(p, false);
-      if (!utan?.vag) continue;
-      if (!kort && utan.framme && utan.levande > 0) kort = { p, utan };
-      else if (kort && !lang && utan.levande === 0) lang = { p, utan };
-    }
-    const med = (x: typeof kort) => x && ga(x.p, true);
-    const mk = med(kort), ml = med(lang);
-    const d = (x: ReturnType<typeof ga>) => x ? `${x.framme ? 'framme' : x.levande ? 'vände' : 'dog'} efter ${x.dygn.toFixed(2)} dygn, ${x.levande} vid liv, letade ${x.leta} av dagen och fann ${x.hittat} portioner` : 'ingen';
+    // alla vägar på ett till fem dygn, eller fyrtio jämnt fördelade efter längden, med en portion mat och med sju tiondelar av det vägen dit kräver
+    const vagar = par.filter(p => p.d <= 5), valda = vagar.length <= 40 ? vagar : Array.from({ length: 40 }, (_, i) => vagar[Math.floor(i * vagar.length / 40)]!);
+    const farder = valda.flatMap(p => [...new Set([1, Math.floor(0.7 * p.d * SIM.matPerResenar())])].filter(m => m >= 1).map(mat => ({ p, mat, utan: ga(p, false, mat), med: ga(p, true, mat) })))
+      .filter(x => x.utan?.vag && x.med?.vag).map(x => ({ ...x, utan: x.utan!, med: x.med! }));
+    const fram = (x: NonNullable<ReturnType<typeof ga>>) => x.framme && x.levande > 0, n = (f: (x: typeof farder[number]) => boolean) => farder.filter(f).length;
+    const utan = n(x => fram(x.utan)), med = n(x => fram(x.med)), raddade = n(x => fram(x.med) && !fram(x.utan)), dodade = n(x => fram(x.utan) && !fram(x.med));
+    const letat = farder.filter(x => fram(x.utan) && fram(x.med) && x.med.hittat > 0), snitt = (f: (x: typeof farder[number]) => number) => letat.reduce((a, x) => a + f(x), 0) / Math.max(1, letat.length);
     return [
-      [`en väg som färden utan letande klarar (${kort ? kort.p.d.toFixed(2) : '–'} dygn i gång) och en där den svälter ihjäl (${lang ? lang.p.d.toFixed(2) : '–'})`, !!kort && !!lang],
-      [`på den korta vägen letar färden en del av dagen och finner mat (${d(mk)})`, !!mk && mk.leta > 0 && mk.hittat > 0],
-      [`och kommer fram senare än den som inte letar (${d(kort?.utan)})`, !!mk && !!kort && mk.framme && mk.dygn > kort.utan.dygn + 1 / 24],
-      [`på den långa vägen svälter den som inte letar ihjäl (${d(lang?.utan)}), medan den som letar kommer fram med fler vid liv (${d(ml)})`, !!ml && !!lang && ml.framme && ml.levande > lang.utan.levande],
-      [`den som letar kommer fram senare än den andra dog (${ml?.dygn.toFixed(2)} mot ${lang?.utan.dygn.toFixed(2)} dygn)`, !!ml && !!lang && ml.dygn > lang.utan.dygn],
+      [`${farder.length} färder på ${valda.length} vägar på ${valda[0]?.d.toFixed(2)} till ${valda[valda.length - 1]?.d.toFixed(2)} dygn i gång; utan letande kommer en del fram levande och en del inte (${utan} av ${farder.length})`, farder.length >= 30 && utan > 0 && utan < farder.length],
+      [`en del färder letar en del av dagen och finner mat (${n(x => x.med.leta > 0)} letar, ${n(x => x.med.hittat > 0)} finner), och den som inte kan leta finner inget`, n(x => x.med.leta > 0 && x.med.hittat > 0) > 0 && farder.every(x => x.utan.hittat === 0)],
+      [`fler kommer fram levande när de letar (${med} mot ${utan}): letandet räddar ${raddade} och dödar ${dodade}`, med > utan],
+      [`de som letat och hittat mat kommer fram senare än samma färd utan letande (${snitt(x => x.med.dygn).toFixed(2)} mot ${snitt(x => x.utan.dygn).toFixed(2)} dygn, ${letat.length} färder)`, letat.length > 0 && snitt(x => x.med.dygn) > snitt(x => x.utan.dygn) + 1 / 24],
     ];
   },
 };
