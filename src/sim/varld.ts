@@ -28,6 +28,7 @@ import { hogtidForm, hogtidVarde, hogtider } from './kult';
 import { newFire } from './eld';
 import { laggGruvor } from './gruva';
 import { varldMark } from './varlden';
+import { radKrok, type VarldRad } from './radtal';
 import { tanke, tankeNyckel } from './tankar';
 import { ACTS } from './handlingar';
 import { grannarBada } from './grannat';
@@ -441,6 +442,23 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [102, 'det som hänger och torkar eller röks är hela saker (steg 16.3.534): delarna av samma sak i samma station läggs ihop, och resten blir påbörjad hos ägarna som i förrådet', s => helaHangande(s)],
   [105, 'en väckt bys minnesbild säger hur mycket mer än raden byn var värd (steg 16.3.482), i stället för vad byn var värd', s => {
     for (const r of s.varld?.rader ?? []) { const m = r.minne as (NonNullable<typeof r.minne> & { varde?: number }) | undefined; if (m?.varde !== undefined && m.tal) m.over = m.varde - m.tal.rikedom; delete m?.varde; }
+  }],
+  [106, 'rikedomen i världens rader räknar med maten (steg 16.3.455): radens rikedom, det byarna vet om den och en väckt bys minnesbild får matens värde tillagt en gång', s => {
+    const medMat = (r: Pick<VarldRad, 'tek' | 'tal'>) => { r.tal.rikedom += radKrok.matVarde(r); };
+    const rad = (r: VarldRad) => {
+      medMat(r);
+      if (r.syn) r.syn.resurser = r.tal.rikedom;
+      for (const b of r.hist ?? []) medMat({ tek: r.tek, tal: b.tal });
+      const m = r.minne;
+      if (!m?.tal) return;
+      // byn var värd raden och det däröver (over): summan är densamma, men maten är nu en del av raden
+      if (m.varor) m.husV = m.tal.rikedom - Object.values(m.varor).reduce<number>((a, n) => a + Number(n ?? 0), 0);
+      if (m.over !== undefined) m.over -= radKrok.matVarde(r, m.tal.mat);
+      medMat({ tek: r.tek, tal: m.tal });
+    };
+    for (const r of s.varld?.rader ?? []) if (r.nr !== s.varld!.huvud) rad(r); // huvudbyns rad läses ur byn, som redan räknar maten
+    if (s.vackRad) rad(s.vackRad); // en by som väcks eller är väckt
+    if (s.vackFore?.rad) medMat({ tek: s.vackFore.tek ?? [], tal: s.vackFore.rad.tal });
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

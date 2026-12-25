@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack, sattSaker } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { husPa } from './byggnader';
@@ -663,7 +663,7 @@ SCENARIER.vacktutrustning = {
     const s = createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
     const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
     const spjut = ['fiskespjut', 'flintspjut', 'jarnspjut'];
-    r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 1 && !(t.id in SIM.VAPEN)).map(t => t.id); r.tal.rikedom = 3000; // inga vapen att göra
+    r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 1 && !(t.id in SIM.VAPEN)).map(t => t.id); sattSaker(r, 3000); // inga vapen att göra
     const fore = SIM.radUtrustning(r).vapen; // byn rustas: minnet för arrayen fylls
     const b = SIM.vackBy(s, r.nr)!;
     const p = b.people.find(q => q.died === undefined && !q.gast)!;
@@ -1124,7 +1124,7 @@ SCENARIER.betalframme = {
     SIM.fardHemma(s, vl, f1, f1.t1 + SIM.HOUR);
     const hem1 = SIM.radHar(r, g);
     // 2: mottagaren kan betala hälften
-    const styck = SIM.enhet(g) * SIM.radGruppPaslag(s, mot, g);
+    const styck = SIM.enhet(g, r) * SIM.radGruppPaslag(s, mot, g);
     utan(mot); mot.tal.silver = Math.ceil(2 * styck);
     const f2 = fard(4), hos2 = SIM.radHar(mot, g);
     SIM.fardFramme(s, vl, f2, f2.t1);

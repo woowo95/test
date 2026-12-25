@@ -18,7 +18,7 @@ import { balans } from './balans';
 import { count } from './folk';
 import { byPlats, hinder, LandmarkId, LANDMARKEN, laggPlats, rutKostnad } from './landmarken';
 import { LEDTAL, ledFart, ledSlitageNu } from './leder';
-import { radHar, radRikedomUr, radVaror, VarugruppId } from './priser';
+import { radHar, radSattMat, radVaror, VarugruppId } from './priser';
 import { lever } from './rad';
 import { radNr, VarldRad } from './radtal';
 import { UTPOST } from './utpost';
@@ -93,8 +93,7 @@ export function bastaBygge(vl: Varlden, v: VarldMark, r: VarldRad, t: number): {
 export function byggPlats(s: State, vl: Varlden, r: VarldRad, i: number, k: PlatsByggeId, t: number) {
   const vr = radVaror(r);
   for (const [g, n] of Object.entries(PLATSBYGGE[k].varor as Partial<Record<VarugruppId, number>>)) vr[g] = (vr[g] ?? 0) - (n ?? 0);
-  r.tal.mat = Math.max(0, r.tal.mat - Math.round(PLATSBYGGE[k].dagsverken * UTPOST.arbete)); // det de annars samlat hemma
-  r.tal.rikedom = radRikedomUr(r);
+  radSattMat(r, r.tal.mat - Math.round(PLATSBYGGE[k].dagsverken * UTPOST.arbete)); // det de annars samlat hemma
   laggIKo(vl, t + Math.ceil(PLATSBYGGE[k].dagsverken / PLATSTAL.folk) * DAY, 'platsKlar', { sak: r.nr, data: { i, k: PLATSBYGGE_IDS.indexOf(k) } });
   count(s, 'platsbygge_borjat');
 }

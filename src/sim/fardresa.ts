@@ -13,12 +13,11 @@ import { fardAntal, fardDoda } from './fardfolk';
 import { BYSORTER, radNr, VarldRad } from './radtal';
 import { ledEg } from './vacktfasta';
 import { radDoda } from './rad';
-import { gruppAv, radHar, radTaUr, radTar, sakerIGrupp } from './priser';
+import { enhet, gruppAv, radHar, radTaUr, radTar, sakerIGrupp } from './priser';
 import { DJUR } from './redskap';
-import { KLAD_SLAG, SAKER, viktOf } from './saker';
+import { isFood, KLAD_SLAG, SAKER, viktOf } from './saker';
 import { grundvarde } from './varde';
 import { arHallbar } from './matlagning';
-import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
 import { tamArt, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv } from './fordon';
@@ -58,14 +57,14 @@ export const fardsattAv = (f: RadFard): Fardsatt => { const fr = fardFordon(f); 
 // den långsammaste gångfarten bland dem som flyttar ur byn r: en by flyttar med barn och gamla (BYSORTER.barn); de som
 // lämnar huvudbyn är kända personer, och deras fart räknas med personFart (byflytt.ts)
 export const flyttGang = (r: VarldRad) => BYSORTER[r.sort].barn ? Math.min(RESA.fartBarn, RESA.fartGammal) : 1;
-// en enhet i varugruppen g i kilo: enheten är enhet(g) i grundvärde (en portion för maten), och ett grundvärde i gruppen väger
+// en enhet i varugruppen g i kilo: en portion av maten väger som det ätbara i snitt, och ett grundvärde i de andra grupperna
 // som gruppens saker (sakerIGrupp) i snitt, kilona (viktOf) delat med grundvärdet; så blir en bys förråd hela saker (byggForrad)
 const gruppKgMinne = new Map<VarugruppId, number>();
 export function gruppKg(g: VarugruppId) {
   let x = gruppKgMinne.get(g);
   if (x === undefined) {
-    const l = sakerIGrupp(g), v = l.reduce((a, k) => a + grundvarde(k), 0);
-    gruppKgMinne.set(g, x = v > 0 ? enhet(g) * l.reduce((a, k) => a + viktOf(k), 0) / v : 0);
+    const l = sakerIGrupp(g).filter(k => g !== 'mat' || isFood(k)), v = g === 'mat' ? l.length : l.reduce((a, k) => a + grundvarde(k), 0);
+    gruppKgMinne.set(g, x = v > 0 ? l.reduce((a, k) => a + viktOf(k), 0) / v : 0);
   }
   return x;
 }
@@ -303,7 +302,8 @@ export function fardMatLage(s: State, vl: Varlden, f: RadFard, t: number): MatLa
   const n = Math.max(1, fardAntal(f, BYHANDLING.barare)), e = fardLedEg(vl, f), d = dygnKvar(s, vl, f), ut = f.gar === 'ut';
   const kvar = d.fram + (ut ? d.fram + d.gatt : 0), hem = ut ? d.gatt : d.fram;
   const hk = RESA.hungerKost * (e ? Math.max(0, 1 + RESA.matEmpati * (e.empati - 10) / 10) : 1);
-  const bar = (f.n + (f.osald ?? 0)) * enhet(f.g) + (f.silver ?? 0) + (f.h && f.hn ? f.hn * enhet(f.h) : 0) + Object.entries(f.byte ?? {}).reduce((a, [g, n]) => a + (n ?? 0) * enhet(g as VarugruppId), 0);
+  const hemby = radNr(vl, f.fran) ?? { tek: [] }, enh = (g: VarugruppId) => enhet(g, hemby);
+  const bar = (f.n + (f.osald ?? 0)) * enh(f.g) + (f.silver ?? 0) + (f.h && f.hn ? f.hn * enh(f.h) : 0) + Object.entries(f.byte ?? {}).reduce((a, [g, n]) => a + (n ?? 0) * enh(g as VarugruppId), 0);
   const varde = bar > 0 ? bar : RESA.seVarde; // det färden faktiskt bär, i grundvärde (steg 16.1.119)
   let djur: MatLage['djur'];
   const art = djurAv(f) ? f.last!.djur! : undefined, x = art && Object.values(DJUR).find(y => 'kott' in y && y.sak === tamArt(art).slaktas) as { kott: string; slakt: Record<string, number> } | undefined;

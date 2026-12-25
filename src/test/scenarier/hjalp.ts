@@ -78,6 +78,8 @@ export type Koll = [string, boolean];
 const TESTBY_VUXNA = 3;
 // en by där minst tre vuxna är friska: testbyarna kan ha sparats mitt i en farsot, och en resa räknar med friska resenärer
 // en by med en grannby som går att nå på några dygn: proven för resorna räknar med en granne nära (en by som flyttat ut i vildmarken har ingen)
+// raden r har hus och varor för värdet saker, fördelat som i en ny rad, och maten den har (steg 16.3.455: rikedomen räknar båda)
+export const sattSaker = (r: SIM.VarldRad, saker: number, mat = r.tal.mat) => { delete r.varor; delete r.hus; r.tal.mat = mat; r.tal.rikedom = Math.round(saker) + SIM.radMatVarde(r); SIM.radVaror(r); return r; };
 export const naraGranne = (b: State, dygn = 3) => { const vl = b.varld, hb = vl && SIM.byPlats(vl, vl.huvud!), g = hb?.grannar?.[0]; return !!g && g.dygn <= dygn && !!SIM.varldPlatsNr(vl!, g.nr); };
 export const friskaVuxna = (b: State) => SIM.living(b).filter(p => SIM.ageOf(p, b.now) >= SIM.ALDER.vuxen && !SIM.isSick(p, b.now)).length >= TESTBY_VUXNA;
 export const testBy = (minDygn: number, villkor?: (s: State) => boolean): State => {

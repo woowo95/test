@@ -59,7 +59,7 @@ import { och, spelTid, tal } from './ord';
 import { kronikaBer } from './historik';
 import type { State } from './typer';
 import { skickaFlytt } from './byhandling';
-import { radTar } from './priser';
+import { radMatVarde, radSaker, radSattMat, radTar } from './priser';
 import { isFood } from './saker';
 
 export const FLYTT = balans('flytt', {
@@ -107,10 +107,10 @@ export const ROVLAGER = balans('rovarlager', {
   fredlos: 0.5, // chansen att den utvisade slår läger
   nodDygn: 1, // nöden efter en plundring går över: den sjunker till en tredjedel (1/e) på så många dygn (år i spelet), steg 15.1.76
 });
-// hur bytet lockar (steg B.69): lägrets mat och rikedom per person mot byns, där lika är 1 och bara det ena ställets är hela vägen
+// hur bytet lockar (steg B.69): lägrets mat och saker (husen och varorna) per person mot byns, där lika är 1 och bara det ena ställets är hela vägen
 const battre = (a: number, b: number) => a + b > 0 ? (a - b) / (a + b) : 0;
 export const lagerByte = (l: VarldRad, r: VarldRad) => {
-  const per = (q: VarldRad) => q.tal.rikedom / Math.max(1, q.tal.folk);
+  const per = (q: VarldRad) => radSaker(q) / Math.max(1, q.tal.folk);
   return Math.max(0, 1 + ROVLAGER.lockByte * (battre(matDygn(l), matDygn(r)) + battre(per(l), per(r))) / 2);
 };
 // raderna i världen har inget humör, så där är det bara hungern
@@ -196,9 +196,10 @@ function utflytt(s: State, vl: Varlden, r: VarldRad, grupp: number, t: number, k
   if (!p) return undefined;
   const nr = vl.nastaRad = (vl.nastaRad ?? 0) + 1;
   const mat = matMed ?? Math.min(r.tal.mat, Math.round(r.tal.mat * grupp / Math.max(1, r.tal.folk + grupp))); // sin del av maten; ur huvudbyn det de bar
-  if (matMed === undefined) r.tal.mat -= mat;
+  if (matMed === undefined) radSattMat(r, r.tal.mat - mat);
   const ny: VarldRad = { nr, sort: k, namn: p.namn, x: p.x, y: p.y, grundad: t, fran: r.nr, t, tal: { ...tomTal(), folk: grupp, mat }, tek: [], fasta: [] };
   gor(ny);
+  ny.tal.rikedom = radMatVarde(ny); // en ny by är värd sin mat (steg 16.3.455)
   vl.rader!.push(ny);
   p.by = nr;
   if (k === 'by') nyaGrannar(vl, v, [p, hem], t); // en väg går åt båda hållen (steg 15.1.142)
@@ -319,7 +320,7 @@ export function undergang(s: State, vl: Varlden, r: VarldRad, t: number) {
   const kvar: Record<string, number> = {};
   if (r.tal.silver > 0) kvar.silver = r.tal.silver;
   const saker = RUINSAKER(r);
-  let varde = r.tal.rikedom * RUIN.kvar;
+  let varde = radSaker(r) * RUIN.kvar; // maten har ruttnat
   for (let i = 0; saker.length && i < 1000; i++) {
     const id = saker[Math.floor(varldSlump(vl, r.nr, i, A.ruin) * saker.length)], v = grundvarde(id);
     if (v > varde) break;

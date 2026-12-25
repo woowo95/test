@@ -53,7 +53,7 @@ export const RADER = balans('rader', {
 });
 export type RadSkal = 'plundra' | 'hamnd' | 'heligt';
 const perPerson = (s: State) => rikedom(s) / Math.max(1, living(s).length);
-const klanPerPerson = (k: Klan) => k.resurser / Math.max(1, k.folk); // samma mått som byns: rikedom per person (steg 12.1.21)
+const klanPerPerson = (k: Klan) => k.resurser / Math.max(1, k.folk); // samma mått som byns: rikedom per person, med maten (steg 12.1.21 och 16.3.455)
 // den som dödade lever och är kvar i byn
 const lever = (s: State, id: number) => { const m = byId(s, id); return !!m && alive(m); };
 // de av klanens folk som någon i huvudbyn har dödat, blekta med tiden (dodVikt i byrel.ts); den som själv är död eller borta räknas inte

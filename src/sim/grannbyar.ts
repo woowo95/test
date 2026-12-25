@@ -46,6 +46,7 @@ function nyRad(s: State, k: Klan, p: VarldPlats | undefined): VarldRad {
     tal: { folk: k.folk, mat: radKrok.startMat(k.folk), rikedom: k.resurser, silver: 0, styrka: k.styrka, kraft: 0 }, tek: radKrok.startTek(), fasta: [], syn: k,
     ...(p ? { x: p.x, y: p.y } : {}),
   };
+  k.resurser = r.tal.rikedom += radKrok.matVarde(r); // förbindelsens resurser är husen och varorna, och raden räknar också maten (steg 16.3.455)
   (vl.rader ??= []).push(r);
   if (p) { p.by = r.nr; p.namn = k.namn; }
   k.rad = r.nr;

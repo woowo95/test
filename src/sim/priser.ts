@@ -20,6 +20,7 @@
 import { SAKER, SAK_LIST } from './saker';
 import { grundvarde } from './varde';
 import { arHallbar, hallbarMat, resMatVill } from './matlagning';
+import { rattInfo, TILLAGNING } from './ratter';
 
 export interface VarugruppDef {
   namn: string; ikon: string;
@@ -87,7 +88,7 @@ import { amountOf } from './lager';
 import { arMaterial, buffert, materialBuffert, REDSKAPMAL, villAv, Materialslag } from './forradsmal';
 import { foodDaysAll } from './ekonomi';
 import { woodDays } from './eld';
-import { gruppOf, isFood } from './saker';
+import { arPengar, gruppOf, isFood } from './saker';
 
 export const PRIS = balans('pris', {
   min: 0.5, max: 2.5, // priset och gruppens påslag håller sig mellan de här, gånger grundvärdet
@@ -140,22 +141,22 @@ export function byPaslag(s: State, k: string): number {
 
 // ---------- bristen i raden (steg 11.6.3) ----------
 // En by i världen sparar gruppernas tillgång (r.varor, i grundvärde, utom maten som är radens mat i portioner) och husen
-// (r.hus); rikedomen är summan. Byn vill ha sin rikedom utom husen fördelad efter gruppernas andel, och maten för PRIS.matDygn
+// (r.hus); rikedomen är summan av husen, varorna och matens värde (radMatVarde), som i en by som går i simuleringen (steg 16.3.455). Byn vill ha sin rikedom utom husen fördelad efter gruppernas andel, och maten för PRIS.matDygn
 // dygn. Samma formel som i huvudbyn: gruppens påslag ur bristen, gånger sakens eget. En sak har ett eget påslag bara när den
 // avviker från sin grupp (r.egen): det som är sällsynt på byns mark börjar högre (PRIS.sallsynt) och det marken ger mycket av
 // lägre (PRIS.vanligt), och det byn nyss köpt eller sålt flyttas (PRIS.salt per silver i värde). Varje dygn glöms det eget
 // påslaget mot det marken ger med PRIS.glom av vägen, och en post som nått det tas bort. Inget pris slumpas.
-import { VarldRad, radNr, varuKrok } from './radtal';
+import { VarldRad, radKrok, radNr, varuKrok } from './radtal';
 import { MARK_IDS, VARLDMARK } from './varldmark';
 import { varldMark } from './varlden';
 import { Varlden } from './varlden';
 import { PERIODRADER } from './varldslag';
 import { prisKrok } from './klaner';
 import { portionerPerDygn, rikMal } from './rad';
+import { vatskaMaterial } from './behov';
 
 export const RADPRIS = balans('radpris', {
   husAndel: 0.5, // så stor del av en rads rikedom är husen
-  portion: 0.5, // en portion mat i grundvärde
   matDygn: 20, // en by i världen vill ha mat för så många dygn (år i spelet)
   sallsynt: 0.5, // det som är sällsynt på byns mark kostar så här mycket mer
   vanligt: 0.25, // det marken ger mycket av kostar så här mycket mindre
@@ -164,10 +165,43 @@ export const RADPRIS = balans('radpris', {
   markProd: 1, // en by gör så mycket mer i en grupp för varje sak i den som marken ger mycket av (och mindre för en sällsynt) (steg 11.6.7)
 });
 const ovriga = () => VARUGRUPP_IDS.filter(g => g !== 'mat');
-// gruppernas tillgång ur rikedomen, för en rad som inte har några (en rad från före v532, en ny rad)
+// ---------- matens värde (steg 16.3.455) ----------
+// slagen en by minns att den har (steg 16.3.482): allt i förrådet, men inte det som ligger på marken eller gömt i annat, eller silvret, som är radens
+export const minnsSlag = (k: string) => { const d = SAKER[k]; return !!d && !d.mark && !d.dold && !d.i && !arPengar(k); };
+// slagen som dras till en väckt bys förråd ur radens tal: inte fordonen och vätskorna, som står i sina behållare
+export const vackSlag = (k: string) => minnsSlag(k) && !SAKER[k]!.fordon && !vatskaMaterial.ar(k);
+// det en by med teknikerna tek kan göra. En rätt görs med sin tillagnings teknik (TILLAGNING), och rättens varianter efter hur länge den
+// håller är samma sorts mat (matSort)
+const gorsMed = (k: string) => { const r = rattInfo(k); return r ? Object.values(TILLAGNING).find(t => (t.kategorier as readonly string[]).includes(r.kat))?.tek : SAKER[k]?.skaffa?.tek; };
+const matSort = (k: string) => { const r = rattInfo(k); return r ? `r_${r.huvud}_${r.kat}_${r.niva}` : k; };
+export const VACKSAK = (k: string, tek: Set<string>) => { const t = gorsMed(k); return vackSlag(k) && (!t || tek.has(t)); };
+// maten en by kan ha (allt ätbart i varugruppen mat som den kan göra), hur mycket varje sort väger i förrådet och vad en portion kostar i
+// snitt. En sort väger mer ju längre den håller, för det som ligger i ett förråd är det som inte ruttnat, och vikten delas på rättens
+// varianter, så att en sort väger som en sak och rätternas många rader i registret inte tränger undan råvarorna (steg 15.2.12). Räknas en
+// gång per lista: raden får en ny lista när teknikerna ändras
+export interface RadMat { sorter: string[]; vikt: (k: string) => number; pris: number }
+let allMat: { k: string; tek?: string; sort: string; haller: number; varde: number }[] | undefined;
+const matMinne = new WeakMap<string[], { n: number; m: RadMat }>();
+export function radMaten(r: Pick<VarldRad, 'tek'>): RadMat {
+  const c = matMinne.get(r.tek);
+  if (c && c.n === r.tek.length) return c.m;
+  allMat ??= sakerIGrupp('mat').filter(k => isFood(k) && vackSlag(k)).map(k => ({ k, tek: gorsMed(k), sort: matSort(k), haller: SAKER[k]!.haller ?? 10, varde: grundvarde(k) }));
+  const tek = new Set(r.tek), l = allMat.filter(q => !q.tek || tek.has(q.tek)), antal = new Map<string, number>(), vikter = new Map<string, number>();
+  for (const q of l) antal.set(q.sort, (antal.get(q.sort) ?? 0) + 1);
+  let tot = 0, sum = 0;
+  for (const q of l) { const v = q.haller / antal.get(q.sort)!; vikter.set(q.k, v); tot += v; sum += v * q.varde; }
+  const m: RadMat = { sorter: l.map(q => q.k), vikt: k => vikter.get(k) ?? 0, pris: tot > 0 ? sum / tot : 0 };
+  matMinne.set(r.tek, { n: r.tek.length, m });
+  return m;
+}
+// vad n portioner av radens mat är värda (all dess mat om inget anges), i hela grundvärde: portionerna gånger vad en kostar i snitt
+export const radMatVarde = (r: Pick<VarldRad, 'tek' | 'tal'>, n = r.tal.mat) => Math.round(n * radMaten(r).pris);
+// en enhet i gruppens tillgång, i grundvärde: en portion av maten i byn r
+export const enhet = (g: VarugruppId, r: Pick<VarldRad, 'tek'>) => g === 'mat' ? radMaten(r).pris : 1;
+// gruppernas tillgång ur det som är kvar av rikedomen när matens värde är draget, för en rad som inte har några (en rad från före v532, en ny rad)
 export function radVaror(r: VarldRad): Partial<Record<string, number>> {
   if (r.varor && r.hus !== undefined) return r.varor;
-  const rik = r.tal.rikedom, hus = Math.round(rik * RADPRIS.husAndel), v: Partial<Record<string, number>> = {};
+  const rik = Math.max(0, r.tal.rikedom - radMatVarde(r)), hus = Math.round(rik * RADPRIS.husAndel), v: Partial<Record<string, number>> = {};
   let kvar = rik - hus;
   const D: Record<VarugruppId, VarugruppDef> = VARUGRUPPER;
   for (const g of ovriga()) { const n = Math.floor((rik - hus) * D[g].andel); v[g] = n; kvar -= n; }
@@ -175,15 +209,19 @@ export function radVaror(r: VarldRad): Partial<Record<string, number>> {
   r.hus = hus;
   return r.varor = v;
 }
-// rikedomen ur delarna
-export const radRikedomUr = (r: VarldRad) => (r.hus ?? 0) + ovriga().reduce((n, g) => n + (r.varor?.[g] ?? 0), 0);
+// husen och varorna: det som är kvar av rikedomen när maten är räknad för sig
+export const radSaker = (r: VarldRad) => { const v = radVaror(r); return (r.hus ?? 0) + ovriga().reduce((n, g) => n + (v[g] ?? 0), 0); };
+// rikedomen ur delarna: husen, varorna och maten, som i en by som går i simuleringen (rikedomDelar i varde.ts)
+export const radRikedomUr = (r: VarldRad) => radSaker(r) + radMatVarde(r);
+// radens mat blir n portioner, och rikedomen följer (steg 16.3.455)
+export function radSattMat(r: VarldRad, n: number) { radVaror(r); r.tal.mat = Math.max(0, n); r.tal.rikedom = radRikedomUr(r); }
 // det en by i världen vill ha i varje grupp, i samma mått som tillgången
 export const radVill = (r: VarldRad, g: VarugruppId, rikMal: number) => g === 'mat' ? r.tal.folk * portionerPerDygn() * RADPRIS.matDygn : rikMal * (1 - RADPRIS.husAndel) * (VARUGRUPPER as Record<VarugruppId, VarugruppDef>)[g].andel;
 export const radHar = (r: VarldRad, g: VarugruppId) => g === 'mat' ? r.tal.mat : radVaror(r)[g] ?? 0;
 // förrådet i en rad (kodgenomgången, fynd 221): ta ur (aldrig under noll), lägga till, det som är över vad byn vill ha, och
 // varugruppen en sak räknas i (det som inte hör till någon grupp är redskap)
 export const radTaUr = (r: VarldRad, g: VarugruppId, n: number) => {
-  if (g === 'mat') { r.tal.mat = Math.max(0, r.tal.mat - n); return; }
+  if (g === 'mat') { radSattMat(r, r.tal.mat - n); return; }
   const v = radVaror(r); v[g] = Math.max(0, (v[g] ?? 0) - n); r.tal.rikedom = radRikedomUr(r);
 };
 export const radLaggTill = (r: VarldRad, g: VarugruppId, n: number) => radTaUr(r, g, -n);
@@ -267,7 +305,7 @@ export function radTar(r: VarldRad, k: string, n: number) {
   if (k === 'silver') { r.tal.silver = Math.max(0, r.tal.silver + n); return; }
   const g = gruppAv(k);
   if (!g) return;
-  if (g === 'mat') { r.tal.mat = Math.max(0, r.tal.mat + (isFood(k) ? n : Math.round(n * grundvarde(k) / RADPRIS.portion))); return; } // utsäde, plantor och levande djur räknas i portioner efter värdet
+  if (g === 'mat') { radSattMat(r, r.tal.mat + (isFood(k) ? n : Math.round(n * grundvarde(k) / enhet('mat', r)))); return; } // utsäde, plantor och levande djur räknas i portioner efter värdet
   const v = radVaror(r);
   v[g] = Math.max(0, (v[g] ?? 0) + Math.round(n * grundvarde(k)));
   r.tal.rikedom = radRikedomUr(r);
@@ -280,4 +318,5 @@ prisKrok.satt = (s, r, slag, v) => sattRadPris(s, r, slag, v);
 prisKrok.radPris = (s, nr, sl) => { const r = radNr(s.varld ?? {}, nr); return !r ? 1 : sl.startsWith(GRUPP) ? radGruppPaslag(s, r, sl.slice(GRUPP.length) as VarugruppId) : radPaslag(s, r, sl); };
 prisKrok.grupp = k => gruppAv(k);
 prisKrok.gruppNamn = id => (VARUGRUPPER as Record<string, VarugruppDef>)[id]?.namn ?? id;
+radKrok.matVarde = radMatVarde; // en ny rad är värd sin mat (forhistoria.ts, grannbyar.ts)
 varuKrok.grupp = gruppAv; // huvudbyns rad sparar byns saker per grupp (steg 15.1.64, radtal.ts)
