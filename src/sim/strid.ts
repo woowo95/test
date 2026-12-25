@@ -1765,7 +1765,7 @@ export function stridSteg(st: Strid) {
     if (k.lage === 'flykt') { // springer mot sin tillflykt eller kanten och är borta när hen når den
       const lang = farten(k) * dt;
       if (!mitt) flySteg(st, k, lang); // till sin plats (hus eller eld) eller bort, och har lämnat striden en bit bort från fienderna (steg 9.2.76 och B.31)
-      const kant = Math.min(k.x, st.w - k.x, k.y, st.h - k.y) <= 0.31, fi = k.fly ? st.kampar.filter(o => o.sida !== k.sida && iStrid(o)) : [], nara = fi.length ? Math.min(...fi.map(o => dist(k, o))) : Infinity;
+      const kant = Math.min(k.x, st.w - k.x, k.y, st.h - k.y) <= KANT + lang, /* nästa steg går över kanten */ fi = k.fly ? st.kampar.filter(o => o.sida !== k.sida && iStrid(o)) : [], nara = fi.length ? Math.min(...fi.map(o => dist(k, o))) : Infinity;
       if (kant || k.fly && (nara >= STRID.flyBort && !k.byte || !jagarna(st, k).length && [k.fly, ...(k.flyAndra ?? [])].some(m => Math.hypot(m.x - k.x, m.y - k.y) < 0.5))) { k.lage = 'borta'; st.logg.push({ t: st.t, h: 'borta', a: k.id }); }
       continue;
     }
