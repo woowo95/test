@@ -513,14 +513,15 @@ SCENARIER.varmekarta = {
     for (let n = 0; n < 200 && findL(r2, 'samla', aa)!.v > 2; n++) share(s, q, r2, { op: 60 } as never, SAMTALSSLAG['berättelse']);
     const spridd = findL(r2, 'samla', aa)!.v;
     // att berätta om en plats ändrar inte när den sågs, och den som hör det får samma tid (återväxten räknas därifrån). Den som
-    // redan trodde något om platsen väger ihop tiderna som värdet, efter hur säkra de är (steg 2.12.5)
-    const [t1, t2, t3] = living(s).slice(2, 5), sedd = s.now - 5 * DAY;
+    // redan trodde något om platsen: det som sågs senast gäller (steg 16.3.569), hur säkert det gamla än är
+    const [t1, t2, t3] = living(s).slice(2, 5), t4 = r2 === t1 ? q : r2, sedd = s.now - 5 * DAY;
     t1.lardomar = [{ k: 'samla', a: aa, v: 0.2, g: 3, c: 0.9, t: sedd, led: 0 }]; t2.lardomar = [];
     t3.lardomar = [{ k: 'samla', a: aa, v: 1, g: 3, c: 0.05, t: s.now - DAY, src: p.id, led: 2 }];
     for (let n = 0; n < 200 && !findL(t2, 'samla', aa); n++) share(s, t1, t2, { op: 60 } as never, SAMTALSSLAG['berättelse']);
-    for (let n = 0; n < 200 && findL(t3, 'samla', aa)!.led !== 1; n++) share(s, t1, t3, { op: 60 } as never, SAMTALSSLAG['berättelse']);
-    const tidKvar = t1.lardomar[0].t === sedd && findL(t2, 'samla', aa)?.t === sedd, t3t = findL(t3, 'samla', aa)!.t;
-    const vagd = t3t > sedd && t3t < s.now - 3 * DAY, t3d = (s.now - t3t) / DAY; // mellan de två tiderna, närmast den säkrare
+    t4.lardomar = [{ k: 'samla', a: aa, v: 2.5, g: 3, c: 0.9, t: s.now - 8 * DAY, src: p.id, led: 2 }];
+    for (let n = 0; n < 200; n++) { share(s, t1, t3, { op: 60 } as never, SAMTALSSLAG['berättelse']); share(s, t1, t4, { op: 60 } as never, SAMTALSSLAG['berättelse']); }
+    const tidKvar = t1.lardomar[0].t === sedd && findL(t2, 'samla', aa)?.t === sedd, l3 = findL(t3, 'samla', aa)!, l4 = findL(t4, 'samla', aa)!;
+    const nyast = l3.t === s.now - DAY && l3.v === 1 && l4.t === sedd && l4.v < 0.5, [dygn3, dygn4] = [l3, l4].map(l => `${((s.now - l.t) / DAY).toFixed(1)} dygn`); // t3 visste något nyare och står fast, t4 något äldre och byter
     const l = findL(p, 'samla', areaOf(bx, by))!, nyss = hoped(s, l), text = describe(s, l).what;
     s.now += 3 * DAY; const sen = hoped(s, l);
     growFynd(s, 48, 3);
@@ -541,7 +542,7 @@ SCENARIER.varmekarta = {
       [`kaninerna skyr lägret (${(nara / naraN).toFixed(2)} nära mot ${(langt / langtN).toFixed(2)} långt bort)`, nara / naraN < 0.4 && langt / langtN > 0.7],
       [`den som kommer till en tömd plats rättar sig ("${qText}") och berättar det (${spridd.toFixed(2)} hos den som hörde det)`, rattad && qText.includes('sämre än man trott') && spridd < 2],
       ['att berätta om en plats ändrar inte när den sågs, och den som hör det får samma tid', tidKvar],
-      [`den som redan trodde något väger ihop tiderna efter hur säkra de är (${t3d.toFixed(1)} dygn sedan, av 5 och 1)`, vagd],
+      [`det som sågs senast gäller: den som vet något från för ett dygn sedan står fast (${dygn3}, värdet ${l3.v.toFixed(2)}), och den som bara vet något från för åtta dygn sedan tror på det som sågs för fem (${dygn4}, värdet 2,50 blev ${l4.v.toFixed(2)})`, nyast],
       [`kaniner trivs bättre i öppen mark (${(gr / grN).toFixed(2)}) än i skog (${(sk / skN).toFixed(2)})`, gr / grN > sk / skN],
       [`fisk bara i vattnet (${fiskLand} rutor på land), och man når den från stranden (${fiskFore.toFixed(2)} → ${fiskEfter.toFixed(2)} efter fiske)`, fiskLand === 0 && fiskFore > 0.3 && fiskEfter < fiskFore * 0.7],
       [`inget växer i lägret (${iLagret})`, iLagret === 0],
