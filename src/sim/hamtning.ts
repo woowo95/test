@@ -9,7 +9,7 @@ import { Act, HOUR, Person, State, Task } from './typer';
 import { getable, getable1, takeMaterial } from './behov';
 import { count } from './folk';
 import { halvOf } from './agande';
-import { amountOf, capacity, dropLoad, iBordan, iHelaForradet, iRackhall, load, mayTake, helaAv, narmasteMed, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat } from './lager';
+import { amountOf, capacity, dropLoad, iBordan, iHelaForradet, iRackhall, load, mayTake, helaAv, narmasteMed, ownsAmount, ownsId, use, type Uttag, vedIBordan, familjensMat, forstaMat } from './lager';
 import { skoljtVid, vardHamtas } from './halsa';
 import { fartVid, halvbyggd, nastaAv, stationBorja, stationDef, tillbehorDef } from './stationer';
 import { PROJEKT } from './projekt';
@@ -97,7 +97,7 @@ HAMTAS.ortSatta = { av: (s, p) => { const v = ortSattaVal(s, p); return v ? { [G
 // fodret till det tama djuret (tamdjur.ts)
 HAMTAS.mata = { av: (s, p, tk) => { const d = tamdjurOf(s).find(q => q.id === tk.ref), k = d && foderFor(s, p, d); return k ? { [k]: 1 } : undefined; } };
 // försöket mot en teknik (teknik.ts), gravarna (grav.ts), runstenen och pergamentet (skrift.ts)
-HAMTAS.forsok = { av: (s, _p, tk) => forsokHamtas(s, tk) };
+HAMTAS.forsok = { exakt: true, av: (s, p, tk) => forsokHamtas(s, p, tk) };
 HAMTAS.gravvard = { av: (s, _p, tk) => gravvardHamtas(s, tk), byns: true };
 HAMTAS.grava = { av: (s, _p, tk) => gravaHamtas(s, tk), byns: true };
 HAMTAS.gravbesok = { av: (s, p, tk) => gravbesokHamtas(s, p, tk), byns: true };
@@ -120,7 +120,7 @@ import { hinnerHamta } from './rovare';
 HAMTAS.tanda = { av: (s, p, tk) => tandHamtas(s, p, tk), byns: true };
 
 // måltiden vid bordet (val.ts, steg 11.1.77): en portion av den första maten hen får ta, bärd till bordet
-HAMTAS.maltid = { av: (s, p) => { const k = forstaMat(s, p); return k ? { [k]: 1 } : undefined; } }; // den mat hen sedan äter (steg 12.1.56)
+HAMTAS.maltid = { av: (s, p) => { const k = forstaMat(s, p); return k ? { [k]: 1 } : undefined; }, fran: (s, p, tk) => { const k = Object.keys(tk.hamta ?? {})[0] ?? forstaMat(s, p); return k ? familjensMat(s, p, k) : undefined; } }; // den mat hen sedan äter (steg 12.1.56)
 
 // packningen till resan (resa.ts, steg 12.1.8): resenärens del, buren till samlingsplatsen
 HAMTAS.resa = { av: resaHamtas, byns: true };
@@ -150,13 +150,15 @@ function saknas(s: State, p: Person, av: Record<string, number>) {
 export const hamtaDirekt = (s: State, p: Person, tk: Task) => { if (hamtasFor(tk.act)?.direkt) hamtaForst(s, p, tk); };
 // valet av aktivitet (valjTask i val.ts) frågar det här om varje rad det tänker ta, vilken handling det än är: får p ta något av varje
 // sak som arbetet ska hämta? Annars kommer hen fram tomhänt och väljer om, om och om igen (steg 16.3.571). Samma lista (av) och
-// samma mått på vad hen får ta som i hämtningen. Det som är byns eller en bestämd ägares tas av hens, och där säger raden själv vad som finns
+// samma mått på vad hen får ta som i hämtningen. Det som är en bestämd ägares (fran) räknas hos hen, och det som tas
+// av byns först (byns) säger raden själv om det finns
 export const hamtasAv = (s: State, p: Person, tk: Task) => hamtasFor(tk.act)?.av(s, p, tk);
 export function kanHamtas(s: State, p: Person, tk: Task) {
   const h = hamtasFor(tk.act);
-  if (!h || h.valfri || h.byns || h.fran) return true;
-  const av = h.av(s, p, tk);
-  return !av || Object.entries(av).every(([k, n]) => n <= 1e-9 || (h.exakt ? getable1(s, p, k) : getable(s, p, k)) >= Math.min(1, n) - 1e-9);
+  if (!h || h.valfri || h.byns) return true;
+  const av = h.av(s, p, tk), fran = h.fran?.(s, p, tk);
+  if (typeof fran === 'object') return true; // en del av var sak är en viss ägares: raden har räknat den (ritualen)
+  return !av || Object.entries(av).every(([k, n]) => n <= 1e-9 || (fran !== undefined ? ownsId(s, fran, k) : h.exakt ? getable1(s, p, k) : getable(s, p, k)) >= Math.min(1, n) - 1e-9);
 }
 // framme vid arbetet: ligger materialet inte inom räckhåll går hen först till förrådet. Svarar true när hen gick dit
 export const hamtaForst = (s: State, p: Person, tk: Task, mer = false) => iHelaForradet(() => hamtaForstNu(s, p, tk, mer), tk.site ? undefined : p); // det som redan bars hit räknas

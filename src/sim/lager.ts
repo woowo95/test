@@ -1150,6 +1150,12 @@ export function familjens(s: State, p: Person, k: string) {
   if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && (q.partner === p.id || isKin(q, p))) n += d[o]; }
   return n;
 }
+// den i familjen vars mat av slaget k p tar när varken hen själv eller byn har någon hel (måltiden vid bordet, HAMTAS.maltid): den som har mest
+export function familjensMat(s: State, p: Person, k: string): number | undefined {
+  if (mayTake(s, p, k) >= 1) return undefined;
+  const d = agOf(s, k) ?? {}, av = Object.keys(d).map(Number).filter(o => d[o] >= 1 && o > BYN && o !== p.id).filter(o => { const q = byId(s, o); return !!q && alive(q) && (q.partner === p.id || isKin(q, p)); });
+  return av.length ? av.reduce((a, o) => d[o] > d[a] ? o : a) : undefined;
+}
 // den mat p får äta: sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228)
 const matKan = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);
 // den stack med högst poäng bland slagen p får och vill äta (ok), och dess poäng; det p bär till bordet går först

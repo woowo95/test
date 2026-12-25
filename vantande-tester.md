@@ -114,3 +114,4 @@ Kvar från 16.1:
 Till v549, ur körningarna före v548:
 - I byarna 32677 och 40596 byter hus funktion mellan verkstad och näringshus 42 och 40 gånger på 25 dygn (25 år i spelet), mot 0–3 gånger i de andra fyra (`npm run hus -- 6 25` på 9e83231b0). Det är inte undersökt om det är samma hus som byter fram och tillbaka. Är det det, saknar valet av funktion minne.
 - "Letar efter flinta" valdes 228 gånger på en timme av Viik i by 4 på liten karta (120 × 120, `korBy(4, 8)`), dygn 5,5, på 8e99ea973 med hämtningens och frösamlingens rättningar inne men inte spjutets och plankornas. Det kom inte igen när också de var inne, och orsaken är inte undersökt. Vakten "väljer om" i korBy larmar om det händer i testbyarna, och då stoppar det v548.
+- Köpare och säljare väljer om ofta i handeln (by 4634, dygn 25–29: Osbjörn och Uan, "Hämtar varor att sälja", som mest 81 val på en timme, under vaktens gräns 100). Spåra och rätta i v549.

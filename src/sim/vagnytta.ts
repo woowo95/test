@@ -1,4 +1,5 @@
 import { balans } from './balans';
+import { r3 } from './slump';
 import { DAY, State } from './typer';
 
 // ---------- vägnyttans minne (steg 16.3.24, Byggsystemet: det som ska byggas, Stockvägen) ----------
@@ -30,5 +31,32 @@ export function nyttaRutor(s: State) {
     if (nu < VAGNYTTA.minst) { delete m[i]; continue; }
     ut.set(i, nu * Math.LN2 / VAGNYTTA.halvDygn);
   }
+  return ut;
+}
+
+// ---------- minnet i sparfilen (steg 16.3.573) ----------
+// Minnet har en rad per ruta där någon gått, och kan täcka hela kartan. I sparfilen skrivs det som en text i stället för en lista
+// per ruta, ungefär en tredjedel så lång: rutorna i ordning, och för varje ruta steget från rutan före, sekunderna i tusendelar och
+// tiden före den senaste ändringen. Talen är exakt de som sparfilen annars hade skrivit (tre decimaler, avrunda i steg.ts), så en
+// inläst by har samma minne som med listan. Varje tal skrivs med fem bitar per tecken, det lägsta först
+const TECKEN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', HALV = 500_000; // tiderna är oftast hela halva sekunder (500 000 mikrosekunder)
+const VARDE = new Map([...TECKEN].map((c, i) => [c, i]));
+const skriv = (n: number) => { let ut = ''; do { const r = Math.floor(n / 32), l = n - r * 32; ut += TECKEN[l + (r > 0 ? 32 : 0)]; n = r; } while (n > 0); return ut; };
+const tusen = (v: number) => Math.round((v < 1 && r3(v) >= 1 ? 0.999 : r3(v)) * 1000); // som avrunda
+export function packaVagnytta(m: Record<number, Nytta>): string {
+  const rutor = Object.keys(m).map(Number); // i ordning: heltalsnycklar
+  let bas = 0; for (const i of rutor) bas = Math.max(bas, tusen(m[i]![1]));
+  const ut = [skriv(bas)]; let fore = -1;
+  for (const i of rutor) {
+    const d = bas - tusen(m[i]![1]);
+    ut.push(skriv(i - fore - 1), skriv(tusen(m[i]![0])), skriv(d % HALV === 0 ? d / HALV * 2 : d * 2 + 1)); fore = i;
+  }
+  return ut.join('');
+}
+export function lasVagnytta(t: string): Record<number, Nytta> {
+  const ut: Record<number, Nytta> = {}; let k = 0, i = -1;
+  const las = () => { let n = 0, f = 1; for (;;) { const v = VARDE.get(t[k++]!)!; n += (v & 31) * f; f *= 32; if (v < 32) return n; } };
+  const bas = las();
+  while (k < t.length) { i += las() + 1; const sek = las(), d = las(); ut[i] = [sek / 1000, (bas - (d % 2 === 0 ? d / 2 * HALV : (d - 1) / 2)) / 1000]; }
   return ut;
 }

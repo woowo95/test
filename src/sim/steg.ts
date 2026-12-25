@@ -94,7 +94,7 @@ import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
 import { FOREST, findPath, wear } from './vag';
 import { barKropp, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
-import { nyttaLagg } from './vagnytta';
+import { nyttaLagg, packaVagnytta, type Nytta } from './vagnytta';
 import { LJUS, UPPSATT, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
@@ -2000,6 +2000,7 @@ function byggMer(s: State, b: Bit, k: string) {
 function avrunda(this: unknown, k: string, v: unknown) {
   if (k === 'vackta') return undefined; // de väckta byarna sparas för sig (steg 11.13.9)
   if (typeof v === 'number') return Number.isInteger(v) ? v : v < 1 && r3(v) >= 1 ? 0.999 : r3(v); // det som är under 1 (det påbörjade, s.delar) blir aldrig 1 av avrundningen
+  if (k === 'vagnytta' && v && typeof v === 'object') return packaVagnytta(v as Record<number, Nytta>); // gångvägarnas minne som en text (steg 16.3.573)
   const st = this as { n?: unknown } | null;
   if (k === 'ag' && v && typeof v === 'object' && typeof st?.n === 'number') {
     const d = v as Record<string, number>;

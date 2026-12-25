@@ -1,3 +1,4 @@
+import { lasVagnytta } from './vagnytta';
 import { balans } from './balans';
 import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
@@ -392,6 +393,7 @@ export function migrate(s: State) { return simulera(() => uppgradera(s)); }
 function uppgradera(s: State) {
   if ((s.v ?? 1) < ALDSTA_SPARNING) throw new ForGammalBy(s.v ?? 1);
   useMap(s);
+  if (typeof s.vagnytta === 'string') s.vagnytta = lasVagnytta(s.vagnytta); // sparat som en text (packaVagnytta i vagnytta.ts, steg 16.3.573)
   // en sparad by som saknar händelseloggen eller notiserna (steg B.76) får tomma, så att den går att öppna och räkna ikapp
   if (!Array.isArray(s.log)) s.log = [];
   if (s.notiser && !Array.isArray(s.notiser.lista)) s.notiser = { nr: s.notiser.nr ?? 0, lista: [] };
