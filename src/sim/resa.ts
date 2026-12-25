@@ -306,7 +306,7 @@ export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), of
   // farten är sällskapets utan orken, gånger orkFart av orken som räknas här, och de timmar vägens händelser väntas ta (stå still)
   const per = VARLD.gangPerDygn / RESA.dagTim * Math.max(0.05, o.fart) * Math.max(0.1, 1 - (o.forlust ?? 0) / RESA.dagTim);
   const n = o.n, utanTak = o.utan ?? 0, matFl = (o.matForlust ?? 0) / 24, stopp = ofarlig ? 1 - 1e-9 : 0;
-  let vatska = o.vatska ?? 1, halsa = o.halsa ?? 1, minH = halsa, klunk = o.klunkar, utan = 0, ork = o.ork ?? 1, matt = o.matt ?? 1, mat = o.mat ?? Infinity, arb = o.leta?.arb ?? 0, hittat = 0;
+  let vatska = o.vatska ?? 1, halsa = o.halsa ?? 1, minH = halsa, klunk = o.klunkar, utan = 0, ork = o.ork ?? 1, matt = o.matt ?? 1, mat = o.mat ?? Infinity, arb = o.leta?.arb ?? 0, hittat = 0, tagen = 0; // tagen: det vargarna väntas ha tagit av nästa portion
   let h0 = 0, T = timmarFran(s, o.t0, 48); // h0: timmen i resan
   // maten som ruttnar: varje slag håller sina dygn, och den som håller kortast äts först (kortastMat), som i packningen
   const hall = o.matHall?.map(([m, d]) => ({ n: m, slut: o.t0 + d * DAY })).sort((a, b) => a.slut - b.slut);
@@ -328,7 +328,8 @@ export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), of
       const m = Math.floor(arb + 1e-9);
       if (m > 0) { arb -= m; mat += m; hittat += m; hall?.push({ n: m, slut: Infinity }); }
     }
-    matt = Math.max(0, matt - hunger); if (matFl) taMat(matFl);
+    matt = Math.max(0, matt - hunger);
+    if (matFl && mat > 0 && (tagen += matFl) >= 1 - 1e-9) { taMat(1); tagen -= 1; } // vargarna tar hela portioner: den sista går att äta tills den är tagen
     const at = matt < hungrig ? Math.min(n, Math.floor(mat + 1e-9)) : 0; // räcker maten inte till alla delar de på den (behovSteg)
     if (at > 0) { taMat(at); matt = Math.min(1, matt + KROPP.mattar * at / n); }
     // orken som på vägen (behovSteg): gången, nattens vila och kölden utan tak, och hungern och törsten som drar
@@ -2471,6 +2472,8 @@ export function vagHandelser(s: State, sl: Sallskap, t: number, dt: number) {
 // RESA.letaOmTim:e timme. När maten tagit slut är utvägen att leta i MATSLUT samma letande med hela dagen (sl.letaHel).
 const LETA_ANDELAR = [0, 0.25, 0.5, 0.75, 1]; // hur stor del av dagen ledaren kan låta sällskapet leta
 export const letaFartAv = (a: number) => 1 - a * (1 - RESA.letaFart);
+// när maten tagit slut letar de hela dagen tills ledaren väger letandet igen, lika länge som letaValAv räknar med (steg 16.3.557)
+export const letaHelTill = (t: number) => t + RESA.letaOmTim * HOUR;
 export const letaNu = (sl: { letaHel?: number; leta?: number }, t: number) => (sl.letaHel ?? 0) > t ? 1 : sl.leta ?? 0;
 const vidStrand = (v: VarldMark, i: number) => !!v.flod[i] || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const x = i % v.w + dx!, y = Math.floor(i / v.w) + dy!; return x >= 0 && y >= 0 && x < v.w && y < v.h && MARK_IDS[v.mark[y * v.w + x]] === 'sjo'; });
 // portionerna per timme när hela sällskapet letar på rutan där det står
@@ -2620,7 +2623,7 @@ export const MATSLUT: Record<string, MatslutDef> = {
     // samma letande som längs vägen (steg 15.1.90), med hela dagen, vägt med samma uträkning (letaValAv, steg 16.3.557)
     namn: 'Leta mat', kan: l => !!l.ut?.leta, sc: l => vardeFram(l, 'leta') - hungerKostAv(l, 'leta', l.kvar),
     gor: (s, sl, _l, t) => {
-      sl.letaHel = t + DAY;
+      sl.letaHel = letaHelTill(t);
       count(s, 'resa letade mat'); dagbok(s, sl, 'mat', `Maten tog slut; sällskapet letar mat hela dagen.`, t);
     },
   },

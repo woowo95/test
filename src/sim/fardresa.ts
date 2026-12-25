@@ -22,7 +22,7 @@ import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
 import { tamArt, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv } from './fordon';
-import { lastFartAv, orkFart, resFart, resSnoFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, type vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hemVagen, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaNu, letaTaktVid, letaText, letaValAv, letaVet, margAv, matPerResenar, matUtfall, resNod, seddVag, traktLista, type LetaLage, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap, vagBas } from './resa';
+import { lastFartAv, orkFart, resFart, resSnoFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, type vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hemVagen, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaHelTill, letaNu, letaTaktVid, letaText, letaValAv, letaVet, margAv, matPerResenar, matUtfall, resNod, seddVag, traktLista, type LetaLage, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap, vagBas } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD, type Fardsatt } from './varldmark';
@@ -335,7 +335,7 @@ export const FARDKROK: { vand?: (s: State, vl: Varlden, f: RadFard, t: number) =
 function fardMatslut(s: State, vl: Varlden, f: RadFard, t: number) {
   const { l, val } = fardMatslutVal(s, vl, f, t), id = val[0]?.id;
   if (!id) return;
-  if (id === 'leta') f.letaHel = t + DAY;
+  if (id === 'leta') f.letaHel = letaHelTill(t);
   else if (id === 'vanda') FARDKROK.vand?.(s, vl, f, t);
   else if (id === 'slakta' && l.djur && f.last) { delete f.last.djur; f.pack![l.djur.kott] = (f.pack![l.djur.kott] ?? 0) + l.djur.m; }
   count(s, `fard matslut ${id}`);
