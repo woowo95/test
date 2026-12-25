@@ -2603,7 +2603,7 @@ SCENARIER.hjalpare = {
     const kvar = new Set(vux.slice(0, 9)); s.people = s.people.filter(p => kvar.has(p) || p.gast || p.died !== undefined);
     vux.forEach((p, i) => { p.health = 1; for (let k = 0; k < 4; k++) { const mod = Math.max(0.1, SIM.stat(p, 'mod', s.now)), v = i < vux.length - 3 ? 14 : (0.1 - (SIM.rovarVilja(s, p) - mod / 20)) * 20; p.pot.mod *= Math.max(0.1, v) / mod; } });
     for (const p of kvar) { p.task = undefined; p.larmRoll = undefined; Object.assign(p, SIM.freeNear(s, m.x + (p.id % 5) - 2, m.y + (p.id % 3) - 1)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 4, led: 0, varnat: 1 } }; }
-    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), exempel: string[] = [];
+    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), exempel: string[] = []; let slass: { x: number; y: number }[] = [m];
     korTills(s, () => !s.rovare || f.gor === 'flyr', 900, () => {
       if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
       const fol = SIM.living(s).filter(p => !p.gast), g = SIM.flockStrid(s, f);
@@ -2617,11 +2617,14 @@ SCENARIER.hjalpare = {
       for (const r of rov) {
         if (['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '') && !g?.st.kampar.some(k => k.pid === r.id)) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
       }
-      for (const p of fol) if (p.task?.act === 'larmhjalp') storst = Math.max(storst, Math.hypot(p.x - m.x, p.y - m.y));
+      // hjälparen står bakom vännen som slåss, och striden flyttar sig med knuffarna (steg 15.1.68): avståndet räknas till den närmaste som slåss,
+      // eller dit de senast slogs när striden just tagit slut, och till målet i byn innan den börjat
+      if (g && rad.length) slass = rad.map(k => ({ x: k.x, y: k.y }));
+      for (const p of fol) if (p.task?.act === 'larmhjalp') { const v = narm(slass, p); storst = Math.max(storst, Math.hypot(p.x - v.x, p.y - v.y)); }
     });
     return [
       [`hjälparna står bakom raden (${bak} gånger bakom, ${fel} framför: ${exempel.join(', ')})`, bak > 20 && fel < bak * 0.1],
-      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort (${storst.toFixed(1)})`, langst < 25 && storst < 30],
+      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort från dem som slåss (${storst.toFixed(1)})`, langst < 25 && storst < 30],
     ];
   },
 };
