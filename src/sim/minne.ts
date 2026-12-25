@@ -529,6 +529,13 @@ export function fearPlace(s: State, victim: Person, cause: string, om = `${victi
 }
 
 // ---------- samtal ----------
+// hur gärna en lärdom berättas, före säkerheten: slagets eget tal (dela i LARDOMAR), annars hur mycket den säger, och en nyhet minst 1.
+// Ett fynd säger (steg 16.3.569) det största av vad platsen gav när den sågs och hur mycket hen tror att den nu skiljer sig från vad den
+// brukar ge (g): en tom plats som brukar vara rik säger lika mycket som en rik, och inget längre när den vuxit tillbaka (hoped)
+export function berattVikt(s: State, l: Lardom) {
+  const sager = arFynd(l.k) && l.g !== undefined ? Math.max(l.v, l.g - hoped(s, l)) : l.v;
+  return LARDOMAR[l.k].dela?.(s, l) ?? (nyhet(s, l) ? Math.max(1, sager) : sager);
+}
 // den som talar berättar ibland vad hen vet; sociala personer och berättare delar mer
 export function share(s: State, a: Person, b: Person, r: Rel, slag: SamtalDef) {
   const now = s.now;
@@ -536,8 +543,8 @@ export function share(s: State, a: Person, b: Person, r: Rel, slag: SamtalDef) {
   teach(s, a, b, slag, mentor);
   const talk = (MINNE.delaBas + (stat(a, 'karisma', now) + stat(a, 'empati', now)) / MINNE.delaDiv + (slag.dela ? MINNE[slag.dela] : 0)) * (arBast(a, b) ? RELT.bastBerattar : 1);
   if (a.lardomar?.length && rnd(s, 'minne', a) < talk) {
-    // man berättar helst om rädslor, rika platser och platser som visat sig sämre än man trott
-    const w = a.lardomar.map(l => (LARDOMAR[l.k].dela?.(s, l) ?? (nyhet(s, l) ? Math.max(1, l.v) : l.v)) * l.c);
+    // man berättar helst om rädslor, rika platser, tomma platser som brukar vara rika och platser som visat sig sämre än man trott
+    const w = a.lardomar.map(l => berattVikt(s, l) * l.c);
     const l = pickViktat(s, a.lardomar, w, 'minne', a);
     if (l.k === 'ort') berattaOrt(s, a, b, l, r); else if (l.k === 'uppdrag') UPPDRAGKROK.beratta?.(s, a, b, l, r); else tell(s, a, b, l, r);
   }
@@ -583,13 +590,16 @@ export function tell(s: State, a: Person, b: Person, l: Lardom, r: Rel) {
   const e = findL(b, l.k, l.a, l.sl);
   if (e && l.k === 'flod') { e.v = Math.max(e.v, v); e.c = Math.max(e.c, c); return; } // hur högt vattnet nådde: det högsta gäller
   if (e) {
-    if (e.src === undefined && e.led === 0 && e.c >= c && !nyhet(s, l)) return; // egen upplevelse väger tyngre, utom mot en nyhet
-    // en nyhet om att platsen blivit sämre ersätter det man trodde; annars vägs det ihop
+    // vad en plats ger ändras (ett fynd, steg 16.3.569): har hen sett den efter det som berättas gäller det, och är det som berättas nyare
+    // än det hen vet ersätter det, med sin säkerhet. För resten väger egen upplevelse tyngre, utom mot en nyhet, som ersätter. Annars vägs det ihop
+    const fynd = arFynd(l.k), nyare = l.t > e.t, galler = fynd ? nyare : nyhet(s, l);
+    if (e.src === undefined && e.led === 0 && !galler && (fynd || e.c >= c)) return;
     // tiden vägs på samma sätt som värdet, så att det nyare väger in (steg 2.12.5)
-    e.t = nyhet(s, l) ? l.t : (e.t * e.c + l.t * c) / (e.c + c);
-    e.v = nyhet(s, l) ? v : (e.v * e.c + v * c) / (e.c + c); if (l.g !== undefined) e.g = l.g; e.c = Math.max(e.c, c);
-    if (nyhet(s, l)) e.ny = l.ny;
-    if ((e.src !== undefined || e.led) && (l.led ?? 0) + 1 < (e.led ?? 1)) { e.src = a.id; e.led = (l.led ?? 0) + 1; } // kortare väg till källan
+    e.t = galler ? l.t : (e.t * e.c + l.t * c) / (e.c + c);
+    e.v = galler ? v : (e.v * e.c + v * c) / (e.c + c); if (l.g !== undefined) e.g = l.g; e.c = fynd && nyare ? c : Math.max(e.c, c);
+    if (galler) { if (nyhet(s, l)) e.ny = l.ny; else delete e.ny; }
+    if (fynd && nyare) { e.src = a.id; e.led = (l.led ?? 0) + 1; }
+    else if ((e.src !== undefined || e.led) && (l.led ?? 0) + 1 < (e.led ?? 1)) { e.src = a.id; e.led = (l.led ?? 0) + 1; } // kortare väg till källan
     if (l.om && !e.om) e.om = l.om;
     return;
   }

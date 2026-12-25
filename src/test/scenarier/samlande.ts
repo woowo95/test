@@ -535,6 +535,82 @@ SCENARIER.bartomt = {
   },
 };
 
+// det tomma berättas (steg 16.3.569): en person får se ett rikt snår och själv plocka ett annat, lika rikt, tomt, eller finna det tomt utan att
+// veta något om det. Allt berättas i vanliga samtal (share). Snåret är det lyssnaren oftast går till, så att verkan syns i vart hen går
+SCENARIER.tomtprat = {
+  text: 'Steg 16.3.569: den som plockat ett snår tomt, eller funnit det tomt, berättar det ungefär lika ofta som om ett rikt snår; lyssnaren minns när det sågs och går dit mer sällan, den som inget hört vet inget, och ett snår som vuxit tillbaka berättas inte som tomt. Det som sågs senast gäller, det hen själv sett eller det hen hör',
+  env: { BALANS: 'karta.bredd=240,karta.hojd=240' }, // spelets karta, som bartomt
+  kor: () => {
+    const slag = SIM.SAMTALSSLAG['berättelse'], N = 1500, lager = SIM.lagrenPa('samla');
+    let lika = 0, minns = 0, sallan = 0, ovetande = 0, vuxit = 0, n = 0; const text: string[] = [], textV: string[] = [], textD: string[] = [];
+    for (let fro = 1; fro <= 12 && n < 5; fro++) {
+      const s = byMedMat(fro, 14, 0.5), [a, b, c] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen) as [Person, Person, Person], m = bynsMitt(s), avst = SIM.bynsAvstand(s);
+      for (const p of [a, b, c]) Object.assign(p, { x: m.x + 0.5, y: m.y + 0.5, lardomar: [], horTillit: undefined });
+      const rel = () => ({ op: 60 }) as never;
+      const val = (p: Person) => Array.from({ length: 100 }, (_, k) => { p.rngs = { ...p.rngs, val: Math.imul(k + 1, 0x9e3779b1) | 0 }; const q = SIM.spotFor(s, 'samla', p); return SIM.tileOf(q.x, q.y); });
+      const dit = (l: number[], o: number) => l.filter(i => areaOf(i % W, Math.floor(i / W)) === o).length;
+      // hur ofta a berättar om vart och ett av snåren på N samtal, varje gång för en som inget vet
+      const berattat = (A: number[]) => { const ggr = A.map(() => 0), l0 = structuredClone(a.lardomar!); for (let i = 0; i < N; i++) { b.lardomar = []; a.lardomar = structuredClone(l0); SIM.share(s, a, b, rel(), slag); A.forEach((o, j) => { if (SIM.findL(b, 'samla', o)) ggr[j]!++; }); } a.lardomar = l0; return ggr; };
+      // snåret med saker i dag som lyssnaren oftast går till, bortom det som syns från byn och från hen själv, och ett rikt snår långt från det som är värt ungefär lika mycket
+      const ggr = new Map<number, number>();
+      const finns = SIM.sakerFor(s, 'samla'), saker = Array.from({ length: W * H }, (_, i) => i).filter(i => finns(i) > 0);
+      for (const i of val(b)) if (avst.at(i) > SIM.FANGST.syn && saker.some(j => Math.hypot(j % W - i % W, Math.floor(j / W) - Math.floor(i / W)) <= 4) && !SIM.sees(s, b, i % W, Math.floor(i / W))) ggr.set(i, (ggr.get(i) ?? 0) + 1);
+      if (!ggr.size) continue; // inga saker låg vid snåren hen väljer den dagen
+      const [i0] = [...ggr].sort((x, y) => y[1] - x[1])[0]!, tx = i0 % W, ty = Math.floor(i0 / W), T0 = areaOf(tx, ty);
+      const prov = (x: number, y: number) => { a.lardomar = []; SIM.observe(s, a, 'samla', x, y); return a.lardomar[0]!; }, g0 = prov(tx + 0.5, ty + 0.5).g!;
+      let rik: { x: number; y: number; d: number } | undefined;
+      for (let o = 0; o < (W / SIM.AREA) * (H / SIM.AREA); o++) { const q = SIM.areaCenter(o); if (Math.hypot(q.x - tx, q.y - ty) < 4 * SIM.AREA) continue; const l = prov(q.x, q.y), d = Math.abs(l.v - g0); if (l.v === l.g && (!rik || d < rik.d)) rik = { x: q.x, y: q.y, d }; }
+      const R0 = areaOf(rik!.x, rik!.y);
+      a.lardomar = []; SIM.observe(s, a, 'samla', tx + 0.5, ty + 0.5); SIM.observe(s, a, 'samla', rik!.x, rik!.y);
+      const rikt = structuredClone(SIM.findL(a, 'samla', T0)!);
+      // snåret plockas tomt, med trakten runt det
+      SIM.takeFrom(s, 'samla', tx + 0.5, ty + 0.5, 0.01);
+      const d = takenOf(s); for (let i = 0; i < W * H; i++) if (Math.hypot(i % W - tx, Math.floor(i / W) - ty) <= 14) for (const j of lager) if (d[j]) { d[j]![i] = 1; SIM.tagits(s, j, i); }
+      SIM.plockad(s, a, 'samla', tx + 0.5, ty + 0.5);
+      const plockat = berattat([T0, R0]); // hen har själv plockat det tomt
+      a.lardomar = a.lardomar!.filter(l => l.a !== T0); SIM.observe(s, a, 'samla', tx + 0.5, ty + 0.5);
+      const funnet = berattat([T0, R0]), nyhet = !!SIM.findL(a, 'samla', T0)!.ny; // hen fann det tomt och visste inget om det
+      const jamn = ([t, r]: number[]) => r! >= 60 && t! > r! * 0.7 && t! < r! * 1.4;
+      if (jamn(plockat) && jamn(funnet) && !nyhet) lika++;
+      // verkan: c har inget hört, b hör om det en timme senare
+      const sett = s.now; s.now += SIM.HOUR;
+      b.lardomar = []; const fore = dit(val(b), T0); c.rngs = structuredClone(b.rngs); const cFore = val(c);
+      a.lardomar = a.lardomar!.filter(l => l.a === T0);
+      for (let i = 0; i < 500 && !SIM.findL(b, 'samla', T0); i++) SIM.share(s, a, b, rel(), slag);
+      const lb = SIM.findL(b, 'samla', T0), efter = dit(val(b), T0);
+      if (lb && lb.t === sett && lb.src === a.id && lb.led === 1 && lb.v < 0.1 && lb.c < a.lardomar[0]!.c) minns++;
+      if (fore > 0 && efter < fore) sallan++;
+      if (!c.lardomar!.length && JSON.stringify(val(c)) === JSON.stringify(cFore) && dit(cFore, T0) > 0) ovetande++;
+      textD.push(`by ${fro}: ${fore} till ${efter}`);
+      // snåret växer tillbaka: a har inte varit där sedan dess, och det rika är det enda som är värt att berätta
+      const tom = a.lardomar[0]!; let dygn = 0;
+      while (SIM.hoped(s, tom) < 0.95 * tom.g! && dygn < 60) { s.now += SIM.DAY; dygn++; }
+      a.lardomar = [tom, { ...rikt, a: R0, c: tom.c, t: s.now }];
+      const sen = berattat([T0, R0]);
+      SIM.tell(s, a, b, tom, rel()); const hor = SIM.hoped(s, SIM.findL(b, 'samla', T0)!) / tom.g!;
+      if (dygn > 0 && sen[1]! >= 60 && sen[0]! < sen[1]! * 0.2 && hor > 0.9) vuxit++;
+      n++; text.push(`by ${fro}: ${plockat.join('/')} och ${funnet.join('/')}`); textV.push(`by ${fro}: ${sen.join('/')} efter ${dygn} dygn`);
+    }
+    // alla slag av fynd: ett tomt jaktområde och fiskevatten väger som ett rikt, och lika mycket som förut när det är rikt
+    const s = byMedMat(1, 14, 0.5), [a, b] = living(s) as [Person, Person], h = SIM.HOUR, L = (k: SIM.LKind, v: number, t: number, o: Partial<SIM.Lardom> = {}): SIM.Lardom => ({ k, a: 5, v, g: 1.2, c: 1, t, led: 0, ...o });
+    const slagen = (Object.keys(SIM.LARDOMAR) as SIM.LKind[]).filter(k => SIM.LARDOMAR[k].fynd);
+    const alla = slagen.every(k => SIM.berattVikt(s, L(k, 0, s.now)) === 1.2 && SIM.berattVikt(s, L(k, 1.2, s.now)) === 1.2 && SIM.berattVikt(s, L(k, 0, s.now - 100 * SIM.DAY)) < 0.2);
+    // det som sågs senast gäller, och det berättade med sin säkerhet
+    const hor = (egen: SIM.Lardom, hort: SIM.Lardom) => { a.lardomar = [hort]; b.lardomar = [egen]; SIM.tell(s, a, b, hort, { op: 60 } as never); return SIM.findL(b, 'samla', 5)!; };
+    const t = s.now, nyEgen = [0.05, 1].map(c => hor(L('samla', 1.2, t - h, { c }), L('samla', 0, t - 3 * h, { ny: t - 3 * h }))), gamEgen = [0.05, 1].map(c => hor(L('samla', 1.2, t - 3 * h, { c }), L('samla', 0, t - h)));
+    return [
+      [`det tomma snåret berättas ungefär lika ofta som det rika, också när det inte är en nyhet (tomt/rikt på ${N} samtal, när hen själv plockat det och när hen funnit det: ${text.join('; ')})`, n === 5 && lika === n],
+      [`lyssnaren minns det som tomt, med tiden det sågs, den som berättade och mindre säkert (${minns} av ${n} byar)`, n === 5 && minns === n],
+      [`och går dit mer sällan (av hundra val: ${textD.join('; ')})`, n === 5 && sallan === n],
+      [`den som inte hört om det vet inget och går dit som förut (${ovetande} av ${n} byar)`, n === 5 && ovetande === n],
+      [`ett snår som vuxit tillbaka berättas inte som tomt (det som var tomt/det rika: ${textV.join('; ')})`, n === 5 && vuxit === n],
+      [`det gäller alla slag av fynd (${slagen.join(', ')})`, slagen.length >= 3 && alla],
+      ['det hen själv sett senare gäller före det hen hör, hur säker hen än är', nyEgen.every(l => l.v === 1.2 && l.t === t - h && l.src === undefined && l.ny === undefined)],
+      ['det hen hör som är nyare än det hen själv sett gäller, med sin säkerhet', gamEgen.every(l => l.v === 0 && l.t === t - h && l.src === a.id && l.led === 1 && l.c < 0.85)],
+    ];
+  },
+};
+
 // flera byar, var och en i en egen process (bymat.ts), för en enda by skiljer upp till en tredjedel åt endera hållet
 // maten i byar med 14 invånare efter sju timmar (dygn den räcker), mätt med bymat.ts på koden före steget (frö: dygn)
 const MAT_FORE: Record<number, number> = { 1: 12.21, 2: 15.97, 3: 18.37, 4: 16.68, 5: 18.26, 6: 16.30, 7: 17.28, 8: 18.24, 9: 16.34, 10: 16.42, 11: 15.67, 12: 12.34, 13: 18.02, 14: 15.74, 15: 16.68, 16: 14.54 };
