@@ -18537,6 +18537,16 @@ SCENARIER.resbrist = {
       ut.push([`en by som inte kan göra säckar ställer in budet till ${par.m.namn} (${utan.stopp}), och maten, silvret och varorna är kvar i byn (${utan.orort})`, !utan.gick && utan.stopp === 1 && utan.orort]);
       ut.push([`samma by med säckar skickar budet (${JSON.stringify(med.pack)}), och utan mat går det inte (${hungrig.stopp})`, med.gick && (med.pack?.vattensack ?? 0) > 0 && !hungrig.gick && hungrig.stopp === 1]);
     }
+    // letandet väntas ge det marken på vägen som är kvar ger, inte rutan där de står, och ledaren räknar bara med den mark hen sett eller hört om
+    {
+      const s = SIM.cloneState(s0), w = SIM.varldMark(s)!, rutor = SIM.vagDygn(s0, ruta(hem), ruta(torrt.q))!.rutor, d = SIM.vagDygn(s0, ruta(hem), ruta(torrt.q))!.dygn;
+      s.now = Math.floor(s.now / SIM.DAY) * SIM.DAY + 7 * SIM.HOUR; s.kal = SIM.nyKalender(s.now - SIM.HOUR, 3); // hösten, då marken ger mest
+      for (let n = 0; n < 40 && SIM.temperature(s, s.now + 5 * SIM.HOUR) < SIM.RESA.fyndVarm + 5; n++) s.now += SIM.DAY;
+      w.flod.fill(0); w.mark.fill(SIM.MARK_IDS.indexOf('skog')); w.mark[rutor[0]!] = SIM.MARK_IDS.indexOf('berg'); SIM.markAndrad(w); // hen står på ett berg, och resten av vägen är skog
+      const fynd = (sedda: number[], kanda: SIM.Trakt[]) => SIM.letaValAv(s, { n: 1, kvar: d, gang: d, har: 1, fart: 1, vet: SIM.letaVet(s, { rutor, sedda, kanda, n: 1, samla: 20, t: s.now }), vo: { rutor, t0: s.now, n: 1, klunkar: 1e6, hem: false } }).find(q => q.a === 1)?.fynd ?? 0;
+      const skogen = { x: rutor[rutor.length - 1]! % w.w, y: Math.floor(rutor[rutor.length - 1]! / w.w), r: Infinity }, okand = fynd([rutor[0]!], []), hort = fynd([rutor[0]!], [skogen]), sett = fynd([...rutor], []);
+      ut.push([`den som står på ett berg med skog på resten av vägen väntar sig ${hort} portioner när hen hört om skogen och lika många när hen sett den (${sett}), men ${okand} när hen bara vet om berget`, hort > okand && sett === hort]);
+    }
     return ut;
     } finally { ids.forEach((id, i) => { SIM.VAGHANDELSER[id]!.dygn = dygn0[i]!; }); }
   },
