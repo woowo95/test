@@ -524,7 +524,7 @@ export interface Kampe {
   kryper?: number; // steg 3.7.19: hen kan inte gå och kryper undan; rutorna hen krupit
   hugger?: number; sprungit?: number; // sekunder kvar av det egna slaget (hen står medan hen hugger), och sekunder i spurten på flykten eller efter den som flyr (steg 16.3.556)
   fly?: { x: number; y: number }; // steg 9.2.76: dit hen flyr (rutor på platsen), i stället för mot närmaste kanten
-  flyAndra?: { x: number; y: number }[]; flyVag?: { t: number; x: number; y: number; v?: number /* hållet när ingen tillflykt går att nå (steg B.61) */; m?: { x: number; y: number } }; // andra tillflykter när vägen dit är stängd, och vägen hen valt just nu: dit hen går och tillflykten (steg B.31)
+  flyAndra?: { x: number; y: number }[]; flyVag?: { t: number; x: number; y: number; v?: number /* hållet när ingen tillflykt går att nå (steg B.61) */; m?: { x: number; y: number; i?: number /* kanten den jagade springer mot */ } }; // andra tillflykter när vägen dit är stängd, och vägen hen valt just nu: dit hen går och tillflykten (steg B.31)
 }
 // en rad i loggen: tiden (sekunder), vem (a) och mot vem (b), del, skada och grad, och det kläderna tog
 // Varje rad är en händelse (steg 10.1.3, "Ett slag är en händelse"): tiden, vad som hände, vem och mot vem. Ett anfall (ett slag,
@@ -1021,7 +1021,10 @@ function hjalpGa(st: Strid, k: Kampe, p: NonNullable<Kampe['hjP']>, langd: numbe
 function flyVal(st: Strid, k: Kampe) {
   const fi = st.kampar.filter(o => o.sida !== k.sida && iStrid(o)), van = st.kampar.filter(o => o !== k && o.sida === k.sida && iStrid(o));
   const jagare = jagarna(st, k);
-  const till = (k.fly ? [k.fly, ...(k.flyAndra ?? [])] : [{ x: 0, y: k.y }, { x: st.w, y: k.y }, { x: k.x, y: 0 }, { x: k.x, y: st.h }].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))).filter(m => !jagare.some(o => Math.hypot(o.x - m.x, o.y - m.y) < STRID.flyBort));
+  // den som jagas har ingen tillflykt i byn, för de följer med in: hen springer ut mot kanten, helst en som ingen av dem står närmare än
+  // hen själv, så att hen inte vänder tillbaka mot dem, och samma kant tills vägen dit är stängd (steg 16.3.556)
+  const hos = (m: { x: number; y: number }) => jagare.some(o => Math.hypot(o.x - m.x, o.y - m.y) <= Math.hypot(k.x - m.x, k.y - m.y)) ? 1 : 0, bort = (m: { x: number; y: number }) => Math.hypot(m.x - k.x, m.y - k.y);
+  const till: { x: number; y: number; i?: number }[] = k.fly && !jagare.length ? [k.fly, ...(k.flyAndra ?? [])] : [{ x: 0, y: k.y }, { x: st.w, y: k.y }, { x: k.x, y: 0 }, { x: k.x, y: st.h }].map((m, i) => ({ ...m, i })).sort((a, b) => hos(a) - hos(b) || (jagare.length ? Number(b.i === k.flyVag?.m?.i) - Number(a.i === k.flyVag?.m?.i) : 0) || bort(a) - bort(b));
   for (const [f, v] of [[STRID.flyHall, STRID.van], [STRID.kropp, STRID.kropp], [STRID.flyTrang, STRID.flyTrang]]) { // helst på avstånd, annars tätt förbi, och sist trängande mellan dem (steg B.45)
     const hinder = [...fi.map(o => ({ o, r: f })), ...van.map(o => ({ o, r: v }))];
     for (const m of till) {
