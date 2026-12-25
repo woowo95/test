@@ -44,7 +44,7 @@ import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppL
 import { kopval, type Kopval } from './kopbuffert';
 import { matAv, matFangst, matKvot, matTur, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
-import { DELA, MAT, direktAtgang, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, kanStjalaMat, takeMaterial, vatskaMaterial } from './behov';
+import { DELA, MAT, direktAtgang, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, kanStjalaMat, takeMaterial, vatskaMaterial, farHjalpaUr } from './behov';
 import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
@@ -1699,7 +1699,7 @@ const rensaRad = (c: Ctx) => minns(c, 'rensa', () => c.a >= ALDER.rensar ? bearb
 const vittjaRad = (c: Ctx) => minns(c, 'vittja', () => c.a >= ALDER.vuxen ? mjardeAttTa(c.s, c.p, q => snartFull(c.s, q)) : undefined);
 // arten som slaktas eller rensas: timmarna tills den i lagret blir dålig
 // (åt ett företag också hur mycket som fattas av varorna djuret ger, som koka_mat)
-const bearbetPoang = (c: Ctx, art: Djurart | undefined) => { const tj = tjanstNu(c.p); return art ? raddaPoang(timKvar(c.s, lagratFar(c.s, c.p, k => k === art.sak)), 1, tj ? foretagBrist(c.s, tj.ag, slaktVaror(art)) : 0) : 0; };
+const bearbetPoang = (c: Ctx, art: Djurart | undefined) => { const tj = tjanstNu(c.p); return art ? raddaPoang(timKvar(c.s, lagratFar(c.s, c.p, k => k === art.sak, farHjalpaUr(c.s, c.p))), 1, tj ? foretagBrist(c.s, tj.ag, slaktVaror(art)) : 0) : 0; };
 // värdet av det som ligger ute, går att nå och inte är i lagret (steg 10.2.6): det som inte ruttnar bärs in efter vad det är värt
 function vardeUte(s: State) { let v = 0; for (const a of s.stackar ?? []) if (a.n > 0 && !isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) v += grundvarde(a.k) * a.n; return v; }
 // det jobbet sorterar (maten bland materialet) är också värt att bära, fast det ligger i ett lager: värdet av stacken på rutan.
@@ -1713,7 +1713,7 @@ function vardeIFel(s: State, gt: { x: number; y: number; k: string }) {
 // det som ligger i lagret och är av en sort som k godtar
 const lagrat = (s: State, k: (k: string) => boolean) => (a: { k: string; x: number; y: number }) => k(a.k) && isStored(s, a.x, a.y);
 // ... och det av det som p får ta (farTaUr i lager.ts): det arbetet kan rädda (steg 16.3.497)
-const lagratFar = (s: State, p: Person, k: (k: string) => boolean) => { const l = lagrat(s, k), far = farTaUr(s, p); return (a: Stack) => l(a) && far(a); };
+const lagratFar = (s: State, p: Person, k: (k: string) => boolean, far = farTaUr(s, p)) => { const l = lagrat(s, k); return (a: Stack) => l(a) && far(a); };
 // det arbete byn behöver mest just nu, vägt mot egen lust och vana. burg = hur mycket det mest behövda behövs
 // det mjuka taket (steg 10.2.4): från bufferten (b) sjunker behovet från min till minMatt vid taket (tak), och därefter vidare
 // som (tak / x)², aldrig tvärt till noll. Fritiden (VAL.forbFritid på Förbättra) väger mot det

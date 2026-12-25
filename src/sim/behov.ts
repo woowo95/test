@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
-import { tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, loadOf, urBordan, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, loadOf, urBordan, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -565,6 +565,11 @@ export const getable1 = (s: State, p: Person, k: string) => vatskaMaterial.ar(k)
 // av arbetet, dess tid och arbetet framme frågar samma sak som hämtningen (steg 16.3.497)
 export const getableHela = (s: State, p: Person, k: string) => iHelaForradet(() => getable(s, p, k));
 export const getableHar = (s: State, p: Person, k: string) => iRackhall(p.x, p.y, () => getable(s, p, k));
+// det av slaget k som p får arbeta med åt den som äger det (steg 16.3.570, Hamtas.atAgaren): allt utom kyrkornas, och det hen bär
+// till arbetet. Det är hjälp och inte att ta: saken och det den blir är fortfarande ägarens. I arbetet åt ett företag bara det ägaren
+// äger (steg 16.3.239). farHjalpaUr = stackarna där p får arbeta med något
+export const farHjalpaMed = (s: State, p: Person, k: string) => (arbetarAt(p) !== undefined ? ownsId(s, arbetarAt(p)!, k) : amountOf(s, k) - kyrkornas(s, k)) + iBordan(p, k);
+export const farHjalpaUr = (s: State, p: Person) => arbetarAt(p) !== undefined ? farTaUr(s, p) : (a: Stack) => a.n - Object.entries(a.ag ?? {}).reduce((n, [o, m]) => +o < BYN ? n + m : n, 0) > 1e-9;
 // det p har till hands till sitt arbete av slaget k (steg 11.1.74): det hen bär dit och det som ligger inom räckhåll, utom det
 // som sparas (till elden)
 export const tillHands = (s: State, p: Person, k: string) => iBordan(p, k) + Math.max(0, iRackhall(p.x, p.y, () => getable(s, p, k) - iBordan(p, k)) - eldReserv(s, k));
