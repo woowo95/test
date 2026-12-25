@@ -9,7 +9,7 @@ import { balans } from './balans';
 import { ageOf, ALDER, byId, count, living, log } from './folk';
 import { husById, husInne, type Hus } from './byggnad';
 import { bytFn, husKostnad } from './byggnader';
-import { husPris, kopHus, kopPris, PLAN } from './byggplan';
+import { husPris, husStar, kopHus, kopPris, PLAN } from './byggplan';
 import { formogenheter } from './varde';
 import { spelTid } from './ord';
 import { kronikaBer } from './historik';
@@ -151,11 +151,12 @@ dygnet.push(s => {
     else if (s.now - f.salu >= STANG.vanta * DAY) stangForetag(s, f);
   }
 });
-// varje timme: köparen och säljaren möts och gör bytet, som i alla stora byten. Kyrkans hus säljs inte
+// varje timme: köparen och säljaren möts och gör bytet, som i alla stora byten. Huset ska stå färdigt, som när andra hus säljs
+// (husStar i byggplan.ts). Kyrkans hus säljs inte
 export function foretagMarknad(s: State) {
   for (const f of foretagOf(s)) {
     const h = f.salu !== undefined && f.hus !== undefined ? husById(s, f.hus) : undefined;
-    if (!h || h.tro !== undefined) continue;
+    if (!h || !husStar(h) || h.tro !== undefined) continue;
     const k = foretagKopare(s, f, h);
     if (!k || k.task?.act === 'sova') continue;
     const nara = (q?: Person) => !!q && q !== k && q.task?.act !== 'sova' && Math.hypot(q.x - k.x, q.y - k.y) <= PLAN.husMote;

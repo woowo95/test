@@ -403,7 +403,7 @@ export function foretagTimme(s: State) {
   const tagna = new Set<number>();
   for (const f of s.foretag) if (f.hus !== undefined) {
     const h = foretagetsHus(s, f);
-    if (!h) { f.hus = undefined; continue; } // huset revs eller fick en annan funktion
+    if (!h) { f.hus = f.salu = undefined; continue; } // huset revs eller fick en annan funktion: utan hus är företaget inte till salu, och i nästa hus prövas det igen (dygnet i stangning.ts, steg 16.3.561)
     const ag = agareAv(h);
     if (ag !== f.ag) f.ag = ag; // företaget följer huset när det ärvs
     tagna.add(h.id);

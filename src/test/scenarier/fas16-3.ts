@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528 och 16.3.535).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535 och 16.3.561).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -18289,6 +18289,82 @@ SCENARIER.hjalparebrand = {
       let slackte = false;
       for (let i = 0; i < 200 && !slackte && s.brand; i++) { SIM.step(s, SIM.nastaSteg(s)); slackte = hp.task?.act === 'slacka'; }
       ut.push([`den som väntar som hjälpare utan strid släcker (${slackte ? 'ja' : 'nej'}, ${hp.task?.act})`, slackte]);
+    }
+    return ut;
+  },
+};
+
+SCENARIER.saljhus = {
+  text: 'Steg 16.3.561: ett företag säljs bara när dess hus står färdigt. Får företaget ett hus som ingen byggt än är det inte längre till salu; när huset är klart och företaget åter är till salu säljs det, och säljaren får betalt. Ett hus som rasat eller byggs ut säljs inte förrän det är klart, och ingen säljer under sitt lägsta pris. Ett byte där bara den ena gett något ger texter utan lucka',
+  kor: () => {
+    // ett företag som är till salu, en köpare bredvid ägaren, och marknaden som i timmens rad i TAKTER
+    const lage = () => {
+      const by = foretagBy(['servering'], 400), { s, f, p } = by;
+      for (const k of SIM.FOOD) if (SIM.maltidsNiva(k) === 'fin') { const n = SIM.ownsAmount(s, p, k); SIM.setAmount(s, k, 0); if (n > 0) SIM.laggIn(s, k, n, p.id); }
+      f.salu = s.now; f.resultat = -1; f.oppnat ??= s.now;
+      return by;
+    };
+    const marknad = ({ s, f, p }: ReturnType<typeof lage>) => {
+      const h = SIM.husById(s, f.hus!)!, k = SIM.foretagKopare(s, f, h) ?? SIM.living(s).find(q => q !== p && !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      k.x = p.x; k.y = p.y; k.task = p.task = undefined;
+      const fore = SIM.ownsAmount(s, p, 'silver');
+      SIM.iHelaForradet(() => SIM.foretagMarknad(s));
+      return { sald: f.ag !== p.id, hus: h.ag, fick: SIM.ownsAmount(s, p, 'silver') - fore, k };
+    };
+    const dygn = (s: SIM.State) => { s.now += SIM.DAY; const alla = [...s.foretag!]; SIM.foretagDygn(s); s.foretag = s.foretag!.filter(q => alla.includes(q)); };
+    const lucka = KONTROLLER.find(k => k.id === 'lucka')!, hel = (t: string) => t.length > 0 && lucka.hitta(t, {}, () => undefined, true) === undefined && !/(av|till|med|mot|för|fick|gav)[.,]| {2}/.test(t);
+    const ut: [string, boolean][] = [];
+    {
+      const A = lage(), { s, f, h, p } = A;
+      h.fn = 'familjehus' as never; SIM.touch(s); // företaget mister sitt hus, och ägaren har ett till som bara är planerat
+      const nytt = SIM.planeraHus(s, 'naringshus', { v: 1, plats: SIM.foretagPlats(f.verk), ag: p.id })!;
+      SIM.foretagTimme(s);
+      ut.push([`företaget som var till salu får det planerade huset (${nytt?.namn}, ${SIM.bitsOf(s).filter(b => b.hus === nytt?.id).length} byggdelar värda ${SIM.husVarde(s, nytt)}) och är inte längre till salu`, f.hus === nytt.id && !nytt.klar && SIM.husVarde(s, nytt) === 0 && f.salu === undefined]);
+      f.salu = s.now; // som i en by som sparats med felet
+      const m = marknad(A);
+      ut.push([`det obyggda huset säljs inte (ägaren är ${m.hus === p.id ? 'kvar' : 'en annan'}), och ingen betalar`, !m.sald && m.hus === p.id && m.fick === 0]);
+      f.salu = undefined; dygn(s);
+      const obyggt = f.salu === undefined;
+      byggKlart(s, nytt); f.oppnat = s.now - SIM.STANG.prova * SIM.DAY; f.resultat = -1; f.salt = { servering: 40 }; dygn(s); // många kunder, men de ger inget för ägarens timmar
+      ut.push([`det prövas först när huset är klart (${nytt.klar ? 'klart' : 'inte klart'}), och blir till salu igen`, obyggt && !!nytt.klar && f.salu !== undefined]);
+      const pris = SIM.foretagPris(s, f, nytt), m2 = marknad(A);
+      ut.push([`det färdiga huset säljs, och säljaren får betalt (${m2.fick} silver, lägst ${pris.toFixed(1)})`, m2.sald && m2.hus === f.ag && m2.fick >= 1 && m2.fick * SIM.grundvarde('silver') >= pris]);
+    }
+    {
+      const B = lage(), { s, f, h } = B, vagg = SIM.bitsOf(s).find(b => b.hus === h.id && b.k === 'vagg')!;
+      SIM.rasar(s, vagg);
+      const m = marknad(B), till = f.salu !== undefined;
+      byggKlart(s, h);
+      const m2 = marknad(B);
+      ut.push([`huset med en rasad vägg säljs inte (${m.sald ? 'sålt' : 'osålt'}), och när det är lagat säljs det (${m2.sald ? 'sålt' : 'osålt'}, ${m2.fick} silver)`, till && !m.sald && m2.sald && m2.fick >= 1]);
+    }
+    {
+      const C = lage(), { s, h } = C, verk = Object.keys(SIM.STATIONER).find(k => SIM.stationDef(k)?.gor.length && SIM.stationDef(k)?.w === 2 && SIM.stationDef(k)?.h === 1)!;
+      s.stationer!.find(t => t.k === 'bord')!.k = verk as never; SIM.touch(s); // en station man arbetar vid i företagets hus hindrar inte köpet
+      const arbete = SIM.harArbete(s, h);
+      h.ut = { x: h.x, y: h.y, w: h.w, h: h.h, rek: h.rek, oppnas: [] };
+      const m = marknad(C); h.ut = undefined; const m2 = marknad(C);
+      ut.push([`huset som byggs ut säljs inte (${m.sald ? 'sålt' : 'osålt'}), men sedan (${m2.sald ? 'sålt' : 'osålt'}), också med en station att arbeta vid (${verk})`, !m.sald && arbete && m2.sald]);
+      const D = lage(), k = SIM.foretagKopare(D.s, D.f, D.h)!, r = SIM.getRel(D.s, D.p, k); r.op = 100; k.skill.handel = 20; D.p.skill.handel = 0;
+      const lagst = SIM.husAffarPris(D.s, k, D.p, undefined, 0.01, 0.01), under = SIM.kopHus(D.s, D.h, k.id, undefined, { salj: 5, hog: 0, fn: 'naringshus' as never, namn: 'X' }), m3 = marknad(D);
+      ut.push([`också det billigaste färdiga huset kostar en hel resurs (${lagst}), ingen säljer under sitt lägsta pris (${under ? 'sålt' : 'osålt'}), och vännen betalar (${m3.fick} silver)`, lagst === 1 && !under && m3.sald && m3.fick >= 1]);
+    }
+    {
+      const s = SIM.cloneState(testBy(25)), [a, b] = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), rader = new Set<string>(), tankar = new Set<string>(), kron = new Set<string>();
+      SIM.laggIn(s, 'silver', 2000, a.id); SIM.laggIn(s, 'silver', 2000, b.id); s.handlare = undefined; s.filtar = []; a.thoughts = []; b.thoughts = [];
+      const n0 = s.hist?.kronika?.length ?? 0;
+      for (let i = 0; i < 24; i++) for (const n of [1, 40]) for (const [fatt, betal] of [[[{ k: 'silver', n }], []], [[], [{ k: 'silver', n }]]] as SIM.Vara[][][]) {
+        s.now += SIM.HOUR;
+        SIM.genomfor(s, SIM.personPart(s, a), SIM.personPart(s, b), fatt, betal, 'hus', i % 4 === 0 && fatt.length > 0);
+        for (const l of s.log) if (l.t === s.now && (l.m === 'l_byte' || l.sam?.slag === 'byte')) rader.add(l.text);
+        for (const q of [a, b]) for (const t of q.thoughts) if (t.k === 'bytte') tankar.add(t.text);
+      }
+      for (const r of (s.hist?.kronika ?? []).slice(n0)) if (r[2] === 'k_handel') kron.add(r[1]);
+      const fel = [...rader, ...tankar, ...kron].filter(t => !hel(t));
+      ut.push([`ett byte där bara den ena gett något ger texter utan lucka i loggen (${rader.size}), krönikan (${kron.size}) och tankarna (${tankar.size})${fel.length ? `: fel i "${fel[0]}"` : ''}`, rader.size >= 4 && kron.size >= 1 && tankar.size >= 4 && fel.length === 0]);
+      ut.push([`den som inget fick tänker att hen gav varan (${[...tankar].slice(0, 4).join('; ')})`, [a, b].every(q => [...tankar].some(t => t.startsWith('Gav ') && t.endsWith(` till ${q.name}`)) && [...tankar].some(t => t.startsWith('Fick ') && t.endsWith(` av ${q.name}`)))]);
+      const vanlig = SIM.tankeText('bytte', { varor: 'en korg', gav: 'ett silver', namn: 'Inleif' });
+      ut.push([`ett vanligt byte skrivs som förut (${vanlig})`, vanlig === 'Bytte till sig en korg av Inleif']);
     }
     return ut;
   },
