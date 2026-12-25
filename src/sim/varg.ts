@@ -21,7 +21,8 @@ import { Act, larmAvbryter, motFara, spanar, synhallAv, vaken } from './handling
 import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
-import { findPath } from './vag';
+import { findPath, nasbara } from './vag';
+import { isKost } from './is';
 import { addTo, amountOf, avbryt, foodOf, zoneOf } from './lager';
 import { anseende, handelse, horLarm, larma, larmNu } from './rykten';
 import { KOTTSLAG, SAKER, sakNamn, viktOf } from './saker';
@@ -319,13 +320,25 @@ export const vargarNara = (s: State, p?: Person) => flockarna(s).some(f => f.gor
 // den som inte kan slåss (barnen, de för gamla och de för svaga, vuxenKan i rovare.ts): samma förlager som mot rövarna (steg 12.1.82)
 export const skyddas = (s: State, p: Person) => !viljaKrok.kan(s, p);
 export const iHus = (s: State, p: Person) => !!roomAt(s, Math.floor(p.x), Math.floor(p.y));
+// rutorna p kan gå till därifrån hen står (nasbara i vag.ts). De som står på samma sammanhängande mark delar svaret i samma ögonblick
+const narNu = new WeakMap<State, { t: number; v: number; l: Uint8Array[] }>();
+function nasFran(s: State, p: Person) {
+  const v = s.byggV ?? 0, i = Math.floor(p.y) * W + Math.floor(p.x);
+  let c = narNu.get(s);
+  if (c?.t !== s.now || c.v !== v) narNu.set(s, c = { t: s.now, v, l: [] });
+  let n = c.l.find(q => q[i] === 1);
+  if (!n) c.l.push(n = nasbara(groundOf(s), p.x, p.y, isKost(s)));
+  return n;
+}
 // närmaste plats under tak: den egna sängen om den är under tak, annars en ruta i närmaste rum
 // Vet p om rövare väger hotet på platsen och på vägen dit (steg B.48, roller.ts), och sängen är en av platserna
+// Bara platser som p kan gå till, samma fråga som gången ställer (pathFor i steg.ts): ett hus bakom en översvämning är inget skydd (steg 16.3.567)
 export function husPlats(s: State, p: Person) {
-  const bed = bedFor(s, p), iRum = bed && roomAt(s, Math.floor(bed.x), Math.floor(bed.y)) ? bed : undefined, hotat = !!p.larm?.rovare;
+  const bed = bedFor(s, p), nar = nasFran(s, p), nas = (at: { x: number; y: number }) => nar[Math.floor(at.y) * W + Math.floor(at.x)] > 0;
+  const iRum = bed && roomAt(s, Math.floor(bed.x), Math.floor(bed.y)) && nas(bed) ? bed : undefined, hotat = !!p.larm?.rovare;
   if (iRum && !hotat) return iRum;
   let bast: number | undefined, bd = Infinity;
-  for (const r of gridOf(s).rooms) for (const i of r.tiles) { const at = { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, d = hotat ? vagMedHot(s, p, at) : Math.hypot(at.x - p.x, at.y - p.y); if (d < bd) { bd = d; bast = i; } }
+  for (const r of gridOf(s).rooms) for (const i of r.tiles) { if (!nar[i]) continue; const at = { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, d = hotat ? vagMedHot(s, p, at) : Math.hypot(at.x - p.x, at.y - p.y); if (d < bd) { bd = d; bast = i; } }
   if (iRum && vagMedHot(s, p, iRum) - LARMROLL.hotVikt / 10 <= bd) return iRum; // den egna sängen hellre, om den inte är farligare
   return bast === undefined ? undefined : punktIRuta(s, bast, p);
 }
