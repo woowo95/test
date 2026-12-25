@@ -7399,7 +7399,7 @@ SCENARIER.torkandras = {
 };
 
 SCENARIER.slaktandras = {
-  text: 'Steg 16.3.568: den som slaktar vid slaktbänken väljer det bara när det finns ett djur hen får ta, sitt eget eller byns, samma fråga som när djuret hämtas. Äger ett barn det enda viltet går ingen vuxen till bänken tomhänt och väljer om, om och om igen. En vuxen slaktar sitt eget vilt, och är det byns slaktar vem som helst det',
+  text: 'Steg 16.3.568 och 16.3.570: valet att slakta vid slaktbänken och hämtningen av djuret ställer samma fråga, och vem som helst får slakta åt ägaren. Äger ett barn det enda viltet kan de vuxna slakta det, och ingen går till bänken tomhänt och väljer om, om och om igen. Detsamma gäller en vuxens vilt och byns',
   kor: () => {
     // en by med en slaktbänk och en kniv, och två rådjursstycken som ett barn, en vuxen eller byn äger. De vuxna tar aldrig av andra
     const by = (ag: 'barn' | 'vuxen' | 'byn') => {
@@ -7420,8 +7420,8 @@ SCENARIER.slaktandras = {
     const kan = (x: ReturnType<typeof by>) => x.vuxna.map(q => SIM.canProcess(x.s, q, art)), kanA = kan(a), kanV = kan(v), kanB = kan(b);
     const la = lev(a.s), lb = lev(b.s);
     return [
-      [`ett barn äger viltet: ingen av de ${a.vuxna.length} vuxna, som aldrig tar av andra (${arliga}), kan slakta det (${kanA.join(', ')})`, arliga && a.vuxna.length > 1 && kanA.every(k => !k)],
-      [`en vuxen äger det: hen kan (${kanV[0]}), men inte de andra (${kanV.slice(1).join(', ')})`, kanV[0] === true && kanV.slice(1).every(k => !k)],
+      [`ett barn äger viltet: alla de ${a.vuxna.length} vuxna, som aldrig tar av andra (${arliga}), kan slakta det åt barnet (${kanA.join(', ')})`, arliga && a.vuxna.length > 1 && kanA.every(k => k)],
+      [`en vuxen äger det: hen kan (${kanV[0]}), och de andra kan göra det åt hen (${kanV.slice(1).join(', ')})`, kanV.every(k => k)],
       [`byn äger det: alla kan (${kanB.join(', ')}), och på fyra timmar är det slaktat (${lb.kvar} kvar)`, kanB.every(k => k) && lb.kvar === 0],
       [`ingen väljer att slakta barnets vilt gång på gång (som mest ${la.mest} val av en person på fyra timmar)`, la.mest <= 5],
     ];
