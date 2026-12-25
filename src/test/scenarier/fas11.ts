@@ -1,6 +1,6 @@
 // Scenarier för fas 11: världen.
 import * as SIM from '../../sim';
-import { fardPost, flyttFramNu, flyttPoster } from './fas15-11';
+import { fardPost, flyttFramNu, flyttPoster, utanHandelser } from './fas15-11';
 import { medVatska, nyInvanare, SCENARIER, varldEfter, klockan, kor, korTills, medHus, packatSomISpelet, rovarGang, setItems, testBy, utanFarder, friskaVuxna, naraGranne, utanWebblasare } from './hjalp';
 import { START } from '../kor';
 import { farg, iPaletten } from '../../palett';
@@ -2402,12 +2402,31 @@ SCENARIER.matslut = {
     const nara = ny(varm(true), { del: 0.02, varde: 0 });
     const kallt = ny(kalla[0]!, { del: 0.6, varde: 200, far: true, mal: kortMal }); kallt.p.pot.empati = 20; // en ledare som bryr sig om de andras hunger
     const host = (() => { for (let d = 1; d < 400; d++) { const t = (Math.floor(s0.now / SIM.DAY) + d) * SIM.DAY + 12 * SIM.HOUR; if (SIM.ageIndex(s0, t) === 3 && SIM.temperature(s0, t) >= SIM.RESA.fyndVarm + 5) return t; } return s0.now; })();
-    // en varm höstdag (steg 15.1.90: marken ger mest på hösten), på samma korta resa som i kylan: med det längsta målet tolv dygn
-    // bort hjälper en dags fynd inte mot svälten, och då är det rätt att vända
-    const leta = ny(host, { del: 0.3, varde: 200, mal: kortMal });
-    { const w = SIM.varldMark(leta.s)!; w.mark[leta.sl.ruta!] = SIM.MARK_IDS.indexOf('skog'); } // i skogen, där letandet ger mest (steg 15.1.90)
+    // natten före en varm höstdag (steg 15.1.90: marken ger mest på hösten), i skog hela vägen och nära målet på samma korta resa,
+    // med längre hem än fram. Sällskapet har letat längs vägen och har nästan en portion på gång när det blir hungrigt. Det står så
+    // nära målet att fastan på vägen dit väntas ta halva hälsan: där är letandet värt något. Närmare hinner det fram ändå, och längre
+    // bort räddar inget sällskapet, för svälten räknas längs hela vägen som är kvar (steg 16.3.557)
+    const letaAt = (kvar: number) => {
+      const x = ny(host - 11 * SIM.HOUR, { del: 0, varde: 200, mal: kortMal }), w = SIM.varldMark(x.s)!, r = SIM.vagenRutor(x.s, x.sl);
+      for (const i of r) w.mark[i] = SIM.MARK_IDS.indexOf('skog');
+      SIM.markAndrad(w);
+      x.sl.pos = r.length - 1 - kvar; x.sl.ruta = r[x.sl.pos]; x.sl.behov!.matt = SIM.KROPP.hungrig - 0.01; x.sl.letaArb = 0.9;
+      for (const q of [x.p, x.s.people.find(y => y.id === b!.id)!]) q.skill.samla = 10; // vana samlare
+      return x;
+    };
+    let bort = 1; for (; bort < 200; bort++) { const x = letaAt(bort); if (SIM.matslutVal(x.s, x.sl).l.ut!.hungra!.fram >= 0.5) break; }
+    const leta = letaAt(bort);
+    // samma sällskap går sista biten på riktigt, med ledarens val och utan att leta: den lägsta hälsan innan de är framme
+    const fram = (valjer: boolean) => {
+      const x = letaAt(bort), folk = [x.p, x.s.people.find(q => q.id === b!.id)!]; let halsa = 1, m = 0;
+      if (!valjer) x.sl.matNasta = Infinity;
+      x.sl.letaNasta = Infinity; // bara utvägen prövas, inte letandet i vanliga fall
+      utanHandelser(() => { for (; m < 10 * 24 * 6 && x.sl.skede === 'ute'; m++) { if (m) x.sl.matNasta = Infinity; /* ledaren väljer en gång */ x.s.now += 10 * SIM.MIN; SIM.resaBehov(x.s, 10 * SIM.MIN); halsa = Math.min(halsa, ...folk.map(q => SIM.alive(q) ? q.health : 0)); } });
+      return { halsa, dygn: m / 144, skede: x.sl.skede };
+    };
+    const letade = fram(true), fastade = fram(false);
     const hemat = ny(varm(true), { del: 0.9, varde: 200, hemat: true });
-    const val = [nara, kallt, leta, hemat].map(forst);
+    const val = [nara, kallt, leta, hemat].map(forst), letaPoang = SIM.matslutVal(leta.s, leta.sl).val.map(x => `${x.id} ${Math.round(x.sc)}`).join(', ');
     // empatin väger hungern tyngre
     const e = ny(varm(true), { del: 0.3, varde: 200 }); e.p.pot.empati = 3; const hk3 = SIM.matLage(e.s, e.sl).hk; e.p.pot.empati = 18; const hk18 = SIM.matLage(e.s, e.sl).hk;
     // utfallen genom resaBehov: maten är slut och sällskapet är hungrigt
@@ -2415,17 +2434,19 @@ SCENARIER.matslut = {
     const pos0 = nara.sl.pos; kor(nara, 1);
     kor(kallt, 1); const farDog = !!kallt.s.tamdjur!.find(d => d.id === 900001)?.dog;
     const kott = Object.entries(kallt.sl.pack).filter(([k]) => SIM.FOOD.includes(k));
-    kor(leta, 1); const letat = leta.sl.dagbok.filter(d => d[1].includes('letar mat hela dagen')).length;
+    kor(leta, 1); const letaTim = Math.round(((leta.sl.letaHel ?? 0) - host) / SIM.HOUR) + 11, letat = leta.sl.dagbok.filter(d => d[1].includes('letar mat hela dagen')).length;
     const beslut0 = leta.sl.dagbok.length; kor(leta, 3); const igen = leta.sl.dagbok.filter(d => d[1].startsWith('Maten tog slut')).length;
     return [
       [`nära hemmet, med ett mål långt bort (${mal.namn}, ${Math.round(Math.hypot(mal.x - hb.x, mal.y - hb.y))} rutor), med lite att vinna vänder sällskapet (${val[0]}: ${SIM.matslutVal(nara.s, nara.sl).val.map(x => `${x.id} ${Math.round(x.sc)}`).join(', ')})`, val[0] === 'vanda' || nara.sl.skede !== 'ute'],
       [`långt bort i kylan slaktar en omtänksam ledare fåret (${val[1]}: ${SIM.matslutVal(kallt.s, kallt.sl).val.map(x => `${x.id} ${Math.round(x.sc)}`).join(', ')}, ${SIM.matLage(kallt.s, kallt.sl).kvar} dygn kvar)`, val[1] === 'slakta'],
-      [`en varm dag letar det (${val[2]}: ${SIM.letaDag(leta.s, leta.sl).toFixed(2)} portioner per timme)`, val[2] === 'leta'],
+      [`en varm dag letar det (${val[2]}: ${letaPoang}; ${bort} rutor från målet, ${SIM.letaDag(leta.s, leta.sl).toFixed(2)} portioner per timme)`, val[2] === 'leta'],
+      [`och letandet hjälper: med det är den lägsta hälsan ${letade.halsa.toFixed(2)} innan de är framme (${letade.dygn.toFixed(2)} dygn), utan det ${fastade.halsa.toFixed(2)} (${fastade.dygn.toFixed(2)} dygn)`, letade.skede === 'framme' && letade.halsa > fastade.halsa],
       [`på väg hem kan det inte vända (${val[3]})`, val[3] !== 'vanda'],
       [`en ledare med empati väger hungern tyngre (${hk3.toFixed(1)} → ${hk18.toFixed(1)})`, hk18 > hk3],
       [`vände: sällskapet går hem (${nara.sl.skede}, ${pos0} → ${nara.sl.pos})`, nara.sl.skede === 'hemat' || nara.sl.skede === 'hemma'],
       [`slaktade: fåret är dött och köttet i hela saker i packningen (${kott.map(([k, n]) => `${n} ${k}`).join(', ')})`, farDog && kott.length > 0 && kott.every(([, n]) => Number.isInteger(n))],
       [`letade: sällskapet letar hela dagen, samma letande som längs vägen (steg 15.1.90; ${letat} gång)`, letat === 1 && (leta.sl.letaHel ?? 0) > leta.s.now],
+      [`och letandet varar tills ledaren väger letandet igen, så länge som det vägdes (${letaTim} timmar)`, letaTim === SIM.RESA.letaOmTim],
       [`ledaren väger inte igen förrän efter ${SIM.RESA.matOmTim} timmar (${beslut0} → ${leta.sl.dagbok.length} rader, ${igen} beslut)`, igen <= 1],
     ];
   },
@@ -3075,6 +3096,8 @@ SCENARIER.handelsresa = {
     SIM.setAmount(s, salj, SIM.villHaAv(s, salj) + 20);
     const tror = (r: SIM.VarldRad, k: string, v: number) => (a.lardomar ??= []).push({ k: 'pris', a: r.nr, sl: k, v, c: 1, t: s.now, led: 0 } as SIM.Lardom);
     tror(rX, salj, 2); tror(rY, salj, 1.2);
+    // byn har vattensäckar till sällskapet: vägen är delvis torr, och ingen ger sig av utan vattnet den behöver (steg 16.3.557, scenariot resbrist)
+    SIM.setAmount(s, 'vattensack', 6);
     const plan = SIM.resaPlan(s, a, 99, 99);
     // Z betalar mest på riktigt, men a vet inget om Z
     const okand = SIM.kannerOrt(s, a, Z.nr) === undefined && plan?.mal !== Z.nr;

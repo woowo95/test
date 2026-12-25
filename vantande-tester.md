@@ -226,6 +226,14 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
 
+## Steg 16.3.557 Ingen reser utan maten och vattnet den behöver (ändrar byarna)
+
+- `npm run likhet -- 240 2` är körd på fceaeb53: by 3 (med en resa) och by 5 är exakt lika i 240 timmar (tio dygn, tio år i spelet). Den fulla längden, 720 timmar i fyra byar, körs med de andra stegen i 16.3.
+- Farten: `reslikhet` tar längre tid än före steget för att en resenär i den by som provas nu går på turné till en grannby, som då väcks och räknas med alla sina 30 invånare. Mätt över provets fyra dygn: 2,8 s processortid per timme utan en väckt by (3,0 före steget) och 28,4 s i de 27 timmar grannbyn var väckt. Samma läge med samma väckta by tar lika lång tid i båda versionerna (93 s före, 88 s efter i fyra timmar), och `planLager` anropas lika ofta.
+- Letandet, mätt på 248 färder (en som går, en portion mat eller sju tiondelar av det vägen kräver): 111 kommer fram levande till målet när de kan leta mot 90 utan, och 71 mot 62 kommer hem igen (mätt på 48bbb7fb). Före rättningen 99 mot 115 och 62 mot 31. Den fulla likheten ska köras på 48bbb7fb eller senare: uträkningen av maten på vägen och hur länge utvägen att leta varar ändrades där.
+- Mätt i by 1, 2, 5 och 6 i 35 dygn (35 år i spelet), före (c3409312) och efter (fceaeb53): 19 resor med 31 resenärer före, 24 med 33 efter. Två resor (fyra resenärer) gick utan mat nog före, och alla fyra svalt ihjäl; ingen efter. Ingen törstade ihjäl.
+- Till fasens Balans: byn syr nu vattensäckar när en resa väntar på dem (`VANTAR.resor`), men i by 1, 2 och 5 blev det en eller två på 35 dygn, fast byn ville ha tre till fem: skinnet går till kläderna först. Se i många byar om de längre resorna (två dygn och mer) blir av.
+
 ## Steg 16.3.512 Ämbetets plagg är en rad i registret
 
 - `npm run samma` (steget ber om den) mot 16.3.511. Så länge byn varken har eller vill ha en mantel (ledaren har inte suttit en tidsålder, 7 dygn, med mer än hälften av legitimiteten) ska byarna vara lika. Därefter väntas detta skilja, och det är rätt: manteln är byns och inte sömmarens (`toolDone` i redskap.ts), så ingen enskild byter, säljer eller ärver den, och den räknas i byns egendom (bara byn själv kan sälja den, när den är över och ingen leder byn), och ingen familj vill sy en egen (`egen` i projekt.ts), så att byn syr färre mantlar. Skiljer något före det är det ett fel.
@@ -260,3 +268,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 - Kör `npm run likhet` och `npm run samma` på den senaste committen i testrundan för v549 (skillnader väntas: samlandet, minnet på 40 lärdomar och valet av vad man berättar). Stegens egna scenarier är gröna.
 - Långsamma byar: by 17 tog ungefär 40 minuter i åtta dygn och by 1 ungefär 30 (med `minne.faraNyhet=6`), mot normalt 2–4. Troligen slingorna där folk väljer samma sak om och om igen (torka, grilla, slakta, gömma sig, fackla), som är rättade på v548-b. Mät by 17 och by 1 igen (`npx tsx src/test/bykunskap.ts 17`) när v548 är hopslaget.
 - `samlarfynd` är grönt med minsta marginal: 41 ägg mot gränsen 40,9. Ungefär hälften av äggen som hittas ryms inte i bördan, och det räknar provets väntade tal inte med. Blir raden röd: rätta det väntade talet genom provgranskaren, inte gränsen.
+
+## Scenarierna handlarlast och kalkesten är röda sedan före 16.3.557
+
+- Båda är röda på samma rad på c3409312 (före steget) och på fceaeb53. Orsaken är inte utredd. Följ felet till systemet innan nästa publicering från grenen.

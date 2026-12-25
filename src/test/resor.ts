@@ -26,7 +26,7 @@ if (process.argv[2] === '--en') { // en by: skriv det som ändrats i statistiken
     FARDMATT.ut = (s2, vl, f) => {
       const r = radNr(vl, f.fran), m = SIM.fardDit(vl, f); if (!r || !m) return;
       const l = radLedare(r), e = l ? fastEgenskaper(l) : undefined;
-      const d = fardRisk(s2, vl, r, m, SIM.fardAntal(f, SIM.BYHANDLING.barare), f.flytt ? { hem: false, mat: false, gang: f.gang, fs: SIM.fardsattAv(f) } : { fs: SIM.fardsattAv(f), nere: f.gruva ? f.nere ?? 0 : 0, marg: e ? SIM.margAv(e.flit, e.mod) : SIM.RESA.margMitt }).dod;
+      const d = fardRisk(s2, vl, r, m, SIM.fardAntal(f, SIM.BYHANDLING.barare), f.flytt ? { hem: false, gang: f.gang, fs: SIM.fardsattAv(f) } : { fs: SIM.fardsattAv(f), nere: f.gruva ? f.nere ?? 0 : 0, marg: e ? SIM.margAv(e.flit, e.mod) : SIM.RESA.margMitt }).dod;
       const k = `resor by:${SIM.fardSort(f)} ${kl(d)}`; risk.set(f.id, k); rt[`${k} färder`] = (rt[`${k} färder`] ?? 0) + 1;
     };
     FARDMATT.dor = (_s, _vl, f, n) => { const k = risk.get(f.id); if (k) rt[`${k} döda`] = (rt[`${k} döda`] ?? 0) + n; };

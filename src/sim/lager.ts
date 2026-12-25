@@ -1738,7 +1738,7 @@ function arbete(p: Person, k: string, v: number) {
   return w;
 }
 // bördan är tom (det som låg i den har lagts någonstans)
-function tomBorda(t: Task) { t.carry = 0; t.items = undefined; t.cond = undefined; t.ag = undefined; }
+export function tomBorda(t: Task) { t.carry = 0; t.items = undefined; t.cond = undefined; t.ag = undefined; }
 // rutorna där någon redan är på väg att hämta något att bära
 const paVagAttBara = (s: State) => new Set(living(s).filter(p => p.task?.act === 'bara' && p.task.phase === 'go').map(p => key(Math.floor(p.task!.tx), Math.floor(p.task!.ty))));
 export const loadOf = (t: Task) => { const all: Record<string, number> = { ...(t.items ?? {}) }; if (t.carry) all[carryKind(t.act)] = (all[carryKind(t.act)] ?? 0) + t.carry; return all; };
@@ -1872,10 +1872,21 @@ function kommerIn(s: State, occ: () => Occ) {
     return (d - q.vid) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt; // inte tillbaka dit den låg: det frågar flyttTill, med rutan ledig
   };
 }
+// det ett pågående arbete behöver ligger kvar inom räckhåll från platsen, också i lagret och ringen (steg 16.3.551): andra slag på rutan
+// får bäras. pagar fylls i hamtning.ts: arbetsplatsen och slagen arbetet behöver där, om p:s arbete pågår
+export const platsKrok = { pagar: (_s: State, _p: Person): { at: { x: number; y: number }; slag: () => string[] } | undefined => undefined };
+// platsen arbetet når ifrån (steg 16.3.551): där hen står när hen arbetar, och under hämtningen där hen stod när hen gick
+export const arbetsplats = (p: Person, tk: Task): { x: number; y: number } => tk.phase === 'do' ? p : tk.stod ?? tk.site ?? { x: tk.tx, y: tk.ty };
+function behovsVidPlats(s: State) {
+  type Arbete = { at: { x: number; y: number }; slag: () => string[]; svar?: Set<string> };
+  let arbeten: Arbete[] | undefined; // räknas när det frågas, och slagen bara för det som ligger nära
+  return (a: { x: number; y: number; k: string }) => (arbeten ??= living(s).flatMap((p): Arbete[] => { const w = platsKrok.pagar(s, p); return w ? [w] : []; })).some(w => iRackvidd(w.at, a) && (w.svar ??= new Set(w.slag())).has(a.k));
+}
 // ska raden a på bärlistan flyttas nu (steg 16.3.494)? Listan gäller en timme: högen kan ha burits, platsen den skulle till ha fyllts och
 // lagrens värde ha ändrats sedan dess. Frågas både när en hög väljs (haulJob) och när den lyfts (barSlag), och svaret är det som
 // gäller när den läggs (flyttTill)
 function barProv(s: State) {
+  const behovs = behovsVidPlats(s);
   // högarna och tingen på marken, per ruta och slag, samlade första gången det frågas
   let pa: Map<string, Stack> | undefined;
   const hog = (a: Bara) => {
@@ -1894,7 +1905,8 @@ function barProv(s: State) {
   let kommer: ReturnType<typeof kommerIn> | undefined;
   return (a: Bara) => {
     if (!garAttNa(s, a.x, a.y) // inte det som ligger i översvämningen eller bakom den (flod.ts)
-      || blocked(s, a.x, a.y)) return false; // det som ligger i vattnet eller i en vägg når ingen
+      || blocked(s, a.x, a.y) // det som ligger i vattnet eller i en vägg når ingen
+      || behovs(a)) return false; // ett arbete som pågår där behöver det (steg 16.3.551)
     const h = hog(a);
     if (!h) return false; // det har burits sedan listan räknades
     const egen = h.id === undefined ? h.ag : undefined; // ägarna följer med en hög i bördan (t.ag); ett redskap har sin ägare på sig
@@ -1915,9 +1927,9 @@ export function haulJob(s: State, near?: number, baraMat = false) {
   placeTools(s);
   const taken = paVagAttBara(s);
   // det som bärs till ett arbete i flera vändor läggs vid platsen (hamtning.ts, steg 11.1.77): det hör till arbetet och bärs
-  // inte in medan det pågår, också när rutan ligger bredvid en lagerplats, som bänkens egen hylla
-  const arbeten = living(s).flatMap(p => { const t = p.task; return t && (t.hamtad || t.vanda || t.site) ? [t.site ?? { x: t.tx, y: t.ty }] : []; });
-  const vidArbete = (a: Bara) => arbeten.some(w => Math.hypot(a.x + 0.5 - w.x, a.y + 0.5 - w.y) <= LAGER.rackvidd + 0.5) && zoneAt(s, a.x, a.y) < 0;
+  // inte in medan det pågår
+  const arbeten = living(s).flatMap(p => { const t = p.task; return t && (t.hamtad || t.vanda || t.site) ? [arbetsplats(p, t)] : []; });
+  const vidArbete = (a: Bara) => arbeten.some(w => iRackvidd(w, a)) && !isStored(s, a.x, a.y);
   const prov = barProv(s), ok = (a: Bara) => !(taken.has(key(a.x, a.y)) || near !== undefined && a.d > near || vidArbete(a)) && prov(a);
   const lista = barLista(s);
   if (!baraMat && lista.sorterad) { // listan i poängens ordning (lika poäng i listans ordning): den första som går att bära är den bästa

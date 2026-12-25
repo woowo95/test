@@ -178,8 +178,7 @@ export const BYHANDLINGAR = {
     gor: c => {
       const a = uppdragAffar(c);
       if (!a) return;
-      skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.mot.nr, g: 'mat', n: 0, uppdrag: a.id, vant: a.varde, t0: c.t, t1: c.t + a.dygn * DAY }, BYHANDLING.barare);
-      count(c.s, 'raduppdrag_ut');
+      if (skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.mot.nr, g: 'mat', n: 0, uppdrag: a.id, vant: a.varde, t0: c.t, t1: c.t + a.dygn * DAY }, BYHANDLING.barare)) count(c.s, 'raduppdrag_ut');
     },
   },
   // gruvfärden (steg 15.1.28): byn skickar bärare till en silvergruva den känner, när det väntade silvret är värt mer än resan,
@@ -190,8 +189,7 @@ export const BYHANDLINGAR = {
     gor: c => {
       const a = gruvAffar(c);
       if (!a || !c.gruva) return;
-      skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.gruva.nr, gruva: true, vant: a.silver, nere: a.nere, g: 'mat', n: 0, t0: c.t, t1: c.t + a.dygn * DAY }, BYHANDLING.barare);
-      count(c.s, 'radgruva_ut');
+      if (skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.gruva.nr, gruva: true, vant: a.silver, nere: a.nere, g: 'mat', n: 0, t0: c.t, t1: c.t + a.dygn * DAY }, BYHANDLING.barare)) count(c.s, 'radgruva_ut');
     },
   },
   // hämnden (steg 16.3.271): byn anfaller en granne som dödat dess folk, starkare ju fler och ju nyligare. Mot huvudbyn räknas de
@@ -219,8 +217,7 @@ function anfallRad(namn: string, skal: RadSkal, vilja: (c: ByCtx) => number): By
     gor: c => {
       const n = anfallN(c), dygn = restid(c.vl, c.r, c.mot);
       if (!n || dygn === undefined) return;
-      skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.mot.nr, g: 'mat', n: 0, anfall: n, skal, t0: c.t, t1: c.t + dygn * DAY }, n);
-      count(c.s, 'radanfall_ut');
+      if (skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.mot.nr, g: 'mat', n: 0, anfall: n, skal, t0: c.t, t1: c.t + dygn * DAY }, n)) count(c.s, 'radanfall_ut');
     },
   };
 }
@@ -449,13 +446,13 @@ function skickaBud(c: ByCtx, ton: BeskedTon, av: Budgivare) {
   const { s, vl, r, mot } = c, dygn = restid(vl, r, mot);
   if (dygn === undefined) return;
   const t0 = c.t, f: RadFard = { id: fardNr(vl), fran: r.nr, till: mot.nr, g: 'mat', n: 0, t0, t1: t0 + dygn * DAY, besked: ton };
-  if (ton === 'ovanligt') fientlig(vl, r.nr, mot.nr); // relationen när beskedet gick
   const a = ton === 'besked' && kanSkicka(vl, r, BYHANDLING.barare) ? gavaGrupp(s, vl, r, mot) : undefined; // gåvan: det byn har mest över
   if (a) {
     if (mot.nr === vl.huvud) { let i = 0; const l = packaRad(r, () => varldSlump(vl, r.nr, f.id, 0x4247 + i++), g => g === a.g ? a.n : 0, radHandlarSort(s, r), radDjur(s, r), iIstiden(ageIndex(s, t0))); if (l.varor.length) f.last = { ...l, silver: 0 }; } // till huvudbyn: hela saker som budet bär
     else { f.g = a.g; f.n = a.n; radTaUr(r, a.g, a.n); f.gava = true; }
   }
-  skicka(s, vl, f, 1);
+  if (!skicka(s, vl, f, 1)) return;
+  if (ton === 'ovanligt') fientlig(vl, r.nr, mot.nr); // relationen när beskedet gick
   count(s, 'radbesked_ut'); count(s, `radbesked_${av}_${ton}`);
 }
 // kriget gäller två byar i världen, inte huvudbyn (den väljer själv, senare)
@@ -529,13 +526,24 @@ function trampaFardDit(s: State, f: RadFard, tyngd: number, t: number, hem = fal
 }
 // färderna börjar utspridda över dygnet (steg 15.1.73): byn väljer en gång om dygnet, och de som går ger sig av vid en tid ur
 // världens slump under det kommande dygnet; de räknas som ute (radUte) från valet
-function skicka(s: State, vl: Varlden, f: RadFard, tyngd: number) {
+// Svarar false när resan ställs in, för att maten och vattnet inte räcker (packaFard, steg 16.3.557)
+function skicka(s: State, vl: Varlden, f: RadFard, tyngd: number): boolean {
   const d = Math.floor(varldSlump(vl, f.fran, f.id, 0x55545350) * DAY);
   f.t0 += d; f.t1 += d;
   (vl.farder ??= []).push(f);
   namnFolk(s, vl, f, f.handlare ? f.last?.folk ?? 1 : tyngd);
-  packaFard(s, vl, f); // maten, vattnet, tälten och fodret ur byns förråd (steg 15.1.86)
+  if (!packaFard(s, vl, f)) { stallInFard(s, vl, f); return false; } // maten, vattnet, tälten och fodret ur byns förråd (steg 15.1.86)
   if (!gaUt(s, vl, f, f.fran, f.till, 'ut')) { trampaFardDit(s, f, sallskapTyngd(tyngd), f.t0); laggIKo(vl, f.t1, 'fardFram', { sak: f.id }); } // utan väg: som förut, vid den väntade tiden
+  return true;
+}
+// färden ställs in innan den gett sig av (steg 16.3.557, som stallIn i resa.ts): packningen, lasten och silvret går tillbaka till byn
+function stallInFard(s: State, vl: Varlden, f: RadFard) {
+  const r = radNr(vl, f.fran);
+  vl.farder = (vl.farder ?? []).filter(x => x !== f);
+  packaUr(r, f);
+  if (r && f.n > 0) radLaggTill(r, f.g, f.n);
+  if (r) for (const w of [...f.last?.varor ?? [], { k: 'silver', n: f.last?.silver ?? 0 }]) if (w.n > 0) radTar(r, w.k, w.n);
+  count(s, 'fard inställd');
 }
 // färden vänder hem från målet; den går lika fort som dit
 function vandHem(s: State, vl: Varlden, f: RadFard, tyngd: number) {
@@ -589,14 +597,15 @@ FARDKROK.vand = (s, vl, f, t) => {
 // de som flyttar ger sig av (byflytt.ts): en färd med n personer, som kommer fram när den gått dit
 // bar: det de bär (steg 15.1.192): silvret i f.silver och resten i f.hem, och framme läggs det i målets förråd (KOHANDELSER.flytt);
 // gang: den långsammaste gångfarten bland dem, barn och gamla (steg 16.3.310)
-export function skickaFlytt(s: State, vl: Varlden, fran: number, till: number, n: number, t0: number, dygn: number, bar?: Record<string, number>, gang = 1) {
+export function skickaFlytt(s: State, vl: Varlden, fran: number, till: number, n: number, t0: number, dygn: number, bar?: Record<string, number>, gang = 1): boolean {
   const f: RadFard = { id: fardNr(vl), fran, till, g: 'mat', n: 0, t0, t1: t0 + dygn * DAY, flytt: n, ...gang < 1 ? { gang } : {} };
   if (bar?.silver) f.silver = bar.silver;
   const hem = Object.entries(bar ?? {}).filter(([k, m]) => k !== 'silver' && m >= 1).map(([k, m]) => ({ k, n: m }));
   if (hem.length) f.hem = hem;
   (vl.farder ??= []).push(f);
-  packaFard(s, vl, f); // maten för vägen, ur byn de lämnar (steg 15.1.86)
+  if (!packaFard(s, vl, f)) { stallInFard(s, vl, f); return false; } // maten för vägen, ur byn de lämnar (steg 15.1.86); räcker den inte stannar de (steg 16.3.557)
   if (!gaUt(s, vl, f, fran, till, 'ut')) { vl.farder = vl.farder.filter(x => x !== f); laggIKo(vl, f.t1, 'flytt', { sak: till, data: { fran, n, ...flyttData(f) } }); } // utan väg: som förut
+  return true;
 }
 // det flyttfärden bär, som data i kön (KOHANDELSER.flytt i byflytt.ts)
 const flyttData = (f: RadFard) => { const d: Record<string, number> = {}; if (f.silver) d['bar:silver'] = f.silver; for (const w of f.hem ?? []) d['bar:' + w.k] = (d['bar:' + w.k] ?? 0) + w.n; return d; };
@@ -616,8 +625,7 @@ function skickaFard(c: ByCtx, a: FardAffar, gava = false) {
   radTaUr(r, a.g, n);
   const f: RadFard = { id: fardNr(vl), fran: r.nr, till: mot.nr, g: a.g, n, t0, t1: t0 + a.dygn * DAY, ...huvud ? { handlare: true as const } : {}, ...gava ? { gava: true as const } : {} };
   if (huvud) { let i = 0; f.last = packaRad(r, () => varldSlump(vl, r.nr, f.id, 0x484c + i++), g => radOverskott(r, g), radHandlarSort(s, r), radDjur(s, r), iIstiden(ageIndex(s, t0))); } // handlarens varor ur raden (steg 11.6.9)
-  skicka(s, vl, f, BYHANDLING.barare);
-  count(s, gava ? 'radgava_ut' : huvud ? 'handlare_skickad' : 'radhandel_ut');
+  if (skicka(s, vl, f, BYHANDLING.barare)) count(s, gava ? 'radgava_ut' : huvud ? 'handlare_skickad' : 'radhandel_ut');
 }
 // handlarsorten (steg 11.6.10): byns dragdjur kommer ur marken där den ligger: dragdjuret (styrka på artens rad i TAMDJUR) vars
 // fält mark är byns mark (steg 16.3.143); på annan mark har byn inga. Byn skickar den sista sorten i HANDLARSORTER som den är

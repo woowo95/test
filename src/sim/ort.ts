@@ -117,7 +117,7 @@ export function berattaOrt(s: State, a: Person, b: Person, l: Lardom, r: Rel) {
 // Ett rykte är ett område i världen (i världsrutor): radien ORT.ryktRadie dygns gång, och mitten förskjuten från platsen åt ett
 // håll och ett avstånd som räknas ur världens frö och platsens nummer, så att platsen alltid ligger inom området men inte i
 // mitten. Samma rykte ligger på samma ställe hos alla (steg 12.1.83)
-export function ryktesLage(s: State, l: Lardom): { x: number; y: number; r: number } | undefined {
+export function ryktesLage(s: State, l: Partial<Lardom> & Pick<Lardom, 'a'>): { x: number; y: number; r: number } | undefined {
   const vl = s.varld, q = vl && kandPlats(vl, l.a); // också en plats som tagits bort men som byn tror finns (steg 12.1.146)
   if (!q) return undefined;
   const r = ORT.ryktRadie * VARLD.gangPerDygn;

@@ -949,14 +949,18 @@ SCENARIER.nattsomn = {
     // vad de vuxna i byarna väljer på natten: var och en 100 gånger, medan de andra gör det de gjorde (också byns vakter).
     // Arbetet i byn går före fritiden också på natten (steg 16.1.4), så andelen räknas av valen på fritiden, där sömnen vägs
     // (FRITID), utan handlingarna som också är arbete (hantverk i ACTS): på en byggare syns inte om bygget är fritid eller arbete
+    // Bönen räknas inte heller: den som ber för en nära som är sjuk gör det före sömnen (bonNod i ARBETEN), och på bönen syns inte vilken det är
     // Gränsen nedan gäller alltså en del av valen: av alla val, med arbetet, var det 35 % som lade sig klockan 01 mot 0 % i skymningen
-    const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt).filter(x => !SIM.ACTS[x].hantverk));
+    const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt).filter(x => !SIM.ACTS[x].hantverk && x !== 'be'));
     const PROV = 100, pct = (x: number) => `${Math.round(x * 100)} %`;
+    // Den som är så sjuk eller svag att hen ligger till sängs (raderna sjuk och svag i ARBETEN) räknas inte: hen väger inte sömnen
+    // mot något annat, utan ligger lika mycket i skymningen som mitt i natten, utvilad eller trött
+    const tillSangs = (p: SIM.Person, now: number) => SIM.ligger(p, now) || SIM.halsa(p) < KROPP.svag;
     const andelSover = (h: number, rest: number, somn: number) => {
       let n = 0, alla = 0;
       for (const by of byar) {
         const t = SIM.cloneState(by); klockan(t, h);
-        for (const p of vuxna(t)) {
+        for (const p of vuxna(t).filter(x => !tillSangs(x, t.now))) {
           const forr = { ...p };
           for (let i = 0; i < PROV; i++) {
             Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest, somn }); p.task = undefined;
