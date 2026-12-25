@@ -11796,7 +11796,7 @@ SCENARIER.flyttroll = {
 
 SCENARIER.hamndstrid = {
   lang: true,
-  text: 'Steg 16.3.376: hämnden avgörs i strid. Den som en hämndräd söker och hittar i ett hus får sår av slag innan hen dör, hen kan också slåss eller springa, och en snabb kommer ibland undan (då räknas det som att de inte hittade hen). Den som ligger avsvimmad huggs ihjäl. Med sex anfallare mot två försvarare letar fyra hus för hus medan två slåss. På slagfältet väljer de helst den de söker',
+  text: 'Steg 16.3.376: hämnden avgörs i strid. Den som en hämndräd söker och hittar i ett hus får sår av slag innan hen dör, hen kan också slåss eller springa, och en snabb kommer ibland undan (då räknas det som att de inte hittade hen). Den som ligger avsvimmad huggs ihjäl. Med sex anfallare mot två försvarare letar fyra hus för hus medan två slåss. På slagfältet väljer de helst den de söker. Steg 16.3.556: den som hugger står medan slaget tar sin tid, den snabba kommer undan oftare än den långsamma och den osårade oftare än den sårade',
   kor: () => {
     // byn med hus, den sökte (inne i ett av dem) och en hämndräd med n anfallare på väg in
     const lage = (fro: number, n: number, smid: number, mod: number, andra = 0) => {
