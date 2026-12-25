@@ -678,14 +678,14 @@ function sallskapLager(s: State, sl: Sallskap, packat?: Record<string, number>, 
 const karlSomFinns = (karl: Record<string, number>, har: (k: string) => number) => Object.fromEntries(Object.entries(karl).map(([k, m]) => [k, Math.min(m, Math.floor(har(k) + 1e-9))]).filter(([, m]) => (m as number) > 0)) as Record<string, number>;
 // behållarna som fattas för en resa är byns behov, som maten (resMatBehov) och tälten (taltBehov): så många av den bästa sorten byn
 // skulle ha det senaste dygnet (karlVill i forradsmal.ts). varde: det resan är värd, i grundvärde: de vill ha alla som fattas när den bär
-// dem, och färre när den är värd mindre
-function karlFattas(s: State, karl: Record<string, number>, har: (k: string) => number, varde = Infinity) {
+// dem, och färre när den är värd mindre. perDygn: det resan ger per dygn, som saken väger när byn väljer vad den gör (karlVantar)
+function karlFattas(s: State, karl: Record<string, number>, har: (k: string) => number, perDygn: number, varde = Infinity) {
   for (const k in karl) {
     const fattas = karl[k]! - Math.floor(har(k) + 1e-9);
     if (fattas <= 0 || varde <= 0) continue;
     const m = (isTool(k) ? tingOf(s).filter(g => g.k === k).length : Math.floor(amountOf(s, k) + 1e-9)) + fattas * Math.min(1, varde / Math.max(1e-9, fattas * grundvarde(k)));
     const b = s.karlBehov = (s.karlBehov ?? []).filter(([t]) => t > s.now - DAY), sist = b.find(x => x[2] === k && x[0] > s.now - HOUR);
-    if (sist) sist[1] = Math.max(sist[1], m); else b.push([s.now, m, k]); // en rad i timmen: det största
+    if (sist) { sist[1] = Math.max(sist[1], m); sist[3] = Math.max(sist[3], perDygn); } else b.push([s.now, m, k, perDygn]); // en rad i timmen: det största
   }
 }
 
@@ -968,7 +968,7 @@ export function borjaPacka(s: State, sl: Sallskap): boolean {
   for (const [k, n] of Object.entries(packaMat(s, sl.medl.length, pb.mat, far).tar).sort((a, b) => a[0] < b[0] ? -1 : 1)) taIPackning(s, sl, k, n, led);
   // vattnet (steg 15.1.88): behållarna i packbehovet, av varje sort så många som sällskapet kan få (steg 16.3.140)
   for (const [k, n] of Object.entries(karlSomFinns(pb.vattenPack, far))) taIPackning(s, sl, k, n, led);
-  karlFattas(s, pb.vattenPack, far); // det som fattas (steg 16.3.557)
+  karlFattas(s, pb.vattenPack, far, (sl.varde ?? 0) / Math.max(RESA.minDygn, pb.dygn)); // det som fattas (steg 16.3.557)
   const ho = Math.min(pb.foder, Math.floor(far('torrgras') + 1e-9));
   if (ho > 0) taIPackning(s, sl, 'torrgras', ho, led);
   if (pb.talt > 0) taIPackning(s, sl, 'talt', pb.talt, led); // tälten (steg 11.11.1)
@@ -1936,7 +1936,7 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
       const b = s.resMatBehov = (s.resMatBehov ?? []).filter(([t]) => t > s.now - DAY), m = matSaknas * Math.min(1, netto / Math.max(1e-9, matSaknas / matPerResenar() / n * RESA.hungerKost)), sist = b[b.length - 1];
       if (sist && sist[0] > s.now - HOUR) sist[1] = Math.max(sist[1], m); else b.push([s.now, m]); // en rad i timmen: det största
     }
-    if (!visning.pa && karlHjalper()) karlFattas(s, karl, far, netto); // och av behållare för vattnet (steg 16.3.557)
+    if (!visning.pa && karlHjalper()) karlFattas(s, karl, far, netto / dygn, netto); // och av behållare för vattnet (steg 16.3.557)
     if (bas > 0) ut.push({ mal: q.nr, namn: q.namn, skal, varde: Math.round(varde * 10) / 10, dygn: dygnR, fara: Math.round(fara * 1000) / 1000, varor, kop, ...(uid !== undefined ? { uppdrag: uid } : {}), bas, d: dygn });
   }
   return ut;

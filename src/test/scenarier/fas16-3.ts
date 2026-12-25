@@ -18350,7 +18350,7 @@ SCENARIER.leranas = {
 
 SCENARIER.resbrist = {
   lang: true,
-  text: 'Steg 16.3.557: ingen ger sig av på en resa utan maten och vattnet den behöver. En by utan behållare för vatten, med ett mål så långt bort över torr mark att resenären väntas dö av törst, skickar ingen, får ett behov av behållare och går när de finns. Samma by går utan behållare när det finns vatten hela vägen. En by med mat för halva resan går inte långt men gärna nära. Sex som delar på två säckar räknar med två säckar, inte tolv, och en stor familj av villiga följer bara med så långt vattnet räcker. Ett sällskap som packat för lite väntar högst en timme (två veckor i spelet) och ställs sedan in med packningen tillbaka, och kommer vattensäckarna under tiden går det. Är maten en granne som följer gärna med blir resan ändå av, och en packning som kräver flera vändor kommer med hel. Färderna från andra byar följer samma regel, men den som svälter hemma vågar gå utan mat',
+  text: 'Steg 16.3.557: ingen ger sig av på en resa utan maten och vattnet den behöver. En by utan behållare för vatten, med ett mål så långt bort över torr mark att resenären väntas dö av törst, skickar ingen, får ett behov av behållare, syr dem när den kan och går när de finns. Samma by går utan behållare när det finns vatten hela vägen. En by med mat för halva resan går inte långt men gärna nära. Sex som delar på två säckar räknar med två säckar, inte tolv, och en stor familj av villiga följer bara med så långt vattnet räcker. Ett sällskap som packat för lite väntar högst en timme (två veckor i spelet) och ställs sedan in med packningen tillbaka, och kommer vattensäckarna under tiden går det. Är maten en granne som följer gärna med blir resan ändå av, och en packning som kräver flera vändor kommer med hel. Färderna från andra byar följer samma regel, men den som svälter hemma vågar gå utan mat',
   kor: () => {
     // vägens händelser är så ovanliga att de inte kommer (inte noll som i utanHandelser: risken att gå vilse räknas per risken i terrängen)
     const ids = SIM.vagHandelseIds(), dygn0 = ids.map(id => SIM.VAGHANDELSER[id]!.dygn);
@@ -18395,6 +18395,24 @@ SCENARIER.resbrist = {
       ut.push([`och kommer hem levande med samma säckar (${sl?.skede}, hälsan ${med.led.health.toFixed(2)}, säckarna ${togs} av ${SIM.toolsOf(med.s, 'vattensack').map(g => g.id)})`, sl?.skede === 'hemma' && SIM.alive(med.led) && !SIM.ute(med.led) && togs.length >= 1 && togs.every(id => SIM.toolsOf(med.s, 'vattensack').some(g => g.id === id))]);
       const inget = by([torrt.q]).s; SIM.simulera(() => SIM.resaPlan(inget, inget.people.find(p => p.id === folk[1]!)!, 99, 99));
       ut.push([`den som inte känner till målet och inte har någon resa att väga ger byn inget behov (${SIM.karlVill(inget, 'vattensack')})`, SIM.karlVill(inget, 'vattensack') === 0]);
+    }
+    { // behovet gör att behållarna blir sydda: byn har skinnet, repet, bänken och kunskapen, och väljer det genom projektens värde
+      // (VANTAR.resor). I samma by utan ryktet om målet är säcken bara värd den tid den sparar i byn
+      const rik = (q: SIM.VarldPlats[]) => {
+        const x = by(q); medBank(x.s, 'flatarbank'); SIM.setAmount(x.s, 'skinn', 60); SIM.setAmount(x.s, 'rep', 30); SIM.setAmount(x.s, 'bensyl', 4);
+        for (const p of living(x.s)) if (!p.gast && ageOf(p, x.s.now) >= ALDER.vuxen) p.tek = { ...p.tek, rep: 1, bensyl: 1, flatarbank: 1, skinnklader: 1, vattensack: 1 };
+        return x;
+      };
+      const med = rik([torrt.q]), utan = rik([]), gjorda = (s: SIM.State) => (s.stat?.vattensackarGjorda ?? 0) - (s0.stat?.vattensackarGjorda ?? 0), t0 = med.s.now, nya0 = med.s.varld!.nastaSallskap ?? 0;
+      let vikt = 0, vill = 0, gick = false;
+      for (let h = 0; h < 72 && !gick; h++) {
+        kor(med.s, 1);
+        vikt = Math.max(vikt, SIM.viktNu(med.s, SIM.PROJEKT.vattensack!)); vill = Math.max(vill, SIM.karlVill(med.s, 'vattensack'));
+        gick = gjorda(med.s) >= 1 && !!med.s.varld!.sallskap?.some(x => x.id > nya0 && x.mal === torrt.q.nr && x.skede !== 'samlas' && x.skede !== 'packar' && (x.pack.vattensack ?? 0) >= 1);
+      }
+      const tim = (med.s.now - t0) / HOUR; kor(utan.s, tim);
+      ut.push([`byn som vill till ${torrt.q.namn} vill ha ${vill} säckar som väger ${vikt.toFixed(2)}, och syr ${gjorda(med.s)} på ${tim.toFixed(0)} timmar; samma by utan ryktet om målet syr ${gjorda(utan.s)}`, vill >= 2 && gjorda(med.s) >= 1 && gjorda(med.s) > gjorda(utan.s)]);
+      ut.push([`och med säckarna den sytt ger den sig av till ${torrt.q.namn} (${gick})`, gick]);
     }
     { // vatten hela vägen: samma by går utan behållare
       const x = by([blott.q]), sl = gor(x);

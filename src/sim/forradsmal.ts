@@ -561,6 +561,12 @@ export function taltVill(s: State) { return behovVill(s.taltBehov, s.now); }
 // behållarna för vatten av sorten k byn vill ha: det största behovet bland resorna som vägts eller packats det senaste dygnet (karlFattas i
 // resa.ts, steg 16.3.557), i hela saker
 export const karlVill = (s: State, k: string) => Math.ceil(behovVill(s.karlBehov?.filter(b => b[2] === k), s.now) - 1e-9);
+// det som väntar på dem medan byn har färre än så (VANTAR i arbetsvantan.ts): den bästa resan som vägts utan dem, i arbetstimmar per dygn
+export function karlVantar(s: State): [string, number][] {
+  const v: Record<string, number> = {};
+  for (const [t, , k, w] of s.karlBehov ?? []) if (t > s.now - DAY && w > (v[k] ?? 0)) v[k] = w;
+  return Object.entries(v).filter(([k]) => tingOf(s).filter(t => t.k === k).length < karlVill(s, k));
+}
 // en station av sorten k: bufferten är en färdig. Halmbäddarna (det byn kan ha flera av, steg 2.2.5): en per den som sover
 // under tak; borden (steg 2.2.15) en plats per invånare; förvaringen, pyntet, brasorna, latrinen och torkställningen efter
 // sina egna mått. Bristen är hur stor del av bufferten som saknas (0 till 1), som projektets brist (projekt.ts)
