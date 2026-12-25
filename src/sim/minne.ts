@@ -64,7 +64,8 @@ export const MINNE = balans('minne', {
   delaDiv: 200,
   delaBerattelse: 0.35,
   delaDjupt: 0.12,
-  delaFara: 1.5, // en rädsla berättas helst (vikten mot andra lärdomar, som väger sitt värde)
+  delaFara: 1.5, // en rädsla berättas helst (vikten mot andra slag av lärdomar, som väger sitt värde) ...
+  faraNyhet: 3, // ... och väger så här mycket så länge den är färsk (nyhetDygn, räknat från när det hände, steg 16.3.573)
   larMin: 0.1, // den som kan en kunskap bättre lär ut den om skillnaden är över detta ...
   larChans: 0.15, // ... med så här stor chans per samtal ...
   larDel: 0.2, // ... och den som lyssnar får så här stor del av skillnaden, gånger larBas + intelligens / 20
@@ -127,7 +128,8 @@ export const areaCenter = (a: number) => ({ x: Math.min(W, (a % aw()) * AREA + A
 // kat 'tro': rädslor och föreställningar, som personrutan visar under Tro i stället för bland lärdomarna (steg 4.1.2.4)
 // tak: slaget har ett eget tak för hur många man minns, utöver max (priserna och platserna i världen)
 // Talen per slag (fynd 201), som funktioner så att balanstalen läses när de används; det som saknas har det vanliga värdet:
-// vikt: hur mycket lärdomen väger när minnet är fullt (1); dela: hur gärna den berättas, före säkerheten (rika platser och nyheter);
+// vikt: hur mycket lärdomen väger när minnet är fullt (1); dela: hur gärna den berättas, före säkerheten (rika platser och nyheter).
+// Slaget väger i samtalet som sin tyngsta lärdom (share), hur många de än är;
 // glom: hur många gånger så långsamt den glöms (1); max: det högsta värdet (MINNE.vMax); over: hur mycket den överdrivs när den
 // berättas, mitten och spannet (MINNE.over och overSpann); ordagrant: berättas utan att överdrivas; utanVarde: inget värde i området
 export interface LardomDef { vad: string; namn: string; inga?: string; fynd?: true; serOmFinns?: true; ikon: string; tecken: string; kat?: 'tro'; tak?: () => number;
@@ -139,7 +141,7 @@ const LDEF = {
   jakt: { vad: 'harar', namn: 'vilt', inga: 'Inga harar', fynd: true, ikon: 'kanin', tecken: '🐇' },
   fiske: { vad: 'fisk i vattnet', namn: 'abborre', inga: 'Ingen fisk', fynd: true, serOmFinns: true, ikon: 'abborre', tecken: '🐟' },
   flinta: { vad: 'flinta', namn: 'flinta', ikon: 'flinta', tecken: '🪨', dela: () => 1 },
-  fara: { vad: '', namn: 'farliga platser', ikon: 'l_fara', tecken: '⚠️', kat: 'tro', vikt: () => MINNE.faraVikt, dela: () => MINNE.delaFara, glom: () => MINNE.glomFara, max: () => MINNE.vMaxFara, over: () => [MINNE.overFara, MINNE.overFaraSpann], utanVarde: true },
+  fara: { vad: '', namn: 'farliga platser', ikon: 'l_fara', tecken: '⚠️', kat: 'tro', vikt: () => MINNE.faraVikt, dela: (s, l) => farsk(s, l.t) ? MINNE.faraNyhet : MINNE.delaFara, glom: () => MINNE.glomFara, max: () => MINNE.vMaxFara, over: () => [MINNE.overFara, MINNE.overFaraSpann], utanVarde: true },
   vatten: { vad: 'vatten', namn: 'rent och smutsigt vatten', ikon: 'a_vatten', tecken: '💧', vikt: () => MINNE.vattenVikt, dela: () => 1, max: () => 1 },
   flod: { vad: 'högvattnet', namn: 'högvattnet', ikon: 'm_oversvamning', tecken: '🌊', vikt: () => MINNE.faraVikt, dela: () => 1, glom: () => MINNE.glomFlod, ordagrant: true, utanVarde: true }, // hur högt en översvämning nådde (steg 3.8.7, flod.ts): v = rutor upp på land
   pris: { vad: 'priser', namn: 'priser hos grannklanerna', ikon: 'silver', tecken: '💰', tak: () => MINNE.prisMax, dela: (s, l) => nyhet(s, l) ? MINNE.prisNyhet : 1, glom: () => MINNE.prisGlom, max: () => Infinity, ordagrant: true, utanVarde: true }, // vad en grannklan betalar (steg 10.5.15): a = klanens id, sl = slaget, v = påslaget på grundvärdet
@@ -544,9 +546,16 @@ export function share(s: State, a: Person, b: Person, r: Rel, slag: SamtalDef) {
   teach(s, a, b, slag, mentor);
   const talk = (MINNE.delaBas + (stat(a, 'karisma', now) + stat(a, 'empati', now)) / MINNE.delaDiv + (slag.dela ? MINNE[slag.dela] : 0)) * (arBast(a, b) ? RELT.bastBerattar : 1);
   if (a.lardomar?.length && rnd(s, 'minne', a) < talk) {
-    // man berättar helst om rädslor, rika platser, tomma platser som brukar vara rika och platser som visat sig sämre än man trott
-    const w = a.lardomar.map(l => berattVikt(s, l) * l.c);
-    const l = pickViktat(s, a.lardomar, w, 'minne', a);
+    // man berättar helst om rädslor, rika platser, tomma platser som brukar vara rika och platser som visat sig sämre än man trott.
+    // Först dras slaget, som väger lika mycket som sin tyngsta lärdom, så att antalet inte spelar någon roll, och sedan en lärdom av
+    // slaget (steg 16.3.573)
+    const slagen = new Map<LKind, { L: Lardom[]; w: number[] }>();
+    for (const l of a.lardomar) {
+      let g = slagen.get(l.k); if (!g) slagen.set(l.k, g = { L: [], w: [] });
+      g.L.push(l); g.w.push(berattVikt(s, l) * l.c);
+    }
+    const G = [...slagen.values()], g = pickViktat(s, G, G.map(g => Math.max(...g.w)), 'minne', a);
+    const l = pickViktat(s, g.L, g.w, 'minne', a);
     if (l.k === 'ort') berattaOrt(s, a, b, l, r); else if (l.k === 'uppdrag') UPPDRAGKROK.beratta?.(s, a, b, l, r); else tell(s, a, b, l, r);
   }
   skvaller(s, a, b, r, slag.dela === 'delaBerattelse'); // och om vad hen tycker om andra (steg 3.3, rykten.ts)
@@ -576,8 +585,9 @@ export function lasLardom(s: State, q: Person, l: Lardom, av: number) {
 // minnet med säkerheten c (kodgenomgången, fynd 175)
 export const tillit = (a: Person, b: Person, r: Rel) => clamp(MINNE.troBas + r.op / MINNE.troDiv, MINNE.troMin, MINNE.troMax) * lognFaktor(b, a);
 export const stark = (c: number) => Math.min(1, c + MINNE.berattaStark * (1 - c));
-// en rättelse är en nyhet i två dygn
-export const nyhet = (s: State, l: Lardom) => l.ny !== undefined && s.now - l.ny < MINNE.nyhetDygn * DAY;
+// det som hände vid tiden t är färskt i två dygn, och en rättelse är en nyhet lika länge
+const farsk = (s: State, t: number) => s.now - t < MINNE.nyhetDygn * DAY;
+export const nyhet = (s: State, l: Lardom) => l.ny !== undefined && farsk(s, l.ny);
 export function tell(s: State, a: Person, b: Person, l: Lardom, r: Rel) {
   // att berätta stärker det egna minnet, men platsen sågs inte nu (t, återväxten räknas därifrån)
   l.c = stark(l.c);

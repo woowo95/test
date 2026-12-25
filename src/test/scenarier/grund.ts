@@ -668,6 +668,44 @@ SCENARIER.kunskap = {
   },
 };
 
+// vad den som berättar väljer att berätta om (share, steg 16.3.573): N samtal, varje gång med en som inget vet
+SCENARIER.samtalsslag = {
+  text: 'Steg 16.3.573: den som berättar väljer först slaget av lärdom och sedan vilken. Den som minns 39 platser berättar lika ofta om en fara som den som minns en av varje slag, en färsk fara berättas oftare än samma fara tio dygn senare, också den man bara hört om, och en blek fara mer sällan. Bland platserna berättas de rika mest, och de tomma som brukar vara rika lika ofta',
+  kor: () => {
+    const N = 6000, slag = SIM.SAMTALSSLAG['berättelse'], s = createState(1, START), [a, b] = living(s);
+    s.now += 20 * DAY; const nu = s.now;
+    const L = (k: SIM.LKind, o: number, v: number, x: Partial<SIM.Lardom> = {}): SIM.Lardom => ({ k, a: o, v, c: 1, t: nu, led: 0, ...x });
+    const fara = (dygn: number, x: Partial<SIM.Lardom> = {}) => L('fara', 7, SIM.MINNE.radslaSett, { t: nu - dygn * DAY, om: 'Ulf dog under en jakt där', ...x });
+    // vad lyssnaren fick höra: andelen av berättelserna, per lärdom
+    const hor = (l0: SIM.Lardom[]) => {
+      const ggr: Record<string, number> = {}; let n = 0;
+      for (let i = 0; i < N; i++) { a.lardomar = structuredClone(l0); b.lardomar = []; SIM.share(s, a, b, { op: 60 } as never, slag); for (const l of b.lardomar ?? []) { n++; ggr[l.k] = (ggr[l.k] ?? 0) + 1; ggr[`${l.k} ${l.a}`] = (ggr[`${l.k} ${l.a}`] ?? 0) + 1; } }
+      return { n, del: (k: string) => (ggr[k] ?? 0) / Math.max(1, n) };
+    };
+    const nara = (x: number, y: number) => Math.abs(x - y) < 0.05, pc = (x: number) => `${(100 * x).toFixed(0)} %`;
+    // samma slag i båda minnena, en plats av varje mot tretton: det är antalet som skiljer
+    const SLAG = ['samla', 'jakt', 'fiske'] as const, platser = (n: number) => SLAG.flatMap(k => Array.from({ length: n }, (_, i) => L(k, 10 + i, 1)));
+    const fa = hor([fara(0), ...platser(1)]), manga = hor([fara(0), ...platser(13)]), gomd = hor([...platser(13), fara(0)]);
+    const gamFa = hor([fara(10), ...platser(1)]), gamManga = hor([fara(10), ...platser(13)]), blek = hor([fara(10, { c: 0.3 }), ...platser(13)]);
+    // samma sak för platserna: många faror tränger inte undan dem
+    const faror = hor([...Array.from({ length: 13 }, (_, i) => fara(10, { a: 10 + i })), ...platser(1)]);
+    // den som hört om faran minns när den hände: lika färsk, och sedan lika gammal, som hos den som såg den
+    a.lardomar = [fara(1)]; b.lardomar = []; SIM.tell(s, a, b, a.lardomar[0], { op: 60 } as never);
+    const hord = SIM.findL(b, 'fara', 7)!, V = () => [SIM.berattVikt(s, fara(1)), SIM.berattVikt(s, hord)], farsk = V(); s.now += 1.5 * DAY; const sedan = V(); s.now = nu;
+    // bland platserna av ett slag, som förut: efter hur mycket de säger
+    const P = hor([L('samla', 1, 1.2, { g: 1.2 }), L('samla', 2, 0, { g: 1.2 }), L('samla', 3, 0.3, { g: 0.3 })]), [rik, tom, fattig] = [1, 2, 3].map(i => P.del(`samla ${i}`));
+    return [
+      [`den som minns 39 platser berättar om en färsk fara lika ofta som den som minns tre (${pc(manga.del('fara'))} mot ${pc(fa.del('fara'))} av ${fa.n} berättelser), var i minnet den än ligger (${pc(gomd.del('fara'))})`, fa.n > N / 5 && fa.del('fara') > 0.2 && nara(manga.del('fara'), fa.del('fara')) && nara(gomd.del('fara'), fa.del('fara'))],
+      [`och om en gammal fara (${pc(gamManga.del('fara'))} mot ${pc(gamFa.del('fara'))})`, gamFa.del('fara') > 0.1 && nara(gamManga.del('fara'), gamFa.del('fara'))],
+      [`den som minns tretton faror berättar om platserna lika ofta som den som minns en (${pc(1 - faror.del('fara'))} mot ${pc(1 - gamFa.del('fara'))})`, nara(faror.del('fara'), gamFa.del('fara'))],
+      [`en färsk fara berättas oftare än samma fara tio dygn senare (${pc(manga.del('fara'))} mot ${pc(gamManga.del('fara'))})`, manga.del('fara') > gamManga.del('fara') + 0.08],
+      [`och en blek fara mer sällan än en säker (${pc(blek.del('fara'))} mot ${pc(gamManga.del('fara'))})`, blek.del('fara') > 0 && blek.del('fara') < gamManga.del('fara') - 0.08],
+      [`den som hört om faran minns när den hände: den väger lika mycket som för den som såg den, färsk (${farsk.join(' och ')}) och sedan (${sedan.join(' och ')}), och är ingen rättelse`, hord.src === a.id && hord.t === nu - DAY && hord.ny === undefined && farsk[0] === farsk[1] && sedan[0] === sedan[1] && farsk[0] > sedan[0]],
+      [`bland platserna berättas den rika oftare än den fattiga, och den tomma som brukar vara rik lika ofta (rik ${pc(rik)}, tom ${pc(tom)}, fattig ${pc(fattig)})`, nara(rik, tom) && fattig > 0 && fattig < rik / 2],
+    ];
+  },
+};
+
 SCENARIER.temperatur = {
   text: 'Temperaturen följer årstiden och solen med lite slump, och kylan beror på den',
   kor: () => {
