@@ -65,7 +65,7 @@ export const VACKT = balans('vackt', {
   lar: 6, larVuxen: 20, // åldern då man börjar kunna tekniker och då man kan dem som en vuxen
   skickAr: 0.25, skickBas: 0.4, // färdigheten i teknikens arbete: år över ALDER.skickFran gånger skickAr, gånger skickBas + slumpen
   stationer: 0.4, // stationerna och möblerna kostar högst så stor del av radens hus och varor, i grundvärdet av materialet (steg 11.13.6)
-  matBillig: 20, // räcker inte rikedomen till maten väger en sort högst exp(-20 gånger det den kostar över den billigaste) (steg 16.3.273)
+  matBillig: 20, // räcker inte rikedomen till maten väger en sort som minst exp(-20 gånger det den kostar över den billigaste) (steg 16.3.273), och kostar maten för lite som mest exp(20 gånger det)
   husSlitna: 0.2, // räcker radens rikedom inte till husen är de slitna, men aldrig i sämre skick än så här (steg 16.3.455)
   verkstad: 6, // så många gånger prövar byn en verkstad eller en utbyggnad åt en station som inte får plats (steg 16.3.453)
   ort: 0.6, // chansen att en vuxen minns en plats byn känner (steg 11.13.15) ...
@@ -488,14 +488,14 @@ function stallPa(b: State, t: Station, at: { x: number; y: number; rot?: 1; inne
 // Varje sak ägs av en vuxen, dragen efter slumpen; redskapen blir ting hos sin ägare. Silvret är radens.
 // En by som minns sina saker (minnesbilden, steg 16.3.482) börjar från dem i stället (minnetsForrad).
 // Delningen (stepDelning) räknas efteråt, som i en by som lever. Raden ändras inte
-// vikterna vikt(k) för sorterna l, lagda så att en portion i snitt är värd högst snitt: en sort väger mindre ju dyrare den är,
-// bara så mycket som behövs. Räcker snittet till det som drogs ändå är vikterna oförändrade
+// vikterna vikt(k) för sorterna l, lagda så att en portion i snitt är värd snitt: en sort väger mindre ju dyrare den är, eller mer om det
+// som redan dragits blev billigare än så, bara så mycket som behövs (maten är värd lika mycket som radens, steg 16.3.455)
 function matVikt(l: string[], vikt: (k: string) => number, snitt: number): (k: string) => number {
   const lagst = Math.min(...l.map(grundvarde));
   const v = l.map(k => [vikt(k), grundvarde(k) - lagst] as const);
   const medel = (x: number) => { let n = 0, sum = 0; for (const [w, d] of v) { const e = w * Math.exp(-x * d); n += e; sum += e * d; } return lagst + sum / n; };
-  if (medel(0) <= snitt) return vikt;
-  let lag = 0, hog = VACKT.matBillig;
+  const ner = medel(0) > snitt;
+  let lag = ner ? 0 : -VACKT.matBillig, hog = ner ? VACKT.matBillig : 0;
   for (let i = 0; i < 24; i++) { const m = (lag + hog) / 2; if (medel(m) > snitt) lag = m; else hog = m; }
   return k => vikt(k) * Math.exp(-hog * (grundvarde(k) - lagst));
 }
@@ -522,7 +522,7 @@ export function byggForrad(b: State, r: VarldRad) {
     }
   };
   const billigast = Math.min(...maten.sorter.map(grundvarde));
-  // ny mat, värd högst varde tillsammans så långt det går: av en sort som är dyrare än den billigaste ryms så många att de andra
+  // ny mat, värd varde tillsammans så långt det går och aldrig mer: av en sort som är dyrare än den billigaste ryms så många att de andra
   // portionerna (kvar) har råd att vara av den billigaste
   const draMat = (n: number, varde: number) => dra('mat', n, () => 1, (k, kvar) => Math.min(kvar, grundvarde(k) > billigast ? (varde - kvar * billigast) / (grundvarde(k) - billigast) : kvar),
     (l, kvar) => matVikt(l, maten.vikt, varde / kvar), (k, m) => { varde -= m * grundvarde(k); });
