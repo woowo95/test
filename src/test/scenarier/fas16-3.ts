@@ -11861,7 +11861,7 @@ SCENARIER.hamndstrid = {
         const g = SIM.nyStrid({ avsikt: 'doda', w: 120, h: 120, kampar: [
           { id: 1, pid: 1, namn: 'A', sida: 0, st: { ...st, smidighet }, vapen: 'hand', klader: [], fart: 1, x: 60, y: 60, fly: { x: 5, y: 60 } },
           { id: 2, pid: 2, namn: 'B', sida: 1, st, vapen: 'yxa', klader: [], fart: 1, x: 61, y: 60, jagar: 1 }] }, 7919 * i), [a, b] = g.kampar as [SIM.Kampe, SIM.Kampe];
-        a.modNu = -1; if (sar) a.skador.push({ d: 'benH', k: 'krossar', g: sar, ny: true });
+        a.modNu = -1; if (sar) a.skador.push({ d: 'benH', k: 'krossar', g: sar, ny: 0 });
         let slag = 0, x = b.x, y = b.y;
         while (!g.slut) {
           SIM.stridSteg(g); const gick = Math.hypot(b.x - x, b.y - y); x = b.x; y = b.y;
