@@ -188,3 +188,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 - Kör `npm run likhet` och `npm run samma` på den senaste committen i testrundan för v549 (skillnader väntas: samlandet, minnet på 40 lärdomar och valet av vad man berättar). Stegens egna scenarier är gröna.
 - Långsamma byar: by 17 tog ungefär 40 minuter i åtta dygn och by 1 ungefär 30 (med `minne.faraNyhet=6`), mot normalt 2–4. Troligen slingorna där folk väljer samma sak om och om igen (torka, grilla, slakta, gömma sig, fackla), som är rättade på v548-b. Mät by 17 och by 1 igen (`npx tsx src/test/bykunskap.ts 17`) när v548 är hopslaget.
 - `samlarfynd` är grönt med minsta marginal: 41 ägg mot gränsen 40,9. Ungefär hälften av äggen som hittas ryms inte i bördan, och det räknar provets väntade tal inte med. Blir raden röd: rätta det väntade talet genom provgranskaren, inte gränsen.
+
+## Steg 16.3.455 Radens rikedom räknar med maten: PÅGÅR, EJ GRANSKAT
+
+- Commit 6287fea8 är påbörjad och avbruten för att veckans användning skulle räcka. Andra grenar hämtar den inte än; allt till och med 81de1766 är granskat.
+- Kvar: köra radmatvarde (nytt), aterbygge, radrikedom, vacktvakt, vacktrikedom och vacktdjur, ställa in `RAD.rikPer` med `npm run radregler`, läsa ändringarna i de gamla proven, och granskaren. Typkontrollen är grön. Inget scenario är kört på den sista koden, så vitt känt.
