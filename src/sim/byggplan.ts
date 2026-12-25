@@ -945,7 +945,6 @@ export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { sal
   const kopare = byId(s, ag), saljare = h.ag !== undefined ? byId(s, h.ag) : undefined;
   if (!kopare || h.ag === ag) return false;
   const salj = affar?.salj ?? saljPris(s, h), hog = affar?.hog ?? kopPris(s, ag, nyttLika(s, h), h.ag);
-  if (hog < salj) return false; // köparen har inte råd längre: ingen säljer under sitt lägsta pris (steg 16.3.561)
   const pris = husAffarPris(s, kopare, saljare, bud, salj, hog);
   const M = personPart(s, kopare), G0 = saljare ? personPart(s, saljare) : bynPart(s, kopare.x, kopare.y, bud);
   if (!kanTaHus(M)) return false;
@@ -984,6 +983,7 @@ function husAffar(s: State) {
   const led = ledareOf(s), bud = h.ag !== undefined ? undefined : led && naraK(led) ? led : living(s).find(q => naraK(q) && ageOf(q, s.now) >= ALDER.vuxen);
   if (h.ag === undefined && !bud) return;
   delete s.husAffar;
+  if (kopPris(s, a.ag, nyttLika(s, h), h.ag) < saljPris(s, h)) return; // sedan planen har köparen blivit fattigare eller huset dyrare: ingen säljer under sitt lägsta pris (steg 16.3.561)
   kopHus(s, h, a.ag, bud);
 }
 // ---------- dragningen mot mitten: det skadade huset (steg 9.4.6, Byggplanen: Dragningen mot mitten) ----------

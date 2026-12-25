@@ -259,4 +259,4 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 ## Steg 16.3.561 Ett företag säljs bara när dess hus står färdigt
 
-- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas först när ett företag som är till salu mister sitt hus eller har ett hus som rasat eller byggs ut, och när en familj som skulle köpa ett hus inte längre har råd med säljarens lägsta pris (`kopHus` i byggplan.ts). Texterna för vanliga byten är desamma. Inget sparat fält ändras.
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas först när ett företag som är till salu mister sitt hus eller har ett hus som rasat eller byggs ut, och när en familj som skulle köpa ett hus inte längre har råd med säljarens lägsta pris (`husAffar` i byggplan.ts). Texterna för vanliga byten är desamma. Inget sparat fält ändras.

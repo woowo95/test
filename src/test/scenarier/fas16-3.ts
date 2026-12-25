@@ -18346,8 +18346,22 @@ SCENARIER.saljhus = {
       const m = marknad(C); h.ut = undefined; const m2 = marknad(C);
       ut.push([`huset som byggs ut säljs inte (${m.sald ? 'sålt' : 'osålt'}), men sedan (${m2.sald ? 'sålt' : 'osålt'}), också med en station att arbeta vid (${verk})`, !m.sald && arbete && m2.sald]);
       const D = lage(), k = SIM.foretagKopare(D.s, D.f, D.h)!, r = SIM.getRel(D.s, D.p, k); r.op = 100; k.skill.handel = 20; D.p.skill.handel = 0;
-      const lagst = SIM.husAffarPris(D.s, k, D.p, undefined, 0.01, 0.01), under = SIM.kopHus(D.s, D.h, k.id, undefined, { salj: 5, hog: 0, fn: 'naringshus' as never, namn: 'X' }), m3 = marknad(D);
-      ut.push([`också det billigaste färdiga huset kostar en hel resurs (${lagst}), ingen säljer under sitt lägsta pris (${under ? 'sålt' : 'osålt'}), och vännen betalar (${m3.fick} silver)`, lagst === 1 && !under && m3.sald && m3.fick >= 1]);
+      const lagst = SIM.husAffarPris(D.s, k, D.p, undefined, 0.01, 0.01), m3 = marknad(D);
+      ut.push([`också det billigaste färdiga huset kostar en hel resurs (${lagst}), och vännen betalar (${m3.fick} silver)`, lagst === 1 && m3.sald && m3.fick >= 1]);
+      // ett familjehus: köpet är planerat, men när de möts äger köparen inget. En dålig relation och säljarens skicklighet drar priset mot köparens högsta
+      const familjekop = (silver: number) => {
+        const { s, p, h } = lage(), q = nyInvanare(s, 'm', 25);
+        s.foretag = []; h.fn = 'familjehus' as never; s.stationer = s.stationer!.filter(t => SIM.stationRum(s, t)?.hus !== h.id); SIM.touch(s);
+        s.ting = SIM.tingOf(s).filter(t => t.agare !== q.id); if (silver) SIM.laggIn(s, 'silver', silver, q.id);
+        SIM.getRel(s, p, q).op = -100; p.skill.handel = 20; q.skill.handel = 0;
+        q.x = p.x; q.y = p.y; q.task = p.task = undefined;
+        s.husAffar = { hus: h.id, ag: q.id, t: s.now };
+        const kop = SIM.kopbart(s, h);
+        SIM.iHelaForradet(() => SIM.stepByggplan(s));
+        return { kop, sald: h.ag === q.id };
+      };
+      const utan = familjekop(0), med = familjekop(20000);
+      ut.push([`ingen säljer ett familjehus under sitt lägsta pris: den som inget äger får det inte (${utan.sald ? 'sålt' : 'osålt'}), den rika köper det (${med.sald ? 'sålt' : 'osålt'})`, utan.kop && med.kop && !utan.sald && med.sald]);
     }
     {
       const s = SIM.cloneState(testBy(25)), [a, b] = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), rader = new Set<string>(), tankar = new Set<string>(), kron = new Set<string>();
