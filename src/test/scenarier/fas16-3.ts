@@ -7428,6 +7428,64 @@ SCENARIER.slaktandras = {
   },
 };
 
+SCENARIER.slaktat = {
+  text: 'Steg 16.3.570: den som slaktar eller rensar fisk gör det också med det som någon annan i byn äger, och allt det ger är ägarens. En vuxen som aldrig tar av andra väljer själv att slakta ett barns vilt och att rensa ett barns fisk, bär det till bänken, och köttet, benen, skinnet och renset blir barnets. Det är hjälp: inget räknas som stöld eller gåva, vem det än är som slaktar. Avbryts hen på vägen är viltet fortfarande barnets. Kyrkans djur rör ingen, inte heller när de ligger intill bänken',
+  kor: () => {
+    // en vuxen och ett barn i en by med slaktbänk och en kniv. Tre djur av slaget sak ligger i lagret, utom räckhåll från bänken
+    const by = (sak: string, agare: 'barn' | 'kyrkan', empati = 20, n = 3) => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
+      const p = living(s).find(q => SIM.ageOf(q, s.now) >= 18)!, barn = living(s).find(q => SIM.ageOf(q, s.now) < SIM.ALDER.grillar) ?? nyInvanare(s, 'k', 5);
+      for (const q of living(s)) if (q !== p && q !== barn) q.died = s.now;
+      p.pot.empati = empati; p.hunger = barn.hunger = 1; (p.tek ??= {}).kniv = 1; p.tek.rep = 1; p.task = undefined;
+      for (const d of SIM.DJURARTER) SIM.setAmount(s, d.sak, 0);
+      medBank(s, 'slaktbank'); SIM.addTool(s, 'kniv', p).agare = SIM.BYN;
+      if (agare === 'kyrkan') s.tron = [{ id: 1, grundare: p.id, gnamn: p.name, t: s.now, ar: 1, bud: [] } as unknown as SIM.Tro];
+      const id = agare === 'barn' ? barn.id : SIM.kyrkaId(1), art = SIM.DJURARTER.find(d => d.sak === sak)!;
+      SIM.put(s, sak, n * art.mat, { [id]: n * art.mat });
+      return { s, p, barn, id, art, n };
+    };
+    type By = ReturnType<typeof by>;
+    const ger = (b: By) => [...Object.keys(b.art.slakt), b.art.act === 'rensa' ? 'fiskrens' : 'slaktrens'];
+    // hur mycket som finns av varje slag, i lagret, på marken och påbörjat hos någon, och hur mycket av det som är ägarens
+    const vems = (b: By, k: string) => {
+      const m = { n: 0, ag: 0 };
+      for (const a of b.s.stackar ?? []) if (a.k === k) { m.n += a.n; m.ag += a.ag?.[b.id] ?? 0; }
+      for (const [o, d] of Object.entries(b.s.delar ?? {})) { m.n += d[k] ?? 0; if (+o === b.id) m.ag += d[k] ?? 0; }
+      return m;
+    };
+    const hela = (b: By) => (b.s.stackar ?? []).reduce((n, a) => n + (a.k === b.art.sak ? a.n : 0), 0);
+    // tar p något i smyg eller som gåva syns det här
+    const tagit = (b: By) => (b.barn.stulet ?? []).length + (b.s.stat?.gava_material ?? 0);
+    // hen väljer själv: tills allt är slaktat, högst åtta timmar
+    const lev = (b: By) => {
+      const fore = Object.fromEntries(ger(b).map(k => [k, vems(b, k)]));
+      let bar = 0, barnets = true;
+      const sek = korTills(b.s, () => hela(b) < 1 && !b.p.task?.items?.[b.art.sak], 8 * 3600, () => { b.p.hunger = b.barn.hunger = 1; const i = b.p.task?.items?.[b.art.sak] ?? 0; if (i > 0) { bar = Math.max(bar, i); if ((b.p.task!.ag?.[b.art.sak]?.[b.id] ?? 0) < i - 1e-9) barnets = false; } });
+      const gjorda = +(b.s.stat?.[b.art.stat] ?? 0).toFixed(1);
+      const fick = ger(b).map(k => { const e = vems(b, k); return { k, n: +(e.n - fore[k]!.n).toFixed(2), ag: +(e.ag - fore[k]!.ag).toFixed(2) }; });
+      return { h: sek / 3600, kvar: hela(b), bar, barnets, gjorda, fick, tagit: tagit(b) };
+    };
+    const rad = (x: ReturnType<typeof lev>) => x.fick.map(f => `${f.ag} av ${f.n} ${f.k}`).join(', '), allt = (x: ReturnType<typeof lev>) => x.kvar === 0 && x.gjorda >= 2 && x.bar > 0 && x.barnets && x.fick.every(f => f.n > 0 && Math.abs(f.ag - f.n) < 1e-9);
+    const a = by('vilt', 'barn'), arlig = SIM.aldrigStjal(a.s, a.p), la = lev(a), f = by('abborre', 'barn'), lf = lev(f);
+    const t = by('vilt', 'barn', 0), tar = !SIM.aldrigStjal(t.s, t.p), lt = lev(t);
+    // avbruten på vägen: hen bär viltet mot bänken och kallas bort
+    const v = by('vilt', 'barn'); korTills(v.s, () => (v.p.task?.items?.vilt ?? 0) > 0 && !v.p.task!.site, 8 * 3600, () => { v.p.hunger = 1; });
+    const bar = v.p.task?.items?.vilt ?? 0; SIM.avbryt(v.s, v.p); const efter = vems(v, 'vilt');
+    // kyrkans: ingen väljer det, och den som ändå står vid bänken med det inom räckhåll rör det inte
+    const k = by('vilt', 'kyrkan'), kan = SIM.canProcess(k.s, k.p, k.art);
+    const o = SIM.spotFor(k.s, 'slakta', k.p); k.p.x = o.x; k.p.y = o.y; for (const x of k.s.stackar!) if (x.k === 'vilt') { x.x = Math.floor(o.x) + 1; x.y = Math.floor(o.y) + 1; } SIM.touch(k.s); SIM.changed(k.s);
+    const intill = SIM.harTillHands(k.s, k.p, 'vilt'); k.p.task = { act: 'slakta', phase: 'do', tx: o.x, ty: o.y, until: k.s.now + HOUR, carry: 0, tool: 'kniv' } as SIM.Task; SIM.bearbeta(k.s, k.p, k.art, 1); const kyrkans = vems(k, 'vilt');
+    return [
+      [`en vuxen som aldrig tar av andra (${arlig}) hämtar barnets tre kaniner och har slaktat ${la.gjorda} på ${la.h.toFixed(1)} timmar, och allt de gav är barnets (${rad(la)})`, arlig && allt(la)],
+      [`hen rensar ${lf.gjorda} av barnets tre abborrar på ${lf.h.toFixed(1)} timmar, och allt de gav är barnets (${rad(lf)})`, allt(lf)],
+      [`den som annars tar av andra (${tar}) slaktar det också åt barnet (${lt.gjorda}: ${rad(lt)})`, tar && allt(lt)],
+      [`inget av det räknas som stöld eller gåva (${la.tagit}, ${lf.tagit} och ${lt.tagit})`, la.tagit + lf.tagit + lt.tagit === 0],
+      [`avbryts hen på vägen med ${bar} fällt vilt i bördan är alla fortfarande barnets (${efter.ag} av ${efter.n})`, bar > 0 && efter.n === 6 && efter.ag === 6],
+      [`kyrkans vilt kan ingen välja att slakta (${kan}), och det ligger kvar fast det ligger intill bänken (${kyrkans.ag} av ${intill})`, !kan && intill === 6 && kyrkans.ag === 6],
+    ];
+  },
+};
+
 // räknar varje persons val per handling medan f körs
 const raknaVal = (s: SIM.State, f: () => void) => {
   const val = new Map<string, number>(), lyss = valVakt.lyss;
