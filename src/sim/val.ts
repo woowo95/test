@@ -26,7 +26,7 @@ import { GANG, kroppFart } from './gang';
 import { iVattnetNu, sjoNamn, sjoVid, strandNu, vattenNu } from './sjo';
 import { freeTools, take, tingOf } from './agande';
 import { PLATS } from './plats';
-import { vargLarm, vargSkydd, vargjaktFonster, vargjaktVal } from './varg';
+import { nasFran, vargLarm, vargSkydd, vargjaktFonster, vargjaktVal } from './varg';
 import { ROLLACT, hotKrok } from './roller';
 import { bjornjaktFonster, bjornjaktVal } from './bjorn';
 import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
@@ -96,7 +96,7 @@ import { FOR_SIG, arHem, fnOf, forSig, homeless, husIText, samlingRum, varmareIn
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
-import { hamtaDirekt, hamtaForst } from './hamtning';
+import { hamtaDirekt, hamtaForst, kanHamtas } from './hamtning';
 import { duty, dygn, habitShare, habitTotal } from './seder';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
@@ -1243,10 +1243,19 @@ function valjTask(s: State, p: Person) {
   const galler = (r: Arbete) => radGaller(s, r, a, nar); // villkoren på raden (steg 6.1.12)
   // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde ligger i byn och är ljus; annars är valet
   // ogjort. Skenet når ut i skogsbrynet, men ingen jagar eller hämtar ute på natten (iNaturen i handlingar.ts; Natten i byn, steg 16.1.140)
+  // och platsen ska gå att nå, samma fråga som gången ställer (walk i steg.ts): den som är avskuren från elden går rakt över (steg 16.3.572)
+  const narPlatsen = (sp: { x: number; y: number }) => { const n = nasFran(s, p), e = eldPlats(s), at = freeNear(s, sp.x, sp.y), i = (o: { x: number; y: number }) => Math.floor(o.y) * W + Math.floor(o.x); return n[i(at)] > 0 || !n[i(e)]; };
   const prova = (r: Arbete) => {
-    if (light || !r.inne) return r.prova(c);
     const v0 = { ...v };
     if (!r.prova(c)) return false;
+    // två frågor till varje rad, vilken handling det än är: går platsen att nå, och får hen ta det arbetet ska hämta?
+    const hinder = v.spot && !narPlatsen(v.spot) ? 'valUtanVag' : !kanHamtas(s, p, { ...v, phase: 'go', tx: p.x, ty: p.y, until: s.now + v.dur, carry: 0 } as unknown as Task) ? 'valUtanMaterial' : undefined;
+    if (hinder) {
+      for (const k in v) delete (v as unknown as Record<string, unknown>)[k];
+      Object.assign(v, v0); count(s, hinder); count(s, `${hinder}_${r.id}`);
+      return false;
+    }
+    if (light || !r.inne) return true;
     const sp = v.spot ?? spotFor(s, v.act, p);
     if (!iNaturen(v.act) && iByn(s, sp.x, sp.y) && (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && !roomAt(s, sp.x, sp.y))) { v.spot = sp; return true; } // i ljuset, eller utomhus med en fackla (steg 16.1.3); facklan tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
     for (const k in v) delete (v as unknown as Record<string, unknown>)[k];

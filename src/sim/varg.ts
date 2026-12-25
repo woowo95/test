@@ -22,7 +22,8 @@ import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
 import { findPath, gangbar, nasbara } from './vag';
-import { isKost } from './is';
+import { isKost, isNiva } from './is';
+import { stationRutor } from './stationer';
 import { addTo, amountOf, avbryt, foodOf, zoneOf } from './lager';
 import { anseende, handelse, horLarm, larma, larmNu } from './rykten';
 import { KOTTSLAG, SAKER, sakNamn, viktOf } from './saker';
@@ -320,12 +321,14 @@ export const vargarNara = (s: State, p?: Person) => flockarna(s).some(f => f.gor
 // den som inte kan slåss (barnen, de för gamla och de för svaga, vuxenKan i rovare.ts): samma förlager som mot rövarna (steg 12.1.82)
 export const skyddas = (s: State, p: Person) => !viljaKrok.kan(s, p);
 export const iHus = (s: State, p: Person) => !!roomAt(s, Math.floor(p.x), Math.floor(p.y));
-// rutorna p kan gå till därifrån hen står (nasbara i vag.ts). De som står på samma sammanhängande mark delar svaret i samma ögonblick
-const narNu = new WeakMap<State, { t: number; v: number; l: Uint8Array[] }>();
-function nasFran(s: State, p: Person) {
-  const v = s.byggV ?? 0, i = Math.floor(p.y) * W + Math.floor(p.x);
+// rutorna p kan gå till därifrån hen står (nasbara i vag.ts). De som står på samma sammanhängande mark delar svaret,
+// som gäller tills något byggs eller rivs, vattnet flyttar sig, isen ändras eller en möbel ställs ut (som nasIFloden i lager.ts)
+const narNu = new WeakMap<State, { k: string; l: Uint8Array[] }>();
+export function nasFran(s: State, p: Person) {
+  gridOf(s); // väggarna läggs in på marken när rutnätet räknas (byggnad.ts), och hyllorna av stationRutor
+  const k = `${s.byggV ?? 0},${isNiva(s)},${stationRutor(s).n}`, i = Math.floor(p.y) * W + Math.floor(p.x);
   let c = narNu.get(s);
-  if (c?.t !== s.now || c.v !== v) narNu.set(s, c = { t: s.now, v, l: [] });
+  if (c?.k !== k) narNu.set(s, c = { k, l: [] });
   const delad = gangbar(groundOf(s), i, isKost(s)); // den som står på en spärrad ruta kan gå åt båda hållen: hens svar gäller bara hen
   let n = delad ? c.l.find(q => q[i] === 1) : undefined;
   if (!n) { n = nasbara(groundOf(s), p.x, p.y, isKost(s)); if (delad) c.l.push(n); }
