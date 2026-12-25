@@ -80,7 +80,7 @@ import { varldSlump, varldRakna } from './varldslag';
 import { DAY } from './typer';
 import { kanGa } from './halsa';
 import { SEC } from './typer';
-import { kannerOrt, O_RYKTE, taBortPlats, vetBorta } from './ort';
+import { hemPlats, kannerOrt, O_RYKTE, ORT, ryktesLage as ryktet, taBortPlats, vetBorta } from './ort';
 import { MATERIALMAL, villHaAv } from './forradsmal';
 import { kannerPris, trorPris } from './minne';
 import { PAB, pabud } from './styre';
@@ -264,8 +264,9 @@ export const fullaKlunkar = (pack: Record<string, number>) => { let a = 0; for (
 // många torra sträckor räknas ihop. Vägen dit (rutor), tiden framme (stanna timmar, vid vatten om målet har det) och, med hem,
 // samma väg tillbaka. Orken följer gången, natten och kölden utan tak, och hungern och törsten drar den som på vägen, och låg
 // ork sänker farten (orkFart). Maten i packningen äts som på vägen, och vägens händelser tar sina väntade timmar (vagForlust) och
-// vargarna sin väntade mat. Svarar med den största skadan av törst och svält (0 = ingen, 1 = döden) och timmarna utan vatten.
-export interface VattenResa { rutor: readonly number[]; t0: number; fart: number; n: number; klunkar: number; vatska?: number; halsa?: number; stanna?: number; hem?: boolean; fs?: Fardsatt; mat?: number; matHall?: [number, number][]; utan?: number; ork?: number; forlust?: number; matForlust?: number; stot?: { t: number; tim: number; mat: number; klunkar?: number }; perKar?: number } // stot: en händelse på vägen vid t, som tar tim timmar och mat portioner på en gång (fardRisk, steg 15.2.14); mat: portionerna i packningen (utan: mat nog); matHall: portionerna och dygnen från t0 de håller (hallerDygn), som ruttnar på vägen (steg 15.2.14); utan: den del som inte ryms i tälten; forlust: väntade timmar per dygn som vägens händelser tar; matForlust: väntade portioner per dygn som vargarna tar; perKar: klunkarna i en av de behållare som packats, de som försvinner när en tappas (vagSkada)
+// vargarna sin väntade mat. Svarar med den största skadan av törst och svält (0 = ingen, 1 = döden) på hela resan och fram till målet
+// (fram), och timmarna utan vatten.
+export interface VattenResa { rutor: readonly number[]; t0: number; fart: number; n: number; klunkar: number; vatska?: number; halsa?: number; stanna?: number; hem?: boolean; fs?: Fardsatt; mat?: number; matHall?: [number, number][]; utan?: number; ork?: number; forlust?: number; matForlust?: number; stot?: { t: number; tim: number; mat: number; klunkar?: number }; perKar?: number; matt?: number; leta?: { per: number; ut: readonly number[]; hem?: readonly number[]; arb?: number } } // matt: mättnaden nu (utan: mätta); leta: det de hittar medan de går, portionerna per timme i dagsljuset (per) gånger marken på rutan de står på (ut och hem, i samma ordning som vägen dit och hem), och det som redan är påbörjat (arb); stot: en händelse på vägen vid t, som tar tim timmar och mat portioner på en gång (fardRisk, steg 15.2.14); mat: portionerna i packningen (utan: mat nog); matHall: portionerna och dygnen från t0 de håller (hallerDygn), som ruttnar på vägen (steg 15.2.14); utan: den del som inte ryms i tälten; forlust: väntade timmar per dygn som vägens händelser tar; matForlust: väntade portioner per dygn som vargarna tar; perKar: klunkarna i en av de behållare som packats, de som försvinner när en tappas (vagSkada)
 // Det som är lika för alla prov av samma resa (steg 16.3.415): vattnet på vägen dit och hem och vägen hem. Den som provar en resa
 // flera gånger (karlFor, vagSkada, letaValAv) räknar det en gång (vagBas) och skickar med det
 export interface VagBas { hem?: readonly number[]; vatten: boolean[]; hemVatten: boolean[]; mal: boolean }
@@ -294,15 +295,15 @@ function timmarFran(s: State, t0: number, n: number): ResTimmar {
   return r;
 }
 // bas: vagBas för samma väg; ofarlig: sluta räkna så fort resan ger någon skada (karlFor frågar bara om den gör det)
-export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), ofarlig = false): { skada: number; utanTim: number; tim: number } {
+export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), ofarlig = false): { skada: number; fram: number; utanTim: number; tim: number } {
   const vl = s.varld, v = varldMark(s);
-  if (!vl || !v || !bas || o.rutor.length < 1 || o.n <= 0) return { skada: 0, utanTim: 0, tim: 0 };
+  if (!vl || !v || !bas || o.rutor.length < 1 || o.n <= 0) return { skada: 0, fram: 0, utanTim: 0, tim: 0 };
   // kostnaderna på marken som den är när de går där (steg 15.2.14): tinad och frusen
   const fs = o.fs ?? 'fots', kost: (Float32Array | undefined)[] = [undefined, undefined];
   // farten är sällskapets utan orken, gånger orkFart av orken som räknas här, och de timmar vägens händelser väntas ta (stå still)
   const per = VARLD.gangPerDygn / RESA.dagTim * Math.max(0.05, o.fart) * Math.max(0.1, 1 - (o.forlust ?? 0) / RESA.dagTim);
   const n = o.n, utanTak = o.utan ?? 0, matFl = (o.matForlust ?? 0) / 24, stopp = ofarlig ? 1 - 1e-9 : 0;
-  let vatska = o.vatska ?? 1, halsa = o.halsa ?? 1, minH = halsa, klunk = o.klunkar, utan = 0, ork = o.ork ?? 1, matt = 1, mat = o.mat ?? Infinity;
+  let vatska = o.vatska ?? 1, halsa = o.halsa ?? 1, minH = halsa, klunk = o.klunkar, utan = 0, ork = o.ork ?? 1, matt = o.matt ?? 1, mat = o.mat ?? Infinity, arb = o.leta?.arb ?? 0;
   let h0 = 0, T = timmarFran(s, o.t0, 48); // h0: timmen i resan
   // maten som ruttnar: varje slag håller sina dygn, och den som håller kortast äts först (kortastMat), som i packningen
   const hall = o.matHall?.map(([m, d]) => ({ n: m, slut: o.t0 + d * DAY })).sort((a, b) => a.slut - b.slut);
@@ -312,14 +313,20 @@ export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), of
   // talen för en timme, uträknade en gång för hela resan
   const torrDag = 1 / TORST.tim, torrNatt = TORST.somn / TORST.tim, torstig = TORST.torstig, hunger = 1 / KROPP.hungerTim, hungrig = KROPP.hungrig, laker = 1 / KROPP.lakerTim, svalt = 1 / KROPP.svaltTim, torstar = 1 / TORST.tomTim;
   const orkGang = RESA.orkGang, orkVila = RESA.orkVila, orkSvalt = RESA.orkSvalt;
-  const timme = (vatten: boolean, gar: boolean) => {
+  const timme = (vatten: boolean, gar: boolean, mark = 0) => { // mark: så mycket mat rutan de går över ger den som letar
     const dag = T.ljus[h0]!, t = T.t[h0]!;
     vatska = Math.max(0, vatska - (dag ? torrDag : torrNatt));
     if (vatten) { vatska = 1; klunk = Math.max(0, o.klunkar - tappat); }
     else if (vatska < torstig && klunk >= n) { klunk -= n; vatska = 1; }
     if (hall) { mat = 0; for (const h of hall) { if (h.slut <= t) h.n = 0; mat += h.n; } }
+    if (dag && mark && o.leta) { // det de hittar läggs i packningen i hela portioner, när de hittat det (letaBit)
+      arb += o.leta.per * mark;
+      const m = Math.floor(arb + 1e-9);
+      if (m > 0) { arb -= m; mat += m; hall?.push({ n: m, slut: Infinity }); }
+    }
     matt = Math.max(0, matt - hunger); if (matFl) taMat(matFl);
-    if (matt < hungrig && mat >= n) { taMat(n); matt = Math.min(1, matt + KROPP.mattar); }
+    const at = matt < hungrig ? Math.min(n, Math.floor(mat + 1e-9)) : 0; // räcker maten inte till alla delar de på den (behovSteg)
+    if (at > 0) { taMat(at); matt = Math.min(1, matt + KROPP.mattar * at / n); }
     // orken som på vägen (behovSteg): gången, nattens vila och kölden utan tak, och hungern och törsten som drar
     if (dag && gar) ork -= orkGang; else if (!dag) ork += orkVila - utanTak * T.natt[h0]!;
     if (matt <= 0) ork -= orkSvalt;
@@ -330,7 +337,7 @@ export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), of
     if (halsa < minH) minH = halsa;
     if (++h0 >= T.t.length) T = timmarFran(s, o.t0, 2 * h0);
   };
-  const ga = (l: readonly number[], vatten: boolean[]) => {
+  const ga = (l: readonly number[], vatten: boolean[], mark?: readonly number[]) => {
     let j = 0, gang = 0;
     const sist = l.length - 1;
     for (let h = 0; j < sist && h < RESA.hallerMax * 24 && halsa > 0 && !(minH < stopp); h++) {
@@ -341,13 +348,14 @@ export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), of
         const fr = T.frusen[h0]!, kk = kost[+fr] ??= kostnader(vl, v, fs, fr);
         while (j < sist) { const k = kk[l[j + 1]!]!, c = isFinite(k) ? k : 1; if (gang < c - 1e-9) break; gang -= c; j++; }
       }
-      timme(vatten[j]!, true);
+      timme(vatten[j]!, true, mark?.[j]);
     }
   };
-  ga(o.rutor, bas.vatten);
+  ga(o.rutor, bas.vatten, o.leta?.ut);
+  const fram = clamp(1 - minH, 0, 1); // skadan när de når vägens slut
   for (let h = 0; h < (o.stanna ?? 0) && halsa > 0 && !(minH < stopp); h++) timme(bas.mal, false);
-  if (bas.hem) ga(bas.hem, bas.hemVatten);
-  return { skada: clamp(1 - minH, 0, 1), utanTim: utan, tim: (T.t[h0]! - o.t0) / HOUR };
+  if (bas.hem) ga(bas.hem, bas.hemVatten, o.leta?.hem);
+  return { skada: clamp(1 - minH, 0, 1), fram, utanTim: utan, tim: (T.t[h0]! - o.t0) / HOUR };
 }
 const UTAN_BEHOV = {};
 // den väntade skadan av törst och svält med vägens händelser (fardRisk, steg 15.2.14): en händelse kommer på en gång och tar sina
@@ -374,20 +382,19 @@ export function vagSkada(s: State, o: VattenResa, fl: { per: VagStot[] }, vb = v
 // (fardRisk och packaFard). Vägen räknas timme för timme (vagSkada: törsten, svälten och läkningen i samma tal som TORST, KROPP och
 // svaltDod, med vägens händelser), och fattas mat räknas det letandet längs vägen väntas ge, den del av dagen ledaren skulle leta (letaValAv).
 // vo: vägen, farten de väntas gå i (ledarens marginal hör till packningen, inte till det de väntar sig, som i letaVal), tiden framme och tälten; behov: portionerna resan behöver (0: maten räknas inte);
-// takt: det sällskapet hittar per timme det letar (letaDagAv).
+// vet: det ledaren vet om marken längs vägen och vad letandet ger där (letaVet).
 // kost: för varje resenär, i resans värde: skadan gånger RESA.lamnaKost, dygnen utan mat gånger RESA.hungerKost och de dygn letandet
 // gör resan längre gånger RESA.tidKost. doda: så många av dem som väntas dö: hela gruppen delar mat och vatten, och tar det slut så länge
 // att den med sämst hälsa dör (vattenLangsVagen med vägens väntade förluster, som karlFor räknar behållarna med) räcker packningen inte
-export interface NodLage { n: number; dygn: number; behov: number; pack: Record<string, number>; vo: Omit<VattenResa, 'klunkar' | 'mat'>; fl: { per: VagStot[] }; vb?: VagBas; takt: () => number }
+export interface NodLage { n: number; dygn: number; behov: number; pack: Record<string, number>; vo: Omit<VattenResa, 'klunkar' | 'mat'>; fl: { per: VagStot[] }; vb?: VagBas; vet: () => LetaVet | undefined }
 export interface ResNod { skada: number; utanMat: number; kost: number; doda: number; vo: VattenResa }
 export function resNod(s: State, x: NodLage): ResNod {
   const { n, pack, fl } = x, vb = x.vb ?? vagBas(s, x.vo), fart = x.vo.fart, stanna = (x.vo.stanna ?? 0) / 24, basta = resKarl(k => pack[k] ?? 0)[0];
   const mat = FOOD.filter(k => (pack[k] ?? 0) >= 1).map((k): [number, number] => [Math.floor(pack[k]!), hallerDygn(s, k, x.vo.t0)]), har = mat.reduce((a, [m]) => a + m, 0);
   const vatten = { klunkar: fullaKlunkar(pack), perKar: basta ? klunkarAv(basta[0]) : 0 }, saknas = Math.max(0, x.behov - har), gang = Math.max(0, x.dygn - stanna);
-  const takt = saknas > 0 ? x.takt() : 0, leta = takt > 0 ? letaValAv(s, { n, kvar: x.dygn, gang, takt, har, fart, vo: { ...x.vo, ...vatten } }, vb)[0] : undefined;
+  const vet = saknas > 0 ? x.vet() : undefined, leta = vet ? letaValAv(s, { n, kvar: x.dygn, gang, vet, har, fart, vo: { ...x.vo, ...vatten } }, vb)[0] : undefined;
   const fynd = Math.floor(leta?.fynd ?? 0), lf = letaFartAv(leta?.a ?? 0);
-  if (fynd > 0) mat.push([fynd, RESA.hallerMax]);
-  const vo: VattenResa = { ...x.vo, ...vatten, fart: fart * lf, ...x.behov > 0 ? { matHall: mat } : {} }, doda = vattenLangsVagen(s, vo, vb).skada >= 1 - 1e-9 ? n : 0;
+  const vo: VattenResa = { ...x.vo, ...vatten, fart: fart * lf, ...x.behov > 0 ? { matHall: mat } : {}, ...leta?.a && vet ? { leta: letaLangs(vet, leta.a, x.vo.rutor, vb) } : {} }, doda = vattenLangsVagen(s, vo, vb).skada >= 1 - 1e-9 ? n : 0;
   const skada = Math.max(0, vagSkada(s, vo, fl, vb) - (1 - (x.vo.halsa ?? 1))), utanMat = Math.max(0, saknas - fynd) / matPerResenar() / n;
   return { skada, utanMat, kost: RESA.lamnaKost * skada + RESA.hungerKost * utanMat + RESA.tidKost * (gang / lf - gang), doda, vo };
 }
@@ -669,7 +676,7 @@ function sallskapLager(s: State, sl: Sallskap, packat?: Record<string, number>, 
     pack = { ...pm.tar, ...med, ...pb.talt ? { talt: pb.talt } : {} }; matSaknas = pm.fullt ? 0 : pm.saknas;
   }
   const vo = { rutor: vd.rutor, t0: s.now, fart, n, stanna: stannarFor(sl) * 24, hem: true, fs, halsa: Math.min(1, ...folk.map(p => p.health)), utan: Math.max(0, n - RESA.talt * Math.floor(pack.talt ?? 0)) / n, forlust: fl.tim, matForlust: fl.mat };
-  const nod = resNod(s, { n, dygn, behov, pack, vo, fl, vb: vag?.vb, takt: () => letaDagAv(s.now, u => letaTaktVid(s, ruta, n, basta(s, sl, 'samla'), u)) });
+  const nod = resNod(s, { n, dygn, behov, pack, vo, fl, vb: vag?.vb, vet: () => letaVet(s, { rutor: vd.rutor, sedda: [ruta], kanda: kandaTrakter(s, led), n, samla: basta(s, sl, 'samla'), t: s.now }) });
   // behållarna är värda att ha när resan går att överleva med dem
   const karlHjalper = () => karlIPack(karl) > karlIPack(pack) && vattenLangsVagen(s, { ...vo, mat: behov, klunkar: fullaKlunkar(karl) }, vag?.vb).skada < 1 - 1e-9;
   return { nod, n, matSaknas, karl, karlHjalper };
@@ -2437,7 +2444,9 @@ let vagIds: string[] | undefined;
 export const vagHandelseIds = () => vagIds ??= Object.keys(VAGHANDELSER).sort();
 // risken per dygn för en händelse just nu
 export function vagRisk(s: State, sl: Sallskap, id: string, t = s.now) {
-  const h = VAGHANDELSER[id]!, f = h.fardighet ? basta(s, sl, h.fardighet) / 20 * RESA.fardSank : 0;
+  const h = VAGHANDELSER[id]!;
+  if (!h.dygn) return 0; // händer aldrig: raderna räknar sin risk mot dygn (vilse), och noll gånger oändligt blev ingen siffra alls i prognosen
+  const f = h.fardighet ? basta(s, sl, h.fardighet) / 20 * RESA.fardSank : 0;
   return h.dygn * (h.risk?.(s, sl, t) ?? 1) * (h.okar ? 1 + f : Math.max(0, 1 - f));
 }
 export function vagHandelser(s: State, sl: Sallskap, t: number, dt: number) {
@@ -2464,9 +2473,12 @@ export const letaTakt = (s: State, sl: Sallskap, t = s.now) => letaTaktVid(s, sl
 // det n som letar på rutan i hittar per timme, med den bästa samlarens färdighet samla (0–20); också för världens färder (steg 15.1.86)
 export function letaTaktVid(s: State, i: number | undefined, n: number, samla: number, t = s.now) {
   const v = varldMark(s);
-  if (!v || i === undefined || !n) return 0;
-  const mark = Math.max(VARLDMARK[MARK_IDS[v.mark[i]]].leta, vidStrand(v, i) ? VARLDMARK.skog.leta : 0);
-  return RESA.letaPerTim * Math.sqrt(n) * mark * RESA.letaTid[ageIndex(s, t)]! * (temperature(s, t) >= RESA.fyndVarm ? 1 : RESA.letaKall) * (1 + samla / 20 * RESA.fardSank);
+  return !v || i === undefined || !n ? 0 : letaMark(v, i) * letaKraft(s, n, samla, t);
+}
+// marken på rutan (skogen 1, och vid en strand som i skogen), och det n som letar hittar där marken är 1
+const letaMark = (v: VarldMark, i: number) => Math.max(VARLDMARK[MARK_IDS[v.mark[i]]].leta, vidStrand(v, i) ? VARLDMARK.skog.leta : 0);
+function letaKraft(s: State, n: number, samla: number, t: number) {
+  return RESA.letaPerTim * Math.sqrt(n) * RESA.letaTid[ageIndex(s, t)]! * (temperature(s, t) >= RESA.fyndVarm ? 1 : RESA.letaKall) * (1 + samla / 20 * RESA.fardSank);
 }
 // den längsta sträckan utan vatten som återstår, i dygn i en frisk vuxens fart: längs vägen framåt, och på väg dit också vägen
 // hem (när målet saknar vatten, den sista biten dit och tillbaka), som i packbehov
@@ -2491,32 +2503,71 @@ export function letaDagAv(t: number, takt: (u: number) => number) {
   for (let h = 0; h < 24; h++) { const u = t + h * HOUR; if (isLight(u)) { sum += takt(u); n++; } }
   return n ? sum / n : 0;
 }
+// ---------- det ledaren vet om marken längs vägen (steg 16.3.557, Letandet längs vägen) ----------
+// Det väntade fyndet räknas ur rutorna på vägen som är kvar, inte ur rutan där de står: annars vänder valet fram och tillbaka för
+// varje ruta. Ledaren räknar bara med den mark hen sett (rutorna de gått över) eller hört om (kanda: trakterna hen känner). En
+// ruta hen inget vet om väntas vara som marken hen vet något om längs vägen är i snitt
+export interface Trakt { x: number; y: number; r: number }
+export interface LetaVet { kraft: number; mark: (rutor: readonly number[]) => number[] } // kraft: portionerna per timme där marken är 1
+export function letaVet(s: State, o: { rutor: readonly number[]; sedda: readonly number[]; kanda: Trakt[]; n: number; samla: number; t: number }): LetaVet | undefined {
+  const v = varldMark(s), kraft = v && o.n ? letaDagAv(o.t, u => letaKraft(s, o.n, o.samla, u)) : 0;
+  if (!v || !kraft) return undefined;
+  const sett = new Set(o.sedda), vet = (i: number) => sett.has(i) || o.kanda.some(k => Math.hypot(i % v.w + 0.5 - k.x, Math.floor(i / v.w) + 0.5 - k.y) <= k.r);
+  const kant = new Set([...sett, ...o.rutor.filter(vet)]);
+  let snitt = 0;
+  for (const i of kant) snitt += letaMark(v, i) / kant.size;
+  return { kraft, mark: rutor => rutor.map(i => vet(i) ? letaMark(v, i) : snitt) };
+}
+// trakterna någon känner, i världens rutor: närområdet kring hembyn (ORT.narDygn), och marken runt de platser hen vet om, som området
+// i ett rykte är stort (ORT.ryktRadie, ryktesLage). platser: numret och nivån (ORTNIVA)
+export function traktLista(s: State, hem: { x: number; y: number } | undefined, platser: Iterable<[number, number | undefined]>): Trakt[] {
+  const ut: Trakt[] = hem ? [{ x: hem.x + 0.5, y: hem.y + 0.5, r: ORT.narDygn * VARLD.gangPerDygn }] : [];
+  for (const [nr, niva] of platser) {
+    const q = niva === undefined || !s.varld ? undefined : niva === O_RYKTE ? ryktet(s, { a: nr }) : kandPlats(s.varld, nr);
+    if (q) ut.push(niva === O_RYKTE ? q as Trakt : { x: q.x + 0.5, y: q.y + 0.5, r: ORT.ryktRadie * VARLD.gangPerDygn });
+  }
+  return ut;
+}
+const kandaTrakter = (s: State, p: Person) => traktLista(s, hemPlats(s), (p.lardomar ?? []).filter(l => l.k === 'ort').map((l): [number, number] => [l.a, l.v]));
+// det letandet ger längs vägen när a av dagen går till det, för vattenLangsVagen
+const letaLangs = (vet: LetaVet, a: number, rutor: readonly number[], vb: VagBas | undefined, arb?: number): VattenResa['leta'] => ({ per: a * vet.kraft, ut: vet.mark(rutor), hem: vb?.hem && vet.mark(vb.hem), arb });
 // poängen för varje del av dagen: det väntade fyndet mot de dygn resan blir längre, som också äter mat. Maten som saknas för resten
-// av resan väger RESA.behovVarde per portion, som när mat släpps, och dygnen RESA.tidKost per resenär. Tar den torra sträckan
-// längre tid än vätskan och vattensäckarna räcker kostar skadan av törsten resenärerna (vattenLangsVagen, i klocktid med nätterna och
-// läkningen): döden kostar som att lämna en (RESA.lamnaKost). Ledaren räknar farten med sin marginal, som maten i packningen
-export function letaVal(s: State, sl: Sallskap, t = s.now): LetaAndel[] {
-  const l = matLage(s, sl, t), har = FOOD.reduce((x, k) => x + Math.floor(sl.pack[k] ?? 0), 0);
+// av resan väger RESA.behovVarde per portion, som när mat släpps, och dygnen RESA.tidKost per resenär. Skadan av törsten och
+// svälten på resten av vägen (vattenLangsVagen, i klocktid med nätterna och läkningen, med mättnaden och vätskan de har nu och
+// fyndet när det hittas) kostar resenärerna: döden kostar som att lämna en (RESA.lamnaKost). Resan är värd något bara om de når målet,
+// så den del av dem som väntas dö på vägen dit tar sin del av resans värde (varde)
+export const letaVal = (s: State, sl: Sallskap, t = s.now): LetaAndel[] => letaValAv(s, letaLage(s, sl, matLage(s, sl, t), t));
+function letaLage(s: State, sl: Sallskap, l: MatLage, t: number): LetaLage {
+  const har = FOOD.reduce((x, k) => x + Math.floor(sl.pack[k] ?? 0), 0), ute = sl.skede === 'ute';
   // vattnet och hungern för resten av resan i klocktid med nätterna (vattenLangsVagen): härifrån längs vägen, och på väg ut tiden
-  // framme och vägen hem, med vätskan och klunkarna sällskapet har nu, i samma fart som maten i bristen räknas med (hungern
+  // framme och vägen hem, med vätskan, mättnaden och klunkarna sällskapet har nu, i samma fart som maten i bristen räknas med (hungern
   // räknas lika på hela resan; ledarens marginal hör till packningen, inte till valet att leta längs vägen)
-  const r = vagenRutor(s, sl).slice(sl.pos ?? 0), b = sl.behov, halsa = Math.min(1, ...resenarer(s, sl).map(p => p.health));
-  const fl = vagForlustLangs(s, r, l.n), utanTak = l.n ? Math.max(0, l.n - RESA.talt * Math.floor(sl.pack.talt ?? 0)) / l.n : 0;
-  const vo = { rutor: r, t0: t, n: l.n, klunkar: b?.fulla ?? fullaKlunkar(sl.pack), vatska: b?.vatska ?? 1, halsa, stanna: sl.skede === 'ute' ? stannarFor(sl) * 24 : 0, hem: sl.skede === 'ute', fs: fardsatt(sl), ork: b?.ork ?? 1, utan: utanTak, forlust: fl.tim, matForlust: fl.mat };
-  return letaValAv(s, { n: l.n, kvar: l.kvar, gang: Math.max(0, l.kvar - (sl.skede === 'ute' ? stannarFor(sl) : 0)), takt: letaDag(s, sl, t), har, fart: Math.max(0.05, sallskapFart(s, sl)) / orkFart(sl), vo });
+  const vag = vagenRutor(s, sl), pos = sl.pos ?? 0, r = vag.slice(pos), b = sl.behov, folk = resenarer(s, sl), halsa = Math.min(1, ...folk.map(p => p.health));
+  const fl = vagForlustLangs(s, r, l.n), utanTak = l.n ? Math.max(0, l.n - RESA.talt * Math.floor(sl.pack.talt ?? 0)) / l.n : 0, led = folk.find(p => p.id === sl.ledare) ?? folk[0];
+  const vo = { rutor: r, t0: t, n: l.n, klunkar: b?.fulla ?? fullaKlunkar(sl.pack), vatska: b?.vatska ?? 1, matt: b?.matt, halsa, stanna: ute ? stannarFor(sl) * 24 : 0, hem: ute, fs: fardsatt(sl), ork: b?.ork ?? 1, utan: utanTak, forlust: fl.tim, matForlust: fl.mat };
+  const vet = letaVet(s, { rutor: r, sedda: seddVag(s, vag, pos, ute, slHem(s, sl), slMal(s, sl), fardsatt(sl)), kanda: led ? kandaTrakter(s, led) : [], n: folk.length, samla: basta(s, sl, 'samla'), t });
+  return { n: l.n, kvar: l.kvar, varde: l.varde, gang: Math.max(0, l.kvar - (ute ? stannarFor(sl) : 0)), vet, har, fart: Math.max(0.05, sallskapFart(s, sl)) / orkFart(sl), vo, arb: sl.letaArb };
+}
+// rutorna de gått över på resan: vägen hit, och på väg hem också vägen de gick dit
+export function seddVag(s: State, vag: readonly number[], pos: number, ut: boolean, hem: { x: number; y: number } | undefined, mal: { x: number; y: number } | undefined, fs: Fardsatt): readonly number[] {
+  const v = varldMark(s), har = vag.slice(0, pos + 1), dit = !ut && v && hem && mal ? vagDygn(s, hem.y * v.w + hem.x, mal.y * v.w + mal.x, fs)?.rutor : undefined;
+  return dit ? [...dit, ...har] : har;
 }
 // läget ledaren väger letandet i, för huvudbyns sällskap (letaVal) och världens färder (fardLetaVal i fardresa.ts): n resenärer, kvar
-// dygn av resan och gang av dem i gång, takten de hittar i per timme de letar (letaDagAv), har portioner i packningen, farten utan
-// orken och resten av resan för vattenLangsVagen
-export interface LetaLage { n: number; kvar: number; gang: number; takt: number; har: number; fart: number; vo: Omit<VattenResa, 'fart' | 'mat'> }
-export interface LetaAndel { a: number; sc: number; fynd: number }
+// dygn av resan och gang av dem i gång, det ledaren vet om marken (letaVet), har portioner i packningen, farten utan orken, resten av
+// resan för vattenLangsVagen, det resan är värd när de når målet (varde) och det som redan är på väg att hittas (arb)
+export interface LetaLage { n: number; kvar: number; varde?: number; gang: number; vet?: LetaVet; har: number; fart: number; vo: Omit<VattenResa, 'fart' | 'mat'>; arb?: number }
+export interface LetaAndel { a: number; sc: number; fynd: number; brist: number; skada: number; fram: number; langre: number } // brist: portionerna som saknas, skada: av törst och svält, fram: den fram till målet, langre: dygnen resan blir längre
 export function letaValAv(s: State, x: LetaLage, vb = vagBas(s, x.vo)): LetaAndel[] {
-  const { n, kvar, gang, takt, har, fart, vo } = x;
+  const { n, kvar, gang, vet, har, fart, vo } = x, vl = s.varld, v = varldMark(s), k = vl && v ? kostnader(vl, v, vo.fs ?? 'fots') : undefined;
+  // marken i snitt över tiden de går på varje ruta, på vägen dit och hem
+  let mark = 0, tid = 0;
+  if (vet) for (const l of [vo.rutor, vb?.hem ?? []]) { const m = vet.mark(l); l.forEach((i, j) => { const c = k && isFinite(k[i]!) ? k[i]! : 1; mark += m[j]! * c; tid += c; }); }
   return LETA_ANDELAR.map(a => {
-    const gangA = gang / letaFartAv(a), dygn = kvar - gang + gangA, fynd = a * RESA.dagTim * gangA * takt;
-    const brist = Math.max(0, n * matPerResenar() * dygn - har - fynd);
-    const torst = n * RESA.lamnaKost * (vo.rutor.length ? vattenLangsVagen(s, { ...vo, fart: fart * letaFartAv(a), mat: har + Math.floor(fynd) }, vb).skada : 0); // skadan av törst och svält på resten av vägen
-    return { a, fynd, sc: -RESA.behovVarde * brist - torst - (dygn - kvar) * n * RESA.tidKost };
+    const gangA = gang / letaFartAv(a), langre = gangA - gang, fynd = vet && tid ? a * RESA.dagTim * gangA * vet.kraft * mark / tid : 0;
+    const brist = Math.max(0, n * matPerResenar() * (kvar + langre) - har - fynd);
+    const { skada, fram } = vo.rutor.length ? vattenLangsVagen(s, { ...vo, fart: fart * letaFartAv(a), mat: har, ...a && vet ? { leta: letaLangs(vet, a, vo.rutor, vb, x.arb) } : {} }, vb) : { skada: 0, fram: 0 }; // av törst och svält på resten av vägen
+    return { a, fynd, brist, skada, fram, langre, sc: -RESA.behovVarde * brist - n * RESA.lamnaKost * skada - (x.varde ?? 0) * fram - langre * n * RESA.tidKost };
   }).sort((p, q) => q.sc - p.sc || p.a - q.a);
 }
 // dagboken när sällskapet eller färden börjar leta
@@ -2540,34 +2591,39 @@ function letaBit(s: State, sl: Sallskap, t: number, dt: number) {
 // ---------- när maten tar slut (steg 11.5.15, Flera samhällen: Farten i tal) ----------
 // Har sällskapet ingen mat kvar och är hungrigt väger ledaren fyra utvägar i registret MATSLUT med en poäng: värdet av det
 // som återstår av resan (resans väntade värde, eller inget om sällskapet vänder) minus hungern (dygnen utan mat gånger
-// resenärerna gånger RESA.hungerKost) minus det utvägen kostar. Hungern väger tyngre för en ledare med empati och som tycker
+// resenärerna gånger RESA.hungerKost), minus svälten och törsten längs vägen (matUtfall) och det utvägen kostar. Hungern väger tyngre för en ledare med empati och som tycker
 // om de andra. Att leta kostar tid och ger det väntade fyndet, att vända gör vägen kortare men resan värdelös, att slakta ett
 // packdjur ger köttet (som vid slaktbänken) men kostar djuret, och att hungra kostar bara hungern. Ledaren väger igen efter
 // RESA.matOmTim timmar om maten fortfarande är slut. Ett dygn helt utan mat drar ork (RESA.orkSvalt), så att farten sjunker.
-export interface MatLage { n: number; kvar: number; hem: number; hk: number; varde: number; leta: number; djur?: { id: number; kott: string; m: number; varde: number } }
+export interface MatLage { n: number; kvar: number; hem: number; hk: number; varde: number; ut?: Record<string, MatUtfall>; djur?: { id: number; kott: string; m: number; varde: number } }
+// utvägens utfall för resten av resan: dygnen utan mat, den väntade skadan av svält och törst på hela resan och fram till målet (fram), och dygnen resan blir längre
+export interface MatUtfall { utan: number; skada: number; fram: number; langre: number }
 export interface MatslutDef { namn: string; kan?: (l: MatLage, sl: Sallskap) => boolean; sc: (l: MatLage) => number; gor: (s: State, sl: Sallskap, l: MatLage, t: number) => void }
 const matDygn = (l: MatLage, m: number) => m / Math.max(1, l.n * matPerResenar()); // dygn som m portioner räcker sällskapet
 // det d dygn utan mat kostar sällskapet (steg 15.2.14): hungern per dygn, och döden när svälten varar längre än kroppen klarar. Från
 // hungrig tar mättnaden slut på KROPP.hungrig av KROPP.hungerTim, och sedan tar svälten hälsan på KROPP.svaltTim timmar (som på
 // vägen, kroppBarResan); den del av dem som väntas dö kostar som att lämna en (RESA.lamnaKost), som i fardRisk och letaVal
 export const svaltDod = (d: number) => clamp((d * 24 - KROPP.hungrig * KROPP.hungerTim) / KROPP.svaltTim, 0, 1);
-const hungerKostAv = (l: MatLage, d: number) => d * l.n * l.hk + l.n * RESA.lamnaKost * svaltDod(d);
+// det en utväg kostar: ut är utfallet räknat längs vägen (matUtfall), och utan det dygnen utan mat (d) för sig
+const hungerKostAv = (l: MatLage, id: string, d: number) => { const u = l.ut?.[id] ?? { utan: d, skada: svaltDod(d), fram: 0, langre: 0 }; return u.utan * l.n * l.hk + l.n * RESA.lamnaKost * u.skada + u.langre * l.n * RESA.tidKost; };
+// resans värde, som bara de som når målet får
+const vardeFram = (l: MatLage, id: string) => l.varde * (1 - (l.ut?.[id]?.fram ?? 0));
 export const MATSLUT: Record<string, MatslutDef> = {
-  hungra: { namn: 'Hungra', sc: l => l.varde - hungerKostAv(l, l.kvar), gor: (s, sl, _l, t) => dagbok(s, sl, 'mat', 'Maten tog slut; sällskapet går vidare hungrigt.', t) },
+  hungra: { namn: 'Hungra', sc: l => vardeFram(l, 'hungra') - hungerKostAv(l, 'hungra', l.kvar), gor: (s, sl, _l, t) => dagbok(s, sl, 'mat', 'Maten tog slut; sällskapet går vidare hungrigt.', t) },
   leta: {
-    // samma letande som längs vägen (steg 15.1.90), med hela dagen: det väntade fyndet för en dag, och den halva dagens gång som går förlorad
-    namn: 'Leta mat', sc: l => l.varde - hungerKostAv(l, Math.max(0, l.kvar - matDygn(l, l.leta))) - RESA.dagTim * (1 - RESA.letaFart) / 24 * l.n * RESA.tidKost,
+    // samma letande som längs vägen (steg 15.1.90), med hela dagen, vägt med samma uträkning (letaValAv, steg 16.3.557)
+    namn: 'Leta mat', kan: l => !!l.ut?.leta, sc: l => vardeFram(l, 'leta') - hungerKostAv(l, 'leta', l.kvar),
     gor: (s, sl, _l, t) => {
       sl.letaHel = t + DAY;
       count(s, 'resa letade mat'); dagbok(s, sl, 'mat', `Maten tog slut; sällskapet letar mat hela dagen.`, t);
     },
   },
   vanda: {
-    namn: 'Vända hem', kan: (_l, sl) => sl.skede === 'ute', sc: l => -hungerKostAv(l, l.hem),
+    namn: 'Vända hem', kan: (_l, sl) => sl.skede === 'ute', sc: l => -hungerKostAv(l, 'vanda', l.hem),
     gor: (s, sl, _l, t) => { vandHem(s, sl); count(s, 'resa vände'); dagbok(s, sl, 'ut', 'Maten tog slut; sällskapet vände hem.', t); },
   },
   slakta: {
-    namn: 'Slakta ett packdjur', kan: l => !!l.djur, sc: l => l.varde - hungerKostAv(l, Math.max(0, l.kvar - matDygn(l, l.djur!.m))) - l.djur!.varde,
+    namn: 'Slakta ett packdjur', kan: l => !!l.djur, sc: l => vardeFram(l, 'slakta') - hungerKostAv(l, 'slakta', Math.max(0, l.kvar - matDygn(l, l.djur!.m))) - l.djur!.varde,
     gor: (s, sl, l, t) => {
       const d = (s.tamdjur ?? []).find(x => x.id === l.djur!.id);
       if (!d) return;
@@ -2580,7 +2636,7 @@ export const MATSLUT: Record<string, MatslutDef> = {
 };
 export const MATSLUT_IDS = Object.keys(MATSLUT);
 // läget när maten tagit slut: dygnen kvar av resan och hem härifrån, hungerns vikt, resans värde, väntat fynd och djuret
-export function matLage(s: State, sl: Sallskap, t = s.now): MatLage {
+export function matLage(s: State, sl: Sallskap, _t = s.now): MatLage {
   const folk = resenarer(s, sl), n = Math.max(1, folk.length), led = folk.find(p => p.id === sl.ledare) ?? folk[0];
   const v = varldMark(s), hem = slHem(s, sl), mal = slMal(s, sl);
   const lage = sallskapLage(s, sl), nu = v && sl.ruta !== undefined ? { x: sl.ruta % v.w, y: Math.floor(sl.ruta / v.w) } : hem;
@@ -2589,7 +2645,6 @@ export function matLage(s: State, sl: Sallskap, t = s.now): MatLage {
   const kvar = sl.skede === 'hemat' ? (lage?.kvar ?? harifran) : (lage?.kvar ?? 0) + stannarFor(sl) + tillbaka;
   const andra = folk.filter(p => p !== led), tycke = led && andra.length ? andra.reduce((a, p) => a + getRel(s, led, p).op, 0) / andra.length : 0;
   const hk = RESA.hungerKost * (led ? Math.max(0, 1 + RESA.matEmpati * (stat(led, 'empati', s.now) - 10) / 10) : 1) * Math.max(0, 1 + RESA.matTycke * tycke / 100);
-  const leta = RESA.dagTim * letaDag(s, sl, t); // en dag av letande (steg 15.1.90)
   let djur: MatLage['djur'];
   for (const d of (s.tamdjur ?? []).filter(x => sl.djur.includes(x.id) && x.dog === undefined)) {
     const e = Object.values(DJUR).find(x => 'kott' in x && x.sak === tamArt(d.art).slaktas) as { kott: string; slakt: Record<string, number> } | undefined;
@@ -2597,11 +2652,23 @@ export function matLage(s: State, sl: Sallskap, t = s.now): MatLage {
     const varde = tamVarde(d.art), m = e.slakt[e.kott] ?? 0;
     if (m > 0 && (!djur || varde / m < djur.varde / djur.m)) djur = { id: d.id, kott: e.kott, m, varde }; // det billigaste köttet
   }
-  return { n, kvar: Math.round(kvar * 100) / 100, hem: Math.round((sl.skede === 'ute' ? harifran : kvar) * 100) / 100, hk, varde: sl.varde ?? RESA.seVarde, leta, djur };
+  return { n, kvar: Math.round(kvar * 100) / 100, hem: Math.round((sl.skede === 'ute' ? harifran : kvar) * 100) / 100, hk, varde: sl.varde ?? RESA.seVarde, djur };
+}
+// utfallet av varje utväg, räknat timme för timme längs vägen med samma uträkning som letandet längs vägen (letaValAv, vattenLangsVagen):
+// den längre restiden, törsten och svälten på vägen, maten som finns kvar och det letandet ger. hemVag: vägen hem härifrån
+export function matUtfall(s: State, l: MatLage, x: LetaLage, hemVag?: readonly number[]): Record<string, MatUtfall> {
+  const per = l.n * matPerResenar(), val = letaValAv(s, x), ut: Record<string, MatUtfall> = {};
+  for (const [id, a] of [['hungra', 0], ['leta', 1]] as const) { const v = val.find(q => q.a === a)!; if (!a || v.fynd > 0) ut[id] = { utan: v.brist / per, skada: v.skada, fram: v.fram, langre: v.langre }; }
+  const vag = (o: Partial<VattenResa>, mat: number) => vattenLangsVagen(s, { ...x.vo, fart: x.fart, mat, ...o });
+  if (hemVag) ut.vanda = { utan: Math.max(0, l.hem - x.har / per), ...vag({ rutor: hemVag, hem: false, stanna: 0 }, x.har), langre: 0 };
+  if (l.djur) ut.slakta = { utan: Math.max(0, l.kvar - (x.har + l.djur.m) / per), ...vag({}, x.har + l.djur.m), langre: 0 };
+  return ut;
 }
 // poängen för varje utväg som går
 export function matslutVal(s: State, sl: Sallskap, t = s.now) {
-  const l = matLage(s, sl, t);
+  const l = matLage(s, sl, t), v = varldMark(s), hem = slHem(s, sl);
+  const vag = s.varld && v && hem && sl.ruta !== undefined && sl.skede === 'ute' ? vagMellan(s.varld, v, sl.ruta, hem.y * v.w + hem.x, fardsatt(sl), t) : undefined;
+  l.ut = matUtfall(s, l, letaLage(s, sl, l, t), vag && vagRutor(vag, v!.w));
   return { l, val: MATSLUT_IDS.filter(id => MATSLUT[id]!.kan?.(l, sl) ?? true).map(id => ({ id, sc: MATSLUT[id]!.sc(l) })).sort((a, b) => b.sc - a.sc) };
 }
 function matSlut(s: State, sl: Sallskap, t: number) {
