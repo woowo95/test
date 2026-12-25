@@ -931,7 +931,7 @@ SCENARIER.nattjakt = {
       let n = 0, alla = 0;
       try {
         for (const seed of [1, 4, 6]) {
-          const s = SIM.createState(seed, START); klockan(s, h); tandEld(s, 6);
+          const s = SIM.createState(seed, START); klockan(s, h); tandEld(s, 6); SIM.setAmount(s, 'ved', 20);
           const e = SIM.eldPlats(s), folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
           for (const k of SIM.PROJEKT_LIST) { SIM.PROJEKT[k]!.kan = () => true; SIM.PROJEKT[k]!.uppgift = () => ({ act, text: 'Provets projekt.', min: 30, spot: SIM.freeNear(s, e.x + 1.5, e.y + 1.5) }); }
           for (const p of folk) for (let i = 0; i < 150; i++) {
