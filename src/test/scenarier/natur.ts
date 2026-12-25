@@ -287,7 +287,7 @@ SCENARIER.samlarrunda = {
     const tid: Record<string, { gang: number; plock: number; still: number }> = {};
     const texter = new Set<string>();
     for (const seed of [42, 7]) {
-      const s = createState(seed, START), forra = new Map<number, { x: number; y: number; still: number; hopp: boolean; bar: number }>();
+      const s = createState(seed, START), forra = new Map<number, { x: number; y: number; still: number; hopp: boolean; bar: number; plock: boolean }>();
       setMat(s, {}); setAmount(s, 'ved', 300);
       if (seed === 7) { setAmount(s, 'torrgras', 0); setAmount(s, 'grenar', 0); } // den ena byn saknar tändmaterial (steg 12.1.38)
       for (let i = 0; i < 6 * 3600; i++) {
@@ -298,11 +298,13 @@ SCENARIER.samlarrunda = {
           texter.add(SIM.taskText(t));
           arbete++;
           // den som plockar en sak till står inte still: en rik bärbuske plockas sak för sak (steg 10.10.8)
-          const bar = Object.values(t.items ?? {}).reduce((a, n) => a + n, t.carry), d = f ? Math.hypot(p.x - f.x, p.y - f.y) : 0, still = f && d < 1e-6 && bar <= f.bar ? f.still + 1 : 0;
+          const bar = Object.values(t.items ?? {}).reduce((a, n) => a + n, t.carry), d = f ? Math.hypot(p.x - f.x, p.y - f.y) : 0;
+          // ett plock av vilda frön ger bara ibland något (steg 16.3.262): den som plockar frön på en ruta där de växer plockar, också när bördan inte ökar
+          const plock = t.plock !== undefined, fron = !!t.fron && (plock || !!f?.plock) && SIM.vildaFronVaxer(s, Math.floor(p.x), Math.floor(p.y), t.items), still = f && d < 1e-6 && bar <= f.bar && !fron ? f.still + 1 : 0;
           if (f && d >= 1e-6 && f.hopp && t.hopp) { gang += d; sekGang++; } // farten bara under hela sekunder på väg mellan två rutor
           if (f && d >= 1e-6) { if (f.still > 0) { stopp++; langstStopp = Math.max(langstStopp, f.still); } }
           if (still > 5) langeStill++;
-          forra.set(p.id, { x: p.x, y: p.y, still, hopp: !!t.hopp, bar });
+          forra.set(p.id, { x: p.x, y: p.y, still, hopp: !!t.hopp, bar, plock });
         }
       }
       for (const [k, n] of Object.entries(s.stat ?? {})) { if (k.startsWith('runda_stillMest_')) langstStill = Math.max(langstStill, n); const m = /^runda_(gang|plock|still)_(.+)$/.exec(k); if (m) { const r = (tid[m[2]] ??= { gang: 0, plock: 0, still: 0 }); r[m[1] as 'gang'] += n; } }
