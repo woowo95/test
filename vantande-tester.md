@@ -222,6 +222,12 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
 
+## Steg 16.3.557 Ingen reser utan maten och vattnet den behöver (ändrar byarna)
+
+- `npm run likhet -- 240 2` är körd på fceaeb53: by 3 (med en resa) och by 5 är exakt lika i 240 timmar (tio dygn, tio år i spelet). Den fulla längden, 720 timmar i fyra byar, körs med de andra stegen i 16.3.
+- Mätt i by 1, 2, 5 och 6 i 35 dygn (35 år i spelet), före (c3409312) och efter (fceaeb53): 19 resor med 31 resenärer före, 24 med 33 efter. Två resor (fyra resenärer) gick utan mat nog före, och alla fyra svalt ihjäl; ingen efter. Ingen törstade ihjäl.
+- Till fasens Balans: byn syr nu vattensäckar när en resa väntar på dem (`VANTAR.resor`), men i by 1, 2 och 5 blev det en eller två på 35 dygn, fast byn ville ha tre till fem: skinnet går till kläderna först. Se i många byar om de längre resorna (två dygn och mer) blir av.
+
 ## Steg 16.3.512 Ämbetets plagg är en rad i registret
 
 - `npm run samma` (steget ber om den) mot 16.3.511. Så länge byn varken har eller vill ha en mantel (ledaren har inte suttit en tidsålder, 7 dygn, med mer än hälften av legitimiteten) ska byarna vara lika. Därefter väntas detta skilja, och det är rätt: manteln är byns och inte sömmarens (`toolDone` i redskap.ts), så ingen enskild byter, säljer eller ärver den, och den räknas i byns egendom (bara byn själv kan sälja den, när den är över och ingen leder byn), och ingen familj vill sy en egen (`egen` i projekt.ts), så att byn syr färre mantlar. Skiljer något före det är det ett fel.
