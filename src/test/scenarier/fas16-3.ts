@@ -8152,9 +8152,16 @@ SCENARIER.ledfara = {
     const rutor = (q: SIM.VarldPlats) => Array.from({ length: BORT + 1 }, (_, j) => (hem.y + (q.y - hem.y) / BORT * j) * w + hem.x + (q.x - hem.x) / BORT * j);
     vl0.vagar = [ena!, andra!].map(q => ({ fran: hem.y * w + hem.x, till: q.y * w + q.x, fs: 'fots' as const, steg: SIM.packaVag(rutor(q), w), kostnad: BORT, t: s0.now }));
     const led = SIM.LED_IDS.indexOf('led');
+    // marken och vattnet är lika på båda vägarna, så att det bara är faran som skiljer (ingen går utan vattnet resan behöver, steg 16.3.557):
+    // slätt med vatten längs hela vägen
+    const lika = (s: SIM.State) => {
+      const m = SIM.varldMark(s)!, tvars = hall[0] ? w : 1;
+      for (const q of [ena!, andra!]) for (const i of rutor(q).slice(1)) for (const d of [-1, 0, 1]) { m.mark[i + d * tvars] = SIM.MARK_IDS.indexOf(d === 1 ? 'sjo' : 'slatt'); m.flod[i + d * tvars] = 0; }
+      SIM.markAndrad(m);
+    };
     // resan till en av platserna eller den a väljer av båda, med modet och det som ställts i ordning
     const plan = (kanda: SIM.VarldPlats[], mod: number, ordna: (s: SIM.State) => void) => {
-      const s = SIM.cloneState(s0), a = s.people.find(q => q.id === a0.id)!; ordna(s);
+      const s = SIM.cloneState(s0), a = s.people.find(q => q.id === a0.id)!; lika(s); ordna(s);
       for (const p of living(s)) p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'ort');
       for (const q of kanda) SIM.larOrt(s, a, q.nr, SIM.O_RYKTE, 1);
       Object.assign(a.pot, { nyfikenhet: 18, mod });
@@ -8178,7 +8185,9 @@ SCENARIER.ledfara = {
       const vl = s.varld!, r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!, L = SIM.nyttLager(s, vl, r, 10, s.now)!, lp = SIM.byPlats(vl, L.nr)!;
       lp.x = ena!.x + 2 * hall[0]!; lp.y = ena!.y + 2 * hall[1]!;
     };
-    return [...prov('obanad mark', trampad(andra!)), ...prov('rövarland', lager)];
+    // maten vargarna väntas ta räknas inte här: den obanade vägen tar längre tid, och då räcker maten sämre om vargarna tar av den (steg 16.3.557)
+    const vargar = SIM.VAGHANDELSER.rovdjur!, tar = vargar.matTar;
+    try { vargar.matTar = undefined; return [...prov('obanad mark', trampad(andra!)), ...prov('rövarland', lager)]; } finally { vargar.matTar = tar; }
   },
 };
 
