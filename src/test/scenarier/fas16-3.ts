@@ -7496,7 +7496,7 @@ const raknaVal = (s: SIM.State, f: () => void) => {
 };
 SCENARIER.valmaterial = {
   lang: true,
-  text: 'Steg 16.3.571: valet av aktivitet och hämtningen frågar samma sak: får hen ta det arbetet behöver? Det gäller alla handlingar i registret över det som hämtas (HAMTAS) och recepten i PROJEKT. Äger ett barn allt material i byn väljer ingen vuxen, som aldrig tar av andra, ett arbete som ska hämta det, och ingen väljer samma sak gång på gång. Är det byns arbetar de som vanligt. Det hen redan har i händerna räknas framme: stenen till bensylen och örterna till torkningen',
+  text: 'Steg 16.3.571: valet av aktivitet och hämtningen frågar samma sak: får hen ta det arbetet behöver? Det gäller alla handlingar i registret över det som hämtas (HAMTAS) och recepten i PROJEKT. Äger ett barn allt material i byn väljer ingen vuxen, som aldrig tar av andra, ett arbete som ska hämta det till sig själv, men viltet och fisken får vem som helst slakta och rensa åt ägaren (steg 16.3.570), och ingen väljer samma sak gång på gång. Är det byns arbetar de som vanligt. Det hen redan har i händerna räknas framme: stenen till bensylen och örterna till torkningen',
   kor: () => {
     const RA = SIM.SAK_LIST.filter(k => !SIM.isTool(k) && !SIM.SAKER[k]!.i && !SIM.arPengar(k) && !k.startsWith('r_') && k !== 'paborjat' && !SIM.ar_vatska(k));
     // en by med alla stationer som hör till maten och hantverket och tjugo av varje sak, som ett barn eller byn äger. De vuxna kan allt
@@ -7517,7 +7517,7 @@ SCENARIER.valmaterial = {
         let av: Record<string, number> | undefined; try { av = SIM.hamtasAv(b.s, p, tk); } catch { utanMal.add(act); continue; } // handlingen behöver ett mål (ett djur, ett fält) som inte finns här
         if (av && Object.keys(av).length) ut[act] = SIM.kanHamtas(b.s, p, tk); }
       return ut; };
-    const saknas0 = (x: ReturnType<typeof by>) => RA.filter(k => SIM.amountOf(x.s, k) < 1), a = by('barn'), b = by('byn'), sakA = saknas0(a), sakB = saknas0(b), saknas = (x: ReturnType<typeof by>) => x === a ? sakA : sakB, sa = svar(a), sb = svar(b), fel = Object.keys(sa).filter(k => sa[k]), nej = Object.keys(sb).filter(k => !sb[k]);
+    const saknas0 = (x: ReturnType<typeof by>) => RA.filter(k => SIM.amountOf(x.s, k) < 1), a = by('barn'), b = by('byn'), sakA = saknas0(a), sakB = saknas0(b), saknas = (x: ReturnType<typeof by>) => x === a ? sakA : sakB, sa = svar(a), sb = svar(b), at = ['slakta', 'rensa'], fel = Object.keys(sa).filter(k => sa[k] && !at.includes(k)), nej = Object.keys(sb).filter(k => !sb[k]);
     const ma = raknaVal(a.s, () => kor(a.s, 8)), mb = raknaVal(b.s, () => kor(b.s, 8));
     const mest = (m: Map<string, number>) => [...m].filter(([k]) => acts.includes(k as SIM.Act)).sort((x, y) => y[1] - x[1]).slice(0, 4), xa = mest(ma), xb = mest(mb);
     // framme: den som bär hit stenen och benet börjar på bensylen, och den som bär örterna hänger upp dem, också när inget är kvar i lagret
@@ -7539,7 +7539,7 @@ SCENARIER.valmaterial = {
     return [
       [`är hälften av sakerna ett barns stoppas inget av de ${forsok.length} försöken med tekniker (${stopp.join(', ') || 'inget'})`, forsok.length > 10 && stopp.length === 0],
       [`den hungriga äter partnerns mat vid bordet (${bord} måltider, ${fm.stat?.valUtanMaterial_maltid ?? 0} stoppade), och maten hämtas ur partnerns (${burit})`, bord >= 5 && !fm.stat?.valUtanMaterial_maltid && burit],
-      [`när ett barn äger allt säger frågan nej för alla ${Object.keys(sa).length} handlingar som hämtar något (ja för: ${fel.join(', ') || 'ingen'}; utan mål i provet: ${[...utanMal].join(', ') || 'ingen'})`, Object.keys(sa).length >= 10 && fel.length === 0],
+      [`när ett barn äger allt säger frågan nej för alla ${Object.keys(sa).filter(k => !at.includes(k)).length} handlingar som hämtar något till sig själv (ja för: ${fel.join(', ') || 'ingen'}) och ja för det som görs åt ägaren (${at.map(k => `${k} ${sa[k]}`).join(', ')}; utan mål i provet: ${[...utanMal].join(', ') || 'ingen'})`, Object.keys(sa).length >= 10 && fel.length === 0 && at.every(k => sa[k] === true)],
       [`allt ligger i lagret (${saknas(a).join(', ') || 'inget'} saknas hos barnet, ${saknas(b).join(', ') || 'inget'} hos byn)`, !saknas(a).length && !saknas(b).length],
       [`när byn äger det säger den ja (nej för: ${nej.join(', ') || 'ingen'})`, Object.keys(sb).length >= 10 && nej.length === 0],
       [`ingen väljer samma arbete gång på gång när ett barn äger allt (som mest på en timme: ${xa.map(([k, n]) => `${k} ${n}`).join(', ')})`, xa.every(([, n]) => n <= 10)],
