@@ -145,12 +145,25 @@ const A = { mat: 1, svalt: 2, fodda: 3, doda: 4, rik: 5, styrka: 6, kyla: 7, rik
 // de av radens folk som är ute på en färd med egen packning och äter ur den (steg 15.1.86); de som flyttar är redan dragna ur
 // folket, och färdens folk är namnen på dem som går (fardfolk.ts)
 const utePackat = (vl: Varlden, nr: number) => (vl.farder ?? []).reduce((a, f) => a + (f.fran === nr && f.pack && !f.flytt ? f.folk?.length ?? f.anfall ?? 1 : 0), 0);
+// så stor del av det folket äter skaffar byn, med folk invånare (1: lika mycket som de äter, mer blir förråd)
+const skaffarDel = (v: VarldMark | undefined, r: VarldRad, folk: number, istid: boolean) => {
+  const tr = folk / Math.max(1, barkraft(v, r));
+  // i istiden skaffar de en bråkdel av överskottet, men bristen över bärkraften blir inte mindre (steg 15.1.77)
+  return BYSORTER[r.sort].egenMat ? Math.max(0, 1 + RAD.overskott * (istid && tr < 1 ? RAD.istid : 1) * (1 - tr)) : 0;
+};
+// den del av folket som väntas svälta ihjäl hemma i byn på dygn dygn, med samma tal som radMat: maten räcker så länge den räcker, och
+// sedan dör RAD.svaltDod i timmen av dem som blir utan. Färden som ger sig av vägs mot det (fardresa.ts, steg 16.3.557)
+export function svaltHemma(s: State, r: VarldRad, folk: number, dygn: number) {
+  const utan = Math.max(0, 1 - skaffarDel(varldMark(s), r, folk, iIstiden(ageIndex(s, s.now))));
+  if (!utan || folk <= 0) return 0;
+  const kvar = r.tal.mat / (folk * portionerPerDygn() * utan);
+  return 1 - Math.pow(1 - utan * RAD.svaltDod, 24 * Math.max(0, dygn - kvar));
+}
 export function radMat(s: State, vl: Varlden, r: VarldRad, n: number) {
   const v = varldMark(s), t = periodSlut(vl, 'timme', n), folk = r.tal.folk, P = portionerPerDygn() / 24;
-  const behov = Math.max(0, folk - utePackat(vl, r.nr)) * P, tr = folk / Math.max(1, barkraft(v, r)); // de som äter hemma
-  // i istiden skaffar de en bråkdel av överskottet, men bristen över bärkraften blir inte mindre (steg 15.1.77)
+  const behov = Math.max(0, folk - utePackat(vl, r.nr)) * P; // de som äter hemma
   const istid = iIstiden(ageIndex(s, t - 1));
-  const skaffar = BYSORTER[r.sort].egenMat ? behov * Math.max(0, 1 + RAD.overskott * (istid && tr < 1 ? RAD.istid : 1) * (1 - tr)) : 0;
+  const skaffar = behov * skaffarDel(v, r, folk, istid);
   let mat = r.tal.mat + antalUr(skaffar - behov, varldSlump(vl, r.nr, n, A.mat));
   let doda = 0;
   if (mat < 0) { // de som blir utan: en del dör

@@ -36,12 +36,12 @@ import { foderFor, tamdjurOf } from './tamdjur';
 import { ortSattaVal } from './kruka';
 import { BRYGD, BRYGG, bryggVal } from './brygg';
 import { SKRIFT } from './skriftTal';
-import { resaHamtas } from './resa';
+import { iPackningen, resaHamtas } from './resa';
 import { fargaHamtas } from './farg';
 
 // fri = saken förblir ägarens (fisken som rensas, maten som torkas och äts): hen tar bara det hen får ta utan att be om det, sitt
 // eget, familjens och byns (farTa i lager.ts, steg 16.3.497), och valet räknar med samma sak
-export interface Hamtas { fri?: true; av: (s: State, p: Person, tk: Task) => Record<string, number> | undefined; torr?: (s: State, p: Person, tk: Task) => string | undefined; /* slaget som ska vara torrt: det räknas och tas bara ur torra högar (torrVed, steg 16.3.291) */ borja?: (s: State, p: Person, tk: Task) => void; /* när hämtningen börjar (stationen påbörjas, steg 15.1.43) */ byns?: boolean; fran?: (s: State, p: Person, tk: Task) => Fran; direkt?: true; hinner?: (s: State, p: Person, tk: Task, dit: { x: number; y: number }) => boolean } // hinner = hämtningen väger tiden: går hen till stacken eller till platsen med det hen har (steg 15.1.189) // direkt = hämtningen börjar när uppgiften väljs, inte när hen är framme (larmet: platsen i raden flyttas medan hen går, steg 15.1.189) // fran = den som äger det (en tro, steg 10.3.19), för alla slag eller per slag
+export interface Hamtas { fri?: true; av: (s: State, p: Person, tk: Task) => Record<string, number> | undefined; torr?: (s: State, p: Person, tk: Task) => string | undefined; /* slaget som ska vara torrt: det räknas och tas bara ur torra högar (torrVed, steg 16.3.291) */ borja?: (s: State, p: Person, tk: Task) => void; /* när hämtningen börjar (stationen påbörjas, steg 15.1.43) */ byns?: boolean; fran?: (s: State, p: Person, tk: Task) => Fran; direkt?: true; lagg?: (s: State, p: Person, tk: Task) => void; hinner?: (s: State, p: Person, tk: Task, dit: { x: number; y: number }) => boolean } // lagg = det som bars till platsen mellan två vändor läggs så i stället för på marken (packningen) // hinner = hämtningen väger tiden: går hen till stacken eller till platsen med det hen har (steg 15.1.189) // direkt = hämtningen börjar när uppgiften väljs, inte när hen är framme (larmet: platsen i raden flyttas medan hen går, steg 15.1.189) // fran = den som äger det (en tro, steg 10.3.19), för alla slag eller per slag
 // vems det som hämtas är: en ägare för allt, eller per slag en ägare och hur många av dem som är hens (resten tas som vanligt)
 export type Fran = number | Record<string, [number, number]> | undefined;
 // ägaren att leta efter i stackarna: den vars del av slaget k ännu inte hämtats
@@ -127,7 +127,7 @@ HAMTAS.tanda = { av: (s, p, tk) => tandHamtas(s, p, tk), byns: true };
 HAMTAS.maltid = { fri: true, av: (s, p) => { const k = forstaMat(s, p); return k ? { [k]: 1 } : undefined; } }; // den mat hen sedan äter (steg 12.1.56)
 
 // packningen till resan (resa.ts, steg 12.1.8): resenärens del, buren till samlingsplatsen
-HAMTAS.resa = { av: resaHamtas, byns: true };
+HAMTAS.resa = { av: resaHamtas, byns: true, lagg: (s, _p, tk) => iPackningen(s, tk) };
 
 // ritualen (kult.ts, steg 11.1.77): maten till måltiden och offret, ur kyrkans egendom vid högtiden
 HAMTAS.varda = { av: vardHamtas }; // förbandet och materialet till vården (halsa.ts)
@@ -180,7 +180,7 @@ function hamtaForstNu(s: State, p: Person, tk: Task, mer: boolean, stod = { x: p
   // räknas, så att det räknas med det andra som ligger där (steg 16.3.551). Hamnade det inte inom räckhåll (rutan var full) börjar
   // arbetet med det som finns
   if (tk.vanda) {
-    const buret = Object.entries(tk.items ?? {}), vid = () => iRackhall(p.x, p.y, () => buret.reduce((n, [k]) => n + amountOf(s, k), 0)), fore = vid();
+    const lagg = hamtasFor(tk.act)?.lagg, buret = lagg ? [] : Object.entries(tk.items ?? {}), vid = () => iRackhall(p.x, p.y, () => buret.reduce((n, [k]) => n + amountOf(s, k), 0)), fore = vid();
     laggVid(s, p, tk);
     if (vid() < fore + buret.reduce((n, [, m]) => n + m, 0) - 1e-9) return false;
   }
@@ -247,7 +247,8 @@ export function hamtat(s: State, p: Person, tk: Task) {
 }
 // det som bars till platsen läggs ner där (med ägarna), och bördan är tom
 function laggVid(s: State, p: Person, tk: Task) {
-  if (tk.items) dropLoad(s, tk, p.x, p.y, undefined, true); // vid platsen, också i ett lager (med hamtad kvar: det som läggs ner är inte förbrukat, lager.ts)
+  const lagg = hamtasFor(tk.act)?.lagg;
+  if (tk.items) if (lagg) lagg(s, p, tk); else dropLoad(s, tk, p.x, p.y, undefined, true); // vid platsen, också i ett lager (med hamtad kvar: det som läggs ner är inte förbrukat, lager.ts)
   tk.vanda = undefined; tk.hamtad = undefined;
 }
 // kolmilan (steg 12.2.1, brann.ts): veden som reses till milan, när den är tom
