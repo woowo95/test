@@ -590,12 +590,13 @@ export function tell(s: State, a: Person, b: Person, l: Lardom, r: Rel) {
   const e = findL(b, l.k, l.a, l.sl);
   if (e && l.k === 'flod') { e.v = Math.max(e.v, v); e.c = Math.max(e.c, c); return; } // hur högt vattnet nådde: det högsta gäller
   if (e) {
-    // vad en plats ger ändras (ett fynd, steg 16.3.569): har hen sett den efter det som berättas gäller det, och är det som berättas nyare
-    // än det hen vet ersätter det, med sin säkerhet. För resten väger egen upplevelse tyngre, utom mot en nyhet, som ersätter. Annars vägs det ihop
-    const fynd = arFynd(l.k), nyare = l.t > e.t, galler = fynd ? nyare : nyhet(s, l);
-    if (e.src === undefined && e.led === 0 && !galler && (fynd || e.c >= c)) return;
+    // vad en plats ger ändras (ett fynd, steg 16.3.569): det som sågs senast gäller, sett eller hört. Är det berättade äldre än det hen vet
+    // ändras inget, är det nyare ersätter det, med sin säkerhet, och samma iakttagelse hörd igen stärker det hen hört. För resten väger egen
+    // upplevelse tyngre, utom mot en nyhet, som ersätter. Annars vägs det ihop
+    const fynd = arFynd(l.k), nyare = l.t > e.t, galler = fynd ? nyare : nyhet(s, l), egen = e.src === undefined && e.led === 0;
+    if (fynd ? l.t < e.t || (egen && !nyare) : egen && !galler && e.c >= c) return;
     // tiden vägs på samma sätt som värdet, så att det nyare väger in (steg 2.12.5)
-    e.t = galler ? l.t : (e.t * e.c + l.t * c) / (e.c + c);
+    e.t = galler || fynd ? l.t : (e.t * e.c + l.t * c) / (e.c + c);
     e.v = galler ? v : (e.v * e.c + v * c) / (e.c + c); if (l.g !== undefined) e.g = l.g; e.c = fynd && nyare ? c : Math.max(e.c, c);
     if (galler) { if (nyhet(s, l)) e.ny = l.ny; else delete e.ny; }
     if (fynd && nyare) { e.src = a.id; e.led = (l.led ?? 0) + 1; }

@@ -598,6 +598,13 @@ SCENARIER.tomtprat = {
     // det som sågs senast gäller, och det berättade med sin säkerhet
     const hor = (egen: SIM.Lardom, hort: SIM.Lardom) => { a.lardomar = [hort]; b.lardomar = [egen]; SIM.tell(s, a, b, hort, { op: 60 } as never); return SIM.findL(b, 'samla', 5)!; };
     const t = s.now, nyEgen = [0.05, 1].map(c => hor(L('samla', 1.2, t - h, { c }), L('samla', 0, t - 3 * h, { ny: t - 3 * h }))), gamEgen = [0.05, 1].map(c => hor(L('samla', 1.2, t - 3 * h, { c }), L('samla', 0, t - h)));
+    // och detsamma när lyssnaren inte sett platsen utan hört om den av någon annan (c), åt båda hållen: tomt mot rikt och rikt mot tomt
+    const c = living(s)[2]!, hord = (v: number, tt: number, sak: number) => L('samla', v, tt, { c: sak, src: c.id, led: 1 });
+    const par = [[0, 1.2], [1.2, 0]].flatMap(([v, w]) => [0.05, 0.5, 1].map(sak => ({ v: v!, w: w!, sak })));
+    const nyHord = par.map(({ v, w, sak }) => ({ v, sak, l: hor(hord(v, t - h, sak), L('samla', w, t - 10 * h, { ny: t - 10 * h })) }));
+    const gamHord = par.map(({ v, w, sak }) => ({ w, l: hor(hord(v, t - 10 * h, sak), L('samla', w, t - h)) }));
+    const igen = [0.05, 0.5].map(sak => ({ sak, l: hor(hord(0, t - h, sak), L('samla', 0, t - h)) }));
+    const visa = (l: SIM.Lardom) => `${l.v.toFixed(2)} med säkerheten ${l.c.toFixed(2)}, sett för ${((t - l.t) / h).toFixed(1)} timmar sedan`;
     return [
       [`det tomma snåret berättas ungefär lika ofta som det rika, också när det inte är en nyhet (tomt/rikt på ${N} samtal, när hen själv plockat det och när hen funnit det: ${text.join('; ')})`, n === 5 && lika === n],
       [`lyssnaren minns det som tomt, med tiden det sågs, den som berättade och mindre säkert (${minns} av ${n} byar)`, n === 5 && minns === n],
@@ -607,6 +614,9 @@ SCENARIER.tomtprat = {
       [`det gäller alla slag av fynd (${slagen.join(', ')})`, slagen.length >= 3 && alla],
       ['det hen själv sett senare gäller före det hen hör, hur säker hen än är', nyEgen.every(l => l.v === 1.2 && l.t === t - h && l.src === undefined && l.ny === undefined)],
       ['det hen hör som är nyare än det hen själv sett gäller, med sin säkerhet', gamEgen.every(l => l.v === 0 && l.t === t - h && l.src === a.id && l.led === 1 && l.c < 0.85)],
+      [`det hen hört som är nyare gäller före en äldre berättelse, åt båda hållen (hört tomt, hör rikt: ${visa(nyHord[1]!.l)}; hört rikt, hör tomt: ${visa(nyHord[4]!.l)})`, nyHord.every(({ v, sak, l }) => l.v === v && l.t === t - h && l.c === sak && l.g === 1.2 && l.src === c.id && l.led === 1 && l.ny === undefined)],
+      [`och det hen hör som är nyare ersätter det hen hört förut, med sin säkerhet och den som berättade (hört tomt, hör rikt: ${visa(gamHord[1]!.l)}; hört rikt, hör tomt: ${visa(gamHord[4]!.l)})`, gamHord.every(({ w, l }) => (w ? l.v > 0.8 : l.v === 0) && l.t === t - h && l.src === a.id && l.led === 1 && l.c === gamHord[0]!.l.c && l.c > 0.2 && l.c < 0.85)],
+      ['samma iakttagelse hörd igen gör det hen hört säkrare, med samma tid', igen.every(({ sak, l }) => l.v === 0 && l.t === t - h && l.c > sak)],
     ];
   },
 };
