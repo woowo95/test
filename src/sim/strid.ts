@@ -147,6 +147,9 @@ export const STRID = balans('strid', {
   flyHall: 1.6, // den som flyr väljer helst en väg som håller så här många rutor till fienderna, annars så nära som man går förbi dem (kropp) (steg B.31)
   flyTrang: 0.5, // finns ingen sådan väg tränger hen sig förbi dem på så här nära (steg B.45)
   flySek: 0.5, // ... och väljer vägen på nytt så ofta
+  // spurten (steg 16.3.556): den som flyr och den som springer efter tröttnar lika. Man springer för fullt i spurt sekunder gånger
+  // uthålligheten / 10, och under lika lång tid till sjunker farten till spurtKvar av den fulla; den som inte springer hämtar sig lika fort
+  spurt: 20, spurtKvar: 0.6,
   fart: 1.6, // rutor i sekunden för en frisk vuxen som springer i strid (gånger djurets fart)
   traffBas: 0.6, // chansen att träffa någon som är lika skicklig
   traffPer: 0.03, // ... och så här mycket mer per poäng skicklighet över motståndarens
@@ -519,6 +522,7 @@ export interface Kampe {
   ligger?: number; bocker?: number; later?: number; // ... sekunder kvar på marken och kvar av att böja sig ner, den hen låter resa sig
   vek?: true; /* hen gav upp eller flydde (stodKvar, steg 16.3.225) */ fallT?: number; /* stridens tid när hen föll eller började fly */ gast?: 1; /* en gäst (rövare, handlare, främling), inte en bybo */ ledare?: 'fram' | 'bak'; hersir?: true; /* byns hersir (steg 15.5.10, MODGIVARE) */ baner?: 0 | 1; /* bär banret för sidan 0 eller 1 (merkesmannen, steg 15.5.13) */ skyddar?: number; // steg 3.7.12: byns ledare (går först eller står bakom), och ledaren (kämpens id) som vännen skyddar
   kryper?: number; // steg 3.7.19: hen kan inte gå och kryper undan; rutorna hen krupit
+  hugger?: number; sprungit?: number; // sekunder kvar av det egna slaget (hen står medan hen hugger), och sekunder i spurten på flykten eller efter den som flyr (steg 16.3.556)
   fly?: { x: number; y: number }; // steg 9.2.76: dit hen flyr (rutor på platsen), i stället för mot närmaste kanten
   flyAndra?: { x: number; y: number }[]; flyVag?: { t: number; x: number; y: number; v?: number /* hållet när ingen tillflykt går att nå (steg B.61) */; m?: { x: number; y: number } }; // andra tillflykter när vägen dit är stängd, och vägen hen valt just nu: dit hen går och tillflykten (steg B.31)
 }
@@ -1614,7 +1618,10 @@ export const MODGIVARE_LIST = Object.keys(MODGIVARE);
 // den rad k är som ger mest, om någon
 const modRad = (k: Kampe) => { let b: ModgivareDef | undefined; for (const id of MODGIVARE_LIST) { const r = MG[id]; if (r.ar(k) && (!b || r.mod(k) > b.mod(k))) b = r; } return b; };
 
-const farten = (k: Kampe) => STRID.fart * k.fart * smidFart(k) * rorlighet(k);
+const farten = (k: Kampe) => STRID.fart * k.fart * smidFart(k) * rorlighet(k) * spurten(k);
+// så stor del av farten som är kvar för den som sprungit för sitt liv, eller efter någon som gör det (steg 16.3.556)
+const spurten = (k: Kampe) => clamp(1 - ((k.sprungit ?? 0) / (STRID.spurt * Math.max(1, k.st.uthallighet) / 10) - 1) * (1 - STRID.spurtKvar), STRID.spurtKvar, 1);
+const springer = (st: Strid, k: Kampe) => k.lage === 'flykt' || iStrid(k) && k.mal !== undefined && st.kampar.some(o => o.id === k.mal && o.lage === 'flykt');
 // vågar de slåss (steg B.53)? Samma vägning som före första slaget (steg 16.3.184): hur mycket den räddaste av dem (de med id i vem,
 // annars alla) väger över VAGNING.undan, 0 = hen skulle dra sig undan, 1 = så säker hen kan vara
 export function vagarSlass(u: Uppstallning, vem?: number[]): number {
@@ -1752,9 +1759,12 @@ export function stridSteg(st: Strid) {
     if (k.blod < HALSA.blodDod) { falla(st, k, 'dod'); continue; }
     if (k.blod < HALSA.slass && iStrid(k)) { falla(st, k, 'nere'); continue; } // den som förlorat mycket blod orkar inte slåss och faller ur striden (steg 9.5.17)
     if (k.lage === 'nere' && k.kryper !== undefined) { krypa(st, k, dt); continue; }
+    // den som hugger står medan slaget tar sin tid, också den som sedan springer efter någon eller själv vänder (steg 16.3.556)
+    const mitt = !!k.hugger; if (k.hugger && (k.hugger -= dt) <= 1e-9) k.hugger = undefined;
+    if (springer(st, k)) k.sprungit = (k.sprungit ?? 0) + dt; else if (k.sprungit) k.sprungit = Math.max(0, k.sprungit - dt) || undefined;
     if (k.lage === 'flykt') { // springer mot sin tillflykt eller kanten och är borta när hen når den
       const lang = farten(k) * dt;
-      flySteg(st, k, lang); // till sin plats (hus eller eld) eller bort, och har lämnat striden en bit bort från fienderna (steg 9.2.76 och B.31)
+      if (!mitt) flySteg(st, k, lang); // till sin plats (hus eller eld) eller bort, och har lämnat striden en bit bort från fienderna (steg 9.2.76 och B.31)
       const kant = Math.min(k.x, st.w - k.x, k.y, st.h - k.y) <= 0.31, fi = k.fly ? st.kampar.filter(o => o.sida !== k.sida && iStrid(o)) : [], nara = fi.length ? Math.min(...fi.map(o => dist(k, o))) : Infinity;
       if (kant || k.fly && (nara >= STRID.flyBort && !k.byte || !jagarna(st, k).length && [k.fly, ...(k.flyAndra ?? [])].some(m => Math.hypot(m.x - k.x, m.y - k.y) < 0.5))) { k.lage = 'borta'; st.logg.push({ t: st.t, h: 'borta', a: k.id }); }
       continue;
@@ -1780,6 +1790,7 @@ export function stridSteg(st: Strid) {
     // den som ligger reser sig, och den som böjt sig ner tar upp vapnet (steg 3.7.8)
     if (k.ligger) { k.ligger -= dt; if (k.ligger <= 0) { k.ligger = undefined; st.logg.push({ t: st.t, h: 'upp', a: k.id }); } continue; }
     if (k.bocker) { k.bocker -= dt; if (k.bocker <= 0) { k.bocker = undefined; plocka(st, k); } continue; }
+    if (mitt) { if (st.kampar.some(o => o.id === k.mal && iStrid(o) && !o.hjalp)) nadde = true; continue; } // mitt i slaget
     if (banerSteg(st, k, dt)) continue; // ett baner på marken tas upp (steg 15.5.13)
     if (hamtaSteg(st, k, dt)) continue;
     if (raddaSteg(st, k, dt)) continue; // en blödande vän går före (steg 9.5.18)
@@ -1844,7 +1855,7 @@ export function stridSteg(st: Strid) {
       const an = valjAnfall(st, k, m); an.gor(st, k, m); // slaget, knuffen eller ett annat slag ur ANFALL (steg 15.5.6)
       // efter slaget väntar man på en öppning (glesare): den som står och slåss ger en sällan, den som ligger, böjer sig ner eller flyr genast
       k.vant = v.takt * (an.takt ?? 1) * (1 - ((k.st.uthallighet - 10) / 20) * STRID.takt) * (0.85 + slump(st) * 0.3);
-      k.oppning = k.vant * (STRID.glesare - 1);
+      k.oppning = k.vant * (STRID.glesare - 1); k.hugger = k.vant;
       markSlag(st, n0, k.vant);
     }
   }
