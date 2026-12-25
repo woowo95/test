@@ -2539,7 +2539,7 @@ const kandaTrakter = (s: State, p: Person) => traktLista(s, hemPlats(s), (p.lard
 // svälten på resten av vägen (vattenLangsVagen, i klocktid med nätterna och läkningen, med mättnaden och vätskan de har nu och
 // fyndet när det hittas) kostar resenärerna: döden kostar som att lämna en (RESA.lamnaKost). Resan är värd något bara om de når målet,
 // så den del av dem som väntas dö på vägen dit tar sin del av resans värde (varde), och maten är värd något bara för dem som lever. Ledaren
-// väger igen var RESA.letaOmTim:e timme, så varje del vägs med det bästa hen kan göra sedan: gå fort eller leta hela dagen
+// väger igen var RESA.letaOmTim:e timme, så varje del vägs med det bästa hen kan göra sedan: fortsätta så, eller gå fort resten av vägen
 export const letaVal = (s: State, sl: Sallskap, t = s.now): LetaAndel[] => letaValAv(s, letaLage(s, sl, matLage(s, sl, t), t));
 function letaLage(s: State, sl: Sallskap, l: MatLage, t: number): LetaLage {
   const har = FOOD.reduce((x, k) => x + Math.floor(sl.pack[k] ?? 0), 0), ute = sl.skede === 'ute';
@@ -2576,7 +2576,7 @@ export function letaValAv(s: State, x: LetaLage, vb = vagBas(s, x.vo)): LetaAnde
     const { skada, fram } = vo.rutor.length ? vattenLangsVagen(s, { ...vo, fart, mat: har, leta: plan }, vb) : { skada: 0, fram: 0 }; // av törst och svält på resten av vägen
     return { a, fynd, brist, skada, fram, langre, plan, sc: -RESA.behovVarde * (behov - (1 - skada) * (behov - brist)) - n * RESA.lamnaKost * skada - (x.varde ?? 0) * fram - langre * n * RESA.tidKost };
   };
-  return LETA_ANDELAR.map(a => { const [p, q] = [utfall(a, 0), utfall(a, 1)]; return q.sc > p.sc ? q : p; }).sort((p, q) => q.sc - p.sc || p.a - q.a);
+  return LETA_ANDELAR.map(a => { const p = utfall(a, 0), q = a ? utfall(a, a) : p; return q.sc > p.sc ? q : p; }).sort((p, q) => q.sc - p.sc || p.a - q.a);
 }
 // dagboken när sällskapet eller färden börjar leta
 export const letaText = (a: number) => a >= 1 ? 'Letar mat längs vägen hela dagen.' : `Letar mat längs vägen ${a >= 0.75 ? 'större delen' : a >= 0.5 ? 'halva' : 'en del'} av dagen.`;
