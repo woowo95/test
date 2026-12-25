@@ -3075,6 +3075,8 @@ SCENARIER.handelsresa = {
     SIM.setAmount(s, salj, SIM.villHaAv(s, salj) + 20);
     const tror = (r: SIM.VarldRad, k: string, v: number) => (a.lardomar ??= []).push({ k: 'pris', a: r.nr, sl: k, v, c: 1, t: s.now, led: 0 } as SIM.Lardom);
     tror(rX, salj, 2); tror(rY, salj, 1.2);
+    // byn har vattensäckar till sällskapet: vägen är delvis torr, och ingen ger sig av utan vattnet den behöver (steg 16.3.557, scenariot resbrist)
+    SIM.setAmount(s, 'vattensack', 6);
     const plan = SIM.resaPlan(s, a, 99, 99);
     // Z betalar mest på riktigt, men a vet inget om Z
     const okand = SIM.kannerOrt(s, a, Z.nr) === undefined && plan?.mal !== Z.nr;
