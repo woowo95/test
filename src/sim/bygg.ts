@@ -83,21 +83,22 @@ const husTro = (s: State, hus?: number) => hus === undefined ? undefined : husBy
 const famHus = (s: State, hus?: number) => { const h = husById(s, hus); return h?.ag !== undefined ? h : undefined; };
 const famOwn = (s: State, p: Person, k: string, hus?: number) => { const h = famHus(s, hus); return h ? familjOf(s, h.ag).filter(q => q !== p).reduce((a, q) => a + ownsAmount(s, q, k), 0) : 0; };
 // p tar n av slaget k till ett hus. Till byns hus tas byns först; till ett familjehus familjens eget först (ägaren, partnern,
-// barnen), sedan efter behovsstegen som till ett eget arbete. Ger vems det var
+// barnen), sedan efter behovsstegen som till ett eget arbete. Ger vems det var. Bara hela saker tas, som när annat material hämtas
+// (Uttag.hela, hamtat i hamtning.ts): ägarnas påbörjade delar ligger kvar
 export function takeForHouse(s: State, p: Person, hus: number | undefined, k: string, n: number, kom: Record<string, number>, b?: Bit): Del {
-  const tro = husTro(s, hus);
-  if (tro !== undefined) { const ag = use(s, p, k, n, true, kyrkaId(tro)), v = sumOf(ag); if (v > 0) kom[`kyrka:${tro}:${k}`] = (kom[`kyrka:${tro}:${k}`] ?? 0) + v; return ag; }
+  const tro = husTro(s, hus), ut = { blot: 0, hela: true };
+  if (tro !== undefined) { const ag = use(s, p, k, n, true, kyrkaId(tro), ut), v = sumOf(ag); if (v > 0) kom[`kyrka:${tro}:${k}`] = (kom[`kyrka:${tro}:${k}`] ?? 0) + v; return ag; }
   // det budgetens del fått först (steg 10.5.7); det räknas som byns
   const del = budgetFor(s, b), bd = del ? Math.min(n, budgetAv(s, b, k)) : 0;
   if (bd >= 1) {
-    const v = sumOf(use(s, p, k, bd, true, budgetId(del!)));
+    const v = sumOf(use(s, p, k, Math.floor(bd + 1e-9), true, budgetId(del!), ut));
     if (v > 0) { kom[`byn:${BYN}:${k}`] = (kom[`byn:${BYN}:${k}`] ?? 0) + v; n -= v; }
     const rest = n > 1e-9 ? takeForHouse(s, p, hus, k, n, kom) : {};
     rest[BYN] = (rest[BYN] ?? 0) + v;
     return rest;
   }
   const h = famHus(s, hus);
-  if (!h) return takeMaterial(s, p, k, n, true, kom);
+  if (!h) return takeMaterial(s, p, k, n, true, kom, ut);
   const ag: Del = {};
   let rest = n;
   for (const q of familjOf(s, h.ag).sort((a, b) => (b.id === h.ag ? 1 : 0) - (a.id === h.ag ? 1 : 0) || a.id - b.id)) {
@@ -105,11 +106,11 @@ export function takeForHouse(s: State, p: Person, hus: number | undefined, k: st
     const v = Math.min(rest, ownsAmount(s, q, k));
     if (v <= 1e-9) continue;
     if (q !== p) ownMove(s, k, v, q.id, p.id);
-    use(s, p, k, v);
+    use(s, p, k, v, false, p.id, ut);
     ag[q.id] = (ag[q.id] ?? 0) + v; rest -= v;
     const key = `${q === p ? 'eget' : 'familj'}:${q.id}:${k}`; kom[key] = (kom[key] ?? 0) + v;
   }
-  if (rest > 1e-9) for (const [o, v] of Object.entries(takeMaterial(s, p, k, rest, false, kom))) ag[+o] = (ag[+o] ?? 0) + v;
+  if (rest > 1e-9) for (const [o, v] of Object.entries(takeMaterial(s, p, k, rest, false, kom, ut))) ag[+o] = (ag[+o] ?? 0) + v;
   return ag;
 }
 // huset står på en gammal lagerplats (steg 8.1.15): bitarna väntar tills det som låg där är utburet, men inte i det oändliga

@@ -7401,3 +7401,20 @@ SCENARIER.fronplats = {
     return [[`platsen är rik nog att plocka på (${n - fel} av ${n} byar)`, n > 0 && fel === 0], [`också när den tömts väljs aldrig en plats som inte går att plocka på (${tomda - felTomd} av ${tomda})`, felTomd === 0]];
   },
 };
+
+SCENARIER.helaplankor = {
+  text: 'Steg 10.2.21 och 11.1.74: den som hämtar material till ett bygge tar hela saker. Byn och byggaren har var sin påbörjade halva planka, och byggaren en hel: hen får den hela, och halvorna ligger kvar. Förut kom halvorna med i bördan',
+  kor: () => {
+    const s = SIM.createState(1, START), [p, q] = living(s).filter(r => SIM.ageOf(r, s.now) >= 18) as [SIM.Person, SIM.Person];
+    SIM.setAmount(s, 'plankor', 0); SIM.put(s, 'plankor', 1, { [p.id]: 1 });
+    s.delar = { ...s.delar, [SIM.BYN]: { plankor: 0.5 }, [p.id]: { plankor: 0.5 } };
+    const ag = SIM.takeForHouse(s, p, undefined, 'plankor', 1, {}), halvor = [SIM.BYN, p.id].map(o => s.delar?.[o]?.plankor ?? 0);
+    // två att hämta, en hel hos byggaren och en hel hos en annan som aldrig ger bort den, och en påbörjad: bördan är hela saker
+    SIM.put(s, 'plankor', 1, { [p.id]: 1 }); SIM.put(s, 'plankor', 1, { [q.id]: 1 });
+    const n = SIM.sumOf(SIM.takeForHouse(s, p, undefined, 'plankor', 2, {}));
+    return [
+      [`byggaren får den hela plankan (${JSON.stringify(ag)}), och halvorna ligger kvar (${halvor.join(', ')})`, SIM.sumOf(ag) === 1 && halvor.every(v => v === 0.5)],
+      [`bördan är hela saker också när flera äger dem (${n})`, n >= 1 && Number.isInteger(n)],
+    ];
+  },
+};
