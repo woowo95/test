@@ -11852,7 +11852,31 @@ SCENARIER.hamndstrid = {
       SIM.stridSteg(st); return st.kampar[2]!.mal;
     };
     const utan = falt(), med = falt(1);
+    // flykten på öppen mark (steg 16.3.556): en som vänder och springer med en lika stark och frisk förföljare med yxa intill, som vill
+    // döda just hen. undan = så många som lämnar striden levande
+    const flykt = (smidighet: number, sar: number) => {
+      const st = { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10 };
+      let undan = 0, vidare = 0;
+      for (let i = 1; i <= 60; i++) {
+        const g = SIM.nyStrid({ avsikt: 'doda', w: 120, h: 120, kampar: [
+          { id: 1, pid: 1, namn: 'A', sida: 0, st: { ...st, smidighet }, vapen: 'hand', klader: [], fart: 1, x: 60, y: 60, fly: { x: 5, y: 60 } },
+          { id: 2, pid: 2, namn: 'B', sida: 1, st, vapen: 'yxa', klader: [], fart: 1, x: 61, y: 60, jagar: 1 }] }, 7919 * i), [a, b] = g.kampar as [SIM.Kampe, SIM.Kampe];
+        a.modNu = -1; if (sar) a.skador.push({ d: 'benH', k: 'krossar', g: sar, ny: true });
+        let slag = 0, x = b.x, y = b.y;
+        while (!g.slut) {
+          SIM.stridSteg(g); const gick = Math.hypot(b.x - x, b.y - y); x = b.x; y = b.y;
+          if (slag && b.slag === slag && b.vant > 0 && gick > 0.01) vidare++; // gick medan det egna slaget pågick
+          slag = b.slag;
+        }
+        if (a.lage === 'borta') undan++;
+      }
+      return { undan, vidare };
+    };
+    const [kvick, jamn, trog, sarad] = [flykt(20, 0), flykt(10, 0), flykt(5, 0), flykt(10, 0.6)] as const;
     return [
+      [`på öppen mark kommer den snabba undan oftare än den långsamma (${kvick.undan}, ${jamn.undan} och ${trog.undan} av 60 med smidigheten 20, 10 och 5)`, kvick.undan > jamn.undan && jamn.undan > trog.undan],
+      [`den osårade kommer undan oftare än den sårade (${jamn.undan} mot ${sarad.undan} av 60)`, jamn.undan > sarad.undan],
+      [`förföljaren står medan hen hugger (${kvick.vidare + jamn.vidare + trog.vidare + sarad.vidare} steg togs mitt i ett slag)`, kvick.vidare + jamn.vidare + trog.vidare + sarad.vidare === 0],
       [`den sökte som hittas i ett hus får slåss för sitt liv: striden är inne i huset, och hen får sår av slag innan hen dör (${doda.length} av ${langsam.length} dog, ${doda.map(r => `${r.traffar} träffar`).join(', ')})`, doda.length > 0 && doda.every(r => r.stridInne && r.sarFore > 0 && r.traffar > 0) && langsam.some(r => r.slog > 0)],
       [`hämnden är klar när hen är död, och klanen glömmer skälet (${doda.map(r => r.orsak)[0]})`, doda.every(r => r.klar && r.glomt && r.doda === 1)],
       [`en snabb springer och kommer ibland undan (${undan.length} av ${snabb.length}), och det räknas som att de inte hittade hen`, undan.length > 0 && undan.length < snabb.length && undan.every(r => r.flydde && r.klar && r.miste === 1 && r.doda === 0)],
