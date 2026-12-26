@@ -202,8 +202,8 @@ SCENARIER.redskap = {
     p.x = bx; p.y = by;
     for (let i = 0; i < 6 * 3600 / BEAT && amountOf(s, 'vilt') <= vilt0; i++) {
       for (const q of living(s)) q.hunger = 1; // ingen äter kaninen innan den syns i förrådet
-      step(s, BEAT);
-      if (p.task?.act === 'jakt' && isSpear(p.task.tool)) medSpjut++;
+      // ett slag i taget: jakten kan vara klar innan de fem minuterna gått
+      for (let k = 0; k < BEAT / SIM.BEAT; k++) { step(s, SIM.BEAT); if (p.task?.act === 'jakt' && isSpear(p.task.tool)) medSpjut++; }
     }
     const jakt = (amountOf(s, 'vilt')) > vilt0 && amountOf(s, 'flintspjut') < sp0;
     // byn fiskar och jagar själv: summan över fyra byar i två dygn var, alltid samma fyra (hur ofta spjutet används beror mycket på
