@@ -20564,3 +20564,53 @@ SCENARIER.lagerlos = {
     return ut;
   },
 };
+
+SCENARIER.hogvag = {
+  lang: true,
+  text: 'Steg 16.3.607: den som hämtar något tar bara en hög som går att gå till. Två högar rölleka, den närmaste i ett rum utan dörr: den andra hämtas och torkas, och finns bara den i rummet väljer ingen att torka. Får rummet en dörr räknas högen genast. Det som ligger på sjöns is går inte att nå men finns kvar när isen smält, en by som aldrig haft eld når sitt förråd, och den som själv är instängd gör inte förrådet onåbart för de andra. Redskapen följer samma regel',
+  kor: () => {
+    // en by med torkställning och två platser i ett stort lager: ett litet rum (utan dörr när dorr är −1) nära ställningen, och en bar ruta längre bort
+    const by = (dorr: number, hogar: ('rum' | 'fri')[]) => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 }); for (const r of SIM.TORKAS) SIM.setAmount(s, r.ra, 0);
+      medBank(s, 'tork'); const st = SIM.stationerOf(s).find(t => t.k === 'tork')!, g = SIM.groundOf(s), nar = SIM.nasbara(g, SIM.eldXY(s, s.fire).x + 0.5, SIM.eldXY(s, s.fire).y + 1.5);
+      const fri = (x: number, y: number, w: number, h: number) => { for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) if (nar[(y + j) * SIM.W + x + i] !== 1 || SIM.stationAt(s, x + i, y + j) || SIM.isWall(s, x + i, y + j)) return false; return true; };
+      const hitta = (r0: number, w: number, h: number) => { for (let r = r0; r < 40; r++) for (let v = 0; v < 24; v++) { const x = Math.round(st.x + Math.cos(v * Math.PI / 12) * r), y = Math.round(st.y + Math.sin(v * Math.PI / 12) * r); if (x > 2 && y > 2 && x < SIM.W - 8 && y < SIM.H - 8 && fri(x, y, w, h)) return { x, y }; } throw new Error('ingen fri plats'); };
+      const rum = hitta(5, 5, 5); husPa(s, rum.x, rum.y, 5, 5, true, { dorr });
+      const ute = hitta(16, 1, 1), at = { rum: { x: rum.x + 2, y: rum.y + 2 }, fri: ute };
+      s.lagren!.push({ x: rum.x + 1, y: rum.y + 1, w: 3, h: 3, namn: 'Rummet', prio: 0 }, { x: ute.x, y: ute.y, w: 1, h: 1, namn: 'Långt bort', prio: 0 });
+      for (const h of hogar) s.stackar!.push({ k: 'rolleka', n: 10, c: 1, ...at[h] }); SIM.touch(s); SIM.changed(s);
+      return { s, at, st, rum, i: (h: 'rum' | 'fri') => s.stackar!.filter(a => a.k === 'rolleka' && a.x === at[h].x && a.y === at[h].y).reduce((n, a) => n + a.n, 0) };
+    };
+    const lev = (b: ReturnType<typeof by>, tim = 4) => {
+      const val = new Map<number, number>(), lyss = valVakt.lyss; let hangt = 0, tomt = 0; // tomt = valen när inget rått går att nå (byn kan hinna plocka mer)
+      valVakt.lyss = (s, q, fore) => { lyss?.(s, q, fore); if (s !== b.s || q.task?.act !== 'torka') return; val.set(q.id, (val.get(q.id) ?? 0) + 1); if (SIM.TORKAS.every(r => SIM.amountOf(s, r.ra) < 1) && !b.s.stationer!.some(t => t.tork?.length)) tomt++; };
+      try { for (let k = 0; k < tim * 4; k++) { kor(b.s, 0.25); hangt = Math.max(hangt, b.s.stationer!.flatMap(t => t.tork ?? []).filter(q => q.k === 'rolleka').reduce((n, q) => n + q.n, 0)); } } finally { valVakt.lyss = lyss; }
+      return { mest: Math.max(0, ...val.values()), hangt, tomt };
+    };
+    const kan = (s: SIM.State) => living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.kanTorka(s, q)).length;
+    const p0 = (b: ReturnType<typeof by>) => ({ x: b.st.x + 0.5, y: b.st.y + 1.5 });
+    const tva = by(-1, ['rum', 'fri']), rakna = SIM.amountOf(tva.s, 'rolleka'), valjer = SIM.narmasteMed(tva.s, p0(tva), ['rolleka']), lt = lev(tva);
+    const bara = by(-1, ['rum']), b0 = SIM.amountOf(bara.s, 'rolleka'), k0 = kan(bara.s), lb = lev(bara);
+    // väggen får en öppning: högen räknas i samma stund
+    const upp = by(-1, ['rum']), u0 = SIM.amountOf(upp.s, 'rolleka'), vagg = SIM.bitAt(upp.s, upp.rum.x + 2, upp.rum.y + 4)!; vagg.k = 'oppning'; vagg.m = 'oppning'; SIM.touch(upp.s); const u1 = SIM.amountOf(upp.s, 'rolleka');
+    // en instängd person, och en by som aldrig haft eld
+    const inne = by(-1, ['rum', 'fri']), q = living(inne.s)[0]!; q.x = inne.at.rum.x + 0.5; q.y = inne.at.rum.y + 0.5; const inst = SIM.amountOf(inne.s, 'rolleka');
+    const utanEld = SIM.createState(1, START), mat0 = SIM.alltIByn(utanEld, 'bar') + 0; SIM.put(utanEld, 'bar', 30); const eldlos = [SIM.amountOf(utanEld, 'bar') - mat0, utanEld.fire.lit] as const;
+    // redskapet i rummet
+    const red = by(-1, []), n0 = SIM.nTools(red.s, 'korg'), korg = SIM.newTing(red.s, 'korg', 1, SIM.BYN); korg.x = red.at.rum.x; korg.y = red.at.rum.y; const korgar = SIM.nTools(red.s, 'korg') - n0;
+    // en hög på sjön: med is och utan, och kvar när isen smält
+    const is = by(-1, []), sjo = (() => { const t = SIM.getMap(is.s.seed).tiles; let b = -1, bd = Infinity; for (let i = 0; i < t.length; i++) if (t[i] === SIM.T.Vatten) { const d = Math.hypot(i % SIM.W - is.st.x, Math.floor(i / SIM.W) - is.st.y); if (d < bd) { bd = d; b = i; } } return { x: b % SIM.W, y: Math.floor(b / SIM.W) }; })();
+    is.s.lagren!.push({ ...sjo, w: 1, h: 1, namn: 'Isen', prio: 0 }); is.s.stackar!.push({ k: 'rolleka', n: 7, c: 1, ...sjo }); SIM.changed(is.s);
+    const pa = (cm: number) => { is.s.is = { vatten: 0, cm }; return SIM.amountOf(is.s, 'rolleka'); }, medIs = pa(30), smalt = pa(0), kvar = is.s.stackar!.filter(a => a.k === 'rolleka').reduce((n, a) => n + a.n, 0);
+    return [
+      [`två högar med tio var, den närmaste i ett rum utan dörr: byn räknar ${rakna}, och den som hämtar går till den andra (${valjer?.x}, ${valjer?.y})`, rakna === 10 && !!valjer && Math.floor(valjer.x) === tva.at.fri.x && Math.floor(valjer.y) === tva.at.fri.y],
+      [`den andra hämtas och hängs upp (${lt.hangt}), den i rummet ligger kvar (${tva.i('rum')}), och ingen väljer om gång på gång (som mest ${lt.mest})`, lt.hangt >= 1 && tva.i('rum') === 10 && lt.mest <= 10],
+      [`finns bara den i rummet räknar byn ${b0}, ${k0} kan torka och ingen väljer det så länge inget annat finns (${lb.tomt})`, b0 === 0 && k0 === 0 && lb.tomt === 0 && bara.i('rum') === 10],
+      [`får rummet en öppning räknas högen genast (${u0} blir ${u1})`, u0 === 0 && u1 === 10],
+      [`en person som är instängd i rummet gör inte förrådet onåbart (${inst} av 10 som går att nå)`, inst === 10],
+      [`en by som aldrig haft eld når sitt förråd (${eldlos[0]} av 30 lagda)`, eldlos[0] === 30 && !eldlos[1]],
+      [`en korg i rummet räknas inte heller (${korgar})`, korgar === 0],
+      [`det som ligger på sjön går inte att nå, med is (${medIs}) eller utan (${smalt}), och är kvar när isen smält (${kvar} av 7)`, medIs === 0 && smalt === 0 && kvar === 7],
+    ];
+  },
+};

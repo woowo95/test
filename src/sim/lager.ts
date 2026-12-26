@@ -6,7 +6,7 @@ import { TIMMINNEN, binIn, binUt } from './timminne';
 import { stubbeOn } from './stubbar';
 import { OMRADE, omrade, utanforByn } from './omrade';
 import { groundOf } from './mark';
-import { FOREST, findPath, nasbara } from './vag';
+import { FOREST, findPath } from './vag';
 import { Ting, halvKlar, nTools, newTing, redskapSlitet, tingOf, ingenHar } from './agande';
 import { kvHaller } from './kvalitet';
 import { baraForvar, delarAv, forvarAt, framfor, isKlar, nastaAv, sittAt, stationAt, stationDef, stationRutor, stationerOf, tillbakaVid, vidRutaAr, vidStation } from './stationer';
@@ -328,14 +328,16 @@ export function lagerVakt(s: State) {
 // en översvämning eller bakom den, ens i ett förrådshus där vattnet står innanför dörren. Räkningen av vad man kan ta (amountOf, agOf,
 // stored, slagFinns), hämtningen, bärandet och platsen där något läggs frågar alla här. Kartan räknas om när vattnet, isen, väggarna,
 // stationerna eller lägrets mitt ändras (vattnet ändrar byggV, touch i byggnad.ts)
-const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; is: boolean; v: Uint8Array }>();
+const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; is: boolean; nas: Uint8Array; v: Uint8Array }>();
 function narKarta(s: State): Uint8Array {
-  const f = lagretsMitt(s), g = gridOf(s), r = stationRutor(s).n, b = s.byggV ?? 0, vt = vattenNu(s), is = isKost(s);
+  const f = lagretsMitt(s), r = stationRutor(s).n, b = s.byggV ?? 0, vt = vattenNu(s), is = isKost(s) !== undefined;
   let c = narKartor.get(s);
-  if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y || c.is !== (is !== undefined)) {
-    const v = nasbara(groundOf(s), f.x + 0.5, f.y + 0.5, is);
-    for (let i = 0; i < v.length; i++) if (g.solid[i] === 1 || vt[i] === T.Vatten && !(g.brygga[i] && !s.flod)) v[i] = 0; // inget hämtas ur en vägg, i sjön eller på dess is, men på bryggan
-    narKartor.set(s, c = { vt, b, r, x: f.x, y: f.y, is: is !== undefined, v });
+  if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y || c.is !== is) {
+    // samma karta som för arbetsplatserna (nabar.ts), men inget hämtas ur en vägg, i sjön eller på dess is, bara på bryggan
+    const nas = nasVid(s, f.x, f.y);
+    let v = c && c.nas === nas && c.vt === vt ? c.v : undefined; // inget har stängts eller öppnats
+    if (!v) { const g = gridOf(s); v = nas.slice(); for (let i = 0; i < v.length; i++) if (g.solid[i] === 1 || vt[i] === T.Vatten && !(g.brygga[i] && !s.flod)) v[i] = 0; }
+    narKartor.set(s, c = { vt, b, r, x: f.x, y: f.y, is, nas, v });
   }
   return c.v;
 }
@@ -739,8 +741,9 @@ export function stallBorta(s: State, x: number, y: number) { for (const t of lyi
 export const rymd = (s: State, x: number, y: number, k: string) => { const f = forvarAt(s, x, y); return rutaOf(k) * (f && !f.redskap && !isTool(k) ? f.rymmer : 1); };
 // ryms mer av slaget k på rutan? En stack av samma slag som inte är full, eller ingenting. I ett ställ bara redskap, så
 // många som det rymmer. Medan det byggs ryms ett redskap där, annars ligger något annat i stället när det blir klart
-function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
-  if (!garAttNa(s, x, y)) return false; // ingen når det där: den som bar dit lade ner bördan, om och om igen (steg 16.3.602)
+// ... och någon når det där: annars lade den som bar dit ner bördan, om och om igen (steg 16.3.602). Frågan kostar mest och ställs sist
+const roomIn = (s: State, occ: Occ, x: number, y: number, k: string) => rymsPa(s, occ, x, y, k) && garAttNa(s, x, y);
+function rymsPa(s: State, occ: Occ, x: number, y: number, k: string) {
   if (s.flodHot && isFood(k) && flodHotad(s, key(x, y)) && !forvarAt(s, x, y)) return false; // vattnet stiger hit: maten bärs undan (steg 3.8.7)
   if (groundOf(s).trees[key(x, y)] >= FOREST && zonesOf(s).some(z => z.rojs && inZone(z, x, y))) return false; // ett träd i lagret i skogen fälls först (steg 3.6.9)
   if (arBuske(groundOf(s), key(x, y)) && zoneAt(s, x, y) >= 0) return false; // en buske i lagret röjs först (steg 16.3.202)
@@ -2143,4 +2146,5 @@ import { ageIndex } from './tid';
 import { angAt } from './slatter';
 import { tjarFaktor } from './tjarlatt';
 import { isKost } from './is';
+import { nasVid } from './nabar';
 import { arBuske } from './buskar'; // sist: fynd.ts lägger sina rader i buskar.ts när den läses in, och laddas annars före den

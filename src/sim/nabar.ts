@@ -2,8 +2,8 @@
 // väg, efter samma regler som vägsökningen (`nasbara` i vag.ts, också över sjöns is när den ligger), och `nabarNara` ger platsen närmast
 // en punkt som går att nå. Frågas av raden mot rövarna (rovare.ts), de som väntar eller gömmer sig (varg.ts), vakten och vapnen som
 // hämtas (vakt.ts), platsen vid elden (val.ts) och turen efter hö och grenar (tandStalle i eld.ts, narmastTand i steg.ts, steg 16.3.498)
-import { H, W, type State } from './typer';
-import { nasbara } from './vag';
+import { H, W, inMap, type State } from './typer';
+import { nasbara, stoppar } from './vag';
 import { groundOf, tileOf } from './mark';
 import { blocked, freeNear, gridOf } from './byggnad';
 import { stationRutor } from './stationer';
@@ -11,17 +11,26 @@ import { isKost } from './is';
 
 type Punkt = { x: number; y: number };
 // kartan delas av alla som står på samma sammanhängande mark, och gäller tills vattnet, isen, väggarna eller möblerna ändras. Den
-// räknas först när någon frågar
-const kartor = new WeakMap<State, { tiles: Uint8Array; k: string; delar: Uint8Array[] }>();
+// räknas först när någon frågar. Det mesta som byggs (en sten i en vägg, ett golv) stänger och öppnar ingen ruta: då gäller kartan ännu
+const kartor = new WeakMap<State, { tiles: Uint8Array; k: string; stop: Uint8Array; delar: Uint8Array[] }>();
+const lika = (a: ArrayLike<number>, b: ArrayLike<number>) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+// kopian av byn har samma väggar, mark och vatten (den tänkta byn i teknikvarde.ts, steg 16.3.552): kartan räknas inte om
+export function delaKartor(s: State, kopia: State) { const c = kartor.get(s); if (c) kartor.set(kopia, { ...c, delar: [...c.delar] }); }
 export function nasFran(s: State, fran: Punkt) {
   gridOf(s); const r = stationRutor(s), g = groundOf(s), is = isKost(s), k = `${s.byggV ?? 0},${r.n},${is !== undefined}`, i = tileOf(fran.x, fran.y); // väggarna och möblerna i marken är de som gäller nu
   let c = kartor.get(s);
-  if (!c || c.tiles !== g.tiles || c.k !== k) kartor.set(s, c = { tiles: g.tiles, k, delar: [] });
+  if (!c || c.tiles !== g.tiles || c.k !== k) { const stop = stoppar(g, is); kartor.set(s, c = { tiles: g.tiles, k, stop, delar: c && lika(c.stop, stop) ? c.delar : [] }); }
   const har = c.delar.find(d => d[i] === 1);
   if (har) return har;
-  const ny = nasbara(g, fran.x, fran.y, is);
+  const ny = nasbara(g, fran.x, fran.y, is, c.stop);
   if (!blocked(s, fran.x, fran.y) && !g.hinder?.[i]) c.delar.push(ny); // den som står i ett hinder (en vägg, vattnet, en hylla) kan nå mer än de bredvid: kartan är bara hens
   return ny;
+}
+// ... från en sak man står vid (elden): från den första fria rutan bredvid, eftersom kartan därifrån delas med de andra
+export function nasVid(s: State, x: number, y: number) {
+  gridOf(s); stationRutor(s); const g = groundOf(s), fri = (x: number, y: number) => inMap(x, y) && !blocked(s, x, y) && !g.hinder?.[tileOf(x, y)];
+  for (const [dx, dy] of [[0, 0], [0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]] as const) if (fri(x + dx, y + dy)) return nasFran(s, { x: x + dx + 0.5, y: y + dy + 0.5 });
+  return nasFran(s, { x: x + 0.5, y: y + 0.5 });
 }
 // samma fråga för den som frågar om många rutor på en gång från samma plats: kartan hämtas en gång, när den första rutan frågas
 export function garTill(s: State, fran: Punkt) { let n: Uint8Array | undefined; return (x: number, y: number) => (n ??= nasFran(s, fran))[tileOf(x, y)]! > 0; }
