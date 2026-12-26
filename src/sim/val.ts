@@ -43,7 +43,7 @@ import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppL
 import { kopval, type Kopval } from './kopbuffert';
 import { matAv, matFangst, matKvot, matTur, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
-import { DELA, MAT, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
+import { DELA, MAT, direktAtgang, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
 import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
@@ -1736,7 +1736,7 @@ const ocksaResurs = (s: State, k: string) => arMaterial(k) && underBuffert(s, k)
 // det turen t fyller förrådet mot (steg 16.3.480): materialet den hämtar, i saker, och maten eller veden, i dygn. har = det som ligger i
 // förrådet och det de andra har på väg in (barBara: bara det de redan bär), bar = det p själv bär, en = en sak till, tak = det
 // förrådet vill ha och rymmer. Under bufferten är taket bara det som får plats hemma
-interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: number }
+interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: number; at?: number }
 // så många dygn av resursen r som får plats hemma av slaget k till (platsHemma): ringen bredvid lagret bara upp till lyxtaket, för det som är
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
 // några bördor till behöver ingen räkna
@@ -1748,9 +1748,10 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
   if (!r) return ut;
   const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), har = FORRADSMAL[r].nu(s) + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
   const nu = FORRADSMAL[r].nu(s), en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
-  // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger (steg 16.3.593)
+  // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger, och det p äter direkt (steg 16.3.593)
   if (underByns(s, p, r, har - nu + burna) || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
-    if (en > 0) ut.push({ ...matt, tak: nu + rumHemma(s, p, r, ger!, en, har - nu + burna) });
+    const at = direktAtgang(s, p, FORRADSMAL[r].behov()) / per;
+    if (en > 0) ut.push({ ...matt, at, tak: Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at });
     return ut;
   }
   ut.push({ ...matt, tak: Math.min(lyxtak(s, r, anar(s, p)), platsNu(s, r)) });
@@ -1772,14 +1773,14 @@ export function turenFyllt(s: State, p: Person, t: Task) {
   });
 }
 // så stor del av en full börda av det turen t ger (fullTur) som fattas i förrådet upp till taket, när det andra redan har på väg in är
-// borträknat (steg 16.3.585): 1 när en full börda ryms, och under bufferten. Är turen till två mått (grenarna är också bränsle) gäller det
+// borträknat (steg 16.3.585): 1 när en full börda ryms, och för den som är hungrig och inget har, för det hen äter genast är hela hens behov (at, steg 16.3.593). Är turen till två mått (grenarna är också bränsle) gäller det
 // som är fullast
 function turDel(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar' | 'ting'>) {
   const matt = fyllmatt(s, p, t, INGET, false).filter(m => !arMaterial(m.id) || m.har >= materialBuffert(s, m.id));
   if (!matt.length) return 1;
   const { k, n } = fullTur(s, p, t), full: Record<string, number> = {}; somMat(full, k, n);
   const iMatt = (id: string) => arMaterial(id) ? full[id] ?? 0 : iResurs(id as Resurs, full) / Math.max(1e-9, FORRADSMAL[id as Resurs].perDygn(s));
-  return clamp(Math.min(...matt.map(m => (m.tak - m.har) / Math.max(1e-9, iMatt(m.id)))), 0, 1);
+  return clamp(Math.min(...matt.map(m => m.at ? 1 : (m.tak - m.har) / Math.max(1e-9, iMatt(m.id)))), 0, 1);
 }
 // ryms ingen full börda till av det turen fyller förrådet med? Då är passet slut när hen lämnat sin börda, och hen väljer om (passetKlart i steg.ts)
 export const turenKlar = (s: State, p: Person, t: Task) => !!t.fyller && turDel(s, p, t) < 1;

@@ -53,9 +53,11 @@ function fro(seed: number, k: string, id: number) {
   for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 0x01000193);
   return h ^ (h >>> 16);
 }
+// bara i proven: samma by i en annan slumpföljd (fulltlagermat). Noll i spelet
+export const provFoljd = { plus: 0 };
 export function rnd(s: State, k: Strom, p?: Person): number {
   const r = p ? (p.rngs ??= {}) : (s.rngs ??= {});
-  let t = (r[k] = ((r[k] ?? fro(s.seed, k, p ? p.id : -1)) + 0x6d2b79f5) | 0);
+  let t = (r[k] = ((r[k] ?? fro(s.seed, k, p ? p.id : -1) + provFoljd.plus) + 0x6d2b79f5) | 0);
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
