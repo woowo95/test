@@ -65,7 +65,7 @@ import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, djurTillHands, forstRuttnar, ta
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
 import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
-import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, flintSpot, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
+import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { ELD, VED, brinnerNara, type Tand, turMal, tandKvar, tinderShort, tandSaknar, brandTand, vidEld, tandFattas, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
@@ -1891,12 +1891,22 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
   }
   if (bast) { count(s, 'nyttMal'); return bast; }
   // inget hen ser: för den som letar stenar eller flinta är målet stenarna, som hen vet var de ligger, och inte det okända. Så länge det inte
-  // drar hem (RUNDA.hem i rundaRutaIn) går hen vidare dit, också när det inte drar utåt: helst en plats hen inte varit vid nyss (tk.sett), annars en
-  // annan än den hen står vid. Så går passet åt till att leta (steg 16.3.565)
+  // drar hem (RUNDA.hem i rundaRutaIn) går hen vidare till de närmaste hen inte varit vid nyss (tk.sett), annars till andra än dem hen står
+  // vid, hur långt bort de än ligger. Vägen, rädslan och draget hemåt vägs som ovan. Så går passet åt till att leta (steg 16.3.565)
   if (tk.sok) {
-    const nyss = (x: number, y: number, rutor: number[], r: number) => rutor.some(j => Math.hypot(j % W - x, Math.floor(j / W) - y) <= r), har = y0 * W + x0;
-    const f = flintSpot(s, p, (x, y) => !nyss(x, y, [har, ...(tk.sett ?? [])], R)) ?? flintSpot(s, p, (x, y) => !nyss(x, y, [har], RUNDA.syn));
-    if (f) { count(s, 'nyttMalStenar'); return { x: Math.floor(f.x), y: Math.floor(f.y) }; }
+    const varde = rutVarde(s, tk), har = y0 * W + x0;
+    const narmast = (rutor: number[], r: number) => {
+      let b: { x: number; y: number } | undefined, bk = Infinity;
+      for (let i = 0; i < W * H; i++) {
+        const x = i % W, y = Math.floor(i / W), k = Math.hypot(x - x0, y - y0) * RUNDA.ut + (hemat > 0 ? hemat * Math.max(0, Math.hypot(x + 0.5 - bm.x, y + 0.5 - bm.y) - bort0) : 0);
+        if (k >= bk || vt[i] === T.Vatten || tiles[i] === T.Vatten && !grid.brygga[i] || grid.solid[i] === 1 || !(varde(x, y) >= 1)) continue;
+        const kostar = k + radsla(x, y);
+        if (kostar < bk && !rutor.some(j => Math.hypot(j % W - x, Math.floor(j / W) - y) <= r)) { bk = kostar; b = { x, y }; }
+      }
+      return b;
+    };
+    const f = narmast([har, ...(tk.sett ?? [])], R) ?? narmast([har], RUNDA.syn);
+    if (f) { count(s, 'nyttMalStenar'); return f; }
   }
   // inget hen vet eller ser: en riktning bort från byn, mot mark som ser lovande ut (skog, snår, bryn), RUNDA.malR rutor bort,
   // om det drar utåt (vidare)
