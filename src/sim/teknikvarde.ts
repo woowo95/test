@@ -6,12 +6,14 @@
 // med stationerna, husen, hagen och skyddet av fälten. En teknik öppnar något när ingen vuxen kan den och det går att göra med den, och
 // de andra tekniker det väntar på, men inte utan den. Den som inte öppnar något byn saknar står inte i svaret och väger som att pröva sig fram (VAL.forbForsok). Det
 // teknikerna öppnar räknas en gång i timmen med byns behov (arbetsTimme i val.ts)
-import { MATERIAL } from './byggnad';
+import { MATERIAL, delaRutnat } from './byggnad';
 import { husTeknikVarde } from './byggplan';
 import { ALDER, ageOf, living } from './folk';
 import { garAttGora, type GarAttGora, type Om } from './gargora';
 import { koKrok } from './forradsmal';
+import { delaUttag } from './fynd';
 import { hageFattas } from './hage';
+import { delaMark } from './mark';
 import { faltOf, harSkramma, harStaket, skadeVantas, staketRutor, type Falt } from './odling';
 import { PROJEKT, PROJEKT_LIST, PROJEKT_TAL, bristAlla, receptKostnad, sammaVikter, vardeDel } from './projekt';
 import { RECEPT } from './recept';
@@ -84,7 +86,7 @@ function projektenVantar(s: State, vag: Vag, G: GarAttGora, brist: Record<string
   for (const { tek, ks } of per.values()) {
     const stationer = st.filter(q => q.tek.every(t => tek.includes(t)));
     const s2: State = { ...s, people: s.people.map(p => p === vem ? { ...p, tek: { ...p.tek, ...Object.fromEntries(tek.map(x => [x, 1])) } } : p) };
-    sammaVikter(s, s2);
+    delaRutnat(s, s2); delaMark(s, s2); delaUttag(s, s2); sammaVikter(s, s2); // samma hus och vikter, och marken och det plockade som det är nu
     if (stationer.length) s2.stationsVikt = { ...s2.stationsVikt, ...stationsSummor(s2, G, { st: stationer.map(q => q.k), tek, dygn }) };
     const lagg = (k: string, ger: readonly string[], b: number) => { if (b > 0) ut.push({ ger, tek, o: vardeDel(s2, PROJEKT[k], b) }); };
     for (const k of ks) if (!PROJEKT[k].station) lagg(k, tek, brist[k] || PROJEKT[k].brist(s2));
