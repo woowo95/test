@@ -573,13 +573,13 @@ KARARBETEN.recept = s => PROJEKT_LIST.flatMap(k => { return PROJEKT[k].kar?.(s) 
 const MED_KO = new Map<string, boolean>();
 koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
 // arbetet som väntar på handlingarna acts, i minuter. Stationerna frågar för det som görs där, redskapen för det de används till (arbTimmar)
-function vantarMin(s: State, acts: readonly string[]) {
+function vantarMin(s: State, acts: readonly string[], gar?: (projekt: string) => boolean) {
   // för varje projekt som görs med handlingen (projektets ko, steg 12.1.212) de omgångar som saknas gånger minuterna, så att tjugo
   // rockar som fattas väger tjugo gånger mer än en
   let n = 0;
   for (const g of PROJEKT_LIST) {
     const ko = PROJEKT[g].ko;
-    if (!ko || !acts.includes(ko.act) || !(bristNu(s, g) > 0)) continue; // också en brist som inte går att räkna (NaN) hoppas över
+    if (!ko || !acts.includes(ko.act) || !(bristNu(s, g) > 0) || gar && !gar(g)) continue; // också en brist som inte går att räkna (NaN) hoppas över
     n += ko.saknas(s) * ko.min;
   }
   // och djuren som väntar på att slaktas eller rensas där (DJUR i redskap.ts, steg 16.3.159): så många som ligger, delat med hur
@@ -663,10 +663,6 @@ function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
   }
   return Math.max(0, 1 - har / fk);
 }
-// arbetets timmar om dygnet. Mätningen säger bara vad byn lade tid på: ett arbete som kräver ett redskap byn inte har görs inte alls och
-// får noll timmar. Därför räknas också kön, i timmar (vantarMin): det största av de två, eftersom kön görs undan i den tid som mäts
-// (steg 16.3.598)
-const arbTimmar = (s: State, act: Act) => Math.max(s.arbTim?.[act] ?? 0, vantarMin(s, [act]) / 60);
 // familjens del av byns timmar i arbetet, efter vad var och en brukar göra (vanorna): ett eget spjut sparar bara tiden familjen själv jagar,
 // inte hela byns. Innan någon har en vana är delen familjens del av folket. Kunden (en tom lista) räknas som byn
 function famDel(s: State, act: Act, fam: readonly number[]) {
@@ -675,11 +671,17 @@ function famDel(s: State, act: Act, fam: readonly number[]) {
   for (const p of living(s)) if (!p.gast) { const v = vana(p, act), min = fam.includes(p.id); alla += v; n++; if (min) { egna += v; m++; } }
   return alla > 0 ? egna / alla : m / Math.max(1, n);
 }
-// redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde.
+// redskapets vikt: de mätta timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde.
 // Familjens eget redskap (fam) väger tiden familjen själv lägger på arbetet: det som väntar är byns
 export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => {
-  const andel = sparadAndel(s, act, k, fam), tim = andel > 0 ? fam ? (s.arbTim?.[act] ?? 0) * famDel(s, act, fam) : arbTimmar(s, act) : 0;
+  const andel = sparadAndel(s, act, k, fam), tim = andel > 0 ? fam ? (s.arbTim?.[act] ?? 0) * famDel(s, act, fam) : s.arbTim?.[act] ?? 0 : 0;
   return a + tim * andel * PROJEKT_TAL.tidVarde;
+}, 0);
+// kön till redskapet på samma sätt (steg 16.3.598): mätningen säger bara vad byn lade tid på, och ett arbete som kräver ett redskap byn inte
+// har görs inte alls. gar: bara de projekt som går att göra med redskapet (koAv i arbetsvantan.ts)
+export const koVikt = (s: State, k: string, gar: (projekt: string) => boolean) => actsOf(k).reduce((a, act) => {
+  const andel = sparadAndel(s, act, k);
+  return andel > 0 ? a + vantarMin(s, [act], gar) / 60 * andel * PROJEKT_TAL.tidVarde : a;
 }, 0);
 // Stationen sparar tid på samma sätt (steg 16.3.548): timmarna om dygnet i varje handling som går fortare vid st (fart i STATIONER)
 // gånger den andel av tiden den sparar mot den bästa station byn redan har, eller mot händerna, gånger tidVarde. Läses en gång i
@@ -690,7 +692,8 @@ export const stationsTid = (s: State, st: StationSlag) => Object.entries((STATIO
 });
 // vikterna räknas en gång i timmen, när arbetstimmarna räknats (TAKTER), eller när någon frågar första gången i timmen
 // Ett arbete som kräver ett redskap byn saknar får inga timmar: då väger redskapet det som väntar på arbetet, om det är mer (v; steg
-// 16.3.458, arbetsVantan i arbetsvantan.ts). tid = vikten utan det, som när projektets vikt räknas in i det som väntar (utanArv)
+// 16.3.458) eller kön i timmar (steg 16.3.598), det största (arbetsVantan i arbetsvantan.ts). tid = vikten utan det som väntar, som när
+// projektets vikt räknas in i det som väntar (utanArv): kön är samma väntan och räknas inte en gång till där
 export const vantanKrok: { pa: (s: State) => ReadonlyMap<string, number> } = { pa: () => new Map() };
 const vikterCache = fragMinne<{ h: number; tid: Map<string, number>; v: Map<string, number> }>();
 function vikterNu(s: State) {

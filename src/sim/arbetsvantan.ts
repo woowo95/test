@@ -7,7 +7,7 @@ import { nTools } from './agande';
 import { actAv, garAttGora, perBrist, redskapI, vantarVarde, type Om } from './gargora';
 import { karlVantar } from './forradsmal';
 import { ACTS } from './handlingar';
-import { PROJEKT, PROJEKT_LIST, PROJEKT_TAL, vantanKrok } from './projekt';
+import { PROJEKT, PROJEKT_LIST, PROJEKT_TAL, koVikt, vantanKrok } from './projekt';
 import { DJURARTER, djurKvar, slaktBitar } from './redskap';
 import { SAKER } from './saker';
 import { STATIONER, STATION_LIST, StationDef } from './stationer';
@@ -41,10 +41,11 @@ function kraven() {
 
 // projekten: de vars arbete kräver redskapet, och de som behöver något byn bara kan få med det. De går att göra om redskapet fanns och
 // går inte utan det. Vikten är projektets egen, eftersom det som i sin tur väntar på projektet räknas självt
+const garMed = (G: ReturnType<typeof garAttGora>, varde: (k: string) => number, k: string, om: Om) => PROJEKT[k].recept ? G.projektGar(k, om) : varde(k) > 0 && G.uppgiftGar(k, om); // uppgiften letar plats: bara när den behövs
 function projektenVantar(s: State, saknas: readonly (readonly string[])[]): Vantar[] {
   if (!saknas.length) return [];
   const G = garAttGora(s), varde = vantarVarde(s);
-  const gar = (k: string, om: Om) => PROJEKT[k].recept ? G.projektGar(k, om) : varde(k) > 0 && G.uppgiftGar(k, om); // uppgiften letar plats: bara när den behövs
+  const gar = (k: string, om: Om) => garMed(G, varde, k, om);
   return saknas.flatMap(redskap => {
     const id = redskap.join(), utan = { id: `utan ${id}`, saknas: redskap }, med = { id: `med ${id}`, finns: redskap };
     return perBrist(PROJEKT_LIST.filter(k => !gar(k, utan) && gar(k, med)), varde).map(q => ({ ...q, act: actAv(q.k), redskap }));
@@ -75,10 +76,16 @@ export function redskapVantar(s: State): Vantar[] {
   const saknas = kraven().filter(r => r.every(k => !nTools(s, k)));
   return Object.values(VANTAR).flatMap(f => f(s, saknas));
 }
-// summan för varje redskap, med tre decimaler som bristen. Det som väntar räknas en gång per redskap, också när flera krav leder till det
+// kön till varje redskap som väger sin tid (koVikt i projekt.ts, steg 16.3.598): arbetet som redan väntar och går att göra med det
+function koAv(s: State): Map<string, number> {
+  const G = garAttGora(s), varde = vantarVarde(s);
+  return new Map([...new Set(PROJEKT_LIST.flatMap(k => PROJEKT[k].sparar ?? []))].map(j => [j, koVikt(s, j, k => garMed(G, varde, k, { id: `med ${j}`, finns: [j] }))]));
+}
+// summan för varje redskap, eller kön till det när den är mer, med tre decimaler som bristen. Kön och summan är samma väntan i två mått. Det som väntar räknas en gång per redskap, också när flera krav leder till det
 export function arbetsVantan(s: State): Map<string, number> {
   const per = new Map<string, Map<string, number>>();
   for (const r of redskapVantar(s)) for (const j of r.redskap) { const m = per.get(j) ?? new Map<string, number>(); per.set(j, m.set(r.k, Math.max(m.get(r.k) ?? 0, r.v))); }
-  return new Map([...per].map(([j, m]) => [j, Math.round([...m.values()].reduce((a, v) => a + v, 0) * 1000) / 1000]));
+  const ko = koAv(s);
+  return new Map([...new Set([...per.keys(), ...ko.keys()])].map(j => [j, Math.round(Math.max(ko.get(j) ?? 0, [...per.get(j)?.values() ?? []].reduce((a, v) => a + v, 0)) * 1000) / 1000]));
 }
 vantanKrok.pa = arbetsVantan;
