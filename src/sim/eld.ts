@@ -127,6 +127,14 @@ export const igniterOf = (s: State, p?: Person) => {
   }
   return undefined;
 };
+// timmarna tills en eld behöver tändas med materialet k (steg 16.3.604): bränslet i eldarna som brinner och i förrådet delat med det de
+// bränner, och glöden efter dem. 0 när ingen eld brinner eller glöder, Infinity när byn tänder med något annat
+export function tandTim(s: State, k: string) {
+  const ig = igniterOf(s), brinner = eldarOf(s).filter(f => f.lit);
+  if (ig && ig.id !== k && ig.med !== k) return Infinity;
+  if (!brinner.length) return eldarOf(s).reduce((t, f) => emberOn(s, f) ? Math.max(t, (f.emberUntil! - s.now) / HOUR) : t, 0);
+  return (fuelStock(s) + brinner.reduce((n, f) => n + f.fuel, 0)) / brinner.reduce((n, f) => n + hearthOf(f).burn, 0) + ELD.glodTim;
+}
 // bränsle i förrådet räknat i ved: varje sak med fältet bransle i SAKER, gånger det den värmer (steg 16.3.122: ved, grenar och
 // torven). n = mängden av varje slag (hela förrådet, det byn äger eller det en person äger)
 const bransle = (n: (k: string) => number) => { let v = 0; for (const k of bransleSlag()) v += n(k) * bransleOf(k); return v; };

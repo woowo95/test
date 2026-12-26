@@ -75,7 +75,7 @@ import { anstVilja, betjanVal, erbjudandet, stallIKo, KASSA, type Erbjudande } f
 import { stadaUppgift, stadaVal } from './stada';
 import { tjaraUppgift, tjaraVal } from './tjara';
 import { ammoFinns } from './strid';
-import { DJURARTER, Djurart, GORS, bitarPerPortion, canProcess, djurKvar, slaktVaror, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
+import { DJURARTER, Djurart, GORS, bitarPerPortion, canProcess, djurKvar, kanBearbeta, slaktVaror, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
 import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, paVagAv, projektAkut, projektNu, tingV } from './projekt';
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
@@ -1694,12 +1694,16 @@ const baraRad = (c: Ctx) => minns(c, 'bara', () => {
   return { gt, fo, sc: raddaPoang(timKvar(s, a => !isStored(s, a.x, a.y)), baraFara(f, gt.k) ? VAL.baraKyla : 1, (vardeUte(s) + vardeIFel(s, gt)) / VAL.baraVarde) };
 });
 const faltRadda = (c: Ctx) => minns(c, 'falt', () => c.a >= ALDER.vuxen ? faltNu(c.s, c.p, true) : undefined);
-const slaktRad = (c: Ctx) => minns(c, 'slakta', () => c.a >= ALDER.vuxen ? bearbetbart(c.s, c.p, 'slakta', faror(c).svalt) : undefined); // barnen slaktar inte
-const rensaRad = (c: Ctx) => minns(c, 'rensa', () => c.a >= ALDER.rensar ? bearbetbart(c.s, c.p, 'rensa', faror(c).svalt) : undefined);
+const slaktRad = (c: Ctx) => minns(c, 'slakta', () => c.a >= ALDER.vuxen ? bearbetbart(c.s, c.p, 'slakta', faror(c)) : undefined); // barnen slaktar inte
+const rensaRad = (c: Ctx) => minns(c, 'rensa', () => c.a >= ALDER.rensar ? bearbetbart(c.s, c.p, 'rensa', faror(c)) : undefined);
 const vittjaRad = (c: Ctx) => minns(c, 'vittja', () => c.a >= ALDER.vuxen ? mjardeAttTa(c.s, c.p, q => snartFull(c.s, q)) : undefined);
-// arten som slaktas eller rensas: timmarna tills den i lagret blir dålig
-// (åt ett företag också hur mycket som fattas av varorna djuret ger, som koka_mat)
-const bearbetPoang = (c: Ctx, art: Djurart | undefined) => { const tj = tjanstNu(c.p); return art ? raddaPoang(timKvar(c.s, lagratFar(c.s, c.p, k => k === art.sak, farHjalpaUr(c.s, c.p))), 1, tj ? foretagBrist(c.s, tj.ag, slaktVaror(art)) : 0) : 0; };
+// arten som slaktas eller rensas: timmarna tills den i lagret blir dålig. Görs redskapet först (steg 16.3.604) räknas den tiden med: poängen
+// gånger den del av tiden som är själva arbetet. Åt ett företag räknas också hur mycket som fattas av varorna djuret ger, som koka_mat
+const bearbetPoang = (c: Ctx, b: Bearbetas | undefined) => {
+  if (!b) return 0;
+  const tid = bearbetTid(c.s, c.p, b.art), forst = (b.forst?.min ?? 0) * MIN, tj = tjanstNu(c.p);
+  return raddaPoang(timKvar(c.s, lagratFar(c.s, c.p, k => k === b.art.sak, farHjalpaUr(c.s, c.p))), tid / (tid + forst), tj ? foretagBrist(c.s, tj.ag, slaktVaror(b.art)) : 0);
+};
 // värdet av det som ligger ute, går att nå och inte är i lagret (steg 10.2.6): det som inte ruttnar bärs in efter vad det är värt
 function vardeUte(s: State) { let v = 0; for (const a of s.stackar ?? []) if (a.n > 0 && !isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) v += grundvarde(a.k) * a.n; return v; }
 // det jobbet sorterar (maten bland materialet) är också värt att bära, fast det ligger i ett lager: värdet av stacken på rutan.
@@ -2087,12 +2091,30 @@ export function toolGain(s: State, p: Person, act: Act, fara: Faror) {
 // slakta det fällda viltet eller rensa fisken vid slaktbänken (DJUR i redskap.ts), så länge det tar, med kniven om det behövs
 // det djur p kan slakta eller rensa (act ur DJUR): av arterna med det arbetet den som ruttnar först (steg 13.8.13). Det heliga
 // djuret slaktas inte, utom i svält (steg 10.3.15). En ny art i DJUR tas med av sin act (steg 16.3.87)
-const bearbetbart = (s: State, p: Person, act: Act, svalt = dangers(s).svalt) => forstRuttnar(s, DJURARTER.filter(art => art.act === act && canProcess(s, p, art) && !heligtAvstar(s, p, art.art, svalt)), p);
+// Saknas bara redskapet arbetet kräver görs det först (forst, steg 16.3.604), som jägaren gör sitt spjut i withTools
+interface Bearbetas { art: Djurart; forst?: Uppgift }
+function bearbetbart(s: State, p: Person, act: Act, fara: Faror = dangers(s)): Bearbetas | undefined {
+  const arter = DJURARTER.filter(art => art.act === act && kanBearbeta(s, p, art) && !heligtAvstar(s, p, art.art, fara.svalt));
+  if (!arter.length) return undefined;
+  const nu = forstRuttnar(s, arter.filter(art => canProcess(s, p, art)), p);
+  if (nu) return { art: nu };
+  const forst = kravtRedskap(s, p, act, fara);
+  return forst && { art: forstRuttnar(s, arter, p)!, forst };
+}
+// uppgiften att göra det redskap arbetet act kräver (kravs i ACTS) när p inte har något ledigt i gruppen, om hen kan göra ett (steg 6.2.17)
+function kravtRedskap(s: State, p: Person, act: Act, fara: Faror) {
+  const g = Object.entries(toolGroups(act)).find(([, ks]) => ACTS[act].redskap![ks[0]!]!.kravs && !freeOfKinds(s, p, ks))?.[0];
+  return g && GORS[g] ? projektNu(s, p, g, fara) : undefined;
+}
+// så länge tar det att slakta eller rensa det som finns av arten, högst ett pass
+const bearbetTid = (s: State, p: Person, art: Djurart) => Math.min(art.maxTim * HOUR, (djurKvar(s, art, p) / art.timme) * HOUR + VAL.extraMin * MIN);
 const slaktbart = (s: State, p: Person) => bearbetbart(s, p, 'slakta');
 const rensaArt = (s: State, p: Person) => bearbetbart(s, p, 'rensa');
-function processTask(s: State, p: Person, v: Val, art: Djurart, why: string) {
+// why är skälet, och gor det hen gör när redskapet redan finns
+function processTask(s: State, p: Person, v: Val, { art, forst }: Bearbetas, why: string, gor = '') {
+  if (forst) { projektVal(v, forst, why); v.pass = undefined; return; } // ett redskap, inte ett helt pass: sedan väntar arbetet det gjordes till
   if (art.kniv) v.tool = 'kniv';
-  satsVal(v, art.act, why, Math.min(art.maxTim * HOUR, (djurKvar(s, art, p) / art.timme) * HOUR + VAL.extraMin * MIN));
+  satsVal(v, art.act, gor ? `${why}. ${gor}` : why, bearbetTid(s, p, art));
 }
 // ett pass med en sats mat (slakten, rensningen, grillen, torkningen och rökningen): så länge satsen tar, räknat från att man
 // kommit fram till stationen (framme i ACTS, startWork i paborjat.ts; steg 13.10.12)
@@ -2254,8 +2276,8 @@ export const FRITID: readonly FritidRad[] = [
     gor: c => set(c.v, 'beratta', 'Mörkt, berättar för de andra vid elden') },
   // handarbetet (steg 2.2.4 och 10.2.3): viltet och fisken som ruttnar väger mest; att pröva sig fram efter nyfikenheten och sedvanan
   // när byn har ett överskott, mycket mindre när kylan eller hungern är en fara (steg 10.11.20)
-  hantRad('slakta', VAL.hantSlakt, ['slakta'], 'kött, skinn och ben', c => { const vilt = slaktbart(c.s, c.p); if (!vilt) return false; processTask(c.s, c.p, c.v, vilt, `${c.why}. Slaktar viltet med kniven.`); return true; }, 'vilt och en kniv'),
-  hantRad('rensa', VAL.hantRensa, ['rensa'], 'fisk att äta', c => { const ra = rensaArt(c.s, c.p); if (!ra) return false; processTask(c.s, c.p, c.v, ra, `${c.why}. Rensar fisken.`); return true; }, 'fisk och en kniv'),
+  hantRad('slakta', VAL.hantSlakt, ['slakta'], 'kött, skinn och ben', c => { const vilt = slaktbart(c.s, c.p); if (!vilt) return false; processTask(c.s, c.p, c.v, vilt, c.why, 'Slaktar viltet med kniven.'); return true; }, 'vilt och en kniv'),
+  hantRad('rensa', VAL.hantRensa, ['rensa'], 'fisk att äta', c => { const ra = rensaArt(c.s, c.p); if (!ra) return false; processTask(c.s, c.p, c.v, ra, c.why, 'Rensar fisken.'); return true; }, 'fisk och en kniv'),
   hantRad('torka', VAL.hantTorka, ['torka'], 'mat som håller', c => { if (c.a < ALDER.grillar || !kanTorka(c.s, c.p)) return false; torkVal(c.s, c.p, c.v, `${c.why}. Torkar kött och fisk.`); return true; }, 'kött eller fisk och en torkställning'),
   hantRad('grilla', VAL.hantGrilla, ['grilla'], 'lagad mat', c => { if (c.a < ALDER.grillar || !kanGrilla(c.s, c.p)) return false; grillVal(c.s, c.p, c.v, `${c.why}. Grillar maten.`); return true; }, 'rått kött eller rå fisk och en grill'),
   { ...hantRad('forsok', VAL.hantForsok, ['forsok'], 'tekniker', c => {

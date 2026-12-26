@@ -43,7 +43,7 @@ import { SKRIFT } from './skriftTal';
 import { trosMobelBrist } from './troshus';
 import { fargKrok } from './fargkrok';
 import { balans } from './balans';
-import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
+import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, tandTim, vedPerDygn, woodDays } from './eld';
 import { foodDays, foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
 import { ERSATT, SAKER, bransleOf, gruppOf, isFood } from './saker';
@@ -125,8 +125,9 @@ export const VILLTAL = balans('vill', {
 // eldens del av materialets buffert (steg 10.2.7): det som lämnas kvar i förrådet till elden när något byggs, görs eller tvinnas
 // (bygg.ts, stationer.ts, redskap.ts), räknat ur vad eldarna förbrukar: veden de bränner under TROSKEL.eldTim timmar, och det en
 // tändning tar (grenarna som läggs i, höet eller nävern som tar eld och flintan) för varje eld som brinner eller ska tändas
-export function eldReserv(s: State, k: string) {
-  if (k === 'flinta') return TROSKEL.flintaSparas; // flintan går inte åt när man tänder, och en släckt eld ska kunna tändas igen
+// Tänddonet vägs mot det som väntar på det (vantar: timmarna tills det blir dåligt, steg 16.3.604): det som blir förlorat först får det
+export function eldReserv(s: State, k: string, vantar?: () => number) {
+  if (k === 'flinta') return vantar && vantar() < tandTim(s, k) ? 0 : TROSKEL.flintaSparas; // flintan går inte åt när man tänder, och en släckt eld ska kunna tändas igen
   const eldar = eldarOf(s).filter(f => f.lit || (f.want ?? 0) > 0);
   if (!eldar.length) return 0;
   if (k === 'ved') return Math.ceil(eldar.reduce((a, f) => a + hearthOf(f).burn, 0) * TROSKEL.eldTim);
