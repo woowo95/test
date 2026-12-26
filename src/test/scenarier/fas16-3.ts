@@ -16533,7 +16533,8 @@ SCENARIER.fodselblodning = {
 };
 
 SCENARIER.andrasfisk = {
-  text: 'Steg 16.3.497: man rensar bara fisk som man får ta (Behovsstegen och Ägande i fliken Människan). Valet, tiden för arbetet och hämtningen räknar det egna, familjens och byns. Ligger bara någon annans fisk i förrådet väljer hen något annat, hur låg eller hög empatin än är; ligger också byns fisk där rensar hen den, fast den andras ruttnar först, och den andras ligger kvar. Ägaren rensar sin egen, och partnern den också. Samma sak för viltet, grillen, torkställningen, resterna, måltiden vid bordet, stenen och flintan som är verktyg i ett hantverk (bensylen), veden till bålet och packningen till resan',
+  lang: true,
+  text: 'Steg 16.3.497 och 16.3.570: valet, tiden för arbetet och hämtningen frågar samma sak (Behovsstegen och Ägande i fliken Människan). Fisken rensar vem som helst åt ägaren, hur låg eller hög empatin än är, och allt som blir är ägarens. Kyrkans fisk rör ingen: ligger bara den i förrådet väljer hen något annat; ligger också byns fisk där rensar hen den, fast kyrkans ruttnar först, och kyrkans ligger kvar. Samma sak för viltet. Det egna, familjens och byns, men inte andras, räknas för grillen, torkställningen, resterna, måltiden vid bordet, stenen och flintan som är verktyg i ett hantverk (bensylen), veden till bålet och packningen till resan',
   kor: () => andrasfisk(),
 };
 // byn i andrasfisk ur fröet fro (steg 16.3.602: samma regler ska gälla också i andra byar)
@@ -16551,7 +16552,11 @@ const andrasfisk = (fro = 6) => {
     };
     const fyll = (p: SIM.Person) => Object.assign(p, { rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, social: 1 });
     const valj = (s: SIM.State, p: SIM.Person) => { const n: Record<string, number> = {}; for (let i = 0; i < 40; i++) { p.task = undefined; fyll(p); s.arbBehov = undefined; SIM.chooseTask(s, p); const a = (p.task as SIM.Task | undefined)?.act ?? 'inget'; n[a] = (n[a] ?? 0) + 1; } return n; };
-    const av = (s: SIM.State, q: SIM.Person, k: string) => SIM.ownsAmount(s, q, k);
+    const av = (s: SIM.State, q: SIM.Person, k: string) => SIM.ownsAmount(s, q, k), kyrkan = SIM.kyrkaId(1), kyrkans = (s: SIM.State, k: string) => SIM.ownsId(s, kyrkan, k);
+    // en tro med en troende, så att kyrkan finns kvar och äger det ingen får röra
+    const medKyrka = () => { const g = grund(), { s, p, agare: a } = g; s.tron = [{ id: 1, grundare: a.id, gnamn: a.name, t: s.now, ar: 1, k: 'drom', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: s.now, x: Math.floor(p.x), y: Math.floor(p.y), namn: 'Provtron', bud: [] } as unknown as SIM.Tro]; a.tro = 1; a.troStyrka = 90; return g; };
+    // allt som finns av slaget k och ägarens del av det, med det påbörjade (s.delar)
+    const vems = (s: SIM.State, q: SIM.Person, k: string) => { const d = Object.entries(s.delar ?? {}); return { n: SIM.amountOf(s, k) + d.reduce((m, [, x]) => m + (x[k] ?? 0), 0), ag: av(s, q, k) + d.reduce((m, [o, x]) => m + (+o === q.id ? x[k] ?? 0 : 0), 0) }; };
     // stackarna av k är dåliga om tim timmar
     const rutt = (s: SIM.State, k: string, tim: number) => { const t = SIM.timKvar(s, a => a.k === k); for (const a of s.stackar ?? []) if (a.k === k) a.c *= tim / t; };
     // hen gör sitt pass (bara hen väljer: de andra sitter still), och hur många gånger hen väljer det på vägen
@@ -16568,28 +16573,43 @@ const andrasfisk = (fro = 6) => {
       }
       return n;
     };
-    for (const [act, andras, byns, ger, vad] of [['rensa', 'abborre', 'gadda', 'gaddkott', 'fisken'], ['slakta', 'fagel', 'vilt', 'kott', 'viltet']] as [SIM.Act, string, string, string, string][]) {
-      { // bara någon annans
+    for (const [act, andras, byns, ger, vad, andrasGer] of [['rensa', 'abborre', 'gadda', 'gaddkott', 'fisken', 'fisk'], ['slakta', 'fagel', 'vilt', 'kott', 'viltet', 'fagelkott']] as [SIM.Act, string, string, string, string, string][]) {
+      { // bara kyrkans
+        const { s, p } = medKyrka(); SIM.put(s, andras, 6, { [kyrkan]: 6 }); rutt(s, andras, 2);
+        p.pot.empati = 1; const lag = valj(s, p); p.pot.empati = 20; const hog = valj(s, p), aldrig = SIM.aldrigStjal(s, p);
+        ut.push([`bara kyrkans: ${vad} väljs aldrig (låg empati ${JSON.stringify(lag)}, hög ${JSON.stringify(hog)})`, aldrig && !lag[act] && !hog[act]]);
+      }
+      { // bara någon annans: vem som helst väljer det, åt ägaren
         const { s, p, agare } = grund(); SIM.put(s, andras, 6, { [agare.id]: 6 }); rutt(s, andras, 2);
         const e = p.pot.empati; p.pot.empati = 1; const lag = valj(s, p); p.pot.empati = 20; const hog = valj(s, p), aldrig = SIM.aldrigStjal(s, p); p.pot.empati = e;
-        ut.push([`bara någon annans: ${vad} väljs aldrig (låg empati ${JSON.stringify(lag)}, hög ${JSON.stringify(hog)})`, aldrig && !lag[act] && !hog[act]]);
-        s.sport = undefined; const eg = valj(s, agare); // (matchen p:s dragningar ordnade gäller inte)
+        ut.push([`bara någon annans: ${vad} görs åt ägaren (låg empati ${JSON.stringify(lag)}, hög ${JSON.stringify(hog)})`, aldrig && lag[act] === 40 && hog[act] === 40]);
+        p.task = undefined; s.sport = undefined; const eg = valj(s, agare); // (p står inte kvar vid bänken, och matchen p:s dragningar ordnade gäller inte)
         ut.push([`ägaren väljer att göra det med sin egen (${JSON.stringify(eg)})`, (eg[act] ?? 0) === 40]);
         const n = pass(s, agare, act); ut.push([`ägaren gör ${vad} själv (${av(s, agare, andras)} kvar av 6, valt ${n} gånger)`, av(s, agare, andras) === 0 && n >= 1 && n <= 5]);
       }
-      { // också byns, och den andras ruttnar först
-        const { s, p, agare } = grund(); SIM.put(s, andras, 6, { [agare.id]: 6 }); SIM.put(s, byns, 6); rutt(s, andras, 3); rutt(s, byns, 8);
+      { // också byns, och kyrkans ruttnar först
+        const { s, p } = medKyrka(); SIM.put(s, andras, 6, { [kyrkan]: 6 }); SIM.put(s, byns, 6); rutt(s, andras, 3); rutt(s, byns, 8);
         p.pot.empati = 20;
         // byns sex räknas var de än ligger (i förrådet, vid arbetet eller i händerna), när de är som minst: efter arbetet kan hen jaga och bära hem nya
         const kvar = () => s.stackar!.reduce((m, a) => m + (a.k === byns ? a.n : 0), 0) + living(s).reduce((m, q) => m + ((q.task as SIM.Task | undefined)?.items?.[byns] ?? 0), 0);
         let minst = kvar();
         const v = valj(s, p), n = pass(s, p, act, () => { minst = Math.min(minst, kvar()); });
-        ut.push([`också byns: hen gör den, fast den andras ruttnar först (${JSON.stringify(v)}; som minst ${minst} av byns 6 kvar, ${SIM.amountOf(s, ger)} ${ger}, valt ${n} gånger)`, (v[act] ?? 0) === 40 && minst < 1 && SIM.amountOf(s, ger) > 0 && n >= 1 && n <= 5]);
-        ut.push([`den andras ligger kvar, och ingen har stulit (${av(s, agare, andras)} av 6)`, av(s, agare, andras) === 6 && !agare.stulet?.length]);
+        ut.push([`också byns: hen gör den, fast kyrkans ruttnar först (${JSON.stringify(v)}; som minst ${minst} av byns 6 kvar, ${SIM.amountOf(s, ger)} ${ger}, valt ${n} gånger)`, (v[act] ?? 0) === 40 && minst < 1 && SIM.amountOf(s, ger) > 0 && n >= 1 && n <= 5]);
+        ut.push([`kyrkans ligger kvar (${kyrkans(s, andras)} av 6)`, kyrkans(s, andras) === 6]);
+      }
+      { // också byns, och en annans ruttnar först: hen gör den andras åt ägaren
+        const { s, p, agare } = grund(); SIM.put(s, andras, 6, { [agare.id]: 6 }); SIM.put(s, byns, 6); rutt(s, andras, 3); rutt(s, byns, 8);
+        p.pot.empati = 20; const n = pass(s, p, act), { n: allt, ag: fick } = vems(s, agare, andrasGer);
+        ut.push([`en annans görs åt ägaren (${av(s, agare, andras)} av 6 kvar, valt ${n} gånger): allt som blir av den är ägarens (${fick.toFixed(2)} av ${allt.toFixed(2)} ${andrasGer}), inget av byns blir det (${av(s, agare, ger)} ${ger}), och ingen har stulit`, av(s, agare, andras) === 0 && n >= 1 && n <= 5 && fick > 0 && Math.abs(fick - allt) < 1e-9 && vems(s, agare, ger).ag === 0 && !agare.stulet?.length]);
       }
       { // samma slag i samma hög: passet tar bara så mycket som är byns
+        const { s, p } = medKyrka(); SIM.put(s, byns, 8, { [kyrkan]: 4 }); rutt(s, byns, 2); pass(s, p, act);
+        ut.push([`är halva högen byns och halva kyrkans tas bara byns (kyrkans ${kyrkans(s, byns)} av 4, i förrådet ${SIM.amountOf(s, byns)} av 8)`, kyrkans(s, byns) === 4 && SIM.amountOf(s, byns) === 4]);
+      }
+      { // samma slag i samma hög, hälften en annans: allt görs, och så stor del av det som blir är ägarens som av det som gjorts (byns tas först)
         const { s, p, agare } = grund(); SIM.put(s, byns, 8, { [agare.id]: 4 }); rutt(s, byns, 2); pass(s, p, act);
-        ut.push([`är halva högen byns tas bara den halvan (den andras ${av(s, agare, byns)} av 4, i förrådet ${SIM.amountOf(s, byns)} av 8)`, av(s, agare, byns) === 4 && SIM.amountOf(s, byns) === 4]);
+        const { n: allt, ag: fick } = vems(s, agare, ger), kvar = vems(s, agare, byns), gjort = 8 - kvar.n, agarens = 4 - kvar.ag;
+        ut.push([`är halva högen en annans görs allt (${SIM.amountOf(s, byns)} av 8 kvar), och ägaren får det som blir av sina (${agarens.toFixed(2)} av ${gjort.toFixed(2)} gjorda, ${fick.toFixed(2)} av ${allt.toFixed(2)} ${ger}), och ingen har stulit`, SIM.amountOf(s, byns) === 0 && agarens > 2 && fick > 0 && Math.abs(fick / allt - agarens / gjort) < 1e-9 && av(s, p, ger) === 0 && !agare.stulet?.length]);
       }
       { // familjens: det som blir är fortfarande ägarens
         const { s, p, agare } = grund(); p.partner = agare.id; agare.partner = p.id; p.pot.empati = 20;
