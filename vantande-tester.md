@@ -192,5 +192,4 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.455 Radens rikedom räknar med maten
 
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas: priserna på mat, vapnen byarna har råd med, plundringarna och de väckta byarna).
-- Prov som ställer in en rads rikedom är omskrivna till husen och varorna (`sattSaker` i hjalp.ts) men inte körda i steget: undergang, handlarsort, bygava, radanfall, vagran, handlardjur, karavan, karavanattack, vintervag, vackthus, vacktstenfot, vacktforrad, vackning, vacktspar, vacktfalt, vacktskog, vaktatting, resfel, rikgang, lagervaxer, radstyrka, radvapen, vacktutrustning, betalframme, dragrad, vackthusreg, spjutskold och gastfigur.
 - Till fasens Balans: radens byar har mat för ungefär 33 dygn (33 år i spelet), testbyarna för 9 till 17, så radens hela rikedom är högre än testbyarnas så länge maten är det. `RAD.rikPer` är inställt med lika mycket mat.
