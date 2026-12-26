@@ -5369,7 +5369,8 @@ SCENARIER.talighet = {
 };
 
 SCENARIER.linstart = {
-  text: 'Steg 16.3.169: linet går att komma på igen. Teknikens material räknas ur det som behövs för att komma igång (igang i teknik.ts): linet görs av rått lin, som bara linet ger, så tekniken lin kräver linfröna, som handlaren säljer. En by med odling och linfrön men inget rått lin och inget lin, där ingen kan linet: materialet finns, och den vuxne som odlar kommer på linet; i samma by utan linfrön står tankarna still. Byn går också två dygn (två år i spelet) och kommer på linet av sig själv. Vakten för teknikerna (teknikUtanStart i ihaligt.ts) är tyst för registren och larmar för en teknik som kräver rått lin, som linet gjorde före steget',
+  lang: true, // byn går tills någon kommit på linet, ungefär en vecka (sju år i spelet)
+  text: 'Steg 16.3.169: linet går att komma på igen. Teknikens material räknas ur det som behövs för att komma igång (igang i teknik.ts): linet görs av rått lin, som bara linet ger, så tekniken lin kräver linfröna, som handlaren säljer. En by med odling och linfrön men inget rått lin och inget lin, där ingen kan linet: materialet finns, och den vuxne som odlar kommer på linet; i samma by utan linfrön står tankarna still. Byn går också tills någon i den kommer på linet i sitt eget arbete, inte lär sig det av en besökare. Hur länge det dröjer prövas inte här (linet får vänta på det som är värt mer, steg 16.3.552), och byn stannar efter 14 dygn (14 år i spelet). Vakten för teknikerna (teknikUtanStart i ihaligt.ts) är tyst för registren och larmar för en teknik som kräver rått lin, som linet gjorde före steget',
   kor: () => {
     const { HOUR_S } = SIM;
     const s = testBy(10); klockan(s, 8);
@@ -5387,18 +5388,20 @@ SCENARIER.linstart = {
     let tim = 0;
     while (!SIM.knows(p, 'lin') && tim < 200) { SIM.thinkWhileWorking(k, p, 'odla', HOUR_S); tim++; }
     const kom = SIM.knows(p, 'lin');
-    // byn går två dygn med linfröna och utan rått lin
+    // byn går med linfröna och utan rått lin tills någon kommit på linet själv: en besökare som lär ut det räknas inte. Tiden är ingen gräns
+    // för spelet (linet får vänta på det som är värt mer, steg 16.3.552, och takten mäts i fasens Balans), stoppet är bara provets slut
+    const STOPP = 14 * 24, sjalv = (q: SIM.Person) => SIM.knows(q, 'lin') && !!q.hand?.some(r => r[2] === `Kom på hur man kan ${goraUtan(SIM.TEK.lin)}.`);
     const b = SIM.cloneState(s);
     let h = 0;
-    for (; h < 48 && !living(b).some(q => SIM.knows(q, 'lin')); h++) kor(b, 1);
-    const byKom = living(b).some(q => SIM.knows(q, 'lin'));
+    for (; h < STOPP && !living(b).some(sjalv); h++) kor(b, 1);
+    const byKom = living(b).some(sjalv);
     const vakt = teknikUtanStart(), fore = teknikUtanStart([t], () => [['ratlin']]);
     return [
       [`linet kräver linfröna och inte rått lin (${JSON.stringify(mat)})`, mat.length === 1 && mat[0].includes('linfron') && !mat.flat().includes('ratlin')],
       [`byn har linfrön (${SIM.amountOf(s, 'linfron')}) men inget rått lin (${SIM.amountOf(s, 'ratlin')}), och materialet för linet finns (${harMat ? 'ja' : 'nej'})`, SIM.amountOf(s, 'ratlin') === 0 && harMat],
       [`den som odlar kommer på linet (${kom ? `efter ${tim} timmar` : 'nej'})`, kom],
       [`utan linfrön finns inget material (${utanMat ? 'ja' : 'nej'}) och tankarna står still efter 10 timmars odling (${tanktUtan.toFixed(2)})`, utanMat && tanktUtan === 0],
-      [`byn kommer på linet av sig själv (${byKom ? `efter ${h} timmar` : 'inte på 48 timmar'})`, byKom],
+      [`byn kommer på linet av sig själv (${byKom ? `efter ${h} timmar` : 'inte på 14 dygn'})`, byKom],
       [`vakten för teknikerna är tyst för registren (${vakt.join('; ') || 'inget'})`, vakt.length === 0],
       [`vakten larmar för en teknik som kräver rått lin (${fore.join('; ')})`, fore.length === 1],
     ];
