@@ -1318,8 +1318,9 @@ function vidElden(s: State, p: Person, at: { x: number; y: number }) {
 // och det som bärs hem i arbete åt ett företag ägarens (tk.at, steg 16.3.239)
 function hemMedLast(s: State, p: Person, tk: Task) {
   const gav = loadOf(tk); // det turen gav är hela bördan, också det hen äter av den
-  if (tk.at === undefined) atAvBordan(s, p, tk); // den som är hungrig och inget har äter först (steg 16.3.593), men inte av det som hämtats åt ett företag
-  storeLoad(s, tk, p.x, p.y, tk.at ?? (tk.lon === 'forradet' ? BYN : p.id), gav);
+  const owner = tk.at ?? (tk.lon === 'forradet' ? BYN : p.id);
+  if (tk.at === undefined) atAvBordan(s, p, tk, owner); // den som är hungrig och inget har äter först (steg 16.3.593), men inte av det som hämtats åt ett företag
+  storeLoad(s, tk, p.x, p.y, owner, gav);
   passetKlart(s, p, tk);
 }
 // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt

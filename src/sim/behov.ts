@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
-import { tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, loadOf, urBordan, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
+import { tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -218,12 +218,17 @@ export const harMat = (s: State, p: Person) => hasFor(s, p, MAT) >= MAT.minst;
 // det p använder på en gång när hen kommer hem med det (steg 16.3.593): en portion för den som är hungrig och inte har någon mat att ta i
 // förrådet. Det behöver ingen plats i lagret, för hen äter av det hen bär innan resten läggs in (hemMedLast i steg.ts)
 export const direktAtgang = (s: State, p: Person, b: Behov) => b.genast && lacksFor(s, p, b) ? b.mangd(p, s.now) : 0;
-export function atAvBordan(s: State, p: Person, t: Task) {
+export function atAvBordan(s: State, p: Person, t: Task, owner = p.id) {
   const last = loadOf(t);
   if (!MAT.slag.some(k => (last[k] ?? 0) > 0) || !direktAtgang(s, p, MAT)) return;
-  const { ag, hamtad } = t; t.items = last; t.carry = 0; t.hamtad = 1; // bördan räknas som det hen har i händerna (iBordan) medan hen äter
-  iRackhall(p.x, p.y, () => MAT.anvand(s, p), () => false); // bara av bördan: ingen hög i förrådet är inom räckhåll nu, varken familjens långt bort eller den hen står vid
-  t.ag = ag; t.hamtad = hamtad; // resten är dens som förut
+  const { ag, hamtad } = t, hens = lastensAgare(t, owner); // det i bördan som ingen står som ägare till är hens, eller byns, som när det läggs in (storeLoad)
+  t.items = last; t.carry = 0; t.hamtad = 1; // bördan räknas som det hen har i händerna (iBordan) medan hen äter
+  t.ag = Object.fromEntries(Object.entries(last).map(([k, n]) => { const d = { ...ag?.[k] }, fri = n - Object.values(d).reduce((a, v) => a + v, 0); if (fri > 1e-9) d[hens] = (d[hens] ?? 0) + fri; return [k, d]; }));
+  urHanderna(p, () => MAT.anvand(s, p)); // bara av bördan, inget ur förrådet: varken familjens långt bort eller det hen står vid
+  // resten är dens som förut: ägarna minus det som åts, det som ingen stod som ägare till först
+  const kvar = t.ag;
+  t.ag = ag && Object.fromEntries(Object.entries(ag).filter(([k]) => t.items?.[k]).map(([k, d]) => [k, Object.fromEntries(Object.entries(d).map(([o, v]) => [o, Math.min(v, kvar?.[k]?.[+o] ?? 0)]))]));
+  t.hamtad = hamtad;
 }
 // hur många dygn p har mat (steg 3.10.26): sin egen, byns och det familjen äger (familjen ger, isFamily). I en rik by delas
 // inget (delning.ts) och den som inte äger något arbetar då för sin egen mat, också när byns förråd ser fullt ut (val.ts)
