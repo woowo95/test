@@ -85,7 +85,6 @@ export const DELA = balans('dela', {
   ranAgg: 13, // rån (steg 3.7.17): den som är desperat nog att stjäla och har minst så här mycket aggression tar hellre med våld ...
   ranTakt: 1 / 3600, // ... så ofta (per sekund) hen försöker ...
   ranNara: 6, // ... av någon inom så många rutor
-  stoldLindrig: 5, // läses bara av scenariot ved, som prövar den gamla lindriga stölden: tas bort när det provet skrivits om
   stoldVarde: 3, // ... och så mycket är det som betyder mest värt för den bestulne (grundvarde gånger bristen): en näve hö märks knappt (steg 2.12.6)
   stoldTanke: 0.25, // den bestulne tänker på stölden, och berättar om den, först när den betydde minst så här mycket
   fragaR: 8, // så nära (rutor) måste man vara för att be någon om något
