@@ -334,7 +334,7 @@ function narKarta(s: State): Uint8Array {
   let c = narKartor.get(s);
   if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y || c.is !== (is !== undefined)) {
     const v = nasbara(groundOf(s), f.x + 0.5, f.y + 0.5, is);
-    for (let i = 0; i < v.length; i++) if (vt[i] === T.Vatten && !(g.brygga[i] && !s.flod)) v[i] = 0; // inget ligger i sjön eller på dess is, men på bryggan
+    for (let i = 0; i < v.length; i++) if (g.solid[i] === 1 || vt[i] === T.Vatten && !(g.brygga[i] && !s.flod)) v[i] = 0; // inget hämtas ur en vägg, i sjön eller på dess is, men på bryggan
     narKartor.set(s, c = { vt, b, r, x: f.x, y: f.y, is: is !== undefined, v });
   }
   return c.v;
