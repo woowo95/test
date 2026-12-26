@@ -402,7 +402,7 @@ SCENARIER.samlartur = {
     const turer: { min: number; flytt: number; full: boolean }[] = [];
     let tomt = 0, arbete = 0, tillbaka = 0, plock = 0;
     for (const seed of [42, 7, 3]) {
-      const s = createState(seed, START), pagar = new Map<number, { t0: number; last: string; flytt: number; full: boolean; tx?: string; tomda: Set<string>; vid?: string }>();
+      const s = createState(seed, START), pagar = new Map<number, { t0: number; last: string; flytt: number; full: boolean; tx?: string; tomda: Set<string>; vid?: string; tom?: string }>();
       setMat(s, {}); setAmount(s, 'ved', 300);
       for (let i = 0; i < 48 * 360; i++) {
         step(s, 10);
@@ -417,13 +417,19 @@ SCENARIER.samlartur = {
           v.tx = plats;
           if (t.phase === 'do' && !t.hopp) {
             arbete++;
-            const n = SIM.sakerPa(s, t, Math.floor(t.tx), Math.floor(t.ty));
+            // sakerna på rutan; de vilda fröna är inga saker på rutan utan hittas med en chans per plock, så den som gått ut efter dem har
+            // något att plocka så länge en vild gröda växer där så rikt att man plockar den (froLeta) och hen plockar (still är sekunderna utan att plocka)
+            const x = Math.floor(t.tx), y = Math.floor(t.ty), n = t.fron ? ((Object.keys(SIM.VILDA) as (keyof typeof SIM.VILDA)[]).some(k => SIM.rikNu(s, k, x + 0.5, y + 0.5) >= SIM.ODLING.froLeta) && (t.still ?? 0) <= 10 ? 1 : 0) : SIM.sakerPa(s, t, x, y);
             // den som står på en ruta utan saker och inte är på väg därifrån (until nu) står kvar vid en tom ruta
-            if (n <= 0 && v.vid === plats && t.until > s.now) tomt++;
+            // (en annan kan ha tagit det sista medan hen plockade: rutan ska ha varit tom också vid förra frågan, 10 sekunder tidigare)
+            const tom = n <= 0 && t.until > s.now ? plats : undefined;
+            if (tom && v.tom === tom) tomt++;
+            v.tom = tom;
             if (n > 0) { plock++; if (v.tomda.has(plats)) tillbaka++; }
             if (v.vid !== undefined && v.vid !== plats) v.tomda.add(v.vid); // rutan hen lämnade är tömd (eller bördan full)
             v.vid = plats;
           }
+          if (t.phase !== 'do' || t.hopp) v.tom = undefined;
           if (t.phase === 'back' && v.last !== 'back') v.full = fullBorda(s, p, t) || t.until <= s.now; // full, eller passet är slut (sedan steg 15.1.44 är turerna längre och fler slutar med passet)
           v.last = t.phase;
         }
