@@ -3030,9 +3030,9 @@ SCENARIER.handlarlast = {
     const hem = vl.farder!.find(x => x.id === f.id)!;
     // det hen bär hem (det köpta kan hen ha sålt vidare till byn under besöket) läggs i radens förråd
     const hemG = [...new Set((hem?.hem ?? []).map(w => SIM.gruppAv(w.k)).filter((g): g is SIM.VarugruppId => !!g))];
-    const har1 = Object.fromEntries(hemG.map(g => [g, SIM.radHar(r, g)])), s1 = r.tal.silver, bar = hem?.silver ?? -1;
+    const har1 = Object.fromEntries(hemG.map(g => [g, SIM.radHar(r, g)])), s1 = r.tal.silver, bar = hem ? (hem.silver ?? 0) + SIM.antalI(hem.hem ?? [], 'silver') : -1; // silvret är en vara bland de andra i det hen bär hem
     if (hem) SIM.KOHANDELSER.fardHem(s, vl, fardPost(vl, f, 'fardHem')!);
-    const hemma = !!hem && hemG.length > 0 && r.tal.silver === s1 + bar && hemG.every(g => SIM.radHar(r, g) > har1[g]!);
+    const hemma = !!hem && hemG.length > 0 && bar > 0 && r.tal.silver === s1 + bar && hemG.every(g => SIM.radHar(r, g) > har1[g]!);
     return [
       [`lasten är sådant byns tekniker kan göra (${lastText})`, kan],
       [`lasten och ${last?.silver} silver dras ur raden när hen går`, dragit],
