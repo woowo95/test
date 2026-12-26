@@ -1,3 +1,4 @@
+import { ACTS } from './handlingar';
 import { enOrd, heltOrd } from './ord';
 // Kroppen och graven (steg 8.5.1, 8.5.6 och 8.5.7): det som görs med en död. Det som blir kvar av en människa står i kvarlevor.ts.
 import { DAY, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
@@ -41,6 +42,8 @@ export const GRAV = balans('grav', {
   naraTim: 0.5, annanTim: 2, // så länge det i medel dröjer innan den som stod den döda nära, och någon annan, vill bära hen till graven (timmar, steg 10.4.5)
   vard: 0.4, vardAnnan: 0.5, // vikten för att göra vården på en grav när byn har det den behöver, och för den som minns hen utan att ha stått hen nära (steg 10.4.2)
 });
+// spadens fart i arbetet, som värdet av den räknar med (redskapVikt i projekt.ts, steg 16.3.314)
+ACTS.grava.redskap!.benspade!.fart = GRAV.handMin / GRAV.spadeMin;
 export const gravarOf = (s: State): Grav[] => (s.gravar ??= []);
 // ---------- vad som görs med en död (steg 10.4.7) ----------
 // registret ODEN: en rad per sätt, med var kroppen läggs och vad som blir kvar. Utan tro får byns egna och gäster en grav, brottslingen

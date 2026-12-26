@@ -361,6 +361,8 @@ export function stubbeSpot(s: State, p: Person) {
   for (const { k, b, tur } of stubbHinder(s)) { const i = k.y * W + k.x; if (b <= 0 || tagen.has(i) || underVatten(s, i)) continue; const d = (1 + utanforByn(s, k.x, k.y) + tur) / b; if (d < bd) { bd = d; best = k; } }
   return best;
 }
+// benspadens fart i arbetet, som värdet av den räknar med (redskapVikt i projekt.ts, steg 16.3.314)
+ACTS.stubbe.redskap!.benspade!.fart = 1 / SKOG.stubbeSpade;
 // uppgiften: gräva bort stubben, fortare med benspaden
 export function stubbeUppgift(s: State, p: Person) {
   const k = stubbeSpot(s, p);
