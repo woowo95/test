@@ -385,7 +385,7 @@ SCENARIER.slaktredskap = {
     const en = slaktVal({ flinta: 1 }), slackt = slaktVal({ flinta: 1, eld: false }), slut = slaktVal({ flinta: 1, ved: 0 }), borr = slaktVal({ flinta: 1, eld: false, borr: true });
     // samma by lever två timmar, alla lediga från början: vem som gör kniven och vem som slaktar, och hur många som gör en samtidigt
     const lev = (n: number) => {
-      SIM.provFoljd.plus = n * 7919;
+      const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
       try {
         const { s, lage } = slaktby(40); tandEld(s); for (const q of living(s)) q.task = undefined;
         const gjort = new Set<number>(), slaktare = new Set<number>(); let samtidigt = 0, min: number | undefined; const t0 = s.now;
@@ -396,7 +396,7 @@ SCENARIER.slaktredskap = {
           for (const q of living(s)) if (q.task?.act === 'slakta' && q.task.phase === 'do') { slaktare.add(q.id); min ??= (s.now - t0) / SIM.MIN; }
         }
         return { samtidigt, min, vuxna: vuxna(s).length, sjalv: [...slaktare].some(i => gjort.has(i)), slaktat: s.stat?.slaktat ?? 0 };
-      } finally { SIM.provFoljd.plus = 0; }
+      } finally { SIM.slumpSkift.n = n0; }
     };
     const l = [0, 1, 2, 3, 4].map(lev), andel = (q: { slakt: number; gor: number; val: number }) => `${q.slakt} slaktar och ${q.gor} gör en kniv av ${q.val} val`;
     return [
