@@ -798,12 +798,14 @@ SCENARIER.leranbar = {
 
 SCENARIER.tekgrenar = {
   text: 'Steg 16.1.101: ingen bär hem grenar långt över förrådets tak för att kanske komma på en teknik. En by har sju gånger taket av grenar och vuxna som kan komma på bältet (ett arbete i området: grenarna); ingen går ut efter grenar för teknikens skull, och lagret växer inte. Med tomt lager väger raden som förut',
+  // inga träd fälls för virket eller där något ska stå: de grenarna kommer av fällningen och inte av tekniken
+  env: { BALANS: 'projekt.rojning=0,projekt.virke=0' },
   kor: () => {
     const s = SIM.createState(5, START); klockan(s, 10); tandEld(s);
     for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); SIM.setAmount(s, 'torrkott', 300); // byn har det den behöver
     for (const k of ['torrgras', 'ved', 'naver', 'flinta', 'sten']) SIM.setAmount(s, k, 60);
     const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
-    for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = 1; q.tek.balte = 0.9; } // bältet är närmast
+    for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = q.tek.kniv = q.tek.yxa = 1; q.tek.balte = 0.9; } // kniven och yxan kan de redan, så att bältet är den teknik som är värd mest (den väljs, steg 16.3.552)
     SIM.setAmount(s, 'rep', 5);
     SIM.iForradet(() => egenVedDel(s)); // familjerna har sin ved i förrådet, där den räknas, fast byns ved är över taket (bufferten per jag, steg 16.3.91): annars går de ut efter egna grenar
     SIM.arbetsTimme(s);
