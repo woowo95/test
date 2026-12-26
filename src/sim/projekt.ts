@@ -32,7 +32,7 @@ import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
 import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
-import { varnaVikt } from './seder';
+import { varnaVikt, vana } from './seder';
 import { SKOG, stamTill, fallTid, fellingTiles, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
 import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
@@ -667,10 +667,18 @@ function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
 // får noll timmar. Därför räknas också kön, i timmar (vantarMin): det största av de två, eftersom kön görs undan i den tid som mäts
 // (steg 16.3.598)
 const arbTimmar = (s: State, act: Act) => Math.max(s.arbTim?.[act] ?? 0, vantarMin(s, [act]) / 60);
+// familjens del av byns timmar i arbetet, efter vad var och en brukar göra (vanorna): ett eget spjut sparar bara tiden familjen själv jagar,
+// inte hela byns. Innan någon har en vana är delen familjens del av folket. Kunden (en tom lista) räknas som byn
+function famDel(s: State, act: Act, fam: readonly number[]) {
+  if (!fam.length) return 1;
+  let egna = 0, alla = 0, n = 0, m = 0;
+  for (const p of living(s)) if (!p.gast) { const v = vana(p, act), min = fam.includes(p.id); alla += v; n++; if (min) { egna += v; m++; } }
+  return alla > 0 ? egna / alla : m / Math.max(1, n);
+}
 // redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde.
-// Familjens eget redskap (fam) väger bara tiden som mätts: det som väntar är byns
+// Familjens eget redskap (fam) väger tiden familjen själv lägger på arbetet: det som väntar är byns
 export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => {
-  const andel = sparadAndel(s, act, k, fam), tim = andel > 0 ? fam ? s.arbTim?.[act] ?? 0 : arbTimmar(s, act) : 0;
+  const andel = sparadAndel(s, act, k, fam), tim = andel > 0 ? fam ? (s.arbTim?.[act] ?? 0) * famDel(s, act, fam) : arbTimmar(s, act) : 0;
   return a + tim * andel * PROJEKT_TAL.tidVarde;
 }, 0);
 // Stationen sparar tid på samma sätt (steg 16.3.548): timmarna om dygnet i varje handling som går fortare vid st (fart i STATIONER)
