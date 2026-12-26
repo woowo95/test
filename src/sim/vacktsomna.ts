@@ -4,7 +4,7 @@
 // byn själv ändrat sedan den byggts (talen i byn nu mot talen när den var byggd, lasRad) till raden, så att båda delarna finns kvar, och
 // teknikerna, tron och ledaren likadant (lasVackt, steg 16.3.353): det byn lärt sig, glömt, börjat tro på och den som leder
 // skrivs till raden, och det byn inte ändrat rörs inte. Tillgången per varugrupp räknas om ur rikedomen (radVaror). Sist sparas en minnesbild:
-// husen med väggarna, de gemensamma stationerna, gravarna, de heliga platserna, lagerplatserna med förrådets saker (steg 16.3.482), fälten och hagarna. Vid nästa väckning
+// husen med väggarna, de gemensamma stationerna, gravarna, de heliga platserna, lagerplatserna, också de vid stationerna och i husen (steg 16.3.597), med förrådets saker (steg 16.3.482), fälten och hagarna. Vid nästa väckning
 // byggs husen och stationerna ur minnesbilden först, på samma platser, och resten av det som fanns ligger kvar (återbygget, steg 11.13.22); resten byggs på nytt ur raden som vanligt (BYGGARE i vackt.ts)
 import type { Fn } from './byggnader';
 import type { GravStil } from './kvarlevor';
@@ -21,7 +21,8 @@ import { type Ting, tingOf } from './agande';
 import { State, useMap } from './typer';
 import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
 import { hagarOf, nyHage } from './hage';
-import { changed, fastZon, isStored, stacksOf } from './lager';
+import { changed, fastZon, isStored, stacksOf, type Zone } from './lager';
+import { stationerOf } from './stationer';
 import { groundOf } from './mark';
 import { fastaI, nyaFasta } from './vacktfasta';
 
@@ -30,6 +31,9 @@ export interface MinnesStation { k: string; x: number; y: number; rot?: 1; inne?
 // en hög i förrådet (steg 16.3.482): slaget, hur många, skicket och rutan. Tingen har ingen ruta: alla av ett slag står i en rad, med
 // skicket i snitt, men en behållare med något i har en egen rad med vätskan
 export type MinnesSak = [k: string, n: number, c: number, mer?: { x: number; y: number } | { inne: NonNullable<Ting['inne']> }];
+// en lagerplats som hör till en station eller ett hus (fastZon, steg 16.3.597): stationens slag och ruta, eller husets funktion och mått, och
+// platsen som den var. agd = den hör till den som äger huset (familjens förrådsrum)
+export type MinnesRuta = Omit<Zone, 'hus' | 'stn' | 'ag' | 'tom' | 'helTom' | 'sortTom'> & { vid: { k: string; x: number; y: number } | { fn?: string; x: number; y: number; w: number; h: number }; agd?: 1 };
 export interface VacktMinne {
   t: number;
   hus: { fn?: string; namn: string; x: number; y: number; w: number; h: number; rek?: Rek[]; rumFn?: Record<string, string>; vaggar: [number, number, string, string?][] }[]; // väggarna: x, y, material och dörren
@@ -37,6 +41,8 @@ export interface VacktMinne {
   gravar: { x: number; y: number; t: number; namn: string; stil: GravStil }[];
   heliga: { x: number; y: number; k: HeligSlag; t: number; om: string }[];
   lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap' | 'utlager'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
+  rutor?: MinnesRuta[]; // lagerplatserna vid stationerna och i husen (steg 16.3.597); saknas i ett äldre minne: då räknas alla ut på nytt
+  atgang?: State['actForbruk']; // det arbetet vid stationerna tagit ur förrådet, som avgör vad deras lagerplatser tar emot och om de finns kvar (stationAnv, steg 16.3.597)
   saker?: MinnesSak[]; // förrådets saker (steg 16.3.482); saknas i ett äldre minne: då dras allt ur radens tal
   // radens tal när byn somnade och dess tillgång per varugrupp och i husen, utan det världen gjort mot byn medan den var väckt (plundring, handel och
   // gåvor), som sakerna: skillnaden mot dem vid nästa väckning är det världen tagit och gett, och det byn använt och skaffat sedan dess
@@ -63,6 +69,14 @@ function minnesSaker(b: State): MinnesSak[] {
   for (const [k, q] of ting) ut.push([k, q.n, skick(q.c / q.n)]);
   return [...ut, ...fyllda];
 }
+// lagerplatserna vid stationerna och i husen, med det de hör till
+function minnesRutor(b: State): MinnesRuta[] {
+  return (b.lagren ?? []).flatMap(({ hus, stn, ag, tom: _t, helTom: _h, sortTom: _s, ...z }): MinnesRuta[] => {
+    const t = stationerOf(b).find(q => q.id === stn), h = housesOf(b).find(q => q.id === hus);
+    const vid = t ? { k: t.k, x: t.x, y: t.y } : h && { ...(h.fn ? { fn: h.fn } : {}), x: h.x, y: h.y, w: h.w, h: h.h };
+    return vid ? [{ ...z, vid, ...(ag !== undefined ? { agd: 1 as const } : {}) }] : [];
+  });
+}
 // minnesbilden ur byn: de färdiga husen (en utbyggnad som inte är klar är inget färdigt hus: bara husets egna väggar minns), gravarna och de heliga platserna som inte vanhelgats
 export function minnesbild(b: State, stationer: MinnesStation[]): VacktMinne {
   const delar = bitsOf(b);
@@ -76,6 +90,7 @@ export function minnesbild(b: State, stationer: MinnesStation[]): VacktMinne {
     gravar: (b.gravar ?? []).map(g => ({ x: g.x, y: g.y, t: g.t, namn: g.namn, stil: g.stil })),
     heliga: (b.heliga ?? []).filter(q => !q.skandad).map(q => ({ x: q.x, y: q.y, k: q.k, t: q.t, om: q.om })),
     lager: (b.lagren ?? []).filter(z => !fastZon(z)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, ...(z.namn ? { namn: z.namn } : {}), ...(z.slag ? { slag: z.slag } : {}), ...(z.prio !== undefined ? { prio: z.prio } : {}) })),
+    rutor: minnesRutor(b), ...(b.actForbruk ? { atgang: structuredClone(b.actForbruk) } : {}),
     saker: minnesSaker(b),
     falt: faltOf(b).map(f => { const p = byId(b, f.agare); return { x: f.x, y: f.y, w: f.w, dir: f.dir, n: f.n, ...(p ? { agare: p.name } : {}) }; }),
     hagar: hagarOf(b).map(h => ({ x: h.x, y: h.y, w: h.w, h: h.h })),
