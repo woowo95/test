@@ -372,7 +372,12 @@ function fjarran(s: State) {
 // ligger. Gången dit från där hen står och hem till byn går med hens fart. Några buskar nära byn kan då löna sig mot ett rikare
 // ställe långt bort, utan någon egen regel för dem
 export function turPerTimme(v: number, dit: number, hem: number, t: Tur) {
-  const R = turKrok.runda!, tat = Math.max(0, v) * (FYND.bar.saker ?? 1) / Math.max(1e-9, toppOf('samla')); // saker per ruta
+  return turTat(Math.max(0, v) * (FYND.bar.saker ?? 1) / Math.max(1e-9, toppOf('samla')), dit, hem, t);
+}
+// ... med tat saker per ruta. Det hen ser från där hen står räknas som det är, i sakerna som ligger där (tatVid), som när nästa mål
+// väljs: en plats som ser rik ut men är tom lockar inte. Förut valde den som just sett att platsen var tom samma plats igen (steg 16.3.565)
+function turTat(tat: number, dit: number, hem: number, t: Tur) {
+  const R = turKrok.runda!;
   if (!(tat > 0)) return 0;
   const n = Math.min(t.borda, tat * Math.PI * R.syn * R.syn), sak = R.plock + 1 / Math.sqrt(tat) / t.fart;
   return n / ((dit + hem) / t.fart + n * sak) * HOUR_S;
@@ -385,7 +390,14 @@ export function turRuta(n: number, dit: number, hem: number, t: Tur, tim: number
   return m / ((dit + hem) / t.fart + m / tim * HOUR_S) * HOUR_S;
 }
 // rundans tal (RUNDA i steg.ts, som sätter kroken: filen läses efter minne.ts)
-export const turKrok: { runda?: { plock: number; syn: number } } = {};
+// saker: hur många saker det ligger på en ruta för den som samlar (sakerLasare)
+export const turKrok: { runda?: { plock: number; syn: number }; saker?: (s: State) => (x: number, y: number) => number } = {};
+// sakerna per ruta inom synvidden runt (x, y)
+function tatVid(saker: (x: number, y: number) => number, x: number, y: number) {
+  const r = turKrok.runda!.syn; let n = 0, rutor = 0;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) { rutor++; n += saker(x + dx, y + dy); }
+  return n / rutor;
+}
 // det som är detsamma för alla platser personen väger (turFor i val.ts): bördan i saker och farten
 export interface Tur { borda: number; fart: number }
 // den plats personen väljer: det hen tror ger mest och inte är för långt bort; för samlaren det turen ger per timme med gången
@@ -397,8 +409,10 @@ export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: nu
     // samlaren (steg 12.1.203): turen räknas på det hen tror finns, utan rädslan; rädslan dras sedan ifrån som en kostnad och
     // slumpen läggs till, båda mätta mot den bästa turen bland platserna, så en fruktad plats utan fynd får sämre poäng än en tom
     // ett fynd på en enda ruta (vildboet, steg 12.1.263) väger efter vad rutan ger per timme: boet syns, så hen vet vad som finns där
+    const saker = turKrok.saker!(s);
     const tpt = cands.map(c => { const dit = Math.hypot(c.x + 0.5 - p.x, c.y + 0.5 - p.y), hem = c.d + smutsAvdrag(s, c.x, c.y), f = c.ruta && FYND[c.ruta];
-      return f ? turRuta(richness(s, c.ruta!, c.x + 0.5, c.y + 0.5) / f.topp * (f.saker ?? 1), dit, hem, tur, f.ruta!()) : turPerTimme(perceive(s, p, k, c.x, c.y, sight, u, syns, true), dit, hem, tur); });
+      return f ? turRuta(richness(s, c.ruta!, c.x + 0.5, c.y + 0.5) / f.topp * (f.saker ?? 1), dit, hem, tur, f.ruta!()) 
+        : sees(s, p, c.x, c.y, sight) ? turTat(tatVid(saker, c.x, c.y), dit, hem, tur) : turPerTimme(perceive(s, p, k, c.x, c.y, sight, u, syns, true), dit, hem, tur); });
     const ref = Math.max(1e-9, ...tpt);
     cands.forEach((c, i) => {
       const sc = tpt[i] - fear(s, p, areaOf(c.x, c.y)) * MINNE.radslaTur * ref + (rnd(s, 'val', p) - 0.5) * MINNE.valBrus * ref;

@@ -7650,6 +7650,23 @@ SCENARIER.flintavag = {
       klar(); // den som letar än när timmen är slut
       return { n, tur, onodig };
     };
+    // kvällen (by 1, dygn 0,5): elden brinner och ingen fryser, byn vill ha en flinta till förrådet, och hen står vid stenarna när
+    // mörkret börjar dra hemåt, men mindre än RUNDA.hem. All flinta där är redan plockad
+    const kvall = (b0: SIM.State) => {
+      const s = annanSlump(SIM.cloneState(b0), 0), p = s.people[0]!, lyss = valVakt.lyss;
+      klockan(s, 17); s.now += 50 * SIM.MIN; const slut = s.now + HOUR;
+      Object.assign(s.fire, { lit: true, fuel: 6, litAt: s.now });
+      Object.assign(p.pot, { nyfikenhet: 3, mod: 3 }); // försiktig: när det börjar mörkna drar det svagt hem
+      for (let i = 0; i < SIM.W * SIM.H; i++) (s.plockat ??= {})[`sten:${i}`] = { n: 1000, t: s.now };
+      const pigg = () => { for (const r of s.people) Object.assign(r, { hunger: 1, torst: 1, rest: 1, somn: 1, social: 1, toa: 1, warm: 1 }); SIM.setAmount(s, 'flinta', 0); };
+      pigg(); const f = SIM.flintSpot(s, p)!; p.x = f.x; p.y = f.y;
+      p.task = { act: 'samla', phase: 'do', sok: 'flinta', tx: f.x, ty: f.y, until: s.now + HOUR, carry: 0, why: '' }; SIM.touch(s);
+      let n = 0, letat = 0; const drag: number[] = [], sista = { act: '' };
+      valVakt.lyss = (b, r, fore) => { lyss?.(b, r, fore); if (b === s && r === p) { sista.act = p.task?.act ?? ''; if (letar(p)) n++; } };
+      try { while (s.now < slut) { pigg(); const t0 = s.now, l = letar(p); if (p.task && l) drag.push(SIM.rundDrag(s, p, p.task).ut); SIM.step(s, SIM.nastaSteg(s)); if (l) letat += (s.now - t0) / SIM.MIN; } } finally { valVakt.lyss = lyss; }
+      return { n, letat, sista: sista.act, svagt: drag.length > 0 && drag.every(d => d > -SIM.RUNDA.hem && d < 0), min: Math.min(...drag), max: Math.max(...drag) };
+    };
+    const k = byar.map(kvall);
     const h = byar.map(b => timme(b, 'hem')), g = byar.map(b => timme(b, 'tander')), u = byar.map(b => timme(b)), o = byar.map(b => timme(b, undefined, true));
     const rad = (r: typeof u) => r.map(q => `${q.n} val${q.tur.map(d => ` (${d.min.toFixed(1)} min${d.fann ? ', fann flinta' : ''})`).join('')}`).join('; ');
     return [
@@ -7659,6 +7676,7 @@ SCENARIER.flintavag = {
       [`ingen har någon flinta: den som fryser letar (${utan.n} av ${utan.av})`, utan.n >= 0.8 * utan.av],
       [`på en timme letar ingen medan den andra bär hem flintan (${h.map(q => q.onodig).join(', ')}) eller tänder med den (${g.map(q => q.onodig).join(', ')})`, [...h, ...g].every(q => q.onodig === 0)],
       [`utan flinta på väg letar hen tills hen hittar en (${rad(u)})`, u.every(q => q.n > 0 && q.n <= 3 && q.tur.some(d => d.fann) && q.tur.every(d => d.fann || d.min >= 3))],
+      [`sent på dagen, när det drar svagt hemåt (${k.map(q => `${q.min.toFixed(3)} till ${q.max.toFixed(3)}`).join(', ')}) och inget syns vid stenarna, letar hen vidare och väljer om högst ett par gånger på en timme (${k.map(q => `${q.n} val, letar ${q.letat.toFixed(0)} min${q.sista ? ', sist ' + q.sista : ''}`).join('; ')})`, k.every(q => q.svagt && q.n <= 3) && k.filter(q => q.letat >= 30).length >= 5], // (någon kan få en annan lust, som att gå till stranden)
       [`finns ingen att hitta letar hen passet ut och väljer om högst ett par gånger på en timme (${rad(o)})`, o.every(q => q.n > 0 && q.n <= 3 && q.tur.length > 0 && q.tur.every(d => !d.fann && d.min >= 3))],
     ];
   },

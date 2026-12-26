@@ -1588,6 +1588,7 @@ function sakerLasare(s: State, tk: Task): (x: number, y: number) => number {
 }
 // sakerna på marken utan en samlare (för bilden, ui/vaxter.ts och terrang.ts): det som samlas (bär, rötter och svamp) eller grenarna
 const SAMLAR: Record<'samla' | 'grenar', Task> = { samla: { act: 'samla', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, why: '' }, grenar: { act: 'ved', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, why: '' } };
+turKrok.saker = s => sakerLasare(s, SAMLAR.samla); // det samlaren ser när hen väljer plats (pickSpot i minne.ts)
 export const sakerPaMarken = (s: State, slag: 'samla' | 'grenar', x: number, y: number) => sakerPaRutan(s, SAMLAR[slag], x, y);
 export const sakerPa = (s: State, tk: Task, x: number, y: number) => sakerPaRutan(s, tk, x, y).reduce((a, q) => a + q.n, 0);
 // ett plock (steg 9.2.55): en sak tas från rutan, den som det finns mest av. Svarar med slaget, eller undefined om rutan är tom
@@ -1633,6 +1634,7 @@ function drag(s: State, p: Person, tk: Task) {
   // ut: hur mycket det drar utåt (negativt hemåt); radsla: rädslan vid en ruta, som nastaMal räknar med
   return { ut, radsla };
 }
+export const rundDrag = drag; // samma svar för scenarierna (drag är också stationernas, station.ts)
 // det en ruta ger på rundan, 0–1 (steg 4.5.6.3): bären och rötterna efter vad som finns kvar, grenarna i skogen, och för den
 // som letar stenar eller flinta närheten till stenarna (som forageItems i eld.ts)
 function rutVarde(s: State, tk: Task): (x: number, y: number) => number {
