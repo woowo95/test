@@ -41,7 +41,7 @@ import { RECEPT } from './recept';
 import { stepBlotVed } from './blotved';
 import { stepUppvaxt, upplev } from './uppvaxt';
 import { dromTecken, stepReligion, tecken } from './religion';
-import { vagKallelse } from './kallelse';
+import { samlingKrok, vagKallelse } from './kallelse';
 import { stepMotgang } from './motgang';
 import { stepTorka } from './torka';
 import { stepFlod } from './flod';
@@ -464,7 +464,7 @@ MEDAN.torka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'to
 MEDAN.roka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'roka'), 'rokeri'); // rökeriet (matlagning.ts, steg 9.6.8)
 // redskap som görs och träd som fälls: arbetet sparas om det avbryts (paborjat.ts)
 for (const a of GOR_ACTS) { MEDAN[a] = workHalf; KLAR[a] = (s, p, t) => { if (finishHalf(s, p, t)) nastaRedskap(s, p, t); }; } // och ett till i samma pass (val.ts)
-MEDAN.besok = (s, p, t) => { if (t.med === undefined && !t.skiljs) besokFramme(s, p, t); }; // gästen väntar på vännen, som gör klart först
+MEDAN.besok = (s, p, t) => { if (t.med === undefined && !t.skiljs) besokFramme(s, p, t); }; // gästen väntar på vännen, som gör klart först (vantarPa)
 MEDAN.falla = workHalf;
 MEDAN.grava = gravaMedan; // gropen finns kvar om grävaren avbryts (grav.ts)
 MEDAN.resa = (s, p, t) => { if (!hamtaForst(s, p, t)) resaSteg(s, p, t); }; // (den som står vid samlingsplatsen när packningen börjar hämtar sin del först, steg 12.1.8) // resenären vid samlingsplatsen och vid kanten (resa.ts, steg 11.5.5)
@@ -1381,18 +1381,19 @@ function arrive(s: State, p: Person, tk: Task) {
 
 // gästen är framme: vännen samtalar med hen (med på båda, som i samtalMed). Den som gör något annat väger besöket mot det, som andra
 // kallelser (vagKallelse i kallelse.ts, steg 16.3.499), i fönstret besöket varar: hen lägger det åt sidan, eller gör klart först medan
-// gästen väntar och frågan ställs igen (MEDAN.besok), eller har inte tid. Är vännen inte längre vaken hemma går gästen
+// gästen väntar och kommer sedan genom raden gast under Tillfälle, eller har inte tid. Är vännen inte längre vaken hemma går gästen
 function besokFramme(s: State, p: Person, tk: Task) {
   const q = tk.ref !== undefined ? byId(s, tk.ref) : undefined;
   if (!q || !alive(q) || !vakenHemma(s, q) || q.task!.med !== undefined && q.task!.med !== p.id) { tk.until = s.now; return; }
   if (q.task!.act !== 'samtal') {
-    const svar = vagKallelse(s, q, { skala: VAL.nattBesok, fonster: { spel: 1, fran: s.now, till: tk.until }, spot: q }), dark = q.task!.dark;
+    tk.vantarPa = q.id;
+    const svar = vagKallelse(s, q, samlingKrok.av(s, q, 'gast')), dark = q.task!.dark;
     if (svar === 'nej') { tk.until = s.now; return; }
     if (svar === 'sen') { tk.ensam = 0; return; } // väntar på vännen
     avbryt(s, q);
     q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: tk.until, carry: 0, why: `${p.name} hälsar på`, dark, poang: 0 };
   }
-  tk.med = q.id; q.task!.med = p.id;
+  tk.med = q.id; q.task!.med = p.id; tk.vantarPa = undefined;
   count(s, 'besok framme');
 }
 // det ett arbete för byn ger, per handling. y = det platsen gav den här biten (takten gånger platsens värde rich), rd = redskapet

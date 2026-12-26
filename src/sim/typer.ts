@@ -229,6 +229,7 @@ export interface Task {
   kom?: Record<string, number>; // var materialet till bygget kom ifrån (bygg.ts)
   fron?: true; // plockar vilda frön (raden fron i valet, steg 13.8.7): räknas för sig, inte bland matens arbetare
   eldText?: true; // skälet sades vid elden: slocknar elden byts orden mot var hen är (steg.ts, steg 15.1.5)
+  vantarPa?: number; // besok: gästen är framme och väntar på att vännen (id) ska ha tid (raden gast i val.ts, steg 16.3.499)
   poang?: number; valt?: number; // arbetets poäng när det valdes (0 = inget arbete, som en promenad) och tiden då uppgiften började: vägs mot en samling hen kallas till (kallelse.ts, steg 16.3.499)
   nod?: number; // de farliga behoven när uppgiften valdes (farligaBehov i val.ts, steg 15.1.4 och 15.1.181): bara när de ändras avbryter nöden den
   sok?: true | 'sten' | 'flinta'; // letar flinta eller stenar vid stenarna: blir platsen tom fortsätter man ändå i stället för att gå hem (steg.ts, workStep)

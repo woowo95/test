@@ -762,6 +762,9 @@ export interface Arbete {
 // och hur nära tidsfönstret stänger (fonsterVikt i tid.ts, som tillsynen vid milan). Inget fönster för p: raden gäller inte
 const tillPoang = (c: Ctx, skala: number, fonster: (s: State, p: Person) => Fonster | undefined) => { const f = fonster(c.s, c.p); return f ? skala * fonsterVikt(c.s.now, f) : 0; };
 const samling = (skala: () => number, fonster: (s: State, p: Person) => Fonster | undefined): Pick<Arbete, 'poang' | 'samling'> => ({ samling: { skala, fonster }, poang: c => tillPoang(c, skala(), fonster) });
+// gästen som är framme hos p och väntar på att hen ska ha tid; fönstret är besöket
+const gastSomVantar = (s: State, p: Person) => living(s).find(g => g.task?.vantarPa === p.id && g.task.until > s.now);
+const gastFonster = (s: State, p: Person): Fonster | undefined => { const t = gastSomVantar(s, p)?.task; return t && { spel: 1, fran: t.valt ?? s.now, till: t.until }; };
 // raderna på Förbättra med poäng (steg 10.2.3). Varje rad säger vad den skulle göra (kandidat: poängen och det som görs) eller
 // inget. Kandidaten räknas en gång per val (Ctx.fb), så att poängen och valet blir samma sak. act: handlingen kandidaten gör,
 // när raden vet den; en station vars eld redan brinner gör den mer lockande (eldLockar i stationseld.ts, steg 16.3.132)
@@ -1002,6 +1005,8 @@ export const ARBETEN: readonly Arbete[] = [
     if (!l) return false;
     set(v, l.act, l.why); v.spot = l.spot; v.dur = l.dur; v.ref = l.ref; v.tool = l.tool; return true;
   } },
+  // vännen som hälsar på och väntar (steg 16.1.141 och 16.3.499, besokFramme i steg.ts): den som gjort klart det hen höll på med samtalar med gästen
+  { id: 'gast', niva: 3, ...samling(() => VAL.nattBesok, gastFonster), prova: ({ s, p, v }) => { const g = gastSomVantar(s, p); if (!g) return false; v.spot = { x: p.x, y: p.y }; v.dur = g.task!.until - s.now; return set(v, 'samtal', `${g.name} hälsar på`); } },
   // tillsynen vid en kolmila (steg 12.2.2, brann.ts): ett Tillfälle när tiden för tillsynen är inne
   { id: 'passa', niva: 3, poang: ({ s, p }) => { const b = passaVal(s, p); return b ? VAL.tillPassa * passaVikt(s, b.b, b.n) : 0; }, prova: ({ s, p, v }) => { const b = passaVal(s, p); if (!b) return false; projektVal(v, passaUppgift(b), 'Det är dags att se till kolmilan'); return true; } },
   // 4 Grundbehov (toa, värme, vatten, vila, mat), vägda med poäng (steg 13.8.10). En lat person tillgodoser dem tidigare än en flitig

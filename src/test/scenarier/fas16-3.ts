@@ -16391,7 +16391,7 @@ function kallelseBy(fro: number, kl: number) {
   for (const q of living(s)) { q.pot.styrka = q.pot.smidighet = 20; q.hunger = q.torst = q.rest = q.social = q.toa = q.warm = 1; }
   // de andra är långt inne i ett pass de inte lämnar
   for (const q of andra) q.task = { act: 'hantverk', phase: 'do', tx: q.x, ty: q.y, until: s.now + 40 * SIM.MIN, valt: s.now - SIM.HOUR, poang: 20, carry: 0, dark: !SIM.isLight(s.now) };
-  const mitt = SIM.bynsMitt(s), n = Math.floor(SIM.capacity(s, bar) / Math.max(1e-6, SIM.viktOf('grenar')));
+  const mitt = SIM.bynsMitt(s), n = Math.floor(SIM.iBorda('grenar', SIM.capacity(s, bar)));
   const t: SIM.Task = { act: 'ved', phase: 'back', tx: 0, ty: 0, until: s.now + 30 * SIM.MIN, valt: s.now - 30 * SIM.MIN, poang: 7, carry: 0, items: { grenar: n }, ag: { grenar: { [bar.id]: n } }, dark: !SIM.isLight(s.now), why: 'Byn behöver ved' };
   const hem = SIM.backSpot(s, t); t.tx = hem.x; t.ty = hem.y;
   const pa = (r: number, v0: number) => { for (let k = 0; k < 64; k++) { const v = v0 + k * Math.PI / 32, sp = SIM.freeNear(s, hem.x + Math.cos(v) * r, hem.y + Math.sin(v) * r); if (Math.abs(Math.hypot(sp.x - hem.x, sp.y - hem.y) - r) < 2 && SIM.gangKrok.tid(s, bar, sp, hem) < 90 * SIM.SEC) return sp; } return { x: mitt.x, y: mitt.y }; };
@@ -16416,6 +16416,7 @@ function kallelseProv(fro: number, kl: number, kalla: (s: SIM.State, p: SIM.Pers
   return { avst, n, kallat, kvar, genast, hemma, hinner: lamnat !== undefined && lamnat + dit <= sist, kom };
 }
 SCENARIER.bordaochmatch = {
+  lang: true,
   text: 'Steg 16.3.499: den som är mitt i ett arbete väger det mot samlingen hen kallas till (Tillfälle i fliken Människan, Samlingar i fliken Samhället). I tio byar ropar någon till match, och i tio kallar någon till ett framträdande, medan en bybo är på väg hem med full börda och en annan just gått ut: bördan kommer hem i alla, den som hinner är sedan med, och den som just gått ut går dit genast. Den som är långt inne i ett värdefullt pass tackar nej, den som snart är klar gör klart först, och jakten och besöket ställer samma fråga',
   env: { BALANS: 'sport.folj=100,framtradande.med=100' }, // alla som hör vill komma: här prövas det de gör sedan
   kor: () => {
@@ -16436,6 +16437,21 @@ SCENARIER.bordaochmatch = {
     ut.push([`den som just börjat går nu (${v.borjat}), den som är mitt i ett värdefullt pass tackar nej (${v.langt}), den som snart är klar gör klart först (${v.snart}), ett litet arbete läggs åt sidan (${v.litet}) och en promenad också (${v.promenad})`, v.borjat === 'nu' && v.langt === 'nej' && v.snart === 'sen' && v.litet === 'nu' && v.promenad === 'nu']);
     const borta = { ...m, spot: SIM.freeNear(s, 2, 2) }, langt = { ...borta, fonster: { ...m.fonster, till: s.now + SIM.SEC } }, iv = svar(0, 40, 7, {}, { ...langt, fonster: { ...langt.fonster, ivag: true } });
     ut.push([`den som inte hinner fram tackar nej (${svar(0, 40, 7, {}, langt)}), och till jakten räcker det att ge sig av i tid (${iv})`, svar(0, 40, 7, {}, langt) === 'nej' && iv === 'nu']);
+    // besöket: gästen är framme hos en vän som arbetar i sitt hus. Vännen som snart är klar gör klart först och samtalar sedan, den som just
+    // börjat lägger arbetet åt sidan, och hos den som är mitt i ett värdefullt pass går gästen
+    const hus = testBy(5, b => living(b).some(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen && !!SIM.bedFor(b, q) && !!SIM.roomAt(b, SIM.bedFor(b, q)!.x, SIM.bedFor(b, q)!.y)));
+    const besok = (gjort: number, kvar: number) => {
+      const h = SIM.cloneState(hus); klockan(h, 21); tandEld(h);
+      const vu = living(h).filter(q => SIM.ageOf(q, h.now) >= SIM.ALDER.vuxen), van = vu.find(q => { const b = SIM.bedFor(h, q); return b && SIM.roomAt(h, b.x, b.y); })!, gast = vu.find(q => q !== van)!, b = SIM.bedFor(h, van)!;
+      for (const q of [van, gast]) { q.hunger = q.torst = q.rest = q.social = q.toa = q.warm = 1; q.x = b.x; q.y = b.y; }
+      const arb: SIM.Task = { act: 'hantverk', phase: 'do', tx: b.x, ty: b.y, until: h.now + kvar * SIM.MIN, valt: h.now - gjort * SIM.MIN, poang: 2, carry: 0, dark: !SIM.isLight(h.now) };
+      van.task = arb; gast.task = { act: 'besok', phase: 'go', tx: b.x + 0.6, ty: b.y, until: h.now + 20 * SIM.MIN, valt: h.now, poang: 0, carry: 0, ref: van.id, dark: !SIM.isLight(h.now), why: '' };
+      const g0 = gast.task; let slutade = -1, ihop = -1, gick = -1;
+      for (let i = 0; i < 600; i++) { SIM.step(h, 2); const m = i * 2 / 60; if (slutade < 0 && van.task !== arb) slutade = m; if (ihop < 0 && gast.task?.med === van.id && van.task?.med === gast.id && van.task.act === 'samtal') ihop = m; if (gick < 0 && gast.task !== g0) gick = m; }
+      return { slutade, ihop, gick };
+    };
+    const bs = besok(30, 4), bn = besok(0, 40), bl = besok(30, 30);
+    ut.push([`gästen hos den som är klar om fyra minuter väntar (vännen slutade efter ${bs.slutade.toFixed(1)} minuter och samtalade efter ${bs.ihop.toFixed(1)}), den som just börjat samtalar genast (${bn.ihop.toFixed(1)}), och den som är mitt i ett pass arbetar vidare (gästen gick efter ${bl.gick.toFixed(1)}, samtal ${bl.ihop < 0 ? 'aldrig' : bl.ihop.toFixed(1)})`, bs.slutade > 3 && bs.ihop >= bs.slutade && bs.ihop < 6 && bn.ihop >= 0 && bn.ihop < 0.5 && bl.gick >= 0 && bl.gick < 0.5 && bl.slutade !== 0]);
     // valet sparar poängen och tiden på uppgiften
     const w = rikDag(4); setFood(w, 5); SIM.setAmount(w, 'ved', 5); w.arbBehov = undefined; for (const q of living(w)) { q.task = undefined; SIM.chooseTask(w, q); }
     const arb = living(w).filter(q => q.task && SIM.isWork(q.task.act) && q.task.fyller);
