@@ -90,7 +90,7 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 // hur många av saken k p bär i händerna på en tur (det tunga: så många som ryms, steg 10.10.2)
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
-import { garAttNa, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf } from './lager';
+import { garAttNa, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
 import { LIV, dodVal } from './liv';
 import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
@@ -223,7 +223,7 @@ export const VAL = balans('val', {
   // nyfikenheten och sedvanan) och pyssla med ett eget projekt
   hantSlakt: 1, hantRensa: 0.9, hantTorka: 0.6, hantGrilla: 0.5, hantLara: 0.4, hantForsok: 0.5, hantProjekt: 0.3,
   torkPabud: 0.6, // ledarens påbud om torkat ändrar chansen att torka så mycket (-1 till 1, steg 3.5.2, styre.ts)
-  prospektMin: 0.05, prospektMax: 1.3, // hur mycket platserna ger just nu räknas mellan dessa
+  prospektMin: 0.05, prospektMax: 1.3, // hur mycket platserna ger just nu räknas mellan dessa; det minsta bara när inget matarbete ger något just nu (steg 16.3.581)
   // fritid (leisure): vikter (ju större desto oftare), u = hur akut byn behöver arbete
   vilaVikt: 2, vilaLat: 0.6, // vila: per saknad vila, plus för den lata ...
   vilaDag: 0.7, // ... och på dagen växer lusten lite i taget när vilan är under detta (steg 13.8.11): vikten är VilaVikt gånger (1 − vilan / VilaDag),
@@ -1731,18 +1731,34 @@ export function varansKvar(s: State, p: Person, act: Act, pavag = 0) {
   const k = ACTS[act].ger;
   return k && arMaterial(k) ? materialKvar(s, p, k, pavag) : 1;
 }
-// det de andra har på väg in av k (fylla_, tekniken, maten och veden)
-const pavagAv = (s: State, p: Person, k: string, barBara = false) => living(s).reduce((n, q) => n + (q !== p ? pavagHos(s, q, barBara)[k] ?? 0 : 0), 0);
+// det som är på väg in av k (fylla_, tekniken, maten och veden)
+const pavagAv = (s: State, p: Person, k: string, barBara = false) => pavagIn(s, p, h => h[k] ?? 0, barBara);
+// allt på väg in i förrådet, räknat med tal: det de andra bär eller är ute efter, och det som ligger utanför lagret och ska bäras in (steg
+// 16.3.578). Den som ska hämta en sådan hög bär den inte än, så den räknas en gång
+function pavagIn(s: State, p: Person, tal: (h: Record<string, number>) => number, barBara: boolean) {
+  const ute: Record<string, number> = {}, hog = attBaraIn(s); for (const k in hog) somMat(ute, k, hog[k]!);
+  return living(s).reduce((n, q) => n + (q !== p && q.task ? tal(pavagHos(s, q, barBara)) : 0), tal(ute));
+}
+// n av slaget k läggs till ut; ett djur räknas som maten det blir. Svarar hur mycket mat det är
+function somMat(ut: Record<string, number>, k: string, n: number) {
+  const av = matAv(k), sl = Object.keys(av); let mat = 0;
+  for (const j of sl) { ut[j] = (ut[j] ?? 0) + n * av[j]!; mat += n * av[j]!; }
+  if (!sl.length) ut[k] = (ut[k] ?? 0) + n;
+  return mat;
+}
 // det q har på väg in i förrådet (steg 16.3.480): det hen redan bär, eller det hen är ute efter om det är mer, aldrig båda. Hen kan
 // komma hem med mindre, så det är högst en börda: så mycket hen kan bära av det turen gäller (och högst det stammen har kvar), eller
 // maten som arbetet med redskapet brukar ge på den tid som är kvar av passet (perTimme). Ett djur räknas som maten det blir.
-// Det som hämtats ur förrådet till ett arbete är inte på väg in
+// Det som hämtats ur förrådet till ett arbete är inte på väg in. Den som flyttar högar (fältet flyttar) har det hen bär på väg in: det som
+// lyftes i förrådet räknas som det räknades där, så att förrådet inte ser mindre ut medan högen flyttas (steg 16.3.578)
 const INGET: Record<string, number> = {};
 function pavagHos(s: State, q: Person, barBara = false): Record<string, number> {
   const t = q.task, d = t && ACTS[t.act];
-  if (!t || !d || !(d.behov || d.arbete && d.ger) || t.hamta || t.hamtad || t.site) return INGET;
-  const ut: Record<string, number> = {}, bar = loadOf(t), mat = matTur(t); let burenMat = 0;
-  for (const k in bar) { const av = matAv(k), sl = Object.keys(av); for (const j of sl.length ? sl : [k]) { const n = bar[k]! * (av[j] ?? 1); ut[j] = (ut[j] ?? 0) + n; if (sl.length) burenMat += n; } }
+  if (!t || !d || !(d.behov || d.arbete && d.ger || d.flyttar) || t.hamta || t.hamtad || t.site) return INGET;
+  const bar = loadOf(t); if (t.urForradet) return bar;
+  const ut: Record<string, number> = {}, mat = matTur(t); let burenMat = 0;
+  for (const k in bar) burenMat += somMat(ut, k, bar[k]!);
+  for (const h of kastHamtar(t)) burenMat += somMat(ut, h.k, h.n); // det fällda djuret som ligger kvar är hens
   if (barBara || t.phase === 'back') return ut; // på väg hem: det hen bär
   if (mat) {
     const n = perTimme(s, t.act, t.tool) * Math.max(0, t.until - s.now) / HOUR; if (n <= burenMat) return ut;
@@ -1758,12 +1774,10 @@ function pavagHos(s: State, q: Person, barBara = false): Record<string, number> 
 const anar = (s: State, p: Person) => p.varsel ? varselSamla(s, p) : 0;
 // byn har mindre av resursen k än sin buffert, också med det som bärs dit (bar, i dygn): samma gräns som jagVikt frågar när någon väljer
 const underByns = (s: State, p: Person, k: Resurs, bar = 0) => { const R = FORRADSMAL[k], a = s.delning?.andel ?? 1; return r3(R.haller(s)) * R.bynsAndel(s) + bar * a < buffert(s, k, anar(s, p)) * a; };
-// det de andra har på väg in av resursen k, i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller); barBara =
+// det som är på väg in av resursen k (pavagIn), i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller); barBara =
 // bara det de redan bär (turenFyllt)
 function pavagDygn(s: State, p: Person, k: Resurs, barBara = false) {
-  let n = 0;
-  for (const q of living(s)) if (q !== p && q.task) n += iResurs(k, pavagHos(s, q, barBara));
-  return n / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
+  return pavagIn(s, p, h => iResurs(k, h), barBara) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 }
 const iResurs = (k: Resurs, h: Record<string, number>) => { const { slag, per } = FORRADSMAL[k].behov(); let n = 0; for (const j in h) if (slag.includes(j)) n += h[j]! * (per?.[j] ?? 1); return n; };
 // resursen materialet k också är (grenarna är bränsle): över sin egen buffert tar det av samma plats och har samma lyxtak
@@ -1786,14 +1800,17 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
 // så fullt räknar den som väljer turen med att förrådet blir, med det de andra har på väg in (fyller i uppgiften). Avrundat uppåt, för
 // den sparade byn har tre decimaler
 const raknarMed = (s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>) => Object.fromEntries(fyllmatt(s, p, t, INGET, false).map(m => [m.id, Math.ceil(m.har * 1000) / 1000]));
-// fylld (steg 16.3.480): det som ligger i förrådet nu, det som bärs dit (av de andra och av p) och en sak till går över taket. Då går p
-// hem med det hen har, i stället för att fylla händerna, och går inte ut igen. Taket är mjukt (steg 10.2.4): den som valt turen fast
-// förrådet redan var fullt, eller skulle bli det av det de andra är ute efter, räknade med det (fyller), och för hen är det fullt när en sak till har
-// kommit. Så slutar ingen tur för det valet redan visste. Bara turen som valts för att fylla förrådet frågar: den som är ute för
-// något annat (en teknik, ett bygge, tändmaterialet) går sitt pass ut
+// fylld (steg 16.3.480, 16.3.578): det som ligger i förrådet nu, det som är på väg in (det de andra redan bär och det som ska bäras in från
+// marken), det p själv bär och en sak till går över taket. Då går p hem med det hen har, i stället för att fylla händerna. Den som inget har
+// än räknar med det valet redan visste (fyller): valdes turen fast förrådet var fullt, eller skulle bli det av det de andra är ute efter, får
+// hen ta en sak, så att ingen går hem tom för det. Bara turen som valts för att fylla förrådet frågar: den som är ute för något annat (en
+// teknik, ett bygge, tändmaterialet) går sitt pass ut
 export function turenFyllt(s: State, p: Person, t: Task) {
   const f = t.fyller; if (!f) return false;
-  return fyllmatt(s, p, t, pavagHos(s, p, true), true).some(m => m.har + m.bar + m.en > Math.max(m.tak, (f[m.id] ?? 0) + m.en) + 1e-9);
+  return fyllmatt(s, p, t, pavagHos(s, p, true), true).some(m => {
+    const harEn = m.bar > 0 && m.bar >= m.en - 1e-9;
+    return m.har + m.bar + m.en > (harEn ? m.tak : Math.max(m.tak, (f[m.id] ?? 0) + m.en)) + 1e-9;
+  });
 }
 // byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel),
 // och lyxtaket på samma skala (takBy, aldrig större än matlagret rymmer, steg 16.3.90)
@@ -1822,7 +1839,20 @@ export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: numbe
   const nod = b * (R.egenFull ?? 1), jag = R.jagDygn(s, p), wJag = jag < nod ? FORRAD.behovTomt - jag / nod * (FORRAD.behovTomt - R.min) : 0;
   const wFam = fam < malFam ? under(fam, malFam) : 0;
   // den egna vikten: personens eller familjens, den största, och dygnen den räknas med
-  return { delas, by, harBy, malBy, takBy, wBy, fam, wFam, jag, wJag, wEgen: Math.max(wJag, wFam), egen: wJag >= wFam ? jag : fam };
+  // och hur tomt förrådet är, byns och det egna: 1 när inget finns kvar, 0 vid bufferten
+  const tomt = (x: number, mal: number) => x < mal ? clamp(1 - x / mal, 0, 1) : 0;
+  return { delas, by, harBy, malBy, takBy, wBy, tomBy: tomt(by, malBy), fam, wFam, jag, wJag, wEgen: Math.max(wJag, wFam), egen: wJag >= wFam ? jag : fam, tomEgen: wJag >= wFam ? tomt(jag, nod) : tomt(fam, malFam) };
+}
+// hur mycket mer maten väger när en timme ger lite (steg 16.3.581): ger = det en timme i det bästa matarbetet ger mot en rik trakt (1), tom =
+// hur tomt förrådet är. Vid bufferten räknas hela skillnaden: ger en timme lite kan maten vänta. Den som inget har måste äta ändå, så ju
+// tommare förrådet är, desto mindre spelar det in, och vid ett tomt förråd väger maten hela behovet, som veden gör. Vilket matarbete det
+// blir avgörs som förut av vad vart och ett ger. Finns ingen mat att skaffa just nu (ger 0) ändras inget
+export const nodVikt = (ger: number, tom: number) => ger > 0 && ger < 1 ? Math.pow(ger, -tom) : 1;
+// hur stor del av det arbetet w annars ger som går att få just nu: årstiden, inget genom isen utan hål (is.ts), och undefined när vädret
+// stoppar arbetet (inget fiske i storm, steg 6.1.12)
+function delNu(s: State, p: Person, w: Act, ai: number): number | undefined {
+  const d = ACTS[w], vatten = d.vid === 'vatten';
+  return vatten && !vaderTillater(s, 'lugnt') ? undefined : d.sasong![ai] * (vatten && !naSjon(s, p) ? 0 : 1);
 }
 function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: number, fara: Faror) {
   // en försiktig by vill ha större förråd, och ledarens påbud drar åt sitt håll (steg 3.5.2, styre.ts)
@@ -1856,10 +1886,15 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   const radBast = (k: keyof Dag['rad'], act: Act, sc: number, ex = 0) => { const r = rad[k]; const ny = wFood * sc + ex, fore = wFood * r.sc + (r.ex ?? 0); if (k === 'mat' && ny !== fore ? ny > fore : sc > r.sc) rad[k] = ex ? { act, sc, ex } : { act, sc }; };
   const samlaV = grundvarde(ACTS.samla.ger!);
   const ppl = living(s);
+  // det hen tror att platserna ger, och den delen av det som går att få just nu (delNu). Golvet (prospektMin) gäller bara när inget
+  // matarbete ger något just nu: då letar hen. Annars gick hen till ett snår hen vet är tomt i stället för att jaga eller fiska (steg 16.3.581)
+  const tror: Partial<Record<Act, number>> = {}, nu: Partial<Record<Act, number>> = {}, ger: Partial<Record<Act, number>> = {};
+  for (const w of WORK) { nu[w] = delNu(s, p, w, ai); if (ACTS[w].resurs) tror[w] = prospectFor(s, p, ACTS[w].resurs as Kind); }
+  const ingenMat = !WORK.some(w => ACTS[w].behov === 'mat' && (nu[w] ?? 0) > 0 && (tror[w] ?? 1) > 0);
   for (const w of WORK) {
     // behovet, tändmaterialet och vattnet står i handlingens rad (ACTS i handlingar.ts, steg 2.12.3)
-    const d = ACTS[w], need = vikt[d.behov!];
-    if (d.vid === 'vatten' && !vaderTillater(s, 'lugnt')) continue; // inget fiske i storm (steg 6.1.12)
+    const d = ACTS[w], need = vikt[d.behov!], season = nu[w];
+    if (season === undefined) continue; // vädret stoppar det
     const tinder = !!d.tand && wTand > 0;
     // nytta för byn; det platserna har kvar väger också in hur mycket de ger just nu, och att fiske med händerna ger lite
     // den som redan arbetar med raden väger den med platsen där hen står, inte med den bästa hen känner till (steg 15.1.132); en
@@ -1869,8 +1904,8 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // matens rader vägs efter vad en timme ger med gången (steg 15.1.212, mattimme.ts): det byn burit hem per timme i arbetet med
     // redskapet hen tar, mot samlandet med händerna; andra arbeten efter redskapets ger
     const rt = d.behov === 'mat' && d.resurs ? redskapFor(s, p, w, fara) : undefined;
-    const yieldR = !d.resurs ? 1 : clamp(har ?? prospectFor(s, p, w as Kind), VAL.prospektMin, VAL.prospektMax) * (d.vid === 'vatten' && !naSjon(s, p) ? 0 : 1) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara)); // genom isen bara med ett hål (is.ts)
-    const yieldF = tinder ? 1 : yieldR, season = d.sasong![ai];
+    const yieldR = !d.resurs ? 1 : clamp(har ?? tror[w]!, ingenMat ? VAL.prospektMin : 0, VAL.prospektMax) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara));
+    const yieldF = tinder ? 1 : yieldR;
     // maten som har det p eller någon p pratat med saknar är mer värd att hämta, efter hur stor bristen är (onskan, steg 2.6.2, 16.3.403)
     // och efter all mat arbetet ger med redskapet hen tar (matFangst i mattimme.ts)
     const onsk = rt ? onskan(p, matFangst(s, w, rt.tool), s.now) : 1;
@@ -1888,9 +1923,14 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     burg = Math.max(burg, col);
     if (sc > bs) { bs = sc; best = w; }
     if (tinder) radBast('tand', w, like);
-    radBast(d.behov!, w, (!d.resurs ? 1 : season * yieldR * onsk) * like, ext * like);
+    ger[w] = !d.resurs ? 1 : season * yieldR * onsk;
+    radBast(d.behov!, w, ger[w]! * like, ext * like);
   }
-  return { best, burg, wBy, wEgen, wFood, egen: mj.egen, fdBy, fdHar: mj.harBy, malBy, wWood, wdBy: vj.by, wdHar: vj.harBy, vedMalBy: vj.malBy, wVedEgen, vedEgen: vj.egen, wTand, rad };
+  // matens vikt för alla raderna som ger mat, när förrådet är tomt (nodVikt), och i hur akut byn behöver arbete (burg). Den som bara kan
+  // leta (golvet) har ingen mat att skaffa, och då är vikten som förut
+  const matGer = ingenMat ? 0 : ger[rad.mat.act] ?? 0, nodBy = nodVikt(matGer, mj.tomBy), nodEgen = nodVikt(matGer, mj.tomEgen), wMat = wBy * nodBy * delas + wEgen * nodEgen * (1 - delas);
+  burg = Math.max(burg, wMat * matGer * fullVikt(s, p, 'mat'));
+  return { best, burg, wBy, wEgen: wEgen * nodEgen, wFood: wMat, egen: mj.egen, fdBy, fdHar: mj.harBy, malBy, wWood, wdBy: vj.by, wdHar: vj.harBy, vedMalBy: vj.malBy, wVedEgen, vedEgen: vj.egen, wTand, rad };
 }
 
 // bygget väljs utan poäng: en handling som tar av skogen tas med chansen varnaVikt, som bygget dämpas (steg 16.3.323)
