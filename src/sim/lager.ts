@@ -20,7 +20,7 @@ import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne } from './typer';
-import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed } from './byggnad';
+import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
 import { BYN, Del, addDel, arKyrka, kyrkaId, matGavaKrok, sumOf, takeOrder } from './egendom';
@@ -323,27 +323,26 @@ export function lagerVakt(s: State) {
   for (const k of new Set([...Object.keys(n), ...Object.keys(c.n)])) if (Math.abs((n[k] ?? 0) - (c.n[k] ?? 0)) > 1e-9) fel.push(`summan av ${k}: ${c.n[k] ?? 0} i minnet, ${n[k] ?? 0} nyräknad`);
   return fel.concat(LAGERKOLL.fel.splice(0));
 }
-// ---------- det som vattnet står på eller stänger av (steg 16.3.537, Översvämningen i designdokumentet) ----------
-// går det som ligger på rutan att komma åt? Inte det som ligger i en översvämning, och inte det bakom den: dit går ingen från
-// lägrets mitt, ens in i ett förrådshus där vattnet står innanför dörren. Räkningen av vad man kan ta (amountOf, agOf, stored,
-// slagFinns), hämtningen, bärandet och platsen där något läggs frågar alla här. Kartan räknas om när vattnet, väggarna,
-// stationerna eller lägrets mitt ändras (vattnet ändrar byggV, touch i byggnad.ts). undefined utan översvämning
-const flodKarta = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; v: Uint8Array }>();
-function narFloden(s: State): Uint8Array | undefined {
-  if (!s.flod) return undefined;
-  const f = lagretsMitt(s), r = stationRutor(s).n, b = s.byggV ?? 0, vt = vattenNu(s);
-  let c = flodKarta.get(s);
-  if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y) {
-    const v = nasbara(groundOf(s), f.x + 0.5, f.y + 0.5);
-    for (let i = 0; i < v.length; i++) if (vt[i] === T.Vatten) v[i] = 0;
-    flodKarta.set(s, c = { vt, b, r, x: f.x, y: f.y, v });
+// ---------- det som går att nå (steg 16.3.537, 16.3.602 och 16.3.607, Lagerplatser och Översvämningen i designdokumentet) ----------
+// går det som ligger på rutan att komma åt från lägrets mitt? Inte det i sjön, i en vägg eller i en ficka utan väg dit, och inte det i
+// en översvämning eller bakom den, ens i ett förrådshus där vattnet står innanför dörren. Räkningen av vad man kan ta (amountOf, agOf,
+// stored, slagFinns), hämtningen, bärandet och platsen där något läggs frågar alla här. Kartan räknas om när vattnet, isen, väggarna,
+// stationerna eller lägrets mitt ändras (vattnet ändrar byggV, touch i byggnad.ts)
+const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; is: boolean; v: Uint8Array }>();
+function narKarta(s: State): Uint8Array {
+  const f = lagretsMitt(s), g = gridOf(s), r = stationRutor(s).n, b = s.byggV ?? 0, vt = vattenNu(s), is = isKost(s);
+  let c = narKartor.get(s);
+  if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y || c.is !== (is !== undefined)) {
+    const v = nasbara(groundOf(s), f.x + 0.5, f.y + 0.5, is);
+    for (let i = 0; i < v.length; i++) if (vt[i] === T.Vatten && !(g.brygga[i] && !s.flod)) v[i] = 0; // inget ligger i sjön eller på dess is, men på bryggan
+    narKartor.set(s, c = { vt, b, r, x: f.x, y: f.y, is: is !== undefined, v });
   }
   return c.v;
 }
-export function garAttNa(s: State, x: number, y: number) { const v = narFloden(s); return !v || v[key(Math.floor(x), Math.floor(y))] > 0; }
+export function garAttNa(s: State, x: number, y: number) { return narKarta(s)[key(Math.floor(x), Math.floor(y))] > 0; }
 // ett ting (redskap, plagg, kärl, skrift): det någon har med sig går alltid att nå, det som ligger på en ruta som det andra. Allt som väljer,
 // räknar eller tar ett löst ting frågar här, också rövarna; det som bara räknar vad någon äger eller vad det är värt gör det inte
-export const tingNas = (s: State, t: Ting) => aven || !s.flod || t.x === undefined || t.y === undefined || garAttNa(s, t.x, t.y);
+export const tingNas = (s: State, t: Ting) => aven || t.x === undefined || t.y === undefined || garAttNa(s, t.x, t.y);
 // Vattnet ändrar inte vad någon äger eller vad det är värt: frågor om det (värdet, rikedomen, det en person äger, statistiken)
 // räknar också det som inte går att nå just nu
 let aven = false;
@@ -351,20 +350,21 @@ export function avenUnderVattnet<T>(f: () => T): T { const f0 = aven; aven = tru
 // allt av slaget k i förrådet, också det vattnet står på (amountOf räknar det som går att ta)
 export const alltIByn = (s: State, k: string) => avenUnderVattnet(() => amountOf(s, k));
 const na = (s: State, a: { x: number; y: number }) => aven || garAttNa(s, a.x, a.y);
-// summorna över de stackar som går att nå, räknade en gång per ändring av vattnet och lagret; utan översvämning förrådets egna
-const flodSummor = new WeakMap<State, { av: Summa; v: Uint8Array; ny: Summa }>();
+// summorna över de stackar som går att nå, räknade en gång per ändring av kartan och lagret; går allt att nå är de förrådets egna
+const narSummor = new WeakMap<State, { av: Summa; v: Uint8Array; ny: Summa }>();
 function narSumma(s: State): Summa {
-  const av = summa(s), v = aven ? undefined : narFloden(s);
+  const av = summa(s), v = aven ? undefined : narKarta(s);
   if (!v) return av;
-  const c = flodSummor.get(s);
+  const c = narSummor.get(s);
   if (c && c.av === av && c.v === v) return c.ny;
+  if (av.lagrade.every(a => na(s, a)) && av.ute.every(a => na(s, a))) { narSummor.set(s, { av, v, ny: av }); return av; } // allt går att nå, som nästan alltid
   const ny: Summa = { st: av.st, n: {}, w: {}, ag: new Map(), lagrade: av.lagrade.filter(a => na(s, a)), ute: av.ute.filter(a => na(s, a)), finns: new Set(), per: new Map() };
   for (const [k, l] of av.per) { const m = l.filter(a => na(s, a)); if (!m.length) continue; ny.per.set(k, m); ny.finns.add(k); if (m.some(a => a.dold)) ny.finns.add(DOLD_I[k]); }
   for (const a of ny.lagrade) {
     ny.n[a.k] = (ny.n[a.k] ?? 0) + a.n; ny.w[a.k] = (ny.w[a.k] ?? 0) + a.n * a.c;
     if (a.dold) { const d = DOLD_I[a.k]; ny.n[d] = (ny.n[d] ?? 0) + a.dold; }
   }
-  flodSummor.set(s, { av, v, ny });
+  narSummor.set(s, { av, v, ny });
   return ny;
 }
 function agOf(s: State, k: string) {
@@ -379,7 +379,7 @@ function agOf(s: State, k: string) {
   // det som ligger vid arbetet räknas i mängden (amountOf), och då med sina ägare: annars såg en annans kött intill grillen ut som byns
   return vidPlats ? vidArbetetsAgare(s, k, c.ag.get(k)) : c.ag.get(k);
 }
-// hur mycket byn har att ta av ett slag: inte det som ligger i en översvämning eller bakom den (garAttNa; allt: alltIByn). Redskapen
+// hur mycket byn har att ta av ett slag: inte det som ingen når (garAttNa; allt: alltIByn). Redskapen
 // räknas på tingen (agande.ts)
 export function amountOf(s: State, k: string) {
   if (isTool(k)) { let n = 0; for (const t of tingOf(s)) if (iSlag(t.k, k) && tingNas(s, t)) n += t.c; return n; } // en grupp: alla i den (steg 12.2.5)
@@ -740,7 +740,7 @@ export const rymd = (s: State, x: number, y: number, k: string) => { const f = f
 // ryms mer av slaget k på rutan? En stack av samma slag som inte är full, eller ingenting. I ett ställ bara redskap, så
 // många som det rymmer. Medan det byggs ryms ett redskap där, annars ligger något annat i stället när det blir klart
 function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
-  if (!garAttNa(s, x, y)) return false; // ute i en översvämning eller bakom den (flod.ts)
+  if (!garAttNa(s, x, y)) return false; // ingen når det där: den som bar dit lade ner bördan, om och om igen (steg 16.3.602)
   if (s.flodHot && isFood(k) && flodHotad(s, key(x, y)) && !forvarAt(s, x, y)) return false; // vattnet stiger hit: maten bärs undan (steg 3.8.7)
   if (groundOf(s).trees[key(x, y)] >= FOREST && zonesOf(s).some(z => z.rojs && inZone(z, x, y))) return false; // ett träd i lagret i skogen fälls först (steg 3.6.9)
   if (arBuske(groundOf(s), key(x, y)) && zoneAt(s, x, y) >= 0) return false; // en buske i lagret röjs först (steg 16.3.202)
@@ -949,7 +949,7 @@ export const fetchSpot = (s: State, k: string, p?: { x: number; y: number }, kan
     if (d) return d;
   }
   if (isTool(k)) placeTools(s);
-  const all = things(s).filter(q => garAttNa(s, q.x, q.y)); // inte ute i en översvämning eller bakom den (flod.ts)
+  const all = things(s).filter(q => garAttNa(s, q.x, q.y)); // bara det som går att nå
   const a = all.find(q => q.k === k && zoneAt(s, q.x, q.y) >= 0) ?? all.find(q => q.k === k && isStored(s, q.x, q.y));
   return a ? { x: a.x + 0.5, y: a.y + 0.5 } : dropSpot(s, k);
 };
@@ -961,7 +961,7 @@ function stored(s: State, k: string) {
   return ut.sort((a, b) => condOf(a) - condOf(b));
 }
 // alla stackar av slaget k i förrådet, också under vatten: de som går att nå först (det som byter ägare där det ligger)
-const narForst = (s: State, k: string) => { const l = avenUnderVattnet(() => stored(s, k)); return s.flod ? [...l.filter(a => na(s, a)), ...l.filter(a => !na(s, a))] : l; };
+const narForst = (s: State, k: string) => { const l = avenUnderVattnet(() => stored(s, k)); return [...l.filter(a => na(s, a)), ...l.filter(a => !na(s, a))]; };
 // ---------- räckhållet (steg 11.1.74, Hämtningen i designdokumentet) ----------
 // Inget svävar: den som tar något ur förrådet tar det ur en stack hen står vid. Under iRackhall är förrådet bara stackarna inom
 // LAGER.rackvidd rutor från platsen: det som räknas, tas och byter ägare där. Den som hämtar material går därför till stacken
@@ -1400,7 +1400,7 @@ function atOrdning(s: State, perTim: number) {
 export function timKvar(s: State, pass: (a: Stack) => boolean) {
   const temp = temperature(s); let min = Infinity;
   for (const a of stacksOf(s)) {
-    if (a.n <= 0 || !na(s, a) || !pass(a)) continue; // det i en översvämning räddar ingen
+    if (a.n <= 0 || !na(s, a) || !pass(a)) continue; // det ingen når räddar ingen
     const r = wearAt(a.k, wearMult(s, a.x, a.y), true, temp) * (SAKER[a.k]?.haller !== undefined ? ruttSmuts(s, a.x, a.y) : 1);
     if (r > 0) min = Math.min(min, a.c / r);
   }
@@ -1968,7 +1968,7 @@ function barProv(s: State) {
   const zs = zonesOf(s), minNu = (a: Bara) => { const z = a.min === -Infinity ? undefined : zs[zoneAt(s, a.x, a.y)]; return z ? zonVarde(s, z, a.k) + LAGER.flyttMarg : a.min!; };
   let kommer: ReturnType<typeof kommerIn> | undefined;
   return (a: Bara) => {
-    if (!garAttNa(s, a.x, a.y) // inte det som ligger i översvämningen eller bakom den (flod.ts)
+    if (!garAttNa(s, a.x, a.y) // inte det som ingen når
       || blocked(s, a.x, a.y) // det som ligger i vattnet eller i en vägg når ingen
       || behovs(a)) return false; // ett arbete som pågår där behöver det (steg 16.3.551)
     const h = hog(a);
@@ -2142,4 +2142,5 @@ import { bitarPerPortion } from './redskap';
 import { ageIndex } from './tid';
 import { angAt } from './slatter';
 import { tjarFaktor } from './tjarlatt';
+import { isKost } from './is';
 import { arBuske } from './buskar'; // sist: fynd.ts lägger sina rader i buskar.ts när den läses in, och laddas annars före den
