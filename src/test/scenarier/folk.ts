@@ -2975,20 +2975,27 @@ SCENARIER.samtalpar = {
     let par = 0, nara = 0, medSamma = 0, samtalMedPar = 0, flyttad = 0, arbeteFore = 0;
     let bredvid = 0, isar = 0, forLangt = 0, ensam = 0, evN = 0, langtIsar = 0, vagg = 0, tyst = 0;
     const flyttAkt: Record<string, number> = {};
-    for (const seed of [3, 8]) {
+    for (const seed of [3, 8, 11]) {
       const s = createState(seed, START);
       for (let i = 0; i < 4 * 24 * 3600 / BEAT; i++) {
         const fore = new Map(living(s).filter(p => p.task?.phase === 'do' && p.task.act !== 'samtal' && isSocial(p)).map(p => [p.id, { x: p.x, y: p.y, act: p.task!.act, task: p.task }]));
         const ev: TalkEvent[] = [];
-        // ett slag i taget: varje samtal prövas där de två står när det sker
+        // varje samtal prövas där de två står just när det sker (push), inte där de står när slaget är slut: en bybo kan gå vidare efter samtalet i samma slag
+        ev.push = (...nya) => {
+          for (const e of nya) {
+            const a = byId(s, e.a), b = byId(s, e.b);
+            if (!a || !b) continue;
+            evN++;
+            if (Math.hypot(a.x - b.x, a.y - b.y) >= SIM.SAMTAL.radie) langtIsar++;
+            if (SIM.vaggMellan(s, a, b)) vagg++;
+          }
+          return Array.prototype.push.apply(ev, nya);
+        };
         for (let k = 0; k < BEAT / SIM.BEAT; k++) {
           const n0 = ev.length; step(s, SIM.BEAT, ev);
           for (const e of ev.slice(n0)) {
             const a = byId(s, e.a), b = byId(s, e.b);
             if (!a || !b || e.t !== s.now) continue;
-            evN++;
-            if (Math.hypot(a.x - b.x, a.y - b.y) >= SIM.SAMTAL.radie) langtIsar++;
-            if (SIM.vaggMellan(s, a, b)) vagg++;
             if ([a, b].some(q => q.task && SIM.ACTS[q.task.act].tyst)) tyst++;
           }
         }
@@ -3008,7 +3015,7 @@ SCENARIER.samtalpar = {
       bredvid += s.stat?.['samtal bredvid'] ?? 0; isar += s.stat?.['samtal isar'] ?? 0; forLangt += s.stat?.['samtal for langt'] ?? 0; ensam += s.stat?.['samtal ensam'] ?? 0;
     }
     return [
-      [`den som samtalar går fram till någon (${bredvid} gånger i två byar under fyra dygn, fyra år i spelet)`, bredvid > 50],
+      [`den som samtalar går fram till någon (${bredvid} gånger i tre byar under fyra dygn, fyra år i spelet)`, bredvid > 50],
       [`och står ungefär en ruta från hen (${nara} av ${par} prov närmare än 1,6 rutor)`, par > 100 && nara >= par * 0.9],
       [`och samtalar med den hen står bredvid (${medSamma} av ${samtalMedPar} samtal)`, samtalMedPar > 50 && medSamma >= samtalMedPar * 0.9],
       [`efter samtalet går de ifrån varandra (${isar} gånger)`, isar > 20],
