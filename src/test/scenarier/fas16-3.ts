@@ -18077,6 +18077,15 @@ SCENARIER.stjalnod = {
     };
     const egen = vidHogen(65), utan = vidHogen(53);
     koll.push([`vid en hög hen inte får ta av går 65-åringen till sin del i en annan hög (stal ${egen.stal}, åt ${egen.ur} ur delen), och den utan del stjäl ur högen (${utan.genast})`, egen.inne && egen.stal === 0 && egen.ur > 0 && egen.at > 0 && utan.genast > 0]);
+    // vid bordet: den hungriga som delen för alla täcker hämtar sin portion ur delen och äter den där
+    { const s = SIM.createState(1, START); klockan(s, 12); tandEld(s); medLagar(s, [{ id: 'skatt', t: s.now, straff: 4, av: 0, om: '' }]);
+      setFood(s, 0); SIM.put(s, 'bar', 400); s.budget = { delar: [{ id: 'alla', vikt: 1 }] }; SIM.budgetDygn(s); medBank(s, 'bord'); SIM.touch(s);
+      const alla = SIM.budgetId('alla'), p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, act = () => p.task?.act;
+      for (const q of living(s)) if (q !== p) q.hunger = 1;
+      Object.assign(p, { rest: 1, toa: 1, torst: 1, hunger: SIM.KROPP.hungrig - 0.02, social: 1, warm: 1, task: undefined }); SIM.chooseTask(s, p);
+      const valt = act(), d0 = SIM.ownsId(s, alla, 'bar'), h0 = p.hunger; let bar = 0, vidBord = false;
+      for (let i = 0; i < 400 && act() === 'maltid' && !vidBord; i++) { bar = Math.max(bar, p.task!.ag?.bar?.[alla] ?? 0); SIM.step(s, 5); vidBord = p.hunger > h0 + 0.1 && !!SIM.bordVid(s, p); }
+      koll.push([`vid bordet äter den hungriga ur delen (valde ${valt}, bar ${bar} av delens mat dit, mättnaden ${h0.toFixed(2)} → ${p.hunger.toFixed(2)})`, valt === 'maltid' && vidBord && bar === 1 && SIM.ownsId(s, alla, 'bar') < d0]); }
     return koll;
   },
 };
