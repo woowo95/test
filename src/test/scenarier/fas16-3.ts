@@ -11748,6 +11748,7 @@ SCENARIER.platskartor = {
 
 SCENARIER.vapenhot = {
   lang: true,
+  env: { BALANS: 'val.forbTek=0' }, // ingen går på jakt eller fiskar bara för att kunna komma på en teknik (raden tekArbete): här jagar byn eller så gör den det inte
   text: 'Steg 16.3.419: vapnens värde räknar med hotet. Tre lika byar har mat, material och kunskapen att göra spjut, slunga och pilbåge men inga vapen, och kör ett dygn (ett år i spelet). Den första jagar inte och har nyligen haft tre strider: vapnen är värda något i projekten, och den gör vapen. Samma by i fred gör inga, och dess vapen är inte värda något. Den tredje jagar i fred: ett spjut är värt tiden det sparar och inget mer, och den gör spjut. Byn vill ha det största av spjuten jakten och fisket behöver och dem hotet kräver, järnspjutet följer hotet som de andra vapnen, och det som inget vapen är påverkas inte',
   kor: () => {
     const VAPNEN = ['spjut', 'slunga', 'bage'] as const;
@@ -11757,6 +11758,7 @@ SCENARIER.vapenhot = {
       const lage = (x: SIM.State) => { // maten räcker, materialet finns, och hotet är kvar eller borta
         // alla kan göra vapnen, också den som flyttar in under dygnet: den som inte kan träspjutet fiskar annars för att komma på det
         for (const p of living(x)) if (!p.tek?.fiskespjut) p.tek = { ...p.tek, fiskespjut: 1, slunga: 1, bage: 1, yxa: 1, kniv: 1, rep: 1 };
+        delete x.handelsMal; // och inga vapen görs för att bytas med handlaren
         // var och en har egen mat, och byns egen är långt över målet, så att ingen jagar eller fiskar för matens skull
         const eget = (p: SIM.Person) => SIM.ownsAmount(x, p, 'bar');
         for (const p of living(x)) if (eget(p) < 40) SIM.laggIn(x, 'bar', Math.ceil(40 - eget(p)), p.id);
