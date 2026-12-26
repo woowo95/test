@@ -49,7 +49,7 @@ Till fasens Balans, ur ihopslagningen på r163-relation:
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
-- anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
+- anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det är rättat i steg 16.3.477 (37b67352), som kommer med v549, och stoppade inte v548.
 - kladerforst är grönt sedan 16.3.483 (kniven kommer efter 5 timmar, kravet är 48), utan ändring av provet. Det gäller bara om 16.3.483 står kvar (kortet b16-3-larmatt).
 - Till fasens Balans (16.22.5): gravvården görs efter 9–22 timmar i stället för 4 (provet gravvard, åtta slumpföljder, kravet är 48), sedan turerna slutar när förrådet räcker (22cbb533a) och ingen längre får egen ved på köpet av en för stor grentur. Se om vården dröjer för länge i riktiga byar.
 - lyxplats har ett känt fel: grönt på varld bara i slumpföljd 6, rött i 7, 8 och 9 också med 22cbb533a (veden når t.ex. 11,7 dygn mot lyxmålet 5,8, och flera går när lagret redan är fullt). Rättas i 16.3.480 på r163-relation och kommer med v549. Blir det rött i testrundan: leta inte efter orsaken igen och ändra inte provet.
@@ -128,7 +128,7 @@ Kvar från 16.1:
 
 - verkstad: provgranskaren sa nej till att ändra provet. Byn plockar isär slöjdbänken och står sedan utan i ett år eller mer, eftersom bänken är nästan inget värd. Rättas i 16.3.548 på r163-prov; bokhylla prövas i samma steg.
 - forsoning (kortet b16-3-forsoning): väntar på Björns svar.
-- stridplats (kortet b16-3-477, röd i 12 av 20 slumpföljder): grön i den vanliga följden, väntar på Björns svar.
+- stridplats: grön sedan 16.3.477 (37b67352). Provet är ändrat av en provgranskare: den som är på väg till sin nästa motståndare räknas inte som långt från den, men den som står still eller går av och an gör det.
 - Från alla korta på ce12ee93 (1 476 gröna, 17 röda). Fyra var fel uppställda och är rättade (stanga, kista, helskala, karrad), och djurethalls var ett fel i spelet som är rättat. Kvar, jämfört med f4bd5176 (före r163-kunskap) i fyra andra slumpföljder:
   - kudde: röd i alla följder efter r163-kunskap (den fjärde hann inte klart), grön i alla före. Täcket och kudden görs inte på 72 timmar (tre dygn, tre år i spelet).
   - linstart: röd i den vanliga och 2 av 4 andra, grön i alla före.
@@ -281,3 +281,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas: priserna på mat, vapnen byarna har råd med, plundringarna och de väckta byarna).
 - Till fasens Balans: radens byar har mat för ungefär 33 dygn (33 år i spelet), testbyarna för 9 till 17, så radens hela rikedom är högre än testbyarnas så länge maten är det. `RAD.rikPer` är inställt med lika mycket mat.
+
+## Steg 16.3.477 Den som slåss står inte still framför någon hen inte når
+
+- Kör `npm run likhet` och `npm run strid` i testrundan för v549 (kämparnas gång och val av mål är ändrade: döda, flydda och hur länge striderna är). Scenarierna tradrad, overtal, anfallet, stridrorelse, hjalpavstand, intillslag, stridplats, dragundan och hamndstrid är gröna.
+- rovarstrid var grönt i 23 av 24 slumpföljder både före och efter steget. I den röda har striden flyttat sig bort från förrådet.
