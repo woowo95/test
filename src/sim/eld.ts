@@ -288,6 +288,17 @@ export const needStones = (s: State) => letaFattas(s, 'sten') > 0;
 // elden f (någon av byns eldar när ingen anges) saknar sin ring och byn har inte stenarna till den: då går den inte att tända (hur
 // världen är, inte förrådsmålet)
 export const ringenSaknas = (s: State, f?: Fire) => (f ? !f.ring : eldarOf(s).some(e => !e.ring)) && harEllerPavag(s, 'sten') < ELD.ring;
+// det tändningen av elden f behöver av det man letar vid stenarna, i den ordning det behövs: ringens stenar, och flintan när
+// inget annat tänder. Glöder någon eld finns värmen där och elden tänds ur den; bara den som ska tända elden f behöver då dess ring
+export const TANDSOK: Record<LetaSak, { fattas: (s: State, f?: Fire) => boolean; namn: string }> = {
+  sten: { fattas: (s, f) => (!!f || !nagonGlod(s)) && ringenSaknas(s, f), namn: 'stenar till ringen' },
+  flinta: { fattas: s => !nagonGlod(s) && !igniterOf(s), namn: 'flinta' },
+};
+// saknar tändningen k, och fattas det enligt samma fråga som den som letar ställer framme (letarNu)? Bär någon hem det, eller tänder med
+// det nu, är det inget att leta efter (steg 16.3.565)
+export const tandSaknar = (s: State, k: LetaSak, f?: Fire) => TANDSOK[k].fattas(s, f) && letaFattas(s, k) > 0;
+// det den som vill få eld letar efter
+export const tandLeta = (s: State, f?: Fire) => (Object.keys(TANDSOK) as LetaSak[]).find(k => tandSaknar(s, k, f));
 const letaDel = (s: State, k: LetaSak) => { const n = letaFattas(s, k); return n <= 0 ? 0 : k === 'sten' && ringenSaknas(s) ? 1 : clamp(n / materialBuffert(s, k), 0, 1); };
 // det byn saknar mest av de två, och hur stor del av målet som fattas (0 till 1); utan stenar till ringen saknas de helt
 export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {

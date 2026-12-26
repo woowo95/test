@@ -71,7 +71,7 @@ import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flin
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { garTill } from './nabar';
-import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, tandSaknar, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -1718,7 +1718,10 @@ function drag(s: State, p: Person, tk: Task) {
   const under = (v: number) => Math.max(0, 0.5 - v) * 2;
   ut -= RUNDA.borda * Math.min(1, load(tk, s) / Math.max(1, bordPlats(s, p))) + RUNDA.behov * (under(p.hunger) + under(p.torst) + under(p.rest));
   ut -= RUNDA.mork * (isLight(now) ? clamp(1 - (19 - h) / RUNDA.morkTim, 0, 1) : 1);
-  ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
+  // kylan drar dit värmen finns: hem till elden, men för den som letar just det elden saknar för att tändas ligger vägen till värmen vid
+  // stenarna, och inte hemma (tandSaknar i eld.ts, steg 16.3.565). För alla andra, också den som letar sten till ett bygge, drar den hem
+  const letar = tk.sok ? letarNu(s, tk) : undefined;
+  if (!letar || !tandSaknar(s, letar)) ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
   const mod = clamp(MINNE.radslaMax - stat(p, 'mod', now) / 20, MINNE.radslaMin, MINNE.radslaMax);
   const hot = [...(s.vargar ?? []), ...rovarFlockar(s)]; // alla rövarflockar (steg 8.7.18)
   const fara = (x: number, y: number) => {
@@ -1736,6 +1739,7 @@ function drag(s: State, p: Person, tk: Task) {
   // ut: hur mycket det drar utåt (negativt hemåt); radsla: rädslan vid en ruta, som nastaMal räknar med
   return { ut, radsla };
 }
+export const rundDrag = drag; // samma svar för scenarierna (drag är också stationernas, station.ts)
 // det en ruta ger på rundan, 0–1 (steg 4.5.6.3): bären och rötterna efter vad som finns kvar, grenarna i skogen, och för den
 // som letar stenar eller flinta närheten till stenarna
 function rutVarde(s: State, tk: Task): (x: number, y: number) => number {
@@ -1872,13 +1876,22 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
   const i = y * W + x;
   tk.sett = [...(tk.sett ?? []), i].slice(-RUNDA.sett);
   const dr = drag(s, p, tk);
-  if (dragHem(s, tk, dr.ut)) { tk.until = s.now; return 1e-3; }
+  if (tk.until <= s.now + STEG.kvarMin * MIN) { tk.until = s.now; return 1e-3; }
+  if (dr.ut < -RUNDA.hem) { hemFranRundan(s, p, tk); return 1e-3; }
   let n = nastaPaStrackan(s, p, tk, x, y);
   // utan något hen vet eller ser går hen vidare ut i det okända bara så länge draget drar utåt (nyfikenheten och modet, minus
   // bördan, behoven, mörkret och kylan); annars hem. Drar det hemåt kostar varje ruta längre bort från byn lika mycket
   if (!n) { platsTom(s, p, tk, x, y); n = nastaMal(s, p, tk, x, y, dr.radsla, dr.ut > 0, Math.max(0, -dr.ut)); }
-  if (n) { tk.tx = n.x + 0.5; tk.ty = n.y + 0.5; tk.hopp = true; } else tk.until = s.now;
+  if (n) { tk.tx = n.x + 0.5; tk.ty = n.y + 0.5; tk.hopp = true; } else hemFranRundan(s, p, tk);
   return 1e-3;
+}
+// hem när det drar hemåt eller inget finns att gå till (Samlandet: Vidare): den som är utanför byn går hem också tomhänt, och väljer nästa sak
+// där, inte på platsen hen just lämnat (steg 16.3.565)
+function hemFranRundan(s: State, p: Person, tk: Task) {
+  tk.until = s.now;
+  if (barHem(tk) || utanforByn(s, p.x, p.y) <= 0) return; // med en börda går hen hem ändå (taskStep)
+  const d = backSpot(s, tk);
+  tk.phase = 'back'; tk.tx = d.x + sida(p, 0.2); tk.ty = d.y + sida(p, -0.2);
 }
 // sträckan (steg 10.2.21): samlaren väljer de rutor med saker hen ser på en gång, närmast först och sedan närmast den förra,
 // högst RUNDA.stracka, och går dem i tur och ordning. En ruta som blivit tom på vägen hoppas över; när sträckan är slut väljs en
@@ -1995,6 +2008,24 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
     if (v > bv + 1e-9) { bv = v; bast = { x, y }; }
   }
   if (bast) { if (rakna) count(s, 'nyttMal'); return bast; }
+  // inget hen ser: för den som letar stenar eller flinta är målet stenarna, som hen vet var de ligger, och inte det okända. Så länge det inte
+  // drar hem (RUNDA.hem i rundaRutaIn) går hen vidare till de närmaste hen inte varit vid nyss (tk.sett), annars till andra än dem hen står
+  // vid, hur långt bort de än ligger. Vägen, rädslan och draget hemåt vägs som ovan. Så går passet åt till att leta (steg 16.3.565)
+  if (tk.sok) {
+    const varde = rutVarde(s, tk), har = y0 * W + x0;
+    const narmast = (rutor: number[], r: number) => {
+      let b: { x: number; y: number } | undefined, bk = Infinity;
+      for (let i = 0; i < W * H; i++) {
+        const x = i % W, y = Math.floor(i / W), k = Math.hypot(x - x0, y - y0) * RUNDA.ut + (hemat > 0 ? hemat * Math.max(0, Math.hypot(x + 0.5 - bm.x, y + 0.5 - bm.y) - bort0) : 0);
+        if (k >= bk || vt[i] === T.Vatten || tiles[i] === T.Vatten && !grid.brygga[i] || grid.solid[i] === 1 || !(varde(x, y) >= 1)) continue;
+        const kostar = k + radsla(x, y);
+        if (kostar < bk && !rutor.some(j => Math.hypot(j % W - x, Math.floor(j / W) - y) <= r)) { bk = kostar; b = { x, y }; }
+      }
+      return b;
+    };
+    const f = narmast([har, ...(tk.sett ?? [])], R) ?? narmast([har], RUNDA.syn);
+    if (f) { count(s, 'nyttMalStenar'); return f; }
+  }
   // inget hen vet eller ser: en riktning bort från byn, mot mark som ser lovande ut (skog, snår, bryn), RUNDA.malR rutor bort,
   // om det drar utåt (vidare)
   if (!vidare) return undefined;

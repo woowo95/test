@@ -20197,7 +20197,7 @@ SCENARIER.slaktat = {
     // kyrkans: ingen väljer det, och den som ändå står vid bänken med det inom räckhåll rör det inte
     const k = by('vilt', 'kyrkan'), kan = SIM.canProcess(k.s, k.p, k.art);
     const o = SIM.spotFor(k.s, 'slakta', k.p); k.p.x = o.x; k.p.y = o.y; for (const x of k.s.stackar!) if (x.k === 'vilt') { x.x = Math.floor(o.x) + 1; x.y = Math.floor(o.y) + 1; } SIM.touch(k.s); SIM.changed(k.s);
-    const intill = SIM.harTillHands(k.s, k.p, 'vilt'); k.p.task = { act: 'slakta', phase: 'do', tx: o.x, ty: o.y, until: k.s.now + HOUR, carry: 0, tool: 'kniv' } as SIM.Task; SIM.bearbeta(k.s, k.p, k.art, 1); const kyrkans = vems(k, 'vilt');
+    const intill = SIM.iBordan(k.p, 'vilt') + SIM.iRackhall(k.p.x, k.p.y, () => SIM.amountOf(k.s, 'vilt')); k.p.task = { act: 'slakta', phase: 'do', tx: o.x, ty: o.y, until: k.s.now + HOUR, carry: 0, tool: 'kniv' } as SIM.Task; SIM.bearbeta(k.s, k.p, k.art, 1); const kyrkans = vems(k, 'vilt');
     return [
       [`en vuxen som aldrig tar av andra (${arlig}) hämtar barnets tre kaniner och har slaktat ${la.gjorda} på ${la.h.toFixed(1)} timmar, och allt de gav är barnets (${rad(la)})`, arlig && allt(la)],
       [`hen rensar ${lf.gjorda} av barnets tre abborrar på ${lf.h.toFixed(1)} timmar, och allt de gav är barnets (${rad(lf)})`, allt(lf)],
@@ -20320,6 +20320,88 @@ SCENARIER.fronplats = {
       const ny = SIM.vildFronPlats(s); tomda++; if (ny && !SIM.malHar(s, { fron: true })!(Math.floor(ny.x), Math.floor(ny.y))) felTomd++;
     }
     return [[`platsen är rik nog att plocka på (${n - fel} av ${n} byar)`, n > 0 && fel === 0], [`också när den tömts väljs aldrig en plats som inte går att plocka på (${tomda - felTomd} av ${tomda})`, felTomd === 0]];
+  },
+};
+
+SCENARIER.flintavag = {
+  lang: true,
+  text: 'Steg 16.3.565: den som fryser letar efter flinta till elden bara när flinta fattas. Ingen eld går att tända. Bär en annan hem byns enda flinta, eller tänder med den, väljer den som fryser inte att leta; utan någon flinta på väg letar hen passet ut och väljer om högst ett par gånger på en timme. Förut gick hen till stenarna och slutade i samma ögonblick, om och om igen',
+  kor: () => {
+    // två vuxna, en släckt eld med sin ring och tändmaterial nog, och ingen flinta i förrådet
+    const grund = (fro: number) => {
+      const s = SIM.createState(fro, START); klockan(s, 10); setMat(s, { bar: 60 });
+      s.people = living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen).slice(0, 2);
+      Object.assign(s.fire, { ring: true, lit: false, fuel: 0, emberUntil: undefined });
+      for (const k of ['torrgras', 'grenar', 'ved']) SIM.setAmount(s, k, 40); // lagret är inte fullt: flintan hen hittar får plats
+      for (const k of ['yxa', 'kniv']) for (const r of s.people) SIM.addTool(s, k, r); // redskapen finns: flintan är bara till elden
+      SIM.setAmount(s, 'flinta', 0); s.arbBehov = undefined; SIM.touch(s);
+      const p = s.people[0]!; p.warm = 0.2; p.task = undefined;
+      return s;
+    };
+    // de första sex byarna där det är kallt nog att frysa och byn bara vill ha en flinta (en by med ett större lager letar ändå)
+    const byar: SIM.State[] = [];
+    for (let fro = 1; fro <= 60 && byar.length < 6; fro++) { const s = grund(fro); if (s.people.length === 2 && SIM.letaFattas(s, 'flinta') === 1 && SIM.varmeSatt(s, s.people[0]!).har < 0) byar.push(s); }
+    // bar: vad den andra gör med byns enda flinta (bär hem den långt bortifrån, eller tänder med den vid elden)
+    const by = (b: SIM.State, n: number, bar?: 'hem' | 'tander') => {
+      const s = annanSlump(SIM.cloneState(b), n), [p, q] = s.people as [SIM.Person, SIM.Person], e = SIM.eldPlats(s);
+      const uppgift = { until: s.now + HOUR, carry: 0, why: '', items: { flinta: 1 }, ...(bar === 'hem' ? { act: 'samla', phase: 'back', sok: 'flinta', tx: q.x + 30, ty: q.y } : { act: 'tanda', phase: 'do', hamtad: 1, ref: s.fire.id, tx: e.x + 0.5, ty: e.y + 1.5 }) };
+      if (bar) q.task = uppgift as SIM.Task;
+      return { s, p, q };
+    };
+    const letar = (p: SIM.Person) => p.task?.act === 'samla' && !!p.task.sok;
+    // valet, fem gånger i varje by: hur många som väljer att leta
+    const valt = (bar?: 'hem' | 'tander') => {
+      let n = 0, av = 0, fattas = 0, kan = 0;
+      for (const b0 of byar) for (let i = 0; i < 5; i++) { const b = by(b0, i, bar); av++; fattas += SIM.letaFattas(b.s, 'flinta') > 0 ? 1 : 0; kan += SIM.canLight(b.s) ? 1 : 0; SIM.chooseTask(b.s, b.p); n += letar(b.p) ? 1 : 0; }
+      return { n, av, fattas, kan };
+    };
+    const hem = valt('hem'), tander = valt('tander'), utan = valt();
+    // en timme: hur många gånger hen väljer att leta, och hur varje letande slutar: med en flinta, eller efter så många minuter.
+    // Den andra har kvar flintan tills den spricker. tomt: all flinta vid stenarna är redan plockad
+    const timme = (b0: SIM.State, bar?: 'hem' | 'tander', tomt = false) => {
+      const { s, p, q } = by(b0, 0, bar), t = q.task, x = q.x, y = q.y, lyss = valVakt.lyss, slut = s.now + HOUR, tur: { min: number; fann: boolean }[] = []; let n = 0, onodig = 0, framme = 0, nu: SIM.Task | undefined, fann = false;
+      // de som kommit fram till stenarna: den som avbryts på vägen av något annat räknas bara som ett val
+      const klar = () => { if (nu && framme) tur.push({ min: (s.now - framme) / SIM.MIN, fann }); nu = undefined; fann = false; framme = 0; };
+      valVakt.lyss = (b, r, fore) => { lyss?.(b, r, fore); if (b !== s || r !== p) return; klar(); if (letar(p)) { n++; nu = p.task; if (SIM.letaFattas(s, 'flinta') === 0) onodig++; } }; // (behöver byn fler flintor med tiden är det inte onödigt)
+      if (tomt) for (let i = 0; i < SIM.W * SIM.H; i++) (s.plockat ??= {})[`sten:${i}`] = { n: 1000, t: s.now };
+      try {
+        while (s.now < slut) {
+          if (t) { q.task = t; q.x = x; q.y = y; t.until = s.now + HOUR; }
+          p.warm = 0.2; SIM.step(s, SIM.nastaSteg(s)); if (nu && nu === p.task && nu.phase === 'do') framme ||= s.now; if (nu?.items?.flinta) fann = true;
+        }
+      } finally { valVakt.lyss = lyss; }
+      klar(); // den som letar än när timmen är slut
+      return { n, tur, onodig };
+    };
+    // kvällen (by 1, dygn 0,5): elden brinner och ingen fryser, byn vill ha en flinta till förrådet, och hen står vid stenarna när
+    // mörkret börjar dra hemåt, men mindre än RUNDA.hem. All flinta där är redan plockad
+    const kvall = (b0: SIM.State) => {
+      const s = annanSlump(SIM.cloneState(b0), 0), p = s.people[0]!, lyss = valVakt.lyss;
+      klockan(s, 17); s.now += 50 * SIM.MIN; const slut = s.now + HOUR;
+      Object.assign(s.fire, { lit: true, fuel: 6, litAt: s.now });
+      Object.assign(p.pot, { nyfikenhet: 3, mod: 3 }); // försiktig: när det börjar mörkna drar det svagt hem
+      for (let i = 0; i < SIM.W * SIM.H; i++) (s.plockat ??= {})[`sten:${i}`] = { n: 1000, t: s.now };
+      const pigg = () => { for (const r of s.people) Object.assign(r, { hunger: 1, torst: 1, rest: 1, somn: 1, social: 1, toa: 1, warm: 1 }); SIM.setAmount(s, 'flinta', 0); };
+      pigg(); const f = SIM.flintSpot(s, p)!; p.x = f.x; p.y = f.y;
+      p.task = { act: 'samla', phase: 'do', sok: 'flinta', tx: f.x, ty: f.y, until: s.now + HOUR, carry: 0, why: '' }; SIM.touch(s);
+      let n = 0, letat = 0; const drag: number[] = [], sista = { act: '' };
+      valVakt.lyss = (b, r, fore) => { lyss?.(b, r, fore); if (b === s && r === p) { sista.act = p.task?.act ?? ''; if (letar(p)) n++; } };
+      try { while (s.now < slut) { pigg(); const t0 = s.now, l = letar(p); if (p.task && l) drag.push(SIM.rundDrag(s, p, p.task).ut); SIM.step(s, SIM.nastaSteg(s)); if (l) letat += (s.now - t0) / SIM.MIN; } } finally { valVakt.lyss = lyss; }
+      return { n, letat, sista: sista.act, svagt: drag.length > 0 && drag.every(d => d > -SIM.RUNDA.hem && d < 0), min: Math.min(...drag), max: Math.max(...drag) };
+    };
+    const k = byar.map(kvall);
+    const h = byar.map(b => timme(b, 'hem')), g = byar.map(b => timme(b, 'tander')), u = byar.map(b => timme(b)), o = byar.map(b => timme(b, undefined, true));
+    const rad = (r: typeof u) => r.map(q => `${q.n} val${q.tur.map(d => ` (${d.min.toFixed(1)} min${d.fann ? ', fann flinta' : ''})`).join('')}`).join('; ');
+    return [
+      [`${byar.length} byar: ingen eld går att tända (${hem.kan + tander.kan + utan.kan}), och flintan fattas bara när ingen har den (${hem.fattas}, ${tander.fattas}, ${utan.fattas} av ${utan.av})`, byar.length === 6 && hem.kan + tander.kan + utan.kan === 0 && hem.fattas === 0 && tander.fattas === 0 && utan.fattas === utan.av],
+      [`en annan bär hem flintan: ingen som fryser väljer att leta (${hem.n} av ${hem.av})`, hem.n === 0],
+      [`en annan tänder med flintan: ingen som fryser väljer att leta (${tander.n} av ${tander.av})`, tander.n === 0],
+      [`ingen har någon flinta: den som fryser letar (${utan.n} av ${utan.av})`, utan.n >= 0.8 * utan.av],
+      [`på en timme letar ingen medan den andra bär hem flintan (${h.map(q => q.onodig).join(', ')}) eller tänder med den (${g.map(q => q.onodig).join(', ')})`, [...h, ...g].every(q => q.onodig === 0)],
+      [`utan flinta på väg letar hen tills hen hittar en (${rad(u)})`, u.every(q => q.n > 0 && q.n <= 3 && q.tur.some(d => d.fann) && q.tur.every(d => d.fann || d.min >= 3))],
+      [`sent på dagen, när det drar svagt hemåt (${k.map(q => `${q.min.toFixed(3)} till ${q.max.toFixed(3)}`).join(', ')}) och inget syns vid stenarna, letar hen vidare och väljer om högst ett par gånger på en timme (${k.map(q => `${q.n} val, letar ${q.letat.toFixed(0)} min${q.sista ? ', sist ' + q.sista : ''}`).join('; ')})`, k.every(q => q.svagt && q.n <= 3) && k.filter(q => q.letat >= 30).length >= 5], // (någon kan få en annan lust, som att gå till stranden)
+      [`finns ingen att hitta letar hen passet ut och väljer om högst ett par gånger på en timme (${rad(o)})`, o.every(q => q.n > 0 && q.n <= 3 && q.tur.length > 0 && q.tur.every(d => !d.fann && d.min >= 3))],
+    ];
   },
 };
 
