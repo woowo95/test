@@ -16,7 +16,7 @@ import { balans } from './balans';
 import { Klan, andraInst } from './klaner';
 import { clamp } from './slump';
 import { Varlden } from './varlden';
-import { radNr } from './radtal';
+import { radNr, type VarldRad } from './radtal';
 import { hemRad, type State } from './typer';
 
 export const BYREL = balans('byrel', {
@@ -82,6 +82,8 @@ export function grundlage(vl: Varlden, a: number, b: number): number {
 export function relation(vl: Varlden, a: number, b: number): number | undefined {
   return synMot(vl, a, b)?.inst ?? vl.rel?.[nyckel(a, b)];
 }
+// hur grannen r ser på byn s (steg 16.3.538): huvudbyn läser sin förbindelse, en väckt by relationen till sin egen rad
+export const synPaByn = (s: State, r: VarldRad): number | undefined => s.vackt === undefined ? r.syn?.inst : relation(s.varld!, r.nr, s.vackt);
 function satt(vl: Varlden, a: number, b: number, v: number) {
   const k = synMot(vl, a, b);
   if (k) k.inst = clamp(Math.round(v), -100, 100); else (vl.rel ??= {})[nyckel(a, b)] = clamp(Math.round(v), -100, 100);

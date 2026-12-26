@@ -26,6 +26,7 @@ import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelseText, VarldHandelse, VARLDSHANDELSER } from './varldkronika';
 import { sparadVag } from './vagval';
+import { synPaByn } from './byrel';
 import { hash3 } from './slump';
 import { byPlats, kandPlats, LANDMARKEN, LandmarkDef, varldPlatsNr, type VarldPlats } from './landmarken';
 import { VARLD } from './varldmark';
@@ -512,8 +513,9 @@ export function byFlikar(s: State, nr: number, tekNamn: (id: string) => string =
     const lage = [...mellan].reverse().find(h => h.k === 'krig' || h.k === 'fred');
     const hem = hemPlats(s), v = varldMark(s);
     const vag = hem && v ? sparadVag(vl, 'fots', hem.y * v.w + hem.x, q.y * v.w + q.x) ?? sparadVag(vl, 'fots', q.y * v.w + q.x, hem.y * v.w + hem.x) : undefined;
+    const inst = synPaByn(s, r);
     ut.forb = {
-      ...(r.syn ? { inst: r.syn.inst, hallning: instText(r.syn.inst) } : {}),
+      ...(inst !== undefined ? { inst, hallning: instText(inst) } : {}),
       rader: mellan.filter(h => h.k === 'rad').length, ...(lage ? { lage: VARLDSHANDELSER[lage.k].namn } : {}),
       ...(vag ? { dygn: Math.round(vag.kostnad / VARLD.gangPerDygn * 10) / 10 } : {}),
     };
@@ -541,7 +543,7 @@ export function byTecken(s: State, nr: number): ByTecken {
   const tror = ruta?.rader.find(x => x.id === 'folk')?.tror, folk = tror !== undefined ? Number(tror) : undefined;
   const tecken = folk === undefined || !Number.isFinite(folk) ? BYSTORLEK[0].tecken : BYSTORLEK.find(b => folk <= b.upp)!.tecken;
   if (!vl || !r || !ruta?.visshet || ruta.egen) return { tecken, krig: false };
-  const inst = r.syn?.inst, h = inst === undefined ? undefined : instText(inst);
+  const inst = synPaByn(s, r), h = inst === undefined ? undefined : instText(inst);
   const hallning: ByHallning | undefined = h === 'vänner' || h === 'vänliga' ? 'van' : h === 'misstänksamma' || h === 'fientliga' ? 'ovan' : undefined;
   const sista = [...vl.kronika ?? []].reverse().find(x => (x.k === 'krig' || x.k === 'fred') && (x.by === r.nr || x.mot === r.nr) && hortHandelse(s, x));
   return { tecken, ...hallning ? { hallning } : {}, krig: sista?.k === 'krig' };

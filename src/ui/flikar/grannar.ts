@@ -1,4 +1,4 @@
-import { alive, bynsGrannar, bynsUppdrag, fastaI, hp, radNr, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, nattBorjade, sakNamn, timeLabel } from '../../sim';
+import { alive, bynsGrannar, bynsUppdrag, fastaI, hp, radNr, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, nattBorjade, hemRad, sakNamn, timeLabel } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { delRad, esc, hjalpKnapp, hjalpText, kronikaLank, omUngefar, pLink, mittStapel } from '../hjalp';
 import { s, ui } from '../lage';
@@ -42,7 +42,7 @@ function handlareHtml() {
   if (!n && !h) return '<p class="muted">Ingen handlare har kommit än.</p>';
   const nu = h ? `<p>${iconImg('handlare', 16)} ${pLink(hp(s, h))} från ${esc(hp(s, h).gast!.hem!)} ${h.fas === 'kommer' ? 'är på väg hit' : h.fas === 'gar' ? 'går hem' : 'är här'}.</p>` : '';
   // handlarna som byarna skickat och som är på väg (steg 11.6.8): byn och när hen är framme
-  const vl = s.varld, pa = (vl?.farder ?? []).filter(f => f.handlare && f.t2 === undefined && f.t1 > s.now);
+  const vl = s.varld, pa = (vl?.farder ?? []).filter(f => f.handlare && f.till === hemRad(s) && f.t2 === undefined && f.t1 > s.now);
   const nasta = pa.map(f => `<p title="${esc(timeLabel(s, f.t1))}">${iconImg('handlare', 16)} En handlare från ${esc(vl!.rader?.find(r => r.nr === f.fran)?.namn ?? 'en by')} är på väg, framme om ungefär ${esc(omUngefar(f.t1 - s.now))}.</p>`).join('');
   return `${nu}${nasta}<h4>Sedan byn grundades</h4><dl class="kv smal"><dt>Handlare som kommit</dt><dd>${n}</dd></dl><p>${kronikaLank('grannar', 'Bytena i krönikan')}</p>`;
 }

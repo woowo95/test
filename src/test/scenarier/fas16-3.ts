@@ -18470,6 +18470,17 @@ SCENARIER.vackttillhuvud = {
     for (const r of andra) SIM.mots(vl, r.nr, egen);
     const g = SIM.bynsGrannar(b), k = g.find(x => x.rad !== vl.huvud && x.folk >= 2);
     ut.push([`den väckta byn ser sina egna grannar (${g.map(x => x.namn).join(', ')}) med deras syn på den, och har inga av huvudbyns förbindelser (${SIM.klanerOf(b).length} av ${SIM.klanerOf(s).length})`, g.length > 0 && g.every(x => x.rad !== egen && x.inst === SIM.relation(vl, x.rad!, egen)) && SIM.klanerOf(b).length === 0 && SIM.klanerOf(s).length > 0]);
+    // världskartans ruta och märke för en granne som båda byarna känner: den väckta byn läser grannens syn på sig själv, huvudbyn sin förbindelse
+    const kand = andra.find(r => r.syn && SIM.bynsGrannar(b).some(x => x.rad === r.nr));
+    if (kand) {
+      const pl = SIM.byPlats(vl, kand.nr)!.nr, i0 = kand.syn!.inst, rel0 = structuredClone(vl.rel);
+      for (const x of [s, b]) { SIM.larOrt(x, living(x)[0]!, pl, SIM.O_BESOKT, 1); SIM.raknaBynVet(x); }
+      const las = (inst: number, till: number) => { kand.syn!.inst = inst; (vl.rel ??= {})[`${kand.nr}>${egen}`] = till; const f = (x: SIM.State) => ({ i: SIM.byFlikar(x, pl)?.forb?.inst, m: SIM.byTecken(x, pl).hallning }); return { s: f(s), b: f(b) }; };
+      const l = las(-80, 75), m = las(75, -80);
+      kand.syn!.inst = i0; vl.rel = rel0;
+      ut.push([`${kand.namn} ser på huvudbyn med -80 och på den väckta byn med 75: kartan visar ${l.s.i} (${l.s.m}) i huvudbyn och ${l.b.i} (${l.b.m}) i den väckta, och tvärtom ${m.s.i} (${m.s.m}) och ${m.b.i} (${m.b.m})`,
+        l.s.i === -80 && l.s.m === 'ovan' && l.b.i === 75 && l.b.m === 'van' && m.s.i === 75 && m.s.m === 'van' && m.b.i === -80 && m.b.m === 'ovan']);
+    } else ut.push(['en granne som båda byarna känner', false]);
     if (k) {
       const p = vuxna(b).find(q => !q.gast && q.partner === undefined) ?? vuxna(b).find(q => !q.gast)!, e0 = par(egen, k.rad!), h0 = par(vl.huvud!, k.rad!);
       SIM.giftermal(b, p, k, false);
