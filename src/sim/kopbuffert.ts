@@ -12,6 +12,7 @@ import { ageOf, ALDER, alive, byId, count, living } from './folk';
 import { type Behov, behovAv, betalaAv, betalVaror, bytaHos, bytaMed, MAT, overEget, osams, personPart } from './behov';
 import { VED } from './eld';
 import { grundvarde } from './varde';
+import { turTimmar } from './mattimme';
 import { egetVarde } from './dagsarbete';
 import { vilMangd } from './affar';
 import { SOVER, erbjudandet, type Erbjudande, KASSA } from './kassa';
@@ -33,14 +34,14 @@ export const KOPBUFFERT = balans('kopbuffert', {
 const behovet = (id: 'mat' | 'ved'): Behov => id === 'mat' ? MAT : VED;
 export const fyllerBehov = (a: Act, id: 'mat' | 'ved') => { const d = ACTS[a]; return d.behov === id || (!!d.arbete && !!d.ger && behovet(id).slag.includes(d.ger)); };
 export const samlar = (id: 'mat' | 'ved'): readonly Act[] => ACT_LIST.filter(a => fyllerBehov(a, id));
-// en gång i timmen (TAKTER): värdet som burits hem i arbetena och timmarna i dem (de som arbetar nu, gånger tiden sedan sist)
+// en gång i timmen (TAKTER): värdet som burits hem i arbetena och timmarna i dem (turTimmar i mattimme.ts, steg 16.3.586)
 // läggs till det glidande medlet
 export function samlaTimme(s: State, dtSec: number) {
-  const h = dtSec / 3600, kvar = Math.pow(0.5, h / KOPBUFFERT.medel), folk = living(s);
+  const h = dtSec / 3600, kvar = Math.pow(0.5, h / KOPBUFFERT.medel), timmar = turTimmar(s, 'arbete', dtSec);
   for (const id of ['mat', 'ved'] as const) {
-    const arb = samlar(id), v = arb.reduce((a, k) => a + (s.hemburet?.[k] ?? 0), 0), tim = folk.filter(p => p.task && arb.includes(p.task.act)).length * h;
+    const arb = samlar(id), v = arb.reduce((a, k) => a + (s.hemburet?.[k] ?? 0), 0), tim = arb.reduce((a, k) => a + (timmar[k] ?? 0), 0);
     const m = (s.samlaGer ??= {})[id] ??= { v: 0, h: 0 };
-    m.v = m.v * kvar + v; m.h = m.h * kvar + tim;
+    m.v = m.v * kvar + v; m.h = Math.max(0, m.h * kvar + tim);
   }
   s.hemburet = undefined;
 }

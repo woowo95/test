@@ -570,6 +570,8 @@ export interface State {
   foretagLart?: Record<string, number>; // så stor del av de väntade kunderna ett stängt företag fick (stangning.ts)
   hemburet?: Record<string, number>; // värdet (grundvärde) som burits hem i varje arbete sedan förra timmen (kopbuffert.ts, steg 15.1.19)
   samlaGer?: Record<string, { v: number; h: number }>; // det glidande medlet av värdet som burits hem och timmarna i arbetena, för maten och veden (kopbuffert.ts)
+  turer?: Record<number, { act: Act; mat?: string; fran: number }>; // turerna efter mat och ved som pågår, per person, och tiden som redan är räknad (mattimme.ts, steg 16.3.586)
+  turTid?: { redskap: Record<string, number>; arbete: Record<string, number> }; // timmarna i turerna sedan förra timmen: turerna efter mat per arbete och redskap (mattimme.ts), och alla per arbete (kopbuffert.ts)
   matHem?: Record<string, Record<string, number>>; // portionerna av varje matslag som burits hem i turerna efter mat sedan förra timmen, per arbete och redskap (mattimme.ts, steg 15.1.212)
   matTimmar?: Record<string, { n: number; h: number; av?: Record<string, number> }>; // det glidande medlet av portionerna (av: per matslag, steg 16.3.403) och timmarna i turerna efter mat, per arbete och redskap (mattimme.ts)
   arbTim?: Record<string, number>; // byns arbetstimmar per dygn i varje handling som har redskap, glidande (steg 16.3.314, redskapVikt i projekt.ts)

@@ -127,7 +127,7 @@ import { foretagMarknad } from './stangning';
 import { marknadDygn, marknadKlar } from './marknad';
 import { marknadsgasterKommer, marknadsgastSteg } from './marknadsgast';
 import { bytHosKlar, samlaTimme } from './kopbuffert';
-import { matTimme } from './mattimme';
+import { matTimme, turernaSlut, turTid } from './mattimme';
 import { finishOdla, froFynd, startOdla, stepOdling, vattnaSteg, workOdla } from './odling';
 import { VILDA_ORTER, malHar, malOrt, ortPaRutan, rundMal } from './rundmal';
 import { balans } from './balans';
@@ -805,6 +805,7 @@ export const TAKTER: Takt[] = [
   { namn: 'vattenhon', sek: 600, fn: (s, dt) => hoRegn(s, dt) }, // regnet fyller vattenhon (vattenho.ts, steg 10.10.30)
   { namn: 'djurens törst', sek: 600, fn: (s, dt) => djurTorstSteg(s, dt) }, // tamdjuren dricker (djurtorst.ts, steg 10.10.31)
   { namn: 'djuren flyr', sek: 0, fn: (s, dt) => tamFaraSteg(s, dt) }, // tamdjuren flyr från farorna i DJURFAROR efter sitt mod (djurflykt.ts, steg 10.10.29)
+  { namn: 'turernas tid', sek: 0, fn: s => turernaSlut(s) }, // turerna efter mat och ved som tog slut i slaget, också för den som dog (mattimme.ts, steg 16.3.586); sist, när allt har hänt
 ];
 // p står still vid sitt arbete och kan vänta med att räknas (steg 10.2.21): inget är klart i slaget, inget avbryter (nöden,
 // dag som blir natt), och hen har inte väntat KLOCKA.arbetsBit sekunder
@@ -1088,6 +1089,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
       if (t && barHem(t)) { t.phase = 'back'; const d = backSpot(s, t); t.tx = d.x + sida(p, 0.2); t.ty = d.y + sida(p, -0.2); } // samma lagerplatser som när flytten valdes, och redskapet läggs tillbaka (steg 12.1.49)
       else if (!(t?.med !== undefined && t.phase === 'do' && !phaseFlip && !mustGo && t.until <= now && skiljsAt(s, p))) chooseTask(s, p); // efter samtalet går man isär en bit (steg 4.5.6.7)
     }
+    turTid(s, p); // turen som slutade eller började nu (mattimme.ts, steg 16.3.586)
     if (spar.pa) sparaUppgift(p, now); // (bara för att visa)
     const tk = p.task!, d = ACTS[tk.act];
     let used: number;
