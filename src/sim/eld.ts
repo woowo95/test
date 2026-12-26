@@ -291,6 +291,9 @@ export const letaFattas = (s: State, k: LetaSak) => Math.max(0, materialBuffert(
 export const needStones = (s: State) => letaFattas(s, 'sten') > 0;
 // den första eldens ring saknas och byn har inte stenarna till den: då går den inte att tända (hur världen är, inte förrådsmålet)
 export const ringenSaknas = (s: State) => !s.fire.ring && harEllerPavag(s, 'sten') < ELD.ring;
+// det som tändningen saknar (tinderNeeded) av det man letar vid stenarna: ringens stenar, annars flintan, när det fattas enligt samma
+// fråga som den som letar ställer framme (letarNu). Bär någon hem det, eller tänder med det nu, är det inget att leta efter (steg 16.3.565)
+export const tandLeta = (s: State): LetaSak | undefined => { const k = ringenSaknas(s) ? 'sten' : 'flinta'; return letaFattas(s, k) > 0 ? k : undefined; };
 const letaDel = (s: State, k: LetaSak) => { const n = letaFattas(s, k); return n <= 0 ? 0 : k === 'sten' && ringenSaknas(s) ? 1 : clamp(n / materialBuffert(s, k), 0, 1); };
 // det byn saknar mest av de två, och hur stor del av målet som fattas (0 till 1); utan stenar till ringen saknas de helt
 export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
