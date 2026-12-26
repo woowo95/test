@@ -9,7 +9,7 @@ import { DAY, HOUR, HOUR_S, MIN, SEC, W, fragMinne } from './typer';
 import { balans } from './balans';
 import { clamp, hash3 } from './slump';
 import { ALDER, count, log, makeName } from './folk';
-import { gastGar, gastLever, nyGast, nyttGastId } from './gast';
+import { gastGar, gastLever, nyGast, nyttGastId, gastMatKrok } from './gast';
 import { gastKommer } from './ort';
 import { gastRad, kandaHemma, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
 import { kantMot } from './grannbyar';
@@ -210,7 +210,7 @@ export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) 
         p.x = o.spot.x; p.y = o.spot.y; g.gor = 'ko';
         p.task = { act: 'koaDisk', phase: 'do', tx: p.x, ty: p.y, until: s.now + KASSA.tal * MIN, carry: 0, why: o.why, ref: f!.id };
       }
-    } else {
+    } else if (!gastMatKrok.stannar(s, p)) { // räcker maten inte hem kan hen stanna (steg 16.3.558)
       const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 }, kvar = gaMot(s, p, ut.x, ut.y, dtSec, t0, g.rodd ? FORDON_TAL.ridFart : 1); // ett fött riddjur bär gästen hem i ryttarens fart (steg 15.1.170)
       if (kvar < 0.5) gastHemIgen(s, p);
     }

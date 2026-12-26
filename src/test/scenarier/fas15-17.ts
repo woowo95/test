@@ -149,6 +149,7 @@ SCENARIER.stallfoder = {
     const missnojd = (b.gast!.bemott?.v ?? 0) / (b.gast!.bemott?.n ?? 1) < 0.5 && (s.stat?.riddjurUtanFoder ?? 0) === u0 + 1 && b.gast!.fas === 'gar';
     // på väg hem: den med fött riddjur går fortare
     a.gast!.fas = 'gar'; a.gast!.gor = undefined; a.x = b.x; a.y = b.y; a.task = undefined;
+    for (const g of [a, b]) g.gast!.mat = SIM.gastMat(g) + SIM.gastSaknas(s, g); // båda har mat nog för vägen hem, så att de går (steg 16.3.558): här prövas farten
     // sträckan de gått, steg för steg: vägen hem slingrar sig, så avståndet från starten säger inte hur fort de gick
     let da = 0, db = 0;
     for (let i = 0; i < 20; i++) { const ax = a.x, ay = a.y, bx = b.x, by = b.y; s.now += 1000; SIM.foretagsgastSteg(s, 1); da += Math.hypot(a.x - ax, a.y - ay); db += Math.hypot(b.x - bx, b.y - by); }
