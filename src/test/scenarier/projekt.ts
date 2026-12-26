@@ -2,7 +2,7 @@
 import { createState, living, ageOf, ALDER, chooseTask, dangers, GORS, STATION_LIST, PROJEKT, PROJEKT_LIST, projekt, bastaProjekt, projektVarde, addTool, setAmount, State } from '../../sim';
 import * as SIM from '../../sim';
 import { START, STEG_TIM } from '../kor';
-import { setItems, samlarTur, klockan, setFood, SCENARIER, medBank, kor, byggKlart } from './hjalp';
+import { setItems, samlarTur, klockan, setFood, SCENARIER, medBank, kor, byggKlart, nyInvanare } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { pabudKort } from '../../ui/flikar/styre';
 
@@ -270,6 +270,75 @@ SCENARIER.omtanke = {
       [`omtanken om en vän är större än om en ovän, och familjen väger 1 (${omVan.toFixed(2)}, ${omOvan.toFixed(2)}, ${omFam})`, omVan > omOvan && omFam === 1],
       [`två hus på samma avstånd: man bygger på vännens (${jobb ? SIM.housesOf(b).find(h => h.id === jobb.bit.hus)?.namn : 'inget'})`, paVan],
       [`en by med Sammanhållning lägger fler timmar på byns ved än med Självförsörjning (${vedSam.toFixed(1)} mot ${vedSjalv.toFixed(1)} timmar)`, vedSam > vedSjalv],
+    ];
+  },
+};
+// steg 16.3.598: en by som jagar och fiskar, har så många spjut som den vill ha men ingen kniv, och slaktbänk, slöjdbänk
+// och material. lage håller folket mätt och materialet kvar, så att det är projektens värde som avgör vad som görs. djur = fällda djur i förrådet
+function slaktby(djur: number) {
+  const s = createState(1, START); klockan(s, 9); medBank(s, 'slaktbank'); medBank(s, 'flatarbank');
+  (s.stat ??= {}).prod_jakt = 3; s.arbTim = { jakt: 4, fiske: 2 }; s.ting = SIM.tingOf(s).filter(t => !['kniv', 'spjut'].includes(SIM.gruppOf(t.k)));
+  const lage = (x: State) => {
+    for (const p of living(x)) { if (!p.tek?.kniv) p.tek = { ...p.tek, fiskespjut: 1, yxa: 1, kniv: 1, rep: 1, slaktbank: 1, flatarbank: 1 }; Object.assign(p, { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9, warm: 0.9, social: 0.9 }); }
+    for (const p of living(x)) { const n = SIM.ownsAmount(x, p, 'torrkott'); if (n < 30) SIM.laggIn(x, 'torrkott', Math.ceil(30 - n), p.id); }
+    SIM.setStock(x, Object.fromEntries(Object.entries({ grenar: 40, flinta: 10, ved: 60, torrgras: 30, torrkott: 200 }).map(([k, m]) => [k, Math.max(m, SIM.amountOf(x, k))])));
+    x.vargar = []; delete x.rovare; delete x.bjornJakt;
+  };
+  lage(s); if (djur) setAmount(s, 'vilt', djur);
+  const p = vuxna(s)[0]!; for (let i = SIM.harAv(s, 'spjut'); i < SIM.villAv(s, 'spjut'); i++) addTool(s, 'fiskespjut', p);
+  timmen(s);
+  return { s, lage, p };
+}
+// timmens räkning i klockans ordning: vikterna, det projekten saknar och bristen
+function timmen(s: State) { s.arbBehov = undefined; SIM.redskapVikter(s); SIM.projektSaknarRakna(s); SIM.arbetsTimme(s); }
+SCENARIER.verktygvantar = {
+  lang: true,
+  text: 'Steg 16.3.598: ett verktyg ärver värdet av det arbete som väntar på det, och varje extra av samma sort är värt mindre. Samma by i fem slumpföljder, med och utan fyrtio fällda vilt i förrådet, utan kniv och med så många spjut som den vill ha: med djuren är den första kniven mer värd för byn än ett spjut till, byn gör en kniv innan den gjort fler än ett spjut till, och djuren slaktas. Utan djur väger kniven bara tiden den sparar, som före steget. Varje kniv och varje spjut till är värt mindre än det förra redan samma timme, och familjens eget spjut väger bara tiden familjen själv jagar. Regeln är allmän: benspaden väger mer när en fångstgrop väntar på att grävas och sågen när plankor väntar på att klyvas',
+  kor: () => {
+    const T = SIM.PROJEKT_TAL, f3 = (x: readonly number[]) => x.map(v => v.toFixed(3)).join(', ');
+    const prov = (n: number, djur: number) => {
+      SIM.provFoljd.plus = n * 7919;
+      try {
+        const { s, lage } = slaktby(djur), kniv = projektVarde(s, 'kniv'), spjut = projektVarde(s, 'spjut'), fore = SIM.harAv(s, 'spjut');
+        let min: number | undefined, till = 0; const t0 = s.now;
+        kor(s, 3, x => { lage(x); if (min === undefined) { till = SIM.harAv(x, 'spjut') - fore; if (SIM.harAv(x, 'kniv') > 0) min = (x.now - t0) / SIM.MIN; } });
+        return { kniv, spjut, min, till, slaktat: s.stat?.slaktat ?? 0 };
+      } finally { SIM.provFoljd.plus = 0; }
+    };
+    const N = [0, 1, 2, 3, 4], med = N.map(n => prov(n, 40)), utan = N.map(n => prov(n, 0));
+    // utan djur: vikten är de mätta timmarna gånger den sparade delen gånger tidVarde, som före steget; och med djur mer
+    const vikt = (djur: number, tim: number) => { const { s } = slaktby(djur); s.arbTim = { ...s.arbTim, slakta: tim }; return SIM.redskapVikt(s, 'kniv'); };
+    const v0 = vikt(0, 0), v2 = vikt(0, 2), v40 = vikt(40, 0), v80 = vikt(80, 0);
+    // en till av samma sort i samma timme i en större by: bara klockans rad efter ett redskap går (bristEfterBygge), och ingen ny timme.
+    // Byns del av värdet: med omtanken 1 minus utan omtanke
+    const rad = (g: string, k: string, antal: number) => {
+      const { s, p } = slaktby(40); for (let i = 0; i < 12; i++) nyInvanare(s, i % 2 ? 'k' : 'm', 25);
+      s.ting = SIM.tingOf(s).filter(q => SIM.gruppOf(q.k) !== g); timmen(s);
+      const ut: number[] = [], fam = SIM.familjOf(s, p.id);
+      for (let i = 0; i <= antal; i++) { if (i) { addTool(s, k, p); SIM.bristEfterBygge(s); } ut.push(SIM.personVarde(s, g, fam, 1, p) - SIM.personVarde(s, g, fam, 0, p)); }
+      return { ut, vill: SIM.villAv(s, g) };
+    };
+    const knivar = rad('kniv', 'kniv', 3), spjuten = rad('spjut', 'fiskespjut', 6), faller = (x: number[]) => x[0]! > 0 && x.every((v, i) => !i || v < x[i - 1]! || v === 0 && x[i - 1] === 0) && x.at(-1) === 0;
+    // familjens eget spjut: en familj jagar och en gör det inte, och alla familjerna tillsammans har byns timmar
+    const fb = slaktby(0).s; for (let i = 0; i < 6; i++) nyInvanare(fb, i % 2 ? 'k' : 'm', 25);
+    fb.ting = SIM.tingOf(fb).filter(q => SIM.gruppOf(q.k) !== 'spjut');
+    const familjer: number[][] = []; for (const q of living(fb)) if (!familjer.some(x => x.includes(q.id))) familjer.push(SIM.familjOf(fb, q.id).map(x => x.id));
+    fb.arbTim = { jakt: 4 }; const [j1, j2] = [familjer[0]!, familjer[1]!].map(x => living(fb).find(q => q.id === x[0])!);
+    SIM.addHabit(j1!, 'jakt', 1, 3); SIM.addHabit(j2!, 'jakt', 1, 1);
+    const fv = familjer.map(x => SIM.redskapVikt(fb, 'fiskespjut', x)), hela = SIM.redskapVikt(fb, 'fiskespjut');
+    // andra redskap: spaden till fångstgropen byn vill gräva, och sågen till plankorna som väntar
+    const spade = (() => { const { s, p } = slaktby(0); s.ting = SIM.tingOf(s).filter(q => q.k !== 'benspade'); s.arbTim = {}; timmen(s); const utanS = SIM.redskapVikt(s, 'benspade'), brist = PROJEKT.grop!.brist(s); addTool(s, 'benspade', p); timmen(s); return { brist, utanS, medS: SIM.redskapVikt(s, 'benspade') }; })();
+    const sag = (n: number) => { const { s } = slaktby(0); s.arbTim = {}; s.projektSaknar = undefined; setAmount(s, 'plankor', n); s.arbBehov = undefined; SIM.arbetsTimme(s); return SIM.redskapVikt(s, 'sag'); };
+    const p8 = sag(8), p4 = sag(4), p0 = sag(0);
+    return [
+      [`med fyrtio fällda vilt är den första kniven värd ${f3(med.map(q => q.kniv))} för byn och ett spjut till ${f3(med.map(q => q.spjut))}; utan djur är kniven värd ${f3(utan.map(q => q.kniv))}`, med.every((q, i) => q.kniv > q.spjut && q.kniv > utan[i]!.kniv + 0.1)],
+      [`med djuren gör byn en kniv inom tre timmar (efter ${med.map(q => q.min?.toFixed(0) ?? 'ingen').join(', ')} minuter) och högst ett spjut till dessförinnan (${med.map(q => q.till).join(', ')})`, med.every(q => q.min !== undefined && q.till <= 1)],
+      [`djuren slaktas (${med.map(q => q.slaktat.toFixed(0)).join(', ')} av 20)`, med.every(q => q.slaktat >= 5)],
+      [`utan djur väger kniven bara tiden den sparar (${f3([v0, v2])} när byn slaktar noll och två timmar om dygnet), med djuren mer, och dubbelt så många väger dubbelt (${f3([v40, v80])})`, v0 === 0 && Math.abs(v2 - 2 * T.tidVarde) < 1e-9 && v40 > 1 && Math.abs(v80 - 2 * v40) < 1e-6],
+      [`varje kniv till är värd mindre redan samma timme (${f3(knivar.ut)}, byn vill ha ${knivar.vill}), och varje spjut (${f3(spjuten.ut)}, byn vill ha ${spjuten.vill})`, faller(knivar.ut) && faller(spjuten.ut) && spjuten.vill >= 2],
+      [`familjens eget spjut väger tiden familjen själv jagar (${f3(fv)}), tillsammans byns (${hela.toFixed(3)})`, fv[0]! > fv[1]! && fv[1]! > 0 && fv.slice(2).every(x => x === 0) && Math.abs(fv.reduce((x, y) => x + y, 0) - hela) < 1e-9],
+      [`benspaden väger mer än noll när gropen väntar (${spade.utanS.toFixed(3)}, gropens brist ${spade.brist.toFixed(2)}) och inget när byn har en (${spade.medS.toFixed(3)})`, spade.brist > 0 && spade.utanS > 0 && spade.medS === 0],
+      [`sågen väger inget när plankorna räcker och mer ju fler som väntar på att klyvas (${f3([p8, p4, p0])} med 8, 4 och 0 plankor i förrådet)`, p8 === 0 && p4 > 0 && p0 > p4],
     ];
   },
 };
