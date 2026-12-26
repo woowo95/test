@@ -10,6 +10,10 @@ const PAL = new Set(PALETT.flatMap(r => r.toner));
 
 SCENARIER.flagga = {
   text: 'Steg 15.5.11: byns flagga sätts ihop ur FLAGGDELAR (form, kant, fält och motiv) ur byns frö och historia, med de färger vars växter byn har (steg 16.1.83). Två byar med olika frö får olika flaggor, samma by får samma flagga i spelet och i ikappräkningen, en by som fällt en björn kan få björnen som motiv, och flaggan ritas i paletten på världskartan, över färderna och i byns ruta',
+  // hotet får en hög vikt i banrets värde, som byggstenen i scenariot pavag, så att inget viktigare väntar i den hotade byn (steg
+  // 16.3.552). Banrets vikt utan hot och seden Fejd räknas inte, så det är bara hotet som avgör om banret vävs. De vanliga vikterna
+  // prövas i scenariot baner
+  env: { BALANS: 'baner.hot=100,baner.vikt=0,baner.fejd=0' },
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     // olika frö: huvudbyn med 40 frön och byarna i världen
@@ -45,6 +49,7 @@ SCENARIER.flagga = {
     SIM.projektSaknarRakna(vb.s);
     const saknas = vb.s.projektSaknar?.vejde?.beh ?? 0;
     let skordat = 0;
+    // De 72 timmarna är bara provets slut, om banret aldrig vävs. Hur snart en hotad by väver det är inget krav: det mäts i fasens Balans
     const tim = korTills(vb.s, () => SIM.banerOf(vb.s).length > 0, 72 * 3600, () => { skordat = Math.max(skordat, SIM.amountOf(vb.s, 'vejde')); utanVildaFarger(vb.s); for (const r of vb.s.stridRapporter ?? []) r.t = Math.max(r.t, vb.s.now - SIM.HOUR); }); // (hotet är kvar, som i baner)
     const vb1 = SIM.banerOf(vb.s)[0];
     // samma by utan någon som kan Färgning: växterna behövs inte, och banret vävs ofärgat

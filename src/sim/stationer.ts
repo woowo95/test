@@ -1861,6 +1861,11 @@ const arEld = (h: Hallare): h is Fire => 'hearth' in h;
 export const tillbehorPassar = (k: string, stk: string) => ([] as string[]).concat(tillbehorDef(k)?.till ?? []).includes(stk);
 export const tillbehorStationer = (s: State, k: TillbehorSlag): Hallare[] => TILLBEHOR[k].till === 'hard' ? (s.eldar ?? []).filter(f => f.hearth === 'hard') : stationerOf(s).filter(t => isKlar(t) && tillbehorPassar(k, t.k));
 export const utanTillbehor = (s: State, k: TillbehorSlag) => tillbehorStationer(s, k).filter(t => !t.med?.includes(k));
+// bäddarna där någon i familjen sover och som saknar tillbehöret (steg 16.3.552): familjens egen brist
+export const egnaUtanTillbehor = (s: State, k: TillbehorSlag, fam: readonly Person[]) => {
+  const bor = new Set(fam.map(q => { const i = bedTile(s, q); return i === undefined ? undefined : stationRutor(s).at.get(i); }));
+  return utanTillbehor(s, k).filter(t => !arEld(t) && bor.has(t));
+};
 // där man står vid den: framför stationen, eller vid härden
 const hallareVid = (s: State, h: Hallare) => arEld(h) ? vidEld(s, h, 0, 1.3) : vidStation(h);
 // p kan göra tillbehöret: p kan tekniken, det finns fler stationer som saknar det än de som redan gör det, och p kan få tag i

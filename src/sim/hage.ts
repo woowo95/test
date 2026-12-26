@@ -139,8 +139,10 @@ export function nyHageBehov(s: State) {
   if (hs.some(h => !hageHel(s, h))) return false;
   return !hs.length || hs.some(h => nedbetad(s, h) && !malHage(s, djurIHagen(s, h).length, h, true)); // bara betet (steg 15.1.198)
 }
-// projektets brist (raden hage i PROJEKT): staket att sätta, eller djur som behöver en ny hage, när någon kan sätta staket
-export const hageBrist = (s: State) => (betesdjurOf(s).length || villBetesdjur(s)) && living(s).some(p => knows(p, 'staket')) && (hagarOf(s).some(h => !hageHel(s, h)) || nyHageBehov(s)) ? 1 : 0;
+// det som fattas av hagen, vem som än kan göra den (steg 16.3.552): staket att sätta, eller djur som behöver en ny hage
+export const hageFattas = (s: State) => (betesdjurOf(s).length || villBetesdjur(s)) && (hagarOf(s).some(h => !hageHel(s, h)) || nyHageBehov(s)) ? 1 : 0;
+// projektets brist (raden hage i PROJEKT): det som fattas när någon kan sätta staket
+export const hageBrist = (s: State) => living(s).some(p => knows(p, 'staket')) ? hageFattas(s) : 0;
 // projektets arbete för p: nästa staketruta, eller att märka ut en ny hage där ett fält skulle kunna ligga (ref −1)
 export function hageUppgift(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, 'staket')) return undefined;

@@ -13,7 +13,7 @@ import { chansTid, clamp, rnd } from './slump';
 import { getMap, hash } from './karta';
 import { groundOf } from './mark';
 import { FOREST, VAG } from './vag';
-import { knows, tankePa } from './teknik';
+import { knows, tankePa, teknikBruk } from './teknik';
 import { bynsDel, egnaMatDygn, familjMatDygn, getable, payable, takeMaterial } from './behov';
 import { utsadeKrok } from './ratter';
 import { nyttVarubruk } from './varubruk';
@@ -923,7 +923,7 @@ export function familjSort(s: State, p: Person): string | undefined {
 const rutorMed = (s: State, k: string, fam?: Person[]) => { let n = 0; for (const f of faltOf(s)) if (f.groda && GRODOR[f.groda].fro === k && (!fam || fam.some(q => q.id === f.agare))) n += f.n; return n; };
 // det p behåller av fröet k (BRUK_UTSADE, steg 15.1.210): rutorna med k på familjens fält, och för en familj utan fält ett minsta
 // fält av familjens sort, minus det de andra i familjen äger. Utsädet räknas på ett ställe: ett fältfrö är värt att behålla så länge
-// någon i byn ska så det, så p behåller också sin del av byns utsäde (utsade) som det de andra har inte täcker (granskaren efter 16.3)
+// någon i byn ska så det, eller en teknik väntar på det (teknikBruk, steg 16.3.552), så p behåller också sin del av byns utsäde (utsade) som det de andra har inte täcker (granskaren efter 16.3)
 export function utsadeBehall(s: State, p: Person, k: string) {
   if (!FALTFRO_SET.has(k)) return 0;
   const fam = familjOf(s, p.id);
@@ -931,7 +931,7 @@ export function utsadeBehall(s: State, p: Person, k: string) {
   if (!fam.some(q => faltOf(s).some(f => f.agare === q.id)) && familjSort(s, p) === k) rutor += ODLING.faltMin;
   let andra = 0;
   for (const q of fam) if (q !== p) andra += ownsAmount(s, q, k);
-  const eget = ownsAmount(s, p, k), byns = Math.min(eget, utsade(s, k) - (amountOf(s, k) - eget));
+  const eget = ownsAmount(s, p, k), byns = Math.min(eget, Math.max(utsade(s, k), teknikBruk(s, k)) - (amountOf(s, k) - eget));
   return Math.max(0, Math.ceil(rutor * ODLING.froPerRuta - andra), Math.ceil(byns - 1e-9));
 }
 // familjerna utan fält per sort (som fronFamiljer), en gång i timmen
@@ -1146,11 +1146,13 @@ export function staketRutor(s: State, f: Falt) {
   return ut.sort((a, b) => a - b);
 }
 export const faltInhagnat = (s: State, f: Falt) => staketRutor(s, f).every(i => harStaket(s, i));
-// nästa staketruta p sätter: runt familjens fält, när hen kan tekniken och har grenar
-export function staketVal(s: State, p: Person) {
+// nästa staketruta p sätter: runt det av familjens fält där staketet är värt mest (varde: staketVarde i teknikvarde.ts), när hen kan
+// tekniken och har grenar. Är fälten lika värda tas det första
+export function staketVal(s: State, p: Person, varde: (f: Falt) => number = () => 0) {
   if (!knows(p, 'staket') || getable(s, p, 'grenar') < STAKET.grenar || !isLight(s.now)) return undefined;
-  for (const f of familjensFalt(s, p)) { const i = staketRutor(s, f).find(j => !harStaket(s, j)); if (i !== undefined) return { f, i }; }
-  return undefined;
+  let bast: { f: Falt; i: number; v: number } | undefined;
+  for (const f of familjensFalt(s, p)) { const i = staketRutor(s, f).find(j => !harStaket(s, j)); if (i === undefined) continue; const v = varde(f); if (!bast || v > bast.v) bast = { f, i, v }; }
+  return bast;
 }
 export function staketKlar(s: State, p: Person, i?: number) {
   if (i === undefined || harStaket(s, i) || getable(s, p, 'grenar') < STAKET.grenar) return;
@@ -1169,13 +1171,23 @@ export const SKADEDJUR = balans('skadedjur', {
   fro: 0.2, // så långt har grödan vuxit när den inte längre är frön för fåglarna
 });
 export const harSkramma = (s: State, f: Falt) => (s.skramma ?? []).includes(f.id);
+// chansen i timmen att hararna tar plantan på kartrutan i: fler där det finns mycket vilt
+const hareChans = (s: State, i: number) => SKADEDJUR.hare * (0.3 + Math.min(1.2, richness(s, 'jakt', i % W, Math.floor(i / W))));
+// det skadedjuren väntas ta av skörden på ruta k innan den är mogen, i silver (steg 16.3.552): risken under de timmar som är kvar av
+// tiden då de äter den (fron: fåglarna medan den är frön, annars hararna sedan) gånger det rutan ger. Bara det som växer och inte är flerårigt
+export function skadeVantas(s: State, f: Falt, k: number, fron: boolean) {
+  const r = rutorAv(f)[k], d = r.st === 'vaxer' ? GRODOR[r.g!] as GrodaDef : undefined;
+  if (!d || d.flerarig) return 0;
+  const v = r.v ?? 0, del = fron ? Math.max(0, SKADEDJUR.fro - v) : 1 - Math.max(SKADEDJUR.fro, v);
+  return (1 - Math.pow(1 - (fron ? SKADEDJUR.fagel : hareChans(s, faltRuta(f, k))), del * d.dygn * 24)) * d.perRuta * grundvarde(d.sak);
+}
 function skadedjur(s: State, f: Falt, dt: number) {
   const r = rutorAv(f), h = Math.floor(s.now / HOUR), fagel = new Set<number>(), hare = new Set<number>(), stangt = faltInhagnat(s, f), skramma = harSkramma(s, f);
   for (let k = 0; k < f.n; k++) {
     if (r[k].st !== 'vaxer' || (GRODOR[r[k].g!] as GrodaDef).flerarig) continue;
     const i = faltRuta(f, k), u = hash(s.seed ^ 0x3a17, i, h), fro = (r[k].v ?? 0) < SKADEDJUR.fro;
     if (fro && !skramma && u < chansTid(SKADEDJUR.fagel, 3600, dt)) fagel.add(i);
-    else if (!fro && !stangt && u < chansTid(SKADEDJUR.hare * (0.3 + Math.min(1.2, richness(s, 'jakt', i % W, Math.floor(i / W)))), 3600, dt)) hare.add(i);
+    else if (!fro && !stangt && u < chansTid(hareChans(s, i), 3600, dt)) hare.add(i);
   }
   if (fagel.size) forlorad(s, f, 'faglar', fagel);
   if (hare.size) forlorad(s, f, 'harar', hare);

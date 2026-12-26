@@ -298,3 +298,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas bara där ett träd, sly, en stubbe eller en stam står på en ruta som inte går att stå på). Scenarierna tradbredvid, flodrest, stockval, jarnredskap och slitage är gröna.
 - I flodrest valdes trädet i husets vägg 590 gånger före steget och en gång efter. Vakten (`VALFLEST=1`) visar ändå 60 val på en timme: vården väljs om varje minut medan den väntar, en annan sak som fanns före steget.
+
+## Steg 16.3.552 Arbetet där en teknik kan komma är värt det tekniken ger (ändrar byarna)
+
+- `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3. Mät också i åtta byar i 35 dygn (35 år i spelet, fem veckor i verkligheten) före och efter: projektens och lärandets del av de vuxnas vakna tid, stationerna, teknikerna och när byn kom på dem, och invånarna. Blir teknikerna tydligt långsammare ställs det i fasens Balans. Spelet ska inte vara oförändrat, så `npm run samma` ger skillnader.

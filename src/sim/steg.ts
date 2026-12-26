@@ -65,7 +65,7 @@ import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbr
 import { FOOD, SAKER, bransleSlag, isFood, isTool, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGBRIST, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
-import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
+import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, teknikBruken, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi';
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, sakerFor, takeFrom, helaSaker } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
@@ -249,6 +249,7 @@ function sparaUppgift(p: Person, t: number) {
 export function sparPlats(p: Person, t: number) {
   const v = spar.v.get(p);
   if (!v || v.length < 6 || t >= v[v.length - 3]) return undefined;
+  if (t < v[0]) return { x: v[1], y: v[2], still: true }; // spåret har inte börjat än: hen står där det börjar, och går inte före den första punkten
   let i = 0;
   while (i + 3 < v.length - 3 && v[i + 3] <= t) i += 3;
   const t0 = v[i], t1 = v[i + 3], f = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1;
@@ -484,6 +485,7 @@ KLAR.handla = (s, p, t) => iHelaForradet(() => handlaKlar(s, p, t)); // byns han
 MEDAN.upptrada = upptradaSteg; KLAR.upptrada = upptradaKlar; MEDAN.lyssna = lyssnaSteg; MEDAN.titta = tittaSteg; // framträdandena (framtradande.ts, steg 4.3.2)
 MEDAN.station = workStation; KLAR.station = finishStation; // en station som byggs (stationer.ts)
 KLAR.talja = (s, p) => taljaKlar(s, p); // nävern ur en ved (redskap.ts, steg 16.3.54)
+teknikBruken(); // det teknikerna väntar på behåller byn (steg 16.3.552)
 KLAR.tillbehor = finishTillbehor; // ett tillbehör till en möbel (stationer.ts)
 KLAR.dorr = finishDorr; // en dörr i en öppning (bygg.ts)
 KLAR.uppsatt = (s, p, t) => finishUppsatt(s, p, t);
