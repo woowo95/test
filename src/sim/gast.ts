@@ -32,17 +32,17 @@ const klanById = (s: State, id: number | undefined) => id === undefined ? undefi
 
 // efter: det som händer när gästen pratat klart med ledaren (framlingSteg i liv.ts): byn avgör om främlingen får stanna
 // (beslut), och sändebudets besked verkar (besked, steg 11.6.23)
-export interface GastSortDef { namn: string; ber?: true /* sorten har egen mat med sig, och saknar hen mat byter hen till sig eller ber byborna om den (steg 16.3.558, frammemat.ts) */; efter?: 'beslut' | 'besked'; prat?: 'pratadeFramling' /* tanken (TANKAR) den som tar emot gästen får när samtalet börjar; beskedets tanke kommer när det är slut (beskedVerkar i liv.ts, steg 16.3.247) */; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62), och en stängd dörr är ett hinder tills den är sönderhuggen (gaMot i rovare.ts, steg 16.3.377) */;
+export interface GastSortDef { namn: string; ber?: true /* sorten har egen mat med sig, och saknar hen mat byter hen till sig eller ber byborna om den (steg 16.3.558, frammemat.ts) */; fard?: true /* sorten kom med en färd vars packning är maten hem, och blir vid sin filt eller i lägret */; efter?: 'beslut' | 'besked'; prat?: 'pratadeFramling' /* tanken (TANKAR) den som tar emot gästen får när samtalet börjar; beskedets tanke kommer när det är slut (beskedVerkar i liv.ts, steg 16.3.247) */; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62), och en stängd dörr är ett hinder tills den är sönderhuggen (gaMot i rovare.ts, steg 16.3.377) */;
   // hur sorten ser ut på kartan och i porträttet (steg 16.3.395, skapad i ui/utseende.ts). Utan fältet: personens egna drag och det hen bär,
   // som en bybo. Med fältet slumpas utseendet ur namnet och byns frö: 'bart' visar då bara det hen bär, 'kladd' också kläderna ur slumpen
   utseende?: 'bart' | 'kladd' }
 export const GASTSORTER = {
-  handlare: { namn: 'Handlare', ber: true, titel: 'Handlaren', utseende: 'kladd' },
+  handlare: { namn: 'Handlare', ber: true, fard: true, titel: 'Handlaren', utseende: 'kladd' },
   rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true, utseende: 'bart' },
   framling: { namn: 'Främling', ber: true, efter: 'beslut', prat: 'pratadeFramling', titel: 'Främlingen' },
   sandebud: { namn: 'Sändebud', ber: true, efter: 'besked', titel: 'Sändebudet' },
   fange: { namn: 'Fånge', titel: 'Fången', utseende: 'bart' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
-  folje: { namn: 'Följe', ber: true }, // karavanens följe, som sitter i lägret utanför byn (steg 11.11.6, handel.ts)
+  folje: { namn: 'Följe', ber: true, fard: true }, // karavanens följe, som sitter i lägret utanför byn (steg 11.11.6, handel.ts)
   kund: { namn: 'Gäst', ber: true, titel: 'Gästen' }, // den som kommer till ett företag (steg 14.1.11, foretagsgast.ts)
   besok: { namn: 'Besökare', ber: true }, // huvudbyns resenärer i en väckt by, med hela sin person (steg 11.13.10, vacktgast.ts)
   torg: { namn: 'Marknadsgäst', ber: true, titel: 'Marknadsgästen' }, // grannbyns folk som kommer till marknaden (steg 15.2.15, marknadsgast.ts)

@@ -13,6 +13,7 @@ import { FOOD, isFood } from './saker';
 import { GASTSORTER, gastMatKrok, type GastSortDef } from './gast';
 import { handlarPart } from './handel';
 import { klanById } from './klaner';
+import { vaken } from './handlingar';
 import { harBud } from './kyrka';
 import { iHelaForradet } from './lager';
 import { torgPart } from './marknadsgast';
@@ -31,7 +32,7 @@ function bynsSyn(s: State, p: Person): number | undefined {
 // viljan hos bybon g: som i alla gåvor, gånger påbudet om gäster och främlingar. Den som följer budet att främlingar ska få mat ger alltid
 const gastVilja = (s: State, p: Person) => (g: Person, w: number) => (bynsSyn(s, p) ?? 0) < REL.osams ? 0 : harBud(s, g, 'framling') ? 1 : w * pabudPoang(s, g, 'framlingIn');
 // färden gästen kom med och som väntar på hen (handlaren): dess packning är maten för vägen hem
-const fardMed = (s: State, p: Person) => { const by = gastHemRad(s, p), g = p.gast!; return g.sort === 'handlare' || g.sort === 'folje' ? s.varld?.farder?.find(f => f.handlare && f.fran === by && f.t2 === undefined && !f.gar && f.pack) : undefined; };
+const fardMed = (s: State, p: Person) => { const by = gastHemRad(s, p), g = p.gast!; return (GASTSORTER[g.sort] as GastSortDef).fard ? s.varld?.farder?.find(f => f.handlare && f.fran === by && f.t2 === undefined && !f.gar && f.pack) : undefined; };
 const matI = (pack: Record<string, number>) => FOOD.reduce((a, k) => a + Math.floor(pack[k] ?? 0), 0);
 // dygnen gästen har kvar tills hen är hemma: tiden sällskapet räknat (g.hemma), annars vägen till hembyn
 const gastDygn = (s: State, p: Person) => p.gast!.hemma !== undefined ? Math.max(0, (p.gast!.hemma - s.now) / DAY) : klanById(s, p.gast!.klan)?.dygn ?? 0;
@@ -52,9 +53,9 @@ const berMat = (p: Person) => !!(GASTSORTER[p.gast!.sort] as GastSortDef).ber;
 // den som väntar på mat går till den närmaste vakna vuxna när ingen är så nära att hen kan fråga; handlaren blir vid sin filt
 function sokNagon(s: State, p: Person, dtSec: number) {
   const g = p.gast!;
-  if (s.handlare?.id === p.id || !(g.vantaMat !== undefined || g.hemma !== undefined && g.fas === 'pratar')) return;
+  if ((GASTSORTER[g.sort] as GastSortDef).fard || !(g.vantaMat !== undefined || g.hemma !== undefined && g.fas === 'pratar')) return;
   let q: Person | undefined, d = Infinity;
-  for (const x of living(s)) if (x.task?.act !== 'sova' && ansvarar(s, x)) { const e = Math.hypot(x.x - p.x, x.y - p.y); if (e < d) { d = e; q = x; } }
+  for (const x of living(s)) if (vaken(x) && ansvarar(s, x)) { const e = Math.hypot(x.x - p.x, x.y - p.y); if (e < d) { d = e; q = x; } }
   if (q && d > DELA.fragaR * 0.75) gaMot(s, p, q.x, q.y, dtSec, s.now - dtSec * SEC);
 }
 // ett slag för gästen (gastVardag): saknar hen mat äter hen av det hen bär, annars frågar hen någon i närheten. Hen byter om hen kan, annars ber hen
