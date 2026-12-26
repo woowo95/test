@@ -19223,3 +19223,102 @@ function marknadsplatsProv() {
   ut.push([`och en ruta där en bybo står är inte ledig (${tagen.nya} byten på 10 val)`, tagen.nya === 0 && tagen.olika === 1]);
   return ut;
 }
+
+SCENARIER.tradbredvid = {
+  text: 'Steg 16.3.550: fällningen gäller trädet som valdes, inte rutan man står på. Ett träd står i samma ruta som en vägg: den som väljer det fäller just det trädet från rutan bredvid, på samma tid som ett lika stort träd på en fri ruta, vänd mot det i bilden. Det blir en stam och en stubbe där trädet stod, och ingen väljer trädet igen. Avbryts fällningen fortsätter nästa där den slutade. Är trädet borta tar arbetet slut utan att något räknas. Slyet, stubben och stammen i en ruta som inte går att stå på tas också bort från rutan bredvid',
+  kor: () => {
+    // en by med en enda vuxen vaken, med yxa, och inga andra träd än det 6 rutor från byns mitt; i = trädets ruta
+    const by = (vagg: boolean) => {
+      const s = SIM.createState(1, START); klockan(s, 9); tandEld(s, 40); setFood(s, 400);
+      const g = SIM.groundOf(s), hem = SIM.bynsMitt(s), p = vuxna(s)[0]!;
+      g.trees.fill(0); g.buske?.fill(0); s.halvfallt = {}; s.stockar = []; s.stubbar = [];
+      let i = -1;
+      for (let r = 6; r < 15 && i < 0; r++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const x = hem.x + dx * r, y = hem.y + dy * r;
+        if (i < 0 && [-1, 0, 1].every(a => [-1, 0, 1].every(b => !SIM.blocked(s, x + a, y + b) && !SIM.stationAt(s, x + a, y + b)))) i = y * SIM.W + x;
+      }
+      if (vagg) SIM.bitsOf(s).push({ id: (s.nextBit = (s.nextBit ?? 1) + 1), x: i % SIM.W, y: Math.floor(i / SIM.W), k: 'vagg', m: 'timmer', b: 1, mat: 0, c: 1 });
+      SIM.touch(s);
+      if (SIM.freeTools(s, p, 'yxa') < 1) SIM.addTool(s, 'yxa', p);
+      for (const q of living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 60 * HOUR, carry: 0, why: '' } as SIM.Task;
+      p.task = undefined;
+      return { s, p, g, i };
+    };
+    const trad = (b: ReturnType<typeof by>, storlek = 1) => { b.g.trees[b.i] = storlek; if (b.g.alder) b.g.alder[b.i] = 0; };
+    const matt = (p: SIM.Person) => Object.assign(p, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 });
+    // valet genom spelets chooseTask, med uppgiften ur registret i den första radens ställe; undefined = byn väljer själv
+    const valj = (s: SIM.State, p: SIM.Person, u: { act: SIM.Act; dur?: number; spot?: { x: number; y: number }; ref?: number; tool?: string }) => {
+      const r = SIM.ARBETEN[0]!, gammal = { ...r };
+      try { Object.assign(r, { nar: undefined, ute: undefined, vader: undefined, minAlder: 0, poang: undefined, forb: undefined, prova: (c: { v: SIM.Val }) => { Object.assign(c.v, { why: 'Provet', dur: 0, ...u }); return true; } }); p.task = undefined; SIM.chooseTask(s, p); }
+      finally { for (const k of Object.keys(r)) delete (r as unknown as Record<string, unknown>)[k]; Object.assign(r, gammal); }
+      return p.task as SIM.Task | undefined;
+    };
+    const steg = (s: SIM.State, p: SIM.Person, klar: () => boolean, max = HOUR) => { const t0 = s.now; while (!klar() && s.now - t0 < max) { matt(p); SIM.step(s, 2); } return s.now - t0; };
+    const valTrad = (s: SIM.State, p: SIM.Person) => { const v = SIM.axeTask(s, p); return v && { act: v.act, dur: v.dur, spot: { x: v.x, y: v.y }, tool: 'yxa' }; };
+    // byn väljer själv i en timme: hur ofta trädet valdes, och hur länge fällningen tog från framkomsten
+    const fallt = (vagg: boolean, storlek = 1) => {
+      const b = by(vagg), { s, p, g, i } = b; trad(b, storlek);
+      const vald = valTrad(s, p), lyss = valVakt.lyss, ved = SIM.stamAv(g, i).ved;
+      let val = 0, borjade = 0, klar = 0, intill = true, inne = false, vand = true;
+      valVakt.lyss = (b2, q, fore) => { lyss?.(b2, q, fore); if (q === p && q.task?.act === 'falla') val++; };
+      try {
+        steg(s, p, () => {
+          const t = p.task;
+          if (t?.act === 'falla' && t.phase === 'do') {
+            borjade ||= s.now;
+            const dx = Math.abs(Math.floor(p.x) - i % SIM.W), dy = Math.abs(Math.floor(p.y) - Math.floor(i / SIM.W));
+            if (Math.max(dx, dy) > 1) intill = false; if (SIM.blocked(s, p.x, p.y)) inne = true;
+            const l = figurLage(s, { x: p.x, y: p.y, rikt: 'fram', rorde: false, gor: t.act, ruta: t.ruta, ligger: false, sover: false }), fx = Math.floor(l.x) - i % SIM.W, fy = Math.floor(l.y) - Math.floor(i / SIM.W);
+            if (Math.max(Math.abs(fx), Math.abs(fy)) !== 1 || !({ sida: fx < 0, vast: fx > 0, fram: fy < 0, bak: fy > 0 } as Record<string, boolean>)[l.rikt]) vand = false;
+          }
+          if (g.trees[i]! < SIM.FOREST && !klar) klar = s.now;
+          return false;
+        }, 2 * HOUR);
+      } finally { valVakt.lyss = lyss; }
+      const st = s.stubbar?.find(k => k.y * SIM.W + k.x === i);
+      return { act: vald?.act, ruta: vald ? SIM.tileOf(vald.spot.x, vald.spot.y) === i : false, val, tid: klar && borjade ? klar - borjade : NaN, intill, inne, vand, stubbe: !!st && s.stubbar!.length === 1, fallda: s.fallda ?? 0, ved, plats: s.nextStock === 1 && !(s.stockar ?? []).some(k => SIM.tileOf(k.x, k.y) !== i) };
+    };
+    const ut: [string, boolean][] = [];
+    for (const [storlek, namn] of [[1, 'fullvuxet'], [0.96, 'mindre']] as const) {
+      const v = fallt(true, storlek), f = fallt(false, storlek), min = (n: number) => (n / SIM.MIN).toFixed(2);
+      ut.push([`ett ${namn} träd i en vägg väljs (${v.act}) och fälls (${v.fallda} fällda), från en ruta intill, aldrig inne i väggen`, v.act === 'falla' && v.ruta && v.fallda === 1 && v.intill && !v.inne]);
+      ut.push([`... på samma tid som ett lika stort på en fri ruta (${min(v.tid)} mot ${min(f.tid)} minuter)`, f.fallda === 1 && Math.abs(v.tid - f.tid) <= 4 * SIM.SEC]);
+      ut.push([`... det blir en stam och en stubbe där trädet stod`, v.stubbe && v.plats && f.stubbe && f.plats]);
+      ut.push([`... och trädet väljs en gång (${v.val} val, på en fri ruta ${f.val})`, v.val === 1 && f.val === 1]);
+      ut.push([`... figuren i bilden står intill trädet och är vänd mot det`, v.vand && f.vand]);
+    }
+    // fällningen avbryts: det påbörjade ligger på trädets ruta, ingen annan väljer trädet under tiden, och nästa gör bara resten
+    {
+      const b = by(true), { s, p, i } = b; trad(b); const q = vuxna(s)[1]!;
+      valj(s, p, valTrad(s, p)!); steg(s, p, () => p.task?.phase === 'do'); const hel = p.task!.until - s.now, taget = SIM.fellingTiles(s, q).has(i);
+      steg(s, p, () => false, SIM.MIN); const rutor = Object.keys(s.halvfallt ?? {}).map(Number);
+      valj(s, p, valTrad(s, p)!); steg(s, p, () => p.task?.phase === 'do'); const rest = p.task!.until - s.now;
+      ut.push([`den som avbryts efter en minut lämnar trädet halvfällt på sin ruta (${rutor.length} rutor), och resten tar ${(rest / SIM.MIN).toFixed(1)} av ${(hel / SIM.MIN).toFixed(1)} minuter`, rutor.length === 1 && rutor[0] === i && Math.abs(s.halvfallt![i]! - SIM.MIN) <= 4 * SIM.SEC && rest < hel && rest > 0]);
+      ut.push(['trädet är upptaget för de andra medan hen fäller det', taget]);
+    }
+    // trädet är borta när hen kommer fram, eller försvinner medan hen fäller det
+    for (const nar of ['go', 'do'] as const) {
+      const b = by(true), { s, p, g, i } = b; trad(b);
+      const t = valj(s, p, valTrad(s, p)!)!; if (nar === 'do') steg(s, p, () => t.phase === 'do' && !!s.halvfallt?.[i]);
+      g.trees[i] = 0; delete s.halvfallt![i]; const yxa = SIM.tingOf(s).filter(k => k.k === 'yxa').reduce((n, k) => n + k.c, 0);
+      if (nar === 'go') steg(s, p, () => t.phase === 'do' || p.task !== t);
+      const kvar = steg(s, p, () => p.task !== t), slits = yxa - SIM.tingOf(s).filter(k => k.k === 'yxa').reduce((n, k) => n + k.c, 0);
+      ut.push([`trädet är borta ${nar === 'go' ? 'när hen kommer fram' : 'mitt i fällningen'}: arbetet slutar efter ${(kvar / SIM.SEC).toFixed(0)} sekunder, och inget räknas (${s.fallda ?? 0} fällda, ${Object.keys(s.halvfallt ?? {}).length} påbörjade)`, kvar <= 60 * SIM.SEC && !(s.fallda ?? 0) && !Object.keys(s.halvfallt ?? {}).length && !s.stockar!.length && !s.stubbar!.length && slits < 0.5 / SIM.ACTS.falla.redskap!.yxa!.haller!]);
+    }
+    // slyet, stubben och stammen i en ruta som inte går att stå på
+    const annat = (lagg: (b: ReturnType<typeof by>) => Parameters<typeof valj>[2], klar: (b: ReturnType<typeof by>) => boolean) => {
+      const b = by(true), { s, p, i } = b, t = valj(s, p, lagg(b))!; let inne = false, bort = 0;
+      const tid = steg(s, p, () => { if (p.task === t && t.phase === 'do') { if (SIM.blocked(s, p.x, p.y)) inne = true; bort = Math.max(bort, Math.abs(Math.floor(p.x) - i % SIM.W), Math.abs(Math.floor(p.y) - Math.floor(i / SIM.W))); } return klar(b); });
+      return { ok: klar(b) && !inne && bort === 1, tid: (tid / SIM.MIN).toFixed(1), bort };
+    };
+    const mitt = (i: number) => ({ x: i % SIM.W + 0.5, y: Math.floor(i / SIM.W) + 0.5 });
+    const sly = annat(({ g, i }) => { g.trees[i] = SIM.FOREST / 2; return { act: 'rojaSly', dur: 5 * SIM.MIN, spot: mitt(i) }; }, ({ g, i }) => g.trees[i] === 0);
+    const stubbe = annat(({ s, i }) => { SIM.nyStubbe(s, i % SIM.W, Math.floor(i / SIM.W), 10); return { act: 'stubbe', dur: SIM.SKOG.stubbeMin * SIM.MIN, spot: mitt(i), ref: i }; }, ({ s }) => !s.stubbar!.length);
+    const stam = (act: 'hugga' | 'klyva') => annat(({ s, i }) => { s.stockar = [{ id: 1, ...mitt(i), ved: 10, grenar: 4 }]; return { act, dur: HOUR, spot: { x: i % SIM.W + 0.3 + 0.5, y: Math.floor(i / SIM.W) + 0.7 }, ref: 1, tool: 'yxa' }; }, ({ s }) => (s.stockar![0]?.ved ?? 0) < 10);
+    const huggen = stam('hugga'), kluven = stam('klyva');
+    ut.push([`slyet i en ruta som inte går att stå på röjs från rutan bredvid (${sly.tid} minuter, ${sly.bort} ruta bort)`, sly.ok]);
+    ut.push([`stubben grävs bort (${stubbe.tid} minuter, ${stubbe.bort} ruta bort)`, stubbe.ok]);
+    ut.push([`stammen huggs och klyvs (${huggen.bort} och ${kluven.bort} ruta bort)`, huggen.ok && kluven.ok]);
+    return ut;
+  },
+};
