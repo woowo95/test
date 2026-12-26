@@ -7,9 +7,11 @@
 // innan fönstret stänger, annars noll. Går hen nu förloras det som är gjort: arbetets poäng när det valdes (Task.poang) gånger den
 // del av arbetet som är gjord (tiden sedan Task.valt mot den och tiden som är kvar). Den som gör klart först står kvar på listan
 // och går dit genom samma rad under Tillfälle när arbetet är klart. Fara och Nöd går före ett Tillfälle: den som valt något där (Task.fore)
-// slutar inte med det för en samling, och den som gör något som inte ens ett larm avbryter får inte frågan.
+// slutar inte med det för en samling, och den som gör något som inte ens ett larm avbryter får inte frågan. Den som sover väcks inte och räknas
+// inte bland dem som kommer (`kommer`), men står kvar på listan: vaknar hen i tid går hen genom raden som de andra. Också den som kallar
+// får frågan när hen gör något (jaktKallare i rovdjursjakt.ts): bara den som kan gå nu kallar.
 import { gangKrok } from './gang';
-import { ACTS, isWork } from './handlingar';
+import { ACTS, isWork, vaken } from './handlingar';
 import { backSpot, barHem, avbryt } from './lager';
 import type { Fonster } from './tid';
 import type { Person, State, Task } from './typer';
@@ -17,7 +19,7 @@ import type { Person, State, Task } from './typer';
 type Plats = { x: number; y: number };
 // en samling för den som får frågan: vad den är värd (skala), när man senast kan komma och var
 export interface Samling { skala: number; fonster: Fonster; spot: Plats }
-export type KallSvar = 'nu' | 'sen' | 'nej';
+export type KallSvar = 'nu' | 'sen' | 'nej' | 'sover';
 export interface Svar { q: Person; svar: KallSvar }
 // fylls i val.ts. av: samlingen p är kallad till, ur raden id på nivån Tillfälle; inget när raden inte skulle ge något för p. arbTid: arbetets
 // tid (ms) när den räknas från framkomsten (startsOnArrival i paborjat.ts) och hen är på väg dit
@@ -42,6 +44,7 @@ function kvarAv(s: State, p: Person, t: Task): { tid: number; vid: Plats } {
 export function vagKallelse(s: State, p: Person, m: Samling | undefined): KallSvar {
   const t = p.task;
   if (!m || t && ACTS[t.act].fortsatter?.length) return 'nej';
+  if (!vaken(p)) return 'sover';
   // hinner hen fram om hen går från platsen efter tiden tid? I ett fönster för att ge sig av (ivag) räknas inte vägen
   const varde = (fran: Plats, tid: number) => s.now + tid + (m.fonster.ivag ? 0 : gangKrok.tid(s, p, fran, m.spot)) <= m.fonster.till ? m.skala : 0;
   if (!t) return varde(p, 0) > 0 ? 'nu' : 'nej';
@@ -57,11 +60,13 @@ export const fraga = (s: State, folk: readonly Person[], id: string): Svar[] => 
 export function svara(s: State, svar: readonly Svar[]) {
   for (const { q, svar: v } of svar) {
     const t = q.task;
-    if (!t || v === 'nej') continue;
+    if (!t || v === 'nej' || v === 'sover') continue;
     if (v === 'nu') { avbryt(s, q); continue; }
     if (!barBorda(t)) continue;
     t.res = undefined;
     if (t.phase !== 'back') { t.until = Math.min(t.until, s.now); t.pass = undefined; }
   }
 }
+// de som är på väg eller kommer när de är klara: de som räknas när den som kallar ser om de är nog
+export const kommer = (svar: readonly Svar[]) => svar.filter(x => x.svar === 'nu' || x.svar === 'sen').map(x => x.q);
 export const tackadeNej = (svar: readonly Svar[]) => new Set(svar.filter(x => x.svar === 'nej').map(x => x.q.id));

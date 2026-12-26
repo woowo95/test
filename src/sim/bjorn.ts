@@ -19,13 +19,12 @@ import { heligtAvstar } from './kultlatt';
 import { balans } from './balans';
 import { SLAGHINDER, kanNa, nasTid } from './klocka';
 import { GANG } from './gang';
-import { fraga, svara, tackadeNej } from './kallelse';
 import { kronikaBer, och, personFalt } from './berattelser';
 import { han, heltOrd, honom, svaraText, tal } from './ord';
 import { blodas } from './blod';
 import { freeNear, roomAt } from './byggnad';
 import { djurStrid } from './kampar';
-import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
+import { type JaktRad, jaktFoljer, jaktKalla, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
 import { bjornarOf, dodaDjur, halsaOf, satDjurHalsa } from './djur';
 import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk';
 import { type Fonster, isLight, yearNo } from './tid';
@@ -185,6 +184,7 @@ function bjornGris(s: State, b: { x: number; y: number }, dt: number) {
 
 // platsen på land närmast björnen, där jägarna möter den
 const jaktPlats = jaktPlatsVid;
+const jaktRad = (): JaktRad => ({ id: 'bjornjakt', namn: 'björnjakt', kallMin: BJORNJAKT.kallMin, tim: BJORNJAKT.tim });
 
 // när byn vet var björnen går kallar den som såg den till björnjakt om hen vågar, annars ledaren eller den modigaste som
 // vågar. Jakten blir bara av när gruppen är stark nog mot björnen
@@ -196,24 +196,18 @@ function jaktBeslut(s: State, bx: number, by: number, dt: number) {
   if (!kan.length) return;
   const kraftAv = (l: Person[]) => l.reduce((a, q) => a + BJORNJAKT.kraftBas + BJORNJAKT.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
   // hur många som vågar och om jakten blir av kommer ur jägarnas styrka mot björnens (steg 10.1.17), inte ur fasta antal
-  const kraftKan = kraftAv(kan); // gruppens styrka är densamma för var och en (steg 12.1.104)
+  const kraftKan = kraftAv(kan.filter(vaken)); // gruppens styrka är densamma för var och en (steg 12.1.104)
   const vagar = (q?: Person) => !!q && kan.includes(q) && stat(q, 'mod', s.now) / 20 + BJORNJAKT.fler * kraftKan / (BJORNJAKT.kraftBjorn * BJORNJAKT.kvot) > BJORNJAKT.vagar;
-  const { kallar } = jaktKallare(s, kan, byId(s, j.sag), vagar);
+  const { kallar } = jaktKallare(s, j, jaktRad(), kan, byId(s, j.sag), vagar);
   if (!kallar) return;
   const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / BJORNJAKT.matNog, 0, 1);
   const vill = jaktFoljer(s, kan, kallar, BJORNJAKT, 0, nod, 0, 'bjorn'); // ingen sed och inget gehör för den som kallar
   const racker = (l: Person[]) => kraftAv(l) / BJORNJAKT.kraftBjorn * (1 + BJORNJAKT.nod * nod) >= BJORNJAKT.kvot;
-  if (!racker(vill) || !chansPer(s, BJORNJAKT.chans, 3600, dt, 'bjorn')) return;
+  if (!racker(vill.filter(vaken)) || !chansPer(s, BJORNJAKT.chans, 3600, dt, 'bjorn')) return;
   const sp = jaktPlats(s, bx, by);
   if (!sp) return;
-  j.jagare = vill.map(q => q.id); j.kallare = kallar.id; j.kallTill = s.now + BJORNJAKT.kallMin * MIN; j.jaktTill = s.now + BJORNJAKT.tim * HOUR; j.samlas = undefined;
-  // den som kallar går genast, och de andra väger jakten mot det de gör, som vid vargjakten (kallelse.ts, steg 16.3.499)
-  const svar = fraga(s, vill.filter(q => q !== kallar), 'bjornjakt'), nej = tackadeNej(svar), med = vill.filter(q => !nej.has(q.id));
-  if (!racker(med)) { j.jagare = j.kallare = j.kallTill = j.jaktTill = undefined; count(s, 'bjornjaktForFa'); return; }
-  j.jagare = med.map(q => q.id);
-  avbryt(s, kallar); svara(s, svar);
-  kallar.task = { act: 'bjornjakt', phase: 'go', tx: sp.x, ty: sp.y, until: j.jaktTill, carry: 0, why: 'Kallar till björnjakt' };
-  count(s, 'bjornjakt');
+  const med = jaktKalla(s, j, jaktRad(), vill, kallar, sp, racker); // var och en väger jakten mot det hen gör, som vid vargjakten
+  if (!med) return;
   log(s, `${kallar.name} kallade till björnjakt${med.length > 1 ? `, och ${heltOrd(med.length - 1)} följde med` : ''}.`, 'world', med.map(q => q.id));
 }
 

@@ -29,7 +29,7 @@ import { kronikaBer } from './historik';
 import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
 import { amountOf } from './lager';
-import { fraga, svara, tackadeNej } from './kallelse';
+import { fraga, kommer, svara, tackadeNej } from './kallelse';
 import { friRuta } from './omrade';
 import { gangKrok } from './gang';
 import { bitAt, freeNear, roomAt } from './byggnad';
@@ -244,10 +244,10 @@ export function sportVal(s: State, p: Person): { why: string; spot: { x: number;
       m = s.sport = { k: d.id, x: at.x + 0.5, y: at.y + 0.5, start: s.now, slut: s.now + (SPORT.vanta + SPORT.minuter + SPORT.spann) * MIN, p: p.id, lista: vill.filter(q => harEgen(s, q, d)).slice(0, d.max - 1).map(q => q.id), ...(pris ? { pris } : {}) };
       // de som vill väger matchen mot det de gör (kallelse.ts, steg 16.3.499) och går genom raden sport under Tillfälle (sportListaVal), nu
       // eller när arbetet är klart. Blir de som kommer för få väljs en sport för färre, och räcker de inte till någon blir det ingen match
-      const svar = fraga(s, m.lista!.map(id => byId(s, id)!), 'sport'), nej = tackadeNej(svar), kommer = m.lista!.length - nej.size + 1;
+      const svar = fraga(s, m.lista!.map(id => byId(s, id)!), 'sport'), nej = tackadeNej(svar), antal = kommer(svar).length + 1;
       delete m.platser; delete m.n; // platserna delas ut i den ordning de går dit, inte i den de fick frågan
-      if (kommer < d.min) {
-        s.sport = undefined; kan = kan.filter(e => e.min <= kommer);
+      if (antal < d.min) {
+        s.sport = undefined; kan = kan.filter(e => e.min <= antal);
         if (!kan.length) { ingen(s, p); return undefined; }
         continue;
       }

@@ -30,6 +30,7 @@ import { KARNA } from '../../portrattkarna';
 import { type BildSteg, bildSteg, figurLage, garNu, stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro, rikDag, satLedare, spela } from './kultur';
+import { nyFlock } from './natur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
 import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
@@ -16385,9 +16386,10 @@ SCENARIER.radmatvarde = {
 
 // steg 16.3.499: en by där den som kallar (kallar), den som bär hem en full börda grenar (bar) och den som just gått ut (ut) alla hör
 // ropet. Bördan är femton rutor hemifrån, och arbetet har pågått en halvtimme; den som just gått ut har en timme kvar
-function kallelseBy(fro: number, kl: number) {
+function kallelseBy(fro: number, kl: number, dag: (s: SIM.State) => boolean = () => true) { // dag: byn väntar till den dag det stämmer
   const s = rikDag(fro), [kallar, bar, ut, ...andra] = living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen) as [SIM.Person, SIM.Person, SIM.Person, ...SIM.Person[]];
-  klockan(s, kl); tandEld(s);
+  klockan(s, kl); for (let i = 0; i < 90 && !dag(s); i++) s.now += SIM.DAY;
+  tandEld(s);
   for (const q of living(s)) { q.pot.styrka = q.pot.smidighet = 20; q.hunger = q.torst = q.rest = q.social = q.toa = q.warm = 1; }
   // de andra är långt inne i ett pass de inte lämnar
   for (const q of andra) q.task = { act: 'hantverk', phase: 'do', tx: q.x, ty: q.y, until: s.now + 40 * SIM.MIN, valt: s.now - SIM.HOUR, poang: 20, carry: 0, dark: !SIM.isLight(s.now) };
@@ -16415,9 +16417,36 @@ function kallelseProv(fro: number, kl: number, kalla: (s: SIM.State, p: SIM.Pers
   }
   return { avst, n, kallat, kvar, genast, hemma, hinner: lamnat !== undefined && lamnat + dit <= sist, kom };
 }
+// jakten på riktigt, genom byns eget beslut (jaktBeslut): den som såg djuret är modigast och på väg hem med full börda, en till bär hem lika
+// mycket, en vårdar, en sover och några är fria. allaBar: också de fria bär, så att ingen kan gå nu
+function jaktProv(fro: number, art: 'varg' | 'bjorn', allaBar = false) {
+  const b = kallelseBy(fro, 10, art === 'bjorn' ? s => SIM.bjornarOf(s).length === 1 && SIM.bjornarOf(s, s.now + SIM.HOUR).length === 1 : undefined), { s, kallar, bar: sag, ut, n, borda, hem } = b;
+  const nya = ([['m', 30], ['k', 28], ['m', 35], ['k', 24], ['m', 40], ['k', 33], ['m', 27]] as const).map(([x, a]) => nyInvanare(s, x, a)), [med, vardar, sover, ...fria] = nya as [SIM.Person, SIM.Person, SIM.Person, ...SIM.Person[]];
+  for (const q of [sag, kallar, ut, ...nya]) { q.pot.styrka = q.pot.smidighet = 20; q.hunger = q.torst = q.rest = q.social = q.toa = q.warm = 1; q.somn = 1; q.pot.mod = q === sag ? 20 : 18; SIM.addTool(s, 'flintspjut', q).hos = q.id; }
+  const bar = (q: SIM.Person) => { q.x = sag.x; q.y = sag.y; q.task = { ...structuredClone(borda), ag: { grenar: { [q.id]: n } } }; };
+  bar(med); if (allaBar) for (const q of [kallar, ut, ...fria]) bar(q);
+  vardar.task = { act: 'varda', phase: 'do', tx: vardar.x, ty: vardar.y, until: s.now + 40 * SIM.MIN, valt: s.now - 5 * SIM.MIN, carry: 0 };
+  sover.task = { act: 'sova', phase: 'do', tx: sover.x, ty: sover.y, until: s.now + 5 * SIM.HOUR, valt: s.now - SIM.HOUR, carry: 0 };
+  const act = art === 'varg' ? 'vargjakt' : 'bjornjakt', upptagna = [sag, med, vardar, sover, ...(allaBar ? [kallar, ut, ...fria] : [])], fore = upptagna.map(q => q.task);
+  if (art === 'varg') { const v = Math.atan2(hem.y - sag.y, hem.x - sag.x), m = SIM.bynsMitt(s); s.vargNr = 0; nyFlock(s, 2, m.x + Math.cos(v) * 25, m.y + Math.sin(v) * 25, 0.2, { sedd: s.now, sag: sag.id }); } // på andra sidan byn
+  else s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: sag.id };
+  const jakt = () => art === 'varg' ? s.vargar![0]! : s.bjornJakt!;
+  for (let i = 0; i < 40 && !jakt().jagare; i++) if (art === 'varg') SIM.jaktBeslut(s, s.vargar![0]!, living(s)); else SIM.bjornjaktTimme(s, 3600);
+  const kallare = jakt().kallare, blev = !!jakt().jagare, lista = jakt().jagare ?? [], kvar = upptagna.filter((q, i) => q.task === fore[i] && (q.task!.items?.grenar ?? n) === n).length;
+  const ut2 = { blev, kvar: kvar === upptagna.length, n: upptagna.length, kallare: living(s).find(q => q.id === kallare), sag, fri: !!kallare && [kallar, ut, ...fria].some(q => q.id === kallare), vard: lista.includes(vardar.id), hem: 0, gick: 0, vaknade: false };
+  if (!blev || allaBar) return ut2;
+  // bördorna kommer hem, och sedan går de som bar dem till jakten; den som sov går dit när hen vaknar, inte förr
+  const barare = [sag, med], hemma = new Set<number>(), gick = new Set<number>(); let sov = true;
+  for (let i = 0; i < 150; i++) {
+    SIM.step(s, 2);
+    for (const [j, q] of barare.entries()) { if (q.task !== fore[j === 0 ? 0 : 1] && Math.hypot(q.x - hem.x, q.y - hem.y) < 3) hemma.add(q.id); if (q.task?.act === act && hemma.has(q.id)) gick.add(q.id); }
+    if (i < 60) sov &&= sover.task === fore[3]; else if (i === 60) sover.task = undefined; else if (sover.task?.act === act) ut2.vaknade = sov;
+  }
+  return { ...ut2, hem: hemma.size, gick: gick.size };
+}
 SCENARIER.bordaochmatch = {
   lang: true,
-  text: 'Steg 16.3.499: den som är mitt i ett arbete väger det mot samlingen hen kallas till (Tillfälle i fliken Människan, Samlingar i fliken Samhället). I tio byar ropar någon till match, och i tio kallar någon till ett framträdande, medan en bybo är på väg hem med full börda och en annan just gått ut: bördan kommer hem i alla, den som hinner är sedan med, och den som just gått ut går dit genast. Den som är långt inne i ett värdefullt pass tackar nej, den som snart är klar gör klart först, och jakten och besöket ställer samma fråga',
+  text: 'Steg 16.3.499: den som är mitt i ett arbete väger det mot samlingen hen kallas till (Tillfälle i fliken Människan, Samlingar i fliken Samhället). I tio byar ropar någon till match, och i tio kallar någon till ett framträdande, medan en bybo är på väg hem med full börda och en annan just gått ut: bördan kommer hem i alla, den som hinner är sedan med, och den som just gått ut går dit genast. Den som är långt inne i ett värdefullt pass tackar nej, den som snart är klar gör klart först, och besöket ställer samma fråga. I vargjakten och björnjakten kallar bara den som kan gå nu, den som sover väcks inte, och de som bär hem bördor lämnar dem först',
   env: { BALANS: 'sport.folj=100,framtradande.med=100' }, // alla som hör vill komma: här prövas det de gör sedan
   kor: () => {
     const fron = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rad = (vad: string, x: ReturnType<typeof kallelseProv>[]): [string, boolean][] => [
@@ -16430,13 +16459,21 @@ SCENARIER.bordaochmatch = {
       ...rad('matchen', fron.map(f => kallelseProv(f, 10, spela, 'sport', s => !!s.sport?.igang, s => s.sport!.start + SIM.SPORT.vanta * SIM.MIN, s => s.sport ?? { x: 0, y: 0 }))),
       ...rad('framträdandet', fron.map(f => kallelseProv(f, 20, (s, p) => { const v = SIM.framVal(s, p); if (v) p.task = { act: v.act, phase: 'go', tx: v.spot?.x ?? p.x, ty: v.spot?.y ?? p.y, until: s.now + v.dur, carry: 0, ref: v.ref, tool: v.tool, dark: !SIM.isLight(s.now), why: v.why }; return !!v; }, 'lyssna', s => !!s.fram?.igang, s => s.fram!.slut - SIM.FRAM.sent * SIM.MIN, s => byIdAv(s, s.fram?.p)))),
     ];
+    // jakterna på riktigt: tre byar var för vargen och björnen
+    for (const [art, vad] of [['varg', 'vargjakten'], ['bjorn', 'björnjakten']] as const) {
+      const j = [1, 2, 3].map(f => jaktProv(f, art)), ingen = [1, 2, 3].map(f => jaktProv(f, art, true));
+      ut.push([`${vad}: i ${j.filter(x => x.blev).length} av tre byar kallade en som var fri att gå (${j.map(x => x.kallare?.name ?? 'ingen').join(', ')}), inte den modigaste som såg djuret och bar hem full börda (${j.map(x => x.sag.name).join(', ')})`, j.every(x => x.blev && x.fri)]);
+      ut.push([`${vad}: de två som bar, den som vårdade och den som sov fortsatte med sitt i ${j.filter(x => x.kvar).length} av tre, och den som vårdade fick inte frågan`, j.every(x => x.kvar && !x.vard)]);
+      ut.push([`${vad}: ${j.map(x => x.hem).join(', ')} av två bördor kom hem och ${j.map(x => x.gick).join(', ')} gick sedan till jakten, och den som sov gick dit först när hen vaknat (${j.filter(x => x.vaknade).length} av tre)`, j.every(x => x.hem === 2 && x.gick === 2 && x.vaknade)]);
+      ut.push([`${vad}: när alla som vågar bär hem full börda, vårdar eller sover kallar ingen (${ingen.filter(x => x.blev).length} jakter på 40 försök i var och en av tre byar), och alla ${ingen.map(x => x.n).join(', ')} fortsätter med sitt`, ingen.every(x => !x.blev && x.kvar)]);
+    }
     // svaren: samma arbete för olika långt gjort, och ett arbete utan poäng
     const { s, ut: p } = kallelseBy(3, 10), m: SIM.Samling = { skala: SIM.VAL.tillSport, fonster: { spel: 1, fran: s.now, till: s.now + 10 * SIM.MIN }, spot: { x: p.x, y: p.y } };
     const svar = (gjort: number, kvar: number, poang: number, mer: Partial<SIM.Task> = {}, sam = m) => { p.task = { act: 'hantverk', phase: 'do', tx: p.x, ty: p.y, until: s.now + kvar * SIM.MIN, valt: s.now - gjort * SIM.MIN, poang, carry: 0, ...mer }; return SIM.vagKallelse(s, p, sam); };
     const v = { borjat: svar(0, 40, 7), langt: svar(30, 30, 7), snart: svar(30, 3, 7), litet: svar(10, 30, 0.4), promenad: svar(40, 20, 0, { act: 'promenad' }) };
     ut.push([`den som just börjat går nu (${v.borjat}), den som är mitt i ett värdefullt pass tackar nej (${v.langt}), den som snart är klar gör klart först (${v.snart}), ett litet arbete läggs åt sidan (${v.litet}) och en promenad också (${v.promenad})`, v.borjat === 'nu' && v.langt === 'nej' && v.snart === 'sen' && v.litet === 'nu' && v.promenad === 'nu']);
-    const nod = svar(0, 40, 7, { fore: 1 }), nodSnart = svar(0, 3, 7, { fore: 1 }), vard = svar(0, 3, 7, { act: 'varda' });
-    ut.push([`den som valt något under Fara eller Nöd lämnar det inte (${nod}) men kommer om det blir klart i tid (${nodSnart}), och den som gör något som inte ens ett larm avbryter får inte frågan (${vard})`, nod === 'nej' && nodSnart === 'sen' && vard === 'nej']);
+    const nod = svar(0, 40, 7, { fore: 1 }), nodSnart = svar(0, 3, 7, { fore: 1 }), vard = svar(0, 3, 7, { act: 'varda' }), sov = svar(0, 3, 0, { act: 'sova' });
+    ut.push([`den som valt något under Fara eller Nöd lämnar det inte (${nod}) men kommer om det blir klart i tid (${nodSnart}), och den som gör något som inte ens ett larm avbryter får inte frågan (${vard}), och den som sover väcks inte (${sov})`, nod === 'nej' && nodSnart === 'sen' && vard === 'nej' && sov === 'sover']);
     const borta = { ...m, spot: SIM.freeNear(s, 2, 2) }, langt = { ...borta, fonster: { ...m.fonster, till: s.now + SIM.SEC } }, iv = svar(0, 40, 7, {}, { ...langt, fonster: { ...langt.fonster, ivag: true } });
     ut.push([`den som inte hinner fram tackar nej (${svar(0, 40, 7, {}, langt)}), och till jakten räcker det att ge sig av i tid (${iv})`, svar(0, 40, 7, {}, langt) === 'nej' && iv === 'nu']);
     // besöket: gästen är framme hos en vän som arbetar i sitt hus. Vännen som snart är klar gör klart först och samtalar sedan, den som just

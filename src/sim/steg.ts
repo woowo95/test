@@ -1388,8 +1388,8 @@ function besokFramme(s: State, p: Person, tk: Task) {
   if (q.task!.act !== 'samtal') {
     tk.vantarPa = q.id;
     const svar = vagKallelse(s, q, samlingKrok.av(s, q, 'gast')), dark = q.task!.dark;
-    if (svar === 'nej') { tk.until = s.now; return; }
     if (svar === 'sen') { tk.ensam = 0; return; } // väntar på vännen
+    if (svar !== 'nu') { tk.until = s.now; return; }
     avbryt(s, q);
     q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: tk.until, carry: 0, why: `${p.name} hälsar på`, dark, poang: 0 };
   }
