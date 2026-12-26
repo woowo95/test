@@ -7317,17 +7317,39 @@ SCENARIER.bristmat = {
 };
 
 SCENARIER.spadvarde = {
-  text: 'Steg 16.3.314: benspaden är värd den tid den sparar i allt arbete den gör fortare: stubbarna, plantorna, graven och leran. Farten är samma tal som arbetet självt räknar med. En by som gräver bort stubbar för hand fyra timmar om dygnet värderar spaden högre än en by som inte gräver, och när byn har sina spadar sparar en till ingen tid',
+  text: 'Steg 16.3.314: benspaden är värd den tid den sparar i allt arbete den gör fortare: stubbarna, plantorna, graven och leran. Tiden mäts i arbetet självt, för hand och med en ledig spade. En by som gräver bort stubbar för hand fyra timmar om dygnet värderar spaden högre än en by som inte gräver, och när byn har sina spadar sparar en till ingen tid',
   kor: () => {
     const bas = SIM.createState(1, START), T = SIM.PROJEKT_TAL.tidVarde, TIM = 4;
     bas.ting = SIM.tingOf(bas).filter(t => t.k !== 'benspade'); SIM.changed(bas);
     const by = (act: string, spadar = 0) => { const s = SIM.cloneState(bas); for (let i = 0; i < spadar; i++) SIM.addTool(s, 'benspade', vuxna(s)[0]); s.arbTim = act ? { [act]: TIM } : {}; return s; };
-    // den del av tiden arbetet självt tar med spaden (balanstalen i skog.ts, skogsvard.ts, grav.ts och lera.ts)
-    const DEL: [string, string, number][] = [['stubbe', 'stubbarna', SIM.SKOG.stubbeSpade], ['plantera', 'plantorna', SIM.SKOGSVARD.spade], ['grava', 'graven', SIM.GRAV.spadeMin / SIM.GRAV.handMin], ['lera', 'leran', 1 / SIM.LERA.spade]];
-    const rad = DEL.map(([act, namn, del]) => ({ namn, vikt: SIM.redskapVikt(by(act), 'benspade'), ska: TIM * (1 - del) * T }));
+    // tiden arbetet självt tar i samma läge, för hand och med en ledig spade: uppgiftens minuter, gravens tid när kroppen tas upp och turens lera
+    const tider = (lage: (s: SIM.State) => (s: SIM.State, spade: boolean) => number) => [false, true].map(spade => { const s = SIM.cloneState(bas); SIM.setAmount(s, 'ved', 0); const mat = lage(s); if (spade) SIM.addTool(s, 'benspade', vuxna(s)[0]); return mat(s, spade); });
+    const trad = (s: SIM.State, f: (i: number, d: number) => boolean) => { for (let i = SIM.W + 1; i < SIM.W * SIM.H - SIM.W - 1; i++) if (f(i, SIM.utanforByn(s, i % SIM.W, Math.floor(i / SIM.W)))) return i; return -1; };
+    const LAGEN: [string, string, number[]][] = [
+      ['stubbe', 'stubbarna', tider(s => { // ett träd där ett hus ska stå fälls, och stubben är i vägen
+        SIM.gridOf(s); // rutnätet är räknat, så att det inte skriver över var huset ska stå
+        const g = SIM.groundOf(s), i = trad(s, (k, d) => g.trees[k] >= SIM.FOREST && d < 12); g.built = new Uint8Array(SIM.W * SIM.H); g.built[i] = 1;
+        SIM.fellTree(s, vuxna(s)[0], i % SIM.W + 0.5, Math.floor(i / SIM.W) + 0.5);
+        return q => SIM.stubbeUppgift(q, vuxna(q)[0])?.min ?? 0;
+      })],
+      ['plantera', 'plantorna', tider(s => { // en skuggad planta i skogen
+        const g = SIM.groundOf(s), f = SIM.bynsMitt(s), i = trad(s, k => g.trees[k] >= 1 && SIM.iFallRadien(f, k % SIM.W, Math.floor(k / SIM.W)) && SIM.trangsel(g, k) >= 6); if (i >= 0) g.trees[i] = 0.2;
+        return q => SIM.planteraUppgift(q, vuxna(q)[0])?.min ?? 0;
+      })],
+      ['grava', 'graven', tider(() => (q, _spade) => { // en död bärs till graven, utan ved till ett bål
+        const [p, d] = vuxna(q); SIM.die(q, d, 'alderdom');
+        const kr = q.kvarlevor!.find(k => k.k === 'kropp' && k.vem === d.id)!, tk = { act: 'begrava', phase: 'do', tx: kr.x, ty: kr.y, until: q.now, carry: 0, ref: kr.id, why: '' } as SIM.Task;
+        p.task = tk; SIM.kroppUpp(q, p, tk); return tk.act === 'grava' ? (tk.arbTid ?? 0) / SIM.MIN : 0;
+      })],
+      ['lera', 'leran', tider(s => { // minuterna per lera i en full tur på den rikaste platsen
+        const at = SIM.leraPlats(s)!;
+        return (q, spade) => SIM.LERA.max / SIM.leraTur(q, { act: 'lera', phase: 'do', tx: at.x, ty: at.y, until: q.now, carry: 0, why: '', arbTid: SIM.LERA.max * SIM.MIN, tool: spade ? 'benspade' : undefined } as SIM.Task);
+      })],
+    ];
+    const rad = LAGEN.map(([act, namn, [hand, spade]]) => ({ namn, hand, spade, vikt: SIM.redskapVikt(by(act), 'benspade'), ska: TIM * (1 - spade / hand) * T }));
     const med = by('stubbe', Math.max(1, SIM.villAv(by('stubbe'), 'benspade'))), varde = (s: SIM.State) => SIM.projektVarde(s, 'benspade');
     return [
-      ...rad.map(r => [`${TIM} timmar om dygnet med ${r.namn} gör spaden värd tiden den sparar (${r.vikt.toFixed(3)} mot ${r.ska.toFixed(3)})`, r.ska > 0 && Math.abs(r.vikt - r.ska) < 1e-9] as [string, boolean]),
+      ...rad.map(r => [`${r.namn} tar ${r.hand.toFixed(2)} minuter för hand och ${r.spade.toFixed(2)} med spaden, och ${TIM} timmar om dygnet gör spaden värd tiden den sparar (${r.vikt.toFixed(3)} mot ${r.ska.toFixed(3)})`, r.hand > r.spade && r.spade > 0 && Math.abs(r.vikt - r.ska) < 1e-9] as [string, boolean]),
       [`byn som gräver bort stubbar värderar spaden högre än byn som inte gräver (${varde(by('stubbe')).toFixed(3)} mot ${varde(by('')).toFixed(3)})`, varde(by('stubbe')) > varde(by(''))],
       [`när byn har sina spadar sparar en till ingen tid (${SIM.redskapVikt(med, 'benspade').toFixed(3)})`, SIM.redskapVikt(med, 'benspade') === 0],
     ];
