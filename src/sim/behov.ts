@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
-import { tingNas, amountOf, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { tingNas, amountOf, carryOff, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -342,6 +342,11 @@ function delAv(s: State, g: Person, b: Behov, rest: number) {
 function gift(s: State, m: Person, g: Person, n: Behov) {
   const over = overOf(s, g, n, m);
   if (over < n.minst || rnd(s, 'dela', g) >= willing(s, g, m, ownFor(s, g, n) / n.kvar(s, g), true)) return false;
+  gerGavan(s, m, g, n, over);
+  return true;
+}
+// gåvan görs: g ger m av det g äger, så mycket m tar på en gång och högst over
+function gerGavan(s: State, m: Person, g: Person, n: Behov, over: number): Vara[] {
   let rest = Math.min(over, n.mangd(m, s.now));
   const want = rest;
   const gavs: Vara[] = [];
@@ -354,7 +359,34 @@ function gift(s: State, m: Person, g: Person, n: Behov) {
   handelse(s, g, n.fara(s, m) > 0 ? 'hjalp' : 'gava', m, n.namn); // de som ser det tycker bättre om den som ger (steg 3.3.1)
   count(s, 'gava_' + n.id, want - rest);
   if (n.id === 'mat' && !isFamily(g, m)) { if (m.tiggde === undefined || s.now - m.tiggde >= DAY) count(s, 'tiggare'); m.tiggde = s.now; } // fick mat av en som inte är familj: en tiggare (steg 10.5.11)
-  return true;
+  return gavs;
+}
+// ---------- gästen som ber byborna om mat (steg 16.3.558, frammemat.ts) ----------
+// Den bybo som frågas ger av sin egen mat utöver det hen själv äter på ett dygn, eller av byns, när byn har mer än alla äter på ett dygn:
+// i en by som delar allt äger ingen maten själv. Överflödet är det hen har med sin del av byns. lyder väger viljan (willing, med nöd)
+// med påbudet och budet om främlingar. vilja: hur gärna var och en ger, och over: portionerna byborna tillsammans kan ge
+export function gastBerVilja(s: State, m: Person, lyder: (g: Person, w: number) => number) {
+  const { har, behover } = bynNod(s, MAT), byns = MAT.slag.reduce((a, k) => a + bynsDel(s, k), 0), bynOver = Math.min(byns, Math.floor(har - behover)), perVar = byns / Math.max(1, living(s).length);
+  const kan = (g: Person) => ansvarar(s, g) && (overOf(s, g, MAT, m) >= 1 || bynOver >= 1);
+  const vilja = (g: Person) => osams(s, g, m) || !kan(g) ? 0 : lyder(g, willing(s, g, m, (ownFor(s, g, MAT) + perVar) / MAT.kvar(s, g), true));
+  return { kan, vilja, over: Math.max(0, bynOver) + living(s).reduce((a, g) => a + (ansvarar(s, g) ? Math.max(0, Math.floor(overOf(s, g, MAT, m))) : 0), 0) };
+}
+// m frågar en gång: först ett byte, om hen har något att byta med (M), med dem i närheten och med byn, annars en gåva av den som helst
+// ger. Ger portionen hen fått och vem hen fick den av; gåvan är ute ur förrådet, och det hen bytt till sig har M tagit emot
+export function gastBerAv(s: State, m: Person, lyder: (g: Person, w: number) => number, M?: Part): { k: string; n: number; av: Person; bytt?: true } | undefined {
+  const { kan, vilja } = gastBerVilja(s, m, lyder);
+  if (M?.over(MAT.slag).length) for (const g of kretsen(s, m, g => ansvarar(s, g), vilja, true)) for (const G of [personPart(s, g), bynPart(s, g.x, g.y, g)]) {
+    const mat = G.over([]).find(w => MAT.slag.includes(w.k) && !w.t && w.n >= 1);
+    const n = mat ? bytaMed(s, M, G, [{ k: mat.k, n: 1 }], { behov: DELA.saknar, minst: 1, fara: MAT.fara(s, m), typ: MAT.id, utom: MAT.slag }) : 0;
+    if (n > 0) return { k: mat!.k, n, av: g, bytt: true };
+  }
+  const g = kretsen(s, m, kan, vilja)[0];
+  if (!g || rnd(s, 'dela', g) >= vilja(g)) return undefined;
+  if (overOf(s, g, MAT, m) < 1) { const k = MAT.slag.reduce((a, q) => bynsDel(s, q) > bynsDel(s, a) ? q : a); if (!fromByn(s, k, 1, g.id)) return undefined; } // hen tar av byns mat och ger den
+  const w = gerGavan(s, m, g, MAT, 1)[0];
+  if (!w) return undefined;
+  carryOff(s, m.id, w.k, w.n);
+  return { k: w.k, n: w.n, av: g };
 }
 // den som handlar för byn: ledaren, annars den vuxna som är skickligast i Handel (steg 4.4.1.4)
 export function forByn(s: State): Person | undefined {
@@ -566,11 +598,16 @@ export function willing(s: State, g: Person, m: Person, overflod = 1, nod = fals
   if (forsorjer(s, g, m)) return clamp(DELA.geBarn * Math.max(1, over) * sed, 0, 1); // till sitt barn ger man också det sista, så länge man försörjer det
   const r = getRel(s, g, m);
   if (r.op < REL.osams || g.arke === m.id) return 0; // sin ärkefiende ger man aldrig något (steg 3.1.1)
-  const emp = stat(g, 'empati', s.now) / 20, nara = g.partner === m.id;
-  const base = (nara ? DELA.gePartner : isKin(g, m) || arBast(g, m) ? DELA.geFamilj : Math.max(clamp(r.op / DELA.geVanOp, 0, DELA.geVanMax), nod && r.op >= 0 ? DELA.geFrammande : 0)) * (arRivaler(g, m) ? RELT.rivalGe : 1); // rivaler ger varandra mindre
-  const rik = nara ? 1 : DELA.rikGe + (1 - DELA.rikGe) * (s.delning?.andel ?? 1);
-  const tro = isParent(g, m) ? 1 : dampning(s, g, m.id, 'ge'); // till den man tror är en tjuv ger man ogärna, utom till sitt eget barn (steg 10.8.4)
-  return clamp(base * (DELA.geEmpati + emp) * over * sed * rik * tro, 0, 1);
+  const nara = g.partner === m.id, tro = isParent(g, m) ? 1 : dampning(s, g, m.id, 'ge'); // till den man tror är en tjuv ger man ogärna, utom till sitt eget barn (steg 10.8.4)
+  return viljaAv({ op: r.op, bas: nara ? DELA.gePartner : isKin(g, m) || arBast(g, m) ? DELA.geFamilj : undefined, emp: stat(g, 'empati', s.now), overflod, sed: s.seder.v.gemenskap, andel: nara ? 1 : s.delning?.andel ?? 1, nod, tro: tro * (arRivaler(g, m) ? RELT.rivalGe : 1) }); // rivaler ger varandra mindre
+}
+// samma vilja ur talen: relationen (op, eller bas för den som står nära), empatin (1–20), överflödet, seden Sammanhållning, byns delning
+// och tilltron. En by i världen svarar en främling med dem, ur sin rad (radVilja i frammemat.ts, steg 16.3.558)
+export function viljaAv(v: { op: number; bas?: number; emp: number; overflod: number; sed: number; andel: number; nod?: boolean; tro?: number }) {
+  if (v.op < REL.osams) return 0;
+  const base = v.bas ?? Math.max(clamp(v.op / DELA.geVanOp, 0, DELA.geVanMax), v.nod && v.op >= 0 ? DELA.geFrammande : 0);
+  const over = clamp(DELA.overflodBas + DELA.overflodSteg * v.overflod, DELA.overflodMin, DELA.overflodMax), sed = 1 + DELA.gemenskapGe * v.sed;
+  return clamp(base * (DELA.geEmpati + v.emp / 20) * over * sed * (DELA.rikGe + (1 - DELA.rikGe) * v.andel) * (v.tro ?? 1), 0, 1);
 }
 // Byten och gåvor i samtal: den som saknar ett redskap hen behöver i sitt arbete tar upp det. Den andra har ett redskap
 // över (har två av slaget, eller arbetar inte med det). Har den som frågar något över som är värt nog blir det ett byte

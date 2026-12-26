@@ -253,6 +253,8 @@ export * from './sim/priser';
 export * from './sim/kartrecept';
 export * from './sim/byhandling';
 export * from './sim/fardresa';
+export * from './sim/frammemat';
+export * from './sim/gastmat';
 export * from './sim/fardfolk';
 export * from './sim/byflytt';
 export * from './sim/giftermal';

@@ -63,7 +63,8 @@ import { RECEPT } from './recept';
 import { HANDEL, HANDLARSORTER, HANDLARVAROR, handlarVaraAv, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
 import { TAMDJUR, tamArt, type TamArtId } from './tamdjur';
 import { gaLangs, type Gang, type ResBehov } from './resa';
-import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, packaFard, packaUr, radMatHar } from './fardresa';
+import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, packaFard, packaUr, radMatHar, fardStannar } from './fardresa';
+import { matRad } from './frammemat';
 import { isLight } from './tid';
 import { vagMellan, VAGPROV } from './vagval';
 import { fardSlut, resStat } from './resstat';
@@ -380,7 +381,7 @@ export function byarnasHandlingar(s: State, vl: Varlden, n: number) {
 // mottagaren betalar med silver och, när silvret inte räcker, med det den själv har mest överflöd av. Betalningen bärs hem och
 // läggs i byns förråd när färden kommer hem. Färden trampar vägen åt båda håll och syns på världskartan. Huvudbyn som mål kommer
 // med handlaren (11.6.8).
-export interface RadFard { gruva?: true; vant?: number; nere?: number; /* gruvfärden (steg 15.1.28): till är gruvans plats, vant det väntade silvret och nere dygnen i gruvan; för uppdragsfärden det väntade värdet i grundvärde (steg 16.3.37) */ uppdrag?: number; /* uppdraget färden går mot (steg 11.8.9) */ besked?: BeskedTon; /* sändebudets besked (steg 11.6.23) */ gava?: true; anfall?: number; skal?: RadSkal /* varför flocken går (steg 16.3.271, SKAL i rader.ts) */; byte?: Partial<Record<VarugruppId, number>>; id: number; fran: number; till: number; g: VarugruppId; n: number; t0: number; t1: number; t2?: number; silver?: number; h?: VarugruppId; hn?: number; osald?: number /* det av lasten (g) mottagaren inte kunde betala, som bärs hem (steg 16.1.119) */; handlare?: true; last?: HandlarLast; hem?: HVara[]; mott?: string[]; folk?: string[] /* namnen på dem som går (steg B.39, fardfolk.ts) */; flytt?: number /* de som flyttar (steg 15.1.85) */; gang?: number /* den långsammaste gångfarten bland dem som flyttar: barn och gamla (steg 16.3.310, fardFart i fardresa.ts) */; gar?: 'ut' | 'hem' /* färden går dit eller hem (steg 15.1.85) */; vg?: Gang /* gången längs vägen, som huvudbyns sällskap (steg 15.1.85) */; pack?: Record<string, number>; behov?: ResBehov; matNasta?: number; halsa?: number; letaHel?: number; letaArb?: number /* packningen, behoven, maten som tar slut, hälsan och letandet (steg 15.1.86, fardresa.ts) */; leta?: number; letaNasta?: number /* den del av dagen färden letar mat och när ledaren väger igen (steg 16.3.311, fardLetaVag) */; dagbok?: [number, string, import('./resa').DagbokId?][] /* det som hänt på vägen (steg 15.1.87) */; skick?: Record<string, [number, number]> /* matens skick i packningen (steg 15.1.93) */; rn?: number /* hur många tal färden dragit ur världens slump på vägen (resRnd i resa.ts) */; } // mott: de sällskap färden mött på vägen (steg 11.6.12) // last: handlarens varor och silver på väg till huvudbyn; hem: det hen bär hem (steg 11.6.9) // handlare: färden är en handlare som går till huvudbyn (steg 11.6.8)
+export interface RadFard { gruva?: true; vant?: number; nere?: number; /* gruvfärden (steg 15.1.28): till är gruvans plats, vant det väntade silvret och nere dygnen i gruvan; för uppdragsfärden det väntade värdet i grundvärde (steg 16.3.37) */ uppdrag?: number; /* uppdraget färden går mot (steg 11.8.9) */ besked?: BeskedTon; /* sändebudets besked (steg 11.6.23) */ gava?: true; anfall?: number; skal?: RadSkal /* varför flocken går (steg 16.3.271, SKAL i rader.ts) */; byte?: Partial<Record<VarugruppId, number>>; id: number; fran: number; till: number; g: VarugruppId; n: number; t0: number; t1: number; t2?: number; silver?: number; h?: VarugruppId; hn?: number; osald?: number /* det av lasten (g) mottagaren inte kunde betala, som bärs hem (steg 16.1.119) */; handlare?: true; last?: HandlarLast; hem?: HVara[]; mott?: string[]; folk?: string[] /* namnen på dem som går (steg B.39, fardfolk.ts) */; flytt?: number /* de som flyttar (steg 15.1.85) */; gang?: number /* den långsammaste gångfarten bland dem som flyttar: barn och gamla (steg 16.3.310, fardFart i fardresa.ts) */; gar?: 'ut' | 'hem' /* färden går dit eller hem (steg 15.1.85) */; vg?: Gang /* gången längs vägen, som huvudbyns sällskap (steg 15.1.85) */; pack?: Record<string, number>; behov?: ResBehov; matNasta?: number; hos?: number; vantaMat?: number; bytNasta?: number; matKopt?: number; /* framme hos byn hos utan mat för vägen hem (steg 16.3.558, fardresa.ts): som sällskapets */ halsa?: number; letaHel?: number; letaArb?: number /* packningen, behoven, maten som tar slut, hälsan och letandet (steg 15.1.86, fardresa.ts) */; leta?: number; letaNasta?: number /* den del av dagen färden letar mat och när ledaren väger igen (steg 16.3.311, fardLetaVag) */; dagbok?: [number, string, import('./resa').DagbokId?][] /* det som hänt på vägen (steg 15.1.87) */; skick?: Record<string, [number, number]> /* matens skick i packningen (steg 15.1.93) */; rn?: number /* hur många tal färden dragit ur världens slump på vägen (resRnd i resa.ts) */; } // mott: de sällskap färden mött på vägen (steg 11.6.12) // last: handlarens varor och silver på väg till huvudbyn; hem: det hen bär hem (steg 11.6.9) // handlare: färden är en handlare som går till huvudbyn (steg 11.6.8)
 // tonen i beskedet och dess poäng: det vänliga eller det ovänliga, det som lönar sig mest (huvudbyns stat och kyrka väljer
 // likadant, sandebud.ts)
 // fejden (steg 12.1.114): ju längre ner byn ser på grannen under beskedRel, desto mindre vill den vara vänlig (gåvan och det
@@ -572,9 +573,14 @@ export function farderGar(s: State, vl: Varlden, n: number) {
       for (let t = tb - PERIODER.timme.sek * SEC + bit; t <= tb + 1e-6 && !f.gar; t += bit) if (!fardBehov(s, vl, f, t, bit, true)) break;
       continue;
     }
-    if (!f.gar || !f.vg) continue;
-    for (let t = tb - PERIODER.timme.sek * SEC + bit; t <= tb + 1e-6 && f.gar && f.vg; t += bit) {
+    if ((!f.gar && f.hos === undefined) || !f.vg) continue;
+    for (let t = tb - PERIODER.timme.sek * SEC + bit; t <= tb + 1e-6 && (f.gar || f.hos !== undefined) && f.vg; t += bit) {
       if (t <= f.t0) continue; // har inte gett sig av
+      if (!f.gar) { // framme i en by utan mat för vägen hem: de byter, ber och väntar tills ledaren väger att gå (steg 16.3.558)
+        if (!fardBehov(s, vl, f, t, bit, true)) break;
+        if (!fardStannar(s, vl, f, t, bit)) { f.t2 = t + (f.t1 - f.t0); gaHemNu(s, vl, f, BYHANDLING.barare, t); }
+        continue;
+      }
       if (!fardBehov(s, vl, f, t, bit)) break; // de äter, dricker och rastar som sällskapet (steg 15.1.86); alla dog
       if (!isLight(t)) continue; // natt: rastar
       if (!gaLangs(s, f.vg, fardsattAv(f), fardFart(s, vl, f) * fardLetaFart(f, t), fardTyngd(f), t, bit)) continue; // färdens fart som sällskapets (steg 16.3.310)
@@ -722,6 +728,7 @@ export function fardFramme(s: State, vl: Varlden, f: RadFard, t: number) {
 // framme går färden hem igen: i en äldre sparning (ingen gång) vid den väntade tiden
 function hemFran(s: State, vl: Varlden, f: RadFard, tyngd: number, t: number) {
   f.t2 = f.t1 + (f.t1 - f.t0);
+  if (!f.anfall && f.vg && f.till !== vl.huvud && matRad(vl, f.till)) { f.hos = f.till; if (fardStannar(s, vl, f, t, 0)) return; } // räcker maten inte hem (steg 16.3.558); den som anfallit är ingen gäst
   gaHemNu(s, vl, f, tyngd, t);
 }
 function gaHemNu(s: State, vl: Varlden, f: RadFard, tyngd: number, t: number) {

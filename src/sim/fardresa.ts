@@ -13,7 +13,7 @@ import { fardAntal, fardDoda } from './fardfolk';
 import { BYSORTER, radNr, VarldRad } from './radtal';
 import { ledEg } from './vacktfasta';
 import { radDoda, svaltHemma } from './rad';
-import { gruppAv, radHar, radTaUr, radTar, sakerIGrupp } from './priser';
+import { gruppAv, radGruppPaslag, radHar, radLaggTill, radTaUr, radTar, sakerIGrupp } from './priser';
 import { DJUR } from './redskap';
 import { KLAD_SLAG, SAKER, viktOf } from './saker';
 import { grundvarde } from './varde';
@@ -22,20 +22,21 @@ import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
 import { tamArt, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv } from './fordon';
-import { lastFartAv, orkFart, resFart, resSnoFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, type vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hemVagen, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaHelTill, letaNu, letaTaktVid, letaText, letaValAv, letaVet, margAv, matPerResenar, matUtfall, resNod, seddVag, traktLista, type LetaLage, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap, vagBas } from './resa';
+import { lastFartAv, orkFart, resFart, resSnoFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, type vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hemVagen, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaHelTill, letaNu, letaTaktVid, letaText, letaValAv, letaVet, margAv, matPerResenar, matUtfall, resNod, resRnd, saljbar, frammeBas, seddVag, traktLista, type LetaLage, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap, vagBas } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD, type Fardsatt } from './varldmark';
 import { kostnader, vagRutor } from './vagval';
 import { radensPlatser, radKanner } from './ort';
-import { FOOD } from './saker';
+import { FOOD, pengarSlag } from './saker';
 import { KROPP, count } from './folk';
 import { TORST } from './torst';
 import { isLight } from './tid';
 import { fardSlut, resStat } from './resstat';
 import { clamp } from './slump';
 import { DAY, HOUR, State } from './typer';
-import { tal } from './ord';
+import { antal, tal } from './ord';
+import { bytaTillMat, matRad, matByte, packVara, radGer, radVantan, resMatSlag, type Betalvara } from './frammemat';
 import { varldHandelse } from './varldkronika';
 
 const platsFor = (vl: Varlden, nr: number) => byPlats(vl, nr) ?? varldPlatsNr(vl, nr);
@@ -281,6 +282,7 @@ function fardVarde(f: RadFard) {
 // det de vet om marken och resten av vägen med mättnaden, vattnet, orken och tälten
 function fardLetaLage(s: State, vl: Varlden, f: RadFard, t: number): LetaLage {
   const n = fardAntal(f, BYHANDLING.barare), v = varldMark(s), d = dygnKvar(s, vl, f), ut = f.gar === 'ut', hem = fardTillbaka(f), fs = fardsattAv(f);
+  if (!f.gar) return frammeLetaLage(s, vl, f, t, n, d.gatt);
   const nere = ut && f.gruva ? f.nere ?? 0 : 0, kvar = d.fram + nere + (hem ? d.fram + d.gatt : 0), pos = f.vg?.pos ?? 0;
   const vag = v && f.vg?.vag ? vagRutor(f.vg.vag as Parameters<typeof vagRutor>[0], v.w) : [], rutor = vag.slice(pos);
   const pack = f.pack ?? {}, b = f.behov, har = FOOD.reduce((x, k) => x + Math.floor(pack[k] ?? 0), 0);
@@ -288,6 +290,14 @@ function fardLetaLage(s: State, vl: Varlden, f: RadFard, t: number): LetaLage {
   const vo = { rutor, t0: t, n, klunkar: b?.fulla ?? fullaKlunkar(pack), vatska: b?.vatska ?? 1, matt: b?.matt, halsa: f.halsa ?? 1, stanna: nere * 24, hem, fs, ork: b?.ork ?? 1, utan, forlust: fl.tim, matForlust: fl.mat };
   const vet = fardVet(s, vl, radNr(vl, f.fran), rutor, n, seddVag(s, vag, pos, ut, byPlats(vl, f.fran), fardDit(vl, f), fs), t)();
   return { n, kvar, varde: fardVarde(f), gang: kvar - nere, vet, har, fart: Math.max(0.05, fardFart(s, vl, f)) / orkFart(f), vo, arb: f.letaArb };
+}
+// framme: tiden som är kvar i gruvan och sedan vägen hem, med vattnet där och längs den (som sällskapets, frammeBas i resa.ts)
+const nereKvar = (f: RadFard, t: number) => f.gruva ? Math.max(0, (f.nere ?? 0) - (t - f.t1) / DAY) : 0;
+const vagenHem = (s: State, vl: Varlden, f: RadFard) => { const v = varldMark(s), h = byPlats(vl, f.fran); return v && h ? hemVagen(s, f.vg?.ruta, h.y * v.w + h.x, fardsattAv(f)) ?? [] : []; };
+function frammeLetaLage(s: State, vl: Varlden, f: RadFard, t: number, n: number, hem: number): LetaLage {
+  const rutor = vagenHem(s, vl, f), pack = f.pack ?? {}, b = f.behov, stay = nereKvar(f, t), fl = vagForlustLangs(s, rutor, n), utan = n ? Math.max(0, n - RESA.talt * Math.floor(pack.talt ?? 0)) / n : 0;
+  const vo = { rutor: rutor.slice(0, 1), t0: t, n, klunkar: b?.fulla ?? fullaKlunkar(pack), vatska: b?.vatska ?? 1, matt: b?.matt, halsa: f.halsa ?? 1, stanna: stay * 24, hem: true, fs: fardsattAv(f), ork: b?.ork ?? 1, utan, forlust: fl.tim, matForlust: fl.mat };
+  return { n, kvar: stay + hem, varde: fardVarde(f), gang: hem, vet: fardVet(s, vl, radNr(vl, f.fran), rutor, n, rutor, t)(), har: matI(pack), fart: Math.max(0.05, fardFart(s, vl, f)) / orkFart(f), vo, arb: f.letaArb, vb: frammeBas(s, rutor) };
 }
 function fardLetaVag(s: State, vl: Varlden, f: RadFard, t: number) {
   const a = fardAntal(f, BYHANDLING.barare) > 0 ? fardLetaVal(s, vl, f, t)[0]?.a ?? 0 : 0, fore = f.leta ?? 0;
@@ -316,17 +326,18 @@ function dygnKvar(s: State, vl: Varlden, f: RadFard) {
   return { fram: Math.max(0, fram) / fart, gatt: gatt / fart };
 }
 // maten är slut och färden hungrig: ledaren väger MATSLUT med samma poäng som sällskapets ledare (matLage i resa.ts)
-export function fardMatLage(s: State, vl: Varlden, f: RadFard, _t: number): MatLage {
+export function fardMatLage(s: State, vl: Varlden, f: RadFard, t: number): MatLage {
   const n = Math.max(1, fardAntal(f, BYHANDLING.barare)), e = fardLedEg(vl, f), d = dygnKvar(s, vl, f), ut = f.gar === 'ut';
-  const kvar = d.fram + (ut ? d.fram + d.gatt : 0), hem = ut ? d.gatt : d.fram;
+  const inne = !f.gar, kvar = inne ? nereKvar(f, t) + d.gatt : d.fram + (ut ? d.fram + d.gatt : 0), hem = ut || inne ? d.gatt : d.fram;
   const hk = RESA.hungerKost * (e ? Math.max(0, 1 + RESA.matEmpati * (e.empati - 10) / 10) : 1);
+  const r = inne && f.hos !== undefined ? matRad(vl, f.hos) : undefined;
   let djur: MatLage['djur'];
   const art = djurAv(f) ? f.last!.djur! : undefined, x = art && Object.values(DJUR).find(y => 'kott' in y && y.sak === tamArt(art).slaktas) as { kott: string; slakt: Record<string, number> } | undefined;
   if (art && x && (x.slakt[x.kott] ?? 0) > 0) djur = { id: -1, kott: x.kott, m: x.slakt[x.kott]!, varde: tamVarde(art) };
-  return { n, kvar: Math.round(kvar * 100) / 100, hem: Math.round(hem * 100) / 100, hk, varde: fardVarde(f), djur };
+  return { n, kvar: Math.round(kvar * 100) / 100, hem: Math.round(hem * 100) / 100, hk, varde: fardVarde(f), djur, ...r ? { gjort: 1, framme: { stay: 0, dygn: d.gatt, saknas: fardSaknas(s, vl, f), byte: matByte(s, r, fardVaror(s, r, f), fardSaknas(s, vl, f), f.matKopt ?? 0).m, vantan: radVantan(s, vl, r, f.fran, n) } } : {} };
 }
 export function fardMatslutVal(s: State, vl: Varlden, f: RadFard, t: number) {
-  const l = fardMatLage(s, vl, f, t), som = { skede: f.gar === 'ut' ? 'ute' : 'hemat' } as Sallskap;
+  const l = fardMatLage(s, vl, f, t), som = { skede: f.gar === 'ut' ? 'ute' : f.gar ? 'hemat' : 'framme' } as Sallskap;
   const v = varldMark(s), hem = byPlats(vl, f.fran);
   l.ut = matUtfall(s, l, fardLetaLage(s, vl, f, t), f.gar === 'ut' && v && hem ? hemVagen(s, f.vg?.ruta, hem.y * v.w + hem.x, fardsattAv(f)) : undefined);
   return { l, val: MATSLUT_IDS.filter(id => MATSLUT[id]!.kan?.(l, som) ?? true).map(id => ({ id, sc: MATSLUT[id]!.sc(l) })).sort((a, b) => b.sc - a.sc) };
@@ -335,8 +346,50 @@ export const FARDKROK: { vand?: (s: State, vl: Varlden, f: RadFard, t: number) =
 function fardMatslut(s: State, vl: Varlden, f: RadFard, t: number) {
   const { l, val } = fardMatslutVal(s, vl, f, t), id = val[0]?.id;
   if (!id) return;
+  if (id === 'stanna') { if (f.vantaMat === undefined) count(s, 'fard stannar för mat'); f.vantaMat = t + RESA.matOmTim * HOUR; }
+  else if (f.hos !== undefined && !MATSLUT[id]!.kvar) f.vantaMat = undefined; // de går hem
   if (id === 'leta') f.letaHel = letaHelTill(t);
   else if (id === 'vanda') FARDKROK.vand?.(s, vl, f, t);
   else if (id === 'slakta' && l.djur && f.last) { delete f.last.djur; f.pack![l.djur.kott] = (f.pack![l.djur.kott] ?? 0) + l.djur.m; }
   count(s, `fard matslut ${id}`);
+}
+// ---------- färden framme i en by utan mat för vägen hem (steg 16.3.558, frammemat.ts) ----------
+// Som huvudbyns sällskap (frammeMat i resa.ts): färden byter det den bär mot mat, ber om mat av nöd, och stannar så länge det lönar sig.
+// Det den bär är det en färd har med sig hem: silvret, betalningen i varugruppen h, det osålda i g och varorna i hem
+const matI = (pack: Record<string, number>) => FOOD.reduce((a, k) => a + Math.floor(pack[k] ?? 0), 0);
+const fardSaknas = (s: State, vl: Varlden, f: RadFard) => Math.max(0, Math.ceil(fardAntal(f, BYHANDLING.barare) * matPerResenar() * dygnKvar(s, vl, f).gatt - matI(f.pack ?? {}) - 1e-9));
+function fardVaror(s: State, r: VarldRad, f: RadFard): Betalvara[] {
+  const grupp = (g: VarugruppId | undefined, n: number | undefined, ta: (m: number) => void): Betalvara[] => !g || !n || g === gruppAv(resMatSlag()) ? [] : [{ k: g, har: n, per: enhet(g) * radGruppPaslag(s, r, g), hem: enhet(g), ta: m => { ta(m); radLaggTill(r, g, m); } }];
+  return [...pengarSlag().map(k => packVara(s, r, k, f.silver ?? 0, m => { f.silver! -= m; })), ...grupp(f.h, f.hn, m => { f.hn! -= m; }), ...grupp(f.g, f.osald, m => { f.osald! -= m; }),
+    ...(f.hem ?? []).filter(w => saljbar(w.k)).map(w => packVara(s, r, w.k, w.n, m => { w.n -= m; }))];
+}
+// maten bland det färden bär hem är mat för vägen, när den behövs
+function egenLast(s: State, vl: Varlden, f: RadFard) {
+  const k = resMatSlag();
+  for (const [g, falt] of [[f.h, 'hn'], [f.g, 'osald']] as const) {
+    const m = g === gruppAv(k) ? Math.min(Math.floor(f[falt] ?? 0), fardSaknas(s, vl, f)) : 0;
+    if (m > 0) { f[falt]! -= m; f.pack![k] = (f.pack![k] ?? 0) + m; }
+  }
+}
+// en bit av tiden (dt ms) framme: stannar färden kvar? dt 0 när den kommer fram
+export function fardStannar(s: State, vl: Varlden, f: RadFard, t: number, dt: number): boolean {
+  const r = f.hos === undefined ? undefined : matRad(vl, f.hos), n = fardAntal(f, BYHANDLING.barare);
+  const ga = () => { delete f.hos; delete f.vantaMat; delete f.bytNasta; delete f.matKopt; return false; };
+  if (!r || !f.pack || n <= 0) return ga();
+  egenLast(s, vl, f);
+  let saknas = fardSaknas(s, vl, f);
+  const far = (m: number, stat: string) => { const k = resMatSlag(); f.pack![k] = (f.pack![k] ?? 0) + m; saknas = Math.max(0, saknas - m); count(s, stat, m); };
+  if (saknas > 0 && t >= (f.bytNasta ?? 0)) {
+    f.bytNasta = t + RESA.matOmTim * HOUR;
+    const e = fardLedEg(vl, f), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt; // med ledarens marginal, som när sällskapet köper
+    const { m } = bytaTillMat(s, r, fardVaror(s, r, f), Math.ceil((saknas + matI(f.pack)) * marg - matI(f.pack) - 1e-9), f.matKopt ?? 0);
+    if (m > 0) { f.matKopt = (f.matKopt ?? 0) + m; far(m, 'fard köpte mat'); (f.dagbok ??= []).push([t, `Bytte till sig ${antal(m, resMatSlag())} till vägen hem.`, 'handel']); }
+  }
+  if (saknas > 0 && dt > 0 && isLight(t)) { const m = radGer(s, vl, r, f.fran, n, saknas, dt, () => resRnd(s, fardSom(f))); if (m > 0) far(m, 'fard fick mat'); }
+  if (saknas <= 0) return ga();
+  if (t < (f.vantaMat ?? 0)) return true;
+  if (fardMatslutVal(s, vl, f, t).val[0]?.id !== 'stanna') return ga();
+  if (f.vantaMat === undefined) { count(s, 'fard stannar för mat'); (f.dagbok ??= []).push([t, 'Maten räcker inte hem; de stannar och ber om mat.', 'mat']); }
+  f.vantaMat = t + RESA.matOmTim * HOUR;
+  return true;
 }

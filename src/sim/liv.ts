@@ -36,7 +36,7 @@ import { gaMot } from './rovare';
 import { kanterna } from './varg';
 import { eldPlats, getMap } from './karta';
 import { freeNear, isWall } from './byggnad';
-import { GASTSORTER, GastSortDef, gastGar, hemPerson, nyGast, nyttGastId, gastBar, gastLamnar, gastTingBort } from './gast';
+import { GASTSORTER, GastSortDef, gastGar, hemPerson, nyGast, nyttGastId, gastBar, gastLamnar, gastTingBort, gastMatKrok } from './gast';
 import { grundvarde } from './varde';
 import { notis } from './notiser';
 import { vaderNu } from './vader';
@@ -413,6 +413,7 @@ export function framlingSteg(s: State, dtSec: number, events?: TalkEvent[]) {
       if (s.now >= (g.till ?? 0)) { if ((GASTSORTER[g.sort] as GastSortDef).efter === 'besked') beskedVerkar(s, p); else framlingBeslut(s, p); }
       else { const m = byId(s, g.prat); moteKrok.samtala?.(s, p, m && alive(m) ? m : ledarenNu(s), dtSec, events); }
     } else if (g.fas === 'gar') {
+      if (gastMatKrok.stannar(s, p)) continue; // maten räcker inte hem (steg 16.3.558)
       const ut = kantMot(s, g.klan) ?? kanten(s, p.x, p.y), kvar = gaMot(s, p, ut.x, ut.y, dtSec, t0); // hem mot grannbyn (steg 11.2.22)
       if (kvar >= 0 && kvar < 0.5 || kvar < 0) gastGar(s, p.id, true);
     }

@@ -25,11 +25,11 @@ export const DELNING = balans('delning', {
 });
 
 // hur stor del av det nya som går till byn: allt i en by utan något, inget i en rik by, och jämnt mindre däremellan
-const andelOf = (rik: number) => clamp(1 - rik / DELNING.rik, 0, 1);
+export const delningAv = (rik: number) => clamp(1 - rik / DELNING.rik, 0, 1);
 
 // varje timme (steg.ts) och när en by skapas
 export function stepDelning(s: State) {
-  let a = andelOf(rikedom(s));
+  let a = delningAv(rikedom(s));
   a += (s.seder.v.gemenskap ?? 0) * DELNING.sed; // Sammanhållning – Självförsörjning, från byns första dag (steg 10.5.1)
   if (lagGaller(s, 'matdelning')) a = Math.max(a, efterlevs(s)); // förrådet delas lika (steg 8.4.1)
   if (lagGaller(s, 'skatt')) a = 0; // skatten på rikedomen i stället (steg 10.5.3)

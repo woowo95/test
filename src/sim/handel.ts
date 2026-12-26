@@ -70,7 +70,7 @@ import { affarMed, affarRel, gastRel, gillar, glomIrritation, kravMax, kravRel, 
 import { handelsArg } from './handelsber';
 import { notis } from './notiser';
 import { barSmitta } from './sjukdom';
-import { gastAv, gastGar, hp, nyGast, nyttGastId } from './gast';
+import { gastAv, gastGar, hp, nyGast, nyttGastId, gastMatKrok } from './gast';
 import { valkomnaHandlare, valkomnas } from './kyrka';
 import { FORDON, lassAv } from './fordon';
 import { tamArt, type TamArtId } from './tamdjur';
@@ -638,7 +638,14 @@ export function handelSteg(s: State, _dtSec: number) {
   handlarFackla(s, h);
   if (h.fas === 'kommer') { if (gaSteg(s, h)) framme(s, h); }
   else if (h.fas === 'vantar') { if (s.now >= h.kvall!) lagUt(s, h); }
-  else if (h.fas === 'handlar') { if (s.now >= h.gar) gar(s, h); else { glomAffar(s, h); visaFiltar(s, h); } }
+  else if (h.fas === 'handlar') {
+    const P = hp(s, h), gar_ = s.now >= h.gar || P.gast!.vantaMat !== undefined;
+    if (gar_ && !gastMatKrok.stannar(s, P)) gar(s, h);
+    else {
+      if (gar_ && h.gar < P.gast!.vantaMat!) { h.gar = P.gast!.vantaMat!; for (const f of s.filtar ?? []) if (f.handlare === h.id) f.slut = h.gar; } // räcker maten inte hem stannar hen, och filten ligger kvar (steg 16.3.558)
+      glomAffar(s, h); visaFiltar(s, h);
+    }
+  }
   else if (gaSteg(s, h)) {
     const kl = hp(s, h).gast?.klan, rad = kl !== undefined ? klanById(s, kl)?.rad : undefined;
     gastGar(s, h.id, true); // hen har lämnat kartan (steg 9.2.111) och klanen sparar hen till nästa gång (steg 9.2.114)

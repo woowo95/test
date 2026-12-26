@@ -479,7 +479,7 @@ const DEF = {
   // gästernas egna handlingar (steg 9.2.113, gastvardag.ts): sorten är kravet
   gastKommer: { namn: 'Går till byn', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'besok', 'kund', 'torg'] as const },
   gastLager: { namn: 'Sitter i lägret', tecken: '🔥', stilla: true, gast: ['folje'] as const }, // karavanens följe utanför byn (steg 11.11.6, handel.ts)
-  gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund'] as const },
+  gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund', 'torg', 'sandebud'] as const },
   gastHandla: { namn: 'Handlar vid filten', slag: 'prata', skiva: 'handel', stilla: true, gast: ['handlare'] as const },
   gastMarknad: { namn: 'Handlar på marknaden', slag: 'prata', skiva: 'handel', stilla: true, gast: ['torg'] as const }, // grannbyns folk på marknaden (steg 15.2.15, marknadsgast.ts)
   // marknadsgästens fritid (steg 16.1.165, GASTFRITID i gastvardag.ts): samtalar, går omkring, vilar och ser på det som händer
