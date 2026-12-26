@@ -44,10 +44,15 @@ export function radVilja(s: State, vl: Varlden, r: VarldRad, by: number) {
   if (byLage(vl, r.nr, by) === 'krig') return 0;
   return viljaAv({ op: relation(vl, r.nr, by) ?? grundlage(vl, r.nr, by), emp: ledEg(r, s.now)?.empati ?? 10, overflod: matDygn(r), sed: r.tro ? 1 - r.tro.krig / 50 : 0, andel: delningAv(r.tal.rikedom), nod: true });
 }
-// det n som ber väntas få per dygn (de frågar på dagen, när folk är vakna) och det byn har över att ge
+// det n som ber väntas få per dygn (de frågar på dagen, när folk är vakna) och det byn har över
 export interface MatVantan { ger: number; over: number }
 export const matFragor = () => DELA.fragaTakt * RESA.dagTim * 3600; // så många gånger per dygn frågar var och en
 export const radVantan = (s: State, vl: Varlden, r: VarldRad, by: number, n: number): MatVantan => ({ ger: n * matFragor() * radVilja(s, vl, r, by), over: radMatOver(r) });
+// den som också kan byta till sig byte portioner, takt per dygn, av de saknas som behövs: bytet går först och sedan gåvorna, i snitt per dygn
+export function medByte(v: MatVantan, byte: number, takt: number, saknas: number): MatVantan {
+  const b = Math.min(byte, saknas), g = v.ger > 0 ? Math.min(v.over, saknas - b) : 0;
+  return b <= 0 || takt <= 0 ? v : { ger: (b + g) / (b / takt + (g > 0 ? g / v.ger : 0)), over: byte + (v.ger > 0 ? v.over : 0) };
+}
 // n som saknar mat ber i dt millisekunder: portionerna de får, i hela saker (u: slumptalet). Byn deras hör om gåvan
 export function radGer(s: State, vl: Varlden, r: VarldRad, by: number, n: number, saknas: number, dt: number, u: () => number): number {
   const v = saknas > 0 && radMatOver(r) > 0 ? radVilja(s, vl, r, by) : 0;

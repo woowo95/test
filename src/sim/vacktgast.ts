@@ -23,7 +23,7 @@ import { fastaRelIn, fastaRelUt } from './vacktfasta';
 import { radNr } from './radtal';
 import { hjalpBygge, hjalpSteg } from './vackthjalp';
 import { vackPlats } from './vacktplats';
-import { besokMat } from './gastmat';
+import { besokMat, fardgastSteg } from './gastmat';
 import { dorPaVagen, resenarer, Sallskap, sallskapNu, tappa, vackKrok } from './resa';
 
 export const VACKTGAST = balans('vacktgast', {
@@ -109,7 +109,8 @@ export function besokSteg(s: State, dtSec: number) {
   hjalpSteg(s, dtSec);
   for (const p of s.people) {
     const g = p.gast;
-    if (g?.sort !== 'besok' || p.died !== undefined || g.fas !== 'kommer') continue;
+    if (g?.sort !== 'besok' || p.died !== undefined) continue;
+    if (g.fas !== 'kommer') { if (g.fard !== undefined) fardgastSteg(s, p, dtSec); continue; }
     const mal = eldPlats(s), kvar = gaMot(s, p, mal.x + 0.5, mal.y + 1.5, dtSec, t0);
     if (kvar < 0) { const f = freeNear(s, mal.x, mal.y + 2); p.x = f.x + 0.5; p.y = f.y + 0.5; }
     if (kvar <= VACKTGAST.nara) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; }

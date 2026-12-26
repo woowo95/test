@@ -1303,9 +1303,9 @@ function stannarForMat(s: State, sl: Sallskap, t: number): boolean {
   if (sl.gaster && !vackKrok.mat?.(s, sl)) vackKrok.vander?.(s, sl, t); // byn har somnat runt dem: de är hos raden igen
   if (frammeLage(s, sl, t).saknas <= 0) return false;
   if (t < (sl.vantaMat ?? 0)) return true;
-  const { l, val } = matslutVal(s, sl, t);
-  if (val[0]?.id !== 'stanna') return false;
-  MATSLUT.stanna!.gor(s, sl, l, t);
+  const { l, val } = matslutVal(s, sl, t), bast = val[0] && MATSLUT[val[0].id];
+  if (!bast?.vantar) return false;
+  bast.gor(s, sl, l, t);
   return true;
 }
 // ---------- behoven på vägen för alla resor (steg 11.5.6 och 15.1.86, Flera samhällen: Packningen i tal, Orken och tälten) ----------
@@ -2671,7 +2671,7 @@ function letaBit(s: State, sl: Sallskap, t: number, dt: number) {
 export interface MatLage { n: number; kvar: number; hem: number; hk: number; varde: number; ut?: Record<string, MatUtfall>; djur?: { id: number; kott: string; m: number; varde: number }; gjort?: number; framme?: { stay: number; dygn: number; saknas: number; byte: number; vantan: MatVantan } } // gjort: så stor del av tiden på platsen som gått, för den som går därifrån i förtid; framme: läget i byn (steg 16.3.558)
 // utvägens utfall för resten av resan: dygnen utan mat, den väntade skadan av svält och törst på hela resan och fram till målet (fram), och dygnen resan blir längre
 export interface MatUtfall { utan: number; skada: number; fram: number; langre: number }
-export interface MatslutDef { namn: string; kvar?: true /* den som är framme blir kvar efter valet; de andra utvägarna gäller vägen (steg 16.3.558) */; kan?: (l: MatLage, sl: Sallskap) => boolean; sc: (l: MatLage) => number; gor: (s: State, sl: Sallskap, l: MatLage, t: number) => void }
+export interface MatslutDef { namn: string; kvar?: true /* den som är framme blir kvar efter valet; de andra utvägarna gäller vägen (steg 16.3.558) */; vantar?: true /* utvägen är att vänta på maten byn byter bort eller ger */; kan?: (l: MatLage, sl: Sallskap) => boolean; sc: (l: MatLage) => number; gor: (s: State, sl: Sallskap, l: MatLage, t: number) => void }
 const matDygn = (l: MatLage, m: number) => m / Math.max(1, l.n * matPerResenar()); // dygn som m portioner räcker sällskapet
 // det d dygn utan mat kostar sällskapet (steg 15.2.14): hungern per dygn, och döden när svälten varar längre än kroppen klarar. Från
 // hungrig tar mättnaden slut på KROPP.hungrig av KROPP.hungerTim, och sedan tar svälten hälsan på KROPP.svaltTim timmar (som på
@@ -2698,7 +2698,7 @@ export const MATSLUT: Record<string, MatslutDef> = {
   },
   stanna: {
     // framme i en by där de kan byta till sig mat eller få den (steg 16.3.558): dygnen de väntar kostar, och maten de då får räknas hem
-    namn: 'Stanna', kvar: true, kan: l => !!l.ut?.stanna, sc: l => vardeFram(l, 'stanna') - hungerKostAv(l, 'stanna', l.kvar),
+    namn: 'Stanna', kvar: true, vantar: true, kan: l => !!l.ut?.stanna, sc: l => vardeFram(l, 'stanna') - hungerKostAv(l, 'stanna', l.kvar),
     gor: (s, sl, _l, t) => {
       if (sl.vantaMat === undefined) { count(s, 'resa stannar för mat'); dagbok(s, sl, 'mat', 'Maten räcker inte hem; sällskapet stannar och ber om mat.', t); }
       sl.vantaMat = t + RESA.matOmTim * HOUR;

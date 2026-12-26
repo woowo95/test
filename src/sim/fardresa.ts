@@ -346,7 +346,7 @@ export const FARDKROK: { vand?: (s: State, vl: Varlden, f: RadFard, t: number) =
 function fardMatslut(s: State, vl: Varlden, f: RadFard, t: number) {
   const { l, val } = fardMatslutVal(s, vl, f, t), id = val[0]?.id;
   if (!id) return;
-  if (id === 'stanna') { if (f.vantaMat === undefined) count(s, 'fard stannar för mat'); f.vantaMat = t + RESA.matOmTim * HOUR; }
+  if (MATSLUT[id]!.vantar) { if (f.vantaMat === undefined) count(s, 'fard stannar för mat'); f.vantaMat = t + RESA.matOmTim * HOUR; }
   else if (f.hos !== undefined && !MATSLUT[id]!.kvar) f.vantaMat = undefined; // de går hem
   if (id === 'leta') f.letaHel = letaHelTill(t);
   else if (id === 'vanda') FARDKROK.vand?.(s, vl, f, t);
@@ -355,21 +355,24 @@ function fardMatslut(s: State, vl: Varlden, f: RadFard, t: number) {
 }
 // ---------- färden framme i en by utan mat för vägen hem (steg 16.3.558, frammemat.ts) ----------
 // Som huvudbyns sällskap (frammeMat i resa.ts): färden byter det den bär mot mat, ber om mat av nöd, och stannar så länge det lönar sig.
-// Det den bär är det en färd har med sig hem: silvret, betalningen i varugruppen h, det osålda i g och varorna i hem
+// Det den bär är det en färd har med sig hem: silvret, betalningen i varugruppen h, det osålda i g, varugrupperna i byte och varorna i hem
 const matI = (pack: Record<string, number>) => FOOD.reduce((a, k) => a + Math.floor(pack[k] ?? 0), 0);
-const fardSaknas = (s: State, vl: Varlden, f: RadFard) => Math.max(0, Math.ceil(fardAntal(f, BYHANDLING.barare) * matPerResenar() * dygnKvar(s, vl, f).gatt - matI(f.pack ?? {}) - 1e-9));
+export const fardSaknas = (s: State, vl: Varlden, f: RadFard) => Math.max(0, Math.ceil(fardAntal(f, BYHANDLING.barare) * matPerResenar() * dygnKvar(s, vl, f).gatt - matI(f.pack ?? {}) - 1e-9));
 function fardVaror(s: State, r: VarldRad, f: RadFard): Betalvara[] {
   const grupp = (g: VarugruppId | undefined, n: number | undefined, ta: (m: number) => void): Betalvara[] => !g || !n || g === gruppAv(resMatSlag()) ? [] : [{ k: g, har: n, per: enhet(g) * radGruppPaslag(s, r, g), hem: enhet(g), ta: m => { ta(m); radLaggTill(r, g, m); } }];
   return [...pengarSlag().map(k => packVara(s, r, k, f.silver ?? 0, m => { f.silver! -= m; })), ...grupp(f.h, f.hn, m => { f.hn! -= m; }), ...grupp(f.g, f.osald, m => { f.osald! -= m; }),
+    ...Object.entries(f.byte ?? {}).flatMap(([g, n]) => grupp(g as VarugruppId, n, m => { f.byte![g as VarugruppId]! -= m; })),
     ...(f.hem ?? []).filter(w => saljbar(w.k)).map(w => packVara(s, r, w.k, w.n, m => { w.n -= m; }))];
 }
 // maten bland det färden bär hem är mat för vägen, när den behövs
-function egenLast(s: State, vl: Varlden, f: RadFard) {
+export function egenLast(s: State, vl: Varlden, f: RadFard) {
   const k = resMatSlag();
   for (const [g, falt] of [[f.h, 'hn'], [f.g, 'osald']] as const) {
     const m = g === gruppAv(k) ? Math.min(Math.floor(f[falt] ?? 0), fardSaknas(s, vl, f)) : 0;
     if (m > 0) { f[falt]! -= m; f.pack![k] = (f.pack![k] ?? 0) + m; }
   }
+  const mg = gruppAv(k), m = mg ? Math.min(Math.floor(f.byte?.[mg] ?? 0), fardSaknas(s, vl, f)) : 0;
+  if (mg && m > 0) { f.byte![mg]! -= m; f.pack![k] = (f.pack![k] ?? 0) + m; }
 }
 // en bit av tiden (dt ms) framme: stannar färden kvar? dt 0 när den kommer fram
 export function fardStannar(s: State, vl: Varlden, f: RadFard, t: number, dt: number): boolean {
@@ -388,7 +391,8 @@ export function fardStannar(s: State, vl: Varlden, f: RadFard, t: number, dt: nu
   if (saknas > 0 && dt > 0 && isLight(t)) { const m = radGer(s, vl, r, f.fran, n, saknas, dt, () => resRnd(s, fardSom(f))); if (m > 0) far(m, 'fard fick mat'); }
   if (saknas <= 0) return ga();
   if (t < (f.vantaMat ?? 0)) return true;
-  if (fardMatslutVal(s, vl, f, t).val[0]?.id !== 'stanna') return ga();
+  const bast = fardMatslutVal(s, vl, f, t).val[0];
+  if (!bast || !MATSLUT[bast.id]!.vantar) return ga();
   if (f.vantaMat === undefined) { count(s, 'fard stannar för mat'); (f.dagbok ??= []).push([t, 'Maten räcker inte hem; de stannar och ber om mat.', 'mat']); }
   f.vantaMat = t + RESA.matOmTim * HOUR;
   return true;

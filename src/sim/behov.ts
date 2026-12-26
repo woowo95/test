@@ -371,6 +371,20 @@ export function gastBerVilja(s: State, m: Person, lyder: (g: Person, w: number) 
   const vilja = (g: Person) => osams(s, g, m) || !kan(g) ? 0 : lyder(g, willing(s, g, m, (ownFor(s, g, MAT) + perVar) / MAT.kvar(s, g), true));
   return { kan, vilja, over: Math.max(0, bynOver) + living(s).reduce((a, g) => a + (ansvarar(s, g) ? Math.max(0, Math.floor(overOf(s, g, MAT, m))) : 0), 0) };
 }
+// det m kan byta till sig med det hen bär (M): så stor del av byborna som går med på det, för egen del eller för byn, och portionerna det
+// hen har räcker till, värderade som i bytet (bytaMed): en hel sak eller mer för varje portion
+export function gastByter(s: State, m: Person, M: Part): { andel: number; byte: number } {
+  const bor = living(s).filter(g => ansvarar(s, g)), kan = bor.filter(g => !osams(s, g, m)), fara = MAT.fara(s, m) > 0;
+  const av = (G: Part) => {
+    const mat = G.over([]).filter(w => MAT.slag.includes(w.k) && !w.t && w.n >= 1).map(w => ({ k: w.k, n: Math.floor(w.n) })), varor = betalVaror(M, G, MAT.slag);
+    const en = mat[0] && betalaAv(varor, G, gerVarde(mat[0], G, 1));
+    if (!en?.betal.length || !fara && grundvarde(mat[0]!.k) * DELA.saknar < (1 - DELA.ojamn) * en.kost) return 0;
+    return Math.min(enheter(mestFor(mat, G, varor.reduce((a, w) => a + w.n * w.ut, 0), () => 1)), varor.reduce((a, w) => a + Math.floor(w.n + 1e-9), 0));
+  };
+  if (!kan.length || !M.over(MAT.slag).length) return { andel: 0, byte: 0 };
+  const byn = av(bynPart(s, kan[0]!.x, kan[0]!.y, kan[0])), egna = byn > 0 ? [] : kan.map(g => av(personPart(s, g))).filter(n => n > 0);
+  return { andel: (byn > 0 ? kan.length : egna.length) / bor.length, byte: Math.max(byn, ...egna) };
+}
 // m frågar en gång: först ett byte, om hen har något att byta med (M), med dem i närheten och med byn, annars en gåva av den som helst
 // ger. Ger portionen hen fått och vem hen fick den av; gåvan är ute ur förrådet, och det hen bytt till sig har M tagit emot
 export function gastBerAv(s: State, m: Person, lyder: (g: Person, w: number) => number, M?: Part): { k: string; n: number; av: Person; bytt?: true } | undefined {

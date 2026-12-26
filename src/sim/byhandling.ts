@@ -31,7 +31,7 @@ import { fastEgenskaper, radLedare } from './radperson';
 import { BYSORTER, radNr, VarldRad } from './radtal';
 import { clamp } from './slump';
 import { koNu, PERIODRADER, varldSlump, varldRakna } from './varldslag';
-import { SAKER, isFood, viktOf } from './saker';
+import { SAKER, arPengar, isFood, viktOf } from './saker';
 import { grundvarde } from './varde';
 import { Varlden } from './varlden';
 import { DAY, Person, SEC, Stat, State } from './typer';
@@ -62,8 +62,9 @@ import { ageIndex, iIstiden } from './tid';
 import { RECEPT } from './recept';
 import { HANDEL, HANDLARSORTER, HANDLARVAROR, handlarVaraAv, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
 import { TAMDJUR, tamArt, type TamArtId } from './tamdjur';
-import { gaLangs, type Gang, type ResBehov } from './resa';
-import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, packaFard, packaUr, radMatHar, fardStannar } from './fardresa';
+import { gastMatKrok } from './gast';
+import { fullaKlunkar, gaLangs, type Gang, type ResBehov } from './resa';
+import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, packaFard, packaUr, radMatHar, fardStannar, fardSaknas, egenLast } from './fardresa';
 import { matRad } from './frammemat';
 import { isLight } from './tid';
 import { vagMellan, VAGPROV } from './vagval';
@@ -574,6 +575,7 @@ export function farderGar(s: State, vl: Varlden, n: number) {
       continue;
     }
     if ((!f.gar && f.hos === undefined) || !f.vg) continue;
+    if (!f.gar && f.hos === vl.huvud) { if (!folkInne(s, vl, f)) { delete f.hos; vandHem(s, vl, f, fardAntal(f, BYHANDLING.barare)); } continue; } // folket är gäster hos oss, och färden väntar på dem
     for (let t = tb - PERIODER.timme.sek * SEC + bit; t <= tb + 1e-6 && (f.gar || f.hos !== undefined) && f.vg; t += bit) {
       if (t <= f.t0) continue; // har inte gett sig av
       if (!f.gar) { // framme i en by utan mat för vägen hem: de byter, ber och väntar tills ledaren väger att gå (steg 16.3.558)
@@ -728,9 +730,43 @@ export function fardFramme(s: State, vl: Varlden, f: RadFard, t: number) {
 // framme går färden hem igen: i en äldre sparning (ingen gång) vid den väntade tiden
 function hemFran(s: State, vl: Varlden, f: RadFard, tyngd: number, t: number) {
   f.t2 = f.t1 + (f.t1 - f.t0);
-  if (!f.anfall && f.vg && f.till !== vl.huvud && matRad(vl, f.till)) { f.hos = f.till; if (fardStannar(s, vl, f, t, 0)) return; } // räcker maten inte hem (steg 16.3.558); den som anfallit är ingen gäst
+  if (!f.anfall && f.vg && matRad(vl, f.till)) { // räcker maten inte hem (steg 16.3.558); den som anfallit är ingen gäst
+    f.hos = f.till;
+    if (f.till === vl.huvud ? folkIn(s, vl, f) : fardStannar(s, vl, f, t, 0)) return;
+  }
   gaHemNu(s, vl, f, tyngd, t);
 }
+// ---------- färden som väntar på sitt folk hos oss (steg 16.3.558) ----------
+// Hos huvudbyn är färdens folk gäster på kartan (gastmat.ts): de äter ur färdens packning, och maten de byter till sig och får läggs i
+// den. Budet går in för att tala, och räcker maten inte hem går de andra också in. Färden går hem när den sista av dem lämnat kartan
+function folkIn(s: State, vl: Varlden, f: RadFard): boolean {
+  const bud = vl.budTillHuvud?.some(b => b.fard === f.id) ? 1 : 0;
+  if (f.pack && radNr(vl, f.fran)?.syn) {
+    egenLast(s, vl, f);
+    if (fardSaknas(s, vl, f) > 0) for (let i = bud; i < fardAntal(f, BYHANDLING.barare); i++) (vl.folkTillHuvud ??= []).push({ fard: f.id, i });
+    if (bud || vl.folkTillHuvud?.some(x => x.fard === f.id)) return true;
+  }
+  delete f.hos;
+  return false;
+}
+// är någon av färdens folk hos oss, eller på väg in?
+const folkInne = (s: State, vl: Varlden, f: RadFard) => !!vl.budTillHuvud?.some(b => b.fard === f.id) || !!vl.folkTillHuvud?.some(x => x.fard === f.id) || s.people.some(p => p.gast?.fard === f.id && p.died === undefined);
+// gästen p har lämnat kartan eller dött: hen går till sin färd med det hen har kvar att byta med, och färdens behov är kropparnas snitt
+gastMatKrok.ut = (s, p) => {
+  const vl = s.varld, g = p.gast!, f = vl?.farder?.find(x => x.id === g.fard && x.hos !== undefined && x.hos === vl.huvud), r = f && radNr(vl!, f.fran);
+  if (!vl || !f) return;
+  if (p.died !== undefined) {
+    if (r) radDoda(r, 1);
+    fardDoda(vl, f, 1, s.now); resStat(s, `by:${fardSort(f)}`, 'döda', 1);
+    if (!f.folk?.length) { vl.farder = vl.farder!.filter(x => x !== f); fardSlut(s, fardSort(f), (s.now - f.t0) / DAY); return; }
+  } else {
+    const inne = s.people.filter(q => q !== p && q.gast?.fard === f.id && q.died === undefined).length, ute = Math.max(1, fardAntal(f, BYHANDLING.barare) - inne), b = f.behov;
+    if (b) { b.matt += (p.hunger - b.matt) / ute; b.vatska += (p.torst - b.vatska) / ute; b.fulla = fullaKlunkar(f.pack ?? {}); }
+    f.halsa = ute === 1 ? p.health : Math.min(f.halsa ?? 1, p.health);
+    for (const l of [g.varor, g.kop]) for (const [k, n] of Object.entries(l ?? {})) if (n >= 1) { if (arPengar(k)) f.silver = (f.silver ?? 0) + n; else (f.hem ??= []).push({ k: k as HVara['k'], n }); }
+  }
+  if (!folkInne(s, vl, f)) { delete f.hos; vandHem(s, vl, f, fardAntal(f, BYHANDLING.barare)); }
+};
 function gaHemNu(s: State, vl: Varlden, f: RadFard, tyngd: number, t: number) {
   if (f.vg && gaUt(s, vl, f, f.till, f.fran, 'hem')) return;
   trampaFardDit(s, f, sallskapTyngd(tyngd), t, true);
@@ -750,7 +786,7 @@ function flyttFram(s: State, vl: Varlden, f: RadFard, t: number) {
 function beskedFram(s: State, vl: Varlden, f: RadFard, r: VarldRad | undefined, mot: VarldRad | undefined) {
   if (!r || !mot || !BYSORTER[mot.sort].folk || (mot.nr !== vl.huvud && mot.tal.folk <= 0)) return;
   if (f.besked === 'ovanligt') varldHandelse(vl, 'ovanligt', f.t1, { by: r.nr, mot: mot.nr }); // världens krönika (steg 15.2.5): vägen till kriget går att läsa
-  if (mot.nr === vl.huvud) { (vl.budTillHuvud ??= []).push({ fran: r.nr, ton: f.besked!, vem: fardPerson(vl, f, 0), ...f.last?.varor.length ? { gava: f.last.varor } : {} }); f.last = undefined; return; }
+  if (mot.nr === vl.huvud) { (vl.budTillHuvud ??= []).push({ fran: r.nr, ton: f.besked!, vem: fardPerson(vl, f, 0), fard: f.id, ...f.last?.varor.length ? { gava: f.last.varor } : {} }); f.last = undefined; return; }
   byHandelse(vl, f.besked!, r.nr, mot.nr);
   count(s, 'radbesked_fram');
 }
