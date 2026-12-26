@@ -14283,7 +14283,7 @@ SCENARIER.gastprat = {
     ut.push(['två bybor har också var sin bubbla, och den som börjat arbeta har ingen', tva && !pratNu(b)]);
     // bildens händelser ändrar inget i byn
     const utan = SIM.cloneState(s), med = SIM.cloneState(s), lista: SIM.TalkEvent[] = [];
-    for (let i = 0; i < 600; i++) { SIM.step(utan, SIM.BEAT); SIM.step(med, SIM.BEAT, lista); }
+    for (let i = 0; i < 600 || !lista.length && i < 8 * 60 * 60 / SIM.BEAT; i++) { SIM.step(utan, SIM.BEAT); SIM.step(med, SIM.BEAT, lista); } // minst 20 minuter, och tills någon har samtalat: när det sker väljer gästen själv
     ut.push([`byn blir densamma med och utan händelserna (${lista.length} samtal, ${lista.filter(x => x.a < 0).length} av gäster)`, lista.length > 0 && SIM.serialize(utan) === SIM.serialize(med)]);
     // bilden (PIXI, så källan läses) frågar samma svar för byborna och gästerna, utan fall för handlaren eller rövarna
     const kod = (f: string) => readFileSync(new URL(`../../ui/${f}.ts`, import.meta.url), 'utf8'), man = kod('manniskor');
