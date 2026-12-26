@@ -694,6 +694,9 @@ function nasIFloden(s: State, i: number) {
   if (c?.k !== k) narFlod.set(s, c = { k, v: nasbara(groundOf(s), f.x + 0.5, f.y + 0.5) });
   return c.v[i] > 0;
 }
+// går det att bära det som ligger på rutan? Inte det som ligger i översvämningens vatten eller bakom det (flod.ts), i sjön eller i en vägg.
+// Frågas när en hög väljs och lyfts (barProv) och när det som är på väg in räknas (attBaraIn)
+const garAttNa = (s: State, a: { x: number; y: number }) => !(s.flod && (iVattnetNu(s, key(a.x, a.y)) || !nasIFloden(s, key(a.x, a.y)))) && !blocked(s, a.x, a.y);
 function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
   if (s.flod && iVattnetNu(s, key(x, y))) return false; // ute i en översvämning (flod.ts)
   if (!nasIFloden(s, key(x, y))) return false;
@@ -1848,8 +1851,7 @@ function barProv(s: State) {
   const zs = zonesOf(s), minNu = (a: Bara) => { const z = a.min === -Infinity ? undefined : zs[zoneAt(s, a.x, a.y)]; return z ? zonVarde(s, z, a.k) + LAGER.flyttMarg : a.min!; };
   let kommer: ReturnType<typeof kommerIn> | undefined;
   return (a: Bara) => {
-    if (s.flod && (iVattnetNu(s, key(a.x, a.y)) || !nasIFloden(s, key(a.x, a.y))) // inte det som ligger i översvämningen eller bakom den (flod.ts)
-      || blocked(s, a.x, a.y)) return false; // det som ligger i vattnet eller i en vägg når ingen
+    if (!garAttNa(s, a)) return false;
     const h = hog(a);
     if (!h) return false; // det har burits sedan listan räknades
     const egen = h.id === undefined ? h.ag : undefined; // ägarna följer med en hög i bördan (t.ag); ett redskap har sin ägare på sig
@@ -1896,15 +1898,15 @@ function tillBygge(s: State) {
   const byggen = stationerOf(s).filter(t => !isKlar(t)).map(t => ({ v: vidStation(t), av: nastaAv(t.k, t) })).filter(b => Object.keys(b.av).length);
   return (a: Hog) => byggen.length > 0 && !isStored(s, a.x, a.y) && byggen.some(b => (b.av[a.k] ?? 0) > 0 && vidPunkt(a, b.v));
 }
-// det som ligger utanför förrådet och ska bäras in, per slag (steg 16.3.578): det byn vill ha in (villHaIn) och har plats för (inneSpot),
-// utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
+// det som ligger utanför förrådet och ska bäras in, per slag (steg 16.3.578): det byn vill ha in (villHaIn) och har plats för (inneSpot)
+// och som går att nå (garAttNa), utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
 export function attBaraIn(s: State): Record<string, number> {
   const ut: Record<string, number> = {}, ute = summa(s).ute; if (!ute.length) return ut;
   const vidArbete = tillArbete(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(); let occ: Occ | undefined;
   const hamtas = living(s).flatMap(p => p.task ? kastHamtar(p.task) : []);
   for (const a of ute) {
     if (!vill.has(a.k)) vill.set(a.k, villHaIn(s, a.k) && !!inneSpot(s, a.k, occ ??= occupancy(s)));
-    if (!vill.get(a.k) || vidArbete(a) || vidBygge(a)) continue;
+    if (!vill.get(a.k) || !garAttNa(s, a) || vidArbete(a) || vidBygge(a)) continue;
     const n = a.n - hamtas.reduce((m, h) => h.k === a.k && h.x === a.x && h.y === a.y ? m + h.n : m, 0);
     if (n > 0) ut[a.k] = (ut[a.k] ?? 0) + n;
   }

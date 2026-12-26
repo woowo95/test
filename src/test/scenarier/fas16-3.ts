@@ -1661,6 +1661,21 @@ SCENARIER.turslut = {
     SIM.laggPaRutan(b.s, 'bar', nUte, ux, uy); const ligger = iBuf(), uteH = b.s.stackar!.find(a => a.k === 'bar' && !SIM.isStored(b.s, a.x, a.y))!;
     gang(uteH.x, uteH.y); const hamtas = iBuf();
     ut.push([`maten som ligger utanför lagret och ska bäras in räknas som på väg in (${utan.toFixed(2)} → ${ligger.toFixed(2)} av bufferten), och lika mycket när någon är på väg att hämta den (${hamtas.toFixed(2)})`, ligger > utan + 0.15 && Math.abs(hamtas - ligger) < 1e-9]);
+    // samma hög vid stranden, på en ruta som vattnet når: på väg in när den går att nå, inte när översvämningen står över den. Och en lika stor hög
+    // på torr mark räknas också under översvämningen, så länge det går att gå dit
+    barare.task = undefined; b.s.stackar = b.s.stackar!.filter(a => a !== uteH); SIM.touch(b.s);
+    const medFlod = <T>(niva: number, f: () => T): T => { const f0 = b.s.flod; if (niva) b.s.flod = { niva, hogst: niva }; else delete b.s.flod; SIM.touch(b.s); try { return f(); } finally { if (f0) b.s.flod = f0; else delete b.s.flod; SIM.touch(b.s); } };
+    const elden = SIM.eldPlats(b.s), rutor = Array.from({ length: SIM.W * SIM.H }, (_, i) => ({ x: i % SIM.W, y: Math.floor(i / SIM.W) })).filter(q => !SIM.isStored(b.s, q.x, q.y) && !SIM.blocked(b.s, q.x, q.y)).sort((q, w) => Math.hypot(q.x - elden.x, q.y - elden.y) - Math.hypot(w.x - elden.x, w.y - elden.y));
+    const strand = medFlod(1, () => rutor.find(q => SIM.iVattnetNu(b.s, q.y * SIM.W + q.x)))!;
+    // hur mycket mer valet räknar med när högen ligger på rutan, och om någon skulle välja att bära in den
+    const medHog = (r: { x: number; y: number }, niva: number) => medFlod(niva, () => {
+      const utanH = iBuf(), st0 = b.s.stackar!.map(a => ({ ...a })); SIM.laggPaRutan(b.s, 'bar', nUte, r.x, r.y);
+      const h = b.s.stackar!.find(a => a.k === 'bar' && !SIM.isStored(b.s, a.x, a.y)), svar = { mer: iBuf() - utanH, lika: !!h && h.x === r.x && h.y === r.y, bars: SIM.barSlag(b.s, r.x, r.y).has('bar') };
+      b.s.stackar = st0; SIM.touch(b.s); return svar;
+    });
+    const torr = medHog(strand, 0), vat = medHog(strand, 1), land = medHog({ x: ux, y: uy }, 1);
+    ut.push([`en hög mat vid stranden räknas som på väg in när den går att nå (${torr.mer.toFixed(2)} av bufferten), men inte när översvämningen står över den och ingen kan bära den (${vat.mer.toFixed(2)}); högen på torr mark räknas ändå då (${land.mer.toFixed(2)})`,
+      torr.lika && vat.lika && land.lika && torr.bars && !vat.bars && land.bars && torr.mer > 0.15 && Math.abs(vat.mer) < 1e-9 && land.mer > 0.15]);
     // turen som valdes när förrådet väntades bli fullt av det de andra är ute efter: den som har en sak går hem när taket är nått
     barare.task = undefined; Object.defineProperty(b.s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true }); // byn delar allt, så att den som saknar egen mat inte går vidare
     const fylld = (n: number, lager: number) => { b.matTill(lager * SIM.lyxtak(b.s, 'mat')); const t = p.task = { act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: b.s.now + SIM.HOUR, carry: 0, items: n ? { bar: n } : undefined, fyller: { mat: 2.5 * SIM.lyxtak(b.s, 'mat') }, why: '', dark: false } as SIM.Task; return SIM.turenFyllt(b.s, p, t); };
