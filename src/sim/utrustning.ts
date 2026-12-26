@@ -248,6 +248,13 @@ export function rymsTurMer(s: State, p: Person, t: Task, b: Record<string, numbe
   const till = rundMal(t) ?? [carryKind(t.act), ...(t.plockat ?? [])], ny = rymsPaTuren(s, p, t);
   return till.some(k => ny({ ...b, [k]: (b[k] ?? 0) + viktOf(k) * heltDjur(k) }));
 }
+// en full börda av det turen gäller, i hela saker (steg 16.3.585): så många som ryms en i taget ovanpå varandra på turen (rymsTurMer), och alltid minst en
+export function fullTur(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar' | 'ting'>): { k: string; n: number } {
+  const tk = t as Task, k = rundMal(tk)?.[0] ?? carryKind(t.act), hel = heltDjur(k), en = viktOf(k) * hel; let n = 1, over = 2; // n ryms, over prövas
+  while (rymsTurMer(s, p, tk, { [k]: (over - 1) * en })) { n = over; over *= 2; }
+  while (over - n > 1) { const m = Math.floor((n + over) / 2); if (rymsTurMer(s, p, tk, { [k]: (m - 1) * en })) n = m; else over = m; }
+  return { k, n: n * hel };
+}
 // hur mycket p kan bära i de fria händerna, i vikt (för texterna och testerna)
 export const bordPlats = (s: State, p: Person) => handPlatser(s, p).reduce((a, x) => a + x.kap, 0);
 // vad som finns på varje plats: redskapet i den eller de händer det tar (höger först), eller i bältet när p bär, bördan i

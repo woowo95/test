@@ -42,7 +42,8 @@ SCENARIER.matval = {
 };
 
 SCENARIER.mattimme = {
-  text: 'Steg 15.1.212: matens rader vägs efter vad en timme ger. Byn räknar portionerna som burits hem per timme i turerna efter mat, med vägen dit och hem, för varje arbete och redskap; innan det finns statistik gäller ett startvärde. Raden är arbetets timme mot samlandets med händerna, och fisket, jakten och samlandet räknas på samma sätt',
+  text: 'Steg 15.1.212: matens rader vägs efter vad en timme ger. Byn räknar portionerna som burits hem per timme i turerna efter mat, med vägen dit och hem, för varje arbete och redskap; innan det finns statistik gäller ett startvärde. Raden är arbetets timme mot samlandets med händerna, och fisket, jakten och samlandet räknas på samma sätt. Tiden räknas från start till slut för varje tur, hur den än slutar (steg 16.3.586)',
+  lang: true, // fyra byar i tolv timmar, mätta slag för slag
   kor: () => {
     const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!, M = SIM.MATTIMME;
     const start = { samla: SIM.perTimme(s, 'samla'), fiske: SIM.perTimme(s, 'fiske'), metspo: SIM.perTimme(s, 'fiske', 'metspo'), jakt: SIM.perTimme(s, 'jakt') };
@@ -63,6 +64,33 @@ SCENARIER.mattimme = {
     // i en levande by fylls statistiken av sig själv
     const b = SIM.cloneState(SIM.createState(3, START)); kor(b, 12);
     const m = b.matTimmar?.samla;
+    // tiden räknas från start till slut för varje tur (steg 16.3.586): den verkliga tiden ute mäts slag för slag och jämförs med byns
+    const ute = (v: SIM.State, slut: number, varje?: (v: SIM.State) => void) => {
+      const tim: Record<string, number> = {};
+      for (let sist = v.now; v.now < slut;) {
+        SIM.step(v, 2); const dt = (v.now - sist) / SIM.HOUR; sist = v.now;
+        for (const q of SIM.living(v)) if (q.task && SIM.matTur(q.task)) tim[q.task.act] = (tim[q.task.act] ?? 0) + dt;
+        varje?.(v);
+      }
+      return tim;
+    };
+    let mitt: SIM.State | undefined; // en by vid en hel timme, när någon är ute efter mat
+    const byar = [1, 2, 3, 4].map(fro => {
+      const v = SIM.cloneState(SIM.createState(fro, START)); let h = Math.floor(v.now / SIM.HOUR);
+      const tim = ute(v, v.now + 12 * SIM.HOUR, () => { const nu = Math.floor(v.now / SIM.HOUR); if (nu === h) return; h = nu; if (!mitt && SIM.living(v).some(q => q.task && SIM.matTur(q.task))) mitt = SIM.cloneState(v); });
+      return { fro, verklig: tim.samla ?? 0, raknad: v.matTimmar?.samla?.h ?? 0 };
+    });
+    // en tur som avbryts, en vars samlare dör och en by som sparas och läses in medan turen pågår: under timmen efter räknas tiden en gång
+    const timme = (gor: (v: SIM.State, q: SIM.Person) => void) => {
+      const v = SIM.cloneState(mitt!); v.matTimmar = undefined; let gjort = false;
+      const tim = ute(v, v.now + SIM.HOUR, () => {
+        const q = gjort ? undefined : SIM.living(v).find(r => r.task && SIM.matTur(r.task) && v.now - (r.task.valt ?? v.now) > 2 * SIM.MIN);
+        if (q) { gjort = true; gor(v, q); }
+      });
+      const summa = (l: number[]) => l.reduce((x, n) => x + n, 0);
+      return { gjort, verklig: summa(Object.values(tim)), raknad: summa(Object.values((v.matTimmar ?? {}) as NonNullable<SIM.State['matTimmar']>).map(x => x.h)) };
+    };
+    const slut = { avbruten: timme((v, q) => SIM.avbryt(v, q)), död: timme((v, q) => SIM.die(v, q, 'alderdom')), sparad: timme(v => { const c = SIM.cloneState(v); for (const k in v) delete (v as unknown as Record<string, unknown>)[k]; Object.assign(v, c); }) };
     return [
       [`startvärdena: samla ${start.samla}, fiske med händerna ${start.fiske}, med metspö ${start.metspo.toFixed(2)} (gånger ${metspoGer.toFixed(2)}, ur napp och fäste), jakt ${start.jakt}`, start.samla === M.samla && start.fiske === M.fiske && Math.abs(start.metspo - M.fiske * metspoGer) < 1e-9 && start.jakt === M.jakt],
       [`två abborrar i timmen med metspö blir raden (${fiskNu.toFixed(2)} portioner i timmen)`, fiskNu > 1.6 && fiskNu < 2.4],
@@ -71,6 +99,8 @@ SCENARIER.mattimme = {
       [`turen efter stenar räknas inte bland maten (${sten ? 'ja' : 'nej'})`, sten],
       [`ett fällt vilt är det slakten ger av mat (${vilt} portioner)`, vilt >= 1.5],
       [`i en levande by har samlandet egen statistik efter 12 timmar (${m ? `${m.n.toFixed(0)} portioner på ${m.h.toFixed(1)} timmar` : 'ingen'})`, !!m && m.h > 1 && m.n > 0],
+      [`tiden är den samlarna varit ute, på en halv timme när (${byar.map(x => `by ${x.fro}: ${x.raknad.toFixed(2)} mot ${x.verklig.toFixed(2)}`).join(', ')})`, byar.every(x => x.verklig > 0 && Math.abs(x.raknad - x.verklig) <= 0.5)],
+      [`hur turen än slutar räknas tiden en gång (${Object.entries(slut).map(([k, x]) => `${k}: ${x.raknad.toFixed(2)} mot ${x.verklig.toFixed(2)}`).join(', ')})`, Object.values(slut).every(x => x.gjort && x.verklig > 0 && Math.abs(x.raknad - x.verklig) <= 0.02)],
     ];
   },
 };
