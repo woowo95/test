@@ -624,12 +624,11 @@ export function stationensHyllor(s: State) {
     changed(s); enPerRuta(s); count(s, 'stationLager'); // det som redan låg där och bredvid blir en sak per ruta, som vid hyllan
   }
 }
-// kan lagerrutan till stationen t ute ligga på rutan (x, y) bredvid den? En ny läggs aldrig i ett gångstråk, men
-// den som redan ligger där flyttas inte när ett stråk kommer till, så en ruta byn minns prövas bara så här (minnetsRutor i vackt.ts, steg 16.3.597)
+// kan lagerrutan till stationen t ute ligga på rutan (x, y)? En ny läggs bredvid stationen och aldrig i ett gångstråk, men
+// den som redan finns ligger kvar när ett stråk kommer till eller stationen flyttas ett steg, så en ruta byn minns prövas bara så här (minnetsRutor i vackt.ts, steg 16.3.597)
 export function lagerVidStation(s: State, t: Station) {
-  const { w, h } = storlekAv(t), fram = new Set(framfor(t).map(q => q.y * W + q.x)), upp = stationRutor(s);
-  return (x: number, y: number) => x >= t.x - 1 && x <= t.x + w && y >= t.y - 1 && y <= t.y + h && !(x >= t.x && x < t.x + w && y >= t.y && y < t.y + h)
-    && usable(s, x, y) && !roomAt(s, x, y) && !fram.has(y * W + x) && !upp.at.has(y * W + x) && !upp.sitt.has(y * W + x) && zoneAt(s, x, y) < 0;
+  const fram = new Set(framfor(t).map(q => q.y * W + q.x)), upp = stationRutor(s);
+  return (x: number, y: number) => usable(s, x, y) && !roomAt(s, x, y) && !fram.has(y * W + x) && !upp.at.has(y * W + x) && !upp.sitt.has(y * W + x) && zoneAt(s, x, y) < 0;
 }
 // möbeln som stationens lagerplats i ett hus vill ha (steg 16.3.175): en hylla (raden hylla i STATIONER) på varje lagerplats, genom
 // möbelns brist (forvarBrist i stationer.ts), och materialet läggs på den
