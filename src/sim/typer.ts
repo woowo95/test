@@ -38,6 +38,9 @@ let KART_AV: KartAgare = {};
 export const kartAv = () => KART_AV; // byn vars karta gäller nu (useMap), så att den kan väljas igen efteråt
 // huvudbyn, och inte en väckt by eller en väckt plats, som går i samma värld (s.varld) men räknar varken världen eller huvudbyns sällskap
 export const arHuvudby = (s: State) => s.vackt === undefined && s.vacktPlats === undefined;
+// byns egen rad i världen (steg 12.1.64): huvudbyns, eller den väckta byns egen. Alla som frågar efter hemmet eller skriver det byn
+// gjort i världen (steg 16.3.538) frågar här
+export const hemRad = (s: State): number | undefined => s.vackt ?? s.varld?.huvud;
 export function useMap(s: KartAgare) {
   KART_AV = s;
   W = s.W ?? 64; H = s.H ?? 40; MARK = s.varldmark; RECEPT = s.recept;
@@ -158,6 +161,7 @@ export interface Task {
   vapenTing?: number; vapenVarv?: number; // på väg till vapnet som ska hämtas först, och hur många gånger vägen gått om (vakt.ts, steg 15.5.2)
   fackla?: { ting: number; x: number; y: number }; // på väg efter facklan (ting), och sedan med den till elden där den tänds: platsen hen går till först, före (tx, ty) (steg 16.3.206, ljus.ts)
   behov?: 1; // valt på en nivå som stillar ett behov (Nöd och Grundbehov, NIVA_BEHOV i val.ts): hen får inte frågan när någon samlar till en match (sport.ts, steg 16.3.491)
+  fore?: 1; // valt på en nivå före Tillfälle (Fara och Nöd): lämnas inte för en samling (kallelse.ts, steg 16.3.499)
   genast?: 1; // valt på en nivå med fast ordning (Fara, NIVA_FAST i val.ts): hen springer direkt (steg 16.3.206)
   utanFackla?: 1; // hen hämtar ingen fackla till det här: det görs där hen redan står, eller är en fara som inte väntar (facklaVal i ljus.ts)
   skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
@@ -221,7 +225,9 @@ export interface Task {
   res?: { x: number; y: number; until: number }; // var och till när arbetet fortsätter efter att bördan bärts hem
   site?: { x: number; y: number }; // bygget (eller platsen för arbetet, steg 9.2.43) man går till efter att ha hämtat material
   mx?: number; my?: number; // där man står för att arbeta på rutan (tx, ty), en grannruta (steg 9.2.47)
+  stod?: { x: number; y: number }; // där hen stod vid platsen (site) när hen gick efter materialet: räckhållet räknas därifrån, och hen går tillbaka dit (steg 16.3.551, hamtning.ts)
   hamta?: Record<string, number>; // på väg till förrådet efter materialet till arbetet vid site, så här mycket av varje (steg 11.1.74, hamtning.ts)
+  hamtaTing?: number; // redskapet resenären går efter till packningen (hamtaRedskap i resa.ts, steg 16.3.557)
   hamtad?: 1; // materialet är hämtat och bärs i items (ägarna i ag): arbetet tar det först (steg 11.1.74)
   vanda?: 1; // allt fick inte plats i bördan: det burna läggs vid platsen och hen går efter resten (hamtning.ts)
   mask?: number; // fiske: maskar på kroken till metspöet
@@ -230,6 +236,8 @@ export interface Task {
   kom?: Record<string, number>; // var materialet till bygget kom ifrån (bygg.ts)
   fron?: true; // plockar vilda frön (raden fron i valet, steg 13.8.7): räknas för sig, inte bland matens arbetare
   eldText?: true; // skälet sades vid elden: slocknar elden byts orden mot var hen är (steg.ts, steg 15.1.5)
+  vantarPa?: number; // besok: gästen är framme och väntar på att vännen (id) ska ha tid (raden gast i val.ts, steg 16.3.499)
+  poang?: number; valt?: number; // arbetets poäng när det valdes (0 = inget arbete, som en promenad) och tiden då uppgiften började: vägs mot en samling hen kallas till (kallelse.ts, steg 16.3.499)
   nod?: number; // de farliga behoven när uppgiften valdes (farligaBehov i val.ts, steg 15.1.4 och 15.1.181): bara när de ändras avbryter nöden den
   sok?: true | 'sten' | 'flinta'; // letar flinta eller stenar vid stenarna: blir platsen tom fortsätter man ändå i stället för att gå hem (steg.ts, workStep)
   pass?: number; // när ett pass med redskap som görs är slut (ms): blir ett klart före det görs ett till om byn vill ha fler (steg 2.3.8)
@@ -289,6 +297,7 @@ export interface Person {
   blodNotis?: 1; // notisen om att hen snart förblöder är skickad (steg 9.5.14, halsa.ts) // örtteet hjälper motståndet till dess, med teets kvalitet (steg 9.5.8, vatskor.ts)
   bedrift?: import('./rykten').Bevis; // den senaste stora bedriften (steg 10.6.1): stoltheten ger lust att resa en runsten
   sorg?: { namn: string; vem?: number; ord: string; v: number; dygn: number; t0: number; s2?: 1; s3?: 1 }[]; // sorgen i stadier efter en död (steg 9.2.33, liv.ts)
+  besked?: true; // hen har fått veta att någon hen sörjer är död och har inte vägt om det hen gör än (steg 16.3.476, beskedNar i liv.ts)
   tat?: { m: import('./tatuering').TatMotiv; p: import('./tatuering').TatPlats; stil: import('./tatuering').TatStil; t: number; av?: number }[]; tatV?: { m: import('./tatuering').TatMotiv; t: number }[]; // tatueringarna och händelserna hen vill märka (steg 10.7.5)
   gravBesok?: number; paminnd?: Record<number, number>; // när hen senast stod vid en grav, och när hen påmindes om en död (steg 10.4.8)
   pratArbete?: number; // samtalen hen haft medan hen arbetat (steg 8.1.12)
@@ -473,6 +482,7 @@ export interface State {
   arbBehov?: { arb: Record<'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron', number>; mal?: Record<string, { b: number; t: number }>; brist?: Record<string, number>; bv?: number; vantar?: number }; // vantar: hur akut allt annat arbete som väntar är (steg 16.2.1); byns behov för arbetsordningen och arbetarna för varje rad, räknat en gång i timmen (val.ts steg 6.1.12–6.1.13; materialens buffert och lagrets plats, forradsmal.ts steg 6.2.14)
   resMatBehov?: [number, number][]; // portionerna mat som håller som resorna saknade när de vägdes, vägt efter resans värde (steg 15.1.94, resMatVill i matlagning.ts)
   krukBehov?: KrukBehov[]; // lerkrukorna byn behövde när ett arbete inte hittade någon ledig (steg 16.3.209, krukSaknas i vatskor.ts)
+  karlBehov?: [number, number, string, number][]; // behållarna för vatten resorna behövde: tiden, så många byn skulle ha, sorten och det resan som väntar på dem är värd per dygn (steg 16.3.557, karlVill och karlVantar i forradsmal.ts)
   taltBehov?: [number, number][]; sadelBehov?: [number, number][]; facklaBehov?: [number, number][]; // facklaBehov: hur många som samtidigt behövde en fackla när någon inte fick någon (steg 16.3.57, facklaSaknas i ljus.ts); // tälten resorna med en natt på vägen behövde när de packades: tiden och antalet (steg 11.11.1, taltVill i forradsmal.ts)
   actForbruk?: Record<string, Record<string, number>>; // det varje handling tagit ur förrådet, glidande som forbruk (stationensHyllor, steg 16.1.171)
   forbruk?: Record<string, number>; // materialen som tagits ur förrådet, ett glidande medel över FORRAD.forbrukDygn (forradsmal.ts, steg 6.2.14)
@@ -568,6 +578,8 @@ export interface State {
   foretagLart?: Record<string, number>; // så stor del av de väntade kunderna ett stängt företag fick (stangning.ts)
   hemburet?: Record<string, number>; // värdet (grundvärde) som burits hem i varje arbete sedan förra timmen (kopbuffert.ts, steg 15.1.19)
   samlaGer?: Record<string, { v: number; h: number }>; // det glidande medlet av värdet som burits hem och timmarna i arbetena, för maten och veden (kopbuffert.ts)
+  turer?: Record<number, { act: Act; mat?: string; fran: number }>; // turerna efter mat och ved som pågår, per person, och tiden som redan är räknad (mattimme.ts, steg 16.3.586)
+  turTid?: { redskap: Record<string, number>; arbete: Record<string, number> }; // timmarna i turerna sedan förra timmen: turerna efter mat per arbete och redskap (mattimme.ts), och alla per arbete (kopbuffert.ts)
   matHem?: Record<string, Record<string, number>>; // portionerna av varje matslag som burits hem i turerna efter mat sedan förra timmen, per arbete och redskap (mattimme.ts, steg 15.1.212)
   matTimmar?: Record<string, { n: number; h: number; av?: Record<string, number> }>; // det glidande medlet av portionerna (av: per matslag, steg 16.3.403) och timmarna i turerna efter mat, per arbete och redskap (mattimme.ts)
   arbTim?: Record<string, number>; // byns arbetstimmar per dygn i varje handling som har redskap eller går fortare vid en station, glidande (steg 16.3.314 och 16.3.548, redskapVikt och stationsTid i projekt.ts)

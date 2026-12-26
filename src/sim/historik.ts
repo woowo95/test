@@ -1,6 +1,6 @@
 import { horText } from './ord';
 import { living } from './folk';
-import { amountOf, foodOf } from './lager';
+import { avenUnderVattnet, alltIByn, foodOf } from './lager';
 import { skogAndel } from './mark';
 import { avgMood } from './humor';
 import { DAY, Historik, RikRad, State, WEEK, fragMinne } from './typer';
@@ -27,8 +27,8 @@ import type { Fyllning, MallId } from './berattelser';
 // Ett nytt nyckeltal: en rad i `HISTORIK_TAL`
 export const HISTORIK_TAL: { id: string; namn: string; hur: 'snitt' | 'sist'; varde: (s: State) => number }[] = [
   { id: 'folk', namn: 'Invånare', hur: 'snitt', varde: s => living(s).length },
-  { id: 'mat', namn: 'Mat i förrådet', hur: 'snitt', varde: s => foodOf(s) },
-  { id: 'tra', namn: 'Ved i förrådet', hur: 'snitt', varde: s => amountOf(s, 'ved') },
+  { id: 'mat', namn: 'Mat i förrådet', hur: 'snitt', varde: s => avenUnderVattnet(() => foodOf(s)) },
+  { id: 'tra', namn: 'Ved i förrådet', hur: 'snitt', varde: s => alltIByn(s, 'ved') },
   { id: 'eld', namn: 'Trä på elden', hur: 'snitt', varde: s => s.fire.fuel }, // steg 5.4.1: den första lägerelden
   { id: 'humor', namn: 'Humör', hur: 'snitt', varde: s => avgMood(s, 0) },
   { id: 'hunger', namn: 'Mycket hungriga', hur: 'snitt', varde: s => living(s).filter(p => p.hunger < 0.15).length },
@@ -45,7 +45,7 @@ export const HISTORIK_TAL: { id: string; namn: string; hur: 'snitt' | 'sist'; va
   { id: 'brant', namn: 'Bränt sedan byns början', hur: 'sist', varde: s => Math.round((s.stat?.brant as number) ?? 0) },
   { id: 'bisamhallen', namn: 'Bisamhällen', hur: 'sist', varde: s => samhallen(s).length }, // steg 10.10.17
   // fler grafer i Byns tal (steg 12.1.138): hur många det finns just då, och det som räknas sedan byns början i byns statistik
-  { id: 'silver', namn: 'Silver i byn', hur: 'snitt', varde: s => amountOf(s, 'silver') },
+  { id: 'silver', namn: 'Silver i byn', hur: 'snitt', varde: s => alltIByn(s, 'silver') },
   { id: 'tamdjur', namn: 'Tamdjur', hur: 'snitt', varde: s => tamdjurOf(s).length },
   { id: 'sjuka', namn: 'Sjuka', hur: 'snitt', varde: s => living(s).filter(p => isSick(p, s.now)).length },
   { id: 'troende', namn: 'Troende', hur: 'snitt', varde: s => living(s).filter(p => p.tro !== undefined).length },
@@ -150,7 +150,7 @@ export function rikRad(s: State): RikRad {
   for (const p of living(s)) folk[p.id] = Math.round(egen.get(p.id) ?? 0);
   const styck: Record<string, number> = {};
   for (const t of tingOf(s)) styck[t.k] = (styck[t.k] ?? 0) + 1;
-  for (const k of SAK_LIST) { const n = Math.round(isTool(k) ? styck[k] ?? 0 : amountOf(s, k)); if (n) saker[k] = n; }
+  for (const k of SAK_LIST) { const n = Math.round(isTool(k) ? styck[k] ?? 0 : alltIByn(s, k)); if (n) saker[k] = n; }
   return [Math.round(s.now), Math.round(d.forrad), Math.round(d.redskap), Math.round(d.hus), folk, saker];
 }
 // raden just nu, räknad en gång per stund och by (grafens serier läser den var för sig)

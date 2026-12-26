@@ -71,6 +71,8 @@ export const setMat = (s: State, m: Record<string, number>) => { for (const k of
 export const setFood = (s: State, n: number) => { const f = foodOf(s); if (f > 0) { const m: Record<string, number> = {}; for (const k of FOOD) m[k] = amountOf(s, k) * n / f; setStock(s, m); } else setAmount(s, 'bar', n); };
 
 export type Koll = [string, boolean];
+// raden r har hus och varor för värdet saker, fördelat som i en ny rad, och maten den har (steg 16.3.455: rikedomen räknar båda)
+export const sattSaker = (r: SIM.VarldRad, saker: number, mat = r.tal.mat) => { delete r.varor; delete r.hus; r.tal.mat = mat; r.tal.rikedom = Math.round(saker) + SIM.radMatVarde(r); SIM.radVaror(r); return r; };
 // en by från npm test (steg 10.2.106): den yngsta av testbyarna som facit sparat (test/facit-byar/) och som är minst minDygn
 // gammal, så att ett scenario som bara iakttar en by inte kör en egen. Behöver scenariot något som inte alla byar har (ett stråk
 // utanför byn) tar det den yngsta som har det (villkor), så att det inte beror på hur just den yngsta byn råkade bli. Finns

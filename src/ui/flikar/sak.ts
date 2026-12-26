@@ -1,5 +1,5 @@
 import { gen } from '../../sim/ord';
-import { runstenRubrik, tornadoAndel, tornadoPos, hageById, hageBete, djurIHagen, hageKant, harStaket, hageDygn, TAMDJUR, tamAlder, vaderstreck, kvOf, NORMAL, SKYDD, KROPPSDELAR, GravStil, GRAVAR, gravSkick, HELIGA_PLATSER, gravAt, heligAt, troNamn, troOf, kvarById, KVARLEVOR, DAY, amountOf, busksort, fallTid, living, tileOf, isTool, FOREST, stamAv, MARK, STADIER, VAG, groundOf, stadium, tradAlder, tradArt, STUBBE_LIV, grundvarde, tingVarde, klenod, sakBerattelse, kladSkydd, varmeText, BYN, HOUR, W, kortTal, Pile, SAKER, Slitage, Ting, byId, condOf, halvKlar, sakNamn, slitageNu, stationById, stationDef, temperature, tingOf, toaAt, toaInfo, viktOf, egetNamn, specialText, rattAvText } from '../../sim';
+import { alltIByn, runstenRubrik, tornadoAndel, tornadoPos, hageById, hageBete, djurIHagen, hageKant, harStaket, hageDygn, TAMDJUR, tamAlder, vaderstreck, kvOf, NORMAL, SKYDD, KROPPSDELAR, GravStil, GRAVAR, gravSkick, HELIGA_PLATSER, gravAt, heligAt, troNamn, troOf, kvarById, KVARLEVOR, DAY, amountOf, busksort, fallTid, living, tileOf, isTool, FOREST, stamAv, MARK, STADIER, VAG, groundOf, stadium, tradAlder, tradArt, STUBBE_LIV, grundvarde, tingVarde, klenod, sakBerattelse, kladSkydd, varmeText, BYN, HOUR, W, kortTal, Pile, SAKER, Slitage, Ting, byId, condOf, halvKlar, sakNamn, slitageNu, stationById, stationDef, temperature, tingOf, toaAt, toaInfo, viktOf, egetNamn, specialText, rattAvText } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { condBar, durTxt, esc, fallUt, hjalpKnapp, hjalpText, kvOrd, kvText, pLink } from '../hjalp';
 import { piles, s, ui } from '../lage';
@@ -189,11 +189,11 @@ function slitageAvSlag(k: string) {
 // vad rätten är lagad av (steg 16.3.101, rattAvText i matlagning.ts)
 const avRad = (k: string) => { const a = rattAvText(s, k, sakNamn); return a ? `<p class="small">${esc(a)}</p>` : ''; };
 function slagIForradet(k: string) {
-  const n = amountOf(s, k), v = grundvarde(k), ag = agareAvSlag(k), sl = slitageAvSlag(k);
+  const n = alltIByn(s, k), dolt = n - amountOf(s, k), v = grundvarde(k), ag = agareAvSlag(k), sl = slitageAvSlag(k);
   return `
     <div class="phead">${iconImg(k, 32)}<div><h2 class="rutrub" data-passa="12">${esc(sakNamn(k))}</h2></div></div>${avRad(k)}
     <dl class="kv">
-      <dt>I förrådet</dt><dd>${isTool(k) ? Math.ceil(n - 1e-9) : Math.round(n)} st</dd>
+      <dt>I förrådet</dt><dd>${isTool(k) ? Math.ceil(n - 1e-9) : Math.round(n)} st${dolt >= 0.5 ? `, ${Math.round(dolt)} under eller bakom vattnet` : ''}</dd>
       ${v ? `<dt title="Ungefär i arbetstimmar: det det tar att skaffa eller göra den">Värde</dt><dd>${tecknet('sym_vag', '⚖', 12)} ${kortTal(v)} styck</dd>` : ''}
       <dt>Vikt</dt><dd>${kortTal(viktOf(k))} kg styck</dd>
       <dt>Ägare</dt><dd class="rader">${agarRader(ag.ag, ag.n)}</dd>

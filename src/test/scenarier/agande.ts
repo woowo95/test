@@ -117,7 +117,10 @@ SCENARIER.agande = {
     kor(v, 3 * 24, q => { if (living(q).some(p => heldBy(q, p) && !usesTool(p.task))) ihand++; });
     const ts = v.ting ?? [], egna = ts.filter(t => t.agare !== BYN).length;
     const summa = (v.ting ?? []).every(t => [t.hos, t.lass, t.x].filter(q => q !== undefined).length <= 1) && !(v.stackar ?? []).some(a => isTool(a.k));
-    const stackar = pilesOf(v).filter(p => isTool(p.k) && p.stored).length, iforradet = ts.filter(t => t.hos === undefined && t.lass === undefined && (t.x === undefined || isStored(v, t.x, t.y!))).length;
+    // i förrådet ligger det som ingen har i handen, i bältet, på sig eller i en börda och som inte hör till en station. Rutorna räknas
+    // en gång var; bara i ett ställ står flera redskap på samma ruta
+    const stackar = new Set(pilesOf(v).filter(p => isTool(p.k) && p.stored).map(p => SIM.forvarAt(v, p.x, p.y)?.redskap ? `ting ${p.id}` : `${p.x},${p.y}`)).size;
+    const iforradet = ts.filter(t => [t.hos, t.krok, t.bar, t.lass, t.vid].every(q => q === undefined) && (t.x === undefined || isStored(v, t.x, t.y!))).length;
     return [
       ['yxan som fanns före ägandet är byns', yxaByns],
       ['den som gör spjutet äger det', gjorda],
@@ -574,6 +577,8 @@ SCENARIER.utrustning = {
     for (const t of tingOf(tom)) if (t.hos === q.id) t.hos = undefined;
     const ut = utrustning(tom, q, true), ih = (items: Record<string, number>) => bordaIHander(tom, q, { act: 'bara', phase: 'back', tx: 0, ty: 0, until: tom.now, carry: 0, items }, ut);
     const tva = ih({ sten: 2, flinta: 1 }), lite = ih({ flinta: 1 }), mycket = ih({ grenar: Math.floor(capacity(tom, q) / viktOf('grenar')) });
+    // giftsvampen ligger gömd bland svampen (fältet i): båda händerna är fria, och två slag skulle hamna i var sin
+    const gomd = ih({ svamp: 3, svampgift: 1 }), gomdV = Object.values(gomd).reduce((n, x) => n + x!.v, 0), gomt = Object.values(gomd).every(x => x!.k === 'svamp') && Math.abs(gomdV - 3 * viktOf('svamp') - viktOf('svampgift')) < 1e-9;
     const iYxa = (() => { take(tom, q, 'yxa'); return bordaIHander(tom, q, { act: 'bara', phase: 'back', tx: 0, ty: 0, until: tom.now, carry: 0, items: { sten: 2, flinta: 1 } }, utrustning(tom, q, true)); })();
     const hander = tva.hoger?.k === 'sten' && tva.vanster?.k === 'flinta' && lite.hoger?.k === 'flinta' && !lite.vanster
       && mycket.hoger?.k === 'grenar' && mycket.vanster?.k === 'grenar' && !iYxa.hoger && iYxa.vanster?.k === 'sten';
@@ -586,6 +591,7 @@ SCENARIER.utrustning = {
       [`den som håller yxan plockar upp färre grenar (${med.toFixed(1)} mot ${utan.toFixed(1)})`, med > 0 && med < utan - 1e-6],
       ['en korg i bördan väger som en korg', korgVikt],
       ['varje hand visar sitt eget: två slag i var sin hand, lite i en hand, mycket i båda, och bredvid yxan i den andra (steg 6.1.2)', hander],
+      [`giftsvampen som ligger gömd bland svampen syns som svamp i handen (${Object.values(gomd).map(x => x!.k).join(', ')})`, gomt],
     ];
   },
 };
@@ -780,6 +786,7 @@ SCENARIER.ryggsack = {
     let dubbelt = false, lika = false, vager = 0, vagerLader = 0, ryms20 = false, paRyggen = false, medRem = false, ingenKorg = false, slits = false, samlade = 0;
     if (p) {
       for (const t of tingOf(s)) { if (t.hos === p.id) t.hos = undefined; if (t.bar === p.id && t !== r) t.bar = undefined; }
+      p.pot.styrka = 10; // en vanlig vuxen: dubbelt så mycket gäller den, och den som råkar få säcken kan vara mycket svag eller stark
       const med = bordPlats(s, p); r.bar = undefined; const utan = bordPlats(s, p); r.bar = p.id;
       dubbelt = Math.abs(med - utan - 20) < 1e-9 && med / utan > 1.7 && med / utan < 2.6;
       // lika för alla: säcken på någon annan rymmer också 20
@@ -805,15 +812,17 @@ SCENARIER.ryggsack = {
       setMat(s, { bar: 0 }); // maten är slut, så byn samlar
       for (let i = 0; i < 480 && samlade < 3; i++) {
         setMat(s, { bar: 0 }); // maten är fortfarande slut
+        let samlar = false; // samlade någon med säcken under timmen? En tur tar några minuter, så den syns sällan just när timmen är slut
         // korgen räknas när uppgiften väljs med säcken på: den vars säck slits ut tar en korg, och kan få en ny säck på sig medan hen har den kvar
         kor(s, 1, s => {
           for (const q of living(s)) {
             const pa = !!SIM.ryggsack(s, q), f = fore.get(q.id);
             if (pa && f?.pa && q.task !== f.t && q.task?.tool === 'korg') korg = true;
+            if (pa && q.task?.act === 'samla' && q.task.tool !== 'korg') samlar = true;
             fore.set(q.id, { pa, t: q.task });
           }
         });
-        for (const q of living(s)) if (q.task?.act === 'samla' && q.task.tool !== 'korg' && SIM.ryggsack(s, q)) samlade++;
+        if (samlar) samlade++;
       }
       ingenKorg = samlade > 0 && !korg;
       slits = r.c < c0 - 1e-9 || !tingOf(s).includes(r);
@@ -1798,10 +1807,12 @@ SCENARIER.gastminne = {
     const flik = () => { ui.selected = a.id; ui.personDel = 'rel'; return person.html(); };
     // främlingen samtalar med en bybo och går hem igen: en timme senare är hen borta, och relationen med hen
     const g = SIM.framling(s, { ja: false })!, namn = g.name, id = g.id, k = SIM.klanById(s, g.gast!.klan)!;
+    Object.assign(g, { x: a.x + 1, y: a.y }); // de står nära varandra och hör varandra
     for (let i = 0; i < 25; i++) SIM.converse(s, a, [g]);
     SIM.minnsGava(s, a, g); SIM.minnsGava(s, a, g); SIM.minnsGava(s, g, a);
     const fore = JSON.stringify(s.rels[nyckel(g)]), op = s.rels[nyckel(g)].op, iByn = flik();
     const markt = iByn.includes(namn) && iByn.includes('>gäst<');
+    g.gast!.mat = SIM.gastMat(g) + SIM.gastSaknas(s, g); // mat nog för vägen hem, så att hen går (steg 16.3.558): här prövas relationen
     const ut = SIM.kantMot(s, k.id)!; g.gast!.fas = 'gar'; g.x = ut.x; g.y = ut.y;
     SIM.framlingSteg(s, 5);
     const gick = !s.people.includes(g);
@@ -1820,6 +1831,7 @@ SCENARIER.gastminne = {
     const rs = createState(7, START), rk = SIM.klanerOf(rs)[0]!, ra = living(rs)[0]!;
     SIM.rovarnaKommer(rs, 1, true, rk.id);
     const rov = SIM.gasterNu(rs, 'rovare')[0]!, rnamn = rov.name;
+    Object.assign(rov, { x: ra.x + 1, y: ra.y });
     SIM.converse(rs, ra, [rov]); const rop = rs.rels[SIM.relKey(rov.id, ra.id)].op;
     SIM.gastGar(rs, rov.id, true); rs.rovare = undefined;
     SIM.rovarnaKommer(rs, 1, true, rk.id);

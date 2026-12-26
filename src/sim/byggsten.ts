@@ -7,7 +7,7 @@
 // släde går stenen inte att frakta, och då planeras inget av sten
 import { balans } from './balans';
 import { count, forstaGang, log } from './folk';
-import { dropLoad } from './lager';
+import { tingNas, dropLoad } from './lager';
 import { groundOf } from './mark';
 import { bynsMitt, omrade } from './omrade';
 import { viktOf } from './saker';
@@ -65,7 +65,7 @@ const lassMed = (s: State, f: FordonRad) => f.drar === 'djur' ? tamdjurOf(s).red
 // det största lasset byn kan köra: kälken, och släden med det starkaste dragdjuret
 export function storstaLass(s: State) {
   let l = tanktLass;
-  for (const f of Object.values(FORDON)) if (f.tar && tingOf(s).some(g => g.k === f.sak)) l = Math.max(l, lassMed(s, f));
+  for (const f of Object.values(FORDON)) if (f.tar && tingOf(s).some(g => g.k === f.sak && tingNas(s, g))) l = Math.max(l, lassMed(s, f));
   return l;
 }
 // medan f körs räknas frakten som om byn också kunde köra lasset (steg 16.3.457): vad stenen vore värd med ett fordon byn inte har

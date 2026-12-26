@@ -9,7 +9,7 @@ import { Act, HOUR, State, Person } from './typer';
 import { ACTS, ACT_LIST, laggRedskap, redskapTal, toolRow } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf, iSlag, isFood, isTool, sakNamn } from './saker';
 import { NORMAL, kvOf, nyKvalitet } from './kvalitet';
-import { amountOf, farTa, farTaHand, farTaUr, gain, iBordan, put, timKvar, use } from './lager';
+import { tingNas, amountOf, farTa, farTaHand, farTaUr, gain, iBordan, put, timKvar, use } from './lager';
 import { getable, Recept, saknatAv, takeMaterial, takeRecipe, tillHands } from './behov';
 import { BYN, addDel } from './egendom';
 import { MINNESMAL, eldReserv, fattasAv, foretagBrist, foretagSaknar, villAv, villHaAv } from './forradsmal';
@@ -279,7 +279,7 @@ export const GORS: Record<string, string[]> = {};
 for (const k of SAK_LIST) if (SAKER[k]!.gors) (GORS[gruppOf(k)] ??= []).push(k);
 for (const ks of Object.values(GORS)) ks.sort((a, b) => plats(a) - plats(b) || (SAKER[b]!.rang ?? 0) - (SAKER[a]!.rang ?? 0)); // järnskölden före träskölden (steg 12.2.8)
 // hur många byn har av gruppen g (hur många den vill ha: villAv i forradsmal.ts, steg 6.2.17)
-export const harAv = (s: State, g: string) => tingOf(s).reduce((a, t) => a + (gruppOf(t.k) === g ? 1 : 0), 0); // alla i gruppen, också järnsakerna som smids (steg 12.2.8)
+export const harAv = (s: State, g: string) => tingOf(s).reduce((a, t) => a + (gruppOf(t.k) === g && tingNas(s, t) ? 1 : 0), 0); // alla i gruppen, också järnsakerna som smids (steg 12.2.8)
 // taket för gruppen g (steg 10.2.74): över det byn behöver är ett till värt mindre ju närmare taket. Det byn minns att den saknade
 // (MINNESMAL i forradsmal.ts) höjer målet men ger inga fler utöver det (steg 16.3.209)
 export const takAv = (s: State, g: string) => { const v = villAv(s, g); return Math.ceil(Math.max(v, (v - (MINNESMAL[g]?.(s) ?? 0)) * REDSKAP.tak) - 1e-9); };
@@ -289,7 +289,7 @@ export function utbytbara(s: State, g: string) {
   const ks = GORS[g], kan = ks.filter(k => living(s).some(p => canMake(s, p, k)));
   if (!kan.length) return 0;
   const bast = Math.max(...kan.map(k => grundvarde(k)));
-  return tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && (grundvarde(t.k) < bast - 1e-9 || kvOf(t) < NORMAL) ? 1 : 0), 0);
+  return tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && tingNas(s, t) && (grundvarde(t.k) < bast - 1e-9 || kvOf(t) < NORMAL) ? 1 : 0), 0);
 }
 // verktyget som p använder till k (det första som finns), eller undefined. Ett redskap räknas i byn, och en sliten yxa är fortfarande
 // en yxa. Ett verktyg som är ett material (stenen bensylen slipas mot) hämtas som receptets material (HAMTAS i hamtning.ts): det räknas
@@ -385,7 +385,7 @@ export function underhallGrupp(s: State, p: Person) {
   for (const g in GORS) {
     const ks = GORS[g], vill = villAv(s, g);
     if (!vill || harAv(s, g) < vill) continue; // färre än byn vill: det vanliga arbetet gör dem
-    const hela = tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && t.c >= REDSKAP.slitet ? 1 : 0), 0);
+    const hela = tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && t.c >= REDSKAP.slitet && tingNas(s, t) ? 1 : 0), 0);
     if (hela >= vill || !kanGoras(s, g as Act, p) || !enTill(s, g as Act, p)) continue;
     if (halvOf(s, p, ks) || ks.some(k => canMake(s, p, k))) return g;
   }
@@ -477,7 +477,7 @@ const FLINTSLAG = new Set(FLINTGRUPPER.flatMap(([g]) => GORS[g])); // slagen i d
 export const flintaTillVerktyg = (s: State) => {
   // redskapen av de slagen räknas i ett svep över byns ting (harAv går igenom tingen en gång per slag)
   const har: Record<string, number> = {};
-  for (const t of tingOf(s)) if (FLINTSLAG.has(t.k)) har[t.k] = (har[t.k] ?? 0) + 1;
+  for (const t of tingOf(s)) if (FLINTSLAG.has(t.k) && tingNas(s, t)) har[t.k] = (har[t.k] ?? 0) + 1;
   let n = 0;
   for (const [g, f] of FLINTGRUPPER) { let h = 0; for (const k of GORS[g]) h += har[k] ?? 0; n += Math.max(0, villAv(s, g) - h) * f; }
   return n;

@@ -39,7 +39,11 @@ SCENARIER.stentur = {
     s.fire.ring = undefined; SIM.setAmount(s, 'sten', 0); SIM.setAmount(s, 'flinta', SIM.materialBuffert(s, 'flinta') + 5); // eldringen saknas: byn behöver stenar till den
     const mest = SIM.letaMest(s), skalNu = mest && `Byn behöver ${mest.k === 'sten' ? 'stenar' : 'flinta'}`;
     const starter: { vem: number; k: string; fel: boolean; t0: number; t1: number }[] = [], pagar = new Map<number, { t: SIM.Task; r: typeof starter[number] }>();
+    // målet stiger när byn planerar ett nytt hus (stenfoten): varje mål ska nås, men ett som kommer på kvällen hinner ingen hämta till före slutet
+    const mal: { t: number; n: number; klar?: number }[] = [], sist = s.now + 8 * SIM.HOUR; let forra = 0;
     kor(s, 12, b => {
+      const n = SIM.materialBuffert(b, 'sten'); if (n > forra) mal.push({ t: b.now, n }); forra = n;
+      if (SIM.amountOf(b, 'sten') >= n) for (const m of mal) m.klar ??= b.now; // i förrådet, inte på väg
       for (const p of SIM.living(b)) {
         const t = p.task, g = pagar.get(p.id);
         if (g && g.t !== t) { g.r.t1 = b.now; pagar.delete(p.id); }
@@ -58,7 +62,7 @@ SCENARIER.stentur = {
       [`ingen skickas efter flinta när flintan räcker (${starter.filter(r => r.fel).length} fel av ${starter.length})`, !starter.some(r => r.fel)],
       [`turerna är hela: ${korta.length} av ${starter.length} kortare än två minuter`, korta.length <= starter.length / 4],
       [`få turer per person på 12 timmar (högst ${perPerson})`, perPerson <= 6],
-      [`stenarna kom hem (${SIM.amountOf(s, 'sten')} av ${SIM.materialBuffert(s, 'sten')})`, SIM.letaFattas(s, 'sten') === 0],
+      [`stenarna kom hem till varje mål som steg före kl. 17 (${mal.map(m => `${m.n} kl. ${new Date(m.t).getHours()}: ${m.klar === undefined ? 'nej' : `efter ${((m.klar - m.t) / SIM.MIN).toFixed(0)} min`}`).join(', ')})`, mal.some(m => m.t <= sist) && mal.every(m => m.klar !== undefined || m.t > sist)],
     ];
   },
 };

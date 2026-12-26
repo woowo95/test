@@ -40,10 +40,11 @@ let iVed: (o: Record<string, number>) => number = () => 0;
 export const satEgendomVarde = (f: typeof iVed) => { iVed = f; };
 export const egendomIVed = (o: Record<string, number>) => iVed(o);
 export const satGravVarde = (f: typeof vardeAv) => { vardeAv = f; };
-export function gravgava(s: State, p: Person) {
+// nas: går saken att nå? Det som ligger i en översvämning läggs inte i graven (tingNas i lager.ts)
+export function gravgava(s: State, p: Person, nas: (t: Ting) => boolean) {
   const tr = s.tron?.find(t => t.id === p.tro), har = (id: string) => !!tr?.bud?.some(b => b.id === id);
   if (!tr) return;
-  const bar = (s.ting ?? []).filter(t => t.bar === p.id || t.krok === p.id), agt = (s.ting ?? []).filter(t => t.agare === p.id && t.bar === undefined && t.krok === undefined);
+  const bar = (s.ting ?? []).filter(t => t.bar === p.id || t.krok === p.id), agt = (s.ting ?? []).filter(t => t.agare === p.id && t.bar === undefined && t.krok === undefined && nas(t));
   const finast = (l: Ting[]) => l.sort((a, b) => vardeAv(b) - vardeAv(a))[0];
   const med = new Set<Ting>(har('medfolj') ? bar : []);
   if (har('gravgava')) { const g = finast(bar.filter(t => !med.has(t))) ?? (med.size ? undefined : finast(agt)); if (g) med.add(g); }

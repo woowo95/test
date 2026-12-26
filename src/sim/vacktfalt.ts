@@ -20,6 +20,7 @@ import { iIstiden, kalender } from './tid';
 import { nyttTamdjur, TamArtId, TAMDJUR, tamArt, tamVarde } from './tamdjur';
 import { DAY, Person, State } from './typer';
 import type { VarldRad } from './radtal';
+import { radSaker } from './priser';
 
 export const VACKTDJUR = balans('vacktdjur', {
   andel: 0.12, // så stor del av radens rikedom står i djuren
@@ -76,7 +77,7 @@ function minnesFalt(b: State, p: Person, ruta: () => Ruta, eget: Falt | undefine
   sammanfatta(f);
   return f;
 }
-// djuren ur en andel av rikedomen, i hela djur
+// djuren ur en andel av det raden har utöver maten, i hela djur
 function byggDjuren(b: State, r: VarldRad) {
   const vuxna = b.people.filter(p => alive(p) && !p.gast && ageOf(p, b.now) >= ALDER.vuxen);
   if (!vuxna.length) return;
@@ -86,7 +87,7 @@ function byggDjuren(b: State, r: VarldRad) {
   // betesdjuren (bete på artens rad i TAMDJUR) i hagen, och bland dem dragdjuren (styrka) där byn kan göra ett fordon (steg 16.3.143)
   const arter = staket ? alla.filter(a => tamArt(a).bete && (fordon || !tamArt(a).styrka)) : [];
   const m = bynsMitt(b), fodd = (a: TamArtId) => b.now - (tamArt(a).vuxen + rnd(b, 'vackt') * Math.max(0, tamArt(a).liv / 2 - tamArt(a).vuxen)) * DAY;
-  let budget = Math.floor(r.tal.rikedom * VACKTDJUR.andel);
+  let budget = Math.floor(radSaker(r) * VACKTDJUR.andel);
   // djuren utan bete (vack på artens rad, steg 16.3.361): de går lösa, hushållets hos ägaren och byns kring mitten
   // Byn skaffar det billigaste djuret först (tamVarde), så ett dyrt djur köps för det som är kvar när de billigare finns
   const hush = hushallen(b), losa = alla.filter(a => tamArt(a).vack).sort((a, c) => tamVarde(a) - tamVarde(c));

@@ -1,7 +1,7 @@
 import { nyFlikOverst, ovanforArket } from './rulla';
 import { TS, cam, layout, world } from './scen';
 import { posOf } from './manniskor';
-import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, sakNamn, wornOf, hallerOrd, byId } from '../sim';
+import { FOLDERS, alltIByn, avenUnderVattnet, grundvarde, isTool, kortTal, ownedSum, sakNamn, wornOf, hallerOrd, byId } from '../sim';
 import { iconImg } from '../ikoner';
 import { eld } from './flikar/eld';
 import { forrad } from './flikar/forrad';
@@ -228,13 +228,13 @@ const closed = new Set<string>();
 let ownedKey = '';
 // namnet, hur mycket som är byns och invånarnas egna (egendom.ts), och värdet (varde.ts)
 function tipOf(k: string, n: number) {
-  const eg = Math.min(n, ownedSum(s, k)), r = (v: number) => Math.round(v), v = grundvarde(k);
+  const eg = Math.min(n, avenUnderVattnet(() => ownedSum(s, k))), r = (v: number) => Math.round(v), v = grundvarde(k);
   const h = hallerOrd(k), sn = h ? `${sakNamn(k)}, ${h}` : sakNamn(k); // rätternas hållbarhet (steg 16.1.41)
   const namn = eg >= 0.5 ? `${sn}: byns ${r(n - eg)}, invånarnas egna ${r(eg)}` : sn;
   return v ? `${namn}&#10;⚖ ${kortTal(v)} styck, ${kortTal(wornOf(s, k) * v)} allt efter skicket` : namn;
 }
 function renderOwned() {
-  const rows = FOLDERS.map(f => ({ f, ks: f.k.map(k => ({ k, n: amountOf(s, k) })).filter(r => r.n >= (isTool(r.k) ? 1e-6 : 0.5)) })).filter(r => r.ks.length);
+  const rows = FOLDERS.map(f => ({ f, ks: f.k.map(k => ({ k, n: alltIByn(s, k) })).filter(r => r.n >= (isTool(r.k) ? 1e-6 : 0.5)) })).filter(r => r.ks.length);
   const ute = piles().filter(p => !p.stored);
   const html = `<h4><button type="button" class="forradrub" data-forrad title="Öppna förrådet">Förrådet</button></h4>${rows.map(({ f, ks }) => {
     const sum = f.summa ? ` <span class="n">${Math.round(ks.reduce((a, r) => a + r.n, 0))}</span>` : '';

@@ -4,6 +4,7 @@
 // behållaren blir kvar hos den som bar den), och regnet fyller den per tid (hoRegn, en rad i TAKTER): arbetet mot nästa hela
 // vatten är t.regn. Hon har ingen egen teknik: den som kan sätta staket kan hugga ur den
 import { balans } from './balans';
+import { tingNas } from './lager';
 import { Ting, tingOf } from './agande';
 import { getMap } from './karta';
 import { Station, isKlar, ledig, stationerOf } from './stationer';
@@ -23,7 +24,7 @@ export const HO = balans('vattenho', {
 });
 // kärlen som vatten bärs i till hon (vattenKarl i torst.ts), och hur många byn har (steg 15.1.198)
 export const VATTENKARL: readonly string[] = ['vattensack', 'lerkruka_mellan'];
-export const bynsKarl = (s: State) => tingOf(s).filter(t => VATTENKARL.includes(t.k)).length;
+export const bynsKarl = (s: State) => tingOf(s).filter(t => VATTENKARL.includes(t.k) && tingNas(s, t)).length;
 // så många kärl byn behöver (steg 15.1.198): ett per vattenho, och ett när byn vill ha betesdjur men ännu inte har någon ho
 export const karlBehov = (s: State) => { const n = hoarOf(s).length; return n || hageKrok.vill(s) ? Math.max(1, n) : 0; };
 // når hagen vattnet: står någon ruta i den intill sjön eller ån?

@@ -1,7 +1,7 @@
 // Scenarier. Sparning, historik och slumpföljder.
 import { GRAFER, grafHtml, rikVal } from '../../ui/graf';
 import { isDeepStrictEqual } from 'node:util';
-import { Person, createState, addTool, getRel, step, living, serializeParts, joinParts, serialize, cloneState, amountOf, ageOf, DAY, State, migrate, die, housesOf, sumOf, setAmount, foodOf, STACK_ORDER, rnd, STROMMAR, Strom, spar, SPARVERSION, tingOf, fnId, ALDER, stepFire, chooseTask, WEEK } from '../../sim';
+import { Person, createState, addTool, getRel, step, living, serializeParts, joinParts, serialize, cloneState, amountOf, ageOf, DAY, State, migrate, die, housesOf, sumOf, setAmount, STACK_ORDER, rnd, STROMMAR, Strom, spar, SPARVERSION, tingOf, fnId, ALDER, stepFire, chooseTask, WEEK } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, DOK_KB, START, STEG_DYGN, korBy } from '../kor';
 import { kanonisk } from '../pool';
@@ -185,6 +185,17 @@ async function molnProv(): Promise<Koll[]> {
     [`skrivet för den nya uppsättningen töms när sparningen kastar fel (${m.skrivet.has('a') ? 'kvar' : 'tömd'})`, !m.skrivet.has('a')],
   ];
 }
+// det i den osparade byn a som saknas eller har ett annat värde i den inlästa b, på alla nivåer (personer, hus, saker, listornas längd).
+// Talen får skilja det som avrundningen till tre decimaler ger (högst en tusendel, som när ägarnas delar avrundas nedåt)
+function tappadeFalt(a: unknown, b: unknown, vag = 'byn', ut = new Set<string>()) {
+  if (a === null || typeof a !== 'object') return a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 0.0015) ? ut : ut.add(`${vag} (värdet)`);
+  if (ArrayBuffer.isView(a)) return ut;
+  if (b === null || typeof b !== 'object') return ut.add(vag);
+  if (Array.isArray(a)) { if (a.length !== (b as unknown[]).length) ut.add(`${vag} (antalet)`); a.forEach((q, i) => tappadeFalt(q, (b as unknown[])[i], `${vag}[]`, ut)); return ut; }
+  for (const [k, v] of Object.entries(a)) if (v !== undefined) { const w = (b as Record<string, unknown>)[k], n = `${vag}.${/^-?\d/.test(k) ? '*' : k}`; if (w === undefined) ut.add(n); else tappadeFalt(v, w, n, ut); }
+  return ut;
+}
+
 SCENARIER.sparning = {
   lang: true,
   text: 'Byn sparas i delar som var och en ryms i ett dokument i molnet, och delarna blir samma by igen. Steg 16.1.15: historiken sparas i samma uppsättning som byn, så att en sparning som avbryts inte blandar folket från en sparning med historiken från en senare',
@@ -235,8 +246,9 @@ SCENARIER.sparning = {
     ];
     // En sparad och inläst by (sparad och läst in) fortsätter giltig med samma folk, förråd, hus och
     // redskap. Den fortsätter inte exakt som den som aldrig sparades: sparfilen avrundar talen till tre decimaler, och det
-    // som räknas fram på nytt efter inläsningen kan skilja lite. Därför prövas bara att båda är giltiga och ligger nära
-    const txt = serialize(s), inl = migrate(JSON.parse(txt));
+    // som räknas fram på nytt efter inläsningen kan skilja lite. Därför prövas att inget fält tappas eller får ett annat värde, att båda är giltiga och att de
+    // ligger nära varandra i minst fyra av fem byar: i en enda by kan ett rövaranfall eller en björn slå olika av avrundningen
+    const txt = serialize(s), inl = migrate(JSON.parse(txt)), tappade = [...tappadeFalt(s, inl)];
     const folk = (q: State) => living(q).map(p => `${p.id} ${p.name}`).join();
     const saker = (q: State) => JSON.stringify([housesOf(q).map(h => [h.id, h.klar, fnId(h)]), tingOf(q).map(g => [g.k, g.agare]).sort()]);
     const forrad = STACK_ORDER.every(k => Math.abs(amountOf(s, k) - amountOf(inl, k)) < 0.01);
@@ -245,8 +257,13 @@ SCENARIER.sparning = {
     const kop = cloneState(s), st0 = kop.stackar![0], [ag1, ag2] = living(kop);
     st0.n = 6.2494; st0.ag = { [ag1.id]: 0.5806, [ag2.id]: 5.6688 };
     const st1 = cloneState(kop).stackar![0], agSum = sumOf(st1.ag);
-    const fs = korBy(s.seed, 2, undefined, s), fi = korBy(s.seed, 2, undefined, inl);
-    const nara = `${living(s).length} och ${living(inl).length} invånare, mat ${foodOf(s).toFixed(0)} och ${foodOf(inl).toFixed(0)}, trä ${amountOf(s, 'ved').toFixed(0)} och ${amountOf(inl, 'ved').toFixed(0)}`;
+    const vakter: string[] = [], nara: { rad: string; ok: boolean }[] = [];
+    for (const fro of [11, 12, 13, 14, 15]) {
+      const o = fro === 11 ? s : createState(fro, START); if (fro !== 11) kor(o, 3 * 24);
+      const l = fro === 11 ? inl : migrate(JSON.parse(serialize(o)));
+      vakter.push(...korBy(fro, 2, undefined, o).vakter, ...korBy(fro, 2, undefined, l).vakter);
+      nara.push({ rad: `${living(o).length} och ${living(l).length}`, ok: Math.abs(living(o).length - living(l).length) <= 2 });
+    }
     const moln = await molnProv();
     return [
       ...moln,
@@ -254,8 +271,9 @@ SCENARIER.sparning = {
       ['en sparad och inläst by blir samma sparfil igen', sammaFil],
       [`ägarnas delar blir inte mer än stacken efter avrundningen (${agSum.toFixed(3)} av ${st1.n})`, agSum <= st1.n + 1e-9],
       [`den inlästa byn har samma folk (${n0}), förråd, hus och redskap`, sammaBy],
-      [`båda fortsätter två dygn (två år i spelet) utan vaktlarm${[...fs.vakter, ...fi.vakter].length ? `: ${[...fs.vakter, ...fi.vakter].join('; ')}` : ''}`, !fs.vakter.length && !fi.vakter.length],
-      [`och ligger nära varandra: ${nara}`, Math.abs(living(s).length - living(inl).length) <= 2],
+      [`inget fält tappas eller får ett annat värde när byn sparas (${tappade.slice(0, 8).join(', ') || 'alla är kvar'})`, !tappade.length],
+      [`båda fortsätter två dygn (två år i spelet) utan vaktlarm${vakter.length ? `: ${vakter.join('; ')}` : ''}`, !vakter.length],
+      [`och ligger nära varandra, högst två invånares skillnad, i minst fyra av fem byar (invånare: ${nara.map(n => n.rad).join(', ')})`, nara.filter(n => n.ok).length >= 4],
     ];
   },
 };

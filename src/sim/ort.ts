@@ -26,12 +26,13 @@ import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { varldHandelseText, VarldHandelse, VARLDSHANDELSER } from './varldkronika';
 import { sparadVag } from './vagval';
+import { synPaByn } from './byrel';
 import { hash3 } from './slump';
 import { byPlats, kandPlats, LANDMARKEN, LandmarkDef, varldPlatsNr, type VarldPlats } from './landmarken';
 import { VARLD } from './varldmark';
 import { varldMark, type Varlden } from './varlden';
 import { hemmaI, instText, kandaHemma, KLAN_ROLLER, klanById } from './klaner';
-import { arHuvudby, DAY, Lardom, Person, Rel, State } from './typer';
+import { arHuvudby, DAY, hemRad, Lardom, Person, Rel, State } from './typer';
 import { Ting, tingOf } from './agande';
 import type { Skrift } from './skrift';
 import { yearNo } from './tid';
@@ -117,7 +118,7 @@ export function berattaOrt(s: State, a: Person, b: Person, l: Lardom, r: Rel) {
 // Ett rykte är ett område i världen (i världsrutor): radien ORT.ryktRadie dygns gång, och mitten förskjuten från platsen åt ett
 // håll och ett avstånd som räknas ur världens frö och platsens nummer, så att platsen alltid ligger inom området men inte i
 // mitten. Samma rykte ligger på samma ställe hos alla (steg 12.1.83)
-export function ryktesLage(s: State, l: Lardom): { x: number; y: number; r: number } | undefined {
+export function ryktesLage(s: State, l: Partial<Lardom> & Pick<Lardom, 'a'>): { x: number; y: number; r: number } | undefined {
   const vl = s.varld, q = vl && kandPlats(vl, l.a); // också en plats som tagits bort men som byn tror finns (steg 12.1.146)
   if (!q) return undefined;
   const r = ORT.ryktRadie * VARLD.gangPerDygn;
@@ -139,9 +140,7 @@ export const ortNiva = (p: Person, nr: number): number | undefined => findL(p, '
 // Marken och naturen inom ORT.narDygn dygns gång från byn är känd för var och en som bor där, utan att sparas hos personen.
 // Platser med folk (folk i LANDMARKEN) hör inte dit: en ny by känner inga byar eller läger och får veta om dem genom en
 // besökare, en handlare, ett anfall eller en upphittad karta. Byns egen plats är besökt
-// byns egen rad och plats i världen (steg 12.1.64): huvudbyns, eller den väckta byns egen (steg 11.13.10 och 11.13.15). Alla
-// som frågar efter hemmet frågar här
-export const hemRad = (s: State): number | undefined => s.vackt ?? s.varld?.huvud;
+// byns egen plats i världen, ur hemRad i typer.ts (steg 12.1.64): huvudbyns, eller den väckta byns egen (steg 11.13.10 och 11.13.15)
 export function hemPlats(s: State): VarldPlats | undefined {
   const vl = s.varld, hem = hemRad(s);
   if (!vl) return undefined;
@@ -514,8 +513,9 @@ export function byFlikar(s: State, nr: number, tekNamn: (id: string) => string =
     const lage = [...mellan].reverse().find(h => h.k === 'krig' || h.k === 'fred');
     const hem = hemPlats(s), v = varldMark(s);
     const vag = hem && v ? sparadVag(vl, 'fots', hem.y * v.w + hem.x, q.y * v.w + q.x) ?? sparadVag(vl, 'fots', q.y * v.w + q.x, hem.y * v.w + hem.x) : undefined;
+    const inst = synPaByn(s, r);
     ut.forb = {
-      ...(r.syn ? { inst: r.syn.inst, hallning: instText(r.syn.inst) } : {}),
+      ...(inst !== undefined ? { inst, hallning: instText(inst) } : {}),
       rader: mellan.filter(h => h.k === 'rad').length, ...(lage ? { lage: VARLDSHANDELSER[lage.k].namn } : {}),
       ...(vag ? { dygn: Math.round(vag.kostnad / VARLD.gangPerDygn * 10) / 10 } : {}),
     };
@@ -543,7 +543,7 @@ export function byTecken(s: State, nr: number): ByTecken {
   const tror = ruta?.rader.find(x => x.id === 'folk')?.tror, folk = tror !== undefined ? Number(tror) : undefined;
   const tecken = folk === undefined || !Number.isFinite(folk) ? BYSTORLEK[0].tecken : BYSTORLEK.find(b => folk <= b.upp)!.tecken;
   if (!vl || !r || !ruta?.visshet || ruta.egen) return { tecken, krig: false };
-  const inst = r.syn?.inst, h = inst === undefined ? undefined : instText(inst);
+  const inst = synPaByn(s, r), h = inst === undefined ? undefined : instText(inst);
   const hallning: ByHallning | undefined = h === 'vänner' || h === 'vänliga' ? 'van' : h === 'misstänksamma' || h === 'fientliga' ? 'ovan' : undefined;
   const sista = [...vl.kronika ?? []].reverse().find(x => (x.k === 'krig' || x.k === 'fred') && (x.by === r.nr || x.mot === r.nr) && hortHandelse(s, x));
   return { tecken, ...hallning ? { hallning } : {}, krig: sista?.k === 'krig' };

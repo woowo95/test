@@ -5,7 +5,7 @@
 // barnet. När tiden gått föds barnet (birth i liv.ts), och texten om förloppet står i notisen, Händelser och krönikan
 import { balans } from './balans';
 import { alive, byId, count, living } from './folk';
-import { avbryt } from './lager';
+import { tingNas, avbryt } from './lager';
 import { kn } from './kunskap';
 import { getable } from './behov';
 import { tingOf } from './agande';
@@ -46,7 +46,7 @@ export const FORL = balans('forlossning', {
 export function vardKvalitet(s: State, g: Person | undefined, m: Person) {
   if (!g) return 0;
   const egna = Math.min(3, s.people.filter(q => q.mother === g.id).length);
-  const v = FORL.lake * g.skill.lakekonst + FORL.egna * egna + (kn(g, 'renahander') >= 0.5 ? FORL.rena : 0) + (roomAt(s, m.x, m.y) ? FORL.varm : 0) + (tingOf(s).some(t => t.inne?.v === 'kokt') ? FORL.kokt : 0) + (getable(s, g, 'remsa') >= 1 ? FORL.remsa : 0);
+  const v = FORL.lake * g.skill.lakekonst + FORL.egna * egna + (kn(g, 'renahander') >= 0.5 ? FORL.rena : 0) + (roomAt(s, m.x, m.y) ? FORL.varm : 0) + (tingOf(s).some(t => t.inne?.v === 'kokt' && tingNas(s, t)) ? FORL.kokt : 0) + (getable(s, g, 'remsa') >= 1 ? FORL.remsa : 0);
   return Math.min(1, v);
 }
 // tiden är inne: förloppet dras, modern lägger sig och ropar på hjälp

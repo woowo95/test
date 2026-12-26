@@ -51,7 +51,7 @@ export interface VarmeGor {
   vidEld: (f: Fire) => { x: number; y: number }; // platsen i ringen runt elden
   iRum: (rum: Rum) => { x: number; y: number }; // en plats i rummet, isär från de andra
   mjuk: (rad: 'tand' | 'leta' | 'ved') => boolean; // raden har sina arbetare
-  tand: () => Act; // handlingen ur dagens rad för tändmaterialet (de med fältet tand i ACTS, valet i val.ts)
+  tand: () => Act | undefined; // handlingen som hämtar tändmaterialet (tandTur i val.ts), ingen när inget finns i närheten
   arbeta: (act: Act, why: string, leta?: 'sten' | 'flinta') => boolean; // ett arbete som hämtar något
 }
 // ett sätt: id = raden i VARMA, g = värmen i snitt över horisonten, gor = gör det (false: det gick inte, nästa sätt prövas)
@@ -113,7 +113,7 @@ export const VARMA: { id: string; satt: (l: VarmeLage) => (VarmeSatt | undefined
     return [{ satt: 'tanda', g: l.ny(f, VARME.tanda, ELD.tandBransle), gor: h => { h.v.spot = d.spot; h.v.dur = d.dur; h.v.ref = d.ref; h.v.brand = d.brand; h.v.kalla = d.kalla; return h.satt('tanda', d.why); } }]; } },
   // hämta det som fattas till tändningen av en eld hen hör till (en vuxen)
   { id: 'tandmat', satt: l => !l.vuxen ? [] : tillElden(l, VARME.tandmat + VARME.tanda, f => tinderNeeded(l.s, f)).map(({ f, g }) => ({ satt: 'tandmat', g, gor: h => {
-    if (tinderShort(l.s)) { if (!h.mjuk('tand')) return false; h.v.tandmat = true; return h.satt(h.tand(), `${h.why}, men utan tändmaterial blir det ingen eld`); }
+    if (tinderShort(l.s)) { const act = h.mjuk('tand') ? h.tand() : undefined; if (!act) return false; h.v.tandmat = true; return h.satt(act, `${h.why}, men utan tändmaterial blir det ingen eld`); }
     const ring = ringenSaknas(l.s, f);
     return h.mjuk('leta') && h.arbeta('samla', `${h.why}, men utan ${ring ? 'stenar till ringen' : 'flinta'} blir det ingen eld`, ring ? 'sten' : 'flinta');
   } })) },

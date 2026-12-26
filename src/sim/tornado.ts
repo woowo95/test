@@ -538,7 +538,7 @@ function ser(s: State, t: Tornado) {
 // den som vet om tornadon och är nära banan som är kvar avbryter det hen gör och går undan (inte den som slåss, vårdar eller bärs)
 function soker(s: State, t: Tornado) {
   for (const p of living(s)) {
-    if (!p.task || !larmAvbryter(p.task.act, 'tornado') || !larmNu(s, p, 'tornado') || !fara(s, t, p)) continue;
+    if (!p.task || !larmAvbryter(p.task, 'tornado') || !larmNu(s, p, 'tornado') || !fara(s, t, p)) continue;
     avbryt(s, p); count(s, 'tornado undan');
   }
 }

@@ -230,6 +230,28 @@ SCENARIER.stallkvar = {
   },
 };
 
+SCENARIER.vidbanken = {
+  text: 'Steg 11.1.77: den som slaktar bär fram viltet till slaktbänken i flera vändor. Det som lagts på rutan bredvid bänkens hylla hör till arbetet, och ingen bär tillbaka det medan det pågår. När ingen arbetar där bärs det in på hyllan',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 11); tandEld(s);
+    const b = medBank(s, 'slaktbank'); b.klar = s.now; SIM.stepByggnader(s); SIM.changed(s);
+    const z = SIM.zonesOf(s).find(q => q.stn === b.id);
+    if (!z) return [['bänken har en hylla', false]];
+    const ruta = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([x, y]) => ({ x: z.x + x!, y: z.y + y! }))
+      .find(q => SIM.usable(s, q.x, q.y) && SIM.zoneAt(s, q.x, q.y) < 0 && SIM.isStored(s, q.x, q.y) && !SIM.nagotPa(s, q.x, q.y));
+    if (!ruta) return [['en ruta bredvid hyllan', false]];
+    SIM.stacksOf(s).push({ k: 'vilt', n: 3, c: 1, x: ruta.x, y: ruta.y }); SIM.changed(s);
+    const pa = () => { const j = SIM.haulJob(s); return !!j && Math.floor(j.x) === ruta.x && Math.floor(j.y) === ruta.y; };
+    const utan = pa(), p = SIM.living(s)[0]!;
+    p.task = { act: 'slakta', phase: 'go', tx: z.x + 0.5, ty: z.y + 0.5, until: s.now + SIM.HOUR, carry: 0, why: '', site: { x: ruta.x + 0.5, y: ruta.y + 0.5 } } as SIM.Task;
+    const med = pa();
+    return [
+      ['viltet bredvid hyllan bärs in när ingen arbetar där', utan],
+      ['viltet ligger kvar medan slaktaren bär fram det', !med],
+    ];
+  },
+};
+
 SCENARIER.hird = {
   text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll, också utan någon ny hersir (steg 16.1.82)',
   kor: () => {

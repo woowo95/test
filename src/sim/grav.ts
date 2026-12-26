@@ -11,13 +11,14 @@ import { groundOf, isForest } from './mark';
 import { ledig } from './stationer';
 import { omrade, utanforByn } from './omrade';
 import { Ting, freeTools, gravRedskap, newTing, take } from './agande';
+import { ACTS } from './handlingar';
 import { GA_TID } from './paborjat';
 import { nyRitual } from './kultlatt';
 import { hourOf } from './tid';
 import { Grav, GravSak, GravStil, GravVard, KVAR, Kvarleva, gravAt, kroppKrok, kvarById, nara, sagSkandad } from './kvarlevor';
 import { BEGR_TAL, BUD, BudId, KYRKA, budBrutet, budIn, foljer, foljerStorlek, harBud, satSkand } from './kyrka';
 import { SkalaId, Tro, rymsBud, skalaV, troOf } from './religion';
-import { amountOf, laggPaRutan, put } from './lager';
+import { amountOf, avbryt, garAttNa, laggPaRutan, put } from './lager';
 import { SAKER, isTool, iSlag } from './saker';
 import { DELA, stjalSak, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
 import { RECEPT } from './recept';
@@ -187,6 +188,7 @@ export function kroppUpp(s: State, p: Person, t: Task) {
   const q = kvarById(s, t.ref ?? -1);
   if (!q) return;
   q.bars = p.id;
+  for (const o of living(s)) if (o !== p && o.task && o.task.ref === q.id && ACTS[o.task.act].vidKropp) avbryt(s, o); // de som satt hos den döda eller var på väg dit väljer om (steg 16.3.476)
   if (vakaVantar(s, q) && budIn(troOf(s, p.tro), 'vaka')) budBrutet(s, p, 'vaka'); // den troende bar kroppen före vakan
   const val = odeVal(s, p, q); if (val.brot) budBrutet(s, p, val.brot); // hen gör som utan budet hen inte följer (steg 10.4.13)
   const ode = q.ode = val.ode;
@@ -477,7 +479,7 @@ kroppKrok.f = (s, q, d) => {
   if (tr) { sederVidDod(s, tr, storDod(s, d, tr)); q.bud = (tr.bud ?? []).map(b => b.id).filter(id => GRAVBUD.has(id)); }
   // vakan (steg 10.4.12): de nära sitter hos kroppen från kl. 20 kvällen efter dödsfallet
   if (tr && q.bud?.includes('vaka')) {
-    const h = hourOf(s.now), fran = Math.floor((s.now + (((GRAV.vakaKl - h + 24) % 24) || 24) * HOUR) / MIN) * MIN; q.vaka = fran;
+    const h = hourOf(s.now), fran = Math.round((s.now + (((GRAV.vakaKl - h + 24) % 24) || 24) * HOUR) / MIN) * MIN; q.vaka = fran;
     nyRitual(s, 'vaka', { tro: tr.id, om: [d.id], kropp: q.id, fran, x: q.x, y: q.y, namn: `Vakan för ${d.name}` });
   }
   const vanta = (tim: number) => s.now - Math.log(1 - rnd(s, 'val')) * tim * HOUR;
@@ -604,9 +606,11 @@ export function laggIGraven(s: State, saker: GravSak[], k: string, n: number, c 
 // tills någon som besöker den märker det; då blir relationen till tjuven sämre än vid en stöld och tjuven får rykte om sig
 const stulen = (g: Grav, p: Person, k: string, n: number) => { const f = (g.stulet ??= []).find(x => x.av === p.id && x.k === k); if (f) f.n += n; else g.stulet.push({ av: p.id, k, n }); };
 const stada = (g: Grav) => { g.saker = g.saker?.filter(a => a.n > 0); if (!g.saker?.length) g.saker = undefined; };
+// gravarna man kommer åt: inte de som ligger i en översvämning eller bakom den
+const gravarNas = (s: State) => (s.gravar ?? []).filter(g => garAttNa(s, g.x, g.y));
 gravGods.ta = (s, p, k, n) => {
   let tagit = 0;
-  for (const g of s.gravar ?? []) {
+  for (const g of gravarNas(s)) {
     for (const a of g.saker ?? []) if (a.k === k && tagit < n) { const m = Math.min(a.n, n - tagit); a.n -= m; tagit += m; stulen(g, p, k, m); }
     stada(g);
     if (tagit >= n) break;
@@ -618,14 +622,14 @@ gravGods.ta = (s, p, k, n) => {
 gravRedskap.n = (s, p, k) => {
   if (!s.gravar?.length) return 0;
   let n = 0;
-  for (const g of s.gravar) for (const a of g.saker ?? []) if (iSlag(a.k, k)) n += a.n;
+  for (const g of gravarNas(s)) for (const a of g.saker ?? []) if (iSlag(a.k, k)) n += a.n;
   return n && stjalSak(s, p, k) ? n : 0;
 };
 gravRedskap.ta = (s, p, k): Ting | undefined => {
   if (!gravRedskap.n(s, p, k)) return;
   let bast: { g: Grav; a: GravSak } | undefined;
   const rang = (a: GravSak) => SAKER[a.k]?.rang ?? 0;
-  for (const g of s.gravar ?? []) for (const a of g.saker ?? []) if (a.n > 0 && iSlag(a.k, k) && (!bast || rang(a) > rang(bast.a) || (rang(a) === rang(bast.a) && a.c > bast.a.c))) bast = { g, a };
+  for (const g of gravarNas(s)) for (const a of g.saker ?? []) if (a.n > 0 && iSlag(a.k, k) && (!bast || rang(a) > rang(bast.a) || (rang(a) === rang(bast.a) && a.c > bast.a.c))) bast = { g, a };
   if (!bast) return;
   const { g, a } = bast;
   a.n--; stada(g); stulen(g, p, a.k, 1); count(s, 'gravstold');

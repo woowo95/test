@@ -32,7 +32,7 @@ import { ALDER, ageOf, count, forstaGang, living, log } from './folk';
 import { chance, clamp, rnd } from './slump';
 import { DAY, HOUR, HOUR_S, Person, State } from './typer';
 import { kn, learnK, useK } from './kunskap';
-import { amountOf, iHelaForradet, mayTake, stackarAv, use } from './lager';
+import { garAttNa, amountOf, iHelaForradet, mayTake, stackarAv, use } from './lager';
 import { forbrukat } from './forradsmal';
 import { insjukna, SJUKDOMAR } from './sjukdom';
 import { tanke } from './tankar';
@@ -265,7 +265,7 @@ export function rusmedelPlats(s: State, p: Person, id: RusmedelId): { x: number;
   if (!k) return undefined;
   if (r.vatska) { const t = synVatska.kar(s, r.vatska); return t && t.x !== undefined && t.y !== undefined ? { x: t.x + 0.5, y: t.y + 0.5 } : undefined; }
   let bast: { x: number; y: number } | undefined, bd = Infinity;
-  for (const a of stackarAv(s, k)) { const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y); if (a.n >= 1 && d < bd) { bd = d; bast = { x: a.x + 0.5, y: a.y + 0.5 }; } }
+  for (const a of stackarAv(s, k)) { const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y); if (a.n >= 1 && d < bd && garAttNa(s, a.x, a.y)) { bd = d; bast = { x: a.x + 0.5, y: a.y + 0.5 }; } }
   return bast;
 }
 import { andlighet } from './religion';

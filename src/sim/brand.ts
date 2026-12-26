@@ -556,7 +556,7 @@ function ser(s: State, b: Brand) {
 // den som vet om elden avbryter det hen gör när hen ska släcka eller gå undan (inte den som slåss, vårdar eller bärs)
 function soker(s: State, b: Brand, hot: boolean) {
   for (const p of living(s)) {
-    if (!p.task || !larmAvbryter(p.task.act, 'brand') || !larmNu(s, p, 'brand') || !brandMal(s, b, p, hot)) continue;
+    if (!p.task || !larmAvbryter(p.task, 'brand') || !larmNu(s, p, 'brand') || !brandMal(s, b, p, hot)) continue;
     avbryt(s, p); count(s, 'brand avbryter');
   }
 }

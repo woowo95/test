@@ -17,7 +17,7 @@ import { freeTools, nTools, tingOf } from './agande';
 import { getable, Recept, takeMaterial } from './behov';
 import { BYN, Del, kyrkaId, sumOf } from './egendom';
 import { budgetAv, budgetFor, budgetId } from './budget';
-import { fellingTiles, kronaOver } from './skog';
+import { fellingTiles, kronaOver, stockarNas } from './skog';
 import { stubbeOn } from './stubbar';
 import { arBuske } from './buskar';
 import { FOREST } from './vag';
@@ -133,7 +133,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (fb) return { bit: fb, repair: false, need: 0, missing: false, fell: true };
     // sedan huggs de fällda träden inne i huset (steg 8.1.13), av den som har en ledig yxa: veden och virket bärs ut
     const hugger = new Set(others.filter(q => q.task?.act === 'hugga').map(q => q.task!.ref));
-    for (const k of s.stockar ?? []) {
+    for (const k of stockarNas(s)) {
       const b = bitAt(s, Math.floor(k.x), Math.floor(k.y)), h = b && husById(s, b.hus);
       if (b && h && !h.klar && !hugger.has(k.id)) return { bit: b, repair: false, need: 0, missing: false, hugg: k.id };
     }

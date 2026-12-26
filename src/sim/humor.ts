@@ -1,4 +1,4 @@
-import { amountOf, foodOf } from './lager';
+import { tingNas, amountOf, foodOf } from './lager';
 import { personHand, satHumor } from './personlogg';
 import { ALDER, ageOf, alive, count, franMitt, getRel, isParent, livet, living, log, relKey, stat } from './folk';
 import { Kroppsdel, SkadaTyp, halsa, skada } from './halsa';
@@ -176,7 +176,7 @@ export function utbMal(s: State, p: Person, arg = false, nar = kanGaFram(s, p)) 
   return a ?? b;
 }
 export function utbTing(s: State, p: Person): Ting | undefined {
-  const fria = tingOf(s).filter(t => t.hos === undefined && t.bar === undefined && t.lass === undefined && t.krok === undefined && !t.halv);
+  const fria = tingOf(s).filter(t => t.hos === undefined && t.bar === undefined && t.lass === undefined && t.krok === undefined && !t.halv && tingNas(s, t));
   const egna = fria.filter(t => t.agare === p.id);
   const av = egna.length ? egna : fria.filter(t => t.agare === 0);
   return av.length ? av[Math.floor(rnd(s, 'humor', p) * av.length)] : undefined;
@@ -322,7 +322,7 @@ export function utbrottKlar(s: State, p: Person, t: Task) {
     blevAv = !!x;
     if (x) { rivStation(s, x, `${p.name} slog sönder ${(stationDef(x.k)?.namn ?? x.k).toLowerCase()}.`); count(s, 'utb_sonder_' + x.k); }
   } else if (t.act === 'krossa' && t.ref !== undefined) {
-    const x = tingOf(s).find(q => q.id === t.ref && q.hos === undefined && q.bar === undefined && q.lass === undefined);
+    const x = tingOf(s).find(q => q.id === t.ref && q.hos === undefined && q.bar === undefined && q.lass === undefined && tingNas(s, q));
     blevAv = !!x;
     if (x) { s.ting = tingOf(s).filter(q => q !== x); count(s, 'utb_sonder_' + x.k); }
   }

@@ -8,6 +8,7 @@
 // färgen, anseendet den ger och värdet den lägger på plagget, minus maten i växterna (bären) när byn är hungrig. Smaken för en
 // färg ligger i p.smak med 'f:' före (rykten.ts); var den kommer ifrån är steg 13.3.5.
 import { balans } from './balans';
+import { tingNas } from './lager';
 import { Person, State, Task } from './typer';
 import { RECEPTVATTEN, Ting, allaTing, harReceptVatten, taReceptVatten, tingOf } from './agande';
 import { BYN } from './egendom';
@@ -103,9 +104,9 @@ type Badbart = { id: number; farg?: string; varde: number; matta?: Station; t?: 
 const mattorAv = (s: State, p: Person) => stationerOf(s).filter(m => m.k.startsWith('matta_') && isKlar(m) && farBygga(s, husAv(s, m), p));
 const mattVarde = (m: Station) => varuVarde(stationDef(m.k)?.av ?? {});
 // byns baner som väntar på ett färgbad (steg 16.1.83): det som inte bärs i striden
-const banerAttFarga = (s: State) => tingOf(s).filter(t => t.k === 'baner' && t.agare === BYN && !!t.fargMal?.length && t.hos === undefined);
+const banerAttFarga = (s: State) => tingOf(s).filter(t => t.k === 'baner' && t.agare === BYN && !!t.fargMal?.length && t.hos === undefined && tingNas(s, t));
 function badbart(s: State, p: Person): Badbart[] {
-  const ut: Badbart[] = allaTing(s).filter(t => t.agare === p.id && (t.bar === undefined || t.bar === p.id) && tarFarg(t.k)).map(t => ({ id: t.id, farg: t.farg, varde: grundvarde(t.k), t }));
+  const ut: Badbart[] = allaTing(s).filter(t => t.agare === p.id && (t.bar === undefined || t.bar === p.id) && tarFarg(t.k) && tingNas(s, t)).map(t => ({ id: t.id, farg: t.farg, varde: grundvarde(t.k), t }));
   for (const m of mattorAv(s, p)) ut.push({ id: m.id, farg: m.farg, varde: mattVarde(m), matta: m });
   for (const b of banerAttFarga(s)) ut.push({ id: b.id, varde: grundvarde('baner'), baner: b });
   return ut;
@@ -163,7 +164,7 @@ export function fargaKlar(s: State, p: Person, tk: Task) {
   const { bad, matta, baner } = lasTool(tk.tool);
   if (baner) { if (bad) banerBad(s, p, tk.ref, bad); return; }
   const m = matta ? stationerOf(s).find(q => q.id === tk.ref && q.k.startsWith('matta_') && farBygga(s, husAv(s, q), p)) : undefined;
-  const t = matta ? undefined : allaTing(s).find(q => q.id === tk.ref && q.agare === p.id && (q.bar === undefined || q.bar === p.id) && tarFarg(q.k));
+  const t = matta ? undefined : allaTing(s).find(q => q.id === tk.ref && q.agare === p.id && (q.bar === undefined || q.bar === p.id) && tarFarg(q.k) && tingNas(s, q));
   if ((!t && !m) || !bad) return;
   const a = badAv(s, p, bad);
   if (!a || !harReceptVatten(s) || !ledigKruka(s, 0, p)) { count(s, 'fargMiste'); return; }

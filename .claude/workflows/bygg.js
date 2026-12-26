@@ -46,7 +46,7 @@ const BYGGE = {
     beroende: { type: 'string', description: 'tom sträng (""), eller numret på det steg som inte är avbockat än och som det här steget bygger på (då byggs inget)' },
     checkGront: { type: 'boolean', description: 'true om typkontrollen (npm run check) är grön på HEAD när du slutar' },
     kvar: { type: 'string', description: 'tom sträng (""), eller det som inte blev klart och varför' },
-    provfel: { type: 'array', items: { type: 'object', properties: { prov: { type: 'string', description: 'provets namn i npm run scenario' }, fel: { type: 'string', description: 'vad provet mäter fel, en eller två meningar, utan förslag till ändring' } }, required: ['prov', 'fel'] }, description: 'prov som redan fanns, är röda och som du menar mäter fel fast spelet gör rätt; du har inte ändrat dem. Annars tom lista' },
+    provfel: { type: 'array', items: { type: 'object', properties: { prov: { type: 'string', description: 'provets namn i npm run scenario' }, fel: { type: 'string', description: 'vad provet mäter fel, en eller två meningar, utan ditt resonemang' }, underlag: { type: 'string', description: 'mappen med underlaget (utanför repot): de oredigerade utskrifterna och forslag.diff' } }, required: ['prov', 'fel', 'underlag'] }, description: 'prov som redan fanns, är röda och som du menar mäter fel fast spelet gör rätt; du har inte committat någon ändring av dem. Annars tom lista' },
   },
   required: ['klar', 'fran', 'till', 'scenario', 'fraga', 'fragaBygd', 'kort', 'beroende', 'checkGront', 'kvar', 'provfel'],
 }
@@ -139,7 +139,7 @@ Du är byggaren för steg ${nr} i Färdplanen. Bygg det steget och inget annat.
 3. Bygger steget på ett annat steg som inte är avbockat än (steget säger det, eller koden det behöver finns inte): bygg inget och svara med det stegets nummer i beroende.
    Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något du behöver: skriv frågan i fraga och ett kort i kort (bakgrunden på vanlig svenska utan kod, 2–4 alternativ, din rekommendation först; inget alternativ som tvingar fram ett resultat). Är frågan liten och lätt att ändra senare (ett tal, ett namn, var något visas, en detalj i hur något räknas) och ändrar inte hur spelet fungerar: bygg steget efter rekommendationen och sätt fragaBygd=true. Annars: bygg inget och sätt fragaBygd=false. Kedjan stannar inte för frågan; Björn svarar på kortet senare.
 4. Bygg genom registren och systemen som finns (CLAUDE.md: Kärnan och Principer i koden). Skriv inget villkor som nämner en viss sak, art, handling eller station vid namn där en rad eller ett fält i registret kan säga samma sak, och inget som tvingar fram ett resultat. Scenariot prövar det dokumentet säger ska hända, inte bara att saken finns.
-5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot. Menar du att ett prov som redan fanns mäter fel fast spelet gör det dokumentet säger: ändra inte provet utan skriv det i provfel, så avgör en oberoende provgranskare; lägg inget kort om det. Kör dessutom högst fem andra scenarier, de som ändringen rör mest, och aldrig alla eller samma scenarier före och efter: det gör det stora testet när systemet är klart. Tar ett av de andra mer än fem minuter: avbryt det och skriv namnet i kvar. Committa och pusha arbetet innan du kör scenarierna.
+5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot. Menar du att ett prov som redan fanns mäter fel fast spelet gör det dokumentet säger: skriv det i provfel, så avgör en oberoende provgranskare; lägg inget kort om det. Lägg underlaget i en mapp utanför repot: den oredigerade utskriften av det röda provet, din ändring av provet som forslag.diff, och utskrifterna av det ändrade provet, grönt i minst tre slumpföljder och rött när du tillfälligt bryter regeln i koden, med committen i varje fil. Ta sedan tillbaka ändringen ur arbetsmappen; committa den inte. Kör dessutom högst fem andra scenarier, de som ändringen rör mest, och aldrig alla eller samma scenarier före och efter: det gör det stora testet när systemet är klart. Tar ett av de andra mer än fem minuter: avbryt det och skriv namnet i kvar. Committa och pusha arbetet innan du kör scenarierna.
 6. Committa med stegets nummer först i meddelandet och pusha till grenen du står på.
 7. Bocka INTE av steget, ändra inte Färdplanen och rör inte "Läget just nu": det görs efter granskningen.
 ${rek ? `
@@ -151,16 +151,15 @@ Läs steget och avsnitten själv också; rätta i systemet, inte med ett särfal
 ` : ''}
 Svara med klar, fran, till, scenario, fraga, fragaBygd, kort, beroende, checkGront, kvar och provfel. Är provfel det enda som är rött är klar=true.`
 
-const provPrompt = (nr, prov, fel, commit) => `${GEMENSAMT}
+const provPrompt = (nr, prov, fel, commit, underlag) => `${GEMENSAMT}
 
-Du är provgranskaren. Provet "${prov}" är rött på commit ${commit} (steg ${nr}). Någon påstår att provet mäter fel och att spelet gör rätt: "${fel}". Det är ett påstående och kan vara fel. Avgör själv; Björn frågas inte.
+Du är provgranskaren. Provet "${prov}" är rött på commit ${commit} (steg ${nr}). Någon påstår att provet mäter fel och att spelet gör rätt: "${fel}". Det är ett påstående och kan vara fel. Avgör själv; Björn frågas inte. Underlaget ligger i ${underlag || '(saknas: kör provet själv)'}: utskrifterna av körningarna och ett förslag till ändring, forslag.diff.
 
-1. Läs provet i src/test/scenarier och vad designdokumentet säger om det provet prövar (sök i fliken där avsnittet ligger).
-2. Kör provet (ALLA=1 npm run scenario -- ${prov}) och följ i spelet vad som händer när det blir rött: lägg in tillfälliga utskrifter eller ett eget litet skript, som du tar bort igen.
+1. Läs provet i src/test/scenarier, underlaget och vad designdokumentet säger om det provet prövar (sök i fliken där avsnittet ligger). Läs också koden i spelet som provet prövar.
+2. Kör inte om det som redan är kört. Kör bara om en utskrift fattas, inte går ihop med påståendet, är från en annan commit eller om du inte kan avgöra utan att se det själv.
 3. ja=false om spelet inte gör det dokumentet säger, om dokumentet inte avgör saken eller om du tvekar. Skriv i varfor vad som ska rättas i spelet och ändra inget.
-4. Annars: ändra provet så lite som möjligt, så att det prövar samma sak ur dokumentet men mäter rätt. Höj eller sänk aldrig en gräns bara för att siffran ska passa, gör aldrig ett krav till information och ta inte bort provet. Ändra ingen kod i spelet.
-5. Visa att det nya provet duger: grönt i minst tre slumpföljder, och rött när du tillfälligt bryter regeln i koden. Blir det inte rött då: ta tillbaka ändringen och svara ja=false.
-6. Kör typkontrollen, committa bara provet med stegets nummer först och raden "Provgranskad: ja" med skälet, och pusha.
+4. Pröva förslaget: prövar det samma sak ur dokumentet, ändras så lite som möjligt, och är det visat att det är grönt i minst tre slumpföljder och rött när regeln bryts? En gräns ändras aldrig bara för att siffran ska passa, ett krav görs aldrig till information och provet tas inte bort. Är förslaget fel men provet verkligen mäter fel: ändra det själv, kör det i tre slumpföljder och med regeln bruten.
+5. Vid ja: lägg in ändringen (bara provet, ingen kod i spelet), kör typkontrollen, committa med stegets nummer först och raden "Provgranskad: ja" med skälet, och pusha.
 
 Svara med ja, varfor, andrat och till.`
 
@@ -236,7 +235,7 @@ for (const nr of STEG) {
     const nej = []
     let till = b.till
     for (const x of b.provfel || []) {
-      const p = await agent(provPrompt(nr, x.prov, x.fel, till), { label: `provgranska ${x.prov}`, phase: 'Provgranska', schema: PROVDOM, ...MODELL('granskare') })
+      const p = await agent(provPrompt(nr, x.prov, x.fel, till, x.underlag), { label: `provgranska ${x.prov}`, phase: 'Provgranska', schema: PROVDOM, ...MODELL('granskare') })
       if (p && p.ja) { till = p.till; prov.push({ steg: nr, prov: x.prov, andrat: p.andrat }); log(`${nr}: provet ${x.prov} ändrat efter provgranskarens ja: ${p.andrat}`) }
       else nej.push(`Provet ${x.prov} mäter rätt och ska bli grönt genom att spelet rättas: ${p ? p.varfor : 'provgranskaren avbröts'}`)
     }

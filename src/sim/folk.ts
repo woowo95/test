@@ -369,7 +369,7 @@ export const bedriftTal = (p: Person, text: string) => p.fameTal?.[text] ?? BEDR
 export const MALL: Record<keyof Person, undefined> = {
   smutsH: undefined, ovade: undefined, dodKlan: undefined, naraDod: undefined, tranaPass: undefined, vana: undefined, hird: undefined, vaktT: undefined, vapenHamta: undefined, pabudBrott: undefined, ammo: undefined, te: undefined, tval: undefined, smittNara: undefined, larmRoll: undefined, foder: undefined, stod: undefined, forbandMed: undefined, ropT: undefined, rus: undefined, syn: undefined, synK: undefined, ber: undefined, abst: undefined,
   supit: undefined, fylla: undefined, bak: undefined, protMinne: undefined, hn: undefined, hnBlodat: undefined,
-  gift: undefined, blodNotis: undefined, bedrift: undefined, sorg: undefined, tat: undefined, tatV: undefined,
+  gift: undefined, blodNotis: undefined, bedrift: undefined, sorg: undefined, besked: undefined, tat: undefined, tatV: undefined,
   gravBesok: undefined, paminnd: undefined, pratArbete: undefined, id: undefined, name: undefined, sex: undefined, uppkallad: undefined,
   fastRoll: undefined, forr: undefined, ledde: undefined, gavSig: undefined, framme: undefined, gast: undefined, smitta: undefined,
   born: undefined, died: undefined, cause: undefined, left: undefined, flyttSkal: undefined, ute: undefined, dodVag: undefined, fran: undefined,

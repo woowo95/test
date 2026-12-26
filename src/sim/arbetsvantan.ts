@@ -2,11 +2,12 @@
 // arbete som kräver ett redskap byn saknar får inga timmar, så tiden redskapet sparar är noll. Då räknas det som väntar på arbetet i
 // stället: arbetsVantan läser registret VANTAR, där varje system svarar för sitt, och ger varje redskap summan av det som väntar på
 // det. Redskapets vikt är det största av summan och tiden det sparar i de andra arbetena (redskapVikter i projekt.ts, timmens rad
-// arbetstimmarna i TAKTER). När byn har ett av redskapen arbetet kräver väntar inget, och vikten är bara tiden
+// arbetstimmarna i TAKTER). När byn har ett av redskapen arbetet kräver väntar inget projekt, och vikten är bara tiden
 import { nTools } from './agande';
 import { actAv, garAttGora, perBrist, redskapI, vantarVarde, type Om } from './gargora';
+import { karlVantar } from './forradsmal';
 import { ACTS } from './handlingar';
-import { PROJEKT, PROJEKT_LIST, vantanKrok } from './projekt';
+import { PROJEKT, PROJEKT_LIST, PROJEKT_TAL, vantanKrok } from './projekt';
 import { SAKER } from './saker';
 import { STATIONER, STATION_LIST, StationDef } from './stationer';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
@@ -14,9 +15,10 @@ import { State } from './typer';
 
 // k = det som väntar (projektets id), act = arbetet det är, redskap = redskapen det väntar på (vilket som helst av dem räcker), v = värdet
 export interface Vantar { k: string; act?: string; redskap: readonly string[]; v: number }
-// ett system per rad. Den får redskapen byn saknar, en rad för varje krav: vilket som helst av redskapen i raden räcker
+// ett system per rad. Den får redskapen byn saknar helt, en rad för varje krav: vilket som helst av redskapen i raden räcker
 export const VANTAR: Record<string, (s: State, saknas: readonly (readonly string[])[]) => Vantar[]> = {
   projekt: projektenVantar,
+  resor: resornaVantar,
 };
 
 // kraven i registren: arbetena (kravs i ACTS), stationerna som byggs med ett redskap, det som tillverkas och sakerna som görs med ett.
@@ -36,6 +38,7 @@ function kraven() {
 // projekten: de vars arbete kräver redskapet, och de som behöver något byn bara kan få med det. De går att göra om redskapet fanns och
 // går inte utan det. Vikten är projektets egen, eftersom det som i sin tur väntar på projektet räknas självt
 function projektenVantar(s: State, saknas: readonly (readonly string[])[]): Vantar[] {
+  if (!saknas.length) return [];
   const G = garAttGora(s), varde = vantarVarde(s);
   const gar = (k: string, om: Om) => PROJEKT[k].recept ? G.projektGar(k, om) : varde(k) > 0 && G.uppgiftGar(k, om); // uppgiften letar plats: bara när den behövs
   return saknas.flatMap(redskap => {
@@ -44,10 +47,16 @@ function projektenVantar(s: State, saknas: readonly (readonly string[])[]): Vant
   });
 }
 
+// resorna: den som inte blir av utan behållare för vattnet väntar på dem, tills byn har så många som den behöver (steg 16.3.557). Resan är värd
+// sina arbetstimmar per dygn, som väger som timmarna ett redskap sparar (redskapVikt)
+function resornaVantar(s: State): Vantar[] {
+  return karlVantar(s).map(([k, v]) => ({ k: 'resa', act: 'resa', redskap: [k], v: v * PROJEKT_TAL.tidVarde }));
+}
+
 // allt som väntar på redskapen byn saknar, ur alla system
 export function redskapVantar(s: State): Vantar[] {
   const saknas = kraven().filter(r => r.every(k => !nTools(s, k)));
-  return saknas.length ? Object.values(VANTAR).flatMap(f => f(s, saknas)) : [];
+  return Object.values(VANTAR).flatMap(f => f(s, saknas));
 }
 // summan för varje redskap, med tre decimaler som bristen. Det som väntar räknas en gång per redskap, också när flera krav leder till det
 export function arbetsVantan(s: State): Map<string, number> {
