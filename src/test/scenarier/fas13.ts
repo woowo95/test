@@ -3507,7 +3507,7 @@ SCENARIER.gralmod = {
 
 SCENARIER.rovarhus = {
   lang: true,
-  text: 'Steg B.58: plundringen i ett hus: rövarna ställer sig på golvet och vid väggarna efter samma regel som gången, och den som inte får en egen ruta intill tar från närmaste lediga: alla tar något, ingen står kvar i samma ruta och gänget går inom några minuter',
+  text: 'Steg B.58: plundringen i ett hus: rövarna ställer sig på golvet och vid väggarna efter samma regel som gången, och den som inte får en egen ruta intill tar från närmaste lediga: alla tar något, ingen står kvar i samma ruta och gänget går inom några minuter. Den som står still vid dörren stänger inte vägen ut eller in',
   kor: () => {
     const rader: string[] = []; let alla = true, fast = true, gick = true;
     for (const n of [8, 10]) {
@@ -3534,7 +3534,21 @@ SCENARIER.rovarhus = {
       rader.push(`${n} rövare: ${tog.size} tog, längst i en ruta ${forr.toFixed(1)} min, borta efter ${tid.toFixed(1)} min (${((s.now - t0) / SIM.MIN).toFixed(0)} min i allt, ${z.w}×${z.h})`);
       alla &&= tog.size === n; fast &&= forr < 5; gick &&= tid >= 0 && tid < 10;
     }
-    return [[`alla tar något (${rader.join('; ')})`, alla], ['ingen står kvar i samma ruta', fast], ['gänget går inom några minuter', gick]];
+    // en människa som står still vid dörren stänger inte vägen: rövaren går ut eller in förbi hen, var hen än står och vilken linje rövaren än går
+    const s = rovarBy(11), g = SIM.groundOf(s), hx = 7, hy = 6, folk = SIM.living(s).filter(p => !p.gast), r = folk[0]!, q = folk[1]!;
+    for (let yy = 3; yy < 17; yy++) for (let xx = 3; xx < 17; xx++) g.trees[yy * SIM.W + xx] = 0;
+    husPa(s, hx, hy, 7, 7, true, { fn: 'forrad' as SIM.Hus['fn'] });
+    for (const p of folk) { p.x = 1; p.y = SIM.H - 1; }
+    let frox = 5; const tal = () => (frox = frox * 16807 % 2147483647) / 2147483647, GANGER = 3000; let kvar = 0, antal = 0;
+    for (let k = 0; k < GANGER; k++) {
+      const inne = [1.2 + tal() * 4.6, 1.2 + tal() * 4], ute = [1 + tal() * 5, 8 + tal() * 2.5], ut = tal() < 0.5, fil = Math.floor(tal() * 10) - 4.5, qx = 2.7 + tal() * 1.6, qy = 5.2 + tal() * 2.6;
+      if (SIM.isWall(s, hx + qx, hy + qy)) continue;
+      const [fran, till] = ut ? [inne, ute] : [ute, inne]; q.x = hx + qx; q.y = hy + qy; antal++;
+      r.x = hx + fran[0]!; r.y = hy + fran[1]!; r.gast = { sort: 'rovare', fil } as SIM.Person['gast'];
+      let tid = 0; while (tid < 300 && SIM.gaMot(s, r, hx + till[0]!, hy + till[1]!, 0.25, s.now) > 0) tid += 0.25;
+      if (tid >= 300) kvar++;
+    }
+    return [[`alla tar något (${rader.join('; ')})`, alla], ['ingen står kvar i samma ruta', fast], ['gänget går inom några minuter', gick], [`rövaren kommer förbi den som står vid dörren (${kvar} av ${antal} gånger var hen kvar efter fem minuter)`, antal > 2000 && kvar === 0]];
   },
 };
 

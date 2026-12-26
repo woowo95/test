@@ -292,7 +292,7 @@ export function gaMot(s: State, r: Person, mx: number, my: number, sek: number, 
     if (nara) gr(r).pk = mal;
     else if (gr(r).ingen !== undefined && s.now - (gr(r).ingenT ?? 0) < ROVARE.vagSok * SEC && Math.hypot(gr(r).ingen! % W - mx, Math.floor(gr(r).ingen! / W) - my) <= ROVARE.vagFlytt) return -1; // (också ett mål nära det som inte gick)
     else {
-      gr(r).pk = mal; gr(r).path = findPath(markMed(s, dorrar), r.x, r.y, mx, my, false, iVatten(s, r.x, r.y) ? ROVARE.isKostnad : undefined, runt) ?? undefined;
+      gr(r).linje = undefined; gr(r).pk = mal; gr(r).path = findPath(markMed(s, dorrar), r.x, r.y, mx, my, false, iVatten(s, r.x, r.y) ? ROVARE.isKostnad : undefined, runt) ?? undefined;
       if (!gr(r).path) { gr(r).pk = undefined; gr(r).ingen = mal; gr(r).ingenT = s.now; return -1; }
       gr(r).ingen = undefined;
     }
@@ -307,7 +307,10 @@ export function gaMot(s: State, r: Person, mx: number, my: number, sek: number, 
     const nx = gr(r).path?.[1];
     if (!sist && nx !== undefined) { // bredvid de andra i gänget (steg 10.2.25): var och en går en egen linje vid sidan av vägen, om marken där går att gå på
       const ux = (nx % W) + 0.5 - wx, uy = Math.floor(nx / W) + 0.5 - wy, ul = Math.hypot(ux, uy) || 1, o = sidaOm(r), sx = wx - uy / ul * o, sy = wy + ux / ul * o; // vägens riktning, inte rövarens
-      if (farSta(s, sx, sy, dorrar) && fritt(s, r.x!, r.y!, sx, sy, dorrar) && fritt(s, sx, sy, wx + ux, wy + uy, dorrar)) { wx = sx; wy = sy; } // och hen går rakt dit och därifrån till vägens nästa punkt på land, inte över ett hörn av vattnet
+      // och hen går rakt dit och därifrån till vägens nästa punkt på land, inte över ett hörn av vattnet. Valet görs en gång per punkt på vägen:
+      // svaret beror på var hen står, och den som väljer om mitt emellan kan gå fram och tillbaka vid någon som står i vägen
+      if (gr(r).linje?.[0] !== i) gr(r).linje = [i, fritt(s, r.x!, r.y!, sx, sy, dorrar) && fritt(s, sx, sy, wx + ux, wy + uy, dorrar) ? 1 : 0];
+      if (gr(r).linje![1] && farSta(s, sx, sy, dorrar)) { wx = sx; wy = sy; }
       // en punkt hen redan passerat, sett i vägens riktning, hoppas över om det är fritt till nästa: i vägens hörn ligger filens punkt
       // bakom den som går i filen, och hen ska inte gå tillbaka till den (steg B.20)
       if ((wx - r.x!) * ux + (wy - r.y!) * uy < 0 && fritt(s, r.x!, r.y!, wx + ux, wy + uy, dorrar)) { gr(r).path!.shift(); continue; }
