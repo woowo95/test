@@ -5871,6 +5871,64 @@ SCENARIER.vacktskog = {
   },
 };
 
+// lagerplatserna vid stationerna och i husen (fastZon, steg 16.3.597): det var och en hör till, läget, storleken och sorten, och högarna som ligger på dem
+const fastaRutor = (b: SIM.State) => {
+  SIM.useMap(b);
+  const zs = (b.lagren ?? []).filter(SIM.fastZon);
+  const rutor = zs.map(z => {
+    const t = SIM.stationerOf(b).find(q => q.id === z.stn), h = SIM.housesOf(b).find(q => q.id === z.hus);
+    return { vid: t ? `${t.k} ${t.x},${t.y}` : h ? `${h.fn} ${h.x},${h.y},${h.w},${h.h}` : '?', hus: !!h, plats: `${z.x},${z.y},${z.w},${z.h}${z.slag ? ` ${z.slag}` : ''}` };
+  });
+  const iForradet = new Map<string, number>(), pa = new Set<string>(), utanfor = new Set<string>();
+  const vidStn = SIM.stacksOf(b).filter(a => zs.some(z => z.stn !== undefined && SIM.inZone(z, a.x, a.y))).map(a => `${a.k} ${a.x},${a.y}`);
+  for (const a of SIM.stacksOf(b)) if (!SIM.isStored(b, a.x, a.y)) utanfor.add(a.k); else { iForradet.set(a.k, (iForradet.get(a.k) ?? 0) + a.n); if (zs.some(z => SIM.inZone(z, a.x, a.y))) pa.add(a.k); }
+  return { rutor, namn: rutor.map(q => `${q.vid} @${q.plats}`).sort(), iForradet, pa, utanfor, vidStn, ute: (b.lagren ?? []).length - zs.length };
+};
+SCENARIER.lagerminne = {
+  lang: true,
+  text: 'Steg 16.3.597: en väckt by har kvar sina lagerplatser vid stationerna och i husen (minnesRutor i vacktsomna.ts, minnetsRutor i vackt.ts). I fyra slumpföljder lever en by, somnar och väcks igen direkt: varje ruta hör till samma station eller hus med samma läge, storlek och sort, det som låg på rutorna ligger i förrådet, byn har lika många lagerplatser ute, och rutorna finns kvar när byn levt vidare. En station eller ett hus som bytts, flyttats eller byggts ut får sin ruta uträknad på nytt, och ett äldre minne utan rutorna väcks som förut',
+  kor: () => {
+    const ut: [string, boolean][] = [], hogar: string[] = [], flyttade: string[] = [];
+    for (const [n, timmar] of [[0, 6], [1, 2], [2, 2], [3, 2]]) {
+      const skift0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (skift0 + Math.imul(n, 0x2545f491)) | 0;
+      try {
+        const { s, r } = storstaRad({ fro: 12, t0: Date.UTC(2026, 0, 1, 10), folk: 24, niva: 4, saker: 600, mat: 300 });
+        const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
+        SIM.step(b, timmar * 3600);
+        const fore = fastaRutor(b);
+        SIM.somna(s, b);
+        const minne = structuredClone(r.minne!), vack = (andra?: (m: SIM.VacktMinne) => void) => { r.minne = structuredClone(minne); andra?.(r.minne); return SIM.vackBy(s, r.nr)!; };
+        const c = vack(), efter = fastaRutor(c);
+        const borta = fore.namn.filter(q => !efter.namn.includes(q)), nya = efter.rutor.filter(q => !fore.namn.includes(`${q.vid} @${q.plats}`));
+        const fick = nya.filter(q => !fore.rutor.some(f => f.vid === q.vid)).length; // en station som börjat använda något den sista timmen får sin första ruta nu i stället för nästa timme
+        hogar.push(...fore.vidStn); flyttade.push(...fore.vidStn.filter(q => !efter.vidStn.includes(q)));
+        // byns värde i hela tal (minnetsForrad, steg 16.3.482) får ta en enda sak av ett slag, som förut
+        const tappat = [...fore.pa].filter(k => efter.utanfor.has(k) || (efter.iForradet.get(k) ?? 0) < fore.iForradet.get(k)! - 1 - 1e-6).map(k => `${k} ${fore.iForradet.get(k)} → ${efter.iForradet.get(k) ?? 0}`);
+        ut.push([`slumpföljd ${n}: ${fore.namn.length - borta.length} av ${fore.namn.length} rutor vid stationer och i hus är desamma när byn väcks igen${borta.length ? ` (borta: ${borta.join('; ')})` : ''}${nya.length ? ` (${fick} som inte hade någon har fått sin första: ${nya.map(q => `${q.vid} @${q.plats}`).join('; ')})` : ''}`, fore.rutor.some(q => q.hus) && fore.rutor.some(q => !q.hus) && !borta.length && fick === nya.length]);
+        ut.push([`slumpföljd ${n}: det som låg på rutorna (${[...fore.pa].sort().join(', ')}) ligger i förrådet${tappat.length ? ` (saknas: ${tappat.join('; ')})` : ''}, och byn har lika många lagerplatser ute (${fore.ute} → ${efter.ute})`, fore.pa.size > 0 && !tappat.length && efter.ute === fore.ute]);
+        if (n) continue;
+        SIM.useMap(c); SIM.step(c, 3600);
+        const sen = fastaRutor(c), kvar = efter.namn.filter(q => sen.namn.includes(q)).length;
+        ut.push([`rutorna finns kvar när byn levt en timme till (${kvar} av ${efter.namn.length})`, kvar === efter.namn.length]);
+        // byn minns en ruta vid en station som stod tre rutor bort, eller var av ett annat slag, och ett förrådshus som var mindre än det som står där nu
+        if (!minne.rutor) { ut.push(['minnet har rutorna', false]); continue; }
+        const stn = minne.rutor.findIndex(q => 'k' in q.vid), hus = minne.rutor.findIndex(q => !('k' in q.vid) && !!q.slag), da = minne.rutor[stn], plats = (d: number) => `${da.x + d},${da.y},1,1`;
+        const pa = (o: ReturnType<typeof fastaRutor>, p: string) => o.rutor.some(q => q.plats === p);
+        const flyttad = fastaRutor(vack(m => { const q = m.rutor![stn]; q.x += 3; q.vid.x += 3; })), annan = fastaRutor(vack(m => { const q = m.rutor![stn]; q.x += 3; q.vid = { ...q.vid, k: '?' }; }));
+        ut.push([`en ruta vid en station som flyttats eller bytts läggs inte tillbaka (${plats(3)})`, stn >= 0 && !pa(efter, plats(3)) && !pa(flyttad, plats(3)) && !pa(annan, plats(3))]);
+        const mindre = fastaRutor(vack(m => { const q = m.rutor![hus]; q.w--; (q.vid as { w: number }).w--; })), forr = (o: ReturnType<typeof fastaRutor>) => o.rutor.filter(q => q.hus && q.vid.startsWith('forrad ')).map(q => q.plats.split(' ')[0]).join('; ');
+        ut.push([`ett förrådshus som byggts ut har hela sitt golv som lagerplats (${forr(mindre)})`, hus >= 0 && forr(mindre) !== '' && forr(mindre) === forr(efter)]);
+        // ett minne från före steget: allt räknas ut ur det som står, som förut
+        const larm: string[] = []; SIM.vacktLarm.lyss = (typ, text) => { larm.push(`${typ}: ${text}`); };
+        const gb = vack(m => { delete m.rutor; delete m.atgang; }), gammalt = fastaRutor(gb); delete SIM.vacktLarm.lyss;
+        ut.push([`ett äldre minne utan rutorna väcks: ${gammalt.rutor.length} rutor räknas ut ur stationerna och husen som står (${larm.join('; ') || 'vakten är tyst'})`, gammalt.rutor.length > 0 && !gb.actForbruk && gammalt.rutor.every(q => q.vid !== '?') && !larm.length]);
+      } finally { SIM.slumpSkift.n = skift0; }
+    }
+    ut.push([`${hogar.length - flyttade.length} av ${hogar.length} högar vid stationerna ute ligger på samma ruta när byn väcks igen${flyttade.length ? ` (inte: ${flyttade.join('; ')})` : ''}`, hogar.length > 0 && !flyttade.length]);
+    return ut;
+  },
+};
+
 SCENARIER.aterbygge = {
   lang: true,
   text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök. Steg 16.3.453: stationerna minns också, så tre väckningar i rad utan tid emellan ger samma folk, samma hus och samma stationer på samma platser, och en by som vuxit eller lärt sig en teknik får det nya medan det gamla står kvar. Steg 16.3.482: förrådets saker minns också, och nästa väckning börjar från dem med det byn använt och skaffat sedan dess, och med det som plundrats, handlats och getts medan byn var väckt',

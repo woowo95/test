@@ -9,17 +9,17 @@
 // registret. Byggarna står i filerna nedan.
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
-import { BYGGNADER, type Byggnad, Fn, HUS, arHem, stationensHyllor, verkstadPlats, FN } from './byggnader';
-import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite, delarAv, stationerOf, stationRutor, storlek, allmanInne, isKlar, type Station, stationRyms } from './stationer';
+import { BYGGNADER, type Byggnad, Fn, HUS, arHem, lagerVidStation, stationensHyllor, verkstadPlats, FN } from './byggnader';
+import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite, delarAv, stationerOf, stationRutor, storlek, allmanInne, isKlar, type Station, stationAt, stationRyms } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar, tingVarde } from './varde';
 import { radMatVarde, minnsSlag, radMaten, radSaker, radVaror, sakerIGrupp, sakGrupp, VACKSAK, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { isFood, isTool, SAKER } from './saker';
-import { isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf, zonesOf } from './lager';
+import { isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf, zoneAt, zonesOf, type Zone } from './lager';
 import { newTing, tingOf } from './agande';
 import { planeraHus, platsRunt } from './byggplan';
-import { bitsOf, housesOf, Hus, husRutor, iHusRek, roofed, touch } from './byggnad';
+import { bitsOf, housesOf, Hus, husRutor, iHusRek, roofed, roomAt, touch } from './byggnad';
 import { bedFor, bitFardig, workOn } from './bygg';
 import { groundOf, utanBuskar } from './mark';
 import { tabortBuske } from './buskar';
@@ -561,6 +561,30 @@ function slitHusen(b: State, bort: number) {
   for (const q of bitsOf(b)) q.c = Math.min(q.c, Math.max(VACKT.husSlitna, q.c * kvar));
   touch(b);
 }
+// lagerplatserna vid stationerna och i husen där de låg när byn somnade (steg 16.3.597), innan nya räknas ut. Är stationen eller huset borta,
+// flyttat, utbyggt eller något annat, eller rutan inte ledig, läggs platsen inte tillbaka: då räknas den ut som förut (stationensHyllor)
+function minnetsRutor(b: State, minne: VacktMinne) {
+  if (minne.atgang) b.actForbruk = structuredClone(minne.atgang);
+  const zs = zonesOf(b);
+  for (const { vid, agd, ...z } of minne.rutor ?? []) {
+    const t = 'k' in vid ? stationerOf(b).find(q => q.k === vid.k && q.x === vid.x && q.y === vid.y && isKlar(q) && !q.inne) : undefined;
+    if (t && lagerVidStation(b, t)(z.x, z.y)) zs.push({ ...z, stn: t.id });
+    const h = 'k' in vid ? undefined : housesOf(b).find(q => q.klar !== undefined && q.fn === vid.fn && q.x === vid.x && q.y === vid.y && q.w === vid.w && q.h === vid.h);
+    if (!h) { changed(b); continue; }
+    const ny: Zone = { ...z, hus: h.id, ...(agd && h.ag !== undefined ? { ag: h.ag } : {}) }, i = zs.findIndex(q => q.hus === h.id && q.x === z.x && q.y === z.y); // förrådshuset har redan sin plats: den får sorten den hade
+    if (i >= 0) zs[i] = ny;
+    else if (husPlatsLedig(b, h, ny)) zs.push(ny);
+    changed(b);
+  }
+}
+// lagerplatsen z får plats på golvet i huset h: ingen annan lagerplats ligger där, och ingen station utom möbeln platsen vill ha
+function husPlatsLedig(b: State, h: Hus, z: Zone) {
+  for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+    const t = stationAt(b, x, y);
+    if (roomAt(b, x, y)?.hus !== h.id || zoneAt(b, x, y) >= 0 || t && t.k !== z.mobel && !z.rum) return false;
+  }
+  return true;
+}
 // förrådet ur minnesbilden (steg 16.3.482): allt byn minns läggs ut, varje hög där den låg och före allt annat, och bara det raden själv
 // ändrats sedan dess (r.tal och r.varor nu mot minnesbildens, som saknar det världen gjort mot byn medan den var väckt) tas bort eller dras nytt. Byns egna värden (djuren, husen och fröna) byggs
 // om ur raden och blir inte exakt desamma. Den skillnaden är ingen förbrukning och tas aldrig ur de andra sakerna: bara den del av radens ändring som djuren och husen själva följt med i räknas dem till godo
@@ -569,7 +593,8 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   dra: (g: VarugruppId, budget: number, per: (k: string) => number, ryms: (k: string, kvar: number) => number, vikt: (l: string[], kvar: number) => (k: string) => number) => void;
 }) {
   const { varor, ovriga, agare } = m, tal = minne.tal ?? r.tal, gruppen = (k: string) => ovriga.find(g => g === sakGrupp(k)) ?? 'redskap';
-  stationensHyllor(b); // lagerplatserna vid stationerna, som byn annars gör inom en timme: där låg en del av högarna
+  minnetsRutor(b, minne);
+  stationensHyllor(b); // lagerplatserna vid stationerna som byn inte minns, som den annars gör inom en timme: där låg en del av högarna
   // tingen byn redan har är en del av dem den minns
   const finns = new Map<string, number>();
   const minns = minne.saker!.filter(([k]) => minnsSlag(k)).map((q): MinnesSak => {
