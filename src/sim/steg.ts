@@ -742,7 +742,7 @@ export const TAKTER: Takt[] = [
   } },
   // förlossningen tar några minuter (FORLOPP), så barnet kommer i det slag då tiden är ute, före det var och en gör (steg 16.3.250)
   { namn: 'förlossningarna', sek: 0, fn: (s, _dt, c) => { for (const p of c.ppl) if (alive(p) && forlossKlar(s, p)) birth(s, p); } },
-  { namn: 'bristen efter ett bygge', sek: 0, fn: s => bristEfterBygge(s) }, // projektens brist räknas om när något byggts eller en sten brutits sedan sist, före valen (projekt.ts, steg 16.3.492)
+  { namn: 'bristen efter ett bygge', sek: 0, fn: s => bristEfterBygge(s) }, // projektens brist räknas om när något byggts, en sten brutits eller ett redskap gjorts eller gått sönder sedan sist, före valen (projekt.ts, steg 16.3.492 och 16.3.598)
   // det var och en gör: alla en bit i taget, sida vid sida. Den som står still vid ett arbete räknas inte förrän arbetet är
   // klart, KLOCKA.arbetsBit sekunder gått eller något nytt händer (vantar, steg 10.2.21); då räknas hela tiden på en gång
   { namn: 'aktiviteterna', sek: 0, fn: (s, dt, c) => {
