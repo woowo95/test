@@ -2857,7 +2857,10 @@ export function matStrid(n = 3, seeds = [6, 7, 8, 9]) {
         const k = g.st.kampar.filter(q => q.lage === 'strid' && !g.fri?.includes(q.pid ?? -1)); for (const q of k) if (q.pid !== undefined) iSt.set(q.pid, q);
         m.sek++; if (g.st.t > MAL_VALT) m.valt++;
         for (const a of k) { let nn = 0; for (const b of k) if (a !== b) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d <= 2) nn++; if (a.id < b.id) { m.par++; if (d < 0.75) m.nara++; } } m.tatt = Math.max(m.tatt, nn + 1); if (nn + 1 >= 7) m.tattMax++;
-          const o = g.st.kampar.find(q => q.id === a.mal); if (o && !a.hjalp && !a.backar && !a.ledare && !["fiskespjut","flintspjut","jarnspjut","bage","slunga","sten"].includes(a.vapen) && g.st.t > 15) { m.stridande++; if (Math.hypot(a.x - o.x, a.y - o.y) > 4) m.langt++; } }
+          const o = g.st.kampar.find(q => q.id === a.mal); if (o && !a.hjalp && !a.backar && !a.ledare && !["fiskespjut","flintspjut","jarnspjut","bage","slunga","sten"].includes(a.vapen) && g.st.t > 15) { m.stridande++; const d = Math.hypot(a.x - o.x, a.y - o.y), b = fore.get(a.pid ?? -1);
+            // den som är på väg till sitt mål, till exempel när det förra fallit, räknas inte: steget tog hen närmare målet, eller hen går vägen runt dem som står emellan. Den som står still räknas alltid (steg 16.3.477)
+            const paVag = b && Math.hypot(a.x - b.x, a.y - b.y) > 0.02 && (a.runtP || Math.hypot(b.x - o.x, b.y - o.y) > d);
+            if (d > 4 && !paVag) m.langt++; } }
       }
       for (const p of s.people.filter(q => q.died === undefined && (iSt.has(q.id) || q.gast))) {
         const k = iSt.get(p.id), b = fore.get(p.id), mal = k ? 'k' + k.mal : `${p.task?.act}:${Math.round(p.task?.tx ?? 0)},${Math.round(p.task?.ty ?? 0)}`;
@@ -2888,7 +2891,7 @@ SCENARIER.stridplats = {
     const ids = SIM.rovarna(s, f).map(q => q.id), iBild = gaster(s.now).map(g => g.id);
     return [
       [`kämparna står inte på varandra (${m.nara} av ${m.par} par närmare än 0,75 ruta)`, m.par > 100 && m.nara <= m.par * 0.002],
-      [`den som slåss står vid sin motståndare (${m.langt} av ${m.stridande} gånger längre bort än fyra rutor)`, m.stridande > 100 && m.langt <= m.stridande * 0.005],
+      [`den som slåss står vid sin motståndare (${m.langt} av ${m.stridande} gånger längre bort än fyra rutor utan att vara på väg dit)`, m.stridande > 100 && m.langt <= m.stridande * 0.005],
       [`alla åtta namnen syns och inga täcker varandra (${syns.size}, ${tacker})`, syns.size === 8 && tacker === 0],
       ['rövaren i bilden är personen i striden', ids.length === 3 && ids.every(id => iBild.includes(id))],
     ];

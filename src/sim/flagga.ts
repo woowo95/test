@@ -7,7 +7,7 @@
 // Byns flagga är s.flagga när banret vävts (steg 15.5.12: banret vävs med flaggan som den ser ut då), annars räknas den nu.
 // Byarna i världen får sin flagga på samma sätt ur världens frö och radens nummer, tron och kunskapen (radFlagga).
 // Bilden (16 punkter per ruta, platshållare tills Björn valt i bildstilen) ritas i ui/flaggbild.ts.
-import type { State } from './typer';
+import { hemRad, type State } from './typer';
 import type { Varlden } from './varlden';
 import type { VarldRad } from './radtal';
 import { hash3 } from './slump';
@@ -133,8 +133,11 @@ export function flaggVaxter(s: State): Record<string, number> {
 export const flaggVaxterFinns = (s: State) => Object.entries(flaggVaxter(s)).every(([k, n]) => iForradet(s, k) >= n);
 // huvudbyns flagga nu (utan banret): de valda färgerna vars växter finns i förrådet. valda = färgerna som redan är valda
 export const flaggaNu = (s: State, valda = flaggVal(s)): Flagga => satt(s.seed, BYFLAGGA, flaggMotiv(s), valda.filter(f => !!badVaxter(s, f, false)));
-// huvudbyns flagga: den på banret som vävts senast, annars som den skulle vävas nu
-export const byFlagga = (s: State): Flagga => s.flagga ?? flaggaNu(s);
+// byns flagga: den på banret som vävts senast, annars som den skulle vävas nu; en väckt by har radens (steg 16.3.538)
+export function byFlagga(s: State): Flagga {
+  const vl = s.varld, r = s.vackt === undefined ? undefined : vl?.rader?.find(x => x.nr === s.vackt);
+  return s.flagga ?? (vl && r ? radFlagga(vl, r) : flaggaNu(s));
+}
 
 // en by i världens flagga, ur världens frö och radens nummer, och motivet ur orden i trons namn (raden minns inget mer)
 export function radFlagga(vl: Varlden, r: VarldRad): Flagga {
@@ -142,11 +145,11 @@ export function radFlagga(vl: Varlden, r: VarldRad): Flagga {
   const farger = r.tek.includes('fargning') ? BADFARGER : [];
   return satt(vl.fro, r.nr, kand, valjFarger(vl.fro, r.nr, farger));
 }
-// flaggan för världsplatsen nr: huvudbyns egen, annars radens
+// flaggan för världsplatsen nr: byns egen, annars radens. Huvudbyns flagga finns bara i huvudbyn: i en väckt by ges s = huvudbyn
 export function platsFlagga(s: State, nr: number): Flagga | undefined {
   const vl = s.varld, p = vl?.platser?.find(q => q.nr === nr);
   if (!vl || p?.by === undefined) return undefined;
-  if (p.by === vl.huvud) return byFlagga(s);
+  if (p.by === hemRad(s)) return byFlagga(s);
   const r = vl.rader?.find(x => x.nr === p.by);
   return r ? radFlagga(vl, r) : undefined;
 }
@@ -154,7 +157,7 @@ export function platsFlagga(s: State, nr: number): Flagga | undefined {
 export function radensFlagga(s: State, nr: number): Flagga | undefined {
   const vl = s.varld;
   if (!vl) return undefined;
-  if (nr === vl.huvud) return byFlagga(s);
+  if (nr === hemRad(s)) return byFlagga(s);
   const r = vl.rader?.find(x => x.nr === nr);
   return r ? radFlagga(vl, r) : undefined;
 }

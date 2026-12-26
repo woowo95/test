@@ -7,7 +7,7 @@
 // ser ut när det vävs (flaggaNu i flagga.ts), och den blir byns flagga (s.flagga).
 import { balans } from './balans';
 import { tingNas } from './lager';
-import { DAY, HOUR, type Person, type State } from './typer';
+import { DAY, hemRad, HOUR, type Person, type State } from './typer';
 import { type Ting, allaTing, halvOf, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
 import { flaggaNu, flaggText, flaggVal, flaggVaxter, flaggVaxterFinns, radFlagga } from './flagga';
@@ -91,10 +91,10 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
   const vem = radensNamn(s, av), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog byns baner.`;
   log(s, text, 'world'); kronikaBer(s, 'k_banerTaget', t.id, { fiende: vem ? `krigarna från ${vem}` : 'fienden' }); notis(s, 'motgang', text);
   for (const p of living(s)) if (!p.gast) { tanke(p, 'banerSkam', s.now, { v: BANER.skam, tid: BANER.skamTim * HOUR }); upplev(s, p, 'banerTaget'); } // och skammen minns (steg 16.1.135)
-  const vl = s.varld;
-  if (vl && vl.huvud !== undefined && av !== undefined && av !== vl.huvud) {
-    varldHandelse(vl, 'baner', s.now, { by: av, mot: vl.huvud });
-    byHandelse(vl, 'banerTaget', av, vl.huvud); // byns syn på dem som tog det sjunker
+  const vl = s.varld, hem = hemRad(s);
+  if (vl && hem !== undefined && av !== undefined && av !== hem) {
+    varldHandelse(vl, 'baner', s.now, { by: av, mot: hem });
+    byHandelse(vl, 'banerTaget', av, hem); // byns syn på dem som tog det sjunker
   }
 }
 // ett byte som byn själv tagit togs tillbaka av byn det kom ifrån
@@ -106,7 +106,7 @@ function trofeForlorad(s: State, t: Ting) {
 // byn tog banret t i strid från byn fran (radens nummer); utan t ett nytt baner med den byns flagga. Är det byns eget baner
 // som tagits tillbaka hänger det som förut
 export function banerTrofe(s: State, fran: number | undefined, t?: Ting, p?: Person): Ting {
-  const vl = s.varld, egen = !!t && t.trofe === undefined && !!t.flagga && fran === vl?.huvud;
+  const vl = s.varld, hem = hemRad(s), egen = !!t && t.trofe === undefined && !!t.flagga && fran === hem;
   if (!t) {
     const r = fran === undefined ? undefined : vl?.rader?.find(x => x.nr === fran);
     t = newTing(s, 'baner', 1, BYN);
@@ -119,9 +119,9 @@ export function banerTrofe(s: State, fran: number | undefined, t?: Ting, p?: Per
   const vem = radensNamn(s, fran), text = `${p ? `${p.name} tog` : 'Byn tog'} banret från ${vem ?? 'fienden'}${t.flagga ? `: ${flaggText(t.flagga).toLowerCase()}` : ''}. Det hänger nu i byn.`;
   log(s, text, 'world', p ? [p.id] : []);
   kronikaBer(s, 'k_banerByte', t.id, { vem: p?.name ?? 'byn', fran: vem ?? 'fienden', flagga: t.flagga ? `: ${flaggText(t.flagga).toLowerCase()}` : '' });
-  if (vl && vl.huvud !== undefined && fran !== undefined && fran !== vl.huvud) {
-    varldHandelse(vl, 'baner', s.now, { by: vl.huvud, mot: fran });
-    byHandelse(vl, 'banerTaget', vl.huvud, fran); // förlorarnas syn på byn sjunker
+  if (vl && hem !== undefined && fran !== undefined && fran !== hem) {
+    varldHandelse(vl, 'baner', s.now, { by: hem, mot: fran });
+    byHandelse(vl, 'banerTaget', hem, fran); // förlorarnas syn på byn sjunker
   }
   return t;
 }
@@ -154,7 +154,7 @@ ATERTAGET.baner = (s, t) => { if (t.trofe === undefined) tillByn(s, t); };
 function tillByn(s: State, t: Ting, p?: Person) {
   s.gastTing = (s.gastTing ?? []).filter(q => q !== t);
   const nt = newTing(s, 'baner', t.c, BYN); nt.flagga = t.flagga; if (t.q !== undefined) nt.q = t.q; if (t.fargMal) nt.fargMal = [...t.fargMal];
-  return banerTrofe(s, t.trofe ?? s.varld?.huvud, nt, p);
+  return banerTrofe(s, t.trofe ?? hemRad(s), nt, p);
 }
 
 // ---------- merkesmannen (steg 15.5.13, Striden i detalj: Merkesmannen) ----------

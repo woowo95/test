@@ -1,0 +1,70 @@
+### rott-54265861
+FEL  kalender (29 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+     ✗ nattens vaktpass börjar på natten och slutar till kl. 7 (pass som började kl. 21, 3, 6, 22, 4, 19; 1 slag med vakt på dagen), aldrig fler än hotet kräver (högst 1, 0 gånger för många), och första natten har en vakt
+     ✓ första vårtiden är 13 dagar (7–13)
+     ✓ varje tidsålder börjar en måndag kl. 00
+     ✓ efter vårtiden kommer sommar, dag 1 av 7 (Sommartid, dag 1 av 7)
+     ✓ ett år går vid midnatt (år 13 → 14)
+     ✓ en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst 5.5 dygn)
+### gront-9e83231b
+OK   kalender (34 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+### förslaget, rattad klocka, slumpföljd 5
+OK   kalender (34 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+### förslaget, rattad klocka, slumpföljd 1
+OK   kalender (48 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+### förslaget, rattad klocka, slumpföljd 2
+OK   kalender (29 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+### förslaget, rattad klocka, slumpföljd 3
+OK   kalender (28 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+### förslaget, rattad klocka, slumpföljd 4
+OK   kalender (34 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+### förslaget, rattad klocka, slumpföljd 6
+OK   kalender (20 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+### förslaget, gammal klocka, slumpföljd 5
+FEL  kalender (39 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+     ✗ nattens vaktpass börjar på natten och slutar till kl. 7 (pass som började kl. 21, 5, 5, 19, 21, 0, 5, 19; 1 slag med vakt på dagen), aldrig fler än hotet kräver (högst 1, 0 gånger för många), och första natten har en vakt
+     ✓ första vårtiden är 13 dagar (7–13)
+     ✓ varje tidsålder börjar en måndag kl. 00
+     ✓ efter vårtiden kommer sommar, dag 1 av 7 (Sommartid, dag 1 av 7)
+     ✓ ett år går vid midnatt (år 13 → 14)
+     ✓ en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst 5.5 dygn)
+### förslaget, gammal klocka, slumpföljd 1
+FEL  kalender (48 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+     ✗ nattens vaktpass börjar på natten och slutar till kl. 7 (pass som började kl. 21, 2, 20, 3, 20, 2, 6, 19; 2 slag med vakt på dagen), aldrig fler än hotet kräver (högst 1, 0 gånger för många), och första natten har en vakt
+     ✓ första vårtiden är 13 dagar (7–13)
+     ✓ varje tidsålder börjar en måndag kl. 00
+     ✓ efter vårtiden kommer sommar, dag 1 av 7 (Sommartid, dag 1 av 7)
+     ✓ ett år går vid midnatt (år 13 → 14)
+     ✓ en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst 5.5 dygn)
+### förslaget, gammal klocka, slumpföljd 2
+FEL  kalender (52 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+     ✗ nattens vaktpass börjar på natten och slutar till kl. 7 (pass som började kl. 21, 3, 2, 6, 19, 20, 1, 20; 1 slag med vakt på dagen), aldrig fler än hotet kräver (högst 1, 0 gånger för många), och första natten har en vakt
+     ✓ första vårtiden är 13 dagar (7–13)
+     ✓ varje tidsålder börjar en måndag kl. 00
+     ✓ efter vårtiden kommer sommar, dag 1 av 7 (Sommartid, dag 1 av 7)
+     ✓ ett år går vid midnatt (år 13 → 14)
+     ✓ en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst 5.5 dygn)
+### förslaget, gammal klocka, slumpföljd 3
+FEL  kalender (34 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+     ✗ nattens vaktpass börjar på natten och slutar till kl. 7 (pass som började kl. 21, 3, 6, 23, 5, 19, 19, 3, 4, 19; 3 slag med vakt på dagen), aldrig fler än hotet kräver (högst 1, 0 gånger för många), och första natten har en vakt
+     ✓ första vårtiden är 13 dagar (7–13)
+     ✓ varje tidsålder börjar en måndag kl. 00
+     ✓ efter vårtiden kommer sommar, dag 1 av 7 (Sommartid, dag 1 av 7)
+     ✓ ett år går vid midnatt (år 13 → 14)
+     ✓ en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst 5.5 dygn)
+### förslaget, gammal klocka, slumpföljd 4
+FEL  kalender (31 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+     ✗ nattens vaktpass börjar på natten och slutar till kl. 7 (pass som började kl. 21, 1, 5, 1, 20, 2, 19; 1 slag med vakt på dagen), aldrig fler än hotet kräver (högst 1, 0 gånger för många), och första natten har en vakt
+     ✓ första vårtiden är 13 dagar (7–13)
+     ✓ varje tidsålder börjar en måndag kl. 00
+     ✓ efter vårtiden kommer sommar, dag 1 av 7 (Sommartid, dag 1 av 7)
+     ✓ ett år går vid midnatt (år 13 → 14)
+     ✓ en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst 5.5 dygn)
+### förslaget, gammal klocka, slumpföljd 6
+FEL  kalender (18 s): Tidsåldrarna följer kalendern: de börjar en måndag kl. 00, en ny by får en längre första vårtid och en gammal by kommer i fas
+     ✗ nattens vaktpass börjar på natten och slutar till kl. 7 (pass som började kl. 21, 3, 4, 19, 23, 3; 1 slag med vakt på dagen), aldrig fler än hotet kräver (högst 1, 0 gånger för många), och första natten har en vakt
+     ✓ första vårtiden är 13 dagar (7–13)
+     ✓ varje tidsålder börjar en måndag kl. 00
+     ✓ efter vårtiden kommer sommar, dag 1 av 7 (Sommartid, dag 1 av 7)
+     ✓ ett år går vid midnatt (år 13 → 14)
+     ✓ en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst 5.5 dygn)

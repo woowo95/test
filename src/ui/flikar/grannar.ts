@@ -1,4 +1,4 @@
-import { alive, bynsUppdrag, fastaI, hp, radNr, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, nattBorjade, sakNamn, timeLabel } from '../../sim';
+import { alive, bynsGrannar, bynsUppdrag, fastaI, hp, radNr, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, nattBorjade, hemRad, sakNamn, timeLabel } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { delRad, esc, hjalpKnapp, hjalpText, kronikaLank, omUngefar, pLink, mittStapel } from '../hjalp';
 import { s, ui } from '../lage';
@@ -14,7 +14,7 @@ const hallBar = (v: number) => mittStapel(v / 100, ` hall${v < 0 ? ' neg' : ''}`
 const hallText = () => `<p class="muted small">Hållningen är hur klanen ser på byn, från fientlig till vänlig. Den blir vänligare när byn byter med klanens handlare och när en främling från klanen får stanna, och fientligare när handlaren märker att byn lurat hen, när en främling visas bort och när klanens rövare dör vid byn. Med åren glöms det, och hållningen går tillbaka mot det neutrala.</p>
   <p class="muted small">En klan som är för fientlig skickar ingen handlare, och rövarna kommer från den klan som tycker sämst om byn. Vakten håller sig vaken om natten och väcker byn när rövare kommer.</p>`;
 function grannarHtml() {
-  const k = klanerOf(s);
+  const k = bynsGrannar(s);
   if (!k.length) return '<p class="muted">Byn känner inga grannar.</p>';
   // en ruta per klan med namnet överst i mitten, som påbuden i Styre (steg 4.5.4.2)
   return `<div class="rutor">${k.map(c => {
@@ -42,7 +42,7 @@ function handlareHtml() {
   if (!n && !h) return '<p class="muted">Ingen handlare har kommit än.</p>';
   const nu = h ? `<p>${iconImg('handlare', 16)} ${pLink(hp(s, h))} från ${esc(hp(s, h).gast!.hem!)} ${h.fas === 'kommer' ? 'är på väg hit' : h.fas === 'gar' ? 'går hem' : 'är här'}.</p>` : '';
   // handlarna som byarna skickat och som är på väg (steg 11.6.8): byn och när hen är framme
-  const vl = s.varld, pa = (vl?.farder ?? []).filter(f => f.handlare && f.t2 === undefined && f.t1 > s.now);
+  const vl = s.varld, pa = (vl?.farder ?? []).filter(f => f.handlare && f.till === hemRad(s) && f.t2 === undefined && f.t1 > s.now);
   const nasta = pa.map(f => `<p title="${esc(timeLabel(s, f.t1))}">${iconImg('handlare', 16)} En handlare från ${esc(vl!.rader?.find(r => r.nr === f.fran)?.namn ?? 'en by')} är på väg, framme om ungefär ${esc(omUngefar(f.t1 - s.now))}.</p>`).join('');
   return `${nu}${nasta}<h4>Sedan byn grundades</h4><dl class="kv smal"><dt>Handlare som kommit</dt><dd>${n}</dd></dl><p>${kronikaLank('grannar', 'Bytena i krönikan')}</p>`;
 }
