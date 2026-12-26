@@ -572,7 +572,7 @@ KARARBETEN.recept = s => PROJEKT_LIST.flatMap(k => { return PROJEKT[k].kar?.(s) 
 // receptets minuter
 const MED_KO = new Map<string, boolean>();
 koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
-// arbetet som väntar på handlingarna acts, i minuter. Stationerna frågar för det som görs där, redskapen för det de används till (vantarPa)
+// arbetet som väntar på handlingarna acts, i minuter. Stationerna frågar för det som görs där, redskapen för det de används till (arbTimmar)
 function vantarMin(s: State, acts: readonly string[]) {
   // för varje projekt som görs med handlingen (projektets ko, steg 12.1.212) de omgångar som saknas gånger minuterna, så att tjugo
   // rockar som fattas väger tjugo gånger mer än en
