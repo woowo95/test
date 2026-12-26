@@ -1130,7 +1130,9 @@ function takeOwn(s: State, k: string, n: number, p?: Person, common = false, fra
     const list = bs ? [bs, ...lager.filter(a => !(ut?.torr && a.blot))] : lager.filter(a => !(ut?.torr && a.blot)), shares: Del = { [BYN]: 0 };
     if (dold) for (const a of list) shares[BYN] += a.dold!; // det gömda är byns
     else for (const a of list) { shares[BYN] += a.n - sumOf(a.ag); addDel(shares, a.ag); }
-    const brutet = (o: number) => !ut?.hela && (!handen || o === p?.id); // det påbörjade p kommer åt
+    // det påbörjade som används: ur händerna bara ens eget och deras som har något i bördan, så att resten av en bruten sak aldrig ger dem mer än en hel
+    const iLasten = new Set(handen && bs ? Object.keys(shares).map(Number).filter(o => shares[o] > 1e-9) : []);
+    const brutet = (o: number) => !ut?.hela && (!handen || o === p?.id || iLasten.has(o));
     for (const o in s.delar ?? {}) if (brutet(+o)) { const v = pabörjat(s, +o, k); if (v > 0 && (+o === BYN || !dold)) shares[+o] = (shares[+o] ?? 0) + v; }
     for (const [o, want] of takeOrder(s, p, shares, n, common, fran)) {
       const b = pabörjat(s, o, k), u = brutet(o) ? Math.min(want, b) : 0, r = want - u;
