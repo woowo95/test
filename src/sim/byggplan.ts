@@ -1390,10 +1390,11 @@ export function stepByggplan(s: State) {
 export function planLager(s: State) {
   if (!lagerBehov(s)) return;
   const ppl = living(s), hus = ppl.some(p => canBuildWalls(p, s)) && BYGGNADER.forrad.akut(s).v > 0;
-  if ((hus && housesOf(s).some(h => h.fn === 'forrad' && !h.klar)) || hyllaPaVag(s)) return; // det som byggs tar det
+  // det som byggs tar det, men maten som ligger utanför förrådet väntar inte på det: ingen kan äta den så länge (steg 16.3.593)
+  if (((hus && housesOf(s).some(h => h.fn === 'forrad' && !h.klar)) || hyllaPaVag(s)) && utanPlatsSkadas(s).every(a => isStored(s, a.x, a.y))) return;
   const sok = byggSok(s), planTar = hus && !upptagen(s, -1) && s.now >= (sok[ALLA_BYGGEN] ?? 0) && s.now >= (sok['forrad:-1'] ?? 0) && byggbehov(s).some(b => b.fn === 'forrad' && b.a.ag === undefined && b.a.tro === undefined && moget(s, b));
   const a = BYGGNADER.forrad.akut(s), u: ByggBehov = { fn: 'forrad', a: { ...a, v: Math.max(a.v, 1e-6), plats: Math.max(a.plats, 1) }, sc: 0 };
-  const med = ['lagerStorreA', 'lagerNyA', 'hyllaA', ...(planTar ? ['byggaUt', 'nyttHus'] : [])];
+  const med = ['lagerStorreA', 'lagerNyA', ...(hyllaPaVag(s) ? [] : ['hyllaA']), ...(planTar ? ['byggaUt', 'nyttHus'] : [])];
   const f = valj(s, u, byggbart(s).okAt, Object.keys(ATGARDER).filter(k => !med.includes(k)));
   if (!f) { if (!lagerStorre(s)) lagerNy(s); return; }
   if (f.at === 'lagerStorreA' || f.at === 'lagerNyA' || f.at === 'hyllaA') utfor(s, f, u, [], ppl);
