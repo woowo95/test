@@ -3545,7 +3545,7 @@ SCENARIER.rovarhus = {
       if (SIM.isWall(s, hx + qx, hy + qy)) continue;
       const [fran, till] = ut ? [inne, ute] : [ute, inne]; q.x = hx + qx; q.y = hy + qy; antal++;
       r.x = hx + fran[0]!; r.y = hy + fran[1]!; r.gast = { sort: 'rovare', fil } as SIM.Person['gast'];
-      let tid = 0; while (tid < 300 && SIM.gaMot(s, r, hx + till[0]!, hy + till[1]!, 0.25, s.now) > 0) tid += 0.25;
+      let tid = 0; while (tid < 300 && SIM.gaMot(s, r, hx + till[0]!, hy + till[1]!, 0.25, s.now) !== 0) tid += 0.25; // framme är 0; −1 är ingen väg
       if (tid >= 300) kvar++;
     }
     return [[`alla tar något (${rader.join('; ')})`, alla], ['ingen står kvar i samma ruta', fast], ['gänget går inom några minuter', gick], [`rövaren kommer förbi den som står vid dörren (${kvar} av ${antal} gånger var hen kvar efter fem minuter)`, antal > 2000 && kvar === 0]];
