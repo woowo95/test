@@ -18650,7 +18650,8 @@ SCENARIER.framme = {
         let gick = 0, pack = 0, hemma = false; const satta = new Set<number>();
         utanHandelser(() => { for (let h = 0; h < 8 * 24 && vl.farder!.includes(f); h++) {
           for (const g of s.people) if (g.gast?.fard === f.id && !satta.has(g.id)) { satta.add(g.id); for (const p of living(s)) SIM.getRel(s, p, g).op = o.op ?? rel; }
-          vl.farder = vl.farder!.filter(x => x === f); setMat(s, { torrkott: 400 }); kor(s, 1);
+          vl.farder = vl.farder!.filter(x => x === f);
+          if (f.gar === 'hem') { s.now += HOUR; SIM.varldTill(s, s.now); } else { setMat(s, { torrkott: 400 }); kor(s, 1); } // på vägen hem räcker det med världen
           if (!gick && f.gar === 'hem') { gick = s.now; pack = SIM.FOOD.reduce((a, k) => a + (f.pack![k] ?? 0), 0); }
           if (!vl.farder!.includes(f)) hemma = !!f.folk?.length && nu('fard svalt ihjäl') === 0;
         } });
