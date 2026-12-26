@@ -1660,6 +1660,7 @@ SCENARIER.gastort = {
       const ratt = vet.length > 1 && vet.length <= SIM.ORT.max && vet.every(l => SIM.radKanner(b.varld!, rad, l.a) === l.v && l.t === b.now);
       const q = SIM.living(b).find(x => SIM.ageOf(x, b.now) >= 18);
       if (q) q.lardomar = q.lardomar?.filter(l => l.k !== 'ort'); // en bybo som inte hört talas om någon by i världen
+      if (g && q) Object.assign(g, { x: q.x + 0.8, y: q.y }); // de står nära varandra och hör varandra
       let n = 0;
       if (g && q) for (; n < 600 && SIM.ortNiva(q, nr) === undefined; n++) SIM.converse(b, g, [q]);
       const l = q?.lardomar?.find(x => x.k === 'ort' && x.a === nr), hort = !!l && l.src === g?.id && l.v === SIM.O_KANT;
@@ -1706,6 +1707,7 @@ SCENARIER.gastort = {
       q.lardomar = q.lardomar?.filter(l => l.k !== 'ort');
       let n = 0;
       SIM.useMap(bv);
+      Object.assign(g[0]!, { x: q.x + 0.8, y: q.y });
       for (; n < 600 && SIM.ortNiva(q, hb.nr) === undefined; n++) SIM.converse(bv, g[0]!, [q]);
       SIM.useMap(h);
       const l = orter(q).find(x => x.a === hb.nr), bas0 = g.map(x => orter(x).map(y => y.a).filter(a => a !== hb.nr).join());
