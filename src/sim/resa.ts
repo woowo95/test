@@ -685,8 +685,8 @@ function sallskapLager(s: State, sl: Sallskap, packat?: Record<string, number>, 
   }
   const vo = { rutor: vd.rutor, t0: s.now, fart, n, stanna: stannarFor(sl) * 24, hem: true, fs, halsa: Math.min(1, ...folk.map(p => p.health)), utan: Math.max(0, n - RESA.talt * Math.floor(pack.talt ?? 0)) / n, forlust: fl.tim, matForlust: fl.mat };
   const nod = resNod(s, { n, dygn, behov, pack, vo, fl, vb: vag?.vb, vet: () => letaVet(s, { rutor: vd.rutor, sedda: [ruta], kanda: kandaTrakter(s, led), n, samla: basta(s, sl, 'samla'), t: s.now }) });
-  // behållarna är värda att ha när resan går att överleva med dem
-  const karlHjalper = () => karlIPack(karl) > karlIPack(pack) && vattenLangsVagen(s, { ...vo, mat: behov, klunkar: fullaKlunkar(karl) }, vag?.vb).skada < 1 - 1e-9;
+  // behållarna är värda att ha när resan går att överleva med dem, vare sig de redan finns eller fattas
+  const karlHjalper = () => karlIPack(karl) > 0 && vattenLangsVagen(s, { ...vo, mat: behov, klunkar: fullaKlunkar(karl) }, vag?.vb).skada < 1 - 1e-9;
   return { nod, n, matSaknas, karl, karlHjalper };
 }
 // av behållarna resan behöver (karlFor), de som finns
@@ -2008,7 +2008,7 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
       const b = s.resMatBehov = (s.resMatBehov ?? []).filter(([t]) => t > s.now - DAY), m = matSaknas * Math.min(1, netto / Math.max(1e-9, matSaknas / matPerResenar() / n * RESA.hungerKost)), sist = b[b.length - 1];
       if (sist && sist[0] > s.now - HOUR) sist[1] = Math.max(sist[1], m); else b.push([s.now, m]); // en rad i timmen: det största
     }
-    if (!visning.pa && (bas > 0 || karlHjalper())) karlBehovs(s, karl, far, netto / dygn, netto); // och av behållare för vattnet (steg 16.3.557)
+    if (!visning.pa && karlHjalper()) karlBehovs(s, karl, far, netto / dygn, netto); // och av behållare för vattnet (steg 16.3.557)
     if (bas > 0) ut.push({ mal: q.nr, namn: q.namn, skal, varde: Math.round(varde * 10) / 10, dygn: dygnR, fara: Math.round(fara * 1000) / 1000, varor, kop, ...(uid !== undefined ? { uppdrag: uid } : {}), bas, d: dygn });
   }
   return ut;
