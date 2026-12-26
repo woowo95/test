@@ -516,15 +516,14 @@ const byggaUt: AtgardDef = {
     const hs = housesOf(s).filter(h => h.klar && !h.ut && !fnOf(h).omkring && (b.a.hus !== undefined ? h.id === b.a.hus : b.a.tro !== undefined ? h.tro === b.a.tro && fnId(h) === b.fn : b.a.ag !== undefined ? h.ag === b.a.ag && fnId(h) === b.fn : h.ag === undefined && h.tro === undefined && fnId(h) === b.fn && (!fnOf(h).lager || husInne(h) < HUS.forradMax))); // ett förrådshus byggs ut till sin största storlek (steg 12.1.18)
     const ut: Forslag[] = [], want = onskadPlats(s, b);
     for (const h of hs) for (const r of h.rek) for (const side of ['v', 'o', 'n', 's'] as const) { // varje rektangel av huset kan förlängas (steg 16.3.4)
-      const lodrat = side === 'n' || side === 's', iw = r.w - 2, ih = r.h - 2, inne = husInne(h), ovr = inne - iw * ih;
+      const lodrat = side === 'n' || side === 's', iw = r.w - 2, ih = r.h - 2, ovr = husInne(h) - iw * ih;
       for (let k = 1; k <= HUS.maxSida; k++) {
         const nw = iw + (lodrat ? 0 : k), nh = ih + (lodrat ? k : 0);
         if (Math.min(nw, nh) > HUS.maxSida || Math.max(nw, nh) > HUS.langSida * Math.min(nw, nh) || ovr + nw * nh > BYGG.maxInne || fnOf(h).lager && ovr + nw * nh > HUS.forradMax) break;
-        const f = utbyggnad(s, h, r, side, k, okAt);
+        const f = utbyggnad(s, h, r, side, k, b, okAt);
         if (!f) break;
-        const mer = platsAv(b, ovr + nw * nh) - platsAv(b, inne); // så många fler får plats (personer i ett sovrum, steg 9.2.36)
-        ut.push({ ...f, plats: mer, varde: Math.min(1, mer / Math.max(1, want)) });
-        if (mer >= want) break;
+        ut.push({ ...f, varde: Math.min(1, f.plats / Math.max(1, want)) });
+        if (f.plats >= want) break;
       }
     }
     // en flygel mot en del av en yttervägg (steg 16.3.8): ett rum till med husets funktion. Ett förrådshus får ingen, eftersom dess
@@ -575,8 +574,15 @@ function flygel(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', t: number
   const oppnas: Andring[] = [{ x: op.x, y: op.y, m: 'oppning' }];
   return { at: 'byggaUt', hus: h, x: R.x, y: R.y, w: R.w, h: R.h, rek: [...h.rek, R], ritning, oppnas, kostnad: ritningKostnad(ritning), varde: 0, plats: 0 };
 }
-// rektangeln r av huset h förlängs k rutor åt sidan side
-function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: number, okAt: (i: number) => boolean): Forslag | undefined {
+// så många fler får plats när rummet r i huset h får nya golvrutor till (personer i ett sovrum, steg 9.2.36): rummet som växer räknas,
+// och ett rum där ingen sover ger inga sovplatser hur stort det än blir (steg 16.3.582)
+function merPlats(s: State, b: ByggBehov, h: Hus, r: Rum | undefined, nya: number) {
+  if (r && sover(b) && !rumFnOf(s, r).sover) return 0;
+  const nu = r ? rumGolv(r).length : husInne(h);
+  return platsAv(b, nu + nya) - platsAv(b, nu);
+}
+// rektangeln r av huset h förlängs k rutor åt sidan side, för behovet u (plats: så många fler får plats)
+function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: number, u: ByggBehov, okAt: (i: number) => boolean): Forslag | undefined {
   const x = side === 'v' ? r.x - k : r.x, y = side === 'n' ? r.y - k : r.y, w = r.w + (side === 'v' || side === 'o' ? k : 0), hh = r.h + (side === 'n' || side === 's' ? k : 0);
   const g = gridOf(s), M = PLATS.husMellan, ritning: Andring[] = [], oppnas: Andring[] = [];
   const nyRuta = (xx: number, yy: number) => !iHusRek(h, xx, yy);
@@ -609,7 +615,7 @@ function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: num
   if (stangerIn(s, x, y, w, hh)) return undefined;
   const e0 = eldPlats(s);
   if (rektAvstand(e0.x, e0.y, x, y, w, hh) < PLAN.utEld) return undefined; // inte närmare elden än så, för röken och gnistorna
-  return { at: 'byggaUt', hus: h, x, y, w, h: hh, rek: h.rek.map(q => q === r ? { x, y, w, h: hh } : q), ritning, oppnas, kostnad: ritningKostnad(ritning) + ritningKostnad(oppnas), varde: 0, plats: k };
+  return { at: 'byggaUt', hus: h, x, y, w, h: hh, rek: h.rek.map(q => q === r ? { x, y, w, h: hh } : q), ritning, oppnas, kostnad: ritningKostnad(ritning) + ritningKostnad(oppnas), varde: 0, plats: merPlats(s, u, h, [...rumBakom][0], k * (ix ? r.h - 2 : r.w - 2)) };
 }
 // ---------- förbättringarna (steg 7.2.10) ----------
 // Byn stannar aldrig: när inget behov är akut föreslår Byggplanen ett bättre golv, ett eget rum åt en växande familj och en
@@ -1507,7 +1513,7 @@ export function valjPoang(s: State, u: ByggBehov, okAt: (i: number) => boolean, 
     const poang = (f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * (1 + PLAN.stegPaslag * d.steg));
     const fs = d.foresla(s, u, okAt).map(f => ({ f, sc: poang(f) })).sort((a, c) => c.sc - a.sc).slice(0, PLAN.perBehov);
     for (const { f, sc } of fs) {
-      if (!ritningOk(s, f, okAt)) continue;
+      if (sc <= 0 || !ritningOk(s, f, okAt)) continue; // det som inte ger behovet något är inget svar på det (steg 16.3.582)
       if (sc > bs) { bs = sc; bast = f; }
     }
   }

@@ -372,6 +372,50 @@ SCENARIER.flygel = {
   },
 };
 
+SCENARIER.byggutsov = {
+  text: 'Steg 16.3.582: ett hus som byggs ut för att någon saknar sovplats får ett större sovrum, inte ett större kök. En familj med kök i huset får ett barn till och saknar en sovplats: huset byggs ut så att alla har plats, och köket är lika stort som förut. Förslagen att förlänga köket ger inga sovplatser, och går bara köket att förlänga byggs inget. Är behovet ett annat än att sova räknas rutorna i rummet som växer',
+  kor: () => {
+    type F = ReturnType<typeof SIM.BYGGATGARDER.byggaUt.foresla>[number];
+    const forl = (s: SIM.State, h: SIM.Hus, b: SIM.ByggBehov) => SIM.BYGGATGARDER.byggaUt.foresla(s, b, () => true).filter(f => f.rek!.length === h.rek.length);
+    const bakom = (s: SIM.State, h: SIM.Hus, f: F) => { const nya = new Set(f.oppnas.map(q => q.y * SIM.W + q.x)); return husRum(s, h).find(r => r.walls.some(i => nya.has(i)))!; }; // rummet som växer
+    const nytt = (barn: number) => {
+      const f = parMedBarn(barn, true), h = SIM.planeraHus(f.s, 'familjehus', { v: 1, plats: f.n, ag: f.a.id })!;
+      byggKlart(f.s, h);
+      // köket ligger i rummet som är billigast att förlänga: det byn skulle välja om den bara såg till husets golv
+      const billig = forl(f.s, h, { fn: 'familjehus', a: { v: 1, plats: 1, ag: f.a.id, hus: h.id }, sc: 0 }).sort((p, q) => p.kostnad - q.kostnad)[0];
+      h.rumFn = undefined; SIM.touch(f.s); SIM.setRumFn(f.s, bakom(f.s, h, billig), 'kok');
+      const rum = (sov: boolean) => husRum(f.s, h).filter(r => !!SIM.rumFnOf(f.s, r).sover === sov), kok = () => rum(false).reduce((n, r) => n + r.tiles.length, 0), sov = () => rum(true).reduce((n, r) => n + SIM.sovplatser(f.s, r), 0);
+      // barn föds tills en saknar plats
+      const folk = () => SIM.familjOf(f.s, f.a.id).length, mor = SIM.living(f.s).find(q => q.sex === 'k' && (q === f.a || q.id === f.a.partner))!, far = SIM.byId(f.s, mor.partner)!;
+      while (folk() <= sov()) { const c = nyInvanare(f.s, 'k', 3); c.mother = mor.id; c.father = far.id; }
+      SIM.touch(f.s);
+      return { ...f, h, rum, kok, sov, folk };
+    };
+    const klart = (b: SIM.State, h: SIM.Hus) => { for (let i = 0; i < 3 && h.ut; i++) byggKlart(b, h); }; // den nya delen, och sedan väggen som öppnas
+    const ut: [string, boolean][] = [];
+    for (const barn of [1, 2, 3]) {
+      const { s, h, kok, sov, folk } = nytt(barn), k0 = kok(), s0 = sov(), u = SIM.BYGGNADER.familjehus.akut(s);
+      const saknar = u.hus === h.id && u.plats === 1, v = SIM.planeraHus(s, 'familjehus', u), pagar = v === h && !!h.ut;
+      klart(s, h);
+      ut.push([`en familj på ${folk()} med ${s0} sovplatser och ett kök på ${k0} rutor saknar en plats och får huset utbyggt (${pagar ? 'ja' : 'nej'}): ${sov()} sovplatser`, saknar && k0 > 0 && pagar && !h.ut && sov() >= folk()]);
+      ut.push([`köket är lika stort som förut (${k0} → ${kok()})`, kok() === k0]);
+    }
+    // förslagen: varje förlängning ger så många sovplatser som huset får när den är byggd, och köket ger inga
+    const n = nytt(1), { s, h } = n, u: SIM.ByggBehov = { fn: 'familjehus', a: SIM.BYGGNADER.familjehus.akut(s), sc: 0 };
+    const iKok = (f: F) => !SIM.rumFnOf(s, bakom(s, h, f)).sover;
+    const alla = forl(s, h, u), kokF = alla.filter(iKok), sovF = alla.filter(f => !iKok(f));
+    ut.push([`de ${kokF.length} förslagen att förlänga köket ger inga sovplatser, och ${sovF.filter(f => f.plats > 0).length} av ${sovF.length} för ett sovrum gör det`, kokF.length > 0 && kokF.every(f => f.plats === 0 && f.varde === 0) && sovF.some(f => f.plats > 0)]);
+    let fel = 0;
+    for (const f of sovF) { const b = SIM.cloneState(s), hb = SIM.husById(b, h.id)!, fore = SIM.husSovPersoner(b, hb); SIM.byggUt(b, { ...f, hus: hb }, SIM.living(b)[0], false); klart(b, hb); if (SIM.husSovPersoner(b, hb) - fore !== f.plats) fel++; }
+    ut.push([`de ${sovF.length} förslagen för ett sovrum ger så många platser som de säger när de är byggda (${fel} gör det inte)`, sovF.length > 0 && fel === 0]);
+    const kokRutor = new Set(kokF.flatMap(f => f.ritning.map(q => q.y * SIM.W + q.x))), bara = SIM.valjPoang(s, u, i => kokRutor.has(i) && !sovF.some(f => f.ritning.some(q => q.y * SIM.W + q.x === i)));
+    ut.push([`går bara köket att förlänga byggs inget (${bara?.f.at ?? 'inget'})`, !bara]);
+    const annat = forl(s, h, { fn: 'verkstad', a: { v: 1, plats: 6, hus: h.id }, sc: 0 }).filter(iKok);
+    ut.push([`för ett behov som inte är att sova ger köket plats, ${annat[0]?.plats ?? 0} rutor`, annat.length > 0 && annat.every(f => f.plats > 0)]);
+    return ut;
+  },
+};
+
 SCENARIER.klining = {
   text: 'Steg 16.3.11: den klinade väggen. Lera på insidan av en timmervägg klinas av den som kan Lerklining, på ungefär fem minuter, och rummet håller värmen bättre. Utan lera i förrådet gräver byn den. En klinad vägg tar eld trögare från en brinnande ruta inne än utifrån, klinan slits och klinas om med en lera, och en vägg som rasar tappar klinan',
   kor: () => {
