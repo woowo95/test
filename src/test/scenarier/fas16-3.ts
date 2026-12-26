@@ -18665,7 +18665,8 @@ SCENARIER.resbrist = {
       const bud = (tek: boolean, mat: number) => {
         const s = SIM.cloneState(s0), vl = s.varld!, r = SIM.radNr(vl, par.r.nr)!, m = SIM.radNr(vl, par.m.nr)!;
         r.tek = r.tek.filter(k => k !== 'vattensack'); if (tek) r.tek.push('vattensack');
-        r.tal.mat = mat; r.hallbar = Math.floor(mat / 2); r.tal.silver = 40; const fore = JSON.stringify([r.tal, r.hallbar]), n0 = vl.farder?.length ?? 0;
+        SIM.radSattMat(r, mat); r.hallbar = Math.floor(mat / 2); r.tal.silver = 40; // (rikedomen följer maten, steg 16.3.455)
+        const fore = JSON.stringify([r.tal, r.hallbar]), n0 = vl.farder?.length ?? 0;
         SIM.BYHANDLINGAR.besked.gor(SIM.byCtx(s, vl, r, m));
         const f = vl.farder?.[n0];
         return { gick: !!f, pack: f?.pack, stopp: s.stat?.['fard inställd'] ?? 0, orort: JSON.stringify([r.tal, r.hallbar]) === fore };
