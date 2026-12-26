@@ -2213,7 +2213,7 @@ SCENARIER.kartstridfel = {
           if (p.task?.act !== 'strid') annanUppgift++;
         }
       }
-      SIM.stridBild.pa = false;
+      SIM.stridBild.pa = false; SIM.stridBild.djur.length = 0;
     }
     // rövarna anfaller: striderna börjar inne i byns steg, och slagen får ändå klockans tid
     let rSlag = 0, rFel = 0;
@@ -2222,12 +2222,13 @@ SCENARIER.kartstridfel = {
       const z = SIM.zoneOf(s)!;
       rovarGang(s, 4, { x: z.x + z.w / 2 + 6, y: z.y + z.h / 2 }, { anfaller: true });
       SIM.stridBild.pa = true; SIM.stridBild.slag.length = 0;
-      for (const t0 = s.now; s.now - t0 < 4 * 3600 * 1000 && !(rSlag > 0 && !s.kartStrider?.length);) {
+      const fore0 = rSlag; // slagen i den här byn: förut räknades alla byars, och efter det första slaget hoppades resten över
+      for (const t0 = s.now; s.now - t0 < 4 * 3600 * 1000 && !(rSlag > fore0 && !s.kartStrider?.length);) {
         const fore = s.now; step(s, SIM.nastaSteg(s));
         for (const h of SIM.stridBild.slag) { if (!h.strid) continue; rSlag++; if (h.t > s.now + 1e-6 || h.t <= fore - 1e-6) rFel++; }
         SIM.stridBild.slag.length = 0;
       }
-      SIM.stridBild.pa = false;
+      SIM.stridBild.pa = false; SIM.stridBild.djur.length = 0; // (tama djur som slåss hamnar i en egen lista, som bilden annars tömmer)
     }
     const jamna = Math.abs(SIM.STRID.kortSteg / SIM.STRID.tick - Math.round(SIM.STRID.kortSteg / SIM.STRID.tick)) < 1e-9;
     return [
