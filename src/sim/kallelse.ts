@@ -6,8 +6,10 @@
 // Samlingens värde är radens skala i valet av aktivitet (fältet samling i ARBETEN, val.ts, t.ex. VAL.tillSport) om hen hinner fram
 // innan fönstret stänger, annars noll. Går hen nu förloras det som är gjort: arbetets poäng när det valdes (Task.poang) gånger den
 // del av arbetet som är gjord (tiden sedan Task.valt mot den och tiden som är kvar). Den som gör klart först står kvar på listan
-// och går dit genom samma rad under Tillfälle när arbetet är klart.
+// och går dit genom samma rad under Tillfälle när arbetet är klart. Fara och Nöd går före ett Tillfälle: den som valt något där (Task.fore)
+// slutar inte med det för en samling, och den som gör något som inte ens ett larm avbryter får inte frågan.
 import { gangKrok } from './gang';
+import { ACTS, isWork } from './handlingar';
 import { backSpot, barHem, avbryt } from './lager';
 import type { Fonster } from './tid';
 import type { Person, State, Task } from './typer';
@@ -39,13 +41,13 @@ function kvarAv(s: State, p: Person, t: Task): { tid: number; vid: Plats } {
 // p, som vill komma, väger samlingen m mot det hen gör. Den som inget gör går genom sin rad när hen väljer
 export function vagKallelse(s: State, p: Person, m: Samling | undefined): KallSvar {
   const t = p.task;
-  if (!m) return 'nej';
+  if (!m || t && ACTS[t.act].fortsatter?.length) return 'nej';
   // hinner hen fram om hen går från platsen efter tiden tid? I ett fönster för att ge sig av (ivag) räknas inte vägen
   const varde = (fran: Plats, tid: number) => s.now + tid + (m.fonster.ivag ? 0 : gangKrok.tid(s, p, fran, m.spot)) <= m.fonster.till ? m.skala : 0;
   if (!t) return varde(p, 0) > 0 ? 'nu' : 'nej';
-  // en uppgift från ett annat system än valet har ingen poäng: den väger som en rad utan poäng (1)
+  // en uppgift från ett annat system än valet har ingen poäng: ett arbete väger som en rad utan poäng (1), och vilan inget
   const kvar = kvarAv(s, p, t), gjord = Math.max(0, s.now - (t.valt ?? s.now)), hela = gjord + kvar.tid;
-  const nu = varde(p, 0) - (hela > 0 ? (t.poang ?? 1) * gjord / hela : 0), sen = varde(kvar.vid, kvar.tid);
+  const nu = t.fore ? 0 : varde(p, 0) - (hela > 0 ? (t.poang ?? (isWork(t.act) ? 1 : 0)) * gjord / hela : 0), sen = varde(kvar.vid, kvar.tid);
   return nu > 0 && nu >= sen ? 'nu' : sen > 0 ? 'sen' : 'nej';
 }
 // frågan till dem som vill komma till samlingen med raden id. Ingen har slutat med något än: den som kallar kan ställa in

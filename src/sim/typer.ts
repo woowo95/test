@@ -158,6 +158,7 @@ export interface Task {
   vapenTing?: number; vapenVarv?: number; // på väg till vapnet som ska hämtas först, och hur många gånger vägen gått om (vakt.ts, steg 15.5.2)
   fackla?: { ting: number; x: number; y: number }; // på väg efter facklan (ting), och sedan med den till elden där den tänds: platsen hen går till först, före (tx, ty) (steg 16.3.206, ljus.ts)
   behov?: 1; // valt på en nivå som stillar ett behov (Nöd och Grundbehov, NIVA_BEHOV i val.ts): hen får inte frågan när någon samlar till en match (sport.ts, steg 16.3.491)
+  fore?: 1; // valt på en nivå före Tillfälle (Fara och Nöd): lämnas inte för en samling (kallelse.ts, steg 16.3.499)
   genast?: 1; // valt på en nivå med fast ordning (Fara, NIVA_FAST i val.ts): hen springer direkt (steg 16.3.206)
   utanFackla?: 1; // hen hämtar ingen fackla till det här: det görs där hen redan står, eller är en fara som inte väntar (facklaVal i ljus.ts)
   skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
