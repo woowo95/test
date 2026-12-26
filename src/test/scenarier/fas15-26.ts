@@ -6,25 +6,32 @@ import { froPlock, SCENARIER, klockan, kor, medBank, medVatska, tandEld, testBy 
 SCENARIER.utsadesbruk = {
   lang: true,
   env: { BALANS: 'bjorn.chans=0' }, // ingen björn: den dödade familjen innan fältet var lagt (björnen prövas i sina egna scenarier)
-  text: 'Steg 15.1.210: utsädet räcker till ett fält och säljs inte. Fröna till fälten har sin rad i BRUK, och en familj utan fält behåller ett minsta fält av sin sort. En familj med 16 ärtfrön byter inte bort dem och lägger ett fält',
+  text: 'Steg 15.1.210: utsädet räcker till ett fält och säljs inte. Fröna till fälten har sin rad i BRUK, och en familj utan fält behåller ett minsta fält av sin sort. En familj med byns första frön (16 ärtfrön) byter inte bort dem, ingen av de vanliga grannarna stjäl dem fast alla kan odla (steg 16.3.543), och familjen sår dem själv',
   kor: () => {
-    const s = SIM.createState(6, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 7); tandEld(s);
-    for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
-    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
-    for (const q of SIM.familjOf(s, p.id)) q.tek = { ...q.tek, odling: 1 }; // bara familjen kan odla: en granne som kan stjäl annars fröna till sitt eget fält
-    SIM.put(s, 'artfron', 16, { [p.id]: 16 });
-    const rad = SIM.brukAv('artfron').id, behall = SIM.utsadeBehall(s, p, 'artfron'), betalar = SIM.payable(s, p, []).some(v => v.k === 'artfron');
-    const vill = SIM.utsade(s, 'artfron'), krukan = SIM.utsade(s, 'rolleka'), brist = SIM.froBrist(s);
-    const fam = SIM.familjOf(s, p.id).map(q => q.id); // familjen räknas från början: den som äger fröna kan dö under de två dygnen
-    kor(s, 48);
-    const falt = SIM.faltOf(s).find(f => fam.includes(f.agare!));
+    const DYGN = 5; // högst fem dygn (fem år i spelet): var och en väljer själv mellan fältet och allt annat, så när det blir av skiljer mellan byarna
+    const byar = [1, 2, 3, 4, 5].map(fro => {
+      const s = SIM.createState(fro, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 7); tandEld(s);
+      for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      for (const q of SIM.living(s)) { q.tek = { ...q.tek, odling: 1 }; q.pot.empati = 10; } // alla kan odla, och alla är vanliga människor
+      SIM.put(s, 'artfron', 16, { [p.id]: 16 });
+      const rad = SIM.brukAv('artfron').id, behall = SIM.utsadeBehall(s, p, 'artfron'), betalar = SIM.payable(s, p, []).some(v => v.k === 'artfron');
+      const vill = SIM.utsade(s, 'artfron'), krukan = SIM.utsade(s, 'rolleka'), brist = SIM.froBrist(s);
+      const fam = SIM.familjOf(s, p.id).map(q => q.id); // familjen räknas från början: den som äger fröna kan dö innan fältet är sått
+      const rakna = Math.max(...SIM.living(s).filter(q => !fam.includes(q.id)).map(q => SIM.getableHela(s, q, 'artfron'))); // det en granne räknar med att få när hen väljer arbete
+      const sadda = () => SIM.faltOf(s).filter(f => fam.includes(f.agare!)).reduce((n, f) => n + (f.r ?? []).filter(r => r.st === 'vaxer' && r.g === 'arter').length, 0);
+      for (let h = 0; h < DYGN * 24 && !sadda(); h++) kor(s, 1);
+      return { rad, behall, betalar, vill, krukan, brist, rakna, sadda: sadda(), stulna: s.stat?.stold_artfron ?? 0 };
+    });
+    const { rad, behall, betalar, vill, krukan, brist } = byar[0], sar = byar.filter(b => b.sadda > 0).length;
     return [
       [`ärtfröna har raden utsäde i BRUK (${rad})`, rad === 'utsade'],
       [`familjen behåller ett minsta fält av ärtfrön (${behall} av ${SIM.ODLING.faltMin})`, behall === SIM.ODLING.faltMin * SIM.ODLING.froPerRuta],
       ['ärtfröna finns inte bland det familjen kan betala med', !betalar],
       [`byns utsäde av ärtfrön är ett minsta fält per familj utan fält (${vill}), och krukans frön sparas inte (${krukan})`, vill >= SIM.ODLING.faltMin && krukan === 0],
       [`bristen är den största över sorterna, och familjens ärtfrön räknas (${SIM.kortTal(brist)})`, brist >= 0 && brist < 1],
-      [`familjen lägger ett fält (${falt ? `${falt.n} rutor ${falt.groda}` : 'inget'})`, !!falt],
+      [`grannarna, vanliga människor som kan odla, räknar inte med familjens frön när de väljer arbete (${byar.map(b => b.rakna).join(', ')}) och stjäl inga (${byar.map(b => b.stulna).join(', ')})`, byar.every(b => !b.rakna && !b.stulna)],
+      [`familjen med byns första frön sår dem själv inom ${DYGN} dygn i de flesta byarna (${byar.map(b => `${b.sadda} rutor`).join(', ')})`, sar > byar.length / 2],
     ];
   },
 };

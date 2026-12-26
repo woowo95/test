@@ -233,7 +233,7 @@ export interface Task {
   vanda?: 1; // allt fick inte plats i bördan: det burna läggs vid platsen och hen går efter resten (hamtning.ts)
   mask?: number; // fiske: maskar på kroken till metspöet
   hal?: number; // fiske: sekunder kvar att hugga på hålet i isen (steg 2.11.3, is.ts); 0 = hålet är upphugget
-  fran?: number; // den man tar ved av till elden (stöld, behov.ts)
+  fran?: number; // ägaren man tar ved av till elden (stöld, behov.ts)
   kom?: Record<string, number>; // var materialet till bygget kom ifrån (bygg.ts)
   fron?: true; // plockar vilda frön (raden fron i valet, steg 13.8.7): räknas för sig, inte bland matens arbetare
   eldText?: true; // skälet sades vid elden: slocknar elden byts orden mot var hen är (steg.ts, steg 15.1.5)
@@ -356,7 +356,7 @@ export interface Person {
   fange?: { hus: number; t: number; varfor: string; till?: number; av?: number }; // sitter i fängelset (steg 11.12.1, fangelse.ts): huset, sedan när, varför, när hen släpps och vem som dömde (steg 11.12.4)
   paus?: number; // timmarna av vilan som var pauser när inget annat lockade, bleknar som vanorna (steg 11.1.72; resten av vilan är trötthet)
   sjuk?: import('./sjukdom').Sjuk; immun?: Record<string, 1>; // sjukdomen hen har och de hen är immun mot (steg 9.5.1, sjukdom.ts)
-  sickWhy?: string; poisonUntil?: number; forgiftadT?: number; stulet?: { av: number; k: string; n: number; l?: boolean }[]; pregnantSince?: number; pregnantBy?: number; lastBirth?: number; // pregnantBy: barnets far; forgiftadT: när raden om en förgiftning senast skrevs (steg 12.1.107)
+  sickWhy?: string; poisonUntil?: number; forgiftadT?: number; stulet?: { av: number; k: string; n: number; l?: boolean /* läses inte: märket på den gamla lindriga stölden, i en gammal sparad by (steg 16.3.543) */ }[]; pregnantSince?: number; pregnantBy?: number; lastBirth?: number; // pregnantBy: barnets far; forgiftadT: när raden om en förgiftning senast skrevs (steg 12.1.107)
   fiske?: { f: number; n: number; k: number }; // fiske med händerna: försök, napp och fångade fiskar
   gjort?: { h: number; n: Record<string, number>; t: Record<string, number[]> }; // det hen gjort, totalt (n) och per timme det senaste dygnet (t), h = timmen då något räknades sist (gjort i folk.ts, steg 3.10.6)
   tek?: Record<string, number>; // teknik: hur nära personen är att komma på något, 1 = kan det

@@ -580,7 +580,7 @@ function budTillfalleK(s: State, typ: BudTillfalle, p: Person, q?: Person): bool
   if (typ === 'framling') { // främlingar ska få mat: de som följer budet ger av sin mat ur förrådet (steg 10.2.35), och relationen blir bättre
     let gav: Person | undefined;
     for (const f of living(s)) if (f !== p && harBud(s, f, 'framling')) { const r = s.rels[relKey(f.id, p.id)]; if (r) r.op = Math.min(100, r.op + KYRKA.framlingRel); gav ??= f; }
-    if (gav && (MAT.anvand(s, p) > 0 || MAT.anvand(s, p, gav) > 0)) count(s, 'framling_mat'); // ur byns förråd, annars av den som ger
+    if (gav && (MAT.anvand(s, p) > 0 || MAT.anvand(s, p, gav.id) > 0)) count(s, 'framling_mat'); // ur byns förråd, annars av den som ger
     return false;
   }
   if (typ === 'par') return !!q && ((harBud(s, p, 'giftaTro') || harBud(s, q, 'giftaTro')) && p.tro !== q.tro || [p, q].some(x => harBud(s, x, 'ogifta') && prastOf(s, troOf(s, x.tro)!) === x));

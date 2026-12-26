@@ -26,6 +26,9 @@ import { REL, alive, byId, getRel, isKin } from './folk';
 export const BYN = 0;
 // en tro äger som en person (steg 10.3.17): kyrkans id är under noll. Ingen tar av kyrkans del utom kyrkan själv (fran)
 export const kyrkaId = (tro: number) => -1 - tro;
+// budgetens delar (budget.ts) äger på samma sätt, med id från BUDGET_BAS och neråt, långt under kyrkornas
+export const BUDGET_BAS = -1000000;
+export const arKyrka = (id: number) => id < BYN && id > BUDGET_BAS;
 export type Del = Record<string, number>; // ägare (id) → mängd. I en stack står byn aldrig med (det som inte är någons är byns);
 // i det som tas ur förrådet (takeOwn, takeOrder, takeMaterial) står byns del under BYN
 export function sumOf(d?: Del) { let n = 0; if (d) for (const o in d) n += d[o]; return n; }

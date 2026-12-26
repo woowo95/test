@@ -2530,14 +2530,17 @@ SCENARIER.gravplundring = {
     const [tjuv, besok] = rest;
     const yxa = SIM.newTing(s, 'yxa', 0.8, d.id); yxa.bar = d.id; yxa.q = 3;
     const g = begravHela(s, besok, d).g!;
-    SIM.laggIGraven(s, g.saker!, 'rolleka', 2);
-    // inga andra yxor i byn, och ingen rölleka i förrådet
+    SIM.laggIGraven(s, g.saker!, 'flinta', 2);
+    // inga andra yxor i byn, och ingen flinta i förrådet
     for (const t of SIM.toolsOf(s, 'yxa').filter(t => t.q !== 3)) s.ting!.splice(s.ting!.indexOf(t), 1);
-    SIM.setAmount(s, 'rolleka', 0);
-    tjuv.pot.empati = 5; tjuv.task = undefined;
+    SIM.setAmount(s, 'flinta', 0);
+    // man stjäl när behovet är större än empatin delad med 17 (steg 16.3.543): det mest värda arbetet är värt högst en femtedel av svälten
+    tjuv.tek = Object.fromEntries(TEKNIK.map(t => [t.id, 1])); tjuv.pot.empati = 10; tjuv.task = undefined; SIM.arbetsTimme(s); SIM.projektSaknarRakna(s);
+    const vanlig = SIM.freeTools(s, tjuv, 'yxa') + SIM.sumOf(SIM.takeMaterial(s, tjuv, 'flinta', 1)), varden = ['yxa', 'flinta'].map(k => SIM.sakensVarde(s, k));
+    tjuv.pot.empati = 1;
     const fria = SIM.freeTools(s, tjuv, 'yxa'), tagen = SIM.take(s, tjuv, 'yxa');
-    const del = SIM.takeMaterial(s, tjuv, 'rolleka', 1);
-    const kvar = g.saker?.find(a => a.k === 'rolleka')?.n ?? 0;
+    const del = SIM.takeMaterial(s, tjuv, 'flinta', 1);
+    const kvar = g.saker?.find(a => a.k === 'flinta')?.n ?? 0;
     const rel0 = SIM.getRel(s, besok, tjuv).op;
     const t = { act: 'gravbesok', phase: 'do', ref: d.id, until: s.now, carry: 0, why: '' } as SIM.Task;
     SIM.gravbesokKlar(s, besok, t);
@@ -2545,8 +2548,9 @@ SCENARIER.gravplundring = {
     const intr = besok.intryck?.find(e => e.om === tjuv.id && e.k === 'tjuv'), stark = SIM.HANDELSER.gravstold.vikt / SIM.HANDELSER.stold.vikt;
     const st = straffNu(s, LAGAR.stoldforbud.straff), hard = straffSteg(s, st, LAGAR.stoldforbud.hardare?.gravstold ?? 0);
     return [
-      [`den som saknar en yxa tar den ur graven (${fria} att ta, yxan ${tagen ? `med kvalitet ${tagen.q}, hens: ${tagen.agare === tjuv.id}` : 'ingen'})`, fria === 1 && !!tagen && tagen.q === 3 && tagen.agare === tjuv.id && !g.saker?.some(a => a.k === 'yxa')],
-      [`det som fattas till ett arbete tas ur graven, hela saker (${SIM.sumOf(del)} rölleka, ${kvar} kvar i graven)`, SIM.sumOf(del) === 1 && kvar === 1],
+      [`en vanlig människa tar inget ur graven till ett arbete (${vanlig}; yxan och flintan är värda ${varden.map(x => x.toFixed(2)).join(' och ')})`, vanlig === 0 && varden.every(x => x > 0)],
+      [`den som saknar en yxa och har låg empati tar den ur graven (${fria} att ta, yxan ${tagen ? `med kvalitet ${tagen.q}, hens: ${tagen.agare === tjuv.id}` : 'ingen'})`, fria === 1 && !!tagen && tagen.q === 3 && tagen.agare === tjuv.id && !g.saker?.some(a => a.k === 'yxa')],
+      [`det som fattas till ett arbete tas ur graven, hela saker (${SIM.sumOf(del)} flinta, ${kvar} kvar i graven)`, SIM.sumOf(del) === 1 && kvar === 1],
       [`den som besöker graven märker båda stölderna: relationen blir ${fall} sämre (dubbelt mot en stöld, ${SIM.DELA.stoldOp}, för var och en)`, fall === 2 * 2 * SIM.DELA.stoldOp && !g.stulet],
       [`intrycket tjuv är dubbelt så starkt som vid en stöld (${stark} gånger, intryck ${intr ? 'finns' : 'saknas'})`, stark === 2 && !!intr],
       [`stöldförbudet dömer stölden ur graven ett steg hårdare (${st} → ${hard})`, hard !== st],
