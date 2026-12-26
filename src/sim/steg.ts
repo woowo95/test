@@ -68,7 +68,7 @@ import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, flintSpot, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, tandKvar, tinderShort, tinderNeeded, brandTand, vidEld, tandFattas, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tandKvar, tinderShort, tandSaknar, brandTand, vidEld, tandFattas, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, onskanPa, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -1612,8 +1612,10 @@ function drag(s: State, p: Person, tk: Task) {
   const under = (v: number) => Math.max(0, 0.5 - v) * 2;
   ut -= RUNDA.borda * Math.min(1, load(tk, s) / Math.max(1, bordPlats(s, p))) + RUNDA.behov * (under(p.hunger) + under(p.torst) + under(p.rest));
   ut -= RUNDA.mork * (isLight(now) ? clamp(1 - (19 - h) / RUNDA.morkTim, 0, 1) : 1);
-  // kylan drar hem till värmen. Den som letar det tändningen saknar har ingen eld att gå hem till: hemma är det lika kallt (steg 16.3.565)
-  if (!(tk.sok && tinderNeeded(s))) ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
+  // kylan drar dit värmen finns: hem till elden, men för den som letar just det elden saknar för att tändas ligger vägen till värmen vid
+  // stenarna, och inte hemma (tandSaknar i eld.ts, steg 16.3.565). För alla andra, också den som letar sten till ett bygge, drar den hem
+  const letar = tk.sok ? letarNu(s, tk) : undefined;
+  if (!letar || !tandSaknar(s, letar)) ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
   const mod = clamp(MINNE.radslaMax - stat(p, 'mod', now) / 20, MINNE.radslaMin, MINNE.radslaMax);
   const hot = [...(s.vargar ?? []), ...rovarFlockar(s)]; // alla rövarflockar (steg 8.7.18)
   const fara = (x: number, y: number) => {
@@ -1886,16 +1888,17 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
     if (v > bv + 1e-9) { bv = v; bast = { x, y }; }
   }
   if (bast) { count(s, 'nyttMal'); return bast; }
-  // inget hen vet eller ser: en riktning bort från byn, mot mark som ser lovande ut (skog, snår, bryn), RUNDA.malR rutor bort,
-  // om det drar utåt (vidare)
-  if (!vidare) return undefined;
-  // för den som letar stenar eller flinta är det stenarna som ser lovande ut: helst en plats hen inte varit vid nyss (tk.sett), annars en
+  // inget hen ser: för den som letar stenar eller flinta är målet stenarna, som hen vet var de ligger, och inte det okända. Så länge det inte
+  // drar hem (RUNDA.hem i rundaRutaIn) går hen vidare dit, också när det inte drar utåt: helst en plats hen inte varit vid nyss (tk.sett), annars en
   // annan än den hen står vid. Så går passet åt till att leta (steg 16.3.565)
   if (tk.sok) {
     const nyss = (x: number, y: number, rutor: number[], r: number) => rutor.some(j => Math.hypot(j % W - x, Math.floor(j / W) - y) <= r), har = y0 * W + x0;
     const f = flintSpot(s, p, (x, y) => !nyss(x, y, [har, ...(tk.sett ?? [])], R)) ?? flintSpot(s, p, (x, y) => !nyss(x, y, [har], RUNDA.syn));
     if (f) { count(s, 'nyttMalStenar'); return { x: Math.floor(f.x), y: Math.floor(f.y) }; }
   }
+  // inget hen vet eller ser: en riktning bort från byn, mot mark som ser lovande ut (skog, snår, bryn), RUNDA.malR rutor bort,
+  // om det drar utåt (vidare)
+  if (!vidare) return undefined;
   const m = bm, v0 = Math.atan2(y0 - m.y, x0 - m.x), g = groundOf(s);
   for (let k = 0; k < 8; k++) {
     const v = v0 + (hash3(p.id, k, Math.floor(s.now / HOUR)) - 0.5) * Math.PI, x = Math.round(x0 + Math.cos(v) * R), y = Math.round(y0 + Math.sin(v) * R);

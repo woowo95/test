@@ -15,7 +15,7 @@ import { balans } from './balans';
 import { ALDER, KROPP, ageOf, living } from './folk';
 import { kroppFart, snoFart } from './gang';
 import { kanGa } from './halsa';
-import { ELD, brinnTakt, eldStyrka, eldXY, eldaVal, eldarOf, fuelStock, hearthOf, radieAv, ringenSaknas, tandLeta, tandaVal, tinderNeeded, tinderShort } from './eld';
+import { ELD, brinnTakt, eldStyrka, eldXY, eldaVal, eldarOf, fuelStock, hearthOf, radieAv, tandLeta, tandaVal, tinderNeeded, tinderShort } from './eld';
 import { Rum, roomAt } from './byggnad';
 import { bedTile, samlingRum } from './byggnader';
 import { kladSkydd, paSig, varmarePlagg } from './utrustning';
@@ -109,7 +109,7 @@ export const VARMA: { id: string; satt: (l: VarmeLage) => (VarmeSatt | undefined
   { id: 'tandmat', satt: l => { if (!l.vuxen || !tinderNeeded(l.s)) return []; const mat = tinderShort(l.s), leta = tandLeta(l.s);
     return !mat && !leta ? [] : [{ satt: 'tandmat', g: l.ny(l.s.fire, VARME.tandmat + VARME.tanda, ELD.tandBransle), gor: h => {
       if (mat) { if (!h.mjuk('tand')) return false; const act = h.tand(); if (!tandFinns(l.s, l.p, act)) return false; h.v.tandmat = true; return h.satt(act, `${h.why}, men utan tändmaterial blir det ingen eld`); }
-      return h.mjuk('leta') && h.arbeta('samla', `${h.why}, men utan ${ringenSaknas(l.s) ? 'stenar till ringen' : 'flinta'} blir det ingen eld`, leta);
+      return h.mjuk('leta') && h.arbeta('samla', `${h.why}, men utan ${leta === 'sten' ? 'stenar till ringen' : 'flinta'} blir det ingen eld`, leta);
     } }]; } },
   // dricka örtte hemma: värmen det ger på en gång, utslagen över horisonten
   { id: 'te', satt: l => teVarme.kan(l.s, l.p) ? [{ satt: 'te', g: l.har + teVarme.varm / l.H, gor: h => { h.v.spot = { x: l.p.x, y: l.p.y }; h.v.dur = 0; h.v.tool = 'te'; return h.satt('dryck', `${h.why} och dricker örtte`); } }] : [] },
