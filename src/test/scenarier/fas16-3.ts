@@ -1777,7 +1777,7 @@ SCENARIER.fulltlagermat = {
       const z = SIM.zoneOf(s); p.x = z.x + 0.5; p.y = z.y + z.h + SIM.LAGER.bredvid + 1.5; const fore = SIM.amountOf(s, 'bar');
       p.task = { act: 'samla', phase: 'back', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, items: { bar: 10 }, why: '', dark: false } as SIM.Task;
       delete s.matHem; delete s.hemburet; for (let i = 0; i < 20 && p.task?.phase === 'back'; i++) SIM.step(s, 1);
-      return { gav: s.matHem?.['samla']?.bar ?? 0, varde: s.hemburet?.['samla'] ?? 0, ute, matt: p.hunger - hunger, inne: SIM.amountOf(s, 'bar') - fore, kvar: SIM.stacksOf(s).filter(q => q.k === 'bar').reduce((n, q) => n + q.n, 0) };
+      return { gav: (s as SIM.State).matHem?.samla?.bar ?? 0, varde: (s as SIM.State).hemburet?.samla ?? 0, ute, matt: p.hunger - hunger, inne: SIM.amountOf(s, 'bar') - fore, kvar: SIM.stacksOf(s).filter(q => q.k === 'bar').reduce((n, q) => n + q.n, 0) };
     };
     const f1 = fattig(0.15), f0 = fattig(1);
     // maten ute: samma by med och utan djur som ligger utanför ett fullt lager
