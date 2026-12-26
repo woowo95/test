@@ -703,7 +703,7 @@ const slarNere = (st: Strid, k: Kampe) => avsiktAv(st, k).nere || (!AVS[st.avsik
 // kastar k efter m, som flyr? På jakten, när m är inom räckhåll för det hen har kvar att kasta (steg 16.3.401)
 const kastarEfter = (st: Strid, k: Kampe, m: Kampe) => !!avsiktAv(st, k).byte && m.lage === 'flykt' && !!k.skott && dist(k, m) <= (VAP[k.vapen].kast?.rack ?? 0);
 // målet är någon k når (steg 16.3.477): finns det ingen väg till det hen helst tar väljer hen på samma sätt bland de andra, och den som
-// inte når någon har ingen fiende framför sig. Stänger en fiende som står den enda vägen till målet, till exempel i en dörr, väljer hen på samma
+// inte når någon har ingen fiende framför sig. Stänger någon som slåss den enda vägen till målet, till exempel en fiende i en dörr, väljer hen på samma
 // sätt bland dem hen kommer fram till nu, som den i dörren, och finns ingen sådan väntar hen på det hen helst tar
 function valjMal(st: Strid, k: Kampe) {
   let ejNar: Set<number> | undefined, helst: Kampe | undefined;
@@ -855,11 +855,16 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
 const nuRack = (k: Kampe) => Math.max(VAP[k.vapen].rack, k.skott && (!VAP[k.vapen].kast?.reserv || k.reserv) ? VAP[k.vapen].kast?.rack ?? 0 : 0);
 // finns det en väg från a till b förbi väggarna och vattnet, och för en kämpe också förbi de egna som fallit (de som står i vägen räknas inte,
 // för de flyttar sig)? Sökningen går från båda hållen på en gång, så att den som är instängd märks så fort den mindre ytan är genomsökt. Ligger
-// någon i vägen räcker det att k kommer till en plats där hen når b (steg 16.3.477). nu = kommer k fram som det är just nu, också förbi de andra
-// fienderna som står?
+// någon i vägen räcker det att k kommer till en plats där hen når b (steg 16.3.477). nu = kan k slå b eller komma fram som det är just nu,
+// också förbi de andra fienderna som står och vännerna som slåss vid sitt mål?
 export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: number }, k?: Kampe, nu?: boolean) {
   const ligger = k ? fallna(st, k) : [];
-  if (k && nu) { const fi = ivagen(st, k, b.x, b.y); if (!fi.length) return true; for (const o of fi) ligger.push({ o, r: STRID.kropp }); } // (utan dem är svaret det förra)
+  if (k && nu) {
+    if (Math.hypot(a.x - b.x, a.y - b.y) <= VAP[k.vapen].rack) return true; // hen slår redan härifrån
+    const star = st.kampar.filter(o => o !== k && o !== b && iStrid(o) && (o.sida !== k.sida || slass(st, o)));
+    if (!star.length) return true; // utan dem är svaret det förra
+    for (const o of star) ligger.push({ o, r: o.sida === k.sida ? STRID.van : STRID.kropp });
+  }
   const ser = sikt(st, a.x, a.y, b.x, b.y);
   if (ser && (!ligger.length || Math.hypot(a.x - b.x, a.y - b.y) <= nuRack(k!) || fritt(k!, b.x, b.y, ligger))) return true;
   const RUT = rutAv(st), W = Math.ceil(st.w / RUT), H = Math.ceil(st.h / RUT), cell = (p: { x: number; y: number }) => clamp(Math.floor(p.y / RUT), 0, H - 1) * W + clamp(Math.floor(p.x / RUT), 0, W - 1);
@@ -944,7 +949,8 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
     // Finns ingen väg runt heller väljer hen håll på nytt
     if (vrid !== VRID && !fast) return;
   }
-  const p = vagRunt(st, k, mx, my, fi, hinder());
+  // En vän som står tätt intill det hen är på väg till stänger bara det sista steget dit: då går hen så långt vägen räcker (steg 16.3.477)
+  const p = vagRunt(st, k, mx, my, fi, hinder()) ?? vagRunt(st, k, mx, my, fi, hinder().map(({ o, r }) => ({ o, r: Math.min(r, Math.hypot(o.x - mx, o.y - my)) })));
   if (!p) { if (vrid !== VRID && !om) k.runtMot = undefined; return; }
   const pd = Math.hypot(p[0] - k.x, p[1] - k.y), pl = Math.min(langd, pd);
   if (pd < 1e-6) return;
