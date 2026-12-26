@@ -2678,8 +2678,9 @@ SCENARIER.rovartest = {
     // ett gäng från kanten till rastplatsen och anfallet: hur långt ute rastplatsen ligger, hur länge de väntar och när de går till anfall
     const forlopp = (x: State, f: SIM.Rovarflock) => {
       const t0 = x.now, kant = f.x < 1 || f.y < 1 || f.x > SIM.W - 1 || f.y > SIM.H - 1;
+      const vald = SIM.cloneState(x); // byn när gänget väljer rastplatsen, i sitt första steg: i samma steg räknar den sparade byn om sina lager, och området växer
       let rastUt = -1, vantMin = -1, anfall = -1;
-      korTills(x, () => !x.rovare || !!f.anfaller, 7200, () => { if (x.rovareFler?.length) { x.rovareFler = undefined; x.rovare = f; } /* bara scenariots gäng, inte det som världen skickar */ if (f.rast && rastUt < 0) rastUt = ut(x, f.rast); /* när den väljs: byns område kan växa medan gänget går dit (en lagerplats som flyttas) */ if (f.vantat && vantMin < 0) vantMin = (f.till - x.now) / MIN; });
+      korTills(x, () => !x.rovare || !!f.anfaller, 7200, () => { if (x.rovareFler?.length) { x.rovareFler = undefined; x.rovare = f; } /* bara scenariots gäng, inte det som världen skickar */ if (f.rast && rastUt < 0) rastUt = ut(vald, f.rast); /* när den väljs: byns område kan växa medan gänget går dit (en lagerplats som flyttas) */ if (f.vantat && vantMin < 0) vantMin = (f.till - x.now) / MIN; });
       if (f.anfaller) anfall = (x.now - t0) / SEC;
       return { kant, rastUt, vantMin, anfall };
     };
