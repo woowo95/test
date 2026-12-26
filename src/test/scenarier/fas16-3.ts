@@ -18490,6 +18490,20 @@ SCENARIER.vackttillhuvud = {
     SIM.radKrok.utflytt(b, 2);
     const fard = vl.farder?.slice(f0) ?? [];
     ut.push([`de som flyttar ur den väckta byn ger sig av därifrån (${fard.map(f => SIM.radNr(vl, f.fran)?.namn).join(', ')})`, fard.length === 1 && fard[0]!.fran === egen]);
+    // när den väckta byns mat är slut räcker packningen inte alltid dit: ingen färd går, och det de packat ligger kvar i byn
+    {
+      const rad = SIM.radNr(vl, egen)!, mat0 = rad.tal.mat, t0 = b.now, p = vuxna(b).find(q => !q.gast)!; let instalda = 0, fel = 0, gick = 0;
+      for (let i = 0; i < 24; i++) {
+        rad.tal.mat = 0; b.now = t0 + i * 1000;
+        const inst0 = b.stat?.['fard inställd'] ?? 0, f1 = vl.farder?.length ?? 0, r1 = vl.rader!.length;
+        SIM.put(b, 'skinn', 2); const med = SIM.amountOf(b, 'skinn'); SIM.use(b, undefined, 'skinn', 2, true);
+        SIM.radKrok.utflytt(b, 2, { delar: { hunger: 1 }, mat: 0, med: [p], bar: { skinn: 2 } });
+        const fard = (vl.farder?.length ?? 0) - f1, lager = vl.rader!.length - r1;
+        if ((b.stat?.['fard inställd'] ?? 0) > inst0) { instalda++; if (fard !== 0 || SIM.amountOf(b, 'skinn') !== med) fel++; } else if (fard || lager) gick++;
+      }
+      rad.tal.mat = mat0; b.now = t0;
+      ut.push([`när maten är slut ställs färden in (${instalda} av 24, ${gick} gick ändå), och det de packat ligger kvar i den väckta byn (${fel} fel)`, instalda > 0 && fel === 0]);
+    }
     const ur = SIM.radKrok.nybyggare(b, 1);
     ut.push([`den som flyttar dit kommer ur en annan by än den själv och huvudbyn (${ur?.namn ?? 'ingen'})`, !ur || (ur.nr !== egen && ur.nr !== vl.huvud)]);
     ut.push(['den väckta byns flagga är radens', SIM.flaggNyckel(SIM.byFlagga(b)) === SIM.flaggNyckel(b.flagga ?? SIM.radFlagga(vl, SIM.radNr(vl, egen)!))]);

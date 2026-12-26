@@ -278,9 +278,9 @@ radKrok.utflytt = (s, n, o) => {
   if (!sum) { if (o?.bar) radKrok.tillbaka(s, o.bar); return; } // ingen by inom räckhåll: de söker lyckan längre bort, och det de packat blir kvar (steg 15.1.192)
   let x = varldSlump(vl, h.nr, tid, A.ut) * sum, val = mal[mal.length - 1];
   for (const m of mal) { x -= m.vikt; if (x < 0) { val = m; break; } }
+  if (!skickaFlytt(s, vl, h.nr, val.r.nr, n, s.now, val.dygn, o?.bar, o?.med.length ? Math.min(1, ...o.med.map(p => personFart(s, p))) : 1)) { if (o?.bar) radKrok.tillbaka(s, o.bar); return; } // maten eller vattnet räcker inte dit (steg 16.3.557): de söker lyckan på annat håll, och det de packat blir kvar; annars går de dit som en färd (steg 15.1.85), med det de bär (steg 15.1.192), i den långsammastes fart (steg 16.3.310)
   if (val.r.sort === 'rovarlager') { lagerProv.kom?.(vl, val.r, h, n, skal); count(s, 'tillLager', n); }
   mots(vl, h.nr, val.r.nr);
-  skickaFlytt(s, vl, h.nr, val.r.nr, n, s.now, val.dygn, o?.bar, o?.med.length ? Math.min(1, ...o.med.map(p => personFart(s, p))) : 1); // de går dit som en färd (steg 15.1.85), med det de bär (steg 15.1.192), i den långsammastes fart (steg 16.3.310)
 };
 // nybyggarna till byn (huvudbyn, eller en väckt by; immigrate i liv.ts) kommer ur en by i grannätet inom räckhåll som har fler än de n som går, oftare
 // ur en by nära (steg 11.6.13); finns ingen sådan by kommer ingen.
