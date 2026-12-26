@@ -138,7 +138,12 @@ Kvar från 16.1:
   - stalle: sämre med r163-kunskap. Röd i 2 av 6 slumpföljder efter, grön i alla 6 före. En som samtalar går i bilden.
   - flagga: röd efter r163-kunskap, grön före: byn skördar vejden men väver inget baner inom 72 timmar. Vaktens larm i provet är borta sedan eae8972b.
   - brinner och forsonsed: slump, röda i den vanliga följden men gröna i fyra andra. Före var de röda i den vanliga, och forsonsed dessutom i 1 av 4 andra.
-- kalkesten: rött sedan r163-prov slogs ihop med r163-hop2 86a6617d. Byn planerar ingen sten på 96 timmar. Hör troligen ihop med kudde, linstart, verkstadshylla, flagga och verkstad: byn kommer inte till projekten i tid.
+- kalkesten: rött i ungefär hälften av slumpföljderna, också före ihopslagningen 97b129ed. Byn bygger hus och trägolv och lägger ingen sten. Utreds i 16.3.595.
+- aterbygge (raden om den fattiga byns lagerplatser): rött med rätta, provgranskaren sa nej till att ändra det. En väckt by minns inte lagerrutorna vid stationerna och i husen. Rättas i 16.3.597.
+- handlarlast: rött med rätta i en del slumpföljder. Handlarens karta kommer ur intet. Rättas i 16.3.600.
+- resbrist: rött i 2 av 4 slumpföljder. I en av dem dödas den enda som känner till målet av en björn. Provets uppställning rättas (16.3.557).
+- framme: rött i 3 av 4 slumpföljder. Provet räknar också mat till andra gäster än färdens. Provet rättas (16.3.558).
+- grannbesok, bartombyar, facklaeld, rovarhus, fyndprat och rovartest: röda i den vanliga eller någon annan slumpföljd. Rättade och granskade, men inte inne än: de kommer i nästa ihopslagning. I rovarhus var det spelet: en rövare gick fram och tillbaka för alltid vid någon som stod i vägen.
 - hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
 
 - hamndstrid (16.3.376): rött med rätta, provgranskaren sa nej till att ändra det. Steget säger att en snabb ibland kommer undan, men med yxor, som byarnas gäng har sedan 16.3.269, kom 0 av 200 undan ur striden; de höggs ihjäl på flykten efter 50–80 sekunder. Utan yxor kom 4–8 av 40 undan. Flykten i strid.ts ska utredas (motorchatten har striden): farten, slagen mot den som springer och förföljandet.
