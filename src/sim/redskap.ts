@@ -5,7 +5,7 @@ import { NARA } from './nara';
 import { kunnaVikt } from './kunna';
 import { clamp, rnd } from './slump';
 import { Act, HOUR, State, Person } from './typer';
-import { ACTS, ACT_LIST, laggRedskap, redskapTal, toolRow } from './handlingar';
+import { ACTS, ACT_LIST, actsOf, laggRedskap, redskapTal, toolRow } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf, iSlag, isFood, isTool, sakNamn } from './saker';
 import { NORMAL, kvOf, nyKvalitet } from './kvalitet';
 import { amountOf, farTa, farTaHand, farTaUr, gain, iBordan, put, timKvar, use } from './lager';
@@ -224,10 +224,11 @@ export const SLAKT = DJUR.kanin.slakt; // det en kanin ger slaktad
 const knives = (s: State) => nTools(s, 'kniv');
 // så många djur av arten som finns i förrådet, eller som p får ta (farTa, steg 16.3.497)
 export const djurKvar = (s: State, art: Djurart, p?: Person) => (p ? farTa(s, p, art.sak) : amountOf(s, art.sak)) / art.mat;
-// p kan slakta eller rensa arten: byn har stationen om det bara görs där (viltet och fisken vid slaktbänken), det finns
-// tillräckligt som p får ta, en kniv som ingen annan slaktar med (om det behövs; hen kan kniven eller äger en köpt, steg 4.5.4.16), och ingen
-// annan gör det redan
-export const canProcess = (s: State, p: Person, art: Djurart) => kanGoras(s, art.act, p) && (!art.kniv || (knows(p, 'kniv') || tingOf(s).some(t => t.agare === p.id && iSlag(t.k, 'kniv'))) && freeTools(s, p, 'kniv') >= 1) && djurKvar(s, art, p) >= 1 / art.minDel && (ACTS[art.act]?.plats === 'station' ? !!stationFor(s, art.act, p) : enTill(s, art.act, p)); // en bänk rymmer sin arbetare (steg 10.2.5)
+// p kan slakta eller rensa arten så när som på redskapet: byn har stationen om det bara görs där (viltet och fisken vid slaktbänken),
+// det finns tillräckligt som p får ta, hen kan kniven eller äger en köpt (om det behövs, steg 4.5.4.16), och ingen annan gör det redan
+export const kanBearbeta = (s: State, p: Person, art: Djurart) => kanGoras(s, art.act, p) && (!art.kniv || knows(p, 'kniv') || tingOf(s).some(t => t.agare === p.id && iSlag(t.k, 'kniv'))) && djurKvar(s, art, p) >= 1 / art.minDel && (ACTS[art.act]?.plats === 'station' ? !!stationFor(s, art.act, p) : enTill(s, art.act, p)); // en bänk rymmer sin arbetare (steg 10.2.5)
+// ... och kan göra det nu: det finns en kniv som ingen annan slaktar med, om det behövs. Utan den görs den först (bearbetbart i val.ts, steg 16.3.604)
+export const canProcess = (s: State, p: Person, art: Djurart) => kanBearbeta(s, p, art) && (!art.kniv || freeTools(s, p, 'kniv') >= 1);
 // slakta eller rensa i hours timmar. Köttet, benet, skinnet och senorna är deras som ägde djuren, inte den som gör det
 export function bearbeta(s: State, p: Person, art: Djurart, hours: number) {
   const n = Math.min(hours * art.timme * redskapTal(art.act, p.task?.tool).fart, farTaHand(s, p, art.sak) / art.mat); // det hen har till hands och får ta (steg 11.1.74, 16.3.497); järnkniven tre gånger så fort (steg 12.2.6)
@@ -290,10 +291,20 @@ export function utbytbara(s: State, g: string) {
 export const verktygFor = (s: State, p: Person, k: string) => Object.keys(SAKER[k]!.skaffa!.verktyg ?? {}).find(m => isTool(m) ? nTools(s, m) >= 1 : getable(s, p, m) >= 1 + (av(k)[m] ?? 0) - 1e-9);
 // verktygets ord; har verktyget slitits ut eller gått åt i arbetet står det första (det vanliga) verktyget, aldrig en lucka
 const ordFor = (s: State, p: Person, k: string) => { const v = SAKER[k]!.skaffa!.verktyg ?? {}, m = verktygFor(s, p, k) ?? Object.keys(v)[0]; return m ? v[m] : ''; };
-// p kan få tag i det som behövs till k: verktyget och materialet, och en flinta över att tända eld med.
+// timmarna tills de första djuren som väntar på redskapet k blir dåliga (steg 16.3.604): djuren vars arbete kräver det (kravs i ACTS) när
+// byn har stationen men inget redskap i raden. Infinity när inget väntar
+export const vantarTim = (s: State, k: string) => actsOf(k).reduce((t, act) => {
+  const rad = ACTS[act].redskap!;
+  if (!rad[k]!.kravs || !kanGoras(s, act) || tingOf(s).some(q => rad[q.k])) return t;
+  const saker = new Set(DJURARTER.filter(d => d.act === act && djurKvar(s, d) >= 1 / d.minDel).map(d => d.sak));
+  return saker.size ? Math.min(t, timKvar(s, q => saker.has(q.k))) : t;
+}, Infinity);
+// det av materialet m som sparas till elden när p gör k: mindre när det som väntar på k blir dåligt innan elden behöver det
+const sparasTill = (s: State, k: string, m: string) => eldReserv(s, m, () => vantarTim(s, k));
+// p kan få tag i det som behövs till k: verktyget och materialet, och det elden behöver över (sparasTill).
 // Materialet tas i behovsstegen (behov.ts): sitt eget, byns, en gåva, och annars av andras (en lindrig stöld)
 const hasRecipe = (s: State, p: Person, k: string) => (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, p, k))
-  && Object.entries(av(k)).every(([m, n]) => getable(s, p, m) >= n + (iBordan(p, m) >= n ? 0 : eldReserv(s, m)) - 1e-9); // 1e-9: avrundningen i förrådet; det hen hämtat till arbetet sparas inte (steg 11.1.74)
+  && Object.entries(av(k)).every(([m, n]) => getable(s, p, m) >= n + (iBordan(p, m) >= n ? 0 : sparasTill(s, k, m)) - 1e-9); // 1e-9: avrundningen i förrådet; det hen hämtat till arbetet sparas inte (steg 11.1.74)
 // p kan tekniken och kan få tag i det som behövs
 export const canMake = (s: State, p: Person, k: string) => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && hasRecipe(s, p, k) && (!syddMedNal(k) || !!nalTill(s, p, k)); };
 // nålen ett plagg av tyg sys med (steg 13.3.4): bennålen på slöjdbänken, som bensylen för skinnkläderna, eller järnnålen,
@@ -388,8 +399,8 @@ export function receptTill(s: State, p: Person, g: string): Recept | undefined {
   if (!kanGoras(s, g as Act, p) && !vid || harAv(s, g) >= villAv(s, g) || !enTill(s, g as Act, p) || halvOf(s, p, ks)) return undefined;
   // det slag p kan göra, helst ett vars material finns (rocken av rådjursskinn när det finns rådjursskinn men inga kaninskinn)
   const kan = slagNu(s, p, g).filter(k => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, p, k)); });
-  const k = kan.find(k => !saknatAv(s, p, av(k))) ?? kan[0];
-  return k ? { av: av(k), spar: m => eldReserv(s, m), ...(vid ? { verktyg: vid } : {}) } : undefined;
+  const k = kan.find(k => !saknatAv(s, p, av(k), m => sparasTill(s, k, m))) ?? kan[0];
+  return k ? { av: av(k), spar: m => sparasTill(s, k, m), ...(vid ? { verktyg: vid } : {}) } : undefined;
 }
 // materialet som går åt när p börjar göra ett redskap i gruppen g nu (steg 16.3.452): det slag hen gör, också över byns buffert, annars
 // det slag som väntar på material. undefined för den som redan har börjat: materialet är taget

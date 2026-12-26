@@ -1718,7 +1718,8 @@ SCENARIER.turborda = {
 // jakt = minuterna någon jagade, borjar = jakterna efter mat som började, fulla = de av dem som började när inget fällt djur fick plats hemma,
 // ute = de fällda djuren som låg utanför förrådet varje timme, kniv = timmarna byn hade en kniv och fällda djur i förrådet, slaktat = djuren som slaktades,
 // mat = dygnen maten i förrådet räcker, medlet av var kvart den sista timmen: flyttas en lagerplats för ett bygge är maten borta en kvart medan den
-// bärs, och sist = talet när den sista timmen är slut
+// bärs, och sist = talet när den sista timmen är slut. utan = de fällda djuren i förrådet varje timme när byn inte hade någon kniv (annars 0),
+// knivar = knivarna byn hade varje timme (steg 16.3.604)
 const EFTER_MAT = /[Bb]ehöver (egen )?mat[ ,]|[Mm]er mat till/;
 export function fattigBy(n: number) {
   SIM.provFoljd.plus = n * 7919;
@@ -1727,7 +1728,7 @@ export function fattigBy(n: number) {
     const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0]!;
     r.tal.folk = 24; r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 4).map(t => t.id); sattSaker(r, 600, 300);
     const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
-    const ut = { jakt: 0, borjar: 0, fulla: 0, ute: [] as number[], kniv: 0 }, kvart: number[] = [], sett = new Map<number, unknown>();
+    const ut = { jakt: 0, borjar: 0, fulla: 0, ute: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[] }, kvart: number[] = [], sett = new Map<number, unknown>();
     for (let k = 1; k <= 24; k++) {
       for (const till = b.now + 15 * SIM.MIN; till - b.now > 1e-3;) {
         const f = b.now; SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); let plats: number | undefined;
@@ -1741,6 +1742,7 @@ export function fattigBy(n: number) {
       kvart.push(SIM.foodDays(b)); if (k % 4) continue;
       ut.ute.push(SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && !SIM.isStored(b, a.x, a.y) ? a.n : 0), 0));
       if (SIM.tingOf(b).some(t => t.k === 'kniv') && SIM.stacksOf(b).some(a => a.k === 'vilt' && SIM.isStored(b, a.x, a.y))) ut.kniv++;
+      ut.knivar.push(SIM.nTools(b, 'kniv')); ut.utan.push(ut.knivar.at(-1) ? 0 : SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0));
     }
     return { ...ut, slaktat: b.stat?.slaktat ?? 0, mat: kvart.slice(-4).reduce((a, q) => a + q, 0) / 4, sist: kvart.at(-1)! };
   } finally { SIM.provFoljd.plus = 0; }
