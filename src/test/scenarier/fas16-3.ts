@@ -17996,3 +17996,65 @@ SCENARIER.svagmat = {
     return koll;
   },
 };
+
+SCENARIER.stjalnod = {
+  lang: true,
+  text: 'Steg 16.3.579: den som håller på att svälta ihjäl går till maten och stjäl den, också den mat som budgetens delar äger (agareFor i behov.ts, ataVal i val.ts), efter samma regel för nöden och empatin som all stöld. Ingen enskild är bestulen när maten är budgetens, men de som ser det får intrycket tjuv och lagen mot stöld gäller. Kyrkans mat rörs inte',
+  kor: () => {
+    const N = [1, 2, 3], TIM = 8, koll: Koll[] = [];
+    type Mat = 'budgetens' | 'grannens' | 'kyrkans';
+    const mangd = (s: SIM.State) => SIM.FOOD.reduce((n, k) => n + SIM.amountOf(s, k), 0);
+    // en vuxen på 53 år utan släkt, minst tolv rutor från maten. De andra är mätta, stjäl aldrig och bär ingen mat till hen
+    const by = (fro: number, mat: Mat, emp: number, halsa0 = 0.4) => {
+      const s = SIM.createState(fro, START); klockan(s, 22);
+      medLagar(s, [{ id: 'skatt', t: s.now, straff: 4, av: 0, om: '' }, { id: 'stoldforbud', t: s.now, straff: 4, av: 0, om: '' }]);
+      const vuxna = living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!, g = vuxna.find(q => q !== p && q.partner !== p.id) ?? vuxna[1]!;
+      for (const q of living(s)) { if (q === p) continue; if (q.partner === p.id) q.partner = undefined; if (q.mother === p.id) q.mother = undefined; if (q.father === p.id) q.father = undefined; SIM.getRel(s, p, q).op = mat === 'grannens' ? -40 : 0; q.pot.empati = 20; q.hunger = 1; }
+      p.partner = p.mother = p.father = undefined; p.born = s.now - 53 * SIM.DAY; p.pot.aggression = 5; p.pot.empati = emp; p.pot.empati += emp - SIM.stat(p, 'empati', s.now);
+      setFood(s, 0);
+      if (mat === 'grannens') SIM.put(s, 'bar', 159, { [g.id]: 159 });
+      else if (mat === 'kyrkans') { s.tron = [{ id: 1, grundare: g.id, gnamn: g.name, t: s.now, ar: 1, k: 'drom', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: s.now, x: Math.floor(g.x), y: Math.floor(g.y), namn: 'Rösternas väg' }]; SIM.put(s, 'bar', 159, { [SIM.kyrkaId(1)]: 159 }); }
+      else { s.budget = { delar: [{ id: 'svaga', vikt: 1 }] }; SIM.put(s, 'bar', 159); SIM.budgetDygn(s); }
+      SIM.touch(s);
+      const hog = s.stackar!.filter(a => a.k === 'bar' && a.n > 0);
+      const avst = (x: number, y: number) => Math.min(...hog.map(a => Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y)));
+      let plats: { x: number; y: number } | undefined, bd = Infinity;
+      for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) { const d = avst(x + 0.5, y + 0.5); if (d >= 12 && d < bd && !SIM.blocked(s, x, y) && findPath(SIM.groundOf(s), x + 0.5, y + 0.5, hog[0]!.x + 0.5, hog[0]!.y + 0.5)) { bd = d; plats = { x: x + 0.5, y: y + 0.5 }; } }
+      Object.assign(p, plats, { health: halsa0, hunger: 0, torst: 1, warm: 1, rest: 1, task: undefined, utanVard: s.now + SIM.DAY });
+      return { s, p, g, avst: () => avst(p.x, p.y) };
+    };
+    const folj = (fro: number, mat: Mat, emp: number, tim = TIM) => {
+      const b = by(fro, mat, emp), { s, p } = b, fran = b.avst(); let gick = false;
+      for (let i = 0; i < 180 && !gick; i++) { SIM.step(s, 20); gick = p.task?.act === 'ata'; } // i små steg, så att gången till maten syns
+      kor(s, tim);
+      return { lever: living(s).includes(p), stal: s.stat?.stold_mat ?? 0, gick, fran, orsak: p.cause };
+    };
+    const vis = (r: ReturnType<typeof folj>[]) => r.map(x => `${x.fran.toFixed(0)} rutor bort, stal ${x.stal.toFixed(1)}, ${x.lever ? 'lever' : `dog av ${x.orsak}`}`).join('; ');
+    for (const mat of ['budgetens', 'grannens'] as const) {
+      const r = N.map(f => folj(f, mat, 11)), a = N.map(f => folj(f, mat, 17));
+      koll.push([`maten är ${mat}: den med empati 11 går dit, stjäl och överlever (${vis(r)})`, r.every(x => x.gick && x.stal > 0 && x.lever)]);
+      koll.push([`${mat}: den med empati 17 stjäl aldrig (${vis(a)})`, a.every(x => x.stal === 0 && !x.gick)]);
+    }
+    // vid maten: nöden, den bestulne, vittnena och lagen
+    const framme = (mat: Mat, emp: number, hunger: number, halsa0: number, sover = false) => {
+      const { s, p, g } = by(1, mat, emp, halsa0), a = s.stackar!.find(q => q.k === 'bar' && q.n > 0)!;
+      p.x = a.x + 0.5; p.y = a.y + 0.5; p.hunger = hunger;
+      for (const q of living(s)) if (q !== p) { q.x = p.x + 3; q.y = p.y; q.task = sover ? { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task : undefined; }
+      const fore = mangd(s), rel = living(s).filter(q => q !== p).map(q => SIM.getRel(s, p, q).op);
+      SIM.needLadder(s, p, 1);
+      const sag = living(s).filter(q => q !== p && (SIM.intryckOm(q, p.id, 'tjuv')?.v ?? 0) > 0), bev = sag[0] && SIM.intryckOm(sag[0], p.id, 'tjuv')!.bev![0]!;
+      return { s, p, g, tog: fore - mangd(s), sag: sag.length, bev, rel: living(s).filter(q => q !== p).every((q, i) => SIM.getRel(s, p, q).op === rel[i]), stulet: living(s).filter(q => q.stulet?.length).length };
+    };
+    const nod = framme('budgetens', 11, 0, 0.3), hungrig = framme('budgetens', 11, 0.1, 0.3), tidigt = framme('budgetens', 11, 0, 0.8), hog = framme('budgetens', 17, 0, 0.05), osedd = framme('budgetens', 11, 0, 0.3, true), granne = framme('grannens', 11, 0, 0.3);
+    koll.push([`vid maten: den som håller på att dö tar den (${nod.tog}), inte den som bara är hungrig (${hungrig.tog}), den som nyss börjat svälta (${tidigt.tog}) eller den med empati 17 (${hog.tog})`, nod.tog > 0 && hungrig.tog === 0 && tidigt.tog === 0 && hog.tog === 0]);
+    koll.push([`budgetens mat: ingen enskild är bestulen (${nod.stulet}), och ser ingen det sjunker ingen relation (${osedd.tog} togs, ${osedd.sag} såg det). ${nod.sag} vakna såg det och tycker att hen är en tjuv: "${nod.bev && SIM.bevisText(nod.bev, nod.p.name)}"`, nod.stulet === 0 && osedd.tog > 0 && osedd.stulet === 0 && osedd.rel && osedd.sag === 0 && nod.sag > 0 && !!nod.bev && SIM.bevisText(nod.bev, '') === ' stal mat ur byns förråd']);
+    koll.push([`lagen mot stöld gäller det (${nod.bev && SIM.lagForBrott(nod.s, nod.bev.h)?.id})`, !!nod.bev && SIM.lagForBrott(nod.s, nod.bev.h)?.id === 'stoldforbud']);
+    const kyrkan = framme('kyrkans', 1, 0, 0.05);
+    koll.push([`kyrkans mat rör den svältande inte (${kyrkan.tog} av ${mangd(kyrkan.s)}), inte ens med empati 1, och hen går inte dit för att stjäla`, kyrkan.tog === 0 && SIM.desperatMat(kyrkan.s, kyrkan.p) && !SIM.kanStjalaMat(kyrkan.s, kyrkan.p)]);
+    koll.push([`grannens mat: grannen är bestulen (${granne.stulet}) och märker det senare`, granne.tog > 0 && granne.stulet === 1 && !!granne.g.stulet?.some(x => x.av === granne.p.id)]);
+    // den som får äta ur en matdel stjäl inte när hen äter ur den
+    { const { s, p } = by(1, 'budgetens', 11); p.born = s.now - 65 * SIM.DAY; SIM.stulet(s, p, SIM.budgetId('svaga'), 'mat', 1);
+      koll.push(['den som matdelen är till för stjäl inte när hen äter ur den', !s.stat?.stold_mat]); }
+    return koll;
+  },
+};
