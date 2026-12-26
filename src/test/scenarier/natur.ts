@@ -10,7 +10,7 @@ import { setByn, ui } from '../../ui/lage';
 import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat, smygPlats, jaktKlart, smygTill, vittjaHem } from './hjalp';
 
 // en vargflock med n vargar som stryker omkring vid (x, y) med hungern hunger, med nästa nummer i byn och det som står i mer
-const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
+export const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
   const id = s.vargNr = (s.vargNr ?? 0) + 1;
   const f: SIM.Vargflock = { id, vargar: Array.from({ length: n }, (_, j) => 10_000_000 + id * 8 + j), x, y, mx: x, my: y, gar: s.now + 48 * HOUR, hunger, gor: 'stryker', ...mer };
   (s.vargar ??= []).push(f); return f;

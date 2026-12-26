@@ -34,7 +34,7 @@ import { SLAGSMAL, VAPEN, Avsikt, djurKampe, kraftI, personKampe, efterKampen, h
 import { DjurMed, KartStrid, djurSpel, djurUrStrid, kartStridBorja, kartStrider } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { kvarById } from './kvarlevor';
-import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
+import { type JaktRad, jaktFoljer, jaktKalla, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
 import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { coldOf, hardVinter, temperature } from './vader';
 import { MOTGANG } from './motgang';
@@ -622,6 +622,8 @@ function tamSmyger(s: State, f: Vargflock, dtSec: number) {
 // platsen på land där jägarna möter flocken, eller ingen när flocken står för långt ut på isen (människor går inte på vattnet)
 const jaktPlats = (s: State, f: Vargflock) => jaktPlatsVid(s, f.x, f.y);
 
+const jaktRad = (): JaktRad => ({ id: 'vargjakt', namn: 'vargjakt', kallMin: VARG.kallMin, tim: VARG.jaktTim });
+
 // när byn vet om flocken kallar den som såg den först till vargjakt om hen vågar, annars ledaren eller den modigaste som vågar
 // (steg 3.10.20). Hur många som följer beror också på gehöret för den som kallar
 // dt: sekunderna sedan beslutet togs sist (steg 16.3.384)
@@ -630,24 +632,21 @@ export function jaktBeslut(s: State, f: Vargflock, folk: Person[], dt = 3600) {
   const kan = folk.filter(q => kanSlass(s, q) && !motFara(q) && !larmNu(s, q, 'fara')?.falskt);
   if (!kan.length) return;
   const vagar = (q?: Person) => !!q && kan.includes(q) && rollVid(s, q, 'varg') === 'kampe'; // rollen vid larmet (steg 12.1.82)
-  const { kallar, led } = jaktKallare(s, kan, f.sag === undefined ? undefined : byId(s, f.sag), vagar);
+  const { kallar, led } = jaktKallare(s, f, jaktRad(), kan, f.sag === undefined ? undefined : byId(s, f.sag), vagar);
   if (!kallar) return;
   const gehor = VARG.foljAns * clamp(anseende(s, kallar.id).a / Math.max(1, folk.length), -1, 1) + VARG.foljKar * franMitt(kallar, 'karisma', s.now)
     + (kallar.liv?.vargar ? VARG.foljDrap : 0) + (kallar === led ? VARG.foljLed : 0);
   const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / VARG.matNog, 0, 1), sed = s.seder.v.krig ?? 0; // Krig drar fler med, Fred färre (steg 16.3.416)
   const vill = jaktFoljer(s, kan, kallar, VARG, VARG.foljSed * sed, nod, gehor, 'varg');
-  const kraft = vill.reduce((a, q) => a + VARG.kraftBas + VARG.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
-  const kvot = kraft / (f.vargar.length * VARG.kraftVarg) * (1 + VARG.nod * nod) * (VARG.kallarBas + VARG.kallarMod * stat(kallar, 'mod', s.now) / 20);
-  if (kvot < VARG.jaktKvot || !chansPer(s, VARG.jaktChans, 3600, dt, 'varg')) return;
+  const kraft = (l: Person[]) => l.reduce((a, q) => a + VARG.kraftBas + VARG.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
+  const kvot = (l: Person[]) => kraft(l) / (f.vargar.length * VARG.kraftVarg) * (1 + VARG.nod * nod) * (VARG.kallarBas + VARG.kallarMod * stat(kallar, 'mod', s.now) / 20);
+  if (kvot(vill.filter(vaken)) < VARG.jaktKvot || !chansPer(s, VARG.jaktChans, 3600, dt, 'varg')) return;
   const sp = jaktPlats(s, f);
   if (!sp) return; // flocken står för långt ut på isen
-  // den som kallar går genast; de som följer med avbryter det de gör och väljer igen, där vargjakten är ett Tillfälle i
-  // arbetsordningen (vargjaktVal, steg 6.1.14): den som är i nöd tar hand om det först
-  f.jagare = vill.map(q => q.id); f.kallare = kallar.id; f.kallTill = s.now + VARG.kallMin * MIN; f.jaktTill = s.now + VARG.jaktTim * HOUR;
-  for (const q of vill) avbryt(s, q);
-  kallar.task = { act: 'vargjakt', phase: 'go', tx: sp.x, ty: sp.y, until: f.jaktTill, carry: 0, why: 'Kallar till vargjakt' };
-  count(s, 'vargjakt');
-  log(s, `${kallar.name} kallade till vargjakt${vill.length > 1 ? `, och ${heltOrd(vill.length - 1)} följde med` : ''} (${f.vargar.length > 1 ? `en flock på ${heltOrd(f.vargar.length)}` : 'en ensam varg'}).`, 'world', vill.map(q => q.id));
+  // var och en väger jakten mot det hen gör, och går genom raden vargjakt under Tillfälle (vargjaktVal, steg 6.1.14)
+  const med = jaktKalla(s, f, jaktRad(), vill, kallar, sp, l => kvot(l) >= VARG.jaktKvot);
+  if (!med) return;
+  log(s, `${kallar.name} kallade till vargjakt${med.length > 1 ? `, och ${heltOrd(med.length - 1)} följde med` : ''} (${f.vargar.length > 1 ? `en flock på ${heltOrd(f.vargar.length)}` : 'en ensam varg'}).`, 'world', med.map(q => q.id));
 }
 
 // nivån Tillfälle (val.ts, steg 6.1.14): den som ska följa med på vargjakten och ännu inte gått
@@ -656,7 +655,7 @@ export function jaktBeslut(s: State, f: Vargflock, folk: Person[], dt = 3600) {
 export function vargjaktFonster(s: State, p: Person): Fonster | undefined {
   const f = flockarna(s).find(x => x.jagare?.includes(p.id));
   if (!f || f.gor === 'flyr' || f.kallTill === undefined || s.now >= f.kallTill || s.now >= (f.jaktTill ?? 0)) return undefined;
-  return { spel: 1 + clamp(1 - utanforByn(s, f.x, f.y) / VARG.naraByn, 0, 1), fran: f.kallTill - VARG.kallMin * MIN, till: f.kallTill };
+  return { spel: 1 + clamp(1 - utanforByn(s, f.x, f.y) / VARG.naraByn, 0, 1), fran: f.kallTill - VARG.kallMin * MIN, till: f.kallTill, ivag: true };
 }
 export function vargjaktVal(s: State, p: Person) {
   if (heligtAvstar(s, p, 'varg')) return undefined; // det heliga djuret jagas inte; den som blir anfallen försvarar sig (steg 10.3.15)

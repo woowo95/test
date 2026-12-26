@@ -158,6 +158,7 @@ export interface Task {
   vapenTing?: number; vapenVarv?: number; // på väg till vapnet som ska hämtas först, och hur många gånger vägen gått om (vakt.ts, steg 15.5.2)
   fackla?: { ting: number; x: number; y: number }; // på väg efter facklan (ting), och sedan med den till elden där den tänds: platsen hen går till först, före (tx, ty) (steg 16.3.206, ljus.ts)
   behov?: 1; // valt på en nivå som stillar ett behov (Nöd och Grundbehov, NIVA_BEHOV i val.ts): hen får inte frågan när någon samlar till en match (sport.ts, steg 16.3.491)
+  fore?: 1; // valt på en nivå före Tillfälle (Fara och Nöd): lämnas inte för en samling (kallelse.ts, steg 16.3.499)
   genast?: 1; // valt på en nivå med fast ordning (Fara, NIVA_FAST i val.ts): hen springer direkt (steg 16.3.206)
   utanFackla?: 1; // hen hämtar ingen fackla till det här: det görs där hen redan står, eller är en fara som inte väntar (facklaVal i ljus.ts)
   skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
@@ -232,6 +233,8 @@ export interface Task {
   kom?: Record<string, number>; // var materialet till bygget kom ifrån (bygg.ts)
   fron?: true; // plockar vilda frön (raden fron i valet, steg 13.8.7): räknas för sig, inte bland matens arbetare
   eldText?: true; // skälet sades vid elden: slocknar elden byts orden mot var hen är (steg.ts, steg 15.1.5)
+  vantarPa?: number; // besok: gästen är framme och väntar på att vännen (id) ska ha tid (raden gast i val.ts, steg 16.3.499)
+  poang?: number; valt?: number; // arbetets poäng när det valdes (0 = inget arbete, som en promenad) och tiden då uppgiften började: vägs mot en samling hen kallas till (kallelse.ts, steg 16.3.499)
   nod?: number; // de farliga behoven när uppgiften valdes (farligaBehov i val.ts, steg 15.1.4 och 15.1.181): bara när de ändras avbryter nöden den
   sok?: true | 'sten' | 'flinta'; // letar flinta eller stenar vid stenarna: blir platsen tom fortsätter man ändå i stället för att gå hem (steg.ts, workStep)
   pass?: number; // när ett pass med redskap som görs är slut (ms): blir ett klart före det görs ett till om byn vill ha fler (steg 2.3.8)

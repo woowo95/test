@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack, sattSaker } from './hjalp';
+import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack, sattSaker, valjIProvet } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { husPa } from './byggnader';
@@ -1421,38 +1421,51 @@ SCENARIER.byandel = {
 
 SCENARIER.grannbesok = {
   lang: true,
-  text: 'Steg 16.1.141: den som vill umgås på natten kan gå hem till en vän och sitta i vännens hus, så att natten sprids över byns hus och inte bara elden. En natt i en by med tre familjehus, där en vän sitter vaken vid härden i vart och ett av husen: någon går dit och samtalar med hen, ingen går till en vän som sover, och vid lägerelden står färre än i samma by där vännerna är lika vakna men upptagna, så att ingen går på besök',
+  text: 'Steg 16.1.141: den som vill umgås på natten kan gå hem till en vän och sitta i vännens hus, så att natten sprids över byns hus och inte bara elden. En natt i en by med tre familjehus, där en vän sitter vaken vid härden i vart och ett av husen: någon går dit och samtalar med hen, ingen går till en vän som sover, och vid lägerelden står färre än i samma by där vännerna är lika vakna men upptagna, så att ingen går på besök. Det sista räknas i valet: samma stund på natten väljer de andra vuxna i 200 omgångar, friska och utan behov, och de som väljer en plats vid lägerelden räknas',
   kor: () => {
     const rumAv = (s: SIM.State, p: SIM.Person) => { const b = SIM.bedFor(s, p); return b && SIM.roomAt(s, b.x, b.y); };
     const vuxna = (s: SIM.State) => SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const by = testBy(5, b => new Set(vuxna(b).map(p => rumAv(b, p)).filter(Boolean)).size >= 3);
-    const natt = (vaken: boolean, n: number, besok = true) => {
+    const natt = (vaken: boolean, n: number) => {
       const s = SIM.cloneState(by); klockan(s, 22); s.now += n * 7 * SIM.MIN; // fyra nätter med olika slump tandEld(s); SIM.setAmount(s, 'ved', 200);
       // en vän i varje hus sitter vaken vid härden, eller sover i sin bädd, hela natten
       const vanner: SIM.Person[] = [];
       for (const p of vuxna(s).sort((a, b) => a.id - b.id)) if (rumAv(s, p) && !vanner.some(v => rumAv(s, v) === rumAv(s, p))) vanner.push(p);
-      const sitt = (t: SIM.State, q: SIM.Person) => { const b = SIM.bedFor(t, q)!; q.x = b.x; q.y = b.y; q.task = { act: vaken ? 'vila' : 'sova', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: vaken ? 'Sitter vaken vid härden' : 'Sover', paus: vaken ? true : undefined, dark: true, med: besok ? undefined : -1 }; }; // med -1: upptagen, ingen kan hälsa på
+      const sitt = (t: SIM.State, q: SIM.Person) => { const b = SIM.bedFor(t, q)!; q.x = b.x; q.y = b.y; q.task = { act: vaken ? 'vila' : 'sova', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: vaken ? 'Sitter vaken vid härden' : 'Sover', paus: vaken ? true : undefined, dark: true }; };
       for (const q of vanner) sitt(s, q);
-      const e = SIM.eldXY(s, s.fire);
-      let vidElden = 0, slag = 0, hos = 0, gast: SIM.Person | undefined, ihop = false;
+      let slag = 0, hos = 0, gast: SIM.Person | undefined, ihop = false;
       kor(s, 7, t => {
         slag++;
-        for (const p of SIM.living(t)) if (p.task?.phase === 'do' && p.task.act !== 'vakt' && !SIM.roomAt(t, p.x, p.y) && Math.hypot(p.x - e.x, p.y - e.y) < 8) vidElden++; // ute vid elden (inte i husen), utom vakterna
         for (const q of vanner) if (!(q.task?.act === 'samtal' && q.task.med !== undefined) && (q.task?.act !== (vaken ? 'vila' : 'sova') || q.task.until < t.now + 10 * SIM.MIN)) sitt(t, q); // vännen sitter kvar (eller sover, steg 16.3.125: den som vilar är vaken) hela natten
         for (const p of SIM.living(t)) {
           const q = p.task?.act === 'besok' ? vanner.find(v => v.id === p.task!.ref) : undefined;
           if (q) { gast ??= p; hos++; if (p.task!.med === q.id && q.task?.med === p.id && q.task.act === 'samtal') ihop = true; }
         }
       });
-      return { vidElden: vidElden / slag, hos: hos / slag, gast, ihop, namn: vanner.map(q => q.name).join(', ') };
+      return { hos: hos / slag, gast, ihop, namn: vanner.map(q => q.name).join(', ') };
     };
-    const sum = (vaken: boolean, besok = true) => { const r = [0, 1, 2, 3].map(n => natt(vaken, n, besok)); return { ...r[0]!, gast: r.find(x => x.gast)?.gast, ihop: r.some(x => x.ihop), vidElden: r.reduce((a, x) => a + x.vidElden, 0) / 4, hos: r.reduce((a, x) => a + x.hos, 0) / 4 }; };
-    const med = sum(true), utan = sum(false), ingen = sum(true, false);
+    // valet samma stund: hur många av de andra vuxna som väljer en plats ute vid elden, och hur många som går hem till en vän
+    // varje omgång är en egen kopia av byn med en egen slumpföljd, samma i båda fallen, så att besöket är den enda skillnaden
+    const valet = (besok: boolean) => {
+      const N = 200; let eld = 0, hos = 0, av = 0;
+      for (let n = 0; n < N; n++) {
+        const s = SIM.cloneState(by); klockan(s, 23); tandEld(s); s.seed += 1000 + n;
+        for (const p of SIM.living(s)) { p.hunger = p.torst = p.rest = p.toa = p.warm = 1; p.social = 0.5; p.skador = p.pregnantSince = p.task = p.rngs = undefined; } // friska och utan behov
+        const vanner: SIM.Person[] = [];
+        for (const p of vuxna(s).sort((a, b) => a.id - b.id)) if (rumAv(s, p) && !vanner.some(v => rumAv(s, v) === rumAv(s, p))) vanner.push(p);
+        for (const q of vanner) { const b = SIM.bedFor(s, q)!; q.x = b.x; q.y = b.y; q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: 'Sitter vaken vid härden', paus: true, dark: true, med: besok ? undefined : -1 }; } // med -1: upptagen
+        const e = SIM.eldXY(s, s.fire), andra = vuxna(s).filter(p => !vanner.includes(p)); av = andra.length;
+        for (const p of andra) { valjIProvet(s, p); const t = p.task!; if (t.act === 'besok') hos++; else if (t.act !== 'vakt' && !SIM.roomAt(s, t.tx, t.ty) && Math.hypot(t.tx - e.x, t.ty - e.y) < 8) eld++; }
+      }
+      return { eld: eld / N, hos: hos / N, av };
+    };
+    const sum = (vaken: boolean) => { const r = [0, 1, 2, 3].map(n => natt(vaken, n)); return { ...r[0]!, gast: r.find(x => x.gast)?.gast, ihop: r.some(x => x.ihop), hos: r.reduce((a, x) => a + x.hos, 0) / 4 }; };
+    const med = sum(true), utan = sum(false), valMed = valet(true), valUtan = valet(false);
     return [
       [`någon går hem till en av ${med.namn}, som sitter vakna i sina hus (${med.gast?.name ?? 'ingen'}; i snitt ${med.hos.toFixed(2)} gäster åt gången)`, !!med.gast],
       [`vännen och gästen samtalar (med på båda)`, med.ihop],
       [`ingen går till ${utan.namn} när de sover (${utan.gast?.name ?? 'ingen'})`, !utan.gast],
-      [`vid lägerelden står färre (${med.vidElden.toFixed(2)} i snitt över fyra nätter) än i samma by där vännerna är upptagna och ingen går på besök (${ingen.vidElden.toFixed(2)})`, med.vidElden < ingen.vidElden],
+      [`av ${valMed.av} vuxna väljer ${valMed.eld.toFixed(3)} en plats vid lägerelden när vännerna är lediga (${valMed.hos.toFixed(3)} går hem till en vän), färre än i samma by där vännerna är upptagna (${valUtan.eld.toFixed(3)})`, valMed.hos > 0 && valMed.eld < valUtan.eld],
     ];
   },
 };
