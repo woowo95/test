@@ -38,7 +38,7 @@ import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
 import { redskapGer } from './mattimme';
 import { tileOf } from './mark';
-import { Recept, bynsDel, getable, saknatAv } from './behov';
+import { Recept, arbetsKrok, bynsDel, getable, saknatAv } from './behov';
 import { BUDGET, budgetAndel, budgetNu } from './budget';
 import { FALLOR, MJARDE, fallPlats, fallorHemma, fallorUte, mjardarVill } from './fisk';
 import { KO } from './stationfalt';
@@ -147,6 +147,7 @@ export interface ProjektDef {
   egen?(s: State, fam: readonly Person[], p?: Person): number; // hur mycket p och familjen saknar det (0 till 1, steg 6.1.16)
   kan(s: State, p: Person, f: ProjektFara): boolean;
   recept?(s: State, p: Person, f: ProjektFara): Recept | undefined; // receptet när bara materialet eller redskapet fattas (steg 6.2.19)
+  material?: (k: string) => boolean; // sakerna som går åt i arbetet när projektet inte har något recept (fröna på fältet): de är värda det arbetet är värt (sakensVarde)
   // materialet som går åt när p börjar nu, för de projekt med egen vars recept säger något annat (steg 16.3.452): redskapen görs också
   // över byns buffert, och det som redan lagts ner i en påbörjad sak tas inte igen. Annars receptets material
   tar?(s: State, p: Person): Record<string, number> | undefined;
@@ -531,7 +532,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
   // fälten (steg 2.10.3, odling.ts): nästa steg på det egna fältet, eller att röja ett nytt
   falt: {
     namn: 'Fält', vikt: PROJEKT_TAL.falt,
-    brist: s => faltBrist(s),
+    brist: s => faltBrist(s), material: k => utsadeKrok.ar(k),
     kostnad: () => varuVarde({ [GRODOR.rovor.fro]: ODLING.froPerRuta * ODLING.rutorPerMun }, (ODLING.beredaMin + ODLING.saMin) * ODLING.rutorPerMun / 60 * ARBETE), // ett fält för en person
     kan: (s, p) => !!faltUppgift(s, p),
     uppgift: (s, p) => { const u = faltUppgift(s, p); return u && { act: 'odla', text: u.text, min: u.min, tool: u.tool, spot: u.spot, ref: u.ref }; },
@@ -539,7 +540,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
   // hagen åt betesdjuren (steg 9.8.4 och 10.2.36, hage.ts): staketet runt den, eller att märka ut en ny så stor som djuren behöver
   hage: {
     namn: 'Hage', vikt: PROJEKT_TAL.hage,
-    brist: s => hageBrist(s),
+    brist: s => hageBrist(s), material: k => k in RECEPT.staket.av,
     kostnad: () => varuVarde({ grenar: STAKET.grenar * 28 }, 28 * STAKET.min / 60 * ARBETE), // staketet runt en hage för några djur
     arbete: { act: 'hage', min: 28 * STAKET.min },
     kan: (s, p) => !!hageUppgift(s, p),
@@ -749,6 +750,25 @@ export function materialForlust(s: State, k: string, fam: readonly Person[], p: 
   }
   return storst;
 }
+// ---------- det mest värda arbetet som behöver saken k (steg 16.3.543) ----------
+// Från 0 till 1, på samma skala som projektAkut: vikten gånger bristen, högst 1. Ett material ärver båda av projekten som saknar det
+// (s.projektSaknar, en gång i timmen; byggena har bristen 1, och försöken bara en brist), ett redskap av sitt eget projekt (tiden det
+// sparar), och det som går åt i ett projekt utan recept av det projektet (material). Stölden frågar hur illa saken behövs (stjalSak i behov.ts)
+const UTAN_RECEPT = new Map<string, string[]>();
+let vager = false; // en brist som själv frågar vad någon kan få tag i går inte runt
+export function sakensVarde(s: State, k: string) {
+  if (vager) return 0;
+  vager = true;
+  try {
+    const x = s.projektSaknar?.[k];
+    let v = x ? Math.max(x.v === undefined ? x.b : x.v * x.b, x.bud ? 1 : 0) : 0;
+    let ks = UTAN_RECEPT.get(k);
+    if (!ks) UTAN_RECEPT.set(k, ks = PROJEKT_LIST.filter(j => PROJEKT[j].material?.(k) || isTool(k) && j === gruppOf(k)));
+    for (const j of ks) v = Math.max(v, viktNu(s, PROJEKT[j]) * bristNu(s, j));
+    return Math.min(1, v);
+  } finally { vager = false; }
+}
+arbetsKrok.varde = sakensVarde;
 // det projektet är värt för den som har familjen fam och omtanken om byn om: byns brist gånger omtanken och det egna (vad p och familjen saknar)
 // Byns brist kommer från timräkningen (arbetsTimme i val.ts, steg 6.2.21), så länge den finns
 // Byns brist räknas och sparas bara av klockan (steg 16.3.492): en gång i timmen (arbetsTimme i val.ts) och i nästa slag när något

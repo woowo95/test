@@ -19,7 +19,7 @@ import { BEGR_TAL, BUD, BudId, KYRKA, budBrutet, budIn, foljer, foljerStorlek, h
 import { SkalaId, Tro, rymsBud, skalaV, troOf } from './religion';
 import { amountOf, laggPaRutan, put } from './lager';
 import { SAKER, isTool, iSlag } from './saker';
-import { DELA, aldrigStjal, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
+import { DELA, stjalSak, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
 import { RECEPT } from './recept';
 import { knows } from './teknik';
 import { Bevis, HANDELSER, RYKTE, bevisText, intryckStyrka, paminn, ryktbarhet, handelse } from './rykten';
@@ -614,12 +614,12 @@ gravGods.ta = (s, p, k, n) => {
   if (tagit) count(s, 'gravstold', tagit);
   return tagit;
 };
-// redskapen i gravarna som p kan ta av slaget (gruppen) k: inget för den som aldrig stjäl
+// redskapen i gravarna som p kan ta av slaget (gruppen) k: inget för den som inte stjäl det (stjalSak i behov.ts, steg 16.3.543)
 gravRedskap.n = (s, p, k) => {
-  if (!s.gravar?.length || aldrigStjal(s, p)) return 0;
+  if (!s.gravar?.length) return 0;
   let n = 0;
   for (const g of s.gravar) for (const a of g.saker ?? []) if (iSlag(a.k, k)) n += a.n;
-  return n;
+  return n && stjalSak(s, p, k) ? n : 0;
 };
 gravRedskap.ta = (s, p, k): Ting | undefined => {
   if (!gravRedskap.n(s, p, k)) return;

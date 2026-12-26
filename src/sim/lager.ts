@@ -348,6 +348,8 @@ export function foodOf(s: State) { const n = summa(s).n; let f = 0; for (const k
 // byns del är det ingen annan äger (stackarna sparar bara de andra ägarna, steg 15.1.18)
 export const ownsId = (s: State, id: number, k: string) => id === BYN ? villageAmount(s, k) : agOf(s, k)?.[id] ?? 0;
 export const ownsAmount = (s: State, p: Person, k: string) => ownsId(s, p.id, k);
+// alla som äger något av slaget k, utom byn: invånare, gäster, tron och budgetens delar (id under BYN)
+export const agarna = (s: State, k: string) => Object.entries(agOf(s, k) ?? {}).map(([id, n]) => ({ id: +id, n }));
 // hur mycket av slaget k invånarna äger tillsammans (resten är byns)
 export const ownedSum = (s: State, k: string) => sumOf(agOf(s, k));
 // det av slaget k som är byns: det som inte ägs av någon, levande, död, gäst, handlare eller kyrka (steg 15.1.18)
@@ -1202,9 +1204,11 @@ function ataKan(s: State, p: Person, k: string) {
 }
 // familjens del av slaget k som p får ta till sig själv (steg 15.1.228): partnerns och släktens, i samma krets som takeOrder
 export const familjens = (s: State, p: Person, k: string) => familjensDel(s, p, agOf(s, k));
+// q är partnern eller släkt: det man tar av hen är aldrig stöld (steg 16.3.543)
+export const arFamilj = (q: Person, p: Person) => q.partner === p.id || isKin(q, p);
 function familjensDel(s: State, p: Person, d: Del | undefined) {
   let n = 0;
-  if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && (q.partner === p.id || isKin(q, p))) n += d[o]; }
+  if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && arFamilj(q, p)) n += d[o]; }
   return n;
 }
 // det p får ta utan att be om det (Behovsstegen): sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228). Det är maten p

@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
-import { amountOf, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { agarna, amountOf, arFamilj, familjens, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -42,10 +42,12 @@ import { VATTENKARL, bynsKarl, karlBehov } from './vattenho';
 // ---------- behovsstegen ----------
 // När någon behöver något går hen stegen i ordning: först sitt eget, sedan ett byte med någon i närheten (byten nedan),
 // sedan byns förråd, sedan ber hen om det som gåva i samtal (den som har över ger, familjen ger lättast: willing nedan).
-// Stjäl gör man först när man håller på att dö av bristen. Hur nära döden man måste vara beror på empatin; den med mycket
-// hög empati stjäl aldrig. Man stjäl helst av den man inte tycker om. Den bestulne märker det nästa gång hen äter (maten:
+// All stöld följer en regel (stjal nedan, steg 16.3.543), vad det än är som tas: man stjäl när behovet, från 0 till 1, är större än
+// empatin delad med DELA.stjalAldrig. För svält och kyla är behovet hur nära döden man är, och för material hur mycket arbetet
+// är värt på projektens skala, högst DELA.materialNod av svälten. Man stjäl helst av den man inte tycker om (valjOffer), och det
+// man tar av sin egen familj är aldrig stöld. Den bestulne märker det nästa gång hen äter (maten:
 // needLadder anropar noticeTheft varje gång hen ätit, också när bara byns mat ätits), lägger sin egen ved på elden (steg.ts)
-// eller tar av sitt eget till ett arbete (takeMaterial), och relationen blir sämre.
+// eller tar av sitt eget till ett arbete (takeMaterial), och relationen blir sämre efter vad saken betydde för hen (stoldBetydde).
 // Varje behov är en post i BEHOV (mat, och ved till elden: VED i eld.ts). Material till ett arbete och redskap går samma steg, längre ner.
 //
 // Ur den långa kodkartan (steg 16.1.47):
@@ -56,8 +58,7 @@ import { VATTENKARL, bynsKarl, karlBehov } from './vattenho';
 // en portion, andra `kvar`. `VED` (sedan v41, i eld.ts sedan v51): den som fryser när elden brinner svagt fyller på med
 // byns ved och sin egen, ber om ved som gåva och tar i yttersta nöd någon annans (`fetchFuel` med `fran`). Material till
 // ett arbete (tillverka, bygga, tända): `getable` (hur mycket p kan få) och `takeMaterial` (sitt eget och byns, en gåva
-// av den i närheten, sist en lindrig stöld som ger `DELA.stoldLindrig` sämre relation när den märks; aldrig vid empati ≥
-// `DELA.stjalAldrig`). `stole`/`noticeTheft` är samma för allt. Byten under `DELA.byteMinst` blir inte av. Räknas i
+// av den i närheten, sist en stöld efter samma regel som maten). `stole`/`noticeTheft` är samma för allt. Byten under `DELA.byteMinst` blir inte av. Räknas i
 // `byten` och `byte_mat`, `byte_ved`, `byte_material`, `byte_redskap`, och kvällens byten i `kvallsbyten`. Räknas i
 // `ran` och `ranVann`. Scenariot `ran`.
 export interface Behov {
@@ -76,15 +77,16 @@ export interface Behov {
 
 // Balanstalen (regel 8) för att fråga, stjäla, ge och byta
 export const DELA = balans('dela', {
-  stjalAldrig: 17, // empati från vilken man aldrig stjäl
+  stjalAldrig: 17, // empati från vilken man aldrig stjäl: man stjäl när behovet (0 till 1) är större än empatin delad med det här
+  materialNod: 0.2, // behovet av material till det mest värda arbetet, mot svältens 1 (steg 16.3.543)
   yrke: 0.1, // det arbete man gör så här stor del av sin tid är ens eget: dess material saknar man och behåller (bruket, steg 13.9.9)
-  stoldOp: 15, // så mycket sämre blir relationen när stölden upptäcks
+  stoldOp: 15, // så mycket sämre blir relationen när stölden upptäcks, för det som betydde mest (stoldBetydde)
   ranAgg: 13, // rån (steg 3.7.17): den som är desperat nog att stjäla och har minst så här mycket aggression tar hellre med våld ...
   ranTakt: 1 / 3600, // ... så ofta (per sekund) hen försöker ...
   ranNara: 6, // ... av någon inom så många rutor
-  stoldLindrig: 5, // ... när det var material till ett arbete (en lindrig stöld), om det var värt minst stoldVarde ...
-  stoldVarde: 3, // ... annars mindre efter värdet (grundvarde): en näve hö till elden märks knappt (steg 2.12.6)
-  stoldTanke: 0.25, // den bestulne tänker på en lindrig stöld först när den är värd minst så stor del av stoldVarde
+  stoldLindrig: 5, // läses bara av scenariot ved, som prövar den gamla lindriga stölden: tas bort när det provet skrivits om
+  stoldVarde: 3, // ... och så mycket är det som betyder mest värt för den bestulne (grundvarde gånger bristen): en näve hö märks knappt (steg 2.12.6)
+  stoldTanke: 0.25, // den bestulne tänker på stölden, och berättar om den, först när den betydde minst så här mycket
   fragaR: 8, // så nära (rutor) måste man vara för att be någon om något
   fragaFamilj: 30, // ... familjen (isFamily) så nära: den vet när någon av de egna saknar något (steg 3.10.26)
   fragaTakt: 1 / (30 * 60), // så ofta (per sekund) den som saknar något ber någon i närheten
@@ -283,8 +285,28 @@ export function ranEfter(s: State, pid: number, offerId: number, behov: string, 
 // slagsmålet i rånet: kartstrid.ts lägger in det (behov.ts laddas före striden) och börjar striden på kartan
 let ranStrid: ((s: State, p: Person, offer: Person, orsak: string, behov: string) => void) | undefined;
 export const setRanStrid = (f: typeof ranStrid) => { ranStrid = f; };
-// p är så nära döden av bristen att hen stjäl (victimOf)
-const desperat = (s: State, p: Person, b: Behov) => { const emp = stat(p, 'empati', s.now); return emp < DELA.stjalAldrig && b.fara(s, p) > emp / DELA.stjalAldrig; };
+// ---------- stölden: en regel för allt (steg 16.3.543) ----------
+// stjäl p när behovet av saken är så här stort (0 till 1)? Från empatin DELA.stjalAldrig aldrig
+const stjal = (s: State, p: Person, behov: number) => { const emp = stat(p, 'empati', s.now); return emp < DELA.stjalAldrig && behov > emp / DELA.stjalAldrig; };
+// p är så nära döden av bristen att hen stjäl
+const desperat = (s: State, p: Person, b: Behov) => stjal(s, p, b.fara(s, p));
+// så mycket är arbetet som behöver saken k värt, på projektens skala från 0 till 1 (sakensVarde i projekt.ts sätter kroken)
+export const arbetsKrok = { varde: (_s: State, _k: string) => 0 };
+// stjäl p saken k (material till ett arbete, eller ett redskap)? Behovet är arbetets värde gånger DELA.materialNod. Den som svälter eller
+// fryser behöver maten och bränslet lika mycket när det först ska lagas eller tändas
+export function stjalSak(s: State, p: Person, k: string) {
+  for (const b of BEHOV()) { const f = b.fara(s, p); if (f > 0 && b.slag.includes(k) && stjal(s, p, f)) return true; }
+  return stjal(s, p, DELA.materialNod) && stjal(s, p, DELA.materialNod * clamp(arbetsKrok.varde(s, k), 0, 1)); // det andra räknas bara för den som kan stjäla material alls
+}
+// ägarna som p kan stjäla av: hur mycket var och en har (n), och personen om ägaren är en levande person. En ägare av ett annat
+// slag är en rad utan q, som tycket inte räknas för
+interface Offer { id: number; n: number; q?: Person }
+const personerna = (s: State, p: Person, har: (q: Person) => number, minst: number): Offer[] => living(s).filter(q => q !== p).map(q => ({ id: q.id, n: har(q), q })).filter(o => o.n >= minst);
+// vem p stjäl av: helst av den hen inte tycker om, allra helst av sin ärkefiende, och oftare av den som har mycket
+function valjOffer(s: State, p: Person, o: Offer[]): Offer | undefined {
+  if (!o.length) return;
+  return pickViktat(s, o, o.map(({ n, q }) => n * (q ? clamp(1 - getRel(s, p, q).op / 50, 0.2, 3) * (p.arke === q.id ? RELT.arkeStjal : 1) : 1)), 'dela', p, true);
+}
 // så hungrig att p stjäl mat (boskapsstölden, steg 9.8.12: den svältande slaktar någon annans djur)
 export const desperatMat = (s: State, p: Person) => desperat(s, p, MAT);
 // det p äter av familjens i förrådet är en gåva från g (steg 15.1.228), som materialet som ges (takeMaterial1)
@@ -401,50 +423,51 @@ function eveningTrade(s: State, a: Person, b: Person) {
 }
 
 // är nöden så stor att p stjäl, och av vem? Ju högre empati, desto närmare döden innan man stjäl
-function victimOf(s: State, p: Person, b: Behov) {
-  if (!desperat(s, p, b)) return;
-  const cands = living(s).filter(q => q !== p).map(q => {
-    const own = ownFor(s, q, b);
-    const w = own >= b.minst ? own * clamp(1 - getRel(s, p, q).op / 50, 0.2, 3) * (p.arke === q.id ? RELT.arkeStjal : 1) : 0; // helst av den man inte tycker om, och allra helst av sin ärkefiende
-    return { q, w };
-  }).filter(c => c.w > 0);
-  if (!cands.length) return;
-  return pickViktat(s, cands.map(c => c.q), cands.map(c => c.w), 'dela', p, true);
-}
-// key = behovet (mat, ved) eller slaget (material). lindrig = material till ett arbete
-export function stole(s: State, tjuv: Person, offer: Person, key: string, n: number, lindrig = false) {
-  if (n <= 1e-9) return;
+const victimOf = (s: State, p: Person, b: Behov) => desperat(s, p, b) ? valjOffer(s, p, personerna(s, p, q => ownFor(s, q, b), b.minst))?.q : undefined;
+// key = behovet (mat, ved) eller slaget (material). Det som tas av den egna familjen är ingen stöld
+export function stole(s: State, tjuv: Person, offer: Person, key: string, n: number) {
+  if (n <= 1e-9 || arFamilj(offer, tjuv)) return;
   const st = (offer.stulet ??= []), f = st.find(x => x.av === tjuv.id && x.k === key);
-  if (f) { f.n += n; if (!lindrig) delete f.l; } else st.push(lindrig ? { av: tjuv.id, k: key, n, l: true } : { av: tjuv.id, k: key, n });
-  count(s, 'stold_' + (lindrig ? 'material' : key), n); // hur mycket som stals, inte hur många gånger: lika mycket hur ofta det tas (steg 10.2.15)
+  if (f) f.n += n; else st.push({ av: tjuv.id, k: key, n });
+  count(s, 'stold_' + key, n); // hur mycket som stals, inte hur många gånger: lika mycket hur ofta det tas (steg 10.2.15)
+}
+// hur mycket n av det stulna betydde för p, 0 till 1: värdet (grundvarde, för ett behov det första slaget som fyller det) gånger bristen, mot
+// DELA.stoldVarde. Bristen är som i bytet: DELA.over när p har så mycket hen vill behålla, annars 1 och upp till DELA.saknar mer ju
+// mindre som är kvar
+export function stoldBetydde(s: State, p: Person, key: string, n: number) {
+  const b = BEHOV().find(x => x.id === key), r = brukAv(key), har = iHelaForradet(() => b ? ownFor(s, p, b) : ownsAmount(s, p, key));
+  const vill = iHelaForradet(() => b ? behalls(s, p, b) : Math.max(r.behall(s, p, key), har + r.saknar(s, p, key)));
+  const brist = har >= vill - 1e-9 ? DELA.over : 1 + DELA.saknar * (1 - har / vill);
+  return clamp(n * grundvarde(b ? b.slag[0] : key) * brist / DELA.stoldVarde, 0, 1);
 }
 const namnOf = (key: string) => BEHOV().find(b => b.id === key)?.namn ?? (SAKER[key]?.namn ?? key).toLowerCase();
 // p har tagit av sitt eget för behovet eller slaget key och märker om någon stulit av det
 export function noticeTheft(s: State, p: Person, key: string) {
-  if (!p.stulet?.some(x => x.k === key)) return;
-  for (const { av, l, n } of p.stulet.filter(x => x.k === key)) {
+  if (!p.stulet) return;
+  const id = behovMed(key)?.id ?? key, av1 = p.stulet.filter(x => x.k === key || x.k === id); // också mat som tas till ett arbete
+  if (!av1.length) return;
+  for (const { av, k: key, n } of av1) {
     const t = byId(s, av);
     if (!t) continue;
-    const r = getRel(s, p, t), w = l ? clamp(n * grundvarde(key) / DELA.stoldVarde, 0, 1) : 1;
-    r.op = clamp(r.op - (l ? DELA.stoldLindrig * w : DELA.stoldOp), -100, 100);
+    const r = getRel(s, p, t), w = stoldBetydde(s, p, key, n); // relationen, tanken och ryktet vägs efter vad saken betydde
+    r.op = clamp(r.op - DELA.stoldOp * w, -100, 100);
     if (w < DELA.stoldTanke) continue;
-    tanke(p, 'togSparat', s.now, { namn: t.name, sak: namnOf(key).toLowerCase(), v: l ? -0.04 : -0.1 });
+    tanke(p, 'togSparat', s.now, { namn: t.name, sak: namnOf(key).toLowerCase(), v: -0.1 * w });
     if (alive(t)) tanke(t, 'vetAttJagTog', s.now, { namn: p.name });
-    handelse(s, t, l ? 'stoldLindrig' : 'stold', p, namnOf(key), p); // bara den bestulne vet, och kan berätta det (steg 3.3.1)
-    if (!l) { livet(s, t, 'stal'); log(s, `${p.name} märkte att ${t.name} hade stulit ${hans(p)} ${namnOf(key)}.`, 'rel', [p.id, t.id]); upplev(s, p, 'bestulen', t.name); upplev(s, t, 'tjuv', p.name); }
+    handelse(s, t, 'stold', p, namnOf(key), p, w); // bara den bestulne vet, och kan berätta det (steg 3.3.1)
+    livet(s, t, 'stal'); log(s, `${p.name} märkte att ${t.name} hade stulit ${hans(p)} ${namnOf(key)}.`, 'rel', [p.id, t.id]); upplev(s, p, 'bestulen', t.name); upplev(s, t, 'tjuv', p.name);
   }
-  p.stulet = p.stulet.filter(x => x.k !== key);
+  p.stulet = p.stulet.filter(x => !av1.includes(x));
   if (!p.stulet.length) p.stulet = undefined;
 }
 
 // ---------- material till ett arbete ----------
-// Den som tillverkar, bygger eller tänder elden tar materialet i samma steg som maten: sitt eget och byns, sedan som
-// gåva av den i närheten som helst ger. Räcker det inte tar man av andras: en lindrig stöld, som man inte behöver vara
-// nära döden för, men som ger sämre relation (DELA.stoldLindrig) när den bestulne märker det. Den med mycket hög empati
-// tar aldrig av andras och gör då inte arbetet.
+// Den som tillverkar, bygger eller tänder elden tar materialet i samma steg som maten: sitt eget, familjens och byns, sedan som
+// gåva av den i närheten som helst ger, och sist en stöld efter samma regel som maten (stjalSak). Den som inte stjäl gör då inte
+// arbetet, utan letar eget eller gör något annat.
 // gravgodset (steg 13.1.4): det som tas ur gravarna, hela saker av slaget k, högst n; grav.ts sätter kroken
 export const gravGods = { ta: (_s: State, _p: Person, _k: string, _n: number) => 0 };
-export const aldrigStjal = (s: State, p: Person) => stat(p, 'empati', s.now) >= DELA.stjalAldrig;
+export const aldrigStjal = (s: State, p: Person) => stat(p, 'empati', s.now) >= DELA.stjalAldrig; // vad det än gäller
 // det som står i en behållare (limmet, tjäran, vätskorna: VATSKOR i vatskor.ts) tas ur behållaren när ett recept kräver det, och
 // behållaren blir kvar tom (steg 13.5.2). Behållarna är byns. Kroken sätts i val.ts
 export const vatskaMaterial = { ar: (_k: string) => false, har: (_s: State, _k: string) => 0, ta: (_s: State, _k: string, _n: number) => 0 };
@@ -453,7 +476,7 @@ export const vatskaMaterial = { ar: (_k: string) => false, har: (_s: State, _k: 
 // Det som kan användas i stället (ERSATT i saker.ts, den torkade röllekan, steg 13.6.1) räknas med
 export const getable = (s: State, p: Person, k: string): number => ERSATT[k] ? ERSATT[k].reduce((n, q) => n + getable1(s, p, q), getable1(s, p, k)) : getable1(s, p, k);
 // den som arbetar åt ett företag tar bara av det ägaren äger (tjanst.ts, steg 16.3.239), så att det som görs av det är ägarens
-const getable1 = (s: State, p: Person, k: string) => vatskaMaterial.ar(k) ? vatskaMaterial.har(s, k) : arbetarAt(p) !== undefined ? ownsId(s, arbetarAt(p)!, k) + iBordan(p, k) : (aldrigStjal(s, p) ? mayTake(s, p, k) : amountOf(s, k) - kyrkornas(s, k)) + iBordan(p, k); // med det hen bär till arbetet (steg 11.1.74)
+const getable1 = (s: State, p: Person, k: string) => vatskaMaterial.ar(k) ? vatskaMaterial.har(s, k) : arbetarAt(p) !== undefined ? ownsId(s, arbetarAt(p)!, k) + iBordan(p, k) : (stjalSak(s, p, k) ? amountOf(s, k) - kyrkornas(s, k) : farTa(s, p, k)) + iBordan(p, k); // med det hen bär till arbetet (steg 11.1.74)
 // det p kan få i hela förrådet (när arbetet väljs mitt i ett annat, där bara det inom räckhåll räknas) och där hen står: valet
 // av arbetet, dess tid och arbetet framme frågar samma sak som hämtningen (steg 16.3.497)
 export const getableHela = (s: State, p: Person, k: string) => iHelaForradet(() => getable(s, p, k));
@@ -480,8 +503,8 @@ export function takeMaterial(s: State, p: Person, k: string, n: number, common =
   const alt = ERSATT[k];
   if (!alt) return takeMaterial1(s, p, k, n, common, kom, ut);
   const ag: Del = {}, alla = [k, ...alt];
-  // det hen får ta (det hen bär, det egna, byns) av alla slagen går före det som är andras
-  for (const q of [...alla.map(k => ({ k, fri: true })), ...alla.map(k => ({ k, fri: false }))]) { if (n <= 1e-12) break; const m = Math.min(n, q.fri ? mayTake(s, p, q.k) + iBordan(p, q.k) : getable1(s, p, q.k)); if (m <= 1e-12) continue; const d = takeMaterial1(s, p, q.k, m, common, kom, ut); addDel(ag, d); n -= Math.min(m, sumOf(d)); }
+  // det hen får ta (det hen bär, det egna, familjens, byns) av alla slagen går före det som är andras
+  for (const q of [...alla.map(k => ({ k, fri: true })), ...alla.map(k => ({ k, fri: false }))]) { if (n <= 1e-12) break; const m = Math.min(n, q.fri ? farTa(s, p, q.k) + iBordan(p, q.k) : getable1(s, p, q.k)); if (m <= 1e-12) continue; const d = takeMaterial1(s, p, q.k, m, common, kom, ut); addDel(ag, d); n -= Math.min(m, sumOf(d)); }
   // det som ändå fattas tas som slaget k: där finns också det som tas ur en grav (steg 13.1.4)
   if (n > 1e-12) addDel(ag, takeMaterial1(s, p, k, n, common, kom, ut));
   return ag;
@@ -498,8 +521,9 @@ function takeMaterial1(s: State, p: Person, k: string, n: number, common = false
   const at = arbetarAt(p);
   if (at !== undefined) { const d = use(s, p, k, Math.min(n, ownsId(s, at, k)), common, at, ut); addDel(ag, d); not('agare', d); return ag; } // arbetet åt ett företag: ägarens (steg 16.3.239)
   // ett byte före byns förråd, när det är till ens eget arbete
-  if (!common && ownsAmount(s, p, k) < n - 1e-9) tradeMaterial(s, p, k, n - ownsAmount(s, p, k));
-  const egen = Math.min(n, mayTake(s, p, k));
+  const eget = ownsAmount(s, p, k) + familjens(s, p, k);
+  if (!common && eget < n - 1e-9) tradeMaterial(s, p, k, n - eget);
+  const egen = Math.min(n, farTa(s, p, k)); // sitt eget, familjens och byns
   const forst = use(s, p, k, egen, common, undefined, ut);
   addDel(ag, forst); not('familj', forst);
   if ((ag[p.id] ?? 0) > 1e-9) noticeTheft(s, p, k);
@@ -521,13 +545,18 @@ function takeMaterial1(s: State, p: Person, k: string, n: number, common = false
       count(s, 'gava_material', v);
     }
   }
-  // sist en lindrig stöld: av andras i förrådet, och det som fattas ur en grav (steg 13.1.4: hela saker, som läggs i förrådet som hens)
-  if (rest > 1e-9 && !aldrigStjal(s, p)) {
-    const ur = rest > amountOf(s, k) - kyrkornas(s, k) + 1e-9 ? gravGods.ta(s, p, k, Math.ceil(rest - Math.max(0, amountOf(s, k) - kyrkornas(s, k)) - 1e-9)) : 0;
-    if (ur > 0) put(s, k, ur, { [p.id]: ur });
-    const d = use(s, p, k, Math.min(rest, amountOf(s, k)), common, undefined, ut);
-    for (const o in d) { const q = +o === BYN || +o === p.id ? undefined : byId(s, +o); if (q) stole(s, p, q, k, d[o], true); }
-    addDel(ag, d); not('stold', d);
+  // sist en stöld (steg 16.3.543): av ett offer i taget, valt som för maten, och det som ändå fattas ur en grav (steg 13.1.4: hela
+  // saker, som läggs i förrådet som hens)
+  if (rest > 1e-9 && stjalSak(s, p, k)) {
+    const b = behovMed(k), kvar: Offer[] = agarna(s, k).filter(o => o.id > BYN && o.id !== p.id && o.n > 1e-9).map(o => { const q = byId(s, o.id); return q && alive(q) ? { ...o, q } : o; });
+    for (let o = valjOffer(s, p, kvar); o && rest > 1e-9; o = valjOffer(s, p, kvar)) {
+      kvar.splice(kvar.indexOf(o), 1);
+      const d = use(s, p, k, Math.min(rest, o.n), common, o.id, ut), v = sumOf(d);
+      if (o.q) stole(s, p, o.q, b?.id ?? k, v * (b ? perOf(b, k) : 1)); // maten och bränslet minns den bestulne som mat och ved, så att hen märker det när hen äter eller eldar
+      addDel(ag, d); not('stold', d); rest -= v;
+    }
+    const ur = rest > 1e-9 ? gravGods.ta(s, p, k, Math.ceil(rest - 1e-9)) : 0;
+    if (ur > 0) { put(s, k, ur, { [p.id]: ur }); const d = use(s, p, k, Math.min(rest, ownsAmount(s, p, k)), common, undefined, ut); addDel(ag, d); not('stold', d); }
   }
   return ag;
 }
@@ -695,9 +724,9 @@ export const BRUK_DJUR: BrukRad = {
 const egnaRecept = (s: State, p: Person) => brukKrok.recept(s, p);
 export const BRUK_MATERIAL: BrukRad = {
   id: 'material', namn: 'material', ar: k => arMaterial(k) || brukKrok.ravara(k),
-  saknar: (s, p, k) => { let n = 0; for (const av of egnaRecept(s, p)) if (av[k]) n = Math.max(n, Math.ceil(av[k] - mayTake(s, p, k) - 1e-9)); return n; }, // det hen får ta, utan att stjäla
+  saknar: (s, p, k) => { let n = 0; for (const av of egnaRecept(s, p)) if (av[k]) n = Math.max(n, Math.ceil(av[k] - mayTake(s, p, k) - familjens(s, p, k) - 1e-9)); return n; }, // det hen får ta, utan att stjäla
   behall: (s, p, k) => { let n = 0; for (const av of egnaRecept(s, p)) n = Math.max(n, av[k] ?? 0); return n; },
-  kandidater: (s, p) => { const k = new Set<string>(); for (const av of egnaRecept(s, p)) for (const m in av) if ((arMaterial(m) || brukAv(m).id === BRUK_MATERIAL.id) && mayTake(s, p, m) < av[m] - 1e-9) k.add(m); return k; },
+  kandidater: (s, p) => { const k = new Set<string>(); for (const av of egnaRecept(s, p)) for (const m in av) if ((arMaterial(m) || brukAv(m).id === BRUK_MATERIAL.id) && mayTake(s, p, m) + familjens(s, p, m) < av[m] - 1e-9) k.add(m); return k; },
 };
 // utsädet (steg 15.1.210): fröna till fälten. Var och en behåller det familjens fält behöver (utsadeBehall i odling.ts), så att
 // ingen betalar med utsädet. Ingen saknar det i ett byte; det som fattas plockas (froBrist). Fröna som är mat (löken, kornet)

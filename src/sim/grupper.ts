@@ -21,7 +21,7 @@ export type GruppVikter = Partial<Record<GruppId, number>>;
 
 const slakt = (p: Person, q: Person) => p !== q && (isKin(p, q) || p.partner === q.id || q.partner === p.id);
 // det man drabbats av som Drabbad: bestulen, slagen eller rånad (ur minnet, som i erfarenheten, lagar.ts)
-const DRABBAD = ['stold', 'stoldLindrig', 'ran', 'sla', 'misshandel'] as const;
+const DRABBAD = ['stold', 'ran', 'sla', 'misshandel'] as const;
 
 export const ROSTGRUPPER: Record<GruppId, GruppDef> = {
   krigare: { text: 'Är krigare', del: (s, p) => arKrigare(s, p) ? 1 : 0 }, // räknas som krigare i styret (VIKT.krigare)
