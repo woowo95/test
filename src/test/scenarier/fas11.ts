@@ -4150,7 +4150,10 @@ SCENARIER.fyndprat = {
   text: 'Fyndet berättas (steg 11.8.8): den som sett en ruin minns det som finns kvar som ett uppdrag (fyndId), berättar det hemma, och fyndet blir ett resmål för andra; den som tömt den minns att den är tom',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!;
-    const r = vl.rader!.filter(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].folk).sort((a, b) => b.tal.rikedom - a.tal.rikedom)[0]!;
+    // den närmaste byn: en ruin långt bort är ingen resa värd för den som är försiktig (faran och maten på vägen vägs mot fyndet). Inget bud väntar på att bäras
+    const v = SIM.varldMark(s)!, hem = SIM.byPlats(vl, vl.huvud!)!, ruta = (q: { x: number; y: number }) => q.y * v.w + q.x, dit = (x: SIM.VarldRad) => SIM.vagDygn(s, ruta(hem), ruta(SIM.byPlats(vl, x.nr)!))?.dygn ?? Infinity;
+    vl.bud = undefined;
+    const r = vl.rader!.filter(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].folk).sort((a, b) => dit(a) - dit(b))[0]!;
     SIM.undergang(s, vl, r, s.now);
     const nr = SIM.byPlats(vl, r.nr)!.nr;
     const vuxna = s.people.filter(x => SIM.alive(x) && !x.gast && SIM.ageOf(x, s.now) >= 18).sort((a, b) => SIM.stat(b, 'mod', s.now) - SIM.stat(a, 'mod', s.now));
