@@ -2,6 +2,7 @@
 // står i värmekartorna (lagret lera i fynd.ts, rikast i stranden närmast vattnet), hur mycket byn vill ha i förrådsmålen
 // (MATERIALMAL), och att gräva den är ett projekt som saknar lera (projekt.ts): en tur på 3–10 minuter vid den rikaste platsen
 // nära byn, med händerna eller dubbelt så fort med benspaden. Det som grävts läggs i en hög där och bärs in som annat
+import { ACTS } from './handlingar';
 import { amountOf, dropLoad } from './lager';
 import { materialBuffert } from './forradsmal';
 import { richness, richnessFor, takeFrom } from './fynd';
@@ -21,6 +22,8 @@ export const LERA = balans('lera', {
   avstand: 0.01, // varje ruta från byns mitt drar så mycket av platsens värde, så att den närmaste vinner vid lika rikedom
   rikFull: 3, // en plats med så här mycket lera ger full tur
 });
+// så mycket mer en tur ger med benspaden, som värdet av den räknar med (redskapVikt i projekt.ts, steg 16.3.314)
+ACTS.lera.redskap!.benspade!.ger = LERA.spade;
 // bristen: hur stor del av bufferten som saknas
 export const leraBrist = (s: State) => { const n = materialBuffert(s, 'lera'); return n > 0 ? clamp(1 - amountOf(s, 'lera') / n, 0, 1) : 0; };
 // den rikaste platsen nära byn, och närmast vid lika

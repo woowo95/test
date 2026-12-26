@@ -1,3 +1,4 @@
+import { ACTS } from './handlingar';
 import { HOUR, H, Person, SEC, State, Task, W } from './typer';
 import { balans } from './balans';
 import { groundOf, skuggad } from './mark';
@@ -89,6 +90,8 @@ export function plantaMal(s: State, p?: Person) {
 // byn vill flytta plantor: någon kan skogsvård, och de närmaste träden att fälla står långt bort
 export const skogsvardBrist = (s: State) => living(s).some(q => knows(q, 'skogsvard')) && narmasteFall(s) >= SKOGSVARD.langt && plantaMal(s) !== undefined ? 1 : 0;
 export const kanPlantera = (s: State, p: Person) => knows(p, 'skogsvard') && narmasteFall(s) >= SKOGSVARD.langt && plantaKalla(s, p) !== undefined && plantaMal(s, p) !== undefined;
+// benspadens fart i arbetet, som värdet av den räknar med (redskapVikt i projekt.ts, steg 16.3.314)
+ACTS.plantera.redskap!.benspade!.fart = 1 / SKOGSVARD.spade;
 // uppgiften: gå till plantan och gräva upp den (med spaden om en är ledig)
 export function planteraUppgift(s: State, p: Person) {
   const k = plantaKalla(s, p);

@@ -7068,6 +7068,24 @@ SCENARIER.bristmat = {
   },
 };
 
+SCENARIER.spadvarde = {
+  text: 'Steg 16.3.314: benspaden är värd den tid den sparar i allt arbete den gör fortare: stubbarna, plantorna, graven och leran. Farten är samma tal som arbetet självt räknar med. En by som gräver bort stubbar för hand fyra timmar om dygnet värderar spaden högre än en by som inte gräver, och när byn har sina spadar sparar en till ingen tid',
+  kor: () => {
+    const bas = SIM.createState(1, START), T = SIM.PROJEKT_TAL.tidVarde, TIM = 4;
+    bas.ting = SIM.tingOf(bas).filter(t => t.k !== 'benspade'); SIM.changed(bas);
+    const by = (act: string, spadar = 0) => { const s = SIM.cloneState(bas); for (let i = 0; i < spadar; i++) SIM.addTool(s, 'benspade', vuxna(s)[0]); s.arbTim = act ? { [act]: TIM } : {}; return s; };
+    // den del av tiden arbetet självt tar med spaden (balanstalen i skog.ts, skogsvard.ts, grav.ts och lera.ts)
+    const DEL: [string, string, number][] = [['stubbe', 'stubbarna', SIM.SKOG.stubbeSpade], ['plantera', 'plantorna', SIM.SKOGSVARD.spade], ['grava', 'graven', SIM.GRAV.spadeMin / SIM.GRAV.handMin], ['lera', 'leran', 1 / SIM.LERA.spade]];
+    const rad = DEL.map(([act, namn, del]) => ({ namn, vikt: SIM.redskapVikt(by(act), 'benspade'), ska: TIM * (1 - del) * T }));
+    const med = by('stubbe', Math.max(1, SIM.villAv(by('stubbe'), 'benspade'))), varde = (s: SIM.State) => SIM.projektVarde(s, 'benspade');
+    return [
+      ...rad.map(r => [`${TIM} timmar om dygnet med ${r.namn} gör spaden värd tiden den sparar (${r.vikt.toFixed(3)} mot ${r.ska.toFixed(3)})`, r.ska > 0 && Math.abs(r.vikt - r.ska) < 1e-9] as [string, boolean]),
+      [`byn som gräver bort stubbar värderar spaden högre än byn som inte gräver (${varde(by('stubbe')).toFixed(3)} mot ${varde(by('')).toFixed(3)})`, varde(by('stubbe')) > varde(by(''))],
+      [`när byn har sina spadar sparar en till ingen tid (${SIM.redskapVikt(med, 'benspade').toFixed(3)})`, SIM.redskapVikt(med, 'benspade') === 0],
+    ];
+  },
+};
+
 SCENARIER.redskapsvarde = {
   lang: true,
   text: 'Steg 16.3.314: ett redskap är värt den tid det sparar. Byn mäter glidande hur många timmar om dygnet den lägger på varje handling med redskap (s.arbTim, räknat i thinkWhileWorking), och ett redskaps vikt i projekten är de timmarna gånger den andel av tiden det sparar mot det bästa redskap byn redan har, gånger PROJEKT_TAL.tidVarde (redskapVikt i projekt.ts). En ny by utan ved fäller och hugger, och mätningen följer tiden den lägger på det. I en by med smedja, kol, järn och stenyxor åt alla som vill ha en väger järnyxan (vikten gånger bristen, som i hur akut byn behöver arbete) minst hälften av byns mest behövda projekt när byn fäller tio timmar om dygnet, och nära noll (under en tiondel) när ingen fäller. En by med vävstol, nål och tråd men utan kläder väver: lintyget ärver vikten av plaggen som saknas och görs av det (projektSaknar), så att vävningen är mer värd än i samma by där alla har en tunika och en skjorta av lin',
