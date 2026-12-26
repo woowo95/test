@@ -935,9 +935,9 @@ function besideSpot(s: State, k: string, occ: Occ, lyft?: { x: number; y: number
   // ingen stubbe eller eld står (där lägger roomIn inget, och då hamnade det ovanpå något annat i lagret)
   const upptagen = new Set<number>();
   for (const a of things(s)) if (!(lyft && a.x === lyft.x && a.y === lyft.y && a.k === lyft.k) && !(a.k === k && !isTool(k) && a.n < rymd(s, a.x, a.y, k) - 1e-9)) upptagen.add(key(a.x, a.y));
-  const z0 = (base.length ? base : zs)[0];
+  const z0 = (base.length ? base : zs)[0] ?? { ...omrade(s).mitt, w: 1, h: 1 }; // utan en vanlig lagerplats läggs det runt byns mitt tills byn gjort en ny (forstaLager)
   for (const r of ringTiles(s, z0, LAGER.bredvid + 1, Math.max(W, H), (x, y) => inMap(x, y) && !upptagen.has(key(x, y)))) if (zoneAt(s, r.x, r.y) < 0 && !occ.eld.has(key(r.x, r.y)) && !stubbeOn(s, r.x, r.y) && garAttNa(s, r.x, r.y) && !(s.flodHot && isFood(k) && flodHotad(s, key(r.x, r.y)))) return r; // inte dit vattnet stiger (steg 3.8.7)
-  return { x: zs[0].x, y: zs[0].y }; // hela kartan är full
+  return { x: (zs[0] ?? z0).x, y: (zs[0] ?? z0).y }; // hela kartan är full
 }
 // var p hämtar slaget k: den närmaste stacken där p får ta en hel sak, efter samma regel som tagandet (kan, räknad med stackarna
 // inom räckhåll från stacken, som när hen står där). Står hen redan vid en sådan stack tar hen därifrån. Utan p eller kan, eller
@@ -1063,7 +1063,7 @@ function place(s: State, k: string, n: number, c: number, ag?: Del, at?: { x: nu
   if (n > 1e-9) { // ingen plats alls
     const a = stored(s, k).sort((a, b) => a.n - b.n)[0];
     if (a) addToStack(s, a, n, c, ag);
-    else { const z = zonesOf(s)[0], ny: Stack = { k, n: 0, c, x: z.x, y: z.y }; st.push(ny); addToStack(s, ny, n, c, ag); }
+    else { const z = zonesOf(s)[0] ?? omrade(s).mitt, ny: Stack = { k, n: 0, c, x: z.x, y: z.y }; st.push(ny); addToStack(s, ny, n, c, ag); }
   }
   changed(s);
 }
@@ -1484,6 +1484,7 @@ function enPerRutaI(s: State) {
   changed(s);
 }
 export function tidyStore(s: State) {
+  if (!vanliga(s)) forstaLager(s);
   bytSort(s); // sorterna följer bristen (steg 16.1.168)
   tommaBort(s); // en tom lagerplats ute försvinner (steg 16.1.173)
   const zs = zonesOf(s);
@@ -1573,19 +1574,42 @@ export function lagerIHagen(s: State) {
     if (i) { count(s, 'lagerIHagen'); flyttaLager(s, z); return; }
   }
 }
-// lagerplatsen z ligger i vägen för ett hus (steg 8.1.15): den flyttas till närmaste plats där den får ligga, med samma namn och
-// samma slag, och den gamla finns inte längre. Det som ligger kvar där hamnar utanför och bärs in som annat utanför lagret
-export function flyttaLager(s: State, z: Zone) {
-  const zs = zonesOf(s), andra = zs.filter(q => q !== z), f = eldPlats(s), g = groundOf(s), kand: { c: Zone; d: number }[] = [], o = omrade(s), r = Math.ceil(LAGER.nyLagerMax + OMRADE.kant) + Math.max(z.w, z.h) + 1;
-  for (let y = Math.max(0, o.y0 - r); y < Math.min(H - z.h, o.y1 + r + 1); y++) for (let x = Math.max(0, o.x0 - r); x < Math.min(W - z.w, o.x1 + r + 1); x++) {
-    const c: Zone = { ...z, x, y, tom: undefined, rojs: undefined }, df = Math.hypot(x + z.w / 2 - f.x, y + z.h / 2 - f.y);
-    if (df < LAGER.nyEldMin || utanforByn(s, x + (z.w - 1) / 2, y + (z.h - 1) / 2) > LAGER.nyLagerMax || !allUsable(s, c) || strakI(s, x, y, z.w, z.h) || overlaps(c, z, 0) || andra.some(q => overlaps(c, q, LAGER.mellan))) continue; // aldrig där den låg: där ska något byggas
+// den bästa platsen för lagerplatsen z i storleken w × h: nära där den ligger, och går att gå till från elden
+function lagerLage(s: State, z: Zone, andra: Zone[], w: number, h: number, vag: boolean): Zone | undefined {
+  const f = eldPlats(s), g = groundOf(s), kand: { c: Zone; d: number }[] = [], o = omrade(s), r = Math.ceil(LAGER.nyLagerMax + OMRADE.kant) + Math.max(w, h) + 1;
+  for (let y = Math.max(0, o.y0 - r); y < Math.min(H - h, o.y1 + r + 1); y++) for (let x = Math.max(0, o.x0 - r); x < Math.min(W - w, o.x1 + r + 1); x++) {
+    const c: Zone = { ...z, x, y, w, h, tom: undefined, rojs: undefined }, df = Math.hypot(x + w / 2 - f.x, y + h / 2 - f.y);
+    if (df < LAGER.nyEldMin || utanforByn(s, x + (w - 1) / 2, y + (h - 1) / 2) > LAGER.nyLagerMax || !allUsable(s, c) || strakI(s, x, y, w, h) || vag && overlaps(c, z, 0) || andra.some(q => overlaps(c, q, LAGER.mellan))) continue; // aldrig där den låg i vägen (vag): där ska något byggas
     const skog = skogI(s, c);
     if (skog < Infinity) kand.push({ c, d: Math.hypot(x - z.x, y - z.y) + skog * LAGER.skogKost });
   }
   kand.sort((a, b) => a.d - b.d);
-  const best = kand.find(k => findPath(g, f.x + 0.5, f.y + 0.5, k.c.x + 0.5, k.c.y + 0.5))?.c;
-  if (!best) { s.lagren = andra.length ? andra : zs; changed(s); return; } // ingen plats: de andra lagerplatserna tar det
+  return kand.find(k => findPath(g, f.x + 0.5, f.y + 0.5, k.c.x + 0.5, k.c.y + 0.5))?.c;
+}
+// byns enda vanliga lagerplats får en mindre plats när det inte finns någon i dess storlek (steg 16.3.601): en sida i taget ner till
+// LAGER.minSida. Den växer igen som andra när något inte får plats
+function lagerLageMindre(s: State, z: Zone, andra: Zone[], vag: boolean): Zone | undefined {
+  for (let w = z.w, h = z.h; ; w >= h ? w-- : h--) {
+    const c = lagerLage(s, z, andra, w, h, vag);
+    if (c || Math.max(w, h) <= LAGER.minSida) return c;
+  }
+}
+// en by utan vanlig lagerplats (steg 16.3.601; hyllorna och husens lagerplatser tar bara sina slag): byn gör en ny så nära sin mitt
+// som det går. Den blir byns första
+function forstaLager(s: State) {
+  const best = lagerLageMindre(s, { ...omrade(s).mitt, w: LAGER.nyBredd, h: LAGER.nyHojd, namn: 'Lagret', prio: 1 }, zonesOf(s), false);
+  if (!best) return;
+  if (skogI(s, best) > 0) best.rojs = true;
+  s.lagren = [best, ...zonesOf(s)];
+  log(s, 'Byn hade ingen lagerplats kvar, så byn gjorde en ny.', 'world');
+  enPerRuta(s); changed(s);
+}
+// lagerplatsen z ligger i vägen för ett hus (steg 8.1.15): den flyttas till närmaste plats där den får ligga, med samma namn och
+// samma slag, och den gamla finns inte längre. Det som ligger kvar där hamnar utanför och bärs in som annat utanför lagret
+export function flyttaLager(s: State, z: Zone) {
+  const zs = zonesOf(s), andra = zs.filter(q => q !== z), tar = andra.some(q => !fastZon(q)); // tar: en annan vanlig lagerplats tar det (steg 16.3.601)
+  const best = tar || fastZon(z) ? lagerLage(s, z, andra, z.w, z.h, true) : lagerLageMindre(s, z, andra, true);
+  if (!best) { s.lagren = tar || fastZon(z) && andra.length ? andra : zs; changed(s); return; } // ingen plats: de andra lagerplatserna tar det, och byns sista ligger kvar
   if (skogI(s, best) > 0) best.rojs = true;
   zs[zs.indexOf(z)] = best;
   count(s, 'lagerFlyttat');
