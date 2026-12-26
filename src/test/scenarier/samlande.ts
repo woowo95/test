@@ -538,13 +538,16 @@ SCENARIER.bartomt = {
       }
       ut.push([`av 40 som väljer samtidigt går ${med.toFixed(1)} till samma snår, mot ${utan.toFixed(1)} när ingen räknar med de andra`, med <= utan / 2]);
     }
-    // 50 invånare: bären tar slut
+    // 50 invånare: byn plockar det mesta tills förrådet är fullt (steg 16.3.585). Resten tas ur alla lager, så att bären är slut medan byn behöver mat (maten på hälften av
+    // bufferten). Hur många strödda bär en mätt by låter ligga mäts inte
     {
-      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), a = foljTurer(s, 4), kvar = allaSaker(s);
+      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), hem = foljTurer(s, 2), efter = allaSaker(s), d = takenOf(s), finns = SIM.sakerFor(s, 'samla');
+      for (let i = 0; i < W * H; i++) if (finns(i) > 0) { SIM.takeFrom(s, 'samla', i % W + 0.5, Math.floor(i / W) + 0.5, 0.01); for (const j of SIM.lagrenPa('samla')) if (d[j]) { d[j]![i] = 1; SIM.tagits(s, j, i); } }
+      forradTill(s, 'mat', 0.5); const a = foljTurer(s, 2), kvar = allaSaker(s);
       const arbeten = new Set(['odla', 'bygga', 'hantverk']); // och allt som är ett arbete med sin egen färdighet (fisket, jakten, veden)
       const annat = Object.entries(a.gor).filter(([k]) => { const d = SIM.ACTS[k as SIM.Act]; return k !== 'samla' && !!d && (!!d.arbete || arbeten.has(d.slag ?? '')); }).sort((x, y) => y[1] - x[1]);
-      ut.push([`sakerna tar slut (${start} från början, ${kvar} efter fyra timmar)`, start > 100 && kvar < 20 && a.arbete > 0]);
-      ut.push([`då gör folk annat arbete (${annat.slice(0, 5).map(([k, m]) => `${k} ${m.toFixed(0)} min`).join(', ')})`, annat.reduce((n, [, m]) => n + m, 0) >= 60]);
+      ut.push([`byn plockar det mesta (${start} från början, ${efter} efter två timmar, ${hem.turMed} turer med något hem), och sedan är sakerna slut (${kvar})`, start > 100 && efter < start / 2 && hem.turMed > 0 && kvar < 20 && a.arbete > 0]);
+      ut.push([`då gör folk annat arbete (${annat.slice(0, 5).map(([k, m]) => `${k} ${m.toFixed(0)} min`).join(', ')}), och högst en tiondel av arbetstiden går till turer som slutar tomma (${a.tomt.toFixed(0)} av ${a.arbete.toFixed(0)} min)`, annat.reduce((n, [, m]) => n + m, 0) >= 60 && a.tomt <= a.arbete / 10]);
       // ett dygn senare: det som plockats växer åter i takt med klockan, och maten är på hälften igen
       for (let h = 0; h < 24; h++) { s.now += SIM.HOUR; SIM.growFynd(s, 1, SIM.ageIndex(s)); }
       forradTill(s, 'mat', 0.5); s.arbBehov = undefined; SIM.arbetsTimme(s);
