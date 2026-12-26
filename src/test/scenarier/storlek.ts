@@ -10,5 +10,5 @@ if (p && !/start\.klader/.test(p.env.BALANS ?? '')) p.env.BALANS = [p.env.BALANS
 // scenarierna skrevs före förhistorien (steg 11.3.13) och prövar annat: deras världar har ingen förhistoria (en ålder på 0 år),
 // och scenariot forhistoria anger åldern själv
 if (p && !/forhist\.ar/.test(p.env.BALANS ?? '')) p.env.BALANS = [p.env.BALANS, 'forhist.ar=0'].filter(Boolean).join(',');
-// SLUMP=n: samma prov med andra slumptal (npm run foljder); de egna processerna ett prov startar får den också
-if (p?.env.SLUMP) slumpSkift.n = Number(p.env.SLUMP) * 7919;
+// SLUMP=n: samma prov med andra slumptal (npm run foljder). En egen process som ett prov startar får den också om den läser den här filen
+if (p?.env.SLUMP) slumpSkift.n = Math.imul(Number(p.env.SLUMP), slumpSkift.steg);

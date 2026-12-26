@@ -54,8 +54,9 @@ function fro(seed: number, k: string, id: number) {
   return h ^ (h >>> 16);
 }
 // testernas andra slumpföljder (npm run foljder, steg 16.3.596): alla tal som dras blir andra, också i en sparad by, där följderna redan
-// börjat. I spelet alltid 0
-export const slumpSkift = { n: 0 };
+// börjat. I spelet alltid 0. steg är ett stort udda tal som inget prov själv flyttar slumpen med: med samma steg som provet
+// (annanSlump, rngs = i * 7919) blev omgång i i en följd omgång i + 1 i en annan
+export const slumpSkift = { n: 0, steg: 0x5f356495 };
 export function rnd(s: State, k: Strom, p?: Person): number {
   const r = p ? (p.rngs ??= {}) : (s.rngs ??= {});
   let t = ((r[k] = ((r[k] ?? fro(s.seed, k, p ? p.id : -1)) + 0x6d2b79f5) | 0) + slumpSkift.n) | 0;

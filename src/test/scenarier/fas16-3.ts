@@ -40,7 +40,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet, annanSlump } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -19779,16 +19779,17 @@ SCENARIER.stjalnod = {
 SCENARIER.slumpskift = {
   text: 'Steg 16.3.596: proven kan köras med andra slumptal också i en sparad by (npm run foljder). Där har följderna redan börjat, så ett annat frö ger samma tal igen, men med skiftet (slumpSkift) blir vartenda tal ett annat, för byn och för var och en. Följderna räknar vidare likadant, och utan skift är talen de vanliga',
   kor: () => {
-    const by = testBy(10), n0 = SIM.slumpSkift.n, dra = (skift: number, fro = 0) => {
-      const s = SIM.cloneState(by), p = living(s)[0]!; s.seed += fro; SIM.slumpSkift.n = skift;
+    const by = testBy(10), n0 = SIM.slumpSkift.n, dra = (skift: number, fro = 0, omgang = 0) => {
+      const s = annanSlump(SIM.cloneState(by), omgang), p = living(s)[0]!; s.seed += fro; SIM.slumpSkift.n = skift;
       try { return { tal: [...Array(20)].flatMap(() => [SIM.rnd(s, 'val'), SIM.rnd(s, 'val', p)]), var_: JSON.stringify([s.rngs, p.rngs]) }; } finally { SIM.slumpSkift.n = n0; }
     };
-    const van = dra(0), igen = dra(0), annatFro = dra(0, 5), skift = [1, 2, 3].map(i => dra(i * 7919)), lika = (a: number[], b: number[]) => a.filter((x, i) => x === b[i]).length, snitt = (l: number[]) => l.reduce((a, x) => a + x, 0) / l.length;
+    const van = dra(0), igen = dra(0), annatFro = dra(0, 5), skift = [1, 2, 3].map(i => dra(Math.imul(i, SIM.slumpSkift.steg))), lika = (a: number[], b: number[]) => a.filter((x, i) => x === b[i]).length, snitt = (l: number[]) => l.reduce((a, x) => a + x, 0) / l.length, omg = Math.max(...[1, 2, 3, 4].map(o => lika(dra(0, 0, o).tal, skift[0]!.tal)));
     return [
       [`utan skift är talen de vanliga (${lika(van.tal, igen.tal)} av 40 lika)`, lika(van.tal, igen.tal) === 40],
       [`ett annat frö ändrar inget i den sparade byn (${lika(van.tal, annatFro.tal)} av 40 lika)`, lika(van.tal, annatFro.tal) === 40],
       [`med skiftet är alla tal andra (${skift.map(x => lika(van.tal, x.tal)).join(', ')} av 40 lika), och olika mellan följderna (${lika(skift[0]!.tal, skift[1]!.tal)})`, skift.every(x => lika(van.tal, x.tal) === 0) && lika(skift[0]!.tal, skift[1]!.tal) === 0],
       [`fortfarande jämnt mellan 0 och 1 (i snitt ${skift.map(x => snitt(x.tal).toFixed(2)).join(', ')})`, skift.every(x => x.tal.every(v => v >= 0 && v < 1) && Math.abs(snitt(x.tal) - 0.5) < 0.2)],
+      [`och en följd är inte nästa omgång i ett prov som själv flyttar slumpen (${omg} av 40 lika)`, omg === 0],
       ['och följderna står på samma plats efteråt, så den sparade byn är densamma', skift.every(x => x.var_ === van.var_)],
     ];
   },
