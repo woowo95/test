@@ -6,7 +6,7 @@ import { kronika } from './historik';
 import { ALDER, BEDRIFT, ageOf, alive, byId, count, forstaGang, living, log, minnasFor, stat, paKartan } from './folk';
 import { rnd } from './slump';
 import { tingNas, amountOf, iHelaForradet } from './lager';
-import { getable, getableHar, takeMaterial } from './behov';
+import { getable, getable1, getableHar, takeMaterial } from './behov';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, garFortareVidStation, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
@@ -558,7 +558,8 @@ export function forsokVal(s: State, p: Person): { id: string; spot?: { x: number
   return { id: bast.id, spot: st && vidStation(st), min: TEKTAL.forsokMin };
 }
 // det som hämtas till försöket (HAMTAS, hamtning.ts): en av det som går åt, det byn har mest av
-export const forsokHamtas = (s: State, p: Person, tk: Task) => { const t = tk.tool ? TEK[tk.tool] : undefined, k = t?.forsok ? forbrukas(t).filter(q => getable(s, p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0] : undefined; return k ? { [k]: 1 } : undefined; };
+// materialet till försöket som p får ta (getable1, samma fråga som hämtningen): det byn har mest av bland dem. Finns inget sådant prövar hen med det som finns vid platsen
+export const forsokHamtas = (s: State, p: Person, tk: Task) => { const t = tk.tool ? TEK[tk.tool] : undefined, k = t?.forsok ? forbrukas(t).filter(q => getable1(s, p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0] : undefined; return k ? { [k]: 1 } : undefined; };
 export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
   if (!t?.forsok) return;

@@ -1,3 +1,4 @@
+import { iVattnetNu } from './sjo';
 import { NARA } from './nara';
 import { tingOf } from './agande';
 import { straken } from './strak';
@@ -12,7 +13,6 @@ import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
 import { Act, DAY, H, HOUR, HOUR_S, Person, SEC, State, Stock, Task, W, inMap } from './typer';
 import { bitAt, bitsOf, housesOf, iHusRek, type Rek } from './byggnad';
-import { iVattnetNu } from './sjo';
 import { ACTS, SNABBARE, redskapTal } from './handlingar';
 import { workRate } from './ekonomi';
 import { kroppFart } from './gang';

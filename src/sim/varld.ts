@@ -1,3 +1,4 @@
+import { lasVagnytta } from './vagnytta';
 import { balans } from './balans';
 import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
@@ -98,7 +99,7 @@ export const ALDSTA_SPARNING = 24; // uppgraderingen i v378
 export class ForGammalBy extends Error {
   constructor(public v: number) { super(`Byn är sparad i en för gammal version av spelet (sparversion ${v}, före v378) och går inte att öppna.`); this.name = 'ForGammalBy'; }
 }
-const SVAMP_V = 103; // uppgraderingen som gör två sorters svamp av tre (steg 16.3.466)
+const SVAMP_V = 104; // uppgraderingen som gör två sorters svamp av tre (steg 16.3.466)
 export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [25, 'v510: de nya vågskålarna (steg 8.3.4 och 8.3.5) börjar på noll', s => { s.seder.v.fortjanst ??= 0; s.seder.v.fejd ??= 0; s.seder.v.krig ??= 0; s.seder.v.natur ??= 0; s.seder.v.andlig ??= 0; }],
   [26, 'v513: färdigheten Läkekonst (steg 9.5.7) börjar på noll', s => { for (const p of s.people) p.skill.lakekonst ??= 0; }],
@@ -389,11 +390,14 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     if (hem) for (const k in hem) { const n = hem[k], ger = ACTS[k.split(':')[0] as Act]?.ger; if (typeof n === 'number') hem[k] = ger ? { [ger]: n } : {}; }
     for (const p of s.people) { const l = p.langtan as Record<string, number | { t: number; g: number }> | undefined; if (l) for (const k in l) { const v = l[k]; if (typeof v === 'number') l[k] = { t: v, g: 1 }; } }
   }],
-  [85, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
+  [85, 'sakerna på marken ligger på hela rutor: ett baner som föll i en strid låg kvar på kämpens plats med decimaler (steg 16.1.79), och den som skulle bära in det hittade inget där', s => {
+    for (const q of [...s.ting ?? [], ...s.gastTing ?? []]) if (q.x !== undefined && q.y !== undefined) { q.x = Math.floor(q.x); q.y = Math.floor(q.y); }
+  }],
+  [86, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
     const k = kalender(s);
     if (iIstiden(k.ai)) s.vinterDog = nodDod(s) - s.people.filter(p => p.died !== undefined && p.died >= k.start && /^av (svält|kyla)/.test(p.cause ?? '')).length;
   }],
-  [86, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
+  [87, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
     for (const r of s.varld?.rader ?? []) for (const q of r.syn?.personer ?? []) {
       const g = s.people.find(p => p.gast?.klan === r.syn!.id && p.name === q.namn && p.sex === q.sex), handlare = q.roll === 'handlare';
       for (const [id, a] of Object.entries(q.rel ?? {}) as [string, { chem?: number; op?: number; n: number }][]) {
@@ -405,17 +409,17 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
       if (!handlare) delete q.rel;
     }
   }],
-  [87, 'trons berättelse sparas (steg 16.3.325): varje tro får styckena skrivna en gång ur det den har nu, och sedan står de kvar', s => {
+  [88, 'trons berättelse sparas (steg 16.3.325): varje tro får styckena skrivna en gång ur det den har nu, och sedan står de kvar', s => {
     for (const tr of s.tron ?? []) skrivStycken(s, tr);
   }],
-  [88, 'det sändebudet bär är dess ting (steg 16.3.243): gåvan i gästraden (gast.gava) blir ting i budets börda', s => {
+  [89, 'det sändebudet bär är dess ting (steg 16.3.243): gåvan i gästraden (gast.gava) blir ting i budets börda', s => {
     for (const p of s.people) {
       const g = p.gast as (NonNullable<Person['gast']> & { gava?: import('./handel').HVara[] }) | undefined;
       if (g?.gava && p.died === undefined) gastBar(s, p, g.gava);
       delete g?.gava;
     }
   }],
-  [89, 'fällorna som går att bära är ting (steg 16.3.195): högarna av dem på marken och i förrådet, i bördorna och hos handlaren blir en sak var, med skicket och ägaren', s => {
+  [90, 'fällorna som går att bära är ting (steg 16.3.195): högarna av dem på marken och i förrådet, i bördorna och hos handlaren blir en sak var, med skicket och ägaren', s => {
     const ny = (k: string, c: number, n: number, ag: Record<number, number> | undefined, at?: { x: number; y: number }) => {
       const agare = Object.entries(ag ?? {}).flatMap(([o, m]) => Array<number>(Math.floor(m + 1e-9)).fill(+o));
       for (let i = 0; i < Math.floor(n + 1e-9); i++) { const t = newTing(s, k, c, agare[i] ?? BYN); if (at && !i) { t.x = Math.floor(at.x); t.y = Math.floor(at.y); } } // de andra får en egen ruta i förrådet
@@ -424,37 +428,37 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const t = p.task; for (const k of Object.keys(t?.items ?? {})) if (isTool(k)) { ny(k, t!.cond?.[k] ?? 1, t!.items![k], t!.ag?.[k], p); delete t!.items![k]; delete t!.cond?.[k]; delete t!.ag?.[k]; } }
     const h = s.handlare; if (h) h.varor = h.varor.flatMap(w => isTool(w.k) && w.n > 1 ? Array.from({ length: Math.floor(w.n) }, () => ({ ...w, n: 1 })) : [w]);
   }],
-  [90, 'buskarna röjs (steg 16.3.202): de som stod kvar under stationerna och lägereldarna i en äldre by är borta', s => utanBuskar(s)],
-  [91, 'jaktens kast avgörs på kartan (steg 16.3.401): ett försök som pågick börjar om', s => { for (const p of s.people) if (p.task) delete (p.task as { jf?: unknown }).jf; }],
-  [92, 'björnjakten har sin egen rad i TAKTER (steg 16.3.385): timmen då byn senast tog beslutet (bjornJakt.timme) tas bort', s => { delete (s.bjornJakt as { timme?: number } | undefined)?.timme; }],
-  [93, 'stenhuggarplatsen är 4 × 3 rutor (steg 16.3.467): en i en sparad by (3 × 2) växer där den står om det finns plats, och flyttas annars som det som står i vägen', s => {
+  [91, 'buskarna röjs (steg 16.3.202): de som stod kvar under stationerna och lägereldarna i en äldre by är borta', s => utanBuskar(s)],
+  [92, 'jaktens kast avgörs på kartan (steg 16.3.401): ett försök som pågick börjar om', s => { for (const p of s.people) if (p.task) delete (p.task as { jf?: unknown }).jf; }],
+  [93, 'björnjakten har sin egen rad i TAKTER (steg 16.3.385): timmen då byn senast tog beslutet (bjornJakt.timme) tas bort', s => { delete (s.bjornJakt as { timme?: number } | undefined)?.timme; }],
+  [94, 'stenhuggarplatsen är 4 × 3 rutor (steg 16.3.467): en i en sparad by (3 × 2) växer där den står om det finns plats, och flyttas annars som det som står i vägen', s => {
     vaxStationer(s, 'stenhuggarplats', { w: 3, h: 2 });
   }],
-  [94, 'lagrens namn står i obestämd form (steg 16.3.473): Vedlagret 2 heter Vedlager 2, i byn och i det världens byar minns från förra besöket', s => {
+  [95, 'lagrens namn står i obestämd form (steg 16.3.473): Vedlagret 2 heter Vedlager 2, i byn och i det världens byar minns från förra besöket', s => {
     const NYTT: Record<string, string> = { Matförrådet: 'Matförråd', Vedlagret: 'Vedlager', Materiallagret: 'Materiallager', Redskapsförrådet: 'Redskapsförråd', Utlagret: 'Utlager' };
     for (const z of [...s.lagren ?? [], ...(s.varld?.rader ?? []).flatMap(r => r.minne?.lager ?? [])]) { const [ord, nr] = (z.namn ?? '').split(' '); if (z.slag && NYTT[ord!]) z.namn = nr ? `${NYTT[ord!]} ${nr}` : NYTT[ord!]; }
   }],
-  [95, 'ämbetets plagg är byns (steg 16.3.512): en mantel som den som sydde den ägde i en äldre by lämnas till byn', s => { for (const t of s.ting ?? []) if (t.agare > BYN && SAKER[t.k]?.klad?.ambete) t.agare = BYN; }],
-  [101, 'texterna skriver spelets tid (steg 16.3.533): det som redan står i loggen, notiserna, krönikan och skälen säger år i stället för dygn', s => {
+  [96, 'ämbetets plagg är byns (steg 16.3.512): en mantel som den som sydde den ägde i en äldre by lämnas till byn', s => { for (const t of s.ting ?? []) if (t.agare > BYN && SAKER[t.k]?.klad?.ambete) t.agare = BYN; }],
+  [102, 'texterna skriver spelets tid (steg 16.3.533): det som redan står i loggen, notiserna, krönikan och skälen säger år i stället för dygn', s => {
     const ar = (t: string) => t.replace(/\bdygn\b/g, 'år');
     for (const l of s.log) l.text = ar(l.text);
     for (const n of s.notiser?.lista ?? []) n.rader = n.rader.map(ar);
     for (const k of s.hist?.kronika ?? []) k[1] = ar(k[1]);
     for (const p of s.people) if (p.task?.why) p.task.why = ar(p.task.why);
   }],
-  [102, 'det som hänger och torkar eller röks är hela saker (steg 16.3.534): delarna av samma sak i samma station läggs ihop, och resten blir påbörjad hos ägarna som i förrådet', s => helaHangande(s)],
+  [103, 'det som hänger och torkar eller röks är hela saker (steg 16.3.534): delarna av samma sak i samma station läggs ihop, och resten blir påbörjad hos ägarna som i förrådet', s => helaHangande(s)],
   [SVAMP_V, 'spelet har två sorters svamp (steg 16.3.466): flugsvampen blir giftsvamp överallt i byn, lika många och med samma ägare, och kunskapen om den blir den om giftsvampen. Giftsvampen som låg gömd bland svampen i bördorna heter svampgift. Platserna i skogen tas bort före uppgraderingarna (utanLager)', s => {
     const gomd = (o: Record<string, unknown> | undefined) => { if (o && 'giftsvamp' in o) { o.svampgift = o.giftsvamp; delete o.giftsvamp; } };
     for (const o of [s.forbruk, ...Object.values(s.actForbruk ?? {}), ...Object.values(s.delar ?? {}), ...s.people.flatMap(p => [p.task?.items, p.task?.cond, p.task?.ag])]) gomd(o as Record<string, unknown> | undefined);
     bytOrd(s, new Set());
   }],
-  [104, 'tingen på marken ligger på hela rutor: ett baner som föll i striden låg förut på en plats med decimaler, och den som skulle bära in det hittade det aldrig', s => {
+  [105, 'tingen på marken ligger på hela rutor: ett baner som föll i striden låg förut på en plats med decimaler, och den som skulle bära in det hittade det aldrig', s => {
     for (const t of [...s.ting ?? [], ...s.gastTing ?? []]) if (t.x !== undefined && t.y !== undefined) { t.x = Math.floor(t.x); t.y = Math.floor(t.y); }
   }],
-  [105, 'en väckt bys minnesbild säger hur mycket mer än raden byn var värd (steg 16.3.482), i stället för vad byn var värd', s => {
+  [106, 'en väckt bys minnesbild säger hur mycket mer än raden byn var värd (steg 16.3.482), i stället för vad byn var värd', s => {
     for (const r of s.varld?.rader ?? []) { const m = r.minne as (NonNullable<typeof r.minne> & { varde?: number }) | undefined; if (m?.varde !== undefined && m.tal) m.over = m.varde - m.tal.rikedom; delete m?.varde; }
   }],
-  [106, 'rikedomen i världens rader räknar med maten (steg 16.3.455): radens rikedom, det byarna vet om den och en väckt bys minnesbild får matens värde tillagt en gång', s => {
+  [107, 'rikedomen i världens rader räknar med maten (steg 16.3.455): radens rikedom, det byarna vet om den och en väckt bys minnesbild får matens värde tillagt en gång', s => {
     const medMat = (r: Pick<VarldRad, 'tek' | 'tal'>) => { r.tal.rikedom += radKrok.matVarde(r); };
     const rad = (r: VarldRad) => {
       medMat(r);
@@ -496,6 +500,7 @@ export function migrate(s: State) { return simulera(() => uppgradera(s)); }
 function uppgradera(s: State) {
   if ((s.v ?? 1) < ALDSTA_SPARNING) throw new ForGammalBy(s.v ?? 1);
   useMap(s);
+  if (typeof s.vagnytta === 'string') s.vagnytta = lasVagnytta(s.vagnytta); // sparat som en text (packaVagnytta i vagnytta.ts, steg 16.3.575)
   // en sparad by som saknar händelseloggen eller notiserna (steg B.76) får tomma, så att den går att öppna och räkna ikapp
   if (!Array.isArray(s.log)) s.log = [];
   if (s.notiser && !Array.isArray(s.notiser.lista)) s.notiser = { nr: s.notiser.nr ?? 0, lista: [] };

@@ -560,7 +560,7 @@ export const vatskaMaterial = { ar: (_k: string) => false, har: (_s: State, _k: 
 // Det som kan användas i stället (ERSATT i saker.ts, den torkade röllekan, steg 13.6.1) räknas med
 export const getable = (s: State, p: Person, k: string): number => ERSATT[k] ? ERSATT[k].reduce((n, q) => n + getable1(s, p, q), getable1(s, p, k)) : getable1(s, p, k);
 // den som arbetar åt ett företag tar bara av det ägaren äger (tjanst.ts, steg 16.3.239), så att det som görs av det är ägarens
-const getable1 = (s: State, p: Person, k: string) => vatskaMaterial.ar(k) ? vatskaMaterial.har(s, k) : arbetarAt(p) !== undefined ? ownsId(s, arbetarAt(p)!, k) + iBordan(p, k) : (stjalSak(s, p, k) ? amountOf(s, k) - kyrkornas(s, k) : farTa(s, p, k)) + iBordan(p, k); // med det hen bär till arbetet (steg 11.1.74)
+export const getable1 = (s: State, p: Person, k: string) => vatskaMaterial.ar(k) ? vatskaMaterial.har(s, k) : arbetarAt(p) !== undefined ? ownsId(s, arbetarAt(p)!, k) + iBordan(p, k) : (stjalSak(s, p, k) ? amountOf(s, k) - kyrkornas(s, k) : farTa(s, p, k)) + iBordan(p, k); // med det hen bär till arbetet (steg 11.1.74)
 // det p kan få i hela förrådet (när arbetet väljs mitt i ett annat, där bara det inom räckhåll räknas) och där hen står: valet
 // av arbetet, dess tid och arbetet framme frågar samma sak som hämtningen (steg 16.3.497)
 export const getableHela = (s: State, p: Person, k: string) => iHelaForradet(() => getable(s, p, k));
@@ -585,7 +585,7 @@ export function takeRecipe(s: State, p: Person, k: string) {
 // och sedan det andra
 export function takeMaterial(s: State, p: Person, k: string, n: number, common = false, kom?: Record<string, number>, ut?: Uttag): Del {
   const alt = ERSATT[k];
-  if (!alt) return takeMaterial1(s, p, k, n, common, kom, ut);
+  if (!alt || ut?.exakt) return takeMaterial1(s, p, k, n, common, kom, ut);
   const ag: Del = {}, alla = [k, ...alt];
   // det hen får ta (det hen bär, det egna, familjens, byns) av alla slagen går före det som är andras
   for (const q of [...alla.map(k => ({ k, fri: true })), ...alla.map(k => ({ k, fri: false }))]) { if (n <= 1e-12) break; const m = Math.min(n, q.fri ? farTa(s, p, q.k) + iBordan(p, q.k) : getable1(s, p, q.k)); if (m <= 1e-12) continue; const d = takeMaterial1(s, p, q.k, m, common, kom, ut); addDel(ag, d); n -= Math.min(m, sumOf(d)); }

@@ -97,7 +97,7 @@ import { kunnaVikt } from './kunna';
 import { arHuvudby, AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4, fragMinne } from './typer';
 import { FOREST, findPath, wear } from './vag';
 import { annanRuta, barKropp, gangKrok, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
-import { nyttaLagg } from './vagnytta';
+import { nyttaLagg, packaVagnytta, type Nytta } from './vagnytta';
 import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor, morktTimme } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor, turenFyllt, turenKlar } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
@@ -1374,7 +1374,7 @@ function arrive(s: State, p: Person, tk: Task) {
       // samma hus, så mycket hen orkar bära (steg 10.2.21 C), så att hen inte går till lagret för varje bit
       const mer = Math.max(0, Math.min(byggMer(s, b, k), Math.floor(iBorda(k, capacity(s, p)) + 1e-9) - har - n, Math.floor(avail(s, k, p, b.hus, b) - n)));
       // ur stackarna hen står vid (steg 11.1.76); räckte de inte till biten går hen till nästa stack med materialet
-      tk.kom ??= {}; const kom = tk.kom, ag = iRackhall(p.x, p.y, () => takeForHouse(s, p, b.hus, k, n + mer, kom, b)), mitt = (tk.ag ??= {})[k] ??= {};
+      tk.kom ??= {}; const kom = tk.kom, ag = iRackhall(p.x, p.y, () => takeForHouse(s, p, b.hus, k, Math.ceil(n + mer - 1e-9), kom, b)), /* hela saker */ mitt = (tk.ag ??= {})[k] ??= {};
       for (const id in ag) mitt[id] = (mitt[id] ?? 0) + ag[id];
       tk.items = { ...tk.items, [k]: har + sumOf(ag) };
       const nasta = sumOf(ag) > 0 && har + sumOf(ag) < needOf(b) - 1e-9 ? narmasteMed(s, p, [k], undefined, (x, y) => iRackhall(x, y, () => avail(s, k, p, b.hus, b)) >= 1) : undefined;
@@ -1937,7 +1937,7 @@ function narmastTand(s: State, p: Person, tk: Task, mal: readonly Tand[], x0: nu
     }
     if (bast) return bast;
   }
-  return bast;
+  return undefined;
 }
 // den närmaste rutan inom r där en vild ört eller vilda frön växer rikt nog (malHar), inte de rutor hen nyss gått (tk.sett)
 function narmastMal(tk: Task, har: (x: number, y: number) => boolean, x0: number, y0: number, r: number, s: State) {
@@ -2108,6 +2108,7 @@ function byggMer(s: State, b: Bit, k: string) {
 function avrunda(this: unknown, k: string, v: unknown) {
   if (k === 'vackta') return undefined; // de väckta byarna sparas för sig (steg 11.13.9)
   if (typeof v === 'number') return Number.isInteger(v) ? v : v < 1 && r3(v) >= 1 ? 0.999 : r3(v); // det som är under 1 (det påbörjade, s.delar) blir aldrig 1 av avrundningen
+  if (k === 'vagnytta' && v && typeof v === 'object') return packaVagnytta(v as Record<number, Nytta>); // gångvägarnas minne som en text (steg 16.3.575)
   const st = this as { n?: unknown } | null;
   if (k === 'ag' && v && typeof v === 'object' && typeof st?.n === 'number') {
     const d = v as Record<string, number>;

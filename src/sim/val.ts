@@ -34,7 +34,7 @@ import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
 import { brandHetta, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
 import { foodDays, foodDaysAll, rivalFlit } from './ekonomi';
-import { ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
+import { iNaturen, ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, VED, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen, paKartan, byId } from './folk';
@@ -99,7 +99,7 @@ import { FOR_SIG, arHem, fnOf, forSig, homeless, husIText, samlingRum, varmareIn
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamHar, stamTill, stockOverHus, stockarNas } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
-import { hamtaDirekt, hamtaForst } from './hamtning';
+import { hamtaDirekt, hamtaForst, kanHamtas } from './hamtning';
 import { duty, habitShare, habitTotal, varnaVikt, vana } from './seder';
 import { favoritKrok } from './vanor';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
@@ -118,7 +118,8 @@ export { TRANGSEL, glesPlats } from './trangsel';
 import { SvalkaGor, VarmeGor, svalkaKrok, svalkaSatt, varmeSatt } from './varme';
 import { islagt, naSjon } from './is';
 import { seleVal } from './barsele';
-import { TORST, drickVal, narDoden, tarPa, torstVarre, torstig, tortarFarligt, vardarHamtar, vattenVal } from './torst';
+import { sarForst } from './dodtid';
+import { TORST, drickVal, narDoden, tarPa, torstig, tortarFarligt, vardarHamtar, vattenVal } from './torst';
 import { latrinFor } from './smuts';
 import { flyttArv, stationBrukad, bordenOf, ledigPlats, moblerKrok, sittAt, stationAt, stationDef, stationFor, storlekAv, vidStation } from './stationer';
 import { RATTER, TORKAS, TORK_RAD, type TorkSlag, grillTid, kanGrilla, kanTorka, torkArv, torkTid, torktKlart } from './matlagning';
@@ -954,11 +955,11 @@ export const ARBETEN: readonly Arbete[] = [
   // sedan den som blir anfallen (steg 13.8.9): striden tar hand om den som slåss, och från ett uppretat bo flyr den som kan gå (steg 10.10.27, bin.ts)
   { id: 'binFly', niva: 1, prova: ({ s, p, v }) => { const b = retatNara(s, p.x, p.y); if (!b || !kanGa(p)) return false; set(v, 'flyBin', 'Bina sticker, springer undan'); v.spot = flyFranBin(s, p, b); v.dur = MIN; return true; } },
   // sedan den som blöder: hen trycker på sitt sår före alla andra faror, eftersom ett sår som blöder dödar fort (steg 13.8.9; Själv eller andra).
-  // Blöder det så lite att törsten dödar före (torstVarre) vägs såret mot törsten på Nöd och vård i stället (steg 16.3.468)
-  { id: 'blodar', niva: 1, prova: ({ s, p, v }) => !p.svimmat && !!vardBehov(s, p, p)?.blod && !torstVarre(p) && varda(s, p, v, true) },
+  // Dödar något annat hen lider av före såret (LIVSFARA i dodtid.ts) vägs såret mot det på nivå 2, i raden vardaSig (steg 16.3.549)
+  { id: 'blodar', niva: 1, prova: ({ s, p, v }) => !p.svimmat && !!vardBehov(s, p, p)?.blod && sarForst(s, p) && varda(s, p, v, true) },
   // larmet rymning (steg 11.12.5, fangelse.ts): den som hört det och är modig nog går till fängelsets dörr
   { id: 'hjalpBrinnande', niva: 1, prova: ({ s, p, v }) => { const m = hjalpaVal(s, p); if (!m) return false; set(v, m.act, m.why); v.spot = m.spot; v.dur = m.dur; v.ref = m.ref; return true; } },
-  // den som blöder trycker på sitt sår också när faran pågår, och hjälparna bakom kämparna vårdar den som blöder (steg 9.9.4):
+  // den som blöder trycker på sitt sår också när faran pågår (utom när något annat dödar hen före såret, steg 16.3.549), och hjälparna bakom kämparna vårdar den som blöder (steg 9.9.4):
   // förut stod alla kvar i försvaret medan de sårade förblödde på en halvtimme
   { id: 'stoppa', niva: 1, prova: ({ s, p, v, a }) => { if (a < ALDER.vuxen) return false; const d = stoppaVal(s, p); if (!d) return false; set(v, 'stoppa', d.why); v.spot = d.spot; v.ref = d.ref; v.dur = FANG.stoppMin * MIN; return true; } },
   { id: 'rusta', niva: 1, prova: ({ s, p, v }) => { const r = rustaVal(s, p); if (!r) return false; v.spot = r.spot; v.ref = r.ref; v.dur = 2 * MIN; return set(v, 'rusta', r.why); } }, // byta om inför strid (steg 8.7.8): hör till Försvara byn under Fara (steg 13.8.2)
@@ -1369,9 +1370,11 @@ function valjTask(s: State, p: Person) {
     if (!gor()) return false;
     // finns ingen väg till platsen raden valde är valet ogjort (steg 16.3.494): gången hade avbrutit det genast (gangKrok i gang.ts)
     if (v.spot && !gangKrok.nar(s, p, v, freeNear(s, v.spot.x, v.spot.y))) { aterVal(v, v0); count(s, 'ingenVagDit'); return false; }
+    // och får hen ta det arbetet ska hämta (steg 16.3.571)? Samma fråga till varje rad, vilken handling det än är; åt ett företag är det ägarens
+    if (!iTjanst(p, tj, () => kanHamtas(s, p, { ...v, phase: 'go', tx: p.x, ty: p.y, until: s.now + v.dur, carry: 0 } as unknown as Task))) { aterVal(v, v0); count(s, 'valUtanMaterial'); count(s, `valUtanMaterial_${r.id}`); return false; }
     if (light || !r.inne) return true;
     const sp = v.spot ?? spotFor(s, v.act, p);
-    if (nattPlats(s, p, sp)) { v.spot = sp; return true; }
+    if (!iNaturen(v.act) && nattPlats(s, p, sp)) { v.spot = sp; return true; }
     aterVal(v, v0); count(s, 'nattMorkt');
     return false;
   };
@@ -1624,7 +1627,7 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
 // Projektet räknas en gång per val, så att poängen (dess värde) och valet blir samma sak (steg 16.3.448)
 // På natten är det mest värda projektet ett som går att göra då: ett träd som ska fällas i skogen väntar till dagen och står inte
 // i vägen för krukan som formas vid elden (Natten i byn, steg 16.3.445)
-const projektRad = (c: Ctx) => minns(c, 'projekt', () => bastaProjekt(c.s, c.p, faror(c), false, c.light ? undefined : (act, spot) => { const at = spot ?? spotFor(c.s, act, c.p); return nattPlats(c.s, c.p, at) ? at : undefined; }));
+const projektRad = (c: Ctx) => minns(c, 'projekt', () => bastaProjekt(c.s, c.p, faror(c), false, c.light ? undefined : (act, spot) => { const at = spot ?? spotFor(c.s, act, c.p); return !iNaturen(act) && nattPlats(c.s, c.p, at) ? at : undefined; }));
 // biten av Byggplanens förbättring p kan bygga på nu, en gång per val
 const forbHusRad = (c: Ctx) => minns(c, 'forbHus', () => { const j = buildJob(c.s, c.p, true); return j?.bit.forb ? j : undefined; });
 // skal: projektet görs för försäljningen, åt ägaren eller av ägaren själv (salj, steg 16.3.440)

@@ -37,6 +37,8 @@ const DEF = [
   { k: 'invandrade', namn: 'invandrade', kort: 'in', enhet: '', dec: 0, bra: 0 },
   // utvandring följer av trängsel och hunger
   { k: 'utvandrade', namn: 'utvandrade', kort: 'ut', enhet: '', dec: 0, bra: -1 },
+  // de som flyttade till en annan by när de gifte sig, med barnen som följde med (giftermal.ts): de räknas inte bland de utvandrade
+  { k: 'giftUt', namn: 'flyttade vid gifte', kort: 'gifta ut', enhet: '', dec: 0, bra: 0 },
   { k: 'fodda', namn: 'födda', kort: 'födda', enhet: '', dec: 0, bra: 1 },
   { k: 'doda', namn: 'döda', kort: 'döda', enhet: '', dec: 0, bra: -1, lika: 1, samst: true },
   { k: 'svalt', namn: 'svalt ihjäl', kort: 'svält', enhet: '', dec: 0, bra: -1, lika: 0.5, samst: true },

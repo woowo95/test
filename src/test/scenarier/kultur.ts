@@ -1584,7 +1584,7 @@ function spelTidFall(): [string, boolean][] {
 // en sparad by med de gamla orden säger år när den öppnas (steg 16.3.533)
 function sparadTid(): [string, boolean][] {
   const s = SIM.createState(7, START), p = SIM.living(s)[0]!;
-  SIM.log(s, 'Fatet värmer i ett dygn.', 'skill', [p.id]); s.v = 94;
+  SIM.log(s, 'Fatet värmer i ett dygn.', 'skill', [p.id]); s.v = 95;
   const m = SIM.migrate(s), t = m.log[m.log.length - 1]!.text;
   return [[`det som redan står i en sparad by skrivs om när den öppnas ("${t}")`, t === 'Fatet värmer i ett år.' && !m.log.some(l => /\bdygn\b/.test(l.text))]];
 }

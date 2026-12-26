@@ -281,7 +281,7 @@ SCENARIER.banerkarta = {
     const a = kortning(true), b = kortning(false);
     const flagga = (r: typeof a) => !!r.tr?.flagga && SIM.flaggNyckel(r.tr.flagga) === SIM.flaggNyckel(SIM.radFlagga(r.vl, r.rad));
     // en by sparad medan ett baner låg på en plats med decimaler: den laddas med banret på rutan, och de andra tingen ligger kvar
-    const g0 = SIM.cloneState(testBy(10)), gt = SIM.newTing(g0, 'baner', 1, SIM.BYN), gm = SIM.bynsMitt(g0); gt.x = gm.x + 3.63; gt.y = gm.y + 4.41; g0.v = 103;
+    const g0 = SIM.cloneState(testBy(10)), gt = SIM.newTing(g0, 'baner', 1, SIM.BYN), gm = SIM.bynsMitt(g0); gt.x = gm.x + 3.63; gt.y = gm.y + 4.41; g0.v = 104;
     (g0.gastTing ??= []).push({ id: -99, k: 'baner', c: 1, agare: SIM.BYN, x: gm.x + 5.2, y: gm.y + 1.7 } as SIM.Ting); // och gängets, som blir byns om byn vinner
     const g1 = SIM.cloneState(g0), gb1 = g1.ting!.find(t => t.id === gt.id)!, gg1 = g1.gastTing!.find(t => t.id === -99)!, andraKvar = g1.ting!.every((t, i) => t.id === gt.id || t.x === g0.ting![i]!.x && t.y === g0.ting![i]!.y);
     return [

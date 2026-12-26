@@ -13,7 +13,7 @@ type Punkt = { x: number; y: number };
 // kartan delas av alla som står på samma sammanhängande mark, och gäller tills vattnet, isen, väggarna eller möblerna ändras. Den
 // räknas först när någon frågar
 const kartor = new WeakMap<State, { tiles: Uint8Array; k: string; delar: Uint8Array[] }>();
-function nasFran(s: State, fran: Punkt) {
+export function nasFran(s: State, fran: Punkt) {
   gridOf(s); const r = stationRutor(s), g = groundOf(s), is = isKost(s), k = `${s.byggV ?? 0},${r.n},${is !== undefined}`, i = tileOf(fran.x, fran.y); // väggarna och möblerna i marken är de som gäller nu
   let c = kartor.get(s);
   if (!c || c.tiles !== g.tiles || c.k !== k) kartor.set(s, c = { tiles: g.tiles, k, delar: [] });

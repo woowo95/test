@@ -2170,7 +2170,7 @@ SCENARIER.jaktkast = {
     // en äldre sparfil där ett försök pågick (tk.jf): jägaren är kvar i jakten och börjar om
     const g = cloneState(s0), gp = SIM.byId(g, p0.id)!, d0 = alla[0]; Object.assign(gp, smygPlats(g, d0));
     gp.task = { ...jaktFran(g, gp, 'flintspjut', d0, { djurDoda: andra }), jf: { t: g.now, id: d0.id, x: d0.x, y: d0.y, sx: gp.x, sy: gp.y, v: 'flintspjut', stopp: 3, kast: 3, sett: false, ut: 'fangad', extra: 40, g: 1, blod: 1 } } as SIM.Task;
-    g.v = 84; const m = SIM.migrate(g), mp = SIM.byId(m, p0.id)!, mt = mp.task!, borta = !('jf' in mt) && mt.carry === 0;
+    g.v = 85; const m = SIM.migrate(g), mp = SIM.byId(m, p0.id)!, mt = mp.task!, borta = !('jf' in mt) && mt.carry === 0;
     SIM.jaktSteg(m, mp, mt, 1);
     return [
       [`samma kast träffar mer sällan med ett träd emellan (${antal(trad)} av ${trad.n}) än utan (${antal(fritt)} av ${fritt.n}), och trädet tog spjutet ${trad.iTradet} gånger`, fritt.n >= 60 && andel(trad) < andel(fritt) * 0.75 && trad.iTradet > 0 && fritt.iTradet === 0],
@@ -2822,11 +2822,13 @@ SCENARIER.gangar = {
     const latrin = lp ? utanforByn(s, lp.x, lp.y) : -1;
     // husen: minst husMellan fritt emellan i en by som byggt flera hus
     const b = createState(7, START); // by 7 bygger många hus tidigt
+    // de fria rutorna mellan två hus räknas mellan husens delar (rek), som i husNara: i vinkeln på ett vinkelbyggt hus är det fri mark
+    const mellan = (p: SIM.Hus, q: SIM.Hus) => Math.min(...p.rek.flatMap(u => q.rek.map(v => Math.max(u.x - (v.x + v.w), v.x - (u.x + u.w), u.y - (v.y + v.h), v.y - (u.y + u.h)))));
     let minst = Infinity;
     for (let d = 0; d < 12; d++) {
       kor(b, 24);
       const h = housesOf(b).filter(q => !(SIM.BYGGNADER as Record<string, SIM.Byggnad>)[SIM.fnId(q)]?.omkring); // torkhuset och vedboden byggs runt stationer som redan står (steg 9.2.137) och följer stationernas avstånd
-      for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) { const p = h[i], q = h[j]; minst = Math.min(minst, Math.max(p.x - (q.x + q.w), q.x - (p.x + p.w), p.y - (q.y + q.h), q.y - (p.y + p.h))); }
+      for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) { const p = h[i], q = h[j]; minst = Math.min(minst, mellan(p, q)); }
     }
     const antalHus = housesOf(b).length;
     // gången: ett hus och en låtsad vägg (ett annat hus) väster om det, med 2, 3 eller 4 rutor emellan
