@@ -19196,11 +19196,15 @@ SCENARIER.resbrist = {
 
     { // utan behållare: ingen resa men ett behov, och resan blir av när de finns
       const utan = by([torrt.q]), en = by([torrt.q], 1), fore = SIM.villAv(en.s, 'vattensack'), nya0 = utan.s.varld!.nastaSallskap ?? 0;
-      const inga = !plan(utan);
+      const inga = !plan(utan), dit = new Set<number>(), andra = new Set<number>(), utanNog = new Set<number>(); // sällskapen till målet, också de som ställs in, och de som går någon annanstans
       SIM.simulera(() => plan(utan)); SIM.simulera(() => plan(en));
       const vill0 = SIM.karlVill(utan.s, 'vattensack'), vill = SIM.villAv(en.s, 'vattensack');
-      kor(utan.s, 24);
-      ut.push([`${torrt.q.namn}, ${torrt.d.toFixed(1)} dygn bort, tar livet av den som går utan vatten (skadan ${skada(torrt.q, 0).toFixed(2)}): ingen vill dit (${inga}), och på ett dygn samlar ingen (${(utan.s.varld!.nastaSallskap ?? 0) - nya0} sällskap)`, inga && (utan.s.varld!.nastaSallskap ?? 0) === nya0]);
+      kor(utan.s, 24, () => { for (const x of utan.s.varld!.sallskap ?? []) {
+        if (x.id <= nya0) continue;
+        if (x.mal === torrt.q.nr) dit.add(x.id);
+        else if ((x.skede === 'gar' || x.skede === 'ute') && !andra.has(x.id)) { andra.add(x.id); if (SIM.sallskapNod(utan.s, x, x.pack)?.doda) utanNog.add(x.id); } // när det ger sig av
+      } });
+      ut.push([`${torrt.q.namn}, ${torrt.d.toFixed(1)} dygn bort, tar livet av den som går utan vatten (skadan ${skada(torrt.q, 0).toFixed(2)}): ingen vill dit (${inga}), och på ett dygn samlar ingen dit (${dit.size} sällskap); av de ${andra.size} som går någon annanstans ger sig ${utanNog.size} av utan maten och vattnet de behöver`, inga && !dit.size && !utanNog.size]);
       ut.push([`byn får ett behov av vattensäckar (${vill0}), och har den redan en vill den ha en till (${fore} förut, ${vill} nu)`, vill0 >= 1 && vill > fore]);
       const med = by([torrt.q], 2), sl = gor(med);
       ut.push([`samma by med två säckar går dit (${sl?.skede}, packningen ${sl && pack(sl)})`, sl?.skede === 'ute' && sl.mal === torrt.q.nr && (sl.pack.vattensack ?? 0) >= 1]);
@@ -19291,7 +19295,9 @@ SCENARIER.resbrist = {
       const agare = folk[1]!, med = (op: number) => {
         const y = by([blott.q], 0), w = y.s.people.find(p => p.id === agare)!;
         y.led.pot.empati = 20; // tar aldrig av andras
-        setMat(y.s, {}); SIM.laggIn(y.s, 'rotter', 60, agare); SIM.changed(y.s);
+        // också maten på marken tas bort, som andra annars bär in till byn medan sällskapet packar
+        setMat(y.s, {}); y.s.stackar = y.s.stackar?.filter(q => !(SIM.FOOD as readonly string[]).includes(q.k));
+        SIM.laggIn(y.s, 'rotter', 60, agare); SIM.changed(y.s);
         for (const id of folk) if (id !== ledId) SIM.getRel(y.s, y.s.people.find(p => p.id === id)!, y.led).op = id === agare ? op : -100;
         ids.forEach((id, i) => { SIM.VAGHANDELSER[id]!.dygn = dygn0[i]!; }); // vägen är farlig när resan vägs, så att ledaren behöver någon med sig
         const far = SIM.getable(y.s, y.led, 'rotter'), p = plan(y), sl = p && SIM.simulera(() => SIM.samlaResa(y.s, y.led, p)), n = sl?.medl.length ?? 0;
