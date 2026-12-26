@@ -1791,6 +1791,7 @@ SCENARIER.gastminne = {
     const flik = () => { ui.selected = a.id; ui.personDel = 'rel'; return person.html(); };
     // främlingen samtalar med en bybo och går hem igen: en timme senare är hen borta, och relationen med hen
     const g = SIM.framling(s, { ja: false })!, namn = g.name, id = g.id, k = SIM.klanById(s, g.gast!.klan)!;
+    Object.assign(g, { x: a.x + 1, y: a.y }); // de står nära varandra och hör varandra
     for (let i = 0; i < 25; i++) SIM.converse(s, a, [g]);
     SIM.minnsGava(s, a, g); SIM.minnsGava(s, a, g); SIM.minnsGava(s, g, a);
     const fore = JSON.stringify(s.rels[nyckel(g)]), op = s.rels[nyckel(g)].op, iByn = flik();
@@ -1813,6 +1814,7 @@ SCENARIER.gastminne = {
     const rs = createState(7, START), rk = SIM.klanerOf(rs)[0]!, ra = living(rs)[0]!;
     SIM.rovarnaKommer(rs, 1, true, rk.id);
     const rov = SIM.gasterNu(rs, 'rovare')[0]!, rnamn = rov.name;
+    Object.assign(rov, { x: ra.x + 1, y: ra.y });
     SIM.converse(rs, ra, [rov]); const rop = rs.rels[SIM.relKey(rov.id, ra.id)].op;
     SIM.gastGar(rs, rov.id, true); rs.rovare = undefined;
     SIM.rovarnaKommer(rs, 1, true, rk.id);
