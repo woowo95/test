@@ -595,6 +595,7 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   const { varor, ovriga, agare } = m, tal = minne.tal ?? r.tal, gruppen = (k: string) => ovriga.find(g => g === sakGrupp(k)) ?? 'redskap';
   minnetsRutor(b, minne);
   stationensHyllor(b); // lagerplatserna vid stationerna som byn inte minns, som den annars gör inom en timme: där låg en del av högarna
+  rojLagren(b); // buskarna som marken får på nytt vid väckningen hade byn röjt under sina lagerplatser: annars får högen inte ligga där den låg
   // tingen byn redan har är en del av dem den minns
   const finns = new Map<string, number>();
   const minns = minne.saker!.filter(([k]) => minnsSlag(k)).map((q): MinnesSak => {

@@ -297,13 +297,13 @@ SCENARIER.verktygvantar = {
   kor: () => {
     const T = SIM.PROJEKT_TAL, f3 = (x: readonly number[]) => x.map(v => v.toFixed(3)).join(', ');
     const prov = (n: number, djur: number) => {
-      SIM.provFoljd.plus = n * 7919;
+      const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
       try {
         const { s, lage } = slaktby(djur), kniv = projektVarde(s, 'kniv'), spjut = projektVarde(s, 'spjut'), fore = SIM.harAv(s, 'spjut');
         let min: number | undefined, till = 0; const t0 = s.now;
         kor(s, 3, x => { lage(x); if (min === undefined) { till = SIM.harAv(x, 'spjut') - fore; if (SIM.harAv(x, 'kniv') > 0) min = (x.now - t0) / SIM.MIN; } });
         return { kniv, spjut, min, till, slaktat: s.stat?.slaktat ?? 0 };
-      } finally { SIM.provFoljd.plus = 0; }
+      } finally { SIM.slumpSkift.n = n0; }
     };
     const N = [0, 1, 2, 3, 4], med = N.map(n => prov(n, 40)), utan = N.map(n => prov(n, 0));
     // utan djur: vikten är de mätta timmarna gånger den sparade delen gånger tidVarde, som före steget; och med djur mer
