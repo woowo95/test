@@ -90,7 +90,7 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
 import { LIV, dodVal } from './liv';
-import { allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
+import { allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, platsHemma, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
 import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
 import { arBrygga, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
@@ -1161,8 +1161,8 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${rackerTid(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`, { fyller: true }); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
   // den egna maten är en rad för personen och familjen (Förråden, bufferten per jag), ingen spärr: den har inga arbetare att fylla
   // raden väger efter den del av fångsten som går till familjen: wEgen gånger det byn inte delar (s.delning.andel)
-  { id: 'egenMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.mat.sc : 0; },
-    prova: c => { const d = dag(c); arbeta(c, d.rad.mat.act, `Behöver egen mat, har för ${rackerTid(d.egen)}`); return true; } },
+  { id: 'egenMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.mat.sc * turVikt(c, d.rad.mat) : 0; }, // och efter hur mycket av en börda som får plats hemma (steg 16.3.593)
+    prova: c => { const d = dag(c); arbeta(c, d.rad.mat.act, `Behöver egen mat, har för ${rackerTid(d.egen)}`, { fyller: true }); return true; } },
   // skaffar genom byte (steg 14.1.15, kopbuffert.ts): samma behov som samlandet, gånger vad en timme köpande ger mot en timme samlande
   // affärsarbetet och kundens köp vägs mot det andra arbetet under Försörjning (steg 15.1.100): kroppens behov går före, och kön och väntetiden ger poängen
   // disken (steg 14.1.6, kassa.ts): att betjäna väger mer ju fler som väntar och ju längre de väntat
@@ -1735,17 +1735,25 @@ const iResurs = (k: Resurs, h: Record<string, number>) => { const { slag, per } 
 const ocksaResurs = (s: State, k: string) => arMaterial(k) && underBuffert(s, k) ? undefined : resursAv(k);
 // det turen t fyller förrådet mot (steg 16.3.480): materialet den hämtar, i saker, och maten eller veden, i dygn. har = det som ligger i
 // förrådet och det de andra har på väg in (barBara: bara det de redan bär), bar = det p själv bär, en = en sak till, tak = det
-// förrådet vill ha och rymmer. En resurs byn har under sin buffert är inget mått än
+// förrådet vill ha och rymmer. Under bufferten är taket bara det som får plats hemma
 interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: number }
+// så många dygn av resursen r som får plats hemma av slaget k till (platsHemma): ringen bredvid lagret bara upp till lyxtaket, för det som är
+// över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
+// några bördor till behöver ingen räkna
+const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number) => { const h = platsHemma(s, k, vag / en + 1000, (s.delning?.andel ?? 1) > 0 ? [] : familjOf(s, p.id)); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, lyxtak(s, r) - FORRADSMAL[r].nu(s))); };
 function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Record<string, number>, barBara: boolean): Fyllmatt[] {
   const k = t.hamtar, ut: Fyllmatt[] = [];
   if (k && arMaterial(k)) ut.push({ id: k, har: amountOf(s, k) + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) });
   const ger = k ?? ACTS[t.act].ger, r = (k ? undefined : ACTS[t.act].behov) ?? (ger ? ocksaResurs(s, ger) : undefined);
   if (!r) return ut;
   const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), har = FORRADSMAL[r].nu(s) + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
-  if (underByns(s, p, r, har - FORRADSMAL[r].nu(s) + burna)) return ut;
-  if (!k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, FORRADSMAL[r].nu(s), 0).wEgen > 0) return ut; // den som saknar egen mat eller ved går vidare, hur fullt byns förråd än är
-  ut.push({ id: r, har, bar: burna, en: ger ? iResurs(r, { [ger]: 1 }) / per : 0, tak: Math.min(lyxtak(s, r, anar(s, p)), platsNu(s, r)) });
+  const nu = FORRADSMAL[r].nu(s), en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
+  // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger (steg 16.3.593)
+  if (underByns(s, p, r, har - nu + burna) || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
+    if (en > 0) ut.push({ ...matt, tak: nu + rumHemma(s, p, r, ger!, en, har - nu + burna) });
+    return ut;
+  }
+  ut.push({ ...matt, tak: Math.min(lyxtak(s, r, anar(s, p)), platsNu(s, r)) });
   return ut;
 }
 // så fullt räknar den som väljer turen med att förrådet blir, med det de andra har på väg in (fyller i uppgiften). Avrundat uppåt, för
@@ -1778,9 +1786,9 @@ export const turenKlar = (s: State, p: Person, t: Task) => !!t.fyller && turDel(
 // turens värde mot en full turs (steg 16.3.585): vägen är lika lång hur lite man än bär, så den som bara får plats med en del av en börda får
 // ut mindre av sin tid. Raderna som fyller förrådet gångrar sin poäng med det
 const turVikt = (c: Ctx, t: Pick<Task, 'act' | 'hamtar'>) => minns(c, `tur_${t.act}_${t.hamtar ?? ''}`, () => {
-  const del = turDel(c.s, c.p, { act: t.act, hamtar: t.hamtar });
-  return del / (VAL.turGang + (1 - VAL.turGang) * del);
+  return turGang(turDel(c.s, c.p, { act: t.act, hamtar: t.hamtar }));
 });
+const turGang = (del: number) => del / (VAL.turGang + (1 - VAL.turGang) * del);
 // byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel),
 // och lyxtaket på samma skala (takBy, aldrig större än matlagret rymmer, steg 16.3.90)
 hirdMatKrok.tal = s => matTal(s, foodDays(s)); // hirdens överskott (hird.ts, steg 15.5.5)
@@ -1852,8 +1860,14 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   let best: Act = 'samla', bs = -1, burg = 0;
   // det bästa arbetet för varje rad under Försörjning (steg 6.2.18) och dess poäng utan behovet: lusten, nyttan och bruset
   const rad: Dag['rad'] = { mat: { act: 'samla', sc: 0 }, ved: { act: 'ved', sc: 0 }, tand: { act: 'samla', sc: 0 } };
-  // matens rad väljer det matarbete som ger mest med det det ger utöver maten (ex, steg 16.2.8)
-  const radBast = (k: keyof Dag['rad'], act: Act, sc: number, ex = 0) => { const r = rad[k]; if (k === 'mat' ? wFood * sc + ex > wFood * r.sc + (r.ex ?? 0) : sc > r.sc) rad[k] = ex ? { act, sc, ex } : { act, sc }; };
+  // matens rad väljer det matarbete som ger mest med det det ger utöver maten (ex, steg 16.2.8), så stor del av en börda som får plats hemma (ryms, steg 16.3.593)
+  let ryms = 0; // för raden som är bäst hittills
+  const radBast = (k: keyof Dag['rad'], act: Act, sc: number, ex = 0) => {
+    const r = rad[k], ny = ex ? { act, sc, ex } : { act, sc };
+    if (k !== 'mat') { if (sc > r.sc) rad[k] = ny; return; }
+    const v = wFood * sc + ex, gam = wFood * r.sc + (r.ex ?? 0), del = turGang(turDel(s, p, { act })); // får inget plats är det som ger mest kvar, och raden är värd noll (turVikt)
+    if (v * del > gam * ryms || !(gam * ryms) && v > gam) { rad[k] = ny; ryms = del; }
+  };
   const samlaV = grundvarde(ACTS.samla.ger!);
   const ppl = living(s);
   // det hen tror att platserna ger, och den delen av det som går att få just nu (delNu). Golvet (prospektMin) gäller bara när inget

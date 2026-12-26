@@ -1815,6 +1815,18 @@ export function avbryt(s: State, p: Person) {
 }
 // platsen för k i förrådet: i en lagerplats eller i ringen runt (undefined = den ryms inte)
 const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, occ) ?? ringSpot(s, k, occ);
+// så många till av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
+// när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot). Räknar inte längre än till nog
+export function platsHemma(s: State, k: string, nog: number, fam: Person[] = []) {
+  const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), ut = { inne: 0, bredvid: 0 };
+  const rum = (x: number, y: number) => { const i = key(x, y), a = occ.get(i); if (raknad.has(i) || stangd(s, a, x, y, k) || !roomIn(s, occ, x, y, k)) return 0; raknad.add(i); return rymd(s, x, y, k) - (a?.n ?? 0); };
+  for (const t of fam.length ? hemForvar(s, fam) : []) ut.inne += rum(t.x, t.y);
+  for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { if (ut.inne >= nog) return ut; ut.inne += rum(x, y); }
+  if (!villHaIn(s, k)) return ut;
+  const fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k));
+  for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) { if (ut.inne + ut.bredvid >= nog) return ut; if (zoneAt(s, r.x, r.y) < 0) ut.bredvid += rum(r.x, r.y); }
+  return ut;
+}
 // kommer det som ligger på marken av slaget k, d rutor från lägret, närmare om någon bär in det? Byn vill ha det (förrådsmålen,
 // steg 15.1.45), och det finns plats i förrådet (i en lagerplats eller ringen runt). Annars hamnar det ändå på marken utanför, på
 // den plats besideSpot ger, och då bärs bara det som kommer tillräckligt mycket närmare lägret där (LAGER.barFullt), mindre ju mer
