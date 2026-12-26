@@ -20421,3 +20421,48 @@ SCENARIER.helaplankor = {
     ];
   },
 };
+
+SCENARIER.lagerlos = {
+  text: 'Steg 16.3.601: byn har alltid en vanlig lagerplats (Lagerplatserna i fliken Bygga, odla och äta). Ligger den enda i vägen och finns ingen plats i dess storlek får den en mindre plats, fast byn också har hyllor, som bara tar sina egna slag. Finns en annan vanlig lagerplats tar den det, som förut. En by som saknar lagerplats fortsätter utan att krascha, gör en ny inom en timme och bär sakerna dit',
+  kor: () => {
+    const ut: Koll[] = [], vanliga = (s: SIM.State) => SIM.zonesOf(s).filter(z => !SIM.fastZon(z));
+    const by = (seed: number) => { const s = SIM.createState(seed, START); klockan(s, 10); utanStartKlader(s); const z = SIM.zonesOf(s)[0]!; z.w = 6; z.h = 5; SIM.touch(s); tandEld(s); SIM.put(s, 'torrkott', 60); SIM.put(s, 'ved', 40); return s; };
+    const hylla = (s: SIM.State): SIM.Zone => { const z = SIM.zonesOf(s)[0]!; return { x: z.x + 1, y: z.y + 1, w: 1, h: 1, stn: 99901, bara: ['kniv'], prio: 3, namn: 'Hyllan' }; };
+    // ingen fri yta på 5 rutor bredd: runstenar i ett rutnät med tre fria rutor emellan runt om i byn, utom i lagret
+    const trangt = (s: SIM.State) => {
+      const o = SIM.omrade(s), z = SIM.zonesOf(s)[0]!;
+      for (let y = Math.max(0, o.y0 - 20); y < Math.min(SIM.H, o.y1 + 20); y += 4) for (let x = Math.max(0, o.x0 - 20); x < Math.min(SIM.W, o.x1 + 20); x += 4)
+        if (!SIM.inZone(z, x, y) && SIM.usable(s, x, y)) (s.runstenar ??= []).push({ id: x + y * SIM.W, x, y, t: s.now, slag: 'minne', av: { id: -1, namn: 'Ulf' }, om: { id: -2, namn: 'Tora' }, text: 'Ulf', runor: 'ᚢᛚ' });
+      SIM.touch(s);
+    };
+    for (const seed of [6, 13, 18]) {
+      const s = by(seed); trangt(s); const z = SIM.zonesOf(s)[0]!; s.lagren!.push(hylla(s));
+      SIM.flyttaLager(s, z);
+      const v = vanliga(s), n = v[0];
+      ut.push([`by ${seed}: den enda lagerplatsen (6 × 5) ligger i vägen i en trång by med en hylla: den blir ${n?.w} × ${n?.h} på en ny plats och heter fortfarande ${n?.namn}`, v.length === 1 && n!.namn === z.namn && n!.w * n!.h < 30 && Math.min(n!.w, n!.h) >= SIM.LAGER.minSida && !SIM.overlaps(n!, z, 0) && SIM.allUsable(s, n!)]);
+      utanHandelser(() => { for (let i = 0; i < 60; i++) SIM.step(s, 60); });
+      ut.push([`by ${seed}: en timme senare är något inburet i den (${SIM.pilesOf(s).filter(a => vanliga(s).some(q => SIM.inZone(q, a.x, a.y))).length} högar)`, SIM.pilesOf(s).some(a => vanliga(s).some(q => SIM.inZone(q, a.x, a.y)))]);
+    }
+    { // en annan vanlig lagerplats tar det
+      const s = by(6), z = SIM.zonesOf(s)[0]!; trangt(s); s.lagren!.push({ x: z.x, y: z.y + 7, w: 2, h: 2, namn: 'Lagerplats 2', prio: 0 }); SIM.flyttaLager(s, z);
+      ut.push([`finns en annan vanlig lagerplats tar den det (${vanliga(s).map(q => q.namn).join(', ')})`, vanliga(s).length === 1 && vanliga(s)[0]!.namn === 'Lagerplats 2']);
+    }
+    for (const [vad, kvar] of [['bara en hylla kvar', true], ['ingenting kvar', false]] as [string, boolean][]) {
+      const s = by(6), h = hylla(s), mat = (q: SIM.State) => q.stackar!.filter(a => a.k === 'torrkott').reduce((m, a) => m + a.n, 0);
+      s.lagren = kvar ? [h] : []; SIM.touch(s); SIM.changed(s);
+      const fore = mat(s), p = vuxna(s)[0]!; let fel = '', jobb = false, tim = 0;
+      try {
+        SIM.haulJob(s); jobb = true; // bärlistan räknas utan lagerplats
+        SIM.gain(s, p, 'grenar', 5); p.task = undefined; SIM.chooseTask(s, p);
+        utanHandelser(() => { for (; tim < 180 && !vanliga(s).length; tim++) SIM.step(s, 60); });
+      } catch (e) { fel = String(e); }
+      const n = vanliga(s)[0];
+      ut.push([`${vad}: byn fortsätter utan krasch och har en ny lagerplats efter ${tim} minuter (${n ? `${n.w} × ${n.h}, ${n.namn}` : 'ingen'}) ${fel}`, !fel && jobb && !!n && tim <= 61 && SIM.zonesOf(s)[0] === n && s.log.some(l => l.text.includes('ingen lagerplats kvar'))]);
+      if (fel || !n) continue;
+      const inne = () => s.stackar!.filter(a => vanliga(s).some(q => SIM.inZone(q, a.x, a.y))).length;
+      utanHandelser(() => { for (let i = 0; i < 180; i++) SIM.step(s, 60); });
+      ut.push([`... och sakerna bärs dit (${inne()} högar i den efter tre timmar; torkat kött ${fore} före och ${mat(s)} nu)`, inne() >= 2 && mat(s) > 0]);
+    }
+    return ut;
+  },
+};
