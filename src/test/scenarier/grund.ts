@@ -820,7 +820,7 @@ SCENARIER.kalender = {
     const pa = new Set<number>();
     for (let i = 0; i < 3 * 24 * 12; i++) {
       step(n, BEAT);
-      const nu = living(n).filter(q => q.task?.act === 'vakt');
+      const nu = living(n).filter(q => q.task?.act === 'vakt' && Math.abs(q.task.until - n.now) > SIM.SEC); // ett pass som slutar just nu är slut (steg 16.3.562); den som vaktar längre än så räknas
       for (const q of nu) if (!pa.has(q.id)) byten.push(new Date(n.now).getHours());
       pa.clear(); for (const q of nu) pa.add(q.id);
       vakter = Math.max(vakter, nu.length); if (nu.length && n.now < n.founded + 10 * HOUR) forsta = true;
