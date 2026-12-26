@@ -39,15 +39,16 @@ import { nyKvarleva } from './kvarlevor';
 import { paKroppen } from './agande';
 import { notis } from './notiser';
 import { handlarenDog } from './handel';
-import { gastTingBort, gasterNu, type GastSort } from './gast';
+import { gastTingBort, gasterNu, type GastSort, gastMatKrok } from './gast';
 import { tanke } from './tankar';
 import { gastKrok } from './efterstrid';
 import { byHandelse } from './byrel';
-import { gastHemRad, hemRad } from './ort';
+import { gastHemRad } from './ort';
+import { hemRad } from './typer';
 import { dodHemma } from './klaner';
 
 export const GASTVARD = balans('gastvard', {
-  matsack: 6, // portionerna i packningen när gästen kommer
+  matsack: 6, // portionerna i packningen när gästen kommer (gastMat)
   atUnder: 0.45, // gästen äter när mättnaden är under detta
   portion: 0.4, // så mycket en portion höjer mättnaden
   drickUnder: 0.4, // och dricker ur vattensäcken under detta; säcken rymmer klunkarna i SAKER.vattensack och fylls när gästen går förbi vattnet (steg 10.2.35)
@@ -88,6 +89,7 @@ export function kanGora(p: Person, act: Act) {
 function gastAkt(s: State, p: Person): Act {
   const g = p.gast!;
   if (g.sover) return 'sova';
+  if (g.vantaMat !== undefined && kanGora(p, 'gastVantar')) return 'gastVantar'; // stannar tills maten räcker hem (gastStannar, steg 16.3.558)
   if (g.sort === 'handlare') {
     const h = s.handlare;
     if (!h || h.id !== p.id) return 'gaHem';
@@ -139,15 +141,19 @@ function vidVattnet(s: State, p: Person) {
   }
   return false;
 }
+// portionerna i gästens matsäck. Den som kommit utan att någon räknat hens mat har GASTVARD.matsack; den som kom med en färd äter ur
+// dess packning och börjar på 0 (gastMatKrok.med). Alla som frågar vad gästen har med sig frågar här (steg 16.3.558)
+export const gastMat = (p: Person) => p.gast!.mat ?? GASTVARD.matsack;
 // ett slag för varje gäst (steg.ts, efter byborna). varme = gästens värme efter slaget, räknad som en bybos i steg.ts
 export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number) {
   const h = dtSec / HOUR_S, now = s.now;
   for (const p of gasterNu(s)) {
     const g = p.gast!, a = ageOf(p, now);
-    g.mat ??= GASTVARD.matsack;
+    g.mat = gastMat(p);
     // behoven
     naringSjunker(p, h, KROPP.hungerTim, naringVillkor(p, now)); // som byborna (steg 15.1.209)
     if (p.hunger < GASTVARD.atUnder && g.mat >= 1) { g.mat--; ata(p, { torrmort: GASTVARD.portion / 2, rotter: GASTVARD.portion / 2 }); count(s, 'gast at'); }
+    gastMatKrok.steg(s, p, dtSec); // den som saknar mat byter till sig eller ber om den (steg 16.3.558)
     torstSteg(s, p, a, dtSec);
     g.vatten ??= gastSack();
     if (g.vatten < gastSack() && vidVattnet(s, p)) g.vatten = gastSack(); // säcken fylls när gästen går förbi vattnet
@@ -182,6 +188,7 @@ export function gastDor(s: State, p: Person, orsak: string, av?: Person) {
   gastTingBort(s, p, true); // det hen ägde ligger kvar där hen dog och blir byns
   count(s, 'gaster doda');
   dodHemma(s, p, av && !av.gast ? av.id : undefined); // hen är död också för sin hemby (steg 16.3.426)
+  if (p.gast!.fard !== undefined) gastMatKrok.ut(s, p); // och för färden hen kom med (steg 16.3.558)
   nyKvarleva(s, 'framling', p, p.name).klader = klader; // en egen rad i KVARLEVOR (steg 10.4.13)
   if (p.gast!.sort === 'handlare' && s.handlare?.id === p.id) handlarenDog(s, s.handlare);
   for (const f of rovarFlockar(s)) if (f) f.folk = f.folk.filter(id => id !== p.id);

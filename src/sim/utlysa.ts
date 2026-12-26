@@ -27,7 +27,7 @@ import { behalls, PLUNDRADKROK } from './vaktat';
 import { VAKTKROK } from './vagran';
 import { grundvarde } from './varde';
 import type { Varlden } from './varlden';
-import { DAY, Person, State } from './typer';
+import { arHuvudby, DAY, Person, State } from './typer';
 
 export const UTLYSA = balans('utlysa', {
   andel: 0.5, // den som blivit rånad lägger undan så stor del av det förlorades värde ...
@@ -86,13 +86,14 @@ HEMKROK.f = (s, sl, t) => {
 
 // ---------- styret utlyser (steg 11.8.12) ----------
 // byns nöd: det byn förlorat som ingen enskild utlyser, tills styret gör det eller nöden är för gammal (UPPDRAGTAL.tid)
+// Nöden är huvudbyns: en väckt by i samma värld läser den inte, tömmer den inte och skriver inget i den (steg 16.3.538)
 export interface Nod { k: UppdragId; mal: number; om?: number; varde: number; t: number }
 export function styretNod(vl: Varlden, n: Nod) { (vl.nod ??= []).push(n); }
-export const nodNu = (s: State): Nod[] => { const vl = s.varld; if (!vl?.nod) return []; vl.nod = vl.nod.filter(n => s.now - n.t < UPPDRAGTAL.tid * DAY); if (!vl.nod.length) delete vl.nod; return vl.nod ?? []; };
+export const nodNu = (s: State): Nod[] => { const vl = s.varld; if (!vl?.nod || !arHuvudby(s)) return []; vl.nod = vl.nod.filter(n => s.now - n.t < UPPDRAGTAL.tid * DAY); if (!vl.nod.length) delete vl.nod; return vl.nod ?? []; };
 // byn plundrades: det värdefulla rövarna behöll var byns
 PLUNDRADKROK.f = (s, L, tog) => {
   const vl = s.varld, q = vl && byPlats(vl, L.nr), v = tog.filter(([k]) => behalls(k)).reduce((a, [k, n]) => a + n * grundvarde(k), 0);
-  if (vl && q && v > 0) styretNod(vl, { k: 'vaktat', mal: q.nr, varde: v, t: s.now });
+  if (vl && q && v > 0 && arHuvudby(s)) styretNod(vl, { k: 'vaktat', mal: q.nr, varde: v, t: s.now });
 };
 // budgetens del: det den får (silver) delas på nöden efter värdet, i hela saker, och utlyses
 BUDGET.uppdrag = {

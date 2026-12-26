@@ -790,6 +790,7 @@ SCENARIER.rattkant = {
     const b = SIM.cloneState(s); for (const k of SIM.klanerOf(b)) k.inst = 20;
     const f = SIM.framling(b)!, fm = SIM.kantMot(b, f.gast!.klan)!;
     const framIn = f.x === fm.x && f.y === fm.y;
+    f.gast!.mat = SIM.gastMat(f) + SIM.gastSaknas(b, f); // mat nog för vägen hem, så att hen går (steg 16.3.558): här prövas riktningen
     f.gast!.fas = 'gar'; f.x = e.x + 0.5; f.y = e.y + 1.5;
     const d0 = Math.hypot(f.x - fm.x, f.y - fm.y); SIM.framlingSteg(b, 20);
     const framUt = Math.hypot(f.x - fm.x, f.y - fm.y) < d0;
@@ -931,7 +932,7 @@ SCENARIER.byrelation = {
     SIM.byHandelse(vl, 'plundring', c.nr, b.nr);
     const plund = SIM.relation(vl, b.nr, c.nr)!;
     const k = a.syn!, i0 = k.inst;
-    SIM.klanHandelse(vl, k, 'handel');
+    SIM.klanHandelse(s, k, 'handel');
     const huvud = k.inst === i0 + SIM.BYREL.handel && SIM.relation(vl, a.nr, vl.huvud!) === k.inst;
     const b0 = SIM.relation(vl, b.nr, c.nr)!;
     let hela = true;

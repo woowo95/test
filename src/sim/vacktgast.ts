@@ -9,7 +9,7 @@ import type { Person, State } from './typer';
 import { SEC, useMap } from './typer';
 import { balans } from './balans';
 import { BESOKET, gastAv, gastGar, nyttGastId } from './gast';
-import { gastSack } from './gastvardag';
+import { gastMat, gastSack } from './gastvardag';
 import { gastHemma, gastKommer } from './ort';
 import { skrivVanor } from './vanor';
 import { kantMotBy } from './grannbyar';
@@ -23,6 +23,7 @@ import { fastaRelIn, fastaRelUt } from './vacktfasta';
 import { radNr } from './radtal';
 import { hjalpBygge, hjalpSteg } from './vackthjalp';
 import { vackPlats } from './vacktplats';
+import { besokMat, fardgastSteg } from './gastmat';
 import { dorPaVagen, resenarer, Sallskap, sallskapNu, tappa, vackKrok } from './resa';
 
 export const VACKTGAST = balans('vacktgast', {
@@ -76,7 +77,7 @@ export function besokUt(s: State, sl: Sallskap, t: number) {
   for (const [mid, gid] of par) {
     const p = s.people.find(q => q.id === mid), g = b && gastAv(b, gid);
     if (!p || !g) { if (p) kvar += per; continue; } // byn somnade medan de var där: personen är som när hen gick in, och har sin mat kvar
-    kvar += Math.floor(g.gast?.mat ?? 0);
+    kvar += Math.floor(gastMat(g));
     if (sl.hjalp) sl.hjalpTim = (sl.hjalpTim ?? 0) + (g.gast?.hjalpTim ?? 0);
     if (g.died !== undefined) dorPaVagen(s, sl, p, dodsorsak(g.cause), Math.min(g.died, t));
     else {
@@ -91,6 +92,7 @@ export function besokUt(s: State, sl: Sallskap, t: number) {
   // maten tillbaka i hela portioner, av de sorter som togs, den som håller längst först
   for (const [k, n] of [...(sl.vacktMat ?? [])].reverse()) { const m = Math.min(n, kvar); if (m > 0) { sl.pack[k] = (sl.pack[k] ?? 0) + m; kvar -= m; } }
   delete sl.vacktMat;
+  for (const [mid, gid] of par) { const g = b && gastAv(b, gid); for (const [k, n] of Object.entries(g?.gast?.fick ?? {})) { const m = s.people.some(q => q.id === mid) ? Math.min(n, kvar) : 0; if (m > 0) { sl.pack[k] = (sl.pack[k] ?? 0) + m; kvar -= m; } } } // och det de fått av byborna (steg 16.3.558)
   // sällskapets behov är kropparnas när de går
   const folk = resenarer(s, sl);
   if (folk.length && sl.behov) { sl.behov.matt = folk.reduce((a, p) => a + p.hunger, 0) / folk.length; sl.behov.vatska = folk.reduce((a, p) => a + p.torst, 0) / folk.length; }
@@ -107,7 +109,8 @@ export function besokSteg(s: State, dtSec: number) {
   hjalpSteg(s, dtSec);
   for (const p of s.people) {
     const g = p.gast;
-    if (g?.sort !== 'besok' || p.died !== undefined || g.fas !== 'kommer') continue;
+    if (g?.sort !== 'besok' || p.died !== undefined) continue;
+    if (g.fas !== 'kommer') { if (g.fard !== undefined) fardgastSteg(s, p, dtSec); continue; }
     const mal = eldPlats(s), kvar = gaMot(s, p, mal.x + 0.5, mal.y + 1.5, dtSec, t0);
     if (kvar < 0) { const f = freeNear(s, mal.x, mal.y + 2); p.x = f.x + 0.5; p.y = f.y + 0.5; }
     if (kvar <= VACKTGAST.nara) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; }
@@ -120,3 +123,16 @@ export function vacktMedBesok(s: State, nr: number): State | undefined {
 }
 vackKrok.framme = (s, sl) => { vackPlats(s, sl.mal); besokIn(s, sl); }; // en plats får sin lilla karta när sällskapet kommer fram (steg 11.13.25)
 vackKrok.vander = besokUt;
+const besokarna = (s: State, sl: Sallskap) => { const b = sl.gaster && vacktBy(s, sl); return b && { b, folk: sl.gaster!.map(([, gid]) => gastAv(b, gid)).filter((g): g is Person => !!g && g.died === undefined) }; };
+// maten resenärerna har i den väckta byn och det de väntas få där (steg 16.3.558)
+vackKrok.mat = (s, sl) => { const v = besokarna(s, sl); return v && besokMat(s, v.b, v.folk); };
+// maten sällskapet bytt till sig medan de är i byn delas ut i hela portioner, och de vet när de väntas vara hemma och hur byn ser på deras by
+vackKrok.delaMat = (s, sl, hemma, syn) => {
+  const v = besokarna(s, sl);
+  if (!v?.folk.length) return;
+  for (const g of v.folk) { g.gast!.hemma = hemma; if (syn !== undefined) g.gast!.syn = syn; }
+  for (const k of FOOD) for (let n = Math.floor(sl.pack[k] ?? 0); n > 0; n--) { // en i taget till den som har minst
+    const g = v.folk.reduce((a, q) => gastMat(q) < gastMat(a) ? q : a);
+    tappa(sl, k, 1); g.gast!.mat = gastMat(g) + 1; (g.gast!.fick ??= {})[k] = (g.gast!.fick![k] ?? 0) + 1;
+  }
+};

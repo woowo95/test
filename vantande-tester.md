@@ -49,7 +49,7 @@ Till fasens Balans, ur ihopslagningen på r163-relation:
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
 
-- anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
+- anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det är rättat i steg 16.3.477 (37b67352), som kommer med v549, och stoppade inte v548.
 - kladerforst är grönt sedan 16.3.483 (kniven kommer efter 5 timmar, kravet är 48), utan ändring av provet. Det gäller bara om 16.3.483 står kvar (kortet b16-3-larmatt).
 - Till fasens Balans (16.22.5): gravvården görs efter 9–22 timmar i stället för 4 (provet gravvard, åtta slumpföljder, kravet är 48), sedan turerna slutar när förrådet räcker (22cbb533a) och ingen längre får egen ved på köpet av en för stor grentur. Se om vården dröjer för länge i riktiga byar.
 - lyxplats har ett känt fel: grönt på varld bara i slumpföljd 6, rött i 7, 8 och 9 också med 22cbb533a (veden når t.ex. 11,7 dygn mot lyxmålet 5,8, och flera går när lagret redan är fullt). Rättas i 16.3.480 på r163-relation och kommer med v549. Blir det rött i testrundan: leta inte efter orsaken igen och ändra inte provet.
@@ -128,7 +128,7 @@ Kvar från 16.1:
 
 - verkstad: provgranskaren sa nej till att ändra provet. Byn plockar isär slöjdbänken och står sedan utan i ett år eller mer, eftersom bänken är nästan inget värd. Rättas i 16.3.548 på r163-prov; bokhylla prövas i samma steg.
 - forsoning (kortet b16-3-forsoning): väntar på Björns svar.
-- stridplats (kortet b16-3-477, röd i 12 av 20 slumpföljder): grön i den vanliga följden, väntar på Björns svar.
+- stridplats: grön sedan 16.3.477 (37b67352). Provet är ändrat av en provgranskare: den som är på väg till sin nästa motståndare räknas inte som långt från den, men den som står still eller går av och an gör det.
 - Från alla korta på ce12ee93 (1 476 gröna, 17 röda). Fyra var fel uppställda och är rättade (stanga, kista, helskala, karrad), och djurethalls var ett fel i spelet som är rättat. Kvar, jämfört med f4bd5176 (före r163-kunskap) i fyra andra slumpföljder:
   - kudde: röd i alla följder efter r163-kunskap (den fjärde hann inte klart), grön i alla före. Täcket och kudden görs inte på 72 timmar (tre dygn, tre år i spelet).
   - linstart: röd i den vanliga och 2 av 4 andra, grön i alla före.
@@ -139,6 +139,8 @@ Kvar från 16.1:
   - flagga: röd efter r163-kunskap, grön före: byn skördar vejden men väver inget baner inom 72 timmar. Vaktens larm i provet är borta sedan eae8972b.
   - brinner och forsonsed: slump, röda i den vanliga följden men gröna i fyra andra. Före var de röda i den vanliga, och forsonsed dessutom i 1 av 4 andra.
 - kalkesten: rött sedan r163-prov slogs ihop med r163-hop2 86a6617d. Byn planerar ingen sten på 96 timmar. Hör troligen ihop med kudde, linstart, verkstadshylla, flagga och verkstad: byn kommer inte till projekten i tid.
+- hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
+
 - hamndstrid (16.3.376): rött med rätta, provgranskaren sa nej till att ändra det. Steget säger att en snabb ibland kommer undan, men med yxor, som byarnas gäng har sedan 16.3.269, kom 0 av 200 undan ur striden; de höggs ihjäl på flykten efter 50–80 sekunder. Utan yxor kom 4–8 av 40 undan. Flykten i strid.ts ska utredas (motorchatten har striden): farten, slagen mot den som springer och förföljandet.
 - kravsredskap: slumpkänsligt. Med 16.3.540 (10cf7592) är den vanliga följden och frö 2 och 6 gröna. I frö 3 görs spaden inte inom 96 timmar (fyra dygn, fyra år i spelet). Raden om kolmilan är röd i frö 3–5, men den räknar med en myr med malm som finns på kartan i frö 1 och prövar troligen inget när också den kartan byts.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
@@ -226,6 +228,13 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` (steget ber om den), tillsammans med de andra stegen i 16.3.
 
+## Steg 16.3.558 Den som är framme utan mat byter, ber eller stannar (ändrar byarna)
+
+- `npm run likhet -- 240 2` är körd på 34d80570: by 3 (med en resa) och by 5 är exakt lika i 240 timmar (tio dygn, tio år i spelet). Den fulla längden, 720 timmar i fyra byar, körs med de andra stegen i 16.3.
+- Mätt i provet `framme` (24 resor till fyra byar med för lite mat): 12 av 48 dör, mot 36 när raden stanna inte går att välja. Som de två verkliga svältresorna från grenen relation (tre sändebud och en ensam släkting utan silver och varor, till en by med 1,5 dygns väg och synen 8): alla kommer hem, mot ingen när byn inte har något att ge och raden stanna är borta.
+- Mätt i by 1 i 26 dygn (26 år i spelet): gästerna hos oss fick 107 portioner, bytte till sig 42 och stannade för mat 18 gånger; ingen av byns egna resenärer dog. Mätningen är från f700567e, innan färderna till vår by väntade på sitt folk, innan gästerna räknade med det de kan byta till sig och innan matsäcken räknades från början (gastMat). By 2, 4 och 5 är inte mätta. Mät dem i 35 dygn: döda på vägen hem, maten som byts och ges och hur länge sällskapen stannar, före (46ef83e1) och efter.
+- Till fasens Balans: se om det gästerna får och byter till sig (i by 1 ungefär sex portioner per dygn) är rimligt mot byns egen mat, särskilt i små byar.
+
 ## Steg 16.3.557 Ingen reser utan maten och vattnet den behöver (ändrar byarna)
 
 - `npm run likhet -- 240 2` är körd på fceaeb53: by 3 (med en resa) och by 5 är exakt lika i 240 timmar (tio dygn, tio år i spelet). Den fulla längden, 720 timmar i fyra byar, körs med de andra stegen i 16.3.
@@ -263,6 +272,12 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
 
+## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
+
+- Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen, matcherna och marknaden börjar och slutar upp till en minut tidigare.
+- Provet `kalender` är rött på r163-motor ihop med r163-hop2 (2f389465) av hur det mäter precis kl. 07.00.00. Ett förslag och utskrifterna till provgranskaren ligger i `granskning/provunderlag/kalender-kloka/`. Provet är inte ändrat.
+- Provet `kloka` föll i 1 av 6 byar på 9e83231b och i 2 av 6 på 54265861. Det ser ut som slump. Utskrifterna ligger i samma mapp.
+
 ## Steg 16.3.539, 16.3.569 och 16.3.573 Samlarna, minnet och samtalen
 
 - Kör `npm run likhet` och `npm run samma` på den senaste committen i testrundan för v549 (skillnader väntas: samlandet, minnet på 40 lärdomar och valet av vad man berättar). Stegens egna scenarier är gröna.
@@ -273,3 +288,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas: priserna på mat, vapnen byarna har råd med, plundringarna och de väckta byarna).
 - Till fasens Balans: radens byar har mat för ungefär 33 dygn (33 år i spelet), testbyarna för 9 till 17, så radens hela rikedom är högre än testbyarnas så länge maten är det. `RAD.rikPer` är inställt med lika mycket mat.
+
+## Steg 16.3.477 Den som slåss står inte still framför någon hen inte når
+
+- Kör `npm run likhet` och `npm run strid` i testrundan för v549 (kämparnas gång och val av mål är ändrade: döda, flydda och hur länge striderna är). Scenarierna tradrad, overtal, anfallet, stridrorelse, hjalpavstand, intillslag, stridplats, dragundan och hamndstrid är gröna.
+- rovarstrid var grönt i 23 av 24 slumpföljder både före och efter steget. I den röda har striden flyttat sig bort från förrådet.

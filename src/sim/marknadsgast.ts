@@ -25,7 +25,7 @@ import { balans } from './balans';
 import { hash3 } from './slump';
 import { ALDER, alive, byId, count, log, makeName } from './folk';
 import { handelse } from './rykten';
-import { gastLever, loggNamn, nyGast, nyttGastId } from './gast';
+import { gastLever, loggNamn, nyGast, nyttGastId, gastMatKrok } from './gast';
 import { gastKommer } from './ort';
 import { gastRad, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
 import { kantMot } from './grannbyar';
@@ -259,7 +259,7 @@ export function marknadsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) 
     } else if (g.fas === 'pratar') {
       if (!m) gaHem(p); // marknaden är slut
       else gastFritidSteg(s, p, m, true, dtSec, t0, events); // nära marknaden: står där, samtalar, går omkring, vilar och ser på
-    } else {
+    } else if (!gastMatKrok.stannar(s, p)) { // räcker maten inte hem kan hen stanna (steg 16.3.558)
       const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 };
       if (gaMot(s, p, ut.x, ut.y, dtSec, t0) < 0.5) { count(s, 'marknadsgastHem'); gastHemIgen(s, p); hem++; }
     }

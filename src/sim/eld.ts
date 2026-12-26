@@ -18,7 +18,8 @@ import { Behov, getable, isFamily, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
 import { MOTGANG } from './motgang';
-import { isWall, roomAt } from './byggnad';
+import { blocked, isWall, roomAt } from './byggnad';
+import { garTill } from './nabar';
 import { ligger } from './sjukdom';
 import { ALDER, BEDRIFT, KROPP, ageOf, alive, count, forstaGang, gjort, living, log, minnasFor, stat, upptagen } from './folk';
 import { allaTing, nTools, wearTool } from './agande';
@@ -653,19 +654,26 @@ function eldForstNu(s: State, p: Person, act: Act): { ok: boolean; tid?: number;
 // (tändmaterialet är raderna med fältet tand i MATERIALMAL, tandSlag i forradsmal.ts, steg 16.3.124)
 export const arTand = (k?: string): k is Tand => !!k && tandRoll(k) !== undefined;
 export const turMal = (t: Task): readonly Tand[] | undefined => t.tandmat ? tandSlag() : t.act === 'samla' && arTand(t.hamtar) ? [t.hamtar] : undefined;
-// den närmaste rutan från p med allt turen är till för (steg 12.1.39): dit går den som hämtar tändmaterial, hö eller grenar först.
-// Hö och kvistar finns nästan överallt, så det är oftast ett par rutor bort
+// det av turens mål som fattas till elden (tandBuffert), med det hen redan bär; annars allt av det. Valet av plats (tandStalle) och
+// rundan (steg.ts) letar efter samma sak (steg 16.3.498)
+export const tandFattas = (s: State, tk: Pick<Task, 'items'>, mal: readonly Tand[]) => { const f = mal.filter(k => amountOf(s, k) + (tk.items?.[k] ?? 0) < tandBuffert(s, k)); return f.length ? f : mal; };
+// den närmaste rutan från p med allt av slagen (steg 12.1.39), och annars med något av dem: dit går den som hämtar tändmaterial, hö
+// eller grenar först. Hö och kvistar finns nästan överallt, så det är oftast ett par rutor bort. Bara rutor som går att nå till
+// fots; finns ingen inom r finns inget att hämta i närheten, och då väljs något annat (steg 16.3.498)
 export function tandStalle(s: State, p: Person, slag: readonly Tand[] = tandSlag(), r = 12): { x: number; y: number } | undefined {
-  const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
-  let bast: { x: number; y: number } | undefined, bd = Infinity;
-  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    const d = Math.hypot(dx, dy);
-    if (d > r + 0.01 || d >= bd) continue;
-    const x = x0 + dx, y = y0 + dy;
-    if (slag.some(k => tandPaRutan(s, k, x, y) <= 0)) continue; // (tandPaRutan: inget i vattnet eller under en vägg)
-    bast = { x: x + 0.5, y: y + 0.5 }; bd = d;
+  const x0 = Math.floor(p.x), y0 = Math.floor(p.y), gar = garTill(s, p);
+  for (const alla of slag.length > 1 ? [true, false] : [true]) {
+    let bast: { x: number; y: number } | undefined, bd = Infinity;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d > r + 0.01 || d >= bd) continue;
+      const x = x0 + dx, y = y0 + dy, har = (k: Tand) => tandPaRutan(s, k, x, y) > 0; // (tandPaRutan: inget i vattnet eller under en vägg)
+      if (!(alla ? slag.every(har) : slag.some(har)) || blocked(s, x + 0.5, y + 0.5) || !gar(x, y)) continue;
+      bast = { x: x + 0.5, y: y + 0.5 }; bd = d;
+    }
+    if (bast) return bast;
   }
-  return bast;
+  return undefined;
 }
 // ---------- tändmaterialet på rutan (steg 9.3.4) ----------
 // Var varje slag finns, hur många saker en full ruta har och hur fort de växer tillbaka står på dess rad i MATERIALMAL (Tandrad i

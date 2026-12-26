@@ -70,7 +70,8 @@ import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi'
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, sakerFor, takeFrom, helaSaker } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { garTill } from './nabar';
+import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -98,7 +99,7 @@ import { FOREST, findPath, wear } from './vag';
 import { barKropp, gangKrok, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
 import { nyttaLagg } from './vagnytta';
 import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor, morktTimme } from './ljus';
-import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor, turenFyllt } from './val';
+import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor, turenFyllt, turenKlar } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
 import { vargSteg, vargTimme, vargTornado, vargjaktSteg } from './varg';
 import { bjornSteg, bjornjaktSteg, bjornjaktTimme } from './bjorn';
@@ -129,7 +130,7 @@ import { foretagMarknad } from './stangning';
 import { marknadDygn, marknadKlar } from './marknad';
 import { marknadsgasterKommer, marknadsgastSteg } from './marknadsgast';
 import { bytHosKlar, samlaTimme } from './kopbuffert';
-import { matTimme } from './mattimme';
+import { matTimme, turernaSlut, turTid } from './mattimme';
 import { finishOdla, froFynd, startOdla, stepOdling, vattnaSteg, workOdla } from './odling';
 import { VILDA_ORTER, malHar, malOrt, ortPaRutan, rundMal } from './rundmal';
 import { balans } from './balans';
@@ -809,6 +810,7 @@ export const TAKTER: Takt[] = [
   { namn: 'vattenhon', sek: 600, fn: (s, dt) => hoRegn(s, dt) }, // regnet fyller vattenhon (vattenho.ts, steg 10.10.30)
   { namn: 'djurens törst', sek: 600, fn: (s, dt) => djurTorstSteg(s, dt) }, // tamdjuren dricker (djurtorst.ts, steg 10.10.31)
   { namn: 'djuren flyr', sek: 0, fn: (s, dt) => tamFaraSteg(s, dt) }, // tamdjuren flyr från farorna i DJURFAROR efter sitt mod (djurflykt.ts, steg 10.10.29)
+  { namn: 'turernas tid', sek: 0, fn: s => turernaSlut(s) }, // turerna efter mat och ved som tog slut i slaget, också för den som dog (mattimme.ts, steg 16.3.586); sist, när allt har hänt
 ];
 // p står still vid sitt arbete och kan vänta med att räknas (steg 10.2.21): inget är klart i slaget, inget avbryter (nöden,
 // dag som blir natt), och hen har inte väntat KLOCKA.arbetsBit sekunder
@@ -1092,6 +1094,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
       if (t && barHem(t)) { t.phase = 'back'; const d = backSpot(s, t); t.tx = d.x + sida(p, 0.2); t.ty = d.y + sida(p, -0.2); } // samma lagerplatser som när flytten valdes, och redskapet läggs tillbaka (steg 12.1.49)
       else if (!(t?.med !== undefined && t.phase === 'do' && !phaseFlip && !mustGo && t.until <= now && skiljsAt(s, p))) chooseTask(s, p); // efter samtalet går man isär en bit (steg 4.5.6.7)
     }
+    turTid(s, p); // turen som slutade eller började nu (mattimme.ts, steg 16.3.586)
     if (spar.pa) sparaUppgift(p, now); // (bara för att visa)
     const tk = p.task!, d = ACTS[tk.act];
     let used: number;
@@ -1315,8 +1318,8 @@ function hemMedLast(s: State, p: Person, tk: Task) {
 // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt
 function passetKlart(s: State, p: Person, tk: Task) {
   const r = tk.res;
-  // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, eller när det turen hämtar nått sitt tak, också om passet har tid kvar
-  const racker = tk.tandmat ? !tinderShort(s) : tk.at === undefined && (!!tk.hamtar && overTaket(s, tk.hamtar) || turenFyllt(s, p, tk)); // byns tak gäller inte det som hämtas åt ett företag (tk.at)
+  // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, när det turen hämtar nått sitt tak, eller när ingen full börda till får plats (turenKlar, steg 16.3.585), också om passet har tid kvar
+  const racker = tk.tandmat ? !tinderShort(s) : tk.at === undefined && (!!tk.hamtar && overTaket(s, tk.hamtar) || turenKlar(s, p, tk)); // byns tak gäller inte det som hämtas åt ett företag (tk.at)
   if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now) && !racker) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
   else p.task = undefined;
 }
@@ -1649,7 +1652,7 @@ function sakerLasare(s: State, tk: Task): (x: number, y: number) => number {
       return grenarPa(s, tk, i, tr[i]);
     };
   }
-  const f = sakerFor(s, res); // (fynd.ts: värdet av platserna räknar samma saker)
+  const f = sakerFor(s, res); // (fynd.ts: alla lager på rutan, också de utanför rikedomen)
   return (x, y) => inMap(x, y) ? f(y * W + x) : 0;
 }
 // sakerna på marken utan en samlare (för bilden, ui/vaxter.ts och terrang.ts): det som samlas (bär, rötter och svamp) eller grenarna
@@ -1690,7 +1693,7 @@ function taUrLagret(s: State, k: FyndId, x: number, y: number, antal: () => numb
 // (steg 16.3.261). Svarar med slaget, eller undefined om rutan är tom
 function plockaEn(s: State, p: Person, tk: Task, x: number, y: number): string | undefined {
   const mal = turMal(tk);
-  if (mal) { const k = tandAttTa(s, p, tk, tandFattas(s, p, tk, mal), x, y)[0]; if (k) tandPlocka(s, k, x, y); return k; }
+  if (mal) { const k = tandAttTa(s, p, tk, tandSaknas(s, p, tk, mal), x, y)[0]; if (k) tandPlocka(s, k, x, y); return k; }
   const fore = sakerPaRutan(s, tk, x, y).filter(q => !FYND[q.k as FyndId]?.ruta).sort((a, b) => b.n - a.n)[0]; // det som ligger samlat på en ruta (honungen i vildboet) tas i takt (rundaRuta)
   if (!fore || fore.n <= 0) return undefined;
   const res = ACTS[tk.act].resurs, i = y * W + x;
@@ -1815,7 +1818,7 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
   // plocka (steg 9.2.55): stå still och plocka rutan tom, en hel sak per RUNDA.plock sekunder. Tändmaterialet och de vilda örterna plockas
   // likadant, både av den som gått ut efter dem (turens mål) och i förbifarten bredvid det hen letar efter (steg 16.3.261, 16.3.262)
   const mal = turMal(tk), bredvid = full ? undefined : bredvidPa(s, p, tk, x, y);
-  if (!full && (bredvid || (mal ? tandAttTa(s, p, tk, tandFattas(s, p, tk, mal), x, y).length : sakerPa(s, tk, x, y)) > 0)) {
+  if (!full && (bredvid || (mal ? tandAttTa(s, p, tk, tandSaknas(s, p, tk, mal), x, y).length : sakerPa(s, tk, x, y)) > 0)) {
     tk.plock ??= RUNDA.plock; rundaTid = 'plock';
     const used = Math.max(1e-3, Math.min(left, tk.plock, slut, BIT));
     s.now = now + used * SEC;
@@ -1909,21 +1912,21 @@ function strackaFran(s: State, p: Person, tk: Task, x0: number, y0: number, r: n
   }
   return ut;
 }
-// det av turens mål som ryms och fattas i förrådet, annars allt av det som ryms (tandPaRutan i eld.ts)
-// Den som hämtar tändmaterial till elden tar bara det som fattas (tandBuffert): räcker grenarna men inte höet tar hen hö
-const tandFattas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => { const r = mal.filter(k => rymsTill(s, p, tk, k, 1) && (!tk.tandmat || amountOf(s, k) < tandBuffert(s, k))), f = r.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : r; };
-// den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det. Inte de rutor hen nyss
+// det av turens mål som ryms och fattas till elden, annars allt av det som ryms (tandFattas i eld.ts, som valet av plats). Den som hämtar
+// tändmaterial till elden tar bara det som fattas (tandBuffert): räcker grenarna men inte höet tar hen hö
+const tandSaknas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => tandFattas(s, tk, mal.filter(k => rymsTill(s, p, tk, k, 1) && (!tk.tandmat || amountOf(s, k) < tandBuffert(s, k))));
+// den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det, som går att nå. Inte de rutor hen nyss
 // gått (tk.sett), och varje ruta längre utanför byns område kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
 // hö och kvistar finns överallt, så rundan går runt på platsen och drar hemåt i stället för rakt bort (steg 12.1.38)
 function narmastTand(s: State, p: Person, tk: Task, mal: readonly Tand[], x0: number, y0: number, r: number) {
-  const slag = tandFattas(s, p, tk, mal), hem = (x: number, y: number) => RUNDA.tandHem * utanforByn(s, x, y);
+  const slag = tandSaknas(s, p, tk, mal), gar = garTill(s, { x: x0 + 0.5, y: y0 + 0.5 }), hem = (x: number, y: number) => RUNDA.tandHem * utanforByn(s, x, y);
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (const alla of [true, false]) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const x = x0 + dx, y = y0 + dy, d = Math.hypot(dx, dy) + (Math.hypot(dx, dy) <= r + 0.01 ? hem(x, y) - hem(x0, y0) : 0);
       if ((!dx && !dy) || Math.hypot(dx, dy) > r + 0.01 || d >= bd || !inMap(x, y) || tk.sett?.includes(y * W + x) || blocked(s, x + 0.5, y + 0.5)) continue;
       const har = slag.filter(k => tandPaRutan(s, k, x, y) > 0).length;
-      if (alla ? har < slag.length : har === 0) continue;
+      if ((alla ? har < slag.length : har === 0) || !gar(x, y)) continue;
       bast = { x, y }; bd = d;
     }
     if (bast) return bast;

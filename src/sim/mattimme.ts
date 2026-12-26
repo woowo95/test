@@ -5,9 +5,9 @@
 // byn sett bleknar med arbetstimmarna, så att en ny plats eller ett nytt redskap syns. Raden är arbetets timme delad med
 // samlandets med händerna. Samlandet, fisket och jakten räknas på samma sätt. Medlet minns också vilken mat portionerna var, så
 // att den som saknar något i kroppen väger arbetet efter all mat det ger (matFangst, onskan i naring.ts, steg 16.3.403)
-import { type Act, type Person, type State, type Task } from './typer';
+import { type Act, HOUR, MIN, SEC, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
-import { living } from './folk';
+import { byId, living, paKartan } from './folk';
 import { ACTS } from './handlingar';
 import { SAKER, isFood } from './saker';
 import { DJUR, type Djurart } from './redskap';
@@ -41,14 +41,55 @@ export function matHem(s: State, t: Task, all: Record<string, number>) {
   const av: Record<string, number> = {}; for (const k in all) if (all[k] > 0) lagg(av, matAv(k), all[k]);
   if (summa(av) > 0) lagg((s.matHem ??= {})[nyckel(t.act, t.tool)] ??= {}, av, 1);
 }
-// en gång i timmen (TAKTER): portionerna och timmarna (de som är ute efter mat nu, gånger tiden sedan sist) läggs till medlet
+// ---------- turernas tid (steg 16.3.586) ----------
+// Tiden folk är ute efter mat och ved räknas från start till slut för varje tur, på ett ställe för både maten (här) och det köpet
+// vägs mot (kopbuffert.ts). `s.turer` minns vem som är ute och sedan när. Klockan frågar `turTid` vid den tid då uppgiften kan ha
+// bytts: efter varje val i taskStep, och för alla i slutet av slaget (raden turernas tid i TAKTER). Är turen slut, hur den än slutade
+// (hemma, tom, avbruten, död), läggs tiden sedan starten till; en ny tur av samma slag direkt efter fortsätter utan glapp. Timmens
+// rader tar med turerna som pågår fram till nu (`turTimmar`), och de räknas sedan vidare därifrån
+// turer som räknas: handlingarna som fyller ett behov och arbetena som ger något, som i arbetetGav (lager.ts)
+const arTur = (t: Task) => { const d = ACTS[t.act]; return !!d && (!!d.behov || !!d.arbete && !!d.ger); };
+type Tur = NonNullable<State['turer']>[number];
+function laggTid(s: State, o: Tur) {
+  // timmens rader går före det var och en gör i slaget: slutade turen strax innan dras de sekunderna av. Har klockan ställts bakåt räknas inget
+  const d = s.now - o.fran, h = (d > -MIN ? d : 0) / HOUR, till = s.turTid ??= { redskap: {}, arbete: {} };
+  till.arbete[o.act] = (till.arbete[o.act] ?? 0) + h;
+  if (o.mat !== undefined) till.redskap[o.mat] = (till.redskap[o.mat] ?? 0) + h;
+  o.fran = s.now;
+}
+// vad p gör nu mot turen byn minns: en tur som slutat räknas, och en som börjat får sin starttid
+export function turTid(s: State, p: Person) {
+  const o = s.turer?.[p.id], t = p.task && arTur(p.task) && paKartan(p) ? p.task : undefined;
+  if (!o && !t) return;
+  const mat = t && matTur(t) ? nyckel(t.act, t.tool) : undefined;
+  if (o && t && o.act === t.act && o.mat === mat) return;
+  if (o) { laggTid(s, o); delete s.turer![p.id]; }
+  if (t) (s.turer ??= {})[p.id] = { act: t.act, fran: s.now, ...(mat !== undefined ? { mat } : {}) };
+}
+// i slutet av slaget: turerna som slutade i det, också för den som dog eller lämnade byn
+export function turernaSlut(s: State) {
+  for (const id in s.turer) { const p = byId(s, +id); if (p) turTid(s, p); else { laggTid(s, s.turer[id as unknown as number]); delete s.turer[id as unknown as number]; } }
+}
+// timmarna i turerna sedan raden frågade sist, med dem som pågår: per = redskap (turerna efter mat, per arbete och redskap) eller
+// arbete (alla turer, per arbete). En
+// uppgift utan starttid (valt) har inte gått genom klockan: den räknas hela tiden sedan sist (dt sekunder)
+export function turTimmar(s: State, per: 'redskap' | 'arbete', dtSec: number): Record<string, number> {
+  for (const o of Object.values(s.turer ?? {})) laggTid(s, o);
+  const tim = s.turTid?.[per] ?? {};
+  if (s.turTid) s.turTid[per] = {};
+  for (const p of living(s)) {
+    const t = p.task; if (!t || t.valt !== undefined || !(per === 'redskap' ? matTur(t) : arTur(t))) continue;
+    const k = per === 'redskap' ? nyckel(t.act, t.tool) : t.act; tim[k] = (tim[k] ?? 0) + dtSec * SEC / HOUR;
+  }
+  return tim;
+}
+// en gång i timmen (TAKTER): portionerna och timmarna i turerna efter mat läggs till medlet
 export function matTimme(s: State, dtSec: number) {
-  const h = dtSec / 3600, tim: Record<string, number> = {};
-  for (const p of living(s)) if (p.task && matTur(p.task)) { const k = nyckel(p.task.act, p.task.tool); tim[k] = (tim[k] ?? 0) + h; }
+  const tim = turTimmar(s, 'redskap', dtSec);
   for (const k of new Set([...Object.keys(tim), ...Object.keys(s.matHem ?? {})])) {
     const m = (s.matTimmar ??= {})[k] ??= { n: 0, h: 0 }, kvar = Math.pow(0.5, (tim[k] ?? 0) / MATTIMME.minns);
     const hem = s.matHem?.[k] ?? {}, av = m.av ??= {};
-    m.n = m.n * kvar + summa(hem); m.h = m.h * kvar + (tim[k] ?? 0);
+    m.n = m.n * kvar + summa(hem); m.h = Math.max(0, m.h * kvar + (tim[k] ?? 0));
     for (const j in av) if ((av[j] *= kvar) < MATTIMME.glomd) delete av[j];
     lagg(av, hem, 1);
   }

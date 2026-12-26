@@ -141,9 +141,12 @@ export function glomDoda(k: Klan, av: number | undefined) {
   k.doda = k.doda!.filter(d => d.av !== av);
   k.personer = k.personer.filter(q => !bort.has(q.namn));
 }
-// förbindelserna med världens byar, i radernas ordning (räknas om när en rad läggs till eller går under); en ruin har ingen
+// huvudbyns förbindelser med världens byar, i radernas ordning (räknas om när en rad läggs till eller går under); en ruin har ingen.
+// En väckt by går i samma värld men har inga (steg 16.3.538): förbindelsen är huvudbyns, det världen skickar till en väckt by tas
+// emot av raden, och grannarna så som byn själv ser dem är bynsGrannar (grannbyar.ts)
 const lista = new WeakMap<object, { n: number; k: Klan[] }>();
-export function klanerOf(s: State): Klan[] {
+export const klanerOf = (s: State): Klan[] => s.vackt !== undefined ? [] : allaKlaner(s);
+function allaKlaner(s: State): Klan[] {
   const r = s.varld?.rader;
   if (!r) return [];
   let c = lista.get(r);
@@ -152,11 +155,12 @@ export function klanerOf(s: State): Klan[] {
 }
 // en by har gått under (byflytt.ts): listan räknas om
 export const klanerAndrade = (s: State) => { if (s.varld?.rader) lista.delete(s.varld.rader); };
-export const klanById = (s: State, id: number | undefined) => id === undefined ? undefined : klanerOf(s).find(k => k.id === id);
+// klanen med numret, också för den i en väckt by som kommer från en annan by (numret är detsamma i hela världen)
+export const klanById = (s: State, id: number | undefined) => id === undefined ? undefined : allaKlaner(s).find(k => k.id === id);
 // gästen p:s hemby i världen (raden), om hen har en
 export const gastRad = (s: State, p: Person) => { const nr = klanById(s, p.gast?.klan)?.rad; return s.varld?.rader?.find(r => r.nr === nr); };
 // hur nära byn ligger: 1 inom KLAN.naraDygn, sedan i proportion mot restiden
-export const narhet = (k: Klan) => k.dygn === undefined ? 1 : Math.min(1, KLAN.naraDygn / Math.max(1e-6, k.dygn));
+export const narhet = (k: Pick<Klan, 'dygn'>) => k.dygn === undefined ? 1 : Math.min(1, KLAN.naraDygn / Math.max(1e-6, k.dygn));
 export const klanMellan = (s: State, [a, b]: readonly number[]) => a + rnd(s, 'klan') * (b - a);
 export const instText = (v: number) => v >= 50 ? 'vänner' : v >= 15 ? 'vänliga' : v > -15 ? 'neutrala' : v > -50 ? 'misstänksamma' : 'fientliga';
 

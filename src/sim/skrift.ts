@@ -28,8 +28,8 @@ import { LAGAR, type Lag, lagTak, lagarNu, skrivenLag } from './lagar';
 import { STRAFF_NAMN } from './styre';
 import { kvVid, stationDef, stationFor, vidStation } from './stationer';
 import { satKo } from './stationfalt';
-import { O_BESOKT, O_KANT, O_RYKTE, kannerOrt, larOrt, ortensRad, platsText, radVid } from './ort';
-import { byPlats, varldPlatsNr } from './landmarken';
+import { hemPlats, O_BESOKT, O_KANT, O_RYKTE, kannerOrt, larOrt, ortensRad, platsText, radVid } from './ort';
+import { varldPlatsNr } from './landmarken';
 import { tanke } from './tankar';
 import { omtanke } from './omtanke';
 import { upplev } from './uppvaxt';
@@ -391,7 +391,7 @@ export function skrivLust(s: State, p: Person): SkrivLust | undefined {
 function byLust(s: State, p: Person): SkrivLust | undefined {
   const vl = s.varld;
   if (!vl) return undefined;
-  const egen = vl.huvud !== undefined ? byPlats(vl, vl.huvud)?.nr : undefined, har = skrifter(s).filter(k => k.slag === 'byn');
+  const egen = hemPlats(s)?.nr, har = skrifter(s).filter(k => k.slag === 'byn');
   const l = (p.lardomar ?? []).filter(x => x.k === 'ort' && x.a !== egen && x.v >= O_BESOKT && varldPlatsNr(vl, x.a)?.k === 'by' && !har.some(k => k.platser?.[0]?.nr === x.a && k.platser[0].t >= x.t)).sort((a, b) => b.t - a.t)[0];
   return l && { w: SKRIFT.bybok, slag: 'byn', platser: [{ nr: l.a, v: O_KANT, t: l.t }] };
 }
@@ -409,7 +409,7 @@ function byText(s: State, p: Person, x: KartPlats) {
 const iSkrift = (s: State) => { const n = new Set<number>(); for (const k of skrifter(s)) for (const x of k.platser ?? []) n.add(x.nr); return n; };
 function kartLust(s: State, p: Person): SkrivLust | undefined {
   if (!s.varld) return undefined;
-  const har = iSkrift(s), egen = s.varld.huvud !== undefined ? byPlats(s.varld, s.varld.huvud)?.nr : undefined;
+  const har = iSkrift(s), egen = hemPlats(s)?.nr;
   const nya = (p.lardomar ?? []).filter(l => l.k === 'ort' && l.a !== egen && !har.has(l.a)).sort((a, b) => b.c - a.c || b.v - a.v).slice(0, SKRIFT.kartMax);
   if (!nya.length) return undefined;
   return { w: SKRIFT.karta * nya.length / SKRIFT.kartMax, slag: 'karta', platser: nya.map(l => { const m = marken(s, p, l.a); return { nr: l.a, v: Math.min(O_KANT, l.v), t: l.t, ...(m.length ? { m } : {}) }; }) };
