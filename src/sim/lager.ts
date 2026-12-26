@@ -988,12 +988,12 @@ const nas = (s: State, a: Stack) => (!nara || iRackvidd(nara, a) && (!nara.ok ||
 export const iRackvidd = (p: { x: number; y: number }, a: { x: number; y: number }) => Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) <= LAGER.rackvidd;
 // det blöta av det amountOf räknar av slaget k där frågan ställs: inom räckhåll stackarna där, annars de i förrådet (och vid
 // arbetet). Bara veden har blöta högar (blotved.ts, torrVed)
-export function blotAv(s: State, k: string) {
-  let n = 0;
-  const g = nara ? undefined : lagerRutor(s);
-  for (const a of stackarAv(s, k)) if (a.blot && (g ? (lagradI(s, g, a.x, a.y) || !!vidPlats && iRackvidd(vidPlats, a)) && na(s, a) : nas(s, a))) n += a.n;
-  return n;
+export function blotaHogar(s: State, k: string): Stack[] {
+  const g = nara ? undefined : lagerRutor(s), ut: Stack[] = [];
+  for (const a of stackarAv(s, k)) if (a.blot && (g ? (lagradI(s, g, a.x, a.y) || !!vidPlats && iRackvidd(vidPlats, a)) && na(s, a) : nas(s, a))) ut.push(a);
+  return ut;
 }
+export const blotAv = (s: State, k: string) => blotaHogar(s, k).reduce((n, a) => n + a.n, 0);
 // den närmaste stacken i förrådet utom räckhåll från p med något av slagen (det gömda i sin värdstack)
 // (med ägaren fran: bara stackar där fran äger något, som kyrkans mat till högtiden)
 // ok: stacken duger (t.ex. att p får ta något där, steg 11.1.77); frågas bara om den som är närmast hittills

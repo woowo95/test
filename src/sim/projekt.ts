@@ -817,7 +817,7 @@ export function fattas(s: State, p: Person, k: string, f: ProjektFara) {
   const r = PROJEKT[k]?.recept?.(s, p, f);
   if (!r) return undefined;
   if (r.verktyg && !freeTools(s, p, r.verktyg)) return r.verktyg;
-  return saknatAv(s, p, r.av, r.spar);
+  return saknatAv(s, p, r.av, r.spar, r.torr);
 }
 // arbetet som hämtar materialet m (skaffa.act i SAKER: hö och flinta samlas, grenar och ved med arbetet ved) och om det letas
 // vid stenarna (det sällsynta, flintan). Annat material (skinn, ben) kommer av andra arbeten, och då väntar projektet

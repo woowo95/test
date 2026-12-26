@@ -2,7 +2,7 @@ import { balans } from './balans';
 import { roofed } from './byggnad';
 import { KROPP } from './folk';
 import { heatAt } from './eld';
-import { amountOf, blotAv, stacksOf } from './lager';
+import { amountOf, blotAv, blotaHogar, stacksOf } from './lager';
 import { HOUR_S, State } from './typer';
 import { nederbord, temperature, vaderNu } from './vader';
 import { stationerOf } from './stationer';
@@ -31,9 +31,11 @@ export const BLOTVED = balans('blotved', {
   brann: 0.5, // blöt ved brinner så här mycket fortare
   tand: 0.6, // finns bara blöt ved är chansen att tända så här stor del
 });
+// så stor del av torkningen en blöt hög hinner per timme när den torkar: fortare under tak och nära elden, långsammare när det är kallt
+const torkVarme = (s: State) => Math.max(BLOTVED.kallMin, Math.pow(2, (temperature(s) - BLOTVED.varmFran) / BLOTVED.varmPer));
+const torkTakt = (s: State, a: { x: number; y: number }, tak: boolean, varm: number) => (tak ? BLOTVED.takFart : 1) * (heatAt(s, a.x + 0.5, a.y + 0.5) > KROPP.eldNara ? BLOTVED.eldFart : 1) * varm / BLOTVED.torkTim;
 export function stepBlotVed(s: State, dtSec: number) {
-  const h = dtSec / HOUR_S, nb = nederbord(s), sno = vaderNu(s).sno, temp = temperature(s);
-  const varm = Math.max(BLOTVED.kallMin, Math.pow(2, (temp - BLOTVED.varmFran) / BLOTVED.varmPer));
+  const h = dtSec / HOUR_S, nb = nederbord(s), sno = vaderNu(s).sno, varm = torkVarme(s);
   for (const a of stacksOf(s)) {
     if (a.k !== 'ved') continue;
     const tak = roofed(s, a.x, a.y);
@@ -44,8 +46,7 @@ export function stepBlotVed(s: State, dtSec: number) {
     }
     a.vat = undefined;
     if (!a.blot) continue;
-    const fart = (tak ? BLOTVED.takFart : 1) * (heatAt(s, a.x + 0.5, a.y + 0.5) > KROPP.eldNara ? BLOTVED.eldFart : 1) * varm;
-    a.tork = (a.tork ?? 0) + h * fart / BLOTVED.torkTim;
+    a.tork = (a.tork ?? 0) + h * torkTakt(s, a, tak, varm);
     if (a.tork >= 1) { a.blot = undefined; a.tork = undefined; }
   }
   if (nb) for (const t of stationerOf(s)) if (t.tork?.length && !TORK_RAD[t.k]?.regn /* rökeriet arbetar i regn (TORK_RAD, matlagning.ts) */ && !roofed(s, t.x, t.y)) for (const q of t.tork) q.t += dtSec * 1000;
@@ -53,3 +54,11 @@ export function stepBlotVed(s: State, dtSec: number) {
 // så mycket torr ved byn har (k: det som ligger torrt av en annan sak; bara veden har blöta högar, steg 16.3.122), där frågan
 // ställs: i förrådet (steg 12.1.55), eller inom räckhåll (iRackhall i lager.ts, steg 16.3.291)
 export const torrVed = (s: State, k = 'ved') => Math.max(0, amountOf(s, k) - blotAv(s, k));
+// så många timmar tills de blöta högarna torkat så att n till av slaget k är torrt, som vädret är nu (steg 16.3.559). Det som ligger ute
+// i regn eller snö torkar inte
+export function torrtOm(s: State, k: string, n: number) {
+  const nb = nederbord(s), varm = torkVarme(s);
+  const tid = blotaHogar(s, k).map(a => { const tak = roofed(s, a.x, a.y); return { n: a.n, t: nb && !tak ? Infinity : (1 - (a.tork ?? 0)) / torkTakt(s, a, tak, varm) }; }).sort((a, b) => a.t - b.t);
+  for (const q of tid) if ((n -= q.n) <= 1e-9) return q.t;
+  return Infinity;
+}

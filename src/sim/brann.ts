@@ -30,9 +30,8 @@ import { fonsterVikt, hourOf, isLight } from './tid';
 import { HOUR, Person, State, Task } from './typer';
 import { Station, isKlar, skaBort, stationerOf, vidStation } from './stationer';
 import { knows } from './teknik';
-import { getable, takeMaterial } from './behov';
-import { torrVed } from './blotved';
-import { amountOf, dropLoad, iBordan } from './lager';
+import { getable, harTorrt, takeMaterial } from './behov';
+import { amountOf, dropLoad } from './lager';
 import { grundvarde, vardeUr } from './varde';
 import { laggTillProjekt } from './projekt';
 import { arMaterial, villHaAv } from './forradsmal';
@@ -102,7 +101,7 @@ const defFor = (t: Station) => Object.entries(BRANNINGAR).find(([, d]) => d.stat
 // stationerna för bränningarna, byggda
 export const branningsStationer = (s: State, b?: string) => stationerOf(s).filter(t => isKlar(t) && defFor(t) && (!b || defFor(t)![0] === b));
 // har byn det som läggs in (och torrt, när det ska vara torrt)?
-const harIn = (s: State, p: Person, d: BranningDef) => Object.entries(d.in).every(([k, n]) => getable(s, p, k) >= n && (d.torr !== k || torrVed(s) + iBordan(p, k) >= n)); // veden hen bär hit ligger inte i någon hög och blir inte blöt
+const harIn = (s: State, p: Person, d: BranningDef) => Object.entries(d.in).every(([k, n]) => getable(s, p, k) >= n && (d.torr !== k || harTorrt(s, p, k, n)));
 // kön vid stationerna för bränningarna (KO, steg 16.3.159): de bränningar som saknas för att nå det byn vill ha av det de ger
 // (villHaAv, förrådsmålen), med det som redan brinner inräknat, gånger arbetet i en (laddningen, tillsynerna och tömningen), och
 // tömningen av dem som brunnit klart
@@ -269,7 +268,7 @@ laggTillProjekt({
     brist: () => 0,
     kostnad: s => grundvarde('kol') * BRANN.kolUt / Math.max(BRANN.minUtfall, vantatUtfall(BRANNINGAR.kolmila, s.now)), // hellre när tillsynen faller på dagen (steg 12.2.2): det väntade utfallet delar kostnaden
     kan: (s, p) => !!klarI(s, p, 'kolmila') || !!laddbar(s, p, 'kolmila'),
-    recept: (s, p) => klarI(s, p, 'kolmila') ? { av: {} } : knows(p, 'kolmila') && branningsStationer(s, 'kolmila').some(t => tomFor(s, t)) ? { av: { ...BRANNINGAR.kolmila.in } } : undefined,
+    recept: (s, p) => klarI(s, p, 'kolmila') ? { av: {} } : knows(p, 'kolmila') && branningsStationer(s, 'kolmila').some(t => tomFor(s, t)) ? { av: { ...BRANNINGAR.kolmila.in }, torr: BRANNINGAR.kolmila.torr } : undefined,
     uppgift: (s, p) => { const t = klarI(s, p, 'kolmila') ?? laddbar(s, p, 'kolmila'); return t && branningUppgift(s, t); },
   },
 });
@@ -280,7 +279,7 @@ laggTillProjekt({
     brist: () => 0,
     kostnad: s => grundvarde('jarn') * BRANN.ugnUt / Math.max(BRANN.minUtfall, vantatUtfall(BRANNINGAR.blasterugn, s.now)), // som kolet
     kan: (s, p) => !!klarI(s, p, 'blasterugn') || kanSmidaOm(s, p) || !!laddbar(s, p, 'blasterugn'), // järnskrotet smids om först (steg 12.2.7)
-    recept: (s, p) => klarI(s, p, 'blasterugn') ? { av: {} } : knows(p, 'blasterugn') && branningsStationer(s, 'blasterugn').some(t => tomFor(s, t)) ? { av: { ...BRANNINGAR.blasterugn.in } } : undefined,
+    recept: (s, p) => klarI(s, p, 'blasterugn') ? { av: {} } : knows(p, 'blasterugn') && branningsStationer(s, 'blasterugn').some(t => tomFor(s, t)) ? { av: { ...BRANNINGAR.blasterugn.in }, torr: BRANNINGAR.blasterugn.torr } : undefined,
     uppgift: (s, p) => { const k = klarI(s, p, 'blasterugn'); if (k) return branningUppgift(s, k); if (kanSmidaOm(s, p)) return omsmidUppgift(s, p); const t = laddbar(s, p, 'blasterugn'); return t && branningUppgift(s, t); },
   },
 });
