@@ -15104,9 +15104,9 @@ SCENARIER.tradrad = {
     {
       const DX = 60, DY = 40, vagg = (x: number, y: number) => { const rx = Math.floor(x), ry = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || rx >= DX && rx <= DX + 8 && Math.abs(ry - DY) <= 4 && (rx === DX || rx === DX + 8 || Math.abs(ry - DY) === 4) && !(rx === DX && ry === DY); };
       const rackv = (k: SIM.Kampe) => SIM.VAPEN[k.vapen].rack, avst = (a: SIM.Kampe, b: SIM.Kampe) => Math.hypot(a.x - b.x, a.y - b.y), star = (k: SIM.Kampe) => k.lage === 'strid' && !k.ligger && !k.bocker && !k.hugger;
-      // fast läge: k går mot den som står längst in, som redan är hens mål, och den i dörren står inom räckhåll. Hen slår den i dörren, och när den fallit går hen in till den andra
+      // fast läge: k är ute efter den som står längst in (Kampe.jagar), och den i dörren står inom räckhåll. Hen slår den i dörren, och när den fallit går hen in till den andra
       const fast = FRO.map(f => {
-        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, DX + 0.5, DY + 0.5, { fart: 0 }), m(2, 0, DX + 3.5, DY + 0.5, { fart: 0 }), m(3, 1, DX - 0.4, DY + 0.5)] }, f), [dorr, inne, k] = st.kampar as [SIM.Kampe, SIM.Kampe, SIM.Kampe];
+        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, DX + 0.5, DY + 0.5, { fart: 0 }), m(2, 0, DX + 3.5, DY + 0.5, { fart: 0, pid: 2 }), m(3, 1, DX - 0.4, DY + 0.5, { jagar: 2 })] }, f), [dorr, inne, k] = st.kampar as [SIM.Kampe, SIM.Kampe, SIM.Kampe];
         k.mal = 2; dorr.mal = 3; inne.st.mod = 20;
         let forst = Infinity, in2 = false, foll = false;
         SIM.iVarlden({ vagg }, () => { for (let i = 0; i < 4000 && !st.slut && k.lage === 'strid'; i++) { SIM.stridSteg(st); if (dorr.lage !== 'strid' && k.lage === 'strid' && inne.lage === 'strid') { foll = true; if (k.mal === 2) in2 = true; } } });
@@ -15136,6 +15136,8 @@ SCENARIER.tradrad = {
       const nar = FRO.map(f => {
         const berg = new Set(['80,66', '80,67', '79,68', '81,69']), st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [SIM.djurKampe('bjorn', 1, 0, 81.38, 67.01), m(2, 1, 82.52, 71.5), m(3, 1, 82.8, 70.18), m(4, 1, 81.8, 70.19), m(5, 1, 81.8, 67.9), m(6, 1, 81.6, 71.54)] }, f), mal = st.kampar[0]!;
         for (const k of st.kampar.slice(1)) k.mal = 1; mal.mal = 5;
+        for (const [i, sida] of [[1, 1], [3, -1], [5, 1]] as const) Object.assign(st.kampar[i]!, { runtSida: sida, runtMot: { x: 81.25, y: 66.53, mal: 1 } }); // de har redan valt håll, och den ena en plats som vännen tagit
+        Object.assign(st.kampar[2]!, { platsV: { m: 1, i: 4, x: 81.25, y: 66.53 }, runtSida: -1, runtMot: { x: 81.36, y: 67.93, mal: 1 } }); Object.assign(st.kampar[4]!, { platsV: { m: 1, i: 3, x: 81.38, y: 67.01 } });
         let forst = Infinity;
         SIM.iVarlden({ vagg: (x, y) => x < 0 || y < 0 || x >= W || y >= H || berg.has(`${Math.floor(x)},${Math.floor(y)}`) }, () => { while (!st.slut && mal.lage === 'strid' && forst === Infinity && st.t < 120) { SIM.stridSteg(st); if (st.kampar.slice(1).some(k => k.id !== 5 && Math.hypot(k.x - mal.x, k.y - mal.y) <= SIM.VAPEN.yxa.rack)) forst = st.t; } });
         return { forst, foll: mal.lage !== 'strid', t: st.t };
