@@ -8,6 +8,7 @@
     "facit": "tsx src/test/test.ts --spara && tsx src/test/samma.ts --spara",
     "balans": "tsx src/test/balans.ts",
     "scenario": "tsx src/test/scenario.ts",
+    "foljder": "tsx src/test/foljder.ts",
     "detaljer": "tsx src/test/detaljer.ts",
     "check": "tsc -p .",
     "kostnad": "tsx src/test/kostnad.ts",
