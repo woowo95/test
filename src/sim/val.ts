@@ -715,13 +715,15 @@ const matPoang = (c: Ctx) => MAT.behover(c.s, c.p) && harMat(c.s, c.p) ? VAL.gru
 // den lediga platsen vid ett bord (ledigPlats), en gång per val, och hur mycket mer den väger än maten där den ligger
 const bordNu = (c: Ctx) => c.bord === undefined ? (c.bord = ledigPlats(c.s, c.p) ?? null) ?? undefined : c.bord ?? undefined;
 const bordVikt = (c: Ctx) => { const b = bordNu(c); if (!b) return 0; const d = Math.hypot(b.x - c.p.x, b.y - c.p.y); return d < VAL.bordNara ? 1 + VAL.bordLust * (1 - d / VAL.bordNara) : 0; };
+// handlingen ur dagens rad för tändmaterialet (de med fältet tand i ACTS); ingen när det som fattas inte finns i närheten (steg 16.3.498)
+const tandTur = (c: Ctx) => { const act = dag(c).rad.tand.act; return malStalle(c.s, c.p, { act, tandmat: true }) && act; };
 // värmen (varme.ts): den som fryser tar det sätt att bli varm (registret VARMA) som gör hen varmast de närmaste timmarna, med
 // vägen dit. Det som hämtas har sina arbetare (mjuk); går ett sätt inte prövas nästa
 const varmeRad = (c: Ctx, why: string) => {
   const { s, p, v } = c;
   const h: VarmeGor = {
     v, why, satt: (act, w) => set(v, act, w), vidEld: f => ringVid(s, p, ACTS.varma.radie, eldXY(s, f)), iRum: rum => isarIRum(s, p, rum.tiles),
-    mjuk: rad => mjuk(s, p, rad), tand: () => dag(c).rad.tand.act, arbeta: (act, w, leta) => arbeta(c, act, w, { leta }),
+    mjuk: rad => mjuk(s, p, rad), tand: () => tandTur(c), arbeta: (act, w, leta) => arbeta(c, act, w, { leta }),
   };
   return varmeSatt(s, p).satt.some(x => x.gor(h));
 };
@@ -1202,7 +1204,7 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, egetBehov(c, VED, d.wVedEgen).salj ? 'Skaffar ved att sälja' : `Behöver egen ved, har för ${rackerTid(d.vedEgen)}`); return true; } },
   { id: 'tand', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works ? d.wTand * d.rad.tand.sc : 0; }, // efter det som fattas (steg 13.8.5)
     full: c => radFull(c.s, c.p, 'tand'),
-    prova: c => { forByn(c); arbeta(c, dag(c).rad.tand.act, 'Byn behöver tändmaterial till elden', { tandmat: true }); return true; } },
+    prova: c => { const act = tandTur(c); if (!act) return false; forByn(c); arbeta(c, act, 'Byn behöver tändmaterial till elden', { tandmat: true }); return true; } },
   // vakten vid fängelset (steg 11.12.5, fangelse.ts): dag och natt, med poäng bland maten och veden, mer ju farligare fången är
   { id: 'fangvakt', niva: 6, poang: c => c.a >= ALDER.vuxen && kanGa(c.p) && !isSick(c.p, c.s.now) && (!c.light || dag(c).works) ? fangvaktPoang(c.s, c.p) : 0,
     full: c => fangvaktFull(c.s, c.p),

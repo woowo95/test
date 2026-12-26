@@ -2,7 +2,7 @@
 // (turMal i eld.ts), en vild ört som ett projekt eller förrådet hämtar (task.hamtar, VILDA_ORTER) eller de vilda grödornas frön
 // (task.fron). Här står också de vilda örterna som plockas på samlarrundan. Rundan och plocket står i steg.ts
 import { blocked } from './byggnad';
-import { tandStalle, turMal } from './eld';
+import { tandFattas, tandStalle, turMal } from './eld';
 import { ACTS } from './handlingar';
 import { amountOf } from './lager';
 import { blommaVill } from './kruka';
@@ -53,10 +53,11 @@ export function malHar(s: State, tk: Pick<Task, 'hamtar' | 'fron' | 'items'>): (
   const v = VILDA_ORTER.find(o => o.k === tk.hamtar);
   return v && ((x, y) => ortPaRutan(s, v, x, y) > 0);
 }
-// platsen där turen börjar (val.ts): närmast där målet finns, inom r rutor (för hö och grenar tandStalle i eld.ts)
+// platsen där turen börjar (val.ts): närmast där målet finns, inom r rutor (för hö och grenar tandStalle i eld.ts, och för
+// tändmaterialet det av det som fattas, som på rundan)
 export function malStalle(s: State, p: Person, tk: Pick<Task, 'act' | 'hamtar' | 'fron' | 'tandmat'>, r = 12): { x: number; y: number } | undefined {
   const t = turMal(tk as Task);
-  if (t) return tandStalle(s, p, t, r);
+  if (t) return tandStalle(s, p, tandFattas(s, {}, t), r);
   const har = malHar(s, tk);
   if (!har) return undefined;
   const x0 = Math.floor(p.x), y0 = Math.floor(p.y);

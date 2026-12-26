@@ -69,7 +69,8 @@ import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi'
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom, helaSaker } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
-import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { garTill } from './nabar';
+import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -1671,7 +1672,7 @@ function taUrLagret(s: State, k: FyndId, x: number, y: number, antal: () => numb
 // (steg 16.3.261). Svarar med slaget, eller undefined om rutan är tom
 function plockaEn(s: State, p: Person, tk: Task, x: number, y: number): string | undefined {
   const mal = turMal(tk);
-  if (mal) { const k = tandAttTa(s, p, tk, tandFattas(s, p, tk, mal), x, y)[0]; if (k) tandPlocka(s, k, x, y); return k; }
+  if (mal) { const k = tandAttTa(s, p, tk, tandSaknas(s, p, tk, mal), x, y)[0]; if (k) tandPlocka(s, k, x, y); return k; }
   const fore = sakerPaRutan(s, tk, x, y).filter(q => !FYND[q.k as FyndId]?.ruta).sort((a, b) => b.n - a.n)[0]; // det som ligger samlat på en ruta (honungen i vildboet) tas i takt (rundaRuta)
   if (!fore || fore.n <= 0) return undefined;
   const res = ACTS[tk.act].resurs, i = y * W + x;
@@ -1796,7 +1797,7 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
   // plocka (steg 9.2.55): stå still och plocka rutan tom, en hel sak per RUNDA.plock sekunder. Tändmaterialet och de vilda örterna plockas
   // likadant, både av den som gått ut efter dem (turens mål) och i förbifarten bredvid det hen letar efter (steg 16.3.261, 16.3.262)
   const mal = turMal(tk), bredvid = full ? undefined : bredvidPa(s, p, tk, x, y);
-  if (!full && (bredvid || (mal ? tandAttTa(s, p, tk, tandFattas(s, p, tk, mal), x, y).length : sakerPa(s, tk, x, y)) > 0)) {
+  if (!full && (bredvid || (mal ? tandAttTa(s, p, tk, tandSaknas(s, p, tk, mal), x, y).length : sakerPa(s, tk, x, y)) > 0)) {
     tk.plock ??= RUNDA.plock; rundaTid = 'plock';
     const used = Math.max(1e-3, Math.min(left, tk.plock, slut, BIT));
     s.now = now + used * SEC;
@@ -1890,20 +1891,20 @@ function strackaFran(s: State, p: Person, tk: Task, x0: number, y0: number, r: n
   }
   return ut;
 }
-// det av turens mål som ryms och fattas i förrådet, annars allt av det som ryms (tandPaRutan i eld.ts)
-const tandFattas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => { const r = mal.filter(k => rymsTill(s, p, tk, k, 1)), f = r.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : r; };
-// den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det. Inte de rutor hen nyss
+// det av turens mål som ryms och fattas till elden, annars allt av det som ryms (tandFattas i eld.ts, som valet av plats)
+const tandSaknas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => tandFattas(s, tk, mal.filter(k => rymsTill(s, p, tk, k, 1)));
+// den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det, som går att nå. Inte de rutor hen nyss
 // gått (tk.sett), och varje ruta längre utanför byns område kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
 // hö och kvistar finns överallt, så rundan går runt på platsen och drar hemåt i stället för rakt bort (steg 12.1.38)
 function narmastTand(s: State, p: Person, tk: Task, mal: readonly Tand[], x0: number, y0: number, r: number) {
-  const slag = tandFattas(s, p, tk, mal), hem = (x: number, y: number) => RUNDA.tandHem * utanforByn(s, x, y);
+  const slag = tandSaknas(s, p, tk, mal), gar = garTill(s, { x: x0 + 0.5, y: y0 + 0.5 }), hem = (x: number, y: number) => RUNDA.tandHem * utanforByn(s, x, y);
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (const alla of [true, false]) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const x = x0 + dx, y = y0 + dy, d = Math.hypot(dx, dy) + (Math.hypot(dx, dy) <= r + 0.01 ? hem(x, y) - hem(x0, y0) : 0);
       if ((!dx && !dy) || Math.hypot(dx, dy) > r + 0.01 || d >= bd || !inMap(x, y) || tk.sett?.includes(y * W + x) || blocked(s, x + 0.5, y + 0.5)) continue;
       const har = slag.filter(k => tandPaRutan(s, k, x, y) > 0).length;
-      if (alla ? har < slag.length : har === 0) continue;
+      if ((alla ? har < slag.length : har === 0) || !gar(x, y)) continue;
       bast = { x, y }; bd = d;
     }
     if (bast) return bast;

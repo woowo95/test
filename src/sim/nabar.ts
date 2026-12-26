@@ -1,7 +1,7 @@
 // Dit någon kan gå (steg 16.3.530). Den som ska stå någonstans vid ett larm får en plats som går att nå: `kanGaTill` svarar om det finns en
 // väg, efter samma regler som vägsökningen (`nasbara` i vag.ts, också över sjöns is när den ligger), och `nabarNara` ger platsen närmast
 // en punkt som går att nå. Frågas av raden mot rövarna (rovare.ts), de som väntar eller gömmer sig (varg.ts), vakten och vapnen som
-// hämtas (vakt.ts) och platsen vid elden (val.ts)
+// hämtas (vakt.ts), platsen vid elden (val.ts) och turen efter hö och grenar (tandStalle i eld.ts, narmastTand i steg.ts, steg 16.3.498)
 import { H, W, type State } from './typer';
 import { nasbara } from './vag';
 import { groundOf, tileOf } from './mark';
@@ -23,6 +23,8 @@ function nasFran(s: State, fran: Punkt) {
   if (!blocked(s, fran.x, fran.y) && !g.hinder?.[i]) c.delar.push(ny); // den som står i ett hinder (en vägg, vattnet, en hylla) kan nå mer än de bredvid: kartan är bara hens
   return ny;
 }
+// samma fråga för den som frågar om många rutor på en gång från samma plats: kartan hämtas en gång, när den första rutan frågas
+export function garTill(s: State, fran: Punkt) { let n: Uint8Array | undefined; return (x: number, y: number) => (n ??= nasFran(s, fran))[tileOf(x, y)]! > 0; }
 // kan den som står på fran gå till (x, y)?
 export const kanGaTill = (s: State, fran: Punkt, x: number, y: number) => nasFran(s, fran)[tileOf(x, y)]! > 0;
 // den lediga platsen vid (x, y), som freeNear, när den går att nå från fran; annars den närmaste som går att nå, var den än ligger, och
