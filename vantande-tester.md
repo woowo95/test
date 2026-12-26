@@ -29,16 +29,21 @@
 
 - Kört i molnet på commit aca06af9: `npm run samma` gav "Samma utveckling som förut" (1747 s). `npm run utseende` med FALL=dag LAGE=ljust (dator och mobil): inget larm gäller teknikens ruta (.tinfo .tank); larmen som finns (utanfor 3, rader 16, delat 15, liten 4, kontrast 14, palett 4, finger 35, tata 8, overlapp 4, avstand 2, skala 26, punkter utanför paletten på kartan) gäller andra rutor och flikar. Kör hela `npm run utseende` (alla fall och båda lägena) på MacBooken.
 
-## Före v548 (system 16.1 och 16.3): röda scenarier
+## Kända fel i v548, till v549
 
-v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarierna, likheten, facit med typkontrollen och undantagen, hus, radmatt och varldgranska) gått igenom på den senaste committen. Den här omgången körs i molnet, delad på flera chattar. Alla frågekort v548a–v548y är besvarade.
+Björn sa ja den 26 december till att publicera v548 med det här kvar. Testrundan är körd på 21dba89d5: likheten (4 av 4 byar), radmatt (16 byar) och världsgranskningen (sex världar, jämförd med v547) är klara.
 
-Kvar röda, och varför:
-- tekniktimmar: Björn svarade på kortet b16-3-190 att steget 16.3.190 bockas av och att de röda teknikerna får egna steg. Provchatten mäter om vilka de är.
-- hogruta: de 17 högbilder som Björn sagt ja till är inbyggda (byggstenen, kälken och 15 till) och ryms i rutan. Rött för sex stora saker: bågen (20 × 20 punkter), släden (41 × 15), läderrustningen (19 × 12), björnen (48 × 23), rådjuret (31 × 15) och vargen (22 × 10). De ska få sticka ut (steg 16.3.438, färdigt på bild-hogar och med i v549). Kortet b16-3-hogruta.
-- tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
+Röda scenarier:
+- tekniktimmar: Björn svarade på kortet b16-3-190 att steget 16.3.190 bockas av och att de röda teknikerna får egna steg.
+- hogruta: sex stora saker ska få sticka ut ur rutan: bågen (20 × 20 punkter), släden (41 × 15), läderrustningen (19 × 12), björnen (48 × 23), rådjuret (31 × 15) och vargen (22 × 10). Steg 16.3.438. Kortet b16-3-hogruta.
+- forsoning, utsadesbruk.
+- lagersort: byn får många utlager av samma sort. Rättat i 1c05afba4 (16.1.175), som är backat och kommer i v549, liksom 54265861a (16.3.408).
+- lyxplats: byn hämtar mer ved än lagret rymmer (9,5 dygn mot lyxmålet 5,7). Rättas i 16.3.480.
+- tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när vakterna inte larmar.
+- Facit är inte sparat: larmen står sist i filen.
+- Törsten: resor utan vatten (16.3.557) och varglarm som går före törst (16.3.531), också i v547.
+- Världsgranskningen: gräns c (byarna blir lika varandra) röd i sex av sex världar, gräns f (datortiden) i två av sex. I v547 är båda röda i alla sex.
 
-- Björn sa ja i orkesterns chatt den 23 december kl. 16.13 till sex prov, och bara dem: marknadsliv, projekt (kylan), troutifran, klinplan och profetsyn får ändras, och hyllautanplanka får vara rött också när v548 publiceras, eftersom det hör till fasens Balans.
 - hyllautanplanka: björnen och vargarna är borttagna ur provet och kravet är kvar, men provet är rött med dagens slump. Sedan steg 16.3.452 väger den som tar byns material in vad byns andra projekt behöver det till. Provet kan ändå förbli rött, eftersom hyllan väger mindre än ett bälte (se Balansen nedan).
 
 Till fasens Balans, ur mätningen av hyllautanplanka:
@@ -47,12 +52,6 @@ Till fasens Balans, ur mätningen av hyllautanplanka:
 - anfallet är grönt med provets slumpföljd, men i 1 av 8 andra står rövare stilla bakom en rad träd och striden tar inte slut. Det rättas i steg 16.3.477 till v549 och stoppar inte v548.
 - kladerforst är grönt sedan 16.3.483 (kniven kommer efter 5 timmar, kravet är 48), utan ändring av provet. Det gäller bara om 16.3.483 står kvar (kortet b16-3-larmatt).
 - Till fasens Balans (16.22.5): gravvården görs efter 9–22 timmar i stället för 4 (provet gravvard, åtta slumpföljder, kravet är 48), sedan turerna slutar när förrådet räcker (22cbb533a) och ingen längre får egen ved på köpet av en för stor grentur. Se om vården dröjer för länge i riktiga byar.
-- lyxplats har ett känt fel: grönt på varld bara i slumpföljd 6, rött i 7, 8 och 9 också med 22cbb533a (veden når t.ex. 11,7 dygn mot lyxmålet 5,8, och flera går när lagret redan är fullt). Rättas i 16.3.480 på r163-relation och kommer med v549. Blir det rött i testrundan: leta inte efter orsaken igen och ändra inte provet.
-
-Till testrundan för v548:
-- `npm run hus` har inte blivit klart efter stenfoten (16.3.404). Kör 6 byar i 25 dygn, sedan hela.
-- familjehus blev inte klart på sex minuter (provet väntar i upp till tio dygn på ett nytt familjehus). Kör det med lång tid.
-- vacktliv är inte kört efter rättningen av de väckta husen (8b6e2994b).
 
 Till fasens Balans, ur mätningen av klinplan (farten; scenariot prövar att rätt rum väljs och klinas):
 - Mät hur ofta en by hinner klina de 15 väggarna i det bästa rummet på 48 timmar (två dygn, två år i spelet). Med husen byggda och ett förrådshus med plats över hann den i 12 av 13 körningar, men inte med dagens slump (7 av 15 väggar). I testbyn som den var hann den i 1 av 7. Medan klinan väntar föds barn, folk flyttar in och förrådet fylls, och husen för dem går före. De vuxna vilar, badar och spelar också mycket på dagen.
