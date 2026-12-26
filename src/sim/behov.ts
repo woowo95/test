@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
-import { agarna, amountOf, arFamilj, budgetMatKrok, familjens, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { agarna, amountOf, arFamilj, familjens, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -196,14 +196,24 @@ export const MAT: Behov = {
 let behovLista: Behov[] | undefined;
 const BEHOV = () => behovLista ??= [MAT, VED];
 
-// det p själv har och får ta av byns
+// det p själv har och får ta av byns, och det i budgetens matdelar som hen får äta ur (Maten genom budgeten, steg 16.3.579)
 export const perOf = (b: Behov, k: string) => b.per?.[k] ?? 1;
 // Slagen som inte finns i förrådet (eller inom räckhåll) ger 0 och hoppas över; det som bärs räknas ändå (steg 12.1.184)
-function hasFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) n += ((slagFinns(s, k) ? mayTake(s, p, k) : 0) + iBordan(p, k)) * perOf(b, k); return n; } // med det hen bär (steg 11.1.77)
+function hasFor(s: State, p: Person, b: Behov) {
+  let n = 0, delar: number[] | undefined;
+  for (const k of b.slag) {
+    let m = iBordan(p, k); // med det hen bär (steg 11.1.77)
+    if (slagFinns(s, k)) { m += mayTake(s, p, k); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
+    n += m * perOf(b, k);
+  }
+  return n;
+}
 export function ownFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) n += ownsAmount(s, p, k) * perOf(b, k); return n; }
 // p behöver det och har inget eget eller av byns att ta
 const lacksFor = (s: State, p: Person, b: Behov) => b.behover(s, p) && hasFor(s, p, b) < b.minst;
-// p har mat att äta, sin egen eller byns (för måltiden vid bordet, val.ts)
+// den närmaste stacken utom räckhåll där p får ta det hen behöver (steg 11.1.77)
+const egetAt = (s: State, p: Person, b: Behov) => iHelaForradet(() => hasFor(s, p, b)) < b.minst ? undefined : narmasteMed(s, p, [...b.slag], undefined, (x, y) => iRackhall(x, y, () => hasFor(s, p, b)) >= b.minst);
+// p har mat att äta, sin egen, byns eller en matdels (för måltiden vid bordet, val.ts)
 export const harMat = (s: State, p: Person) => hasFor(s, p, MAT) >= MAT.minst;
 // hur många dygn p har mat (steg 3.10.26): sin egen, byns och det familjen äger (familjen ger, isFamily). I en rik by delas
 // inget (delning.ts) och den som inte äger något arbetar då för sin egen mat, också när byns förråd ser fullt ut (val.ts)
@@ -245,7 +255,8 @@ function behovSteg(s: State, p: Person, b: Behov, dtSec: number) {
   if ((fraga || (byns && b.genast)) && iHelaForradet(() => ownFor(s, p, b) < b.minst && tradeAround(s, p, b))) har = hasFor(s, p, b); // ett byte, före byns förråd
   if (fraga && har < b.minst && iHelaForradet(() => askAround(s, p, b))) har = hasFor(s, p, b);
   if (har >= b.minst) { if (b.anvand(s, p) > 0) noticeTheft(s, p, b.id); return; }
-  if (desperat(s, p, b) && ran(s, p, b, dtSec)) return 'ran';
+  if (!desperat(s, p, b) || kanGa(p) && egetAt(s, p, b)) return; // stölden är sist: den som har något att ta på en annan plats går dit (ataVal i val.ts)
+  if (ran(s, p, b, dtSec)) return 'ran';
   const v = victimOf(s, p, b);
   if (v) stulet(s, p, v.id, b.id, b.anvand(s, p, v.id));
 }
@@ -431,8 +442,8 @@ function eveningTrade(s: State, a: Person, b: Person) {
   return false;
 }
 
-// är nöden så stor att p stjäl, och av vem? Ju högre empati, desto närmare döden innan man stjäl
-const victimOf = (s: State, p: Person, b: Behov) => desperat(s, p, b) ? valjOffer(s, p, agareFor(s, p, b)) : undefined;
+// vem p stjäl av när nöden är så stor (desperat)
+const victimOf = (s: State, p: Person, b: Behov) => valjOffer(s, p, agareFor(s, p, b));
 // key = behovet (mat, ved) eller slaget (material). Det som tas av den egna familjen är ingen stöld
 export function stole(s: State, tjuv: Person, offer: Person, key: string, n: number) {
   if (n <= 1e-9 || arFamilj(offer, tjuv)) return;
@@ -441,11 +452,11 @@ export function stole(s: State, tjuv: Person, offer: Person, key: string, n: num
   count(s, 'stold_' + key, n); // hur mycket som stals, inte hur många gånger: lika mycket hur ofta det tas (steg 10.2.15)
 }
 // p stal n av ägaren id för behovet key. Är det en person märker hen det senare (stole). Annars, som när maten är budgetens, är ingen
-// enskild bestulen: de som ser det får intrycket tjuv, och lagen mot stöld gäller (steg 16.3.579). Det p får äta ur en matdel är ingen stöld
+// enskild bestulen: de som ser det får intrycket tjuv, och lagen mot stöld gäller (steg 16.3.579)
 export function stulet(s: State, p: Person, id: number, key: string, n: number) {
   const { q } = medPerson(s, { id, n });
   if (q) { stole(s, p, q, key, n); return; }
-  if (n <= 1e-9 || key === MAT.id && budgetMatKrok.f?.(s, p).includes(id)) return;
+  if (n <= 1e-9) return;
   count(s, 'stold_' + key, n);
   handelse(s, p, 'stold', undefined, namnOf(key));
 }

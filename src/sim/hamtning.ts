@@ -9,7 +9,7 @@ import { Act, HOUR, Person, State, Task } from './typer';
 import { getable, takeFri, takeMaterial } from './behov';
 import { count } from './folk';
 import { halvOf } from './agande';
-import { capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, load, mayTake, helaAv, narmasteMed, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat } from './lager';
+import { capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, load, mayTake, helaAv, narmasteMed, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat, forstaMatUr } from './lager';
 import { skoljtVid, vardHamtas } from './halsa';
 import { fartVid, halvbyggd, nastaAv, stationBorja, stationDef, tillbehorDef } from './stationer';
 import { PROJEKT } from './projekt';
@@ -124,7 +124,8 @@ import { hinnerHamta } from './rovare';
 HAMTAS.tanda = { av: (s, p, tk) => tandHamtas(s, p, tk), byns: true };
 
 // måltiden vid bordet (val.ts, steg 11.1.77): en portion av den första maten hen får ta, bärd till bordet
-HAMTAS.maltid = { fri: true, av: (s, p) => { const k = forstaMat(s, p); return k ? { [k]: 1 } : undefined; } }; // den mat hen sedan äter (steg 12.1.56)
+HAMTAS.maltid = { fri: true, av: (s, p) => { const k = forstaMat(s, p); return k ? { [k]: 1 } : undefined; }, // den mat hen sedan äter (steg 12.1.56), ur en matdel när det är den som ger hen mat (steg 16.3.579)
+  fran: (s, p, tk) => { const k = Object.keys(tk.hamta ?? {})[0] ?? forstaMat(s, p), o = k ? forstaMatUr(s, p, k) : undefined; return o === undefined ? undefined : { [k!]: [o, 1] }; } };
 
 // packningen till resan (resa.ts, steg 12.1.8): resenärens del, buren till samlingsplatsen
 HAMTAS.resa = { av: resaHamtas, byns: true };

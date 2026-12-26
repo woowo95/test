@@ -18052,9 +18052,31 @@ SCENARIER.stjalnod = {
     const kyrkan = framme('kyrkans', 1, 0, 0.05);
     koll.push([`kyrkans mat rör den svältande inte (${kyrkan.tog} av ${mangd(kyrkan.s)}), inte ens med empati 1, och hen går inte dit för att stjäla`, kyrkan.tog === 0 && SIM.desperatMat(kyrkan.s, kyrkan.p) && !SIM.kanStjalaMat(kyrkan.s, kyrkan.p)]);
     koll.push([`grannens mat: grannen är bestulen (${granne.stulet}) och märker det senare`, granne.tog > 0 && granne.stulet === 1 && !!granne.g.stulet?.some(x => x.av === granne.p.id)]);
-    // den som får äta ur en matdel stjäl inte när hen äter ur den
-    { const { s, p } = by(1, 'budgetens', 11); p.born = s.now - 65 * SIM.DAY; SIM.stulet(s, p, SIM.budgetId('svaga'), 'mat', 1);
-      koll.push(['den som matdelen är till för stjäl inte när hen äter ur den', !s.stat?.stold_mat]); }
+    // den som matdelen är till för äter ur den som sin egen mat, fast den mat som ligger kvar är mycket mer: 65 år, empati 11, nära döden
+    const delen = SIM.budgetId('svaga'), F = Array.from({ length: 12 }, (_, i) => i + 1);
+    const gammal = (fro: number, halsa0: number) => { const b = by(fro, 'budgetens', 11, halsa0); b.p.born = b.s.now - 65 * SIM.DAY; SIM.budgetDygn(b.s); return b; };
+    const antalTjuv = (s: SIM.State, id: number) => living(s).filter(q => q.id !== id && (SIM.intryckOm(q, id, 'tjuv')?.v ?? 0) > 0).length;
+    const ur = F.map(f => {
+      const { s, p } = gammal(f, 0.3), a = s.stackar!.find(q => (q.ag?.[delen] ?? 0) >= 1)!, har = () => [SIM.ownsId(s, delen, 'bar'), SIM.ownsId(s, SIM.BUDGET_KVAR, 'bar')];
+      p.x = a.x + 0.5; p.y = a.y + 0.5;
+      for (const q of living(s)) if (q !== p) { q.x = p.x + 3; q.y = p.y; q.task = undefined; }
+      const [d0, k0] = har(); SIM.needLadder(s, p, 1); const [d1, k1] = har();
+      return { d0: d0!, k0: k0!, ur: d0! - d1!, kvar: k0! - k1!, at: p.hunger, stal: s.stat?.stold_mat ?? 0, tjuv: antalTjuv(s, p.id) };
+    });
+    koll.push([`en 65-åring som håller på att dö äter ur de svagas del (${ur.map(x => `${x.ur} av ${x.d0}`).join(', ')}), inte ur maten som ligger kvar (${Math.min(...ur.map(x => x.k0))} portioner eller mer), och är ingen tjuv (stal ${Math.max(...ur.map(x => x.stal))}, ${Math.max(...ur.map(x => x.tjuv))} såg en tjuv)`, ur.every(x => x.ur > 0 && x.kvar === 0 && x.k0 > 10 * x.d0 && x.at > 0 && x.stal === 0 && x.tjuv === 0)]);
+    // långt från maten går hen till sin del och äter där, eller vid bordet, också förbi högar med mat som inte är hens
+    const gar = N.map(f => { const { s, p } = gammal(f, 0.4), d0 = SIM.ownsId(s, delen, 'bar'); kor(s, 2); return { lever: living(s).includes(p), at: p.hunger, ur: d0 - SIM.ownsId(s, delen, 'bar'), stal: s.stat?.stold_mat ?? 0, tjuv: antalTjuv(s, p.id) }; });
+    koll.push([`tolv rutor bort går hen till delen och äter ur den (${gar.map(x => `${x.ur} portioner, mättnaden ${x.at.toFixed(2)}`).join('; ')}), och stjäl inget`, gar.every(x => x.lever && x.at > 0 && x.ur > 0 && x.stal === 0 && x.tjuv === 0)]);
+    // framme vid en hög med bara mat som ligger kvar: den vars del ligger i en annan hög går dit, den utan del stjäl
+    const vidHogen = (alder: number) => {
+      const { s, p } = by(1, 'budgetens', 11, 0.3), [x, y] = [50, 72], [x2, y2] = [55, 77]; p.born = s.now - alder * SIM.DAY;
+      s.stackar = [{ k: 'bar', n: 40, c: 1, x, y, ag: { [SIM.BUDGET_KVAR]: 40 } }, { k: 'bar', n: 3, c: 1, x: x2, y: y2, ag: { [delen]: 3 } }]; SIM.touch(s);
+      p.x = x + 0.5; p.y = y + 0.5; SIM.needLadder(s, p, 1); const genast = s.stat?.stold_mat ?? 0;
+      kor(s, 0.5);
+      return { inne: SIM.isStored(s, x, y) && SIM.isStored(s, x2, y2), genast, stal: s.stat?.stold_mat ?? 0, ur: 3 - SIM.ownsId(s, delen, 'bar'), at: p.hunger };
+    };
+    const egen = vidHogen(65), utan = vidHogen(53);
+    koll.push([`vid en hög hen inte får ta av går 65-åringen till sin del i en annan hög (stal ${egen.stal}, åt ${egen.ur} ur delen), och den utan del stjäl ur högen (${utan.genast})`, egen.inne && egen.stal === 0 && egen.ur > 0 && egen.at > 0 && utan.genast > 0]);
     return koll;
   },
 };

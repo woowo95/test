@@ -1196,6 +1196,7 @@ function matPoang(s: State, p: Person) {
 }
 // budgetens matdelar (steg 10.5.8): ägarna i förrådet som p får äta ur, utöver sitt eget och byns (budget.ts)
 export const budgetMatKrok: { f?: (s: State, p: Person) => number[] } = {};
+export const matdelar = (s: State, p: Person): number[] => budgetMatKrok.f?.(s, p) ?? [];
 // äter p maten k? Inte det heliga djurets kött utom när byn
 // svälter (steg 10.3.15, 10.11.18) och inte maten tron förbjuder, utom i svält (steg 10.3.16)
 function ataKan(s: State, p: Person, k: string) {
@@ -1230,7 +1231,9 @@ function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: stri
   return bast;
 }
 // den mat p tar först, med samma poäng som takeFood: det som bärs till bordet (HAMTAS.maltid, steg 12.1.56)
-export const forstaMat = (s: State, p: Person) => bastaMat(s, p, matPoang(s, p), k => farTa(s, p, k) >= 1)?.k;
+export function forstaMat(s: State, p: Person) { const delar = matdelar(s, p); return bastaMat(s, p, matPoang(s, p), k => farTa(s, p, k) >= 1 || delar.some(o => ownsId(s, o, k) >= 1))?.k; }
+// ... och matdelen den tas ur, när p varken själv, i familjen eller av byns har något av slaget (steg 16.3.579)
+export const forstaMatUr = (s: State, p: Person, k: string) => farTa(s, p, k) >= 1 ? undefined : matdelar(s, p).find(o => ownsId(s, o, k) >= 1);
 export function takeFood(s: State, n: number, p?: Person, fran?: number) {
   let got = 0, cw = 0, delar: number[] | undefined; const per: Record<string, number> = {}; // budgetens matdelar hämtas en gång per måltid
   const tag = (k: string, v: number, poang?: (a: Stack) => number) => {
@@ -1247,9 +1250,9 @@ export function takeFood(s: State, n: number, p?: Person, fran?: number) {
     const k = b.k, hand = fran !== undefined ? 0 : iBordan(p, k);
     const v = Math.min(n - got, amountOf(s, k) + hand, (fran === undefined ? farTa(s, p, k) : takeLimit(s, k, p, fran)) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
     const fick = v > 1e-12 ? tag(k, v, poang) : 0;
-    if (fran === undefined && budgetMatKrok.f) for (const o of delar ??= budgetMatKrok.f(s, p)) { // sedan ur en matdel som ger p mat
+    if (fran === undefined) for (const o of delar ??= matdelar(s, p)) { // sedan ur en matdel som ger p mat, också det hen bär av den till bordet
       if (n - got <= 1e-12) break;
-      const m = Math.min(n - got, ownsId(s, o, k));
+      const m = Math.min(n - got, ownsId(s, o, k) + bordanAv(p, o, k));
       if (m <= 1e-12) continue;
       const r = takeOwn(s, k, m, p, true, o, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
     }
