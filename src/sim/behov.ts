@@ -219,9 +219,10 @@ export const harMat = (s: State, p: Person) => hasFor(s, p, MAT) >= MAT.minst;
 // förrådet. Det behöver ingen plats i lagret, för hen äter av det hen bär innan resten läggs in (hemMedLast i steg.ts)
 export const direktAtgang = (s: State, p: Person, b: Behov) => b.genast && lacksFor(s, p, b) ? b.mangd(p, s.now) : 0;
 export function atAvBordan(s: State, p: Person, t: Task) {
-  if (!direktAtgang(s, p, MAT)) return;
-  const { ag, hamtad } = t; t.items = loadOf(t); t.carry = 0; t.hamtad = 1; // bördan räknas som det hen har i händerna (iBordan) medan hen äter
-  MAT.anvand(s, p);
+  const last = loadOf(t);
+  if (!MAT.slag.some(k => (last[k] ?? 0) > 0) || !direktAtgang(s, p, MAT)) return;
+  const { ag, hamtad } = t; t.items = last; t.carry = 0; t.hamtad = 1; // bördan räknas som det hen har i händerna (iBordan) medan hen äter
+  iRackhall(p.x, p.y, () => MAT.anvand(s, p), () => false); // bara av bördan: ingen hög i förrådet är inom räckhåll nu, varken familjens långt bort eller den hen står vid
   t.ag = ag; t.hamtad = hamtad; // resten är dens som förut
 }
 // hur många dygn p har mat (steg 3.10.26): sin egen, byns och det familjen äger (familjen ger, isFamily). I en rik by delas

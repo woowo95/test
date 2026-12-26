@@ -1898,6 +1898,18 @@ SCENARIER.fulltlagermat = {
       return { gav: (s as SIM.State).matHem?.samla?.bar ?? 0, varde: (s as SIM.State).hemburet?.samla ?? 0, ute, matt: p.hunger - hunger, inne: SIM.amountOf(s, 'bar') - fore, kvar: SIM.stacksOf(s).filter(q => q.k === 'bar').reduce((n, q) => n + q.n, 0) };
     };
     const f1 = fattig(0.15), f0 = fattig(1);
+    // den hungriga som bara har familjens mat kommer hem med last, och maten ligger avst rutor bort (0 = där hen står)
+    const hemkomst = (last: Record<string, number>, avst: number) => {
+      const { s } = lagerBy(6, 6, 9, false), [p, q] = vuxna(s) as [SIM.Person, SIM.Person], z = SIM.zoneOf(s); s.stationer = []; s.stackar = []; SIM.touch(s);
+      p.partner = q.id; q.partner = p.id; Object.defineProperty(s, 'delning', { get: () => ({ andel: 0 }), set: () => undefined, enumerable: true, configurable: true });
+      s.stackar.push({ k: 'torrkott', n: 20, c: 1, x: z.x, y: z.y, ag: { [q.id]: 20 } }); SIM.changed(s);
+      for (const o of living(s)) { o.hunger = 1; o.task = { act: 'vila', phase: 'do', tx: o.x, ty: o.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task; }
+      p.hunger = 0.15; p.x = z.x + 0.5 + avst; p.y = z.y + 0.5;
+      const t = p.task = { act: 'samla', phase: 'back', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, items: { ...last }, why: '', dark: false } as SIM.Task;
+      SIM.atAvBordan(s, p, t);
+      return { matt: p.hunger - 0.15, kvar: SIM.amountOf(s, 'torrkott'), last: sum(Object.values(SIM.loadOf(t))) };
+    };
+    const hemma = [hemkomst({ flinta: 1 }, 13), hemkomst({ flinta: 1 }, 0), hemkomst({ bar: 10 }, 13)] as const;
     // maten ute: samma by med och utan djur som ligger utanför ett fullt lager
     const vaxer = (ute: number) => { const s = fulltLagerBy('sten'), z = SIM.zoneOf(s); if (ute) SIM.laggPaRutan(s, 'vilt', ute, z.x + z.w + 14, z.y); for (let h = 0; h < 24; h++) { SIM.matUtanPlats(s); s.now += SIM.HOUR; } const rutor = () => sum(SIM.zonesOf(s).map(q => q.w * q.h)), r0 = rutor(); SIM.planLager(s); return { f: SIM.utanForlustNu(s), r: rutor() - r0 }; };
     const v0 = vaxer(0), v1 = vaxer(60);
@@ -1924,6 +1936,7 @@ SCENARIER.fulltlagermat = {
       [`med lagret fullt av fisk som snart ruttnar (${fullDygn[0]!.toFixed(1)} dygn som håller mot bufferten ${fullDygn[2]!.toFixed(1)}, ${fullDygn[1]!.toFixed(1)} i allt mot taket ${fullDygn[3]!.toFixed(1)}) går ${garFull} efter mat på tio val`, fullDygn[0]! < fullDygn[2]! && garFull === 0],
       [`utan mat och med annat på varje ruta i lagerplatserna går ${garSvalt}, och på två timmar åt de ${a.atit.toFixed(0)} portioner (mättnaden ${a.hunger.toFixed(2)})`, garSvalt > 0 && a.atit > 0],
       [`där all plats är tagen och maten är någon annans går den hungriga som inget har ut efter mat (${f1.ute} av 40 val) men inte den mätta (${f0.ute}). Hemma äter hen av de tio bären hen bär (mättnaden ${f1.matt >= 0 ? '+' : ''}${f1.matt.toFixed(2)}, ${f1.kvar} bär kvar; den mätta äter inget, ${f0.kvar} kvar) och resten får ingen plats (${f1.inne} i förrådet)`, f1.ute > 0 && f0.ute === 0 && f1.matt > 0.1 && f1.kvar < 10 && f0.kvar === 10 && f1.inne === 0],
+      [`den hungriga som bara har partnerns mat i förrådet äter inget av den vid hemkomsten med en flinta, varken 13 rutor bort (${hemma[0].kvar} av 20 kvar) eller där hen står (${hemma[1].kvar} kvar); kommer hen med tio bär äter hen av dem (mättnaden +${hemma[2].matt.toFixed(2)}, ${hemma[2].last} bär och ${hemma[2].kvar} torkat kött kvar)`, hemma.every(h => h.kvar === 20) && hemma[0].matt === 0 && hemma[1].matt === 0 && hemma[0].last === 1 && hemma[2].matt > 0.1 && hemma[2].last < 10],
       [`maten som ligger ute för att den inte får plats gör behovet av ett större lager större (${v0.f.toFixed(3)} mot ${v1.f.toFixed(3)} i värde per timme), och lagret växer med ${v1.r} rutor (${v0.r} utan)`, v1.f > v0.f && v1.r > v0.r],
       [`samma mat väger tyngre utanför förrådet än bredvid ett fullt lager, i värme och i frost (${par.map(q => `${q.k} ${q.temp}°: ${q.in.f.toFixed(3)} mot ${q.ut.f.toFixed(3)}`).join(', ')})`, par.every(q => q.in.n > 0 && q.in.n === q.ut.n && q.ut.f > q.in.f)],
       [`och behovet av ett större lager blir större efter ett dygn (${arstid.map(q => `från ${q.in.t.toFixed(0)}°: ${q.in.f.toFixed(3)} mot ${q.ut.f.toFixed(3)}`).join(', ')})`, arstid[0]!.in.t > 5 && arstid[1]!.in.t < -2 && arstid.every(q => q.in.t === q.ut.t && q.in.f > 0 && q.ut.f > q.in.f)],
