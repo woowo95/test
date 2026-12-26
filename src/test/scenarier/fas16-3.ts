@@ -16444,7 +16444,7 @@ SCENARIER.bordaochmatch = {
     const hus = testBy(5, b => living(b).some(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen && !!SIM.bedFor(b, q) && !!SIM.roomAt(b, SIM.bedFor(b, q)!.x, SIM.bedFor(b, q)!.y)));
     const besok = (gjort: number, kvar: number) => {
       const h = SIM.cloneState(hus); klockan(h, 21); tandEld(h);
-      for (const q of living(h)) q.pregnantSince = undefined; // ingen föder under provet
+      for (const q of living(h)) { q.pregnantSince = undefined; q.skador = undefined; } // ingen föder eller vårdas under provet
       const vu = living(h).filter(q => SIM.ageOf(q, h.now) >= SIM.ALDER.vuxen), van = vu.find(q => { const b = SIM.bedFor(h, q); return b && SIM.roomAt(h, b.x, b.y); })!, b = SIM.bedFor(h, van)!, rum = SIM.roomAt(h, b.x, b.y);
       const gast = vu.find(q => { const d = SIM.bedFor(h, q); return q !== van && !(d && SIM.roomAt(h, d.x, d.y) === rum); })!; // bor i ett annat rum
       for (const q of living(h)) if (q !== van && q !== gast) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: h.now + SIM.HOUR, carry: 0, dark: !SIM.isLight(h.now) }; // ingen annan hälsar på
