@@ -3461,12 +3461,14 @@ SCENARIER.vaninod = {
       for (let i = 0; i < 6; i++) SIM.stridSteg(st);
       return st.kampar.slice(0, 4).filter(k => k.mal === 12).length;
     };
-    const ut = (nod: boolean) => [1, 2, 3, 4, 5, 6].map(f => prov(nod, f));
-    const med = ut(true), utan = ut(false);
+    // fyrtio strider: i var och en går 1 till 3 av slumpen, så några få säger inget. Mätt på 4000 strider går 2,2 av fyra till vännen i nöd och 1,6 när
+    // vännen klarar sig: skillnaden på fyrtio är 15 till 33 med regeln och −5 till 5 utan den (STRID.vanNod 0)
+    const ANTAL = 40, ut = (nod: boolean) => Array.from({ length: ANTAL }, (_, i) => prov(nod, i + 1)), summa = (l: number[]) => l.reduce((a, b) => a + b, 0);
+    const med = ut(true), utan = ut(false), gar = med.filter(n => n > 0).length, alla = med.filter(n => n === 4).length;
     return [
-      [`någon av de fyra går till vännen som blöder (${med.join(', ')})`, med.filter(n => n > 0).length >= 5],
-      [`fler än när vännen klarar sig (${utan.join(', ')})`, med.reduce((a, b) => a + b, 0) > utan.reduce((a, b) => a + b, 0)],
-      [`alla fyra springer inte dit (${med.join(', ')})`, med.every(n => n < 4)],
+      [`någon av de fyra går till vännen som blöder (${gar} av ${ANTAL} strider)`, gar >= ANTAL * 0.95],
+      [`tydligt fler än när vännen klarar sig (${summa(med)} mot ${summa(utan)} på ${ANTAL} strider)`, summa(med) - summa(utan) >= ANTAL * 0.25],
+      [`alla fyra springer inte dit (${alla} av ${ANTAL} strider)`, alla === 0],
     ];
   },
 };
