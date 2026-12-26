@@ -384,7 +384,7 @@ FRAGOR.fred = {
   gor: (s, d, fram) => {
     const k = klanerOf(s).find(x => x.id === d.klan);
     if (!k) return;
-    k.fred = s.now; klanHandelse(s.varld, k, 'fredslut'); count(s, 'fredslut');
+    k.fred = s.now; klanHandelse(s, k, 'fredslut'); count(s, 'fredslut');
     const t = `Byn slöt fred med ${k.namn}.`;
     log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_fred', k.id, { by: k.namn });
   },

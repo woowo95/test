@@ -10,13 +10,14 @@
 // `grundlage(vl, a, b)` ur tron (`BYREL.samTro`, en annan tro `BYREL.annanTro` gånger hur krigisk den egna är) och
 // släktbanden (`slaktband`: `vl.slakt` och moderbyn, `nyttSlaktband`). Registret `BYHANDELSER` (handel, gåva, turné,
 // besked, främlingar, lurad, rån, plundring, dödade, skändad, bruten överenskommelse) med verkan i blocket `BYREL`;
-// `byHandelse(vl, id, gor, mot, mangd)` ändrar mottagarens syn. Huvudbyns handlingar går genom `klanHandelse(vl, k, id)`
+// `byHandelse(vl, id, gor, mot, mangd)` ändrar mottagarens syn. Huvudbyns handlingar går genom `klanHandelse(s, k, id)`
 // (handel.ts, liv.ts, rovare.ts, kvarlevor.ts). Scenariot `byrelation`.
 import { balans } from './balans';
 import { Klan, andraInst } from './klaner';
 import { clamp } from './slump';
 import { Varlden } from './varlden';
 import { radNr } from './radtal';
+import { hemRad, type State } from './typer';
 
 export const BYREL = balans('byrel', {
   glom: 0.03, // så stor del av avståndet till grundläget glöms per dygn (ett år i spelet), minst ett steg
@@ -116,9 +117,10 @@ export function byHandelse(vl: Varlden, id: ByHandelseId, gor: number, mot: numb
 }
 // gåvans verkan på mottagarens syn (steg 11.6.14): värdet (i grundvärde) i tiotal gånger BYREL.gava, i hela tal och lägst 1
 export const gavaRel = (varde: number) => Math.max(1, Math.round(BYREL.gava * varde / 10));
-// huvudbyn gör något mot byn bakom förbindelsen k (handeln, främlingarna, striderna)
-export function klanHandelse(vl: Varlden | undefined, k: Klan, id: ByHandelseId, mangd = 1) {
-  if (vl && vl.huvud !== undefined && k.rad !== undefined) byHandelse(vl, id, vl.huvud, k.rad, mangd);
+// byn s gör något mot byn bakom förbindelsen k (handeln, främlingarna, striderna): huvudbyn, eller en väckt by som sin egen rad
+export function klanHandelse(s: State, k: Klan, id: ByHandelseId, mangd = 1) {
+  const vl = s.varld, egen = hemRad(s);
+  if (vl && egen !== undefined && k.rad !== undefined) byHandelse(vl, id, egen, k.rad, mangd);
   else { const h: ByHandelse = BYHANDELSER[id]; andraInst(k, h.tecken * BYREL[h.tal] * mangd); }
 }
 // ---------- de dödade (steg 16.3.271, Striden i detalj: Anfallarna) ----------

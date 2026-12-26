@@ -220,6 +220,6 @@ export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) 
 export function gastHemIgen(s: State, p: Person) {
   const g = p.gast!, r = gastRad(s, p), k = klanById(s, g.klan);
   if (r) { for (const q in g.kop) radTar(r, q, g.kop[q]); for (const q in g.varor) if (g.varor[q] >= 1) radTar(r, q, g.varor[q]); } // det hen inte betalade med går hem igen
-  if (k && g.bemott?.n) { const v = g.bemott.v / g.bemott.n; klanHandelse(s.varld, k, v >= 0 ? 'bemott' : 'illaBemott', Math.abs(v) * R(p).vikt); count(s, v >= 0 ? 'gastNojd' : 'gastMissnojd'); }
+  if (k && g.bemott?.n) { const v = g.bemott.v / g.bemott.n; klanHandelse(s, k, v >= 0 ? 'bemott' : 'illaBemott', Math.abs(v) * R(p).vikt); count(s, v >= 0 ? 'gastNojd' : 'gastMissnojd'); }
   gastGar(s, p.id, true);
 }

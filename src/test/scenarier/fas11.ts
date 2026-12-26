@@ -931,7 +931,7 @@ SCENARIER.byrelation = {
     SIM.byHandelse(vl, 'plundring', c.nr, b.nr);
     const plund = SIM.relation(vl, b.nr, c.nr)!;
     const k = a.syn!, i0 = k.inst;
-    SIM.klanHandelse(vl, k, 'handel');
+    SIM.klanHandelse(s, k, 'handel');
     const huvud = k.inst === i0 + SIM.BYREL.handel && SIM.relation(vl, a.nr, vl.huvud!) === k.inst;
     const b0 = SIM.relation(vl, b.nr, c.nr)!;
     let hela = true;

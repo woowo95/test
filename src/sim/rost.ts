@@ -24,7 +24,7 @@ import { overstePrast } from './kyrka';
 import { lagGaller, utanRost } from './lagar';
 import { Tro, skalaV, troOf, troende } from './religion';
 import { tanke } from './tankar';
-import { klanerOf } from './klaner';
+import { bynsGrannar } from './grannbyar';
 import { gruppIntresse, laggTillGrupper, type GruppVikter } from './grupper';
 
 export const ROST = balans('rost', {
@@ -324,7 +324,7 @@ export const MINISTRAR: Record<string, MinisterDef> = {
   domare: { namn: 'Domare', kort: 'dömer på tinget', om: 'Väljs när byn har lagar. Den klokaste avgör skuld och straff.', nar: s => (s.styre?.lagar?.length ?? 0) >= ROST.domareLagar, vem: (s, utom) => basta(s, p => p.pot.intelligens + p.pot.empati / 2, utom), sektion: () => 1 }, // steg 8.4.16
   lakekunnig: { namn: 'Läkekunnig', kort: 'sköter vården', om: 'Den skickligaste i läkekonsten, vald när någon i byn kan läkekonsten. Lägger fram läkemedlen, vårdordningen och karantänen.', nar: s => living(s).some(p => p.skill.lakekonst >= ROST.lakeSkill), vem: (s, utom) => basta(s, p => p.skill.lakekonst + p.pot.intelligens / 4, utom), sektion: s => living(s).length / 5 }, // steg 15.4.6
   byggmastare: { namn: 'Byggmästare', kort: 'leder byggena', om: 'Den skickligaste i hantverket, vald när byn har många hus. Lägger fram byggordningen och rivningen.', nar: s => (s.hus?.length ?? 0) >= ROST.byggHus, vem: (s, utom) => basta(s, p => p.skill.hantverk + p.pot.intelligens / 4, utom), sektion: s => (s.hus?.length ?? 0) / 2 }, // steg 15.4.7
-  talsman: { namn: 'Talsman', kort: 'talar för byn utåt', om: 'Ministern för grannarna och främlingarna, vald när byn har grannar. Lägger fram påbudet om gäster och främlingar och freden med en granne.', nar: s => klanerOf(s).length > 0 || (s.stat?.framlingKommer ?? 0) > 0, vem: (s, utom) => basta(s, p => stat(p, 'karisma', s.now) + p.skill.handel / 2, utom), sektion: s => klanerOf(s).length }, // steg 15.4.8
+  talsman: { namn: 'Talsman', kort: 'talar för byn utåt', om: 'Ministern för grannarna och främlingarna, vald när byn har grannar. Lägger fram påbudet om gäster och främlingar och freden med en granne.', nar: s => bynsGrannar(s).length > 0 || (s.stat?.framlingKommer ?? 0) > 0, vem: (s, utom) => basta(s, p => stat(p, 'karisma', s.now) + p.skill.handel / 2, utom), sektion: s => bynsGrannar(s).length }, // steg 15.4.8
   forvaltare: { namn: 'Förvaltare', kort: 'sköter förråden', om: 'Väljs när byn blivit rik. Lägger fram påbudet om förråden.', nar: s => rikedom(s) >= ROST.forvaltareRik, vem: (s, utom) => basta(s, p => p.pot.intelligens + p.skill.handel / 2, utom), sektion: s => living(s).length / 4 },
 };
 // posterna ses över varje årstid, som titeln. Vid Envälde utser ledaren, annars väljer byn

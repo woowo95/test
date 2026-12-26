@@ -17,7 +17,8 @@ import { ALDER, ageOf, count, isKin, living, log, relKey } from './folk';
 import { kronikaBer } from './historik';
 import { notis } from './notiser';
 import { relMed } from './gastrel';
-import { KLAN, Klan, KlanPerson, klanById, klanMellan, nyKlan } from './klaner';
+import { mots, relation } from './byrel';
+import { KLAN, Klan, klanerAndrade, klanerOf, KlanPerson, klanById, klanMellan, nyKlan } from './klaner';
 import { eldPlats, getMap } from './karta';
 import { streckAv, och } from './ord';
 import { nyaGrannar } from './grannat';
@@ -30,7 +31,7 @@ import { varldHandelse } from './varldkronika';
 import { medVarld, varldMark } from './varlden';
 import { hemPlats, larOrt, O_KANT } from './ort'; // byns egen plats (steg 12.1.64)
 import { MARK_IDS, VARLD, VARLDMARK, VarldMark } from './varldmark';
-import { H, Person, State, T, W } from './typer';
+import { H, hemRad, Person, State, T, W } from './typer';
 
 // var en plats ligger sett från huvudbyn: marken där och väderstrecket
 function hemAv(v: VarldMark, h: VarldPlats | undefined, p: VarldPlats) {
@@ -100,6 +101,21 @@ function synFor(s: State, r: VarldRad, p: VarldPlats, dygn: number) {
   k.dygn = dygn;
   r.syn = k;
 }
+// grannbyarna så som byn s själv ser dem (steg 16.3.538): huvudbyns förbindelser, och för en väckt by de byar i dess eget grannät
+// som den mött, med deras syn på den (byrel.ts) och talen ur raderna. id är förbindelsens nummer, om huvudbyn känner byn
+export type Grannby = Omit<Klan, 'id'> & { id?: number };
+export function bynsGrannar(s: State): Grannby[] {
+  if (s.vackt === undefined) return klanerOf(s);
+  const vl = s.varld, h = hemPlats(s), v = varldMark(s), ut: Grannby[] = [];
+  if (!vl || !h) return ut;
+  for (const g of h.grannar ?? []) {
+    const p = vl.platser?.find(q => q.nr === g.nr), r = p?.by === undefined ? undefined : vl.rader?.find(x => x.nr === p.by);
+    const inst = r && relation(vl, r.nr, s.vackt);
+    if (!p || !r || inst === undefined || !BYSORTER[r.sort].folk || r.tal.folk <= 0) continue;
+    ut.push({ ...r.syn ? { id: r.syn.id } : {}, namn: r.namn, hem: v ? hemAv(v, h, p).hem : '', folk: r.tal.folk, styrka: r.tal.styrka, resurser: r.tal.rikedom, inst, personer: [], rad: r.nr, dygn: g.dygn });
+  }
+  return ut;
+}
 // en ny grannby (scenarierna och utbrytningen): på den närmaste lediga byplatsen
 export function nyGrannby(s: State, folk: number, inst: number, o: { namn?: string; personer?: KlanPerson[] } = {}): Klan {
   const n = nyPlats(s, o.namn ?? '');
@@ -108,6 +124,13 @@ export function nyGrannby(s: State, folk: number, inst: number, o: { namn?: stri
   return k;
 }
 
+// en by som brutit sig ur en väckt by (steg 16.3.538): förbindelsen är huvudbyns, så den nya byn har ingen. Grundarna är radens fasta
+// personer, och synen på moderbyn är relationen mellan två byar i världen
+function utanForbindelse(s: State, r: VarldRad, k: Klan) {
+  delete r.syn; klanerAndrade(s);
+  r.fasta = k.personer.filter(p => p.roll === 'grundare').map(p => ({ namn: p.namn, kon: p.sex, fodd: p.fodd ?? s.now, roll: 'mott' }));
+  mots(s.varld!, r.nr, s.vackt!);
+}
 // en familj flyttar ur en mycket stor by (emigrate i liv.ts, steg 4.4.4.1): de grundar en ny by i världen, uppkallad efter den
 // första av grundarna, som tycker om byn de kom ifrån. De som flyttade är byns namngivna personer
 export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<string, number>) {
@@ -119,7 +142,8 @@ export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<
   k.utbrytare = true; k.grundad = s.now;
   k.styrka = Math.max(1, vuxna.length);
   const r = s.varld?.rader?.find(x => x.nr === k.rad);
-  if (r) { r.grundad = s.now; r.fran = s.varld!.huvud; r.tal.styrka = k.styrka; varldHandelse(s.varld!, 'delad', s.now, { by: s.varld!.huvud, mot: r.nr }); }
+  if (r) { r.grundad = s.now; r.fran = hemRad(s); r.tal.styrka = k.styrka; varldHandelse(s.varld!, 'delad', s.now, { by: r.fran, mot: r.nr }); }
+  if (r && s.vackt !== undefined) utanForbindelse(s, r, k);
   if (r) r.tek = [...new Set([...r.tek, ...kravForst(tekAvFolk(grupp))])]; // och det de som flyttade kan (steg 16.3.269)
   if (r && bar) radKrok.last(r, bar); // det de bar följer med till den nya byn (steg 15.1.192)
   // de berättar för dem de känner i byn var de slår sig ner (steg 16.3.268)

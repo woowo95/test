@@ -21,13 +21,13 @@
 // (`twineRope` med `vill`) eller göra ett redskap av slaget (`handelTask` i redskap.ts; `Task.handel`, så att
 // `borjaTool` gör just det slaget). Scenariot `handelsvaror`
 import { bestamd, han, heltOrd, honom, stor, tal } from './ord';
-import { gastKommer, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
+import { hemPlats, gastKommer, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
 import { SKRIFT } from './skriftTal';
 import { NORMAL } from './kvalitet';
 import { byPlats } from './landmarken';
 import { sallskapTyngd, trampaFard } from './leder';
 import { bynsMitt, utanforByn } from './omrade';
-import { ByteForsok, ByteMinne, DAY, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
+import { ByteForsok, ByteMinne, DAY, H, hemRad, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, makeName, stat, paKartan } from './folk';
 import { SAMTAL, SAMTALSSLAG, TalkEvent, isSocial } from './samtal';
@@ -56,7 +56,7 @@ import { knows } from './teknik';
 import { dropLoad, dropSpot, put, stacksOf, use } from './lager';
 import { sumOf } from './egendom';
 import { kanterna } from './varg';
-import { kantMot } from './grannbyar';
+import { bynsGrannar, kantMot } from './grannbyar';
 import { larPris, MINNE, trorPris } from './minne';
 import { KLAN, dodHemma, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
 const gruppAvKrok = (k: string) => prisKrok.grupp(k);
@@ -153,7 +153,7 @@ export const HANDELSVAROR: readonly string[] = ['rep', 'kniv', 'yxa', 'spjut', '
 const slagAv = (g: string) => GORS[g] ?? [g];
 // priset hos den grannklan som betalar bäst bland dem som skickar handlare, gånger grundvärdet (steg 10.5.14), så som den som
 // handlar för byn tror att det är (trorPris, steg 10.5.15)
-export const handelsPris = (s: State, k: string) => { const p = forByn(s); let b = 0, n = 0; for (const kl of klanerOf(s)) if (kl.inst > KLAN.handelMin) { b = Math.max(b, trorPris(p, kl.rad, k)); n++; } return n ? b : 1; };
+export const handelsPris = (s: State, k: string) => { const p = forByn(s); let b = 0, n = 0; for (const kl of bynsGrannar(s)) if (kl.inst > KLAN.handelMin) { b = Math.max(b, trorPris(p, kl.rad, k)); n++; } return n ? b : 1; };
 // slagen ett pris i samtal kan handla om: byns handelsvaror och det handlaren har med sig
 let prisSlagen: string[] | undefined;
 const handelsSlag = () => prisSlagen ??= HANDELSVAROR.flatMap(slagAv).filter(k => grundvarde(k) > 0);
@@ -401,7 +401,7 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   const nyckel = gastNyckel(kh.klan.id, kh.person.namn), fodd = kh.person.fodd ??= foddNar(s.seed, nyckel, 'handlare', s.now); // samma person varje gång, drar ingen slump
   // handlaren är en person bland folket (steg 9.2.111, gast.ts), med samma id som i bytena
   const hpers = nyGast(s, { id: h.id, namn: kh.person.namn, sex, fodd, rad: { sort: 'handlare', klan: kh.klan.id, hem: kh.klan.hem }, x: ut.x, y: ut.y, nyckel, skill: { handel: heltMellan(s, HANDEL.handel) } });
-  if (s.varld?.huvud !== undefined) { const hb = byPlats(s.varld, s.varld.huvud); if (hb) radBesoker(s.varld, kh.klan.rad, hb.nr); { const hr = radNr(s.varld, kh.klan.rad), hv = radNr(s.varld, s.varld.huvud); if (hr && hv) radHor(s.varld, hr, hv); } trampaFard(s, kh.klan.rad, s.varld.huvud, sallskapTyngd(last?.folk ?? 1)); } // handlarens by har besökt huvudbyn (steg 11.4.10), och hen trampade vägen (steg 11.5.1)
+  { const egen = hemRad(s); if (s.varld && egen !== undefined) { const hb = byPlats(s.varld, egen); if (hb) radBesoker(s.varld, kh.klan.rad, hb.nr); { const hr = radNr(s.varld, kh.klan.rad), hv = radNr(s.varld, egen); if (hr && hv) radHor(s.varld, hr, hv); } trampaFard(s, kh.klan.rad, egen, sallskapTyngd(last?.folk ?? 1)); } } // handlarens by har besökt huvudbyn (steg 11.4.10), och hen trampade vägen (steg 11.5.1)
   gastKommer(s, hpers); // samma person som förra gången, om hen varit här (steg 9.2.114), med det hens by känner, också från färden hit
   if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
   sattAntal(h.varor, 'silver', last ? last.silver : heltMellan(s, HANDLARSORTER[sort].silver)); // silvret ligger bland varorna i packningen (steg 16.3.121)
@@ -426,7 +426,7 @@ export function turnePrat(s: State, rad: number | undefined, h: Person) {
 // (gastKommer), högst SKRIFT.kartMax, de säkraste först, i vanlig kvalitet
 function handlarKarta(s: State, h: Handlare) {
   if (!s.varld || rnd(s, 'handel') >= HANDEL.karta) return;
-  const p = hp(s, h), egen = s.varld.huvud !== undefined ? byPlats(s.varld, s.varld.huvud)?.nr : undefined;
+  const p = hp(s, h), egen = hemPlats(s)?.nr;
   const pl = (p.lardomar ?? []).filter(l => l.k === 'ort' && l.a !== egen).sort((a, b) => b.c - a.c || b.v - a.v).slice(0, SKRIFT.kartMax);
   if (!pl.length) return;
   const kid = -(s.handlarNr ?? 0) - 1e6; // ett eget nummer, så att avskrifterna av kartan hör ihop
@@ -490,7 +490,7 @@ export function grannRedskap(s: State, varor: HVara[]) {
 function gar(s: State, h: Handlare, tyst = false) {
   packaIhop(s, h);
   // handlaren som inte fick handla när handeln är stängd märker det (Påbud som säger inte, steg 15.4.3)
-  if (!h.bytt?.length && pabud(s, 'handel') < 0) { const k = klanById(s, hp(s, h).gast!.klan); if (k) { klanHandelse(s.varld, k, 'ingenAffar'); count(s, 'handel_ingenAffar'); } }
+  if (!h.bytt?.length && pabud(s, 'handel') < 0) { const k = klanById(s, hp(s, h).gast!.klan); if (k) { klanHandelse(s, k, 'ingenAffar'); count(s, 'handel_ingenAffar'); } }
   h.fas = 'gar'; h.mx = h.ut.x; h.my = h.ut.y; h.fran = { x: hp(s, h).x, y: hp(s, h).y, t: s.now }; h.framme = s.now + Math.hypot(h.mx - hp(s, h).x, h.my - hp(s, h).y) / handlarFart(h) * SEC;
   if (!tyst) log(s, `${hp(s, h).name} plockade ihop sin filt och gick hemåt.`, 'world');
 }
@@ -767,7 +767,7 @@ vidByte.push((s, m, g, fatt, betal, minne) => {
   b.push({ vem: kop ? g.namn : m.namn, fick: varorText(kop ? fatt : betal), gav: varorText(kop ? betal : fatt), m: minne });
   if (b.length > HANDEL.minnas) b.splice(0, b.length - HANDEL.minnas);
   const k = klanById(s, hp(s, h).gast!.klan); // ett byte gör klanen lite vänligare (steg 4.4.3)
-  if (k) klanHandelse(s.varld, k, 'handel');
+  if (k) klanHandelse(s, k, 'handel');
   // den som handlade lär sig klanens pris på det som byttes (steg 10.5.15), före prisets ändring: det var det priset som gällde
   const kund = kop ? g : m, kp = kund.p ?? (h.affar?.vem !== undefined ? byId(s, h.affar.vem) : undefined);
   if (k?.rad !== undefined && kp) for (const w of [...fatt, ...betal]) if (!arPengar(w.k) && grundvarde(w.k) > 0) larPris(s, kp, k.rad, w.k, 1);
@@ -794,7 +794,7 @@ vidLura.push((s, L, X, markt) => {
   if (h && L.id === h.id && markt && X.p) luradMed(s, h, X.p, false); // bybon minns att handlaren lurade hen (steg 4.5.7.11)
   if (!h || !k || X.id !== h.id || rnd(s, 'klan') >= KLAN.marka * hp(s, h).skill.handel) return;
   if (L.p) luradMed(s, h, L.p, true); // och handlaren att bybon lurade hen
-  klanHandelse(s.varld, k, 'lurad');
+  klanHandelse(s, k, 'lurad');
   count(s, 'klanLurad');
   log(s, `${hp(s, h).name} märkte att ${L.namn} hade lurat ${honom(hp(s, h))}. ${k.namn} kommer att höra om det.`, 'world');
 });

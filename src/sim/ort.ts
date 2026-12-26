@@ -31,7 +31,7 @@ import { byPlats, kandPlats, LANDMARKEN, LandmarkDef, varldPlatsNr, type VarldPl
 import { VARLD } from './varldmark';
 import { varldMark, type Varlden } from './varlden';
 import { hemmaI, instText, kandaHemma, KLAN_ROLLER, klanById } from './klaner';
-import { arHuvudby, DAY, Lardom, Person, Rel, State } from './typer';
+import { arHuvudby, DAY, hemRad, Lardom, Person, Rel, State } from './typer';
 import { Ting, tingOf } from './agande';
 import type { Skrift } from './skrift';
 import { yearNo } from './tid';
@@ -139,9 +139,7 @@ export const ortNiva = (p: Person, nr: number): number | undefined => findL(p, '
 // Marken och naturen inom ORT.narDygn dygns gång från byn är känd för var och en som bor där, utan att sparas hos personen.
 // Platser med folk (folk i LANDMARKEN) hör inte dit: en ny by känner inga byar eller läger och får veta om dem genom en
 // besökare, en handlare, ett anfall eller en upphittad karta. Byns egen plats är besökt
-// byns egen rad och plats i världen (steg 12.1.64): huvudbyns, eller den väckta byns egen (steg 11.13.10 och 11.13.15). Alla
-// som frågar efter hemmet frågar här
-export const hemRad = (s: State): number | undefined => s.vackt ?? s.varld?.huvud;
+// byns egen plats i världen, ur hemRad i typer.ts (steg 12.1.64): huvudbyns, eller den väckta byns egen (steg 11.13.10 och 11.13.15)
 export function hemPlats(s: State): VarldPlats | undefined {
   const vl = s.varld, hem = hemRad(s);
   if (!vl) return undefined;

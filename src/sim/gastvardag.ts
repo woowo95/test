@@ -42,7 +42,8 @@ import { gastTingBort, gasterNu, type GastSort } from './gast';
 import { tanke } from './tankar';
 import { gastKrok } from './efterstrid';
 import { byHandelse } from './byrel';
-import { gastHemRad, hemRad } from './ort';
+import { gastHemRad } from './ort';
+import { hemRad } from './typer';
 import { dodHemma } from './klaner';
 
 export const GASTVARD = balans('gastvard', {

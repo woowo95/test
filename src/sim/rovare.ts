@@ -1554,7 +1554,7 @@ gastKrok.dod = (s, r, av) => {
   count(s, 'rovarDoda');
   fallenFiende(s, r, r.x, r.y);
   klanMinns(s, f, r, av && !av.gast ? av.id : undefined);
-  const k = klanById(s, f.klan); if (k) klanHandelse(s.varld, k, 'dodade');
+  const k = klanById(s, f.klan); if (k) klanHandelse(s, k, 'dodade');
   r.died = s.now; r.cause = 'i en strid';
   f.folk = f.folk.filter(id => id !== r.id);
   gastGar(s, r.id);

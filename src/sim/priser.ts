@@ -83,7 +83,7 @@ export function sakerIGrupp(g: VarugruppId): string[] {
 // sakens egen brist, och då höjer brist på en sak bara den, medan brist i hela gruppen höjer alla.
 import { balans } from './balans';
 import { clamp } from './slump';
-import { State } from './typer';
+import { hemRad, State } from './typer';
 import { amountOf } from './lager';
 import { arMaterial, buffert, materialBuffert, REDSKAPMAL, villAv, Materialslag } from './forradsmal';
 import { foodDaysAll } from './ekonomi';
@@ -218,10 +218,10 @@ export function markGrupp(s: State, r: VarldRad, g: VarugruppId): number {
   const n = m.vanligt.filter(k => gruppAv(k) === g).length - m.sallsynt.filter(k => gruppAv(k) === g).length;
   return clamp(1 + RADPRIS.markProd * n, 0.25, 3);
 }
-// gruppens påslag i en by i världen (huvudbyns rad räknas ur byn)
+// gruppens påslag i en by i världen (byns egen rad räknas ur byn: huvudbyns, eller en väckt bys)
 // paVag: det som redan är på väg dit i gruppen (färderna från andra byar, steg 15.1.73), räknat som om det redan fanns
 export function radGruppPaslag(s: State, r: VarldRad, g: VarugruppId, paVag = 0): number {
-  if (r.nr === s.varld?.huvud) return gruppPaslag(s, g);
+  if (r.nr === hemRad(s)) return gruppPaslag(s, g);
   return paslag(radVill(r, g, rikMal(r)), radHar(r, g) + paVag);
 }
 // sakens eget påslag i raden: posten om den finns, annars det marken ger
@@ -229,7 +229,7 @@ export const radSakPaslag = (s: State, r: VarldRad, k: string) => r.egen?.[k] ??
 // priset på saken k i raden som påslag på grundvärdet, mellan PRIS.min och PRIS.max
 // till = så mycket mer av gruppen raden har fått, i gruppens enheter (radEnheter): det som är på väg hem gör nästa mindre värd (steg 16.3.459)
 export function radPaslag(s: State, r: VarldRad, k: string, till = 0): number {
-  if (r.nr === s.varld?.huvud) return byPaslag(s, k);
+  if (r.nr === hemRad(s)) return byPaslag(s, k);
   const g = gruppAv(k);
   if (!g) return 1;
   return clamp(radGruppPaslag(s, r, g, till) * radSakPaslag(s, r, k), PRIS.min, PRIS.max);
@@ -245,7 +245,7 @@ export function radNytta(s: State, r: VarldRad | undefined, k: string): StyckVar
 }
 // byn i raden köper (upp = -1) eller säljer (upp = 1) saken k för värdet varde: dess eget påslag flyttas
 export function radPrisAndras(s: State, r: VarldRad, k: string, varde: number, upp: 1 | -1) {
-  if (r.nr === s.varld?.huvud || !gruppAv(k)) return;
+  if (r.nr === hemRad(s) || !gruppAv(k)) return;
   const v = clamp(radSakPaslag(s, r, k) + upp * RADPRIS.salt * varde, PRIS.min, PRIS.max);
   satt(s, r, k, v);
 }

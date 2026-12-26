@@ -65,7 +65,7 @@ export function kvarTimme(s: State) {
 export function sagSkandad(s: State, p: Person, q: Kvarleva) {
   if (p.gast) {
     const k = klanById(s, p.gast!.klan);
-    if (k && !q.klaner?.includes(k.id)) { (q.klaner ??= []).push(k.id); klanHandelse(s.varld, k, 'skandad'); }
+    if (k && !q.klaner?.includes(k.id)) { (q.klaner ??= []).push(k.id); klanHandelse(s, k, 'skandad'); }
     return;
   }
   const nar = nara(s, p, q.vem);

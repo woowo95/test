@@ -57,7 +57,7 @@ import { personFalt } from './berattelser';
 import { ALDER } from './folk';
 import { och, spelTid, tal } from './ord';
 import { kronikaBer } from './historik';
-import type { State } from './typer';
+import { hemRad, type State } from './typer';
 import { skickaFlytt } from './byhandling';
 import { radTar } from './priser';
 import { isFood } from './saker';
@@ -247,7 +247,7 @@ export function radFlytt(s: State, vl: Varlden, r: VarldRad, n: number) {
   skickaFlytt(s, vl, r.nr, val.r.nr, ant, periodSlut(vl, 'timme', n), val.dygn, undefined, flyttGang(r)); // de går dit som en färd (steg 15.1.85), med barn och gamla (steg 16.3.310)
 }
 
-// de som lämnar huvudbyn (emigrate i liv.ts) väljer en by i världen på samma sätt och kommer fram efter restiden; slumpen är
+// de som lämnar byn (huvudbyn, eller en väckt by ur sin egen rad, steg 16.3.538; emigrate i liv.ts) väljer en by i världen på samma sätt och kommer fram efter restiden; slumpen är
 // världens (huvudbyns nummer och tiden). o: varför de går (steg B.68): de kan slå läger som rövare eller söka sig till ett
 // det de som flyttar bär läggs i radens förråd, silvret i radens silver (steg 15.1.192); utanMat: maten har raden redan fått
 // (matMed). Är målet huvudbyn eller inte längre en by blir det kvar i byn (laggTillbaka)
@@ -259,7 +259,7 @@ export function barTill(s: State, vl: Varlden, r: VarldRad | undefined, bar: Pac
 }
 radKrok.last = (r, bar) => { for (const k in bar) radTar(r, k, bar[k]); };
 radKrok.utflytt = (s, n, o) => {
-  const vl = s.varld, h = vl?.rader?.find(r => r.nr === vl.huvud);
+  const vl = s.varld, h = vl?.rader?.find(r => r.nr === hemRad(s));
   if (!vl || !h || n <= 0) return;
   const d = o?.delar ?? radDelar(h), tid = Math.floor(s.now / 1000), skal = lagerSkal(d);
   if (o && varldSlump(vl, h.nr, tid, A.lager) < lagerChans(h, d)) {
@@ -273,7 +273,7 @@ radKrok.utflytt = (s, n, o) => {
       return;
     }
   }
-  const mal = flyttMal(vl, varldMark(s), h, d).filter(m => m.r.nr !== vl.huvud), sum = mal.reduce((a, m) => a + m.vikt, 0);
+  const mal = flyttMal(vl, varldMark(s), h, d), sum = mal.reduce((a, m) => a + m.vikt, 0);
   if (!sum) { if (o?.bar) radKrok.tillbaka(s, o.bar); return; } // ingen by inom räckhåll: de söker lyckan längre bort, och det de packat blir kvar (steg 15.1.192)
   let x = varldSlump(vl, h.nr, tid, A.ut) * sum, val = mal[mal.length - 1];
   for (const m of mal) { x -= m.vikt; if (x < 0) { val = m; break; } }
@@ -281,16 +281,17 @@ radKrok.utflytt = (s, n, o) => {
   mots(vl, h.nr, val.r.nr);
   skickaFlytt(s, vl, h.nr, val.r.nr, n, s.now, val.dygn, o?.bar, o?.med.length ? Math.min(1, ...o.med.map(p => personFart(s, p))) : 1); // de går dit som en färd (steg 15.1.85), med det de bär (steg 15.1.192), i den långsammastes fart (steg 16.3.310)
 };
-// nybyggarna till huvudbyn (immigrate i liv.ts) kommer ur en by i grannätet inom räckhåll som har fler än de n som går, oftare
-// ur en by nära (steg 11.6.13); finns ingen sådan by kommer ingen
+// nybyggarna till byn (huvudbyn, eller en väckt by; immigrate i liv.ts) kommer ur en by i grannätet inom räckhåll som har fler än de n som går, oftare
+// ur en by nära (steg 11.6.13); finns ingen sådan by kommer ingen.
+// Ur huvudbyn kommer ingen den vägen: dess folk är personer, som flyttar när de själva väljer det (utflytt)
 radKrok.nybyggare = (s, n) => {
-  const vl = s.varld, h = vl?.rader?.find(r => r.nr === vl.huvud);
+  const vl = s.varld, h = vl?.rader?.find(r => r.nr === hemRad(s));
   if (!vl || !h) return undefined;
   const fran: { r: VarldRad; vikt: number }[] = [];
   for (const g of platsAv(vl, h)?.grannar ?? []) {
     if (g.dygn > FLYTT.dygn) continue;
     const m = radNr(vl, varldPlatsNr(vl, g.nr)?.by);
-    if (m && m.nr !== h.nr && BYSORTER[m.sort].folk && m.tal.folk > n) fran.push({ r: m, vikt: 1 / (1 + g.dygn / FLYTT.narDygn) });
+    if (m && m.nr !== h.nr && m.nr !== vl.huvud && BYSORTER[m.sort].folk && m.tal.folk > n) fran.push({ r: m, vikt: 1 / (1 + g.dygn / FLYTT.narDygn) });
   }
   const sum = fran.reduce((a, m) => a + m.vikt, 0);
   if (!sum) return null;

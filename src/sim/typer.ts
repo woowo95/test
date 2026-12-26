@@ -38,6 +38,9 @@ let KART_AV: KartAgare = {};
 export const kartAv = () => KART_AV; // byn vars karta gäller nu (useMap), så att den kan väljas igen efteråt
 // huvudbyn, och inte en väckt by eller en väckt plats, som går i samma värld (s.varld) men räknar varken världen eller huvudbyns sällskap
 export const arHuvudby = (s: State) => s.vackt === undefined && s.vacktPlats === undefined;
+// byns egen rad i världen (steg 12.1.64): huvudbyns, eller den väckta byns egen. Alla som frågar efter hemmet eller skriver det byn
+// gjort i världen (steg 16.3.538) frågar här
+export const hemRad = (s: State): number | undefined => s.vackt ?? s.varld?.huvud;
 export function useMap(s: KartAgare) {
   KART_AV = s;
   W = s.W ?? 64; H = s.H ?? 40; MARK = s.varldmark; RECEPT = s.recept;

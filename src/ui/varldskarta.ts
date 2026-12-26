@@ -91,7 +91,7 @@ function bilden() {
   const n = vl.platser?.length ?? 0, vet = s!.bynVet?.t ?? 0, led = vl.ledVer ?? 0, mk = markNr(), mks = mk.join(',');
   const byar = new Map((vl.platser ?? []).filter(p => p.k === 'by').map(p => [p.nr, byTecken(s!, p.nr)] as const)); // byarnas tecken (steg 15.1.80)
   const flaggor = new Map<number, Flagga>(); // byarnas flaggor (steg 15.5.11), för de byar byn känner
-  for (const p of vl.platser ?? []) if (p.k === 'by') { const r = platsRuta(s!, p.nr), fl = r && (r.egen || r.visshet) ? platsFlagga(s!, p.nr) : undefined; if (fl) flaggor.set(p.nr, fl); }
+  for (const p of vl.platser ?? []) if (p.k === 'by') { const r = platsRuta(s!, p.nr), fl = r && (r.egen || r.visshet) ? platsFlagga(huvud(), p.nr) : undefined; if (fl) flaggor.set(p.nr, fl); }
   const bys = [...byar.values()].map(b => `${b.tecken}${b.hallning ?? ''}${b.krig ? 'k' : ''}`).join(',') + [...flaggor].map(([k, f]) => `${k}:${flaggNyckel(f)}`).join(',');
   if (!bild || bildFor !== vl || bildPlatser !== n || bildVet !== vet || bildLed !== led || bildMark !== mks || bildByar !== bys) { // och när en led bytt klass (steg 11.5.1) // och när det byn vet räknats om (steg 11.4.7)
     const b = ritaPergament(vl, v, bynsKarta(s!), mk, byar, flaggor); // världskartan är pergamentkartan (steg 15.1.187)
@@ -110,7 +110,8 @@ function ritaGommor(g: CanvasRenderingContext2D) {
   if (!vl || !v) return;
   for (const gr of vl.gravar ?? []) g.drawImage(teckenBild('rose'), (gr.ruta % v.w) * VK, Math.floor(gr.ruta / v.w) * VK); // gravarna vid leden (steg 11.5.18), med röset (steg 15.1.82, platshållare)
 }
-function ritaSallskap(g: CanvasRenderingContext2D) {
+// sällskapen är huvudbyns, också när en väckt by visas (steg 16.3.538): s är huvudbyn
+function ritaSallskap(g: CanvasRenderingContext2D, s = huvud()) {
   if (!s) return;
   ritaGommor(g);
   for (const sl of sallskapNu(s.varld)) {
@@ -120,6 +121,9 @@ function ritaSallskap(g: CanvasRenderingContext2D) {
     g.drawImage(teckenBild(fardTecken({ vagn: sl.fordon.length > 0, djur: sl.djur.length > 0 }).tecken, vandrar.get(sl.id) ?? false), Math.round(l.x * VK), Math.round(l.y * VK));
     const fl = byFlagga(s); g.drawImage(flaggBild(fl), Math.round(l.x * VK) + FLAGG_DX, Math.round(l.y * VK) + FLAGG_DY); // byns flagga över sällskapet (steg 15.5.11)
   }
+}
+function ritaFarder(g: CanvasRenderingContext2D) {
+  if (!s) return;
   const vl = s.varld, v = varldMark(s), kn = bynsKarta(s), kand = vl && v && kn ? kandaRutor(vl, v, kn) : () => true;
   if (vl && v) for (const f of vl.farder ?? []) { // byarnas färder (steg 11.6.6), med tecknet för färdsättet (FARDTECKEN, steg 15.1.79)
     const l = fardLage(vl, f, s.now, v.w);
@@ -144,6 +148,7 @@ function rita() {
   g.setTransform(vy.z * dpr, 0, 0, vy.z * dpr, -vy.x * vy.z * dpr, -vy.y * vy.z * dpr);
   g.drawImage(b, 0, 0);
   ritaSallskap(g);
+  ritaFarder(g);
   ritaNamn(g, dpr);
 }
 // platsernas namn (steg 11.9.3) i skärmens storlek under tecknet, i bläck med en ljus kant, när kartan är inzoomad
@@ -340,7 +345,7 @@ function sidaHtml(): string {
   else if (byFlik === 'historia') inne = `${f.grundad !== undefined ? `<div>Grundad år ${f.grundad}${f.ursprung ? ` av folk från ${esc(f.ursprung)}` : ''}${viss(r)}</div>` : `<div>Ursprung ${OKAND}</div>`}${f.historia.length ? `<ul>${f.historia.slice(-30).reverse().map(h => `<li>År ${h.ar}: ${esc(h.text)}</li>`).join('')}</ul>` : '<div class="vkOkand">Byn har inte hört något om den i världens krönika</div>'}`;
   else inne = r.egen ? '<div>Den egna byn</div>' : f.forb ? `<table><tr><th>Hållning</th><td>${f.forb.hallning ? `${esc(f.forb.hallning)} (${f.forb.inst})${viss(r)}` : OKAND}</td></tr><tr><th>Krig eller fred</th><td>${f.forb.lage ? esc(f.forb.lage) : 'Ingetdera'}</td></tr><tr><th>Räder</th><td>${f.forb.rader}</td></tr><tr><th>Vägen dit</th><td>${f.forb.dygn !== undefined ? `${durTxt(f.forb.dygn * DAY)} till fots` : 'Ingen känd väg'}</td></tr></table>` : OKAND;
   const namn = BYFLIKAR.find(x => x.id === byFlik)!.namn;
-  const fl = r.egen || r.visshet ? platsFlagga(s, valt!.by!) : undefined; // byns flagga i rutan (steg 15.5.11)
+  const fl = r.egen || r.visshet ? platsFlagga(huvud(), valt!.by!) : undefined; // byns flagga i rutan (steg 15.5.11)
   const flagga = fl ? `<img class="vkFlagga" src="${flaggBild(fl).toDataURL()}" alt="${esc(flaggText(fl))}" title="${esc(flaggText(fl))}"> ` : '';
   return `<div>${flagga}<b>${esc(r.sort)} ${esc(r.namn)}</b>${viss(r)} ${gaInKnapp(valt!.by!)}</div>${flikar}<div class="vkFlikNamn vkOkand">${namn}</div>${inne}`;
 }

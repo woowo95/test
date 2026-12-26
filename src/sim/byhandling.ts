@@ -34,7 +34,7 @@ import { koNu, PERIODRADER, varldSlump, varldRakna } from './varldslag';
 import { SAKER, isFood, viktOf } from './saker';
 import { grundvarde } from './varde';
 import { Varlden } from './varlden';
-import { DAY, Person, SEC, Stat, State } from './typer';
+import { arHuvudby, DAY, hemRad, Person, SEC, Stat, State } from './typer';
 import { ledarenNu } from './liv';
 import { overstePrast } from './kyrka';
 import { radHar, gruppAv, radLaggTill, radMarkId, radOverskott, radTaUr, sakGrupp, radGruppPaslag, radTar, radVill, VARUGRUPP_IDS, VarugruppId } from './priser';
@@ -633,7 +633,7 @@ export function radHandlarSort(s: State, r: VarldRad): string {
   return ut;
 }
 handlarKrok.person = (s, f, i) => fardPerson(s.varld!, f, i); // följets namn (steg B.39)
-handlarKrok.sorter = s => { const vl = s.varld, h = vl && radNr(vl, vl.huvud); return vl && h ? radGrannar(vl, h).filter(r => r.syn).map(r => radHandlarSort(s, r)) : []; };
+handlarKrok.sorter = s => { const vl = s.varld, h = vl && radNr(vl, hemRad(s)); return vl && h ? radGrannar(vl, h).filter(r => arHuvudby(s) ? r.syn : r.nr !== vl.huvud).map(r => radHandlarSort(s, r)) : []; };
 // lasten ur byns rad (steg 11.6.9, Flera samhällen: Det som kommer till huvudbyn kommer ur en rad): när byn skickar sin handlare
 // dras varorna ur HANDLARVAROR bland det byns tekniker kan göra (sakens tek), högst det byn har över i sakens varugrupp
 // (over, i grundvärde och maten i portioner), och dras ur raden genast; silvret tas ur radens silver. Slumpen är världens

@@ -24,7 +24,7 @@ import { gasterNu, gastLamnar } from './gast';
 import { notis } from './notiser';
 import { kronikaBer } from './historik';
 import { hash3 } from './slump';
-import { DAY, Person, State } from './typer';
+import { DAY, hemRad, Person, State } from './typer';
 import type { Fyllning, MallId } from './berattelser';
 
 export const FANGEVAL = balans('fangeval', {
@@ -48,7 +48,8 @@ const losenVarde = () => FANGEVAL.losen;
 const losenHar = (r: VarldRad) => { const vr = radVaror(r); return Math.floor(r.tal.silver) * grundvarde('silver') + VARUGRUPP_IDS.reduce((a, g) => a + (g === 'mat' ? 0 : vr[g] ?? 0), 0); };
 function losenKan(s: State, p: Person) {
   const h = hemby(s, p), vl = s.varld;
-  if (!h?.r || !vl || vl.huvud === undefined || BYLAGEN[byLage(vl, h.r.nr, vl.huvud)].fejd >= 1) return false;
+  const egen = hemRad(s);
+  if (!h?.r || !vl || egen === undefined || BYLAGEN[byLage(vl, h.r.nr, egen)].fejd >= 1) return false;
   return losenHar(h.r) >= losenVarde();
 }
 // lösen ur hembyn r (steg 15.1.26): först det silver den har, sedan varor ur förrådet i hela saker, ur den grupp den har mest av
@@ -84,7 +85,7 @@ export const FANGERADER = {
     count(s, 'fange_losen_begard');
   } },
   slapps: { namn: 'Släpps', tecken: '🚪', lage: -1, bas: 0, kan: () => true, gor: (s, p) => {
-    const h = hemby(s, p); if (h) klanHandelse(s.varld, h.k, 'slappt');
+    const h = hemby(s, p); if (h) klanHandelse(s, h.k, 'slappt');
     slapps(s, p); count(s, 'fange_slappt_ledare');
     skriv(s, p, `${ledarText(s)} släppte ${p.name}, och ${p.sex === 'k' ? 'hon' : 'han'} går hem.`, 'k_fangeSlappt');
   } },
@@ -93,7 +94,7 @@ export const FANGERADER = {
   } },
   dodas: { namn: 'Dödas', tecken: '⚔️', lage: 1, bas: -0.3, kan: () => true, gor: (s, p) => {
     const h = hemby(s, p), l = ledarenNu(s);
-    if (h) { klanHandelse(s.varld, h.k, 'avrattad'); dodHemma(s, p, l?.id); }
+    if (h) { klanHandelse(s, h.k, 'avrattad'); dodHemma(s, p, l?.id); }
     p.fange = undefined; count(s, 'fange_dodad');
     skriv(s, p, `${ledarText(s)} lät döda fången ${p.name}.`, 'k_fangeDodad');
     gastDor(s, p, 'som fånge');
@@ -145,7 +146,7 @@ function losenSteg(s: State, p: Person) {
 budKrok.losen = (s, bud) => {
   const g = bud.gast!, p = s.people.find(q => q.id === g.losenFor && q.gast && q.died === undefined), betalt = och(gastLamnar(s, bud).map(w => antal(w.n, w.k)));
   if (!p?.fange) return;
-  const h = hemby(s, p); if (h) klanHandelse(s.varld, h.k, 'slappt');
+  const h = hemby(s, p); if (h) klanHandelse(s, h.k, 'slappt');
   p.gast!.losen = undefined; slapps(s, p); count(s, 'fange_losen');
   skriv(s, p, `Ett sändebud betalade ${betalt || 'lösen'} i lösen för ${p.name}, som följer med hem.`, 'k_fangeLosen', { losen: betalt || 'lösen' });
 };
