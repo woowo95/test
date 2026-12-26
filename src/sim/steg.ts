@@ -80,7 +80,7 @@ import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
 import { giftSteg } from './giftermal';
 import { DODSORSAKER, barnMat, birth, birthWish, die, framlingSteg, regulate } from './liv';
 import { MARK, groundOf, growGround, markslag, packGround, tileOf } from './mark';
-import { bynsMitt, iByn, omrade } from './omrade';
+import { bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samtal';
 import { HABIT_FADE, addHabit, stepSeder, updateTags } from './seder';
 import { skrivVanor } from './vanor';
@@ -1588,7 +1588,6 @@ function sakerLasare(s: State, tk: Task): (x: number, y: number) => number {
 }
 // sakerna på marken utan en samlare (för bilden, ui/vaxter.ts och terrang.ts): det som samlas (bär, rötter och svamp) eller grenarna
 const SAMLAR: Record<'samla' | 'grenar', Task> = { samla: { act: 'samla', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, why: '' }, grenar: { act: 'ved', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, why: '' } };
-turKrok.saker = s => sakerLasare(s, SAMLAR.samla); // det samlaren ser när hen väljer plats (pickSpot i minne.ts)
 export const sakerPaMarken = (s: State, slag: 'samla' | 'grenar', x: number, y: number) => sakerPaRutan(s, SAMLAR[slag], x, y);
 export const sakerPa = (s: State, tk: Task, x: number, y: number) => sakerPaRutan(s, tk, x, y).reduce((a, q) => a + q.n, 0);
 // ett plock (steg 9.2.55): en sak tas från rutan, den som det finns mest av. Svarar med slaget, eller undefined om rutan är tom
@@ -1762,13 +1761,22 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
   const i = y * W + x;
   tk.sett = [...(tk.sett ?? []), i].slice(-RUNDA.sett);
   const dr = drag(s, p, tk);
-  if (dr.ut < -RUNDA.hem || tk.until <= s.now + STEG.kvarMin * MIN) { tk.until = s.now; return 1e-3; }
+  if (tk.until <= s.now + STEG.kvarMin * MIN) { tk.until = s.now; return 1e-3; }
+  if (dr.ut < -RUNDA.hem) { hemFranRundan(s, p, tk); return 1e-3; }
   let n = nastaPaStrackan(s, p, tk, x, y);
   // utan något hen vet eller ser går hen vidare ut i det okända bara så länge draget drar utåt (nyfikenheten och modet, minus
   // bördan, behoven, mörkret och kylan); annars hem. Drar det hemåt kostar varje ruta längre bort från byn lika mycket
   if (!n) { platsTom(s, p, tk, x, y); n = nastaMal(s, p, tk, x, y, dr.radsla, dr.ut > 0, Math.max(0, -dr.ut)); }
-  if (n) { tk.tx = n.x + 0.5; tk.ty = n.y + 0.5; tk.hopp = true; } else tk.until = s.now;
+  if (n) { tk.tx = n.x + 0.5; tk.ty = n.y + 0.5; tk.hopp = true; } else hemFranRundan(s, p, tk);
   return 1e-3;
+}
+// hem när det drar hemåt eller inget finns att gå till (Samlandet: Vidare): den som är utanför byn går hem också tomhänt, och väljer nästa sak
+// där, inte på platsen hen just lämnat (steg 16.3.565)
+function hemFranRundan(s: State, p: Person, tk: Task) {
+  tk.until = s.now;
+  if (barHem(tk) || utanforByn(s, p.x, p.y) <= 0) return; // med en börda går hen hem ändå (taskStep)
+  const d = backSpot(s, tk);
+  tk.phase = 'back'; tk.tx = d.x + sida(p, 0.2); tk.ty = d.y + sida(p, -0.2);
 }
 // sträckan (steg 10.2.21): samlaren väljer de rutor med saker hen ser på en gång, närmast först och sedan närmast den förra,
 // högst RUNDA.stracka, och går dem i tur och ordning. En ruta som blivit tom på vägen hoppas över; när sträckan är slut väljs en
