@@ -31,7 +31,7 @@ import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
 import { ageIndex } from './tid';
-import { varnaVikt } from './seder';
+import { varnaVikt, vana } from './seder';
 import { SKOG, stamTill, fallTid, fellingTiles, klyvStam, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, treeSpot, buskBrist } from './skog';
 import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
@@ -658,10 +658,18 @@ export function djurenVantar(s: State, act: Act) {
   if (!arter.length || !Object.values(rad).some(r => r.kravs) || tingOf(s).some(t => rad[t.k])) return 0;
   return PROJEKT_TAL.spel * arter.reduce((v, d) => { const n = djurKvar(s, d); return n > 0 ? v + n * varuVarde(slaktBitar(s, d, ageIndex(s)), 0) : v; }, 0);
 }
+// familjens del av byns timmar i arbetet, efter vad var och en brukar göra (vanorna): ett eget spjut sparar bara tiden familjen själv jagar,
+// inte hela byns. Innan någon har en vana är delen familjens del av folket. Kunden (en tom lista) räknas som byn
+function famDel(s: State, act: Act, fam: readonly number[]) {
+  if (!fam.length) return 1;
+  let egna = 0, alla = 0, n = 0, m = 0;
+  for (const p of living(s)) if (!p.gast) { const v = vana(p, act), min = fam.includes(p.id); alla += v; n++; if (min) { egna += v; m++; } }
+  return alla > 0 ? egna / alla : m / Math.max(1, n);
+}
 // redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde, och djuren som
-// väntar på det. Familjens eget redskap (fam) väger bara tiden som mätts: det som väntar är byns
+// väntar på det. Familjens eget redskap (fam) väger tiden familjen själv lägger på arbetet: det som väntar är byns
 export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => {
-  const andel = sparadAndel(s, act, k, fam), tim = andel > 0 ? fam ? s.arbTim?.[act] ?? 0 : arbTimmar(s, act) : 0;
+  const andel = sparadAndel(s, act, k, fam), tim = andel > 0 ? fam ? (s.arbTim?.[act] ?? 0) * famDel(s, act, fam) : arbTimmar(s, act) : 0;
   return a + tim * andel * PROJEKT_TAL.tidVarde + (fam ? 0 : djurenVantar(s, act));
 }, 0);
 // vikterna räknas en gång i timmen, när arbetstimmarna räknats (TAKTER), eller när någon frågar första gången i timmen
