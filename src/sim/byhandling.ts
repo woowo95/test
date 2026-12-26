@@ -578,6 +578,7 @@ export function farderGar(s: State, vl: Varlden, n: number) {
     if (!f.gar && f.hos === vl.huvud) { if (!folkInne(s, vl, f)) { delete f.hos; vandHem(s, vl, f, fardAntal(f, BYHANDLING.barare)); } continue; } // folket är gäster hos oss, och färden väntar på dem
     for (let t = tb - PERIODER.timme.sek * SEC + bit; t <= tb + 1e-6 && (f.gar || f.hos !== undefined) && f.vg; t += bit) {
       if (t <= f.t0) continue; // har inte gett sig av
+      if (!f.gar && f.hos === vl.huvud) break; // framme hos oss under timmen
       if (!f.gar) { // framme i en by utan mat för vägen hem: de byter, ber och väntar tills ledaren väger att gå (steg 16.3.558)
         if (!fardBehov(s, vl, f, t, bit, true)) break;
         if (!fardStannar(s, vl, f, t, bit)) { f.t2 = t + (f.t1 - f.t0); gaHemNu(s, vl, f, BYHANDLING.barare, t); }

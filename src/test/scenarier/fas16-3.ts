@@ -18640,26 +18640,27 @@ SCENARIER.framme = {
       const till = (rel: number, o: { n?: number; mat?: number; silver?: number; besked?: true; op?: number }) => {
         const s = SIM.cloneState(s0), vl = s.varld!, m = langt[1]!, hu = vl.huvud!, r = SIM.radNr(vl, m.r.nr)!;
         klockan(s, 9); setMat(s, { torrkott: 400 }); SIM.varldTill(s, s.now); vl.budTillHuvud = undefined;
-        const f: SIM.RadFard = { id: 99952, fran: r.nr, till: hu, g: 'mat', n: 0, t0: s.now - m.d * SIM.DAY, t1: s.now, ...o.besked ? { besked: 'besked' as const } : { uppdrag: 99999 } };
+        const f: SIM.RadFard = { id: 99952, fran: r.nr, till: hu, g: 'mat', n: 0, t0: s.now - m.d * SIM.DAY, t1: s.now + HOUR, ...o.besked ? { besked: 'besked' as const } : { uppdrag: 99999 } };
         vl.farder = [f]; SIM.namnFolk(s, vl, f, o.n ?? 1); const folk = [...f.folk!];
         f.pack = { vattensack: 2 * folk.length, ...o.mat ? { torrkott: o.mat } : {} }; f.behov = { matt: 0.6, vatska: 1, ork: 1, fulla: 16 * folk.length, foder: 0 }; if (o.silver) f.silver = o.silver;
-        SIM.gaUt(s, vl, f, r.nr, hu, 'ut'); const rutor = SIM.vagRutor(f.vg!.vag as Parameters<typeof SIM.vagRutor>[0], v.w); f.vg!.pos = rutor.length - 1; f.vg!.ruta = rutor[rutor.length - 1];
+        SIM.gaUt(s, vl, f, r.nr, hu, 'ut'); const rutor = SIM.vagRutor(f.vg!.vag as Parameters<typeof SIM.vagRutor>[0], v.w); f.vg!.pos = rutor.length - 2; f.vg!.ruta = rutor[rutor.length - 2]; // en ruta kvar: färden kommer fram på sin egen väg
         (vl.rel ??= {})[`${hu}>${r.nr}`] = rel; vl.rel[`${r.nr}>${hu}`] = 0;
-        const st0 = { ...s.stat }, nu = (k: string) => (s.stat?.[k] ?? 0) - (st0[k] ?? 0), t0 = s.now, folk0 = r.tal.folk;
-        SIM.fardFramme(s, vl, f, s.now);
-        let gick = 0, pack = 0, hemma = false; const satta = new Set<number>();
+        const st0 = { ...s.stat }, nu = (k: string) => (s.stat?.[k] ?? 0) - (st0[k] ?? 0);
+        let kom = 0, gick = 0, pack = 0, hemma = false, fore = false; const satta = new Set<number>();
         utanHandelser(() => { for (let h = 0; h < 8 * 24 && vl.farder!.includes(f); h++) {
           for (const g of s.people) if (g.gast?.fard === f.id && !satta.has(g.id)) { satta.add(g.id); for (const p of living(s)) SIM.getRel(s, p, g).op = o.op ?? rel; }
           vl.farder = vl.farder!.filter(x => x === f);
           if (f.gar === 'hem') { s.now += HOUR; SIM.varldTill(s, s.now); } else { setMat(s, { torrkott: 400 }); kor(s, 1); } // på vägen hem räcker det med världen
+          if (f.gar !== 'ut') kom ||= s.now;
+          fore ||= f.gar === 'hem' && s.people.some(g => g.gast?.fard === f.id && g.died === undefined); // färden gick utan sitt folk
           if (!gick && f.gar === 'hem') { gick = s.now; pack = SIM.FOOD.reduce((a, k) => a + (f.pack![k] ?? 0), 0); }
           if (!vl.farder!.includes(f)) hemma = !!f.folk?.length && nu('fard svalt ihjäl') === 0;
         } });
-        return { inne: satta.size, fick: nu('gast fick mat'), bytte: nu('gast bytte mat'), tim: gick ? (gick - t0) / HOUR : 0, pack, hemma, dog: folk.length - (hemma ? f.folk!.length : 0), silver: (o.silver ?? 0) - (f.silver ?? 0), folk: r.tal.folk - folk0 };
+        return { inne: satta.size, fick: nu('gast fick mat'), bytte: nu('gast bytte mat'), tim: gick ? (gick - kom) / HOUR : 0, fore, pack, hemma, dog: folk.length - (hemma ? f.folk!.length : 0), silver: (o.silver ?? 0) - (f.silver ?? 0) };
       };
       const text = (x: ReturnType<typeof till>) => `${x.inne} gick in, fick ${x.fick}, bytte till sig ${x.bytte}, gick hem efter ${x.tim.toFixed(0)} timmar med ${x.pack} portioner, ${x.hemma ? 'kom hem' : 'kom inte hem'}, ${x.dog} döda`;
       const van = till(60, { besked: true }), ovan = till(-60, { besked: true }), nog = till(60, { besked: true, mat: 30 }), silver = till(-5, { besked: true, silver: 60, n: 2 }), par = till(60, { n: 2 }), parNog = till(60, { n: 2, mat: 40 });
-      ut.push([`ett bud utan mat till vår by från en by vi är vänner med: ${text(van)}; vi är ovänner: ${text(ovan)}; med mat nog: ${text(nog)}`, van.fick > 0 && van.pack > 0 && van.hemma && van.dog === 0 && ovan.fick + ovan.bytte === 0 && ovan.dog === 1 && nog.fick + nog.bytte === 0 && nog.hemma]);
+      ut.push([`ett bud utan mat till vår by från en by vi är vänner med: ${text(van)}; vi är ovänner: ${text(ovan)}; med mat nog: ${text(nog)}`, van.fick > 0 && van.pack > 0 && van.hemma && van.dog === 0 && [van, ovan, nog, silver, par, parNog].every(x => !x.fore) && ovan.fick + ovan.bytte === 0 && ovan.dog === 1 && nog.fick + nog.bytte === 0 && nog.hemma]);
       ut.push([`två med budet och silver, till bybor som inte ger: ${text(silver)}, för ${silver.silver} silver`, silver.inne === 2 && silver.bytte > 0 && silver.fick === 0 && silver.silver > 0 && silver.dog === 0]);
       ut.push([`två på ett uppdrag i vår by utan mat hem: ${text(par)}; med mat nog går de hem genast (${text(parNog)})`, par.inne === 2 && par.fick > 0 && par.hemma && par.dog === 0 && parNog.inne === 0 && parNog.hemma]);
     }
