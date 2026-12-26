@@ -8,10 +8,13 @@ import { actAv, garAttGora, perBrist, redskapI, vantarVarde, type Om } from './g
 import { karlVantar } from './forradsmal';
 import { ACTS } from './handlingar';
 import { PROJEKT, PROJEKT_LIST, PROJEKT_TAL, vantanKrok } from './projekt';
+import { DJURARTER, djurKvar, slaktBitar } from './redskap';
 import { SAKER } from './saker';
 import { STATIONER, STATION_LIST, StationDef } from './stationer';
+import { ageIndex } from './tid';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { State } from './typer';
+import { varuVarde } from './varde';
 
 // k = det som väntar (projektets id), act = arbetet det är, redskap = redskapen det väntar på (vilket som helst av dem räcker), v = värdet
 export interface Vantar { k: string; act?: string; redskap: readonly string[]; v: number }
@@ -19,6 +22,7 @@ export interface Vantar { k: string; act?: string; redskap: readonly string[]; v
 export const VANTAR: Record<string, (s: State, saknas: readonly (readonly string[])[]) => Vantar[]> = {
   projekt: projektenVantar,
   resor: resornaVantar,
+  djur: djurenVantar,
 };
 
 // kraven i registren: arbetena (kravs i ACTS), stationerna som byggs med ett redskap, det som tillverkas och sakerna som görs med ett.
@@ -51,6 +55,19 @@ function projektenVantar(s: State, saknas: readonly (readonly string[])[]): Vant
 // sina arbetstimmar per dygn, som väger som timmarna ett redskap sparar (redskapVikt)
 function resornaVantar(s: State): Vantar[] {
   return karlVantar(s).map(([k, v]) => ({ k: 'resa', act: 'resa', redskap: [k], v: v * PROJEKT_TAL.tidVarde }));
+}
+
+// djuren som väntar på ett arbete som byn inte kan göra alls (raden i ACTS kräver ett redskap, och byn har inget av dem): det de ger utöver
+// maten när de slaktas (slaktBitar), i silver gånger PROJEKT_TAL.spel som det andra som står på spel (steg 16.3.598). Har byn ett är
+// arbetet inte stoppat, och ett till väger bara tiden
+function djurenVantar(s: State, saknas: readonly (readonly string[])[]): Vantar[] {
+  return [...new Set(DJURARTER.map(d => d.act))].flatMap(act => {
+    const kravs = Object.entries(ACTS[act].redskap ?? {}).filter(([, q]) => q!.kravs).map(([k]) => k);
+    const redskap = saknas.find(r => r.length === kravs.length && r.every(k => kravs.includes(k)));
+    if (!redskap) return [];
+    const v = PROJEKT_TAL.spel * DJURARTER.reduce((a, d) => { const n = d.act === act ? djurKvar(s, d) : 0; return n > 0 ? a + n * varuVarde(slaktBitar(s, d, ageIndex(s)), 0) : a; }, 0);
+    return v > 0 ? [{ k: `djur ${act}`, act, redskap, v }] : [];
+  });
 }
 
 // allt som väntar på redskapen byn saknar, ur alla system

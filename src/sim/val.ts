@@ -76,7 +76,7 @@ import { stadaUppgift, stadaVal } from './stada';
 import { tjaraUppgift, tjaraVal } from './tjara';
 import { ammoFinns } from './strid';
 import { DJURARTER, Djurart, GORS, bitarPerPortion, canProcess, djurKvar, slaktVaror, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
-import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, paVagAv, projektAkut, projektNu } from './projekt';
+import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, paVagAv, projektAkut, projektNu, tingV } from './projekt';
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
 import { GRODOR, type GrodaSlag, beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, mogenKvar, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats, froBrist } from './odling';
@@ -663,7 +663,7 @@ export function arbetsTimme(s: State) {
   for (const id of rutor.keys()) { const h = husById(s, id); if (h) bygg = Math.max(bygg, clamp(fnOf(h).akut?.(s).v ?? 0, 0, 1)); }
   const vantar = r3(FORRAD.behovTomt * Math.max(VAL.akutProjekt * Math.max(projektAkut(s, brist), letaMest(s)?.brist ?? 0, froBrist(s), kolB), bygg));
   // och vad de tekniker byn kan komma på i arbetet öppnar (steg 16.3.552)
-  s.arbBehov = { arb, mal, brist, bv: s.byggV ?? 0, vantar, tek: teknikVarden(s, brist) };
+  s.arbBehov = { arb, mal, brist, bv: s.byggV ?? 0, tv: tingV(s), vantar, tek: teknikVarden(s, brist) };
 }
 // raderna som har arbetare (steg 6.1.13). Maten är flera arbeten (samla, jaga, fiska, fältet) som delar på samma arbetare
 type ArbRad = 'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron';

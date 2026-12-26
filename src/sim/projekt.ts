@@ -572,24 +572,25 @@ KARARBETEN.recept = s => PROJEKT_LIST.flatMap(k => { return PROJEKT[k].kar?.(s) 
 // receptets minuter
 const MED_KO = new Map<string, boolean>();
 koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
-koKrok.vid = (s, k) => {
-  // arbetet som väntar vid stationerna av sorten k, i minuter (steg 12.1.212): för varje projekt som görs där (handlingen i projektets ko)
-  // de omgångar som saknas gånger minuterna, så att tjugo rockar som fattas väger tjugo gånger mer än en
-  const gor = STATIONER[k].gor as readonly string[];
+// arbetet som väntar på handlingarna acts, i minuter. Stationerna frågar för det som görs där, redskapen för det de används till (vantarPa)
+function vantarMin(s: State, acts: readonly string[]) {
+  // för varje projekt som görs med handlingen (projektets ko, steg 12.1.212) de omgångar som saknas gånger minuterna, så att tjugo
+  // rockar som fattas väger tjugo gånger mer än en
   let n = 0;
   for (const g of PROJEKT_LIST) {
     const ko = PROJEKT[g].ko;
-    if (!ko || !gor.includes(ko.act) || !(bristNu(s, g) > 0)) continue; // också en brist som inte går att räkna (NaN) hoppas över
+    if (!ko || !acts.includes(ko.act) || !(bristNu(s, g) > 0)) continue; // också en brist som inte går att räkna (NaN) hoppas över
     n += ko.saknas(s) * ko.min;
   }
   // och djuren som väntar på att slaktas eller rensas där (DJUR i redskap.ts, steg 16.3.159): så många som ligger, delat med hur
   // många som hinns på en timme
-  for (const art of DJURARTER) if (gor.includes(art.act)) n += djurKvar(s, art) / art.timme * 60;
+  for (const art of DJURARTER) if (acts.includes(art.act)) n += djurKvar(s, art) / art.timme * 60;
   // och arbetet som väntar för handlingarna där vars arbete inte är ett projekt (KO i stationfalt.ts, steg 16.3.159): kolet som
   // saknas, det som ska rökas, bröden och dryckerna
-  for (const a of gor) n += KO[a]?.(s) ?? 0;
+  for (const a of acts) n += KO[a]?.(s) ?? 0;
   return n;
-};
+}
+koKrok.vid = (s, k) => vantarMin(s, STATIONER[k].gor);
 // det byns projekt saknar (steg 10.5.17), en gång i timmen (TAKTER): per material det projekten behöver (beh: receptets
 // material för varje projekt med brist, som någon vuxen kan göra nu, och det byggena i budgetens delar med procent över 0
 // saknar, och det de påbörjade stationerna väntar på, steg 16.3.92), det som saknas av det när det byn har dragits av (n) och den största bristen bland projekten som behöver det (b,
@@ -662,8 +663,16 @@ function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
   }
   return Math.max(0, 1 - har / fk);
 }
-// redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde
-export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => a + (s.arbTim?.[act] ?? 0) * sparadAndel(s, act, k, fam), 0) * PROJEKT_TAL.tidVarde;
+// arbetets timmar om dygnet. Mätningen säger bara vad byn lade tid på: ett arbete som kräver ett redskap byn inte har görs inte alls och
+// får noll timmar. Därför räknas också kön, i timmar (vantarMin): det största av de två, eftersom kön görs undan i den tid som mäts
+// (steg 16.3.598)
+const arbTimmar = (s: State, act: Act) => Math.max(s.arbTim?.[act] ?? 0, vantarMin(s, [act]) / 60);
+// redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde.
+// Familjens eget redskap (fam) väger bara tiden som mätts: det som väntar är byns
+export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => {
+  const andel = sparadAndel(s, act, k, fam), tim = andel > 0 ? fam ? s.arbTim?.[act] ?? 0 : arbTimmar(s, act) : 0;
+  return a + tim * andel * PROJEKT_TAL.tidVarde;
+}, 0);
 // Stationen sparar tid på samma sätt (steg 16.3.548): timmarna om dygnet i varje handling som går fortare vid st (fart i STATIONER)
 // gånger den andel av tiden den sparar mot den bästa station byn redan har, eller mot händerna, gånger tidVarde. Läses en gång i
 // timmen av det som väntar på stationerna byn saknar (stationsVantar i stationsvarde.ts)
@@ -778,7 +787,7 @@ arbetsKrok.varde = sakensVarde;
 // det projektet är värt för den som har familjen fam och omtanken om byn om: byns brist gånger omtanken och det egna (vad p och familjen saknar)
 // Byns brist kommer från timräkningen (arbetsTimme i val.ts, steg 6.2.21), så länge den finns
 // Byns brist räknas och sparas bara av klockan (steg 16.3.492): en gång i timmen (arbetsTimme i val.ts) och i nästa slag när något
-// byggts eller en sten brutits sedan dess (bristEfterBygge, en rad i TAKTER). Den som frågar däremellan får bristen som den är nu
+// byggts, en sten brutits eller ett redskap gjorts eller gått sönder sedan dess (bristEfterBygge, en rad i TAKTER). Den som frågar däremellan får bristen som den är nu
 // utan att den sparas, så att ingen börjar ett andra bord samma timme. Slöjdbänkens brist frågar själv efter bristen i det som görs
 // där (koKrok.vid): medan en brist räknas (raknas) svarar bristNu med klockans förra tal, så att frågan inte går runt
 let raknas = false;
@@ -792,8 +801,11 @@ export const bristAlla = (s: State) => {
   for (const k of PROJEKT_LIST) { const b = bristRakna(s, k); if (b > 0) brist[k] = b; }
   return brist;
 };
-const bristGammal = (s: State) => !!s.arbBehov?.brist && s.arbBehov.bv !== (s.byggV ?? 0);
-export function bristEfterBygge(s: State) { if (bristGammal(s)) { const brist = bristAlla(s); Object.assign(s.arbBehov!, { brist, bv: s.byggV ?? 0 }); } }
+// så många ting som tillkommit och försvunnit: ett redskap som gjorts eller gått sönder ändrar bristen och vikten i sin grupp genast, så
+// att nästa av samma sort är värt mindre redan samma timme (steg 16.3.598)
+export const tingV = (s: State) => 2 * (s.nextTing ?? 0) - tingOf(s).length;
+const bristGammal = (s: State) => !!s.arbBehov?.brist && (s.arbBehov.bv !== (s.byggV ?? 0) || s.arbBehov.tv !== tingV(s));
+export function bristEfterBygge(s: State) { if (bristGammal(s)) { if (s.arbBehov!.tv !== tingV(s)) vikterCache.delete(s); const brist = bristAlla(s); Object.assign(s.arbBehov!, { brist, bv: s.byggV ?? 0, tv: tingV(s) }); } }
 export const bristNu = (s: State, k: string) => {
   const sparad = s.arbBehov?.brist;
   if (!sparad) return PROJEKT[k].brist(s);
