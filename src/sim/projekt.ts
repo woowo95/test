@@ -573,18 +573,20 @@ KARARBETEN.recept = s => PROJEKT_LIST.flatMap(k => { return PROJEKT[k].kar?.(s) 
 const MED_KO = new Map<string, boolean>();
 koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
 // arbetet som väntar på handlingarna acts, i minuter. Stationerna frågar för det som görs där, redskapen för det de används till (arbTimmar)
-function vantarMin(s: State, acts: readonly string[], gar?: (projekt: string) => boolean) {
+// gar: bara det som går att göra (projektet, och arbetet med djuren), när frågan gäller ett redskap (koAv i arbetsvantan.ts)
+export interface Gar { projekt: (k: string) => boolean; act: (act: string) => boolean }
+function vantarMin(s: State, acts: readonly string[], gar?: Gar) {
   // för varje projekt som görs med handlingen (projektets ko, steg 12.1.212) de omgångar som saknas gånger minuterna, så att tjugo
   // rockar som fattas väger tjugo gånger mer än en
   let n = 0;
   for (const g of PROJEKT_LIST) {
     const ko = PROJEKT[g].ko;
-    if (!ko || !acts.includes(ko.act) || !(bristNu(s, g) > 0) || gar && !gar(g)) continue; // också en brist som inte går att räkna (NaN) hoppas över
+    if (!ko || !acts.includes(ko.act) || !(bristNu(s, g) > 0) || gar && !gar.projekt(g)) continue; // också en brist som inte går att räkna (NaN) hoppas över
     n += ko.saknas(s) * ko.min;
   }
   // och djuren som väntar på att slaktas eller rensas där (DJUR i redskap.ts, steg 16.3.159): så många som ligger, delat med hur
   // många som hinns på en timme
-  for (const art of DJURARTER) if (acts.includes(art.act)) n += djurKvar(s, art) / art.timme * 60;
+  for (const art of DJURARTER) if (acts.includes(art.act) && (!gar || gar.act(art.act))) n += djurKvar(s, art) / art.timme * 60;
   // och arbetet som väntar för handlingarna där vars arbete inte är ett projekt (KO i stationfalt.ts, steg 16.3.159): kolet som
   // saknas, det som ska rökas, bröden och dryckerna
   for (const a of acts) n += KO[a]?.(s) ?? 0;
@@ -678,8 +680,8 @@ export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => act
   return a + tim * andel * PROJEKT_TAL.tidVarde;
 }, 0);
 // kön till redskapet på samma sätt (steg 16.3.598): mätningen säger bara vad byn lade tid på, och ett arbete som kräver ett redskap byn inte
-// har görs inte alls. gar: bara de projekt som går att göra med redskapet (koAv i arbetsvantan.ts)
-export const koVikt = (s: State, k: string, gar: (projekt: string) => boolean) => actsOf(k).reduce((a, act) => {
+// har görs inte alls. gar: bara det som går att göra med redskapet (koAv i arbetsvantan.ts)
+export const koVikt = (s: State, k: string, gar: Gar) => actsOf(k).reduce((a, act) => {
   const andel = sparadAndel(s, act, k);
   return andel > 0 ? a + vantarMin(s, [act], gar) / 60 * andel * PROJEKT_TAL.tidVarde : a;
 }, 0);

@@ -60,12 +60,13 @@ function resornaVantar(s: State): Vantar[] {
 
 // djuren som väntar på ett arbete som byn inte kan göra alls (raden i ACTS kräver ett redskap, och byn har inget av dem): det de ger utöver
 // maten när de slaktas (slaktBitar), i silver gånger PROJEKT_TAL.spel som det andra som står på spel (steg 16.3.598). Har byn ett är
-// arbetet inte stoppat, och ett till väger bara tiden
+// arbetet inte stoppat, och ett till väger bara tiden. Som för projekten räknas bara det som går att göra när redskapet finns
 function djurenVantar(s: State, saknas: readonly (readonly string[])[]): Vantar[] {
+  const G = garAttGora(s);
   return [...new Set(DJURARTER.map(d => d.act))].flatMap(act => {
     const kravs = Object.entries(ACTS[act].redskap ?? {}).filter(([, q]) => q!.kravs).map(([k]) => k);
     const redskap = saknas.find(r => r.length === kravs.length && r.every(k => kravs.includes(k)));
-    if (!redskap) return [];
+    if (!redskap || !G.actGar(act, { id: `med ${redskap.join()}`, finns: redskap })) return []; // utan slaktbänk hjälper kniven inte
     const v = PROJEKT_TAL.spel * DJURARTER.reduce((a, d) => { const n = d.act === act ? djurKvar(s, d) : 0; return n > 0 ? a + n * varuVarde(slaktBitar(s, d, ageIndex(s)), 0) : a; }, 0);
     return v > 0 ? [{ k: `djur ${act}`, act, redskap, v }] : [];
   });
@@ -79,7 +80,7 @@ export function redskapVantar(s: State): Vantar[] {
 // kön till varje redskap som väger sin tid (koVikt i projekt.ts, steg 16.3.598): arbetet som redan väntar och går att göra med det
 function koAv(s: State): Map<string, number> {
   const G = garAttGora(s), varde = vantarVarde(s);
-  return new Map([...new Set(PROJEKT_LIST.flatMap(k => PROJEKT[k].sparar ?? []))].map(j => [j, koVikt(s, j, k => garMed(G, varde, k, { id: `med ${j}`, finns: [j] }))]));
+  return new Map([...new Set(PROJEKT_LIST.flatMap(k => PROJEKT[k].sparar ?? []))].map((j): [string, number] => { const om = { id: `med ${j}`, finns: [j] }; return [j, koVikt(s, j, { projekt: k => garMed(G, varde, k, om), act: a => G.actGar(a, om) })]; }));
 }
 // summan för varje redskap, eller kön till det när den är mer, med tre decimaler som bristen. Kön och summan är samma väntan i två mått. Det som väntar räknas en gång per redskap, också när flera krav leder till det
 export function arbetsVantan(s: State): Map<string, number> {

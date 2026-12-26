@@ -114,7 +114,9 @@ export function garAttGora(s: State) {
     return alla(rader.map(ks => [ks, 1] as const), om, vag) && (rader.length < 2 || slag.reduce((n, k) => n + har(k), 0) >= rader.length || slag.some(k => kan(k, Infinity, om, vag)));
   };
   const gar = (q: Satt, om?: Om, vag: readonly string[] = []) => q.tek.every(ts => ts.some(t => kanTeknik(t, om))) && alla(q.av, om, vag) && karlGar(q.karl ?? [], om, vag);
-  const projektGar = (k: string, om?: Om, vag: readonly string[] = []) => { const a = actAv(k); return platsFor(a, om, vag) && alla(redskapTill(a), om, vag) && satten(k).some(q => gar(q, om, vag)); };
+  // arbetet act går att göra: stationen och redskapet det kräver finns eller går att få
+  const actGar = (a: string | undefined, om?: Om, vag: readonly string[] = []) => platsFor(a, om, vag) && alla(redskapTill(a), om, vag);
+  const projektGar = (k: string, om?: Om, vag: readonly string[] = []) => { const a = actAv(k); return actGar(a, om, vag) && satten(k).some(q => gar(q, om, vag)); };
   // ett projekt utan recept (malmen, virket, röjningen): uppgiften säger handlingen och platsen när det finns något att göra, och
   // handlingen kan kräva ett redskap
   const uppgiftAct = minne(k => { for (const p of vuxna) { const u = PROJEKT[k].uppgift(s, p); if (u) return u.act; } return ''; });
@@ -127,7 +129,7 @@ export function garAttGora(s: State) {
     if (gor.length) return gor.some(k => projektGar(k, om, vag));
     if (ar_vatska(m) && !karlGar([karFor(m)], om, vag)) return false; // vätskan hämtas i något (mjölken)
     // det ett djur ger: när det slaktas (djuret jagas eller finns i byn), eller medan det lever
-    for (const d of DJURARTER) if ((d.slakt[m] || Object.values(d.vinter ?? {}).includes(m)) && platsFor(d.act, om, vag) && alla(redskapTill(d.act), om, vag) && (kan(d.sak, 1, om, vag) || Object.entries(TAMDJUR as Record<string, TamArt>).some(([a, t]) => t.slaktas === d.sak && tama(a)))) return true;
+    for (const d of DJURARTER) if ((d.slakt[m] || Object.values(d.vinter ?? {}).includes(m)) && actGar(d.act, om, vag) && (kan(d.sak, 1, om, vag) || Object.entries(TAMDJUR as Record<string, TamArt>).some(([a, t]) => t.slaktas === d.sak && tama(a)))) return true;
     if (tamdjurOf(s).some(t => (tamArt(t.art) as unknown as Record<string, unknown>)[m])) return true; // fältet på artens rad heter som saken (ullen, mjölken)
     if (!r || r.tek && !kanTeknik(r.tek, om)) return false;
     if (r.act) return alla(redskapTill(r.act), om, vag) && (!r.av || gar(sakSatt(m), om, vag)); // samlas, jagas, fiskas eller huggs
@@ -138,7 +140,7 @@ export function garAttGora(s: State) {
     if (PROJEKT[m] && !PROJEKT[m].recept) return uppgiftGar(m, om, vag);
     return r.av ? gar(sakSatt(m), om, vag) : r.tid !== undefined;
   }
-  return { klar, kanByggas, satten, kan, projektGar, uppgiftGar, kanTeknik };
+  return { klar, kanByggas, satten, kan, actGar, projektGar, uppgiftGar, kanTeknik };
 }
 // det projektet är värt för den som väntar på något: vikten utan det den ärver (det som väntar på det räknas självt) gånger bristen
 export const vantarVarde = (s: State) => minne(k => { const d = PROJEKT[k], b = d.station ? stationBrist(s, d.arbete!.k as StationSlag, true) : d.brist(s); return b > 0 ? viktNu(s, d, undefined, true) * b : 0; });
