@@ -107,6 +107,7 @@ export function storreKarta(s: State) {
       if (t.sett) t.sett = t.sett.map(ny);
       delete t.pk; // vägen räknas om
       if (t.vatten !== undefined) t.vatten = ny(t.vatten);
+      if (t.ruta !== undefined) t.ruta = ny(t.ruta); // trädet, slyet, stammen eller stubben arbetet gäller (steg 16.3.550)
     }
     for (const l of p.lardomar ?? []) if (l.k !== 'pris' && l.k !== 'ort' && l.k !== 'uppdrag') l.a = omArea(l.a); // priserna gäller en klan och platserna i världen en plats i världen, inte en ruta (steg 10.5.15, 11.4.1)
   }

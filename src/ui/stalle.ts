@@ -134,7 +134,7 @@ export interface FigurLage {
   vand: boolean; // vänd mot arbetet: rörelsen vänder hen inte bort från rutan eller stationen
   iS?: ReturnType<typeof iSangen>; // sängen hen sover i (steg 6.8.5)
 }
-export function figurLage(s: State, l: { x: number; y: number; rikt: Riktning; rorde: boolean; gor?: string; ligger: boolean; sover: boolean }, samRuta?: Set<number>): FigurLage {
+export function figurLage(s: State, l: { x: number; y: number; rikt: Riktning; rorde: boolean; gor?: string; ruta?: number; ligger: boolean; sover: boolean }, samRuta?: Set<number>): FigurLage {
   let { x, y, rikt } = l; const { gor, ligger } = l;
   // vid en bänk med stol (steg 6.8.6): den som arbetar på rutan framför sitter på stolen, vänd mot bänken, med arbetets
   // rörelse i armarna
@@ -145,7 +145,8 @@ export function figurLage(s: State, l: { x: number; y: number; rikt: Riktning; r
   if (st === 'sitta' && rikt === 'bak') rikt = 'fram';
   const liggBild = ligger || st === 'ligga'; // den som vilar utan sittplats ligger på marken i bilden (steg 16.1.12)
   // stå vid arbetet (steg 10.2.78): på en ruta intill arbetsrutan och vänd mot den
-  const va = !liggBild ? vidArbetet(s, gor, x, y, samRuta) : undefined;
+  // ... och den som redan står på en annan ruta än den arbetet gäller (Task.ruta, steg 16.3.550) står kvar där, vänd mot den
+  const va = liggBild ? undefined : gor && l.ruta !== undefined ? { x, y, rikt: mot(l.ruta % W + 0.5 - x, Math.floor(l.ruta / W) + 0.5 - y) } : vidArbetet(s, gor, x, y, samRuta);
   // vänd mot bänken (steg 12.1.154): den som arbetar vid en station är vänd mot den, inte åt det håll hen gick
   const vs = !liggBild && !bank && !va && st !== 'ga' ? vidStationen(s, gor, x, y) : undefined;
   if (vs) rikt = vs.rikt;

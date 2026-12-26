@@ -425,7 +425,7 @@ export function drawPeople(t: number) {
     const gor = tk?.phase === 'do' ? tk.act : undefined;
     const vag = riktning(p.id, q.x, q.y, garNu(s, p, ui.nu, simForra)); // benen bara när platsen i simuleringen ändrats (steg 12.1.129)
     // sitter, ligger, står eller går, var och åt vilket håll (figurLage i ui/stalle.ts, steg 16.3.394); q är platsen i bilden (posOf)
-    const l = figurLage(s, { x: q.x, y: q.y, rikt: vag, rorde: gar(p.id), gor, ligger, sover: sleeping }, samRuta), { st, ligger: liggBild, vand, iS } = l, vidBank = !!l.bank, sitter = st === 'sitta'; // (platsen i bilden: q är posOf)
+    const l = figurLage(s, { x: q.x, y: q.y, rikt: vag, rorde: gar(p.id), gor, ruta: tk?.ruta, ligger, sover: sleeping }, samRuta), { st, ligger: liggBild, vand, iS } = l, vidBank = !!l.bank, sitter = st === 'sitta'; // (platsen i bilden: q är posOf)
     const { x, y } = figurPlats(l, r);
     let rikt = l.rikt;
     // arbetet i bild (steg 5.1.9.4, ui/arbetsbild.ts): rörelsen från sidan, en bild per slag, förskjutet per person

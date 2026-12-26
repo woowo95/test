@@ -81,7 +81,7 @@ import { eldPlats, getMap } from './karta';
 import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
 import { giftSteg } from './giftermal';
 import { DODSORSAKER, barnMat, beskedNar, birth, birthWish, die, framlingSteg, regulate, moteKrok } from './liv';
-import { MARK, groundOf, growGround, markslag, packGround, tileOf } from './mark';
+import { MARK, arbetsRuta, groundOf, growGround, isForest, markslag, packGround, rutMitt, tileOf } from './mark';
 import { bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samtal';
 import { HABIT_FADE, addHabit, stepSeder, updateTags } from './seder';
@@ -95,7 +95,7 @@ import { ACTS, redskapTal, toolRow, vaken } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { arHuvudby, AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4, fragMinne } from './typer';
 import { FOREST, findPath, wear } from './vag';
-import { barKropp, gangKrok, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
+import { annanRuta, barKropp, gangKrok, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
 import { nyttaLagg } from './vagnytta';
 import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor, morktTimme } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor, turenFyllt } from './val';
@@ -298,12 +298,14 @@ const FRAMME: Partial<Record<Act, (s: State, p: Person, t: Task) => boolean>> = 
 };
 // det som händer när en handling är klar
 const KLAR: Partial<Record<Act, Krok>> = {
-  rojaSly: (s, _p, t) => slyRojt(s, t.tx, t.ty), // steg 13.8.16
+  rojaSly: (s, _p, t) => { const m = rutMitt(arbetsRuta(t)); slyRojt(s, m.x, m.y); }, // steg 13.8.16
   trana: (s, p) => tranaKlar(s, p), // passet räknas när det är slut (trana.ts, steg 15.5.1)
   falla: (s, p, t) => { // trädet faller och blir en stam, som huggs till ved
     if (!t.tool) return; // utan yxa står trädet kvar halvfällt, och nästa fällare gör resten
-    fallTanke(s, p, tileOf(t.tx, t.ty)); // långt från byn tänker man på skogsvården (skogsvard.ts, steg 6.5.2)
-    const k = fellTree(s, p, t.tx, t.ty);
+    const i = arbetsRuta(t), m = rutMitt(i); // trädet som valdes, också när hen står på rutan bredvid (steg 16.3.550)
+    if (!isForest(s, i)) return; // trädet är borta: inget är fällt
+    fallTanke(s, p, i); // långt från byn tänker man på skogsvården (skogsvard.ts, steg 6.5.2)
+    const k = fellTree(s, p, m.x, m.y);
     if (k) wearUsed(s, p, 1); // yxan slits för varje träd som faller (steg 2.3.12), också för trä som huggs ur det sedan
   },
   promenad: (s, p, t) => { lookAround(s, p, t.tx, t.ty); tanke(p, 'promenad', s.now); },
@@ -328,7 +330,7 @@ Object.assign(START, {
   tillbehor: (_s, _p, t) => (tillbehorDef(t.tool ?? '')?.min ?? 0) * MIN, // ett tillbehör till en möbel (stationer.ts)
   varda: vardFramme, // vården, eller väntan på avstånd tills faran är borta (halsa.ts)
   vatten: (s, p, t) => { const hm = halMin(s, p, t.tx, t.ty), tid = TORST.fyllSek * SEC + hm * MIN; halVakt.lyss?.(t, hm); halGjort(s, p, t.tx, t.ty); return tid; }, // kärlet fylls (torst.ts), med hålet i isen (is.ts)
-  falla: (s, _p, t) => { const i = tileOf(t.tx, t.ty); return Math.max(0, fallTid(s, i) / redskapTal('falla', t.tool).fart - (s.halvfallt?.[i] ?? 0)); }, // järnyxan fäller fortare (steg 12.2.6)
+  falla: (s, _p, t) => { const i = arbetsRuta(t); return Math.max(0, fallTid(s, i) / redskapTal('falla', t.tool).fart - (s.halvfallt?.[i] ?? 0)); }, // järnyxan fäller fortare (steg 12.2.6)
 } satisfies Partial<Record<Act, (s: State, p: Person, t: Task) => number | undefined>>);
 // att dricka (torst.ts): så länge drycken tar; vid vattnet hackas hålet i isen upp, och snön läggs i en kruka som bärs till elden (steg 10.2.50 och 16.3.211)
 for (const act of DRICKA_ACTS) START[act] = (s, p) => drickMin(s, p, act) * MIN;
@@ -1168,7 +1170,7 @@ function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
   if (tk.stod && tk.hamtad && !blocked(s, Math.floor(tk.stod.x), Math.floor(tk.stod.y))) return tk.stod; // tillbaka med materialet: till rutan där det förra ligger inom räckhåll (steg 16.3.551)
   // bygget: grannrutan till själva byggrutan, inte till platsen intill den (siteOf), så att man står intill väggen (steg 9.2.90)
   const bb = tk.act === 'bygga' ? bitById(s, tk.ref) : undefined;
-  const X = bb ? bb.x : Math.floor(tk.tx), Y = bb ? bb.y : Math.floor(tk.ty);
+  const r = rutMitt(arbetsRuta(tk)), X = bb ? bb.x : Math.floor(r.x), Y = bb ? bb.y : Math.floor(r.y);
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (const [dx, dy] of GRANNAR4) {
     const x = X + dx, y = Y + dy;
@@ -1182,7 +1184,7 @@ function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
 // har p själv ingen väg till lägret? Då går hen rakt över i stället för att avbryta det hen är på väg till
 function avskuren(s: State, p: Person) { const f = eldPlats(s); return !pathFor(s, groundOf(s), p.x, p.y, f.x + 0.5, f.y + 0.5); }
 // valets fråga är gångens (steg 16.3.494): samma mål, samma väg och samma undantag
-gangKrok.nar = (s, p, v, till) => { const m = malFor(s, p, { act: v.act, phase: 'go', tx: till.x, ty: till.y, ref: v.ref, site: v.site } as Task); return !!pathFor(s, groundOf(s), p.x, p.y, m.x, m.y) || avskuren(s, p); };
+gangKrok.nar = (s, p, v, till) => { const m = malFor(s, p, { act: v.act, phase: 'go', tx: till.x, ty: till.y, ruta: annanRuta(v.act, v.spot, till), ref: v.ref, site: v.site } as Task); return !!pathFor(s, groundOf(s), p.x, p.y, m.x, m.y) || avskuren(s, p); };
 // tiden att gå vägen fran–till (ms), ruta för ruta med gångens fart (walk): kroppen, marken, vädret, mörkret och kälken i bördan
 gangKrok.tid = (s, p, fran, till) => {
   const g = groundOf(s), v = pathFor(s, g, fran.x, fran.y, till.x, till.y);

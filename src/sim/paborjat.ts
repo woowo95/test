@@ -7,7 +7,7 @@ import { takeRecipe } from './behov';
 import { BYN } from './egendom';
 import { alive, byId, count, living } from './folk';
 import { put } from './lager';
-import { isForest, tileOf } from './mark';
+import { arbetsRuta, isForest } from './mark';
 import { BORJAD, GORS, borjaTool, minOf, nalFart, slitNal, taNal, toolDone } from './redskap';
 import { fartVid } from './stationer';
 import { harFardighet, kunnaFart } from './kunna';
@@ -79,7 +79,11 @@ function startWork0(s: State, p: Person, tk: Task) {
 }
 // medan man arbetar: arbetet går framåt och det påbörjade slits inte
 export function workHalf(s: State, p: Person, tk: Task, dtSec: number) {
-  if (tk.act === 'falla') { const i = tileOf(tk.tx, tk.ty), h = (s.halvfallt ??= {}); h[i] = (h[i] ?? 0) + dtSec * SEC; return; }
+  if (tk.act === 'falla') { // trädet som valdes, inte rutan man står på (steg 16.3.550); är det borta tar arbetet slut och inget räknas
+    const i = arbetsRuta(tk);
+    if (!isForest(s, i)) { tk.until = s.now; return; }
+    const h = (s.halvfallt ??= {}); h[i] = (h[i] ?? 0) + dtSec * SEC; return;
+  }
   const t = halvById(s, tk.ref);
   if (!t) return;
   const f = fartVid(s, p, tk.act) * nalFart(s, p, tk.act) * kunnaFart(s, p, tk.act, t.halv!.gor) * rivalFlit(p, tk.act); // skickligheten (steg 13.9.8)

@@ -20,6 +20,7 @@ import { ALDER, ageOf, franMitt } from './folk';
 import { kanGa, rorlighetSkador } from './halsa';
 import { yrselFaktor } from './naring';
 import { groundOf, tileOf } from './mark';
+import { ACTS } from './handlingar';
 import { BAR, FOREST, Ground, HIGH, VAG, isSoil, markFart, myrBroms, speedAt } from './vag';
 import { Act, Person, State, W } from './typer';
 import { SAKER } from './saker';
@@ -80,9 +81,15 @@ function barVader(s: State, i: number, snoF: number, lera: number) {
   const g = groundOf(s), sno = snoF < 1 ? 1 - (1 - snoF) * (1 - snoSmalt(s, x, y)) : 1;
   return lera > 0 && isSoil(g.tiles[i]) && g.cover[i] < BAR ? sno * (1 - GANG.leraBroms * lera) : sno;
 }
+// rutan arbetet gäller när den som valdes inte går att stå på och man står på en annan (steg 16.3.550, Task.ruta): för arbetet med det
+// som står på en ruta (vidRutan i ACTS), men inte med ett djur, som följs (hallerDjur)
+export const annanRuta = (act: Act, vald: { x: number; y: number } | undefined, star: { x: number; y: number }) => {
+  const d = ACTS[act], i = vald && d.vidRutan && !d.hallerDjur ? tileOf(vald.x, vald.y) : undefined;
+  return i !== undefined && i !== tileOf(star.x, star.y) ? i : undefined;
+};
 // kan p gå dit uppgiften v går (steg 16.3.494): samma väg som gången söker (walk i steg.ts, satt där), så att valet inte säger ja till
 // en plats som gången avbryter
-export const gangKrok: { nar: (s: State, p: Person, v: { act: Act; ref?: number; site?: { x: number; y: number } }, till: { x: number; y: number }) => boolean;
+export const gangKrok: { nar: (s: State, p: Person, v: { act: Act; ref?: number; site?: { x: number; y: number }; spot?: { x: number; y: number } }, till: { x: number; y: number }) => boolean;
   // tiden (ms) det tar p att gå från fran till till, längs samma väg och med samma fart (steg 16.3.499); Infinity utan väg
   tid: (s: State, p: Person, fran: { x: number; y: number }, till: { x: number; y: number }) => number } = { nar: () => true, tid: () => 0 };
 // farten på rutan i av vägen och vädret (steg 16.3.23 och 16.3.52): på en färdig väg GANG.vagFart, där varken snön eller leran
