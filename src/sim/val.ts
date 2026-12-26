@@ -219,7 +219,7 @@ export const VAL = balans('val', {
   // nyfikenheten och sedvanan) och pyssla med ett eget projekt
   hantSlakt: 1, hantRensa: 0.9, hantTorka: 0.6, hantGrilla: 0.5, hantLara: 0.4, hantForsok: 0.5, hantProjekt: 0.3,
   torkPabud: 0.6, // ledarens påbud om torkat ändrar chansen att torka så mycket (-1 till 1, steg 3.5.2, styre.ts)
-  prospektMin: 0.05, prospektMax: 1.3, // hur mycket platserna ger just nu räknas mellan dessa; det minsta bara när hen inte tror att det finns mat någonstans (steg 16.3.581)
+  prospektMin: 0.05, prospektMax: 1.3, // hur mycket platserna ger just nu räknas mellan dessa; det minsta bara när inget matarbete ger något just nu (steg 16.3.581)
   // fritid (leisure): vikter (ju större desto oftare), u = hur akut byn behöver arbete
   vilaVikt: 2, vilaLat: 0.6, // vila: per saknad vila, plus för den lata ...
   vilaDag: 0.7, // ... och på dagen växer lusten lite i taget när vilan är under detta (steg 13.8.11): vikten är VilaVikt gånger (1 − vilan / VilaDag),
@@ -1779,8 +1779,14 @@ export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: numbe
 // hur mycket mer maten väger när en timme ger lite (steg 16.3.581): ger = det en timme i det bästa matarbetet ger mot en rik trakt (1), tom =
 // hur tomt förrådet är. Vid bufferten räknas hela skillnaden: ger en timme lite kan maten vänta. Den som inget har måste äta ändå, så ju
 // tommare förrådet är, desto mindre spelar det in, och vid ett tomt förråd väger maten hela behovet, som veden gör. Vilket matarbete det
-// blir avgörs som förut av vad vart och ett ger. Finns ingen mat att skaffa ändras inget
+// blir avgörs som förut av vad vart och ett ger. Finns ingen mat att skaffa just nu (ger 0) ändras inget
 export const nodVikt = (ger: number, tom: number) => ger > 0 && ger < 1 ? Math.pow(ger, -tom) : 1;
+// hur stor del av det arbetet w annars ger som går att få just nu: årstiden, inget genom isen utan hål (is.ts), och undefined när vädret
+// stoppar arbetet (inget fiske i storm, steg 6.1.12)
+function delNu(s: State, p: Person, w: Act, ai: number): number | undefined {
+  const d = ACTS[w], vatten = d.vid === 'vatten';
+  return vatten && !vaderTillater(s, 'lugnt') ? undefined : d.sasong![ai] * (vatten && !naSjon(s, p) ? 0 : 1);
+}
 function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: number, fara: Faror) {
   // en försiktig by vill ha större förråd, och ledarens påbud drar åt sitt håll (steg 3.5.2, styre.ts)
   // den som anar en hård vinter vill ha ännu större förråd, mer i en förutseende by (steg 3.8.1, motgang.ts)
@@ -1814,14 +1820,15 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   const radBast = (k: keyof Dag['rad'], act: Act, sc: number, ex = 0) => { const r = rad[k]; if (k === 'mat' ? wFood * sc + ex > wFood * r.sc + (r.ex ?? 0) : sc > r.sc) rad[k] = ex ? { act, sc, ex } : { act, sc }; };
   const samlaV = grundvarde(ACTS.samla.ger!);
   const ppl = living(s);
-  // det hen tror att platserna ger, för matens arbeten. Golvet (prospektMin) gäller bara när hen inte tror att det finns mat någonstans: då
-  // letar hen. Annars gick hen till ett snår hen vet är tomt i stället för att jaga eller fiska (steg 16.3.581)
-  const tror: Partial<Record<Act, number>> = {}, ger: Partial<Record<Act, number>> = {}; for (const w of WORK) if (ACTS[w].resurs) tror[w] = prospectFor(s, p, ACTS[w].resurs as Kind);
-  const tomtOverallt = !Object.values(tror).some(v => v > 0);
+  // det hen tror att platserna ger, och den delen av det som går att få just nu (delNu). Golvet (prospektMin) gäller bara när inget
+  // matarbete ger något just nu: då letar hen. Annars gick hen till ett snår hen vet är tomt i stället för att jaga eller fiska (steg 16.3.581)
+  const tror: Partial<Record<Act, number>> = {}, nu: Partial<Record<Act, number>> = {}, ger: Partial<Record<Act, number>> = {};
+  for (const w of WORK) { nu[w] = delNu(s, p, w, ai); if (ACTS[w].resurs) tror[w] = prospectFor(s, p, ACTS[w].resurs as Kind); }
+  const ingenMat = !WORK.some(w => ACTS[w].behov === 'mat' && (nu[w] ?? 0) > 0 && (tror[w] ?? 1) > 0);
   for (const w of WORK) {
     // behovet, tändmaterialet och vattnet står i handlingens rad (ACTS i handlingar.ts, steg 2.12.3)
-    const d = ACTS[w], need = vikt[d.behov!];
-    if (d.vid === 'vatten' && !vaderTillater(s, 'lugnt')) continue; // inget fiske i storm (steg 6.1.12)
+    const d = ACTS[w], need = vikt[d.behov!], season = nu[w];
+    if (season === undefined) continue; // vädret stoppar det
     const tinder = !!d.tand && wTand > 0;
     // nytta för byn; det platserna har kvar väger också in hur mycket de ger just nu, och att fiske med händerna ger lite
     // den som redan arbetar med raden väger den med platsen där hen står, inte med den bästa hen känner till (steg 15.1.132); en
@@ -1831,8 +1838,8 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // matens rader vägs efter vad en timme ger med gången (steg 15.1.212, mattimme.ts): det byn burit hem per timme i arbetet med
     // redskapet hen tar, mot samlandet med händerna; andra arbeten efter redskapets ger
     const rt = d.behov === 'mat' && d.resurs ? redskapFor(s, p, w, fara) : undefined;
-    const yieldR = !d.resurs ? 1 : clamp(har ?? tror[w]!, tomtOverallt ? VAL.prospektMin : 0, VAL.prospektMax) * (d.vid === 'vatten' && !naSjon(s, p) ? 0 : 1) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara)); // genom isen bara med ett hål (is.ts)
-    const yieldF = tinder ? 1 : yieldR, season = d.sasong![ai];
+    const yieldR = !d.resurs ? 1 : clamp(har ?? tror[w]!, ingenMat ? VAL.prospektMin : 0, VAL.prospektMax) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara));
+    const yieldF = tinder ? 1 : yieldR;
     // maten som har det p eller någon p pratat med saknar är mer värd att hämta, efter hur stor bristen är (onskan, steg 2.6.2, 16.3.403)
     // och efter all mat arbetet ger med redskapet hen tar (matFangst i mattimme.ts)
     const onsk = rt ? onskan(p, matFangst(s, w, rt.tool), s.now) : 1;
@@ -1853,8 +1860,9 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     ger[w] = !d.resurs ? 1 : season * yieldR * onsk;
     radBast(d.behov!, w, ger[w]! * like, ext * like);
   }
-  // matens vikt för alla raderna som ger mat, när förrådet är tomt (nodVikt), och i hur akut byn behöver arbete (burg)
-  const matGer = ger[rad.mat.act] ?? 0, nodBy = nodVikt(matGer, mj.tomBy), nodEgen = nodVikt(matGer, mj.tomEgen), wMat = wBy * nodBy * delas + wEgen * nodEgen * (1 - delas);
+  // matens vikt för alla raderna som ger mat, när förrådet är tomt (nodVikt), och i hur akut byn behöver arbete (burg). Den som bara kan
+  // leta (golvet) har ingen mat att skaffa, och då är vikten som förut
+  const matGer = ingenMat ? 0 : ger[rad.mat.act] ?? 0, nodBy = nodVikt(matGer, mj.tomBy), nodEgen = nodVikt(matGer, mj.tomEgen), wMat = wBy * nodBy * delas + wEgen * nodEgen * (1 - delas);
   burg = Math.max(burg, wMat * matGer * fullVikt(s, p, 'mat'));
   return { best, burg, wBy, wEgen: wEgen * nodEgen, wFood: wMat, egen: mj.egen, fdBy, fdHar: mj.harBy, malBy, wWood, wdBy: vj.by, wdHar: vj.harBy, vedMalBy: vj.malBy, wVedEgen, vedEgen: vj.egen, wTand, rad };
 }
