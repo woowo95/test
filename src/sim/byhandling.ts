@@ -37,7 +37,7 @@ import { Varlden } from './varlden';
 import { DAY, Person, SEC, Stat, State } from './typer';
 import { ledarenNu } from './liv';
 import { overstePrast } from './kyrka';
-import { radHar, gruppAv, radLaggTill, radMarkId, radOverskott, radTaUr, sakGrupp, radGruppPaslag, radTar, radVill, VARUGRUPP_IDS, VarugruppId } from './priser';
+import { enhet, radHar, gruppAv, radLaggTill, radMarkId, radOverskott, radSaker, radTaUr, sakGrupp, radGruppPaslag, radTar, radVill, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { RAD, radDoda, rikMal } from './rad';
 import { KOHANDELSER, laggIKo, periodSlut, PERIODER } from './varldslag';
 import { byPlats } from './landmarken';
@@ -49,7 +49,7 @@ import type { VarldPlats } from './landmarken';
 import { radHor, radKanner } from './ort';
 import { silverKvar } from './gruva';
 import { gruvPlanFor, klunkarAv, vattenSakFor, margAv, RESA, sallskapNu, silverPlan, silverMatKg, tomGruva, vagDygn } from './resa';
-import { anfallUtfall, BYANFALL, enhet, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
+import { anfallUtfall, BYANFALL, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
 import { varldHandelse } from './varldkronika';
 import { flockKrok } from './rovare';
 import { klanDodade, RADER, radKommer, skalAv, type RadSkal } from './rader';
@@ -119,7 +119,7 @@ export const BYHANDLINGAR = {
   // till huvudbyn går med sändebudet (11.6.23)
   gava: {
     namn: 'Gåva',
-    poang: c => { const a = gavaAffar(c); return a ? vanVilja(c, BYHANDLING.gavaMal) * (0.5 + ledDrag(c, 'empati')) * radsla(c) * (1 - c.krig / 2) * Math.min(2, gavaRel(a.n * enhet(a.g)) / BYHANDLING.gavaFull) - BYHANDLING.gavaKostnad : -1; },
+    poang: c => { const a = gavaAffar(c); return a ? vanVilja(c, BYHANDLING.gavaMal) * (0.5 + ledDrag(c, 'empati')) * radsla(c) * (1 - c.krig / 2) * Math.min(2, gavaRel(a.n * enhet(a.g, c.r)) / BYHANDLING.gavaFull) - BYHANDLING.gavaKostnad : -1; },
     gor: c => { const a = gavaAffar(c); if (a) skickaFard(c, a, true); },
   },
   // sändebudet (steg 11.6.23): byn skickar ett bud med ett vänligt besked till en granne den vill stå väl med (mer av en ledare
@@ -136,7 +136,7 @@ export const BYHANDLINGAR = {
   plundra: anfallRad('Plundring', 'plundra', c => {
     const fejd = Math.max(BYLAGEN[byLage(c.vl, c.r.nr, c.mot.nr)].fejd, clamp((-c.rel - BYHANDLING.plundraRel) / BYHANDLING.plundraFull, 0, 1)); // i krig vill byn plundra fullt ut
     const svalt = c.rel < BYHANDLING.plundraVan ? clamp(1 - c.r.tal.mat / Math.max(1, radVill(c.r, 'mat', rikMal(c.r))), 0, 1) : 0;
-    const perP = (q: VarldRad) => q.tal.rikedom / Math.max(1, q.tal.folk);
+    const perP = (q: VarldRad) => radSaker(q) / Math.max(1, q.tal.folk); // husen och varorna: maten vägs i svälten
     const avund = c.rel < BYHANDLING.plundraVan ? clamp((perP(c.mot) / Math.max(1, perP(c.r)) - 1) / BYHANDLING.plundraRik, 0, 1) : 0; // rikedomen lockar också utan fejd (steg B.66), samma mått på båda sidor
     return Math.max(fejd, svalt, avund);
   }),
@@ -294,12 +294,12 @@ function uppdragAffar(c: ByCtx): { id: number; varde: number; dygn: number } | u
 // det vaktade (steg 11.8.13, utlysa.ts): färden tar det stulna i fick och säger om den vann
 export const RADUPPDRAGKROK: { strida?: (s: State, vl: Varlden, f: RadFard, u: import('./uppdrag').Utlyst, fick: Record<string, number>) => boolean } = {};
 function uppdragFardFram(s: State, vl: Varlden, f: RadFard) {
-  const q = byPlats(vl, f.till), fick: Record<string, number> = {};
-  if (!q) return;
+  const q = byPlats(vl, f.till), hem = radNr(vl, f.fran), fick: Record<string, number> = {};
+  if (!q || !hem) return;
   if (f.uppdrag! < 0) { const ruin = ruinRad(vl, q.nr); if (ruin) Object.assign(fick, taRuin(s, vl, ruin, f.t1, BYHANDLING.last, k => grundvarde(k))); }
   else { const u = uppdragNr(vl, f.uppdrag!); if (u && u.mal === q.nr && (uppdragDef(u.k).gor !== 'strida' || RADUPPDRAGKROK.strida?.(s, vl, f, u, fick))) { Object.assign(fick, u.belon); u.belon = {}; avslutaUppdrag(s, vl, u, true); } }
   const byte: Partial<Record<VarugruppId, number>> = {};
-  for (const [k, n] of Object.entries(fick)) { if (k === 'silver') { f.silver = (f.silver ?? 0) + Math.floor(n); continue; } const g = sakGrupp(k); byte[g] = (byte[g] ?? 0) + n * grundvarde(k) / enhet(g); }
+  for (const [k, n] of Object.entries(fick)) { if (k === 'silver') { f.silver = (f.silver ?? 0) + Math.floor(n); continue; } const g = sakGrupp(k); byte[g] = (byte[g] ?? 0) + n * grundvarde(k) / enhet(g, hem); }
   for (const g of Object.keys(byte) as VarugruppId[]) { byte[g] = Math.floor(byte[g]! + 1e-9); if (!byte[g]) delete byte[g]; }
   f.byte = byte;
   count(s, Object.keys(byte).length || f.silver ? 'raduppdrag_klart' : 'raduppdrag_tomt');
@@ -475,7 +475,7 @@ function betalning(s: State, mot: VarldRad, g: VarugruppId): { silver: number; h
   let h: VarugruppId | undefined, hVarde = 0;
   for (const k of VARUGRUPP_IDS) {
     if (k === g) continue;
-    const v = radOverskott(mot, k) * enhet(k) / radGruppPaslag(s, mot, k);
+    const v = radOverskott(mot, k) * enhet(k, mot) / radGruppPaslag(s, mot, k);
     if (v > hVarde) { h = k; hVarde = v; }
   }
   return { silver: mot.tal.silver, h, hVarde: Math.floor(hVarde) };
@@ -498,9 +498,9 @@ export function fardAffar(c: ByCtx): FardAffar | undefined {
     const hemma = radGruppPaslag(s, r, g), dar = radGruppPaslag(s, mot, g, paVag(vl, mot.nr, g)); // mottagarens pris med det som redan är på väg dit
     if (dar <= hemma) continue;
     const b = huvud ? undefined : betalning(s, mot, g), kan = b ? (b.silver + b.hVarde) / dar : BYHANDLING.last; // så mycket grundvärde mottagaren kan köpa (huvudbyn betalar med det den har)
-    const n = Math.floor(Math.min(ov, BYHANDLING.last / enhet(g), kan / enhet(g)));
+    const n = Math.floor(Math.min(ov, BYHANDLING.last / enhet(g, r), kan / enhet(g, r)));
     if (n <= 0) continue;
-    const vinst = n * enhet(g) * (dar - hemma) - kostnad;
+    const vinst = n * enhet(g, r) * (dar - hemma) - kostnad;
     if (!bast || vinst > bast.vinst) bast = { g, n, dygn, vinst };
   }
   return bast;
@@ -614,8 +614,8 @@ const flyttData = (f: RadFard) => { const d: Record<string, number> = {}; if (f.
 function gavaGrupp(s: State, vl: Varlden, r: VarldRad, mot: VarldRad): { g: VarugruppId; n: number } | undefined {
   let bast: { g: VarugruppId; n: number; v: number } | undefined;
   for (const g of VARUGRUPP_IDS) {
-    const n = Math.floor(Math.min(radOverskott(r, g), BYHANDLING.gava / enhet(g)));
-    const v = n * enhet(g) * (mot.nr === vl.huvud ? 1 : radGruppPaslag(s, mot, g, paVag(vl, mot.nr, g)));
+    const n = Math.floor(Math.min(radOverskott(r, g), BYHANDLING.gava / enhet(g, r)));
+    const v = n * enhet(g, r) * (mot.nr === vl.huvud ? 1 : radGruppPaslag(s, mot, g, paVag(vl, mot.nr, g)));
     if (n > 0 && (!bast || v > bast.v)) bast = { g, n, v };
   }
   return bast && { g: bast.g, n: bast.n };
@@ -635,7 +635,7 @@ export function radDjur(s: State, r: VarldRad): TamArtId | undefined {
   return m ? (Object.keys(TAMDJUR) as TamArtId[]).find(a => tamArt(a).styrka && tamArt(a).mark === m) : undefined;
 }
 export function radHandlarSort(s: State, r: VarldRad): string {
-  const per = r.tal.rikedom / Math.max(1, r.tal.folk) / RAD.rikPer, djur = !!radDjur(s, r);
+  const per = radSaker(r) / Math.max(1, r.tal.folk) / RAD.rikPer, djur = !!radDjur(s, r);
   let ut = 'vandrande';
   for (const [id, d] of Object.entries(HANDLARSORTER)) if (per >= d.rik && (!d.djur || djur) && (!d.tek || r.tek.includes(d.tek))) ut = id;
   return ut;
@@ -699,19 +699,19 @@ export function fardFramme(s: State, vl: Varlden, f: RadFard, t: number) {
   else if (f.anfall) { if (r && mot && lever(vl, r)) anfallFram(s, vl, f, r, mot); }
   else if (f.gava && mot && BYSORTER[mot.sort].folk && mot.tal.folk > 0) { // gåvan läggs i förrådet och mottagaren ser bättre på givaren
     radLaggTill(mot, f.g, f.n);
-    if (r) { byHandelse(vl, 'gava', r.nr, mot.nr, gavaRel(f.n * enhet(f.g)) / BYREL.gava); varldHandelse(vl, 'gava', t, { by: r.nr, mot: mot.nr }); } // världens krönika (steg 15.2.5)
+    if (r) { byHandelse(vl, 'gava', r.nr, mot.nr, gavaRel(f.n * enhet(f.g, r)) / BYREL.gava); varldHandelse(vl, 'gava', t, { by: r.nr, mot: mot.nr }); } // världens krönika (steg 15.2.5)
     f.n = 0;
     count(s, 'radgava_fram');
   } else if (!f.besked && mot && BYSORTER[mot.sort].folk && mot.tal.folk > 0) {
     // mottagaren köper det den kan betala med silvret och bytesvaran (steg 16.1.119); resten bärs hem
-    const b = betalning(s, mot, f.g), styck = enhet(f.g) * radGruppPaslag(s, mot, f.g), kopt = Math.min(f.n, Math.floor((b.silver + b.hVarde) / styck)), pris = kopt * styck;
+    const b = betalning(s, mot, f.g), styck = enhet(f.g, r ?? mot) * radGruppPaslag(s, mot, f.g), kopt = Math.min(f.n, Math.floor((b.silver + b.hVarde) / styck)), pris = kopt * styck;
     radLaggTill(mot, f.g, kopt);
     if (f.n > kopt) f.osald = f.n - kopt;
     f.n = 0;
     const sv = Math.min(b.silver, Math.round(pris));
     mot.tal.silver -= sv; f.silver = sv;
     if (b.h && pris - sv >= 1) {
-      const hp = radGruppPaslag(s, mot, b.h), hn = Math.min(Math.max(0, radOverskott(mot, b.h)), Math.floor((pris - sv) * hp / enhet(b.h)));
+      const hp = radGruppPaslag(s, mot, b.h), hn = Math.min(Math.max(0, radOverskott(mot, b.h)), Math.floor((pris - sv) * hp / enhet(b.h, mot)));
       if (hn > 0) { radTaUr(mot, b.h, hn); f.h = b.h; f.hn = hn; }
     }
     if (r) { byHandelse(vl, 'handel', r.nr, mot.nr); byHandelse(vl, 'handel', mot.nr, r.nr); varldHandelse(vl, 'handelsfard', t, { by: r.nr, mot: mot.nr }); }
@@ -769,8 +769,8 @@ export function fardHemma(s: State, vl: Varlden, f: RadFard, t: number) {
 // och bärs hem, och försvararnas syn på anfallarna sjunker för plundringen och för varje dödad
 function anfallFram(s: State, vl: Varlden, f: RadFard, r: VarldRad, mot: VarldRad) {
   if (!BYSORTER[mot.sort].folk || mot.tal.folk <= 0) return; // byn finns inte längre: flocken går hem
-  const hade = VARUGRUPP_IDS.reduce((a, g) => a + radHar(mot, g) * enhet(g), 0); // det byn hade före anfallet (för nöden)
-  const u = anfallUtfall(r, mot, f.anfall!, i => varldSlump(vl, r.nr, f.id, 0x414e + i), enhet);
+  const hade = VARUGRUPP_IDS.reduce((a, g) => a + radHar(mot, g) * enhet(g, mot), 0); // det byn hade före anfallet (för nöden)
+  const u = anfallUtfall(r, mot, f.anfall!, i => varldSlump(vl, r.nr, f.id, 0x414e + i), g => enhet(g, mot));
   count(s, 'radanfall_med', f.anfall! + forsvarare(mot)); // alla som var med, för andelen döda (steg 11.6.19)
   radDoda(r, u.dodaA); radDoda(mot, u.dodaF); resStat(s, 'by:anfall', 'döda', u.dodaA);
   f.anfall! -= u.dodaA; fardDoda(vl, f, u.dodaA, f.t1);

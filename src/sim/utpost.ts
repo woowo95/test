@@ -22,7 +22,7 @@ import { mots } from './byrel';
 import { count } from './folk';
 import { byGrannar } from './grannat';
 import { byPlats, hinder, LandmarkId, LANDMARKEN, laggPlats, varldPlatsNr, VarldPlats } from './landmarken';
-import { radHar, radLaggTill, radOverskott, radRikedomUr, radVaror, sakGrupp, VARUGRUPP_IDS } from './priser';
+import { radHar, radLaggTill, radOverskott, radRikedomUr, radSattMat, radVaror, sakGrupp, VARUGRUPP_IDS } from './priser';
 import { lever, portionerPerDygn, styrkaMal } from './rad';
 import { radNr, tomTal, VarldRad } from './radtal';
 import { grundvarde } from './varde';
@@ -113,7 +113,7 @@ export function nyUtpost(s: State, vl: Varlden, r: VarldRad, p: VarldPlats, t: n
   const u = nyRad(vl, v, r, q, 'utpost', UTPOST.folk, t);
   u.kalla = p.nr;
   const mat = Math.min(r.tal.mat, Math.round(r.tal.mat * UTPOST.folk / Math.max(1, r.tal.folk + UTPOST.folk))); // sin del av maten
-  r.tal.mat -= mat; u.tal.mat = mat;
+  radSattMat(r, r.tal.mat - mat); radSattMat(u, mat);
   varldHandelse(vl, 'utpost', t, { by: r.nr, mot: u.nr, plats: p.nr });
   count(s, 'utpost_ny');
   return u;
@@ -165,7 +165,7 @@ export function nyttHandelslager(s: State, vl: Varlden, r: VarldRad, t: number):
   r.tal.rikedom = radRikedomUr(r); h.tal.rikedom = radRikedomUr(h);
   const e = ledEg(r, t), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt; // maten för tiden lägret står, med moderbyns ledares marginal som en färd (steg 16.1.114)
   const mat = Math.min(r.tal.mat, Math.ceil(HLAGER.folk * HLAGER.dygn * portionerPerDygn() * marg));
-  r.tal.mat -= mat; h.tal.mat = mat;
+  radSattMat(r, r.tal.mat - mat); radSattMat(h, mat);
   laggIKo(vl, q.till!, 'handelslagerSlut', { sak: h.nr });
   varldHandelse(vl, 'handelslager', t, { by: r.nr, mot: h.nr });
   count(s, 'handelslager_ny');

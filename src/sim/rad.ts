@@ -16,8 +16,8 @@
 // Födda räknas med huvudbyns regler för lusten till barn, maten och trängseln (fodVilja och fodslarPerAr i steg.ts, barnMatAv i
 // liv.ts), och döda av ålder och olyckor med RAD.dod. Allt blir hela tal ur det väntade antalet (antalUr).
 //
-// Rikedomen och styrkan (steg 11.3.3) räknas samma timme: rikedomen går mot ett mål som teknikerna sätter (RAD.rikPer per
-// person) och sjunker i nöd, och styrkan går mot folket gånger andelen som kan slåss (RAD.styrka), mer med vapen och sköld.
+// Rikedomen och styrkan (steg 11.3.3) räknas samma timme: rikedomen är husen, varorna och matens värde (radMatVarde i priser.ts, steg
+// 16.3.455). Husen och varorna går mot ett mål som teknikerna sätter (RAD.rikPer per person) och sjunker i nöd, och styrkan går mot folket gånger andelen som kan slåss (RAD.styrka), mer med vapen och sköld.
 // Kunskapen (steg 11.3.9) räknas en gång per dygn (ett år i spelet): varje öppen teknik (byn kan kraven) kommer byn på med
 // chansen ett delat med nivåns mål i testbyarna (TEKTAL.nivaDygn) gånger trögheten (RAD.troghet), mindre i en liten by
 // (folket mot RAD.kunskapFolk). En teknik som en by inom räckhåll kan sprids med RAD.sprid per dygn när byarna mött varandra
@@ -55,7 +55,7 @@ import { varldHandelse } from './varldkronika';
 import { relGlom } from './byrel';
 import { Varlden, varldMark } from './varlden';
 import { DAY, State } from './typer';
-import { RADPRIS, radRikedomUr, radVaror, radVill, VARUGRUPP_IDS, markGrupp } from './priser';
+import { RADPRIS, radRikedomUr, radSattMat, radSattTek, radVaror, radVill, VARUGRUPP_IDS, markGrupp } from './priser';
 
 export const RAD = balans('rad', {
   // maten som håller (steg 15.1.95): så stor del av maten håller i en by som kan torka, röka eller syra, och så många portioner
@@ -77,7 +77,7 @@ export const RAD = balans('rad', {
   dod: 0.04, // så stor del dör av ålder och olyckor per dygn (ett år i spelet)
   startMat: 19, // en ny by har så många dygns mat
   // rikedom och styrka (steg 11.3.3)
-  rikPer: 200, // rikedomen går mot så mycket per person (värdet, som RADTAL.rikedom), gånger 1 + teknikernas rikedom ...
+  rikPer: 45, // husen och varorna går mot så mycket per person (grundvärde; maten räknas för sig), gånger 1 + teknikernas rikedom ...
   rikDygn: 0.5, // ... och kommer så stor del av vägen dit per dygn (ett år i spelet)
   rikNod: 0.02, // en timme i nöd (maten slut) tar så stor del av rikedomen
   styrka: 0.35, // styrkan går mot folket gånger så stor del (de som kan slåss), gånger 1 + teknikernas styrka, högst folket ...
@@ -178,7 +178,7 @@ export function radMat(s: State, vl: Varlden, r: VarldRad, n: number) {
   // kylan i istiden (steg 15.1.77): en del dör efter hur väl byn skyddar sig, elden och teknikernas värme
   if (istid) doda += antalUr((folk - Math.min(folk, doda)) * RAD.kyla / 24 * Math.max(0, 1 - RAD.kylaGrund - tekTillskott(r, 'varme')), varldSlump(vl, r.nr, n, A.kyla));
   r.tal.folk = Math.max(0, folk - Math.min(folk, doda) + fodda);
-  r.tal.mat = Math.min(mat, forradTak(r));
+  radSattMat(r, Math.min(mat, forradTak(r)));
   radHallbar(vl, r, n, t);
   radRikedom(s, vl, r, n, mat === 0);
   r.t = t;
@@ -222,15 +222,15 @@ function kandaKrymper(s: State, vl: Varlden, r: VarldRad) {
   for (const q of borta) skrivDod(k, q.namn, t);
 }
 
-// rikedomens och styrkans mål
+// målet för husen och varorna, och styrkans mål
 export const rikMal = (r: VarldRad) => r.tal.folk * RAD.rikPer * (1 + tekTillskott(r, 'rikedom'));
 // n döda i raden: folket minskar med de döda, och styrkan med lika många men aldrig över folket
 export function radDoda(r: VarldRad, n: number) { r.tal.folk = Math.max(0, r.tal.folk - n); r.tal.styrka = Math.max(0, Math.min(r.tal.styrka - n, r.tal.folk)); }
 export const styrkaMal = (r: VarldRad) => Math.min(r.tal.folk, Math.round(r.tal.folk * (BYSORTER[r.sort].barn ? RAD.styrka : RAD.styrkaUtanBarn) * (1 + tekTillskott(r, 'styrka'))));
 // så stor del av vägen en timme tar, när en hel dygns väg är del
 const perTimme = (del: number) => 1 - (1 - del) ** (1 / 24);
-// en timme: rikedomen går mot teknikernas mål och sjunker i nöd, och styrkan går mot folket
-// rikedomen är husen och tillgången i varje varugrupp (steg 11.6.3, priser.ts): var del går mot sin del av målet, mer i en
+// en timme: husen och varorna går mot teknikernas mål och sjunker i nöd, och styrkan går mot folket
+// det är husen och tillgången i varje varugrupp utom maten (steg 11.6.3, priser.ts): var del går mot sin del av målet, mer i en
 // grupp som byns mark ger mycket av och mindre i en där marken har sällsynt (markGrupp, steg 11.6.7)
 function radRikedom(s: State, vl: Varlden, r: VarldRad, n: number, nod: boolean) {
   const varor = radVaror(r), mal = rikMal(r);
@@ -270,7 +270,7 @@ export function radKunskap(vl: Varlden, r: VarldRad, n: number) {
     if (varldSlump(vl, r.nr, n, K.tappa + i) < RAD.tappa ** kunniga(r.tal.folk, t.niva, kan.size)) bort.add(t.id);
   });
   if (!ny.length && !bort.size) return;
-  r.tek = TEKNIK.map(t => t.id).filter(id => (kan.has(id) && !bort.has(id)) || ny.includes(id));
+  radSattTek(r, TEKNIK.map(t => t.id).filter(id => (kan.has(id) && !bort.has(id)) || ny.includes(id)));
 }
 
 // ---------- tron (steg 11.3.11) ----------

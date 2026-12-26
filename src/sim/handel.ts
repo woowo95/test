@@ -206,7 +206,7 @@ export function handelsMalRakna(s: State) {
 export const handelsTill = (s: State, k: string) => s.handelsMal?.k === k ? s.handelsMal.till : 0;
 
 // sorterna av handlare (steg 4.5.4.16 och 11.6.10): sorten följer hembyn, inte huvudbyn. En by skickar den sista sorten i
-// registret som den har råd med och kan utrusta (radHandlarSort i byhandling.ts): rik är rikedomen per person som andel av
+// registret som den har råd med och kan utrusta (radHandlarSort i byhandling.ts): rik är husen och varorna per person som andel av
 // RAD.rikPer, djur att byns mark ger bete åt dragdjur (radDjur), och tek tekniken byn behöver (packsadeln görs med samma
 // teknik som ryggsäcken; vagnen kommer med 11.11.2). Sorten bestämmer utrustningen (HANDLAR_UTR) och silvret; varorna
 // i HANDLARVAROR är desamma för alla sorter

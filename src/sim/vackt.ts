@@ -14,9 +14,8 @@ import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSla
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar, tingVarde } from './varde';
-import { radVaror, sakerIGrupp, sakGrupp, VARUGRUPP_IDS, VarugruppId } from './priser';
+import { radMatVarde, minnsSlag, radMaten, radSaker, radVaror, sakerIGrupp, sakGrupp, VACKSAK, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { isFood, isTool, SAKER } from './saker';
-import { rattInfo, TILLAGNING } from './ratter';
 import { isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf } from './lager';
 import { newTing, tingOf } from './agande';
 import { planeraHus, platsRunt } from './byggplan';
@@ -40,9 +39,7 @@ import { DAY, HOUR, Person, State, useMap, W } from './typer';
 import { byggLiven } from './vacktliv';
 import { byggRelationer } from './vacktrel';
 import { byggTro } from './vacktro';
-import { byggFalt, faltFron, VACKTDJUR } from './vacktfalt';
-import { faltOf } from './odling';
-import { djurVarde } from './tamdjur';
+import { byggFalt, VACKTDJUR } from './vacktfalt';
 import { byggKronika } from './vacktkronika';
 import { count } from './folk';
 import { KOHANDELSER, laggIKo, PERIODRADER } from './varldslag';
@@ -51,7 +48,7 @@ import { sallskapNu, vackKrok } from './resa';
 import { pair } from './varld';
 import { tomKarta } from './vacktplats';
 import { KARTA } from './kartflytt';
-import { byggMinne, type VacktMinne, type MinnesSak, type MinnesStation, somna, minnsSlag, stationsKrok, vackSlag } from './vacktsomna';
+import { byggMinne, type VacktMinne, type MinnesSak, type MinnesStation, somna, stationsKrok } from './vacktsomna';
 import { byggFasta } from './vacktfasta';
 import { gastSakerhet, larOrt, O_BESOKT, O_KANT, radensPlatser, radKanner } from './ort';
 import { varldPlatsNr } from './landmarken';
@@ -67,8 +64,9 @@ export const VACKT = balans('vackt', {
   kunskap: 0.7, // chansen att en vuxen kan en teknik på nivå 1; varje nivå högre gånger detta igen (steg 11.13.4)
   lar: 6, larVuxen: 20, // åldern då man börjar kunna tekniker och då man kan dem som en vuxen
   skickAr: 0.25, skickBas: 0.4, // färdigheten i teknikens arbete: år över ALDER.skickFran gånger skickAr, gånger skickBas + slumpen
-  stationer: 0.4, // stationerna och möblerna kostar högst så stor del av radens rikedom, i grundvärdet av materialet (steg 11.13.6)
-  matBillig: 20, // räcker inte rikedomen till maten väger en sort högst exp(-20 gånger det den kostar över den billigaste) (steg 16.3.273)
+  stationer: 0.4, // stationerna och möblerna kostar högst så stor del av radens hus och varor, i grundvärdet av materialet (steg 11.13.6)
+  matBillig: 20, // räcker inte rikedomen till maten väger en sort som minst exp(-20 gånger det den kostar över den billigaste) (steg 16.3.273), och kostar maten för lite som mest exp(20 gånger det)
+  husSlitna: 0.2, // räcker radens rikedom inte till husen är de slitna, men aldrig i sämre skick än så här (steg 16.3.455)
   verkstad: 6, // så många gånger prövar byn en verkstad eller en utbyggnad åt en station som inte får plats (steg 16.3.453)
   ort: 0.6, // chansen att en vuxen minns en plats byn känner (steg 11.13.15) ...
   ortBesokt: 0.3, // ... och att den som minns en plats byn besökt själv varit där; annars känner hen den
@@ -126,51 +124,31 @@ export const VACKTVAKT = balans('vacktvakt', {
   rikedom: 0.15, // rikedomen får skilja sig från radens med högst så stor del av den
   mat: 0.1, // maten får vara så stor del mindre än radens, aldrig mer
 });
-// fröna till fälten, i en by som minns sina saker bara så många som den minns av varje slag
-function minnsFron(saker: MinnesSak[] | undefined, fron: { k: string; n: number }[]) {
-  if (!saker) return fron;
-  const har = new Map<string, number>();
-  for (const [k, n] of saker) har.set(k, (har.get(k) ?? 0) + n);
-  return fron.map(({ k, n }) => { const q = Math.min(n, har.get(k) ?? 0); har.set(k, (har.get(k) ?? 0) - q); return { k, n: q }; });
-}
-// värdet av det byn måste ha hur liten radens rikedom än är: husen, fröna till fälten, radens silver, djuren ur sin andel av rikedomen
-// och radens mat i den billigaste sorten byn kan göra. Räknat ur raden, husen och fälten, inte ur de saker som ligger i förrådet.
-// En by som minns sina saker har högst så många frön som den minns (minnetsForrad)
-export function masteHa(b: State, r: VarldRad) {
-  const fron = minnsFron(r.minne?.saker, faltOf(b).map(f => faltFron(b, f))), sorter = matSorter(r);
-  const mat = Math.max(0, r.tal.mat - fron.reduce((a, q) => a + (isFood(q.k) ? q.n : 0), 0)); // frön som är mat är en del av radens mat
-  return rikedomDelar(b).hus + fron.reduce((a, q) => a + q.n * grundvarde(q.k), 0) + Math.floor(r.tal.silver) * grundvarde('silver')
-    + Math.min(djurVarde(b), r.tal.rikedom * VACKTDJUR.andel) + mat * (sorter.length ? Math.min(...sorter.map(grundvarde)) : 0);
-}
-// maten en by minns (steg 16.3.482): portionerna, vad de var värda och vad radens mat är värd nu. Det som är borta var värt som snittet, och
-// det nya är av den billigaste sorten byn kan göra, som i masteHa
-function minnetsMat(r: VarldRad, minne: VacktMinne) {
+// maten en by minns (steg 16.3.482): portionerna och vad de var värda
+function minnetsMat(minne: VacktMinne) {
   let n = 0, varde = 0;
   for (const [k, m, c] of minne.saker ?? []) if (isFood(k)) { n += m; varde += m * c * grundvarde(k); }
-  const sorter = matSorter(r), billigast = sorter.length ? Math.min(...sorter.map(grundvarde)) : 0, nu = Math.floor(r.tal.mat);
-  return { n, varde, billigast, nu: nu < n ? varde * nu / n : varde + (nu - n) * billigast };
+  return { n, varde };
 }
-// det en by som minns sina saker ska vara värd (steg 16.3.482). Radens rikedom ändras av varorna men inte av maten och silvret, som raden har
-// i egna tal, medan byns rikedom räknar med dem. Därför: raden, det byn var värd utöver den förra gången, och värdet av den mat och det
-// silver som kommit eller försvunnit sedan dess. Medan byn sover går radens rikedom mot sitt mål (radRikedom), och skillnaden mellan byn och
-// raden krymper lika fort
+// det en by som minns sina saker ska vara värd (steg 16.3.482). Radens rikedom räknar maten som byns (steg 16.3.455) men inte silvret, som
+// raden har i ett eget tal. Därför: raden, det byn var värd utöver den förra gången, och värdet av det silver som kommit eller försvunnit
+// sedan dess. Medan byn sover går radens hus och varor mot sitt mål (radRikedom), och skillnaden mellan byn och raden krymper lika fort
 const minnsVard = (r: VarldRad) => { const { skillnad, krympt } = minnsUtover(r); return r.tal.rikedom + skillnad - krympt; };
 // skillnaden mellan byn och raden, och så mycket av den som krympt bort medan byn sov
 function minnsUtover(r: VarldRad) {
   const m = r.minne;
   if (!m?.saker || !m.tal) return { skillnad: 0, krympt: 0 };
-  const mat = minnetsMat(r, m), skillnad = (m.over ?? 0) + mat.nu - mat.varde + (Math.floor(r.tal.silver) - Math.floor(m.tal.silver)) * grundvarde('silver');
+  const skillnad = (m.over ?? 0) + (Math.floor(r.tal.silver) - Math.floor(m.tal.silver)) * grundvarde('silver');
   return { skillnad, krympt: skillnad * (1 - (1 - RAD.rikDygn) ** (Math.max(0, r.t - m.t) / DAY)) };
 }
 const delad = (v: number | undefined) => v !== undefined && !Number.isInteger(v);
 export const VACKTVAKTER: { typ: string; fel: (b: State, r: VarldRad, tal: Record<RadtalId, number>) => string | undefined }[] = [
   { typ: 'invånarna', fel: (_b, r, tal) => tal.folk !== Math.max(1, Math.round(r.tal.folk)) ? `${tal.folk} invånare, raden har ${r.tal.folk}` : undefined },
-  // räcker radens rikedom inte till det byn måste ha (masteHa) är byn värd det i stället, och inget mer. Var byn värd mer än raden redan när
-  // den byggdes förra gången får den vara det igen, och inget mer, och mat och silver som kommit eller försvunnit sedan dess räknas med
-  // (minnsVard, steg 16.3.482). Marginalen är alltid av raden
-  { typ: 'rikedomen', fel: (b, r, tal) => {
-    const rad = r.tal.rikedom, minns = minnsVard(r), maste = masteHa(b, r), mal = Math.max(Math.min(rad, minns), maste), kvar = Math.max(rad, minns, maste);
-    return Math.max(mal - tal.rikedom, tal.rikedom - kvar) > rad * VACKTVAKT.rikedom ? `rikedom ${tal.rikedom}, raden har ${rad}${maste > rad ? ` och det byn måste ha är värt ${Math.round(maste)}` : ''}${minns !== rad ? `, och efter det byn minns ska den vara värd ${Math.round(minns)}` : ''}` : undefined;
+  // var byn värd mer än raden redan när den somnade förra gången får den vara det igen, och inget mer, och silver som kommit eller
+  // försvunnit sedan dess räknas med (minnsVard, steg 16.3.482). Marginalen är alltid av raden
+  { typ: 'rikedomen', fel: (_b, r, tal) => {
+    const rad = r.tal.rikedom, minns = minnsVard(r), mal = Math.min(rad, minns), kvar = Math.max(rad, minns);
+    return Math.max(mal - tal.rikedom, tal.rikedom - kvar) > rad * VACKTVAKT.rikedom ? `rikedom ${tal.rikedom}, raden har ${rad}${minns !== rad ? `, och efter det byn minns ska den vara värd ${Math.round(minns)}` : ''}` : undefined;
   } },
   { typ: 'maten', fel: (_b, r, tal) => tal.mat > r.tal.mat || tal.mat < Math.floor(r.tal.mat * (1 - VACKTVAKT.mat)) ? `${tal.mat} portioner, raden har ${r.tal.mat}` : undefined },
   { typ: 'hemmen', fel: b => { const utan = kanTimra(b) ? utanHem(b) : []; return utan.length ? `${utan.length} av ${b.people.length} utan hem: ${utan.map(p => p.name).join(', ')}` : undefined; } },
@@ -412,13 +390,13 @@ export function staende(b: State): MinnesStation[] {
 }
 stationsKrok.staende = staende;
 // slagen som inte står i byn och som någon kan bygga ställs ut, den billigaste först, så länge materialet i alla stationer ryms i
-// VACKT.stationer av radens rikedom. En station som står inne på den allmänna platsen (allmanInne) och inte får plats i något hus får en
+// VACKT.stationer av radens hus och varor. En station som står inne på den allmänna platsen (allmanInne) och inte får plats i något hus får en
 // verkstad, som när byn bygger själv (BYGGNADER.verkstad), och räcker den inte byggs den ut tills stationen får plats. En station med en egen
 // regel för platsen (vaggan i ett sovrum, hyllan på en full
 // hög) väntar på sitt rum: därför ställs det som saknas ut igen när hemmen står och när maten ligger i förrådet (steg 16.3.453)
 function stallUt(b: State, r: VarldRad) {
   const star = staende(b), finns = new Set(star.map(t => t.k));
-  let kvar = r.tal.rikedom * VACKT.stationer - star.reduce((a, t) => a + kostnad(STATIONER[t.k as StationSlag]), 0);
+  let kvar = radSaker(r) * VACKT.stationer - star.reduce((a, t) => a + kostnad(STATIONER[t.k as StationSlag]), 0);
   const slag = GEMENSAMMA().filter(k => !finns.has(k)).sort((a, c) => kostnad(STATIONER[a]) - kostnad(STATIONER[c]) || (a < c ? -1 : 1));
   for (const k of slag) {
     const d: StationDef = STATIONER[k], kr = kostnad(d), p = byggarenAv(b, d);
@@ -510,33 +488,26 @@ function stallPa(b: State, t: Station, at: { x: number; y: number; rot?: 1; inne
 // Varje sak ägs av en vuxen, dragen efter slumpen; redskapen blir ting hos sin ägare. Silvret är radens.
 // En by som minns sina saker (minnesbilden, steg 16.3.482) börjar från dem i stället (minnetsForrad).
 // Delningen (stepDelning) räknas efteråt, som i en by som lever. Raden ändras inte
-// En rätt görs med sin tillagnings teknik (TILLAGNING), och rättens varianter efter hur länge den håller är samma sorts mat: vikten
-// delas på varianterna, så att en sort väger som en sak och rätternas många rader i registret inte tränger undan råvarorna (steg 15.2.12)
-const gorsMed = (k: string) => { const r = rattInfo(k); return r ? Object.values(TILLAGNING).find(t => (t.kategorier as readonly string[]).includes(r.kat))?.tek : SAKER[k]?.skaffa?.tek; };
-const matSort = (k: string) => { const r = rattInfo(k); return r ? `r_${r.huvud}_${r.kat}_${r.niva}` : k; };
-export const VACKSAK = (k: string, tek: Set<string>) => { const t = gorsMed(k); return vackSlag(k) && (!t || tek.has(t)); };
-// vikterna vikt(k) för sorterna l, lagda så att en portion i snitt är värd högst snitt: en sort väger mindre ju dyrare den är,
-// bara så mycket som behövs. Räcker snittet till det som drogs ändå är vikterna oförändrade
+// vikterna vikt(k) för sorterna l, lagda så att en portion i snitt är värd snitt: en sort väger mindre ju dyrare den är, eller mer om det
+// som redan dragits blev billigare än så, bara så mycket som behövs (maten är värd lika mycket som radens, steg 16.3.455)
 function matVikt(l: string[], vikt: (k: string) => number, snitt: number): (k: string) => number {
   const lagst = Math.min(...l.map(grundvarde));
   const v = l.map(k => [vikt(k), grundvarde(k) - lagst] as const);
   const medel = (x: number) => { let n = 0, sum = 0; for (const [w, d] of v) { const e = w * Math.exp(-x * d); n += e; sum += e * d; } return lagst + sum / n; };
-  if (medel(0) <= snitt) return vikt;
-  let lag = 0, hog = VACKT.matBillig;
+  const ner = medel(0) > snitt;
+  let lag = ner ? 0 : -VACKT.matBillig, hog = ner ? VACKT.matBillig : 0;
   for (let i = 0; i < 24; i++) { const m = (lag + hog) / 2; if (medel(m) > snitt) lag = m; else hog = m; }
   return k => vikt(k) * Math.exp(-hog * (grundvarde(k) - lagst));
 }
-// maten byn kan ha: allt ätbart i varugruppen mat som den kan göra
-const matSorter = (r: VarldRad) => { const tek = new Set(r.tek); return sakerIGrupp('mat').filter(k => VACKSAK(k, tek) && isFood(k)); };
 export function byggForrad(b: State, r: VarldRad) {
   const tek = new Set(r.tek), vuxna = b.people.filter(p => ageOf(p, b.now) >= ALDER.vuxen);
   const agare = () => (vuxna.length ? vuxna[Math.floor(rnd(b, 'vackt') * vuxna.length)] : b.people[0])?.id;
-  const varor = radVaror({ ...r, varor: r.varor ? { ...r.varor } : undefined });
+  const maten = radMaten(r), kopia: VarldRad = { ...r, varor: r.varor ? { ...r.varor } : undefined }, varor = radVaror(kopia);
   const ovriga = VARUGRUPP_IDS.filter(g => g !== 'mat'), radSum = ovriga.reduce((a, g) => a + (varor[g] ?? 0), 0);
   // ryms = så många av sorten som får plats i det som är kvar av delen, per = vad en sak tar av den
   const dra = (g: VarugruppId, budget: number, per: (k: string) => number, ryms: (k: string, kvar: number) => number, vikt: (l: string[], kvar: number) => (k: string) => number, drog?: (k: string, n: number) => void) => {
     nyFoljd(b, 'vackt', g); // varje varugrupp för sig: har raden ändrats lite blir förråden nästan desamma, inte helt andra (steg 16.3.453)
-    const l = (g === 'mat' ? matSorter(r) : sakerIGrupp(g).filter(k => VACKSAK(k, tek))).filter(k => per(k) > 0);
+    const l = (g === 'mat' ? [...maten.sorter] : sakerIGrupp(g).filter(k => VACKSAK(k, tek))).filter(k => per(k) > 0);
     while (l.length && budget > 0) { // varje varv tar något ur delen eller stryker en sort som inte ryms
       const w = vikt(l, budget), tot = l.reduce((a, k) => a + w(k), 0);
       let x = rnd(b, 'vackt') * tot, k = l[0];
@@ -550,20 +521,21 @@ export function byggForrad(b: State, r: VarldRad) {
       drog?.(k, n);
     }
   };
-  const mat = matSorter(r), billigast = Math.min(...mat.map(grundvarde)), sorter = new Map<string, number>();
-  for (const k of mat) sorter.set(matSort(k), (sorter.get(matSort(k)) ?? 0) + 1);
-  // ny mat, värd högst varde tillsammans så långt det går: av en sort som är dyrare än den billigaste ryms så många att de andra
+  const billigast = Math.min(...maten.sorter.map(grundvarde));
+  // ny mat, värd varde tillsammans så långt det går och aldrig mer: av en sort som är dyrare än den billigaste ryms så många att de andra
   // portionerna (kvar) har råd att vara av den billigaste
   const draMat = (n: number, varde: number) => dra('mat', n, () => 1, (k, kvar) => Math.min(kvar, grundvarde(k) > billigast ? (varde - kvar * billigast) / (grundvarde(k) - billigast) : kvar),
-    (l, kvar) => matVikt(l, k => (SAKER[k]!.haller ?? 10) / (sorter.get(matSort(k)) ?? 1), varde / kvar), (k, m) => { varde -= m * grundvarde(k); });
+    (l, kvar) => matVikt(l, maten.vikt, varde / kvar), (k, m) => { varde -= m * grundvarde(k); });
   const silver = () => { if (r.tal.silver >= 1) laggIn(b, 'silver', Math.floor(r.tal.silver), agare()); }; // silvret är en del av rikedomen
-  if (r.minne?.saker) { iForradet(() => minnetsForrad(b, r, r.minne!, { varor, ovriga, agare, dra, draMat, silver })); return; }
+  if (r.minne?.saker) { iForradet(() => minnetsForrad(b, r, r.minne!, { varor, hus: kopia.hus!, ovriga, agare, dra, draMat, silver })); return; }
   iLagret(b); // fröna från fälten in i lagret innan de räknas: vid nästa väckning finns lagerplatserna redan, och förråden ska bli desamma (steg 16.3.453)
   silver();
   const redan = stacksOf(b).reduce((a, q) => a + (isFood(q.k) ? q.n : 0), 0); // fröna som är mat (fälten, steg 11.13.20)
   // maten och varorna läggs ut. true = byn byggde ett förrådshus åt dem
   const laggUt = () => {
-    draMat(Math.floor(r.tal.mat - redan), r.tal.rikedom - utlagt(b)); // det maten kan vara värd
+    const n = Math.floor(r.tal.mat - redan);
+    slitHusen(b, utlagt(b) + Math.max(0, n) * billigast - r.tal.rikedom); // räcker det inte ens till den billigaste maten är husen slitna
+    draMat(n, Math.min(radMatVarde(r, n), r.tal.rikedom - utlagt(b))); // maten är värd det radens mat är, eller det rikedomen räcker till när husen och resten står
     if (iLagret(b)) return true;
     stallUt(b, r); // hyllan, som står på en full hög i förrådshuset (steg 16.3.453)
     const kvar = Math.max(0, r.tal.rikedom - utlagt(b)); // det som inte redan står i husen, maten och det andra som lagts ut
@@ -576,11 +548,19 @@ export function byggForrad(b: State, r: VarldRad) {
   for (const a of stackar) put(b, a.k, a.n, a.ag, a.c);
   laggUt();
 }
+// en by som är fattigare än sina hus har slitna hus: skicket i alla väggar och golv sjunker lika mycket, tills husen är värda bort mindre (steg 16.3.455)
+function slitHusen(b: State, bort: number) {
+  const hus = rikedomDelar(b).hus;
+  if (bort <= 0 || hus <= 0) return;
+  const kvar = Math.max(0, 1 - bort / hus);
+  for (const q of bitsOf(b)) q.c = Math.min(q.c, Math.max(VACKT.husSlitna, q.c * kvar));
+  touch(b);
+}
 // förrådet ur minnesbilden (steg 16.3.482): allt byn minns läggs ut, varje hög där den låg och före allt annat, och bara det raden själv
 // ändrats sedan dess (r.tal och r.varor nu mot minnesbildens, som saknar det världen gjort mot byn medan den var väckt) tas bort eller dras nytt. Byns egna värden (djuren, husen och fröna) byggs
 // om ur raden och blir inte exakt desamma. Den skillnaden är ingen förbrukning och tas aldrig ur de andra sakerna: bara den del av radens ändring som djuren och husen själva följt med i räknas dem till godo
 function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
-  varor: Partial<Record<string, number>>; ovriga: VarugruppId[]; agare: () => number | undefined; silver: () => void; draMat: (n: number, varde: number) => void;
+  varor: Partial<Record<string, number>>; hus: number; ovriga: VarugruppId[]; agare: () => number | undefined; silver: () => void; draMat: (n: number, varde: number) => void;
   dra: (g: VarugruppId, budget: number, per: (k: string) => number, ryms: (k: string, kvar: number) => number, vikt: (l: string[], kvar: number) => (k: string) => number) => void;
 }) {
   const { varor, ovriga, agare } = m, tal = minne.tal ?? r.tal, gruppen = (k: string) => ovriga.find(g => g === sakGrupp(k)) ?? 'redskap';
@@ -615,7 +595,7 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
     }
   };
   const mat = minns.filter(([k]) => isFood(k)), saker = ovriga.map(g => ({ g, l: minns.filter(([k]) => !isFood(k) && gruppen(k) === g) }));
-  const { n: matDa, varde: matVardeDa, billigast } = minnetsMat(r, minne);
+  const { n: matDa, varde: matVardeDa } = minnetsMat(minne), maten = radMaten(r), billigast = Math.min(...maten.sorter.map(grundvarde));
   // fröna från fälten läggs i högarna byn minns av dem, hos den som odlar, och de högarna har resten. Hade byn inga frön kvar till en gröda har den
   // det inte nu heller: hushållet skaffar dem som i en by som lever
   const fron = b.stackar ?? [];
@@ -623,13 +603,18 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   for (const q of minns) for (const f of fron) if (f.k === q[0]) { const n = Math.min(f.n, q[1]); hog(q, n, f.ag); f.n -= n; q[1] -= n; }
   const vardeDa = saker.map(({ l }) => summan(l, varde)), sum = vardeDa.reduce((a, n) => a + n, 0); // utöver fröna, som odlarna fått
   // har raden ändrats sedan dess har byn radens mat och silver, annars är maten den som låg där
-  const andrad = r.tal.rikedom !== tal.rikedom || (['mat', 'silver'] as const).some(k => Math.floor(r.tal[k]) !== Math.floor(tal[k]))
+  const dHus = minne.husV !== undefined ? m.hus - minne.husV : 0;
+  const radMatDa = minne.husV !== undefined ? tal.rikedom - minne.husV - Object.values(minne.varor ?? {}).reduce<number>((a, n) => a + n!, 0) : 0; // radens mat när byn somnade, i dess värde då
+  const andrad = dHus !== 0 || radMatDa > 0 && radMatVarde(r) !== radMatDa || (['mat', 'silver'] as const).some(k => Math.floor(r.tal[k]) !== Math.floor(tal[k]))
     || ovriga.some(g => (varor[g] ?? 0) !== (minne.varor?.[g] ?? varor[g] ?? 0)); // (ett byte kan vara lika mycket värt åt båda hållen)
   const matNu = andrad ? Math.floor(r.tal.mat) : Math.min(matDa, Math.floor(r.tal.mat));
-  // de andra sakerna ändras så mycket som raden ändrats. dRik = ändringen av radens rikedom, dVaror = av dess tillgång i en varugrupp och
-  // dHus = av dess hus. egna = så mycket mer det som byggts om (djuren, husen och fröna) är värt nu än när byn somnade
-  const dRik = r.tal.rikedom - tal.rikedom, dVaror = (g: VarugruppId) => (varor[g] ?? 0) - (minne.varor?.[g] ?? varor[g] ?? 0);
-  const dHus = minne.varor ? dRik - ovriga.reduce((a, g) => a + dVaror(g), 0) : 0;
+  // de andra sakerna ändras så mycket som radens ändrats. dVaror = ändringen av radens tillgång i en varugrupp, dHus = av dess hus och
+  // dRik = av båda; maten räknas för sig (steg 16.3.455). egna = så mycket mer det som byggts om (djuren, husen och fröna) är värt nu än när byn somnade
+  const dVaror = (g: VarugruppId) => (varor[g] ?? 0) - (minne.varor?.[g] ?? varor[g] ?? 0);
+  const dRik = dHus + ovriga.reduce((a, g) => a + dVaror(g), 0);
+  // husen är i det skick de var när byn somnade: värda det de var då och det radens hus ändrats sedan dess
+  const husenSom = () => { if (minne.egnaHus !== undefined) slitHusen(b, rikedomDelar(b).hus - Math.max(0, minne.egnaHus + dHus)); };
+  husenSom();
   const d = rikedomDelar(b), fronMat = stacksOf(b).reduce((a, q) => a + (isFood(q.k) ? q.n * q.c * grundvarde(q.k) : 0), 0);
   const egna = d.hus + d.redskap + d.forrad - fronMat - (tal.rikedom + (minne.over ?? 0) - matVardeDa - Math.floor(tal.silver) * grundvarde('silver') - sum);
   // djuren är en andel av radens rikedom, och husen har en egen del i den: så stor del av ändringen kan de ha följt med i, aldrig mer
@@ -641,9 +626,15 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   nyFoljd(b, 'vackt', 'minnet mat');
   const nya = Math.max(0, matNu - matDa), borta = Math.max(0, matDa - matNu);
   const matKvar = matDa - borta, bytbar = matDa > 0 ? matKvar * (matVardeDa / matDa - billigast) : 0, brist = Math.max(0, -rum - sum);
-  const bytt = brist > 0 && bytbar > 0 ? Math.min(matKvar, Math.ceil(matKvar * brist / bytbar)) : 0;
-  lagg(mat, borta + bytt, ett);
-  if (nya || bytt) m.draMat(nya + bytt, (nya + bytt) * billigast);
+  // maten byn har kvar ska ha ändrats lika mycket i värde som radens: har en portion av den blivit värd mer (byn har lärt sig laga den) eller
+  // var byns billigare än radens har byn bytt så många av portionerna den har kvar mot bättre eller sämre (steg 16.3.455)
+  const perDa = matDa > 0 ? matVardeDa / matDa : 0, dMat = andrad && radMatDa > 0 ? radMatVarde(r) - radMatDa - radMatVarde(r, nya) + borta * perDa : 0;
+  const netto = (Math.abs(dMat) > maten.pris ? dMat : 0) - brist, battre = netto > 0 && maten.pris > perDa ? Math.min(matKvar, Math.round(netto / (maten.pris - perDa))) : 0;
+  const bytt = netto < 0 && bytbar > 0 ? Math.min(matKvar, Math.ceil(matKvar * -netto / bytbar)) : 0;
+  if (netto < 0) slitHusen(b, -netto - Math.max(0, bytbar)); // räcker inte det heller är husen slitna
+  const byts = Math.max(bytt, battre);
+  lagg(mat, borta + byts, ett);
+  if (nya || byts) m.draMat(nya + byts, radMatVarde(r, nya) + (bytt ? bytt * billigast : radMatVarde(r, battre)));
   // de andra sakerna: varugrupperna så som radens tillgång ändrats, och tillsammans så mycket som det finns rum för
   const har = saker.map(({ g }, i) => Math.max(0, vardeDa[i] + dVaror(g) * (1 - djurDel))), harSum = har.reduce((a, n) => a + n, 0);
   const ska = Math.max(0, sum + rum), radSum = ovriga.reduce((a, g) => a + (varor[g] ?? 0), 0);
@@ -652,6 +643,7 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   m.silver();
   iLagret(b);
   stallUt(b, r); // hyllan, som står på en full hög i förrådshuset (steg 16.3.453)
+  husenSom(); // (ett hus som byggts åt stationerna eller förrådet hör till husen raden har)
   saker.forEach(({ g }, i) => { const n = mal[i] - vardeDa[i]; if (n > 1e-6) m.dra(g, n, grundvarde, (k, v) => v / grundvarde(k), () => () => 1); });
   iLagret(b);
 }

@@ -20,7 +20,7 @@ import { SAKER } from './saker';
 import { grundvarde } from './varde';
 import { kladAv, PLAGG } from './klader';
 import { EFTERSTEG } from './varldslag';
-import { radHar, RADPRIS, VARUGRUPP_IDS, VarugruppId } from './priser';
+import { enhet, radHar, radSaker, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { VarldRad } from './radtal';
 import { antalUr } from './varldslag';
 
@@ -30,7 +30,7 @@ export const BYANFALL = balans('byanfall', {
   // försvararnas skydd: de slåss hemma, vid husen och med det de har till hands. Hemmafördelen är liten (1,2): försvaret ska bara
   // påverka lite, så att det som avgör ett anfall är antalet och utrustningen på båda sidor och hur många som är hemma, inte att man slåss hemma
   hemma: 1.2,
-  utrDel: 1.5, // utrustningen var och en har (steg 15.1.152): vapen och skydd värda högst så många gånger rikedomen per person
+  utrDel: 1.5, // utrustningen var och en har (steg 15.1.152): vapen och skydd värda högst så många gånger husen och varorna per person
   kastDel: 0.3, // så stor del av ett gäng från en by som kan göra bågar eller slungor bär dem (steg 15.1.153)
   antalVikt: 1.2, // en flocks styrka är värdet per person gånger antalet upphöjt till detta: många kan gå flera mot en
   dod: 0.03, // så stor del av förlorarna dör (de flesta flyr eller skadas, som i testbyarnas strider med rövare)
@@ -96,7 +96,7 @@ export function utrustningFor(tek: readonly string[], budget: number): RadUtr {
   m.set(b, u);
   return u;
 }
-export const radBudget = (r: VarldRad) => r.tal.rikedom / Math.max(1, r.tal.folk) * BYANFALL.utrDel;
+export const radBudget = (r: VarldRad) => radSaker(r) / Math.max(1, r.tal.folk) * BYANFALL.utrDel;
 export const radUtrustning = (r: VarldRad) => utrustningFor(r.tek, radBudget(r));
 // det bästa vapnet att kasta eller skjuta med som byn r kan göra och har råd med (bågen, slungan), om något
 export function radKastvapen(r: VarldRad): Vapen | undefined {
@@ -131,8 +131,7 @@ export const flockStorlek = (r: VarldRad, ute = 0, mot?: VarldRad) => {
   return Math.min(n, Math.max(BYANFALL.minst, kraft, bara));
 };
 // det som finns att ta i byn f (grundvärde, högst BYANFALL.byte av varje grupp)
-export const enhet = (g: VarugruppId) => g === 'mat' ? RADPRIS.portion : 1; // en enhet i gruppens tillgång, i grundvärde
-export const bytesVarde = (f: VarldRad) => VARUGRUPP_IDS.reduce((x, g) => x + radHar(f, g) * enhet(g) * BYANFALL.byte, 0);
+export const bytesVarde = (f: VarldRad) => VARUGRUPP_IDS.reduce((x, g) => x + radHar(f, g) * enhet(g, f) * BYANFALL.byte, 0);
 // det bytet är värt för n anfallare (steg 12.1.21): det de bär, och det som finns över det lockar ändå, långsammare ju mer det är
 export function lockVarde(f: VarldRad, n: number) {
   const tak = n * BYANFALL.bar, b = bytesVarde(f);

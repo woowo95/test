@@ -39,7 +39,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -4449,7 +4449,7 @@ SCENARIER.dragrad = {
       const paMark = (m: SIM.MarkId) => { v.mark[r.y! * v.w + r.x!] = SIM.MARK_IDS.indexOf(m); return SIM.radDjur(s, r); };
       const berg = paMark('berg'), slatt = paMark('slatt'), skog = paMark('skog'), myr = paMark('myr');
       paMark('berg');
-      r.tal.rikedom = Math.round(1.2 * SIM.RAD.rikPer * Math.max(1, r.tal.folk)); r.tek = [...new Set([...r.tek, 'ryggsack'])];
+      sattSaker(r, 1.2 * SIM.RAD.rikPer * Math.max(1, r.tal.folk)); r.tek = [...new Set([...r.tek, 'ryggsack'])];
       const sort = SIM.radHandlarSort(s, r);
       const over = () => 10000, l = SIM.packaRad(SIM.cloneState(s).varld!.rader!.find(x => x.nr === r.nr)!, () => 0.5, over, sort, SIM.radDjur(s, r));
       const jakBar = SIM.utrVikt('packdjur', art('jak')), oxeBar = SIM.utrVikt('packdjur', 'oxe');
@@ -4460,7 +4460,7 @@ SCENARIER.dragrad = {
       const vacka = (fordon: boolean) => {
         const t = SIM.createState(6, Date.UTC(2026, 0, 1)), tvl = t.varld!;
         const q = tvl.rader!.filter(x => x.sort === 'by' && SIM.lever(tvl, x)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
-        q.tal.folk = 24; q.tal.rikedom = 6000; q.tal.mat = 1200;
+        q.tal.folk = 24; sattSaker(q, 6000, 1200);
         const fordonTek = new Set(SIM.SAK_LIST.filter(k => SIM.SAKER[k]!.fordon).map(k => SIM.SAKER[k]!.skaffa?.tek).filter(Boolean) as string[]);
         q.tek = Object.values(SIM.TEK).filter(x => x.niva <= 3).map(x => x.id).filter(x => fordon || !fordonTek.has(x));
         if (fordon) q.tek = [...new Set([...q.tek, ...fordonTek, 'staket'])]; else q.tek = [...new Set([...q.tek, 'staket'])];
@@ -8400,15 +8400,17 @@ SCENARIER.snoresa = {
 // den väckta byns vakt (steg 16.3.273): grannbyn med mest folk väcks som olika rader, och sedan görs det fel som vakten ska se
 SCENARIER.vacktvakt = {
   lang: true,
-  text: 'Steg 16.3.273: vakten för den väckta byn. När vackBy har byggt byn jämförs den med raden: invånarna är radens antal, rikedomen och maten ligger nära raden, alla har ett hem om byn kan bygga hus, och alla resurser är hela. En rätt byggd by larmar inte, inte heller en liten by med mycket mat och lite rikedom, en stor by med ett stort matförråd, en by som inte kan bygga hus eller en by som väcks igen med fler invånare. En by där ett hem tagits bort efter bygget larmar, en by som fått fler saker än raden är värd larmar, och varje annat fel larmar för sig',
+  text: 'Steg 16.3.273 och 16.3.455: vakten för den väckta byn. När vackBy har byggt byn jämförs den med raden: invånarna är radens antal, rikedomen och maten ligger nära raden, alla har ett hem om byn kan bygga hus, och alla resurser är hela. En rätt byggd by larmar inte, inte heller en ung by med mat för mer än hela resten av sin rikedom, en liten by med mycket mat och få saker, en stor by med ett stort matförråd, en by som inte kan bygga hus eller en by som väcks igen med fler invånare. En by där ett hem tagits bort efter bygget larmar, en by som fått fler saker än raden är värd larmar, och varje annat fel larmar för sig',
   kor: () => {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
     const r = vl.rader!.filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
     const niva = (n: number) => Object.values(SIM.TEK).filter(t => t.niva <= n).map(t => t.id);
     const hord: string[] = [], lyss0 = SIM.vacktLarm.lyss, raknat = () => s.stat?.vackt_larm ?? 0;
     SIM.vacktLarm.lyss = typ => { hord.push(typ); };
-    const vack = (tal: Partial<typeof r.tal>, tek: string[]) => {
-      Object.assign(r.tal, tal); r.tek = tek; delete r.varor; delete r.hus; delete r.minne;
+    // saker = värdet av radens hus och varor; rikedomen är de och maten
+    type Tal = { folk?: number; saker?: number; mat?: number; silver?: number };
+    const vack = ({ saker, mat, ...tal }: Tal, tek: string[]) => {
+      Object.assign(r.tal, tal); r.tek = tek; delete r.minne; sattSaker(r, saker ?? SIM.radSaker(r), mat);
       hord.length = 0;
       const fore = raknat(), b = SIM.vackBy(s, r.nr)!, l = SIM.lasRad(b);
       return { b, larm: [...hord], n: raknat() - fore, text: `${l.folk} av ${r.tal.folk} invånare, rikedom ${l.rikedom} av ${r.tal.rikedom}, mat ${l.mat} av ${r.tal.mat}, ${SIM.housesOf(b).length} hus` };
@@ -8424,31 +8426,31 @@ SCENARIER.vacktvakt = {
     const dyrast = SIM.SAK_LIST.filter(k => SIM.VACKSAK(k, new Set(r.tek)) && !SIM.isFood(k) && !SIM.SAKER[k]!.redskap && SIM.grundvarde(k) < 50).sort((a, c) => SIM.grundvarde(c) - SIM.grundvarde(a))[0];
     const merSaker = (b: SIM.State, del: number) => { SIM.lagerNy(b); SIM.laggIn(b, dyrast, Math.ceil(r.tal.rikedom * del / SIM.grundvarde(dyrast)), SIM.living(b)[0].id); SIM.changed(b); };
     // byn byggs med de här talen och får 20 och sedan 50 % av radens rikedom i saker för mycket, och byggs om med en byggare som lägger dit dem
-    const forRik = (tal: Partial<typeof r.tal>, tek: string[]) => {
+    const forRik = (tal: Tal, tek: string[]) => {
       const v = vack(tal, tek), rad = r.tal.rikedom, l = SIM.lasRad(v.b).rikedom;
       SIM.useMap(v.b);
-      const maste = SIM.masteHa(v.b, r), ratt = vakt(v.b);
-      const efter = [0.2, 0.3].map(del => { merSaker(v.b, del); return { larm: vakt(v.b), n: SIM.lasRad(v.b).rikedom, golv: SIM.masteHa(v.b, r) }; });
+      const ratt = vakt(v.b);
+      const efter = [0.2, 0.3].map(del => { merSaker(v.b, del); return { larm: vakt(v.b), n: SIM.lasRad(v.b).rikedom }; });
       SIM.useMap(s);
       let inne: ReturnType<typeof vack>;
       SIM.BYGGARE.push({ namn: 'prov', bygg: x => { merSaker(x, 0.2); } });
       try { inne = vack({}, r.tek); } finally { SIM.BYGGARE.pop(); }
       return {
-        v, text: `raden ${rad}, byn ${l}, det byn måste ha ${Math.round(maste)}`, over: maste > rad,
+        v, text: `raden ${rad}, varav maten ${SIM.radMatVarde(r)}, och byn ${l}`,
         delar: `${efter.map(d => `rikedom ${d.n}: ${d.larm.join(', ') || 'tyst'}`).join('; ')}; i bygget ${inne.text}: ${inne.larm.join(', ') || 'tyst'}`,
-        nara: !ratt.length && !v.larm.length && Math.abs(l - Math.max(rad, maste)) <= rad * 0.15,
-        larmar: efter.every((d, i) => d.n >= l + rad * [0.2, 0.5][i] * 0.9 && Math.round(d.golv) === Math.round(maste) && d.larm.length === 1 && d.larm[0] === 'rikedomen') && inne.n === 1 && inne.larm[0].endsWith('rikedomen'),
+        nara: !ratt.length && !v.larm.length && Math.abs(l - rad) <= rad * 0.15,
+        larmar: efter.every((d, i) => d.n >= l + rad * [0.2, 0.5][i] * 0.9 && d.larm.length === 1 && d.larm[0] === 'rikedomen') && inne.n === 1 && inne.larm[0].endsWith('rikedomen'),
       };
     };
     try {
-      const ung = forRik({}, r.tek), egen = ung.v, rikBy = forRik({ folk: 24, rikedom: 9000, mat: 1200, silver: 0 }, niva(3)), fattig = vack({ folk: 9, rikedom: 5400, mat: 2800, silver: 0 }, niva(3)), stor = vack({ folk: 33, rikedom: 15700, mat: 7200, silver: 60 }, niva(3));
-      const utanHus = vack({ folk: 6, rikedom: 600, mat: 120, silver: 0 }, SIM.startTek());
+      const ung = forRik({}, r.tek), egen = ung.v, ungMat = SIM.radMatVarde(r) / r.tal.rikedom, rikBy = forRik({ folk: 24, saker: 6000, mat: 1200, silver: 0 }, niva(3)), fattig = vack({ folk: 9, saker: 650, mat: 2800, silver: 0 }, niva(3)), stor = vack({ folk: 33, saker: 3500, mat: 7200, silver: 60 }, niva(3));
+      const utanHus = vack({ folk: 6, saker: 300, mat: 120, silver: 0 }, SIM.startTek());
       // byn somnar och väcks igen med fler invånare: husen ur minnesbilden räcker inte till alla
-      Object.assign(r.tal, { folk: 24, rikedom: 6000, mat: 1200, silver: 0 }); r.tek = niva(3); delete r.varor; delete r.hus; delete r.minne;
+      Object.assign(r.tal, { folk: 24, silver: 0 }); r.tek = niva(3); sattSaker(r, 3000, 1200); delete r.minne;
       SIM.vackTest(s, r.nr); SIM.vackTest(s, r.nr); r.tal.folk = 30; hord.length = 0;
       const igen = SIM.vackTest(s, r.nr)!, igenLarm = [...hord], igenHus = SIM.housesOf(igen).length, igenFolk = igen.people.length;
       SIM.vackTest(s, r.nr);
-      const b = vack({ folk: 24, rikedom: 6000, mat: 1200, silver: 40 }, niva(3)).b;
+      const b = vack({ folk: 24, saker: 3000, mat: 1200, silver: 40 }, niva(3)).b;
       SIM.useMap(b);
       const ratt = vakt(b), tal = SIM.lasRad(b);
       const andrat = (k: 'folk' | 'rikedom' | 'mat', n: number) => vakt(b, { ...tal, [k]: Math.round(n) });
@@ -8463,12 +8465,12 @@ SCENARIER.vacktvakt = {
       try { fel = vack({}, r.tek); } finally { SIM.BYGGARE.pop(); }
       const bara = (l: string[], typ: string) => l.length === 1 && l[0] === typ;
       return [
-        [`byn som raden är, en ung by med mat för mer än hela sin rikedom, larmar inte (${egen.text}${egen.larm.length ? `; ${egen.larm.join(', ')}` : ''})`, !egen.larm.length && egen.n === 0],
-        [`en ung by vars mat, hus, utsäde och djur är värda mer än radens rikedom är värd just det (${ung.text})`, ung.over && ung.nara],
-        [`och har den saker därutöver larmar den (${ung.delar})`, ung.larmar],
-        [`en by med mer rikedom än det den måste ha är så rik som raden (${rikBy.text})`, !rikBy.over && rikBy.nara],
+        [`byn som raden är, en ung by vars mat är värd det mesta av rikedomen, larmar inte (${egen.text}${egen.larm.length ? `; ${egen.larm.join(', ')}` : ''})`, !egen.larm.length && egen.n === 0 && ungMat > 0.5],
+        [`den är så rik som raden, utan undantag (${ung.text})`, ung.nara],
+        [`och har den fler saker än så larmar den (${ung.delar})`, ung.larmar],
+        [`en by med många saker är så rik som raden (${rikBy.text})`, rikBy.nara],
         [`och har den fler saker än så larmar den (${rikBy.delar})`, rikBy.larmar],
-        [`en liten by med mycket mat och lite rikedom larmar inte (${fattig.text}${fattig.larm.length ? `; ${fattig.larm.join(', ')}` : ''})`, !fattig.larm.length],
+        [`en liten by med mycket mat och få saker larmar inte (${fattig.text}${fattig.larm.length ? `; ${fattig.larm.join(', ')}` : ''})`, !fattig.larm.length],
         [`en stor by med ett stort matförråd larmar inte (${stor.text}${stor.larm.length ? `; ${stor.larm.join(', ')}` : ''})`, !stor.larm.length],
         [`en by som inte kan bygga hus larmar inte (${utanHus.text}${utanHus.larm.length ? `; ${utanHus.larm.join(', ')}` : ''})`, !utanHus.larm.length && SIM.housesOf(utanHus.b).length === 0],
         [`en by som väcks igen med fler invånare än den hade larmar inte (${igenFolk} invånare, ${igenHus} hus${igenLarm.length ? `; ${igenLarm.join(', ')}` : ''})`, igenFolk === 30 && !igenLarm.length],
@@ -11310,7 +11312,7 @@ SCENARIER.vackthusreg = {
       const s = SIM.cloneState(grund.s), r = SIM.radNr(s.varld!, grund.r.nr)!;
       const tek = new Set([...Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id), ...(v.med ?? []).flatMap(med)]);
       r.tek = [...tek].filter(id => !med(id).some(k => v.utan?.includes(k)));
-      Object.assign(r.tal, { folk: 24, rikedom: 6000, mat: 1200 }); delete r.minne;
+      r.tal.folk = 24; sattSaker(r, 6000, 1200); delete r.minne;
       for (let i = 0; i < 40 && SIM.kalender(SIM.vacktGrund(s, r)).ai !== v.ai; i++) s.now += SIM.DAY;
       return { s, r, b: SIM.vackBy(s, r.nr)! };
     };
@@ -11367,11 +11369,11 @@ SCENARIER.vacktdjur = {
     const grund = SIM.cloneState(testBy(3)), vl = grund.varld!;
     const nr = (vl.rader ?? []).filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q)).slice(0, 12).map(q => q.nr);
     // byn väcks med byggarna till och med fälten (djuren), eller hel; drag = så många slag ur följden före djuren, så att samma by kan prövas flera gånger
-    const vack = (n: number, kanBur: boolean, hel = false, rikedom = 4000, drag = 0) => {
+    const vack = (n: number, kanBur: boolean, hel = false, saker = 4000, drag = 0) => {
       const s = SIM.cloneState(grund), r = SIM.radNr(s.varld!, n)!;
       const tek = new Set([...Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id), ...med(bur)]);
       r.tek = [...tek].filter(id => kanBur || !med(id).includes(bur));
-      Object.assign(r.tal, { folk: 20, rikedom, mat: 1000 }); delete r.minne;
+      r.tal.folk = 20; sattSaker(r, saker, 1000); delete r.minne;
       if (hel) return { s, r, b: SIM.vackBy(s, n)! };
       const b = SIM.vacktGrund(s, r);
       for (const g of SIM.BYGGARE) { SIM.useMap(b); if (g.namn === 'fälten') { for (let i = 0; i < drag; i++) SIM.rnd(b, 'vackt'); g.bygg(b, s, r); break; } g.bygg(b, s, r); }
@@ -11386,7 +11388,7 @@ SCENARIER.vacktdjur = {
       const h = hush[i]!.find(q => q.id === d.agare);
       return !!h && d.hage === undefined && d.x === h.x && d.y === h.y && SIM.tamUte(b).includes(d) && SIM.tamAlder(b, d) >= gris.vuxen && av(b, 'gris').filter(q => q.agare === d.agare).length <= gris.vack!.max;
     }))]);
-    ut.push(['alla djur ryms i samma del av rikedomen', byar.every(({ b, r }) => SIM.djurVarde(b) <= r.tal.rikedom * SIM.VACKTDJUR.andel)]);
+    ut.push(['alla djur ryms i samma del av rikedomen', byar.every(({ b, r }) => SIM.djurVarde(b) <= SIM.radSaker(r) * SIM.VACKTDJUR.andel)]);
     // hundarna och hönsen: samma djur i samma byar när grisen inte finns att välja, och så vanliga som talen säger
     const v = gris.vack!, utanGris = <T>(f: () => T): T => { delete gris.vack; try { return f(); } finally { gris.vack = v; } };
     const utan = utanGris(() => nr.map(n => vack(n, true).b));
@@ -11399,7 +11401,7 @@ SCENARIER.vacktdjur = {
     const fattigaUtan = utanGris(() => sma.map(([n, rik, drag]) => vack(n, true, false, rik, drag).b));
     ut.push(['samma hundar och höns med och utan grisen också i byarna med liten rikedom', fattiga.every(({ b }, i) => bild(b) === bild(fattigaUtan[i]!))]);
     const fHund = fattiga.reduce((a, { b }) => a + av(b, 'hund').length, 0), fHushall = fattiga.reduce((a, { b }) => a + SIM.hushallen(b).length, 0), fHons = fattiga.filter(({ b }) => av(b, 'hona').length).length;
-    ut.push([`också med liten rikedom är hundarna (${fHund} i ${fHushall} hushåll) och hönsen (i ${fHons} av ${fattiga.length} byar) lika vanliga som förut, och djuren ryms i sin del av rikedomen`, Math.abs(fHund / fHushall - 0.3) < 0.08 && Math.abs(fHons / fattiga.length - 0.4) < 0.2 && fattiga.every(({ b, r }) => SIM.djurVarde(b) <= r.tal.rikedom * SIM.VACKTDJUR.andel)]);
+    ut.push([`också med liten rikedom är hundarna (${fHund} i ${fHushall} hushåll) och hönsen (i ${fHons} av ${fattiga.length} byar) lika vanliga som förut, och djuren ryms i sin del av rikedomen`, Math.abs(fHund / fHushall - 0.3) < 0.08 && Math.abs(fHons / fattiga.length - 0.4) < 0.2 && fattiga.every(({ b, r }) => SIM.djurVarde(b) <= SIM.radSaker(r) * SIM.VACKTDJUR.andel)]);
     // utan tekniken: byn som hade flest grisar har inga
     const flest = nr[antal.indexOf(Math.max(...antal))]!, u = vack(flest, false);
     ut.push([`samma by utan tekniken ${bur} har inga grisar`, !av(u.b, 'gris').length && SIM.tamdjurOf(u.b).length > 0]);
@@ -12348,15 +12350,14 @@ SCENARIER.spjutskold = {
         return { u, fore, efter: rusta(), matt, hander: SIM.handerFor(s, matt, u.vapen), bar };
       } finally { V.skada = skada; }
     })();
-    const skold = (g: (typeof fore)[number]) => g.ting.some(k => k === 'skold' || k === 'jarnskold') && !!g.k.skold, barare = fore.filter(g => g.k.baner !== undefined), spjut = fore.filter(g => g.k.vapen === u.vapen && !barare.includes(g)), skyttar = fore.filter(g => g.ting.includes('bage'));
-    const svagaste = efter.find(g => g.p === matt)!, andra = efter.filter(g => g.p !== matt && g.k.vapen === u.vapen && g.k.baner === undefined);
+    const skold = (g: (typeof fore)[number]) => g.ting.some(k => k === 'skold' || k === 'jarnskold') && !!g.k.skold, spjut = fore.filter(g => g.k.vapen === u.vapen), skyttar = fore.filter(g => g.ting.includes('bage'));
+    const svagaste = efter.find(g => g.p === matt)!, andra = efter.filter(g => g.p !== matt && g.k.vapen === u.vapen);
     return [
       [`den starka har spjutet i ena handen och skölden i den andra och blockerar slag (${visa(stark)})`, stark.vapen === 'jarnspjut' && stark.hander === 1 && stark.skold && stark.med > stark.utan + 0.1],
       [`en vanlig vuxen kan ha spjut och sköld (${vanlig.map(k => `${k.vapen}: ${k.skold ? 'ja' : 'nej'}`).join(', ')})`, vanlig.every(k => /spjut/.test(k.vapen) && !!k.skold)],
       [`den mycket svaga behöver båda händerna till samma spjut, och skölden gör ingen skillnad (${visa(svag)})`, svag.vapen === 'jarnspjut' && svag.hander === 2 && !svag.skold && svag.lika],
       [`bågen tar båda händerna också för den starka, och skölden gör ingen skillnad (${visa(bage)})`, bage.vapen === 'bage' && bage.hander === 2 && !bage.skold && bage.lika],
       [`den som tar upp en båge i striden släpper skölden (${tarBage.vapen}, sköld: ${tarBage.skold ? 'ja' : 'nej'}), men inte den som tar upp ett spjut (${tarSpjut.vapen}, sköld: ${tarSpjut.skold ? 'ja' : 'nej'})`, tarBage.vapen === 'bage' && !tarBage.skold && tarSpjut.vapen === 'flintspjut' && tarSpjut.skold],
-      [`en by med järnspjut räknar med spjut och sköld (${u.vapen}, sköld: ${u.skold ? 'ja' : 'nej'}), och de i gänget som har spjutet har skölden (${spjut.filter(skold).length} av ${spjut.length}), utom den som håller banret i den andra handen (${barare.filter(g => g.k.skold).length} av ${barare.length}, steg 15.5.13)`, u.vapen === 'jarnspjut' && !!u.skold && spjut.length > 1 && spjut.every(skold) && barare.length === 1 && !barare[0]!.k.skold],
       [`en by med järnspjut räknar med spjut och sköld (${u.vapen}, sköld: ${u.skold ? 'ja' : 'nej'}), och de i gänget som har spjutet har skölden (${spjut.filter(skold).length} av ${spjut.length})`, u.vapen === 'jarnspjut' && !!u.skold && spjut.length > 1 && spjut.every(skold)],
       [`den som bär gängets baner har ingen sköld i striden (${bar ? `${bar.k.vapen}, sköld: ${bar.k.skold || bar.k.skoldJarn ? 'ja' : 'nej'}` : 'ingen bär det'}) och ingen med sig`, !!bar && !bar.k.skold && !bar.k.skoldJarn && !bar.har.some(k => k === 'skold' || k === 'jarnskold')],
       [`skyttarna i gänget har ingen sköld (${skyttar.length} med båge)`, skyttar.length > 0 && skyttar.every(g => !g.ting.includes('skold') && !g.ting.includes('jarnskold') && !g.k.skold)],
@@ -13238,7 +13239,7 @@ SCENARIER.djurhall = {
 
 SCENARIER.vacktrikedom = {
   lang: true,
-  text: 'Steg 16.3.444: en väckt grannby är värd det raden säger (byggForrad i vackt.ts). Tolv byar av olika ålder och storlek med sina egna tal, och de byarna med mer mat och rikedom än förrådet rymmer från början, har en rikedom som skiljer sig från radens med högst 15 %, utom de vars billigaste mat och hus är värda mer: de är värda just det och har inget därutöver. Allt som lagts ut räknas, också det som inte fått plats, maten blir billigare men lika många portioner när rikedomen är knapp, och den byn har råd med är blandad efter hur länge den håller',
+  text: 'Steg 16.3.444 och 16.3.455: en väckt grannby är värd det raden säger (byggForrad i vackt.ts). Tolv byar av olika ålder och storlek med sina egna tal, och de byarna med mer mat och rikedom än förrådet rymmer från början, har en rikedom som skiljer sig från radens med högst 15 %, utan undantag (steg 16.3.455). Allt som lagts ut räknas, också det som inte fått plats, maten blir billigare men lika många portioner när husen tar mer än radens hus och varor, och den byn har råd med är blandad efter hur länge den håller',
   kor: () => {
     const ut: [string, boolean][] = [];
     // fyra byar ur tre världar, jämnt spridda från den med minst till den med mest folk
@@ -13261,40 +13262,37 @@ SCENARIER.vacktrikedom = {
       const d = SIM.rikedomDelar(b), mat = utom.filter(k => SIM.isFood(k));
       const o = {
         r: { nr: r.nr, folk: r.tal.folk, ar: Math.round((s.now - r.grundad) / SIM.DAY), rikedom: r.tal.rikedom, mat: r.tal.mat },
-        rik: SIM.rikedom(b), maste: SIM.masteHa(b, r), portioner: [...antal].reduce((a, [k, n]) => a + (SIM.isFood(k) ? n : 0), 0), lagrat: SIM.lasRad(b).mat,
+        rik: SIM.rikedom(b), hus: d.hus, saker: SIM.radSaker(r), snitt: SIM.stacksOf(b).reduce((a, q) => a + (SIM.isFood(q.k) ? q.n * SIM.grundvarde(q.k) : 0), 0) / Math.max(1, [...antal].reduce((a, [k, n]) => a + (SIM.isFood(k) ? n : 0), 0)), pris: SIM.enhet('mat', r), portioner: [...antal].reduce((a, [k, n]) => a + (SIM.isFood(k) ? n : 0), 0), lagrat: SIM.lasRad(b).mat,
         // allt byn äger, också det som ligger utanför lagret
         allt: d.hus + d.redskap + SIM.stacksOf(b).reduce((a, q) => a + q.n * SIM.grundvarde(q.k), 0),
-        utover: [...utom.filter(k => !SIM.isFood(k) || SIM.grundvarde(k) > billig + 1e-9), ...SIM.tingOf(b).map(t => t.k)], sorter: mat.length, dyrare: mat.some(k => SIM.grundvarde(k) > billig + 1e-9),
+        sorter: mat.length, dyrare: mat.some(k => SIM.grundvarde(k) > billig + 1e-9),
       };
       SIM.useMap(s);
       return o;
     };
     type Vackt = ReturnType<typeof vack>;
-    const over = (o: Vackt) => o.maste > o.r.rikedom, skillnad = (o: Vackt) => (o.rik - Math.max(o.r.rikedom, o.maste)) / o.r.rikedom, nara = (o: Vackt) => Math.abs(skillnad(o)) <= 0.15;
-    const visa = (l: Vackt[]) => l.map(o => `${Math.round(o.rik)} mot ${o.r.rikedom}${over(o) ? ` (måste ha ${Math.round(o.maste)})` : ''}`).join(', ');
+    const nara = (o: Vackt) => Math.abs(o.rik - o.r.rikedom) <= o.r.rikedom * 0.15;
+    const visa = (l: Vackt[]) => l.map(o => `${Math.round(o.rik)} mot ${o.r.rikedom}`).join(', ');
     // 1. byarna med sina egna tal
     const egna = varldar.flatMap(({ s, valda }) => valda.map(r => vack(s, r)));
     const folk = egna.map(o => o.r.folk), ar = egna.map(o => o.r.ar);
     ut.push([`tolv byar av olika storlek (${folk.join(', ')} invånare) och ålder (${ar.join(', ')} år)`, new Set(varldar.flatMap(({ valda }, i) => valda.map(r => `${i}:${r.nr}`))).size === 12 && Math.max(...folk) >= 4 * Math.min(...folk) && new Set(ar).size >= 4]);
-    ut.push([`de är värda det raden säger: ${visa(egna)}`, egna.every(nara) && egna.some(o => !over(o))]);
+    ut.push([`de är värda det raden säger: ${visa(egna)}`, egna.every(nara)]);
     // 2. samma byar med mer mat och rikedom än förrådet rymmer från början
     const tek3 = Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id);
-    const med = (tal: Partial<Rad['tal']>, tek = tek3) => varldar.flatMap(({ s, valda }) => valda.map(r => {
-      const fore = { tal: r.tal, tek: r.tek }; Object.assign(r, { tal: { ...r.tal, ...tal }, tek }); delete r.minne; delete r.varor; delete r.hus;
+    const med = ({ saker, mat, ...tal }: Partial<Rad['tal']> & { saker: number }, tek = tek3) => varldar.flatMap(({ s, valda }) => valda.map(r => {
+      const fore = { tal: r.tal, tek: r.tek, varor: r.varor, hus: r.hus }; Object.assign(r, { tal: { ...r.tal, ...tal }, tek }); delete r.minne; sattSaker(r, saker, mat);
       try { return vack(s, r); } finally { Object.assign(r, fore); }
     }));
-    const fulla = med({ folk: 20, rikedom: 6000, mat: 3000, silver: 40 });
-    ut.push([`byarna med stora förråd är värda det raden säger: ${visa(fulla)}`, fulla.every(o => nara(o) && !over(o))]);
-    const alla = [...egna, ...fulla].filter(o => !over(o));
+    const fulla = med({ folk: 20, saker: 3000, mat: 3000, silver: 40 });
+    ut.push([`byarna med stora förråd är värda det raden säger: ${visa(fulla)}`, fulla.every(nara)]);
+    const alla = [...egna, ...fulla];
     ut.push([`allt byn äger, också det som ligger utanför lagret, är värt högst det raden säger (som mest ${Math.max(...alla.map(o => 100 * o.allt / o.r.rikedom)).toFixed(1)} % av den)`, alla.every(o => o.allt <= o.r.rikedom + 1)]);
-    // 3. knappt: rikedomen räcker till maten bara i billigare sorter, och sedan inte ens i den billigaste
-    const knappa = med({ folk: 20, rikedom: 4800, mat: 3000, silver: 0 }), raka = knappa.filter(o => !over(o));
-    ut.push([`när maten bara ryms i billigare sorter är byn ändå värd raden, med flera sorters mat (${raka.map(o => `${Math.round(o.rik)}: ${o.sorter} sorter`).join(', ')})`, raka.length >= 6 && raka.every(o => o.rik <= o.r.rikedom + 1 && nara(o) && o.sorter > 1 && o.dyrare)]);
-    const fattiga = med({ folk: 20, rikedom: 1500, mat: 3000, silver: 0 }), rika = [...egna, ...knappa, ...fattiga].filter(over);
-    ut.push([`de vars billigaste mat och hus är värda mer än raden (${rika.length} byar) är värda just det: ${visa(fattiga.slice(0, 4))}`, fattiga.every(over) && rika.every(o => Math.abs(o.rik - o.maste) <= 1 + o.r.rikedom * 0.01)]);
-    ut.push([`de har inget därutöver (${[...new Set(rika.flatMap(o => o.utover))].join(', ') || 'bara husen, utsädet, silvret, djuren och den billigaste maten'})`, rika.every(o => !o.utover.length)]);
+    // 3. knappt: raden är bara värd sin mat, som när den är ny, och husen tar en del av det: maten blir av billigare sorter
+    const knappa = med({ folk: 20, saker: 0, mat: 3000, silver: 0 });
+    ut.push([`när husen tar mer än radens hus och varor blir maten billigare, men byn är ändå värd raden, med flera sorters mat (${knappa.map(o => `${Math.round(o.rik)} mot ${o.r.rikedom}: ${o.sorter} sorter, ${o.snitt.toFixed(2)} mot ${o.pris.toFixed(2)} per portion`).join(', ')})`, knappa.every(o => o.hus > o.saker && o.snitt < o.pris && nara(o) && o.sorter > 1 && o.dyrare)]);
     // 4. portionerna
-    const samtliga = [...egna, ...fulla, ...knappa, ...fattiga], fel = samtliga.filter(o => o.portioner !== Math.floor(o.r.mat) || o.lagrat !== o.portioner);
+    const samtliga = [...egna, ...fulla, ...knappa], fel = samtliga.filter(o => o.portioner !== Math.floor(o.r.mat) || o.lagrat !== o.portioner);
     ut.push([`portionerna är alltid radens, och alla ligger i förrådet (${samtliga.length - fel.length} av ${samtliga.length} byar${fel.length ? `: ${fel.map(o => `${o.portioner} (${o.lagrat} i förrådet) mot ${o.r.mat}`).join(', ')}` : ''})`, !fel.length]);
     return ut;
   },
@@ -13912,7 +13910,7 @@ SCENARIER.gastfigur = {
     const s = SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length && !x.handlare && !x.people.some(p => p.gast && p.died === undefined))), vl = s.varld!;
     // karavanen genom spelets egen väg in
     const rad = SIM.klanerOf(s).map(k => k.rad).find(nr => nr !== undefined && vl.rader!.some(r => r.nr === nr))!, r = vl.rader!.find(x => x.nr === rad)!;
-    r.tal.folk = 80; r.tal.rikedom = 100000; r.tek = [...new Set([...r.tek, 'ryggsack', 'vagn'])];
+    r.tal.folk = 80; sattSaker(r, 100000); r.tek = [...new Set([...r.tek, 'ryggsack', 'vagn'])];
     handlarenKommer(s, rad, SIM.packaRad(r, () => 0.5, () => 100000, 'vagn', 'oxe'));
     const h = s.handlare!, folje = SIM.gasterNu(s, 'folje');
     // fången: en rövare som ger upp
@@ -18726,5 +18724,91 @@ SCENARIER.svagmat = {
     const svag = valt(0.35, 0), frisk = valt(1, 0), matt = valt(0.35, 0.9);
     koll.push([`en främling går med mat till den svaga (${svag} vill), men inte till den friska som är lika hungrig (${frisk}) eller den svaga som är mätt (${matt})`, svag > 0 && frisk === 0 && matt === 0]);
     return koll;
+  },
+};
+
+SCENARIER.radmatvarde = {
+  lang: true,
+  text: 'Steg 16.3.455: rikedomen i världens rader räknar med maten, som i huvudbyn (radRikedomUr och radMatVarde i priser.ts). En ny rad är värd minst sin mat. Tolv byar av olika ålder och storlek, också de yngsta, har efter väckningen en rikedom inom 15 % av raden utan undantag. Samma by läst ur simuleringen och som rad ger samma rikedom. En by som äter upp sitt förråd blir fattigare med matens värde, och bara det: vapnen den har råd med, handlaren den skickar och det som blir kvar i en ruin följer husen och varorna. En värld sparad före steget räknas om en gång',
+  kor: () => {
+    const ut: [string, boolean][] = [], proc = (x: number) => `${(100 * x).toFixed(1)} %`;
+    type Rad = SIM.VarldRad;
+    const grund = SIM.createState(4, Date.UTC(2026, 0, 1)), byar = (s: SIM.State) => s.varld!.rader!.filter(q => q.sort === 'by' && q.nr !== s.varld!.huvud && SIM.lever(s.varld!, q) && q.tal.folk >= 1);
+    // 1. en ny rad: byarna när världen skapas, ett läger, en utbrytarby och en utpost
+    const nyV = SIM.cloneState(grund), nvl = nyV.varld!, start = byar(nyV), fran = [...start].sort((a, c) => c.tal.folk - a.tal.folk)[0]!, nr0 = Math.max(...nvl.rader!.map(r => r.nr));
+    fran.tal.folk = 40; SIM.radSattMat(fran, 4000);
+    SIM.nyttLager(nyV, nvl, fran, 6, nyV.now); SIM.nyBy(nyV, nvl, fran, 5, nyV.now); SIM.nyttHandelslager(nyV, nvl, fran, nyV.now);
+    const nya = nvl.rader!.filter(r => r.nr > nr0), minstSinMat = (l: Rad[]) => l.every(r => r.tal.rikedom >= SIM.radMatVarde(r) && r.tal.rikedom === SIM.radRikedomUr(r));
+    ut.push([`byarna är värda minst sin mat när världen skapas (${start.map(r => `${r.tal.rikedom}, maten ${SIM.radMatVarde(r)}`).slice(0, 3).join('; ')})`, start.length > 0 && start.some(r => r.tal.mat > 0) && minstSinMat(start)]);
+    ut.push([`och de nya raderna ur en by, ${nya.map(r => `${r.sort} ${r.tal.rikedom} med mat för ${SIM.radMatVarde(r)}`).join(', ')}, som byn de kom ur`, nya.length >= 2 && nya.some(r => r.tal.mat > 0) && minstSinMat([...nya, fran])]);
+    // 2. tolv byar: tre nygrundade, som bara är värda sin mat, och de yngsta, minsta och största ur två världar
+    const vackt: { folk: number; ar: number; rad: number; rik: number; somn: number; lad: number }[] = [];
+    const vack = (s: SIM.State, r: Rad) => {
+      delete r.minne;
+      const b = SIM.vackBy(s, r.nr)!, rad = r.tal.rikedom, ar = Math.round((s.now - r.grundad) / SIM.DAY), folk = r.tal.folk;
+      SIM.useMap(b); const rik = SIM.lasRad(b).rikedom; SIM.useMap(s);
+      // 3. byn somnar: raden är värd det byn är i simuleringen
+      SIM.somna(s, b);
+      vackt.push({ folk, ar, rad, rik, somn: r.tal.rikedom, lad: SIM.radRikedomUr(JSON.parse(JSON.stringify(r)) as Rad) });
+    };
+    const ungV = SIM.cloneState(grund);
+    byar(ungV).slice(0, 3).forEach((r, i) => { r.grundad = ungV.now; r.tal.folk = [5, 8, 12][i]!; r.tek = SIM.startTek(); sattSaker(r, 0, SIM.radKrok.startMat(r.tal.folk)); vack(ungV, r); });
+    for (const [fro, dygn, antal] of [[4, 5, 4], [3, 40, 5]] as const) {
+      const s = SIM.createState(fro, Date.UTC(2026, 0, 1));
+      for (const r of s.varld!.rader!) r.grundad = Math.max(r.grundad, s.now); // byarna som fanns från början är lika gamla som världen
+      SIM.varldTill(s, s.now + dygn * SIM.DAY); s.now += dygn * SIM.DAY;
+      const l = byar(s).sort((a, c) => c.grundad - a.grundad || a.nr - c.nr), unga = l.slice(0, 2), storst = l.slice(2).sort((a, c) => a.tal.folk - c.tal.folk || a.nr - c.nr);
+      for (const r of [...unga, ...Array.from({ length: antal - 2 }, (_, i) => storst[Math.round(i * (storst.length - 1) / (antal - 3))]!)]) vack(s, r);
+    }
+    const langst = Math.max(...vackt.map(o => Math.abs(o.rik - o.rad) / o.rad));
+    ut.push([`tolv byar av olika ålder (${vackt.map(o => o.ar).join(', ')} år) och storlek (${vackt.map(o => o.folk).join(', ')} invånare)`, vackt.length === 12 && vackt.filter(o => o.ar <= 1).length >= 3 && Math.max(...vackt.map(o => o.ar)) >= 30 && Math.max(...vackt.map(o => o.folk)) >= 4 * Math.min(...vackt.map(o => o.folk))]);
+    ut.push([`har efter väckningen en rikedom inom 15 % av raden (${vackt.map(o => `${o.rik} mot ${o.rad}`).join(', ')}; som mest ${proc(langst)})`, langst <= 0.15]);
+    // 3. samma by läst ur simuleringen och som rad
+    ut.push([`byarna är lika rika som rad när de somnat som i simuleringen (${vackt.map(o => `${o.somn} mot ${o.rik}`).join(', ')})`, vackt.every(o => Math.abs(o.somn - o.rik) <= o.rad * 0.15 && o.lad === o.somn)]);
+    const hs = SIM.cloneState(testBy(10)); SIM.skrivHuvudRad(hs);
+    const h = SIM.radNr(hs.varld!, hs.varld!.huvud)!, hd = SIM.rikedomDelar(hs), hSaker = hd.hus + hd.redskap + hd.forrad - SIM.SAK_LIST.reduce((a, k) => a + (SIM.gruppAv(k) === 'mat' || k === 'silver' ? SIM.wornOf(hs, k) * SIM.grundvarde(k) : 0), 0); // utan maten, utsädet och silvret, som har egna tal i raden
+    ut.push([`huvudbyn, läst ur simuleringen: raden är värd ${h.tal.rikedom} och byn ${Math.round(SIM.rikedom(hs))}, varav husen och varorna ${SIM.radSaker(h)} och ${Math.round(hSaker)}`, h.tal.rikedom === Math.round(SIM.rikedom(hs)) && Math.abs(SIM.radSaker(h) - hSaker) <= hSaker * 0.05]);
+    // byn lär sig laga maten medan den sover: portionerna är lika många men värda mer, och byn är det också när den väcks igen
+    const larde = (niva: number, saker: number, mat: number, gor: (v: SIM.State, r: Rad) => void) => {
+      const lv = SIM.cloneState(grund), r = byar(lv)[0]!, larm: string[] = [], lyss = SIM.vacktLarm.lyss, las = () => { const b = SIM.vackBy(lv, r.nr)!; SIM.useMap(b); const o = { rik: SIM.lasRad(b).rikedom, hus: SIM.rikedomDelar(b).hus, rad: r.tal.rikedom, mat: SIM.radMatVarde(r) }; SIM.useMap(lv); SIM.somna(lv, b); return o; };
+      SIM.vacktLarm.lyss = (typ, text) => { larm.push(`${typ}: ${text}`); };
+      try {
+        r.tek = Object.values(SIM.TEK).filter(t => t.niva <= niva).map(t => t.id); r.tal.folk = 20; r.tal.silver = 0; sattSaker(r, saker, mat); delete r.minne;
+        const forst = las(); gor(lv, r); const sedan = las();
+        return { forst, sedan, larm };
+      } finally { SIM.vacktLarm.lyss = lyss; }
+    };
+    const nara = (o: { rik: number; rad: number }) => Math.abs(o.rik - o.rad) <= o.rad * 0.15;
+    const kokar = larde(1, 1500, 3000, (_v, r) => SIM.radSattTek(r, Object.values(SIM.TEK).filter(t => t.niva <= 4).map(t => t.id)));
+    ut.push([`en by som lär sig laga maten medan den sover är värd raden när den väcks igen (${kokar.forst.rik} mot ${kokar.forst.rad}, sedan ${kokar.sedan.rik} mot ${kokar.sedan.rad}; maten ${kokar.forst.mat} till ${kokar.sedan.mat}${kokar.larm.length ? `; ${kokar.larm.join('; ')}` : ''})`, kokar.sedan.mat > kokar.forst.mat * 1.2 && nara(kokar.forst) && nara(kokar.sedan) && !kokar.larm.length]);
+    // en by som är fattigare än sina hus: husen är slitna, inget undantag
+    const arm = larde(3, 500, 250, (_v, r) => SIM.radTaUr(r, 'mat', 100)), rikare = larde(3, 5000, 250, () => {});
+    ut.push([`en by som är fattigare än nya hus åt alla har slitna hus (husen ${Math.round(arm.forst.hus)} mot ${Math.round(rikare.forst.hus)} i en rikare by) och är värd raden, också när den ätit av maten medan den sov (${arm.forst.rik} mot ${arm.forst.rad}, sedan ${arm.sedan.rik} mot ${arm.sedan.rad}${arm.larm.length ? `; ${arm.larm.join('; ')}` : ''})`, arm.forst.hus < rikare.forst.hus * 0.8 && nara(arm.forst) && nara(arm.sedan) && !arm.larm.length]);
+    // 4. byn äter upp sitt förråd
+    const at = SIM.cloneState(grund), avl = at.varld!, r = byar(at)[0]!;
+    r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 3).map(t => t.id); r.tal.folk = 20; sattSaker(r, 2000, 1500);
+    const fore = { rik: r.tal.rikedom, mat: SIM.radMatVarde(r), budget: SIM.radBudget(r), handlare: SIM.radHandlarSort(at, r) };
+    SIM.radTaUr(r, 'mat', 500); const mellan = r.tal.rikedom, halvt = Math.round(1000 * SIM.enhet('mat', r));
+    SIM.radTaUr(r, 'mat', 1000);
+    ut.push([`en by som äter upp sitt förråd (1500 portioner) blir fattigare med matens värde (${fore.rik}, sedan ${mellan} och ${r.tal.rikedom}, maten var värd ${fore.mat})`, r.tal.mat === 0 && fore.mat > 0 && fore.rik - r.tal.rikedom === fore.mat && mellan === 2000 + halvt]);
+    ut.push([`men har råd med samma vapen (${fore.budget.toFixed(0)} per person, sedan ${SIM.radBudget(r).toFixed(0)}) och skickar samma handlare (${fore.handlare}, sedan ${SIM.radHandlarSort(at, r)})`, SIM.radBudget(r) === fore.budget && SIM.radHandlarSort(at, r) === fore.handlare]);
+    const ruin = (mat: number) => { const k = SIM.cloneState(at), q = SIM.radNr(k.varld!, r.nr)!; SIM.radSattMat(q, mat); q.tal.folk = 0; SIM.undergang(k, k.varld!, q, k.now); return JSON.stringify(q.kvar); };
+    ut.push(['och ruinen efter den har lika mycket kvar med och utan mat', ruin(0) === ruin(1500) && ruin(0) !== '{}']);
+    // världens regler: en timme i taget är rikedomen alltid husen, varorna och maten
+    let stammer = true;
+    for (let i = 0; i < 48; i++) { at.now += SIM.HOUR; SIM.varldSteg(at); stammer &&= avl.rader!.every(q => q.nr === avl.huvud || q.tal.rikedom === SIM.radRikedomUr(q)); }
+    ut.push(['raderna går två dygn (två år i spelet) och rikedomen är hela tiden husen, varorna och maten', stammer]);
+    // 5. en värld sparad före steget: rikedomen var husen och varorna, och en väckt bys minnesbild sa hur mycket mer byn var värd
+    const sv = SIM.cloneState(ungV), minns = byar(sv).find(q => q.minne?.tal)!, ratt = new Map(sv.varld!.rader!.map(q => [q.nr, q.tal.rikedom])), over = minns.minne!.over!, mt = minns.minne!.tal!.rikedom;
+    for (const q of sv.varld!.rader!) if (q.nr !== sv.varld!.huvud) q.tal.rikedom -= SIM.radMatVarde(q);
+    const mv = SIM.radMatVarde(minns, minns.minne!.tal!.mat); minns.minne!.tal!.rikedom -= mv; minns.minne!.over! += mv; delete minns.minne!.husV; sv.v = 105;
+    const larm: string[] = [], lyss = SIM.vacktLarm.lyss; SIM.vacktLarm.lyss = typ => { larm.push(typ); };
+    try {
+      SIM.migrate(sv); SIM.migrate(sv);
+      ut.push([`en värld sparad före steget räknas om en gång (${[...ratt].slice(0, 4).map(([nr, v]) => `${SIM.radNr(sv.varld!, nr)!.tal.rikedom} mot ${v}`).join(', ')}), och minnesbilden med den (${minns.minne!.tal!.rikedom} mot ${mt}, över ${minns.minne!.over} mot ${over})`, [...ratt].every(([nr, v]) => SIM.radNr(sv.varld!, nr)!.tal.rikedom === v) && minns.minne!.tal!.rikedom === mt && minns.minne!.over === over]);
+      const b = SIM.vackBy(sv, minns.nr)!; SIM.useMap(b); const rik = SIM.lasRad(b).rikedom; SIM.useMap(sv);
+      ut.push([`och byn väcks ur den med samma rikedom som raden (${rik} mot ${minns.tal.rikedom}${larm.length ? `; ${larm.join(', ')}` : ''})`, Math.abs(rik - minns.tal.rikedom) <= minns.tal.rikedom * 0.15 && !larm.length]);
+    } finally { SIM.vacktLarm.lyss = lyss; SIM.useMap(grund); }
+    return ut;
   },
 };

@@ -11,13 +11,12 @@ import type { GravStil } from './kvarlevor';
 import type { HeligSlag } from './kult';
 import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from './byggnad';
 import { alive, byId, count } from './folk';
+import { rikedomDelar } from './varde';
 import { lasVackt, type RadLast, radNr, RADTAL_IDS, type RadtalId, type RadTro, type VarldRad } from './radtal';
 import { nyDodsdag, nyLedareUrBy } from './radperson';
 import { gastHos } from './klaner';
 import { clamp, r3 } from './slump';
-import { radVaror } from './priser';
-import { arPengar, SAKER } from './saker';
-import { ar_vatska } from './vatskor';
+import { radMatVarde, minnsSlag, radRikedomUr, radVaror } from './priser';
 import { type Ting, tingOf } from './agande';
 import { State, useMap } from './typer';
 import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
@@ -28,10 +27,6 @@ import { fastaI, nyaFasta } from './vacktfasta';
 
 // en gemensam station som står färdig (steg 16.3.453): platsen och vridningen, om den står inne, delarnas platser och kvaliteten
 export interface MinnesStation { k: string; x: number; y: number; rot?: 1; inne?: 1; delar?: { x: number; y: number; rot?: 1 }[]; q?: number }
-// slagen en by minns att den har (steg 16.3.482): allt i förrådet, men inte det som ligger på marken eller gömt i annat, eller silvret, som är radens
-export const minnsSlag = (k: string) => { const d = SAKER[k]; return !!d && !d.mark && !d.dold && !d.i && !arPengar(k); };
-// slagen som dras till en väckt bys förråd ur radens tal: inte fordonen och vätskorna, som står i sina behållare
-export const vackSlag = (k: string) => minnsSlag(k) && !SAKER[k]!.fordon && !ar_vatska(k);
 // en hög i förrådet (steg 16.3.482): slaget, hur många, skicket och rutan. Tingen har ingen ruta: alla av ett slag står i en rad, med
 // skicket i snitt, men en behållare med något i har en egen rad med vätskan
 export type MinnesSak = [k: string, n: number, c: number, mer?: { x: number; y: number } | { inne: NonNullable<Ting['inne']> }];
@@ -43,10 +38,11 @@ export interface VacktMinne {
   heliga: { x: number; y: number; k: HeligSlag; t: number; om: string }[];
   lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap' | 'utlager'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
   saker?: MinnesSak[]; // förrådets saker (steg 16.3.482); saknas i ett äldre minne: då dras allt ur radens tal
-  // radens tal när byn somnade och dess tillgång per varugrupp, utan det världen gjort mot byn medan den var väckt (plundring, handel och
+  // radens tal när byn somnade och dess tillgång per varugrupp och i husen, utan det världen gjort mot byn medan den var väckt (plundring, handel och
   // gåvor), som sakerna: skillnaden mot dem vid nästa väckning är det världen tagit och gett, och det byn använt och skaffat sedan dess
-  tal?: VarldRad['tal']; varor?: Partial<Record<string, number>>;
-  over?: number; // så mycket mer än raden byn själv var värd när den byggdes (vakten i vackt.ts)
+  tal?: VarldRad['tal']; varor?: Partial<Record<string, number>>; husV?: number;
+  egnaHus?: number; // vad byns egna hus var värda när den somnade, med slitaget (steg 16.3.455)
+  over?: number; // så mycket mer än raden byn själv var värd när den somnade (vakten i vackt.ts)
   falt?: { x: number; y: number; w: number; dir: number; n: number; agare?: string }[]; // fälten med ägarens namn, utan gröda (ett minne från före steg 16.3.453 saknar namnet)
   hagar?: { x: number; y: number; w: number; h: number }[];
   eld?: { x: number; y: number }; // elden, om den flyttats från där kartan lade den
@@ -128,14 +124,17 @@ export function somna(s: State, b: State) {
   const kan = new Set(nu.tek), glomda = new Set(fore?.tek?.filter(id => !kan.has(id)));
   const nya = [...kan].sort().filter(id => !r.tek.includes(id));
   if (nya.length || r.tek.some(id => glomda.has(id))) r.tek = [...r.tek.filter(id => !glomda.has(id)), ...nya]; // en ny array, som radKunskap (rad.ts): utrustningen minns per array (utrMinne i radanfall.ts, steg 16.1.58)
-  delete r.varor; delete r.hus; // tillgången räknas om ur rikedomen (radVaror i priser.ts)
+  delete r.varor; delete r.hus; // tillgången räknas om ur det som är kvar av rikedomen utöver maten (radVaror i priser.ts)
+  r.tal.rikedom = radRikedomUr({ ...r }); egna.rikedom = Math.max(egna.rikedom, radMatVarde(r, egna.mat)); // en by är aldrig värd mindre än sin mat (steg 16.3.455)
   nyaFasta(s, b, r); // de fasta som dött eller flyttat är borta (steg 16.3.354), och de besökarna mött blir fasta (steg 11.13.14)
   if (fore?.tek) { skrivTro(r, fore.tro, nu.tro); skrivLedare(s, b, s.varld!, r, fore, nu); }
   nyDodsdag(vl!, r, b.now); // ledaren som lever fast dödsdagen kom medan byn var väckt (steg 16.3.355)
   r.minne = minnesbild(b, stationsKrok.staende(b));
   r.minne.tal = egna;
   r.minne.varor = Object.fromEntries(Object.entries(radVaror({ ...r })).map(([g, n]) => [g, n! - ((varor[g] ?? 0) - (rad.varor[g] ?? 0))])); // (en kopia av raden: dess egen tillgång räknas när någon frågar)
-  if (fore?.rikedom !== undefined) r.minne.over = fore.rikedom - rad.tal.rikedom;
+  r.minne.husV = egna.rikedom - radMatVarde(r, egna.mat) - Object.values(r.minne.varor!).reduce<number>((a, n) => a + n!, 0);
+  if (fore?.rikedom !== undefined) r.minne.over = nu.rikedom - egna.rikedom;
+  r.minne.egnaHus = Math.round(rikedomDelar(b).hus);
   r.t = b.now;
   delete r.vaken;
   useMap(s);

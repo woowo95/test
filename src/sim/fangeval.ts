@@ -9,7 +9,7 @@ import { balans } from './balans';
 import { ALDER, ageOf, count, log } from './folk';
 import { dodHemma, klanById, type Klan } from './klaner';
 import { BYLAGEN, byLage, klanHandelse } from './byrel';
-import { gruppAv, radVaror, radRikedomUr, radTar, VARUGRUPP_IDS } from './priser';
+import { gruppAv, radVaror, radTar, VARUGRUPP_IDS } from './priser';
 import { SAKER } from './saker';
 import { grundvarde } from './varde';
 import { antal, och, personFalt, spelTid } from './ord';
@@ -74,8 +74,7 @@ function losenVaror(r: VarldRad): HVara[] {
     for (const g of VARUGRUPP_IDS) if (g !== 'mat') for (const k of losenSaker(r, g)) if ((vr()[g] ?? 0) >= grundvarde(k) - 1e-9 && (!bast || grundvarde(k) < grundvarde(bast))) bast = k;
     if (bast) ta(bast, 1);
   }
-  r.tal.rikedom = radRikedomUr(r);
-  return ut;
+  return ut; // (radTar håller radens rikedom)
 }
 const slump = (s: State, p: Person, salt: number) => hash3(s.seed, p.id, Math.floor((p.gast!.tagen ?? 0) / 1000), salt);
 export const FANGERADER = {
