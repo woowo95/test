@@ -791,6 +791,7 @@ SCENARIER.rattkant = {
     const b = SIM.cloneState(s); for (const k of SIM.klanerOf(b)) k.inst = 20;
     const f = SIM.framling(b)!, fm = SIM.kantMot(b, f.gast!.klan)!;
     const framIn = f.x === fm.x && f.y === fm.y;
+    f.gast!.mat = SIM.gastMat(f) + SIM.gastSaknas(b, f); // mat nog för vägen hem, så att hen går (steg 16.3.558): här prövas riktningen
     f.gast!.fas = 'gar'; f.x = e.x + 0.5; f.y = e.y + 1.5;
     const d0 = Math.hypot(f.x - fm.x, f.y - fm.y); SIM.framlingSteg(b, 20);
     const framUt = Math.hypot(f.x - fm.x, f.y - fm.y) < d0;
