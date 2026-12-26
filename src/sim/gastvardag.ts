@@ -46,7 +46,7 @@ import { gastHemRad, hemRad } from './ort';
 import { dodHemma } from './klaner';
 
 export const GASTVARD = balans('gastvard', {
-  matsack: 6, // portionerna i packningen när gästen kommer
+  matsack: 6, // portionerna i packningen när gästen kommer (gastMat)
   atUnder: 0.45, // gästen äter när mättnaden är under detta
   portion: 0.4, // så mycket en portion höjer mättnaden
   drickUnder: 0.4, // och dricker ur vattensäcken under detta; säcken rymmer klunkarna i SAKER.vattensack och fylls när gästen går förbi vattnet (steg 10.2.35)
@@ -139,12 +139,15 @@ function vidVattnet(s: State, p: Person) {
   }
   return false;
 }
+// portionerna i gästens matsäck. Den som kommit utan att någon räknat hens mat har GASTVARD.matsack; den som kom med en färd äter ur
+// dess packning och börjar på 0 (gastMatKrok.med). Alla som frågar vad gästen har med sig frågar här (steg 16.3.558)
+export const gastMat = (p: Person) => p.gast!.mat ?? GASTVARD.matsack;
 // ett slag för varje gäst (steg.ts, efter byborna). varme = gästens värme efter slaget, räknad som en bybos i steg.ts
 export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number) {
   const h = dtSec / HOUR_S, now = s.now;
   for (const p of gasterNu(s)) {
     const g = p.gast!, a = ageOf(p, now);
-    g.mat ??= GASTVARD.matsack;
+    g.mat = gastMat(p);
     // behoven
     naringSjunker(p, h, KROPP.hungerTim, naringVillkor(p, now)); // som byborna (steg 15.1.209)
     if (p.hunger < GASTVARD.atUnder && g.mat >= 1) { g.mat--; ata(p, { torrmort: GASTVARD.portion / 2, rotter: GASTVARD.portion / 2 }); count(s, 'gast at'); }

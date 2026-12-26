@@ -12,6 +12,7 @@ import { matFragor, medByte, stannaTid, type MatVantan } from './frammemat';
 import { FOOD, SAKER, isFood, pengarSlag } from './saker';
 import { fardPerson } from './fardfolk';
 import { fardSaknas } from './fardresa';
+import { gastMat } from './gastvardag';
 import { GASTSORTER, gastGar, gastMatKrok, nyGast, nyttGastId, type GastSortDef } from './gast';
 import { handlarPart } from './handel';
 import { klanById } from './klaner';
@@ -45,20 +46,20 @@ const gastDygn = (s: State, p: Person) => p.gast!.hemma !== undefined ? Math.max
 const fardUtanTal = (p: Person, f: unknown) => !f && (p.gast!.fard !== undefined || !!(GASTSORTER[p.gast!.sort] as GastSortDef).fard);
 // portionerna gästen saknar: för vägen hem, och den hen behöver nu när hen är hungrig
 export function gastSaknas(s: State, p: Person) {
-  const g = p.gast!, f = fardMed(s, p), n = f ? Math.max(1, f.folk?.length ?? 1) : 1, har = f ? matI(f.pack!) : g.mat ?? 0;
+  const g = p.gast!, f = fardMed(s, p), n = f ? Math.max(1, f.folk?.length ?? 1) : 1, har = f ? matI(f.pack!) : gastMat(p);
   const hem = fardUtanTal(p, f) ? 0 : f && g.fard !== undefined ? Math.ceil(fardSaknas(s, s.varld!, f) / n) : Math.ceil(matPerResenar() * gastDygn(s, p) - har / n - 1e-9); // färden som väntar vet sin egen väg hem
-  return Math.max(hem, p.hunger < KROPP.hungrig && (g.mat ?? 0) < 1 && (!f || har < 1) ? 1 : 0);
+  return Math.max(hem, p.hunger < KROPP.hungrig && gastMat(p) < 1 && (!f || har < 1) ? 1 : 0);
 }
 // den hungriga som kom med en färd tar en portion ur dess packning, av det som håller kortast
 function urFarden(s: State, p: Person) {
-  const g = p.gast!, pack = p.hunger < KROPP.hungrig && (g.mat ?? 0) < 1 ? fardMed(s, p)?.pack : undefined, k = pack && FOOD.filter(q => (pack[q] ?? 0) >= 1).sort((a, b) => (SAKER[a]!.haller ?? 99) - (SAKER[b]!.haller ?? 99))[0];
-  if (pack && k) { pack[k]! -= 1; g.mat = (g.mat ?? 0) + 1; }
+  const g = p.gast!, pack = p.hunger < KROPP.hungrig && gastMat(p) < 1 ? fardMed(s, p)?.pack : undefined, k = pack && FOOD.filter(q => (pack[q] ?? 0) >= 1).sort((a, b) => (SAKER[a]!.haller ?? 99) - (SAKER[b]!.haller ?? 99))[0];
+  if (pack && k) { pack[k]! -= 1; g.mat = gastMat(p) + 1; }
 }
 // gästen får n portioner av k: i sin packning, eller i färdens
 function gastFar(s: State, p: Person, k: string, n: number) {
   const g = p.gast!, f = fardMed(s, p);
   if (f) { f.pack![k] = (f.pack![k] ?? 0) + n; return; }
-  g.mat = (g.mat ?? 0) + n; (g.fick ??= {})[k] = (g.fick[k] ?? 0) + n;
+  g.mat = gastMat(p) + n; (g.fick ??= {})[k] = (g.fick[k] ?? 0) + n;
 }
 // det gästen har att byta med: varorna hen bär
 const gastPart = (s: State, p: Person): Part | undefined => s.handlare?.id === p.id ? handlarPart(s, s.handlare) : p.gast!.varor || p.gast!.kop ? torgPart(s, p) : undefined;
@@ -123,7 +124,7 @@ export function besokMat(s: State, b: State, folk: readonly Person[]): { mat: nu
   useMap(b);
   const vantan = gastVantan(b, folk);
   useMap(s);
-  return { mat: folk.reduce((a, p) => a + Math.floor(p.gast?.mat ?? 0), 0), hungriga: folk.some(p => p.hunger < KROPP.hungrig && (p.gast?.mat ?? 0) < 1), vantan };
+  return { mat: folk.reduce((a, p) => a + Math.floor(gastMat(p)), 0), hungriga: folk.some(p => p.hunger < KROPP.hungrig && gastMat(p) < 1), vantan };
 }
 // ---------- andra byars färdfolk hos oss (folkIn i byhandling.ts) ----------
 // gästen kom med färden: hen är hungrig, törstig och hel som färden är, äter ur dess packning (urFarden) och har ingen egen mat

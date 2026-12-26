@@ -9,7 +9,7 @@ import type { Person, State } from './typer';
 import { SEC, useMap } from './typer';
 import { balans } from './balans';
 import { BESOKET, gastAv, gastGar, nyttGastId } from './gast';
-import { gastSack } from './gastvardag';
+import { gastMat, gastSack } from './gastvardag';
 import { gastHemma, gastKommer } from './ort';
 import { skrivVanor } from './vanor';
 import { kantMotBy } from './grannbyar';
@@ -77,7 +77,7 @@ export function besokUt(s: State, sl: Sallskap, t: number) {
   for (const [mid, gid] of par) {
     const p = s.people.find(q => q.id === mid), g = b && gastAv(b, gid);
     if (!p || !g) { if (p) kvar += per; continue; } // byn somnade medan de var där: personen är som när hen gick in, och har sin mat kvar
-    kvar += Math.floor(g.gast?.mat ?? 0);
+    kvar += Math.floor(gastMat(g));
     if (sl.hjalp) sl.hjalpTim = (sl.hjalpTim ?? 0) + (g.gast?.hjalpTim ?? 0);
     if (g.died !== undefined) dorPaVagen(s, sl, p, dodsorsak(g.cause), Math.min(g.died, t));
     else {
@@ -132,7 +132,7 @@ vackKrok.delaMat = (s, sl, hemma, syn) => {
   if (!v?.folk.length) return;
   for (const g of v.folk) { g.gast!.hemma = hemma; if (syn !== undefined) g.gast!.syn = syn; }
   for (const k of FOOD) for (let n = Math.floor(sl.pack[k] ?? 0); n > 0; n--) { // en i taget till den som har minst
-    const g = v.folk.reduce((a, q) => (q.gast!.mat ?? 0) < (a.gast!.mat ?? 0) ? q : a);
-    tappa(sl, k, 1); g.gast!.mat = (g.gast!.mat ?? 0) + 1; (g.gast!.fick ??= {})[k] = (g.gast!.fick![k] ?? 0) + 1;
+    const g = v.folk.reduce((a, q) => gastMat(q) < gastMat(a) ? q : a);
+    tappa(sl, k, 1); g.gast!.mat = gastMat(g) + 1; (g.gast!.fick ??= {})[k] = (g.gast!.fick![k] ?? 0) + 1;
   }
 };
