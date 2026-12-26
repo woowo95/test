@@ -18952,7 +18952,7 @@ SCENARIER.vaggprat = {
   text: 'Steg 16.3.583: en hel vägg stoppar varje samtal, också marknadsgästens, handlarens och rövarnas (Samtalen och avståndet, fliken Människan). Två står en vägg ifrån varandra: ingen av dem samtalar, och gästen och rövaren som valt att prata väljer om när ingen väg finns. Med en öppning i väggen samtalar de, och ligger öppningen på andra sidan går gästen och rövaren runt tills de hör varandra. Och den som samtalar med flera väljer bara bland dem som hör',
   kor: () => {
     const ut: [string, boolean][] = [], fall = [undefined, 'mellan', 'bort'] as const;
-    const by = () => { const s = createState(6, START); klockan(s, 12); for (const p of living(s)) p.task = undefined; return s; };
+    const by = () => { const s = SIM.createState(6, START); klockan(s, 12); for (const p of living(s)) p.task = undefined; return s; };
     const vuxen = (s: SIM.State) => living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const pratar = (s: SIM.State, p: SIM.Person, at: { x: number; y: number }) => { Object.assign(p, at); p.task = { act: 'samtal', phase: 'do', tx: at.x, ty: at.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task; };
     // går eller pratar i korta slag tills valet är slut: samtalen, hur många av dem som skedde genom en vägg, och om hen valde om
@@ -18983,7 +18983,7 @@ SCENARIER.vaggprat = {
     }));
     // handlaren går inte fram till någon: hen pratar med dem som hör
     const h = fall.slice(0, 2).map(o => {
-      const s = by(), r = ringMedVagg(s, o); SIM.handlarFram(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!);
+      const s = by(), r = ringMedVagg(s, o); SIM.skickaHandlare(s);
       s.handlare!.fas = 'vantar'; const H = SIM.hp(s, s.handlare!), p = vuxen(s)[0]!; Object.assign(H, r.ute); pratar(s, p, r.inne);
       const ev: SIM.TalkEvent[] = []; for (let i = 0; i < 20; i++) SIM.pratMedHandlare(s, SIM.HANDEL.pratSek * 2, ev);
       return { n: ev.filter(e => e.a === p.id).length, d: Math.hypot(H.x - p.x, H.y - p.y) };

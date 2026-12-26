@@ -973,7 +973,7 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansik
     const o = rovarna(c.s, c.f).filter(q => q !== c.r).sort((a, b) => avst(a, c.r) - avst(b, c.r))[0];
     if (!o) return;
     const fram = gaFram(c.s, c.r, o, 1.4, at => ga(c, at)); // tills de hör varandra (steg 16.3.583)
-    if (fram === 'slut') gr(c.r).gorTill = 0; // ingen väg dit, eller en vägg emellan: hen väljer om
+    if (fram === 'valjOm') gr(c.r).gorTill = 0; // ingen väg dit, eller en vägg emellan: hen väljer om
     if (fram === 'hor' && rnd(c.s, 'rovare') < c.dt / ROVARE.pratSek) rovarPrat.prata?.(c.s, c.r, o, c.ev); // ungefär ett samtal på pratSek sekunder
   } },
   // mot målet när flocken anfaller

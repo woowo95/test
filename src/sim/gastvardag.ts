@@ -277,7 +277,7 @@ export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, 
   const f = g.fri, q = f.med !== undefined ? s.people.find(x => x.id === f.med) : undefined;
   if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära och hör varandra (steg 16.3.583)
     const fram = gaFram(s, p, q, GASTVARD.friNara, at => gaMot(s, p, at.x, at.y, dtSec, t0));
-    if (fram === 'slut') f.till = s.now; // ingen väg dit, eller en vägg emellan: hen väljer om
+    if (fram === 'valjOm') f.till = s.now; // ingen väg dit, eller en vägg emellan: hen väljer om
     if (fram === 'hor') gastSamtalar(s, p, () => q, dtSec, events);
     return;
   }

@@ -202,12 +202,12 @@ function bredvid(s: State, q: Person) {
   return { x: q.x, y: q.y };
 }
 // p har valt att prata med q (gästen och rövaren, steg 16.3.583) och går fram tills hen står inom nara rutor och de hör varandra. ga =
-// ett slags gång mot platsen, som svarar hur långt det är kvar (−1 = ingen väg). 'slut' när ingen väg finns eller hen är framme utan
+// ett slags gång mot platsen, som svarar hur långt det är kvar (−1 = ingen väg). 'valjOm' när ingen väg finns eller hen är framme utan
 // att de hör varandra: då väljer hen om
-export function gaFram(s: State, p: Person, q: Person, nara: number, ga: (at: { x: number; y: number }) => number): 'hor' | 'gar' | 'slut' {
+export function gaFram(s: State, p: Person, q: Person, nara: number, ga: (at: { x: number; y: number }) => number): 'hor' | 'gar' | 'valjOm' {
   const hor = () => Math.hypot(q.x - p.x, q.y - p.y) <= nara && horHar(s, p, q);
   if (hor()) return 'hor';
-  return ga(bredvid(s, q)) > 0 || hor() ? 'gar' : 'slut';
+  return ga(bredvid(s, q)) > 0 || hor() ? 'gar' : 'valjOm';
 }
 export interface TalkEvent { a: number; b: number; kind: Samtalsslag; good: boolean; t: number; i?: string } // i: ämnets symbol (steg 3.9.5)
 // ger den andra om samtalet blev ett gräl (steg 3.7.2: gräl kan bli slagsmål, strid.ts)
