@@ -18205,12 +18205,12 @@ SCENARIER.hjalparebrand = {
 };
 
 SCENARIER.vackttillhuvud = {
+  lang: true,
   text: 'Steg 16.3.538: det som är på väg till huvudbyn kommer till huvudbyn, också när en grannby är väckt i samma värld och räknas först. En familj flyttar till huvudbyn, ett sändebud kommer med en gåva och huvudbyn har en förlust som båda byarnas budget kan betala: familjen, budet och gåvan kommer till huvudbyn, och bara huvudbyn utlyser uppdraget och betalar det. Den väckta byn skriver det den gör på sin egen rad (hemRad i typer.ts): giftermålet, flytten, relationen och kyrkans uppdrag',
   kor: () => {
     const ut: [string, boolean][] = [];
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!;
-    while (SIM.isLight(s.now)) kor(s, 1 / 6);
-    while (!SIM.isLight(s.now)) kor(s, 1 / 6);
+    klockan(s, 16); // främlingarna och budet hinner fram, och budgeten delas på kvällen
     const byar = vl.rader!.filter(r => r.sort === 'by' && r.nr !== vl.huvud && SIM.lever(vl, r)), fran = byar.find(r => r.syn && r.tal.folk >= 6)!;
     const granne = byar.filter(r => r !== fran && r.tal.folk >= 15 && SIM.byPlats(vl, r.nr)?.grannar?.length).sort((x, y) => (x.syn ? 0 : 1) - (y.syn ? 0 : 1) || x.nr - y.nr)[0]!;
     const b = SIM.vackTest(s, granne.nr)!;
@@ -18236,14 +18236,16 @@ SCENARIER.vackttillhuvud = {
     ut.push([`den väckta byn räknas först och låter det som är på väg vara: ${kvar.folk} flyttande, ${kvar.bud} bud och ${kvar.nod} förlust är kvar`, kvar.folk === familj && kvar.bud === 1 && kvar.nod === 1 && b.people.length === folkB]);
     ut.push([`den utlyser inget och betalar inget (${SIM.amountOf(b, 'silver')} silver av ${silverB})`, !nodB && !vl.uppdrag?.some(u => u.mal === lp.nr) && SIM.amountOf(b, 'silver') === silverB && !b.stat?.['utlysa styret']]);
     SIM.useMap(s);
-    // båda byarna går ett dygn i samma värld
+    // båda byarna går i samma värld tills kvällens budget är delad
     const kom = { s: new Set<string>(), b: new Set<string>() }, inst0 = SIM.relation(vl, fran.nr, vl.huvud!)!, syn = { s: 0, b: 0 };
     let bud = false, gava = 0;
     const flinta0 = s.stat?.sandebudVanligt ?? 0;
-    kor(s, 24, () => {
+    const slut = s.now + (SIM.SKATT.timme - 16 + 0.5) * HOUR;
+    while (s.now < slut) {
+      SIM.step(s, SIM.nastaSteg(s));
       for (const [n, x] of [['s', s], ['b', b]] as const) for (const p of x.people) if (p.gast && p.gast.hemRad === fran.nr) { if (p.gast.sort === 'framling') kom[n].add(p.name); if (p.gast.sort === 'sandebud') { syn[n]++; if (n === 's') bud = true; } }
       if (!gava && (s.stat?.sandebudVanligt ?? 0) > flinta0) gava = s.log.filter(e => e.text.includes('Budbert') && e.text.includes('gåva')).length;
-    });
+    }
     const u = SIM.uppdragen(vl).filter(x => x.mal === lp.nr);
     ut.push([`familjen på ${familj} kommer till huvudbyn (${[...kom.s].join(', ')}) och ingen till den väckta byn (${kom.b.size})`, kom.s.size === familj && kom.b.size === 0]);
     ut.push([`budet kommer till huvudbyn (${bud ? 'ja' : 'nej'}) och lämnar gåvan där (${gava}), inte i den väckta byn (${syn.b})`, bud && gava === 1 && syn.b === 0 && !b.stat?.sandebudKommer]);
@@ -18268,6 +18270,17 @@ SCENARIER.vackttillhuvud = {
     const ur = SIM.radKrok.nybyggare(b, 1);
     ut.push([`den som flyttar dit kommer ur en annan by än den själv och huvudbyn (${ur?.namn ?? 'ingen'})`, !ur || (ur.nr !== egen && ur.nr !== vl.huvud)]);
     ut.push(['den väckta byns flagga är radens', SIM.flaggNyckel(SIM.byFlagga(b)) === SIM.flaggNyckel(b.flagga ?? SIM.radFlagga(vl, SIM.radNr(vl, egen)!))]);
+    // kyrkan i den väckta byn utlyser hjälp åt en svältande by med samma tro: utlysaren är dess rad, så att belöningen går tillbaka dit
+    const tr = b.tron?.find(t => t.slut === undefined && SIM.troende(b, t).length), nod = k && SIM.radNr(vl, k.rad!);
+    if (tr && nod) {
+      nod.tro = { namn: SIM.troNamn(tr, b), andel: 60, krig: 50 }; nod.svalt = b.now;
+      SIM.larOrt(b, SIM.troende(b, tr)[0]!, SIM.byPlats(vl, nod.nr)!.nr, SIM.O_KANT, 1);
+      SIM.put(b, 'skinn', 10, { [SIM.kyrkaId(tr.id)]: 10 });
+      const fore = SIM.trosfrander(b, tr).length;
+      SIM.KYRKUTGIFTER.uppdrag!.gor(b, tr);
+      const ku = SIM.uppdragen(vl).find(x => x.av.k === 'kyrka');
+      ut.push([`kyrkan i den väckta byn utlyser hjälp som sin egen by (${ku ? SIM.utlysarNamn(s, vl, ku.av) : 'inget'}), en gång (${fore} → ${SIM.trosfrander(b, tr).length} byar)`, !!ku && ku.av.rad === egen && ku.av.tro === undefined && SIM.trosfrander(b, tr).length === fore - 1]);
+    } else ut.push(['den väckta byn har en tro', false]);
     SIM.useMap(s);
     ut.push(['huvudbyns plats och rad är huvudbyns', SIM.hemRad(s) === vl.huvud && SIM.hemPlats(s) === hem && SIM.hemRad(b) === egen]);
     return ut;
