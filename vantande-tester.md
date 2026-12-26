@@ -224,7 +224,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 ## Steg 16.3.558 Den som är framme utan mat byter, ber eller stannar (ändrar byarna)
 
-- `npm run likhet -- 240 2` är körd på 8d5f9395: by 3 (med en resa) och by 5 är exakt lika i 240 timmar (tio dygn, tio år i spelet). Den fulla längden, 720 timmar i fyra byar, körs med de andra stegen i 16.3.
+- `npm run likhet -- 240 2` är körd på 75b957e3: by 3 (med en resa) och by 5 är exakt lika i 240 timmar (tio dygn, tio år i spelet). Den fulla längden, 720 timmar i fyra byar, körs med de andra stegen i 16.3.
 - Mätt i provet `framme` (24 resor till fyra byar med för lite mat): 12 av 48 dör, mot 36 när raden stanna inte går att välja. Som de två verkliga svältresorna från grenen relation (tre sändebud och en ensam släkting utan silver och varor, till en by med 1,5 dygns väg och synen 8): alla kommer hem, mot ingen när byn inte har något att ge och raden stanna är borta.
 - Mätt i by 1 i 26 dygn (26 år i spelet): gästerna hos oss fick 107 portioner, bytte till sig 42 och stannade för mat 18 gånger; ingen av byns egna resenärer dog. Mätningen är från f700567e, innan färderna till vår by väntade på sitt folk och innan gästerna räknade med det de kan byta till sig. By 2, 4 och 5 är inte mätta. Mät dem i 35 dygn: döda på vägen hem, maten som byts och ges och hur länge sällskapen stannar, före (46ef83e1) och efter.
 - Till fasens Balans: se om det gästerna får och byter till sig (i by 1 ungefär sex portioner per dygn) är rimligt mot byns egen mat, särskilt i små byar.
@@ -266,6 +266,10 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
 
+## Scenariot grannbesok är rött sedan före 16.3.558
+
+- Rött på samma rad med samma tal på 46ef83e1 (före steget) och efter det: vid lägerelden står 1,20 i snitt över fyra nätter, mot 1,07 i byn där vännerna är upptagna och ingen går på besök. Provet är bybornas nattbesök hos vänner (16.1.141), inte gäster från andra byar. Orsaken är inte utredd. Följ felet till systemet innan nästa publicering från grenen.
+
 ## Scenarierna handlarlast och kalkesten är röda sedan före 16.3.557
 
-- Båda är röda på samma rad på c3409312 (före steget) och på fceaeb53. Orsaken är inte utredd. Följ felet till systemet innan nästa publicering från grenen.
+- Båda är röda på samma rad på c3409312 (före steget) och på fceaeb53. `handlarlast` är rött på samma rad också på 46ef83e1 och efter 16.3.558: det handlaren har kvar och köpt går inte hem till raden. Orsaken är inte utredd. Följ felet till systemet innan nästa publicering från grenen.
