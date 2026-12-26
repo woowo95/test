@@ -7,7 +7,7 @@ import { SKRIFT } from './skriftTal';
 import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
-import { State, Person, HOUR, DAY, MIN, fragMinne } from './typer';
+import { State, Person, Task, HOUR, DAY, MIN, fragMinne } from './typer';
 import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, pengarSlag, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
-import { tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, loadOf, urBordan, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -215,6 +215,15 @@ const lacksFor = (s: State, p: Person, b: Behov) => b.behover(s, p) && hasFor(s,
 const egetAt = (s: State, p: Person, b: Behov) => iHelaForradet(() => hasFor(s, p, b)) < b.minst ? undefined : narmasteMed(s, p, [...b.slag], undefined, (x, y) => iRackhall(x, y, () => hasFor(s, p, b)) >= b.minst);
 // p har mat att äta, sin egen, byns eller en matdels (för måltiden vid bordet, val.ts)
 export const harMat = (s: State, p: Person) => hasFor(s, p, MAT) >= MAT.minst;
+// det p använder på en gång när hen kommer hem med det (steg 16.3.593): en portion för den som är hungrig och inte har någon mat att ta i
+// förrådet. Det behöver ingen plats i lagret, för hen äter av det hen bär innan resten läggs in (hemMedLast i steg.ts)
+export const direktAtgang = (s: State, p: Person, b: Behov) => b.genast && lacksFor(s, p, b) ? b.mangd(p, s.now) : 0;
+export function atAvBordan(s: State, p: Person, t: Task) {
+  if (!direktAtgang(s, p, MAT)) return;
+  const { ag, hamtad } = t; t.items = loadOf(t); t.carry = 0; t.hamtad = 1; // bördan räknas som det hen har i händerna (iBordan) medan hen äter
+  MAT.anvand(s, p);
+  t.ag = ag; t.hamtad = hamtad; // resten är dens som förut
+}
 // hur många dygn p har mat (steg 3.10.26): sin egen, byns och det familjen äger (familjen ger, isFamily). I en rik by delas
 // inget (delning.ts) och den som inte äger något arbetar då för sin egen mat, också när byns förråd ser fullt ut (val.ts)
 // bufferten per jag (steg 6.2.20): hur stor del av maten i förrådet som är byns (resten äger invånarna; en tom by räknas som byns)

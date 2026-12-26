@@ -28,7 +28,7 @@ import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag }
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet, vattenNu } from './sjo';
 import { FLOD } from './flod';
-import { FORRAD, actForbrukat, forbrukat, villHaIn } from './forradsmal';
+import { FORRAD, FORRADSMAL, actForbrukat, forbrukat, lyxmal, villHaIn } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
 import { KRUKA, branns, iElden, slappKruka } from './kruka';
@@ -1495,10 +1495,14 @@ export function tidyStore(s: State) {
 // Det som ligger utanför lagret utan någon ledig ruta att bäras till och tar skada där (ruttnar, blir blött eller multnar) är
 // behovet av mer förvaring, oavsett om byn vill ha mer av saken. Det som inte tar skada ute (sten, flinta) ger inget behov
 // det som saknar plats och tar skada där det ligger
-export const utanPlatsSkadas = (s: State) => { const fullt = lagerFulltFor(s); return overflow(s).filter(a => wearRate(a.k) > 0 && fullt(a.k)); };
+export const utanPlatsSkadas = (s: State) => { const fullt = lagerFulltFor(s); return [...overflow(s), ...matUteUtanPlats(s)].filter(a => wearRate(a.k) > 0 && fullt(a.k)); };
+// maten som blev liggande utanför förrådet för att den inte fick plats (steg 16.3.593): byn hade velat ha den om lagret rymt den (lyxmålet, före
+// platsen), så den väger in i behovet av ett större lager. Maten över lyxmålet ligger ute för att byn har nog, och är inget behov
+const matUteUtanPlats = (s: State) => { const ute = summa(s).ute.filter(a => isFood(a.k) && a.n > 0 && garAttNa(s, a.x, a.y) && !blocked(s, a.x, a.y)); return ute.length && FORRADSMAL.mat.nu(s) < lyxmal(s, 'mat') ? ute : []; };
 // vad högen a förlorar per timme där den ligger, i grundvärde: skicket den tappar (som slitaget räknar det, wearAt och wearMult)
-// gånger värdet
-export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * wearAt(a.k, wearMult(s, a.x, a.y), true, temp);
+// gånger värdet. Det som ligger utanför förrådet har byn dessutom ingen nytta av: ingen kan äta det (steg 16.3.593). Då läggs hela värdet delat på
+// LAGER.uteDygn till det som ruttnar, så samma hög väger tyngre där än bredvid lagret i all väderlek
+export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * (wearAt(a.k, wearMult(s, a.x, a.y), true, temp) + (isStored(s, a.x, a.y) ? 0 : 1 / (24 * LAGER.uteDygn)));
 // Varje timme räknas högarna och förlusten, och medlet över de senaste dygnen (LAGER.utanDygn) är behovet: v högar (förrådshuset,
 // byggnader.ts) och f grundvärde per timme (lagret, lagerBehov i byggplan.ts)
 export function matUtanPlats(s: State) {
@@ -1766,11 +1770,12 @@ export function arbetetGav(s: State, act: Act, all: Record<string, number>) {
   let v = 0; for (const k in all) v += all[k] * grundvarde(k);
   if (v > 0) (s.hemburet ??= {})[act] = (s.hemburet[act] ?? 0) + v;
 }
-export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = t.at ?? BYN) {
+// gav: vad turen gav när hen redan ätit av bördan (hemMedLast i steg.ts); annars bördan som den är
+export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = t.at ?? BYN, gav = loadOf(t)) {
   aterlagt(s, t);
   const all = loadOf(t), at = x !== undefined ? { x: Math.floor(x), y: Math.floor(y!) } : undefined;
-  matHem(s, t, all); // vad turen efter mat gav (mattimme.ts, steg 15.1.212)
-  arbetetGav(s, t.act, all);
+  matHem(s, t, gav); // vad turen efter mat gav (mattimme.ts, steg 15.1.212)
+  arbetetGav(s, t.act, gav);
   if ((all.virke ?? 0) > 1e-9) count(s, 'virkeBuret', all.virke); // virket som burits hem: släden prövas fram av den som ofta bär virke (steg 10.10.2)
   const fo = t.ting?.map(id => tingOf(s).find(g => g.id === id)).find(g => g && SAKER[g.k]?.fordon);
   if (fo) { count(s, `fordonTur_${fo.k}`); count(s, 'fordonTur'); if (fo.djur !== undefined) count(s, 'dragdjurTur'); count(s, 'fordonSaker', Object.values(all).reduce((n, v) => n + v, 0)); } // turerna med kälken och det den drog (steg 10.10.2)
@@ -1867,6 +1872,18 @@ export function avbryt(s: State, p: Person) {
 }
 // platsen för k i förrådet: i en lagerplats eller i ringen runt (undefined = den ryms inte)
 const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, occ) ?? ringSpot(s, k, occ);
+// så många till av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
+// när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot). Räknar inte längre än till nog
+export function platsHemma(s: State, k: string, nog: number, fam: Person[] = []) {
+  const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), ut = { inne: 0, bredvid: 0 };
+  const rum = (x: number, y: number) => { const i = key(x, y), a = occ.get(i); if (raknad.has(i) || stangd(s, a, x, y, k) || !roomIn(s, occ, x, y, k)) return 0; raknad.add(i); return rymd(s, x, y, k) - (a?.n ?? 0); };
+  for (const t of fam.length ? hemForvar(s, fam) : []) ut.inne += rum(t.x, t.y);
+  for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { if (ut.inne >= nog) return ut; ut.inne += rum(x, y); }
+  if (!villHaIn(s, k)) return ut;
+  const fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k));
+  for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) { if (ut.inne + ut.bredvid >= nog) return ut; if (zoneAt(s, r.x, r.y) < 0) ut.bredvid += rum(r.x, r.y); }
+  return ut;
+}
 // kommer det som ligger på marken av slaget k, d rutor från lägret, närmare om någon bär in det? Byn vill ha det (förrådsmålen,
 // steg 15.1.45), och det finns plats i förrådet (i en lagerplats eller ringen runt). Annars hamnar det ändå på marken utanför, på
 // den plats besideSpot ger, och då bärs bara det som kommer tillräckligt mycket närmare lägret där (LAGER.barFullt), mindre ju mer

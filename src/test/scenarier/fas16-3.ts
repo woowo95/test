@@ -1800,6 +1800,104 @@ SCENARIER.turborda = {
   },
 };
 
+// steg 16.3.593: samma fattiga by med 24 invånare i slumpföljden n (slumpSkift i slump.ts, med ett annat steg än npm run foljder, så att följderna inte är varandras), väckt och räknad sex timmar (tre månader i spelet).
+// jakt = minuterna någon jagade, borjar = jakterna efter mat som började, fulla = de av dem som började när inget fällt djur fick plats hemma,
+// ute = de fällda djuren som låg utanför förrådet varje timme, kniv = timmarna byn hade en kniv, slaktat = djuren som slaktades,
+// mat = dygnen maten i förrådet räcker, medlet av var kvart den sista timmen: flyttas en lagerplats för ett bygge är maten borta en kvart medan den
+// bärs, och sist = talet när den sista timmen är slut
+const EFTER_MAT = /[Bb]ehöver (egen )?mat[ ,]|[Mm]er mat till/;
+function fattigBy(n: number) {
+  const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
+  try {
+    const s = SIM.createState(12, Date.UTC(2026, 0, 1, 10)), vl = s.varld!;
+    const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0]!;
+    r.tal.folk = 24; r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 4).map(t => t.id); sattSaker(r, 600, 300);
+    const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
+    const ut = { jakt: 0, borjar: 0, fulla: 0, ute: [] as number[], kniv: 0 }, kvart: number[] = [], sett = new Map<number, unknown>();
+    for (let k = 1; k <= 24; k++) {
+      for (const till = b.now + 15 * SIM.MIN; till - b.now > 1e-3;) {
+        const f = b.now; SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); let plats: number | undefined;
+        for (const p of living(b)) {
+          const t = p.task; if (t?.act !== 'jakt') { sett.delete(p.id); continue; }
+          ut.jakt += (b.now - f) / SIM.MIN;
+          if (sett.get(p.id) !== t && t.phase === 'go' && EFTER_MAT.test(t.why ?? '')) { ut.borjar++; if (plats === undefined) { const q = SIM.platsHemma(b, 'vilt', 1); plats = q.inne + q.bredvid; } if (plats <= 0) ut.fulla++; }
+          sett.set(p.id, t);
+        }
+      }
+      kvart.push(SIM.foodDays(b)); if (k % 4) continue;
+      ut.ute.push(SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && !SIM.isStored(b, a.x, a.y) ? a.n : 0), 0));
+      if (SIM.tingOf(b).some(t => t.k === 'kniv')) ut.kniv++;
+    }
+    return { ...ut, slaktat: b.stat?.slaktat ?? 0, mat: kvart.slice(-4).reduce((a, q) => a + q, 0) / 4, sist: kvart.at(-1)! };
+  } finally { SIM.slumpSkift.n = n0; }
+}
+// en by där slaget k ligger på varje ruta i matlagret och det elden och redskapen behöver på varje ruta i de andra lagerplatserna, och i ringen
+// runt dem när ring sätts. Inget annat i förrådet
+function fulltLagerBy(k: string, ring = false) {
+  const { s } = lagerBy(6, 6, 9, false), d = ring ? SIM.LAGER.bredvid : 0, annat = ['ved', 'torrgras', 'grenar', 'flinta', 'sten']; s.stationer = []; s.stackar = []; SIM.touch(s); let n = 0;
+  for (const q of SIM.zonesOf(s)) for (let y = q.y - d; y < q.y + q.h + d; y++) for (let x = q.x - d; x < q.x + q.w + d; x++) {
+    if (!SIM.isStored(s, x, y) || SIM.blocked(s, x, y) || s.stackar.some(a => a.x === x && a.y === y)) continue;
+    const v = q.slag === 'mat' ? k : annat[n++ % annat.length]!; s.stackar.push({ k: v, n: SIM.rutaOf(v), c: SIM.isFood(v) ? 0.3 : 1, x, y });
+  }
+  SIM.changed(s); s.arbBehov = undefined; SIM.arbetsTimme(s);
+  return s;
+}
+SCENARIER.fulltlagermat = {
+  lang: true,
+  text: 'Steg 16.3.593: en tur efter mat är värd det som får plats hemma, också under bufferten och för den egna maten (Förråden, i fliken Människan). En fattig by med 24 invånare i fem slumpföljder börjar inga jakter efter mat när inget fällt djur får plats, få djur blir liggande ute, byn slaktar när den har en kniv, och den har till slut minst lika mycket mat som före 16.3.580. En svältande by vars lagerplatser är fulla av annat går ändå efter mat och äter den, och den som är hungrig och inget har äter av det hen bär hem också när ingen plats finns; maten som ligger ute för att den inte får plats gör lagret större',
+  env: { BALANS: 'bjornmote.hotNara=-1000' }, // björnen är inget hot: i en av följderna höll den alla inne i sex timmar, och här prövas lagret
+  kor: () => {
+    const x = [0, 1, 2, 3, 4].map(fattigBy), snitt = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length, sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
+    // valen i en by där alla blir lediga samtidigt, tio gånger: så många som går efter mat
+    const gar = (s: SIM.State) => { let n = 0; for (let i = 0; i < 10; i++) { for (const p of living(s)) p.task = undefined; for (const p of vuxna(s)) { SIM.chooseTask(s, p); if (p.task && SIM.ACTS[(p.task as SIM.Task).act].behov === 'mat' && EFTER_MAT.test((p.task as SIM.Task).why ?? '')) n++; } } return n; };
+    const full = fulltLagerBy('braxkott'), svalt = fulltLagerBy('sten'), fullDygn = [SIM.foodDays(full), SIM.foodDaysAll(full), SIM.buffert(full, 'mat'), SIM.lyxtak(full, 'mat')];
+    const garFull = gar(full), garSvalt = gar(svalt);
+    const lev = (s: SIM.State) => { for (const p of living(s)) { p.task = undefined; p.hunger = 0.2; } const f = s.stat?.atit ?? 0; for (const till = s.now + 2 * SIM.HOUR; till - s.now > 1e-3;) SIM.step(s, Math.min(SIM.nastaSteg(s), till - s.now)); return { atit: (s.stat?.atit ?? 0) - f, hunger: snitt(living(s).map(p => p.hunger)) }; };
+    const a = lev(svalt);
+    // en by där all plats är tagen, också bredvid lagret, och allt i förrådet är någon annans: den som är hungrig och inget har, och samma person mätt
+    const fattig = (hunger: number) => {
+      const s = fulltLagerBy('braxkott', true), [p, rik] = vuxna(s).filter((q, _i, v) => q === v[0] || !SIM.isFamily(v[0]!, q)) as [SIM.Person, SIM.Person];
+      Object.defineProperty(s, 'delning', { get: () => ({ andel: 0 }), set: () => undefined, enumerable: true, configurable: true });
+      for (const h of s.stackar!) h.ag = { [rik.id]: h.n }; SIM.changed(s); for (const q of living(s)) { q.hunger = 1; q.task = undefined; } p.hunger = hunger;
+      let ute = 0; for (let i = 0; i < 40; i++) { p.task = undefined; SIM.chooseTask(s, p); const t = p.task as SIM.Task | undefined; if (t && EFTER_MAT.test(t.why ?? '')) ute++; }
+      const z = SIM.zoneOf(s); p.x = z.x + 0.5; p.y = z.y + z.h + SIM.LAGER.bredvid + 1.5; const fore = SIM.amountOf(s, 'bar');
+      p.task = { act: 'samla', phase: 'back', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, items: { bar: 10 }, why: '', dark: false } as SIM.Task;
+      delete s.matHem; delete s.hemburet; for (let i = 0; i < 20 && p.task?.phase === 'back'; i++) SIM.step(s, 1);
+      return { gav: (s as SIM.State).matHem?.samla?.bar ?? 0, varde: (s as SIM.State).hemburet?.samla ?? 0, ute, matt: p.hunger - hunger, inne: SIM.amountOf(s, 'bar') - fore, kvar: SIM.stacksOf(s).filter(q => q.k === 'bar').reduce((n, q) => n + q.n, 0) };
+    };
+    const f1 = fattig(0.15), f0 = fattig(1);
+    // maten ute: samma by med och utan djur som ligger utanför ett fullt lager
+    const vaxer = (ute: number) => { const s = fulltLagerBy('sten'), z = SIM.zoneOf(s); if (ute) SIM.laggPaRutan(s, 'vilt', ute, z.x + z.w + 14, z.y); for (let h = 0; h < 24; h++) { SIM.matUtanPlats(s); s.now += SIM.HOUR; } const rutor = () => sum(SIM.zonesOf(s).map(q => q.w * q.h)), r0 = rutor(); SIM.planLager(s); return { f: SIM.utanForlustNu(s), r: rutor() - r0 }; };
+    const v0 = vaxer(0), v1 = vaxer(60);
+    // samma mängd mat bredvid lagret (i ringen runt det) och utanför förrådet, lagret fullt: förlusten per timme vid temp, och behovet efter ett dygn när det är varmt eller frost ute
+    const dit = (k: string, ute: boolean) => {
+      const s = fulltLagerBy('sten'), z = SIM.zoneOf(s), d = SIM.LAGER.bredvid, ruta = SIM.rutaOf(k); let n = 2 * ruta;
+      if (ute) SIM.laggPaRutan(s, k, n, z.x + z.w + 14, z.y);
+      else for (let y = z.y - d; y < z.y + z.h + d; y++) for (let x = z.x - d; x < z.x + z.w + d; x++) if (n > 0 && SIM.zoneAt(s, x, y) < 0 && SIM.isStored(s, x, y) && !SIM.blocked(s, x, y) && !s.stackar!.some(a => a.x === x && a.y === y)) { s.stackar!.push({ k, n: ruta, c: 1, x, y }); n -= ruta; }
+      SIM.changed(s); return s;
+    };
+    const hogar = (s: SIM.State, k: string) => SIM.utanPlatsSkadas(s).filter(a => a.k === k);
+    const vager = (k: string, ute: boolean, temp: number) => { const s = dit(k, ute); return { n: sum(hogar(s, k).map(a => a.n)), f: sum(hogar(s, k).map(a => SIM.forlustPerTim(s, a, temp))) }; };
+    const behov = (ute: boolean, ok: (t: number) => boolean) => { const s = dit('vilt', ute); for (let h = 0; h < 24 * 28 && !Array.from({ length: 24 }, (_, i) => SIM.temperature(s, s.now + i * SIM.HOUR)).every(ok); h++) s.now += SIM.HOUR; const t = SIM.temperature(s); s.utanPlats = undefined; for (let h = 0; h < 24; h++) { SIM.matUtanPlats(s); s.now += SIM.HOUR; } return { t, f: SIM.utanForlustNu(s) }; };
+    const par = ['vilt', 'bar', 'braxkott'].flatMap(k => [-10, 5, 15, 22].map(temp => ({ k, temp, in: vager(k, false, temp), ut: vager(k, true, temp) })));
+    const arstid = [(t: number) => t > 5, (t: number) => t < -2].map(ok => ({ in: behov(false, ok), ut: behov(true, ok) }));
+    return [
+      [`i de fem följderna började ${x.map(q => q.fulla).join(', ')} jakter efter mat när inget fällt djur fick plats hemma (av ${x.map(q => q.borjar).join(', ')})`, sum(x.map(q => q.borjar)) > 0 && x.every(q => q.fulla === 0)],
+      [`jakten tog ${x.map(q => q.jakt.toFixed(0)).join(', ')} minuter, i snitt ${snitt(x.map(q => q.jakt)).toFixed(0)} (före 16.3.580: 1232)`, snitt(x.map(q => q.jakt)) <= 1232],
+      [`djuren som låg ute, timme för timme: ${x.map(q => q.ute.join(' ')).join(' ; ')}, i snitt ${snitt(x.flatMap(q => q.ute)).toFixed(1)} (före 16.3.580: 18.1, och upp till 58)`, snitt(x.flatMap(q => q.ute)) <= 9],
+      [`byarna som hade en kniv i mer än en timme slaktade (${x.map(q => `${q.kniv} timmar: ${q.slaktat.toFixed(0)} djur`).join(', ')})`, x.some(q => q.kniv > 1) && x.every(q => q.kniv <= 1 || q.slaktat > 0)],
+      [`maten den sista timmen: ${x.map(q => q.mat.toFixed(2)).join(', ')} dygn, i snitt ${snitt(x.map(q => q.mat)).toFixed(2)} (före 16.3.580, 4ffdb996 med samma följder och utan björnen: 5.37, 5.89, 5.51, 3.29, 4.43, i snitt 4.90). Sista kvarten: ${x.map(q => q.sist.toFixed(2)).join(', ')}`, snitt(x.map(q => q.mat)) >= 4.9],
+      [`med lagret fullt av fisk som snart ruttnar (${fullDygn[0]!.toFixed(1)} dygn som håller mot bufferten ${fullDygn[2]!.toFixed(1)}, ${fullDygn[1]!.toFixed(1)} i allt mot taket ${fullDygn[3]!.toFixed(1)}) går ${garFull} efter mat på tio val`, fullDygn[0]! < fullDygn[2]! && garFull === 0],
+      [`utan mat och med annat på varje ruta i lagerplatserna går ${garSvalt}, och på två timmar åt de ${a.atit.toFixed(0)} portioner (mättnaden ${a.hunger.toFixed(2)})`, garSvalt > 0 && a.atit > 0],
+      [`där all plats är tagen och maten är någon annans går den hungriga som inget har ut efter mat (${f1.ute} av 40 val) men inte den mätta (${f0.ute}). Hemma äter hen av de tio bären hen bär (mättnaden ${f1.matt >= 0 ? '+' : ''}${f1.matt.toFixed(2)}, ${f1.kvar} bär kvar; den mätta äter inget, ${f0.kvar} kvar) och resten får ingen plats (${f1.inne} i förrådet)`, f1.ute > 0 && f0.ute === 0 && f1.matt > 0.1 && f1.kvar < 10 && f0.kvar === 10 && f1.inne === 0],
+      [`maten som ligger ute för att den inte får plats gör behovet av ett större lager större (${v0.f.toFixed(3)} mot ${v1.f.toFixed(3)} i värde per timme), och lagret växer med ${v1.r} rutor (${v0.r} utan)`, v1.f > v0.f && v1.r > v0.r],
+      [`samma mat väger tyngre utanför förrådet än bredvid ett fullt lager, i värme och i frost (${par.map(q => `${q.k} ${q.temp}°: ${q.in.f.toFixed(3)} mot ${q.ut.f.toFixed(3)}`).join(', ')})`, par.every(q => q.in.n > 0 && q.in.n === q.ut.n && q.ut.f > q.in.f)],
+      [`och behovet av ett större lager blir större efter ett dygn (${arstid.map(q => `från ${q.in.t.toFixed(0)}°: ${q.in.f.toFixed(3)} mot ${q.ut.f.toFixed(3)}`).join(', ')})`, arstid[0]!.in.t > 5 && arstid[1]!.in.t < -2 && arstid.every(q => q.in.t === q.ut.t && q.in.f > 0 && q.ut.f > q.in.f)],
+      [`turen räknas efter hela bördan, också bären hen äter genast (${f1.gav.toFixed(0)} portioner och ${f1.varde.toFixed(2)} i värde; den som inget åt ${f0.gav.toFixed(0)} och ${f0.varde.toFixed(2)})`, f1.gav === 10 && f0.gav === 10 && f1.varde > 0 && Math.abs(f1.varde - f0.varde) < 1e-9],
+    ];
+  },
+};
+
 SCENARIER.buffertjag = {
   text: 'Steg 16.3.91: bufferten för ved och material räknas per jag, som maten: byn har sin för det byn äger, familjen sin för det familjen äger och personen sin för det egna. I en by där hälften av det man skaffar går till byn (andelen 0,5) och byns förråd är fullt av byns ved hämtar den vars familj inte äger någon ved egen ved, men inte när familjen äger sin del. Byns buffert ändras inte av det en familj äger: när byns egen ved är under byns del av bufferten hämtar folk ved åt byn också när familjerna äger mer ved än hela bufferten, och byns dygn är desamma. Den som är sin egen familj och äger familjens del men själv har ved för kortare tid än bufferten hämtar egen ved (personens del). Grenarna (ett material) följer samma regel',
   kor: () => {
