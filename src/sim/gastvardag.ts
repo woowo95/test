@@ -20,7 +20,7 @@ import { freeNear } from './byggnad';
 import { platsIByn } from './omrade';
 import { vilPlats } from './mobler';
 import { eldPlats } from './karta';
-import { converse, horHar, kanPrata, SAMTAL, type TalkEvent } from './samtal';
+import { converse, gaFram, horHar, kanPrata, SAMTAL, type TalkEvent } from './samtal';
 import { FRITID } from './val';
 import { SPORT_AV } from './sport';
 import { framOppen } from './framtradande';
@@ -275,9 +275,10 @@ export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, 
     g.path = undefined; g.pk = undefined;
   }
   const f = g.fri, q = f.med !== undefined ? s.people.find(x => x.id === f.med) : undefined;
-  if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära
-    if (Math.hypot(q.x - p.x, q.y - p.y) > GASTVARD.friNara) { if (gaMot(s, p, q.x + 0.8, q.y, dtSec, t0) < 0) f.till = s.now; return; }
-    gastSamtalar(s, p, () => q, dtSec, events);
+  if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära och hör varandra (steg 16.3.583)
+    const fram = gaFram(s, p, q, GASTVARD.friNara, at => gaMot(s, p, at.x, at.y, dtSec, t0));
+    if (fram === 'slut') f.till = s.now; // ingen väg dit, eller en vägg emellan: hen väljer om
+    if (fram === 'hor') gastSamtalar(s, p, () => q, dtSec, events);
     return;
   }
   if (Math.hypot(f.x - p.x, f.y - p.y) > 0.3 && gaMot(s, p, f.x, f.y, dtSec, t0) < 0) f.till = s.now; // ingen väg dit: hen väljer om

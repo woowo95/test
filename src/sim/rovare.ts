@@ -35,7 +35,7 @@ import { foddNar, gastNyckel } from './gastliv';
 import { gastAv, gastAvvapna, gastGar, gastTingOf, LAGERKROK, gasterNu, nyGast, nyttGastId, GASTSORTER, type GastSortDef } from './gast';
 import { brytKlar, fangeTagen, fangeVal, fangelseDorr, fangelseLedigt, satt as sattIFangelset } from './fangelse';
 import { notis } from './notiser';
-import type { TalkEvent } from './samtal';
+import { gaFram, type TalkEvent } from './samtal';
 import { groundOf, isForest, tileOf } from './mark';
 import { findPath, markFart, type Ground } from './vag';
 import { GANG } from './gang';
@@ -972,8 +972,9 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansik
   prata: { namn: 'Pratar', upptagen: true, poang: c => c.f.anfaller || c.kvar < 2 ? -1 : ROVARE.prataPoang, gor: c => {
     const o = rovarna(c.s, c.f).filter(q => q !== c.r).sort((a, b) => avst(a, c.r) - avst(b, c.r))[0];
     if (!o) return;
-    if (avst(o, c.r) > 1.4) { ga(c, { x: o.x + 0.8, y: o.y }); return; }
-    if (rnd(c.s, 'rovare') < c.dt / ROVARE.pratSek) rovarPrat.prata?.(c.s, c.r, o, c.ev); // ungefär ett samtal på pratSek sekunder
+    const fram = gaFram(c.s, c.r, o, 1.4, at => ga(c, at)); // tills de hör varandra (steg 16.3.583)
+    if (fram === 'slut') gr(c.r).gorTill = 0; // ingen väg dit, eller en vägg emellan: hen väljer om
+    if (fram === 'hor' && rnd(c.s, 'rovare') < c.dt / ROVARE.pratSek) rovarPrat.prata?.(c.s, c.r, o, c.ev); // ungefär ett samtal på pratSek sekunder
   } },
   // mot målet när flocken anfaller
   motMalet: { namn: 'Går mot byn', ansikte: 'lugn', poang: c => c.f.anfaller && !gr(c.r).nojd && !c.f.klar && avst(c.r, c.mal) > ROVARE.nara ? 1 : -1, gor: c => { const g = gr(c.r); if (ga(c, c.mal) >= 0) g.utanVag = undefined; else if (c.s.now - (g.utanVag ??= c.s.now) > ROVARE.utanVag * MIN) g.flytt = true; } }, // ingen väg dit: hen står kvar och prövar igen (steg B.43), och ger upp efter en stund

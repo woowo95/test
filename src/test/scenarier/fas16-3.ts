@@ -18932,3 +18932,68 @@ SCENARIER.bordaochmatch = {
   },
 };
 const byIdAv = (s: SIM.State, id?: number) => { const q = s.people.find(x => x.id === id); return { x: q?.x ?? 0, y: q?.y ?? 0 }; };
+
+// en ring av hela väggar, fem gånger fem rutor, på fri mark. oppning: 'mellan' = i väggen mellan de två, 'bort' = på ringens andra sida.
+// inne och ute = platserna på var sin sida om den östra väggen, drygt en ruta isär (väggen är en ruta tjock)
+function ringMedVagg(s: SIM.State, oppning?: 'mellan' | 'bort') {
+  const m = SIM.bynsMitt(s), fri = (x: number, y: number) => { for (let dy = -2; dy < 8; dy++) for (let dx = -2; dx < 9; dx++) { const a = x + dx + 0.5, b = y + dy + 0.5; if (!SIM.inMap(a, b) || SIM.blocked(s, a, b) || SIM.stationAt(s, a, b)) return false; } return true; };
+  let at: { x: number; y: number } | undefined;
+  for (let r = 12; r < 60 && !at; r++) for (let v = 0; v < 6.28 && !at; v += 0.2) { const x = Math.floor(m.x + Math.cos(v) * r), y = Math.floor(m.y + Math.sin(v) * r); if (fri(x, y)) at = { x, y }; }
+  const { x, y } = at!, bits = SIM.bitsOf(s); let id = Math.max(0, ...bits.map(b => b.id));
+  for (let dy = 0; dy < 5; dy++) for (let dx = 0; dx < 5; dx++) {
+    if (dx % 4 && dy % 4) continue;
+    const hal = dy === 2 && dx === (oppning === 'mellan' ? 4 : oppning === 'bort' ? 0 : -1);
+    bits.push({ id: ++id, x: x + dx, y: y + dy, k: hal ? 'oppning' : 'vagg', m: hal ? 'oppning' : 'timmer', b: 1, mat: 0, c: 1 });
+  }
+  SIM.touch(s);
+  return { inne: { x: x + 3.95, y: y + 2.5 }, ute: { x: x + 5.05, y: y + 2.5 } };
+}
+SCENARIER.vaggprat = {
+  text: 'Steg 16.3.583: en hel vägg stoppar varje samtal, också marknadsgästens, handlarens och rövarnas (Samtalen och avståndet, fliken Människan). Två står en vägg ifrån varandra: ingen av dem samtalar, och gästen och rövaren som valt att prata väljer om när ingen väg finns. Med en öppning i väggen samtalar de, och ligger öppningen på andra sidan går gästen och rövaren runt tills de hör varandra. Och den som samtalar med flera väljer bara bland dem som hör',
+  kor: () => {
+    const ut: [string, boolean][] = [], fall = [undefined, 'mellan', 'bort'] as const;
+    const by = () => { const s = createState(6, START); klockan(s, 12); for (const p of living(s)) p.task = undefined; return s; };
+    const vuxen = (s: SIM.State) => living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const pratar = (s: SIM.State, p: SIM.Person, at: { x: number; y: number }) => { Object.assign(p, at); p.task = { act: 'samtal', phase: 'do', tx: at.x, ty: at.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task; };
+    // går eller pratar i korta slag tills valet är slut: samtalen, hur många av dem som skedde genom en vägg, och om hen valde om
+    const kor = (s: SIM.State, p: SIM.Person, q: SIM.Person, slag: (ev: SIM.TalkEvent[]) => boolean) => {
+      let n = 0, genom = 0, gick = 0, slut = false;
+      for (let i = 0; i < 600 && !slut; i++) {
+        const ev: SIM.TalkEvent[] = [], fx = p.x, fy = p.y; s.now += 2 * SIM.SEC; slut = slag(ev);
+        gick += Math.hypot(p.x - fx, p.y - fy); n += ev.length; if (ev.length && SIM.vaggMellan(s, p, q)) genom++;
+      }
+      return { n, genom, gick, slut };
+    };
+    const rad = (vem: string, x: ReturnType<typeof kor>[]) => {
+      const [hel, mellan, bort] = x as [typeof x[0], typeof x[0], typeof x[0]];
+      ut.push([`${vem}: genom en hel vägg blir det inget samtal (${hel!.n}), och utan någon väg dit väljer hen om (${hel!.slut ? 'ja' : 'nej'})`, hel!.n === 0 && hel!.slut]);
+      ut.push([`${vem}: med en öppning mellan dem samtalar de (${mellan!.n} samtal, gick ${mellan!.gick.toFixed(1)} rutor)`, mellan!.n > 0 && mellan!.gick < 0.1]);
+      ut.push([`${vem}: med öppningen på andra sidan går hen runt (${bort!.gick.toFixed(1)} rutor) och samtalar när de hör varandra (${bort!.n} samtal, ${bort!.genom} genom väggen)`, bort!.gick > 5 && bort!.n > 0 && bort!.genom === 0]);
+    };
+    rad('marknadsgästen', fall.map(o => {
+      const s = by(), r = ringMedVagg(s, o), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, m = { x: r.ute.x, y: r.ute.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 };
+      const g = SIM.nyMarknadsgast(s, kl, m)!, q = vuxen(s)[0]!; pratar(s, q, r.inne); Object.assign(g, r.ute); g.gast!.fas = 'pratar';
+      const fri = g.gast!.fri = { k: 'samtal', x: q.x, y: q.y, med: q.id, till: s.now + HOUR, fas: 'pratar' };
+      return kor(s, g, q, ev => { SIM.gastFritidSteg(s, g, m, true, 2, s.now - 2 * SIM.SEC, ev); return fri.till <= s.now; });
+    }));
+    rad('rövaren', fall.map(o => {
+      const s = by(), r = ringMedVagg(s, o), f = rovarGang(s, 2, r.ute), [p, q] = SIM.rovarna(s, f) as [SIM.Person, SIM.Person];
+      Object.assign(p, r.ute); Object.assign(q, r.inne); p.gast!.gorTill = s.now + HOUR;
+      return kor(s, p, q, ev => { SIM.ROVARHANDLINGAR.prata.gor({ s, f, r: p, folk: [], dt: 2, ev, mal: r.ute, hot: 0, last: 0, kvar: 2, brus: () => 0 } as Parameters<typeof SIM.ROVARHANDLINGAR.prata.gor>[0]); return p.gast!.gorTill === 0; });
+    }));
+    // handlaren går inte fram till någon: hen pratar med dem som hör
+    const h = fall.slice(0, 2).map(o => {
+      const s = by(), r = ringMedVagg(s, o); SIM.handlarFram(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!);
+      s.handlare!.fas = 'vantar'; const H = SIM.hp(s, s.handlare!), p = vuxen(s)[0]!; Object.assign(H, r.ute); pratar(s, p, r.inne);
+      const ev: SIM.TalkEvent[] = []; for (let i = 0; i < 20; i++) SIM.pratMedHandlare(s, SIM.HANDEL.pratSek * 2, ev);
+      return { n: ev.filter(e => e.a === p.id).length, d: Math.hypot(H.x - p.x, H.y - p.y) };
+    });
+    ut.push([`handlaren ${h[0]!.d.toFixed(1)} rutor bort: genom en hel vägg blir det inget småprat (${h[0]!.n} på 20 försök), med en öppning pratar de (${h[1]!.n})`, h[0]!.n === 0 && h[1]!.n === 20]);
+    // samtalet självt: bara de som hör, vem som än frågar
+    const s = by(), r = ringMedVagg(s), [a, b, c] = vuxen(s) as [SIM.Person, SIM.Person, SIM.Person]; pratar(s, a, r.ute); pratar(s, b, r.inne); pratar(s, c, { x: r.ute.x + 1, y: r.ute.y });
+    const ev: SIM.TalkEvent[] = []; for (let i = 0; i < 40; i++) SIM.converse(s, a, [b, c], ev);
+    const bara: SIM.TalkEvent[] = []; SIM.converse(s, a, [b], bara);
+    ut.push([`den som samtalar med två väljer den som hör (${ev.filter(e => e.b === c.id).length} av ${ev.length}), och med bara den bakom väggen blir det inget (${bara.length})`, ev.length === 40 && ev.every(e => e.b === c.id) && !bara.length]);
+    return ut;
+  },
+};

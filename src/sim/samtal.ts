@@ -193,8 +193,22 @@ export function vaggMellan(s: State, a: { x: number; y: number }, b: { x: number
   for (let i = 1; i < n; i++) { const f = i / n, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f; if (inMap(x, y) && solid[tileOf(x, y)] === 1) return true; }
   return false;
 }
-// två som kan höra varandra: nära (SAMTAL.radie) och utan vägg emellan
+// två som kan höra varandra: nära (SAMTAL.radie) och utan vägg emellan. Varje samtal går genom frågan (steg 16.3.583): converse talar
+// bara med dem som hör, och handlarens småprat (pratMedHandlare), som inte går genom converse, frågar själv
 export const horHar = (s: State, a: Person, b: Person) => Math.hypot(b.x - a.x, b.y - a.y) < SAMTAL.radie && !vaggMellan(s, a, b);
+// platsen bredvid q där man hör hen: den första fria av de fyra sidorna utan vägg emellan, annars där q står
+function bredvid(s: State, q: Person) {
+  for (const [dx, dy] of [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) { const at = { x: q.x + dx, y: q.y + dy }; if (inMap(at.x, at.y) && !blocked(s, at.x, at.y) && !vaggMellan(s, q, at)) return at; }
+  return { x: q.x, y: q.y };
+}
+// p har valt att prata med q (gästen och rövaren, steg 16.3.583) och går fram tills hen står inom nara rutor och de hör varandra. ga =
+// ett slags gång mot platsen, som svarar hur långt det är kvar (−1 = ingen väg). 'slut' när ingen väg finns eller hen är framme utan
+// att de hör varandra: då väljer hen om
+export function gaFram(s: State, p: Person, q: Person, nara: number, ga: (at: { x: number; y: number }) => number): 'hor' | 'gar' | 'slut' {
+  const hor = () => Math.hypot(q.x - p.x, q.y - p.y) <= nara && horHar(s, p, q);
+  if (hor()) return 'hor';
+  return ga(bredvid(s, q)) > 0 || hor() ? 'gar' : 'slut';
+}
 export interface TalkEvent { a: number; b: number; kind: Samtalsslag; good: boolean; t: number; i?: string } // i: ämnets symbol (steg 3.9.5)
 // ger den andra om samtalet blev ett gräl (steg 3.7.2: gräl kan bli slagsmål, strid.ts)
 // chansen att a tar första steget mot att bli sams med b i det här samtalet (steg 16.1.180–16.1.181): 0 om de inte är osams, om
@@ -209,8 +223,10 @@ export function forsonChans(s: State, a: Person, b: Person, r: Rel, mood = moodO
 // hur lätt andra fäster sig vid p, 0 till 20: som vän (karisman väger tyngst) och som förälskelse (skönheten väger tyngst)
 export const vanCharm = (p: Person, now: number) => stat(p, 'karisma', now) * SAMTAL.vanKarisma + stat(p, 'skonhet', now) * SAMTAL.vanSkonhet;
 export const romCharm = (p: Person, now: number) => stat(p, 'karisma', now) * SAMTAL.romKarisma + stat(p, 'skonhet', now) * SAMTAL.romSkonhet;
+// a samtalar med en av others, bland dem som hör hen
 export function converse(s: State, a: Person, others: Person[], events?: TalkEvent[]): Person | undefined {
   const now = s.now;
+  others = others.filter(o => horHar(s, a, o));
   if (!others.length) return;
   // välj samtalspartner viktad efter relation
   const b = pickViktat(s, others, others.map(o => valVikt(s, a, o)), 'samtal', a); // bästa vänner och mentorer (steg 3.1.1)
