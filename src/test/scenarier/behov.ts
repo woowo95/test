@@ -70,7 +70,7 @@ SCENARIER.behov = {
 
 SCENARIER.ved = {
   lang: true,
-  text: 'Ved, material och redskap i behovsstegen: elden ägs av byn men man eldar bara med byns ved och sin egen. Den som fryser ber om ved, och stjäl den först när kylan håller på att döda. Material till ett arbete tas av sitt eget och byns, som gåva, och sist av andras (en lindrig stöld). Redskap lånas, ges och byts i samma steg.',
+  text: 'Ved, material och redskap i behovsstegen: elden ägs av byn men man eldar bara med byns ved och sin egen. Den som fryser ber om ved, och stjäl den först när kylan håller på att döda. Material till ett arbete tas av sitt eget och byns, som gåva, och sist av andras, efter samma regel som maten (steg 16.3.543). Redskap lånas, ges och byts i samma steg.',
   kor: () => {
     const ny = () => {
       const s = createState(6, START);
@@ -97,16 +97,19 @@ SCENARIER.ved = {
     const aldrig = a.task?.act !== 'elda';
     a.pot.empati = 1; a.health = 0.5; needLadder(s, a, 1);
     const stjal = a.task?.act === 'elda' && a.task.fran === b.id;
-    // material: sitt eget och byns först, sedan andras som en lindrig stöld som märks
+    // material: sitt eget och byns först, sist andras, när behovet är större än empatin delad med 17 (steg 16.3.543): en stöld som märks
     ({ s, a, b, c } = ny());
     getRel(s, a, b).op = -30; getRel(s, b, a).op = -30; c.x = 90;
     gain(s, a, 'flinta', 1); addTo(s, 'flinta', 1); gain(s, b, 'flinta', 3);
     takeMaterial(s, a, 'flinta', 2);
     const egetForst = ownsAmount(s, b, 'flinta') === 3 && ownsAmount(s, a, 'flinta') < 1e-9;
-    takeMaterial(s, a, 'flinta', 1);
-    const lindrig = ownsAmount(s, b, 'flinta') === 2 && !!b.stulet?.some(x => x.k === 'flinta' && x.l);
+    klockan(s, 9); for (const q of [a, b, c]) q.tek = Object.fromEntries(TEKNIK.map(t => [t.id, 1]));
+    SIM.arbetsTimme(s); SIM.projektSaknarRakna(s); const vart = SIM.sakensVarde(s, 'flinta'); // så mycket är arbetet som behöver flintan värt
+    takeMaterial(s, a, 'flinta', 1); const vanlig = ownsAmount(s, b, 'flinta') === 3 && !b.stulet;
+    a.pot.empati = 1; takeMaterial(s, a, 'flinta', 1);
+    const stold = ownsAmount(s, b, 'flinta') === 2 && !!b.stulet?.some(x => x.k === 'flinta' && x.av === a.id && x.n === 1);
     const fore = getRel(s, b, a).op; takeMaterial(s, b, 'flinta', 1);
-    const marker = Math.abs(getRel(s, b, a).op - (fore - DELA.stoldLindrig)) < 1e-9 && !b.stulet;
+    const samre = fore - getRel(s, b, a).op, betydde = SIM.stoldBetydde(s, b, 'flinta', 1), marker = betydde > 0 && Math.abs(samre - DELA.stoldOp * betydde) < 1e-9 && !b.stulet;
     a.pot.empati = 20;
     const hogEmp = getable(s, a, 'flinta') === 0;
     // vanliga byar: elden brinner och ingen fryser ihjäl
@@ -119,8 +122,9 @@ SCENARIER.ved = {
       ['den med mycket hög empati tar aldrig någon annans ved, inte ens döende', aldrig],
       ['den som håller på att frysa ihjäl hämtar någon annans ved till elden', stjal],
       ['material tas av sitt eget och byns före andras', egetForst],
-      ['andras material tas sist, som en lindrig stöld', lindrig],
-      [`den bestulne märker det, och relationen blir ${DELA.stoldLindrig} sämre (inte ${DELA.stoldOp})`, marker],
+      [`en vanlig människa tar inte andras material till ett arbete (värt ${vart.toFixed(2)})`, vart > 0 && vanlig],
+      ['den med låg empati tar andras material sist, och det är en stöld', stold],
+      [`den bestulne märker det, och relationen blir ${samre.toFixed(1)} sämre efter vad flintan betydde (högst ${DELA.stoldOp})`, marker],
       ['den med mycket hög empati tar inte andras material', hogEmp],
       [`ingen fryser ihjäl i två vanliga byar på 10 dygn (10 år i spelet) (${kyla})`, kyla === 0],
     ];
