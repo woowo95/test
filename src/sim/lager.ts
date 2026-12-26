@@ -27,7 +27,7 @@ import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag }
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet } from './sjo';
 import { FLOD } from './flod';
-import { FORRAD, actForbrukat, forbrukat, villHaIn } from './forradsmal';
+import { FORRAD, FORRADSMAL, actForbrukat, forbrukat, lyxmal, villHaIn } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
 import { KRUKA, branns, iElden, slappKruka } from './kruka';
@@ -1446,7 +1446,10 @@ export function tidyStore(s: State) {
 // Det som ligger utanför lagret utan någon ledig ruta att bäras till och tar skada där (ruttnar, blir blött eller multnar) är
 // behovet av mer förvaring, oavsett om byn vill ha mer av saken. Det som inte tar skada ute (sten, flinta) ger inget behov
 // det som saknar plats och tar skada där det ligger
-export const utanPlatsSkadas = (s: State) => overflow(s).filter(a => wearRate(a.k) > 0 && lagerFullt(s, a.k));
+export const utanPlatsSkadas = (s: State) => [...overflow(s), ...matUteUtanPlats(s)].filter(a => wearRate(a.k) > 0 && lagerFullt(s, a.k));
+// maten som blev liggande utanför förrådet för att den inte fick plats (steg 16.3.593): byn hade velat ha den om lagret rymt den (lyxmålet, före
+// platsen), så den väger in i behovet av ett större lager. Maten över lyxmålet ligger ute för att byn har nog, och är inget behov
+const matUteUtanPlats = (s: State) => { const ute = summa(s).ute.filter(a => isFood(a.k) && a.n > 0 && garAttNa(s, a)); return ute.length && FORRADSMAL.mat.nu(s) < lyxmal(s, 'mat') ? ute : []; };
 // vad högen a förlorar per timme där den ligger, i grundvärde: skicket den tappar (som slitaget räknar det, wearAt och wearMult)
 // gånger värdet
 export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * wearAt(a.k, wearMult(s, a.x, a.y), true, temp);
