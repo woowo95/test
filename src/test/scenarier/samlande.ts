@@ -392,6 +392,13 @@ function forradTill(s: State, r: 'mat' | 'ved', del: number) {
 }
 // hela kartans saker för den som samlar
 const allaSaker = (s: State) => { const f = SIM.sakerFor(s, 'samla'); let n = 0; for (let i = 0; i < W * H; i++) n += f(i); return n; };
+// det som ligger kvar på kartan för den som samlar tas ur alla lager och maten sätts på hälften av bufferten: bären är slut medan byn behöver
+// mat. En mätt by plockar inte kartan tom av sig själv (steg 16.3.585)
+export function barenSlut(s: State) {
+  const d = takenOf(s), finns = SIM.sakerFor(s, 'samla');
+  for (let i = 0; i < W * H; i++) if (finns(i) > 0) { SIM.takeFrom(s, 'samla', i % W + 0.5, Math.floor(i / W) + 0.5, 0.01); for (const j of SIM.lagrenPa('samla')) if (d[j]) { d[j]![i] = 1; SIM.tagits(s, j, i); } }
+  forradTill(s, 'mat', 0.5);
+}
 // samlarturerna efter bär och rötter följs i tim timmar: de vuxnas arbetstid och turerna som slutade utan något i bördan, räknat för tiden då
 // färre än 20 saker låg kvar på kartan (sakerna räknas var tionde minut), och vad de vuxna gjorde då
 export function foljTurer(s: State, tim: number) {
@@ -541,9 +548,8 @@ SCENARIER.bartomt = {
     // 50 invånare: byn plockar det mesta tills förrådet är fullt (steg 16.3.585). Resten tas ur alla lager, så att bären är slut medan byn behöver mat (maten på hälften av
     // bufferten). Hur många strödda bär en mätt by låter ligga mäts inte
     {
-      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), hem = foljTurer(s, 2), efter = allaSaker(s), d = takenOf(s), finns = SIM.sakerFor(s, 'samla');
-      for (let i = 0; i < W * H; i++) if (finns(i) > 0) { SIM.takeFrom(s, 'samla', i % W + 0.5, Math.floor(i / W) + 0.5, 0.01); for (const j of SIM.lagrenPa('samla')) if (d[j]) { d[j]![i] = 1; SIM.tagits(s, j, i); } }
-      forradTill(s, 'mat', 0.5); const a = foljTurer(s, 2), kvar = allaSaker(s);
+      const s = byMedMat(1, 50, 0.5), start = allaSaker(s), hem = foljTurer(s, 2), efter = allaSaker(s);
+      barenSlut(s); const a = foljTurer(s, 2), kvar = allaSaker(s);
       const arbeten = new Set(['odla', 'bygga', 'hantverk']); // och allt som är ett arbete med sin egen färdighet (fisket, jakten, veden)
       const annat = Object.entries(a.gor).filter(([k]) => { const d = SIM.ACTS[k as SIM.Act]; return k !== 'samla' && !!d && (!!d.arbete || arbeten.has(d.slag ?? '')); }).sort((x, y) => y[1] - x[1]);
       ut.push([`byn plockar det mesta (${start} från början, ${efter} efter två timmar, ${hem.turMed} turer med något hem), och sedan är sakerna slut (${kvar})`, start > 100 && efter < start / 2 && hem.turMed > 0 && kvar < 20 && a.arbete > 0]);
