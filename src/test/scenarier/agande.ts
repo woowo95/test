@@ -1795,6 +1795,7 @@ SCENARIER.gastminne = {
     SIM.minnsGava(s, a, g); SIM.minnsGava(s, a, g); SIM.minnsGava(s, g, a);
     const fore = JSON.stringify(s.rels[nyckel(g)]), op = s.rels[nyckel(g)].op, iByn = flik();
     const markt = iByn.includes(namn) && iByn.includes('>gäst<');
+    g.gast!.mat = SIM.gastMat(g) + SIM.gastSaknas(s, g); // mat nog för vägen hem, så att hen går (steg 16.3.558): här prövas relationen
     const ut = SIM.kantMot(s, k.id)!; g.gast!.fas = 'gar'; g.x = ut.x; g.y = ut.y;
     SIM.framlingSteg(s, 5);
     const gick = !s.people.includes(g);
