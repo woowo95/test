@@ -5011,6 +5011,9 @@ SCENARIER.platsrad = {
 };
 SCENARIER.kostation = {
   text: 'Steg 16.3.159: alla arbetsstationer vill ha en till när arbetet som väntar vid dem är mer än de hinner (STATION.hinner minuter var), som slöjdbänken: köns brist räknas för varje station med arbeten och utan egen brist, och bara högsätet är ett per by. Kön vid slaktbänken är djuren som väntar på slakt (DJUR), och vid en station vars arbete inte är ett projekt det byn saknar som görs där (KO): det råa som ska rökas vid rökeriet, kolningarna som saknas vid kolmilan, det råa som måste grillas inom timmen för att inte ruttna innan det äts vid grillen och satsen till festen vid kokgropen. En by med lång kö vid slaktbänken (tjugo slaktade kor, tio timmars arbete) bygger en slaktbänk till inom tre timmar; med en kort kö (två kor, en timme) gör den det inte',
+  // slaktbänken får en hög vikt, som byggstenen i scenariot pavag, så att det är kön som avgör och inte det andra byn vill göra
+  // (hur bänken vägs mot en teknik eller ett plagg är steg 16.3.448 och 16.3.552). Utan kö är bristen noll, vad vikten än är
+  env: { BALANS: 'projekt.slaktbank=100' },
   kor: () => {
     const { STATION, STATIONER, koKrok, stationBrist, stationerOf, isKlar } = SIM;
     // en by med en slaktbänk, en kniv, virke och mat, där alla vuxna kan bygga en slaktbänk
