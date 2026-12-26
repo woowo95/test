@@ -978,13 +978,13 @@ export function borjaPacka(s: State, sl: Sallskap): boolean {
   const led = s.people.find(p => p.id === sl.ledare);
   valjPackdjur(s, sl, led);
   if (sl.skal === 'hamta') sl.nere = gruvPlanFor(s, sl)?.nere ?? RESMAL.hamta.stannar; // tiden nere (steg 11.10.1)
-  const pb = packbehov(s, sl), ut = ut0, far = sallskapFar(s, sl);
+  const pb = packbehov(s, sl), ut = ut0, far = sallskapFar(s, sl), lager = sallskapLager(s, sl, undefined, far);
   if (!pb) return false;
   // maten som håller till dagen den äts, den som är värd minst för byn först (steg 15.1.93)
   for (const [k, n] of Object.entries(packaMat(s, sl.medl.length, pb.mat, far).tar).sort((a, b) => a[0] < b[0] ? -1 : 1)) taIPackning(s, sl, k, n, led);
   // vattnet (steg 15.1.88): behållarna i packbehovet, av varje sort så många som sällskapet kan få (steg 16.3.140)
   for (const [k, n] of Object.entries(karlSomFinns(pb.vattenPack, far))) taIPackning(s, sl, k, n, led);
-  karlBehovs(s, pb.vattenPack, far, (sl.varde ?? 0) / Math.max(RESA.minDygn, pb.dygn)); // byns behov av dem (steg 16.3.557)
+  if (lager?.karlHjalper()) karlBehovs(s, lager.karl, far, (sl.varde ?? 0) / Math.max(RESA.minDygn, pb.dygn)); // byns behov av dem, som när resan vägs (steg 16.3.557)
   const ho = Math.min(pb.foder, Math.floor(far('torrgras') + 1e-9));
   if (ho > 0) taIPackning(s, sl, 'torrgras', ho, led);
   if (pb.talt > 0) taIPackning(s, sl, 'talt', pb.talt, led); // tälten (steg 11.11.1)

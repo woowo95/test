@@ -19217,8 +19217,9 @@ SCENARIER.resbrist = {
       // behovet är detsamma hur många säckar byn har, också när maten inte räcker till resan
       const halv = [0, 1, 2].map(n => { const x = by([torrt.q], n); setMat(x.s, { torrkott: 2 }); SIM.simulera(() => plan(x)); return SIM.karlVill(x.s, 'vattensack'); });
       // en resa som är dödlig också med alla säckar de kan bära ger inget behov, hur mycket den än är värd
-      const dodligt = mal.find(x => skada(x.q, SIM.RESA.sackar * sack, 1) >= 1), dyr = !dodligt ? [-1] : [0, 2].map(n => { const x = by([dodligt.q], n); anlag(x.led, 'nyfikenhet', 1000); SIM.simulera(() => plan(x)); return SIM.karlVill(x.s, 'vattensack'); }); // så nyfiken att resan är värd mer än livet (RESA.lamnaKost)
-      ut.push([`med mat för en bit av resan vill byn ha lika många säckar vare sig den har ingen, en eller två (${halv}); ${dodligt?.q.namn}, som är dödligt också med ${SIM.RESA.sackar} säckar, ger inget behov fast resan är värd mycket (${dyr})`, halv.every(n => n === 2) && dyr.every(n => n === 0)]);
+      let samlade = false;
+      const dodligt = mal.find(x => skada(x.q, SIM.RESA.sackar * sack, 1) >= 1), dyr = !dodligt ? [-1] : [0, 2].map(n => { const x = by([dodligt.q], n); anlag(x.led, 'nyfikenhet', 1000); SIM.simulera(() => plan(x)); const vagd = SIM.karlVill(x.s, 'vattensack'), sl = gor(x); samlade ||= !!sl?.packar; return Math.max(vagd, SIM.karlVill(x.s, 'vattensack'), SIM.karlVantar(x.s).length); }); // så nyfiken att resan är värd mer än livet (RESA.lamnaKost): också när sällskapet packar
+      ut.push([`med mat för en bit av resan vill byn ha lika många säckar vare sig den har ingen, en eller två (${halv}); ${dodligt?.q.namn}, som är dödligt också med ${SIM.RESA.sackar} säckar, ger inget behov fast resan är värd mycket och de packar till den (${dyr}, packade ${samlade})`, halv.every(n => n === 2) && samlade && dyr.every(n => n === 0)]);
       const inget = by([torrt.q]).s; SIM.simulera(() => SIM.resaPlan(inget, inget.people.find(p => p.id === folk[1]!)!, 99, 99));
       ut.push([`den som inte känner till målet och inte har någon resa att väga ger byn inget behov (${SIM.karlVill(inget, 'vattensack')})`, SIM.karlVill(inget, 'vattensack') === 0]);
     }
