@@ -223,11 +223,13 @@ SCENARIER.byte = {
     addTo(s, 'flinta', 3); gain(s, b, 'flinta', 2); gain(s, a, 'bar', 20);
     takeMaterial(s, a, 'flinta', 1);
     const material = nara(byns(s, 'flinta'), 3) && nara(ownsAmount(s, b, 'flinta'), 1) && ownsAmount(s, b, 'bar') > 1;
-    // grenar räknas i styck, inte i vedens behovsenheter: a köper 60 grenar av b och inga fler av c (motor-4). Sedan steg 6.1.5
-    // är grenar så billiga att tre grenar är värda mindre än den minsta hela sak man kan betala med, så a köper 60
+    // grenar räknas i styck, inte i vedens behovsenheter: a saknar 75 och köper alla b har över i ett byte (motor-4). De som då fattas är
+    // värda mindre än den minsta hela sak man kan betala med (steg 6.1.5), så dem köper hen inte av c; räknades köpet i behovsenheter hade
+    // så många fattats att hen köpt av c också. a har vanlig empati och stjäl inte resten (steg 16.3.543)
     let c: Person; ({ s, a, b, c } = ny()); c.x = a.x; c.y = a.y;
     gain(s, b, 'grenar', 60); gain(s, c, 'grenar', 60); gain(s, a, 'bar', 20);
-    takeMaterial(s, a, 'grenar', 60);
+    const overB = SIM.materialOver(s, b, 'grenar'), kom: Record<string, number> = {}; takeMaterial(s, a, 'grenar', 75, false, kom);
+    const grenStold = (b.stulet?.length ?? 0) + (c.stulet?.length ?? 0) + Object.keys(kom).filter(k => k.startsWith('stold')).length;
     const grenar = ownsAmount(s, b, 'grenar') + ownsAmount(s, c, 'grenar'), grenOver = ownsAmount(s, a, 'grenar'), grenByten = s.stat?.byten;
     // ett redskap mot mat: a samlar och saknar korg, b har två
     ({ s, a, b } = ny());
@@ -248,17 +250,32 @@ SCENARIER.byte = {
     gain(s, a, 'bar', 0.5); gain(s, a, 'ved', 6); gain(s, b, 'bar', 6); gain(s, b, 'ved', 1); getRel(s, b, a).op = -40;
     askForGift(s, a, b); const kvallOvan = !s.stat?.byten;
     // vanliga byar
-    let byten = 0, mat = 0, mtrl = 0, natt = 0, dag = 0, ljusa = 0, morka = 0; // ljusa, morka: steg i dagsljus och i mörker
+    let byten = 0, mat = 0, mtrl = 0;
     for (const seed of [1, 42]) {
       const v = createState(seed, START);
-      for (let i = 0; i < 8 * STEG_DYGN; i++) {
-        // grannbyarnas gäster köper på marknaden, som hålls på dagen (steg 15.2.15): de köpen är inga byten i kvällens samtal
-        const kv = () => (v.stat?.kvallsbyten ?? 0) - (v.stat?.marknadGastKopt ?? 0), f = kv(), ljust = isLight(v.now);
-        step(v, BEAT);
-        if (ljust) { dag += kv() - f; ljusa++; } else { natt += kv() - f; morka++; }
-      }
+      for (let i = 0; i < 8 * STEG_DYGN; i++) step(v, BEAT);
       byten += v.stat?.byten ?? 0; mat += v.stat?.byte_mat ?? 0; mtrl += v.stat?.byte_material ?? 0;
     }
+    // när på dygnet kvällens byten blir av: i en vanlig by är de få, och vem som har något över beror på dagens arbete. Därför får folk i sex
+    // vanliga byar varje timme, dag som natt, samma skäl att byta: varannan har mat över och lite trä, varannan tvärtom. Bara när de talar med
+    // varandra avgör då. Det handlaren och marknadens gäster byter räknas inte
+    let natt = 0, dag = 0, ljusa = 0, morka = 0; // ljusa, morka: steg i dagsljus och i mörker
+    for (const seed of [1, 42, 2, 3, 4, 5]) {
+      const v = createState(seed, START), kv = () => v.stat?.kvallsbyten ?? 0, gast = () => (v.stat?.byte_handel ?? 0) + (v.stat?.byte_marknad ?? 0);
+      for (let i = 0; i < 2 * STEG_DYGN; i++) {
+        if (i % STEG_TIM === 0) {
+          tomtForrad(v); addTo(v, 'bar', 20);
+          const delning = v.delning; rikBy(v); // det de får är deras eget, inget går till byn
+          living(v).filter(p => !p.gast && SIM.ansvarar(v, p)).forEach((p, j) => { const mat = (j + i / STEG_TIM) % 2 === 1; gain(v, p, 'bar', mat ? 6 : 1); gain(v, p, 'ved', mat ? 1 : 6); });
+          v.delning = delning;
+        }
+        const f = kv(), g = gast(), ljust = isLight(v.now);
+        step(v, BEAT);
+        const n = gast() === g ? kv() - f : 0;
+        if (ljust) { dag += n; ljusa++; } else { natt += n; morka++; }
+      }
+    }
+    const iTimmen = (n: number, steg: number) => n / Math.max(1, steg) * STEG_TIM;
     return [
       [`tio likadana ting blir en post i bytets text (${SIM.varorText(Array.from({ length: 10 }, (_, i) => ({ k: 'balte_rep', n: 1, t: { id: i } }) as never))}; ${SIM.varorText([{ k: 'barnklader_kaninskinn', n: 2 }, { k: 'balte_lader', n: 3 }] as never)}; steg 16.1.18)`, SIM.varorText(Array.from({ length: 10 }, (_, i) => ({ k: 'balte_rep', n: 1, t: { id: i } }) as never)) === 'tio bälten av rep' && SIM.varorText([{ k: 'barnklader_kaninskinn', n: 2 }, { k: 'balte_lader', n: 3 }] as never) === 'två barndräkter av harskinn och tre bälten av läder'],
       [`den hungrige byter till sig mat mot trä hen har över, före byns mat (en portion för ${pris.toFixed(2)} trä)`, fore && pris === Math.ceil(grundvarde('bar') * 0.5 / grundvarde('ved'))], // i hela trä, avrundat uppåt (steg 2.10.7)
@@ -267,16 +284,15 @@ SCENARIER.byte = {
       ['den som håller på att dö får ett ojämnt byte', dor],
       ['en ovän byter inte', ovan],
       ['material till ett eget arbete byts till sig före byns', material],
-      [`den som saknar 60 grenar köper 60 i ett byte (grannarna har ${grenar.toFixed(2)} av 120 kvar, ${grenOver.toFixed(2)} över, ${grenByten} byten)`, nara(grenar, 60) && nara(grenOver, 0) && grenByten === 1],
+      [`den som saknar 75 grenar köper alla ${overB} som grannen har över i ett byte, och stjäl inte resten (grannarna har ${grenar.toFixed(2)} av 120 kvar, ${grenOver.toFixed(2)} över, ${grenByten} byten, ${grenStold} stölder)`, overB > 50 && nara(grenar, 120 - overB) && nara(grenOver, 0) && grenByten === 1 && grenStold === 0],
       ['ett redskap byts mot mat', korg],
       ['i samtal byter den som har mindre mat än hen vill ha kvar till sig mat mot trä, och båda tjänar på det', kvall],
       ['har båda det de vill ha kvar blir det inget byte', nog],
       ['en ovän byter inte i samtal heller', kvallOvan],
       [`i vanliga byar byter folk (${byten} byten på 8 dygn i 2 byar: ${mat.toFixed(1)} portioner mat, ${mtrl.toFixed(1)} material)`, byten > 0],
-      // per timme, eftersom hur många timmar som är mörka beror på årstiden. Kvällens byten är minst en och en halv gång så
-      // vanliga i mörkret (2,6 gånger före steg 3.10.25, 1,9 sedan fler samlar nära lägret på dagen, fynd 28, och omkring 1,5
-      // sedan steg 6.2, när fritiden kommer när förråden är fulla, också på dagen). Minst 1,2 gånger, för bytena är få
-      [`kvällens byten blir mest av på kvällar och nätter (${natt} i mörker, ${dag} i dagsljus; ${(natt / Math.max(1, morka) * STEG_DYGN / 24).toFixed(2)} och ${(dag / Math.max(1, ljusa) * STEG_DYGN / 24).toFixed(2)} i timmen)`, natt > 0 && natt / Math.max(1, morka) > 0.6 * dag / Math.max(1, ljusa)],
+      // per timme, eftersom hur många timmar som är mörka beror på årstiden. Minst en och en halv gång så vanliga i mörkret: hörde de inte
+      // till kvällen vore de ungefär lika vanliga dag och natt
+      [`kvällens byten blir mest av på kvällar och nätter (${natt} i mörker, ${dag} i dagsljus; ${iTimmen(natt, morka).toFixed(2)} och ${iTimmen(dag, ljusa).toFixed(2)} i timmen)`, natt >= 20 && iTimmen(natt, morka) > 1.5 * iTimmen(dag, ljusa)],
     ];
   },
 };
