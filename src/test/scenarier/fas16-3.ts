@@ -1593,11 +1593,11 @@ function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
   Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true }); // byn delar allt hela tiden
   const R = SIM.FORRADSMAL[k], turer = new Map<number, { t: SIM.Task; fran: number; n: number; nyss: number; under: boolean }>(), korta = new Map<string, number>(), start = R.haller(s) / SIM.buffert(s, k);
   for (const p of living(s)) p.task = undefined;
-  let tomma = 0, enda = 0, alla = 0, over = 0, forr = R.nu(s); const burit = new Map<number, { t: SIM.Task; n: number }>();
+  let tomma = 0, enda = 0, alla = 0, over = 0, forr = R.nu(s), mest = start; const burit = new Map<number, { t: SIM.Task; n: number }>(), bordor: number[] = []; // bordor: varje börda en tur som fyller förrådet lämnat (steg 16.3.585)
   for (const slut = s.now + SIM.HOUR - 10 * SIM.MIN; s.now < slut;) {
     SIM.step(s, Math.min(5, SIM.nastaSteg(s)));
-    let lade = false; for (const p of living(s)) { const t = p.task, o = burit.get(p.id), n = t ? bordan(t) : 0; if (o?.t.fyller && o.n > (t === o.t ? n : 0) + 1e-9) lade = true; if (t) burit.set(p.id, { t, n }); else burit.delete(p.id); }
-    const nu = R.nu(s); if (lade && nu > forr + 1e-9) over = Math.max(over, nu / SIM.lyxtak(s, k) - 1); forr = nu;
+    let lade = false; for (const p of living(s)) { const t = p.task, o = burit.get(p.id), n = t ? bordan(t) : 0; if (o?.t.fyller && o.n > (t === o.t ? n : 0) + 1e-9) { lade = true; if (SIM.ACTS[o.t.act].behov === k) bordor.push(o.n); } if (t) burit.set(p.id, { t, n }); else burit.delete(p.id); }
+    const nu = R.nu(s); if (lade && nu > forr + 1e-9) over = Math.max(over, nu / SIM.lyxtak(s, k) - 1); forr = nu; mest = Math.max(mest, R.haller(s) / SIM.buffert(s, k));
     for (const p of living(s)) {
       const t = p.task, o = turer.get(p.id);
       if (o && o.t !== t) {
@@ -1608,7 +1608,7 @@ function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
       const n = turer.get(p.id); if (n && t) { const b = bordan(t); n.n += Math.max(0, b - n.nyss); n.nyss = b; }
     }
   }
-  return { start, tomma: tomma * 60 / 50, enda, om: Math.max(0, ...korta.values()), alla, over };
+  return { start, tomma: tomma * 60 / 50, enda, om: Math.max(0, ...korta.values()), alla, over, bordor, mest, slut: R.haller(s) / SIM.buffert(s, k) };
 }
 SCENARIER.turslut = {
   lang: true,
@@ -1694,6 +1694,23 @@ SCENARIER.turslut = {
     const fLite = fiska(0.5), fFullt = fiska(6);
     ut.push([`den som fiskar går hem med en fisk när förrådet är fullt (${fFullt.toFixed(0)}) och fyller händerna när maten är på hälften av bufferten (${fLite.toFixed(0)})`, fFullt >= 1 && fFullt < 2 && fLite >= 2]);
     return ut;
+  },
+};
+
+SCENARIER.turborda = {
+  lang: true,
+  text: 'Steg 16.3.585: en tur som fyller förrådet är värd det som fattas där (Förråden, i fliken Människan). I en by med 40 personer som delar allt och har maten strax under bufferten bär de som går ut hem mer än en sak i taget, och förrådet når bufferten. Veden på hälften av bufferten likadant',
+  env: { BALANS: 'val.forbTek=0,sport.folj=0' }, // som i turslut
+  kor: () => {
+    const x = [6, 7, 8, 9].map(f => turTimme(f, 'mat', 0.9)), b = x.flatMap(q => q.bordor), v = [6, 7].map(f => turTimme(f, 'ved', 0.5));
+    const medel = (n: number[]) => n.reduce((a, y) => a + y, 0) / Math.max(1, n.length), ens = (n: number[]) => n.filter(y => y < 1.001).length, tal = (n: number[]) => `${ens(n)} av ${n.length}, medel ${medel(n).toFixed(1)}`;
+    return [
+      // före steget var 225 av 312 bördor en enda sak (89fa3665), och medelbördan var 3,2
+      [`maten strax under: högst var femte börda är en enda sak, och medelbördan är minst 5 (${tal(b)}; per by ${x.map(q => tal(q.bordor)).join('; ')})`, b.length > 0 && ens(b) <= b.length / 5 && medel(b) >= 5],
+      [`maten når bufferten i varje by (${x.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den)`, x.every(q => q.start < 1 && q.mest >= 1)],
+      // slumpföljd 6 har inga lagerplatser som rymmer veden, och 7 når bufferten; före steget var 11 av 16 bördor en enda sak
+      [`veden på hälften: ingen börda är en enda sak (${v.map(q => tal(q.bordor)).join('; ')}), och veden når bufferten där den får plats (${v.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den)`, v.every(q => q.bordor.length > 0 && !ens(q.bordor)) && v.some(q => q.mest >= 1)],
+    ];
   },
 };
 
