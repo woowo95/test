@@ -18997,3 +18997,54 @@ SCENARIER.vaggprat = {
     return ut;
   },
 };
+
+SCENARIER.marknadsplats = {
+  text: 'Steg 16.3.584: gästen som väljer att stå kvar vid stånden på marknaden byter plats varje gång (Marknaden, fliken Människan). Hen väljer marknaden 40 gånger i rad i tre byar: efter varje val går hen till en ny ledig ruta, högst GASTVARD.friStand rutor från sin plats, och står aldrig på samma ruta mer än 20 minuter (fem dygn i spelet). Är alla rutor runt hen väggar utom en går hen dit och tillbaka, och finns ingen ledig ruta står hen kvar',
+  kor: () => {
+    const andraRader = SIM.GASTFRITID.filter(r => r.id !== 'marknaden'), vikter = andraRader.map(r => r.vikt);
+    for (const r of andraRader) r.vikt = () => 0; // bara marknaden har en vikt, så att gästen väljer den varje gång
+    try { return marknadsplatsProv(); } finally { andraRader.forEach((r, k) => { r.vikt = vikter[k]!; }); }
+  },
+};
+function marknadsplatsProv() {
+  const ut: [string, boolean][] = [], R = SIM.GASTVARD.friStand, SEK = 5;
+  const by = (fro: number) => {
+    const s = SIM.createState(fro, START); klockan(s, 12);
+    const kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, mitt = SIM.bynsMitt(s), m = { x: mitt.x, y: mitt.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 };
+    const g = SIM.nyMarknadsgast(s, kl, m)!, plats = { x: g.gast!.vx!, y: g.gast!.vy! }; Object.assign(g, plats); g.gast!.fas = 'pratar';
+    return { s, g, m, plats };
+  };
+  const ruta = (q: { x: number; y: number }) => Math.floor(q.y) * SIM.W + Math.floor(q.x);
+  // n val i rad: rutan hen står på när varje val är slut, hur långt från sin plats hen gick och hur länge hen som mest stod på samma ruta
+  const folj = ({ s, g, m, plats }: ReturnType<typeof by>, n: number) => {
+    const rutor = [ruta(g)]; let langst = 0, bort = 0, i = ruta(g), t = s.now, andra = 0, hinder = 0;
+    for (let k = 0; k < n; k++) {
+      let forst = true;
+      do {
+        s.now += SEK * SIM.SEC; SIM.gastFritidSteg(s, g, m, true, SEK, s.now - SEK * SIM.SEC);
+        if (forst) { forst = false; if (g.gast!.fri!.k !== 'marknaden') andra++; }
+        if (ruta(g) !== i) { i = ruta(g); t = s.now; } else langst = Math.max(langst, (s.now - t) / SIM.MIN);
+      } while (s.now + SEK * SIM.SEC < g.gast!.fri!.till); // nästa slag väljer hen om
+      rutor.push(ruta(g)); bort = Math.max(bort, Math.hypot(g.gast!.fri!.x - plats.x, g.gast!.fri!.y - plats.y)); if (SIM.blocked(s, g.x, g.y)) hinder++;
+    }
+    return { nya: rutor.filter((r, j) => j > 0 && r !== rutor[j - 1]).length, olika: new Set(rutor).size, langst, bort, andra, hinder };
+  };
+  for (const fro of [6, 11, 25]) {
+    const v = folj(by(fro), 40);
+    ut.push([`by ${fro}: en ny ruta efter ${v.nya} av 40 val av marknaden (${v.olika} olika rutor, ${v.andra} andra val), längst ${v.langst.toFixed(1)} minuter på samma ruta`, v.nya === 40 && v.andra === 0 && v.langst <= 20]);
+    ut.push([`by ${fro}: högst ${v.bort.toFixed(2)} rutor från sin plats (friStand ${R}), aldrig i en vägg eller vatten (${v.hinder})`, v.bort <= R && v.hinder === 0]);
+  }
+  // väggar på alla rutor runt gästen, utom de lediga som ska vara kvar. Byborna står långt bort, utom en på den lediga rutan när upptagen är sant
+  const inne = (kvar: number, upptagen = false) => {
+    const b = by(6), { s, plats } = b, bits = SIM.bitsOf(s), x0 = Math.floor(plats.x), y0 = Math.floor(plats.y); let id = Math.max(0, ...bits.map(q => q.id));
+    for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) if (dy !== 0 || dx < 0 || dx > kvar) bits.push({ id: ++id, x: x0 + dx, y: y0 + dy, k: 'vagg', m: 'timmer', b: 1, mat: 0, c: 1 });
+    SIM.touch(s); living(s).forEach((q, i) => { if (q !== b.g) { q.x = 10.5 + i; q.y = 10.5; } });
+    if (upptagen) Object.assign(living(s).find(q => q !== b.g)!, { x: x0 + 1.5, y: y0 + 0.5 });
+    return folj(b, 10);
+  };
+  const en = inne(1), ingen = inne(0), tagen = inne(1, true);
+  ut.push([`med en enda ledig ruta bredvid går hen dit och tillbaka (${en.nya} byten på 10 val, ${en.olika} rutor)`, en.nya === 10 && en.olika === 2]);
+  ut.push([`utan någon ledig ruta står hen kvar (${ingen.nya} byten på 10 val)`, ingen.nya === 0 && ingen.olika === 1]);
+  ut.push([`och en ruta där en bybo står är inte ledig (${tagen.nya} byten på 10 val)`, tagen.nya === 0 && tagen.olika === 1]);
+  return ut;
+}
