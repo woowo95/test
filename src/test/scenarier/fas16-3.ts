@@ -29,7 +29,7 @@ import { drag, glomArv, skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { type BildSteg, bildSteg, figurLage, garNu, stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
-import { medTro, satLedare } from './kultur';
+import { medTro, rikDag, satLedare, spela } from './kultur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
 import { gaHem, gaIn, nyBild, setByn, ui } from '../../ui/lage';
 import { naraPlatser, valtTrad } from '../../ui/markerat';
@@ -1484,8 +1484,7 @@ SCENARIER.turtak = {
 SCENARIER.lyxplats = {
   text: 'Steg 16.3.90: lyxtaket för mat och ved är aldrig större än det lagret rymmer (Förvaring och lager, i fliken Bygga, odla och äta, och Förråden i fliken Människan). lyxtak tar det minsta av målet och platsen i dygn, samma regel som för materialen, och lyxmålet före platsen är det som gör lagret större. En by med ett litet vedlager och gott om folk fyller veden till platsen och slutar: ingen börjar ett arbete för veden när förrådet är vid platsen, medan en by med ett stort lager fyller vidare mot lyxmålet, och ingen ved läggs ute. Det byn vill ha över platsen är byggbehovet som gör lagret större. Det som ligger i förrådet läses när någon väljer, och det de andra har på väg in räknas med (steg 16.3.480), så det gäller i alla fyra slumpföljderna. Maten följer samma regel: över platsen i ett litet matlager väger arbetet för mat (fyllaMat) mindre än i en by med ett stort matlager och lika mycket mat',
   lang: true,
-  // (ingen följer med på en match: den som är på väg hem släpper bördan där hen står, och det är inte lagret som är fullt)
-  env: { BALANS: 'val.forbTek=0,sport.folj=0' }, // ingen ny teknik lockar: den är värd mer än att fylla förrådet mot lyxtaket (steg 16.3.483), och här prövas taket
+  env: { BALANS: 'val.forbTek=0' }, // ingen ny teknik lockar: den är värd mer än att fylla förrådet mot lyxtaket (steg 16.3.483), och här prövas taket
   kor: () => [6, 7, 8, 9].flatMap(fro => { // fyra slumpföljder (steg 16.3.480)
     // veden: ett vedlager som rymmer mer än bufferten men mindre än lyxmålet, och ett som rymmer tre gånger lyxmålet
     const v0 = lagerBy(1, undefined, 0, false, fro), perRuta = SIM.rutaOf('ved') / SIM.vedPerDygn(v0.s), vBuf = SIM.buffert(v0.s, 'ved'), mal0 = SIM.lyxmal(v0.s, 'ved');
@@ -1562,7 +1561,7 @@ function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
 SCENARIER.turslut = {
   lang: true,
   text: 'Steg 16.3.480: valet och turen räknar det andra har på väg in i förrådet så att ingen väljer en tur som slutar direkt (Förråden, i fliken Människan). I en by med 40 personer som delar allt och har maten på hälften av bufferten, eller strax under den, och i en där alla blir lediga samtidigt med ont om ved, börjar ingen samma tur om och om igen och går hem tom eller med en enda sak, och förrådet stannar vid taket. Över bufferten väger resursen mindre när andra har mycket av den på väg in, och under den räknas det de andra redan bär. Fiskaren och den som hugger ved slutar som samlaren när förrådet är fullt, i stället för att fylla händerna',
-  env: { BALANS: 'val.forbTek=0,sport.folj=0' }, // ingen ny teknik lockar och ingen följer med på en match, som i lyxplats
+  env: { BALANS: 'val.forbTek=0,sport.folj=0' }, // ingen ny teknik lockar, som i lyxplats, och ingen följer med på en match
   kor: () => {
     const ut: [string, boolean][] = [], snitt = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
     // en: så många turer som gav en enda sak före hela steget i samma byar (e7f42bc2: 34, 29 och 1), då ingen tur frågade förrådet, och den som gick
@@ -16383,3 +16382,65 @@ SCENARIER.radmatvarde = {
     return ut;
   },
 };
+
+// steg 16.3.499: en by där den som kallar (kallar), den som bär hem en full börda grenar (bar) och den som just gått ut (ut) alla hör
+// ropet. Bördan är femton rutor hemifrån, och arbetet har pågått en halvtimme; den som just gått ut har en timme kvar
+function kallelseBy(fro: number, kl: number) {
+  const s = rikDag(fro), [kallar, bar, ut, ...andra] = living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen) as [SIM.Person, SIM.Person, SIM.Person, ...SIM.Person[]];
+  klockan(s, kl); tandEld(s);
+  for (const q of living(s)) { q.pot.styrka = q.pot.smidighet = 20; q.hunger = q.torst = q.rest = q.social = q.toa = q.warm = 1; }
+  // de andra är långt inne i ett pass de inte lämnar
+  for (const q of andra) q.task = { act: 'hantverk', phase: 'do', tx: q.x, ty: q.y, until: s.now + 40 * SIM.MIN, valt: s.now - SIM.HOUR, poang: 20, carry: 0, dark: !SIM.isLight(s.now) };
+  const mitt = SIM.bynsMitt(s), n = Math.floor(SIM.capacity(s, bar) / Math.max(1e-6, SIM.viktOf('grenar')));
+  const t: SIM.Task = { act: 'ved', phase: 'back', tx: 0, ty: 0, until: s.now + 30 * SIM.MIN, valt: s.now - 30 * SIM.MIN, poang: 7, carry: 0, items: { grenar: n }, ag: { grenar: { [bar.id]: n } }, dark: !SIM.isLight(s.now), why: 'Byn behöver ved' };
+  const hem = SIM.backSpot(s, t); t.tx = hem.x; t.ty = hem.y;
+  const pa = (r: number, v0: number) => { for (let k = 0; k < 64; k++) { const v = v0 + k * Math.PI / 32, sp = SIM.freeNear(s, hem.x + Math.cos(v) * r, hem.y + Math.sin(v) * r); if (Math.abs(Math.hypot(sp.x - hem.x, sp.y - hem.y) - r) < 2 && SIM.gangKrok.tid(s, bar, sp, hem) < 90 * SIM.SEC) return sp; } return { x: mitt.x, y: mitt.y }; };
+  Object.assign(bar, pa(15, fro)); bar.task = t;
+  const u = pa(12, fro + 2); Object.assign(ut, pa(6, fro + 2));
+  ut.task = { act: 'ved', phase: 'go', tx: u.x, ty: u.y, until: s.now + SIM.HOUR, valt: s.now, poang: 7, carry: 0, dark: !SIM.isLight(s.now), why: 'Byn behöver ved' };
+  Object.assign(kallar, SIM.freeNear(s, hem.x, hem.y + 2)); kallar.task = undefined;
+  return { s, kallar, bar, ut, hem, n, borda: t };
+}
+// kallelsen och det som händer sedan: kallade svarar ja, akt är handlingen de kallats till, slut när det börjat eller ställts in
+function kallelseProv(fro: number, kl: number, kalla: (s: SIM.State, p: SIM.Person) => boolean, akt: SIM.Act, borjat: (s: SIM.State) => boolean, till: (s: SIM.State) => number, mal: (s: SIM.State) => { x: number; y: number }) {
+  const b = kallelseBy(fro, kl), { s, bar, ut, hem, n, borda } = b, avst = Math.hypot(bar.x - hem.x, bar.y - hem.y), inne = () => SIM.stacksOf(s).reduce((a, q) => a + (q.k === 'grenar' && SIM.isStored(s, q.x, q.y) ? q.n : 0), 0);
+  const kallat = kalla(s, b.kallar), i0 = inne(), start = s.now, kvar = bar.task === borda && borda.items?.grenar === n;
+  let genast = Infinity, lamnat: number | undefined, dit = 0, hemma = false, kom = false;
+  const sist = till(s);
+  for (const slut = start + 20 * SIM.MIN; s.now < slut;) {
+    SIM.step(s, 2);
+    if (ut.task?.act === akt) genast = Math.min(genast, (s.now - start) / SIM.SEC);
+    if (lamnat === undefined && bar.task !== borda) { lamnat = s.now; hemma = inne() - i0 >= n - 1e-6 && Math.hypot(bar.x - hem.x, bar.y - hem.y) < 3; dit = SIM.gangKrok.tid(s, bar, bar, mal(s)); }
+    if (bar.task?.act === akt && bar.task.phase === 'do' && borjat(s)) kom = true;
+  }
+  return { avst, n, kallat, kvar, genast, hemma, hinner: lamnat !== undefined && lamnat + dit <= sist, kom };
+}
+SCENARIER.bordaochmatch = {
+  text: 'Steg 16.3.499: den som är mitt i ett arbete väger det mot samlingen hen kallas till (Tillfälle i fliken Människan, Samlingar i fliken Samhället). I tio byar ropar någon till match, och i tio kallar någon till ett framträdande, medan en bybo är på väg hem med full börda och en annan just gått ut: bördan kommer hem i alla, den som hinner är sedan med, och den som just gått ut går dit genast. Den som är långt inne i ett värdefullt pass tackar nej, den som snart är klar gör klart först, och jakten och besöket ställer samma fråga',
+  env: { BALANS: 'sport.folj=100,framtradande.med=100' }, // alla som hör vill komma: här prövas det de gör sedan
+  kor: () => {
+    const fron = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rad = (vad: string, x: ReturnType<typeof kallelseProv>[]): [string, boolean][] => [
+      [`${vad}: någon kallade i ${x.filter(q => q.kallat).length} av tio byar, medan en bybo bar hem ${x.map(q => q.n).join(', ')} grenar ${x.map(q => q.avst.toFixed(0)).join(', ')} rutor hemifrån`, x.every(q => q.kallat && q.n > 5 && q.avst > 10)],
+      [`${vad}: bördan bars vidare i ${x.filter(q => q.kvar).length} och kom hem till förrådet i ${x.filter(q => q.hemma).length} av tio`, x.every(q => q.kvar && q.hemma)],
+      [`${vad}: ${x.filter(q => q.hinner).length} hann sedan dit, och ${x.filter(q => q.hinner && q.kom).length} av dem var med när det pågick`, x.filter(q => q.hinner).length >= 8 && x.every(q => !q.hinner || q.kom)],
+      [`${vad}: den som just gått ut gick dit efter ${x.map(q => q.genast.toFixed(0)).join(', ')} sekunder`, x.every(q => q.genast <= 5)],
+    ];
+    const ut = [
+      ...rad('matchen', fron.map(f => kallelseProv(f, 10, spela, 'sport', s => !!s.sport?.igang, s => s.sport!.start + SIM.SPORT.vanta * SIM.MIN, s => s.sport ?? { x: 0, y: 0 }))),
+      ...rad('framträdandet', fron.map(f => kallelseProv(f, 20, (s, p) => { const v = SIM.framVal(s, p); if (v) p.task = { act: v.act, phase: 'go', tx: v.spot?.x ?? p.x, ty: v.spot?.y ?? p.y, until: s.now + v.dur, carry: 0, ref: v.ref, tool: v.tool, dark: !SIM.isLight(s.now), why: v.why }; return !!v; }, 'lyssna', s => !!s.fram?.igang, s => s.fram!.slut - SIM.FRAM.sent * SIM.MIN, s => byIdAv(s, s.fram?.p)))),
+    ];
+    // svaren: samma arbete för olika långt gjort, och ett arbete utan poäng
+    const { s, ut: p } = kallelseBy(3, 10), m: SIM.Samling = { skala: SIM.VAL.tillSport, fonster: { spel: 1, fran: s.now, till: s.now + 10 * SIM.MIN }, spot: { x: p.x, y: p.y } };
+    const svar = (gjort: number, kvar: number, poang: number, mer: Partial<SIM.Task> = {}, sam = m) => { p.task = { act: 'hantverk', phase: 'do', tx: p.x, ty: p.y, until: s.now + kvar * SIM.MIN, valt: s.now - gjort * SIM.MIN, poang, carry: 0, ...mer }; return SIM.vagKallelse(s, p, sam); };
+    const v = { borjat: svar(0, 40, 7), langt: svar(30, 30, 7), snart: svar(30, 3, 7), litet: svar(10, 30, 0.4), promenad: svar(40, 20, 0, { act: 'promenad' }) };
+    ut.push([`den som just börjat går nu (${v.borjat}), den som är mitt i ett värdefullt pass tackar nej (${v.langt}), den som snart är klar gör klart först (${v.snart}), ett litet arbete läggs åt sidan (${v.litet}) och en promenad också (${v.promenad})`, v.borjat === 'nu' && v.langt === 'nej' && v.snart === 'sen' && v.litet === 'nu' && v.promenad === 'nu']);
+    const borta = { ...m, spot: SIM.freeNear(s, 2, 2) }, langt = { ...borta, fonster: { ...m.fonster, till: s.now + SIM.SEC } }, iv = svar(0, 40, 7, {}, { ...langt, fonster: { ...langt.fonster, ivag: true } });
+    ut.push([`den som inte hinner fram tackar nej (${svar(0, 40, 7, {}, langt)}), och till jakten räcker det att ge sig av i tid (${iv})`, svar(0, 40, 7, {}, langt) === 'nej' && iv === 'nu']);
+    // valet sparar poängen och tiden på uppgiften
+    const w = rikDag(4); setFood(w, 5); SIM.setAmount(w, 'ved', 5); w.arbBehov = undefined; for (const q of living(w)) { q.task = undefined; SIM.chooseTask(w, q); }
+    const arb = living(w).filter(q => q.task && SIM.isWork(q.task.act) && q.task.fyller);
+    ut.push([`${arb.length} som valt arbete för förrådet har poängen (${arb.map(q => q.task!.poang?.toFixed(1)).join(', ')}) och tiden på uppgiften`, arb.length > 0 && arb.every(q => q.task!.poang! > 0 && q.task!.valt === w.now)]);
+    return ut;
+  },
+};
+const byIdAv = (s: SIM.State, id?: number) => { const q = s.people.find(x => x.id === id); return { x: q?.x ?? 0, y: q?.y ?? 0 }; };

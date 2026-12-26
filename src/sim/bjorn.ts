@@ -19,6 +19,7 @@ import { heligtAvstar } from './kultlatt';
 import { balans } from './balans';
 import { SLAGHINDER, kanNa, nasTid } from './klocka';
 import { GANG } from './gang';
+import { fraga, svara, tackadeNej } from './kallelse';
 import { kronikaBer, och, personFalt } from './berattelser';
 import { han, heltOrd, honom, svaraText, tal } from './ord';
 import { blodas } from './blod';
@@ -201,15 +202,19 @@ function jaktBeslut(s: State, bx: number, by: number, dt: number) {
   if (!kallar) return;
   const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / BJORNJAKT.matNog, 0, 1);
   const vill = jaktFoljer(s, kan, kallar, BJORNJAKT, 0, nod, 0, 'bjorn'); // ingen sed och inget gehör för den som kallar
-  const kraft = kraftAv(vill);
-  if (kraft / BJORNJAKT.kraftBjorn * (1 + BJORNJAKT.nod * nod) < BJORNJAKT.kvot || !chansPer(s, BJORNJAKT.chans, 3600, dt, 'bjorn')) return;
+  const racker = (l: Person[]) => kraftAv(l) / BJORNJAKT.kraftBjorn * (1 + BJORNJAKT.nod * nod) >= BJORNJAKT.kvot;
+  if (!racker(vill) || !chansPer(s, BJORNJAKT.chans, 3600, dt, 'bjorn')) return;
   const sp = jaktPlats(s, bx, by);
   if (!sp) return;
   j.jagare = vill.map(q => q.id); j.kallare = kallar.id; j.kallTill = s.now + BJORNJAKT.kallMin * MIN; j.jaktTill = s.now + BJORNJAKT.tim * HOUR; j.samlas = undefined;
-  for (const q of vill) avbryt(s, q);
+  // den som kallar går genast, och de andra väger jakten mot det de gör, som vid vargjakten (kallelse.ts, steg 16.3.499)
+  const svar = fraga(s, vill.filter(q => q !== kallar), 'bjornjakt'), nej = tackadeNej(svar), med = vill.filter(q => !nej.has(q.id));
+  if (!racker(med)) { j.jagare = j.kallare = j.kallTill = j.jaktTill = undefined; count(s, 'bjornjaktForFa'); return; }
+  j.jagare = med.map(q => q.id);
+  avbryt(s, kallar); svara(s, svar);
   kallar.task = { act: 'bjornjakt', phase: 'go', tx: sp.x, ty: sp.y, until: j.jaktTill, carry: 0, why: 'Kallar till björnjakt' };
   count(s, 'bjornjakt');
-  log(s, `${kallar.name} kallade till björnjakt${vill.length > 1 ? `, och ${heltOrd(vill.length - 1)} följde med` : ''}.`, 'world', vill.map(q => q.id));
+  log(s, `${kallar.name} kallade till björnjakt${med.length > 1 ? `, och ${heltOrd(med.length - 1)} följde med` : ''}.`, 'world', med.map(q => q.id));
 }
 
 // jakten är slut: ingen väntar längre på den, och byn måste se björnen igen för en ny jakt
@@ -229,7 +234,7 @@ const denVuxna = (s: State) => bjornarOf(s).find(d => d.art === 'bjorn');
 export function bjornjaktFonster(s: State, p: Person): Fonster | undefined {
   const j = s.bjornJakt, b = denVuxna(s);
   if (!j?.jagare?.includes(p.id) || !b || j.kallTill === undefined || s.now >= j.kallTill || s.now >= (j.jaktTill ?? 0)) return undefined;
-  return { spel: 1 + Math.min(1, Math.max(0, 1 - utanforByn(s, b.x, b.y) / BJORNMOTE.larmNara)), fran: j.kallTill - BJORNJAKT.kallMin * MIN, till: j.kallTill };
+  return { spel: 1 + Math.min(1, Math.max(0, 1 - utanforByn(s, b.x, b.y) / BJORNMOTE.larmNara)), fran: j.kallTill - BJORNJAKT.kallMin * MIN, till: j.kallTill, ivag: true };
 }
 export function bjornjaktVal(s: State, p: Person) {
   if (heligtAvstar(s, p, 'bjorn')) return undefined; // det heliga djuret jagas inte (steg 10.3.15)

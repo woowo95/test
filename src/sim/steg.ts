@@ -41,6 +41,7 @@ import { RECEPT } from './recept';
 import { stepBlotVed } from './blotved';
 import { stepUppvaxt, upplev } from './uppvaxt';
 import { dromTecken, stepReligion, tecken } from './religion';
+import { vagKallelse } from './kallelse';
 import { stepMotgang } from './motgang';
 import { stepTorka } from './torka';
 import { stepFlod } from './flod';
@@ -463,6 +464,7 @@ MEDAN.torka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'to
 MEDAN.roka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'roka'), 'rokeri'); // rökeriet (matlagning.ts, steg 9.6.8)
 // redskap som görs och träd som fälls: arbetet sparas om det avbryts (paborjat.ts)
 for (const a of GOR_ACTS) { MEDAN[a] = workHalf; KLAR[a] = (s, p, t) => { if (finishHalf(s, p, t)) nastaRedskap(s, p, t); }; } // och ett till i samma pass (val.ts)
+MEDAN.besok = (s, p, t) => { if (t.med === undefined && !t.skiljs) besokFramme(s, p, t); }; // gästen väntar på vännen, som gör klart först
 MEDAN.falla = workHalf;
 MEDAN.grava = gravaMedan; // gropen finns kvar om grävaren avbryts (grav.ts)
 MEDAN.resa = (s, p, t) => { if (!hamtaForst(s, p, t)) resaSteg(s, p, t); }; // (den som står vid samlingsplatsen när packningen börjar hämtar sin del först, steg 12.1.8) // resenären vid samlingsplatsen och vid kanten (resa.ts, steg 11.5.5)
@@ -1074,6 +1076,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
     if (p.task?.phase === 'do' && ACTS[p.task.act].hallerDjur && !djuretKvar(s, p.task)) avbryt(s, p); // djuret hen arbetade med är borta (steg 16.3.449)
     if (p.besked) beskedNar(s, p); // någon hen sörjer har dött (steg 16.3.476)
     const now = s.now, light = isLight(now), t = p.task;
+    if (t) t.valt ??= now; // ... och när de började (steg 16.3.499)
     if (t) t.nod ??= farligaBehov(p); // uppgifter från andra system än valet (vedstölden, fången, måltiden) minns behoven från när de började (steg 16.1.50)
     if (t?.eldText && !brinnerNara(s, t.tx, t.ty, VAL.eldNara)) { t.why = eldOrd(s, t.why ?? '', t.tx, t.ty); t.eldText = undefined; } // elden har slocknat: texten säger var hen är (steg 15.1.5)
     const phaseFlip = t && t.dark !== !light && ACTS[t.act].dygn; // dag blev natt eller tvärtom
@@ -1175,6 +1178,19 @@ function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
 function avskuren(s: State, p: Person) { const f = eldPlats(s); return !pathFor(s, groundOf(s), p.x, p.y, f.x + 0.5, f.y + 0.5); }
 // valets fråga är gångens (steg 16.3.494): samma mål, samma väg och samma undantag
 gangKrok.nar = (s, p, v, till) => { const m = malFor(s, p, { act: v.act, phase: 'go', tx: till.x, ty: till.y, ref: v.ref, site: v.site } as Task); return !!pathFor(s, groundOf(s), p.x, p.y, m.x, m.y) || avskuren(s, p); };
+// tiden att gå vägen fran–till (ms), ruta för ruta med gångens fart (walk): kroppen, marken, vädret, mörkret och kälken i bördan
+gangKrok.tid = (s, p, fran, till) => {
+  const g = groundOf(s), v = pathFor(s, g, fran.x, fran.y, till.x, till.y);
+  if (!v && !avskuren(s, p)) return Infinity;
+  const fart = kroppFart(p, s.now, barKropp(p.task)) * morkFart(s, p), sm = smidig(p, s.now), snoF = snoFart(s, p), lera = leraFor(s, p), fo = p.task && fordonI(s, p.task);
+  let x = fran.x, y = fran.y, sek = 0;
+  for (const m of [...(v ?? []).map(i => ({ x: i % W + 0.5, y: Math.floor(i / W) + 0.5 })), till]) {
+    const i = tileOf(x, y);
+    sek += Math.hypot(m.x - x, m.y - y) / (fart * rutFart(p, g, i, sm) * vaderFart(s, i, snoF, lera) * (fo ? fartI(s, fo, x, y) : 1));
+    x = m.x; y = m.y;
+  }
+  return sek * SEC;
+};
 const vagNycklar = new WeakMap<Task, { x: number; y: number; v: number; key: string }>();
 export function walk(s: State, p: Person, tk: Task, left: number) { // exporterad för scenarierna (vagtid, steg 16.3.24)
   const g = groundOf(s);
@@ -1363,12 +1379,19 @@ function arrive(s: State, p: Person, tk: Task) {
   }
 }
 
-// gästen är framme: vännen samtalar med hen (med på båda, som i samtalMed). Den som gör något annat lägger det åt sidan så länge
-// besöket varar; är vännen inte längre vaken hemma går gästen
+// gästen är framme: vännen samtalar med hen (med på båda, som i samtalMed). Den som gör något annat väger besöket mot det, som andra
+// kallelser (vagKallelse i kallelse.ts, steg 16.3.499), i fönstret besöket varar: hen lägger det åt sidan, eller gör klart först medan
+// gästen väntar och frågan ställs igen (MEDAN.besok), eller har inte tid. Är vännen inte längre vaken hemma går gästen
 function besokFramme(s: State, p: Person, tk: Task) {
   const q = tk.ref !== undefined ? byId(s, tk.ref) : undefined;
   if (!q || !alive(q) || !vakenHemma(s, q) || q.task!.med !== undefined && q.task!.med !== p.id) { tk.until = s.now; return; }
-  if (q.task!.act !== 'samtal') { const dark = q.task!.dark; avbryt(s, q); q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: tk.until, carry: 0, why: `${p.name} hälsar på`, dark }; }
+  if (q.task!.act !== 'samtal') {
+    const svar = vagKallelse(s, q, { skala: VAL.nattBesok, fonster: { spel: 1, fran: s.now, till: tk.until }, spot: q }), dark = q.task!.dark;
+    if (svar === 'nej') { tk.until = s.now; return; }
+    if (svar === 'sen') { tk.ensam = 0; return; } // väntar på vännen
+    avbryt(s, q);
+    q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: tk.until, carry: 0, why: `${p.name} hälsar på`, dark, poang: 0 };
+  }
   tk.med = q.id; q.task!.med = p.id;
   count(s, 'besok framme');
 }

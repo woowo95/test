@@ -7,6 +7,7 @@ import { utanforByn } from './omrade';
 import { balans } from './balans';
 import { KLOCKA, SLAGHINDER, kanNa } from './klocka';
 import { GANG } from './gang';
+import { fraga, svara, tackadeNej } from './kallelse';
 import { kronikaBer, och, personFalt, sakVarg } from './berattelser';
 import { redskapIHanden } from './agande';
 import { blodas } from './blod';
@@ -620,18 +621,22 @@ export function jaktBeslut(s: State, f: Vargflock, folk: Person[], dt = 3600) {
     + (kallar.liv?.vargar ? VARG.foljDrap : 0) + (kallar === led ? VARG.foljLed : 0);
   const nod = clamp(1 - foodOf(s) / Math.max(1, folk.length) / VARG.matNog, 0, 1), sed = s.seder.v.krig ?? 0; // Krig drar fler med, Fred färre (steg 16.3.416)
   const vill = jaktFoljer(s, kan, kallar, VARG, VARG.foljSed * sed, nod, gehor, 'varg');
-  const kraft = vill.reduce((a, q) => a + VARG.kraftBas + VARG.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
-  const kvot = kraft / (f.vargar.length * VARG.kraftVarg) * (1 + VARG.nod * nod) * (VARG.kallarBas + VARG.kallarMod * stat(kallar, 'mod', s.now) / 20);
-  if (kvot < VARG.jaktKvot || !chansPer(s, VARG.jaktChans, 3600, dt, 'varg')) return;
+  const kraft = (l: Person[]) => l.reduce((a, q) => a + VARG.kraftBas + VARG.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
+  const kvot = (l: Person[]) => kraft(l) / (f.vargar.length * VARG.kraftVarg) * (1 + VARG.nod * nod) * (VARG.kallarBas + VARG.kallarMod * stat(kallar, 'mod', s.now) / 20);
+  if (kvot(vill) < VARG.jaktKvot || !chansPer(s, VARG.jaktChans, 3600, dt, 'varg')) return;
   const sp = jaktPlats(s, f);
   if (!sp) return; // flocken står för långt ut på isen
-  // den som kallar går genast; de som följer med avbryter det de gör och väljer igen, där vargjakten är ett Tillfälle i
-  // arbetsordningen (vargjaktVal, steg 6.1.14): den som är i nöd tar hand om det först
+  // den som kallar går genast; de som följer med väger jakten mot det de gör (kallelse.ts, steg 16.3.499) och går genom raden vargjakt under
+  // Tillfälle (vargjaktVal, steg 6.1.14), nu eller när arbetet är klart: den som är i nöd tar hand om det först. Räcker inte de som
+  // kommer blir det ingen jakt, och ingen avbryts
   f.jagare = vill.map(q => q.id); f.kallare = kallar.id; f.kallTill = s.now + VARG.kallMin * MIN; f.jaktTill = s.now + VARG.jaktTim * HOUR;
-  for (const q of vill) avbryt(s, q);
+  const svar = fraga(s, vill.filter(q => q !== kallar), 'vargjakt'), nej = tackadeNej(svar), med = vill.filter(q => !nej.has(q.id));
+  if (kvot(med) < VARG.jaktKvot) { f.jagare = f.kallare = f.kallTill = f.jaktTill = undefined; count(s, 'vargjaktForFa'); return; }
+  f.jagare = med.map(q => q.id);
+  avbryt(s, kallar); svara(s, svar);
   kallar.task = { act: 'vargjakt', phase: 'go', tx: sp.x, ty: sp.y, until: f.jaktTill, carry: 0, why: 'Kallar till vargjakt' };
   count(s, 'vargjakt');
-  log(s, `${kallar.name} kallade till vargjakt${vill.length > 1 ? `, och ${heltOrd(vill.length - 1)} följde med` : ''} (${f.vargar.length > 1 ? `en flock på ${heltOrd(f.vargar.length)}` : 'en ensam varg'}).`, 'world', vill.map(q => q.id));
+  log(s, `${kallar.name} kallade till vargjakt${med.length > 1 ? `, och ${heltOrd(med.length - 1)} följde med` : ''} (${f.vargar.length > 1 ? `en flock på ${heltOrd(f.vargar.length)}` : 'en ensam varg'}).`, 'world', med.map(q => q.id));
 }
 
 // nivån Tillfälle (val.ts, steg 6.1.14): den som ska följa med på vargjakten och ännu inte gått
@@ -640,7 +645,7 @@ export function jaktBeslut(s: State, f: Vargflock, folk: Person[], dt = 3600) {
 export function vargjaktFonster(s: State, p: Person): Fonster | undefined {
   const f = flockarna(s).find(x => x.jagare?.includes(p.id));
   if (!f || f.gor === 'flyr' || f.kallTill === undefined || s.now >= f.kallTill || s.now >= (f.jaktTill ?? 0)) return undefined;
-  return { spel: 1 + clamp(1 - utanforByn(s, f.x, f.y) / VARG.naraByn, 0, 1), fran: f.kallTill - VARG.kallMin * MIN, till: f.kallTill };
+  return { spel: 1 + clamp(1 - utanforByn(s, f.x, f.y) / VARG.naraByn, 0, 1), fran: f.kallTill - VARG.kallMin * MIN, till: f.kallTill, ivag: true };
 }
 export function vargjaktVal(s: State, p: Person) {
   if (heligtAvstar(s, p, 'varg')) return undefined; // det heliga djuret jagas inte; den som blir anfallen försvarar sig (steg 10.3.15)

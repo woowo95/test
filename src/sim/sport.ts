@@ -28,7 +28,8 @@ import { nTools, ownsFree, tingOf, wearTool } from './agande';
 import { kronikaBer } from './historik';
 import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
-import { amountOf, avbryt } from './lager';
+import { amountOf } from './lager';
+import { fraga, svara, tackadeNej } from './kallelse';
 import { friRuta } from './omrade';
 import { gangKrok } from './gang';
 import { bitAt, freeNear, roomAt } from './byggnad';
@@ -233,17 +234,29 @@ export function sportVal(s: State, p: Person): { why: string; spot: { x: number;
     // med ett pris väljer ledaren sporten först, och priset lockar de skickliga i den (steg 10.7.20)
     const d0 = pris ? (() => { const k = SPORTER.filter(d => kanSpela(s, d, n)); return k.length ? k[Math.floor(rnd(s, 'sport', p) * k.length)] : undefined; })() : undefined;
     const vill = living(s).filter(q => q !== p && !q.fange && horRopet(s, p, q) && rnd(s, 'sport', q) < foljChans(s, p, q) * (d0 ? prisLust(q, d0) : 1));
-    const kan = SPORTER.filter(d => harEgen(s, p, d) && d.min <= vill.filter(q => harEgen(s, q, d)).length + 1 && kanSpela(s, d, n) && (!d0 || d === d0));
+    let kan = SPORTER.filter(d => harEgen(s, p, d) && d.min <= vill.filter(q => harEgen(s, q, d)).length + 1 && kanSpela(s, d, n) && (!d0 || d === d0));
     if (!kan.length) { ingen(s, p); return undefined; }
-    const sno = kan.filter(d => d.nar), val = sno.length && rnd(s, 'sport', p) < SPORT.snoVal ? sno : kan; // i snön blir det oftast snöbollskrig
-    const d = val[Math.floor(rnd(s, 'sport', p) * val.length)];
-    const at = sportPlats(s, p, d);
-    if (!at) { count(s, 'sportIngenPlats'); return undefined; }
-    m = s.sport = { k: d.id, x: at.x + 0.5, y: at.y + 0.5, start: s.now, slut: s.now + (SPORT.vanta + SPORT.minuter + SPORT.spann) * MIN, p: p.id, lista: vill.filter(q => harEgen(s, q, d)).slice(0, d.max - 1).map(q => q.id), ...(pris ? { pris } : {}) };
-    count(s, 'sportMatcher');
-    if (pris) count(s, 'tavlingar');
-    // de som vill avbryter det de gör och väljer igen, där matchen är ett Tillfälle (sportListaVal); den som sitter i fängelset kan inte följa med
-    for (const id of m.lista!) { const q = byId(s, id); if (q?.task) avbryt(s, q); }
+    for (;;) {
+      const sno = kan.filter(d => d.nar), val = sno.length && rnd(s, 'sport', p) < SPORT.snoVal ? sno : kan; // i snön blir det oftast snöbollskrig
+      const d = val[Math.floor(rnd(s, 'sport', p) * val.length)];
+      const at = sportPlats(s, p, d);
+      if (!at) { count(s, 'sportIngenPlats'); return undefined; }
+      m = s.sport = { k: d.id, x: at.x + 0.5, y: at.y + 0.5, start: s.now, slut: s.now + (SPORT.vanta + SPORT.minuter + SPORT.spann) * MIN, p: p.id, lista: vill.filter(q => harEgen(s, q, d)).slice(0, d.max - 1).map(q => q.id), ...(pris ? { pris } : {}) };
+      // de som vill väger matchen mot det de gör (kallelse.ts, steg 16.3.499) och går genom raden sport under Tillfälle (sportListaVal), nu
+      // eller när arbetet är klart. Blir de som kommer för få väljs en sport för färre, och räcker de inte till någon blir det ingen match
+      const svar = fraga(s, m.lista!.map(id => byId(s, id)!), 'sport'), nej = tackadeNej(svar), kommer = m.lista!.length - nej.size + 1;
+      delete m.platser; delete m.n; // platserna delas ut i den ordning de går dit, inte i den de fick frågan
+      if (kommer < d.min) {
+        s.sport = undefined; kan = kan.filter(e => e.min <= kommer);
+        if (!kan.length) { ingen(s, p); return undefined; }
+        continue;
+      }
+      m.lista = m.lista!.filter(id => !nej.has(id));
+      count(s, 'sportMatcher');
+      if (pris) count(s, 'tavlingar');
+      svara(s, svar);
+      break;
+    }
   }
   const d = SPORT_AV[m.k];
   return { why: ny ? `Vill ha ${d.namn.toLowerCase()} och samlar folk` : m.pris ? `Tävlar i ${d.namn.toLowerCase()} om ${prisNamn(m.pris.k)}` : `Är med i ${d.best}`, spot: platsFor(s, p, m), dur: m.slut - s.now, ref: m.start, tool: d.id };
@@ -263,6 +276,8 @@ export function sportListaVal(s: State, p: Person) {
   const d = SPORT_AV[m.k];
   return { why: `Följer med ${byId(s, m.p ?? -1)?.name ?? 'de andra'} och spelar ${d.namn.toLowerCase()}`, spot: platsFor(s, p, m), dur: m.slut - s.now, ref: m.start, tool: d.id };
 }
+// väntas någon till matchen: hen har sagt ja, är vaken och gör klart något först (Samlingar, steg 16.3.499)?
+const vantas = (s: State, m: Match) => { const med = spelare(s, m, false); return !!m.lista?.some(id => { const q = byId(s, id); return !!q && !med.includes(q) && paKartan(q) && kanGa(q) && vaken(q); }); };
 // hör q ropet från p och kan komma: en vuxen inom hörhåll, vaken, kan gå, strider inte, gör inget som
 // inte ens ett larm avbryter, håller inte på att stilla ett behov (Task.behov: den törstige som väntar på snön, den som äter eller
 // är på väg avsides; steg 16.3.491), bär ingen död (den som bär en kropp till graven lägger inte ner den för att spela) och är inte
@@ -316,7 +331,7 @@ export function sportSteg(s: State, p: Person, t: Task, dtSec: number) {
   if (!m.igang) {
     // matchen börjar när de som är på väg har kommit fram, senast när väntan är slut (steg 10.7.12)
     const slut = s.now > m.start + SPORT.vanta * MIN;
-    if (har.length < d.min || !slut && spelare(s, m, false).some(q => q.task!.phase !== 'do')) {
+    if (har.length < d.min || !slut && (spelare(s, m, false).some(q => q.task!.phase !== 'do') || vantas(s, m))) {
       if (!slut) return;
       // det kom för få: de som kom spelar en sport som räcker till dem, eller går därifrån
       const annan = SPORTER.find(e => e.min <= har.length && kanSpela(s, e, har.length));
