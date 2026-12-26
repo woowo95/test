@@ -40,7 +40,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -9438,18 +9438,23 @@ SCENARIER.facklaeld = {
     };
     const ja = tur(true), nej = tur(false);
     // valet på natten i en by där lägerelden är släckt och den enda elden som brinner ligger 45 rutor bort: byn är mörk, och den vill
-    // sätta upp en fackla några rutor från där hen står (projektet uppsatt). tand = hen har redan en tänd fackla i handen, och behöver ingen omväg
+    // sätta upp en fackla några rutor från där hen står (projektet uppsatt). tand = hen har redan en tänd fackla i handen, och behöver ingen
+    // omväg. Det andra hen kan välja är att bära bort resterna till sophögen, som ligger där hen står och inte kräver någon fackla. Det är
+    // lika mycket värt för hen som facklans projekt (p.omt), så att omvägen är det enda som skiljer dem
     const val = (tand: boolean) => {
       const { s, f, p, e } = med(SIM.cloneState(testBy(10))), at = plats(s, e, 4, Math.PI), mal = plats(s, e, 4, 0), bort = plats(s, e, 45, 0);
       s.eldar = [{ ...s.fire, id: 901, at: { x: Math.floor(bort.x), y: Math.floor(bort.y) } } as SIM.Fire]; Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined });
+      s.ting = (s.ting ?? []).filter(t => t.ler === undefined); // ingen torr lerkruka som väntar på elden: då är den byns mest värda projekt
+      SIM.setAmount(s, 'slaktrens', SIM.resterMal(s) + SIM.REST.full); s.sophog = { x: Math.floor(at.x), y: Math.floor(at.y), n: 0 };
       SIM.newTing(s, 'fackla', 1, SIM.BYN); s.morkPlats = { [Math.floor(mal.y) * SIM.W + Math.floor(mal.x)]: 50 };
       let n = 0, vag = 0;
       const alla = 500;
+      p.omt = SIM.omtanke(s, p) * SIM.VAL.forbSopor / (SIM.VAL.forbProjekt * SIM.personVarde(s, 'uppsatt', [p], SIM.omtanke(s, p), p)); // omtanken om byn väger projekten men inte resterna
       for (let i = 0; i < alla; i++) {
         p.x = at.x; p.y = at.y; p.task = undefined;
         for (const t of s.ting ?? []) if (t.k === 'fackla') { t.bokad = t.tand = undefined; }
         if (tand) { f.tand = p.id; f.tandT = s.now; f.x = f.y = undefined; }
-        SIM.placeTools(s); SIM.chooseTask(s, p);
+        SIM.placeTools(s); valjIProvet(s, p);
         const t = p.task as SIM.Task | undefined;
         if (t?.act === 'uppsatt') { n++; if (t.fackla) vag++; }
       }
@@ -9477,7 +9482,7 @@ SCENARIER.facklaeld = {
     const nod = (() => {
       const { s, f, p, e } = med(), l = plats(s, e, 20, Math.PI / 4); Object.assign(p, plats(s, e, 20, 0)); p.toa = 0.01;
       (s.stationer ??= []).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'latrin', x: Math.floor(l.x), y: Math.floor(l.y), kvar: 0 } as SIM.Station); SIM.touch(s); // byns latrin ligger i mörkret
-      p.task = undefined; SIM.chooseTask(s, p);
+      valjIProvet(s, p);
       const tk = p.task as SIM.Task | undefined, pa = tk?.fackla?.ting === f.id, why = tk?.why ?? '';
       let tand = false;
       for (let t = 0; t < 600 && !tand && p.task === tk; t++) { SIM.step(s, 1); tand = f.tand === p.id; }
@@ -9502,7 +9507,7 @@ SCENARIER.facklaeld = {
       const mork = SIM.iMorker(s, p.x, p.y), alla = 200; // (den som brinner lyser inte)
       let ratt = 0, vag = 0;
       for (let i = 0; i < alla; i++) {
-        staller(); SIM.chooseTask(s, p);
+        staller(); valjIProvet(s, p);
         const t = p.task as SIM.Task | undefined;
         if (t?.act === val[hur]) ratt++;
         if (t?.fackla) vag++;
