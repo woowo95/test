@@ -1451,8 +1451,9 @@ export const utanPlatsSkadas = (s: State) => [...overflow(s), ...matUteUtanPlats
 // platsen), så den väger in i behovet av ett större lager. Maten över lyxmålet ligger ute för att byn har nog, och är inget behov
 const matUteUtanPlats = (s: State) => { const ute = summa(s).ute.filter(a => isFood(a.k) && a.n > 0 && garAttNa(s, a)); return ute.length && FORRADSMAL.mat.nu(s) < lyxmal(s, 'mat') ? ute : []; };
 // vad högen a förlorar per timme där den ligger, i grundvärde: skicket den tappar (som slitaget räknar det, wearAt och wearMult)
-// gånger värdet
-export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * wearAt(a.k, wearMult(s, a.x, a.y), true, temp);
+// gånger värdet. Det som ligger utanför förrådet har byn ingen nytta av: ingen kan äta det (steg 16.3.593). Hela värdet är då förlorat över LAGER.uteDygn,
+// så det väger tyngre än det som ligger bredvid lagret
+export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * (isStored(s, a.x, a.y) ? wearAt(a.k, wearMult(s, a.x, a.y), true, temp) : 1 / (24 * LAGER.uteDygn));
 // Varje timme räknas högarna och förlusten, och medlet över de senaste dygnen (LAGER.utanDygn) är behovet: v högar (förrådshuset,
 // byggnader.ts) och f grundvärde per timme (lagret, lagerBehov i byggplan.ts)
 export function matUtanPlats(s: State) {
