@@ -1541,3 +1541,74 @@ SCENARIER.smutshander = {
     ];
   },
 };
+
+// steg 16.3.543
+SCENARIER.stoldregel = {
+  lang: true,
+  text: 'All stöld följer en regel: man stjäl när behovet av saken är större än empatin delad med 17. Vanliga människor tar aldrig andras frön, flinta eller ved till ett arbete, de med låg empati gör det ibland och hellre av en ovän, den svältande stjäl mat som förut, och den som miste sina frön blir argare än den som miste en näve hö',
+  kor: () => {
+    const VAD = ['artfron', 'flinta', 'ved'], koll: [string, boolean][] = [];
+    // tre vuxna som kan allt i en by utan redskap och material: b är osams med a, c är en vän. Projekten räknas innan b och c får sitt
+    const ny = (emp: number, nr = 0) => {
+      const s = createState(6, START); rikBy(s); tomtForrad(s); klockan(s, 9);
+      s.ting = [];
+      const [a, b, c] = treVuxna(s, 1, q => { q.warm = 1; q.tek = Object.fromEntries(TEKNIK.map(t => [t.id, 1])); q.pot.empati = 10; });
+      s.people = [a, b, c]; a.pot.empati = emp;
+      getRel(s, a, b).op = -40; getRel(s, a, c).op = 40; b.x = c.x = 90;
+      for (const k of VAD) SIM.put(s, k, 8, { [b.id]: 8 }); // något att arbeta med, så att projekten och fältet har ett värde
+      SIM.arbetsTimme(s); SIM.projektSaknarRakna(s);
+      s.rngs = { dela: nr * 7919 + 1 }; a.rngs = { dela: nr * 7919 + 1 };
+      return { s, a, b, c };
+    };
+    const emp = (s: SIM.State, p: Person) => stat(p, 'empati', s.now);
+    // många vanliga: ingen väljer det (getable) och ingen tar det
+    for (const k of VAD) {
+      let stal = 0, kan = 0, n = 0;
+      for (const e of [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) { const { s, a, b } = ny(e, e); n++; if (getable(s, a, k) > 0) kan++; takeMaterial(s, a, k, 1); if (b.stulet?.length || ownsAmount(s, b, k) !== 8) stal++; }
+      koll.push([`${n} vanliga människor saknar ${SIM.sakNamn(k).toLowerCase()} till ett arbete som är värt ${SIM.sakensVarde(ny(10).s, k).toFixed(2)}: ${kan} räknar med andras och ${stal} stjäl`, kan === 0 && stal === 0]);
+      const lag = [1, 1.5, 2, 2.5, 3, 3.3].map(e => { const { s, a, b } = ny(e); const g = getable(s, a, k) > 0; takeMaterial(s, a, k, 1); return { e: emp(s, a), g, stal: ownsAmount(s, b, k) === 7 && !!b.stulet?.some(x => x.k === k && x.av === a.id && x.n === 1) }; });
+      const tjuvar = lag.filter(x => x.stal);
+      koll.push([`med låg empati gör några det, och de med lägst först (${lag.map(x => `${x.e.toFixed(1)}: ${x.stal ? 'stjäl' : 'nej'}`).join(', ')})`, tjuvar.length > 0 && lag.every(x => x.g === x.stal) && lag.every(x => x.stal || tjuvar.every(y => y.e < x.e))]);
+    }
+    // hellre av en ovän, av en ägare i taget
+    let ovan = 0, van = 0;
+    for (let i = 0; i < 40; i++) { const { s, a, b, c } = ny(1, i); SIM.put(s, 'flinta', 8, { [c.id]: 8 }); takeMaterial(s, a, 'flinta', 1); if (ownsAmount(s, b, 'flinta') === 7) ovan++; else if (ownsAmount(s, c, 'flinta') === 7) van++; }
+    koll.push([`tjuven tar hellre av en ovän (${ovan} av 40) än av en vän (${van})`, ovan + van === 40 && ovan >= 28 && van > 0]);
+    // familjen: partnerns och barnets frön är ingen stöld, också för den med hög empati
+    { const { s, a, b } = ny(19); a.partner = b.id; b.partner = a.id; const f = getable(s, a, 'artfron'); takeMaterial(s, a, 'artfron', 2);
+      koll.push([`partnerns frön får den med hög empati ta (${f} av 8), och det är ingen stöld`, f === 8 && ownsAmount(s, b, 'artfron') === 6 && !b.stulet?.length && !s.stat?.stold_artfron]); }
+    // svälten: som förut, efter hur nära döden hen är
+    const svalt = (e: number, halsa0: number) => { const { s, a, b } = ny(e); setMat(s, {}); gain(s, b, 'bar', 5); a.hunger = 0; a.health = halsa0; vidForradet(s, a); needLadder(s, a, 1); return ownFor(s, b, MAT) < 5 && !!b.stulet?.some(x => x.k === 'mat'); };
+    const nara = svalt(10, 0.2), langt = svalt(10, 0.8), hog = svalt(20, 0.02);
+    koll.push([`en vanlig människa som svälter stjäl mat när hen håller på att dö (${nara}), inte innan (${langt}), och den med mycket hög empati aldrig (${hog})`, nara && !langt && !hog]);
+    // graven: samma regel
+    const graven = (e: number) => { const { s, a, c } = ny(e); setAmount(s, 'flinta', 0); s.gravar = [{ x: 40, y: 40, t: s.now, vem: 999, namn: 'Ur', saker: [{ k: 'flinta', n: 2, c: 1, t: s.now }] } as any]; void c; return SIM.sumOf(takeMaterial(s, a, 'flinta', 1)); };
+    const gl = graven(1), gv = graven(10);
+    koll.push([`flintan ur en grav tar den med låg empati (${gl}), inte en vanlig människa (${gv})`, gl === 1 && gv === 0]);
+    // vad saken betydde: hur mycket sämre relationen blir när den bestulne märker det
+    const ilska = (k: string, har: number, n: number, gammal = false) => {
+      const { s, a, b } = ny(10), slag = k === 'mat' ? 'bar' : k; setMat(s, {}); setAmount(s, slag, 0); if (har) SIM.put(s, slag, har, { [b.id]: har });
+      if (gammal) b.stulet = [{ av: a.id, k, n, l: true }]; else SIM.stole(s, a, b, k, n);
+      const fore = getRel(s, a, b).op; SIM.noticeTheft(s, b, k); return { v: fore - getRel(s, a, b).op, tanke: b.thoughts.some(t => t.text.includes('tog av det jag sparat')), rykte: SIM.intryckOm(b, a.id, 'tjuv')?.v ?? 0, borta: !b.stulet };
+    };
+    const fro = ilska('artfron', 0, 8), ho = ilska('torrgras', 4, 1), mat = ilska('mat', 0, 1), matRik = ilska('mat', 30, 1), gammal = ilska('flinta', 0, 1, true);
+    koll.push([`den som miste sina frön blir argare (relationen ${fro.v.toFixed(1)} sämre) än den som miste en näve hö (${ho.v.toFixed(1)}), högst ${DELA.stoldOp}`, fro.v > 10 && fro.v <= DELA.stoldOp && ho.v < 1.5]);
+    koll.push([`maten i en svält betyder mer (${mat.v.toFixed(1)}) än en portion för den som har gott om mat (${matRik.v.toFixed(1)})`, mat.v > 2 * matRik.v && matRik.v > 0]);
+    koll.push([`tanken och ryktet följer med: fröna ger båda (rykte ${fro.rykte.toFixed(2)}), höet inget`, fro.tanke && fro.rykte > 0 && !ho.tanke && ho.rykte === 0]);
+    koll.push([`en gammal sparad by med en lindrig stöld i minnet går vidare: den bestulne märker den (${gammal.v.toFixed(1)})`, gammal.borta && gammal.v > 0]);
+    // i en hel by: en familj äger alla frön och flintan, och de andra kan odla men har inga
+    const by = (e: number) => {
+      const s = createState(6, START); s.kal = nyKalender(s.now, 1); klockan(s, 7); tandEld(s); rikBy(s);
+      for (const k of SIM.FALTFRO) setAmount(s, k, 0);
+      const p = living(s).find(q => ageOf(q, s.now) >= SIM.ALDER.vuxen)!, fam = SIM.familjOf(s, p.id);
+      for (const q of living(s)) { q.tek = { ...q.tek, odling: 1 }; q.pot.empati = e; for (const f of fam) if (!fam.includes(q)) getRel(s, q, f).op = -40; }
+      setAmount(s, 'flinta', 0); SIM.put(s, 'artfron', 16, { [p.id]: 16 }); SIM.put(s, 'flinta', 6, { [p.id]: 6 });
+      kor(s, 24);
+      return { fro: s.stat?.stold_artfron ?? 0, alla: Object.entries(s.stat ?? {}).filter(([k]) => k.startsWith('stold_') && k !== 'stold_mat').reduce((n, [, v]) => n + v, 0), falt: SIM.faltOf(s).some(f => fam.some(q => q.id === f.agare)) };
+    };
+    const v = by(10), l = by(1);
+    koll.push([`en by med vanliga människor ett dygn (ett år i spelet): ${v.alla} saker stulna till arbeten, och familjen med fröna lägger sitt fält (${v.falt})`, v.alla === 0 && v.falt]);
+    koll.push([`samma by där alla har låg empati: ${l.alla} saker stulna, varav ${l.fro} frön`, l.alla > 0]);
+    return koll;
+  },
+};

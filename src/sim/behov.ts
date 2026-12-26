@@ -65,6 +65,7 @@ export interface Behov {
   id: string;
   namn: string; // i loggen: "gav mat till", "stal mat av"
   slag: readonly string[]; // vilka saker i förrådet som fyller behovet
+  vanligt: string; // det vanliga slaget, som en enhet av behovet värderas efter (stoldBetydde)
   per?: Record<string, number>; // hur mycket ett av slaget fyller (ved: en gren är 0,4 ved); annars 1
   minst: number; // minsta mängd som hjälper
   mangd: (p: Person, now: number) => number; // hur mycket man tar eller ber om på en gång
@@ -181,7 +182,7 @@ function maltidTanke(s: State, p: Person, per: Record<string, number>) {
 // p sitter vid bordet och äter (handlingen maltid, framme: val.ts och stationer.ts, steg 2.2.15)
 const vidBordet = (p: Person) => p.task?.act === 'maltid' && p.task.phase === 'do';
 export const MAT: Behov = {
-  id: 'mat', namn: 'mat', slag: FOOD, minst: 0.3, mangd: portionOf,
+  id: 'mat', namn: 'mat', slag: FOOD, get vanligt() { return ACTS.samla.ger!; }, minst: 0.3, mangd: portionOf,
   // det man själv äter på ett dygn, efter kroppen (kroppensMat i ekonomi.ts)
   kvar: (s, p) => kroppensMat(p, s.now),
   // i en hård by med knapp mat äter den som inte kan arbeta först när hen är hungrigare (steg 9.5.30)
@@ -295,6 +296,7 @@ export const arbetsKrok = { varde: (_s: State, _k: string) => 0 };
 // stjäl p saken k (material till ett arbete, eller ett redskap)? Behovet är arbetets värde gånger DELA.materialNod. Den som svälter eller
 // fryser behöver maten och bränslet lika mycket när det först ska lagas eller tändas
 export function stjalSak(s: State, p: Person, k: string) {
+  if (aldrigStjal(s, p)) return false;
   for (const b of BEHOV()) { const f = b.fara(s, p); if (f > 0 && b.slag.includes(k) && stjal(s, p, f)) return true; }
   return stjal(s, p, DELA.materialNod) && stjal(s, p, DELA.materialNod * clamp(arbetsKrok.varde(s, k), 0, 1)); // det andra räknas bara för den som kan stjäla material alls
 }
@@ -431,14 +433,14 @@ export function stole(s: State, tjuv: Person, offer: Person, key: string, n: num
   if (f) f.n += n; else st.push({ av: tjuv.id, k: key, n });
   count(s, 'stold_' + key, n); // hur mycket som stals, inte hur många gånger: lika mycket hur ofta det tas (steg 10.2.15)
 }
-// hur mycket n av det stulna betydde för p, 0 till 1: värdet (grundvarde, för ett behov det första slaget som fyller det) gånger bristen, mot
+// hur mycket n av det stulna betydde för p, 0 till 1: värdet (grundvarde, för ett behov det vanliga slaget som fyller det) gånger bristen, mot
 // DELA.stoldVarde. Bristen är som i bytet: DELA.over när p har så mycket hen vill behålla, annars 1 och upp till DELA.saknar mer ju
 // mindre som är kvar
 export function stoldBetydde(s: State, p: Person, key: string, n: number) {
   const b = BEHOV().find(x => x.id === key), r = brukAv(key), har = iHelaForradet(() => b ? ownFor(s, p, b) : ownsAmount(s, p, key));
   const vill = iHelaForradet(() => b ? behalls(s, p, b) : Math.max(r.behall(s, p, key), har + r.saknar(s, p, key)));
   const brist = har >= vill - 1e-9 ? DELA.over : 1 + DELA.saknar * (1 - har / vill);
-  return clamp(n * grundvarde(b ? b.slag[0] : key) * brist / DELA.stoldVarde, 0, 1);
+  return clamp(n * grundvarde(b ? b.vanligt : key) * brist / DELA.stoldVarde, 0, 1);
 }
 const namnOf = (key: string) => BEHOV().find(b => b.id === key)?.namn ?? (SAKER[key]?.namn ?? key).toLowerCase();
 // p har tagit av sitt eget för behovet eller slaget key och märker om någon stulit av det

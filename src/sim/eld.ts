@@ -716,7 +716,7 @@ export const vedPerDygn = (s: State) => hearthOf(s.fire).burn * 24;
 // (vem som hämtar väljs längre upp i filen, bland dem som har ved att ta). Den som fryser när elden behöver mer ved och inte har
 // någon ber om den som gåva, och stjäl först när kylan håller på att döda hen: hen hämtar då den andras ved till elden.
 export const VED: Behov = {
-  id: 'ved', namn: 'ved', get slag() { return bransleSlag(); }, get per() { return branslePer(); }, minst: 0.5, // allt bränsle i SAKER (steg 16.3.122), med vad ett värmer
+  id: 'ved', namn: 'ved', get slag() { return bransleSlag(); }, get per() { return branslePer(); }, get vanligt() { return bransleSlag()[0]; }, minst: 0.5, // allt bränsle i SAKER (steg 16.3.122), med vad ett värmer
   mangd: () => 1, // en famn
   kvar: () => 3, // så mycket ved som brinner på sex timmar
   behover: (s, p) => { const f = hemEld(s, p); return p.warm < KROPP.fryser && (f.lit || emberOn(s, f)) && f.fuel < onskanPa(s, p, f).v; },
