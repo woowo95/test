@@ -1640,6 +1640,25 @@ SCENARIER.turslut = {
     };
     const ute = raknat(0), lite = raknat(0.2), nog = raknat(0.7);
     ut.push([`med maten på hälften av bufferten räknar valet ${ute.toFixed(2)} av den när de andra är ute med tomma händer, ${lite.toFixed(2)} när de bär en femtedel av den och ${nog.toFixed(2)} när de bär mer än det som fattas`, ute < 0.55 && lite > ute + 0.15 && lite < 1 && nog >= 1]);
+    // steg 16.3.578: högen som flyttas inom förrådet och den som ligger utanför och ska bäras in räknas som på väg in, en gång var
+    const iBuf = () => { const j = SIM.jagVikt(b.s, p, 'mat', SIM.foodDays(b.s), 0); return j.harBy / j.malBy; };
+    for (const q of living(b.s)) q.task = undefined;
+    b.matTill(0.5 * SIM.buffert(b.s, 'mat'));
+    const barare = andra[0]!, z = SIM.zoneOf(b.s), gang = (x: number, y: number) => barare.task = { act: 'bara', phase: 'go', tx: x + 0.5, ty: y + 0.5, until: b.s.now + SIM.HOUR, carry: 0, why: '', dark: false } as SIM.Task;
+    const stilla = iBuf(), hog = b.s.stackar!.filter(a => SIM.isFood(a.k) && SIM.isStored(b.s, a.x, a.y)).sort((x, y) => y.n - x.n)[0]!;
+    const lyft = gang(hog.x, hog.y); SIM.pickUp(b.s, barare, lyft, () => true); lyft.phase = 'back';
+    const iForr = SIM.foodDays(b.s) / SIM.buffert(b.s, 'mat'), flyttas = iBuf();
+    ut.push([`medan någon flyttar en hög mat inom förrådet räknar valet lika mycket som när den låg still (${flyttas.toFixed(2)} mot ${stilla.toFixed(2)} av bufferten, fast bara ${iForr.toFixed(2)} ligger kvar)`, iForr < stilla - 0.02 && Math.abs(flyttas - stilla) < 0.01]);
+    barare.task = undefined; b.matTill(0.5 * SIM.buffert(b.s, 'mat'));
+    const utan = iBuf(), nUte = Math.ceil(0.2 * SIM.buffert(b.s, 'mat') * SIM.matPerDygn(b.s)), ux = Math.min(SIM.W - 3, z.x + z.w + 12), uy = z.y;
+    SIM.laggPaRutan(b.s, 'bar', nUte, ux, uy); const ligger = iBuf(), uteH = b.s.stackar!.find(a => a.k === 'bar' && !SIM.isStored(b.s, a.x, a.y))!;
+    gang(uteH.x, uteH.y); const hamtas = iBuf();
+    ut.push([`maten som ligger utanför lagret och ska bäras in räknas som på väg in (${utan.toFixed(2)} → ${ligger.toFixed(2)} av bufferten), och lika mycket när någon är på väg att hämta den (${hamtas.toFixed(2)})`, ligger > utan + 0.15 && Math.abs(hamtas - ligger) < 1e-9]);
+    // turen som valdes när förrådet väntades bli fullt av det de andra är ute efter: den som har en sak går hem när taket är nått
+    barare.task = undefined; Object.defineProperty(b.s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true }); // byn delar allt, så att den som saknar egen mat inte går vidare
+    const fylld = (n: number, lager: number) => { b.matTill(lager * SIM.lyxtak(b.s, 'mat')); return SIM.turenFyllt(b.s, p, { act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: b.s.now + SIM.HOUR, carry: 0, items: n ? { bar: n } : undefined, fyller: { mat: 2.5 * SIM.lyxtak(b.s, 'mat') }, why: '', dark: false } as SIM.Task); };
+    const tomH = fylld(0, 1.05), enSak = fylld(1, 1.05), under = fylld(1, 0.3);
+    ut.push([`den som väntade sig att de andra skulle ta med två och en halv gånger taket går hem med en sak när förrådet är fullt (${enSak}), men inte tom (${tomH}) och inte när förrådet är under taket (${under})`, enSak && !tomH && !under]);
     // fiskaren: en och samma tur med maten på hälften av bufferten och långt över taket. Så många fiskar hen har i händerna som mest
     const fiska = (del: number) => {
       const f = lagerBy(20, 12, 0, false), q = vuxna(f.s)[0]!; f.matTill(del * SIM.buffert(f.s, 'mat')); SIM.setAmount(f.s, 'spjut', 2);
