@@ -1306,8 +1306,9 @@ function vidElden(s: State, p: Person, at: { x: number; y: number }) {
 // hemma med bördan: den läggs i förrådet. Det som bärs hem i arbete för byns förråd mot lön blir byns (steg 10.5.9)
 function hemMedLast(s: State, p: Person, tk: Task) {
   const gav = loadOf(tk); // det turen gav är hela bördan, också det hen äter av den
-  atAvBordan(s, p, tk); // den som är hungrig och inget har äter först (steg 16.3.593)
-  storeLoad(s, tk, p.x, p.y, tk.lon === 'forradet' ? BYN : p.id, gav);
+  const owner = tk.lon === 'forradet' ? BYN : p.id;
+  atAvBordan(s, p, tk, owner); // den som är hungrig och inget har äter först (steg 16.3.593)
+  storeLoad(s, tk, p.x, p.y, owner, gav);
   passetKlart(s, p, tk);
 }
 // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt

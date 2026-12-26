@@ -946,6 +946,9 @@ function vidArbetetsAgare(s: State, k: string, ag: Del | undefined) {
   return d ?? ag;
 }
 const nas = (a: Stack) => !nara || iRackvidd(nara, a) && (!nara.ok || nara.ok(a));
+// den som äter ur händerna (atAvBordan i behov.ts, steg 16.3.593): ingen stack är inom räckhåll, och av det påbörjade (s.delar) bara ens eget
+let handen = false;
+export function urHanderna<T>(p: Person, f: () => T): T { const h0 = handen; handen = true; try { return iRackhall(p.x, p.y, f, () => false); } finally { handen = h0; } }
 export const iRackvidd = (p: { x: number; y: number }, a: { x: number; y: number }) => Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) <= LAGER.rackvidd;
 // det blöta av det amountOf räknar av slaget k där frågan ställs: inom räckhåll stackarna där, annars de i förrådet (och vid
 // arbetet). Bara veden har blöta högar (blotved.ts, torrVed)
@@ -1076,9 +1079,10 @@ function takeOwn(s: State, k: string, n: number, p?: Person, common = false, fra
     const list = bs ? [bs, ...lager.filter(a => !(ut?.torr && a.blot))] : lager.filter(a => !(ut?.torr && a.blot)), shares: Del = { [BYN]: 0 };
     if (dold) for (const a of list) shares[BYN] += a.dold!; // det gömda är byns
     else for (const a of list) { shares[BYN] += a.n - sumOf(a.ag); addDel(shares, a.ag); }
-    if (!ut?.hela) for (const o in s.delar ?? {}) { const v = pabörjat(s, +o, k); if (v > 0 && (+o === BYN || !dold)) shares[+o] = (shares[+o] ?? 0) + v; }
+    const brutet = (o: number) => !ut?.hela && (!handen || o === p?.id); // det påbörjade p kommer åt
+    for (const o in s.delar ?? {}) if (brutet(+o)) { const v = pabörjat(s, +o, k); if (v > 0 && (+o === BYN || !dold)) shares[+o] = (shares[+o] ?? 0) + v; }
     for (const [o, want] of takeOrder(s, p, shares, n, common, fran)) {
-      const b = pabörjat(s, o, k), u = ut?.hela ? 0 : Math.min(want, b), r = want - u;
+      const b = pabörjat(s, o, k), u = brutet(o) ? Math.min(want, b) : 0, r = want - u;
       let w = r > HEL ? Math.ceil(r - HEL) : 0, tog = 0;
       for (const a of list) {
         if (w <= 0) break;
@@ -1725,6 +1729,8 @@ export function arbetetGav(s: State, act: Act, all: Record<string, number>) {
   if (v > 0) (s.hemburet ??= {})[act] = (s.hemburet[act] ?? 0) + v;
 }
 // gav: vad turen gav när hen redan ätit av bördan (hemMedLast i steg.ts); annars bördan som den är
+// vems det i bördan är som ingen står som ägare till: det som bara flyttas är byns, annars är det owner som skaffat det
+export const lastensAgare = (t: Task, owner: number) => t.act === 'bara' ? BYN : owner;
 export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN, gav = loadOf(t)) {
   aterlagt(s, t);
   const all = loadOf(t), at = x !== undefined ? { x: Math.floor(x), y: Math.floor(y!) } : undefined;
@@ -1735,7 +1741,7 @@ export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN
   if (fo) { count(s, `fordonTur_${fo.k}`); count(s, 'fordonTur'); if (fo.djur !== undefined) count(s, 'dragdjurTur'); count(s, 'fordonSaker', Object.values(all).reduce((n, v) => n + v, 0)); } // turerna med kälken och det den drog (steg 10.10.2)
   laggsBlot = (all.ved ?? 0) > 1e-9 && (t.blotVed ?? 0) > 1e-9; // blöt ved i bördan gör högen blöt
   // det som flyttas inom förrådet ligger kvar där det räknas, också det som inte får plats på den nya rutan (steg 16.3.480)
-  const lagg = () => { for (const k in all) if (all[k] > 1e-9) place(s, k, all[k], t.cond?.[k] ?? 1, shareOf(t.ag?.[k], all[k], t.act === 'bara' ? BYN : owner, s, k), at); };
+  const lagg = () => { for (const k in all) if (all[k] > 1e-9) place(s, k, all[k], t.cond?.[k] ?? 1, shareOf(t.ag?.[k], all[k], lastensAgare(t, owner), s, k), at); };
   try { if (t.urForradet) iForradet(lagg); else lagg(); }
   finally { laggsBlot = false; }
   storeTings(s, t, at);
