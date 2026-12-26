@@ -5857,11 +5857,12 @@ const fastaRutor = (b: SIM.State) => {
 };
 SCENARIER.lagerminne = {
   lang: true,
-  text: 'Steg 16.3.597: en väckt by har kvar sina lagerplatser vid stationerna och i husen (minnesRutor i vacktsomna.ts, minnetsRutor i vackt.ts). I fyra slumpföljder lever en by, somnar och väcks igen direkt: varje ruta hör till samma station eller hus med samma läge, storlek och sort, det som låg på rutorna ligger i förrådet, byn har lika många lagerplatser ute, och rutorna finns kvar när byn levt vidare. En station eller ett hus som bytts, flyttats eller byggts ut får sin ruta uträknad på nytt, och ett äldre minne utan rutorna väcks som förut',
+  text: 'Steg 16.3.597: en väckt by har kvar sina lagerplatser vid stationerna och i husen (minnesRutor i vacktsomna.ts, minnetsRutor i vackt.ts). I fem slumpföljder lever en by, somnar och väcks igen direkt: varje ruta hör till samma station eller hus med samma läge, storlek och sort, det som låg på rutorna ligger i förrådet, byn har lika många lagerplatser ute, och rutorna finns kvar när byn levt vidare; högarna ligger på samma rutor, också där en buske växt upp. En station eller ett hus som bytts, flyttats eller byggts ut får sin ruta uträknad på nytt, och ett äldre minne utan rutorna väcks som förut',
   kor: () => {
     const ut: [string, boolean][] = [], hogar: string[] = [], flyttade: string[] = [];
-    for (const [n, timmar] of [[0, 6], [1, 2], [2, 2], [3, 2]]) {
-      SIM.provFoljd.plus = n * 7919;
+    // i den femte växer en buske på rutan vid grillställningen när marken görs på nytt vid väckningen
+    for (const [n, timmar, plus] of [[0, 6, 0], [1, 2, 7919], [2, 2, 2 * 7919], [3, 2, 3 * 7919], [4, 2, Math.imul(6, 0x2545f491)]]) {
+      SIM.provFoljd.plus = plus;
       try {
         const { s, r } = storstaRad({ fro: 12, t0: Date.UTC(2026, 0, 1, 10), folk: 24, niva: 4, saker: 600, mat: 300 });
         const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
