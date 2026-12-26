@@ -705,7 +705,7 @@ const kastarEfter = (st: Strid, k: Kampe, m: Kampe) => !!avsiktAv(st, k).byte &&
 // målet är någon k når (steg 16.3.477): finns det ingen väg till det hen helst tar väljer hen på samma sätt bland de andra, och den som
 // inte når någon har ingen fiende framför sig. Kan hen varken slå det målet eller komma fram till det nu, för att den enda vägen stängs av någon
 // som slåss, till exempel en fiende i en dörr, väljer hen på samma sätt bland dem hen kan slå där hen står. Finns ingen sådan går hen så
-// långt det går och väntar
+// långt det går och väntar. (fastnat: förra steget dit gick inte att ta)
 function valjMal(st: Strid, k: Kampe) {
   const ejNar = new Set<number>();
   for (;;) {
@@ -713,7 +713,7 @@ function valjMal(st: Strid, k: Kampe) {
     if (!m) return m;
     if (nas(st, k, m, k)) {
       const borta = st.kampar.filter(o => o.sida !== k.sida && !(o !== m && kanSla(st, k, o))).map(o => o.id);
-      return st.kampar.some(o => o.sida !== k.sida && !borta.includes(o.id)) && !kanSla(st, k, m) && !nas(st, k, m, k, true) && valjBland(st, k, new Set(borta)) || m;
+      return st.kampar.some(o => o.sida !== k.sida && !borta.includes(o.id)) && !kanSla(st, k, m) && (k.fastnat && k.mal === m.id || !nas(st, k, m, k, true)) && valjBland(st, k, new Set(borta)) || m;
     }
     ejNar.add(m.id);
   }
@@ -910,7 +910,7 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
   if (d < 1e-6) return;
   const fi = ivagen(st, k, mx, my), hinder = () => allaIVagen(st, k, mx, my);
   let om = false;
-  if (k.runtP && k.runtP.mal === k.mal && Math.hypot(k.runtP.tx - mx, k.runtP.ty - my) <= STRID.kropp && k.lage !== 'flykt' && !((k.runtP.hela || k.runtP.om) && sikt(st, k.x, k.y, mx, my) && (!k.runtP.om || fritt(k, mx, my, hinder())))) { // på väg runt: till punkten på vägen innan hen går rakt på igen
+  if (k.runtP && k.runtP.mal === k.mal && Math.hypot(k.runtP.tx - mx, k.runtP.ty - my) <= STRID.kropp && k.lage !== 'flykt' && !(sikt(st, k.x, k.y, mx, my) && (k.runtP.hela || fritt(k, mx, my, hinder())))) { // på väg runt: till punkten på vägen innan hen går rakt på igen
     const q = k.runtP;
     // ett steg mot (x, y). En vän som själv är på väg runt flyttar sig: på en omväg till platsen väntar hen på den i stället för att söka en ny väg (steg 16.3.495)
     const gar = (o: Kampe) => o !== k && o.sida === k.sida && iStrid(o) && !!o.runtP && !o.fastnat;
@@ -961,7 +961,7 @@ function ga(st: Strid, k: Kampe, mx: number, my: number, langd: number, vrid = V
   if (pd < 1e-6) return;
   const px = k.x + (p[0] - k.x) / pd * pl, py = k.y + (p[1] - k.y) / pd * pl;
   if (fri(st, k, px, py, fi, mx, my)) {
-    k.x = px; k.y = py; k.runtP = { x: p[0], y: p[1], tx: mx, ty: my, mal: k.mal, ...(vrid !== VRID ? { om: true, rest: p[3] } : {}) };
+    k.x = px; k.y = py; k.runtP = { x: p[0], y: p[1], tx: mx, ty: my, mal: k.mal, rest: p[3], ...(vrid !== VRID ? { om: true } : {}) };
     const kors = dx * (p[1] - py) - dy * (p[0] - px); // vägen runt är omräknad: sidan blir den vägen går åt
     if (Math.abs(kors) > 1e-6) valjSida(k, kors > 0 ? 1 : -1, mx, my);
   }
