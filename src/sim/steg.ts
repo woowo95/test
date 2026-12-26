@@ -1639,7 +1639,7 @@ function sakerLasare(s: State, tk: Task): (x: number, y: number) => number {
       return grenarPa(s, tk, i, tr[i]);
     };
   }
-  const f = sakerFor(s, res); // (fynd.ts: värdet av platserna räknar samma saker)
+  const f = sakerFor(s, res); // (fynd.ts: alla lager på rutan, också de utanför rikedomen)
   return (x, y) => inMap(x, y) ? f(y * W + x) : 0;
 }
 // sakerna på marken utan en samlare (för bilden, ui/vaxter.ts och terrang.ts): det som samlas (bär, rötter och svamp) eller grenarna

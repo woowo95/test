@@ -197,7 +197,7 @@ function areaCalc(s: State, k: LKind, a: number, mode: Mode) {
 // sikt rutor bort: snår hen inte ser vet hen inget om. Undefined när ingen sak låg där i dag: då säger trakten inget om vad som är kvar,
 // och platsen är värd sin rikedom. Djuren och fisken har sitt bestånd i rikedomen
 function sakerSedda(s: State, k: Kind, x: number, y: number, sikt: number): (a: number) => number | undefined {
-  const per = new Map<number, { nu: number; o: number }>(), nu = sakerFor(s, k), ororda = sakerFor(s, k, true);
+  const per = new Map<number, { nu: number; o: number }>(), nu = sakerFor(s, k, lagren(k)), ororda = sakerFor(s, k, lagren(k), true);
   for (let ty = Math.max(0, Math.floor(y - sikt)); ty <= Math.min(H - 1, y + sikt); ty++) for (let tx = Math.max(0, Math.floor(x - sikt)); tx <= Math.min(W - 1, x + sikt); tx++) {
     const i = ty * W + tx, o = Math.hypot(tx + 0.5 - x, ty + 0.5 - y) <= sikt ? ororda(i) : 0;
     if (!(o > 0)) continue;

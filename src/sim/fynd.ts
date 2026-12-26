@@ -647,9 +647,12 @@ export function richnessFor(s: State, js: readonly FyndId[], orord = false): (n:
 export const somSaker = (k: Lager) => lagren(k).every(j => FYND[j].saker !== undefined);
 // sakerna på rutan i för den som samlar k (sakerPaRutan i steg.ts frågar samma formel per slag), för den som frågar om många rutor på
 // en gång utan att något i byn ändras emellan: väggarna, dygnet och det som gäller hela kartan hämtas en gång. orord: de saker som
-// låg där i dag innan någon plockade
-export function sakerFor(s: State, k: Lager, orord = false): (i: number) => number {
-  const js = lagrenPa(k), rik = richnessFor(s, js, orord), solid = gridOf(s).solid, dag = Math.floor(s.now / DAY);
+// låg där i dag innan någon plockade. js: lagren som räknas, alla på rutan för den som plockar, och lagren(k) för den som räknar delen
+// som ligger kvar av platsens värde (narOmr här och sakerSedda i minne.ts): delen räknas på samma lager som värdet, så att svampen och
+// honungen, som inte räknas i värdet, inte får tomma snår att se ut att ha bär kvar (steg 16.3.580). lagren står först i lagrenPa i
+// samma ordning, så ett lager får samma slumptal i helaSaker i båda
+export function sakerFor(s: State, k: Lager, js: readonly FyndId[] = lagrenPa(k), orord = false): (i: number) => number {
+  const rik = richnessFor(s, js, orord), solid = gridOf(s).solid, dag = Math.floor(s.now / DAY);
   return i => {
     if (solid[i] === 1) return 0;
     let sum = 0;
@@ -739,7 +742,7 @@ function narOmr(s: State, k: Kind): Nara {
   if (!c || c.hr !== hr) { c = { hr, v: {} }; prospects.set(s, c); }
   let q = c.v[k];
   if (!q) {
-    const f = bynsMitt(s), lager = bynsAvstand(s), ororda = somSaker(k) ? sakerFor(s, k, true) : undefined, top: number[] = [];
+    const f = bynsMitt(s), lager = bynsAvstand(s), ororda = somSaker(k) ? sakerFor(s, k, lagren(k), true) : undefined, top: number[] = [];
     q = c.v[k] = { v: 0, nr: -1, ororda: 0, rutor: [] };
     for (let y = Math.max(0, f.y - PLATS.dagY); y < Math.min(H, f.y + PLATS.dagY + 1); y++) for (let x = Math.max(0, f.x - PLATS.dagX); x < Math.min(W, f.x + PLATS.dagX + 1); x++) {
       const i = y * W + x, d = lager.at(i);
@@ -751,7 +754,7 @@ function narOmr(s: State, k: Kind): Nara {
     q.v = snittTopp(top);
   }
   if (q.ororda > 0 && q.nr !== nr) {
-    const saker = sakerFor(s, k), kvar = kvarDel(q.rutor.reduce((a, r) => a + saker(r.i), 0), q.ororda)!;
+    const saker = sakerFor(s, k, lagren(k)), kvar = kvarDel(q.rutor.reduce((a, r) => a + saker(r.i), 0), q.ororda)!;
     q.nr = nr; q.kvar = kvar; q.v = snittTopp(q.rutor.map(r => r.v * kvar - r.d * PLATS.avstandPris).filter(v => v > 0));
   }
   return q;
