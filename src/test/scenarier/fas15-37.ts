@@ -19,6 +19,9 @@ SCENARIER.grannmarknad = {
     const nara = ks.filter(k => SIM.kantMot(s, k.id)).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0]!;
     nara.inst = Math.max(nara.inst, 40);
     const lMed = summa(SIM.handelslust(s)), ut = new Map<number, number>(), gaster = SIM.marknadKrok.gaster(s, folk, ut), vNara = gaster[nara.id] ?? 0;
+    // avståndet för sig: samma grannby, med samma varor och samma inställning, tre gånger så långt bort (hur många som kommer följer också vad de vinner)
+    const langt = SIM.cloneState(s), lk = SIM.klanById(langt, nara.id)!; lk.dygn = (nara.dygn ?? 1) * 3;
+    const vLangt = SIM.marknadKrok.gaster(langt, SIM.living(langt).filter(p => SIM.ageOf(p, langt.now) >= SIM.ALDER.hjalper), new Map())[nara.id] ?? 0;
     // marknaden öppnar om två timmar på byns mitt, och från den närmaste kommer minst en
     const m = SIM.bynsMitt(s), t = s.now + 2 * SIM.HOUR;
     s.marknad = { x: m.x, y: m.y, t, slut: t + SIM.MARKNAD.timmar * SIM.HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { ...gaster, [nara.id]: Math.max(1, vNara) } };
@@ -41,7 +44,7 @@ SCENARIER.grannmarknad = {
     return [
       [`en ovänby skickar ingen (${Object.keys(utanG).length} grannbyar), och då är lusten bara byns egen (${lUtan.toFixed(1)})`, Object.keys(utanG).length === 0],
       [`gästerna från grannbyarna räknas i handelslusten (${lUtan.toFixed(1)} → ${lMed.toFixed(1)})`, lMed > lUtan],
-      [`från den närmaste grannbyn (${nara.namn}, ${nara.dygn?.toFixed(2)} dygns väg) väntas ${vNara.toFixed(2)}, mer än från en längre bort`, vNara > 0 && Object.entries(gaster).every(([id, v]) => +id === nara.id || v <= vNara + 1e-9 || (ks.find(k => k.id === +id)?.inst ?? 0) > nara.inst)],
+      [`från den närmaste grannbyn (${nara.namn}, ${nara.dygn?.toFixed(2)} dygns väg) väntas ${vNara.toFixed(3)}, mer än om samma by låg tre gånger så långt bort (${vLangt.toFixed(3)})`, vNara > 0 && vLangt < vNara],
       [`gäster kommer till marknaden (${d('marknadsgast')}) och står där (${pa} slag, från ${fran})`, d('marknadsgast') >= 1 && pa > 0],
       [`de byter med byborna (${d('marknadGastSalt')} sålda, ${d('marknadGastKopt')} köpta)`, byten >= 1],
       [`och går hem när marknaden är slut (${d('marknadsgastHem')} hemma, ${kvar} kvar)`, d('marknadsgastHem') >= 1 && kvar === 0],
