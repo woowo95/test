@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 16 (steg 15.1.151–15.1.160).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, korTills, naraGranne, nyInvanare, testBy } from './hjalp';
+import { SCENARIER, korTills, naraGranne, nyInvanare, testBy, sattSaker } from './hjalp';
 import { foretagBy } from './fas14';
 
 // en vuxen i en ny by, utan något på sig (det som bärs läggs till i scenariot)
@@ -43,7 +43,7 @@ SCENARIER.radstyrka = {
     const mot = SIM.radGrannar(vl, r).find(g => g.nr !== vl.huvud)!;
     mot.tal.folk = 40; mot.tal.styrka = 30; mot.tal.kraft = 0; mot.tal.mat = 0;
     const varor = SIM.radVaror(mot) as Record<string, number>; for (const g in varor) varor[g] = 0; // inget att bära hem: storleken är styrkan som behövs
-    const rik = (tek: string[]): SIM.VarldRad => ({ ...r, tek, tal: { ...r.tal, folk: 400, styrka: 300, kraft: 0, rikedom: 400 * 600 } });
+    const rik = (tek: string[]): SIM.VarldRad => sattSaker({ ...r, tek, tal: { ...r.tal, folk: 400, styrka: 300, kraft: 0 } }, 400 * 600);
     const jarn = rik(SIM.TEKNIK.map(t => t.id)), sten = rik(['kniv', 'yxa', 'fiskespjut']);
     const nJ = SIM.flockStorlek(jarn, 0, mot), nS = SIM.flockStorlek(sten, 0, mot), pJ = SIM.vinstChans(jarn, mot, nJ), pS = SIM.vinstChans(sten, mot, nS);
     const uJ = SIM.radUtrustning(jarn), uS = SIM.radUtrustning(sten);
@@ -66,7 +66,7 @@ SCENARIER.radvapen = {
     const prova = (tek: string[]) => {
       const s = SIM.cloneState(testBy(10)), vl = s.varld!;
       const r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by')!;
-      Object.assign(r, { tek }); Object.assign(r.tal, { folk: 200, styrka: 150, kraft: 0, rikedom: 200 * 600 });
+      Object.assign(r, { tek }); Object.assign(r.tal, { folk: 200, styrka: 150, kraft: 0 }); sattSaker(r, 200 * 600);
       SIM.skrivHuvudRad(s);
       const h = SIM.radNr(vl, vl.huvud)!;
       const hv = SIM.radVaror(h) as Record<string, number>; for (const g in hv) hv[g] = 0; h.tal.mat = 0; // inget att bära hem: storleken är styrkan som behövs

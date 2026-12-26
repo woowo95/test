@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as SIM from '../../sim';
 import { husPa } from './byggnader';
-import { tvaVarianter, samlarTur, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel, vittjaHem } from './hjalp';
+import { tvaVarianter, samlarTur, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel, vittjaHem, sattSaker } from './hjalp';
 import { GRAFER, grafHtml } from '../../ui/graf';
 import { setByn } from '../../ui/lage';
 import { lasBy } from '../delby';
@@ -1743,11 +1743,22 @@ SCENARIER.strakbuske = {
     for (const i of rutor) if (i !== bi && i !== pi) { g.buske![i] = SIM.BUSKE; g.cover[i] = 1; } // alla de andra rutorna i stråken också, så att inte allt hinner trampas ner
     const fore = { buske: bi !== undefined && SIM.arSly(g, bi), planta: pi !== undefined && SIM.arSly(g, pi) };
     const brist = SIM.slyBrist(s);
-    let tim = 0, yxa = false;
-    for (; tim < 5 * 24 && (SIM.arSly(g, bi!) || SIM.arSly(g, pi!) || !(s.stat?.slyRojt)); tim++) kor(s, 1, v => { for (const p of SIM.living(v)) if (p.task?.act === 'rojaSly' && p.task.tool) yxa = true; });
+    // stråken räknas om när byn bygger: en ruta som inte längre ligger i ett stråk ska inte röjas. Provet slutar när allt sly är borta,
+    // eller när det som är kvar har legat utanför stråken ett helt dygn (ett stråk kan flytta fram och tillbaka på en timme)
+    const iStrak = (i: number) => SIM.straken(s).ruta[i] > 0, kvar = () => rutor.filter(i => SIM.arSly(g, i)), vaxte = new Map<number, 'buske' | 'planta'>(), borta = { buske: 0, planta: 0 };
+    let tim = 0, sist = 0, yxa = false;
+    for (; tim < 5 * 24 && (kvar().length > 0 && tim - sist < 24 || !(s.stat?.slyRojt)); tim++) {
+      kor(s, 1, v => {
+        for (const p of SIM.living(v)) if (p.task?.act === 'rojaSly' && p.task.tool) yxa = true;
+        for (const i of rutor) { const f = vaxte.get(i); if (f && !SIM.arSly(g, i)) borta[f]++; if (iStrak(i) && SIM.arSly(g, i)) vaxte.set(i, g.trees[i] > 0 ? 'planta' : 'buske'); else vaxte.delete(i); }
+      });
+      if (kvar().some(iStrak)) sist = tim + 1;
+    }
+    const iVagen = kvar().filter(iStrak).length;
     return [
       [`en buske och en planta står i stråken (${fore.buske}, ${fore.planta}), och projektet Röjning har en brist (${brist.toFixed(2)})`, fore.buske && fore.planta && brist > 0],
-      [`busken och plantan är borta efter ${tim} timmar (högst 5 dygn, 5 år i spelet)`, !SIM.arSly(g, bi!) && !SIM.arSly(g, pi!)],
+      [`av de ${rutor.length} rutorna med sly står ${iVagen} kvar i ett stråk efter ${tim} timmar (högst 5 dygn, 5 år i spelet)`, iVagen === 0],
+      [`både buskar (${borta.buske}) och plantor (${borta.planta}) försvann medan de stod i ett stråk`, borta.buske >= 1 && borta.planta >= 1],
       [`slyet röjdes ${s.stat?.slyRojt ?? 0} gånger (det andra kan trampas ner av dem som går där), utan yxa (${!yxa})`, (s.stat?.slyRojt ?? 0) >= 1 && !yxa],
     ];
   },
@@ -2603,7 +2614,7 @@ SCENARIER.hjalpare = {
     const kvar = new Set(vux.slice(0, 9)); s.people = s.people.filter(p => kvar.has(p) || p.gast || p.died !== undefined);
     vux.forEach((p, i) => { p.health = 1; for (let k = 0; k < 4; k++) { const mod = Math.max(0.1, SIM.stat(p, 'mod', s.now)), v = i < vux.length - 3 ? 14 : (0.1 - (SIM.rovarVilja(s, p) - mod / 20)) * 20; p.pot.mod *= Math.max(0.1, v) / mod; } });
     for (const p of kvar) { p.task = undefined; p.larmRoll = undefined; Object.assign(p, SIM.freeNear(s, m.x + (p.id % 5) - 2, m.y + (p.id % 3) - 1)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 4, led: 0, varnat: 1 } }; }
-    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), exempel: string[] = []; let slass: { x: number; y: number }[] = [m];
+    let bak = 0, fel = 0, langst = 0, storst = 0; const foljt = new Map<number, { x: number; y: number }>(), hosVan = new Map<number, { x: number; y: number }>(), exempel: string[] = [];
     korTills(s, () => !s.rovare || f.gor === 'flyr', 900, () => {
       if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
       const fol = SIM.living(s).filter(p => !p.gast), g = SIM.flockStrid(s, f);
@@ -2614,17 +2625,20 @@ SCENARIER.hjalpare = {
         const c = narm(rad, p), q = narm(rov, p);
         if (Math.hypot(q.x - p.x, q.y - p.y) > Math.min(...rad.map(k => Math.hypot(q.x - k.x, q.y - k.y)))) bak++; else { fel++; if (exempel.length < 4) exempel.push(`${g ? 'strid' : 'väntar'}: rövaren ${(q.x - p.x).toFixed(0)},${(q.y - p.y).toFixed(0)}, kämpen ${(c.x - p.x).toFixed(0)},${(c.y - p.y).toFixed(0)}`); }
       }
-      for (const r of rov) {
-        if (['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '') && !g?.st.kampar.some(k => k.pid === r.id)) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
+      for (const r of rov) { // också i striden, när den hen går på är en hjälpare
+        const rk = g?.st.kampar.find(k => k.pid === r.id);
+        if (rk ? rk.lage === 'strid' && g!.st.kampar.some(k => k.id === rk.mal && k.hjalp) : ['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '')) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
       }
-      // hjälparen står bakom vännen som slåss, och striden flyttar sig med knuffarna (steg 15.1.68): avståndet räknas till den närmaste som slåss,
-      // eller dit de senast slogs när striden just tagit slut, och till målet i byn innan den börjat
-      if (g && rad.length) slass = rad.map(k => ({ x: k.x, y: k.y }));
-      for (const p of fol) if (p.task?.act === 'larmhjalp') { const v = narm(slass, p); storst = Math.max(storst, Math.hypot(p.x - v.x, p.y - v.y)); }
+      // långt bort: från förrådet och från kämparna, för hjälparen följer kämpen hen står bakom när striden flyttar sig. Finns ingen kämpe kvar
+      // gäller platsen där den närmaste senast stod
+      for (const p of fol) if (p.task?.act === 'larmhjalp') {
+        const c = narm(rad, p); if (c) hosVan.set(p.id, { x: c.x, y: c.y });
+        storst = Math.max(storst, Math.min(...[m, hosVan.get(p.id) ?? m].map(v => Math.hypot(p.x - v.x, p.y - v.y))));
+      }
     });
     return [
       [`hjälparna står bakom raden (${bak} gånger bakom, ${fel} framför: ${exempel.join(', ')})`, bak > 20 && fel < bak * 0.1],
-      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort från dem som slåss (${storst.toFixed(1)})`, langst < 25 && storst < 30],
+      [`ingen rövare följer någon långt (längst ${langst.toFixed(1)} rutor), och ingen hjälpare hamnar långt bort från både förrådet och kämparna (${storst.toFixed(1)})`, langst < 25 && storst < 30],
     ];
   },
 };
@@ -3602,7 +3616,7 @@ SCENARIER.rikgang = {
     const prov = (ggr: number) => {
       const s = SIM.cloneState(testBy(10, naraGranne)), vl = s.varld!, h = vl.rader!.find(r => r.nr === vl.huvud)!;
       const gr = vl.rader!.filter(r => r.nr !== vl.huvud && r.sort === 'by' && SIM.lever(vl, r) && SIM.radGrannar(vl, r).some(g => g.nr === vl.huvud));
-      const rik = (r: SIM.VarldRad, folk: number, per: number) => { r.tal.folk = folk; r.tal.styrka = Math.round(folk / 2); r.tal.mat = folk * 400; r.varor = undefined; r.egen = undefined; r.hus = undefined; r.tal.rikedom = folk * per; SIM.radVaror(r); r.tal.rikedom = SIM.radRikedomUr(r); };
+      const rik = (r: SIM.VarldRad, folk: number, per: number) => { r.tal.folk = folk; r.tal.styrka = Math.round(folk / 2); r.tal.mat = folk * 400; r.egen = undefined; sattSaker(r, folk * per); };
       rik(h, 12, 20 * ggr);
       for (const g of gr) { rik(g, 30, 20); delete g.tro; SIM.mots(vl, g.nr, h.nr); if (g.syn) g.syn.inst = 0; else vl.rel = { ...vl.rel, [`${g.nr}>${h.nr}`]: 0 }; }
       // grannarnas folk är hemma: i den sparade testbyn har en granne fem ute på andra färder, och då kan bara fyra gå (flockStorlek,
@@ -3614,14 +3628,14 @@ SCENARIER.rikgang = {
         if (v?.id === 'plundra' && v.c.mot === h) n++;
         max = Math.max(max, SIM.BYHANDLINGAR.plundra.poang(SIM.byCtx(s, vl, g, h)));
       }
-      return { n, max, gr: gr.length, per: h.tal.rikedom / h.tal.folk };
+      return { n, max, gr: gr.length, per: SIM.radSaker(h) / h.tal.folk };
     };
     const rik = prov(4), fattig = prov(1);
     // huvudbyns rad visar byns saker (steg 15.1.64): husen och sakerna per varugrupp ur byn, så att bytet följer rikedomen
     const b = SIM.cloneState(testBy(10, naraGranne)), hb = SIM.huvudRad(b)!; hb.varor = {}; hb.hus = 0;
     SIM.skrivHuvudRad(b);
     const matV = SIM.sakerIGrupp('mat').reduce((a, k) => a + SIM.wornOf(b, k) * SIM.grundvarde(k), 0); // maten står i radens tal, i portioner
-    const ur = SIM.radRikedomUr(hb), byt = SIM.bytesVarde(hb), mat = SIM.radHar(hb, 'mat') * SIM.enhet('mat') * SIM.BYANFALL.byte;
+    const ur = SIM.radSaker(hb), byt = SIM.bytesVarde(hb), mat = SIM.radHar(hb, 'mat') * SIM.enhet('mat', hb) * SIM.BYANFALL.byte;
     return [
       [`huvudbyns rad visar byns saker och hus (${Math.round(ur)} och maten ${Math.round(matV)} av rikedomen ${hb.tal.rikedom}, bytet utom maten ${Math.round(byt - mat)})`, ur + matV >= hb.tal.rikedom * 0.95 && ur <= hb.tal.rikedom + 1 && byt - mat >= (ur - (hb.hus ?? 0)) * SIM.BYANFALL.byte * 0.9],
       [`någon granne väljer plundringen mot den rika byn (${rik.n} gånger av ${rik.gr} grannar, ${rik.per.toFixed(2)} per person, poängen ${rik.max.toFixed(2)})`, rik.n > 0],
@@ -3710,14 +3724,14 @@ SCENARIER.lagervaxer = {
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!, t = s.now, h0 = Math.floor(t / 3600e3);
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!;
-    r.tal.folk = 60; r.tal.mat = 0; r.tal.rikedom = 600;
+    r.tal.folk = 60; sattSaker(r, 600, 0);
     const rik = SIM.nyttLager(s, vl, r, 8, t)!, fattig = SIM.nyttLager(s, vl, r, 8, t)!, l = SIM.nyttLager(s, vl, r, 30, t)!;
     l.tal.folk = 0;
     const g = (l: SIM.VarldRad) => SIM.byPlats(vl, l.nr)!.grannar!.find(q => q.nr === SIM.byPlats(vl, r.nr)!.nr)!;
     g(fattig).dygn = g(rik).dygn; // lika nära
     let fikRik = 0, fikFattig = 0;
     const borja = new Set((vl.ko ?? []).map(p => p)), borjaF = new Set(vl.farder ?? []);
-    const satt = () => { for (const [l, mat, ri] of [[rik, 8 * 500, 4000], [fattig, 0, 0]] as const) { l.tal.folk = 8; l.tal.mat = mat; l.tal.rikedom = ri; } r.tal.folk = 60; r.tal.mat = 0; r.tal.rikedom = 600; };
+    const satt = () => { for (const [l, mat, ri] of [[rik, 8 * 500, 4000], [fattig, 0, 0]] as const) { l.tal.folk = 8; sattSaker(l, ri, mat); } r.tal.folk = 60; sattSaker(r, 600, 0); };
     for (let d = 0; d < 10; d++) for (let n = 0; n < 5 * 24; n++) { satt(); SIM.radFlytt(s, vl, r, h0 + d * 1000 + n); } // fem dygn, tio gånger
     for (const p of vl.ko ?? []) if (!borja.has(p) && p.typ === 'flytt') { if (p.sak === rik.nr) fikRik += p.data!.n; if (p.sak === fattig.nr) fikFattig += p.data!.n; } // utan väg
     for (const f of vl.farder ?? []) if (!borjaF.has(f) && f.flytt) { if (f.till === rik.nr) fikRik += f.flytt; if (f.till === fattig.nr) fikFattig += f.flytt; } // de som går dit som en färd (steg 15.1.85)

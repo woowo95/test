@@ -11,13 +11,14 @@ import { groundOf, isForest } from './mark';
 import { ledig } from './stationer';
 import { omrade, utanforByn } from './omrade';
 import { Ting, freeTools, gravRedskap, newTing, take } from './agande';
+import { ACTS } from './handlingar';
 import { GA_TID } from './paborjat';
 import { nyRitual } from './kultlatt';
 import { hourOf } from './tid';
 import { Grav, GravSak, GravStil, GravVard, KVAR, Kvarleva, gravAt, kroppKrok, kvarById, nara, sagSkandad } from './kvarlevor';
 import { BEGR_TAL, BUD, BudId, KYRKA, budBrutet, budIn, foljer, foljerStorlek, harBud, satSkand } from './kyrka';
 import { SkalaId, Tro, rymsBud, skalaV, troOf } from './religion';
-import { amountOf, garAttNa, laggPaRutan, put } from './lager';
+import { amountOf, avbryt, garAttNa, laggPaRutan, put } from './lager';
 import { SAKER, isTool, iSlag } from './saker';
 import { DELA, aldrigStjal, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
 import { RECEPT } from './recept';
@@ -187,6 +188,7 @@ export function kroppUpp(s: State, p: Person, t: Task) {
   const q = kvarById(s, t.ref ?? -1);
   if (!q) return;
   q.bars = p.id;
+  for (const o of living(s)) if (o !== p && o.task && o.task.ref === q.id && ACTS[o.task.act].vidKropp) avbryt(s, o); // de som satt hos den döda eller var på väg dit väljer om (steg 16.3.476)
   if (vakaVantar(s, q) && budIn(troOf(s, p.tro), 'vaka')) budBrutet(s, p, 'vaka'); // den troende bar kroppen före vakan
   const val = odeVal(s, p, q); if (val.brot) budBrutet(s, p, val.brot); // hen gör som utan budet hen inte följer (steg 10.4.13)
   const ode = q.ode = val.ode;

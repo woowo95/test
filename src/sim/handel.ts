@@ -30,7 +30,7 @@ import { bynsMitt, utanforByn } from './omrade';
 import { ByteForsok, ByteMinne, DAY, H, hemRad, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, makeName, stat, paKartan } from './folk';
-import { SAMTAL, SAMTALSSLAG, TalkEvent, isSocial } from './samtal';
+import { SAMTAL, SAMTALSSLAG, TalkEvent, horHar, isSocial } from './samtal';
 import { kronikaBer } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
 import { bitAt, blocked, freeNear } from './byggnad';
@@ -113,7 +113,7 @@ export const HANDEL = balans('handel', {
   koMin: 10, // den som står i kö tittar efter så här många minuter om det är hens tur
   koAvstand: 0.7, // rutor mellan dem som står i kön
   nytta: 1, // en bybo vill köpa det hen värderar så här högt (behovAv: 1 = har nytta av, DELA.saknar = saknar) eller mer
-  // småpratet med handlaren (steg 4.5.4.15): den som är nära (SAMTAL.radie) och gör något socialt eller handlar pratar med hen
+  // småpratet med handlaren (steg 4.5.4.15): den som hör hen (horHar) och gör något socialt eller handlar pratar med hen
   // ungefär en gång per pratSek sekunder. Det går bra (samma uträkning som för ett samtal med en bybo, med hens Handel som
   // charm) och ger en glad tanke på pratTanke i pratTim timmar, eller går dåligt och ger en lika ledsen. Inget annat
   pratSek: 1200,
@@ -206,7 +206,7 @@ export function handelsMalRakna(s: State) {
 export const handelsTill = (s: State, k: string) => s.handelsMal?.k === k ? s.handelsMal.till : 0;
 
 // sorterna av handlare (steg 4.5.4.16 och 11.6.10): sorten följer hembyn, inte huvudbyn. En by skickar den sista sorten i
-// registret som den har råd med och kan utrusta (radHandlarSort i byhandling.ts): rik är rikedomen per person som andel av
+// registret som den har råd med och kan utrusta (radHandlarSort i byhandling.ts): rik är husen och varorna per person som andel av
 // RAD.rikPer, djur att byns mark ger bete åt dragdjur (radDjur), och tek tekniken byn behöver (packsadeln görs med samma
 // teknik som ryggsäcken; vagnen kommer med 11.11.2). Sorten bestämmer utrustningen (HANDLAR_UTR) och silvret; varorna
 // i HANDLARVAROR är desamma för alla sorter
@@ -672,7 +672,7 @@ export function pratMedHandlare(s: State, dtSec: number, events?: TalkEvent[]) {
   if (!h || (h.fas !== 'vantar' && h.fas !== 'handlar')) return;
   const H = hp(s, h); // handlaren slås upp en gång
   for (const p of s.people) {
-    if (!paKartan(p) || ageOf(p, s.now) < ALDER.smabarn || Math.hypot(p.x - H.x, p.y - H.y) >= SAMTAL.radie) continue;
+    if (!paKartan(p) || ageOf(p, s.now) < ALDER.smabarn || !horHar(s, p, H)) continue; // nära och utan vägg emellan, som alla samtal (steg 16.3.583)
     if (!isSocial(p) || h.affar) continue; // den som handlar och handlaren pratar bara om affären (steg 4.5.7.5)
     if (rnd(s, 'handel', p) >= dtSec / HANDEL.pratSek) continue;
     const r = gastRel(s, h, p);

@@ -33,7 +33,7 @@ export const KLAN = balans('klan', {
   naraDygn: 1, // en grannby så här många dygns gång bort (ett år i spelet) eller närmare kommer man ifrån som förut; dubbelt så långt bort hälften så ofta
   folk: [12, 60], // så många är de från början
   styrka: [0.25, 0.5], // så stor del av dem kan slåss
-  resurser: [15, 30], // så mycket har de per person (ungefär arbetstimmar)
+  resurser: [15, 30], // så mycket har de per person från början, utom maten (ungefär arbetstimmar)
   inst: [-15, 35], // inställningen till byn från början
   handelMin: -30, // en klan som tycker sämre om byn än så skickar ingen handlare
   marka: 0.03, // chansen att hen märker det, per poäng i handlarens Handel

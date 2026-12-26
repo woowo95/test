@@ -914,7 +914,7 @@ function ringSpot(s: State, k: string, occ: Occ) {
 // längre ut, där det inte räknas (steg 15.1.45)
 // setAmount sätter förrådet: det som läggs då ligger alltid där det räknas (satter)
 let satter = false;
-// ... och det som flyttas inom förrådet (urForradet, steg 16.3.480)
+// ... och det en väckt by minns att den hade i förrådet (minnetsForrad i vackt.ts, steg 16.3.482), och det som flyttas inom förrådet (urForradet, steg 16.3.480)
 export function iForradet(f: () => void) { const f0 = satter; satter = true; try { f(); } finally { satter = f0; } }
 // lyft: högen som bärs (flyttTill): rutan den låg på är inte upptagen av den
 function besideSpot(s: State, k: string, occ: Occ, lyft?: { x: number; y: number; k: string }) {
@@ -1164,6 +1164,8 @@ function taBort(s: State, k: string, v: number) {
 export function addTo(s: State, k: string, n: number) { if (n > 0) place(s, k, n, 1); else if (n < 0) takeProp(s, k, -n); }
 // lägg n av slaget k i förrådet; ag = vems det är (jämkat till n), resten är byns
 export function put(s: State, k: string, n: number, ag?: Del, c = 1) { place(s, k, n, c, ag && shareOf(ag, n)); }
+// samma sak på rutan at, om den hör till förrådet och har plats, annars där det får plats (minnesbildens högar, steg 16.3.482)
+export function laggPa(s: State, k: string, n: number, c: number, at: { x: number; y: number }, ag?: Del) { place(s, k, n, c, ag && shareOf(ag, n), at); }
 // p skaffade n av slaget k och lade det rakt i förrådet: det är hens eller den hens hen arbetar åt (egendom.ts, tjanst.ts), utom det hen ger byn (delning.ts)
 // I hela saker (steg 2.10.7): arbetet räknas hos p tills det blivit en hel sak (arbete)
 // n hela saker av slaget k läggs i förrådet, ägda av personen agare (eller byns), till exempel bytet från en resa (steg 11.5.9)
@@ -1469,7 +1471,7 @@ export function tidyStore(s: State) {
   for (let i = 0; i < zs.length; i++) {
     // ett träd som ska fällas eller en stubbe är ingen tom ruta (ledigaI)
     const z = zs[i], all = things(s), have = z.w * z.h, n = all.filter(a => inZone(z, a.x, a.y)).length;
-    if (fastZon(z) || have <= LAGER.krympMin || ledigaI(s, z, all) <= have / LAGER.krympDel) { if (z.tom !== undefined) zs[i] = { ...z, tom: undefined }; continue; }
+    if (fastZon(z) || have <= LAGER.krympMin || ledigaI(s, z, upptagnaRutor(all)) <= have / LAGER.krympDel) { if (z.tom !== undefined) zs[i] = { ...z, tom: undefined }; continue; }
     if (z.tom === undefined) { zs[i] = { ...z, tom: s.now }; continue; }
     if (s.now - z.tom < LAGER.krympTim * HOUR) continue;
     const opts: Zone[] = [{ ...z, w: z.w - 1 }, { ...z, h: z.h - 1 }, { ...z, x: z.x + 1, w: z.w - 1 }, { ...z, y: z.y + 1, h: z.h - 1 }].filter(c => c.w >= LAGER.minSida && c.h >= LAGER.minSida);
@@ -1484,7 +1486,7 @@ export function tidyStore(s: State) {
 // Det som ligger utanför lagret utan någon ledig ruta att bäras till och tar skada där (ruttnar, blir blött eller multnar) är
 // behovet av mer förvaring, oavsett om byn vill ha mer av saken. Det som inte tar skada ute (sten, flinta) ger inget behov
 // det som saknar plats och tar skada där det ligger
-export const utanPlatsSkadas = (s: State) => overflow(s).filter(a => wearRate(a.k) > 0 && lagerFullt(s, a.k));
+export const utanPlatsSkadas = (s: State) => { const fullt = lagerFulltFor(s); return overflow(s).filter(a => wearRate(a.k) > 0 && fullt(a.k)); };
 // vad högen a förlorar per timme där den ligger, i grundvärde: skicket den tappar (som slitaget räknar det, wearAt och wearMult)
 // gånger värdet
 export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * wearAt(a.k, wearMult(s, a.x, a.y), true, temp);
@@ -1503,13 +1505,16 @@ export const utanForlustNu = (s: State) => s.utanPlats?.f ?? 0;
 // röjs ändå (rojPlatser och buskHinder i skog.ts), så när byn frågar om lagret är fullt är rutan snart ledig: annars växte lagret in i skogen, fick fler träd och växte
 // igen. Stubben grävs bara bort när den står i vägen, så den rutan är inte ledig
 const sparrad = (s: State, z: Zone, x: number, y: number, tradLedigt = false) => (!tradLedigt && (z.rojs && groundOf(s).trees[key(x, y)] >= FOREST || arBuske(groundOf(s), key(x, y)))) || stubbeOn(s, x, y);
-export const lagerFullt = (s: State, k: string) => {
-  const all = things(s);
-  return !zonesOf(s).some(z => allows(z, k) && ledigaI(s, z, all, true) > 0);
-};
+export const lagerFullt = (s: State, k: string) => lagerFulltFor(s)(k);
+// samma fråga för många slag i rad medan inget flyttas: varje lagerplats räknas en gång och varje slag en gång
+function lagerFulltFor(s: State) {
+  const zs = zonesOf(s), upptagen = upptagnaRutor(things(s)), ledig = new Map<Zone, boolean>(), svar = new Map<string, boolean>();
+  const harLedig = (z: Zone) => { let v = ledig.get(z); if (v === undefined) ledig.set(z, v = ledigaI(s, z, upptagen, true) > 0); return v; };
+  return (k: string) => { let v = svar.get(k); if (v === undefined) svar.set(k, v = !zs.some(z => allows(z, k) && harLedig(z))); return v; };
+}
+const upptagnaRutor = (all: Stack[]) => new Set(all.map(a => key(Math.floor(a.x), Math.floor(a.y))));
 // de lediga rutorna i lagerplatsen z: ingen stack och inget som spärrar
-function ledigaI(s: State, z: Zone, all: Stack[], tradLedigt = false) {
-  const upptagen = new Set(all.filter(a => inZone(z, a.x, a.y)).map(a => key(Math.floor(a.x), Math.floor(a.y))));
+function ledigaI(s: State, z: Zone, upptagen: Set<number>, tradLedigt = false) {
   let n = 0;
   for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (!upptagen.has(key(x, y)) && !sparrad(s, z, x, y, tradLedigt)) n++;
   return n;
@@ -1733,7 +1738,7 @@ function arbete(p: Person, k: string, v: number) {
   return w;
 }
 // bördan är tom (det som låg i den har lagts någonstans)
-function tomBorda(t: Task) { t.carry = 0; t.items = undefined; t.cond = undefined; t.ag = undefined; }
+export function tomBorda(t: Task) { t.carry = 0; t.items = undefined; t.cond = undefined; t.ag = undefined; }
 // rutorna där någon redan är på väg att hämta något att bära
 const paVagAttBara = (s: State) => new Set(living(s).filter(p => p.task?.act === 'bara' && p.task.phase === 'go').map(p => key(Math.floor(p.task!.tx), Math.floor(p.task!.ty))));
 export const loadOf = (t: Task) => { const all: Record<string, number> = { ...(t.items ?? {}) }; if (t.carry) all[carryKind(t.act)] = (all[carryKind(t.act)] ?? 0) + t.carry; return all; };
@@ -1867,10 +1872,21 @@ function kommerIn(s: State, occ: () => Occ) {
     return (d - q.vid) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt; // inte tillbaka dit den låg: det frågar flyttTill, med rutan ledig
   };
 }
+// det ett pågående arbete behöver ligger kvar inom räckhåll från platsen, också i lagret och ringen (steg 16.3.551): andra slag på rutan
+// får bäras. pagar fylls i hamtning.ts: arbetsplatsen och slagen arbetet behöver där, om p:s arbete pågår
+export const platsKrok = { pagar: (_s: State, _p: Person): { at: { x: number; y: number }; slag: () => string[] } | undefined => undefined };
+// platsen arbetet når ifrån (steg 16.3.551): där hen står när hen arbetar, och under hämtningen där hen stod när hen gick
+export const arbetsplats = (p: Person, tk: Task): { x: number; y: number } => tk.phase === 'do' ? p : tk.stod ?? tk.site ?? { x: tk.tx, y: tk.ty };
+function behovsVidPlats(s: State) {
+  type Arbete = { at: { x: number; y: number }; slag: () => string[]; svar?: Set<string> };
+  let arbeten: Arbete[] | undefined; // räknas när det frågas, och slagen bara för det som ligger nära
+  return (a: { x: number; y: number; k: string }) => (arbeten ??= living(s).flatMap((p): Arbete[] => { const w = platsKrok.pagar(s, p); return w ? [w] : []; })).some(w => iRackvidd(w.at, a) && (w.svar ??= new Set(w.slag())).has(a.k));
+}
 // ska raden a på bärlistan flyttas nu (steg 16.3.494)? Listan gäller en timme: högen kan ha burits, platsen den skulle till ha fyllts och
 // lagrens värde ha ändrats sedan dess. Frågas både när en hög väljs (haulJob) och när den lyfts (barSlag), och svaret är det som
 // gäller när den läggs (flyttTill)
 function barProv(s: State) {
+  const behovs = behovsVidPlats(s);
   // högarna och tingen på marken, per ruta och slag, samlade första gången det frågas
   let pa: Map<string, Stack> | undefined;
   const hog = (a: Bara) => {
@@ -1889,7 +1905,8 @@ function barProv(s: State) {
   let kommer: ReturnType<typeof kommerIn> | undefined;
   return (a: Bara) => {
     if (!garAttNa(s, a.x, a.y) // inte det som ligger i översvämningen eller bakom den (flod.ts)
-      || blocked(s, a.x, a.y)) return false; // det som ligger i vattnet eller i en vägg når ingen
+      || blocked(s, a.x, a.y) // det som ligger i vattnet eller i en vägg når ingen
+      || behovs(a)) return false; // ett arbete som pågår där behöver det (steg 16.3.551)
     const h = hog(a);
     if (!h) return false; // det har burits sedan listan räknades
     const egen = h.id === undefined ? h.ag : undefined; // ägarna följer med en hög i bördan (t.ag); ett redskap har sin ägare på sig
@@ -1911,8 +1928,8 @@ export function haulJob(s: State, near?: number, baraMat = false) {
   const taken = paVagAttBara(s);
   // det som bärs till ett arbete i flera vändor läggs vid platsen (hamtning.ts, steg 11.1.77): det hör till arbetet och bärs
   // inte in medan det pågår
-  const arbeten = living(s).flatMap(p => { const t = p.task; return t && (t.hamtad || t.vanda || t.site) ? [t.site ?? { x: t.tx, y: t.ty }] : []; });
-  const vidArbete = (a: Bara) => arbeten.some(w => Math.hypot(a.x + 0.5 - w.x, a.y + 0.5 - w.y) <= LAGER.rackvidd + 0.5) && !isStored(s, a.x, a.y);
+  const arbeten = living(s).flatMap(p => { const t = p.task; return t && (t.hamtad || t.vanda || t.site) ? [arbetsplats(p, t)] : []; });
+  const vidArbete = (a: Bara) => arbeten.some(w => iRackvidd(w, a)) && !isStored(s, a.x, a.y);
   const prov = barProv(s), ok = (a: Bara) => !(taken.has(key(a.x, a.y)) || near !== undefined && a.d > near || vidArbete(a)) && prov(a);
   const lista = barLista(s);
   if (!baraMat && lista.sorterad) { // listan i poängens ordning (lika poäng i listans ordning): den första som går att bära är den bästa

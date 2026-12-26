@@ -34,7 +34,7 @@ import { DELA, personPart } from './behov';
 import { habitShare } from './seder';
 import { vardeAv } from './byte';
 import { FEST, festFram, festNu } from './kultlatt';
-import { tingNas, avbryt } from './lager';
+import { tingNas } from './lager';
 import { INTRYCK, Intryck, IntryckTyp, asiktOm, beratta, intryckOm, kandVikt, paminn, scenVersion, handelse } from './rykten';
 import { prastOf } from './kult';
 import { ledareOf, legitimitet, pabud } from './styre';
@@ -52,6 +52,7 @@ import { balans } from './balans';
 import { notis } from './notiser';
 import { DAY, HOUR, HOUR_S, MIN, Person, SKILLS, SKILL_NAMES, Skill, State, Task, W, inMap } from './typer';
 import { gangKrok } from './gang';
+import { fraga, svara, tackadeNej } from './kallelse';
 import { TEK, TEKNIK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
@@ -328,7 +329,7 @@ function framLeds(s: State) {
   const f = s.fram;
   if (!f) return undefined;
   const p = byId(s, f.p);
-  if (p && alive(p) && p.task?.act === 'upptrada' && p.task.ref === f.start) return f;
+  if (p && alive(p) && (p.task?.act === 'upptrada' && p.task.ref === f.start || f.start === s.now)) return f; // den som just kallat har inte uppgiften än
   s.fram = undefined;
   return undefined;
 }
@@ -394,10 +395,12 @@ export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; du
   if (e) s.fram.ver = scenVersion(s, p, e, d.vrid ?? 1, s.fram.best !== undefined ? byId(s, s.fram.best) : undefined); // beställarens åsikt läggs till (steg 10.7.30)
   s.framKvall = kvall(start);
   count(s, 'framtradanden');
-  // de som vill och kan avbryter det de gör och väljer igen, där lyssna är ett Tillfälle (lyssnaVal); den som sover väcks inte
-  for (const id of lista) { const q = byId(s, id); if (q && q.task && kanKomma(q)) avbryt(s, q); }
-  // medspelarna avbryter det de gör och väljer igen som lyssnarna, där upptrada vid sin plats på raden är samma Tillfälle (lyssnaVal)
-  for (const g of grupp) { const q = byId(s, g.id); if (q && q.task && kanKomma(q)) avbryt(s, q); }
+  // de som vill och kan, också medspelarna, väger framträdandet mot det de gör (kallelse.ts, steg 16.3.499) och går genom raden lyssna
+  // under Tillfälle (lyssnaVal), nu eller när arbetet är klart; den som sover väcks inte
+  const svar = fraga(s, [...lista, ...grupp.map(g => g.id)].map(id => byId(s, id)).filter((q): q is Person => !!q?.task && kanKomma(q)), 'lyssna'), nej = tackadeNej(svar);
+  s.fram.lista = lista.filter(id => !nej.has(id));
+  if (s.fram.grupp) { s.fram.grupp = grupp.filter(g => !nej.has(g.id)); if (!s.fram.grupp.length) delete s.fram.grupp; }
+  svara(s, svar);
   return { act: 'upptrada', why: `${d.namn}: ${text}`, dur: borjar - start, ref: start, tool: d.id, spot: sc && vidStation(sc) }; // på scenen när byn har en
 }
 // gruppen (steg 10.7.11): bland de vuxna i listan som kan komma vill var och en, en gång, stå på scenen med chansen
@@ -446,14 +449,15 @@ function publikRuta(s: State, f: Fram, q: Person, plats: (q: Person) => { x: num
 // nivån Tillfälle (val.ts, steg 10.7.9): den som ville lyssna vid kallelsen går dit, också om hen vaknar (är utvilad) medan
 // det är tillräckligt mycket kvar
 // framträdandet som Tillfälle (steg 16.3.86): fönstret är från kallelsen tills ingen ny går dit (FRAM.sent före slutet), och
-// på spel står festens storlek: de som ville lyssna och de som uppträder mot byn; för en medspelare står allt på spel (1)
+// på spel står festens storlek: de som ville lyssna och de som uppträder mot byn; för en medspelare står allt på spel (1), och hen
+// ska stå på scenen när det börjar
 export function lyssnaFonster(s: State, p: Person): Fonster | undefined {
   const f = framOppen(s);
   if (!f || p.rest < KROPP.trottNatt) return undefined;
   const med = f.grupp?.some(g => g.id === p.id);
   if (!med && !f.lista?.includes(p.id)) return undefined;
   const n = (f.lista?.length ?? 0) + (f.grupp?.length ?? 0) + 1;
-  return { spel: med ? 1 : Math.min(1, n / Math.max(1, living(s).length)), fran: f.start, till: f.slut - FRAM.sent * MIN };
+  return { spel: med ? 1 : Math.min(1, n / Math.max(1, living(s).length)), fran: f.start, till: med && f.borjar !== undefined ? f.borjar : f.slut - FRAM.sent * MIN };
 }
 export function lyssnaVal(s: State, p: Person, plats: (q: Person) => { x: number; y: number }) {
   const f = framOppen(s);

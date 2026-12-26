@@ -42,6 +42,7 @@ import { RECEPT } from './recept';
 import { stepBlotVed } from './blotved';
 import { stepUppvaxt, upplev } from './uppvaxt';
 import { dromTecken, stepReligion, tecken } from './religion';
+import { samlingKrok, vagKallelse } from './kallelse';
 import { stepMotgang } from './motgang';
 import { stepTorka } from './torka';
 import { stepFlod } from './flod';
@@ -66,7 +67,7 @@ import { DJURARTER, REDSKAP, SLAGBRIST, SLAGVILL, bearbeta, forstRuttnar, taljaK
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
 import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi';
-import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom, helaSaker } from './fynd';
+import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, sakerFor, takeFrom, helaSaker } from './fynd';
 import { halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, brandTand, vidEld, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
@@ -79,14 +80,14 @@ import { SJUK, SJUKDOMAR, SJUK_DOD, forkylning, insjukna, sjukSteg, smittaTimme,
 import { eldPlats, getMap } from './karta';
 import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
 import { giftSteg } from './giftermal';
-import { DODSORSAKER, barnMat, birth, birthWish, die, framlingSteg, moteKrok, regulate } from './liv';
+import { DODSORSAKER, barnMat, beskedNar, birth, birthWish, die, framlingSteg, regulate, moteKrok } from './liv';
 import { MARK, groundOf, growGround, markslag, packGround, tileOf } from './mark';
 import { bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samtal';
 import { HABIT_FADE, addHabit, stepSeder, updateTags } from './seder';
 import { skrivVanor } from './vanor';
 import { RELT, stepRelationer } from './relationer';
-import { MINNE, turKrok, areaOf, fearPlace, forget, tillitVaxer, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
+import { MINNE, turKrok, andraVid, areaOf, fearPlace, forget, tillitVaxer, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
 import { PLATS } from './plats';
 import { chance, clamp, hash3, r3, rnd } from './slump';
 import { VAR, ageIndex, hourOf, isLight, klSlaget } from './tid';
@@ -159,7 +160,7 @@ import { stepPynt } from './pynt';
 import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
 import { startStation, tillbehorDef, baraFramme, baraKlar, isarKlar, slappStation, stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
-import { fattasAv, forbrukTimme, forradAv, materialBuffert, materialTak, overTaket, tandSlag, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
+import { fangKrokForrad, fattasAv, forbrukTimme, forradAv, materialBuffert, materialTak, ostKrok, overTaket, tandBuffert, tandSlag, underBuffert, villHaAv } from './forradsmal';
 import { notis } from './notiser';
 import { kokadI, stepKrukor } from './kruka';
 import { ar_vatska, karRymmer, fyllLampa, fyllVatska, karSomBlirLedig, krukSaknas, krukSlag, ledigFor, taVatskaFran, teFaktor, vatskaAv, type VatskaId } from './vatskor';
@@ -467,6 +468,7 @@ MEDAN.torka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'to
 MEDAN.roka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'roka'), 'rokeri'); // rökeriet (matlagning.ts, steg 9.6.8)
 // redskap som görs och träd som fälls: arbetet sparas om det avbryts (paborjat.ts)
 for (const a of GOR_ACTS) { MEDAN[a] = workHalf; KLAR[a] = (s, p, t) => { if (finishHalf(s, p, t)) nastaRedskap(s, p, t); }; } // och ett till i samma pass (val.ts)
+MEDAN.besok = (s, p, t) => { if (t.med === undefined && !t.skiljs) besokFramme(s, p, t); }; // gästen väntar på vännen, som gör klart först (vantarPa)
 MEDAN.falla = workHalf;
 MEDAN.grava = gravaMedan; // gropen finns kvar om grävaren avbryts (grav.ts)
 MEDAN.resa = (s, p, t) => { if (!hamtaForst(s, p, t)) resaSteg(s, p, t); }; // (den som står vid samlingsplatsen när packningen börjar hämtar sin del först, steg 12.1.8) // resenären vid samlingsplatsen och vid kanten (resa.ts, steg 11.5.5)
@@ -787,7 +789,7 @@ export const TAKTER: Takt[] = [
       if (!finns) continue;
       const expect = dt / STEG.samtalSek * (STEG.samtalBas + stat(p, 'empati', c.now) / STEG.samtalEmpati) * (p.sinnen === undefined ? 1 : tal(p) * STEG.samtalTal + horsel(p) * STEG.samtalHorsel + 1 - STEG.samtalTal - STEG.samtalHorsel) * rusPrat(p); // talet och hörseln (steg 8.2.2), och ruset (steg 16.3.510)
       let n = Math.floor(expect); if (rnd(s, 'samtal', p) < expect - n) n++;
-      const others = n ? (med ? [med] : social.filter(hors)) : [];
+      const others = n ? (med ? [med] : social.filter(q => q !== p && alive(q))) : []; // converse väljer bland dem som hör
       for (let i = 0; i < n; i++) { const g = converse(s, p, others, c.events); if (g) gralBlirSlagsmal(s, p, g); } // ett gräl kan bli ett slagsmål (strid.ts)
       if (n) { count(s, 'samtal', n); if (!ACTS[t.act].social) p.pratArbete = (p.pratArbete ?? 0) + n; } // samtalen under arbetet (steg 8.1.12)
     }
@@ -813,7 +815,7 @@ export const TAKTER: Takt[] = [
 function vantar(p: Person, tk: Task, now: number, dt: number) {
   const d = ACTS[tk.act];
   tk.nod ??= farligaBehov(p); // en uppgift som ett annat system gav minns behoven från när den började (steg 16.1.50)
-  return tk.phase === 'do' && !d.tur && !d.runda && !d.varjeSlag && tk.med === undefined && tk.until > now + 1e-6
+  return tk.phase === 'do' && !d.tur && !d.runda && !d.varjeSlag && tk.med === undefined && tk.until > now + 1e-6 && !p.besked
     && (tk.vant ?? 0) + dt < KLOCKA.arbetsBit && !nodAvbryter(p, tk, ageOf(p, now)) && !(d.dygn && tk.dark !== !isLight(now));
 }
 // nöden avbryter uppgiften t (steg 15.1.4 och 15.1.181): ett farligt behov (törst, hunger, kyla eller toa) finns och de farliga
@@ -1076,7 +1078,9 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
     if (!alive(p)) break; // dödad mitt i steget, i en strid hen själv började (en vargjakt hen kallade till); kodgenomgången 3.10.25
     s.now = t1 - left * SEC;
     if (p.task?.phase === 'do' && ACTS[p.task.act].hallerDjur && !djuretKvar(s, p.task)) avbryt(s, p); // djuret hen arbetade med är borta (steg 16.3.449)
+    if (p.besked) beskedNar(s, p); // någon hen sörjer har dött (steg 16.3.476)
     const now = s.now, light = isLight(now), t = p.task;
+    if (t) t.valt ??= now; // ... och när de började (steg 16.3.499)
     if (t) t.nod ??= farligaBehov(p); // uppgifter från andra system än valet (vedstölden, fången, måltiden) minns behoven från när de började (steg 16.1.50)
     if (t?.eldText && !brinnerNara(s, t.tx, t.ty, VAL.eldNara)) { t.why = eldOrd(s, t.why ?? '', t.tx, t.ty); t.eldText = undefined; } // elden har slocknat: texten säger var hen är (steg 15.1.5)
     const phaseFlip = t && t.dark !== !light && ACTS[t.act].dygn; // dag blev natt eller tvärtom
@@ -1161,6 +1165,7 @@ function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: numbe
 function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
   if (tk.fackla) return tk.fackla; // först till facklan och elden (steg 16.3.206)
   if (!ACTS[tk.act]?.framfor || tk.phase !== 'go' || tk.site) return { x: tk.tx, y: tk.ty };
+  if (tk.stod && tk.hamtad && !blocked(s, Math.floor(tk.stod.x), Math.floor(tk.stod.y))) return tk.stod; // tillbaka med materialet: till rutan där det förra ligger inom räckhåll (steg 16.3.551)
   // bygget: grannrutan till själva byggrutan, inte till platsen intill den (siteOf), så att man står intill väggen (steg 9.2.90)
   const bb = tk.act === 'bygga' ? bitById(s, tk.ref) : undefined;
   const X = bb ? bb.x : Math.floor(tk.tx), Y = bb ? bb.y : Math.floor(tk.ty);
@@ -1178,6 +1183,19 @@ function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
 function avskuren(s: State, p: Person) { const f = eldPlats(s); return !pathFor(s, groundOf(s), p.x, p.y, f.x + 0.5, f.y + 0.5); }
 // valets fråga är gångens (steg 16.3.494): samma mål, samma väg och samma undantag
 gangKrok.nar = (s, p, v, till) => { const m = malFor(s, p, { act: v.act, phase: 'go', tx: till.x, ty: till.y, ref: v.ref, site: v.site } as Task); return !!pathFor(s, groundOf(s), p.x, p.y, m.x, m.y) || avskuren(s, p); };
+// tiden att gå vägen fran–till (ms), ruta för ruta med gångens fart (walk): kroppen, marken, vädret, mörkret och kälken i bördan
+gangKrok.tid = (s, p, fran, till) => {
+  const g = groundOf(s), v = pathFor(s, g, fran.x, fran.y, till.x, till.y);
+  if (!v && !avskuren(s, p)) return Infinity;
+  const fart = kroppFart(p, s.now, barKropp(p.task)) * morkFart(s, p), sm = smidig(p, s.now), snoF = snoFart(s, p), lera = leraFor(s, p), fo = p.task && fordonI(s, p.task);
+  let x = fran.x, y = fran.y, sek = 0;
+  for (const m of [...(v ?? []).map(i => ({ x: i % W + 0.5, y: Math.floor(i / W) + 0.5 })), till]) {
+    const i = tileOf(x, y);
+    sek += Math.hypot(m.x - x, m.y - y) / (fart * rutFart(p, g, i, sm) * vaderFart(s, i, snoF, lera) * (fo ? fartI(s, fo, x, y) : 1));
+    x = m.x; y = m.y;
+  }
+  return sek * SEC;
+};
 const vagNycklar = new WeakMap<Task, { x: number; y: number; v: number; key: string }>();
 export function walk(s: State, p: Person, tk: Task, left: number) { // exporterad för scenarierna (vagtid, steg 16.3.24)
   const g = groundOf(s);
@@ -1367,13 +1385,21 @@ function arrive(s: State, p: Person, tk: Task) {
   }
 }
 
-// gästen är framme: vännen samtalar med hen (med på båda, som i samtalMed). Den som gör något annat lägger det åt sidan så länge
-// besöket varar; är vännen inte längre vaken hemma går gästen
+// gästen är framme: vännen samtalar med hen (med på båda, som i samtalMed). Den som gör något annat väger besöket mot det, som andra
+// kallelser (vagKallelse i kallelse.ts, steg 16.3.499), i fönstret besöket varar: hen lägger det åt sidan, eller gör klart först medan
+// gästen väntar och kommer sedan genom raden gast under Tillfälle, eller har inte tid. Är vännen inte längre vaken hemma går gästen
 function besokFramme(s: State, p: Person, tk: Task) {
   const q = tk.ref !== undefined ? byId(s, tk.ref) : undefined;
   if (!q || !alive(q) || !vakenHemma(s, q) || q.task!.med !== undefined && q.task!.med !== p.id) { tk.until = s.now; return; }
-  if (q.task!.act !== 'samtal') { const dark = q.task!.dark; avbryt(s, q); q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: tk.until, carry: 0, why: `${p.name} hälsar på`, dark }; }
-  tk.med = q.id; q.task!.med = p.id;
+  if (q.task!.act !== 'samtal') {
+    tk.vantarPa = q.id;
+    const svar = vagKallelse(s, q, samlingKrok.av(s, q, 'gast')), dark = q.task!.dark;
+    if (svar === 'sen') { tk.ensam = 0; return; } // väntar på vännen
+    if (svar !== 'nu') { tk.until = s.now; return; }
+    avbryt(s, q);
+    q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: tk.until, carry: 0, why: `${p.name} hälsar på`, dark, poang: 0 };
+  }
+  tk.med = q.id; q.task!.med = p.id; tk.vantarPa = undefined;
   count(s, 'besok framme');
 }
 // det ett arbete för byn ger, per handling. y = det platsen gav den här biten (takten gånger platsens värde rich), rd = redskapet
@@ -1623,14 +1649,8 @@ function sakerLasare(s: State, tk: Task): (x: number, y: number) => number {
       return grenarPa(s, tk, i, tr[i]);
     };
   }
-  const js = lagrenPa(res), rik = richnessFor(s, js), solid = gridOf(s).solid, dag = Math.floor(s.now / DAY);
-  return (x, y) => {
-    if (!inMap(x, y) || solid[y * W + x] === 1) return 0;
-    const i = y * W + x;
-    let sum = 0;
-    for (let n = 0; n < js.length; n++) { const f = FYND[js[n]]; sum += helaSaker(s, n, i, dag, rik(n, i) / f.topp * (f.saker ?? 1)); }
-    return sum;
-  };
+  const f = sakerFor(s, res); // (fynd.ts: värdet av platserna räknar samma saker)
+  return (x, y) => inMap(x, y) ? f(y * W + x) : 0;
 }
 // sakerna på marken utan en samlare (för bilden, ui/vaxter.ts och terrang.ts): det som samlas (bär, rötter och svamp) eller grenarna
 const SAMLAR: Record<'samla' | 'grenar', Task> = { samla: { act: 'samla', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, why: '' }, grenar: { act: 'ved', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, why: '' } };
@@ -1890,7 +1910,8 @@ function strackaFran(s: State, p: Person, tk: Task, x0: number, y0: number, r: n
   return ut;
 }
 // det av turens mål som ryms och fattas i förrådet, annars allt av det som ryms (tandPaRutan i eld.ts)
-const tandFattas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => { const r = mal.filter(k => rymsTill(s, p, tk, k, 1)), f = r.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : r; };
+// Den som hämtar tändmaterial till elden tar bara det som fattas (tandBuffert): räcker grenarna men inte höet tar hen hö
+const tandFattas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => { const r = mal.filter(k => rymsTill(s, p, tk, k, 1) && (!tk.tandmat || amountOf(s, k) < tandBuffert(s, k))), f = r.filter(k => underBuffert(s, k, tk.items?.[k] ?? 0)); return f.length ? f : r; };
 // den närmaste rutan inom r med allt av turens mål som fattas (hö och kvistar), och annars med något av det. Inte de rutor hen nyss
 // gått (tk.sett), och varje ruta längre utanför byns område kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
 // hö och kvistar finns överallt, så rundan går runt på platsen och drar hemåt i stället för rakt bort (steg 12.1.38)
@@ -1947,24 +1968,20 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
   // sakerna på en full ruta), så att en plats som ser rik ut men är tom inte lockar
   const res = ACTS[tk.act].resurs, sikt = sightOf(s, p);
   const tror0 = res && !tk.sok ? trorOm(s, p, res, 'osedda') : undefined, iSaker = res && !tk.sok ? (FYND.bar.saker ?? 1) / Math.max(1e-9, toppOf(res)) : 0;
-  const andra = living(s).filter(q => q !== p && q.task?.act === tk.act).map(q => ({ x: q.task!.tx, y: q.task!.ty }));
-  const vt = vattenNu(s), R = RUNDA.malR, saker = sakerLasare(s, tk);
+  const vt = vattenNu(s), R = RUNDA.malR, saker = sakerLasare(s, tk), trangsel = andraVid(s, p, tk.act);
   let bast: { x: number; y: number } | undefined, bv = 0;
   const ring = ringen(RUNDA.syn, R), bm = bynsMitt(s), bort0 = Math.hypot(x0 + 0.5 - bm.x, y0 + 0.5 - bm.y);
   // blocked och sees för varje ruta, med kartan, väggarna och sikten hämtade en gång. Synen avgörs av avståndet i kvadrat när det
   // är klart innanför eller utanför sikten (med en marginal långt över avrundningen), och annars som sees räknar
   const tiles = getMap(s.seed).tiles, grid = gridOf(s), flod = !!s.flod, sikt2 = sikt * sikt, inom = sikt >= 0 ? sikt2 * (1 - 1e-9) : -1, utom = sikt >= 0 ? sikt2 * (1 + 1e-9) : Infinity;
-  const syn2 = RUNDA.syn * RUNDA.syn, trangInom = RUNDA.syn >= 0 ? syn2 * (1 - 1e-9) : -1, trangUtom = RUNDA.syn >= 0 ? syn2 * (1 + 1e-9) : Infinity;
   for (let k = 0; k < ring.d.length; k++) {
     const x = x0 + ring.dx[k], y = y0 + ring.dy[k], d = ring.d[k], i = y * W + x;
     if (!inMap(x, y) || vt[i] === T.Vatten || tiles[i] === T.Vatten && !grid.brygga[i] || flod && iVattnetNu(s, i) || grid.solid[i] === 1) continue; // (inte i en vägg)
-    let trangt = 0;
-    for (const q of andra) { const bx = q.x - x, by = q.y - y, b2 = bx * bx + by * by; if (b2 < trangInom ? true : b2 > trangUtom ? false : Math.hypot(bx, by) < RUNDA.syn) trangt++; } // som synen ovan
     const ax = x + 0.5 - p.x, ay = y + 0.5 - p.y, a2 = ax * ax + ay * ay;
     const ser = !tror0 || (a2 < inom ? true : a2 > utom ? false : sees(s, p, x, y, sikt)), tror = ser ? saker(x, y) : tror0!(x, y) * iSaker;
     // vägen dit räknas i samma enhet som det hen tror finns där: bortom synvidden i saker (iSaker). Förut vägde avståndet femtio
     // gånger tyngre än det hen hört, så att inget mål längre bort vann och rundan gick åt ett slumpat håll (steg 9.9.5)
-    const v = (tror - radsla(x, y)) / (1 + trangt) - d * RUNDA.ut * (ser ? 1 : iSaker) - (hemat > 0 ? hemat * Math.max(0, Math.hypot(x + 0.5 - bm.x, y + 0.5 - bm.y) - bort0) : 0);
+    const v = (tror - radsla(x, y)) / (1 + trangsel(x, y)) - d * RUNDA.ut * (ser ? 1 : iSaker) - (hemat > 0 ? hemat * Math.max(0, Math.hypot(x + 0.5 - bm.x, y + 0.5 - bm.y) - bort0) : 0);
     if (v > bv + 1e-9) { bv = v; bast = { x, y }; }
   }
   if (bast) { if (rakna) count(s, 'nyttMal'); return bast; }

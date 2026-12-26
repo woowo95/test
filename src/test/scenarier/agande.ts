@@ -117,7 +117,10 @@ SCENARIER.agande = {
     kor(v, 3 * 24, q => { if (living(q).some(p => heldBy(q, p) && !usesTool(p.task))) ihand++; });
     const ts = v.ting ?? [], egna = ts.filter(t => t.agare !== BYN).length;
     const summa = (v.ting ?? []).every(t => [t.hos, t.lass, t.x].filter(q => q !== undefined).length <= 1) && !(v.stackar ?? []).some(a => isTool(a.k));
-    const stackar = pilesOf(v).filter(p => isTool(p.k) && p.stored).length, iforradet = ts.filter(t => t.hos === undefined && t.lass === undefined && (t.x === undefined || isStored(v, t.x, t.y!))).length;
+    // i förrådet ligger det som ingen har i handen, i bältet, på sig eller i en börda och som inte hör till en station. Rutorna räknas
+    // en gång var; bara i ett ställ står flera redskap på samma ruta
+    const stackar = new Set(pilesOf(v).filter(p => isTool(p.k) && p.stored).map(p => SIM.forvarAt(v, p.x, p.y)?.redskap ? `ting ${p.id}` : `${p.x},${p.y}`)).size;
+    const iforradet = ts.filter(t => [t.hos, t.krok, t.bar, t.lass, t.vid].every(q => q === undefined) && (t.x === undefined || isStored(v, t.x, t.y!))).length;
     return [
       ['yxan som fanns före ägandet är byns', yxaByns],
       ['den som gör spjutet äger det', gjorda],
@@ -1788,6 +1791,7 @@ SCENARIER.gastminne = {
     const flik = () => { ui.selected = a.id; ui.personDel = 'rel'; return person.html(); };
     // främlingen samtalar med en bybo och går hem igen: en timme senare är hen borta, och relationen med hen
     const g = SIM.framling(s, { ja: false })!, namn = g.name, id = g.id, k = SIM.klanById(s, g.gast!.klan)!;
+    Object.assign(g, { x: a.x + 1, y: a.y }); // de står nära varandra och hör varandra
     for (let i = 0; i < 25; i++) SIM.converse(s, a, [g]);
     SIM.minnsGava(s, a, g); SIM.minnsGava(s, a, g); SIM.minnsGava(s, g, a);
     const fore = JSON.stringify(s.rels[nyckel(g)]), op = s.rels[nyckel(g)].op, iByn = flik();
@@ -1810,6 +1814,7 @@ SCENARIER.gastminne = {
     const rs = createState(7, START), rk = SIM.klanerOf(rs)[0]!, ra = living(rs)[0]!;
     SIM.rovarnaKommer(rs, 1, true, rk.id);
     const rov = SIM.gasterNu(rs, 'rovare')[0]!, rnamn = rov.name;
+    Object.assign(rov, { x: ra.x + 1, y: ra.y });
     SIM.converse(rs, ra, [rov]); const rop = rs.rels[SIM.relKey(rov.id, ra.id)].op;
     SIM.gastGar(rs, rov.id, true); rs.rovare = undefined;
     SIM.rovarnaKommer(rs, 1, true, rk.id);

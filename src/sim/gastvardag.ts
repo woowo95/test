@@ -10,17 +10,18 @@
 import { SAKER } from './saker';
 import { rovarFlockar } from './rovare';
 import type { Act, Person, State } from './typer';
-import { H, HOUR, HOUR_S, MIN, T, W } from './typer';
+import { H, HOUR, HOUR_S, MIN, T, W, inMap } from './typer';
 import { vattenNu } from './sjo';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
 import { MARKNAD, paMarknaden, type Marknad } from './marknad';
 import { gaMot } from './rovare';
-import { freeNear } from './byggnad';
+import { blocked, freeNear } from './byggnad';
 import { platsIByn } from './omrade';
+import { tileOf } from './mark';
 import { vilPlats } from './mobler';
 import { eldPlats } from './karta';
-import { converse, horHar, kanPrata, SAMTAL, type TalkEvent } from './samtal';
+import { converse, gaFram, horHar, kanPrata, SAMTAL, type TalkEvent } from './samtal';
 import { FRITID } from './val';
 import { SPORT_AV } from './sport';
 import { framOppen } from './framtradande';
@@ -203,6 +204,16 @@ export interface GastFriRad { id: string; akt: Act; vikt: (c: GastFriC) => numbe
 const naraMitt = (c: GastFriC, q: { x: number; y: number }) => !c.oppen || Math.hypot(q.x - c.m.x, q.y - c.m.y) <= MARKNAD.radie;
 // en ledig plats inom radien runt marknadens mitt, ur gästens följd
 const runtMarknaden = (c: GastFriC, r = MARKNAD.radie - 1) => { const a = rnd(c.s, 'val', c.p) * Math.PI * 2, d = rnd(c.s, 'val', c.p) * r; return freeNear(c.s, c.m.x + Math.cos(a) * d, c.m.y + Math.sin(a) * d); };
+// en annan ledig ruta än den gästen står på, högst GASTVARD.friStand rutor från hens egen plats, ur gästens följd (steg 16.3.584): inget
+// vatten, ingen vägg och ingen annan som står där eller är på väg dit på sin fritid. Finns ingen står hen kvar. Rutans mitt, så att hen
+// alltid går in i den (gastFritidSteg går inte till det som ligger närmare än 0,3 rutor)
+function platsVidStanden(c: GastFriC) {
+  const { s, p } = c, vx = p.gast!.vx ?? c.m.x, vy = p.gast!.vy ?? c.m.y, r = GASTVARD.friStand, tagna = new Set([tileOf(p.x, p.y)]), fria: { x: number; y: number }[] = [];
+  for (const q of s.people) if (q !== p && q.died === undefined && q.left === undefined && q.ute === undefined) { tagna.add(tileOf(q.x, q.y)); if (q.gast?.fri) tagna.add(tileOf(q.gast.fri.x, q.gast.fri.y)); }
+  for (let y = Math.floor(vy - r) + 0.5; y <= vy + r; y++) for (let x = Math.floor(vx - r) + 0.5; x <= vx + r; x++)
+    if (Math.hypot(x - vx, y - vy) <= r && inMap(x, y) && !tagna.has(tileOf(x, y)) && !blocked(s, x, y)) fria.push({ x, y });
+  return fria[Math.floor(rnd(s, 'val', p) * fria.length)] ?? { x: p.x, y: p.y };
+}
 // det som pågår att se på: en match, ett framträdande eller festen
 function pagar(s: State) {
   const sp = s.sport;
@@ -214,7 +225,7 @@ function pagar(s: State) {
 }
 export const GASTFRITID: readonly GastFriRad[] = [
   { id: 'marknaden', akt: 'gastMarknad', vikt: c => c.oppen ? GASTVARD.friMarknad * (1 + GASTVARD.friFolk * c.bybor) * (GASTVARD.friKvar + c.kvar) : GASTVARD.friVanta,
-    val: c => { const g = c.p.gast!; const a = rnd(c.s, 'val', c.p) * Math.PI * 2, d = rnd(c.s, 'val', c.p) * GASTVARD.friStand; return freeNear(c.s, (g.vx ?? c.m.x) + Math.cos(a) * d, (g.vy ?? c.m.y) + Math.sin(a) * d); } }, // vid sin plats, och runt den bland stånden
+    val: c => platsVidStanden(c) }, // bland stånden, på en ny ruta varje gång (steg 16.3.584)
   { id: 'samtal', akt: 'gastSamtal', vikt: c => c.med.length ? GASTVARD.friSamtal * (1 - c.p.social) : 0,
     val: c => { const q = c.med[Math.floor(rnd(c.s, 'val', c.p) * c.med.length)]; return q && { x: q.x, y: q.y, med: q.id }; } },
   { id: 'promenad', akt: 'gastPromenad', vikt: () => GASTVARD.friPromenad,
@@ -276,9 +287,10 @@ export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, 
     g.path = undefined; g.pk = undefined;
   }
   const f = g.fri, q = f.med !== undefined ? s.people.find(x => x.id === f.med) : undefined;
-  if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära
-    if (Math.hypot(q.x - p.x, q.y - p.y) > GASTVARD.friNara) { if (gaMot(s, p, q.x + 0.8, q.y, dtSec, t0) < 0) f.till = s.now; return; }
-    gastSamtalar(s, p, () => q, dtSec, events);
+  if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära och hör varandra (steg 16.3.583)
+    const fram = gaFram(s, p, q, GASTVARD.friNara, at => gaMot(s, p, at.x, at.y, dtSec, t0));
+    if (fram === 'valjOm') f.till = s.now; // ingen väg dit, eller en vägg emellan: hen väljer om
+    if (fram === 'hor') gastSamtalar(s, p, () => q, dtSec, events);
     return;
   }
   if (Math.hypot(f.x - p.x, f.y - p.y) > 0.3 && gaMot(s, p, f.x, f.y, dtSec, t0) < 0) f.till = s.now; // ingen väg dit: hen väljer om

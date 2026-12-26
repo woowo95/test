@@ -15,13 +15,13 @@ export const KVAR = balans('kvar', {
   nara: 2.5, // ... och så mycket mer för den som stod den döda nära
 });
 // figur: ritas som personen själv, död på marken (dodTex i ui/folkbild.ts), och ikonen är bilden när personen inte finns kvar
-export interface KvarDef { namn: string; ikon: string; figur?: true; haller: number; se: number; tanke: string }
+export interface KvarDef { namn: string; ikon: string; figur?: true; kropp?: true; /* en hel död människa, som de sörjande går till (dodVal i liv.ts, steg 16.3.476) */ haller: number; se: number; tanke: string }
 export const KVARLEVOR = {
   del: { namn: 'Kroppsdel', ikon: 'kroppsdel', haller: 4, se: -0.04, tanke: 'Såg en avhuggen kroppsdel' },
   fiende: { namn: 'Fallen fiende', ikon: 'dodkropp', figur: true, haller: 6, se: -0.03, tanke: 'Såg en fallen fiende' }, // steg 8.7.5
-  kropp: { namn: 'Död kropp', ikon: 'dodkropp', figur: true, haller: 8, se: -0.1, tanke: 'Såg en död kropp' },
-  framling: { namn: 'Död främling', ikon: 'dodkropp', figur: true, haller: 8, se: -0.05, tanke: 'Såg en död främling' }, // en gäst som dött (steg 10.4.13)
-  skandad: { namn: 'Skändad kropp', ikon: 'skandad', haller: 8, se: -0.2, tanke: 'Såg en skändad kropp' }, // lagd åt djuren eller vid stigen (steg 10.4.13)
+  kropp: { namn: 'Död kropp', kropp: true, ikon: 'dodkropp', figur: true, haller: 8, se: -0.1, tanke: 'Såg en död kropp' },
+  framling: { namn: 'Död främling', kropp: true, ikon: 'dodkropp', figur: true, haller: 8, se: -0.05, tanke: 'Såg en död främling' }, // en gäst som dött (steg 10.4.13)
+  skandad: { namn: 'Skändad kropp', kropp: true, ikon: 'skandad', haller: 8, se: -0.2, tanke: 'Såg en skändad kropp' }, // lagd åt djuren eller vid stigen (steg 10.4.13)
 } satisfies Record<string, KvarDef>;
 export type KvarSlag = keyof typeof KVARLEVOR;
 export const gravAt = (s: State, x: number, y: number) => s.gravar?.find(g => g.x === x && g.y === y);

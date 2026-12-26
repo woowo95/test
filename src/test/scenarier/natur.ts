@@ -10,7 +10,7 @@ import { setByn, ui } from '../../ui/lage';
 import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat, smygPlats, jaktKlart, smygTill, vittjaHem } from './hjalp';
 
 // en vargflock med n vargar som stryker omkring vid (x, y) med hungern hunger, med nästa nummer i byn och det som står i mer
-const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
+export const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
   const id = s.vargNr = (s.vargNr ?? 0) + 1;
   const f: SIM.Vargflock = { id, vargar: Array.from({ length: n }, (_, j) => 10_000_000 + id * 8 + j), x, y, mx: x, my: y, gar: s.now + 48 * HOUR, hunger, gor: 'stryker', ...mer };
   (s.vargar ??= []).push(f); return f;
@@ -116,26 +116,25 @@ SCENARIER.abborre = {
     const klar = amountOf(s, 'abborre') < 1e-9 && Math.abs(amountOf(s, 'fisk') - 6) < 1e-9;
     const agare = egen > 0 && Math.abs(ownsAmount(s, a, 'fisk') - egen) < 1e-9 && ownsAmount(s, c, 'fisk') === 0;
     // en vanlig by: fisket ger abborrar, och de rensas till fiskkött
-    // (alla byar börjar inte fiska de första dygnen; den första av några byar som fiskar räknas)
+    // (alla byar börjar inte fiska de första dygnen, och en by som fått en grill kan grilla fisken hel: de fem byarna räknas tillsammans.
+    // Kravet minst en av tre är det minsta som godkändes när en by räknades: minst tre fångade och minst en rensad)
     // (rensat räknas i bearbetaVid(); en abborre rensas på ett par minuter och syns sällan som uppgift var femte minut)
     let abborreSedd = 0, fangat = 0, rensat = 0;
     for (const seed of [3, 1, 2, 4, 5]) {
       const v = createState(seed, START); medBank(v);
       for (const p of v.people) if (p.tek) delete p.tek.skinnklader; // byn kan inte sy: annars jagar den skinn till kläderna och fiskar inte de första dygnen (grundarna kan sy, steg B.72)
-      abborreSedd = 0;
       for (let i = 0; i < 12 * STEG_DYGN; i++) {
         step(v, BEAT);
         abborreSedd = Math.max(abborreSedd, amountOf(v, 'abborre'));
       }
-      fangat = (v.stat?.fisk ?? 0) - ['gadda', 'mort', 'braxen', 'sik'].reduce((a, k) => a + (v.stat?.['fisk_' + k] ?? 0), 0); rensat = v.stat?.rensat ?? 0; // bara abborrarna
       if (!SIM.stationerOf(v).some(t => t.k === 'slaktbank')) continue; // bänken kan brinna upp
-      if (fangat >= 3) break; // en enstaka fisk säger inget om rensningen
+      fangat += (v.stat?.fisk ?? 0) - ['gadda', 'mort', 'braxen', 'sik'].reduce((a, k) => a + (v.stat?.['fisk_' + k] ?? 0), 0); rensat += v.stat?.rensat ?? 0; // bara abborrarna
     }
     return [
       ['abborren rensas med händerna, utan kniv', kan],
       ['en abborre blir lika mycket fiskkött, några på en kvart', halv && klar],
       ['fiskköttet är dens som ägde abborren, inte dens som rensade', agare],
-      [`i en by kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och några rensas (${rensat.toFixed(0)} av ${fangat} fångade på tolv dygn, tolv år i spelet)`, fangat > 0 && rensat >= 1], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
+      [`i fem byar kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och minst en tredjedel rensas (${rensat.toFixed(0)} av ${fangat} fångade på tolv dygn, tolv år i spelet)`, fangat > 0 && rensat >= Math.max(1, fangat / 3)], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
     ];
   },
 };
@@ -287,7 +286,7 @@ SCENARIER.samlarrunda = {
     const tid: Record<string, { gang: number; plock: number; still: number }> = {};
     const texter = new Set<string>();
     for (const seed of [42, 7]) {
-      const s = createState(seed, START), forra = new Map<number, { x: number; y: number; still: number; hopp: boolean; bar: number }>();
+      const s = createState(seed, START), forra = new Map<number, { x: number; y: number; still: number; hopp: boolean; bar: number; plock: boolean }>();
       setMat(s, {}); setAmount(s, 'ved', 300);
       if (seed === 7) { setAmount(s, 'torrgras', 0); setAmount(s, 'grenar', 0); } // den ena byn saknar tändmaterial (steg 12.1.38)
       for (let i = 0; i < 6 * 3600; i++) {
@@ -298,11 +297,13 @@ SCENARIER.samlarrunda = {
           texter.add(SIM.taskText(t));
           arbete++;
           // den som plockar en sak till står inte still: en rik bärbuske plockas sak för sak (steg 10.10.8)
-          const bar = Object.values(t.items ?? {}).reduce((a, n) => a + n, t.carry), d = f ? Math.hypot(p.x - f.x, p.y - f.y) : 0, still = f && d < 1e-6 && bar <= f.bar ? f.still + 1 : 0;
+          const bar = Object.values(t.items ?? {}).reduce((a, n) => a + n, t.carry), d = f ? Math.hypot(p.x - f.x, p.y - f.y) : 0;
+          // ett plock av vilda frön ger bara ibland något (steg 16.3.262): den som plockar frön på en ruta där de växer plockar, också när bördan inte ökar
+          const plock = t.plock !== undefined, fron = !!t.fron && (plock || !!f?.plock) && SIM.vildaFronVaxer(s, Math.floor(p.x), Math.floor(p.y), t.items), still = f && d < 1e-6 && bar <= f.bar && !fron ? f.still + 1 : 0;
           if (f && d >= 1e-6 && f.hopp && t.hopp) { gang += d; sekGang++; } // farten bara under hela sekunder på väg mellan två rutor
           if (f && d >= 1e-6) { if (f.still > 0) { stopp++; langstStopp = Math.max(langstStopp, f.still); } }
           if (still > 5) langeStill++;
-          forra.set(p.id, { x: p.x, y: p.y, still, hopp: !!t.hopp, bar });
+          forra.set(p.id, { x: p.x, y: p.y, still, hopp: !!t.hopp, bar, plock });
         }
       }
       for (const [k, n] of Object.entries(s.stat ?? {})) { if (k.startsWith('runda_stillMest_')) langstStill = Math.max(langstStill, n); const m = /^runda_(gang|plock|still)_(.+)$/.exec(k); if (m) { const r = (tid[m[2]] ??= { gang: 0, plock: 0, still: 0 }); r[m[1] as 'gang'] += n; } }
@@ -311,31 +312,38 @@ SCENARIER.samlarrunda = {
     const iRorelse = (r?: { gang: number; plock: number; still: number }) => r ? (r.gang + r.plock) / Math.max(1e-9, r.gang + r.plock + r.still) : 0;
     const tidText = Object.entries(tid).map(([k, r]) => `${k}: gång ${(r.gang / 60).toFixed(0)}, plock ${(r.plock / 60).toFixed(0)}, still ${(r.still / 60).toFixed(0)} min`).join('; ');
     const fart = sekGang ? gang / sekGang : 0, GANG = balansTal().gang as Record<string, number>;
-    // längre ut (steg 4.5.6.2): maten nära byn är slut (allt inom 14 rutor från lägret plockat). Samma byar två gånger i sex
-    // timmar, med alla nyfikna och modiga och med alla försiktiga: hur långt från lägret varje matrunda når som längst
-    const ut = (pot: number) => {
-      const langst: number[] = [];
-      for (const seed of [42, 7, 3, 11]) {
-        const s = createState(seed, START), tagit = SIM.takenOf(s), nar = new Map<number, number>();
-        setMat(s, {}); setAmount(s, 'ved', 300);
-        for (const k of SIM.lagren('samla')) { const a = tagit[k as keyof typeof tagit]; if (a) for (let i = 0; i < W * H; i++) if (utanforByn(s, i % W, Math.floor(i / W)) < 14) a[i] = 1; }
-        for (const p of living(s)) { p.pot.nyfikenhet = pot; p.pot.mod = pot; }
-        for (let i = 0; i < 6 * 360; i++) {
-          step(s, 10);
-          for (const p of living(s)) {
-            const t = p.task, runda = t?.act === 'samla' && t.phase === 'do' && !t.sok && !t.tandmat && !t.hamtar; // den som hämtar tändmaterial drar hemåt (steg 12.1.38); den som fyller förrådet med grenar eller hö (hamtar) letar inte mat och plockar nära lägret, där grenarna och höet finns kvar
-            if (runda) nar.set(p.id, Math.max(nar.get(p.id) ?? 0, utanforByn(s, p.x, p.y)));
-            else if (nar.has(p.id)) { langst.push(nar.get(p.id)!); nar.delete(p.id); }
-          }
+    // längre ut (steg 4.5.6.2): maten nära byn är slut (allt inom 14 rutor från lägret plockat). Fyra byar i sex timmar, på spelets
+    // karta: på 120 × 120 nådde över hälften av de nyfiknas rundor kartans kant och kunde inte gå längre. Varje matrunda som börjar går
+    // två gånger från samma stund, i två kopior av byn där samlaren är nyfiken och modig i den ena och försiktig i den andra: hur
+    // långt från lägret den når som längst. Paren har samma plats, hunger och slump, så att skillnaden är personens
+    const modig: number[] = [], forsiktig: number[] = [];
+    // en matrunda: den som hämtar tändmaterial drar hemåt (steg 12.1.38), och den som fyller förrådet med grenar eller hö (hamtar)
+    // letar inte mat och plockar nära lägret, där grenarna och höet finns kvar
+    const matrunda = (t: SIM.Person['task']) => t?.act === 'samla' && t.phase === 'do' && !t.sok && !t.tandmat && !t.hamtar;
+    const langst = (s: State, id: number, pot: number) => {
+      const b = cloneState(s), p = living(b).find(q => q.id === id)!;
+      p.pot.nyfikenhet = pot; p.pot.mod = pot;
+      let d = 0;
+      for (let i = 0; i < 3 * 360 && matrunda(p.task); i++) { d = Math.max(d, utanforByn(b, p.x, p.y)); step(b, 10); }
+      return d;
+    };
+    for (const seed of [42, 7, 3, 11]) {
+      const s = createState(seed, START, { W: 240, H: 240 }), tagit = SIM.takenOf(s), ute = new Set<number>();
+      setMat(s, {}); setAmount(s, 'ved', 300);
+      for (const k of SIM.lagren('samla')) { const a = tagit[k as keyof typeof tagit]; if (a) for (let i = 0; i < W * H; i++) if (utanforByn(s, i % W, Math.floor(i / W)) < 14) a[i] = 1; }
+      for (let i = 0; i < 6 * 360; i++) {
+        step(s, 10);
+        for (const p of living(s)) {
+          if (!matrunda(p.task)) ute.delete(p.id);
+          else if (!ute.has(p.id)) { ute.add(p.id); modig.push(langst(s, p.id, 20)); forsiktig.push(langst(s, p.id, 1)); }
         }
       }
-      return langst;
-    };
-    const modig = ut(20), forsiktig = ut(1), snitt = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+    }
+    const snitt = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), langre = modig.filter((d, i) => d > forsiktig[i] + 0.01).length, kortare = modig.filter((d, i) => d < forsiktig[i] - 0.01).length;
     const zon = SIM.FANGST.lagerR, bortom = modig.concat(forsiktig).filter(d => d > zon + 2).length / Math.max(1, modig.length + forsiktig.length);
     return [
       [`samlarna når längre bort än lägerzonen (${(bortom * 100).toFixed(0)} % av ${modig.length + forsiktig.length} rundor kom mer än ${zon + 2} rutor från lägret)`, bortom > 0.5],
-      [`en nyfiken och modig samlare går längre än en försiktig när maten nära byn är slut (som längst i snitt ${snitt(modig).toFixed(1)} mot ${snitt(forsiktig).toFixed(1)} rutor från lägret, ${modig.length} och ${forsiktig.length} rundor)`, modig.length >= 5 && forsiktig.length >= 5 && snitt(modig) > snitt(forsiktig) + 1],
+      [`en nyfiken och modig samlare går längre än en försiktig när maten nära byn är slut (som längst i snitt ${snitt(modig).toFixed(1)} mot ${snitt(forsiktig).toFixed(1)} rutor från lägret i ${modig.length} rundor var, längre i ${langre} och kortare i ${kortare})`, modig.length >= 5 && forsiktig.length >= 5 && snitt(modig) > snitt(forsiktig) + 1 && langre > 2 * kortare],
       [`samlarna samlade (${arbete} sekunder arbete)`, arbete > 3600],
       [`byns statistik delar rundan i gång, plock och stå still per arbete, och samlarna och de som hämtar tändmaterial är i rörelse minst nio tiondelar av passet (${tidText})`, !!tid.samla && !!tid.tand && iRorelse(tid.samla) >= 0.9 && iRorelse(tid.tand) >= 0.9],
       [`de står aldrig still längre än ett plock utan att plocka (det längsta ${langstStill.toFixed(1)} sekunder, ett plock ${SIM.RUNDA.plock})`, langstStill <= SIM.RUNDA.plock],
@@ -513,14 +521,15 @@ SCENARIER.varmekarta = {
     for (let n = 0; n < 200 && findL(r2, 'samla', aa)!.v > 2; n++) share(s, q, r2, { op: 60 } as never, SAMTALSSLAG['berättelse']);
     const spridd = findL(r2, 'samla', aa)!.v;
     // att berätta om en plats ändrar inte när den sågs, och den som hör det får samma tid (återväxten räknas därifrån). Den som
-    // redan trodde något om platsen väger ihop tiderna som värdet, efter hur säkra de är (steg 2.12.5)
-    const [t1, t2, t3] = living(s).slice(2, 5), sedd = s.now - 5 * DAY;
+    // redan trodde något om platsen: det som sågs senast gäller (steg 16.3.569), hur säkert det gamla än är
+    const [t1, t2, t3] = living(s).slice(2, 5), t4 = r2 === t1 ? q : r2, sedd = s.now - 5 * DAY;
     t1.lardomar = [{ k: 'samla', a: aa, v: 0.2, g: 3, c: 0.9, t: sedd, led: 0 }]; t2.lardomar = [];
     t3.lardomar = [{ k: 'samla', a: aa, v: 1, g: 3, c: 0.05, t: s.now - DAY, src: p.id, led: 2 }];
     for (let n = 0; n < 200 && !findL(t2, 'samla', aa); n++) share(s, t1, t2, { op: 60 } as never, SAMTALSSLAG['berättelse']);
-    for (let n = 0; n < 200 && findL(t3, 'samla', aa)!.led !== 1; n++) share(s, t1, t3, { op: 60 } as never, SAMTALSSLAG['berättelse']);
-    const tidKvar = t1.lardomar[0].t === sedd && findL(t2, 'samla', aa)?.t === sedd, t3t = findL(t3, 'samla', aa)!.t;
-    const vagd = t3t > sedd && t3t < s.now - 3 * DAY, t3d = (s.now - t3t) / DAY; // mellan de två tiderna, närmast den säkrare
+    t4.lardomar = [{ k: 'samla', a: aa, v: 2.5, g: 3, c: 0.9, t: s.now - 8 * DAY, src: p.id, led: 2 }];
+    for (let n = 0; n < 200; n++) { share(s, t1, t3, { op: 60 } as never, SAMTALSSLAG['berättelse']); share(s, t1, t4, { op: 60 } as never, SAMTALSSLAG['berättelse']); }
+    const tidKvar = t1.lardomar[0].t === sedd && findL(t2, 'samla', aa)?.t === sedd, l3 = findL(t3, 'samla', aa)!, l4 = findL(t4, 'samla', aa)!;
+    const nyast = l3.t === s.now - DAY && l3.v === 1 && l4.t === sedd && l4.v < 0.5, [dygn3, dygn4] = [l3, l4].map(l => `${((s.now - l.t) / DAY).toFixed(1)} dygn`); // t3 visste något nyare och står fast, t4 något äldre och byter
     const l = findL(p, 'samla', areaOf(bx, by))!, nyss = hoped(s, l), text = describe(s, l).what;
     s.now += 3 * DAY; const sen = hoped(s, l);
     growFynd(s, 48, 3);
@@ -541,7 +550,7 @@ SCENARIER.varmekarta = {
       [`kaninerna skyr lägret (${(nara / naraN).toFixed(2)} nära mot ${(langt / langtN).toFixed(2)} långt bort)`, nara / naraN < 0.4 && langt / langtN > 0.7],
       [`den som kommer till en tömd plats rättar sig ("${qText}") och berättar det (${spridd.toFixed(2)} hos den som hörde det)`, rattad && qText.includes('sämre än man trott') && spridd < 2],
       ['att berätta om en plats ändrar inte när den sågs, och den som hör det får samma tid', tidKvar],
-      [`den som redan trodde något väger ihop tiderna efter hur säkra de är (${t3d.toFixed(1)} dygn sedan, av 5 och 1)`, vagd],
+      [`det som sågs senast gäller: den som vet något från för ett dygn sedan står fast (${dygn3}, värdet ${l3.v.toFixed(2)}), och den som bara vet något från för åtta dygn sedan tror på det som sågs för fem (${dygn4}, värdet 2,50 blev ${l4.v.toFixed(2)})`, nyast],
       [`kaniner trivs bättre i öppen mark (${(gr / grN).toFixed(2)}) än i skog (${(sk / skN).toFixed(2)})`, gr / grN > sk / skN],
       [`fisk bara i vattnet (${fiskLand} rutor på land), och man når den från stranden (${fiskFore.toFixed(2)} → ${fiskEfter.toFixed(2)} efter fiske)`, fiskLand === 0 && fiskFore > 0.3 && fiskEfter < fiskFore * 0.7],
       [`inget växer i lägret (${iLagret})`, iLagret === 0],

@@ -47,6 +47,7 @@ function nyRad(s: State, k: Klan, p: VarldPlats | undefined): VarldRad {
     tal: { folk: k.folk, mat: radKrok.startMat(k.folk), rikedom: k.resurser, silver: 0, styrka: k.styrka, kraft: 0 }, tek: radKrok.startTek(), fasta: [], syn: k,
     ...(p ? { x: p.x, y: p.y } : {}),
   };
+  k.resurser = r.tal.rikedom += radKrok.matVarde(r); // förbindelsens resurser är husen och varorna, och raden räknar också maten (steg 16.3.455)
   (vl.rader ??= []).push(r);
   if (p) { p.by = r.nr; p.namn = k.namn; }
   k.rad = r.nr;
@@ -144,7 +145,7 @@ export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<
   const r = s.varld?.rader?.find(x => x.nr === k.rad);
   if (r) { r.grundad = s.now; r.fran = hemRad(s); r.tal.styrka = k.styrka; varldHandelse(s.varld!, 'delad', s.now, { by: r.fran, mot: r.nr }); }
   if (r && s.vackt !== undefined) utanForbindelse(s, r, k);
-  if (r) r.tek = [...new Set([...r.tek, ...kravForst(tekAvFolk(grupp))])]; // och det de som flyttade kan (steg 16.3.269)
+  if (r) radKrok.sattTek(r, [...new Set([...r.tek, ...kravForst(tekAvFolk(grupp))])]); // och det de som flyttade kan (steg 16.3.269)
   if (r && bar) radKrok.last(r, bar); // det de bar följer med till den nya byn (steg 15.1.192)
   // de berättar för dem de känner i byn var de slår sig ner (steg 16.3.268)
   const p = r && byPlats(s.varld!, r.nr);

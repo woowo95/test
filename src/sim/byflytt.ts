@@ -59,7 +59,7 @@ import { och, spelTid, tal } from './ord';
 import { kronikaBer } from './historik';
 import { hemRad, type State } from './typer';
 import { skickaFlytt } from './byhandling';
-import { radTar } from './priser';
+import { radMatVarde, radSaker, radSattMat, radTar } from './priser';
 import { isFood } from './saker';
 
 export const FLYTT = balans('flytt', {
@@ -107,10 +107,10 @@ export const ROVLAGER = balans('rovarlager', {
   fredlos: 0.5, // chansen att den utvisade slår läger
   nodDygn: 1, // nöden efter en plundring går över: den sjunker till en tredjedel (1/e) på så många dygn (år i spelet), steg 15.1.76
 });
-// hur bytet lockar (steg B.69): lägrets mat och rikedom per person mot byns, där lika är 1 och bara det ena ställets är hela vägen
+// hur bytet lockar (steg B.69): lägrets mat och saker (husen och varorna) per person mot byns, där lika är 1 och bara det ena ställets är hela vägen
 const battre = (a: number, b: number) => a + b > 0 ? (a - b) / (a + b) : 0;
 export const lagerByte = (l: VarldRad, r: VarldRad) => {
-  const per = (q: VarldRad) => q.tal.rikedom / Math.max(1, q.tal.folk);
+  const per = (q: VarldRad) => radSaker(q) / Math.max(1, q.tal.folk);
   return Math.max(0, 1 + ROVLAGER.lockByte * (battre(matDygn(l), matDygn(r)) + battre(per(l), per(r))) / 2);
 };
 // raderna i världen har inget humör, så där är det bara hungern
@@ -131,16 +131,16 @@ export function byFlyttVikt(vl: Varlden, v: VarldMark | undefined, r: VarldRad, 
   return tr * (1 + rel / 100) / 2 / (1 + dygn / FLYTT.narDygn);
 }
 // byarna inom räckhåll från raden, med vikten för den som flyttar dit
-// s: med den ges vikten gånger andelen som väntas komma fram utan att törsta ihjäl (fardRisk, Alla resor i ett system); maten
-// tar de med sig ur byn de lämnar
-export function flyttMal(vl: Varlden, v: VarldMark | undefined, r: VarldRad, d = radDelar(r), s?: State): { r: VarldRad; dygn: number; vikt: number }[] {
+// s: med den ges vikten gånger andelen av de n som väntas komma fram, med maten och vattnet de kan ta med sig ur byn de lämnar, mot
+// dem som klarar sig hemma under samma tid (fardRisk, Alla resor i ett system): den som svälter hemma har mindre att förlora (steg 16.3.557)
+export function flyttMal(vl: Varlden, v: VarldMark | undefined, r: VarldRad, d = radDelar(r), s?: State, n = 1): { r: VarldRad; dygn: number; vikt: number }[] {
   const ut: { r: VarldRad; dygn: number; vikt: number }[] = [];
   for (const g of hemPlats(vl, r)?.grannar ?? []) {
     if (g.dygn > FLYTT.dygn) continue;
     const p = varldPlatsNr(vl, g.nr), m = radNr(vl, p?.by);
     if (!m || m.nr === r.nr || !BYSORTER[m.sort].folk || (m.tal.folk <= 0 && m.nr !== vl.huvud)) continue;
     if (m.nr === vl.huvud && !r.syn) continue; // till huvudbyn flyttar den som har en förbindelse dit
-    const vikt = byFlyttVikt(vl, v, r, m, g.dygn) * (s && p ? 1 - fardRisk(s, vl, r, p, 1, { hem: false, mat: false, gang: flyttGang(r) }).dod : 1);
+    const vikt = byFlyttVikt(vl, v, r, m, g.dygn) * (s && p ? 1 - fardRisk(s, vl, r, p, n, { hem: false, gang: flyttGang(r) }).mer : 1);
     if (vikt > 0) ut.push({ r: m, dygn: g.dygn, vikt });
   }
   // rövarlägren inom räckhåll (lägrets grannät går till byarna omkring), för den som flyttar för hunger, missnöje eller är utvisad
@@ -196,9 +196,10 @@ function utflytt(s: State, vl: Varlden, r: VarldRad, grupp: number, t: number, k
   if (!p) return undefined;
   const nr = vl.nastaRad = (vl.nastaRad ?? 0) + 1;
   const mat = matMed ?? Math.min(r.tal.mat, Math.round(r.tal.mat * grupp / Math.max(1, r.tal.folk + grupp))); // sin del av maten; ur huvudbyn det de bar
-  if (matMed === undefined) r.tal.mat -= mat;
+  if (matMed === undefined) radSattMat(r, r.tal.mat - mat);
   const ny: VarldRad = { nr, sort: k, namn: p.namn, x: p.x, y: p.y, grundad: t, fran: r.nr, t, tal: { ...tomTal(), folk: grupp, mat }, tek: [], fasta: [] };
   gor(ny);
+  ny.tal.rikedom = radMatVarde(ny); // en ny by är värd sin mat (steg 16.3.455)
   vl.rader!.push(ny);
   p.by = nr;
   if (k === 'by') nyaGrannar(vl, v, [p, hem], t); // en väg går åt båda hållen (steg 15.1.142)
@@ -236,15 +237,15 @@ export function radFlytt(s: State, vl: Varlden, r: VarldRad, n: number) {
     if (nyBy(s, vl, r, ant, periodSlut(vl, 'timme', n))) return;
     r.tal.folk += ant; // ingen ledig plats inom räckhåll: de flyttar till en by
   }
-  const mal = flyttMal(vl, varldMark(s), r, undefined, s);
+  const mal = flyttMal(vl, varldMark(s), r, undefined, s, ant);
   const sum = mal.reduce((a, m) => a + m.vikt, 0);
   if (!sum) return; // ingen by inom räckhåll: de stannar
   let x = varldSlump(vl, r.nr, n, A.mal) * sum, val = mal[mal.length - 1];
   for (const m of mal) { x -= m.vikt; if (x < 0) { val = m; break; } }
   r.tal.folk -= ant;
+  if (!skickaFlytt(s, vl, r.nr, val.r.nr, ant, periodSlut(vl, 'timme', n), val.dygn, undefined, flyttGang(r))) { r.tal.folk += ant; return; } // maten eller vattnet räcker inte dit: de stannar (steg 16.3.557); annars går de dit som en färd (steg 15.1.85), med barn och gamla (steg 16.3.310)
   if (val.r.sort === 'rovarlager') lagerProv.kom?.(vl, val.r, r, ant, 'hunger');
   mots(vl, r.nr, val.r.nr);
-  skickaFlytt(s, vl, r.nr, val.r.nr, ant, periodSlut(vl, 'timme', n), val.dygn, undefined, flyttGang(r)); // de går dit som en färd (steg 15.1.85), med barn och gamla (steg 16.3.310)
 }
 
 // de som lämnar byn (huvudbyn, eller en väckt by ur sin egen rad, steg 16.3.538; emigrate i liv.ts) väljer en by i världen på samma sätt och kommer fram efter restiden; slumpen är
@@ -320,7 +321,7 @@ export function undergang(s: State, vl: Varlden, r: VarldRad, t: number) {
   const kvar: Record<string, number> = {};
   if (r.tal.silver > 0) kvar.silver = r.tal.silver;
   const saker = RUINSAKER(r);
-  let varde = r.tal.rikedom * RUIN.kvar;
+  let varde = radSaker(r) * RUIN.kvar; // maten har ruttnat
   for (let i = 0; saker.length && i < 1000; i++) {
     const id = saker[Math.floor(varldSlump(vl, r.nr, i, A.ruin) * saker.length)], v = grundvarde(id);
     if (v > varde) break;
