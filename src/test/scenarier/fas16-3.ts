@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.497 och 16.3.535, 16.3.496, 16.3.502, 16.3.503, 16.3.515).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.497 och 16.3.535, 16.3.496, 16.3.502, 16.3.503, 16.3.515, 16.3.564).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12974,6 +12974,53 @@ SCENARIER.vacktrikedom = {
     // 4. portionerna
     const samtliga = [...egna, ...fulla, ...knappa], fel = samtliga.filter(o => o.portioner !== Math.floor(o.r.mat) || o.lagrat !== o.portioner);
     ut.push([`portionerna är alltid radens, och alla ligger i förrådet (${samtliga.length - fel.length} av ${samtliga.length} byar${fel.length ? `: ${fel.map(o => `${o.portioner} (${o.lagrat} i förrådet) mot ${o.r.mat}`).join(', ')}` : ''})`, !fel.length]);
+    return ut;
+  },
+};
+
+SCENARIER.vacktmat = {
+  lang: true,
+  text: 'Steg 16.3.564: en by som väcks har plats för all mat den har (gorPlats i vackt.ts). Byn har levt där länge och redan röjt för sina lager, så lagerplatserna får ligga i skog också när ingen har en yxa, och marken under dem är röjd som under ett hus. Fem grannbyar ur fyra världar, och Långvik i kaninbyns värld, har all sin mat i lagret vid första väckningen och vakten är tyst. En by som lever följer yxregeln: utan yxa gör den ingen lagerplats i skogen',
+  kor: () => {
+    const ut: [string, boolean][] = [], larm: string[] = [], lyss0 = SIM.vacktLarm.lyss, tomt = SIM.createState(1, START);
+    SIM.vacktLarm.lyss = (typ, text) => { larm.push(`${typ}: ${text}`); };
+    // det som står på byns lagerplatser utanför husen: vuxna träd, ungskog, buskar och stubbar
+    const paLagren = (b: SIM.State) => {
+      const g = SIM.groundOf(b), o = { trad: 0, sly: 0, stubbar: 0 };
+      for (const z of SIM.zonesOf(b)) if (z.hus === undefined) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+        const i = y * SIM.W + x;
+        if (g.trees[i] >= SIM.FOREST) o.trad++; else if (SIM.arSly(g, i)) o.sly++;
+        if (SIM.stubbeOn(b, x, y)) o.stubbar++;
+      }
+      return o;
+    };
+    const vack = (s: SIM.State, namn: string) => {
+      const r = s.varld!.rader!.find(q => q.namn === namn)!;
+      larm.length = 0;
+      const b = SIM.vackBy(s, r.nr)!;
+      SIM.useMap(b);
+      const ute = SIM.stacksOf(b).filter(a => !SIM.isStored(b, a.x, a.y)), p = paLagren(b), mat = SIM.lasRad(b).mat, yxor = SIM.nTools(b, 'yxa'), skog = SIM.zonesOf(b).filter(z => z.rojs).length;
+      ut.push([`${namn} har ${mat} av radens ${r.tal.mat} portioner i lagret, ${ute.length} högar utanför, och på lagerplatserna ${p.trad} träd, ${p.sly} buskar och plantor och ${p.stubbar} stubbar (${yxor} yxor, ${skog} lagerplatser där skogen stod${larm.length ? `; ${larm.join('; ')}` : ''})`, mat === Math.floor(r.tal.mat) && r.tal.mat > 1000 && !ute.length && !p.trad && !p.sly && !p.stubbar && !larm.length]);
+      return { b, yxor, skog };
+    };
+    try {
+      const byar = ([[8, 'Dimmlösa'], [1, 'Kärringe'], [1, 'Hallryd'], [2, 'Norrvik'], [7, 'Isby']] as const).map(([fro, namn]) => vack(SIM.createState(fro, Date.UTC(2026, 0, 1)), namn));
+      vack(tomt, 'Långvik');
+      const utan = byar.filter(q => !q.yxor);
+      ut.push([`${utan.length} av byarna har ingen yxa, och ${utan.filter(q => q.skog).length} av dem har lagerplatser där skogen stod`, utan.length >= 3 && utan.every(q => q.skog > 0)]);
+      // samma väckta by när den lever och får mer mat än den har plats för: byggplanen (planLager) gör lagret större eller lägger nya platser
+      const lever = (yxa: boolean) => {
+        const b = SIM.cloneState(utan[0]!.b);
+        SIM.useMap(b);
+        if (yxa) SIM.addTool(b, 'yxa', SIM.living(b)[0]);
+        const rutor = () => SIM.zonesOf(b).filter(z => z.hus === undefined).reduce((a, z) => a + z.w * z.h, 0), fore = rutor();
+        for (let n = 0; n < 40; n++) { SIM.laggIn(b, 'kott', 100); b.utanPlats = { v: 50, f: 1e4, t: b.now }; SIM.planLager(b); }
+        return { trad: paLagren(b).trad, fler: rutor() - fore, kvar: SIM.overflow(b).length };
+      };
+      const med = lever(true), utanYxa = lever(false);
+      ut.push([`när den lever och saknar plats lägger den ingen lagerplats i skogen utan yxa (${utanYxa.fler} rutor till i lagret, ${utanYxa.trad} träd på dem, ${utanYxa.kvar} högar utan plats)`, utanYxa.trad === 0 && utanYxa.kvar > 0]);
+      ut.push([`med en yxa gör den det, och träden står kvar tills de fälls (${med.fler} rutor till, ${med.trad} träd på dem)`, med.trad > 0 && med.fler > 0]);
+    } finally { SIM.vacktLarm.lyss = lyss0; SIM.useMap(tomt); }
     return ut;
   },
 };

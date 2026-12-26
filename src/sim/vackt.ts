@@ -16,12 +16,13 @@ import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar, tingVarde } from './varde';
 import { radMatVarde, minnsSlag, radMaten, radSaker, radVaror, sakerIGrupp, sakGrupp, VACKSAK, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { isFood, isTool, SAKER } from './saker';
-import { isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf } from './lager';
+import { isStored, laggIn, lagerNy, lagerStorre, overflow, stacksOf, zonesOf } from './lager';
 import { newTing, tingOf } from './agande';
 import { planeraHus, platsRunt } from './byggplan';
 import { bitsOf, housesOf, Hus, husRutor, iHusRek, roofed, touch } from './byggnad';
 import { bedFor, bitFardig, workOn } from './bygg';
 import { groundOf, utanBuskar } from './mark';
+import { tabortBuske } from './buskar';
 import { kronaOver } from './skog';
 import { changed, iForradet, laggPa, put } from './lager';
 import { ACTS } from './handlingar';
@@ -35,7 +36,7 @@ import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
 import { BYN } from './egendom';
 import { stepDelning } from './delning';
-import { DAY, HOUR, Person, State, useMap, W } from './typer';
+import { DAY, HOUR, inMap, Person, State, useMap, W } from './typer';
 import { byggLiven } from './vacktliv';
 import { byggRelationer } from './vacktrel';
 import { byggTro } from './vacktro';
@@ -299,6 +300,12 @@ export function byggPlatser(b: State, r: VarldRad) {
     }
   }
 }
+// marken är röjd sedan länge där byn byggt ett hus eller lagt en lagerplats: träden, buskarna och stubbarna på rutorna är borta
+function rojd(b: State, rutor: number[]) {
+  const g = groundOf(b), bort = new Set(rutor);
+  for (const i of bort) { g.trees[i] = 0; tabortBuske(g, i); }
+  b.stubbar = b.stubbar?.filter(k => !bort.has(k.y * W + k.x));
+}
 // ett planerat hus byggs färdigt på en gång: träden och stubbarna på platsen är borta, alla delar är klara, och den sista byggs
 // av en bybo som vanligt (workOn), så att huset blir färdigt som andra hus. En utbyggnad räknas som det större huset från början:
 // väggen som öppnas har aldrig stått där, så den ger inget virke tillbaka, och golvet i öppningen (slutUt i bygg.ts) byggs också
@@ -307,9 +314,7 @@ export function byggFardigt(b: State, h: Hus) {
   if (!p || !bitsOf(b).some(q => q.hus === h.id)) return;
   const g = groundOf(b);
   for (const i of kronaOver(b, helt)) g.trees[i] = 0;
-  const rutor = new Set([...husRutor(helt), ...bitsOf(b).filter(q => q.hus === h.id).map(q => q.y * W + q.x)]); // också delarna utanför husets rektanglar (ett minne från före rektanglarna)
-  for (const i of rutor) g.trees[i] = 0;
-  b.stubbar = b.stubbar?.filter(k => !rutor.has(k.y * W + k.x));
+  rojd(b, [...husRutor(helt), ...bitsOf(b).filter(q => q.hus === h.id).map(q => q.y * W + q.x)]); // också delarna utanför husets rektanglar (ett minne från före rektanglarna)
   for (let bs = bitsOf(b).filter(q => q.hus === h.id); bs.length; bs = bitsOf(b).filter(q => q.hus === h.id && q.b < 1)) {
     for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
     for (const q of bs) if (h.ut?.oppnas.some(([x, y]) => q.x === x && q.y === y)) q.mat = 0;
@@ -663,16 +668,25 @@ function iLagret(b: State) {
   byggFardigt(b, h);
   return true;
 }
+// marken under lagerplatserna utanför husen är röjd
+function rojLagren(b: State) {
+  const rutor: number[] = [];
+  for (const z of zonesOf(b)) if (z.hus === undefined) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (inMap(x, y)) rutor.push(y * W + x);
+  rojd(b, rutor); changed(b);
+}
 // det som inte fått plats i lagret ligger bredvid: byn gör lagret större eller en ny lagerplats, som när den lever (lagerStorre
 // och lagerNy), och lägger in det som låg utanför. Radens mat och rikedom är det som ligger i förrådet, så här får allt plats, också det som
-// inte tar skada ute och därför inte ger något lagerbehov när byn lever (steg 16.3.123)
+// inte tar skada ute och därför inte ger något lagerbehov när byn lever (steg 16.3.123). Byn har levt där länge och redan röjt för sina
+// lager, så platserna får ligga i skog också utan yxa (rojt), och de är röjda som under ett hus (steg 16.3.564)
 function gorPlats(b: State) {
+  rojLagren(b);
   for (let n = 0; n < 40; n++) {
     // det som ligger bredvid en lagerplats räknas i förrådet men tar ingen ny plats, så det läggs också in: annars saknar det alltid
     // plats, och varje ny lagerplats blir av dess sort (bristSort) medan maten blir kvar ute (steg 16.3.273)
     const bredvid = new Set(overflow(b)), ute = stacksOf(b).filter(a => bredvid.has(a) || !isStored(b, a.x, a.y));
     if (!ute.some(a => !isStored(b, a.x, a.y))) break;
-    if (!lagerStorre(b) && !lagerNy(b)) break;
+    if (!lagerStorre(b, true) && !lagerNy(b, true)) break;
+    rojLagren(b);
     b.stackar = (b.stackar ?? []).filter(a => !ute.includes(a));
     for (const a of ute) put(b, a.k, a.n, a.ag, a.c);
   }
