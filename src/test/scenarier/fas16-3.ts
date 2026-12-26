@@ -20236,15 +20236,18 @@ SCENARIER.slumpskift = {
 };
 
 SCENARIER.torkandras = {
-  text: 'Steg 13.6.1 och 10.2.11: den som torkar på torkställningen hänger bara upp det hen får ta, sitt eget och byns. Äger ett barn all rölleka går ingen vuxen till ställningen tomhänt och väljer om, om och om igen. En vuxen torkar sin egen rölleka, och är den byns torkar vem som helst den',
+  text: 'Steg 13.6.1 och 10.2.11: den som torkar på torkställningen hänger bara upp det hen får ta, sitt eget, familjens och byns (steg 16.3.497). Äger ett barn utan familj i byn all rölleka går ingen vuxen till ställningen tomhänt och väljer om, om och om igen. En vuxen torkar sin egen rölleka, och är den byns torkar vem som helst den. Ägarens partner och ett barns förälder torkar den också',
   kor: () => {
-    // en by med en torkställning och tio rölleka, som ett barn, en vuxen eller byn äger. De vuxna tar aldrig av andra (aldrigStjal)
-    const by = (ag: 'barn' | 'vuxen' | 'byn') => {
+    // en by med en torkställning och tio rölleka, som ett barn, en vuxen eller byn äger. De vuxna tar aldrig av andra (aldrigStjal).
+    // Ingen är släkt eller partner med någon, för familjens får man ta. Med familj är den andra vuxna barnets förälder eller den vuxnas partner
+    const by = (ag: 'barn' | 'vuxen' | 'byn', familj = false) => {
       const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
       const vuxna = living(s).filter(q => SIM.ageOf(q, s.now) >= 18), barn = living(s).find(q => SIM.ageOf(q, s.now) < SIM.ALDER.grillar) ?? nyInvanare(s, 'k', 5);
       for (const q of vuxna) q.pot.empati = 20;
+      for (const q of living(s)) q.partner = q.mother = q.father = undefined;
       for (const r of SIM.TORKAS) SIM.setAmount(s, r.ra, 0);
       const agare = ag === 'barn' ? barn : vuxna[0]!;
+      if (familj) { if (ag === 'barn') barn.father = vuxna[1]!.id; else { agare.partner = vuxna[1]!.id; vuxna[1]!.partner = agare.id; } }
       SIM.put(s, 'rolleka', 10, ag === 'byn' ? {} : { [agare.id]: 10 }); medBank(s, 'tork');
       return { s, vuxna, agare };
     };
@@ -20257,6 +20260,7 @@ SCENARIER.torkandras = {
     };
     const a = by('barn'), v = by('vuxen'), b = by('byn'), arliga = a.vuxna.every(q => SIM.aldrigStjal(a.s, q));
     const kanA = a.vuxna.map(q => SIM.kanTorka(a.s, q)), kanV = v.vuxna.map(q => SIM.kanTorka(v.s, q)), kanB = b.vuxna.map(q => SIM.kanTorka(b.s, q));
+    const kanF = (['barn', 'vuxen'] as const).map(ag => { const f = by(ag, true); return f.vuxna.map(q => SIM.kanTorka(f.s, q)); });
     const la = lev(a.s), lb = lev(b.s);
     // den som torkar har byns torkade rölleka inom räckhåll och den råa längre bort i lagret: den torkade går inte att torka igen,
     // så den råa hämtas
@@ -20269,6 +20273,7 @@ SCENARIER.torkandras = {
     return [
       [`ett barn äger röllekan: ingen av de ${a.vuxna.length} vuxna, som aldrig tar av andra (${arliga}), kan torka den (${kanA.join(', ')})`, arliga && a.vuxna.length > 1 && kanA.every(k => !k)],
       [`en vuxen äger den: hen kan (${kanV[0]}), men inte de andra (${kanV.slice(1).join(', ')})`, kanV[0] === true && kanV.slice(1).every(k => !k)],
+      [`familjen kan: av de vuxna bara barnets förälder (${kanF[0]!.join(', ')}), och bara ägaren och hens partner (${kanF[1]!.join(', ')})`, kanF[0]!.length > 2 && kanF[0]!.every((k, i) => k === (i === 1)) && kanF[1]!.every((k, i) => k === (i < 2))],
       [`byn äger den: alla kan (${kanB.join(', ')}), och på fyra timmar hänger den på ställningen (${lb.hanger})`, kanB.every(k => k) && lb.hanger > 0],
       [`med byns torkade rölleka intill ställningen går hen ändå till den råa (${dit}) och hämtar bara den (${slag.join(', ')})`, dit && slag.join() === 'rolleka'],
       [`ingen väljer att torka barnets rölleka gång på gång (som mest ${la.mest} val av en person på fyra timmar)`, la.mest <= 5],
