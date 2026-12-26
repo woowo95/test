@@ -703,12 +703,14 @@ const slarNere = (st: Strid, k: Kampe) => avsiktAv(st, k).nere || (!AVS[st.avsik
 // kastar k efter m, som flyr? På jakten, när m är inom räckhåll för det hen har kvar att kasta (steg 16.3.401)
 const kastarEfter = (st: Strid, k: Kampe, m: Kampe) => !!avsiktAv(st, k).byte && m.lage === 'flykt' && !!k.skott && dist(k, m) <= (VAP[k.vapen].kast?.rack ?? 0);
 // målet är någon k når (steg 16.3.477): finns det ingen väg till det hen helst tar väljer hen på samma sätt bland de andra, och den som
-// inte når någon har ingen fiende framför sig
+// inte når någon har ingen fiende framför sig. Stänger en fiende som står den enda vägen till målet, till exempel i en dörr, väljer hen på samma
+// sätt bland dem hen kommer fram till nu, som den i dörren, och finns ingen sådan väntar hen på det hen helst tar
 function valjMal(st: Strid, k: Kampe) {
-  let ejNar: Set<number> | undefined;
+  let ejNar: Set<number> | undefined, helst: Kampe | undefined;
   for (;;) {
     const m = valjBland(st, k, ejNar);
-    if (!m || nas(st, k, m, k)) return m;
+    if (!m) return helst;
+    if (nas(st, k, m, k)) { if (nas(st, k, m, k, true)) return m; helst ??= m; }
     (ejNar ??= new Set()).add(m.id);
   }
 }
@@ -749,7 +751,6 @@ const stangd = (st: Strid, k: { x: number; y: number }, x: number, y: number) =>
 // vägg (steg 16.3.477). Den k är på väg till för att lyfta upp eller dra undan är inget hinder (steg 9.5.18 och 9.5.20)
 const liggerIVagen = (k: Kampe, o: Kampe) => o !== k && o.sida === k.sida && o.lage === 'nere' && k.raddar !== o.id;
 const fallna = (st: Strid, k: Kampe): Vaj[] => st.kampar.filter(o => liggerIVagen(k, o)).map(o => ({ o, r: STRID.van }));
-const overFallen = (st: Strid, k: Kampe, x: number, y: number) => ivagenAv(st, k, x, y, liggerIVagen);
 const ivagenAv = (st: Strid, k: Kampe, x: number, y: number, vem: (k: Kampe, o: Kampe) => boolean) => st.kampar.some(o => { if (!vem(k, o)) return false; const d = Math.hypot(o.x - x, o.y - y); return d < STRID.van && d < dist(k, o) - 1e-9; });
 // fiender som står i vägen för k (inte den hen går mot, som står vid mx, my)
 const ivagen = (st: Strid, k: Kampe, mx: number, my: number) => st.kampar.filter(o => o.sida !== k.sida && iStrid(o) && Math.hypot(o.x - mx, o.y - my) > 0.01);
@@ -854,14 +855,17 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
 const nuRack = (k: Kampe) => Math.max(VAP[k.vapen].rack, k.skott && (!VAP[k.vapen].kast?.reserv || k.reserv) ? VAP[k.vapen].kast?.rack ?? 0 : 0);
 // finns det en väg från a till b förbi väggarna och vattnet, och för en kämpe också förbi de egna som fallit (de som står i vägen räknas inte,
 // för de flyttar sig)? Sökningen går från båda hållen på en gång, så att den som är instängd märks så fort den mindre ytan är genomsökt. Ligger
-// någon i vägen räcker det att k kommer till en plats där hen når b (steg 16.3.477)
-export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: number }, k?: Kampe) {
-  const ligger = k ? fallna(st, k) : [], ser = sikt(st, a.x, a.y, b.x, b.y);
+// någon i vägen räcker det att k kommer till en plats där hen når b (steg 16.3.477). nu = kommer k fram som det är just nu, också förbi de andra
+// fienderna som står?
+export function nas(st: Strid, a: { x: number; y: number }, b: { x: number; y: number }, k?: Kampe, nu?: boolean) {
+  const ligger = k ? fallna(st, k) : [];
+  if (k && nu) { const fi = ivagen(st, k, b.x, b.y); if (!fi.length) return true; for (const o of fi) ligger.push({ o, r: STRID.kropp }); } // (utan dem är svaret det förra)
+  const ser = sikt(st, a.x, a.y, b.x, b.y);
   if (ser && (!ligger.length || Math.hypot(a.x - b.x, a.y - b.y) <= nuRack(k!) || fritt(k!, b.x, b.y, ligger))) return true;
   const RUT = rutAv(st), W = Math.ceil(st.w / RUT), H = Math.ceil(st.h / RUT), cell = (p: { x: number; y: number }) => clamp(Math.floor(p.y / RUT), 0, H - 1) * W + clamp(Math.floor(p.x / RUT), 0, W - 1);
   const c0 = cell(a), c1 = cell(b);
   if (c0 === c1) return true;
-  const over = (x: number, y: number) => ligger.length > 0 && overFallen(st, k!, x, y), kant = [[c0], [c1]], i = [0, 0];
+  const over = (x: number, y: number) => ligger.some(({ o, r }) => { const d = Math.hypot(o.x - x, o.y - y); return d < r && d < dist(k!, o) - 1e-9; }), kant = [[c0], [c1]], i = [0, 0];
   if (ligger.length) {
     const rack = nuRack(k!), skjuter = rack > VAP[k!.vapen].rack; kant[1] = [];
     const prova = (x: number, y: number) => { if (x > 0 && y > 0 && x < st.w && y < st.h && !over(x, y) && !iVagg(st, x, y) && sikt(st, x, y, b.x, b.y)) kant[1].push(cell({ x, y })); };
