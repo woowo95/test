@@ -18664,6 +18664,21 @@ SCENARIER.framme = {
       ut.push([`två med budet och silver, till bybor som inte ger: ${text(silver)}, för ${silver.silver} silver`, silver.inne === 2 && silver.bytte > 0 && silver.fick === 0 && silver.silver > 0 && silver.dog === 0]);
       ut.push([`två på ett uppdrag i vår by utan mat hem: ${text(par)}; med mat nog går de hem genast (${text(parNog)})`, par.inne === 2 && par.fick > 0 && par.hemma && par.dog === 0 && parNog.inne === 0 && parNog.hemma]);
     }
+    { // handlaren hos oss: hens mat hem ligger i färdens packning. Finns ingen färd med packning (testlägets handlare) räknas den inte, och hen bryter upp när hen tänkt
+      const handlare = (pack?: Record<string, number>, test = false) => {
+        const s = SIM.cloneState(s0), vl = s.varld!, rad = nara.r.nr; vl.farder = []; delete s.handlarVantar; delete s.handlare;
+        if (test) SIM.skickaHandlare(s);
+        else { handlarenKommer(s, rad, { varor: [{ k: 'skinn', n: 8 }, { k: 'torrfisk', n: 1 }], silver: 0, sort: 'vandrande' }); const f = vl.farder.find(x => x.handlare); if (f && pack) { f.pack = pack; f.behov = { matt: 1, vatska: 1, ork: 1, fulla: 16, foder: 0 }; } }
+        setMat(s, { torrkott: 400 }); for (const p of living(s)) SIM.getRel(s, p, SIM.gastAv(s, s.handlare!.id)!).op = 40;
+        const h = s.handlare!, P = SIM.gastAv(s, h.id)!; h.fas = 'handlar'; h.gar = s.now + 2 * HOUR; h.affar = undefined; h.ko = [];
+        const saknas = SIM.gastSaknas(s, P), last0 = JSON.stringify(h.varor), dorr = h.gar;
+        SIM.gastMatSteg(s, P, 2); const orord = JSON.stringify(h.varor) === last0;
+        s.now = dorr; SIM.handelSteg(s, 2);
+        return { saknas, orord, gar: (h.fas as string) === 'gar' };
+      };
+      const prov = handlare(undefined, true), gammal = handlare(), matt = handlare({ torrkott: 60 }), tom = handlare({}), text = (x: ReturnType<typeof handlare>) => `saknar ${x.saknas}, lasten ${x.orord ? 'orörd' : 'rörd'}, ${x.gar ? 'går' : 'stannar'}`;
+      ut.push([`handlaren vars färd inte har någon packning att räkna går hem när hen tänkt, med lasten orörd (testlägets: ${text(prov)}; en färd utan packning: ${text(gammal)}), som den med mat nog (${text(matt)}); den vars packning är tom äter av sin last och stannar (${text(tom)})`, [prov, gammal, matt].every(x => x.saknas === 0 && x.orord && x.gar) && tom.saknas > 0 && !tom.orord && !tom.gar]);
+    }
     { // resenärerna i en väckt by ber byborna där
       const besok = (inst: number, tim: number) => {
         const x = paVagen(s0, vuxna.slice(0, 2), nara.q.nr, 'handel'); SIM.radNr(x.s.varld!, nara.r.nr)!.syn!.inst = inst;

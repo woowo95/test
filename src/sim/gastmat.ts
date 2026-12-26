@@ -40,10 +40,13 @@ const fardMed = (s: State, p: Person) => { const by = gastHemRad(s, p), g = p.ga
 const matI = (pack: Record<string, number>) => FOOD.reduce((a, k) => a + Math.floor(pack[k] ?? 0), 0);
 // dygnen gästen har kvar tills hen är hemma: tiden sällskapet räknat (g.hemma), annars vägen till hembyn
 const gastDygn = (s: State, p: Person) => p.gast!.hemma !== undefined ? Math.max(0, (p.gast!.hemma - s.now) / DAY) : klanById(s, p.gast!.klan)?.dygn ?? 0;
+// kom gästen med en färd vars packning inte räknas (testlägets handlare, en färd ur en äldre sparning)? Maten för vägen hem ligger i den,
+// som på hela dess väg (fardBehov går förbi en färd utan pack), och gästen äter ur sin matsack medan hen är här
+const fardUtanTal = (p: Person, f: unknown) => !f && (p.gast!.fard !== undefined || !!(GASTSORTER[p.gast!.sort] as GastSortDef).fard);
 // portionerna gästen saknar: för vägen hem, och den hen behöver nu när hen är hungrig
 export function gastSaknas(s: State, p: Person) {
   const g = p.gast!, f = fardMed(s, p), n = f ? Math.max(1, f.folk?.length ?? 1) : 1, har = f ? matI(f.pack!) : g.mat ?? 0;
-  const hem = f && g.fard !== undefined ? Math.ceil(fardSaknas(s, s.varld!, f) / n) : Math.ceil(matPerResenar() * gastDygn(s, p) - har / n - 1e-9); // färden som väntar vet sin egen väg hem
+  const hem = fardUtanTal(p, f) ? 0 : f && g.fard !== undefined ? Math.ceil(fardSaknas(s, s.varld!, f) / n) : Math.ceil(matPerResenar() * gastDygn(s, p) - har / n - 1e-9); // färden som väntar vet sin egen väg hem
   return Math.max(hem, p.hunger < KROPP.hungrig && (g.mat ?? 0) < 1 && (!f || har < 1) ? 1 : 0);
 }
 // den hungriga som kom med en färd tar en portion ur dess packning, av det som håller kortast
