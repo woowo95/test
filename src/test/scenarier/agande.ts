@@ -3197,33 +3197,42 @@ SCENARIER.trangselby = {
 };
 
 SCENARIER.rovarstrid = {
-  text: 'Striden med rövarna på kartan (steg 6.6.10, 10.1.14, rovare.ts, kartstrid.ts): striden börjar där sidorna möts, nära förrådet, och går i spelets tid, steg för steg. Den som kommer fram under striden ger sig in i den, rövarna står där striden har dem, och när den är slut skrivs rapporten i byn. Byn går i korta steg medan faran är nära, så att ett långt steg och många korta ger samma utfall.',
+  text: 'Striden med rövarna på kartan (steg 6.6.10, 10.1.14, rovare.ts, kartstrid.ts): striden börjar där sidorna möts, vid förrådet där byn väntar, och går i spelets tid, steg för steg. Den som kommer fram under striden ger sig in i den, rövarna står där striden har dem, och när den är slut skrivs rapporten i byn. Byn går i korta steg medan faran är nära, så att ett långt steg och många korta ger samma utfall.',
   kor: () => {
     const s = createState(6, START); klockan(s);
     for (const c of SIM.klanerOf(s)) c.inst = -60;
     const z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 };
+    // gänget kommer från den öppnaste sidan: är det en sjö eller tät skog i vägen går de runt eller sakta, och kommer fram en i taget eller när alla redan står i raden
+    const hinder = ([ux, uy]: number[]) => { let n = 0; for (let l = -8; l <= 15; l++) for (let t = -4; t <= 4; t++) { const x = m.x + ux * l - uy * t, y = m.y + uy * l + ux * t; if (SIM.blocked(s, x, y) || SIM.isForest(s, SIM.tileOf(x, y))) n++; } return n; };
+    const [ux, uy] = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort((p, q) => hinder(p) - hinder(q))[0], vid = (l: number) => ({ x: m.x + ux * l, y: m.y + uy * l });
     const vuxna = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill);
     for (const p of living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 };
     const [a, b, c] = vuxna;
-    for (const p of [a, b]) { Object.assign(p, SIM.freeNear(s, m.x + 0.5, m.y)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
+    for (const p of [a, b]) { Object.assign(p, SIM.freeNear(s, vid(0.5).x, vid(0.5).y)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
     // en till står en bit bort och kommer fram under striden
-    Object.assign(c, SIM.freeNear(s, m.x - 5, m.y)); c.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; c.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: c.x, ty: c.y, until: s.now + HOUR, carry: 0 };
-    for (const p of vuxna.slice(0, 3)) p.pot.mod = 14;
-    const f = rovarGang(s, 3, { x: m.x + 9, y: m.y }, { anfaller: true }); f.sedd = s.now;
-    korTills(s, () => !!SIM.flockStrid(s, f), 600);
+    Object.assign(c, SIM.freeNear(s, vid(-5).x, vid(-5).y)); c.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; c.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: c.x, ty: c.y, until: s.now + HOUR, carry: 0 };
+    for (const p of vuxna.slice(0, 3)) { p.pot.mod = 14; p.pot.styrka = Math.max(p.pot.styrka, 10); } // tre som slåss: är de för svaga mot gänget gömmer de sig, och då blir ingen strid av (Tre roller vid larm)
+    const f = rovarGang(s, 3, vid(14), { anfaller: true }); f.sedd = s.now;
+    const bort = { x: c.x, y: c.y };
+    korTills(s, () => !!SIM.flockStrid(s, f), 600, () => { if (!SIM.kartStridAv(s, c)) Object.assign(c, bort); }); // hen hålls kvar där tills striden har börjat
     const g = SIM.flockStrid(s, f), st = g?.st;
-    const borjar = !!g && a.task?.act === 'strid' && b.task?.act === 'strid' && (s.stat?.rovarStrid ?? 0) === 1 && g.st.kampar.some(k => k.sida === 1);
+    if (!g) return [['rövarna och försvararna möts, och striden börjar', false]];
+    const forst = g.st.kampar.map(k => ({ pid: k.pid, sida: k.sida, x: k.x, y: k.y })), byn = forst.filter(k => k.sida === 0), rov = forst.filter(k => k.sida === 1);
+    // där de möts: den närmaste rövaren har kommit inom ROVARE.moter från en försvarare, och platsen är vid förrådet (gänget börjar 14 rutor bort, och byn går inte ut mot det). Sedan får striden flytta sig: den som backar undan drar den med sig
+    const mots = Math.min(...rov.flatMap(r => byn.map(q => Math.hypot(r.x - q.x, r.y - q.y)))), fran = Math.min(...rov.map(r => Math.hypot(r.x - m.x, r.y - m.y)));
+    const borjar = a.task?.act === 'strid' && b.task?.act === 'strid' && (s.stat?.rovarStrid ?? 0) === 1 && mots <= SIM.ROVARE.moter;
     // samma strid med ett långt steg (300 s) och med korta (1 s): byn delar upp steget själv medan faran är nära
     const lang = cloneState(s), kort = cloneState(s);
-    let mitt = false, nara = true, slag = false, kom = false;
-    korTills(s, () => !g || !!g.st.slut, 900, () => {
-      if (!g!.st.slut) mitt = true;
-      for (const r of SIM.rovarna(s, f)) { const k = g!.st.kampar.find(q => q.pid === r.id); if (k && !g!.fri?.includes(r.id) && !['flykt', 'ger', 'borta', 'dod'].includes(k.lage) && (r.x !== k.x || r.y !== k.y || (g!.st.t < 60 && !((SIM.VAPEN[k.vapen] as { kast?: { reserv?: true } }).kast && !(SIM.VAPEN[k.vapen] as { kast?: { reserv?: true } }).kast?.reserv) && Math.hypot(r.x - m.x, r.y - m.y) > SIM.ROVARE.moter + 4))) nara = false; } // (den som skjuter eller kastar håller avståndet: gänget rustas efter hembyn, steg 15.1.153) // (den som flyr springer mot kanten, och den som backar undan drar striden med sig efter en stund)
-      if (g!.st.kampar.some(k => k.pid === c.id)) kom = true;
-      if (g!.st.logg.some(r => (r.h === 'traff' || r.h === 'miss' || r.h === 'tog') && r.a !== undefined && r.b !== undefined && g!.st.kampar.find(k => k.id === r.a)!.sida !== g!.st.kampar.find(k => k.id === r.b)!.sida)) slag = true;
+    let mitt = false, dar = true, kvar = true, slag = false, kom = false;
+    korTills(s, () => !!g.st.slut, 900, () => {
+      if (!g.st.slut) mitt = true;
+      for (const r of SIM.rovarna(s, f)) { const k = g.st.kampar.find(q => q.pid === r.id); if (k && !g.fri?.includes(r.id) && !['flykt', 'ger', 'borta', 'dod'].includes(k.lage) && (r.x !== k.x || r.y !== k.y)) dar = false; } // (den som flyr springer mot kanten)
+      for (const p of [a, b, c]) if (!g.st.slut && g.st.kampar.some(k => k.pid === p.id && k.lage === 'strid' && !k.hjalp) && p.task?.act !== 'strid') kvar = false;
+      if (!forst.some(k => k.pid === c.id) && g.st.kampar.some(k => k.pid === c.id && !k.hjalp)) kom = true;
+      if (g.st.logg.some(r => (r.h === 'traff' || r.h === 'miss' || r.h === 'tog') && r.a !== undefined && r.b !== undefined && g.st.kampar.find(k => k.id === r.a)!.sida !== g.st.kampar.find(k => k.id === r.b)!.sida)) slag = true;
     });
     const rapport = s.stridRapporter?.[s.stridRapporter.length - 1];
-    const slut = !!st?.slut && !SIM.kartStrider(s).includes(g!) && !!rapport && /rövare/.test(rapport.orsak) && rapport.vinnare === st.slut.vinnare && !SIM.kartStridAv(s, c);
+    const slut = !!st?.slut && !SIM.kartStrider(s).includes(g) && !!rapport && /rövare/.test(rapport.orsak) && rapport.vinnare === st.slut.vinnare && !SIM.kartStridAv(s, c);
     const gl = SIM.flockStrid(lang, lang.rovare!)!, gk = SIM.flockStrid(kort, kort.rovare!)!;
     for (let i = 0; i < 4; i++) SIM.step(lang, 300);
     for (let i = 0; i < 1200; i++) SIM.step(kort, 1);
@@ -3231,8 +3240,9 @@ SCENARIER.rovarstrid = {
     const utfall = (q: SIM.KartStrid) => JSON.stringify([q.st.slut, q.st.kampar.map(k => [k.lage, Math.round(k.blod * 1000)])]);
     const lika = !!gl.st.slut && !!gk.st.slut && utfall(gl) === utfall(gk);
     return [
-      ['rövarna och försvararna börjar slåss där de möts, och de står kvar i striden', borjar],
-      ['striden går steg för steg i spelets tid, och rövarna står där striden har dem, som börjar nära förrådet', mitt && nara],
+      ['rövarna och försvararna börjar slåss där de möts, och de står kvar i striden', borjar && kvar],
+      ['striden går steg för steg i spelets tid, och rövarna står där striden har dem', mitt && dar],
+      [`den börjar vid förrådet, där byn väntar (den närmaste rövaren är ${fran.toFixed(1)} rutor därifrån)`, fran <= SIM.ROVARE.moter + 4],
       ['någon slår någon på den andra sidan', slag],
       ['den som kommer fram under striden ger sig in i den', kom],
       ['striden tar slut och rapporten sparas i byn', slut],
