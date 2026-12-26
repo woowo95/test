@@ -286,3 +286,8 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run likhet` och `npm run strid` i testrundan för v549 (kämparnas gång och val av mål är ändrade: döda, flydda och hur länge striderna är). Scenarierna tradrad, overtal, anfallet, stridrorelse, hjalpavstand, intillslag, stridplats, dragundan och hamndstrid är gröna.
 - rovarstrid var grönt i 23 av 24 slumpföljder både före och efter steget. I den röda har striden flyttat sig bort från förrådet.
+
+## Steg 16.3.550 Fällningen gäller trädet som valdes
+
+- Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas bara där ett träd, sly, en stubbe eller en stam står på en ruta som inte går att stå på). Scenarierna tradbredvid, flodrest, stockval, jarnredskap och slitage är gröna.
+- I flodrest valdes trädet i husets vägg 590 gånger före steget och en gång efter. Vakten (`VALFLEST=1`) visar ändå 60 val på en timme: vården väljs om varje minut medan den väntar, en annan sak som fanns före steget.
