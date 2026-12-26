@@ -234,17 +234,16 @@ export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?
   let n = 0;
   for (const dy of [-26, -13, 0, 13, 26]) for (const dx of [-26, -13, 0, 13, 26]) {
     const x = e.x + dx, y = e.y + dy;
-    if ((dx || dy) && n < 13 && x > 2 && y > 2 && x < SIM.W - 3 && y < SIM.H - 3 && !SIM.blocked(s, x, y)) {
+    if ((dx || dy) && n < 13 && x > 2 && y > 2 && x < SIM.W - 3 && y < SIM.H - 3 && !SIM.blocked(s, x, y) && SIM.allUsable(s, { x: x + 1, y: y + 1, w: 2, h: 2, namn: '', prio: 0 })) { // lagerplatsen ligger på land, som byns egna: i sjön försöker folk bära dit saker om och om igen
       mork[y * SIM.W + x] = 20; n++;
       SIM.zonesOf(s).push({ x: x + 1, y: y + 1, w: 2, h: 2, namn: 'Ytterlagret', prio: 2 });
     }
   }
   SIM.touch(s);
-  const gor = { ...SIM.RECEPT.fackla }, mal = SIM.REDSKAPMAL.fackla;
-  let morka = 0, summa = 0, forsta = 0, nForsta = 0; const t0 = s.now;
-  try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; }
-    if (s.now - t0 > 1.5 * HOUR && s.now - t0 <= 2.5 * HOUR) { nForsta++; forsta += (s.uppsatta ?? []).length; } /* skymningen, runt klockan 19 */ }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }
-  return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), skymning: forsta / Math.max(1, nForsta), gjorda: s.stat?.facklorGjorda ?? 0, platser: n };
+  const gor = { ...SIM.RECEPT.fackla }, mal = SIM.REDSKAPMAL.fackla, fore = mal!(s); // fore: målet innan någon fackla är uppsatt
+  let morka = 0, summa = 0;
+  try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; } }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }
+  return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), gjorda: s.stat?.facklorGjorda ?? 0, brunna: s.stat?.facklorBrunna ?? 0, fore, mal: mal!(s), vill: SIM.villAv(s, 'fackla'), platser: n };
 }
 
 // steg 16.3.57: en by där elden lyser upp hela området (inga mörka platser, förrådsmålet en fackla) och en fackla i förrådet.
@@ -268,14 +267,18 @@ function treIMorkret() {
 
 SCENARIER.fackelmal = {
   lang: true,
-  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla. Steg 16.3.57: målet är minst så många som samtidigt behövde en fackla det senaste dygnet och inte fick någon (facklaBehov): när tre går ut i mörkret samtidigt och bara en får byns fackla blir målet minst tre',
+  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla där de som brunnit ut inte räknas, och de som brunnit ut höjer det byn vill ha. Steg 16.3.57: målet är minst så många som samtidigt behövde en fackla det senaste dygnet och inte fick någon (facklaBehov): när tre går ut i mörkret samtidigt och bara en får byns fackla blir målet minst tre',
   kor: () => {
-    // i skymningen: när det blivit natt har båda målen fyllt alla platser, och det som skiljer är hur fort de tänds. Två byar
-    const natter = (andra?: () => void) => [2, 5].map(fro => fackelNatt({ naver: 20 }, andra, undefined, fro)).reduce((a, b) => ({ skymning: a.skymning + b.skymning / 2, platser: b.platser, gjorda: a.gjorda + b.gjorda }), { skymning: 0, platser: 0, gjorda: 0 });
-    const ny = natter(), gammal = natter(() => { SIM.REDSKAPMAL.fackla = () => 1; });
+    // hela natten: de första facklorna brinner ut efter midnatt, och då syns om förrådet räcker till nya. Jämförs med byn före steg 16.1.5:
+    // målet en fackla, och de som brunnit ut räknas inte. Två byar, med näver till hela natten: tar den slut avgör nävern och inte målet
+    const natter = (andra?: () => void, varje?: (s: SIM.State) => void) => [2, 5].map(fro => fackelNatt({ grenar: 60, naver: 60 }, andra, varje, fro));
+    const summa = (l: ReturnType<typeof natter>, k: 'natt' | 'gjorda') => l.reduce((n, x) => n + x[k], 0);
+    const ny = natter(), gammal = natter(() => { SIM.REDSKAPMAL.fackla = () => 1; }, s => { delete s.forbruk?.['@fackla']; });
     const tre = treIMorkret();
     return [
-      [`när mörkret faller står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.skymning.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.skymning.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.skymning > gammal.skymning],
+      [`under natten står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${(summa(ny, 'natt') / 2).toFixed(1)} av ${ny[0]!.platser}, ${summa(ny, 'gjorda')} gjorda) än med målet en fackla (${(summa(gammal, 'natt') / 2).toFixed(1)}, ${summa(gammal, 'gjorda')} gjorda)`, summa(ny, 'natt') > summa(gammal, 'natt')],
+      [`innan någon fackla är uppsatt räknar målet de platser som saknar en, inte bara en till den som går ut (${ny.map(x => x.fore).join(' och ')})`, ny.every(x => x.fore > 1)],
+      [`de facklor som brunnit ut (${ny.map(x => x.brunna).join(' och ')}) gör att byn vill ha fler i förrådet än de mörka platserna och de som går ut kräver (${ny.map(x => `${x.vill} mot ${x.mal}`).join(' och ')})`, ny.every(x => x.brunna > 0 && x.vill > x.mal)],
       [`steg 16.3.57: tre går ut i mörkret samtidigt i en by där elden lyser upp hela området (förrådsmålet ${tre.fore} innan) och ${tre.fick} får byns enda fackla: målet blir minst tre (${tre.mal})`, tre.fore === 1 && tre.fick === 1 && tre.mal >= 3],
     ];
   },
