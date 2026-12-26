@@ -285,7 +285,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.477 Den som slåss står inte still framför någon hen inte når
 
 - Kör `npm run likhet` och `npm run strid` i testrundan för v549 (kämparnas gång och val av mål är ändrade: döda, flydda och hur länge striderna är). Scenarierna tradrad, overtal, anfallet, stridrorelse, hjalpavstand, intillslag, stridplats, dragundan och hamndstrid är gröna.
-- rovarstrid var grönt i 23 av 24 slumpföljder både före och efter steget. I den röda har striden flyttat sig bort från förrådet.
+- rovarstrid: provet är ändrat av en provgranskare (f7d364bf) och grönt i 140 av 140 slumpföljder. Det mäter var striden börjar, inte var den är efter en minut.
 
 ## Steg 16.3.550 Fällningen gäller trädet som valdes
 
