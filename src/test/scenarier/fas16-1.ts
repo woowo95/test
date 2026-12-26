@@ -1417,7 +1417,7 @@ SCENARIER.byandel = {
 
 SCENARIER.grannbesok = {
   lang: true,
-  text: 'Steg 16.1.141: den som vill umgås på natten kan gå hem till en vän och sitta i vännens hus, så att natten sprids över byns hus och inte bara elden. En natt i en by med tre familjehus, där en vän sitter vaken vid härden i vart och ett av husen: någon går dit och samtalar med hen, ingen går till en vän som sover, och vid lägerelden står färre än i samma by där vännerna är lika vakna men upptagna, så att ingen går på besök. Det sista räknas i valet: samma stund på natten väljer de andra vuxna i 200 omgångar, friska och utan behov, och de som väljer en plats vid lägerelden räknas',
+  text: 'Steg 16.1.141: den som vill umgås på natten kan gå hem till en vän och sitta i vännens hus, så att natten sprids över byns hus och inte bara elden. En natt i en by med tre familjehus, där en vän sitter vaken vid härden i vart och ett av husen: någon går dit och samtalar med hen, ingen går till en vän som sover, och vid lägerelden står färre än i samma by där vännerna är lika vakna men upptagna, så att ingen går på besök. Det sista räknas i valet: samma stund på natten väljer de andra vuxna i 200 omgångar, friska och utan behov, och de som går hem till en vän jämförs med vad samma person väljer i samma omgång när vännerna är upptagna',
   kor: () => {
     const rumAv = (s: SIM.State, p: SIM.Person) => { const b = SIM.bedFor(s, p); return b && SIM.roomAt(s, b.x, b.y); };
     const vuxna = (s: SIM.State) => SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
@@ -1443,25 +1443,33 @@ SCENARIER.grannbesok = {
     // valet samma stund: hur många av de andra vuxna som väljer en plats ute vid elden, och hur många som går hem till en vän
     // varje omgång är en egen kopia av byn med en egen slumpföljd, samma i båda fallen, så att besöket är den enda skillnaden
     const valet = (besok: boolean) => {
-      const N = 200; let eld = 0, hos = 0, av = 0;
+      const N = 200, eld: number[] = [], val: { hos: boolean; hemma: boolean; eld: boolean }[] = []; let av = 0; // eld: så många vid elden i varje omgång, val: vad var och en valde
       for (let n = 0; n < N; n++) {
+        const fore = val.length;
         const s = SIM.cloneState(by); klockan(s, 23); tandEld(s); s.seed += 1000 + n;
         for (const p of SIM.living(s)) { p.hunger = p.torst = p.rest = p.toa = p.warm = 1; p.social = 0.5; p.skador = p.pregnantSince = p.task = p.rngs = undefined; } // friska och utan behov
         const vanner: SIM.Person[] = [];
         for (const p of vuxna(s).sort((a, b) => a.id - b.id)) if (rumAv(s, p) && !vanner.some(v => rumAv(s, v) === rumAv(s, p))) vanner.push(p);
         for (const q of vanner) { const b = SIM.bedFor(s, q)!; q.x = b.x; q.y = b.y; q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: 'Sitter vaken vid härden', paus: true, dark: true, med: besok ? undefined : -1 }; } // med -1: upptagen
         const e = SIM.eldXY(s, s.fire), andra = vuxna(s).filter(p => !vanner.includes(p)); av = andra.length;
-        for (const p of andra) { valjIProvet(s, p); const t = p.task!; if (t.act === 'besok') hos++; else if (t.act !== 'vakt' && !SIM.roomAt(s, t.tx, t.ty) && Math.hypot(t.tx - e.x, t.ty - e.y) < 8) eld++; }
+        for (const p of andra) { valjIProvet(s, p); const t = p.task!, hos = t.act === 'besok'; const van = hos ? vanner.find(v => v.id === t.ref) : undefined; val.push({ hos, hemma: !!van && !!rumAv(s, van) && SIM.roomAt(s, t.tx, t.ty) === rumAv(s, van), eld: t.act !== 'vakt' && !SIM.roomAt(s, t.tx, t.ty) && Math.hypot(t.tx - e.x, t.ty - e.y) < 8 }); }
+        eld.push(val.slice(fore).filter(v => v.eld).length);
       }
-      return { eld: eld / N, hos: hos / N, av };
+      return { eld, val, av };
     };
     const sum = (vaken: boolean) => { const r = [0, 1, 2, 3].map(n => natt(vaken, n)); return { ...r[0]!, gast: r.find(x => x.gast)?.gast, ihop: r.some(x => x.ihop), hos: r.reduce((a, x) => a + x.hos, 0) / 4 }; };
-    const med = sum(true), utan = sum(false), valMed = valet(true), valUtan = valet(false);
+    const med = sum(true), utan = sum(false), valMed = valet(true), valUtan = valet(false), snitt = (l: number[]) => l.reduce((a, n) => a + n, 0) / l.length;
+    // besökarna, och hur många av dem som i samma omgång väljer en plats vid elden när vännerna är upptagna: det är de som saknas vid elden.
+    // Att de andra också drar om (besöket är en rad till i lotteriet) är slump åt båda hållen, större än hela skillnaden: 0,5 per omgång mot 0,05
+    const gaster = valMed.val.flatMap((v, i) => v.hos ? [valUtan.val[i]!] : []), franElden = gaster.filter(v => v.eld).length;
+    const iHuset = valMed.val.filter(v => v.hemma).length; // gästens plats är i vännens rum
+    const skillnad = valMed.eld.map((n, i) => n - valUtan.eld[i]!), mer = snitt(skillnad), osaker = Math.sqrt(snitt(skillnad.map(d => (d - mer) ** 2)) / skillnad.length);
     return [
       [`någon går hem till en av ${med.namn}, som sitter vakna i sina hus (${med.gast?.name ?? 'ingen'}; i snitt ${med.hos.toFixed(2)} gäster åt gången)`, !!med.gast],
       [`vännen och gästen samtalar (med på båda)`, med.ihop],
       [`ingen går till ${utan.namn} när de sover (${utan.gast?.name ?? 'ingen'})`, !utan.gast],
-      [`av ${valMed.av} vuxna väljer ${valMed.eld.toFixed(3)} en plats vid lägerelden när vännerna är lediga (${valMed.hos.toFixed(3)} går hem till en vän), färre än i samma by där vännerna är upptagna (${valUtan.eld.toFixed(3)})`, valMed.hos > 0 && valMed.eld < valUtan.eld],
+      [`${gaster.length} går hem till en vän i ${valMed.eld.length} omgångar (${iHuset} har platsen i vännens rum, alla ska ha det), och minst var femte av dem (${franElden}) väljer en plats vid lägerelden när vännerna är upptagna`, gaster.length > 0 && iHuset === gaster.length && franElden >= gaster.length / 5],
+      [`av ${valMed.av} vuxna väljer ${snitt(valMed.eld).toFixed(3)} en plats vid lägerelden när vännerna är lediga, inte fler än när de är upptagna (${snitt(valUtan.eld).toFixed(3)}, slumpen ${osaker.toFixed(3)} och högst två gånger den)`, mer <= 2 * osaker],
     ];
   },
 };
