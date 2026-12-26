@@ -1223,7 +1223,10 @@ samlingKrok.arbTid = (s, t) => t.phase === 'go' && startsOnArrival(t.act) ? t.ar
 // samlingen på raden id för p, med platsen raden skulle välja (kallelse.ts, steg 16.3.499)
 samlingKrok.av = (s, p, id) => {
   const r = ARBETEN.find(q => q.id === id), f = r?.samling?.fonster(s, p), v: Val = { act: 'vila', why: '', dur: 0 };
-  if (!r?.samling || !f || !r.prova({ s, p, v, a: ageOf(p, s.now), lazy: 1 - duty(s, p), light: isLight(s.now) })) return undefined;
+  if (!r?.samling || !f) return undefined;
+  const foljder = { ...p.rngs }, gar = r.prova({ s, p, v, a: ageOf(p, s.now), lazy: 1 - duty(s, p), light: isLight(s.now) });
+  p.rngs = foljder; // frågan drar ingen slump: platsen är den raden väljer när hen går dit
+  if (!gar) return undefined;
   const at = v.spot ?? p;
   return { skala: r.samling.skala(), fonster: f, spot: freeNear(s, at.x, at.y) };
 };
