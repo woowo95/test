@@ -226,7 +226,7 @@ export interface Task {
   vanda?: 1; // allt fick inte plats i bördan: det burna läggs vid platsen och hen går efter resten (hamtning.ts)
   mask?: number; // fiske: maskar på kroken till metspöet
   hal?: number; // fiske: sekunder kvar att hugga på hålet i isen (steg 2.11.3, is.ts); 0 = hålet är upphugget
-  fran?: number; // den man tar ved av till elden (stöld, behov.ts)
+  fran?: number; // ägaren man tar ved av till elden (stöld, behov.ts)
   kom?: Record<string, number>; // var materialet till bygget kom ifrån (bygg.ts)
   fron?: true; // plockar vilda frön (raden fron i valet, steg 13.8.7): räknas för sig, inte bland matens arbetare
   eldText?: true; // skälet sades vid elden: slocknar elden byts orden mot var hen är (steg.ts, steg 15.1.5)

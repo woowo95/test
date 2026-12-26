@@ -263,11 +263,12 @@ export function dampning(s: State, p: Person, om: number, val: Dampval) {
 // berätta om (bildsten.ts, steg 16.3.44): bärsärkagången är en bedrift men ingen prestation man avundas
 // `sarar` = den det gällde får veta det när ryktet når hen, och relationen till den som gjorde det minns det som något ont (steg 16.3.351)
 // `igen` = texten när någon i byn gjort eller kunnat samma sak förut (Bevis.igen, steg 16.3.471)
-interface HandelseDef { i: IntryckTyp; vikt: number; text: string; igen?: string; prestation?: true; bedrift?: true; sarar?: true }
+// `utan` = texten när ingen enskild drabbades (Bevis utan motNamn): maten i budgetens delar är ingens egen (steg 16.3.579)
+interface HandelseDef { i: IntryckTyp; vikt: number; text: string; igen?: string; utan?: string; prestation?: true; bedrift?: true; sarar?: true }
 const HDEF = {
   budbrott: { i: 'valdsam', vikt: 0.2, text: 'bröt mot ett bud som är lag' }, // steg 8.6.12
   rymning: { i: 'valdsam', vikt: 0.3, text: 'slog sönder dörren och rymde ur fängelset' }, // steg 11.12.1
-  stold: { i: 'tjuv', vikt: 0.5, text: 'stal {sak} av {om}' },
+  stold: { i: 'tjuv', vikt: 0.5, text: 'stal {sak} av {om}', utan: 'stal {sak} ur byns förråd' },
   stoldLindrig: { i: 'tjuv', vikt: 0.2, text: 'tog {sak} av {om}' }, // händer inte längre (steg 16.3.543): raden finns för minnena och runstenarna i en gammal sparad by
   boskapsstold: { i: 'tjuv', vikt: 0.6, text: 'slaktade {sak} som {om} ägde' }, // steg 9.8.12
   ranVald: { i: 'valdsam', vikt: 0.3, text: 'gick på {om} för att ta {sak}' }, // rånet (steg 3.7.17)
@@ -887,9 +888,9 @@ export function smakDrag(p: Person, acts: readonly string[]) {
 
 // ---------- att visa ----------
 // utan namnet först (mot = den det gällde, när hen ska heta något annat än sitt namn)
-export function handelseText(b: Bevis, mot = b.motNamn ?? 'någon') {
+export function handelseText(b: Bevis, mot = b.motNamn) {
   const d = HANDELSER[b.h];
-  return (b.igen && d.igen || d.text).replace('{om}', mot).replace('{sak}', b.sak ?? 'något');
+  return (b.igen && d.igen || mot === undefined && d.utan || d.text).replace('{om}', mot ?? 'någon').replace('{sak}', b.sak ?? 'något');
 }
 export function bevisText(b: Bevis, om: string) {
   return `${om} ${handelseText(b)}`;

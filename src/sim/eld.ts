@@ -147,7 +147,7 @@ export function egnaVedDygn(s: State, p: Person) {
 }
 // Elden ägs av hela byn, men veden följer ägandet: man eldar med byns och sin egen. fran = den man stjäl av (behov.ts)
 // bränslet p får elda med, räknat i ved
-export const fuelFor = (s: State, p: Person, fran?: Person) => bransle(k => takeLimit(s, k, p, fran) + (fran ? 0 : iBordan(p, k))); // med det hen bär dit
+export const fuelFor = (s: State, p: Person, fran?: number) => bransle(k => takeLimit(s, k, p, fran) + (fran !== undefined ? 0 : iBordan(p, k))); // med det hen bär dit
 // ta bränsle ur förrådet (steg 16.3.122: ordningen ur fälten i SAKER): det av tändmaterialet som är över tändningens buffert först
 // (grenarna, steg 12.1.52), sedan i bränslets ordning (bransleSlag: det torra före det blöta, och det som värmer mest först), i hela
 // saker utom det sista av en sliten hög; ger hur mycket som togs, räknat i ved. p = den som tar det: byns först, sedan sitt eget
@@ -158,12 +158,12 @@ export type Tog = Record<string, { n: number; ag: Del }>;
 const minns = (tog: Tog | undefined, k: string, n: number, d: Del | undefined) => { if (!tog || n <= 0) return; const r = tog[k] ??= { n: 0, ag: {} }; r.n += n; addDel(r.ag, d); };
 // så mycket av bränslet k som tas först, när det är tändmaterial: det som är över tändningens buffert, högst det som behövs (n i ved)
 const tandOver = (s: State, k: string, har: number, n: number) => arTand(k) ? Math.min(Math.max(0, Math.floor(har + 1e-9) - Math.ceil(tandBuffert(s, k) - 1e-9)), Math.floor(n / bransleOf(k) + 1e-9)) : 0;
-export function takeFuel(s: State, n0: number, p?: Person, ag?: Del, fran?: Person, tog?: Tog) {
-  const har = (k: string) => takeLimit(s, k, p, fran) + (fran ? 0 : iBordan(p, k));
+export function takeFuel(s: State, n0: number, p?: Person, ag?: Del, fran?: number, tog?: Tog) {
+  const har = (k: string) => takeLimit(s, k, p, fran) + (fran !== undefined ? 0 : iBordan(p, k));
   let n = n0, tot = 0, blot = 0;
   const ta = (k: string, m: number) => {
     if (m <= 1e-9) return;
-    const v = bransleOf(k), ut: Uttag = { blot: 0 }, d = use(s, p, k, m, true, fran?.id, ut);
+    const v = bransleOf(k), ut: Uttag = { blot: 0 }, d = use(s, p, k, m, true, fran, ut);
     if (ag) addDel(ag, d, v);
     minns(tog, k, m, d);
     n -= m * v; tot += m * v; blot += (SAKER[k]!.blot ? m : ut.blot) * v; // den blöta veden räknas i uttaget (lager.ts), det blöta bränslet helt
@@ -477,18 +477,18 @@ export function addFuel(s: State, p: Person, n: number, f = s.fire) {
 }
 // där p hämtar bränsle (steg 16.3.122): vid det första i bränslets ordning (bransleSlag) som p får ta ett helt av, annars det första
 // hen får ta något av (steg.ts går sedan till nästa stack hen får ta ur)
-const hamtaSlag = (s: State, p: Person, fran?: Person) => { const l = bransleSlag(); return l.find(k => takeLimit(s, k, p, fran) >= 1) ?? l.find(k => takeLimit(s, k, p, fran) > 0) ?? l[0]; };
+const hamtaSlag = (s: State, p: Person, fran?: number) => { const l = bransleSlag(); return l.find(k => takeLimit(s, k, p, fran) >= 1) ?? l.find(k => takeLimit(s, k, p, fran) > 0) ?? l[0]; };
 // är bränslet som tänds blött (steg 7.3.4 och 16.3.122)? Det första i bränslets ordning som byn har: ett blött bränsle (fältet blot),
 // eller ved som bara ligger i blöta högar
 const blottBransle = (s: State) => { const k = bransleSlag().find(q => amountOf(s, q) > 0); return !!k && (!!SAKER[k]!.blot || torrVed(s, k) <= 0); };
 // p går till förrådet efter en famn ved och sedan till elden (steg.ts), när någon tar en annans ved (stöld, behov.ts).
 // f = elden (den p hör till om ingen anges); en i taget vid varje eld
-export function fetchFuel(s: State, p: Person, why: string, fran?: Person, f = hemEld(s, p)) {
+export function fetchFuel(s: State, p: Person, why: string, fran?: number, f = hemEld(s, p)) {
   if (upptagen(s, undefined, 'elda', f.id)) return;
   const k = hamtaSlag(s, p, fran), at = fetchSpot(s, k, p, () => takeLimit(s, k, p, fran));
   avbryt(s, p); // bördan läggs ner där hen står, den försvinner inte
   p.task = { act: 'elda', phase: 'go', tx: at.x, ty: at.y, until: s.now + ELD.hamtaTim * HOUR, carry: 0, why, dark: !isLight(s.now) };
-  if (fran) p.task.fran = fran.id;
+  if (fran !== undefined) p.task.fran = fran;
   if (f.id !== undefined) p.task.ref = f.id;
 }
 // så mycket fortare än vanligt elden brinner nu, två faktorer: i regnet brinner en eld ute fortare (steg 2.11.1; en eld under
@@ -722,6 +722,6 @@ export const VED: Behov = {
   behover: (s, p) => { const f = hemEld(s, p); return p.warm < KROPP.fryser && (f.lit || emberOn(s, f)) && f.fuel < onskanPa(s, p, f).v; },
   fara: (_s, p) => p.warm < KROPP.frysdod ? 1 - p.health : 0, // man fryser ihjäl när kroppsvärmen är nästan slut, och hälsan sjunker
   // stölden: p hämtar den andras ved till elden (steg.ts räknar den när den tas). Annars hämtar den som väljs längre upp
-  anvand: (s, p, fran) => { if (fran && ageOf(p, s.now) >= ALDER.hjalper && p.task?.act !== 'sova') fetchFuel(s, p, 'Fryser och tar någon annans ved till elden', fran); return 0; },
+  anvand: (s, p, fran) => { if (fran !== undefined && ageOf(p, s.now) >= ALDER.hjalper && p.task?.act !== 'sova') fetchFuel(s, p, 'Fryser och tar någon annans ved till elden', fran); return 0; },
 };
 import { tanke } from './tankar';

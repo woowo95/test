@@ -18,8 +18,8 @@ import { chance, clamp, pickViktat, rnd } from './slump';
 import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
-import { BYN, Del, addDel, sumOf } from './egendom';
-import { agarna, amountOf, arFamilj, familjens, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
+import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
+import { agarna, amountOf, arFamilj, budgetMatKrok, familjens, farTa, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, urBordan, mayTake, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -72,7 +72,7 @@ export interface Behov {
   kvar: (s: State, p: Person) => number; // så mycket av sitt eget behåller p när hen ger till någon utanför familjen
   behover: (s: State, p: Person) => boolean; // p behöver det nu
   fara: (s: State, p: Person) => number; // hur nära döden bristen har fört p: 0 = ingen fara, 1 = död
-  anvand: (s: State, p: Person, fran?: Person) => number; // p tar och använder det (fran = stjäl av den personen); ger mängden
+  anvand: (s: State, p: Person, fran?: number) => number; // p tar och använder det (fran = stjäl av den ägaren); ger mängden
   genast?: true; // p tar det själv på en gång (äter), så ett byte prövas varje gång före byns förråd; annars när p frågar runt
 }
 
@@ -123,7 +123,7 @@ export const ATA = balans('ata', {
 });
 const portionOf = (p: Person, now: number) => ageOf(p, now) < ALDER.matBarn ? KROPP.portionBarn : 1;
 // en hel portion, eller det som finns kvar. Maten under halva skicket mättar sämre, under en fjärdedel kan man bli sjuk
-function eat(s: State, p: Person, fran?: Person) {
+function eat(s: State, p: Person, fran?: number) {
   if ((p.fasta ?? 0) > s.now && p.hunger > ATA.fastaHunger && p.warm > ATA.fastaVarm) return 0; // fastan (steg 8.5.14): kyla och svält går före
   const now = s.now, full = portionOf(p, now);
   const { n: portion, c: q, per } = takeFood(s, full, p, fran), f = KROPP.mattar / full * (q >= ATA.halvSkick ? 1 : ATA.halvSkick + q);
@@ -247,7 +247,7 @@ function behovSteg(s: State, p: Person, b: Behov, dtSec: number) {
   if (har >= b.minst) { if (b.anvand(s, p) > 0) noticeTheft(s, p, b.id); return; }
   if (desperat(s, p, b) && ran(s, p, b, dtSec)) return 'ran';
   const v = victimOf(s, p, b);
-  if (v) stole(s, p, v, b.id, b.anvand(s, p, v));
+  if (v) stulet(s, p, v.id, b.id, b.anvand(s, p, v.id));
 }
 // rån (steg 3.7.17): den som är desperat nog att stjäla och aggressiv (DELA.ranAgg) tar hellre med våld av någon i närheten
 // än ur förrådet, helst av den hen tycker minst om. Det blir ett slagsmål (strid.ts); vinner hen tar hen saken. De som såg
@@ -300,9 +300,15 @@ export function stjalSak(s: State, p: Person, k: string) {
   return stjal(s, p, DELA.materialNod) && stjal(s, p, DELA.materialNod * clamp(arbetsKrok.varde(s, k), 0, 1)); // det andra räknas bara för den som kan stjäla material alls
 }
 // ägarna som p kan stjäla av: hur mycket var och en har (n), och personen om ägaren är en levande person. En ägare av ett annat
-// slag är en rad utan q, som tycket inte räknas för
+// slag är en rad utan q, som tycket inte räknas för (budgetens delar, budget.ts)
 interface Offer { id: number; n: number; q?: Person }
-const personerna = (s: State, p: Person, har: (q: Person) => number, minst: number): Offer[] => living(s).filter(q => q !== p).map(q => ({ id: q.id, n: har(q), q })).filter(o => o.n >= minst);
+const medPerson = (s: State, o: Offer): Offer => { const q = o.id > BYN ? byId(s, o.id) : undefined; return q && alive(q) ? { ...o, q } : o; };
+// alla ägare av det som fyller behovet b där frågan ställs, utom p själv och kyrkorna: invånarna och budgetens delar (steg 16.3.579)
+function agareFor(s: State, p: Person, b: Behov): Offer[] {
+  const n = new Map<number, number>();
+  for (const k of b.slag) if (slagFinns(s, k)) for (const o of agarna(s, k)) if (o.id !== p.id && !arKyrka(o.id)) n.set(o.id, (n.get(o.id) ?? 0) + o.n * perOf(b, k));
+  return [...n].filter(([, m]) => m >= b.minst).sort(([a], [c]) => a - c).map(([id, m]) => medPerson(s, { id, n: m }));
+}
 // vem p stjäl av: helst av den hen inte tycker om, allra helst av sin ärkefiende, och oftare av den som har mycket
 function valjOffer(s: State, p: Person, o: Offer[]): Offer | undefined {
   if (!o.length) return;
@@ -310,6 +316,8 @@ function valjOffer(s: State, p: Person, o: Offer[]): Offer | undefined {
 }
 // så hungrig att p stjäl mat (boskapsstölden, steg 9.8.12: den svältande slaktar någon annans djur)
 export const desperatMat = (s: State, p: Person) => desperat(s, p, MAT);
+// ... och det finns mat att stjäla där frågan ställs: hen går dit, som till sin egen mat (ataVal i val.ts, steg 16.3.579)
+export const kanStjalaMat = (s: State, p: Person) => desperatMat(s, p) && agareFor(s, p, MAT).length > 0;
 // det p äter av familjens i förrådet är en gåva från g (steg 15.1.228), som materialet som ges (takeMaterial1)
 egendomKrok.f = (s, g, p, _k, n) => { const r = getRel(s, p, g); r.op = clamp(r.op + 1, -100, 100); minnsGava(s, g, p); count(s, 'gava_familjemat', n); };
 export const isFamily = (g: Person, m: Person) => isParent(g, m) || g.partner === m.id || isKin(g, m) || arBast(g, m); // den bästa vännen delar man med som med släkt (steg 3.1.1)
@@ -424,13 +432,22 @@ function eveningTrade(s: State, a: Person, b: Person) {
 }
 
 // är nöden så stor att p stjäl, och av vem? Ju högre empati, desto närmare döden innan man stjäl
-const victimOf = (s: State, p: Person, b: Behov) => desperat(s, p, b) ? valjOffer(s, p, personerna(s, p, q => ownFor(s, q, b), b.minst))?.q : undefined;
+const victimOf = (s: State, p: Person, b: Behov) => desperat(s, p, b) ? valjOffer(s, p, agareFor(s, p, b)) : undefined;
 // key = behovet (mat, ved) eller slaget (material). Det som tas av den egna familjen är ingen stöld
 export function stole(s: State, tjuv: Person, offer: Person, key: string, n: number) {
   if (n <= 1e-9 || arFamilj(offer, tjuv)) return;
   const st = (offer.stulet ??= []), f = st.find(x => x.av === tjuv.id && x.k === key);
   if (f) f.n += n; else st.push({ av: tjuv.id, k: key, n });
   count(s, 'stold_' + key, n); // hur mycket som stals, inte hur många gånger: lika mycket hur ofta det tas (steg 10.2.15)
+}
+// p stal n av ägaren id för behovet key. Är det en person märker hen det senare (stole). Annars, som när maten är budgetens, är ingen
+// enskild bestulen: de som ser det får intrycket tjuv, och lagen mot stöld gäller (steg 16.3.579). Det p får äta ur en matdel är ingen stöld
+export function stulet(s: State, p: Person, id: number, key: string, n: number) {
+  const { q } = medPerson(s, { id, n });
+  if (q) { stole(s, p, q, key, n); return; }
+  if (n <= 1e-9 || key === MAT.id && budgetMatKrok.f?.(s, p).includes(id)) return;
+  count(s, 'stold_' + key, n);
+  handelse(s, p, 'stold', undefined, namnOf(key));
 }
 // hur mycket n av det stulna betydde för p, 0 till 1: värdet (grundvarde, för ett behov det vanliga slaget som fyller det) gånger bristen, mot
 // DELA.stoldVarde. Bristen är som i bytet: DELA.over när p har så mycket hen vill behålla, annars 1 och upp till DELA.saknar mer ju
@@ -549,7 +566,7 @@ function takeMaterial1(s: State, p: Person, k: string, n: number, common = false
   // sist en stöld (steg 16.3.543): av ett offer i taget, valt som för maten, och det som ändå fattas ur en grav (steg 13.1.4: hela
   // saker, som läggs i förrådet som hens)
   if (rest > 1e-9 && stjalSak(s, p, k)) {
-    const b = behovMed(k), kvar: Offer[] = agarna(s, k).filter(o => o.id > BYN && o.id !== p.id && o.n > 1e-9).map(o => { const q = byId(s, o.id); return q && alive(q) ? { ...o, q } : o; });
+    const b = behovMed(k), kvar: Offer[] = agarna(s, k).filter(o => o.id > BYN && o.id !== p.id && o.n > 1e-9).map(o => medPerson(s, o)); // inte ur budgetens delar: av det delen fått tar bara delens arbeten
     for (let o = valjOffer(s, p, kvar); o && rest > 1e-9; o = valjOffer(s, p, kvar)) {
       kvar.splice(kvar.indexOf(o), 1);
       const d = use(s, p, k, Math.min(rest, o.n), common, o.id, ut), v = sumOf(d);

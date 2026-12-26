@@ -44,7 +44,7 @@ import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppL
 import { kopval, type Kopval } from './kopbuffert';
 import { matAv, matFangst, matKvot, matTur, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
-import { DELA, MAT, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
+import { DELA, MAT, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, kanStjalaMat, takeMaterial, vatskaMaterial } from './behov';
 import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richness, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
@@ -1453,10 +1453,15 @@ function hamtaVatten(s: State, p: Person, v: Val, slag: 'torst' | 'odla' = 'tors
 
 // törst (steg 2.4.1): vid vattnet, eller snö som smälts vid elden i istiden (torst.ts). false = inget vatten att nå
 function ataVal(s: State, p: Person, v: Val) {
-  if (!MAT.behover(s, p) || !harMat(s, p) || iRackhall(p.x, p.y, () => harMat(s, p))) return false;
-  const dit = narmasteMed(s, p, FOOD, undefined, (x, y) => iRackhall(x, y, () => harMat(s, p))); // den närmaste stacken där hen får ta mat
-  if (!dit) return false;
-  v.spot = dit; v.dur = VAL.ataMin * MIN; return set(v, 'ata', 'Är hungrig och går till maten');
+  if (!MAT.behover(s, p)) return false;
+  // till den närmaste stacken där hen får ta mat, och den som inte når någon men svälter så att hen stjäl till den närmaste hen kan stjäla ur (steg 16.3.579)
+  for (const [mat, why] of [[harMat, 'Är hungrig och går till maten'], [kanStjalaMat, 'Håller på att svälta ihjäl och går till andras mat']] as const) {
+    if (!mat(s, p)) continue;
+    if (iRackhall(p.x, p.y, () => mat(s, p))) return false;
+    const dit = narmasteMed(s, p, FOOD, undefined, (x, y) => iRackhall(x, y, () => mat(s, p)));
+    if (dit) { v.spot = dit; v.dur = VAL.ataMin * MIN; return set(v, 'ata', why); }
+  }
+  return false;
 }
 function dricka(s: State, p: Person, v: Val) {
   const d = drickVal(s, p);

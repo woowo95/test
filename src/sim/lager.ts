@@ -23,7 +23,7 @@ import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne 
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
-import { BYN, Del, addDel, kyrkaId, matGavaKrok, sumOf, takeOrder } from './egendom';
+import { BYN, Del, addDel, arKyrka, kyrkaId, matGavaKrok, sumOf, takeOrder } from './egendom';
 import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag } from './saker';
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet } from './sjo';
@@ -356,10 +356,10 @@ export const ownedSum = (s: State, k: string) => sumOf(agOf(s, k));
 export const villageAmount = (s: State, k: string) => Math.max(0, amountOf(s, k) - ownedSum(s, k));
 // det av slaget k som p får ta: sitt eget och byns
 export const mayTake = (s: State, p: Person, k: string) => ownsAmount(s, p, k) + villageAmount(s, k);
-// det av slaget k som får tas: den personens (fran, stöld), annars p:s eget och byns, annars allt
+// det av slaget k som får tas: ägarens (fran, stöld), annars p:s eget och byns, annars allt
 // det av slaget k som någon tro äger (steg 10.3.17)
 export const kyrkornas = (s: State, k: string) => { const d = agOf(s, k); let n = 0; if (d) for (const o in d) if (+o < BYN) n += d[o]; return n; };
-export const takeLimit = (s: State, k: string, p?: Person, fran?: Person) => fran ? ownsAmount(s, fran, k) : p ? mayTake(s, p, k) : amountOf(s, k) - kyrkornas(s, k);
+export const takeLimit = (s: State, k: string, p?: Person, fran?: number) => fran !== undefined ? ownsId(s, fran, k) : p ? mayTake(s, p, k) : amountOf(s, k) - kyrkornas(s, k);
 // allt p äger i förrådet, per slag (i den ordning slagen först har ägare bland stackarna, som förut)
 // hela förrådet också när frågan ställs inom räckhåll (iRackhall): agOf räknar då bara stackarna där, och ett slag som
 // bara ligger utom räckhåll gav inga ägare (kraschen i lagens röst, steg 12.1.229)
@@ -465,9 +465,9 @@ function cleanDel(s: State, a: Stack) {
   let sum = 0;
   for (const o in d) {
     // en tro (kyrkaId, id under noll) äger tills den dör ut (releaseOwner, steg 10.3.17); det någon bar åt en tro som dött ut
-    // blir byns när det läggs ner, som det en död bar. Budgetens delar (id under -1000000) äger så länge budgeten finns
-    const q = +o <= BYN ? undefined : byId(s, +o), tro = +o < BYN && +o > -1000000 ? s.tron?.find(t => kyrkaId(t.id) === +o) : undefined;
-    const borta = +o >= BYN ? !q || !alive(q) : +o > -1000000 && (!tro || tro.slut !== undefined);
+    // blir byns när det läggs ner, som det en död bar. Budgetens delar (id från BUDGET_BAS och neråt) äger så länge budgeten finns
+    const q = +o <= BYN ? undefined : byId(s, +o), tro = arKyrka(+o) ? s.tron?.find(t => kyrkaId(t.id) === +o) : undefined;
+    const borta = +o >= BYN ? !q || !alive(q) : arKyrka(+o) && (!tro || tro.slut !== undefined);
     if (borta || !(d[o] > 1e-9)) delete d[o]; else sum += d[o];
   }
   if (sum > a.n + HEL) { const ks = Object.keys(d); heltFordelat(ks.map(o => d[o]), a.n).forEach((m, i) => { d[ks[i]] = m; if (!(m > 0)) delete d[ks[i]]; }); }
@@ -1160,7 +1160,7 @@ function setTools(s: State, k: string, n: number) {
   s.ting = tingOf(s).filter(t => t.c > 1e-6);
 }
 export function setStock(s: State, m: Record<string, number>) { for (const k in m) setAmount(s, k, m[k]); }
-// p tar n mat ur förrådet: sitt eget och byns, eller (fran, stöld) den personens. Ger hur mycket som åts, skicket och hur
+// p tar n mat ur förrådet: sitt eget och byns, eller (fran, stöld) den ägarens. Ger hur mycket som åts, skicket och hur
 // mycket av varje slag (näringen, naring.ts)
 // Maten väljs med en poäng per stack (steg 15.1.207, Förvaring och färskhet): hur mycket den mättar efter skicket (samma kurva
 // som eat, ATA.halvSkick), gånger det den ger av det p saknar (bristen, steg 2.6.2), gånger hur fort den ruttnar vägt efter
@@ -1231,11 +1231,11 @@ function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: stri
 }
 // den mat p tar först, med samma poäng som takeFood: det som bärs till bordet (HAMTAS.maltid, steg 12.1.56)
 export const forstaMat = (s: State, p: Person) => bastaMat(s, p, matPoang(s, p), k => farTa(s, p, k) >= 1)?.k;
-export function takeFood(s: State, n: number, p?: Person, fran?: Person) {
+export function takeFood(s: State, n: number, p?: Person, fran?: number) {
   let got = 0, cw = 0, delar: number[] | undefined; const per: Record<string, number> = {}; // budgetens matdelar hämtas en gång per måltid
   const tag = (k: string, v: number, poang?: (a: Stack) => number) => {
-    const r = takeOwn(s, k, v, p, false, fran?.id, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
-    if (p && !fran) for (const o in r.ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && r.ag[o] > 1e-9) matGavaKrok.f(s, g, p, k, r.ag[o]); } // familjens mat (steg 15.1.228)
+    const r = takeOwn(s, k, v, p, false, fran, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
+    if (p && fran === undefined) for (const o in r.ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && r.ag[o] > 1e-9) matGavaKrok.f(s, g, p, k, r.ag[o]); } // familjens mat (steg 15.1.228)
     return r.n;
   };
   if (!p) { for (const k of FOOD) { if (n - got <= 1e-12) break; const v = Math.min(n - got, takeLimit(s, k, p, fran)); if (v > 1e-12) tag(k, v); } return { n: got, c: got > 0 ? cw / got : 1, per }; }
@@ -1244,10 +1244,10 @@ export function takeFood(s: State, n: number, p?: Person, fran?: Person) {
   for (let i = 0; i < 16 && n - got > 1e-12; i++) {
     const b = bastaMat(s, p, poang, k => !slut.has(k));
     if (!b) break;
-    const k = b.k, hand = fran ? 0 : iBordan(p, k);
-    const v = Math.min(n - got, amountOf(s, k) + hand, (!fran ? farTa(s, p, k) : takeLimit(s, k, p, fran)) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
+    const k = b.k, hand = fran !== undefined ? 0 : iBordan(p, k);
+    const v = Math.min(n - got, amountOf(s, k) + hand, (fran === undefined ? farTa(s, p, k) : takeLimit(s, k, p, fran)) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
     const fick = v > 1e-12 ? tag(k, v, poang) : 0;
-    if (!fran && budgetMatKrok.f) for (const o of delar ??= budgetMatKrok.f(s, p)) { // sedan ur en matdel som ger p mat
+    if (fran === undefined && budgetMatKrok.f) for (const o of delar ??= budgetMatKrok.f(s, p)) { // sedan ur en matdel som ger p mat
       if (n - got <= 1e-12) break;
       const m = Math.min(n - got, ownsId(s, o, k));
       if (m <= 1e-12) continue;

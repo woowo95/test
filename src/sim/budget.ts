@@ -16,7 +16,7 @@ import { kronikaBer } from './historik';
 import { MATERIAL, bitsOf, husById } from './byggnad';
 import { bitSaknar } from './bygg';
 import { troshusAv, troshusSaknar } from './troshus';
-import { kyrkaId } from './egendom';
+import { BUDGET_BAS, kyrkaId } from './egendom';
 import { budgetMatKrok, fromByn, ownsId, releaseOwner } from './lager';
 import { FOOD } from './saker';
 import { kroppensMat } from './ekonomi';
@@ -149,7 +149,7 @@ export const budgetVill = (s: State, p: Person, id: string) => fjardedel(BUDGET[
 // lönen en del är skyldig, i hela silver (lon.ts sätter den)
 export const budgetLonKrok: { f: (s: State, del: string) => number } = { f: () => 0 };
 // varje del äger det den fått som en egen ägare i förrådet, långt under kyrkornas (kyrkaId)
-export const budgetId = (id: string) => -1000000 - BUDGET_LIST.indexOf(id);
+export const budgetId = (id: string) => BUDGET_BAS - BUDGET_LIST.indexOf(id);
 export const budgetNu = (s: State): BudgetDel[] => (lagGaller(s, 'skatt') && s.budget?.delar) || [];
 export const delAv = (s: State, id: string) => budgetNu(s).find(d => d.id === id);
 // procenten: viktens del av summan
@@ -159,7 +159,7 @@ export const budgetFor = (s: State, b?: Bit) => b && budgetNu(s).find(d => BUDGE
 // det av slaget k som delen bygget hör till fått (lägg till det man får ta)
 export const budgetAv = (s: State, b: Bit | undefined, k: string) => { const d = budgetFor(s, b); return d ? Math.floor(ownsId(s, budgetId(d), k) + 1e-9) : 0; };
 // det ingen längre ska ha: delarna släpper det de fått, och det blir byns
-export const BUDGET_KVAR = -1000000 - 999; // maten ingen matdel fått ligger kvar till nästa år
+export const BUDGET_KVAR = BUDGET_BAS - 999; // maten ingen matdel fått ligger kvar till nästa år
 // budgetens ägare: delarna och det som ligger kvar (vakten i kor.ts)
 export const budgetAgare = () => [...BUDGET_LIST.map(budgetId), BUDGET_KVAR];
 export const budgetSlapp = (s: State) => { for (const id of BUDGET_LIST) releaseOwner(s, budgetId(id)); releaseOwner(s, BUDGET_KVAR); };
