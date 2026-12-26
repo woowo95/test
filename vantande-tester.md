@@ -266,6 +266,17 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
 
+## Sex scenarier är röda sedan före 16.3.558
+
+Röda på samma rader på 46ef83e1 (före steget) och på 34d80570 (efter det), med samma tal utom i nattsomn, så de hör inte till steget. Orsakerna är inte utredda, utom för hamndstrid. Följ felen till systemen innan nästa publicering från grenen.
+
+- `rovarhus`: gänget går inte inom några minuter.
+- `redskapsvarde` (16.3.314): byn som saknar kläder väver inte (0 slag vid vävstolen på tolv timmar).
+- `facklaeld` (16.3.206): ingen av 500 väljer att sätta upp en fackla i den mörka byn, och vakten larmar för att en bybo väljer att bränna samma lerkruka 200 gånger på en timme.
+- `nattsomn` (16.1.140): någon är ute och jagar klockan 02 (två före steget, en efter).
+- `hamndstrid` (16.3.376): ingen av 20 snabba kommer undan. Rött med rätta, se raden om provet ovan.
+- `ifarten` (16.3.379): den som flyr griper en yxa också bredvid en vaken kämpe, och raden om när ingen försvarare är nära är också röd.
+
 ## Scenariot grannbesok är rött sedan före 16.3.558
 
 - Rött på samma rad med samma tal på 46ef83e1 (före steget) och efter det: vid lägerelden står 1,20 i snitt över fyra nätter, mot 1,07 i byn där vännerna är upptagna och ingen går på besök. Provet är bybornas nattbesök hos vänner (16.1.141), inte gäster från andra byar. Orsaken är inte utredd. Följ felet till systemet innan nästa publicering från grenen.
