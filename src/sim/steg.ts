@@ -60,7 +60,7 @@ import { addTool, harReceptVatten, redskapIHanden, taReceptVatten, tidyTools, ur
 import { kvEffekt } from './kvalitet';
 import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
 import { needLadder, noticeTheft, atAvBordan, stole, takeMaterial, getable, ataPortion, brukTimme } from './behov';
-import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, barSlag, bordSlag, carryKind, fetchSpot, helaIBordan, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt, farTaHand } from './lager';
+import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, barSlag, bordSlag, carryKind, fetchSpot, helaIBordan, load, pickUp, placeTools, sakerPaGolvet, loadOf, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt, farTaHand } from './lager';
 import { FOOD, SAKER, bransleSlag, isFood, isTool, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGBRIST, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
@@ -1305,8 +1305,9 @@ function vidElden(s: State, p: Person, at: { x: number; y: number }) {
 }
 // hemma med bördan: den läggs i förrådet. Det som bärs hem i arbete för byns förråd mot lön blir byns (steg 10.5.9)
 function hemMedLast(s: State, p: Person, tk: Task) {
+  const gav = loadOf(tk); // det turen gav är hela bördan, också det hen äter av den
   atAvBordan(s, p, tk); // den som är hungrig och inget har äter först (steg 16.3.593)
-  storeLoad(s, tk, p.x, p.y, tk.lon === 'forradet' ? BYN : p.id);
+  storeLoad(s, tk, p.x, p.y, tk.lon === 'forradet' ? BYN : p.id, gav);
   passetKlart(s, p, tk);
 }
 // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt

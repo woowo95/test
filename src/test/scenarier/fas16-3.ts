@@ -1776,13 +1776,25 @@ SCENARIER.fulltlagermat = {
       let ute = 0; for (let i = 0; i < 40; i++) { p.task = undefined; SIM.chooseTask(s, p); const t = p.task as SIM.Task | undefined; if (t && EFTER_MAT.test(t.why ?? '')) ute++; }
       const z = SIM.zoneOf(s); p.x = z.x + 0.5; p.y = z.y + z.h + SIM.LAGER.bredvid + 1.5; const fore = SIM.amountOf(s, 'bar');
       p.task = { act: 'samla', phase: 'back', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, items: { bar: 10 }, why: '', dark: false } as SIM.Task;
-      for (let i = 0; i < 20 && p.task?.phase === 'back'; i++) SIM.step(s, 1);
-      return { ute, matt: p.hunger - hunger, inne: SIM.amountOf(s, 'bar') - fore, kvar: SIM.stacksOf(s).filter(q => q.k === 'bar').reduce((n, q) => n + q.n, 0) };
+      delete s.matHem; delete s.hemburet; for (let i = 0; i < 20 && p.task?.phase === 'back'; i++) SIM.step(s, 1);
+      return { gav: s.matHem?.['samla']?.bar ?? 0, varde: s.hemburet?.['samla'] ?? 0, ute, matt: p.hunger - hunger, inne: SIM.amountOf(s, 'bar') - fore, kvar: SIM.stacksOf(s).filter(q => q.k === 'bar').reduce((n, q) => n + q.n, 0) };
     };
     const f1 = fattig(0.15), f0 = fattig(1);
     // maten ute: samma by med och utan djur som ligger utanför ett fullt lager
     const vaxer = (ute: number) => { const s = fulltLagerBy('sten'), z = SIM.zoneOf(s); if (ute) SIM.laggPaRutan(s, 'vilt', ute, z.x + z.w + 14, z.y); for (let h = 0; h < 24; h++) { SIM.matUtanPlats(s); s.now += SIM.HOUR; } const rutor = () => sum(SIM.zonesOf(s).map(q => q.w * q.h)), r0 = rutor(); SIM.planLager(s); return { f: SIM.utanForlustNu(s), r: rutor() - r0 }; };
     const v0 = vaxer(0), v1 = vaxer(60);
+    // samma mängd mat bredvid lagret (i ringen runt det) och utanför förrådet, lagret fullt: förlusten per timme vid temp, och behovet efter ett dygn när det är varmt eller frost ute
+    const dit = (k: string, ute: boolean) => {
+      const s = fulltLagerBy('sten'), z = SIM.zoneOf(s), d = SIM.LAGER.bredvid, ruta = SIM.rutaOf(k); let n = 2 * ruta;
+      if (ute) SIM.laggPaRutan(s, k, n, z.x + z.w + 14, z.y);
+      else for (let y = z.y - d; y < z.y + z.h + d; y++) for (let x = z.x - d; x < z.x + z.w + d; x++) if (n > 0 && SIM.zoneAt(s, x, y) < 0 && SIM.isStored(s, x, y) && !SIM.blocked(s, x, y) && !s.stackar!.some(a => a.x === x && a.y === y)) { s.stackar!.push({ k, n: ruta, c: 1, x, y }); n -= ruta; }
+      SIM.changed(s); return s;
+    };
+    const hogar = (s: SIM.State, k: string) => SIM.utanPlatsSkadas(s).filter(a => a.k === k);
+    const vager = (k: string, ute: boolean, temp: number) => { const s = dit(k, ute); return { n: sum(hogar(s, k).map(a => a.n)), f: sum(hogar(s, k).map(a => SIM.forlustPerTim(s, a, temp))) }; };
+    const behov = (ute: boolean, ok: (t: number) => boolean) => { const s = dit('vilt', ute); for (let h = 0; h < 24 * 28 && !Array.from({ length: 24 }, (_, i) => SIM.temperature(s, s.now + i * SIM.HOUR)).every(ok); h++) s.now += SIM.HOUR; const t = SIM.temperature(s); s.utanPlats = undefined; for (let h = 0; h < 24; h++) { SIM.matUtanPlats(s); s.now += SIM.HOUR; } return { t, f: SIM.utanForlustNu(s) }; };
+    const par = ['vilt', 'bar', 'braxkott'].flatMap(k => [-10, 5, 15, 22].map(temp => ({ k, temp, in: vager(k, false, temp), ut: vager(k, true, temp) })));
+    const arstid = [(t: number) => t > 5, (t: number) => t < -2].map(ok => ({ in: behov(false, ok), ut: behov(true, ok) }));
     return [
       [`i de fem följderna började ${x.map(q => q.fulla).join(', ')} jakter efter mat när inget fällt djur fick plats hemma (av ${x.map(q => q.borjar).join(', ')})`, sum(x.map(q => q.borjar)) > 0 && x.every(q => q.fulla === 0)],
       [`jakten tog ${x.map(q => q.jakt.toFixed(0)).join(', ')} minuter, i snitt ${snitt(x.map(q => q.jakt)).toFixed(0)} (före 16.3.580: 1232)`, snitt(x.map(q => q.jakt)) <= 1232],
@@ -1793,6 +1805,9 @@ SCENARIER.fulltlagermat = {
       [`utan mat och med annat på varje ruta i lagerplatserna går ${garSvalt}, och på två timmar åt de ${a.atit.toFixed(0)} portioner (mättnaden ${a.hunger.toFixed(2)})`, garSvalt > 0 && a.atit > 0],
       [`där all plats är tagen och maten är någon annans går den hungriga som inget har ut efter mat (${f1.ute} av 40 val) men inte den mätta (${f0.ute}). Hemma äter hen av de tio bären hen bär (mättnaden ${f1.matt >= 0 ? '+' : ''}${f1.matt.toFixed(2)}, ${f1.kvar} bär kvar; den mätta äter inget, ${f0.kvar} kvar) och resten får ingen plats (${f1.inne} i förrådet)`, f1.ute > 0 && f0.ute === 0 && f1.matt > 0.1 && f1.kvar < 10 && f0.kvar === 10 && f1.inne === 0],
       [`maten som ligger ute för att den inte får plats gör behovet av ett större lager större (${v0.f.toFixed(3)} mot ${v1.f.toFixed(3)} i värde per timme), och lagret växer med ${v1.r} rutor (${v0.r} utan)`, v1.f > v0.f && v1.r > v0.r],
+      [`samma mat väger tyngre utanför förrådet än bredvid ett fullt lager, i värme och i frost (${par.map(q => `${q.k} ${q.temp}°: ${q.in.f.toFixed(3)} mot ${q.ut.f.toFixed(3)}`).join(', ')})`, par.every(q => q.in.n > 0 && q.in.n === q.ut.n && q.ut.f > q.in.f)],
+      [`och behovet av ett större lager blir större efter ett dygn (${arstid.map(q => `från ${q.in.t.toFixed(0)}°: ${q.in.f.toFixed(3)} mot ${q.ut.f.toFixed(3)}`).join(', ')})`, arstid[0]!.in.t > 5 && arstid[1]!.in.t < -2 && arstid.every(q => q.in.t === q.ut.t && q.in.f > 0 && q.ut.f > q.in.f)],
+      [`turen räknas efter hela bördan, också bären hen äter genast (${f1.gav.toFixed(0)} portioner och ${f1.varde.toFixed(2)} i värde; den som inget åt ${f0.gav.toFixed(0)} och ${f0.varde.toFixed(2)})`, f1.gav === 10 && f0.gav === 10 && f1.varde > 0 && Math.abs(f1.varde - f0.varde) < 1e-9],
     ];
   },
 };

@@ -1451,9 +1451,9 @@ export const utanPlatsSkadas = (s: State) => [...overflow(s), ...matUteUtanPlats
 // platsen), så den väger in i behovet av ett större lager. Maten över lyxmålet ligger ute för att byn har nog, och är inget behov
 const matUteUtanPlats = (s: State) => { const ute = summa(s).ute.filter(a => isFood(a.k) && a.n > 0 && garAttNa(s, a)); return ute.length && FORRADSMAL.mat.nu(s) < lyxmal(s, 'mat') ? ute : []; };
 // vad högen a förlorar per timme där den ligger, i grundvärde: skicket den tappar (som slitaget räknar det, wearAt och wearMult)
-// gånger värdet. Det som ligger utanför förrådet har byn ingen nytta av: ingen kan äta det (steg 16.3.593). Hela värdet är då förlorat över LAGER.uteDygn,
-// så det väger tyngre än det som ligger bredvid lagret
-export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * (isStored(s, a.x, a.y) ? wearAt(a.k, wearMult(s, a.x, a.y), true, temp) : 1 / (24 * LAGER.uteDygn));
+// gånger värdet. Det som ligger utanför förrådet har byn dessutom ingen nytta av: ingen kan äta det (steg 16.3.593). Då läggs hela värdet delat på
+// LAGER.uteDygn till det som ruttnar, så samma hög väger tyngre där än bredvid lagret i all väderlek
+export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * (wearAt(a.k, wearMult(s, a.x, a.y), true, temp) + (isStored(s, a.x, a.y) ? 0 : 1 / (24 * LAGER.uteDygn)));
 // Varje timme räknas högarna och förlusten, och medlet över de senaste dygnen (LAGER.utanDygn) är behovet: v högar (förrådshuset,
 // byggnader.ts) och f grundvärde per timme (lagret, lagerBehov i byggplan.ts)
 export function matUtanPlats(s: State) {
@@ -1718,11 +1718,12 @@ export function arbetetGav(s: State, act: Act, all: Record<string, number>) {
   let v = 0; for (const k in all) v += all[k] * grundvarde(k);
   if (v > 0) (s.hemburet ??= {})[act] = (s.hemburet[act] ?? 0) + v;
 }
-export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN) {
+// gav: vad turen gav när hen redan ätit av bördan (hemMedLast i steg.ts); annars bördan som den är
+export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN, gav = loadOf(t)) {
   aterlagt(s, t);
   const all = loadOf(t), at = x !== undefined ? { x: Math.floor(x), y: Math.floor(y!) } : undefined;
-  matHem(s, t, all); // vad turen efter mat gav (mattimme.ts, steg 15.1.212)
-  arbetetGav(s, t.act, all);
+  matHem(s, t, gav); // vad turen efter mat gav (mattimme.ts, steg 15.1.212)
+  arbetetGav(s, t.act, gav);
   if ((all.virke ?? 0) > 1e-9) count(s, 'virkeBuret', all.virke); // virket som burits hem: släden prövas fram av den som ofta bär virke (steg 10.10.2)
   const fo = t.ting?.map(id => tingOf(s).find(g => g.id === id)).find(g => g && SAKER[g.k]?.fordon);
   if (fo) { count(s, `fordonTur_${fo.k}`); count(s, 'fordonTur'); if (fo.djur !== undefined) count(s, 'dragdjurTur'); count(s, 'fordonSaker', Object.values(all).reduce((n, v) => n + v, 0)); } // turerna med kälken och det den drog (steg 10.10.2)
