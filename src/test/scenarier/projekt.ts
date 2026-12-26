@@ -306,8 +306,8 @@ SCENARIER.verktygvantar = {
       } finally { SIM.slumpSkift.n = n0; }
     };
     const N = [0, 1, 2, 3, 4], med = N.map(n => prov(n, 40)), utan = N.map(n => prov(n, 0));
-    // utan djur: vikten är de mätta timmarna gånger den sparade delen gånger tidVarde, som före steget; och med djur mer
-    const vikt = (djur: number, tim: number) => { const { s } = slaktby(djur); s.arbTim = { ...s.arbTim, slakta: tim }; return SIM.redskapVikt(s, 'kniv'); };
+    // utan djur: vikten är de mätta timmarna gånger den sparade delen gånger tidVarde, som före steget; och med djur mer: djurens rad i VANTAR
+    const vikt = (djur: number, tim: number) => { const { s } = slaktby(djur); s.arbTim = { ...s.arbTim, slakta: tim }; return Math.max(SIM.redskapVikt(s, 'kniv'), ...SIM.redskapVantar(s).filter(q => q.k === 'djur slakta' && q.redskap.includes('kniv')).map(q => q.v)); };
     const v0 = vikt(0, 0), v2 = vikt(0, 2), v40 = vikt(40, 0), v80 = vikt(80, 0);
     // en till av samma sort i samma timme i en större by: bara klockans rad efter ett redskap går (bristEfterBygge), och ingen ny timme.
     // Byns del av värdet: med omtanken 1 minus utan omtanke
