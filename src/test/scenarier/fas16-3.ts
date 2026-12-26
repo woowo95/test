@@ -15104,16 +15104,15 @@ SCENARIER.tradrad = {
     {
       const DX = 60, DY = 40, vagg = (x: number, y: number) => { const rx = Math.floor(x), ry = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || rx >= DX && rx <= DX + 8 && Math.abs(ry - DY) <= 4 && (rx === DX || rx === DX + 8 || Math.abs(ry - DY) === 4) && !(rx === DX && ry === DY); };
       const rackv = (k: SIM.Kampe) => SIM.VAPEN[k.vapen].rack, avst = (a: SIM.Kampe, b: SIM.Kampe) => Math.hypot(a.x - b.x, a.y - b.y), star = (k: SIM.Kampe) => k.lage === 'strid' && !k.ligger && !k.bocker && !k.hugger;
-      // fast läge: k är ute efter den som står längst in (Kampe.jagar), och den i dörren står inom räckhåll. Hen slår den i dörren, och när den fallit går hen in till den andra
+      // fast läge: k är ute efter den som står längst in (Kampe.jagar), och den i dörren står inom räckhåll. Hen slår den i dörren, och när vägen är fri (den i dörren har fallit eller tryckts undan) går hen in till den andra
       const fast = FRO.map(f => {
-        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, DX + 0.5, DY + 0.5, { fart: 0 }), m(2, 0, DX + 3.5, DY + 0.5, { fart: 0, pid: 2 }), m(3, 1, DX - 0.4, DY + 0.5, { jagar: 2 })] }, f), [dorr, inne, k] = st.kampar as [SIM.Kampe, SIM.Kampe, SIM.Kampe];
-        k.mal = 2; dorr.mal = 3; inne.st.mod = 20;
-        let forst = Infinity, in2 = false, foll = false;
-        SIM.iVarlden({ vagg }, () => { for (let i = 0; i < 4000 && !st.slut && k.lage === 'strid'; i++) { SIM.stridSteg(st); if (dorr.lage !== 'strid' && k.lage === 'strid' && inne.lage === 'strid') { foll = true; if (k.mal === 2) in2 = true; } } });
-        for (const h of SIM.slagen(st)) if (h.fran === 3 && h.mot === 1) forst = Math.min(forst, h.t);
-        return { forst, in2, foll };
-      }), sen = Math.max(...fast.map(r => r.forst)), foll = fast.filter(r => r.foll);
-      ut.push([`den som går mot någon inne i huset slår den som står i dörren och stänger vägen, i åtta av åtta (senast efter ${sen} s), och går sedan mot den där inne (${foll.filter(r => r.in2).length} av ${foll.length})`, sen <= 10 && foll.length > 0 && foll.every(r => r.in2)]);
+        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, DX + 0.5, DY + 0.5, { fart: 0, spel: 'hem' }), m(2, 0, DX + 3.5, DY + 0.5, { fart: 0, pid: 2, spel: 'hem' }), m(3, 1, DX - 0.4, DY + 0.5, { jagar: 2, st: { styrka: 16, uthallighet: 16, mod: 20, smidighet: 14, skicklighet: 16 } })] }, f), [, inne, k] = st.kampar as [SIM.Kampe, SIM.Kampe, SIM.Kampe];
+        k.mal = 2;
+        SIM.iVarlden({ vagg }, () => { while (!st.slut && k.lage === 'strid' && inne.lage === 'strid') SIM.stridSteg(st); });
+        const forsta = (mot: number) => SIM.slagen(st).find(h => h.fran === 3 && h.mot === mot)?.t ?? Infinity;
+        return { dorr: forsta(1), inne: forsta(2) };
+      }), sen = Math.max(...fast.map(r => r.dorr));
+      ut.push([`den som går mot någon inne i huset slår den som står i dörren och stänger vägen, i åtta av åtta (senast efter ${sen} s), och slår den där inne först när vägen är fri (${fast.filter(r => r.inne < Infinity).length} av åtta)`, sen <= 10 && fast.every(r => r.inne > r.dorr) && fast.filter(r => r.inne < Infinity).length >= 6]);
       // hela strider vid huset: tre utanför mot tre som håller dörren, alla med yxa och fria att gå. Ingen har en fiende inom räckhåll medan hen själv vill åt en annan som hen inte når
       const hela = Array.from({ length: 24 }, (_, i) => {
         const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, DX + 0.5, DY + 0.5), m(2, 0, DX + 2.5, DY - 0.5), m(3, 0, DX + 2.5, DY + 1.5), m(4, 1, DX - 4, DY - 1), m(5, 1, DX - 4, DY + 0.5), m(6, 1, DX - 4, DY + 2)].map(k => ({ ...k, fly: { x: k.sida ? 2 : W - 2, y: k.y } })) }, i + 1), sedan = new Map<number, number>();
