@@ -128,28 +128,25 @@ Kvar från 16.1:
 
 ## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
-- verkstad: provgranskaren sa nej till att ändra provet. Byn plockar isär slöjdbänken och står sedan utan i ett år eller mer, eftersom bänken är nästan inget värd. Rättas i 16.3.548 på r163-prov; bokhylla prövas i samma steg.
+- Likheten på omgång 2 (d81efbf6, 720 timmar): by 3 (med resa), 5 och 9 är lika. By 7 är inte körd (nästan två timmar) och körs på den sista omgången före testrundan, liksom `npm run strid`.
 - forsoning (kortet b16-3-forsoning): väntar på Björns svar.
 - stridplats: grön sedan 16.3.477 (37b67352). Provet är ändrat av en provgranskare: den som är på väg till sin nästa motståndare räknas inte som långt från den, men den som står still eller går av och an gör det.
 - Från alla korta på ce12ee93 (1 476 gröna, 17 röda). Fyra var fel uppställda och är rättade (stanga, kista, helskala, karrad), och djurethalls var ett fel i spelet som är rättat. Kvar, jämfört med f4bd5176 (före r163-kunskap) i fyra andra slumpföljder:
-  - kudde: röd i alla följder efter r163-kunskap (den fjärde hann inte klart), grön i alla före. Täcket och kudden görs inte på 72 timmar (tre dygn, tre år i spelet).
-  - linstart: röd i den vanliga och 2 av 4 andra, grön i alla före.
-  - verkstadshylla: röd i den vanliga och 1 av 4 andra, grön i alla före.
   - tradorr: sämre med r163-kunskap. Röd i 8 av 9 slumpföljder efter (dc38a171), i 4 av 9 före. Vargarna vid den stängda dörren.
-  - utlager: sämre med r163-kunskap. Röd i 4 av 6 slumpföljder efter, grön i alla 6 före. Fröna hinner inte till utlagret på 24 timmar.
-  - stalle: sämre med r163-kunskap. Röd i 2 av 6 slumpföljder efter, grön i alla 6 före. En som samtalar går i bilden.
-  - flagga: röd efter r163-kunskap, grön före: byn skördar vejden men väver inget baner inom 72 timmar. Vaktens larm i provet är borta sedan eae8972b.
   - brinner och forsonsed: slump, röda i den vanliga följden men gröna i fyra andra. Före var de röda i den vanliga, och forsonsed dessutom i 1 av 4 andra.
-- kalkesten: rött i ungefär hälften av slumpföljderna, också före ihopslagningen 97b129ed. Byn bygger hus och trägolv och lägger ingen sten. Utreds i 16.3.595.
-- aterbygge (raden om den fattiga byns lagerplatser): rött med rätta, provgranskaren sa nej till att ändra det. En väckt by minns inte lagerrutorna vid stationerna och i husen. Rättas i 16.3.597.
+  - Gröna i den vanliga slumpföljden under omgång 2, men inte körda i andra följder än: kudde, linstart, verkstad, verkstadshylla, utlager, stalle och flagga. De var slumpkänsliga förut: blir ett rött i testrundan, kör `npm run foljder` på det före och efter 97b129ed.
+- kalkesten: rött i ungefär hälften av slumpföljderna, också före ihopslagningen 97b129ed. Byn bygger hus och trägolv och lägger ingen sten. Byggs i 16.3.595.
 - handlarlast: rött med rätta i en del slumpföljder. Handlarens karta kommer ur intet. Rättas i 16.3.600.
-- resbrist: rött i 2 av 4 slumpföljder. I en av dem dödas den enda som känner till målet av en björn. Provets uppställning rättas (16.3.557).
+- resbrist: rött i 2 av 4 slumpföljder. I en av dem dödas den enda som känner till målet av en björn. Provets uppställning rättas (16.3.557). Efter 16.3.552 är också raden om säckarna röd i den vanliga följden: byn utan ryktet om målet syr lika många säckar (2) som den med. Den är grön på r163-kunskap ensam, så följderna före och efter 16.3.552 jämförs på ihopslagningen.
+- lyxplats: raden om att arbetet för veden börjar vid platsen är röd efter 16.3.552 (0 mot 0). Den räknar få händelser (1 till 8 på r163-kunskap ensam), så det kan vara slump. Jämförs i följder på samma sätt som resbrist.
+- baner: rött i 3 av 4 slumpföljder på omgång 2, på gränsen på tre dygn. En provgranskare avgör om gränsen är fel.
+- lagerminne: rött med rätta. En väckt by kan ha en buske på en ruta som var röjd, och då hamnar högen bredvid. Rättat i 7aa4c17d på r163-relation, kommer i omgång 3.
+- fulltlagermat: slumpkänsligt. Ett nytt prov är provgranskat och kommer i omgång 3 (05019271 på r163-relation).
+- vapenhot: rött också före 16.3.593 och 16.3.598 (e9ebc596). Den hotade byn gör vapen men jagar och fiskar ändå, och raden om byn i fred faller också. Inte utrett.
 - framme: rött i 3 av 4 slumpföljder. Provet räknar också mat till andra gäster än färdens. Provet rättas (16.3.558).
-- grannbesok, bartombyar, facklaeld, rovarhus, fyndprat och rovartest: röda i den vanliga eller någon annan slumpföljd. Rättade och granskade, men inte inne än: de kommer i nästa ihopslagning. I rovarhus var det spelet: en rövare gick fram och tillbaka för alltid vid någon som stod i vägen.
 - hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
 
-- hamndstrid (16.3.376): rött med rätta, provgranskaren sa nej till att ändra det. Steget säger att en snabb ibland kommer undan, men med yxor, som byarnas gäng har sedan 16.3.269, kom 0 av 200 undan ur striden; de höggs ihjäl på flykten efter 50–80 sekunder. Utan yxor kom 4–8 av 40 undan. Flykten i strid.ts ska utredas (motorchatten har striden): farten, slagen mot den som springer och förföljandet.
-- kravsredskap: slumpkänsligt. Med 16.3.540 (10cf7592) är den vanliga följden och frö 2 och 6 gröna. I frö 3 görs spaden inte inom 96 timmar (fyra dygn, fyra år i spelet). Raden om kolmilan är röd i frö 3–5, men den räknar med en myr med malm som finns på kartan i frö 1 och prövar troligen inget när också den kartan byts.
+- kravsredskap: slumpkänsligt, och rött i den vanliga följden på omgång 2: spaden görs efter 88 timmar och gropen hinner inte grävas inom 96 (fyra dygn, fyra år i spelet). Jämförs i följder före och efter 16.3.552. Med 16.3.540 (10cf7592) var den vanliga följden och frö 2 och 6 gröna. I frö 3 görs spaden inte inom 96 timmar (fyra dygn, fyra år i spelet). Raden om kolmilan är röd i frö 3–5, men den räknar med en myr med malm som finns på kartan i frö 1 och prövar troligen inget när också den kartan byts.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
 
 ## Fasens Balans: iakttagelser från provgranskningen
