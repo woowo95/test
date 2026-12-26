@@ -185,6 +185,7 @@ export interface Task {
   brand?: 'hamta' | 'bar'; kalla?: number; // tända: på väg efter en brand till elden kalla (-1 = lägerelden), eller bär den till eldstaden (steg 10.6.12)
   phase: 'go' | 'do' | 'back'; // på väg dit, arbetar där, på väg hem med det som bärs
   tx: number; ty: number; // platsen man går till och arbetar på
+  ruta?: number; // rutan arbetet gäller (trädet, slyet, stammen, stubben), när den inte går att stå på och man står på en annan (steg 16.3.550, arbetsRuta i mark.ts)
   until: number; // tiden då uppgiften är slut (ms)
   vantar?: boolean; // den som står emot rövarna väntar in de andra (true) eller möter gänget (false) (steg B.17, rovare.ts)
   carry: number; // det som bärs, i enheten som handlingens `ger` anger

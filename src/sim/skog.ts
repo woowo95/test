@@ -6,7 +6,7 @@ import { freeTools, ledigtTing } from './agande';
 import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
 import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
-import { groundOf, isForest, tileOf } from './mark';
+import { arbetsRuta, groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
@@ -138,7 +138,7 @@ export function slySpot(s: State, p: Person): { x: number; y: number; i: number;
   return bb >= slyBrist(s) ? hinder ?? strak() : strak() ?? hinder;
 }
 // rutorna där någon annan än utom håller på att röja sly
-const rojs = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'rojaSly').map(q => tileOf(q.task!.tx, q.task!.ty)));
+const rojs = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'rojaSly').map(q => arbetsRuta(q.task!)));
 function strakSly(s: State, p: Person) {
   const g = groundOf(s), st = straken(s), taken = rojs(s, p);
   let best = -1, bd = Infinity;
@@ -164,7 +164,7 @@ export function slyRojt(s: State, x: number, y: number) {
   count(s, 'slyRojt');
 }
 // rutorna där någon annan än utom håller på att fälla ett träd
-export const fellingTiles = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'falla').map(q => tileOf(q.task!.tx, q.task!.ty)));
+export const fellingTiles = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'falla').map(q => arbetsRuta(q.task!)));
 // närmaste vuxna träd att fälla, helst i skogskanten nära byn (p väljer med sin egen slumpföljd)
 const LUND_R = 4; // så många rutor runt en helig plats är den heliga lunden (budet, steg 8.6.6)
 export function treeSpot(s: State, taken: Set<number>, p: Person): { x: number; y: number } | undefined {
