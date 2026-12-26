@@ -16440,7 +16440,7 @@ function jaktProv(fro: number, art: 'varg' | 'bjorn', allaBar = false) {
   for (let i = 0; i < 150; i++) {
     SIM.step(s, 2);
     for (const [j, q] of barare.entries()) { if (q.task !== fore[j === 0 ? 0 : 1] && Math.hypot(q.x - hem.x, q.y - hem.y) < 3) hemma.add(q.id); if (q.task?.act === act && hemma.has(q.id)) gick.add(q.id); }
-    if (i < 60) sov &&= sover.task === fore[3]; else if (i === 60) sover.task = undefined; else if (sover.task?.act === act) ut2.vaknade = sov;
+    if (i < 5) sov &&= sover.task === fore[3]; else if (i === 5) sover.task = undefined; else if (sover.task?.act === act) ut2.vaknade = sov;
   }
   return { ...ut2, hem: hemma.size, gick: gick.size };
 }
