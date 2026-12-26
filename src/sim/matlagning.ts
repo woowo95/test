@@ -7,7 +7,7 @@ import type { Act } from './handlingar';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
 import { Del, addDel } from './egendom';
-import { amountOf, harTillHands, iHelaForradet, put, ruttnarForst, skickAv, use } from './lager';
+import { amountOf, harTillHands, iBordan, iHelaForradet, put, ruttnarForst, skickAv, use } from './lager';
 import { satKo } from './stationfalt';
 import { grundvarde } from './varde';
 import { STATION, Station, isKlar, kanGoras, stationFor, stationerOf, stationFull } from './stationer';
@@ -22,7 +22,7 @@ import { INGREDIENSER, KATEGORIER, Kategori, Maltidsniva, RATT, RATT_HUVUD, RATT
 import { type Ting, tingOf, vattenI } from './agande';
 import { temperature } from './vader';
 import { roofed } from './byggnad';
-import { getable, takeMaterial } from './behov';
+import { getable, getable1, takeMaterial } from './behov';
 import { ELDSTATIONER, stationBrinner, rokVed } from './stationseld';
 import { bakKrok, rokKrok } from './stationseldkrok';
 import { knows } from './teknik';
@@ -82,7 +82,9 @@ export const ravaraPoang = (s: State, p: Person | undefined, k: string, n = amou
 // det som grillas nu: råvaran med högst poäng av dem det finns tillräckligt av (gränssnittet visar den på spettet)
 // den troende kocken grillar inte det tron förbjuder (steg 10.3.16)
 // hand = vid grillen: det hen bär dit och det som ligger inom räckhåll (steg 11.1.74)
-export const grillVara = (s: State, p?: Person, hand = false) => { let b: Ratt | undefined, bv = 0; for (const r of RATTER) { if ((hand && p ? harTillHands(s, p, r.ra) : amountOf(s, r.ra)) < MATLAG.min || p && matAvstar(s, p, r.ra)) continue; const v = ravaraPoang(s, p, r.ra); if (!b || v > bv) { b = r; bv = v; } } return b; };
+// p = den som grillar: bara det hen får ta räknas, samma fråga som hämtningen ställer (kanFa i hamtning.ts, steg 16.3.571)
+const grillFar = (s: State, p: Person | undefined, k: string) => p ? getable1(s, p, k) : amountOf(s, k);
+export const grillVara = (s: State, p?: Person, hand = false) => { let b: Ratt | undefined, bv = 0; for (const r of RATTER) { if ((hand && p ? harTillHands(s, p, r.ra) : grillFar(s, p, r.ra)) < MATLAG.min || p && matAvstar(s, p, r.ra)) continue; const v = ravaraPoang(s, p, r.ra); if (!b || v > bv) { b = r; bv = v; } } return b; };
 // p kan grilla: byn har grillen, elden brinner, det finns något att grilla och ingen annan grillar
 export const kanGrilla = (s: State, p: Person) => kanGoras(s, 'grilla', p) && eldForst(s, p, 'grilla').ok && !!grillVara(s, p) && !!stationFor(s, 'grilla', p); // en grill rymmer sin arbetare (steg 10.2.5)
 // kön vid grillen (KO, steg 16.3.159): det råa som ruttnar innan byn hinner äta det (ruttnarForst i lager.ts), och av det den del
@@ -95,7 +97,7 @@ satKo({ grilla: s => {
   return n / MATLAG.timme * 60;
 } });
 // hur länge ett pass vid grillen varar
-export const grillTid = (s: State, p?: Person) => { const r = grillVara(s, p); return Math.min(MATLAG.maxTim * HOUR, (r ? amountOf(s, r.ra) / MATLAG.timme : 0) * HOUR + MATLAG.passExtra * MIN); };
+export const grillTid = (s: State, p?: Person) => { const r = grillVara(s, p); return Math.min(MATLAG.maxTim * HOUR, (r ? grillFar(s, p, r.ra) / MATLAG.timme : 0) * HOUR + MATLAG.passExtra * MIN); };
 // så stor del av maten p bränner
 export const brannDel = (p: Person) => MATLAG.brann * clamp(1 - (p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1);
 
@@ -121,7 +123,7 @@ export function grilla(s: State, p: Person, hours: number) {
 }
 const GRILL = 'grill:'; // arbetet mot nästa grillade bit (p.delar)
 // det grillaren hämtar till grillen (HAMTAS, hamtning.ts): råvaran, så mycket som hinns i passet
-export const grillHamtas = (s: State, p: Person, tk: Task) => { const r = grillVara(s, p), n = r ? Math.ceil(Math.min(amountOf(s, r.ra), (tk.until - s.now) / HOUR * MATLAG.timme) - 1e-9) : 0; return n > 0 ? { [r!.ra]: n } : undefined; };
+export const grillHamtas = (s: State, p: Person, tk: Task) => { const r = grillVara(s, p), n = r ? Math.ceil(Math.min(grillFar(s, p, r.ra), (tk.until - s.now) / HOUR * MATLAG.timme) - 1e-9) : 0; return n > 0 ? { [r!.ra]: n } : undefined; };
 // kockens hand (steg 9.6.4): en skicklig kock ger maten en liten humörhöjning. Varje slag av lagad mat i förrådet minns hur
 // skicklig kocken var (s.kockHand, medelvärdet efter mängden), och den som äter den får tanken (behov.ts)
 export function kockensHand(s: State, p: Person, k: string, n: number) { handI(s, k, clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1), n, amountOf(s, k) - n); }
@@ -299,13 +301,19 @@ export const arHallbar = (k: string) => [...TORKAS, ...ROKAS, ...SYRAS].some(r =
 export const hallbarMat = (s: State) => { let n = 0; for (const k of new Set([...TORKAS, ...ROKAS, ...SYRAS].map(r => r.blir))) if (SAKER[k]?.mat !== undefined) n += Math.floor(amountOf(s, k) + 1e-9); return n; };
 export function resMatVill(s: State) { let n = 0; for (const [t, m] of s.resMatBehov ?? []) if (t > s.now - DAY) n = Math.max(n, m); return Math.ceil(n - 1e-9); }
 export const resMatBrist = (s: State) => Math.max(0, resMatVill(s) - hallbarMat(s));
+// det råa p kan hänga upp, högst n saker: det byn har över av det p får ta (getable1: sitt eget och byns, som när det hämtas).
+// Valet (kanTorka), passets tid (torkTid) och hämtningen (torkHamtas) frågar samma sak: är allt någon annans finns inget att göra
+function torkTar(s: State, p: Person, k: TorkSlag, n: number) {
+  let kan = n, over = ratOver(s, k);
+  const av: Record<string, number> = {};
+  for (const r of TORK_RAD[k].rader()) { const m = Math.floor(Math.min(kan, overAv(s, r.ra, over), getable1(s, p, r.ra)) + 1e-9); if (m < 1) continue; av[r.ra] = m; kan -= m; if (!ejMat(r.ra)) over -= m; }
+  return av;
+}
 // det som hämtas till torkställningen eller rökeriet (HAMTAS, hamtning.ts): det råa som får plats och hinns hängas upp i passet
-export function torkHamtas(s: State, tk: Task, k: TorkSlag = 'tork') {
+export function torkHamtas(s: State, p: Person, tk: Task, k: TorkSlag = 'tork') {
   const ts = torkarna(s, k);
   if (!ts.length) return undefined;
-  let kan = (tk.until - s.now) / HOUR * TORK.timme, plats = ts.reduce((n, t) => n + TORK.rymd - hangtSumma(t), 0), over = ratOver(s, k);
-  const av: Record<string, number> = {};
-  for (const r of TORK_RAD[k].rader()) { const n = Math.floor(Math.min(kan, plats, overAv(s, r.ra, over), amountOf(s, r.ra)) + 1e-9); if (n < 1) continue; av[r.ra] = n; kan -= n; plats -= n; if (!ejMat(r.ra)) over -= n; }
+  const av = torkTar(s, p, k, Math.min((tk.until - s.now) / HOUR * TORK.timme, ts.reduce((n, t) => n + TORK.rymd - hangtSumma(t), 0)));
   return Object.keys(av).length ? av : undefined;
 }
 // byn vill ha mer torkad mat inför vintern: inför och under istiden, och den torkade och rökta maten räcker kortare än TORK.vinterDygn
@@ -339,17 +347,19 @@ export function torkBrist(s: State) {
 // kön vid de torkande stationerna (KO, steg 16.3.159): det som är klart att ta ner och det råa som finns över, oavsett platsen,
 // i minuter efter hur mycket som hängs upp eller tas ner i timmen
 satKo(Object.fromEntries(Object.entries(TORK_RAD).map(([k, r]) => [r.act, (s: State) => { const a = torkArbete(s, k as TorkSlag, true); return (a.ner + (a.over >= TORK.min ? a.over : 0)) / TORK.timme * 60; }])));
-// p kan torka: byn har ställningen, något är klart att ta ner eller det finns rått över och plats, och ingen annan gör det
+// så mycket av det råa som ska upp (torkArbete) som p kan hänga upp
+const uppAv = (s: State, p: Person, k: TorkSlag, upp: number) => upp >= TORK.min ? Object.values(torkTar(s, p, k, upp)).reduce((a, n) => a + n, 0) : 0;
+// p kan torka: byn har ställningen, något är klart att ta ner eller det finns rått över som p får ta och plats, och ingen annan gör det
 export function kanTorka(s: State, p: Person, k: TorkSlag = 'tork') {
   const act = TORK_RAD[k].act;
   if (!kanGoras(s, act, p) || !stationFor(s, act, p)) return false; // en ställning rymmer sin arbetare (steg 10.2.5)
   const a = torkArbete(s, k);
-  return a.ner > 1e-6 || a.upp >= TORK.min || !!ELDSTATIONER[k] && rokVed(s, p, k, t => torkKvar(s, t, k));
+  return a.ner > 1e-6 || uppAv(s, p, k, a.upp) >= TORK.min || !!ELDSTATIONER[k] && rokVed(s, p, k, t => torkKvar(s, t, k));
 }
 // så många timmar det tar innan allt som hänger i stationen t (av slaget k) har torkat eller röks klart (steg 10.2.85)
 const torkKvar = (s: State, t: Station, k: TorkSlag) => Math.max(0, ...(t.tork ?? []).map(q => (torkDygn(k, q.k) * DAY - tidAv(s, q, k)) / HOUR));
 // hur länge ett pass vid ställningen varar
-export const torkTid = (s: State, k: TorkSlag = 'tork') => { const a = torkArbete(s, k); return Math.min(TORK.maxTim * HOUR, (a.ner + a.upp) / TORK.timme * HOUR + 5 * MIN); };
+export const torkTid = (s: State, p: Person, k: TorkSlag = 'tork') => { const a = torkArbete(s, k); return Math.min(TORK.maxTim * HOUR, (a.ner + uppAv(s, p, k, a.upp)) / TORK.timme * HOUR + 5 * MIN); };
 
 // torka i hours timmar: först ner det som är klart, sedan upp med det råa som finns över, ställning för ställning
 export function torka(s: State, p: Person, hours: number, k: TorkSlag = 'tork') {
@@ -371,7 +381,8 @@ export function torka(s: State, p: Person, hours: number, k: TorkSlag = 'tork') 
     let plats = TORK.rymd - hangtSumma(t);
     for (const r of RAD) {
       if (kan <= 1e-9 || plats <= 1e-9) break;
-      const n = Math.min(kan, plats, overAv(s, r.ra, over), harTillHands(s, p, r.ra));
+      // det hen bar hit valdes ur överskottet när det hämtades: det räknas inte om för att det ligger i händerna och inte i förrådet (steg 16.3.571)
+      const n = Math.min(kan, plats, Math.max(overAv(s, r.ra, over), iBordan(p, r.ra)), harTillHands(s, p, r.ra));
       if (n <= 1e-6) continue;
       const vems = use(s, p, r.ra, n), sist = h[h.length - 1];
       if (sist && sist.k === r.ra && s.now - sist.t < HOUR) { sist.n += n; sist.ag = addDel(sist.ag ?? {}, vems); }

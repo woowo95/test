@@ -1767,7 +1767,7 @@ export function kastat(s: State, p: Person, v: string, d: number, x: number, y: 
   if (wearTool(s, p, v, r() * KAST.slit)) return 'trasig';
   // det som kastas blir ett ting på marken där det landade (steg 8.7.4); det ligger som allt annat utanför lagret och bärs in
   // det som kastades är det hen höll i handen; annars hens eget som inte bärs på ryggen
-  const t = toolsOf(s, v).find(q => q.hos === p.id && q.bar === undefined) ?? toolsOf(s, v).find(q => q.agare === p.id && q.bar === undefined && q.x === undefined) ?? toolsOf(s, v).find(q => q.hos === undefined && q.x === undefined);
+  const t = toolsOf(s, v).find(q => q.hos === p.id && q.bar === undefined) ?? toolsOf(s, v).find(q => q.agare === p.id && q.bar === undefined && q.x === undefined && q.lass === undefined) ?? toolsOf(s, v).find(q => q.hos === undefined && q.x === undefined && q.lass === undefined); // inte det någon annan bär i sin börda
   const at = freeNear(s, Math.floor(x) + 0.5, Math.floor(y) + 0.5); // det landar där något kan ligga: inte i en vägg eller i vattnet
   if (t) { t.hos = undefined; t.lass = undefined; t.vid = undefined; t.x = Math.floor(at.x); t.y = Math.floor(at.y); count(s, 'kastLigger'); enPerRuta(s); ingetIElden(s); } // på en upptagen ruta i lagret får det en egen plats
   return undefined;

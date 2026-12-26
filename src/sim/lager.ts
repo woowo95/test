@@ -975,7 +975,7 @@ const minus = (ag: Del | undefined, d: Del | undefined) => { if (!ag) return ag;
 let laggsBlot = false;
 // uttaget svarar hur mycket av veden som var blöt (steg 12.1.241): den som tar ger ett Uttag, och takeOwn lägger till den blöta
 // veden den tog ur stackarna (och ur det någon bär, efter hur blött det är) där (takeFuel i eld.ts, hamtat i hamtning.ts)
-export interface Uttag { blot: number; hela?: boolean; torr?: boolean } // hela: det som tas bärs bort i hela saker (hämtningen), så ägarnas påbörjade delar ligger kvar; torr: bara ur de torra högarna (det som ska vara torrt, Hamtas.torr i hamtning.ts)
+export interface Uttag { blot: number; hela?: boolean; torr?: boolean; exakt?: boolean } // exakt: bara slaget självt, inte det som kan användas i stället (Hamtas.exakt); hela: det som tas bärs bort i hela saker (hämtningen), så ägarnas påbörjade delar ligger kvar; torr: bara ur de torra högarna (det som ska vara torrt, Hamtas.torr i hamtning.ts)
 // bördan t fick g ved till, varav b blöt: så stor del av veden hen bär som är blöt
 export function vedIBordan(t: Task, had: number, g: number, b: number) { if (g > 0) t.blotVed = Math.min(1, ((t.blotVed ?? 0) * had + b) / (had + g)); }
 // högen som flyttas (ingetIElden, steg 12.1.208): en ny hög får dess väta och torkning
@@ -1149,6 +1149,12 @@ export function familjens(s: State, p: Person, k: string) {
   const d = agOf(s, k); let n = 0;
   if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && (q.partner === p.id || isKin(q, p))) n += d[o]; }
   return n;
+}
+// den i familjen vars mat av slaget k p tar när varken hen själv eller byn har någon hel (måltiden vid bordet, HAMTAS.maltid): den som har mest
+export function familjensMat(s: State, p: Person, k: string): number | undefined {
+  if (mayTake(s, p, k) >= 1) return undefined;
+  const d = agOf(s, k) ?? {}, av = Object.keys(d).map(Number).filter(o => d[o] >= 1 && o > BYN && o !== p.id).filter(o => { const q = byId(s, o); return !!q && alive(q) && (q.partner === p.id || isKin(q, p)); });
+  return av.length ? av.reduce((a, o) => d[o] > d[a] ? o : a) : undefined;
 }
 // den mat p får äta: sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228)
 const matKan = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);

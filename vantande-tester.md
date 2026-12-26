@@ -110,3 +110,11 @@ Kvar från 16.1:
 ## Steg 16.3.79 Det stora porträttet i personens ruta är 128 punkter i mobilen (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
+
+Till v549, ur körningarna före v548:
+- I byarna 32677 och 40596 byter hus funktion mellan verkstad och näringshus 42 och 40 gånger på 25 dygn (25 år i spelet), mot 0–3 gånger i de andra fyra (`npm run hus -- 6 25` på 9e83231b0). Det är inte undersökt om det är samma hus som byter fram och tillbaka. Är det det, saknar valet av funktion minne.
+- "Letar efter flinta" valdes 228 gånger på en timme av Viik i by 4 på liten karta (120 × 120, `korBy(4, 8)`), dygn 5,5, på 8e99ea973 med hämtningens och frösamlingens rättningar inne men inte spjutets och plankornas. Det kom inte igen när också de var inne, och orsaken är inte undersökt. Vakten "väljer om" i korBy larmar om det händer i testbyarna, och då stoppar det v548.
+- Köpare och säljare väljer om ofta i handeln (by 4634, dygn 25–29: Osbjörn och Uan, "Hämtar varor att sälja", som mest 81 val på en timme, under vaktens gräns 100). Spåra och rätta i v549.
+- Försöket med en teknik (`forsokKlar` i src/sim/teknik.ts) förbrukar det material som ligger inom räckhåll oavsett ägare, också för den som aldrig tar av andra. Fanns före v548. Rättas i v549.
+- Den som gömmer sig vid elden när det är trångt (`glesPlats` i src/sim/trangsel.ts) kan få en plats på andra sidan vattnet: spridningen runt elden frågar inte om vägen. Bara läst. Rättas i v549.
+- Larmen i facit på 7e25d1584 (by 1, 1511 och 4634, 50 dygn), till v549: köpa och sälja (`handla`) valdes som mest ungefär 144 gånger på en timme i by 1 (Bjefrid, dygn 42,6) och 109 i by 4634 (Osbjörn dygn 24,6, Bjehild dygn 47,7), bygga ungefär 119 i by 4634 (Bjehild, dygn 17,4), och Ira stod i en vägg en gång när hen vallade (by 4634, dygn 34,0). Kända och med egna steg: samla (16.3.565) som mest 172 (by 1511, dygn 25,0) och bära (16.3.566) som mest 5 870 (by 4634, dygn 18,0). Gränsen är 100. Facit är inte sparat förrän de är rättade.

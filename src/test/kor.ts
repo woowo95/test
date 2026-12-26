@@ -12,7 +12,7 @@ import { forLangtArbete, personTakt } from '../sim/tider';
 import { utanFardighet } from '../sim/kunna';
 import { utanBruk } from '../sim/behov';
 import { forLangaInstruktioner } from './instruktioner';
-import { nivaFel } from '../sim/val';
+import { nivaFel, valVakt } from '../sim/val';
 import { ihaligt } from './ihaligt';
 import { MALL, utanForm } from '../sim/folk';
 import { halMin, halVakt, islagt } from '../sim/is';
@@ -39,7 +39,7 @@ export const DOK_KB = 256;
 
 // ack: det som räknas under körningen och inte står i byn, så att flera körningar efter varandra kan läggas ihop (delby.ts, steg 9.2.17)
 export interface Ack { hunger: number; humor: number; humorN: number; lit: number; steg: number; vintermat: number; vinterved: number }
-export interface Resultat { seed: number; n: Nyckeltal; vakter: string[]; s: State; ack: Ack }
+export interface Resultat { seed: number; n: Nyckeltal; vakter: string[]; kanda: string[]; s: State; ack: Ack } // kanda: slingorna i OMVAL_KANDA, som skrivs ut men inte larmar
 
 // fran: kör vidare en by som redan finns (t.ex. en inläst sparfil, scenariot sparning) i stället för en ny by med seed
 // hålet i isen hör inte till arbetet att hämta vatten (steg 12.1.37): vakten drar av den tid hålet tog när arbetet började,
@@ -47,6 +47,10 @@ export interface Resultat { seed: number; n: Nyckeltal; vakter: string[]; s: Sta
 const halVid = new WeakMap<object, number>();
 halVakt.lyss = (t, min) => { halVid.set(t, min); };
 export const halTidVid = (s: State, p: Person, t: object) => halVid.get(t) ?? halMin(s, p, (t as { tx?: number }).tx ?? p.x, (t as { ty?: number }).ty ?? p.y);
+const OMVAL = 100; // så många gånger får samma person välja samma handling på en timme innan vakten larmar
+// slingorna som rättas i egna steg: vakten skriver ut dem, men larmar först över sitt tak. Bärandet hade som mest 6 260 val på en timme i
+// v547. Steget som rättar en slinga tar bort dess rad, och utan rader är vakten helt skarp
+const OMVAL_KANDA: Partial<Record<string, { steg: string; tak: number }>> = { samla: { steg: '16.3.565', tak: 300 }, bara: { steg: '16.3.566', tak: 7000 } };
 export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => void, fran?: State): Resultat {
   const okanda = okandaBalans();
   if (okanda.length) throw new Error(`BALANS: inget balanstal heter ${okanda.join(', ')} (se npm run talen)`);
@@ -61,6 +65,19 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   gangVakt.lyss = (s, p, rutor, mork) => { const t = gangLangsam(s, p, rutor, mork); if (t) larm('långsam gång', () => t); };
   // inget svävar (steg 11.1.77): den som tar något ur en stack står vid den
   uttagVakt.lyss = (_s, p, k, _n, x, y) => { if (p && svavar(p, x, y)) larm('svävar', () => `${p.name} (${p.task?.act ?? 'ingen uppgift'}) tog ${k} ${Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y).toFixed(0)} rutor bort`); };
+  // ingen väljer om samma sak om och om igen (by 1511 i facit före v548: någon valde att torka 2 700 gånger på en timme och fick inget
+  // gjort). Per person och handling i varje timme i verkligheten; den som vårdar väljer om ungefär 60 gånger i timmen, oftast av allt
+  const val0 = valVakt.lyss, valda = new Map<string, number>(), omvalda = new Map<string, { n: number; text: string }>(); let valTimme = -1;
+  valVakt.lyss = (b, p, fore) => {
+    val0?.(b, p, fore);
+    if (b !== s || !p.task) return;
+    const h = Math.floor(s.now / HOUR), k = `${p.id}:${p.task.act}`;
+    if (h !== valTimme) { valTimme = h; valda.clear(); }
+    const n = (valda.get(k) ?? 0) + 1; valda.set(k, n);
+    const act = p.task.act, kand = OMVAL_KANDA[act], tak = kand?.tak ?? OMVAL;
+    if (n > tak) larm('väljer om', () => `${p.name} valde ${act} mer än ${tak} gånger på en timme`);
+    else if (kand && n > OMVAL) { const m = omvalda.get(act); if (!m) omvalda.set(act, { n, text: `dag ${dag()}, ${p.name}` }); else m.n = Math.max(m.n, n); }
+  };
   const lagerkoll0 = { pa: LAGERKOLL.pa, n: LAGERKOLL.n }; // ställs tillbaka sist, så att ett scenario som kör en by inte lämnar vakten på
   LAGERKOLL.pa = true; LAGERKOLL.fel.length = 0; // förrådets minne per slag och rutnätet jämförs med nyräknade (steg 12.1.186)
   const sedda = new WeakSet<object>(); // arbetena som vakten för arbetstiderna redan sett (steg 9.2.63)
@@ -126,6 +143,8 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
     forraAlder = ai;
   }
   lyssnaPaTexter(undefined);
+  valVakt.lyss = val0;
+  const kanda = [...omvalda].map(([act, m]) => `${act} (${OMVAL_KANDA[act]!.steg}), som mest ${m.n} gånger på en timme, första gången ${m.text}`);
   const st = s.stat ?? {};
   const n: Nyckeltal = {
     pop: living(s).length,
@@ -150,7 +169,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   };
   const vakter = [...fel].map(([typ, f]) => `${typ} (${f.n} ggr), första: ${f.forsta}`);
   Object.assign(LAGERKOLL, lagerkoll0); LAGERKOLL.fel.length = 0;
-  return { seed, n, vakter, s, ack: { hunger, humor, humorN, lit, steg, vintermat, vinterved } };
+  return { seed, n, vakter, kanda, s, ack: { hunger, humor, humorN, lit, steg, vintermat, vinterved } };
 }
 
 // fler vakter efter varje steg: det som bara får finnas hos levande och sådant som håller ihop byn. De tunga körs en gång

@@ -21,7 +21,9 @@ import { Act, larmAvbryter, motFara, spanar, synhallAv, vaken } from './handling
 import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
-import { findPath } from './vag';
+import { findPath, gangbar, nasbara } from './vag';
+import { isKost, isNiva } from './is';
+import { stationRutor } from './stationer';
 import { addTo, amountOf, avbryt, foodOf, zoneOf } from './lager';
 import { anseende, handelse, horLarm, larma, larmNu } from './rykten';
 import { KOTTSLAG, SAKER, sakNamn, viktOf } from './saker';
@@ -319,13 +321,29 @@ export const vargarNara = (s: State, p?: Person) => flockarna(s).some(f => f.gor
 // den som inte kan slåss (barnen, de för gamla och de för svaga, vuxenKan i rovare.ts): samma förlager som mot rövarna (steg 12.1.82)
 export const skyddas = (s: State, p: Person) => !viljaKrok.kan(s, p);
 export const iHus = (s: State, p: Person) => !!roomAt(s, Math.floor(p.x), Math.floor(p.y));
+// rutorna p kan gå till därifrån hen står (nasbara i vag.ts). De som står på samma sammanhängande mark delar svaret,
+// som gäller tills något byggs eller rivs, vattnet flyttar sig, isen ändras eller en möbel ställs ut (som nasIFloden i lager.ts)
+const narNu = new WeakMap<State, { k: string; l: Uint8Array[] }>();
+export function nasFran(s: State, p: Person) {
+  gridOf(s); // väggarna läggs in på marken när rutnätet räknas (byggnad.ts), och hyllorna av stationRutor
+  const k = `${s.byggV ?? 0},${isNiva(s)},${stationRutor(s).n}`, i = Math.floor(p.y) * W + Math.floor(p.x);
+  let c = narNu.get(s);
+  if (c?.k !== k) narNu.set(s, c = { k, l: [] });
+  const delad = gangbar(groundOf(s), i, isKost(s)); // den som står på en spärrad ruta kan gå åt båda hållen: hens svar gäller bara hen
+  let n = delad ? c.l.find(q => q[i] === 1) : undefined;
+  if (!n) { n = nasbara(groundOf(s), p.x, p.y, isKost(s)); if (delad) c.l.push(n); }
+  return n;
+}
 // närmaste plats under tak: den egna sängen om den är under tak, annars en ruta i närmaste rum
 // Vet p om rövare väger hotet på platsen och på vägen dit (steg B.48, roller.ts), och sängen är en av platserna
+// Bara platser som p kan gå till, samma fråga som gången ställer (pathFor i steg.ts): ett hus bakom en översvämning är inget skydd (steg 16.3.567)
 export function husPlats(s: State, p: Person) {
-  const bed = bedFor(s, p), iRum = bed && roomAt(s, Math.floor(bed.x), Math.floor(bed.y)) ? bed : undefined, hotat = !!p.larm?.rovare;
+  if (!gridOf(s).rooms.length) return undefined; // inget rum, inget att räkna vägar till
+  const bed = bedFor(s, p), nar = nasFran(s, p), nas = (at: { x: number; y: number }) => nar[Math.floor(at.y) * W + Math.floor(at.x)] > 0;
+  const iRum = bed && roomAt(s, Math.floor(bed.x), Math.floor(bed.y)) && nas(bed) ? bed : undefined, hotat = !!p.larm?.rovare;
   if (iRum && !hotat) return iRum;
   let bast: number | undefined, bd = Infinity;
-  for (const r of gridOf(s).rooms) for (const i of r.tiles) { const at = { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, d = hotat ? vagMedHot(s, p, at) : Math.hypot(at.x - p.x, at.y - p.y); if (d < bd) { bd = d; bast = i; } }
+  for (const r of gridOf(s).rooms) for (const i of r.tiles) { if (!nar[i]) continue; const at = { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, d = hotat ? vagMedHot(s, p, at) : Math.hypot(at.x - p.x, at.y - p.y); if (d < bd) { bd = d; bast = i; } }
   if (iRum && vagMedHot(s, p, iRum) - LARMROLL.hotVikt / 10 <= bd) return iRum; // den egna sängen hellre, om den inte är farligare
   return bast === undefined ? undefined : punktIRuta(s, bast, p);
 }
@@ -333,7 +351,7 @@ export const skyddVidElden = (s: State) => { const e = eldPlats(s); return freeN
 // de som gömmer sig vid elden sprider ut sig (steg B.15): platsen närmast den vanliga där ingen står (trängseln, glesPlats i trangsel.ts)
 // och när rövarna är nära elden den sida av den, eller den plats längre bort, där hotet är mindre (steg B.48)
 const gomdVidElden = (s: State, p: Person) => {
-  const e = eldPlats(s), vid = { x: e.x + 0.5, y: e.y + 1.5 }, platser = hotKrok.vag(s, p, vid.x, vid.y) > 0 ? [vid, ...GOMRINGAR.flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => freeNear(s, vid.x + Math.cos(i * Math.PI / 4) * r, vid.y + Math.sin(i * Math.PI / 4) * r)))] : [vid];
+  const e = eldPlats(s), vid = { x: e.x + 0.5, y: e.y + 1.5 }, nar = hotKrok.vag(s, p, vid.x, vid.y) > 0 ? nasFran(s, p) : undefined, platser = nar ? [vid, ...GOMRINGAR.flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => freeNear(s, vid.x + Math.cos(i * Math.PI / 4) * r, vid.y + Math.sin(i * Math.PI / 4) * r))).filter(at => nar[Math.floor(at.y) * W + Math.floor(at.x)] > 0)] : [vid]; // också de platserna ska hen kunna gå till
   // vid elden är man nära de vuxna: en plats längre från elden måste vara mindre hotad för att vara bättre, hur nära den än ligger p
   const pris = (at: { x: number; y: number }) => Math.hypot(at.x - vid.x, at.y - vid.y) + LARMROLL.hotVikt * hotKrok.vag(s, p, at.x, at.y);
   const m = platser.length < 2 ? vid : platser.map(at => ({ at, d: pris(at) })).reduce((a, b) => b.d < a.d ? b : a).at;
