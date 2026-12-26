@@ -1,6 +1,8 @@
 // Scenarier. Sparning, historik och slumpföljder.
 import { GRAFER, grafHtml, rikVal } from '../../ui/graf';
+import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import { Person, createState, addTool, getRel, step, living, serializeParts, joinParts, serialize, cloneState, amountOf, ageOf, DAY, State, migrate, die, housesOf, sumOf, setAmount, STACK_ORDER, rnd, STROMMAR, Strom, spar, SPARVERSION, tingOf, fnId, ALDER, stepFire, chooseTask, WEEK } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, DOK_KB, START, STEG_DYGN, korBy } from '../kor';
@@ -503,5 +505,27 @@ SCENARIER.logglos = {
       [`och har en logg efter ett dygn (${ny?.log.length ?? 0} rader)`, !!ny && Array.isArray(ny.log) && ny.log.length > 0],
       ['en by i webbläsarens databas som saknar delen loggen går inte att läsa (byn i molnet vinner)', !lastes],
     ];
+  },
+};
+
+// byarna i test/ är sparade av de publicerade versionerna (samma by, frö 1511 på dygn 10): v547 är Björns by före v548 och v548 den efter
+SCENARIER.gamlasparningar = {
+  lang: true,
+  text: 'En by som sparats av den publicerade v547 (sparversion 72) och en av v548 (85) öppnas i dagens spel: varje uppgradering med ett högre nummer än byns körs precis en gång, i nummerordning, och inga andra. Öppnas byn igen körs ingen. Byn lever sedan vidare i sex timmar med samma folk',
+  kor: () => {
+    const ut: Koll[] = [], U = SIM.UPPGRADERINGAR as [number, string, (s: State) => void][];
+    for (const [fil, version] of [['by-v547', 72], ['by-v548', 85]] as const) {
+      const s = JSON.parse(gunzipSync(readFileSync(new URL(`../../../test/${fil}.json.gz`, import.meta.url))).toString('utf8')) as State, v0 = s.v, folk = living(s).map(p => p.name).sort().join();
+      const korda: number[] = [], egna = U.map(r => r[2]);
+      U.forEach((r, i) => { r[2] = b => { if (b === s) korda.push(r[0]); egna[i]!(b); }; });
+      let igen = -1;
+      try { migrate(s); const n = korda.length; migrate(s); igen = korda.length - n; } finally { U.forEach((r, i) => { r[2] = egna[i]!; }); }
+      const vantat = U.map(r => r[0]).filter(n => n > version), efter = living(s).map(p => p.name).sort().join();
+      ut.push([`${fil}: byn är sparad med sparversion ${v0}, och ${korda.length} uppgraderingar körs en gång var, i ordning (${korda.join(', ')})`, v0 === version && korda.join() === vantat.join() && s.v === SPARVERSION]);
+      ut.push([`${fil}: öppnas den igen körs ${igen}`, igen === 0]);
+      SIM.useMap(s); kor(s, 6);
+      ut.push([`${fil}: folket är detsamma efter uppgraderingen (${efter.split(',').length} invånare), och byn lever vidare i sex timmar (${living(s).length})`, efter === folk && living(s).length > 0]);
+    }
+    return ut;
   },
 };
