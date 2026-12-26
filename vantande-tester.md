@@ -260,3 +260,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.561 Ett företag säljs bara när dess hus står färdigt
 
 - `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas först när ett företag som är till salu mister sitt hus eller har ett hus som rasat eller byggs ut, och när en familj som skulle köpa ett hus inte längre har råd med säljarens lägsta pris (`husAffar` i byggplan.ts). Texterna för vanliga byten är desamma. Inget sparat fält ändras.
+
+## Steg 16.3.559 Ett projekt som kräver torr ved skaffar torr ved (ändrar byarna)
+
+- `npm run likhet` (steget ber om den) och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar som vill ha kol eller järn när veden är blöt: folk hugger då ny ved till kolmilan i stället för att vänta på att den gamla torkar. Före den första milan ska byarna vara lika. Inget sparat fält ändras.

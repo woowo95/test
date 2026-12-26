@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535 och 16.3.561).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.559 och 16.3.561).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -39,7 +39,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, MATARBETE, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -18380,6 +18380,72 @@ SCENARIER.saljhus = {
       const vanlig = SIM.tankeText('bytte', { varor: 'en korg', gav: 'ett silver', namn: 'Inleif' });
       ut.push([`ett vanligt byte skrivs som förut (${vanlig})`, vanlig === 'Bytte till sig en korg av Inleif']);
     }
+    return ut;
+  },
+};
+
+SCENARIER.blotmila = {
+  lang: true,
+  text: 'Steg 16.3.559: ett projekt som kräver torr ved skaffar torr ved när byns ved är blöt. En by som vill ha kol och bara har blöt ved hugger ny ved och tänder milan tidigare än samma by utan rättningen (receptet utan fältet torr); en by med nog torr ved laddar direkt som förut; en by där det regnar i två dygn lägger inte mer tid på ved än på maten; och hinner den gamla veden torka på kortare tid än arbetet att hugga ny skaffas ingen',
+  kor: () => {
+    const f = { kyla: false, gras: 0 }, takt = SIM.TAKTER.find(x => x.namn === 'stepDelning')!, forut = takt.fn, recept = SIM.PROJEKT.kol!.recept!, d = SIM.BRANNINGAR.kolmila, behovs = d.in.ved!;
+    const lada = (s: SIM.State, blot: boolean, tork = 0) => { for (const a of SIM.stacksOf(s)) if (a.k === 'ved') { a.blot = blot ? 1 : undefined; a.tork = blot && tork ? tork : undefined; } SIM.changed(s); };
+    // en by med en kolmila och nog med mat och ved, där allt är byns: veden behövs inte till något annat än milan
+    const by = (fro: number, dag: number, blot: boolean, folk = Infinity) => {
+      const s = SIM.createState(fro, START + dag * SIM.DAY), z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s);
+      klockan(s, 7); tandEld(s, 20);
+      if (folk < Infinity) { const v = vuxna(s).slice(0, folk); s.people = s.people.filter(p => v.includes(p)); }
+      for (const q of vuxna(s)) { (q.tek ??= {}).kolmila = 1; SIM.addTool(s, 'yxa', q); }
+      medBank(s, 'kolmila'); setMat(s, { torrkott: 400 }); SIM.setStock(s, { ved: 200, grenar: 30 }); lada(s, blot);
+      s.delning = { andel: 1 };
+      return s;
+    };
+    // byn i så många timmar: när milan tändes, och hur stor del av de vuxnas tid som gick till ved, till ved för kolet och till mat
+    const prova = (s: SIM.State, tim: number, utan = false) => {
+      SIM.PROJEKT.kol!.recept = utan ? (...a) => { const r = recept(...a); return r && { ...r, torr: undefined }; } : recept;
+      const t0 = s.now; let tand = Infinity, n = 0, ved = 0, kolved = 0, mat = 0, regn = 0, slag = 0;
+      try {
+        kor(s, tim, () => {
+          slag++; if (SIM.nederbord(s)) regn++;
+          if (tand === Infinity && s.stat?.branning_kolmila) tand = (s.now - t0) / HOUR;
+          for (const p of vuxna(s)) { n++; const a = p.task && (SIM.ACTS[p.task.act].arbete ?? p.task.act); if (a === 'ved') { ved++; if (p.task!.why?.startsWith('Prov på kol')) kolved++; } if (a && MATARBETE.includes(a)) mat++; }
+        });
+      } finally { SIM.PROJEKT.kol!.recept = recept; }
+      const pct = (x: number) => x / n * 100;
+      return { tand, ved: pct(ved), kolved: pct(kolved), mat: pct(mat), regn: regn / slag * tim, milor: s.stat?.branning_kolmila ?? 0, forrad: SIM.amountOf(s, 'ved') };
+    };
+    const kl = (x: number) => x === Infinity ? 'aldrig' : x.toFixed(1);
+    const ut: [string, boolean][] = [];
+    // ett projekt som väntar på kol, mer än en mila ger
+    SIM.laggTillProjekt({ provkol: { namn: 'Prov på kol', vikt: 5, brist: s => SIM.amountOf(s, 'kol') >= 60 ? 0 : 1, kostnad: () => 1, kan: () => false, recept: () => ({ av: { kol: 60 } }), uppgift: () => undefined } });
+    takt.fn = s => { s.delning = { andel: 1 }; };
+    try {
+      {
+        const s = by(3, 3, true), p = vuxna(s)[0]!, fattas = () => SIM.fattas(s, p, 'kol', f), har = () => !!SIM.laddbar(s, p, 'kolmila');
+        const allt = [fattas(), SIM.arv(s, p, 'kol', f)?.sak, SIM.fattas(s, p, 'provkol', f)], stop = har();
+        const hogar = SIM.stacksOf(s).filter(a => a.k === 'ved'), en = hogar[0]!; en.blot = undefined; en.n = behovs - 1; SIM.changed(s);
+        const nastan = [fattas(), har()]; en.n = behovs; SIM.changed(s); const nog = [fattas(), har()];
+        ut.push([`med ${SIM.amountOf(s, 'ved')} ved som är blöt fattas ${allt[0]} till kolet, och den hämtas (${allt[1]}); med ${behovs - 1} torra fattas ${nastan[0]} fortfarande och milan går inte att ladda, med ${behovs} fattas inget (${nog[0]}) och den går att ladda`, allt[0] === 'ved' && allt[1] === 'ved' && allt[2] === 'kol' && !stop && nastan[0] === 'ved' && !nastan[1] && nog[0] === undefined && !!nog[1]]);
+        // det som p bär till milan ligger inte i någon hög
+        lada(s, true); p.task = { act: 'kola', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', items: { ved: behovs }, hamtad: true } as unknown as SIM.Task;
+        const bar = fattas(); p.task = undefined;
+        ut.push([`den som bär ${behovs} torr ved saknar inget (${bar})`, bar === undefined]);
+        // torkningen: den som snart är torr väntar man på
+        const tid = (tork: number) => { lada(s, true, tork); return [fattas(), SIM.torrtOm(s, 'ved', behovs)] as const; };
+        const lang = tid(0), kort = tid(0.97), arbete = behovs * SIM.grundvarde('ved') / SIM.ARBETE;
+        s.now += SIM.HOUR; SIM.stepBlotVed(s, Math.ceil(kort[1] * 3600) + 1); const torr = SIM.torrVed(s) >= behovs; s.now -= SIM.HOUR;
+        ut.push([`veden som är torr om ${lang[1].toFixed(1)} timmar väntar ingen på (${lang[0]} fattas), men den som är torr om ${kort[1].toFixed(1)}, kortare än arbetet att hugga ny (${arbete.toFixed(1)} timmar), räcker (${kort[0]}), och den är torr då (${torr ? 'ja' : 'nej'})`, lang[0] === 'ved' && lang[1] > arbete && kort[0] === undefined && kort[1] < arbete && torr]);
+      }
+      const byar = ([[1, 30], [3, 3], [4, 13]] as const).map(([fro, dag]) => ({ med: prova(by(fro, dag, true), 12), utan: prova(by(fro, dag, true), 12, true) }));
+      const med = byar.map(b => b.med.tand), utan = byar.map(b => b.utan.tand), tak = (x: number[]) => x.reduce((a, b) => a + Math.min(12, b), 0);
+      ut.push([`tre byar med bara blöt ved skaffar ny (${byar.map(b => b.med.kolved.toFixed(1)).join(', ')} % av tiden) och tänder milan efter ${med.map(kl).join(', ')} timmar, utan rättningen ${utan.map(kl).join(', ')}`, byar.every(b => b.med.kolved > 0 && b.utan.kolved === 0 && b.med.tand < 12 && b.med.tand <= b.utan.tand) && tak(med) < tak(utan)]);
+      const torr = prova(by(3, 3, false), 4), torrUtan = prova(by(3, 3, false), 4, true);
+      ut.push([`en by med torr ved laddar direkt som förut (efter ${kl(torr.tand)} timmar, utan rättningen ${kl(torrUtan.tand)}) och hugger ingen ved till kolet före den`, torr.tand < 1.5 && torr.tand === torrUtan.tand && torr.kolved === 0]);
+      for (const [fro, dag, folk] of [[6, 10, Infinity], [6, 10, 1]] as const) {
+        const r = prova(by(fro, dag, true, folk), 48);
+        ut.push([`${folk === 1 ? 'en ensam vuxen' : 'en by'} där det regnar ${r.regn.toFixed(0)} av 48 timmar lägger ${r.ved.toFixed(1)} % av tiden på ved (${r.kolved.toFixed(1)} % till kolet) och ${r.mat.toFixed(1)} % på maten, tänder ${r.milor} milor och har ${r.forrad} ved`, r.regn >= 30 && r.kolved > 0 && r.milor > 0 && r.ved <= r.mat]);
+      }
+    } finally { takt.fn = forut; SIM.PROJEKT.kol!.recept = recept; delete SIM.PROJEKT.provkol; SIM.PROJEKT_LIST.splice(SIM.PROJEKT_LIST.indexOf('provkol'), 1); }
     return ut;
   },
 };
