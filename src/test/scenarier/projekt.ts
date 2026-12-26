@@ -2,7 +2,7 @@
 import { createState, living, ageOf, ALDER, chooseTask, dangers, GORS, STATION_LIST, PROJEKT, PROJEKT_LIST, projekt, bastaProjekt, projektVarde, addTool, setAmount, State } from '../../sim';
 import * as SIM from '../../sim';
 import { START, STEG_TIM } from '../kor';
-import { setItems, samlarTur, klockan, setFood, SCENARIER, medBank, kor, byggKlart, nyInvanare } from './hjalp';
+import { setItems, samlarTur, klockan, setFood, SCENARIER, medBank, kor, byggKlart, nyInvanare, tandEld } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { pabudKort } from '../../ui/flikar/styre';
 
@@ -347,6 +347,68 @@ SCENARIER.verktygvantar = {
       [`familjens eget spjut väger tiden familjen själv jagar (${f3(fv)}), tillsammans byns (${hela.toFixed(3)})`, fv[0]! > fv[1]! && fv[1]! > 0 && fv.slice(2).every(x => x === 0) && Math.abs(fv.reduce((x, y) => x + y, 0) - hela) < 1e-9],
       [`benspaden väger mer än noll när gropen väntar (${medGrop.utanS.toFixed(3)}, gropens brist ${medGrop.brist.toFixed(2)}), inget när byn har en (${medGrop.medS.toFixed(3)}) och inget när ingen kan gropen (${utanGrop.utanS.toFixed(3)})`, medGrop.brist > 0 && medGrop.utanS > 0 && medGrop.medS === 0 && utanGrop.utanS === 0],
       [`sågen väger inget när plankorna räcker och mer ju fler som väntar på att klyvas (${f3([p8, p4, p0])} med 8, 4 och 0 plankor i förrådet)`, p8 === 0 && p4 > 0 && p0 > p4],
+    ];
+  },
+};
+
+// steg 16.3.604: valen i samma by och samma stund. n fällda vilt i förrådet, knivar i byn, flintor i förrådet och en eld som brinner med veden
+// eller är släckt. Var och en av de vuxna väljer rond gånger ensam: hur många gånger hen slaktar, gör en kniv till slakten, och valets poäng
+const TILL_SLAKT = /^Det finns vilt att slakta/;
+function slaktVal(o: { kniv?: boolean; flinta?: number; eld?: boolean; ved?: number; vilt?: number; borr?: boolean }, rond = 20) {
+  const { s, p } = slaktby(o.vilt ?? 40);
+  if (o.eld ?? true) tandEld(s, o.ved === 0 ? 0.1 : 3); else { s.fire.lit = false; s.fire.emberUntil = undefined; }
+  setAmount(s, 'flinta', o.flinta ?? 10); if (o.ved === 0) for (const k of SIM.bransleSlag()) setAmount(s, k, k === 'grenar' ? 1 : 0); // en gren till skaftet
+  if (o.kniv) addTool(s, 'kniv', p); if (o.borr) { addTool(s, 'bagborr', p); p.tek = { ...p.tek, bagborr: 1 }; }
+  timmen(s);
+  const ut = { slakt: 0, gor: 0, val: 0, poang: 0, dygn: SIM.vantarTim(s, 'kniv'), eldTim: SIM.tandTim(s, 'flinta'), kan: vuxna(s).some(q => SIM.canMake(s, q, 'kniv')), yxa: SIM.eldReserv(s, 'flinta') };
+  for (let i = 0; i < rond; i++) for (const q of vuxna(s)) {
+    for (const r of living(s)) r.task = undefined;
+    SIM.chooseTask(s, q); const t = q.task as SIM.Task | undefined; ut.val++;
+    if (t && TILL_SLAKT.test(t.why ?? '')) { if (t.act === 'slakta') ut.slakt++; else if (t.act === 'kniv') ut.gor++; ut.poang = Math.max(ut.poang, t.poang ?? 0); }
+    SIM.tidyTools(s);
+  }
+  return ut;
+}
+// timmarna av sex med minst tio fällda djur i förrådet och ingen kniv, i var och en av sex fattiga byar (fattigBy), och maten den sista timmen,
+// före steget (7aa4c17d). Följderna är de av 24 där djuren låg länge: 21 av de 39 timmarna, med kniven som gick att göra (12, 15, 23) och med bara en flinta (13, 21). I alla 24 blev 39 timmar 3 och maten 5,36 dygn 5,39
+const FATTIG_N = [11, 12, 13, 15, 21, 23], FATTIG_FORE = { tim: [4, 2, 3, 6, 3, 3], mat: 5.53 };
+SCENARIER.slaktredskap = {
+  lang: true,
+  text: 'Steg 16.3.604: den som ska slakta och saknar kniv gör den först, som en del av arbetet (Arbetsordningen, i fliken Människan). I samma by i samma stund slaktar folk när det finns en kniv, och gör den med samma skäl när den saknas, med poängen sänkt efter tiden det tar. Den som gjort kniven slaktar sedan med den, och inte alla gör var sin. Byns enda flinta går till kniven när djuren blir dåliga innan elden behöver tändas, och sparas till elden när den är släckt eller snart slut. I sex fattiga byar ligger djuren kvar utan kniv i högst en tredjedel så många timmar som före steget, och maten blir inte mindre',
+  env: { BALANS: 'bjornmote.hotNara=-1000' }, // som fulltlagermat
+  kor: async () => {
+    const { korJson, pool } = await import('../pool');
+    const x: { utan: number[]; knivar: number[]; slaktat: number; mat: number }[] = [];
+    await pool(FATTIG_N.map((n, i) => async () => { x[i] = await korJson('fattigby.ts', [String(n)], `den fattiga byn (slumpföljd ${n})`); }), 3);
+    const sum = (a: readonly number[]) => a.reduce((b, c) => b + c, 0), tim = x.map(q => q.utan.filter(v => v >= 10).length), mat = sum(x.map(q => q.mat)) / x.length, sprid = 1.09;
+    const med = slaktVal({ kniv: true }), utan = slaktVal({}), inga = slaktVal({ vilt: 0 });
+    const en = slaktVal({ flinta: 1 }), slackt = slaktVal({ flinta: 1, eld: false }), slut = slaktVal({ flinta: 1, ved: 0 }), borr = slaktVal({ flinta: 1, eld: false, borr: true });
+    // samma by lever två timmar, alla lediga från början: vem som gör kniven och vem som slaktar, och hur många som gör en samtidigt
+    const lev = (n: number) => {
+      SIM.provFoljd.plus = n * 7919;
+      try {
+        const { s, lage } = slaktby(40); tandEld(s); for (const q of living(s)) q.task = undefined;
+        const gjort = new Set<number>(), slaktare = new Set<number>(); let samtidigt = 0, min: number | undefined; const t0 = s.now;
+        for (const till = s.now + 2 * SIM.HOUR; till - s.now > 1e-3;) {
+          lage(s); SIM.step(s, Math.min(SIM.nastaSteg(s), till - s.now)); // varje steg: en kniv tar bara fyra minuter
+          samtidigt = Math.max(samtidigt, living(s).filter(q => q.task?.act === 'kniv').length);
+          for (const q of SIM.tingOf(s)) if (q.k === 'kniv' && q.av !== undefined) gjort.add(q.av);
+          for (const q of living(s)) if (q.task?.act === 'slakta' && q.task.phase === 'do') { slaktare.add(q.id); min ??= (s.now - t0) / SIM.MIN; }
+        }
+        return { samtidigt, min, vuxna: vuxna(s).length, sjalv: [...slaktare].some(i => gjort.has(i)), slaktat: s.stat?.slaktat ?? 0 };
+      } finally { SIM.provFoljd.plus = 0; }
+    };
+    const l = [0, 1, 2, 3, 4].map(lev), andel = (q: { slakt: number; gor: number; val: number }) => `${q.slakt} slaktar och ${q.gor} gör en kniv av ${q.val} val`;
+    return [
+      [`i de sex fattiga byarna låg minst tio fällda djur i förrådet utan kniv i ${tim.join(', ')} timmar av sex, ${sum(tim)} tillsammans (före steget ${FATTIG_FORE.tim.join(', ')}, ${sum(FATTIG_FORE.tim)} tillsammans)`, sum(tim) <= sum(FATTIG_FORE.tim) / 3],
+      [`byarna slaktade ${x.map(q => q.slaktat.toFixed(0)).join(', ')} djur och hade till slut ${x.map(q => q.knivar.at(-1)).join(', ')} knivar`, x.every(q => q.slaktat > 0 && q.knivar.every(k => k <= 3))],
+      [`maten den sista timmen: ${x.map(q => q.mat.toFixed(2)).join(', ')} dygn, i snitt ${mat.toFixed(2)} (före ${FATTIG_FORE.mat}, minst ${(FATTIG_FORE.mat - 2 * sprid / Math.sqrt(x.length)).toFixed(2)} med slumpen)`, mat >= FATTIG_FORE.mat - 2 * sprid / Math.sqrt(x.length)],
+      [`i samma stund: med en kniv ${andel(med)}; utan kniv ${andel(utan)}; utan djur ${andel(inga)}`, med.slakt > 0 && med.gor === 0 && utan.slakt === 0 && utan.gor > 0 && inga.gor === 0],
+      [`tiden att göra kniven räknas in: slakten har poängen ${med.poang.toFixed(3)}, och med kniven att göra först ${utan.poang.toFixed(3)}`, utan.poang > 0 && utan.poang < med.poang],
+      [`i byn som lever slaktar någon efter ${l.map(q => q.min?.toFixed(0) ?? 'aldrig').join(', ')} minuter, den som gjort kniven själv (${l.map(q => q.sjalv ? 'ja' : 'nej').join(', ')}), och högst ${l.map(q => q.samtidigt).join(', ')} av ${l[0]!.vuxna} vuxna gör en kniv samtidigt`, l.every(q => q.min !== undefined && q.slaktat > 0 && q.samtidigt < q.vuxna / 2) && l.filter(q => q.sjalv).length >= 3],
+      [`byns enda flinta: djuren blir dåliga om ${en.dygn.toFixed(0)} timmar och elden behöver tändas om ${en.eldTim.toFixed(0)}, och ${en.gor} av ${en.val} val gör kniven. Är elden släckt (${slackt.eldTim.toFixed(0)} timmar) sparas flintan (${slackt.gor}), och också när veden är slut och djuren håller längre än glöden (${slut.dygn.toFixed(0)} mot ${slut.eldTim.toFixed(0)}: ${slut.gor}). Tänder byn med en bågborr görs kniven fast elden är släckt (${borr.gor})`,
+        en.dygn < en.eldTim && en.gor > 0 && en.kan && slackt.gor === 0 && !slackt.kan && slut.dygn > slut.eldTim && slut.gor === 0 && borr.gor > 0],
+      [`det som inget väntar på tar aldrig eldens flinta (${en.yxa} sparas till elden)`, en.yxa === SIM.TROSKEL.flintaSparas],
     ];
   },
 };
