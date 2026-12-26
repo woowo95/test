@@ -18440,6 +18440,13 @@ SCENARIER.resbrist = {
       const togs = (sl?.redskap ?? []).map(g => g.id);
       if (sl) { for (let m = 0; m < 8 * 24 * 6 && sl.skede !== 'hemma' && sl.skede !== 'forsvunnet'; m++) { med.s.now += 10 * SIM.MIN; SIM.resaBehov(med.s, 10 * SIM.MIN); } } // bara sällskapet går, som i spelet var tionde minut
       ut.push([`och kommer hem levande med samma säckar (${sl?.skede}, hälsan ${med.led.health.toFixed(2)}, säckarna ${togs} av ${SIM.toolsOf(med.s, 'vattensack').map(g => g.id)})`, sl?.skede === 'hemma' && SIM.alive(med.led) && !SIM.ute(med.led) && togs.length >= 1 && togs.every(id => SIM.toolsOf(med.s, 'vattensack').some(g => g.id === id))]);
+      // de säckar resan behöver vill byn ha kvar så länge någon vill resa, också ett dygn efter att de blev klara
+      const kvar = by([torrt.q], 2), resan: boolean[] = [], ville: number[] = [];
+      for (let h = 0; h < 30; h++) { kvar.s.now += HOUR; resan.push(!!SIM.simulera(() => plan(kvar))); ville.push(SIM.karlVill(kvar.s, 'vattensack')); }
+      kvar.led.lardomar = kvar.led.lardomar?.filter(l => l.k !== 'ort');
+      for (let h = 0; h < 26; h++) { kvar.s.now += HOUR; SIM.simulera(() => plan(kvar)); }
+      const sen = SIM.karlVill(kvar.s, 'vattensack');
+      ut.push([`byn som har säckarna vill ha dem kvar varje timme i trettio timmar medan ledaren vill resa (minst ${Math.min(...ville)}), och inte ett dygn efter att hen slutat vilja det (${sen})`, resan.every(x => x) && Math.min(...ville) >= 2 && sen <= 0]);
       const inget = by([torrt.q]).s; SIM.simulera(() => SIM.resaPlan(inget, inget.people.find(p => p.id === folk[1]!)!, 99, 99));
       ut.push([`den som inte känner till målet och inte har någon resa att väga ger byn inget behov (${SIM.karlVill(inget, 'vattensack')})`, SIM.karlVill(inget, 'vattensack') === 0]);
     }
