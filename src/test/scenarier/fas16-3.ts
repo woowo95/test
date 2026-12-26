@@ -11,6 +11,7 @@ import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { valVakt } from '../../sim/val';
+import { valRaknare } from '../valvakt';
 import { jaktPlatsVid } from '../../sim/rovdjursjakt';
 import { START as VID_START } from '../../sim/paborjat';
 import { lasBy } from '../delby';
@@ -15884,10 +15885,13 @@ SCENARIER.fodselblodning = {
 
 SCENARIER.andrasfisk = {
   text: 'Steg 16.3.497: man rensar bara fisk som man får ta (Behovsstegen och Ägande i fliken Människan). Valet, tiden för arbetet och hämtningen räknar det egna, familjens och byns. Ligger bara någon annans fisk i förrådet väljer hen något annat, hur låg eller hög empatin än är; ligger också byns fisk där rensar hen den, fast den andras ruttnar först, och den andras ligger kvar. Ägaren rensar sin egen, och partnern den också. Samma sak för viltet, grillen, torkställningen, resterna, måltiden vid bordet, stenen och flintan som är verktyg i ett hantverk (bensylen), veden till bålet och packningen till resan',
-  kor: () => {
+  kor: () => andrasfisk(),
+};
+// byn i andrasfisk ur fröet fro (steg 16.3.602: samma regler ska gälla också i andra byar)
+const andrasfisk = (fro = 6) => {
     const ut: Koll[] = [];
     const grund = () => {
-      const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
+      const s = SIM.createState(fro, START); klockan(s, 10); utanStartKlader(s);
       const z = SIM.zonesOf(s)[0]; z.w = 6; z.h = 5; // plats för allt som läggs in
       s.stackar = (s.stackar ?? []).filter(a => SIM.SAKER[a.k]?.haller === undefined); SIM.touch(s); SIM.changed(s);
       medBank(s); SIM.setAmount(s, 'kniv', 3); SIM.setAmount(s, 'ved', 60);
@@ -16029,6 +16033,62 @@ SCENARIER.andrasfisk = {
     ut.push([`resan: andras mat och varor packas inte av dem som aldrig stjäl (${JSON.stringify(p1)})`, p1.ok && p1.mat === 0 && p1.varor === 0 && !p1.plan && !Object.keys(p1.a).length && !Object.keys(p1.b).length]);
     ut.push([`byns packas och hämtas (${JSON.stringify(p2)}), och den som kan ta av andra packar deras (${p4.mat})`, p2.ok && p2.behov > 0 && p2.mat === p2.behov && p2.varor === 3 && p2.plan && (p2.a.torrkott ?? 0) > 0 && (p2.b.torrkott ?? 0) > 0 && p4.mat === p4.behov]);
     ut.push([`det en av resenärerna äger packas, och hen hämtar det själv (${JSON.stringify(p3)})`, p3.mat === p3.behov && !p3.a.torrkott && (p3.b.torrkott ?? 0) > 0]);
+    return ut;
+};
+
+// steg 16.3.602: andrasfisk i byn fro och slumpföljden n, med vakten för den som väljer samma sak om och om igen (fiskby.ts)
+export function fiskBy(fro: number, n: number) {
+  const larm: string[] = [], r = valRaknare(t => larm.push(t)), f0 = valVakt.lyss;
+  SIM.provFoljd.plus = n * 7919; valVakt.lyss = r.lyss;
+  try { return { fel: andrasfisk(fro).filter(([, ok]) => !ok).map(([t]) => t), larm, flest: r.flest() }; } finally { SIM.provFoljd.plus = 0; valVakt.lyss = f0; }
+}
+// en by vars lagerplats når ut i sjön (frö 26). Sex av slaget k ligger på de rutor lage säger, och p, som är ensam ledig, lever i 45 minuter.
+// flod: vattnet har stigit en ruta upp på land, över stacken där. sjo: stacken ligger i sjön. land: som sjo, och sex till på land.
+// Svarar med hur ofta p valde arbetet act och hur många som ligger kvar i vattnet och på land
+function vattenLager(k: string, act: SIM.Act, lage: 'flod' | 'sjo' | 'land') {
+  const s = SIM.createState(26, START); klockan(s, 10); utanStartKlader(s);
+  const z = SIM.zonesOf(s)[0]!; z.w = 6; z.h = 5; SIM.touch(s); SIM.changed(s);
+  medBank(s); SIM.setAmount(s, 'kniv', 3); SIM.setAmount(s, 'ved', 60); SIM.put(s, 'torrkott', 120);
+  if (act === 'grilla') { medBank(s, 'grill'); tandEld(s, 20); }
+  const p = vuxna(s)[0]!; p.tek = { ...p.tek, kniv: 1, slaktbank: 1 };
+  const rutor = Array.from({ length: z.w * z.h }, (_, i) => ({ x: z.x + i % z.w, y: z.y + Math.floor(i / z.w) })), nr = (q: { x: number; y: number }) => q.y * SIM.W + q.x;
+  const sjo = (q: { x: number; y: number }) => SIM.getMap(s.seed).tiles[nr(q)] === SIM.T.Vatten, iSjon = s.stackar!.filter(sjo).length; // det put och setAmount lade ut
+  SIM.step(s, 60); // timmens räkningar är gjorda: vattnet står sedan kvar
+  if (lage === 'flod') s.flod = { niva: 1 };
+  const { land } = SIM.djupOf(s.seed), fri = (f: (q: { x: number; y: number }) => boolean) => rutor.find(q => f(q) && !s.stackar!.some(a => a.x === q.x && a.y === q.y))!;
+  const lagg = (q: { x: number; y: number }) => s.stackar!.push({ k, n: 6, c: 1, x: q.x, y: q.y });
+  const ute = fri(q => lage === 'flod' ? !sjo(q) && land[nr(q)] === 1 : sjo(q)); lagg(ute);
+  if (lage === 'land') lagg(fri(q => !sjo(q) && land[nr(q)]! > 2));
+  SIM.touch(s); SIM.changed(s);
+  const matt = (q: SIM.Person) => Object.assign(q, { rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, social: 1 }), f0 = valVakt.lyss;
+  let valt = 0; valVakt.lyss = (_s, q) => { if (q === p && q.task?.act === act) valt++; };
+  p.task = undefined; p.x = z.x + 0.5; p.y = z.y + 0.5;
+  try {
+    for (let i = 0; i < 45; i++) {
+      for (const q of living(s)) if (q !== p) { matt(q); q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0, why: '', dark: false } as SIM.Task; }
+      matt(p); SIM.step(s, 60);
+    }
+  } finally { valVakt.lyss = f0; }
+  const kvar = (i: boolean) => s.stackar!.filter(a => a.k === k && (a.x === ute.x && a.y === ute.y) === i).reduce((n, a) => n + a.n, 0);
+  return { valt, vatten: kvar(true), land: kvar(false), iSjon };
+}
+const FISK_BYAR: [number, number][] = [[26, 0], [2, 0], ...[1, 2, 3, 4].flatMap(n => [[26, n], [2, n]] as [number, number][])];
+SCENARIER.fastival = {
+  lang: true,
+  text: 'Steg 16.3.602: den som ska rensa, slakta, grilla eller bära fastnar inte i att välja samma sak om och om igen. En lagerplats som når ut i sjön tar inte emot något på rutorna i vattnet, dit ingen kan gå: bördan lades annars ner på vägen och valdes igen. Det som ligger i vattnet, i sjön eller i en översvämning, räknas inte när arbetet väljs, för hämtningen når det inte; det som ligger på land arbetas det med som vanligt. Scenariot andrasfisk går igenom i frö 2 och 26, och ingen väljer samma arbete på samma ruta mer än vakten tillåter där eller i åtta slumpföljder till',
+  kor: async () => {
+    const { korJson, pool } = await import('../pool'), x: ReturnType<typeof fiskBy>[] = [];
+    await pool(FISK_BYAR.map(([fro, n], i) => async () => { x[i] = await korJson('fiskby.ts', [String(fro), String(n)], `andrasfisk i frö ${fro}, slumpföljd ${n}`); }), 3);
+    const ut: Koll[] = FISK_BYAR.map(([fro, n], i) => {
+      const q = x[i]!, arbetat = !q.fel.some(t => /^ägaren gör /.test(t)); // ägaren rensar och slaktar sin egen
+      return [`frö ${fro}, slumpföljd ${n}: samma val på samma ruta som mest ${q.flest} gånger på en timme (${q.larm.length} larm${q.larm.length ? `, första: ${q.larm[0]}` : ''}), ${q.fel.length} av andrasfisks krav gick inte igenom${q.fel.length ? `: ${q.fel.join(' | ')}` : ''}`, q.larm.length === 0 && arbetat && (n > 0 || q.fel.length === 0)];
+    });
+    for (const [k, act] of [['gadda', 'rensa'], ['vilt', 'slakta'], ['fisk', 'grilla']] as [string, SIM.Act][]) {
+      const flod = vattenLager(k, act, 'flod'), sjo = vattenLager(k, act, 'sjo'), land = vattenLager(k, act, 'land');
+      ut.push([`${act}: ligger allt i översvämningen väljs det ${flod.valt} gånger, i sjön ${sjo.valt} (${flod.vatten} och ${sjo.vatten} av 6 kvar)`, flod.valt === 0 && sjo.valt === 0 && flod.vatten === 6 && sjo.vatten === 6]);
+      ut.push([`${act}: ligger sex också på land väljs det ${land.valt} gånger, och ${land.land} av dem är kvar (${land.vatten} i sjön)`, land.valt >= 1 && land.valt <= 5 && land.land === 0 && land.vatten === 6]);
+      ut.push([`det som läggs i lagret hamnar inte i sjön (${land.iSjon} högar)`, land.iSjon === 0]);
+    }
     return ut;
   },
 };
