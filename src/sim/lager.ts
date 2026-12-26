@@ -695,12 +695,12 @@ function nasIFloden(s: State, i: number) {
   if (c?.k !== k) narFlod.set(s, c = { k, v: nasbara(groundOf(s), f.x + 0.5, f.y + 0.5) });
   return c.v[i] > 0;
 }
-// går det att bära det som ligger på rutan? Inte det som ligger i översvämningens vatten eller bakom det (flod.ts), i sjön eller i en vägg.
-// Frågas när en hög väljs och lyfts (barProv) och när det som är på väg in räknas (attBaraIn)
+// når man det som ligger på rutan? Inte det som ligger i översvämningens vatten eller bakom det (flod.ts), i sjön eller i en vägg.
+// Samma svar överallt (steg 16.3.602): när en hög väljs och lyfts (barProv), när något läggs (roomIn), när det som är på väg in räknas
+// (attBaraIn), när materialet till ett arbete hämtas (narmaste) och när valet räknar det p får arbeta med (farTa)
 const garAttNa = (s: State, a: { x: number; y: number }) => !(s.flod && (iVattnetNu(s, key(a.x, a.y)) || !nasIFloden(s, key(a.x, a.y)))) && !blocked(s, a.x, a.y);
 function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
-  if (s.flod && iVattnetNu(s, key(x, y))) return false; // ute i en översvämning (flod.ts)
-  if (!nasIFloden(s, key(x, y))) return false;
+  if (!garAttNa(s, { x, y })) return false; // ingen når det i sjön, i en vägg eller ute i en översvämning (steg 16.3.602): den som bar dit lade ner bördan, om och om igen
   if (s.flodHot && isFood(k) && flodHotad(s, key(x, y)) && !forvarAt(s, x, y)) return false; // vattnet stiger hit: maten bärs undan (steg 3.8.7)
   if (groundOf(s).trees[key(x, y)] >= FOREST && zonesOf(s).some(z => z.rojs && inZone(z, x, y))) return false; // ett träd i lagret i skogen fälls först (steg 3.6.9)
   if (arBuske(groundOf(s), key(x, y)) && zoneAt(s, x, y) >= 0) return false; // en buske i lagret röjs först (steg 16.3.202)
@@ -966,7 +966,7 @@ function narmaste(s: State, p: { x: number; y: number }, slag: string[], franAll
     const h = SAKER[k]?.i, fran = typeof franAlla === 'object' ? franAlla[k] : franAlla;
     for (const a of stored(s, h ?? k)) {
       if ((h ? a.dold ?? 0 : a.n) <= 1e-9 || iRackvidd(p, a) || fran !== undefined && !((a.ag?.[fran] ?? 0) > 1e-9)) continue;
-      if (s.flod && (iVattnetNu(s, key(a.x, a.y)) || !nasIFloden(s, key(a.x, a.y)))) continue; // inte ute i en översvämning eller bakom den, som fetchSpot
+      if (!garAttNa(s, a)) continue; // inte i sjön eller ute i en översvämning
       const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y);
       if (d < bd && (!ok || ok(a.x + 0.5, a.y + 0.5))) { bd = d; bast = { x: a.x + 0.5, y: a.y + 0.5 }; }
     }
@@ -1214,10 +1214,16 @@ function familjensDel(s: State, p: Person, d: Del | undefined) {
 // det p får ta utan att be om det (Behovsstegen): sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228). Det är maten p
 // får äta, och det p får arbeta med när saken förblir ägarens (fisken som rensas, Hamtas.fri i hamtning.ts, steg 16.3.497):
 // valet, tiden för arbetet och hämtningen frågar farTa, arbetet det p har till hands (farTaHand), och röttiden stackarna där p
-// får ta något (farTaUr)
-export const farTa = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);
+// får ta något (farTaUr). Det som ligger där ingen når det räknas inte (garAttNa, steg 16.3.602): hämtningen går inte dit
+export const farTa = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k) - (nara ? 0 : onabart(s, p, k));
+const farTaAv = (s: State, p: Person, a: Stack) => a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag);
+function onabart(s: State, p: Person, k: string) {
+  const g = lagerRutor(s); let n = 0;
+  for (const a of stackarAv(s, k)) if (lagradI(s, g, a.x, a.y) && !garAttNa(s, a)) n += farTaAv(s, p, a);
+  return n;
+}
 export const farTaHand = (s: State, p: Person, k: string) => iBordan(p, k) + iRackhall(p.x, p.y, () => farTa(s, p, k));
-export const farTaUr = (s: State, p: Person) => (a: Stack) => a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag) > 1e-9;
+export const farTaUr = (s: State, p: Person) => (a: Stack) => farTaAv(s, p, a) > 1e-9 && (!!nara || garAttNa(s, a));
 // den stack med högst poäng bland slagen p får och vill äta (ok), och dess poäng; det p bär till bordet går först
 function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: string) => boolean) {
   let bast: { k: string; a?: Stack; v: number } | undefined;
