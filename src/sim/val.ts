@@ -9,7 +9,7 @@ import { hoVal } from './djurtorst';
 import { TATUERINGAR, tatVal } from './tatuering';
 import { FARG, FARGER, fargTool, fargVal } from './farg';
 import { han, hans, rackerTid } from './ord';
-import { flintaKrok, kolKrok } from './forradsmal';
+import { flintaKrok, kolKrok, kravs } from './forradsmal';
 import { ELDSTATIONER, eldLockar } from './stationseld';
 import { isKlar, krukaHemma, pyntLust, pyntOf, stationerOf, villPynt } from './stationer';
 import { flintaTillVerktyg } from './redskap';
@@ -1548,7 +1548,7 @@ function arbeta(c: Ctx, act0: Act, what: string, o: { tandmat?: boolean; hamtar?
   if (o.tandmat) v.tandmat = true;
   v.fyller = o.fyller; // turen fyller förrådet och slutar när det är fullt (turenFyllt, steg 16.3.480)
   if ((v.act === 'samla' || v.act === 'jakt') && !o.leta) v.hamtar = o.hamtar; // det jägaren hämtar (skinnet) syns för de andra (arv i projekt.ts)
-  withTools(s, p, v, act, what, faror(c), o.leta && fl ? { k: o.leta, ...fl } : undefined);
+  withTools(s, p, v, act, what, faror(c), o.leta && fl ? { k: o.leta, ...fl } : undefined, o.hamtar);
   if (v.act === 'fiske' && islagt(s)) v.why = `${v.why} Hugger upp ett hål i isen och pimplar.`;
   if (o.job && v.act === 'falla') { v.ref = o.job.bit.hus; v.why = `${v.why} Stocken ska bli en vägg.`; } // trädet fälls för bygget
   return true;
@@ -1606,8 +1606,10 @@ function bygg(c: Ctx, job = dag(c).job!) {
     return true;
   }
   // det andra hämtas med arbetet i sakens rad i SAKER (skaffa.act, hamtas i projekt.ts), som det ett projekt saknar: hö och grenar
-  // samlas, ved huggs, en vild ört plockas
-  return hamtaSak(c, it, skal, ' till bygget', job);
+  // samlas, ved huggs, en vild ört plockas. Fattas redskapet till arbetet görs det först, och går det inte väntar bygget (arv, steg 16.3.612)
+  const a = arv(c.s, c.p, it, faror(c));
+  if (a?.u) { projektVal(c.v, a.u, skal); return true; }
+  return !!a && hamtaSak(c, it, skal, ' till bygget', job);
 }
 // det som hämtas med arbetet som skaffar det (hamtas i projekt.ts), till ett projekt eller ett bygge: det sällsynta (flintan) letas
 // bara av dem som raden leta ger plats åt, och finns inget att hämta i närheten väntar det, och p går vidare på nivån
@@ -1619,6 +1621,9 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
     return arbeta(c, 'samla', letaSkal(c.s, sak as LetaSak, till), { leta: sak as LetaSak });
   }
   if (rundMal({ act: 'samla', hamtar: sak }) && !malStalle(c.s, c.p, { act: 'samla', hamtar: sak })) return false; // inget att hämta i närheten
+  // arbetet som kräver ett redskap (veden, arv i projekt.ts) tar av skogen som virket till bygget: den som drar åt Värna gör det mer sällan
+  const yx = kravs(SAKER[sak]?.skaffa?.act) ? axeTask(c.s, c.p) : undefined;
+  if (yx && !villTa(c.s, c.p, yx.act)) return false;
   arbeta(c, hamta.act, skal, { hamtar: sak, job });
   return true;
 }
@@ -2033,16 +2038,17 @@ function building(s: State, p: Person, v: Val, job: NonNullable<ReturnType<typeo
 const kolEld = (c: Ctx) => c.a >= ALDER.ansvar ? eldarOf(c.s).find(e => (e.ash ?? 0) >= 1 && !e.lit && !emberOn(c.s, e) && onskanPa(c.s, c.p, e).v < TROSKEL.kolEld) : undefined;
 // arbetet med redskap: flinta letas vid stenarna, yxan fäller träd, korgen och spjutet görs först om de saknas.
 // fara: farorna från day(), leta: letar det vid stenarna hela passet (raden leta, värmen eller ett projekt som saknar flinta, steg 6.1.17)
-function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: Faror, leta?: { k: LetaSak; spot: { x: number; y: number }; vet: boolean }) {
+function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: Faror, leta?: { k: LetaSak; spot: { x: number; y: number }; vet: boolean }, sak?: string) {
   if (best === 'samla' && leta) { // byn saknar flinta eller stenar till eldringen (raden leta) eller ett projekt saknar flinta. Stenarna ligger långt bort, så där letar man ett helt pass. Det vanliga samlandet går inte dit (steg 12.1.39)
     v.spot = leta.spot; v.dur /= VAL.pass; v.sok = leta.k; v.why = `${v.why} ${letaVid(s, leta.k, leta.vet ? ` där ${han(p)} vet att det finns flinta` : '')}`;
   }
   // med yxa fälls träd och huggs ved. Den som drar åt Värna väger trädet mot grenarna (steg 16.3.323): bränslet per minut som torven
   // vägs med (TORV), trädets gånger varnaVikt, och bruset som i de andra poängen. Med vikten 1 vinner trädet alltid
   const yx = best === 'ved' ? axeTask(s, p) : undefined, vx = yx ? varnaVikt(s, p, yx.act) : 1;
-  const ax = vx >= 1 || TORV.vedFall * vx * brus({ s, p }) >= TORV.vedGrenar * brus({ s, p }) ? yx : undefined;
+  // Den som ska ha en viss sak (sak, hamtaSak) har redan valt trädet, och tar varken grenar eller torv i stället (steg 16.3.612)
+  const ax = sak || vx >= 1 || TORV.vedFall * vx * brus({ s, p }) >= TORV.vedGrenar * brus({ s, p }) ? yx : undefined;
   if (yx && !ax) v.why = `${v.why} Fäller ogärna träd.`;
-  const tv = best === 'ved' ? torvHellre(s, p, !!ax) : undefined; // torven, när en tur ger mer bränsle per minut (steg 12.1.3, torv.ts)
+  const tv = best === 'ved' && !sak ? torvHellre(s, p, !!ax) : undefined; // torven, när en tur ger mer bränsle per minut (steg 12.1.3, torv.ts)
   if (tv) {
     set(v, 'torv', `${what}. Gräver torv i myren.`);
     v.spot = tv.spot; v.tool = tv.tool; v.dur = TORV.min * MIN;

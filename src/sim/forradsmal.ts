@@ -204,7 +204,7 @@ const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsI
 // TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
 // Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn
 // har ett ledigt, och då materialet till redskapet (yxan till virket, och flintan till yxan)
-const kravs = (act?: string) => { const r = act ? ACTS[act as Act]?.redskap : undefined; return r && Object.keys(r).find(q => r[q]!.kravs && gruppOf(q) === q); };
+export const kravs = (act?: string) => { const r = act ? ACTS[act as Act]?.redskap : undefined; return r && Object.keys(r).find(q => r[q]!.kravs && gruppOf(q) === q); };
 const receptFor = (k: string): { av: Record<string, number>; ger: number; verktyg?: string } | undefined => {
   const r = SAKER[k]?.skaffa, t = r?.av ? undefined : Object.values(TILLVERKA).find(d => d.ger === k), verktyg = t?.verktyg ?? kravs(t?.act ?? r?.act);
   return r?.av ? { av: r.av, ger: r.ger ?? 1, verktyg } : t?.av ? { av: t.av, ger: t.n, verktyg } : verktyg ? { av: {}, ger: 1, verktyg } : undefined;

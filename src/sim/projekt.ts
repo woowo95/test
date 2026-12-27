@@ -14,7 +14,7 @@ import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
 import { tingNas, garAttNa, amountOf, capacity, ownsAmount, ownsId } from './lager';
-import { REDSKAPMAL, arMaterial, fattasAv, foretagBrist, foretagSaknar, foretagVaror, hotNu, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
+import { REDSKAPMAL, arMaterial, fattasAv, foretagBrist, foretagSaknar, foretagVaror, hotNu, koKrok, kravs, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, gruppOf, isFood, isTool } from './saker';
 import { iBorda } from './utrustning';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
@@ -33,7 +33,7 @@ import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
 import { varnaVikt, vana } from './seder';
-import { SKOG, stamTill, fallTid, fellingTiles, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
+import { SKOG, stamTill, fallTid, fellingTiles, finnsAttTa, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
 import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
 import { redskapGer } from './mattimme';
@@ -916,6 +916,11 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
     // jagar efter (den som jagar efter mat bär också hem skinn och ben, steg 16.2.7), och djuret som väntar på slakt
     if (Math.max(1, at === undefined ? s.projektSaknar?.[m]?.n ?? 0 : 0, foretagSaknar(s, agareFor(p), m)) - paVagAv(s, p, ka.act, ka.ur, m) < 1) return undefined;
   }
+  // kräver arbetet som ger materialet ett redskap (kravs i ACTS) och finns inget ledigt, är det redskapet som fattas: det görs först och
+  // ärver, som redskapet i ett recept. Går det inte att göra, eller finns inget att använda det på, väntar projektet (steg 16.3.612)
+  const act = SAKER[m]?.skaffa?.act, red = kravs(act);
+  if (red && !freeTools(s, p, red)) return djup < 2 ? arv(s, p, red, f, djup + 1) : undefined;
+  if (red && !finnsAttTa(s, p, act!)) return undefined;
   return hamtas(m) ? { sak: m } : undefined;
 }
 // det mest värda projekt p kan göra nu, med uppgiften och värdet (lika värde: registrets ordning). Är det mest värda ett som p

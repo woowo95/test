@@ -286,6 +286,9 @@ export function stamEllerTrad(s: State, p: Person, act: StamAct): { stam: Stock 
   return stamTakt(s, p, act, k.ved, k.grenar, k.x, k.y) >= tradT ? { stam: k } : { trad: t };
 }
 
+// finns det något att göra arbetet act på: en stam eller ett träd till veden och virket (STAM_GER). Annat arbete svarar för sig (steg 16.3.612)
+export const finnsAttTa = (s: State, p: Person, act: string) => !(act in STAM_GER) || !!stamEllerTrad(s, p, act as StamAct);
+
 // trädet faller: det blir en liggande stam, och där det stod växer högt gräs
 export function fellTree(s: State, p: Person, x: number, y: number) {
   const g = groundOf(s), i = tileOf(x, y);

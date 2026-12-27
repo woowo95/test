@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19444,6 +19444,67 @@ SCENARIER.vandplats = {
       const r = arbeta(s, p, bar, uppgift(s, 'slade' as SIM.Act, vid, 6, 'slade'), Object.keys(av));
       ut.push([`släden görs av ${JSON.stringify(av)} i ${r.vandor} vändor, inget tas två gånger (${JSON.stringify(r.hamtat)}) och ingen bär bort det (${r.rort})`, r.vandor >= 2 && r.borjade && SIM.toolsOf(s, 'slade').length === 1 && enGang(r, av) && r.rort === 0]);
     }
+    return ut;
+  },
+};
+
+// steg 16.3.612: en by utan yxa, där något väntar på näver och ingen ved finns. Grenarna är vid vedens lyxmål, så att byn inte behöver mer bränsle,
+// och allt är byns. Verktyget som täljer nävern (kniven) finns
+function naverBy(fro: number) {
+  const s = SIM.createState(fro, START); klockan(s, 8); tandEld(s);
+  s.ting = SIM.tingOf(s).filter(t => !SIM.iSlag(t.k, 'yxa'));
+  for (const q of vuxna(s)) { Object.assign((q.tek ??= {}), { yxa: 1, kniv: 1, rep: 1 }); SIM.addTool(s, 'kniv', q); }
+  setMat(s, { bar: 400 }); for (const k of ['flinta', 'ved', 'naver']) SIM.setAmount(s, k, 0); SIM.setAmount(s, 'torrgras', 30);
+  let n = 0; do { SIM.setAmount(s, 'grenar', n += 10); s.arbBehov = undefined; SIM.arbetsTimme(s); } while (SIM.woodDays(s) < SIM.lyxmal(s, 'ved') && n < 3000);
+  Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true });
+  return s;
+}
+SCENARIER.redskapforst = {
+  lang: true,
+  text: 'Steg 16.3.612: den som ska skaffa ett material åt ett projekt gör det redskap som krävs först. En by utan yxa som behöver ved till näver gör yxan och hugger sedan, och grenarna växer inte förbi sitt mål; samma by där veden hämtas utan att fråga efter yxan samlar grenar på hög. Går redskapet inte att göra, eller finns inget träd, väntar projektet. Det gäller alla material vars arbete kräver ett redskap',
+  kor: () => {
+    const f = { kyla: false, gras: 0 }, ut: [string, boolean][] = [], ved = SIM.SAKER.ved!.skaffa!, vedAct = ved.act;
+    SIM.laggTillProjekt({ provnaver: { namn: 'Prov på näver', vikt: 5, brist: s => SIM.amountOf(s, 'naver') >= 20 ? 0 : 1, kostnad: () => 1, kan: () => false, recept: () => ({ av: { naver: 20 } }), uppgift: () => undefined } });
+    try {
+      for (const fro of [3, 12]) {
+        const lev = (utan: boolean) => {
+          ved.act = utan ? 'ved' : vedAct; // utan regeln: veden hämtas med arbetet ved, som inte kräver något redskap
+          const s = naverBy(fro), g0 = SIM.amountOf(s, 'grenar'), t0 = s.now, sett = new Map<number, unknown>(), bord = Math.max(...vuxna(s).map(p => Math.floor(SIM.iBorda('grenar', SIM.capacity(s, p)))));
+          let hogst = g0, yxa = Infinity, hugg = Infinity, naver = Infinity, grenturer = 0;
+          kor(s, 6, () => {
+            const h = (s.now - t0) / HOUR; hogst = Math.max(hogst, SIM.amountOf(s, 'grenar'));
+            if (yxa === Infinity && SIM.tingOf(s).some(t => SIM.iSlag(t.k, 'yxa'))) yxa = h;
+            if (naver === Infinity && SIM.amountOf(s, 'naver') >= 1) naver = h;
+            for (const p of living(s)) { const tk = p.task; if (!tk || sett.get(p.id) === tk) continue; sett.set(p.id, tk); if (tk.act === 'hugga') hugg = Math.min(hugg, h); if (tk.act === 'ved' && tk.why?.startsWith('Prov på näver behöver ved')) grenturer++; }
+          });
+          return { g0, hogst, yxa, hugg, naver, grenturer, bord };
+        };
+        const r = lev(false), u = lev(true), kl = (x: number) => x === Infinity ? 'aldrig' : `${x.toFixed(1)} h`;
+        ut.push([`by ${fro}: yxan görs (${kl(r.yxa)}), sedan huggs veden (${kl(r.hugg)}) och nävern täljs (${kl(r.naver)}); ingen samlar grenar i stället för veden (${r.grenturer} turer)`, r.yxa <= r.hugg && r.hugg < r.naver && r.naver < Infinity && r.grenturer === 0]);
+        ut.push([`by ${fro}: grenarna växer inte förbi sitt mål (${r.g0}, som mest ${r.hogst}, högst en börda ur en stam (${r.bord}) över), men utan regeln samlas de på hög (${u.grenturer} turer, som mest ${u.hogst})`, r.hogst <= r.g0 + r.bord && u.grenturer > 0 && u.hogst > r.hogst + r.bord]);
+      }
+    } finally { ved.act = vedAct; }
+    try {
+    // det mest värda projektet är yxan, med projektets värde
+    const s = naverBy(3), p = vuxna(s)[0]!; SIM.setAmount(s, 'flinta', 5);
+    const gor = (q = p) => SIM.bastaProjekt(s, q, f), a = gor();
+    ut.push([`yxan ärver projektets värde: det mest värda är ${a?.k} (${a?.varde.toFixed(1)}), och uppgiften är ${a?.u?.act}`, a?.k === 'provnaver' && a.u?.act === 'yxa']);
+    // ingen kan göra en yxa: projektet väntar, och ingen går efter ved till det
+    const utanTek = SIM.cloneState(s), q = vuxna(utanTek)[0]!; for (const x of vuxna(utanTek)) delete x.tek!.yxa;
+    const val = (b: SIM.State) => { let n = 0; for (let i = 0; i < 10; i++) for (const x of vuxna(b)) { x.task = undefined; SIM.chooseTask(b, x); if (x.task && (x.task as SIM.Task).why?.startsWith('Prov på näver behöver')) n++; } return n; };
+    const vantar = SIM.arv(utanTek, q, 'ved', f), nUtan = val(utanTek);
+    ut.push([`kan ingen göra en yxa väntar projektet (${vantar ? 'något hämtas' : 'inget hämtas'}): ${nUtan} av 40 val går till det`, vantar === undefined && nUtan === 0]);
+    // yxan finns, men inget träd och ingen stam
+    const kalt = SIM.cloneState(s), pk = vuxna(kalt)[0]!; SIM.addTool(kalt, 'yxa', pk); const med = SIM.arv(kalt, pk, 'ved', f)?.sak; SIM.groundOf(kalt).trees.fill(0); kalt.stockar = []; SIM.touch(kalt);
+    ut.push([`med en yxa hämtas veden (${med}), men finns inget träd och ingen stam väntar projektet`, med === 'ved' && SIM.arv(kalt, pk, 'ved', f) === undefined]);
+    // samma regel för ett annat material: röllekan, om den måste grävas med benspade som malmen
+    const orten = SIM.SAKER.rolleka!.skaffa!, ortAct = orten.act, fore = SIM.arv(s, p, 'rolleka', f)?.sak;
+    try {
+      orten.act = 'malm'; p.tek!.benspade = 1; medBank(s, 'flatarbank'); SIM.setAmount(s, 'ben', 5); SIM.setAmount(s, 'rep', 5);
+      const spade = SIM.arv(s, p, 'rolleka', f)?.u?.act;  SIM.addTool(s, 'benspade', p);
+      ut.push([`ett annat material följer samma regel: röllekan plockas (${fore}), men krävs en benspade görs den först (${spade}), och sedan hämtas röllekan (${SIM.arv(s, p, 'rolleka', f)?.sak})`, fore === 'rolleka' && spade === 'benspade' && SIM.arv(s, p, 'rolleka', f)?.sak === 'rolleka']);
+      } finally { orten.act = ortAct; }
+    } finally { delete SIM.PROJEKT.provnaver; SIM.PROJEKT_LIST.splice(SIM.PROJEKT_LIST.indexOf('provnaver'), 1); }
     return ut;
   },
 };
