@@ -17352,10 +17352,12 @@ SCENARIER.anstalldarbete = {
       const av = SIM.SAKER.yxa!.skaffa!.av!; for (const k in av) SIM.laggIn(s, k, 60, p.id);
       harSitt(s, q); for (const t of s.ting!) if (t.agare === q.id && SIM.iSlag(t.k, 'yxa')) t.helig = 1; // hens egen yxa är ett heligt ting: hen saknar ingen själv, men arbetar inte med den
       SIM.changed(s); s.arbBehov = undefined;
-      const v0 = SIM.ownsId(s, p.id, 'virke'), q0 = SIM.ownsId(s, q.id, 'virke'), ordning: string[] = []; let fick = 0, yxa = false;
+      // virket var det än ligger: provet fyller lagret, och det som inte får plats läggs utanför (Förråden)
+      const virkeAv = (id: number) => (s.stackar ?? []).reduce((m, a) => m + (a.k === 'virke' ? a.ag?.[id] ?? 0 : 0), 0);
+      const v0 = virkeAv(p.id), q0 = virkeAv(q.id), ordning: string[] = []; let fick = 0, hen = 0, yxa = false;
       q.tro = undefined;
-      omgangar(s, p, q, () => fick >= 1, () => {}, () => { const a = q.task?.at === p.id ? q.task.act : undefined; if (a && ordning.at(-1) !== a) ordning.push(a); yxa ||= s.ting!.some(x => SIM.iSlag(x.k, 'yxa') && x.av === q.id && x.agare === p.id && !x.halv); fick = Math.max(fick, SIM.ownsId(s, p.id, 'virke') - v0); });
-      return { fick, yxa, ordning, q: SIM.ownsId(s, q.id, 'virke') - q0 };
+      omgangar(s, p, q, () => fick >= 1, () => {}, () => { const a = q.task?.at === p.id ? q.task.act : undefined; if (a && ordning.at(-1) !== a) ordning.push(a); yxa ||= s.ting!.some(x => SIM.iSlag(x.k, 'yxa') && x.av === q.id && x.agare === p.id && !x.halv); fick = Math.max(fick, virkeAv(p.id) - v0); hen = Math.max(hen, virkeAv(q.id) - q0); });
+      return { fick, yxa, ordning, q: hen };
     };
     const virkeSlut = virket(0), virkeNog = virket(200);
     // maten som sålt slut skaffas åt ägaren, och inte när ägaren har nog av den
