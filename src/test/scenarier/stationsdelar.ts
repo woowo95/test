@@ -557,17 +557,21 @@ SCENARIER.tidsvarde = {
     const star = med({ tvinna: 4 }, s => { medBank(s, BANK); }), starUtan = med({}, s => { medBank(s, BANK); });
     const varde = (s: SIM.State) => vikt(s) * d.brist(s);
 
-    // 4. byn lever: en by där de vuxna kan grunderna, och allt rep den tvinnar går åt, så att den tvinnar mycket. Efter ett dygn plockas
-    // bänken isär. Från det ögonblicket lever samma by två gånger i varje slumpföljd: som den är, och utan timmarna i det som går
+    // 4. byn lever: en by där de vuxna kan grunderna, och allt rep den tvinnar går åt, så att den tvinnar mycket. Efter ett dygn eller
+    // mer plockas bänken isär. Från det ögonblicket lever samma by två gånger i varje slumpföljd: som den är, och utan timmarna i det som går
     // fortare vid bänken (de töms efter varje slag, innan timmen räknar stationens värde), tills bänken står igen
     const lev = testBy(35, b => SIM.stationerOf(b).filter(t => t.k === BANK && SIM.isKlar(t)).length === 1);
     for (const p of SIM.living(lev)) p.tek = Object.fromEntries(GRUND.map(t => [t, 1]));
     const FORT = Object.keys(fart).filter(a => !SIM.ACTS[a as SIM.Act].redskap); // redskapens egna timmar rörs inte
     const timme = (s: SIM.State, varje?: (b: SIM.State) => void) => { fyll(s); if (!SIM.harReceptVatten(s)) medVatten(s); SIM.setAmount(s, 'rep', 0); kor(s, 1, varje); };
     const utanTimmar = (b: SIM.State) => { for (const k of FORT) { delete b.arbTim?.[k]; delete b.arbTimNy?.[k]; } };
-    for (let h = 0; h < 24; h++) timme(lev);
+    // ett dygn, och längre (högst fyra dygn) tills bänken, om den vore borta, skulle vara värd en femtedel mer för tidens skull: sjukdom, en fest
+    // eller kyla kan ta ett helt dygn, och då finns inga timmar att jämföra med, och ibland väntar något annat på bänken som väger mer än tiden
+    const utanBank = (b: SIM.State) => { b.stationer = SIM.stationerOf(b).filter(t => t.k !== BANK); SIM.touch(b); return b; };
+    const vardTid = (b: SIM.State) => { const s = utanBank(SIM.cloneState(b)); rakna(s); return summa(allt(s)) >= 1.2 * Math.max(d.vikt, summa(allt(s)) - summa(tid(s))); };
+    for (let h = 0; h < 24 || h < 96 && !vardTid(lev); h++) timme(lev);
     const timmar = lev.arbTim?.tvinna ?? 0;
-    SIM.stationerOf(lev).find(t => t.k === BANK)!.isar = 'rum'; flyttaKlart(lev);
+    SIM.stationerOf(lev).find(t => t.k === BANK)!.isar = 'rum'; flyttaKlart(lev); utanBank(lev); // och en till som byn hunnit göra eller börja på
     const borta = !SIM.harStation(lev, BANK), rakt = SIM.cloneState(lev), tomt = SIM.cloneState(lev);
     utanTimmar(tomt); rakna(rakt); rakna(tomt);
     const sparar = summa(tid(rakt)) - summa(tid(tomt));

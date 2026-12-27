@@ -62,7 +62,7 @@ SCENARIER.byggbehov = {
   lang: true,
   text: 'Steg 15.1.47: spärren för att försöka planera igen gäller varje byggbehov och ägare för sig. En by som saknar en sovplats planerar sovsalen strax efter att ett annat bygge blivit klart, fast ett annat behov just fick vänta, och skälet "Alla har inte en sovplats" sägs bara vid ett hus som ger en sovplats',
   kor: () => {
-    const s = SIM.createState(8, START); klockan(s); byggare(s); tandEld(s); tandOchFlinta(s); SIM.setAmount(s, 'ved', 200); for (const k of ['torrgras', 'grenar', 'flinta', 'sten'] as const) SIM.setAmount(s, k, 60); SIM.setAmount(s, 'yxa', 6); SIM.setAmount(s, 'virke', 300); setMat(s, { torrkott: 400 }); for (const p of SIM.living(s)) SIM.put(s, 'torrkott', 60, { [p.id]: 60 }); SIM.stepBehov(s);
+    const s = SIM.createState(8, START); klockan(s); byggare(s); tandEld(s); tandOchFlinta(s); SIM.setAmount(s, 'ved', 200); for (const k of ['torrgras', 'grenar', 'flinta', 'sten'] as const) SIM.setAmount(s, k, 60); SIM.setAmount(s, 'yxa', 6); SIM.setAmount(s, 'virke', 300); setMat(s, { torrkott: 400 }); for (const p of SIM.living(s)) { SIM.put(s, 'torrkott', 60, { [p.id]: 60 }); SIM.put(s, 'ved', 20, { [p.id]: 20 }); } SIM.stepBehov(s);
     for (const k in s.byggBehov ?? {}) s.byggBehov![k] -= 24 * SIM.HOUR;
     const saknar = SIM.homeless(s);
     // byns saker har fått plats i lagret ute (som när de kommit in efter hand), så att det är byggandet som prövas och inte ett fullt lager
@@ -87,17 +87,22 @@ SCENARIER.byggbehov = {
     const underTiden = SIM.housesOf(s).filter(h => !h.klar && h.ag === undefined).length;
     const vidForrad = skal(forst, 8);
     const vantar = (SIM.byggSok(s)[annat] ?? 0) > s.now;
-    byggKlart(s, forst); SIM.planBuild(s); // nästa planering, strax efter att förrådshuset blivit klart
+    byggKlart(s, forst);
+    // förrådshuset används: något ligger på varje golvruta. Ett tomt hus kan i stället själv bli sovsal (bytaFn i byggplan.ts, steg 16.3.469)
+    const golv = SIM.gridOf(s).rooms.filter(r => r.hus === forst.id).flatMap(r => r.tiles).map(i => ({ x: i % SIM.W, y: Math.floor(i / SIM.W) }));
+    for (const g of golv) if (!s.stackar!.some(q => q.x === g.x && q.y === g.y)) s.stackar!.push({ k: 'sten', n: 1, c: 1, ...g });
+    SIM.changed(s);
+    SIM.planBuild(s); // nästa planering, strax efter att förrådshuset blivit klart
     const ny = SIM.housesOf(s).find(h => !h.klar && h.fn === 'sovsal');
     const t0 = s.now; klockan(s, 9); if (s.now < t0) s.now += SIM.DAY; // nästa morgon
-    const vidSovsal = ny ? skal(ny) : [];
+    const vidSovsal = ny ? skal(ny, 8) : []; // lika länge som vid förrådshuset: stenfoten läggs före väggarna
     return [
       [`byn saknar sovplatser (${saknar})`, saknar > 0],
       [`medan förrådshuset byggs planeras inget annat hus för byn (${underTiden})`, underTiden === 1],
       [`det andra behovet väntar för sig (${annat})`, vantar],
       [`strax efter att förrådshuset blivit klart planeras sovsalen (${ny?.namn ?? 'inget'}, ${ny?.fn})`, !!ny && SIM.arHem(ny)],
       [`vid förrådshuset sägs inte att alla inte har en sovplats (${vidForrad.length} skäl: ${vidForrad[0] ?? '-'})`, vidForrad.length > 0 && !vidForrad.some(w => w.includes('sovplats'))],
-      [`vid huset med sovplatser sägs det (${vidSovsal[0] ?? '-'})`, vidSovsal.some(w => w.includes('Alla har inte en sovplats'))],
+      [`vid huset med sovplatser sägs det (${vidSovsal.find(w => w.includes('sovplats')) ?? vidSovsal[0] ?? '-'})`, vidSovsal.some(w => w.includes('Alla har inte en sovplats'))],
     ];
   },
 };

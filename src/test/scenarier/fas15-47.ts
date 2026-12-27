@@ -409,18 +409,24 @@ SCENARIER.banerfarger = {
     const tomt = med([]), fyra = SIM.flaggFarger(tomt), valda = SIM.flaggVal(tomt), andra = fyra.filter(x => !valda.includes(x)), beh = SIM.flaggVaxter(tomt);
     const vantat = Object.fromEntries(valda.map(x => VAXT[x] ?? [x, 0]));
     // valet följer fröet och är detsamma som i flaggan
+    // ett nytt frö är en ny karta under samma by: de frön där lagret hamnar i vatten eller berg, så att ingen når växterna, hoppas över
     const par = new Set<string>(); let samma = 0;
-    for (let i = 0; i < 20; i++) { const t = med(Object.keys(VAXT), s.seed + i * 7919), v = SIM.flaggVal(t), n = SIM.flaggaNu(t); par.add([...v].sort().join('+')); if (n.f1 === v[0] && n.f2 === v[1] && v.length === Math.min(2, SIM.flaggFarger(t).length)) samma++; }
+    for (let i = 0, n = 0; n < 20 && i < 60; i++) { const t = med(Object.keys(VAXT), s.seed + i * 7919); if (SIM.amountOf(t, 'vejde') < VAXT.blatt![1]) continue; n++; const v = SIM.flaggVal(t), fl = SIM.flaggaNu(t); par.add([...v].sort().join('+')); if (fl.f1 === v[0] && fl.f2 === v[1] && v.length === Math.min(2, SIM.flaggFarger(t).length)) samma++; }
     // byn väver banret själv när växterna till de två valda finns. De andra växterna finns inte i förrådet förrän vävningen
-    // börjat; då kommer näver och malm (två nya färger), och de valda växterna ligger kvar
-    const h = med(valda); let halv: SIM.Ting | undefined, omval: string[] = [], hel = false;
+    // börjat; då kommer näver och malm (två nya färger), och de valda växterna ligger kvar. borjan = färgerna byn valde när vävningen
+    // började, och fore = det val den hade slaget innan: täljer någon näver till något annat medan byn väntar kan brunt vara en av dem
+    const h = med(valda); let halv: SIM.Ting | undefined, borjan: SIM.FargId[] = [], fore: SIM.FargId[] = [], omval: string[] = [], hel = false;
+    // banret får en stor vikt, så att byn väver det så snart den kan: annars går ett fyrtiotal projekt före, och när det blir av är en slump
+    // (att hotet får byn att väva prövas i baner, och hur snart det blir mäts i fasens Balans)
+    const B = SIM.PROJEKT.baner!, vikt = B.vikt; B.vikt = 50;
     const tim = korTills(h, () => SIM.banerOf(h).length > 0, 72 * 3600, () => {
       for (const r of h.stridRapporter ?? []) r.t = Math.max(r.t, h.now - SIM.HOUR); // hotet är kvar, som i baner
       const nu = SIM.tingOf(h).find(t => t.halv?.gor === 'baner');
       for (const x of valda) SIM.setAmount(h, VAXT[x][0], VAXT[x][1]);
-      if (nu) { if (!halv) hel = andra.every(x => SIM.amountOf(h, VAXT[x][0]) < VAXT[x][1]); halv = nu; SIM.setAmount(h, 'naver', 2); SIM.setAmount(h, 'malm', 1); for (const x of andra) SIM.setAmount(h, VAXT[x][0], VAXT[x][1]); omval = SIM.flaggVal(h); }
-      else { vilda(h); for (const x of andra) SIM.setAmount(h, VAXT[x][0], 0); }
+      if (nu) { if (!halv) borjan = [...nu.fargMal ?? []]; if (!halv) hel = andra.every(x => SIM.amountOf(h, VAXT[x][0]) < VAXT[x][1]); halv = nu; SIM.setAmount(h, 'naver', 2); SIM.setAmount(h, 'malm', 1); for (const x of andra) SIM.setAmount(h, VAXT[x][0], VAXT[x][1]); omval = SIM.flaggVal(h); }
+      else { vilda(h); for (const x of andra) SIM.setAmount(h, VAXT[x][0], 0); if (!halv) fore = SIM.flaggVal(h); }
     }) / 3600;
+    B.vikt = vikt;
     const b = SIM.banerOf(h)[0], mal = [...(b?.fargMal ?? [])];
     // baden
     const p = SIM.living(h).find(q => q.tek?.fargning)!; p.tek = { ...p.tek, ortkok: 1, kruka: 1 }; delete p.smak; // utan avsmak för någon färg
@@ -434,7 +440,9 @@ SCENARIER.banerfarger = {
       for (const x of SIM.tingOf(h)) if (x.x === q.x && x.y === q.y) { x.x = p.x; x.y = p.y; }
     }
     // växterna till baden är byns egna: en bybo kan ha skördat vejde på sitt fält medan banret vävdes, och den får ingen annan ta
-    for (const x of valda) { SIM.setAmount(h, VAXT[x][0], 0); SIM.setAmount(h, VAXT[x][0], VAXT[x][1]); }
+    const tillBad: Record<string, number> = {};
+    for (const x of borjan) for (const [k, n] of Object.entries((SIM.FARGER[x] as { av: Record<string, number>[] }).av[0]!)) tillBad[k] = (tillBad[k] ?? 0) + n;
+    for (const [k, n] of Object.entries(tillBad)) { SIM.setAmount(h, k, 0); SIM.setAmount(h, k, n); }
     const bad = b ? badaBanret(h, p, ort, sack) : [];
     const lika = (x: readonly (string | undefined)[], y: readonly string[]) => x.length === y.length && y.every((q, i) => x[i] === q);
     return [
@@ -444,8 +452,8 @@ SCENARIER.banerfarger = {
       ['banret väntar när inga växter finns, när bara de andra två färgernas finns och när bara en av de valda finns', !kan(tomt) && !kan(med(andra)) && valda.every(x => !kan(med([x])))],
       ['och kan vävas när de två valda färgernas växter finns, utan de andras', kan(med(valda))],
       [`byn väver banret efter ${tim.toFixed(1)} timmar, och de andras växter fanns inte när det började`, !!b && !!halv && hel],
-      [`banret väntar på bad i ${mal.join(' och ') || 'inga färger'}, fast ett nytt val under vävningen hade gett ${omval.join(' och ') || 'inga'}`, lika(mal, valda)],
-      [`efter baden (${bad.join(', ')}) har banret de valda färgerna: ${b?.flagga ? SIM.flaggText(b.flagga) : 'inget baner'}`, lika(bad, valda) && lika([b?.flagga?.f1, b?.flagga?.f2], valda) && !b?.fargMal],
+      [`banret väntar på bad i ${mal.join(' och ') || 'inga färger'}, fast ett nytt val under vävningen hade gett ${omval.join(' och ') || 'inga'}`, borjan.length === 2 && lika(borjan, fore) && lika(mal, borjan)],
+      [`efter baden (${bad.join(', ')}) har banret de valda färgerna: ${b?.flagga ? SIM.flaggText(b.flagga) : 'inget baner'}`, borjan.length === 2 && lika(bad, borjan) && lika([b?.flagga?.f1, b?.flagga?.f2], borjan) && !b?.fargMal],
     ];
   },
 };
