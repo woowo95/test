@@ -20399,12 +20399,13 @@ const raknaVal = (s: SIM.State, f: () => void) => {
 };
 SCENARIER.valmaterial = {
   lang: true,
-  text: 'Steg 16.3.571: valet av aktivitet och hämtningen frågar samma sak: får hen ta det arbetet behöver? Det gäller alla handlingar i registret över det som hämtas (HAMTAS) och recepten i PROJEKT. Äger ett barn allt material i byn väljer ingen vuxen, som aldrig tar av andra, ett arbete som ska hämta det till sig själv, men viltet och fisken får vem som helst slakta och rensa åt ägaren (steg 16.3.570), och ingen väljer samma sak gång på gång. Är det byns arbetar de som vanligt. Det hen redan har i händerna räknas framme: stenen till bensylen och örterna till torkningen',
+  text: 'Steg 16.3.571: valet av aktivitet och hämtningen frågar samma sak: får hen ta det arbetet behöver? Det gäller alla handlingar i registret över det som hämtas (HAMTAS) och recepten i PROJEKT. Äger ett barn utan familj i byn allt material väljer ingen vuxen, som aldrig tar av andra, ett arbete som ska hämta det till sig själv, men viltet och fisken får vem som helst slakta och rensa åt ägaren (steg 16.3.570), och ingen väljer samma sak gång på gång. Är det byns arbetar de som vanligt. Det hen redan har i händerna räknas framme: stenen till bensylen och örterna till torkningen',
   kor: () => {
     const RA = SIM.SAK_LIST.filter(k => !SIM.isTool(k) && !SIM.SAKER[k]!.i && !SIM.arPengar(k) && !k.startsWith('r_') && k !== 'paborjat' && !SIM.ar_vatska(k));
     // en by med alla stationer som hör till maten och hantverket och tjugo av varje sak, som ett barn eller byn äger. De vuxna kan allt
     const by = (ag: 'barn' | 'byn' | 'blandat') => { // blandat: hälften av sakerna är barnets och hälften byns
       const s = SIM.createState(1, START); klockan(s, 8); tandEld(s); setMat(s, {});
+      for (const q of living(s)) q.partner = q.mother = q.father = undefined; // ingen är barnets familj: familjens får man ta (steg 16.3.497)
       const vuxna = living(s).filter(q => SIM.ageOf(q, s.now) >= 18), barn = living(s).find(q => SIM.ageOf(q, s.now) < SIM.ALDER.grillar) ?? nyInvanare(s, 'k', 5);
       for (const q of vuxna) { q.pot.empati = 20; for (const t of Object.keys(SIM.TEK)) (q.tek ??= {})[t] = 1; }
       for (const k of ['slojdbank', 'slaktbank', 'grill', 'tork', 'garvning', 'rokeri', 'kvarn', 'ugn']) if (SIM.stationDef(k)) medBank(s, k);
@@ -20432,13 +20433,16 @@ SCENARIER.valmaterial = {
     SIM.torka(d.s, q, 1); const hanger = (st.tork ?? []).filter(x => x.k === 'rolleka').reduce((n, x) => n + x.n, 0);
     // blandat ägande: försöken med tekniker tar det material hen får ta, och stoppas inte för att byn har mest av någon annans
     const m = by('blandat'), pm = m.vuxna[1]!, forsok = Object.keys(SIM.TEK).filter(id => SIM.TEK[id]!.forsok).map(id => ({ id, tk: { act: 'forsok', tool: id, phase: 'go', tx: pm.x, ty: pm.y, until: m.s.now + HOUR, carry: 0 } as unknown as SIM.Task })), stopp = forsok.filter(x => !SIM.kanHamtas(m.s, pm, x.tk)).map(x => x.id);
-    // familjens mat: en ärlig vuxen som är hungrig äter partnerns mat vid bordet, och det är en gåva från hen
+    // familjens mat: en ärlig vuxen som är hungrig äter partnerns mat vid bordet, och det är en gåva från hen. Det byn plockar tas bort hela
+    // tiden, så att partnerns är den enda maten, och bara måltiderna som hämtas ur partnerns räknas (fran i HAMTAS: per slag ägaren och antalet)
     const fm = SIM.createState(1, START); klockan(fm, 11); tandEld(fm); setMat(fm, {});
     const [ha, hb] = living(fm).filter(q => SIM.ageOf(q, fm.now) >= 18) as [SIM.Person, SIM.Person]; for (const q of living(fm)) q.pot.empati = 20; ha.partner = hb.id; hb.partner = ha.id;
-    for (const k of SIM.FOOD) SIM.setAmount(fm, k, 0); medBank(fm, 'bord'); SIM.put(fm, 'torrkott', 60, { [hb.id]: 60 });
-    let bord = 0; const lyss = valVakt.lyss; valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); if (b === fm && q === ha && q.task?.act === 'maltid') bord++; };
-    try { for (let h = 0; h < 10; h++) { ha.hunger = 0.25; kor(fm, 1); } } finally { valVakt.lyss = lyss; }
-    const burit = (() => { const tk = { act: 'maltid', phase: 'go', tx: ha.x, ty: ha.y, until: fm.now + HOUR, carry: 0 } as SIM.Task; const ur = SIM.HAMTAS.maltid!.fran!(fm, ha, tk); return typeof ur === 'object' && ur.torrkott?.[0] === hb.id && SIM.kanHamtas(fm, ha, tk); })();
+    const baraHens = () => { for (const k of SIM.FOOD) if (k !== 'torrkott') SIM.setAmount(fm, k, 0); }, urHens = (tk: SIM.Task) => { const ur = SIM.HAMTAS.maltid!.fran!(fm, ha, tk); return typeof ur === 'object' && ur.torrkott?.[0] === hb.id && ur.torrkott[1] >= 1; };
+    baraHens(); SIM.setAmount(fm, 'torrkott', 0); medBank(fm, 'bord'); SIM.put(fm, 'torrkott', 60, { [hb.id]: 60 });
+    const vid = SIM.stationerOf(fm).find(q => q.k === 'bord')!; // varje timme är hen hungrig intill bordet
+    let bord = 0; const lyss = valVakt.lyss; valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); if (b === fm && q === ha && q.task?.act === 'maltid' && urHens(q.task)) bord++; };
+    try { for (let h = 0; h < 10; h++) { ha.hunger = 0.25; ha.task = undefined; ha.x = vid.x + 0.5; ha.y = vid.y + 1.5; korTills(fm, () => false, 3600, baraHens); } } finally { valVakt.lyss = lyss; }
+    baraHens(); const burit = (() => { const tk = { act: 'maltid', phase: 'go', tx: ha.x, ty: ha.y, until: fm.now + HOUR, carry: 0 } as SIM.Task; return urHens(tk) && SIM.kanHamtas(fm, ha, tk); })();
     return [
       [`är hälften av sakerna ett barns stoppas inget av de ${forsok.length} försöken med tekniker (${stopp.join(', ') || 'inget'})`, forsok.length > 10 && stopp.length === 0],
       [`den hungriga äter partnerns mat vid bordet (${bord} måltider, ${fm.stat?.valUtanMaterial_maltid ?? 0} stoppade), och maten hämtas ur partnerns (${burit})`, bord >= 5 && !fm.stat?.valUtanMaterial_maltid && burit],
