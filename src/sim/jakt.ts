@@ -365,7 +365,7 @@ function flockenFlyr(s: State, g: KartStrid, t: number) {
   // fåglarna flyger bort från kartan, alla inom FAGEL.bort rutor (steg 6.6.3)
   if (arFagel(id)) faglarFlygerBort(s, b.x, b.y, t);
   else {
-    gruppFlyr(s, grupp, t, ux * bort, uy * bort);
+    gruppFlyr(s, grupp, t, ux * bort, uy * bort, undefined, a);
     const f = s.djurFlykt?.at(-1), till = f && f.g === grupp && f.t === t && djuretDa(s, id, { x: b.x + f.dx, y: b.y + f.dy }, t);
     if (till) { b.flyAndra = [springerTill(s, b, till.x - b.x, till.y - b.y)]; b.fly = { x: till.x, y: till.y }; } // runt det som är i vägen, och finns ingen väg till dess det tar stopp
   }

@@ -174,7 +174,7 @@ export function djurSteg(s: State, dtSec?: number) {
     for (const p of ppl) { if (p.task?.act === 'jakt' && p.task.phase !== 'back') continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < nd) { nd = d; near = p; } } // jägaren smyger tills hen går hem (jakt.ts)
     if (!near) continue;
     const ux = nd > 1e-6 ? (g.x - near.x) / nd : 1, uy = nd > 1e-6 ? (g.y - near.y) / nd : 0;
-    gruppFlyr(s, g.id, s.now, ux * KANINER.folkFly, uy * KANINER.folkFly, KANINER.folkSek);
+    gruppFlyr(s, g.id, s.now, ux * KANINER.folkFly, uy * KANINER.folkFly, KANINER.folkSek, near);
     count(s, 'kaninerUndan');
   }
 }
@@ -187,19 +187,19 @@ function flyttAv(s: State, g: number, t: number) {
   return har ? { dx, dy } : undefined;
 }
 // gruppen g flyr från tiden t så här långt; det som är äldre än en grupps tid i trakten glöms
-// Gruppen flyr aldrig ut i vattnet: vägen kortas tills den slutar på land med land omkring
-export function gruppFlyr(s: State, g: number, t: number, dx: number, dy: number, sek?: number) {
+// Gruppen flyr åt det håll där den kommer längst från faran: rakt bort (dx, dy) när det är öppet, annars åt sidan. fara är där
+// faran står (utan den räknas den rakt bakom gruppen). Den flyr aldrig ut i vattnet: vägen slutar på land med land omkring
+export function gruppFlyr(s: State, g: number, t: number, dx: number, dy: number, sek?: number, fara?: { x: number; y: number }) {
   const fa = flockAvGrupp(g), c = (fa ? flockGrupper(s, fa, t) : grupperOf(s, t)).find(q => q.id === g), vt = vattenNu(s);
   const land = (x: number, y: number) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = Math.floor(x) + i, b = Math.floor(y) + j; if (inMap(a, b) && (vt[b * W + a] === T.Vatten || harStaket(s, b * W + a))) return false; } return true; }; // inte över staketet (steg 9.7.10)
-  // rakt bort så långt det går, och är det stängt (kartans kant, en strand) snett bort, mer och mer åt sidan (steg 16.3.401). Kanten
-  // stänger när mer än halva vägen hamnar utanför kartan, och det som sparas är vägen gruppen verkligen flyttar (steg 16.3.518)
   if (!c) return;
-  const L = Math.hypot(dx, dy);
-  let vag: { x: number; y: number } | undefined;
+  // hållen rakt bort och snett bort, mer och mer åt sidan (steg 16.3.401), hela vägen eller en del av den. Avståndet mäts där gruppen
+  // verkligen hamnar innanför kartans kant, och kommer den inte längre bort på något håll står den kvar (steg 16.3.520)
+  const f = fara ?? { x: c.x - dx, y: c.y - dy };
+  let vag: { x: number; y: number } | undefined, langst = Math.hypot(c.x - f.x, c.y - f.y);
   for (const v of [0, 0.8, -0.8, 1.4, -1.4]) for (const k of [1, 0.75, 0.5, 0.25]) {
-    if (vag) break;
-    const x = clamp(c.x + (dx * Math.cos(v) - dy * Math.sin(v)) * k, 1, W - 1), y = clamp(c.y + (dx * Math.sin(v) + dy * Math.cos(v)) * k, 1, H - 1);
-    if (Math.hypot(x - c.x, y - c.y) > L * k / 2 && land(x, y)) vag = { x: x - c.x, y: y - c.y };
+    const x = clamp(c.x + (dx * Math.cos(v) - dy * Math.sin(v)) * k, 1, W - 1), y = clamp(c.y + (dx * Math.sin(v) + dy * Math.cos(v)) * k, 1, H - 1), bort = Math.hypot(x - f.x, y - f.y);
+    if (bort > langst && land(x, y)) { langst = bort; vag = { x: x - c.x, y: y - c.y }; }
   }
   if (!vag) return;
   s.djurFlykt = [...(s.djurFlykt ?? []).filter(q => s.now - q.t < LIVSTID), { g, t, dx: vag.x, dy: vag.y, ...(sek ? { sek } : {}) }];
