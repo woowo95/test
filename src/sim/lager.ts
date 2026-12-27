@@ -370,7 +370,9 @@ function narSumma(s: State): Summa {
   const c = narSummor.get(s);
   if (c && c.av === av && c.v === v) return c.ny;
   const na = (_s: State, a: Stack) => v[key(Math.floor(a.x), Math.floor(a.y))]! > 0; // kartan är redan hämtad
-  if (av.lagrade.every(a => na(s, a)) && av.ute.every(a => na(s, a))) { narSummor.set(s, { av, v, ny: av }); return av; } // allt går att nå, som nästan alltid
+  let alla = true;
+  for (const a of av.st) if (!na(s, a)) { alla = false; break; }
+  if (alla) { narSummor.set(s, { av, v, ny: av }); return av; } // allt går att nå, som nästan alltid
   const ny: Summa = { st: av.st, n: {}, w: {}, ag: new Map(), lagrade: av.lagrade.filter(a => na(s, a)), ute: av.ute.filter(a => na(s, a)), finns: new Set(), per: new Map() };
   for (const [k, l] of av.per) { const m = l.filter(a => na(s, a)); if (!m.length) continue; ny.per.set(k, m); ny.finns.add(k); if (m.some(a => a.dold)) ny.finns.add(DOLD_I[k]); }
   for (const a of ny.lagrade) {

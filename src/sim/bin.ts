@@ -11,7 +11,7 @@ import { BARBUSKE } from './buskar';
 import { GRODOR, GrodaSlag, faltOf, faltRuta, rutorAv } from './odling';
 import { torkaNu } from './torka';
 import { HOST, ISTID, SOMMAR, VAR, kalender } from './tid';
-import { fyndAt } from './fynd';
+import { fyndAt, lagren, richnessFor } from './fynd';
 import { vildboKrok } from './vildbo';
 import { H, HOUR_S, MIN, State, W, inMap } from './typer';
 import { Station, isKlar, stationerOf } from './stationer';
@@ -93,7 +93,7 @@ const iRutan = (r: DragRuta, fn: (i: number) => void) => { for (let y = Math.max
 const BUSK_ARSTID = [0, 0.5, 0.25, 0];
 export const DRAGKALLOR: Record<string, DragKalla> = {
   // ängsblommorna: värmekartans lager, 1 per full ruta, med lagrets egen årstid och torka
-  blomma: { namn: 'Ängsblommor', ikon: 'blomma', rutor: (s, _ai, _torr, r, add) => iRutan(r, i => { const n = fyndAt(s, 'blomma', i); if (n) add(i, n); }) },
+  blomma: { namn: 'Ängsblommor', ikon: 'blomma', rutor: (s, _ai, _torr, r, add) => { const js = lagren('blomma'), rik = richnessFor(s, js); iRutan(r, i => { let n = 0; for (let m = 0; m < js.length; m++) n += rik(m, i); if (n) add(i, n); }); } },
   // bärbuskarna: 0,5 per buske på våren och 0,25 på sommaren
   barbuske: { namn: 'Bärbuskar', ikon: 'bar', rutor: (s, ai, torr, r, add) => {
     const b = groundOf(s).buske, v = BUSK_ARSTID[ai] * (torr ? BIN.torka : 1);
@@ -138,7 +138,7 @@ export function dragSok(s: State, ruta: DragRuta = { x0: 0, y0: 0, x1: W - 1, y1
   const torr = torkaNu(s), v = new Float64Array(W * H), r = BIN.r, hw = halvBredd(), sam = samhallen(s);
   for (const k of DRAG_LIST) DRAGKALLOR[k].rutor(s, ai, torr, { x0: ruta.x0 - r, y0: ruta.y0 - r, x1: ruta.x1 + r, y1: ruta.y1 + r }, (i, n) => { v[i] += n; });
   const P = new Float64Array((W + 1) * H); // P[y·(W+1) + x] = summan av rad y till vänster om x
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) P[y * (W + 1) + x + 1] = P[y * (W + 1) + x] + v[y * W + x];
+  for (let y = Math.max(0, ruta.y0 - r); y <= Math.min(H - 1, ruta.y1 + r); y++) for (let x = 0; x < W; x++) P[y * (W + 1) + x + 1] = P[y * (W + 1) + x] + v[y * W + x];
   return (x, y) => {
     const cx = Math.floor(x), cy = Math.floor(y);
     let n = 0;

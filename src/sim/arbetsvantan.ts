@@ -49,7 +49,7 @@ function projektenVantar(s: State, saknas: readonly (readonly string[])[]): Vant
   const gar = (k: string, om: Om) => garMed(G, varde, k, om);
   return saknas.flatMap(redskap => {
     const id = redskap.join(), utan = { id: `utan ${id}`, saknas: redskap }, med = { id: `med ${id}`, finns: redskap };
-    return perBrist(PROJEKT_LIST.filter(k => !gar(k, utan) && gar(k, med)), varde).map(q => ({ ...q, act: actAv(q.k), redskap }));
+    return perBrist(PROJEKT_LIST.filter(k => varde(k) > 0 && !gar(k, utan) && gar(k, med)), varde).map(q => ({ ...q, act: actAv(q.k), redskap }));
   });
 }
 

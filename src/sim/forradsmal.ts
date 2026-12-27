@@ -432,7 +432,7 @@ export const vemsTur = (s: State, p: Person): Vems => { const a = s.delning?.and
 // största rummet gäller, och är hela förrådet under taket får allt plats, vems det än är. Äger byn allt är det lyxtaket minus det som finns.
 // Valet (fyllmatt i val.ts) och inbärningen (villHaIn, lager.ts) frågar båda här
 export function jagRum(s: State, r: Resurs, vems: Vems, extra = 0) {
-  return iHelaForradet(() => {
+  return iHelaForradet(() => iFraga(s, `jagRum${r}|${vems.by ? 1 : 0}|${vems.ids.join()}|${extra}`, () => { // samma svar för alla slag och högar i frågan
     const R: Forradsmal = FORRADSMAL[r], nu = R.nu(s), a = s.delning?.andel ?? 1, buf = buffert(s, r, extra), kvar = platsDygn(s, r) - nu;
     // dygn = det jaget äger delat på dess del av det som bärs hem, storlek = familjens del av invånarna (lagret är lika stort för alla)
     const rum = (dygn: number, storlek = 1) => Math.max((buf - dygn) * storlek, Math.min((R.matt * buf - dygn) * storlek, kvar));
@@ -440,7 +440,7 @@ export function jagRum(s: State, r: Resurs, vems: Vems, extra = 0) {
     if (vems.by && a > 0) ut = Math.max(ut, rum(nu * R.bynsAndel(s) / a));
     if (a < 1) for (const id of vems.ids) { const f = familjOf(s, id); if (f.length) ut = Math.max(ut, rum(R.famDygn(s, f) / (1 - a), f.length / living(s).length)); }
     return ut;
-  });
+  }));
 }
 // är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Ett material har sitt eget tak (materialTak, också
 // grenarna, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det som saknar förrådsmål har inget tak. Samma fråga

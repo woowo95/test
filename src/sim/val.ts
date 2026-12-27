@@ -1823,8 +1823,8 @@ const ocksaResurs = (s: State, k: string) => arMaterial(k) && underBuffert(s, k)
 interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: number; at?: number }
 // så många dygn av resursen r som får plats hemma av slaget k till (platsHemma): ringen bredvid lagret bara upp till lyxtaket, för det som är
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
-// några bördor till behöver ingen räkna
-const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number) => { const v = vemsTur(s, p), h = platsHemma(s, k, vag / en + 1000, v.by ? [] : familjOf(s, p.id), v); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, jagRum(s, r, v))); };
+// några bördor till (till) behöver ingen räkna, och den som bara frågar om en sak till ryms (turenFyllt) räknar inte längre än så
+const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number, till: number) => { const v = vemsTur(s, p), h = platsHemma(s, k, vag / en + till, v.by ? [] : familjOf(s, p.id), v); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, jagRum(s, r, v))); };
 // det av resursen r som ligger utanför förrådet och går att nå, i resursens enhet: ett djur räknas som maten det blir (somMat)
 const uteUtanPlats = (s: State, r: Resurs) => iResurs(r, stacksOf(s).reduce<Record<string, number>>((h, a) => { if (!isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) somMat(h, a.k, a.n); return h; }, {}));
 function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Record<string, number>, barBara: boolean): Fyllmatt[] {
@@ -1842,7 +1842,7 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
     const at = direktAtgang(s, p, FORRADSMAL[r].behov()) / per;
     // Det räknas mot det som redan ligger ute utan plats, så att ingen går ut när högen där räcker så länge
     const snart = (FORRADSMAL[r] as Forradsmal).snart ?? 0, snartTak = har < snart ? snart - uteUtanPlats(s, r) / per : 0;
-    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at, snartTak) });
+    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna, barBara ? 2 : 1000)) + at, snartTak) });
     return ut;
   }
   ut.push({ ...matt, tak: Math.min(nu + jagRum(s, r, vemsTur(s, p), anar(s, p)), iFraga(s, `platsNu ${r}`, () => platsNu(s, r))) }); // upp till taket per jag (jagRum)
