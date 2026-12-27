@@ -908,7 +908,7 @@ export function backSpot(s: State, t: Task) {
   if (!isCarrying(t)) { const g = t.ting?.map(id => tingOf(s).find(q => q.id === id)).find(q => !!q); if (g) k = g.k; }
   const x = Math.floor(t.tx), y = Math.floor(t.ty), flytt = t.act === 'bara', z = flytt && isStored(s, x, y) ? zonesOf(s)[zoneAt(s, x, y)] : undefined;
   // tillbaka på sin ruta bara när rutan fortfarande tar emot saken: maten som räddas från vattnet bärs till en säker ruta (steg 12.1.214)
-  const ag = t.ag?.[k], n = t.items?.[k] ?? 0; // det en familj äger helt bärs hem till familjens kista (steg 16.1.174)
+  const ag = t.ag?.[k], n = isCarrying(t) ? t.items?.[k] ?? 0 : 1; // det en familj äger helt bärs hem till familjens kista (steg 16.1.174). Ett redskap är en sak: med noll läggs det tillbaka och lyfts igen, om och om igen
   if (ag && isCarrying(t)) { const hem = hemSpot(s, k, ag, n, occupancy(s)); if (hem) return { x: hem.x + 0.5, y: hem.y + 0.5 }; }
   if (flytt) { const sp = flyttTill(s, { x, y, k, ag, n }, occupancy(s)); if (sp) return { x: sp.x + 0.5, y: sp.y + 0.5 }; }
   if (z && allows(z, k) && roomIn(s, occupancy(s), x, y, k)) return { x: x + 0.5, y: y + 0.5 };

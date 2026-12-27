@@ -15654,12 +15654,26 @@ SCENARIER.fulltlager = {
       while (s.now < t0 + HOUR - 1000) { for (const q of living(s)) if (!q.task && q.id === vuxna(s)[0]!.id) { const j = SIM.haulJob(s); if (j) q.task = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now, carry: 0, why: j.why } as SIM.Task; } SIM.step(s, Math.min(SIM.nastaSteg(s), (t0 + HOUR - s.now) / 1000)); const nu = plats(); nu.forEach((p, i) => { if (p !== forra[i] && p === 'bärs') flytt[i]!++; }); forra = nu; }
       return { forst, fyllda, antal: ute.length, mest: Math.max(...flytt), summa: flytt.reduce((a, b) => a + b, 0), inne: ute.filter(t => t.x === undefined || SIM.isStored(s, t.x, t.y!)).length };
     };
+    // ett redskap i en lagerplats med lägre prioritet, med plats i den bättre (steg 16.3.593): den som lyft det får samma svar som när flytten valdes,
+    // annars läggs det tillbaka och lyfts igen, om och om igen. x = redskapets ruta, nar = lagerplatsen det bärs till, valt = det listan vill flytta
+    const langt = (k: string) => {
+      const s = SIM.createState(6, START); klockan(s, 10); tandEld(s); s.stackar = []; const z = SIM.zonesOf(s)[0]!;
+      const fri = [[-1, 0], [1, 0], [0, -1], [0, 1]].flatMap(([dx, dy]) => [14, 18, 22].map(d => ({ x: z.x + dx! * d, y: z.y + dy! * d }))).find(q => [0, 1, 2].every(i => [0, 1, 2].every(j => SIM.ledig(s, q.x + i, q.y + j) && !SIM.nagotPa(s, q.x + i, q.y + j))))!;
+      SIM.zonesOf(s).push({ ...z, x: fri.x, y: fri.y, w: 3, h: 3, prio: (z.prio ?? 0) - 1 });
+      SIM.newTing(s, k, 1, SIM.BYN); const t = SIM.tingOf(s).at(-1)!; t.x = fri.x; t.y = fri.y; SIM.touch(s); SIM.changed(s);
+      const j = SIM.haulJob(s), valt = !!j && Math.floor(j.x) === fri.x && Math.floor(j.y) === fri.y;
+      t.x = t.y = undefined; SIM.changed(s); // lyft
+      const till = SIM.backSpot(s, { act: 'bara', phase: 'back', tx: fri.x + 0.5, ty: fri.y + 0.5, until: s.now, carry: 0, why: '', ting: [t.id] } as SIM.Task);
+      return { k, valt, nara: SIM.zoneAt(s, Math.floor(till.x), Math.floor(till.y)) === 0 };
+    };
+    const l = ['kniv', 'fiskespjut', 'yxa'].map(langt);
     const full = prov(true), rum = prov(false), full2 = prov(true, 2); // i by 2 räknades sakens egen ruta som ledig plats
     return [
       [`redskapen ligger ute och listan vill bära in dem (${full.antal} redskap, ${full.forst?.why ?? 'inget'})`, full.antal === 12 && !!full.forst],
       [`lagret är fullt (${full.fyllda} rutor fylldes): redskapen tas upp ${full.summa} gånger på en timme, samma redskap högst ${full.mest}`, full.fyllda > 0 && full.mest <= 1],
       [`också i by 2 (${full2.summa} gånger, samma redskap högst ${full2.mest})`, full2.fyllda > 0 && full2.mest <= 1],
       [`med plats bärs de in (${rum.inne} av ${rum.antal})`, rum.inne > 0 && rum.mest <= 1],
+      [`ett redskap i en sämre lagerplats bärs till den bättre, dit flytten valdes (${l.map(q => `${q.k}: ${q.valt ? 'väljs' : 'väljs inte'}, ${q.nara ? 'läggs där' : 'läggs tillbaka'}`).join('; ')})`, l.every(q => q.valt && q.nara)],
     ];
   },
 };
