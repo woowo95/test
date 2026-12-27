@@ -309,6 +309,7 @@ export function radTro(vl: Varlden, r: VarldRad, n: number) {
 }
 
 radKrok.startTek = startTek;
+radKrok.rikPer = () => RAD.rikPer;
 radKrok.startMat = folk => Math.round(folk * portionerPerDygn() * RAD.startMat);
 
 // varje timme: radens regler för varje by i världen som lever efter dem, i ordning efter numret; en väckt by (r.vaken) lever i

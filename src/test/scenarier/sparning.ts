@@ -6,7 +6,9 @@ import { gunzipSync } from 'node:zlib';
 import { Person, createState, addTool, getRel, step, living, serializeParts, joinParts, serialize, cloneState, amountOf, ageOf, DAY, State, migrate, die, housesOf, sumOf, setAmount, STACK_ORDER, rnd, STROMMAR, Strom, spar, SPARVERSION, tingOf, fnId, ALDER, stepFire, chooseTask, WEEK } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, DOK_KB, START, STEG_DYGN, korBy } from '../kor';
-import { kanonisk } from '../pool';
+import { kanonisk, korSkript } from '../pool';
+import type { Priser } from '../priser-en';
+import { fileURLToPath } from 'node:url';
 import { setItems, setFood, Koll, kor, SCENARIER, testBy, utanWebblasare } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { tal as talFlik, talVal } from '../../ui/flikar/tal';
@@ -525,6 +527,27 @@ SCENARIER.gamlasparningar = {
       ut.push([`${fil}: öppnas den igen körs ${igen}`, igen === 0]);
       SIM.useMap(s); kor(s, 6);
       ut.push([`${fil}: folket är detsamma efter uppgraderingen (${efter.split(',').length} invånare), och byn lever vidare i sex timmar (${living(s).length})`, efter === folk && living(s).length > 0]);
+    }
+    return ut;
+  },
+};
+
+SCENARIER.sparadepriser = {
+  lang: true,
+  text: 'Steg 16.3.455: husen och varorna i världens byar mäts mot ett nytt mål per person (RAD.rikPer, förut 200), och i en by sparad av v547 eller v548 följer det byarna har med. Priserna i varje grannby är desamma direkt efter uppgraderingen som med det gamla målet, och efter tre dygn (tre år i spelet) har de inte glidit mer än där. De ligger då som i en ny värld',
+  kor: async () => {
+    const NOG = 10, ut: Koll[] = [], snitt = (m: Record<string, number>) => sumOf(m) / Object.keys(m).length;
+    const las = async (fil?: string, mal?: number) => { const u = await korSkript('priser-en.ts', fil ? [fileURLToPath(new URL(`../../../test/${fil}.json.gz`, import.meta.url))] : [], mal ? { BALANS: `rad.rikPer=${mal}` } : {}); if (u.code) throw new Error(u.err); return JSON.parse(u.out) as Priser; };
+    const nya = snitt((await las()).sedan);
+    for (const fil of ['by-v547', 'by-v548']) {
+      const [utan, med] = await Promise.all([las(fil, 200), las(fil)]), nr = Object.keys(utan.forst), olika = (k: string) => Math.abs(utan.forst[k]! - med.forst[k]!);
+      // varorna är hela tal: har byn bara några få av ett slag flyttar avrundningen priset mer, men lika ofta uppåt som nedåt
+      const nog = nr.filter(k => med.har[k]! >= NOG), mest = Math.max(...nog.map(olika));
+      ut.push([`${fil}: av ${nr.length} priser i grannbyarna är de ${nog.length} där byn har minst ${NOG} av varorna desamma efter uppgraderingen som med det gamla målet (som mest ${mest.toFixed(3)} från varandra), och alla i snitt (${snitt(utan.forst).toFixed(3)} och ${snitt(med.forst).toFixed(3)})`, nog.length >= 50 && nog.length > nr.length / 2 && mest <= 0.05 && Math.abs(snitt(utan.forst) - snitt(med.forst)) <= 0.02]);
+      ut.push([`${fil}: rikedomen är husen, varorna och maten i varje rad`, med.delarna]);
+      const gUtan = snitt(utan.sedan) - snitt(utan.forst), gMed = snitt(med.sedan) - snitt(med.forst);
+      ut.push([`${fil}: efter tre dygn har priserna glidit ${gMed.toFixed(3)} i snitt, mot ${gUtan.toFixed(3)} med det gamla målet`, Math.abs(gMed - gUtan) <= 0.05]);
+      ut.push([`${fil}: och de ligger som i en ny värld (${snitt(med.sedan).toFixed(2)} mot ${nya.toFixed(2)})`, Math.abs(snitt(med.sedan) - nya) <= 0.15]);
     }
     return ut;
   },

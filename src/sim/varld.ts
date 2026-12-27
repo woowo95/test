@@ -458,22 +458,28 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [106, 'en väckt bys minnesbild säger hur mycket mer än raden byn var värd (steg 16.3.482), i stället för vad byn var värd', s => {
     for (const r of s.varld?.rader ?? []) { const m = r.minne as (NonNullable<typeof r.minne> & { varde?: number }) | undefined; if (m?.varde !== undefined && m.tal) m.over = m.varde - m.tal.rikedom; delete m?.varde; }
   }],
-  [107, 'rikedomen i världens rader räknar med maten (steg 16.3.455): radens rikedom, det byarna vet om den och en väckt bys minnesbild får matens värde tillagt en gång', s => {
-    const medMat = (r: Pick<VarldRad, 'tek' | 'tal'>) => { r.tal.rikedom += radKrok.matVarde(r); };
+  [107, 'rikedomen i världens rader räknar med maten (steg 16.3.455): husen och varorna får det nya måttet, och radens rikedom, det byarna vet om den och en väckt bys minnesbild får matens värde tillagt en gång', s => {
+    // rikedomen var husen och varorna, mot målet 200 per person (RAD.rikPer före steget). Målet är nu ett annat, och husen och varorna följer
+    // med, så att byn står lika långt från det: annars hade alla varor i en sparad värld blivit billigast möjliga
+    const del = radKrok.rikPer() / 200, skala = (v: number) => Math.round(v * del), summa = (v: object) => Object.values(v).reduce<number>((a, n) => a + Number(n ?? 0), 0);
+    const skalaVaror = (v: Partial<Record<string, number>>) => { for (const g in v) v[g] = skala(v[g] ?? 0); };
+    const tal = (tek: string[], t: VarldRad['tal']) => { t.rikedom = skala(t.rikedom) + radKrok.matVarde({ tek, tal: t }); };
     const rad = (r: VarldRad) => {
-      medMat(r);
+      if (r.varor && r.hus !== undefined) { r.hus = skala(r.hus); skalaVaror(r.varor); r.tal.rikedom = r.hus + summa(r.varor) + radKrok.matVarde(r); } else tal(r.tek, r.tal);
       if (r.syn) r.syn.resurser = r.tal.rikedom;
-      for (const b of r.hist ?? []) medMat({ tek: r.tek, tal: b.tal });
+      for (const b of r.hist ?? []) tal(r.tek, b.tal);
       const m = r.minne;
       if (!m?.tal) return;
-      // byn var värd raden och det däröver (over): summan är densamma, men maten är nu en del av raden
-      if (m.varor) m.husV = m.tal.rikedom - Object.values(m.varor).reduce<number>((a, n) => a + Number(n ?? 0), 0);
-      if (m.over !== undefined) m.over -= radKrok.matVarde(r, m.tal.mat);
-      medMat({ tek: r.tek, tal: m.tal });
+      // byn var värd raden och det däröver (over): summan är densamma, men raden är nu husen och varorna i det nya måttet och maten
+      const da = m.tal.rikedom;
+      if (m.varor) { skalaVaror(m.varor); m.husV = skala(da) - summa(m.varor); }
+      tal(r.tek, m.tal);
+      if (m.over !== undefined) m.over += da - m.tal.rikedom;
     };
     for (const r of s.varld?.rader ?? []) if (r.nr !== s.varld!.huvud) rad(r); // huvudbyns rad läses ur byn, som redan räknar maten
     if (s.vackRad) rad(s.vackRad); // en by som väcks eller är väckt
-    if (s.vackFore?.rad) medMat({ tek: s.vackFore.tek ?? [], tal: s.vackFore.rad.tal });
+    const f = s.vackFore?.rad;
+    if (f) { tal(s.vackFore!.tek ?? [], f.tal); if (f.varor) skalaVaror(f.varor); }
   }],
 ];
 const SVAMP_ORD = (t: string) => t.replace(/flugsvamp/g, 'giftsvamp').replace(/Flugsvamp/g, 'Giftsvamp');
