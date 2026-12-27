@@ -1,7 +1,7 @@
 // Scenarier. Byns projekt (steg 2.2.7): byn väljer vad den bygger och gör efter vad den saknar.
 import { createState, living, ageOf, ALDER, chooseTask, dangers, GORS, STATION_LIST, PROJEKT, PROJEKT_LIST, projekt, bastaProjekt, projektVarde, addTool, setAmount, State } from '../../sim';
 import * as SIM from '../../sim';
-import { START, STEG_TIM } from '../kor';
+import { START } from '../kor';
 import { setItems, samlarTur, klockan, setFood, SCENARIER, medBank, kor, byggKlart, nyInvanare, tandEld } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { pabudKort } from '../../ui/flikar/styre';
@@ -261,18 +261,32 @@ SCENARIER.omtanke = {
     const bp = vuxna(b)[0], bf = SIM.familjOf(b, bp.id), [bv, bo] = SIM.living(b).filter(q => q !== bp && !bf.includes(q) && SIM.ageOf(q, b.now) >= 18);
     if (h1 && h2) { h1.ag = bo.id; h2.ag = bv.id; SIM.getRel(b, bp, bv).op = 80; SIM.getRel(b, bp, bo).op = -80; }
     const jobb = SIM.buildJob(b, bp), paVan = !!jobb && jobb.bit.hus === h2?.id;
-    // byns ved: samma byar med Sammanhållning och med Självförsörjning, ett dygn. Allt arbete för byns ved räknas (raden ved
-    // och det den går vidare till: fälla, hugga, göra en yxa), i tre byar, eftersom timmarna i en by är få. Byarna har gott om
-    // mat: byns mat väger också gånger omtanken, och annars tar maten timmarna från veden i den sammanhållna byn
-    const ved = (g: number) => [4, 5, 6].reduce((a, fro) => a + vedI(g, fro), 0);
-    const vedI = (g: number, fro: number) => { const v = by(fro); setFood(v, 400); for (const q of SIM.living(v)) for (const r of SIM.living(v)) if (q !== r) { const x = v.rels[SIM.relKey(q.id, r.id)]; if (x) x.op = 0; } setAmount(v, 'ved', 2); let n = 0; kor(v, 24, w => { w.seder.v.gemenskap = g; setAmount(w, 'ved', 2); for (const q of SIM.living(w)) if (q.task?.why?.startsWith('Byn behöver ved')) n++; }); return n / STEG_TIM; }; // bara veden för byn, och bristen står kvar hela dygnet: ett försök att komma på något hugger också ved och fyller annars förrådet
-    const vedSam = ved(1), vedSjalv = ved(-1);
+    // byns ved: samma vuxna i samma stund, med Sammanhållning och med Självförsörjning. Hur ofta väljer hen byns ved, i VALEN dragningar? Timmarna
+    // över ett dygn säger inget: när veden är nästan slut hugger alla så mycket de hinner, och när bördorna på väg in fyller bufferten går
+    // ingen fler (steg 16.3.480). Byn har en tredjedel av sin buffert och ingen annan är ute efter ved, och delningen är densamma
+    const VALEN = 15;
+    const vedVal = (g: number) => [4, 5, 6].reduce((a, fro) => {
+      const v = by(fro); for (const r of Object.values(v.rels)) r.op = 0;
+      v.seder.v.gemenskap = 0; SIM.step(v, 5); setFood(v, 400); // timmens räkning är gjord med samma sed, så att byn delar lika mycket i båda (delning.ts) och bara omtanken skiljer
+      setItems(v, { torrgras: 40, grenar: 12 }); // det som behövs för att tända elden, så att byn bara saknar ved
+      setAmount(v, 'ved', Math.round(0.3 * SIM.buffert(v, 'ved') * SIM.vedPerDygn(v)));
+      v.stackar = (v.stackar ?? []).filter(q => SIM.isStored(v, q.x, q.y)); SIM.changed(v); // inget ligger utanför lagret och ska bäras in
+      v.seder.v.gemenskap = g; SIM.omtankeTimme(v); SIM.arbetsTimme(v);
+      for (const p of vuxna(v)) for (let n = 0; n < VALEN; n++) {
+        const q = SIM.cloneState(v), w = q.people.find(x => x.id === p.id)!, st = Object.keys(SIM.STROMMAR);
+        w.rngs = Object.fromEntries(st.map((k, i) => [k, Math.imul(n * 1009 + i + 1, 0x9e3779b1) | 0]));
+        for (const x of SIM.living(q)) { Object.assign(x, { hunger: 1, torst: 1, rest: 1, warm: 1, toa: 1, social: 1, health: 1 }); x.task = x === w ? undefined : { act: 'vila', phase: 'do', tx: x.x, ty: x.y, until: q.now + 5 * SIM.HOUR, carry: 0, why: '', dark: false } as SIM.Task; }
+        SIM.step(q, 5); a.n++; if (w.task?.why?.startsWith('Byn behöver ved')) a.ved++; if (w.task?.why?.startsWith('Behöver egen')) a.egen++;
+      }
+      return a;
+    }, { n: 0, ved: 0, egen: 0 });
+    const vedSam = vedVal(1), vedSjalv = vedVal(-1);
     return [
       [`en vanlig person med neutrala relationer i en by utan sed har omtanken 1 (${vanlig.toFixed(2)})`, Math.abs(vanlig - 1) < 1e-9],
       [`osämja sänker omtanken (${osams.toFixed(2)}), och den som är osams med en självförsörjande by och har låg empati (${osamsSjalv.toFixed(2)}) gör det familjen saknar först (${osamsVal?.k}, annars ${vanligVal?.k})`, osams < 1 && osamsSjalv < osams && !!osamsVal && (PROJEKT[osamsVal.k].egen?.(s, fam, p) ?? 0) > 0 && osamsVal.k !== vanligVal?.k],
       [`omtanken om en vän är större än om en ovän, och familjen väger 1 (${omVan.toFixed(2)}, ${omOvan.toFixed(2)}, ${omFam})`, omVan > omOvan && omFam === 1],
       [`två hus på samma avstånd: man bygger på vännens (${jobb ? SIM.housesOf(b).find(h => h.id === jobb.bit.hus)?.namn : 'inget'})`, paVan],
-      [`en by med Sammanhållning lägger fler timmar på byns ved än med Självförsörjning (${vedSam.toFixed(1)} mot ${vedSjalv.toFixed(1)} timmar)`, vedSam > vedSjalv],
+      [`med Sammanhållning väljer man oftare byns ved än med Självförsörjning (${vedSam.ved} mot ${vedSjalv.ved} av ${vedSam.n} val), och mer sällan det egna (${vedSam.egen} mot ${vedSjalv.egen})`, vedSam.ved > vedSjalv.ved && vedSam.egen < vedSjalv.egen],
     ];
   },
 };

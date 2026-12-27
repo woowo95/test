@@ -1756,7 +1756,13 @@ SCENARIER.falt = {
     const m = getMap(s.seed), g = groundOf(s);
     // behovet när fältet röjdes: familjen äter olika mycket med åren (barnen växer, den gravida), så det mäts då och inte i slutet
     const behovVid = new Map<object, number>();
-    kor(s, 48, v => { for (const q of SIM.faltOf(v)) if (!behovVid.has(q)) { const a = v.people.find(r => r.id === q.agare); if (a) behovVid.set(q, SIM.faltBehov(v, a)); } });
+    // ett fält till åt en familj som redan har ett (steg 13.9.13): hur mycket familjen eller de andra saknar mat då, och om familjens fält hade arbete kvar
+    const till: { varde: number; kvar: number }[] = []; let ror = 0;
+    kor(s, 48, v => { for (const q of SIM.faltOf(v)) if (!behovVid.has(q)) { const a = v.people.find(r => r.id === q.agare); if (!a) continue;
+      behovVid.set(q, SIM.faltBehov(v, a)); ror++;
+      const fam = SIM.familjOf(v, a.id), egna = SIM.faltOf(v).filter(r => r !== q && (r.agare === a.id || fam.some(m => m.id === r.agare)));
+      if (egna.length) till.push({ varde: SIM.faltTillEgen(v, fam, a), kvar: egna.flatMap(r => SIM.rutorAv(r)).filter(r => r.st === 'roja' || r.st === 'bereda' || r.st === 'mogen').length });
+    } });
     const fs = SIM.faltOf(s), f = fs[0];
     // fälten ligger på jord, utan stora träd, inte på varandra och inte på lagret
     let fel = 0;
@@ -1771,7 +1777,7 @@ SCENARIER.falt = {
     const p = living(s).find(q => q.id === f?.agare) ?? living(s).find(q => ageOf(q, s.now) >= 18)!;
     /* ett fält vars ägare dött mäts inte: familjen det räknades för finns inte kvar */
     const storlekOk = fs.every(q => q.n >= SIM.ODLING.faltMin && q.n <= SIM.ODLING.faltMax && (!living(s).some(r => r.id === q.agare) || q.n <= (behovVid.get(q) ?? SIM.faltBehov(s, s.people.find(r => r.id === q.agare) ?? p))));
-    const enPerFamilj = fs.every(q => !fs.some(r => r !== q && SIM.familjOf(s, q.agare).some(m => m.id === r.agare)));
+    const tillOk = ror > till.length && till.every(x => x.varde > 0 && x.kvar === 0);
     // formen (steg 3.10.23.2): sidorna sidaMin–sidaMax rutor, och bredden slås fram per fält så att fälten blir olika
     const { sidaMin, sidaMax } = SIM.ODLING;
     const formOk = fs.every(q => q.w >= sidaMin && q.w <= sidaMax && Math.ceil(q.n / q.w) <= sidaMax);
@@ -1845,7 +1851,7 @@ SCENARIER.falt = {
       [`fälten ligger på jord utan stora träd, inte på varandra och inte på lagret (${fel} fel)`, fel === 0],
       [`fältet grävs upp och sås inom två dygn (två år i spelet), och fröna tas ur förrådet (${sadd} sådda, ${fronSadda} frön)`, sadd > 0 && fronSadda > 0],
       [`fältet har ${SIM.ODLING.rutorPerMun} rutor per person i familjen, mellan ${SIM.ODLING.faltMin} och ${SIM.ODLING.faltMax}, och inte fler än det finns frön till (${fs.map(q => q.n).join(', ')} rutor)`, storlekOk && fs.length > 0],
-      ['en familj har ett fält', enPerFamilj],
+      [`en familj röjer ett fält till bara när det egna fältet är grävt och sått och någon saknar mat (${till.map(x => `bristen ${x.varde.toFixed(2)}, ${x.kvar} rutor kvar att göra`).join('; ') || 'inget'} av ${ror} fält)`, tillOk],
       [`fältets sidor är ${sidaMin}–${sidaMax} rutor (${fs.map(q => `${q.w} × ${Math.ceil(q.n / q.w)}`).join(', ')}), och bredden skiljer sig mellan fälten (${[...former].join(', ')} för 25 rutor)`, formOk && fs.length > 0 && former.size >= 3],
       [`rovorna ger 1 eller 2 frön per ruta, i snitt ${rovSnitt.toFixed(2)}, och ärterna ${artFron[0]}`, rovFron.every(n => n === 1 || n === 2) && rovSnitt > 1.3 && rovSnitt < 1.7 && artFron.every(n => n === 2)],
       ['varje ruta på kartan hittar sin plats i fältet, så att ett tryck på den markerar rätt gröda', index && fs.length > 0],

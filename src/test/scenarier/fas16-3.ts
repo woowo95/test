@@ -10088,13 +10088,23 @@ SCENARIER.krukstorlek = {
       for (const till = b.s.now + tim * HOUR; b.s.now < till && !i;) { SIM.step(b.s, SIM.nastaSteg(b.s)); varje(b.s); i = SIM.tingOf(b.s).find(t => t.inne?.v === v && !!krukaAv(t.k)); }
       return i;
     };
+    // p gör projektet k så snart det går (kan och uppgift i projekt.ts, som valet frågar), och de andra vilar: provet gäller vilken kruka
+    // som tas. Hur mycket saften och teet är värda mot det andra byn saknar avgör annars om de görs alls på de här timmarna
+    const gorProjekt = (b: ReturnType<typeof by>, k: string, v: SIM.VatskaId, tim: number) => gor(b, v, tim, s => {
+      for (const q of living(s)) {
+        Object.assign(q, { hunger: 1, torst: 1, rest: 1, warm: 1, toa: 1, social: 1, health: 1 });
+        if (q !== b.p) { if (q.task?.act !== 'vila') q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: b.s.now + tim * HOUR, carry: 0, why: 'prov', dark: !SIM.isLight(s.now) } as SIM.Task; continue; }
+        const d = SIM.PROJEKT[k]!, u = q.task?.act !== k && d.kan(s, q, { kyla: false, gras: 0 }) ? d.uppgift(s, q) : undefined;
+        if (u) { const at = u.spot ?? SIM.spotFor(s, u.act, q); q.task = { act: u.act, phase: 'go', tx: at.x, ty: at.y, until: s.now + 2 * HOUR, arbTid: (u.min ?? 5) * SIM.MIN, carry: 0, why: 'prov', dark: !SIM.isLight(s.now), ...(u.tool ? { tool: u.tool } : {}) } as SIM.Task; }
+      }
+    });
     const te = (krukor: string[], fullLiten = false) => {
       const b = by({ kruka: 1, orte: 1 }, krukor); SIM.setAmount(b.s, 'rolleka', 6);
       if (fullLiten) medVatska(b.s, b.p, L, 'tjara', 2);
-      return gor(b, 'te', 12)?.k;
+      return gorProjekt(b, 'koka_te', 'te', 6)?.k;
     };
     const teMellan = te([M]), teBada = te([S, M, L]), teStor = te([S], true);
-    const saft = (krukor: string[]) => { const b = by({ kruka: 1 }, krukor); return gor(b, 'saft', 12, s => { if (SIM.amountOf(s, 'bar') < 20) SIM.setAmount(s, 'bar', 20); })?.k; };
+    const saft = (krukor: string[]) => { const b = by({ kruka: 1 }, krukor); SIM.setAmount(b.s, 'bar', 60); return gorProjekt(b, 'krossa_saft', 'saft', 6)?.k; };
     const saftLiten = saft([L]), saftStor = saft([L, S]), saftMellan = saft([S, L, M]);
     // korna och bara stora krukor
     const m = by({}, [S, S, S, S]); SIM.setAmount(m.s, 'levko', 2); SIM.stepBoskap(m.s);
@@ -18189,6 +18199,7 @@ SCENARIER.bryggflod = {
         av++; if (paBryggan(v.spot.x, v.spot.y)) { if (id === 'bada') badar++; else sitter++; }
       }
       const p = vuxna(q)[0]!, l = SIM.freeNear(q, brygga[0]!.x + 0.5, brygga[0]!.y + 0.5); p.x = l.x + 0.5; p.y = l.y + 0.5;
+      p.lardomar = p.lardomar?.filter(x => x.k !== 'vatten'); // hen har inte druckit någonstans än och tror lika om allt vatten: den som vet att vattnet en bit bort är rent går hellre dit (smutsPris i torst.ts)
       const d = SIM.drickPlats(q, p);
       return { sitter, badar, av, dricker: !!d && paBryggan(d.x, d.y) };
     };
@@ -19146,7 +19157,7 @@ SCENARIER.vackttillhuvud = {
   },
 };
 SCENARIER.rokvedandras = {
-  text: 'Steg 16.3.450 och 16.3.497: den som röker får veden till rökeriets eld på samma villkor som annan ved (Stationernas eldar, i fliken Bygga, odla och äta). I en by där all ved är de andras väljer någon att elda rökeriet där fisken hänger, hämtar veden och lägger den i elden, och väljer inte om samma sak gång på gång. Fisken som röks förblir ägarens: den tar hen bara om hen får',
+  text: 'Steg 16.3.450 och 16.3.497: den som röker får veden till rökeriets eld på samma villkor som annan ved (Stationernas eldar, i fliken Bygga, odla och äta). I en by där all ved är de andras väljer den med låg empati, men inte en vanlig människa (steg 16.3.543), att elda rökeriet där fisken hänger, hämtar veden och lägger den i elden, och väljer inte om samma sak gång på gång. Fisken som röks förblir ägarens: den tar hen bara om hen får',
   kor: () => {
     const ut = [1, 2, 3, 4].map(fro => {
       const s = SIM.createState(fro, START); klockan(s, 10); setMat(s, { torkat: 200 });
@@ -19158,14 +19169,18 @@ SCENARIER.rokvedandras = {
       SIM.setAmount(s, 'ved', 0); SIM.put(s, 'ved', 11, { [q.id]: 11 }); SIM.setAmount(s, 'fisk', 0); SIM.put(s, 'fisk', 5, { [q.id]: 5 }); SIM.touch(s);
       for (const x of living(s)) x.task = x === p ? undefined : { act: 'vila', phase: 'do', tx: x.x, ty: x.y, until: s.now + 5 * HOUR, carry: 0, why: '', dark: false } as SIM.Task;
       Object.assign(p, { hunger: 1, torst: 1, rest: 1, somn: 1, warm: 1, toa: 1, social: 1, health: 1 });
+      // till ett arbete tar man andras bara när arbetets värde väger mer än empatin (steg 16.3.543): den vanliga gör det inte, den med låg empati gör det
+      SIM.projektSaknarRakna(s); SIM.arbetsTimme(s); SIM.projektSaknarRakna(s); const vart = SIM.sakensVarde(s, 'ved');
+      p.pot.empati = 10; const vanlig = SIM.kanTorka(s, p, 'rokeri'); p.pot.empati = 1;
       const vill = SIM.kanTorka(s, p, 'rokeri'), at = SIM.spotFor(s, 'roka', p);
       const tk = p.task = { act: 'roka', phase: 'go', tx: at.x, ty: at.y, until: s.now + 2 * HOUR, arbTid: 5 * SIM.MIN, carry: 0, why: 'prov', dark: false } as SIM.Task;
       let mest = 0; korTills(s, () => { mest = Math.max(mest, t.eld?.ved ?? 0); return p.task !== tk; }, 7200);
-      return { vill, mest, fisk: SIM.amountOf(s, 'fisk'), klar: !SIM.kanTorka(s, p, 'rokeri') };
+      return { vart, vanlig, stulet: !!q.stulet?.some(x => x.k === 'ved' && x.av === p.id), vill, mest, fisk: SIM.amountOf(s, 'fisk'), klar: !SIM.kanTorka(s, p, 'rokeri') };
     });
     return [
-      [`elden behöver ved, och de andras ved går att få (${ut.filter(u => u.vill).length} av ${ut.length} byar)`, ut.every(u => u.vill)],
-      [`hen hämtar veden och lägger den i elden (som mest ${ut.map(u => u.mest.toFixed(1)).join(', ')} ved)`, ut.every(u => u.mest >= 1)],
+      [`en vanlig människa tar inte de andras ved till elden (${ut.filter(u => u.vanlig).length} av ${ut.length} byar; veden är värd ${ut.map(u => u.vart.toFixed(2)).join(', ')} för arbetet)`, ut.every(u => !u.vanlig && u.vart > 0)],
+      [`elden behöver ved, och den med låg empati kan ta de andras (${ut.filter(u => u.vill).length} av ${ut.length} byar)`, ut.every(u => u.vill)],
+      [`hen hämtar veden och lägger den i elden (som mest ${ut.map(u => u.mest.toFixed(1)).join(', ')} ved), och det är en stöld`, ut.every(u => u.mest >= 1 && u.stulet)],
       [`sedan finns inget mer att göra där, så ingen väljer det igen (${ut.filter(u => u.klar).length} av ${ut.length})`, ut.every(u => u.klar)],
       [`de andras råa fisk hängs inte upp (${ut.map(u => u.fisk).join(', ')} av 5 kvar)`, ut.every(u => u.fisk === 5)],
     ];
