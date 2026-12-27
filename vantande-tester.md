@@ -342,7 +342,7 @@ Till v549, ur körningarna före v548:
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas överallt där rådjur, vildsvin och fåglar jagas, fångas eller syns: flockarna står på nya platser i alla byar från dag ett). Hararna står på samma platser som förut.
 - Scenarierna viltplats, djurlager, skymningsbete, gropvilt, radjur, vildsvin, faglar, kaninbyn, falldjur, fagelbestand, djurantal och vargradjur är gröna.
 - `gropplats` och `jaktval` är gröna efter provgranskarens ändringar av uppställningarna. Också gröna: chanstid, jaktkast, jaktmal, levandekort, malmomrade, motvind, slungstenar, smabett, smyg, varnatanke, viltbestand, vapenhot, jakthem, redskap, oxkon, kaninjakt och arbete.
-- `barnjakt` och `tornadodjur` är röda på steget och var gröna före det. Flockarna står på nya platser, och uppställningarna passar inte där: i barnjakt finns ett rådjur inom håll på 9 av 12 platser, och tornadodjur hittar bara 7 av 10 byar med fri mark kring det första rådjuret. Provgranskaren avgör ändringarna av proven; när de är inlagda och gröna tas den här raden bort.
+- `barnjakt` och `tornadodjur` är gröna efter provgranskarens ändringar av uppställningarna.
 
 ## Steg 16.3.520 De vilda djurens mod och tålighet följer arten
 
@@ -354,9 +354,9 @@ Till v549, ur körningarna före v548:
 ## Steg 16.3.521 En station som saknas värderas efter hela kön
 
 - Kör `npm run likhet` (steget ber om den) och `npm run samma` i testrundan för v549. Skillnader väntas i alla byar: slaktbänken, bakugnen, kokgropen, rökeriet, blästerugnen, skrivpulpeten, grillen och bryggkaret byggs när något väntar vid dem och inte bara för att de saknas.
-- Scenarierna saknadko, kostation, stationsbrist, stationsvarde och blaster är gröna. Kör också bakugn, rokeri, grill, brygga, bryggbrist, stationsteknik och stationsforsok (inte körda här).
-- `skrivpulpet` är rött i väntan på den oberoende provgranskaren, och var grönt före steget: provets by har varken bläck, pergament eller något att skriva, så ingen skrift väntar och pulpeten är inte värd att bygga. När skrivandet väntar byggs den, efter att kön vid pulpeten (`skrivKo` i `src/sim/skrift.ts`) rättats så att den räknar allt som väntar och inte en skrift per person. När provet är ändrat och grönt tas den här raden bort.
-- Kör också `bok` (avbröts efter fyra minuter här, det är ett långt prov) och `skriftkvalitet`. `skrivlust`, `kartkopia` och `kostation` är gröna efter ändringen av kön vid pulpeten.
+- Scenarierna saknadko, kostation, stationsbrist, stationsvarde, blaster, slaktbank, rokeri, grill, brygga, bryggbrist och stationsteknik är gröna. Kör också `stationsforsok` (avbröts efter 20 minuter här utan svar).
+- `skrivpulpet` är grönt efter provgranskarens ändring: provets by har nu bläck, pergament och något att skriva.
+- Kör också `bok` (avbröts efter fyra minuter här, det är ett långt prov). `skriftkvalitet`, `skrivlust`, `kartkopia` och `kostation` är gröna efter ändringen av kön vid pulpeten.
 - Till fasens Balans: i de sparade testbyarna 1 (dygn 10 och 40) gick bristen på de stationer byn saknar från 1 till mellan 0 och 0,33, utom rökeriet i den äldre byn (0,75). Mät när byarna bygger dem och kommer på teknikerna, före och efter. Grillen värderas efter det råa som måste grillas inom timmen (KO i `src/sim/matlagning.ts`), som är lite i en by som äter upp sin fisk.
 
 ## Steg 16.3.522 Möblernas vikt räknas ur materialet
