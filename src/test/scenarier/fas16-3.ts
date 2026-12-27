@@ -21138,6 +21138,8 @@ SCENARIER.hungerfamilj = {
 };
 
 SCENARIER.familjeved = {
+  lang: true,
+  env: { BALANS: 'eld.tandBas=20' }, // tändningen lyckas vid första försöket: provet gäller vems ved som brinner, inte turen med flintan
   text: 'Steg 16.3.614: familjens ved räknas som familjens mat när någon tänder eller fyller på en eld (Behovsstegen och Eget i förrådet, i fliken Människan). Finns bara partnerns ved i förrådet tänds härden i familjens hus med den, med tänddonet eller med en brand från en annan eld, och den fylls på. Byns ved tas först, sedan den egna och sist familjens, och familjens är en gåva. En främlings ved eldar man inte med. Betet, rusmedlet och måltiden på bröllopet frågar på samma sätt',
   kor: () => {
     // istid. Familjens hus med en härd ligger en bit från lägret, och p står och fryser framför härden. q äger veden (n ved); av byns finns bara tänddonet, hö och
@@ -21157,19 +21159,22 @@ SCENARIER.familjeved = {
       for (const f of [s.fire, hard]) Object.assign(f, { lit: false, fuel: 0, emberUntil: undefined });
       if (laget === 'glod') hard.emberUntil = s.now + 3 * HOUR;
       if (laget === 'brand') Object.assign(s.fire, { lit: true, fuel: 5 });
-      SIM.setStock(s, { ved: 0, grenar: laget === 'brand' ? 1 : 0, torrgras: 12, kol: 6, flinta: laget === 'brand' ? 0 : 5, sten: 0 }); setFood(s, 400);
+      SIM.setStock(s, { ved: 0, grenar: laget === 'brand' ? 1 : 0, torrgras: 60, kol: 30, flinta: laget === 'brand' ? 0 : 10, sten: 0 }); setFood(s, 400);
       SIM.put(s, 'ved', 20, { [q.id]: 20 }); SIM.touch(s);
-      Object.assign(p, { x: at.x + 3.5, y: at.y + 4.5, warm: 0.3, task: undefined }); p.skill.hantverk = 100; // skicklig, så att tändningen inte hänger på många försök
+      Object.assign(p, { x: at.x + 3.5, y: at.y + 4.5, warm: 0.3, task: undefined });
       return { s, p, q, hard };
     };
     // spelet i tim timmar: p väljer själv, de andra ligger kvar. Med branden prövas sättet att tända: valet frågar om det går, och hen gör det
     const spel = (m: ReturnType<typeof med>, tim = 4) => {
       const { s, p, q, hard } = m; let max = 0, tand = false;
-      const sa = hard.emberUntil === undefined && s.fire.lit && SIM.kanTanda(s, p, hard) ? SIM.tandSatt(s, p, hard) : undefined;
-      if (sa?.kalla) { const v = SIM.vidEld(s, sa.kalla, 0, 1.3); p.task = { act: 'tanda', phase: 'go', tx: v.x, ty: v.y, until: s.now + 3 * HOUR, carry: 0, why: '', ref: hard.id, brand: 'hamta', kalla: -1 } as SIM.Task; }
+      const brand = hard.emberUntil === undefined && s.fire.lit;
+      const medBrand = () => {
+        const sa = SIM.iHelaForradet(() => SIM.kanTanda(s, p, hard) ? SIM.tandSatt(s, p, hard) : undefined); if (!sa?.kalla) return;
+        const v = SIM.vidEld(s, sa.kalla, 0, 1.3); p.task = { act: 'tanda', phase: 'go', tx: v.x, ty: v.y, until: s.now + 3 * HOUR, carry: 0, why: '', ref: hard.id, brand: 'hamta', kalla: -1 } as SIM.Task;
+      };
       for (let i = 0; i < tim * STEG_TIM && !(tand && max > 2); i++) {
         for (const o of living(s)) if (o !== p) { o.warm = 1; if (o.task?.act !== 'sova') o.task = { act: 'sova', phase: 'do', tx: o.x, ty: o.y, until: s.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; }
-        hard.folk = [p.id, q.id]; p.warm = Math.min(p.warm, 0.4);
+        hard.folk = [p.id, q.id]; p.warm = Math.min(p.warm, 0.4); if (brand) { s.fire.fuel = 5; if (!hard.lit && p.task?.act !== 'tanda') medBrand(); } // den som avbryts börjar om
         SIM.step(s, BEAT); max = Math.max(max, hard.fuel); tand ||= hard.lit;
       }
       return { tand, max, tog: 20 - SIM.avenUnderVattnet(() => SIM.ownsAmount(s, q, 'ved')), gava: s.stat?.gava_familjeved ?? 0, stulet: s.stat?.stold_ved ?? 0 };
