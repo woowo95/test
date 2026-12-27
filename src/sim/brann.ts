@@ -104,15 +104,16 @@ export const branningsStationer = (s: State, b?: string) => stationerOf(s).filte
 const harIn = (s: State, p: Person, d: BranningDef) => Object.entries(d.in).every(([k, n]) => getable(s, p, k) >= n && (d.torr !== k || harTorrt(s, p, k, n)));
 // kön vid stationerna för bränningarna (KO, steg 16.3.159): de bränningar som saknas för att nå det byn vill ha av det de ger
 // (villHaAv, förrådsmålen), med det som redan brinner inräknat, gånger arbetet i en (laddningen, tillsynerna och tömningen), och
-// tömningen av dem som brunnit klart
+// tömningen av dem som brunnit klart. Det som inte har något förrådsmål (järnet) saknar byn så mycket av som dess projekt gör när
+// förrådet dragits av (projektSaknar), som vid omsmidet (steg 16.3.521)
+const fattasUt = (s: State, k: string) => arMaterial(k) ? villHaAv(s, k) - amountOf(s, k) : s.projektSaknar?.[k]?.n ?? 0;
 const branningMin = (d: BranningDef) => d.ladda + d.tomma + d.tillsyn.length * BRANN.tillsynMin;
 satKo(Object.fromEntries(Object.entries(BRANNINGAR).map(([id, d]) => [d.act, (s: State) => {
   const egna = branningarOf(s).filter(b => b.b === id);
   let omg = 0;
   for (const [k, n] of Object.entries(d.ut)) {
-    if (!arMaterial(k)) continue;
     const kommer = egna.reduce((m, b) => m + (utfall(d, b.miss ?? 0)[k] ?? 0), 0);
-    omg = Math.max(omg, Math.ceil((villHaAv(s, k) - amountOf(s, k) - kommer) / n - 1e-9));
+    omg = Math.max(omg, Math.ceil((fattasUt(s, k) - kommer) / n - 1e-9));
   }
   return omg * branningMin(d) + egna.filter(b => b.slut <= s.now).length * d.tomma;
 }])));

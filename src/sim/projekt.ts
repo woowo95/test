@@ -569,9 +569,10 @@ export const PROJEKT_LIST = Object.keys(PROJEKT);
 // recepten som väntar på en ledig behållare (steg 16.3.209): ett arbete per projekt
 KARARBETEN.recept = s => PROJEKT_LIST.flatMap(k => { return PROJEKT[k].kar?.(s) ?? []; });
 // arbetet som väntar vid stationen k (steg 12.1.150, koKrok i forradsmal.ts): för varje sak som görs där, bristen i projektet gånger
-// receptets minuter
+// receptets minuter. harKo: stationen har en kö när ett projekt görs där, när någon av handlingarna där har en rad i KO (stationfalt.ts)
+// eller slaktar eller rensar en djurart (steg 16.3.521), alltså allt det vantarMin räknar. Utan kö finns inget mått på det som väntar
 const MED_KO = new Map<string, boolean>();
-koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
+koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) { const gor: readonly string[] = STATIONER[k].gor; MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && gor.includes(ko.act); }) || gor.some(a => !!KO[a]) || DJURARTER.some(d => gor.includes(d.act))); } return v; };
 // arbetet som väntar på handlingarna acts, i minuter. Stationerna frågar för det som görs där, redskapen för det de används till (arbTimmar)
 // gar: bara det som går att göra (projektet, och arbetet med djuren), när frågan gäller ett redskap (koAv i arbetsvantan.ts)
 export interface Gar { projekt: (k: string) => boolean; act: (act: string) => boolean }

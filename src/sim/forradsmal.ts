@@ -585,7 +585,7 @@ function langhusBrist(s: State, k: string) {
 }
 // arbetet som väntar vid stationen k (steg 12.1.150), i minuter: projekt.ts fyller i kroken (bristen i projekten för det som görs
 // där gånger receptets minuter), eftersom projekten läser den här filen
-export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false, vantar: (_s: State, _k: StationSlag) => 0 }; // harKo: något projekt görs vid stationen (steg 16.1.157). vantar: bristen som det som väntar på en station byn saknar ger (steg 16.3.486)
+export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false, vantar: (_s: State, _k: StationSlag) => 0 }; // harKo: stationens arbete har en kö: projekten, raderna i KO eller djuren (steg 16.1.157, 16.3.521). vantar: bristen som det som väntar på en station byn saknar ger (steg 16.3.486)
 // köns brist (steg 12.1.150, 16.3.159): hur mycket mer arbete som väntar vid stationerna av sorten k än de hinner
 // (STATION.hinner minuter var); väntar dubbelt så mycket är bristen full
 function koBrist(s: State, k: StationSlag, har: number) {

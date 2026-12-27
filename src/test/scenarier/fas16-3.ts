@@ -21449,3 +21449,61 @@ SCENARIER.djurmod = {
     return koll;
   },
 };
+SCENARIER.saknadko = {
+  text: 'Steg 16.3.521: en station som byn saknar värderas efter hela kön vid den. Slaktbänken, bakugnen, kokgropen, rökeriet, blästerugnen, skrivpulpeten, grillen och bryggkaret är värda 0 när inget väntar och mer när något väntar, brunnen och scenen räknas som saknade tills byn har en. Slaktbänken har bristen 0 utan djur och 1 när djur för en timme ligger och väntar, och bakugnen 0 när bröden räcker och mer när de fattas. En by där korna väntar bygger sin första slaktbänk inom tre timmar, och samma by utan djur börjar inte på någon förrän jägarna kommit hem med vilt',
+  // slaktbänken får en hög vikt som i kostation, så att det är kön som avgör och inte det andra byn vill göra; utan kö är bristen
+  // noll, vad vikten än är
+  env: { BALANS: 'projekt.slaktbank=100' },
+  kor: () => {
+    const { stationBrist, stationerOf, isKlar, STATION, koKrok } = SIM;
+    // en by utan någon av stationerna, med vuxna som kan alla tekniker som behövs, mat som håller och ingenting som väntar
+    const by = () => {
+      const s = SIM.createState(1, START); klockan(s, 8); tandEld(s); tandOchFlinta(s);
+      s.stationer = stationerOf(s).filter(t => !(SIM.stationDef(t.k)?.gor.length)); SIM.touch(s);
+      for (const p of vuxna(s)) p.tek = { ...p.tek, kniv: 1, slaktbank: 1 };
+      setMat(s, { notter: 300 }); SIM.setAmount(s, 'ved', 100); SIM.setAmount(s, 'virke', 30);
+      return s;
+    };
+    const f2 = (x: number) => x.toFixed(2), koll: [string, boolean][] = [], timme = SIM.DJUR.ko.timme;
+    const vid = (s: SIM.State, k: string) => stationBrist(s, k as SIM.StationSlag, true);
+    // slaktbänken
+    const sl = by(), tomt = vid(sl, 'slaktbank'); SIM.setAmount(sl, 'slaktko', timme / 2); const halv = vid(sl, 'slaktbank'); SIM.setAmount(sl, 'slaktko', timme); const full = vid(sl, 'slaktbank');
+    koll.push([`slaktbänken: utan djur ${f2(tomt)}, med ${timme / 2} ko ${f2(halv)}, med ${timme} kor (${koKrok.vid(sl, 'slaktbank')} minuter av ${STATION.forstaHinner}) ${f2(full)}`, tomt === 0 && Math.abs(halv - 0.5) < 1e-9 && full === 1]);
+    SIM.setAmount(sl, 'slaktko', 0); SIM.setAmount(sl, 'gadda', SIM.DJUR.gadda.timme / 2);
+    koll.push([`fisken att rensa räknas också: gäddor för en halvtimme ger ${f2(vid(sl, 'slaktbank'))}`, Math.abs(vid(sl, 'slaktbank') - 0.5) < 1e-9]);
+    // bakugnen
+    const ba = by(), mal = SIM.brodMal(ba); SIM.setAmount(ba, 'brod', Math.ceil(mal)); const brodNog = vid(ba, 'bakugn'); SIM.setAmount(ba, 'brod', 0); const brodSlut = vid(ba, 'bakugn');
+    koll.push([`bakugnen: med ${Math.ceil(mal)} bröd (byn vill ha ${f2(mal)}) ${f2(brodNog)}, utan bröd ${f2(brodSlut)}`, brodNog === 0 && brodSlut > 0]);
+    // de andra: inget som väntar, och sedan något som väntar
+    const prov = (namn: string, k: string, vantar: (s: SIM.State) => void, vad: string) => { const s = by(), utan = vid(s, k); vantar(s); const med = vid(s, k); koll.push([`${namn}: ${f2(utan)} när inget väntar, ${f2(med)} när ${vad}`, utan === 0 && med > 0]); };
+    prov('grillen', 'grill', s => SIM.setAmount(s, 'fisk', 200), 'fisk ruttnar innan den hinner ätas');
+    prov('rökeriet', 'rokeri', s => SIM.setAmount(s, 'fisk', 200), 'byn har rå fisk över');
+    prov('blästerugnen', 'blasterugn', s => { s.projektSaknar = { ...s.projektSaknar, jarn: { beh: 3, n: 3, b: 1 } }; }, 'projekten saknar järn');
+    prov('bryggkaret', 'bryggkar', s => { for (const p of vuxna(s)) p.tek!.bryggkar = 1; }, 'någon kan brygga och byn saknar dryck');
+    prov('bryggkaret', 'bryggkar', s => { for (const p of vuxna(s)) p.tek!.sprit = 1; }, 'någon kan bränna och byn saknar sprit');
+    prov('skrivpulpeten', 'skrivpulpet', s => { const p = vuxna(s)[0]!; p.skill.berattande = 10; p.lardomar = [{ k: 'mat', a: 0, v: 1, c: 1, t: s.now } as unknown as SIM.Lardom]; SIM.setAmount(s, 'pergament', 1); medVatska(s, p, 'lerkruka_liten', 'black', 2); }, 'någon vill skriva och bläcket finns');
+    const g = by(), fest = SIM.festKrok.vantar;
+    try { SIM.festKrok.vantar = () => false; const utan = vid(g, 'kokgrop'); SIM.festKrok.vantar = () => true; const med = vid(g, 'kokgrop'); koll.push([`kokgropen: ${f2(utan)} utan fest, ${f2(med)} när en fest väntar`, utan === 0 && med > 0]); } finally { SIM.festKrok.vantar = fest; }
+    // med en torkställning som har plats tar den fisken: rökeriet är bara värt det som inte får plats där
+    const to = by(); medBank(to, 'tork'); let fisk = 0; while (SIM.overskottTill(to, 'tork', ['fisk']) < SIM.TORK.rymd / 2) SIM.setAmount(to, 'fisk', ++fisk); const plats = SIM.overskottTill(to, 'tork', ['fisk']), rokUtan = koKrok.vid(to, 'rokeri');
+    SIM.setAmount(to, 'fisk', fisk + 100); const rokMed = koKrok.vid(to, 'rokeri');
+    koll.push([`rökeriet i en by med en torkställning som rymmer ${SIM.TORK.rymd}: ${rokUtan.toFixed(0)} minuter när ${plats} fiskar är över, ${rokMed.toFixed(0)} när hundra till är det`, plats >= SIM.TORK.min && plats <= SIM.TORK.rymd && rokUtan === 0 && rokMed > 0]);
+    // brunnen och scenen har inget eget mått
+    const u = by(); koll.push([`brunnen och scenen räknas som saknade tills byn har en (${f2(vid(u, 'brunn'))} och ${f2(vid(u, 'scen'))})`, vid(u, 'brunn') === 1 && vid(u, 'scen') === 1]);
+    // i byn: den första slaktbänken byggs när djur väntar. Byn delar allt, så att de vuxna inte samlar egen mat och ved (som i kostation)
+    // utan kor kommer jägarna hem med vilt efter en stund: bänken får påbörjas då, men inte innan något djur väntar
+    const kor3 = (kor: number) => {
+      const s = by(), t0 = s.now, n = () => stationerOf(s).filter(t => t.k === 'slaktbank'), min = () => Math.round((s.now - t0) / 60000);
+      SIM.newTing(s, 'kniv', 1, vuxna(s)[0]!.id); SIM.setAmount(s, 'slaktko', kor);
+      Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true });
+      let djur: number | undefined, bank: number | undefined, klar: number | undefined;
+      const se = () => { if (djur === undefined && koKrok.vid(s, 'slaktbank') > 0) djur = min(); if (bank === undefined && n().length) bank = min(); if (klar === undefined && n().some(t => isKlar(t))) klar = min(); };
+      se(); korTills(s, () => klar !== undefined, 3 * 3600, se);
+      return { djur, bank, klar };
+    };
+    const medKor = kor3(20), utanKor = kor3(0), nar = (m: number | undefined) => m === undefined ? 'aldrig' : `efter ${m} minuter`;
+    koll.push([`med tjugo kor som väntar står den första slaktbänken klar inom tre timmar (${nar(medKor.klar)})`, medKor.klar !== undefined]);
+    koll.push([`utan kor påbörjas ingen förrän jägarna kommit hem med något att slakta (djuret ${nar(utanKor.djur)}, bänken ${nar(utanKor.bank)})`, (utanKor.djur ?? Infinity) >= 30 && (utanKor.bank === undefined || utanKor.bank >= (utanKor.djur ?? Infinity))]);
+    return koll;
+  },
+};
