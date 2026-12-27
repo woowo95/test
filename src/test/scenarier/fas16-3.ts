@@ -19524,7 +19524,7 @@ SCENARIER.redskapforst = {
 
 SCENARIER.blotmila = {
   lang: true,
-  text: 'Steg 16.3.559: ett projekt som kräver torr ved skaffar torr ved när byns ved är blöt. En by som vill ha kol och bara har blöt ved hugger ny ved och tänder milan tidigare än samma by utan rättningen (receptet utan fältet torr); en by med nog torr ved laddar direkt som förut; en by där det regnar i två dygn lägger inte mer tid på ved än på maten; och hinner den gamla veden torka på kortare tid än arbetet att hugga ny, eller den nya bli blöt i regnet innan den är hämtad, skaffas ingen',
+  text: 'Steg 16.3.559: ett projekt som kräver torr ved skaffar torr ved när byns ved är blöt. En by som vill ha kol och bara har blöt ved hugger ny ved och tänder milan tidigare än samma by utan rättningen (receptet utan fältet torr); en by med nog torr ved laddar direkt som förut; en by där det regnar i två dygn lägger inte mer tid på veden till kolet än på maten och hugger inte mer än milorna tar; och hinner den gamla veden torka på kortare tid än arbetet att hugga ny, eller den nya bli blöt i regnet innan den är hämtad, skaffas ingen',
   kor: () => {
     const f = { kyla: false, gras: 0 }, takt = SIM.TAKTER.find(x => x.namn === 'stepDelning')!, forut = takt.fn, recept = SIM.PROJEKT.kol!.recept!, d = SIM.BRANNINGAR.kolmila, behovs = d.in.ved!;
     const lada = (s: SIM.State, blot: boolean, tork = 0) => { for (const a of SIM.stacksOf(s)) if (a.k === 'ved') { a.blot = blot ? 1 : undefined; a.tork = blot && tork ? tork : undefined; } SIM.changed(s); };
@@ -19541,16 +19541,16 @@ SCENARIER.blotmila = {
     // byn i så många timmar: när milan tändes, och hur stor del av de vuxnas tid som gick till ved, till ved för kolet och till mat
     const prova = (s: SIM.State, tim: number, utan = false) => {
       SIM.PROJEKT.kol!.recept = utan ? (...a) => { const r = recept(...a); return r && { ...r, torr: undefined }; } : recept;
-      const t0 = s.now; let tand = Infinity, n = 0, ved = 0, kolved = 0, mat = 0, regn = 0, slag = 0;
+      const t0 = s.now, bar = new Map<SIM.Task, number>(); let tand = Infinity, n = 0, ved = 0, kolved = 0, mat = 0, regn = 0, slag = 0, tagen = 0; // tagen: veden som huggs på turerna till kolet, vad de andra än fäller och hugger (träden där ett hus eller ett fält ska vara)
       try {
         kor(s, tim, () => {
           slag++; if (SIM.nederbord(s)) regn++;
           if (tand === Infinity && s.stat?.branning_kolmila) tand = (s.now - t0) / HOUR;
-          for (const p of vuxna(s)) { n++; const a = p.task && (SIM.ACTS[p.task.act].arbete ?? p.task.act); if (a === 'ved') { ved++; if (p.task!.why?.startsWith('Prov på kol')) kolved++; } if (a && MATARBETE.includes(a)) mat++; }
+          for (const p of vuxna(s)) { n++; const a = p.task && (SIM.ACTS[p.task.act].arbete ?? p.task.act); if (a === 'ved') { ved++; if (p.task!.why?.startsWith('Prov på kol')) { kolved++; const b = p.task!.carry || 0; tagen += Math.max(0, b - (bar.get(p.task!) ?? 0)); bar.set(p.task!, b); } } if (a && MATARBETE.includes(a)) mat++; }
         });
       } finally { SIM.PROJEKT.kol!.recept = recept; }
       const pct = (x: number) => x / n * 100;
-      return { tand, ved: pct(ved), kolved: pct(kolved), mat: pct(mat), regn: regn / slag * tim, milor: s.stat?.branning_kolmila ?? 0, forrad: SIM.amountOf(s, 'ved') };
+      return { tand, ved: pct(ved), kolved: pct(kolved), mat: pct(mat), regn: regn / slag * tim, milor: s.stat?.branning_kolmila ?? 0, tagen };
     };
     const kl = (x: number) => x === Infinity ? 'aldrig' : x.toFixed(1);
     const ut: [string, boolean][] = [];
@@ -19586,7 +19586,7 @@ SCENARIER.blotmila = {
       ut.push([`en by med torr ved laddar direkt som förut (efter ${kl(torr.tand)} timmar, utan rättningen ${kl(torrUtan.tand)}) och hugger ingen ved till kolet före den`, torr.tand < 1.5 && torr.tand === torrUtan.tand && torr.kolved === 0]);
       for (const [fro, dag, folk] of [[6, 10, Infinity], [6, 10, 1]] as const) {
         const r = prova(by(fro, dag, true, folk), 48);
-        ut.push([`${folk === 1 ? 'en ensam vuxen' : 'en by'} där det regnar ${r.regn.toFixed(0)} av 48 timmar lägger ${r.ved.toFixed(1)} % av tiden på ved (${r.kolved.toFixed(1)} % till kolet) och ${r.mat.toFixed(1)} % på maten, tänder ${r.milor} milor och har ${r.forrad} ved, inte mer än de 200 och en milas ved till`, r.regn >= 30 && r.kolved > 0 && r.milor > 0 && r.ved <= r.mat && r.forrad <= 200 + behovs]);
+        ut.push([`${folk === 1 ? 'en ensam vuxen' : 'en by'} där det regnar ${r.regn.toFixed(0)} av 48 timmar lägger ${r.ved.toFixed(1)} % av tiden på ved (${r.kolved.toFixed(1)} % till kolet) och ${r.mat.toFixed(1)} % på maten, tänder ${r.milor} milor och hugger ${r.tagen.toFixed(0)} ved till kolet, inte mer än milorna och en till tar`, r.regn >= 30 && r.milor > 0 && r.kolved <= r.mat && r.tagen <= (r.milor + 1) * behovs]);
       }
     } finally { takt.fn = forut; SIM.PROJEKT.kol!.recept = recept; delete SIM.PROJEKT.provkol; SIM.PROJEKT_LIST.splice(SIM.PROJEKT_LIST.indexOf('provkol'), 1); }
     return ut;
