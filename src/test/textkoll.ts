@@ -36,6 +36,8 @@ const person = ['hen', 'honom', 'hans'] as const;
 const FORM: Record<string, Record<typeof person[number], string>> = { m: { hen: 'han', honom: 'honom', hans: 'hans' }, k: { hen: 'hon', honom: 'henne', hans: 'hennes' } };
 
 export interface Kontroll { id: string; namn: string; hitta: (t: string, f: Fyllning, kon: (namn: string) => string | undefined, start: boolean) => string | undefined }
+// ett tal som byts mot ett annat (k_lagtal): "blev 200 i stället för 150", "från 150 till ingen". Står ett ord efter det andra talet är det ett antal (från 3 till 5 invånare)
+const TALBYTE = /(^|[^\p{L}])(blev \d+ i stället för|från \d+ till) (ingen|\d+)(?=[.,;!?]|$)/giu;
 export const KONTROLLER: Kontroll[] = [
   { id: 'lucka', namn: 'En tom lucka', hitta: t => /undefined|NaN|null|\{|\}/.exec(t)?.[0] ?? (/ {2}|^ | $| [,.:;!?]/.test(t) ? 'mellanslag' : /[,.:;]{2}/.test(t.replace(/\.\.\./g, '')) ? 'dubbla tecken' : undefined) },
   { id: 'versal', namn: 'Stor bokstav mitt i ett ord, eller liten i början av en mening', hitta: (t, _f, _k, start) => /\p{Ll}\p{Lu}/u.exec(t)?.[0] ?? /[.!?] \p{Ll}/u.exec(t)?.[0] ?? (start ? /^\p{Ll}/u.exec(t)?.[0] : undefined) },
@@ -60,7 +62,7 @@ export const KONTROLLER: Kontroll[] = [
     for (const n of namn) if (/[ae]$/.test(n) && [...t.matchAll(new RegExp(`${n}(en|n|na|et)(?=[^\\p{L}]|$)`, 'gu'))].some(m => !VANLIGA.has(m[0].toLowerCase()) && !namn.some(v => new RegExp(`(^|[^\\p{L}])${m[0]}(?=[^\\p{L}]|$)`, 'u').test(v)))) return n; // Arka och Arkan är två namn, också i samma fält (Ragma och Ulvan)
     return [...t.matchAll(/\p{L}*\p{Ll}(aen|een|aet|eet)(?=[^\p{L}]|$)/gu)].find(m => !/^(ört)?teet$/iu.test(m[0]))?.[0]; // teet är te i bestämd form
   } },
-  { id: 'siffra', namn: 'En siffra före ett ord (1 rutor, efter 3 försök); utom ålder, år, årtal och ett namn med nummer (Hydda 2)', hitta: t => { const m = /(^|[^\p{L}\d.,])(\d+) (\p{L}+)/u.exec(t); return m && !/^(år|års|dygn|timmar|timme|kg)$/u.test(m[3]) && !/(^|[^\p{L}])år $/iu.test(t.slice(0, m.index + m[1].length)) && !/\p{Lu}\p{Ll}+ $/u.test(t.slice(0, m.index + m[1].length)) ? `${m[2]} ${m[3]}` : undefined; } }, // "år 17 dog" är ett årtal
+  { id: 'siffra', namn: 'En siffra före ett ord (1 rutor, efter 3 försök); utom ålder, år, årtal och ett namn med nummer (Hydda 2)', hitta: hel => { const t = hel.replace(TALBYTE, '$1'), m = /(^|[^\p{L}\d.,])(\d+) (\p{L}+)/u.exec(t); return m && !/^(år|års|dygn|timmar|timme|kg)$/u.test(m[3]) && !/(^|[^\p{L}])år $/iu.test(t.slice(0, m.index + m[1].length)) && !/\p{Lu}\p{Ll}+ $/u.test(t.slice(0, m.index + m[1].length)) ? `${m[2]} ${m[3]}` : undefined; } }, // "år 17 dog" är ett årtal
   // noll av något (steg 12.1.50): "bygga ut huset med 0 rutor"; "under noll" och "från noll" är inget antal
   { id: 'noll', namn: 'Noll av något (med 0 rutor, noll stycken)', hitta: t => { const m = /(^|[^\p{L}\d.,])(0|noll) (\p{L}+)/iu.exec(t); return m && !/(^|[^\p{L}])(under|över|från|till|mot) $/iu.test(t.slice(0, m.index + m[1].length)) ? `${m[2]} ${m[3]}` : undefined; } },
   // ett namn med liten bokstav (steg 12.1.50): "ylvgerds hus". Bara i genitiv, eftersom ett kort namn kan vara ett vanligt ord (Alla, Torka)

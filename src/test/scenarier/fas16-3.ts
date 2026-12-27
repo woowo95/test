@@ -10141,7 +10141,7 @@ SCENARIER.krukihand = {
       return { s, p, q, k };
     };
     const mar = (s: SIM.State) => { for (const x of living(s)) Object.assign(x, { hunger: 1, torst: 1, rest: x.task?.act === 'vila' ? 0.5 : 1, warm: 1, toa: 1, social: 1, health: 1 }); };
-    const vilar = (s: SIM.State, x: SIM.Person) => { x.task = { act: 'vila', phase: 'do', tx: x.x, ty: x.y, until: s.now + 12 * HOUR, carry: 0, why: '' } as SIM.Task; };
+    const vilar = (s: SIM.State, x: SIM.Person) => { x.task = { act: 'vila', phase: 'do', tx: x.x, ty: x.y, until: s.now + 12 * HOUR, carry: 0, why: '', dark: !SIM.isLight(s.now) } as SIM.Task; };
     const far = (s: SIM.State, x: SIM.Person) => ({ saft: SIM.PROJEKT.krossa_saft!.kan(s, x, FARA), mat: SIM.ledigKruka(s, 0, x) !== undefined, redskap: SIM.freeTools(s, x, M) > 0 });
     const alla = (f: ReturnType<typeof far>, v: boolean) => f.saft === v && f.mat === v && f.redskap === v;
     const visa = (f: ReturnType<typeof far>) => `saft ${f.saft ? 'ja' : 'nej'}, mat ${f.mat ? 'ja' : 'nej'}, redskap ${f.redskap ? 'ja' : 'nej'}`;
@@ -10153,7 +10153,7 @@ SCENARIER.krukihand = {
     };
 
     // p hämtar vatten i krukan till sitt fält och vattnar det, från vattnet till den sista rutan
-    const { s, p, q, k } = by(); SIM.setAmount(s, 'bar', 40);
+    const { s, p, q, k } = by(); s.lagren = [{ ...SIM.zoneOf(s), w: 12, h: 12 }]; SIM.touch(s); /* plats för krukan i lagret */ SIM.setAmount(s, 'bar', 40);
     const at = SIM.faltSite(s, 4, 12)!, f: SIM.Falt = { id: 1, x: at.x, y: at.y, w: 4, dir: SIM.faltRiktning(s, at.y), n: 12, agare: p.id, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: 12 }, () => ({ st: 'vaxer' as const, g: 'rovor' as const, v: 0.2, fu: 0.05 })) };
     s.falt = [f]; SIM.sammanfatta(f);
     const fore = far(s, q), v = SIM.vattenVal(s, p, 'odla')!;
@@ -17726,7 +17726,7 @@ SCENARIER.egetol = {
     const sprit = (krukor: Vem[]) => { const b = by(krukor, 'lerkruka_liten'); b.kar.bran = { n: 1, kvar: 0, ag: b.p.id }; const val = SIM.bryggVal(b.s, b.p); SIM.bryggKlar(b.s, b.p, b.kar.id); return { b, val: val?.v, i: b.ting.map(t => t.inne?.n ?? 0), hens: SIM.karlAv(b.s, b.p.id, 'sprit').length }; };
     const spEgen = sprit(['granne', 'egen']), spLan = sprit(['granne']);
     // bränningen gör spriten till den som brände
-    const brann = (() => { const b = by(['egen']); b.kar.med = ['brannpanna']; SIM.fyllVatska(b.s, 'vin', 5, b.ting[0]); SIM.setAmount(b.s, 'ved', 20); b.s.now += 1; const v = SIM.vidStation(b.kar); b.p.x = v.x; b.p.y = v.y; SIM.eldaForst(b.s, b.p, { act: 'branna', phase: 'do', tx: b.p.x, ty: b.p.y, until: b.s.now + SIM.MIN, carry: 0, why: '', ref: b.kar.id } as SIM.Task); SIM.brannKlar(b.s, b.p, b.kar.id); return b.kar.bran?.ag === b.p.id; })();
+    const brann = (() => { const b = by(['egen']); b.kar.med = ['brannpanna']; SIM.fyllVatska(b.s, 'vin', 5, b.ting[0]); SIM.setAmount(b.s, 'ved', 0); SIM.laggIn(b.s, 'ved', 20, b.p.id); /* hens egen ved: byns högar ägs av andra i den sparade byn */ b.s.now += 1; const v = SIM.vidStation(b.kar); b.p.x = v.x; b.p.y = v.y; SIM.eldaForst(b.s, b.p, { act: 'branna', phase: 'do', tx: b.p.x, ty: b.p.y, until: b.s.now + SIM.MIN, carry: 0, why: '', ref: b.kar.id } as SIM.Task); SIM.brannKlar(b.s, b.p, b.kar.id); return b.kar.bran?.ag === b.p.id; })();
     // ölet till högtiden: bryggaren följer budet och häller upp i sin egen och i grannens kruka
     const hogtid = (() => {
       const { s, tr, v } = medTro(6, 4), vux = v.filter(q => ageOf(q, s.now) >= ALDER.vuxen), p = vux[0]!, g = vux[1]!;
@@ -19625,13 +19625,16 @@ SCENARIER.radmatvarde = {
     for (let i = 0; i < 48; i++) { at.now += SIM.HOUR; SIM.varldSteg(at); stammer &&= avl.rader!.every(q => q.nr === avl.huvud || q.tal.rikedom === SIM.radRikedomUr(q)); }
     ut.push(['raderna går två dygn (två år i spelet) och rikedomen är hela tiden husen, varorna och maten', stammer]);
     // 5. en värld sparad före steget: rikedomen var husen och varorna, och en väckt bys minnesbild sa hur mycket mer byn var värd
-    const sv = SIM.cloneState(ungV), minns = byar(sv).find(q => q.minne?.tal)!, ratt = new Map(sv.varld!.rader!.map(q => [q.nr, q.tal.rikedom])), over = minns.minne!.over!, mt = minns.minne!.tal!.rikedom;
-    for (const q of sv.varld!.rader!) if (q.nr !== sv.varld!.huvud) q.tal.rikedom -= SIM.radMatVarde(q);
-    const mv = SIM.radMatVarde(minns, minns.minne!.tal!.mat); minns.minne!.tal!.rikedom -= mv; minns.minne!.over! += mv; delete minns.minne!.husV; sv.v = 106;
+    const sv = SIM.cloneState(ungV), minns = byar(sv).find(q => !q.minne && SIM.radSaker(q) >= 500)!; SIM.somna(sv, SIM.vackBy(sv, minns.nr)!); // en by med hus och varor: de nygrundade är bara värda sin mat, och där säger måttet inget
+    const ratt = new Map(sv.varld!.rader!.map(q => [q.nr, q.tal.rikedom])), over = minns.minne!.over!, mt = minns.minne!.tal!.rikedom;
+    // husen och varorna räknades då i ett annat mått, mot 200 per person (RAD.rikPer)
+    const da = (n: number) => Math.round(n * 200 / SIM.RAD.rikPer), varorDa = (v: Partial<Record<string, number>>) => { for (const g in v) v[g] = da(v[g]!); };
+    for (const q of sv.varld!.rader!) if (q.nr !== sv.varld!.huvud) { varorDa(SIM.radVaror(q)); q.hus = da(q.hus!); q.tal.rikedom = SIM.radSaker(q); }
+    const mm = minns.minne!, mt0 = mm.tal!.rikedom, delar = () => JSON.stringify([mm.varor, mm.husV]), delarna = delar(); mm.tal!.rikedom = da(mt0 - SIM.radMatVarde(minns, mm.tal!.mat)); mm.over! += mt0 - mm.tal!.rikedom; varorDa(mm.varor!); delete mm.husV; sv.v = 106;
     const larm: string[] = [], lyss = SIM.vacktLarm.lyss; SIM.vacktLarm.lyss = typ => { larm.push(typ); };
     try {
       SIM.migrate(sv); SIM.migrate(sv);
-      ut.push([`en värld sparad före steget räknas om en gång (${[...ratt].slice(0, 4).map(([nr, v]) => `${SIM.radNr(sv.varld!, nr)!.tal.rikedom} mot ${v}`).join(', ')}), och minnesbilden med den (${minns.minne!.tal!.rikedom} mot ${mt}, över ${minns.minne!.over} mot ${over})`, [...ratt].every(([nr, v]) => SIM.radNr(sv.varld!, nr)!.tal.rikedom === v) && minns.minne!.tal!.rikedom === mt && minns.minne!.over === over]);
+      ut.push([`en värld sparad före steget räknas om en gång (${[...ratt].slice(0, 4).map(([nr, v]) => `${SIM.radNr(sv.varld!, nr)!.tal.rikedom} mot ${v}`).join(', ')}), och minnesbilden med den (${minns.minne!.tal!.rikedom} mot ${mt}, över ${minns.minne!.over} mot ${over}, husen och varorna ${mm.husV} och ${JSON.stringify(mm.varor)})`, [...ratt].every(([nr, v]) => SIM.radNr(sv.varld!, nr)!.tal.rikedom === v) && minns.minne!.tal!.rikedom === mt && minns.minne!.over === over && delar() === delarna && SIM.radSaker(minns) >= 500]);
       const b = SIM.vackBy(sv, minns.nr)!; SIM.useMap(b); const rik = SIM.lasRad(b).rikedom; SIM.useMap(sv);
       ut.push([`och byn väcks ur den med samma rikedom som raden (${rik} mot ${minns.tal.rikedom}${larm.length ? `; ${larm.join(', ')}` : ''})`, Math.abs(rik - minns.tal.rikedom) <= minns.tal.rikedom * 0.15 && !larm.length]);
     } finally { SIM.vacktLarm.lyss = lyss; SIM.useMap(grund); }
