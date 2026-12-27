@@ -20696,3 +20696,34 @@ SCENARIER.hogvag = {
     ];
   },
 };
+
+SCENARIER.hungerfamilj = {
+  text: 'Steg 16.3.571: den hungriga äter familjens mat när hen inte har någon egen (Behovsstegen, i fliken Människan). Frågan om hen har mat är samma som ätandet tar. Familjens mat är en gåva: hen betalar inte sin partner för den, och en främlings mat rör hen inte. Mat som tron förbjuder hen att äta räknas inte som mat, så att hen ber andra om det hen kan äta.',
+  kor: () => {
+    // p och q står vid förrådet, q äger maten (k) och p en flinta och ett skinn att byta med; de andra vilar långt bort. En fjärdedels timme av behoven
+    const by = (n: number, band: 'partner' | 'framling', forbjuden = false) => {
+      const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
+      try {
+        const m = forbjuden ? medTro(6, 3) : undefined, s = m?.s ?? SIM.createState(1, START); klockan(s, 11); setMat(s, {}); for (const k of SIM.FOOD) SIM.setAmount(s, k, 0);
+        const v = m?.v.slice(1) ?? living(s).filter(q => SIM.ageOf(q, s.now) >= 18), [p, q, vän] = v as [SIM.Person, SIM.Person, SIM.Person], z = SIM.zonesOf(s)[0]!;
+        for (const o of living(s)) { o.partner = o.mother = o.father = undefined; o.hunger = 1; o.pot.empati = 20; o.x = z.x + 40; o.y = z.y; o.task = { act: 'vila', phase: 'do', tx: o.x, ty: o.y, until: s.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; }
+        if (band === 'partner') { p.partner = q.id; q.partner = p.id; }
+        for (const o of [p, q]) { o.x = z.x + 0.5; o.y = z.y + 0.5; }
+        const kott = forbjuden ? 'svinkott' : 'bar';
+        s.stackar!.push({ k: kott, n: 20, c: 1, x: z.x, y: z.y, ag: { [q.id]: 20 } }); SIM.put(s, 'flinta', 2, { [p.id]: 2 }); SIM.put(s, 'skinn', 2, { [p.id]: 2 });
+        if (forbjuden) { m!.tr.bud = [...(m!.tr.bud ?? []), { id: 'matForbud', v: 'kott', t: s.now }]; q.x = z.x + 40; vän.x = p.x; vän.y = p.y; SIM.getRel(s, p, vän).op = 90; s.stackar!.push({ k: 'bar', n: 60, c: 1, x: z.x + 1, y: z.y, ag: { [vän.id]: 60 } }); }
+        SIM.changed(s); p.hunger = 0.1; const har0 = SIM.harMat(s, p);
+        for (let i = 0; i < (forbjuden ? 360 : 90); i++) { if (p.hunger < 0.3) SIM.needLadder(s, p, 10); s.now += 10_000; }
+        const eget = SIM.ownsAmount(s, p, 'flinta') + SIM.ownsAmount(s, p, 'skinn');
+        return { har0, matt: p.hunger - 0.1, eget, kvar: SIM.amountOf(s, kott), stulet: s.stat?.stold_mat ?? 0, gava: s.stat?.gava_familjemat ?? 0 };
+      } finally { SIM.slumpSkift.n = n0; }
+    };
+    const N = 8, par = Array.from({ length: N }, (_, n) => by(n, 'partner')), fr = Array.from({ length: N }, (_, n) => by(n, 'framling')), fo = Array.from({ length: N }, (_, n) => by(n, 'partner', true));
+    return [
+      [`partnerns bär är den enda maten: hen har mat, äter (mättnaden ${par.map(x => '+' + x.matt.toFixed(2)).join(', ')}) och det är en gåva`, par.every(x => x.har0 && x.matt > 0.1 && x.gava > 0 && !x.stulet)],
+      [`och hen betalar inte för den (${par.map(x => x.eget).join(', ')} av 4 egna saker kvar)`, par.every(x => x.eget === 4)],
+      [`en främlings bär är inte hens mat (${fr.filter(x => x.har0).length} av ${N})`, fr.every(x => !x.har0 && !x.gava)],
+      [`fläsket partnern har får hen inte äta för sin tro: det räknas inte som mat (${fo.filter(x => x.har0).length} av ${N}), ligger kvar (${fo.map(x => x.kvar).join(', ')}), och hen får bär av andra i ${fo.filter(x => x.matt > 0.1).length} av ${N}`, fo.every(x => !x.har0 && x.kvar === 20) && fo.filter(x => x.matt > 0.1).length >= N / 2],
+    ];
+  },
+};

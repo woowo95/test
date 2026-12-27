@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
-import { tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
+import { ataKan, farAta, type Utan, tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -67,6 +67,8 @@ export interface Behov {
   slag: readonly string[]; // vilka saker i förrådet som fyller behovet
   vanligt: string; // det vanliga slaget, som en enhet av behovet värderas efter (stoldBetydde)
   per?: Record<string, number>; // hur mycket ett av slaget fyller (ved: en gren är 0,4 ved); annars 1
+  far: (s: State, p: Person, k: string, utan?: Utan) => number; // det p får ta av slaget: samma fråga som hämtningen (och ätandet) ställer; utan = utan familjens eller byns
+  gar?: (s: State, p: Person, k: string) => boolean; // p använder slaget (maten tron inte förbjuder); annars alla
   minst: number; // minsta mängd som hjälper
   mangd: (p: Person, now: number) => number; // hur mycket man tar eller ber om på en gång
   kvar: (s: State, p: Person) => number; // så mycket av sitt eget behåller p när hen ger till någon utanför familjen
@@ -188,6 +190,7 @@ export const MAT: Behov = {
   // Ransoneringen (steg 15.4.3) flyttar gränsen efter hur mycket man lyder; den som är hungrig nog äter ändå
   behover: (s, p) => p.hunger < KROPP.hungrig * ransonGrans(s, p) && (p.hunger < KROPP.hungrig * VARDRATT.snal || !mindreMat(s, p, () => foodDays(s))), genast: true, // bordet gör inte att man äter tidigare (steg 13.8.10)
   fara: (_s, p) => p.hunger <= 0 ? 1 - p.health : 0, // man svälter när hungern är slut, och hälsan sjunker
+  far: (s, p, k, utan) => farAta(s, p, k, utan), gar: (s, p, k) => ataKan(s, p, k), // sitt eget, familjens och byns av det hen äter, som takeFood tar
   anvand: eat,
 };
 
@@ -196,24 +199,28 @@ export const MAT: Behov = {
 let behovLista: Behov[] | undefined;
 const BEHOV = () => behovLista ??= [MAT, VED];
 
-// det p själv har och får ta av byns, och det i budgetens matdelar som hen får äta ur (Maten genom budgeten, steg 16.3.579)
+// det p själv har och får ta för behovet (b.far: samma fråga som hämtningen ställer), och det i budgetens matdelar som hen får äta ur
+// (Maten genom budgeten, steg 16.3.579)
 export const perOf = (b: Behov, k: string) => b.per?.[k] ?? 1;
 // Slagen som inte finns i förrådet (eller inom räckhåll) ger 0 och hoppas över; det som bärs räknas ändå (steg 12.1.184)
-function hasFor(s: State, p: Person, b: Behov) {
+// utan familjens: det p har innan hen tar av familjen
+function hasFor(s: State, p: Person, b: Behov, utan?: 'familjen') {
   let n = 0, delar: number[] | undefined;
   for (const k of b.slag) {
     let m = iBordan(p, k); // med det hen bär (steg 11.1.77)
-    if (slagFinns(s, k)) { m += mayTake(s, p, k); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
-    n += m * perOf(b, k);
+    if (slagFinns(s, k)) { m += b.far(s, p, k, utan); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
+    if (m > 0 && (!b.gar || b.gar(s, p, k))) n += m * perOf(b, k);
   }
   return n;
 }
 export function ownFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) n += ownsAmount(s, p, k) * perOf(b, k); return n; }
-// p behöver det och har inget eget eller av byns att ta
-const lacksFor = (s: State, p: Person, b: Behov) => b.behover(s, p) && hasFor(s, p, b) < b.minst;
+// sitt eget och familjens: den som har det byter inte till sig mer (Behovsstegen: eget, familjens som gåva, sedan ett byte)
+function egetFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = b.far(s, p, k, 'byn'); if (m > 0 && (!b.gar || b.gar(s, p, k))) n += m * perOf(b, k); } return n; }
+// p behöver det och har inget eget eller av byns att ta. Familjens räknas inte: det hen bär är hens eget och äts före familjens
+const lacksFor = (s: State, p: Person, b: Behov) => b.behover(s, p) && hasFor(s, p, b, 'familjen') < b.minst;
 // den närmaste stacken utom räckhåll där p får ta det hen behöver (steg 11.1.77)
 const egetAt = (s: State, p: Person, b: Behov) => iHelaForradet(() => hasFor(s, p, b)) < b.minst ? undefined : narmasteMed(s, p, [...b.slag], undefined, (x, y) => iRackhall(x, y, () => hasFor(s, p, b)) >= b.minst);
-// p har mat att äta, sin egen, byns eller en matdels (för måltiden vid bordet, val.ts)
+// p har mat att äta, sin egen, familjens, byns eller en matdels (för måltiden vid bordet, val.ts)
 export const harMat = (s: State, p: Person) => hasFor(s, p, MAT) >= MAT.minst;
 // det p använder på en gång när hen kommer hem med det (steg 16.3.593): en portion för den som är hungrig och inte har någon mat att ta i
 // förrådet. Det behöver ingen plats i lagret, för hen äter av det hen bär innan resten läggs in (hemMedLast i steg.ts)
@@ -247,7 +254,7 @@ export function familjMatDygn(s: State, fam: readonly Person[]) {
 }
 export function egnaMatDygn(s: State, p: Person) {
   let n = hasFor(s, p, MAT);
-  for (const q of living(s)) if (q !== p && isFamily(q, p)) n += ownFor(s, q, MAT);
+  for (const q of living(s)) if (q !== p && isFamily(q, p) && !arFamilj(q, p)) n += ownFor(s, q, MAT); // partnerns och släktens är med i hasFor
   return n / MAT.kvar(s, p);
 }
 
@@ -267,7 +274,7 @@ function behovSteg(s: State, p: Person, b: Behov, dtSec: number) {
   // den andra ger behöver inte ligga där p står. Bara det p tar och äter tas inom räckhåll (har)
   let har = hasFor(s, p, b);
   const byns = har >= b.minst, fraga = !byns && chance(s, DELA.fragaTakt, dtSec, 'dela', p) && iHelaForradet(() => hasFor(s, p, b)) < b.minst;
-  if ((fraga || (byns && b.genast)) && iHelaForradet(() => ownFor(s, p, b) < b.minst && tradeAround(s, p, b))) har = hasFor(s, p, b); // ett byte, före byns förråd
+  if ((fraga || (byns && b.genast)) && iHelaForradet(() => egetFor(s, p, b) < b.minst && tradeAround(s, p, b))) har = hasFor(s, p, b); // ett byte, före byns förråd
   if (fraga && har < b.minst && iHelaForradet(() => askAround(s, p, b))) har = hasFor(s, p, b);
   if (har >= b.minst) { if (b.anvand(s, p) > 0) noticeTheft(s, p, b.id); return; }
   if (!desperat(s, p, b) || kanGa(p) && egetAt(s, p, b)) return; // stölden är sist: den som har något att ta på en annan plats går dit (ataVal i val.ts)
