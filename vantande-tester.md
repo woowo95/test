@@ -132,6 +132,7 @@ Kvar från 16.1:
 - kalkesten: rött i ungefär hälften av slumpföljderna, också före ihopslagningen 97b129ed. Byn bygger hus och trägolv och lägger ingen sten. Byggs i 16.3.595.
 - handlarlast: rött med rätta i en del slumpföljder. Handlarens karta kommer ur intet. Rättas i 16.3.600.
 - ledarstrid: kan vara röd tills 16.3.619, också i v548. Vännen som skyddar ledaren tar bara ungefär 2 % av slagen, och på 6 000 strider träffas ledaren 0,6 % mer sällan.
+- fullaforrad: röd av slump i slumpföljd 4 och 9 på raden "i byn vars förråd ligger mellan bufferten och taket fylls maten eller veden på", också utan r163-jagtak.
 - bok (16.3.228): raden om att någon i en by hinner lära sig en teknik ur en bok är röd. Boken tar 20 timmar att läsa, den flitigaste läste sig till knappt hälften på tio dygn, och en bok som ligger ute faller sönder efter 8 till 10 dygn. Rättas i spelet (`bokLangsam`, lärotiden efter teknikens egen tid), inte i provet.
 - tidsvarde (16.3.548, finns inte i v548): röd i två av fyra slumpföljder på fb8561856. Orsaken är inte undersökt.
 - lyxplats: röd tills 16.3.612. Utan yxa går byn efter ved till nävern om och om igen och får bara grenar, långt över taket. Provets jämförelserad görs om i samma steg.
