@@ -21514,3 +21514,54 @@ SCENARIER.saknadko = {
     return koll;
   },
 };
+
+// Steg 16.3.522: möblernas vikt räknas ur materialet (STATIONER och materialVikt i sim/stationer.ts)
+SCENARIER.mobelvikt = {
+  text: 'Möblerna väger sitt material (16.3.522): varje möbel i STATIONER väger lika mycket som materialet i dess recept, och skrivpulpeten likaså, medan stationerna väger sitt material men minst så mycket att ingen orkar bära dem. En kubbe som står i vägen framför slaktbänken får målet att bäras undan, och en vuxen i byn väljer det och bär bort den. En slöjdbänk är för tung för den starkaste och plockas isär. Ett fyrfat bärs, men inte förrän kolet i det har brunnit ut',
+  kor: () => {
+    const { STATIONER, STATION, SAKER, viktAv, stationerOf } = SIM, ut: [string, boolean][] = [];
+    const rader = Object.entries(STATIONER as Record<string, SIM.StationDef>), lika = (a: number, b: number) => Math.abs(a - b) <= 0.05 + 1e-9;
+    const mat = (d: SIM.StationDef) => Object.entries(d.av).reduce((n, [m, a]) => n + a * SAKER[m]!.vikt, 0);
+    const mobler = rader.filter(([, d]) => d.mobel && Object.keys(d.av).length), fel = mobler.filter(([k, d]) => !lika(viktAv({ k }), mat(d)) || !(viktAv({ k }) > 0));
+    const v = (k: string) => viktAv({ k });
+    ut.push([`alla ${mobler.length} möbler som byggs väger som sitt material${fel.length ? ` (utom ${fel.map(([k, d]) => `${k}: ${v(k)} mot ${mat(d).toFixed(1)}`).join(', ')})` : ''}`, mobler.length > 20 && !fel.length]);
+    ut.push([`halmbädden ${v('halmbadd')}, hyllan ${v('hylla')}, kubben ${v('kubbe')}, fyrfatet ${v('fyrfat')} och skrivpulpeten ${v('skrivpulpet')} kilo`, v('halmbadd') === 1.8 && v('hylla') === 2.5 && v('kubbe') === 16 && v('fyrfat') === 6 && lika(v('skrivpulpet'), mat(STATIONER.skrivpulpet))]);
+    const stn = rader.filter(([k, d]) => !d.mobel && k !== 'skrivpulpet'), latt = stn.filter(([k, d]) => !lika(v(k), Math.max(STATION.tung, mat(d))));
+    ut.push([`de ${stn.length} stationerna väger sitt material men minst ${STATION.tung} kilo${latt.length ? ` (utom ${latt.map(([k]) => k).join(', ')})` : ''}`, !latt.length]);
+    // byn: vuxna så starka som de är, och en kubbe på rutan där man står vid slaktbänken
+    const by = (k: string) => {
+      const s = SIM.createState(3, START); klockan(s, 9); tandEld(s);
+      const bank = medBank(s, 'slaktbank'), fram = SIM.framfor(bank)[1] ?? SIM.framfor(bank)[0], { w, h } = SIM.storlek(k);
+      // rutorna där folk brukar stå vid lägerelden: där får kubben stå (kubbStalle)
+      const eld = SIM.eldXY(s, SIM.eldarOf(s)[0]!), m: Record<number, number> = {};
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) m[(Math.floor(eld.y) + y) * SIM.W + Math.floor(eld.x) + x] = 100;
+      s.staPlats = m;
+      const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: fram!.x, y: fram!.y, kvar: 0 };
+      s.stationer!.push(t); SIM.touch(s);
+      for (const p of living(s)) if (p.x >= t.x - 1 && p.x < t.x + w + 1 && p.y >= t.y - 1 && p.y < t.y + h + 1) { p.y += 4; p.task = undefined; }
+      return { s, t, fram: fram! };
+    };
+    {
+      const { s, t, fram } = by('kubbe'), fri = () => SIM.stationAt(s, fram.x, fram.y) !== t;
+      SIM.stepStationer(s); const mal = t.flytt ? { ...t.flytt } : undefined;
+      let bar: SIM.Person | undefined;
+      korTills(s, () => !!mal && !t.flytt && stationerOf(s).includes(t), 6 * 3600, () => { bar ??= living(s).find(p => p.task?.station === t); });
+      const alder = bar ? SIM.ageOf(bar, s.now) : 0;
+      ut.push([`kubben framför slaktbänken får målet att bäras undan (${mal?.skal ?? (t.isar ? 'plockas isär' : 'inget')}), en vuxen bär den (${bar ? `${bar.name}, som orkar ${SIM.capacity(s, bar).toFixed(1)} kilo` : 'ingen'}) och rutan är fri (${fri()}), med kubben kvar vid elden (${t.x},${t.y})`, mal?.skal === 'vagen' && !!bar && alder >= SIM.ALDER.vuxen && fri() && stationerOf(s).includes(t) && t.x === mal.x && t.y === mal.y]);
+    }
+    {
+      const { s, t } = by('flatarbank'); for (const p of vuxna(s)) p.pot.styrka = 20;
+      SIM.stepStationer(s); const orkar = Math.max(...vuxna(s).map(p => SIM.capacity(s, p)));
+      ut.push([`slöjdbänken (${viktAv(t)} kilo) är för tung för den starkaste (${orkar.toFixed(1)} kilo): den ska plockas isär (${t.isar ?? 'nej'}) och inte bäras (${t.flytt ? 'bärs' : 'nej'})`, viktAv(t) > orkar && t.isar === 'vagen' && !t.flytt]);
+    }
+    {
+      const s = SIM.createState(3, START); klockan(s, 9); const p = vuxna(s)[0]!, t = medBank(s, 'fyrfat'), at = SIM.vidStation(t), mal = SIM.freeNear(s, t.x + 6, t.y + 0.5);
+      for (const q of living(s)) q.task = undefined;
+      SIM.stationMal(s, t, { x: Math.floor(mal.x), y: Math.floor(mal.y) }, 'rum'); const bars = !!t.flytt && !t.isar;
+      const lyft = () => { p.x = at.x; p.y = at.y; p.task = { act: 'baraStation', phase: 'do', tx: at.x, ty: at.y, until: s.now, carry: 0, why: '', ref: t.id } as SIM.Task; SIM.baraKlar(s, p, p.task); return p.task?.station === t; };
+      t.eld = { ved: 1, lit: 1 }; const varmt = SIM.flyttJobb(s, p)?.t === t || lyft(); t.eld = undefined; const tomt = SIM.flyttJobb(s, p)?.t === t && lyft();
+      ut.push([`fyrfatet ska bäras och inte plockas isär (${bars}), står medan kolet brinner i det (${varmt ? 'lyfts' : 'står'}) och lyfts när det är tomt (${tomt ? 'lyfts' : 'står'})`, bars && !varmt && tomt]);
+    }
+    return ut;
+  },
+};

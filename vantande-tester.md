@@ -358,3 +358,8 @@ Till v549, ur körningarna före v548:
 - `skrivpulpet` är rött i väntan på den oberoende provgranskaren, och var grönt före steget: provets by har varken bläck, pergament eller något att skriva, så ingen skrift väntar och pulpeten är inte värd att bygga. När skrivandet väntar byggs den, efter att kön vid pulpeten (`skrivKo` i `src/sim/skrift.ts`) rättats så att den räknar allt som väntar och inte en skrift per person. När provet är ändrat och grönt tas den här raden bort.
 - Kör också `bok` (avbröts efter fyra minuter här, det är ett långt prov) och `skriftkvalitet`. `skrivlust`, `kartkopia` och `kostation` är gröna efter ändringen av kön vid pulpeten.
 - Till fasens Balans: i de sparade testbyarna 1 (dygn 10 och 40) gick bristen på de stationer byn saknar från 1 till mellan 0 och 0,33, utom rökeriet i den äldre byn (0,75). Mät när byarna bygger dem och kommer på teknikerna, före och efter. Grillen värderas efter det råa som måste grillas inom timmen (KO i `src/sim/matlagning.ts`), som är lite i en by som äter upp sin fisk.
+
+## Steg 16.3.522 Möblernas vikt räknas ur materialet
+
+- Kör `npm run likhet` (steget ber om den) och `npm run samma` i testrundan för v549. Skillnader väntas där en möbel står i vägen eller i fel rum: kubben, fyrfatet, de stora borden, bänken, altaret, krubban och rustningsstället bärs nu av den som orkar i stället för att plockas isär, och halmbädden väger 1,8 kilo i stället för 12, så att den som bär den går fortare.
+- Scenarierna mobelvikt, stationsvikt, flytt, felrum och satsikvar är gröna.
