@@ -18817,8 +18817,8 @@ SCENARIER.flodforrad = {
       const p = vuxna(s)[0], fam = SIM.familjOf(s, p.id); return { s, u, p, q: vuxna(s).find(x => !fam.includes(x))! };
     };
     const lagg = (s: SIM.State, k: string, n: number, at: { x: number; y: number }, ag?: Record<number, number>) => { s.stackar!.push({ k, n, c: 1, x: at.x, y: at.y, ...(ag ? { ag: { ...ag } } : {}) }); SIM.changed(s); };
-    // vattnet har sjunkit undan: ingen stack ändras, bara vattnet
-    const torrt = (s: SIM.State) => { delete s.flod; delete s.flodHot; delete s.flodBlot; SIM.touch(s); };
+    // vattnet har sjunkit undan, på samma sätt som i spelet (andras i flod.ts): ingen stack ändras, bara vattnet och marken
+    const torrt = (s: SIM.State) => { const fore = SIM.vattenNu(s); delete s.flod; delete s.flodHot; delete s.flodBlot; SIM.vattnetAndrat(s, fore, false); };
 
     { // flintan: elden går inte att tända
       const { s, u, p } = grund();
