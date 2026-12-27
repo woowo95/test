@@ -1848,20 +1848,24 @@ export function laggPaRutan(s: State, k: string, n: number, x: number, y: number
 // lägg n av slaget k ner kring rutan (tx, ty) utanför förrådet: en ruta rymmer så mycket av slaget som den rymmer (rymd), och
 // det som inte får plats läggs på rutorna närmast runt omkring, där inget annat ligger. Aldrig i en eld (eld, steg 12.1.153).
 // Ägarnas hela delar delas som i förrådet (delAv)
+// det som läggs ner runt (tx, ty) hamnar inte på andra sidan en vägg eller i vattnet, där ingen når det: högarna och redskapen frågar
+// här. Ligger platsen själv där ingen når den läggs det där hen står
+const laggsNas = (s: State, tx: number, ty: number) => { const nas = garAttNa(s, tx, ty) || isWall(s, tx + 0.5, ty + 0.5); return (x: number, y: number) => !nas || garAttNa(s, x, y); };
 // rutan där ett redskap ur bördan läggs (steg 12.1.242): den närmaste fria rutan som för stackarna, inte där man står eller
 // sitter vid en station (rutan framför den) och inte på en hög eller i elden
 function tingRuta(s: State, st: Stack[], eld: Set<number>, tx: number, ty: number) {
+  const nas = laggsNas(s, tx, ty);
   for (let r = 0; r <= 4; r++) for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) {
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || eld.has(key(x, y)) || sittAt(s, x, y)) continue;
     if (r > 0 && (!usable(s, x, y) && !ledigtGolv(s, x, y) || stubbeOn(s, x, y) || isStored(s, x, y))) continue;
-    if (st.some(q => q.x === x && q.y === y && harNagot(q))) continue;
+    if (r > 0 && !nas(x, y) || st.some(q => q.x === x && q.y === y && harNagot(q))) continue;
     return { x, y };
   }
   return { x: tx, y: ty };
 }
 // vid: punkten där arbetet görs; då läggs det bara där arbetet når det (iRackvidd), som dropLoad säger
 function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: number, c: number, ag: Del | undefined, tx: number, ty: number, vid?: { x: number; y: number }): { x: number; y: number } | undefined {
-  const nas = garAttNa(s, tx, ty) || isWall(s, tx + 0.5, ty + 0.5); // ligger platsen själv där ingen når läggs det där hen står, som förut
+  const nas = laggsNas(s, tx, ty);
   let forst: { x: number; y: number } | undefined; // rutan där det första lades (det gömda i en flyttad hög läggs där, steg 12.1.208)
   let tingRutor: Set<number> | undefined; // en ruta i lagret rymmer en sak: en stack eller ett redskap (räknas när en lagerruta prövas)
   const sjo = getMap(s.seed).tiles; // i sjön (vattnet som är där nu, inte en översvämning) ligger inget: det som landar där läggs på stranden
@@ -1870,7 +1874,7 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || ingenPlats(x, y) || vid && !iRackvidd(vid, { x, y })) continue;
     if (r === 0 && sittAt(s, x, y)) continue; // där man står eller sitter vid en station eller ett bord läggs inget, inte heller det man burit dit (steg 12.1.158)
     if (r > 0 && (!usable(s, x, y) && !ledigtGolv(s, x, y) || stubbeOn(s, x, y) || !vid && isStored(s, x, y))) continue;
-    if (r > 0 && nas && !garAttNa(s, x, y)) continue; // inte på andra sidan en vägg eller i vattnet, där ingen når det
+    if (r > 0 && !nas(x, y)) continue;
     // där något annat redan ligger; på rutan själv bara i ett lager, där varje ruta har en sort (en hög på marken får vara blandad)
     if ((r > 0 || isStored(s, x, y)) && st.some(q => q.x === x && q.y === y && q.k !== k && harNagot(q))) continue;
     if (isStored(s, x, y) && ((tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(x, y)) || forvarAt(s, x, y))) continue; // (i en förvaring läggs inget bredvid)
