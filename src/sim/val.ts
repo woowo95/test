@@ -1329,7 +1329,7 @@ function toaVal(s: State, p: Person, v: Val, why: string) {
   return true;
 }
 // valet tillbaka till det det var före en rad som inte blev av
-function aterVal(v: Val, v0: Val) { for (const k in v) delete (v as unknown as Record<string, unknown>)[k]; Object.assign(v, v0); }
+function aterVal(s: State, v: Val, v0: Val) { fragaAndrad(s); /* raden kan ha ändrat något på vägen, så nästa rad frågar byn på nytt */ for (const k in v) delete (v as unknown as Record<string, unknown>)[k]; Object.assign(v, v0); }
 // omvägen till facklan och elden i valet på natten (steg 16.3.206): ett arbete ger lika mycket men tar längre tid, så poängen
 // gångras med tiden utan omvägen (vägen dit och arbetet) delad med tiden med den. 1 utan omväg (på dagen, i ljuset, med en tänd fackla)
 function omvagVikt({ s, p, v }: { s: State; p: Person; v: Val }) {
@@ -1373,13 +1373,13 @@ function valjTask(s: State, p: Person) {
     const v0 = { ...v };
     if (!gor()) return false;
     // finns ingen väg till platsen raden valde är valet ogjort (steg 16.3.494): gången hade avbrutit det genast (gangKrok i gang.ts)
-    if (v.spot && !gangKrok.nar(s, p, v, freeNear(s, v.spot.x, v.spot.y))) { aterVal(v, v0); count(s, 'ingenVagDit'); return false; }
+    if (v.spot && !gangKrok.nar(s, p, v, freeNear(s, v.spot.x, v.spot.y))) { aterVal(s, v, v0); count(s, 'ingenVagDit'); return false; }
     // och får hen ta det arbetet ska hämta (steg 16.3.571)? Samma fråga till varje rad, vilken handling det än är; åt ett företag är det ägarens
-    if (!iTjanst(p, tj, () => kanHamtas(s, p, { ...v, phase: 'go', tx: p.x, ty: p.y, until: s.now + v.dur, carry: 0 } as unknown as Task))) { aterVal(v, v0); count(s, 'valUtanMaterial'); count(s, `valUtanMaterial_${r.id}`); return false; }
+    if (!iTjanst(p, tj, () => kanHamtas(s, p, { ...v, phase: 'go', tx: p.x, ty: p.y, until: s.now + v.dur, carry: 0 } as unknown as Task))) { aterVal(s, v, v0); count(s, 'valUtanMaterial'); count(s, `valUtanMaterial_${r.id}`); return false; }
     if (light || !r.inne) return true;
     const sp = v.spot ?? spotFor(s, v.act, p);
     if (!iNaturen(v.act) && nattPlats(s, p, sp)) { v.spot = sp; return true; }
-    aterVal(v, v0); count(s, 'nattMorkt');
+    aterVal(s, v, v0); count(s, 'nattMorkt');
     return false;
   };
   const forsok = (rader: readonly Arbete[]) => {
@@ -1395,11 +1395,11 @@ function valjTask(s: State, p: Person) {
           if (w.vila) break;
           const slag = w.chans && !(pass && w.pass === pass) ? k.slag ??= rnd(s, 'val', p) : -1;
           if (!(slag < k.sc)) continue;
-          if (k.v) aterVal(v, k.v); else if (!prova(w, k.tj)) continue;
+          if (k.v) aterVal(s, v, k.v); else if (!prova(w, k.tj)) continue;
           const f = k.v ? 1 : omvagVikt(c); // omvägen till facklan (steg 16.3.206)
           if (f < 1) { // raden vägs om bland dem som är kvar
             k.x *= f; k.sc *= f; k.v = { ...v };
-            if (!(slag < k.sc) || ko.length && ko[0]!.x > k.x) { aterVal(v, v0); const i = ko.findIndex(q => q.x <= k.x); ko.splice(i < 0 ? ko.length : i, 0, k); continue; }
+            if (!(slag < k.sc) || ko.length && ko[0]!.x > k.x) { aterVal(s, v, v0); const i = ko.findIndex(q => q.x <= k.x); ko.splice(i < 0 ? ko.length : i, 0, k); continue; }
           }
           rad = w; poang = k.sc; return true;
         } // vinner fritiden görs inget sämre på nivån; en rad med chans tas med chansen poängen (Rädda), utom ett pass som pågår (steg 16.3.317)
@@ -1411,7 +1411,7 @@ function valjTask(s: State, p: Person) {
       // en rad utan poäng tas alltid, och med omvägen till facklan med chansen omvagVikt; på en nivå med fast ordning (NIVA_FAST)
       // vägs den inte mot något annat, och fritiden har vägt sina rader själv
       const f = r.vager || NIVA_FAST[r.niva] ? 1 : omvagVikt(c);
-      if (f < 1 && rnd(s, 'val', p) >= f) { aterVal(v, v0); continue; }
+      if (f < 1 && rnd(s, 'val', p) >= f) { aterVal(s, v, v0); continue; }
       rad = r; poang = r.niva >= 5 && r.niva <= 8 ? 1 : 0; return true;
     }
     return false;
@@ -2419,7 +2419,7 @@ function leisure(s: State, p: Person, v: Val, a: number, natt: boolean, u = 0, l
       // att vikten i dragningen blir vikten gånger den
       const f = omvagVikt(c);
       if (f >= 1 || rnd(s, 'val', p) < f) { if (rader[i]!.verk) v.poang = w[i]; return; }
-      aterVal(v, v0); continue;
+      aterVal(s, v, v0); continue;
     }
     w[i] = 0;
   }
