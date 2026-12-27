@@ -7,7 +7,7 @@ import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { RECEPT, type ReceptRad } from './recept';
 import { clamp, hash3 } from './slump';
 import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
-import { iFraga, medFragor } from './fraga';
+import { LAGET, iFraga, medFragor } from './fraga';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows, tekStorlek } from './teknik';
 import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, minnasFor, upptagen } from './folk';
@@ -879,6 +879,7 @@ export const bynsFart = (s: State, act: string) => stationerOf(s).reduce((m, t) 
 // somTomt: platsen för en station ute väljs som om lagerplatserna utanför husen inte fanns (steg 8.1.15); ligger lagret i
 // vägen flyttas det när bygget börjar (startStation)
 let somTomt = false;
+LAGET.push(() => somTomt ? 't' : ''); // (fraga.ts)
 const lagerRuta = (s: State, x: number, y: number) => zonesOf(s).some(z => (!somTomt || z.hus !== undefined) && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
 const iLagret = (s: State, x: number, y: number) => somTomt && zonesOf(s).some(z => z.hus === undefined && inZone(z, x, y));
 function somUtanLager<T>(f: () => T): T { somTomt = true; try { return f(); } finally { somTomt = false; } }

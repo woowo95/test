@@ -9,7 +9,7 @@ import { brandEllerPaVag, formasAvLera, krukaBrannBrist, krukaBrannUppgift, kruk
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
 import { Act, DAY, HOUR, Person, SEC, State, fragMinne } from './typer';
-import { medFragor } from './fraga';
+import { LAGET, medFragor } from './fraga';
 import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
@@ -785,6 +785,7 @@ export function materialForlust(s: State, k: string, fam: readonly Person[], p: 
 // sparar), och det som går åt i ett projekt utan recept av det projektet (material). Stölden frågar hur illa saken behövs (stjalSak i behov.ts)
 const UTAN_RECEPT = new Map<string, string[]>();
 let vager = false; // en brist som själv frågar vad någon kan få tag i går inte runt
+LAGET.push(() => vager ? 'v' : ''); // (fraga.ts)
 export function sakensVarde(s: State, k: string) {
   if (vager) return 0;
   vager = true;

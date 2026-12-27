@@ -20766,6 +20766,13 @@ SCENARIER.fragekoll = {
     const i = (f: () => void) => { gang = 0; SIM.medFragor(s, () => { fraga(); fraga(); f(); fraga(); }); return gang; };
     rader.push([`samma fråga tre gånger räknas en gång (${i(() => {})})`, i(() => {}) === 1]);
     rader.push([`den räknas om när förrådet (${i(() => SIM.changed(s))}) eller bygget (${i(() => SIM.touch(s))}) ändrats`, i(() => SIM.changed(s)) === 2 && i(() => SIM.touch(s)) === 2]);
+    rader.push([`den räknas om när byggversionen ökas utan touch (${i(() => { s.byggV = (s.byggV ?? 0) + 1; })} av 2)`, i(() => { s.byggV = (s.byggV ?? 0) + 1; }) === 2]);
+    // en törstig utan kruka gör att byn vill ha fler krukor, mitt i ett val: målet är det nya för den som frågar sedan
+    const torst = lasBy(fileURLToPath(new URL('../../../test/facit-byar/1511-5.json.gz', import.meta.url))); torst.krukBehov = undefined;
+    const [fore, efter] = SIM.medFragor(torst, () => { const a = SIM.villGrupp(torst, 'lerkruka'); SIM.krukSaknas(torst); return [a, SIM.villGrupp(torst, 'lerkruka')]; }), nytt = SIM.villGrupp(torst, 'lerkruka');
+    rader.push([`behovet av krukor som ändras i ett val syns genast (${fore} före, ${efter} efter, ${nytt} nyräknat)`, efter === nytt && fore !== nytt]);
+    // en annan by frågas mitt i, och där inne ändras den första: den första glömmer sina svar
+    const k2 = SIM.cloneState(s); gang = 0; SIM.medFragor(s, () => { fraga(); SIM.medFragor(k2, () => SIM.medFragor(s, () => SIM.changed(s))); fraga(); }); rader.push([`en ändring inne i en annan bys fråga märks (${gang} av 2)`, gang === 2]);
     gang = 0; fraga(); fraga(); rader.push([`utan en pågående fråga räknas den varje gång (${gang} av 2)`, gang === 2]);
     const k = SIM.cloneState(s); gang = 0; SIM.medFragor(s, () => { fraga(); SIM.iFraga(k, 'prov', () => ++gang); }); rader.push([`en kopia av byn får inte byns svar (${gang} av 2)`, gang === 2]);
     return rader;

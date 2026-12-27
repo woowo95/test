@@ -33,7 +33,7 @@ ACTS.lera.redskap!.benspade!.ger = LERA.spade;
 export const leraBrist = (s: State) => { const n = materialBuffert(s, 'lera'); return n > 0 ? clamp(1 - amountOf(s, 'lera') / n, 0, 1) : 0; };
 // den rikaste platsen nära byn som går att nå till fots från lagret (inte leran på en ö), och närmast vid lika
 const LERLAGER = ['lera'] as const;
-export const leraPlats = (s: State) => iPlatsMinne(s, 'lera', () => sokLera(s)); // en gång i projektvalet (medPlatsMinne i stationer.ts)
+export const leraPlats = (s: State) => iPlatsMinne(s, 'lera', () => sokLera(s)); // en gång i projektvalet (fraga.ts)
 function sokLera(s: State) {
   const m = bynsMitt(s), o = omrade(s), R = LERA.sokR + Math.ceil(Math.sqrt(o.n / Math.PI));
   let bast: { x: number; y: number } | undefined, bv = LERA.minst;

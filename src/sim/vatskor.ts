@@ -3,6 +3,7 @@
 // är rader i registret VATSKOR med färgen i paletten och de behållare den passar i. Salvan och benlimmet är inga vätskor men är
 // kladdiga och förvaras på samma sätt. Ett recept som ger något av dem behöver en ledig behållare som passar (tillverka.ts), och
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
+import { fragaAndrad } from './fraga';
 import { RECEPTVATTEN, forstAv, rank, tingOf, Ting, ingenHar, innehallAv, innehallKrok, tingLedigt, urHanden } from './agande';
 import { BYN } from './egendom';
 import { krukSlagKrok, krukaAv, krukaMotEld, krukorFran, rutaVidEld, slappKruka, vatskaVidEld, vidBrinnande } from './kruka';
@@ -386,6 +387,7 @@ export function krukSaknas(s: State) {
   const nya = slag.map((k): KrukBehov => [s.now, fattas[k] ? antal : gamla.filter(b => b[2] === k).pop()?.[1] ?? 0, k, krukorAv(s, k) + fattas[k]]);
   // det som är äldre än ett dygn, eller där det nya behovet av samma slag är minst lika stort, tas bort
   s.krukBehov = [...gamla.filter(b => b[0] > s.now - DAY && !nya.some(q => q[2] === b[2] && q[1] >= b[1] && q[3] >= b[3])), ...nya];
+  fragaAndrad(s); // byn vill ha fler krukor: valet som pågår frågar om
   if (n) count(s, 'krukaSaknad', n);
 }
 // hur stor del av krukorna av slaget k byn saknar av dem arbetena behövde det senaste dygnet: bara de som raknas godtar,

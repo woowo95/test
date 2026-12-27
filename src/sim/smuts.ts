@@ -209,7 +209,7 @@ export function akel(s: State, p: Person) {
   // en toahög inomhus (steg 11.1.73): den som är i rummet eller sover där äcklas mer än av en hög ute i byn
   // toahögarna som syns räknas först, och sovplatsen bara när det finns någon (steg 15.1.182)
   const inne = flackarOf(s).filter(f => f.k === 'toa' && flackNu(f, s.now) > SMUTS.akel);
-  if (!inne.length || !toaIRum(inne, gridOf(s).rooms)) return; // ligger ingen i något rum behövs inte sovplatsen
+  if (!inne.length) return;
   const i = tileOf(p.x, p.y), har = roomAt(s, i % W, Math.floor(i / W)), b = bedTile(s, p), sov = b === undefined ? undefined : roomAt(s, b % W, Math.floor(b / W));
   if ((har || sov) && toaIRum(inne, [har, sov])) tanke(p, 'akelToa', s.now, { v: SMUTS.akelHumor * SMUTS.toaInne, tid: SMUTS.akelTim * HOUR });
 }

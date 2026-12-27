@@ -107,7 +107,7 @@ import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
 import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, State, T, Task, W, inMap, SEC, fragMinne } from './typer';
-import { iFraga, medFragor } from './fraga';
+import { fragaAndrad, iFraga, medFragor } from './fraga';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
@@ -1366,7 +1366,9 @@ function valjTask(s: State, p: Person) {
   const galler = (r: Arbete) => radGaller(s, r, a, nar); // villkoren på raden (steg 6.1.12)
   // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde ligger i byn och är ljus; annars är valet
   // ogjort. Skenet når ut i skogsbrynet, men ingen jagar eller hämtar ute på natten (Natten i byn, steg 16.1.140)
-  const prova = (r: Arbete, tj?: Tjanst) => {
+  // en rad som inte blev av kan ha ändrat något på vägen (tagit ett vapen, börjat en match), så de nästa frågar byn på nytt
+  const prova = (r: Arbete, tj?: Tjanst) => { const blev = provaRad(r, tj); if (!blev) fragaAndrad(s); return blev; };
+  const provaRad = (r: Arbete, tj?: Tjanst) => {
     const gor = () => tj ? iTjanst(p, tj, () => r.prova(tjanstCtx(c))) && atAgaren(v, tj) : r.prova(c);
     const v0 = { ...v };
     if (!gor()) return false;
