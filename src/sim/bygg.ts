@@ -12,7 +12,7 @@ import { kunnighet, rivalFlit } from './ekonomi';
 import { eldReserv } from './forradsmal';
 import { ARSTID, iIstiden } from './tid';
 import { knows, tekStorlek } from './teknik';
-import { amountOf, arFamilj, changed, enPerRuta, ingetIElden, ownMove, ownsAmount, ownsId, put, use, zonesOf } from './lager';
+import { amountOf, arFamilj, garAttNa, changed, enPerRuta, ingetIElden, ownMove, ownsAmount, ownsId, put, use, zonesOf } from './lager';
 import { freeTools, nTools, tingOf } from './agande';
 import { getable, Recept, takeMaterial } from './behov';
 import { BYN, Del, kyrkaId, sumOf } from './egendom';
@@ -46,6 +46,7 @@ import { vittnen } from './rykten';
 // ett hus står, byggordningen, lagningen) står i blocket `BYGG` överst i filen En öppning får en bättre dörr när byn kan
 // göra den (`dorrRang`, steg 3.7.21).
 export const BYGG = balans('bygg', {
+  racker: 2, // så långt räcker man när man bygger: från andra sidan en färdig vägg (rutor)
   maxInne: 72, // största hus: så många golvrutor inne (24 sovplatser med tre rutor per person, steg 9.2.36)
   husAvst: 5.5, // ett hus står helst minst så här långt från elden (rutor till husets närmaste vägg), för röken och gnistorna
   radieBas: 9, // ett hus planeras högst så här många rutor utanför det byn omsluter (tillHoljet i omrade.ts) ...
@@ -153,6 +154,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (repair && b.c >= BYGG.laga && !kli) continue;
     if (M.tek && !knows(p, M.tek)) continue;
     if (kli && !knows(p, M.klina!)) continue; // klinan läggs av den som kan tekniken (steg 16.3.11)
+    if (!byggStalle(s, b)) continue; // ingen når dit nu: annars väljs biten om och om igen
     const need = needOf(b), tro = husTro(s, b.hus);
     // trons hus (steg 10.3.19): bara de troende bygger, och en bit vars material kyrkan inte äger väntar (det hämtas inte)
     if (tro !== undefined && (p.tro !== tro || need > 0 && avail(s, item!, p, b.hus, b) < need)) continue;
@@ -179,13 +181,22 @@ export function needOf(b: Bit) {
   return Math.max(0, b.b >= 1 ? lagKostnad(M) - (b.lm ?? 0) : M.n - b.mat);
 }
 export const lacks = (b: Bit) => needOf(b) > 1e-9;
-// var man står när man bygger: på golvet, eller bredvid väggen (helst inne i huset)
+// var man står när man bygger: på golvet, eller bredvid väggen (helst inne i huset). Bara där det går att gå (garAttNa i lager.ts): är rutorna
+// intill stängda av färdiga väggar räcker man över dem, från den närmaste rutan inom BYGG.racker. undefined: ingen når dit
+export function byggStalle(s: State, b: Bit) {
+  const pa = b.k !== 'vagg' && !(MATERIAL[b.m].brygga && b.b < 1);
+  if (pa && garAttNa(s, b.x, b.y)) return { x: b.x + 0.5, y: b.y + 0.5 };
+  const hus = husById(s, b.hus), duger = (o: { x: number; y: number }) => inMap(o.x, o.y) && !blocked(s, o.x, o.y) && garAttNa(s, o.x, o.y);
+  const intill = GRANNAR4.map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })).filter(duger).sort((a, c) => inHus(hus, c) - inHus(hus, a))[0];
+  if (intill) return { x: intill.x + 0.5, y: intill.y + 0.5 };
+  let o: { x: number; y: number } | undefined, d = BYGG.racker + 1e-9;
+  for (let y = b.y - 2; y <= b.y + 2; y++) for (let x = b.x - 2; x <= b.x + 2; x++) { const l = Math.hypot(x - b.x, y - b.y); if (l > 0 && l < d && duger({ x, y })) { d = l; o = { x, y }; } }
+  return o && { x: o.x + 0.5, y: o.y + 0.5 };
+}
 export function siteOf(s: State, b: Bit) {
-  if (b.k !== 'vagg' && !(MATERIAL[b.m].brygga && b.b < 1)) return { x: b.x + 0.5, y: b.y + 0.5 };
-  const hus = husById(s, b.hus);
-  const opts = GRANNAR4.map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })).filter(o => inMap(o.x, o.y) && !blocked(s, o.x, o.y))
-    .sort((a, c) => inHus(hus, c) - inHus(hus, a));
-  const o = opts[0] ?? freeNear(s, b.x, b.y, true); // aldrig på väggen själv: då står man i den när den är klar
+  const at = byggStalle(s, b);
+  if (at) return at;
+  const o = freeNear(s, b.x, b.y, true); // aldrig på väggen själv: då står man i den när den är klar
   return { x: o.x + 0.5, y: o.y + 0.5 };
 }
 const inHus = (h: Hus | undefined, o: { x: number; y: number }) => h && inneIHus(h, o.x, o.y) ? 1 : 0;

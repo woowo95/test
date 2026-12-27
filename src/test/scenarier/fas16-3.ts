@@ -20515,6 +20515,38 @@ SCENARIER.bankvag = {
   },
 };
 
+SCENARIER.byggracker = {
+  lang: true,
+  text: 'Steg 16.3.574: den som bygger står på en ruta som går att nå. Två väggbitar är kvar i en ficka som färdiga väggar stänger: byggaren räcker över väggen från närmaste rutan, bitarna blir klara och ingen väljer bygget gång på gång. Når ingen fram inom räckhåll väljs biten inte',
+  kor: () => {
+    // ett färdigt hus där två bitar är obyggda, med en färdig vägg på varje sida (fickan) och så många lager runt om
+    const prov = (lager: number) => {
+      const s = SIM.createState(3, START); klockan(s, 9); tandEld(s, 60); setMat(s, { torrkott: 400 }); byggare(s);
+      const e = SIM.eldXY(s, s.fire), nar = SIM.nasbara(SIM.groundOf(s), e.x + 0.5, e.y + 1.5), fri = (x: number, y: number) => { for (let j = -1; j < 13; j++) for (let i = -1; i < 13; i++) if (nar[(y + j) * SIM.W + x + i] !== 1 || SIM.isStored(s, x + i, y + j)) return false; return true; };
+      let at: { x: number; y: number } | undefined;
+      for (let r = 8; r < 40 && !at; r++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = Math.floor(e.x + dx! * r), y = Math.floor(e.y + dy! * r); if (x > 2 && y > 2 && x < SIM.W - 15 && y < SIM.H - 15 && fri(x, y)) { at = { x, y }; break; } }
+      if (!at) return undefined;
+      const b = 2 + 2 * lager, h = 1 + 2 * lager;
+      husPa(s, at.x, at.y, b, h, true, { dorr: -1 });
+      const bitar = SIM.bitsOf(s).filter(q => q.x >= at!.x && q.x < at!.x + b && q.y >= at!.y && q.y < at!.y + h), kvar = bitar.filter(q => q.y === at!.y + lager && (q.x === at!.x + lager || q.x === at!.x + lager + 1));
+      const vagg = bitar.find(q => q.k === 'vagg')!.m;
+      for (const q of bitar) { q.k = 'vagg'; q.m = vagg; q.kl = undefined; SIM.bitFardig(q); }
+      for (const q of kvar) { q.b = 0; q.mat = 0; q.fot = undefined; }
+      SIM.touch(s);
+      for (const [k, n] of Object.entries({ virke: 60, sten: 60, lera: 40, rep: 20, grenar: 60 })) SIM.setAmount(s, k, n);
+      const n = raknaVal(s, () => kor(s, 24)).get('bygga') ?? 0;
+      return { kvar: kvar.length, klara: kvar.filter(q => q.b >= 1).length, n, stalle: !!SIM.byggStalle(s, kvar[0]!) };
+    };
+    const ett = prov(1), tre = prov(3);
+    if (!ett || !tre) return [['platsen för huset finns', false]];
+    return [
+      [`två bitar bakom en färdig vägg blir klara på ett dygn (${ett.klara} av ${ett.kvar})`, ett.kvar === 2 && ett.klara === 2],
+      [`och ingen väljer bygget gång på gång (som mest ${ett.n} val av en person på en timme)`, ett.n >= 1 && ett.n <= 20],
+      [`bakom tre lager väggar når ingen (${tre.stalle}): bitarna väljs inte (${tre.klara} klara, som mest ${tre.n} val på en timme)`, !tre.stalle && tre.klara === 0 && tre.n <= 5],
+    ];
+  },
+};
+
 SCENARIER.kastburet = {
   text: 'Steg 3.7.3 och 8.7.4: ett spjut som ligger i någon annans börda kan ägaren inte kasta. Det ligger kvar i bördan och hamnar inte också på marken. Ett spjut ägaren har i handen landar på marken',
   kor: () => {
