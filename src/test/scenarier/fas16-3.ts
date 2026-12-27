@@ -1825,7 +1825,7 @@ SCENARIER.turborda = {
 
 // steg 16.3.593: samma fattiga by med 24 invånare i slumpföljden n (slumpSkift i slump.ts, med ett annat steg än npm run foljder, så att följderna inte är varandras), väckt och räknad sex timmar (tre månader i spelet).
 // jakt = minuterna någon jagade, utanPlats = minuterna av jakten då inget fällt djur fick plats hemma (några är normala: förrådet kan fyllas medan jägaren är ute), borjar = jakterna efter mat som började, fulla = de av dem som började när inget fällt djur fick plats hemma,
-// ute = de fällda djuren som låg utanför förrådet varje timme, kniv = timmarna byn hade en kniv och fällda djur i förrådet, slaktat = djuren som slaktades,
+// ute = de fällda djuren som låg utanför förrådet varje timme utan att någon slaktade dem, bank = de som låg vid slaktbänken medan någon slaktade, kniv = timmarna byn hade en kniv och fällda djur i förrådet, slaktat = djuren som slaktades,
 // mat = dygnen maten i förrådet räcker, medlet av var kvart den sista timmen: flyttas en lagerplats för ett bygge är maten borta en kvart medan den
 // bärs, och sist = talet när den sista timmen är slut. utan = de fällda djuren i förrådet varje timme när byn inte hade någon kniv (annars 0),
 // knivar = knivarna byn hade varje timme (steg 16.3.604)
@@ -1837,7 +1837,7 @@ export function fattigBy(n: number) {
     const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0]!;
     r.tal.folk = 24; r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 4).map(t => t.id); sattSaker(r, 600, 300);
     const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
-    const ut = { djur: [] as number[], jakt: 0, utanPlats: 0, borjar: 0, fulla: 0, ute: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[] }, kvart: number[] = [], sett = new Map<number, unknown>();
+    const ut = { djur: [] as number[], jakt: 0, utanPlats: 0, borjar: 0, fulla: 0, ute: [] as number[], bank: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[] }, kvart: number[] = [], sett = new Map<number, unknown>();
     for (let k = 1; k <= 24; k++) {
       for (const till = b.now + 15 * SIM.MIN; till - b.now > 1e-3;) {
         const f = b.now; SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now));
@@ -1850,7 +1850,9 @@ export function fattigBy(n: number) {
         }
       }
       kvart.push(SIM.foodDays(b)); if (k % 4) continue;
-      ut.ute.push(SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && !SIM.isStored(b, a.x, a.y) ? a.n : 0), 0));
+      // djuren som någon just slaktar ligger vid slaktbänken för att det görs där (Slaktbänken): de räknas för sig (bank). Slaktar ingen räknas de som ute
+      const slaktas = living(b).flatMap(p => p.task?.act === 'slakta' ? [p.task.site ?? { x: p.task.tx, y: p.task.ty }] : []), vidBank = (a: { x: number; y: number }) => slaktas.some(q => Math.hypot(a.x + 0.5 - q.x, a.y + 0.5 - q.y) <= SIM.LAGER.rackvidd);
+      const ute = SIM.stacksOf(b).filter(a => a.k === 'vilt' && !SIM.isStored(b, a.x, a.y)), antal = (v: typeof ute) => v.reduce((m, a) => m + a.n, 0), bank = antal(ute.filter(vidBank)); ut.bank.push(bank); ut.ute.push(antal(ute) - bank);
       if (SIM.tingOf(b).some(t => t.k === 'kniv') && SIM.stacksOf(b).some(a => a.k === 'vilt' && SIM.isStored(b, a.x, a.y))) ut.kniv++;
       ut.knivar.push(SIM.nTools(b, 'kniv')); ut.djur.push(SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0)); ut.utan.push(ut.knivar.at(-1) ? 0 : SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0));
     }
@@ -1931,7 +1933,7 @@ SCENARIER.fulltlagermat = {
     return [
       [`i de tolv följderna började ${x.map(q => q.fulla).join(', ')} jakter efter mat när inget fällt djur fick plats hemma (av ${x.map(q => q.borjar).join(', ')})`, sum(x.map(q => q.borjar)) > 0 && x.every(q => q.fulla === 0)],
       [`jakten medan inget fällt djur fick plats hemma: ${x.map(q => q.utanPlats.toFixed(0)).join(', ')} minuter, i snitt ${snitt(x.map(q => q.utanPlats)).toFixed(0)} (högst 100; när turen inte räknar med platsen 250 till 650) av i allt ${x.map(q => q.jakt.toFixed(0)).join(', ')}, i snitt ${snitt(x.map(q => q.jakt)).toFixed(0)}`, sum(x.map(q => q.jakt)) > 0 && snitt(x.map(q => q.utanPlats)) <= 100],
-      [`djuren som låg ute, timme för timme: ${x.map(q => q.ute.join(' ')).join(' ; ')}, i snitt ${snitt(x.flatMap(q => q.ute)).toFixed(1)} (före 16.3.580 i samma följder: 9.6, och upp till 58)`, snitt(x.flatMap(q => q.ute)) <= 6],
+      [`djuren som låg ute utan att någon slaktade dem, timme för timme: ${x.map(q => q.ute.join(' ')).join(' ; ')}, i snitt ${snitt(x.flatMap(q => q.ute)).toFixed(1)} (högst 3; med fullt lager och en jakt som inte räknar med platsen 58). Vid slaktbänken medan någon slaktade: i snitt ${snitt(x.flatMap(q => q.bank)).toFixed(1)}`, snitt(x.flatMap(q => q.ute)) <= 3],
       [`byarna som hade en kniv och djur i förrådet i mer än en timme slaktade (${x.map(q => `${q.kniv} timmar: ${q.slaktat.toFixed(0)} djur`).join(', ')})`, x.some(q => q.kniv > 1) && x.every(q => q.kniv <= 1 || q.slaktat > 0)],
       // en slumpföljd skiljer sig från en annan med drygt ett dygn: gränsen är nivån med steget minus två gånger osäkerheten
       [`maten den sista timmen: ${x.map(q => q.mat.toFixed(2)).join(', ')} dygn, i snitt ${snitt(x.map(q => q.mat)).toFixed(2)} (i 24 följder ${FATTIG_NU.mat}, och ${FATTIG_FORE} före 16.3.580; minst ${matKrav.toFixed(2)} med slumpen i tolv). Sista kvarten: ${x.map(q => q.sist.toFixed(2)).join(', ')}`, snitt(x.map(q => q.mat)) >= matKrav],
