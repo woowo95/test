@@ -956,41 +956,32 @@ function sokUtkant(s: State, k: string) {
   const falt = u.faltNara ? faltOf(s).flatMap(faltRutor) : [], faltAv = (x: number, y: number) => Math.min(...falt.map(i => Math.hypot(i % W - x, Math.floor(i / W) - y)));
   const yxa = nTools(s, 'yxa') > 0; // träden på platsen fälls som en del av bygget (steg 8.1.14), men utan yxa kan ingen fälla dem
   let best: { x: number; y: number; rot?: 1 } | undefined, bs = Infinity;
-  // varje ruta prövas en gång per sökning, inte en gång för varje plats den ingår i: avståndet från byn om stationen får stå
-  // där, annars NaN. Det som står runt om sparas på samma sätt (friRunt). Inget i byn ändras under sökningen, så svaret är detsamma
-  const enRuta = stationDef(k)!.w * stationDef(k)!.h === 1, rutMinne = new Map<number, number>(), runtMinne = new Map<number, boolean>();
+  // varje ruta prövas en gång per sökning, inte en gång för varje plats den ingår i: avståndet från byn om marken duger, annars NaN,
+  // och om den är ledig. Det som står runt om sparas på samma sätt (friRunt). Inget i byn ändras under sökningen
+  const utMinne = new Map<number, number>(), ledigMinne = new Map<number, boolean>(), runtMinne = new Map<number, boolean>();
   const dragVid = u.drag ? dragSok(s, { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R }) : undefined; // bikupan: draget på varje plats, räknat en gång för sökningen
-  const rutan = (x: number, y: number) => {
+  const ut = (x: number, y: number) => {
     const i = y * W + x;
-    let v = rutMinne.get(i);
-    if (v === undefined) {
-      const t = m.tiles[i];
-      // avståndet först, för det är billigast: en ruta för nära byn stoppar hela platsen, och en för långt bort den som bara är en ruta stor
-      const ut = t !== T.Gras && t !== T.Sand && t !== T.Skog || (u.tradFri || !yxa) && g.trees[i] >= FOREST ? NaN : utanforByn(s, x, y);
-      v = ut >= STATION.utkantMin && !(enRuta && ut > u.till) && ledig(s, x, y, upp) ? ut : NaN;
-      rutMinne.set(i, v);
-    }
+    let v = utMinne.get(i);
+    if (v === undefined) { const t = m.tiles[i]; utMinne.set(i, v = t !== T.Gras && t !== T.Sand && t !== T.Skog || (u.tradFri || !yxa) && g.trees[i] >= FOREST ? NaN : utanforByn(s, x, y)); }
     return v;
   };
+  const arLedig = (x: number, y: number) => { const i = y * W + x; let v = ledigMinne.get(i); if (v === undefined) ledigMinne.set(i, v = ledig(s, x, y, upp)); return v; };
   for (const rot of (stationDef(k)!.w === stationDef(k)!.h ? [0] : [0, 1]) as (0 | 1)[]) {
     const { w, h } = storlek(k, rot);
     for (let y = Math.max(0, y0 - R); y <= Math.min(H - h, y1 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - w, x1 + R); x++) {
-      let d = Infinity, ok = true;
-      for (let j = 0; j < w * h; j++) {
-        const v = rutan(x + j % w, y + Math.floor(j / w));
-        if (Number.isNaN(v)) { ok = false; break; }
-        d = Math.min(d, v);
-      }
-      if (!ok || d < STATION.utkantMin || d > u.till) continue;
+      let d = Infinity;
+      for (let j = 0; j < w * h; j++) d = Math.min(d, ut(x + j % w, y + Math.floor(j / w))); // NaN om marken inte duger
+      if (!(d >= STATION.utkantMin) || d > u.till || !falt.length && !dragVid && u.falt && d < u.avst) continue;
+      // poängen, lägst bäst, före det som är dyrare att pröva: en plats som inte blir bäst behöver inte prövas
+      // komposten (steg 10.2.93): så nära ett fält som möjligt, så att den som bär ut komposten går kort. Bikupan: där draget är
+      // störst, och av två lika den närmare (steg 10.10.16). Latrinen: lika långt från byn som fälten (steg 4.5.4.5), räknat från byns område (steg 6.2.4)
+      const grund = falt.length ? faltAv(x, y) : dragVid ? -dragVid(x, y) + d * 1e-4 : Math.abs(d - (u.falt ? Math.min(u.till, STATION.latrinMal) : u.avst));
+      if (grund + rot * STATION.vriden >= bs) continue;
       const rutor = rutorAv(x, y, w, h);
-      if (!friRunt(s, rutor, false, runtMinne) || arbetar(stationDef(k)) && (!framLand(s, x, y, w, h) || Array.from({ length: w }, (_, i) => g.trees[(y + h) * W + x + i] >= FOREST).some(Boolean))) continue;
-      const vatten = u.vatten && s.hygien ? s.hygien * STATION.latrinVattenPoang * Math.max(0, STATION.latrinVatten - tillVatten(s, x, y, STATION.latrinVatten)) : 0;
-      // komposten (steg 10.2.93): så nära ett fält som möjligt, så att den som bär ut komposten går kort
-      if (falt.length) { const sc = faltAv(x, y) + vatten + rot * STATION.vriden; if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; } continue; }
-      if (dragVid) { const sc = -dragVid(x, y) + d * 1e-4 + rot * STATION.vriden; if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; } continue; } // bikupan: där draget är störst, och av två lika den närmare (steg 10.10.16)
-      if (u.falt && d < u.avst) continue;
-      // latrinen: lika långt från byn som fälten (steg 4.5.4.5), räknat från byns område (steg 6.2.4)
-      const sc = Math.abs(d - (u.falt ? Math.min(u.till, STATION.latrinMal) : u.avst)) + vatten + rot * STATION.vriden;
+      if (!rutor.every(q => arLedig(q.x, q.y)) || !friRunt(s, rutor, false, runtMinne) || arbetar(stationDef(k)) && (!framLand(s, x, y, w, h) || Array.from({ length: w }, (_, i) => g.trees[(y + h) * W + x + i] >= FOREST).some(Boolean))) continue;
+      const vatten = !dragVid && u.vatten && s.hygien ? s.hygien * STATION.latrinVattenPoang * Math.max(0, STATION.latrinVatten - tillVatten(s, x, y, STATION.latrinVatten)) : 0;
+      const sc = grund + vatten + rot * STATION.vriden;
       if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
     }
   }

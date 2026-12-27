@@ -1843,7 +1843,7 @@ const raknarMed = (s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>) => Obje
 // teknik, ett bygge, tändmaterialet) går sitt pass ut
 export function turenFyllt(s: State, p: Person, t: Task) {
   const f = t.fyller; if (!f) return false;
-  return fyllmatt(s, p, t, pavagHos(s, p, true), true).some(m => {
+  return medFragor(s, () => fyllmatt(s, p, t, pavagHos(s, p, true), true)).some(m => {
     const harEn = m.bar > 0 && m.bar >= m.en - 1e-9;
     return m.har + m.bar + m.en > (harEn ? m.tak : Math.max(m.tak, (f[m.id] ?? 0) + m.en)) + 1e-9;
   });
