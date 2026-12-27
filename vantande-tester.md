@@ -276,6 +276,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.559 Ett projekt som kräver torr ved skaffar torr ved (ändrar byarna)
 
 - `npm run likhet` (steget ber om den) och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar som vill ha kol eller järn när veden är blöt: folk hugger då ny ved till kolmilan i stället för att vänta på att den gamla torkar. Före den första milan ska byarna vara lika. Inget sparat fält ändras.
+- Mätt på den hopslagna koden, blaster i sex byar med myr (kartan 120 × 120, före = recepten utan fältet torr): timmar till det första järnet före och efter 25/25, 30/30, 52/53, 30/30, 35/35, och i den sjätte (frö 41) kom inget järn på 72 timmar i någon av dem. Veden i förrådet var i medel 57–86 före och 57–75 efter, som mest 163 före och 90 efter. Rättningen gör alltså sällan skillnad när veden är torr från början; i blotmila, där all ved är blöt, tänds milan efter 0,6–1,2 timmar mot 6,3, aldrig och 0,8 utan den.
 
 ## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
 
