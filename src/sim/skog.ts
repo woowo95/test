@@ -218,9 +218,9 @@ export function overHus(s: State, k: Stock) {
   const hus = housesOf(s).filter(h => h.klar);
   return hus.length > 0 && stockRutor(k).some(i => { const x = i % W, y = Math.floor(i / W); return hus.some(h => iHusRek(h, x, y)); });
 }
-// stammarna som går att ta hand om: inte de som ligger i en översvämning eller bakom den (garAttNa i lager.ts). Det som är på väg in
+// stammarna som går att ta hand om: inte de som ligger där ingen når dem, i en översvämning eller ett stängt rum (garAttNa i lager.ts). Det som är på väg in
 // (stockLager), det som väljs och det som huggs frågar alla här
-export const stockarNas = (s: State) => s.flod ? stocks(s).filter(k => garAttNa(s, k.x, k.y)) : stocks(s);
+export const stockarNas = (s: State) => stocks(s).filter(k => garAttNa(s, k.x, k.y));
 export const stockOverHus = (s: State) => stockarNas(s).find(k => k.ved > 0 && overHus(s, k));
 // stammen p själv fällt och som inte är huggen än (steg 9.2.87): hela trädet tas om hand innan nästa fälls
 // den fällda stammen blir virke när byn saknar det och stammen räcker, annars ved: valet för alla som tar hand om en stam (steg 13.10.26)

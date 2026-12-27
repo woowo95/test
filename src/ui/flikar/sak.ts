@@ -193,7 +193,7 @@ function slagIForradet(k: string) {
   return `
     <div class="phead">${iconImg(k, 32)}<div><h2 class="rutrub" data-passa="12">${esc(sakNamn(k))}</h2></div></div>${avRad(k)}
     <dl class="kv">
-      <dt>I förrådet</dt><dd>${isTool(k) ? Math.ceil(n - 1e-9) : Math.round(n)} st${dolt >= 0.5 ? `, ${Math.round(dolt)} under eller bakom vattnet` : ''}</dd>
+      <dt>I förrådet</dt><dd>${isTool(k) ? Math.ceil(n - 1e-9) : Math.round(n)} st${dolt >= 0.5 ? `, ${Math.round(dolt)} ${s.flod ? 'under eller bakom vattnet' : 'där ingen når dem just nu'}` : ''}</dd>
       ${v ? `<dt title="Ungefär i arbetstimmar: det det tar att skaffa eller göra den">Värde</dt><dd>${tecknet('sym_vag', '⚖', 12)} ${kortTal(v)} styck</dd>` : ''}
       <dt>Vikt</dt><dd>${kortTal(viktOf(k))} kg styck</dd>
       <dt>Ägare</dt><dd class="rader">${agarRader(ag.ag, ag.n)}</dd>

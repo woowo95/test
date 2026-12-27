@@ -328,16 +328,17 @@ export function lagerVakt(s: State) {
 // en översvämning eller bakom den, ens i ett förrådshus där vattnet står innanför dörren. Räkningen av vad man kan ta (amountOf, agOf,
 // stored, slagFinns), hämtningen, bärandet och platsen där något läggs frågar alla här. Kartan räknas om när vattnet, isen, väggarna,
 // stationerna eller lägrets mitt ändras (vattnet ändrar byggV, touch i byggnad.ts)
-const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; is: boolean; nas: Uint8Array; v: Uint8Array }>();
+const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; is: boolean; nas: Uint8Array; solid: Uint8Array; v: Uint8Array }>();
 function narKarta(s: State): Uint8Array {
   const f = lagretsMitt(s), r = stationRutor(s).n, b = s.byggV ?? 0, vt = vattenNu(s), is = isKost(s) !== undefined;
   let c = narKartor.get(s);
   if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y || c.is !== is) {
     // samma karta som för arbetsplatserna (nabar.ts), men inget hämtas ur en vägg, i sjön eller på dess is, bara på bryggan
     const nas = nasVid(s, f.x, f.y);
-    let v = c && c.nas === nas && c.vt === vt ? c.v : undefined; // inget har stängts eller öppnats
-    if (!v) { const g = gridOf(s); v = nas.slice(); for (let i = 0; i < v.length; i++) if (g.solid[i] === 1 || vt[i] === T.Vatten && !(g.brygga[i] && !s.flod)) v[i] = 0; }
-    narKartor.set(s, c = { vt, b, r, x: f.x, y: f.y, is, nas, v });
+    const g = gridOf(s), lika = (a: ArrayLike<number>, b: ArrayLike<number>) => a === b || Array.prototype.every.call(a, (q: number, i: number) => q === b[i]);
+    let v = c && c.nas === nas && c.vt === vt && lika(c.solid, g.solid) ? c.v : undefined; // inget har stängts eller öppnats, och väggarna är desamma
+    if (!v) { v = nas.slice(); for (let i = 0; i < v.length; i++) if (g.solid[i] === 1 || vt[i] === T.Vatten && !(g.brygga[i] && !s.flod)) v[i] = 0; }
+    narKartor.set(s, c = { vt, b, r, x: f.x, y: f.y, is, nas, solid: g.solid, v });
   }
   return c.v;
 }
@@ -1856,6 +1857,7 @@ function tingRuta(s: State, st: Stack[], eld: Set<number>, tx: number, ty: numbe
 }
 // vid: punkten där arbetet görs; då läggs det bara där arbetet når det (iRackvidd), som dropLoad säger
 function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: number, c: number, ag: Del | undefined, tx: number, ty: number, vid?: { x: number; y: number }): { x: number; y: number } | undefined {
+  const nas = garAttNa(s, tx, ty) || isWall(s, tx + 0.5, ty + 0.5); // ligger platsen själv där ingen når läggs det där hen står, som förut
   let forst: { x: number; y: number } | undefined; // rutan där det första lades (det gömda i en flyttad hög läggs där, steg 12.1.208)
   let tingRutor: Set<number> | undefined; // en ruta i lagret rymmer en sak: en stack eller ett redskap (räknas när en lagerruta prövas)
   const sjo = getMap(s.seed).tiles; // i sjön (vattnet som är där nu, inte en översvämning) ligger inget: det som landar där läggs på stranden
@@ -1864,6 +1866,7 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || ingenPlats(x, y) || vid && !iRackvidd(vid, { x, y })) continue;
     if (r === 0 && sittAt(s, x, y)) continue; // där man står eller sitter vid en station eller ett bord läggs inget, inte heller det man burit dit (steg 12.1.158)
     if (r > 0 && (!usable(s, x, y) && !ledigtGolv(s, x, y) || stubbeOn(s, x, y) || !vid && isStored(s, x, y))) continue;
+    if (r > 0 && nas && !garAttNa(s, x, y)) continue; // inte på andra sidan en vägg eller i vattnet, där ingen når det
     // där något annat redan ligger; på rutan själv bara i ett lager, där varje ruta har en sort (en hög på marken får vara blandad)
     if ((r > 0 || isStored(s, x, y)) && st.some(q => q.x === x && q.y === y && q.k !== k && harNagot(q))) continue;
     if (isStored(s, x, y) && ((tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(x, y)) || forvarAt(s, x, y))) continue; // (i en förvaring läggs inget bredvid)
