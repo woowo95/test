@@ -2396,8 +2396,9 @@ SCENARIER.bok = {
     mast.tek = { [tek]: 1 }; elev.tek = Object.fromEntries(SIM.TEK[tek]!.krav.map(k => [k, 1])); elev.lar = { av: mast.id, tek };
     const vid: SIM.Task = { act: 'lara', phase: 'do', tx: elev.x, ty: elev.y, until: larl.now + SIM.HOUR, carry: 0 }; elev.task = vid;
     let larTim = 0; while (!knows(elev, tek) && larTim < 100) { SIM.arbetaBredvid(larl, elev, vid, 60); larTim += 1 / 60; }
-    let by = bokBy(6, 'garvning', 10); // hinner ingen i den första byn prövas en till
-    if (!by.kan) by = bokBy(3, 'garvning', 10);
+    // en teknik ingen kommer på i sitt arbete (den kommer med handlarnas korn), så att det är boken som mäts
+    let by = bokBy(6, 'sadesodling', 10); // hinner ingen i den första byn prövas en till
+    if (!by.kan) by = bokBy(3, 'sadesodling', 10);
     return [
       [`8 blad och 2 plankor ger boken vid snickarbänken, och bara där (${bok ? 'en bok' : 'ingen bok'}, ${amountOf(s, 'pergament')} blad och ${amountOf(s, 'plankor')} plankor kvar)`, !!bok && amountOf(s, 'pergament') === 0 && amountOf(s, 'plankor') === 0 && bara],
       [`den som ensam kan garvning skriver en del om tekniken i boken (${lust?.slag ?? 'ingen lust'}: ${del?.titel ?? 'ingen del'})`, del?.slag === 'kunskap' && del.tek === 'garvning' && (bok?.delar?.length ?? 0) <= SKRIFT.bokDelar],
@@ -2409,7 +2410,7 @@ SCENARIER.bok = {
       [`en annan läser och kan tekniken (${medel.kan ? `efter ${medel.n} pass` : 'kan den inte'}), i pass om högst ${SKRIFT.lasBokMin} minuter (det längsta ${medel.langst.toFixed(1)})`, medel.kan && medel.langst <= SKRIFT.lasBokMin + 1e-6 && medel.langst > SKRIFT.lasMin],
       [`en medelmåttig läsare behöver minst dubbelt så många timmar med boken (${medel.tim.toFixed(1)}) som en lärling hos mästaren (${larTim.toFixed(1)})`, medel.kan && knows(elev, tek) && medel.tim >= 2 * larTim - 0.05],
       [`en läsare med 16 i intelligens lär sig fortare (${klok.tim.toFixed(1)} timmar mot ${medel.tim.toFixed(1)})`, klok.kan && klok.tim < medel.tim],
-      [`i en by som lever som vanligt läser folk av sig själva, och någon lär sig garvningen, mest av vägen ur boken (${by.hen ? `${by.hen.name} efter ${by.dygn.toFixed(1)} dygn, ${by.tim.toFixed(1)} timmars läsning som gav ${Math.round(by.del * 100)} % av vägen` : `ingen på ${by.dygn.toFixed(1)} dygn`})`, by.kan && by.del > 0.5],
+      [`i en by som lever som vanligt läser folk av sig själva, och någon hinner lära sig sädesodlingen ur boken (${by.hen ? `${by.hen.name} efter ${by.dygn.toFixed(1)} dygn, ${by.tim.toFixed(1)} timmars läsning som gav ${Math.round(by.del * 100)} % av vägen` : `ingen på ${by.dygn.toFixed(1)} dygn`})`, by.kan],
     ];
   },
 };
