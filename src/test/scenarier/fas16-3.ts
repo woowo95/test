@@ -1824,7 +1824,7 @@ SCENARIER.turborda = {
 };
 
 // steg 16.3.593: samma fattiga by med 24 invånare i slumpföljden n (slumpSkift i slump.ts, med ett annat steg än npm run foljder, så att följderna inte är varandras), väckt och räknad sex timmar (tre månader i spelet).
-// jakt = minuterna någon jagade, borjar = jakterna efter mat som började, fulla = de av dem som började när inget fällt djur fick plats hemma,
+// jakt = minuterna någon jagade, utanPlats = minuterna av jakten då inget fällt djur fick plats hemma (några är normala: förrådet kan fyllas medan jägaren är ute), borjar = jakterna efter mat som började, fulla = de av dem som började när inget fällt djur fick plats hemma,
 // ute = de fällda djuren som låg utanför förrådet varje timme, kniv = timmarna byn hade en kniv och fällda djur i förrådet, slaktat = djuren som slaktades,
 // mat = dygnen maten i förrådet räcker, medlet av var kvart den sista timmen: flyttas en lagerplats för ett bygge är maten borta en kvart medan den
 // bärs, och sist = talet när den sista timmen är slut. utan = de fällda djuren i förrådet varje timme när byn inte hade någon kniv (annars 0),
@@ -1837,14 +1837,15 @@ export function fattigBy(n: number) {
     const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0]!;
     r.tal.folk = 24; r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 4).map(t => t.id); sattSaker(r, 600, 300);
     const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
-    const ut = { djur: [] as number[], jakt: 0, borjar: 0, fulla: 0, ute: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[] }, kvart: number[] = [], sett = new Map<number, unknown>();
+    const ut = { djur: [] as number[], jakt: 0, utanPlats: 0, borjar: 0, fulla: 0, ute: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[] }, kvart: number[] = [], sett = new Map<number, unknown>();
     for (let k = 1; k <= 24; k++) {
       for (const till = b.now + 15 * SIM.MIN; till - b.now > 1e-3;) {
         const f = b.now; SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now));
         for (const p of living(b)) {
           const t = p.task; if (t?.act !== 'jakt') { sett.delete(p.id); continue; }
-          ut.jakt += (b.now - f) / SIM.MIN;
-          if (sett.get(p.id) !== t && t.phase === 'go' && EFTER_MAT.test(t.why ?? '')) { ut.borjar++; const v = SIM.vemsTur(b, p), q = SIM.platsHemma(b, 'vilt', 1, v.by ? [] : SIM.familjOf(b, p.id), v); if (q.inne + q.bredvid <= 0) ut.fulla++; } // plats för byns del eller jägarens egen (jagRum)
+          const v = SIM.vemsTur(b, p), q = SIM.platsHemma(b, 'vilt', 1, v.by ? [] : SIM.familjOf(b, p.id), v), full = q.inne + q.bredvid <= 0, min = (b.now - f) / SIM.MIN; // plats för byns del eller jägarens egen (jagRum)
+          ut.jakt += min; if (full) ut.utanPlats += min;
+          if (sett.get(p.id) !== t && t.phase === 'go' && EFTER_MAT.test(t.why ?? '')) { ut.borjar++; if (full) ut.fulla++; }
           sett.set(p.id, t);
         }
       }
@@ -1929,7 +1930,7 @@ SCENARIER.fulltlagermat = {
     const matKrav = FATTIG_NU.mat - 2 * FATTIG_NU.spridning / Math.sqrt(x.length);
     return [
       [`i de tolv följderna började ${x.map(q => q.fulla).join(', ')} jakter efter mat när inget fällt djur fick plats hemma (av ${x.map(q => q.borjar).join(', ')})`, sum(x.map(q => q.borjar)) > 0 && x.every(q => q.fulla === 0)],
-      [`jakten tog ${x.map(q => q.jakt.toFixed(0)).join(', ')} minuter, i snitt ${snitt(x.map(q => q.jakt)).toFixed(0)} (före 16.3.580 i samma följder: 883)`, snitt(x.map(q => q.jakt)) <= 883],
+      [`jakten medan inget fällt djur fick plats hemma: ${x.map(q => q.utanPlats.toFixed(0)).join(', ')} minuter, i snitt ${snitt(x.map(q => q.utanPlats)).toFixed(0)} (högst 100; när turen inte räknar med platsen 250 till 650) av i allt ${x.map(q => q.jakt.toFixed(0)).join(', ')}, i snitt ${snitt(x.map(q => q.jakt)).toFixed(0)}`, sum(x.map(q => q.jakt)) > 0 && snitt(x.map(q => q.utanPlats)) <= 100],
       [`djuren som låg ute, timme för timme: ${x.map(q => q.ute.join(' ')).join(' ; ')}, i snitt ${snitt(x.flatMap(q => q.ute)).toFixed(1)} (före 16.3.580 i samma följder: 9.6, och upp till 58)`, snitt(x.flatMap(q => q.ute)) <= 6],
       [`byarna som hade en kniv och djur i förrådet i mer än en timme slaktade (${x.map(q => `${q.kniv} timmar: ${q.slaktat.toFixed(0)} djur`).join(', ')})`, x.some(q => q.kniv > 1) && x.every(q => q.kniv <= 1 || q.slaktat > 0)],
       // en slumpföljd skiljer sig från en annan med drygt ett dygn: gränsen är nivån med steget minus två gånger osäkerheten
@@ -16627,8 +16628,10 @@ const andrasfisk = (fro = 6) => {
       const g = SIM.stationerOf(s).find(t => t.k === 'grill')!; p.x = g.x + 1.5; p.y = g.y + 1.5;
       const at = [2, 1, 0, -1].flatMap(dy => [0, 1, 2, -1].map(dx => ({ x: g.x + dx, y: g.y + dy }))).find(q => !SIM.isStored(s, q.x, q.y) && SIM.iRackvidd(p, q) && !(s.stackar ?? []).some(a => a.x === q.x && a.y === q.y))!;
       (s.stackar ??= []).push({ k: 'kott', n: 9, c: 1, x: at.x, y: at.y, ag: { [agare.id]: 9 } }); SIM.changed(s);
-      const vid = SIM.iHelaForradet(() => [SIM.amountOf(s, 'kott'), SIM.farTa(s, p, 'kott'), SIM.farTa(s, agare, 'kott')], p), n = pass(s, p, 'grilla');
-      ut.push([`den andras kött intill grillen (${vid[0]}, varav hen får ta ${vid[1]} och ägaren ${vid[2]}): hen hämtar byns fisk och grillar den (${SIM.amountOf(s, 'fisk')} av 6 kvar, valt ${n} gånger), och köttet ligger kvar`, vid.join() === '9,0,9' && SIM.amountOf(s, 'fisk') < 6 && n >= 1 && n <= 5 && (s.stackar ?? []).filter(a => a.k === 'kott').reduce((m, a) => m + (a.ag?.[agare.id] ?? 0), 0) === 9]);
+      const vid = SIM.iHelaForradet(() => [SIM.amountOf(s, 'kott'), SIM.farTa(s, p, 'kott'), SIM.farTa(s, agare, 'kott')], p), n = pass(s, p, 'grilla', () => { p.partner = undefined; agare.partner = undefined; }); // blir de ett par under passet är köttet familjens, och då får hen grilla det
+      // köttet får bäras in när ägarens familj har plats för det (taket per jag, steg 16.3.593), men ingen annan än ägaren och hens familj grillar det: allt är kvar, rått och ägarens, i högar och händer
+      const del = (['kott'] as const).flatMap(k => [...(s.stackar ?? []).filter(a => a.k === k).map(a => [a.n, a.ag?.[agare.id] ?? 0]), ...living(s).map(q => [q.task?.items?.[k] ?? 0, q.task?.ag?.[k]?.[agare.id] ?? 0])]), allt = del.reduce((m, q) => m + q[0]!, 0), agarens = del.reduce((m, q) => m + q[1]!, 0);
+      ut.push([`den andras kött intill grillen (${vid[0]}, varav hen får ta ${vid[1]} och ägaren ${vid[2]}): hen hämtar byns fisk och grillar den (${SIM.amountOf(s, 'fisk')} av 6 kvar, valt ${n} gånger), och köttet är orört och ägarens (${agarens} av 9, där det låg, i förrådet eller på väg in)`, vid.join() === '9,0,9' && SIM.amountOf(s, 'fisk') < 6 && n >= 1 && n <= 5 && agarens === 9 && allt === 9 && !agare.stulet?.length]);
     }
     // de andra raderna i HAMTAS där saken förblir ägarens
     const { s, p, agare } = grund(); medBank(s, 'grill'); medBank(s, 'tork'); tandEld(s);
@@ -20776,7 +20779,7 @@ SCENARIER.jagtak = {
       ut.push([`${sak}: har byn själv nått taket bärs ingen in (${f(full)}: ${full.by})`, !full.by && !full.egen]);
       ut.push([`${sak}: är allt byns är rummet det som fattas upp till taket (${f(bara)})`, Math.abs(bara.rum - (bara.tak - bara.nu)) < 1e-9 && bara.by]);
       ut.push([`${sak}: delar byn hälften är dess del av taket hälften (en tjugondel av taket: rum ${delad.rum.toFixed(1)}, sju tiondelar: ${delFull.rum.toFixed(1)})`, delad.by && !delFull.by && !delad.egen]);
-ut.push([`${sak}: i byn som delar hälften vill en familj som inget har ha in sin (${delad.andraVill})`, delad.andraVill]);
+      ut.push([`${sak}: i byn som delar hälften vill en familj som inget har ha in sin (${delad.andraVill})`, delad.andraVill]);
       // valet: så många av 40 val per vuxen som går efter maten eller veden för förrådets skull
       const gar = ({ s }: typeof rik) => { let m = 0; for (let i = 0; i < 40; i++) { for (const p of living(s)) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; } for (const p of vuxna(s)) { SIM.chooseTask(s, p); const q = p.task as SIM.Task | undefined; if (q?.fyller && SIM.ACTS[q.act].behov === r) m++; } } return m; };
       const garRik = gar(lage(0.1, 3, 1)), garFull = gar(lage(2.2, 3, 1));

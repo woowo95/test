@@ -884,7 +884,7 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
     const vill = ute ? villDel(s, a) : a; // bara deras del som vill ha in den lyfts (pickUp)
-    if (!vill.n) return undefined;
+    if (helt(vill.n) < 1) return undefined;
     const fam = agarFamilj(s, a.ag, a.n);
     if (fam && arHemma(s, k, fam, x, y)) return undefined;
     const hem = a.ag && hemSpot(s, k, a.ag, a.n, occ);
@@ -2154,8 +2154,8 @@ export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, nu
   for (const g of stacksOf(s)) {
     if (g.x !== x || g.y !== y || slag && !slag.has(g.k)) continue;
     const b = bordSlag(t), had0 = b[g.k] ?? 0, w = viktOf(g.k);
-    // den som bär in från marken tar bara deras del som vill ha in den (villDel), men allt när vattnet stiger (flodUndan)
-    const vill = slag && !inne && !(s.flodHot && flodHotad(s, key(x, y))) ? villDel(s, g) : undefined, finns = helt(vill ? vill.n : g.n);
+    // den som bär in från marken tar bara deras del som vill ha in den (villDel), men all mat där vattnet stiger (flodUndan)
+    const vill = slag && !inne && !(s.flodHot && isFood(g.k) && flodHotad(s, key(x, y))) ? villDel(s, g) : undefined, finns = helt(vill ? vill.n : g.n);
     let v = 0; // hela saker (steg 2.10.7), så många som ryms
     while (v < finns && ryms({ ...b, [g.k]: had0 + (v + 1) * w })) v++;
     const f = g.n > 0 ? v / g.n : 1;
