@@ -100,6 +100,7 @@ export class ForGammalBy extends Error {
   constructor(public v: number) { super(`Byn är sparad i en för gammal version av spelet (sparversion ${v}, före v378) och går inte att öppna.`); this.name = 'ForGammalBy'; }
 }
 const SVAMP_V = 104; // uppgraderingen som gör två sorters svamp av tre (steg 16.3.466)
+const RIK_FORR = 200; // målet för husen och varorna per person i världens rader (RAD.rikPer) före uppgradering 107
 export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [25, 'v510: de nya vågskålarna (steg 8.3.4 och 8.3.5) börjar på noll', s => { s.seder.v.fortjanst ??= 0; s.seder.v.fejd ??= 0; s.seder.v.krig ??= 0; s.seder.v.natur ??= 0; s.seder.v.andlig ??= 0; }],
   [26, 'v513: färdigheten Läkekonst (steg 9.5.7) börjar på noll', s => { for (const p of s.people) p.skill.lakekonst ??= 0; }],
@@ -282,7 +283,11 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const t of [...(s.stationer ?? [])]) if (!t.inne && delarAv(t).some(q => { for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (isWall(s, x + 0.5, y + 0.5)) return true; return false; }))
       rivStation(s, t, `${stor(enOrd(stationDef(t.k)!))} ${stationDef(t.k)!.namn.toLowerCase()} revs, eftersom ett hus byggts ut över den.`);
   }],
-  [56, 'v531: grannklanerna blir byar i världen (steg 11.2.15)', s => { nyaGrannbyar(s, s.klaner, false); delete s.klaner; }],
+  [56, 'v531: grannklanerna blir byar i världen (steg 11.2.15)', s => {
+    const fore = new Set(s.varld?.rader?.map(r => r.nr));
+    nyaGrannbyar(s, s.klaner, false); delete s.klaner;
+    for (const r of s.varld?.rader ?? []) if (!fore.has(r.nr) && r.nr !== s.varld!.huvud) r.tal.rikedom = Math.round((r.tal.rikedom - radKrok.matVarde(r)) * RIK_FORR / radKrok.rikPer()); // en rad görs i dagens mått: uppgradering 107 räknar den dit igen
+  }],
   [57, 'v532: priserna finns i raden, de slumpade priserna hos grannbyarna tas bort (steg 11.6.3)', s => { for (const r of s.varld?.rader ?? []) if (r.syn) delete r.syn.pris; }],
   [58, 'v532: prislärdomarna gäller en by i världen, inte en klan (steg 11.6.4)', s => {
     const rad = new Map((s.varld?.rader ?? []).flatMap(r => r.syn ? [[r.syn.id, r.nr] as const] : []));
@@ -459,9 +464,9 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const r of s.varld?.rader ?? []) { const m = r.minne as (NonNullable<typeof r.minne> & { varde?: number }) | undefined; if (m?.varde !== undefined && m.tal) m.over = m.varde - m.tal.rikedom; delete m?.varde; }
   }],
   [107, 'rikedomen i världens rader räknar med maten (steg 16.3.455): husen och varorna får det nya måttet, och radens rikedom, det byarna vet om den och en väckt bys minnesbild får matens värde tillagt en gång', s => {
-    // rikedomen var husen och varorna, mot målet 200 per person (RAD.rikPer före steget). Målet är nu ett annat, och husen och varorna följer
+    // rikedomen var husen och varorna, mot målet RIK_FORR per person. Målet är nu ett annat, och husen och varorna följer
     // med, så att byn står lika långt från det: annars hade alla varor i en sparad värld blivit billigast möjliga
-    const del = radKrok.rikPer() / 200, skala = (v: number) => Math.round(v * del), summa = (v: object) => Object.values(v).reduce<number>((a, n) => a + Number(n ?? 0), 0);
+    const del = radKrok.rikPer() / RIK_FORR, skala = (v: number) => Math.round(v * del), summa = (v: object) => Object.values(v).reduce<number>((a, n) => a + Number(n ?? 0), 0);
     const skalaVaror = (v: Partial<Record<string, number>>) => { for (const g in v) v[g] = skala(v[g] ?? 0); };
     const tal = (tek: string[], t: VarldRad['tal']) => { t.rikedom = skala(t.rikedom) + radKrok.matVarde({ tek, tal: t }); };
     const rad = (r: VarldRad) => {
@@ -477,6 +482,8 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
       if (m.over !== undefined) m.over += da - m.tal.rikedom;
     };
     for (const r of s.varld?.rader ?? []) if (r.nr !== s.varld!.huvud) rad(r); // huvudbyns rad läses ur byn, som redan räknar maten
+    // varorna på väg hem från ett läger eller en utpost som brutits upp (utpost.ts); maten är portioner och silvret silver
+    for (const q of s.varld?.ko ?? []) if (q.typ === 'hemTill') for (const k in q.data) if (k.startsWith('v_') && k !== 'v_mat') (q.data as Record<string, number>)[k] = skala(Number(q.data[k]));
     if (s.vackRad) rad(s.vackRad); // en by som väcks eller är väckt
     const f = s.vackFore?.rad;
     if (f) { tal(s.vackFore!.tek ?? [], f.tal); if (f.varor) skalaVaror(f.varor); }

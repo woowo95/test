@@ -549,6 +549,18 @@ SCENARIER.sparadepriser = {
       ut.push([`${fil}: efter tre dygn har priserna glidit ${gMed.toFixed(3)} i snitt, mot ${gUtan.toFixed(3)} med det gamla målet`, Math.abs(gMed - gUtan) <= 0.05]);
       ut.push([`${fil}: och de ligger som i en ny värld (${snitt(med.sedan).toFixed(2)} mot ${nya.toFixed(2)})`, Math.abs(snitt(med.sedan) - nya) <= 0.15]);
     }
+    // varorna på väg hem till en by från ett läger som brutits upp följer med till det nya målet; maten och silvret gör det inte
+    const s = JSON.parse(gunzipSync(readFileSync(new URL('../../../test/by-v548.json.gz', import.meta.url))).toString('utf8')) as State, vl = s.varld!, r = vl.rader!.find(q => q.nr !== vl.huvud && q.sort === 'by' && q.tal.folk > 10)!;
+    const saker = r.tal.rikedom, data = { n: 1, silver: 40, v_virke: Math.round(saker / 10), v_mat: 60 };
+    SIM.laggIKo(vl, s.now + SIM.HOUR, 'hemTill', { sak: r.nr, data }); migrate(s);
+    const post = vl.ko!.filter(q => q.typ === 'hemTill' && q.sak === r.nr).at(-1)!.data!, del = post.v_virke! / SIM.radSaker(r);
+    ut.push([`virke på väg hem värt en tiondel av byns hus och varor är det också efter uppgraderingen (${(100 * del).toFixed(1)} %), och maten och silvret är lika mycket (${post.v_mat} och ${post.silver})`, Math.abs(del - 0.1) < 0.005 && post.v_mat === 60 && post.silver === 40]);
+    // en by från före världens rader: grannarna görs av dagens spel, och uppgraderingen efteråt ändrar dem inte
+    const g = SIM.createState(4, START), U = SIM.UPPGRADERINGAR, kor1 = (n: number) => U.find(u => u[0] === n)![2](g); delete g.varld;
+    const klan = (id: number) => ({ id, namn: `Grannby ${id}`, folk: 12, styrka: 8, resurser: 264, inst: 10, hem: '', sallsynt: [], personer: [], dygn: 2 });
+    (g as { klaner?: unknown }).klaner = [1, 2, 3].map(klan); kor1(56); kor1(107);
+    const gr = g.varld!.rader!.filter(q => /^Grannby/.test(q.namn));
+    ut.push([`grannbyarna i en by från före världens rader har kvar sina hus och varor för 264 (${gr.map(q => SIM.radSaker(q)).join(', ')}), och maten räknas en gång`, gr.length === 3 && gr.every(q => Math.abs(SIM.radSaker(q) - 264) <= 1 && q.tal.rikedom === SIM.radRikedomUr(q))]);
     return ut;
   },
 };
