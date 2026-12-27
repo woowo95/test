@@ -131,6 +131,8 @@ Kvar från 16.1:
   - Gröna i den vanliga slumpföljden under omgång 2, men inte körda i andra följder än: kudde, linstart, verkstad, verkstadshylla, utlager, stalle och flagga. De var slumpkänsliga förut: blir ett rött i testrundan, kör `npm run foljder` på det före och efter 97b129ed.
 - kalkesten: rött i ungefär hälften av slumpföljderna, också före ihopslagningen 97b129ed. Byn bygger hus och trägolv och lägger ingen sten. Byggs i 16.3.595.
 - handlarlast: rött med rätta i en del slumpföljder. Handlarens karta kommer ur intet. Rättas i 16.3.600.
+- ledarstrid: kan vara röd tills 16.3.619, också i v548. Vännen som skyddar ledaren tar bara ungefär 2 % av slagen, och på 6 000 strider träffas ledaren 0,6 % mer sällan.
+- tidsvarde (16.3.548): röd i både v548 och v549. Orsaken är inte undersökt.
 - lyxplats: röd tills 16.3.612. Utan yxa går byn efter ved till nävern om och om igen och får bara grenar, långt över taket. Provets jämförelserad görs om i samma steg.
 - vapenhot, kravsredskap, slaktredskap, torkandras, andrasfisk, valmaterial och baner: röda här, rättade på r163-hop2-helhet (sista omgången). I valmaterial är raden om varda kvar röd tills 16.3.613.
 - hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
