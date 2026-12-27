@@ -123,7 +123,7 @@ const stoppPrompt = (nr, o) => `${GEMENSAMT}
 
 Steg ${nr} i Färdplanen blev inte klart: ${o.orsak}. Kedjan ska gå vidare med nästa steg, så steget ska vänta på Björn utan att lämna trasig kod efter sig.
 ${o.fran ? `1. Stegets ändringar är commits från ${o.fran} till HEAD. Kör typkontrollen (npm run check)${o.scenario ? ` och stegets scenario (npm run scenario -- ${o.scenario})` : ''}. Är något rött: ta tillbaka stegets commits med git revert --no-edit ${o.fran}..HEAD, kör typkontrollen igen och pusha. Är allt grönt: låt koden stå kvar.` : '1. Inget byggdes. Ändra inga filer.'}
-2. Lägg till sist i stegets text i designdokumentet (länken i CLAUDE.md, Källor; fliken Färdplan; sök på numret) en mening som börjar "Kvar efter bygget${o.fran ? ` (${String(o.till || o.fran).slice(0, 8)})` : ''}:" och säger kort vad som återstår${o.fran ? ', och om ändringen togs tillbaka' : ''}. Bocka inte av steget.
+2. Lägg till sist i stegets text i designdokumentet (länken i CLAUDE.md, Källor; fliken Färdplan; sök på numret) en mening som börjar "Kvar efter bygget${o.fran ? ` (${String(o.till || o.fran).slice(0, 8)})` : ''}:" och säger i högst två meningar vad som återstår${o.fran ? ', och om ändringen togs tillbaka' : ''}. Finns redan en mening som börjar "Kvar efter" ersätts den. Bocka inte av steget.
 3. Lägg ett kort till Björn. ${o.kort && o.kort.fraga ? `Byggarens kort: ${JSON.stringify(o.kort)}` : `Skriv kortet själv: vad steget skulle göra, vad som hindrade det (punkterna nedan, på vanlig svenska) och 2–4 sätt att gå vidare, till exempel att bygga om efter punkterna, att dokumentet skrivs om till det som byggdes, eller att steget ändras eller tas bort; din rekommendation först.`} ${KORTREGLER}
 4. Lägg sedan till "Väntar på kortet <id> i Frågor och val." sist i stegets text.
 ${o.punkter && o.punkter.length ? `Granskarens punkter:\n${o.punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n` : ''}${o.kvar ? `Byggarens anteckning: ${o.kvar}\n` : ''}Ändra inget annat i dokumentet.`
@@ -190,7 +190,7 @@ Steg ${nr} i Färdplanen är byggt och granskat med ja. Bocka av det i designdok
 
 const kvarPrompt = (nr, commit, punkter) => `${GEMENSAMT}
 
-Steg ${nr} i Färdplanen är påbörjat (ändringen till och med ${String(commit).slice(0, 8)}) men granskaren har inte sagt ja. Bocka INTE av steget. Lägg till sist i stegets text i designdokumentet (länken står i CLAUDE.md, Källor; fliken Färdplan; sök på numret) en mening som börjar "Kvar efter granskningen (${String(commit).slice(0, 8)}):" och säger kort vad som återstår:
+Steg ${nr} i Färdplanen är påbörjat (ändringen till och med ${String(commit).slice(0, 8)}) men granskaren har inte sagt ja. Bocka INTE av steget. Lägg till sist i stegets text i designdokumentet (länken står i CLAUDE.md, Källor; fliken Färdplan; sök på numret) en mening som börjar "Kvar efter granskningen (${String(commit).slice(0, 8)}):" och säger i högst tre meningar vad som återstår (finns redan en mening som börjar "Kvar efter" ersätts den):
 ${punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}
 Ändra inget annat i dokumentet och inga filer.`
 
