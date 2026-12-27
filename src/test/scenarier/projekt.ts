@@ -153,7 +153,7 @@ SCENARIER.fullaforrad = {
   // byn delar all mat hela provet (steg 15.2.10): andelen räknas om varje timme ur rikedomen (delning.ts), och en by som kan alla
   // tekniker är så rik att den bara delar en åttondel. Då är byns buffert en åttondel av hela och familjerna fyller sin egen
   env: { BALANS: 'delning.rik=1000000000' },
-  text: 'Förråden till taket (steg 6.2.15, mjukt tak i steg 10.2.4): på Förbättra fylls förråden mellan bufferten och taket i FORRADSMAL, och över taket allt mer sällan; en by med fulla förråd arbetar vidare mot nästa teknik. I en by som kan alla tekniker och inte saknar något projekt (projektens brist sätts till noll under provet, och vedens buffert halveras och taket sänks till bufferten, så att det ryms i lagret, alla har en sovplats under tak och byn delar all mat) fyller ingen på maten eller veden under en arbetsdag (8 timmar) när förråden nått taken, ingen samlar grenar eller hö över taket, och de vuxna får fritid. I samma by vars förråd bara når bufferten fylls de',
+  text: 'Förråden till taket (steg 6.2.15, mjukt tak i steg 10.2.4): på Förbättra fylls förråden mellan bufferten och taket i FORRADSMAL, allt mer sällan ju närmare taket, och inte alls vid det; en by med fulla förråd arbetar vidare mot nästa teknik. I en by som kan alla tekniker och inte saknar något projekt (projektens brist sätts till noll under provet, och vedens buffert halveras och taket sänks till bufferten, så att det ryms i lagret, alla har en sovplats under tak och byn delar all mat) fyller ingen på maten eller veden under en arbetsdag (8 timmar) när förråden nått taken, ingen samlar grenar eller hö över taket, och de vuxna får fritid. I samma by vars förråd bara når bufferten fylls de',
   lang: true,
   kor: () => {
     const brist = PROJEKT_LIST.map(k => PROJEKT[k].brist), egen = PROJEKT_LIST.map(k => PROJEKT[k].egen), ved = SIM.FORRADSMAL.ved as { matt: number; dygn: number }, vedMatt = ved.matt, vedDygn = ved.dygn;
@@ -204,19 +204,22 @@ SCENARIER.fullaforrad = {
       const nasta = SIM.TEKNIK.find(x => { const sp = { ...en.tek }; for (const q of tek.people) if (q.tek) delete q.tek[x.id]; const ok = !!SIM.tekArbete(tek, en, a => SIM.WORK.includes(a)); if (!ok) for (const q of tek.people) q.tek = { ...(q.tek ?? {}), [x.id]: sp[x.id] ?? 1 }; return ok; });
       oppen ??= nasta; if (nasta) { const sett = new WeakSet<object>(); kor(tek, 8, v => { for (const q of living(v)) if (vuxen(q, v) && q.task && !sett.has(q.task)) { sett.add(q.task); if (/Kanske kommer/.test(q.task.why ?? '') || q.task.act === 'forsok') tekUpp++; } }); }
       }
-      // grenarna och höet mot taket (steg 13.8.4): samma mjuka kurva som maten och veden, så över taket väljs turen allt mer
-      // sällan men slutar inte tvärt. Poängen för raden fylla_grenar vid bufferten, taket och dubbla taket, medel av 200 dragningar av bruset
-      const tak = fyll(true), tq = living(tak).find(q => vuxen(q, tak))!;
-      const fyllPoang = (n: number) => { setItems(tak, { grenar: Math.ceil(n) }); let sum = 0; for (let i = 0; i < 200; i++) sum += SIM.forbattraKandidater(tak, tq).find(x => x.id === 'fylla_grenar')?.sc ?? 0; return sum / 200; };
-      const bG = SIM.materialBuffert(tak, 'grenar'), tG = Math.max(bG + 1, SIM.materialTak(tak, 'grenar')), kurva = [fyllPoang(bG), fyllPoang(tG), fyllPoang(2 * tG)];
+      // grenarna mot taket (steg 13.8.4 och 16.3.585): en tur är värd det som fattas upp till taket, så den väljs allt mer sällan ju närmare
+      // taket byn är, och vid taket är den värd noll. Grenarna är också bränsle, så veden är under sitt tak här (byn vid bufferten); med full
+      // ved hämtas de bara till sin egen buffert (mjukttak). Poängen för raden fylla_grenar, medel av 200 dragningar av bruset
+      const tak = fyll(false), tq = living(tak).find(q => vuxen(q, tak))!;
+      ved.matt = vedMatt; ved.dygn = vedDygn; SIM.setAmount(tak, 'ved', 1); SIM.arbetsTimme(tak); // vedens vanliga mål och nästan ingen ved, så att det är grenarnas eget tak som mäts
+      const fyllPoang = (n: number) => { setItems(tak, { grenar: Math.ceil(n) }); let sum = 0; for (let i = 0; i < 200; i++) sum += SIM.forbattraKandidater(tak, tq).find(x => x.id === 'fylla_grenar')!.sc; return sum / 200; };
+      const bG = SIM.materialBuffert(tak, 'grenar'), tG = Math.max(bG + 1, SIM.materialTak(tak, 'grenar')), kurva = [fyllPoang(bG / 2), fyllPoang((bG + tG) / 2), fyllPoang(tG), fyllPoang(2 * tG)], vedVidTak = (setItems(tak, { grenar: Math.ceil(tG) }), SIM.woodDays(tak)), vedTak = SIM.lyxtak(tak, 'ved');
+      ved.matt = 1; ved.dygn = vedDygn / 2; // provets mål igen
       const pf = prov(full), ph = prov(halv);
       const fri = (v: State) => v.stat?.fullaForrad ?? 0;
       return [
-        // det mjuka taket (steg 10.2.4): över taket fyller man sällan på, men det tar inte slut tvärt
+        // det mjuka taket (steg 10.2.4): över taket fyller man sällan på
         [`i den fulla byn fyller man sällan på maten eller veden (${pf.matVed} uppgifter av ${pf.alla}), i byn vid bufferten fylls förråden (${ph.mer})`, pf.matVed <= pf.alla * 0.15 && ph.mer > 0],
         [`i byn vars förråd ligger mellan bufferten och taket fylls maten eller veden på (steg 15.2.10: ${ph.matVed} uppgifter av ${ph.alla})`, ph.matVed > 0],
         [`en by med fulla förråd arbetar vidare mot nästa teknik (${oppen?.namn ?? 'ingen öppen teknik'}: ${tekUpp} uppgifter i arbetet där den kan komma, i fyra byar)`, !!oppen && tekUpp > 0],
-        [`grenarna fylls allt mer sällan över taket men inte aldrig (poängen ${kurva.map(x => x.toFixed(3)).join(' → ')} vid bufferten, taket och dubbla taket; ${pf.overTak + ph.overTak} turer över taket)`, kurva[0] > kurva[1] && kurva[1] > kurva[2] && kurva[2] > 0],
+        [`grenarna fylls allt mer sällan ju närmare taket byn är, och inte alls vid det (poängen ${kurva.map(x => x.toFixed(3)).join(' → ')} vid halva bufferten, mellan bufferten och taket, vid taket och vid dubbla taket; ${pf.overTak + ph.overTak} turer över taket)`, vedVidTak < vedTak && kurva[1] > 0 && kurva[1] < 0.7 * kurva[0] && kurva[2] === 0 && kurva[3] === 0],
         // också byn vid bufferten når taken under dagen när den fyllt på, så antalen jämförs inte (steg 6.2.21)
         [`de vuxna i den fulla byn får fritid när inget finns kvar att göra (${fri(full)} gånger; ${fri(halv)} i byn vid bufferten när den fyllt på)`, fri(full) > 0],
       ];

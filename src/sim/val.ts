@@ -1887,10 +1887,9 @@ export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: numbe
   const nod = b * (R.egenFull ?? 1), jag = R.jagDygn(s, p), wJag = jag < nod ? FORRAD.behovTomt - jag / nod * (FORRAD.behovTomt - R.min) : 0;
   const wFam = fam < malFam ? under(fam, malFam) : 0;
   // den egna vikten: personens eller familjens, den största, och dygnen den räknas med
-  // och hur tomt förrådet är, hela byns och det egna: 1 när inget finns kvar, 0 vid bufferten. Nöden (nodVikt) är att byn är utan mat, inte att
-  // familjerna äger den: byns eget behov av den (wBy) är som förut, men då räknas det vad en timme ger
+  // och hur tomt förrådet är, byns och det egna: 1 när inget finns kvar, 0 vid bufferten
   const tomt = (x: number, mal: number) => x < mal ? clamp(1 - x / mal, 0, 1) : 0;
-  return { delas, by, harBy, malBy, takBy, wBy, tomBy: tomt(dygn, b), fam, wFam, jag, wJag, wEgen: Math.max(wJag, wFam), egen: wJag >= wFam ? jag : fam, tomEgen: wJag >= wFam ? tomt(jag, nod) : tomt(fam, malFam) };
+  return { delas, by, harBy, malBy, takBy, wBy, tomBy: tomt(by, malBy), fam, wFam, jag, wJag, wEgen: Math.max(wJag, wFam), egen: wJag >= wFam ? jag : fam, tomEgen: wJag >= wFam ? tomt(jag, nod) : tomt(fam, malFam) };
 }
 // hur mycket mer maten väger när en timme ger lite (steg 16.3.581): ger = det en timme i det bästa matarbetet ger mot en rik trakt (1), tom =
 // hur tomt förrådet är. Vid bufferten räknas hela skillnaden: ger en timme lite kan maten vänta. Den som inget har måste äta ändå, så ju

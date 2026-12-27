@@ -423,7 +423,7 @@ export const vemsAv = (n: number, ag?: Record<number, number>): Vems => {
 };
 // det p skaffar: byn får den del den delar (delning.ts), och p resten
 export const vemsTur = (s: State, p: Person): Vems => { const a = s.delning?.andel ?? 1; return { by: a > 0, ids: a < 1 ? [p.id] : [] }; };
-// Rummet kvar för maten eller veden för dem det gäller, i dygn av hela byns förbrukning. Bufferten och lyxmålet räknas per jag (Förråden, steg
+// Rummet kvar för maten eller veden för dem det gäller, i dygn av det som bärs hem (byn får sin del av en börda, andelen, och familjen resten). Bufferten och lyxmålet räknas per jag (Förråden, steg
 // 6.2.20): byn har sin del (andelen den delar) för det byn äger, som matTal, och familjen resten för det den äger. Under sin buffert vill var och
 // en ha in mer, vad de andra än har. Mot lyxmålet fyller de samma lagerplatser, så där gäller också platsen som är kvar när allt räknas. Det
 // största rummet gäller, och är hela förrådet under taket får allt plats, vems det än är. Äger byn allt är det lyxtaket minus det som finns.
@@ -431,11 +431,11 @@ export const vemsTur = (s: State, p: Person): Vems => { const a = s.delning?.and
 export function jagRum(s: State, r: Resurs, vems: Vems, extra = 0) {
   return iHelaForradet(() => {
     const R: Forradsmal = FORRADSMAL[r], nu = R.nu(s), a = s.delning?.andel ?? 1, buf = buffert(s, r, extra), kvar = platsDygn(s, r) - nu;
-    // jagets dygn på samma skala som hela byns: det den äger delat på dess del
-    const rum = (dygn: number) => Math.max(buf - dygn, Math.min(R.matt * buf - dygn, kvar));
+    // dygn = det jaget äger delat på dess del av det som bärs hem, storlek = familjens del av invånarna (lagret är lika stort för alla)
+    const rum = (dygn: number, storlek = 1) => Math.max((buf - dygn) * storlek, Math.min((R.matt * buf - dygn) * storlek, kvar));
     let ut = lyxtak(s, r, extra) - nu;
     if (vems.by && a > 0) ut = Math.max(ut, rum(nu * R.bynsAndel(s) / a));
-    if (a < 1) for (const id of vems.ids) { const f = familjOf(s, id); ut = Math.max(ut, rum(R.famDygn(s, f) / (1 - a)) * f.length / Math.max(1, living(s).length)); }
+    if (a < 1) for (const id of vems.ids) { const f = familjOf(s, id); if (f.length) ut = Math.max(ut, rum(R.famDygn(s, f) / (1 - a), f.length / living(s).length)); }
     return ut;
   });
 }

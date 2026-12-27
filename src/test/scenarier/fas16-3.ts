@@ -1840,11 +1840,11 @@ export function fattigBy(n: number) {
     const ut = { djur: [] as number[], jakt: 0, borjar: 0, fulla: 0, ute: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[] }, kvart: number[] = [], sett = new Map<number, unknown>();
     for (let k = 1; k <= 24; k++) {
       for (const till = b.now + 15 * SIM.MIN; till - b.now > 1e-3;) {
-        const f = b.now; SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now)); let plats: number | undefined;
+        const f = b.now; SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now));
         for (const p of living(b)) {
           const t = p.task; if (t?.act !== 'jakt') { sett.delete(p.id); continue; }
           ut.jakt += (b.now - f) / SIM.MIN;
-          if (sett.get(p.id) !== t && t.phase === 'go' && EFTER_MAT.test(t.why ?? '')) { ut.borjar++; if (plats === undefined) { const q = SIM.platsHemma(b, 'vilt', 1); plats = q.inne + q.bredvid; } if (plats <= 0) ut.fulla++; }
+          if (sett.get(p.id) !== t && t.phase === 'go' && EFTER_MAT.test(t.why ?? '')) { ut.borjar++; const v = SIM.vemsTur(b, p), q = SIM.platsHemma(b, 'vilt', 1, v.by ? [] : SIM.familjOf(b, p.id), v); if (q.inne + q.bredvid <= 0) ut.fulla++; } // plats för byns del eller jägarens egen (jagRum)
           sett.set(p.id, t);
         }
       }
@@ -20756,7 +20756,7 @@ SCENARIER.hungerfamilj = {
 
 // maten i en by med 200 dygns rum i lagret: byns egen (byns) och en rik familjs (rik), i dygn av hela byns förbrukning, och andelen byn delar
 SCENARIER.jagtak = {
-  text: 'Steg 16.3.593: lyxtaket för maten och veden räknas per jag, som bufferten (Förråden, i fliken Människan). När en rik familjs mat fyller förrådet över taket vill byn ändå ha in sin egen mat, och går ut efter den, tills byn har sin del av taket; den rika familjens mat bärs inte in över familjens del. Har byn själv nått taket går ingen, och är allt byns blir taket som förut. Veden räknas likadant, och valet och inbärningen får samma svar',
+  text: 'Steg 16.3.593: lyxtaket för maten och veden räknas per jag, som bufferten (Förråden, i fliken Människan). När en rik familjs mat fyller förrådet över taket vill byn ändå ha in sin egen mat, och går ut efter den, tills byn har sin del av taket; den rika familjens mat bärs inte in över familjens del. Har byn själv nått taket går ingen, och är allt byns blir taket som förut. Av en hög som byn och familjen äger tillsammans bärs byns del in och familjens ligger kvar, också när den som bär inte orkar allt. En familj utan egen mat får in sin fast de andra har fullt. Veden räknas likadant',
   kor: () => {
     const ut: Koll[] = [];
     for (const [r, k, sak] of [['mat', 'torrkott', 'maten'], ['ved', 'ved', 'veden']] as const) {
@@ -20764,12 +20764,11 @@ SCENARIER.jagtak = {
         const s = SIM.createState(6, START); klockan(s, 11); tandEld(s); setMat(s, {}); SIM.setAmount(s, 'ved', 0); SIM.setAmount(s, 'grenar', 0); SIM.setAmount(s, 'torv', 0);
         const z = SIM.zonesOf(s)[0]!; z.w = 6; z.h = 5; SIM.touch(s); SIM.changed(s);
         Object.defineProperty(s, 'delning', { get: () => ({ andel }), set: () => undefined, enumerable: true, configurable: true });
-        const v = vuxna(s), agare = v[0]!, andra = v.find(q => !SIM.isFamily(agare, q))!, tak = SIM.lyxtak(s, r), en = () => SIM.FORRADSMAL[r].perDygn(s), n = (d: number) => Math.ceil(d * tak * en() / (SIM.FORRADSMAL[r].behov().per?.[k] ?? 1));
+        for (const q of living(s)) q.partner = q.father = q.mother = undefined; // var och en är sin egen familj
+        const [agare, andra] = vuxna(s) as [SIM.Person, SIM.Person], tak = SIM.lyxtak(s, r), en = () => SIM.FORRADSMAL[r].perDygn(s), n = (d: number) => Math.ceil(d * tak * en() / (SIM.FORRADSMAL[r].behov().per?.[k] ?? 1));
         if (byns) SIM.put(s, k, n(byns)); if (rik) SIM.put(s, k, n(rik), { [agare.id]: n(rik) }); SIM.changed(s); s.arbBehov = undefined; SIM.arbetsTimme(s);
         const rum = (vems: SIM.Vems) => SIM.jagRum(s, r, vems), by = SIM.villHaIn(s, k, SIM.BYNS), egen = SIM.villHaIn(s, k, { by: false, ids: [agare.id] });
-        // samma fråga som valet ställer och som den som bär in ställer: rummet är noll precis när saken inte bärs in
-        const lika = [SIM.BYNS, { by: false, ids: [agare.id] }, SIM.vemsTur(s, andra)].every(w => rum(w) > 0 === SIM.villHaIn(s, k, w));
-        return { by, egen, lika, rum: rum(SIM.BYNS), nu: SIM.FORRADSMAL[r].nu(s), tak: SIM.lyxtak(s, r) };
+        return { s, agare, andra, by, egen, andraVill: SIM.villHaIn(s, k, { by: false, ids: [andra.id] }), rum: rum(SIM.BYNS), nu: SIM.FORRADSMAL[r].nu(s), tak: SIM.lyxtak(s, r) };
       };
       const rik = lage(0.1, 3, 1), full = lage(1.2, 3, 1), bara = lage(0.5, 0, 1), delad = lage(0.05, 3, 0.5), delFull = lage(0.7, 3, 0.5);
       const f = (q: typeof rik) => `${q.nu.toFixed(1)} dygn mot taket ${q.tak.toFixed(1)}, rum för byns ${q.rum.toFixed(1)}`;
@@ -20777,7 +20776,27 @@ SCENARIER.jagtak = {
       ut.push([`${sak}: har byn själv nått taket bärs ingen in (${f(full)}: ${full.by})`, !full.by && !full.egen]);
       ut.push([`${sak}: är allt byns är rummet det som fattas upp till taket (${f(bara)})`, Math.abs(bara.rum - (bara.tak - bara.nu)) < 1e-9 && bara.by]);
       ut.push([`${sak}: delar byn hälften är dess del av taket hälften (en tjugondel av taket: rum ${delad.rum.toFixed(1)}, sju tiondelar: ${delFull.rum.toFixed(1)})`, delad.by && !delFull.by && !delad.egen]);
-      ut.push([`${sak}: valet och inbärningen får samma svar`, [rik, full, bara, delad, delFull].every(q => q.lika)]);
+ut.push([`${sak}: i byn som delar hälften vill en familj som inget har ha in sin (${delad.andraVill})`, delad.andraVill]);
+      // valet: så många av 40 val per vuxen som går efter maten eller veden för förrådets skull
+      const gar = ({ s }: typeof rik) => { let m = 0; for (let i = 0; i < 40; i++) { for (const p of living(s)) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; } for (const p of vuxna(s)) { SIM.chooseTask(s, p); const q = p.task as SIM.Task | undefined; if (q?.fyller && SIM.ACTS[q.act].behov === r) m++; } } return m; };
+      const garRik = gar(lage(0.1, 3, 1)), garFull = gar(lage(2.2, 3, 1));
+      ut.push([`${sak}: när en rik familj äger det mesta går folk efter byns (${garRik} val), men inte när byn själv har fullt (${garFull})`, garRik > 0 && garFull === 0]);
+      // inbärningen: en hög med 20 utanför förrådet, där byn äger byns, och den som bär orkar 8 åt gången
+      const bar = (byns: number) => {
+        const { s, agare, andra } = lage(0.1, 3, 1), z = SIM.zonesOf(s)[0]!, x = z.x + z.w + 9, y = z.y; s.stackar = s.stackar!.filter(a => a.x !== x || a.y !== y);
+        for (const p of living(s)) p.task = undefined;
+        const har = () => ({ by: SIM.villageAmount(s, k), rik: SIM.ownsAmount(s, agare, k) }), f0 = har(); s.stackar.push({ k, n: 20, c: 1, x, y, ...(byns < 20 ? { ag: { [agare.id]: 20 - byns } } : {}) }); SIM.changed(s);
+        let varv = 0; for (; varv < 8; varv++) {
+          SIM.touch(s); const j = SIM.haulJob(s); if (!j || Math.floor(j.x) !== x || Math.floor(j.y) !== y) break;
+          const q = { act: 'bara', phase: 'go', tx: j.x, ty: j.y, until: s.now + SIM.HOUR, carry: 0, why: '', dark: false } as SIM.Task; andra.task = q; andra.x = j.x; andra.y = j.y;
+          SIM.pickUp(s, andra, q, b => (b[k] ?? 0) <= 8 * SIM.viktOf(k) + 1e-9, SIM.barSlag(s, x, y)); q.phase = 'back';
+          const till = SIM.backSpot(s, q); andra.x = till.x; andra.y = till.y; SIM.storeLoad(s, q, andra.x, andra.y); andra.task = undefined;
+        }
+        const e = har(); return { varv, by: Math.round(e.by - f0.by), rik: Math.round(e.rik - f0.rik), kvar: s.stackar!.filter(a => a.x === x && a.y === y && a.k === k).reduce((m, a) => m + a.n, 0) };
+      };
+      const hela = bar(20), halva = bar(12), en = bar(1), ingen = bar(0), b = (q: typeof hela) => `${q.by} av byns och ${q.rik} av den rikas på ${q.varv} vändor, ${q.kvar} kvar`;
+      ut.push([`${sak}: byns hög bärs in (${b(hela)}), och av en gemensam bara byns del (byns 12 av 20: ${b(halva)}; byns 1: ${b(en)}; bara den rikas: ${b(ingen)})`,
+        hela.by === 20 && hela.varv === 3 && halva.by === 12 && halva.rik === 0 && halva.kvar === 8 && halva.varv === 2 && en.by === 1 && en.rik === 0 && en.kvar === 19 && en.varv === 1 && ingen.varv === 0 && ingen.kvar === 20]);
     }
     return ut;
   },

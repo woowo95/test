@@ -581,8 +581,9 @@ function forlorat(s: State, k: string, n: number) {
   return w;
 }
 // ta v hela ur stacken a: av byns del och ägarnas i förhållande till hur stora de är
-export function minska(s: State, a: Stack, v: number) {
-  const ks = Object.keys(a.ag ?? {}), m = heltFordelat([a.n - sumOf(a.ag), ...ks.map(o => a.ag![o])], v);
+// med: bara ur de ägarnas delar (villDel)
+export function minska(s: State, a: Stack, v: number, med: (o: number) => boolean = () => true) {
+  const ks = Object.keys(a.ag ?? {}), m = heltFordelat([med(BYN) ? a.n - sumOf(a.ag) : 0, ...ks.map(o => med(+o) ? a.ag![o] : 0)], v);
   ks.forEach((o, i) => { a.ag![o] -= m[i + 1]; });
   a.n -= v;
   cleanDel(s, a);
@@ -882,8 +883,8 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
   const { x, y, k } = a;
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
-    const vems = vemsAv(a.n, a.ag);
-    if (ute && !villHaIn(s, k, vems)) return undefined;
+    const vill = ute ? villDel(s, a) : a; // bara deras del som vill ha in den lyfts (pickUp)
+    if (!vill.n) return undefined;
     const fam = agarFamilj(s, a.ag, a.n);
     if (fam && arHemma(s, k, fam, x, y)) return undefined;
     const hem = a.ag && hemSpot(s, k, a.ag, a.n, occ);
@@ -892,7 +893,7 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
     if (!ute) return zoneSpot(s, k, z && allows(z, k) ? zonVarde(s, z, k) + LAGER.flyttMarg : -Infinity, occ);
     const inne = inneSpot(s, k, occ);
     if (inne) return inne;
-    const r = besideSpot(s, k, occ, a, vems);
+    const r = besideSpot(s, k, occ, a, vemsAv(vill.n, vill.ag));
     return (utanforByn(s, x, y) - utanforByn(s, r.x, r.y)) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt ? r : undefined;
   });
   return till && (till.x !== x || till.y !== y) ? till : undefined;
@@ -1944,6 +1945,15 @@ export function platsHemma(s: State, k: string, nog: number, fam: Person[] = [],
   for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) { if (ut.inne + ut.bredvid >= nog) return ut; if (zoneAt(s, r.x, r.y) < 0) ut.bredvid += rum(r.x, r.y); }
   return ut;
 }
+// delen av högen a som någon vill ha in i förrådet (villHaIn per ägare, steg 16.3.593): av en hög som byn och en rik familj äger tillsammans bärs
+// byns del in, och familjens ligger kvar när den har sin del av taket. svar: ett minne per slag och ägare för den som frågar om många högar
+function villDel(s: State, a: { k: string; n: number; ag?: Del }, svar = new Map<string, boolean>()) {
+  const med = (o: number) => { const q = `${a.k}|${o}`; let v = svar.get(q); if (v === undefined) svar.set(q, v = villHaIn(s, a.k, o === BYN ? BYNS : { by: false, ids: [o] })); return v; };
+  const ag: Del = {}; let n = 0, egna = 0;
+  for (const o in a.ag) if (+o !== BYN && a.ag[o] > 1e-9) { egna += a.ag[o]; if (med(+o)) { ag[+o] = a.ag[o]; n += a.ag[o]; } }
+  if (a.n - egna > 1e-9 && med(BYN)) n += a.n - egna;
+  return { n, ag, med };
+}
 // kommer det som ligger på marken av slaget k, d rutor från lägret, närmare om någon bär in det? Byn vill ha det (förrådsmålen,
 // steg 15.1.45), och det finns plats i förrådet (i en lagerplats eller ringen runt). Annars hamnar det ändå på marken utanför, på
 // den plats besideSpot ger, och då bärs bara det som kommer tillräckligt mycket närmare lägret där (LAGER.barFullt), mindre ju mer
@@ -2046,13 +2056,12 @@ function tillBygge(s: State) {
 // och som går att nå (garAttNa, och inte i sjön eller i en vägg), utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
 export function attBaraIn(s: State): Record<string, number> {
   const ut: Record<string, number> = {}, ute = narSumma(s).ute; if (!ute.length) return ut;
-  const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(); let occ: Occ | undefined;
+  const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(), svar = new Map<string, boolean>(); let occ: Occ | undefined;
   const hamtas = living(s).flatMap(p => p.task ? kastHamtar(p.task) : []);
   for (const a of ute) {
-    const vems = vemsAv(a.n, a.ag), id = vemsNyckel(a.k, vems);
-    if (!vill.has(id)) vill.set(id, villHaIn(s, a.k, vems) && !!inneSpot(s, a.k, occ ??= occupancy(s)));
-    if (!vill.get(id) || !garAttNa(s, a.x, a.y) || blocked(s, a.x, a.y) || vidArbete(a) || behovs(a) || vidBygge(a)) continue;
-    const n = a.n - hamtas.reduce((m, h) => h.k === a.k && h.x === a.x && h.y === a.y ? m + h.n : m, 0);
+    if (!vill.has(a.k)) vill.set(a.k, !!inneSpot(s, a.k, occ ??= occupancy(s)));
+    if (!vill.get(a.k) || !garAttNa(s, a.x, a.y) || blocked(s, a.x, a.y) || vidArbete(a) || behovs(a) || vidBygge(a)) continue;
+    const n = Math.min(villDel(s, a, svar).n, a.n - hamtas.reduce((m, h) => h.k === a.k && h.x === a.x && h.y === a.y ? m + h.n : m, 0));
     if (n > 0) ut[a.k] = (ut[a.k] ?? 0) + n;
   }
   return ut;
@@ -2141,12 +2150,14 @@ export function flodUndan(s: State) {
 // Ägarna följer med i bördan, lika mycket av varjes del. slag: bara de slagen (barSlag)
 export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, number>) => boolean, slag?: Set<string>) {
   const x = Math.floor(t.tx), y = Math.floor(t.ty);
-  if (isStored(s, x, y)) t.urForradet = true;
+  const inne = isStored(s, x, y); if (inne) t.urForradet = true;
   for (const g of stacksOf(s)) {
     if (g.x !== x || g.y !== y || slag && !slag.has(g.k)) continue;
     const b = bordSlag(t), had0 = b[g.k] ?? 0, w = viktOf(g.k);
+    // den som bär in från marken tar bara deras del som vill ha in den (villDel), men allt när vattnet stiger (flodUndan)
+    const vill = slag && !inne && !(s.flodHot && flodHotad(s, key(x, y))) ? villDel(s, g) : undefined, finns = helt(vill ? vill.n : g.n);
     let v = 0; // hela saker (steg 2.10.7), så många som ryms
-    while (v < helt(g.n) && ryms({ ...b, [g.k]: had0 + (v + 1) * w })) v++;
+    while (v < finns && ryms({ ...b, [g.k]: had0 + (v + 1) * w })) v++;
     const f = g.n > 0 ? v / g.n : 1;
     const had = t.items?.[g.k] ?? 0;
     if (g.dold) { const d = DOLD_I[g.k], m = f >= 1 ? g.dold : helt(g.dold * f); if (m > 0) { (t.items ??= {})[d] = (t.items[d] ?? 0) + m; g.dold -= m; } }
@@ -2154,7 +2165,7 @@ export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, nu
       if (g.k === 'ved') vedIBordan(t, had, v, g.blot ? v : 0); // blöt ved är blöt i bördan också (steg 12.1.55)
       (t.items ??= {})[g.k] = had + v;
       (t.cond ??= {})[g.k] = ((t.cond[g.k] ?? 1) * had + g.c * v) / (had + v);
-      const m = minska(s, g, v);
+      const m = minska(s, g, v, vill?.med);
       if (Object.keys(m).length) { const ag = (t.ag ??= {})[g.k] ??= {}; for (const o in m) if (m[o] > 0) ag[+o] = (ag[+o] ?? 0) + m[o]; }
     }
   }
