@@ -8565,7 +8565,7 @@ SCENARIER.utbrytkunskap = {
 };
 
 SCENARIER.hamndval = {
-  text: 'Steg 16.3.271: hämnd och heligt krig är handlingar mellan byar (raderna hamnas och heligt i BYHANDLINGAR). En by som förlorat folk mot en granne väljer hämnd mot just den grannen, starkare ju fler och ju nyligare, och en krigisk tro väljer heligt krig mot en by med annan tro eller ingen men inte mot en med samma tro. Båda händer mellan två byar i världen, och ett anfall mot huvudbyn har skälet ur handlingen som valdes, utan lottning',
+  text: 'Steg 16.3.271: hämnd och heligt krig är handlingar mellan byar (raderna hamnas och heligt i BYHANDLINGAR). En by som förlorat folk mot en granne väljer hämnd mot just den grannen, starkare ju fler och ju nyligare, och en krigisk tro väljer heligt krig mot en ovän med annan tro eller ingen men inte mot en vän eller en med samma tro. Båda händer mellan två byar i världen, och ett anfall mot huvudbyn har skälet ur handlingen som valdes, utan lottning',
   kor: () => {
     const LED = Object.fromEntries(SIM.STATS.map(k => [k, 12])) as Record<SIM.Stat, number>;
     const bas = SIM.cloneState(testBy(10)), byar = (vl: SIM.Varlden, r: SIM.VarldRad) => SIM.radGrannar(vl, r).filter(g => g.nr !== vl.huvud && g.sort === 'by');
@@ -8610,9 +8610,14 @@ SCENARIER.hamndval = {
     const blek = SIM.cloneState(igen.s); for (let i = 0; i < 5; i++) SIM.relGlom(blek.varld!); const p3 = SIM.BYHANDLINGAR.hamnas.poang({ ...SIM.byCtx(blek, blek.varld!, SIM.radNr(blek.varld!, igen.r.nr)!, SIM.radNr(blek.varld!, igen.g1.nr)!), led: LED });
     for (let i = 0; i < 40; i++) SIM.relGlom(blek.varld!); const glomt = SIM.dodadeAv(blek.varld!, igen.r.nr, igen.g1.nr);
     const hf = ge(igen, 'hamnas');
-    // det heliga kriget: samma tro i den ena grannen, en annan eller ingen i den andra
+    // det heliga kriget: samma tro i den ena grannen, en annan eller ingen i den andra. ensam = byn når bara den ena av dem och är lika ovän med
+    // den vem det än är, så att bara tron skiljer (når den båda vinner den som är värd mest att anfalla)
     const tro = (krig: number, annan: string | undefined) => { const x = lika(); x.r.tro = { namn: 'Provtron', andel: 80, krig }; x.g2.tro = { namn: 'Provtron', andel: 80, krig }; if (annan) x.g1.tro = { namn: annan, andel: 80, krig: 50 }; return x; };
-    const kr = tro(95, 'Den andra tron'), krigisk = valen(kr, 'heligt'), utanTro = valen(tro(95, undefined), 'heligt'), frid = valen(tro(30, 'Den andra tron'), 'heligt');
+    const ensam = (x: ReturnType<typeof lika>, g: 'g1' | 'g2') => { const hem = SIM.byPlats(x.vl, x.r.nr)!; hem.grannar = hem.grannar!.filter(q => SIM.byPlats(x.vl, x[g].nr)?.nr === q.nr); x.vl.rel![`${x.r.nr}>${x[g].nr}`] = -50; return x; };
+    const kr = ensam(tro(95, 'Den andra tron'), 'g1'), sm = ensam(tro(95, 'Den andra tron'), 'g2'), fr = ensam(tro(30, 'Den andra tron'), 'g1');
+    const krigisk = valen(kr, 'heligt').a, utanTro = valen(ensam(tro(95, undefined), 'g1'), 'heligt').a, samma = valen(sm, 'heligt').b, sammaRan = valen(sm, 'plundra').b, frid = valen(fr, 'heligt').a, fridRan = valen(fr, 'plundra').a;
+    // två grannar med samma främmande tro: den ena vän och den andra ovän (relationen, där tron redan räknas in)
+    const vo = tro(95, 'Den andra tron'); vo.g2.tro = { ...vo.g1.tro! }; vo.vl.rel![`${vo.r.nr}>${vo.g1.nr}`] = -50; vo.vl.rel![`${vo.r.nr}>${vo.g2.nr}`] = 30; const vanOvan = valen(vo, 'heligt'), pOvan = P(vo, 'heligt', vo.g1), pVan = P(vo, 'heligt', vo.g2);
     const tf = ge(kr, 'heligt');
     // mot huvudbyn: flocken har handlingens skäl
     const flock = (skal: 'plundra' | 'hamnas' | 'heligt', dog = false) => {
@@ -8637,8 +8642,10 @@ SCENARIER.hamndval = {
       [`sedan den ena grannen dödat ${doda} i byn väljer den hämnd mot just den (${tal(efter)})`, doda > 0 && efter.a > 0 && efter.b + efter.ovr === 0],
       [`fler döda ger en starkare hämnd (${p1.toFixed(2)} → ${p2.toFixed(2)}), och den bleknar på fem dygn (${p3.toFixed(2)}) och glöms sedan (${glomt})`, p2 > p1 && p3 < p2 && glomt === 0],
       [`hämnden går mellan två byar i världen och kommer fram (${hf?.ruta?.titel}: ${hf?.ruta?.varfor})`, !!hf && hf.framme && hf.f.skal === 'hamnd' && hf.till === igen.g1],
-      [`en krigisk tro väljer heligt krig mot grannen med annan tro och inte mot den med samma (${tal(krigisk)}), och också mot en utan tro (${tal(utanTro)})`, krigisk.a > 0 && krigisk.b === 0 && utanTro.a > 0 && utanTro.b === 0],
-      [`en fridsam tro väljer det aldrig (${tal(frid)})`, frid.a + frid.b + frid.ovr === 0],
+      [`en krigisk tro väljer heligt krig mot en ovän med annan tro (${krigisk} av ${N} dygn), och också mot en utan tro (${utanTro})`, krigisk > 0 && utanTro > 0],
+      [`men aldrig när den bara har en ovän med samma tro (${samma}), fast den plundrar den (${sammaRan})`, samma === 0 && sammaRan > 0 && P(sm, 'heligt', sm.g2) < 0],
+      [`ovännen med en annan tro anfalls i ett heligt krig, och vännen med samma främmande tro inte (${tal(vanOvan)}; poäng ${pOvan.toFixed(2)} och ${pVan.toFixed(2)})`, vanOvan.a > 0 && vanOvan.b === 0 && pOvan > 0 && pVan < 0],
+      [`en fridsam tro väljer det aldrig (${frid}), fast den plundrar samma ovän (${fridRan})`, frid === 0 && fridRan > 0],
       [`det heliga kriget går mellan två byar i världen och kommer fram (${tf?.ruta?.titel}: ${tf?.ruta?.varfor})`, !!tf && tf.framme && tf.f.skal === 'heligt' && tf.till === kr.g1],
       [`mot huvudbyn: plundringen är alltid plundring, också från en krigisk by med en död att hämnas (${mPlundra.join(', ')})`, mPlundra.every(x => x === 'plundra')],
       [`hämnden söker den som dödade (poäng ${mHamnd.p.toFixed(2)}; är den som dödade inte kvar ${mHamnd.utan.toFixed(2)}), och har hen dött när flocken är framme plundrar den`, mHamnd.p > 0 && mHamnd.utan < 0 && mHamnd.skal === 'hamnd' && mHamnd.ratt && mDod.skal === 'plundra'],

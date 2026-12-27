@@ -46,7 +46,7 @@ export const RADER = balans('rader', {
   skandad: 20, // de troende tappar så mycket när deras heliga plats skändas
   overtygelse: 0.5, // i ett heligt krig läggs andligheten gånger tron till modet, upp till så här mycket
   storStrid: 4, // en räd med minst så här många anfallare är en stor strid, som stannar ikappräkningen (steg 8.8.9)
-  krigiskFran: 70, // heligt krig: byns tro står över så här åt Krigisk; därifrån växer viljan till full vid 100 (byhandling.ts)
+  krigiskFran: 70, // heligt krig: byns tro står över så här åt Krigisk (byhandling.ts)
   dorrMin: 20, dorrYxa: 8, dorrBom: 2, // så många minuter det tar att hugga sönder en stängd trädörr, med yxa, och gånger detta om den är bommad (steg 8.9.1)
   dorrNara: 1.8, // den som hugger står intill dörren, på rutan framför den eller snett framför: högst så här många rutor från den (steg 16.3.377)
   tandaPlundra: 0, tandaHeligt: 0.2, tandaHamnd: 0.4, // så mycket skälet lägger till viljan att tända ett hus (ROVARE.tandaBas, steg 16.3.378)

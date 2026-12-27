@@ -115,6 +115,9 @@ export const ledDrag = (c: ByCtx, k: Stat) => ((c.led?.[k] ?? 10.5) - 1) / 19;
 // hur mycket starkare grannen är, mellan 1/radsla och radsla
 const radsla = (c: ByCtx) => clamp((radKraft(c.mot) + 1) / (radKraft(c.r) + 1), 1 / BYHANDLING.radsla, BYHANDLING.radsla); // stridsvärdet (steg 15.1.152)
 
+// fejden (0–1), som plundringen och det heliga kriget delar: hur illa byn ser på grannen, och fullt ut när de är i krig
+const fejdAv = (c: ByCtx) => Math.max(BYLAGEN[byLage(c.vl, c.r.nr, c.mot.nr)].fejd, clamp((-c.rel - BYHANDLING.plundraRel) / BYHANDLING.plundraFull, 0, 1));
+
 export const BYHANDLINGAR = {
   // gåvan (steg 11.6.14): byn ger bort det den har mest över till en granne den vill stå väl med, mer av en ledare med
   // empati och mot en starkare granne; mottagarens syn höjs efter gåvans värde när den kommer fram. Huvudbyns gåvor och gåvor
@@ -136,11 +139,10 @@ export const BYHANDLINGAR = {
   // plundringen (steg 11.6.16): en flock ur byns styrka anfaller en granne den ser ner på (en fejd), eller som den inte är vän med
   // när den själv saknar mat (svälten) eller när grannen är mycket rikare per person (avunden, steg B.66), mer av en aggressiv ledare och en krigisk tro, när bytet väger mer än de döda man väntar sig; anfallet avgörs när flocken kommer fram (radanfall.ts)
   plundra: anfallRad('Plundring', 'plundra', c => {
-    const fejd = Math.max(BYLAGEN[byLage(c.vl, c.r.nr, c.mot.nr)].fejd, clamp((-c.rel - BYHANDLING.plundraRel) / BYHANDLING.plundraFull, 0, 1)); // i krig vill byn plundra fullt ut
     const svalt = c.rel < BYHANDLING.plundraVan ? clamp(1 - c.r.tal.mat / Math.max(1, radVill(c.r, 'mat', rikMal(c.r))), 0, 1) : 0;
     const perP = (q: VarldRad) => radSaker(q) / Math.max(1, q.tal.folk); // husen och varorna: maten vägs i svälten
     const avund = c.rel < BYHANDLING.plundraVan ? clamp((perP(c.mot) / Math.max(1, perP(c.r)) - 1) / BYHANDLING.plundraRik, 0, 1) : 0; // rikedomen lockar också utan fejd (steg B.66), samma mått på båda sidor
-    return Math.max(fejd, svalt, avund);
+    return Math.max(fejdAv(c), svalt, avund);
   }),
   // kriget (steg 11.6.22): en by går i krig mot en granne den ser långt ner på, mer av en aggressiv ledare och en krigisk tro och
   // när den själv är starkare. Kriget är ett läge mellan byarna (BYLAGEN i byrel.ts): de handlar inte och vill plundra varandra.
@@ -197,8 +199,9 @@ export const BYHANDLINGAR = {
   // hämnden (steg 16.3.271): byn anfaller en granne som dödat dess folk, starkare ju fler och ju nyligare. Mot huvudbyn räknas de
   // som någon som lever där har dödat (klanDodade i rader.ts), och flocken söker den personen
   hamnas: anfallRad('Hämnd', 'hamnd', c => clamp((c.mot.nr === c.vl.huvud ? klanDodade(c.s, c.r.syn, c.t) : dodadeAv(c.vl, c.r.nr, c.mot.nr)) / BYHANDLING.hamndFull, 0, 1)),
-  // det heliga kriget (steg 16.3.271): en by med en krigisk tro anfaller en granne med en annan tro eller ingen
-  heligt: anfallRad('Heligt krig', 'heligt', c => !c.r.tro || c.mot.tro?.namn === c.r.tro.namn ? 0 : clamp((c.krig * 100 - RADER.krigiskFran) / (100 - RADER.krigiskFran), 0, 1)),
+  // det heliga kriget (steg 16.3.271): en by med en krigisk tro anfaller en granne den är ovän med och som har en annan tro eller ingen. Hur
+  // mycket tron stöter bort en annan tro ligger redan i relationen (grundlage i byrel.ts), så den räknas inte en gång till
+  heligt: anfallRad('Heligt krig', 'heligt', c => c.r.tro && c.mot.tro?.namn !== c.r.tro.namn && c.krig * 100 > RADER.krigiskFran ? fejdAv(c) : 0),
 } as const satisfies Record<string, ByHandlingDef>;
 // ---------- anfallen (steg 11.6.16 och 16.3.271): plundringen, hämnden och det heliga kriget ----------
 // så många går i ett anfall från c.r mot c.mot; huvudbyn anfaller inte så. Också mot huvudbyn: då kommer flocken som rövare (steg
