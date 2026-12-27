@@ -20846,12 +20846,12 @@ SCENARIER.matsnart = {
     const turer = (dygn: number, ute?: [string, number]) => { const s = fulltLagerBy('ved', true); s.delning = { andel: 1 }; for (const a of s.stackar!) if (a.k === 'ved' && SIM.foodDaysAll(s) < dygn) { a.k = 'torrkott'; a.c = 1; a.n = SIM.rutaOf('torrkott'); SIM.changed(s); }
       if (ute) { const z = SIM.zoneOf(s); SIM.laggPaRutan(s, ute[0], ute[1], z.x + z.w + 14, z.y); }
       SIM.changed(s); s.arbBehov = undefined; SIM.arbetsTimme(s); let n = 0; for (let i = 0; i < 10; i++) for (const p of vuxna(s)) { for (const q of living(s)) q.task = undefined; Object.assign(p, { hunger: 0.9, torst: 1, rest: 1, toa: 1, warm: 1, social: 1 }); SIM.chooseTask(s, p); if (/^Byn behöver mat/.test((p.task as SIM.Task | undefined)?.why ?? '')) n++; s.now += SIM.MIN; } return { n, dygn: SIM.foodDaysAll(s) }; };
-    const tom = turer(0), nog = turer(1.5), fisk = turer(0, ['braxkott', 30]), djur = turer(0, ['radjur', 12]), lite = turer(0, ['radjur', 1]);
+    const tom = turer(0), nog = turer(1.5), fisk = turer(0, ['braxkott', 30]), djur = turer(0, ['radjur', 4]), lite = turer(0, ['radjur', 1]);
     return [
       [`byn har ${x.borjan.toFixed(1)} dygn mat och går ut efter mat ${x.val} gånger på fyra timmar; efter tre ligger ${x.inne.toFixed(1)} dygn i förrådet`, x.borjan === 0 && x.val > 0 && x.inne >= 1],
       [`när alla blivit hungriga äter de av den (mättnaden ${x.hungrig.toFixed(2)} till ${x.matt.toFixed(2)} på en timme, ${x.atit} gick och åt ur förrådet)`, x.matt > x.hungrig + 0.2 && x.atit > 0],
       [`med fullt lager går ${tom.n} val efter byns mat när den räcker ${tom.dygn.toFixed(1)} dygn, och ${nog.n} när den räcker ${nog.dygn.toFixed(1)}`, tom.n > 0 && nog.dygn >= 1.4 && nog.n === 0],
-      [`ligger mer än ett dygns mat utanför det fulla lagret går ingen ut efter mer (${fisk.n} val med trettio bitar fisk, ${djur.n} med tolv rådjur), men gör det med ett rådjur (${lite.n})`, fisk.n === 0 && djur.n === 0 && lite.n > 0],
+      [`ligger mer än ett dygns mat utanför det fulla lagret går ingen ut efter mer (${fisk.n} val med trettio bitar fisk, ${djur.n} med fyra rådjur), men gör det med ett rådjur (${lite.n})`, fisk.n === 0 && djur.n === 0 && lite.n > 0],
     ];
   },
 };
