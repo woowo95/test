@@ -10414,7 +10414,7 @@ SCENARIER.tornadodjur = {
     const flock = (s: SIM.State, x: number, y: number, n: number) => { const id = s.vargNr = (s.vargNr ?? 0) + 1, f: SIM.Vargflock = { id, vargar: Array.from({ length: n }, (_, j) => SIM.VARG_ID + id * 8 + j), x, y, mx: x, my: y, gar: s.now + 48 * HOUR, hunger: 0.2, gor: 'stryker' }; (s.vargar ??= []).push(f); return f; };
     const vargPlats = (s: SIM.State) => SIM.radjurOf(s)[0]; // vargarna ställs där det finns rådjur: fri mark en bit från byn
     // de första n byarna där det gick att pröva
-    const pa = <R extends { lat?: number }>(n: number, prova: (s: SIM.State) => R | undefined) => { const ut: (R & { s: SIM.State })[] = []; for (let seed = 1; seed < 90 && ut.length < n; seed++) { const s = by(seed), r = prova(s); if (r?.lat !== undefined) ut.push({ ...r, s }); } return ut; };
+    const pa = <R extends { lat?: number }>(n: number, prova: (s: SIM.State) => R | undefined) => { const ut: (R & { s: SIM.State })[] = []; for (let seed = 1; seed < 250 && ut.length < n; seed++) { const s = by(seed), r = prova(s); if (r?.lat !== undefined) ut.push({ ...r, s }); } return ut; };
     const rad = djuret(s => SIM.radjurOf(s)), f1 = (n: number) => n.toFixed(1), langd = (l: { lat?: number }[]) => l.map(r => f1(r.lat!)).join(', ');
     // kärnan
     const kr = pa(4, s => rad(s, 0));
