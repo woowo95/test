@@ -290,6 +290,10 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där någon i en familj har ved och en annan fryser, tänder eller lägger på: hen tar partnerns eller släktens ved (en gåva, som maten, räknad i `gava_familjeved`) i stället för att be om den, hämta ny eller vänta. Betet, rusmedlet, bröllopets mat och den mat man jämför krogen med räknar också familjens. Inget sparat fält ändras.
 
+## Steg 16.3.615 Den som ber om mat får mat hen äter (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar där en tro förbjuder mat eller ett djur är heligt (gåvor och byten av den maten), och där någon hungrig bara har familjens mat eller fryser med bara familjens ved: hen saknar den inte längre i `BRUK` och byter inte till sig mer. Inget sparat fält ändras.
+
 ## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
 
 - Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen, matcherna och marknaden börjar och slutar upp till en minut tidigare.

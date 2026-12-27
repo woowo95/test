@@ -202,6 +202,8 @@ const BEHOV = () => behovLista ??= [MAT, VED];
 // det p själv har och får ta för behovet (farTaSjalv i lager.ts: samma fråga som hämtningen, ätandet och elden ställer), och det i budgetens matdelar som hen får äta ur
 // (Maten genom budgeten, steg 16.3.579)
 export const perOf = (b: Behov, k: string) => b.per?.[k] ?? 1;
+// p använder slaget k för behovet (Behov.gar): samma fråga om det p har, det p ber om, byter till sig och får (steg 16.3.615)
+const gar = (s: State, p: Person, b: Behov, k: string) => !b.gar || b.gar(s, p, k);
 // Slagen som inte finns i förrådet (eller inom räckhåll) ger 0 och hoppas över; det som bärs räknas ändå (steg 12.1.184)
 // utan familjens: det p har innan hen tar av familjen
 function hasFor(s: State, p: Person, b: Behov, utan?: 'familjen') {
@@ -209,22 +211,24 @@ function hasFor(s: State, p: Person, b: Behov, utan?: 'familjen') {
   for (const k of b.slag) {
     let m = iBordan(p, k); // med det hen bär (steg 11.1.77)
     if (slagFinns(s, k)) { m += farTaSjalv(s, p, k, utan); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
-    if (m > 0 && (!b.gar || b.gar(s, p, k))) n += m * perOf(b, k);
+    if (m > 0 && gar(s, p, b, k)) n += m * perOf(b, k);
   }
   return n;
 }
-export function ownFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) n += ownsAmount(s, p, k) * perOf(b, k); return n; }
+// allt p äger för behovet, eller (at) bara det av det som at använder
+export function ownFor(s: State, p: Person, b: Behov, at?: Person) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = ownsAmount(s, p, k); if (m > 0 && (!at || gar(s, at, b, k))) n += m * perOf(b, k); } return n; }
 // sitt eget och familjens: den som har det byter inte till sig mer (Behovsstegen: eget, familjens som gåva, sedan ett byte)
-function egetFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = farTaSjalv(s, p, k, 'byn'); if (m > 0 && (!b.gar || b.gar(s, p, k))) n += m * perOf(b, k); } return n; }
-// p behöver det och har inget eget eller av byns att ta. Familjens räknas inte: det hen bär är hens eget och äts före familjens
-const lacksFor = (s: State, p: Person, b: Behov) => b.behover(s, p) && hasFor(s, p, b, 'familjen') < b.minst;
+function egetFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = farTaSjalv(s, p, k, 'byn'); if (m > 0 && gar(s, p, b, k)) n += m * perOf(b, k); } return n; }
+// p behöver det och har inget att ta: varken eget, familjens, byns eller en matdels (Behovsstegen). utan familjens: för det hen bär, som
+// är hens eget och äts före familjens
+const lacksFor = (s: State, p: Person, b: Behov, utan?: 'familjen') => b.behover(s, p) && hasFor(s, p, b, utan) < b.minst;
 // den närmaste stacken utom räckhåll där p får ta det hen behöver (steg 11.1.77)
 const egetAt = (s: State, p: Person, b: Behov) => iHelaForradet(() => hasFor(s, p, b)) < b.minst ? undefined : narmasteMed(s, p, [...b.slag], undefined, (x, y) => iRackhall(x, y, () => hasFor(s, p, b)) >= b.minst);
 // p har mat att äta, sin egen, familjens, byns eller en matdels (för måltiden vid bordet, val.ts)
 export const harMat = (s: State, p: Person) => hasFor(s, p, MAT) >= MAT.minst;
 // det p använder på en gång när hen kommer hem med det (steg 16.3.593): en portion för den som är hungrig och inte har någon mat att ta i
 // förrådet. Det behöver ingen plats i lagret, för hen äter av det hen bär innan resten läggs in (hemMedLast i steg.ts)
-export const direktAtgang = (s: State, p: Person, b: Behov) => b.genast && lacksFor(s, p, b) ? b.mangd(p, s.now) : 0;
+export const direktAtgang = (s: State, p: Person, b: Behov) => b.genast && lacksFor(s, p, b, 'familjen') ? b.mangd(p, s.now) : 0;
 export function atAvBordan(s: State, p: Person, t: Task, owner = p.id) {
   const last = loadOf(t);
   if (!MAT.slag.some(k => (last[k] ?? 0) > 0) || !direktAtgang(s, p, MAT)) return;
@@ -360,9 +364,11 @@ const narvarande = (g: Person, m: Person) => { const fam = isFamily(g, m); retur
 // den som har egen partner försörjs inte. Efter åldern är barnet släkt som annan släkt
 export const forsorjer = (s: State, g: Person, m: Person) => isParent(g, m) && !m.partner && ageOf(m, s.now) < forsorjAlder(s);
 // det g har över att ge m. En förälder delar med sitt barn som hen försörjer också det sista, partner och släkt behåller en portion
-// åt sig själva, andra så mycket de själva behöver (b.kvar)
+// åt sig själva, andra så mycket de själva behöver (b.kvar). Bara det m använder räknas: maten m äter (steg 16.3.615)
 export const overOf = (s: State, g: Person, b: Behov, m: Person) =>
-  ownFor(s, g, b) - (forsorjer(s, g, m) ? 0 : isFamily(g, m) ? b.mangd(g, s.now) : b.kvar(s, g));
+  overUtover(s, g, b, m, forsorjer(s, g, m) ? 0 : isFamily(g, m) ? b.mangd(g, s.now) : b.kvar(s, g));
+// det av g:s som m använder, så långt g har kvar mängden kvar av allt sitt
+const overUtover = (s: State, g: Person, b: Behov, m: Person, kvar: number) => { const n = ownFor(s, g, b) - kvar; return n > 0 && b.gar ? Math.min(n, ownFor(s, g, b, m)) : n; };
 // kretsen m frågar: de i närheten som har det m behöver (har), de som helst ger (w) först. Familjen kan man väcka. En gåva
 // ger bara den som vill ge (w > 0), ett byte gör man med alla man inte är osams med
 export const osams = (s: State, g: Person, m: Person) => getRel(s, g, m).op < REL.osams;
@@ -390,13 +396,14 @@ function tradeAround(s: State, m: Person, b: Behov) {
 function tradeFor(s: State, m: Person, g: Person, b: Behov) {
   const rest = Math.min(overOf(s, g, b, m), b.mangd(m, s.now));
   if (rest < b.minst) return false;
-  return byte(s, m, g, delAv(s, g, b, rest), { minst: b.minst, fara: b.fara(s, m), typ: b.id, utom: b.slag }) > 0;
+  return byte(s, m, g, delAv(s, g, b, rest, m), { minst: b.minst, fara: b.fara(s, m), typ: b.id, utom: b.slag }) > 0;
 }
-// delar upp en portion (rest, i behovets enheter) mellan slagen som g äger: det m byter till sig av g
-function delAv(s: State, g: Person, b: Behov, rest: number) {
+// delar upp en portion (rest, i behovets enheter) mellan slagen som g äger och m använder: det m byter till sig av g
+function delAv(s: State, g: Person, b: Behov, rest: number, m: Person) {
   const vill: Vara[] = [];
   for (const k of b.slag) {
     if (rest <= 1e-9) break;
+    if (!gar(s, m, b, k)) continue;
     const n = Math.min(ownsAmount(s, g, k), rest / perOf(b, k));
     if (n > 1e-9) { vill.push({ k, n }); rest -= n * perOf(b, k); }
   }
@@ -409,12 +416,12 @@ function gift(s: State, m: Person, g: Person, n: Behov) {
   gerGavan(s, m, g, n, over);
   return true;
 }
-// gåvan görs: g ger m av det g äger, så mycket m tar på en gång och högst over
+// gåvan görs: g ger m av det g äger och m använder, så mycket m tar på en gång och högst over
 function gerGavan(s: State, m: Person, g: Person, n: Behov, over: number): Vara[] {
   let rest = Math.min(over, n.mangd(m, s.now));
   const want = rest;
   const gavs: Vara[] = [];
-  for (const k of n.slag) { if (rest <= 1e-9) break; const v = ownMove(s, k, rest / perOf(n, k), g.id, m.id); if (v > 0) gavs.push({ k, n: v }); rest -= v * perOf(n, k); }
+  for (const k of n.slag) { if (rest <= 1e-9) break; if (!gar(s, m, n, k)) continue; const v = ownMove(s, k, rest / perOf(n, k), g.id, m.id); if (v > 0) gavs.push({ k, n: v }); rest -= v * perOf(n, k); }
   const r = getRel(s, m, g);
   r.op = clamp(r.op + 3, -100, 100);
   tanke(m, 'fickGava', s.now, { sak: n.namn, namn: g.name });
@@ -430,7 +437,7 @@ function gerGavan(s: State, m: Person, g: Person, n: Behov, over: number): Vara[
 // i en by som delar allt äger ingen maten själv. Överflödet är det hen har med sin del av byns. lyder väger viljan (willing, med nöd)
 // med påbudet och budet om främlingar. vilja: hur gärna var och en ger, och over: portionerna byborna tillsammans kan ge
 export function gastBerVilja(s: State, m: Person, lyder: (g: Person, w: number) => number) {
-  const { har, behover } = bynNod(s, MAT), byns = MAT.slag.reduce((a, k) => a + bynsDel(s, k), 0), bynOver = Math.min(byns, Math.floor(har - behover)), perVar = byns / Math.max(1, living(s).length);
+  const { har, behover } = bynNod(s, MAT), byns = MAT.slag.reduce((a, k) => a + bynsDel(s, k), 0), ater = MAT.slag.reduce((a, k) => a + (gar(s, m, MAT, k) ? bynsDel(s, k) : 0), 0), bynOver = Math.min(ater, Math.floor(har - behover)), perVar = byns / Math.max(1, living(s).length);
   const kan = (g: Person) => ansvarar(s, g) && (overOf(s, g, MAT, m) >= 1 || bynOver >= 1);
   const vilja = (g: Person) => osams(s, g, m) || !kan(g) ? 0 : lyder(g, willing(s, g, m, (ownFor(s, g, MAT) + perVar) / MAT.kvar(s, g), true));
   return { kan, vilja, over: Math.max(0, bynOver) + living(s).reduce((a, g) => a + (ansvarar(s, g) ? Math.max(0, Math.floor(overOf(s, g, MAT, m))) : 0), 0) };
@@ -440,7 +447,7 @@ export function gastBerVilja(s: State, m: Person, lyder: (g: Person, w: number) 
 export function gastByter(s: State, m: Person, M: Part): { andel: number; byte: number } {
   const bor = living(s).filter(g => ansvarar(s, g)), kan = bor.filter(g => !osams(s, g, m)), fara = MAT.fara(s, m) > 0;
   const av = (G: Part) => {
-    const mat = G.over([]).filter(w => MAT.slag.includes(w.k) && !w.t && w.n >= 1).map(w => ({ k: w.k, n: Math.floor(w.n) })), varor = betalVaror(M, G, MAT.slag);
+    const mat = G.over([]).filter(w => MAT.slag.includes(w.k) && !w.t && w.n >= 1 && gar(s, m, MAT, w.k)).map(w => ({ k: w.k, n: Math.floor(w.n) })), varor = betalVaror(M, G, MAT.slag);
     const en = mat[0] && betalaAv(varor, G, gerVarde(mat[0], G, 1));
     if (!en?.betal.length || !fara && grundvarde(mat[0]!.k) * DELA.saknar < (1 - DELA.ojamn) * en.kost) return 0;
     return Math.min(enheter(mestFor(mat, G, varor.reduce((a, w) => a + w.n * w.ut, 0), () => 1)), varor.reduce((a, w) => a + Math.floor(w.n + 1e-9), 0));
@@ -454,13 +461,13 @@ export function gastByter(s: State, m: Person, M: Part): { andel: number; byte: 
 export function gastBerAv(s: State, m: Person, lyder: (g: Person, w: number) => number, M?: Part): { k: string; n: number; av: Person; bytt?: true } | undefined {
   const { kan, vilja } = gastBerVilja(s, m, lyder);
   if (M?.over(MAT.slag).length) for (const g of kretsen(s, m, g => ansvarar(s, g), vilja, true)) for (const G of [personPart(s, g), bynPart(s, g.x, g.y, g)]) {
-    const mat = G.over([]).find(w => MAT.slag.includes(w.k) && !w.t && w.n >= 1);
+    const mat = G.over([]).find(w => MAT.slag.includes(w.k) && !w.t && w.n >= 1 && gar(s, m, MAT, w.k));
     const n = mat ? bytaMed(s, M, G, [{ k: mat.k, n: 1 }], { behov: DELA.saknar, minst: 1, fara: MAT.fara(s, m), typ: MAT.id, utom: MAT.slag }) : 0;
     if (n > 0) return { k: mat!.k, n, av: g, bytt: true };
   }
   const g = kretsen(s, m, kan, vilja)[0];
   if (!g || rnd(s, 'dela', g) >= vilja(g)) return undefined;
-  if (overOf(s, g, MAT, m) < 1) { const k = MAT.slag.reduce((a, q) => bynsDel(s, q) > bynsDel(s, a) ? q : a); if (!fromByn(s, k, 1, g.id)) return undefined; } // hen tar av byns mat och ger den
+  if (overOf(s, g, MAT, m) < 1) { const k = MAT.slag.filter(q => gar(s, m, MAT, q)).reduce((a, q) => bynsDel(s, q) > bynsDel(s, a) ? q : a); if (!fromByn(s, k, 1, g.id)) return undefined; } // hen tar av byns mat och ger den
   const w = gerGavan(s, m, g, MAT, 1)[0];
   if (!w) return undefined;
   carryOff(s, m.id, w.k, w.n);
@@ -503,9 +510,9 @@ export function askForGift(s: State, a: Person, b: Person) {
 function eveningTrade(s: State, a: Person, b: Person) {
   if (!ansvarar(s, a) || !ansvarar(s, b)) return false; // barnen byter inte (steg 15.1.40)
   for (const n of BEHOV()) for (const [m, g] of [[a, b], [b, a]]) {
-    const rest = Math.min(behalls(s, m, n) - ownFor(s, m, n), ownFor(s, g, n) - n.kvar(s, g)); // maten upp till den egna gränsen (steg 13.9.6)
+    const rest = Math.min(behalls(s, m, n) - ownFor(s, m, n), overUtover(s, g, n, m, n.kvar(s, g))); // maten upp till den egna gränsen (steg 13.9.6)
     if (rest < n.minst) continue;
-    if (byte(s, m, g, delAv(s, g, n, rest), { minst: n.minst, fara: 0, typ: n.id, utom: n.slag, delad: true })) return true;
+    if (byte(s, m, g, delAv(s, g, n, rest, m), { minst: n.minst, fara: 0, typ: n.id, utom: n.slag, delad: true })) return true;
   }
   return false;
 }

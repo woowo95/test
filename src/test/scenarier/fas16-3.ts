@@ -21208,3 +21208,59 @@ SCENARIER.familjeved = {
     ];
   },
 };
+
+SCENARIER.gavaater = {
+  text: 'Steg 16.3.615 (Behovsstegen, i fliken Människan): den som ber om mat får mat hen äter. Har den som helst ger bara mat som den hungrigas tro förbjuder frågar hen nästa person och äter, som gåva och som byte, och har givaren båda sorterna ges den tillåtna. Kvällens byte och gästen som ber frågar likadant. Den som har familjens mat saknar ingen mat och köper ingen',
+  kor: () => {
+    const N = 8;
+    // p är hungrig och följer en tro som förbjuder kött. a är p:s bästa vän och b en bekant, och de äger maten som ges (antal per slag). Alla andra vilar
+    // långt bort. varor: det p har att byta med. Slumpen skiljer byarna åt
+    const by = (n: number, mat: { a?: Record<string, number>; b?: Record<string, number>; byn?: Record<string, number> }, f: (x: { s: SIM.State; p: SIM.Person; a: SIM.Person; b: SIM.Person }) => void = () => {}) => {
+      const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
+      try {
+        const { s, v, tr } = medTro(6, 3); klockan(s, 11); setMat(s, {}); for (const k of SIM.FOOD) SIM.setAmount(s, k, 0);
+        const [p, a, b] = v.slice(1) as [SIM.Person, SIM.Person, SIM.Person], z = SIM.zonesOf(s)[0]!;
+        for (const o of living(s)) { o.partner = o.mother = o.father = undefined; o.hunger = 1; o.pot.empati = 20; o.x = z.x + 40; o.y = z.y; o.task = { act: 'vila', phase: 'do', tx: o.x, ty: o.y, until: s.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; }
+        for (const o of [p, a, b]) { o.x = z.x + 0.5; o.y = z.y + 0.5; }
+        tr.bud = [...(tr.bud ?? []), { id: 'matForbud', v: 'kott', t: s.now }];
+        SIM.getRel(s, p, a).op = 95; SIM.getRel(s, p, b).op = 60;
+        let j = 0; for (const [o, m] of [[a.id, mat.a], [b.id, mat.b], [SIM.BYN, mat.byn]] as const) for (const k in m ?? {}) s.stackar!.push({ k, n: m![k]!, c: 1, x: z.x + j++, y: z.y, ...o === SIM.BYN ? {} : { ag: { [o]: m![k]! } } });
+        p.hunger = 0.1; p.bruk = a.bruk = b.bruk = undefined; f({ s, p, a, b }); SIM.changed(s);
+        return { s, p, a, b };
+      } finally { SIM.slumpSkift.n = n0; }
+    };
+    const har = (s: SIM.State, q: SIM.Person, k: string) => SIM.iHelaForradet(() => SIM.ownsAmount(s, q, k));
+    // p går behovsstegen i en timme
+    const stegen = (n: number, mat: Parameters<typeof by>[1], f?: Parameters<typeof by>[2]) => {
+      const { s, p } = by(n, mat, f), tot = (k: string) => SIM.amountOf(s, k), k0 = tot('svinkott'), b0 = tot('bar'), h0 = p.hunger;
+      for (let i = 0; i < 360; i++) { if (p.hunger < 0.3) SIM.needLadder(s, p, 10); s.now += 10_000; }
+      return { matt: p.hunger - h0, flask: k0 - tot('svinkott') + har(s, p, 'svinkott'), bar: b0 - tot('bar'), gava: s.stat?.gava_mat ?? 0, byte: s.stat?.byte_mat ?? 0, stulet: s.stat?.stold_mat ?? 0 };
+    };
+    const alla = (f: (n: number) => ReturnType<typeof stegen>) => Array.from({ length: N }, (_, n) => f(n));
+    const varor = ({ s, p }: { s: SIM.State; p: SIM.Person }) => { SIM.put(s, 'flinta', 4, { [p.id]: 4 }); SIM.put(s, 'skinn', 4, { [p.id]: 4 }); };
+    const nasta = alla(n => stegen(n, { a: { svinkott: 30 }, b: { bar: 30 } })), bada = alla(n => stegen(n, { a: { svinkott: 30, bar: 30 } })), bytt = alla(n => stegen(n, { a: { svinkott: 30, bar: 30 } }, varor)), bara = alla(n => stegen(n, { a: { svinkott: 30 } }));
+    const at = (x: ReturnType<typeof stegen>[]) => x.filter(r => r.matt > 0.1 && r.bar > 0).length, orort = (x: ReturnType<typeof stegen>[]) => x.every(r => r.flask === 0 && !r.stulet), visa = (x: ReturnType<typeof stegen>[]) => x.map(r => `+${r.matt.toFixed(1)}`).join(', ');
+    // kvällen: ingen är hungrig, p har mindre mat än ett dygns och varor att byta med. Brödet är värt mer än skinnet för hen, bären är det inte
+    const kvall = (mat: Record<string, number>) => { const { s, p, a } = by(1, { a: mat }, x => { x.p.hunger = 1; varor(x); }); const ok = SIM.iHelaForradet(() => SIM.askForGift(s, p, a)); return { ok, flask: har(s, p, 'svinkott'), brod: har(s, p, 'brod') }; };
+    const k1 = kvall({ svinkott: 30 }), k2 = kvall({ svinkott: 30, brod: 30 });
+    // gästen som ber: byn har mest fläsk och lite bär, eller bara fläsk
+    const gast = (byn: Record<string, number>) => { const { s, p } = by(1, { byn }); return SIM.iHelaForradet(() => { const { over } = SIM.gastBerVilja(s, p, () => 1); return { over, fick: SIM.gastBerAv(s, p, () => 1)?.k }; }); };
+    const g1 = gast({ svinkott: 500, bar: 100 }), g2 = gast({ svinkott: 500 });
+    // raden för mat i BRUK: a är p:s partner och har maten, och b har bär att sälja
+    const rad = (mat: Record<string, number>, partner: boolean) => {
+      const { s, p, b } = by(1, { a: mat, b: { bar: 30 } }, x => { varor(x); if (partner) { x.p.partner = x.a.id; x.a.partner = x.p.id; } });
+      return SIM.iHelaForradet(() => { const saknar = SIM.brukAv('mat').saknar(s, p, 'mat') > 0 && SIM.saknarNu(s, p).includes('mat'); SIM.bytenMellan(s, p, b); return { saknar, kopt: har(s, p, 'bar') }; });
+    };
+    const r1 = rad({ bar: 30 }, true), r2 = rad({ svinkott: 30 }, true), r3 = rad({ bar: 30 }, false);
+    return [
+      [`bästa vännen har bara fläsk: den hungriga får bär av nästa och äter i ${at(nasta)} av ${N} byar (${visa(nasta)}), och fläsket rörs inte`, at(nasta) >= N * 0.75 && orort(nasta) && nasta.some(r => r.gava > 0)],
+      [`har vännen båda sorterna ges bären (${at(bada)} av ${N} åt, ${visa(bada)})`, at(bada) >= N * 0.75 && orort(bada) && bada.some(r => r.gava > 0)],
+      [`och byts bären till den som har något att byta med (${bytt.filter(r => r.byte > 0).length} av ${N} byten)`, at(bytt) >= N * 0.75 && orort(bytt) && bytt.filter(r => r.byte > 0).length >= N / 2],
+      [`har ingen annat än fläsk får hen ingen gåva (${bara.map(r => r.gava).join(', ')})`, orort(bara) && bara.every(r => r.gava === 0 && r.byte === 0)],
+      [`på kvällen byter den mätta till sig bröd (${k2.brod}) och aldrig fläsk (${k1.flask} och ${k2.flask})`, k2.ok && k2.brod > 0 && !k1.ok && k1.flask === 0 && k2.flask === 0],
+      [`gästen som ber får bär ur byns förråd (${g1.fick}), fast det mesta är fläsk, och inget när allt är fläsk (${g2.fick ?? 'inget'}, ${g2.over} portioner att vänta)`, g1.fick === 'bar' && g1.over > 0 && g2.fick === undefined && g2.over === 0],
+      [`den som har partnerns bär saknar ingen mat och köper ingen (${r1.saknar}, ${r1.kopt})`, !r1.saknar && r1.kopt === 0],
+      [`är partnerns mat fläsk, eller är det ingen partner, saknar hen mat och köper bär (${r2.kopt} och ${r3.kopt})`, r2.saknar && r2.kopt > 0 && r3.saknar && r3.kopt > 0],
+    ];
+  },
+};
