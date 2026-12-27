@@ -90,7 +90,7 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 // hur många av saken k p bär i händerna på en tur (det tunga: så många som ryms, steg 10.10.2)
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
-import { garAttNa, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, platsHemma, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
+import { garAttNa, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, stacksOf, platsHemma, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
 import { LIV, dodVal } from './liv';
 import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
@@ -1814,6 +1814,8 @@ interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: numb
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
 // några bördor till behöver ingen räkna
 const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number) => { const v = vemsTur(s, p), h = platsHemma(s, k, vag / en + 1000, v.by ? [] : familjOf(s, p.id), v); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, jagRum(s, r, v))); };
+// det av resursen r som ligger utanför förrådet och går att nå, i resursens enhet
+const uteUtanPlats = (s: State, r: Resurs) => iResurs(r, stacksOf(s).reduce<Record<string, number>>((h, a) => { if (!isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) h[a.k] = (h[a.k] ?? 0) + a.n; return h; }, {}));
 function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Record<string, number>, barBara: boolean): Fyllmatt[] {
   const k = t.hamtar, ut: Fyllmatt[] = [];
   if (k && arMaterial(k)) ut.push({ id: k, har: amountOf(s, k) + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) });
@@ -1822,10 +1824,13 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
   const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), har = FORRADSMAL[r].nu(s) + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
   const nu = FORRADSMAL[r].nu(s), en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
   // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger, och det p äter direkt (steg 16.3.593).
+  // Det som fattas för den närmaste tiden (radens snart, steg 16.3.641) hinner ätas innan det behöver en lagerplats, så det räknas också när lagret är fullt.
   // Det frågas bara av arbetet vid en plats (resurs), där slaget är känt när turen väljs: veden blir grenar, ved eller torv efter redskapet (withTools)
   if (underByns(s, p, r, har - nu + burna) || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
     const at = direktAtgang(s, p, FORRADSMAL[r].behov()) / per;
-    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at });
+    // Det räknas mot det som redan ligger ute utan plats, så att högen där aldrig blir större än så
+    const snart = (FORRADSMAL[r] as Forradsmal).snart ?? 0, snartTak = har < snart ? snart - uteUtanPlats(s, r) / per : 0;
+    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at, snartTak) });
     return ut;
   }
   ut.push({ ...matt, tak: Math.min(nu + jagRum(s, r, vemsTur(s, p), anar(s, p)), platsNu(s, r)) }); // upp till taket per jag (jagRum)
