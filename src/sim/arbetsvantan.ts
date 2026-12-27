@@ -3,6 +3,7 @@
 // stället: arbetsVantan läser registret VANTAR, där varje system svarar för sitt, och ger varje redskap summan av det som väntar på
 // det. Redskapets vikt är det största av summan och tiden det sparar i de andra arbetena (redskapVikter i projekt.ts, timmens rad
 // arbetstimmarna i TAKTER). När byn har ett av redskapen arbetet kräver väntar inget projekt, och vikten är bara tiden
+import { iFraga, medFragor } from './fraga';
 import { nTools } from './agande';
 import { actAv, garAttGora, perBrist, redskapI, vantarVarde, type Om } from './gargora';
 import { karlVantar } from './forradsmal';
@@ -44,7 +45,7 @@ function kraven() {
 const garMed = (G: ReturnType<typeof garAttGora>, varde: (k: string) => number, k: string, om: Om) => PROJEKT[k].recept ? G.projektGar(k, om) : varde(k) > 0 && G.uppgiftGar(k, om); // uppgiften letar plats: bara när den behövs
 function projektenVantar(s: State, saknas: readonly (readonly string[])[]): Vantar[] {
   if (!saknas.length) return [];
-  const G = garAttGora(s), varde = vantarVarde(s);
+  const G = iFraga(s, 'garAttGora', () => garAttGora(s)), varde = vantarVarde(s);
   const gar = (k: string, om: Om) => garMed(G, varde, k, om);
   return saknas.flatMap(redskap => {
     const id = redskap.join(), utan = { id: `utan ${id}`, saknas: redskap }, med = { id: `med ${id}`, finns: redskap };
@@ -62,7 +63,7 @@ function resornaVantar(s: State): Vantar[] {
 // maten när de slaktas (slaktBitar), i silver gånger PROJEKT_TAL.spel som det andra som står på spel (steg 16.3.598). Har byn ett är
 // arbetet inte stoppat, och ett till väger bara tiden. Som för projekten räknas bara det som går att göra när redskapet finns
 function djurenVantar(s: State, saknas: readonly (readonly string[])[]): Vantar[] {
-  const G = garAttGora(s);
+  const G = iFraga(s, 'garAttGora', () => garAttGora(s));
   return [...new Set(DJURARTER.map(d => d.act))].flatMap(act => {
     const kravs = Object.entries(ACTS[act].redskap ?? {}).filter(([, q]) => q!.kravs).map(([k]) => k);
     const redskap = saknas.find(r => r.length === kravs.length && r.every(k => kravs.includes(k)));
@@ -79,11 +80,12 @@ export function redskapVantar(s: State): Vantar[] {
 }
 // kön till varje redskap som väger sin tid (koVikt i projekt.ts, steg 16.3.598): arbetet som redan väntar och går att göra med det
 function koAv(s: State): Map<string, number> {
-  const G = garAttGora(s), varde = vantarVarde(s);
+  const G = iFraga(s, 'garAttGora', () => garAttGora(s)), varde = vantarVarde(s);
   return new Map([...new Set(PROJEKT_LIST.flatMap(k => PROJEKT[k].sparar ?? []))].map((j): [string, number] => { const om = { id: `med ${j}`, finns: [j] }; return [j, koVikt(s, j, { projekt: k => garMed(G, varde, k, om), act: a => G.actGar(a, om) })]; }));
 }
 // summan för varje redskap, eller kön till det när den är mer, med tre decimaler som bristen. Kön och summan är samma väntan i två mått. Det som väntar räknas en gång per redskap, också när flera krav leder till det
-export function arbetsVantan(s: State): Map<string, number> {
+export function arbetsVantan(s: State): Map<string, number> { return medFragor(s, () => arbetsVantanNu(s)); } // det byn kan göra räknas en gång för alla systemen
+function arbetsVantanNu(s: State): Map<string, number> {
   const per = new Map<string, Map<string, number>>();
   for (const r of redskapVantar(s)) for (const j of r.redskap) { const m = per.get(j) ?? new Map<string, number>(); per.set(j, m.set(r.k, Math.max(m.get(r.k) ?? 0, r.v))); }
   const ko = koAv(s);

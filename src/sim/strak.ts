@@ -30,6 +30,7 @@ import { faltAt } from './odling';
 import { omrade } from './omrade';
 import { STATIONER, StationDef, stationAt } from './stationer';
 import { H, State, T, W, egen, inMap, tvaDelar, visning } from './typer';
+import { fragaKoll, fragaNr } from './fraga';
 import { count } from './folk';
 import { Heap, stigKost } from './vag';
 
@@ -87,25 +88,27 @@ function sokData(s: State): Sok {
   const o = omrade(s), R = STRAK.sok, m = getMap(s.seed), g = gridOf(s), f = eldPlats(s);
   const x0 = Math.max(0, o.x0 - R), y0 = Math.max(0, o.y0 - R), x1 = Math.min(W - 1, o.x1 + R), y1 = Math.min(H - 1, o.y1 + R);
   const mal = new Int8Array(W * H).fill(-1), gang = new Uint8Array(W * H), kost = new Float32Array(W * H), cover = groundOf(s).cover;
-  const zs = zonesOf(s), e = eldRuta();
+  const zs = zonesOf(s).filter(z => z.hus === undefined), e = eldRuta(), LAGER = MAL.indexOf('lager'), TORG = MAL.indexOf('torg'), ELD = MAL.indexOf('eld'), VATTEN = MAL.indexOf('vatten');
   // mellanrummen mellan husen: en ruta intill (åtta grannar) en del av ett hus
-  const intillHus = (x: number, y: number) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const b = (dx || dy) && inMap(x + dx, y + dy) ? g.at.get((y + dy) * W + x + dx) : undefined; if (b && b.hus !== undefined && !MATERIAL[b.m].vag) return true; } return false; };
+  const intillHus = new Uint8Array(W * H);
+  for (const [i, b] of g.at) if (b.hus !== undefined && !MATERIAL[b.m].vag) { const bx = i % W, by = (i / W) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && inMap(bx + dx, by + dy)) intillHus[(by + dy) * W + bx + dx] = 1; }
+  const vatten = (x: number, y: number) => inMap(x, y) && m.tiles[y * W + x] === T.Vatten;
   // avståndet (i rutor, åtta grannar) från eldens ruta: 0 = i den, 1 = intill den (målet)
   const tillEld = (x: number, y: number) => Math.max(Math.max(0, Math.abs(x - f.x) - e.x), Math.max(0, Math.abs(y - f.y) - e.y));
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * W + x, t = m.tiles[i];
     if (t === T.Vatten || t === T.Sten || g.at.has(i) && !MATERIAL[g.at.get(i)!.m].vag) continue; // på en väg går stråket som förut
-    kost[i] = stigKost(t, intillHus(x, y) ? 0 : cover[i]);
+    kost[i] = stigKost(t, intillHus[i] ? 0 : cover[i]!);
     // vägarna dras utan hänsyn till lagerplatserna (steg 9.2.15): lagret är ett mål, men stråken till de andra målen går
     // genom det, och en lagerplats som ett stråk går igenom flyttas (lagerIStraket)
-    const lag = zs.some(z => z.hus === undefined && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
-    if (lag) mal[i] = MAL.indexOf('lager');
+    const lag = zs.some(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
+    if (lag) mal[i] = LAGER;
     if (stationAt(s, x, y) || faltAt(s, x, y) || tillEld(x, y) === 0) continue;
     if (lag) { gang[i] = 1; continue; }
-    if (s.torg && x >= s.torg.x && y >= s.torg.y && x < s.torg.x + s.torg.w && y < s.torg.y + s.torg.h) { mal[i] = MAL.indexOf('torg'); continue; }
+    if (s.torg && x >= s.torg.x && y >= s.torg.y && x < s.torg.x + s.torg.w && y < s.torg.y + s.torg.h) { mal[i] = TORG; continue; }
     gang[i] = 1;
-    if (tillEld(x, y) === 1) mal[i] = MAL.indexOf('eld');
-    else if ([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => inMap(x + dx, y + dy) && m.tiles[(y + dy) * W + x + dx] === T.Vatten)) mal[i] = MAL.indexOf('vatten');
+    if (tillEld(x, y) === 1) mal[i] = ELD;
+    else if (vatten(x, y + 1) || vatten(x, y - 1) || vatten(x + 1, y) || vatten(x - 1, y)) mal[i] = VATTEN;
   }
   return { mal, gang, kost, x0, y0, x1, y1 };
 }
@@ -151,7 +154,15 @@ function vagarFran(d: Sok, dorr: number, hinder?: Rekt[]) {
   return ut;
 }
 
+let strakFraga = 0, strakSvar: Straken | undefined; // stråken medan samma fråga pågår (fraga.ts): en platssökning frågar för tusentals rutor
 export function straken(s: State): Straken {
+  const nr = fragaNr(s);
+  if (nr && nr === strakFraga) return fragaKoll('stråken', strakSvar!, () => strakenNu(s));
+  const r = strakenNu(s);
+  if (nr) { strakFraga = nr; strakSvar = r; }
+  return r;
+}
+function strakenNu(s: State): Straken {
   const key = nyckel(s);
   if (visning.pa) { const f = cache.sim.get(s); if (f?.key === key) return f; }
   const m = egen(cache), c = m.get(s);

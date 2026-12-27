@@ -30,7 +30,7 @@ export const MOSSA = balans('mossa', {
 });
 const LAGER = ['mossa'] as const;
 // den rikaste mossrutan, och den närmast byns område vid lika (steg 16.3.382). Bara myrens rutor prövas
-export const mossaPlats = (s: State) => iPlatsMinne('mossa', () => sok(s));
+export const mossaPlats = (s: State) => iPlatsMinne(s, 'mossa', () => sok(s));
 function sok(s: State) {
   const a = myrOf(s.seed);
   if (!a) return undefined;

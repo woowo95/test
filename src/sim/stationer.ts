@@ -7,6 +7,7 @@ import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { RECEPT, type ReceptRad } from './recept';
 import { clamp, hash3 } from './slump';
 import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
+import { LAGET, iFraga, medFragor } from './fraga';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows, tekStorlek } from './teknik';
 import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, minnasFor, upptagen } from './folk';
@@ -837,8 +838,8 @@ const BARA = new Set<Act>(STATION_LIST.flatMap(k => (STATIONER[k] as StationDef)
 // (med p: och det finns plats åt p vid en av stationerna, steg 4.5.3.6)
 // stationen som act bara görs vid, när byn inte har någon sådan station alls (en upptagen station fattas inte)
 export const stationSomFattas = (s: State, act: Act): StationSlag | undefined => !BARA.has(act) || stationerOf(s).some(t => stationDef(t.k)?.gor.includes(act)) ? undefined : STATION_LIST.find(k => (STATIONER[k] as StationDef).bara?.includes(act));
-export function kanGoras(s: State, act: Act, p?: Person) {
-  if (!BARA.has(act)) return true;
+export function kanGoras(s: State, act: Act, p?: Person): boolean { return !BARA.has(act) || iFraga(s, `kanGoras ${act}${p?.id ?? ''}`, () => kanGorasNu(s, act, p)); }
+function kanGorasNu(s: State, act: Act, p?: Person) {
   const t = stationFor(s, act, p), k = t && stationDef(t.k)?.kraver?.[act];
   return !!t && (!k || redskapVid(s, t, k).length > 0);
 }
@@ -878,6 +879,7 @@ export const bynsFart = (s: State, act: string) => stationerOf(s).reduce((m, t) 
 // somTomt: platsen för en station ute väljs som om lagerplatserna utanför husen inte fanns (steg 8.1.15); ligger lagret i
 // vägen flyttas det när bygget börjar (startStation)
 let somTomt = false;
+LAGET.push(() => somTomt ? 't' : ''); // (fraga.ts)
 const lagerRuta = (s: State, x: number, y: number) => zonesOf(s).some(z => (!somTomt || z.hus !== undefined) && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
 const iLagret = (s: State, x: number, y: number) => somTomt && zonesOf(s).some(z => z.hus === undefined && inZone(z, x, y));
 function somUtanLager<T>(f: () => T): T { somTomt = true; try { return f(); } finally { somTomt = false; } }
@@ -928,20 +930,10 @@ export interface Rekt { x: number; y: number; w: number; h: number }
 const siteKrubba = (s: State, k: string) => { for (const r of [...foretagBord.krubbaRum(s), ...fahusUtanKrubba(s)]) { const q = siteInne(s, k, r); if (q) return q; } return undefined; };
 // en station i rummet r (en rads plats: stationen står i det rum regeln ger, och finns inget rum med plats står den inte där)
 export const iRummet = (s: State, k: string, r: Rum | undefined) => r && siteInne(s, k, r);
-export const stationSite = (s: State, k: string, p?: Person) => iPlatsMinne(`${k}|${p?.id ?? ''}`, () => sokSite(s, k, p));
-// medan f körs ger samma fråga om en plats (q) samma svar utan att söka igen: för projektvalet, som frågar om p kan göra
-// projektet (kan) och sedan var (uppgift) utan att något i byn ändras emellan (bastaProjekt i projekt.ts). Utanför söks det varje gång
-let platsMinne: Map<string, unknown> | undefined;
-export function medPlatsMinne<T>(f: () => T): T {
-  if (platsMinne) return f();
-  platsMinne = new Map();
-  try { return f(); } finally { platsMinne = undefined; }
-}
-export function iPlatsMinne<T>(q: string, f: () => T): T {
-  if (!platsMinne) return f();
-  if (!platsMinne.has(q)) platsMinne.set(q, f());
-  return platsMinne.get(q) as T;
-}
+export const stationSite = (s: State, k: string, p?: Person) => iPlatsMinne(s, `${k}|${p?.id ?? ''}`, () => sokSite(s, k, p));
+// samma fråga om en plats (q) ger samma svar utan att söka igen så länge inget i byn ändras (medFragor i fraga.ts): projektvalet frågar
+// om p kan göra projektet (kan) och sedan var (uppgift). Utanför söks det varje gång
+export const iPlatsMinne = <T>(s: State, q: string, f: () => T): T => iFraga(s, `plats ${q}`, f);
 // platsen (steg 16.3.158): sjukstugans bädd och skåp först (mobler.ts), utom för den som bygger åt sig själv (forEget), sedan fältet
 // plats på stationens rad, som får den allmänna platsen som argument; utan fältet står stationen på den allmänna platsen
 const sokSite = (s: State, k: string, p?: Person) => (p && forEget(s, p, k) ? undefined : moblerKrok.stugaSite(s, k)) ?? (d => d?.plats ? d.plats(s, k, p, () => allmanPlats(s, k, p)) : allmanPlats(s, k, p))(stationDef(k));
@@ -965,39 +957,32 @@ function sokUtkant(s: State, k: string) {
   const falt = u.faltNara ? faltOf(s).flatMap(faltRutor) : [], faltAv = (x: number, y: number) => Math.min(...falt.map(i => Math.hypot(i % W - x, Math.floor(i / W) - y)));
   const yxa = nTools(s, 'yxa') > 0; // träden på platsen fälls som en del av bygget (steg 8.1.14), men utan yxa kan ingen fälla dem
   let best: { x: number; y: number; rot?: 1 } | undefined, bs = Infinity;
-  // varje ruta prövas en gång per sökning, inte en gång för varje plats den ingår i: avståndet från byn om stationen får stå
-  // där, annars NaN. Det som står runt om sparas på samma sätt (friRunt). Inget i byn ändras under sökningen, så svaret är detsamma
-  const rutMinne = new Map<number, number>(), runtMinne = new Map<number, boolean>();
+  // varje ruta prövas en gång per sökning, inte en gång för varje plats den ingår i: avståndet från byn om marken duger, annars NaN,
+  // och om den är ledig. Det som står runt om sparas på samma sätt (friRunt). Inget i byn ändras under sökningen
+  const utMinne = new Map<number, number>(), ledigMinne = new Map<number, boolean>(), runtMinne = new Map<number, boolean>();
   const dragVid = u.drag ? dragSok(s, { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R }) : undefined; // bikupan: draget på varje plats, räknat en gång för sökningen
-  const rutan = (x: number, y: number) => {
+  const ut = (x: number, y: number) => {
     const i = y * W + x;
-    let v = rutMinne.get(i);
-    if (v === undefined) {
-      const t = m.tiles[i];
-      v = t !== T.Gras && t !== T.Sand && t !== T.Skog || (u.tradFri || !yxa) && g.trees[i] >= FOREST || !ledig(s, x, y, upp) ? NaN : utanforByn(s, x, y);
-      rutMinne.set(i, v);
-    }
+    let v = utMinne.get(i);
+    if (v === undefined) { const t = m.tiles[i]; utMinne.set(i, v = t !== T.Gras && t !== T.Sand && t !== T.Skog || (u.tradFri || !yxa) && g.trees[i] >= FOREST ? NaN : utanforByn(s, x, y)); }
     return v;
   };
+  const arLedig = (x: number, y: number) => { const i = y * W + x; let v = ledigMinne.get(i); if (v === undefined) ledigMinne.set(i, v = ledig(s, x, y, upp)); return v; };
   for (const rot of (stationDef(k)!.w === stationDef(k)!.h ? [0] : [0, 1]) as (0 | 1)[]) {
     const { w, h } = storlek(k, rot);
     for (let y = Math.max(0, y0 - R); y <= Math.min(H - h, y1 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - w, x1 + R); x++) {
-      let d = Infinity, ok = true;
-      for (let j = 0; j < w * h; j++) {
-        const v = rutan(x + j % w, y + Math.floor(j / w));
-        if (Number.isNaN(v)) { ok = false; break; }
-        d = Math.min(d, v);
-      }
-      if (!ok || d < STATION.utkantMin || d > u.till) continue;
+      let d = Infinity;
+      for (let j = 0; j < w * h; j++) d = Math.min(d, ut(x + j % w, y + Math.floor(j / w))); // NaN om marken inte duger
+      if (!(d >= STATION.utkantMin) || d > u.till || !falt.length && !dragVid && u.falt && d < u.avst) continue;
+      // poängen, lägst bäst, före det som är dyrare att pröva: en plats som inte blir bäst behöver inte prövas
+      // komposten (steg 10.2.93): så nära ett fält som möjligt, så att den som bär ut komposten går kort. Bikupan: där draget är
+      // störst, och av två lika den närmare (steg 10.10.16). Latrinen: lika långt från byn som fälten (steg 4.5.4.5), räknat från byns område (steg 6.2.4)
+      const grund = falt.length ? faltAv(x, y) : dragVid ? -dragVid(x, y) + d * 1e-4 : Math.abs(d - (u.falt ? Math.min(u.till, STATION.latrinMal) : u.avst));
+      if (grund + rot * STATION.vriden >= bs) continue;
       const rutor = rutorAv(x, y, w, h);
-      if (!friRunt(s, rutor, false, runtMinne) || arbetar(stationDef(k)) && (!framLand(s, x, y, w, h) || Array.from({ length: w }, (_, i) => g.trees[(y + h) * W + x + i] >= FOREST).some(Boolean))) continue;
-      const vatten = u.vatten && s.hygien ? s.hygien * STATION.latrinVattenPoang * Math.max(0, STATION.latrinVatten - tillVatten(s, x, y, STATION.latrinVatten)) : 0;
-      // komposten (steg 10.2.93): så nära ett fält som möjligt, så att den som bär ut komposten går kort
-      if (falt.length) { const sc = faltAv(x, y) + vatten + rot * STATION.vriden; if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; } continue; }
-      if (dragVid) { const sc = -dragVid(x, y) + d * 1e-4 + rot * STATION.vriden; if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; } continue; } // bikupan: där draget är störst, och av två lika den närmare (steg 10.10.16)
-      if (u.falt && d < u.avst) continue;
-      // latrinen: lika långt från byn som fälten (steg 4.5.4.5), räknat från byns område (steg 6.2.4)
-      const sc = Math.abs(d - (u.falt ? Math.min(u.till, STATION.latrinMal) : u.avst)) + vatten + rot * STATION.vriden;
+      if (!rutor.every(q => arLedig(q.x, q.y)) || !friRunt(s, rutor, false, runtMinne) || arbetar(stationDef(k)) && (!framLand(s, x, y, w, h) || Array.from({ length: w }, (_, i) => g.trees[(y + h) * W + x + i] >= FOREST).some(Boolean))) continue;
+      const vatten = !dragVid && u.vatten && s.hygien ? s.hygien * STATION.latrinVattenPoang * Math.max(0, STATION.latrinVatten - tillVatten(s, x, y, STATION.latrinVatten)) : 0;
+      const sc = grund + vatten + rot * STATION.vriden;
       if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
     }
   }
@@ -1069,7 +1054,7 @@ function siteUte(s: State, k: string, sok: (s: State, k: string) => { x: number;
     const { w, h } = storlek(k, at.rot ?? 0);
     if (rutorAv(at.x, at.y, w, h).every(q => ledig(s, q.x, q.y))) return at;
   }
-  const at = sok(s, k);
+  const at = medFragor(s, () => sok(s, k)); // sökningen ändrar inget i byn
   c.m.set(q, at);
   return at;
 }
@@ -1115,10 +1100,12 @@ function sokUte(s: State, k: string) {
     const { w, h } = storlek(k, rot), R = Math.ceil(STATION.avstand) + 2 + Math.max(w, h);
     if (rot && w === h && !stationDef(k)?.platser) continue; // lika bred som djup: vriden ger samma rutor med sämre poäng (bordets platser vrids däremot)
     for (let y = o.y0 - R; y <= o.y1 + R; y++) for (let x = o.x0 - R; x <= o.x1 + R; x++) {
-      const vagg = far(x, y, rot);
-      if (vagg === undefined) continue;
-      const sc = Math.abs(tillHoljet(s, x + (w - 1) / 2, y + (h - 1) / 2) - STATION.avstand) + rot * STATION.vriden - vagg * STATION.uteVagg;
-      if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
+      // poängen först: det är billigare än att pröva om platsen är fri, och en plats som inte blir bäst behöver inte prövas
+      const sc0 = Math.abs(tillHoljet(s, x + (w - 1) / 2, y + (h - 1) / 2) - STATION.avstand) + rot * STATION.vriden;
+      if (sc0 - 2 * (w + h) * STATION.uteVagg >= bs) continue;
+      let mot = 0; runtOm(s, x, y, w, h, b => { if (b === 'vagg') mot++; });
+      const sc = sc0 - mot * STATION.uteVagg;
+      if (sc < bs && far(x, y, rot) !== undefined) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
     }
   }
   return best;

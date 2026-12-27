@@ -3,6 +3,7 @@ import { handighet, syn } from './halsa';
 import { ageIndex } from './tid';
 import { ACTS, SNABBARE, harYrke } from './handlingar';
 import { Act, HOUR_S, Person, State } from './typer';
+import { iFraga } from './fraga';
 import { foodOf, matSomHaller } from './lager';
 import { balans } from './balans';
 import { RELT } from './relationer';
@@ -68,6 +69,6 @@ export function matPerDygn(s: State) {
   const ppl = living(s), kropp = ppl.length ? ppl.reduce((t, p) => t + kroppensMat(p, s.now), 0) : 24 / KROPP.hungerTim / KROPP.mattar; // en tom by räknas som en vuxen
   return Math.max(kropp, ppl.length * (s.atTakt ?? 0));
 }
-export function foodDays(s: State) { const d = matPerDygn(s); return matSomHaller(s, d / 24) / d; }
+export function foodDays(s: State) { return iFraga(s, 'foodDays', () => { const d = matPerDygn(s); return matSomHaller(s, d / 24) / d; }); }
 // hur många dygn all mat i förrådet skulle räcka om ingen ruttnade: över lyxtaket ger mer mat bara mer som ruttnar (steg 6.2.15)
 export function foodDaysAll(s: State) { return foodOf(s) / matPerDygn(s); }

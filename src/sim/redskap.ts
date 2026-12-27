@@ -6,6 +6,7 @@ import { NARA } from './nara';
 import { kunnaVikt } from './kunna';
 import { clamp, rnd } from './slump';
 import { Act, HOUR, State, Person } from './typer';
+import { iFraga } from './fraga';
 import { ACTS, ACT_LIST, actsOf, laggRedskap, redskapTal, toolRow } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf, iSlag, isFood, isTool, sakNamn } from './saker';
 import { NORMAL, kvOf, nyKvalitet } from './kvalitet';
@@ -289,7 +290,8 @@ export const harAv = (s: State, g: string) => tingOf(s).reduce((a, t) => a + (gr
 export const takAv = (s: State, g: string) => { const v = villAv(s, g); return Math.ceil(Math.max(v, (v - (MINNESMAL[g]?.(s) ?? 0)) * REDSKAP.tak) - 1e-9); };
 // ting i gruppen g som kan ersättas av ett bättre (steg 10.2.74): av ett slag som är mindre värt än det bästa någon i byn kan
 // göra, eller av sämre kvalitet än normal
-export function utbytbara(s: State, g: string) {
+export function utbytbara(s: State, g: string): number { return iFraga(s, `utbytbara ${g}`, () => utbytbaraNu(s, g)); }
+function utbytbaraNu(s: State, g: string) {
   const ks = GORS[g], kan = ks.filter(k => living(s).some(p => canMake(s, p, k)));
   if (!kan.length) return 0;
   const bast = Math.max(...kan.map(k => grundvarde(k)));

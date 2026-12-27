@@ -186,10 +186,10 @@ function villebrad(s: State, p: Person, tk: Task, R: number): Djur[] {
 // rutor (och artens jaktR) som det finns en väg till. Det heliga djuret jagas inte, utom i svält (steg 10.3.15). Samma fråga
 // väljer gruppen hen går till när inget byte är nära: langt = också djuren för långt bort att smyga på (steg 16.3.431)
 function bytet(s: State, p: Person, dj: Djur[], R: number, langt = false): Djur | undefined {
-  const svalt = farorNu(s).svalt, v = new Map<Djur, number>();
+  let svalt: boolean | undefined; const v = new Map<Djur, number>(); // svälten räknas först när ett djur är nära nog: den som är på väg frågar varje steg
   for (const d of dj) {
     const dd = avst(d, p);
-    if (dd >= (langt ? R : Math.min(R, jaktROf(d))) || heligtAvstar(s, p, d.art, svalt)) continue;
+    if (dd >= (langt ? R : Math.min(R, jaktROf(d))) || heligtAvstar(s, p, d.art, svalt ??= farorNu(s).svalt)) continue;
     // det fällda djurets värde, ur artens rad i DJUR: en hare är DJUR.kanin.mat fällt vilt (steg 15.1.131)
     // faran (steg 15.1.223): ett djur som kan vända sig mot jägaren (anfall i FLOCKARTER) är mindre värt att jaga ju starkare det är
     // mot jägaren, i kvadrat, så att den svage (barnet, den gamle) sällan går mot vildsvinet. Ingen åldersgräns: det är kroppen

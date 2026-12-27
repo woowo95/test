@@ -9,6 +9,7 @@ import { brandEllerPaVag, formasAvLera, krukaBrannBrist, krukaBrannUppgift, kruk
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
 import { Act, DAY, HOUR, Person, SEC, State, fragMinne } from './typer';
+import { LAGET, medFragor } from './fraga';
 import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
@@ -25,7 +26,7 @@ import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
 import { nyttVarubruk } from './varubruk';
 import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptRep, receptTill, tasTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
-import { bynsFart, foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, egnaUtanTillbehor, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
+import { bynsFart, foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, villKista, mattaVal, mattaEgen, mattaLust, egnaUtanTillbehor, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
 import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
@@ -784,6 +785,7 @@ export function materialForlust(s: State, k: string, fam: readonly Person[], p: 
 // sparar), och det som går åt i ett projekt utan recept av det projektet (material). Stölden frågar hur illa saken behövs (stjalSak i behov.ts)
 const UTAN_RECEPT = new Map<string, string[]>();
 let vager = false; // en brist som själv frågar vad någon kan få tag i går inte runt
+LAGET.push(() => vager ? 'v' : ''); // (fraga.ts)
 export function sakensVarde(s: State, k: string) {
   if (vager) return 0;
   vager = true;
@@ -809,11 +811,11 @@ const bristRakna = (s: State, k: string) => {
   raknas = true;
   try { const b = Math.round(PROJEKT[k].brist(s) * 1000) / 1000; return b > 0 ? b : 0; } finally { raknas = fore; } // tre decimaler som i sparfilen
 };
-export const bristAlla = (s: State) => {
+export const bristAlla = (s: State) => medFragor(s, () => { // räkningen ändrar inget i byn, så det flera projekt frågar efter räknas en gång
   const brist: Record<string, number> = {};
   for (const k of PROJEKT_LIST) { const b = bristRakna(s, k); if (b > 0) brist[k] = b; }
   return brist;
-};
+});
 // så många ting som tillkommit och försvunnit: ett redskap som gjorts eller gått sönder ändrar bristen och vikten i sin grupp genast, så
 // att nästa av samma sort är värt mindre redan samma timme (steg 16.3.598)
 export const tingV = (s: State) => 2 * (s.nextTing ?? 0) - tingOf(s).length;
@@ -933,8 +935,8 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false, 
     if (l) { const d = sistaVarde(s, k, l, fam, egen ? 0 : om, p), vl = (d.nytta + d.salj) * eldLockar(s, l.u.act) * varnaVikt(s, p, l.u.act); if (vl > 0 && !(best && vl <= best.varde)) best = { k, varde: vl, u: l.u, ...(d.salj > d.nytta ? { salj: true as const } : {}) }; }
     const d = PROJEKT[k], { nytta, salj } = vardeDelar(s, k, fam, egen ? 0 : om, p), v = nytta + salj, mest = salj > nytta ? { salj: true as const } : undefined;
     if (v <= 0 || best && v * Math.max(1, STATIONSELD.brinner) <= best.varde) continue; // (en stationseld som brinner kan höja värdet efteråt, eldLockar)
-    // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medPlatsMinne)
-    const u = medPlatsMinne(() => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
+    // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medFragor)
+    const u = medFragor(s, () => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
     if (u !== undefined) {
       const vf = v * (u ? eldLockar(s, u.act) * varnaVikt(s, p, u.act) : 1); // mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132), och ett träd fälls ogärna av den som drar åt Värna (steg 16.3.323)
       if (!u || best && vf <= best.varde) continue;

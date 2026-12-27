@@ -8,6 +8,7 @@ import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
 import { State, Person, Task, HOUR, DAY, MIN, fragMinne } from './typer';
+import { iFraga } from './fraga';
 import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, pengarSlag, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
@@ -785,7 +786,7 @@ export const BRUK_REDSKAP: BrukRad = {
   behall: (s, p, k) => { const n = ownedKind(s, p, k); return spare(s, p, k) ? n - 1 : n; },
   over: (s, g, k) => spare(s, g, k),
   // byns redskap i gruppen utöver REDSKAPMAL, utan dem som saknar ett (de är skälet till att det säljs till dem och inte till handlaren)
-  byn: (s, k) => { const g = gruppOf(k); if (iGruppen(s, g).length - (REDSKAPMAL[g]?.(s) ?? 0) < 1) return; const t = byFria(s, g).sort((a, b) => +(b.k === k) - +(a.k === k))[0]; return t && { k: t.k, n: 1, t }; },
+  byn: (s, k) => { const g = gruppOf(k); if (iGruppen(s, g).length - (REDSKAPMAL[g]?.(s) ?? 0) < 1) return; const t = [...byFria(s, g)].sort((a, b) => +(b.k === k) - +(a.k === k))[0]; return t && { k: t.k, n: 1, t }; },
   kandidater: (s, p) => {
     const tot = habitTotal(p), ager = new Set<string>();
     for (const t of tingOf(s)) if (t.agare === p.id) ager.add(t.k);
@@ -1121,7 +1122,7 @@ export function personPart(s: State, p: Person): Part {
 // det byn behåller av materialet k när den byter: bufferten i förrådsmålen (villHaAv), utsädet (steg 10.2.32) och det ett system har
 // bruk för (varubruk.ts, steg 16.3.459). Noll: inget i byn behöver det
 const behalla = (s: State, k: string) => Math.max(arMaterial(k) ? villHaAv(s, k) : 0, utsadeKrok.av(s, k), varubruk(s, k));
-export const bynsDel = (s: State, k: string) => Math.max(0, helt(villageAmount(s, k))); // allt som ägs av någon räknas bort (steg 15.1.18)
+export const bynsDel = (s: State, k: string) => iFraga(s, `bynsDel ${k}`, () => Math.max(0, helt(villageAmount(s, k)))); // allt som ägs av någon räknas bort (steg 15.1.18)
 function bynNod(s: State, b: Behov) { let n = 0; for (const j of b.slag) n += amountOf(s, j) * perOf(b, j); return { har: n, behover: living(s).reduce((a, q) => a + b.kvar(s, q), 0) }; }
 // det av slaget k som ägarna i ager har tillsammans, i hela saker: byn, och de delar av budgeten som räknas som byns (budget.ts)
 const delarnas = (s: State, k: string, ager: readonly number[]) => ager.reduce((n, id) => n + (id === BYN ? bynsDel(s, k) : Math.max(0, helt(ownsId(s, id, k)))), 0);
@@ -1136,7 +1137,8 @@ function bynBuffert(s: State, b: Behov, ager = BARA_BYN) {
 // redskapen i gruppen g som byn har, och hur många den vill ha
 const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.halv === undefined && tingNas(s, t));
 // byns egna redskap i gruppen som inte används eller är utlånade
-const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(s, t) && t.krok === undefined);
+const byFria = (s: State, g: string) => iFraga(s, `byFria ${g}`, () => byFriaNu(s, g));
+const byFriaNu = (s: State, g: string): readonly Ting[] => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(s, t) && t.krok === undefined);
 // de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
 // alla = också dem som saknar det för ett annat bruk (plagget, pyntet, instrumentet, behållaren, steg 16.3.459)
 const saknasCache = fragMinne<{ t: number; m: Map<string, number>; alla: Map<string, number> }>();
@@ -1155,7 +1157,7 @@ function saknarGrupp(s: State, g: string, alla = false) {
   return (alla ? c.alla : c.m).get(g) ?? 0;
 }
 // en grupp utan eget mål vill byn inte ha något av: den behövs bara när någon saknar ett (steg 16.3.459)
-export const villGrupp = (s: State, g: string) => REDSKAPMAL[g]?.(s) ?? 0;
+export const villGrupp = (s: State, g: string) => iFraga(s, `villGrupp ${g}`, () => REDSKAPMAL[g]?.(s) ?? 0);
 // hur många av byns lediga redskap i gruppen som är över när var och en som saknar ett fått sitt (granskaren efter 16.3): ett redskap
 // som byn äger används av den som arbetar utan ett eget, så det säljs inte till handlaren medan en bybo saknar det. Målet (REDSKAPMAL)
 // räknar alla redskap i byn, också bybornas egna, och därför prövas båda
@@ -1190,7 +1192,7 @@ export function bynNytta(s: State, k: string): StyckVarde {
   return { ...grund, en: (n, andra) => fattas - n >= 1 - 1e-9 ? Math.max(v, grund.en(n, andra)) : grund.en(n, andra) };
 }
 export const bynKvar = (s: State, k: string, i: number) => bynNytta(s, k).en(-i);
-export const bynBehov = (s: State, k: string) => bynNytta(s, k).en(0);
+export const bynBehov = (s: State, k: string) => iFraga(s, `bynBehov ${k}`, () => bynNytta(s, k).en(0));
 // så många av k som byn tar emot innan det blir över (steg 12.1.48): samma gräns som bynOver säljer från (behalla eller bufferten),
 // så att det som just köpts inte är överskott. Saknar byn saken helt tas minst en. Redskapen köps ett i taget (handel.ts)
 // valt = det som redan valts i samma köp, per behov (steg 12.1.217): det dras från bristen innan nästa slag får sitt antal, som när byn säljer

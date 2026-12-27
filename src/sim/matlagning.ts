@@ -6,6 +6,7 @@ import { eldTid } from './kruka';
 import { eldById, eldForst, eldXY, eldarOf, narmasteEld } from './eld';
 import { matAvstar } from './kultlatt';
 import { DAY, Fire, HOUR, MIN, SEC, Person, State, Task } from './typer';
+import { iFraga } from './fraga';
 import type { Act } from './handlingar';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
@@ -558,12 +559,13 @@ export const syraVill = (s: State, blir: string, n: number) => { const r = SYRAS
 export const saltVill = (s: State, blir: string) => { const rader = saltRader().filter(r => r.blir === blir); if (!rader.length) return 0; const g = saltRecept(rader[0]).ger; return amountOf(s, blir) + Math.floor(overskottTill(s, 'salt', rader.map(r => r.ra)) / g) * g; };
 // rätterna i förrådet och i krukorna, i mat (steg 10.2.11): mot det byn äter
 const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0) + kokarNu(s).reduce((n, t) => n + (t.kok!.vatska || t.kok!.syr ? 0 : t.kok!.n), 0);
-const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
+const ratterBehovs = (s: State) => iFraga(s, 'ratterBehovs', () => rattMat(s) < matPerDygn(s) * KOK.dygn);
 // hur stor del av rätterna som fattas (0 till 1): i arbetet åt en servering mot kunderna den väntar på ett dygn (servera i
 // foretag.ts, med hens rätter i krukorna, steg 16.3.239), annars byns som helhet. För ägaren själv det största av de två (steg 16.3.440)
 export const serveraBrist = (s: State, p: Person): number => arbetarAt(p) === undefined && ratterBehovs(s) ? 1 : kundBrist(s, p);
 // bristen mot kunderna i serveringen, hos den p arbetar åt eller hos p själv
-export function kundBrist(s: State, p: Person): number {
+export function kundBrist(s: State, p: Person): number { return iFraga(s, `kundBrist${p.id}`, () => kundBristNu(s, p)); }
+function kundBristNu(s: State, p: Person): number {
   if (!s.foretag?.length) return 0;
   const ag = agareFor(p), { har, vill } = RATT_SAKER.map(k => saljKrok.servera(s, ag, k)).reduce((a, b) => b.vill > a.vill ? b : a, { har: 0, vill: 0 });
   return vill > 0 ? clamp(1 - har / (vill * KOK.dygn), 0, 1) : 0;

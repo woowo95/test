@@ -107,6 +107,7 @@ import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
 import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, State, T, Task, W, inMap, SEC, fragMinne } from './typer';
+import { fragaAndrad, iFraga, medFragor } from './fraga';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
@@ -1300,7 +1301,8 @@ const POANGRADER = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [n, A
 // (arbetarI i kassa.ts); är den mer värd så görs den åt hen (tj)
 // slag = det raden med en chans dragit, v = det raden valde, när den vägts om för omvägen till facklan (steg 16.3.206)
 interface Vagd { r: Arbete; x: number; sc: number; tj?: Tjanst; slag?: number; v?: Val }
-function vinnare(c: Ctx, rader: Arbete[]): Vagd[] {
+function vinnare(c: Ctx, rader: Arbete[]): Vagd[] { return medFragor(c.s, () => vinnareNu(c, rader)); } // poängen ändrar inget i byn, så det flera rader frågar efter räknas en gång
+function vinnareNu(c: Ctx, rader: Arbete[]): Vagd[] {
   const ut: Vagd[] = [];
   let ledig = false;
   for (const r of rader) {
@@ -1327,7 +1329,7 @@ function toaVal(s: State, p: Person, v: Val, why: string) {
   return true;
 }
 // valet tillbaka till det det var före en rad som inte blev av
-function aterVal(v: Val, v0: Val) { for (const k in v) delete (v as unknown as Record<string, unknown>)[k]; Object.assign(v, v0); }
+function aterVal(s: State, v: Val, v0: Val) { fragaAndrad(s); /* raden kan ha ändrat något på vägen, så nästa rad frågar byn på nytt */ for (const k in v) delete (v as unknown as Record<string, unknown>)[k]; Object.assign(v, v0); }
 // omvägen till facklan och elden i valet på natten (steg 16.3.206): ett arbete ger lika mycket men tar längre tid, så poängen
 // gångras med tiden utan omvägen (vägen dit och arbetet) delad med tiden med den. 1 utan omväg (på dagen, i ljuset, med en tänd fackla)
 function omvagVikt({ s, p, v }: { s: State; p: Person; v: Val }) {
@@ -1364,18 +1366,20 @@ function valjTask(s: State, p: Person) {
   const galler = (r: Arbete) => radGaller(s, r, a, nar); // villkoren på raden (steg 6.1.12)
   // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde ligger i byn och är ljus; annars är valet
   // ogjort. Skenet når ut i skogsbrynet, men ingen jagar eller hämtar ute på natten (Natten i byn, steg 16.1.140)
-  const prova = (r: Arbete, tj?: Tjanst) => {
+  // en rad som inte blev av kan ha ändrat något på vägen (tagit ett vapen, börjat en match), så de nästa frågar byn på nytt
+  const prova = (r: Arbete, tj?: Tjanst) => { const blev = provaRad(r, tj); if (!blev) fragaAndrad(s); return blev; };
+  const provaRad = (r: Arbete, tj?: Tjanst) => {
     const gor = () => tj ? iTjanst(p, tj, () => r.prova(tjanstCtx(c))) && atAgaren(v, tj) : r.prova(c);
     const v0 = { ...v };
     if (!gor()) return false;
     // finns ingen väg till platsen raden valde är valet ogjort (steg 16.3.494): gången hade avbrutit det genast (gangKrok i gang.ts)
-    if (v.spot && !gangKrok.nar(s, p, v, freeNear(s, v.spot.x, v.spot.y))) { aterVal(v, v0); count(s, 'ingenVagDit'); return false; }
+    if (v.spot && !gangKrok.nar(s, p, v, freeNear(s, v.spot.x, v.spot.y))) { aterVal(s, v, v0); count(s, 'ingenVagDit'); return false; }
     // och får hen ta det arbetet ska hämta (steg 16.3.571)? Samma fråga till varje rad, vilken handling det än är; åt ett företag är det ägarens
-    if (!iTjanst(p, tj, () => kanHamtas(s, p, { ...v, phase: 'go', tx: p.x, ty: p.y, until: s.now + v.dur, carry: 0 } as unknown as Task))) { aterVal(v, v0); count(s, 'valUtanMaterial'); count(s, `valUtanMaterial_${r.id}`); return false; }
+    if (!iTjanst(p, tj, () => kanHamtas(s, p, { ...v, phase: 'go', tx: p.x, ty: p.y, until: s.now + v.dur, carry: 0 } as unknown as Task))) { aterVal(s, v, v0); count(s, 'valUtanMaterial'); count(s, `valUtanMaterial_${r.id}`); return false; }
     if (light || !r.inne) return true;
     const sp = v.spot ?? spotFor(s, v.act, p);
     if (!iNaturen(v.act) && nattPlats(s, p, sp)) { v.spot = sp; return true; }
-    aterVal(v, v0); count(s, 'nattMorkt');
+    aterVal(s, v, v0); count(s, 'nattMorkt');
     return false;
   };
   const forsok = (rader: readonly Arbete[]) => {
@@ -1391,11 +1395,11 @@ function valjTask(s: State, p: Person) {
           if (w.vila) break;
           const slag = w.chans && !(pass && w.pass === pass) ? k.slag ??= rnd(s, 'val', p) : -1;
           if (!(slag < k.sc)) continue;
-          if (k.v) aterVal(v, k.v); else if (!prova(w, k.tj)) continue;
+          if (k.v) aterVal(s, v, k.v); else if (!prova(w, k.tj)) continue;
           const f = k.v ? 1 : omvagVikt(c); // omvägen till facklan (steg 16.3.206)
           if (f < 1) { // raden vägs om bland dem som är kvar
             k.x *= f; k.sc *= f; k.v = { ...v };
-            if (!(slag < k.sc) || ko.length && ko[0]!.x > k.x) { aterVal(v, v0); const i = ko.findIndex(q => q.x <= k.x); ko.splice(i < 0 ? ko.length : i, 0, k); continue; }
+            if (!(slag < k.sc) || ko.length && ko[0]!.x > k.x) { aterVal(s, v, v0); const i = ko.findIndex(q => q.x <= k.x); ko.splice(i < 0 ? ko.length : i, 0, k); continue; }
           }
           rad = w; poang = k.sc; return true;
         } // vinner fritiden görs inget sämre på nivån; en rad med chans tas med chansen poängen (Rädda), utom ett pass som pågår (steg 16.3.317)
@@ -1407,14 +1411,15 @@ function valjTask(s: State, p: Person) {
       // en rad utan poäng tas alltid, och med omvägen till facklan med chansen omvagVikt; på en nivå med fast ordning (NIVA_FAST)
       // vägs den inte mot något annat, och fritiden har vägt sina rader själv
       const f = r.vager || NIVA_FAST[r.niva] ? 1 : omvagVikt(c);
-      if (f < 1 && rnd(s, 'val', p) >= f) { aterVal(v, v0); continue; }
+      if (f < 1 && rnd(s, 'val', p) >= f) { aterVal(s, v, v0); continue; }
       rad = r; poang = r.niva >= 5 && r.niva <= 8 ? 1 : 0; return true;
     }
     return false;
   };
   // den som håller på med ett pass (vaktpasset) fortsätter med det, och bara Fara och Nöd går före; är passet slut väljs som vanligt
   const pass = p.task && PASS.has(p.task.act) ? p.task.act : undefined;
-  if (!pass || !forsok(ARBETEN.filter(r => r.niva <= 2 || r.pass === pass))) forsok(pass ? ARBETEN.filter(r => r.niva > 2) : ARBETEN);
+  // hela valet är en enda fråga (fraga.ts): raderna frågar byn, och uppgiften sätts först när valet är gjort
+  medFragor(s, () => { if (!pass || !forsok(ARBETEN.filter(r => r.niva <= 2 || r.pass === pass))) forsok(pass ? ARBETEN.filter(r => r.niva > 2) : ARBETEN); });
   poang = v.poang ?? poang;
   if (rad) pabudBrott(s, p, rad.id); // det ett påbud säger inte om (steg 15.4.3)
   // buden (steg 8.6.8): den troende låter bli det som är förbjudet och vilar på vilodagen. Svält och kyla går före, men kostar
@@ -1525,7 +1530,7 @@ function dag(c: Ctx): Dag {
   if (c.d) return c.d;
   const { s, p, lazy } = c, fara = faror(c), beh = arbBehov(s); // målen och arbetarna, en gång i timmen, före det som frågar lyxtaket
   const fd = r3(foodDays(s)), wd = r3(woodDays(s)), /* det som ligger i förrådet nu (steg 16.3.480) */ ai = ageIndex(s), tot = habitTotal(p);
-  const w = bestWork(s, p, fd, wd, ai, tot, fara);
+  const w = medFragor(s, () => bestWork(s, p, fd, wd, ai, tot, fara)); // vägningen ändrar inget i byn
   // bygget (raden bygga på nivå 7) dämpas när hungern är en fara (byggDampning);
   // hur akut byn behöver arbete kommer ur maten och veden (steg 12.1.74)
   const job = buildJob(s, p);
@@ -1772,7 +1777,8 @@ function somMat(ut: Record<string, number>, k: string, n: number) {
 // Det som hämtats ur förrådet till ett arbete är inte på väg in. Den som flyttar högar (fältet flyttar) har det hen bär på väg in: det som
 // lyftes i förrådet räknas som det räknades där, så att förrådet inte ser mindre ut medan högen flyttas (steg 16.3.578)
 const INGET: Record<string, number> = {};
-function pavagHos(s: State, q: Person, barBara = false): Record<string, number> {
+function pavagHos(s: State, q: Person, barBara = false): Record<string, number> { return iFraga(s, `pavag${q.id}${barBara ? 'b' : ''}`, () => pavagHosNu(s, q, barBara)); }
+function pavagHosNu(s: State, q: Person, barBara: boolean): Record<string, number> {
   const t = q.task, d = t && ACTS[t.act];
   if (!t || !d || !(d.behov || d.arbete && d.ger || d.flyttar) || t.hamta || t.hamtad || t.site) return INGET;
   const bar = loadOf(t); if (t.urForradet) return bar;
@@ -1796,7 +1802,8 @@ const anar = (s: State, p: Person) => p.varsel ? varselSamla(s, p) : 0;
 const underByns = (s: State, p: Person, k: Resurs, bar = 0) => { const R = FORRADSMAL[k], a = s.delning?.andel ?? 1; return r3(R.haller(s)) * R.bynsAndel(s) + bar * a < buffert(s, k, anar(s, p)) * a; };
 // det som är på väg in av resursen k (pavagIn), i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller); barBara =
 // bara det de redan bär (turenFyllt)
-function pavagDygn(s: State, p: Person, k: Resurs, barBara = false) {
+function pavagDygn(s: State, p: Person, k: Resurs, barBara = false) { return iFraga(s, `pavagDygn${p.id} ${k}${barBara ? ' b' : ''}`, () => pavagDygnNu(s, p, k, barBara)); }
+function pavagDygnNu(s: State, p: Person, k: Resurs, barBara: boolean) {
   return pavagIn(s, p, h => iResurs(k, h), barBara) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 }
 const iResurs = (k: Resurs, h: Record<string, number>) => { const { slag, per } = FORRADSMAL[k].behov(); let n = 0; for (const j in h) if (slag.includes(j)) n += h[j]! * (per?.[j] ?? 1); return n; };
@@ -1815,8 +1822,9 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
   if (k && arMaterial(k)) ut.push({ id: k, har: amountOf(s, k) + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) });
   const ger = k ?? ACTS[t.act].ger, r = (k ? undefined : ACTS[t.act].behov) ?? (ger ? ocksaResurs(s, ger) : undefined);
   if (!r) return ut;
-  const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), har = FORRADSMAL[r].nu(s) + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
-  const nu = FORRADSMAL[r].nu(s), en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
+  const dygnNu = iFraga(s, `nu ${r}`, () => FORRADSMAL[r].nu(s));
+  const per = Math.max(1e-9, iFraga(s, `per ${r}`, () => FORRADSMAL[r].perDygn(s))), har = dygnNu + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
+  const nu = dygnNu, en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
   // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger, och det p äter direkt (steg 16.3.593).
   // Det frågas bara av arbetet vid en plats (resurs), där slaget är känt när turen väljs: veden blir grenar, ved eller torv efter redskapet (withTools)
   if (underByns(s, p, r, har - nu + burna) || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
@@ -1824,7 +1832,7 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
     if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at });
     return ut;
   }
-  ut.push({ ...matt, tak: Math.min(lyxtak(s, r, anar(s, p)), platsNu(s, r)) });
+  ut.push({ ...matt, tak: Math.min(lyxtak(s, r, anar(s, p)), iFraga(s, `platsNu ${r}`, () => platsNu(s, r))) });
   return ut;
 }
 // så fullt räknar den som väljer turen med att förrådet blir, med det de andra har på väg in (fyller i uppgiften). Avrundat uppåt, för
@@ -1837,7 +1845,7 @@ const raknarMed = (s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>) => Obje
 // teknik, ett bygge, tändmaterialet) går sitt pass ut
 export function turenFyllt(s: State, p: Person, t: Task) {
   const f = t.fyller; if (!f) return false;
-  return fyllmatt(s, p, t, pavagHos(s, p, true), true).some(m => {
+  return medFragor(s, () => fyllmatt(s, p, t, pavagHos(s, p, true), true)).some(m => {
     const harEn = m.bar > 0 && m.bar >= m.en - 1e-9;
     return m.har + m.bar + m.en > (harEn ? m.tak : Math.max(m.tak, (f[m.id] ?? 0) + m.en)) + 1e-9;
   });
@@ -1869,7 +1877,8 @@ export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.
 // under den och sjunker över den mjukt mot byns del av lyxtaket (resursKvar), gånger omtanken om byn (steg 10.5.2). Familjen har
 // sin för det den äger (radens famDygn), resten gånger radens egenFull, wFam växer
 // under den och är noll över den. dygn = förrådets dygn, mer = p:s aning om en hård vinter
-export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number) {
+export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number) { return iFraga(s, `jag${p.id} ${k} ${dygn} ${mer}`, () => jagViktNu(s, p, k, dygn, mer)); }
+function jagViktNu(s: State, p: Person, k: Resurs, dygn: number, mer: number) {
   const R: Forradsmal = FORRADSMAL[k], delas = s.delning?.andel ?? 1, b = buffert(s, k, mer);
   const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;
   // det de andra har på väg in (steg 16.3.480). Fyller det de redan bär bufferten behövs ingen fler, och då räknas också det de är ute efter,
@@ -2410,7 +2419,7 @@ function leisure(s: State, p: Person, v: Val, a: number, natt: boolean, u = 0, l
       // att vikten i dragningen blir vikten gånger den
       const f = omvagVikt(c);
       if (f >= 1 || rnd(s, 'val', p) < f) { if (rader[i]!.verk) v.poang = w[i]; return; }
-      aterVal(v, v0); continue;
+      aterVal(s, v, v0); continue;
     }
     w[i] = 0;
   }

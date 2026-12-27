@@ -33,7 +33,7 @@ export const stenTillPlan = (s: State) => Object.values(STENBEHOV).reduce((a, f)
 const stenhogar = (s: State) => (s.stackar ?? []).filter(q => q.k === 'byggsten');
 const stenarPa = (s: State, x: number, y: number) => stenhogar(s).filter(q => q.x === x && q.y === y).reduce((a, q) => a + q.n, 0);
 // rutan närmast byns mitt som är land intill berget och har plats för en sten till i högen (en gång i projektvalet)
-export const bergPlats = (s: State) => iPlatsMinne('byggsten', () => narmastBerg(s));
+export const bergPlats = (s: State) => iPlatsMinne(s, 'byggsten', () => narmastBerg(s));
 // svaret sparas tills det som avgör det ändras: marken (tiles är en ny lista när vattnet ändras), byns mitt och storlek och
 // byggstenarna som ligger framme. Byggplanen frågar om varje vägg i varje ritning, och utan minnet letades berget igenom varje gång
 const bergMinne = new WeakMap<State, { t: ArrayLike<number>; key: string; ut: { x: number; y: number } | undefined }>();

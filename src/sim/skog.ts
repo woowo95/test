@@ -6,12 +6,13 @@ import { bynsMitt, utanforByn } from './omrade';
 import { freeTools, ledigtTing } from './agande';
 import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
-import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
+import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFulltFor, overflow, type Zone } from './lager';
 import { arbetsRuta, groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
 import { Act, DAY, H, HOUR, HOUR_S, Person, SEC, State, Stock, Task, W, inMap } from './typer';
+import { iFraga } from './fraga';
 import { bitAt, bitsOf, housesOf, iHusRek, type Rek } from './byggnad';
 import { ACTS, SNABBARE, redskapTal } from './handlingar';
 import { workRate } from './ekonomi';
@@ -329,7 +330,9 @@ export function skaGravas(s: State) {
 // inte får plats någon annanstans men får ligga här (lagerFullt); i ett gångstråk är det den del av stråken som har stubbar
 // (strakBrist, som slyet, steg 16.3.278). tur = rutor som stubben väntar efter de andra: när bara stråket gör att den ska bort går
 // rutan framför en dörr före resten av stråket. En stubbe som inte står i vägen för något har ingen brist
-export function stubbHinder(s: State): { k: { x: number; y: number }; b: number; tur: number }[] {
+interface StubbHinder { k: { x: number; y: number }; b: number; tur: number }
+export function stubbHinder(s: State): readonly StubbHinder[] { return iFraga(s, 'stubbHinder', () => stubbHinderNu(s)); }
+function stubbHinderNu(s: State): StubbHinder[] {
   const kvar = skaGravas(s);
   if (!kvar.length) return [];
   const g = groundOf(s), strak = straken(s).ruta, falt = new Set<number>(), lagerB = new Map<Zone, number>();
@@ -337,7 +340,7 @@ export function stubbHinder(s: State): { k: { x: number; y: number }; b: number;
   let hb: Map<number, number> | undefined, fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
   const lagret = (z: Zone) => {
     let b = lagerB.get(z);
-    if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(k => lagerFullt(s, k)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
+    if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(lagerFulltFor(s)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
     return b;
   };
   return kvar.map(k => {

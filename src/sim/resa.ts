@@ -33,6 +33,7 @@
 // som personen genom ett prisminne (`kannerPris` i minne.ts) tror är billigare i målbyn än hemma (`byPaslag`), för byns
 // silver och den väntade försäljningen; silvret följer med bland varorna, och `radBesok` köper det med radens pris och
 // tillgång.
+import { fragaAndrad } from './fraga';
 import { balans } from './balans';
 import { TIMMINNEN } from './timminne';
 import { LandmarkId } from './landmarken';
@@ -701,7 +702,9 @@ function karlBehovs(s: State, karl: Record<string, number>, har: (k: string) => 
     if (varde <= 0) continue;
     const m = fattas <= 0 ? karl[k]! : (isTool(k) ? tingOf(s).filter(g => g.k === k).length : Math.floor(amountOf(s, k) + 1e-9)) + fattas * Math.min(1, varde / Math.max(1e-9, fattas * grundvarde(k))), w = fattas > 0 ? perDygn : 0;
     const b = s.karlBehov = (s.karlBehov ?? []).filter(([t]) => t > s.now - DAY), sist = b.find(x => x[2] === k && x[0] > s.now - HOUR);
+    if (sist && sist[1] >= m && sist[3] >= w) continue;
     if (sist) { sist[1] = Math.max(sist[1], m); sist[3] = Math.max(sist[3], w); } else b.push([s.now, m, k, w]); // en rad i timmen: det största
+    fragaAndrad(s); // byn vill ha fler: valet som pågår frågar om
   }
 }
 
@@ -2006,7 +2009,8 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
     // saknar, inget när den ändå inte skulle bli av. Bara den som väljer väger resan: en fråga om den ger byn inget behov (visning i typer.ts)
     if (!visning.pa && matSaknas > 0) {
       const b = s.resMatBehov = (s.resMatBehov ?? []).filter(([t]) => t > s.now - DAY), m = matSaknas * Math.min(1, netto / Math.max(1e-9, matSaknas / matPerResenar() / n * RESA.hungerKost)), sist = b[b.length - 1];
-      if (sist && sist[0] > s.now - HOUR) sist[1] = Math.max(sist[1], m); else b.push([s.now, m]); // en rad i timmen: det största
+      const samma = !!sist && sist[0] > s.now - HOUR;
+      if (!samma || sist[1] < m) { if (samma) sist[1] = m; else b.push([s.now, m]); fragaAndrad(s); } // en rad i timmen: det största, och valet som pågår frågar om
     }
     if (!visning.pa && karlHjalper()) karlBehovs(s, karl, far, netto / dygn, netto); // och av behållare för vattnet (steg 16.3.557)
     if (bas > 0) ut.push({ mal: q.nr, namn: q.namn, skal, varde: Math.round(varde * 10) / 10, dygn: dygnR, fara: Math.round(fara * 1000) / 1000, varor, kop, ...(uid !== undefined ? { uppdrag: uid } : {}), bas, d: dygn });

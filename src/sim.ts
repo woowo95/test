@@ -164,6 +164,7 @@ export * from './sim/utrustning';
 export * from './sim/egendom';
 export * from './sim/behov';
 export * from './sim/lager';
+export * from './sim/fraga';
 export * from './sim/omrade';
 export * from './sim/strak';
 export * from './sim/plats';

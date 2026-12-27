@@ -20,6 +20,7 @@ import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne } from './typer';
+import { LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
@@ -258,7 +259,7 @@ export const tidy = (s: State) => { s.stackar = stacksOf(s).filter(harNagot); ch
 // ---------- summorna ----------
 // Summorna räknas om när en stack ändrats. Allt som ändrar en stack anropar changed (bygg.ts när ett hus flyttar en stack),
 // som glömmer summorna
-export const changed = (s: State) => { summor.delete(s); lagerV++; };
+export const changed = (s: State) => { summor.delete(s); lagerV++; fragaAndrad(s); };
 let lagerV = 0; // ökar varje gång en stack ändrats (slagen inom räckhåll, slagFinns)
 // talet som ökar varje gång en stack ändrats, för den som sparar något ur stackarna (rövarens platser, steg 15.1.176)
 export const lagerVersion = () => lagerV;
@@ -329,7 +330,15 @@ export function lagerVakt(s: State) {
 // stored, slagFinns), hämtningen, bärandet och platsen där något läggs frågar alla här. Kartan räknas om när vattnet, isen, väggarna,
 // stationerna eller lägrets mitt ändras (vattnet ändrar byggV, touch i byggnad.ts)
 const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; is: boolean; nas: Uint8Array; solid: Uint8Array; v: Uint8Array }>();
+let narFraga = 0, narSvar: Uint8Array | undefined; // kartan medan samma fråga pågår (fraga.ts)
 function narKarta(s: State): Uint8Array {
+  const nr = fragaNr(s);
+  if (nr && nr === narFraga) return fragaKoll('det som går att nå', narSvar!, () => narKartaNu(s));
+  const v = narKartaNu(s);
+  if (nr) { narFraga = nr; narSvar = v; }
+  return v;
+}
+function narKartaNu(s: State): Uint8Array {
   const f = lagretsMitt(s), r = stationRutor(s).n, b = s.byggV ?? 0, vt = vattenNu(s), is = isKost(s) !== undefined;
   let c = narKartor.get(s);
   if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y || c.is !== is) {
@@ -360,6 +369,7 @@ function narSumma(s: State): Summa {
   if (!v) return av;
   const c = narSummor.get(s);
   if (c && c.av === av && c.v === v) return c.ny;
+  const na = (_s: State, a: Stack) => v[key(Math.floor(a.x), Math.floor(a.y))]! > 0; // kartan är redan hämtad
   if (av.lagrade.every(a => na(s, a)) && av.ute.every(a => na(s, a))) { narSummor.set(s, { av, v, ny: av }); return av; } // allt går att nå, som nästan alltid
   const ny: Summa = { st: av.st, n: {}, w: {}, ag: new Map(), lagrade: av.lagrade.filter(a => na(s, a)), ute: av.ute.filter(a => na(s, a)), finns: new Set(), per: new Map() };
   for (const [k, l] of av.per) { const m = l.filter(a => na(s, a)); if (!m.length) continue; ny.per.set(k, m); ny.finns.add(k); if (m.some(a => a.dold)) ny.finns.add(DOLD_I[k]); }
@@ -373,6 +383,7 @@ function narSumma(s: State): Summa {
 function agOf(s: State, k: string) {
   if (nara) { let d: Del | undefined; for (const a of stackarAv(s, k)) if (a.ag && nas(s, a)) addDel(d ??= {}, a.ag); return d; } // i räckhåll (delarna är hela saker per ägare: ordningen spelar ingen roll)
   const c = narSumma(s);
+  if (!c.per.has(k)) return undefined; // ingen stack av slaget, varken i lagret eller vid arbetet: ingen äger något av det
   // första frågan efter att summorna räknats om går igenom stackarna en gång för alla slag (förut en gång per slag som frågades);
   // varje slag läggs ihop i stackarnas ordning som förut
   if (!c.agKlar) {
@@ -989,6 +1000,7 @@ export function slagFinns(s: State, k: string) {
 // det som väljs och planeras (valet av arbete, vad som ska hämtas och var) ser hela förrådet, också mitt i ett arbete
 // (vid: platsen för arbetet, där det som burits dit i flera vändor ligger utanför lagret: det räknas med, hamtning.ts)
 let vidPlats: { x: number; y: number } | undefined;
+LAGET.push(() => nara || vidPlats || aven ? undefined : ''); // i räckhåll, vid ett arbete och med det under vattnet är en annan fråga (fraga.ts)
 export function iHelaForradet<T>(f: () => T, vid?: { x: number; y: number }): T { const f0 = nara, v0 = vidPlats; nara = undefined; vidPlats = vid; try { return f(); } finally { nara = f0; vidPlats = v0; } }
 const vidArbetetStackar = (s: State, k: string) => { const g = lagerRutor(s); return stackarAv(s, k).filter(a => !lagradI(s, g, a.x, a.y) && iRackvidd(vidPlats!, a) && na(s, a)); };
 const vidArbetet = (s: State, k: string) => { let n = 0; for (const a of vidArbetetStackar(s, k)) n += a.n; return n; };
@@ -1547,7 +1559,7 @@ export const utanForlustNu = (s: State) => s.utanPlats?.f ?? 0;
 const sparrad = (s: State, z: Zone, x: number, y: number, tradLedigt = false) => (!tradLedigt && (z.rojs && groundOf(s).trees[key(x, y)] >= FOREST || arBuske(groundOf(s), key(x, y)))) || stubbeOn(s, x, y);
 export const lagerFullt = (s: State, k: string) => lagerFulltFor(s)(k);
 // samma fråga för många slag i rad medan inget flyttas: varje lagerplats räknas en gång och varje slag en gång
-function lagerFulltFor(s: State) {
+export function lagerFulltFor(s: State) {
   const zs = zonesOf(s), upptagen = upptagnaRutor(things(s)), ledig = new Map<Zone, boolean>(), svar = new Map<string, boolean>();
   const harLedig = (z: Zone) => { let v = ledig.get(z); if (v === undefined) ledig.set(z, v = ledigaI(s, z, upptagen, true) > 0); return v; };
   return (k: string) => { let v = svar.get(k); if (v === undefined) svar.set(k, v = !zs.some(z => allows(z, k) && harLedig(z))); return v; };
@@ -2041,7 +2053,8 @@ function tillBygge(s: State) {
 }
 // det som ligger utanför förrådet och ska bäras in, per slag (steg 16.3.578): det byn vill ha in (villHaIn) och har plats för (inneSpot)
 // och som går att nå (garAttNa, och inte i sjön eller i en vägg), utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
-export function attBaraIn(s: State): Record<string, number> {
+export function attBaraIn(s: State): Record<string, number> { return iFraga(s, 'attBaraIn', () => attBaraInNu(s)); }
+function attBaraInNu(s: State): Record<string, number> {
   const ut: Record<string, number> = {}, ute = narSumma(s).ute; if (!ute.length) return ut;
   const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(); let occ: Occ | undefined;
   const hamtas = living(s).flatMap(p => p.task ? kastHamtar(p.task) : []);

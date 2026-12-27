@@ -32,6 +32,7 @@ import { PROJEKT_TAL, receptKostnad } from './projekt';
 import { ARBETE, formogenheter, grundvarde, husVarde, rikedom, varuVarde } from './varde';
 import { BYGG, VAGGVAL, forbKvar, tillbaka, tramat } from './bygg';
 import { DAY, GRANNAR4, H, HOUR, Person, State, T, W, inMap } from './typer';
+import { iFraga } from './fraga';
 import { underMinnet } from './sjo';
 import { balans } from './balans';
 import { betalVaror, bynPart, genomfor, personPart } from './behov';
@@ -811,12 +812,12 @@ function mellanvaggar(s: State, h: Hus, r: Rum, st: ReturnType<typeof stationRut
   return ut;
 }
 // hemmen blir finare (steg 10.2.69): hur mycket familjen har över (det den äger mot byns median per person och PLAN.hemRik, 0 till 2) och hur många rum huset har
-export const hemOverskott = (s: State, ag: number) => {
+export const hemOverskott = (s: State, ag: number) => iFraga(s, `hemOverskott${ag}`, () => {
   const f = formogenheter(s).egen, fam = familjOf(s, ag), alla = [...f.values()].sort((x, y) => x - y), med = alla.length ? alla[Math.floor(alla.length / 2)]! : 0;
   const hus = housesOf(s).reduce((n, h) => n + (h.ag !== undefined && fam.some(q => q.id === h.ag) ? husVarde(s, h) : 0), 0); // huset de har räknas inte som överskott
   const per = (fam.reduce((n, q) => n + (f.get(q.id) ?? 0), 0) - hus) / Math.max(1, fam.length);
   return med > 0 ? Math.min(2, Math.max(0, (per / med - 1) / (PLAN.hemRik - 1))) : 0;
-};
+});
 const rikUt: AtgardDef = {
   namn: 'Bygga ut åt den rika', steg: 1,
   foresla: (s, b, okAt) => {

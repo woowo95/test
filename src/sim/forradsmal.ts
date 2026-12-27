@@ -70,6 +70,7 @@ import { faltOf } from './odling';
 import { saltVill, syraVill, torkBrist } from './matlagning';
 import { saltRader } from './recept';
 import { DAY, Person, State, Stock, WEEK } from './typer';
+import { iFraga } from './fraga';
 import { TILLVERKA, TillverkDef } from './tillverka';
 import { malKrok } from './malnlatt';
 import { protesVill } from './protes';
@@ -455,7 +456,8 @@ export const fangKrokForrad = { krukor: (_s: State) => 0 };
 export const vatskeKrukKrok = { krukor: (_s: State) => 0 };
 // lerkrukorna byn vill ha utan att något arbete saknat en: de som vill ha en som pynt (lusten efter en till avtar, steg 10.2.43), en
 // stor till varje fängelse som saknar en (steg 16.1.155) och de som vätskorna i förrådet behöver
-export const krukGrund = (s: State) => Math.round(living(s).reduce((n, p) => n + (villPynt(s, p, 'kruka') ? pyntLust(s, p) : 0), 0)) + fangKrokForrad.krukor(s) + vatskeKrukKrok.krukor(s);
+export const krukGrund = (s: State) => iFraga(s, 'krukGrund', () => krukGrundNu(s));
+const krukGrundNu = (s: State) => Math.round(living(s).reduce((n, p) => n + (villPynt(s, p, 'kruka') ? pyntLust(s, p) : 0), 0)) + fangKrokForrad.krukor(s) + vatskeKrukKrok.krukor(s);
 const ortkokKan = (s: State) => living(s).some(p => (p.tek?.ortkok ?? 0) >= 1); // någon kan koka i örtköket (steg 9.4.14)
 // hoten byn mött (steg 10.2.75): strider de senaste VILLTAL.hotDygn dygnen (inte leken och brottningen, som inget hot är), och rövare, vargar eller björnen nära nu (0 till 1)
 export function hotNu(s: State) {
@@ -543,7 +545,7 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
 // som materialen, så att byn har så många extra som går åt på materialDygn dygn
 const redskapBuffert = (s: State, g: string) => Math.ceil((s.forbruk?.['@' + g] ?? 0) / FORRAD.forbrukDygn * FORRAD.materialDygn - 1e-9);
 // hur många byn vill ha av gruppen g: de som används och de som går åt (bara när byn vill ha något av gruppen)
-export const villAv = (s: State, g: string) => { const n = REDSKAPMAL[g](s); return n > 0 ? n + redskapBuffert(s, g) : 0; };
+export const villAv = (s: State, g: string) => iFraga(s, `villAv ${g}`, () => { const n = REDSKAPMAL[g](s); return n > 0 ? n + redskapBuffert(s, g) : 0; });
 // hur många byn vill ha av det tillverkade (tillverka.ts): materialen efter förbrukningen, det andra efter radens tal
 export const tillverkVill = (s: State, d: TillverkDef) => arMaterial(d.ger) ? villHaAv(s, d.ger) : TILLVERKVILL[d.ger]?.(s) ?? d.vill;
 // det tillverkade vars antal räknas ur byn och inte är ett fast tal i TILLVERKA

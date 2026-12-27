@@ -25,6 +25,7 @@ import { gastLever } from '../sim/gast';
 import { radVakt } from '../sim/rad';
 import { vacktLarm } from '../sim/vackt';
 import { LAGERKOLL, lagerVakt } from '../sim/lager';
+import { FRAGEKOLL } from '../sim/fraga';
 import { kronikaKat } from '../sim/historik';
 import { DODSORSAKER } from '../sim/liv';
 import { gangLangsam, gangVakt } from '../sim/gang';
@@ -83,6 +84,8 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   // den väckta byn stämmer med sin rad när den är byggd (steg 16.3.273)
   vacktLarm.lyss = (typ, text) => larm(typ, () => text);
   const lagerkoll0 = { pa: LAGERKOLL.pa, n: LAGERKOLL.n }; // ställs tillbaka sist, så att ett scenario som kör en by inte lämnar vakten på
+  const fragekoll0 = { pa: FRAGEKOLL.pa, n: FRAGEKOLL.n, var: FRAGEKOLL.var };
+  Object.assign(FRAGEKOLL, { pa: true, var: 256 }); FRAGEKOLL.fel.length = 0; // frågeminnets svar jämförs med nyräknade (fraga.ts)
   LAGERKOLL.pa = true; LAGERKOLL.fel.length = 0; // förrådets minne per slag och rutnätet jämförs med nyräknade (steg 12.1.186)
   const sedda = new WeakSet<object>(); // arbetena som vakten för arbetstiderna redan sett (steg 9.2.63)
   // skickligheten (steg 13.9.10): varje handling som gör något har sin färdighet för fart och kvalitet, och varje sak sin rad i BRUK
@@ -173,6 +176,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   };
   const vakter = [...fel].map(([typ, f]) => `${typ} (${f.n} ggr), första: ${f.forsta}`);
   Object.assign(LAGERKOLL, lagerkoll0); LAGERKOLL.fel.length = 0;
+  Object.assign(FRAGEKOLL, fragekoll0); FRAGEKOLL.fel.length = 0;
   return { seed, n, vakter, kanda, s, ack: { hunger, humor, humorN, lit, steg, vintermat, vinterved } };
 }
 
@@ -213,6 +217,7 @@ function vakta(s: State, larm: Larm, timme: boolean) {
   // varje orsak som står som ett sårs o har efter, så att dödsorsaken säger vad som hände (steg 15.1.197)
   for (const p of s.people) if (alive(p)) for (const w of p.skador ?? []) if (w.o && !DODSORSAKER[w.o].efter) larm('sårets orsak utan efter', () => `${p.name}: ${w.k} av ${w.o}`);
   // en gång i timmen: ägare, redskap, stackar och hus
+  for (const f of FRAGEKOLL.fel.splice(0)) larm('frågeminnet', () => f); // samma fråga, samma svar (fraga.ts)
   for (const f of lagerVakt(s)) larm('förrådets minne', () => f); // stackarna per slag, rutnätet och summorna (steg 12.1.186)
   const ids = new Set<number>();
   for (const t of s.ting ?? []) {

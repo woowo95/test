@@ -37,7 +37,7 @@ export const SPADAR = ['benspade'] as const; // spadarna som malmen grävs med, 
 export const myrFrusen = (s: State) => isCm(s) > 0;
 // den rikaste malmrutan, och den närmast byns område vid lika (steg 16.3.382). Bara myrens rutor prövas
 const MALMLAGER = ['malm'] as const;
-export const malmPlats = (s: State) => iPlatsMinne('malm', () => sokMalm(s));
+export const malmPlats = (s: State) => iPlatsMinne(s, 'malm', () => sokMalm(s));
 function sokMalm(s: State) {
   const a = myrOf(s.seed);
   if (!a || myrFrusen(s)) return undefined;

@@ -5,6 +5,7 @@
 // uppgiften finns, prövas raderna inne i iTjanst (vinnare i val.ts).
 // Filen importerar bara typer, så att lager.ts och behov.ts kan läsa den
 import type { Person, State } from './typer';
+import { LAGET, iFraga } from './fraga';
 
 // det valet behöver veta: ägaren, företaget, dess hus och namn, och raderna i ARBETEN som hör till företaget
 export interface Tjanst { ag: number; f: number; hus?: number; namn: string; arbeten: readonly string[] }
@@ -13,6 +14,7 @@ export const tjanstKrok: { av: (s: State, p: Person) => Tjanst | undefined } = {
 
 // det som prövas just nu för p: arbetet åt en annan (t), eller hens eget (utan t)
 let prov: { p: Person; t?: Tjanst } | undefined;
+LAGET.push(() => prov ? `|${prov.p.id}${prov.t ? `:${prov.t.ag}:${prov.t.f}` : ''}` : '|'); // (fraga.ts)
 export function iTjanst<T>(p: Person, t: Tjanst | undefined, f: () => T): T { const p0 = prov; prov = { p, t }; try { return f(); } finally { prov = p0; } }
 export const tjanstNu = (p: Person) => prov?.p === p ? prov.t : undefined;
 // den p arbetar åt, eller undefined när arbetet är hens eget
@@ -33,7 +35,8 @@ export const mestITjanst = (s: State, p: Person, rad: string, f: () => number) =
 // på en anställd räknar det som något ägaren har (servera i foretag.ts och agarensAv i forradsmal.ts)
 export interface PaVag { k: string; n: number; ag: Record<number, number> }
 export const PA_VAG: ((s: State) => PaVag[])[] = [];
-export function paVagAt(s: State, ag: number): Record<string, number> {
+export function paVagAt(s: State, ag: number): Readonly<Record<string, number>> { return iFraga(s, `paVagAt${ag}`, () => paVagAtNu(s, ag)); }
+function paVagAtNu(s: State, ag: number): Record<string, number> {
   const ut: Record<string, number> = {};
   for (const f of PA_VAG) for (const q of f(s)) if (q.ag[ag]! > 0) ut[q.k] = (ut[q.k] ?? 0) + q.n * q.ag[ag]! / Object.values(q.ag).reduce((a, b) => a + b, 0);
   return ut;
