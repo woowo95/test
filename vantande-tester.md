@@ -131,7 +131,6 @@ Kvar från 16.1:
   - Gröna i den vanliga slumpföljden under omgång 2, men inte körda i andra följder än: kudde, linstart, verkstad, verkstadshylla, utlager, stalle och flagga. De var slumpkänsliga förut: blir ett rött i testrundan, kör `npm run foljder` på det före och efter 97b129ed.
 - kalkesten: rött i ungefär hälften av slumpföljderna, också före ihopslagningen 97b129ed. Byn bygger hus och trägolv och lägger ingen sten. Byggs i 16.3.595.
 - handlarlast: rött med rätta i en del slumpföljder. Handlarens karta kommer ur intet. Rättas i 16.3.600.
-- lyxplats: röd tills 16.3.612. Utan yxa går byn efter ved till nävern om och om igen och får bara grenar, långt över taket. Provets jämförelserad görs om i samma steg.
 - vapenhot, kravsredskap, slaktredskap, torkandras, andrasfisk, valmaterial och baner: röda här, rättade på r163-hop2-helhet (sista omgången). I valmaterial är raden om varda kvar röd tills 16.3.613.
 - hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
 
@@ -281,6 +280,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.612 Redskapet görs före materialet (ändrar byarna)
 
 - `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där ett projekt saknar ved: utan ledig yxa görs yxan med projektets värde, och går det inte väntar projektet i stället för att folk samlar grenar eller gräver torv. Inget sparat fält ändras.
+- blotmila: röd i den vanliga slumpföljden sedan steget, och redan före i SLUMP=1 och 2. Raden om regnet räknar all ved i förrådet, också den från träden som fälls där långhuset och fälten ska vara; till kolet höggs bara 2 ved. Lämnad till provgranskaren (provfel).
 
 ## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
 
