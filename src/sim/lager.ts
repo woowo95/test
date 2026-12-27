@@ -31,7 +31,7 @@ import { FLOD } from './flod';
 import { FORRAD, FORRADSMAL, actForbrukat, forbrukat, lyxmal, villHaIn } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
-import { KRUKA, branns, iElden, slappKruka } from './kruka';
+import { KRUKA, branns, eldSlitTim, iElden, slappKruka } from './kruka';
 import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 
 // ---------- balanstal (regel 8) ----------
@@ -1449,7 +1449,7 @@ export function wearStore(s: State, dtSec: number) {
   for (const t of tingOf(s)) {
     const kl = t.bar !== undefined ? SAKER[t.k]?.klad : undefined;
     if (kl) { t.c -= Math.min(t.c, h / (kl.dygn * 24) / kvHaller(t)); if (t.c <= 1e-6) count(s, 'kladerSlitna'); continue; }
-    t.c -= Math.min(t.c, tingSlit(s, t, h, temp));
+    t.c -= Math.min(t.c, tingSlit(s, t, h + eldSlitTim(t), temp)); // och timmarna i elden, som krukan slits mer av (kruka.ts, steg 16.3.208)
   }
   for (const t of tingOf(s)) if (t.c <= 1e-6 && !t.halv) redskapSlitet(s, t.k); // det utslitna räknas som förbrukat (steg 10.11.9)
   s.ting = tingOf(s).filter(t => t.c > 1e-6);

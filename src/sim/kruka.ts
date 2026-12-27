@@ -59,7 +59,6 @@ export const branns = (s: State, t: Ting) => t.ler !== undefined && t.ler >= 1 &
 // brinner (KRUKA.brannTim); slocknar elden under den, eller krukan står utan eld, står den still och spricker sedan oftare
 // dt: sekunderna sedan sist (steg 12.1.107)
 export function stepKrukor(s: State, dt = 3600) {
-  for (const t of tingOf(s)) if (t.eldT) { t.c -= Math.min(t.c, tingSlit(s, t, t.eldT / 3600 * (KRUKA.eldSlits - 1))); t.eldT = undefined; } // slitaget i elden sedan sist, utöver det vanliga (steg 16.3.208); den utslitna är borta i wearStore, som andra saker
   const torka = Math.max(0.1, 1 + KRUKA.varm * (temperature(s) - 10)) * (vaderNu(s).nb > 0 ? KRUKA.regn : 1) / KRUKA.torkTim * dt / 3600;
   for (const t of [...tingOf(s)]) {
     if (t.ler === undefined) continue;
@@ -92,8 +91,9 @@ export function iElden(s: State, t: Ting) {
   if (t.kok) return !t.kok.klar && !t.kok.syr && !!eldById(s, t.kok.eld)?.lit;
   return vatskaVidEld.f(s, t);
 }
-// tiden i elden mäts när kokningen räknas (stepKok, varje minut), eftersom en gryta kokar kortare tid än det går mellan gångerna
-// krukorna räknas; stepKrukor tar slitaget för den tiden
+// tiden i elden mäts när kokningen räknas (stepKok, varje minut). Slitaget för den tiden (eldSlitTim, i vanliga timmar) dras i
+// wearStore i lager.ts med det andra slitaget, så att den utslitna krukan och det som är i den försvinner i samma ögonblick (steg 16.3.208)
+export const eldSlitTim = (t: Ting) => { const h = (t.eldT ?? 0) / 3600 * (KRUKA.eldSlits - 1); if (t.eldT) t.eldT = undefined; return h; };
 export function eldTid(s: State, dt: number) { for (const t of tingOf(s)) if (iElden(s, t)) { t.eldT = (t.eldT ?? 0) + dt; vatskaVidEld.tid(s, t, dt); } }
 // det som kokas medan någon arbetar vid elden (vattnet, teet, tjäran: fälten eld och kokas i TILLVERKA) får sin kruka först när det
 // är klart (KLAR i steg.ts), och krukan har då stått i elden så länge arbetet tog, i minuter
@@ -317,6 +317,6 @@ export function ortSattaKlar(s: State, p: Person, ref?: number) {
 }
 import { GRODOR, GrodaDef, GrodaSlag, ODLING } from './odling';
 import { blocked, roomAt } from './byggnad';
-import { tingNas, eldRutor, amountOf, put, tingSlit } from './lager';
+import { tingNas, eldRutor, amountOf, put } from './lager';
 import { getable, takeMaterial } from './behov';
 import { knows } from './teknik';
