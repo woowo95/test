@@ -347,4 +347,5 @@ Till v549, ur körningarna före v548:
 ## Steg 16.3.520 De vilda djurens mod och tålighet följer arten
 
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas överallt där djur jagas eller vargar slåss: hur långt bort varje djur märker jägaren och hur det tål skador). Scenarierna djurmod, djuregenskaper, individer, jaktval och vargstold är gröna.
-- `smyg` är rött i ungefär varannan slumpföljd både före och efter steget (4 av 8 gröna i båda): en hare i kartans hörn kan komma närmare jägaren när flocken flyr åt sidan längs kanten. Provgranskaren avgör ändringen av provet; när den är inlagd och grön tas den här raden bort. `vargbett` är rött i följd 1 och 5 av 8, likadant före steget.
+- `smyg` är grönt i 8 av 8 slumpföljder sedan flocken flyr åt det håll där den kommer längst från faran (gruppFlyr i src/sim/djur.ts, före 4 av 8). Hararna och flockarterna flyr därför andra vägar vid kartans kant, stränder och stängsel, vilket syns i `samma`. `vargbett` är rött i följd 1 och 5 av 8, likadant före steget.
+- `harflykt` kraschar likadant före steget (0dc15ace9): i försök 33 och 39 av 40 blir jaktens byte ett annat djur än en hare, och provet slår då upp en harflock som inte finns. I de 34 försök som gäller en hare håller alla kontrollerna.

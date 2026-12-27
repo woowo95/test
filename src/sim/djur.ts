@@ -187,18 +187,18 @@ function flyttAv(s: State, g: number, t: number) {
   return har ? { dx, dy } : undefined;
 }
 // gruppen g flyr från tiden t så här långt; det som är äldre än en grupps tid i trakten glöms
-// Gruppen flyr åt det håll där den kommer längst från faran: rakt bort (dx, dy) när det är öppet, annars åt sidan. fara är där
-// faran står (utan den räknas den rakt bakom gruppen). Den flyr aldrig ut i vattnet: vägen slutar på land med land omkring
+// Gruppen flyr åt det håll där den kommer längst från faran och från platsen där den skrämdes: rakt bort (dx, dy) när det är öppet,
+// annars åt sidan, och ur ett hörn längs kanten. fara är där faran står (utan den räknas den rakt bakom gruppen). Den flyr aldrig ut i vattnet: vägen slutar på land med land omkring
 export function gruppFlyr(s: State, g: number, t: number, dx: number, dy: number, sek?: number, fara?: { x: number; y: number }) {
   const fa = flockAvGrupp(g), c = (fa ? flockGrupper(s, fa, t) : grupperOf(s, t)).find(q => q.id === g), vt = vattenNu(s);
   const land = (x: number, y: number) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = Math.floor(x) + i, b = Math.floor(y) + j; if (inMap(a, b) && (vt[b * W + a] === T.Vatten || harStaket(s, b * W + a))) return false; } return true; }; // inte över staketet (steg 9.7.10)
   if (!c) return;
-  // hållen rakt bort och snett bort, mer och mer åt sidan (steg 16.3.401), hela vägen eller en del av den. Avståndet mäts där gruppen
-  // verkligen hamnar innanför kartans kant, och kommer den inte längre bort på något håll står den kvar (steg 16.3.520)
+  // hållen rakt bort och snett bort, mer och mer åt sidan (steg 16.3.401), hela vägen eller en del av den. Båda avstånden mäts där
+  // gruppen verkligen hamnar innanför kartans kant, så att en kort väg rakt mot kanten är sämre än en lång längs den (steg 16.3.520)
   const f = fara ?? { x: c.x - dx, y: c.y - dy };
   let vag: { x: number; y: number } | undefined, langst = Math.hypot(c.x - f.x, c.y - f.y);
   for (const v of [0, 0.8, -0.8, 1.4, -1.4]) for (const k of [1, 0.75, 0.5, 0.25]) {
-    const x = clamp(c.x + (dx * Math.cos(v) - dy * Math.sin(v)) * k, 1, W - 1), y = clamp(c.y + (dx * Math.sin(v) + dy * Math.cos(v)) * k, 1, H - 1), bort = Math.hypot(x - f.x, y - f.y);
+    const x = clamp(c.x + (dx * Math.cos(v) - dy * Math.sin(v)) * k, 1, W - 1), y = clamp(c.y + (dx * Math.sin(v) + dy * Math.cos(v)) * k, 1, H - 1), bort = Math.hypot(x - f.x, y - f.y) + Math.hypot(x - c.x, y - c.y);
     if (bort > langst && land(x, y)) { langst = bort; vag = { x: x - c.x, y: y - c.y }; }
   }
   if (!vag) return;
