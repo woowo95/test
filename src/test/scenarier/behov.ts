@@ -568,7 +568,7 @@ SCENARIER.torst = {
 
 SCENARIER.is = {
   lang: true,
-  text: 'Steg 2.11.3: sjön har en egen temperatur som följer luftens långsamt. Isen lägger sig när vattnet kyls under noll, växer i kylan och smälter på våren. Den som fiskar eller dricker hugger först upp ett hål: tunn is med händerna, tjockare med en sten, och yxan, spjutet och spaden tar sig genom all is (tills isborren kommer). Fisket genom hålet är pimpling',
+  text: 'Steg 2.11.3: sjön har en egen temperatur som följer luftens långsamt. Isen lägger sig när vattnet kyls under noll, växer i kylan och smälter på våren. Den som fiskar eller dricker hugger först upp ett hål: tunn is med händerna, tjockare med en sten, och yxan, spjutet och spaden tar sig genom all is (tills isborren kommer). Fisket genom hålet är pimpling, och genom ett hål som redan är öppet fiskar man direkt',
   kor: () => {
     // 36 dygn (36 år i spelet, drygt fem veckor i verkligheten) från våren, timme för timme: isen i varje tidsålder
     const s = createState(5, START), t0 = s.now;
@@ -606,6 +606,17 @@ SCENARIER.is = {
       kor(v, 48);
       pimplade += (v.stat?.pimplade as number ?? 0); fiskade += (v.stat?.fiskade as number ?? 0) + (v.stat?.fisk as number ?? 0);
     }
+    // det tinar och hålet någon högg står öppet: den som kommer dit fiskar genom det, och vänder inte för att inget finns att hugga
+    const vidHal = (cm: number, hal: boolean) => {
+      const o = createState(6, START); o.kal = nyKalender(o.now, 0); klockan(o, 10); o.is = { vatten: 0, cm };
+      for (const k of ['yxa', 'fiskespjut', 'flintspjut', 'benspade', 'isborr']) setAmount(o, k, 0); tidyTools(o);
+      const f = living(o).find(q => ageOf(q, o.now) >= SIM.ALDER.vuxen)!, pl = SIM.spotFor(o, 'fiske', f);
+      if (hal) o.is.vakar = [{ x: pl.x, y: pl.y, cm: 0 }]; Object.assign(f, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, x: pl.x, y: pl.y });
+      const tur = f.task = { act: 'fiske', phase: 'do', tx: pl.x, ty: pl.y, until: o.now + HOUR, carry: 0, why: '', dark: !isLight(o.now) } as SIM.Task;
+      for (let i = 0; i < 120 && f.task === tur; i++) { for (const v of o.is!.vakar ?? []) v.cm = 0; step(o, 1); } // hålet hålls öppet, som när det tinar
+      return f.task === tur && tur.until > o.now && tur.hal === 0;
+    };
+    const oppen = vidHal(14, true), tjockt = vidHal(60, true), inget = vidHal(60, false);
     return [
       [`isen lägger sig i slutet av hösten (tidsålder ${forstIs}) och är ${cmIstid.toFixed(0)} cm när istiden börjar`, forstIs === 3 && cmIstid > 5 && cmIstid < 25],
       [`isen blir som tjockast ${maxCm.toFixed(0)} cm`, maxCm > 25 && maxCm < 60],
@@ -615,6 +626,7 @@ SCENARIER.is = {
       [`yxan tar sig genom 25 cm (${yxa}, ${minYxa.toFixed(1)} minuter) och den törstige dricker genom hålet`, yxa === 'yxa' && minYxa > 0 && yxDryck],
       [`spjutet tar sig inte genom 40 cm, bara isborren gör det (${spjut}; steg 12.2.11)`, spjut === 'inget'],
       [`på två dygn i istiden i sex byar högg man upp hål i isen och pimplade (${pimplade} gånger; sex byar, eftersom tre bara gav ett par gånger och slumpen avgjorde)`, pimplade >= 4],
+      [`den som kommer till ett öppet hål fiskar genom det, hur tjock isen än är runt omkring (14 cm: ${oppen}, 60 cm: ${tjockt}), men inte genom 60 cm utan hål och redskap (${inget})`, oppen && tjockt && !inget],
     ];
   },
 };
