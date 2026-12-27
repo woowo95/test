@@ -160,6 +160,7 @@ export interface ActDef {
   tyst?: true; // men pratar inte under den (steg 9.2.100 och 10.2.16): ritualen, arbetet vid en station, att varna och skilja och försvaret; sömnen, jakten och bönen är inte sociala alls; sporten säger det för varje sport (SportDef.tyst)
   skamfri?: true; // skammen (straffet skam, styre.ts) byter inte ut den: måltiden och det som skyddar (värmen, skuggan, vakten, försvaret)
   dygn?: true; // avbryts när dag blir natt eller natt blir dag
+  valjerOm?: true; // fången sitter bara av tiden: vill hen ut när det brinner väljer hen om (soker i brand.ts)
   stilla?: true; // står still på platsen (ingen småjustering i bilden)
   hosModern?: true; // den som gör det hjälper modern (task.ref) att föda så länge handlingen varar (hjalparen i forlossning.ts, steg 16.3.252)
   tillEld?: true; // uppgiften gäller lägerelden task.ref (den första utan ref): den som gör den är på väg till elden också medan hen hämtar det som ska dit (arendeTill i eld.ts, steg 16.3.489)
@@ -264,7 +265,7 @@ const DEF = {
   foder: { namn: 'Föder barn', nara: true, tecken: '🧒', ikon: 'foder', stilla: true, nodFri: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // steg 9.5.29
   forlossa: { namn: 'Hjälper till vid en förlossning', nara: true, tecken: '🩹', stilla: true, hosModern: true }, // steg 9.5.29
   barmat: { namn: 'Bär mat till någon', tecken: '🍽️', foljer: { fas: 'back' }, under: { go: 'hämtar mat', back: 'bär mat' }, framme: true }, // steg 11.12.2 (fangelse.ts)
-  fangen: { namn: 'Sitter i fängelset', nara: true, tecken: '🚪', ikon: 'fangelse', stilla: true, dygn: true, social: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // pratar genom dörren (steg 11.12.4), och kan varken fly från ett djur eller gå till den som ropar; elden vill hen ut från
+  fangen: { namn: 'Sitter i fängelset', valjerOm: true, nara: true, tecken: '🚪', ikon: 'fangelse', stilla: true, dygn: true, social: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // pratar genom dörren (steg 11.12.4), och kan varken fly från ett djur eller gå till den som ropar; elden vill hen ut från
   // träningen (steg 15.5.1, trana.ts): vid dockan eller bågmålet (task.ref), med pilbågen vid bågmålet. Färdigheten räknas när passet är slut (tranaRakna), inte av workStep
   trana: { namn: 'Tränar strid', yrke: 'Soldat', tecken: '⚔️', ovar: 'narstrid', stilla: true, tungt: true, trott: 1.5, vapen: true, framme: true, verb: 'tränar', plats: 'station', redskap: { bage: { namn: 'Skjuter mot bågmålet', tar: 'Tar pilbågen.' } } },
   fangvakt: { namn: 'Vaktar fängelset', yrke: 'Väktare', tecken: '👁️', ikon: 'fangelse', stilla: true, vapen: true, dygn: true }, // steg 11.12.5 (fangelse.ts)

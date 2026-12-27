@@ -37,7 +37,7 @@ import { allaBarn, drabbadHus, upplev } from './uppvaxt';
 import { VAG, isSoil } from './vag';
 import { VADER, blixtNu, snoPaMarken, torrTim, vaderNu } from './vader';
 import { hash3 } from './slump';
-import { larmAvbryter, vaken } from './handlingar';
+import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { tecken } from './religion';
 import { paSig } from './utrustning';
 import { notis } from './notiser';
@@ -557,8 +557,8 @@ function ser(s: State, b: Brand) {
 function soker(s: State, b: Brand, hot: boolean) {
   for (const p of living(s)) {
     // den som sitter inlåst kan varken släcka eller fly: elden gör bara viljan att ta sig ut större (utVilja i fangelse.ts), och går den över
-    // gränsen väljer hen om
-    if (p.fange) { if (p.task?.act === 'fangen' && larmNu(s, p, 'brand') && brandKrok.villUt(s, p)) avbryt(s, p); continue; }
+    // gränsen medan hen bara sitter av tiden (valjerOm i ACTS) väljer hen om
+    if (p.fange) { if (p.task && ACTS[p.task.act]?.valjerOm && larmNu(s, p, 'brand') && brandKrok.villUt(s, p)) avbryt(s, p); continue; }
     if (!p.task || !larmAvbryter(p.task, 'brand') || !larmNu(s, p, 'brand') || !brandMal(s, b, p, hot)) continue;
     avbryt(s, p); count(s, 'brand avbryter');
   }
