@@ -13,7 +13,7 @@ import { blodas } from './blod';
 import { bedFor } from './bygg';
 import { varmareInne } from './byggnader';
 import { Bit, Rum, bitAt, bitsOf, dorrDef, roomAt, freeNear, gridOf } from './byggnad';
-import { type VildArt, FLOCKARTER, VARG_ID, dodaDjur, dragOf, saraDjur, flockGrupper, grupperOf, halsaOf, satDjurHalsa, viltNara } from './djur';
+import { type VildArt, FLOCKARTER, VARG_ID, dodaDjur, dragOf, saraDjur, flockGrupper, grupperOf, halsaOf, kroppAv, satDjurHalsa, viltNara } from './djur';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
@@ -146,8 +146,7 @@ export const VARG = balans('varg', {
   anfallFart: 4, // flocken springer så här många gånger flyFart när den anfaller
   kraftBas: 0.5, kraftSkada: 2, // en jägares styrka i jaktens kvot: kraftBas + kraftSkada × vapnets skada ...
   kallarBas: 0.7, kallarMod: 0.6, // ... och kvoten gånger kallarBas + kallarMod × kallarens mod / 20
-  stridModBas: 0.6, stridModDrag: 0.8, // vargens mod i striden gånger stridModBas + stridModDrag × vargens drag (0–1) ...
-  stridHungerBas: 0.7, stridHunger: 0.6, // ... och gånger stridHungerBas + stridHunger × flockens hunger
+  stridHungerBas: 0.7, stridHunger: 0.6, // vargens mod i striden (kroppAv i djur.ts) gånger flockens storlek och gånger stridHungerBas + stridHunger × flockens hunger
 });
 
 const flockarna = (s: State) => s.vargar ?? [];
@@ -700,7 +699,7 @@ export function vargStrid(s: State, f: Vargflock, folk: Person[], avsikt: Avsikt
   const n = f.vargar.length, modF = 1 + VARG.flockMod * (n - 1);
   const djur: DjurMed[] = f.vargar.map((id, j) => {
     const d = dragOf('varg', id), v = j / Math.max(1, n) * Math.PI * 2, q = freeNear(s, clamp(f.x + (n > 1 ? Math.cos(v) : 0), 0.5, W - 0.5), clamp(f.y + (n > 1 ? Math.sin(v) : 0), 0.5, H - 0.5)), k = djurKampe('varg', 0, 1, q.x, q.y);
-    k.fart = d.snabbhet; k.st.styrka = d.styrka; k.st.mod = clamp(k.st.mod * (VARG.stridModBas + VARG.stridModDrag * d.mod) * modF * (VARG.stridHungerBas + VARG.stridHunger * f.hunger), 1, 20);
+    k.fart = d.snabbhet; k.st = { ...k.st, ...kroppAv('varg', id) }; k.st.mod = clamp(k.st.mod * modF * (VARG.stridHungerBas + VARG.stridHunger * f.hunger), 1, 20);
     if (j === 0 && n > 1) { k.ledare = 'fram'; k.namn = 'Ledarvargen'; } else if (n > 1) k.namn = `Varg ${j + 1}`; // ledarvargen: faller den sjunker modet hos de andra
     return { art: 'varg', id, k, blod: halsaOf(s, id).blod };
   });

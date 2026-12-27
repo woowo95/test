@@ -8,7 +8,7 @@ import { utanforByn } from './omrade';
 import { balans } from './balans';
 import { blodas } from './blod';
 import { blocked, freeNear } from './byggnad';
-import { Djur, FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, faglarFlygerBort, faglarOf, djurOf, dragOf, flockArtAv, flockOf, flockUt, gruppFlyr, halsaOf, satDjurHalsa, skrammande } from './djur';
+import { Djur, FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, faglarFlygerBort, faglarOf, djurOf, dragOf, flockArtAv, flockOf, flockUt, gruppFlyr, halsaOf, kroppAv, satDjurHalsa, skrammande } from './djur';
 import { lamnaFallt, rymsDjuret, styckaFallt } from './styckning';
 import { KartStrid, djurSpel, kartStridBorja, kartStrider, stridRaknas } from './kartstrid';
 import { tingNas, garAttNa, carryKind, changed, minska, stacksOf } from './lager';
@@ -64,8 +64,9 @@ export const JAKT = balans('jakt', {
   letaR: 30, // finns inget byte nära jaktplatsen går jägaren till den grupp hen helst jagar inom så här många rutor ...
   letaMin: 8, letaMax: 16, // ... och ser hen ingen letar hen vidare: till en ruta så här långt bort där viltkartan är hög (steg 3.10.3) ...
   letaSlump: 0.5, // ... med så här mycket slump i valet, så att jägarna inte går till samma ruta
-  upptack: 3, // så långt (rutor) en kanin med medelskygghet ser den som smyger på öppen mark i dagsljus ...
-  skygg: 0.6, // ... gånger 1 − skygg/2 + skygg × kaninens skygghet (0–1) ...
+  upptack: 3, // så långt (rutor) ett djur med skyggheten 0,5 ser den som smyger på öppen mark i dagsljus ...
+  skygg: 0.6, // ... gånger 1 − skygg/2 + skygg × djurets skygghet (0–1) ...
+  hare: 0.806, // ... och artens tal: haren, som är skygg (0,9), ser den som smyger 3 rutor bort i medeltal (steg 16.3.520; de andra arterna har sitt upptack i djur.ts) ...
   natt: 0.6, hog: 0.7, ung: 0.6, skog: 0.5, bar: 1.15, // ... i mörkret och i terrängen där kaninen sitter ...
   sno: 0.3, // ... och så mycket längre på snö (1 + sno × snön) ...
   skramd: 1.3, skramdTim: 2, // ... och i en grupp som skrämts de senaste timmarna
@@ -216,14 +217,14 @@ function djuretDa(s: State, id: number, vid: P, t: number): Djur | undefined {
 }
 
 // artens tal i jakten: hur långt djuret ser jägaren och hur svårt det är att träffa mot en kanin, och hur mycket det tål
-const KANINTAL = { traff: 1, upptack: 1, dod: JAKT.dod };
+const KANINTAL = { traff: 1, upptack: JAKT.hare, dod: JAKT.dod };
 const byteTal = (m: Djur): typeof KANINTAL => FLOCKARTER[m.art] ? { ...KANINTAL, ...FLOCKARTER[m.art].tal } : arFagel(m.id) ? FAGEL : KANINTAL;
 
 // ---------- avståndet där djuret ser jägaren ----------
 const blastNu = (s: State) => Math.min(1, MOTVIND.bas + vaderNu(s).vind); // så mycket lukt vinden bär
 // så långt (rutor) djuret ser jägaren: djurets skygghet, ljuset, terrängen där det står, snön, skrämseln, vinden (vm: vindMot) och
 // jägarens smidighet och vana
-function seddPa(s: State, p: Person, m: Djur, vm: number, skr: boolean) {
+export function seddPa(s: State, p: Person, m: Djur, vm: number, skr: boolean) {
   return (1 + MOTVIND.lukt * blastNu(s) * vm) * JAKT.upptack * (1 - JAKT.skygg / 2 + JAKT.skygg * (1 - dragOf(m.art, m.id).mod)) * (isLight(s.now) ? 1 : JAKT.natt)
     * byteTal(m).upptack * TERR[markslag(groundOf(s), tileOf(m.x, m.y))] * (1 + JAKT.sno * snoPaMarken(s) * (1 - doljISno(s, p))) * (skr ? JAKT.skramd : 1)
     / Math.max(0.3, 1 + JAKT.smid * (stat(p, 'smidighet', s.now) - 10) + JAKT.vana * (p.skill.jakt ?? 0));
@@ -239,7 +240,7 @@ function jagarKampe(s: State, p: Person, v: Vapen) {
 }
 function bytesKampe(s: State, m: Djur, kast: boolean, v: Vapen): Uppstallning['kampar'][number] {
   const drag = dragOf(m.art, m.id), tal = byteTal(m), k = djurKampe(m.art, 2, 1, m.x, m.y);
-  return { ...k, fart: drag.snabbhet, st: { ...k.st, styrka: drag.styrka }, byte: { traff: tal.traff * (kast && vapenRad(v).kast?.mark ? JAKT.sten : 1), osedd: JAKT.smyg, flyr: JAKT.flyr, dod: Math.max(0.01, tal.dod - halsaOf(s, m.id).sar), skygg: 1 - (FLOCKARTER[m.art]?.tal.anfall ?? 0), latt: JAKT.latt, latthet: JAKT.latthet } };
+  return { ...k, fart: drag.snabbhet, st: { ...k.st, ...kroppAv(m.art, m.id) }, byte: { traff: tal.traff * (kast && vapenRad(v).kast?.mark ? JAKT.sten : 1), osedd: JAKT.smyg, flyr: JAKT.flyr, dod: Math.max(0.01, tal.dod - halsaOf(s, m.id).sar), skygg: 1 - (FLOCKARTER[m.art]?.tal.anfall ?? 0), latt: JAKT.latt, latthet: JAKT.latthet } };
 }
 // träffchanserna jägaren räknar med när hen väljer avståndet, som striden räknar dem
 function jaktChanser(s: State, p: Person, m: Djur, v: Vapen) {

@@ -313,7 +313,7 @@ export const RADJUR = balans('radjur', {
   fly: 6, // ... så långt (rutor) springer det ...
   flyMax: 2, // ... och högst så här många gånger i rad
   flyJakt: 12, // så långt flyr gruppen när en jägare skrämt den (kaninerna: JAKT.fly)
-  upptack: 1.8, // rådjuret ser jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
+  upptack: 1.45, // rådjuret ser jägaren så här många gånger längre bort än JAKT.upptack, före sin skygghet: 5,4 rutor i medeltal (jakt.ts, steg 16.3.520)
   traff: 1.4, // det är stort och därför så här mycket lättare att träffa än en kanin (träden i skogskanten tar många kast, steg 16.3.401)
   dod: 0.35, // ett rådjur dör av träffar av den här graden sammanlagt (kaninen: JAKT.dod)
   jaktR: 14, // en jägare med spjut går hellre mot ett rådjur än en kanin om det finns ett inom så här många rutor
@@ -336,7 +336,7 @@ export const VILDSVIN = balans('vildsvin', {
   fly: 5, // ... så långt (rutor) springer det ...
   flyMax: 2, // ... och högst så här många gånger i rad
   flyJakt: 10, // så långt flyr flocken när en jägare skrämt den
-  upptack: 1.4, // vildsvinet märker jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
+  upptack: 1.49, // vildsvinet märker jägaren så här många gånger längre bort än JAKT.upptack, före sin skygghet: 4,2 rutor i medeltal (jakt.ts, steg 16.3.520)
   traff: 1.2, // lite lättare att träffa än en kanin: stort, men i tät skog
   dod: 0.62, // ett vildsvin dör av träffar av den här graden sammanlagt (det tål mer än rådjuret)
   jaktR: 14, // en jägare med spjut går mot ett vildsvin inom så här många rutor, som mot rådjuret
@@ -560,7 +560,7 @@ export const FAGEL = balans('fagel', {
   bort: 6, // en miss eller en fälld fågel: alla fåglar inom så här många rutor flyger bort från kartan ...
   aterTim: 6, // ... och nya kommer tillbaka efter så här många timmar
   traff: 0.31, // spjutet (eller stenen) träffar en fågel så här mycket sämre än en kanin
-  upptack: 1.2, // fågeln ser jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
+  upptack: 0.945, // fågeln ser jägaren på så här många gånger JAKT.upptack, före sin skygghet: 3,6 rutor i medeltal (jakt.ts, steg 16.3.520)
   dod: 0.05, // en fågel dör av träffar av den här graden sammanlagt
   kant: 2, // orren: en öppen ruta med skog inom så här många rutor
   agg: 0.04, // chansen per plock på våren att den som samlar hittar ett ägg (steg 16.3.262, samla i steg.ts): ett ägg ibland, några om dygnet i byn (steg 6.6.3)
@@ -825,12 +825,13 @@ export function vargarOf(s: State): Djur[] {
 
 // ---------- djuren som individer (steg 3.7.13) ----------
 // Varje djur är en individ med ålder, styrka, snabbhet och skygghet (kaninen) eller mod (vargen, steg 3.7.1). Egenskaperna
-// räknas ur djurets id kring artens värden i registret över kämpar (KAMPAR i kampar.ts), så att inget behöver sparas.
+// räknas ur djurets id kring artens värden i registret över kämpar (KAMPAR i kampar.ts), så att inget behöver sparas: björnen är
+// modig och tålig, haren skygg och fågeln klen, och individen ligger högst INDIVID.spann från sin art (steg 16.3.520).
 // Hälsan är förenklad: blod och sår som i striden, inga kroppsdelar, sjukdomar eller behov. Bara skadade och dödade djur
 // sparas i byn (s.djurHalsa och s.djurDoda); blodet och såren läker med tiden, räknat ur klockan, och ett djur som läkt
 // eller dött för länge sedan glöms. Allt är därför detsamma i båda lägena
 export const INDIVID = balans('individ', {
-  spann: 0.25, // styrka och snabbhet varierar så här mycket åt båda håll kring artens värde
+  spann: 0.25, // styrka, snabbhet, tålighet och mod varierar så här mycket åt båda håll kring artens värde
   gammal: 0.7, // ett djur som levt mer än så här stor del av sin längsta ålder blir långsammare ...
   gammalFart: 0.4, // ... med upp till så här stor del av farten
   blodTim: 0.05, // så mycket blod kommer tillbaka per timme
@@ -842,12 +843,20 @@ export const INDIVID = balans('individ', {
 export interface DjurDrag { alder: number; styrka: number; snabbhet: number; talighet: number; mod: number; tamhet: number }
 export interface DjurHalsa { id: number; blod: number; sar: number; t: number } // blod 0–1 och sår, sparat vid tiden t
 // djurets egenskaper: ur id:t, kring artens värden. Ålder i år (ett dygn i verkligheten), styrka och snabbhet i artens
-// mått (snabbhet gånger stridens fart), tålighet kring 1 och mod 0–1. Kaninens skygghet är 1 − mod, samma tal som vargens
-// mod (steg 10.10.29), och ett vilt djur har tamhet 0
+// mått (snabbhet gånger stridens fart), tålighet (1 = artens uthållighet är människans vanliga, 10) och mod 0–1 (artens mod av
+// 20). Kaninens skygghet är 1 − mod, samma tal som vargens mod (steg 10.10.29), och ett vilt djur har tamhet 0
+const UTH_VANLIG = 10, MOD_MAX = 20; // skalan för kroppens tal i KAMPAR
+// artens egna värden i samma mått, som individen får sina kring
+export const artDrag = (art: Djur['art']): DjurDrag => { const d = stridOf(art); return { alder: d.alder, styrka: d.styrka, snabbhet: d.fart, talighet: d.uthallighet / UTH_VANLIG, mod: d.mod / MOD_MAX, tamhet: 0 }; };
 export function dragOf(art: Djur['art'], id: number): DjurDrag {
-  const d = stridOf(art), v = (n: number) => 1 + (hash(id, n, 21) * 2 - 1) * INDIVID.spann;
+  const d = artDrag(art), v = (n: number) => 1 + (hash(id, n, 21) * 2 - 1) * INDIVID.spann;
   const alder = Math.floor(hash(id, 1, 21) * d.alder) + 1, aldr = Math.max(0, alder / d.alder - INDIVID.gammal) / (1 - INDIVID.gammal);
-  return { alder, styrka: d.styrka * v(2), snabbhet: d.fart * v(3) * (1 - INDIVID.gammalFart * aldr), talighet: v(6), mod: art === 'varg' ? hash(id, 5, 21) : 1 - hash(id, 4, 21), tamhet: 0 }; // rådjuret är skyggt som kaninen
+  return { alder, styrka: d.styrka * v(2), snabbhet: d.snabbhet * v(3) * (1 - INDIVID.gammalFart * aldr), talighet: d.talighet * v(6), mod: Math.min(1, d.mod * v(5)), tamhet: 0 };
+}
+// individens kropp i striden, i stället för artens: tåligheten är uthålligheten, så att artens tal bara räknas en gång
+export function kroppAv(art: Djur['art'], id: number): Pick<DjurStrid, 'styrka' | 'uthallighet' | 'mod'> {
+  const d = dragOf(art, id);
+  return { styrka: d.styrka, uthallighet: d.talighet * UTH_VANLIG, mod: d.mod * MOD_MAX };
 }
 // djurets hälsa just nu: det sparade, läkt med tiden sedan dess
 export function halsaOf(s: State, id: number): { blod: number; sar: number; dod: boolean } {

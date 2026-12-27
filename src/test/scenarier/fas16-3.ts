@@ -21403,3 +21403,41 @@ SCENARIER.matkop = {
     return ut;
   },
 };
+
+SCENARIER.djurmod = {
+  text: 'Steg 16.3.520: de vilda djurens mod och tålighet följer arten. Av hundra djur per art är varje björn modigare och tåligare än varje hare, varje värde ligger högst en fjärdedel från artens, haren och rådjuret är skygga och fågeln tål minst. Jägaren upptäcks i medeltal på samma avstånd som förut, av det skyggaste djuret först. I striden räknas artens tålighet en gång, och det tåligare djuret känner mindre av samma sår',
+  kor: () => {
+    const { KAMPAR, INDIVID, dragOf, tileOf } = SIM, koll: Koll[] = [], N = 100;
+    const ARTER = ['kanin', 'radjur', 'vildsvin', 'fagel', 'varg', 'bjorn', 'bjornunge'] as const, id = (i: number) => 1000 + i * 37;
+    const alla = Object.fromEntries(ARTER.map(a => [a, Array.from({ length: N }, (_, i) => dragOf(a, id(i)))])) as Record<(typeof ARTER)[number], SIM.DjurDrag[]>;
+    const min = (a: (typeof ARTER)[number], k: 'mod' | 'talighet') => Math.min(...alla[a].map(d => d[k])), max = (a: (typeof ARTER)[number], k: 'mod' | 'talighet') => Math.max(...alla[a].map(d => d[k])), med = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+    const f2 = (v: number) => v.toFixed(2), spann = (a: (typeof ARTER)[number], k: 'mod' | 'talighet') => `${f2(min(a, k))}–${f2(max(a, k))}`;
+    koll.push([`varje björn är modigare (${spann('bjorn', 'mod')}) och tåligare (${spann('bjorn', 'talighet')}) än varje hare (${spann('kanin', 'mod')} och ${spann('kanin', 'talighet')})`, min('bjorn', 'mod') > max('kanin', 'mod') && min('bjorn', 'talighet') > max('kanin', 'talighet')]);
+    // artens värde är radens i KAMPAR: modet av 20, och uthålligheten mot den vanliga människans 10
+    const utanfor = ARTER.filter(a => alla[a].some(d => ([[d.mod, KAMPAR[a].kropp!.mod / 20], [d.talighet, KAMPAR[a].kropp!.uthallighet / 10], [d.styrka, KAMPAR[a].kropp!.styrka]] as const).some(([v, art]) => Math.abs(v / art - 1) > INDIVID.spann + 1e-9)));
+    koll.push([`varje djurs mod, tålighet och styrka ligger högst en fjärdedel från artens (${utanfor.length ? utanfor.join(', ') : 'alla arter'})`, INDIVID.spann === 0.25 && !utanfor.length]);
+    koll.push([`djuren av samma art är olika: björnarnas mod skiljer ${f2(max('bjorn', 'mod') / min('bjorn', 'mod'))} gånger och harens tålighet ${f2(max('kanin', 'talighet') / min('kanin', 'talighet'))}`, ARTER.every(a => max(a, 'mod') / min(a, 'mod') > 1.4 && max(a, 'talighet') / min(a, 'talighet') > 1.4)]);
+    koll.push([`haren (${spann('kanin', 'mod')}), rådjuret (${spann('radjur', 'mod')}) och fågeln är skyggare än varje varg (${spann('varg', 'mod')}) och vildsvin, och fågeln tål minst i medeltal (${f2(med(alla.fagel.map(d => d.talighet)))})`, (['kanin', 'radjur', 'fagel'] as const).every(a => max(a, 'mod') < Math.min(min('varg', 'mod'), min('vildsvin', 'mod'))) && ARTER.every(a => a === 'fagel' || med(alla[a].map(d => d.talighet)) > med(alla.fagel.map(d => d.talighet)))]);
+    // jägaren på kort gräs i dagsljus utan snö, med vinden från sidan: avståndet där djuret märker hen
+    const s = SIM.createState(2, START); klockan(s, 12);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, g = SIM.groundOf(s), x = Math.floor(p.x) + 0.5, y = Math.floor(p.y) + 0.5, i = tileOf(x, y);
+    g.trees[i] = 0; g.cover[i] = 0.4; if (g.buske) g.buske[i] = 0;
+    const gras = SIM.markslag(g, i) === 'kort' && SIM.isLight(s.now) && SIM.snoPaMarken(s) === 0;
+    const jagare = Math.max(0.3, 1 + SIM.JAKT.smid * (SIM.stat(p, 'smidighet', s.now) - 10) + SIM.JAKT.vana * (p.skill.jakt ?? 0));
+    const ser = (art: SIM.Djur['art'], n: number) => SIM.seddPa(s, p, { id: n, art, x, y, grupp: 0 }, 0, false) * jagare;
+    // före steget var modet jämnt fördelat mellan 0 och 1, så i medeltal såg haren jägaren 3 rutor bort och de andra gånger artens tal
+    const FORR = { kanin: 3, radjur: 3 * 1.8, vildsvin: 3 * 1.4, fagel: 3 * 1.2 } as const, byten = Object.keys(FORR) as (keyof typeof FORR)[];
+    // fåglarna känns igen på sina id: så många att medeltalet är artens
+    const M = 4000, bas = (a: keyof typeof FORR) => a === 'fagel' ? SIM.faglarOf(s)[0]!.id : 1000;
+    const snitt = Object.fromEntries(byten.map(a => [a, med(Array.from({ length: M }, (_, n) => ser(a, bas(a) + n)))]));
+    koll.push([`jägaren upptäcks i medeltal på samma avstånd som förut (${byten.map(a => `${a}: ${f2(snitt[a]!)} rutor mot ${f2(FORR[a])}`).join(', ')})`, gras && byten.every(a => Math.abs(snitt[a]! / FORR[a] - 1) < 0.01)]);
+    const ordnade = byten.every(a => { const l = Array.from({ length: N }, (_, n) => bas(a) + n).sort((u, v) => dragOf(a, u).mod - dragOf(a, v).mod); return ser(a, l[0]!) > ser(a, l[N - 1]!); });
+    koll.push(['det skyggaste djuret av varje art märker jägaren längre bort än det modigaste', ordnade]);
+    // striden: artens uthållighet en gång, med individens spann, så att samma sår känns mindre hos det tåliga djuret
+    const uth = ARTER.map(a => [a, med(Array.from({ length: M }, (_, n) => SIM.kroppAv(a, n).uthallighet)), KAMPAR[a].kropp!.uthallighet] as const);
+    koll.push([`i striden är artens uthållighet i medeltal den på raden (${uth.map(([a, v, r]) => `${a} ${v.toFixed(1)} av ${r}`).join(', ')})`, uth.every(([, v, r]) => Math.abs(v / r - 1) < 0.02)]);
+    const vargar = Array.from({ length: N }, (_, n) => 1000 + n).sort((a, b) => dragOf('varg', a).talighet - dragOf('varg', b).talighet), ont = (n: number) => { const k = SIM.djurKampe('varg', 0, 1, x, y); return SIM.smartaAv({ ...k, st: { ...k.st, ...SIM.kroppAv('varg', n) }, skador: [{ k: 'skarsar', d: 'bal', g: 0.5 }] } as unknown as SIM.Kampe); };
+    koll.push([`samma sår gör mindre ont på den tåligaste vargen (${f2(ont(vargar[N - 1]!))}) än på den klenaste (${f2(ont(vargar[0]!))})`, ont(vargar[N - 1]!) < ont(vargar[0]!)]);
+    return koll;
+  },
+};
