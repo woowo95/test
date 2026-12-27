@@ -591,7 +591,7 @@ export function antand(s: State, p: Person, var_: string) {
   for (const q of living(s)) if (q !== p && hjalpare(s, q, p)) avbryt(s, q);
 }
 // q kan hjälpa den som brinner: en vuxen som kan gå, inte brinner själv och står nära
-const hjalpare = (s: State, q: Person, p: Person) => q.brinner === undefined && kanGa(q) && ageOf(q, s.now) >= ALDER.vuxen && Math.hypot(q.x - p.x, q.y - p.y) <= BRAND.hjalpR;
+const hjalpare = (s: State, q: Person, p: Person) => q.brinner === undefined && !q.fange && kanGa(q) && ageOf(q, s.now) >= ALDER.vuxen && Math.hypot(q.x - p.x, q.y - p.y) <= BRAND.hjalpR;
 export const slacktP = (s: State, p: Person, hur: string) => {
   if (p.brinner === undefined) return;
   p.brinner = undefined;

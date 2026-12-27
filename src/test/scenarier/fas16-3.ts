@@ -20537,12 +20537,28 @@ SCENARIER.byggracker = {
       const n = raknaVal(s, () => kor(s, 24)).get('bygga') ?? 0;
       return { kvar: kvar.length, klara: kvar.filter(q => q.b >= 1).length, n, stalle: !!SIM.byggStalle(s, kvar[0]!) };
     };
+    // en sliten vägg i ett hus utan dörr: rutan innanför är närmast för den som kommer med materialet från elden, men ingen når den
+    const sliten = (() => {
+      const s = SIM.createState(3, START); klockan(s, 9); tandEld(s, 60); setMat(s, { torrkott: 400 }); byggare(s);
+      const e = SIM.eldXY(s, s.fire), nar = SIM.nasbara(SIM.groundOf(s), e.x + 0.5, e.y + 1.5), fri = (x: number, y: number) => { for (let j = -1; j < 8; j++) for (let i = -1; i < 8; i++) if (nar[(y + j) * SIM.W + x + i] !== 1 || SIM.isStored(s, x + i, y + j)) return false; return true; };
+      let at: { x: number; y: number } | undefined;
+      for (let r = 8; r < 40 && !at; r++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = Math.floor(e.x + dx! * r), y = Math.floor(e.y + dy! * r); if (x > 2 && y > 2 && x < SIM.W - 10 && y < SIM.H - 10 && fri(x, y)) { at = { x, y }; break; } }
+      if (!at) return undefined;
+      husPa(s, at.x, at.y, 5, 5, true, { dorr: -1 }); for (const q of SIM.bitsOf(s)) if (q.k === 'vagg') q.fot = undefined;
+      for (const [k, n] of Object.entries({ virke: 60, sten: 60, lera: 40, rep: 20, grenar: 60 })) SIM.setAmount(s, k, n);
+      const bort = Math.abs(at.x + 2 - e.x) > Math.abs(at.y + 2 - e.y) ? { x: e.x < at.x ? at.x + 4 : at.x, y: at.y + 2 } : { x: at.x + 2, y: e.y < at.y ? at.y + 4 : at.y }; // väggen längst från elden
+      const b = SIM.bitsOf(s).find(q => q.x === bort.x && q.y === bort.y)!; b.c = 0.2; SIM.touch(s);
+      const sedda = new Set<SIM.Task>(); let lagad = false;
+      kor(s, 8, () => { for (const q of living(s)) if (q.task?.act === 'bygga' && q.task.ref === b.id) sedda.add(q.task); if (b.c > 0.9) lagad = true; });
+      return { val: sedda.size, lagad };
+    })();
     const ett = prov(1), tre = prov(3);
-    if (!ett || !tre) return [['platsen för huset finns', false]];
+    if (!ett || !tre || !sliten) return [['platsen för huset finns', false]];
     return [
       [`två bitar bakom en färdig vägg blir klara på ett dygn (${ett.klara} av ${ett.kvar})`, ett.kvar === 2 && ett.klara === 2],
       [`och ingen väljer bygget gång på gång (som mest ${ett.n} val av en person på en timme)`, ett.n >= 1 && ett.n <= 20],
       [`bakom tre lager väggar når ingen (${tre.stalle}): bitarna väljs inte (${tre.klara} klara, som mest ${tre.n} val på en timme)`, !tre.stalle && tre.klara === 0 && tre.n <= 5],
+      [`en sliten vägg i ett hus utan dörr lagas utifrån (${sliten.lagad}), och väljs inte om och om igen (${sliten.val} val på åtta timmar)`, sliten.lagad && sliten.val <= 4],
     ];
   },
 };

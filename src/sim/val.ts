@@ -36,7 +36,7 @@ import { brandHetta, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } 
 import { foodDays, foodDaysAll, rivalFlit } from './ekonomi';
 import { iNaturen, ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
-import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, stenTillBygget, letas, letaSkal, letaVid, VED, woodDays, brinnerNara } from './eld';
+import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, VED, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen, paKartan, byId } from './folk';
 import { RELT, bredvidVikt, fritidKrok } from './relationer';
 import { onskan } from './naring';
@@ -1195,9 +1195,9 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'fron', niva: 6, ute: true, poang: c => { const b = dag(c).works ? vildBrist(c.s) : 0; return b > 0 && vildFronPlats(c.s) ? VAL.fronVikt * b : 0; },
     prova: c => { const vf = vildFronPlats(c.s); if (!vf) return false; arbeta(c, 'samla', 'Byn vill ha frön att så'); c.v.spot = vf; c.v.fron = true; c.v.why = `${c.v.why.replace(/\.$/, '')}. Plockar vilda frön.`; return true; },
     full: c => radFull(c.s, c.p, 'fron') },
-  { id: 'leta', niva: 6, ute: true, minAlder: ALDER.ansvar, poang: c => { const l = dag(c).works ? letaMest(c.s) : undefined; return l ? VAL.letaVikt * l.brist * (l.k === 'sten' && stenTillBygget(c.s) ? byggDampning(faror(c)) : 1) : 0; }, // stenarna till bygget dämpas av svälten som bygget
+  { id: 'leta', niva: 6, ute: true, minAlder: ALDER.ansvar, poang: c => dag(c).works ? VAL.letaVikt * (letaMest(c.s, byggDampning(faror(c)))?.brist ?? 0) : 0, // stenarna till bygget dämpas av svälten som bygget
     full: c => radFull(c.s, c.p, 'leta'),
-    prova: c => { const l = letaMest(c.s); return !!l && arbeta(c, 'samla', letaSkal(c.s, l.k), { leta: l.k }); } },
+    prova: c => { const l = letaMest(c.s, byggDampning(faror(c))); return !!l && arbeta(c, 'samla', letaSkal(c.s, l.k), { leta: l.k }); } },
   { id: 'mat', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.fdHar < d.malBy ? (d.wFood * d.rad.mat.sc + (d.rad.mat.ex ?? 0)) * turVikt(c, d.rad.mat) : 0; }, // matens vikt (steg 15.1.211), det arbetet ger utöver maten (steg 16.2.8) och hur mycket av en börda som fattas (steg 16.3.585)
     full: c => radFull(c.s, c.p, 'mat') && !faror(c).svalt,
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${rackerTid(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`, { fyller: true }); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)

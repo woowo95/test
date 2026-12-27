@@ -1771,6 +1771,10 @@ SCENARIER.fangebrand = {
     // så nära att värmen precis når fram till hens plats
     const n = by(), varmt = [6, 5, 4, 3, 2].find(d => { elda(n.s, ruta(n.p, d)); return SIM.brandHetta(n.s, n.p.x, n.p.y) > 0; }) ?? 1, ni = ruta(n.p, varmt), nara = val(n.s, n.p, 60, () => { if (n.p.fange) elda(n.s, ni); else n.s.brand = undefined; }), ute = !n.p.fange;
     const c = by(), lugnt = val(c.s, c.p, 60), kvar = !!c.p.fange;
+    // en vakt vid dörren när det brinner: hen går och släcker, och fången kommer ut utan ett slagsmål
+    const g = by(), gi = ruta(g.p, varmt), vakt = SIM.living(g.s).find(q => q !== g.p && SIM.ageOf(q, g.s.now) >= SIM.ALDER.vuxen)!, vid = SIM.utanforDorr(g.s, g.h)!;
+    vakt.x = vid.x; vakt.y = vid.y; vakt.task = { act: 'fangvakt', phase: 'do', tx: vid.x, ty: vid.y, until: g.s.now + SIM.HOUR, carry: 0, why: '', dark: false } as SIM.Task;
+    const medVakt = val(g.s, g.p, 60, () => { if (g.p.fange) elda(g.s, gi); else g.s.brand = undefined; }), stoppad = g.s.stat?.fangelse_stoppad ?? 0;
     // isen: den som står på stranden når den som står på sjön när den ligger, som i vägsökningen
     const isen = (() => {
       const { s, p } = by(), [q, r] = SIM.living(s).filter(x => x !== p) as [SIM.Person, SIM.Person], v = SIM.vattenNu(s), i = v.findIndex((x, k) => x === SIM.T.Vatten && [1, -1, SIM.W, -SIM.W].every(d => v[k + d] === SIM.T.Vatten));
@@ -1779,7 +1783,8 @@ SCENARIER.fangebrand = {
     return [
       [`när en tornado går förbi sitter fången kvar och väljer inte om gång på gång (på 20 minuter: ${visa(tornado)})`, antal(tornado) <= 2 && !!t.p.fange],
       [`inte heller när det brinner femton rutor bort (${visa(langt)})`, antal(langt) <= 2 && !!l.p.fange],
-      [`brinner det så nära att värmen når fram (${varmt} rutor bort) vill hen ut, slår på dörren och kommer ut inom en timme (${visa(nara)}; ute: ${ute})`, (nara.rymma ?? 0) >= 1 && (nara.rymma ?? 0) <= 3 && ute],
+      [`brinner det så nära att värmen når fram (${varmt} rutor bort) vill hen ut, slår på dörren och kommer ut inom en timme (${visa(nara)}; ute: ${ute})`, nara.rymma === 1 && ute],
+      [`står en vakt vid dörren lämnar hen den, och fången kommer ut utan slagsmål (${visa(medVakt)}; stoppad ${stoppad} gånger, ute: ${!g.p.fange})`, medVakt.rymma === 1 && !stoppad && !g.p.fange],
       [`utan eld sitter hen kvar den timmen (${visa(lugnt)})`, kvar && !lugnt.rymma],
       [`den som står på isen når man bara när den ligger (utan is ${isen.utan}, med is ${isen.med})`, !isen.utan && isen.med],
     ];

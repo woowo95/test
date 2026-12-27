@@ -154,7 +154,6 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (repair && b.c >= BYGG.laga && !kli) continue;
     if (M.tek && !knows(p, M.tek)) continue;
     if (kli && !knows(p, M.klina!)) continue; // klinan läggs av den som kan tekniken (steg 16.3.11)
-    if (!byggStalle(s, b)) continue; // ingen når dit nu: annars väljs biten om och om igen
     const need = needOf(b), tro = husTro(s, b.hus);
     // trons hus (steg 10.3.19): bara de troende bygger, och en bit vars material kyrkan inte äger väntar (det hämtas inte)
     if (tro !== undefined && (p.tro !== tro || need > 0 && avail(s, item!, p, b.hus, b) < need)) continue;
@@ -163,7 +162,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     let om = omMinne.get(vems); if (om === undefined) omMinne.set(vems, om = omtankeOm(s, p, vems)); // en gång per ägare
     if (om <= 0) continue;
     const sc = ((repair ? 0 : b.k === 'golv' ? (M.item ? BYGG.prioTra : BYGG.prioJord) : BYGG.prioVagg) + Math.hypot(b.x - p.x, b.y - p.y)) / om;
-    if (sc < bs) { bs = sc; best = { bit: b, repair, item, need, missing: need > 0 && avail(s, item!, p, b.hus, b) < need }; }
+    if (sc < bs && byggStalle(s, b)) { bs = sc; best = { bit: b, repair, item, need, missing: need > 0 && avail(s, item!, p, b.hus, b) < need }; } // en bit ingen når nu väljs inte: annars väljs den om och om igen
   }
   return best;
 }
@@ -190,7 +189,7 @@ export function byggStalle(s: State, b: Bit) {
   const intill = GRANNAR4.map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })).filter(duger).sort((a, c) => inHus(hus, c) - inHus(hus, a))[0];
   if (intill) return { x: intill.x + 0.5, y: intill.y + 0.5 };
   let o: { x: number; y: number } | undefined, d = BYGG.racker + 1e-9;
-  for (let y = b.y - 2; y <= b.y + 2; y++) for (let x = b.x - 2; x <= b.x + 2; x++) { const l = Math.hypot(x - b.x, y - b.y); if (l > 0 && l < d && duger({ x, y })) { d = l; o = { x, y }; } }
+  const r = Math.floor(BYGG.racker); for (let y = b.y - r; y <= b.y + r; y++) for (let x = b.x - r; x <= b.x + r; x++) { const l = Math.hypot(x - b.x, y - b.y); if (l > 0 && l < d && duger({ x, y })) { d = l; o = { x, y }; } }
   return o && { x: o.x + 0.5, y: o.y + 0.5 };
 }
 export function siteOf(s: State, b: Bit) {

@@ -309,8 +309,9 @@ export const tandSaknar = (s: State, k: LetaSak, f?: Fire) => TANDSOK[k].fattas(
 export const tandLeta = (s: State, f?: Fire) => (Object.keys(TANDSOK) as LetaSak[]).find(k => tandSaknar(s, k, f));
 const letaDel = (s: State, k: LetaSak) => { const n = letaFattas(s, k); return n <= 0 ? 0 : k === 'sten' && ringenSaknas(s) ? 1 : clamp(n / materialBuffert(s, k), 0, 1); };
 // det byn saknar mest av de två, och hur stor del av målet som fattas (0 till 1); utan stenar till ringen saknas de helt
-export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
-  const st = letaDel(s, 'sten'), fl = letaDel(s, 'flinta');
+// byggVikt: så mycket väger stenarna till bygget (mindre vid svält), så att de inte skymmer flintan till elden
+export function letaMest(s: State, byggVikt = 1): { k: LetaSak; brist: number } | undefined {
+  const st = letaDel(s, 'sten') * (stenTillBygget(s) ? byggVikt : 1), fl = letaDel(s, 'flinta');
   return st <= 0 && fl <= 0 ? undefined : st >= fl ? { k: 'sten', brist: st } : { k: 'flinta', brist: fl };
 }
 // det den som letar letar efter nu: det hen gick ut efter så länge det fattas, annars det andra om det fattas
