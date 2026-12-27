@@ -1222,7 +1222,7 @@ export function vardMal(s: State, p: Person, tk: Task) {
 // trycker g vidare på q:s sår (steg 16.3.613)? Ja, tills passet är slut (HALSA.tryckPass), ett larm gäller (då vägs faran varje minut) eller hen skulle välja något annat: att vårda en
 // annan mer, att hämta (det som fattades finns nu) eller vatten åt den törstiga. Då väljer hen om, och valet hämtar det som behövs
 function tryckerVidare(s: State, g: Person, q: Person, t: Task) {
-  if (s.now - (t.valt ?? s.now) >= HALSA.tryckPass * MIN || Object.keys(g.larm ?? {}).some(k => larmNu(s, g, k)) || !vardAttGora(s, q, g).some(x => x.k === 'trycka' && x.w?.tr === g.id)) return false;
+  if (s.now - (t.valt ?? s.now) >= HALSA.tryckPass * MIN || Object.keys(g.larm ?? {}).some(k => larmNu(s, g, k)) || !q.skador?.some(w => stor(w) && w.b > 0 && w.tr === g.id)) return false;
   if (vardBehov(s, q, g)?.bara) return false; // den som inte kan gå bärs hem på en gång
   const d = vardVal(s, g, g === q);
   return !!d && Math.hypot(d.spot.x - g.x, d.spot.y - g.y) <= 2 && d.ref === q.id && !d.stanna === !t.stanna && (g === q || !vardarHamtar(s, g, q));
