@@ -502,6 +502,19 @@ export function sovKvar(s: State, r: Rum) {
   const golv = gridOf(s).rooms.filter(q => { const hh = husById(s, q.hus); return (!hh || rumFnOf(s, q).sover) && hh?.ag === undefined; }).reduce((n, q) => n + golvRutor(s, q), 0);
   return golv - b.ovriga.length * HUS.sovPer;
 }
+// så många golvrutor i rummet r som går att ta till en lagerruta utan att sovplatserna blir färre än de som sover
+// där: i ett familjehus familjen, i byns hus de andra, och alla rutor i ett hus där man inte sover (steg 2.2.5). Sovplatserna
+// räknas i personer (steg 9.2.36) och på samma sätt som när de delas ut (sovplatser, boende), och de andra sovrummen (familjehusets, eller alla byns) räknas av.
+// En bädd tar två rutor men drar bara av en: den som frågar kräver ändå en ledig ruta
+// Stationerna och sjukbädden frågar än så länge sovKvar (steg 16.3.643), som räknar i rutor och låter en möbel ta rutorna för rymd
+function sovLediga(s: State, r: Rum) {
+  const h = husById(s, r.hus);
+  if (h && !rumFnOf(s, r).sover) return Infinity;
+  const eget = h?.ag !== undefined, sov = stationRutor(s).sov, badd = r.tiles.filter(i => sov.has(i)).length, golv = golvRutor(s, r);
+  const andra = gridOf(s).rooms.filter(q => q !== r && (eget ? q.hus === h!.id : husById(s, q.hus)?.ag === undefined)).reduce((n, q) => n + sovplatser(s, q), 0);
+  const behov = (eget ? familjOf(s, h!.ag!).length : boende(s).ovriga.length) - andra;
+  return golv - (behov <= badd ? badd : behov <= 1 ? 1 : sovRutorFor(behov)); // det minsta golv som sovPersoner ger behov personer plats på
+}
 // så många som sover under tak men inte i en halmbädd
 // rutan i är en bädd: en sovplats (halmbädden, sängen), vaggan för spädbarnet eller sjukbädden för den sjuke (steg 12.1.256)
 export const baddRuta = (s: State, i: number) => { const st = stationRutor(s); return st.sov.has(i) || st.bara.has(i); };
@@ -600,8 +613,8 @@ export function stationensHyllor(s: State) {
     }
     const vill = Math.ceil(st.length / HUS.verkstadHyllor);
     if (hyllor.length >= vill) continue;
-    const r = gridOf(s).rooms.find(q => q.hus === h.id && q.tiles.length);
-    const i = r?.tiles.find(t => !upp.at.has(t) && !upp.sitt.has(t) && !zs.some(z => z.x === t % W && z.y === Math.floor(t / W)) && mobelRuta(s, t % W, Math.floor(t / W))); // där hyllan kan stå (steg 16.3.175)
+    // i ett rum där stationerna står, och bara där rutan inte tar en sovplats som någon behöver
+    const i = [...new Set(st.map(t => stationRum(s, t)!))].filter(r => sovLediga(s, r) >= 1).flatMap(r => r.tiles).find(t => !upp.at.has(t) && !upp.sitt.has(t) && !zs.some(z => z.x === t % W && z.y === Math.floor(t / W)) && mobelRuta(s, t % W, Math.floor(t / W))); // där hyllan kan stå (steg 16.3.175)
     if (i === undefined) continue;
     const ny: Zone = { x: i % W, y: Math.floor(i / W), w: 1, h: 1, bara, prio: HUS.hyllaPrio, hus: h.id, mobel: VERKSTAD_MOBEL };
     ny.namn = lagerNamn(s, ny, h);
