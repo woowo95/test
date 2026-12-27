@@ -21450,7 +21450,7 @@ SCENARIER.djurmod = {
   },
 };
 SCENARIER.saknadko = {
-  text: 'Steg 16.3.521: en station som byn saknar värderas efter hela kön vid den. Slaktbänken, bakugnen, kokgropen, rökeriet, blästerugnen, skrivpulpeten, grillen och bryggkaret är värda 0 när inget väntar och mer när något väntar, brunnen och scenen räknas som saknade tills byn har en. Slaktbänken har bristen 0 utan djur och 1 när djur för en timme ligger och väntar, och bakugnen 0 när bröden räcker och mer när de fattas. En by där korna väntar bygger sin första slaktbänk inom tre timmar, och samma by utan djur börjar inte på någon förrän jägarna kommit hem med vilt',
+  text: 'Steg 16.3.521: en station som byn saknar värderas efter hela kön vid den. Slaktbänken, bakugnen, kokgropen, rökeriet, blästerugnen, skrivpulpeten, grillen och bryggkaret är värda 0 när inget väntar och mer när något väntar, brunnen och scenen räknas som saknade tills byn har en. Vid skrivpulpeten väntar allt som byns folk vill skriva, så långt pergamentet räcker. Slaktbänken har bristen 0 utan djur och 1 när djur för en timme ligger och väntar, och bakugnen 0 när bröden räcker och mer när de fattas. En by där korna väntar bygger sin första slaktbänk inom tre timmar, och samma by utan djur börjar inte på någon förrän jägarna kommit hem med vilt',
   // slaktbänken får en hög vikt som i kostation, så att det är kön som avgör och inte det andra byn vill göra; utan kö är bristen
   // noll, vad vikten än är
   env: { BALANS: 'projekt.slaktbank=100' },
@@ -21482,6 +21482,13 @@ SCENARIER.saknadko = {
     prov('bryggkaret', 'bryggkar', s => { for (const p of vuxna(s)) p.tek!.bryggkar = 1; }, 'någon kan brygga och byn saknar dryck');
     prov('bryggkaret', 'bryggkar', s => { for (const p of vuxna(s)) p.tek!.sprit = 1; }, 'någon kan bränna och byn saknar sprit');
     prov('skrivpulpeten', 'skrivpulpet', s => { const p = vuxna(s)[0]!; p.skill.berattande = 10; p.lardomar = [{ k: 'mat', a: 0, v: 1, c: 1, t: s.now } as unknown as SIM.Lardom]; SIM.setAmount(s, 'pergament', 1); medVatska(s, p, 'lerkruka_liten', 'black', 2); }, 'någon vill skriva och bläcket finns');
+    // alla skrifter som väntar räknas, samma skrift en gång, så långt pergamentet räcker
+    const sk = by(), tva = vuxna(sk).slice(0, 2), text = (a: number) => ({ k: 'fara', a, v: 1, c: 1, t: sk.now, om: 'Ulv dog där' }) as unknown as SIM.Lardom;
+    for (const p of vuxna(sk)) { p.sorg = []; p.bedrift = undefined; p.intryck = []; p.lardomar = []; p.skill.berattande = 10; }
+    medVatska(sk, tva[0]!, 'lerkruka_stor', 'black', 10); SIM.setAmount(sk, 'pergament', 10);
+    const skrivs = (n: number, delade: boolean) => { tva.forEach((p, j) => { p.lardomar = Array.from({ length: n }, (_, i) => text(i + (delade ? 0 : 100 * j))); }); return koKrok.vid(sk, 'skrivpulpet') / SIM.SKRIFT.skrivMin; };
+    const ett = skrivs(1, false), fyra = skrivs(4, false), samma = skrivs(4, true), manga = skrivs(20, false); SIM.setAmount(sk, 'pergament', 3); const faPerg = skrivs(20, false);
+    koll.push([`skrivpulpeten: två som vill skriva var sin lärdom ger ${ett} skrifter i kön, fyra var ${fyra}, samma fyra ${samma}, tjugo var ${manga} med tio pergament och ${faPerg} med tre`, ett === 2 && fyra === 8 && samma === 4 && manga === 10 && faPerg === 3]);
     const g = by(), fest = SIM.festKrok.vantar;
     try { SIM.festKrok.vantar = () => false; const utan = vid(g, 'kokgrop'); SIM.festKrok.vantar = () => true; const med = vid(g, 'kokgrop'); koll.push([`kokgropen: ${f2(utan)} utan fest, ${f2(med)} när en fest väntar`, utan === 0 && med > 0]); } finally { SIM.festKrok.vantar = fest; }
     // med en torkställning som har plats tar den fisken: rökeriet är bara värt det som inte får plats där
