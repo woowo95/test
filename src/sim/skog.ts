@@ -1,3 +1,4 @@
+import { iVattnetNu } from './sjo';
 import { NARA } from './nara';
 import { tingOf } from './agande';
 import { straken } from './strak';
@@ -6,13 +7,12 @@ import { freeTools, ledigtTing } from './agande';
 import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
 import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
-import { groundOf, isForest, tileOf } from './mark';
+import { arbetsRuta, groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
 import { Act, DAY, H, HOUR, HOUR_S, Person, SEC, State, Stock, Task, W, inMap } from './typer';
 import { bitAt, bitsOf, housesOf, iHusRek, type Rek } from './byggnad';
-import { iVattnetNu } from './sjo';
 import { ACTS, SNABBARE, redskapTal } from './handlingar';
 import { workRate } from './ekonomi';
 import { kroppFart } from './gang';
@@ -119,7 +119,7 @@ export const arSly = (g: Ground, i: number) => (g.trees[i] > 0 && g.trees[i] < F
 // Under en station tar den som ställer dit den bort busken (stationPaMarken i mark.ts), och på ett fält röjs den med fältet
 export function buskHinder(s: State): Map<number, number> {
   const g = groundOf(s), ut = new Map<number, number>();
-  for (const q of bitsOf(s)) { const i = q.y * W + q.x; if (arBuske(g, i)) ut.set(i, 1); }
+  for (const q of bitsOf(s)) if (q.b < 1) { const i = q.y * W + q.x; if (arBuske(g, i)) ut.set(i, 1); } // en färdig del hindras inte, och under en vägg går busken inte att nå
   for (const z of s.lagren ?? []) {
     const b: number[] = [];
     for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (inMap(x, y) && arBuske(g, y * W + x)) b.push(y * W + x);
@@ -138,7 +138,7 @@ export function slySpot(s: State, p: Person): { x: number; y: number; i: number;
   return bb >= slyBrist(s) ? hinder ?? strak() : strak() ?? hinder;
 }
 // rutorna där någon annan än utom håller på att röja sly
-const rojs = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'rojaSly').map(q => tileOf(q.task!.tx, q.task!.ty)));
+const rojs = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'rojaSly').map(q => arbetsRuta(q.task!)));
 function strakSly(s: State, p: Person) {
   const g = groundOf(s), st = straken(s), taken = rojs(s, p);
   let best = -1, bd = Infinity;
@@ -164,7 +164,7 @@ export function slyRojt(s: State, x: number, y: number) {
   count(s, 'slyRojt');
 }
 // rutorna där någon annan än utom håller på att fälla ett träd
-export const fellingTiles = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'falla').map(q => tileOf(q.task!.tx, q.task!.ty)));
+export const fellingTiles = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'falla').map(q => arbetsRuta(q.task!)));
 // närmaste vuxna träd att fälla, helst i skogskanten nära byn (p väljer med sin egen slumpföljd)
 const LUND_R = 4; // så många rutor runt en helig plats är den heliga lunden (budet, steg 8.6.6)
 export function treeSpot(s: State, taken: Set<number>, p: Person): { x: number; y: number } | undefined {
@@ -218,9 +218,9 @@ export function overHus(s: State, k: Stock) {
   const hus = housesOf(s).filter(h => h.klar);
   return hus.length > 0 && stockRutor(k).some(i => { const x = i % W, y = Math.floor(i / W); return hus.some(h => iHusRek(h, x, y)); });
 }
-// stammarna som går att ta hand om: inte de som ligger i en översvämning eller bakom den (garAttNa i lager.ts). Det som är på väg in
+// stammarna som går att ta hand om: inte de som ligger där ingen når dem, i en översvämning eller ett stängt rum (garAttNa i lager.ts). Det som är på väg in
 // (stockLager), det som väljs och det som huggs frågar alla här
-export const stockarNas = (s: State) => s.flod ? stocks(s).filter(k => garAttNa(s, k.x, k.y)) : stocks(s);
+export const stockarNas = (s: State) => stocks(s).filter(k => garAttNa(s, k.x, k.y));
 export const stockOverHus = (s: State) => stockarNas(s).find(k => k.ved > 0 && overHus(s, k));
 // stammen p själv fällt och som inte är huggen än (steg 9.2.87): hela trädet tas om hand innan nästa fälls
 // den fällda stammen blir virke när byn saknar det och stammen räcker, annars ved: valet för alla som tar hand om en stam (steg 13.10.26)
@@ -361,6 +361,8 @@ export function stubbeSpot(s: State, p: Person) {
   for (const { k, b, tur } of stubbHinder(s)) { const i = k.y * W + k.x; if (b <= 0 || tagen.has(i) || underVatten(s, i)) continue; const d = (1 + utanforByn(s, k.x, k.y) + tur) / b; if (d < bd) { bd = d; best = k; } }
   return best;
 }
+// benspadens fart i arbetet, som värdet av den räknar med (redskapVikt i projekt.ts, steg 16.3.314)
+ACTS.stubbe.redskap!.benspade!.fart = 1 / SKOG.stubbeSpade;
 // uppgiften: gräva bort stubben, fortare med benspaden
 export function stubbeUppgift(s: State, p: Person) {
   const k = stubbeSpot(s, p);

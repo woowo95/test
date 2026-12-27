@@ -95,7 +95,9 @@ export function torrRuta(s: SIM.State) {
 SCENARIER.kroppresa = {
   text: 'Steg 15.1.89: kroppen bär resan. Utan vatten sjunker orken på samma sätt som utan mat, och den som länge är utan mat eller vatten får samma följder som i byn, till sist döden. När resenärerna kommer hem tar var och en med sig sällskapets mättnad, vätska och ork',
   kor: () => {
-    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = hb.grannar![0]!.nr, torr = torrRuta(s0)!;
+    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!, torr = torrRuta(s0)!;
+    const v = SIM.varldMark(s0)!, dit = (q: SIM.VarldPlats) => SIM.vagDygn(s0, hb.y * v.w + hb.x, q.y * v.w + q.x)?.dygn ?? Infinity;
+    const mal = (vl0.platser ?? []).filter(q => q.nr !== hb.nr && !SIM.matByn(vl0, q.nr) && dit(q) < Infinity).sort((a, b) => dit(a) - dit(b))[0]!.nr; // den närmaste platsen där ingen bor: ingen byter bort eller ger mat (steg 16.3.558), så att det är kroppen som prövas
     const vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50);
     // sällskapet står framme på en torr ruta på dagen (ingen gång), med behoven b och tom packning, i tim timmar
     const sta = (b: Partial<SIM.ResBehov>, tim: number) => {

@@ -10,6 +10,10 @@ const PAL = new Set(PALETT.flatMap(r => r.toner));
 
 SCENARIER.flagga = {
   text: 'Steg 15.5.11: byns flagga sätts ihop ur FLAGGDELAR (form, kant, fält och motiv) ur byns frö och historia, med de färger vars växter byn har (steg 16.1.83). Två byar med olika frö får olika flaggor, samma by får samma flagga i spelet och i ikappräkningen, en by som fällt en björn kan få björnen som motiv, och flaggan ritas i paletten på världskartan, över färderna och i byns ruta',
+  // hotet får en hög vikt i banrets värde, som byggstenen i scenariot pavag, så att inget viktigare väntar i den hotade byn (steg
+  // 16.3.552). Banrets vikt utan hot och seden Fejd räknas inte, så det är bara hotet som avgör om banret vävs. De vanliga vikterna
+  // prövas i scenariot baner
+  env: { BALANS: 'baner.hot=100,baner.vikt=0,baner.fejd=0' },
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     // olika frö: huvudbyn med 40 frön och byarna i världen
@@ -45,6 +49,7 @@ SCENARIER.flagga = {
     SIM.projektSaknarRakna(vb.s);
     const saknas = vb.s.projektSaknar?.vejde?.beh ?? 0;
     let skordat = 0;
+    // De 72 timmarna är bara provets slut, om banret aldrig vävs. Hur snart en hotad by väver det är inget krav: det mäts i fasens Balans
     const tim = korTills(vb.s, () => SIM.banerOf(vb.s).length > 0, 72 * 3600, () => { skordat = Math.max(skordat, SIM.amountOf(vb.s, 'vejde')); utanVildaFarger(vb.s); for (const r of vb.s.stridRapporter ?? []) r.t = Math.max(r.t, vb.s.now - SIM.HOUR); }); // (hotet är kvar, som i baner)
     const vb1 = SIM.banerOf(vb.s)[0];
     // samma by utan någon som kan Färgning: växterna behövs inte, och banret vävs ofärgat
@@ -94,24 +99,41 @@ const vejdeBy = () => {
 const utanVildaFarger = (s: SIM.State) => { for (const k of ['naver', 'bar', 'rolleka', 'mara', 'krapp'] as const) if (k in SIM.FYND) (SIM.takenOf(s) as Record<string, Float32Array>)[k]?.fill(1); };
 SCENARIER.baner = {
   lang: true,
-  text: 'Steg 15.5.12: banret är byns flagga som en sak, vävd av ylle vid vävstolen och satt på en stång, ägt av byn, med ett värde i projekten som växer med hotet och seden Fejd. En hotad by med vävstol och ylle väver ett baner, och en fridfull by väver det sällan',
+  text: 'Steg 15.5.12: banret är byns flagga som en sak, vävd av ylle vid vävstolen och satt på en stång, ägt av byn, med ett värde i projekten som växer med hotet och seden Fejd. En hotad by med vävstol, ylle och virke väver ett baner med spelets vanliga vikter, när den hinner, hellre än samma by i samma stund utan hotet, och en fridfull by väver det sällan',
   kor: () => {
     const h = banerBy(true), f = banerBy(false);
     const vh = SIM.projektVarde(h, 'baner'), vf = SIM.projektVarde(f, 'baner');
-    // tre dygn (tre år i spelet) med hotet kvar: striderna flyttas med klockan
-    const halla = (s: SIM.State) => { if (s.stridRapporter?.length) for (const r of s.stridRapporter) r.t = Math.max(r.t, s.now - SIM.HOUR); };
+    // hotet och seden Fejd höjer värdet var för sig
+    const bara = (hot: boolean) => { const s = SIM.cloneState(h); if (hot) s.seder.v.fejd = f.seder.v.fejd; else s.stridRapporter = []; return SIM.projektVarde(s, 'baner'); };
+    const vHot = bara(true), vFejd = bara(false);
+    // den hotade byn har hela tiden ylle och virke till ett baner och till det den hellre gör: provet gäller vad en hotad by med vävstol och
+    // ylle väljer, inte om materialet räcker
+    const material = (s: SIM.State) => { SIM.setAmount(s, 'ylle', Math.max(SIM.amountOf(s, 'ylle'), 6)); SIM.setAmount(s, 'virke', Math.max(SIM.amountOf(s, 'virke'), 10)); };
+    // hotet är kvar: striderna flyttas med klockan, och lekarna och brottningarna tränger inte ut dem ur listan, som har en gräns
+    const halla = (s: SIM.State) => { material(s); s.stridRapporter = (s.stridRapporter ?? []).filter(r => !r.lek); for (const r of s.stridRapporter) r.t = Math.max(r.t, s.now - SIM.HOUR); };
+    // en gång i timmen: hur mycket byn kan göra då som är värt mer än banret, och samma sak i samma stund om hotet inte fanns (Fejd är kvar).
+    // Byn sparas och frågas först när den har gått klart, så att frågorna inte ändrar vad den gör
+    const fore = (s: SIM.State) => { const v = SIM.projektVarde(s, 'baner'), vux = SIM.living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen); return SIM.PROJEKT_LIST.filter(k => SIM.projektVarde(s, k) > v && vux.some(p => SIM.PROJEKT[k].kan(s, p, { kyla: false, gras: 0 }))).length; };
+    const stunder: SIM.State[] = [];
+    const spara = () => { if (stunder.length < 48 && h.now - (stunder.at(-1)?.now ?? 0) >= SIM.HOUR && !SIM.banerOf(h).length) stunder.push(SIM.cloneState(h)); };
     // den fridfulla byn förblir fridfull: inget slagsmål efter ett gräl under provet, men brottningen och leken får vara kvar,
     // eftersom de inget hot är (hotNu)
     let lekar = 0;
     const fred = (s: SIM.State) => { if (s.stridRapporter?.length) { s.stridRapporter = s.stridRapporter.filter(r => r.lek); lekar = s.stridRapporter.length; } };
-    kor(h, 72, halla); kor(f, 72, fred);
+    // den hotade byn väger banret mot allt annat och får vänta tills den hinner (steg 16.3.552): den går tills banret är vävt, och de tio
+    // dygnen (tio år i spelet) är bara provets slut, om det aldrig vävs. Hur snart det kommer mäts i fasens Balans
+    const tim = korTills(h, () => SIM.banerOf(h).length > 0, 240 * 3600, () => { halla(h); spara(); }) / 3600;
+    const matt = stunder.length, medHot = stunder.reduce((n, s) => n + fore(SIM.cloneState(s)), 0) / matt;
+    const utanHot = stunder.reduce((n, s) => { const u = SIM.cloneState(s); u.stridRapporter = []; u.vargar = []; delete u.rovare; delete u.bjornJakt; return n + fore(u); }, 0) / matt;
+    kor(f, 72, fred);
     const bh = SIM.banerOf(h), bf = SIM.banerOf(f), b = bh[0];
     const r = SIM.RECEPT.baner, d = SIM.SAKER.baner!;
     const ls = SIM.stationerOf(h).find(t => t.k === 'hogsate' || t.k === 'vapenstall');
     return [
       [`receptet: ylle och en stång av virke vid vävstolen (${Object.entries(r.av ?? {}).map(([k, n]) => `${n} ${k}`).join(', ')}, ${r.min} minuter)`, !!r.av?.ylle && !!r.av?.virke && r.min <= 5 && SIM.stationDef('vavstol')!.bara!.includes('baner') && !!d.redskap],
-      [`värdet i projekten växer med hotet och Fejd (${vh.toFixed(3)} mot ${vf.toFixed(3)})`, vh > 3 * vf],
-      [`den hotade byn vävde ett baner på tre dygn (${bh.length})`, bh.length >= 1],
+      [`värdet i projekten växer med hotet och Fejd (${vh.toFixed(3)} mot ${vf.toFixed(3)}), och med vart och ett av dem (${vHot.toFixed(3)} och ${vFejd.toFixed(3)})`, vh > 3 * vf && vHot > 3 * vf && vFejd > 3 * vf],
+      [`den hotade byn vävde ett baner (${bh.length}, efter ${tim.toFixed(1)} timmar)`, bh.length >= 1],
+      [`hotet gör att byn hellre väver banret: i snitt är ${medHot.toFixed(1)} saker byn kan göra värda mer än banret, mot ${utanHot.toFixed(1)} i samma stund utan hotet (${matt} timmar)`, matt > 0 && medHot < utanHot],
       [`den fridfulla byn vävde inget (${bf.length}), fast den brottades (${lekar} lekar och brottningar)`, bf.length === 0],
       [`banret ägs av byn och bär flaggan (${b?.flagga ? SIM.flaggText(b.flagga) : 'ingen'}), som blir byns`, !!b && b.agare === SIM.BYN && !!b.flagga && SIM.flaggNyckel(SIM.byFlagga(h)) === SIM.flaggNyckel(b.flagga)],
       [`banret hänger vid högsätet i långhuset eller vapenstället i hirdhuset när de finns (${ls ? (SIM.stationerOf(h).find(t => t.id === b?.vid)?.k ?? `vid ${b?.vid}`) : 'inget av dem'})`, !ls || ['hogsate', 'vapenstall'].includes(SIM.stationerOf(h).find(t => t.id === b?.vid)?.k ?? '')],
@@ -276,7 +298,7 @@ SCENARIER.banerkarta = {
     const a = kortning(true), b = kortning(false);
     const flagga = (r: typeof a) => !!r.tr?.flagga && SIM.flaggNyckel(r.tr.flagga) === SIM.flaggNyckel(SIM.radFlagga(r.vl, r.rad));
     // en by sparad medan ett baner låg på en plats med decimaler: den laddas med banret på rutan, och de andra tingen ligger kvar
-    const g0 = SIM.cloneState(testBy(10)), gt = SIM.newTing(g0, 'baner', 1, SIM.BYN), gm = SIM.bynsMitt(g0); gt.x = gm.x + 3.63; gt.y = gm.y + 4.41; g0.v = 103;
+    const g0 = SIM.cloneState(testBy(10)), gt = SIM.newTing(g0, 'baner', 1, SIM.BYN), gm = SIM.bynsMitt(g0); gt.x = gm.x + 3.63; gt.y = gm.y + 4.41; g0.v = 104;
     (g0.gastTing ??= []).push({ id: -99, k: 'baner', c: 1, agare: SIM.BYN, x: gm.x + 5.2, y: gm.y + 1.7 } as SIM.Ting); // och gängets, som blir byns om byn vinner
     const g1 = SIM.cloneState(g0), gb1 = g1.ting!.find(t => t.id === gt.id)!, gg1 = g1.gastTing!.find(t => t.id === -99)!, andraKvar = g1.ting!.every((t, i) => t.id === gt.id || t.x === g0.ting![i]!.x && t.y === g0.ting![i]!.y);
     return [

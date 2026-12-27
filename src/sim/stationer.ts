@@ -865,6 +865,13 @@ export const fartVid = (s: State, p: { x: number; y: number }, act: Act) => {
   return st ? stationDef(st.k)!.fart![act]! : 1;
 };
 
+// handlingarna som går fortare vid någon station än för hand (fart i STATIONER): byn mäter sina timmar i dem, som i dem som har redskap
+// (thinkWhileWorking i teknik.ts, steg 16.3.548). Räknas första gången det frågas, när registren är lästa
+let fortare: Set<string> | undefined;
+export const garFortareVidStation = (act: Act) => (fortare ??= new Set(STATION_LIST.flatMap(k => Object.entries((STATIONER[k] as StationDef).fart ?? {}).filter(([, f]) => f! > 1).map(([a]) => a)))).has(act);
+// så många gånger fortare byn kan göra act vid en färdig station den redan har, annars 1 (för hand)
+export const bynsFart = (s: State, act: string) => stationerOf(s).reduce((m, t) => isKlar(t) ? Math.max(m, stationDef(t.k)?.fart?.[act as Act] ?? 1) : m, 1);
+
 // ---------- var den står ----------
 // en ruta där inget annat ligger eller står: inte på en lagerplats, ett hus, en stack, ett redskap, en stock eller en stubbe,
 // och inte där byn minns att vattnet nådde (steg 3.8.7, flod.ts)
@@ -1854,6 +1861,11 @@ const arEld = (h: Hallare): h is Fire => 'hearth' in h;
 export const tillbehorPassar = (k: string, stk: string) => ([] as string[]).concat(tillbehorDef(k)?.till ?? []).includes(stk);
 export const tillbehorStationer = (s: State, k: TillbehorSlag): Hallare[] => TILLBEHOR[k].till === 'hard' ? (s.eldar ?? []).filter(f => f.hearth === 'hard') : stationerOf(s).filter(t => isKlar(t) && tillbehorPassar(k, t.k));
 export const utanTillbehor = (s: State, k: TillbehorSlag) => tillbehorStationer(s, k).filter(t => !t.med?.includes(k));
+// bäddarna där någon i familjen sover och som saknar tillbehöret (steg 16.3.552): familjens egen brist
+export const egnaUtanTillbehor = (s: State, k: TillbehorSlag, fam: readonly Person[]) => {
+  const bor = new Set(fam.map(q => { const i = bedTile(s, q); return i === undefined ? undefined : stationRutor(s).at.get(i); }));
+  return utanTillbehor(s, k).filter(t => !arEld(t) && bor.has(t));
+};
 // där man står vid den: framför stationen, eller vid härden
 const hallareVid = (s: State, h: Hallare) => arEld(h) ? vidEld(s, h, 0, 1.3) : vidStation(h);
 // p kan göra tillbehöret: p kan tekniken, det finns fler stationer som saknar det än de som redan gör det, och p kan få tag i

@@ -4,7 +4,6 @@
 // namnregistret (fastUr, ur världens frö), som sparas bland radens fasta med rollen fard. Namnen sparas på färden, med ledaren
 // av färden först. Handlaren till huvudbyn är en av byns handlare, och sändebudet och flocken har samma namn när de kommer in.
 import type { RadFard } from './byhandling';
-import { enhet } from './radanfall';
 import { iHuvudbyn, KLAN } from './klaner';
 import { fastUr, radLedare } from './radperson';
 import { FastPerson, VarldRad, radNr } from './radtal';
@@ -74,7 +73,7 @@ export function fardDoda(vl: Varlden, f: RadFard, n: number, t: number) {
 
 // ---------- färdens ruta ----------
 export interface FardRuta { titel: string; fran: string; till: string; varfor: string; folk: string[]; antal: number; djur: string[]; bar: string[]; hemat: boolean; kvar: number } // kvar: dygn till dit den ska (eller hem)
-const grupp = (g: VarugruppId, n: number) => g === 'mat' ? `${n} portioner mat` : `${VARUGRUPPER[g].namn.toLowerCase()} värt ${Math.round(n * enhet(g))}`;
+const grupp = (g: VarugruppId, n: number) => g === 'mat' ? `${n} portioner mat` : `${VARUGRUPPER[g].namn.toLowerCase()} värt ${Math.round(n)}`;
 // så många är med på färden (utan namn i en äldre sparning)
 export const fardAntal = (f: RadFard, barare: number) => f.flytt ?? f.folk?.length ?? f.anfall ?? (f.besked ? 1 : f.handlare ? f.last?.folk ?? 1 : barare);
 export function fardRuta(s: State, f: RadFard, barare: number): FardRuta | undefined {

@@ -516,7 +516,7 @@ export function bynsFortroende(s: State, m: Person) {
   return { v: v.length ? sum / v.length : 0, skal: [...skal.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) };
 }
 // en gäst eller främling stjäl eller rånar (talsmannen): rykten.ts frågar kroken vid varje händelse (satt i steg.ts)
-export const gastStal = (s: State, p: Person, h: HandelseTyp, offer?: Person) => { if (p.gast && (h === 'stold' || h === 'stoldLindrig' || h === 'ran' || h === 'ranVald')) ambete(s, 'talsman', 'gastStal', vittnen(s, p, offer), p); };
+export const gastStal = (s: State, p: Person, h: HandelseTyp, offer?: Person) => { if (p.gast && (h === 'stold' || h === 'ran' || h === 'ranVald')) ambete(s, 'talsman', 'gastStal', vittnen(s, p, offer), p); };
 // den som äter över den gräns påbudet säger bryter mot det
 export const atBrott = (s: State, p: Person, hungrig: number) => { if (!s.styre) return; if (forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0 && p.hunger >= hungrig * ransonDel(s, p, 1)) brotPabud(s, p, 'ranson'); else if (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * fastaDel(s, p, 1)) brotPabud(s, p, 'fasta'); };
 // den som bryter mot påbudet k får tanken, och de som ser det kan sprida det som ett rykte (steg 15.4.17). Har byn lagen Påbuden ska
@@ -836,7 +836,7 @@ export function slutarStyre(s: State, varfor: keyof typeof SLUT) {
 
 // ---------- straffen ----------
 // straffen (steg 8.4.8), från mildast till hårdast. verb och efter: dåtiden delad, så att den dömde står mellan dem i krönikan ("dömde Omka till böter", steg 15.1.117). Numren är de som rättegångarna sparar. Kräver = det som måste finnas i byn
-const STOLD = new Set<string>(['stold', 'stoldLindrig', 'gravstold', 'boskapsstold', 'ran']); // stölderna, för följden när tinget är milt (steg 15.1.159)
+const STOLD = new Set<string>(['stold', 'gravstold', 'boskapsstold', 'ran']); // stölderna, för följden när tinget är milt (steg 15.1.159)
 export const STRAFF_REG = [
   { id: 0, namn: 'Tillrättavisning', da: 'tillrättavisade', inf: 'få höra hur fel det var', nu: 'tillrättavisar' },
   { id: 1, namn: 'Skam', da: 'skämde ut', inf: 'skämmas ut inför alla', nu: 'skämmer ut' },
@@ -852,7 +852,7 @@ export const STRAFF_REG = [
 satHardStraff(steg => STRAFF_REG.some(r => r.id === steg && 'hard' in r && r.hard));
 // straffet har en egen rad i krönikan och en egen notis när det verkställs (utvisningen och döden), i stället för domens (steg 12.1.253)
 export const straffEgenRad = (steg: number) => STRAFF_REG.some(r => r.id === steg && 'egenRad' in r && r.egenRad);
-const BROTT_GRUND = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'ran', 'gravran', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1); rånen döms som stölden, och lagen mot stöld gör straffet hårdare (steg 16.1.76)
+const BROTT_GRUND = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'ran', 'gravran', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1); rånen döms som stölden, och lagen mot stöld gör straffet hårdare (steg 16.1.76)
 // ett brott är det som ledaren dömer av sig själv och det som en gällande lag säger bryter mot den (rånen, luranden, boskapsstölden,
 // steg 15.3.8, och brotten mot påbuden med lagen Påbuden ska lydas, steg 15.4.17: ett påbud är annars ett mål utan straff)
 const erBrott = (s: State, h: HandelseTyp) => BROTT_GRUND.has(h) || !!lagForBrott(s, h);

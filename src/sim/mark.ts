@@ -254,5 +254,9 @@ export function trangsel(g: Ground, i: number) {
 export const skuggad = (g: Ground, i: number) => trangsel(g, i) > MARK.trangsel;
 
 export const tileOf = (x: number, y: number) => clampI(y, H) * W + clampI(x, W); // rutans index, närmaste ruta på kartan om punkten ligger utanför
+// rutan arbetet gäller (steg 16.3.550): den som valdes när man står på en annan ruta (Task.ruta), annars den man står på
+export const arbetsRuta = (t: { ruta?: number; tx: number; ty: number }) => t.ruta ?? tileOf(t.tx, t.ty);
+// rutans mitt
+export const rutMitt = (i: number) => ({ x: i % W + 0.5, y: Math.floor(i / W) + 0.5 });
 // en slumpad punkt nära mitten av rutan med index i (p:s följd 'val')
 export const punktIRuta = (s: State, i: number, p: Person) => ({ x: i % W + 0.3 + rnd(s, 'val', p) * 0.4, y: Math.floor(i / W) + 0.3 + rnd(s, 'val', p) * 0.4 });

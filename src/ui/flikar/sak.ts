@@ -1,5 +1,5 @@
 import { gen } from '../../sim/ord';
-import { alltIByn, runstenRubrik, tornadoAndel, tornadoPos, hageById, hageBete, djurIHagen, hageKant, harStaket, hageDygn, TAMDJUR, tamAlder, vaderstreck, kvOf, NORMAL, SKYDD, KROPPSDELAR, GravStil, GRAVAR, gravSkick, HELIGA_PLATSER, gravAt, heligAt, troNamn, troOf, kvarById, KVARLEVOR, DAY, amountOf, busksort, fallTid, living, tileOf, isTool, FOREST, stamAv, MARK, STADIER, VAG, groundOf, stadium, tradAlder, tradArt, STUBBE_LIV, grundvarde, tingVarde, klenod, sakBerattelse, kladSkydd, varmeText, BYN, HOUR, W, kortTal, Pile, SAKER, Slitage, Ting, byId, condOf, halvKlar, sakNamn, slitageNu, stationById, stationDef, temperature, tingOf, toaAt, toaInfo, viktOf, egetNamn, specialText, rattAvText } from '../../sim';
+import { alltIByn, arbetsRuta, runstenRubrik, tornadoAndel, tornadoPos, hageById, hageBete, djurIHagen, hageKant, harStaket, hageDygn, TAMDJUR, tamAlder, vaderstreck, kvOf, NORMAL, SKYDD, KROPPSDELAR, GravStil, GRAVAR, gravSkick, HELIGA_PLATSER, gravAt, heligAt, troNamn, troOf, kvarById, KVARLEVOR, DAY, amountOf, busksort, fallTid, living, isTool, FOREST, stamAv, MARK, STADIER, VAG, groundOf, stadium, tradAlder, tradArt, STUBBE_LIV, grundvarde, tingVarde, klenod, sakBerattelse, kladSkydd, varmeText, BYN, HOUR, W, kortTal, Pile, SAKER, Slitage, Ting, byId, condOf, halvKlar, sakNamn, slitageNu, stationById, stationDef, temperature, tingOf, toaAt, toaInfo, viktOf, egetNamn, specialText, rattAvText } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { condBar, durTxt, esc, fallUt, hjalpKnapp, hjalpText, kvOrd, kvText, pLink } from '../hjalp';
 import { piles, s, ui } from '../lage';
@@ -129,7 +129,7 @@ function trad(i: number): Ruta | string {
 }
 // om någon börjat fälla trädet (steg 6.5.6): vem som fäller det nu och hur mycket arbete som är kvar
 function fallning(i: number) {
-  const gjort = s.halvfallt?.[i] ?? 0, vem = living(s).find(p => p.task?.act === 'falla' && p.task.phase === 'do' && tileOf(p.task.tx, p.task.ty) === i);
+  const gjort = s.halvfallt?.[i] ?? 0, vem = living(s).find(p => p.task?.act === 'falla' && p.task.phase === 'do' && arbetsRuta(p.task) === i);
   if (!gjort && !vem) return '';
   const tid = fallTid(s, i), kvar = Math.max(0, tid - gjort), del = Math.min(1, gjort / tid);
   return `<dt title="Fällningen">${iconImg('yxa', 14)}</dt><dd>${vem ? `${pLink(vem)} fäller det` : 'Påbörjat'} · ${Math.round(del * 100)} % · ${durTxt(kvar)} kvar</dd>`;
@@ -193,7 +193,7 @@ function slagIForradet(k: string) {
   return `
     <div class="phead">${iconImg(k, 32)}<div><h2 class="rutrub" data-passa="12">${esc(sakNamn(k))}</h2></div></div>${avRad(k)}
     <dl class="kv">
-      <dt>I förrådet</dt><dd>${isTool(k) ? Math.ceil(n - 1e-9) : Math.round(n)} st${dolt >= 0.5 ? `, ${Math.round(dolt)} under eller bakom vattnet` : ''}</dd>
+      <dt>I förrådet</dt><dd>${isTool(k) ? Math.ceil(n - 1e-9) : Math.round(n)} st${dolt >= 0.5 ? `, ${Math.round(dolt)} ${s.flod ? 'under eller bakom vattnet' : 'där ingen når dem just nu'}` : ''}</dd>
       ${v ? `<dt title="Ungefär i arbetstimmar: det det tar att skaffa eller göra den">Värde</dt><dd>${tecknet('sym_vag', '⚖', 12)} ${kortTal(v)} styck</dd>` : ''}
       <dt>Vikt</dt><dd>${kortTal(viktOf(k))} kg styck</dd>
       <dt>Ägare</dt><dd class="rader">${agarRader(ag.ag, ag.n)}</dd>

@@ -78,7 +78,7 @@ SCENARIER.giftsvamp = {
     const ruta = 40 * SIM.W + 40; SIM.takenOf(f).bolmort![ruta] = 1; SIM.takenOf(f).giftsvamp![ruta + 1] = 1;
     const txt = SIM.serialize(f).replace(/giftsvamp/g, 'flugsvamp').replace(/doltmatt/g, 'giftsvamp');
     const gammal = JSON.parse(txt) as State, n = SIM.W * SIM.H, plats = SIM.UTTAG_IDS.indexOf('bolmort') * n, bin = SIM.fyndBin(gammal);
-    gammal.v = 91; gammal.fynd = btoa(bin.slice(0, plats) + '\xff'.repeat(n) + bin.slice(plats));
+    gammal.v = 92; gammal.fynd = btoa(bin.slice(0, plats) + '\xff'.repeat(n) + bin.slice(plats));
     const ny = SIM.migrate(gammal), na = ny.people.find(q => q.id === a.id)!, agda = (k: string) => (ny.stackar ?? []).filter(q => q.k === k).reduce((m, q) => m + (q.ag?.[a.id] ?? 0), 0);
     const kvarOrd = JSON.stringify(ny).match(/flugsvamp/gi)?.length ?? 0;
     const tagna = [SIM.takenOf(ny).bolmort![ruta], SIM.takenOf(ny).bolmort!.reduce((m, v) => m + v, 0), SIM.takenOf(ny).giftsvamp![ruta + 1]];

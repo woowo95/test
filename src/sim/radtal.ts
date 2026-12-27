@@ -76,9 +76,10 @@ export interface VarldRad {
 // mycket mat de bär med sig (portioner) och vilka de är
 export interface FlyttDelar { hunger: number; missnoje?: number; fredlos?: boolean }
 export interface Utflyttning { delar?: FlyttDelar; mat: number; med: Person[]; bar?: Record<string, number> /* det de packat (steg 15.1.192) */ }
+// matVarde: vad radens mat är värd, och sattTek: radens tekniker (radMatVarde och radSattTek i priser.ts, steg 16.3.455)
 // det radens regler (rad.ts) säger om en ny rad; rad.ts sätter det när den laddas, så att filerna som skapar rader inte
 // behöver ladda reglerna
-export const radKrok = { startMat: (_folk: number) => 0, startTek: (): string[] => [], utflytt: (_s: State, _n: number, _o?: Utflyttning) => {}, last: (_r: VarldRad, _bar: Record<string, number>) => {}, tillbaka: (_s: State, _bar: Record<string, number>) => {}, nybyggare: (_s: State, _n: number): VarldRad | null | undefined => undefined }; // utflytt: de som lämnar huvudbyn (byflytt.ts, steg 11.3.5); last: det de som flyttar bär läggs i radens förråd (byflytt.ts), och tillbaka: i byn när de inte har något mål (liv.ts, steg 15.1.192); nybyggare: byn de kommer ur, null om ingen by kan skicka dem, undefined utan värld (steg 11.6.13)
+export const radKrok = { startMat: (_folk: number) => 0, matVarde: (_r: Pick<VarldRad, 'tek' | 'tal'>, _n?: number) => 0, sattTek: (_r: VarldRad, _tek: string[]) => {}, startTek: (): string[] => [], utflytt: (_s: State, _n: number, _o?: Utflyttning) => {}, last: (_r: VarldRad, _bar: Record<string, number>) => {}, tillbaka: (_s: State, _bar: Record<string, number>) => {}, nybyggare: (_s: State, _n: number): VarldRad | null | undefined => undefined }; // utflytt: de som lämnar huvudbyn (byflytt.ts, steg 11.3.5); last: det de som flyttar bär läggs i radens förråd (byflytt.ts), och tillbaka: i byn när de inte har något mål (liv.ts, steg 15.1.192); nybyggare: byn de kommer ur, null om ingen by kan skicka dem, undefined utan värld (steg 11.6.13)
 const fast = (p: Person, roll: FastPerson['roll']): FastPerson => ({ namn: p.name, kon: p.sex, fodd: p.born, roll, id: p.id });
 // tron flest bybor har, och den näst största som annan
 function radTro(s: State): RadTro | undefined {
@@ -114,8 +115,9 @@ export function lasRad(s: State): Record<RadtalId, number> {
   return tal;
 }
 // det en väckt by jämförs med när den somnar (vacktsomna.ts, steg 16.3.353): talen, teknikerna, tron och ledaren (id i byn).
-// En by som väcktes innan steget har bara talen (tek saknas)
-export type RadLast = Partial<Record<RadtalId, number>> & { tek?: string[]; tro?: RadTro; ledare?: number };
+// En by som väcktes innan steget har bara talen (tek saknas). rad är radens egna tal och tillgång när byn byggdes ur den: skillnaden mot dem när
+// byn somnar är det världen gjort mot byn medan den var väckt (steg 16.3.482)
+export type RadLast = Partial<Record<RadtalId, number>> & { tek?: string[]; tro?: RadTro; ledare?: number; rad?: { tal: VarldRad['tal']; varor: NonNullable<VarldRad['varor']> } };
 export function lasVackt(s: State): Record<RadtalId, number> & RadLast & { tek: string[] } {
   const tro = radTro(s), led = ledareOf(s);
   return { ...lasRad(s), tek: radTek(s), ...(tro ? { tro } : {}), ...(led ? { ledare: led.id } : {}) };

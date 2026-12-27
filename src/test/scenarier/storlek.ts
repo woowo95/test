@@ -1,3 +1,4 @@
+import { slumpSkift } from '../../sim/slump'; // (läser inga balanstal)
 // Scenarierna prövar hur något fungerar, i byar valda för att visa just det, och skrevs på kartan 120 × 120. Deras byar körs
 // därför på 120 × 120 (steg 9.1.8), om inte BALANS redan anger kartans storlek. Spelet, testbyarna (npm test), samma-kollen och
 // balansen går på kartan som gäller (KARTA i kartflytt.ts). Ett scenario som vill ha en annan storlek anger den i createState.
@@ -9,4 +10,5 @@ if (p && !/start\.klader/.test(p.env.BALANS ?? '')) p.env.BALANS = [p.env.BALANS
 // scenarierna skrevs före förhistorien (steg 11.3.13) och prövar annat: deras världar har ingen förhistoria (en ålder på 0 år),
 // och scenariot forhistoria anger åldern själv
 if (p && !/forhist\.ar/.test(p.env.BALANS ?? '')) p.env.BALANS = [p.env.BALANS, 'forhist.ar=0'].filter(Boolean).join(',');
-export {};
+// SLUMP=n: samma prov med andra slumptal (npm run foljder). En egen process som ett prov startar får den också om den läser den här filen
+if (p?.env.SLUMP) slumpSkift.n = Math.imul(Number(p.env.SLUMP), slumpSkift.steg);

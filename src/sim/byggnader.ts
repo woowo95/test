@@ -21,7 +21,7 @@ import { SAKER, rutaOf } from './saker';
 import { RECEPT, RECEPT_LIST, type ReceptRad } from './recept';
 import { ACTS } from './handlingar';
 import { strakI } from './strak';
-import { forvarAt, framfor, inneUtanPlats, isKlar, mobelRuta, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv } from './stationer';
+import { forvarAt, framfor, inneUtanPlats, isKlar, mobelRuta, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv, type Station } from './stationer';
 import { SJUKDOMAR } from './sjukdom';
 import { kn } from './kunskap';
 import { knows } from './teknik';
@@ -616,17 +616,19 @@ export function stationensHyllor(s: State) {
     if (!bara.length) continue;
     const z = zs.find(q => q.stn === t.id);
     if (z) { if (z.bara?.join() !== bara.join()) { z.bara = bara; changed(s); } continue; }
-    const { w, h } = storlekAv(t), fram = new Set(framfor(t).map(q => q.y * W + q.x));
+    const { w, h } = storlekAv(t), ledig = lagerVidStation(s, t);
     let ruta: { x: number; y: number } | undefined;
-    for (let y = t.y - 1; y <= t.y + h && !ruta; y++) for (let x = t.x - 1; x <= t.x + w && !ruta; x++) {
-      if (x >= t.x && x < t.x + w && y >= t.y && y < t.y + h) continue;
-      if (!usable(s, x, y) || roomAt(s, x, y) || fram.has(y * W + x) || upp.at.has(y * W + x) || upp.sitt.has(y * W + x) || zoneAt(s, x, y) >= 0 || strakI(s, x, y, 1, 1)) continue;
-      ruta = { x, y };
-    }
+    for (let y = t.y - 1; y <= t.y + h && !ruta; y++) for (let x = t.x - 1; x <= t.x + w && !ruta; x++) if (ledig(x, y) && !strakI(s, x, y, 1, 1)) ruta = { x, y };
     if (!ruta) continue;
     zs.push({ ...ruta, w: 1, h: 1, namn: `Lagret vid ${stationDef(t.k)!.namn.toLowerCase()}`, bara, prio: HUS.hyllaPrio, stn: t.id });
     changed(s); enPerRuta(s); count(s, 'stationLager'); // det som redan låg där och bredvid blir en sak per ruta, som vid hyllan
   }
+}
+// kan lagerrutan till stationen t ute ligga på rutan (x, y)? En ny läggs bredvid stationen och aldrig i ett gångstråk, men
+// den som redan finns ligger kvar när ett stråk kommer till eller stationen flyttas ett steg, så en ruta byn minns prövas bara så här (minnetsRutor i vackt.ts, steg 16.3.597)
+export function lagerVidStation(s: State, t: Station) {
+  const fram = new Set(framfor(t).map(q => q.y * W + q.x)), upp = stationRutor(s);
+  return (x: number, y: number) => usable(s, x, y) && !roomAt(s, x, y) && !fram.has(y * W + x) && !upp.at.has(y * W + x) && !upp.sitt.has(y * W + x) && zoneAt(s, x, y) < 0;
 }
 // möbeln som stationens lagerplats i ett hus vill ha (steg 16.3.175): en hylla (raden hylla i STATIONER) på varje lagerplats, genom
 // möbelns brist (forvarBrist i stationer.ts), och materialet läggs på den

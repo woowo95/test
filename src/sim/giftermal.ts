@@ -17,7 +17,8 @@ import { tal } from './ord';
 import { balans } from './balans';
 import { nyttSlaktband } from './byrel';
 import { ALDER, ageOf, count, isKin, isParent, living, log, newPerson, startSkills } from './folk';
-import { Klan, klanerOf, narhet } from './klaner';
+import { narhet } from './klaner';
+import { bynsGrannar, type Grannby } from './grannbyar';
 import { minnsHembyn } from './ort';
 import { flyttLast, leave } from './liv';
 import { notis } from './notiser';
@@ -25,7 +26,7 @@ import { kronikaBer } from './historik';
 import { startSmak } from './rykten';
 import { chance, pickViktat, rnd } from './slump';
 import { pair } from './varld';
-import { DAY, Person, State } from './typer';
+import { DAY, hemRad, Person, State } from './typer';
 
 export const GIFT = balans('gift', {
   chans: 0.15, // chansen per dygn (ett år i spelet) att den som inte finner någon i byn gifter sig med någon i en grannby
@@ -42,14 +43,16 @@ function harNagon(s: State, p: Person, folk: Person[]) {
 }
 // de som inte finner någon i byn
 export const utanNagon = (s: State) => { const folk = living(s); return folk.filter(p => p.partner === undefined && vuxen(s, p) && !p.gast && !harNagon(s, p, folk)); };
-// grannbyarna man kan gifta sig in i: vänliga, med folk, och med en rad i världen
-export const giftBar = (s: State) => klanerOf(s).filter(k => k.inst >= GIFT.minRel && k.rad !== undefined && (s.varld?.rader?.find(r => r.nr === k.rad)?.tal.folk ?? 0) >= 2);
+// grannbyarna man kan gifta sig in i: vänliga, med folk, och med en rad i världen. Huvudbyns folk finns som personer, och ingen av dem
+// gifter sig med någon i en väckt by utan att ha rest dit
+export const giftBar = (s: State) => bynsGrannar(s).filter(k => k.rad !== s.varld?.huvud && k.inst >= GIFT.minRel && k.rad !== undefined && (s.varld?.rader?.find(r => r.nr === k.rad)?.tal.folk ?? 0) >= 2);
 
 // p gifter sig med någon i grannbyn k
-export function giftermal(s: State, p: Person, k: Klan, ut = rnd(s, 'gift') < GIFT.ut) {
+export function giftermal(s: State, p: Person, k: Grannby, ut = rnd(s, 'gift') < GIFT.ut) {
   const vl = s.varld!, r = vl.rader!.find(x => x.nr === k.rad)!;
   const sex = p.sex === 'm' ? 'k' : 'm', alder = Math.max(ALDER.flirtFran, ageOf(p, s.now) + (rnd(s, 'gift') * 2 - 1) * GIFT.alder);
-  if (vl.huvud !== undefined) nyttSlaktband(vl, vl.huvud, r.nr);
+  const egen = hemRad(s);
+  if (egen !== undefined) nyttSlaktband(vl, egen, r.nr);
   count(s, 'giftermal');
   if (ut) { // bybon flyttar dit, med sina barn
     const med = [p, ...living(s).filter(c => isParent(p, c) && ageOf(c, s.now) < ALDER.vuxen)];

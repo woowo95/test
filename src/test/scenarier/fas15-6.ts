@@ -218,3 +218,48 @@ SCENARIER.rovartar = {
     ];
   },
 };
+
+// ett gäng är på väg och sjön har svämmat över: det närmaste huset har vattnet utanför dörren, och ett annat står torrt längre bort.
+// Den som gömmer sig frågar vart hen kan gå, inte bara vad som är närmast (steg 16.3.567)
+SCENARIER.gomflod = {
+  lang: true,
+  text: 'Steg 16.3.567: den som gömmer sig för rövare väljer ett hus hen kan gå till. När en översvämning stänger vägen till det närmaste huset går hen till ett annat, och utan något hus att nå håller hen sig vid elden, i stället för att välja samma hus om och om igen. När vattnet gått undan väljer hen det närmaste huset igen',
+  kor: () => {
+    const prov = (torrt: boolean, vatten: boolean) => {
+      const s = rovarBy(11); korTills(s, () => false, 300); // vattnet räknas en gång i timmen (stepFlod): provets tio minuter ligger mellan två hela timmar
+      const m = SIM.lagretsMitt(s), f = rovarGang(s, 6, SIM.freeNear(s, m.x + 60, m.y)); ettGang(s, f); f.vantat = true; f.till = s.now + SIM.HOUR; f.test = false;
+      // husets plats: på land, där vattnet står utanför dörren när sjön svämmat över, och golvet är torrt
+      const T = (x: number, y: number) => vt[y * SIM.W + x] === SIM.T.Vatten, g0 = SIM.nasbara(SIM.groundOf(s), m.x + 0.5, m.y + 0.5);
+      s.flod = { niva: 2, hogst: 2 }; SIM.nyttVatten(s); SIM.touch(s);
+      const vt = SIM.vattenNu(s).slice(), fri = (x: number, y: number) => { for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (g0[(y + j) * SIM.W + x + i] !== 1 || SIM.roomAt(s, x + i, y + j)) return false; return true; };
+      const alla: { x: number; y: number; d: number; vat: boolean }[] = [];
+      for (let y = 2; y < SIM.H - 8; y++) for (let x = 2; x < SIM.W - 8; x++) {
+        const d = Math.hypot(x + 2 - m.x, y + 2 - m.y); if (d < 8 || d > 45 || !fri(x, y)) continue;
+        const dorr = [1, 2, 3].every(i => T(x + i, y + 5)), inne = [1, 2, 3].every(j => [1, 2, 3].every(i => !T(x + i, y + j)));
+        if (inne) alla.push({ x, y, d, vat: dorr });
+      }
+      const nast = (vat: boolean, over = 0) => alla.filter(a => a.vat === vat && a.d > over && (vat || g0[(a.y + 5) * SIM.W + a.x + 2] === 1)).sort((a, b) => a.d - b.d)[0];
+      const vh = nast(true), th = vh && nast(false, vh.d + 8);
+      if (!vatten) { delete s.flod; SIM.nyttVatten(s); }
+      if (!vh || !th) return { hittat: false, i: '', n: 0, d: 0, d2: 0 };
+      const hv = husPa(s, vh.x, vh.y, 5, 5, true, { namn: 'Strandhuset' }), ht = torrt ? husPa(s, th.x, th.y, 5, 5, true, { namn: 'Torrhuset' }) : undefined;
+      for (const q of SIM.living(s)) if (!q.gast) q.task = undefined;
+      const p = vuxnaI(s)[0]!; Object.assign(p, SIM.freeNear(s, m.x + 1, m.y)); p.hunger = p.torst = p.rest = p.warm = p.toa = 1;
+      SIM.horLarm(p, { t: s.now, vad: 'rovare', storlek: 6, led: 1, varnat: 1, om: [f.id] });
+      const inne = (h: SIM.Hus | undefined, at?: { x: number; y: number }) => !!h && !!at && at.x >= h.x && at.x < h.x + h.w && at.y >= h.y && at.y < h.y + h.h;
+      const at = SIM.husPlats(s, p), i = inne(hv, at) ? 'strandhuset' : inne(ht, at) ? 'torrhuset' : at ? 'annat' : 'inget';
+      // valen av att gömma sig under tio minuter, i den riktiga simuleringen
+      let n = 0; const lyss = SIM.valVakt.lyss; SIM.valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); if (q.id === p.id && q.task?.act === 'gomma') n++; };
+      p.larmRoll = { hot: 'rovare', roll: 'gomd', v: s.larmV ?? 0, t: s.now + SIM.HOUR };
+      try { korTills(s, () => false, 600, () => { ettGang(s, f); }); } finally { SIM.valVakt.lyss = lyss; }
+      return { hittat: true, i, n, d: vh.d, d2: th.d };
+    };
+    const a = prov(true, true), b = prov(false, true), c = prov(true, false);
+    return [
+      [`strandhuset är närmast (${a.d.toFixed(0)} mot ${a.d2.toFixed(0)} rutor) och har vattnet utanför dörren: hen väljer ${a.i}`, a.hittat && a.i === 'torrhuset'],
+      [`finns bara strandhuset väljer hen inget hus, utan elden (${b.i})`, b.i === 'inget'],
+      [`utan översvämning väljer hen det närmaste huset (${c.i})`, c.i === 'strandhuset'],
+      [`hen gömmer sig och väljer inte om gång på gång (${a.n}, ${b.n} och ${c.n} val på tio minuter)`, [a, b, c].every(x => x.n >= 1 && x.n < 10)],
+    ];
+  },
+};

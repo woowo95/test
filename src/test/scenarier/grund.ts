@@ -9,7 +9,8 @@ import { nyKalender } from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { eld as eldFlik } from '../../ui/flikar/eld';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
+import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid, valjIProvet } from './hjalp';
+import { vanligBy } from './agande';
 
 SCENARIER.glanta = {
   lang: true,
@@ -576,7 +577,7 @@ const svampByar = (fron: number[]) => {
   return { byar, sum, svamp: sum('svamp'), st: { giftsvamp: sum('giftsvamp'), giftsvampKand: sum('giftsvampKand') } };
 };
 const svampKoll = (v: ReturnType<typeof svampByar>): Koll[] => [
-  [`kantareller plockade i två byar (${v.svamp}, minst 5: hur många beror mycket på slumpen)`, v.svamp >= 5],
+  [`kantareller plockade i byn (${v.svamp}, minst 5: hur många beror mycket på slumpen)`, v.svamp >= 5],
   [`giftsvamp med i korgen (${v.st.giftsvamp}) eller känd (${v.st.giftsvampKand})`, v.st.giftsvamp + v.st.giftsvampKand > 0],
   ['byarna lever', v.byar.every(b => living(b).length > 0)]];
 
@@ -584,8 +585,8 @@ SCENARIER.svamp = {
   lang: true,
   text: 'På hösten plockas kantareller, men ibland följer en giftsvamp med; den som förgiftas lär sig skilja dem åt och lär andra',
   kor: () => {
-    const v = svampByar([16, 17]), sum = v.sum;
-    // förgiftning prövas direkt: i de två byarna blir sällan någon förgiftad. Mycket gift i lite mat, så att det händer snart
+    const v = svampByar([16]), sum = v.sum; // den andra byn: svampby2
+    // förgiftning prövas direkt: i byarna blir sällan någon förgiftad. Mycket gift i lite mat, så att det händer snart
     const g = createState(18, START), p = living(g)[0]!, kn0 = kn(p, 'svamp');
     setMat(g, { bar: 2 }); setAmount(g, 'svampgift', 10);
     for (let i = 0; i < 50 && !g.stat?.forgiftad; i++) eatPoison(g, p);
@@ -612,6 +613,12 @@ SCENARIER.svamp = {
   },
 };
 
+SCENARIER.svampby2 = {
+  lang: true,
+  text: 'Samma krav som svamp i en by till: den får besök i en grannby som väcks och räknas fullt ut i tre dygn, så byarna körs var för sig',
+  kor: () => svampKoll(svampByar([17])),
+};
+
 SCENARIER.flinta = {
   lang: true,
   text: 'Flinta hittas mest vid stenarna',
@@ -626,28 +633,29 @@ SCENARIER.flinta = {
   },
 };
 
+// en olycka långt från byn: de som såg den och de närmaste blir rädda. Ger hur många som är rädda för platsen just då
+export const olycka = (s: State) => {
+  const f = getMap(s.seed).fire, offer = living(s)[0], vittne = living(s)[2];
+  offer.x = vittne.x = Math.min(W - 2, f.x + 14); offer.y = vittne.y = f.y;
+  offer.died = s.now;
+  fearPlace(s, offer, 'under en jakt');
+  const a = areaOf(offer.x, offer.y);
+  return () => living(s).filter(p => findL(p, 'fara', a)).length;
+};
+// hur lärdomarna och rädslan sprids skiljer mycket mellan byar, så det mäts i flera, var och en i en egen process (bykunskap.ts)
+const KUNSKAPSBYAR = [1, 2, 3, 4, 5];
 SCENARIER.kunskap = {
   lang: true,
   text: 'Var och en minns var det finns mat och flinta, berättar det för andra (ibland överdrivet), glömmer med tiden och blir rädd för platser där någon dött',
-  kor: () => {
+  kor: async () => {
+    const { korJson, pool } = await import('../pool');
+    const byar = pool(KUNSKAPSBYAR.map(f => () => korJson<{ genast: number; radd: number; hort: number; led2: number }>('bykunskap.ts', [String(f)], `kunskapsbyn (frö ${f})`)), 4);
     const s = createState(32, START); // by 31 svälter ihjäl under den långa första vårtiden sedan kalendern kom (1.5.2)
     const ute = living(s).filter(p => (p.lardomar?.length ?? 0) > 0).length;
-    // en olycka långt från byn: de som såg den och de närmaste blir rädda
-    const f = getMap(s.seed).fire, offer = living(s)[0], vittne = living(s)[2];
-    offer.x = vittne.x = Math.min(W - 2, f.x + 14); offer.y = vittne.y = f.y;
-    offer.died = s.now;
-    fearPlace(s, offer, 'under en jakt');
-    const a = areaOf(offer.x, offer.y), radd0 = living(s).filter(p => findL(p, 'fara', a)).length;
+    olycka(s);
     // ingen förgiftning: svampkunskapen sprids genom samtal från en som kan
     const larare = living(s)[3]; larare.kunskap = { svamp: { v: 1, t: s.now } };
-    let led2 = 0, hort = 0, radd = 0; // hörda lärdomar och rädsla räknas under hela tiden eftersom de också glöms
-    kor(s, 8 * 24, s => {
-      const l = living(s).flatMap(p => p.lardomar ?? []);
-      led2 = Math.max(led2, l.filter(l => (l.led ?? 0) >= 2).length); hort = Math.max(hort, l.filter(l => l.src !== undefined).length);
-      radd = Math.max(radd, living(s).filter(p => findL(p, 'fara', a)).length);
-    });
-    // i andra hand: i en så liten by (och efter olyckan) händer det inte alltid på 8 dygn; då prövas två vanliga byar till
-    for (const fro of led2 > 0 ? [] : [6, 9]) { const u = createState(fro, START); kor(u, 8 * 24, u => { led2 = Math.max(led2, living(u).flatMap(p => p.lardomar ?? []).filter(l => (l.led ?? 0) >= 2).length); }); if (led2 > 0) break; }
+    kor(s, 8 * 24);
     const L = living(s);
     const kan = L.filter(p => p !== larare && kn(p, 'svamp') > 0.1).length;
     const fel = L.flatMap(p => (p.lardomar ?? []).map(l => describe(s, l).wrong)).filter(Boolean).length;
@@ -656,14 +664,53 @@ SCENARIER.kunskap = {
     for (const p of [m1, m2]) p.lardomar = [{ k: 'samla', a: 0, v: 0.5, c: 1, t: s.now, led: 0 }];
     forget(s, 72);
     const c1 = m1.lardomar?.[0]?.c ?? 0, c2 = m2.lardomar?.[0]?.c ?? 0;
+    const B = await byar, hort = B.reduce((n, b) => n + b.hort, 0) / B.length, spred = B.filter(b => b.radd > b.genast).length;
     return [
       [`ingen minns några platser från början (${ute} personer gör det)`, ute === 0],
-      [`lärdomar sprids i samtal (upp till ${hort} hörda, ${led2} i andra hand eller längre)`, hort > 10 && led2 > 0],
+      [`lärdomar sprids i samtal (upp till ${hort.toFixed(1)} hörda i snitt i ${B.length} byar: ${B.map(b => b.hort).join(', ')}; i andra hand eller längre: ${B.map(b => b.led2).join(', ')})`, hort > 10 && B.some(b => b.led2 > 0)],
       [`glömska (${s.stat?.glomt ?? 0} lärdomar glömda)`, (s.stat?.glomt ?? 0) > 0],
       [`bra minne glömmer långsammare (säkerhet efter tre dygn ${c1.toFixed(2)} mot ${c2.toFixed(2)})`, c1 > c2 && c2 < 0.9],
-      [`rädsla efter olyckan: ${radd0} genast, upp till ${radd} under åtta dygn`, radd0 >= 1 && radd > radd0],
+      [`rädslan efter olyckan sprids till fler än dem som blev rädda genast i ${spred} av ${B.length} byar (rädda genast och som mest samtidigt under fyra dygn: ${B.map(b => `${b.genast} och ${b.radd}`).join(', ')})`, B.every(b => b.genast >= 1) && spred > B.length / 2],
       [`svampkunskap sprids utan förgiftning (${kan} har lärt sig)`, kan >= 2],
       [`spelaren ser lärdomar som inte stämmer (${fel})`, fel > 0],
+    ];
+  },
+};
+
+// vad den som berättar väljer att berätta om (share, steg 16.3.573): N samtal, varje gång med en som inget vet
+SCENARIER.samtalsslag = {
+  text: 'Steg 16.3.573: den som berättar väljer först slaget av lärdom och sedan vilken. Den som minns 39 platser berättar lika ofta om en fara som den som minns en av varje slag, en färsk fara berättas oftare än samma fara tio dygn senare, också den man bara hört om, och en blek fara mer sällan. Bland platserna berättas de rika mest, och de tomma som brukar vara rika lika ofta',
+  kor: () => {
+    const N = 6000, slag = SIM.SAMTALSSLAG['berättelse'], s = createState(1, START), [a, b] = living(s);
+    s.now += 20 * DAY; const nu = s.now;
+    const L = (k: SIM.LKind, o: number, v: number, x: Partial<SIM.Lardom> = {}): SIM.Lardom => ({ k, a: o, v, c: 1, t: nu, led: 0, ...x });
+    const fara = (dygn: number, x: Partial<SIM.Lardom> = {}) => L('fara', 7, SIM.MINNE.radslaSett, { t: nu - dygn * DAY, om: 'Ulf dog under en jakt där', ...x });
+    // vad lyssnaren fick höra: andelen av berättelserna, per lärdom
+    const hor = (l0: SIM.Lardom[]) => {
+      const ggr: Record<string, number> = {}; let n = 0;
+      for (let i = 0; i < N; i++) { a.lardomar = structuredClone(l0); b.lardomar = []; SIM.share(s, a, b, { op: 60 } as never, slag); for (const l of b.lardomar ?? []) { n++; ggr[l.k] = (ggr[l.k] ?? 0) + 1; ggr[`${l.k} ${l.a}`] = (ggr[`${l.k} ${l.a}`] ?? 0) + 1; } }
+      return { n, del: (k: string) => (ggr[k] ?? 0) / Math.max(1, n) };
+    };
+    const nara = (x: number, y: number) => Math.abs(x - y) < 0.05, pc = (x: number) => `${(100 * x).toFixed(0)} %`;
+    // samma slag i båda minnena, en plats av varje mot tretton: det är antalet som skiljer
+    const SLAG = ['samla', 'jakt', 'fiske'] as const, platser = (n: number) => SLAG.flatMap(k => Array.from({ length: n }, (_, i) => L(k, 10 + i, 1)));
+    const fa = hor([fara(0), ...platser(1)]), manga = hor([fara(0), ...platser(13)]), gomd = hor([...platser(13), fara(0)]);
+    const gamFa = hor([fara(10), ...platser(1)]), gamManga = hor([fara(10), ...platser(13)]), blek = hor([fara(10, { c: 0.3 }), ...platser(13)]);
+    // samma sak för platserna: många faror tränger inte undan dem
+    const faror = hor([...Array.from({ length: 13 }, (_, i) => fara(10, { a: 10 + i })), ...platser(1)]);
+    // den som hört om faran minns när den hände: lika färsk, och sedan lika gammal, som hos den som såg den
+    a.lardomar = [fara(1)]; b.lardomar = []; SIM.tell(s, a, b, a.lardomar[0], { op: 60 } as never);
+    const hord = SIM.findL(b, 'fara', 7)!, V = () => [SIM.berattVikt(s, fara(1)), SIM.berattVikt(s, hord)], farsk = V(); s.now += 1.5 * DAY; const sedan = V(); s.now = nu;
+    // bland platserna av ett slag, som förut: efter hur mycket de säger
+    const P = hor([L('samla', 1, 1.2, { g: 1.2 }), L('samla', 2, 0, { g: 1.2 }), L('samla', 3, 0.3, { g: 0.3 })]), [rik, tom, fattig] = [1, 2, 3].map(i => P.del(`samla ${i}`));
+    return [
+      [`den som minns 39 platser berättar om en färsk fara lika ofta som den som minns tre (${pc(manga.del('fara'))} mot ${pc(fa.del('fara'))} av ${fa.n} berättelser), var i minnet den än ligger (${pc(gomd.del('fara'))})`, fa.n > N / 5 && fa.del('fara') > 0.2 && nara(manga.del('fara'), fa.del('fara')) && nara(gomd.del('fara'), fa.del('fara'))],
+      [`och om en gammal fara (${pc(gamManga.del('fara'))} mot ${pc(gamFa.del('fara'))})`, gamFa.del('fara') > 0.1 && nara(gamManga.del('fara'), gamFa.del('fara'))],
+      [`den som minns tretton faror berättar om platserna lika ofta som den som minns en (${pc(1 - faror.del('fara'))} mot ${pc(1 - gamFa.del('fara'))})`, nara(faror.del('fara'), gamFa.del('fara'))],
+      [`en färsk fara berättas oftare än samma fara tio dygn senare (${pc(manga.del('fara'))} mot ${pc(gamManga.del('fara'))})`, manga.del('fara') > gamManga.del('fara') + 0.08],
+      [`och en blek fara mer sällan än en säker (${pc(blek.del('fara'))} mot ${pc(gamManga.del('fara'))})`, blek.del('fara') > 0 && blek.del('fara') < gamManga.del('fara') - 0.08],
+      [`den som hört om faran minns när den hände: den väger lika mycket som för den som såg den, färsk (${farsk.join(' och ')}) och sedan (${sedan.join(' och ')}), och är ingen rättelse`, hord.src === a.id && hord.t === nu - DAY && hord.ny === undefined && farsk[0] === farsk[1] && sedan[0] === sedan[1] && farsk[0] > sedan[0]],
+      [`bland platserna berättas den rika oftare än den fattiga, och den tomma som brukar vara rik lika ofta (rik ${pc(rik)}, tom ${pc(tom)}, fattig ${pc(fattig)})`, nara(rik, tom) && fattig > 0 && fattig < rik / 2],
     ];
   },
 };
@@ -773,7 +820,7 @@ SCENARIER.kalender = {
     const pa = new Set<number>();
     for (let i = 0; i < 3 * 24 * 12; i++) {
       step(n, BEAT);
-      const nu = living(n).filter(q => q.task?.act === 'vakt');
+      const nu = living(n).filter(q => q.task?.act === 'vakt' && Math.abs(q.task.until - n.now) > SIM.SEC); // ett pass som slutar just nu är slut (steg 16.3.562); den som vaktar längre än så räknas
       for (const q of nu) if (!pa.has(q.id)) byten.push(new Date(n.now).getHours());
       pa.clear(); for (const q of nu) pa.add(q.id);
       vakter = Math.max(vakter, nu.length); if (nu.length && n.now < n.founded + 10 * HOUR) forsta = true;
@@ -787,6 +834,36 @@ SCENARIER.kalender = {
       [`efter vårtiden kommer sommar, dag 1 av 7 (${AGES[k1.ai]}, dag ${k1.dag} av ${k1.av})`, k1.ai === 2 && k1.dag === 1 && k1.av === 7],
       [`ett år går vid midnatt (år ${yearNo(s, k0.slut - HOUR)} → ${yearNo(s, k0.slut + HOUR)})`, yearNo(s, k0.slut + HOUR) === yearNo(s, k0.slut - HOUR) + 1],
       [`en gammal by kommer i fas: slutar närmaste måndag som inte varit (flyttas högst ${(maxFlytt / DAY).toFixed(1)} dygn)`, allaMandag && ingenBakat && narmast && maxFlytt < 7 * DAY],
+    ];
+  },
+};
+
+SCENARIER.klockslag = {
+  text: 'Det som slutar ett klockslag slutar då, också när det började mitt i en minut (Klockan och slagen: det som händer vid en känd tid räknas vid den tiden). Den som väljer nattens vakt 42 sekunder in i en minut har ett pass som slutar kl. 7 på sekunden, handlaren som kommer fram sekunderna före kl. 19 breder ut filten kl. 19 samma kväll, och klockan (hourOf) räknar sekunderna',
+  kor: () => {
+    const kl = (h: number, m: number, sek: number) => new Date(2026, 9, 21, h, m, sek).getTime();
+    const slut: string[] = [];
+    for (const [h, m, sek] of [[21, 0, 0], [2, 10, 42], [5, 5, 48], [6, 59, 10]] as const) {
+      const s = createState(5, kl(h, m, sek)); s.now = kl(h, m, sek);
+      let v: SIM.Task | undefined;
+      for (let i = 0; i < 400 && !v; i++) for (const p of living(s)) { Object.assign(p, { hunger: 1, torst: 1, rest: 1, warm: 1, toa: 1, social: 1, health: 1 }); valjIProvet(s, p); if (p.task?.act === 'vakt') { v = p.task; break; } p.task = undefined; }
+      slut.push(v ? new Date(v.until).toTimeString().slice(0, 8) : 'ingen vakt');
+    }
+    // handlaren som kommer fram strax före kvällen väntar till klockslaget, inte ett dygn till
+    const filt: string[] = [];
+    for (const [h, m, sek] of [[15, 0, 0], [18, 58, 30], [18, 59, 30], [18, 59, 58]] as const) {
+      const s = createState(6, kl(12, 0, 0)), fran = SIM.klanerOf(s)[0]!;
+      SIM.handlarFram(s, vanligBy(s, fran.rad!)); SIM.handlarVantarTimme(s);
+      const g = s.handlare;
+      if (!g) { filt.push('ingen handlare'); continue; }
+      for (let i = 0; i < 5000 && g.fas === 'kommer'; i++) { s.now = kl(h, m, sek); SIM.handelSteg(s, 5); }
+      filt.push(g.kvall === undefined ? g.fas : `${new Date(g.kvall).toDateString() === new Date(s.now).toDateString() ? '' : 'nästa dygn '}${new Date(g.kvall).toTimeString().slice(0, 8)}`);
+    }
+    const t = SIM.hourOf(kl(13, 30, 36));
+    return [
+      [`passet slutar kl. 7 på sekunden när det än började (${slut.join(', ')})`, slut.every(x => x === '07:00:00')],
+      [`handlaren breder ut filten kl. 19 samma kväll när hen än kom fram före dess (${filt.join(', ')})`, filt.every(x => x === '19:00:00')],
+      [`klockan räknar sekunderna (13:30:36 är ${t.toFixed(4)} timmar)`, Math.abs(t - 13.51) < 1e-9],
     ];
   },
 };
@@ -868,6 +945,7 @@ SCENARIER.hardvinter = {
 
 SCENARIER.kloka = {
   lang: true,
+  env: { BALANS: 'bjorn.chans=0' }, // ingen björn: den dödade den kloka innan hon anat vintern (björnen prövas i sina egna scenarier)
   text: 'Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta',
   kor: () => {
     // en by vars nästa tidsålder har en hård vinter, som börjar om tre till sex dygn
@@ -1032,6 +1110,7 @@ export const flodBy = () => {
 };
 SCENARIER.oversvamning = {
   lang: true,
+  env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 6 dödar den annars de vuxna, och här prövas vad vattnet gör
   text: 'Steg 3.8.3: översvämningen kommer ibland på våren och hösten. Efter ett långt regn stiger sjön en ruta i taget en till tre rutor upp på land, står kvar ett par dygn och sjunker. Maten under vatten förstörs, lätta saker (grenar) flyter bort ute, tunga saker (sten) ligger kvar och slits fortare, fält under vatten dör och ingen står i vattnet. Efteråt är stranden som förut',
   kor: () => {
     // en by vars vårtid just börjat och har en översvämning som når minst två rutor upp på land
@@ -1196,8 +1275,39 @@ SCENARIER.oversvamning = {
   },
 };
 
+// träden, buskarna och stubbarna under en översvämning (steg 3.8.3): den som gick till ett träd under vattnet kunde inte stå där och
+// fällde i stället luft på närmaste torra ruta, om och om igen så länge vattnet stod kvar
+SCENARIER.tradvatten = {
+  text: 'Steg 3.8.3: där vattnet står i en översvämning går inget att fälla, röja eller gräva. Ett träd, en buske och en stubbe på en landruta under vattnet väljs inte, och när vattnet sjunkit undan väljs de igen',
+  kor: () => {
+    const ut: [string, boolean][] = [], NAMN = ['trädet som fälls', 'trädet som röjs', 'busken som röjs', 'stubben som grävs'];
+    for (const seed of [4, 5]) {
+      const s = createState(seed, START); klockan(s); tandEld(s); medHus(s);
+      s.flod = { niva: 3, hogst: 3 }; SIM.nyttVatten(s); SIM.touch(s);
+      // landrutan under vattnet närmast byn
+      const m = SIM.bynsMitt(s), land = SIM.djupOf(s.seed).land, i = [...Array(W * SIM.H).keys()].filter(j => land[j] && SIM.iVattnetNu(s, j)).sort((a, b) => Math.hypot(a % W - m.x, Math.floor(a / W) - m.y) - Math.hypot(b % W - m.x, Math.floor(b / W) - m.y))[0]!;
+      const x = i % W, y = Math.floor(i / W), vuxen = living(s).find(p => SIM.ageOf(p, s.now) >= 18)!, pa = (o?: { x: number; y: number }) => !!o && Math.floor(o.y) * W + Math.floor(o.x) === i;
+      // byn har bara det som prövas att välja på: rutan är en lagerplats som ska röjas, och för stubben en golvruta som ska byggas
+      const val = (vad: 'trad' | 'buske' | 'stubbe') => {
+        const c = cloneState(s), g = groundOf(c);
+        for (let j = 0; j < W * SIM.H; j++) { if (g.built?.[j]) g.trees[j] = 0; if (g.buske) g.buske[j] = 0; }
+        g.trees[i] = vad === 'trad' ? 1 : 0; if (vad === 'buske') g.buske![i] = SIM.BUSKE + 0.1;
+        c.halvfallt = vad === 'trad' ? { [i]: 1 } : {}; c.lagren = [{ x, y, w: 1, h: 1, rojs: 1 } as never]; c.stubbar = [];
+        if (vad === 'stubbe') { c.stubbar.push({ x, y, t: c.now, v: 1 }); SIM.bitsOf(c).push({ id: c.nextBit = (c.nextBit ?? 0) + 1, x, y, k: 'golv', m: 'jord', b: 0, mat: 0, c: 1 } as SIM.Bit); }
+        SIM.touch(c);
+        const nu = () => vad === 'trad' ? [pa(SIM.treeSpot(c, new Set(), vuxen)), pa(SIM.rojSpot(c, vuxen))] : [pa(vad === 'buske' ? SIM.slySpot(c, vuxen) : SIM.stubbeSpot(c, vuxen))];
+        const vatt = nu(); delete c.flod; SIM.nyttVatten(c); SIM.touch(c);
+        return { vatt, torrt: nu() };
+      }, fall = [val('trad'), val('buske'), val('stubbe')], vatt = fall.flatMap(f => f.vatt), torrt = fall.flatMap(f => f.torrt), lista = (v: boolean[]) => NAMN.filter((_, n) => v[n]).join(', ') || 'inget';
+      ut.push([`by ${seed}: under vattnet väljs inget (${lista(vatt)})`, !vatt.some(Boolean)], [`by ${seed}: när vattnet är borta väljs alla fyra (${lista(torrt)})`, torrt.length === 4 && torrt.every(Boolean)]);
+    }
+    return ut;
+  },
+};
+
 SCENARIER.flodrest = {
   lang: true,
+  env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 6 dödar den annars de flesta vuxna första dygnet, och här prövas vad de gör när vattnet stiger
   text: 'Steg 3.8.7: medan vattnet stiger bär de vuxna undan maten från lagerplatserna som vattnet kan nå; när vattnet sjunker minns byn hur högt det nådde (en lärdom) och bygger inte där; ett jordgolv under vatten blir lera och torkar till jordgolv igen; en vägg i vattnet slits fortare; ingen sover på en blöt ruta; en brasa i vattnet slocknar',
   kor: () => {
     // en by vars vårtid just börjat och har en översvämning som når minst två rutor upp på land

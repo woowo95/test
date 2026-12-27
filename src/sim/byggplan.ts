@@ -228,6 +228,7 @@ interface AtgardDef {
   // görs utan ritning, direkt när förslaget valts (steg 16.3.82): ingen ruta ändras, och kontrollen av ritningen behövs inte
   gor?: (s: State, f: Forslag, u: ByggBehov) => void;
   sten?: true; // en förbättring som kan föreslå byggsten, och som inte ändrar något när den föreslår: räknas i stenensVarde (steg 16.3.457)
+  tek?: true; // en förbättring som kan lägga ett material som en teknik ger, och som inte ändrar något när den föreslår: räknas i husTeknikVarde (steg 16.3.552)
   hus?: true; // ger ett nytt hus, eller ett som byggs ut, för behovet: det en väckt by kan få färdigt (planeraHus, steg 16.3.360)
 }
 // vad ritningen kostar: materialet och arbetet (varde.ts)
@@ -288,7 +289,7 @@ VAGGVAL.f = vaggFor;
 // en timmervägg byts till sten en ruta i taget (steg 10.10.7), den mest slitna först, när väggen i huset ska vara av sten och
 // ingen annan vägg i huset står öppen
 const stenVaggA: AtgardDef = {
-  namn: 'Stenvägg', steg: 0, sten: true,
+  namn: 'Stenvägg', steg: 0, sten: true, tek: true,
   foresla: (s, b) => {
     if (b.fn !== 'forbattra') return [];
     const ut: Forslag[] = [];
@@ -517,15 +518,14 @@ const byggaUt: AtgardDef = {
     const hs = housesOf(s).filter(h => h.klar && !h.ut && !fnOf(h).omkring && (b.a.hus !== undefined ? h.id === b.a.hus : b.a.tro !== undefined ? h.tro === b.a.tro && fnId(h) === b.fn : b.a.ag !== undefined ? h.ag === b.a.ag && fnId(h) === b.fn : h.ag === undefined && h.tro === undefined && fnId(h) === b.fn && (!fnOf(h).lager || husInne(h) < HUS.forradMax))); // ett förrådshus byggs ut till sin största storlek (steg 12.1.18)
     const ut: Forslag[] = [], want = onskadPlats(s, b);
     for (const h of hs) for (const r of h.rek) for (const side of ['v', 'o', 'n', 's'] as const) { // varje rektangel av huset kan förlängas (steg 16.3.4)
-      const lodrat = side === 'n' || side === 's', iw = r.w - 2, ih = r.h - 2, inne = husInne(h), ovr = inne - iw * ih;
+      const lodrat = side === 'n' || side === 's', iw = r.w - 2, ih = r.h - 2, ovr = husInne(h) - iw * ih;
       for (let k = 1; k <= HUS.maxSida; k++) {
         const nw = iw + (lodrat ? 0 : k), nh = ih + (lodrat ? k : 0);
         if (Math.min(nw, nh) > HUS.maxSida || Math.max(nw, nh) > HUS.langSida * Math.min(nw, nh) || ovr + nw * nh > BYGG.maxInne || fnOf(h).lager && ovr + nw * nh > HUS.forradMax) break;
-        const f = utbyggnad(s, h, r, side, k, okAt);
+        const f = utbyggnad(s, h, r, side, k, b, okAt);
         if (!f) break;
-        const mer = platsAv(b, ovr + nw * nh) - platsAv(b, inne); // så många fler får plats (personer i ett sovrum, steg 9.2.36)
-        ut.push({ ...f, plats: mer, varde: Math.min(1, mer / Math.max(1, want)) });
-        if (mer >= want) break;
+        ut.push({ ...f, varde: Math.min(1, f.plats / Math.max(1, want)) });
+        if (f.plats >= want) break;
       }
     }
     // en flygel mot en del av en yttervägg (steg 16.3.8): ett rum till med husets funktion. Ett förrådshus får ingen, eftersom dess
@@ -581,8 +581,15 @@ function flygel(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', t: number
   const oppnas: Andring[] = [{ x: op.x, y: op.y, m: 'oppning' }];
   return { at: 'byggaUt', hus: h, x: R.x, y: R.y, w: R.w, h: R.h, rek: [...h.rek, R], ritning, oppnas, kostnad: ritningKostnad(ritning), varde: 0, plats: 0 };
 }
-// rektangeln r av huset h förlängs k rutor åt sidan side
-function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: number, okAt: (i: number) => boolean): Forslag | undefined {
+// så många fler får plats när rummet r i huset h får nya golvrutor till (personer i ett sovrum, steg 9.2.36): rummet som växer räknas,
+// och ett rum där ingen sover ger inga sovplatser hur stort det än blir (steg 16.3.582)
+function merPlats(s: State, b: ByggBehov, h: Hus, r: Rum | undefined, nya: number) {
+  if (r && sover(b) && !rumFnOf(s, r).sover) return 0;
+  const nu = r ? rumGolv(r).length : husInne(h);
+  return platsAv(b, nu + nya) - platsAv(b, nu);
+}
+// rektangeln r av huset h förlängs k rutor åt sidan side, för behovet u (plats: så många fler får plats)
+function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: number, u: ByggBehov, okAt: (i: number) => boolean): Forslag | undefined {
   const x = side === 'v' ? r.x - k : r.x, y = side === 'n' ? r.y - k : r.y, w = r.w + (side === 'v' || side === 'o' ? k : 0), hh = r.h + (side === 'n' || side === 's' ? k : 0);
   const g = gridOf(s), M = PLATS.husMellan, ritning: Andring[] = [], oppnas: Andring[] = [];
   const nyRuta = (xx: number, yy: number) => !iHusRek(h, xx, yy);
@@ -615,7 +622,7 @@ function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: num
   if (stangerIn(s, x, y, w, hh)) return undefined;
   const e0 = eldPlats(s);
   if (rektAvstand(e0.x, e0.y, x, y, w, hh) < PLAN.utEld) return undefined; // inte närmare elden än så, för röken och gnistorna
-  return { at: 'byggaUt', hus: h, x, y, w, h: hh, rek: h.rek.map(q => q === r ? { x, y, w, h: hh } : q), ritning, oppnas, kostnad: ritningKostnad(ritning) + ritningKostnad(oppnas), varde: 0, plats: k };
+  return { at: 'byggaUt', hus: h, x, y, w, h: hh, rek: h.rek.map(q => q === r ? { x, y, w, h: hh } : q), ritning, oppnas, kostnad: ritningKostnad(ritning) + ritningKostnad(oppnas), varde: 0, plats: merPlats(s, u, h, [...rumBakom][0], k * (ix ? r.h - 2 : r.w - 2)) };
 }
 // ---------- förbättringarna (steg 7.2.10) ----------
 // Byn stannar aldrig: när inget behov är akut föreslår Byggplanen ett bättre golv, ett eget rum åt en växande familj och en
@@ -639,7 +646,7 @@ const golvByn = (s: State) => Object.keys(MATERIAL).filter(m => {
   return true;
 });
 const battreGolv: AtgardDef = {
-  namn: 'Byta material', steg: 0, sten: true,
+  namn: 'Byta material', steg: 0, sten: true, tek: true,
   foresla: (s, b) => {
     if (b.fn !== 'forbattra') return [];
     const golv = golvByn(s);
@@ -672,9 +679,9 @@ const battreGolv: AtgardDef = {
 // väggarna klinas med lera där folk sover (steg 16.3.12): ett förslag per rum i ett färdigt hus, med värdet ur hur mycket bättre
 // rummet håller värmen gånger de som sover där. Väggarna klinas sedan på nivån Förbättra (forbHus i val.ts)
 const klinaA: AtgardDef = {
-  namn: 'Klina', steg: 0,
+  namn: 'Klina', steg: 0, tek: true,
   foresla: (s, b) => {
-    if (b.fn !== 'forbattra' || !living(s).some(p => knows(p, 'lerklining')) || !harSak(s, 'lera')) return [];
+    if (b.fn !== 'forbattra' || !kanTek(s, 'lerklining') || !harSak(s, 'lera')) return [];
     const g = gridOf(s), ut: Forslag[] = [];
     for (const r of g.rooms) {
       const h = r.hus === undefined ? undefined : husById(s, r.hus);
@@ -1153,7 +1160,8 @@ const omkringA: AtgardDef = {
 // Byn lägger en väg av virke på gångstråken, 2 rutor bred mellan hus som står tätt och annars 3, på nivån Förbättra: de mest
 // trampade rutorna först. Bryggan byggs från en strandruta nära byn rakt ut i vattnet, 2 rutor lång, och byggs ut till 4
 const paTorg = (s: State, i: number) => { const t = s.torg, x = i % W, y = (i / W) | 0; return !!t && x >= t.x && y >= t.y && x < t.x + t.w && y < t.y + t.h; };
-const kanTek = (s: State, t: string) => living(s).some(p => knows(p, t));
+let tanktTek: string | undefined; // tekniken Byggplanen tänker sig att byn kan medan husTeknikVarde frågar
+const kanTek = (s: State, t: string) => t === tanktTek || living(s).some(p => knows(p, t));
 // vägmaterialen (steg 7.3.7 och 10.10.6): om byn kan lägga den nu och frakten per ruta. Alla vägar sparar lika mycket gångtid
 // (vägnyttans minne, steg 16.3.25); att stenen håller längre syns i vagKostnad.
 // Stenen behöver inte ligga i förrådet: den bryts för planen (byggsten.ts). Ordningen är från sämst till bäst: en sliten väg kan få
@@ -1182,7 +1190,7 @@ function vagLedig(s: State, i: number, m: string) {
 // det bästa vägmaterialet för en ruta: lägst kostnad per ruta (de sparar lika mycket tid)
 const bastaVag = (s: State) => VAGAR.filter(v => v.kan(s)).map(v => ({ v, k: vagKostnad(s, v, [{ x: 0, y: 0, m: v.m }]) })).sort((a, c) => a.k - c.k)[0]?.v;
 const stockvagA: AtgardDef = {
-  namn: 'Väg', steg: 0, sten: true,
+  namn: 'Väg', steg: 0, sten: true, tek: true,
   // ett förslag för varje vägmaterial byn kan lägga: på stråken och torget, där vägen sparar mest gångtid först (vägnyttans
   // minne, steg 16.3.25), och när de är belagda på den fria marken i byns område utom fälten; bara rutor där vägen gör nytta. På myren (steg 12.1.7) läggs stockvägen där folk trampat upp en stig, en ruta bred,
   // så att en by som ofta går till myren får en väg dit; inget annat byggs där
@@ -1218,7 +1226,7 @@ const stockvagA: AtgardDef = {
 };
 const antalBryggor = (s: State) => bitsOf(s).filter(q => arBrygga(q)).length;
 const bryggaA: AtgardDef = {
-  namn: 'Brygga', steg: 0,
+  namn: 'Brygga', steg: 0, tek: true,
   foresla: (s, b) => {
     if (b.fn !== 'forbattra' || !kanTek(s, 'brygga') || amountOf(s, 'virke') < PLAN.vagVirke) return [];
     if (antalBryggor(s) >= PLAN.bryggaRutor * Math.ceil(living(s).length / PLAN.bryggaFolk)) return [];
@@ -1394,10 +1402,11 @@ export function stepByggplan(s: State) {
 export function planLager(s: State) {
   if (!lagerBehov(s)) return;
   const ppl = living(s), hus = ppl.some(p => canBuildWalls(p, s)) && BYGGNADER.forrad.akut(s).v > 0;
-  if ((hus && housesOf(s).some(h => h.fn === 'forrad' && !h.klar)) || hyllaPaVag(s)) return; // det som byggs tar det
+  // det som byggs tar det, men maten som ligger utanför förrådet väntar inte på det: ingen kan äta den så länge (steg 16.3.593)
+  if (((hus && housesOf(s).some(h => h.fn === 'forrad' && !h.klar)) || hyllaPaVag(s)) && utanPlatsSkadas(s).every(a => isStored(s, a.x, a.y))) return;
   const sok = byggSok(s), planTar = hus && !upptagen(s, -1) && s.now >= (sok[ALLA_BYGGEN] ?? 0) && s.now >= (sok['forrad:-1'] ?? 0) && byggbehov(s).some(b => b.fn === 'forrad' && b.a.ag === undefined && b.a.tro === undefined && moget(s, b));
   const a = BYGGNADER.forrad.akut(s), u: ByggBehov = { fn: 'forrad', a: { ...a, v: Math.max(a.v, 1e-6), plats: Math.max(a.plats, 1) }, sc: 0 };
-  const med = ['lagerStorreA', 'lagerNyA', 'hyllaA', ...(planTar ? ['byggaUt', 'nyttHus'] : [])];
+  const med = ['lagerStorreA', 'lagerNyA', ...(hyllaPaVag(s) ? [] : ['hyllaA']), ...(planTar ? ['byggaUt', 'nyttHus'] : [])];
   const f = valj(s, u, byggbart(s).okAt, Object.keys(ATGARDER).filter(k => !med.includes(k)));
   if (!f) { if (!lagerStorre(s)) lagerNy(s); return; }
   if (f.at === 'lagerStorreA' || f.at === 'lagerNyA' || f.at === 'hyllaA') utfor(s, f, u, [], ppl);
@@ -1519,8 +1528,22 @@ export function stenensVarde(s: State, lass: number): number {
     return bast?.varde ?? 0;
   });
 }
+// det byn skulle kunna bygga om någon kunde tekniken t, som ingen kan (steg 16.3.552), med Byggplanens egen poäng i sina två delar: värdet
+// gånger behovets vikt (som bynsVal), och kostnaden. Ger t väggen som nya hus byggs med (nyaHus i MATERIAL) är det husen byn behöver, med
+// kostnaden för ett hus av den storleken; annars förbättringarna (tek i AtgardDef) som lägger ett material av t. Inget planeras
+export function husTeknikVarde(s: State, t: string): [number, number][] {
+  if (Object.values(MATERIAL).some(M => M.nyaHus && M.tek === t)) return byggbehov(s).map(b => [b.sc, husKostnadAv(rutorFor(b, Math.max(1, b.a.plats)))]);
+  const avTek = (m: string) => MATERIAL[m].tek === t || MATERIAL[m].klina === t;
+  if (!Object.keys(MATERIAL).some(avTek) || !living(s).some(p => canBuildWalls(p, s))) return [];
+  const { okAt } = byggbart(s), u = forbattring(), fore = tanktTek;
+  tanktTek = t;
+  try {
+    return Object.keys(ATGARDER).filter(k => ATGARDER[k].tek).flatMap(k => godkandaForslag(s, k as Atgard, u, okAt).filter(f => f.ritning.some(a => avTek(a.m))).map((f): [number, number] => [u.sc * f.varde / stegPaslag(ATGARDER[k]), f.kostnad]));
+  } finally { tanktTek = fore; }
+}
 // förslagets poäng: värdet per kostnad, där varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
-const forslagPoang = (d: AtgardDef, f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * (1 + PLAN.stegPaslag * d.steg));
+const stegPaslag = (d: AtgardDef) => 1 + PLAN.stegPaslag * d.steg;
+const forslagPoang = (d: AtgardDef, f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * stegPaslag(d));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
 function valj(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string[] = []) {
   return valjPoang(s, u, okAt, utan)?.f;
@@ -1535,7 +1558,7 @@ export function valjPoang(s: State, u: ByggBehov, okAt: (i: number) => boolean, 
     // förslagen får poäng först, och de PLAN.perBehov bästa prövas (steg 10.11.7): förut togs de första i den ordning åtgärden gav dem
     const fs = d.foresla(s, u, okAt).map(f => ({ f, sc: forslagPoang(d, f) })).sort((a, c) => c.sc - a.sc).slice(0, PLAN.perBehov);
     for (const { f, sc } of fs) {
-      if (!ritningOk(s, f, okAt)) continue;
+      if (sc <= 0 || !ritningOk(s, f, okAt)) continue; // det som inte ger behovet något är inget svar på det (steg 16.3.582)
       if (sc > bs) { bs = sc; bast = f; }
     }
   }

@@ -2,11 +2,15 @@
 // står i värmekartorna (lagret lera i fynd.ts, rikast i stranden närmast vattnet), hur mycket byn vill ha i förrådsmålen
 // (MATERIALMAL), och att gräva den är ett projekt som saknar lera (projekt.ts): en tur på 3–10 minuter vid den rikaste platsen
 // nära byn, med händerna eller dubbelt så fort med benspaden. Det som grävts läggs i en hög där och bärs in som annat
+import { ACTS } from './handlingar';
 import { amountOf, dropLoad } from './lager';
 import { materialBuffert } from './forradsmal';
 import { richness, richnessFor, takeFrom } from './fynd';
 import { bynsMitt, omrade } from './omrade';
 import { balans } from './balans';
+import { groundOf } from './mark';
+import { lagretsMitt } from './byggnad';
+import { nasbara } from './vag';
 import { count, forstaGang, log } from './folk';
 import { clamp } from './slump';
 import { H, Person, State, Task, W, inMap } from './typer';
@@ -21,19 +25,22 @@ export const LERA = balans('lera', {
   avstand: 0.01, // varje ruta från byns mitt drar så mycket av platsens värde, så att den närmaste vinner vid lika rikedom
   rikFull: 3, // en plats med så här mycket lera ger full tur
 });
+// så mycket mer en tur ger med benspaden, som värdet av den räknar med (redskapVikt i projekt.ts, steg 16.3.314)
+ACTS.lera.redskap!.benspade!.ger = LERA.spade;
 // bristen: hur stor del av bufferten som saknas
 export const leraBrist = (s: State) => { const n = materialBuffert(s, 'lera'); return n > 0 ? clamp(1 - amountOf(s, 'lera') / n, 0, 1) : 0; };
-// den rikaste platsen nära byn, och närmast vid lika
+// den rikaste platsen nära byn som går att nå till fots från lagret (inte leran på en ö), och närmast vid lika
 const LERLAGER = ['lera'] as const;
 export const leraPlats = (s: State) => iPlatsMinne('lera', () => sokLera(s)); // en gång i projektvalet (medPlatsMinne i stationer.ts)
 function sokLera(s: State) {
   const m = bynsMitt(s), o = omrade(s), R = LERA.sokR + Math.ceil(Math.sqrt(o.n / Math.PI));
   let bast: { x: number; y: number } | undefined, bv = LERA.minst;
+  let nas: Uint8Array | undefined; const f = lagretsMitt(s), nar = (x: number, y: number) => (nas ??= nasbara(groundOf(s), f.x + 0.5, f.y + 0.5))[y * W + x]! > 0;
   const rik = richnessFor(s, LERLAGER); // richness för många rutor på en gång (fynd.ts): samma tal
   for (let y = Math.max(0, m.y - R); y < Math.min(H, m.y + R + 1); y++) for (let x = Math.max(0, m.x - R); x < Math.min(W, m.x + R + 1); x++) {
     if (!inMap(x, y)) continue;
     const v = (Number.isInteger(x) && Number.isInteger(y) ? rik(0, y * W + x) : richness(s, 'lera', x + 0.5, y + 0.5)) - Math.hypot(x - m.x, y - m.y) * LERA.avstand;
-    if (v > bv) { bv = v; bast = { x: x + 0.5, y: y + 0.5 }; }
+    if (v > bv && nar(Math.floor(x), Math.floor(y))) { bv = v; bast = { x: x + 0.5, y: y + 0.5 }; }
   }
   return bast;
 }

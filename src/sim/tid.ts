@@ -24,7 +24,8 @@ export const ARSTID = balans('arstid', {
 // Ett tillfälle (nivån Tillfälle i arbetsordningen, val.ts) har ett tidsfönster från fran till till och något som står på spel
 // (spel). Poängen är spel gånger hur nära fönstret stänger: 1 när det öppnar, 2 när det stänger (steg 16.3.86). Samma mått
 // väger tillsynen vid milan (passaVikt i brann.ts) och raderna vargjakt, björnjakt, resa, sport, ritual, bön, handel och lyssna
-export interface Fonster { spel: number; fran: number; till: number }
+// ivag: fönstret är tiden att ge sig av, inte att vara framme (jakterna): vägen dit räknas inte i det (kallelse.ts, steg 16.3.499)
+export interface Fonster { spel: number; fran: number; till: number; ivag?: true }
 export const fonsterVikt = (now: number, f: Fonster) => f.spel * (1 + Math.min(1, Math.max(0, (now - f.fran) / Math.max(1, f.till - f.fran))));
 
 // ---------- kalendern ----------
@@ -108,7 +109,7 @@ export function ageStart(s: State, ai: number) {
 // klockslaget i timmar (lokal tid). Det frågas efter samma tidpunkt många gånger i varje steg, så det sparas
 let memoT = NaN, memoH = 0;
 export function hourOf(t: number) {
-  if (t !== memoT) { const d = new Date(t); memoT = t; memoH = d.getHours() + d.getMinutes() / 60; }
+  if (t !== memoT) { const d = new Date(t); memoT = t; memoH = d.getHours() + (d.getMinutes() + (d.getSeconds() + d.getMilliseconds() / 1000) / 60) / 60; } // med sekunderna: det som ska sluta ett klockslag (nattens vakt, matchen, marknaden) slutar då och inte upp till en minut senare
   return memoH;
 }
 // dagen är ljus från DAG_BORJAR till DAG_SLUTAR (klockslag); sporten slutar när det blir mörkt (sport.ts)

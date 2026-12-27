@@ -11,15 +11,16 @@ import { groundOf, isForest } from './mark';
 import { ledig } from './stationer';
 import { omrade, utanforByn } from './omrade';
 import { Ting, freeTools, gravRedskap, newTing, take } from './agande';
+import { ACTS } from './handlingar';
 import { GA_TID } from './paborjat';
 import { nyRitual } from './kultlatt';
 import { hourOf } from './tid';
 import { Grav, GravSak, GravStil, GravVard, KVAR, Kvarleva, gravAt, kroppKrok, kvarById, nara, sagSkandad } from './kvarlevor';
 import { BEGR_TAL, BUD, BudId, KYRKA, budBrutet, budIn, foljer, foljerStorlek, harBud, satSkand } from './kyrka';
 import { SkalaId, Tro, rymsBud, skalaV, troOf } from './religion';
-import { amountOf, garAttNa, laggPaRutan, put } from './lager';
+import { amountOf, avbryt, garAttNa, laggPaRutan, put } from './lager';
 import { SAKER, isTool, iSlag } from './saker';
-import { DELA, aldrigStjal, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
+import { DELA, stjalSak, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
 import { RECEPT } from './recept';
 import { knows } from './teknik';
 import { Bevis, HANDELSER, RYKTE, bevisText, intryckStyrka, paminn, ryktbarhet, handelse } from './rykten';
@@ -40,6 +41,8 @@ export const GRAV = balans('grav', {
   naraTim: 0.5, annanTim: 2, // så länge det i medel dröjer innan den som stod den döda nära, och någon annan, vill bära hen till graven (timmar, steg 10.4.5)
   vard: 0.4, vardAnnan: 0.5, // vikten för att göra vården på en grav när byn har det den behöver, och för den som minns hen utan att ha stått hen nära (steg 10.4.2)
 });
+// spadens fart i arbetet, som värdet av den räknar med (redskapVikt i projekt.ts, steg 16.3.314)
+ACTS.grava.redskap!.benspade!.fart = GRAV.handMin / GRAV.spadeMin;
 export const gravarOf = (s: State): Grav[] => (s.gravar ??= []);
 // ---------- vad som görs med en död (steg 10.4.7) ----------
 // registret ODEN: en rad per sätt, med var kroppen läggs och vad som blir kvar. Utan tro får byns egna och gäster en grav, brottslingen
@@ -187,6 +190,7 @@ export function kroppUpp(s: State, p: Person, t: Task) {
   const q = kvarById(s, t.ref ?? -1);
   if (!q) return;
   q.bars = p.id;
+  for (const o of living(s)) if (o !== p && o.task && o.task.ref === q.id && ACTS[o.task.act].vidKropp) avbryt(s, o); // de som satt hos den döda eller var på väg dit väljer om (steg 16.3.476)
   if (vakaVantar(s, q) && budIn(troOf(s, p.tro), 'vaka')) budBrutet(s, p, 'vaka'); // den troende bar kroppen före vakan
   const val = odeVal(s, p, q); if (val.brot) budBrutet(s, p, val.brot); // hen gör som utan budet hen inte följer (steg 10.4.13)
   const ode = q.ode = val.ode;
@@ -477,7 +481,7 @@ kroppKrok.f = (s, q, d) => {
   if (tr) { sederVidDod(s, tr, storDod(s, d, tr)); q.bud = (tr.bud ?? []).map(b => b.id).filter(id => GRAVBUD.has(id)); }
   // vakan (steg 10.4.12): de nära sitter hos kroppen från kl. 20 kvällen efter dödsfallet
   if (tr && q.bud?.includes('vaka')) {
-    const h = hourOf(s.now), fran = Math.floor((s.now + (((GRAV.vakaKl - h + 24) % 24) || 24) * HOUR) / MIN) * MIN; q.vaka = fran;
+    const h = hourOf(s.now), fran = Math.round((s.now + (((GRAV.vakaKl - h + 24) % 24) || 24) * HOUR) / MIN) * MIN; q.vaka = fran;
     nyRitual(s, 'vaka', { tro: tr.id, om: [d.id], kropp: q.id, fran, x: q.x, y: q.y, namn: `Vakan för ${d.name}` });
   }
   const vanta = (tim: number) => s.now - Math.log(1 - rnd(s, 'val')) * tim * HOUR;
@@ -616,12 +620,12 @@ gravGods.ta = (s, p, k, n) => {
   if (tagit) count(s, 'gravstold', tagit);
   return tagit;
 };
-// redskapen i gravarna som p kan ta av slaget (gruppen) k: inget för den som aldrig stjäl
+// redskapen i gravarna som p kan ta av slaget (gruppen) k: inget för den som inte stjäl det (stjalSak i behov.ts, steg 16.3.543)
 gravRedskap.n = (s, p, k) => {
-  if (!s.gravar?.length || aldrigStjal(s, p)) return 0;
+  if (!s.gravar?.length) return 0;
   let n = 0;
   for (const g of gravarNas(s)) for (const a of g.saker ?? []) if (iSlag(a.k, k)) n += a.n;
-  return n;
+  return n && stjalSak(s, p, k) ? n : 0;
 };
 gravRedskap.ta = (s, p, k): Ting | undefined => {
   if (!gravRedskap.n(s, p, k)) return;

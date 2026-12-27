@@ -9,7 +9,7 @@ import { DAY, HOUR, HOUR_S, MIN, SEC, W, fragMinne } from './typer';
 import { balans } from './balans';
 import { clamp, hash3 } from './slump';
 import { ALDER, count, log, makeName } from './folk';
-import { gastGar, gastLever, nyGast, nyttGastId } from './gast';
+import { gastGar, gastLever, nyGast, nyttGastId, gastMatKrok } from './gast';
 import { gastKommer } from './ort';
 import { gastRad, kandaHemma, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
 import { kantMot } from './grannbyar';
@@ -210,7 +210,7 @@ export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) 
         p.x = o.spot.x; p.y = o.spot.y; g.gor = 'ko';
         p.task = { act: 'koaDisk', phase: 'do', tx: p.x, ty: p.y, until: s.now + KASSA.tal * MIN, carry: 0, why: o.why, ref: f!.id };
       }
-    } else {
+    } else if (!gastMatKrok.stannar(s, p)) { // räcker maten inte hem kan hen stanna (steg 16.3.558)
       const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 }, kvar = gaMot(s, p, ut.x, ut.y, dtSec, t0, g.rodd ? FORDON_TAL.ridFart : 1); // ett fött riddjur bär gästen hem i ryttarens fart (steg 15.1.170)
       if (kvar < 0.5) gastHemIgen(s, p);
     }
@@ -220,6 +220,6 @@ export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) 
 export function gastHemIgen(s: State, p: Person) {
   const g = p.gast!, r = gastRad(s, p), k = klanById(s, g.klan);
   if (r) { for (const q in g.kop) radTar(r, q, g.kop[q]); for (const q in g.varor) if (g.varor[q] >= 1) radTar(r, q, g.varor[q]); } // det hen inte betalade med går hem igen
-  if (k && g.bemott?.n) { const v = g.bemott.v / g.bemott.n; klanHandelse(s.varld, k, v >= 0 ? 'bemott' : 'illaBemott', Math.abs(v) * R(p).vikt); count(s, v >= 0 ? 'gastNojd' : 'gastMissnojd'); }
+  if (k && g.bemott?.n) { const v = g.bemott.v / g.bemott.n; klanHandelse(s, k, v >= 0 ? 'bemott' : 'illaBemott', Math.abs(v) * R(p).vikt); count(s, v >= 0 ? 'gastNojd' : 'gastMissnojd'); }
   gastGar(s, p.id, true);
 }

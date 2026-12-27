@@ -2,7 +2,7 @@
 // Jordrutor (gräs och skog på kartan) har två lager: träd (0 = inga, 1 = vuxen skog) och marktäcke under dem
 // (1 = högt gräs, mitten = kort gräs, under BAR = bar jord; en stig är bar jord i en linje).
 import { clampI } from './slump';
-import { T, W, H, inMap } from './typer';
+import { T, W, H } from './typer';
 import { balans } from './balans';
 import { GANG } from './gang';
 import { myrFart } from './myr';
@@ -54,7 +54,6 @@ export const stigKost = (t: number, cover: number) => (isSoil(t) ? VAG.stigBas +
 const stepCost = (g: Ground, i: number) => stigKost(g.tiles[i], g.cover[i]) / speedAt(g, i) * (g.ang?.[i] ? VAG.ang : 1);
 
 // vatten, väggar och hyllor går man inte genom
-const stop = (g: Ground, i: number) => g.tiles[i] === T.Vatten || g.solid?.[i] === 1 || g.hinder?.[i] === 1;
 const stopIs = (g: Ground, i: number, is?: number) => g.tiles[i] === T.Vatten && is === undefined || g.solid?.[i] === 1 || g.hinder?.[i] === 1; // på isen går man förbi vattnets hörn
 
 // heapen ligger i typade fält som växer vid behov (kodgenomgången 3.10.25); jämförelserna är desamma som förut. Stråkens
@@ -147,19 +146,22 @@ export function findPath(g: Ground, x0: number, y0: number, x1: number, y1: numb
   for (let i = came[goal]; i !== start && i >= 0; i = came[i]) out.push(i);
   return out.reverse();
 }
+// rutorna man inte kan gå genom (stopIs), hela kartan: samma rutor ger samma svar i nasbara
+export function stoppar(g: Ground, is?: number) { const N = W * H, ut = new Uint8Array(N); for (let i = 0; i < N; i++) if (stopIs(g, i, is)) ut[i] = 1; return ut; }
 // rutorna man kan gå till från (x0, y0), med samma regler som vägsökningen: 1 = man kan gå dit, 2 = man kan ställa sig
 // bredvid (en hylla, som vägsökningen når som mål), 0 = ingen väg dit (t.ex. ett hus där vattnet står innanför dörren)
-export function nasbara(g: Ground, x0: number, y0: number) {
-  const ut = new Uint8Array(W * H), st = [clampI(y0, H) * W + clampI(x0, W)];
-  ut[st[0]] = 1;
-  while (st.length) {
-    const i = st.pop()!, x = i % W, y = (i - x) / W;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, ny = y + dy, ni = ny * W + nx;
-      if ((!dx && !dy) || !inMap(nx, ny) || ut[ni]) continue;
-      if (dx && dy && (stop(g, y * W + nx) || stop(g, ny * W + x))) continue;
-      if (stop(g, ni)) ut[ni] = 2; else { ut[ni] = 1; st.push(ni); }
-    }
+// is: som i findPath, när man också går över sjöns is
+export function nasbara(g: Ground, x0: number, y0: number, is?: number, stop: Uint8Array = stoppar(g, is)) {
+  const N = W * H, ut = new Uint8Array(N), st = new Int32Array(N);
+  let n = 0; const s0 = clampI(y0, H) * W + clampI(x0, W);
+  ut[s0] = 1; st[n++] = s0;
+  const ta = (i: number) => { if (ut[i]) return; if (stop[i]) ut[i] = 2; else { ut[i] = 1; st[n++] = i; } };
+  while (n) {
+    const i = st[--n]!, x = i % W, v = x > 0, h = x < W - 1, u = i >= W, d = i < N - W;
+    const sv = v && stop[i - 1] === 0, sh = h && stop[i + 1] === 0, su = u && stop[i - W] === 0, sd = d && stop[i + W] === 0;
+    if (v) ta(i - 1); if (h) ta(i + 1); if (u) ta(i - W); if (d) ta(i + W);
+    // snett bara när båda rutorna bredvid är fria, som i vägsökningen
+    if (sv && su) ta(i - W - 1); if (sh && su) ta(i - W + 1); if (sv && sd) ta(i + W - 1); if (sh && sd) ta(i + W + 1);
   }
   return ut;
 }

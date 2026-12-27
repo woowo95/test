@@ -1,0 +1,42 @@
+### 9e83231b, by nummer 0 som duger (0 är provets vanliga)
+OK   kloka (232 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+### 9e83231b, by nummer 1 som duger (0 är provets vanliga)
+OK   kloka (58 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+### 9e83231b, by nummer 2 som duger (0 är provets vanliga)
+FEL  kloka (34 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+     ✓ torkan tar slut när oversvamning börjar direkt efter (slutet loggades, de som klarade den minns den 1 gång), och den nya pågår (oversvamning)
+     ✓ den klokaste (intelligens 20) anar den tre dygn innan och säkrare (3.0 dygn innan, säker 0.95)
+     ✓ den äldsta anar den ett till två dygn innan (1.0 dygn innan, säker 0.80)
+     ✓ en mindre klok (intelligens 15) anar den senare och mindre säkert (2.0 dygn innan, säker 0.88)
+     ✓ när ingen är klok nog anar bara den äldsta (den klokaste: inte alls, den äldsta: 1.0 dygn innan, säker 0.80)
+     ✗ varslet sprids i samtal innan den äldsta anar det (0 har hört det)
+### 9e83231b, by nummer 3 som duger (0 är provets vanliga)
+OK   kloka (94 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+### 9e83231b, by nummer 4 som duger (0 är provets vanliga)
+(tom: avbruten efter 400 s)
+### 9e83231b, by nummer 5 som duger (0 är provets vanliga)
+OK   kloka (55 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+### 54265861, by nummer 0 som duger (0 är provets vanliga)
+FEL  kloka (42 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+     ✓ torkan tar slut när oversvamning börjar direkt efter (slutet loggades, de som klarade den minns den 1 gång), och den nya pågår (oversvamning)
+     ✓ den klokaste (intelligens 20) anar den tre dygn innan och säkrare (3.0 dygn innan, säker 0.95)
+     ✓ den äldsta anar den ett till två dygn innan (1.2 dygn innan, säker 0.80)
+     ✓ en mindre klok (intelligens 15) anar den senare och mindre säkert (2.0 dygn innan, säker 0.88)
+     ✓ när ingen är klok nog anar bara den äldsta (den klokaste: inte alls, den äldsta: 1.2 dygn innan, säker 0.80)
+     ✗ varslet sprids i samtal innan den äldsta anar det (0 har hört det)
+### 54265861, by nummer 1 som duger (0 är provets vanliga)
+OK   kloka (61 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+### 54265861, by nummer 2 som duger (0 är provets vanliga)
+FEL  kloka (24 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+     ✓ torkan tar slut när oversvamning börjar direkt efter (slutet loggades, de som klarade den minns den 1 gång), och den nya pågår (oversvamning)
+     ✓ den klokaste (intelligens 20) anar den tre dygn innan och säkrare (3.0 dygn innan, säker 0.95)
+     ✓ den äldsta anar den ett till två dygn innan (1.0 dygn innan, säker 0.80)
+     ✓ en mindre klok (intelligens 15) anar den senare och mindre säkert (2.0 dygn innan, säker 0.88)
+     ✓ när ingen är klok nog anar bara den äldsta (den klokaste: inte alls, den äldsta: 1.0 dygn innan, säker 0.80)
+     ✗ varslet sprids i samtal innan den äldsta anar det (0 har hört det)
+### 54265861, by nummer 3 som duger (0 är provets vanliga)
+OK   kloka (67 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+### 54265861, by nummer 4 som duger (0 är provets vanliga)
+OK   kloka (313 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta
+### 54265861, by nummer 5 som duger (0 är provets vanliga)
+OK   kloka (43 s): Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta

@@ -148,7 +148,8 @@ export const ledigaRedskap = (s: State, p: Person, k: string) => freeOf(s, p, k)
 export const ledigtSom = (s: State, p: Person, k: string, f: (t: Ting) => boolean) => freeOf(s, p, k).some(f);
 export const freeTools = (s: State, p: Person, k: string) => freeOf(s, p, k).length || gravRedskap.n(s, p, k);
 // det lediga tinget av slaget k som p helst tar (sitt eget, byns, sist lånat), eller undefined (kälken, fordon.ts)
-export const ledigtTing = (s: State, p: Person, k: string) => freeOf(s, p, k).sort((a, b) => bast(a.k) - bast(b.k) || rank(p, a) - rank(p, b) || b.c - a.c)[0];
+export const ledigaTing = (s: State, p: Person, k: string) => freeOf(s, p, k).sort((a, b) => bast(a.k) - bast(b.k) || rank(p, a) - rank(p, b) || b.c - a.c);
+export const ledigtTing = (s: State, p: Person, k: string) => ledigaTing(s, p, k)[0];
 // i en grupp (yxa, kniv, skara) tas den bästa saken först (rang i SAKER); utan grupp 0 (steg 12.2.5)
 const bast = (k: string) => REDSKAPSGRUPPER.includes(gruppOf(k)) ? -(SAKER[k]?.rang ?? 0) : 0;
 export const ownsFree = (s: State, p: Person, k: string) => freeOf(s, p, k).some(t => t.agare === p.id);

@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack, sattSaker, valjIProvet } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { husPa } from './byggnader';
@@ -234,17 +234,16 @@ export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?
   let n = 0;
   for (const dy of [-26, -13, 0, 13, 26]) for (const dx of [-26, -13, 0, 13, 26]) {
     const x = e.x + dx, y = e.y + dy;
-    if ((dx || dy) && n < 13 && x > 2 && y > 2 && x < SIM.W - 3 && y < SIM.H - 3 && !SIM.blocked(s, x, y)) {
+    if ((dx || dy) && n < 13 && x > 2 && y > 2 && x < SIM.W - 3 && y < SIM.H - 3 && !SIM.blocked(s, x, y) && SIM.allUsable(s, { x: x + 1, y: y + 1, w: 2, h: 2, namn: '', prio: 0 })) { // lagerplatsen ligger på land, som byns egna: i sjön försöker folk bära dit saker om och om igen
       mork[y * SIM.W + x] = 20; n++;
       SIM.zonesOf(s).push({ x: x + 1, y: y + 1, w: 2, h: 2, namn: 'Ytterlagret', prio: 2 });
     }
   }
   SIM.touch(s);
-  const gor = { ...SIM.RECEPT.fackla }, mal = SIM.REDSKAPMAL.fackla;
-  let morka = 0, summa = 0, forsta = 0, nForsta = 0; const t0 = s.now;
-  try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; }
-    if (s.now - t0 > 1.5 * HOUR && s.now - t0 <= 2.5 * HOUR) { nForsta++; forsta += (s.uppsatta ?? []).length; } /* skymningen, runt klockan 19 */ }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }
-  return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), skymning: forsta / Math.max(1, nForsta), gjorda: s.stat?.facklorGjorda ?? 0, platser: n };
+  const gor = { ...SIM.RECEPT.fackla }, mal = SIM.REDSKAPMAL.fackla, fore = mal!(s); // fore: målet innan någon fackla är uppsatt
+  let morka = 0, summa = 0;
+  try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; } }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }
+  return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), gjorda: s.stat?.facklorGjorda ?? 0, brunna: s.stat?.facklorBrunna ?? 0, fore, mal: mal!(s), vill: SIM.villAv(s, 'fackla'), platser: n };
 }
 
 // steg 16.3.57: en by där elden lyser upp hela området (inga mörka platser, förrådsmålet en fackla) och en fackla i förrådet.
@@ -268,14 +267,18 @@ function treIMorkret() {
 
 SCENARIER.fackelmal = {
   lang: true,
-  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla. Steg 16.3.57: målet är minst så många som samtidigt behövde en fackla det senaste dygnet och inte fick någon (facklaBehov): när tre går ut i mörkret samtidigt och bara en får byns fackla blir målet minst tre',
+  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla där de som brunnit ut inte räknas, och de som brunnit ut höjer det byn vill ha. Steg 16.3.57: målet är minst så många som samtidigt behövde en fackla det senaste dygnet och inte fick någon (facklaBehov): när tre går ut i mörkret samtidigt och bara en får byns fackla blir målet minst tre',
   kor: () => {
-    // i skymningen: när det blivit natt har båda målen fyllt alla platser, och det som skiljer är hur fort de tänds. Två byar
-    const natter = (andra?: () => void) => [2, 5].map(fro => fackelNatt({ naver: 20 }, andra, undefined, fro)).reduce((a, b) => ({ skymning: a.skymning + b.skymning / 2, platser: b.platser, gjorda: a.gjorda + b.gjorda }), { skymning: 0, platser: 0, gjorda: 0 });
-    const ny = natter(), gammal = natter(() => { SIM.REDSKAPMAL.fackla = () => 1; });
+    // hela natten: de första facklorna brinner ut efter midnatt, och då syns om förrådet räcker till nya. Jämförs med byn före steg 16.1.5:
+    // målet en fackla, och de som brunnit ut räknas inte. Två byar, med näver till hela natten: tar den slut avgör nävern och inte målet
+    const natter = (andra?: () => void, varje?: (s: SIM.State) => void) => [2, 5].map(fro => fackelNatt({ grenar: 60, naver: 60 }, andra, varje, fro));
+    const summa = (l: ReturnType<typeof natter>, k: 'natt' | 'gjorda') => l.reduce((n, x) => n + x[k], 0);
+    const ny = natter(), gammal = natter(() => { SIM.REDSKAPMAL.fackla = () => 1; }, s => { delete s.forbruk?.['@fackla']; });
     const tre = treIMorkret();
     return [
-      [`när mörkret faller står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.skymning.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.skymning.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.skymning > gammal.skymning],
+      [`under natten står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${(summa(ny, 'natt') / 2).toFixed(1)} av ${ny[0]!.platser}, ${summa(ny, 'gjorda')} gjorda) än med målet en fackla (${(summa(gammal, 'natt') / 2).toFixed(1)}, ${summa(gammal, 'gjorda')} gjorda)`, summa(ny, 'natt') > summa(gammal, 'natt')],
+      [`innan någon fackla är uppsatt räknar målet de platser som saknar en, inte bara en till den som går ut (${ny.map(x => x.fore).join(' och ')})`, ny.every(x => x.fore > 1)],
+      [`de facklor som brunnit ut (${ny.map(x => x.brunna).join(' och ')}) gör att byn vill ha fler i förrådet än de mörka platserna och de som går ut kräver (${ny.map(x => `${x.vill} mot ${x.mal}`).join(' och ')})`, ny.every(x => x.brunna > 0 && x.vill > x.mal)],
       [`steg 16.3.57: tre går ut i mörkret samtidigt i en by där elden lyser upp hela området (förrådsmålet ${tre.fore} innan) och ${tre.fick} får byns enda fackla: målet blir minst tre (${tre.mal})`, tre.fore === 1 && tre.fick === 1 && tre.mal >= 3],
     ];
   },
@@ -663,7 +666,7 @@ SCENARIER.vacktutrustning = {
     const s = createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
     const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
     const spjut = ['fiskespjut', 'flintspjut', 'jarnspjut'];
-    r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 1 && !(t.id in SIM.VAPEN)).map(t => t.id); r.tal.rikedom = 3000; // inga vapen att göra
+    r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 1 && !(t.id in SIM.VAPEN)).map(t => t.id); sattSaker(r, 3000); // inga vapen att göra
     const fore = SIM.radUtrustning(r).vapen; // byn rustas: minnet för arrayen fylls
     const b = SIM.vackBy(s, r.nr)!;
     const p = b.people.find(q => q.died === undefined && !q.gast)!;
@@ -798,12 +801,14 @@ SCENARIER.leranbar = {
 
 SCENARIER.tekgrenar = {
   text: 'Steg 16.1.101: ingen bär hem grenar långt över förrådets tak för att kanske komma på en teknik. En by har sju gånger taket av grenar och vuxna som kan komma på bältet (ett arbete i området: grenarna); ingen går ut efter grenar för teknikens skull, och lagret växer inte. Med tomt lager väger raden som förut',
+  // inga träd fälls för virket eller där något ska stå: de grenarna kommer av fällningen och inte av tekniken
+  env: { BALANS: 'projekt.rojning=0,projekt.virke=0' },
   kor: () => {
     const s = SIM.createState(5, START); klockan(s, 10); tandEld(s);
     for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); SIM.setAmount(s, 'torrkott', 300); // byn har det den behöver
     for (const k of ['torrgras', 'ved', 'naver', 'flinta', 'sten']) SIM.setAmount(s, k, 60);
     const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
-    for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = 1; q.tek.balte = 0.9; } // bältet är närmast
+    for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = q.tek.kniv = q.tek.yxa = 1; q.tek.balte = 0.9; } // kniven och yxan kan de redan, så att bältet är den teknik som är värd mest (den väljs, steg 16.3.552)
     SIM.setAmount(s, 'rep', 5);
     SIM.iForradet(() => egenVedDel(s)); // familjerna har sin ved i förrådet, där den räknas, fast byns ved är över taket (bufferten per jag, steg 16.3.91): annars går de ut efter egna grenar
     SIM.arbetsTimme(s);
@@ -922,6 +927,38 @@ SCENARIER.flodslinga = {
   },
 };
 
+// arbetet för ett projekt gäller på natten inne i byn, men jakten på skinnet till det började i skogsbrynet och gick långt ut i mörkret
+SCENARIER.nattjakt = {
+  text: 'Steg 16.1.4 och 16.1.140: på natten samlar, jagar, hugger ved och fiskar ingen, inte heller för ett projekt, också när turen börjar i ljuset inne i byn. Samma projekt går att göra på dagen, och hantverk för ett projekt görs på natten som förut',
+  kor: () => {
+    // det projekt byn helst vill göra är handlingen act vid elden, i ljuset och inne i byn: så började jakten på skinnet till barnkläderna
+    const val = (h: number, act: SIM.Act) => {
+      const forut = SIM.PROJEKT_LIST.map(k => [SIM.PROJEKT[k]!.kan, SIM.PROJEKT[k]!.uppgift] as const);
+      let n = 0, alla = 0;
+      try {
+        for (const seed of [1, 4, 6]) {
+          const s = SIM.createState(seed, START); klockan(s, h); tandEld(s, 6); SIM.setAmount(s, 'ved', 20);
+          const e = SIM.eldPlats(s), folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+          for (const k of SIM.PROJEKT_LIST) { SIM.PROJEKT[k]!.kan = () => true; SIM.PROJEKT[k]!.uppgift = () => ({ act, text: 'Provets projekt.', min: 30, spot: SIM.freeNear(s, e.x + 1.5, e.y + 1.5) }); }
+          for (const p of folk) for (let i = 0; i < 150; i++) {
+            Object.assign(p, { hunger: 0.95, social: 0.9, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest: 1, somn: 1, task: undefined });
+            SIM.chooseTask(s, p); alla++;
+            const varfor = (p.task as SIM.Task | undefined)?.why ?? '';
+            if (varfor.includes('Provets projekt') && !varfor.includes('handarbete')) n++; // (kvällens handarbete är fritid och ger i spelet aldrig jakt: det hämtar inget material)
+          }
+        }
+      } finally { SIM.PROJEKT_LIST.forEach((k, x) => { [SIM.PROJEKT[k]!.kan, SIM.PROJEKT[k]!.uppgift] = forut[x]!; }); }
+      return { n, alla };
+    };
+    const ute = (['jakt', 'samla', 'ved', 'fiske'] as const).map(a => ({ a, natt: val(22, a), dag: val(11, a) })), inne = val(22, 'talja');
+    return [
+      [`klockan 22 går ingen ut i naturen för ett projekt (${ute.map(x => `${x.a} ${x.natt.n} av ${x.natt.alla}`).join(', ')})`, ute.every(x => x.natt.n === 0)],
+      [`klockan 11 gör de samma projekt (${ute.map(x => `${x.a} ${x.dag.n}`).join(', ')})`, ute.every(x => x.dag.n > 0)],
+      [`hantverket för ett projekt görs vid elden också klockan 22 (${inne.n} av ${inne.alla})`, inne.n > 0],
+    ];
+  },
+};
+
 SCENARIER.nattsomn = {
   lang: true,
   text: 'Steg 16.1.140: de vuxna går och lägger sig i sin bädd när de är trötta. Att vara vaken tröttar: sömnbehovet (somn) sjunker vad man än gör och fylls bara av sömn, medan samtal, berättelser och att lyssna fyller långsamt på orken (KROPP.restLugn). Tre byar med bäddar lever själva i ett dygn och sedan två nätter till, utan att någon ställer in sömnbehovet eller klockan: klockan 21 är de flesta vuxna vakna, klockan 02 sover de flesta i sina bäddar, ingen är ute och jagar, och den som är utvilad lägger sig senare än den som arbetat hela dagen',
@@ -949,14 +986,18 @@ SCENARIER.nattsomn = {
     // vad de vuxna i byarna väljer på natten: var och en 100 gånger, medan de andra gör det de gjorde (också byns vakter).
     // Arbetet i byn går före fritiden också på natten (steg 16.1.4), så andelen räknas av valen på fritiden, där sömnen vägs
     // (FRITID), utan handlingarna som också är arbete (hantverk i ACTS): på en byggare syns inte om bygget är fritid eller arbete
+    // Bönen räknas inte heller: den som ber för en nära som är sjuk gör det före sömnen (bonNod i ARBETEN), och på bönen syns inte vilken det är
     // Gränsen nedan gäller alltså en del av valen: av alla val, med arbetet, var det 35 % som lade sig klockan 01 mot 0 % i skymningen
-    const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt).filter(x => !SIM.ACTS[x].hantverk));
+    const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt).filter(x => !SIM.ACTS[x].hantverk && x !== 'be'));
     const PROV = 100, pct = (x: number) => `${Math.round(x * 100)} %`;
+    // Den som är så sjuk eller svag att hen ligger till sängs (raderna sjuk och svag i ARBETEN) räknas inte: hen väger inte sömnen
+    // mot något annat, utan ligger lika mycket i skymningen som mitt i natten, utvilad eller trött
+    const tillSangs = (p: SIM.Person, now: number) => SIM.ligger(p, now) || SIM.halsa(p) < KROPP.svag;
     const andelSover = (h: number, rest: number, somn: number) => {
       let n = 0, alla = 0;
       for (const by of byar) {
         const t = SIM.cloneState(by); klockan(t, h);
-        for (const p of vuxna(t)) {
+        for (const p of vuxna(t).filter(x => !tillSangs(x, t.now))) {
           const forr = { ...p };
           for (let i = 0; i < PROV; i++) {
             Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest, somn }); p.task = undefined;
@@ -1124,7 +1165,7 @@ SCENARIER.betalframme = {
     SIM.fardHemma(s, vl, f1, f1.t1 + SIM.HOUR);
     const hem1 = SIM.radHar(r, g);
     // 2: mottagaren kan betala hälften
-    const styck = SIM.enhet(g) * SIM.radGruppPaslag(s, mot, g);
+    const styck = SIM.enhet(g, r) * SIM.radGruppPaslag(s, mot, g);
     utan(mot); mot.tal.silver = Math.ceil(2 * styck);
     const f2 = fard(4), hos2 = SIM.radHar(mot, g);
     SIM.fardFramme(s, vl, f2, f2.t1);
@@ -1417,38 +1458,59 @@ SCENARIER.byandel = {
 
 SCENARIER.grannbesok = {
   lang: true,
-  text: 'Steg 16.1.141: den som vill umgås på natten kan gå hem till en vän och sitta i vännens hus, så att natten sprids över byns hus och inte bara elden. En natt i en by med tre familjehus, där en vän sitter vaken vid härden i vart och ett av husen: någon går dit och samtalar med hen, ingen går till en vän som sover, och vid lägerelden står färre än i samma by där vännerna är lika vakna men upptagna, så att ingen går på besök',
+  text: 'Steg 16.1.141: den som vill umgås på natten kan gå hem till en vän och sitta i vännens hus, så att natten sprids över byns hus och inte bara elden. En natt i en by med tre familjehus, där en vän sitter vaken vid härden i vart och ett av husen: någon går dit och samtalar med hen, ingen går till en vän som sover, och vid lägerelden står färre än i samma by där vännerna är lika vakna men upptagna, så att ingen går på besök. Det sista räknas i valet: samma stund på natten väljer de andra vuxna i 200 omgångar, friska och utan behov, och de som går hem till en vän jämförs med vad samma person väljer i samma omgång när vännerna är upptagna',
   kor: () => {
     const rumAv = (s: SIM.State, p: SIM.Person) => { const b = SIM.bedFor(s, p); return b && SIM.roomAt(s, b.x, b.y); };
     const vuxna = (s: SIM.State) => SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const by = testBy(5, b => new Set(vuxna(b).map(p => rumAv(b, p)).filter(Boolean)).size >= 3);
-    const natt = (vaken: boolean, n: number, besok = true) => {
+    const natt = (vaken: boolean, n: number) => {
       const s = SIM.cloneState(by); klockan(s, 22); s.now += n * 7 * SIM.MIN; // fyra nätter med olika slump tandEld(s); SIM.setAmount(s, 'ved', 200);
       // en vän i varje hus sitter vaken vid härden, eller sover i sin bädd, hela natten
       const vanner: SIM.Person[] = [];
       for (const p of vuxna(s).sort((a, b) => a.id - b.id)) if (rumAv(s, p) && !vanner.some(v => rumAv(s, v) === rumAv(s, p))) vanner.push(p);
-      const sitt = (t: SIM.State, q: SIM.Person) => { const b = SIM.bedFor(t, q)!; q.x = b.x; q.y = b.y; q.task = { act: vaken ? 'vila' : 'sova', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: vaken ? 'Sitter vaken vid härden' : 'Sover', paus: vaken ? true : undefined, dark: true, med: besok ? undefined : -1 }; }; // med -1: upptagen, ingen kan hälsa på
+      const sitt = (t: SIM.State, q: SIM.Person) => { const b = SIM.bedFor(t, q)!; q.x = b.x; q.y = b.y; q.task = { act: vaken ? 'vila' : 'sova', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: vaken ? 'Sitter vaken vid härden' : 'Sover', paus: vaken ? true : undefined, dark: true }; };
       for (const q of vanner) sitt(s, q);
-      const e = SIM.eldXY(s, s.fire);
-      let vidElden = 0, slag = 0, hos = 0, gast: SIM.Person | undefined, ihop = false;
+      let slag = 0, hos = 0, gast: SIM.Person | undefined, ihop = false;
       kor(s, 7, t => {
         slag++;
-        for (const p of SIM.living(t)) if (p.task?.phase === 'do' && p.task.act !== 'vakt' && !SIM.roomAt(t, p.x, p.y) && Math.hypot(p.x - e.x, p.y - e.y) < 8) vidElden++; // ute vid elden (inte i husen), utom vakterna
         for (const q of vanner) if (!(q.task?.act === 'samtal' && q.task.med !== undefined) && (q.task?.act !== (vaken ? 'vila' : 'sova') || q.task.until < t.now + 10 * SIM.MIN)) sitt(t, q); // vännen sitter kvar (eller sover, steg 16.3.125: den som vilar är vaken) hela natten
         for (const p of SIM.living(t)) {
           const q = p.task?.act === 'besok' ? vanner.find(v => v.id === p.task!.ref) : undefined;
           if (q) { gast ??= p; hos++; if (p.task!.med === q.id && q.task?.med === p.id && q.task.act === 'samtal') ihop = true; }
         }
       });
-      return { vidElden: vidElden / slag, hos: hos / slag, gast, ihop, namn: vanner.map(q => q.name).join(', ') };
+      return { hos: hos / slag, gast, ihop, namn: vanner.map(q => q.name).join(', ') };
     };
-    const sum = (vaken: boolean, besok = true) => { const r = [0, 1, 2, 3].map(n => natt(vaken, n, besok)); return { ...r[0]!, gast: r.find(x => x.gast)?.gast, ihop: r.some(x => x.ihop), vidElden: r.reduce((a, x) => a + x.vidElden, 0) / 4, hos: r.reduce((a, x) => a + x.hos, 0) / 4 }; };
-    const med = sum(true), utan = sum(false), ingen = sum(true, false);
+    // valet samma stund: hur många av de andra vuxna som väljer en plats ute vid elden, och hur många som går hem till en vän
+    // varje omgång är en egen kopia av byn med en egen slumpföljd, samma i båda fallen, så att besöket är den enda skillnaden
+    const valet = (besok: boolean) => {
+      const N = 200, eld: number[] = [], val: { hos: boolean; hemma: boolean; eld: boolean }[] = []; let av = 0; // eld: så många vid elden i varje omgång, val: vad var och en valde
+      for (let n = 0; n < N; n++) {
+        const fore = val.length;
+        const s = SIM.cloneState(by); klockan(s, 23); tandEld(s); s.seed += 1000 + n;
+        for (const p of SIM.living(s)) { p.hunger = p.torst = p.rest = p.toa = p.warm = 1; p.social = 0.5; p.skador = p.pregnantSince = p.task = p.rngs = undefined; } // friska och utan behov
+        const vanner: SIM.Person[] = [];
+        for (const p of vuxna(s).sort((a, b) => a.id - b.id)) if (rumAv(s, p) && !vanner.some(v => rumAv(s, v) === rumAv(s, p))) vanner.push(p);
+        for (const q of vanner) { const b = SIM.bedFor(s, q)!; q.x = b.x; q.y = b.y; q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: 'Sitter vaken vid härden', paus: true, dark: true, med: besok ? undefined : -1 }; } // med -1: upptagen
+        const e = SIM.eldXY(s, s.fire), andra = vuxna(s).filter(p => !vanner.includes(p)); av = andra.length;
+        for (const p of andra) { valjIProvet(s, p); const t = p.task!, hos = t.act === 'besok'; const van = hos ? vanner.find(v => v.id === t.ref) : undefined; val.push({ hos, hemma: !!van && !!rumAv(s, van) && SIM.roomAt(s, t.tx, t.ty) === rumAv(s, van), eld: t.act !== 'vakt' && !SIM.roomAt(s, t.tx, t.ty) && Math.hypot(t.tx - e.x, t.ty - e.y) < 8 }); }
+        eld.push(val.slice(fore).filter(v => v.eld).length);
+      }
+      return { eld, val, av };
+    };
+    const sum = (vaken: boolean) => { const r = [0, 1, 2, 3].map(n => natt(vaken, n)); return { ...r[0]!, gast: r.find(x => x.gast)?.gast, ihop: r.some(x => x.ihop), hos: r.reduce((a, x) => a + x.hos, 0) / 4 }; };
+    const med = sum(true), utan = sum(false), valMed = valet(true), valUtan = valet(false), snitt = (l: number[]) => l.reduce((a, n) => a + n, 0) / l.length;
+    // besökarna, och hur många av dem som i samma omgång väljer en plats vid elden när vännerna är upptagna: det är de som saknas vid elden.
+    // Att de andra också drar om (besöket är en rad till i lotteriet) är slump åt båda hållen, större än hela skillnaden: 0,5 per omgång mot 0,05
+    const gaster = valMed.val.flatMap((v, i) => v.hos ? [valUtan.val[i]!] : []), franElden = gaster.filter(v => v.eld).length;
+    const iHuset = valMed.val.filter(v => v.hemma).length; // gästens plats är i vännens rum
+    const skillnad = valMed.eld.map((n, i) => n - valUtan.eld[i]!), mer = snitt(skillnad), osaker = Math.sqrt(snitt(skillnad.map(d => (d - mer) ** 2)) / skillnad.length);
     return [
       [`någon går hem till en av ${med.namn}, som sitter vakna i sina hus (${med.gast?.name ?? 'ingen'}; i snitt ${med.hos.toFixed(2)} gäster åt gången)`, !!med.gast],
       [`vännen och gästen samtalar (med på båda)`, med.ihop],
       [`ingen går till ${utan.namn} när de sover (${utan.gast?.name ?? 'ingen'})`, !utan.gast],
-      [`vid lägerelden står färre (${med.vidElden.toFixed(2)} i snitt över fyra nätter) än i samma by där vännerna är upptagna och ingen går på besök (${ingen.vidElden.toFixed(2)})`, med.vidElden < ingen.vidElden],
+      [`${gaster.length} går hem till en vän i ${valMed.eld.length} omgångar (${iHuset} har platsen i vännens rum, alla ska ha det), och minst var femte av dem (${franElden}) väljer en plats vid lägerelden när vännerna är upptagna`, gaster.length > 0 && iHuset === gaster.length && franElden >= gaster.length / 5],
+      [`av ${valMed.av} vuxna väljer ${snitt(valMed.eld).toFixed(3)} en plats vid lägerelden när vännerna är lediga, inte fler än när de är upptagna (${snitt(valUtan.eld).toFixed(3)}, slumpen ${osaker.toFixed(3)} och högst två gånger den)`, mer <= 2 * osaker],
     ];
   },
 };
@@ -1862,7 +1924,7 @@ SCENARIER.felrum = {
       SIM.bytFn(s, h1, 'forrad' as SIM.Fn);
       const i = (t: SIM.Station) => SIM.roomAt(s, t.x, t.y)?.hus;
       korTills(s, () => baddar.every(t => !SIM.stationerOf(s).includes(t) || i(t) !== h1.id && !t.flytt) && !!bank && !SIM.stationerOf(s).includes(bank) && (!bord || !SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id && !bord.flytt), 5 * 24 * 3600);
-      if (tva) korTills(s, () => baddar.every(t => t.ag !== undefined && !!SIM.byId(s, t.ag)), 2 * 3600); // inredningen ger varje timme bädden åt den som sover i den
+      SIM.step(s, 3600); // bädden får sin ägare vid byns timslag (inredningen), högst en timme efter att den ställts ner
       const kvar = baddar.filter(t => SIM.stationerOf(s).includes(t));
       return { s, h1, h2, baddar, bank, kvar, iH2: kvar.filter(t => h2 && i(t) === h2.id), agda: kvar.filter(t => t.ag !== undefined && SIM.byId(s, t.ag)), tillbaka: av ? SIM.amountOf(s, av[0]) - fore : 0, av, bordUt: !!bord && (!SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id) };
     };

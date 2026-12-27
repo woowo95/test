@@ -2213,7 +2213,7 @@ SCENARIER.kartstridfel = {
           if (p.task?.act !== 'strid') annanUppgift++;
         }
       }
-      SIM.stridBild.pa = false;
+      SIM.stridBild.pa = false; SIM.stridBild.djur.length = 0;
     }
     // rövarna anfaller: striderna börjar inne i byns steg, och slagen får ändå klockans tid
     let rSlag = 0, rFel = 0;
@@ -2222,12 +2222,13 @@ SCENARIER.kartstridfel = {
       const z = SIM.zoneOf(s)!;
       rovarGang(s, 4, { x: z.x + z.w / 2 + 6, y: z.y + z.h / 2 }, { anfaller: true });
       SIM.stridBild.pa = true; SIM.stridBild.slag.length = 0;
-      for (const t0 = s.now; s.now - t0 < 4 * 3600 * 1000 && !(rSlag > 0 && !s.kartStrider?.length);) {
+      const fore0 = rSlag; // slagen i den här byn: förut räknades alla byars, och efter det första slaget hoppades resten över
+      for (const t0 = s.now; s.now - t0 < 4 * 3600 * 1000 && !(rSlag > fore0 && !s.kartStrider?.length);) {
         const fore = s.now; step(s, SIM.nastaSteg(s));
         for (const h of SIM.stridBild.slag) { if (!h.strid) continue; rSlag++; if (h.t > s.now + 1e-6 || h.t <= fore - 1e-6) rFel++; }
         SIM.stridBild.slag.length = 0;
       }
-      SIM.stridBild.pa = false;
+      SIM.stridBild.pa = false; SIM.stridBild.djur.length = 0; // (tama djur som slåss hamnar i en egen lista, som bilden annars tömmer)
     }
     const jamna = Math.abs(SIM.STRID.kortSteg / SIM.STRID.tick - Math.round(SIM.STRID.kortSteg / SIM.STRID.tick)) < 1e-9;
     return [
@@ -2974,12 +2975,30 @@ SCENARIER.samtalpar = {
     let par = 0, nara = 0, medSamma = 0, samtalMedPar = 0, flyttad = 0, arbeteFore = 0;
     let bredvid = 0, isar = 0, forLangt = 0, ensam = 0, evN = 0, langtIsar = 0, vagg = 0, tyst = 0;
     const flyttAkt: Record<string, number> = {};
-    for (const seed of [3, 8]) {
+    for (const seed of [3, 8, 11]) {
       const s = createState(seed, START);
       for (let i = 0; i < 4 * 24 * 3600 / BEAT; i++) {
         const fore = new Map(living(s).filter(p => p.task?.phase === 'do' && p.task.act !== 'samtal' && isSocial(p)).map(p => [p.id, { x: p.x, y: p.y, act: p.task!.act, task: p.task }]));
         const ev: TalkEvent[] = [];
-        step(s, BEAT, ev);
+        // varje samtal prövas där de två står just när det sker (push), inte där de står när slaget är slut: en bybo kan gå vidare efter samtalet i samma slag
+        ev.push = (...nya) => {
+          for (const e of nya) {
+            const a = byId(s, e.a), b = byId(s, e.b);
+            if (!a || !b) continue;
+            evN++;
+            if (Math.hypot(a.x - b.x, a.y - b.y) >= SIM.SAMTAL.radie) langtIsar++;
+            if (SIM.vaggMellan(s, a, b)) vagg++;
+          }
+          return Array.prototype.push.apply(ev, nya);
+        };
+        for (let k = 0; k < BEAT / SIM.BEAT; k++) {
+          const n0 = ev.length; step(s, SIM.BEAT, ev);
+          for (const e of ev.slice(n0)) {
+            const a = byId(s, e.a), b = byId(s, e.b);
+            if (!a || !b || e.t !== s.now) continue;
+            if ([a, b].some(q => q.task && SIM.ACTS[q.task.act].tyst)) tyst++;
+          }
+        }
         for (const p of living(s)) {
           const f = fore.get(p.id);
           // samma uppgift (en ny av samma slag kan ha börjat och nåtts i samma steg)
@@ -2990,18 +3009,13 @@ SCENARIER.samtalpar = {
           if (Math.hypot(p.x - q.x, p.y - q.y) < 1.6) nara++;;
         }
         for (const e of ev) {
-          const a = byId(s, e.a), b = byId(s, e.b); if (a?.task?.med !== undefined) { samtalMedPar++; if (a.task.med === e.b) medSamma++; }
-          if (!a || !b || e.t !== s.now) continue; // (bara det sista slaget: där står de nu)
-          evN++;
-          if (Math.hypot(a.x - b.x, a.y - b.y) >= SIM.SAMTAL.radie) langtIsar++;
-          if (SIM.vaggMellan(s, a, b)) vagg++;
-          if ([a, b].some(q => q.task && SIM.ACTS[q.task.act].tyst)) tyst++;
+          const a = byId(s, e.a); if (a?.task?.med !== undefined) { samtalMedPar++; if (a.task.med === e.b) medSamma++; }
         }
       }
       bredvid += s.stat?.['samtal bredvid'] ?? 0; isar += s.stat?.['samtal isar'] ?? 0; forLangt += s.stat?.['samtal for langt'] ?? 0; ensam += s.stat?.['samtal ensam'] ?? 0;
     }
     return [
-      [`den som samtalar går fram till någon (${bredvid} gånger i två byar under fyra dygn, fyra år i spelet)`, bredvid > 50],
+      [`den som samtalar går fram till någon (${bredvid} gånger i tre byar under fyra dygn, fyra år i spelet)`, bredvid > 50],
       [`och står ungefär en ruta från hen (${nara} av ${par} prov närmare än 1,6 rutor)`, par > 100 && nara >= par * 0.9],
       [`och samtalar med den hen står bredvid (${medSamma} av ${samtalMedPar} samtal)`, samtalMedPar > 50 && medSamma >= samtalMedPar * 0.9],
       [`efter samtalet går de ifrån varandra (${isar} gånger)`, isar > 20],

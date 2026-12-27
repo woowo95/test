@@ -6,9 +6,9 @@ import { kronika } from './historik';
 import { ALDER, BEDRIFT, ageOf, alive, byId, count, forstaGang, living, log, minnasFor, stat, paKartan } from './folk';
 import { rnd } from './slump';
 import { tingNas, amountOf, iHelaForradet } from './lager';
-import { getable, getableHar, takeMaterial } from './behov';
+import { getable, getable1, getableHar, takeMaterial } from './behov';
 import { SAKER, isTool, type SakDef } from './saker';
-import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
+import { STATIONER, TILLBEHOR, framFri, garFortareVidStation, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
 import { RECEPT, type ReceptRad } from './recept';
 import { tingOf } from './agande';
@@ -17,6 +17,7 @@ import { Act, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typ
 import { balans } from './balans';
 import { naraByn } from './fynd';
 import { GRODOR, froAttSa } from './odling';
+import { nyttVarubruk } from './varubruk';
 import { ACTS, forsokVad, type ActDef } from './handlingar';
 import type { SamtalDef } from './samtal';
 import { lartUt } from './relationer';
@@ -450,8 +451,9 @@ const omrAv = (act: Act): Act => { const sl = ACTS[act].slag; return sl && SLAG_
 const tankOmr = (act: Act): Act => { const sl = ACTS[act].slag; return OMR.has(act) && sl && SLAG_OMR[sl]?.egna ? act : omrAv(act); };
 const TANK_OMR: Record<string, Tek[]> = {};
 export function thinkWhileWorking(s: State, p: Person, act0: Act, dtSec: number) {
-  // byns arbetstimmar i de handlingar som har redskap (steg 16.3.314): det ett redskap sparar räknas ur dem (redskapVikt i projekt.ts)
-  if (!p.gast && ACTS[act0].redskap) { const ny = s.arbTimNy ??= {}; ny[act0] = (ny[act0] ?? 0) + dtSec / HOUR_S; }
+  // byns arbetstimmar i de handlingar som har redskap (steg 16.3.314) eller går fortare vid en station (steg 16.3.548): det ett redskap
+  // och en station sparar räknas ur dem (redskapVikt och stationsTid i projekt.ts)
+  if (!p.gast && (ACTS[act0].redskap || garFortareVidStation(act0))) { const ny = s.arbTimNy ??= {}; ny[act0] = (ny[act0] ?? 0) + dtSec / HOUR_S; }
   const act = tankOmr(act0);
   if (ageOf(p, s.now) < ALDER.uppfinner) return;
   // raderna med ett tid-sätt vars handlingar har act0 eller act (steg 16.2.9); räknas ut en gång per handling
@@ -466,14 +468,17 @@ function framat(s: State, p: Person, t: Tek, dtSec: number) {
   if (!canThink(p, t) || !hasMaterial(s, t) || !oppen(s, t)) return;
   // arbetstimmarna medan tekniken är öppen och ingen i byn kommit på den än (npm run teknik, steg 2.12.9)
   if (!s.stat?.['tek_' + t.id]) count(s, 'tekTim_' + t.id, dtSec / HOUR_S);
-  const okar = t.okar ? Math.min(TEKTAL.okarMax, 1 + (s.stat?.[t.okar.stat] ?? 0) / t.okar.per) : 1;
-  framsteg(s, p, t, dtSec / HOUR_S / t.tid * okar);
+  framsteg(s, p, t, dtSec / HOUR_S / t.tid * okarFart(s, t));
 }
+const okarFart = (s: State, t: Tek) => t.okar ? Math.min(TEKTAL.okarMax, 1 + (s.stat?.[t.okar.stat] ?? 0) / t.okar.per) : 1;
+// p:s egna arbetstimmar som är kvar till tekniken t (steg 16.3.552): färre för den som kommit längre och för den nyfikna och kloka
+export const timmarKvar = (s: State, p: Person, t: Tek) => t.tid * (1 - (p.tek?.[t.id] ?? 0)) / (okarFart(s, t) * tankeFart(s, p));
+// så fort p kommer på nytt mot en medelmåttig: nyfikenheten gånger intelligensen (10 är medel)
+const tankeFart = (s: State, p: Person) => stat(p, 'nyfikenhet', s.now) / 10 * (stat(p, 'intelligens', s.now) / 10);
 // p kommer andel av vägen mot t, gånger nyfikenheten och intelligensen (10 är medel), högst upp till 1, och kan den vid 1
 export function framsteg(s: State, p: Person, t: Tek, andel: number) {
-  const nyf = stat(p, 'nyfikenhet', s.now) / 10, intel = stat(p, 'intelligens', s.now) / 10;
   p.tek ??= {};
-  const d = Math.min(1 - (p.tek[t.id] ?? 0), andel * nyf * intel);
+  const d = Math.min(1 - (p.tek[t.id] ?? 0), andel * tankeFart(s, p));
   p.tek[t.id] = (p.tek[t.id] ?? 0) + d; count(s, 'tekTankt', d);
   if (p.tek[t.id] >= 1) learn(s, p, t);
 }
@@ -513,6 +518,17 @@ export function forsokSaknar(s: State, matDygn: number, vedDygn: number): { k: s
   }
   return [...ut.values()];
 }
+// så många av k byn har bruk för medan en teknik väntar på det (steg 16.3.552): byn behåller det som gör tekniken möjlig att komma på, som linfröna
+// medan ingen kan linet, i stället för att sälja det den köpt för teknikens skull. Lika många som när det fattas (forsokSaknar)
+const vantasPa = new Map<string, Tek[]>();
+export function teknikBruk(s: State, k: string) {
+  const teks = vantasPa.get(k);
+  if (!teks || amountOf(s, k) < TEKTAL.materialMin) return 0; // det som fattas är teknikernas brist (forsokSaknar)
+  const byar = living(s).filter(p => !p.gast);
+  return teks.some(t => oppen(s, t) && !byar.some(p => knows(p, t.id)) && byar.some(p => kundeKomma(s, p, t))) ? Math.max(1, froAttSa(s, k)) : 0;
+}
+// raderna i registret, när recepten är laddade (steg.ts)
+export function teknikBruken() { for (const t of TEKNIK) for (const k of forbrukas(t)) { if (!vantasPa.has(k)) { vantasPa.set(k, []); nyttVarubruk(k, s => teknikBruk(s, k)); } vantasPa.get(k)!.push(t); } }
 // försöken som väntar på en plats (steg 16.3.486): tekniker som ingen i byn kan men någon kunde pröva fram om en station av en av
 // sorterna vid stod där. Materialet finns eller går att skaffa (kan, samma fråga som för projekten i stationsvarde.ts). En som kan prövas utan station eller vid en station byn redan har väntar inte.
 // Med ett annat sätt på raden (upptack) kan byn komma på den ändå, och den räknas till hälften
@@ -529,7 +545,10 @@ export function forsokUtanPlats(s: State, matDygn: number, vedDygn: number, kan:
 // byn har ett överskott av mat och ved (matDygn, vedDygn); farorna avgörs i valet (val.ts), där de går före
 // överskottet (steg 10.2.43): 0 utan mat och ved, 1 när maten räcker TROSKEL.forsokMat dygn och veden TROSKEL.forsokVed, däremellan efter det som räcker kortast
 export const overskott = (matDygn: number, vedDygn: number, mat = TROSKEL.forsokMat, ved = TROSKEL.forsokVed) => Math.max(0, Math.min(1, matDygn / mat, vedDygn / ved));
-export const forsokChans = (s: State, p: Person, matDygn: number, vedDygn: number) => overskott(matDygn, vedDygn) * TEKTAL.forsokChans * Math.max(0, 1 + (s.seder?.v.nyfikenhet ?? 0) * TEKTAL.forsokSed) * stat(p, 'nyfikenhet', s.now) / 10;
+export const forsokChans = (s: State, p: Person, matDygn: number, vedDygn: number) => overskott(matDygn, vedDygn) * TEKTAL.forsokChans * provaLust(s, p);
+// hur gärna p prövar något nytt: 1 för en medelmåttigt nyfiken i en by utan sed åt något håll. Arbetet mot en teknik som inte ger byn
+// något den saknar väger lika (tekArbete i val.ts, steg 16.3.552), men utan överskottet
+export const provaLust = (s: State, p: Person) => Math.max(0, 1 + (s.seder?.v.nyfikenhet ?? 0) * TEKTAL.forsokSed) * stat(p, 'nyfikenhet', s.now) / 10;
 // vad p kan pröva sig fram till nu, och var: den teknik hen kommit längst mot (så att försöken samlas på en sak)
 export function forsokVal(s: State, p: Person): { id: string; spot?: { x: number; y: number }; min: number } | undefined {
   let bast: Tek | undefined;
@@ -539,7 +558,8 @@ export function forsokVal(s: State, p: Person): { id: string; spot?: { x: number
   return { id: bast.id, spot: st && vidStation(st), min: TEKTAL.forsokMin };
 }
 // det som hämtas till försöket (HAMTAS, hamtning.ts): en av det som går åt, det byn har mest av
-export const forsokHamtas = (s: State, p: Person, tk: Task) => { const t = tk.tool ? TEK[tk.tool] : undefined, k = t?.forsok ? forbrukas(t).filter(q => getable(s, p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0] : undefined; return k ? { [k]: 1 } : undefined; };
+// materialet till försöket som p får ta (getable1, samma fråga som hämtningen): det byn har mest av bland dem. Finns inget sådant prövar hen med det som finns vid platsen
+export const forsokHamtas = (s: State, p: Person, tk: Task) => { const t = tk.tool ? TEK[tk.tool] : undefined, k = t?.forsok ? forbrukas(t).filter(q => getable1(s, p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0] : undefined; return k ? { [k]: 1 } : undefined; };
 export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
   if (!t?.forsok) return;
@@ -556,15 +576,17 @@ export function forsokKlar(s: State, p: Person, tk: Task) {
   count(s, 'forsok'); count(s, 'forsok_' + t.id);
 }
 
-// Förbättra är aldrig tom (steg 6.1.18): det arbete där p kan komma på en öppen teknik (kraven kan hen, materialet finns), den
-// hen kommit längst mot. Bara arbete som ok godtar (det vanliga arbetet i val.ts); inte tekniker med ett eget tillfälle (nar)
+// Förbättra är aldrig tom (steg 6.1.18): det arbete där p kan komma på en öppen teknik (kraven kan hen, materialet finns), den som är
+// värd mest för byn (varde, steg 16.3.552), och av lika värda den hen kommit längst mot. Bara arbete som ok godtar (det vanliga arbetet i val.ts); inte tekniker med ett eget tillfälle (nar)
 // eller som bara kommer av försök
-export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean): { act: Act; t: Tek } | undefined {
-  let bast: { act: Act; t: Tek } | undefined;
+export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean, varde: (t: Tek) => number = () => 0): { act: Act; t: Tek; v: number } | undefined {
+  let bast: { act: Act; t: Tek; v: number } | undefined;
   for (const t of TEKNIK) {
     if (!tidSatt(t) || !canThink(p, t) || !hasMaterial(s, t) || !oppen(s, t)) continue;
     const act = tidOmr(t).find(ok);
-    if (act && (!bast || (p.tek?.[t.id] ?? 0) > (p.tek?.[bast.t.id] ?? 0))) bast = { act, t };
+    if (!act) continue;
+    const v = varde(t);
+    if (!bast || v > bast.v || v === bast.v && (p.tek?.[t.id] ?? 0) > (p.tek?.[bast.t.id] ?? 0)) bast = { act, t, v };
   }
   return bast;
 }

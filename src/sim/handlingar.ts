@@ -163,6 +163,7 @@ export interface ActDef {
   stilla?: true; // står still på platsen (ingen småjustering i bilden)
   hosModern?: true; // den som gör det hjälper modern (task.ref) att föda så länge handlingen varar (hjalparen i forlossning.ts, steg 16.3.252)
   tillEld?: true; // uppgiften gäller lägerelden task.ref (den första utan ref): den som gör den är på väg till elden också medan hen hämtar det som ska dit (arendeTill i eld.ts, steg 16.3.489)
+  flyttar?: true; // det den som gör handlingen bär är högar som flyttas till förrådet eller inom det: de räknas som på väg in (pavagHos i val.ts, steg 16.3.578)
   behaller?: 'borda' | 'ting'; // det den som gör handlingen bär behåller hen när den är klar, i stället för att bära hem det (barHem i lager.ts, steg 16.3.137): 'borda' allt hen bär (elden: veden bärs till elden), 'ting' det som följde med i bördan (resan: vagnen följer sällskapet)
   foljer?: { fas: 'go' | 'back'; djur?: true }; // under fasen fas går man till personen task.ref, och målet följer hen om hen flyttat sig (vardMal i halsa.ts, steg 15.1.20 och 16.3.161): bytet och vården på väg dit, vattnet på väg tillbaka; djur: till tamdjuret task.ref (vallaTill i hage.ts, steg 16.3.116). Inte på en sträcka till något annat först (task.site), och inte när vattnet bärs till ett fält eller en vattenho (task.falt, task.ho)
   vapen?: true; // har sitt vapen i handen hela tiden (vakt.ts: taVapen; agande.ts: tidyTools)
@@ -180,6 +181,7 @@ export interface ActDef {
   iStriden?: 'strid'; // med en strid som ref (kartstrid.ts) hålls handlingen i striden: samma larm avbryter den som den här handlingen (hjälparen, och den som ligger kvar; steg 16.3.560)
   nodFri?: true; // nöden (toa) avbryter den inte (steg.ts)
   varjeSlag?: true; // räknas varje slag fast man står på sin plats: striden, elden och den som brinner, vården, samtalet och jägaren som smyger (steg.ts: vantar)
+  vidKropp?: true; // görs vid kroppen task.ref och slutar när någon tar upp den (kroppUpp i grav.ts, steg 16.3.476)
   framfor?: true; // görs från en grannruta, framför rutan (stubben, graven, dörren, bygget; steg.ts: malFor)
   gast?: readonly import('./gast').GastSort[]; // en gästs egen handling (steg 9.2.113, gastvardag.ts): bara de sorterna gör den, aldrig byborna
 }
@@ -251,6 +253,7 @@ const DEF = {
   // tron och graven (system 8.5, kult.ts och kvarlevor.ts)
   be: { namn: 'Ber', tecken: '✨', ikon: 'a_be', framme: true, stilla: true, skamfri: true },
   gravbesok: { namn: 'Står vid graven', tecken: '✨', ikon: 'a_be', framme: true, stilla: true, skamfri: true }, // besöket vid graven (steg 10.4.8)
+  hosDod: { namn: 'Är hos den döda', tecken: '✨', ikon: 'a_be', under: { go: 'går till den döda' }, framme: true, stilla: true, skamfri: true, vidKropp: true, framfor: true }, // den som fått beskedet (steg 16.3.476, dodVal i liv.ts)
   ritual: { namn: 'Är med på en ritual', tecken: '✨', ikon: 'a_be', stilla: true, social: true, tyst: true, dygn: true },
   begrava: { smutsar: true, namn: 'Går för att ta hand om en död', tecken: '✨', ikon: 'a_be', framme: true, stilla: true },
   skriva: { rorelse: 'pyssla', namn: 'Skriver', egenTid: true, yrke: 'Skrivare', tecken: '📜', ikon: 'pergament', framme: true, stilla: true }, // ett blad på fritiden (steg 10.6.5, skrift.ts)
@@ -260,7 +263,7 @@ const DEF = {
   grava: { rorelse: 'grava', namn: 'Gräver en grav', slag: 'bygga', tungt: true, framme: true, stilla: true, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'gravar', per: 'gang' }, framfor: true },
   foder: { namn: 'Föder barn', nara: true, tecken: '🧒', ikon: 'foder', stilla: true, nodFri: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // steg 9.5.29
   forlossa: { namn: 'Hjälper till vid en förlossning', nara: true, tecken: '🩹', stilla: true, hosModern: true }, // steg 9.5.29
-  barmat: { namn: 'Bär mat till någon', tecken: '🍽️', under: { go: 'hämtar mat', back: 'bär mat' }, framme: true }, // steg 11.12.2 (fangelse.ts)
+  barmat: { namn: 'Bär mat till någon', tecken: '🍽️', foljer: { fas: 'back' }, under: { go: 'hämtar mat', back: 'bär mat' }, framme: true }, // steg 11.12.2 (fangelse.ts)
   fangen: { namn: 'Sitter i fängelset', nara: true, tecken: '🚪', ikon: 'fangelse', stilla: true, dygn: true, social: true }, // pratar genom dörren (steg 11.12.4)
   // träningen (steg 15.5.1, trana.ts): vid dockan eller bågmålet (task.ref), med pilbågen vid bågmålet. Färdigheten räknas när passet är slut (tranaRakna), inte av workStep
   trana: { namn: 'Tränar strid', yrke: 'Soldat', tecken: '⚔️', ovar: 'narstrid', stilla: true, tungt: true, trott: 1.5, vapen: true, framme: true, verb: 'tränar', plats: 'station', redskap: { bage: { namn: 'Skjuter mot bågmålet', tar: 'Tar pilbågen.' } } },
@@ -286,7 +289,7 @@ const DEF = {
   slakta: { rorelse: 'slakta', smutsar: true, namn: 'Slaktar vilt med kniven', yrke: 'Slaktare', ikon: 'a_kniv', slag: 'hantverk', redskap: { jarnkniv: { haller: 1000, kravs: true, fart: 3, kvalitet: 1.5 }, kniv: { haller: 250, kravs: true } }, slits: { enhet: 'djur', per: 'gang' }, hantverk: true, social: true, tyst: true, stilla: true, framme: true, verb: 'slaktar', plats: 'station' },
   promenad: { namn: 'Tar en promenad', tecken: '🚶', tur: { r: 10, se: 0.35 }, dygn: true },
   bada: { tvattar: true, namn: 'Badar i sjön', tecken: '🏊', dygn: true },
-  bara: { namn: 'Bär in saker till lagret', slag: 'bara' },
+  bara: { namn: 'Bär in saker till lagret', slag: 'bara', flyttar: true },
   strand: { namn: 'Sitter vid stranden och ser ut över vattnet', tecken: '🌊', dygn: true },
   hugga_sten: { rorelse: 'flinta', namn: 'Hugger sten', yrke: 'Stenhuggare', slag: 'hantverk', hantverk: true, verb: 'hugger', plats: 'station' }, // vid stenhuggarplatsen (steg 7.5.1)
   klyva_plank: { rorelse: 'hugga', namn: 'Klyver plankor', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'klyver', plats: 'station', redskap: { sag: { haller: 300, fart: 3 } } }, // vid klyvplatsen; sågen som ligger där gör en planka på en tredjedel av tiden (steg 12.5.1)
@@ -484,7 +487,7 @@ const DEF = {
   // gästernas egna handlingar (steg 9.2.113, gastvardag.ts): sorten är kravet
   gastKommer: { namn: 'Går till byn', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'besok', 'kund', 'torg'] as const },
   gastLager: { namn: 'Sitter i lägret', tecken: '🔥', stilla: true, gast: ['folje'] as const }, // karavanens följe utanför byn (steg 11.11.6, handel.ts)
-  gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund'] as const },
+  gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund', 'torg', 'sandebud'] as const },
   gastHandla: { namn: 'Handlar vid filten', slag: 'prata', skiva: 'handel', stilla: true, gast: ['handlare'] as const },
   gastMarknad: { namn: 'Handlar på marknaden', slag: 'prata', skiva: 'handel', stilla: true, gast: ['torg'] as const }, // grannbyns folk på marknaden (steg 15.2.15, marknadsgast.ts)
   // marknadsgästens fritid (steg 16.1.165, GASTFRITID i gastvardag.ts): samtalar, går omkring, vilar och ser på det som händer
@@ -536,6 +539,10 @@ const strandVy = (why = '') => /^Ser ut över /.test(why) ? `Sitter vid stranden
 // samlandet efter tändmaterial, en vild ört, vilda frön, flinta eller stenar (steg 12.1.39): målets rad i handlingens register (mal)
 type MalNyckel = keyof NonNullable<ActDef['mal']>;
 const malAv = (t: Task) => { const m = ACTS[t.act].mal; return !m ? undefined : t.tandmat ? m.tand : t.hamtar && t.hamtar in m ? m[t.hamtar as MalNyckel] : t.fron ? m.fron : t.sok ? m[t.sok === 'sten' ? 'sten' : 'flinta'] : undefined; };
+// handlingar som har sin plats ute i naturen (fältet plats): man samlar, jagar, hugger ved, vittjar och fiskar på dagen, också för ett
+// projekt i byn, även om turen börjar i skogsbrynet inne i byns område (Natten i byn, steg 16.1.4 och 16.1.140)
+const NATURPLATS: readonly (string | undefined)[] = ['ang', 'skog', 'strand'];
+export const iNaturen = (act: Act) => NATURPLATS.includes(ACTS[act].plats);
 export const taskName = (t: Task) => malAv(t)?.namn || (hotNamnAv(t) ?? (t.act === 'strand' ? strandVy(t.why) : t.act === 'begrava' && t.phase === 'go' ? tillKroppen(t.why) : undefined)) || (t.act === 'forsok' && t.tool && forsokVad[t.tool] ? `Försöker komma på ${forsokVad[t.tool]}` : undefined) || (t.tool && (ACTS[t.act].redskap?.[t.tool]?.namn ?? ACTS[t.act].verktyg?.[t.tool])) || ACTS[t.act].namn;
 // bär uppgiften något den gett? Fylls i strid.ts (harUtbyte), som vet vilka skott redskapen skjuter
 export const utbyteKrok = { har: (t: Task) => t.carry > 0 || !!t.items };

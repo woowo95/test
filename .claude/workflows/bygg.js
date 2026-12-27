@@ -158,7 +158,7 @@ Du är provgranskaren. Provet "${prov}" är rött på commit ${commit} (steg ${n
 1. Läs provet i src/test/scenarier, underlaget och vad designdokumentet säger om det provet prövar (sök i fliken där avsnittet ligger). Läs också koden i spelet som provet prövar.
 2. Kör inte om det som redan är kört. Kör bara om en utskrift fattas, inte går ihop med påståendet, är från en annan commit eller om du inte kan avgöra utan att se det själv.
 3. ja=false om spelet inte gör det dokumentet säger, om dokumentet inte avgör saken eller om du tvekar. Skriv i varfor vad som ska rättas i spelet och ändra inget.
-4. Pröva förslaget: prövar det samma sak ur dokumentet, ändras så lite som möjligt, och är det visat att det är grönt i minst tre slumpföljder och rött när regeln bryts? En gräns ändras aldrig bara för att siffran ska passa, ett krav görs aldrig till information och provet tas inte bort. Är förslaget fel men provet verkligen mäter fel: ändra det själv, kör det i tre slumpföljder och med regeln bruten.
+4. Pröva förslaget: prövar det samma sak ur dokumentet, ändras så lite som möjligt, och är det visat att det är grönt i minst tre slumpföljder (npm run foljder; varnar det för samma svar ska provet först skriva ut talet det mäter, eller så visas att det inte drar någon slump) och rött när regeln bryts? En gräns ändras aldrig bara för att siffran ska passa, ett krav görs aldrig till information och provet tas inte bort. Är förslaget fel men provet verkligen mäter fel: ändra det själv, kör det i tre slumpföljder och med regeln bruten.
 5. Vid ja: lägg in ändringen (bara provet, ingen kod i spelet), kör typkontrollen, committa med stegets nummer först och raden "Provgranskad: ja" med skälet, och pusha.
 
 Svara med ja, varfor, andrat och till.`

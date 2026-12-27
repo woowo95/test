@@ -43,7 +43,7 @@ import { SKRIFT } from './skriftTal';
 import { trosMobelBrist } from './troshus';
 import { fargKrok } from './fargkrok';
 import { balans } from './balans';
-import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
+import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, tandTim, vedPerDygn, woodDays } from './eld';
 import { foodDays, foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
 import { ERSATT, SAKER, bransleOf, gruppOf, isFood } from './saker';
@@ -125,8 +125,9 @@ export const VILLTAL = balans('vill', {
 // eldens del av materialets buffert (steg 10.2.7): det som lämnas kvar i förrådet till elden när något byggs, görs eller tvinnas
 // (bygg.ts, stationer.ts, redskap.ts), räknat ur vad eldarna förbrukar: veden de bränner under TROSKEL.eldTim timmar, och det en
 // tändning tar (grenarna som läggs i, höet eller nävern som tar eld och flintan) för varje eld som brinner eller ska tändas
-export function eldReserv(s: State, k: string) {
-  if (k === 'flinta') return TROSKEL.flintaSparas; // flintan går inte åt när man tänder, och en släckt eld ska kunna tändas igen
+// Tänddonet vägs mot det som väntar på det (vantar: timmarna tills det blir dåligt, steg 16.3.604): det som blir förlorat först får det
+export function eldReserv(s: State, k: string, vantar?: () => number) {
+  if (k === 'flinta') return vantar && vantar() < tandTim(s, k) ? 0 : TROSKEL.flintaSparas; // flintan går inte åt när man tänder, och en släckt eld ska kunna tändas igen
   const eldar = eldarOf(s).filter(f => f.lit || (f.want ?? 0) > 0);
   if (!eldar.length) return 0;
   if (k === 'ved') return Math.ceil(eldar.reduce((a, f) => a + hearthOf(f).burn, 0) * TROSKEL.eldTim);
@@ -530,7 +531,7 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   penna: s => stationerOf(s).filter(t => t.k === 'skrivpulpet').length, // en fjäderpenna per skrivpulpet (steg 12.4.14, skrift.ts)
   oljelampa: s => ljusPlatser(s).length, // oljelampan till samma platser (steg 12.4.2): den blir kvar och fylls på
   slanda: () => 1, // en, dem som spinner, och en i vävstolen (steg 7.7.8)
-  vattensack: () => 1, // en, den som inte kan gå (steg 2.10.1)
+  vattensack: s => Math.max(1, karlVill(s, 'vattensack')), // en, den som inte kan gå (steg 2.10.1), och så många som resorna behövde (steg 16.3.557)
   boll: s => sportFor(s, 'boll'), slagtra: s => sportFor(s, 'slagtra'), mal: s => sportFor(s, 'mal'), // en av varje när byn har vuxna nog till sporten (sport.ts, steg 4.3.1.2)
   bok: s => (s.ting ?? []).filter(t => t.k === 'bok' && (t.delar?.length ?? 0) >= SKRIFT.bokDelar && tingNas(s, t)).length + 1, // en bok med lediga delar till den som skriver (steg 10.6.6)
   baner: s => 1 + tingOf(s).filter(t => t.k === 'baner' && t.trofe !== undefined && tingNas(s, t)).length, // ett eget baner till byn (steg 15.5.12): värdet växer med hotet och seden Fejd (baner.ts); banren byn tagit räknas inte som byns eget (steg 15.5.14)
@@ -558,6 +559,15 @@ const TILLVERKVILL: Record<string, (s: State) => number> = {
 // tälten byn vill ha: det största behovet bland resorna med en natt som packats det senaste året (ett dygn)
 export function behovVill(b: readonly (readonly [number, number, ...unknown[]])[] | undefined, nu: number) { let n = 0; for (const [t, m] of b ?? []) if (t > nu - DAY) n = Math.max(n, m); return n; }
 export function taltVill(s: State) { return behovVill(s.taltBehov, s.now); }
+// behållarna för vatten av sorten k byn vill ha: det största behovet bland resorna som vägts eller packats det senaste dygnet (karlBehovs i
+// resa.ts, steg 16.3.557), i hela saker
+export const karlVill = (s: State, k: string) => Math.ceil(behovVill(s.karlBehov?.filter(b => b[2] === k), s.now) - 1e-9);
+// det som väntar på dem medan byn har färre än så (VANTAR i arbetsvantan.ts): den bästa resan som vägts utan dem, i arbetstimmar per dygn
+export function karlVantar(s: State): [string, number][] {
+  const v: Record<string, number> = {};
+  for (const [t, , k, w] of s.karlBehov ?? []) if (t > s.now - DAY && w > (v[k] ?? 0)) v[k] = w;
+  return Object.entries(v).filter(([k]) => tingOf(s).filter(t => t.k === k).length < karlVill(s, k));
+}
 // en station av sorten k: bufferten är en färdig. Halmbäddarna (det byn kan ha flera av, steg 2.2.5): en per den som sover
 // under tak; borden (steg 2.2.15) en plats per invånare; förvaringen, pyntet, brasorna, latrinen och torkställningen efter
 // sina egna mått. Bristen är hur stor del av bufferten som saknas (0 till 1), som projektets brist (projekt.ts)
