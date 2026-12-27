@@ -20687,16 +20687,16 @@ SCENARIER.hogvag = {
     // en egen stam i rummet är ingen ved på väg in och hindrar inte nästa fällning; utanför rummet är den det
     const stam = (inne: boolean) => { const b = by(-1, []), p = living(b.s)[0]!; (b.s.stockar ??= []).push({ id: 9999, ...(inne ? b.at.rum : b.at.fri), ved: 8, grenar: 0, av: p.id }); return { ved: SIM.stockLager(b.s).ved, egen: SIM.egenStock(b.s, p)?.id === 9999 }; };
     const [stamInne, stamUte] = [stam(true), stam(false)];
-    // en börda läggs ner precis utanför väggen, mer än rutorna där rymmer: inget av högarna eller redskapen hamnar i rummet
-    const last = (() => {
+    // en börda läggs ner precis utanför väggen, mer än rutorna där rymmer: varken högarna eller redskapen hamnar i rummet
+    const last = (vad: 'hogar' | 'korgar') => {
       const b = by(-1, []), { s, rum } = b; s.lagren = s.lagren!.filter(z => z.namn !== 'Rummet'); SIM.touch(s); SIM.changed(s);
       const x = rum.x - 1, y = rum.y + 2, iRum = (a: { x?: number; y?: number }) => a.x !== undefined && a.x > rum.x && a.x < rum.x + 4 && a.y! > rum.y && a.y! < rum.y + 4;
       const slag = ['ved', 'sten', 'lera', 'flinta', 'grenar', 'ben'], korgar = Array.from({ length: 12 }, () => { const k = SIM.newTing(s, 'korg', 1, SIM.BYN); k.x = k.y = undefined; return k; });
-      const t = { act: 'samla', phase: 'back', tx: x, ty: y, until: s.now, carry: 0, items: Object.fromEntries(slag.map(k => [k, 60])), ting: korgar.map(k => k.id), why: '' } as unknown as SIM.Task;
+      const t = { act: 'samla', phase: 'back', tx: x, ty: y, until: s.now, carry: 0, items: vad === 'hogar' ? Object.fromEntries(slag.map(k => [k, 60])) : {}, ting: vad === 'korgar' ? korgar.map(k => k.id) : [], why: '' } as unknown as SIM.Task;
       for (let j = -3; j <= 3; j++) for (let i = -3; i <= 0; i++) s.stackar!.push({ k: 'sten', n: 1, c: 1, x: x + i, y: y + j }); SIM.changed(s); // rutorna runt om är upptagna
       SIM.dropLoad(s, t, x + 0.5, y + 0.5, SIM.BYN);
-      return { hogar: s.stackar!.filter(iRum).length, korgar: korgar.filter(iRum).length, nas: korgar.filter(k => SIM.tingNas(s, k)).length };
-    })();
+      return { hogar: s.stackar!.filter(iRum).length, korgar: korgar.filter(iRum).length, nas: korgar.filter(k => k.x !== undefined && SIM.tingNas(s, k)).length };
+    }, lh = last('hogar'), lk = last('korgar');
     return [
       [`två högar med tio var, den närmaste i ett rum utan dörr: byn räknar ${rakna}, och den som hämtar går till den andra (${valjer?.x}, ${valjer?.y})`, rakna === 10 && !!valjer && Math.floor(valjer.x) === tva.at.fri.x && Math.floor(valjer.y) === tva.at.fri.y],
       [`den andra hämtas och hängs upp (${lt.hangt}), den i rummet ligger kvar (${tva.i('rum')}), och ingen väljer om gång på gång (som mest ${lt.mest})`, lt.hangt >= 1 && tva.i('rum') === 10 && lt.mest <= 10],
@@ -20707,7 +20707,7 @@ SCENARIER.hogvag = {
       [`en korg i rummet räknas inte heller (${korgar})`, korgar === 0],
       [`det som ligger på sjön går inte att nå, med is (${medIs}) eller utan (${smalt}), och är kvar när isen smält (${kvar} av 7)`, medIs === 0 && smalt === 0 && kvar === 7],
       [`en egen fälld stam i rummet räknas inte som ved på väg in (${stamInne.ved}) och hindrar inte nästa fällning, men det gör den utanför (${stamUte.ved})`, stamInne.ved === 0 && !stamInne.egen && stamUte.ved === 8 && stamUte.egen],
-      [`en stor börda som läggs ner utanför väggen hamnar inte i rummet (${last.hogar} högar och ${last.korgar} av 12 korgar där, ${last.nas} korgar går att nå)`, last.hogar === 0 && last.korgar === 0 && last.nas === 12],
+      [`en stor börda som läggs ner utanför väggen hamnar inte i rummet (${lh.hogar} högar), och inte korgarna i en annan börda (${lk.korgar} av 12 där, ${lk.nas} går att nå)`, lh.hogar === 0 && lk.korgar === 0 && lk.nas === 12],
     ];
   },
 };
