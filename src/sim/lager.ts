@@ -729,7 +729,9 @@ export const nagotPa = (s: State, x: number, y: number) => things(s).some(a => a
 const utanRuta = (t: Ting) => t.tand === undefined && t.bokad === undefined && t.hos === undefined && t.lass === undefined && t.x === undefined && t.bar === undefined && t.krok === undefined;
 // var slaget k läggs: rutan at om den hör till förrådet och har plats, annars bästa platsen i en lagerplats, annars bredvid
 function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, ag?: Del, n = 0, vems?: Vems) {
-  return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ, undefined, vems ?? vemsAv(n, ag));
+  // en lagerplats i ett hus ligger på golv, som inte är usable: där gäller det som zoneSpot frågar, slaget och vems lagerplatsen är
+  const z = at && zonesOf(s)[zoneAt(s, at.x, at.y)], far = !!z && allows(z, k) && (z.ag === undefined || !!agarFamilj(s, ag, n)?.some(p => p.id === z.ag));
+  return at && isStored(s, at.x, at.y) && (far || usable(s, at.x, at.y)) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ, undefined, vems ?? vemsAv(n, ag));
 }
 // rutan där tinget t ligger, eller, när det inte har någon ruta än, den i förrådet där det läggs (placeTools)
 export function ledigRuta(s: State, t: Ting) {
