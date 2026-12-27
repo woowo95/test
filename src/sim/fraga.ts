@@ -13,15 +13,18 @@ export const fragaNr = (s: State) => by === s ? nr : 0;
 export function medFragor<T>(s: State, f: () => T): T {
   if (by === s) return f();
   const by0 = by, svar0 = svar, nr0 = nr;
-  by = s; svar = new Map(); nr = ++senast;
-  try { return f(); } finally { by = by0; svar = svar0; nr = nr0; }
+  by = s; svar = new Map(); nr = ++senast; andrade.delete(s);
+  try { return f(); } finally { by = by0; svar = svar0; nr = nr0; if (by && andrade.delete(by)) fragaAndrad(by); }
 }
 let senast = 0;
 // något i byn s ändrades mitt i frågan (en hög, ett bygge, någons uppgift): det som sparats glöms, och frågan får ett nytt nummer
-export function fragaAndrad(s: State) { if (by === s) { svar.clear(); nr = ++senast; } }
+export function fragaAndrad(s: State) { if (by === s) { svar.clear(); nr = ++senast; } else if (by) andrade.add(s); } // medan en annan by frågas (den tänkta i teknikvarde.ts) glöms svaren när s frågas igen
+const andrade = new Set<State>();
 // vakten i testerna: pa = var n:te fråga som har ett svar räknas om från början och jämförs; felen samlas i fel
 export const FRAGEKOLL = { pa: false, var: 16, n: 0, fel: [] as string[] };
 const text = (v: unknown) => JSON.stringify(v, (_k, q) => q instanceof Map ? [...q] : q instanceof Set ? [...q] : typeof q === 'number' && !Number.isFinite(q) ? String(q) : q);
+// samma vakt för en karta som bara sparas med frågans nummer (kartan över det som går att nå och stråken): ny räknar om den
+export function fragaKoll<T extends object>(namn: string, v: T, ny: () => T) { if (FRAGEKOLL.pa && ++FRAGEKOLL.n % FRAGEKOLL.var === 0 && ny() !== v) FRAGEKOLL.fel.push(`${namn}: en gammal karta i minnet`); return v; }
 export function iFraga<T>(s: State, q: string, f: () => T): T {
   if (by !== s) return f();
   let k = q;

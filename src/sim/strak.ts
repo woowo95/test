@@ -30,7 +30,7 @@ import { faltAt } from './odling';
 import { omrade } from './omrade';
 import { STATIONER, StationDef, stationAt } from './stationer';
 import { H, State, T, W, egen, inMap, tvaDelar, visning } from './typer';
-import { fragaNr } from './fraga';
+import { fragaKoll, fragaNr } from './fraga';
 import { count } from './folk';
 import { Heap, stigKost } from './vag';
 
@@ -157,7 +157,7 @@ function vagarFran(d: Sok, dorr: number, hinder?: Rekt[]) {
 let strakFraga = 0, strakSvar: Straken | undefined; // stråken medan samma fråga pågår (fraga.ts): en platssökning frågar för tusentals rutor
 export function straken(s: State): Straken {
   const nr = fragaNr(s);
-  if (nr && nr === strakFraga) return strakSvar!;
+  if (nr && nr === strakFraga) return fragaKoll('stråken', strakSvar!, () => strakenNu(s));
   const r = strakenNu(s);
   if (nr) { strakFraga = nr; strakSvar = r; }
   return r;

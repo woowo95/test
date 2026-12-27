@@ -20746,3 +20746,28 @@ SCENARIER.hungerfamilj = {
     ];
   },
 };
+
+// farten i v549: frågeminnet (fraga.ts)
+SCENARIER.fragekoll = {
+  lang: true,
+  text: 'Farten i v549: medan ett val eller en räkning av byns brist pågår räknas samma fråga en gång (fraga.ts). Två byar, en ny och en som levt länge, räknas i några timmar medan varje sjunde sparat svar räknas om från början: inget är gammalt. Ändras förrådet eller bygget mitt i en fråga glöms svaren, och utanför en fråga sparas inget',
+  kor: () => {
+    const K = SIM.FRAGEKOLL, k0 = { ...K }, rader: [string, boolean][] = [];
+    try {
+      for (const [namn, s, tim] of [['den nya byn', SIM.createState(3, START), 6], ['den gamla byn', lasBy(fileURLToPath(new URL('../../../test/by-v548.json.gz', import.meta.url))), 5]] as [string, SIM.State, number][]) {
+        Object.assign(K, { pa: true, var: 7, n: 0 }); K.fel.length = 0;
+        kor(s, tim);
+        const n = Math.floor(K.n / 7), fel = [...K.fel];
+        rader.push([`${namn}: ${n} sparade svar räknades om (minst 1 000) och ${fel.length} var gamla${fel.length ? ` (${fel.slice(0, 3).join('; ')})` : ''}`, n >= 1000 && !fel.length]);
+      }
+    } finally { Object.assign(K, k0); K.fel.length = 0; }
+    // ett svar som sparats i en fråga, och det som hände sedan
+    const s = SIM.createState(3, START); let gang = 0; const fraga = () => SIM.iFraga(s, 'prov', () => ++gang);
+    const i = (f: () => void) => { gang = 0; SIM.medFragor(s, () => { fraga(); fraga(); f(); fraga(); }); return gang; };
+    rader.push([`samma fråga tre gånger räknas en gång (${i(() => {})})`, i(() => {}) === 1]);
+    rader.push([`den räknas om när förrådet (${i(() => SIM.changed(s))}) eller bygget (${i(() => SIM.touch(s))}) ändrats`, i(() => SIM.changed(s)) === 2 && i(() => SIM.touch(s)) === 2]);
+    gang = 0; fraga(); fraga(); rader.push([`utan en pågående fråga räknas den varje gång (${gang} av 2)`, gang === 2]);
+    const k = SIM.cloneState(s); gang = 0; SIM.medFragor(s, () => { fraga(); SIM.iFraga(k, 'prov', () => ++gang); }); rader.push([`en kopia av byn får inte byns svar (${gang} av 2)`, gang === 2]);
+    return rader;
+  },
+};

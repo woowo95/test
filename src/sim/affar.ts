@@ -32,7 +32,7 @@ const rutor = (s: State, f: Foretag) => varubord(s, f).flatMap(t => { const ut =
 const affarer = (s: State) => foretagOf(s).filter(f => f.verk.includes('affar') && foretagRum(s, f).length);
 // ett varubord till är bara värt något när det som står framme säljs, alltså när affären har en disk att sälja vid, och när
 // ägaren har mer att ställa fram än borden rymmer
-const vill = (s: State, f: Foretag) => iFraga(s, `villBord${f.id}`, () => { const rum = foretagRum(s, f), n = stationerOf(s).filter(t => stationDef(t.k)?.vara && rum.includes(stationRum(s, t)!)).length; return !n || diskarAv(s, f).length > 0 && !ledigRuta(s, f) && !!attStalla(s, f, true); }); // inget tak (steg 15.1.155): borden följer det ägaren har att sälja, och rummet sätter gränsen när inget bord får plats
+const vill = (s: State, f: Foretag) => iFraga(s, `villBord${f.id}`, () => { const rum = foretagRum(s, f), n = stationerOf(s).filter(t => stationDef(t.k)?.vara && rum.includes(stationRum(s, t)!)).length; return !n || diskarAv(s, f).length > 0 && !ledigRuta(s, f) && !!attStalla(s, f, true, undefined, true); }); // inget tak (steg 15.1.155): borden följer det ägaren har att sälja, och rummet sätter gränsen när inget bord får plats
 foretagBord.varuRum = s => { const f = affarer(s).find(q => vill(s, q)); return f && foretagRum(s, f)[0]; };
 foretagBord.varuEgen = (s, fam) => affarer(s).some(f => vill(s, f) && fam.some(q => q === foretagare(s, f.ag))) ? 1 : 0; // ägarens familj saknar varubordet i sin affär
 satBrist({ varubord: s => Math.min(1, affarer(s).filter(f => vill(s, f)).length / Math.max(1, hushall(s))) }); // som ett hushåll som saknar det (steg 16.1.156)
@@ -104,7 +104,8 @@ const med = (N: Map<string, number>, k: string, n: number) => { const M = new Ma
 // stallaKlar flyttar (det ägaren har över och äger i högen, det som ryms på rutan och, för den som bär, i händerna), och det som
 // redan ligger framme eller bärs dit räknas med i bordet. Är varubordet fullt bärs det tillbaka till förrådet (tillbaka) som,
 // bytt mot det bästa som väntar, ger ett bord som är värt mer än nu. v = så mycket mer bordet väntas ge
-export function attStalla(s: State, f: Foretag, utanRuta = false, p?: Person): (HyllVara & { v: number }) | undefined {
+// nagot: bara om det finns något att ställa fram, så det första som höjer bordets värde räcker
+export function attStalla(s: State, f: Foretag, utanRuta = false, p?: Person, nagot = false): (HyllVara & { v: number }) | undefined {
   const G: Part | undefined = saljPart(s, f);
   if (!G) return undefined;
   const m = efterfragat(s, f.ag), fram = hyllan(s, f), r = new Set(rutor(s, f).map(q => q.y * W + q.x)), en = new Map<string, HyllEn>();
@@ -139,6 +140,7 @@ export function attStalla(s: State, f: Foretag, utanRuta = false, p?: Person): (
   for (const c of vantar) {
     const till = utanRuta ? undefined : ledigRuta(s, f, c.t ? undefined : c.k, p?.task), n = utanRuta ? c.n : till ? c.tal(c.t ? 1 : platsFor(s, f, till.x, till.y, c.k)) : 0;
     if (n >= 1) battre({ k: c.k, n, x: c.x, y: c.y, ...(c.t ? { t: c.t } : {}) }, med(N, c.k, n));
+    if (nagot && bast) return bast;
   }
   if (utanRuta) return bast;
   // och högen framme som bärs tillbaka för att ge plats åt det som väntar, när bordet efter bytet är värt mer än nu

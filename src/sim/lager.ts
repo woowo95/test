@@ -20,7 +20,7 @@ import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne } from './typer';
-import { LAGET, fragaAndrad, fragaNr, iFraga } from './fraga';
+import { LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
@@ -333,7 +333,7 @@ const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: 
 let narFraga = 0, narSvar: Uint8Array | undefined; // kartan medan samma fråga pågår (fraga.ts)
 function narKarta(s: State): Uint8Array {
   const nr = fragaNr(s);
-  if (nr && nr === narFraga) return narSvar!;
+  if (nr && nr === narFraga) return fragaKoll('det som går att nå', narSvar!, () => narKartaNu(s));
   const v = narKartaNu(s);
   if (nr) { narFraga = nr; narSvar = v; }
   return v;
