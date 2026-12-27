@@ -85,6 +85,7 @@ export function sakerIGrupp(g: VarugruppId): string[] {
 // gruppens påslag gånger sakens, där sakens påslag är sakens brist delad med gruppens; så länge inget tak nås blir priset
 // sakens egen brist, och då höjer brist på en sak bara den, medan brist i hela gruppen höjer alla.
 import { balans } from './balans';
+import { iFraga } from './fraga';
 import { clamp } from './slump';
 import { hemRad, State } from './typer';
 import { amountOf } from './lager';
@@ -110,8 +111,9 @@ export function villOchHar(s: State, k: string): [number, number] | undefined {
   if (g in REDSKAPMAL) return [villAv(s, g), iRedGrupp(g).reduce((n, x) => n + amountOf(s, x), 0)];
   return undefined;
 }
-// gruppens brist i huvudbyn: [vill, har]
-export function gruppBrist(s: State, g: VarugruppId): [number, number] {
+// gruppens brist i huvudbyn: [vill, har], samma för alla saker och grannbyar i frågan
+export const gruppBrist = (s: State, g: VarugruppId) => iFraga(s, `gruppBrist${g}`, () => gruppBristNu(s, g));
+function gruppBristNu(s: State, g: VarugruppId): [number, number] {
   if (g === 'mat') return [buffert(s, 'mat'), foodDaysAll(s)];
   if (g === 'bransle') return [buffert(s, 'ved'), woodDays(s)];
   let vill = 0, har = 0;
