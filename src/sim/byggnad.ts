@@ -1,4 +1,5 @@
 import { eldPlats, getMap } from './karta';
+import { fragaAndrad } from './fraga';
 import { RECEPT } from './recept';
 import { groundOf, nyttVatten, tileOf } from './mark';
 import { H, State, T, W, inMap } from './typer';
@@ -143,7 +144,7 @@ export function vagBort(s: State, b: Bit) {
   // den som stod på bryggan när den försvann hamnar på närmaste lediga ruta, inte i vattnet
   if (brygga) for (const p of s.people) if (p.died === undefined && p.left === undefined && p.ute === undefined && Math.floor(p.x) === b.x && Math.floor(p.y) === b.y) { const f = freeNear(s, b.x, b.y); p.x = f.x + 0.5; p.y = f.y + 0.5; }
 }
-export const touch = (s: State) => { s.byggV = (s.byggV ?? 0) + 1; };
+export const touch = (s: State) => { s.byggV = (s.byggV ?? 0) + 1; fragaAndrad(s); };
 
 // ---------- rutnätet: vad som står var, och vilka rum det blir ----------
 export interface Rum { id: number; tiles: number[]; walls: number[]; open: number; hus?: number; golv?: number[] } // tiles = de färdiga golvrutorna (under tak); golv = alla golvrutor i rummet, också de som läggs om (rummets nyckel, rumNyckel, steg 16.3.29)

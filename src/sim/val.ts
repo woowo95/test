@@ -1416,7 +1416,8 @@ function valjTask(s: State, p: Person) {
   };
   // den som håller på med ett pass (vaktpasset) fortsätter med det, och bara Fara och Nöd går före; är passet slut väljs som vanligt
   const pass = p.task && PASS.has(p.task.act) ? p.task.act : undefined;
-  if (!pass || !forsok(ARBETEN.filter(r => r.niva <= 2 || r.pass === pass))) forsok(pass ? ARBETEN.filter(r => r.niva > 2) : ARBETEN);
+  // hela valet är en enda fråga (fraga.ts): raderna frågar byn, och uppgiften sätts först när valet är gjort
+  medFragor(s, () => { if (!pass || !forsok(ARBETEN.filter(r => r.niva <= 2 || r.pass === pass))) forsok(pass ? ARBETEN.filter(r => r.niva > 2) : ARBETEN); });
   poang = v.poang ?? poang;
   if (rad) pabudBrott(s, p, rad.id); // det ett påbud säger inte om (steg 15.4.3)
   // buden (steg 8.6.8): den troende låter bli det som är förbjudet och vilar på vilodagen. Svält och kyla går före, men kostar
@@ -1527,7 +1528,7 @@ function dag(c: Ctx): Dag {
   if (c.d) return c.d;
   const { s, p, lazy } = c, fara = faror(c), beh = arbBehov(s); // målen och arbetarna, en gång i timmen, före det som frågar lyxtaket
   const fd = r3(foodDays(s)), wd = r3(woodDays(s)), /* det som ligger i förrådet nu (steg 16.3.480) */ ai = ageIndex(s), tot = habitTotal(p);
-  const w = bestWork(s, p, fd, wd, ai, tot, fara);
+  const w = medFragor(s, () => bestWork(s, p, fd, wd, ai, tot, fara)); // vägningen ändrar inget i byn
   // bygget (raden bygga på nivå 7) dämpas när hungern är en fara (byggDampning);
   // hur akut byn behöver arbete kommer ur maten och veden (steg 12.1.74)
   const job = buildJob(s, p);
@@ -1799,7 +1800,8 @@ const anar = (s: State, p: Person) => p.varsel ? varselSamla(s, p) : 0;
 const underByns = (s: State, p: Person, k: Resurs, bar = 0) => { const R = FORRADSMAL[k], a = s.delning?.andel ?? 1; return r3(R.haller(s)) * R.bynsAndel(s) + bar * a < buffert(s, k, anar(s, p)) * a; };
 // det som är på väg in av resursen k (pavagIn), i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller); barBara =
 // bara det de redan bär (turenFyllt)
-function pavagDygn(s: State, p: Person, k: Resurs, barBara = false) {
+const pavagDygn = (s: State, p: Person, k: Resurs, barBara = false) => iFraga(s, `pavagDygn${p.id} ${k}${barBara ? ' b' : ''}`, () => pavagDygnNu(s, p, k, barBara));
+function pavagDygnNu(s: State, p: Person, k: Resurs, barBara: boolean) {
   return pavagIn(s, p, h => iResurs(k, h), barBara) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 }
 const iResurs = (k: Resurs, h: Record<string, number>) => { const { slag, per } = FORRADSMAL[k].behov(); let n = 0; for (const j in h) if (slag.includes(j)) n += h[j]! * (per?.[j] ?? 1); return n; };
@@ -1818,8 +1820,9 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
   if (k && arMaterial(k)) ut.push({ id: k, har: amountOf(s, k) + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) });
   const ger = k ?? ACTS[t.act].ger, r = (k ? undefined : ACTS[t.act].behov) ?? (ger ? ocksaResurs(s, ger) : undefined);
   if (!r) return ut;
-  const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), har = FORRADSMAL[r].nu(s) + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
-  const nu = FORRADSMAL[r].nu(s), en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
+  const dygnNu = iFraga(s, `nu ${r}`, () => FORRADSMAL[r].nu(s));
+  const per = Math.max(1e-9, iFraga(s, `per ${r}`, () => FORRADSMAL[r].perDygn(s))), har = dygnNu + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
+  const nu = dygnNu, en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
   // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger, och det p äter direkt (steg 16.3.593).
   // Det frågas bara av arbetet vid en plats (resurs), där slaget är känt när turen väljs: veden blir grenar, ved eller torv efter redskapet (withTools)
   if (underByns(s, p, r, har - nu + burna) || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
@@ -1827,7 +1830,7 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
     if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at });
     return ut;
   }
-  ut.push({ ...matt, tak: Math.min(lyxtak(s, r, anar(s, p)), platsNu(s, r)) });
+  ut.push({ ...matt, tak: Math.min(lyxtak(s, r, anar(s, p)), iFraga(s, `platsNu ${r}`, () => platsNu(s, r))) });
   return ut;
 }
 // så fullt räknar den som väljer turen med att förrådet blir, med det de andra har på väg in (fyller i uppgiften). Avrundat uppåt, för
@@ -1872,7 +1875,8 @@ export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.
 // under den och sjunker över den mjukt mot byns del av lyxtaket (resursKvar), gånger omtanken om byn (steg 10.5.2). Familjen har
 // sin för det den äger (radens famDygn), resten gånger radens egenFull, wFam växer
 // under den och är noll över den. dygn = förrådets dygn, mer = p:s aning om en hård vinter
-export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number) {
+export const jagVikt = (s: State, p: Person, k: Resurs, dygn: number, mer: number) => iFraga(s, `jag${p.id} ${k} ${dygn} ${mer}`, () => jagViktNu(s, p, k, dygn, mer));
+function jagViktNu(s: State, p: Person, k: Resurs, dygn: number, mer: number) {
   const R: Forradsmal = FORRADSMAL[k], delas = s.delning?.andel ?? 1, b = buffert(s, k, mer);
   const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;
   // det de andra har på väg in (steg 16.3.480). Fyller det de redan bär bufferten behövs ingen fler, och då räknas också det de är ute efter,

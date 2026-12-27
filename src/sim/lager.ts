@@ -20,7 +20,7 @@ import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne } from './typer';
-import { LAGET, fragaNr, iFraga } from './fraga';
+import { LAGET, fragaAndrad, fragaNr, iFraga } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
@@ -259,7 +259,7 @@ export const tidy = (s: State) => { s.stackar = stacksOf(s).filter(harNagot); ch
 // ---------- summorna ----------
 // Summorna räknas om när en stack ändrats. Allt som ändrar en stack anropar changed (bygg.ts när ett hus flyttar en stack),
 // som glömmer summorna
-export const changed = (s: State) => { summor.delete(s); lagerV++; };
+export const changed = (s: State) => { summor.delete(s); lagerV++; fragaAndrad(s); };
 let lagerV = 0; // ökar varje gång en stack ändrats (slagen inom räckhåll, slagFinns)
 // talet som ökar varje gång en stack ändrats, för den som sparar något ur stackarna (rövarens platser, steg 15.1.176)
 export const lagerVersion = () => lagerV;

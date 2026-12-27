@@ -7,7 +7,7 @@ import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { RECEPT, type ReceptRad } from './recept';
 import { clamp, hash3 } from './slump';
 import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
-import { iFraga } from './fraga';
+import { iFraga, medFragor } from './fraga';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows, tekStorlek } from './teknik';
 import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, minnasFor, upptagen } from './folk';
@@ -958,14 +958,16 @@ function sokUtkant(s: State, k: string) {
   let best: { x: number; y: number; rot?: 1 } | undefined, bs = Infinity;
   // varje ruta prövas en gång per sökning, inte en gång för varje plats den ingår i: avståndet från byn om stationen får stå
   // där, annars NaN. Det som står runt om sparas på samma sätt (friRunt). Inget i byn ändras under sökningen, så svaret är detsamma
-  const rutMinne = new Map<number, number>(), runtMinne = new Map<number, boolean>();
+  const enRuta = stationDef(k)!.w * stationDef(k)!.h === 1, rutMinne = new Map<number, number>(), runtMinne = new Map<number, boolean>();
   const dragVid = u.drag ? dragSok(s, { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R }) : undefined; // bikupan: draget på varje plats, räknat en gång för sökningen
   const rutan = (x: number, y: number) => {
     const i = y * W + x;
     let v = rutMinne.get(i);
     if (v === undefined) {
       const t = m.tiles[i];
-      v = t !== T.Gras && t !== T.Sand && t !== T.Skog || (u.tradFri || !yxa) && g.trees[i] >= FOREST || !ledig(s, x, y, upp) ? NaN : utanforByn(s, x, y);
+      // avståndet först, för det är billigast: en ruta för nära byn stoppar hela platsen, och en för långt bort den som bara är en ruta stor
+      const ut = t !== T.Gras && t !== T.Sand && t !== T.Skog || (u.tradFri || !yxa) && g.trees[i] >= FOREST ? NaN : utanforByn(s, x, y);
+      v = ut >= STATION.utkantMin && !(enRuta && ut > u.till) && ledig(s, x, y, upp) ? ut : NaN;
       rutMinne.set(i, v);
     }
     return v;
@@ -1060,7 +1062,7 @@ function siteUte(s: State, k: string, sok: (s: State, k: string) => { x: number;
     const { w, h } = storlek(k, at.rot ?? 0);
     if (rutorAv(at.x, at.y, w, h).every(q => ledig(s, q.x, q.y))) return at;
   }
-  const at = sok(s, k);
+  const at = medFragor(s, () => sok(s, k)); // sökningen ändrar inget i byn
   c.m.set(q, at);
   return at;
 }

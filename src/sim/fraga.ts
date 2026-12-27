@@ -17,6 +17,8 @@ export function medFragor<T>(s: State, f: () => T): T {
   try { return f(); } finally { by = by0; svar = svar0; nr = nr0; }
 }
 let senast = 0;
+// något i byn s ändrades mitt i frågan (en hög, ett bygge, någons uppgift): det som sparats glöms, och frågan får ett nytt nummer
+export function fragaAndrad(s: State) { if (by === s) { svar.clear(); nr = ++senast; } }
 // vakten i testerna: pa = var n:te fråga som har ett svar räknas om från början och jämförs; felen samlas i fel
 export const FRAGEKOLL = { pa: false, var: 16, n: 0, fel: [] as string[] };
 const text = (v: unknown) => JSON.stringify(v, (_k, q) => q instanceof Map ? [...q] : q instanceof Set ? [...q] : typeof q === 'number' && !Number.isFinite(q) ? String(q) : q);
@@ -24,7 +26,7 @@ export function iFraga<T>(s: State, q: string, f: () => T): T {
   if (by !== s) return f();
   let k = q;
   for (const l of LAGET) { const v = l(); if (v === undefined) return f(); k += v; }
-  if (!svar.has(k)) { const v = f(); svar.set(k, v); return v; }
+  if (!svar.has(k)) { const nr0 = nr, v = f(); if (nr === nr0 && by === s) svar.set(k, v); return v; } // ändrades något medan svaret räknades sparas det inte
   const v = svar.get(k) as T;
   if (FRAGEKOLL.pa && ++FRAGEKOLL.n % FRAGEKOLL.var === 0) { const ny = f(); if (text(ny) !== text(v)) FRAGEKOLL.fel.push(`${k}: ${text(v)} i minnet, ${text(ny)} nyräknat`.slice(0, 300)); }
   return v;
