@@ -65,10 +65,8 @@ SCENARIER.faror = {
       planBuild(s);
       return s;
     };
-    // allt får plats i lagret, också maten den svältande byn hämtar: i ett fullt lager är en tur efter mat inget värd (steg 16.3.593)
-    const medPlats = () => { const s = by(); for (let i = 0; i < 40 && SIM.overflow(s).length; i++) if (!SIM.lagerStorre(s)) SIM.lagerNy(s); return s; };
-    const rik = valjer(medPlats());
-    const sv = medPlats(); setFood(sv, 0.3);
+    const rik = valjer(by());
+    const sv = by(); setFood(sv, 0.3);
     const svFd = SIM.foodDays(sv), svalt = valjer(sv);
     // istiden: elden släckt utan glöd och nästan inget trä. Den hungriga byn har trä men elden är ändå släckt (kylan är
     // en fara), så några samlar mat, och då är det korgen som inte får göras. Samma hungriga by med elden tänd är kontrollen: där får man göra redskap
@@ -86,7 +84,7 @@ SCENARIER.faror = {
     const tillv = (v: typeof rik, ks = SKYDDADE) => ks.filter(k => v.n[k]).map(k => `${k} ${v.n[k]}`).join(', ') || 'inga';
     const tillvAndel = (v: typeof rik) => v.andel(SKYDDADE);
     // den svältande byn utan flinta letar ändå inte vid stenarna, och när den svälter bärs bara maten in (steg 2.12.3)
-    const utanFlinta = medPlats(); setFood(utanFlinta, 0.3); setAmount(utanFlinta, 'flinta', 0); const svaltFlinta = valjer(utanFlinta);
+    const utanFlinta = by(); setFood(utanFlinta, 0.3); setAmount(utanFlinta, 'flinta', 0); const svaltFlinta = valjer(utanFlinta);
     const ute = by(); setFood(ute, 0.3); const c = SIM.bynsMitt(ute);
     (ute.stackar ??= []).push({ k: 'grenar', n: 5, c: 1, x: Math.floor(c.x) + 9, y: Math.floor(c.y) });
     const barGren = SIM.haulJob(ute, undefined, true), barGrenRik = SIM.haulJob(ute);
